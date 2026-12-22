@@ -1,639 +1,389 @@
-/* Pip & Bo - Level 33-4 Twister Tag (versus, World 33 Storm Chasers). */
+/* Pip & Bo - Level 33-4 Twister Tag (versus, World 33 Storm Chasers): the rules and the drawing of a round. The things to
+   pick up are in twister-art.js, the five places in twister-places.js, the funnels in funnel.js. */
 'use strict';
 
-/* ===== 33-4 Twister Tag (mode 'twistertag', versus, best of 5, Gavyn's pick) =====
-   Each player IS a small tornado on a farm field (seen from above at a slant, so the funnels stand up). Suck up stuff
-   to grow, then swallow the other twister.
-   def.ownStep: the mode runs the whole live tick and draws everything itself (the engine bodies are hidden and only
-   follow along for name tags and speech bubbles). Field px: x 60..900 across, y 170..505 is depth (far to near).
-   MOVING: all four directions (and diagonals) with momentum: a twister drifts and turns wide. Bigger is slower:
-     230 px/s at size 1 down to 150 at size 10.
-   GROWING: anything inside your pull ring spirals in and orbits your funnel (so size is easy to read). Hay bale,
-     scarecrow, mailbox and fence +1, cow +2, tractor +3, shed +4 (tractor and shed need size 4: a smaller twister just
-     rattles them). Size = 1 + what you carry (10 at most). New things blow in from the edges every 5-7.5 s until the wall cloud comes.
-   GUST DASH (the action): a fast lunge the way you face (0.35 s, then 3 s to recharge) that spits out your biggest
-     thing as a missile. A hit knocks 2 size off the other twister and scatters what it loses back onto the field.
-   SWALLOW: a twister 3 or more sizes bigger that keeps the other's core inside its own for 0.6 s swallows it and wins
-     the round (not in the first 6 s of a round: the twisters are still spinning up). The smaller one sees a red
-     warning ring and can dash away.
-   HAZARDS: the pond (crossing it you're a waterspout: 1.4x fast, but you lose 1 size a second), the power lines
-     (touching them zaps you: stunned 0.8 s and 2 size lost), and from 25 s a wall cloud closes in from the edges.
-   ROUNDS (def.match: best of 5, 45 s): a swallow wins the round. TIME UP: the bigger twister wins; same size: more
-     things sucked up this round; still level: a tie. tiebreak(): more things sucked up this match.
-   CATCH-UP HELP (gold, announced at GO, counted, off in sudden death): 1 round behind = start at size 3.
-   MODES.twistertag.plan(st, id) feeds the prompts and the computer brain. Sounds are Sfx.extra.twistertag*. */
+/* ===== 33-4 Twister Tag (mode 'twistertag', versus, best of 5, rebuilt Dec 2026) =====
+   Each player IS a tornado, riding on top of it (Pip on a barn door, Bo in a bathtub), seen from the front and above on land
+   64 x 36 tiles big. Everything on it can be picked up; a round is another place with trouble of its own.
+     GRADES     what a twister carries is its weight m; m makes the grade F0 .. F5 (TT.GR). Small stuff needs F0, a cow F1, a
+                tractor F2, a shed F3, a barn F4. A new grade: taller, wider, louder, a little slower.
+     DASH       the action: a lunge (0.3 s, ready again after 2.4 s) that throws the biggest thing it carries. A throw or a
+                ram shakes weight out of the other twister, and it lies on the ground for anyone.
+     SWALLOW    two grades bigger (one when on fire, or in the last 10 s) and right on top of the other for 0.75 s: gulp, the
+                round is won. The small one is dragged in and can dash out. Never in the first 15 s.
+     TIME       45 s; from 28 s the storm closes in from the edges. Time up: the heavier twister wins, the other dies away.
+     CATCH-UP   a round behind = that twister starts as an F1 (announced; off in sudden death).
+   st: { t, clock, place, tw: [T, T], items, crops, scar } T: { x, y (its foot), m, g, r (core), pull, h, top, held, ... }.
+   MODES.twistertag.plan(st, id) is what the prompts and the computer read. */
 (() => {
-  const K = STORMCHASE, TAU = Math.PI * 2, FONT = K.FONT;
-  const TT = {
-    X0: 60, X1: 900, Y0: 170, Y1: 505, acc: 700, v1: 230, v10: 150, spoutK: 1.4, dashV: 520, dashT: 0.35, dashCd: 3, shotV: 640, shotMax: 520,
-    hitLoss: 2, zapLoss: 2, safeT: 6, zapStun: 0.8, swallowBy: 3, swallowT: 0.6, roundTime: 45, wallAt: 25, wallMax: 220, spawnEvery: [5, 7.5], maxObjs: 7,
-  };
-  const KINDS = {
-    hay: { v: 1, min: 1, s: 0.7, h: 22 }, scarecrow: { v: 1, min: 1, s: 0.75, h: 40 }, mailbox: { v: 1, min: 1, s: 0.75, h: 30 },
-    fence: { v: 1, min: 1, s: 0.7, h: 22 }, cow: { v: 2, min: 1, s: 0.7, h: 30 }, tractor: { v: 3, min: 4, s: 0.7, h: 34 }, shed: { v: 4, min: 4, s: 0.7, h: 56 },
-  };
-  const BAG = ['hay', 'hay', 'hay', 'scarecrow', 'mailbox', 'fence', 'fence', 'cow', 'tractor'];
-  const POND = { x: 480, y: 360, rx: 92, ry: 40 };
-  const LINES = [[{ x: 92, y: 262 }, { x: 236, y: 184 }], [{ x: 868, y: 262 }, { x: 724, y: 184 }]];
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  const speedOf = T => TT.v1 - (T.size - 1) * (TT.v1 - TT.v10) / 9;
-  const coreR = T => 12 + T.size * 3.2;
-  const pullR = T => 40 + T.size * 7;
-  const inPond = (x, y) => ((x - POND.x) / POND.rx) ** 2 + ((y - POND.y) / POND.ry) ** 2 < 1;
-  function segDist(p, a, b) {
-    const dx = b.x - a.x, dy = b.y - a.y, u = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
-    return Math.hypot(p.x - (a.x + dx * u), p.y - (a.y + dy * u));
-  }
-  // the wall cloud: how far in from each edge (x; y is half of it)
-  const wallM = st => (st.t < TT.wallAt ? 0 : Math.min(TT.wallMax, (st.t - TT.wallAt) / (TT.roundTime - TT.wallAt) * TT.wallMax));
-  const bounds = st => { const m = wallM(st); return { x0: TT.X0 + m, x1: TT.X1 - m, y0: TT.Y0 + m * 0.4, y1: TT.Y1 - m * 0.4 }; };
+  const K = STORMCHASE, TAU = Math.PI * 2, W0 = 1920, KIND = TAG.K;
+  const TT = { acc: 1250, dashV: 860, dashT: 0.3, dashCd: 2.4, shotV: 1050, shotMax: 800, safeT: 15, eatT: 0.75, roundTime: 45, wallAt: 28, lastT: 10, GR: [0, 15, 42, 84, 140, 215] };
+  const rnd = (a, b) => a + Math.random() * (b - a), grade = m => { let g = 0; while (g < 5 && m >= TT.GR[g + 1]) g++; return g; };
+  const dist = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.3), live = () => isLive() && G.mode === 'play';
+  // from the weight to the shape; sm follows m softly, so the funnel swells
+  const shape = T => { const q = Math.sqrt(Math.min(T.sm, 280)); T.r = 17 + q * 3.5; T.pull = 70 + q * 9.4 + (T.fire > 0 ? 40 : 0); T.h = 190 + q * 17.5; T.top = 108 + q * 15; };
+  const vmax = T => 385 - Math.sqrt(Math.min(T.m, 280)) * 7.4;
+  const wallK = st => clamp((st.t - TT.wallAt) / (TT.roundTime - TT.wallAt), 0, 1);
+  const bounds = st => { const k = wallK(st); return { x0: TAG.X0 + 520 * k, x1: TAG.X1 - 520 * k, y0: TAG.Y0 + 14 + 150 * k, y1: TAG.Y1 - 150 * k }; };
+  const gap = (st, T) => (T.fire > 0 || st.t > TT.roundTime - TT.lastT ? 1 : 2);   // how many grades bigger it must be to swallow
 
+  /* ---------- a round ---------- */
   function newRound(st, n, info) {
-    st.round = n; st.t = 0; st.res = null; st.wallSaid = false;
-    const w = info.wins || [0, 0];
-    st.tw = [0, 1].map(id => ({
-      id, x: id ? 700 : 260, y: 340, vx: 0, vy: 0, fx: id ? -1 : 1, fy: 0, base: 1, size: 1, held: [], dash: 0, dashCd: 0.8, stun: 0, zapSafe: 0,
-      swallow: 0, eaten: 0, spout: false, spoutT: 0, got: 0, sq: 0,
-      gold: info.suddenDeath || st.noHelp ? false : w[1 - id] - w[id] >= 1,
-    }));
-    for (const T of st.tw) if (T.gold) { T.base = 3; T.size = 3; }
-    // the field: a few of everything, mirrored so both sides are fair
-    st.objs = [];
-    const put = (kind, x, y) => st.objs.push(obj(kind, x, y));
-    const half = [['hay', 170, 430], ['scarecrow', 320, 240]];
-    for (const [k, x, y] of half) { put(k, x, y); put(k, 960 - x, y); }
-    put('cow', 480, 260); put('tractor', 480, 470); put('shed', 480, 196);
-    st.spawnT = rnd(...TT.spawnEvery);
-    st.shots = []; st.shake = 0;
-    K.fx(st);
-    mirror(st);
+    const w = info.wins || [0, 0], pl = TAG.places[(n - 1) % TAG.places.length];
+    Object.assign(st, { round: n, t: 0, end: null, place: pl, items: [], shots: [], marks: [], crops: [], said: {}, scarOf: null, trail: [null, null], pumpT: undefined, blow: 4 });
+    st.tw = [0, 1].map(id => {
+      const gold = info.suddenDeath || st.noHelp ? false : w[1 - id] - w[id] >= 1, m = gold ? 18 : 0;
+      const T = { id, x: id ? 1490 : 430, y: 700, vx: 0, vy: 0, fx: id ? -1 : 1, fy: 0, base: m, m, sm: m, g: grade(m), held: [], dash: 0, cd: 1.4, ram: false, stun: 0, eat: 0, eaten: 0, fade: 0, fire: 0, pop: 0, drag: 0, born: 0, gold, wet: false, spin: Math.random() * 9, hurtT: 0 };
+      shape(T); return T;
+    });
+    for (const [k, x0, y0, x1, y1] of pl.crops) for (const mir of [0, 1]) { const cols = Math.round((x1 - x0) / TAG.CELL), rows = Math.floor((y1 - y0) / TAG.ROW) + 1; st.crops.push({ k, x0: mir ? W0 - x1 : x0, y0, cols, rows, cut: new Uint8Array(cols * rows) }); }
+    for (const [k, x, y, v] of pl.stuff) { st.put(k, x, y, v); const o = st.put(k, W0 - x, y, v); o.flip = !KIND[k].walk || true; }
+    for (const [k, x, y, v] of pl.mid) st.put(k, x, y, v);
+    pl.start(st); Cam.lock({ x: 0, y: -170, w: W0, h: 1250 }); Lumen.look(pl.look); HUD.chapter(pl.name, pl.sub); mirror(st);
   }
-  function obj(kind, x, y) { const k = KINDS[kind]; return { kind, v: k.v, min: k.min, x, y, rot: 0, st: 'field', wob: 0, a: 0, r: 0, hh: 0, owner: -1, vx: 0, vy: 0, z: 0, vz: 0 }; }
+  const put = st => (k, x, y, v = 0) => { const o = { k, v: v % KIND[k].v, m: KIND[k].m * (st.place.rich || 1), x, y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vr: 0, st: 'stand', wob: 0, face: 1, flip: false, run: 0, wt: Math.random() * 3, a: 0, rr: 0, hv: 0 }; st.items.push(o); return o; };
+
+  /* ---------- weight ---------- */
+  function weigh(T) { T.m = T.base + T.held.reduce((a, o) => a + o.m, 0); return T.m; }
+  function take(st, T, o) {
+    const q = KIND[o.k]; if (o.st === 'held') return; o.st = 'held'; o.a = Math.atan2(o.y - T.y, o.x - T.x); o.rr = Math.max(20, dist(o, T)); o.lift = 0; o.hv = q.need >= 3 ? rnd(0.3, 0.62) : q.need === 2 ? rnd(0.2, 0.75) : rnd(0.12, 0.95); o.vr = rnd(2, 5) * (Math.random() < 0.5 ? -1 : 1) * (q.need >= 3 ? 0.35 : 1);
+    T.held.push(o); st.stat.got[T.id]++; if (o.k === 'cow') st.stat.cows[T.id]++;
+    if (T.held.length > 26) { const s = T.held.reduce((a, b) => (b.m < a.m ? b : a)); T.held.splice(T.held.indexOf(s), 1); T.base += s.m; s.st = 'gone'; }
+    const big = q.need >= 3; if (G.time - (T.snd || 0) > 0.07) { T.snd = G.time; Sfx.play('ttSuck', 1.5 - q.need * 0.16); } if (q.say && Math.random() < (big ? 1 : 0.6)) Sfx.play(q.say);
+    if (big) { fxShake(0.16 + 0.05 * q.need); FX.dust(o.x, o.y, 0, 12, st.place.dust); if (st.t - (T.bigT || -9) > 1.6 || q.need > 3) { T.bigT = st.t; FX.word(['', '', '', 'BIG ONE!', 'HUGE!', 'WHAAAT?!'][q.need], T.x, T.y - T.h * 0.6, PCOL[T.id], 22 + q.need * 3); } rumble(T.id, 0.3, 0.5, 180); } else if (q.need === 2) fxShake(0.05);
+    if (q.wash) { FX.splash(o.x, o.y - 60, 3, '#cfeeff'); }
+    if (q.fuel) { T.fire = 7; st.fires.push({ x: o.x, y: o.y, t: 6 }); FX.boom(o.x, o.y - 20, 1.2); Sfx.play('ttFire'); if (!st.said.fire) { st.said.fire = 1; HUD.say('Fire twister! One grade bigger is enough now', 3); } }
+    weigh(T);
+  }
+  // shake `share` of its weight out of a twister; it lands around it
+  function lose(st, T, share, vx = 0, vy = 0) {
+    let left = clamp(T.m * share, 3, T.m * 0.5); const all = left; if (left <= 0) return 0;
+    for (const o of T.held.slice().sort((a, b) => a.m - b.m)) { if (left <= 0) break; if (o.m > left * 1.7) continue; T.held.splice(T.held.indexOf(o), 1); left -= o.m; const a = rnd(0, TAU), sp = rnd(180, 340); Object.assign(o, { st: 'fly', x: T.x + Math.cos(a) * T.r, y: T.y + Math.sin(a) * T.r * 0.5, z: rnd(40, 110), vx: Math.cos(a) * sp + vx * 0.2, vy: Math.sin(a) * sp * 0.6 + vy * 0.2, vz: rnd(180, 380), vr: rnd(-9, 9), safe: 0.7 }); }
+    if (left > 0.5) { const c = Math.min(left, T.base); T.base -= c; for (let k = 0; k < Math.min(4, Math.ceil(c / 1.6)); k++) { const a = rnd(0, TAU), o = st.put(k & 1 ? 'tin' : 'plank', T.x, T.y); o.m = c / Math.min(4, Math.ceil(c / 1.6)) * 0.8; Object.assign(o, { st: 'fly', z: 60, vx: Math.cos(a) * 240, vy: Math.sin(a) * 140, vz: rnd(200, 360), vr: 7, safe: 0.7 }); } }
+    weigh(T); return all;
+  }
+  const hit = st => (T, share, why, vx = 0, vy = 0, by = -1) => {
+    if (T.eaten || st.end) return; const n = lose(st, T, share, vx, vy); T.stun = Math.max(T.stun, 0.3); T.vx = vx; T.vy = vy; T.dash = 0; T.hurtT = 0.5; T.eat = 0;
+    FX.hit(T.x, T.y - T.h * 0.4, { k: 1.1, col: PCOL[T.id], dir: Math.atan2(vy, vx || 0.01) }); Sfx.play('ttHit'); if (n >= 1) FX.word('-' + Math.round(n), T.x, T.y - T.h * 0.8, '#ffffff', 26); rumble(T.id, 0.5, 0.7, 220); if (by >= 0) st.stat.hits[by]++;
+  };
+  // a big thing breaks when it lands hard
+  function smash(st, o) { const q = KIND[o.k]; if (!q.into) return; o.st = 'gone'; FX.shards(o.x, o.y - 20, 12, ['#c89a62', '#8a5c34', '#d8d2c0'], 340); FX.dust(o.x, o.y, 0, 10, st.place.dust); Sfx.play('ttBreak'); fxShake(0.12); const m = o.m * 0.85 / q.into.length; q.into.forEach((k, i) => { const a = i / q.into.length * TAU + 0.4, p = st.put(k, o.x + Math.cos(a) * 14, o.y + Math.sin(a) * 8, i); p.m = m; Object.assign(p, { st: 'fly', z: 26, vx: Math.cos(a) * rnd(90, 210), vy: Math.sin(a) * rnd(50, 120), vz: rnd(170, 330), vr: rnd(-8, 8), safe: 0.25 }); }); }
 
   /* ---------- the tick ---------- */
-  function tick(st, dt, live) {
-    if (!st.tw) return;
-    if (live) st.t += dt;
-    st.clock = (st.clock || 0) + dt;
-    if (st.shake > 0) st.shake = Math.max(0, st.shake - dt * 2);
-    for (const T of st.tw) twister(st, T, dt, live);
+  const NOIN = { left: false, right: false, jump: false, down: false, up: false, act: false };
+  function tick(st, dt, on) {
+    if (!st.tw) return; if (on) st.t += dt; st.clock += dt;
+    for (const T of st.tw) twister(st, T, dt, on);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    objects(st, dt, live);
-    if (live) {
-      shots(st, dt);
-      spawn(st, dt);
-      bump(st);
-      if (!st.wallSaid && st.t >= TT.wallAt) { st.wallSaid = true; Sfx.play('stormThunder'); K.msg(st, 'The wall cloud is closing in!', '#ffd0c8', 2.4); st.shake = 0.4; }
-      if (!st.res) swallowCheck(st, dt);
+    if (on) { mow(st); meet(st, dt); blown(st, dt); }
+    things(st, dt, on); shots(st, dt, on); st.place.tick(st, dt, on);
+    if (on && !st.end) swallow(st, dt);
+    for (const T of st.tw) {
+      const was = T.g; weigh(T); T.g = grade(T.m); T.sm += (T.m - T.sm) * Math.min(1, dt * 3.2); shape(T); T.pop = Math.max(0, T.pop - dt * 1.8); if (st.end && st.end.w === T.id) T.fire = Math.min(T.fire, 1); st.stat.top[T.id] = Math.max(st.stat.top[T.id], T.g);
+      if (on && T.g > was && T.g > (T.best || (T.gold ? 1 : 0))) { T.best = T.g; T.pop = 1; Sfx.play('ttGrade', T.g); FX.ring(T.x, T.y, 90 + T.r, PCOL[T.id], 7, 0.45); FX.word('F' + T.g + '!', T.x, T.y - T.h - 40, PCOL[T.id], 32 + T.g * 3); Cam.punch(0.03 + T.g * 0.008); fxShake(0.08 + T.g * 0.03); rumble(T.id, 0.2, 0.5, 160); }
     }
-    for (const T of st.tw) T.size = clamp(T.base + T.held.reduce((n, o) => n + o.v, 0), 1, 10);
-    for (const T of st.tw) { st.stat.biggest[T.id] = Math.max(st.stat.biggest[T.id], T.size); }
-    K.tickFx(st, dt);
+    if (on && !st.said.wall && st.t > TT.wallAt) { st.said.wall = 1; Sfx.play('stormThunder'); Lumen.flash('#dfeaff', 0.3); HUD.say('The storm is closing in!', 2.4); }
+    if (on && !st.said.last && st.t > TT.roundTime - TT.lastT) { st.said.last = 1; Sfx.play('stormSiren'); HUD.say('Last 10 seconds: one grade bigger can swallow!', 3); }
+    // out of time: the lighter funnel dies away
+    if (on && !st.end && st.t >= TT.roundTime - 0.05) { const [A, B] = st.tw; st.end = { w: Math.abs(A.m - B.m) < 1 ? -1 : A.m > B.m ? 0 : 1, why: 'time', t: 0 }; if (st.end.w >= 0) { st.stat.wins[st.end.w]++; Sfx.play('ttRope'); } }
+    // the round is decided; everyone gets to watch it for two seconds before the banner
+    if (st.end) { const e = st.end; e.t += dt; if (G.slow < 1 && e.t > 0.35) G.slow = 1; if (on) { G.match.timeLeft = Math.max(G.match.timeLeft + dt, 0.03); if (e.t > (e.w < 0 ? 0.3 : 2)) { const n = e.w >= 0 ? NAMES[e.w] : ''; matchRoundEnd(e.w, e.w < 0 ? 'Time! Two twisters just as heavy!' : e.why === 'gulp' ? n + ' swallowed ' + NAMES[1 - e.w] + '!' : 'Time! ' + n + "'s twister is heavier!"); } } }
     mirror(st);
   }
-  const NOIN = { left: false, right: false, jump: false, down: false, up: false, act: false };
-  function twister(st, T, dt, live) {
-    const p = G.players[T.id], ok = live && T.stun <= 0 && !T.eaten, i = ok ? p.input : NOIN, act = ok && p.pendingAct;
-    if (T.eaten) { T.eaten += dt; return; }
-    if (T.stun > 0) T.stun -= dt;
-    if (T.zapSafe > 0) T.zapSafe -= dt;
-    if (T.dashCd > 0 && live) T.dashCd -= dt;
-    if (T.sq > 0) T.sq = Math.max(0, T.sq - dt * 3);
-    let ix = (i.right ? 1 : 0) - (i.left ? 1 : 0), iy = (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0);
-    const n = Math.hypot(ix, iy);
-    if (n) { ix /= n; iy /= n; T.fx = ix; T.fy = iy; }
-    // the gust dash
-    if (act && T.dashCd <= 0) dash(st, T);
-    if (T.dash > 0) {
-      T.dash -= dt;
-      if (Math.random() < dt * 30) K.part(st, T.x - T.fx * 20, T.y - 10, -T.fx * 80 + (Math.random() - 0.5) * 60, -40, 0.4, 'rgba(220,220,210,0.8)', 4, 0, 'dot');
-    } else {
-      const vmax = speedOf(T) * (T.spout ? TT.spoutK : 1);
-      T.vx = approach(T.vx, ix * vmax, TT.acc * dt);
-      T.vy = approach(T.vy, iy * vmax, TT.acc * dt);
-    }
-    T.x += T.vx * dt; T.y += T.vy * dt;
-    const B = bounds(st);
-    if (T.x < B.x0 + 20) { T.x = B.x0 + 20; T.vx = Math.max(T.vx, 0); }
-    if (T.x > B.x1 - 20) { T.x = B.x1 - 20; T.vx = Math.min(T.vx, 0); }
-    if (T.y < B.y0 + 10) { T.y = B.y0 + 10; T.vy = Math.max(T.vy, 0); }
-    if (T.y > B.y1 - 6) { T.y = B.y1 - 6; T.vy = Math.min(T.vy, 0); }
-    if (!live) return;
-    // the pond: a waterspout that shrinks
-    const wet = inPond(T.x, T.y);
-    if (wet && !T.spout) { Sfx.play('stormSplash'); K.hintOnce(st, 'pond' + T.id, T.id, 'Waterspout! Fast, but you shrink. Get out!'); }
-    T.spout = wet;
-    if (wet) {
-      T.spoutT += dt;
-      if (Math.random() < dt * 20) K.part(st, T.x + (Math.random() - 0.5) * 40, T.y, (Math.random() - 0.5) * 120, -120 - Math.random() * 100, 0.6, 'rgba(190,230,250,0.9)', 3, 500, 'dot');
-      if (T.spoutT >= 1) { T.spoutT = 0; if (T.size > 1) { lose(st, T, 1, 'pond'); K.pop(st, T.x, T.y - 80, '-1', '#bfe6ff', 18); } }
-    } else T.spoutT = 0;
-    // the power lines
-    if (T.zapSafe <= 0) for (const [a, b] of LINES) if (segDist(T, a, b) < coreR(T) * 0.7 + 6) {
-      T.stun = TT.zapStun; T.zapSafe = 1.6; T.vx *= -0.5; T.vy *= -0.5; T.dash = 0;
-      lose(st, T, TT.zapLoss, 'zap'); st.stat.zaps[T.id]++;
-      Sfx.play('twistertagZap'); K.pop(st, T.x, T.y - 90, 'ZAP! -2', '#ffe14a', 22); st.shake = 0.4;
-      for (let k = 0; k < 14; k++) K.part(st, T.x, T.y - 30, (Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300, 0.4, k % 2 ? '#ffe14a' : '#ffffff', 3, 0, 'star');
-      K.hintOnce(st, 'lines' + T.id, T.id, 'Keep away from the power lines!');
-      break;
-    }
+  function twister(st, T, dt, on) {
+    const p = G.players[T.id], ok = on && T.stun <= 0 && !T.eaten && !st.end, i = ok ? p.input : NOIN;
+    T.spin += dt; for (const k of ['stun', 'hurtT', 'fire']) if (T[k] > 0) T[k] -= dt; if (on && T.cd > 0) { T.cd -= dt; if (T.cd <= 0 && !K.quiet(T.id)) Sfx.play('ttReady'); }
+    T.born = on ? 1 : Math.min(1, T.born + dt * 0.75); if (T.eaten) return;
+    let ix = (i.right ? 1 : 0) - (i.left ? 1 : 0), iy = (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0); const n = Math.hypot(ix, iy); if (n) { ix /= n; iy /= n; T.fx = ix; T.fy = iy; }
+    T.wet = !!(st.place.water && st.place.water(T.x, T.y));
+    if (ok && p.pendingAct && T.cd <= 0) dash(st, T);
+    if (T.dash > 0) { T.dash -= dt; if (Math.random() < dt * 60) FX.dust(T.x, T.y, -Math.sign(T.fx), 1, st.place.dust); if (T.dash <= 0) { T.vx *= 0.5; T.vy *= 0.5; } }
+    else { const v = vmax(T) * (T.wet ? 1.16 : 1), a = TT.acc * (T.wet ? 0.5 : 1); T.vx = approach(T.vx, ix * v, a * dt); T.vy = approach(T.vy, iy * v * 0.82, a * dt); }
+    T.x += T.vx * dt; T.y += T.vy * dt; const B = bounds(st), e = T.r * 0.5;
+    if (T.x < B.x0 + e) { T.x = B.x0 + e; T.vx = Math.max(T.vx, 40); } if (T.x > B.x1 - e) { T.x = B.x1 - e; T.vx = Math.min(T.vx, -40); } if (T.y < B.y0) { T.y = B.y0; T.vy = Math.max(T.vy, 0); } if (T.y > B.y1) { T.y = B.y1; T.vy = Math.min(T.vy, 0); }
+    if (!on) return;
+    // the torn-up track it leaves
+    const q = st.trail[T.id]; if (!q || Math.hypot(q.x - T.x, (q.y - T.y) * 2) > T.r * 0.55) { st.trail[T.id] = { x: T.x, y: T.y }; if (!T.wet) { st.marks.push([T.x, T.y, T.r, T.fire > 0]); if (st.marks.length > 400) st.marks.shift(); } else FX.ring(T.x, T.y, T.r * 1.3, 'rgba(230,250,255,0.6)', 3, 0.5); }
   }
   function dash(st, T) {
-    T.dash = TT.dashT; T.dashCd = TT.dashCd; T.vx = T.fx * TT.dashV; T.vy = T.fy * TT.dashV; T.sq = 1;
-    st.stat.dashes[T.id]++;
-    Sfx.play('twistertagDash');
-    // spit the biggest thing out as a missile
-    if (!T.held.length) return;
-    const o = T.held.slice().sort((a, b) => b.v - a.v || a.r - b.r)[0];
-    T.held.splice(T.held.indexOf(o), 1);
-    o.st = 'shot'; o.owner = T.id; o.x = T.x + T.fx * (coreR(T) + 12); o.y = T.y + T.fy * (coreR(T) + 12); o.vx = T.fx * TT.shotV; o.vy = T.fy * TT.shotV; o.z = 30; o.dist = 0;
-    st.shots.push(o);
+    T.dash = TT.dashT; T.cd = TT.dashCd; T.ram = true; T.vx = T.fx * TT.dashV; T.vy = T.fy * TT.dashV * 0.8; T.eat = 0; st.stat.dashes[T.id]++; Sfx.play('ttDash'); Cam.kick(-T.fx * 6, -T.fy * 4); FX.ring(T.x, T.y, 60 + T.r, 'rgba(255,255,255,0.8)', 4, 0.25);
+    const o = T.held.filter(h => h.lift > 0.5).sort((a, b) => b.m - a.m)[0]; if (!o) return;
+    // it flies the way the twister faces, bent a little towards the other one when that is close to the line
+    const B = st.tw[1 - T.id], dx = B.x + B.vx * 0.2 - T.x, dy = (B.y + B.vy * 0.2 - T.y), a0 = Math.atan2(T.fy, T.fx), a1 = Math.atan2(dy, dx), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), a = !B.eaten && Math.abs(d) < 0.5 ? a1 : a0;
+    T.held.splice(T.held.indexOf(o), 1); weigh(T); Object.assign(o, { st: 'shot', by: T.id, x: T.x + Math.cos(a) * (T.r + 20), y: T.y + Math.sin(a) * (T.r + 20) * 0.7, z: 34, vx: Math.cos(a) * TT.shotV, vy: Math.sin(a) * TT.shotV * 0.85, vz: 0, vr: 14, dist: 0 }); st.shots.push(o); if (o.k === 'cow') Sfx.play('stormMoo');
   }
-  // lose n size: what you carry flies off (smallest first) back onto the field (into the pond: gone)
-  function lose(st, T, n, why) {
-    let left = n;
-    const list = T.held.slice().sort((a, b) => a.v - b.v);
-    for (const o of list) {
-      if (left <= 0) break;
-      T.held.splice(T.held.indexOf(o), 1); left -= o.v;
-      if (why === 'pond') { o.st = 'gone'; continue; }
-      const a = Math.random() * TAU, sp = 160 + Math.random() * 120;
-      o.st = 'drop'; o.x = T.x + Math.cos(a) * coreR(T); o.y = T.y + Math.sin(a) * coreR(T) * 0.6; o.vx = Math.cos(a) * sp; o.vy = Math.sin(a) * sp * 0.6; o.z = 40; o.vz = 260; o.owner = -1;
-    }
-    if (left > 0) T.base = Math.max(1, T.base - left);
-  }
-  function objects(st, dt, live) {
+  function shots(st, dt, on) {
     const B = bounds(st);
-    for (const o of st.objs) {
-      if (o.st === 'held') {
-        o.a += dt * (3.2 - o.r * 0.008); o.rot += dt * 4;
-        continue;
-      }
-      if (o.st === 'drop') {
-        o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= 900 * dt; o.z += o.vz * dt; o.rot += dt * 8;
-        if (o.z <= 0) { o.z = 0; o.st = 'field'; o.vx = o.vy = 0; if (inPond(o.x, o.y)) { o.st = 'gone'; Sfx.play('stormSplash'); } }
-        continue;
-      }
-      if (o.st !== 'field') continue;
-      o.wob = Math.max(0, o.wob - dt * 2);
-      if (!live) continue;
-      // the wall cloud takes whatever it reaches
-      if (o.x < B.x0 || o.x > B.x1 || o.y < B.y0 || o.y > B.y1) { o.st = 'gone'; K.poof(st, o.x, o.y - 10, 6); continue; }
-      // pulled toward the nearest twister that can lift it
-      let best = null, bd = 1e9;
-      for (const T of st.tw) {
-        if (T.eaten) continue;
-        const d = Math.hypot(o.x - T.x, (o.y - T.y) * 1.3);
-        if (d < pullR(T) && d < bd) { best = T; bd = d; }
-      }
-      if (!best) continue;
-      if (o.min > best.size || best.size >= 10) { o.wob = Math.min(1, o.wob + dt * 4); o.tipX = Math.sign(best.x - o.x); continue; }
-      // spiral in
-      const dx = best.x - o.x, dy = best.y - o.y, d = Math.hypot(dx, dy) || 1, sp = 120 + (pullR(best) - bd) * 4;
-      o.x += (dx / d * sp - dy / d * sp * 0.6) * dt; o.y += (dy / d * sp + dx / d * sp * 0.6) * dt * 0.8; o.rot += dt * 6;
-      if (bd < coreR(best) + 8) absorb(st, best, o);
-    }
-    st.objs = st.objs.filter(o => o.st !== 'gone');
-  }
-  function absorb(st, T, o) {
-    o.st = 'held'; o.owner = T.id; o.a = Math.random() * TAU; o.r = 0.6 + Math.random() * 0.35; o.hh = 0.15 + Math.random() * 0.6;
-    T.held.push(o); T.got++; st.stat.got[T.id]++;
-    if (o.kind === 'cow') { st.stat.cows[T.id]++; Sfx.play('stormMoo'); }
-    Sfx.play('twistertagSuck', o.v);
-    K.pop(st, T.x, T.y - 70 - T.size * 6, '+' + o.v, PCOL[T.id], 16 + o.v * 2);
-  }
-  function shots(st, dt) {
     for (const o of st.shots) {
-      o.x += o.vx * dt; o.y += o.vy * dt; o.dist += TT.shotV * dt; o.rot += dt * 12;
-      const tgt = st.tw[1 - o.owner];
-      if (!tgt.eaten && Math.hypot(o.x - tgt.x, (o.y - tgt.y) * 1.2) < coreR(tgt) + 16) {
-        // a hit: -2 size, scattered
-        lose(st, tgt, TT.hitLoss, 'hit'); tgt.stun = 0.35; tgt.vx = o.vx * 0.4; tgt.vy = o.vy * 0.4;
-        st.stat.hits[o.owner]++;
-        Sfx.play('twistertagHit'); K.pop(st, tgt.x, tgt.y - 90, 'WHAM! -2', '#ffffff', 24); st.shake = 0.35;
-        K.spark(st, o.x, o.y - 20, 10, ['#ffffff', PCOL[o.owner]]);
-        o.st = 'drop'; o.vx *= -0.2; o.vy *= -0.2; o.vz = 200; o.z = 30;
-        continue;
-      }
-      const B = bounds(st);
-      if (o.dist > TT.shotMax || o.x < B.x0 || o.x > B.x1 || o.y < B.y0 || o.y > B.y1) {
-        o.st = 'drop'; o.vx *= 0.2; o.vy *= 0.2; o.vz = 120; o.z = 30; o.x = clamp(o.x, B.x0 + 10, B.x1 - 10); o.y = clamp(o.y, B.y0 + 10, B.y1 - 10);
-      }
+      o.x += o.vx * dt; o.y += o.vy * dt; o.rot += o.vr * dt; o.dist += TT.shotV * dt; const T = st.tw[1 - o.by]; if (Math.random() < dt * 40) FX.smoke(o.x, o.y - o.z, 1, 'rgba(240,234,220,0.5)', 7);
+      if (on && !T.eaten && Math.abs(o.x - T.x) < T.r + 22 && Math.abs(o.y - T.y) < T.r * 0.7 + 26) { st.hit(T, 0.09 + Math.min(0.16, o.m * 0.011), 'shot', o.vx * 0.45, o.vy * 0.45, o.by); o.st = 'fly'; o.vx *= -0.18; o.vy *= -0.18; o.vz = 260; o.safe = 0.5; o.hard = true; }
+      else if (o.dist > TT.shotMax || o.x < B.x0 || o.x > B.x1 || o.y < B.y0 - 10 || o.y > B.y1 + 10) { o.st = 'fly'; o.vx *= 0.25; o.vy *= 0.25; o.vz = 90; o.hard = true; o.x = clamp(o.x, B.x0 + 20, B.x1 - 20); o.y = clamp(o.y, B.y0, B.y1); }
     }
     st.shots = st.shots.filter(o => o.st === 'shot');
   }
-  function spawn(st, dt) {
-    st.spawnT -= dt;
-    // (nothing new blows in once the wall cloud is closing)
-    if (st.spawnT > 0 || st.t > TT.wallAt) return;
-    st.spawnT = rnd(...TT.spawnEvery);
-    if (st.objs.filter(o => o.st === 'field').length >= TT.maxObjs) return;
-    const B = bounds(st), kind = BAG[Math.floor(Math.random() * BAG.length)];
-    // blown in from an edge
-    const side = Math.floor(Math.random() * 4), o = obj(kind, 0, 0);
-    if (side === 0) { o.x = B.x0 + 30; o.y = rnd(B.y0 + 30, B.y1 - 30); o.vx = 140; o.vy = 0; }
-    else if (side === 1) { o.x = B.x1 - 30; o.y = rnd(B.y0 + 30, B.y1 - 30); o.vx = -140; o.vy = 0; }
-    else if (side === 2) { o.x = rnd(B.x0 + 40, B.x1 - 40); o.y = B.y0 + 20; o.vx = 0; o.vy = 90; }
-    else { o.x = rnd(B.x0 + 40, B.x1 - 40); o.y = B.y1 - 20; o.vx = 0; o.vy = -90; }
-    if (inPond(o.x + o.vx * 0.6, o.y + o.vy * 0.6)) { o.vx = -o.vx; o.vy = -o.vy; }
-    o.st = 'drop'; o.z = 60; o.vz = 120;
-    st.objs.push(o);
-    Sfx.play('stormWhoosh');
+  function things(st, dt, on) {
+    const B = bounds(st);
+    for (const T of st.tw) for (const o of T.held) { o.lift = Math.min(1, o.lift + dt * 1.5); o.a -= dt * (4.6 - o.hv * 1.8 - KIND[o.k].need * 0.35); o.rot += o.vr * dt; }
+    for (const o of st.items) {
+      if (o.st === 'held' || o.st === 'shot' || o.st === 'gone') continue; const q = KIND[o.k]; if (o.safe > 0) o.safe -= dt;
+      if (o.st === 'fly') {
+        o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= 1000 * dt; o.z += o.vz * dt; o.rot += o.vr * dt;
+        if (o.z <= 0 && o.vz < 0) { o.z = 0; const wet = st.place.water && st.place.water(o.x, o.y); if (wet) FX.splash(o.x, o.y, 0.6, '#e0f6ff'); else FX.dust(o.x, o.y, 0, 3, st.place.dust); if (o.hard && q.need >= 2 || q.need >= 3 && q.into && o.vz < -300) { smash(st, o); continue; } if (Math.abs(o.vz) > 220 && !wet) { o.vz *= -0.35; o.vx *= 0.5; o.vy *= 0.5; } else { o.st = 'stand'; o.vx = o.vy = 0; o.rot = 0; o.hard = false; } o.x = clamp(o.x, TAG.X0, TAG.X1); o.y = clamp(o.y, TAG.Y0 + 10, TAG.Y1); }
+        if (o.safe > 0 || o.z > 90) continue;
+      }
+      if (!on) continue; o.wob = Math.max(0, o.wob - dt * 3);
+      if (o.run) { o.x += o.run * dt; o.y += Math.sin(st.t * 5 + o.wt * 4) * 20 * dt; if (Math.random() < dt * 5) FX.dust(o.x, o.y, -Math.sign(o.run), 1, st.place.dust); if (o.run > 0 ? o.x > W0 + 90 : o.x < -90) { o.st = 'gone'; continue; } }
+      else if (o.x < B.x0 - 24 || o.x > B.x1 + 24 || o.y < B.y0 - 34 || o.y > B.y1 + 24) { o.wob = 1; if ((o.far = (o.far || 0) + dt) > 0.6) { o.st = 'gone'; FX.dust(o.x, o.y, 0, 4, st.place.dust); continue; } }
+      let T = null, bd = 1e9; for (const A of st.tw) if (!A.eaten) { const d = dist(o, A); if (d < bd) { bd = d; T = A; } }
+      if (!T || st.end) continue;
+      if (q.walk && !o.run && o.st === 'stand') walk(st, o, q, T, bd, dt);
+      if (bd > T.pull + q.w * 0.22) continue;
+      if (q.need > T.g) { o.wob = Math.min(1, o.wob + dt * 7); continue; }
+      if (bd < T.r + 16 + q.w * 0.18) { o.run = 0; take(st, T, o); continue; }
+      const dx = T.x - o.x, dy = T.y - o.y, d = Math.hypot(dx, dy) || 1, sp = 170 + (T.pull - bd) * 4.2; o.wob = 1; o.run = 0; o.st = 'stand'; o.x += (dx / d - dy / d * 0.7) * sp * dt; o.y += (dy / d + dx / d * 0.7) * sp * dt * 0.8; o.z = Math.min(20, o.z + dt * 60); o.rot = Math.sin(st.clock * 20 + o.wt) * 0.2;
+    }
+    st.items = st.items.filter(o => o.st !== 'gone' && o.st !== 'held');
   }
-  // two twisters the same size bounce off each other
-  function bump(st) {
-    const [A, B] = st.tw;
-    if (A.eaten || B.eaten) return;
-    const dx = B.x - A.x, dy = (B.y - A.y) * 1.3, d = Math.hypot(dx, dy) || 1, need = (coreR(A) + coreR(B)) * 0.7;
-    if (Math.abs(A.size - B.size) >= TT.swallowBy || d >= need) return;
-    const push = (need - d) / 2, nx = dx / d, ny = dy / d;
-    A.x -= nx * push; A.y -= ny * push / 1.3; B.x += nx * push; B.y += ny * push / 1.3;
-    const rv = (B.vx - A.vx) * nx + (B.vy - A.vy) * ny;
-    if (rv < 0) { A.vx += nx * rv * 0.8; A.vy += ny * rv * 0.8; B.vx -= nx * rv * 0.8; B.vy -= ny * rv * 0.8; if (rv < -120) Sfx.play('stormThud'); }
+  // animals wander, and run when a twister comes
+  function walk(st, o, q, T, d, dt) {
+    o.wt -= dt; const wet = st.place.water; let sp = 0;
+    if (d < T.pull + 170) { const a = Math.atan2(o.y - T.y, o.x - T.x); o.vx = Math.cos(a) * q.walk; o.vy = Math.sin(a) * q.walk * 0.6; sp = 1; if (!o.fear) { o.fear = true; if (q.say && Math.random() < 0.3) Sfx.play(q.say); } }
+    else { o.fear = false; if (o.wt <= 0) { o.wt = rnd(1, 3); const go = Math.random() < 0.5; o.vx = go ? rnd(-1, 1) * 34 : 0; o.vy = go ? rnd(-1, 1) * 16 : 0; } sp = o.vx || o.vy ? 0.5 : 0; }
+    const nx = clamp(o.x + o.vx * dt, TAG.X0 + 10, TAG.X1 - 10), ny = clamp(o.y + o.vy * dt, TAG.Y0 + 20, TAG.Y1 - 10); if (!wet || st.place.water(nx, ny) === !!q.wet) { o.x = nx; o.y = ny; } o.hop = sp; if (Math.abs(o.vx) > 4) o.flip = o.vx < 0;
   }
-  function swallowCheck(st, dt) {
-    for (const A of st.tw) {
-      const B = st.tw[1 - A.id];
-      const d = Math.hypot(B.x - A.x, (B.y - A.y) * 1.3);
-      if (A.size >= B.size + TT.swallowBy && d < coreR(A) + 8 && !A.eaten && !B.eaten && st.t >= TT.safeT) {
-        A.swallow += dt;
-        if (A.swallow >= TT.swallowT) {
-          B.eaten = 0.001; st.res = true;
-          st.stat.swallows[A.id]++; st.stat.wins[A.id]++;
-          Sfx.play('twistertagGulp'); st.shake = 1; G.shake = Math.max(G.shake || 0, 0.6);
-          K.pop(st, A.x, A.y - 140, 'GULP!', PCOL[A.id], 36);
-          for (const o of B.held) { o.st = 'held'; o.owner = A.id; A.held.push(o); }
-          B.held = [];
-          rumble(B.id, 0.5, 0.9, 300);
-          matchRoundEnd(A.id, NAMES[A.id] + ' swallowed ' + NAMES[B.id] + '!');
-          return;
-        }
-      } else A.swallow = Math.max(0, A.swallow - dt * 2);
+  // corn, wheat, tulips and reeds are ripped out as a twister goes over them
+  function mow(st) {
+    if (G.tickN & 1) return;
+    for (const T of st.tw) if (!T.eaten) for (const c of st.crops) {
+      const rr = T.r + 24, C2 = TAG.CELL, R2 = TAG.ROW; if (T.x < c.x0 - rr || T.x > c.x0 + c.cols * C2 + rr || T.y < c.y0 - rr || T.y > c.y0 + c.rows * R2 + rr) continue;
+      for (let j = Math.max(0, Math.floor((T.y - rr - c.y0) / R2)); j < Math.min(c.rows, (T.y + rr - c.y0) / R2 + 1); j++) for (let i = Math.max(0, Math.floor((T.x - rr - c.x0) / C2)); i < Math.min(c.cols, (T.x + rr - c.x0) / C2 + 1); i++) {
+        const n = j * c.cols + i; if (c.cut[n]) continue; const x = c.x0 + (i + 0.5) * C2, y = c.y0 + j * R2; if (Math.hypot(x - T.x, (y - T.y) * 1.3) > rr) continue;
+        c.cut[n] = 1; T.base += 0.2; st.marks.push([x, y, 13, false]); if (Math.random() < 0.6) { const a = Math.atan2(y - T.y, x - T.x) - 1.3; fxAdd({ kind: 'leaf', x, y: y - 16, vx: Math.cos(a) * 190, vy: Math.sin(a) * 90 - rnd(90, 230), life: rnd(0.5, 1), col: { corn: '#6f9a3c', wheat: '#e8bf58', tulip: '#f08a9a', reed: '#7ab054' }[c.k], size: rnd(4, 8), grav: 60, rot: rnd(0, 3), vr: rnd(-9, 9) }); }
+        if (G.time - (T.mowS || 0) > 0.09) { T.mowS = G.time; Sfx.play('ttMow'); }
+      }
     }
   }
-  function mirror(st) { for (const T of st.tw) K.place(T.id, clamp(T.x, 30, W - 30), clamp(T.y - funnelH(T) + 10, 60, H - 30)); }
-  const funnelH = T => 96 + T.size * 17;
+  // the two funnels: ram, push, drag, burn
+  function meet(st, dt) {
+    const [A, B] = st.tw; if (A.eaten || B.eaten || st.end) return; const d = dist(A, B) || 1;
+    for (const [M, O] of [[A, B], [B, A]]) {
+      if (M.dash > 0 && M.ram && d < M.r + O.r + 14) { M.ram = false; const dx = (O.x - M.x) / d, dy = (O.y - M.y) / d; st.hit(O, 0.1 + 0.02 * M.g, 'ram', dx * 520, dy * 420, M.id); M.vx *= -0.3; M.vy *= -0.3; M.dash = 0; }
+      if (M.fire > 0 && d < M.pull * 0.8 + O.r) { const n = Math.min(6 * dt, O.m * 0.4); let need = n; const c = Math.min(O.base, need); O.base -= c; need -= c; if (need > 0 && O.held.length) { const h = O.held[0]; h.m = Math.max(0.2, h.m - need); } M.base += n * 0.8; if (Math.random() < dt * 12) FX.sparks(O.x + rnd(-20, 20), O.y - rnd(20, 120), 2, '#ffb04a'); }
+    }
+    // the bigger one drags the smaller towards it
+    const big = A.g > B.g ? A : B.g > A.g ? B : null, sm = big === A ? B : A; sm.drag = 0; if (big) big.drag = 0;
+    if (big && big.g >= sm.g + gap(st, big) && st.t > TT.safeT && d < big.pull + 70) { const k = 1 - d / (big.pull + 70), f = 60 + 170 * k; sm.drag = 0.3 + 0.7 * k; if (sm.dash <= 0) { sm.x += (big.x - sm.x) / d * f * dt; sm.y += (big.y - sm.y) / d * f * dt; } }
+    else { const need = (A.r + B.r) * 0.62; if (d < need && A.dash <= 0 && B.dash <= 0) { const p = (need - d) / 2, nx = (B.x - A.x) / d, ny = (B.y - A.y) / d; A.x -= nx * p; A.y -= ny * p; B.x += nx * p; B.y += ny * p; } }
+  }
+  function swallow(st, dt) {
+    for (const A of st.tw) {
+      const B = st.tw[1 - A.id]; if (st.t > TT.safeT && A.g >= B.g + gap(st, A) && dist(A, B) < A.r + 18 && B.dash <= 0) { A.eat += dt; if (Math.random() < dt * 30) FX.sparks(B.x, B.y - 40, 1, PCOL[B.id]); if (A.eat < TT.eatT) continue;
+        B.eaten = 1; st.end = { w: A.id, why: 'gulp', t: 0 }; st.stat.swallows[A.id]++; st.stat.wins[A.id]++; Sfx.play('ttGulp'); Lumen.flash('#fff2c8', 0.5); FX.hit(A.x, A.y - A.h * 0.3, { k: 2, col: PCOL[A.id] }); FX.word('GULP!', A.x, A.y - A.h - 60, PCOL[A.id], 58); for (const o of B.held) { o.a = Math.atan2(B.y - A.y, B.x - A.x) + rnd(-1, 1); o.rr = 60; o.lift = 0; A.held.push(o); } A.base += B.base; B.held = []; B.base = 0; A.pop = 1; if (!G.manual) G.slow = 0.35; rumble(B.id, 0.6, 1, 400); rumble(A.id, 0.3, 0.6, 300); Cam.punch(0.09);
+        for (const id of [0, 1]) if (typeof cpuSay === 'function' && cpuOn(id)) cpuSay(id, id === A.id ? 'Delicious!' : 'I am so dizzy!'); return;
+      } else A.eat = Math.max(0, A.eat - dt * 1.6);
+    }
+  }
+  // the wind keeps bringing small things in
+  function blown(st, dt) {
+    st.blow -= dt; if (st.blow > 0 || st.t > 38) return; st.blow = rnd(1.1, 1.9); if (st.items.length > 150) return; const top = Math.min(4, Math.max(1, Math.max(st.tw[0].g, st.tw[1].g)));
+    const s = st.place.stuff.filter(q => { const n = KIND[q[0]].need; return n <= top && !KIND[q[0]].fuel && (n >= top - 2 || Math.random() < 0.4); }); if (!s.length) return; const [k, , , v] = s[Math.floor(Math.random() * s.length)], x = rnd(420, 900), y = rnd(TAG.Y0 + 60, TAG.Y1 - 60); for (const X of [x, W0 - x]) st.drop(k, X, y + rnd(-20, 20), v);
+  }
+  function mirror(st) { for (const T of st.tw) { const p = G.players[T.id], q = st.end && st.end.w >= 0 && T.id === 1 - st.end.w ? falling(st) : seat(st, T); p.x = q.x - PW / 2; p.y = clamp(q.y, -110, 1060) - PH; p.vx = T.vx * 0.5; p.vy = 0; p.grounded = true; p.hide = true; p.noShade = true; p.face = T.fx < -0.2 ? -1 : T.fx > 0.2 ? 1 : p.face; } const lo = st.tw[0].y > st.tw[1].y ? st.tw[0] : st.tw[1], w = st.end && st.end.w >= 0 ? st.tw[st.end.w] : lo; Cam.lead = { x: w.x, y: w.y + 26 }; }
 
-  /* ---------- what's going on ----------
-     plan(st, id): { me, them, dx, dy, dist, threat (they are 3+ bigger), prey (I am 3+ bigger), warn (they could
-       swallow me soon), objs (things on the field I can lift: { o, d }), pond, lines, bounds, dashReady, aimed (a dash
-       now would fly at them), speedOf, coreR, pullR } */
+  /* ---------- what is going on: for the prompts and the computer ---------- */
   function plan(st, id) {
-    const A = st.tw[id], B = st.tw[1 - id], dx = B.x - A.x, dy = B.y - A.y, dist = Math.hypot(dx, dy * 1.3);
-    const early = st.t < TT.safeT - 1, threat = !early && B.size >= A.size + TT.swallowBy, prey = !early && A.size >= B.size + TT.swallowBy;
-    const objs = st.objs.filter(o => o.st === 'field').map(o => ({ o, d: Math.hypot(o.x - A.x, (o.y - A.y) * 1.3), lift: o.min <= A.size }));
-    const dn = Math.hypot(A.fx, A.fy) || 1, ca = (dx * A.fx + dy * A.fy) / (dn * (Math.hypot(dx, dy) || 1));
-    const aimed = A.held.length > 0 && ca > 0.96 && dist < 360;
-    return { me: A, them: B, dx, dy, dist, threat, prey, warn: threat && dist < pullR(B) * 1.3, objs, pond: POND, lines: LINES, bounds: bounds(st),
-      dashReady: A.dashCd <= 0 && A.stun <= 0, aimed, speedOf, coreR, pullR, inPond, segDist, TT };
+    const A = st.tw[id], B = st.tw[1 - id], d = dist(A, B), soon = st.t > TT.safeT - 1.5;
+    const n = Math.hypot(A.fx, A.fy) || 1, dx = B.x - A.x, dy = B.y - A.y, ca = (dx * A.fx + dy * A.fy) / (n * (Math.hypot(dx, dy) || 1));
+    return { me: A, them: B, dx, dy, dist: d, threat: soon && B.g >= A.g + gap(st, B), prey: soon && A.g >= B.g + gap(st, A), drag: A.drag, ready: A.cd <= 0 && A.stun <= 0, aimed: ca > 0.88 && d < 560 && A.held.length > 0, items: st.items, crops: st.crops, bounds: bounds(st), place: st.place, st, TT, KIND, vmax };
   }
 
   MODES.twistertag = {
-    plan, TT, KINDS,
+    plan, TT, grade,
     setup(st, L) {
-      for (const row of L.grid) row.fill('.');
-      st.stat = { wins: [0, 0], biggest: [1, 1], cows: [0, 0], swallows: [0, 0], got: [0, 0], hits: [0, 0], dashes: [0, 0], zaps: [0, 0] };
-      st.stats = { helps: 0 };
-      st.noHelp = !!this.testNoHelp;
-      st.t = 0; st.clock = 0;
-      K.fx(st);
+      for (const row of L.grid) row.fill('.'); TAG.sharp = 1.1;
+      Object.assign(st, { t: 0, clock: 0, noHelp: !!this.testNoHelp, stat: { wins: [0, 0], top: [0, 0], cows: [0, 0], swallows: [0, 0], got: [0, 0], hits: [0, 0], dashes: [0, 0] }, stats: { helps: 0 }, put: put(st), take: (T, o) => take(st, T, o), hit: hit(st), bounds: () => bounds(st), hideMarks: true, fires: [] });
+      st.drop = (k, x, y, v) => { const o = st.put(k, x, y, v); Object.assign(o, { st: 'fly', z: 420, vz: -120, vx: rnd(-60, 60), vr: rnd(-6, 6) }); return o; };
     },
-    resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; },
-    go() {
-      const st = G.mst;
-      Sfx.play('stormSiren');
-      const g = st.tw.filter(T => T.gold);
-      if (g.length) K.goldHelp(st, 'Gold head start for ' + NAMES[g[0].id] + ': starting at size 3!');
-      else if (st.round === 1) K.msg(st, 'Suck up stuff to grow! The action is a gust dash. 3 sizes bigger? Swallow the other twister!', '#ffffff', 4.4);
-      else K.msg(st, 'Round ' + st.round + '! SPIN!', '#ffffff', 2.2);
-    },
+    resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
+    go() { const st = G.mst, g = st.tw.find(T => T.gold); Sfx.play('stormSiren'); if (g) { st.stats.helps++; Sfx.play('stormHelp'); HUD.say(NAMES[g.id] + ' is a round behind and starts as an F1', 3); } else if (st.round === 1) HUD.say('Pick things up to grow. Two grades bigger? Swallow the other one!', 4.5); },
     step(dt) { tick(G.mst, dt, true); },
-    idle(dt) { const st = G.mst; if (st.tw) tick(st, dt, false); },
-    timeUp() {
-      const st = G.mst, [A, B] = st.tw;
-      let w = A.size !== B.size ? (A.size > B.size ? 0 : 1) : A.got !== B.got ? (A.got > B.got ? 0 : 1) : -1;
-      if (w >= 0) st.stat.wins[w]++;
-      st.res = true;
-      const why = w < 0 ? 'Time! Same size, same haul!' : A.size !== B.size ? 'Time! ' + NAMES[w] + ' is the bigger twister!' : 'Time! Same size, but ' + NAMES[w] + ' sucked up more!';
-      return { winner: w, reason: why };
-    },
-    tiebreak() {
-      const s = G.mst.stat;
-      if (s.got[0] !== s.got[1]) return { winner: s.got[0] > s.got[1] ? 0 : 1, reason: 'Most things sucked up this match wins the tiebreak!' };
-      return -1;
-    },
-    draw() { const st = G.mst; if (!st.tw) return; drawWorld(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.tw) drawTop(st); },
-    hud() { const st = G.mst; if (st.tw && G.match) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stat;
-      if (!s) return [];
-      const out = [
-        { label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() },
-        { label: 'Biggest size', values: s.biggest.slice() },
-        { label: 'Cows collected', values: s.cows.slice() },
-        { label: 'Swallows', values: s.swallows.slice() },
-      ];
-      const g = s.got;
-      out.push('★ Things sucked up: ' + NAMES[0] + ' ' + g[0] + ', ' + NAMES[1] + ' ' + g[1] + '. Missile hits: ' + s.hits[0] + ' / ' + s.hits[1] + '.');
-      const hl = K.helpLine(st.stats ? st.stats.helps : 0);
-      if (hl) out.push(hl);
-      return out;
-    },
+    idle(dt) { tick(G.mst, dt, false); },
+    timeUp() { const [A, B] = G.mst.tw; return Math.abs(A.m - B.m) < 1 ? -1 : A.m > B.m ? 0 : 1; }, // (the tick ends a round itself, just before this)
+    tiebreak() { const s = G.mst.stat; return s.got[0] !== s.got[1] ? { winner: s.got[0] > s.got[1] ? 0 : 1, reason: 'Most things picked up this match wins the tiebreak!' } : -1; },
+    stats() { const s = G.mst.stat; return s ? [{ label: 'Things picked up', values: s.got }, { label: 'Biggest twister', values: s.top.map(g => 'F' + g) }, { label: 'Cows', values: s.cows }, { label: 'Hits', values: s.hits }] : []; },
   };
 
-  /* ---------- drawing ---------- */
-  // things further away (smaller y) are drawn a little smaller
-  const depth = y => 0.8 + 0.2 * clamp((y - TT.Y0) / (TT.Y1 - TT.Y0), 0, 1);
-  function drawWorld(st) {
-    const t = st.clock, sh = st.shake > 0 ? (Math.random() - 0.5) * st.shake * 12 : 0, fl = K.flashA(st);
-    K.sky(0, t, { mood: 'storm', dark: 0.1 + wallM(st) / TT.wallMax * 0.35 });
-    K.farm(t * 8, t, { horizon: 128 });
-    ctx.save(); ctx.translate(sh, sh * 0.5);
-    // the field (crop rows, furrows, sprouts, stones, the far fence): one still picture
-    K.pic('ttfield', W + 80, H - TT.Y0 + 70, 40, 0, paintField, 0, TT.Y0 - 70);
-    // tufts of grass, little clover patches and the odd wildflower, nearer ones bigger (fixed spots, so they never jump)
-    for (let k = 0; k < 70; k++) {
-      const v = K.hash(k * 3 + 1), y = TT.Y0 + K.hash(k * 3 + 2) * (H - TT.Y0), sc = 0.6 + (y - TT.Y0) / (H - TT.Y0) * 0.8;
-      const x = K.lerp(K.lerp(TT.X0, -10, (y - TT.Y0 + 30) / (H - TT.Y0 + 30)), K.lerp(TT.X1, W + 10, (y - TT.Y0 + 30) / (H - TT.Y0 + 30)), K.hash(k * 3 + 3));
-      if (v < 0.6) {
-        ctx.strokeStyle = 'rgba(60,84,36,0.7)'; ctx.lineWidth = 1.5 * sc; ctx.beginPath();
-        for (let j = -1; j <= 1; j++) { ctx.moveTo(x + j * 3 * sc, y); ctx.lineTo(x + j * 5 * sc + Math.sin(t * 3 + k) * 1.5, y - 7 * sc); }
-        ctx.stroke();
-      } else if (v < 0.85) { ctx.fillStyle = 'rgba(80,110,50,0.55)'; ctx.beginPath(); ctx.ellipse(x, y, 10 * sc, 4 * sc, 0, 0, TAU); ctx.fill(); }
-      else { ctx.fillStyle = v < 0.93 ? '#f2e66a' : '#f4f0f8'; for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; circle(x + Math.cos(a) * 1.8 * sc, y - 3 * sc + Math.sin(a) * 1.8 * sc, 1.3 * sc); ctx.fill(); } ctx.fillStyle = v < 0.93 ? '#c87a1a' : '#f2c84a'; circle(x, y - 3 * sc, 0.9 * sc); ctx.fill(); ctx.fillStyle = 'rgba(60,84,36,0.7)'; ctx.fillRect(x - 0.5, y - 2 * sc, 1, 3 * sc); }
-    }
-    drawPond(st, t);
-    // the wall cloud: dark churning cloud closing in
-    const m = wallM(st);
-    if (m > 0) drawWall(st, t, m);
-    // shadows of everything, then everything from far to near
-    const items = [];
-    for (const o of st.objs) if (o.st === 'field' || o.st === 'drop') items.push({ y: o.y, f: () => drawObj(st, o, t) });
-    for (const o of st.shots) items.push({ y: o.y, f: () => drawObj(st, o, t) });
-    for (const T of st.tw) items.push({ y: T.y, f: () => drawTwister(st, T, t) });
-    for (const L of LINES) for (const p of L) items.push({ y: p.y, f: () => pole(p.x, p.y) });
-    items.sort((a, b) => a.y - b.y);
-    for (const it of items) it.f();
-    // the wires on top
-    for (const [a, b] of LINES) wire(a, b, t);
-    ctx.restore();
-    K.flashTop(fl * 0.4);
+  /* ---------- drawing: the land ---------- */
+  // the land of a round is painted in steps; the next round's is painted ahead while this one is played
+  const LAND = []; KEPT.push(() => { LAND.length = 0; });
+  function land(i) { if (LAND[i]) return LAND[i]; const k = Math.min(2, Math.max(1, canvas.width / W)), cv = document.createElement('canvas'); cv.width = W0 * k; cv.height = 790 * k; const c = cv.getContext('2d'); c.scale(k, k); c.translate(0, -290); return (LAND[i] = { cv, job: TAG.places[i].ground(c, Brush.rng(i * 7 + 3)), k, warm: [...new Set([...TAG.places[i].stuff, ...TAG.places[i].mid].map(q => q[0] + '|' + (q[3] || 0)))] }); }
+  function paintLand(i, ms) {
+    const q = land(i), t0 = performance.now();
+    while (q.job) { if (q.job.next().done) q.job = null; if (performance.now() - t0 > ms) return; }
+    while (q.warm.length) { const [k, v] = q.warm.pop().split('|'); TAG.sprite(k, +v % KIND[k].v); if (performance.now() - t0 > ms) return; }
   }
-  // the still field (origin: x 0, y TT.Y0 - 70): soil, crop rows with ridges, furrows and sprouts, clods, stones and
-  // the fence on the far side with grained rails
-  function paintField() {
-    ctx.translate(0, -(TT.Y0 - 70));
-    const R = n => K.hash(n * 1.53 + 0.37);
-    const fld = () => { ctx.beginPath(); ctx.moveTo(TT.X0 - 10, TT.Y0 - 34); ctx.lineTo(TT.X1 + 10, TT.Y0 - 34); ctx.lineTo(W + 30, H); ctx.lineTo(-30, H); ctx.closePath(); };
-    const g = ctx.createLinearGradient(0, TT.Y0 - 34, 0, H); g.addColorStop(0, '#647e40'); g.addColorStop(1, '#76944a');
-    ctx.fillStyle = g; fld(); ctx.fill();
-    ctx.save(); fld(); ctx.clip();
-    const rowAt = (u, y) => { const f = (y - (TT.Y0 - 30)) / (H - (TT.Y0 - 30)); return K.lerp(K.lerp(TT.X0, -10, f), K.lerp(TT.X1, W + 10, f), u); };
-    // furrows between the rows: dark soil with a lit far edge
-    for (let k = 0; k < 14; k++) {
-      const u = (k + 0.5) / 14;
-      ctx.strokeStyle = 'rgba(70,52,30,0.3)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(rowAt(u, TT.Y0 - 30), TT.Y0 - 30); ctx.lineTo(rowAt(u, H), H); ctx.stroke();
-      ctx.strokeStyle = 'rgba(40,30,16,0.15)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(rowAt(u, TT.Y0 - 30) + 1, TT.Y0 - 30); ctx.lineTo(rowAt(u, H) + 2, H); ctx.stroke();
-    }
-    // the crop rows: a ridge lit on one side, with sprouts along it
-    for (let k = 0; k < 15; k++) {
-      const u = k / 14, xTop = K.lerp(TT.X0, TT.X1, u), xBot = K.lerp(-10, W + 10, u);
-      ctx.strokeStyle = k % 2 ? 'rgba(90,120,52,0.6)' : 'rgba(130,160,80,0.5)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(xTop, TT.Y0 - 30); ctx.lineTo(xBot, H); ctx.stroke();
-      ctx.strokeStyle = 'rgba(190,210,130,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(xTop - 1.5, TT.Y0 - 30); ctx.lineTo(xBot - 2.5, H); ctx.stroke();
-      for (let y = TT.Y0 - 24; y < H; y += 9 + (y - TT.Y0) * 0.03) {
-        const f = (y - TT.Y0 + 30) / (H - TT.Y0 + 30), sc = 0.5 + f * 0.9, x = K.lerp(xTop, xBot, (y - TT.Y0 + 30) / (H - TT.Y0 + 30)) + (R(k * 97 + y) - 0.5) * 2;
-        ctx.fillStyle = R(k * 31 + y) < 0.5 ? '#5a8a34' : '#6e9e40';
-        ctx.beginPath(); ctx.ellipse(x - 2 * sc, y - 2 * sc, 2.6 * sc, 1.1 * sc, -0.5, 0, TAU); ctx.ellipse(x + 2 * sc, y - 2 * sc, 2.6 * sc, 1.1 * sc, 0.5, 0, TAU); ctx.fill();
-      }
-    }
-    for (let y = TT.Y0; y < H; y += 46) { ctx.fillStyle = 'rgba(60,80,36,0.12)'; ctx.fillRect(0, y, W, 3); }
-    // clods and stones in the furrows
-    for (let k = 0; k < 80; k++) {
-      const y = TT.Y0 - 20 + R(k + 300) * (H - TT.Y0 + 20), f = (y - TT.Y0 + 30) / (H - TT.Y0 + 30), sc = 0.5 + f * 0.9, x = rowAt((Math.floor(R(k + 301) * 14) + 0.5) / 14, y) + (R(k + 302) - 0.5) * 4, r = (1.2 + R(k + 303) * 2) * sc;
-      const stone = R(k + 304) < 0.3;
-      ctx.fillStyle = stone ? '#8a8478' : '#6a5434'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = stone ? 'rgba(255,255,255,0.4)' : 'rgba(150,120,80,0.5)'; ctx.beginPath(); ctx.ellipse(x - r * 0.3, y - r * 0.35, r * 0.55, r * 0.35, 0, 0, TAU); ctx.fill();
-    }
-    ctx.restore();
-    // the fence on the far side: posts with caps and shadows, two grained rails
-    ctx.fillStyle = 'rgba(30,40,20,0.25)'; ctx.fillRect(TT.X0 - 12, TT.Y0 - 34, TT.X1 - TT.X0 + 24, 3);
-    for (const ry of [TT.Y0 - 46, TT.Y0 - 38]) {
-      ctx.fillStyle = '#7a5434'; ctx.fillRect(TT.X0 - 10, ry - 1.5, TT.X1 - TT.X0 + 20, 3);
-      ctx.fillStyle = 'rgba(255,230,190,0.3)'; ctx.fillRect(TT.X0 - 10, ry - 1.5, TT.X1 - TT.X0 + 20, 0.9);
-      ctx.fillStyle = 'rgba(40,24,10,0.45)'; for (let x = TT.X0; x < TT.X1; x += 13) ctx.fillRect(x + R(x) * 8, ry - 0.3, 3 + R(x + 1) * 5, 0.7);
-    }
-    for (let x = TT.X0 - 10; x <= TT.X1 + 10; x += 40) {
-      ctx.fillStyle = 'rgba(30,40,20,0.3)'; ctx.beginPath(); ctx.ellipse(x + 2, TT.Y0 - 32, 5, 1.6, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#5e3e20'; ctx.fillRect(x - 2, TT.Y0 - 54, 4, 22);
-      ctx.fillStyle = 'rgba(255,230,190,0.25)'; ctx.fillRect(x - 2, TT.Y0 - 54, 1.2, 22);
-      ctx.fillStyle = '#3e2610'; ctx.fillRect(x + 1, TT.Y0 - 54, 1, 22);
-      ctx.fillStyle = '#4a2e14'; ctx.beginPath(); ctx.moveTo(x - 2.5, TT.Y0 - 54); ctx.lineTo(x, TT.Y0 - 57); ctx.lineTo(x + 2.5, TT.Y0 - 54); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#9aa0a8'; ctx.fillRect(x - 0.5, TT.Y0 - 47, 1, 1); ctx.fillRect(x - 0.5, TT.Y0 - 39, 1, 1);
-      ctx.strokeStyle = '#5a7a34'; ctx.lineWidth = 1; ctx.beginPath(); for (let j = -2; j <= 2; j++) { ctx.moveTo(x + j * 1.5, TT.Y0 - 32); ctx.lineTo(x + j * 2.5, TT.Y0 - 37 - (j & 1) * 2); } ctx.stroke();
-    }
+  // ploughed-up earth: painted into a picture of its own over the land
+  function scars(st) {
+    const cv = st.scar || (st.scar = document.createElement('canvas')); if (st.scarOf !== st.round) { st.scarOf = st.round; cv.width = 960; cv.height = 400; st.marks.length = 0; }
+    if (st.marks.length) { const c = cv.getContext('2d'); for (const [x, y, r, hot] of st.marks) { const X = x / 2, Y = (y - 290) / 2, R = r * 0.62; const P1 = hot ? ['rgba(24,14,16,0.5)', 'rgba(70,34,22,0.4)'] : st.place.scar || ['rgba(84,58,40,0.36)', 'rgba(140,102,64,0.36)', 'rgba(62,44,36,0.28)']; for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, d = Math.random() * R * 0.6, g = R * (0.4 + Math.random() * 0.55); c.drawImage(softPuff(P1[i % P1.length]), X + Math.cos(a) * d - g, Y + Math.sin(a) * d * 0.4 - g * 0.42, g * 2, g * 0.84); } } st.marks.length = 0; }
+    ctx.drawImage(cv, 0, 290, 1920, 800);
   }
-  // the pond's bank (origin: the pond's middle): grass, a muddy beach, stones half sunk along the rim
-  function paintBank() {
-    const P = POND;
-    ctx.fillStyle = '#5a7a3a'; ctx.beginPath(); ctx.ellipse(0, 4, P.rx + 10, P.ry + 8, 0, 0, TAU); ctx.fill();
-    const g = ctx.createLinearGradient(0, -P.ry - 4, 0, P.ry + 6); g.addColorStop(0, '#9a8a64'); g.addColorStop(1, '#6e5e40');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 2, P.rx + 4, P.ry + 4, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(60,46,28,0.4)'; for (let k = 0; k < 40; k++) { const a = K.hash(k + 11) * TAU, d = 0.96 + K.hash(k + 12) * 0.06; ctx.fillRect(Math.cos(a) * (P.rx + 2) * d, 2 + Math.sin(a) * (P.ry + 2) * d, 1.5, 1); }
-    for (let k = 0; k < 14; k++) {
-      const a = k / 14 * TAU + K.hash(k + 50) * 0.3, sx = Math.cos(a) * (P.rx + 5), sy = 3 + Math.sin(a) * (P.ry + 5), r = 3 + K.hash(k + 51) * 3.5;
-      ctx.fillStyle = '#7a766c'; ctx.beginPath(); ctx.ellipse(sx, sy, r * 1.3, r * 0.8, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#5a564e'; ctx.beginPath(); ctx.ellipse(sx + r * 0.3, sy + r * 0.2, r * 0.9, r * 0.5, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.ellipse(sx - r * 0.4, sy - r * 0.35, r * 0.55, r * 0.28, 0, 0, TAU); ctx.fill();
-      if (k % 3 === 0) { ctx.fillStyle = '#5a8a3a'; ctx.beginPath(); ctx.ellipse(sx - r * 0.2, sy - r * 0.6, r * 0.7, r * 0.3, 0, Math.PI, 0); ctx.fill(); }
-    }
-  }
-  function drawPond(st, t) {
-    const P = POND;
-    K.pic('ttbank', 2 * P.rx + 40, 2 * P.ry + 40, P.rx + 20, P.ry + 16, paintBank, P.x, P.y);
-    const g = ctx.createRadialGradient(P.x - 20, P.y - 10, 4, P.x, P.y, P.rx);
-    g.addColorStop(0, '#7ab4d0'); g.addColorStop(1, '#3a6a8a');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(P.x, P.y, P.rx, P.ry, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 1.5;
-    for (let k = 0; k < 3; k++) { const u = (t * 0.4 + k / 3) % 1; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(P.x + (k - 1) * 30, P.y + (k % 2) * 8, 8 + u * 30, 3 + u * 10, 0, 0, TAU); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    // the sky's reflection and a dark rim where the bank overhangs
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.ellipse(P.x - P.rx * 0.3, P.y - P.ry * 0.35, P.rx * 0.45, P.ry * 0.25, -0.1, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(20,40,50,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(P.x, P.y, P.rx - 1, P.ry - 1, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-    // lily pads
-    for (let k = 0; k < 3; k++) { const lx = P.x + P.rx * (0.3 + k * 0.18), ly = P.y + P.ry * (0.2 - k * 0.15); ctx.fillStyle = '#4e8a3e'; ctx.beginPath(); ctx.ellipse(lx, ly, 8, 3.5, 0, 0.3, TAU - 0.3); ctx.lineTo(lx, ly); ctx.fill(); }
-    // reeds
-    ctx.strokeStyle = '#3e5a2a'; ctx.lineWidth = 2;
-    for (let k = 0; k < 9; k++) { const a = Math.PI * (0.9 + k * 0.05), x = P.x + Math.cos(a) * P.rx, y = P.y + Math.sin(a) * P.ry; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.sin(t * 2 + k) * 3, y - 18 - (k % 3) * 5); ctx.stroke(); }
-    ctx.fillStyle = '#6a4626';
-    for (let k = 0; k < 9; k += 2) { const a = Math.PI * (0.9 + k * 0.05), x = P.x + Math.cos(a) * P.rx, y = P.y + Math.sin(a) * P.ry, tx = x + Math.sin(t * 2 + k) * 3 * 0.85, ty = y - (18 + (k % 3) * 5) * 0.85; rr(tx - 2, ty - 6, 4, 9, 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,220,180,0.35)'; for (let k = 0; k < 9; k += 2) { const a = Math.PI * (0.9 + k * 0.05), x = P.x + Math.cos(a) * P.rx, y = P.y + Math.sin(a) * P.ry, tx = x + Math.sin(t * 2 + k) * 3 * 0.85, ty = y - (18 + (k % 3) * 5) * 0.85; ctx.fillRect(tx - 1.5, ty - 5, 1, 6); }
-    ctx.fillStyle = '#3e6a2e'; for (let k = 0; k < 3; k++) { const lx = P.x + P.rx * (0.3 + k * 0.18), ly = P.y + P.ry * (0.2 - k * 0.15); ctx.fillRect(lx - 0.5, ly - 3, 1, 3); }
-    ctx.fillStyle = '#f4c8d8'; { const lx = P.x + P.rx * 0.48, ly = P.y + P.ry * 0.05; for (let j = 0; j < 5; j++) { const a = j / 5 * TAU; ctx.beginPath(); ctx.ellipse(lx + Math.cos(a) * 2, ly - 1 + Math.sin(a) * 1, 2.2, 1.1, a, 0, TAU); ctx.fill(); } ctx.fillStyle = '#f2d84a'; circle(lx, ly - 1, 1); ctx.fill(); }
-  }
-  function drawWall(st, t, m) {
-    const B = bounds(st);
-    ctx.save();
-    ctx.fillStyle = 'rgba(30,36,34,0.85)';
-    ctx.beginPath(); ctx.rect(-40, -40, W + 80, H + 80);
-    ctx.moveTo(B.x0, B.y0); ctx.lineTo(B.x0, B.y1); ctx.lineTo(B.x1, B.y1); ctx.lineTo(B.x1, B.y0); ctx.closePath();
-    ctx.fill('evenodd');
-    // a churning lip along the edge
-    // a churning lip of cloud along the edge: dark puffs, lighter tops, rolling the way the wind goes
-    const edge = (x0, y0, x1, y1, seed) => {
-      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 34);
-      for (const [col, r0, dy] of [['rgba(40,48,46,0.95)', 22, 4], ['rgba(78,88,84,0.9)', 16, -3], ['rgba(120,130,124,0.55)', 9, -9]]) {
-        ctx.fillStyle = col;
-        for (let k = 0; k <= n; k++) {
-          const u = (k + (t * 0.6) % 1) / n, x = K.lerp(x0, x1, u), y = K.lerp(y0, y1, u), r = r0 + K.hash(k + seed) * 10 + Math.sin(t * 3 + k * 1.7) * 4;
-          circle(x + Math.sin(t * 2 + k) * 4, y + dy, r); ctx.fill();
-        }
-      }
-    };
-    edge(B.x0, B.y0, B.x1, B.y0, 1); edge(B.x0, B.y0, B.x0, B.y1, 3); edge(B.x1, B.y0, B.x1, B.y1, 5); edge(B.x0, B.y1, B.x1, B.y1, 7);
-    // lightning flickers inside it
-    if (Math.sin(t * 5.3) > 0.97) { ctx.fillStyle = 'rgba(220,230,255,0.25)'; ctx.beginPath(); ctx.rect(-40, -40, W + 80, H + 80); ctx.moveTo(B.x0, B.y0); ctx.lineTo(B.x0, B.y1); ctx.lineTo(B.x1, B.y1); ctx.lineTo(B.x1, B.y0); ctx.closePath(); ctx.fill('evenodd'); }
-    ctx.restore();
-    K.windStreaks(t, { n: 8, a: 0.25, dir: 1, y0: B.y0, y1: B.y1 });
-  }
-  function pole(x, y) {
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 4, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 3, y - 90, 6, 90);
-    ctx.fillStyle = '#4a3018'; ctx.fillRect(x + 1, y - 90, 2, 90); ctx.fillStyle = 'rgba(255,230,190,0.3)'; ctx.fillRect(x - 3, y - 90, 1.2, 90);
-    ctx.fillStyle = 'rgba(40,24,10,0.5)'; for (let k = 0; k < 6; k++) ctx.fillRect(x - 1 + (k % 2), y - 80 + k * 13, 0.8, 7);
-    ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 4, y - 50, 3, 1.5); ctx.fillRect(x + 1, y - 38, 3, 1.5);
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x - 18, y - 84, 36, 4);
-    ctx.fillStyle = 'rgba(255,230,190,0.3)'; ctx.fillRect(x - 18, y - 84, 36, 1); ctx.fillStyle = '#4a3018'; ctx.fillRect(x - 18, y - 81, 36, 1);
-    ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 12, y - 80); ctx.lineTo(x - 2, y - 70); ctx.moveTo(x + 12, y - 80); ctx.lineTo(x + 2, y - 70); ctx.stroke();
-    for (const dx of [-14, 0, 14]) { ctx.fillStyle = '#5aa890'; rr(x + dx - 2.5, y - 89, 5, 5, 1.5); ctx.fill(); ctx.fillStyle = '#c8f0e0'; ctx.fillRect(x + dx - 1.5, y - 88.5, 1, 3); }
-  }
-  function wire(a, b, t) {
-    for (const dx of [-14, 0, 14]) {
-      ctx.strokeStyle = '#1e1e22'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(a.x + dx, a.y - 86); ctx.quadraticCurveTo((a.x + b.x) / 2 + dx, (a.y + b.y) / 2 - 64, b.x + dx, b.y - 86); ctx.stroke();
-    }
-    // the danger strip on the ground under the wires, and a crackle now and then
-    ctx.strokeStyle = 'rgba(255,225,74,0.35)'; ctx.lineWidth = 10; ctx.setLineDash([12, 10]);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
-    if (Math.sin(t * 7 + a.x) > 0.93) {
-      const u = (t * 3) % 1, x = K.lerp(a.x, b.x, u), y = K.lerp(a.y, b.y, u) - 70 - Math.sin(u * Math.PI) * 14;
-      ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 6, y - 4); ctx.lineTo(x, y + 2); ctx.lineTo(x - 3, y + 4); ctx.lineTo(x + 6, y + 10); ctx.stroke();
-    }
-  }
-  function drawObj(st, o, t) {
-    const k = KINDS[o.kind], s = k.s * depth(o.y), z = o.z || 0;
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 22 * s * (o.kind === 'shed' ? 2 : 1), 7 * s, 0, 0, TAU); ctx.fill();
-    const tip = o.wob ? Math.sin(t * 30) * 0.12 * o.wob + (o.tipX || 0) * 0.15 * o.wob : 0;
-    const rot = o.st === 'field' ? tip : o.rot;
-    K.debris(o.kind === 'fence' ? 'fence' : o.kind, o.x, o.y - k.h * s - z, rot, s * (o.kind === 'shed' ? 1.2 : 1));
-    if (o.kind === 'cow' && o.st === 'field' && Math.sin(t * 0.7 + o.x) > 0.995) Sfx.play('stormMoo');
-  }
-  function drawTwister(st, T, t) {
-    const sc = depth(T.y), h = funnelH(T) * sc, eatenU = T.eaten ? clamp(T.eaten / 0.6, 0, 1) : 0;
-    if (eatenU >= 1) return;
-    const B = st.tw[1 - T.id];
-    // the red warning ring: the other one could swallow me
-    if (B.size >= T.size + TT.swallowBy && st.t >= TT.safeT - 2 && Math.hypot(B.x - T.x, (B.y - T.y) * 1.3) < pullR(B) * 1.4 && !T.eaten) {
-      ctx.strokeStyle = 'rgba(255,74,58,' + (0.55 + 0.4 * Math.sin(t * 14)) + ')'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(T.x, T.y, coreR(T) + 14, (coreR(T) + 14) * 0.45, 0, 0, TAU); ctx.stroke();
-    }
-    // the pull ring on the ground in the player's colour
-    ctx.strokeStyle = PCOL[T.id]; ctx.globalAlpha = 0.45; ctx.lineWidth = 2; ctx.setLineDash([8, 8]); ctx.lineDashOffset = -t * 30;
-    ctx.beginPath(); ctx.ellipse(T.x, T.y, pullR(T), pullR(T) * 0.45, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-    // a swallow in progress: the bigger twister's core glows
-    if (T.swallow > 0) { ctx.fillStyle = 'rgba(255,74,58,' + T.swallow / TT.swallowT * 0.5 + ')'; ctx.beginPath(); ctx.ellipse(T.x, T.y, coreR(T) + 10, (coreR(T) + 10) * 0.45, 0, 0, TAU); ctx.fill(); }
-    // things orbiting behind the funnel
-    const orbit = front => {
-      for (const o of T.held) {
-        const s2 = Math.sin(o.a);
-        if ((s2 > 0) !== front) continue;
-        const u = o.hh, rr2 = (12 + T.size * 3 + u * (20 + T.size * 6)) * o.r * sc * 1.4;
-        const x = T.x + Math.cos(o.a) * rr2, y = T.y - u * h + s2 * rr2 * 0.3;
-        ctx.globalAlpha = front ? 1 : 0.6;
-        K.debris(o.kind, x, y, o.rot, KINDS[o.kind].s * 0.7 * sc);
-      }
-      ctx.globalAlpha = 1;
-    };
-    ctx.save();
-    if (eatenU > 0) { ctx.globalAlpha = 1 - eatenU; ctx.translate(T.x, T.y); ctx.scale(1 - eatenU * 0.8, 1 - eatenU * 0.8); ctx.translate(-T.x, -T.y); }
-    orbit(false);
-    const tint = T.spout ? '#7aa8c8' : T.id === 0 ? '#8a8a6a' : '#8a7462';
-    K.funnel(T.x, T.y, h, t * (1.2 + T.size * 0.05) + T.id * 3, {
-      w: (56 + T.size * 17) * sc, foot: (12 + T.size * 3) * sc, lean: clamp(T.vx * 0.14, -50, 50) * sc, col: tint, alpha: 0.9,
-      debris: false, dust: !T.spout, s: (0.55 + T.size * 0.06) * sc,
-    });
-    // a band of the player's colour round the funnel so you can tell them apart
-    ctx.strokeStyle = PCOL[T.id]; ctx.lineWidth = 4; ctx.globalAlpha = 0.85;
-    const by = T.y - h * 0.55, bw = K.lerp(12 + T.size * 3, 56 + T.size * 17, Math.pow(0.55, 1.7)) * sc / 2;
-    ctx.beginPath(); ctx.ellipse(T.x + clamp(T.vx * 0.14, -50, 50) * sc * 0.3, by, bw, bw * 0.3, 0, 0, Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
-    orbit(true);
-    // a waterspout's spray, a stunned twister's sparks
-    if (T.spout) { ctx.fillStyle = 'rgba(200,236,255,0.7)'; for (let k = 0; k < 6; k++) { const a = t * 6 + k; circle(T.x + Math.cos(a) * 24, T.y - 6 + Math.sin(a) * 4, 4); ctx.fill(); } }
-    if (T.stun > 0) { ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = t * 9 + k * 2; ctx.beginPath(); ctx.arc(T.x + Math.cos(a) * 18, T.y - h + 10 + Math.sin(a) * 6, 4, 0, TAU); ctx.stroke(); } }
-    if (T.dash > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 3; for (let k = 0; k < 4; k++) { const yy = T.y - h * (0.2 + k * 0.2); ctx.beginPath(); ctx.moveTo(T.x - T.fx * 30, yy); ctx.lineTo(T.x - T.fx * 80, yy); ctx.stroke(); } }
-    if (T.gold && st.t < 3) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(T.x, T.y, coreR(T) + 6, (coreR(T) + 6) * 0.45, 0, 0, TAU); ctx.stroke(); }
-    ctx.restore();
-    // the size, under the funnel
-    text(String(T.size), T.x, T.y + 14, 14, PCOL[T.id], 'center');
-  }
-  function drawTop(st) {
-    K.drawParts(st, 0);
-    K.rain(st.clock, { wind: 160, n: 90, a: 0.25 });
-    K.drawPops(st, 0, 0);
+  function backLand(st) {
+    const i = TAG.places.indexOf(st.place), t = st.clock; if (LAND._k !== canvas.width) { LAND.length = 0; LAND._k = canvas.width; } paintLand(i, 1e9); if (isLive() && st.t > 3) { const n = (i + 1) % TAG.places.length; paintLand(n, 3); } for (const k in LAND) if (+k >= 0 && +k !== i && +k !== (i + 1) % 5) delete LAND[k];
+    ctx.imageSmoothingEnabled = true; TAG.sky(st.place, t); ctx.drawImage(LAND[i].cv, 0, 290, W0, 790); scars(st);
+    // cloud shadows sliding over
+    ctx.save(); const sp = softPuff('rgba(18,20,44,1)'); for (let j = 0; j < 5; j++) { const x = ((j * 520 + t * 34) % (W0 + 900)) - 450, y = 420 + (j * 173) % 560; ctx.globalAlpha = 0.17; ctx.drawImage(sp, x - 330, y - 100, 660, 200); } ctx.restore();
+    if (st.place.under) st.place.under(st);
   }
 
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.25 : 1, live = G.match && G.match.phase === 'live';
-    K.drawMsg(st, st.msg, W - 14);
-    for (const T of st.tw) {
-      const w = 190 * z, h = 54 * z, x = T.id ? W - 16 - w : 16, y = H - 14 - h;
-      ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x, y, w, h, 12); ctx.fill();
-      ctx.strokeStyle = PCOL[T.id]; ctx.lineWidth = 2; rr(x, y, w, h, 12); ctx.stroke();
-      text(NAMES[T.id] + (K.quiet(T.id) ? ' (computer)' : ''), x + 12, y + 14 * z, 13 * z, PCOL[T.id], 'left', 'body');
-      text('size ' + T.size, x + 12, y + 37 * z, 20 * z, T.size >= 7 ? '#ffd84a' : '#ffffff', 'left');
-      // the size pips and the dash charge
-      for (let k = 0; k < 10; k++) { ctx.fillStyle = k < T.size ? PCOL[T.id] : 'rgba(255,255,255,0.15)'; rr(x + 92 * z + k * 9 * z, y + 30 * z, 7 * z, 12 * z, 2); ctx.fill(); }
-      const c = T.dashCd <= 0 ? 1 : 1 - T.dashCd / TT.dashCd;
-      text(c >= 1 ? 'dash ready' : 'dash', x + w - 12, y + 14 * z, 10 * z, c >= 1 ? C.gold : '#aab', 'right', 'body');
-      // a prompt over the head of a person in the first rounds
-      if (live && !K.quiet(T.id) && !T.eaten && (st.round <= 2 || T.gold)) {
-        const pl = plan(st, T.id);
-        let s = null, col = '#ffe7a8';
-        if (pl.warn) { s = 'RUN! Dash away: ' + K.key(T.id, 'act'); col = '#ff8a7a'; }
-        else if (pl.prey && pl.dist < 260) { s = 'Swallow ' + NAMES[1 - T.id] + '!'; col = C.gold; }
-        else if (T.spout) { s = 'Out of the pond!'; col = '#bfe6ff'; }
-        else if (pl.aimed && pl.dashReady) { s = 'Fire! ' + K.key(T.id, 'act'); col = C.gold; }
-        if (s) {
-          ctx.font = FONT(12 * z); const tw = ctx.measureText(s).width + 16, sx = clamp(T.x, tw / 2 + 8, W - tw / 2 - 8), sy = clamp(T.y - funnelH(T) - 26, 80, H - 90);
-          ctx.fillStyle = 'rgba(28,26,54,0.85)'; rr(sx - tw / 2, sy - 11 * z, tw, 22 * z, 11 * z); ctx.fill();
-          text(s, sx, sy, 12 * z, col, 'center', 'body');
-        }
-      }
-    }
+  /* ---------- drawing: things ---------- */
+  const visible = (x, y, m) => Cam.see(x, y - 40, m * Cam.z + 40);
+  function drawItem(st, o) {
+    const q = KIND[o.k], s = TAG.sc(o.y); if (!visible(o.x, o.y, q.w)) return; let rot = o.rot, y = o.y - o.z, dx = 0;
+    if (o.z > 4) { ctx.fillStyle = 'rgba(18,14,34,0.28)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, q.w * 0.36 * s, q.w * 0.1 * s, 0, 0, TAU); ctx.fill(); }
+    if (o.st === 'stand') { if (o.wob > 0) { dx = Math.sin(st.clock * 44 + o.wt * 9) * 2.6 * o.wob; rot += Math.sin(st.clock * 31 + o.wt) * 0.035 * o.wob; } if (o.run || o.hop === 1) { const g = Math.abs(Math.sin(st.clock * 13 + o.wt * 3)); y -= g * 7; rot += Math.sin(st.clock * 13 + o.wt * 3) * 0.09; } else if (q.wet) { y += Math.sin(st.clock * 2 + o.wt * 3) * 2; rot += Math.sin(st.clock * 1.6 + o.wt * 2) * 0.05; } }
+    TAG.draw(o.k, o.x + dx, y, { v: o.v, s, rot, flip: o.flip !== (o.run < 0 && !o.flip) && o.flip });
+    if (q.lamp && o.st === 'stand' && st.place.look.day < 0.9) Lumen.lamp(o.x, y + (q.lampY || -40) * s, 60 + q.w * 0.75, q.lamp, st.place.look.day < 0.7 ? 0.9 : 0.45);
   }
+  // standing crops, a row at a time; the ones near a twister thrash about
+  function pushCrops(st, push) {
+    const V = Cam.view(), C2 = TAG.CELL; for (const c of st.crops) { if (c.x0 > V.x + V.w + 40 || c.x0 + c.cols * C2 < V.x - 40) continue; const hh = TAG.cropH(c.k); for (let j = 0; j < c.rows; j++) { const y = c.y0 + j * TAG.ROW; push(y, () => {
+      const sp = TAG.cropStrip(c.k, j % 3), k = _spriteScale * sp.k, near = st.tw.filter(T => !T.eaten && Math.abs(T.y - y) < T.pull + 60), sway = Math.sin(st.clock * 1.7 + j * 0.6 + c.x0) * 2.5; let i = 0;
+      while (i < c.cols) {
+        if (c.cut[j * c.cols + i]) { i++; continue; } const x = c.x0 + i * C2, T = near.find(q => Math.abs(q.x - x - 15) < q.pull + 80);
+        if (T) { const dx = T.x - x - 15, d = Math.hypot(dx, (T.y - y) * 1.3), f = clamp(1 - d / (T.pull + 90), 0, 1), sk = clamp(dx / 90, -1, 1) * f * 0.7 + Math.sin(st.clock * 26 + i * 1.7 + j) * 0.16 * f; ctx.save(); ctx.transform(1, 0, -sk, 1, x, y); ctx.drawImage(sp, (16 + i % 8 * C2 - 3) * k, 0, (C2 + 6) * k, sp.height, -3, -hh - 2, C2 + 6, sp.height / k); ctx.restore(); i++; continue; }
+        let n = 1; while (i % 8 + n < 8 && i + n < c.cols && !c.cut[j * c.cols + i + n] && !near.some(q => Math.abs(q.x - c.x0 - (i + n) * C2 - 15) < q.pull + 80)) n++;
+        ctx.save(); ctx.transform(1, 0, -sway / hh, 1, x, y); ctx.drawImage(sp, (16 + i % 8 * C2 - 3) * k, 0, (n * C2 + 6) * k, sp.height, -3, -hh - 2, n * C2 + 6, sp.height / k); ctx.restore(); i += n;
+      } }); } }
+  }
+
+  /* ---------- drawing: the twisters ---------- */
+  const opt = (st, T) => { const s = TAG.sc(T.y) * (1 + 0.12 * Math.sin(T.pop * Math.PI)), k = T.fade; return { foot: T.r * 1.15 * s * (1 - k * 0.8), top: T.top * s * (1 - k * 0.7) * (0.35 + 0.65 * T.born), lean: clamp(T.vx * 0.2, -90, 90) * s, snake: (12 + T.sm * 0.1 + k * 50) * s, seed: T.id * 2, pal: T.fire > 0 ? 'fire' : T.wet ? 'water' : ['pip', 'bo'][T.id], spin: 0.85, s, H: T.h * s }; };
+  // where the rider sits
+  function seat(st, T) { const o = opt(st, T), p = FUNNEL.at(1, T.x, T.y, o.H, T.spin, o), bob = Math.sin(st.clock * 5 + T.id) * 3 * o.s; return { x: p.x, y: p.y + 6 * o.s + bob, s: o.s }; }
+  const heldAt = (T, h, o) => { const e = h.lift * h.lift * (3 - 2 * h.lift), p = FUNNEL.at(h.hv * e, T.x, T.y, o.H, T.spin, o), q = KIND[h.k], R = Math.max(p.r + 10 + q.w * 0.16, 0) * e + h.rr * (1 - e); return { x: p.x + Math.cos(h.a) * R, y: p.y + Math.sin(h.a) * R * 0.32, front: Math.sin(h.a) > 0, s: (q.need >= 3 ? 0.56 : q.need === 2 ? 0.72 : 0.92) * o.s * (0.94 + 0.1 * Math.sin(h.a)) }; };
+  function drawTwister(st, T) {
+    const t = st.clock, o = opt(st, T), dust = T.wet ? 'rgba(226,246,252,0.95)' : T.fire > 0 ? 'rgba(255,150,60,0.9)' : st.place.dust, A = plan(st, T.id), up = 1 - T.born;
+    if (T.eaten || T.fade >= 1) return;
+    ctx.save(); ctx.fillStyle = 'rgba(14,12,30,0.34)'; ctx.beginPath(); ctx.ellipse(T.x, T.y + 4, T.r * 1.9 * o.s, T.r * 0.72 * o.s, 0, 0, TAU); ctx.fill();
+    // how far it pulls, the dash filling up, and red while it can swallow
+    const hot = A.prey; ctx.globalAlpha = T.fade ? 0 : hot ? 0.55 + 0.3 * Math.sin(t * 12) : 0.4; ctx.strokeStyle = hot ? '#ff5038' : PCOL[T.id]; ctx.lineWidth = hot ? 5 : 3; ctx.setLineDash([16, 12]); ctx.lineDashOffset = t * 50 * (T.id ? 1 : -1); ctx.beginPath(); ctx.ellipse(T.x, T.y, T.pull, T.pull / 1.6, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = T.fade ? 0 : 0.95; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(14,12,30,0.5)'; ctx.beginPath(); ctx.ellipse(T.x, T.y, T.r * 1.5, T.r * 0.75, 0, 0, TAU); ctx.stroke(); ctx.strokeStyle = T.cd <= 0 ? '#ffffff' : PCOL[T.id]; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(T.x, T.y, T.r * 1.5, T.r * 0.75, 0, -1.57, -1.57 + TAU * clamp(1 - T.cd / TT.dashCd, 0, 1)); ctx.stroke(); ctx.globalAlpha = 1;
+    const F = Object.assign({}, o, { a: (0.97 - T.fade * 0.6) * (T.hurtT > 0 && Math.sin(t * 60) > 0 ? 0.7 : 1), mouth: true }), y = T.y - up * 260, held = front => { for (const h of T.held) { const p = heldAt(T, h, o); if (p.front !== front) continue; TAG.draw(h.k, p.x, p.y + KIND[h.k].h * 0.5 * p.s, { v: h.v, s: p.s, rot: h.rot || 0.001 }); } };
+    const bits = { n: 16 + T.g * 7, cols: T.fire > 0 ? ['#ffd24a', '#ff8a2a', '#fff2b0'] : st.place.bits, s: 1.1 + T.g * 0.12 };
+    if (T.born >= 1) FUNNEL.skirt(T.x, T.y, T.r * 1.7 * o.s, t, { col: dust, n: 12 + T.g }); FUNNEL.bits(T.x, y, o.H, T.spin, Object.assign({ front: false }, o, bits)); held(false);
+    FUNNEL.draw(T.x, y, o.H, T.spin, F);
+    if (T.born >= 1) FUNNEL.skirt(T.x, T.y, T.r * 1.7 * o.s, t, { col: dust, n: 12 + T.g, front: true }); FUNNEL.bits(T.x, y, o.H, T.spin, Object.assign({}, o, bits, { front: true })); held(true);
+    if (T.fire > 0) { for (let i = 0; i < 2; i++) if (Math.random() < 0.5) { const v = Math.random(), p = FUNNEL.at(v, T.x, T.y, o.H, T.spin, o); fxAdd({ kind: 'soft', x: p.x + rnd(-1, 1) * p.r, y: p.y, vx: rnd(-40, 40), vy: rnd(-130, -40), life: rnd(0.25, 0.6), col: ['rgba(255,196,80,0.9)', 'rgba(255,110,40,0.85)'][i], size: rnd(5, 12), grow: -8, grav: -80 }); } Lumen.lamp(T.x, T.y - o.H * 0.35, 330, '#ff8a3a', 1.3); }
+    const dk = 1 - st.place.look.day; if (dk > 0.05 && !(T.fire > 0)) { Lumen.lamp(T.x + o.lean * 0.4, y - o.H * 0.55, o.H * 0.8, T.id ? '#a8c8ff' : '#ffc898', 0.12 + dk * 1.15 + (Math.sin(t * 3.1 + T.id * 2) > 0.93 ? 0.6 : 0)); Lumen.lamp(o.lean + T.x, y - o.H - 20, 120, '#fff0d8', dk * 1.6); }
+    if (T.fade < 0.2) rider(st, T, seat(st, T), y - T.y);
+    ctx.restore();
+    // its grade, on the ground in front of it
+    if (!T.fade && T.born >= 1) { const yy = T.y + T.r * 0.75 + 17, z = 21 + T.g * 1.6 + 9 * Math.sin(T.pop * Math.PI); bigText('F' + T.g, T.x, yy, z, hot ? '#ffd24a' : PCOL[T.id], 1); }
+  }
+  // Pip surfs on a barn door, Bo sits in a bathtub
+  function rider(st, T, q, dy = 0) {
+    const end = st.end, won = end && end.w === T.id, A = plan(st, T.id), face = T.fx < -0.2 ? -1 : T.fx > 0.2 ? 1 : (T.id ? -1 : 1), s = 1.75 * q.s, tilt = clamp(T.vx / 900, -0.4, 0.4);
+    const mood = won ? 'happy' : T.stun > 0 ? undefined : A.drag > 0 || A.threat && A.dist < 420 ? 'scared' : A.prey ? 'fierce' : T.hurtT > 0 ? 'wow' : T.pop > 0 ? 'wow' : T.dash > 0 ? 'fierce' : 'happy';
+    ctx.save(); ctx.translate(q.x, q.y + dy); ctx.scale(s, s); ctx.rotate(tilt * 0.6 + Math.sin(st.clock * 3.4 + T.id) * 0.05);
+    ride(T.id, st.clock, { face, mood, tilt: -tilt * 0.5, stun: T.stun > 0 ? 1 : 0, vx: T.vx * 0.5, cheer: won, point: T.dash > 0 });
+    ctx.restore();
+  }
+  function ride(id, t, o = {}) {
+    const P2 = TAG, h = o.hero || ((x, y, e) => heroDraw(Object.assign({ id, x: x - PW / 2, y: y - PH, w: PW, h: PH, vx: 0, vy: 0, face: o.face || 1, grounded: true, alive: true, sx: 1, sy: 1, stun: o.stun || 0, noShade: true, mood: o.mood, tilt: o.tilt || 0, stompSafe: 0, input: NOIN }, e)));
+    if (id === 0) {
+      ctx.save(); ctx.rotate(0.04 * Math.sin(t * 5)); P2.P(ctx, [-25, 1, 19, -4, 27, 3, -17, 9], P2.lg(ctx, -25, 0, 27, 0, '#8a2c22', '#c8483a', '#e8745a'), '#3e0f0c', 1.6); P2.L(ctx, [-20, 1.8, 21, -2.4], '#f4ead2', 1.6); P2.L(ctx, [-15, 7, 24, 2.8], '#f4ead2', 1.6); P2.L(ctx, [-16, 2, 20, 2.4], '#f4ead2', 1.2); ctx.restore();
+      h(0, 3, { hands: o.cheer ? null : [[-17, -13 + Math.sin(t * 6) * 3], [17, -15 - Math.sin(t * 6) * 3]], pose: o.cheer ? 'cheer' : undefined });
+    } else { h(0, 0, { pose: o.cheer ? 'cheer' : 'sit', hands: o.cheer ? null : [[-17, -8], [17, -8]] }); ctx.save(); ctx.translate(0, 7); ctx.scale(0.94, 0.8); P2.K.bath.paint(ctx, 0); ctx.restore(); ctx.fillStyle = 'rgba(240,252,255,0.95)'; for (const [x, y, r] of [[-14, -13, 3.4], [-8, -14.4, 3], [13, -13.4, 3.6], [7, -14.2, 2.8], [18, -12.4, 2.4]]) { circle(x, y + 1 + Math.sin(t * 4 + x) * 0.6, r); ctx.fill(); } for (const s of [-1, 1]) { ctx.fillStyle = HERO_SKIN[1].mid; ctx.strokeStyle = HERO_SKIN[1].edge; ctx.lineWidth = 1.2; if (!o.cheer) { circle(s * 17, -11, 3); ctx.fill(); ctx.stroke(); } } }
+  }
+  TAG.ride = ride;
+  // the loser: round and round and out of the top, or down on an umbrella as the funnel dies
+  function falling(st) {
+    const e = st.end, L = st.tw[1 - e.w], A = st.tw[e.w], u = e.t; let x, y, rot = 0, brolly = false;
+    if (e.why === 'gulp') { const o = opt(st, A), k = clamp(u / 1.25, 0, 1), d = A.x > 960 ? -1 : 1; if (k < 1) { const p = FUNNEL.at(0.1 + k * 0.9, A.x, A.y, o.H, A.spin, o), a = u * 11; x = p.x + Math.cos(a) * (p.r + 16); y = p.y + Math.sin(a) * (p.r + 16) * 0.32; rot = u * 9; } else { const v = Math.min(u - 1.25, 3); x = A.x + d * (110 + v * 210); y = A.y - o.H - 20 - Math.sin(Math.min(1, v * 1.5) * 1.57) * 70 + v * v * 60; brolly = v > 0.2; } }
+    else { const o = opt(st, L); x = L.x + Math.sin(u * 2) * 26; y = Math.min(L.y, L.y - L.h * o.s * (1 - clamp((u - 0.15) / 2.1, 0, 1))); brolly = y < L.y - 4 && u > 0.2; }
+    return { x, y, rot, brolly, L };
+  }
+  function loser(st) {
+    const e = st.end; if (!e || e.w < 0) return; const u = e.t, s = 1.6; if (e.why === 'time') { st.tw[1 - e.w].fade = clamp(u / 0.9, 0, 1); if (u < 0.18) return; } const { x, y, rot, brolly, L } = falling(st);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (rot) { ctx.translate(0, -13); ctx.rotate(rot); ctx.translate(0, 13); }
+    if (brolly) { const c = ['#f2c53a', '#4fb8a0'][L.id]; ctx.rotate(Math.sin(u * 5) * 0.14); TAG.L(ctx, [6, -12, 6, -46], '#5a3a24', 1.8); for (let i = 0; i < 5; i++) { ctx.fillStyle = i & 1 ? '#fff6e4' : c; ctx.beginPath(); ctx.moveTo(6, -58); ctx.quadraticCurveTo(-16 + i * 9 - 2, -56, -18 + i * 9.6, -43); ctx.quadraticCurveTo(-13 + i * 9.6, -47, -8.4 + i * 9.6, -43); ctx.quadraticCurveTo(-6 + i * 9, -56, 6, -58); ctx.fill(); } }
+    heroDraw({ id: L.id, x: -PW / 2, y: -PH, w: PW, h: PH, vx: 0, vy: brolly ? 60 : 500, face: 1, grounded: !brolly && !rot, alive: true, sx: 1, sy: 1, stun: rot ? 1 : 0, noShade: true, mood: brolly ? 'sad' : undefined, hands: brolly ? [null, [7, -18]] : null, stompSafe: 0, input: NOIN }); ctx.restore();
+  }
+
+  Object.assign(MODES.twistertag, {
+    backdrop() { const S = G.mst.place && G.mst.place.sky; ctx.fillStyle = S ? S.near[1] : '#334'; ctx.fillRect(0, 0, W, H); return true; },
+    back() { if (G.mst.tw) backLand(G.mst); },
+    draw() {
+      const st = G.mst; if (!st.tw) return; const list = [], push = (y, f) => list.push([y, f]);
+      for (const o of st.items) push(o.st === 'fly' ? o.y + 2 : o.y, () => drawItem(st, o)); for (const o of st.shots) push(o.y, () => drawItem(st, o)); pushCrops(st, push); if (st.place.things) st.place.things(st, push); for (const T of st.tw) push(T.y, () => drawTwister(st, T));
+      list.sort((a, b) => a[0] - b[0]); for (const q of list) q[1](); if (st.place.over) st.place.over(st); loser(st);
+    },
+    drawTop() {
+      const st = G.mst; if (!st.tw) return; const t = st.clock, k = wallK(st), V = Cam.view();
+      // the storm's wall: churning cloud from every side
+      if (k > 0) { const B = bounds(st), S = st.place.sky, d = Brush.a(Brush.dark(S.cl[2], 0.3), 0.92), g = (x0, y0, x1, y1, x, y, w, h) => { const q = ctx.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, d); q.addColorStop(0.6, Brush.a(S.cl[2], 0.8)); q.addColorStop(1, Brush.a(S.cl[2], 0)); ctx.fillStyle = q; ctx.fillRect(x, y, w, h); }; const e = 50;
+        g(B.x0 - 260, 0, B.x0 + e, 0, 0, -170, B.x0 + e, 1250); g(B.x1 + 260, 0, B.x1 - e, 0, B.x1 - e, -170, W0 - B.x1 + e, 1250); g(0, B.y1 + 170, 0, B.y1 + 10, B.x0 - 50, B.y1 + 10, B.x1 - B.x0 + 100, 1070 - B.y1); const P1 = [softPuff(Brush.a(S.cl[2], 0.95)), softPuff(Brush.a(Brush.mix(S.cl[1], S.cl[2], 0.3), 0.9)), softPuff(Brush.a(Brush.mix(S.cl[0], S.cl[1], 0.6), 0.7))];
+        for (const s2 of [0, 1]) { const q = Math.sin(t * 2.3 + s2 * 4) * Math.sin(t * 7.1 + s2); if (q > 0.72) Lumen.lamp(s2 ? B.x1 + 120 : B.x0 - 120, 420 + 420 * (0.5 + 0.5 * Math.sin(t * 0.9 + s2 * 2)), 330, '#cfe0ff', (q - 0.72) * 5); }
+        for (let i = 0; i < 40; i++) for (const s of [0, 1]) { const y = -140 + ((i * 97 + t * (90 + i % 4 * 30) * (s ? 1 : -1)) % 1240 + 1240) % 1240, r = 80 + 34 * Math.sin(i * 3.1 + t), x = (s ? B.x1 + 34 : B.x0 - 34) + (s ? 1 : -1) * ((i * 53) % 90) + Math.sin(t * 2 + i) * 14; if (x < V.x - 160 || x > V.x + V.w + 160) continue; ctx.globalAlpha = 0.85 * Math.min(1, k * 8); ctx.drawImage(P1[i % 3], x - r, y - r * 0.8, r * 2, r * 1.6); }
+        for (let i = 0; i < 22; i++) { const x = B.x0 + ((i * 137 + t * 120) % (B.x1 - B.x0 + 1)), r = 70 + 26 * Math.sin(i * 2.3 + t); ctx.drawImage(P1[i % 3], x - r, B.y1 + 44 + (i * 31) % 40 - r * 0.6, r * 2, r * 1.3); } ctx.globalAlpha = 1; }
+      if (st.place.rain) { ctx.save(); ctx.strokeStyle = 'rgba(214,232,248,0.3)'; ctx.lineWidth = 1.4 / Cam.z; ctx.beginPath(); const n = Math.round(190 * st.place.rain); for (let i = 0; i < n; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.8, x = V.x + (((i * 0.7549 % 1 * V.w - t * 420 * v) % V.w) + V.w) % V.w, y = V.y + ((i * 0.5698 % 1 * V.h + t * 1250 * v) % V.h); ctx.moveTo(x, y); ctx.lineTo(x - 9 * v, y + 27 * v); } ctx.stroke(); ctx.restore(); }
+      // straw and leaves carried across on the wind
+      ctx.save(); for (let i = 0; i < 26; i++) { const v = 0.7 + (i % 6) * 0.13, x = V.x + ((i * 211 + t * 360 * v) % (V.w + 80)) - 40, y = V.y + ((i * 149 + Math.sin(t * 1.4 + i) * 40) % V.h + V.h) % V.h; ctx.globalAlpha = 0.75; ctx.fillStyle = st.place.bits[i % st.place.bits.length]; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 5 * v + i); ctx.fillRect(-4.5, -1.3, 9, 2.6); ctx.restore(); } ctx.restore();
+      if (!(st.bz > 0) && Math.random() < 0.004) { st.bz = 0.3; Lumen.flash('#dce8ff', 0.16); Sfx.play('ttFar'); } else if (st.bz > 0) st.bz -= 0.016;
+    },
+    hud() {
+      const st = G.mst; if (!st.tw || !G.match) return; const z = hudBig() ? 1.25 : 1, on = G.match.phase === 'live';
+      for (const T of st.tw) {
+        const w = 176 * z, h = 40 * z, x = T.id ? W - 14 - w : 14, y = H - 12 - h, a = TT.GR[T.g], b = TT.GR[T.g + 1], k = T.g > 4 ? 1 : clamp((T.sm - a) / (b - a), 0, 1);
+        ctx.fillStyle = 'rgba(20,22,28,0.72)'; rr(x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = PCOL[T.id]; ctx.lineWidth = 2; rr(x, y, w, h, h / 2); ctx.stroke();
+        text('F' + T.g, x + 28 * z, y + h / 2 + 1, (22 + 8 * Math.sin(T.pop * Math.PI)) * z, PCOL[T.id], 'center'); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x + 52 * z, y + 12 * z, 108 * z, 9 * z, 4.5 * z); ctx.fill(); ctx.fillStyle = T.g > 4 ? C.gold : PCOL[T.id]; if (k > 0.04) { rr(x + 52 * z, y + 12 * z, 108 * z * k, 9 * z, 4.5 * z); ctx.fill(); }
+        const c = clamp(1 - T.cd / TT.dashCd, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(x + 52 * z, y + 26 * z, 108 * z, 4 * z, 2 * z); ctx.fill(); ctx.fillStyle = c >= 1 ? '#ffffff' : 'rgba(255,255,255,0.5)'; rr(x + 52 * z, y + 26 * z, Math.max(4, 108 * z * c), 4 * z, 2 * z); ctx.fill();
+        if (!on || K.quiet(T.id) || T.eaten || st.end) continue; const A = plan(st, T.id), q = seat(st, T), at = [q.x, q.y - 60 * q.s];
+        if (A.drag > 0 && A.ready) HUD.prompt(T.id, 'act', 'Get out!', { at }); else if (A.aimed && A.ready && (st.round <= 2 || T.held.some(o => o.m > 6))) HUD.prompt(T.id, 'act', 'Throw', { at }); else if (st.round === 1 && st.t < 6 && st.t > 1.5) HUD.prompt(T.id, ['left', 'right'], 'Go', { at });
+        if (A.prey && A.dist < 700) HUD.point(st.tw[1 - T.id].x, st.tw[1 - T.id].y - st.tw[1 - T.id].h - 90, { id: T.id, text: 'Swallow!' });
+      }
+    },
+  });
 
   /* ---------- sounds ---------- */
-  Sfx.extra.twistertagSuck = function (v) { this.tone(300 + (v || 1) * 60, 0.18, 'sine', 0.035, 900 + (v || 1) * 120); };
-  Sfx.extra.twistertagDash = function () { this.tone(200, 0.3, 'sawtooth', 0.025, 900); };
-  Sfx.extra.twistertagHit = function () { this.tone(160, 0.18, 'square', 0.05, 60); this.tone(900, 0.06, 'triangle', 0.03, 300); };
-  Sfx.extra.twistertagZap = function () { for (let k = 0; k < 4; k++) this.tone(1200 + k * 300, 0.05, 'square', 0.025, 400, k * 0.05); };
-  Sfx.extra.twistertagGulp = function () { this.tone(400, 0.5, 'sawtooth', 0.05, 60); this.tone(90, 0.6, 'sine', 0.06, 40, 0.2); };
+  Object.assign(Sfx.extra, {
+    ttSuck(p) { const k = p || 1; this.tone(260 * k, 0.13, 'sine', 0.045, 900 * k); this.noise(0.08, { f: 900 * k, to: 2600 * k, vol: 0.03 }); },
+    ttMow() { this.noise(0.09, { f: 1700, to: 3200, vol: 0.028 }); },
+    ttGrade(g) { const b = 220 * Math.pow(1.19, g || 1); [1, 1.25, 1.5, 2].forEach((k, i) => this.tone(b * k, 0.16, 'triangle', 0.05, null, i * 0.055)); this.noise(0.6, { f: 200, to: 1500, vol: 0.07 }); },
+    ttDash() { this.noise(0.34, { f: 500, to: 2800, vol: 0.12 }); this.tone(170, 0.26, 'sawtooth', 0.03, 620); },
+    ttReady() { this.tone(880, 0.07, 'triangle', 0.03, 1320); },
+    ttHit() { this.noise(0.2, { f: 900, to: 180, vol: 0.18 }); this.tone(150, 0.2, 'square', 0.055, 55); this.tone(1400, 0.05, 'triangle', 0.03, 500); },
+    ttGulp() { this.tone(520, 0.42, 'sawtooth', 0.05, 70); this.tone(80, 0.6, 'sine', 0.09, 38, 0.3); this.noise(0.7, { f: 2400, to: 160, vol: 0.14 }); this.tone(180, 0.12, 'square', 0.05, 90, 0.62); },
+    ttBreak() { this.noise(0.3, { f: 1500, to: 260, vol: 0.12 }); for (let i = 0; i < 4; i++) this.tone(rnd(260, 520), 0.06, 'square', 0.025, 140, i * 0.045); },
+    ttBarn() { this.tone(90, 0.7, 'sawtooth', 0.05, 180); this.noise(0.8, { f: 400, to: 1300, vol: 0.12 }); for (let i = 0; i < 5; i++) this.tone(rnd(200, 420), 0.05, 'square', 0.03, 130, i * 0.09); },
+    ttSnap() { this.tone(1500, 0.05, 'square', 0.04, 500); this.noise(0.16, { f: 2600, to: 500, vol: 0.1 }); this.tone(240, 0.3, 'sawtooth', 0.03, 90, 0.04); },
+    ttFire() { this.noise(0.9, { f: 160, to: 1900, vol: 0.17 }); this.tone(70, 0.7, 'sawtooth', 0.06, 190); },
+    ttRope() { this.tone(420, 1, 'sine', 0.05, 110); this.noise(0.9, { f: 1500, to: 200, vol: 0.06 }); },
+    ttStampede() { for (let i = 0; i < 22; i++) this.tone(rnd(60, 95), 0.07, 'sine', 0.05, 44, i * 0.09 + rnd(0, 0.04)); this.tone(150, 0.6, 'sawtooth', 0.03, 115, 0.2); },
+    ttHum() { this.tone(120, 1.05, 'sawtooth', 0.022, 900); },
+    ttBolt() { this.noise(0.12, { f: 5000, to: 1200, vol: 0.2 }); this.noise(1.1, { f: 420, to: 70, vol: 0.2, delay: 0.05 }); this.tone(60, 0.8, 'sawtooth', 0.06, 32, 0.04); },
+    ttSplosh() { this.noise(0.6, { f: 1600, to: 240, vol: 0.16 }); this.tone(110, 0.4, 'sine', 0.07, 260); },
+    ttTrain() { for (const d of [0, 0.5]) { this.tone(311, 0.4, 'square', 0.03, 305, d); this.tone(392, 0.4, 'square', 0.03, 385, d); this.tone(466, 0.4, 'square', 0.022, 458, d); } },
+    ttDing() { this.tone(1180, 0.16, 'triangle', 0.06, 1170); this.tone(2360, 0.08, 'sine', 0.02); },
+    ttFar() { this.noise(1.5, { f: 150, to: 60, vol: 0.06 }); },
+    ttCluck() { for (let i = 0; i < 3; i++) this.tone(620 + i * 70, 0.05, 'square', 0.022, 900, i * 0.07); }, ttOink() { this.tone(300, 0.1, 'sawtooth', 0.035, 180); this.tone(340, 0.12, 'sawtooth', 0.035, 200, 0.12); },
+    ttBaa() { for (let i = 0; i < 6; i++) this.tone(430 + (i & 1) * 40, 0.05, 'sawtooth', 0.028, 400, i * 0.05); }, ttQuack() { for (let i = 0; i < 2; i++) this.tone(420, 0.09, 'square', 0.028, 300, i * 0.11); },
+    ttHorn() { this.tone(370, 0.22, 'square', 0.03); this.tone(466, 0.22, 'square', 0.03); }, ttHonk() { this.tone(110, 0.8, 'sawtooth', 0.05, 106); this.tone(165, 0.8, 'sawtooth', 0.035, 160); },
+    ttOrgan() { [523, 659, 784, 1047, 784, 1175, 1047].forEach((f, i) => this.tone(f * (1 + i * 0.02), 0.13, 'square', 0.03, f * 1.03, i * 0.09)); },
+  });
 
   /* ---------- the level ---------- */
+  // Pip had time for the flying cap and a scarf; Bo was in the bath
+  defineOutfit('w33twist', { pip: [['pilotcap', { col: '#8a5a32', lens: '#ffe9a0', scarf: '#f6f0dc' }], ['belt', { col: '#5b3a24' }]], bo: [['swimcap', { col: '#7fd0b4' }], ['scarf', { col: '#fff4dc' }]] });
   STORMCHASE.defs.twistertag = {
-    name: 'Twister Tag', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true,
+    name: 'Twister Tag', recordName: 'Twister Tag 2', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true, outfit: 'w33twist',
+    big: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 120], leash: false, y: 0.5 },
     match: { bestOf: 5, roundTime: TT.roundTime },
-    act: { label: 'dash' },
-    tagLift: 10,
-    legend: {
-      pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin around',
-      bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> spin around',
-      pad: 'stick spins around,',
-    },
-    tip: 'You ARE a tornado! Suck up hay, cows and tractors to grow. The action is a gust dash that fires your biggest thing. Get 3 sizes bigger and swallow the other twister!',
+    act: { label: 'dash' }, tagLift: 10,
+    legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin around', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> spin around', pad: 'stick spins around,' },
+    tip: 'You ARE a tornado! Pick things up to grow from F0 to F5. The action is a dash that throws your biggest thing. Two grades bigger? Swallow the other twister!',
     switches: {}, signs: [],
-    map: K.stubMap(),
+    map: [...Array(23).fill('.'.repeat(64)), '.'.repeat(14) + '1' + '.'.repeat(34) + '2' + '.'.repeat(14), ...Array(12).fill('.'.repeat(64))],
   };
 })();

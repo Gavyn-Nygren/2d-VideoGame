@@ -101,17 +101,16 @@ fs.mkdirSync(out, { recursive: true });
       }
       for (const code of Object.keys(held)) await key(code, false);
       check(mode, 'a scripted person on real keys grabs 2 olive branches', s.branches >= 2, `${s.branches} branches in ${t.toFixed(1)} s, gauge ${s.got}`);
-      // after the lap line the jobs swap: the computer plays lap 1 to the end, then people take over
+      // after the lap line both keep their jobs: the computer plays lap 1 to the end, then people take over
       await page.evaluate(() => { const P = window.__pipbo, G = P.G; G.cpuOn = [true, true]; let n = 0; while (G.mst.ph.lap < 1 && n++ < 120 * 120) P.step(P.DT); G.cpuOn = [false, false]; for (const p of G.players) for (const k in p.input) p.input[k] = false; });
-      await page.keyboard.down('KeyD'); await run(1.6); let m = await S();
-      check(mode, 'lap 2: Pip drives now, D gallops', m.lap === 1 && m.driver === 0 && m.v > 150, `lap ${m.lap + 1}, driver ${m.driver}, v ${m.v}`);
-      check(mode, 'lap 2: action words swapped (buttons and legend)', m.labels[0] === 'gallop' && m.labels[1] === 'grab' && m.btn[0] === 'gallop' && m.btn[1] === 'grab' && /lanes/.test(m.leg[0]) && /hold, then let go/.test(m.leg[1]), m.btn.join('/') + ' | ' + m.leg.join(' | '));
-      check(mode, 'lap 2: hints name the new keys (W / S for Pip, / for Bo)', /W/.test(m.hints[0]) && /S/.test(m.hints[0]) && /\//.test(m.hints[1]), m.hints.join(' | '));
-      const dnKey = m.lane === 2 ? 'KeyW' : 'KeyS';
+      await page.keyboard.down('ArrowRight'); await run(1.6); let m = await S();
+      check(mode, 'lap 2: Bo still drives, → gallops', m.lap === 1 && m.driver === 1 && m.v > 150, `lap ${m.lap + 1}, driver ${m.driver}, v ${m.v}`);
+      check(mode, 'lap 2: the same action words (buttons)', m.labels.join() === 'grab,gallop' && m.btn.join() === 'grab,gallop', m.btn.join('/'));
+      const dnKey = m.lane === 2 ? 'ArrowUp' : 'ArrowDown';
       await page.keyboard.down(dnKey); await run(0.1); await page.keyboard.up(dnKey); await run(0.3); let n2 = await S();
-      check(mode, 'lap 2: ' + (dnKey === 'KeyW' ? 'W moves Pip\'s chariot a lane up' : 'S moves Pip\'s chariot a lane down'), n2.lane === m.lane + (dnKey === 'KeyW' ? -1 : 1), `${m.lane} -> ${n2.lane}`);
-      await page.keyboard.down('Slash'); await run(0.4); let n3 = await S(); await page.keyboard.up('Slash'); await page.keyboard.up('KeyD');
-      check(mode, 'lap 2: Bo\'s / swings the hook out', n3.reach > 0.9, 'reach ' + n3.reach);
+      check(mode, 'lap 2: ' + (dnKey === 'ArrowUp' ? '↑ moves the chariot a lane up' : '↓ moves the chariot a lane down'), n2.lane === m.lane + (dnKey === 'ArrowUp' ? -1 : 1), `${m.lane} -> ${n2.lane}`);
+      await page.keyboard.down('KeyF'); await run(0.4); let n3 = await S(); await page.keyboard.up('KeyF'); await page.keyboard.up('ArrowRight');
+      check(mode, 'lap 2: Pip\'s F swings the hook out', n3.reach > 0.9, 'reach ' + n3.reach);
     }
 
     if (mode === 'pad') {

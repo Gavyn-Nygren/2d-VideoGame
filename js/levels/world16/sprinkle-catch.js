@@ -48,6 +48,8 @@ const SPRINKLE = {
   roundT: 35, sdCap: 25,
   gobR: 22, megaR: 44, gobG: 1300, megaG: 1050, gobBounce: 800, megaBounce: 700, jellyBounce: 930, gobLife: 11, gobWarn: 1.2,
   beltV: 90, cuLeft: 12, cuGap: 6,
+  pigAt: 10.5, pigHp: 4, pigStay: 11, pigR: 33,                    // the piñata pig: four hits (a jump into it, or a bump)
+  floodAt: 10, floodT: 6.6, floodRate: 11,                         // the last ten seconds: the shop's two giant jars tip over
 };
 const SPRINKLE_KINDS = {
   sprinkle: { pts: 1, r: 5, g: 420, max: 250 },
@@ -380,6 +382,44 @@ function sprinkleGobStep(st, g, dt, live) {
   }
 }
 
+/* ---------- the piñata pig and the gumball flood ---------- */
+function sprinklePigNew(st) {
+  // over the middle wafer (whoever holds it gets the hits), or in the gap beside the cake
+  const cake = st.twist === 'cake', left = sprinkleRand() < 0.5;
+  st.pin = { hx: cake ? (left ? 300 : 660) : 480, hy: cake ? 332 : 184, x: 480, y: 60, a: (left ? 1 : -1) * 0.5, av: 0, u: 0, t: 0, hp: SPRINKLE.pigHp, cd: [0, 0], hurt: 0, up: 0 };
+  Sfx.play('sprinklePigIn'); sprinkleWord(st, st.pin.hx, cake ? 280 : 236, 'Piñata! Jump into it!', C.gold); st.vis.words[st.vis.words.length - 1].big = 1;
+}
+function sprinklePigStep(st, dt, live) {
+  if (!st.pin) { if (live && !st.sd && !st.pigDone && st.t >= SPRINKLE.pigAt) { st.pigDone = true; sprinklePigNew(st); } return; }
+  const q = st.pin, len = q.hy - 96; q.t += dt; q.hurt = Math.max(0, q.hurt - dt * 4); q.u = Math.min(1, q.u + dt * 1.5);
+  q.av += (-16 * q.a - 0.9 * q.av) * dt; q.a = clamp(q.a + q.av * dt, -0.9, 0.9);
+  if (q.t > SPRINKLE.pigStay || !live) { q.up += dt * 1.6; if (q.up >= 1) { st.pin = null; return; } }
+  const l = len * (1 - Math.pow(1 - q.u, 3)) * (1 - q.up * q.up) - q.up * 60; q.x = q.hx + Math.sin(q.a) * l; q.y = 96 + Math.cos(q.a) * l;
+  if (!live || q.up > 0) return;
+  for (const p of G.tickN & 1 ? [G.players[1], G.players[0]] : G.players) {
+    const s = st.pl[p.id]; q.cd[p.id] = Math.max(0, q.cd[p.id] - dt);
+    if (q.cd[p.id] > 0 || p.stun > 0 || (p.vy > -60 && s.dashT <= 0)) continue;
+    const nx = clamp(q.x, p.x, p.x + p.w), ny = clamp(q.y, p.y - 12, p.y + p.h); if (Math.hypot((q.x - nx) / 1.15, q.y - ny) > SPRINKLE.pigR - 6) continue;
+    const dir = Math.sign(q.x - (p.x + p.w / 2)) || (sprinkleRand() < 0.5 ? -1 : 1);
+    q.cd[p.id] = 0.34; q.hp--; q.hurt = 1; q.av += dir * (3 + 700 / Math.max(80, len) * 0.4); p.vy = Math.max(p.vy, 90); s.jumpHeld = false; p.sy = 0.7; p.sx = 1.3; st.stat.pig[p.id]++;
+    const n = q.hp > 0 ? 1 : 10;
+    for (let i = 0; i < n; i++) { const c = sprinkleCandy(st, i === 9 ? 'gold' : sprinkleRand() < 0.55 ? 'gumdrop' : sprinkleRand() < 0.7 ? 'mint' : 'cupcake', q.x, q.y + 8); c.state = 'spill'; c.vx = n > 1 ? (i - 4.5) * 62 + (sprinkleRand() - 0.5) * 60 : (sprinkleRand() - 0.5) * 260; c.vy = -(200 + 260 * sprinkleRand()); c.delay = 0.2; c.life = SPRINKLE.spillLife + 1; st.candy.push(c); }
+    if (q.hp > 0) { Sfx.play('sprinklePig', p.id); FX.shards(q.x, q.y, 9, ['#ff5f9e', '#ffd23f', '#3fc8c0'], 220); fxShake(0.08); rumble(p.id, 0.2, 0.4, 80); sprinklePop(st, p.id, ['Bonk!', 'Whack!', 'Pow!', 'Crack!'][q.hp % 4], '#ffffff'); }
+    else { st.pin = null; st.stat.pigs[p.id]++; Sfx.play('sprinklePigPop'); FX.shards(q.x, q.y, 46, ['#ff5f9e', '#ffd23f', '#3fc8c0', '#ff8a4a', '#ffffff'], 460); FX.ring(q.x, q.y, 110, '#fff0c0', 8, 0.45); FX.flash(q.x, q.y, 90, '#fff2c8', 0.18); fxShake(0.3); hitStop(0.07); sprinkleWord(st, q.x, q.y + 6, 'Candy everywhere!', C.gold); st.vis.words[st.vis.words.length - 1].big = 1; return; }
+  }
+}
+function sprinkleFloodStep(st, dt, live) {
+  if (!st.flood) { if (live && !st.sd && st.left <= SPRINKLE.floodAt) { st.flood = { t: 0, acc: 0, side: 1 }; st.tenSay = 0; Sfx.play('sprinkleTen'); Sfx.play('sprinkleRumble'); } return; }
+  const f = st.flood; f.t += dt;
+  if (f.t < 1.1) { fxShake(0.12); return; }
+  if (!live || f.t > 1.1 + SPRINKLE.floodT) return;
+  f.acc += dt * SPRINKLE.floodRate;
+  while (f.acc >= 1) {
+    f.acc--; f.side = -f.side; const c = sprinkleCandy(st, 'gumdrop', f.side > 0 ? 122 : W - 122, 178 + sprinkleRand() * 16); c.ball = true; c.vx = f.side * (20 + Math.pow(sprinkleRand(), 0.8) * 620); c.vy = -40 + sprinkleRand() * 90; st.candy.push(c); st.stat.dropped++;
+    if (sprinkleVR() < 0.4) Sfx.play('sprinkleGumBounce');
+  }
+}
+
 /* ---------- the shaker (and the gumdrop cloud) ---------- */
 function sprinkleKindPick(st) {
   const r = sprinkleRand();
@@ -558,17 +598,13 @@ function sprinkleCandyCol(c) {
 
 /* ---------- effects (looks only) ---------- */
 function sprinkleFx(st, x, y, vx, vy, life, col, size, grav, kind) {
-  const v = st.vis; if (!v) return;
-  v.fx.push({ x, y, vx, vy, life, max: life, col, size, grav, kind: kind || 'dot' });
-  if (v.fx.length > 360) v.fx.splice(0, v.fx.length - 360);
+  if (!st.vis || G.particles.length > 420) return;
+  fxAdd({ kind: kind === 'spark' ? 'star' : kind === 'smoke' ? 'soft' : 'dot', x, y, vx, vy, life, col, size: kind === 'spark' ? size * 1.8 : size, grow: kind === 'smoke' ? size * 1.2 : 0, grav, drag: 1.6, rot: 0, vr: 3 });
 }
-function sprinkleVisNew() { return { fx: [], words: [] }; }
+function sprinkleVisNew() { return { words: [], lean: 0 }; }
 function sprinkleVisTick(st, dt) {
   const v = st.vis; if (!v) return;
-  const fr = Math.exp(-1.6 * dt);
   let n = 0;
-  for (const q of v.fx) { q.life -= dt; q.vx *= fr; q.vy *= fr; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.life > 0) v.fx[n++] = q; }
-  v.fx.length = n; n = 0;
   for (const w of v.words) { w.t += dt; if (w.t < 0.9) v.words[n++] = w; }
   v.words.length = n; n = 0;
   for (const j of st.jelly) { j.t += dt; if (j.t < 0.9) st.jelly[n++] = j; }
@@ -625,7 +661,9 @@ function sprinkleTick(dt, live) {
   sprinkleShakerStep(st, dt, live && !st.over);
   for (const g of st.gobs) sprinkleGobStep(st, g, dt, live && !st.over);
   st.gobs = st.gobs.filter(g => g.popT < 0.35);
+  sprinklePigStep(st, dt, live && !st.over); sprinkleFloodStep(st, dt, live && !st.over);
   sprinkleCandyStep(st, dt, live && !st.over);
+  for (const p of G.players) { const s = st.pl[p.id]; p.mood = p.stun > 0 ? 'wow' : s.joyT ? 'happy' : st.over && G.match && G.match.end && G.match.end.winner === 1 - p.id ? 'sad' : s.dashT > 0 ? 'fierce' : st.gobs.some(g => g.popT < 0 && Math.hypot(g.x - p.x, g.y - p.y) < 110) ? 'scared' : null; }
   // the winner hops for joy during the banner
   for (const s of st.pl) {
     if (!s.joyT) continue;
@@ -659,7 +697,6 @@ function sprinkleTick(dt, live) {
   if (sec !== st.lastSec) {
     st.lastSec = sec;
     if (sec <= 5 && sec > 0) Sfx.play('tick');
-    if (sec === 10 && !st.sd) { st.tenSay = 0; Sfx.play('sprinkleTen'); }
   }
   if (st.tenSay != null) { st.tenSay += dt; if (st.tenSay > 2) st.tenSay = null; }
 }
@@ -668,7 +705,7 @@ MODES.sprinkle = {
   rand: Math.random,
   setup(st, L) {
     for (const row of L.grid) row.fill('.');
-    st.stat = { caught: [0, 0], gold: [0, 0], bumps: [0, 0], spills: [0, 0], scoops: [0, 0], bonks: [0, 0], jumps: [0, 0], dashes: [0, 0],
+    st.stat = { caught: [0, 0], gold: [0, 0], bumps: [0, 0], spills: [0, 0], scoops: [0, 0], bonks: [0, 0], jumps: [0, 0], dashes: [0, 0], pig: [0, 0], pigs: [0, 0],
       total: [0, 0], clashes: 0, dropped: 0, plops: 0, best: null };
     const mix = SPRINKLE_MIX.slice();
     for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
@@ -678,16 +715,22 @@ MODES.sprinkle = {
     st.vis = sprinkleVisNew();
     st.pl = [sprinklePlNew(0), sprinklePlNew(1)]; st.surf = sprinkleLayout('plain'); st.candy = []; st.gobs = []; st.warn = []; st.jelly = [];
   },
+  roundLines() {
+    const st = G.mst, tw = SPRINKLE_TWISTS[st.twist], s = st.pl && st.pl.find(q => q.gold); if (!tw) return null;
+    return [tw.name, tw.hint, !s ? '' : s.gold >= 2 ? 'Gold basket and candy magnet for ' + NAMES[s.k] : 'A wide gold basket for ' + NAMES[s.k], s ? s.k : -1];
+  },
   resetRound(n, info) {
     const st = G.mst, m = G.match, P = SPRINKLE, L = G.level;
     st.counted = false; // (each round's candy joins the match total once, at the round-end banner)
     st.sd = !!info.suddenDeath;
     st.twist = info.suddenDeath ? 'golden' : (st.forceTwist || st.order[Math.min(n, st.order.length) - 1]);
+    { const now = SPRINKLE_LOOKS[st.twist], nx = SPRINKLE_LOOKS[st.order[n]] || SPRINKLE_LOOKS.golden; L.def.scenes = [now.scene, nx.scene]; } // (the next round's backdrop is painted while this one plays)
     st.surf = sprinkleLayout(st.twist);
     st.pl = [sprinklePlNew(0), sprinklePlNew(1)];
     st.candy = []; st.gobs = []; st.warn = []; st.jelly = []; st.cid = 1;
     st.t = 0; st.left = st.sd ? P.sdCap : P.roundT; st.lastSec = Math.ceil(st.left); st.over = false; st.tenSay = null; st.sdWin = -1;
     st.cuDone = false; st.cuFor = -1; st.cuSay = null; st.hint = [null, null]; st.bumpHinted = false; st.goldSaid = false;
+    st.pin = null; st.pigDone = false; st.flood = null;
     st.vis = sprinkleVisNew();
     st.shaker = { x: 480, tx: 480, state: 'wait', wait: 0.35, shake: 0, next: 'gumdrop', n: 0, side: this.rand() < 0.5 ? 1 : -1, wob: 0, cu: false };
     st.belt = { v: (this.rand() < 0.5 ? -1 : 1) * P.beltV, flipIn: 7 + this.rand() * 2, warned: false, phase: 0 };
@@ -733,6 +776,7 @@ MODES.sprinkle = {
     if (t[0] !== t[1]) return { winner: t[0] > t[1] ? 0 : 1, reason: 'Most candy this match!' };
     return -1;
   },
+  backdrop() { return sprinkleBackdrop(); },
   draw() { sprinkleDrawWorld(); },
   drawTop() { sprinkleDrawTop(); },
   hud() { sprinkleHud(); },
@@ -742,7 +786,7 @@ MODES.sprinkle = {
       { label: 'Candy caught', values: [s.caught[0] + s.scoops[0], s.caught[1] + s.scoops[1]] },
       { label: 'Golden candy', values: s.gold.slice() },
       { label: 'Bumps', values: s.bumps.slice() },
-      { label: 'Spills', values: s.spills.slice() },
+      { label: 'Piñata hits', values: s.pig.slice() },
     ];
     if (s.best) out.push('Sweetest round: ' + NAMES[s.best.k] + ', ' + s.best.n + ' candy (' + SPRINKLE_TWISTS[s.best.tw].name + ').');
     const bk = s.bonks[0] + s.bonks[1], sc = s.scoops[0] + s.scoops[1];
@@ -755,420 +799,197 @@ MODES.sprinkle = {
 };
 
 
-/* ---------- drawing ---------- */
+/* ---------- drawing (repainted Dec 2026 with js/levels/world16/candy-kit.js) ----------
+   Every round is another corner of candy land: its own backdrop, floor, light and air. */
+const SPRINKLE_LOOKS = {
+  plain: { scene: 'w16shop', ice: '#ff8fbf', cake: ['#e8b877', '#fff1dc', '#c98a4a', '#ff9ccf'], rail: '#8a2747', lamps: [[136, 100, '#ffb45a'], [480, 100, '#ffd07a'], [824, 100, '#ff9a8a']] },
+  storm: { scene: 'w16town', ice: '#f4ecff', cake: ['#8f78c0', '#e4d2f6', '#6f5aa6', '#c7a6e6'], rail: '#3f2f7a', lamps: [[90, 330, '#ffcf7a'], [870, 330, '#ffcf7a']] },
+  jelly: { scene: 'w16canyon', ice: '#ff8fbf', cake: [], rail: '#7a2f3a', lamps: [] },
+  belt: { scene: 'w16works', ice: '#ffd873', cake: [], rail: '#4a3a2a', lamps: [[200, 300, '#ffcf8a'], [760, 300, '#ffcf8a']] },
+  mega: { scene: 'w16kitchen', ice: '#6b3a26', cake: ['#f3dcb4', '#7a4630', '#e2b67c', '#fff3e0'], rail: '#5a2430', lamps: [[150, 330, '#ff9a4a'], [480, 330, '#ff9a4a'], [810, 330, '#ff9a4a']] },
+  cake: { scene: 'w16shop', ice: '#8fe0d8', cake: ['#f6dcb8', '#ffffff', '#efb98c', '#8fe0d8'], rail: '#1f5a66', lamps: [[136, 100, '#ffb45a'], [480, 100, '#ffd07a'], [824, 100, '#ff9a8a']] },
+  gumdrop: { scene: 'w16canyon', ice: '#fff3e2', cake: ['#7a4630', '#f0d2a4', '#5b3222', '#a8623c'], rail: '#5a2a44', lamps: [] },
+  golden: { scene: 'w16town', ice: '#ffe08a', cake: ['#7a5a9c', '#ffe6a8', '#5a4488', '#ffd873'], rail: '#7a5a1a', lamps: [[480, 300, '#ffd873']] },
+};
+const sprinkleLook = st => SPRINKLE_LOOKS[st.twist] || SPRINKLE_LOOKS.plain;
 function sprinkleStar(x, y, r, col, rot = 0) {
   ctx.fillStyle = col; ctx.beginPath();
   for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr0 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr0, y + Math.sin(a) * rr0); }
   ctx.closePath(); ctx.fill();
 }
-function sprinkleLolly(x, y, r, a, b, stick) {
-  ctx.strokeStyle = '#fff8f0'; ctx.lineWidth = Math.max(2, r * 0.22); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + stick); ctx.stroke();
-  ctx.fillStyle = a; circle(x, y, r); ctx.fill();
-  ctx.strokeStyle = b; ctx.lineWidth = r * 0.28; ctx.beginPath();
-  for (let i = 0; i <= 28; i++) { const t = i / 28, ang = t * Math.PI * 4.2, rad = r * 0.85 * t; if (i) ctx.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad); else ctx.moveTo(x, y); }
-  ctx.stroke();
+// the backdrop leans a little toward the players, so the shop has depth on a still screen
+function sprinkleBackdrop() {
+  const st = G.mst; if (!st.pl) return false;
+  const L = sprinkleLook(st), mid = (G.players[0].x + G.players[1].x) / 2 - 470, v = st.vis; v.lean = (v.lean || 0) + (mid - (v.lean || 0)) * 0.03;
+  const was = G.camX; G.camX = v.lean * 0.5; Backdrop.draw(L.scene); G.camX = was;
+  if (st.twist === 'gumdrop' || st.twist === 'cake') { ctx.fillStyle = st.twist === 'cake' ? 'rgba(30,20,70,0.16)' : 'rgba(255,120,90,0.14)'; ctx.fillRect(0, 0, W, H); }
+  return true;
 }
-// candy-cane stripes on a vertical post
-function sprinkleCane(x, y0, y1, w) {
-  ctx.save(); ctx.beginPath(); ctx.rect(x, y0, w, y1 - y0); ctx.clip();
-  ctx.fillStyle = '#fffaf6'; ctx.fillRect(x, y0, w, y1 - y0);
-  ctx.fillStyle = '#ff5f7e';
-  for (let y = y0 - w; y < y1 + w; y += 22) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y - 9); ctx.lineTo(x + w, y + 1); ctx.lineTo(x, y + 10); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x + 1, y0, w * 0.3, y1 - y0);
-  ctx.restore();
+function sprinkleFloorPaint(c, look, seed) {
+  const R = Brush.rng(seed), [a, cream, b, jam] = look.cake, h = H - SPRINKLE.floorY;
+  for (const [y0, y1, col] of [[0, 36, a], [36, 64, b]]) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, Brush.lite(col, 0.1)); g.addColorStop(1, Brush.dark(col, 0.22)); c.fillStyle = g; c.fillRect(0, y0, W, y1 - y0); }
+  for (let i = 0; i < 420; i++) { const x = R(0, W), y = R(16, h), r = R(0.8, 2.8); c.fillStyle = Brush.a(Brush.dark(y < 36 ? a : b, 0.4), 0.55); c.beginPath(); c.ellipse(x, y, r * 1.35, r, R(-0.3, 0.3), 0, 6.3); c.fill(); c.fillStyle = Brush.a(Brush.lite(y < 36 ? a : b, 0.4), 0.45); c.fillRect(x - r, y + r * 0.8, r * 2, 0.9); }
+  for (const [y, th, col] of [[33, 8, cream], [30, 4, jam]]) { c.fillStyle = Brush.dark(col, 0.3); c.beginPath(); c.moveTo(0, y + th); for (let x = 0; x <= W; x += 12) c.lineTo(x, y + th + 1.4 + Math.sin(x * 0.07 + th) * 1.3); c.lineTo(W, y); c.lineTo(0, y); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= W; x += 12) c.lineTo(x, y + th + Math.sin(x * 0.07 + th) * 1.3); c.lineTo(W, y); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, y, W, 1.2); }
+  for (let i = 0; i < 26; i++) SW.ball(c, R(0, W), R(46, 58), R(4, 7), R.pick(SW.GUM));
+  SW.drip(c, -6, W + 6, -3, 25, look.ice, seed); for (let i = 0; i < 150; i++) SW.sprinkle(c, R(0, W), R(0, 8), R(5, 8), R(-0.7, 0.7), R.pick(SW.SPR)); c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, -3, W, 1.4);
 }
-let sprinkleMoundCols = [];
-function sprinkleDrawSky() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, C.skyTop); g.addColorStop(0.75, C.skyBot); g.addColorStop(1, C.skyBot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // cotton-candy clouds drifting
-  const tt = G.clock;
-  for (let i = 0; i < 4; i++) {
-    const x = ((i * 280 + tt * (6 + i * 2)) % (W + 240)) - 120, y = 168 + (i % 2) * 40;
-    ctx.fillStyle = i % 2 ? 'rgba(255,224,240,0.75)' : 'rgba(255,255,255,0.7)';
-    ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.arc(x + 26, y - 10, 28, 0, Math.PI * 2); ctx.arc(x + 56, y, 20, 0, Math.PI * 2); ctx.rect(x, y, 56, 16); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(x + 20, y - 22, 10); ctx.fill();
-  }
-  // far hills with lollipop trees, near chocolate hills with a drizzle of frosting
-  const farY = x => 330 + Math.sin(x / 120) * 26 + Math.sin(x / 47) * 8, nearY = x => 392 + Math.sin(x / 90 + 1) * 18;
-  ctx.fillStyle = C.hillFar; ctx.beginPath(); ctx.moveTo(0, 480);
-  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, farY(x));
-  ctx.lineTo(W, 480); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = tint(C.hillFar, 0.3); ctx.lineWidth = 2.5; ctx.beginPath();
-  for (let x = 0; x <= W; x += 20) x ? ctx.lineTo(x, farY(x) + 1.5) : ctx.moveTo(x, farY(x) + 1.5);
-  ctx.stroke();
-  for (let i = 0; i < 7; i++) {
-    const x = 70 + i * 140 + (i % 2) * 30;
-    sprinkleLolly(x, farY(x) - 30, 13, ['#ffe066', '#9fe7ff', '#ffffff', '#c9b0ff'][i % 4], ['#ff7fae', '#ff9a4a', '#ff5f7e', '#7fc8ff'][i % 4], 30);
-  }
-  // gingerbread house far off
-  ctx.save(); ctx.translate(820, farY(820) + 4);
-  ctx.fillStyle = '#c98b5a'; ctx.fillRect(-20, -24, 40, 26);
-  ctx.fillStyle = '#a8703f'; ctx.fillRect(8, -24, 12, 26);
-  ctx.strokeStyle = '#8a5530'; ctx.lineWidth = 1.5; ctx.strokeRect(-20, -24, 40, 26);
-  ctx.fillStyle = '#fff6f0'; ctx.beginPath(); ctx.moveTo(-26, -22); ctx.lineTo(0, -44); ctx.lineTo(26, -22); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#e6c9d8'; ctx.stroke();
-  ctx.fillStyle = '#ff7fae'; for (let k = -2; k <= 2; k++) { circle(k * 9, -23, 2.2); ctx.fill(); }
-  ctx.fillStyle = '#ff7fae'; ctx.fillRect(-5, -12, 10, 14); ctx.fillStyle = '#9fe7ff'; ctx.fillRect(-16, -18, 7, 7); ctx.fillRect(9, -18, 7, 7);
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(-16, -18, 3, 2); ctx.fillRect(9, -18, 3, 2);
-  ctx.restore();
-  ctx.fillStyle = C.hillNear; ctx.beginPath(); ctx.moveTo(0, 480);
-  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, nearY(x));
-  ctx.lineTo(W, 480); ctx.closePath(); ctx.fill();
-  // soft frosting mounds along the near hills (plain shapes, so nobody mistakes them for candy)
-  const mc = sprinkleMoundCols[0] === C.hillNear ? sprinkleMoundCols : (sprinkleMoundCols = [C.hillNear, shade(C.hillNear, 0.08), tint(C.hillNear, 0.22)]);
-  ctx.fillStyle = mc[1]; ctx.beginPath();
-  for (let i = 0; i < 9; i++) { const x = 40 + i * 110 + (hash(i, 61) % 40), y = nearY(x) + 14 + (hash(i, 62) % 18), r = 9 + (hash(i, 63) % 6); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.moveTo(x + r * 1.75, y + r * 0.3); ctx.arc(x + r, y + r * 0.3, r * 0.75, 0, Math.PI * 2); }
-  ctx.fill(); ctx.fillStyle = mc[2]; ctx.beginPath();
-  for (let i = 0; i < 9; i++) { const x = 40 + i * 110 + (hash(i, 61) % 40), y = nearY(x) + 14 + (hash(i, 62) % 18), r = 9 + (hash(i, 63) % 6); ctx.moveTo(x - r * 0.3 + r * 0.35, y - r * 0.35); ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, Math.PI * 2); }
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let x = 0; x <= W; x += 20) { const y = nearY(x) + 5 + ((x / 20) % 3 === 0 ? 6 : 0); if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-  ctx.stroke();
+function sprinkleBeltPaint(c) {
+  const R = Brush.rng(4), h = H - SPRINKLE.floorY, g = c.createLinearGradient(0, 14, 0, h); g.addColorStop(0, '#8a4a34'); g.addColorStop(0.5, '#a8623c'); g.addColorStop(1, '#5a2c2a'); c.fillStyle = g; c.fillRect(0, 0, W, h); c.fillStyle = 'rgba(30,10,20,0.6)'; c.fillRect(0, 14, W, 30);
+  for (let x = 0; x < W; x += 120) { c.fillStyle = 'rgba(255,220,170,0.28)'; c.fillRect(x + 2, 46, 116, 1.6); c.fillStyle = 'rgba(30,10,20,0.45)'; c.fillRect(x + 118, 44, 2, h); for (const bx of [x + 9, x + 111]) { c.fillStyle = '#4a2220'; circleOn(c, bx, 53, 3.2); c.fill(); c.fillStyle = '#ffd873'; circleOn(c, bx - 0.3, 52.6, 2.4); c.fill(); } }
+  for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(40,14,20,0.14)'; c.fillRect(R(0, W), R(46, h), R(8, 40), 1); }
 }
 function sprinkleDrawFloor(st) {
-  const P = SPRINKLE, y = P.floorY, tw = st.twist;
-  if (tw === 'jelly') {
-    // wobbly see-through jelly
-    ctx.fillStyle = '#d93f86'; ctx.fillRect(0, y + 6, W, H - y);
-    ctx.fillStyle = 'rgba(255,105,170,0.95)'; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 10) {
-      let d = Math.sin(G.clock * 3 + x / 40) * 1.5;
-      for (const j of st.jelly) { const k = 1 - j.t / 0.9, dist = Math.abs(x - j.x); if (dist < 120) d += Math.sin(j.t * 22 - dist / 18) * 7 * j.a * k * (1 - dist / 120); }
-      ctx.lineTo(x, y + d);
-    }
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-    // (art director pass) the jelly's inside: a deeper glow toward the bottom, gummy bits and sprinkles set in it (each
-    // with a lit side and a dark rim) and a long glossy sheen under the surface
-    CK.pic('spjelly' + y, W, H - y, 0, 0, () => sprinkleJellyPaint(H - y), 0, y);
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    for (let i = 0; i < 9; i++) { const bx = (i * 113 + 30) % W, by = y + 46 - ((G.clock * 12 + i * 9) % 36); circle(bx, by, 3 + (i % 3)); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(255,225,240,0.9)'; ctx.lineWidth = 3; ctx.beginPath();
-    for (let x = 0; x <= W; x += 10) { let d = Math.sin(G.clock * 3 + x / 40) * 1.5; for (const j of st.jelly) { const k = 1 - j.t / 0.9, dist = Math.abs(x - j.x); if (dist < 120) d += Math.sin(j.t * 22 - dist / 18) * 7 * j.a * k * (1 - dist / 120); } if (x) ctx.lineTo(x, y + d + 1); else ctx.moveTo(x, y + d + 1); }
-    ctx.stroke();
+  const y = SPRINKLE.floorY, look = sprinkleLook(st), t = G.clock;
+  if (st.twist === 'jelly') {
+    const at = x => { let d = Math.sin(t * 3 + x / 40) * 1.5; for (const j of st.jelly) { const k = 1 - j.t / 0.9, q = Math.abs(x - j.x); if (q < 150) d += Math.sin(j.t * 22 - q / 18) * 10 * j.a * k * (1 - q / 150); } return d; };
+    const g = ctx.createLinearGradient(0, y, 0, H); g.addColorStop(0, '#ff6fae'); g.addColorStop(0.35, '#ee3f8c'); g.addColorStop(1, '#8f1560'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 8) ctx.lineTo(x, y + at(x)); ctx.lineTo(W, H); ctx.fill();
+    ctx.save(); ctx.globalAlpha = 0.85; blitSprite(artSprite('spr:jelly', W, 60, 0, 0, c => { const R = Brush.rng(3); for (let i = 0; i < 34; i++) { const x = R(0, W), yy = R(20, 54); if (i % 3 === 0) { c.fillStyle = '#ffb347'; c.beginPath(); c.arc(x, yy, 9, R(0, 3), R(0, 3) + 3.14); c.fill(); c.strokeStyle = '#fff0c8'; c.lineWidth = 1.4; c.stroke(); } else if (i % 3 === 1) SW.ball(c, x, yy, R(5, 8), R.pick(['#8fdc5a', '#ffd23f', '#c22a5a', '#8a5bd0'])); else SW.bear(c, x, yy + 8, 17, R.pick(['#ffd23f', '#7fdc7a', '#5fc8ff'])); } for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(255,255,255,0.35)'; circleOn(c, R(0, W), R(14, 58), R(0.6, 2)); c.fill(); } }), 0, y); ctx.restore();
+    ctx.lineCap = 'round'; for (const [dy, w, col] of [[8, 5, 'rgba(255,190,220,0.5)'], [2, 3, 'rgba(255,240,248,0.95)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let x = 0; x <= W; x += 8) (x ? ctx.lineTo(x, y + dy + at(x)) : ctx.moveTo(x, y + dy + at(x))); ctx.stroke(); }
+    for (let i = 0; i < 10; i++) { const a = 60 + i * 96; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(a, y + 13 + at(a), 22, 2.6, 0, 0, 6.3); ctx.fill(); }
     return;
   }
-  if (tw === 'belt') {
-    // a conveyor belt: rollers, a moving striped belt, arrows (flashing gold before a flip)
-    // (art director pass) the machine body is one cached picture: bolted side plates, a lit top rail, a dark foot and
-    // roller housings; the belt, the turning rollers and the arrows move on top of it
-    CK.pic('spbelt' + y, W, H - y, 0, 0, () => sprinkleBeltPaint(H - y), 0, y);
-    ctx.fillStyle = '#f7e9f5'; ctx.fillRect(0, y, W, 14);
-    const ph = ((st.belt.phase % 40) + 40) % 40;
-    ctx.fillStyle = '#ffb3d4';
-    for (let x = -40 + ph; x < W + 40; x += 40) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 14, y); ctx.lineTo(x + 6, y + 14); ctx.lineTo(x - 8, y + 14); ctx.closePath(); ctx.fill(); }
-    // belt treads (grooves that ride along with the stripes), a lit top edge and a shady underside
-    ctx.fillStyle = 'rgba(120,60,100,0.22)'; ctx.beginPath();
-    for (let x = -20 + (ph % 20); x < W + 20; x += 20) { ctx.moveTo(x, y + 3); ctx.lineTo(x + 2, y + 3); ctx.lineTo(x + 0.5, y + 12); ctx.lineTo(x - 1.5, y + 12); ctx.closePath(); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(0, y, W, 1.5);
-    ctx.fillStyle = 'rgba(90,40,80,0.35)'; ctx.fillRect(0, y + 12, W, 2);
-    // rollers: a dark rim, a shaded drum, spokes that turn with the belt and a lit hub
-    const rot = st.belt.phase / 9;
-    ctx.fillStyle = '#4a3350'; for (let x = 15; x < W; x += 38) { circle(x, y + 30, 9); ctx.fill(); }
-    ctx.fillStyle = '#5e4466'; for (let x = 15; x < W; x += 38) { circle(x - 0.8, y + 29.2, 7); ctx.fill(); }
-    ctx.strokeStyle = '#2e1f33'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let x = 15; x < W; x += 38) for (let k = 0; k < 3; k++) { const a = rot + k * 2.094; ctx.moveTo(x, y + 30); ctx.lineTo(x + Math.cos(a) * 7, y + 30 + Math.sin(a) * 7); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = 15; x < W; x += 38) { ctx.moveTo(x + Math.cos(3.6) * 8, y + 30 + Math.sin(3.6) * 8); ctx.arc(x, y + 30, 8, 3.6, 4.9); }
-    ctx.stroke();
-    ctx.fillStyle = '#c7b3cf'; for (let x = 15; x < W; x += 38) { circle(x, y + 30, 3.5); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let x = 15; x < W; x += 38) { circle(x - 1, y + 29, 1.2); ctx.fill(); }
-    const b = st.belt, warn = b.flipIn < 1.3 && G.match && G.match.phase === 'live', dir = Math.sign(b.v);
-    if (!warn || Math.floor(G.clock * 6) % 2 === 0) for (let x = 230; x < W; x += 250) {
-      ctx.fillStyle = warn ? C.gold : 'rgba(255,255,255,0.8)';
-      ctx.beginPath(); ctx.moveTo(x + dir * 20, y + 46); ctx.lineTo(x - dir * 2, y + 35); ctx.lineTo(x - dir * 2, y + 43); ctx.lineTo(x - dir * 18, y + 43); ctx.lineTo(x - dir * 18, y + 49); ctx.lineTo(x - dir * 2, y + 49); ctx.lineTo(x - dir * 2, y + 57); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(46,31,51,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
-    }
+  if (st.twist === 'belt') {
+    const b = st.belt, rot = b.phase / 9, dir = Math.sign(b.v), warn = b.flipIn < 1.3 && G.match && G.match.phase === 'live';
+    blitSprite(artSprite('spr:belt', W, 60, 0, 0, sprinkleBeltPaint), 0, y);
+    const drum = artSprite('spr:drum', 28, 28, 14, 14, c => SW.gear(c, 12, 9, '#e0a552'), 2); for (let x = 20; x < W; x += 46) { ctx.save(); ctx.translate(x, y + 29); ctx.rotate(rot); blitSprite(drum, 0, 0); ctx.restore(); }
+    const ph = ((b.phase % 48) + 48) % 48, belt = artSprite('spr:beltTop', W + 96, 18, 0, 0, c => { c.fillStyle = '#3a2030'; c.fillRect(0, 0, W + 96, 16); for (let x = 0; x < W + 96; x += 48) { c.fillStyle = '#ff7fb0'; c.beginPath(); c.moveTo(x + 10, 0); c.lineTo(x + 30, 0); c.lineTo(x + 22, 14); c.lineTo(x + 2, 14); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(x + 12, 0); c.lineTo(x + 18, 0); c.lineTo(x + 10, 14); c.lineTo(x + 4, 14); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, 0, W + 96, 2); c.fillStyle = 'rgba(20,5,20,0.5)'; c.fillRect(0, 13, W + 96, 3); });
+    blitSprite(belt, ph - 48, y);
+    if (!warn || Math.floor(t * 6) % 2 === 0) for (let x = 230; x < W; x += 250) { ctx.save(); ctx.translate(x, y + 50); ctx.scale(dir, 1); ctx.fillStyle = '#3a1a24'; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(0, -12); ctx.lineTo(0, -5); ctx.lineTo(-22, -5); ctx.lineTo(-22, 5); ctx.lineTo(0, 5); ctx.lineTo(0, 12); ctx.fill(); ctx.fillStyle = warn ? C.gold : '#fff0d8'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(2, -8.5); ctx.lineTo(2, -3); ctx.lineTo(-20, -3); ctx.lineTo(-20, 3); ctx.lineTo(2, 3); ctx.lineTo(2, 8.5); ctx.fill(); ctx.restore(); if (warn) Lumen.lamp(x, y + 44, 90, '#ffd060', 0.7); }
     return;
   }
-  // chocolate cake floor with a frosting top: one cached picture (rich props pass)
-  CK.pic('spfloor' + y, W, H - y + 4, 0, 0, () => { ctx.translate(0, -(y - 4)); sprinkleFloorPaint(y); }, 0, y - 4);
+  blitSprite(artSprite('spr:floor' + st.twist, W, 72, 0, 8, c => sprinkleFloorPaint(c, look, 7 + st.twist.length)), 0, y);
 }
-// (rich props pass, Nov 2026) the cake floor: sponge with air holes and crumbs, two cream fillings, a ganache layer,
-// a frosting top with piped beads, drips and lots of sprinkles
-// the conveyor's body (art director pass): plum side plates with a lit top lip, a dark seam and four bolts each, a
-// recessed roller channel, a shady foot, and a hazard stripe along the bottom
-function sprinkleBeltPaint(h) {
-  const col = '#6a4a6e';
-  ctx.fillStyle = col; ctx.fillRect(0, 0, W, h);
-  ctx.fillStyle = shade(col, 0.3); ctx.fillRect(0, 16, W, 30);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 16, W, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, 44, W, 1.5);
-  for (let x = 15; x < W; x += 38) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x + 1.5, 32, 11, 11, 0, 0, Math.PI * 2); ctx.fill(); }
-  for (let x = 0; x < W; x += 120) {
-    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x + 2, 48, 116, 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + 118, 46, 2, h - 46);
-    for (const [bx, by] of [[x + 8, 54], [x + 112, 54], [x + 8, h - 12], [x + 112, h - 12]]) {
-      if (by > h - 6) continue;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(bx + 0.5, by + 0.6, 2.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = tint(col, 0.35); ctx.beginPath(); ctx.arc(bx, by, 1.8, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  ctx.fillStyle = shade(col, 0.45); ctx.fillRect(0, h - 4, W, 4);
-}
-// the jelly floor's inside (art director pass)
-function sprinkleJellyPaint(h) {
-  const g = ctx.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(120,10,60,0.35)');
-  ctx.fillStyle = g; ctx.fillRect(0, 12, W, h - 12);
-  const cols = ['#ffd84d', '#7fe0ff', '#9cf08a', '#ffffff', '#ff8a5c'];
-  for (let i = 0; i < 72; i++) {
-    const x = CK.r(i, 61) * W, yy = 18 + CK.r(61, i) * (h - 26), col = cols[i % 5], a = CK.r(i, 62) * Math.PI;
-    ctx.save(); ctx.translate(x, yy); ctx.rotate(a); ctx.globalAlpha = 0.75;
-    if (i % 4 === 0) { ctx.fillStyle = col; rr(-4, -3, 8, 6, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-2.5, -2, 3, 1.2); ctx.strokeStyle = shade(col, 0.4); ctx.lineWidth = 0.8; rr(-4, -3, 8, 6, 3); ctx.stroke(); }
-    else { ctx.fillStyle = col; rr(-3, -1, 6, 2.2, 1.1); ctx.fill(); }
-    ctx.restore();
-  }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(0, 10, W, 3);
-  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); for (let x = 40; x < W; x += 160) { ctx.moveTo(x + 70, 20); ctx.ellipse(x + 35, 20, 35, 2.2, 0, 0, Math.PI * 2); } ctx.fill();
-}
-function sprinkleFloorPaint(y) {
-  ctx.fillStyle = '#7a4a32'; ctx.fillRect(0, y, W, H - y);
-  // sponge layers: a darker crumb band, a cream filling with a lit edge, crumbs
-  ctx.fillStyle = '#6a3e28'; ctx.fillRect(0, y + 44, W, H - y - 44);
-  ctx.fillStyle = '#8f5a3e'; for (let x = 0; x < W; x += 60) ctx.fillRect(x + 6, y + 36, 40, 4);
-  ctx.fillStyle = '#ff9ccf'; ctx.fillRect(0, y + 24, W, 6);
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, y + 24, W, 1.5);
-  ctx.fillStyle = 'rgba(80,30,40,0.25)'; ctx.fillRect(0, y + 30, W, 2);
-  ctx.fillStyle = 'rgba(40,18,8,0.35)'; for (let x = 4; x < W; x += 23) { circle(x + (hash(x, 9) % 12), y + 52 + (hash(x, 3) % 30), 1.5 + (x % 2)); ctx.fill(); }
-  ctx.fillStyle = '#fff4fa'; ctx.beginPath(); ctx.moveTo(0, y - 2);
-  for (let x = 0; x <= W; x += 24) { ctx.lineTo(x, y + 8); ctx.quadraticCurveTo(x + 6, y + 18 + ((x / 24) % 3) * 3, x + 12, y + 8); }
-  ctx.lineTo(W, y - 2); ctx.closePath(); ctx.fill();
-  // sponge air holes (a dark hole with a lit lower lip) over both sponge layers
-  for (let i = 0; i < 70; i++) {
-    const hx = CK.r(i, 31) * W, hy = i % 3 ? y + 50 + CK.r(i, 32) * (H - y - 54) : y + 33 + CK.r(i, 33) * 8, hr = 1.2 + CK.r(i, 34) * 2.2;
-    ctx.fillStyle = 'rgba(40,18,8,0.45)'; ctx.beginPath(); ctx.ellipse(hx, hy, hr * 1.3, hr, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(200,140,100,0.35)'; ctx.fillRect(hx - hr, hy + hr - 0.6, hr * 2, 0.9);
-  }
-  // a second cream layer lower down, and a ganache band between
-  ctx.fillStyle = '#fff1f7'; ctx.fillRect(0, y + 44, W, 4); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(0, y + 44, W, 1);
-  ctx.fillStyle = 'rgba(80,30,40,0.3)'; ctx.fillRect(0, y + 48, W, 1.5);
-  ctx.fillStyle = '#4a2416'; ctx.fillRect(0, y + 17, W, 7); ctx.fillStyle = 'rgba(255,200,170,0.25)'; ctx.fillRect(0, y + 17, W, 1);
-  // frosting: piped beads along the bottom of the top layer, and longer drips
-  ctx.fillStyle = '#fff4fa';
-  for (let x = 6; x < W; x += 24) {
-    const dl = 3 + CK.r(x, 41) * 5;
-    if (CK.r(x, 42) < 0.3) { ctx.beginPath(); ctx.ellipse(x + 12, y + 13, 3, dl, 0, 0, Math.PI); ctx.rect(x + 8.8, y + 10, 6.4, 4); ctx.fill(); }
-  }
-  ctx.fillStyle = 'rgba(230,180,200,0.6)'; for (let x = 0; x <= W; x += 24) { ctx.beginPath(); ctx.arc(x + 6, y + 15 + ((x / 24) % 3) * 3, 4, 0, Math.PI); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, y - 2, W, 1.5);
-  for (let x = 4; x < W; x += 9) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; circle(x, y - 1, 2); ctx.fill(); ctx.fillStyle = 'rgba(230,180,200,0.6)'; circle(x + 0.6, y + 0.6, 1); ctx.fill(); }
-  for (let x = 8; x < W; x += 17) { ctx.fillStyle = SPRINKLE_SPR[(x / 17 | 0) % 7]; ctx.save(); ctx.translate(x, y + 3 + (x % 3)); ctx.rotate(x); ctx.fillRect(-3, -1, 6, 2); ctx.restore(); }
-  for (let i = 0; i < 40; i++) { const sx = CK.r(i, 51) * W, sy = y + 2 + CK.r(i, 52) * 7; ctx.fillStyle = SPRINKLE_SPR[i % 7]; circle(sx, sy, 1.1); ctx.fill(); }
-  // crumbs fallen against the cake
-  ctx.fillStyle = '#8f5a3e'; for (let i = 0; i < 24; i++) { const cx = CK.r(i, 61) * W; ctx.fillRect(cx, y + 26 + CK.r(i, 62) * 3, 2, 1.5); }
-}
-// a wafer platform (or a cake-stand tier, or a shelf)
-function sprinkleDrawSurf(q) {
+// a place to stand: a filled wafer on candy canes (or hung from the rail), a tier of the great cake, a shelf
+function sprinkleDrawSurf(st, q) {
   if (q.floor) return;
-  const w = q.x1 - q.x0, y = q.y;
+  const w = q.x1 - q.x0, look = sprinkleLook(st), ice = look.ice === '#6b3a26' ? '#ff9ccf' : look.ice;
   if (q.kind === 'tier') {
-    const bottom = q.tier === 0 ? SPRINKLE.floorY : q.tier === 1 ? 400 : 296;
-    CK.pic('sptier' + q.tier + '|' + w + '|' + y, w + 16, bottom - y + 22, 8, 22, () => sprinkleSurfPaint(q, w, y, bottom), q.x0, y);
-  } else CK.pic('spsurf' + q.kind + '|' + w, w + 12, 30, 6, 6, () => sprinkleSurfPaint(q, w, y, 0), q.x0, y);
-}
-// (rich props pass, Nov 2026) a platform drawn at its own top-left: a wafer with waffle pockets and a lit lip under a
-// frosting top with drips, beads and sprinkles (sugar pearls on the blue shelves), or a cake-stand tier
-function sprinkleSurfPaint(q, w, y0, bottom) {
-  const y = 0, x0 = 0, x1 = w;
-  if (q.kind === 'tier') {
-    const cx = w / 2, bt = bottom - y0;
-    ctx.fillStyle = 'rgba(120,40,70,0.18)'; ctx.beginPath(); ctx.ellipse(cx + 2, bt, 16, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffd6ea'; ctx.fillRect(cx - 7, y + 10, 14, bt - 10);
-    ctx.fillStyle = '#ff8fbf'; for (let yy = y + 16; yy < bt - 3; yy += 14) ctx.fillRect(cx - 7, yy, 14, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(cx - 6, y + 10, 2.5, bt - 10);
-    ctx.fillStyle = 'rgba(150,40,90,0.22)'; ctx.fillRect(cx + 3, y + 10, 4, bt - 10);
-    ctx.strokeStyle = '#d96aa3'; ctx.lineWidth = 1.2; ctx.strokeRect(cx - 7, y + 10, 14, bt - 10);
-    ctx.fillStyle = '#e88cbc'; rr(cx - 11, bt - 6, 22, 6, 3); ctx.fill();
-    // the plate: a china rim with a gold band, a frosting ring of beads
-    ctx.fillStyle = 'rgba(120,40,70,0.18)'; rr(x0 - 2, y + 9, w + 6, 6, 3); ctx.fill();
-    ctx.fillStyle = '#ffffff'; rr(x0 - 4, y, w + 8, 10, 5); ctx.fill();
-    ctx.fillStyle = '#ffb3d4'; rr(x0 - 4, y + 6, w + 8, 6, 3); ctx.fill();
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(x0, y + 8, w, 1.4);
-    ctx.strokeStyle = '#d96aa3'; ctx.lineWidth = 1.2; rr(x0 - 4, y, w + 8, 12, 5); ctx.stroke();
-    for (let x = x0 + 6; x < x1; x += 16) { ctx.fillStyle = 'rgba(230,170,200,0.7)'; circle(x + 0.8, y + 1.8, 5); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(x, y + 1, 5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,1)'; circle(x - 1.5, y - 1, 1.6); ctx.fill(); }
-    if (q.tier === 2) {
-      ctx.fillStyle = '#ff3b5c'; circle(cx, y - 7, 6); ctx.fill(); ctx.strokeStyle = '#b01e3a'; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(cx - 2, y - 9, 1.6); ctx.fill();
-      ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, y - 12); ctx.quadraticCurveTo(cx + 4, y - 19, cx + 8, y - 19); ctx.stroke();
-    }
-    return;
+    const bot = q.tier === 0 ? SPRINKLE.floorY : q.tier === 1 ? 400 : 296, h = bot - q.y;
+    blitSprite(artSprite('spr:tier' + q.tier, w + 24, h + 30, 12, 20, c => {
+      const [b, ic, tr] = [['#f6d7b0', '#ff8fb8', '#fff4ec'], ['#7a4630', '#fff0dc', '#ff8fb8'], ['#f7e3ee', '#6fd0d8', '#ffd873']][q.tier], g = c.createLinearGradient(0, 0, w, 0), R = Brush.rng(q.tier + 9); g.addColorStop(0, Brush.dark(b, 0.42)); g.addColorStop(0.3, b); g.addColorStop(0.7, Brush.lite(b, 0.2)); g.addColorStop(1, Brush.dark(b, 0.16)); c.fillStyle = g; rrOn(c, 0, 2, w, h, 6); c.fill();
+      for (let i = 0; i < w / 5; i++) { c.fillStyle = Brush.a(Brush.dark(b, 0.4), 0.3); circleOn(c, R(4, w - 4), R(24, h - 12), R(0.7, 1.8)); c.fill(); }
+      const y1 = h * 0.6; c.strokeStyle = Brush.dark(tr, 0.3); c.lineWidth = 5; const swag = dy => { c.beginPath(); for (let x = 0; x < w; x += 50) { c.moveTo(x, y1 - 10 + dy); c.quadraticCurveTo(x + 25, y1 + 16 + dy, x + 50, y1 - 10 + dy); } c.stroke(); }; c.save(); rrOn(c, 0, 0, w, h, 6); c.clip(); swag(1.5); c.strokeStyle = tr; swag(0); c.restore(); for (let x = 0; x <= w; x += 50) SW.ball(c, clamp(x, 6, w - 6), y1 - 10, 5.5, SW.GUM[(x / 50 + q.tier) % 7 | 0]);
+      for (let x = 7; x < w; x += 14) { c.fillStyle = Brush.dark(tr, 0.25); circleOn(c, x, h - 4, 7.4); c.fill(); c.fillStyle = tr; circleOn(c, x, h - 5.5, 6.6); c.fill(); c.fillStyle = 'rgba(255,255,255,0.8)'; circleOn(c, x + 2, h - 8, 2); c.fill(); }
+      SW.drip(c, -7, w + 7, -1, 25, ic, q.tier + 4); for (let i = 0; i < w / 9; i++) SW.sprinkle(c, R(0, w), R(1, 7), R(5, 8), R(-0.7, 0.7), R.pick(SW.SPR));
+    }), q.x0, q.y); return;
   }
-  // the wafer
-  ctx.fillStyle = 'rgba(120,40,70,0.16)'; rr(x0 + 3, y + 7, w, 15, 4); ctx.fill();
-  ctx.fillStyle = '#d99a52'; rr(x0, y + 3, w, 15, 4); ctx.fill();
-  for (let x = x0 + 3; x < x1 - 4; x += 8) for (const yy of [y + 6, y + 12]) {
-    ctx.fillStyle = '#c4843f'; ctx.fillRect(x, yy, 6, 4);
-    ctx.fillStyle = 'rgba(110,60,20,0.35)'; ctx.fillRect(x, yy, 6, 0.9);
-    ctx.fillStyle = 'rgba(255,230,190,0.5)'; ctx.fillRect(x, yy + 3.3, 6, 0.7);
-  }
-  ctx.fillStyle = 'rgba(110,60,20,0.3)'; ctx.fillRect(x0 + 2, y + 16, w - 4, 2);
-  ctx.strokeStyle = '#a8692c'; ctx.lineWidth = 1.3; rr(x0, y + 3, w, 15, 4); ctx.stroke();
-  // the frosting with its drips, a lit top and a darker underside
-  const shelf = q.kind === 'shelf', fc = shelf ? '#bfe9ff' : '#ff9ccf';
-  const top = () => { ctx.beginPath(); ctx.moveTo(x0 - 2, y + 5); ctx.lineTo(x0 - 2, y); ctx.lineTo(x1 + 2, y); ctx.lineTo(x1 + 2, y + 5);
-    for (let x = x1; x > x0 + 9; x -= 18) ctx.quadraticCurveTo(x - 4, y + 12 + ((x / 18 | 0) % 2) * 4, x - 9, y + 5);
-    ctx.lineTo(x0 - 2, y + 5); ctx.closePath(); };
-  ctx.fillStyle = shade(fc, 0.18); ctx.save(); ctx.translate(0.8, 1.2); top(); ctx.fill(); ctx.restore();
-  ctx.fillStyle = fc; top(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x0 + 4, y + 1, w - 8, 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let x = x1; x > x0 + 9; x -= 18) { ctx.beginPath(); ctx.ellipse(x - 6, y + 7 + ((x / 18 | 0) % 2) * 2, 1, 2, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (shelf) { for (let x = x0 + 5; x < x1 - 3; x += 11) { ctx.fillStyle = '#ffffff'; circle(x, y + 2.5, 1.6); ctx.fill(); } }
-  else for (let i = 0; i < Math.floor(w / 14); i++) { ctx.save(); ctx.translate(x0 + 5 + CK.r(i, w) * (w - 10), y + 2 + CK.r(w, i) * 2); ctx.rotate(i * 1.7); ctx.fillStyle = SPRINKLE_SPR[i % 7]; ctx.fillRect(-2.5, -0.8, 5, 1.6); ctx.restore(); }
+  // what holds it up
+  if (q.kind === 'wafer' && q.y > 300) for (const x of [q.x0 + 22, q.x1 - 22]) blitSprite(artSprite('spr:leg' + look.ice, 20, 120, 10, 0, c => SW.cane(c, 0, 6, SPRINKLE.floorY - q.y + 2, 11, '#ff4f6f')), x, q.y);
+  else if (q.kind === 'wafer') for (const x of [q.x0 + 18, q.x1 - 18]) { ctx.strokeStyle = '#4a1626'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, 96); ctx.lineTo(x, q.y + 4); ctx.stroke(); ctx.strokeStyle = '#a8324f'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(x + 0.5, 96); ctx.lineTo(x + 0.5, q.y); ctx.stroke(); ctx.setLineDash([]); }
+  else { const left = q.x0 < 100, x = left ? q.x0 : q.x1, s = left ? 1 : -1; ctx.lineCap = 'round'; for (const [lw, col] of [[10, '#7a1f3a'], [7, '#ff5f7e'], [2.4, '#ffd0d8']]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, q.y + 58); ctx.quadraticCurveTo(x + s * 60, q.y + 56, x + s * 78, q.y + 14); ctx.stroke(); } }
+  blitSprite(artSprite('spr:wafer' + w + ice, w + 16, 46, 8, 10, c => {
+    const R = Brush.rng(w); c.fillStyle = 'rgba(40,10,40,0.28)'; rrOn(c, 3, 8, w, 20, 5); c.fill();
+    for (const [y, h, col] of [[2, 8, '#e0a45a'], [10, 4, '#fff0dc'], [14, 8, '#d0924a']]) { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.lite(col, 0.25)); g.addColorStop(1, Brush.dark(col, 0.2)); c.fillStyle = g; rrOn(c, 0, y, w, h, 2.5); c.fill(); }
+    c.strokeStyle = 'rgba(110,60,20,0.5)'; c.lineWidth = 1; c.beginPath(); for (let x = 5; x < w; x += 7) { c.moveTo(x, 14.5); c.lineTo(x, 21.5); } c.stroke(); c.fillStyle = 'rgba(255,240,210,0.5)'; for (let x = 6.4; x < w; x += 7) c.fillRect(x, 15, 1, 6);
+    SW.drip(c, -5, w + 5, -1, 16, ice, w); for (let i = 0; i < w / 11; i++) SW.sprinkle(c, R(0, w), R(0.5, 4), R(5, 7), R(-0.8, 0.8), R.pick(SW.SPR));
+  }), q.x0, q.y);
 }
 function sprinkleDrawShaker(st) {
-  const sh = st.shaker, x = sh.x, P = SPRINKLE;
-  const shaking = sh.state === 'shake' && G.match && G.match.phase === 'live';
-  const rot = shaking ? Math.sin(sh.wob * 46) * 0.2 : Math.sin(sh.wob * 2) * 0.03;
-  // trolley on the rail
-  ctx.fillStyle = '#5a2a44'; rr(x - 16, 90, 32, 11, 4); ctx.fill();
-  ctx.fillStyle = '#ffd6ea'; circle(x - 9, 95, 4); ctx.fill(); circle(x + 9, 95, 4); ctx.fill();
-  ctx.save(); ctx.translate(x, 99); ctx.rotate(rot);
-  // the jar (upside down): a glass body full of sprinkles, the holey cap at the bottom
-  ctx.fillStyle = 'rgba(255,240,248,0.92)'; rr(-19, 2, 38, 30, 9); ctx.fill();
-  ctx.save(); ctx.beginPath(); rr(-17, 4, 34, 26, 8); ctx.clip();
-  for (let i = 0; i < 26; i++) { ctx.fillStyle = SPRINKLE_SPR[i % 7]; ctx.save(); ctx.translate(-14 + (i * 7) % 28, 8 + (i * 5) % 22); ctx.rotate(i * 2.3); ctx.fillRect(-3, -1, 6, 2.2); ctx.restore(); }
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(160,80,120,0.6)'; ctx.lineWidth = 2; rr(-19, 2, 38, 30, 9); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'; rr(-15, 6, 6, 20, 3); ctx.fill();
-  ctx.fillStyle = st.sd ? C.gold : '#ff6fa8'; rr(-21, 30, 42, 12, 5); ctx.fill();
-  ctx.fillStyle = '#7a2a52'; for (let i = -2; i <= 2; i++) { circle(i * 7, 38, 1.8); ctx.fill(); }
-  // a happy face on the jar
-  ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(0, 17, 10); ctx.fill();
-  ctx.fillStyle = C.ink; circle(-4, 15, 1.8); ctx.fill(); circle(4, 15, 1.8); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 18, 3.6, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.restore();
-  // the next candy peeks out of the spout while shaking
-  if (shaking && sh.next) {
-    const k = sh.next === 'storm' ? 'sprinkle' : sh.next;
-    ctx.globalAlpha = 0.85; sprinkleDrawCandy({ kind: k, r: SPRINKLE_KINDS[k].r, rot: 0, col: 2, t: G.clock }, x, P.spawnY - 2, 0.8); ctx.globalAlpha = 1;
-  }
+  const sh = st.shaker, x = sh.x, P = SPRINKLE, shaking = sh.state === 'shake' && G.match && G.match.phase === 'live', gold = st.sd || (shaking && sh.next === 'gold');
+  const rot = shaking ? Math.sin(sh.wob * 46) * 0.2 : clamp((sh.tx - sh.x) * -0.0016, -0.3, 0.3) * (sh.state === 'move' ? 1 : 0) + Math.sin(sh.wob * 2) * 0.03;
+  for (const d of [-11, 11]) { ctx.save(); ctx.translate(x + d, 91); ctx.rotate(x * 0.12); blitSprite(artSprite('spr:wheel', 22, 22, 11, 11, c => SW.gear(c, 9.5, 8, '#e8b04a'), 2), 0, 0); ctx.restore(); }
+  ctx.save(); ctx.translate(x, 97); ctx.rotate(rot); if (shaking) ctx.translate(0, Math.sin(sh.wob * 60) * 2);
+  blitSprite(artSprite('spr:shaker' + (gold ? 1 : 0), 70, 66, 35, 6, c => {
+    c.fillStyle = '#7a4a1a'; rrOn(c, -15, -5, 30, 8, 3); c.fill(); c.fillStyle = '#ffd873'; rrOn(c, -14, -5, 28, 6, 3); c.fill();
+    c.fillStyle = 'rgba(205,236,245,0.5)'; rrOn(c, -24, 1, 48, 36, 11); c.fill(); c.save(); rrOn(c, -23, 2, 46, 34, 10); c.clip(); const R = Brush.rng(6); c.fillStyle = gold ? '#e0a52a' : '#d06a9c'; c.fillRect(-24, 10, 48, 30); for (let i = 0; i < 90; i++) SW.sprinkle(c, R(-24, 24), R(9, 37), 7, R(0, 3), gold ? R.pick(['#ffd23f', '#fff0a8', '#ffb01f']) : R.pick(SW.SPR)); c.restore();
+    c.strokeStyle = 'rgba(235,250,255,0.9)'; c.lineWidth = 1.8; rrOn(c, -24, 1, 48, 36, 11); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.65)'; rrOn(c, 13, 5, 5, 24, 2.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; rrOn(c, -19, 6, 3, 18, 1.5); c.fill();
+    const g = c.createLinearGradient(-26, 0, 26, 0), m = gold ? '#e8b02a' : '#e4527f'; g.addColorStop(0, Brush.dark(m, 0.35)); g.addColorStop(0.65, Brush.lite(m, 0.45)); g.addColorStop(1, Brush.dark(m, 0.1)); c.fillStyle = g; rrOn(c, -27, 34, 54, 14, 6); c.fill(); c.fillStyle = '#4a1430'; for (let i = -2; i <= 2; i++) { circleOn(c, i * 9, 44, 2.3); c.fill(); }
+    c.fillStyle = '#fff8ee'; circleOn(c, 0, 19, 11.5); c.fill(); c.fillStyle = '#2c2038'; circleOn(c, -4, 17, 2.1); c.fill(); circleOn(c, 4, 17, 2.1); c.fill(); c.strokeStyle = '#2c2038'; c.lineWidth = 1.7; c.lineCap = 'round'; c.beginPath(); c.arc(0, 19.5, 4.4, 0.25, 2.9); c.stroke(); c.fillStyle = 'rgba(255,120,150,0.6)'; circleOn(c, -7.4, 21, 2); c.fill(); circleOn(c, 7.4, 21, 2); c.fill();
+  }, 2), 0, 0);
+  ctx.restore(); if (gold) Lumen.lamp(x, 120, 90, '#ffd060', 0.8);
+  if (shaking && sh.next) { const k = sh.next === 'storm' ? 'sprinkle' : sh.next; ctx.globalAlpha = 0.9; sprinkleDrawCandy({ kind: k, r: SPRINKLE_KINDS[k].r, rot: 0, col: 2, t: G.clock }, x, P.spawnY + 2, 0.9); ctx.globalAlpha = 1; }
 }
 function sprinkleDrawCloud() {
-  // Gumdrop Rain: a long smiling cotton-candy cloud instead of the shaker
-  const y = 108, wob = Math.sin(G.clock * 1.5) * 3;
-  ctx.fillStyle = '#ffe3f1';
-  for (let x = 30, i = 0; x < W - 20; x += 46, i++) { circle(x, y + wob * (i % 2 ? 1 : -1), 26 + (i % 3) * 3); ctx.fill(); }
-  ctx.fillRect(30, y, W - 60, 24);
-  ctx.fillStyle = '#ffffff'; for (let x = 50; x < W - 40; x += 92) { circle(x, y - 10, 14); ctx.fill(); }
-  ctx.fillStyle = C.ink; circle(470, y + 6, 3); ctx.fill(); circle(490, y + 6, 3); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(480, y + 10, 7, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,120,160,0.45)'; circle(458, y + 14, 4); ctx.fill(); circle(502, y + 14, 4); ctx.fill();
+  const y = Math.sin(G.clock * 1.5) * 3;
+  blitSprite(artSprite('spr:cloud', W + 40, 150, 0, 0, c => { const pal = { lite: '#fff2fa', mid: '#ffc0dc', dark: '#c77ab0' }; for (let i = 0; i < 6; i++) Brush.cloud(c, 80 + i * 165, 122, 300, pal, i * 5 + 2); c.fillStyle = '#5a2348'; circleOn(c, 488, 92, 4.4); c.fill(); circleOn(c, 516, 92, 4.4); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 489.4, 90.6, 1.5); c.fill(); circleOn(c, 517.4, 90.6, 1.5); c.fill(); c.strokeStyle = '#5a2348'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.arc(502, 96, 8, 0.3, 2.84); c.stroke(); c.fillStyle = 'rgba(255,90,140,0.4)'; circleOn(c, 476, 101, 6); c.fill(); circleOn(c, 528, 101, 6); c.fill(); }), -22, y + 6);
 }
 // one candy at (x, y), scale s
 function sprinkleDrawCandy(c, x, y, s = 1) {
-  const r = c.r * s;
-  ctx.save(); ctx.translate(x, y);
-  switch (c.kind) {
-    case 'sprinkle':
-      ctx.rotate(c.rot); ctx.fillStyle = SPRINKLE_SPR[c.col % 7]; rr(-r * 1.3, -r * 0.55, r * 2.6, r * 1.1, r * 0.55); ctx.fill();
-      ctx.strokeStyle = 'rgba(90,30,70,0.35)'; ctx.lineWidth = 1; rr(-r * 1.3, -r * 0.55, r * 2.6, r * 1.1, r * 0.55); ctx.stroke();
-      break;
-    case 'gumdrop': {
-      ctx.fillStyle = SPRINKLE_GUM[c.col % 6]; ctx.beginPath(); ctx.moveTo(-r, r * 0.7); ctx.quadraticCurveTo(-r, -r * 1.05, 0, -r); ctx.quadraticCurveTo(r, -r * 1.05, r, r * 0.7); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(-r, r * 0.45, r * 2, r * 0.25);
-      ctx.fillStyle = 'rgba(255,255,255,0.75)'; for (const [a, b] of [[-0.4, -0.2], [0.3, -0.5], [0.1, 0.25], [-0.55, 0.35], [0.55, 0.2]]) { circle(a * r, b * r, Math.max(0.8, r * 0.1)); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.18, r * 0.32, -0.5, 0, SPRINKLE_TAU); ctx.fill();
-      break;
-    }
-    case 'mint':
-      ctx.rotate(c.rot);
-      if (s > 0.6) { ctx.fillStyle = '#ffe6ea'; ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(-r - 6 * s, -5 * s); ctx.lineTo(-r - 6 * s, 5 * s); ctx.fill(); ctx.beginPath(); ctx.moveTo(r * 0.8, 0); ctx.lineTo(r + 6 * s, -5 * s); ctx.lineTo(r + 6 * s, 5 * s); ctx.fill(); }
-      ctx.fillStyle = '#ffffff'; circle(0, 0, r); ctx.fill();
-      ctx.fillStyle = '#ff4d63';
-      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * 0.92, i * SPRINKLE_TAU / 6, i * SPRINKLE_TAU / 6 + 0.5); ctx.closePath(); ctx.fill(); }
-      ctx.strokeStyle = 'rgba(200,60,80,0.6)'; ctx.lineWidth = Math.max(1, 1.5 * s); circle(0, 0, r); ctx.stroke();
-      break;
-    case 'cupcake':
-      ctx.fillStyle = '#7fd3ff'; ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(r * 0.8, 0); ctx.lineTo(r * 0.6, r); ctx.lineTo(-r * 0.6, r); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.beginPath(); for (let i = -2; i <= 2; i++) { ctx.moveTo(i * r * 0.3, 1); ctx.lineTo(i * r * 0.23, r - 1); } ctx.stroke();
-      ctx.fillStyle = '#ffb3d6'; ctx.beginPath(); ctx.ellipse(0, -r * 0.05, r * 0.95, r * 0.45, 0, 0, SPRINKLE_TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(0, -r * 0.42, r * 0.65, r * 0.38, 0, 0, SPRINKLE_TAU); ctx.fill();
-      ctx.fillStyle = '#ff3b5c'; circle(0, -r * 0.85, r * 0.25); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(-r * 0.35, -r * 0.3, r * 0.12); ctx.fill();
-      break;
-    case 'gold': {
-      const glow = 0.5 + 0.5 * Math.sin((c.t || 0) * 8);
-      ctx.fillStyle = 'rgba(255,214,90,' + (0.18 + 0.15 * glow) + ')'; circle(0, 0, r * 2); ctx.fill();
-      ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.moveTo(-r * 0.7, 0); ctx.lineTo(-r * 1.6, -r * 0.7); ctx.lineTo(-r * 1.6, r * 0.7); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(r * 0.7, 0); ctx.lineTo(r * 1.6, -r * 0.7); ctx.lineTo(r * 1.6, r * 0.7); ctx.fill();
-      ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.95, r * 0.8, 0, 0, SPRINKLE_TAU); ctx.fill();
-      ctx.strokeStyle = '#c08a10'; ctx.lineWidth = Math.max(1, 1.5 * s); ctx.beginPath(); ctx.ellipse(0, 0, r * 0.95, r * 0.8, 0, 0, SPRINKLE_TAU); ctx.stroke();
-      sprinkleStar(0, 0, r * 0.5, '#fff7d0', (c.t || 0) * 1.5);
-      if (s > 0.6) sprinkleStar(r * 1.1, -r * 1.1, r * 0.35 * (0.6 + glow * 0.6), '#ffffff', 0);
-      break;
-    }
-  }
-  ctx.restore();
+  const r = c.r, key = c.ball ? 'ball' + c.col % 7 : c.kind === 'gumdrop' || c.kind === 'sprinkle' ? c.kind + c.col % (c.kind === 'gumdrop' ? 6 : 7) : c.kind;
+  const sp = artSprite('spr:c' + key, 64, 64, 32, 32, q => {
+    if (c.ball) return SW.ball(q, 0, 0, r, SW.GUM[c.col % 7]);
+    if (c.kind === 'sprinkle') return SW.sprinkle(q, 0, 0, r * 2.9, 0, SPRINKLE_SPR[c.col % 7]);
+    if (c.kind === 'gumdrop') { const col = SW.GUM[c.col % 6], D = () => { q.beginPath(); q.moveTo(-r * 1.08, r * 0.6); q.bezierCurveTo(-r, -r * 0.7, -r * 0.66, -r * 1.14, 0, -r * 1.14); q.bezierCurveTo(r * 0.66, -r * 1.14, r, -r * 0.7, r * 1.08, r * 0.6); q.quadraticCurveTo(r, r * 1.02, 0, r * 1.02); q.quadraticCurveTo(-r, r * 1.02, -r * 1.08, r * 0.6); }; q.fillStyle = Brush.dark(col, 0.42); D(); q.fill(); q.save(); q.scale(0.94, 0.95); const g = q.createRadialGradient(r * 0.3, -r * 0.5, 1, 0, 0, r * 1.3); g.addColorStop(0, Brush.lite(col, 0.55)); g.addColorStop(0.5, col); g.addColorStop(1, Brush.dark(col, 0.25)); q.fillStyle = g; D(); q.fill(); q.clip(); const R = Brush.rng(c.col + 2); for (let i = 0; i < 46; i++) { q.fillStyle = `rgba(255,255,255,${R(0.45, 1)})`; q.fillRect(R(-r, r), R(-r, r), 1.1, 1.1); } q.restore(); return; }
+    if (c.kind === 'mint') { for (const k of [-1, 1]) { q.fillStyle = 'rgba(255,214,222,0.95)'; q.beginPath(); q.moveTo(k * r * 0.7, 0); q.lineTo(k * (r + 9), -7); q.lineTo(k * (r + 7), 0); q.lineTo(k * (r + 9), 7); q.fill(); q.strokeStyle = 'rgba(200,90,110,0.7)'; q.lineWidth = 0.9; q.beginPath(); for (const a of [-4, 0, 4]) { q.moveTo(k * r * 0.9, a * 0.3); q.lineTo(k * (r + 7), a); } q.stroke(); } SW.lolly(q, 0, 0, r, '#f0304a', '#ffffff', 0); return; }
+    if (c.kind === 'cupcake') return SW.cupcake(q, 0, r + 2, r * 2.25, '#ff9ccf', 3);
+    for (const k of [-1, 1]) { q.fillStyle = '#b9780f'; q.beginPath(); q.moveTo(k * r * 0.6, 0); q.lineTo(k * (r + 11), -9); q.lineTo(k * (r + 8), 0); q.lineTo(k * (r + 11), 9); q.fill(); q.fillStyle = '#ffdf6a'; q.beginPath(); q.moveTo(k * r * 0.6, 0); q.lineTo(k * (r + 9), -7); q.lineTo(k * (r + 6), 0); q.lineTo(k * (r + 9), 6); q.fill(); } SW.ball(q, 0, 0, r * 1.04, '#ffbe1f'); q.fillStyle = '#fff6c8'; q.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.57, z = i % 2 ? r * 0.26 : r * 0.56; q.lineTo(Math.cos(a) * z, Math.sin(a) * z); } q.fill();
+  }, 2);
+  if (c.kind === 'gold') { const g = 0.5 + 0.5 * Math.sin((c.t || 0) * 8); ctx.save(); ctx.translate(x, y); ctx.rotate((c.t || 0) * 0.8); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,206,90,${0.16 + 0.1 * g})`; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, z = r * s * (i % 2 ? 1.2 : 2.7); ctx.lineTo(Math.cos(a) * z, Math.sin(a) * z); } ctx.fill(); ctx.restore(); if (s > 0.8) Lumen.lamp(x, y, 70, '#ffd060', 0.7); }
+  ctx.save(); ctx.translate(x, y); if (c.kind !== 'cupcake') ctx.rotate(c.kind === 'gold' ? Math.sin((c.t || 0) * 5) * 0.25 : c.kind === 'gumdrop' && !c.ball ? Math.sin(c.rot) * 0.35 : c.rot); if (s !== 1) ctx.scale(s, s); blitSprite(sp, 0, 0); ctx.restore();
 }
-// a gobstopper: rings of colour, a shine, a sleepy happy face
+// a gobstopper: a glossy ball with rings of colour and a sleepy happy face
 function sprinkleDrawGob(g) {
-  const pop = g.popT >= 0 ? g.popT / 0.35 : 0, sq = g.squash * 0.18, r = g.r * (1 + pop * 0.4);
-  const sets = [['#ff5f9e', '#ffd84a', '#5fc8ff', '#ffffff'], ['#a98bff', '#7fdc7a', '#ff9a4a', '#ffffff'], ['#5fc8ff', '#ff6fa8', '#ffe066', '#ffffff']];
-  const cols = sets[g.col % 3];
-  ctx.save(); ctx.translate(g.x, g.y + r * sq * 0.5); ctx.scale(1 + sq, 1 - sq);
-  ctx.globalAlpha = 1 - pop;
-  ctx.save(); ctx.rotate(g.rot);
-  for (let i = 0; i < 4; i++) { ctx.fillStyle = cols[i]; circle(i * r * 0.08, 0, r * (1 - i * 0.22)); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = r * 0.08; ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0.3, 1.6); ctx.stroke();
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(90,40,80,0.45)'; ctx.lineWidth = 2; circle(0, 0, r); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.5, r * 0.22, r * 0.12, -0.6, 0, SPRINKLE_TAU); ctx.fill();
-  // a happy face (always upright), on a pale patch so it reads on every ring colour
-  const f = r / 22;
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(0, 4 * f, 12 * f, 8.5 * f, 0, 0, SPRINKLE_TAU); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2 * f; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(-5 * f, 3 * f, 2.6 * f, Math.PI + 0.3, -0.3); ctx.stroke();
-  ctx.beginPath(); ctx.arc(5 * f, 3 * f, 2.6 * f, Math.PI + 0.3, -0.3); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 5.5 * f, 3.5 * f, 0.2, Math.PI - 0.2); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,110,150,0.55)'; circle(-9 * f, 7 * f, 2.4 * f); ctx.fill(); circle(9 * f, 7 * f, 2.4 * f); ctx.fill();
-  ctx.restore();
+  const pop = g.popT >= 0 ? g.popT / 0.35 : 0, sq = g.squash * 0.2, r = g.r * (1 + pop * 0.5), f = g.r / 22;
+  const set = [['#ff5f9e', '#ffd84a', '#3fb8ff', '#ffffff'], ['#8f6bff', '#6fdc7a', '#ff9a4a', '#ffffff'], ['#3fb8ff', '#ff6fa8', '#ffe066', '#ffffff']][g.col % 3];
+  if (g.vy > 200 && g.popT < 0) { ctx.globalAlpha = 0.16; for (let i = 1; i < 4; i++) { ctx.fillStyle = set[0]; circle(g.x - g.vx * 0.018 * i, g.y - g.vy * 0.018 * i, g.r * (1 - i * 0.16)); ctx.fill(); } }
+  ctx.save(); ctx.translate(g.x, g.y + r * sq * 0.5); ctx.scale((1 + sq) * r / g.r, (1 - sq) * r / g.r); ctx.globalAlpha = 1 - pop;
+  ctx.save(); ctx.rotate(g.rot); blitSprite(artSprite('spr:gob' + g.r + g.col % 3, g.r * 2 + 4, g.r * 2 + 4, g.r + 2, g.r + 2, c => { const R = g.r; c.fillStyle = Brush.dark(set[0], 0.45); circleOn(c, 0, 0, R); c.fill(); for (let i = 0; i < 4; i++) { c.fillStyle = set[i]; Brush.clump(c, R * 0.07 * i, 0, R * (0.95 - i * 0.2), 15); c.fill(); c.strokeStyle = Brush.a(Brush.dark(set[i], 0.3), 0.5); c.lineWidth = 1; c.stroke(); } const Q = Brush.rng(4); for (let i = 0; i < 30; i++) { const a = Q(0, 6.3), d = Q(0.2, 0.9) * R; c.fillStyle = 'rgba(255,255,255,0.55)'; circleOn(c, Math.cos(a) * d, Math.sin(a) * d, Q(0.6, 1.5)); c.fill(); } }, 1.5), 0, 0); ctx.restore();
+  blitSprite(artSprite('spr:gobface' + g.r, g.r * 2 + 4, g.r * 2 + 4, g.r + 2, g.r + 2, c => { const R = g.r, s = c.createRadialGradient(R * 0.35, -R * 0.4, R * 0.1, 0, 0, R); s.addColorStop(0, 'rgba(255,255,255,0.5)'); s.addColorStop(0.5, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(60,10,60,0.5)'); c.fillStyle = s; circleOn(c, 0, 0, R * 0.98); c.fill(); c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(R * 0.36, -R * 0.56, R * 0.24, R * 0.12, 0.6, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.ellipse(0, 4 * f, 13 * f, 9.4 * f, 0, 0, 6.3); c.fill(); c.strokeStyle = '#2c2038'; c.lineWidth = 2 * f; c.lineCap = 'round'; for (const k of [-5, 5]) { c.beginPath(); c.arc(k * f, 3 * f, 2.6 * f, 3.44, -0.3); c.stroke(); } c.beginPath(); c.arc(0, 5.5 * f, 3.5 * f, 0.2, 2.94); c.stroke(); c.fillStyle = 'rgba(255,90,130,0.6)'; circleOn(c, -9 * f, 7 * f, 2.4 * f); c.fill(); circleOn(c, 9 * f, 7 * f, 2.4 * f); c.fill(); }, 1.5), 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+}
+function sprinkleDrawPig(st) {
+  const q = st.pin; if (!q) return;
+  const hx = q.hx, a = q.a, k = q.hurt;
+  ctx.strokeStyle = '#5a2430'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx, 96); ctx.lineTo(q.x, q.y - 24); ctx.stroke(); ctx.strokeStyle = '#ffd873'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(hx, 96); ctx.lineTo(q.x, q.y - 24); ctx.stroke(); ctx.setLineDash([]);
+  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-a * 1.3 + Math.sin(G.clock * 60) * 0.12 * k); ctx.scale(1 + k * 0.18, 1 - k * 0.16);
+  blitSprite(artSprite('spr:pig' + q.hp, 120, 100, 60, 50, c => {
+    const R = Brush.rng(8), rows = ['#ff5f9e', '#ffd23f', '#3fc8c0', '#ff8a4a', '#ff5f9e', '#ffd23f', '#3fc8c0'];
+    for (const [x, y] of [[-20, 24], [-7, 27], [9, 27], [21, 24]]) { c.fillStyle = '#a82a62'; rrOn(c, x - 6, y - 6, 12, 20, 4); c.fill(); c.fillStyle = '#ff7fb0'; rrOn(c, x - 5, y - 6, 10, 15, 4); c.fill(); }
+    c.strokeStyle = '#ff5f9e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(-42, -8, 7, 0.4, 5.4); c.stroke();
+    c.fillStyle = '#8f2456'; c.beginPath(); c.ellipse(0, 1, 40, 30, 0, 0, 6.3); c.fill(); c.save(); c.beginPath(); c.ellipse(0, 0, 38.5, 28.5, 0, 0, 6.3); c.clip();
+    rows.forEach((col, i) => { const y = -30 + i * 9; for (let x = -42 + (i & 1) * 4; x < 42; x += 7) { c.fillStyle = Brush.mix(col, R() < 0.5 ? '#ffffff' : '#7a1f50', R(0, 0.22)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 7, y); c.lineTo(x + 6 + R(-1, 1), y + 12 + R(-2, 2)); c.lineTo(x + 1, y + 11 + R(-2, 2)); c.fill(); } c.fillStyle = 'rgba(80,10,50,0.2)'; c.fillRect(-42, y, 84, 1.6); }); const g = c.createLinearGradient(0, -28, 0, 30); g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(80,0,60,0.45)'); c.fillStyle = g; c.fillRect(-42, -30, 84, 62); c.restore();
+    for (const x of [14, 30]) { c.fillStyle = '#c23a72'; c.beginPath(); c.moveTo(x, -22); c.lineTo(x + 3, -40); c.lineTo(x + 14, -24); c.fill(); } c.fillStyle = '#a82a62'; c.beginPath(); c.ellipse(36, 0, 13, 11.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#ff9cc4'; c.beginPath(); c.ellipse(37, -1, 12, 10.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#8f2456'; circleOn(c, 34, -1, 2.3); c.fill(); circleOn(c, 41, -1, 2.3); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 23, -9, 5.4); c.fill(); c.fillStyle = '#2c2038'; circleOn(c, 24.6, -8.6, 2.8); c.fill();
+    c.strokeStyle = '#4a1236'; c.lineWidth = 2.2; for (let i = 0; i < SPRINKLE.pigHp - q.hp; i++) { let x = -28 + i * 13, y = -20 + (i % 2) * 14; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 4; j++) { x += R(-1, 9); y += R(4, 9); c.lineTo(x, y); } c.stroke(); }
+    c.fillStyle = '#ffd873'; rrOn(c, -7, -34, 14, 8, 3); c.fill();
+  }, 2), 0, 0); ctx.restore(); Lumen.lamp(q.x, q.y, 110, '#ffd08a', 0.45);
+}
+// the two giant jars that tip over for the gumball flood
+function sprinkleDrawJars(st) {
+  const f = st.flood; if (!f) return;
+  const u = clamp(f.t / 0.6, 0, 1), out = clamp((f.t - 7.6) / 0.8, 0, 1), tip = clamp((f.t - 0.7) / 0.5, 0, 1), e = 1 - (1 - tip) * (1 - tip), jig = Math.sin(f.t * 40) * (f.t < 7 ? 2.4 : 0);
+  for (const s of [1, -1]) {
+    ctx.save(); ctx.translate(s > 0 ? 0 : W, 0); ctx.scale(s, 1); ctx.translate(-130 + 178 * u - 190 * out, 150 + jig); ctx.rotate(-0.12 + e * 1.95);
+    blitSprite(artSprite('spr:bigjar', 130, 176, 65, 164, c => SW.jar(c, 0, 0, 112, 150, 'gum', 9, { lid: 0, fill: 0.86, label: 0 }), 1.5), 0, 40); ctx.restore();
+  }
 }
 // a soft shadow on the surface right below something falling (so you can see where it lands)
 function sprinkleShadow(st, x, y, r, a) {
   const i = sprinkleSurfBelow(st, x, y + r);
   if (i < 0) return;
   const q = st.surf[i], d = q.y - y, k = clamp(1 - d / 360, 0.25, 1);
-  ctx.fillStyle = 'rgba(90,30,70,' + (a * k) + ')'; ctx.beginPath(); ctx.ellipse(x, q.y + 1, r * (0.5 + 0.6 * k), 3 + 2 * k, 0, 0, SPRINKLE_TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(60,14,60,' + (a * k * 1.3) + ')'; ctx.beginPath(); ctx.ellipse(x, q.y + 1, r * (0.5 + 0.6 * k), 3 + 2 * k, 0, 0, SPRINKLE_TAU); ctx.fill();
 }
 function sprinkleDrawWorld() {
   const st = G.mst; if (!st.surf || !st.shaker) return;
-  const P = SPRINKLE;
-  sprinkleDrawSky();
-  sprinkleDrawFloor(st);
+  const P = SPRINKLE, look = sprinkleLook(st);
+  sprinkleDrawJars(st);
+  for (const q of st.surf) if (q.kind === 'tier') sprinkleDrawSurf(st, q); // (tier 0 first: the higher tiers stand on it)
   // falling candy drops past the wafers (drawn behind them), and behind the players into their baskets
   for (const c of st.candy) if (!c.rest) sprinkleDrawCandy(c, c.x, c.y, 1);
-  for (const q of st.surf) sprinkleDrawSurf(q);
-  // the licorice rail and the candy-cane posts
-  if (st.twist !== 'gumdrop') {
-    ctx.strokeStyle = '#7a1f3d'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(12, 96); ctx.lineTo(948, 96); ctx.stroke();
-    ctx.strokeStyle = '#b8325e'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(12, 95); ctx.lineTo(948, 95); ctx.stroke(); ctx.setLineDash([]);
-  }
-  sprinkleCane(0, 84, P.floorY, P.wallL); sprinkleCane(P.wallR, 84, P.floorY, W - P.wallR);
-  ctx.fillStyle = '#ff5f7e'; circle(6, 84, 7); ctx.fill(); circle(W - 6, 84, 7); ctx.fill();
+  if (st.twist !== 'gumdrop') blitSprite(artSprite('spr:rail' + look.rail, W, 16, 0, 0, c => { c.fillStyle = Brush.dark(look.rail, 0.5); rrOn(c, 4, 2, W - 8, 11, 5); c.fill(); c.fillStyle = look.rail; rrOn(c, 4, 1.5, W - 8, 9, 4.5); c.fill(); c.strokeStyle = Brush.a(Brush.lite(look.rail, 0.5), 0.8); c.lineWidth = 2; c.beginPath(); for (let x = 12; x < W - 10; x += 11) { c.moveTo(x, 9); c.lineTo(x + 6, 2.6); } c.stroke(); }), 0, 90);
+  sprinkleDrawPig(st);
+  for (const q of st.surf) if (q.kind !== 'tier') sprinkleDrawSurf(st, q);
+  sprinkleDrawFloor(st);
+  for (const x of [5, W - 5]) blitSprite(artSprite('spr:post', 40, 430, 20, 24, c => { SW.cane(c, 0, 0, 402, 15); SW.lolly(c, 0, -2, 18, '#3fae5a', '#fff8f0', 0); }), x, 80);
+  for (const [x, y, col] of look.lamps) Lumen.lamp(x, y, 190, col, 0.5);
   // shadows of falling candy and gobstoppers
-  for (const c of st.candy) if (!c.rest && c.vy > -100) sprinkleShadow(st, c.x, c.y, c.r, c.kind === 'gold' ? 0.4 : 0.22);
-  for (const g of st.gobs) if (g.popT < 0) sprinkleShadow(st, g.x, g.y, g.r, 0.3);
+  for (const c of st.candy) if (!c.rest && c.vy > -100) sprinkleShadow(st, c.x, c.y, c.r, c.kind === 'gold' ? 0.4 : 0.24);
+  for (const g of st.gobs) if (g.popT < 0) sprinkleShadow(st, g.x, g.y, g.r, 0.34);
   // spilled candy resting on the floor and wafers (blinks before it melts away)
   for (const c of st.candy) {
     if (!c.rest) continue;
     if (c.life < 1.5 && Math.floor(c.life * 8) % 2 === 0) continue;
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(c.x, c.y, c.r + 4); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.34)'; circle(c.x, c.y, c.r + 4); ctx.fill();
     sprinkleDrawCandy(c, c.x, c.y + Math.sin(G.clock * 4 + c.id) * 1.2, 1);
   }
   // gobstopper warnings: a pulsing "!" and a dotted line where it will drop
   for (const w of st.warn) {
     const k = 1 - w.t / P.gobWarn, pulse = 1 + 0.15 * Math.sin(G.clock * 18);
-    ctx.strokeStyle = 'rgba(122,31,61,' + (0.25 + 0.35 * k) + ')'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
+    ctx.strokeStyle = 'rgba(255,90,120,' + (0.35 + 0.45 * k) + ')'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
     const i = sprinkleSurfBelow(st, w.x, P.ceilY + 20), y1 = i >= 0 ? st.surf[i].y : P.floorY;
-    ctx.beginPath(); ctx.moveTo(w.x, P.ceilY + 8); ctx.lineTo(w.x, y1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(w.x, P.ceilY + 8); ctx.lineTo(w.x, y1); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(w.x, y1, 26, 6, 0, 0, 6.3); ctx.stroke();
     const rr0 = (w.mega ? 22 : 16) * pulse;
     ctx.fillStyle = '#ffffff'; circle(w.x, P.ceilY + 6, rr0 + 3); ctx.fill();
-    ctx.fillStyle = '#ff5f7e'; circle(w.x, P.ceilY + 6, rr0); ctx.fill();
+    ctx.fillStyle = '#ff3f62'; circle(w.x, P.ceilY + 6, rr0); ctx.fill();
     bigText('!', w.x, P.ceilY + 7, w.mega ? 30 : 22, '#ffffff');
   }
   if (st.twist === 'gumdrop') sprinkleDrawCloud(); else sprinkleDrawShaker(st);
@@ -1176,23 +997,21 @@ function sprinkleDrawWorld() {
 function sprinkleDrawBasket(st, k) {
   const p = G.players[k], s = st.pl[k];
   if (!p.alive) return;
-  const top = p.y + p.h - p.h * p.sy, cx = p.x + p.w / 2, w = s.bw * (0.9 + 0.1 * p.sx), gold = s.gold > 0;
-  ctx.save(); ctx.translate(cx, top + 2); ctx.rotate(s.tilt + (p.stun > 0 ? Math.sin(G.clock * 20) * 0.15 : 0));
-  // the candy pile peeking over the rim (the last few caught)
-  const n = s.basket.length, show = Math.min(n, 7), pile = Math.min(10, n * 0.8);
+  const top = p.y + p.h - p.h * p.sy, w = s.bw * (0.9 + 0.1 * p.sx), gold = s.gold > 0;
+  ctx.save(); ctx.translate(p.x + p.w / 2, top); ctx.rotate(s.tilt + (p.stun > 0 ? Math.sin(G.clock * 20) * 0.15 : clamp(p.vx * -0.0004, -0.1, 0.1)));
+  // the candy pile peeking over the rim: it grows as the round goes on
+  const n = s.basket.length, show = Math.min(n, 13);
   for (let i = 0; i < show; i++) {
-    const kind = s.basket[n - show + i], K = SPRINKLE_KINDS[kind];
-    const px = (((i * 37) % 5) - 2) * w * 0.16, py = -14 - pile * (i / Math.max(1, show)) - 2;
-    sprinkleDrawCandy({ kind, r: K.r, rot: i * 1.7, col: i + k, t: G.clock }, px, py, kind === 'sprinkle' ? 0.9 : 0.62);
+    const kind = s.basket[n - show + i], row = i < 5 ? 0 : i < 9 ? 1 : i < 12 ? 2 : 3, cnt = [5, 4, 3, 1][row], j = i - [0, 5, 9, 12][row];
+    sprinkleDrawCandy({ kind, r: SPRINKLE_KINDS[kind].r, rot: i * 1.7, col: i + k, t: G.clock }, (j - (cnt - 1) / 2) * w * 0.2, -15 - row * 7, kind === 'sprinkle' ? 1 : 0.6);
   }
-  // the basket: woven, a rim
-  ctx.fillStyle = gold ? '#ffcf3d' : '#d9a05b';
-  ctx.beginPath(); ctx.moveTo(-w / 2 - 2, -14); ctx.lineTo(w / 2 + 2, -14); ctx.lineTo(w / 2 - 5, 0); ctx.lineTo(-w / 2 + 5, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = gold ? 'rgba(160,110,10,0.6)' : 'rgba(120,70,30,0.6)'; ctx.lineWidth = 1.3; ctx.beginPath();
-  for (let x = -w / 2 + 3; x < w / 2; x += 6) { ctx.moveTo(x, -13); ctx.lineTo(x + (x < 0 ? 2 : -2), -1); }
-  ctx.moveTo(-w / 2 + 1, -7); ctx.lineTo(w / 2 - 1, -7); ctx.stroke();
-  ctx.fillStyle = gold ? '#fff0a8' : '#f2c88a'; rr(-w / 2 - 4, -17, w + 8, 5, 2.5); ctx.fill();
-  ctx.strokeStyle = gold ? '#b9850f' : '#8a5833'; ctx.lineWidth = 1.5; rr(-w / 2 - 4, -17, w + 8, 5, 2.5); ctx.stroke();
+  ctx.scale(w / s.bw, 1);
+  blitSprite(artSprite('spr:basket' + k + s.bw, s.bw + 24, 30, s.bw / 2 + 12, 22, c => {
+    const b = s.bw / 2, col = gold ? '#ffc42e' : '#c98a4a', B = () => { c.beginPath(); c.moveTo(-b - 2, -15); c.lineTo(b + 2, -15); c.lineTo(b - 5, 1); c.lineTo(-b + 5, 1); c.closePath(); };
+    c.fillStyle = Brush.dark(col, 0.5); B(); c.fill(); c.save(); B(); c.clip(); for (let r = 0; r < 4; r++) for (let x = -b - 6; x < b + 6; x += 6) { const up = (r + Math.round((x + b) / 6)) & 1; c.save(); c.translate(x + 3, -12 + r * 4); c.rotate(up ? 0.6 : -0.6); c.fillStyle = Brush.lite(col, up ? 0.42 : 0.12); rrOn(c, -4, -1.5, 8, 3, 1.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(-3, -1.3, 6, 0.8); c.restore(); } const g = c.createLinearGradient(-b, 0, b, 0); g.addColorStop(0, 'rgba(50,14,20,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(50,14,20,0.2)'); c.fillStyle = g; c.fillRect(-b - 4, -16, b * 2 + 8, 20); c.restore();
+    c.fillStyle = Brush.dark(PCOL[k], 0.35); rrOn(c, -b - 5, -18, b * 2 + 10, 7, 3.4); c.fill(); c.fillStyle = PCOL[k]; rrOn(c, -b - 5, -18.6, b * 2 + 10, 5.6, 2.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.55)'; rrOn(c, -b - 2, -18, b * 2 + 4, 1.5, 0.7); c.fill();
+    for (const d of [-1, 1]) { c.fillStyle = Brush.dark(PCOL[k], 0.1); c.beginPath(); c.moveTo(0, -11); c.quadraticCurveTo(d * 10, -18, d * 9, -10); c.quadraticCurveTo(d * 10, -5, 0, -11); c.fill(); } c.fillStyle = Brush.lite(PCOL[k], 0.3); circleOn(c, 0, -11, 2.6); c.fill();
+  }, 2), 0, 0);
   if (gold) { sprinkleStar(-w / 2 + 2, -18, 4 + Math.sin(G.clock * 6) * 1.2, '#ffffff', G.clock); sprinkleStar(w / 2 - 1, -9, 3, '#fff7d0', -G.clock); }
   if (s.magnet) { ctx.strokeStyle = 'rgba(255,214,90,' + (0.35 + 0.25 * Math.sin(G.clock * 6)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(0, -16, SPRINKLE.magnetX * 0.6, Math.PI + 0.2, -0.2); ctx.stroke(); ctx.setLineDash([]); }
   ctx.restore();
@@ -1201,16 +1020,9 @@ function sprinkleDrawTop() {
   const st = G.mst, m = G.match; if (!st.surf || !st.pl || !st.vis) return;
   for (const g of st.gobs) sprinkleDrawGob(g);
   for (const k of [0, 1]) sprinkleDrawBasket(st, k);
-  for (const q of st.vis.fx) {
-    const a = clamp(q.life / q.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') sprinkleStar(q.x, q.y, q.size * (0.6 + 0.8 * a), q.col, q.life * 4);
-    else if (q.kind === 'smoke') { circle(q.x, q.y, q.size * (1.6 - 0.6 * a)); ctx.fill(); }
-    else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
   const big = sprinkleBig(), box = G.matchHudBox;
   const clearTop = (x, y) => (box && y < box.y1 + 40 && x > box.x0 - 70 && x < box.x1 + 70 ? box.y1 + 40 : Math.max(y, 24));
-  for (const w of st.vis.words) { const k = w.t / 0.9; ctx.globalAlpha = 1 - k * k; bigText(w.text, w.x, clearTop(w.x, w.y - 22 * k), big ? 22 : 16, w.col); ctx.globalAlpha = 1; }
+  for (const w of st.vis.words) { const k = w.t / 0.9; ctx.globalAlpha = 1 - k * k; bigText(w.text, w.x, clearTop(w.x, w.y - 22 * k), (big ? 22 : 16) * (w.big ? 1.6 : 1), w.col, 1 + 0.4 * Math.max(0, 1 - k * 6)); ctx.globalAlpha = 1; }
   for (const s of st.pl) {
     if (s.popT >= 1.1 || !s.pop) continue;
     const p = G.players[s.k], k = s.popT / 1.1, x = clamp(p.x + p.w / 2, 90, W - 90);
@@ -1221,7 +1033,7 @@ function sprinkleDrawTop() {
   // the winner's basket sparkles during the banner
   if (m && m.phase === 'end' && m.end && m.end.winner >= 0 && sprinkleVR() < 0.3) {
     const p = G.players[m.end.winner];
-    sprinkleFx(st, p.x + p.w / 2 + (sprinkleVR() - 0.5) * 40, p.y - 20, (sprinkleVR() - 0.5) * 60, -60 - sprinkleVR() * 60, 0.7, [C.gold, PCOL[m.end.winner], '#ffffff'][Math.floor(sprinkleVR() * 3)], 3.5, 60, 'spark');
+    sprinkleFx(st, p.x + p.w / 2 + (sprinkleVR() - 0.5) * 40, p.y - 20, (sprinkleVR() - 0.5) * 60, -60 - sprinkleVR() * 60, 0.7, [C.gold, PCOL[m.end.winner], '#ffffff'][Math.floor(sprinkleVR() * 3)], 5, 60, 'spark');
   }
 }
 
@@ -1286,22 +1098,16 @@ function sprinkleHud() {
     if (st.tenSay != null && live) {
       const k = st.tenSay / 2;
       ctx.globalAlpha = clamp(Math.min(st.tenSay / 0.15, (2 - st.tenSay) / 0.4), 0, 1);
-      bigText('10 seconds left!', W / 2, 200 - 10 * k, big ? 34 : 28, '#ffffff', 1 + 0.2 * Math.max(0, 1 - k * 6));
+      bigText(st.sd ? '10 seconds left!' : 'Gumball flood! Catch!', W / 2, 200 - 10 * k, big ? 38 : 34, C.gold, 1 + 0.2 * Math.max(0, 1 - k * 6));
       ctx.globalAlpha = 1;
     }
-  }
-  // the twist's name, top left under the level pill (not in the plain round)
-  if (st.twist !== 'plain') {
-    ctx.font = '700 ' + fsB + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(tw.name).width + (big ? 36 : 28), y0 = 46;
-    pill(14, y0, w, hB); text(tw.name, 14 + (big ? 18 : 14), y0 + hB / 2 + 0.5, fsB, C.gold, 'left', 'body');
   }
   if (m.phase === 'live' || m.phase === 'end') {
     // top right: the catch-up golden candy, announced
     if (st.cuSay) {
       const lab = 'Golden candy for ' + NAMES[st.cuSay.k] + '!';
       ctx.font = '700 ' + fsB + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(lab).width + (big ? 36 : 28), x1 = W - 14, yy = box && x1 - w < box.x1 + 8 ? box.y1 + (big ? 44 : 36) : 12;
+      const w = ctx.measureText(lab).width + (big ? 36 : 28), x1 = W - 14, yy = Math.max(46, box && x1 - w < box.x1 + 8 ? box.y1 + (big ? 44 : 36) : 0); // (below the Menu button)
       ctx.globalAlpha = clamp((3.5 - st.cuSay.t) / 0.4, 0, 1);
       pill(x1 - w, yy, w, hB); ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x1 - w, yy, w, hB, hB / 2); ctx.stroke();
       text(lab, x1 - (big ? 18 : 14), yy + hB / 2 + 0.5, fsB, C.gold, 'right', 'body');
@@ -1324,37 +1130,12 @@ function sprinkleHud() {
       ctx.globalAlpha = 1;
     }
   }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the round card: this round's twist, and any gold help announced
-    const lines = [];
-    for (const s of st.pl) if (s.gold) lines.push(s.gold >= 2 ? 'Gold basket and candy magnet for ' + NAMES[s.k] + '!' : 'Gold basket for ' + NAMES[s.k] + ': half again as wide!');
-    const nf = big ? 30 : 26, hf = big ? 19 : 14, lh = big ? 26 : 20, ch = (big ? 78 : 60) + lines.length * lh, cy = H - (big ? 72 : 56) - ch - 6;
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    let w = Math.max(big ? 380 : 300, ctx.measureText(tw.hint).width + 48);
-    ctx.font = '700 ' + hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    for (const l of lines) w = Math.max(w, ctx.measureText(l).width + 48);
-    w = Math.min(W - 20, w);
-    const a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1, cx = W / 2;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(cx - w / 2, cy, w, ch, 16); ctx.fill();
-    ctx.strokeStyle = lines.length ? C.gold : 'rgba(255,156,207,0.8)'; ctx.lineWidth = 2; rr(cx - w / 2, cy, w, ch, 16); ctx.stroke();
-    text(tw.name, cx, cy + (big ? 25 : 21), nf, C.gold, 'center'); text(tw.hint, cx, cy + (big ? 57 : 46), hf, C.paper, 'center', 'body');
-    lines.forEach((l, i) => text(l, cx, cy + (big ? 57 : 46) + (i + 1) * lh, hf, C.gold, 'center', 'body'));
-    ctx.globalAlpha = 1;
-    // key reminders just above that card before rounds 1 and 2 (each player's own device; never the computer's)
-    if (m.round <= 2) {
-      ctx.globalAlpha = a;
-      const who = [0, 1].filter(k => !sprinkleCpu(k)), stp = big ? 36 : 28;
-      let yy = cy - 6 - stp / 2 - (who.length - 1) * stp;
-      for (const k of who) {
-        const kk = sprinkleKeys(k);
-        sprinkleChip(NAMES[k] + ': ' + kk.run + ' run · ' + kk.jump + ' jump · ' + kk.drop + ' drop · ' + kk.bumpIs, cx, yy, big, PCOL[k], false);
-        yy += stp;
-      }
-      ctx.globalAlpha = 1;
-    }
-  }
 }
 
+Sfx.extra.sprinklePigIn = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.045, null, i * 0.08)); this.tone(180, 0.3, 'sawtooth', 0.02, 260, 0.3); };
+Sfx.extra.sprinklePig = function (p) { this.noise(0.09, { f: 1400, to: 300, vol: 0.09 }); this.tone(170 * p, 0.12, 'triangle', 0.08, 90); this.tone(700, 0.14, 'sawtooth', 0.018, 1100, 0.03); };
+Sfx.extra.sprinklePigPop = function () { this.noise(0.4, { f: 2600, to: 200, vol: 0.14 }); this.tone(120, 0.3, 'triangle', 0.1, 50); [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.04, null, 0.08 + i * 0.06)); };
+Sfx.extra.sprinkleRumble = function () { this.noise(1.6, { f: 160, to: 420, vol: 0.13 }); this.tone(52, 1.4, 'sawtooth', 0.05, 74); };
 Sfx.extra.sprinkleCatch = function (p) { this.tone(880 * p, 0.06, 'triangle', 0.045, 1320 * p); this.tone(1320 * p, 0.06, 'triangle', 0.03, null, 0.05); };
 Sfx.extra.sprinkleGold = function (p) { [1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f * p, 0.09, 'triangle', 0.045, null, i * 0.05)); };
 Sfx.extra.sprinkleScoop = function (p) { this.tone(520 * p, 0.07, 'triangle', 0.04, 980 * p); };

@@ -4,442 +4,116 @@
 
 if (typeof definePreview === 'function') {
   // ----- BEGIN 15-1 Tethered Spacewalk preview -----
-  // Pip holds a handle and swings Bo round past the rocks to a broken panel; Bo bolts it, grabs on, and they swap.
-  const pw15swA = { x: 44, y: 96 }, pw15swB = { x: 150, y: 86 }, pw15swC = { x: 264, y: 90 }, pw15swP = { x: 150, y: 56 };
-  const pw15swHandle = (v, x, y, face) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(face > 0 ? Math.PI / 2 : face < 0 ? -Math.PI / 2 : 0);
-    ctx.lineCap = 'round';
-    for (const [col, lw] of [['#7a5a10', 5], ['#ffc94a', 3]]) {
-      ctx.strokeStyle = col; ctx.lineWidth = lw;
-      ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-6, -4); ctx.lineTo(6, -4); ctx.lineTo(6, 4); ctx.stroke();
-    }
-    ctx.restore();
-  };
-  const pw15swMast = (v, x, y0, y1) => { v.line(x, y0, x, y1, '#4a5374', 4); v.line(x, y0, x, y1, '#9aa6c4', 1.6); };
-  const pw15swRock = (v, x, y, r, t) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.4);
-    ctx.fillStyle = '#7d7890'; ctx.beginPath();
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, rr = r * (0.84 + v.rand(k + r * 7) * 0.3); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
-    ctx.closePath(); ctx.fill();
-    v.fillCircle(-r * 0.3, -r * 0.2, r * 0.22, '#5f5a72'); v.fillCircle(r * 0.3, r * 0.25, r * 0.16, '#5f5a72');
-    ctx.restore();
-  };
-  const pw15swPanel = (v, x, y, fixed, glow) => {
-    const ctx = v.ctx;
-    if (glow > 0) { ctx.save(); ctx.globalAlpha *= glow * 0.5; v.fillCircle(x, y, 30, '#9fe8ff'); ctx.restore(); }
-    ctx.fillStyle = '#c9a54a'; v.rr(x - 19, y - 12, 38, 24, 3); ctx.fill();
-    ctx.fillStyle = fixed ? '#3d8de0' : '#2a3358'; ctx.fillRect(x - 16, y - 9, 32, 18);
-    ctx.strokeStyle = fixed ? 'rgba(255,255,255,0.5)' : 'rgba(150,170,220,0.4)'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (const gx of [-8, 0, 8]) { ctx.moveTo(x + gx, y - 9); ctx.lineTo(x + gx, y + 9); }
-    ctx.moveTo(x - 16, y); ctx.lineTo(x + 16, y); ctx.stroke();
-    if (fixed) {
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y + 0.5, 4.5, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
-      v.fillCircle(x - 3, y - 3, 1.2, '#fff'); v.fillCircle(x + 3, y - 3, 1.2, '#fff');
-    } else {
-      ctx.strokeStyle = '#e8eefc'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(x - 10, y - 8); ctx.lineTo(x - 3, y - 1); ctx.lineTo(x - 7, y + 4); ctx.moveTo(x - 3, y - 1); ctx.lineTo(x + 6, y + 2); ctx.stroke();
-    }
-  };
-  // a floating hero in a fishbowl helmet, centred at (x, y)
-  const pw15swFloater = (v, id, x, y, rot, mood) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = '#c3cbe2'; v.rr(-14, -8, 6, 16, 2); ctx.fill(); ctx.restore();
-    v.hero(id, x, y + 11, { s: 0.85, rot, mood, shadow: false });
-    ctx.fillStyle = 'rgba(200,230,255,0.16)'; v.circle(x, y - 1, 15); ctx.fill();
-    ctx.strokeStyle = 'rgba(230,245,255,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y - 1, 11.5, -2.6, -1.9); ctx.stroke();
-  };
-  const pw15swTether = (v, x1, y1, x2, y2, slack) => {
-    const ctx = v.ctx, mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + slack * 18;
-    ctx.lineCap = 'round'; ctx.lineWidth = 2.2;
-    ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke();
-    ctx.strokeStyle = '#ff7a6b'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke();
-    ctx.setLineDash([]);
-  };
-  // a curved spin arrow round (x, y), from angle a0 to a1
-  const pw15swSpin = (v, x, y, r, a0, a1, alpha) => {
-    if (alpha <= 0) return;
-    const ctx = v.ctx, d = a1 > a0 ? 1 : -1, ex = x + Math.cos(a1) * r, ey = y + Math.sin(a1) * r, tx = -Math.sin(a1) * d, ty = Math.cos(a1) * d;
-    ctx.save(); ctx.globalAlpha *= alpha; ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(x, y, r, Math.min(a0, a1), Math.max(a0, a1)); ctx.stroke();
-    ctx.fillStyle = '#ffd34d'; ctx.beginPath(); ctx.moveTo(ex + tx * 5, ey + ty * 5);
-    ctx.lineTo(ex - tx * 2 + ty * 4, ey - ty * 2 - tx * 4); ctx.lineTo(ex - tx * 2 - ty * 4, ey - ty * 2 + tx * 4); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  };
-  const pw15swAt = (c, r, a) => ({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
+  // Bo holds a live socket and swings Pip over to a dead one: ZAP, a sleeping satellite wakes and unfolds, the sun comes
+  // up over the planet; then the light goes out again and it all starts over. Paintings from the level (SPACE).
+  const pw15Pics = {};
+  function pw15Pic(key, w, h, ox, oy, fn, k = 2) { let cv = pw15Pics[key]; if (!cv) { cv = pw15Pics[key] = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); c.translate(ox, oy); fn(c); } return cv; }
   definePreview('Tethered Spacewalk', {
-    blurb: 'Tied together in space: one holds on and spins the other to fix the solar panels.',
-    loop: 6,
-    still: 2.6,
+    blurb: 'Your tether is a power cable. Wake two stations, dodge meteors and ride a comet home!',
+    loop: 7, still: 3.6,
     draw(v, t) {
-      const ctx = v.ctx, A = pw15swA, B = pw15swB, C = pw15swC, P = pw15swP;
-      v.sky();
-      for (let k = 0; k < 40; k++) {
-        ctx.globalAlpha = 0.35 + 0.5 * v.pingpong(v.phase(t + v.rand(k) * 3, 3));
-        v.fillCircle(v.rand(k * 3 + 1) * v.W, v.rand(k * 5 + 2) * v.H, 0.6 + v.rand(k * 7) * 0.9, '#fff');
-      }
-      ctx.globalAlpha = 1;
-      // a little ringed planet
-      v.fillCircle(300, 28, 13, '#b98ae6');
-      ctx.strokeStyle = 'rgba(255,214,160,0.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(300, 28, 22, 5, -0.35, 0, Math.PI * 2); ctx.stroke();
-      // the station: a module on the left, a truss below, struts up to the handles and the panel
-      ctx.fillStyle = '#5c6688'; ctx.fillRect(0, 164, v.W, 16);
-      ctx.strokeStyle = '#9aa6c4'; ctx.lineWidth = 1.5; ctx.beginPath();
-      for (let x = 0; x < v.W; x += 16) { ctx.moveTo(x, 178); ctx.lineTo(x + 8, 166); ctx.lineTo(x + 16, 178); }
-      ctx.stroke();
-      ctx.fillStyle = '#e9eef8'; v.rr(-12, 30, 40, 134, 8); ctx.fill();
-      ctx.fillStyle = '#4b8ff0'; ctx.fillRect(-12, 50, 40, 3); ctx.fillRect(-12, 120, 40, 3);
-      v.fillCircle(12, 142, 6, '#2b3463');
-      pw15swMast(v, P.x, P.y + 12, 164); pw15swMast(v, C.x, C.y + 4, 164);
-      const rk = Math.sin(t * Math.PI * 2 / 6);
-      pw15swRock(v, 96, 34 + rk * 3, 13, t); pw15swRock(v, 236, 38 - rk * 3, 11, -t);
-      // the story: Pip swings Bo, Bo bolts the panel, they swap, Bo swings Pip
-      const k1 = v.ease.inOut(v.seg(t, 0.4, 2.0)), bolt = v.seg(t, 2.0, 2.9), fixed = t >= 2.9, k2 = v.ease.inOut(v.seg(t, 3.25, 4.9));
-      pw15swPanel(v, P.x, P.y, fixed, fixed ? 1 - v.seg(t, 2.9, 4) * 0.6 : 0);
-      pw15swHandle(v, A.x - 10, A.y, 1); pw15swHandle(v, B.x + 6, B.y, 0); pw15swHandle(v, C.x, C.y, 0);
-      const a1s = Math.atan2(140 - A.y, 72 - A.x), a1e = Math.atan2(P.y + 16 - A.y, P.x - A.x);
-      const r1s = Math.hypot(72 - A.x, 140 - A.y), r1e = Math.hypot(P.x - A.x, P.y + 16 - A.y);
-      const a2s = Math.atan2(A.y - B.y, A.x - B.x), a2e = Math.atan2(C.y + 14 - B.y, C.x - B.x);
-      let pip, bo, anchor;
-      if (t < 3.25) {
-        pip = { x: A.x, y: A.y, rot: 0 };
-        const p = t < 2.0 ? pw15swAt(A, v.lerp(r1s, r1e, k1), v.lerp(a1s, a1e, k1)) : { x: P.x, y: P.y + 16 };
-        const toB = v.ease.inOut(v.seg(t, 2.95, 3.2));
-        bo = { x: v.lerp(p.x, B.x + 12, toB), y: v.lerp(p.y, B.y + 2, toB), rot: t < 2.0 ? v.lerp(a1s, a1e, k1) - Math.PI / 2 : 0 };
-        anchor = 0;
-        pw15swSpin(v, A.x, A.y, 26, a1s, a1e, v.seg(t, 0.4, 0.6) * (1 - v.seg(t, 1.8, 2.0)));
-      } else {
-        bo = { x: B.x + 12, y: B.y + 2, rot: 0 };
-        // the long way round underneath, pulled in a little at the bottom
-        const a = v.lerp(a2s, a2e, k2), r = v.lerp(Math.hypot(A.x - B.x, A.y - B.y), Math.hypot(C.x - B.x, C.y + 14 - B.y), k2) - Math.sin(k2 * Math.PI) * 34;
-        const p = t < 4.9 ? pw15swAt(B, r, a) : { x: C.x, y: C.y + 14 };
-        pip = { x: p.x, y: p.y, rot: t < 4.9 ? a - Math.PI / 2 : 0 };
-        anchor = 1;
-        pw15swSpin(v, B.x, B.y, 24, a2s, a2e, v.seg(t, 3.25, 3.45) * (1 - v.seg(t, 4.6, 4.9)));
-      }
-      const slack = t < 0.5 ? 1 - v.seg(t, 0.2, 0.5) : t > 3.15 && t < 3.45 ? 0.6 : 0;
-      pw15swTether(v, pip.x, pip.y, bo.x, bo.y, slack);
-      const end = t > 4.9;
-      pw15swFloater(v, 0, pip.x, pip.y, pip.rot * 0.5, end ? 'joy' : anchor === 0 ? 'grit' : 'wow');
-      pw15swFloater(v, 1, bo.x, bo.y, bo.rot * 0.5, end || (fixed && t < 3.25) ? 'joy' : anchor === 1 ? 'grit' : 'wow');
-      // bolting: a ring fills round the panel, then it sparkles
-      if (bolt > 0 && !fixed) {
-        ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(P.x, P.y, 24, -Math.PI / 2, -Math.PI / 2 + bolt * Math.PI * 2); ctx.stroke();
-        v.sparkle(P.x - 12 + bolt * 24, P.y + 10, v.phase(t, 0.3), '#fff', 4);
-      }
-      if (fixed) {
-        for (let q = 0; q < 4; q++) v.sparkle(P.x + Math.cos(q * 1.6) * 26, P.y + Math.sin(q * 1.6) * 18, v.seg(t, 2.9 + q * 0.08, 3.6 + q * 0.08), '#fff', 6);
-        if (t < 3.7) v.bubble('Fixed!', P.x + 30, P.y - 12);
-      }
-      if (t > 3.05 && t < 3.6) v.pill('Swap!', v.W / 2, 150, { size: 11, bg: '#ffc94a', col: '#2b2155' });
-      if (end) { v.star(pip.x + 18, pip.y - 20, 6 * v.seg(t, 4.9, 5.1)); v.confetti(C.x - 30, C.y, v.seg(t, 4.95, 6)); }
-      // a soft fade before it starts again
-      const fade = Math.min(1, v.seg(t, 5.7, 6) + (1 - v.seg(t, 0, 0.2)));
-      if (fade > 0) { ctx.fillStyle = 'rgba(13,16,51,' + (fade * 0.8).toFixed(3) + ')'; ctx.fillRect(0, 0, v.W, v.H); }
+      const ctx = v.ctx, put = (key, w, h, ox, oy, x, y, a, fn) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); ctx.drawImage(pw15Pic(key, w, h, ox, oy, fn), -ox, -oy, w, h); ctx.restore(); };
+      ctx.drawImage(pw15Pic('sky', 320, 180, 0, 0, c => { c.save(); c.scale(1 / 3, 1 / 3); SPACE.sky(c, 960, 540, Brush.rng(11)); c.restore(); }, 3), 0, 0, 320, 180);
+      const on = t > 2.9 && t < 6.6, k = v.clamp(t < 2.9 ? 0 : t < 6.3 ? (t - 2.9) / 1.4 : 1 - (t - 6.3) / 0.6, 0, 1);
+      if (k > 0) { const g = ctx.createRadialGradient(262, 122 - k * 16, 2, 262, 122 - k * 16, 150); g.addColorStop(0, 'rgba(255,240,200,' + 0.95 * k + ')'); g.addColorStop(0.14, 'rgba(255,190,110,' + 0.5 * k + ')'); g.addColorStop(1, 'rgba(255,130,90,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 320, 180); }
+      const globe = (key, sun, air) => pw15Pic(key, 320, 84, 0, 0, c => c.drawImage(SPACE.globe({ w: 320, h: 84, cx: 134, cy: 430, r: 412, kind: 'earth', seed: 5, rot: 0.9, tilt: 0.35, airR: 0.013, zoom: 3.4, res: 2, sun, air, amb: 0.06 }), 0, 0, 320, 84));
+      ctx.drawImage(globe('night', [0.8, -0.12, -0.62], '#3f8fe0'), 0, 96, 320, 84); if (k > 0) { ctx.globalAlpha = k; ctx.drawImage(globe('day', [0.6, -0.62, 0.42], '#8fd8ff'), 0, 96, 320, 84); ctx.globalAlpha = 1; }
+      // masts and sockets
+      const A = [74, 62], B = [176, 84]; for (const [i, q] of [A, B].entries()) { put('post', 20, 130, 10, 4, q[0], q[1], 0, c => { c.scale(0.62, 0.62); SPACE.truss(c, 0, 0, 0, 200, 15); }); const live = i === 0 || on; put('sock' + live, 26, 26, 13, 13, q[0], q[1], 0, c => { c.scale(0.64, 0.64); SPACE.socket(c, live); }); }
+      ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(B[0] + 8, B[1] + 6); ctx.quadraticCurveTo(212, 120, 246, 78); ctx.stroke(); ctx.strokeStyle = on ? '#5fe6d8' : '#5a4a48'; ctx.lineWidth = 1.6; ctx.stroke();
+      const a = 0.12 + Math.sin(t / 7 * Math.PI * 2) * 0.1; put('sat' + on, 150, 90, 75, 50, 252, 62, a, c => { c.scale(0.6, 0.6); SPACE.sat(c, 0, on); });
+      // Bo holds on; Pip swings under him and catches the other one at 2.3 s, lets go at 5.9 s
+      const u = t < 0.5 ? 0 : t < 2.2 ? v.ease.inOut((t - 0.5) / 1.7) : t < 5.9 ? 1 : 1 - v.ease.inOut(v.seg(t, 5.9, 7)), th = v.lerp(2.5, 0.21, u), L = v.lerp(56, 104, Math.min(1, u * 1.2)), px = u >= 1 ? B[0] : A[0] + Math.cos(th) * L, py = u >= 1 ? B[1] + 13 : A[1] + 8 + Math.sin(th) * L * 0.86;
+      const bx = A[0], by = A[1] + 13, sag = Math.sqrt(Math.max(0, 108 * 108 - (px - bx) ** 2 - (py - by) ** 2)) * 0.35, mx = (px + bx) / 2, my = (py + by) / 2 + sag; ctx.lineCap = 'round'; for (const [w, col] of [[4.4, '#0e1426'], [2.6, '#e8edf6']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(mx, my, px, py); ctx.stroke(); }
+      if (t > 2.3 && t < 3.2) { for (const [w, col] of [[4, 'rgba(63,208,255,0.5)'], [1.8, '#e8fcff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= 9; i++) { const q = i / 9, j = i && i < 9 ? Math.sin(i * 12.9 + Math.floor(t * 24) * 7.7) * 6 : 0; ctx.lineTo((1 - q) * (1 - q) * bx + 2 * q * (1 - q) * mx + q * q * px, (1 - q) * (1 - q) * by + 2 * q * (1 - q) * my + q * q * py + j); } ctx.stroke(); } v.sparkle(B[0], B[1], v.phase(t, 0.3)); }
+      const suit = (id, x, y, o) => { v.hero(id, x, y + 10, o); ctx.strokeStyle = 'rgba(214,236,255,0.9)'; ctx.lineWidth = 1.6; v.circle(x, y - 1, 13.4); ctx.stroke(); ctx.fillStyle = 'rgba(190,226,255,0.14)'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(x, y - 1, 10.6, -1.3, -0.5); ctx.stroke(); };
+      suit(1, bx, by + 2, { s: 0.72, face: 1, mood: t > 2.9 && t < 5.9 ? 'joy' : t > 2.3 ? 'grit' : 'happy' }); suit(0, px, py + 2, { s: 0.72, face: u < 1 && t > 5.9 ? -1 : 1, rot: u > 0 && u < 1 ? Math.sin(t * 3) * 0.3 : 0, mood: t > 2.9 && t < 5.9 ? 'joy' : u > 0 && u < 1 ? 'wow' : 'happy' });
+      if (t > 2.9 && t < 4.3) { const q = v.seg(t, 2.9, 4.3); ctx.globalAlpha = 1 - q * q; v.label('POWER!', B[0], 44 - q * 12, 16, '#8ff7e6'); ctx.globalAlpha = 1; ctx.strokeStyle = 'rgba(143,247,230,' + (1 - q) + ')'; ctx.lineWidth = 2; v.circle(B[0], B[1], 10 + q * 44); ctx.stroke(); }
     },
   });
   // ----- END 15-1 Tethered Spacewalk preview -----
   //
   // ----- BEGIN 15-2 Gravity Flip Station preview -----
-  // Bo flips Pip up to the ceiling, Pip walks upside down over the wall and grabs the keycard, Bo flips Pip back down,
-  // and the airlock opens
-  // a gravity switch console (col), standing on the floor at (x, y), or hanging from a ceiling (ceil)
-  const pw15FlipSwitch = (v, x, y, col, ceil, lit) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); if (ceil) ctx.scale(1, -1);
-    ctx.fillStyle = '#2b2d50'; v.rr(-8, -4, 16, 4, 1.5); ctx.fill();
-    ctx.fillStyle = '#4a4e7e'; ctx.fillRect(-2, -13, 4, 10);
-    ctx.fillStyle = col; v.rr(-7, -22, 14, 10, 4); ctx.fill();
-    if (lit > 0) { ctx.globalAlpha *= lit; ctx.fillStyle = '#fff'; v.rr(-7, -22, 14, 10, 4); ctx.fill(); }
-    ctx.restore();
-    v.text('⇅', x, ceil ? y + 17 : y - 17, 8, '#fff', 'center', true);
-    if (lit > 0) { ctx.save(); ctx.globalAlpha *= lit; ctx.strokeStyle = col; ctx.lineWidth = 2; v.circle(x, ceil ? y + 17 : y - 17, 10 + (1 - lit) * 14); ctx.stroke(); ctx.restore(); }
-  };
-  // the station: a purple wall with a round window, hull top and bottom with lit walkways, a wall in the middle
-  const pw15FlipRoom = (v, t, open) => {
-    const ctx = v.ctx, g = ctx.createLinearGradient(0, 0, 0, v.H);
-    g.addColorStop(0, '#262a62'); g.addColorStop(1, '#1a1c46');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, v.H);
-    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
-    for (let x = 40; x < v.W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 24); ctx.lineTo(x, 152); ctx.stroke(); }
-    // the window onto space, with a pink planet
-    v.fillCircle(84, 82, 22, '#8f95bf'); v.fillCircle(84, 82, 19, '#0b0d2c');
-    ctx.save(); v.circle(84, 82, 19); ctx.clip();
-    ctx.fillStyle = '#fff'; for (let i = 0; i < 14; i++) ctx.fillRect(66 + v.rand(i) * 36, 64 + v.rand(i + 40) * 36, 1.2, 1.2);
-    v.fillCircle(90, 88, 8, '#ff9fb8');
-    ctx.restore();
-    // hull
-    for (const [y, h, top] of [[0, 24, false], [152, 28, true]]) {
-      ctx.fillStyle = '#5c5f86'; ctx.fillRect(0, y, v.W, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)'; for (let x = 0; x < v.W; x += 16) ctx.fillRect(x + 1, y + 2, 14, 2);
-      ctx.fillStyle = '#7fe3ff'; ctx.globalAlpha = 0.6; ctx.fillRect(0, top ? y : y + h - 3, v.W, 3); ctx.globalAlpha = 1;
-    }
-    // the middle wall (from the floor; a gap over it at the ceiling)
-    ctx.fillStyle = '#5c5f86'; ctx.fillRect(150, 70, 24, 82);
-    ctx.fillStyle = '#7fe3ff'; ctx.globalAlpha = 0.6; ctx.fillRect(150, 70, 24, 3); ctx.globalAlpha = 1;
-    // the airlock
-    ctx.fillStyle = '#2b2d50'; v.rr(262, 116, 40, 36, 8); ctx.fill();
-    ctx.fillStyle = v.c.gold; v.rr(264, 118, 36, 34, 7); ctx.fill();
-    ctx.fillStyle = open > 0 ? '#fff2c4' : '#1c1a36'; v.rr(267, 121, 30, 31, 5); ctx.fill();
-    if (open <= 0) { ctx.fillStyle = 'rgba(255,210,63,0.5)'; for (let k = 0; k < 3; k++) ctx.fillRect(270 + k * 9, 124, 4, 26); }
-    else { ctx.globalAlpha = open; v.fillCircle(282, 134, 12, 'rgba(255,255,255,0.5)'); ctx.globalAlpha = 1; }
-  };
-  // a hero standing on the ceiling at (x, y): drawn upside down, feet up
-  const pw15FlipHero = (v, id, x, y, o) => {
-    v.ctx.save(); v.ctx.translate(x, y); v.ctx.scale(1, -1);
-    v.hero(id, 0, 0, Object.assign({ shadow: false }, o));
-    v.ctx.restore();
-  };
+  // The two run through the docking bay; each flips the other up over the crates on the floor and down again under the ones on
+  // the ceiling. The strip of station is 960 px of the level long and comes round once a loop. Paintings from the level (GRAVart).
   definePreview('Gravity Flip Station', {
-    blurb: 'Your switch flips your partner: one of you walks on the ceiling!',
-    loop: 6, still: 2.6,
+    blurb: 'You flip your friend’s gravity, they flip yours. Get out before the station blows!',
+    loop: 6, still: 1.55,
     draw(v, t) {
-      const k = t / 6, scene = q => this.scene(v, q, q * 6);
-      scene(k);
-      if (k > 0.93) { v.ctx.save(); v.ctx.globalAlpha *= v.ease.inOut(v.seg(k, 0.93, 1)); scene(0); v.ctx.restore(); }
-    },
-    scene(v, k, t) {
-      const floor = 152, ceil = 24, keyGot = k > 0.52;
-      pw15FlipRoom(v, t, v.seg(k, 0.8, 0.86));
-      // Bo's blue switch on the left, Pip's orange one on the right
-      const press1 = v.seg(k, 0.1, 0.16), press2 = v.seg(k, 0.62, 0.68);
-      pw15FlipSwitch(v, 60, floor, v.c.bo, false, Math.max(press1 > 0 && press1 < 1 ? 1 - press1 : 0, press2 > 0 && press2 < 1 ? 1 - press2 : 0));
-      pw15FlipSwitch(v, 228, floor, v.c.pip, false, 0);
-      // the keycard over the wall, up by the ceiling
-      if (!keyGot) {
-        const bob = Math.sin(t * 3) * 2;
-        v.ctx.save(); v.ctx.translate(162, 44 + bob); v.ctx.rotate(Math.sin(t * 2) * 0.15);
-        v.ctx.fillStyle = v.c.gold; v.ctx.strokeStyle = v.c.goldDark; v.ctx.lineWidth = 1.2; v.rr(-8, -6, 16, 12, 2); v.ctx.fill(); v.ctx.stroke();
-        v.ctx.fillStyle = '#2b2d50'; v.ctx.fillRect(-8, -3, 16, 2.5); v.ctx.fillStyle = '#7fe3ff'; v.ctx.fillRect(-5, 1, 5, 3.5); v.ctx.restore();
-      } else v.sparkle(162, 44, v.seg(k, 0.52, 0.62), v.c.gold, 10);
-      // Bo: walks to the switch, presses it twice, then hops to the airlock
-      const boX = k < 0.08 ? v.lerp(44, 76, v.ease.inOut(v.seg(k, 0, 0.08))) : k < 0.84 ? 76 : v.lerp(76, 290, v.ease.inOut(v.seg(k, 0.84, 0.97)));
-      const boHop = k > 0.84 ? v.hop(v.phase(k - 0.84, 0.045), 5) : 0;
-      v.hero(1, boX, floor + boHop + (press1 > 0 && press1 < 1 ? 1 : 0), { face: k < 0.08 || k > 0.84 ? 1 : -1, mood: k > 0.7 ? 'joy' : 'happy', sq: press1 > 0 && press1 < 0.6 ? 0.2 : 0 });
-      // Pip: up to the ceiling, over the wall upside down, down again, to the airlock
-      if (k < 0.16) v.hero(0, 20, floor, { face: 1, mood: k > 0.12 ? 'wow' : 'happy' });
-      else if (k < 0.27) {
-        const u = v.ease.in(v.seg(k, 0.16, 0.27)), y = v.lerp(floor, ceil, u), x0 = v.lerp(20, 24, u);
-        if (u < 0.5) v.hero(0, x0, y, { face: 1, mood: 'wow', rot: u * Math.PI * 2 });
-        else pw15FlipHero(v, 0, x0, y, { face: 1, mood: 'wow', rot: (u - 1) * Math.PI * 2 });
-        if (u > 0.2 && u < 0.9) v.label('Wheee!', 46, v.lerp(130, 60, u), 13, v.c.bo);
-      } else if (k < 0.62) {
-        const u = v.seg(k, 0.27, 0.6), x = v.lerp(24, 214, v.ease.inOut(u));
-        pw15FlipHero(v, 0, x, ceil + (u > 0 && u < 1 ? Math.abs(Math.sin(u * 30)) * -1.2 : 0), { face: 1, mood: keyGot ? 'joy' : 'happy' });
-        if (keyGot && k < 0.6) v.label('Keycard!', 162, 64, 12, v.c.gold);
-      } else if (k < 0.74) {
-        const u = v.ease.in(v.seg(k, 0.66, 0.74)), y = v.lerp(ceil, floor, u);
-        if (u < 0.5) pw15FlipHero(v, 0, 214, y, { face: 1, mood: 'wow', rot: u * Math.PI * 2 });
-        else v.hero(0, 214, y, { face: 1, mood: 'wow', rot: (u - 1) * Math.PI * 2 });
-        if (u > 0.1 && u < 0.9) v.label('Flip!', 236, v.lerp(50, 120, u), 13, v.c.bo);
-      } else {
-        const x = k < 0.82 ? 214 : v.lerp(214, 276, v.ease.inOut(v.seg(k, 0.82, 0.92)));
-        v.hero(0, x, floor + v.hop(v.seg(k, 0.74, 0.8), 8), { face: 1, mood: 'joy' });
-      }
-      if (k > 0.86) v.confetti(282, 120, v.seg(k, 0.86, 1));
+      const ctx = v.ctx, Z = 0.6, L = 960, cam = t / 6 * L, y0 = 12, pic = pw15Pic, Y = y => y0 + y * Z;
+      ctx.drawImage(pic('giant', 320, 180, 0, 0, c => { c.save(); c.scale(1 / 3, 1 / 3); SCENES.giant.sky(c, 960, 540, Brush.rng(11)); c.restore(); }, 3), 0, 0, 320, 180);
+      const strip = pic('bay', L * Z + 40, 180, 20, 0, c => {
+        c.save(); c.scale(Z, Z); c.translate(0, y0 / Z); const A = GRAVart, look = A.look.dock; for (const [i, k] of [[-1, 0], [0, 0], [1, 2], [2, 0]]) { const X = i * 480 + (k ? 0 : 0); c.save(); c.beginPath(); c.rect(X, 0, 480, 260); c.clip(); const R = Brush.rng(k + 7); A.wall(c, X, 0, 480, 260, look, R); A.rooms.dock(c, X, 0, 480, 260, R, i & 1 ? 2 : 4, { n: 0 }); c.restore(); }
+        const p = { x0: 0, x1: L, n: 1, gap: 0 }; for (const s of [-1, 1]) { A.shell(c, -40, s < 0 ? -64 : 260, L + 80, 64, s, { x0: -200, x1: L + 200, n: 1 }); A.floor(c, -40, s < 0 ? 0 : 260, L + 80, s, look, { x0: -480, x1: L + 480, n: 1 }); }
+        for (const o of [-L, 0, L]) { A.block(c, { x: 262 + o, y: 110, w: 72, h: 150, k: 'crate', s: 1, n: 1 }); A.block(c, { x: 742 + o, y: 0, w: 72, h: 150, k: 'crate', s: -1, n: 2 }); } c.restore();
+      }, 2.4);
+      for (const o of [0, 1]) ctx.drawImage(strip, 0, 0, strip.width, strip.height, -cam * Z + o * L * Z - 20, 0, L * Z + 40, 180);
+      // each one's way: on the floor, up before the first crates, down before the second
+      const hero = off => { const X = cam + off, x = ((X % L) + L) % L, u = v.clamp((x - 118) / 104, 0, 1), d = v.clamp((x - 596) / 104, 0, 1), up = x < 400 ? u * u * (1.7 - 0.7 * u) : 1 - d * d * (1.7 - 0.7 * d); return { sx: off * Z, y: 246 - 232 * up, up, r: Math.PI * v.ease.inOut(x < 400 ? u : 1 - d), move: x < 400 ? u > 0 && u < 1 : d > 0 && d < 1, k: x < 400 ? u : d }; };
+      const H = [hero(168), hero(258)];
+      for (const s of [0, 1]) for (let i = 0; i < 5; i++) { const w = (i + 0.5) / 5, bx = (s ? 620 : 142) + w * 92, by = s ? 26 + 208 * w * w : 234 - 208 * w * w; for (const o of [0, L]) { const X = (bx + o - cam) * Z; if (X > 168 * Z + 4 && X < 330) { ctx.save(); ctx.translate(X, Y(by)); ctx.scale(0.62, 0.62); PICKUP_ART.starbit(ctx, t + i); ctx.restore(); } } }
+      for (const i of [0, 1]) { const h = H[i], o = H[1 - i]; if (h.move && h.k < 0.45) { const a = 1 - h.k / 0.45, dx = h.sx - o.sx, dy = Y(h.y) - Y(o.y), l = Math.hypot(dx, dy) || 1; for (const [w, col] of [[5, i ? 'rgba(255,171,122,' + 0.5 * a + ')' : 'rgba(127,180,255,' + 0.5 * a + ')'], [2, 'rgba(255,255,255,' + a + ')']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let k = 0; k <= 14; k++) { const q = k / 14, s = Math.sin(q * 14 - t * 40) * 4 * Math.sin(q * 3.14); ctx.lineTo(o.sx + dx * q - dy / l * s, Y(o.y) + dy * q + dx / l * s); } ctx.stroke(); } ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 1.6; v.circle(h.sx, Y(h.y), 8 + (1 - a) * 18); ctx.stroke(); } }
+      for (const i of [0, 1]) { const h = H[i]; v.hero(i, h.sx, Y(h.y) + 9.4, { s: 0.72, face: Math.cos(h.r) >= 0 ? 1 : -1, rot: h.r, vx: Math.cos(h.r) >= 0 ? 190 : -190, air: h.move, shadow: false, mood: h.move ? 'wow' : 'happy' }); }
     },
   });
   // ----- END 15-2 Gravity Flip Station preview -----
   //
   // ----- BEGIN 15-3 Moon Buggy Crew preview -----
-  // the buggy rolls up to a boulder and stops; Bo's claw grabs it and tosses it back behind; then Pip hops a crater
-  // while the claw snatches a shiny moon rock from the air.
-  const pw15BuggyAt = t => {
-    // the buggy's place along the moon (world px) and its hop over the crater
-    if (t < 1.5) return 60 + 140 * (1 - Math.pow(1 - t / 1.5, 2));
-    if (t < 3.1) return 200;
-    return 200 + (t - 3.1) * 150;
-  };
-  const pw15Ground = x => {
-    // flat grey moon with a crater from 440 to 486
-    if (x > 440 && x < 486) return 180;
-    return 146 + Math.sin(x / 37) * 1.5;
-  };
-  const pw15Boulder = (v, x, y, r, rot) => {
-    const ctx = v.ctx;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
-    ctx.fillStyle = '#8d88a8'; ctx.strokeStyle = '#5d5878'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, rr = r * (0.86 + 0.14 * Math.sin(k * 2.3)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; v.circle(-r * 0.3, -r * 0.3, r * 0.3); ctx.fill();
-    ctx.restore();
-  };
-  const pw15Rock = (v, x, y, s) => {
-    const ctx = v.ctx;
-    v.fillCircle(x, y, 9 * s, 'rgba(160,220,255,0.25)');
-    ctx.fillStyle = '#a9e4ff'; ctx.strokeStyle = '#4c8fd1'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(x, y - 6 * s); ctx.lineTo(x + 5 * s, y - 1 * s); ctx.lineTo(x + 3 * s, y + 5 * s); ctx.lineTo(x - 3 * s, y + 5 * s); ctx.lineTo(x - 5 * s, y - 1 * s); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-  };
+  // The hungry worm snaps at the buggy; Bo's claw swings a moon cheese over and lets go: YUM! It dives, comes up under them
+  // and off they ride on its back over the dunes. Paintings from the level (MBUGlive).
   definePreview('Moon Buggy Crew', {
-    blurb: 'One drives the bouncy moon buggy, one works the grabber arm. Swap jobs every room!',
-    loop: 6,
-    still: 2.45,
+    blurb: 'Pip drives, Bo works the claw. Cross the moon, feed the giant worm and catch the rocket home!',
+    loop: 7.2, still: 4.9,
     draw(v, t) {
-      const ctx = v.ctx, W = v.W, H = v.H;
-      // space, stars, the Earth
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#0f0d2b'); g.addColorStop(1, '#2d2860');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      for (let k = 0; k < 40; k++) { const tw = 0.5 + 0.5 * Math.sin(t * 3 + k); ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.5 * tw) + ')'; ctx.fillRect(v.rand(k) * W, v.rand(k + 99) * 110, 1.5, 1.5); }
-      v.fillCircle(266, 40, 22, '#3e7be0'); ctx.fillStyle = '#4fbf73'; ctx.beginPath(); ctx.ellipse(258, 34, 8, 5, 0.5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(274, 48, 6, 4, -0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(15,13,43,0.35)'; ctx.beginPath(); ctx.arc(266, 40, 22, -0.6, 1.8); ctx.fill();
-      // the moon, scrolling with the buggy
-      const bx = pw15BuggyAt(t), cam = bx - 110;
-      ctx.fillStyle = '#4a4670'; ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, 118 + Math.sin((x + cam * 0.3) / 40) * 8);
-      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#9b97bd'; ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 4; x += 2) ctx.lineTo(x, pw15Ground(x + cam));
-      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#c9c5e6'; ctx.lineWidth = 2; ctx.beginPath();
-      for (let x = 0; x <= W + 4; x += 2) { const y = pw15Ground(x + cam); if (y > 170) { ctx.stroke(); ctx.beginPath(); continue; } ctx.lineTo(x, y); }
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(70,66,105,0.5)';
-      for (let k = 0; k < 8; k++) { const x = ((k * 97 - cam) % 420 + 420) % 420 - 40; ctx.beginPath(); ctx.ellipse(x, 160 + (k % 3) * 6, 10 + (k % 2) * 6, 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
-      // the buggy: hop over the crater
-      const hk = v.seg(bx, 404, 500), hop = v.hop(hk, 30);
-      const sx = 110, gy = 146 + hop, by = gy - 22;
-      const tilt = (hk > 0 && hk < 1) ? (hk - 0.5) * 0.25 : 0;
-      // the rock over the crater (grabbed at the top of the hop)
-      const rockX = 463 - cam, rockY = 92, got = bx > 455;
-      if (!got) pw15Rock(v, rockX, rockY + Math.sin(t * 4) * 2, 1);
-      // the boulder: on the track, grabbed, swung back, tossed away
-      const reach = v.seg(t, 1.6, 2.1), lift = v.seg(t, 2.1, 2.7), fly = v.seg(t, 2.7, 3.6);
-      const pv = { x: sx - 24, y: by - 18 };
-      let claw;
-      if (t < 1.6) claw = { x: pv.x + 34, y: pv.y - 30 };
-      else if (t < 2.1) claw = { x: v.lerp(pv.x + 34, 252 - cam, v.ease.inOut(reach)), y: v.lerp(pv.y - 30, 128, v.ease.inOut(reach)) };
-      else if (t < 2.7) { const a = v.ease.inOut(lift); claw = { x: v.lerp(252 - cam, pv.x - 46, a), y: v.lerp(128, pv.y - 44, a) - Math.sin(a * Math.PI) * 26 }; }
-      else if (t < 3.1) { const a = v.seg(t, 2.7, 3.1); claw = { x: v.lerp(pv.x - 46, pv.x + 30, v.ease.inOut(a)), y: v.lerp(pv.y - 44, pv.y - 34, a) }; }
-      else if (bx < 420) { const a = v.seg(bx, 380, 420); claw = { x: pv.x + 34 + a * 16, y: pv.y - 30 - a * 26 }; }
-      else if (!got) claw = { x: rockX, y: rockY + 2 };
-      else { const a = v.seg(bx, 455, 520); claw = { x: v.lerp(pv.x + 50, pv.x + 34, a), y: v.lerp(pv.y - 56, pv.y - 30, a) }; }
-      if (t < 2.1) pw15Boulder(v, 252 - cam, 134, 12, 0);
-      else if (t < 2.7) pw15Boulder(v, claw.x, claw.y + 14, 12, lift * 0.6);
-      else if (fly < 1) { const fx = pv.x - 46 - fly * 160, fy = pv.y - 30 + v.hop(fly, 30) + fly * fly * 70; pw15Boulder(v, fx, fy, 12, -fly * 9); }
-      // wheels and springs
-      ctx.save(); ctx.translate(sx, by); ctx.rotate(tilt);
-      for (const wx of [-21, 21]) {
-        v.line(wx, 2, wx, 12, '#c9c5e6', 2.5);
-        ctx.fillStyle = '#2d2a48'; v.circle(wx, 16, 8); ctx.fill();
-        ctx.save(); ctx.translate(wx, 16); ctx.rotate(bx / 8); ctx.strokeStyle = '#ffc53d'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.moveTo(0, -4); ctx.lineTo(0, 4); ctx.stroke(); ctx.restore();
+      const ctx = v.ctx, L = MBUGlive, K = 0.42, cam = t * 95, e = v.ease, wob = x => Math.sin(x * 0.021) * 9 + Math.sin(x * 0.047 + 1) * 4, B = L.crystal && L; v.scene('moondune', cam);
+      const ride = t > 3.7, fed = t > 2.35, gy = x => 138 + wob(x + cam), back = x => 116 - 7 * Math.sin((x + cam) * 0.028) - 10 * v.clamp((t - 3.6) / 0.5, 0, 1);
+      const pic = (k, box, fn, x, y, s, o) => v.pic(k, box, fn, x, y, s, o), up = v.clamp((t - 3.35) / 0.55, 0, 1), away = v.clamp((t - 6.5) / 0.7, 0, 1);
+      // the worm: chasing, down it goes, up again with the buggy on its back
+      const seg = (x, y, r, s) => pic('seg', [-40, -84, 40, 84], c => L.seg(c), x, y, s, { rot: r }), head = (x, y, r, open, s) => { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.scale(s, s); ctx.fillStyle = L.ink; ctx.beginPath(); ctx.ellipse(12, 12, 74, 18 + open * 46, 0, 0, 6.3); ctx.fill(); const g = ctx.createRadialGradient(-20, 14, 6, 10, 12, 80); g.addColorStop(0, '#3a0c24'); g.addColorStop(0.55, '#a02c52'); g.addColorStop(1, '#e0587a'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(12, 12, 70, 15 + open * 44, 0, 0, 6.3); ctx.fill(); const half = (k, fn, a) => { ctx.save(); ctx.translate(-34, 10); ctx.rotate(a); ctx.translate(34, -10); pic(k, [-150, -150, 140, 110], fn, 0, 0, 1); if (k === 'skull') for (const [X, Y, q] of [[58, -56, 15], [16, -46, 23]]) { ctx.fillStyle = L.ink; v.circle(X, Y, q + 3); ctx.fill(); ctx.fillStyle = '#fffbe8'; v.circle(X, Y, q); ctx.fill(); ctx.fillStyle = '#f0a02e'; v.circle(X + 5, Y, q * 0.7); ctx.fill(); ctx.fillStyle = L.ink; v.circle(X + 6, Y, q * 0.42); ctx.fill(); ctx.fillStyle = '#ffffff'; v.circle(X + 10, Y - 5, q * 0.2); ctx.fill(); } ctx.restore(); }; half('jaw', c => L.jaw(c), open * 0.62); half('skull', c => L.skull(c), -open * 0.34); ctx.restore(); };
+      const sand = () => { ctx.fillStyle = '#d99a5e'; ctx.beginPath(); ctx.moveTo(0, 180); for (let x = 0; x <= 320; x += 8) ctx.lineTo(x, gy(x)); ctx.lineTo(320, 180); ctx.fill(); ctx.strokeStyle = '#ffe2ac'; ctx.lineWidth = 2.4; ctx.beginPath(); for (let x = 0; x <= 320; x += 8) ctx.lineTo(x, gy(x) + 1); ctx.stroke(); const g = ctx.createLinearGradient(0, 140, 0, 180); g.addColorStop(0, 'rgba(120,52,48,0)'); g.addColorStop(1, 'rgba(96,38,44,0.85)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 180); for (let x = 0; x <= 320; x += 8) ctx.lineTo(x, gy(x) + 4); ctx.lineTo(320, 180); ctx.fill(); for (let i = 0; i < 12; i++) { const x = ((i * 61 - cam) % 366 + 366) % 366 - 20; ctx.fillStyle = 'rgba(122,60,48,0.55)'; ctx.beginPath(); ctx.ellipse(x, 158 + (i * 7) % 16, 5 + i % 4, 3.4, 0, 0, 6.3); ctx.fill(); } };
+      let bx = 206 + Math.sin(t * 1.3) * 8, by, ba;
+      if (!ride) {
+        const lunge = Math.max(0, Math.sin(v.seg(t, 0.7, 1.5) * 3.14)), dive = v.seg(t, 2.9, 3.6), hx = 62 + lunge * 34 + dive * 60, hy = 104 - Math.sin(dive * 3.14) * 26 + dive * dive * 120, open = fed ? 0.12 + 0.1 * Math.abs(Math.sin(t * 16)) : 0.45 + 0.5 * Math.max(lunge, v.seg(t, 1.7, 2.2));
+        for (let i = 7; i > 0; i--) seg(hx - 14 - i * 17, hy + 14 + Math.sin(t * 5 - i * 0.7) * 5 + i * i * 0.9, dive * 0.9 - 0.1, 0.42); head(hx, hy, dive * 1.1 - 0.08, open, 0.44); sand(); by = gy(bx) - 14; ba = Math.atan((gy(bx + 14) - gy(bx - 14)) / 28);
+      } else {
+        const s0 = (1 - up) * 90; for (let x = -10; x <= 244; x += 17) seg(x, back(x) + 32 + s0, 0, 0.42); head(270, back(262) + 14 + s0, -0.06, 0.2 + 0.1 * Math.sin(t * 5), 0.44); bx = 150 + (1 - up) * 50 + Math.sin(t * 1.3) * 6; const jump = Math.sin(up * 3.14) * 34; by = Math.min(gy(bx) - 14, back(bx) - 14 + s0) - jump; ba = up < 1 ? -0.2 * Math.sin(up * 3.14) : Math.atan((back(bx + 14) - back(bx - 14)) / 28); sand();
       }
-      // the crew in bubble helmets (Pip drives in front, Bo works the arm at the back)
-      v.hero(1, -9, -2, { s: 0.55, face: 1, shadow: false, mood: t > 2.6 && t < 3.4 ? 'joy' : 'grit' });
-      v.hero(0, 9, -2, { s: 0.55, face: 1, shadow: false, mood: got && bx < 560 ? 'joy' : 'happy' });
-      for (const hx of [-9, 9]) { ctx.strokeStyle = 'rgba(220,240,255,0.8)'; ctx.lineWidth = 1.5; ctx.fillStyle = 'rgba(200,230,255,0.15)'; v.circle(hx, -10, 10); ctx.fill(); ctx.stroke(); }
-      // the body
-      ctx.fillStyle = '#eef0fa'; ctx.strokeStyle = '#5c6688'; ctx.lineWidth = 2;
-      v.rr(-32, -4, 64, 13, 6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ff6b4a'; ctx.fillRect(-28, 1, 56, 2.5);
-      ctx.fillStyle = '#5b95ff'; ctx.fillRect(-28, 4.5, 56, 1.5);
-      ctx.fillStyle = '#ffe58a'; v.circle(31, 1, 3); ctx.fill();
-      ctx.restore();
-      // the arm (two yellow segments) and the claw
-      const dx = claw.x - pv.x, dy = claw.y - pv.y, d = Math.min(Math.hypot(dx, dy), 74), L = 40;
-      const a0 = Math.atan2(dy, dx), bend = Math.acos(v.clamp(d / (2 * L), -1, 1));
-      const el = { x: pv.x + Math.cos(a0 - bend) * L, y: pv.y + Math.sin(a0 - bend) * L };
-      v.line(pv.x, pv.y, el.x, el.y, '#d99a1e', 6); v.line(el.x, el.y, claw.x, claw.y, '#d99a1e', 5);
-      v.line(pv.x, pv.y, el.x, el.y, '#ffc53d', 3.5); v.line(el.x, el.y, claw.x, claw.y, '#ffc53d', 3);
-      v.fillCircle(el.x, el.y, 3, '#5c6688'); v.fillCircle(pv.x, pv.y, 3.5, '#5c6688');
-      v.line(pv.x, pv.y, pv.x + 4, by - 4, '#5c6688', 3);
-      const shut = (t > 2.05 && t < 2.7) || (bx > 452 && bx < 475);
-      ctx.strokeStyle = '#4a4670'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(claw.x, claw.y); ctx.quadraticCurveTo(claw.x + s * (shut ? 5 : 9), claw.y + 4, claw.x + s * (shut ? 2 : 6), claw.y + 9); ctx.stroke(); }
-      // words and sparkles
-      if (t > 1.3 && t < 2.2) v.label('Boulder!', 252 - cam, 108, 13, '#fff');
-      if (t > 2.75 && t < 3.6) v.label('Boulder cleared!', 120, 62 - v.seg(t, 2.75, 3.6) * 8, 14, '#8fe3b0');
-      if (got) { const k = v.seg(bx, 455, 520); if (k < 1) { v.sparkle(rockX, rockY, k, '#bfe8ff', 10); v.label('+1 moon rock!', rockX, rockY - 18 - k * 10, 13, '#bfe8ff'); } }
-      v.pill((got ? 3 : 2) + ' moon rocks', 8, 10, { size: 10, align: 'left' });
+      // the buggy, its crew, the arm
+      const spin = cam * 0.12; ctx.save(); ctx.translate(bx, by); ctx.rotate(ba); pic('bback', [-64, -64, 64, 20], c => L.back(c), 0, 0, K); ctx.restore();
+      const at = (x, y) => [bx + (x * Math.cos(ba) - y * Math.sin(ba)) * K, by + (x * Math.sin(ba) + y * Math.cos(ba)) * K], scared = !fed; { const [x, y] = at(-17, -11); v.hero(1, x, y, { s: 0.46, face: ride ? 1 : -1, pose: 'sit', shadow: false, mood: fed ? 'joy' : 'grit', vx: 0, air: false }); } { const [x, y] = at(17, -5); v.hero(0, x, y, { s: 0.46, face: 1, pose: 'sit', shadow: false, mood: scared ? 'scared' : 'joy', vx: 0, air: false }); }
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(ba); pic('bfront', [-78, -32, 78, 20], c => L.front(c), 0, 0, K); for (const s of [-1, 1]) pic('bwheel', [-22, -22, 22, 22], c => L.wheel(c), s * 37 * K, 15 * K, K, { rot: spin }); ctx.restore();
+      // the claw holds a cheese, swings it back, lets go
+      const [ax, ay] = at(-44, -30), sw = e.inOut(v.seg(t, 0.9, 1.9)), rest = v.seg(t, 2.5, 3.1), th = v.lerp(v.lerp(-0.5, -2.45, sw), -0.75, e.inOut(rest)), r = 60, hx = ax + Math.cos(th) * r, hy = ay + Math.sin(th) * r * 0.92, el = th < -1.5 ? -1 : 1, a1 = th - 0.62 * el, ex = ax + Math.cos(a1) * 112 * K * 0.8, ey = ay + Math.sin(a1) * 112 * K * 0.8, a2 = Math.atan2(hy - ey, hx - ex), l2 = Math.hypot(hx - ex, hy - ey);
+      ctx.save(); ctx.translate(ax, ay); ctx.rotate(a1); pic('bone1', [-14, -12, 136, 12], c => L.bone(c, 112, 15), 0, 0, K * 0.8); ctx.restore(); ctx.save(); ctx.translate(ex, ey); ctx.rotate(a2); pic('bone2', [-14, -11, 126, 11], c => L.bone(c, 106, 12.4), 0, 0, l2 / 106); ctx.restore(); for (const s of [1, -1]) { ctx.save(); ctx.translate(hx, hy); ctx.rotate(a2 + s * (t < 1.9 ? 0.2 : -0.25)); ctx.scale(1, s); pic('finger', [-6, -18, 34, 12], c => L.finger(c), 0, 0, K); ctx.restore(); }
+      const chx = q => { const X0 = ax + Math.cos(-2.45) * r, Y0 = ay + Math.sin(-2.45) * r * 0.92; return [v.lerp(X0, 88, q), v.lerp(Y0, 110, q) - Math.sin(q * 3.14) * 34]; }; if (t < 1.9) pic('cheese', [-24, -24, 24, 24], c => L.cheeseSp(c), hx + Math.cos(a2) * 9, hy + Math.sin(a2) * 9, K); else if (t < 2.35) { const [x, y] = chx(v.seg(t, 1.9, 2.35)); pic('cheese', [-24, -24, 24, 24], c => L.cheeseSp(c), x, y, K, { rot: t * 12 }); }
+      if (t > 2.35 && t < 3.3) { const q = v.seg(t, 2.35, 3.3); ctx.globalAlpha = 1 - q * q; v.label('YUM!', 84, 56 - q * 12, 18, '#ffe58a'); ctx.globalAlpha = 1; } if (ride && up < 1) for (let i = 0; i < 7; i++) v.puff(70 + i * 30, gy(70 + i * 30) - 4, v.clamp(up + i * 0.03, 0, 1));
+      if (ride) for (let i = 0; i < 4; i++) { const X = 210 + i * 36 - ((t - 3.7) * 60) % 36; if (X > bx + 22) { ctx.save(); ctx.translate(X, 60 + Math.sin(i + t * 2) * 3 - i * 2); ctx.scale(0.62, 0.62); v.game(() => PICKUP_ART.mooncrystal(ctx, t + i)); ctx.restore(); } }
+      if (away > 0 || t < 0.35) { ctx.fillStyle = 'rgba(24,14,30,' + (t < 0.35 ? 1 - t / 0.35 : away) + ')'; ctx.fillRect(0, 0, 320, 180); }
     },
   });
   // ----- END 15-3 Moon Buggy Crew preview -----
   //
   // ----- BEGIN 15-4 Planet Hop Race preview -----
-  // Pip and Bo race across three little planets: run round, hop over, Pip's jet puff wins it, the rocket takes off
-  const pw15HopPlanets = [{ x: 58, y: 132, r: 30, col: '#7fd0ff', dk: '#4a8fc4' }, { x: 160, y: 98, r: 24, col: '#ff9ccf', dk: '#c9659c' },
-    { x: 266, y: 128, r: 30, col: '#ffd36b', dk: '#c99a32' }];
-  function pw15HopSky(v, t) {
-    const ctx = v.ctx, g = ctx.createLinearGradient(0, 0, 0, v.H);
-    g.addColorStop(0, '#1b1640'); g.addColorStop(1, '#3b2a6e'); ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, v.H);
-    for (let k = 0; k < 40; k++) {
-      const tw = 0.5 + 0.5 * Math.sin(t * 3 + k * 1.7);
-      ctx.globalAlpha = 0.35 + 0.5 * tw; v.fillCircle(v.rand(k) * v.W, v.rand(k + 50) * v.H, 0.6 + v.rand(k + 99) * 1.1, '#fff');
-    }
-    ctx.globalAlpha = 1;
-  }
-  function pw15HopPlanet(v, q) {
-    const ctx = v.ctx;
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); v.circle(q.x, q.y, q.r + 22); ctx.stroke(); ctx.setLineDash([]);
-    const g = ctx.createRadialGradient(q.x - q.r * 0.35, q.y - q.r * 0.4, 2, q.x, q.y, q.r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, q.col); g.addColorStop(1, q.dk);
-    ctx.fillStyle = g; v.circle(q.x, q.y, q.r); ctx.fill();
-    ctx.fillStyle = 'rgba(40,30,80,0.2)'; v.circle(q.x + q.r * 0.3, q.y + q.r * 0.25, q.r * 0.16); ctx.fill(); v.circle(q.x - q.r * 0.4, q.y + q.r * 0.35, q.r * 0.1); ctx.fill();
-    // a sleepy smile
-    ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(q.x + s * q.r * 0.25, q.y - q.r * 0.05, 2, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(q.x, q.y + q.r * 0.12, 3.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  }
-  // a hero with feet at (x, y), tipped by rot (feet toward the planet)
-  function pw15HopHero(v, id, x, y, rot, o) {
-    const ctx = v.ctx; ctx.save(); ctx.translate(x, y); ctx.rotate(rot); v.hero(id, 0, 0, Object.assign({ s: 0.62, shadow: false }, o)); ctx.restore();
-  }
-  // where a runner is at time k (seconds into the loop): legs of running round a planet and jumping to the next
-  function pw15HopWhere(id, t) {
-    const P = pw15HopPlanets, d = id ? 0.16 : 0; // Bo a little behind
-    const legs = [
-      { run: 0, a0: -2.4, a1: -0.7, t0: 0, t1: 0.75 + d },
-      { hop: 0, from: -0.7, to: 1, la: -2.3, t0: 0.75 + d, t1: 1.45 + d },
-      { run: 1, a0: -2.3, a1: -0.6, t0: 1.45 + d, t1: 2.1 + d },
-      { hop: 1, from: -0.6, to: 2, la: -2.4, t0: 2.1 + d, t1: id ? 3.15 : 2.75, puff: !id },
-      { run: 2, a0: -2.4, a1: id ? -2.0 : -1.62, t0: id ? 3.15 : 2.75, t1: id ? 3.6 : 3.1 },
-    ];
-    for (const L of legs) {
-      if (t > L.t1 && L !== legs[legs.length - 1]) continue;
-      const k = Math.max(0, Math.min(1, (t - L.t0) / (L.t1 - L.t0)));
-      if (L.run != null) {
-        const q = P[L.run], a = L.a0 + (L.a1 - L.a0) * k;
-        return { x: q.x + Math.cos(a) * q.r, y: q.y + Math.sin(a) * q.r, rot: a + Math.PI / 2, air: false, k };
-      }
-      const q = P[L.hop], n = P[L.to], sx = q.x + Math.cos(L.from) * q.r, sy = q.y + Math.sin(L.from) * q.r;
-      const ex = n.x + Math.cos(L.la) * n.r, ey = n.y + Math.sin(L.la) * n.r, cx = (sx + ex) / 2, cy = Math.min(sy, ey) - 42;
-      const u = 1 - k, x = u * u * sx + 2 * u * k * cx + k * k * ex, y = u * u * sy + 2 * u * k * cy + k * k * ey;
-      return { x, y, rot: (L.from + Math.PI / 2) * u + (L.la + Math.PI / 2) * k, air: true, k, puff: L.puff && k > 0.35 && k < 0.7, vx: ex - sx };
-    }
-  }
-  function pw15HopRocket(v, x, y, lift, who) {
-    const ctx = v.ctx; ctx.save(); ctx.translate(x, y - lift);
-    if (lift > 0) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.quadraticCurveTo(0, 14 + Math.sin(v.t * 40) * 3, 5, 0); ctx.fill(); }
-    ctx.fillStyle = '#f7f4ff'; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-9, -20, 0, -36); ctx.quadraticCurveTo(9, -20, 7, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff5f6d'; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-12, 4); ctx.lineTo(-8, -10); ctx.fill(); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(12, 4); ctx.lineTo(8, -10); ctx.fill();
-    v.fillCircle(0, -19, 5, '#8fdcff'); if (who != null) v.fillCircle(0, -18.5, 3.4, who ? v.c.bo : v.c.pip);
-    ctx.restore();
-  }
+  // Out of the woods, over a cake: Bo dives into the black hole and is slung ahead, Pip catches the comet, rides it past and
+  // steps off into the rocket. Paintings from the level (PHOPart), at 0.42 of their size.
+  const pw15Hop = { K: 0.42, W: [[62, 138, 96, 'rock', 1, 0], [184, 126, 72, 'rock', 4, 2], [306, 146, 78, 'rock', 3, 2], [430, 128, 74, 'gear', 5, 2], [556, 146, 104, 'finish', 1, 6]], path: null };
   definePreview('Planet Hop Race', {
-    blurb: 'Run round tiny planets and hop to the next. First to the rocket wins!',
-    loop: 5, still: 2.45,
+    blurb: 'Tiny worlds, each with its own pull. Run round, jump across, ride the comet. First to the rocket wins!',
+    loop: 7, still: 3.55,
     draw(v, t) {
-      const ctx = v.ctx, P = pw15HopPlanets, rk = { x: P[2].x, y: P[2].y - P[2].r };
-      pw15HopSky(v, t);
-      P.forEach(q => pw15HopPlanet(v, q));
-      const lift = t > 3.75 ? Math.pow(t - 3.75, 2) * 70 : 0, inside = t > 3.6;
-      pw15HopRocket(v, rk.x, rk.y, lift, inside ? 0 : null);
-      for (const id of [1, 0]) {
-        if (id === 0 && inside) continue;
-        const w = pw15HopWhere(id, t);
-        if (w.puff) { const ang = w.rot + Math.PI / 2 + 0.6; for (let k = 0; k < 3; k++) v.fillCircle(w.x + Math.cos(ang) * (8 + k * 6), w.y + Math.sin(ang) * (8 + k * 6), 4 - k, k ? 'rgba(255,255,255,0.7)' : '#ffb347'); }
-        const mood = t > 3.7 ? (id ? 'wow' : 'joy') : w.air ? 'wow' : 'grit';
-        pw15HopHero(v, id, w.x, w.y, w.rot, { face: 1, mood, sq: w.air ? -0.15 : Math.sin(t * 22 + id) * 0.08 });
-        if (w.puff && id === 0) v.pill('boost!', w.x, w.y - 30, { size: 9, col: v.c.gold });
-      }
-      if (t > 3.6) { v.confetti(rk.x, rk.y - 20, v.seg(t, 3.6, 4.9)); v.sparkle(rk.x - 20, rk.y - 40, v.seg(t, 3.7, 4.3), v.c.gold); }
-      if (t > 3.8) v.label('Pip wins!', v.W / 2, 26, 18, v.c.pip);
+      const ctx = v.ctx, Q = pw15Hop, K = Q.K, e = v.ease, L = v.lerp, cam = L(0, 400, e.inOut(v.seg(t, 1.3, 5))), on = (i, a, d = 0) => { const [x, y, r] = Q.W[i]; return [x + Math.cos(a) * (r * K + d), y + Math.sin(a) * (r * K + d), a + 1.5708]; }; v.scene('phsprout', cam * 2);
+      if (!Q.path) { const p = []; for (let i = 0; i < 170; i++) { const x = -60 + i * 5.88, u = (x + 60) / 760; p.push([x / K, (L(-30, 92, e.out(v.clamp(u * 2.6, 0, 1))) + Math.sin(u * 14) * 5 - v.clamp((x - 430) / 90, 0, 1) * 34) / K]); } Q.path = { p, d: 14, L: 169 * 14, t0: 0 }; }
+      ctx.save(); ctx.translate(-cam, 0); Q.W.forEach(([x, y, r, kind, sys, ci], i) => { if (x - cam < -90 || x - cam > 410) return; const q = { r, kind, ci, seed: 5 + i * 3, pads: [], goo: [], vents: [], spin: 0 }, m = r + 84; v.pic('w' + i, [-m, -m, m, m], c => PHOPart.planet(c, q, sys), x, y, K, { rot: kind === 'gear' ? t * 0.6 : 0 }); });
+      // the hole, the comet (its place worked out like in the race), the rocket
+      const ct = t + 0.12, cu = ct * PHOP.comet.v / 14 - 28, ci = v.clamp(Math.floor(cu), 0, 168), cp = Q.path.p[ci], cx = cp[0], cy = cp[1], fly = Math.max(0, t - 5.35), rx = Q.W[4][0], ry = Q.W[4][1] - Q.W[4][2] * K; ctx.save(); ctx.scale(K, K); if (cam < 330) v.game(() => PHOPart.hole({ x: 222 / K, y: 34 / K }, t, null)); if (cu > 2 && cu < 167) v.game(() => PHOPart.comet(null, { path: Q.path, cx, cy }, ct - 28 * 14 / PHOP.comet.v)); ctx.restore();
+      const lift = fly * fly * 90; if (fly > 0) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.moveTo(rx - 5, ry - lift); ctx.quadraticCurveTo(rx, ry - lift + 34 + Math.sin(t * 60) * 5, rx + 5, ry - lift); ctx.fill(); for (let i = 0; i < 5; i++) v.puff(rx + (i - 2) * 11, ry + 2, v.clamp(fly * 1.1 - i * 0.05, 0, 1)); } v.pic('arch', [-115, -190, 115, 60], c => PHOPart.arch(c, 104, 'FINISH', '#e0503f', '#ffd35a'), rx, ry, K); v.pic('rocket', [-45, -128, 45, 22], c => PHOPart.rocket(c), rx, ry - lift - 2, K);
+      // where the two are: runs round a world, hops, the hole, the comet
+      const run = (i, a0, a1, u) => on(i, L(a0, a1, u)), hop = (A, B, u, h) => [L(A[0], B[0], u), L(A[1], B[1], u) - Math.sin(u * 3.14) * h, L(A[2], B[2], u)], S = (a, b) => v.seg(t, a, b), top = [cx * K, cy * K - 13, 0.15], bo = t < 0.75 ? run(0, -2.3, -0.75, S(0, 0.75)) : t < 1.3 ? hop(on(0, -0.75), on(1, -2.4), S(0.75, 1.3), 24) : t < 1.8 ? run(1, -2.4, -1.35, S(1.3, 1.8)) : t < 2.2 ? hop(on(1, -1.35), [222, 40, 0.4], S(1.8, 2.2), 12) : t < 3.05 ? [222 + Math.cos(t * 13) * 17, 34 + Math.sin(t * 13) * 11 + 6, t * 15] : t < 3.7 ? hop([222, 34, 1.4], on(3, -1.7), S(3.05, 3.7), 20) : t < 4.3 ? run(3, -1.7, -0.7, S(3.7, 4.3)) : t < 5 ? hop(on(3, -0.7), on(4, -2.75), S(4.3, 5), 26) : run(4, -2.75, -2.1, S(5, 5.6));
+      const pip = t < 1 ? run(0, -2.75, -0.75, S(0, 1)) : t < 1.6 ? hop(on(0, -0.75), on(1, -2.4), S(1, 1.6), 26) : t < 2.25 ? run(1, -2.4, -0.95, S(1.6, 2.25)) : t < 2.85 ? hop(on(1, -0.95), top, e.out(S(2.25, 2.85)), 14) : t < 4.72 ? top : hop([top[0], top[1], 0.15], [rx - 4, ry - 10, 0.1], S(4.72, 5.3), 16);
+      if (t > 3.05 && t < 3.75) { const u = S(3.05, 3.7); ctx.save(); ctx.globalAlpha = 0.8 * (1 - u * 0.5); ctx.strokeStyle = '#a8ccff'; ctx.lineCap = 'round'; for (const [w, n] of [[9, 4], [4, 7]]) { ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= n; i++) { const p = hop([222, 34, 0], on(3, -1.7), Math.max(0, u - i * 0.06), 20); ctx.lineTo(p[0], p[1] - 9); } ctx.stroke(); } ctx.restore(); }
+      for (const id of [1, 0]) { if (!id && t > 5.3) continue; const [x, y, r] = id ? bo : pip, hole = id && t > 2.2 && t < 3.05, air = id ? t > 0.75 && t < 1.3 || t > 1.8 && t < 3.7 || t > 4.3 && t < 5 : t > 1 && t < 1.6 || t > 2.25 && t < 2.85 || t > 4.72; ctx.save(); ctx.translate(x, y); ctx.rotate(r); v.hero(id, 0, 0, { s: hole ? 0.46 : 0.56, face: 1, shadow: false, air, vx: air || !id && t > 2.85 ? 0 : 150, pose: !id && t > 2.85 && t < 4.72 ? 'cheer' : id && t > 5.6 ? 'cheer' : '', mood: hole ? 'dizzy' : air || !id && t > 2.8 ? 'wow' : 'grit' }); ctx.restore(); }
+      if (t > 2.8 && t < 3.6) { ctx.globalAlpha = 1 - S(3.2, 3.6); v.label('RIDE IT!', cx * K - 6, cy * K - 48, 15, '#bff4ff'); ctx.globalAlpha = 1; } if (fly > 0) { v.confetti(rx, ry - 40, v.clamp(fly / 1.4, 0, 1)); } ctx.restore();
+      if (fly > 0.35) v.label('Pip is home first!', v.W / 2, 28, 18, v.c.pip); const k = t < 0.3 ? 1 - t / 0.3 : S(6.7, 7); if (k > 0) { ctx.fillStyle = 'rgba(8,24,28,' + k + ')'; ctx.fillRect(0, 0, 320, 180); }
     },
   });
   // ----- END 15-4 Planet Hop Race preview -----

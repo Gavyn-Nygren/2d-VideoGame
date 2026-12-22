@@ -15,7 +15,8 @@
        ],
      },
 
-   Each goal names a value by `key`. Fewer (or faster) is better unless `more: true`. A goal leaves out `silver` (or
+   Each goal names a value by `key`, and counts it with `word`, in the singular (`words` for a plural that needs more than
+   an s: "falls and tangles"). Fewer (or faster) is better unless `more: true`. A goal leaves out `silver` (or
    `gold`) when that medal does not ask for it. Gold needs every gold goal met, Silver every silver goal, Bronze only
    the finish. The words come from the key and `word`; `pct: true` shows a fraction (0-1) as a percent; `text` replaces
    the goal's words entirely: text: n => `${n} or fewer gold helps`; `show: v => '+' + v` changes how your value reads;
@@ -37,7 +38,8 @@ function medalSpec(i) {
   return m && Array.isArray(m.goals) ? m : null;
 }
 
-const medalPlural = (n, w) => (n === 1 || /^the /.test(w) ? w : pluralWord(w));
+// (a word that is there in the plural already stays as it is; g.words gives a plural that cannot be made with an s)
+const medalPlural = (n, w, many) => (n === 1 || /^the /.test(w) ? w : many || (/[^sui]s$/.test(w) ? w : pluralWord(w)));
 // words for one goal at one tier: "3:30 or faster", "3 or fewer Boings", "No Boings", "At least 12 waves", "At least 50% of the stars"
 function medalGoalText(g, tier) {
   const n = g[tier];
@@ -46,10 +48,10 @@ function medalGoalText(g, tier) {
   const fmt = medalFmt(g, n);
   if (g.key === 'time') return fmt + ' or faster';
   const w = g.word || g.key;
-  if (g.more) return g.pct ? `At least ${fmt} of ${w}` : `At least ${fmt} ${medalPlural(n, w)}`;
-  if (n === 0) return `No ${pluralWord(w)}`;
+  if (g.more) return g.pct ? `At least ${fmt} of ${w}` : `At least ${fmt} ${medalPlural(n, w, g.words)}`;
+  if (n === 0) return `No ${medalPlural(0, w, g.words)}`;
   if (n === 1) return `At most 1 ${w}`;
-  return `${fmt} or fewer ${medalPlural(n, w)}`;
+  return `${fmt} or fewer ${medalPlural(n, w, g.words)}`;
 }
 function medalFmt(g, v) {
   if (v == null || !isFinite(v)) return '–';
@@ -66,7 +68,7 @@ function medalGap(g, v, n) {
   const w = g.word || g.key;
   if (g.pct) return `${Math.max(1, Math.ceil((n - v) * 100))}% more of ${w}`;
   const d = Math.max(1, Math.ceil(Math.abs(v - n) - 1e-9));
-  return `${d} ${g.more ? 'more' : 'fewer'} ${medalPlural(d, w)}`;
+  return `${d} ${g.more ? 'more' : 'fewer'} ${medalPlural(d, w, g.words)}`;
 }
 
 // the medal a finished level earned: { tier: 0 none | 1 bronze | 2 silver | 3 gold, vals } (vals: the measured values)

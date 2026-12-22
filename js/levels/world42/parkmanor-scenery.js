@@ -120,6 +120,23 @@ const PARKMANOR_SCENE = (function () {
     for (let y = 30; y < h; y += 64) { c.fillStyle = '#a07a3a'; c.beginPath(); c.moveTo(w / 2, y - 20); c.lineTo(w / 2 + 22, y); c.lineTo(w / 2, y + 20); c.lineTo(w / 2 - 22, y); c.closePath(); c.fill(); c.fillStyle = '#6a1424'; c.beginPath(); c.arc(w / 2, y, 8, 0, Math.PI * 2); c.fill(); }
     for (let i = 0; i < 6; i++) { c.fillStyle = 'rgba(30,10,10,0.3)'; c.beginPath(); c.ellipse(w / 2 + (rnd() - 0.5) * 50, rnd() * h, 20 + rnd() * 20, 40 + rnd() * 50, 0, 0, Math.PI * 2); c.fill(); }
   }, { repeat: true });
+  // the back of the ride's scenery, as the stage crew sees it: plywood sheets on battens, screws, chalk and stencils (4 m a side)
+  const flats = () => K3D.paint('pm-flats', 512, 512, (c, w, h) => {
+    for (let i = 0; i < 4; i++) {
+      const x = i * 128, sh = 0.86 + rnd() * 0.24, q = v => Math.round(v * sh);
+      const g = c.createLinearGradient(x, 0, x + 128, h); g.addColorStop(0, `rgb(${q(122)},${q(102)},${q(96)})`); g.addColorStop(1, `rgb(${q(96)},${q(80)},${q(84)})`);
+      c.fillStyle = g; c.fillRect(x, 0, 128, h);
+      c.lineWidth = 1.5; for (let k = 0; k < 11; k++) { c.strokeStyle = `rgba(48,30,34,${0.12 + rnd() * 0.16})`; const gx = x + 8 + rnd() * 112, b = (rnd() - 0.5) * 22; c.beginPath(); c.moveTo(gx, 0); c.bezierCurveTo(gx + b, h * 0.3, gx - b, h * 0.7, gx, h); c.stroke(); }
+      if (rnd() < 0.7) { c.fillStyle = 'rgba(48,30,34,0.4)'; c.beginPath(); c.ellipse(x + 30 + rnd() * 70, 60 + rnd() * 390, 5, 9, 0, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = 'rgba(20,12,20,0.75)'; c.fillRect(x - 1.5, 0, 3, h);
+    }
+    const batten = (x, y, bw, bh) => { c.fillStyle = 'rgba(16,10,18,0.45)'; c.fillRect(x + 5, y + 6, bw, bh); c.fillStyle = '#a88a68'; c.fillRect(x, y, bw, bh); c.fillStyle = '#c9ab84'; if (bw > bh) c.fillRect(x, y, bw, 4); else c.fillRect(x, y, 4, bh); c.fillStyle = 'rgba(40,24,26,0.5)'; if (bw > bh) c.fillRect(x, y + bh - 3, bw, 3); else c.fillRect(x + bw - 3, y, 3, bh); };
+    batten(0, 60, w, 26); batten(0, 300, w, 26); batten(244, 0, 24, h);
+    c.fillStyle = '#3c3036'; for (const y of [73, 313]) for (let x = 20; x < w; x += 64) { c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill(); }
+    c.save(); c.globalAlpha = 0.72; c.fillStyle = '#2a1e2c'; c.textAlign = 'center'; c.font = '900 34px "Lilita One", sans-serif'; c.fillText('SCENE 4', 120, 170); c.fillText('THIS WAY UP', 392, 400); c.beginPath(); c.moveTo(392, 338); c.lineTo(414, 364); c.lineTo(370, 364); c.fill(); c.restore();
+    c.strokeStyle = 'rgba(236,230,220,0.6)'; c.lineWidth = 3; c.beginPath(); c.arc(396, 188, 28, 0, Math.PI * 2); c.moveTo(384, 180); c.lineTo(384, 188); c.moveTo(406, 180); c.lineTo(406, 188); c.moveTo(382, 200); c.quadraticCurveTo(396, 212, 410, 200); c.stroke(); // (somebody's chalk ghost)
+    c.fillStyle = 'rgba(232,206,96,0.75)'; c.save(); c.translate(70, 420); c.rotate(-0.12); c.fillRect(0, 0, 74, 16); c.restore();
+  }, { repeat: true });
   const shingles = () => K3D.paint('pm-shingle', 256, 256, (c, w, h) => {
     c.fillStyle = '#231e30'; c.fillRect(0, 0, w, h);
     for (let y = 0, r = 0; y < h; y += 24, r++) for (let x = (r % 2) * 16 - 16; x < w; x += 32) {
@@ -320,7 +337,7 @@ const PARKMANOR_SCENE = (function () {
     const byId = {};
     const capM = toonT('wallCap', '#ffffff', PARK.wood('#6a4a34'));
     const outM = toonT('clap', '#ffffff', clap());
-    const backM = M('backstageWall', () => K3D.toon('#24202c'));
+    const backM = toonT('backstageWall', '#8d8498', flats(), { emissive: '#8c9ae0', emissiveMap: flats(), emissiveIntensity: 0.42 });
     const inM = { hall: toonT('paperHall', '#ffffff', paperHall()), corridor: toonT('paperCor', '#ffffff', paperCor()) };
     for (const rm in ROOM) if (!inM[rm]) { const tx = paperRoom(rm); if (tx) inM[rm] = toonT('paper' + rm, '#ffffff', tx); }
     for (const s of H.solids) {
@@ -343,7 +360,7 @@ const PARKMANOR_SCENE = (function () {
         const geo = uvBox(s.w, h, s.d, (f, fw, fh) => {
           if (f === 2 || f === 3) return [fw, fh];
           if (faceRm[f] || allIn) return [fw / 2, cutting ? h / (s.y1 - s.y0) : 1];
-          return [fw / 2, fh / 2];
+          return out === backM ? [fw / 4, fh / 4] : [fw / 2, fh / 2];
         });
         const mats = [0, 1, 2, 3, 4, 5].map(f => (f === 2 || f === 3) ? capM : allIn ? inM[rm] : faceRm[f] ? inM[faceRm[f]] : out);
         const m = mk(geo, mats, { ink: INK, inkW: 0.8 });
@@ -414,7 +431,7 @@ const PARKMANOR_SCENE = (function () {
   function outside(K, B) {
     const g = new T.Group(); K.add(g);
     // the ground: a gravel path up to the porch, a gravel turning circle at the gate, paving under the porch steps
-    PARK.ground(K, { x: 0, z: 0, size: 900, layout: {
+    SC.ground = PARK.ground(K, { x: 0, z: 0, size: 900, layout: {
       paths: [{ pts: [[0, 41], [0.4, 30], [-0.3, 22], [0.2, 14], [0, 8.4]], w: 2.8, kind: 'gravel' }, { pts: [[0, 41.5], [0, 120]], w: 5, kind: 'pave' }, { pts: [[-30, 42], [30, 42]], w: 4, kind: 'pave' }],
       discs: [{ x: 0, z: 22, r: 2.6, kind: 'gravel' }], rects: [{ x: 0, z: 7.6, w: 8, d: 2.2, kind: 'pave' }, { x: 19.5, z: -9.6, w: 23, d: 2.6, kind: 'gravel' }] } });
     // under the house a dark plinth (the floors sit on it); the crawlspace lattice round the outside
@@ -1261,6 +1278,19 @@ const PARKMANOR_SCENE = (function () {
     return { moon, lantern, beam, chand, porch, neon, green, purple, cone, coneU, pool, beamPool, halo };
   }
 
+  // While the pair are inside, the moon is turned down so the rooms stay dark; what stands outside would go black with it.
+  // So everything out there (graves, trees, fence, crates) gets a moonlight of its own: a cool glow of its own colours,
+  // which the frame turns up as the scene's moon goes down (SC.moonlit; the lawn has the same in SC.ground.lit).
+  function moonlit(groups) {
+    const twin = new Map(); SC.moonlit = []; SC.moonK = 0;
+    for (const g of groups) g.traverse(o => {
+      const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshToonMaterial || m.emissiveMap || (m.emissive && m.emissive.getHex())) return;
+      let c = twin.get(m);
+      if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.emissive = m.color.clone().multiply(new T.Color('#7f96e8')); c.emissiveMap = m.map; c.emissiveIntensity = 0; twin.set(m, c); SC.moonlit.push(c); }
+      o.material = c;
+    });
+  }
+
   /* =============================== build =============================== */
   function build(K, st) {
     PARK.seed(); reseed(); PARK.resetGlints();
@@ -1278,6 +1308,7 @@ const PARKMANOR_SCENE = (function () {
     SC.doors = doors(K);
     const og = outside(K, B), yg = yard(K, B);
     if (window.__w42audit) audit(K, [og, yg]);
+    moonlit([og, yg]);
     SC.fac = facade(K, B);
     frontDetail(K, B, SC.fac);
     hall(K, B, SC.walls);
@@ -1448,10 +1479,13 @@ const PARKMANOR_SCENE = (function () {
     // the moon and lightning: a flash floods every room blue for a beat (the rules' flash freezes spooks too)
     const flash = st.flash > 0 ? Math.min(1, st.flash / 0.15) : 0;
     L.moon.intensity = (inside ? 0.07 : 0.55) * Math.PI + flash * 1.7 * Math.PI;
-    if (SC.night.hemi) SC.night.hemi.intensity = (inside ? 0.05 : 0.2) * Math.PI + flash * 0.4 * Math.PI;
+    if (SC.night.hemi) SC.night.hemi.intensity = (inside ? 0.08 : 0.2) * Math.PI + flash * 0.4 * Math.PI;
     L.moon.color.set(flash > 0.1 ? '#cfe0ff' : '#9fb0ff');
-    K.amb.intensity = (inside ? 0.17 : 0.32) * Math.PI + flash * 0.6 * Math.PI;
+    K.amb.intensity = (inside ? 0.25 : 0.32) * Math.PI + flash * 0.6 * Math.PI;
     for (const sh of SC.shafts || []) { sh.shaft.material.opacity = 1; sh.shaft.material.color.copy(hot('#9ab0ff', 0.045 + flash * 0.4)); sh.patch.material.color.copy(hot('#9ab0ff', 0.2 + flash * 0.8)); }
+    SC.moonK += ((inside ? 0.5 : 0.1) - SC.moonK) * Math.min(1, dt * 2);
+    for (const m of SC.moonlit) m.emissiveIntensity = SC.moonK;
+    SC.ground.lit.set('#7f96e8').multiplyScalar(SC.moonK * 1.25);
     L.porch.intensity = inside ? 0 : 3.5 * (0.9 + Math.sin(t * 7) * 0.05);
     // the neon ghost buzzes: steady, a stutter now and then
     const stut = (Math.sin(t * 0.37) > 0.93 && Math.sin(t * 70) > 0) ? 0.25 : 1;
@@ -1569,9 +1603,13 @@ const PARKMANOR_SCENE = (function () {
       const low = hd.kind === 'table' || hd.kind === 'chest', ey = hd.kind === 'chest' ? 0.97 : low ? 0.62 : 1.3, cx = hd.enter ? hd.enter[0] : hd.x, cz = hd.enter ? hd.enter[1] : hd.z;
       // (the chest: the eye sits in the crack under the lid at the chest's front edge. It used to sit inside the chest's
       // solid box, and the whole hide was a blank grey screen.)
-      const back = hd.kind === 'table' ? -0.9 : hd.kind === 'chest' ? 0.3 : 0.42;
+      // (a wardrobe or a curtained alcove: the eye is right at its opening; the doors or the velvet are painted in front of it)
+      const back = hd.kind === 'table' ? -0.9 : hd.kind === 'chest' ? 0.3 : hd.door ? Math.hypot(hd.door[0] - cx, hd.door[1] - cz) + 0.75 : 0.42;
       const eye = V(cx + Math.sin(hd.face) * back, ey, cz + Math.cos(hd.face) * back), out = V(cx + Math.sin(hd.face) * 4, low ? 0.9 : 1.25, cz + Math.cos(hd.face) * 4);
       if (bf.visible) out.lerp(V(Bt.x, low ? 1.1 : 1.7, Bt.z), 0.6);
+      // (the look follows him only as far as the opening lets it: turned further, the eye met the inside of the wall and
+      // the whole picture went black while he was still coming down the corridor)
+      { const a = Math.atan2(out.x - eye.x, out.z - eye.z), d = Math.atan2(Math.sin(a - hd.face), Math.cos(a - hd.face)), lim = low ? 0.75 : hd.door ? 0.7 : 0.42; if (Math.abs(d) > lim) { const f = hd.face + Math.sign(d) * lim; out.set(eye.x + Math.sin(f) * 4, out.y, eye.z + Math.cos(f) * 4); } }
       const cam = K.camera;
       if (!SC.hideCam) { SC.hideCam = { e: eye.clone(), a: out.clone() }; }
       SC.hideCam.e.lerp(eye, Math.min(1, dt * 5)); SC.hideCam.a.lerp(out, Math.min(1, dt * 3));

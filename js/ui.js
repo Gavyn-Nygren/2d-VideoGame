@@ -92,7 +92,7 @@ overlay.addEventListener('click', e => {
 const stageWrap = document.getElementById('stageWrap');
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');   // (let: the menus' previews borrow the game's own drawing for a moment, see pvGame in js/previews/preview-core.js)
 
 let overlayOpenedAt = 0, overlayArmAt = 0;
 const armSwallowed = new Set();
@@ -111,8 +111,9 @@ function extendArm() {
   const q = Math.min(Pads.armCap || 0, G.clock + 0.35);
   for (const ix in Pads.prev) Pads.quiet[ix] = Math.max(Pads.quiet[ix] || 0, q);
 }
-function showOverlay(html) {
-  overlay.innerHTML = html;
+// cast: true puts Pip and Bo beside the card (js/cast.js)
+function showOverlay(html, cast) {
+  overlay.innerHTML = html + (cast ? Cast.html() : '');
   overlay.hidden = false;
   overlayOpenedAt = performance.now();
   document.documentElement.classList.add('in-menu');
@@ -122,6 +123,7 @@ function showOverlay(html) {
   const b = overlay.querySelector('[data-primary]');
   if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
   refreshGlyphs();
+  if (cast) mountPreviews(overlay);
 }
 function hideOverlay() {
   overlay.hidden = true; overlay.innerHTML = '';
@@ -165,7 +167,7 @@ function showPauseCard() {
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
       ${cpuCfgHTML()}
-    </div>`);
+    </div>`, true);
 }
 // the pause card's "You play Pip..." note and action keys (redrawn when the Players setting changes on the card)
 function pauseWhoHTML() {
@@ -205,15 +207,8 @@ function showResult() {
   let body;
   if (r.kind === 'versus' && r.rounds) {
     body = matchResultBody(r);
-  } else if (r.kind === 'versus' && !r.score) {
-    body = `<h2>${r.winner < 0 ? 'It’s a draw!' : nameSpan(r.winner) + ' wins!'}</h2>${statsHTML(r.stats)}`;
   } else if (r.kind === 'versus') {
-    const head = r.winner < 0 ? 'It’s a draw!' : `<span class="nm-${r.winner === 0 ? 'pip' : 'bo'}">${NAMES[r.winner]}</span> takes the crown!`;
-    body = `<h2>${head}</h2>
-      <div class="stats">
-        <div class="stat"><span class="k">Pip held it</span><span class="v">${r.score[0].toFixed(1)}s</span></div>
-        <div class="stat"><span class="k">Bo held it</span><span class="v">${r.score[1].toFixed(1)}s</span></div>
-      </div>`;
+    body = `<h2>${r.winner < 0 ? 'It’s a draw!' : nameSpan(r.winner) + ' wins!'}</h2>${statsHTML(r.stats)}`;
   } else if (r.pong) {
     const pg = r.pong;
     body = `<h2>${pg.won ? 'You beat Robo!' : 'Robo wins this time!'}</h2>
@@ -275,7 +270,7 @@ function showResult() {
         : `<button class="primary" type="button" data-act="next" data-primary>${nextLabel}</button>
         <button class="ghost" type="button" data-act="replay">Play it again</button>`}
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 
@@ -337,7 +332,7 @@ function showWorldDone(w) {
           : '<button class="primary" type="button" data-act="final" data-primary>See your results</button>'}
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 function showFinal() {
@@ -373,7 +368,7 @@ function showFinal() {
         <button class="primary" type="button" data-act="start" data-primary>Play again</button>
         <button class="ghost" type="button" data-act="menu">Title screen</button>
       </div>
-    </div>`);
+    </div>`, true);
   armOverlay();
 }
 
@@ -415,6 +410,7 @@ function sysCfgHTML(compact) {
   if (compact) return `<div class="cpu-cfg sys-cfg"><div class="seg-row" role="group" aria-label="Sound and screen">${step('music', 'Music')}${step('sfx', 'Sounds')}${fs}</div></div>`;
   return `<div class="cpu-cfg sys-cfg">${vol('music', 'Music')}${vol('sfx', 'Sounds')}<div class="seg-row" role="group" aria-label="Sound and screen">
       <button type="button" class="seg" data-act="syscfg" data-k="sound" aria-pressed="${!Sfx.muted}">${Sfx.muted ? 'Sound off' : 'Sound on'}</button>
+      <button type="button" class="seg" data-act="syscfg" data-k="light" aria-pressed="${Lumen.lit()}">${Lumen.lit() ? 'Lighting on' : 'Lighting off'}</button>
       ${fs}
     </div></div>`;
 }
@@ -427,9 +423,9 @@ function sysCfgSync() {
       else b.setAttribute('aria-pressed', String(Sfx.vol[k] === +b.dataset.v));
       return;
     }
-    const snd = k === 'sound', on = snd ? !Sfx.muted : full;
+    const snd = k === 'sound', light = k === 'light', on = snd ? !Sfx.muted : light ? Lumen.lit() : full;
     b.setAttribute('aria-pressed', String(on));
-    b.textContent = (snd ? 'Sound ' : 'Full screen ') + (on ? 'on' : 'off');
+    b.textContent = (snd ? 'Sound ' : light ? 'Lighting ' : 'Full screen ') + (on ? 'on' : 'off');
   });
 }
 function setFullscreen(on) {
@@ -459,7 +455,7 @@ overlay.addEventListener('click', e => {
   Sfx.init();
   const k = b.dataset.k;
   if (k === 'music' || k === 'sfx') setVolume(k, b.dataset.v === 'step' ? (Sfx.muted ? 1 : (Sfx.vol[k] + 1) % 4) : +b.dataset.v);
-  else if (k === 'sound') toggleMute(); else setFullscreen(!document.fullscreenElement);
+  else if (k === 'sound') toggleMute(); else if (k === 'light') { Lumen.want = Lumen.lit() ? 'off' : 'on'; store.set('light', Lumen.want); sysCfgSync(); } else setFullscreen(!document.fullscreenElement);
 });
 if (store.get('muted') === true) toggleMute();
 document.getElementById('menuBtn').addEventListener('click', e => {

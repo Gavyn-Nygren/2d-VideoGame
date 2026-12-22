@@ -18,7 +18,7 @@
    and off the arm) and one is the PULLER (wait beside the lock on the arm's side, run up the arm the moment it lands).
    Nobody can do both. No pull in time: the fist pulls back and SWEEPS the zone at floor height (jump it).
    A lock is done when it has three cracks and three pulls: its arm drops LIMP across the gap, the bridge to the next
-   one, and the jobs swap. Lock 1 (left ledge): the right fist. Lock 2 (right ledge): the left fist. Lock 3 (on the
+   one. Decoy and puller stay the same all the way. Lock 1 (left ledge): the right fist. Lock 2 (right ledge): the left fist. Lock 3 (on the
    sternum plate): both fists, taking turns. Then the chest hatch falls open: both jump in.
    From lock 2 Tick drops WIND-UP MICE (they trip you; land on one to wind it down). At lock 3 the chimney coughs SOOT
    clouds over the plate for 3 s (they only hide things; the eye's light still cuts through).
@@ -297,7 +297,7 @@ function ironFistLockDone(st) {
     ironFistSolids(ph);
     ph.li++;
     E.st = 'back'; E.t = -1; E.tgt = -1; ph.lockOn = -1;
-    ironSwap(st);
+    ironNext(st);
     ironNews(st, lk.i === 0 ? 'Lock 1 broken! Its arm is a bridge: up it, over to the other side.' : 'Lock 2 broken! Up the limp arm to the last lock.');
     ironSay(st, lk.i === 0 ? 'MY ARM! IT HAS GONE ALL FLOPPY!' : 'NOT THE OTHER ONE TOO!', 2.6);
     st.tick.pose = 'stamp'; st.tick.stampT = 1.6;
@@ -391,7 +391,7 @@ function ironFistRoute(ph, p, z) {
 function ironFistPlan(st) {
   const ph = st.ph, K = IRONFIST, ps = G.players, E = ph.eye, out = [{}, {}];
   if (ph.hatch) { for (const id of [0, 1]) out[id] = { why: 'hatch', x: 940 + id * 40, say: 'Into the hatch!' }; return out; }
-  const lk = ironFistLock(ph), decoy = (ph.first + lk.i) % 2;
+  const lk = ironFistLock(ph), decoy = ph.first;
   const side = E.st === 'rise' || E.st === 'stuck' || E.st === 'dazed' ? E.side : lk.sides[lk.cycle % lk.sides.length];
   for (const id of [0, 1]) {
     const p = ps[id], cx = p.x + p.w / 2;
@@ -437,7 +437,7 @@ function ironFistDrawSky(st) {
   // the giant's reflection; all of it slides slowly left (the giant is walking)
   SKETCH.paper(ctx, 'dusk');
   const gr = ctx.createLinearGradient(0, 0, 0, 540);
-  gr.addColorStop(0, 'rgba(52,66,104,0.62)'); gr.addColorStop(0.35, 'rgba(120,110,128,0.3)'); gr.addColorStop(0.62, 'rgba(236,150,92,0.34)'); gr.addColorStop(1, 'rgba(236,150,92,0.2)');
+  gr.addColorStop(0, 'rgba(48,72,124,0.85)'); gr.addColorStop(0.32, 'rgba(146,126,150,0.6)'); gr.addColorStop(0.56, 'rgba(250,152,96,0.72)'); gr.addColorStop(1, 'rgba(244,150,92,0.5)');
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = gr; ctx.fillRect(0, 0, 960, 540); ctx.restore();
   SKETCH.glow(ctx, 760, 300, 520, '255,170,110', 0.36);
   SKETCH.glow(ctx, 760, 300, 90, '255,226,170', 0.6);

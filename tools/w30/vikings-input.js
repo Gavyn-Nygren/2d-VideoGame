@@ -96,19 +96,20 @@ fs.mkdirSync(out, { recursive: true });
       for (let n = 0; n < 6; n++) { await page.keyboard.down('KeyF'); await run(0.05); await page.keyboard.up('KeyF'); await run(0.07); }
       let j2 = await S();
       check(mode, 'mashing F gives weak splashes, not speed', j2.weak >= j.weak + 4 && j2.fine <= j.fine + 2, `weak ${j.weak} -> ${j2.weak}, strong ${j.fine} -> ${j2.fine}`);
-      // the first buoy: the jobs swap
+      // the first buoy: a gust in the sail, both keep their jobs
       await page.evaluate(() => { const ph = window.__pipbo.G.mst.ph; ph.dist = ph.marks[0] - 40; ph.water = 0.1; });
       for (let n = 0; n < 3 && (await S()).state === 'sail'; n++) { await toBeat(0.02); await page.keyboard.down('KeyF'); await run(0.06); await page.keyboard.up('KeyF'); await run(0.3); }
       let k = await S();
-      check(mode, 'at the buoy the jobs swap: Bo rows, Pip is the lookout', k.state === 'swap' && k.rower === 1 && k.labels.join() === 'bail,row', `${k.state}, rower ${k.rower}, ${k.labels}`);
-      await run(1.0); let l = await S();
-      check(mode, 'after the swap the hints name the new keys (Bo: / and ↑ ↓, Pip: F and W)', /\//.test(l.hints[1]) && /↑ ↓/.test(l.hints[1]) && /\bF\b/.test(l.hints[0]) && /\bW\b/.test(l.hints[0]), l.hints.join(' | '));
-      check(mode, 'the legend swapped too', /mast/.test(l.leg[0]) && /bail/.test(l.leg[0]) && /steer/.test(l.leg[1]) && /row/.test(l.leg[1]), l.leg.join(' | '));
-      await page.keyboard.down('Slash'); await run(0.05); await page.keyboard.up('Slash'); await run(0.2);
-      await page.keyboard.down('ArrowDown'); await run(0.1); await page.keyboard.up('ArrowDown'); await run(0.4); let m = await S();
-      check(mode, 'Bo rows with / and steers with ↓', m.strokes > l.strokes && m.lane === l.lane + 1, `strokes ${l.strokes} -> ${m.strokes}, lane ${l.lane} -> ${m.lane}`);
-      // the grab (Pip rows again, Bo is the lookout): real keys row up the wave and snatch from the mast top
-      await page.evaluate(() => { const st = window.__pipbo.G.mst, ph = st.ph; ph.rower = 0; ph.L.x = 132; ph.L.onMast = false; ph.L.h = 0; ph.seat = null; ph.haz.forEach(q => { q.done = true; }); ph.rain = null; ph.jet = null; ph.water = 0.05; tthVikFinale(st); });
+      check(mode, 'at the buoy a gust takes the ship and both keep their jobs', k.state === 'gust' && k.rower === 0 && k.labels.join() === 'row,bail', `${k.state}, rower ${k.rower}, ${k.labels}`);
+      for (let n = 0; n < 6 && (await S()).state === 'gust'; n++) await run(0.5);
+      let l = await S();
+      check(mode, 'the gust ends and the rowing goes on', l.state === 'sail', l.state);
+      await page.keyboard.down('KeyF'); await run(0.05); await page.keyboard.up('KeyF'); await run(0.2);
+      const dn = l.lane === 2 ? 'KeyW' : 'KeyS';
+      await page.keyboard.down(dn); await run(0.1); await page.keyboard.up(dn); await run(0.4); let m = await S();
+      check(mode, 'after the buoy: Pip still rows with F and steers with W / S', m.strokes > l.strokes && m.lane !== l.lane, `strokes ${l.strokes} -> ${m.strokes}, lane ${l.lane} -> ${m.lane}`);
+      // the grab (Pip rows, Bo is the lookout): real keys row up the wave and snatch from the mast top
+      await page.evaluate(() => { const st = window.__pipbo.G.mst, ph = st.ph; ph.rower = 0; ph.L.x = 132; ph.L.onMast = false; ph.L.h = 0; ph.haz.forEach(q => { q.done = true; }); ph.rain = null; ph.jet = null; ph.water = 0.05; tthVikFinale(st); });
       await run(0.3); let n0 = await S();
       check(mode, 'the grab: the lookout\'s button says "grab", hints name the keys', n0.labels.join() === 'row,grab' && /↑/.test(n0.hints[1]) && /\//.test(n0.hints[1]) && /\bF\b/.test(n0.hints[0]), `${n0.labels} | ${n0.hints.join(' | ')}`);
       await page.keyboard.down('ArrowUp');

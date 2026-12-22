@@ -24,8 +24,8 @@
      race      Portal Race Home                           (versus inside the boss level; laps in different eras)
 
    FILES. This file is the CORE: the world and level entries, MODES.timethief, the TTH_PHASES registry (with a working
-   stub per phase), the Thief's drawing and poses, time portals, the stolen things (loot), soft fails, badges and job
-   swaps, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, phase changes (the portal
+   stub per phase), the Thief's drawing and poses, time portals, the stolen things (loot), soft fails, job badges,
+   news / hint / speech bubbles, per-role act labels, gold help, the idle wait, phase changes (the portal
    cutscene), checkpoints, the HUD, the ending, stats and the test hook. Each era lives in its own file and REPLACES
    its stub by assigning TTH_PHASES.<phase> = { ... }:
      js/levels/world30/tth-dino.js  tth-henge.js  tth-troy.js  tth-olympics.js  tth-vikings.js  tth-davinci.js
@@ -47,7 +47,7 @@
    era's two jobs as in js/controls.js: title, keys in Pip's keys, act word, howTo; the phase's jobKeys says who has
    which; the room card, the pause card and the top bar show them), map, theme
    (extra colours for C), look (a world index whose colours to use first), first (who takes job A first, 0 Pip / 1 Bo:
-   it alternates by era; swap jobs about halfway through your era so both players do both jobs).
+   it alternates by era, so over the whole chase both players get both kinds of job; no swaps inside an era).
    The default map is empty air with the two spawns on a floor two tiles thick at the bottom (TTH_FLOOR_MAP); an era
    that draws its own world can use TTH_EMPTY_MAP (spawns only, no tiles) and paint everything in drawBack.
    Map chars: parseLevel takes 1 2 a b c E k F * G T H J R L M O Q U V @ and w s X ^ = o u # before you see the grid.
@@ -80,6 +80,8 @@
      coast(st, dt)     move things with no input during cards and the portal cutscene (default: tthCoast(dt), grid
                        physics). A scrolling or vehicle phase whose players don't stand on the grid must give its own
                        (keep the vehicle gliding gently, or hold everything still).
+     backdrop(st)      -> true: paints the scenery in screen coords behind everything (TTX.back). The room's `cam` (js/camera.js)
+                       may zoom in on the pair; HUD and bubbles follow it (Cam.sx / Cam.sy).
      drawBack(st)      behind the Thief     draw(st)  in front of the Thief, behind the players   (world coords: the
      drawTop(st)       over the players     core has done ctx.translate(-cam.x, -cam.y); tthScreen(st, fn) draws in
                                              screen coords inside them). Paint your era's whole backdrop in drawBack.
@@ -94,7 +96,7 @@
                           keep the last ones. The cards and the top bar show each player only their own job's buttons.
      legend(st)        -> a setLegend object when the keys change with the job (read when the labels change).
      roles(st)         -> [pip badge, bo badge] ('Carry!', 'Clear!') or null: shown over heads at the phase start and
-                       on tthSwap(st).
+                       on tthNext(st).
      busy(st, p)       -> true while p is mid-teamwork (carried, on a ladder...): tthBonk never hits p then.
      present(st, p)    -> true while p is doing its job right without pressing anything (a lookout who stays up the
                        mast): it counts like a key press for the idle wait, so the Thief never "waits" for a person
@@ -122,7 +124,8 @@
                  tthKey(id, 'act'|'jump'|'down'|'up'|'left'|'right'|'move')  that player's own key / button / touch
                  name for hint texts (keyboard, controller or touch).   tthPop(st, x, y, text, col, size)  a pop word
                  (world coords).   tthWarn(st, id, s)   a red "!" over player id for s seconds.
-     Jobs        tthSwap(st)  "Swap jobs!" + the badges again + the new act words (your roles()/labels() decide them)
+     Jobs        tthNext(st)  the next stretch of your era begins: a chime and the job badges again (roles() / labels()).
+                 Everybody keeps one job for the whole era (Gavyn: no job swaps in the middle).
                  tthShowBadges(st, s)   tthActLabels(st) (refresh the act words now; the core also does it every tick)
      Gold help   tthHelp(st, text, { id, hint, life })  gold news + chime, kept in st.stats.help. Catch-up help is gold
                  and announced, never hidden: give it when a pair keeps failing the same spot (2-3 misses).
@@ -199,7 +202,7 @@ const TTH = {
   idleAfter: 15,               // s with no input from any person: the Thief waits (no hazards). (Not 10: jobs done
                                // right go 9-11 s without a key: the Olympics grabber, the race, the Viking lookout.)
   celebT: 1.6, leaveT: 4.4,    // calm after a big moment; the portal cutscene between eras
-  badgeT: 5, swapT: 2.2, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
+  badgeT: 5, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
   bonk: { vx: 230, vy: 300, stun: 0.7, slide: 0.3, safe: 1.4, popV: 320 },
   // the medal goals (MODES.timethief.medals): play time (s, idle waits not counted) and bumps (players' and the team's; race hits are no bumps).
   // PLACEHOLDER until the whole level is tuned with bots.
@@ -250,11 +253,11 @@ const TTH_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(2
 const TTH_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 30-1 The Time Thief (mode 'timethief', js/levels/world30/time-thief.js + tth-<era>.js) -----
-  { name: 'The Time Thief', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true,
+  { name: 'The Time Thief', recordName: 'The Time Thief 2', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true,
     tip: 'Chase the Time Thief through history! Every era has two jobs, so work together.',
     act: { label: 'go' },
     map: TTH_FLOOR_MAP,
-    rooms: TTH_ORDER.map((phase, k) => ({ phase, title: TTH_ERAS[phase].title, ownStep: true, first: k % 2, act: { label: 'go' }, map: TTH_FLOOR_MAP,
+    rooms: TTH_ORDER.map((phase, k) => ({ phase, title: TTH_ERAS[phase].title, ownStep: true, first: phase === 'finale' ? 1 : k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'go' }, map: TTH_FLOOR_MAP,
       tip: phase === 'race' ? 'Race to the portal on the right! First one there wins.' : 'Walk to the portal together to chase the Time Thief!' })),
   },
   // ----- END 30-1 The Time Thief -----
@@ -283,7 +286,7 @@ function tthHint(st, id, text, o = {}) {
 function tthPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
 function tthWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function tthShowBadges(st, t = TTH.badgeT) { st.badgeT = t; }
-function tthSwap(st) { st.swapT = TTH.swapT; st.badgeT = TTH.badgeT; Sfx.play('tthSwap'); tthActLabels(st); }
+function tthNext(st) { st.badgeT = TTH.badgeT; Sfx.play('tthNext'); tthActLabels(st); }
 function tthCelebrate(st, s = TTH.celebT) { st.celebT = Math.max(st.celebT, s); }
 // the ids people play (both, when the computer plays both: bot tests)
 function tthHumanIds() {
@@ -293,11 +296,10 @@ function tthHumanIds() {
 // each player's own keys, for hint texts (keyboard, controller or touch)
 function tthDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
 function tthKey(id, what) {
-  const d = tthDev(id), solo = typeof cpuSolo === 'function' && cpuSolo(), pip = solo || id === 0;
-  const kb = { act: pip ? 'F' : '/', jump: pip ? 'W' : '↑', up: pip ? 'W' : '↑', down: pip ? 'S' : '↓', left: pip ? 'A' : '←', right: pip ? 'D' : '→', move: pip ? 'A D' : '← →' };
+  const d = tthDev(id);
   if (d === 'pad') return { act: glyph('act'), jump: glyph('a'), up: 'stick up', down: 'stick down', left: 'stick ◀', right: 'stick ▶', move: 'the stick' }[what] || '';
   if (d === 'touch') return { act: 'the round button', jump: '▲', up: '▲', down: '▼', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
-  return kb[what] || '';
+  return btnLabel(id, what);   // (their own keys: Settings can change them)
 }
 
 /* --- the Thief: state --- */
@@ -534,7 +536,7 @@ function tthStartPhase(st, L) {
   setOutfit(TTH_OUTFITS[st.phase] || null); // Pip and Bo dress for the era (js/outfits-worlds.js)
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 };
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.hints = [null, null]; st.pops = []; st.fly = null;
-  st.badgeT = 0; st.badgeArm = true; st.swapT = 0; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? TTH.arriveT : 0;
   st.thief = tthNewThief();
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
@@ -567,7 +569,6 @@ function tthTick(st, dt) {
   for (const q of st.pops) q.t += dt;
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
-  if (st.swapT > 0) st.swapT = Math.max(0, st.swapT - dt);
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
   tthThiefTick(st, dt);
   if (st.cut) { tthCutStep(st, dt); if (G.mst === st && st.cut && st.cut.kind === 'leave') tthCoastPhase(st, dt); return; }
@@ -638,7 +639,7 @@ function tthCutStep(st, dt) {
 function tthEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, fw: [], fwT: 0, line: o.say || null };
-  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.swapT = 0; st.warn = [0, 0]; st.fly = null;
+  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0]; st.fly = null;
   const c = st.thief, gy = TTH.endGround;
   Object.assign(c, { x: W / 2, y: gy, s: 1.05, face: 1, pose: 'cheer', mood: 'happy', baseMood: 'happy', moodT: 0, jet: false, item: null, hidden: false, alpha: 1, sayAt: null, look: null });
   G.players.forEach((p, k) => Object.assign(p, { alive: true, respawnT: 0, x: W / 2 + (k ? 170 : -170) - p.w / 2, y: gy - p.h, vx: 0, vy: 0, stun: 0, knockT: 0, grounded: true, face: k ? -1 : 1, sx: 1, sy: 1 }));
@@ -721,6 +722,8 @@ MODES.timethief = {
   },
   onKill(p) { const st = G.mst; if (st.thief && !(st.cut && st.cut.kind === 'end')) tthCall(tthPh(st), 'onKill', st, p); },
   onRespawn(p) { const st = G.mst; if (st.thief && !(st.cut && st.cut.kind === 'end')) tthCall(tthPh(st), 'onRespawn', st, p); },
+  // an era that paints its scenery in layers has a backdrop(st) hook: screen coords, behind everything (TTX.back)
+  backdrop() { const st = G.mst; if (!st.thief) return false; if (st.cut && st.cut.kind === 'end') return true; return tthCall(tthPh(st), 'backdrop', st) === true; },
   draw() { const st = G.mst; if (st.thief) tthDraw(st); },
   drawTop() { const st = G.mst; if (st.thief) tthDrawTop(st); },
   hud() { const st = G.mst; if (st.thief) tthHud(st); },
@@ -763,7 +766,7 @@ function tthStatsOut(st) {
 /* --- drawing: the Thief --- */
 const TTHC = { coat: '#5b3a9e', coatDk: '#3d2573', coatLt: '#7b56c4', skin: '#f3d9b8', skinDk: '#d9b48c', hat: '#3d2573', brass: '#d9a441', brassDk: '#9a6f22', brassLt: '#f6d37a',
   glass: '#8fe3e0', cream: '#fff4d6', flame: '#7fe9ff', flameIn: '#ffffff', boot: '#2a2140' };
-const TTH_JET_LIFT = 24;   // how far up his body sits when he rides the machine (local units)
+const TTH_JET_LIFT = -4;   // how far up his body sits when he rides the machine (local units)
 // pose geometry: bob (units, + is down), lean (rad), arms (0 = hanging down, PI/2 = forward, PI = up), mouth, legs
 function tthThiefGeo(c) {
   const t = c.t, p = c.pose;
@@ -798,207 +801,17 @@ function tthThiefPts(c) {
   const w = (c.jet ? 70 : 26) * c.s, y0 = top.y, y1 = c.jet ? c.y + (g.bob - 6) * c.s : c.y;
   return { head: { x: head.x, y: head.y, r: 15 * c.s }, mouth, top, feet: { x: c.x, y: c.y }, claw, body: { x0: c.x - w, x1: c.x + w, y0, y1 } };
 }
-function tthClockFace(x, y, r, t, o = {}) {
-  ctx.fillStyle = o.fill || TTHC.cream; ctx.strokeStyle = o.rim || C.ink; ctx.lineWidth = o.lw || Math.max(1, r * 0.16);
-  circle(x, y, r); ctx.fill(); ctx.stroke();
-  if (o.ticks) { ctx.lineWidth = Math.max(0.8, r * 0.07); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78); ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92); ctx.stroke(); } }
-  ctx.strokeStyle = o.hands || C.ink; ctx.lineCap = 'round';
-  const a1 = t * (o.speed || 1.6) - Math.PI / 2, a2 = t * (o.speed || 1.6) / 12 + 1;
-  ctx.lineWidth = Math.max(1, r * 0.14); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a1) * r * 0.7, y + Math.sin(a1) * r * 0.7); ctx.stroke();
-  ctx.lineWidth = Math.max(1, r * 0.18); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a2) * r * 0.45, y + Math.sin(a2) * r * 0.45); ctx.stroke();
-}
-function tthDrawThief(c) {
-  if (!c || c.hidden || c.alpha <= 0) return;
-  const g = tthThiefGeo(c), t = c.t;
-  ctx.save();
-  ctx.globalAlpha *= clamp(c.alpha, 0, 1);
-  ctx.translate(c.x, c.y); ctx.scale(c.s * (c.face || 1), c.s);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (c.jet) {
-    ctx.translate(0, g.bob);
-    // the jet flame and nozzle (at the back)
-    const fl = clamp(c.flame == null ? 1 : c.flame, 0, 1.6), len = (26 + Math.sin(t * 40) * 6 + Math.sin(t * 23) * 4) * fl;
-    if (fl > 0.05) {
-      ctx.fillStyle = TTHC.flame; ctx.beginPath(); ctx.moveTo(-78, -46); ctx.quadraticCurveTo(-84 - len * 0.6, -36 - Math.sin(t * 30) * 3, -80 - len, -34); ctx.quadraticCurveTo(-84 - len * 0.6, -32, -78, -24); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = TTHC.flameIn; ctx.beginPath(); ctx.moveTo(-78, -41); ctx.quadraticCurveTo(-80 - len * 0.4, -35, -79 - len * 0.55, -34.5); ctx.quadraticCurveTo(-80 - len * 0.4, -33, -78, -29); ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle = '#4a4466'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-58, -48); ctx.lineTo(-80, -50); ctx.lineTo(-80, -20); ctx.lineTo(-58, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // a tail fin and the antenna
-    ctx.fillStyle = TTHC.coatLt; ctx.beginPath(); ctx.moveTo(-50, -58); ctx.lineTo(-70, -80); ctx.lineTo(-34, -60); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-28, -60); ctx.lineTo(-34, -86); ctx.stroke();
-    ctx.fillStyle = Math.sin(t * 9) > 0 ? '#ff5f6d' : '#ffd23f'; circle(-34, -88, 3.5); ctx.fill(); ctx.stroke();
-    // the claw arm under the machine, and what it holds
-    const cl = 12 + clamp(c.claw || 0, 0, 1) * 46;
-    ctx.strokeStyle = '#4a4466'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(16, -12); ctx.lineTo(16, -12 + cl - 8); ctx.stroke();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    const cy = -12 + cl - 8, op = c.item ? 0.5 : 0.25 + Math.sin(t * 5) * 0.12;
-    ctx.beginPath(); ctx.moveTo(16, cy); ctx.quadraticCurveTo(16 - 12 * (0.6 + op), cy + 6, 16 - 7 * (0.4 + op), cy + 15); ctx.moveTo(16, cy); ctx.quadraticCurveTo(16 + 12 * (0.6 + op), cy + 6, 16 + 7 * (0.4 + op), cy + 15); ctx.stroke();
-    if (c.item) { ctx.save(); ctx.scale(c.face || 1, 1); tthDrawLoot(c.item, 16 * (c.face || 1), cy + 22, 0.9, t); ctx.restore(); }
-    ctx.save(); ctx.translate(-8, -TTH_JET_LIFT - 34);
-  } else {
-    ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(0, g.bob);
-  }
-  // --- his body (legs, coat, arms, head, hat), origin at his feet ---
-  ctx.rotate(g.lean);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  if (g.legs !== 'none') {
-    const sw = g.legs === 'run' ? Math.sin(t * 14) * 12 : g.legs === 'dangle' ? Math.sin(t * 6) * 4 : 0;
-    for (const [lx, d] of [[-7, -1], [7, 1]]) {
-      const fx = lx + sw * d, fy = g.legs === 'run' ? -Math.max(0, Math.sin(t * 14) * d) * 6 : 0;
-      ctx.strokeStyle = TTHC.boot; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(lx, -34); ctx.lineTo(fx, -4 + fy); ctx.stroke();
-      ctx.fillStyle = TTHC.boot; ctx.beginPath(); ctx.moveTo(fx - 5, fy); ctx.lineTo(fx - 5, -7 + fy); ctx.lineTo(fx + 4, -7 + fy); ctx.quadraticCurveTo(fx + 15, -6 + fy, fx + 16, -1 + fy); ctx.lineTo(fx + 16, fy); ctx.closePath(); ctx.fill();
-    }
-  }
-  // back arm
-  const arm = (sx, a, front) => {
-    const hx = sx + Math.sin(a) * 27, hy = -80 - Math.cos(a) * -27;
-    ctx.strokeStyle = front ? TTHC.coatLt : TTHC.coatDk; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(sx, -80); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.fillStyle = TTHC.skin; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(hx, hy, 5); ctx.fill(); ctx.stroke();
-    return { x: hx, y: hy };
-  };
-  arm(-10, g.armB, false);
-  // the long coat with fluttering tails, and its little clocks
-  const tl = g.tails * 40;
-  ctx.fillStyle = TTHC.coat; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(-14, -86); ctx.lineTo(14, -86); ctx.lineTo(23 - tl * 0.2, -28); ctx.lineTo(14 - tl * 0.5, -22); ctx.lineTo(7 - tl * 0.4, -29); ctx.lineTo(-1 - tl * 0.7, -20);
-  ctx.lineTo(-9 - tl * 0.6, -28); ctx.lineTo(-16 - tl, -20); ctx.lineTo(-24 - tl * 0.8, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = TTHC.coatLt; ctx.beginPath(); ctx.moveTo(3, -86); ctx.lineTo(13, -86); ctx.lineTo(9, -62); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = TTHC.brass; for (const by of [-74, -62, -50]) { circle(3, by, 1.8); ctx.fill(); }
-  const CL = [[-7, -70, 5, 2.2], [10, -52, 4.2, -3.1], [-4, -52, 5.5, 1.4], [11, -38, 4, 4.3], [-13, -38, 4.4, -2.2]];
-  for (const [kx, ky, kr, sp] of CL) tthClockFace(kx - tl * (ky > -45 ? 0.3 : 0), ky, kr, t + kx, { speed: sp, lw: 1.3 });
-  // head
-  ctx.fillStyle = TTHC.skin; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; circle(2, -98, 14); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = TTHC.skinDk; ctx.beginPath(); ctx.moveTo(13, -99); ctx.lineTo(21, -95); ctx.lineTo(13, -93); ctx.closePath(); ctx.fill(); ctx.stroke();   // a pointy nose
-  // brass goggles
-  for (const ex of [-3, 8]) {
-    ctx.fillStyle = TTHC.glass; ctx.strokeStyle = TTHC.brassDk; ctx.lineWidth = 2.6; circle(ex, -101, 5.6); ctx.fill(); ctx.stroke();
-    if (c.pose === 'dizzy') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); for (let a = 0; a < 9; a += 0.5) { const r = a * 0.5; ctx.lineTo(ex + Math.cos(a + t * 6) * r, -101 + Math.sin(a + t * 6) * r); } ctx.stroke(); }
-    else if (c.blink > 0) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ex - 3, -101); ctx.lineTo(ex + 3, -101); ctx.stroke(); }
-    else { ctx.fillStyle = C.ink; circle(ex + 1.4, -101 + (g.mouth === 'frown' ? 1.5 : 0), 2.3); ctx.fill(); }
-  }
-  ctx.strokeStyle = TTHC.brassDk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8.5, -101); ctx.lineTo(-12, -100); ctx.stroke();
-  // moustache and mouth
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.moveTo(9, -93); ctx.quadraticCurveTo(3, -89, -3, -93); ctx.quadraticCurveTo(-6, -95, -5, -97); ctx.moveTo(9, -93); ctx.quadraticCurveTo(13, -89, 17, -92); ctx.stroke();
-  ctx.lineWidth = 2;
-  if (g.mouth === 'laugh' || g.mouth === 'o') { ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.ellipse(8, -87, g.mouth === 'o' ? 3 : 5, g.mouth === 'o' ? 3.6 : 3 + Math.abs(Math.sin(t * 11)) * 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  else { ctx.beginPath(); if (g.mouth === 'frown') { ctx.moveTo(3, -86); ctx.quadraticCurveTo(8, -89, 12, -86); } else if (g.mouth === 'wobble') { ctx.moveTo(2, -87); ctx.quadraticCurveTo(5, -90, 8, -87); ctx.quadraticCurveTo(10, -85, 13, -88); } else { ctx.moveTo(2, -89); ctx.quadraticCurveTo(8, g.mouth === 'smile' ? -83 : -85, 13, -89); } ctx.stroke(); }
-  // top hat with a clock on the band
-  ctx.save(); ctx.translate(1, -110 - g.hat); ctx.rotate(-0.1);
-  ctx.fillStyle = TTHC.hat; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(0, 0, 19, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-11, -1); ctx.lineTo(-12, -23); ctx.lineTo(12, -23); ctx.lineTo(11, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = TTHC.brass; ctx.fillRect(-11, -8, 22, 5);
-  tthClockFace(0, -11, 5.5, t, { speed: 5, lw: 1.3 });
-  ctx.restore();
-  // front arm, and his pocket watch on a chain
-  const hand = arm(11, g.armF, true);
-  if (g.watch) {
-    const sw = Math.sin(t * 2.6) * 5;
-    ctx.strokeStyle = TTHC.brassDk; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hand.x, hand.y); ctx.quadraticCurveTo(hand.x + sw * 0.5, hand.y + 9, hand.x + sw, hand.y + 16); ctx.stroke();
-    tthClockFace(hand.x + sw, hand.y + 21, 5.5, t, { speed: 3, fill: TTHC.brassLt, lw: 1.4 });
-  } else if (!c.jet && c.item) { ctx.save(); ctx.translate(hand.x + 6, hand.y - 2); ctx.scale(c.face || 1, 1); tthDrawLoot(c.item, 0, 0, 0.8, t); ctx.restore(); }
-  ctx.restore();
-  if (c.jet) {
-    // the brass pod (over his legs), its windshield and the big clock dial
-    ctx.fillStyle = TTHC.brass; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(-60, -60, 122, 50, 22); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = TTHC.brassDk; ctx.beginPath(); ctx.moveTo(-52, -22); ctx.quadraticCurveTo(0, -4, 54, -22); ctx.quadraticCurveTo(52, -11, 40, -10); ctx.lineTo(-38, -10); ctx.quadraticCurveTo(-50, -11, -52, -22); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = TTHC.brassLt; rr(-50, -55, 60, 6, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(143,227,224,0.55)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(26, -60); ctx.quadraticCurveTo(40, -86, 58, -62); ctx.lineTo(56, -56); ctx.closePath(); ctx.fill(); ctx.stroke();
-    tthClockFace(-6, -35, 16, t, { speed: 9, ticks: true, lw: 2.5 });
-    ctx.fillStyle = TTHC.brassDk; for (const rx of [-48, -30, 18, 36, 52]) { circle(rx, -17 - Math.abs(rx) * 0.06, 1.8); ctx.fill(); }
-    ctx.fillStyle = '#ff5f6d'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; circle(34, -34, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#9fe07f'; circle(46, -38, 3); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-}
+function tthClockFace(x, y, r, t, o = {}) { TTX.clock(x, y, r, t, o.speed || 1.6, 1); }
+// (the painting itself: time-art.js, TTX.thief)
+function tthDrawThief(c) { if (c && !c.hidden && !(c.alpha <= 0)) TTX.thief(c, tthThiefGeo(c)); }
 
 /* --- drawing: portals, loot, icons, skies --- */
-function tthDrawPortal(x, y, r, t, o = {}) {
-  const k = o.open != null ? clamp(o.open, 0, 1) : 1;
-  if (k <= 0) return;
-  const e = 1 - (1 - k) * (1 - k), col = o.col || '#b28dff';
-  ctx.save(); ctx.translate(x, y); ctx.scale(0.74 * e, e);
-  const gl = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.5);
-  gl.addColorStop(0, 'rgba(255,255,255,0.0)'); gl.addColorStop(0.6, 'rgba(178,141,255,0.28)'); gl.addColorStop(1, 'rgba(178,141,255,0)');
-  ctx.fillStyle = gl; circle(0, 0, r * 1.5); ctx.fill();
-  const g2 = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
-  g2.addColorStop(0, '#fff7d6'); g2.addColorStop(0.25, '#7fe9ff'); g2.addColorStop(0.6, col); g2.addColorStop(1, '#2a1a5e');
-  ctx.fillStyle = g2; circle(0, 0, r); ctx.fill();
-  ctx.lineCap = 'round';
-  for (let a = 0; a < 3; a++) {   // the swirl
-    ctx.strokeStyle = a === 1 ? 'rgba(255,255,255,0.75)' : 'rgba(42,26,94,0.55)'; ctx.lineWidth = r * 0.07;
-    ctx.beginPath();
-    for (let q = 0; q <= 26; q++) { const u = q / 26, ang = t * 3 + a * 2.094 + u * 4.4, rad = r * (0.08 + 0.86 * u); const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad; if (q) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
-    ctx.stroke();
-  }
-  // the brass clock rim
-  ctx.strokeStyle = TTHC.brassDk; ctx.lineWidth = r * 0.13; circle(0, 0, r); ctx.stroke();
-  ctx.strokeStyle = TTHC.brassLt; ctx.lineWidth = r * 0.05; circle(0, 0, r * 1.02); ctx.stroke();
-  ctx.strokeStyle = TTHC.cream; ctx.lineWidth = Math.max(1.5, r * 0.045);
-  for (let n = 0; n < 12; n++) { const a = n * Math.PI / 6 - t * 0.5; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); ctx.lineTo(Math.cos(a) * r * 1.07, Math.sin(a) * r * 1.07); ctx.stroke(); }
-  ctx.restore();
-}
+function tthDrawPortal(x, y, r, t, o = {}) { TTX.portal(x, y, r, t, o); }
 // a stolen thing, centre (x, y); s = 1 is about 36 px
 function tthDrawLoot(kind, x, y, s = 1, t = 0) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  switch (kind) {
-    case 'egg':
-      ctx.rotate(Math.sin(t * 3) * 0.08);
-      ctx.fillStyle = '#f6efd8'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.bezierCurveTo(11, -17, 14, 2, 13, 6); ctx.bezierCurveTo(12, 17, -12, 17, -13, 6); ctx.bezierCurveTo(-14, 2, -11, -17, 0, -17); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#8fbf6a'; for (const [ex, ey, er] of [[-5, -4, 3], [5, 3, 3.5], [-3, 9, 2.5], [3, -9, 2]]) { circle(ex, ey, er); ctx.fill(); }
-      break;
-    case 'stone':
-      ctx.fillStyle = '#9aa3ab'; ctx.beginPath(); ctx.moveTo(-9, 17); ctx.lineTo(-11, -12); ctx.quadraticCurveTo(-9, -18, -2, -17); ctx.lineTo(7, -16); ctx.quadraticCurveTo(12, -14, 11, -6); ctx.lineTo(10, 17); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#c3cad0'; ctx.fillRect(-7, -12, 4, 20);
-      ctx.fillStyle = '#7fae6a'; circle(5, 6, 2.6); ctx.fill(); circle(2, -7, 1.8); ctx.fill();
-      break;
-    case 'horse':
-      ctx.fillStyle = '#b9793c';
-      ctx.beginPath(); ctx.moveTo(-14, 6); ctx.lineTo(-14, -4); ctx.quadraticCurveTo(-13, -8, -8, -8); ctx.lineTo(3, -8); ctx.lineTo(6, -18); ctx.lineTo(15, -15); ctx.lineTo(15, -9); ctx.lineTo(10, -9); ctx.lineTo(10, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-9, -8); ctx.lineTo(-9, 6); ctx.moveTo(-3, -8); ctx.lineTo(-3, 6); ctx.moveTo(4, -8); ctx.lineTo(4, 6); ctx.stroke();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.fillStyle = '#e8c27a'; ctx.beginPath(); ctx.moveTo(-16, -2); ctx.quadraticCurveTo(-21, 2, -18, 8); ctx.stroke();
-      ctx.fillRect(-16, 6, 30, 4); ctx.strokeRect(-16, 6, 30, 4);
-      ctx.fillStyle = '#6e4824'; for (const wx of [-10, 8]) { circle(wx, 13, 4.5); ctx.fill(); ctx.stroke(); }
-      ctx.fillStyle = C.ink; circle(12, -14, 1.2); ctx.fill();
-      break;
-    case 'wreath':
-      ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 1, 12, -Math.PI * 0.35, Math.PI * 1.35); ctx.stroke();
-      for (let n = 0; n < 11; n++) {
-        const a = -Math.PI * 0.35 + n * (Math.PI * 1.7 / 10), lx = Math.cos(a) * 12, ly = 1 + Math.sin(a) * 12;
-        ctx.save(); ctx.translate(lx, ly); ctx.rotate(a + (n % 2 ? 0.9 : -0.9) + Math.PI / 2);
-        ctx.fillStyle = n % 2 ? '#ffd23f' : '#f2b01e'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, -5, 2.8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
-      }
-      break;
-    case 'sunstone':
-      ctx.fillStyle = '#7fd6ff'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(11, -6); ctx.lineTo(8, 12); ctx.lineTo(-2, 17); ctx.lineTo(-11, 8); ctx.lineTo(-9, -8); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d6f4ff'; ctx.beginPath(); ctx.moveTo(0, -17); ctx.lineTo(-9, -8); ctx.lineTo(-1, -2); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(28,26,54,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-1, -2); ctx.lineTo(11, -6); ctx.moveTo(-1, -2); ctx.lineTo(-2, 17); ctx.moveTo(-1, -2); ctx.lineTo(-11, 8); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; { const k = 0.6 + 0.4 * Math.sin(t * 5); ctx.save(); ctx.translate(7, -12); ctx.scale(k, k); ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(1.6, -1.6); ctx.lineTo(6, 0); ctx.lineTo(1.6, 1.6); ctx.lineTo(0, 6); ctx.lineTo(-1.6, 1.6); ctx.lineTo(-6, 0); ctx.lineTo(-1.6, -1.6); ctx.closePath(); ctx.fill(); ctx.restore(); }
-      break;
-    case 'plans':
-      ctx.rotate(-0.12);
-      ctx.fillStyle = '#f0deb0'; ctx.fillRect(-14, -11, 28, 22); ctx.strokeRect(-14, -11, 28, 22);
-      ctx.fillStyle = '#d9c08a'; ctx.beginPath(); ctx.ellipse(-14, 0, 3, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(14, 0, 3, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(-6, -9, -10, -3); ctx.moveTo(0, -2); ctx.quadraticCurveTo(6, -9, 10, -3); ctx.moveTo(0, -5); ctx.lineTo(0, 5); ctx.moveTo(-7, 7); ctx.lineTo(7, 7); ctx.stroke();
-      break;
-    case 'prop':
-      ctx.rotate(t * 2.2);
-      ctx.fillStyle = '#c98a4a';
-      for (const d of [1, -1]) { ctx.beginPath(); ctx.moveTo(0, -3 * d); ctx.bezierCurveTo(8 * d, -8 * d, 16 * d, -6 * d, 18 * d, 0); ctx.bezierCurveTo(14 * d, 4 * d, 6 * d, 3 * d, 0, 3 * d); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-      ctx.fillStyle = TTHC.brass; circle(0, 0, 4); ctx.fill(); ctx.stroke();
-      break;
-    case 'flag':
-      ctx.strokeStyle = '#d9dbe8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-10, 17); ctx.lineTo(-10, -17); ctx.stroke();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6;
-      { const wv = Math.sin(t * 4) * 1.5; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-10, -16); ctx.quadraticCurveTo(0, -18 + wv, 14, -15); ctx.lineTo(14, 0); ctx.quadraticCurveTo(0, -2 + wv, -10, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ff5f6d'; for (const sy of [-12, -6]) ctx.fillRect(-1, sy + wv * 0.3, 14, 2.6);
-        ctx.fillStyle = '#4a6fd6'; ctx.fillRect(-9, -15, 9, 8); }
-      break;
-    default: ctx.fillStyle = C.gold; circle(0, 0, 10); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
+  if (kind === 'sunstone') TTX.glow(x, y, 34 * s, '#8ae0ff', 0.4 + 0.2 * Math.sin(t * 4));
+  TTX.put(TTX.loot(kind), x, y, s, kind === 'prop' ? t * 2.2 : kind === 'egg' ? Math.sin(t * 3) * 0.08 : kind === 'flag' ? Math.sin(t * 2.4) * 0.05 : 0);
+  if (kind === 'sunstone' || kind === 'wreath') { const k = (0.6 + 0.4 * Math.sin(t * 5)) * s; ctx.save(); ctx.translate(x + 7 * s, y - 11 * s); ctx.scale(k, k); ctx.fillStyle = '#ffffff'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i & 1 ? 1.5 : 7; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.restore(); }
 }
 // the era strip's icons: the stolen thing of each history era, a cracked clock (finale), a chequered flag (race)
 function tthIcon(phase, x, y, r) {
@@ -1046,7 +859,7 @@ function tthDraw(st) {
   if (m[0] || m[1]) { st.hid = [false, false]; for (const p of G.players) if (m[p.id] && p.alive) { st.hid[p.id] = true; p.alive = false; } }
 }
 function tthDrawTop(st) {
-  const ph = tthPh(st), big = tthBig(), z = big ? 1.4 : 1, end = st.cut && st.cut.kind === 'end';
+  const ph = tthPh(st), z = tthBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end', V = Cam.view();
   tthUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) tthCall(ph, 'drawTop', st);
@@ -1055,14 +868,18 @@ function tthDrawTop(st) {
     if (q.t < 0) continue;
     const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, clamp(q.x, st.cam.x + 60, st.cam.x + W - 60), q.y - k * 30, q.size * z, q.col, s2);
+    bigText(q.text, clamp(q.x, st.cam.x + V.x + 60, st.cam.x + V.x + V.w - 60), q.y - k * 30, q.size * z, q.col, s2);
     ctx.restore();
   }
   ctx.restore();
+}
+// on the HUD: the "!" warnings and the Thief's speech bubble
+function tthDrawTalk(st) {
+  const big = tthBig(), z = big ? 1.4 : 1, end = st.cut && st.cut.kind === 'end';
   // screen coords: the "!" warnings
   for (const p of G.players) {
     if (!p.alive || end) continue;
-    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', p.x + p.w / 2, p.y - 24 - bob - tthHeadLift(st, p), 30 * z, '#ff5f6d', 1); }
+    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', Cam.sx(p.x + p.w / 2), Cam.sy(p.y - tthHeadLift(st, p)) - 24 - bob, 30 * z, '#ff5f6d', 1); }
   }
   // his speech bubble
   const sb = tthSayBox(st);
@@ -1087,8 +904,8 @@ function tthSayBox(st) {
   const z = tthBig() ? 1.4 : 1;
   let fs = Math.round(16 * z);
   let hx, hy, hr, mx, my;
-  if (c.sayAt) { hx = c.sayAt.x; hy = c.sayAt.y; hr = c.sayAt.r || 30; mx = hx; my = hy; }
-  else { const P = tthThiefPts(c); hx = P.head.x - st.cam.x; hy = P.head.y - st.cam.y; hr = P.head.r; mx = P.mouth.x - st.cam.x; my = P.mouth.y - st.cam.y; }
+  if (c.sayAt) { hx = Cam.sx(c.sayAt.x); hy = Cam.sy(c.sayAt.y); hr = c.sayAt.r || 30; mx = hx; my = hy; }
+  else { const P = tthThiefPts(c); hx = Cam.sx(P.head.x - st.cam.x); hy = Cam.sy(P.head.y - st.cam.y); hr = P.head.r * Cam.z; mx = Cam.sx(P.mouth.x - st.cam.x); my = Cam.sy(P.mouth.y - st.cam.y); }
   ctx.font = tthLilita(fs);
   while (fs > 11 && ctx.measureText(st.say.text).width + 26 * z > W - 24) ctx.font = tthLilita(--fs);
   const tw = ctx.measureText(st.say.text).width + 26 * z, th = fs + 16 * z, B = tthStripBox();
@@ -1160,39 +977,10 @@ function tthCpuSayBox(p) {
     return [clamp(at.x - w / 2, 4, W - w - 4), clamp(at.y - 22 - h, 4, H - h - 4), w, h + 6];
   } catch (e) { return null; }
 }
-const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && p.x + p.w > x0 - 4 && p.x < x1 + 4 && p.y + p.h > y0 - 4 && p.y - 8 < y1 + 4);
+const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 
 /* --- drawing: the ending scene (the core owns the screen): home, today, at the town clock --- */
-function tthDrawEndScene(st) {
-  const c = st.cut, t = G.clock, gy = TTH.endGround, TX = W / 2 - 150;
-  tthSky('#6fc3ff', '#ffe6b0');
-  ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (const [cx, cy, s] of [[150, 110, 1], [470, 70, 0.8], [800, 130, 1.1]]) { circle(cx + Math.sin(t * 0.2 + cx) * 12, cy, 22 * s); ctx.fill(); circle(cx + 26 * s + Math.sin(t * 0.2 + cx) * 12, cy + 6, 17 * s); ctx.fill(); circle(cx - 24 * s + Math.sin(t * 0.2 + cx) * 12, cy + 7, 15 * s); ctx.fill(); }
-  // far hills and little houses
-  ctx.fillStyle = '#9bd47a'; ctx.beginPath(); ctx.moveTo(0, gy); for (let x = 0; x <= W; x += 40) ctx.lineTo(x, gy - 70 - Math.sin(x * 0.011) * 28 - Math.sin(x * 0.027) * 10); ctx.lineTo(W, gy); ctx.closePath(); ctx.fill();
-  for (const [hx, hw, hh, col] of [[60, 70, 54, '#ffd9a0'], [170, 58, 44, '#ffb3b3'], [690, 64, 50, '#bfe3ff'], [820, 76, 58, '#ffe08a']]) {
-    ctx.fillStyle = col; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillRect(hx, gy - hh, hw, hh); ctx.strokeRect(hx, gy - hh, hw, hh);
-    ctx.fillStyle = '#c0504a'; ctx.beginPath(); ctx.moveTo(hx - 8, gy - hh); ctx.lineTo(hx + hw / 2, gy - hh - 30); ctx.lineTo(hx + hw + 8, gy - hh); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(hx + hw / 2 - 8, gy - 26, 16, 26);
-  }
-  // the town clock tower (it tells the right time again)
-  ctx.fillStyle = '#d9c7a8'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.fillRect(TX - 46, gy - 250, 92, 250); ctx.strokeRect(TX - 46, gy - 250, 92, 250);
-  ctx.fillStyle = '#7a5aa8'; ctx.beginPath(); ctx.moveTo(TX - 58, gy - 250); ctx.lineTo(TX, gy - 320); ctx.lineTo(TX + 58, gy - 250); ctx.closePath(); ctx.fill(); ctx.stroke();
-  tthClockFace(TX, gy - 200, 32, t, { speed: 0.6, ticks: true, lw: 3 });
-  // clock pops in the sky
-  for (const f of c.fw) {
-    const u = f.t / 1.3, r = 10 + u * 46;
-    ctx.globalAlpha = clamp(1 - u, 0, 1);
-    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + f.x; ctx.fillStyle = k % 2 ? f.col : '#ffffff'; circle(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + u * u * 26, 4 - u * 2); ctx.fill(); }
-    tthClockFace(f.x, f.y, 9 * (1 - u * 0.5), t * 4 + f.x, { speed: 6, lw: 1.5 });
-    ctx.globalAlpha = 1;
-  }
-  // the ground: grass, a path, flowers
-  ctx.fillStyle = '#6fbf5a'; ctx.fillRect(0, gy, W, H - gy);
-  ctx.fillStyle = '#58a548'; ctx.fillRect(0, gy, W, 6);
-  ctx.fillStyle = '#e8d2a0'; ctx.beginPath(); ctx.moveTo(W / 2 - 60, gy + 6); ctx.lineTo(W / 2 + 60, gy + 6); ctx.lineTo(W / 2 + 130, H); ctx.lineTo(W / 2 - 130, H); ctx.closePath(); ctx.fill();
-  for (let k = 0; k < 9; k++) { const x = 50 + k * 110; if (Math.abs(x - W / 2) < 90) continue; ctx.fillStyle = ['#ff8fc7', '#ffd23f', '#ffffff'][k % 3]; circle(x, gy - 4, 4); ctx.fill(); ctx.fillStyle = '#3f8f5c'; ctx.fillRect(x - 1, gy - 2, 2, 5); }
-  tthDrawThief(st.thief);
-}
+function tthDrawEndScene(st) { TTX.home(st.cut, G.clock); tthDrawThief(st.thief); }
 
 /* --- drawing: the HUD --- */
 // the era strip, top centre: the era's year and 10 slots (done ones ticked, the current one lit, with pips)
@@ -1204,8 +992,8 @@ function tthSlotPos(i) { const B = tthStripBox(); return { x: B.x0 + 12 + i * (B
 function tthDrawStrip(st) {
   const B = tthStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
   ctx.save(); if (tthUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(30,20,66,0.86)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(217,164,65,0.8)'; ctx.lineWidth = 2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
+  ctx.fillStyle = 'rgba(12,16,24,0.62)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
   text(end ? 'Home, today' : st.era.when, W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : tthCall(tthPh(st), 'progress', st);
   for (let i = 0; i < TTH_ORDER.length; i++) {
@@ -1246,7 +1034,6 @@ function tthDrawHeads(st, rightBox, newsBox) {
   };
   const placed = [], sb = tthSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
-  if (st.swapT > 0) { const fs = big ? 46 : 36; ctx.font = tthLilita(fs); const w = ctx.measureText('Swap jobs!').width * 1.1; placed.push([W / 2 - w / 2, 150 - fs * 0.65, w, fs * 1.3]); }
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
   const place = (x0, w, h, k) => {
     let y = k.top - h, under = false;
@@ -1263,7 +1050,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
   // meanwhile (the bubble is the computer talking; the hint would say the same thing twice)
   const cpuBox = G.players.map(p => tthCpuSayBox(p));
   for (const r of cpuBox) if (r) placed.push(r);
-  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: p.x + p.w / 2, top: p.y - 8 - tthHeadLift(st, p), below: p.y + p.h + 10 }));
+  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: Cam.sx(p.x + p.w / 2), top: Cam.sy(p.y - tthHeadLift(st, p)) - 8, below: Cam.sy(p.y + p.h) + 10 }));
   const roles = st.badgeT > 0 && !st.cut ? tthCall(tthPh(st), 'roles', st) : null;
   if (roles) for (const k of heads) {
     const word = roles[k.p.id];
@@ -1282,33 +1069,23 @@ function tthDrawHeads(st, rightBox, newsBox) {
   for (const k of heads) {
     const h = st.hints[k.p.id];
     if (!h || cpuBox[k.p.id]) continue;
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 23 : 12;
-    ctx.font = tthFont(fs);
-    const tw = ctx.measureText(h.text).width + (big ? 22 : 16), th = fs + (big ? 14 : 10), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
-    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y;
+    // dark glass like HUD.prompt, with the key names in the sentence as buttons
+    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
+    const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
+    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = h.gold ? '#fff3c4' : '#ffffff'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
     rr(cx - tw / 2, top, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    if (pl.under) { ctx.moveTo(k.px - 5, top + 1); ctx.lineTo(k.px + 5, top + 1); ctx.lineTo(k.px, top - 5); }
-    else { ctx.moveTo(k.px - 5, top + th - 1); ctx.lineTo(k.px + 5, top + th - 1); ctx.lineTo(k.px, top + th + 5); }
+    ctx.fillStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.beginPath();
+    if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
+    else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
-    text(h.text, cx, top + th / 2 + 0.5, fs, C.ink, 'center', 'body');
+    line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
 }
 // the time warp: everything outside a shrinking (or growing) ring goes deep violet, with spinning streaks
-function tthDrawWarp(x, y, R, t) {
-  ctx.save();
-  ctx.fillStyle = '#1a0f3d'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(x, y, Math.max(0, R), 0, Math.PI * 2, true); ctx.fill('evenodd');
-  ctx.lineCap = 'round';
-  for (let k = 0; k < 14; k++) {
-    const a = k * 0.449 + t * 5, r0 = Math.max(0, R) + 6 + (k % 4) * 26, len = 0.5 + (k % 3) * 0.2;
-    ctx.strokeStyle = ['rgba(178,141,255,0.7)', 'rgba(127,233,255,0.7)', 'rgba(246,211,122,0.7)'][k % 3]; ctx.lineWidth = 3 + (k % 3);
-    ctx.beginPath(); ctx.arc(x, y, r0, a, a + len); ctx.stroke();
-  }
-  ctx.restore();
-}
+function tthDrawWarp(x, y, R, t) { TTX.warp(x, y, R, t); }
 function tthHud(st) {
   const ph = tthPh(st), big = tthBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
   // the portal warp at the end of an era, and the arrival in the next one (under the HUD)
@@ -1321,15 +1098,15 @@ function tthHud(st) {
   const s = fmtTime(G.time) + (extra ? '   ' + extra : ''), SB = tthStripBox();
   let fs = big ? 20 : 14;
   ctx.font = tthFont(fs);
-  while (fs > 11 && W - 14 - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
-  const rw = ctx.measureText(s).width + 28, rx = pill(W - 14, 12, rw, h, 'right');
-  text(s, W - 28, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
+  while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
+  const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
+  text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
   const rightBox = [rx, 12 + h];
   const n = st.news, newsBox = tthNewsBox(st);
   if (newsBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = newsBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1) * (tthUnder(x0, y0, x1, newsBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
     if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke(); }
     text(n.text, W / 2, y0 + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
     ctx.restore();
@@ -1339,7 +1116,7 @@ function tthHud(st) {
   if (noteBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = noteBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = noteBox.a * (G.introT <= 0 && tthUnder(x0, y0, x1, noteBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
     ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke();
     text(st.cpNote.text, W / 2, y0 + nh / 2 + 0.5, nfs, C.gold, 'center', 'body');
     ctx.restore();
@@ -1347,21 +1124,18 @@ function tthHud(st) {
   if (!end) tthCall(ph, 'hud', st);
   // a player up under the level / room pills or the time pill: draw them again, a little see-through, on top
   for (const p of G.players) {
-    if (!p.alive || p.y - 8 > 80 || (st.hid && st.hid[p.id])) continue;
-    if (p.x < 294 || p.x + p.w > rightBox[0] - 4 && p.y - 8 < rightBox[1] + 4) { ctx.save(); ctx.globalAlpha = 0.75; drawPlayer(p); ctx.restore(); }
+    if (!p.alive || Cam.sy(p.y) - 8 > 80 || (st.hid && st.hid[p.id])) continue;
+    if (Cam.sx(p.x) < 294 || Cam.sx(p.x + p.w) > rightBox[0] - 4 && Cam.sy(p.y) - 8 < rightBox[1] + 4) { ctx.save(); Cam.apply(); ctx.globalAlpha = 0.75; drawPlayer(p); ctx.restore(); }
   }
+  tthDrawTalk(st);
   tthDrawHeads(st, rightBox, tthTopBox(st));
-  if (st.swapT > 0 && G.introT <= 0) {
-    const k = 1 - st.swapT / TTH.swapT, a = clamp(st.swapT / 0.4, 0, 1);
-    ctx.save(); ctx.globalAlpha = a; bigText('Swap jobs!', W / 2, 150, big ? 46 : 36, C.gold, 0.8 + 0.25 * Math.min(1, k * 6)); ctx.restore();
-  }
   if (st.idle && !st.cut) { ctx.save(); ctx.globalAlpha = 0.85; bigText('The Time Thief is waiting...', W / 2, H - 40, big ? 26 : 18, '#f6d37a', 1); ctx.restore(); }
 }
 
 /* --- sounds --- */
 Sfx.extra.tthTalk = function () { for (let k = 0; k < 3; k++) this.tone(330 + Math.random() * 220, 0.05, 'square', 0.014, null, k * 0.06); };
 Sfx.extra.tthGold = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.tthSwap = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
+Sfx.extra.tthNext = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
 Sfx.extra.tthBonk = function (p) { this.tone(420 * p, 0.06, 'square', 0.05, 220 * p); this.tone(1400, 0.1, 'triangle', 0.03, 1800, 0.05); };
 Sfx.extra.tthPhase = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.09)); };
 Sfx.extra.tthGot = function () { [659, 784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.15, 'triangle', 0.05, null, i * 0.08)); };

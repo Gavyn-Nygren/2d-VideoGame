@@ -5,7 +5,7 @@
    "He's taking the last giant stone. One pushes it on logs, the other moves the logs to the front."
    The Time Thief dragged the last great sarsen stone away from the half-built circle: 25 tons, far too heavy for his
    claw to lift. Pip and Bo roll it home on log rollers across Salisbury Plain: about 3.7 screens to the right, a
-   gentle side-scroll that follows the stone, in 3 LEGS with a rest post between them where the jobs swap.
+   gentle side-scroll that follows the stone, in 3 LEGS with a rest post between them.
 
    THE STONE AND ITS LOGS (the heart of the puzzle).
    - The stone (192 px long) lies on 4 log rollers. Like real rollers, a log under the stone moves at HALF the stone's
@@ -14,8 +14,8 @@
      nose (the telegraph); with no log there the nose drops: "Thud!" (it never tips over and never hurts; it waits).
    - If the stone is stuck with every log trapped under its back half, the rearmost one squeezes out by itself after
      0.7 s, so there is always a log to fetch.
-   JOBS (strict, so one player alone can never move the stone; they swap at each rest post; room field 'first' says
-   who pushes first: Bo, in this era).
+   JOBS (strict, so one player alone can never move the stone; one each for the whole era; room field 'first' says who
+   pushes: Bo, in this era).
    - The PUSHER leans on the stone: hold toward it at its back end (hold right). 41 px/s on the flat, 32 uphill.
      The pusher's action button is "shoo" (sheep, the Thief's claw). The pusher can't carry logs.
    - The ROLLER fetches logs: the action GRABS a log lying free on the ground (within 40 px), then hop up on the stone
@@ -94,11 +94,11 @@ const TTHHENGE = {
   mud: [{ x: 1560, pile: 1750 }, { x: 3735, pile: 3880 }],
   brook: { x0: 2230, slotW: 30, depth: 12, pile: 2016 },
   signX: 3196,
-  stone: { hw: 96, h: 54, lift: 18, pushV: 41, upV: 32, easeV: 52, runPush: 60, acc: 240, stop: 340, brakeA: 170,
+  stone: { hw: 96, h: 54, lift: 18, pushV: 46, upV: 36, easeV: 52, runPush: 60, acc: 240, stop: 340, brakeA: 170,
     backA: 55, backV: 85, grace: 0.35, runA: 18, runV: 130, goldRunV: 76, skidV: 80, coast: 70, slope: 0.05, backBump: 50 },
   log: { r: 9, n: 4, gold: 5, reach: 40, lock: 1.2, roll: 0.5, goldRoll: 0.75, gap: 40, ahead: 12, far: 220, lo: 4, hi: 16, topDrop: 56, freeT: 0.7 },
   sheep: { v: 80, flee: 330, reach: 64, gap: 24 },
-  thief: { s: 0.62, homeX: 800, homeY: 226, aimT: 1.0, reachT: 0.75, lowY: 49, holdY: 98, holdT: 6.5, whackX: 74, whackY: 135 },
+  thief: { s: 0.62, homeX: 716, homeY: 252, aimT: 1.0, reachT: 0.75, lowY: 49, holdY: 98, holdT: 6.5, whackX: 74, whackY: 135 },
   lasso: { windT: 1.4, win: 3.7, goldWin: 2.0, m0: 0.35, tow0: 34, tow1: 8, towMax: 170, towT: 10, reach: 360 },
   fin: { tipT: 1.3, liftT: 5.4, sink: 0.1, ringR: 60, upH: 150, linW: 224, linH: 38, gapX: 150 },
   waitMiss: 3, goldWaits: 2, goldRolls: 4, goldBacks: 2, goldSkids: 2, goldYoinks: 2, stuckT: 13, stuckRopeT: 9,
@@ -263,7 +263,7 @@ function tthHengeWhack(st, p) {
   const q = tthThiefPts(c).claw, dx = q.x - tthHengeCx(p), dy = tthHengeFeet(p) - q.y;
   if (Math.abs(dx) > K.whackX || dy < -14 || dy > K.whackY) return false;
   tthStats(st).whacks++;
-  tthPop(st, q.x, q.y - 16, 'Whack!', PCOL[p.id], 22); Sfx.play('tthHengeWhack'); burst(q.x, q.y, '#ffe9a8', 10); tthHengeShake(0.12);
+  tthPop(st, q.x, q.y - 16, 'Whack!', PCOL[p.id], 22); Sfx.play('tthHengeWhack'); FX.hit(q.x, q.y, { k: 0.9, col: '#ffe9a8' });
   p.sx = 0.8; p.sy = 1.25; c.hitT = 0.5;
   if (th.mode === 'hold' && th.log) { tthHengeLetFall(st, th.log, q.x, q.y); tthReact(st, 'shocked', 'Hey! That was MY log!', 1.8); }
   else tthReact(st, 'shocked', 'Hey! Hands off my claw!', 1.8);
@@ -318,7 +318,7 @@ function tthHengeDrop(st, p) {
     const i = B.slots.indexOf(false);
     B.slots[i] = true; B.n++; B.dropT[i] = 0;
     ph.logs.splice(ph.logs.indexOf(l), 1); P.log = null; tthStats(st).carried[p.id]++;
-    Sfx.play('tthHengeSplash'); puff(B.at[i].x, tthHengeBase(B.at[i].x) + 4, 8, 'rgba(191,230,250,0.95)');
+    Sfx.play('tthHengeSplash'); FX.splash(B.at[i].x, tthHengeBase(B.at[i].x) + 2, 1.1);
     tthPop(st, B.at[i].x, tthHengeBase(B.x0) - 46, B.n + ' / 3', '#ffffff', 20);
     if (B.n >= 3) { B.done = true; tthHengeTopUp(st); tthNews(st, 'The log road is ready. Roll the stone across!', false, 3); Sfx.play('tthDing'); tthHengeDone(st, 0, ['stream', 'bridge', 'bank']); tthHengeDone(st, 1, ['stream', 'bridge', 'bank']); }
     return;
@@ -410,7 +410,7 @@ function tthHengeStone(st, dt) {
   if ((tv > 0 || S.v > 0) && S.block && !tow) {
     if (S.block === 'log' && S.v > 6) {
       s.thuds++;
-      Sfx.play('tthHengeThud'); tthHengeShake(S.v > K.skidV ? 0.3 : 0.14); puff(S.x + S.hw - 8, tthHengeBase(S.x + S.hw), 8, 'rgba(240,234,210,0.9)');
+      Sfx.play('tthHengeThud'); tthHengeShake(S.v > K.skidV ? 0.3 : 0.14); FX.smoke(S.x + S.hw - 8, tthHengeBase(S.x + S.hw), 9, 'rgba(240,234,210,0.9)', 12); FX.dust(S.x + S.hw, tthHengeBase(S.x + S.hw), 1, 8);
       if (S.v > K.skidV) {
         s.skids++; ph.miss.skid++;
         tthBump(st, { word: 'Runaway! Thud!', x: S.x + 40, y: tthHengeTop(S.x) - 30, kind: 'skid' });
@@ -491,19 +491,18 @@ function tthHengeStone(st, dt) {
   // the end of a leg
   if (!tow && S.x >= lim.x - 0.01) { if (lim.why === 'post') tthHengeRest(st); else if (lim.why === 'hole') tthHengeTipIn(st); }
 }
-// a rest post: checkpoint, a breather, jobs swap
+// a rest post: checkpoint and a breather
 function tthHengeRest(st) {
   const ph = st.ph, S = ph.stone, s = tthStats(st), ps = G.players;
   s.legT.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.legT0 = st.phT;
   ph.leg++; ph.backStop = S.x; S.v = 0; S.run = false; ph.progT = 0;
   for (const p of ps) { const P = ph.P[p.id]; if (P.log) { tthHengeLetFall(st, P.log, tthHengeCx(p), p.y - 12); P.log.by = -1; P.log = null; } }
   tthHengeTopUp(st);
-  ph.pusher = 1 - ph.pusher;
-  tthCelebrate(st, 1.8); tthSwap(st); Sfx.play('tthHengeFlag');
+  tthCelebrate(st, 1.8); tthNext(st); Sfx.play('tthHengeFlag');
   const px = S.x + S.hw + 14;
   for (let k = 0; k < 14; k++) confetti(px - 40 + k * 6, tthHengeBase(px) - 90);
   tthNews(st, TTHHENGE_FACTS[ph.leg - 1], false, 6);
-  ph.jobT = 1.6; ph.tipT = [{}, {}];
+  ph.tipT = [{}, {}];
   tthReact(st, 'shocked', ph.leg === 1 ? 'Up the hill already?! Mud and sheep next!' : 'Bah! The big hill will stop you!', 2.4);
 }
 function tthHengeJobHints(st) {
@@ -696,7 +695,7 @@ function tthHengeFinale(st, dt) {
     if (!S.up && F.t >= K.tipT) {
       S.up = true; S.tip = 1;
       Sfx.play('tthHengeThunk'); tthHengeShake(0.4); for (const p of G.players) rumble(p.id, 0.8, 0.6, 260);
-      burst(ph.XH, gy, TTHHENGEC.chalk, 16); puff(ph.XH - 30, gy, 8, 'rgba(240,234,210,0.9)'); puff(ph.XH + 30, gy, 8, 'rgba(240,234,210,0.9)');
+      FX.ring(ph.XH, gy, 150, '#fff6dc', 8, 0.5); FX.shards(ph.XH, gy, 18, [TTHHENGEC.chalk, '#c8bb98', '#8a7a68'], 380); for (const d of [-60, -20, 20, 60]) FX.smoke(ph.XH + d, gy, 6, 'rgba(240,234,210,0.9)', 18); Cam.punch(0.08);
       tthPop(st, ph.XH, gy - 190, 'THUNK!', '#ffffff', 30);
     }
     if (F.t >= K.tipT + 0.7) {
@@ -724,7 +723,7 @@ function tthHengeFinale(st, dt) {
       const ly = gy - K.upH;
       Sfx.play('tthHengeThunk'); Sfx.play('tthCheer'); tthHengeShake(0.45); for (const p of G.players) rumble(p.id, 0.9, 0.7, 300);
       tthPop(st, ph.XH + 75, ly - 70, 'CLONK!', C.gold, 32);
-      burst(ph.XH, ly, TTHHENGEC.chalk, 12); burst(ph.XH + K.gapX, ly, TTHHENGEC.chalk, 12);
+      for (const x of [ph.XH, ph.XH + K.gapX]) { FX.shards(x, ly, 10, [TTHHENGEC.chalk, '#c8bb98'], 260); FX.smoke(x, ly, 6, 'rgba(240,234,210,0.9)', 14); } FX.ring(ph.XH + K.gapX / 2, ly, 200, '#ffe9a8', 9, 0.6); Lumen.flash('#ffe6a0', 0.6); Cam.punch(0.08);
       for (let k = 0; k < 26; k++) confetti(ph.XH - 40 + k * 9, ly - 30);
       tthStats(st).done = true;
       ph.th.mode = 'strain'; ph.th.t = 0;
@@ -834,6 +833,7 @@ function tthHengeCam(st, snap, dt = DT) {
   const tx = clamp(fin ? ph.XH + 75 - W / 2 : S.x - 400, ph.x0, ph.x1 - W);
   let ty = tthHengeBase(fin ? ph.XH : S.x) - K.groundAt;
   ty = Math.max(ty, Math.max(tthHengeFeet(ps[0]), tthHengeFeet(ps[1])) + 18 - H);
+  if (Cam.on) Cam.cfg.zoom += ((fin ? 1.04 : 1.24) - Cam.cfg.zoom) * (snap ? 1 : Math.min(1, dt * 1.6));   // (steps back to show the whole circle)
   if (snap) { c.x = tx; c.y = ty; return; }
   c.x += (tx - c.x) * Math.min(1, dt * (fin ? 1.6 : 3.2)); c.y += (ty - c.y) * Math.min(1, dt * 3);
 }
@@ -915,622 +915,14 @@ TTH_PHASES.henge = {
   hudText(st) { const ph = st.ph; return ph.fin.stage > 0 ? 'Lintel ' + Math.round(ph.fin.lift * 100) + '%' : 'Leg ' + (ph.leg + 1) + '/3'; },
   progress(st) { return { n: st.ph.leg + (st.ph.fin.stage === 3 ? 1 : 0), of: 4 }; },
   headLift(st, p) { return st.ph.P[p.id].log ? 22 : 0; },
+  backdrop(st) { return tthHengeBackdrop(st); },
   drawBack(st) { tthHengeDrawBack(st); },
   draw(st) { tthHengeDraw(st); },
   drawTop(st) { tthHengeDrawTop(st); },
   hud(st) { tthHengeHud(st); },
 };
 
-/* ---------- drawing ---------- */
-// a rope with a little sag (ink under, rope colour on top)
-function tthHengeRope(x0, y0, x1, y1, sag = 0, w = 3, col = TTHHENGEC.rope) {
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = w + 2.5; ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke();
-}
-// a log roller seen end-on (the rollers lie across the track): (rich props pass 2) a ring of rough bark, a cut face
-// with growth rings, checks, a pith and a knot, painted once into a picture that turns with the log (so it is seen
-// to roll); the light on its rim and the outline are drawn over it, still, so the light stays put
-function tthHengeDrawLog(x, y, rot, gold, r = TTHHENGE.log.r) {
-  const Cc = TTHHENGEC, dk = gold ? C.goldDark : Cc.woodDk, ol = mixHex(gold ? '#a8761c' : Cc.woodDk, '#1c1a36', 0.45);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  TTA.pic('hgLog|' + (gold ? 1 : 0) + '|' + r, 2 * r + 8, 2 * r + 8, r + 4, r + 4, () => tthHengePaintLogEnd(r, gold), 0, 0);
-  ctx.restore();
-  ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,240,210,0.55)'; ctx.beginPath(); ctx.arc(x, y, r - 1.3, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke();
-  ctx.strokeStyle = 'rgba(40,20,10,0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r - 1.4, Math.PI * 0.05, Math.PI * 0.6); ctx.stroke();
-  ctx.strokeStyle = ol; ctx.lineWidth = 2; circle(x, y, r); ctx.stroke();
-  if (!gold) return;
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(x - r * 0.45, y - r * 0.45, 1.3); ctx.fill();
-  ctx.strokeStyle = dk; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x + r * 0.5, y - r - 3); ctx.lineTo(x + r * 0.5, y - r - 7); ctx.moveTo(x + r * 0.5 - 2, y - r - 5); ctx.lineTo(x + r * 0.5 + 2, y - r - 5); ctx.stroke();
-}
-function tthHengePaintLogEnd(r, gold) {
-  const Cc = TTHHENGEC, bark = gold ? C.goldDark : Cc.woodDk, face = gold ? C.gold : Cc.wood, lt = gold ? '#fff3c4' : Cc.woodLt;
-  // the bark: a dark ring with rough bumps round its edge
-  ctx.fillStyle = bark; ctx.beginPath();
-  for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2, rr2 = r * (0.97 + 0.05 * (k % 3 === 0 ? 1 : (k % 2 ? 0.4 : -0.2))); ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); }
-  ctx.closePath(); ctx.fill();
-  const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r - 2);
-  g.addColorStop(0, lt); g.addColorStop(0.55, face); g.addColorStop(1, mixHex(face, bark, 0.35));
-  ctx.fillStyle = g; circle(0, 0, r - 2.4); ctx.fill();
-  // growth rings, a little off centre
-  ctx.strokeStyle = TTA.rgba(bark, 0.45); ctx.lineWidth = 0.9;
-  for (const k of [0.3, 0.52, 0.72, 0.88]) { ctx.beginPath(); ctx.ellipse(0.8, 0.6, (r - 2.4) * k, (r - 2.4) * k * 0.94, 0.3, 0, Math.PI * 2); ctx.stroke(); }
-  // checks (drying cracks) out from the heart, and the pith
-  ctx.strokeStyle = TTA.rgba(bark, 0.85); ctx.lineWidth = 1.1; ctx.beginPath();
-  ctx.moveTo(0.8, 0.6); ctx.lineTo(r * 0.55, -r * 0.45); ctx.moveTo(0.8, 0.6); ctx.lineTo(-r * 0.2, r * 0.7); ctx.stroke();
-  ctx.fillStyle = bark; circle(0.8, 0.6, 1.4); ctx.fill();
-  // a knot near the rim (the mark that shows it rolling)
-  ctx.fillStyle = bark; ctx.beginPath(); ctx.ellipse(r * 0.62, 0, 2.2, 1.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = TTA.rgba(bark, 0.5); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(r * 0.62, 0, 3.4, 2.6, 0, 0, Math.PI * 2); ctx.stroke();
-  // saw marks across the face
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 0.6; ctx.beginPath();
-  for (let k = -2; k <= 2; k++) { ctx.moveTo(-r * 0.6, k * r * 0.22 - 1); ctx.lineTo(r * 0.6, k * r * 0.22 + 1); }
-  ctx.stroke();
-}
-// a log carried over the head (seen from the side): (rich props pass 2) round shading, bark ridges with a knot, a
-// cut end with rings, painted once per colour and turned with the carrier
-function tthHengeDrawCarry(x, y, gold, face, tilt) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1); ctx.rotate(tilt);
-  TTA.pic('hgCarry|' + (gold ? 1 : 0), 52, 26, 26, 13, () => tthHengePaintCarry(gold), 0, 0);
-  ctx.restore();
-}
-function tthHengePaintCarry(gold) {
-  const Cc = TTHHENGEC, col = gold ? C.gold : Cc.wood, dk = gold ? C.goldDark : Cc.woodDk, lt = gold ? '#fff3c4' : Cc.woodLt, ol = mixHex(gold ? '#a8761c' : Cc.woodDk, '#1c1a36', 0.45);
-  rr(-21, -8, 42, 16, 7); ctx.fillStyle = col; ctx.fill();
-  ctx.save(); rr(-21, -8, 42, 16, 7); ctx.clip();
-  const g = ctx.createLinearGradient(0, -8, 0, 8);
-  g.addColorStop(0, 'rgba(255,240,210,0.4)'); g.addColorStop(0.35, 'rgba(255,240,210,0.04)'); g.addColorStop(1, 'rgba(50,25,10,0.38)');
-  ctx.fillStyle = g; ctx.fillRect(-22, -8, 44, 16);
-  ctx.strokeStyle = dk; ctx.lineWidth = 1.3; ctx.beginPath();
-  for (const [y0, s0, s1] of [[-4.5, -17, -2], [-4.2, 3, 12], [-0.5, -12, 6], [3, -18, -6], [3.4, -2, 10], [5.8, -9, 4]]) { ctx.moveTo(s0, y0); ctx.quadraticCurveTo((s0 + s1) / 2, y0 + 0.8, s1, y0 + 0.2); }
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,240,210,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-15, -5.8); ctx.lineTo(-5, -6); ctx.moveTo(4, -5.6); ctx.lineTo(10, -5.8); ctx.stroke();
-  ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(-6, 1.5, 2.6, 1.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = TTA.rgba(dk, 0.5); ctx.lineWidth = 0.7; ctx.beginPath(); ctx.ellipse(-6, 1.5, 4.4, 2.8, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.restore();
-  rr(-21, -8, 42, 16, 7); ctx.strokeStyle = ol; ctx.lineWidth = 2.2; ctx.stroke();
-  // the cut end: bark rim, rings, pith, a lit edge
-  ctx.fillStyle = dk; ctx.beginPath(); ctx.ellipse(16, 0, 5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = lt; ctx.beginPath(); ctx.ellipse(16, 0, 3.8, 6.1, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = TTA.rgba(dk, 0.55); ctx.lineWidth = 0.7;
-  for (const k of [0.4, 0.75]) { ctx.beginPath(); ctx.ellipse(16.2, 0.3, 3.8 * k, 6.1 * k, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.fillStyle = dk; circle(16.2, 0.3, 0.8); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(16, 0, 3.2, 5.4, 0, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
-  ctx.strokeStyle = ol; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(16, 0, 5, 7.5, 0, 0, Math.PI * 2); ctx.stroke();
-}
-function tthHengeStonePath(hw, hh) {
-  ctx.beginPath();
-  ctx.moveTo(-hw + 9, hh); ctx.lineTo(-hw, hh - 12); ctx.lineTo(-hw + 3, -hh + 13); ctx.quadraticCurveTo(-hw + 5, -hh, -hw + 20, -hh);
-  ctx.lineTo(hw - 36, -hh + 1); ctx.quadraticCurveTo(hw - 6, -hh + 2, hw - 2, -hh + 17); ctx.lineTo(hw, hh - 10); ctx.quadraticCurveTo(hw - 1, hh, hw - 11, hh);
-  ctx.closePath();
-}
-// a great sarsen stone, centre (cx, cy), half-length hw, half-thickness hh; ang 0 lies flat, PI/2 stands up.
-// far: a paler stone of the circle in the background. (rich props pass 2) Painted once per size and pose into a
-// picture on the old outline: light from the upper left whichever way it lies, the long shallow grooves the
-// builders' hammerstones left, pits and grit, two cracks with a lit lip, lichen in three colours (grey-green, white
-// crust, orange spots) and an outline in the stone's own dark shade; a far stone gets a softer version
-function tthHengeDrawStone(cx, cy, ang, hw, hh, far) {
-  const stand = Math.abs(Math.sin(ang)) > 0.7 ? 1 : 0;
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
-  TTA.pic('hgStone|' + hw + '|' + hh + '|' + (far ? 1 : 0) + '|' + stand, 2 * hw + 10, 2 * hh + 10, hw + 5, hh + 5, () => tthHengePaintStone(hw, hh, far, stand), 0, 0);
-  ctx.restore();
-}
-function tthHengePaintStone(hw, hh, far, stand) {
-  const Cc = TTHHENGEC, base = far ? '#b4c0c4' : Cc.stone, sd = (hw * 31 + hh * 7 + (far ? 5 : 0)) | 0;
-  // the light's direction in the stone's own frame: lying, the top is -y and the left -x; standing (turned a
-  // quarter), the top is -x and the left +y
-  const lx = stand ? -1 : -0.55, ly = stand ? 0.55 : -1;
-  ctx.lineJoin = 'round';
-  tthHengeStonePath(hw, hh); ctx.fillStyle = base; ctx.fill();
-  ctx.save(); tthHengeStonePath(hw, hh); ctx.clip();
-  const g = ctx.createLinearGradient(lx * hw * 0.8, ly * hh * (stand ? 1 : 1.2), -lx * hw * 0.8, -ly * hh * (stand ? 1 : 1.2));
-  g.addColorStop(0, far ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.3)'); g.addColorStop(0.45, 'rgba(255,255,255,0.02)'); g.addColorStop(1, far ? 'rgba(60,70,90,0.18)' : 'rgba(40,46,70,0.32)');
-  ctx.fillStyle = g; ctx.fillRect(-hw - 2, -hh - 2, 2 * hw + 4, 2 * hh + 4);
-  // a lit band along the edge that faces up and a shaded band along the one that faces down (as before)
-  const lit = far ? '#cdd6d8' : Cc.stoneLt, dkc = far ? '#9eabb0' : Cc.stoneDk;
-  ctx.globalAlpha = 0.85;
-  if (stand) { ctx.fillStyle = lit; ctx.fillRect(-hw, hh - (far ? 5 : 7), 2 * hw, 8); ctx.fillStyle = dkc; ctx.fillRect(-hw, -hh - 1, 2 * hw, far ? 6 : 8); ctx.fillStyle = lit; ctx.fillRect(-hw - 1, -hh, far ? 5 : 7, 2 * hh); }
-  else { ctx.fillStyle = lit; ctx.fillRect(-hw, -hh, hw * 2, far ? 6 : 9); ctx.fillStyle = dkc; ctx.fillRect(-hw, hh - (far ? 6 : 8), hw * 2, 9); }
-  ctx.globalAlpha = 1;
-  // the hammerstone dressing: long shallow grooves along the stone, each a dark line under a lit one
-  const ng = Math.max(2, Math.round(hh * 2 / 9));
-  for (let k = 0; k < ng; k++) {
-    const gy = -hh + (k + 0.7) * (2 * hh) / (ng + 0.4), x0 = -hw + 8 + TTA.u(sd, k) * hw * 0.5, x1 = hw - 8 - TTA.u(sd, k + 9) * hw * 0.5;
-    ctx.strokeStyle = far ? 'rgba(60,70,90,0.1)' : 'rgba(40,46,70,0.16)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0, gy + 1); ctx.quadraticCurveTo((x0 + x1) / 2, gy + 2.2, x1, gy + 1.2); ctx.stroke();
-    ctx.strokeStyle = far ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, gy - 0.5); ctx.quadraticCurveTo((x0 + x1) / 2, gy + 0.7, x1, gy - 0.3); ctx.stroke();
-  }
-  if (!far) TTA.craters(-hw, -hh, 2 * hw, 2 * hh, sd, { n: Math.max(4, Math.round(hw * hh / 260)), r: 1.4, rr: 3, dk: 'rgba(50,56,80,0.28)', grit: 120 });
-  else { ctx.fillStyle = 'rgba(60,70,90,0.16)'; ctx.beginPath(); for (let k = 0; k < Math.round(hw * hh / 40); k++) ctx.rect(-hw + TTA.u(sd, 200 + k) * 2 * hw, -hh + TTA.u(sd, 300 + k) * 2 * hh, 1.6, 1.6); ctx.fill(); }
-  // lichen: grey-green patches (the old spots), white crust and a few orange spots
-  const blob = (bx, by, r, col) => { ctx.fillStyle = col; ctx.beginPath(); for (let a = 0; a < 8; a++) { const an = a / 8 * Math.PI * 2, q = r * (0.7 + 0.45 * TTA.u(sd + (bx | 0), a)); ctx.lineTo(bx + Math.cos(an) * q, by + Math.sin(an) * q * 0.8); } ctx.closePath(); ctx.fill(); };
-  if (!far) {
-    for (const [bx, by, r] of [[-hw * 0.56, -hh * 0.2, 5.5], [-hw * 0.56 + 8, -hh * 0.05, 3.2], [hw * 0.42, hh * 0.3, 4.2], [hw * 0.74, -hh * 0.35, 2.6]]) { blob(bx, by, r + 1.2, 'rgba(120,140,60,0.35)'); blob(bx, by, r, Cc.lichen); ctx.fillStyle = 'rgba(255,255,200,0.4)'; circle(bx - r * 0.3, by - r * 0.3, r * 0.35); ctx.fill(); }
-    for (let k = 0; k < 4; k++) blob(-hw * 0.7 + TTA.u(sd, 40 + k) * hw * 1.4, -hh * 0.6 + TTA.u(sd, 50 + k) * hh * 1.2, 2 + TTA.u(sd, 60 + k) * 2.5, 'rgba(240,242,232,0.7)');
-    ctx.fillStyle = '#e8a03a'; for (let k = 0; k < 5; k++) { circle(-hw * 0.8 + TTA.u(sd, 70 + k) * hw * 1.6, -hh * 0.7 + TTA.u(sd, 80 + k) * hh * 1.4, 1 + TTA.u(sd, 90 + k) * 0.9); ctx.fill(); }
-    ctx.fillStyle = Cc.stoneDk; circle(-hw * 0.2, hh * 0.25, 2.2); ctx.fill(); circle(hw * 0.12, -hh * 0.4, 1.8); ctx.fill(); circle(-hw * 0.8, hh * 0.35, 1.8); ctx.fill();
-  } else {
-    for (let k = 0; k < 3; k++) blob(-hw * 0.6 + TTA.u(sd, 40 + k) * hw * 1.2, -hh * 0.5 + TTA.u(sd, 50 + k) * hh, 2.5 + TTA.u(sd, 60 + k) * 2.5, 'rgba(170,190,110,0.45)');
-  }
-  ctx.restore();
-  if (!far) {   // the two cracks, each with a lit lower lip
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(hw * 0.2 + 1, -hh + 4); ctx.lineTo(hw * 0.26 + 1, -hh * 0.3 + 1); ctx.lineTo(hw * 0.18 + 1, hh * 0.1 + 1); ctx.moveTo(-hw * 0.35 + 1, hh - 2); ctx.lineTo(-hw * 0.3 + 1, hh * 0.35 + 1); ctx.stroke();
-    ctx.strokeStyle = Cc.stoneDk; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(hw * 0.2, -hh + 3); ctx.lineTo(hw * 0.26, -hh * 0.3); ctx.lineTo(hw * 0.18, hh * 0.1); ctx.moveTo(-hw * 0.35, hh - 3); ctx.lineTo(-hw * 0.3, hh * 0.35); ctx.stroke();
-  }
-  ctx.strokeStyle = far ? '#6f7f88' : mixHex(Cc.stoneDk, '#1c1a36', 0.5); ctx.lineWidth = far ? 2 : 3; tthHengeStonePath(hw, hh); ctx.stroke();
-}
-function tthHengeDrawSheep(s, gy) {
-  const t = s.t + s.k * 1.7, flee = s.s === 'flee', graze = s.s === 'graze';
-  const hop = flee ? Math.abs(Math.sin(t * 15)) * 10 : s.s === 'walk' ? Math.abs(Math.sin(t * 9)) * 2.5 : 0;
-  const sw = graze ? 0 : Math.sin(t * (flee ? 30 : 13)) * (flee ? 6 : 3.5);
-  ctx.save(); ctx.translate(s.x, gy - hop); ctx.scale(s.face, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.fillStyle = 'rgba(28,26,54,0.16)'; ctx.beginPath(); ctx.ellipse(0, hop, 17, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#2b2740'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(-10, -9); ctx.lineTo(-10 - sw, -1); ctx.moveTo(-3, -9); ctx.lineTo(-3 + sw, -1); ctx.moveTo(6, -9); ctx.lineTo(6 - sw, -1); ctx.moveTo(12, -9); ctx.lineTo(12 + sw, -1); ctx.stroke();
-  // the wool: ink blobs first, then the white ones a little smaller, so only the outline shows
-  const blobs = TTHHENGE_WOOL;
-  ctx.fillStyle = C.ink; for (let i = 0; i < blobs.length; i += 3) { circle(blobs[i], blobs[i + 1], blobs[i + 2] + 2.4); ctx.fill(); }
-  ctx.fillStyle = '#fdfaf0'; for (let i = 0; i < blobs.length; i += 3) { circle(blobs[i], blobs[i + 1], blobs[i + 2]); ctx.fill(); }
-  ctx.fillStyle = '#e6dfcf'; circle(-6, -12, 4); ctx.fill(); circle(6, -11, 3.4); ctx.fill();
-  // the head: down in the grass while it grazes
-  const nod = graze ? Math.sin(t * 6) * 1.5 : 0, hx = graze ? 21 : 19, hy = graze ? -9 + nod : -22;
-  ctx.fillStyle = '#2b2740';
-  ctx.beginPath(); ctx.ellipse(hx - 6, hy - 6, 5, 2.6, -0.5, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(hx, hy, 7, 8.5, graze ? 0.9 : 0.2, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fdfaf0'; circle(hx - 4, hy - 8, 4.2); ctx.fill();
-  ctx.fillStyle = '#ffffff'; circle(hx + 2, hy - 2, 2.6); ctx.fill();
-  ctx.fillStyle = '#1c1a36'; circle(hx + (flee ? 2 : 2.8), hy - 2, flee ? 1 : 1.3); ctx.fill();
-  ctx.restore();
-}
-const TTHHENGE_WOOL = [-13, -17, 8, -5, -23, 9, 6, -22, 9, 14, -16, 7.5, 5, -12, 8.5, -7, -12, 8.5];
-// the land between x0 and x1: green turf over white chalk (Salisbury Plain is chalk downland)
-function tthHengeGround(st, x0, x1, patch) {
-  const ph = st.ph, Cc = TTHHENGEC, bot = st.cam.y + H + 14, step = 12;
-  x0 = Math.floor(x0 / step) * step; x1 = Math.ceil(x1 / step) * step;
-  // (a patch over something already painted: each band only as deep as itself, so its ends leave no seam)
-  const band = (dy, col, dy1) => {
-    ctx.beginPath(); ctx.moveTo(x0, patch && dy1 ? tthHengeG(ph, x0) + dy1 : bot);
-    for (let x = x0; x <= x1; x += step) ctx.lineTo(x, tthHengeG(ph, x) + dy);
-    if (patch && dy1) for (let x = x1; x >= x0; x -= step) ctx.lineTo(x, tthHengeG(ph, x) + dy1); else ctx.lineTo(x1, bot);
-    ctx.closePath(); ctx.fillStyle = col; ctx.fill();
-  };
-  band(0, Cc.grass, 20); band(20, Cc.grassDk, 30); band(30, '#efe6c8', 96); band(96, '#e3d7b2', 0);
-  if (!patch) {
-    band(30, 'rgba(120,100,60,0.12)', 38);
-    for (let x = x0; x <= x1; x += 48) { const h = hash(x, 41), gy = tthHengeG(ph, x); ctx.fillStyle = h % 2 ? 'rgba(160,140,100,0.35)' : 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(x + (h % 30), gy + 44 + (h >>> 6) % 44, 3 + h % 4, 2, 0, 0, Math.PI * 2); ctx.fill(); }
-    // (art pass) flint nodules in the chalk (dark, with a white rind and a glint), roots under the turf, a seam of chalk
-    for (let x = x0; x <= x1; x += 72) {
-      const h = hash(x, 43), gy = tthHengeG(ph, x), fx = x + h % 40, fy = gy + 56 + (h >>> 5) % 40, r = 4 + h % 4;
-      ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(fx, fy, r * 1.5 + 1.5, r + 1.5, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#4a4a58'; ctx.beginPath(); ctx.ellipse(fx, fy, r * 1.5, r, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#7a7a8a'; ctx.beginPath(); ctx.ellipse(fx - r * 0.4, fy - r * 0.3, r * 0.6, r * 0.3, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(70,50,30,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 20, gy + 18); ctx.quadraticCurveTo(x + 24, gy + 26, x + 18, gy + 34); ctx.moveTo(x + 22, gy + 24); ctx.lineTo(x + 28, gy + 30); ctx.stroke();
-    }
-  }
-  // blades of grass along the top
-  ctx.strokeStyle = Cc.grassDk; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (let x = x0; x < x1; x += 8) { const y = tthHengeG(ph, x); ctx.moveTo(x, y - 1); ctx.lineTo(x + 1.5 - hash(x, 47) % 3, y - 4 - hash(x, 48) % 5); }
-  ctx.stroke();
-  ctx.beginPath();
-  for (let x = x0; x <= x1; x += step) { const y = tthHengeG(ph, x) + 3; if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-  ctx.strokeStyle = Cc.grassLt; ctx.lineWidth = 4; ctx.stroke();
-  ctx.beginPath();
-  for (let x = x0; x <= x1; x += step) { const y = tthHengeG(ph, x); if (x === x0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.stroke();
-}
-function tthHengeDrawSky(st) {
-  const cam = st.cam, t = G.clock;
-  tthSky('#6fc3ee', '#fff0c4');
-  // the rising sun over the plain, where the circle stands
-  const sx = 780 - cam.x * 0.02, sy = 168 - cam.y * 0.06;
-  ctx.fillStyle = 'rgba(255,246,200,0.28)'; circle(sx, sy, 92 + Math.sin(t * 1.3) * 4); ctx.fill();
-  ctx.fillStyle = 'rgba(255,246,200,0.4)'; circle(sx, sy, 68); ctx.fill();
-  ctx.fillStyle = '#fff6c2'; circle(sx, sy, 48); ctx.fill();
-  for (let k = 0; k < 5; k++) {
-    const x = (((k * 263 + 90 - cam.x * 0.07 - t * 5) % (W + 320)) + W + 320) % (W + 320) - 160, y = 96 + (k * 57) % 100 - cam.y * 0.06, s = 0.8 + (k % 3) * 0.25;
-    // a soft blue-grey belly under each cloud, then the puffs and a bright top
-    ctx.fillStyle = 'rgba(170,196,222,0.45)'; circle(x + 2, y + 6, 20 * s); ctx.fill(); circle(x + 26 * s, y + 11 * s, 16 * s); ctx.fill(); circle(x - 22 * s, y + 12 * s, 14 * s); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.86)';
-    circle(x, y, 20 * s); ctx.fill(); circle(x + 24 * s, y + 5 * s, 16 * s); ctx.fill(); circle(x - 24 * s, y + 6 * s, 14 * s); ctx.fill(); ctx.fillRect(x - 30 * s, y + 4 * s, 62 * s, 14 * s);
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(x - 6 * s, y - 9 * s, 9 * s); ctx.fill();
-  }
-  // the far downs, then the near downs with a burial mound and far-away sheep
-  const hills = (f, y0, a, col) => {
-    const ox = cam.x * f, oy = y0 - cam.y * f;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, oy + Math.sin((x + ox) * 0.0052) * a + Math.sin((x + ox) * 0.0131 + 1.3) * a * 0.45);
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
-    // a sunlit rim along the crest, and round bushes sitting on it
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 24) { const y = oy + Math.sin((x + ox) * 0.0052) * a + Math.sin((x + ox) * 0.0131 + 1.3) * a * 0.45 + 1.5; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.strokeStyle = tint(col, 0.3); ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = shade(col, 0.1);
-    for (let i = Math.floor(ox / 140); i <= Math.floor((ox + W) / 140) + 1; i++) {
-      const h = hash(i, 91 + a), x = i * 140 + (h % 100) - ox, y = oy + Math.sin((x + ox) * 0.0052) * a + Math.sin((x + ox) * 0.0131 + 1.3) * a * 0.45, r = 6 + (h % 6);
-      if (h % 3) continue;
-      circle(x, y + r * 0.5, r); ctx.fill(); circle(x + r, y + r * 0.8, r * 0.7); ctx.fill();
-    }
-  };
-  hills(0.12, 330, 26, '#a9dcc0');
-  // a soft haze between the far and near downs
-  { const hy = 330 - cam.y * 0.2; ctx.fillStyle = 'rgba(255,240,200,0.08)'; ctx.fillRect(0, hy + 12, W, 108); ctx.fillRect(0, hy + 36, W, 84); ctx.fillRect(0, hy + 58, W, 62); } // (solid steps: a gradient fill is slow on a phone)
-  hills(0.3, 372, 20, '#93d28c');
-  const ox = cam.x * 0.3, oy = 372 - cam.y * 0.3;
-  for (let i = Math.floor(ox / 170); i <= Math.floor((ox + W) / 170) + 1; i++) {
-    const h = hash(i, 53), x = i * 170 + (h % 120) - ox, y = oy + Math.sin((x + ox) * 0.0052) * 20 + Math.sin((x + ox) * 0.0131 + 1.3) * 9;
-    if (h % 3 === 0) { ctx.fillStyle = '#86c880'; ctx.beginPath(); ctx.ellipse(x, y + 4, 34, 13, 0, Math.PI, 0); ctx.fill(); }
-    else if (h % 3 === 1) { ctx.fillStyle = '#fdfaf0'; ctx.beginPath(); ctx.ellipse(x, y + 12, 5, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 16, y + 17, 4.4, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#2b2740'; circle(x + 5, y + 11, 1.8); ctx.fill(); circle(x + 20.5, y + 16, 1.6); ctx.fill(); }
-  }
-}
-// two timber poles tied at the top (the builders' shear legs); the lintel ropes run over them
-// the builders' A-frame: (rich props pass 2) two tapering timber legs with bark ridges, knots and a lit edge, lashed
-// with turns of rope where they cross, the cross rope, and a little heap of chalk at each foot; painted once into a
-// picture per height (its outline is the old one: two 11 px strokes)
-function tthHengePole(x, gy, top) {
-  const hgt = Math.round(gy - top);
-  TTA.pic('hgPole|' + hgt, 96, hgt + 40, 48, hgt + 22, () => tthHengePaintPole(hgt), x, gy);
-}
-function tthHengePaintPole(hgt) {
-  const Cc = TTHHENGEC, ol = mixHex(Cc.woodDk, '#1c1a36', 0.5), top = -hgt;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const dx of [-30, 30]) {
-    const x0 = dx, y0 = 2, x1 = -dx * 0.12, y1 = top - 14, L = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0);
-    ctx.save(); ctx.translate(x0, y0); ctx.rotate(a);
-    // (local frame: the leg runs along +x from its foot, 11 px thick at the foot and 9 at the top)
-    const leg = () => { ctx.beginPath(); ctx.moveTo(0, -5.5); ctx.lineTo(L, -4.5); ctx.arc(L, 0, 4.5, -Math.PI / 2, Math.PI / 2); ctx.lineTo(0, 5.5); ctx.arc(0, 0, 5.5, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); };
-    leg(); ctx.fillStyle = ol; ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(L, -3.2); ctx.lineTo(L, 3.2); ctx.lineTo(0, 4); ctx.closePath(); ctx.clip();
-    const lit = dx < 0 ? 1 : -1;
-    ctx.fillStyle = dx < 0 ? Cc.woodDk : Cc.wood; ctx.fillRect(-2, -5, L + 4, 10);
-    ctx.fillStyle = 'rgba(255,236,200,0.35)'; ctx.fillRect(-2, lit > 0 ? 1.6 : -4.2, L + 4, 2.4);
-    ctx.fillStyle = 'rgba(40,20,10,0.25)'; ctx.fillRect(-2, lit > 0 ? -4.2 : 1.8, L + 4, 2.4);
-    ctx.strokeStyle = TTA.rgba(Cc.woodDk, 0.9); ctx.lineWidth = 0.9; ctx.beginPath();
-    for (let k = 0; k < Math.floor(L / 16); k++) { const sx = 6 + k * 16 + (hash(k, dx + 40) % 7), yy = ((hash(dx + 40, k) % 5) - 2) * 0.9; ctx.moveTo(sx, yy); ctx.lineTo(sx + 9 + hash(k, 3) % 6, yy + 0.4); }
-    ctx.stroke();
-    for (const kx of [L * 0.32, L * 0.7]) { ctx.fillStyle = Cc.woodDk; ctx.beginPath(); ctx.ellipse(kx, 0, 2.6, 1.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,236,200,0.4)'; ctx.beginPath(); ctx.ellipse(kx - 0.8, -0.8, 1.2, 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-    // the cut top: end grain
-    ctx.fillStyle = Cc.woodLt; ctx.beginPath(); ctx.ellipse(L + 0.5, 0, 2.2, 3.4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = TTA.rgba(Cc.woodDk, 0.6); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(L + 0.5, 0, 1.2, 2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
-    // a heap of chalk round its foot
-    ctx.fillStyle = Cc.chalk; ctx.strokeStyle = mixHex(Cc.chalk, '#6a5a40', 0.5); ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(dx - 13, 3); ctx.quadraticCurveTo(dx - 6, -6, dx, -5); ctx.quadraticCurveTo(dx + 7, -6, dx + 13, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(dx - 4, -3.2, 4, 1.2, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#9a9a92'; circle(dx + 6, -1, 1.4); ctx.fill();
-  }
-  // the lashing where the legs cross: turns of rope, each with an outline and a lit twist
-  const cy = 2 + (top - 16) * (30 / 33.6);
-  for (let k = -2; k <= 2; k++) {
-    const yy = cy + k * 3.2;
-    ctx.strokeStyle = TTA.rgba(Cc.ropeDk, 1); ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-7, yy - 2); ctx.lineTo(7, yy + 2); ctx.stroke();
-    ctx.strokeStyle = Cc.rope; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-4, yy - 1.6); ctx.lineTo(-1, yy - 0.7); ctx.stroke();
-  }
-  // the cross rope between the legs (as before: ink under rope colour)
-  ctx.strokeStyle = ol; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-6, top + 2); ctx.lineTo(6, top + 2); ctx.stroke();
-  ctx.strokeStyle = Cc.rope; ctx.lineWidth = 5; ctx.stroke();
-  ctx.strokeStyle = TTA.rgba(Cc.ropeDk, 0.8); ctx.lineWidth = 0.8; ctx.beginPath();
-  for (let k = -5; k <= 5; k += 2.5) { ctx.moveTo(k - 1, top - 0.4); ctx.lineTo(k + 1, top + 4.4); }
-  ctx.stroke();
-}
-// one timber of the crib that props the lintel (rich props pass 2): grain, a knot, end grain and an outline in the
-// wood's dark shade, painted once per tone into a picture (the same 40 x 12 box as before)
-function tthHengeCribBeam(x, y, n) {
-  TTA.pic('hgCrib|' + (n % 4), 46, 18, 3, 3, () => {
-    const Cc = TTHHENGEC, col = n % 2 ? Cc.wood : Cc.woodLt;
-    rr(0, 0, 40, 12, 4); ctx.fillStyle = col; ctx.fill();
-    ctx.save(); rr(0, 0, 40, 12, 4); ctx.clip(); TTA.wood(0, 0, 40, 12, 31 + n % 4, col, { nails: true }); ctx.restore();
-    ctx.strokeStyle = TTA.rgba(Cc.woodDk, 0.6); ctx.lineWidth = 0.7;
-    for (const ex of [3, 37]) { ctx.beginPath(); ctx.ellipse(ex, 6, 1.6, 3.6, 0, 0, Math.PI * 2); ctx.stroke(); }
-    rr(0, 0, 40, 12, 4); ctx.strokeStyle = mixHex(Cc.woodDk, '#1c1a36', 0.45); ctx.lineWidth = 2; ctx.stroke();
-  }, x, y);
-}
-function tthHengeDrawBack(st) {
-  const ph = st.ph, K = TTHHENGE, Cc = TTHHENGEC, cam = st.cam, S = ph.stone, t = G.clock, B = ph.brook, F = ph.fin;
-  const vx0 = cam.x - 30, vx1 = cam.x + W + 30, see = (x, m = 80) => x > vx0 - m && x < vx1 + m;
-  tthScreen(st, () => tthHengeDrawSky(st));
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const XH = ph.XH, gyH = tthHengeBase(XH);
-  // the half-built circle: finished trilithons and lone uprights standing further back
-  if (see(XH, 900)) {
-    const far = (x, lint) => { tthHengeDrawStone(x, gyH - 68, Math.PI / 2, 62, 20, true); if (lint) { tthHengeDrawStone(x + lint, gyH - 68, Math.PI / 2, 62, 20, true); tthHengeDrawStone(x + lint / 2, gyH - 142, 0, lint / 2 + 26, 14, true); } };
-    far(XH - 330, 96); far(XH - 150, 0); far(XH + 330, 100); far(XH + 510, 0);
-  }
-  // a way sign at the start
-  if (see(250)) {
-    const gy = tthHengeBase(250);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(250, gy); ctx.lineTo(250, gy - 96); ctx.stroke(); ctx.strokeStyle = Cc.woodDk; ctx.lineWidth = 5; ctx.stroke();
-    ctx.fillStyle = Cc.woodLt; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(214, gy - 124); ctx.lineTo(280, gy - 124); ctx.lineTo(298, gy - 106); ctx.lineTo(280, gy - 88); ctx.lineTo(214, gy - 88); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.save(); ctx.clip(); TTA.wood(214, gy - 124, 84, 36, 251, Cc.woodLt, { nails: true }); ctx.restore();
-    ctx.fillStyle = Cc.stoneDk; ctx.fillRect(228, gy - 114, 7, 19); ctx.fillRect(246, gy - 114, 7, 19); ctx.fillRect(224, gy - 119, 33, 7);
-    ctx.strokeStyle = Cc.woodDk; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(264, gy - 106); ctx.lineTo(284, gy - 106); ctx.moveTo(277, gy - 113); ctx.lineTo(284, gy - 106); ctx.lineTo(277, gy - 99); ctx.stroke();
-  }
-  // the downhill sign on the crest
-  if (see(K.signX)) {
-    const x = K.signX, gy = tthHengeBase(x);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - 118); ctx.stroke(); ctx.strokeStyle = Cc.woodDk; ctx.lineWidth = 5; ctx.stroke();
-    ctx.fillStyle = '#ffe9a8'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(x - 30, gy - 150, 60, 44, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = Cc.grassDk; ctx.beginPath(); ctx.moveTo(x - 22, gy - 138); ctx.lineTo(x + 22, gy - 114); ctx.lineTo(x - 22, gy - 114); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = Cc.stoneDk; ctx.save(); ctx.translate(x - 2, gy - 132); ctx.rotate(0.5); rr(-9, -5, 18, 9, 2); ctx.fill(); ctx.restore();
-    ctx.fillStyle = '#ff5f6d'; ctx.fillRect(x + 12, gy - 144, 5, 13); circle(x + 14.5, gy - 126, 2.8); ctx.fill();
-  }
-  // the builders' poles at the circle
-  if (see(XH + 75, 400)) { tthHengePole(XH - 52, gyH, gyH - 256); tthHengePole(XH + K.fin.gapX + 52, gyH, gyH - 256); }
-  tthHengeGround(st, vx0, vx1);
-  // grass tufts, flowers and chalk pebbles
-  for (let i = Math.floor(vx0 / 36); i <= Math.floor(vx1 / 36); i++) {
-    const h = hash(i, 77), x = i * 36 + ((h >>> 8) % 28), kind = h % 6;
-    if (kind > 3 || (x > B.x0 - 20 && x < B.x1 + 20)) continue;
-    const gy = tthHengeBase(x);
-    if (kind < 2) {
-      ctx.strokeStyle = kind ? Cc.grassLt : Cc.grassDk; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(x - 4, gy + 6); ctx.lineTo(x - 6, gy - 5); ctx.moveTo(x, gy + 6); ctx.lineTo(x, gy - 8); ctx.moveTo(x + 4, gy + 6); ctx.lineTo(x + 7, gy - 4); ctx.stroke();
-    } else if (kind === 2) {
-      ctx.strokeStyle = Cc.grassDk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, gy + 4); ctx.lineTo(x, gy - 8); ctx.stroke();
-      ctx.fillStyle = (h >>> 5) % 3 === 0 ? '#ff7a8a' : (h >>> 5) % 3 === 1 ? '#ffffff' : '#ffd23f'; circle(x, gy - 10, 3.6); ctx.fill();
-      ctx.fillStyle = '#ffb400'; circle(x, gy - 10, 1.4); ctx.fill();
-    } else { ctx.fillStyle = '#d2c59c'; ctx.beginPath(); ctx.ellipse(x, gy + 52 + ((h >>> 12) % 50), 5 + (h >>> 4) % 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
-  }
-  // the stream: water running toward us, the 3 places of the log road
-  if (see(B.x0 + 45, 140)) {
-    const by = tthHengeBase(B.x0), bot = cam.y + H + 14;
-    ctx.fillStyle = Cc.water; ctx.beginPath(); ctx.moveTo(B.x0 - 3, by + 4); ctx.lineTo(B.x1 + 3, by + 4); ctx.lineTo(B.x1 + 30, bot); ctx.lineTo(B.x0 - 30, bot); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = Cc.waterLt; ctx.lineWidth = 3;
-    for (let k = 0; k < 7; k++) { const u = ((t * 0.35 + k / 7) % 1), y = by + 8 + u * (bot - by - 8), x = B.x0 + 12 + ((k * 37) % 66) + (u - 0.5) * ((k % 3) - 1) * 30; ctx.globalAlpha = 0.9 - u * 0.5; ctx.beginPath(); ctx.moveTo(x - 9 - u * 6, y); ctx.lineTo(x + 9 + u * 6, y); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(B.x0 - 3, by + 4); ctx.lineTo(B.x0 - 30, bot); ctx.moveTo(B.x1 + 3, by + 4); ctx.lineTo(B.x1 + 30, bot); ctx.stroke();
-    for (let i = 0; i < 3; i++) {
-      const x = B.at[i].x;
-      if (B.slots[i]) { const d = Math.min(1, B.dropT[i] / 0.3); tthHengeDrawLog(x, by - 6 - (1 - d) * 18 + Math.sin(d * Math.PI) * 3, i * 1.3, false, 13); }
-      else { ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -t * 14; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2.5; circle(x, by - 2, 12); ctx.stroke(); ctx.restore(); }
-    }
-  }
-  // mud puddles
-  for (const m of ph.mud) {
-    if (!see(m.x)) continue;
-    const gy = tthHengeBase(m.x);
-    ctx.fillStyle = Cc.mud; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(m.x, gy + 3, 30, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = Cc.mudLt; ctx.beginPath(); ctx.ellipse(m.x - 9, gy + 1.5, 11, 2.6, 0, 0, Math.PI * 2); ctx.fill();
-    if (m.fed) {
-      const k = Math.min(1, m.t / 0.6);
-      tthHengeDrawLog(m.x, gy - 9 + k * 9, 0.6, false);
-      ctx.fillStyle = Cc.mud; ctx.beginPath(); ctx.ellipse(m.x, gy + 5, 29, 6, 0, 0, Math.PI); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(m.x, gy + 3, 30, 8, 0, 0, Math.PI); ctx.stroke();
-    } else {
-      for (let k = 0; k < 3; k++) { const u = (t * 0.7 + k * 0.37) % 1, bx = m.x - 16 + k * 15; ctx.strokeStyle = Cc.mudLt; ctx.lineWidth = 2; circle(bx, gy + 1 - u * 5, 1.5 + u * 3.5); ctx.globalAlpha = 1 - u; ctx.stroke(); }
-      ctx.globalAlpha = 1;
-    }
-  }
-  // piles of spare logs
-  for (const q of ph.piles) {
-    if (!see(q.x)) continue;
-    const gy = tthHengeBase(q.x), r = 9;
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(q.x - 31, gy + 2); ctx.lineTo(q.x - 27, gy - 26); ctx.moveTo(q.x + 31, gy + 2); ctx.lineTo(q.x + 27, gy - 26); ctx.stroke();
-    ctx.strokeStyle = Cc.woodDk; ctx.lineWidth = 3.5; ctx.stroke();
-    for (let row = 0; row < 3; row++) for (let k = 0; k < 3 - row; k++) tthHengeDrawLog(q.x - (2 - row) * r + k * r * 2, gy - r - row * 15.5, row * 2 + k * 1.1, false);
-  }
-  // rest posts with their flags
-  for (let i = 0; i < 2; i++) {
-    const x = K.posts[i] + S.hw + 16;
-    if (!see(x)) continue;
-    const gy = tthHengeBase(x), up = ph.leg > i;
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x, gy + 2); ctx.lineTo(x, gy - 112); ctx.stroke(); ctx.strokeStyle = Cc.wood; ctx.lineWidth = 6; ctx.stroke();
-    // (rich props pass 2) a lit side, a shaded side and bark ridges on the post
-    ctx.fillStyle = 'rgba(255,240,210,0.4)'; ctx.fillRect(x - 3, gy - 112, 1.4, 113);
-    ctx.fillStyle = 'rgba(40,20,10,0.28)'; ctx.fillRect(x + 1.4, gy - 112, 1.6, 113);
-    ctx.strokeStyle = TTA.rgba(Cc.woodDk, 0.8); ctx.lineWidth = 0.9; ctx.beginPath();
-    for (let k = 0; k < 7; k++) { const yy = gy - 104 + k * 15 + (hash(k, i + 3) % 6); ctx.moveTo(x - 1 + (k % 2), yy); ctx.lineTo(x - 0.5 + (k % 2), yy + 7); }
-    ctx.stroke();
-    ctx.strokeStyle = Cc.rope; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 4, gy - 30); ctx.lineTo(x + 4, gy - 26); ctx.moveTo(x - 4, gy - 22); ctx.lineTo(x + 4, gy - 18); ctx.stroke();
-    const fy = up ? gy - 110 : gy - 70, wv = Math.sin(t * 5 + i) * 4;
-    ctx.fillStyle = up ? C.gold : '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(x + 3, fy); ctx.quadraticCurveTo(x + 22, fy + 2 + wv, x + 42, fy + 13); ctx.quadraticCurveTo(x + 22, fy + 18 - wv, x + 3, fy + 26); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = C.ink; circle(x + 13, fy + 13, 2.6); ctx.fill(); if (i) { circle(x + 21, fy + 13, 2.6); ctx.fill(); }
-    ctx.fillStyle = C.gold; ctx.strokeStyle = C.ink; circle(x, gy - 116, 6); ctx.fill(); ctx.stroke();
-  }
-  // chocks: wooden wedges that flip up behind the stone on the hills
-  for (const c of ph.chocks) {
-    const x = c.x - S.hw - 3;
-    if (!see(x)) continue;
-    const gy = tthHengeBase(x), gold = ph.gold.chock, k = c.up ? Math.min(1, c.t / 0.14) : 0;
-    ctx.save(); ctx.translate(x, gy + 1);
-    if (!c.up) ctx.globalAlpha = 0.45; else ctx.scale(1, 0.4 + 0.6 * k + Math.sin(k * Math.PI) * 0.3);
-    ctx.fillStyle = gold ? C.gold : Cc.woodLt; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26, 0); ctx.lineTo(0, c.up ? -19 : -7); ctx.closePath(); ctx.fill();
-    // (rich props pass 2) grain along the wedge, a lit slope, a shaded back and end grain
-    ctx.save(); ctx.clip();
-    ctx.strokeStyle = TTA.rgba(gold ? C.goldDark : Cc.woodDk, 0.55); ctx.lineWidth = 1; ctx.beginPath();
-    for (const f of [0.25, 0.5, 0.75]) { const hy = (c.up ? -19 : -7) * f; ctx.moveTo(-24 * (1 - f) - 1, hy + 0.5); ctx.quadraticCurveTo(-12 * (1 - f), hy - 0.6, -1, hy + 0.3); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(40,20,10,0.22)'; ctx.fillRect(-4, -20, 4, 21);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-22, -1.6); ctx.lineTo(-2, c.up ? -17 : -6); ctx.stroke();
-    ctx.strokeStyle = mixHex(gold ? '#a8761c' : Cc.woodDk, '#1c1a36', 0.45); ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-26, 0); ctx.lineTo(0, c.up ? -19 : -7); ctx.closePath(); ctx.stroke();
-    ctx.restore();
-  }
-  // the hole for the last stone, with its heap of dug-out chalk
-  if (see(XH, 200)) {
-    ctx.fillStyle = Cc.chalk; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(XH + 32, gyH + 1); ctx.quadraticCurveTo(XH + 52, gyH - 24, XH + 74, gyH + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    if (S.tip < 1) { ctx.fillStyle = '#4a3f38'; ctx.beginPath(); ctx.ellipse(XH, gyH + 4, 36, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    // the upright that already stands (its partner)
-    tthHengeDrawStone(XH + K.fin.gapX, gyH - K.fin.upH / 2, Math.PI / 2, K.fin.upH / 2, 27, false);
-    // the timber crib that props the lintel on its way up
-    if (F.notch > 0) {
-      const top = gyH - F.notch * (K.fin.upH - 4);
-      for (let y = gyH - 9, n = 0; y > top; y -= 13, n++) tthHengeCribBeam(XH + 75 - 22 + (n % 2) * 4, y - 6, n);
-    }
-  }
-}
-function tthHengeDraw(st) {
-  const ph = st.ph, K = TTHHENGE, Cc = TTHHENGEC, S = ph.stone, F = ph.fin, c = st.thief, t = G.clock, cam = st.cam, r = K.log.r;
-  const XH = ph.XH, gyH = tthHengeBase(XH), gyS = tthHengeBase(S.x), ps = G.players;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // the logs: on the ground (under the stone too), falling, in his claw
-  for (const l of ph.logs) {
-    if (l.s === 'ground') {
-      if (l.x < cam.x - 30 || l.x > cam.x + W + 30) continue;
-      const hop = l.pop > 0 ? Math.sin((1 - l.pop / 0.35) * Math.PI) * 9 : 0;
-      tthHengeDrawLog(l.x, tthHengeG(ph, l.x) - r - hop, l.rot, tthHengeGoldLog(ph, l));
-    } else if (l.s === 'fall') tthHengeDrawLog(l.x, l.y, l.rot, tthHengeGoldLog(ph, l));
-    else if (l.s === 'claw') { const q = tthThiefPts(c).claw; tthHengeDrawLog(q.x, q.y + 8, Math.sin(t * 3) * 0.5, tthHengeGoldLog(ph, l)); }
-  }
-  // the great stone: lying on its rollers (it follows the hill, its nose dips with no log in front), then tipping in
-  const a0 = -Math.atan((tthHengeBase(S.x - 70) - tthHengeBase(S.x + 70)) / 140) + S.dip * 0.085, cy0 = gyS - K.stone.lift - K.stone.h / 2 + S.dip * 3;
-  if (S.tip <= 0) tthHengeDrawStone(S.x, cy0, a0, S.hw, K.stone.h / 2, false);
-  else {
-    const u = S.tip;
-    tthHengeDrawStone(S.x + (XH - S.x) * u, cy0 + (gyH - 54 - cy0) * u - Math.sin(u * Math.PI) * 26, a0 + (Math.PI / 2 - a0) * u, S.hw, K.stone.h / 2, false);
-    tthHengeGround(st, XH - 60, XH + 60, true);    // its foot is down in the hole
-    if (u >= 1) { ctx.fillStyle = '#4a3f38'; ctx.beginPath(); ctx.ellipse(XH, gyH + 2.5, 33, 3.5, 0, 0, Math.PI); ctx.fill(); }
-  }
-  // the lasso
-  const Z = ph.lasso;
-  if (Z) {
-    const P = tthThiefPts(c), top = tthHengeTop(S.x), bx = S.x - S.hw + 40;
-    if (!Z.on) {   // the loop spins over his head, then flies to the stone
-      const u = Z.fly, hx = P.head.x + c.face * 16, hy = P.head.y - 30, lx = hx + (bx - hx) * u, ly = hy - 16 + (top - 2 - (hy - 16)) * u - Math.sin(u * Math.PI) * 44, a = t * 13;
-      tthHengeRope(hx, hy + 12, lx, ly, 6, 3);
-      ctx.beginPath(); ctx.ellipse(lx, ly, 30 + Math.sin(a) * 7, 9 + Math.cos(a) * 3, Math.sin(a * 0.5) * 0.25, 0, Math.PI * 2);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 5.5; ctx.stroke(); ctx.strokeStyle = Cc.rope; ctx.lineWidth = 3; ctx.stroke();
-    } else {
-      const fx = S.x + S.hw, jig = Math.sin(t * 40) * (Z.n ? 1.5 : 0.5);
-      tthHengeRope(P.claw.x, P.claw.y, bx, top + 3 + jig, Z.n === 2 ? -3 : 4, 3.5);
-      tthHengeRope(bx, top - 1, bx - 4, gyS - K.stone.lift + 1, 0, 4);
-      tthHengeRope(bx, top + 2, fx - 10, top + 4, 2, 3.5);
-      let held = false;
-      for (const p of ps) {   // (draw hooks: p.x / p.y are screen coords)
-        if (!ph.P[p.id].haul || p.x + cam.x + p.w / 2 <= fx) continue;
-        held = true; tthHengeRope(fx - 10, top + 4, p.x + cam.x + p.w / 2 - 6, p.y + cam.y + p.h * 0.55, 3 + jig, 3.5);
-      }
-      if (!held) { const ex = fx + 74; tthHengeRope(fx - 10, top + 4, ex, tthHengeG(ph, ex) - 4, 30, 3.5); ctx.fillStyle = Cc.rope; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(ex, tthHengeG(ph, ex) - 5, 4.5); ctx.fill(); ctx.stroke(); }
-    }
-  }
-  // sheep
-  for (const s of ph.sheep) if (s.x > cam.x - 60 && s.x < cam.x + W + 60) tthHengeDrawSheep(s, tthHengeG(ph, s.x));
-  // the lintel on its timber crib, the ropes over the poles and the two gold rings
-  if (XH - 300 < cam.x + W && XH + 500 > cam.x) {
-    const lb = gyH - 40 - F.lift * (K.fin.upH - 40), lt = lb - K.fin.linH, live = F.stage === 2;
-    if (F.notch <= 0) for (let y = gyH - 9, n = 0; y > gyH - 40; y -= 13, n++) tthHengeCribBeam(XH + 75 - 22 + (n % 2) * 4, y - 6, n);
-    tthHengeDrawStone(XH + 75, lb - K.fin.linH / 2, F.stage === 3 ? Math.sin(Math.min(1, F.t / 0.3) * Math.PI) * 0.012 : 0, K.fin.linW / 2, K.fin.linH / 2, false);
-    for (let i = 0; i < 2; i++) {
-      const ax = i ? XH + K.fin.gapX + 52 : XH - 52, ay = gyH - 254, rx = ph.rings[i].x, held = ph.P[0].rope === i || ph.P[1].rope === i;
-      if (F.stage < 3) tthHengeRope(ax, ay, i ? XH + 175 : XH - 25, lt + 3, 0, 3);
-      const ry = held ? gyH - 34 + Math.sin(t * 9 + i) * 2.5 : gyH - 64 + Math.sin(t * 2 + i * 2) * 3;
-      tthHengeRope(ax, ay, rx, ry - 9, held ? 0 : (i ? -8 : 8), 3);
-      if (live && !held) { ctx.fillStyle = 'rgba(255,197,61,' + (0.25 + 0.2 * Math.sin(t * 6)) + ')'; circle(rx, ry, 17); ctx.fill(); ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.ellipse(rx, gyH + 5, 22, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 7.5; circle(rx, ry, 9); ctx.stroke(); ctx.strokeStyle = live || F.stage === 3 ? C.gold : Cc.ropeDk; ctx.lineWidth = 4; ctx.stroke();
-    }
-  }
-}
-function tthHengeChevron(x, y, col, s = 1) {
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 7 * s, y - 6 * s); ctx.lineTo(x, y); ctx.lineTo(x + 7 * s, y - 6 * s);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 7 * s; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3.5 * s; ctx.stroke();
-}
-function tthHengeGhost(x, y, col, t) {
-  ctx.save(); ctx.setLineDash([5, 5]); ctx.lineDashOffset = -t * 16;
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 5; circle(x, y, 11); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.restore();
-  tthHengeChevron(x, y - 17 - Math.abs(Math.sin(t * 5)) * 6, col);
-}
-function tthHengeDrawTop(st) {
-  const ph = st.ph, K = TTHHENGE, Cc = TTHHENGEC, S = ph.stone, F = ph.fin, th = ph.th, t = G.clock, cam = st.cam, ps = G.players, B = ph.brook;
-  const big = tthBig(), z = big ? 1.35 : 1, ro = 1 - ph.pusher, PR = ph.P[ro], r = K.log.r;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // carried logs (over the head)
-  for (const p of ps) {
-    const l = ph.P[p.id].log;
-    if (l && p.alive) tthHengeDrawCarry(p.x + cam.x + p.w / 2, p.y + cam.y - 12 - (p.sy - 1) * 12, tthHengeGoldLog(ph, l), p.face || 1, Math.sin(t * 9) * (Math.abs(p.vx) > 30 ? 0.07 : 0.02) - 0.06);
-  }
-  // wading in the stream: the water in front of the feet
-  if (!B.done && (ph.P[0].wet || ph.P[1].wet)) { const by = tthHengeBase(B.x0); ctx.fillStyle = 'rgba(95,184,232,0.62)'; ctx.fillRect(B.x0 - 2, by + 5, B.x1 - B.x0 + 4, B.depth - 3); }
-  if (F.stage === 0 && G.introT <= 0 && !st.cut) {
-    const top = tthHengeTop(S.x), nose = S.x + S.hw, col = PCOL[ro], calmNow = st.celebT > 0;
-    if (PR.log) {
-      // where the carried log will land: a place in the stream, or just ahead of the nose
-      const spot = tthHengeSpot(ph), i = B.slots.indexOf(false);
-      if (!B.done && i >= 0 && (spot > B.x0 - 14 || Math.abs(ps[ro].x + cam.x - B.x0) < 260)) tthHengeGhost(B.at[i].x, tthHengeBase(B.x0) - 2, col, t);
-      else tthHengeGhost(spot, tthHengeG(ph, spot) - r, col, t);
-    } else if (!calmNow) {
-      // free logs the roller can grab
-      for (const l of ph.logs) if (tthHengeFree(ph, l) && l.lock <= 0 && l.x > cam.x && l.x < cam.x + W && (l.x < S.x || S.block === 'log')) tthHengeChevron(l.x, tthHengeG(ph, l.x) - r * 2 - 8 - Math.abs(Math.sin(t * 5 + l.x)) * 6, col);
-      for (const q of ph.piles) if (q.x > cam.x && q.x < cam.x + W && (q.bridge ? !B.done : tthHengeLive(ph) < tthHengeMaxLogs(ph))) tthHengeChevron(q.x, tthHengeBase(q.x) - 58 - Math.abs(Math.sin(t * 5)) * 6, col, 1.2);
-      if (S.block === 'log') { const spot = tthHengeSpot(ph); tthHengeGhost(spot, tthHengeG(ph, spot) - r, '#ffffff', t); }
-    }
-    // the nose: no log in front (or the last one nearly spent)
-    let ahead = false;
-    for (const l of ph.logs) if (l.s === 'ground' && l.x > S.x + S.hw + K.log.hi && l.x < S.x + S.hw + K.log.hi + 70) ahead = true;
-    const spent = S.block === 'log' || (S.sup && S.sup.s !== 'bridge' && S.left < 56 && !ahead && S.block === '');
-    if (spent && (S.block === 'log' || Math.sin(t * 16) > -0.3)) bigText('!', nose + 4, top - 18 - Math.abs(Math.sin(t * 10)) * 5, 30 * z, S.block === 'log' ? '#ff5f6d' : C.gold, 1);
-    // the runaway
-    if (S.run && S.grade === -1 && S.v > 60) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { const y = top + 12 + k * 18, x = S.x - S.hw - 10 - ((t * 240 + k * 23) % 40); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 26, y + 3); ctx.stroke(); } }
-  }
-  // the claw's target, and the log it dangles
-  if (th.mode === 'pinch' && th.log && (th.sub === 'aim' || th.sub === 'reach')) {
-    const L = th.log, y = tthHengeG(ph, L.x) - r, q = tthThiefPts(st.thief).claw, k = 1 + Math.sin(t * 14) * 0.12;
-    ctx.save(); ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 3; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(q.x, q.y + 6); ctx.lineTo(L.x, y - 12); ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 7; circle(L.x, y, 19 * k); ctx.stroke(); ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 4; ctx.stroke();
-  } else if (th.mode === 'hold' && th.log) {
-    const q = tthThiefPts(st.thief).claw;
-    ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 18; ctx.strokeStyle = C.gold; ctx.lineWidth = 3.5; circle(q.x, q.y + 8, 22 + Math.sin(t * 8) * 2); ctx.stroke(); ctx.restore();
-  }
-  // the tug of war
-  const Z = ph.lasso;
-  if (Z && Z.on) {
-    const w = 160 * z, h = 14 * z, x = clamp(S.x, cam.x + w / 2 + 40, cam.x + W - w / 2 - 40), y = tthHengeTop(S.x) - 46 - h;
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x - w / 2 - 5, y - 5, w + 10, h + 10, (h + 10) / 2); ctx.fill();
-    ctx.fillStyle = Z.n === 2 ? C.gold : '#ff9a5a'; rr(x - w / 2, y, Math.max(h, w * clamp(Z.m, 0, 1)), h, h / 2); ctx.fill();
-    for (const p of ps) { ctx.globalAlpha = ph.P[p.id].haul ? 1 : 0.35; ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(x + (p.id ? 1 : -1) * (w / 2 + 18 * z), y + h / 2, 8 * z); ctx.fill(); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    bigText(Z.n === 2 ? 'HEAVE!' : 'Both haul!', x, y - 17 * z, 19 * z, Z.n === 2 ? C.gold : '#ffffff', Z.n === 2 ? 1 + Math.sin(t * 14) * 0.05 : 1);
-  }
-  // the lintel meter (down in the chalk, under the trilithon)
-  if (F.stage === 2) {
-    const gy = tthHengeBase(ph.XH), w = 230 * z, h = 15 * z, x = ph.XH + 75, y = gy + 44;
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x - w / 2 - 5, y - 5, w + 10, h + 10, (h + 10) / 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'; for (let k = 1; k < 3; k++) ctx.fillRect(x - w / 2 + w * k / 3 - 1, y, 2, h);
-    ctx.fillStyle = F.both ? C.gold : '#ff9a5a'; rr(x - w / 2, y, Math.max(h, w * F.lift), h, h / 2); ctx.fill();
-    for (const p of ps) { ctx.globalAlpha = ph.P[p.id].rope >= 0 ? 1 : 0.35; ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; circle(x + (p.id ? 1 : -1) * (w / 2 + 18 * z), y + h / 2, 8 * z); ctx.fill(); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    bigText(F.both ? 'Heave! ' + Math.round(F.lift * 100) + '%' : 'Both hold a gold ring!', x, y - 17 * z, 18 * z, F.both ? C.gold : '#ffffff', 1);   // above the meter: the route bar of the HUD sits just under it
-  }
-  // the gold arrow of the stuck help
-  if (ph.arrow) {
-    const a = ph.arrow, y = a.y - Math.abs(Math.sin(t * 5)) * 10, s = z;
-    ctx.fillStyle = C.gold; ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(a.x, y); ctx.lineTo(a.x - 15 * s, y - 17 * s); ctx.lineTo(a.x - 6 * s, y - 17 * s); ctx.lineTo(a.x - 6 * s, y - 36 * s); ctx.lineTo(a.x + 6 * s, y - 36 * s); ctx.lineTo(a.x + 6 * s, y - 17 * s); ctx.lineTo(a.x + 15 * s, y - 17 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-}
-// the way so far: a little track at the bottom (start, the 2 rest posts, the circle)
-function tthHengeHud(st) {
-  const ph = st.ph, K = TTHHENGE, S = ph.stone, big = tthBig(), z = big ? 1.3 : 1;
-  if (G.introT > 0) return;
-  const w = 280 * z, x0 = W / 2 - w / 2 - 8, h = 9 * z, y = H - 15 * z, u = x => clamp((x - K.start) / (K.endX - K.start), 0, 1);
-  ctx.save(); if (tthUnder(x0 - 22, y - 22 * z, x0 + w + 40, y + 12 * z)) ctx.globalAlpha = 0.4;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.fillStyle = 'rgba(30,20,66,0.82)'; rr(x0 - 16, y - h / 2 - 6, w + 52 * z, h + 12, (h + 12) / 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(x0, y - h / 2, w, h, h / 2); ctx.fill();
-  ctx.fillStyle = C.gold; rr(x0, y - h / 2, Math.max(h, w * u(S.x)), h, h / 2); ctx.fill();
-  for (let i = 0; i < 2; i++) {
-    const px = x0 + w * u(K.posts[i]), up = ph.leg > i;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y + h / 2); ctx.lineTo(px, y - 15 * z); ctx.stroke();
-    ctx.fillStyle = up ? C.gold : '#ffffff'; ctx.beginPath(); ctx.moveTo(px + 1, y - 15 * z); ctx.lineTo(px + 10 * z, y - 11 * z); ctx.lineTo(px + 1, y - 7 * z); ctx.closePath(); ctx.fill();
-  }
-  // the circle at the end: a tiny trilithon
-  const tx = x0 + w + 12 * z, col = st.ph.fin.stage === 3 ? C.gold : '#c3cad0';
-  ctx.fillStyle = col; ctx.fillRect(tx, y - 7 * z, 5 * z, 13 * z); ctx.fillRect(tx + 11 * z, y - 7 * z, 5 * z, 13 * z); ctx.fillRect(tx - 2 * z, y - 11 * z, 20 * z, 5 * z);
-  // the stone
-  const sx = x0 + w * u(S.x);
-  ctx.fillStyle = TTHHENGEC.stoneLt; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(sx - 10 * z, y - 6 * z, 20 * z, 12 * z, 3.5 * z); ctx.fill(); ctx.stroke();
-  ctx.restore();
-}
+/* the pictures of this era are in art-henge.js */
 
 /* ---------- sounds ---------- */
 Sfx.extra.tthHengeRoll = function () { this.tone(74, 0.1, 'triangle', 0.04, 52); };
@@ -1564,7 +956,8 @@ tthRoom('henge', {
       howTo: ['Grab a log behind the stone, hop over it and drop the log in front.'] },
   },
   act: { label: 'grab', labels: ['grab', 'shoo'] },
-  tip: 'One pushes the giant stone. The other carries each log from the back to the front. Swap at every post!',
+  tip: 'One pushes the giant stone. The other carries each log from the back to the front.',
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move · push <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move · push <kbd>↑</kbd> jump', padJump: 'jump', padDown: 'left / right: walk, push, haul' },
-  map: TTH_EMPTY_MAP,
+  map: TTH_EMPTY_MAP, noTiles: true,
+  cam: { zoom: 1.24, min: 1, look: 30, pad: [120, 60], leash: false, y: 0.7 },
 });

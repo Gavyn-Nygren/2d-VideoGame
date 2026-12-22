@@ -37,8 +37,23 @@
   </main>
 </div>
 
+<!-- what shows while the game loads (css/style.css .boot; js/main.js takes it away with the first picture) -->
+<div class="boot" id="boot" aria-hidden="true">
+  <div class="boot-name"><span>Pip</span> &amp; <span>Bo</span></div>
+  <div class="boot-duo">
+    <svg viewBox="0 0 60 76" width="60" height="76"><path d="M30 19Q29 10 31 6M31 9Q18 11 14 2Q27 -2 31 9ZM31 9Q43 12 49 4Q37 -1 31 9Z" fill="#6cc04a" stroke="#1c1a36" stroke-width="2.6" stroke-linejoin="round"/><path d="M13 21Q30 13 47 21Q53 42 48 64Q30 71 12 64Q7 42 13 21Z" fill="#ff6b4a" stroke="#1c1a36" stroke-width="3"/><path d="M16 26Q26 19 38 21" fill="none" stroke="#ffb59f" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#1c1a36" stroke-width="2.4"><circle cx="23" cy="37" r="8"/><circle cx="40" cy="37" r="8"/></g><g fill="#1c1a36"><circle cx="25" cy="38" r="3.8"/><circle cx="42" cy="38" r="3.8"/><path d="M25 51Q32 58 39 51Z"/><path d="M15 66h12v6H15zM34 66h12v6H34z"/></g></svg>
+    <svg viewBox="0 0 60 76" width="60" height="76"><g fill="#4a86ff" stroke="#1c1a36" stroke-width="3"><circle cx="15" cy="17" r="8"/><circle cx="45" cy="17" r="8"/><path d="M12 19Q30 13 48 19Q53 42 48 64Q30 71 12 64Q7 42 12 19Z"/></g><path d="M16 25Q26 18 38 20" fill="none" stroke="#a9c6ff" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#1c1a36" stroke-width="2.4"><circle cx="21" cy="37" r="8"/><circle cx="38" cy="37" r="8"/></g><g fill="#1c1a36"><circle cx="19" cy="38" r="3.8"/><circle cx="36" cy="38" r="3.8"/><path d="M22 51Q29 58 36 51Z"/><path d="M15 66h12v6H15zM34 66h12v6H34z"/></g></svg>
+  </div>
+  <div class="boot-bar"><i id="bootBar"></i></div>
+</div>
+<script>
+'use strict';
+// how far the loading is: the scripts the page has reached so far, out of all of them (about 700)
+(() => { const bar = document.getElementById('bootBar'), go = () => { if (!document.getElementById('boot') || !bar) return; bar.style.width = Math.min(97, 4 + document.scripts.length / 7) + '%'; setTimeout(go, 60); }; go(); })();
+</script>
 <script src="js/core.js"></script>
 <script src="js/outfits.js"></script>
+<script src="js/outfits-costumes.js"></script>
 <script src="js/outfits-worlds.js"></script>
 <script src="js/levels/level-list.js"></script>
 <script src="js/saving.js"></script>
@@ -46,42 +61,99 @@
 <script src="js/music.js"></script>
 <script src="js/music-tracks.js"></script>
 <script src="js/player.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/crag.js"></script>
+<script src="js/boxes.js"></script>
+<script src="js/lens.js"></script>
+<script src="js/slope.js"></script>
 <script src="js/levels/block-building.js"></script>
 <script src="js/levels/golf.js"></script>
-<script src="js/levels/robo-pong.js"></script>
 <script src="js/versus.js"></script>
+<script src="js/levels/world1/hold-the-door.js"></script>
+<script src="js/levels/world1/boost-me-up.js"></script>
+<script src="js/levels/world1/two-colors.js"></script>
+<script src="js/levels/world1/rope-chain-bungee-art.js"></script>
+<script src="js/levels/world1/rope-chain-bungee.js"></script>
+<script src="js/levels/world2/brick-by-brick.js"></script>
+<script src="js/levels/world2/sky-tower-art.js"></script>
+<script src="js/levels/world2/sky-tower.js"></script>
+<script src="js/levels/world2/robo-pong-art.js"></script>
+<script src="js/levels/world2/robo-pong.js"></script>
+<script src="js/levels/world2/crown-keep-art.js"></script>
+<script src="js/levels/world2/crown-keep.js"></script>
 <script src="js/levels/world4/king-of-the-hill.js"></script>
+<script src="js/levels/world4/king-of-the-hill-arenas.js"></script>
 <script src="js/levels/world4/snowball-fight.js"></script>
+<script src="js/levels/world4/snowball-fight-fields.js"></script>
 <script src="js/levels/world4/hot-potato-volleyball.js"></script>
 <script src="js/levels/world4/paint-the-floor.js"></script>
+<script src="js/levels/world3/links.js"></script>
+<script src="js/levels/world3/links-view.js"></script>
+<script src="js/levels/world3/tee-for-two.js"></script>
+<script src="js/levels/world3/tee-for-two-view.js"></script>
+<script src="js/levels/world3/bounce-house.js"></script>
+<script src="js/levels/world3/bounce-house-view.js"></script>
+<script src="js/levels/world3/windmill-way.js"></script>
+<script src="js/levels/world3/windmill-way-view.js"></script>
+<script src="js/levels/world3/portal-park.js"></script>
+<script src="js/levels/world3/portal-park-worlds.js"></script>
+<script src="js/levels/world3/portal-park-view.js"></script>
 <script src="js/levels/world5/two-seat-car.js"></script>
+<script src="js/levels/world5/two-seat-car-cast.js"></script>
+<script src="js/levels/world5/two-seat-car-ground.js"></script>
+<script src="js/levels/world5/two-seat-car-props.js"></script>
+<script src="js/levels/world5/two-seat-car-view.js"></script>
 <script src="js/levels/world5/pizza-delivery.js"></script>
+<script src="js/levels/world5/pizza-delivery-map.js"></script>
 <script src="js/levels/world5/ice-slide.js"></script>
+<script src="js/levels/world5/ice-slide-map.js"></script>
 <script src="js/levels/world5/rising-lava.js"></script>
+<script src="js/levels/world5/rising-lava-ride.js"></script>
 <script src="js/levels/world5/rising-lava-map.js"></script>
+<script src="js/levels/world6/paint-kit.js"></script>
 <script src="js/levels/world6/monster-feeding.js"></script>
+<script src="js/levels/world6/monster-cast.js"></script>
+<script src="js/levels/world6/monster-art.js"></script>
 <script src="js/levels/world6/tug-of-war.js"></script>
 <script src="js/levels/world6/train-tracks.js"></script>
 <script src="js/levels/world6/sumo-bounce.js"></script>
+<script src="js/levels/world7/siege-stone.js"></script>
 <script src="js/levels/world7/cannon-crew.js"></script>
+<script src="js/levels/world7/siege-art.js"></script>
+<script src="js/levels/world7/siege-tortoise.js"></script>
 <script src="js/levels/world7/seesaw-climb.js"></script>
+<script src="js/levels/world7/vault-light.js"></script>
 <script src="js/levels/world7/laser-vault.js"></script>
+<script src="js/levels/world7/vault-art.js"></script>
+<script src="js/levels/world7/vault-cast.js"></script>
+<script src="js/levels/world7/vault-fx.js"></script>
 <script src="js/levels/world7/bumper-cars.js"></script>
+<script src="js/levels/world7/bumper-places.js"></script>
+<script src="js/levels/world7/bumper-cars-art.js"></script>
 <script src="js/levels/world8/plinko-drop.js"></script>
+<script src="js/levels/world8/plinko-tower-art.js"></script>
 <script src="js/levels/world8/roulette-wheel.js"></script>
+<script src="js/levels/world8/roulette-places.js"></script>
 <script src="js/levels/world8/slot-machine-run.js"></script>
+<script src="js/levels/world8/slot-machine-art.js"></script>
 <script src="js/levels/world8/coin-pusher.js"></script>
+<script src="js/levels/world8/coin-places.js"></script>
+<script src="js/levels/world11/games-kit.js"></script>
 <script src="js/levels/world9/pompeii-escape.js"></script>
 <script src="js/levels/world9/san-francisco-quake.js"></script>
 <script src="js/levels/world9/ice-age-glacier.js"></script>
 <script src="js/levels/world9/krakatoa-ash-run.js"></script>
+<script src="js/levels/world10/rich-props.js"></script>
 <script src="js/levels/world10/grand-collector.js"></script>
+<script src="js/levels/world10/collector-bot.js"></script>
+<script src="js/levels/world10/grand-collector-art.js"></script>
 <!-- World 11 Summer levels -->
 <script src="js/levels/world11/synchro-diving.js"></script>
 <script src="js/levels/world11/tandem-velodrome.js"></script>
 <script src="js/levels/world11/hurdle-dash.js"></script>
 <script src="js/levels/world11/javelin-throw.js"></script>
 <!-- World 12 Winter levels -->
+<script src="js/levels/world12/winter-kit.js"></script>
 <script src="js/levels/world12/curling.js"></script>
 <script src="js/levels/world12/bobsled.js"></script>
 <script src="js/levels/world12/ski-jump.js"></script>
@@ -112,6 +184,7 @@
 <script src="js/levels/world17/waterfall-climb.js"></script>
 <script src="js/levels/world17/vine-swing.js"></script>
 
+<script src="js/levels/world18/prop-kit.js"></script>
 <script src="js/levels/world18/runaway-ship.js"></script>
 <script src="js/levels/world18/grapple-and-zip.js"></script>
 <script src="js/levels/world18/tide-pool-dig.js"></script>
@@ -121,32 +194,68 @@
 <script src="js/levels/world19/handcar-hustle.js"></script>
 <script src="js/levels/world19/gold-mine-cart.js"></script>
 <script src="js/levels/world19/quick-draw-showdown.js"></script>
-<!-- World 20 Dragon Peak: 20-1 Volcano Dragon (the core first, then its four phases) -->
+<script src="js/levels/world21/sky-kit.js"></script>
+<script src="js/levels/world19/west-kit.js"></script>
+<script src="js/levels/world19/quick-draw-places.js"></script>
+<script src="js/levels/world19/train-heist-cars.js"></script>
+<script src="js/levels/world19/gold-mine-art.js"></script>
+<script src="js/levels/world19/gold-mine-draw.js"></script>
+<!-- World 20 Dragon Peak: 20-1 Volcano Dragon (after the sky kit, which paints its backdrops) -->
+<script src="js/levels/world20/vd-course.js"></script>
+<script src="js/levels/world20/cinder.js"></script>
 <script src="js/levels/world20/volcano-dragon.js"></script>
-<script src="js/levels/world20/vd-climb.js"></script>
-<script src="js/levels/world20/vd-levers.js"></script>
-<script src="js/levels/world20/vd-golf.js"></script>
-<script src="js/levels/world20/vd-surf.js"></script>
-
+<script src="js/levels/world20/vd-parts.js"></script>
+<script src="js/levels/world20/vd-kit.js"></script>
+<script src="js/levels/world20/vd-props.js"></script>
+<script src="js/levels/world20/vd-draw.js"></script>
 <script src="js/levels/world21/hot-air-balloon-climb.js"></script>
 <script src="js/levels/world21/kite-tandem.js"></script>
 <script src="js/levels/world21/cloud-bridge-builder.js"></script>
 <script src="js/levels/world21/paper-plane-race.js"></script>
 
+<script src="js/levels/world22/rich-kit.js"></script>
+<script src="js/levels/world22/sea-kit.js"></script>
+<script src="js/levels/world22/submarine-art.js"></script>
 <script src="js/levels/world22/submarine-duo.js"></script>
+<script src="js/levels/world22/diver-art.js"></script>
 <script src="js/levels/world22/treasure-diver-rope.js"></script>
 <script src="js/levels/world22/shipwreck-lights.js"></script>
+<script src="js/levels/world22/wreck-art.js"></script>
+<script src="js/levels/world22/wreck-draw.js"></script>
+<script src="js/levels/world22/dolphin-art.js"></script>
 <script src="js/levels/world22/dolphin-race.js"></script>
+<script src="js/levels/world22/dolphin-draw.js"></script>
+<script src="js/levels/world23/farm-kit.js"></script>
 <script src="js/levels/world23/tractor-trailer.js"></script>
+<script src="js/levels/world23/ride-kit.js"></script>
+<script src="js/levels/world23/ride-art.js"></script>
 <script src="js/levels/world23/runaway-pigs.js"></script>
+<script src="js/levels/world23/pigs-art.js"></script>
 <script src="js/levels/world23/hot-dog-stand-rush.js"></script>
+<script src="js/levels/world23/hotdog-art.js"></script>
 <script src="js/levels/world23/pie-eating-contest.js"></script>
+<script src="js/levels/world23/pie-art.js"></script>
+<script src="js/levels/world24/toy-kit.js"></script>
 <script src="js/levels/world24/wind-up-train-ride.js"></script>
+<script src="js/levels/world24/rail-art.js"></script>
+<script src="js/levels/world24/rail-draw.js"></script>
 <script src="js/levels/world24/jack-in-the-box-launch.js"></script>
+<script src="js/levels/world24/jack-art.js"></script>
 <script src="js/levels/world24/slinky-stairs.js"></script>
+<script src="js/levels/world24/slinky-art.js"></script>
 <script src="js/levels/world24/pillow-fort-battle.js"></script>
+<script src="js/levels/world24/fort-draw.js"></script>
 <script src="js/levels/world24/world.js"></script>
+<script src="js/levels/world25/zf-data.js"></script>
+<script src="js/levels/world25/zf-grid.js"></script>
+<script src="js/levels/world25/zf-zombies.js"></script>
 <script src="js/levels/world25/defend-the-heart.js"></script>
+<script src="js/levels/world25/zf-scene.js"></script>
+<script src="js/levels/world25/zf-tiles.js"></script>
+<script src="js/levels/world25/zf-cast.js"></script>
+<script src="js/levels/world25/zf-gear.js"></script>
+<script src="js/levels/world25/zf-draw.js"></script>
+<script src="js/levels/world25/zf-sound.js"></script>
 <script src="js/levels/world26/circus-kit.js"></script>
 <script src="js/levels/world26/trapeze-catch.js"></script>
 <script src="js/levels/world26/clown-car-getaway.js"></script>
@@ -194,26 +303,45 @@
 <!-- World 32 Superhero City (after World 31; its kit borrows the World 31 helpers) -->
 <script src="js/levels/world32/comic-kit.js"></script>
 <script src="js/levels/world32/hero-kit.js"></script>
+<script src="js/levels/world32/comic-book.js"></script>
+<script src="js/levels/world32/subway-art.js"></script>
 <script src="js/levels/world32/runaway-subway.js"></script>
+<script src="js/levels/world32/bridge-art.js"></script>
 <script src="js/levels/world32/bridge-collapse.js"></script>
+<script src="js/levels/world32/rooftop-art.js"></script>
 <script src="js/levels/world32/rooftop-chase.js"></script>
+<script src="js/levels/world32/punch-art.js"></script>
 <script src="js/levels/world32/power-punch-showdown.js"></script>
 <script src="js/levels/world32/world.js"></script>
 <!-- World 33 Storm Chasers (after World 32; its kit borrows the World 31 helpers) -->
 <script src="js/levels/world33/storm-kit.js"></script>
-<script src="js/levels/world33/tornado-alley-run.js"></script>
+<script src="js/levels/world33/funnel.js"></script>
+<script src="js/levels/world33/flood-art.js"></script>
 <script src="js/levels/world33/flash-flood-climb.js"></script>
+<script src="js/levels/world33/blizzard-art.js"></script>
 <script src="js/levels/world33/blizzard-whiteout.js"></script>
+<script src="js/levels/world33/twister-art.js"></script>
+<script src="js/levels/world33/twister-places.js"></script>
 <script src="js/levels/world33/twister-tag.js"></script>
+<script src="js/levels/world33/alley-art.js"></script>
+<script src="js/levels/world33/alley-places.js"></script>
+<script src="js/levels/world33/tornado-alley-run.js"></script>
+<script src="js/levels/world33/storm-songs.js"></script>
 <script src="js/levels/world33/world.js"></script>
 <script src="js/cpu/cpu-core.js"></script>
 <script src="js/cpu/cpu-nav.js"></script>
 <!-- World 34 Viking Voyage (its own spot after the computer-partner core, so it never collides with World 33's lines; its kit borrows the World 31 helpers) -->
 <script src="js/levels/world34/viking-kit.js"></script>
+<script src="js/levels/world34/sea-art.js"></script>
+<script src="js/levels/world34/sea-places.js"></script>
 <script src="js/levels/world34/sea-serpent-chase.js"></script>
+<script src="js/levels/world34/fortress-art.js"></script>
 <script src="js/levels/world34/ice-fortress-raid.js"></script>
+<script src="js/levels/world34/hall-art.js"></script>
 <script src="js/levels/world34/mead-hall-feast-brawl.js"></script>
+<script src="js/levels/world34/race-art.js"></script>
 <script src="js/levels/world34/longship-race.js"></script>
+<script src="js/levels/world34/viking-songs.js"></script>
 <script src="js/levels/world34/world.js"></script>
 <!-- World 35 Wizard Academy (world index 34): keep these after World 34's scripts -->
 <script src="js/levels/world35/wiz-school.js"></script>
@@ -231,10 +359,16 @@
 <script src="js/levels/world35/wiz-duel.js"></script>
 <!-- World 36 Movie Studio (world index 35): its own block after World 35's level files; its kit borrows the World 31 helpers -->
 <script src="js/levels/world36/studio-kit.js"></script>
+<script src="js/levels/world36/film-art.js"></script>
+<script src="js/levels/world36/film-places.js"></script>
+<script src="js/levels/world36/fall-art.js"></script>
+<script src="js/levels/world36/chase-art.js"></script>
+<script src="js/levels/world36/tram-art.js"></script>
 <script src="js/levels/world36/car-chase-take-one.js"></script>
 <script src="js/levels/world36/backlot-tram-runaway.js"></script>
 <script src="js/levels/world36/stunt-double-fall.js"></script>
 <script src="js/levels/world36/stunt-show-showdown.js"></script>
+<script src="js/levels/world36/movie-songs.js"></script>
 <script src="js/levels/world36/world.js"></script>
 <script src="js/cpu/levels/world36/car-chase-take-one.js"></script>
 <script src="js/cpu/levels/world36/backlot-tram-runaway.js"></script>
@@ -259,6 +393,8 @@
 <script src="js/levels/world40/sketch-kit.js"></script>
 <script src="js/levels/world40/iron-art.js"></script>
 <script src="js/levels/world40/iron-art-desert.js"></script>
+<script src="js/levels/world40/iron-art-caravan.js"></script>
+<script src="js/levels/world40/iron-light.js"></script>
 <script src="js/levels/world40/iron-art-boiler.js"></script>
 <script src="js/levels/world40/iron-outfits.js"></script>
 <script src="js/levels/world40/iron-hud.js"></script>
@@ -295,11 +431,17 @@
 <script src="js/levels/world41/world.js"></script>
 <script src="js/levels/world41/popup-music.js"></script>
 <script src="js/cpu/levels/world41/carry-it-together.js"></script>
-<script src="js/cpu/levels/world1.js"></script>
+<script src="js/cpu/levels/world1/hold-the-door.js"></script>
+<script src="js/cpu/levels/world1/boost-me-up.js"></script>
+<script src="js/cpu/levels/world1/two-colors.js"></script>
+<script src="js/cpu/levels/world1/rope-chain-bungee.js"></script>
 <script src="js/cpu/levels/block-building.js"></script>
-<script src="js/cpu/levels/robo-pong.js"></script>
-<script src="js/cpu/levels/crown-keep.js"></script>
+<script src="js/cpu/levels/world2/brick-by-brick.js"></script>
+<script src="js/cpu/levels/world2/sky-tower.js"></script>
+<script src="js/cpu/levels/world2/robo-pong.js"></script>
+<script src="js/cpu/levels/world2/crown-keep.js"></script>
 <script src="js/cpu/levels/golf.js"></script>
+<script src="js/cpu/levels/world3/links.js"></script>
 <!-- World 37 Medieval Tournament (index 36): its own block, so it never touches another world's lines -->
 <script src="js/levels/world37/tourney-outfits.js"></script>
 <script src="js/levels/world37/tourney-kit.js"></script>
@@ -396,10 +538,6 @@
 <script src="js/cpu/levels/world19/quick-draw-showdown.js"></script>
 
 <script src="js/cpu/levels/world20/volcano-dragon.js"></script>
-<script src="js/cpu/levels/world20/vd-climb.js"></script>
-<script src="js/cpu/levels/world20/vd-levers.js"></script>
-<script src="js/cpu/levels/world20/vd-golf.js"></script>
-<script src="js/cpu/levels/world20/vd-surf.js"></script>
 
 <script src="js/cpu/levels/world21/hot-air-balloon-climb.js"></script>
 <script src="js/cpu/levels/world21/kite-tandem.js"></script>
@@ -487,6 +625,7 @@
 <script src="js/levels/world41/popdragon-stretches.js"></script>
 <script src="js/levels/world41/popdragon-dragon.js"></script>
 <script src="js/levels/world41/popdragon-mood.js"></script>
+<script src="js/levels/world41/popdragon-mural.js"></script>
 <script src="js/levels/world41/popdragon-shelf.js"></script>
 <script src="js/levels/world41/popdragon-bedroom.js"></script>
 <script src="js/levels/world41/popdragon-window.js"></script>
@@ -507,6 +646,127 @@
 <script src="js/medals.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/render.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/brush.js"></script>
+<script src="js/backdrop.js"></script>
+<!-- scenery that worlds paint for themselves (needs backdrop.js) -->
+<script src="js/levels/world29/ninja-art.js"></script>
+<script src="js/levels/world29/street-view.js"></script>
+<script src="js/levels/world29/rickshaw-art.js"></script>
+<script src="js/levels/world29/roof-art.js"></script>
+<script src="js/levels/world30/time-art.js"></script>
+<script src="js/levels/world30/art-dino.js"></script>
+<script src="js/levels/world30/art-henge.js"></script>
+<script src="js/levels/world30/art-troy.js"></script>
+<script src="js/levels/world30/art-olympics.js"></script>
+<script src="js/levels/world30/art-vikings.js"></script>
+<script src="js/levels/world30/art-davinci.js"></script>
+<script src="js/levels/world30/art-wright.js"></script>
+<script src="js/levels/world30/art-moon.js"></script>
+<script src="js/levels/world30/art-finale.js"></script>
+<script src="js/levels/world30/art-race.js"></script>
+<script src="js/levels/world31/garden-art.js"></script>
+<script src="js/levels/world31/ant-art.js"></script>
+<script src="js/levels/world31/bird-art.js"></script>
+<script src="js/levels/world31/mow-art.js"></script>
+<script src="js/levels/world22/sea-scenes.js"></script>
+<script src="js/levels/world22/dolphin-skies.js"></script>
+<script src="js/levels/world23/farm-scenes.js"></script>
+<script src="js/levels/world23/ride-scenes.js"></script>
+<script src="js/levels/world24/toy-scenes.js"></script>
+<script src="js/levels/world24/house-scenes.js"></script>
+<script src="js/levels/world24/rail-scenes.js"></script>
+<script src="js/levels/world24/fort-scenes.js"></script>
+<script src="js/levels/world6/backyard-kit.js"></script>
+<script src="js/levels/world6/monster-scenes.js"></script>
+<script src="js/levels/world6/train-ground.js"></script>
+<script src="js/levels/world6/train-minis.js"></script>
+<script src="js/levels/world6/train-art.js"></script>
+<script src="js/levels/world6/pool-kit.js"></script>
+<script src="js/levels/world7/castle-kit.js"></script>
+<script src="js/levels/world7/siege-places.js"></script>
+<script src="js/levels/world7/vault-places.js"></script>
+<script src="js/levels/world8/lucky-kit.js"></script>
+<script src="js/levels/world8/lucky-scenes.js"></script>
+<script src="js/backdrops/world1.js"></script>
+<script src="js/backdrops/world2.js"></script>
+<script src="js/backdrops/world2-castle.js"></script>
+<script src="js/backdrops/world10.js"></script>
+<script src="js/levels/world14/dino-kit.js"></script>
+<script src="js/levels/world14/dino-valley.js"></script>
+<script src="js/levels/world14/dino-sky.js"></script>
+<script src="js/levels/world14/dino-race.js"></script>
+<script src="js/levels/world13/spooky-kit.js"></script>
+<script src="js/levels/world13/graveyard-bone-art.js"></script>
+<script src="js/levels/world13/graveyard-bone-skies.js"></script>
+<script src="js/levels/world13/graveyard-bone-places.js"></script>
+<script src="js/levels/world13/graveyard-bone-sound.js"></script>
+<script src="js/levels/world13/patch-art.js"></script>
+<script src="js/levels/world13/mansion-art.js"></script>
+<script src="js/levels/world28/tomb-art.js"></script>
+<script src="js/levels/world28/tomb-scenes.js"></script>
+<script src="js/levels/world15/space-kit.js"></script>
+<script src="js/levels/world15/gravity-flip-art.js"></script>
+<script src="js/levels/world15/moon-buggy-art.js"></script>
+<script src="js/levels/world15/planet-hop-art.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/levels/world16/candy-kit.js"></script>
+<script src="js/levels/world17/jungle-kit.js"></script>
+<script src="js/levels/world18/pirate-kit.js"></script>
+<script src="js/levels/world4/paint-the-floor-paint.js"></script>
+<script src="js/levels/world4/paint-the-floor-shows.js"></script>
+<script src="js/levels/world4/paint-the-floor-places.js"></script>
+<script src="js/levels/world4/paint-the-floor-places2.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/lumen.js"></script>
+<!-- the painted scenes of World 4 (after brush.js and backdrop.js) -->
+<script src="js/levels/world4/king-of-the-hill-view.js"></script>
+<script src="js/levels/world4/hot-potato-volleyball-view.js"></script>
+<!-- the painted scenes of World 5 -->
+<script src="js/levels/world5/ice-slide-sky.js"></script>
+<script src="js/levels/world5/ice-slide-view.js"></script>
+<script src="js/levels/world5/ice-slide-cast.js"></script>
+<script src="js/levels/world5/pizza-delivery-sky.js"></script>
+<script src="js/levels/world5/pizza-delivery-town.js"></script>
+<script src="js/levels/world5/pizza-delivery-street.js"></script>
+<script src="js/levels/world5/pizza-delivery-folk.js"></script>
+<script src="js/levels/world5/pizza-delivery-cast.js"></script>
+<script src="js/levels/world5/rising-lava-sky.js"></script>
+<script src="js/levels/world5/rising-lava-view.js"></script>
+<script src="js/levels/world5/rising-lava-cast.js"></script>
+<script src="js/levels/world4/hot-potato-volleyball-court.js"></script>
+<script src="js/levels/world4/snowball-fight-scenes.js"></script>
+<script src="js/levels/world4/snowball-fight-ground.js"></script>
+<script src="js/levels/world4/snowball-fight-view.js"></script>
+<!-- scenery kits of Worlds 26-28 (backdrops, ground looks, painters): after the shared kits they build on -->
+<script src="js/levels/world26/scenes.js"></script>
+<script src="js/levels/world26/town-scenes.js"></script>
+<script src="js/levels/world26/clowns.js"></script>
+<script src="js/levels/world26/tour-art.js"></script>
+<script src="js/levels/world26/tour-scenes.js"></script>
+<script src="js/levels/world26/stilt-scenes.js"></script>
+<script src="js/levels/world26/stilt-art.js"></script>
+<script src="js/levels/world27/scenes.js"></script>
+<script src="js/levels/world27/line-scenes.js"></script>
+<script src="js/levels/world27/line-art.js"></script>
+<script src="js/levels/world27/mech-scenes.js"></script>
+<script src="js/levels/world27/mech-art.js"></script>
+<script src="js/levels/world27/rumble-scenes.js"></script>
+<script src="js/levels/world27/rumble-art.js"></script>
+<script src="js/levels/world28/scenes.js"></script>
+<script src="js/levels/world28/boulder-scenes.js"></script>
+<script src="js/levels/world37/tourney-art.js"></script>
+<script src="js/levels/world37/siege-art.js"></script>
+<script src="js/levels/world37/ride-art.js"></script>
+<script src="js/levels/world37/realm-art.js"></script>
+<script src="js/levels/world37/joust-art.js"></script>
+<script src="js/levels/world37/lists-art.js"></script>
+<script src="js/levels/world38/spy-art.js"></script>
+<script src="js/levels/world38/tower-art.js"></script>
+<script src="js/levels/world38/sea-art.js"></script>
+<script src="js/levels/world38/vault-art.js"></script>
 <!-- ===== World 42 Midnight Theme Park (3D): 42-1 Runaway Coaster. After the 3D loader (it adds its files to K3D.files);
      the park kit, car, outfits and scenery load on demand with the 3D kit. Later World 42 levels add their own blocks after this one. ===== -->
 <script src="js/levels/world42/parkcoaster-route.js"></script>
@@ -544,6 +804,7 @@
 <script src="js/previews/world2.js"></script>
 <script src="js/previews/world3.js"></script>
 <script src="js/previews/world4.js"></script>
+<script src="js/previews/world4-paint.js"></script>
 <script src="js/previews/world5.js"></script>
 <script src="js/previews/world6.js"></script>
 <script src="js/previews/world7.js"></script>
@@ -588,6 +849,27 @@
 <script src="js/previews/world41-popdragon.js"></script>
 <script src="js/previews/world42-parkflume.js"></script>
 <script src="js/previews/world42-parkmanor.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/levels/world39/cave-art.js"></script>
+<script src="js/levels/world39/cave-giants.js"></script>
+<script src="js/levels/world39/cave-worm-art.js"></script>
+<script src="js/levels/world39/mine-lift-art.js"></script>
+<script src="js/levels/world39/golem-art.js"></script>
+<script src="js/levels/world39/gem-rush-art.js"></script>
+<script src="js/levels/world35/wiz-art.js"></script>
+<script src="js/levels/world35/art-broom.js"></script>
+<script src="js/levels/world35/art-duel.js"></script>
+<script src="js/levels/world35/art-exam.js"></script>
+<script src="js/levels/world35/art-cauldron.js"></script>
+<script src="js/levels/world35/art-frostflame.js"></script>
+<script src="js/levels/world35/art-shield.js"></script>
+<script src="js/levels/world35/art-lift.js"></script>
+<script src="js/levels/world35/art-glow.js"></script>
+<script src="js/levels/world35/art-beast.js"></script>
+<script src="js/levels/world35/art-size.js"></script>
+<script src="js/levels/world35/art-morph.js"></script>
+<script src="js/levels/world35/art-portal.js"></script>
+<script src="js/title-scene.js"></script>
 <script src="js/home.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/main.js"></script>

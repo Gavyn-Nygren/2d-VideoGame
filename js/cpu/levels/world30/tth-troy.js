@@ -1,7 +1,7 @@
 /* Pip & Bo - Computer partner: 30-1 The Time Thief, era 'troy' (The Fall of Troy, 1200 BC). */
 'use strict';
 
-/* The wooden horse has two jobs and the era hands them out (they swap after stretch 1 and 2), so the brain plays
+/* The wooden horse has two jobs and the era hands them out, so the brain plays
    whichever job its player has right now (S.ph.roller) and never has to choose. It reads only what a person sees:
    - while the scene is lit (S.ph.light above 0.3): the lantern beams on the ground (S.ph.spots: where, how fast,
      which way), a guard raising his lantern with a "?" (the 0.8 s telegraph: where his beam will start and which way
@@ -59,7 +59,7 @@ function tthTroyBrainEta(ph, o0, o1, hv) {
 }
 function tthTroyBrainRoll(bst, p, o, dt, info, S) {
   const K = TTHTROY, ph = S.ph, h = ph.h, c = ph.c, out = {};
-  if (ph.caught || ph.swap || ph.done || ph.kick != null) { bst.go = bst.want = false; bst.goT = 0; return out; }
+  if (ph.caught || ph.rest || ph.done || ph.kick != null) { bst.go = bst.want = false; bst.goT = 0; return out; }
   const onRamp = c.ramps.some(r => r.rise > 0 && h.x + K.wheel > r.x0 && h.x - K.wheel < r.x0 + r.len);
   if (ph.claw) {
     if (ph.claw.st === 'tug') { out.right = true; if (ph.light < K.rollLight) tthBrainSay(bst, p, 'dark', 'Too dark to pull! Peek!', 6); }
@@ -124,7 +124,7 @@ function tthTroyBrainRoll(bst, p, o, dt, info, S) {
 }
 function tthTroyBrainLook(bst, p, o, dt, info, S) {
   const K = TTHTROY, ph = S.ph, h = ph.h, c = ph.c, out = {};
-  if (ph.caught || ph.swap || ph.done) return out;
+  if (ph.caught || ph.rest || ph.done) return out;
   if (ph.claw) {
     out.act = true;
     if (ph.claw.st === 'tug' && !ph.claw.pulling) tthBrainSay(bst, p, 'pull', 'Pull, and I\'ll unhook!', 5);

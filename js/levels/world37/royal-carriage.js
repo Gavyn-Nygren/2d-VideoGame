@@ -1,1315 +1,617 @@
-/* Pip & Bo - Level 37-1 Runaway Royal Carriage (team, World 37 Medieval Tournament). */
+/* Pip & Bo - Level 37-1 Runaway Royal Carriage (team, World 37 Medieval Tournament). Rebuilt December 2026: one wild ride. */
 'use strict';
 
-/* ===== 37-1 Runaway Royal Carriage (mode 'royalcarriage', team, scrolls right fast, Gavyn's pick) =====
-   A trumpet blast spooks the four horses pulling the King's golden carriage, with the King still inside. One squire has
-   the reins, the other is on the roof, and the road goes straight through the market, the forest and over a half-built
-   bridge. Jobs swap every stretch.
-   Side view, auto-scrolling right; everything is in screen px and st.d is how far the carriage has come (an item at
-   world d is drawn at screen x = d - st.d). One road, not lanes: what changes is the ground (bumps, ramps, gaps, a fork)
-   and what hangs over it. The carriage sits left of centre (R.cx), the four horses run ahead on a long pole, a hay cart
-   is towed behind. The mode owns the tick, the picture and the HUD (ownStep + ownHUD + noFalls).
-   THE DRIVER (G.mst.drv, on the box seat): the horses never stop. ▶ = "Hyah!" (faster: ramps and gaps need speed),
-     ◀ = haul the reins (down to 60%, never less, except at the royal stand). ▲ / ▼ lean the carriage: bumps, potholes,
-     banked scaffolding and a loose strap tip it onto two wheels (the tilt gauge); lean against the tilt to bring it
-     back. Past the red mark it tips over: a SPILL. Action = crack the whip: a 1 s burst that also scares animals off the
-     road, 5 s cooldown. At a fork (stretch 2 on) ▲ / ▼ pick the upper road (shorter, rougher) or the lower one.
-   THE ROOF HERO: ◀ ▶ run along the roof; jump hops forward onto the harness pole and then the lead horses' backs (three
-     standing spots: roof, pole, lead horses) and back again (the way you hold or face). ▼ = duck flat. Action = shove
-     the way you face; on the pole beside a loose strap, HOLD the action 0.8 s to re-hitch it.
-   ON THE ROAD (each with a tell):
-     LOW THINGS (inn signs, arches, washing lines, branches): a "Duck!" marker 1.1 s ahead. Standing on the roof when it
-       passes sweeps the roof hero off the back into the hay cart (a TUMBLE: back on the roof in 2.5 s). Slowing down
-       makes every tell longer.
-     BANDITS (masked, comic): jump aboard at the back, drop from branches, or land on a lead horse, and head for the
-       luggage (a bag lost), the King's crown at the window (Royal Nerves), or the reins (steering reversed until shoved
-       off). Small ones go with 1 shove, the big one with the shield needs 2 shoves within 1 s.
-     LOOSE STRAP: after a hard bump a trace strap flaps loose; the carriage tilts and veers until the roof hero re-hitches
-       it on the pole while the driver holds the tilt steady (inside the steady band). The main two-person beat.
-     RAMPS AND GAPS: a hay-cart ramp, the bridge's missing spans. The speed chip turns green when fast enough; the roof
-       hero must be on the roof at take-off (on the pole or a horse they are bounced off). Too slow at a gap: a Spill.
-     BUMPS, POTHOLES, BANKED SCAFFOLDING: tilt kicks and pushes.
-     ANIMALS (geese, sheep) and an OX CART: the whip scatters animals; the ox cart needs the reins hauled while it
-       lumbers off the road.
-   FAVOURS: 20 ribbons ("Favours"): high ones hang from branches and signs (the roof hero grabs them standing on the
-     roof), low ones are held out by townsfolk (grabbed from the pole or a horse's back). Never right next to a low sign.
-   ROYAL NERVES (shared, the King's face): Spills, Tumbles, stolen bags, the crown, hits and long tilts fill it; clean
-     driving drains it. Full: the King pulls the emergency cord, the carriage skids into a haystack and the stretch
-     restarts ("STOP THIS CARRIAGE!", a Royal Fit). No game over.
-   STRETCHES (rooms, about 40 s): Tournament Gate, Market Day, The King's Forest (dusk), The Unfinished Bridge (ends with
-     the last strap and hauling the reins to stop at the royal stand; the King steps out dizzy and waves).
-   GOLD HELP (only while both are playing, announced, counted): 3 bad events in a stretch = gold reins: the tilt gauge
-     fills 40% slower and "Duck!" markers show 0.4 s earlier for the rest of the stretch.
-   IDLE: no person presses anything for 12 s: "Taking a break", the road and the clock wait.
-   MEDAL (MODES.royalcarriage.medals, js/medals.js): by time. Gold <= 185 s, Silver <= 320 s.
-   OUTFITS (Gavyn's rule): royal coach livery, TOURNEY_OUTFITS 'livery'. Pip a footman's coat and a slipping tricorn,
-     Bo a postilion's jacket and a cap with a streaming moon-tipped feather. The driver wears the driving gauntlets, the
-     roof hero has a rope round the waist; straw sticks out after a Tumble into the hay.
-   MODES.royalcarriage.plan(st) says what each job should do now (the prompts, the HUD chips and the brain read it).
-   Everything lives inside this block; sounds are Sfx.extra.royalcarriage*. */
+/* ===== 37-1 Runaway Royal Carriage (mode 'royalcarriage', team, scrolls right by itself) =====
+   A trumpet spooks the four horses of the golden coach, with the King still inside. One road from the market to the tournament:
+   the town in the morning, the King's forest, Thunder Pass in a storm, a bridge that falls apart at sunset. Land and props are
+   painted by js/levels/world37/realm-art.js, horses, coach, King and bandits by ride-art.js. World x to the right, GY - h(x) = road.
+   st.x = the middle of the coach's wheels. The whole train is laid out from there (px): baggage wagon -293..-97, roof -97..97 (146 high),
+   box seat to 142, rear pair of horses at 215, lead pair at 335 (their chest is what meets things: LEAD = 345).
+   FIXED JOBS for the whole level:
+   PIP, THE DRIVER (on the box): ▶ gallop, ◀ rein in, ▲ the horses jump: the jump runs through the train like a wave (it stands still
+     over the road: lift(st, x)). Action = the whip: geese, trip ropes, bandits on horseback, up to 330 px ahead.
+   BO, THE ROOF GUARD: ◀ ▶ run, ▲ jump, ▼ duck, action = whack with the King's pillow. Runs on the wagon, the roof, the horses' backs.
+     Falling between them = dragged behind for a second, then back on the roof.
+   ON THE ROAD low things and gaps (jump; wide gaps need a gallop), 'cart' (slower than you: rein in till it turns off), 'geese' 'rope'
+     (whip), 'over' (a sign, a branch, a rock: Bo ducks), 'skim' (a line at roof height: Bo jumps), ribbons.
+   BANDITS nick (small: one whack; pulls the King's beard after 2.6 s), moll (a pot lid in front: jump her slam, or let the coach's own
+     jump stagger her; 2 whacks), slim (sits on a lead horse and brakes), rider (on a black horse beside the team: the whip), fox (the
+     chief, on the bridge: jump his dash, whack him while he is dizzy, 3 times).
+   SET PIECES the portcullis (gallop, and Bo ducks under it), the lead pair breaks loose (Pip gallops to catch up, Bo hooks them on from the
+     rear horses), lightning sets the wagon of royal fireworks alight (Bo whacks it off its hook), the bridge falls behind them, the last
+     leap (both press), both rein in before the cake.
+   THE KING'S COURAGE five crowns. A crash or a bandit's prank costs one; two come back at every checkpoint. None left: the coach tips over
+     and starts again from the last checkpoint (1.3 s, a round shutter). After three times in one part: gold wheels (9 crowns).
+   MEDAL: time, crowns lost, ribbons. IDLE: 12 s without a person pressing anything = a break.
+   MODES.royalcarriage.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
 (() => {
-  const K = TOURNEY, TAU = Math.PI * 2;
-  const S = {
-    cruise: 230, fast: 300, slow: 140, whipV: 330, acc: 130, haulAcc: 150, whipT: 1, whipCd: 5, scare: 460,
-    leanRate: 1.7, center: 0.35, spill: 1, steady: 0.45, longTilt: 0.7, hitchT: 0.8, tumbleT: 2.5, hopT: 0.32, run: 190,
-    duckTell: 1.1, goldTell: 0.4, goldTilt: 0.6, rampV: 255, airT: 0.85, oxV: 90, oxT: 3.0,
-    banditV: 70, grabT: 1.2, crownT: 1.6, reinsT: 1.0, shove2: 1.0,
-    nerves: { spill: 32, tumble: 14, bag: 16, crown: 26, hit: 12, long: 6, strap: 1.5, reins: 2 }, drain: 2.2, calm: 3,
-    pace: 0.88, stopZone: 900, stopNear: 380, idleWait: 12, goldT: 185, silverT: 320, favours: 20, bags: 6,
-  };
-  // where things are on screen (x px): the carriage, the box seat, the pole spot, the lead horses, the hay cart
-  const R = { gy: 446, cx: 262, roofL: 186, roofR: 334, roofY: 446 - 136, seat: 352, pole: 452, horse: 604, cart: 92, bag: 204, window: 262, front: 334 };
-  const SPOT = { roof: null, pole: R.pole, horse: R.horse };
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const K = TOURNEY, TAU = Math.PI * 2, A = () => TOURNEY.art, Q = () => TOURNEY.ride, M = () => TOURNEY.realm, GY = 436;
+  const S = { cruise: 262, fast: 345, slow: 176, jumpH: 76, hang: 0.72, whipR: 330, whipCd: 0.6, run: 226, jv: 470, g: 1250, whack: 54, prank: 2.6, crowns: 5, outT: 1.05, idleWait: 12, goldT: 176, silverT: 230 };
+  const LEAD = 345, ROOF = 146, BACK = 80, PART = [0, 9400, 19700, 29900], GATE = 8800, WAY = [[GATE, 9420, 0], [19050, 19760, 1], [28980, 29640, 1]], LIP = 38300, BANK = 38770, CAKE = BANK + 1290;
+  const CP = [{ x: 0, k: 0 }, { x: 4650, k: 0 }, { x: 9560, k: 1 }, { x: 13420, k: 1 }, { x: 19860, k: 2 }, { x: 24300, k: 2 }, { x: 27350, k: 2 }, { x: 30060, k: 3 }, { x: 34300, k: 3 }];
+  const EV = { gate: GATE - 1230, loose: 13800, looseEnd: 17000, bolt: 24700, boltEnd: 27200, fox: 31100, foxEnd: 37000 };
+  const rnd = (a, b) => a + Math.random() * (b - a), L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u);
 
-  /* ---------- the script: every stretch is a list of things on the road at world distance d (px) ---------- */
-  function script(k) {
-    const L = [], pc = S.pace;
-    const add = (d, kind, o) => { const it = Object.assign({ d: d * pc, kind, done: false }, o || {}); if (it.len) it.len *= pc; L.push(it); };
-    const low = (d, what) => add(d, 'low', { what });
-    const fav = (d, hi, who) => add(d, 'fav', { hi, who: who || (hi ? 'branch' : 'folk') });
-    const bandit = (d, from, goal, big) => add(d, 'bandit', { from, goal, big: !!big });
-    if (k === 0) {
-      // Tournament Gate: duck signs, one bandit at a time, the first loose strap
-      fav(900, true); low(1500, 'arch'); bandit(2100, 'back', 'bags'); add(2700, 'bump', { amt: 0.35 }); fav(3200, false);
-      low(3800, 'sign'); add(4300, 'bump', { amt: 0.55, hard: true }); add(4400, 'strap'); fav(5300, true);
-      bandit(5900, 'horse', 'reins'); low(6600, 'sign'); add(7000, 'geese'); fav(7500, false); bandit(7900, 'back', 'crown');
-      add(8300, 'bump', { amt: 0.3 }); fav(8800, true);
-      return { L, len: pc * 9300 };
-    }
-    if (k === 1) {
-      // Market Day: stalls, geese, washing lines, bandits in pairs, a hay-cart ramp, the ox cart, a fork
-      fav(800, false); low(1300, 'washing'); add(1700, 'geese'); bandit(2100, 'back', 'bags'); bandit(2250, 'horse', 'reins');
-      fav(2900, true); add(3300, 'ramp', { gap: false, w: 120 }); add(3330, 'fav', { hi: true, who: 'ramp' });
-      low(4100, 'washing'); add(4500, 'ox'); add(5300, 'bump', { amt: 0.55, hard: true }); add(5400, 'strap');
-      add(6100, 'fork', { len: 1700 });
-      // the fork's two roads: upper (shorter and bumpy) and lower (smooth); one favour on each so both pay the same
-      add(6600, 'bump', { amt: 0.4, br: 'U' }); add(7000, 'fav', { hi: true, br: 'U', who: 'branch' }); add(7300, 'bump', { amt: 0.45, br: 'U' });
-      add(7100, 'fav', { hi: false, br: 'L', who: 'folk' });
-      bandit(8200, 'back', 'crown'); bandit(8350, 'back', 'bags', true); low(8900, 'sign'); fav(9500, false);
-      return { L, len: pc * 9900 };
-    }
-    if (k === 2) {
-      // The King's Forest (dusk): branches, bandits dropping from the trees, two forks, potholes
-      low(900, 'branch'); add(1300, 'pothole', { amt: 0.4 }); fav(1800, true); bandit(2200, 'tree', 'bags');
-      add(2800, 'fork', { len: 1500 }); add(3300, 'pothole', { amt: 0.45, br: 'U' }); add(3600, 'fav', { hi: true, br: 'U', who: 'branch' }); add(3800, 'pothole', { amt: 0.4, br: 'U' }); add(3700, 'fav', { hi: false, br: 'L', who: 'folk' });
-      low(4700, 'branch'); add(5100, 'bump', { amt: 0.6, hard: true }); add(5200, 'strap'); fav(5600, false); bandit(5800, 'tree', 'crown');
-      add(6400, 'sheep'); fav(6800, false); low(7200, 'branch');
-      add(7600, 'fork', { len: 1400 }); add(8000, 'pothole', { amt: 0.45, br: 'U' }); add(8300, 'fav', { hi: true, br: 'U', who: 'branch' }); add(8400, 'fav', { hi: true, br: 'L', who: 'branch' }); add(8200, 'pothole', { amt: 0.3, br: 'L' });
-      bandit(9100, 'tree', 'reins'); add(9500, 'bump', { amt: 0.5, hard: true }); add(9600, 'strap');
-      return { L, len: pc * 10300 };
-    }
-    // The Unfinished Bridge: banked scaffolding, three gaps, everything; then the last strap and the stop
-    add(700, 'bank', { amt: 0.42, len: 900 }); fav(1100, true); add(1900, 'ramp', { gap: true, w: 150 }); bandit(2300, 'back', 'bags');
-    low(2900, 'beam'); add(3300, 'bump', { amt: 0.55, hard: true }); add(3400, 'strap'); fav(3700, false);
-    add(4300, 'bank', { amt: -0.45, len: 800 }); bandit(4500, 'horse', 'reins'); fav(5000, false); add(5450, 'ramp', { gap: true, w: 160 }); fav(5700, true);
-    low(6200, 'beam'); bandit(6600, 'back', 'crown', true); add(7200, 'bank', { amt: 0.4, len: 700 }); fav(7400, false);
-    add(8100, 'ramp', { gap: true, w: 170 }); add(8700, 'bump', { amt: 0.5, hard: true }); add(8800, 'strap', { last: true });
-    add(9300, 'stand');
-    return { L, len: 10200 * pc, stand: 10200 * pc };
-  }
+  /* ---------- the road ---------- */
+  const KN = [[-1500, 0], [2600, 0], [3500, 22], [5200, 0], [6600, 26], [8300, 8], [9500, 8], [10700, 70], [11900, 30], [13300, 96], [15000, 60], [16900, 120], [18300, 84], [19700, 110], [21300, 210], [22600, 176], [24200, 280], [26600, 250], [28000, 330], [29300, 320], [29700, 318], [LIP - 360, 318], [LIP, 372], [BANK, 330], [BANK + 700, 318], [BANK + 4000, 318]];
+  const raw = x => { let i = 1; while (i < KN.length - 1 && x > KN[i][0]) i++; const [a, b] = [KN[i - 1], KN[i]]; return a[1] + (b[1] - a[1]) * L01((x - a[0]) / (b[0] - a[0])); };
+  const HT = []; for (let x = -1400; x <= BANK + 3400; x += 10) { let s = 0, n = 0; const w = x > LIP - 60 && x < BANK + 90 ? 0 : 90; for (let q = -w; q <= w; q += 30) { s += raw(x + q); n++; } HT.push(s / n); }
+  const h = x => { const q = clamp((x + 1400) / 10, 0, HT.length - 2), i = Math.floor(q); return HT[i] + (HT[i + 1] - HT[i]) * (q - i); };
+  const slope = x => (h(x + 24) - h(x - 24)) / 48, gyAt = x => GY - h(x), kind = x => (x < 9420 ? 0 : x < 19760 ? 1 : x < 29700 ? 2 : x < BANK - 60 ? 3 : 4);
 
-  /* ---------- a stretch (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.drv = def.drv || 0; st.roof = 1 - st.drv; st.title = def.title || '';
-    st.night = !!def.dusk; st.bridge = !!def.bridge; st.market = !!def.market; st.forest = !!def.forest;
-    st.goldUsed = false; st.gold = false;
-    st.bagsAtStart = st.bags; st.favAtStart = st.favs;
-    labels(st);
-    startStretch(st);
-    K.fx(st);
+  /* ---------- what is on it ---------- */
+  const LOW = { crates: [28, 34], cabbages: [44, 26], planks: [40, 30], pane: [40, 40], log: [46, 30], hedge: [44, 38], wall: [34, 30], rock: [34, 32] }; // half width, how high the horses must be
+  function script() {
+    const L = [], add = (x, k, o) => L.push(Object.assign({ x, kind: k, done: false }, o || {})), low = (x, w, o) => { add(x, 'low', Object.assign({ w }, o || {})); }, rib = (x, y) => add(x, 'rib', { y });
+    const arc = x => [-52, 0, 52].forEach((d, i) => rib(x + d, i === 1 ? 172 : 158)), top = (x, n = 3) => { for (let i = 0; i < n; i++) rib(x + i * 46, 190); }, hop = x => { rib(x - 34, 236); rib(x + 12, 250); };
+    const gap = (x, w) => add(x, 'gap', { w }), over = (x, k) => add(x, 'over', { k }), skim = x => add(x, 'skim'), who = (at, k, o) => add(at, 'who', Object.assign({ k }, o || {}));
+    // 1 the town
+    low(1000, 'crates'); arc(1000); over(1420, 0); low(1900, 'cabbages'); who(1500, 'nick', { on: -20, from: 'top' }); add(2620, 'geese'); skim(2560); hop(2560); low(3250, 'planks'); arc(3250); over(3320, 0); who(2900, 'nick', { on: -210, from: 'back' });
+    low(3950, 'pane'); arc(3950); add(4700, 'cart', { v: 172, until: 4.4 }); top(4560); over(5000, 0); who(4760, 'nick', { on: 40, from: 'top' }); low(6050, 'crates'); add(6640, 'geese'); who(5650, 'moll', { on: 50 }); low(7150, 'cabbages'); arc(7150); low(7700, 'planks'); top(7900); over(8060, 0); over(GATE + 20, 4);
+    // 2 the forest
+    low(10000, 'log'); arc(10000); over(10250, 1); who(9850, 'nick', { on: 30, from: 'top' }); add(10900, 'rope'); who(10650, 'slim'); low(11500, 'hedge'); arc(11500); over(11900, 1); add(12180, 'rider'); low(12650, 'log'); who(12050, 'nick', { on: -20, from: 'top' }); who(12250, 'nick', { on: -220, from: 'back' }); top(12900); over(13250, 1);
+    [14900, 15040, 15180, 15900, 16040, 16180].forEach(x => rib(x, 128)); low(17500, 'hedge'); add(17900, 'rope'); who(17200, 'nick', { on: 40, from: 'top' }); over(18060, 1); low(18500, 'log'); arc(18500);
+    // 3 the pass
+    low(20350, 'rock', { fall: 1 }); arc(20350); over(20700, 2); who(20150, 'moll', { on: -40 }); gap(21100, 104); arc(21152); add(21650, 'rider'); low(22150, 'rock', { fall: 1 }); skim(22350); hop(22350); gap(22800, 104); who(22250, 'nick', { on: 40, from: 'top' }); who(22330, 'slim'); over(23250, 2); low(23500, 'wall'); arc(23500); gap(24050, 168);
+    low(25700, 'rock', { fall: 1 }); low(26450, 'wall'); gap(27800, 168); arc(27884); top(27480); over(27700, 2); who(27450, 'nick', { on: -30, from: 'top' }); low(28400, 'rock', { fall: 1 }); add(28500, 'rider'); over(28760, 2); low(28900, 'rock', { fall: 1 });
+    // 4 the bridge
+    gap(30500, 104); arc(30552); over(30900, 3); add(31500, 'rider'); gap(31900, 104); low(32600, 'planks'); skim(32450); gap(33200, 168); arc(33284); over(33700, 3); gap(34750, 104); low(35250, 'crates'); skim(35500); hop(35500); gap(35850, 168); arc(35934); over(36250, 3); low(36500, 'planks'); gap(37100, 104); arc(37152); top(37500);
+    [0.3, 0.5, 0.7].forEach(u => rib(LIP + u * (BANK - LIP), 250));
+    return L.sort((a, b) => a.x - b.x);
   }
-  function startStretch(st) {
-    const sc = script(st.k);
-    st.items = sc.L; st.len = sc.len; st.stand = sc.stand || 0;
-    st.d = 0; st.v = S.cruise; st.T = 0;
-    st.car = { tilt: 0, push: 0, kickV: 0, air: 0, airH: 0, whip: 0, cd: 0, rev: 0, veer: 0, loose: null, spill: 0, crash: 0, fork: null, forkPick: 'L', y: 0, wob: 0, lastHitT: -9, longT: 0 };
-    st.hero = { zone: 'roof', x: 300, face: 1, duck: false, hop: null, tumble: 0, hold: 0, straw: 0, v: 0, act: 0 };
-    st.bandits = []; st.fx2 = [];
-    st.nerves = 0; st.lastBad = -9; st.state = 'go'; st.endT = 0; st.fitT = 0;
-    st.rc = { bad: 0 }; st.segStart = G.time; st.bank = null;
-    st.prevIn = [{}, {}]; st.cleared = false; st.party = false; st.kingOut = 0;
+  const RIBS = script().filter(i => i.kind === 'rib').length, gaps = script().filter(i => i.kind === 'gap').map(i => [i.x, i.x + i.w]), inGap = x => gaps.find(q => x > q[0] && x < q[1]);
+
+  /* ---------- a stretch begins ---------- */
+  function room(st, def, k) {
+    const on = st.items && Math.abs(st.x - PART[k]) < 300 && k > 0; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); words(st);
+    if (!on) { st.got = new Set(); st.ribs = st.ribs || 0; st.cp = CP.findIndex(c => c.k === k); fresh(st, CP[st.cp].x); place(st); frame(st, 0, true); if (k === 0) { st.state = 'start'; Lens.cut(1.34, 690, 316); } }
+    st.irisIn = on ? 0 : 1;
   }
-  function labels(st) { const w = []; w[st.drv] = 'whip'; w[st.roof] = 'shove'; K.actLabels(w, 'shove'); }
+  function fresh(st, from) { st.items = script(); for (const it of st.items) { it.x0 = it.x; if (it.x < from + (it.kind === 'who' ? 0 : 420)) it.done = it.gone = true; if (it.kind === 'rib' && st.got.has(it.x + ',' + it.y)) it.done = it.gone = true; } }
+  function place(st) {
+    const c = CP[st.cp]; Object.assign(st, { x: c.x, v: c.x ? S.cruise * 0.8 : 0, crowns: S.crowns + (st.gold ? 4 : 0), jumps: [], bad: [], bits: st.bits || [], state: 'go', sT: 0, whip: 0, whipCd: 0, roll: st.roll || 0, gal: st.gal || 0, loose: null, tilt: 0, bump: 0, bumpV: 0, hop: {}, slowT: 0, gate: c.x < GATE ? { t: -1 } : null, wag: { on: c.x < EV.boltEnd - 10, fire: 0, hp: 3, rel: -215, y: 0, a: 0 }, fuse: null, fox: null, foxDone: c.x >= EV.foxEnd, king: 0 });
+    st.bo = { x: -10, y: ROOF, vy: 0, g: true, face: 1, act: 0, cd: 0, duck: false, out: 0, vx: 0 }; G.slow = 1; st.prevIn = [{}, {}]; st.evDone = { loose: c.x > EV.loose, bolt: c.x > EV.bolt };
+  }
+  const words = st => { const w = ['whip', st.loose && st.loose.gap < 40 ? 'hook' : 'whack']; if (st.x > LIP - 420) w[0] = w[1] = 'jump'; if (w.join() === st.lastW) return; st.lastW = w.join(); K.actLabels(w, w[0]); setActWords(w); };
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
     if (!st.items) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    const P = G.players;
-    const edge = (id, k) => { const i = P[id].input, on = k === 'jump' ? (i.jump || P[id].pendingJump) : i[k]; const was = st.prevIn[id][k]; st.prevIn[id][k] = !!on; return on && !was; };
-    st.edges = [0, 1].map(id => ({ jump: P[id].pendingJump || edge(id, 'jump'), down: edge(id, 'down') }));
-    if (live) {
-      st.T += dt;
-      driver(st, dt); roof(st, dt);
-      road(st, dt); bandits(st, dt);
-      nerves(st, dt);
-      if (st.nerves >= 100) royalFit(st);
-      if (!st.stand && st.d >= st.len && st.state === 'go') endStretch(st);
-    } else if (st.state === 'spill') spillStep(st, dt);
-    else if (st.state === 'fit') fitStep(st, dt);
-    else if (st.state === 'end') endStep(st, dt);
+    K.track(st); st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait); st.clock += dt; if (!st.waiting) st.sT += dt; st.irisIn = Math.max(0, st.irisIn - dt * 1.9);
+    const P = G.players, edge = (id, k) => { const i = P[id].input, on = k === 'jump' ? (i.jump || i.up || P[id].pendingJump) : i[k], was = st.prevIn[id][k]; st.prevIn[id][k] = !!on; return on && !was; };
+    st.edges = [0, 1].map(id => ({ jump: edge(id, 'jump'), down: edge(id, 'down'), act: P[id].pendingAct || edge(id, 'act') }));
+    if (G.introT <= 0 && !st.waiting) {
+      if (st.state === 'start') startStep(st, dt); else if (st.state === 'go') { st.T += dt; drive(st, dt); if (st.state === 'go') { road(st, dt); events(st, dt); } guard(st, dt); bandits(st, dt); }
+      else if (st.state === 'leap') { drive(st, dt); guard(st, dt); leapStep(st, dt); } else if (st.state === 'haul') haulStep(st, dt); else if (st.state === 'end') endStep(st, dt); else if (st.state === 'tip') tipStep(st, dt);
+    }
     for (const p of P) { p.pendingJump = false; p.pendingAct = false; }
-    if (st.hero.straw > 0) st.hero.straw -= dt;
-    K.tickFx(st, dt);
-    mirror(st);
+    words(st); K.tickFx(st, dt); bits(st, dt); frame(st, dt); mirror(st);
+    if (st.state === 'go' && st.k < 3 && st.x >= PART[st.k + 1] - 4) nextRoom();
   }
-  function wantDir(st, id) { const i = G.players[id].input; let x = (i.right ? 1 : 0) - (i.left ? 1 : 0); return x; }
-
-  function driver(st, dt) {
-    const c = st.car, id = st.drv, p = G.players[id], i = p.input, rev = c.rev > 0 ? -1 : 1;
-    if (c.cd > 0) c.cd -= dt;
-    if (c.whip > 0) c.whip -= dt;
-    if (c.rev > 0 && !st.bandits.some(b => b.goal === 'reins' && b.state === 'reins')) c.rev = 0;
-    // speed: Hyah / haul / cruise (reversed while a bandit has the reins)
-    const lr = wantDir(st, id) * rev, sd = stopDist(st), inStop = sd !== null && sd < S.stopZone;
-    let target = lr > 0 ? S.fast : lr < 0 ? S.slow : S.cruise;
-    // at the royal stand the reins can stop the horses (they creep on until the stand is close)
-    if (lr < 0 && inStop && !c.loose) target = sd <= S.stopNear ? 0 : 60;
-    // (review fix: near the stand the horses don't pick up speed again between tugs, so a driver who taps the reins
-    // instead of holding them still stops; before, taps never got below a canter and the carriage lapped for ever)
-    else if (lr === 0 && inStop && !c.loose) target = Math.min(st.v, S.cruise);
-    if (c.whip > 0) target = S.whipV;
-    if (c.crash > 0) { c.crash -= dt; target = Math.min(target, 150); }
-    const acc = target < st.v ? S.haulAcc : S.acc;
-    st.v = approach(st.v, target, acc * dt);
-    // the whip
-    if (p.pendingAct) {
-      if (c.cd <= 0) {
-        c.whip = S.whipT; c.cd = S.whipCd; st.stats.whips++;
-        Sfx.play('royalcarriageWhip'); K.pop(st, R.seat + 40, R.roofY - 40, 'HYAH!', PCOL[id], 22);
-        for (const it of st.items) if (!it.done && (it.kind === 'geese' || it.kind === 'sheep') && !it.scared) { const sx = it.d - st.d; if (sx > R.horse - 40 && sx < R.horse + S.scare) { it.scared = true; Sfx.play('royalcarriageHonk'); } }
-      } else K.hint(st, id, 'The whip needs a moment... ' + Math.ceil(c.cd) + ' s', 1.2);
-    }
-    // a fork: ▲ / ▼ pick the road while the signpost is close
-    const fk = forkAhead(st);
-    if (fk && !fk.picked) {
-      const e = st.edges[id];
-      if (e.jump) { c.forkPick = rev > 0 ? 'U' : 'L'; Sfx.play('royalcarriageCreak'); }
-      if (e.down) { c.forkPick = rev > 0 ? 'L' : 'U'; Sfx.play('royalcarriageCreak'); }
-    }
-    // the lean (not while choosing at a fork)
-    let lean = 0;
-    if (!fk || fk.picked) lean = ((i.down ? 1 : 0) - ((i.jump || i.up) ? 1 : 0)) * rev;
-    st.lean = lean;
-    // the tilt: pushes (bumps, banks, a loose strap) against the lean, with a little self-centring
-    let push = c.push;
-    if (st.bank) { push += st.bank.amt; }
-    if (c.loose) push += c.loose.side * 0.38;
-    if (c.kickV) { c.tilt += c.kickV * dt * 6; c.kickV = approach(c.kickV, 0, dt * 6 * Math.abs(c.kickV) + dt); }
-    const grow = st.gold ? S.goldTilt : 1;
-    let dTilt = push * grow - lean * S.leanRate - c.tilt * S.center;
-    if (Math.sign(dTilt) === Math.sign(c.tilt) && Math.abs(dTilt) > 0) dTilt *= (st.gold ? S.goldTilt : 1);
-    c.tilt += dTilt * dt;
-    c.push = approach(c.push, 0, dt * 1.2);
-    if (c.air > 0) c.tilt *= 1 - dt * 2;
-    if (Math.abs(c.tilt) >= S.spill) spill(st, 'Over she goes! A SPILL!');
-    c.veer = K.lerp(c.veer, c.loose ? Math.sin(st.clock * 3) * 6 : 0, dt * 3);
-  }
-  function forkAhead(st) {
-    for (const it of st.items) if (it.kind === 'fork' && !it.picked) { const sx = it.d - st.d, tt = (sx - R.horse) / Math.max(60, st.v); if (tt < 1.5 + 0.3 && sx > R.cx) return it; }
-    return null;
+  function startStep(st, dt) { // the trumpet, the horses rear, off they go
+    const t = st.sT, on = (n, at, fn) => { if (t >= at && !st[n]) { st[n] = true; fn(); } }; st.gal += dt * 2;
+    on('s1', 0.25, () => { Sfx.play('royalcarriageTrumpet'); }); on('s2', 0.85, () => { Sfx.play('tourneyWhinny'); Sfx.play('royalcarriageKing'); Lens.kick(5, 0); }); on('s3', 1.75, () => { st.state = 'go'; st.sT = 0; st.v = 130; Sfx.play('royalcarriageBolt'); Lens.kick(-12, 0); rumble(0, 0.6, 220); rumble(1, 0.6, 220); A().fx(st, 250, gyAt(250), (X, Y) => FX.dust(X, Y, -1, 22)); st.vault = 1; });
   }
 
-  function roof(st, dt) {
-    const h = st.hero, id = st.roof, p = G.players[id], i = p.input, e = st.edges[id];
-    h.act = Math.max(0, h.act - dt);
-    if (h.tumble > 0) {
-      h.tumble -= dt;
-      if (h.tumble <= 0) { h.zone = 'roof'; h.x = R.roofL + 6; h.face = 1; K.pop(st, h.x, R.roofY - 50, 'Back aboard!', PCOL[id], 16); }
-      return;
-    }
-    if (h.hop) {
-      h.hop.t += dt;
-      if (h.hop.t >= S.hopT) { h.zone = h.hop.to; h.x = h.hop.toX; h.hop = null; Sfx.play('royalcarriageStep'); }
-      return;
-    }
-    const dir = wantDir(st, id);
-    if (dir) h.face = dir;
-    h.duck = !!i.down;
-    h.v = 0;
-    if (h.zone === 'roof') {
-      if (!h.duck && dir) { const nx = clamp(h.x + dir * S.run * dt, R.roofL, R.roofR); h.v = Math.abs(nx - h.x) / dt / S.run; h.x = nx; }
-      if (e.jump && !h.duck) {
-        const fwd = dir ? dir > 0 : h.face > 0;
-        if (fwd && h.x > R.roofR - 26) hop(st, 'pole', R.pole);
-        else K.hint(st, id, h.x > R.roofR - 26 ? 'Face forward (▶) and jump to hop onto the pole' : 'Run to the front of the roof to hop onto the pole', 1.4);
-      }
-    } else {
-      if (e.jump) {
-        const fwd = dir ? dir > 0 : h.face > 0;
-        if (h.zone === 'pole') { if (fwd) hop(st, 'horse', R.horse); else hop(st, 'roof', R.roofR - 6); }
-        else if (h.zone === 'horse' && !fwd) hop(st, 'pole', R.pole);
-      }
-      h.x = SPOT[h.zone];
-    }
-    // the action: hitch on the pole, else shove
-    const strap = st.car.loose;
-    if (strap && h.zone === 'pole' && i.act) {
-      const steady = Math.abs(st.car.tilt) < S.steady;
-      h.hold += steady ? dt : 0;
-      if (!steady && Math.random() < dt * 2) K.hint(st, st.drv, 'Hold the carriage steady!', 1);
-      if (h.hold >= S.hitchT) {
-        st.car.loose = null; h.hold = 0; st.stats.hitches++;
-        Sfx.play('royalcarriageClick'); K.pop(st, R.pole, R.gy - 120, 'Hitched!', '#d9ffd0', 20);
-        if (strap.last) K.msg(st, 'Last strap hitched! Haul the reins (◀) to stop at the royal stand!', '#ffe7a8', 4);
-      }
-    } else h.hold = 0;
-    if (p.pendingAct && !(strap && h.zone === 'pole')) shove(st);
+  /* ---------- Pip: the reins, the jump, the whip ---------- */
+  const lift = (st, x) => { let y = 0; for (const j of st.jumps) if (x > j.x0 && x < j.x0 + j.len) { const u = (x - j.x0) / j.len; y = Math.max(y, 4 * u * (1 - u) * j.H); } return y; };
+  const leadX = st => st.x + LEAD + (st.loose ? st.loose.gap : 0), jumpLen = st => Math.max(136, st.v * S.hang);
+  function drive(st, dt) {
+    const i = G.players[0].input, e = st.edges[0], cart = st.items.find(it => it.kind === 'cart' && it.on && !it.gone), slim = st.bad.some(b => b.k === 'slim' && b.st === 'work'); if (st.whip > 0) st.whip -= dt; if (st.whipCd > 0) st.whipCd -= dt; st.reined = !!i.left && st.state === 'go'; st.fast = !!i.right && !st.reined;
+    let goal = st.state === 'leap' ? S.fast : st.reined ? S.slow : st.fast ? S.fast : S.cruise; if (slim) goal *= 0.72; if (st.stag > 0) { st.stag -= dt; goal *= 0.6; } st.v = approach(st.v, goal, (st.v > goal ? 260 : 210) * dt); st.x += st.v * dt; st.roll += st.v * dt; const was = st.gal; st.gal += dt * (6 + st.v * 0.028); if (Math.floor(was / Math.PI) !== Math.floor(st.gal / Math.PI) && !st.quietHoof) Sfx.play('royalcarriageHoof', st.v / 262);
+    if (st.v > 90 && Math.random() < dt * st.v / 22) { const x = st.x + [-60, 70, 215, 335][Math.random() * 4 | 0]; if (!inGap(x) && lift(st, x) < 4 && (x < LIP || x > BANK)) A().fx(st, x - 20, gyAt(x) + 4, (X, Y) => FX.dust(X, Y, -1, 2, ['rgba(200,190,185,0.5)', 'rgba(190,160,110,0.6)', 'rgba(150,170,200,0.4)', 'rgba(255,205,150,0.45)', 'rgba(240,200,130,0.6)'][kind(x)])); }
+    if (st.state === 'go' && e.jump && !st.jumps.some(j => leadX(st) < j.x0 + j.len + 6)) { const len = jumpLen(st); st.jumps.push({ x0: leadX(st) - 6, len, H: S.jumpH, own: true }); st.stats.jumps++; Sfx.play('royalcarriageJump'); A().fx(st, leadX(st) - 20, gyAt(leadX(st)), (X, Y) => FX.dust(X, Y, -1, 8)); }
+    for (const j of st.jumps) { const end = j.x0 + j.len; if (!j.l1 && leadX(st) - 10 > end) { j.l1 = true; Sfx.play('royalcarriageLand'); land(st, end, 5); } if (!j.l2 && st.x + 60 > end) { j.l2 = true; st.bumpV = 130; Lens.kick(0, 7); rumble(0, 0.35, 90); rumble(1, 0.35, 90); Sfx.play('royalcarriageThud'); land(st, end - 20, 12); if (j.own) shake(st); } }
+    st.jumps = st.jumps.filter(j => st.x - 330 < j.x0 + j.len); st.bumpV += (-st.bump * 210 - st.bumpV * 9) * dt; st.bump += st.bumpV * dt; if (st.king > 0) st.king -= dt;
+    if (st.state === 'go' && e.act && st.whipCd <= 0 && st.x < LIP - 720) crack(st);
+    for (const it of st.items) if (it.kind === 'rib' && !it.done && it.y > 150 && it.y < 180 && leadX(st) - 26 > it.x) { it.done = true; if (lift(st, it.x) > 26) take(st, it); } void cart;
   }
-  function hop(st, to, toX) {
-    const h = st.hero;
-    h.hop = { from: h.zone, fromX: h.x, to, toX, t: 0 };
-    h.zone = 'hop';
-    Sfx.play('royalcarriageHop');
+  const land = (st, x, n) => A().fx(st, x, gyAt(x) + 4, (X, Y) => FX.dust(X, Y, 0, n, 'rgba(225,205,180,0.6)'));
+  function shake(st) { for (const b of st.bad) if (b.k === 'moll' && ['walk', 'slam'].includes(b.st)) { b.st = 'open'; b.t = 0; b.on2 = 1.0; A().fx(st, st.x + b.x, spotY(st, b.x, b.y) - 70, (X, Y) => FX.word('Whoa!', X, Y, '#ffe9a0', 18)); } }
+  function take(st, it) { it.done = it.gone = true; const key = it.x + ',' + it.y; if (st.got.has(key)) return; st.got.add(key); st.ribs++; Sfx.play('tourneyPop', 1 + (st.ribs % 8) * 0.05); A().fx(st, it.x, gyAt(it.x) - it.y, (X, Y) => { FX.glint(X, Y, '#ffe9a0', 16); FX.sparks(X, Y, 7, '#ff8a80'); }); }
+  function crack(st) {
+    st.whip = 0.3; st.whipCd = S.whipCd; Sfx.play('royalcarriageWhip'); rumble(0, 0.3, 60); const lx = leadX(st), far = lx + S.whipR; let hit = null;
+    const r = st.bad.find(b => b.k === 'rider' && ['in', 'work'].includes(b.st) && b.x > 130 && b.x < LEAD + S.whipR); if (r) { hit = [st.x + r.x, gyAt(st.x + r.x) - 100]; r.st = 'off'; r.t = 0; r.vx = -40; r.vy = -360; r.a = 0; st.stats.bandits++; word(st, hit[0], hit[1] - 20, 'Crack!'); hitStop(0.05); Sfx.play('royalcarriageBonk'); Sfx.play('tourneyWhinny'); }
+    else { const it = st.items.find(q => (q.kind === 'geese' || q.kind === 'rope') && !q.done && q.x > lx - 40 && q.x < far); if (it) { it.done = true; it.off = 0.001; st.stats.whips++; hit = [it.x, gyAt(it.x) - 40]; if (it.kind === 'geese') Sfx.play('royalcarriageHonk'); else { Sfx.play('royalcarriageSnap'); word(st, it.x, gyAt(it.x) - 80, 'Snap!'); } } }
+    st.whipAt = hit || [Math.min(far, lx + 190), gyAt(lx + 190) - 96]; A().fx(st, st.whipAt[0], st.whipAt[1], (X, Y) => { FX.glint(X, Y, '#fff6d0', hit ? 26 : 14); FX.sparks(X, Y, hit ? 14 : 5, '#ffe9a0'); });
   }
-  function shove(st) {
-    const h = st.hero;
-    h.act = 0.25;
-    Sfx.play('royalcarriageWhoosh');
-    let best = null, bd = 1e9;
-    for (const b of st.bandits) {
-      if (b.state === 'gone' || b.state === 'fall') continue;
-      if (h.zone === 'roof' && b.zone === 'roof') {
-        const dx = (b.x - h.x) * h.face;
-        if (dx > -10 && dx < 46 && dx < bd) { best = b; bd = dx; }
-      } else if (h.zone === 'horse' && b.zone === 'horse') { best = b; bd = 0; }
-    }
-    if (!best) return;
-    if (best.big && !(best.hit > 0)) { best.hit = S.shove2; best.x += h.face * 10; Sfx.play('tourneyClang'); K.pop(st, best.x, R.roofY - 60, 'Again!', '#ffffff', 16); return; }
-    shoveOff(st, best, h.face);
-  }
-  function shoveOff(st, b, dir) {
-    b.state = 'fall'; b.t = 0; b.vx = dir * 160; b.vy = -180;
-    st.stats.bandits++;
-    Sfx.play('royalcarriageBonk');
-    K.pop(st, b.sx || b.x, R.roofY - 50, b.big ? 'Big one off!' : 'Off you go!', '#ffffff', 18);
-    if (b.goal === 'reins') st.car.rev = 0;
-  }
+  const word = (st, x, y, s, col = '#ffe9a0', size = 21) => A().fx(st, x, y, (X, Y) => FX.word(s, X, Y, col, size));
 
-  /* ---------- the road ---------- */
+  /* ---------- what the road does ---------- */
   function road(st, dt) {
-    const c = st.car;
-    // the upper road at a fork is shorter: the carriage gains a quarter more ground
-    const onFork = st.items.find(it => it.kind === 'fork' && it.picked && st.d < it.d + it.len && st.d > it.d);
-    const gain = onFork && onFork.pick === 'U' ? 1.25 : 1;
-    st.d += st.v * dt * gain;
-    if (c.air > 0) { c.air -= dt; c.airH = Math.sin(clamp(1 - c.air / S.airT, 0, 1) * Math.PI) * 60; if (c.air <= 0) { c.airH = 0; Sfx.play('tourneyThump'); c.kickV = (Math.random() < 0.5 ? -1 : 1) * 0.2; K.dust(st, R.cx, R.gy, 'rgba(214,190,150,0.8)', 10); } }
-    if (st.bank && st.d > st.bank.end) st.bank = null;
-    if (Math.random() < st.v / 300 * 0.5) K.dustTrail(st, R.cx - 70 + Math.random() * 150, R.gy, 1);
-    const h = st.hero;
+    const lx = leadX(st);
     for (const it of st.items) {
+      if (it.off) it.off += dt; if (it.kind === 'cart') { cart(st, it, dt); continue; } if (it.kind === 'who') { if (!it.done && st.x >= it.x) { it.done = true; enter(st, it); } continue; }
+      if (it.kind === 'rider') { if (!it.done && lx >= it.x - 420) { it.done = true; st.bad.push({ k: 'rider', x: LEAD + 640, y: 0, st: 'in', t: 0, seed: it.x }); Sfx.play('royalcarriageHey'); } continue; }
+      if (it.fall && !it.fallT && it.x - lx < 660) { it.fallT = 0.001; Sfx.play('royalcarriageRock'); } if (it.fallT && it.fallT < 2) { const w = it.fallT; it.fallT += dt; if (w < 0.85 && it.fallT >= 0.85) { Sfx.play('royalcarriageBoom'); Lens.kick(0, 8); A().fx(st, it.x, gyAt(it.x), (X, Y) => { FX.hit(X, Y - 10, { k: 1, dir: -1.57 }); FX.dust(X, Y, 0, 14); FX.shards(X, Y - 8, 12, ['#7c869c', '#4a5166'], 300); }); } }
       if (it.done) continue;
-      if (it.br && it.br !== branchAt(st, it.d)) continue;
-      const sx = it.d - st.d;
-      if (it.kind === 'low') {
-        if (sx <= R.roofR + 6 && sx >= R.roofL - 10) {
-          if (h.zone === 'roof' && !h.duck && !h.hop) tumble(st, it.what === 'washing' ? 'Wrapped in washing!' : 'Swept off the roof!');
-        }
-        if (sx < R.roofL - 20) { it.done = true; if (!it.hitHero) st.stats.ducks++; }
-      } else if (it.kind === 'fav') {
-        const hi = it.hi, reach = hi ? (h.zone === 'roof' && !h.duck && !h.hop ? h.x : null) : (h.zone === 'pole' || h.zone === 'horse' ? h.x : null);
-        if (it.who === 'ramp' && !(c.air > 0)) { if (sx < R.roofL - 10) { it.done = true; st.stats.missed.push(st.k + ':ramp'); } continue; }
-        if (reach !== null && Math.abs(sx - reach) < 20) { it.done = true; st.favs++; st.stats.favours++; Sfx.play('tourneyPop', 1 + st.favs * 0.02); K.spark(st, sx, hi ? R.roofY - 30 : R.gy - 90, 8, ['#ff5fa2', '#ffd23a', '#ffffff']); K.pop(st, sx, hi ? R.roofY - 60 : R.gy - 130, 'Favour!', '#ffd0ec', 16); }
-        else if (sx < 60) { it.done = true; st.stats.missed.push(st.k + ':' + Math.round(it.d / S.pace) + (it.hi ? 'hi' : 'lo')); }
-      } else if (it.kind === 'bump' || it.kind === 'pothole') {
-        if (sx <= R.cx + 60) {
-          it.done = true;
-          if (c.air > 0) continue;
-          const side = it.side || (Math.random() < 0.5 ? -1 : 1), fast = clamp(st.v / S.cruise, 0.6, 1.4);
-          c.kickV = side * it.amt * fast; c.push += side * it.amt * 0.6 * fast;
-          Sfx.play('tourneyThump'); st.shakeT = 0.25; K.dust(st, R.cx, R.gy, 'rgba(214,190,150,0.8)', 6);
-          // a hard bump knocks a strap loose a moment later (the next 'strap' item in the script)
-        }
-      } else if (it.kind === 'strap') {
-        if (sx <= R.cx) {
-          it.done = true;
-          if (!c.loose) { c.loose = { side: Math.random() < 0.5 ? -1 : 1, t: 0, last: !!it.last }; Sfx.play('royalcarriageSnap'); K.pop(st, R.horse, R.gy - 140, 'A strap came loose!', '#ffd0c8', 18); st.stats.straps++; }
-        }
-      } else if (it.kind === 'bank') {
-        if (sx <= R.cx) { it.done = true; st.bank = { amt: it.amt, end: st.d + it.len }; Sfx.play('royalcarriageCreak'); }
-      } else if (it.kind === 'ramp') {
-        if (sx <= R.cx + 70 && !it.fired) {
-          it.fired = true;
-          const fast = st.v >= S.rampV || c.whip > 0;
-          if (h.zone !== 'roof' && h.zone !== 'hop' && h.tumble <= 0 && (fast || !it.gap)) tumble(st, 'Bounced off at the ramp! Be on the roof for jumps.');
-          if (fast) { c.air = S.airT; Sfx.play('royalcarriageWhee'); K.pop(st, R.cx, R.roofY - 80, it.gap ? 'Over the gap!' : 'Up the ramp!', '#ffffff', 22); st.stats.jumps++; }
-          else if (it.gap) spill(st, 'Too slow for the gap! Into the hay below!');
-          else { c.kickV = 0.4; Sfx.play('tourneyThump'); }
-        }
-        if (sx < -it.w) it.done = true;
-      } else if (it.kind === 'geese' || it.kind === 'sheep') {
-        if (it.scared) { it.run = (it.run || 0) + dt; if (it.run > 1.6) it.done = true; continue; }
-        if (sx <= R.horse + 40) { it.done = true; hitThing(st, it.kind === 'geese' ? 'Honk! Geese everywhere!' : 'Baa! Through the flock!', 0.45); }
-      } else if (it.kind === 'ox') {
-        if (sx < W + 40) it.t = (it.t || 0) + dt;
-        it.d += S.oxV * dt * (it.t > 0 ? 1 : 0);
-        it.off = clamp((it.t || 0) / S.oxT, 0, 1);
-        if (it.off >= 1) { it.done = true; continue; }
-        if (it.d - st.d <= R.horse + 60) { it.done = true; hitThing(st, 'Crash into the ox cart! Haul the reins next time!', 0.8); }
-      } else if (it.kind === 'fork') {
-        if (sx <= R.horse && !it.picked) { it.picked = true; it.pick = c.forkPick; c.forkPick = 'L'; st.stats.forks.push(it.pick); Sfx.play('royalcarriageCreak'); K.pop(st, R.horse, R.gy - 150, it.pick === 'U' ? 'The upper road!' : 'The lower road!', '#ffffff', 18); }
-        if (st.d > it.d + it.len) it.done = true;
-      } else if (it.kind === 'bandit') {
-        if (sx <= R.cx + 120) { it.done = true; spawnBandit(st, it); }
-      } else if (it.kind === 'stand') {
-        // the royal stand: stop in front of it (the carriage can go below 60% here)
-        const sd = stopDist(st);
-        if (st.v < 12 && sd <= S.stopNear && sd > -100 && !c.loose) arrive(st);
-        else if (sd < -140) { st.d -= 1000; K.msg(st, 'Missed the stand! Round the lists again: haul the reins (◀) in time!', '#ffd0c8', 3.5); }
-      }
+      if (it.kind === 'low' && lx + 22 >= it.x) { it.done = true; if (lift(st, it.x) >= LOW[it.w][1] - 6) { st.stats.cleared++; if (it.w === 'pane') { it.phew = 1; word(st, it.x, gyAt(it.x) - 96, 'Phew!', '#d9f4ff', 19); } } else crash(st, it); }
+      else if (it.kind === 'gap' && lx + 6 >= it.x) { it.done = true; const a = lift(st, it.x + 8), b = st.jumps.some(j => j.own && j.x0 < it.x + 14 && j.x0 + j.len > it.x + it.w - 10); if (a > 2 && b) st.stats.cleared++; else plunge(st, it); }
+      else if (it.kind === 'geese' && lx + 20 >= it.x) { it.done = true; it.off = 0.001; if (lift(st, it.x) < 22) { Sfx.play('royalcarriageHonk'); st.stag = 0.9; hurt(st, it.x, 'geese'); } }
+      else if (it.kind === 'rope' && lx + 20 >= it.x) { it.done = true; it.off = 0.001; if (lift(st, it.x) < 58) { st.stag = 1.1; hurt(st, it.x, 'rope'); } }
+      else if (it.kind === 'over' || it.kind === 'skim') overhead(st, it);
+      else if (it.kind === 'rib' && !(it.y > 150 && it.y < 180)) { const b = st.bo, bx = st.x + b.x, y = b.y; if (it.x > st.x - 300 && it.x < st.x + 420) { const on = b.out <= 0 && Math.abs(bx - it.x) < 34, dy = it.y - (y + 40); if (on && Math.abs(dy) < (it.y < 150 ? 60 : 38)) take(st, it); else if (b.out <= 0 && it.y > 180 && it.y < 200 && Math.abs(bx - it.x) < 90 && b.y >= ROOF - 4 && b.y < ROOF + 30 && !b.duck) take(st, it); } else if (it.x < st.x - 300) it.done = true; }
     }
-    if (c.loose) { c.loose.t += dt; if (Math.random() < dt * 0.6) Sfx.play('royalcarriageSnap'); }
+    const c = CP[st.cp + 1]; if (c && c.k === st.k && st.x >= c.x || c && c.k > st.k && st.x >= c.x - 160 && st.k === c.k) checkpoint(st);
+    if (st.x + 425 >= LIP && st.state === 'go') { const both = st.hop[0] && st.hop[1]; st.state = 'leap'; st.sT = 0; st.leap = { both }; st.jumps.push({ x0: LIP - 24, len: BANK - LIP + 74, H: both ? 210 : 150 }); Sfx.play('royalcarriageFlight'); Sfx.play('tourneyWhinny'); st.bad = []; if (both) word(st, LIP - 60, gyAt(LIP) - 230, 'FLY!', '#ffe9a0', 36); }
+    else if (st.x > LIP - 1000) for (const id of [0, 1]) if (st.edges[id].act && !st.hop[id]) { st.hop[id] = true; Sfx.play('royalcarriageGrip'); const [x, y] = heroAt(st, id); A().fx(st, x, y - 40, (X, Y) => FX.glint(X, Y, PCOL[id], 18)); }
   }
-  // how far the lead horses' noses are from the royal stand (null before the last stretch)
-  function stopDist(st) { return st.stand ? st.stand - st.d - (R.horse + 50) : null; }
-  // which road the carriage is on at world d: 'U' or 'L' inside a fork, else null (both roads' items match nothing)
-  function branchAt(st, d) {
-    for (const it of st.items) if (it.kind === 'fork' && d >= it.d && d <= it.d + it.len) return it.picked ? it.pick : st.car.forkPick || 'L';
-    return null;
+  function cart(st, it, dt) { // slower than you: rein in until it turns off the road
+    if (it.gone) return; if (!it.on) { if (leadX(st) > it.x - 700) { it.on = true; it.t = 0; Sfx.play('royalcarriageHey'); } else return; }
+    it.t += dt; if (it.away) { it.away += dt; it.x += it.v * 0.5 * dt; if (it.away > 1.6) it.gone = true; return; } it.x += it.v * dt; const d = it.x - 80 - leadX(st) - 24; if (d < 330) it.near = (it.near || 0) + dt;
+    if (it.near > it.until * 0.55 || it.t > 9) { it.away = 0.001; it.done = true; Sfx.play('tourneyRattle'); return; } if (d < 0) { it.done = it.gone = true; crash(st, it, 'cart'); }
   }
-  function hitThing(st, text, kick) {
-    const c = st.car;
-    c.kickV = (Math.random() < 0.5 ? -1 : 1) * kick; c.crash = 0.8; st.v = Math.min(st.v, 170);
-    bad(st, 'hit', text); st.stats.hits++;
-    Sfx.play('royalcarriageHonk'); K.spark(st, R.horse, R.gy - 60, 14, ['#ffffff', '#f2e6c8']);
+  function crash(st, it, w = it.w) {
+    it.gone = true; const y = gyAt(it.x), cols = { crates: ['#c08a4e', '#8a5a32', '#e2bc80'], cabbages: ['#7ab04a', '#e0662a', '#c23a34'], planks: ['#a8703e', '#c2323c', '#fff4d8'], pane: ['#d8f4ff', '#a8d8ee', '#ffffff'], log: ['#7a5430', '#b88a50'], hedge: ['#5a8a34', '#7ab04a'], wall: ['#a8a0b0', '#7a7484'], rock: ['#66728c', '#8a96b0'], cart: ['#ffe28a', '#e8b84a', '#a8762a'] }[w];
+    st.stats.crashes++; st.stag = 0.7; hitStop(0.06); Lens.kick(12, 3); Sfx.play(w === 'pane' ? 'royalcarriageGlass' : 'royalcarriageCrash'); A().fx(st, it.x, y - 26, (X, Y) => { FX.hit(X, Y, { k: 1.1, dir: -0.4 }); FX.shards(X, Y, 22, cols, 440); if (w === 'cart' || w === 'hedge') FX.leaves(X, Y, 26, cols); }); for (let i = 0; i < 7; i++) bit(st, w === 'cabbages' ? 'cab' : w === 'rock' || w === 'wall' ? 'stone' : w === 'pane' || w === 'hedge' ? 'none' : 'beam', it.x + rnd(-30, 30), y - rnd(10, 60), rnd(200, 520), rnd(-460, -160), rnd(8, 14)); hurt(st, it.x, 'crash');
+  }
+  function plunge(st, it) { // into the hole: the wheels bang over its far lip
+    st.stats.crashes++; st.stag = 0.7; st.jumps.push({ x0: it.x - 8, len: it.w + 26, H: 26 }); Sfx.play('royalcarriageCrash'); Lens.kick(6, 14); hitStop(0.08); const x = it.x + it.w; for (let i = 0; i < 9; i++) bit(st, kind(x) === 3 ? 'beam' : 'stone', x + rnd(-20, 20), gyAt(x) - 6, rnd(60, 380), rnd(-420, -120), rnd(7, 14)); A().fx(st, x, gyAt(x) - 8, (X, Y) => { FX.hit(X, Y, { k: 1.2, dir: -1 }); FX.dust(X, Y, 0, 14); }); hurt(st, x, 'hole');
+  }
+  const KING = ['Eek!', 'My crown!', 'Careful!', 'Mummy!', 'Oh dear!'];
+  function hurt(st, x) {
+    if (st.state === 'tip') return; st.crowns--; st.stats.hurt++; st.hurtT = 0.6; st.king = 1.4; st.bumpV = 190; rumble(0, 0.6, 180); rumble(1, 0.6, 180); Sfx.play('royalcarriageKing'); const y = spotY(st, 0, ROOF); bit(st, 'crown', st.x + 4, y + 40, rnd(-150, -60), rnd(-420, -300), 1); word(st, st.x - 6, y + 30, KING[st.stats.hurt % KING.length], '#ffd9d0', 20); void x; if (st.crowns <= 0) tipped(st);
+  }
+  function tipped(st) { // over it goes: again from the last checkpoint
+    st.state = 'tip'; st.sT = 0; st.stats.tips++; G.slow = 1; Sfx.play('royalcarriageCrash'); Sfx.play('royalcarriageBoom'); hitStop(0.12); Lens.kick(0, 18); for (let i = 0; i < 16; i++) bit(st, i % 3 ? 'beam' : 'cab', st.x + rnd(-90, 90), gyAt(st.x) - rnd(20, 140), rnd(-60, 460), rnd(-480, -120), rnd(8, 15)); A().fx(st, st.x, gyAt(st.x) - 60, (X, Y) => { FX.boom(X, Y, 0.8); FX.dust(X, Y + 50, 0, 26); FX.leaves(X, Y, 30, ['#ffffff', '#ffe8e0', '#f6ead0']); });
+    if (++st.rc.bad >= 3 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The King is braver now'); }
+  }
+  function tipStep(st, dt) { st.v = Math.max(0, st.v - 420 * dt); st.x += st.v * dt * 0.7; if (st.sT > 1.25) { fresh(st, CP[st.cp].x); place(st); st.irisIn = 1; frame(st, 0, true); } }
+  function checkpoint(st) { st.cp++; const max = S.crowns + (st.gold ? 4 : 0); st.crowns = Math.min(max, st.crowns + 2); st.mend = 1; st.rc.bad = 0; Sfx.play('royalcarriageCheck'); A().fx(st, st.x, spotY(st, 0, ROOF) - 10, (X, Y) => { FX.glint(X, Y, '#ffe9a0', 22); FX.sparks(X, Y, 16, '#ffd76a'); }); word(st, st.x, spotY(st, 0, ROOF) - 80, 'Courage!', '#ffe9a0', 20); }
+
+  /* ---------- Bo on the wagon, the roof, the horses' backs ---------- */
+  const surfs = st => { const g = st.loose ? st.loose.gap : 0, L = [[-97, 97, ROOF], [97, 144, 84], [178, 254, BACK], [298 + g, 374 + g, BACK]]; if (st.wag.on) L.push([-296, -97, 82]); return L; };
+  const under = (st, x) => surfs(st).find(s => x > s[0] - 6 && x < s[1] + 6 && (x >= s[0] && x <= s[1])) || surfs(st).find(s => x > s[0] - 6 && x < s[1] + 6);
+  function guard(st, dt) {
+    const b = st.bo, i = G.players[1].input, e = st.edges[1]; if (b.act > 0) b.act -= dt; if (b.cd > 0) b.cd -= dt; if (b.inv > 0) b.inv -= dt; b.vx = 0; b.hook = false;
+    if (b.out > 0) { b.out -= dt; if (b.out <= 0) { b.x = b.back || -20; b.y = ROOF + 60; b.vy = 0; b.g = false; b.inv = 0.7; Sfx.play('royalcarriageHop'); } return; }
+    const L = st.loose, near = L && !L.home && b.g && b.x > 176 && b.x < 262; b.duck = !!i.down && b.g; if (near && L.gap < 40 && i.act) { b.hook = true; b.face = 1; b.duck = false; }
+    const dir = b.hook || b.duck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0); if (dir) b.face = dir; const x0 = b.x; b.x = clamp(b.x + dir * S.run * dt, st.wag.on ? -286 : -106, 366 + (L ? L.gap : 0)); b.vx = dir * S.run;
+    if (b.y < ROOF - 8) { if (x0 <= -106 && b.x > -106) b.x = -106; if (x0 >= 106 && b.x < 106) b.x = 106; } // the coach's own walls
+    if (e.jump && b.g && !b.duck) { b.vy = S.jv; b.g = false; Sfx.play('royalcarriageHop'); }
+    const s = under(st, b.x); if (b.g) { if (!s || Math.abs(s[2] - b.y) > 4) { if (s && s[2] < b.y || !s) b.g = false; else b.y = s[2]; } }
+    if (!b.g) { const y0 = b.y; b.vy -= S.g * dt; b.y += b.vy * dt; if (b.vy <= 0 && s && b.y <= s[2] && y0 >= s[2] - 8) { b.y = s[2]; b.g = true; b.vy = 0; Sfx.play('royalcarriageStep'); } if (b.y < 26) knock(st, 'fall'); }
+    if (e.act && b.cd <= 0 && !near && b.out <= 0 && !b.duck && st.x < LIP - 1000) whack(st, b); if (b.out > 0) return; if (Math.abs(b.vx) > 1 && b.g) { const f = Math.floor(st.clock * 7); if (f !== b.f) { b.f = f; Sfx.play('royalcarriageStep'); } }
+  }
+  function knock(st, why, dir = -1) {
+    const b = st.bo; if (b.out > 0 || b.inv > 0) return; const x = st.x + b.x, y = spotY(st, b.x, b.y); b.out = S.outT; b.why = why; b.kx = b.x; b.ky = b.y; b.kd = dir; b.back = clamp(b.x, -60, 60); st.stats.tumbles++; rumble(1, 0.7, 200); Sfx.play(why === 'fall' ? 'royalcarriageDrag' : 'royalcarriageBonk'); Sfx.play('royalcarriageOof'); if (why !== 'fall') { hitStop(0.05); A().fx(st, x, y - 30, (X, Y) => { FX.hit(X, Y, { k: 0.8 }); feather(X, Y, 10); }); }
+  }
+  const feather = (X, Y, n) => FX.leaves(X, Y, n, ['#ffffff', '#fff4ea', '#e8eef8']);
+  function whack(st, b) {
+    b.act = 0.26; b.cd = 0.34; Sfx.play('royalcarriageSwing'); let hit = null;
+    for (const q of st.bad) { if (q.k === 'rider' || q.st === 'off' || q.st === 'in' && q.k !== 'nick' || q.st === 'back') continue; const dx = q.x - b.x, dy = Math.abs(q.y - b.y); if (dy > 62 || Math.abs(dx) > (Math.sign(dx) === b.face ? S.whack : 24)) continue; if (!hit || Math.abs(dx) < Math.abs(hit.x - b.x)) hit = q; }
+    if (hit) { strike(st, hit, b); return; }
+    const F = st.fuse; if (F && st.wag.on && (b.y > 120 ? b.x < -52 : b.x > -172 && b.x < -94)) { st.wag.hp--; st.stats.bandits += 0; b.face = b.y > 120 ? -1 : 1; Sfx.play('royalcarriageClank'); hitStop(0.04); Lens.kick(-4, 2); A().fx(st, st.x - 110, gyAt(st.x - 110) - 44, (X, Y) => { FX.hit(X, Y, { k: 0.7 }); FX.sparks(X, Y, 14, '#ffd76a'); }); if (st.wag.hp <= 0) unhook(st); else word(st, st.x - 110, gyAt(st.x) - 90, st.wag.hp === 2 ? 'Clank!' : 'Once more!', '#ffe9a0', 19); }
+  }
+  function strike(st, q, b) {
+    const x = st.x + q.x, y = spotY(st, q.x, q.y) - 30, dir = Math.sign(q.x - b.x) || b.face, puff = k => A().fx(st, x, y, (X, Y) => { FX.hit(X, Y, { k, dir: dir > 0 ? -0.6 : -2.5 }); feather(X, Y, 12); });
+    if (q.k === 'moll' && q.st !== 'open' && Math.sign(b.x - q.x) === q.face || q.k === 'fox' && q.st !== 'dizzy') { Sfx.play('tourneyClang'); b.x = clamp(b.x - dir * 16, -92, 92); q.clang = 0.25; A().fx(st, x - dir * 16, y, (X, Y) => { FX.sparks(X, Y, 10, '#ffe9a0'); FX.word(q.k === 'fox' ? 'Ha!' : 'Clang!', X, Y - 30, '#dfe6f2', 17); }); return; }
+    puff(q.k === 'nick' ? 0.8 : 1.1); Sfx.play('royalcarriagePoof'); rumble(1, 0.5, 90); hitStop(0.05); q.hp--;
+    if (q.hp > 0) { if (q.k === 'moll') { q.st = 'open'; q.t = Math.min(q.t, 0.4); q.x = clamp(q.x + dir * 14, -84, 84); } else { q.st = 'back'; q.t = 0; q.fx = q.x; q.tx = q.x > 0 ? -76 : 76; word(st, x, y - 30, q.hp === 2 ? 'Pow!' : 'One more!', '#ffe9a0', 24); } return; }
+    q.st = 'off'; q.t = 0; q.vx = dir * 250; q.vy = -430; q.a = 0; q.laugh = false; st.stats.bandits++; word(st, x, y - 26, ['POOF!', 'WHAP!', 'FLUMP!'][st.stats.bandits % 3], '#ffffff', q.k === 'nick' ? 22 : 28);
+    if (q.k === 'moll' || q.k === 'fox') { Lens.punch(0.06); Lens.kick(dir * 8, -4); if (!G.manual) st.slowT = q.k === 'fox' ? 0.9 : 0.35; if (q.k === 'fox') { q.vy = -560; st.foxOut = true; Sfx.play('tourneyCheer'); } }
+  }
+  function overhead(st, it) { // it sweeps along the train from front to back
+    const b = st.bo, d = it.x - (st.x + b.x); if (it.x < st.x - 320) { it.done = true; return; }
+    if (d < 6 && !it.hitB) { it.hitB = true; if (b.out <= 0) { const hit = it.kind === 'over' ? b.y > ROOF - 34 && !b.duck : b.y > ROOF - 40 && b.y < ROOF + 17; if (hit) knock(st, 'over'); else if (b.y > ROOF - 34) { st.stats.ducks++; Sfx.play('royalcarriageSwing'); } } }
+    if (it.kind === 'over') for (const q of st.bad) if (q.k !== 'rider' && q.k !== 'fox' && q.y > ROOF - 20 && q.st !== 'off' && q.st !== 'in' && !q['o' + it.x] && it.x < st.x + q.x + 4) { q['o' + it.x] = 1; if (q.k === 'moll') { q.st = 'open'; q.t = -0.4; Sfx.play('royalcarriageBonk'); word(st, st.x + q.x, spotY(st, q.x, q.y) - 80, 'Bonk!', '#ffe9a0', 20); } else if (Math.random() < 0.5) { q.st = 'off'; q.t = 0; q.vx = -240; q.vy = -300; q.a = 0; st.stats.bandits++; Sfx.play('royalcarriageBonk'); word(st, st.x + q.x, spotY(st, q.x, q.y) - 60, 'Bonk!', '#ffe9a0', 20); } }
   }
 
-  /* ---------- bandits ---------- */
-  function spawnBandit(st, it) {
-    const b = { from: it.from, goal: it.goal, big: it.big, state: 'board', t: 0, x: 0, zone: 'roof', hit: 0, face: 1, seed: Math.random() };
-    if (it.from === 'horse' || it.goal === 'reins') { b.zone = 'horse'; b.x = R.horse; b.goal = 'reins'; }
-    else if (it.from === 'tree') { b.x = rnd(R.roofL + 30, R.roofR - 20); b.drop = true; }
-    else { b.x = R.roofL - 30; }
-    st.bandits.push(b);
-    Sfx.play('royalcarriageHey');
-    const where = b.goal === 'bags' ? 'after the luggage' : b.goal === 'crown' ? 'after the crown' : 'grabbing for the reins';
-    K.pop(st, b.zone === 'horse' ? R.horse : R.cx, R.roofY - 80, (b.big ? 'A BIG bandit ' : 'A bandit ') + where + '!', '#ffd0c8', 18);
+  /* ---------- the bandits ---------- */
+  function enter(st, it) {
+    if (it.k === 'nick' && it.on < -100 && !st.wag.on) it.on = -80; const y = it.k === 'slim' ? BACK : it.on < -100 ? 82 : ROOF; st.bad.push({ k: it.k, x: it.k === 'slim' ? LEAD - 12 : it.on, y, st: 'in', t: 0, face: -1, hp: it.k === 'moll' ? 2 : it.k === 'fox' ? 3 : 1, from: it.from || 'top', seed: it.x }); Sfx.play('royalcarriageHey');
   }
+  function laugh(st, q, vx = -160) { q.st = 'off'; q.t = 0; q.vx = vx; q.vy = -340; q.a = 0; q.laugh = true; }
   function bandits(st, dt) {
-    for (const b of st.bandits) {
-      b.t += dt;
-      if (b.hit > 0) b.hit -= dt;
-      if (b.state === 'board') {
-        if (b.t >= 0.5) { b.state = 'walk'; b.t = 0; if (b.zone === 'roof' && b.x < R.roofL) b.x = R.roofL; }
-        continue;
-      }
-      if (b.state === 'walk') {
-        if (b.zone === 'horse') { if (b.t >= S.reinsT) { b.state = 'reins'; b.t = 0; st.car.rev = 1; st.stats.reins++; Sfx.play('royalcarriageHey'); K.pop(st, R.horse, R.gy - 150, 'The bandit has the reins! Steering is reversed!', '#ffd0c8', 18); } continue; }
-        const goalX = b.goal === 'bags' ? R.bag : R.window;
-        const dx = goalX - b.x;
-        b.face = dx >= 0 ? 1 : -1;
-        if (Math.abs(dx) > 3) b.x += Math.sign(dx) * Math.min(Math.abs(dx), S.banditV * dt);
-        else { b.state = b.goal === 'bags' ? 'grab' : 'crown'; b.t = 0; }
-      } else if (b.state === 'grab') {
-        if (b.t >= S.grabT) {
-          if (st.bags > 0) { st.bags--; st.stats.bagsLost++; bad(st, 'bag', 'A bag of royal luggage stolen!'); }
-          b.state = 'flee'; b.t = 0; b.vx = -200; b.vy = -160; b.loot = true;
-        }
-      } else if (b.state === 'crown') {
-        if (b.t >= S.crownT) { bad(st, 'crown', 'The King\'s crown! The bandit snatched it and bolted!'); st.stats.crowns++; b.state = 'flee'; b.t = 0; b.vx = -200; b.vy = -160; b.loot = 'crown'; }
-      } else if (b.state === 'reins') {
-        // holds on until shoved off
-      } else if (b.state === 'fall' || b.state === 'flee') {
-        b.vy += 700 * dt; b.x += b.vx * dt; b.fy = (b.fy || 0) + b.vy * dt;
-        if (b.t > 1.6) b.state = 'gone';
-      }
+    const b = st.bo;
+    for (const q of st.bad) {
+      q.t += dt; if (q.clang > 0) q.clang -= dt;
+      if (q.st === 'off') { q.vy += 980 * dt; q.x += q.vx * dt; q.oy = (q.oy || 0) + q.vy * dt; continue; }
+      if (q.k === 'rider') { const goal = LEAD + 66; if (q.st === 'in') { q.x += (goal - q.x) * Math.min(1, dt * 1.9); if (q.x - goal < 26) { q.st = 'work'; q.t = 0; } } else { q.x += (goal - 20 + Math.sin(q.t * 2) * 12 - q.x) * Math.min(1, dt * 4); if (q.t > 3.1) { hurt(st, st.x + q.x); st.stag = 1; laugh(st, q, 260); q.ride = true; } } continue; }
+      if (q.st === 'in') { if (q.t >= (q.k === 'fox' ? 0.9 : 0.72)) { q.st = q.k === 'slim' ? 'work' : q.k === 'fox' ? 'stand' : 'walk'; q.t = 0; Sfx.play(q.k === 'moll' ? 'royalcarriageThud' : 'royalcarriageStep'); if (q.k === 'moll') { Lens.kick(0, 7); st.bumpV = 90; } } continue; }
+      if (q.k === 'nick') { const goal = q.y < 100 ? -248 : 6; if (q.st === 'walk') { const d = goal - q.x; if (Math.abs(d) < 6) { q.st = 'work'; q.t = 0; } else { q.face = Math.sign(d); q.x += q.face * 92 * dt; } } else if (q.t > S.prank) { hurt(st, st.x + q.x); laugh(st, q); q.held = 1; } }
+      else if (q.k === 'slim') { if (st.loose) q.x = LEAD - 12 + st.loose.gap; if (q.t > 5.2) { hurt(st, st.x + q.x); laugh(st, q, 120); } }
+      else if (q.k === 'moll') moll(st, q, b, dt); else if (q.k === 'fox') fox(st, q, b, dt);
     }
-    st.bandits = st.bandits.filter(b => b.state !== 'gone');
+    st.bad = st.bad.filter(q => !(q.st === 'off' && q.t > 1.8));
+  }
+  function moll(st, q, b, dt) {
+    const up = b.out <= 0 && b.y > ROOF - 30, d = b.x - q.x;
+    if (q.st === 'walk') { q.turn = (q.turn || 0) + (Math.sign(d) !== q.face ? dt : -dt); if (q.turn < 0) q.turn = 0; if (q.turn > 0.55) { q.face = Math.sign(d) || 1; q.turn = 0; } if (up) { if (Math.abs(d) > 52) q.x = clamp(q.x + q.face * 50 * dt, -84, 84); if (q.t > 1.1 && Math.abs(d) < 78) { q.st = 'slam'; q.t = 0; q.face = Math.sign(d) || q.face; Sfx.play('royalcarriageHey'); } q.idle = 0; } else { q.idle = (q.idle || 0) + dt; if (q.idle > 3.4) { q.idle = 0; hurt(st, st.x + q.x); word(st, st.x + q.x, spotY(st, q.x, ROOF) - 70, 'STOMP!', '#ffb0a0', 22); } } }
+    else if (q.st === 'slam') { if (q.t > 0.62 && !q.done) { q.done = true; Sfx.play('royalcarriageBoom'); Lens.kick(0, 10); st.bumpV = 120; A().fx(st, st.x + q.x + q.face * 34, spotY(st, q.x, ROOF), (X, Y) => { FX.hit(X, Y - 4, { k: 1, dir: -1.57 }); FX.dust(X, Y, 0, 9); }); if (up && b.g && d * q.face > -16 && Math.abs(d) < 92) knock(st, 'slam', q.face); } if (q.t > 0.85) { q.st = 'open'; q.t = 0; q.done = false; } }
+    else if (q.t > (q.on2 || 1.25)) { q.st = 'walk'; q.t = 0; q.on2 = 0; }
+  }
+  function fox(st, q, b, dt) {
+    const up = b.out <= 0 && b.y > ROOF - 30, on = b.y < ROOF + 24 && up; if (st.x > EV.foxEnd) { word(st, st.x + q.x, spotY(st, q.x, ROOF) - 80, 'Next time!', '#ffd0b0', 20); laugh(st, q, -200); return; }
+    if (q.st === 'stand') { q.face = q.x > 0 ? -1 : 1; if (up) { q.idle = 0; if (q.t > 0.85) { q.st = 'crouch'; q.t = 0; Sfx.play('royalcarriageHey'); } } else { q.idle = (q.idle || 0) + dt; q.t = Math.min(q.t, 0.4); if (q.idle > 3.6) { q.idle = 0; hurt(st, st.x + q.x); } } }
+    else if (q.st === 'crouch') { if (q.t > 0.62) { q.st = 'dash'; q.t = 0; q.fx = q.x; Sfx.play('royalcarriageDash'); } }
+    else if (q.st === 'dash') { const was = q.x; q.x += q.face * 540 * dt; if (on && (b.x - was) * (b.x - q.x) <= 0 | Math.abs(b.x - q.x) < 20) { if (b.inv > 0 || b.out > 0) void 0; else { knock(st, 'dash', q.face); hurt(st, st.x); } } if (Math.abs(q.x) > 78 && Math.sign(q.x) === q.face) { q.x = q.face * 78; q.st = 'dizzy'; q.t = 0; Sfx.play('tourneyBoing'); } }
+    else if (q.st === 'dizzy') { if (q.t > 1.5) { q.st = 'stand'; q.t = 0; } }
+    else if (q.st === 'back') { const u = L01(q.t / 0.5); q.x = q.fx + (q.tx - q.fx) * u; q.hop = Math.sin(u * Math.PI) * 78; if (u >= 1) { q.st = 'stand'; q.t = 0.25; q.hop = 0; } }
   }
 
-  /* ---------- bad things, the Royal Nerves ---------- */
-  function bad(st, kind, text) {
-    st.nerves = Math.min(100, st.nerves + S.nerves[kind]);
-    st.lastBad = st.T; st.rc.bad++;
-    if (text) K.msg(st, text, '#ffd0c8', 2.6);
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.gold = true;
-      K.goldHelp(st, 'Gold reins! The carriage tips slower and "Duck!" shows earlier for this stretch');
-    }
+  /* ---------- the set pieces ---------- */
+  function events(st, dt) {
+    const E = st.evDone; if (st.flash) { st.flash.t += dt; if (st.flash.t > 0.7) st.flash = null; } if (st.k === 2 && !st.flash) { st.nextFl = (st.nextFl || 4) - dt; if (st.nextFl <= 0) { st.nextFl = rnd(6, 10); st.flash = { t: 0, x: rnd(120, 860), s: Math.random() * 99 | 0 }; Sfx.play('royalcarriageThunder'); } }
+    // the portcullis comes down
+    const g = st.gate; if (g) { if (g.t < 0 && st.x >= EV.gate) { g.t = 0; Sfx.play('royalcarriageHorn'); Sfx.play('tourneyCreak'); word(st, GATE, gyAt(GATE) - 300, 'Shut the gate!', '#ffd0b0', 20); } if (g.t >= 0) { g.t += dt; if (Math.random() < dt * 5 && g.t < 5) Sfx.play('royalcarriageClink'); if (!g.passed && st.x > GATE - 100) { g.passed = true; if (g.t > 4.0) { g.smash = true; st.items.forEach(it => { if (it.kind === 'over' && Math.abs(it.x - GATE - 20) < 5) it.done = true; }); const y = gyAt(GATE); hitStop(0.1); Lens.kick(12, 4); Sfx.play('royalcarriageCrash'); for (let i = 0; i < 16; i++) bit(st, 'beam', GATE + rnd(-10, 40), y - rnd(20, 190), rnd(120, 520), rnd(-420, 40), rnd(9, 16)); A().fx(st, GATE, y - 110, (X, Y) => { FX.boom(X, Y, 0.6); FX.shards(X, Y, 24, ['#6a4a34', '#7a5438', '#c8d0dc'], 460); }); knock(st, 'over'); hurt(st, GATE); } else { word(st, st.x, spotY(st, 0, ROOF) - 90, 'Through!', '#ffe9a0', 26); st.stats.gate = 1; Sfx.play('tourneyCheer'); } } if (st.x > GATE + 330 && !g.shut) { g.shut = true; g.t9 = 0; if (!g.smash) Sfx.play('royalcarriageBoom'); } } }
+    // the lead pair breaks loose
+    if (!E.loose && st.x >= EV.loose) { E.loose = true; st.loose = { gap: 0, t: 0, hook: 0 }; Sfx.play('royalcarriageSnap'); Sfx.play('tourneyWhinny'); word(st, st.x + 275, gyAt(st.x + 275) - 110, 'SNAP!', '#ffb0a0', 28); hitStop(0.08); A().fx(st, st.x + 275, gyAt(st.x + 275) - 60, (X, Y) => FX.shards(X, Y, 14, ['#a8262e', '#e2a838'], 300)); }
+    const L = st.loose; if (L) { L.t += dt; if (L.home) { L.gap -= 420 * dt; if (L.gap <= 0) st.loose = null; } else { L.gap = L.t < 1 ? L.gap + 200 * dt : clamp(L.gap + (st.fast ? -72 : st.reined ? 80 : 24) * dt, 0, 260); if (st.bo.hook) { L.hook += dt / 1.0; if (Math.random() < dt * 9) Sfx.play('royalcarriageClink'); } else L.hook = Math.max(0, L.hook - dt * 0.35); if (L.hook >= 1) { L.home = true; st.stats.hooked = 1; Sfx.play('royalcarriageCheck'); word(st, st.x + 270, gyAt(st.x) - 150, 'Hooked!', '#d9ffd0', 26); } else if (st.x > EV.looseEnd) { L.home = true; hurt(st, st.x + 300); word(st, st.x + 270, gyAt(st.x) - 150, '*whistle*', '#ffffff', 20); } } }
+    // lightning strikes the wagon full of royal fireworks
+    if (!E.bolt && st.x >= EV.bolt) { E.bolt = true; if (st.wag.on) { st.fuse = { t: 0, T: 9.2 }; st.strike = 0.5; st.wag.hp = 3; Sfx.play('royalcarriageThunder'); Sfx.play('royalcarriageBoom'); hitStop(0.1); Lens.kick(0, 14); Lens.punch(0.06); st.bad = st.bad.filter(q => q.y > 100 || q.k === 'rider' || q.k === 'slim'); A().fx(st, st.x - 180, gyAt(st.x - 180) - 100, (X, Y) => { FX.boom(X, Y, 0.7); FX.sparks(X, Y, 30, '#ffe9a0'); }); if (st.bo.x < -100) { st.bo.vy = 420; st.bo.g = false; } } }
+    if (st.strike > 0) st.strike -= dt; const F = st.fuse; if (F) { F.t += dt; if (Math.random() < dt * (3 + F.t)) rocket(st); if (F.t >= F.T) { hurt(st, st.x - 200); if (st.state === 'go') hurt(st, st.x - 200); Sfx.play('royalcarriageBoom'); if (st.state === 'go') unhook(st, true); } }
+    const w = st.wag.free; if (w) { w.t += dt; w.v = Math.max(40, w.v - 210 * dt); w.x += w.v * dt; if (w.t > 0.85) { w.vy = (w.vy || 0) + 760 * dt; w.y = (w.y || 0) + w.vy * dt; w.a = (w.a || 0) - dt * 1.5; w.z = 1; } if (w.t > 1.75 && !w.boom) { w.boom = true; st.show = 7; Sfx.play('royalcarriageBoom'); Lens.kick(0, 16); A().fx(st, w.x, gyAt(w.x) + 210, (X, Y) => { FX.boom(X, Y, 1.2); FX.sparks(X, Y, 50, '#ffe9a0', -1.57, 1.1, 620); }); } if (w.t > 3) st.wag.free = null; }
+    if (st.show > 0) { st.show -= dt; if (Math.random() < dt * 3.4) burst(st, st.show > 5.2 ? 1 : 0); }
+    // the chief of the bandits
+    if (!st.foxDone && st.x >= EV.fox) { st.foxDone = true; enter(st, { k: 'fox', on: -76, x: 1 }); HUD.chapter('The Fox', ''); }
   }
-  function nerves(st, dt) {
-    const c = st.car;
-    if (Math.abs(c.tilt) > S.longTilt) { c.longT += dt; st.nerves += S.nerves.long * dt; } else c.longT = 0;
-    if (c.loose) st.nerves += S.nerves.strap * dt;
-    if (c.rev > 0) st.nerves += S.nerves.reins * dt;
-    if (st.T - st.lastBad > S.calm && !c.loose && Math.abs(c.tilt) < S.steady) st.nerves = Math.max(0, st.nerves - S.drain * dt);
-    st.nerves = Math.min(100, st.nerves);
+  function rocket(st) { const x = st.x - 180 + rnd(-30, 30), y = spotY(st, -180, 82) - 40; (st.rockets = st.rockets || []).push({ x, y, vx: st.v + rnd(-200, 160), vy: rnd(-620, -380), t: 0, c: ['#ffd76a', '#ff7a6a', '#8fd0ff', '#b8f0a0'][Math.random() * 4 | 0] }); Sfx.play('royalcarriageRocket'); }
+  function burst(st, big) { (st.fw = st.fw || []).push({ x: rnd(120, 840), y: rnd(60, 250), t: 0, s: big ? 1.7 : rnd(0.7, 1.2), k: big || Math.random() < 0.3 ? 1 : 0, c: ['#ffd76a', '#ff7a6a', '#8fd0ff', '#b8f0a0', '#ffa8e0'][Math.random() * 5 | 0] }); Sfx.play('royalcarriagePopFar'); }
+  function unhook(st, forced) { const b = st.bo; st.wag.on = false; st.wag.free = { x: st.x - 215, v: st.v, t: 0 }; st.fuse = null; if (b.x < -97) { b.x = -70; b.y = ROOF + 70; b.vy = 60; b.g = false; } if (!forced) { st.stats.unhooked = 1; word(st, st.x - 120, gyAt(st.x) - 210, 'Off you go!', '#ffe9a0', 24); } Sfx.play('royalcarriageSnap'); if (!G.manual) st.slowT = 0.6; }
+  function leapStep(st, dt) {
+    if (!G.manual) G.slow = st.x < LIP - 380 ? 0.8 : st.x < BANK - 200 ? 0.55 : 0.85; for (const it of st.items) if (it.kind === 'rib' && !it.done && it.x > LIP && leadX(st) - 20 > it.x) { it.done = true; if (st.leap.both) take(st, it); }
+    if (st.x - 66 > BANK + 46) { G.slow = 1; st.state = 'haul'; st.sT = 0; st.v = S.fast; st.jumps = []; Lens.kick(0, 20); Lens.punch(0.08); rumble(0, 1, 300); rumble(1, 1, 300); Sfx.play('royalcarriageBoom'); Sfx.play('tourneyRoar'); A().fx(st, st.x, gyAt(st.x), (X, Y) => { FX.dust(X, Y, 0, 30, 'rgba(240,205,140,0.7)'); FX.hit(X, Y - 6, { k: 1.4, dir: -1.57 }); }); st.bo.out = 0; st.bo.x = clamp(st.bo.x, -80, 80); st.bo.y = ROOF; st.bo.g = true; if (!st.leap.both) hurt(st, st.x); }
   }
-  function tumble(st, text) {
-    const h = st.hero;
-    if (h.tumble > 0) return;
-    h.tumble = S.tumbleT; h.zone = 'cart'; h.hop = null; h.duck = false; h.hold = 0; h.straw = S.tumbleT + 3;
-    st.stats.tumbles++; bad(st, 'tumble', text);
-    Sfx.play('tourneyBoing'); K.confetti(st, R.cart, R.gy - 50, 0); for (let k = 0; k < 10; k++) K.part(st, R.cart + rnd(-20, 20), R.gy - 50, rnd(-90, 90), rnd(-200, -80), 0.9, '#f2d36b', 3, 500, 'leaf');
+  function haulStep(st, dt) { // both lean back on the reins and the brake; the cake comes closer
+    st.pull = [0, 1].map(id => { const i = G.players[id].input; return !!(i.left || i.act); }); const n = st.pull.filter(Boolean).length, left = CAKE - 122 - (st.x + 425), dec = n === 2 ? clamp(st.v * st.v / (2 * Math.max(6, left)), 40, 520) : n ? 78 : 18; st.v = Math.max(n === 2 || left > 0 ? 0 : 60, st.v - dec * dt); st.x += st.v * dt; st.roll += st.v * dt * 0.4; st.gal += dt * (3 + st.v * 0.03); st.bumpV += (-st.bump * 210 - st.bumpV * 9) * dt; st.bump += st.bumpV * dt;
+    if (n && st.v > 40 && Math.random() < dt * 40) A().fx(st, st.x + [-66, 70, 210, 330][Math.random() * 4 | 0], gyAt(st.x), (X, Y) => { FX.dust(X, Y, 1, 3, 'rgba(240,205,140,0.7)'); if (n === 2) FX.sparks(X, Y, 3, '#ffd76a', -0.4, 0.5, 260); }); if (n && st.v > 60 && Math.random() < dt * 7) Sfx.play('royalcarriageSkid');
+    if (left < -20) { st.splat = true; fin(st); const y = gyAt(CAKE); Lens.kick(14, 4); hitStop(0.1); Sfx.play('royalcarriageSplat'); A().fx(st, CAKE - 60, y - 80, (X, Y) => { FX.boom(X, Y, 0.7); FX.splash(X, Y, 3, '#fff4e6'); FX.splash(X, Y, 2, '#ff9ab0'); }); } else if (st.v < 14 && left < 60 || st.v <= 0) { fin(st); }
   }
-  function spill(st, text) {
-    if (st.state !== 'go') return;
-    st.state = 'spill'; st.spillT = 0; st.stats.spills++;
-    st.car.spillDir = Math.sign(st.car.tilt) || 1;
-    bad(st, 'spill', text);
-    Sfx.play('tourneyThump'); Sfx.play('tourneyWhinny'); G.shake = 0.5;
-  }
-  function spillStep(st, dt) {
-    st.spillT += dt;
-    const c = st.car;
-    st.v = approach(st.v, 0, 400 * dt);
-    st.d += st.v * dt;
-    c.tilt = c.spillDir * (st.spillT < 0.5 ? K.lerp(1, 1.5, st.spillT / 0.5) : Math.max(0, 1.5 - (st.spillT - 1.2) * 1.5));
-    if (st.spillT >= 2.2) {
-      // the squires heave it upright and the horses bolt again; skip past any gap it fell at
-      c.tilt = 0; c.push = 0; c.kickV = 0; c.air = 0; st.v = S.cruise; st.state = 'go';
-      for (const it of st.items) if (it.kind === 'ramp' && it.fired && !it.done) { st.d = Math.max(st.d, it.d - R.cx + it.w + 40); it.done = true; }
-      if (st.hero.zone === 'hop' || st.hero.zone === 'pole' || st.hero.zone === 'horse') { st.hero.zone = 'roof'; st.hero.hop = null; st.hero.x = 300; }
-      K.msg(st, 'Upright again! Lean against the tilt (▲ ▼) to stop it tipping', '#ffffff', 2.4);
-    }
-  }
-  function royalFit(st) {
-    if (st.state !== 'go') return;
-    st.state = 'fit'; st.fitT = 0; st.stats.fits++;
-    Sfx.play('royalcarriageFit'); G.shake = 0.4;
-    K.msg(st, 'STOP THIS CARRIAGE! The King pulled the cord: back to the start of ' + st.title, '#ffd0c8', 3.2);
-  }
-  function fitStep(st, dt) {
-    st.fitT += dt;
-    st.v = approach(st.v, 0, 220 * dt); st.d += st.v * dt;
-    if (st.fitT >= 2.8) {
-      const bags = st.bagsAtStart, favs = st.favAtStart;
-      startStretch(st);
-      st.bags = bags; st.favs = favs;
-      K.msg(st, 'Off again! ' + st.title, '#ffffff', 2.2);
-    }
-  }
-  function endStretch(st) {
-    st.state = 'end'; st.endT = 0; st.lastRoom = false;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('tourneyFanfare');
-    K.pop(st, W / 2, 160, (G.level.def.done || 'Stretch done!') + ' Swap jobs!', '#ffffff', 24);
-  }
-  function arrive(st) {
-    st.state = 'end'; st.endT = 0; st.lastRoom = true; st.v = 0;
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    Sfx.play('tourneyFanfare'); Sfx.play('tourneyRoar');
-  }
+  function fin(st) { st.v = 0; st.state = 'end'; st.sT = 0; Sfx.play('royalcarriageThud'); }
   function endStep(st, dt) {
-    st.endT += dt;
-    if (!st.lastRoom) { st.d += st.v * dt; if (st.endT > 2.2) nextRoom(); return; }
-    st.kingOut = clamp((st.endT - 0.8) / 1.2, 0, 1);
-    if (st.endT > 1 && !st.party) { st.party = true; Sfx.play('tourneyCheer'); K.confetti(st, W / 2, 160, 50); K.pop(st, W / 2, 140, 'The King is safe! (and very dizzy)', '#ffffff', 26); }
-    if (st.endT > 3.6 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
+    const t = st.sT, on = (n, at, fn) => { if (t >= at && !st[n]) { st[n] = true; fn(); } }; st.gal += dt * 2; if (!st.splat) on('e0', 0.15, () => word(st, st.x + 470, gyAt(st.x) - 130, 'Phew!', '#ffffff', 24)); on('e1', 0.8, () => { Sfx.play('royalcarriageKing'); });
+    on('e2', 1.5, () => { if (st.foxOut) { st.foxIn = 0.001; Sfx.play('royalcarriageFlight'); } }); if (st.foxIn) { const w = st.foxIn; st.foxIn += dt; if (w < 0.55 && st.foxIn >= 0.55) { Sfx.play('royalcarriageSplat'); Lens.kick(0, 10); A().fx(st, CAKE, gyAt(CAKE) - 170, (X, Y) => { FX.splash(X, Y, 3, '#fff4e6'); FX.splash(X, Y, 1.5, '#ff9ab0'); }); } }
+    on('e3', 2.7, () => { Sfx.play('tourneyFanfare'); Sfx.play('tourneyCheer'); word(st, st.x + 10, gyAt(st.x) - 210, 'AGAIN!', '#ffe9a0', 44); for (let i = 0; i < 60; i++) A().fx(st, st.x + rnd(-320, 520), gyAt(st.x) - rnd(200, 420), (X, Y) => confetti(X, Y)); }); if (t > 5 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
   }
-  function mirror(st) {
-    const h = st.hero, rp = heroPos(st);
-    K.place(st.drv, R.seat, R.roofY + 46 - st.car.airH);
-    K.place(st.roof, rp.x, rp.y);
-    st.run = [0, 1].map(id => (id === st.drv ? { x: st.d + R.seat, y: 0 } : { x: st.d + rp.x, y: rp.y }));
-    if (h) st.run[st.roof].zone = h.zone;
-  }
-  function heroPos(st) {
-    const h = st.hero, c = st.car, lift = c.airH;
-    if (h.zone === 'cart' || h.tumble > 0) { const u = clamp(1 - h.tumble / S.tumbleT, 0, 1); return { x: K.lerp(R.cart, R.roofL + 6, K.smooth((u - 0.6) / 0.4)), y: K.lerp(R.gy - 40, R.roofY, K.smooth((u - 0.6) / 0.4)) - lift }; }
-    if (h.hop) {
-      const u = clamp(h.hop.t / S.hopT, 0, 1), y0 = spotY(h.hop.from), y1 = spotY(h.hop.to);
-      return { x: K.lerp(h.hop.fromX, h.hop.toX, u), y: K.lerp(y0, y1, u) - Math.sin(u * Math.PI) * 30 - lift };
-    }
-    return { x: h.x, y: spotY(h.zone) - lift };
-  }
-  function spotY(z) { return z === 'pole' ? R.gy - 52 : z === 'horse' ? R.gy - 66 : R.roofY; }
 
-  /* ---------- what to do next (the prompts, the HUD chips and the computer brain all read this) ---------- */
-  function plan(st) {
-    if (st.planMemo && st.planMemo.n === G.tickN && st.planMemo.k === st.k) return st.planMemo.p;
-    const p = planNow(st);
-    st.planMemo = { n: G.tickN, k: st.k, p };
-    return p;
+  /* ---------- pieces that fly about (paint only) ---------- */
+  function bit(st, k, x, y, vx, vy, s) { if (k === 'none') return; st.bits.push({ k, x, y, vx, vy, s, a: rnd(0, 6), va: rnd(-8, 8), t: 0, seed: (Math.random() * 6) | 0 }); if (st.bits.length > 90) st.bits.shift(); }
+  function bits(st, dt) {
+    for (const b of st.bits) { b.t += dt; if (b.rest) continue; b.vy += 980 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; const g = gyAt(b.x) + 2 + b.seed * 4; if (b.y > g && b.vy > 0 && !inGap(b.x) && !(b.x > LIP && b.x < BANK) && b.y < g + 60) { b.y = g; if (b.vy > 150) { b.vy *= -0.35; b.vx *= 0.6; b.va *= 0.5; } else { b.rest = true; if (b.k === 'beam') b.a = Math.round(b.a / Math.PI) * Math.PI - slope(b.x) + (b.seed - 2.5) * 0.09; } } } st.bits = st.bits.filter(b => b.t < 5 && b.x > st.x - 1000);
+    for (const r of st.rockets || []) { r.t += dt; r.vx += rnd(-900, 900) * dt; r.vy += rnd(-700, 500) * dt; r.x += r.vx * dt; r.y += r.vy * dt; if (r.t > 0.75 && !r.pop) { r.pop = true; Sfx.play('royalcarriagePopFar'); A().fx(st, r.x, r.y, (X, Y) => { FX.ring(X, Y, 44, r.c, 3, 0.45); FX.sparks(X, Y, 22, r.c, null, 0, 280); }); } } if (st.rockets) st.rockets = st.rockets.filter(r => !r.pop); if (st.fw) { for (const f of st.fw) f.t += dt; st.fw = st.fw.filter(f => f.t < 1.7); }
+    if (st.hurtT > 0) st.hurtT -= dt; if (st.mend > 0) st.mend = Math.max(0, st.mend - dt * 1.2); if (st.gate && st.gate.t9 != null) st.gate.t9 += dt;
   }
+
+  /* ---------- the camera ---------- */
+  function frame(st, dt, cut) {
+    if (st.slowT > 0) { st.slowT -= dt; G.slow = st.slowT > 0 ? 0.5 : 1; }
+    Lens.free = true; const Y = h(st.x + 80); st.camX = st.x - 430; if (cut || st.camY === undefined) st.camY = -Y; else { st.camY += (-Y - st.camY) * Math.min(1, dt * 6); }
+    let z = 0.83, x = 648, y = 258, r = 1.7; if (st.state === 'start') { z = 1.3; x = 690; y = 312; r = 1.2; } else if (st.state === 'go') { if (st.loose) { z = 0.78; x = 690; } else if (st.fuse) { z = 0.87; x = 590; y = 266; } else if (st.fast) { z = 0.8; x = 672; } else if (st.gate && st.gate.t >= 0 && st.x < GATE) { x = 690; } if (st.x > LIP - 1000) { z = 0.76; x = 720; y = 236; } } else if (st.state === 'leap') { z = 0.76; x = 640; y = 210; r = 2.4; } else if (st.state === 'haul') { z = 0.84; x = 690; y = 262; } else if (st.state === 'end') { z = st.sT < 2.3 ? 0.98 : 1.12; x = st.sT < 2.3 ? 720 : 600; y = 306; r = 1.6; } else if (st.state === 'tip') { z = 1.02; x = 520; y = 300; r = 3; }
+    if (cut) Lens.cut(z, x, y); else Lens.to(dt, z, x, y, r);
+  }
+  // where a part of the train is: its foot on the road, the jump's wave and the coach's springs in it
+  const footY = (st, rx) => gyAt(st.x + rx) - lift(st, st.x + rx);
+  // a spot of the train (rx along it, y above the road) in the land; coach and wagon tilt as one piece
+  function spot(st, rx, y) {
+    if (rx > 160) { const L = st.loose ? st.loose.gap : 0, lead = rx > 276 + L * 0.5; return [st.x + rx, footY(st, lead ? 335 + L : 215) - y - Math.sin(st.gal + (lead ? 0 : 2.1) + 0.6) * 2]; }
+    const wg = rx < -112 && st.wag.on, m = wg ? -215 : 0, [p, q] = wg ? [-265, -165] : [-66, 70], ya = footY(st, p), yb = footY(st, q), a = Math.atan2(yb - ya, q - p), x = rx - m; return [st.x + m + x * Math.cos(a) + y * Math.sin(a), (ya + yb) / 2 + (wg ? 0 : 2) + x * Math.sin(a) - y * Math.cos(a) - (wg ? 0 : st.bump)];
+  }
+  const spotY = (st, rx, y) => spot(st, rx, y)[1], tiltAt = (st, rx) => (rx > 160 ? 0 : rx < -112 && st.wag.on ? frameA(st, -265, -165) : frameA(st, -66, 70));
+  const frameA = (st, a, b) => Math.atan2(footY(st, b) - footY(st, a), b - a);
+  function heroAt(st, id) { if (id === 0) return spot(st, 114, 84); const b = st.bo; return spot(st, b.x, b.y); }
+  function mirror(st) { for (const id of [0, 1]) { const [x, y] = heroAt(st, id); K.place(id, Lens.sx(x - st.camX), Lens.sy(y - st.camY)); } st.run = [0, 1].map(id => { const [x, y] = heroAt(st, id); return { x, y }; }); }
+
+  /* ---------- what to do next ---------- */
+  function plan(st) { if (st.memo && st.memo.n === G.tickN && st.memo.s === st.state) return st.memo.p; const p = planNow(st); st.memo = { n: G.tickN, s: st.state, p }; return p; }
   function planNow(st) {
-    const c = st.car, h = st.hero, v = Math.max(60, st.v), tell = S.duckTell + (st.gold ? S.goldTell : 0);
-    const ahead = [];
-    for (const it of st.items) {
-      if (it.done) continue;
-      if (it.br && it.br !== branchAt(st, it.d)) continue;
-      const sx = it.d - st.d;
-      const atRoof = (sx - R.roofR) / v, atCar = (sx - R.cx - 60) / v, atHorse = (sx - R.horse) / v;
-      if (it.kind === 'low') ahead.push({ kind: 'low', t: atRoof, clear: (sx - R.roofL + 24) / v, job: 'roof', tell: atRoof < tell });
-      else if (it.kind === 'fav') ahead.push({ kind: 'fav', hi: it.hi, ramp: it.who === 'ramp', t: (sx - (it.hi ? 280 : R.pole)) / v, sx, job: 'roof' });
-      else if (it.kind === 'ramp') ahead.push({ kind: 'ramp', gap: it.gap, t: (sx - R.cx - 70) / v, job: 'both' });
-      else if (it.kind === 'geese' || it.kind === 'sheep') { if (!it.scared) ahead.push({ kind: 'animals', t: atHorse, sx, job: 'driver' }); }
-      else if (it.kind === 'ox') ahead.push({ kind: 'ox', t: (it.d - st.d - R.horse - 60) / Math.max(10, v - S.oxV), near: sx < W + 380, off: it.off || 0, job: 'driver' });
-      else if (it.kind === 'bump' || it.kind === 'pothole') ahead.push({ kind: 'bump', t: atCar, job: 'driver' });
-      else if (it.kind === 'fork') ahead.push({ kind: 'fork', t: atHorse, picked: !!it.picked, job: 'driver' });
-      else if (it.kind === 'bank') ahead.push({ kind: 'bank', t: atCar, amt: it.amt, job: 'driver' });
+    const p = { why: '' }, o = { why: '' }, out = { p, o }, lx = leadX(st), len = jumpLen(st), b = st.bo;
+    if (st.state === 'haul') { p.slow = o.slow = true; return out; } if (st.state !== 'go') return out;
+    // ---- Pip: the next thing on the road
+    const free = !st.jumps.some(j => lx < j.x0 + j.len + 6), rd = st.bad.find(q => q.k === 'rider' && ['in', 'work'].includes(q.st) && q.x < LEAD + S.whipR - 20);
+    const n = st.items.find(it => !it.done && ['low', 'gap', 'geese', 'rope'].includes(it.kind) && it.x + (it.w > 0 ? it.w : 0) > lx - 20), d = n ? n.x - lx : 1e9; p.d = d;
+    if (n && (n.kind === 'low' || n.kind === 'gap')) { const c = d + (n.kind === 'gap' ? n.w / 2 : 0) + 6, wide = n.kind === 'gap' && n.w > 140; if (wide && d < 1000) { p.fast = true; p.wide = true; } p.jump = free && c <= len / 2 + 5; p.soon = c < len / 2 + st.v * 0.62; p.why = 'jump'; p.near = d < 520; }
+    if (n && (n.kind === 'geese' || n.kind === 'rope')) { p.why = 'whip'; p.whip = d < S.whipR - 30 && st.whipCd <= 0; p.soon = d < S.whipR + 80; }
+    if (rd) { p.rider = true; if (!p.jump && (rd.st === 'work' || rd.x < LEAD + 230)) { p.whip = st.whipCd <= 0; p.soonW = true; } }
+    const ct = st.items.find(it => it.kind === 'cart' && it.on && !it.away && !it.gone); if (ct && ct.x - 104 - lx < 300) { p.slow = ct.x - 104 - lx < 215 || st.v > 230; p.fast = false; p.cart = true; }
+    if (st.gate && st.gate.t >= 0 && st.x < GATE + 100 || st.loose && !st.loose.home) p.fast = true; if (st.x > LIP - 1000) { p.fast = true; p.jump = false; p.hop = !st.hop[0] && lx > LIP - 520; o.hop = !st.hop[1] && lx > LIP - 520; p.why = 'hop'; }
+    // ---- Bo: duck and jump first, then the job, then the bandits
+    if (b.out > 0) return out; const wx = st.x + b.x, up = b.y > ROOF - 34, ov = st.items.find(it => (it.kind === 'over' || it.kind === 'skim') && !it.hitB && it.x > wx - 4), t = ov ? (ov.x - wx) / Math.max(60, st.v) : 9; o.t = t; o.ov = ov;
+    if (ov && up) { if (ov.kind === 'over') { if (t < 0.9) o.warn = 'down'; if (t < 0.24) { o.duck = true; o.why = 'duck'; return out; } } else { if (t < 0.9) o.warn = 'jump'; if (t < 0.24 && b.g) { o.jump = true; o.why = 'skim'; return out; } } }
+    const go = (x, r = 12) => { const dx = x - b.x; if (Math.abs(dx) <= r) return true; o.dir = Math.sign(dx); if (o.dir > 0 && (b.x < -98 && b.x > -128 && b.y < ROOF - 10 || b.x > 124 && b.x < 146 || b.x > 232 && b.x < 256 && x > 262) && b.g) o.jump = true; if (o.dir < 0 && (b.x < 194 && b.x > 176 || b.x > 98 && b.x < 122 && b.y < ROOF - 10 || b.x > 296 && b.x < 312 + (st.loose ? st.loose.gap : 0) && b.x > 270) && b.g) o.jump = true; if (o.dir > 0 && ov && ov.kind === 'over' && up && t < 0.5 && Math.abs(dx) > 60) o.dir = 0; return false; };
+    if (st.loose && !st.loose.home) { o.why = 'hook'; if (go(222, 26)) { o.hold = st.loose.gap < 40; } return out; }
+    if (st.fuse) { o.why = 'coupling'; if (up ? go(-78, 12) : b.x < -97 ? go(-120, 20) : go(-78, 12)) o.act = b.cd <= 0; return out; }
+    const L = st.bad.filter(q => q.k !== 'rider' && q.st !== 'off').sort((q, r) => (q.k === 'nick' ? (q.st === 'work' ? 0 : 1) : 2) - (r.k === 'nick' ? (r.st === 'work' ? 0 : 1) : 2) || Math.abs(q.x - b.x) - Math.abs(r.x - b.x)), q = L[0];
+    if (q) {
+      o.q = q; o.why = q.k; const dx = q.x - b.x;
+      if (q.k === 'nick' || q.k === 'slim') { if (Math.abs(dx) < 42 && Math.abs(q.y - b.y) < 56) { if (b.face !== Math.sign(dx) && Math.abs(dx) > 20) o.dir = Math.sign(dx); else o.act = b.cd <= 0 && q.st !== 'in'; } else go(q.x - Math.sign(dx) * 34, 6); return out; }
+      if (!up) { go(clamp(q.x > 0 ? -60 : 60, -80, 80)); return out; }
+      if (q.k === 'moll') { if (q.st === 'slam') { if (q.t > 0.36 && q.t < 0.62 && b.g) o.jump = true; else if (Math.abs(dx) < 100 && q.t < 0.3) o.dir = -Math.sign(dx); } else if (q.st === 'open' || Math.sign(-dx) !== q.face && Math.abs(dx) < 50) { if (Math.abs(dx) < 46) { if (b.face !== Math.sign(dx)) o.dir = Math.sign(dx); else o.act = b.cd <= 0; } else o.dir = Math.sign(dx); } else if (Math.abs(dx) < 62) o.dir = -Math.sign(dx) * (Math.abs(b.x) > 84 && Math.sign(b.x) === -Math.sign(dx) ? 0 : 1); return out; }
+      if (q.k === 'fox') { const far = q.x > 0 ? -30 : 30; if (q.st === 'dizzy') { if (Math.abs(dx) < 46) { if (b.face !== Math.sign(dx)) o.dir = Math.sign(dx); else o.act = b.cd <= 0; } else o.dir = Math.sign(dx); } else if (q.st === 'crouch') { if (q.t > 0.5 && b.g) o.jump = true; else if (Math.abs(b.x - far) > 14) o.dir = Math.sign(far - b.x); } else if (q.st === 'dash') { if (b.g && dx * q.face < 0) o.jump = true; } else go(far, 14); return out; }
     }
-    ahead.sort((a, b) => a.t - b.t);
-    const out = { ahead, drv: { speed: 'cruise', lean: 0, whip: false, fork: null }, roof: { zone: 'roof', x: 300, duck: false, act: false, hold: false, why: 'ride', jump: false } };
-    const nextRamp = ahead.find(a => a.kind === 'ramp' && a.t > -0.1);
-    const nextLow = ahead.find(a => a.kind === 'low' && a.clear > 0);
-    const ox = ahead.find(a => a.kind === 'ox');
-    const animals = ahead.find(a => a.kind === 'animals' && a.t < (S.scare - 40) / v && a.t > 0);
-    // ---- the driver
-    const D = out.drv;
-    const sd = stopDist(st);
-    if (sd !== null && sd < S.stopZone) D.speed = c.loose ? 'cruise' : sd < 330 ? 'stop' : 'cruise';
-    else if (ox && ox.near && ox.off < 1) D.speed = 'slow';
-    else if (nextRamp && nextRamp.t < 2.2) D.speed = 'fast';
-    else if (h.zone === 'pole' && c.loose) D.speed = 'cruise';
-    else if (nextLow && nextLow.t < 1.6 && h.zone === 'roof' && !h.duck && st.roofLate) D.speed = 'slow';
-    if (animals && c.cd <= 0) D.whip = true;
-    if (c.rev > 0) D.speed = 'cruise';
-    // lean against the tilt (and its trend), with a dead band so it doesn't flutter
-    const trend = c.tilt + c.kickV * 0.25 + (st.bank ? st.bank.amt : 0) * 0.5 + (c.loose ? c.loose.side * 0.25 : 0) + c.push * 0.3;
-    D.lean = trend > 0.12 ? 1 : trend < -0.12 ? -1 : 0;
-    const fk = forkAhead(st);
-    if (fk && !fk.picked) D.fork = 'L'; // the smoother road (the computer driver's default)
-    D.tiltUrgent = Math.abs(c.tilt) > 0.55;
-    // ---- the roof hero: the soonest threat first (duck, then the reins bandit, the crown, the luggage, a strap)
-    const Rf = out.roof;
-    const bandit = st.bandits.filter(b => b.state !== 'fall' && b.state !== 'flee' && b.state !== 'gone');
-    const reinsB = bandit.find(b => b.zone === 'horse');
-    const roofB = bandit.filter(b => b.zone === 'roof').sort((a, b) => (a.goal === 'crown' ? 0 : 1) - (b.goal === 'crown' ? 0 : 1));
-    const rampSoon = nextRamp && nextRamp.t < 1.4;
-    const lowSoon = nextLow && nextLow.t < 0.45;
-    if (rampSoon) { Rf.zone = 'roof'; Rf.x = 300; Rf.why = 'ramp'; }
-    else if (reinsB) { Rf.zone = 'horse'; Rf.why = 'reins'; Rf.act = h.zone === 'horse'; }
-    else if (roofB.length) {
-      // stand beside the bandit on the side you're already on, face it, shove
-      const b = roofB[0], dx = (b.x - h.x) * h.face;
-      // (the side is sticky within 10 px, so a hero standing right on the bandit doesn't flip round every step)
-      let side = st.sideMemo || 1; if (Math.abs(h.x - b.x) > 10 || !st.sideMemo) side = h.x >= b.x ? 1 : -1; st.sideMemo = side;
-      Rf.zone = 'roof'; Rf.x = clamp(b.x + side * 20, R.roofL, R.roofR); Rf.face = -side; Rf.why = b.goal; Rf.target = b;
-      Rf.act = h.zone === 'roof' && dx > -4 && dx < 40;
-    }
-    else if (c.loose) { Rf.zone = 'pole'; Rf.why = 'strap'; Rf.hold = h.zone === 'pole'; }
-    else {
-      // favours, but only when nothing else is close
-      const fav = ahead.find(a => a.kind === 'fav' && a.t > -0.1 && a.t < 2.2);
-      if (fav && !fav.hi) { Rf.zone = 'pole'; Rf.why = 'favour'; }
-      else { Rf.zone = 'roof'; Rf.x = fav && fav.hi ? 300 : 300; Rf.why = fav ? 'favour' : 'ride'; }
-    }
-    if (lowSoon && (h.zone === 'roof' || Rf.zone === 'roof')) { Rf.duck = h.zone === 'roof'; if (Rf.duck) { Rf.act = false; Rf.why = 'duck'; } }
-    // a low thing passing over the roof while you're out on the pole is fine: stay put until it has passed
-    if (nextLow && nextLow.t < 0.9 && h.zone !== 'roof' && Rf.zone === 'roof' && !rampSoon) Rf.zone = h.zone === 'hop' ? 'roof' : h.zone;
-    return out;
+    const r = st.items.find(it => it.kind === 'rib' && !it.done && it.y > 200 && it.x > wx - 10 && it.x < LIP - 10); if (r && up && b.g && (r.x - wx) / st.v < 0.3) { o.jump = true; o.why = 'ribbon'; return out; } if (o.hop) return out; o.why = 'ready'; go(-6, 20); return out;
   }
 
-  /* ---------- drawing ---------- */
-  function draw(st) {
-    const t = st.clock, c = st.car, night = st.night;
-    const shake = st.shakeT > 0 ? (st.shakeT -= 1 / 60, (Math.random() - 0.5) * 5) : 0;
-    K.sky(st.d, t, { dusk: night });
-    K.hills(st.d, { base: 330, castle: st.k >= 2, dim: night ? 0.35 : 0 });
-    // scenery by stretch
-    if (st.k === 0) { K.pavilions(st.d, 380, { par: 0.3, s: 0.8 }); K.pennants(-((st.d * 0.5) % 400), -((st.d * 0.5) % 400) + 1400, 250, t, { sag: 30 }); }
-    else if (st.k === 1) drawTown(st, t);
-    else if (st.k === 2) drawForest(st, t, true);
-    else drawRavine(st, t);
-    ctx.save(); ctx.translate(shake, 0);
-    drawRoad(st, t);
-    // items that stand on the road or beside it (behind the carriage)
-    for (const it of st.items) { const sx = it.d - st.d; if (sx < -200 || sx > W + 260) continue; drawGroundItem(st, it, sx, t); }
-    drawStand(st, t);
-    drawCart(st, t);
-    drawRig(st, t);
-    for (const b of st.bandits) drawBandit(st, b, t);
-    drawHero(st, t);
-    // overhead things in front
-    for (const it of st.items) { const sx = it.d - st.d; if (sx < -260 || sx > W + 260) continue; if (it.kind === 'low') drawLow(st, it, sx, t); if (it.kind === 'fav' && !it.done) drawFav(st, it, sx, t); }
-    drawTells(st, t);
-    K.drawParts(st, 0);
-    ctx.restore();
-    if (night) { ctx.fillStyle = 'rgba(30,20,60,0.18)'; ctx.fillRect(0, 0, W, H); }
+  /* ---------- drawing: the land ---------- */
+  const put = (key, x, y, box, paint, k) => Lens.pic('rc' + key, x, y, box, paint, k || 1.15), st0 = { did: -1 };
+  const at = (x, y, fn, a = 0, s = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1) ctx.scale(s, s); fn(); ctx.restore(); };
+  let glowPic = null; function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
+  const zone = x => { const q = [[8950, 9380], [19180, 19700], [29060, 29620]]; for (let i = 2; i >= 0; i--) if (x > q[i][0]) return [i, i + 1, L01((x - q[i][0]) / (q[i][1] - q[i][0]))]; return [0, 1, 0]; };
+  function pieces(key, v, w, up, down, a, b, paint, k = 1) { // a long painted band that follows the road, one piece ahead of the ride
+    const one = i => { const xa = i * w, y = Math.round(gyAt(xa + w / 2)); put(key + i, 0, 0, [xa, y - up, xa + w + 0.8, y + down], c => paint(c, xa, xa + w), k); }, i0 = Math.max(Math.floor(a / w), Math.floor(v.x / w)), i1 = Math.min(Math.floor((b - 1) / w), Math.floor((v.x + v.w) / w)); for (let i = i0; i <= i1; i++) one(i);
+    for (const n of [i1 + 1, i1 + 2]) if (i1 >= i0 && n * w < b && !Lens._pics.has('rc' + key + n) && st0.did !== G.clock) { st0.did = G.clock; ctx.save(); ctx.globalAlpha = 0; one(n); ctx.restore(); }
   }
-  function drawTown(st, t) {
-    const off = st.d * 0.45, step = 150;
-    for (let i = Math.floor(off / step) - 1; i < Math.floor(off / step) + 9; i++) {
-      const x = i * step - off, h = 110 + K.hash(i) * 70, col = ['#f2e2c0', '#e8d0a8', '#f6ead2'][i % 3], top = 400 - h;
-      const roof = ['#b8463a', '#8a5a3a', '#6a6a7a'][(i + 1) % 3];
-      // a chimney behind the roof
-      if (K.hash(i + 40) > 0.4) { ctx.fillStyle = '#9a6a4a'; ctx.fillRect(x + 92, top - 44, 14, 30); ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + 100, top - 44, 6, 30); ctx.fillStyle = '#6a4a3a'; ctx.fillRect(x + 90, top - 48, 18, 5); }
-      // plaster wall, shaded towards the right and at the foot
-      ctx.fillStyle = col; ctx.fillRect(x, top, 130, h);
-      ctx.fillStyle = 'rgba(120,80,40,0.12)'; ctx.fillRect(x + 65, top, 65, h);
-      const fg = ctx.createLinearGradient(0, 360, 0, 400); fg.addColorStop(0, 'rgba(90,60,30,0)'); fg.addColorStop(1, 'rgba(90,60,30,0.22)'); ctx.fillStyle = fg; ctx.fillRect(x, 360, 130, 40);
-      // timber framing: posts, a beam, braces, with a lit edge
-      ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 4; ctx.strokeRect(x, top, 130, h);
-      ctx.beginPath(); ctx.moveTo(x, 400 - h * 0.5); ctx.lineTo(x + 130, 400 - h * 0.5); ctx.moveTo(x + 65, top); ctx.lineTo(x + 65, 400); ctx.moveTo(x, top); ctx.lineTo(x + 65, 400 - h * 0.5); ctx.moveTo(x + 130, top); ctx.lineTo(x + 65, 400 - h * 0.5); ctx.stroke();
-      ctx.strokeStyle = 'rgba(200,150,100,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 1, 400 - h * 0.5 - 1.5); ctx.lineTo(x + 129, 400 - h * 0.5 - 1.5); ctx.stroke();
-      // the roof: tiles in rows, a shaded right slope, a dark eave line
-      ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - 10, top); ctx.lineTo(x + 65, top - 50); ctx.lineTo(x + 140, top); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = shade(roof, 0.18); ctx.beginPath(); ctx.moveTo(x + 65, top - 50); ctx.lineTo(x + 140, top); ctx.lineTo(x + 65, top); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = shade(roof, 0.32); ctx.lineWidth = 1;
-      ctx.beginPath(); for (let r = 1; r < 4; r++) { const ry = top - 50 + r * 12.5, hw = 75 * r / 4; ctx.moveTo(x + 65 - hw, ry); ctx.lineTo(x + 65 + hw, ry); } ctx.stroke();
-      ctx.strokeStyle = shade(roof, 0.45); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 10, top); ctx.lineTo(x + 65, top - 50); ctx.lineTo(x + 140, top); ctx.closePath(); ctx.stroke();
-      ctx.fillStyle = 'rgba(40,20,10,0.25)'; ctx.fillRect(x, top, 130, 4);
-      // windows: frames, panes, a glint, shutters and a flower box
-      for (const wx of [x + 20, x + 86]) {
-        ctx.fillStyle = '#5e3a1c'; ctx.fillRect(wx - 3, top + 15, 30, 26);
-        ctx.fillStyle = '#4a6a8a'; ctx.fillRect(wx, top + 18, 24, 20);
-        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.moveTo(wx + 2, top + 36); ctx.lineTo(wx + 12, top + 20); ctx.lineTo(wx + 17, top + 20); ctx.lineTo(wx + 7, top + 36); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#5e3a1c'; ctx.fillRect(wx + 11, top + 18, 2, 20); ctx.fillRect(wx, top + 27, 24, 2);
-        ctx.fillStyle = K.BANNER[(i + (wx > x + 50 ? 1 : 3)) % 4]; ctx.fillRect(wx - 9, top + 16, 6, 24); ctx.fillRect(wx + 27, top + 16, 6, 24);
-        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(wx - 5, top + 16, 2, 24); ctx.fillRect(wx + 31, top + 16, 2, 24);
-        if (K.hash(i * 3 + wx) > 0.45) { ctx.fillStyle = '#7a4a24'; ctx.fillRect(wx - 2, top + 40, 28, 5); for (let f = 0; f < 4; f++) { ctx.fillStyle = f % 2 ? '#ff6a8a' : '#ffd23a'; circ(wx + 2 + f * 7, top + 39, 2.6); ctx.fill(); } }
-      }
-      // a door on the ground floor
-      if (h > 140) { ctx.fillStyle = '#6a3a1c'; ctx.beginPath(); ctx.moveTo(x + 30, 400); ctx.lineTo(x + 30, 372); ctx.arc(x + 40, 372, 10, Math.PI, TAU); ctx.lineTo(x + 50, 400); ctx.fill(); ctx.fillStyle = '#ffd23a'; circ(x + 46, 388, 1.6); ctx.fill(); }
-      // a market stall awning with scallops and shade
-      if (i % 2 === 0) {
-        ctx.fillStyle = 'rgba(40,20,10,0.25)'; ctx.fillRect(x + 12, 368, 106, 6);
-        for (let k = 0; k < 5; k++) { const c = k % 2 ? '#f6ecd0' : K.BANNER[i % 5]; ctx.fillStyle = c; ctx.fillRect(x + 10 + k * 22, 352, 22, 16); ctx.beginPath(); ctx.arc(x + 21 + k * 22, 368, 11, 0, Math.PI); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x + 10 + k * 22, 362, 22, 6); }
-        ctx.strokeStyle = 'rgba(60,30,10,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(x + 10, 352, 110, 16);
-        ctx.fillStyle = '#8a5a32'; ctx.fillRect(x + 10, 368, 4, 34); ctx.fillRect(x + 116, 368, 4, 34);
-        // goods on the counter
-        ctx.fillStyle = '#7a4a24'; ctx.fillRect(x + 14, 388, 102, 6);
-        for (let g = 0; g < 6; g++) { ctx.fillStyle = ['#e04a3a', '#ffb02a', '#8ac04a', '#f2e6c8'][(g + i) % 4]; circ(x + 24 + g * 16, 385, 4.5); ctx.fill(); }
-      }
-    }
-    K.pennants(-((st.d * 0.6) % 300), -((st.d * 0.6) % 300) + 1300, 230, t, { sag: 22 });
+  function scene(st, k, part) {
+    const s = M().scenes[k]; if (part === 0) { put('sky' + k, 0, 0, [-60, -60, 1020, 600], c => s.sky(c), 1); return; } const q = part === 1 ? s.far : s.mid;
+    Lens.layer(q.p, st.camX, st.camY, v => { for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) Lens.strip('rc' + (part === 1 ? 'far' : 'mid') + k, n * q.len, 0, 860, q.len, q.len / 5, q.paint, { top: -130, k: 0.9 }); }, part === 1 ? 0.03 : 0.12);
   }
-  function drawForest(st, t, dusk) {
-    for (const [par, col, base, sc] of [[0.25, dusk ? '#3a5a4a' : '#5a9a5a', 360, 0.8], [0.55, dusk ? '#24402e' : '#3e7a3e', 400, 1.1]]) {
-      const off = st.d * par, step = 90 * sc, trunk = dusk ? '#2a1e14' : '#6a4a2a';
-      for (let i = Math.floor(off / step) - 1; i < Math.floor(off / step) + 14; i++) {
-        const x = i * step - off + K.hash(i * 7) * 30, h = (120 + K.hash(i) * 90) * sc, cy = base - h * 0.6;
-        ctx.fillStyle = trunk; ctx.fillRect(x - 6 * sc, base - h * 0.4, 12 * sc, h * 0.4 + 20);
-        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 1 * sc, base - h * 0.4, 5 * sc, h * 0.4 + 20);
-        // a crown made of clumps: dark underside, base colour, lit clumps on the upper left
-        ctx.fillStyle = shade(col, 0.18); ctx.beginPath(); ctx.ellipse(x + 4 * sc, cy + 8 * sc, 46 * sc, h * 0.4, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, cy, 44 * sc, h * 0.38, 0, 0, TAU); ctx.fill();
-        for (let c = 0; c < 4; c++) { const a = -2.4 + c * 0.55, r = 15 * sc; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 30 * sc, cy + Math.sin(a) * h * 0.26, r, 0, TAU); ctx.fill(); }
-        ctx.fillStyle = tint(col, 0.16); for (let c = 0; c < 3; c++) { circ(x - 16 * sc + c * 12 * sc, cy - h * 0.2 + Math.abs(c - 1) * 8 * sc, 9 * sc); ctx.fill(); }
-      }
-    }
-    // a soft mist between the trees and the road
-    const mg = ctx.createLinearGradient(0, 340, 0, 420); mg.addColorStop(0, 'rgba(220,235,220,0)'); mg.addColorStop(1, dusk ? 'rgba(80,90,110,0.25)' : 'rgba(220,235,220,0.3)');
-    ctx.fillStyle = mg; ctx.fillRect(0, 340, W, 80);
+  function backdrop(st) {
+    const c = st.x + 215, [a, b, m] = zone(c), t = st.clock, wi = WAY.findIndex(q => q[0] < c + 900 && q[1] > c - 900), cut = wi < 0 ? 0 : Lens.sx((WAY[wi][0] + WAY[wi][1]) / 2 - st.camX), side = (k, x0, x1, fn) => { ctx.save(); ctx.beginPath(); ctx.rect(x0, -80, x1 - x0, H + 160); ctx.clip(); fn(k); ctx.restore(); };
+    const two = fn => { if (wi < 0) fn(m > 0.5 ? b : a); else if (cut > W + 60) fn(wi); else if (cut < -60) fn(wi + 1); else { side(wi, -80, cut, fn); side(wi + 1, cut, W + 80, fn); } }; two(k => scene(st, k, 0)); const pass = (a === 2 ? 1 - m : 0) + (b === 2 ? m : 0), wood = (a === 1 ? 1 - m : 0) + (b === 1 ? m : 0);
+    if (st.flash && pass > 0.2) bolt(st, pass); if (st.fw) for (const f of st.fw) firework(f); birds(st, t, a, m); two(k => scene(st, k, 1)); two(k => scene(st, k, 2));
+    if (wood > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const x = ((i * 190 - st.camX * 0.25) % 1330 + 1330) % 1330 - 190, g = ctx.createLinearGradient(x + 120, 0, x - 40, 470), q = wood * (0.13 + 0.05 * Math.sin(t * 0.8 + i * 2)); g.addColorStop(0, 'rgba(255,226,130,' + q.toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + 90, -20); ctx.lineTo(x + 170 + i * 6, -20); ctx.lineTo(x + 40, 480); ctx.lineTo(x - 80, 480); ctx.fill(); } ctx.restore(); }
+    if (pass > 0.05) { const g = ctx.createLinearGradient(0, 300, 0, H); g.addColorStop(0, 'rgba(120,140,170,0)'); g.addColorStop(1, 'rgba(120,140,170,' + (0.3 * pass).toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 300, W, 240); }
+    if (st.show > 0 || st.fw && st.fw.length) { ctx.fillStyle = 'rgba(255,220,150,0.05)'; ctx.fillRect(0, 0, W, H); } return true;
   }
-  function drawRavine(st, t) {
-    // a river far below the half-built bridge, scaffolding towers going past
-    const rg = ctx.createLinearGradient(0, 470, 0, H); rg.addColorStop(0, '#6a8aaa'); rg.addColorStop(1, '#3e5a7a');
-    ctx.fillStyle = rg; ctx.fillRect(0, 470, W, 70);
-    // rocky banks along the top of the water
-    ctx.fillStyle = '#7a6a5a'; ctx.beginPath(); ctx.moveTo(0, 476);
-    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, 468 + K.hash(Math.floor((x + st.d * 0.9) / 24)) * 8);
-    ctx.lineTo(W, 476); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 2;
-    for (let k = 0; k < 8; k++) { const x = ((k * 140 - st.d * 0.9) % (W + 140) + W + 140) % (W + 140) - 70; ctx.beginPath(); ctx.moveTo(x, 500 + (k % 3) * 10); ctx.quadraticCurveTo(x + 20, 497 + (k % 3) * 10, x + 40, 500 + (k % 3) * 10); ctx.stroke(); }
-    const off = st.d * 0.6;
-    for (let i = Math.floor(off / 260) - 1; i < Math.floor(off / 260) + 6; i++) {
-      const x = i * 260 - off;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#5e4a2e'; ctx.lineWidth = 7;
-      ctx.beginPath(); ctx.moveTo(x, 470); ctx.lineTo(x, 300); ctx.moveTo(x + 60, 470); ctx.lineTo(x + 60, 300); ctx.moveTo(x, 470); ctx.lineTo(x + 60, 390); ctx.lineTo(x, 300); ctx.stroke();
-      ctx.strokeStyle = '#8a6a42'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(x, 470); ctx.lineTo(x, 300); ctx.moveTo(x + 60, 470); ctx.lineTo(x + 60, 300); ctx.moveTo(x, 470); ctx.lineTo(x + 60, 390); ctx.lineTo(x, 300); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,220,170,0.35)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(x - 1.5, 470); ctx.lineTo(x - 1.5, 300); ctx.moveTo(x + 58.5, 470); ctx.lineTo(x + 58.5, 300); ctx.stroke();
-      ctx.lineCap = 'butt';
-      ctx.fillStyle = '#5e3a1c'; ctx.fillRect(x - 6, 298, 72, 6); ctx.fillRect(x - 6, 386, 72, 5);
-      ctx.fillStyle = '#c8c4b8'; for (const [bx, by] of [[0, 301], [60, 301], [0, 388], [60, 388]]) { circ(x + bx, by, 1.6); ctx.fill(); }
+  function bolt(st, k) { const f = st.flash, u = f.t / 0.7, R = Brush.rng(f.s); ctx.save(); ctx.globalAlpha = k * Math.pow(1 - u, 1.6); ctx.fillStyle = 'rgba(190,210,255,0.28)'; ctx.fillRect(0, 0, W, H); let x = f.x, y = -10; const pts = [[x, y]]; while (y < 380) { x += R(-34, 34); y += R(22, 44); pts.push([x, y]); } for (const [w, col] of [[11, 'rgba(140,170,255,0.3)'], [5, 'rgba(200,220,255,0.6)'], [2.2, '#ffffff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p))); const q = pts[4]; ctx.moveTo(...q); ctx.lineTo(q[0] + 40, q[1] + 36); ctx.lineTo(q[0] + 58, q[1] + 82); ctx.stroke(); } ctx.restore(); }
+  function firework(f) {
+    const u = f.t / 1.7, r = 120 * f.s * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)), al = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45, n = 30; ctx.save(); ctx.globalAlpha = al; if (u < 0.25) { const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 200 * f.s); g.addColorStop(0, 'rgba(255,236,190,' + (0.4 * (1 - u / 0.25)).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,220,160,0)'); ctx.fillStyle = g; ctx.fillRect(f.x - 220 * f.s, f.y - 220 * f.s, 440 * f.s, 440 * f.s); }
+    const dot = (x, y, a, q = 1) => { ctx.strokeStyle = f.c; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(f.x + x * 0.8, f.y + y * 0.8 + u * u * 20); ctx.lineTo(f.x + x, f.y + y + u * u * 34); ctx.stroke(); ctx.fillStyle = '#fffbe6'; circle(f.x + x, f.y + y + u * u * 34, 2.4 * q * (0.6 + 0.4 * Math.sin(f.t * 30 + a * 5))); ctx.fill(); };
+    if (f.k) { const P = [[-1, 0.62], [-1.05, -0.42], [-0.52, 0.02], [0, -0.78], [0.52, 0.02], [1.05, -0.42], [1, 0.62], [-1, 0.62]]; for (let i = 0; i < P.length - 1; i++) for (let q = 0; q < 6; q++) { const s = q / 6; dot((P[i][0] + (P[i + 1][0] - P[i][0]) * s) * r, (P[i][1] + (P[i + 1][1] - P[i][1]) * s) * r, i + s, 1.2); } } // a crown
+    else for (let i = 0; i < n; i++) { const a = i * TAU / n; dot(Math.cos(a) * r, Math.sin(a) * r, i); if (i % 2) dot(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, i, 0.7); } ctx.restore();
+  }
+  function birds(st, t, a) { const col = ['#5a6a88', '#5a5a30', '#0c1020', '#5a2a48'][a]; ctx.strokeStyle = col; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const q = (i * 0.618) % 1, x = ((i * 137 + t * (18 + q * 22) - st.camX * 0.05) % 1100 + 1100) % 1100 - 60, y = 60 + q * 170 + Math.sin(t * 0.7 + i) * 14, w = 5 + q * 7, f = Math.sin(t * (6 + q * 3) + i * 2) * 0.6; ctx.lineWidth = 1.4 + q; ctx.beginPath(); ctx.moveTo(x - w, y - w * f); ctx.quadraticCurveTo(x - w * 0.4, y - 2, x, y); ctx.quadraticCurveTo(x + w * 0.4, y - 2, x + w, y - w * f); ctx.stroke(); } }
+
+  // the bridge in spans of 170 px; each falls once the coach has gone over it
+  const SP = 170, B0 = 29700;
+  function bridge(st, v, t, part) {
+    for (let i = Math.max(0, Math.floor((v.x - B0) / SP) - 1); B0 + i * SP < Math.min(LIP, v.x + v.w); i++) {
+      const xa = B0 + i * SP, xb = Math.min(LIP, xa + SP), w = xb - xa, y = gyAt(xa), a = -Math.atan2(h(xb) - h(xa), w), g = gaps.find(q => q[1] > xa && q[0] < xb), gone = (st.x - (st.wag.on ? 330 : 130) - xb - ((i * 37) % 60)) / Math.max(200, st.v || 1), pier = i % 2 === 0 && !gaps.some(q => xa > q[0] - 40 && xa < q[1] + 40);
+      if (part === 0) { if (pier) { const lean = gone > 0 ? Math.min(0.5, gone * gone * 0.05) * (i % 4 ? 1 : -1) : 0; at(xa, y + 24, () => put('pier', 0, 0, [-90, 10, 90, 430], c => M().props.pier(c)), lean); } continue; }
+      if (gone > 1.7) continue; ctx.save(); ctx.translate(xa, y); if (gone > 0) { ctx.translate(w / 2, 480 * gone * gone); ctx.rotate(a + (i % 2 ? 1 : -1) * gone * 0.8); ctx.translate(-w / 2, 0); if (gone < 0.06 && !st['sp' + i]) { st['sp' + i] = 1; Sfx.play('royalcarriageSpan'); A().fx(st, xa + w / 2, y + 10, (X, Y) => FX.dust(X, Y, 0, 8, 'rgba(255,215,170,0.5)')); } } else { ctx.rotate(a); if (st.x + 420 > xa && st.x - 300 < xb) ctx.translate(0, Math.sin(t * 22 + i) * 1.6); }
+      put(g || w < SP ? 'spn' + i : 'span' + i % 3, 0, 0, [-26, -60, w + 26, 60], c => { M().props.rail && !g && [0, 85].forEach(q => { if (q + 85 <= w + 1) { c.save(); c.translate(q, 0); M().props.rail(c); c.restore(); } }); c.save(); c.beginPath(); c.rect(0, -80, w, 200); c.clip(); M().road(c, 0, w, () => 0, 3); c.restore(); if (g) { const ga = Math.max(-26, g[0] - xa), gb = Math.min(w + 26, g[1] - xa); c.clearRect(ga, -80, gb - ga, 200); if (g[0] > xa - 1) { c.save(); c.translate(g[0] - xa, 0); M().props.end(c, 1); c.restore(); } if (g[1] < xb + 1) { c.save(); c.translate(g[1] - xa, 0); M().props.end(c, -1); c.restore(); } } if (xb >= LIP) { c.save(); c.translate(w, 0); M().props.end(c, 1); c.restore(); } }); ctx.restore();
     }
   }
-  function roadY(st, sx) {
-    // the fork's upper road climbs a little hillside track; the lower road dips
-    const d = st.d + sx;
-    for (const it of st.items) if (it.kind === 'fork' && d > it.d - 300 && d < it.d + it.len + 300) {
-      const pick = it.picked ? it.pick : st.car.forkPick || 'L';
-      const u = K.smooth(clamp((d - it.d) / 300, 0, 1)) * K.smooth(clamp((it.d + it.len - d) / 300 + 1, 0, 1));
-      return R.gy + (pick === 'U' ? -36 : 14) * u;
-    }
-    return R.gy;
+  function edge(c, x, y, s, k, d) { // the broken side of a hole in the road (s = 1: the land is to the left)
+    const R = Brush.rng(Math.round(x)), P = [[0, -10]], col = k === 2 ? ['#5a6884', '#2a3450', '#93a4c4'] : k === 1 ? ['#8a6238', '#4a3018', '#d0a060'] : ['#b07a42', '#5a3422', '#ffd08a']; for (let y2 = 8; y2 < d; y2 += R(26, 64)) { const q = R(-13, 5); P.push([q, y2]); P.push([q + R(-5, 5), y2 + R(12, 22)]); } c.save(); c.translate(x, y); c.scale(s, 1); const shape = g => A().poly(c, [[-40, -10], ...P.map(p => [p[0] - g, p[1]]), [-40, d - 10]], g ? col[0] : '#17131a'); shape(0); shape(2.8); c.save(); c.beginPath(); c.moveTo(-40, -10); P.forEach(p => c.lineTo(p[0] - 2.8, p[1])); c.lineTo(-40, d); c.clip(); const g = A().lg(c, -40, 0, 0, 0, [col[1] + '00', col[1] + 'cc']); c.fillStyle = g; c.fillRect(-40, -10, 44, d); for (let i = 1; i < P.length - 1; i += 2) { A().poly(c, [[P[i][0], P[i][1]], [P[i + 1][0], P[i + 1][1]], [P[i][0] - R(14, 26), P[i + 1][1] + 4], [P[i][0] - R(18, 30), P[i][1] + 5]], col[2] + '55'); } c.restore(); c.fillStyle = col[2]; c.fillRect(-40, -10, 39, 3); c.restore();
   }
-  function drawRoad(st, t) {
-    const night = st.night;
-    if (st.bridge) {
-      // bridge deck: planks with gaps where spans are missing
-      for (let x = -((st.d) % 30) - 30; x < W + 30; x += 30) {
-        const d = st.d + x + 15;
-        if (st.items.some(it => it.kind === 'ramp' && it.gap && d > it.d + 10 && d < it.d + it.w)) continue;
-        const v = ((Math.floor(d / 30) % 4) + 4) % 4;
-        RICH.pic('w37plank' + v, 29, 14, c => {
-          RICH.wood(c, 0, 0, 29, 14, { col: v % 2 ? '#a0683a' : '#8a5a32', vert: true, bw: 29, seed: 70 + v, knots: 1.6, edge: false });
-          c.fillStyle = 'rgba(255,220,170,0.3)'; c.fillRect(0, 0, 29, 1.5); c.fillStyle = 'rgba(40,20,5,0.35)'; c.fillRect(0, 11, 29, 3); c.fillRect(27.5, 0, 1.5, 14);
-          if (v === 3) { c.strokeStyle = 'rgba(40,20,5,0.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(18, 0); c.lineTo(15, 5); c.lineTo(17, 9); c.stroke(); }
-          RICH.nail(c, 4, 4, 1.3); RICH.nail(c, 25, 4, 1.3);
-        }, x, R.gy);
-      }
-      for (let x = -((st.d) % 120) - 120; x < W + 120; x += 120) {
-        RICH.pic('w37bridgepost', 40, 62, c => {
-          // a pile under the deck with a diagonal brace and an iron strap
-          c.strokeStyle = '#4a2c14'; c.lineWidth = 4; c.beginPath(); c.moveTo(10, 4); c.lineTo(36, 30); c.stroke(); c.strokeStyle = 'rgba(255,220,170,0.25)'; c.lineWidth = 1; c.beginPath(); c.moveTo(10, 2.5); c.lineTo(36, 28.5); c.stroke();
-          RICH.wood(c, 0, 0, 10, 60, { col: '#5e3a1c', vert: true, bw: 10, seed: 11, knots: 1, edge: false }); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(6, 0, 4, 60); c.fillStyle = 'rgba(255,220,170,0.25)'; c.fillRect(0, 0, 1.2, 60);
-          c.fillStyle = '#5a5a64'; c.fillRect(-1, 8, 12, 4); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-1, 8, 12, 1); RICH.rivet(c, 5, 10, 1.2, '#8a8a96');
-        }, x, R.gy + 14);
-      }
-      return;
-    }
-    const grass = night ? '#4a6a3a' : K.COL.grass;
-    ctx.fillStyle = grass; ctx.fillRect(0, R.gy - 10, W, H - R.gy + 10);
-    // tufts of grass along the verge (they slide with the road)
-    ctx.fillStyle = shade(grass, 0.18);
-    for (let k = 0; k < 26; k++) { const x = ((k * 53 - st.d) % (W + 60) + W + 60) % (W + 60) - 30, y = R.gy - 8 + (k % 2) * 2; ctx.beginPath(); ctx.moveTo(x - 5, y + 4); ctx.lineTo(x - 2, y - 4); ctx.lineTo(x, y + 2); ctx.lineTo(x + 3, y - 6); ctx.lineTo(x + 5, y + 4); ctx.closePath(); ctx.fill(); }
-    // the road surface follows roadY: a darker edge, a lit lip, wheel ruts and pebbles
-    ctx.fillStyle = night ? '#6a5640' : K.COL.dirtDark; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, roadY(st, x) - 4);
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = night ? '#8a7050' : K.COL.dirt; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 20) ctx.lineTo(x, roadY(st, x) - 1);
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-    // (art pass) the road's dirt: grains, strata, pebbles, hoof prints and straw, scrolling with the road
-    ctx.save(); ctx.clip(); K.ground(st.d, R.gy - 40, H - R.gy + 40, { col: night ? '#8a7050' : K.COL.dirt, key: 'road' }); ctx.restore();
-    ctx.strokeStyle = 'rgba(255,240,200,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let x = 0; x <= W; x += 20) { const y = roadY(st, x); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.stroke();
-    // two wheel ruts that follow the road: a dark groove with a lit lower lip
-    for (const ry of [30, 70]) {
-      for (const [dy, col, lw] of [[0, 'rgba(110,80,40,0.38)', 4], [-1.5, 'rgba(70,50,20,0.3)', 1.2], [2.6, 'rgba(255,240,200,0.35)', 1.2]]) {
-        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let x = 0; x <= W; x += 20) { const y = roadY(st, x) + ry + dy; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-      }
-    }
+  function road2(st, v) {
+    for (const [a, b] of gaps) if (a < B0 && b > v.x && a < v.x + v.w) { const y = gyAt(a), g = ctx.createLinearGradient(0, y + 30, 0, y + 330); g.addColorStop(0, 'rgba(16,20,38,0.25)'); g.addColorStop(1, 'rgba(8,10,24,0.96)'); ctx.fillStyle = g; ctx.fillRect(a - 12, y - 10, b - a + 24, 540); }
+    const cut = (c, xa, xb) => { for (const [a, b] of gaps) if (a < B0 && b > xa - 40 && a < xb + 40) { const ya = gyAt(a), yb = gyAt(b); c.clearRect(a, ya - 60, b - a, 900); edge(c, a, ya, 1, kind(a), 420); edge(c, b, yb, -1, kind(b), 420); } };
+    pieces('road', v, 320, 64, 420, -1600, B0, (c, xa, xb) => { const m = [9420, 19760].find(q => q > xa && q < xb), one = (x0, x1, k) => { c.save(); c.beginPath(); c.rect(x0 - (x0 === xa ? 9 : 0), -9999, x1 - x0 + 18, 20000); c.clip(); M().road(c, x0, x1, gyAt, k); c.restore(); }; if (m) { one(xa, m, kind(m - 10)); one(m, xb, kind(m + 10)); } else one(xa, xb, kind((xa + xb) / 2)); for (const [x, k] of [[GATE, 0], [9420, 0], [19050, 1], [19760, 1], [28980, 1]]) if (x > xa - 90 && x < xb + 90) { c.save(); c.translate(x, gyAt(x)); M().foot(c, k); c.restore(); } cut(c, xa, xb); if (xb > B0 - 60) { c.clearRect(B0, -9999, 900, 20000); edge(c, B0, gyAt(B0), 1, 2, 420); } }, 1.1);
+    if (v.x + v.w > BANK - 40) pieces('fld', v, 320, 64, 420, BANK - 80, BANK + 3000, (c, xa, xb) => { M().road(c, xa, xb, gyAt, 4); if (xa < BANK + 40) { c.clearRect(xa - 20, -9999, BANK - xa + 20, 20000); edge(c, BANK, gyAt(BANK), -1, 4, 420); } }, 1.1);
   }
-  function drawGroundItem(st, it, sx, t) {
-    const y = roadY(st, sx);
-    if (it.kind === 'bump' && !it.done) RICH.pic('w37bump', 60, 18, c => {
-      // a hump of packed earth with a stone poking out of it
-      c.translate(30, 14);
-      c.fillStyle = '#8a7050'; c.beginPath(); c.ellipse(0, 0, 26, 8, 0, Math.PI, TAU); c.fill();
-      c.fillStyle = 'rgba(255,240,200,0.3)'; c.beginPath(); c.ellipse(-4, -5, 16, 2.5, 0, Math.PI, TAU); c.fill();
-      c.fillStyle = 'rgba(80,60,30,0.5)'; for (let k = 0; k < 10; k++) c.fillRect(-20 + RICH.r(81, k) * 40, -6 + RICH.r(82, k) * 5, 1.3, 1.3);
-      RICH.pebble(c, 4, -3, 8, '#9a968c', 5); RICH.pebble(c, -12, -1.5, 3, '#a8a49a', 9);
-    }, sx - 30, y - 14);
-    else if (it.kind === 'pothole' && !it.done) RICH.pic('w37pothole', 66, 18, c => {
-      // a muddy pothole: a broken rim, dark mud, a puddle with the sky in it
-      c.translate(33, 6);
-      c.fillStyle = '#6a5034'; c.beginPath(); c.ellipse(0, 4, 31, 7.5, 0, 0, TAU); c.fill();
-      c.fillStyle = '#4a3a2a'; c.beginPath(); c.ellipse(0, 4, 28, 6, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(120,160,200,0.55)'; c.beginPath(); c.ellipse(0, 5, 20, 3, 0, 0, TAU); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(-10, 4, 8, 1); c.fillRect(4, 6, 5, 1);
-      c.fillStyle = 'rgba(255,240,200,0.4)'; c.beginPath(); c.ellipse(0, 9.5, 26, 1.5, 0, 0, Math.PI); c.fill();
-      for (let k = 0; k < 5; k++) RICH.pebble(c, -26 + k * 13, 9 + (k % 2) * 2 - 8 * (k === 2 ? 1 : 0) + (k === 2 ? 0 : 0), 2, '#9a8a72', k);
-    }, sx - 33, y - 2);
-    else if (it.kind === 'ramp') {
-      if (it.gap) {
-        // the missing span: posts and a drop
-        for (const px of [sx - 4, sx + it.w - 4]) RICH.pic('w37gappost', 10, 60, c => { RICH.wood(c, 0, 0, 8, 60, { col: '#5e3a1c', vert: true, bw: 8, seed: 21, knots: 1, edge: false }); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(5, 0, 3, 60); c.fillStyle = '#c8b090'; c.beginPath(); c.moveTo(0, 0); c.lineTo(2, -0); c.lineTo(3, 3); c.lineTo(5, 0); c.lineTo(8, 0); c.lineTo(8, 4); c.lineTo(0, 4); c.closePath(); c.fill(); }, px, y);
-        RICH.pic('w37gapramp', 64, 20, c => {
-          // a kicker of loose boards nailed over a trestle, the last span missing
-          c.translate(62, 18);
-          c.beginPath(); c.moveTo(-60, 0); c.lineTo(0, -16); c.lineTo(0, 0); c.closePath(); c.save(); c.clip();
-          RICH.wood(c, -60, -16, 60, 16, { col: '#a0683a', vert: true, bw: 10, seed: 23, knots: 0.6, edge: false }); c.restore();
-          c.strokeStyle = '#5e3a1c'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-58, -1); c.lineTo(0, -16.5); c.stroke();
-          c.strokeStyle = 'rgba(255,220,170,0.4)'; c.lineWidth = 1; c.beginPath(); c.moveTo(-58, -2.5); c.lineTo(0, -18); c.stroke();
-          RICH.nail(c, -30, -8, 1.2); RICH.nail(c, -10, -13, 1.2);
-          c.strokeStyle = '#3a2010'; c.lineWidth = 1; c.beginPath(); c.moveTo(-60, 0); c.lineTo(0, -16); c.lineTo(0, 0); c.stroke();
-        }, sx - 62, y - 18);
-        text('GAP', sx + it.w / 2, y + 30, 14, '#ffffff', 'center', 'body');
-      } else {
-        // a hay cart tipped up as a ramp
-        { const rw = Math.round(it.w + 20);
-          RICH.pic('w37hayramp|' + rw, rw + 6, 42, c => {
-            // the tipped hay cart: its plank bed as the slope, side boards with grain, an iron-tyred wheel at the high end
-            c.translate(3, 38);
-            c.beginPath(); c.moveTo(0, 0); c.lineTo(rw, -34); c.lineTo(rw, 0); c.closePath(); c.save(); c.clip();
-            RICH.wood(c, 0, -34, rw, 34, { col: '#8a5a32', boards: 3, seam: 40, seed: rw, knots: 0.6, edge: false });
-            c.fillStyle = 'rgba(30,15,5,0.3)'; c.fillRect(0, -4, rw, 4); c.restore();
-            c.save(); c.translate(0, 0); c.rotate(Math.atan2(-34, rw)); const L = Math.hypot(rw, 34);
-            RICH.wood(c, 0, -4, L, 5, { col: '#6e4420', boards: 1, seed: 3, knots: 0.4 }); c.restore();
-            c.fillStyle = 'rgba(242,207,90,0.7)'; for (let k = 0; k < 8; k++) c.fillRect(10 + RICH.r(91, k) * (rw - 20), -2 - RICH.r(92, k) * 22 * (RICH.r(91, k)), 4, 1);
-            c.fillStyle = '#3a2010'; c.beginPath(); c.arc(rw - 10, -6, 9, 0, TAU); c.fill(); c.fillStyle = '#c88a52'; c.beginPath(); c.arc(rw - 10, -6, 6, 0, TAU); c.fill();
-            c.strokeStyle = '#5e3a1c'; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.moveTo(rw - 10, -6); c.lineTo(rw - 10 + Math.cos(a) * 6, -6 + Math.sin(a) * 6); } c.stroke();
-            c.fillStyle = '#ffd23a'; c.beginPath(); c.arc(rw - 10, -6, 2, 0, TAU); c.fill();
-            c.strokeStyle = '#3a2010'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 0); c.lineTo(rw, -34); c.lineTo(rw, 0); c.stroke();
-          }, sx - 63, y - 38); }
-        K.hay(sx + it.w - 20, y, 0.9);
-      }
-    } else if (it.kind === 'geese' || it.kind === 'sheep') {
-      const run = it.run || 0, n = it.kind === 'geese' ? 5 : 4;
-      for (let k = 0; k < n; k++) {
-        const bx = sx + k * 26 - 30 + (it.scared ? run * (k % 2 ? 160 : -60) : Math.sin(t * 3 + k) * 3), by = y - 4 - (it.scared ? Math.abs(Math.sin(run * 10 + k)) * 16 + run * 30 * (k % 2) : 0);
-        if (it.kind === 'geese') { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(bx, by - 8, 10, 7, 0, 0, TAU); ctx.fill(); ctx.fillRect(bx + 6, by - 22, 3, 14); ctx.fillStyle = '#ff9a2a'; ctx.fillRect(bx + 8, by - 22, 5, 2.5); ctx.fillStyle = '#1c1a36'; circ(bx + 8, by - 20, 1); ctx.fill(); }
-        else { ctx.fillStyle = '#f2f0ea'; for (let m = 0; m < 4; m++) { circ(bx - 6 + m * 4, by - 12 + (m % 2) * 3, 6); ctx.fill(); } ctx.fillStyle = '#2a2236'; ctx.fillRect(bx + 8, by - 16, 7, 8); ctx.fillRect(bx - 6, by - 6, 2, 6); ctx.fillRect(bx + 4, by - 6, 2, 6); }
-      }
-    } else if (it.kind === 'ox' && !it.done) {
-      const off = it.off || 0, oy = y - off * 60, ox = it.d - st.d;
-      ctx.save(); ctx.translate(ox, oy); ctx.scale(1 - off * 0.25, 1 - off * 0.25);
-      RICH.pic('w37oxcart', 176, 82, c => {
-        c.translate(14, 74);
-        RICH.shadow(c, 70, 0, 80, 5, 0.2);
-        // the ox: legs, a shaded barrel body, a head with a muzzle, horns, an ear, an eye
-        c.fillStyle = '#4a2e1e'; for (const lx of [90, 120]) c.fillRect(lx, -24, 5, 24);
-        c.fillStyle = '#5a3a2a'; for (const lx of [100, 128]) c.fillRect(lx, -24, 5, 24);
-        c.fillStyle = '#2a1a10'; for (const lx of [90, 100, 120, 128]) c.fillRect(lx - 0.5, -3, 6, 3);
-        const og = c.createLinearGradient(0, -58, 0, -22); og.addColorStop(0, '#9a7650'); og.addColorStop(1, '#5e4028'); c.fillStyle = og; c.beginPath(); c.ellipse(110, -40, 30, 18, 0, 0, TAU); c.fill();
-        c.fillStyle = 'rgba(255,240,210,0.25)'; c.beginPath(); c.ellipse(104, -52, 18, 4, -0.1, 0, TAU); c.fill();
-        c.fillStyle = '#f2e6c8'; c.beginPath(); c.ellipse(112, -30, 10, 5, 0, 0, TAU); c.fill();
-        c.fillStyle = '#7a5a3a'; RICH.rr(c, 130, -54, 20, 20, 5); c.fill(); c.fillStyle = '#c8a088'; RICH.rr(c, 142, -44, 10, 10, 4); c.fill(); c.fillStyle = '#4a2a1a'; c.fillRect(147, -41, 2, 2);
-        c.fillStyle = '#f2e6c8'; c.beginPath(); c.moveTo(140, -52); c.lineTo(150, -64); c.lineTo(146, -50); c.closePath(); c.fill(); c.beginPath(); c.moveTo(134, -52); c.lineTo(128, -62); c.lineTo(137, -51); c.closePath(); c.fill();
-        c.fillStyle = '#5e4028'; c.beginPath(); c.ellipse(130, -50, 6, 3, -0.5, 0, TAU); c.fill(); c.fillStyle = '#1c1a20'; c.beginPath(); c.arc(143, -49, 1.6, 0, TAU); c.fill();
-        c.strokeStyle = '#3a2614'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(110, -40, 30, 18, 0, 0, TAU); c.stroke();
-        c.strokeStyle = '#5e3a1c'; c.lineWidth = 3; c.beginPath(); c.moveTo(70, -34); c.lineTo(96, -38); c.stroke();
-        // the cart: planked sides with stakes, hay heaped with strands, two spoked wheels
-        c.fillStyle = '#f2cf5a'; c.beginPath(); c.moveTo(-8, -48); c.quadraticCurveTo(30, -74, 68, -48); c.closePath(); c.fill(); c.fillRect(-8, -64, 76, 16);
-        c.strokeStyle = 'rgba(184,144,46,0.7)'; c.lineWidth = 1; c.beginPath(); for (let k = 0; k < 18; k++) { const hx = -4 + k * 4.2; c.moveTo(hx, -50); c.lineTo(hx + 2 - (k % 3), -62 - (k % 4) * 2); } c.stroke();
-        c.fillStyle = 'rgba(255,250,210,0.45)'; c.fillRect(-6, -63, 40, 2);
-        RICH.wood(c, -10, -50, 80, 34, { col: '#8a5a32', boards: 3, seed: 31, knots: 0.6 });
-        for (const px of [-10, 30, 66]) { c.fillStyle = '#5e3a1c'; c.fillRect(px, -54, 4, 38); c.fillStyle = 'rgba(255,220,170,0.3)'; c.fillRect(px, -54, 1, 38); }
-        for (const wx of [4, 56]) { c.fillStyle = '#3a2010'; c.beginPath(); c.arc(wx, -14, 14, 0, TAU); c.fill(); c.fillStyle = '#7a5a3a'; c.beginPath(); c.arc(wx, -14, 11, 0, TAU); c.fill(); c.strokeStyle = '#3a2010'; c.lineWidth = 2; c.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; c.moveTo(wx, -14); c.lineTo(wx + Math.cos(a) * 11, -14 + Math.sin(a) * 11); } c.stroke(); c.fillStyle = '#8a8a96'; c.beginPath(); c.arc(wx, -14, 3, 0, TAU); c.fill(); c.strokeStyle = 'rgba(220,220,230,0.5)'; c.lineWidth = 1.2; c.beginPath(); c.arc(wx, -14, 13, Math.PI * 1.1, Math.PI * 1.6); c.stroke(); }
-      }, -14, -74);
-      ctx.restore();
-    } else if (it.kind === 'fork' && !it.done) {
-      const px = it.d - st.d - 120;
-      if (px > -80 && px < W + 80) {
-        RICH.pic('w37forksign', 90, 116, c => {
-          // a signpost: a round-shaded post with a cap, two arrow boards with grain, nails and a dark edge
-          c.translate(34, 112);
-          RICH.shadow(c, 0, 0, 10, 2.5, 0.22);
-          const pg = c.createLinearGradient(-3, 0, 3, 0); pg.addColorStop(0, '#8a5a32'); pg.addColorStop(1, '#3e2410'); c.fillStyle = pg; c.fillRect(-3, -110, 6, 110);
-          c.fillStyle = '#7a4a24'; c.beginPath(); c.moveTo(-4.5, -110); c.lineTo(0, -114); c.lineTo(4.5, -110); c.closePath(); c.fill();
-          for (const by of [-110, -84]) {
-            const arrow = () => { c.beginPath(); c.moveTo(-30, by); c.lineTo(40, by); c.lineTo(52, by + 10); c.lineTo(40, by + 20); c.lineTo(-30, by + 20); c.closePath(); };
-            arrow(); c.save(); c.clip(); RICH.wood(c, -30, by, 82, 20, { col: '#c88a52', boards: 2, seed: by + 200, knots: 0.6, edge: false }); c.restore();
-            c.strokeStyle = '#6a3e1a'; c.lineWidth = 1.5; arrow(); c.stroke();
-            RICH.nail(c, -1, by + 5, 1.2); RICH.nail(c, -1, by + 15, 1.2);
-          }
-        }, px - 34, y - 112);
-        text('▲ short, bumpy', px + 10, y - 100, 10, '#3a2010', 'center', 'body');
-        text('▼ smooth', px + 10, y - 74, 10, '#3a2010', 'center', 'body');
-      }
-    }
+  function behind(st, v, t) {
+    if (v.x < GATE + 40) pieces('bk0', v, 320, 470, 60, -1600, GATE + 20, (c, xa, xb) => M().back(c, xa, xb, gyAt, 0, -1500)); if (v.x + v.w > 9380 && v.x < 19100) pieces('bk1', v, 320, 500, 60, 9380, 19100, (c, xa, xb) => { c.save(); c.beginPath(); c.rect(9390, -9999, 9700, 20000); c.clip(); M().back(c, xa, xb, gyAt, 1); c.restore(); }); if (v.x + v.w > 19700 && v.x < 29020) pieces('bk2', v, 320, 500, 60, 19700, 29020, (c, xa, xb) => { c.save(); c.beginPath(); c.rect(19730, -9999, 9260, 20000); c.clip(); M().back(c, xa, xb, gyAt, 2); c.restore(); }); if (v.x + v.w > BANK) pieces('bk4', v, 320, 330, 60, BANK, BANK + 3000, (c, xa, xb) => M().back(c, xa, xb, gyAt, 4, BANK + 40));
+    WAY.forEach(([a, b, k], i) => { if (v.x + v.w < a - 60 || v.x > b + 60) return; pieces('way' + i + '_', v, 320, 520, 60, a, b, (c, xa, xb) => M().tunnel(c, xa, xb, gyAt, a, b, k)); for (let x = a + 130; x < b - 40; x += 190) { shine(x, gyAt(x) - 206, 90, 0.5); A().torch(x, gyAt(x) - 196, 1.15, t, x); Lumen.lamp(x, gyAt(x) - 206, 170, '#ffb060', 0.7); } });
+    people(st, v, t); for (const c of CP) if (c.x > 0 && c.x < LIP && c.x > v.x - 80 && c.x < v.x + v.w + 80) { const y = gyAt(c.x) - 6; put('flag', c.x, y, [-14, -186, 14, 8], q => M().props.flag(q)); A().flagCloth(c.x + 3, y - 166, 74, 46, '#c2323c', '#f6ead0', t * 1.6 + c.x, ctx, 'crown'); }
   }
-  function drawLow(st, it, sx, t) {
-    const top = 120, bot = R.roofY - 6;
-    if (it.what === 'arch') {
-      // a gatehouse: two towers down to the road and a crenellated stone lintel over the roof
-      const lt = bot - 70;
-      // (art pass) coursed stone towers with merlons, arrow slits and moss, an arch with voussoirs
-      for (const tx of [sx - 92, sx + 64]) {
-        const th = Math.round(R.gy - lt + 30);
-        RICH.pic('w37gatetower|' + th, 30, th + 14, c => {
-          c.translate(1, 13);
-          RICH.stone(c, 0, 0, 28, th, { col: '#8e8c82', course: 22, len: 30, seed: 3, moss: '#6a8a4a' });
-          for (let k = 0; k < 2; k++) RICH.stone(c, k * 16, -12, 12, 12, { col: '#a8a69c', course: 12, len: 30, seed: 9 + k, cracks: 0 });
-          c.fillStyle = '#2a2830'; RICH.rr(c, 12, 36, 4, 16, 2); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(11, 36, 1, 16);
-          c.fillStyle = 'rgba(30,28,24,0.25)'; c.fillRect(20, 0, 8, th);
-        }, tx - 1, lt - 43);
-      }
-      { const aw = 128, ah = Math.round(bot - 4 - lt);
-        RICH.pic('w37gatearch|' + ah, aw + 2, ah + 14, c => {
-          c.translate(1, 13);
-          c.beginPath(); c.moveTo(0, 0); c.lineTo(aw, 0); c.lineTo(aw, ah); c.quadraticCurveTo(aw / 2, ah - 30, 0, ah); c.closePath();
-          c.save(); c.clip(); RICH.stone(c, 0, 0, aw, ah + 4, { col: '#a8a69c', course: 20, len: 34, seed: 5, edge: false }); c.restore();
-          c.strokeStyle = '#6e6c64'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, ah); c.quadraticCurveTo(aw / 2, ah - 30, aw, ah); c.stroke();
-          c.strokeStyle = 'rgba(60,58,52,0.6)'; c.lineWidth = 1; c.beginPath(); for (let k = 1; k < 8; k++) { const u = k / 8, ax = aw * u, ay = ah - 30 * 2 * u * (1 - u) * 1; c.moveTo(ax, ay - 0); c.lineTo(ax + (u - 0.5) * 8, ay - 10); } c.stroke();
-          for (let k = 0; k < 5; k++) RICH.stone(c, 4 + k * 26, -12, 16, 12, { col: '#a8a69c', course: 12, len: 40, seed: 20 + k, cracks: 0 });
-          c.fillStyle = '#5e5c56'; c.fillRect(0, 20, aw, 2);
-        }, sx - 65, lt - 13); }
-      ctx.fillStyle = '#d8323a'; ctx.fillRect(sx - 30, lt + 4, 60, 12); ctx.fillStyle = '#ffd23a'; ctx.fillRect(sx - 30, lt + 2, 60, 3);
-      K.heraldShield(sx, lt + 36, 12, { col: '#7a3aa8', charge: 'crown' });
-    } else if (it.what === 'sign') {
-      K.post(sx + 40, top + 360, 8, 340, { col: '#5e3a1c' }); K.timber(sx - 30, top + 20, 78, 6, { dark: true });
-      ctx.save(); ctx.translate(sx, top + 26); ctx.rotate(Math.sin(t * 3) * 0.12);
-      ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-20, 20); ctx.moveTo(20, 0); ctx.lineTo(20, 20); ctx.stroke();
-      { const sh = Math.round(bot - top - 50); RICH.pic('w37innsign|' + sh, 70, sh + 2, c => { RICH.wood(c, 1, 1, 68, sh, { col: '#c88a52', boards: 3, seed: 44, knots: 0.6, edge: false }); c.strokeStyle = '#3a2010'; c.lineWidth = 2; c.strokeRect(1, 1, 68, sh); c.strokeStyle = '#ffd23a'; c.lineWidth = 1; c.strokeRect(5, 5, 60, sh - 8); }, -35, 19); }
-      text('THE', 0, 40, 11, '#3a2010', 'center', 'body'); text('JOLLY', 0, 56, 13, '#3a2010', 'center', 'body'); text('LANCE', 0, 72, 13, '#3a2010', 'center', 'body');
-      ctx.restore();
-    } else if (it.what === 'washing') {
-      ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx - 120, bot - 50); ctx.quadraticCurveTo(sx, bot - 4, sx + 120, bot - 50); ctx.stroke();
-      const cols = ['#ffffff', '#ff9fb5', '#9fd0ff', '#ffe08a', '#c8f0b0'];
-      for (let k = -3; k <= 3; k++) { const x = sx + k * 30, yy = bot - 26 + Math.abs(k) * -6; ctx.fillStyle = cols[(k + 5) % 5]; ctx.beginPath(); ctx.moveTo(x - 10, yy); ctx.lineTo(x + 10, yy); ctx.lineTo(x + 12 + Math.sin(t * 6 + k) * 3, yy + 22); ctx.lineTo(x - 12 + Math.sin(t * 6 + k) * 3, yy + 22); ctx.closePath(); ctx.fill(); }
-    } else if (it.what === 'branch') {
-      ctx.strokeStyle = '#3a2614'; ctx.lineWidth = 12; ctx.beginPath(); ctx.moveTo(sx + 140, top - 20); ctx.quadraticCurveTo(sx + 40, bot - 40, sx - 70, bot - 8); ctx.stroke();
-      ctx.fillStyle = '#2e5a32'; for (let k = 0; k < 6; k++) { circ(sx - 60 + k * 36, bot - 20 - k * 14 + Math.sin(t * 2 + k) * 2, 22); ctx.fill(); }
-    } else if (it.what === 'beam') {
-      K.timber(sx - 80, bot - 18, 160, 18, { dark: true });
-      K.post(sx - 80, bot + 382, 8, 400, { col: '#5e3a1c' }); K.post(sx + 72, bot + 382, 8, 400, { col: '#5e3a1c' });
-    }
+  // the people of the town, the beasts of the forest and of the pass
+  function people(st, v, t) {
+    const lx = leadX(st); if (v.x < GATE) for (let i = Math.max(1, Math.floor((v.x - 60) / 148)); i * 148 < Math.min(GATE - 100, v.x + v.w + 60); i++) { const x = i * 148 + (i * 53) % 90, q = (i * 7) % 6; if (inGap(x)) continue; const d = x - lx, near = d < 260 && d > -430, past = d <= -430, hopY = near ? Math.abs(Math.sin(t * 8 + i)) * 14 : 0; A().guard(x, gyAt(x) - 7 - hopY, { t, seed: i, s: 1.02, face: near ? 1 : -1, pose: near ? (q % 3 ? 'panic' : 'throw') : past ? 'wave' : q % 2 ? 'cheer' : 'stand', mood: near ? 'scared' : 'happy', hat: ['cap', 'hood', 'cap'][q % 3], hatCol: ['#8a3a34', '#30588a', '#a87428', '#4a7a4a', '#7a4a7a', '#b85a3a'][q], a: ['#a23a34', '#2f5f9a', '#c0862c', '#4a8a4a', '#8a5a9a', '#d8a868'][(q + 2) % 6], b: '#e8dcc0', beard: q === 3 ? '#d8d2c8' : q === 5 ? '#8a5a2c' : null }); }
+    else if (v.x < 19000) for (let i = Math.floor((v.x - 60) / 530); i * 530 < v.x + v.w + 60; i++) { const x0 = i * 530 + 200; if (x0 < 9500 || x0 > 19000) continue; const run = Math.max(0, lx + 260 - x0), x = x0 + run * 1.25, y = gyAt(x) - 10; if (run > 900) continue; at(x, y - (run ? Math.abs(Math.sin(run * 0.045)) * 26 : 0), () => put(i % 2 ? 'rab' : 'fox0', 0, 0, [-24, -40, 26, 6], c => beast(c, i % 2 ? 'rabbit' : 'fox'), 1.6), run ? -Math.cos(run * 0.045) * 0.3 : 0, 1.15); }
+    else if (v.x < 29000) for (let i = Math.floor((v.x - 60) / 620); i * 620 < v.x + v.w + 60; i++) { const x = i * 620 + 330, y = gyAt(x) - 6; if (x < 19900 || x > 28900) continue; put('gst' + i % 2, x, y, [-60, -86, 60, 8], c => { Brush.rock(c, 0, 4, 96, { mid: '#566684', leaf: '#566684' }, i % 2 + 3); }, 1.2); at(x + 2, y - 36 - (Math.abs(x - lx) < 340 ? Math.abs(Math.sin(t * 9)) * 9 : 0), () => { ctx.scale(i % 2 ? 1 : -1, 1); put('goat', 0, 0, [-30, -50, 34, 4], c => beast(c, 'goat'), 1.6); }, 0, 1.15); }
   }
-  function drawFav(st, it, sx, t) {
-    if (it.br && it.br !== branchAt(st, it.d)) return;
-    const hi = it.hi, y = hi ? R.roofY - 34 : R.gy - 96, sway = Math.sin(t * 4 + it.d) * 4;
-    if (it.who === 'folk') {
-      // a townsperson holding a ribbon out from the roadside
-      const fy = roadY(st, sx);
-      ctx.fillStyle = K.BANNER[Math.floor(it.d) % 7]; ctx.fillRect(sx + 24, fy - 46, 14, 30); ctx.fillStyle = '#f2c8a0'; circ(sx + 31, fy - 54, 7); ctx.fill();
-      ctx.strokeStyle = K.BANNER[Math.floor(it.d) % 7]; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx + 28, fy - 40); ctx.lineTo(sx + 6, y + 6); ctx.stroke();
-    } else if (it.who === 'branch' || it.who === 'ramp') { ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, it.who === 'ramp' ? y - 40 : 100); ctx.lineTo(sx + sway * 0.3, y - 10); ctx.stroke(); if (it.who === 'branch') { ctx.fillStyle = 'rgba(46,90,50,0.9)'; circ(sx, 100, 26); ctx.fill(); } }
-    // the favour: a pink-and-gold rosette with ribbons
-    const fx = sx + sway * 0.3, fy2 = it.who === 'ramp' ? y - 50 : y;
-    ctx.fillStyle = '#ff5fa2'; ctx.beginPath(); ctx.moveTo(fx - 3, fy2); ctx.lineTo(fx - 8, fy2 + 16); ctx.lineTo(fx - 1, fy2 + 12); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(fx + 3, fy2); ctx.lineTo(fx + 8, fy2 + 16); ctx.lineTo(fx + 1, fy2 + 12); ctx.closePath(); ctx.fill();
-    for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + t; ctx.fillStyle = k % 2 ? '#ffd23a' : '#ff8ac0'; circ(fx + Math.cos(a) * 6, fy2 - 6 + Math.sin(a) * 6, 3.4); ctx.fill(); }
-    ctx.fillStyle = '#ffffff'; circ(fx, fy2 - 6, 3.4); ctx.fill();
+  function beast(c, k) {
+    const B = Brush, I = '#17131a', el = (x, y, a, b, r, col) => { c.fillStyle = I; c.beginPath(); c.ellipse(x, y, a + 1.6, b + 1.6, r, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill(); }, leg = (x, y, l, col) => { c.fillStyle = I; c.fillRect(x - 2.6, y, 5.2, l); c.fillStyle = col; c.fillRect(x - 1.4, y, 2.8, l - 1.2); };
+    if (k === 'rabbit') { el(-2, -9, 10, 8, 0, '#b89a78'); el(-11, -10, 3.4, 3.4, 0, '#ffffff'); el(8, -28, 2.2, 8, -0.25, '#b89a78'); el(3, -27, 2.2, 8, -0.5, '#a5876a'); el(9, -17, 6.4, 5.6, 0, '#c8aa88'); el(-6, -3, 6, 2.6, 0, '#a5876a'); c.fillStyle = I; circleOn(c, 11, -18, 1.4); c.fill(); }
+    else if (k === 'fox') { c.fillStyle = I; c.beginPath(); c.moveTo(-10, -14); c.quadraticCurveTo(-24, -30, -23, -8); c.quadraticCurveTo(-18, -4, -8, -8); c.fill(); c.fillStyle = '#e0762c'; c.beginPath(); c.moveTo(-9, -13); c.quadraticCurveTo(-22, -26, -21, -9); c.quadraticCurveTo(-17, -6, -8, -9); c.fill(); for (const x of [-7, -3, 7, 11]) leg(x, -8, 8, '#4a2a1c'); el(2, -12, 12, 6.6, 0, '#e0762c'); A().poly(c, [[9, -22], [12, -31], [16, -23]], I); el(15, -19, 7, 5.4, 0.3, '#e88238'); A().poly(c, [[18, -20], [26, -15], [17, -14]], '#fff4e6'); c.fillStyle = I; circleOn(c, 16, -20, 1.3); c.fill(); circleOn(c, 25, -15.4, 1.5); c.fill(); }
+    else { for (const x of [-14, -9, 7, 12]) leg(x, -14, 14, '#d8d4cc'); el(0, -20, 17, 9.6, 0, '#ece8e0'); el(18, -32, 7.6, 6, 0.5, '#f4f0e8'); c.strokeStyle = I; c.lineWidth = 5; c.beginPath(); c.moveTo(14, -37); c.quadraticCurveTo(8, -48, 0, -42); c.stroke(); c.strokeStyle = '#a8927a'; c.lineWidth = 2.8; c.stroke(); A().poly(c, [[17, -27], [19, -18], [22, -27]], '#cfc8bc'); c.fillStyle = I; circleOn(c, 19, -33, 1.4); c.fill(); } void B;
   }
-  function drawStand(st, t) {
-    if (!st.stand) return;
-    const sx = st.stand - st.d;
-    if (sx > W + 400 || sx < -500) return;
-    K.crowd(sx - 60, sx + 340, R.gy - 40, t, { rows: 4, mood: st.state === 'end' ? 'cheer' : 'wave', roof: true, royal: true, seed: 7 });
-    RICH.pic('w37standdrape', 420, 42, c => {
-      // a red cloth drape on the stand front: folds, a gold fringe on top, scallops, shields at intervals
-      c.fillStyle = '#d8323a'; c.fillRect(0, 0, 420, 40);
-      for (let x = 0; x < 420; x += 14) { const g = c.createLinearGradient(x, 0, x + 14, 0); g.addColorStop(0, 'rgba(255,255,255,0.12)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(90,10,20,0.3)'); c.fillStyle = g; c.fillRect(x, 0, 14, 40); }
-      c.fillStyle = '#ffd23a'; c.fillRect(0, 0, 420, 4); c.fillStyle = '#b8902e'; for (let x = 2; x < 420; x += 5) c.fillRect(x, 4, 2, 4);
-      c.fillStyle = 'rgba(90,10,20,0.35)'; c.fillRect(0, 34, 420, 6);
-      c.strokeStyle = '#8a1a22'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, 419, 39);
-    }, sx - 70, R.gy - 40);
-    for (let x = sx - 20; x < sx + 340; x += 90) K.heraldShield(x, R.gy - 18, 9, { col: '#2e6ad8', charge: 'crown', chargeCol: '#ffd23a' });
-    text('STOP!', sx - 40, R.gy - 150, 22, C.gold, 'center', 'display');
-  }
-  function drawCart(st, t) {
-    // the hay cart towed behind
-    const y = R.gy - st.car.airH * 0.6, x = R.cart;
-    ctx.fillStyle = 'rgba(40,30,10,0.2)'; ctx.beginPath(); ctx.ellipse(x + 4, R.gy + 1, 54 - st.car.airH * 0.1, 6, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 40, y - 30); ctx.lineTo(R.roofL, y - 32); ctx.stroke();
-    ctx.fillStyle = K.COL.hay; ctx.beginPath(); ctx.moveTo(x - 46, y - 44); ctx.quadraticCurveTo(x, y - 74, x + 46, y - 44); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(160,110,20,0.3)'; ctx.beginPath(); ctx.moveTo(x + 10, y - 44); ctx.quadraticCurveTo(x + 30, y - 62, x + 46, y - 44); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = K.COL.hayDark; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 7; k++) { ctx.moveTo(x - 36 + k * 12, y - 46); ctx.lineTo(x - 33 + k * 12, y - 54 - (k % 3) * 3); } ctx.stroke();
-    K.timber(x - 46, y - 44, 92, 22, {});
-    ctx.fillStyle = '#5e3a1c'; ctx.fillRect(x - 46, y - 37, 92, 2);
-    const wa = st.d / 22;
-    for (const wx of [x - 26, x + 26]) wheel(wx, y - 14, 14, wa);
-  }
-  function wheel(x, y, r, a) {
-    ctx.fillStyle = '#3a2010'; circ(x, y, r); ctx.fill();
-    ctx.strokeStyle = 'rgba(220,220,230,0.45)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, r - 1, Math.PI * 1.1, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = '#c88a52'; circ(x, y, r - 3); ctx.fill();
-    ctx.fillStyle = 'rgba(90,50,20,0.35)'; ctx.beginPath(); ctx.arc(x, y, r - 3, -0.3, Math.PI * 0.8); ctx.lineTo(x, y); ctx.fill();
-    ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 6; k++) { const b = a + k * Math.PI / 3; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * (r - 3), y + Math.sin(b) * (r - 3)); } ctx.stroke();
-    // (art pass) the felloe ring inside the iron tyre with its joints, tyre bolts, a lit spoke edge and a capped hub
-    ctx.strokeStyle = '#8a5a30'; ctx.lineWidth = 2.4; circ(x, y, r - 4.5); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,220,170,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(x, y, r - 5.2, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-    ctx.fillStyle = '#9aa0aa'; for (let k = 0; k < 6; k++) { const b = a + k * Math.PI / 3 + Math.PI / 6; circ(x + Math.cos(b) * (r - 1.6), y + Math.sin(b) * (r - 1.6), 0.9); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(30,14,4,0.6)'; ctx.lineWidth = 1; ctx.beginPath(); for (let k = 0; k < 6; k++) { const b = a + k * Math.PI / 3 + Math.PI / 6; ctx.moveTo(x + Math.cos(b) * (r - 6), y + Math.sin(b) * (r - 6)); ctx.lineTo(x + Math.cos(b) * (r - 3), y + Math.sin(b) * (r - 3)); } ctx.stroke();
-    ctx.fillStyle = '#5e3a1c'; circ(x, y, 4.5); ctx.fill();
-    ctx.fillStyle = '#ffd23a'; circ(x, y, 3); ctx.fill(); ctx.fillStyle = '#9a6a14'; circ(x + 0.6, y + 0.6, 1.2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.75)'; circ(x - 1, y - 1, 0.9); ctx.fill();
-  }
-  function drawRig(st, t) {
-    const c = st.car, lift = c.airH, gy = R.gy - lift, ph = st.d / 140, sp = clamp(st.v / S.fast, 0, 1), gold = st.gold;
-    // the horses: the far pair (darker) then the near pair; lead pair at R.horse, wheel pair behind them
-    const hp = (k, far) => ({ x: (k ? R.horse : R.horse - 120) + (far ? 14 : 0) + c.veer * (far ? -1 : 1) * (c.loose && k ? 1 : 0.3), y: gy - (far ? 6 : 0) });
-    const coats = [['#6a4a2a', '#4a3018'], ['#f2ece0', '#c8c0b0'], ['#3a2a20', '#22180e'], ['#a8683a', '#7a4a20']];
-    const rig = [];
-    for (const far of [true, false]) for (const k of [0, 1]) {
-      const q = hp(k, far), co = coats[(k * 2 + (far ? 1 : 0)) % 4];
-      ctx.save(); if (far) ctx.globalAlpha = 0.85;
-      const o = K.horse(q.x, q.y, { phase: ph + k * 0.27 + (far ? 0.13 : 0), speed: sp, coat: co[0], coatDark: co[1], s: 0.86, harness: true, gold, mane: k ? '#f2e6c8' : '#2a1a10' });
-      ctx.restore();
-      if (!far) rig.push(o);
-    }
-    // the pole and traces
-    ctx.strokeStyle = '#5e3a1c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(R.front - 4, gy - 40); ctx.lineTo(R.horse + 20, gy - 46); ctx.stroke();
-    // the loose strap flaps
-    if (c.loose) {
-      const lx = R.pole + 30, ly = gy - 50;
-      ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.quadraticCurveTo(lx + 20, ly + 12 + Math.sin(t * 20) * 8, lx + 40 + Math.sin(t * 14) * 6, ly + 26); ctx.stroke();
-      text('!', R.horse - 40, gy - 130 + Math.sin(t * 8) * 4, 26, '#ff5a4a', 'center', 'display');
-    }
-    // the carriage: tall, gold, top-heavy, tilting about the wheel on the low side
-    const tilt = c.tilt * 0.32 + Math.sin(st.clock * 13) * 0.01 * sp, piv = tilt > 0 ? R.cx + 80 : R.cx - 80;
-    ctx.save(); ctx.translate(piv, gy); ctx.rotate(tilt); ctx.translate(-piv, -gy);
-    const L = R.roofL - 6, Rr = R.roofR + 4, top = R.roofY + 4 - lift;
-    const wa = st.d / 26;
-    ctx.fillStyle = 'rgba(40,30,10,' + (0.22 - Math.min(0.12, lift * 0.002)) + ')'; ctx.beginPath(); ctx.ellipse((L + Rr) / 2, R.gy + 1, (Rr - L) * 0.58, 7, 0, 0, TAU); ctx.fill();
-    wheel(L + 30, gy - 24, 24, wa); wheel(Rr - 30, gy - 22, 22, wa);
-    // (art pass) the perch: a grained beam with iron straps, and gilded C-springs at both ends
-    ctx.fillStyle = '#5e3a1c'; ctx.fillRect(L + 20, gy - 50, Rr - L - 40, 8);
-    ctx.fillStyle = 'rgba(255,220,170,0.3)'; ctx.fillRect(L + 20, gy - 50, Rr - L - 40, 1.5);
-    ctx.fillStyle = 'rgba(30,14,4,0.45)'; ctx.fillRect(L + 20, gy - 44, Rr - L - 40, 2);
-    ctx.strokeStyle = 'rgba(30,14,4,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath(); for (let q = 0; q < 2; q++) { ctx.moveTo(L + 22, gy - 47.5 + q * 2.5); for (let s = L + 22; s < Rr - 20; s += 10) ctx.lineTo(s, gy - 47.5 + q * 2.5 + Math.sin(s / 9 + q) * 0.7); } ctx.stroke();
-    for (const sx of [L + 46, (L + Rr) / 2, Rr - 46]) { ctx.fillStyle = '#3a3a42'; ctx.fillRect(sx - 3, gy - 51, 6, 10); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(sx - 3, gy - 51, 1.2, 10); ctx.fillStyle = '#9aa0aa'; circ(sx, gy - 46, 1.3); ctx.fill(); }
-    for (const [sx, dir] of [[L + 22, -1], [Rr - 22, 1]]) {
-      ctx.strokeStyle = '#7a5010'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(sx + dir * 2, gy - 56, 8, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5); ctx.stroke();
-      ctx.strokeStyle = gold ? '#fff0a0' : '#ffd23a'; ctx.lineWidth = 2; ctx.stroke();
-    }
-    // the body
-    const bg = ctx.createLinearGradient(0, top, 0, gy - 44);
-    bg.addColorStop(0, gold ? '#fff0a0' : '#ffe07a'); bg.addColorStop(1, gold ? '#e8a82a' : '#c8902a');
-    ctx.fillStyle = bg; ctx.strokeStyle = '#7a5010'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(L + 6, top + 12); ctx.lineTo(Rr - 6, top + 12); ctx.quadraticCurveTo(Rr + 6, gy - 70, Rr - 14, gy - 48); ctx.lineTo(L + 14, gy - 48); ctx.quadraticCurveTo(L - 6, gy - 70, L + 6, top + 12); ctx.closePath(); ctx.fill();
-    // gilded panels: a lit left edge, a shaded right edge, scrollwork lines
-    ctx.save(); ctx.clip();
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(L - 6, top, 12, gy - top);
-    ctx.fillStyle = 'rgba(120,70,10,0.22)'; ctx.fillRect(Rr - 18, top, 30, gy - top);
-    ctx.strokeStyle = 'rgba(122,80,16,0.55)'; ctx.lineWidth = 1.5;
-    for (const px of [L + 18, Rr - 38]) { rr(px, top + 22, 20, gy - 48 - top - 34, 5); ctx.stroke(); }
-    // (art pass) gilt mouldings with a bead row, carved C-scrolls in the panels, a soft sheen and brass studs
-    { const mb = gy - 60, ph = gy - 48 - top - 34;
-      ctx.fillStyle = 'rgba(122,80,16,0.35)'; ctx.fillRect(L - 6, top + 14, Rr - L + 12, 5); ctx.fillRect(L - 6, mb, Rr - L + 12, 5);
-      ctx.fillStyle = 'rgba(255,250,210,0.55)'; ctx.fillRect(L - 6, top + 14, Rr - L + 12, 1.4); ctx.fillRect(L - 6, mb, Rr - L + 12, 1.4);
-      ctx.fillStyle = 'rgba(255,248,200,0.8)'; for (let bx = L + 4; bx < Rr; bx += 7) { circ(bx, top + 17.5, 1.1); ctx.fill(); circ(bx + 3.5, mb + 3.5, 1.1); ctx.fill(); }
-      ctx.strokeStyle = 'rgba(122,80,16,0.6)'; ctx.lineWidth = 1.6;
-      for (const px of [L + 28, Rr - 28]) {
-        const cy0 = top + 22 + ph * 0.3, cy1 = top + 22 + ph * 0.72;
-        ctx.beginPath(); ctx.arc(px, cy0, 5, Math.PI * 0.2, Math.PI * 1.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(px, cy1, 5, -Math.PI * 0.7, Math.PI * 0.8); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(px, cy0 + 5); ctx.quadraticCurveTo(px + 4, (cy0 + cy1) / 2, px, cy1 - 5); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,250,210,0.7)'; circ(px - 1, cy0 - 1, 1.6); ctx.fill(); circ(px - 1, cy1 - 1, 1.6); ctx.fill();
-      }
-      const sh = ctx.createLinearGradient(L, 0, Rr, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.18, 'rgba(255,255,255,0.22)'); sh.addColorStop(0.26, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sh; ctx.fillRect(L - 6, top, Rr - L + 12, gy - top);
-      ctx.fillStyle = 'rgba(120,70,10,0.25)'; ctx.fillRect(L - 6, gy - 58, Rr - L + 12, 10);
-      for (const [sx, sy] of [[L + 10, top + 24], [Rr - 10, top + 24], [L + 12, mb - 6], [Rr - 12, mb - 6]]) { ctx.fillStyle = '#9a6a14'; circ(sx + 0.5, sy + 0.6, 2); ctx.fill(); ctx.fillStyle = '#ffe9a0'; circ(sx, sy, 1.6); ctx.fill(); }
-    }
-    ctx.restore();
-    ctx.beginPath(); ctx.moveTo(L + 6, top + 12); ctx.lineTo(Rr - 6, top + 12); ctx.quadraticCurveTo(Rr + 6, gy - 70, Rr - 14, gy - 48); ctx.lineTo(L + 14, gy - 48); ctx.quadraticCurveTo(L - 6, gy - 70, L + 6, top + 12); ctx.closePath(); ctx.stroke();
-    // the roof rail and luggage
-    ctx.fillStyle = '#7a3aa8'; ctx.fillRect(L + 2, top + 4, Rr - L - 4, 9); ctx.fillStyle = '#ffd23a'; ctx.fillRect(L + 2, top + 2, Rr - L - 4, 3);
-    // (art pass) the roof rail: a velvet band with a lit fold, gold fringe and studs, gilt finials at the corners
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(L + 2, top + 5, Rr - L - 4, 1.5);
-    ctx.fillStyle = 'rgba(40,10,60,0.4)'; ctx.fillRect(L + 2, top + 11, Rr - L - 4, 2);
-    ctx.fillStyle = '#fff6c0'; ctx.fillRect(L + 2, top + 2, Rr - L - 4, 1);
-    ctx.fillStyle = gold ? '#fff0a0' : '#ffd23a'; for (let fx = L + 5; fx < Rr - 3; fx += 6) ctx.fillRect(fx, top + 13, 2, 3 + ((fx / 6) % 2));
-    ctx.fillStyle = '#ffe9a0'; for (let fx = L + 14; fx < Rr - 8; fx += 22) { circ(fx, top + 8.5, 1.5); ctx.fill(); }
-    for (const fx of [L + 3, Rr - 3]) { ctx.fillStyle = '#9a6a14'; ctx.fillRect(fx - 1.5, top - 3, 3, 6); ctx.fillStyle = gold ? '#fff0a0' : '#ffd23a'; circ(fx, top - 5, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; circ(fx - 1, top - 6, 1); ctx.fill(); }
-    for (let k = 0; k < st.bags; k++) { const bx = R.bag - 16 + (k % 3) * 12, by = top - 2 - Math.floor(k / 3) * 10; ctx.fillStyle = ['#8a4a2a', '#5a6a8a', '#7a5a3a'][k % 3]; ctx.fillRect(bx - 5, by - 8, 11, 9); ctx.fillStyle = '#ffd23a'; ctx.fillRect(bx - 1, by - 9, 3, 2); }
-    // the window and the King
-    const wx = R.window, wy = top + 30;
-    ctx.fillStyle = '#4a2a5a'; rr(wx - 26, wy, 52, 40, 8); ctx.fill();
-    if (st.kingOut <= 0) drawKing(st, wx, wy + 24, t);
-    else { ctx.fillStyle = '#2a1a3a'; ctx.fillRect(wx - 22, wy + 4, 44, 32); }
-    // the curtains, tied back, and a glint on the glass
-    ctx.fillStyle = '#b02a3a'; ctx.beginPath(); ctx.moveTo(wx - 24, wy + 2); ctx.quadraticCurveTo(wx - 12, wy + 12, wx - 22, wy + 38); ctx.lineTo(wx - 24, wy + 38); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(wx + 24, wy + 2); ctx.quadraticCurveTo(wx + 12, wy + 12, wx + 22, wy + 38); ctx.lineTo(wx + 24, wy + 38); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(wx + 6, wy + 3); ctx.lineTo(wx + 14, wy + 3); ctx.lineTo(wx + 2, wy + 37); ctx.lineTo(wx - 6, wy + 37); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#7a5010'; ctx.lineWidth = 3; rr(wx - 26, wy, 52, 40, 8); ctx.stroke();
-    // the crest on the door
-    K.heraldShield(wx + 50, wy + 30, 10, { col: '#7a3aa8', charge: 'crown' });
-    K.heraldShield(wx - 50, wy + 30, 10, { col: '#7a3aa8', charge: 'crown' });
-    // the box seat in front
-    ctx.fillStyle = '#5e3a1c'; ctx.fillRect(Rr - 10, top + 40, 36, 8); ctx.fillRect(Rr + 18, top + 46, 6, 50);
-    ctx.restore();
-    // the driver on the box seat with the reins
-    const dId = st.drv, dx = R.seat, dy = R.roofY + 46 - lift;
-    const lean = st.lean || 0;
-    K.squire(dId, dx, dy, { outfit: 'livery', face: 1, arms: 'reins', prop: 'gauntlets', v: sp, rot: lean * 0.18 + c.tilt * 0.15 });
-    ctx.strokeStyle = gold ? C.gold : '#3a2010'; ctx.lineWidth = 1.6;
-    for (const o of rig) { ctx.beginPath(); ctx.moveTo(dx + 14, dy - 12); ctx.quadraticCurveTo((dx + o.head.x) / 2, dy + 6, o.head.x, o.head.y); ctx.stroke(); }
-    if (st.kingOut > 0) drawKingOut(st, t);
-    if (c.whip > 0) { ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(dx + 6, dy - 30); ctx.quadraticCurveTo(dx + 60, dy - 90, dx + 160 + Math.sin(t * 40) * 20, dy - 60); ctx.stroke(); }
-  }
-  function drawKing(st, x, y, t) {
-    const n = st.nerves / 100, shake = n > 0.6 ? Math.sin(t * 40) * n * 2 : 0;
-    ctx.save(); ctx.translate(x + shake, y);
-    ctx.fillStyle = '#f2c8a0'; circ(0, 0, 13); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, 10, 12, 8, 0, 0, Math.PI); ctx.fill(); // beard
-    ctx.fillStyle = '#ffd23a'; ctx.beginPath(); ctx.moveTo(-11, -9); ctx.lineTo(-11, -20); ctx.lineTo(-5, -14); ctx.lineTo(0, -22); ctx.lineTo(5, -14); ctx.lineTo(11, -20); ctx.lineTo(11, -9); ctx.closePath(); ctx.fill();
-    // eyes: wider with nerves
-    const ew = 2 + n * 2;
-    ctx.fillStyle = '#ffffff'; circ(-5, -3, ew + 1); ctx.fill(); circ(5, -3, ew + 1); ctx.fill();
-    ctx.fillStyle = '#1c1a36'; circ(-5, -3, 1.4); ctx.fill(); circ(5, -3, 1.4); ctx.fill();
-    ctx.fillStyle = '#7a2a2a'; ctx.beginPath(); ctx.ellipse(0, 5, 3 + n * 2, 1 + n * 4, 0, 0, TAU); ctx.fill();
-    ctx.restore();
-  }
-  function drawKingOut(st, t) {
-    // the end: the King climbs down from the carriage door, staggers in a little circle and waves to the stands
-    const u = st.kingOut, x = R.window - u * 96 + Math.sin(t * 3) * 6 * u, y = K.lerp(R.roofY + 60, R.gy - 2, Math.min(1, u * 1.4)) - Math.sin(u * Math.PI) * 30;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 4) * 0.12 * u);
-    ctx.fillStyle = '#7a3aa8'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.lineTo(9, -30); ctx.lineTo(-9, -30); ctx.closePath(); ctx.fill(); // robe
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(-14, -4, 28, 4); ctx.fillRect(-2, -30, 4, 26); // ermine trim
-    // the waving arm
-    const wv = Math.sin(t * 10) * 0.5;
-    ctx.strokeStyle = '#7a3aa8'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(7, -26); ctx.lineTo(16 + Math.sin(wv) * 6, -44); ctx.stroke();
-    ctx.fillStyle = '#f2c8a0'; circ(16 + Math.sin(wv) * 6, -46, 3.5); ctx.fill();
-    ctx.restore();
-    drawKing({ nerves: 30 }, x, y - 42, t);
-    // dizzy stars
-    for (let k = 0; k < 3; k++) { const a = t * 4 + k * TAU / 3; text('★', x + Math.cos(a) * 16, y - 70 + Math.sin(a) * 5, 10, '#ffd23a', 'center', 'display'); }
-  }
-  function drawBandit(st, b, t) {
-    const lift = st.car.airH;
-    let x = b.x, y = b.zone === 'horse' ? R.gy - 66 - lift : R.roofY - lift;
-    if (b.state === 'board') { const u = clamp(b.t / 0.5, 0, 1); if (b.drop) y -= (1 - u) * 160; else if (b.zone === 'roof') { x = K.lerp(R.roofL - 50, R.roofL, u); y += (1 - u) * 60 - Math.sin(u * Math.PI) * 40; } else y -= (1 - u) * 120; }
-    if (b.state === 'fall' || b.state === 'flee') { y += b.fy || 0; }
-    b.sx = x;
-    const sc = b.big ? 1.25 : 1;
-    ctx.save(); ctx.translate(x, y); ctx.scale((b.face || 1) * sc, sc);
-    if (b.state === 'fall') ctx.rotate(b.t * 8);
-    // a comic masked bandit: brown hood, grey tunic, a black eye mask, a sack
-    ctx.fillStyle = '#6a6a72'; rr(-9, -24, 18, 24, 6); ctx.fill();
-    ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.ellipse(0, -30, 10, 10, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#f2c8a0'; ctx.beginPath(); ctx.ellipse(2, -28, 7, 6, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#1c1a36'; ctx.fillRect(-4, -31, 12, 4); ctx.fillStyle = '#ffffff'; circ(0, -29, 1.2); ctx.fill(); circ(5, -29, 1.2); ctx.fill();
-    ctx.fillStyle = '#1c1a36'; ctx.fillRect(-7, -1, 5, 3); ctx.fillRect(2, -1, 5, 3);
-    if (b.big) { K.heraldShield(10, -14, 8, { col: '#5a1a6a', charge: 'tower', chargeCol: '#c8c0b0' }); }
-    if (b.state === 'grab' || b.loot === true) { ctx.fillStyle = '#8a4a2a'; ctx.fillRect(-16, -18, 10, 10); }
-    if (b.state === 'crown' || b.loot === 'crown') { ctx.fillStyle = '#ffd23a'; ctx.fillRect(6, -22, 10, 5); }
-    if (b.state === 'reins') { ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, -14); ctx.lineTo(24, -6); ctx.stroke(); }
-    if (b.hit > 0) { ctx.fillStyle = '#ffffff'; text('!', 0, -50, 16, '#ffffff', 'center', 'display'); }
-    ctx.restore();
-    if (b.state === 'fall' && b.t > 0.4) { ctx.fillStyle = '#3e8a34'; ctx.beginPath(); ctx.ellipse(x, R.gy + 4, 26, 14, 0, Math.PI, TAU); ctx.fill(); }
-  }
-  function drawHero(st, t) {
-    const h = st.hero, id = st.roof, p = heroPos(st);
-    const o = { outfit: 'livery', face: h.face, prop: 'rope', v: clamp(st.v / S.fast, 0, 1), straw: h.straw > 0 ? clamp(h.straw / 3, 0, 1) : 0, sq: h.duck ? 0.6 : 0, arms: h.act > 0 ? 'push' : h.zone === 'pole' && h.hold > 0 ? 'reins' : null };
-    if (h.tumble > 0 && h.tumble > S.tumbleT - 0.6) { const u = (S.tumbleT - h.tumble) / 0.6; o.rot = -u * 6; p.x = K.lerp(R.roofL, R.cart, u); p.y = K.lerp(R.roofY - 30, R.gy - 40, u) - Math.sin(u * Math.PI) * 60; }
-    K.squire(id, p.x, p.y, o);
-    // the hitch progress ring
-    if (h.hold > 0) { ctx.strokeStyle = Math.abs(st.car.tilt) < S.steady ? '#8fe3b0' : '#ff5a4a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y - 46, 12, -Math.PI / 2, -Math.PI / 2 + TAU * h.hold / S.hitchT); ctx.stroke(); }
-  }
-  function drawTells(st, t) {
-    // "Duck!" markers for low things inside the tell
-    const tell = S.duckTell + (st.gold ? S.goldTell : 0), v = Math.max(60, st.v);
+
+  /* ---------- drawing: what is on the road ---------- */
+  const box = { crates: [-50, -76, 50, 14], cabbages: [-56, -64, 56, 14], log: [-60, -62, 60, 12], hedge: [-60, -70, 60, 12], wall: [-48, -52, 50, 12], rock: [-48, -60, 48, 12], planks: [-56, -52, 56, 14] };
+  function things(st, v, t) {
     for (const it of st.items) {
-      if (it.done || it.kind !== 'low') continue;
-      const sx = it.d - st.d, tt = (sx - R.roofR) / v;
-      if (tt < tell && tt > -0.3) {
-        const x = clamp(sx, 420, W - 60), pulse = 1 + 0.1 * Math.sin(t * 16);
-        ctx.save(); ctx.translate(x, R.roofY - 70); ctx.scale(pulse, pulse);
-        ctx.fillStyle = st.gold ? C.gold : '#ff5a4a'; rr(-40, -16, 80, 32, 10); ctx.fill();
-        text('DUCK!', 0, 1, 18, '#ffffff', 'center', 'display');
-        ctx.restore();
-      }
-    }
-    // bandit goals
-    for (const b of st.bandits) if (b.state === 'grab' || b.state === 'crown') {
-      const u = b.t / (b.state === 'grab' ? S.grabT : S.crownT);
-      ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b.x, R.roofY - 64, 9, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
+      if (it.x < v.x - 330 || it.x > v.x + v.w + 220) continue; const y = gyAt(it.x) + 7;
+      if (it.kind === 'low' && !it.gone) { if (it.w === 'pane') { const s = it.phew ? 0 : Math.sin(t * 6) * 2; A().guard(it.x - 56, y, { t, seed: 1, face: 1, pose: it.phew ? 'cheer' : 'stand', hat: 'cap', a: '#4a8a4a', b: '#e8dcc0', mood: it.phew ? 'happy' : 'scared' }); A().guard(it.x + 56, y, { t, seed: 2, face: -1, pose: it.phew ? 'cheer' : 'stand', hat: 'cap', a: '#a86a34', b: '#e8dcc0', mood: it.phew ? 'happy' : 'scared' }); put('pane', it.x, y + s, [-44, -68, 44, 0], c => M().props.pane(c)); continue; } let dy = 0, a = 0; if (it.fall) { if (!it.fallT) continue; const u = L01(it.fallT / 0.85); dy = -(1 - u * u) * 560; a = (1 - u) * 5; if (u < 1) { ctx.fillStyle = 'rgba(4,6,16,' + (0.15 + 0.4 * u).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(it.x, y - 2, 50 * (1.4 - 0.5 * u), 8, 0, 0, TAU); ctx.fill(); } } if (a) at(it.x, y + dy - 28, () => put('rock', 0, 28, box.rock, c => M().props.rock(c)), a, 1.15); else { put(it.w, it.x, y + dy, box[it.w], c => M().props[it.w](c)); if (it.w === 'rock') void 0; } }
+      else if (it.kind === 'geese' && (!it.off || it.off < 2.4)) for (let i = 0; i < 5; i++) { const u = it.off || 0, sx = (i - 2) * 30, fy = u ? -u * (190 + i * 40) - Math.sin(u * 9 + i) * 8 : -Math.abs(Math.sin(t * 5 + i * 1.7)) * 3, fx = u * (i % 2 ? 260 : 90 + i * 60); at(it.x + sx + fx, y + fy, () => { ctx.scale(i % 2 && !u ? -1 : 1, 1); put('gs' + (u && Math.sin(t * 24 + i) > 0 ? 1 : 0), 0, 0, [-28, -44, 30, 4], c => M().props.goose(c, !!(u && Math.sin(t * 24 + i) > 0)), 1.6); }, u ? -0.2 : 0, 1.15); }
+      else if (it.kind === 'rope') { const u = it.off || 0, y0 = y - 52; for (const s of [-1, 1]) Q().rogue(it.x + s * 74 + (u ? s * u * 130 : 0), y - (u ? Math.abs(Math.sin(u * 12)) * 9 : 0), { kind: s < 0 ? 'nick' : 'slim', pose: u ? 'run' : 'grab', face: u ? s : -s, t, s: 1.05, seed: it.x + s, mood: u ? 'scared' : '' }); if (!u) { for (const [w, col] of [[7, '#17131a'], [4, '#d9b87e']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(it.x - 62, y0 + 18); ctx.quadraticCurveTo(it.x, y0 + 30 + Math.sin(t * 9) * 4, it.x + 62, y0 + 18); ctx.stroke(); } for (let i = 0; i < 3; i++) { const X = it.x - 30 + i * 30; A().poly(ctx, [[X - 6, y0 + 25], [X + 6, y0 + 25], [X, y0 + 38]], i % 2 ? '#fff4d8' : '#e8483a'); } } }
+      else if (it.kind === 'cart' && !it.gone) { const u = it.away ? L01(it.away / 1.5) : 0, s = 1.25 - u * 0.5, Y = y - u * 70; ctx.save(); ctx.globalAlpha = 1 - Math.max(0, u - 0.7) / 0.3; ctx.translate(it.x, Y); ctx.scale(s, s); Q().horse(108, 0, { ph: st.gal * 0.6, pose: 'gallop', coat: '#c9b8a8', mane: '#5a4a44', t, s: 0.82, tack: '#6a4a2a' }); put('hay', 0, -14, [-78, -124, 134, 4], c => M().props.haycart(c), 1.3); for (const x of [-38, 34]) at(x, -21, () => put('whw', 0, 0, [-26, -26, 26, 26], c => Q().coach.wheel(c, 23, '#8a5a34', '#5a3a26'), 1.4), it.x / 23); A().guard(54, -50, { t, seed: 3, s: 0.95, face: -1, pose: it.away ? 'wave' : 'panic', hat: 'cap', a: '#8a6a3a', beard: '#d8d2c8' }); ctx.restore(); }
+      else if ((it.kind === 'over' && it.k < 4 || it.kind === 'skim') && it.x > v.x - 160) { const by = gyAt(it.x) - ROOF - (it.kind === 'over' ? 28 : 0); if (it.kind === 'over') { at(it.x, by, () => { if (it.k === 0) { ctx.fillStyle = '#17131a'; ctx.fillRect(44, -190, 9, by > 0 ? 366 : 366); ctx.fillStyle = '#5a4a50'; ctx.fillRect(46, -190, 5, 366); } else if (it.k === 1) put('oakt', 170, ROOF + 28, [-120, -600, 120, 10], c => M().oak(c, 0, 0, 46, 5)); put('ov' + it.k, 0, 0, [-90, -124, 156, 22], c => M().props.over[it.k](c), 1.3); }, it.k === 0 ? Math.sin(t * 2.6 + it.x) * 0.05 : it.k === 2 ? Math.sin(t * 1.7 + it.x) * 0.03 : 0); if (it.k === 3) for (const s of [-1, 1]) { ctx.strokeStyle = '#17131a'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(it.x + s * 72, by - 18); ctx.lineTo(it.x + s * 84, y); ctx.stroke(); ctx.strokeStyle = '#7a4c2c'; ctx.lineWidth = 7; ctx.stroke(); } if (it.k === 2) { ctx.strokeStyle = '#17131a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(it.x + 10, by - 100); ctx.lineTo(it.x + 30, by - 420); ctx.stroke(); ctx.strokeStyle = '#7a8296'; ctx.lineWidth = 4; ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]); } } else { for (const s of [-1, 1]) { const X = it.x + s * 64; ctx.strokeStyle = '#17131a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(X, by - 40); ctx.lineTo(X, y); ctx.stroke(); ctx.strokeStyle = '#8a5a34'; ctx.lineWidth = 5; ctx.stroke(); } put('skim', it.x, by, [-74, -18, 74, 10], c => M().props.skim(c), 1.3); } }
+      else if (it.kind === 'rib' && !it.done) { const Y = gyAt(it.x) - it.y + Math.sin(t * 3 + it.x) * 3; at(it.x, Y, () => put('rib', 0, 0, [-16, -16, 16, 24], c => M().props.ribbon(c), 1.7), Math.sin(t * 2.4 + it.x) * 0.16, 1.12); if (Math.sin(t * 2.2 + it.x) > 0.95) glint(it.x + 6, Y - 6); }
     }
   }
-  const circ = (x, y, r) => circle(x, y, r);
-  function drawTop(st) { K.drawPops(st, 0, 0); }
+  function glint(x, y) { ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#fffbe6'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 1.6 : 8, a = i * Math.PI / 4; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); }
+
+  /* ---------- drawing: the train ---------- */
+  const COATS = [['#f0e8dc', '#c9b8a0'], ['#8a4f2c', '#2a1712'], ['#b8763e', '#f0e2c0'], ['#3c2c2c', '#141014']];
+  function pair(st, lead, t) {
+    const L = st.loose ? st.loose.gap : 0, rx = lead ? 335 + L : 215, X = st.x + rx, stand = st.state === 'start' || st.state === 'end', rear = st.state === 'start' && st.sT > 0.8, pull = st.state === 'haul' && st.pull && (st.pull[0] || st.pull[1]);
+    for (const far of [1, 0]) { const x = X + far * 20, up = lift(st, x), y = gyAt(x) - up - far * 9 + 3, len = 14, sl = Math.atan2(footY(st, rx + len) - footY(st, rx - len), len * 2), [coat, mane] = COATS[(lead ? 0 : 2) + far]; ctx.fillStyle = 'rgba(10,6,16,' + (0.3 - Math.min(0.2, up * 0.003)).toFixed(2) + ')'; if (!inGap(x) && !(x > LIP && x < BANK)) { ctx.beginPath(); ctx.ellipse(x + 4, gyAt(x) + 4 - far * 9, 52, 6, 0, 0, TAU); ctx.fill(); }
+      Q().horse(x, y, { ph: st.gal + (lead ? 0 : 2.1) + far * 0.7, pose: rear ? 'rear' : stand ? 'stand' : up > 5 ? 'jump' : 'gallop', air: L01(up / 60), rot: up > 5 || !stand ? sl * 0.75 : 0, coat, mane, tack: '#a8262e', plume: '#e2a838', mood: rear || st.hurtT > 0 || pull ? 'wild' : '', t: t + far, sock: far ? null : '#f4ece0' }); }
+  }
+  function rope(x0, y0, x1, y1, sag, col, w) { ctx.strokeStyle = '#17131a'; ctx.lineWidth = w + 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); }
+  function traces(st, t) { const L = st.loose, a = [st.x + 122, spotY(st, 122, 36)], b = [st.x + 184, footY(st, 184) - 52]; rope(...a, ...b, 8, '#7a2a24', 4); const c = [st.x + 252, footY(st, 252) - 50], g = L ? L.gap : 0, d = [st.x + 300 + g, footY(st, 300 + g) - 50]; if (!L || L.home) rope(...c, ...d, 6, '#7a2a24', 4); else { const k = L.hook, w = Math.sin(t * 14) * 12; if (k > 0) rope(...c, c[0] + (d[0] - c[0]) * (0.3 + 0.7 * k), c[1] + (d[1] - c[1]) * k, 10, '#e2a838', 4); else rope(...c, c[0] + 34, c[1] + 40 + w, 10, '#7a2a24', 4); rope(...d, d[0] - 40, d[1] + 36 - w, 8, '#7a2a24', 4); } }
+  function wagon(st, x, y, a, t, fire) {
+    at(x, y, () => { ctx.fillStyle = 'rgba(10,6,16,0.28)'; ctx.beginPath(); ctx.ellipse(0, 6, 92, 8, 0, 0, TAU); if (!a) ctx.fill(); put('wag', 0, 0, [-90, -92, 128, 6], c => Q().coach.wagon(c)); [[0, -50], [1, -6], [2, 40]].forEach(([k, X]) => { if (k === 0 && st.stolen) return; at(X, -82, () => put('trk' + k, 0, 0, [-34, -74, 34, 4], c => Q().coach.trunk(c, k)), Math.sin(st.gal * 0.7 + k) * 0.02); }); for (const X of [-50, 50]) at(X, -21, () => put('whw', 0, 0, [-26, -26, 26, 26], c => Q().coach.wheel(c, 23, '#8a5a34', '#5a3a26'), 1.4), st.roll / 23); if (fire) { for (const [X, Y, s] of [[40, -100, 1.1], [18, -84, 0.8], [58, -84, 0.9]]) A().flame(X, Y, s * fire, t, X); shine(40, -110, 130 * fire, 0.7); Lumen.lamp(40, -110, 230, '#ff9a40', 0.9); } }, a);
+  }
+  function coach(st, t) {
+    const y0 = (footY(st, -66) + footY(st, 70)) / 2 + 2, tip = st.state === 'tip' ? ease(L01(st.sT / 0.45)) * 1.25 : 0, a = frameA(st, -66, 70) + tip, sway = st.state === 'go' ? Math.sin(st.gal * 0.5) * 0.008 * (st.v / 260) + (st.hurtT > 0 ? Math.sin(t * 40) * 0.02 * st.hurtT : 0) : 0, gold = st.gold ? '#ffd23a' : '#e2a838';
+    if (st.state !== 'leap' || st.x < LIP || st.x > BANK) { ctx.fillStyle = 'rgba(10,6,16,0.32)'; if (!inGap(st.x)) { ctx.beginPath(); ctx.ellipse(st.x + 6, gyAt(st.x) + 7, 116, 10, 0, 0, TAU); ctx.fill(); } }
+    ctx.save(); ctx.translate(st.x + (tip ? 90 * tip : 0), y0 - tip * 6); ctx.rotate(a); at(0, -st.bump, () => { const run = st.state === 'end' && st.sT > 0.7; ctx.fillStyle = '#3a1830'; ctx.fillRect(-24, -134, 48, 52); if (!run) Q().king(0, -84, { pose: 'window', mood: st.king > 0 || st.state === 'tip' || st.state === 'leap' ? 'scared' : st.state === 'start' ? 'happy' : 'scared', t, s: 1.12 }); put('shell', 0, 0, [-112, -156, 146, 8], c => Q().coach.shell(c), 1.4); if (st.mend > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = st.mend * 0.4; put('shell', 0, 0, [-112, -156, 146, 8], c => Q().coach.shell(c), 1.4); } }, sway);
+    for (const [x, r] of [[-66, 34], [70, 28]]) at(x, -r + 2, () => { put('wh' + r + (st.gold ? 'g' : ''), 0, 0, [-r - 3, -r - 3, r + 3, r + 3], c => Q().coach.wheel(c, r, gold, st.gold ? '#c98a26' : '#a8262e'), 1.4); }, st.roll / r); ctx.restore();
+  }
+  function pip(st, t) {
+    const [x, y] = heroAt(st, 0), jump = st.jumps.some(j => j.own && leadX(st) > j.x0 && leadX(st) < j.x0 + j.len), wh = st.whip > 0, hx = x + 17, hy = y - 24 - (jump ? 10 : 0), L = st.loose ? st.loose.gap : 0, o = { s: 1.32, face: 1, pose: 'sit', mood: st.state === 'leap' ? 'wow' : st.stag > 0 ? 'scared' : wh || st.fast || st.reined ? 'fierce' : '', rot: tiltAt(st, 100) * 0.8 + (st.reined || st.state === 'haul' && st.pull && st.pull[0] ? -0.36 : st.fast ? 0.14 : 0), hands: wh ? [[13, -30 - st.whip * 30], [12, -14]] : st.reined ? [[3, -18], [4, -15]] : [[13, -17 - (jump ? 7 : 0)], [12, -13 - (jump ? 7 : 0)]] }; if (st.state === 'leap') { o.hands = [[13, -36], [-13, -36]]; }
+    for (const [rx, k] of [[215, 0], [335 + L, 1]]) { const mx = st.x + rx + 74, my = footY(st, rx + 60) - 88 + Math.sin(st.gal + (k ? 0 : 2.1) + 1) * 3; rope(hx, hy + 8, mx, my, st.reined ? 2 : 18, '#8a3a2c', 1.8); }
+    Lens.hero(0, x, y, o);
+    if (wh) { const u = 1 - st.whip / 0.3, [tx, ty] = st.whipAt, ax = x + 18, ay = y - 46, k = u < 0.45 ? ease(u / 0.45) : 1 - (u - 0.45) * 0.9, ex = ax + (tx - ax) * k, ey = ay + (ty - ay) * k; for (const [w, col] of [[5.4, '#17131a'], [2.8, '#c98a4a']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.bezierCurveTo(ax + (ex - ax) * 0.3, ay - 90 * (1 - u), ax + (ex - ax) * 0.7, ey - 60 * Math.sin(u * 5), ex, ey); ctx.stroke(); } } else rope(x + 16, y - 20, x + 34, y - 62, 0, '#6a3a1c', 2.6);
+  }
+  function pillow(x, y, a, s = 1) { at(x, y, () => put('pil', 0, 0, [-26, -20, 26, 20], c => M().props.pillow(c), 1.8), a, s); }
+  function bo(st, t) {
+    const b = st.bo; let [x, y] = heroAt(st, 1); const o = { s: 1.32, face: b.face, vx: b.vx, vy: -b.vy, air: !b.g, mood: st.state === 'leap' ? 'wow' : '' };
+    if (b.out > 0) { const u = 1 - b.out / S.outT; if (b.why === 'fall' || u > 0.45) { const X = st.x - (st.wag.on ? 330 : 142) + 0, Y = gyAt(X); rope(st.x - (st.wag.on ? 290 : 104), Y - 62, X - 6, Y - 40 - Math.abs(Math.sin(t * 9)) * 12, 6, '#c9a268', 3); Lens.hero(1, X - 6, Y - 6 - Math.abs(Math.sin(t * 9)) * 12, { s: 1.32, face: 1, pose: 'hang', rot: -1.05 + Math.sin(t * 9) * 0.2, air: true, mood: 'dizzy' }); if (Math.random() < 0.5) A().fx(st, X - 14, Y, (q, r) => FX.dust(q, r, -1, 2)); } else { const k = u / 0.45; Lens.hero(1, st.x + b.kx + (b.kd < 0 ? -1 : 1) * k * 120, b.ky - Math.sin(k * Math.PI) * 60 + k * k * 60, { s: 1.32, face: b.face, rot: k * 6 * (b.kd < 0 ? -1 : 1), air: true, mood: 'dizzy' }); } return; }
+    let px = x + b.face * 22, py = y - 24, pa = b.face * 0.3; if (b.duck) { o.pose = 'crouch'; o.sy = 0.62; o.sx = 1.16; o.vx = 0; py = y - 30; px = x - b.face * 4; pa = 0; } else if (b.act > 0) { const u = 1 - b.act / 0.26, a = -2.2 + ease(u) * 3.1; px = x + b.face * (Math.sin(a + 0.6) * 34 + 10); py = y - 30 - Math.cos(a + 0.6) * 30; pa = b.face * a; o.hands = [[b.face * (6 + 10 * u), -34 + 22 * u], [b.face * (9 + 8 * u), -28 + 18 * u]]; o.mood = 'fierce'; o.rot = b.face * (-0.14 + 0.34 * u); ctx.save(); ctx.globalAlpha = 0.35 * (1 - u); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(x + b.face * 6, y - 28, 40, b.face > 0 ? -1.9 : Math.PI + 1.9, b.face > 0 ? -1.9 + u * 2.4 : Math.PI + 1.9 - u * 2.4, b.face < 0); ctx.stroke(); ctx.restore(); }
+    else if (b.hook) { o.pose = 'push'; o.face = 1; o.rot = 0.4; o.mood = 'fierce'; px = null; } else if (st.state === 'haul' && st.pull && st.pull[1]) { o.pose = 'pull'; o.face = 1; o.rot = -0.4; o.mood = 'fierce'; px = null; } else if (!b.g) o.hands = [[b.face * 12, -26], [b.face * 14, -20]]; else { o.hands = [[b.face * 13, -20], [b.face * 11, -14]]; if (st.state === 'leap') { o.pose = 'cheer'; delete o.hands; px = null; } }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; const s = under(st, b.x); if (s && !b.duck) { ctx.beginPath(); const [qx, qy] = spot(st, b.x, s[2]); ctx.ellipse(qx, qy + 1, 17, 3.2, tiltAt(st, b.x), 0, TAU); ctx.fill(); } o.rot = (o.rot || 0) + tiltAt(st, b.x) * 0.85; ctx.globalAlpha = b.inv > 0 && Math.floor(t * 16) % 2 ? 0.55 : 1; Lens.hero(1, x, y, o); if (px != null) pillow(px, py, pa, 1.05); ctx.globalAlpha = 1;
+  }
+  function gang(st, t, part) {
+    for (const q of st.bad) {
+      const fly = q.st === 'off', x = q.k === 'rider' ? st.x + q.x : spot(st, q.x, q.y)[0]; if (q.k === 'rider') { if (part !== 1) continue; const jx = st.items.find(it => it.kind === 'low' && !it.gone && Math.abs(it.x - x) < 90), g = gaps.find(p => x > p[0] - 50 && x < p[1] + 50), up = jx ? Math.cos((x - jx.x) / 90 * 1.57) * 62 : g ? Math.cos((x - (g[0] + g[1]) / 2) / ((g[1] - g[0]) / 2 + 50) * 1.57) * 62 : 0, y = gyAt(x) + 20 - up, gone = fly && !q.ride; if (!gone || q.t < 1.4) { ctx.globalAlpha = 1; const hx = gone ? x - q.vx * q.t + q.t * 420 : x, hy = fly && !gone ? 0 : 0; ctx.fillStyle = 'rgba(10,6,16,0.3)'; ctx.beginPath(); ctx.ellipse(hx, gyAt(hx) + 23, 50, 7, 0, 0, TAU); ctx.fill(); Q().horse(hx, y - hy, { ph: st.gal + 1.3, pose: up > 8 ? 'jump' : 'gallop', air: L01(up / 50), coat: '#2c2428', mane: '#0e0a0c', tack: '#5a5a68', rein: '#5a5a68', t, mood: 'wild', s: 1.06 }); } Q().rogue(x - (fly ? 0 : 4), fly ? y - 78 + (q.oy || 0) : y - 84 - Math.sin(st.gal + 1.9) * 2, { kind: 'nick', pose: fly ? (q.laugh ? 'wave' : 'fly') : q.st === 'work' && q.t > 1.6 ? 'grab' : 'ride', face: q.laugh ? 1 : -1, t, s: 1.2, rot: fly && !q.laugh ? q.t * -9 : 0 }); if (q.st === 'work') { const k = L01(q.t / 3.1); ring(x, y - 160, k); } continue; }
+      if (part !== 0) continue; let y = spotY(st, q.x, q.y) - (q.hop || 0), X = x, o = { kind: q.k, face: q.face, t, s: q.k === 'moll' ? 1.18 : q.k === 'fox' ? 1.22 : 1.2, seed: q.seed };
+      if (q.st === 'in') { const T = q.k === 'fox' ? 0.9 : 0.72, u = L01(q.t / T); if (q.from === 'back') { X = x - (1 - u) * (st.wag.on ? 90 : 60); y += (1 - u) * 60 - Math.sin(u * Math.PI) * 34; o.face = 1; o.pose = u < 0.5 ? 'hang' : 'run'; } else { X = x + (1 - u) * 170; y -= (1 - u) * 250 + Math.sin(u * Math.PI) * 40; o.pose = q.k === 'slim' ? 'hang' : 'fly'; o.rot = q.k === 'slim' ? 0 : (1 - u) * -1.2; if (q.k === 'slim') { ctx.strokeStyle = '#c9a268'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, y - 50); ctx.lineTo(X + 90, y - 460); ctx.stroke(); } } }
+      else if (fly) { y += q.oy || 0; o.pose = q.laugh ? 'wave' : 'fly'; o.rot = q.laugh ? 0 : q.t * 8 * Math.sign(q.vx || 1); o.held = q.held; if (q.laugh) o.mood = 'happy'; }
+      else if (q.k === 'nick') { o.pose = q.st === 'walk' ? 'run' : 'grab'; if (q.st === 'work') { o.face = 1; ring(X, y - 74, L01(q.t / S.prank)); } } else if (q.k === 'slim') { o.pose = 'grab'; o.face = -1; o.held = 0; ring(X, y - 86, L01(q.t / 5.2)); }
+      else if (q.k === 'moll') { o.pose = q.st === 'slam' ? 'slam' : q.st === 'open' ? 'stun' : 'block'; o.u = q.st === 'slam' ? L01(q.t / 0.62) : 0; if (q.clang > 0) X += Math.sin(t * 70) * 3; if (q.st === 'slam' && !q.done) tell(X + q.face * 40, y, 44); }
+      else { o.pose = q.st === 'crouch' ? 'crouch' : q.st === 'dash' ? 'dash' : q.st === 'dizzy' ? 'stun' : q.st === 'back' ? 'fly' : 'stand'; if (q.st === 'dash') { ctx.save(); for (let i = 1; i < 4; i++) { ctx.globalAlpha = 0.22 / i * 2; Q().rogue(X - q.face * i * 26, y, { kind: 'fox', pose: 'dash', face: q.face, t, s: 1.22 }); } ctx.restore(); } if (q.st === 'crouch') { ctx.strokeStyle = 'rgba(255,90,60,' + (0.4 + 0.4 * Math.sin(t * 22)).toFixed(2) + ')'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([12, 10]); ctx.lineDashOffset = -t * 90 * q.face; ctx.beginPath(); ctx.moveTo(X + q.face * 22, y - 12); ctx.lineTo(X + q.face * 160, spotY(st, q.x + q.face * 150, ROOF) - 12); ctx.stroke(); ctx.setLineDash([]); } for (let i = 0; i < q.hp; i++) { at(X - 13 + i * 13, y - 92, () => put('foxp', 0, 0, [-7, -7, 7, 7], c => { c.fillStyle = '#17131a'; circleOn(c, 0, 0, 6); c.fill(); c.fillStyle = '#ff8a3a'; circleOn(c, 0, 0, 4.4); c.fill(); }, 1.8)); } }
+      if (q.st !== 'in' && !fly) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(X, spotY(st, q.x, q.y) + 1, q.k === 'moll' ? 27 : 17, 3.4, tiltAt(st, q.x), 0, TAU); ctx.fill(); o.rot = tiltAt(st, q.x) * 0.8; } Q().rogue(X, y, o); if (q.k === 'moll' && q.st === 'open') stars(X, y - 88, t); if (q.k === 'fox' && q.st === 'dizzy') stars(X, y - 78, t);
+    }
+  }
+  function ring(x, y, k) { ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(16,12,20,0.75)'; circle(x, y, 13); ctx.stroke(); ctx.lineWidth = 4.4; ctx.strokeStyle = k > 0.6 ? '#ff5a3a' : '#ffc53d'; ctx.beginPath(); ctx.arc(x, y, 13, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 1.6, y - 7, 3.2, 8); circle(x, y + 4.6, 1.9); ctx.fill(); }
+  function tell(x, y, r) { ctx.strokeStyle = 'rgba(255,90,60,0.8)'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.ellipse(x, y - 1, r, 6, 0, 0, TAU); ctx.stroke(); }
+  function stars(x, y, t) { for (let i = 0; i < 4; i++) { const a = t * 5 + i * TAU / 4; ctx.save(); ctx.translate(x + Math.cos(a) * 20, y + Math.sin(a) * 6); ctx.rotate(t * 3 + i); ctx.fillStyle = '#17131a'; star5(6.6); ctx.fillStyle = '#ffe06a'; star5(4.8); ctx.restore(); } }
+  function star5(r) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.5708 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); }
+  function flying(st, t) {
+    for (const b of st.bits) { ctx.globalAlpha = Math.min(1, 5 - b.t); at(b.x, b.y, () => { if (b.k === 'beam') { ctx.scale(b.s / 11, b.s / 11); put('bb' + b.seed, 0, 0, [-24, -6, 24, 6], c => A().wood(c, -22, -4, 44, 8, ['#a8703e', '#7a4c2c', '#c08a4e'][b.seed % 3], b.seed), 1.2); } else if (b.k === 'stone') { ctx.scale(b.s / 14, b.s / 14); put('bs' + b.seed, 0, 0, [-18, -18, 18, 14], c => Brush.rock(c, 0, 10, 28, { mid: '#7a86a0', leaf: '#7a86a0' }, b.seed), 1.2); } else if (b.k === 'cab') put('cab', 0, 0, [-14, -14, 14, 14], c => { for (const [q, col] of [[12.6, '#1f3a18'], [11.4, '#5a8a36'], [8, '#86b84c'], [4, '#c8e08a']]) { c.fillStyle = col; Brush.clump(c, 0, 0, q, 7); c.fill(); } }, 1.4); else if (b.k === 'crown') Q().crown(ctx, 0, 8, 1); }, b.a); } ctx.globalAlpha = 1;
+    for (const r of st.rockets || []) { const a = Math.atan2(r.vy, r.vx); ctx.strokeStyle = 'rgba(255,220,150,0.7)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r.x - Math.cos(a) * 34, r.y - Math.sin(a) * 34); ctx.lineTo(r.x, r.y); ctx.stroke(); at(r.x, r.y, () => { ctx.fillStyle = '#17131a'; ctx.fillRect(-9, -4, 18, 8); ctx.fillStyle = r.c; ctx.fillRect(-8, -3, 16, 6); }, a); shine(r.x, r.y, 34, 0.6); if (Math.random() < 0.6) A().fx(st, r.x, r.y, (X, Y) => FX.sparks(X, Y, 1, r.c)); }
+  }
+  function gateFront(st, v, t) {
+    WAY.forEach(([a, b, k]) => { for (const [x, s] of [[a, 1], [b, -1]]) if (x > v.x - 140 && x < v.x + v.w + 140) put('mth' + k + s, x, gyAt(x), [-130, -640, 130, 60], c => M().mouth(c, k, s), 1); });
+    const g = st.gate; if (g || st.x < GATE + 900) { const T = g ? g.t : -1, y = gyAt(GATE + 20), b = g && g.smash ? 0 : T < 0 ? 380 : g.shut ? Math.max(0, 170 - 900 * (g.t9 || 0) * (g.t9 || 0)) : K.lerp(380, 172, Math.pow(L01(T / 4.0), 1.2)); if (!(g && g.smash) && g && GATE > v.x - 100 && GATE < v.x + v.w + 100) { at(GATE + 20, y - b, () => { ctx.strokeStyle = '#17131a'; ctx.lineWidth = 6; for (const x of [-40, 40]) { ctx.beginPath(); ctx.moveTo(x, -190); ctx.lineTo(x, -520); ctx.stroke(); } put('grate', 0, 0, [-76, -200, 76, 16], c => M().props.grate(c)); }); if (T >= 0 && !g.shut && Math.random() < 0.2) A().fx(st, GATE + 20 + rnd(-60, 60), y - b, (X, Y) => FX.dust(X, Y, 0, 1)); } }
+  }
+  function finish(st, v, t) {
+    if (v.x + v.w < BANK) return; const x0 = CAKE - 270, y0 = gyAt(x0) - 10; put('stand', x0, y0, [-250, -300, 250, 10], c => M().props.stand(c)); const wild = st.state === 'end' && st.sT > 2.6; for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) { const x = x0 - 176 + i * 44 + (r % 2) * 14, y = y0 - 24 - r * 40; A().guard(x, y - (wild || st.state === 'haul' ? Math.abs(Math.sin(t * 7 + i * 1.3 + r)) * 9 : 0), { t: t + i, seed: i + r * 7, s: 0.84, pose: wild ? 'cheer' : st.state === 'haul' ? 'panic' : i % 3 ? 'wave' : 'cheer', mood: st.state === 'haul' ? 'scared' : 'happy', hat: ['cap', 'hood', 'cap'][i % 3], a: ['#a23a34', '#2f5f9a', '#c0862c', '#4a8a4a', '#8a5a9a'][(i + r) % 5], b: '#e8dcc0', hatCol: ['#8a3a34', '#30588a', '#a87428', '#4a7a4a'][(i * 3 + r) % 4], face: i % 2 ? 1 : -1 }); } put('standf', x0, y0, [-250, -40, 250, 10], c => { for (let i = 0; i < 1; i++) A().wood(c, -210, -34, 420, 36, '#8a5a34', 5); for (let i = 0; i < 7; i++) A().crestShield(c, -180 + i * 60, -16, 11, ['#c23a34', '#2f66b0', '#e2a838'][i % 3], '#f7e3a8', ['star', 'moon', 'sun'][i % 3]); });
+    const cy = gyAt(CAKE) + 8; if (st.splat) { at(CAKE, cy, () => { ctx.transform(1.2, 0, 0, 0.66, 26, 0); put('cake', 0, 0, [-110, -214, 110, 6], c => M().props.cake(c)); }); } else put('cake', CAKE, cy, [-110, -214, 110, 6], c => M().props.cake(c)); if (st.foxIn) { const u = st.foxIn; if (u < 0.55) Q().rogue(CAKE - 40 + u * 72, cy - 640 + u / 0.55 * 470, { kind: 'fox', pose: 'fly', t, s: 1.22, rot: u * 9 }); else { ctx.save(); ctx.beginPath(); ctx.rect(CAKE - 100, cy - 400, 200, 208); ctx.clip(); Q().rogue(CAKE, cy - 146, { kind: 'fox', pose: 'stun', t, s: 1.22 }); ctx.restore(); ctx.fillStyle = '#fff4e6'; for (let i = 0; i < 7; i++) { circle(CAKE - 40 + i * 13, cy - 190 + (i % 2) * 5, 9); ctx.fill(); } stars(CAKE, cy - 246, t); } }
+  }
+  function draw(st) {
+    const t = st.clock; Lens.flow(st.camX, st.camY); Lens.layer(1, st.camX, st.camY, v => {
+      behind(st, v, t); bridge(st, v, t, 0); road2(st, v); bridge(st, v, t, 1); finish(st, v, t); const wf = st.wag.free; if (wf && !wf.z) wagon(st, wf.x, gyAt(wf.x), 0, t, 1); things(st, v, t);
+      if (st.state === 'start') A().guard(486, gyAt(486), { t, seed: 2, s: 1.2, face: -1, pose: 'cheer', hat: 'cap', a: '#c2323c', b: '#f6ead0', hatCol: '#c2323c' }), horn(486 - 10, gyAt(486) - 40, st.sT);
+      if (st.wag.on && st.state !== 'tip') { const y = (footY(st, -265) + footY(st, -165)) / 2; wagon(st, st.x - 215, y, frameA(st, -265, -165), t, st.fuse ? Math.min(1.25, 0.5 + st.fuse.t * 0.14) : 0); } else if (st.wag.on) wagon(st, st.x - 245, gyAt(st.x - 245), -0.06, t, 0);
+      if (st.strike > 0) { const x = st.x - 176, y = spotY(st, -176, 120); ctx.save(); ctx.globalAlpha = Math.min(1, st.strike * 3); for (const [w, col] of [[22, 'rgba(150,180,255,0.35)'], [10, 'rgba(210,225,255,0.7)'], [4, '#ffffff']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(x + 70, y - 640); for (const [a, b] of [[20, -500], [62, -380], [4, -260], [36, -140], [0, 0]]) ctx.lineTo(x + a, y + b); ctx.stroke(); } ctx.restore(); Lumen.lamp(x, y, 420, '#cfdcff', 1); }
+      if (st.state !== 'tip') { traces(st, t); pair(st, false, t); pair(st, true, t); } else { ctx.save(); pair(st, true, t); ctx.restore(); }
+      coach(st, t); if (st.state !== 'tip') { gang(st, t, 0); pip(st, t); bo(st, t); gang(st, t, 1); } else { const u = L01(st.sT / 0.6); for (const id of [0, 1]) Lens.hero(id, st.x + (id ? -60 : 210) + u * 40, gyAt(st.x + (id ? -60 : 210)) - Math.sin(u * Math.PI) * 120, { s: 1.32, mood: 'dizzy', pose: u < 1 ? '' : 'sit', air: u < 1, rot: u < 1 ? u * 6 : 0, face: id ? 1 : -1 }); }
+      if (wf && wf.z && wf.t < 1.75) wagon(st, wf.x, gyAt(wf.x) + (wf.y || 0) + 30, wf.a || 0, t, 1); if (st.state === 'end') { const T = st.sT, u = L01((T - 0.7) / 0.9), kx = st.x + 6, ky = gyAt(st.x) + 20; if (T > 0.7) Q().king(kx + Math.sin(T * 3) * (T < 2.6 ? 12 : 0), ky - (T > 2.7 ? Math.abs(Math.sin(T * 8)) * 16 : 0) + (1 - u) * -26, { pose: T > 2.7 ? 'cheer' : 'dizzy', mood: T > 2.7 ? 'happy' : 'dizzy', t, s: 1.35 }); } gateFront(st, v, t); flying(st, t); if (st.x > 9000 && st.x < 9500 || st.x > 19000 && st.x < 29700) Lumen.lamp(st.x + 40, gyAt(st.x) - 100, 380, '#ffdca8', 0.3);
+    }); frontLayer(st); weather(st, t);
+  }
+  function horn(x, y, T) { const blow = T > 0.2 && T < 1.2; at(x, y, () => { for (const [w, col] of [[9, '#17131a'], [5.6, '#e2a838']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-52, -14); ctx.stroke(); } A().poly(ctx, [[-48, -20], [-72, -34], [-72, -2], [-48, -8]], '#17131a'); A().poly(ctx, [[-49, -18], [-69.6, -30], [-69.6, -6], [-49, -10]], '#ffd76a'); ctx.fillStyle = '#c2323c'; ctx.fillRect(-40, -10, 24, 26); if (blow) for (let i = 0; i < 3; i++) { ctx.strokeStyle = 'rgba(255,244,200,' + (0.8 - ((T * 3 + i / 3) % 1) * 0.8).toFixed(2) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(-70, -18, 14 + ((T * 3 + i / 3) % 1) * 60, 2.6, 3.9); ctx.stroke(); } }, blow ? Math.sin(T * 40) * 0.03 : 0); }
+  function frontLayer(st) { Lens.layer(1.4, st.camX, st.camY, v => { const w = 1500; for (let i = Math.floor((v.x - 330) / w); i * w < v.x + v.w; i++) { const x = i * w + 420 + (i * 137) % 300, wx = (x - 330) / 1.4 + 330, k = kind(wx); if (i < 0 || k > 3 || wx > LIP - 700 || WAY.some(q => wx > q[0] - 200 && wx < q[1] + 200) || wx > GATE - 500 && wx < GATE) continue; put('fr' + k + (i % 2), x, 700 - h(wx), [-60, -400, 360, 60], c => M().front(c, k, i % 2), 0.7); } }, 1); }
+  function weather(st, t) {
+    const c = st.x + 215, [a, b, m] = zone(c), rain = Math.min(1, (a === 2 ? 1 - m : 0) + (b === 2 ? m : 0)) * (WAY.some(q => c > q[0] && c < q[1]) ? 0.4 : 1), leaf = (a === 1 ? 1 - m : 0) + (b === 1 ? m : 0), sun = (a === 2 && m > 0 ? m : a === 3 ? 1 : 0); ctx.save(); ctx.lineCap = 'round';
+    if (rain > 0.05) for (let i = 0; i < 120; i++) { const q = (i * 0.618) % 1, sp = 900 + q * 700, x = ((i * 97 - t * (280 + st.v * (0.6 + q * 0.6))) % 1100 + 1100) % 1100 - 60, y = (i * 53 + t * sp) % 620 - 40, l = 16 + q * 26; ctx.strokeStyle = 'rgba(200,220,250,' + (rain * (0.14 + q * 0.26)).toFixed(2) + ')'; ctx.lineWidth = 0.9 + q * 1.3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - l * 0.42, y + l); ctx.stroke(); }
+    if (leaf > 0.05) for (let i = 0; i < 26; i++) { const q = (i * 0.618) % 1, x = ((i * 113 - t * (60 + st.v * (0.5 + q))) % 1080 + 1080) % 1080 - 50, y = ((i * 71 + t * (36 + q * 50)) % 600) - 20 + Math.sin(t * 2 + i) * 14; ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + q * 2) + i); ctx.globalAlpha = leaf * 0.9; ctx.fillStyle = ['#e0a83a', '#c86a2a', '#a8b040', '#f0c850'][i % 4]; ctx.beginPath(); ctx.ellipse(0, 0, 5 + q * 4, 2 + q * 2, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+    if (sun > 0.05) for (let i = 0; i < 30; i++) { const q = (i * 0.618) % 1, x = ((i * 91 - t * (30 + st.v * 0.5 * q)) % 1060 + 1060) % 1060 - 40, y = 500 - ((i * 47 + t * (14 + q * 20)) % 480); ctx.fillStyle = 'rgba(255,230,160,' + (sun * (0.3 + 0.4 * Math.sin(t * 3 + i))).toFixed(2) + ')'; circle(x, y, 1 + q * 1.5); ctx.fill(); }
+    const f = L01((st.v - 290) / 55); if (f > 0) for (let i = 0; i < 15; i++) { const q = (i * 0.618) % 1, x = 1150 - ((t * (1300 + q * 900) + i * 233) % 1500), y = 30 + ((i * 71) % 440); ctx.strokeStyle = 'rgba(255,255,255,' + (f * (0.08 + q * 0.12)).toFixed(3) + ')'; ctx.lineWidth = 1 + q * 1.8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 100 + q * 150, y); ctx.stroke(); } ctx.restore();
+  }
 
   /* ---------- HUD ---------- */
+  const icRib = c => { c.scale(0.62, 0.62); c.translate(0, -4); M().props.ribbon(c); }, icCrown = c => Q().crown(c, 0, 7, 0.82);
   function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = '✿ ' + st.favs + ' / ' + S.favours;
-      ctx.font = K.FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#ffb0d8', 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    if (!play || !st.car) return;
-    const c = st.car;
-    // the Royal Nerves meter with the King's face, and the tilt gauge
-    {
-      const w = 220 * z, h = 13 * z, x = W / 2 - w / 2 - 70 * z, y = H - 40 * z;
-      // a dark panel behind the gauge, so its words read on the pale dirt
-      ctx.fillStyle = 'rgba(20,22,52,0.86)'; rr(x - 28 * z, y - 19 * z, (W / 2 + 110 * z + 40 * z) - (x - 28 * z), 56 * z, 13 * z); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1; rr(x - 28 * z + 0.5, y - 19 * z + 0.5, (W / 2 + 110 * z + 40 * z) - (x - 28 * z) - 1, 56 * z - 1, 13 * z); ctx.stroke();
-      text('Royal Nerves', x + w / 2, y - 9 * z, 11 * z, '#ffffff', 'center', 'body');
-      const u = clamp(st.nerves / 100, 0, 1);
-      K.meter(x, y, w, h, u, u > 0.7 ? '#ff5a4a' : u > 0.4 ? '#ffb04a' : '#8fe3b0');
-      text('♛', x - 12 * z, y + h / 2, 16 * z, '#ffd23a', 'center', 'body');
-      text('bags ' + st.bags, x + w / 2, y + h + 9 * z, 10 * z, '#e8dcc8', 'center', 'body');
-      // tilt gauge
-      const gx = W / 2 + 110 * z, gy = y + h / 2, gr = 26 * z;
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 6 * z; ctx.beginPath(); ctx.arc(gx, gy + gr * 0.6, gr, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-      ctx.strokeStyle = '#ff5a4a'; ctx.beginPath(); ctx.arc(gx, gy + gr * 0.6, gr, Math.PI * 1.15, Math.PI * 1.22); ctx.stroke(); ctx.beginPath(); ctx.arc(gx, gy + gr * 0.6, gr, Math.PI * 1.78, Math.PI * 1.85); ctx.stroke();
-      ctx.strokeStyle = '#8fe3b0'; ctx.beginPath(); ctx.arc(gx, gy + gr * 0.6, gr, Math.PI * 1.5 - S.steady * 0.35, Math.PI * 1.5 + S.steady * 0.35); ctx.stroke();
-      const a = Math.PI * 1.5 + clamp(c.tilt, -1.1, 1.1) * 0.35 * Math.PI / 1.1 * 1.0;
-      ctx.strokeStyle = st.gold ? C.gold : '#ffffff'; ctx.lineWidth = 3 * z; ctx.beginPath(); ctx.moveTo(gx, gy + gr * 0.6); ctx.lineTo(gx + Math.cos(a) * gr, gy + gr * 0.6 + Math.sin(a) * gr); ctx.stroke();
-      text('tilt', gx, gy + gr * 0.6 + 8 * z, 10 * z, '#ffffff', 'center', 'body');
-    }
-    const pl = plan(st), Dn = st.drv, Rn = st.roof;
-    const kk = (id, what) => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-    {
-      const bx = K.panel(Dn, 'driver', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z;
-      const fast = st.v >= S.rampV, sp = Math.round(st.v);
-      K.chip(x0, cy, cw, chh, (pl.drv.speed === 'fast' ? kk(Dn, 'right') + 'HYAH ' : pl.drv.speed === 'slow' || pl.drv.speed === 'stop' ? kk(Dn, 'left') + 'WHOA ' : 'speed ') + sp, pl.drv.speed !== 'cruise' && !(pl.drv.speed === 'fast' && fast), fast, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, c.cd > 0 ? 'whip ' + Math.ceil(c.cd) + 's' : kk(Dn, 'act') + 'WHIP', pl.drv.whip, c.whip > 0, z);
-    }
-    {
-      const bx = K.panel(Rn, 'roof', 236, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 6 * z) / 2, x0 = bx.x + 12 * z, h = st.hero;
-      K.chip(x0, cy, cw, chh, kk(Rn, 'down') + 'DUCK', pl.roof.duck && !h.duck, h.duck, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(Rn, 'act') + (c.loose ? 'HITCH' : 'SHOVE'), pl.roof.act || pl.roof.hold && !(h.hold > 0), h.hold > 0 || h.act > 0, z);
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st), h = st.hero, hp = heroPos(st);
-    {
-      let s = null, col = C.gold, pulse = false;
-      const fk = forkAhead(st);
-      if (fk && !fk.picked) { s = 'Fork! ' + K.key(Dn, 'up') + ' upper / ' + K.key(Dn, 'down') + ' lower'; pulse = true; }
-      else if (Math.abs(c.tilt) > 0.5) { s = 'Lean ' + (c.tilt > 0 ? K.key(Dn, c.rev > 0 ? 'down' : 'up') : K.key(Dn, c.rev > 0 ? 'up' : 'down')) + '!'; pulse = true; }
-      else if (c.rev > 0) { s = 'Reins reversed!'; col = '#ffd0c8'; }
-      else if (pl.drv.speed === 'fast' && st.v < S.rampV) { s = 'Faster for the jump! ' + K.key(Dn, 'right'); pulse = true; }
-      else if (pl.drv.speed === 'slow' || pl.drv.speed === 'stop') { s = (pl.drv.speed === 'stop' ? 'Stop at the stand! ' : 'Whoa! ') + K.key(Dn, 'left'); pulse = true; }
-      else if (pl.drv.whip) { s = 'Crack the whip! ' + K.key(Dn, 'act'); pulse = true; }
-      P.say(Dn, s, R.seat + 30, R.roofY - 30, col, pulse);
-    }
-    {
-      let s = null, col = C.gold, pulse = false;
-      if (pl.roof.duck && !h.duck) { s = 'DUCK! ' + K.key(Rn, 'down'); pulse = true; }
-      else if (c.loose && h.zone === 'pole') { s = 'Hold ' + K.key(Rn, 'act') + ' to hitch'; pulse = true; }
-      else if (c.loose && h.zone === 'roof') { s = 'Loose strap! Hop to the pole (' + K.key(Rn, 'right') + ' + ' + K.key(Rn, 'up') + ')'; }
-      else if (pl.roof.why === 'reins' && h.zone !== 'horse') { s = 'Bandit on the horses! Hop forward ' + K.key(Rn, 'up'); pulse = true; }
-      else if (pl.roof.act) { s = 'Shove! ' + K.key(Rn, 'act'); pulse = true; }
-      else if (pl.roof.why === 'ramp' && h.zone !== 'roof') { s = 'Back on the roof for the jump! ' + K.key(Rn, 'up'); pulse = true; }
-      P.say(Rn, s, hp.x, hp.y - 50, col, pulse);
-    }
+    Lens.time(st.waiting); HUD.count(0, icRib, st.ribs, RIBS); HUD.count(1, icCrown, Math.max(0, st.crowns), S.crowns + (st.gold ? 4 : 0)); if (st.waiting) HUD.say(K.BREAK, 0.4); if (st.msg && st.msg.gold) K.drawMsg(st, st.msg, W);
+    const X = x => Lens.sx(x - st.camX), Y = y => Lens.sy(y - st.camY), out = st.state === 'tip' ? L01((st.sT - 0.85) / 0.36) : 0, k = Math.max(ease(st.irisIn), ease(out)); if (k > 0) Lens.iris(k, X(st.x + 40), Y(gyAt(st.x) - 110));
+    if (st.fuse) { const u = 1 - st.fuse.t / st.fuse.T; HUD.meter(X(st.x - 180), Y(spotY(st, -180, 82) - 92), 90, u, u < 0.35 ? '#ff5a3a' : '#ffb04a'); } if (st.loose && st.loose.hook > 0 && !st.loose.home) { const [x, y] = heroAt(st, 1); HUD.meter(X(x), Y(y - 70), 80, st.loose.hook); }
+    if (st.waiting || k > 0.3 || G.introT > 0) return; const P = plan(st), p = P.p, o = P.o, b = st.bo, i0 = G.players[0].input, i1 = G.players[1].input, say = (id, w, s, up = 62) => { const [x, y] = heroAt(st, id); A().prompt(st, id, x + (id ? 0 : 12), y - up, w, s); };
+    if (st.state === 'haul') { if (!i0.left && !i0.act) say(0, 'left', 'Whoa!'); if (!i1.left && !i1.act) say(1, 'act', 'Brake!'); return; } if (st.state !== 'go') return;
+    if (p.hop) say(0, 'act', 'Jump!'); else if (p.soonW && p.whip) say(0, 'act', 'Whip'); else if (p.cart && !i0.left) say(0, 'left', 'Slow'); else if (p.soon && p.why === 'jump') say(0, 'jump', p.wide ? 'Far!' : ''); else if (p.soon && p.why === 'whip') { if (p.whip) say(0, 'act', 'Whip'); } else if (p.fast && !i0.right) say(0, 'right', 'Gallop');
+    if (b.out > 0) return; if (o.hop) say(1, 'act', 'Jump!'); else if (o.warn === 'down' && !b.duck) say(1, 'down', 'Duck'); else if (o.warn === 'jump' && b.g) say(1, 'jump', '');
+    else if (o.why === 'hook') { if (o.hold) { if (!b.hook) say(1, 'act', 'Hold'); } else if (o.dir) say(1, o.jump ? 'jump' : o.dir > 0 ? 'right' : 'left', 'Catch them'); } else if (o.why === 'coupling') { if (o.dir) say(1, o.dir > 0 ? 'right' : 'left', 'Unhook it'); else say(1, 'act', 'Whack!'); }
+    else if (o.q) { const q = o.q; if (q.k === 'moll' && q.st === 'slam') say(1, 'jump', ''); else if (q.k === 'fox' && q.st === 'crouch') { if (q.t > 0.3) say(1, 'jump', ''); } else if (Math.abs(q.x - b.x) < 60 && Math.abs(q.y - b.y) < 56) { if ((q.k !== 'moll' || q.st === 'open') && (q.k !== 'fox' || q.st === 'dizzy')) say(1, 'act', 'Whack'); } else if (q.k !== 'moll' && q.k !== 'fox' && q.st !== 'in' || q.st === 'open' || q.st === 'dizzy') say(1, q.x > b.x ? 'right' : 'left', ''); }
   }
+
   MODES.royalcarriage = {
-    S, R, plan, heroPos,
-    medals: { bronze: 'Get the King there in one piece', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }] },
-    medalValues() { return {}; },
+    S, plan, heroAt, CP, PART, EV, RIBS,
+    medals: { bronze: 'Bring the King to his tournament', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'hurt', gold: 4, silver: 10, text: n => 'The King loses ' + n + ' crowns at most', gap: (v, n) => Math.ceil(v - n) + ' fewer crowns lost' }, { key: 'ribs', gold: 54, silver: 34, more: true, text: n => 'At least ' + n + ' of the ' + RIBS + ' ribbons', gap: (v, n) => Math.ceil(n - v) + ' more ribbons' }] },
+    medalValues() { const st = G.mst; return { hurt: st.stats.hurt, ribs: st.ribs }; },
+    music() { const st = G.mst; if (!st || !st.items) return null; return { song: st.state === 'start' ? 'medieval' : st.state === 'end' ? 'medieval' : st.k === 2 ? 'royalstorm' : st.k === 3 || st.gate && st.gate.t >= 0 && !st.gate.shut ? 'royalfinal' : 'royalride' }; },
     setup(st, L) {
-      st.stats = { spills: 0, tumbles: 0, bandits: 0, bagsLost: 0, crowns: 0, reins: 0, favours: 0, fits: 0, hits: 0, straps: 0, hitches: 0, jumps: 0, ducks: 0, whips: 0, forks: [], missed: [], helps: 0, roomT: [] };
-      st.favs = 0; st.bags = S.bags; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0;
-      for (const row of L.grid) row.fill('.');
-      room(st, L, 0);
+      st.stats = { jumps: 0, cleared: 0, crashes: 0, whips: 0, bandits: 0, ducks: 0, tumbles: 0, hurt: 0, tips: 0, helps: 0, gate: 0, hooked: 0, unhooked: 0, roomT: [] };
+      st.ribs = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0; for (const row of L.grid) row.fill('.'); room(st, L.def, 0);
     },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); },
+    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L.def, k); },
     step(dt) { tick(G.mst, dt); },
+    backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.items) drawTop(st); },
+    drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Spills', value: String(s.spills) },
-        { label: 'Bandits shoved', value: String(s.bandits) },
-        { label: 'Favours', value: st.favs + ' of ' + S.favours },
-      ];
-      out.push('Tumbles: ' + s.tumbles + '. Bags saved: ' + st.bags + ' of ' + S.bags + '. Royal Fits: ' + s.fits + '. The King arrived (dizzy, but in one piece)!');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
+      const st = G.mst, s = st.stats; if (!s) return [];
+      const out = [{ label: 'Ribbons', value: st.ribs + ' of ' + RIBS }, { label: 'Crowns lost', value: String(s.hurt) }, { label: 'Bandits thrown off', value: String(s.bandits) }];
+      out.push('Jumps cleared: ' + s.cleared + '. Crashes: ' + s.crashes + '. Tumbles off the roof: ' + s.tumbles + '. The King wants to go again!'); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out;
     },
   };
 
   /* ---------- the level ---------- */
-  const acts = d => ({ label: 'shove', labels: d === 0 ? ['whip', 'shove'] : ['shove', 'whip'] });
   TOURNEY.defs.royalcarriage = {
-    name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'none', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
+    name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'royalride', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Runaway Royal Carriage 2',
+    theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.17, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     jobs: {
-      driver: { title: 'Driver', act: 'whip', legend: '<kbd>D</kbd> faster <kbd>A</kbd> rein in <kbd>W</kbd><kbd>S</kbd> lean, pick a road',
-        howTo: ['Lean against the tilt. The whip scares animals off the road.'] },
-      roof: { title: 'Roof hero', act: 'shove', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> hop forward, back <kbd>S</kbd> duck flat',
-        howTo: ['Shove bandits off. Hold shove at a loose strap to re-hitch it.'] },
+      driver: { title: 'Driver', act: 'whip', legend: '<kbd>D</kbd> gallop <kbd>A</kbd> rein in <kbd>W</kbd> the horses jump',
+        howTo: ['Jump what is on the road. Wide holes need a gallop.', 'The whip clears geese, ropes and riders.'] },
+      guard: { title: 'Roof guard', act: 'whack', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck',
+        howTo: ['Whack the bandits off the coach.', 'Duck signs and branches.'] },
     },
-    jobOf: 'drv', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Stop the King\'s runaway carriage! The driver steers the speed and leans against the tilt; the roof hero ducks signs and shoves bandits off.',
-    act: acts(0),
+    job: ['driver', 'guard'],
+    tip: 'Bring the King to his tournament in one piece.',
+    howTo: ['Every crash or prank costs the King a crown. Five gone and the coach tips over.'],
+    act: { label: 'whip' },
     map: K.stubMap(),
     rooms: [
-      { title: 'Tournament Gate', drv: 0, done: 'Out of the gate!', act: acts(0),
-        tip: 'Pip drives: ▶ faster, ◀ slower, ▲ ▼ lean against the tilt. Bo on the roof: ▼ ducks signs, the action shoves bandits; hop to the pole to fix a loose strap.' },
-      { title: 'Market Day', drv: 1, market: true, done: 'Through the market!', act: acts(1),
-        tip: 'Swap jobs! Bo drives: crack the whip at geese, slow down for the ox cart, speed up for the hay-cart ramp. At the fork, ▲ is shorter but bumpy.' },
-      { title: 'The King\'s Forest', drv: 0, forest: true, dusk: true, done: 'Out of the forest!', act: acts(0),
-        tip: 'Bandits drop from the trees! Duck the branches, and lean through the potholes.' },
-      { title: 'The Unfinished Bridge', drv: 1, bridge: true, done: 'The royal stand!', act: acts(1),
-        tip: 'Speed up for each gap and keep the roof hero on the roof for the jump. At the end, hitch the last strap and haul the reins (◀) to stop at the royal stand!' },
+      { title: 'Market Day', sub: 'Hold on, Your Majesty' },
+      { title: 'The King\'s Forest', sub: 'Mind the branches' },
+      { title: 'Thunder Pass', sub: 'Mind the edge' },
+      { title: 'The Broken Bridge', sub: 'Don\'t look down' },
     ],
   };
 
+  /* ---------- what they wear: a coachman's red coat and a feathered tricorn, a footman's blue coat and a powdered wig ---------- */
+  defineOutfitPart('rideCoat', { draw(c, o, k) {
+    const g = c.g, col = k(o.col || '#b8303a', c); g.save(); ofBodyClip(g); g.fillStyle = col; g.fillRect(-13, -13, 26, 15); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(-13, -4, 26, 5); g.fillStyle = k(o.vest || '#fff0d0', c); g.beginPath(); g.moveTo(-3.4, -13); g.lineTo(3.4, -13); g.lineTo(5, 2); g.lineTo(-5, 2); g.fill(); g.strokeStyle = '#e8c05a'; g.lineWidth = 1.2; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 3.6, -13); g.lineTo(s * 5.2, 2); g.stroke(); } g.fillStyle = '#e8c05a'; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.fillRect(s > 0 ? 6 : -9.4, -11 + i * 3.6, 3.4, 1.1); ofCircle(g, s * 5.6, -10.4 + i * 3.6, 0.9); g.fill(); } g.restore();
+    g.fillStyle = '#e8c05a'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 10.4, -12.4, 3, 1.7, s * 0.4, 0, TAU); ofFillStroke(g, '#e8c05a', OF_INK, 0.8); }
+    g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-3, -13.6); g.quadraticCurveTo(0, -15, 3, -13.6); g.lineTo(2.2, -8.6); g.lineTo(0, -10); g.lineTo(-2.2, -8.6); g.closePath(); ofFillStroke(g, '#ffffff', OF_INK, 0.7);
+  } });
+  defineOutfitPart('rideTricorn', { layer: 'head', lift: 6, draw(c, o, k) {
+    const g = c.g, col = k(o.col || '#2a2440', c); g.beginPath(); g.moveTo(-8.6, -25); g.bezierCurveTo(-8, -35.5, 8, -35.5, 8.6, -25); g.closePath(); ofFillStroke(g, col, OF_INK, 1.1); g.beginPath(); g.moveTo(-16.5, -29); g.quadraticCurveTo(-8, -24, 0, -28); g.quadraticCurveTo(8, -24, 16.5, -29); g.quadraticCurveTo(12, -20.6, 0, -21.6); g.quadraticCurveTo(-12, -20.6, -16.5, -29); g.closePath(); ofFillStroke(g, col, OF_INK, 1.2); g.strokeStyle = '#e8c05a'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-15.4, -28.4); g.quadraticCurveTo(-8, -23.4, 0, -27.2); g.quadraticCurveTo(8, -23.4, 15.4, -28.4); g.stroke();
+    g.save(); g.translate(-7, -30); g.rotate(-0.5); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-3, -9, 3, -15); g.quadraticCurveTo(6, -8, 2, 0); g.closePath(); ofFillStroke(g, '#ffffff', OF_INK, 0.9); g.strokeStyle = 'rgba(120,120,150,0.6)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(0.8, -1); g.quadraticCurveTo(1, -8, 2.8, -13); g.stroke(); g.restore(); ofCircle(g, -7, -28.6, 2); ofFillStroke(g, '#e8c05a', OF_INK, 0.8);
+  } });
+  defineOutfitPart('rideWig', { layer: 'head', lift: 4, draw(c) {
+    const g = c.g, curl = (x, y, r) => { ofCircle(g, x, y, r); ofFillStroke(g, '#f4f1fa', OF_INK, 0.9); g.strokeStyle = 'rgba(130,125,165,0.7)'; g.lineWidth = 0.8; g.beginPath(); g.arc(x, y, r * 0.5, 0.4, 5); g.stroke(); }; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) curl(s * (11.4 - i * 0.2), -15.6 - i * 4, 2.9); g.beginPath(); g.moveTo(-11, -22); g.bezierCurveTo(-13, -36, 13, -36, 11, -22); g.quadraticCurveTo(6, -27, 0, -26.4); g.quadraticCurveTo(-6, -27, -11, -22); g.closePath(); ofFillStroke(g, '#f4f1fa', OF_INK, 1.1); g.strokeStyle = 'rgba(130,125,165,0.6)'; g.lineWidth = 0.8; for (const x of [-6, -2, 2, 6]) { g.beginPath(); g.moveTo(x, -32); g.quadraticCurveTo(x * 1.3, -29, x * 1.25, -26.6); g.stroke(); }
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, -33.4); g.lineTo(s * 6.4, -37); g.lineTo(s * 5.6, -30.4); g.closePath(); ofFillStroke(g, '#c2323c', OF_INK, 0.8); } ofCircle(g, 0, -33.4, 1.6); ofFillStroke(g, '#e04a50', OF_INK, 0.7);
+  } });
+  defineOutfit('royalride', { pip: [['rideCoat', { col: '#b8303a' }], ['rideTricorn', {}]], bo: [['rideCoat', { col: '#2f5fa8', vest: '#ffe9c0' }], ['rideWig', {}]] });
+
+  /* ---------- music: a gallop for the town and the forest, a storm, a last mad dash ---------- */
+  SONGS.royalride = {
+    bpm: 164, vol: 0.20, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'brass', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 0 },
+    bass: '0 . 2 . 0 . 2 .', comp: 'x x . x x . x .', drums: { k: 'x...x...', t: 'x.xxx.xx', j: 'x.x.x.x.', s: '..x...x.' },
+    sec: { A: { ch: [0, 3, 4, 0], lead: ['4 . 4 5 4 2 0 2', '3 . 5 . 7 . 5 .', '6 . 6 5 4 3 1 3', '4 2 0 2 0 - - .'], lead2: ['0 - - - 2 - - -', '3 - - - 5 - - -', '4 - - - 1 - - -', '0 - - - 0 - . .'] }, B: { ch: [5, 3, 0, 4], lead: ['7 . 7 6 5 . 5 4', '5 . 5 4 3 . 1 .', '2 . 4 . 7 . 4 .', '6 5 4 3 4 - . .'] } },
+  };
+  SONGS.royalstorm = {
+    bpm: 164, vol: 0.29, root: 54, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bass: '0 0 . 0 0 0 . 0', comp: 'x . x . x x . x', drums: { k: 'x..xx..x', t: 'xxx.xxx.', s: '....x...', j: 'x...x...' },
+    sec: { A: { ch: [0, 5, 3, 4], lead: ['0 . 2 . 4 - 3 2', '5 - 4 - 2 - 0 .', '3 . 5 . 7 - 5 3', '4 - - 3 4 - . .'], lead2: ['. . . . 7 . 4 .', '. . . . 9 . 7 .', '. . . . 7 . 5 .', '8 . 7 . 6 . 4 .'] }, B: { ch: [5, 6, 0, 4], lead: ['7 - 5 - 7 - 9 -', '8 - 6 - 4 - 6 -', '7 . 7 . 4 . 2 .', '4 - 6 - 8 - . .'] } },
+  };
+  SONGS.royalfinal = {
+    bpm: 178, vol: 0.27, root: 57, scale: 'major', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 1 },
+    bass: '0 0 2 0 0 0 2 0', comp: 'x . x x . x x .', drums: { k: 'x..xx..x', t: 'x.xxx.xx', s: '..x...x.', j: 'x.x.x.x.' },
+    sec: { A: { ch: [0, 4, 5, 3], lead: ['0 . 2 . 4 - 4 5', '4 . 1 . 6 - 4 .', '5 . 7 . 9 - 7 5', '5 - 3 - 5 - 4 .'], lead2: ['7 . . 7 . . 9 .', '8 . . 6 . . 8 .', '7 . . 9 . . 7 .', '7 . . 5 . . 7 .'] }, B: { ch: [3, 0, 1, 4], lead: ['7 . 5 . 3 . 5 7', '7 . 4 . 2 . 4 .', '8 . 5 . 3 . 5 .', '6 - 8 - 11 - - .'] } },
+  };
+
   /* ---------- sounds ---------- */
-  Sfx.extra.royalcarriageWhip = function () { this.tone(2400, 0.04, 'square', 0.04, 600); this.tone(300, 0.06, 'sawtooth', 0.02, 120, 0.02); };
-  Sfx.extra.royalcarriageHop = function () { this.tone(420, 0.1, 'triangle', 0.03, 700); };
-  Sfx.extra.royalcarriageStep = function () { this.tone(180, 0.05, 'square', 0.02, 120); };
-  Sfx.extra.royalcarriageWhoosh = function () { this.tone(600, 0.1, 'sawtooth', 0.01, 200); };
-  Sfx.extra.royalcarriageBonk = function () { this.tone(320, 0.08, 'square', 0.04, 140); this.tone(900, 0.12, 'triangle', 0.02, 1400, 0.05); };
-  Sfx.extra.royalcarriageHey = function () { this.tone(520, 0.12, 'sawtooth', 0.02, 680); this.tone(680, 0.1, 'sawtooth', 0.015, 500, 0.1); };
-  Sfx.extra.royalcarriageSnap = function () { this.tone(1800, 0.03, 'square', 0.02, 800); };
-  Sfx.extra.royalcarriageClick = function () { this.tone(900, 0.04, 'square', 0.03, 1200); this.tone(1400, 0.06, 'triangle', 0.03, null, 0.05); };
-  Sfx.extra.royalcarriageCreak = function () { this.tone(200, 0.2, 'sawtooth', 0.012, 150); };
-  Sfx.extra.royalcarriageWhee = function () { this.tone(400, 0.4, 'triangle', 0.03, 900); };
-  Sfx.extra.royalcarriageHonk = function () { this.tone(380, 0.12, 'square', 0.03, 300); this.tone(420, 0.1, 'square', 0.02, 330, 0.12); };
-  Sfx.extra.royalcarriageFit = function () { this.tone(600, 0.3, 'sawtooth', 0.03, 900); this.tone(300, 0.6, 'square', 0.02, 120, 0.2); };
+  const X = Sfx.extra, N = (s, d, type, f, vol, o) => s.noise(d, Object.assign({ type, f, vol }, o || {}));
+  X.royalcarriageTrumpet = function () { [392, 523, 659, 784].forEach((f, i) => { this.tone(f, i === 3 ? 0.5 : 0.14, 'sawtooth', 0.045, null, i * 0.13); this.tone(f * 2, i === 3 ? 0.5 : 0.12, 'square', 0.012, null, i * 0.13); }); };
+  X.royalcarriageKing = function () { this.tone(520, 0.12, 'triangle', 0.05, 760); this.tone(760, 0.26, 'triangle', 0.05, 430, 0.11); };
+  X.royalcarriageBolt = function () { N(this, 0.7, 'lowpass', 900, 0.2); for (let k = 0; k < 7; k++) this.tone(110, 0.06, 'sine', 0.1, 60, k * 0.09); };
+  X.royalcarriageHoof = function (p) { const f = 88 + Math.random() * 18; this.tone(f * (p || 1), 0.05, 'sine', 0.05, 52); N(this, 0.03, 'bandpass', 900 + Math.random() * 300, 0.035, { q: 1.6 }); this.tone(f, 0.05, 'sine', 0.036, 52, 0.07); N(this, 0.03, 'bandpass', 700, 0.025, { q: 1.6, delay: 0.07 }); };
+  X.royalcarriageJump = function () { this.tone(200, 0.2, 'triangle', 0.055, 400); N(this, 0.3, 'bandpass', 700, 0.07, { q: 1 }); };
+  X.royalcarriageLand = function () { this.tone(110, 0.1, 'sine', 0.12, 50); N(this, 0.08, 'lowpass', 1000, 0.12); };
+  X.royalcarriageThud = function () { this.tone(80, 0.18, 'sine', 0.14, 38); N(this, 0.14, 'lowpass', 700, 0.16); this.tone(430, 0.06, 'square', 0.012, 300, 0.04); };
+  X.royalcarriageWhip = function () { N(this, 0.12, 'bandpass', 1500, 0.05, { q: 1 }); N(this, 0.05, 'highpass', 3000, 0.2, { delay: 0.1 }); this.tone(2100, 0.05, 'square', 0.03, 500, 0.1); };
+  X.royalcarriageSnap = function () { N(this, 0.06, 'highpass', 2200, 0.14); this.tone(900, 0.1, 'sawtooth', 0.03, 240); };
+  X.royalcarriageHonk = function () { [0, 0.09, 0.2, 0.27].forEach((d, i) => this.tone(360 + i * 34, 0.1, 'sawtooth', 0.026, 290, d)); };
+  X.royalcarriageHey = function () { this.tone(300, 0.13, 'sawtooth', 0.022, 420); this.tone(400, 0.14, 'sawtooth', 0.018, 290, 0.12); };
+  X.royalcarriageRock = function () { N(this, 0.7, 'lowpass', 300, 0.14); this.tone(700, 0.7, 'sine', 0.02, 180); };
+  X.royalcarriageBoom = function () { this.tone(72, 0.5, 'sine', 0.17, 32); N(this, 0.45, 'lowpass', 520, 0.24); };
+  X.royalcarriageThunder = function () { N(this, 0.12, 'highpass', 1400, 0.07); N(this, 1.5, 'lowpass', 240, 0.24, { delay: 0.08 }); this.tone(48, 1.1, 'sine', 0.1, 30, 0.1); };
+  X.royalcarriageCrash = function () { N(this, 0.3, 'lowpass', 2300, 0.24); N(this, 0.14, 'bandpass', 900, 0.16, { q: 1, delay: 0.05 }); this.tone(120, 0.24, 'triangle', 0.09, 44); };
+  X.royalcarriageGlass = function () { N(this, 0.4, 'highpass', 2600, 0.16); [2100, 2700, 3300, 2400].forEach((f, i) => this.tone(f, 0.16, 'sine', 0.018, f * 0.8, i * 0.05)); };
+  X.royalcarriageCheck = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.045, null, i * 0.07)); };
+  X.royalcarriageHop = function () { this.tone(280, 0.12, 'triangle', 0.045, 520); };
+  X.royalcarriageStep = function () { this.tone(170, 0.04, 'triangle', 0.028, 110); };
+  X.royalcarriageSwing = function () { N(this, 0.16, 'bandpass', 560, 0.08, { q: 1.2 }); };
+  X.royalcarriagePoof = function () { N(this, 0.22, 'lowpass', 1300, 0.24); this.tone(260, 0.14, 'triangle', 0.08, 110); this.tone(620, 0.1, 'sine', 0.03, 900, 0.05); };
+  X.royalcarriageBonk = function () { this.tone(480, 0.1, 'triangle', 0.09, 180); this.tone(960, 0.14, 'sine', 0.03, 720, 0.02); };
+  X.royalcarriageOof = function () { this.tone(290, 0.14, 'triangle', 0.055, 130); };
+  X.royalcarriageDrag = function () { N(this, 0.7, 'bandpass', 420, 0.09, { q: 1 }); };
+  X.royalcarriageClank = function () { this.tone(1150, 0.18, 'square', 0.022, 900); this.tone(1730, 0.24, 'sine', 0.03, 1500); N(this, 0.05, 'highpass', 2600, 0.1); };
+  X.royalcarriageClink = function () { this.tone(1300 + Math.random() * 500, 0.06, 'square', 0.012, 1000); };
+  X.royalcarriageDash = function () { N(this, 0.3, 'bandpass', 900, 0.12, { q: 0.9 }); this.tone(500, 0.24, 'sawtooth', 0.02, 1100); };
+  X.royalcarriageHorn = function () { this.tone(196, 0.6, 'sawtooth', 0.032, 206); this.tone(294, 0.55, 'sawtooth', 0.018, 300, 0.04); };
+  X.royalcarriageRocket = function () { N(this, 0.5, 'bandpass', 1800, 0.05, { q: 2 }); this.tone(500, 0.5, 'sine', 0.016, 1900); };
+  X.royalcarriagePopFar = function () { N(this, 0.22, 'lowpass', 700, 0.1); for (let k = 0; k < 4; k++) N(this, 0.03, 'highpass', 3000, 0.04, { delay: 0.1 + k * 0.05 }); };
+  X.royalcarriageFlight = function () { N(this, 1.1, 'bandpass', 700, 0.13, { q: 0.8 }); [392, 523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.035, null, i * 0.08)); };
+  X.royalcarriageGrip = function () { this.tone(330, 0.07, 'triangle', 0.05, 520); };
+  X.royalcarriageSpan = function () { N(this, 0.3, 'lowpass', 800, 0.1); this.tone(130, 0.3, 'sawtooth', 0.02, 60); };
+  X.royalcarriageSkid = function () { N(this, 0.16, 'bandpass', 1500, 0.045, { q: 2 }); };
+  X.royalcarriageSplat = function () { N(this, 0.4, 'lowpass', 900, 0.24); this.tone(180, 0.3, 'sine', 0.1, 60); this.tone(420, 0.2, 'triangle', 0.04, 140, 0.05); };
 })();

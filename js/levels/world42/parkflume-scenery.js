@@ -423,11 +423,9 @@ const PARKFLUME_SCENE = (function () {
     const f = R.at(s), w = PR.w(s), p = R.local(s, side * (w + 1.2), 0, f), gy = groundAt(p[0], p[2]);
     const g = new T.Group(); g.position.set(p[0], gy, p[2]); g.lookAt(p[0] - f.t[0], gy, p[2] - f.t[2]);
     const post = K3D.mesh(K3D.geo('pf-signPost', () => new T.CylinderGeometry(0.07, 0.09, 2.6, 8).translate(0, 1.3, 0)), PARK.toonM('#2a2438'), { ink: INK, inkW: 0.6 }); g.add(post);
-    const bd = K3D.mesh(new T.BoxGeometry(1.5, 1.5, 0.08), K3D.toon('#ffffff', { map: signTex(kind), emissive: '#ffffff', emissiveIntensity: 0.2 }), { ink: INK, inkW: 0.9 });
-    bd.position.y = 2.4; g.add(bd);
-    if (kind === 'brace') bd.rotation.z = 0; // (a diamond already)
+    const bd = PARK.signBoard(signTex(kind), 1.6, kind === 'brace' ? 'diamond' : 'square'); bd.position.set(0, 2.4, 0.17); g.add(bd);
     K.add(g); g.updateMatrixWorld(true);
-    if (Bu) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, q = new T.Vector3(Math.cos(a) * 0.95, 2.4 + Math.sin(a) * 0.95, 0.06).applyMatrix4(g.matrixWorld); Bu.add(q.x, q.y, q.z, kind === 'brace' ? '#ffd24a' : '#ffffff', { size: 0.07, blink: true, phase: i }); }
+    if (Bu) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, q = new T.Vector3(Math.cos(a) * 0.95, 2.4 + Math.sin(a) * 0.95, 0.2).applyMatrix4(g.matrixWorld); Bu.add(q.x, q.y, q.z, kind === 'brace' ? '#ffd24a' : '#ffffff', { size: 0.07, blink: true, phase: i }); }
     return g;
   }
 
@@ -875,6 +873,7 @@ const PARKFLUME_SCENE = (function () {
       }
     }
     FL.done();
+    PARK.meadowAlong(K, s => { const f = R.at(s), h = Math.hypot(f.t[0], f.t[2]) || 1; return [f.p[0], f.p[2], -f.t[2] / h, f.t[0] / h]; }, R.len, { inner: 5, per: 7, y: groundAt, ok: (x, z) => kindAt(x, z) === 'grass' });
   }
 
   /* ---------- loudspeakers ---------- */

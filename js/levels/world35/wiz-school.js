@@ -17,7 +17,7 @@
    her floating patchwork armchair, with a hat taller than she is and a teacup that refills itself. She flies ahead,
    talks in a speech bubble, announces each class, jokes when you fail and hands out the stars. Kind but dry.
    Pip and Bo wear first-year robes (Pip's trimmed orange, Bo's blue), floppy pointed hats and carry stubby wands. Every
-   class won adds a star in that class's spell colour to both hats (wizDrawOutfit draws them all level long).
+   class won adds a star in that class's spell colour to both hats (the outfit 'moonwick', wiz-art.js).
 
    CLASSES, in order (phase key: title, spell, scrolls):
      broom       Broom Flying                Zoom (sky blue)             right
@@ -35,7 +35,7 @@
 
    FILES. This file is the CORE: the world and level entries, MODES.wizschool, the WIZ_PHASES registry (with a working
    stub per class), Thimblewick's drawing and poses, the spell kit (colours, icons, rings, sounds), the hats, soft fails,
-   badges and job swaps, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, class changes (the
+   badges, news / hint / speech bubbles, per-role act labels, gold help, the idle wait, class changes (the
    school-bell cutscene), checkpoints, the HUD, the ending, stats and the test hook. Each class lives in its own file and
    REPLACES its stub by assigning WIZ_PHASES.<phase> = { ... }:
      js/levels/world35/wiz-broom.js  wiz-lift.js  wiz-cauldron.js  wiz-glow.js  wiz-morph.js  wiz-size.js
@@ -55,6 +55,10 @@
      plan(st)          -> [pip, bo]: per player { x, y (world coords, optional), hold: 'act'|'up'|..., tap, why }: what
                        that player should be doing right now. The hint bubbles, the HUD and the brain all read it, so
                        the computer partner and the prompts never disagree (Moonwick rule 5).
+     backdrop(st)      -> true: paints the scenery in screen coords behind everything (WZA.back). The room's `cam`
+                       (js/camera.js) may zoom in on the pair; the HUD and the bubbles follow it (Cam.sx / Cam.sy).
+   Nobody changes jobs inside a class (Gavyn, Nov 2026): the first job goes to Pip in one class and to Bo in the next.
+   PICTURES: wiz-art.js (WZA: the school, Thimblewick, robes, spells) and art-<class>.js; the class files hold the rules.
    ROOM FIELDS as in 30-1 (title, phase, tip, act, legend, jobs, map, theme, look, first); the jobKeys(st) hook says
    who has which job (see time-thief.js).
 
@@ -63,7 +67,7 @@
                  both hats and its strip slot ("Spell learned: Zoom!"), the school bell rings, the corridor doors close,
                  the next class starts after WIZ.leaveT s. got (default true) false skips the star.
      Talk        wizSay(st, text, life)  her bubble.  wizNews  wizHint  wizKey  wizPop  wizWarn  (as in 30-1)
-     Jobs        wizSwap(st)  wizShowBadges(st, s)  wizActLabels(st)
+     Jobs        wizShowBadges(st, s)  wizActLabels(st)
      Soft fails  wizOops(st, p, o) = wizBonk with "Oops!" (a fizzle sound): o as tthBonk's ({ kind, word, fromX, to,
                  safe, still, at }).   wizTeamOops(st, o) a team soft fail (= tthBump).
      Gold help   wizHelp(st, text, o)  gold news + chime.   wizMiss(st, part) -> the Oops count of that part of the
@@ -72,7 +76,6 @@
      Flags       wizDrawFlag(x, groundY, lit, col)  a mid-class safe-spot banner (world coords).
      Players     wizPlatform  wizControl  wizCoast  wizGroundY  wizScreen  wizHumanIds  wizUp (as in 30-1)
                  wizDrawHero(id, x, y, o)  Pip or Bo WITH robe, hat and wand (o.noHat, o.noRobe, o.wand: false).
-                 wizDrawOutfit(id, x, y, w, h, o)  just the robe, hat and wand over a body drawn elsewhere.
      Spell kit   WIZ_SPELLS[key] = { name, col, dark, glow }   wizSpellRing(x, y, r, key, t, a)  a spell-coloured
                  ring of sparks.   wizSparks(x, y, key, n)  a puff of sparks.   wizWandTip(p) -> { x, y } (screen when
                  between ticks, world inside).   wizDrawStar(x, y, r, col, o)   wizDrawSpellIcon(key, x, y, r)
@@ -484,12 +487,12 @@ const WIZ = {
   introHold: 0.6,              // phase.step waits while G.introT is above this (the room card)
   idleAfter: 12,               // s with no input from any person: Thimblewick sips her tea (no hazards, the clock stops)
   celebT: 1.6, leaveT: 4.6,    // calm after a big moment; the school-bell cutscene between classes
-  badgeT: 5, swapT: 2.2, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
+  badgeT: 5, hintLife: 3, newsLife: 3.2, sayLife: 2.6, arriveT: 1.1,
   bonk: { vx: 230, vy: 300, stun: 0.7, slide: 0.3, safe: 1.4, popV: 320 },
   goldAfter: 3,                // Oops inside one part of a section before its gold helper
   // the trophy: play time (s, idle waits not counted) and Oops (players' and the team's; duel hits are no Oops).
   // Tuned from bot runs (see GAME_NOTES): Gold about 1.25x the computer pair's time, Silver about 1.9x.
-  medal: { gold: { t: 1400, oops: 20 }, silver: { t: 2100, oops: 60 } },   // (computer pair about 1120 s, 0 Oops; noisy pair 1400-1560 s, about 14)
+  medal: { gold: { t: 1500, oops: 20 }, silver: { t: 2200, oops: 60 } },   // (computer pair about 1240 s, a few Oops; noisy pair about 1730 s)
   hm: { s: 0.9 },
   endT: 9.2,                   // the ending, then levelClear()
   endGround: 456,
@@ -520,8 +523,8 @@ const WIZ_CLASSES = {
   glow:       { title: 'Light Spell',      spell: 'glow',   where: 'The Midnight Cellars' },
   morph:      { title: 'Shape Shifting',   spell: 'morph',  where: 'The Obstacle Garden' },
   size:       { title: 'Shrink and Grow',  spell: 'size',   where: 'The Great Storeroom' },
-  frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat and the Greenhouse' },
-  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Practice Range' },
+  frostflame: { title: 'Frost and Flame',  spell: 'frostflame', where: 'The Moat, the Greenhouse and the Snow' },
+  shield:     { title: 'Shield Charm',     spell: 'shield', where: 'The Armour Gallery' },
   portal:     { title: 'Portal Class',     spell: 'door',   where: 'The Clock Tower' },
   beast:      { title: 'Beast Taming',     spell: 'tame',   where: 'The Cloud Paddock' },
   exam:       { title: 'The Big Mistake',  spell: null,     where: 'Final Exam' },
@@ -559,11 +562,13 @@ const WIZ_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(2
 const WIZ_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 35-1 Moonwick Academy (mode 'wizschool', js/levels/world35/wiz-school.js + wiz-<class>.js) -----
-  { name: 'Moonwick Academy', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, roomWord: 'Class', jobParts: true,
+  { name: 'Moonwick Academy', recordName: 'Moonwick Academy 2', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, outfit: 'moonwick', roomWord: 'Class', jobParts: true,
     tip: 'One long school day: ten classes, ten spells, then the final exam. Every class has two jobs!',
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
-    rooms: WIZ_ORDER.map((phase, k) => ({ phase, title: WIZ_CLASSES[phase].title, ownStep: true, first: k % 2, act: { label: 'cast' }, map: WIZ_FLOOR_MAP,
+    // the backdrops in the order of the day (js/backdrop.js paints the next one ahead of time)
+    scenes: ['mwLawns', 'mwRoofs', 'mwMoat', 'mwPantry', 'mwWine', 'mwBoiler', 'mwDeep', 'mwPotions', 'mwGarden', 'mwHedge', 'mwValley', 'mwStore', 'mwMaze', 'mwAttic', 'mwAurora', 'mwGlass', 'mwIce', 'mwPeaks', 'mwArms', 'mwHearth', 'mwAlley', 'mwThrone', 'mwMidnight', 'mwDawn', 'mwRidge', 'mwThunder', 'mwInk', 'mwCourtA', 'mwCourtB', 'mwCourtC'],
+    rooms: WIZ_ORDER.map((phase, k) => ({ phase, title: WIZ_CLASSES[phase].title, ownStep: true, first: k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'cast' }, map: WIZ_FLOOR_MAP,
       tip: phase === 'duel' ? 'The graduation duel: best of three!' : 'Walk to the classroom door together!' })),
   },
   // ----- END 35-1 Moonwick Academy -----
@@ -603,7 +608,6 @@ function wizHint(st, id, text, o = {}) {
 function wizPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function wizShowBadges(st, t = WIZ.badgeT) { st.badgeT = t; }
-function wizSwap(st) { st.swapT = WIZ.swapT; st.badgeT = WIZ.badgeT; Sfx.play('wizSwap'); wizActLabels(st); }
 function wizCelebrate(st, s = WIZ.celebT) { st.celebT = Math.max(st.celebT, s); }
 // the ids people play (both, when the computer plays both: bot tests)
 function wizHumanIds() {
@@ -613,11 +617,10 @@ function wizHumanIds() {
 // each player's own keys, for hint texts (keyboard, controller or touch)
 function wizDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
 function wizKey(id, what) {
-  const d = wizDev(id), solo = typeof cpuSolo === 'function' && cpuSolo(), pip = solo || id === 0;
-  const kb = { act: pip ? 'F' : '/', jump: pip ? 'W' : '↑', up: pip ? 'W' : '↑', down: pip ? 'S' : '↓', left: pip ? 'A' : '←', right: pip ? 'D' : '→', move: pip ? 'A D' : '← →' };
+  const d = wizDev(id);
   if (d === 'pad') return { act: glyph('act'), jump: glyph('a'), up: 'stick up', down: 'stick down', left: 'stick ◀', right: 'stick ▶', move: 'the stick' }[what] || '';
   if (d === 'touch') return { act: 'the round button', jump: '▲', up: '▲', down: '▼', left: '◀', right: '▶', move: '◀ ▶' }[what] || '';
-  return kb[what] || '';
+  return btnLabel(id, what);   // (their own keys: Settings can change them)
 }
 
 /* --- Thimblewick: state --- */
@@ -780,28 +783,33 @@ function wizGroundY(x, y) {
 }
 // the tick runs in world coords: players (and particles made meanwhile) shift by the camera and back
 function wizInWorld(st, fn) {
-  const ps = G.players, c0 = st.cam;
+  const ps = G.players, c0 = st.cam, x0 = c0.x, y0 = c0.y;
   for (const p of ps) { p.x += c0.x; p.y += c0.y; }
   const n0 = G.particles.length;
   try { fn(); } finally {
     const c = st.cam;   // (fn may move the camera, or start a new phase)
     for (const p of ps) { p.x -= c.x; p.y -= c.y; }
     if (c.x || c.y) for (let i = n0; i < G.particles.length; i++) { G.particles[i].x -= c.x; G.particles[i].y -= c.y; }
+    // the older sparks, snow and dust stay where they are in the class while the picture scrolls (a new class: a jump, leave them)
+    const mx = c.x - x0, my = c.y - y0;
+    if ((mx || my) && Math.abs(mx) < 90 && Math.abs(my) < 90) for (let i = 0; i < n0 && i < G.particles.length; i++) { G.particles[i].x -= mx; G.particles[i].y -= my; }
   }
 }
 // draw in screen coords from inside a world-coords draw hook
 function wizScreen(st, fn) { ctx.save(); ctx.translate(st.cam.x, st.cam.y); try { fn(); } finally { ctx.restore(); } }
 // Pip (0) or Bo (1) with feet centre at (x, y) in the current transform (vehicles, split screens, cutscenes)
+// (their robe, hat and wand are the outfit 'moonwick', wiz-art.js). o: s, face, rot, vx, vy, sx, sy, stun, alpha, pose, hands, mood,
+// gaze, tilt, noHat, plain (no clothes)
 function wizDrawHero(id, x, y, o = {}) {
   const p = G.players[id], s = o.s || 1;
-  const q = { id, w: p.w, h: p.h, x: -p.w / 2, y: -p.h, sx: o.sx || 1, sy: o.sy || 1, face: o.face || 1, vy: o.vy || 0, stun: o.stun ? 1 : 0,
-    blink: o.blink != null ? (o.blink ? 1 : 0) : p.blink, stompSafe: 0, alive: true };
+  const q = { id, w: p.w, h: p.h, x: -p.w / 2, y: -p.h, sx: o.sx || 1, sy: o.sy || 1, face: o.face || 1, vx: o.vx || 0, vy: o.vy || 0, stun: o.stun ? 1 : 0, grounded: !o.air, anim: p._wizAnim || (p._wizAnim = heroState()),
+    blink: o.blink != null ? (o.blink ? 1 : 0) : p.blink, stompSafe: 0, alive: true, pose: o.pose, hands: o.hands, mood: o.mood, gaze: o.gaze, tilt: o.tilt, noShade: o.shade !== true };
+  if (o.plain) q.outfit = null; else if (o.noHat) q.outfit = OUTFITS.moonwickBare;
   ctx.save(); ctx.translate(x, y);
   if (o.rot) ctx.rotate(o.rot);
   if (s !== 1) ctx.scale(s, s);
   if (o.alpha != null) ctx.globalAlpha *= o.alpha;
   drawPlayer(q);
-  if (!o.plain) wizDrawOutfit(id, 0, 0, p.w, p.h, { face: o.face || 1, sx: o.sx, sy: o.sy, noHat: o.noHat, noRobe: o.noRobe, wand: o.wand, tassel: wizChampOf(G.mst) === id });
   ctx.restore();
 }
 
@@ -900,7 +908,7 @@ function wizStartPhase(st, L) {
   st.phase = def.phase; st.phaseNo = def.roomIndex || 0; st.cls = WIZ_CLASSES[st.phase] || WIZ_CLASSES.broom;
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 }; st.miss = {}; st.goldGot = {};
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.hints = [null, null]; st.pops = []; st.fly = null;
-  st.badgeT = 0; st.badgeArm = true; st.swapT = 0; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? WIZ.arriveT : 0;
   st.hm = wizNewHm();
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
@@ -932,7 +940,6 @@ function wizTick(st, dt) {
   for (const q of st.pops) q.t += dt;
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
-  if (st.swapT > 0) st.swapT = Math.max(0, st.swapT - dt);
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
   wizHmTick(st, dt);
   if (st.cut) { wizCutStep(st, dt); if (G.mst === st && st.cut && st.cut.kind === 'leave') wizCoastPhase(st, dt); return; }
@@ -987,7 +994,7 @@ function wizCutStep(st, dt) {
 function wizEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, fw: [], fwT: 0, line: o.say || null, hats: null };
-  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.swapT = 0; st.warn = [0, 0]; st.fly = null;
+  st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0]; st.fly = null;
   const c = st.hm, gy = WIZ.endGround;
   Object.assign(c, { x: W / 2, y: gy - 150, s: 1, face: 1, pose: 'cheer', mood: 'happy', baseMood: 'happy', moodT: 0, hidden: false, alpha: 1, sayAt: null, look: null });
   G.players.forEach((p, k) => Object.assign(p, { alive: true, respawnT: 0, x: W / 2 + (k ? 170 : -170) - p.w / 2, y: gy - p.h, vx: 0, vy: 0, stun: 0, knockT: 0, grounded: true, face: k ? -1 : 1, sx: 1, sy: 1 }));
@@ -1002,7 +1009,7 @@ function wizEndStep(st, dt) {
   for (let k = 0; k < 2; k++) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
   for (const q of st.pops) q.t += dt;
   for (const p of G.players) {
-    p.pendingJump = false; p.pendingAct = false;
+    p.pendingJump = false; p.pendingAct = false; p.sx += (1 - p.sx) * Math.min(1, dt * 9); p.sy += (1 - p.sy) * Math.min(1, dt * 9);
     p.vy += PHYS.g * dt; p.y += p.vy * dt;
     if (p.y + p.h >= gy) { if (!p.grounded && p.vy > 200) { p.sx = 1.2; p.sy = 0.8; } p.y = gy - p.h; p.vy = 0; p.grounded = true; }
     const want = W / 2 + (p.id ? 120 : -120) - p.w / 2;
@@ -1016,12 +1023,14 @@ function wizEndStep(st, dt) {
   if (at(1, 2.2)) { b.pose = 'sip'; wizSay(st, 'Ten spells, one exam, one rather large ink spill.', 2.4); }
   // hats in the air!
   if (at(2, 4.2)) {
-    c.hats = G.players.map(p => ({ x: p.x + p.w / 2, y: p.y - 4, vx: (p.id ? 40 : -40), vy: -520, rot: 0 }));
+    c.hats = G.players.map(p => ({ x: p.x + p.w / 2, y: p.y - 4, vx: 0, vy: -640, rot: 0 }));
     st.hints[0] = { text: 'Hats off!', t: 0, life: 2.4, gold: true }; st.hints[1] = { text: 'Hooray!', t: 0, life: 2.4, gold: true };
     hop(0.75); Sfx.play('wizCheer');
   }
   if (at(3, 6)) { b.pose = 'wave'; wizSay(st, 'Now off you pop. Class starts again on Monday!', 2.8); hop(0.55); Sfx.play('wizGot'); }
-  if (c.hats) for (const h of c.hats) { h.vy += 700 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += dt * 6 * Math.sign(h.vx); if (h.y > gy - 40 && h.vy > 0) { h.y = gy - 40; h.vy = 0; h.vx = 0; h.rot = 0; } }
+  if (c.hats) for (const h of c.hats) { h.vy += 700 * dt; h.y += h.vy * dt; h.rot += dt * 6.9; }
+  // up they go, and down again onto the right heads
+  if (c.hats && c.hats[0].vy > 0 && c.hats[0].y > gy - 34) { c.hats = null; hop(0.4); Sfx.play('wizPop'); for (const p of G.players) burst(p.x + p.w / 2, p.y - 20, '#ffe14a', 12); }
   // spell-coloured sparks pop over the courtyard
   if (c.t > 3.6 && (c.fwT -= dt) <= 0) {
     c.fwT = 0.34 + wizRand() * 0.3;
@@ -1071,6 +1080,8 @@ MODES.wizschool = {
   },
   onKill(p) { const st = G.mst; if (st.hm && !(st.cut && st.cut.kind === 'end')) wizCall(wizPh(st), 'onKill', st, p); },
   onRespawn(p) { const st = G.mst; if (st.hm && !(st.cut && st.cut.kind === 'end')) wizCall(wizPh(st), 'onRespawn', st, p); },
+  // a class that paints its scenery in layers has a backdrop(st) hook: screen coords, behind everything (WZA.back)
+  backdrop() { const st = G.mst; if (!st.hm) return false; if (st.cut && st.cut.kind === 'end') return true; return wizCall(wizPh(st), 'backdrop', st) === true; },
   draw() { const st = G.mst; if (st.hm) wizDraw(st); },
   drawTop() { const st = G.mst; if (st.hm) wizDrawTop(st); },
   hud() { const st = G.mst; if (st.hm) wizHud(st); },
@@ -1136,6 +1147,8 @@ function wizHmGeo(c) {
   if (c.mood === 'happy' && g.mouth === 'smile') g.mouth = 'open';
   if (c.blink > 0 && g.eyes === 'open') g.eyes = 'shut';
   if (c.hitT > 0) g.lean += Math.sin(c.hitT * 40) * 0.12;
+  // her hat keeps clear of the bar at the top of the screen
+  const st = G.mst; if (st && st.hm === c && st.cam && Cam.on && !st.cut) { const y = Cam.sy(c.y - st.cam.y + (g.bob - 124) * c.s); if (y < 62) g.bob += (62 - y) / Cam.z / c.s; }
   return g;
 }
 // a local point (units; x toward where she looks, y up is negative, origin under the chair) -> world
@@ -1146,75 +1159,8 @@ function wizHmPts(c) {
   const wa = g.armW, wand = wizHmP(c, 14 + Math.sin(wa) * 30, hy + 26 - Math.cos(wa) * -30 - 6);
   return { head: { x: head.x, y: head.y, r: 13 * c.s }, mouth, top, wand, body: { x0: c.x - 46 * c.s, x1: c.x + 46 * c.s, y0: top.y, y1: c.y } };
 }
-function wizDrawHm(c) {
-  if (!c || c.hidden || c.alpha <= 0) return;
-  const g = wizHmGeo(c), t = c.t;
-  ctx.save();
-  ctx.globalAlpha *= clamp(c.alpha, 0, 1);
-  // a soft glow and sparkles under the floating chair (in world space: she floats, nothing holds her up)
-  ctx.fillStyle = 'rgba(255,240,200,0.16)'; ctx.beginPath(); ctx.ellipse(c.x, c.y + 10 * c.s, 40 * c.s, 8 * c.s, 0, 0, Math.PI * 2); ctx.fill();
-  for (let k = 0; k < 3; k++) { const a = t * 2 + k * 2.1; ctx.fillStyle = 'rgba(255,236,170,' + (0.5 + 0.4 * Math.sin(a * 2)) + ')'; circle(c.x + Math.cos(a) * 28 * c.s, c.y + 8 * c.s + Math.sin(a) * 4, 1.8); ctx.fill(); }
-  ctx.translate(c.x, c.y + g.bob * c.s); ctx.scale(c.s * (c.face || 1), c.s); ctx.rotate(g.lean);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  // the chair: stubby legs, a seat cushion, a tall rounded back and two fat arms, all in patches
-  ctx.fillStyle = WIZC.leg; for (const lx of [-30, 26]) { rr(lx, -10, 7, 12, 3); ctx.fill(); ctx.stroke(); }
-  const P = WIZC.patch;
-  // the tall wing-back, patched, with a sagging top
-  ctx.fillStyle = WIZC.chair; ctx.beginPath(); ctx.moveTo(-34, -30); ctx.lineTo(-38, -100); ctx.quadraticCurveTo(-36, -118, -14, -114); ctx.quadraticCurveTo(-4, -110, 6, -114); ctx.quadraticCurveTo(28, -118, 30, -100); ctx.lineTo(28, -30); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.save(); ctx.clip(); for (const [px, py, pw, ph2, k] of [[-36, -112, 22, 20, 0], [8, -108, 20, 18, 3], [-20, -84, 18, 16, 2], [10, -70, 18, 22, 1], [-36, -64, 16, 20, 4]]) { ctx.fillStyle = P[k]; ctx.fillRect(px, py, pw, ph2); } ctx.restore();
-  ctx.strokeStyle = 'rgba(28,26,54,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.moveTo(-14, -112); ctx.lineTo(-14, -34); ctx.moveTo(8, -112); ctx.lineTo(8, -34); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.fillStyle = WIZC.chair; rr(-36, -40, 72, 32, 10); ctx.fill(); ctx.stroke();
-  // the fat rolled arms
-  for (const ax of [-44, 26]) { ctx.fillStyle = WIZC.chairDk; rr(ax, -58, 18, 44, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = P[ax < 0 ? 1 : 2]; circle(ax + 9, -50, 5); ctx.fill(); }
-  ctx.fillStyle = P[2]; rr(-22, -36, 16, 12, 3); ctx.fill(); ctx.fillStyle = P[1]; rr(8, -30, 18, 14, 3); ctx.fill();
-  ctx.strokeStyle = 'rgba(28,26,54,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); rr(-22, -36, 16, 12, 3); ctx.stroke(); rr(8, -30, 18, 14, 3); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  // tassels along the bottom
-  ctx.fillStyle = WIZC.band; for (let k = 0; k < 5; k++) { const tx = -30 + k * 15, sw = Math.sin(t * 3 + k) * 2; ctx.beginPath(); ctx.moveTo(tx, -9); ctx.lineTo(tx + sw - 2, -2); ctx.lineTo(tx + sw + 2, -2); ctx.closePath(); ctx.fill(); }
-  // her: a tiny robed body on the cushion, little feet dangling
-  ctx.fillStyle = WIZC.robeDk; for (const fx of [-4, 8]) { ctx.beginPath(); ctx.ellipse(fx + 14, -36 + Math.sin(t * 2 + fx) * 1.5, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = WIZC.robe; ctx.beginPath(); ctx.moveTo(-14, -40); ctx.quadraticCurveTo(-16, -66, 2, -70); ctx.quadraticCurveTo(20, -66, 22, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = WIZC.band; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(4, -68); ctx.lineTo(4, -42); ctx.stroke(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  const hy = -78;
-  const arm = (sx, a) => { const hx = sx + Math.sin(a) * 18, hyy = -60 + Math.cos(a) * 18; ctx.strokeStyle = WIZC.robe; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(sx, -62); ctx.lineTo(hx, hyy); ctx.stroke(); ctx.fillStyle = WIZC.skin; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; circle(hx, hyy, 3.6); ctx.fill(); ctx.stroke(); return { x: hx, y: hyy }; };
-  // the cup hand (back): a teacup that refills itself (a wisp of steam)
-  const ch = arm(-6, g.armC);
-  ctx.save(); ctx.translate(ch.x + 2, ch.y - 3);
-  ctx.fillStyle = WIZC.cup; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.quadraticCurveTo(6, 4, 0, 5); ctx.quadraticCurveTo(-6, 4, -6, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(7, 0, 2.6, -1.2, 1.2); ctx.stroke(); ctx.fillStyle = WIZC.tea; ctx.fillRect(-5, -4, 10, 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let q = 0; q < 8; q++) ctx.lineTo(Math.sin(t * 4 + q) * 2, -6 - q * 2.2); ctx.stroke();
-  ctx.restore();
-  // head: a round face, a big round nose, white hair puffs and rosy cheeks
-  ctx.save(); ctx.translate(4, hy);
-  ctx.fillStyle = WIZC.hair; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; for (const [hx, hy2, hr] of [[-12, 2, 6], [-11, -6, 5.5], [12, 3, 5], [10, -5, 5]]) { circle(hx, hy2, hr); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = WIZC.skin; circle(0, 0, 12); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(240,120,130,0.45)'; circle(-6, 4, 2.6); ctx.fill(); circle(9, 4, 2.6); ctx.fill();
-  if (g.eyes === 'shut') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; for (const ex of [-3, 6]) { ctx.beginPath(); ctx.arc(ex, -2, 2.4, 0.2, Math.PI - 0.2); ctx.stroke(); } }
-  else { const r = g.eyes === 'wide' ? 2.6 : 1.8; ctx.fillStyle = C.ink; for (const ex of [-3, 6]) { circle(ex + 0.6, -2, r); ctx.fill(); } }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-6, -6.5); ctx.lineTo(-1, -5.5); ctx.moveTo(4, -5.5); ctx.lineTo(9, -6.5); ctx.stroke();
-  ctx.fillStyle = WIZC.skinDk; ctx.lineWidth = 1.8; circle(3.5, 2, 3.6); ctx.fill(); ctx.stroke();
-  ctx.lineWidth = 1.8;
-  if (g.mouth === 'o') { ctx.fillStyle = '#7a2a3a'; circle(3, 8, 2.2); ctx.fill(); ctx.stroke(); }
-  else if (g.mouth === 'open') { ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.arc(3, 7, 3.6, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  else if (g.mouth === 'flat') { ctx.beginPath(); ctx.moveTo(-1, 8); ctx.lineTo(7, 8); ctx.stroke(); }
-  else if (g.mouth === 'smile') { ctx.beginPath(); ctx.arc(3, 6, 3.4, 0.3, Math.PI - 0.3); ctx.stroke(); }
-  // her hat: much taller than she is, bent at the tip, a band with a moth-eaten patch
-  ctx.save(); ctx.translate(0, -9); ctx.rotate(g.hat);
-  ctx.fillStyle = WIZC.hat; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.ellipse(0, 0, 21, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  const bend = Math.sin(t * 1.2) * 4;
-  ctx.beginPath(); ctx.moveTo(-12, -1); ctx.quadraticCurveTo(-8, -40, -2 + bend * 0.3, -58); ctx.quadraticCurveTo(6 + bend, -70, 18 + bend, -64); ctx.quadraticCurveTo(6, -54, 3, -40); ctx.quadraticCurveTo(10, -18, 12, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = WIZC.band; ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.lineTo(11, -10); ctx.lineTo(-10.5, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#8a7ac9'; rr(-4, -32, 8, 7, 1.5); ctx.fill(); ctx.lineWidth = 1; ctx.setLineDash([1.5, 1.5]); rr(-4, -32, 8, 7, 1.5); ctx.stroke(); ctx.setLineDash([]);
-  ctx.restore(); ctx.restore();
-  // the wand hand (front): a twisty wand with a soft star at the tip
-  const wh = arm(14, g.armW);
-  const wx = wh.x + Math.sin(g.armW) * 12, wy = wh.y + Math.cos(g.armW) * 12;
-  ctx.strokeStyle = WIZC.wand; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(wh.x, wh.y); ctx.quadraticCurveTo((wh.x + wx) / 2 + 2, (wh.y + wy) / 2 - 2, wx, wy); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,240,180,' + (0.55 + 0.35 * Math.sin(t * 6)) + ')'; circle(wx, wy, 3.6); ctx.fill();
-  ctx.restore();
-}
+// (the painting itself: wiz-art.js, WZA.hm)
+function wizDrawHm(c) { if (c && !c.hidden && !(c.alpha <= 0)) WZA.hm(c, wizHmGeo(c)); }
 
 /* --- the spell kit: stars, spell icons, rings, sparks --- */
 function wizDrawStar(x, y, r, col, o = {}) {
@@ -1255,209 +1201,8 @@ function wizSpellRing(x, y, r, key, t, a = 1) {
 function wizSparks(x, y, key, n = 8) { const s = WIZ_SPELLS[key] || WIZ_SPELLS.zoom; burst(x, y, s.col, n); }
 function wizCastSound(key) { Sfx.play('wizSpell_' + key); }
 // a mid-class safe spot: a little banner on a post (lit: reached); world coords, feet at groundY
-// (art pass, 2nd look) an arched plank door in a dressed-stone frame: vertical boards with grain, two iron straps
-// with nail heads and hinge curls, a ring pull on a back plate, a lit left edge and a shaded right (cached per size and
-// colour; same 52 px wide arch as the old plain door, so it reads as the same door)
-function wizDoorArt(cx, gy, w, h, col = '#5a3a2a', o = {}) {
-  const r = Math.min(w / 2 - 4, 22);
-  RICH.pic('wizdoor|' + w + '|' + h + '|' + col, w + 12, h + 6, (c) => {
-    // the stone surround
-    RICH.rr(c, 0, 0, w + 12, h + 6, r + 6); c.save(); c.clip(); RICH.stone(c, 0, 0, w + 12, h + 6, { col: '#7e7698', mortar: '#4a4462', course: 14, len: 18, seed: w + 11, edge: false, cracks: 0 }); c.restore();
-    c.strokeStyle = '#3a3450'; c.lineWidth = 1.5; RICH.rr(c, 0.75, 0.75, w + 10.5, h + 4.5, r + 6); c.stroke();
-    // the door leaf
-    c.save(); RICH.rr(c, 6, 6, w, h, r); c.clip();
-    RICH.wood(c, 6, 6, w, h, { col, vert: true, bw: w / 4, seed: 23, edge: false, knots: 0.8 });
-    const g = c.createLinearGradient(6, 0, 6 + w, 0); g.addColorStop(0, 'rgba(255,230,190,0.18)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,0,0,0.3)'); c.fillStyle = g; c.fillRect(6, 6, w, h);
-    for (const sy of [6 + h * 0.28, 6 + h * 0.74]) {
-      c.fillStyle = '#2e2a30'; c.fillRect(6, sy, w, 6); c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(6, sy, w, 1);
-      for (let x = 12; x < w; x += 9) RICH.rivet(c, x, sy + 3, 1.3, '#5a5660');
-      c.strokeStyle = '#2e2a30'; c.lineWidth = 2.5; c.beginPath(); c.arc(6 + w - 6, sy + 3, 5, -Math.PI / 2, Math.PI / 2); c.stroke();
-    }
-    c.restore();
-    c.strokeStyle = RICH.dk(col, 0.6); c.lineWidth = 2; RICH.rr(c, 7, 7, w - 2, h - 2, r - 1); c.stroke();
-    // the ring pull
-    const hx = 6 + w * 0.78, hy = 6 + h * 0.52;
-    c.fillStyle = '#2e2a30'; RICH.rr(c, hx - 4, hy - 6, 8, 12, 2); c.fill();
-    c.strokeStyle = o.gold === false ? '#8a8a96' : '#d8a840'; c.lineWidth = 2; c.beginPath(); c.arc(hx, hy + 4, 4.5, 0, Math.PI * 2); c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(hx - 3, hy + 0.5, 1.5, 1.5);
-  }, cx - w / 2 - 6, gy - h - 6);
-}
-function wizDrawFlag(x, gy, lit, col = '#ffd23f') {
-  ctx.save(); ctx.lineJoin = 'round';
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - 2, gy - 56, 4, 56); ctx.strokeRect(x - 2, gy - 56, 4, 56);
-  const wv = Math.sin(G.clock * 4 + x) * 2;
-  ctx.fillStyle = lit ? col : '#6a6488'; ctx.beginPath(); ctx.moveTo(x + 2, gy - 54); ctx.quadraticCurveTo(x + 14, gy - 54 + wv, x + 26, gy - 50); ctx.lineTo(x + 2, gy - 36); ctx.closePath(); ctx.fill(); ctx.stroke();
-  if (lit) wizDrawStar(x + 11, gy - 47, 4, '#ffffff', { line: false });
-  ctx.restore();
-}
-// a vertical gradient over the whole screen width (screen coords)
-function wizSky(top, bottom, y0 = 0, y1 = H) {
-  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(1, bottom);
-  ctx.fillStyle = g; ctx.fillRect(0, y0, W, y1 - y0);
-}
-function wizStars(t, n = 40, alpha = 1, seed = 7) {
-  for (let k = 0; k < n; k++) {
-    const h = hash(k, seed), x = h % W, y = (h >>> 10) % 300, tw = 0.5 + 0.5 * Math.sin(t * (1 + (h % 7) * 0.3) + k);
-    ctx.fillStyle = `rgba(255,255,255,${(0.35 + 0.6 * tw) * alpha})`; circle(x, y, 0.8 + (h % 3) * 0.5); ctx.fill();
-  }
-}
-// the Moonwick dusk (screen coords): purple sky, the big pale moon, drifting island rocks; scroll moves the far layers
-function wizDusk(t, scrollX = 0, scrollY = 0, o = {}) {
-  wizSky(o.top || '#241a52', o.bot || '#9a62a8');
-  wizStars(t, 46, 0.8, 35);
-  // a few brighter twinkling stars with little crosses
-  for (let k = 0; k < 6; k++) {
-    const h = hash(k, 91), x = h % W, y = 20 + (h >>> 9) % 200, a = 0.5 + 0.5 * Math.sin(t * 1.7 + k * 2.1);
-    ctx.fillStyle = `rgba(255,250,230,${0.55 * a})`; ctx.fillRect(x - 5, y - 0.6, 10, 1.2); ctx.fillRect(x - 0.6, y - 5, 1.2, 10); circle(x, y, 1.6); ctx.fill();
-  }
-  const mx = (o.moonX != null ? o.moonX : 760) - scrollX * 0.02, my = (o.moonY != null ? o.moonY : 96) - scrollY * 0.02;
-  ctx.fillStyle = 'rgba(255,248,220,0.07)'; circle(mx, my, 110); ctx.fill(); circle(mx, my, 80); ctx.fill(); circle(mx, my, 62); ctx.fill();
-  ctx.fillStyle = '#fbf3dc'; circle(mx, my, 46); ctx.fill();
-  // the moon's shaded limb, craters with lit rims
-  ctx.fillStyle = 'rgba(180,160,190,0.22)'; ctx.beginPath(); ctx.arc(mx, my, 46, -0.9, 2.2); ctx.arc(mx - 8, my - 4, 42, 2.2, -0.9, true); ctx.fill();
-  for (const [cx, cy, r] of [[-14, -8, 9], [12, 14, 6], [16, -16, 4], [-6, 20, 4.5]]) { ctx.fillStyle = 'rgba(200,190,170,0.5)'; circle(mx + cx, my + cy, r); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,245,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx + cx, my + cy, r, 0.2, 1.9); ctx.stroke(); }
-  // thin clouds drifting across the lower sky
-  for (let k = 0; k < 4; k++) {
-    const span = W + 400, cx = ((k * 330 + t * (4 + k) - scrollX * 0.04) % span + span) % span - 200, cy = 200 + (k % 2) * 46 - scrollY * 0.03;
-    ctx.fillStyle = 'rgba(210,170,220,0.16)'; ctx.beginPath(); ctx.ellipse(cx, cy, 120, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx + 50, cy - 6, 70, 7, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // floating rocks with little trees: a lit top, a shaded underside, a lantern glow on some
-  for (let k = 0; k < 5; k++) {
-    const span = W + 300, rx = ((k * 260 + 120 - scrollX * (0.08 + k * 0.02)) % span + span) % span - 150, ry = 150 + (k % 3) * 60 + Math.sin(t * 0.5 + k) * 6 - scrollY * 0.05;
-    const s = 0.6 + (k % 3) * 0.25;
-    ctx.fillStyle = '#4a3e72'; ctx.beginPath(); ctx.moveTo(rx - 30 * s, ry); ctx.lineTo(rx + 30 * s, ry); ctx.lineTo(rx + 8 * s, ry + 26 * s); ctx.lineTo(rx - 4 * s, ry + 34 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#3a305e'; ctx.beginPath(); ctx.moveTo(rx + 2 * s, ry); ctx.lineTo(rx + 30 * s, ry); ctx.lineTo(rx + 8 * s, ry + 26 * s); ctx.lineTo(rx - 4 * s, ry + 34 * s); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,30,70,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx - 14 * s, ry + 8 * s); ctx.lineTo(rx - 4 * s, ry + 18 * s); ctx.moveTo(rx + 10 * s, ry + 6 * s); ctx.lineTo(rx + 4 * s, ry + 16 * s); ctx.stroke();
-    ctx.fillStyle = '#3f6a5a'; ctx.beginPath(); ctx.ellipse(rx, ry - 2, 30 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(160,230,190,0.35)'; ctx.beginPath(); ctx.ellipse(rx - 6 * s, ry - 4 * s, 18 * s, 2 * s, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(rx - 9 * s, ry - 6 * s, 2 * s, 6 * s);
-    ctx.fillStyle = '#2f5546'; circle(rx - 8 * s, ry - 10 * s, 7 * s); ctx.fill(); ctx.fillStyle = '#3f7a62'; circle(rx - 10 * s, ry - 12 * s, 3.5 * s); ctx.fill();
-    if (k % 2 === 0) { ctx.fillStyle = 'rgba(255,214,120,0.2)'; circle(rx + 12 * s, ry - 6 * s, 12 * s); ctx.fill(); ctx.fillStyle = '#ffe08a'; ctx.fillRect(rx + 11 * s, ry - 8 * s, 2.5 * s, 3.5 * s); }
-  }
-  if (o.skyline !== false) wizSkyline(scrollX * 0.2, (o.skyY != null ? o.skyY : 380) - scrollY * 0.1);
-}
-// a lawn strip in world space: a cached turf texture (mown stripes, mottled patches, rows of little tufts, clover,
-// daisies and stones, a scalloped lit turf edge, then soil threaded with roots), clipped to the solid; the blades and
-// flowers that poke up over the top edge are drawn live (placement from hash, so nothing flickers)
-function wizTurf(c, gx, w, h, top, body) {
-  const R = RICH, TAU = Math.PI * 2, rn = (a, b) => R.r(a, b), soilY = Math.min(h, 48);
-  const g = c.createLinearGradient(0, 0, 0, soilY); g.addColorStop(0, R.lit(body, 0.05)); g.addColorStop(1, R.dk(body, 0.14));
-  c.fillStyle = g; c.fillRect(0, 0, w, soilY);
-  // mown stripes: every other 56 px band of the world a touch lighter
-  c.fillStyle = 'rgba(255,255,255,0.045)';
-  for (let X = Math.floor(gx / 112) * 112; X < gx + w; X += 112) { const a = Math.max(0, X - gx), b = Math.min(w, X - gx + 56); if (b > a) c.fillRect(a, 10, b - a, soilY - 10); }
-  // mottled patches (kept inside the chunk)
-  for (let k = 0; k < w / 16; k++) {
-    const pr = 4 + rn(gx + 11, k) * 8, px = pr * 1.6 + rn(gx + 12, k) * (w - pr * 3.2), py = 14 + rn(gx + 13, k) * Math.max(1, soilY - 20);
-    c.fillStyle = rn(gx + 14, k) < 0.55 ? R.rgba(R.dk(body, 0.5), 0.13) : R.rgba(R.lit(top, 0.25), 0.1);
-    c.beginPath(); c.ellipse(px, py, pr * 1.6, pr * 0.55, 0, 0, TAU); c.fill();
-  }
-  // rows of little tufts: a dark set and a lit set, each in one path
-  c.lineWidth = 1.1; c.lineCap = 'round';
-  for (const [col, pick] of [[R.rgba(R.dk(body, 0.45), 0.55), 0], [R.rgba(R.lit(top, 0.18), 0.5), 1]]) {
-    c.strokeStyle = col; c.beginPath();
-    for (let y = 14, row = 0; y < soilY - 3; y += 5, row++) for (let x = 3 + (row % 2) * 3; x < w - 3; x += 6) {
-      const v = rn(gx + x * 3 + row * 7, 911); if (v > 0.8 || (v < 0.42 ? 0 : 1) !== pick) continue;
-      const jx = x + (rn(gx + x, row + 40) - 0.5) * 3, jy = y + (rn(gx + x, row + 80) - 0.5) * 2, s = 1.3 + v * 1.5;
-      c.moveTo(jx - s, jy - s * 1.2); c.lineTo(jx, jy); c.lineTo(jx + s * 0.7, jy - s * 1.5);
-    }
-    c.stroke();
-  }
-  // clover clumps, tiny daisies, stones
-  for (let k = 0; k < w / 36; k++) {
-    const x = 8 + rn(gx + 21, k) * (w - 16), y = 18 + rn(gx + 22, k) * Math.max(1, soilY - 26);
-    c.fillStyle = R.dk(body, 0.25); for (const [dx, dy] of [[0, 0], [3, 1], [1.5, -2.2]]) { c.beginPath(); c.arc(x + dx + 0.6, y + dy + 0.7, 2.1, 0, TAU); c.fill(); }
-    c.fillStyle = R.lit(top, 0.12); for (const [dx, dy] of [[0, 0], [3, 1], [1.5, -2.2]]) { c.beginPath(); c.arc(x + dx, y + dy, 2, 0, TAU); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x - 0.8, y - 0.8, 1, 1);
-  }
-  for (let k = 0; k < w / 64; k++) {
-    const x = 6 + rn(gx + 31, k) * (w - 12), y = 16 + rn(gx + 32, k) * Math.max(1, soilY - 22);
-    c.fillStyle = 'rgba(255,250,235,0.85)'; for (let p = 0; p < 5; p++) { const a = p * TAU / 5; c.beginPath(); c.arc(x + Math.cos(a) * 1.6, y + Math.sin(a) * 1.6, 1.1, 0, TAU); c.fill(); }
-    c.fillStyle = '#ffd86a'; c.beginPath(); c.arc(x, y, 1, 0, TAU); c.fill();
-  }
-  for (let k = 0; k < w / 70; k++) {
-    const r = 1.5 + rn(gx + 41, k) * 1.8, x = r + 4 + rn(gx + 42, k) * (w - r * 2 - 8), y = 18 + rn(gx + 43, k) * Math.max(1, soilY - 24);
-    R.pebble(c, x, y, r, rn(gx + 44, k) < 0.5 ? '#9a94a8' : '#8a8478', gx + k);
-  }
-  // soil under the turf, with roots and stones
-  if (h > soilY + 2) {
-    R.dirt(c, 0, soilY, w, h - soilY, { col: '#4e3a3e', gx, seed: 35, pebble: '#8a7e86' });
-    c.fillStyle = R.dk(body, 0.2);
-    c.beginPath(); c.moveTo(0, soilY - 1); for (let X = Math.floor(gx / 6) * 6; X <= gx + w + 6; X += 6) c.lineTo(X - gx, soilY + 1 + rn(X, 61) * 4); c.lineTo(w, soilY - 1); c.closePath(); c.fill();
-  }
-  // the turf edge: the top colour, a lit lip, scallops hanging over a soft shadow
-  c.fillStyle = 'rgba(0,0,0,0.14)'; c.fillRect(0, 8, w, 5);
-  c.fillStyle = top; c.fillRect(0, 0, w, 8);
-  for (let x = 4; x < w; x += 8) { c.beginPath(); c.ellipse(x, 8, 4.2, 2.6 + rn(gx + x, 51) * 1.4, 0, 0, Math.PI); c.fill(); }
-  c.fillStyle = R.lit(top, 0.3); c.fillRect(0, 0, w, 2);
-  c.fillStyle = R.rgba(R.lit(top, 0.2), 0.6); for (let x = 2; x < w; x += 5) c.fillRect(x + rn(gx + x, 52) * 2, 3 + rn(gx + x, 53) * 3, 1, 2);
-}
-function wizLawn(x0, y0, x1, y1, o = {}) {
-  const top = o.top || '#5fb068', body = o.body || '#4f9a58', w = x1 - x0, h = y1 - y0;
-  if (w <= 0 || h <= 0) return;
-  const th = Math.min(Math.ceil(h), 180);
-  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, h); ctx.clip();
-  RICH.strip('wizlawn|' + top + body + '|' + th, x0, x1, y0, th, 256, (c, gx, cw, hh) => wizTurf(c, gx, cw, hh, top, body));
-  if (h > th) { ctx.fillStyle = RICH.dk('#4e3a3e', 0.4); ctx.fillRect(x0, y0 + th, w, h - th); }
-  ctx.restore();
-  // blades standing up over the top edge (two batched paths) and the odd night flower
-  const lit = tint(top, 0.28);
-  for (const pick of [0, 1]) {
-    ctx.fillStyle = pick ? lit : top; ctx.beginPath();
-    for (let x = Math.ceil(x0 / 7) * 7; x < x1 - 2; x += 7) {
-      const hh = hash(x, 77);
-      if (hh % 3 !== 0 || (hh % 2 ? 0 : 1) !== pick) continue;
-      ctx.moveTo(x - 2.5, y0 + 1); ctx.lineTo(x + ((hh >> 6) % 3 - 1), y0 - 3 - (hh >> 3) % 5); ctx.lineTo(x + 2.5, y0 + 1);
-    }
-    ctx.fill();
-  }
-  if (!o.noFlowers) for (let x = Math.ceil(x0 / 7) * 7; x < x1 - 2; x += 7) {
-    const hh = hash(x, 77);
-    if (hh % 23 === 5) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x - 0.5, y0 - 3, 1, 4); ctx.fillStyle = ['#ffe9a8', '#ffb3d9', '#bfe3ff'][(hh >> 4) % 3]; circle(x, y0 - 4, 2.4); ctx.fill(); ctx.fillStyle = '#fff6d0'; circle(x, y0 - 4, 0.9); ctx.fill(); }
-  }
-}
-// the school's leaning towers, far away (screen coords; the line where they stand is y)
-function wizSkyline(sx, y) {
-  const span = 1400;
-  // a hazy far range of hills and smaller towers behind (paler, slower)
-  ctx.fillStyle = '#5a3f80';
-  ctx.beginPath(); ctx.moveTo(0, y); for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, y - 40 - Math.sin((x + sx * 0.5) / 90) * 14 - Math.sin((x + sx * 0.5) / 37) * 5); ctx.lineTo(W + 20, y); ctx.closePath(); ctx.fill();
-  for (let k = 0; k < 6; k++) {
-    const x = ((k * 240 + 150 - sx * 0.5) % span + span) % span - 120, w = 22 + (k % 2) * 10, h = 70 + ((k * 53) % 50);
-    ctx.fillRect(x, y - h, w, h); ctx.beginPath(); ctx.moveTo(x - 4, y - h); ctx.lineTo(x + w / 2, y - h - 30); ctx.lineTo(x + w + 4, y - h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,215,120,0.45)'; ctx.fillRect(x + w / 2 - 2, y - h + 14, 4, 6); ctx.fillStyle = '#5a3f80';
-  }
-  for (let k = 0; k < 7; k++) {
-    const x = ((k * 200 + 40 - sx) % span + span) % span - 120, w = 46 + (k % 3) * 18, h = 120 + ((k * 37) % 90), lean = ((k % 3) - 1) * 0.06;
-    ctx.save(); ctx.translate(x + w / 2, y); ctx.rotate(lean);
-    // the stone tower: base colour, a moonlit left edge, a shaded right side, stone courses
-    ctx.fillStyle = '#3a2d66'; ctx.fillRect(-w / 2, -h, w, h);
-    ctx.fillStyle = '#31265a'; ctx.fillRect(w * 0.18, -h, w * 0.32, h);
-    ctx.fillStyle = 'rgba(220,200,255,0.18)'; ctx.fillRect(-w / 2, -h, 2.5, h);
-    ctx.fillStyle = 'rgba(20,10,50,0.25)'; for (let sy = -h + 14; sy < 0; sy += 14) ctx.fillRect(-w / 2, sy, w, 1);
-    // a ring of battlements under the roof
-    ctx.fillStyle = '#433474'; ctx.fillRect(-w / 2 - 4, -h - 2, w + 8, 7);
-    // the cone roof: dark slate with a lit left slope and a gold finial and pennant
-    const rh = 50 + (k % 2) * 20;
-    ctx.fillStyle = '#2a2050'; ctx.beginPath(); ctx.moveTo(-w / 2 - 6, -h); ctx.lineTo(0, -h - rh); ctx.lineTo(w / 2 + 6, -h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(200,180,255,0.18)'; ctx.beginPath(); ctx.moveTo(-w / 2 - 6, -h); ctx.lineTo(0, -h - rh); ctx.lineTo(-w / 6, -h); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(20,10,50,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); for (let q = 1; q < 4; q++) { const qy = -h - rh + rh * q / 4, hw = (w / 2 + 6) * q / 4; ctx.moveTo(-hw, qy); ctx.lineTo(hw, qy); } ctx.stroke();
-    ctx.fillStyle = '#ffd25a'; circle(0, -h - rh - 2, 2.5); ctx.fill();
-    ctx.fillStyle = k % 2 ? '#c85a6a' : '#5ab0c8'; ctx.beginPath(); ctx.moveTo(0, -h - rh - 2); ctx.lineTo(14 + Math.sin(G.clock * 3 + k) * 2, -h - rh + 2); ctx.lineTo(0, -h - rh + 6); ctx.closePath(); ctx.fill();
-    // arched windows with a warm glow
-    for (let wy = -h + 20; wy < -20; wy += 34) {
-      ctx.fillStyle = 'rgba(255,215,120,0.14)'; circle(0, wy + 7, 11); ctx.fill();
-      ctx.fillStyle = 'rgba(255,215,120,0.8)'; ctx.beginPath(); ctx.moveTo(-5, wy + 13); ctx.lineTo(-5, wy + 4); ctx.arc(0, wy + 4, 5, Math.PI, 0); ctx.lineTo(5, wy + 13); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#2a2050'; ctx.fillRect(-0.6, wy, 1.2, 13); ctx.fillRect(-5, wy + 7, 10, 1.2);
-    }
-    ctx.restore();
-  }
-  // the grounds in front of the towers: a gradient lawn with a lit crest and dark hedges
-  const gg = ctx.createLinearGradient(0, y, 0, H); gg.addColorStop(0, '#3a2d66'); gg.addColorStop(1, '#2a2050');
-  ctx.fillStyle = gg; ctx.fillRect(0, y, W, H - y);
-  ctx.fillStyle = 'rgba(200,170,255,0.2)'; ctx.fillRect(0, y, W, 2);
-  ctx.fillStyle = '#30255a'; for (let k = 0; k < 10; k++) { const hx = ((k * 150 + 60 - sx) % span + span) % span - 80; ctx.beginPath(); ctx.ellipse(hx, y + 2, 26, 10, 0, Math.PI, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(hx + 22, y + 2, 16, 7, 0, Math.PI, Math.PI * 2); ctx.fill(); }
-}
+function wizDoorArt(cx, gy, w, h, col = '#5a3a2a', o = {}) { WZA.door(cx, gy, w, h, col, o); }
+function wizDrawFlag(x, gy, lit, col = '#ffd23f') { WZA.flag(x, gy, lit, col); }
 /* --- drawing: the layers --- */
 function wizHideMask(st) { const h = wizCall(wizPh(st), 'hide', st); return Array.isArray(h) ? [!!h[0], !!h[1]] : [!!h, !!h]; }
 function wizUnhide(st) { if (st.hid) { for (const p of G.players) if (st.hid[p.id]) p.alive = true; st.hid = null; } }
@@ -1475,26 +1220,38 @@ function wizDraw(st) {
   if (m[0] || m[1]) { st.hid = [false, false]; for (const p of G.players) if (m[p.id] && p.alive) { st.hid[p.id] = true; p.alive = false; } }
 }
 function wizDrawTop(st) {
-  const ph = wizPh(st), big = wizBig(), z = big ? 1.4 : 1, end = st.cut && st.cut.kind === 'end';
-  // robes, hats and wands over the players the engine just drew (screen coords; a hidden player is drawn by its class)
-  const champ = wizChampOf(st), noHat = end && st.cut.hats;
-  for (const p of G.players) if (p.alive && !wizCall(ph, 'plainHero', st, p)) wizDrawOutfit(p.id, p.x + p.w / 2, p.y + p.h, p.w, p.h, { face: p.face, sx: p.sx, sy: p.sy, tassel: champ === p.id, noHat });
+  const ph = wizPh(st), z = wizBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end', V = Cam.view();
   wizUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) wizCall(ph, 'drawTop', st);
   // pop words
+  // (each whole inside the picture, clear of the strip, the class pill, the bubbles over the heroes and the other words)
+  const V2 = { x: st.cam.x + V.x, y: st.cam.y + V.y, w: V.w, h: V.h };
+  if (st.headBoxes && !end) HUD.tags.push(...st.headBoxes);
   for (const q of st.pops) {
     if (q.t < 0) continue;
-    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12);
+    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), size = q.size * z;
+    const [x, y] = wordAt(q, q.text, q.x, wizPopTop(q, q.y - k * 30, size * 1.2, V2), size * 1.2, V2);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, clamp(q.x, st.cam.x + 60, st.cam.x + W - 60), q.y - k * 30, q.size * z, q.col, s2);
+    bigText(q.text, x, y, size, q.col, s2);
     ctx.restore();
   }
   ctx.restore();
+}
+// a pop word's y, kept under the class strip (top centre) and the level's and class's pills (top left)
+function wizPopTop(q, y, size, V) {
+  if (y < V.y - 60) return y;
+  const k = V.w / W, B = wizStripBox(), x = (q.x - V.x) / k, half = q.text.length * size * 0.26 / k;
+  const low = x + half > B.x0 && x - half < B.x0 + B.w ? B.y0 + B.h : x - half < 210 ? 76 : 0;
+  return low ? Math.max(y, V.y + (low + 4) * k + size * 0.62) : y;
+}
+// on the HUD: the "!" warnings and Thimblewick's speech bubble
+function wizDrawTalk(st) {
+  const z = wizBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end';
   // screen coords: the "!" warnings
   for (const p of G.players) {
     if (!p.alive || end) continue;
-    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', p.x + p.w / 2, p.y - 24 - bob - wizHeadLift(st, p), 30 * z, '#ff5f6d', 1); }
+    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', Cam.sx(p.x + p.w / 2), Cam.sy(p.y - wizHeadLift(st, p)) - 24 - bob, 30 * z, '#ff5f6d', 1); }
   }
   // his speech bubble
   const sb = wizSayBox(st);
@@ -1519,8 +1276,8 @@ function wizSayBox(st) {
   const z = wizBig() ? 1.4 : 1;
   let fs = Math.round(16 * z);
   let hx, hy, hr, mx, my;
-  if (c.sayAt) { hx = c.sayAt.x; hy = c.sayAt.y; hr = c.sayAt.r || 30; mx = hx; my = hy; }
-  else { const P = wizHmPts(c); hx = P.head.x - st.cam.x; hy = P.head.y - st.cam.y; hr = P.head.r; mx = P.mouth.x - st.cam.x; my = P.mouth.y - st.cam.y; }
+  if (c.sayAt) { hx = Cam.sx(c.sayAt.x); hy = Cam.sy(c.sayAt.y); hr = c.sayAt.r || 30; mx = hx; my = hy; }
+  else { const P = wizHmPts(c); hx = Cam.sx(P.head.x - st.cam.x); hy = Cam.sy(P.head.y - st.cam.y); hr = P.head.r * Cam.z; mx = Cam.sx(P.mouth.x - st.cam.x); my = Cam.sy(P.mouth.y - st.cam.y); }
   ctx.font = wizLilita(fs);
   while (fs > 11 && ctx.measureText(st.say.text).width + 26 * z > W - 24) ctx.font = wizLilita(--fs);
   const tw = ctx.measureText(st.say.text).width + 26 * z, th = fs + 16 * z, B = wizStripBox();
@@ -1530,7 +1287,9 @@ function wizSayBox(st) {
   const bx = clamp(hx + side * (gap + tw / 2), tw / 2 + 6, W - tw / 2 - 6);
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = wizTopBox(st);
-  if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
+  // (under the news line, and under a part's big title)
+  for (const b of [nb, HUD.title && HUD.title.box]) if (b && bx + tw / 2 > b.x0 - 4 && bx - tw / 2 < b.x1 + 4 && by - th / 2 < b.y1 + 6 && by + th / 2 > b.y0 - 6) by = Math.min(H - th / 2 - 10, b.y1 + th / 2 + 8);
+  if (G.introT > 0.3 && !(st.cut && st.cut.kind === 'end')) by = Math.min(by, B.y0 + B.h + 8 + th / 2);   // over the spell's name on the class card
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
 function wizNewsBox(st) {
@@ -1584,7 +1343,7 @@ function wizCpuSayBox(p) {
     if (!b || b.t <= 0) return null;
     const br = cpuBrainFor(G.level.def);
     if (!p.alive && !(br && br.bubbleHidden)) return null;
-    const at = br && br.bubblePos ? br.bubblePos(p) : { x: p.x + p.w / 2, y: p.y };
+    const at = br && br.bubblePos ? br.bubblePos(p) : { x: Cam.sx(p.x + p.w / 2), y: Cam.sy(p.y) };
     if (!at) return null;
     const big = hudBig();
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
@@ -1592,96 +1351,16 @@ function wizCpuSayBox(p) {
     return [clamp(at.x - w / 2, 4, W - w - 4), clamp(at.y - 22 - h, 4, H - h - 4), w, h + 6];
   } catch (e) { return null; }
 }
-const wizUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && p.x + p.w > x0 - 4 && p.x < x1 + 4 && p.y + p.h > y0 - 4 && p.y - 8 < y1 + 4);
+const wizUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 
 /* --- drawing: the ending scene (the core owns the screen): graduation night in the moonlit courtyard --- */
-function wizDrawEndScene(st) {
-  const c = st.cut, t = G.clock, gy = WIZ.endGround;
-  wizDusk(t, 0, 0, { skyline: false, moonX: 480, moonY: 110 });
-  // the school front: towers, lit windows, the great door
-  ctx.fillStyle = WIZC.stoneDk; ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
-  for (const [x, w, h, lean] of [[40, 120, 240, -0.03], [190, 90, 170, 0], [680, 90, 180, 0.02], [800, 130, 260, 0.04]]) {
-    ctx.save(); ctx.translate(x + w / 2, gy); ctx.rotate(lean);
-    ctx.fillStyle = WIZC.stone; ctx.fillRect(-w / 2, -h, w, h); ctx.strokeRect(-w / 2, -h, w, h);
-    ctx.fillStyle = '#4a3a8a'; ctx.beginPath(); ctx.moveTo(-w / 2 - 8, -h); ctx.lineTo(0, -h - 70); ctx.lineTo(w / 2 + 8, -h); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = WIZC.candle; for (let wy = -h + 26; wy < -30; wy += 44) { rr(-8, wy, 16, 20, 7); ctx.fill(); }
-    ctx.restore();
-  }
-  // the cheering school: a row of little hats behind the wall
-  for (let k = 0; k < 16; k++) {
-    const x = 60 + k * 56, hop = Math.max(0, Math.sin(t * 6 + k * 1.7)) * 8 * (c.t > 4 ? 1 : 0.3);
-    ctx.fillStyle = ['#ff8a5c', '#5b95ff', '#9fe07f', '#ffd23f', '#b58cff'][k % 5]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-    rr(x - 9, gy - 72 - hop, 18, 20, 6); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#2b2f5e'; ctx.beginPath(); ctx.moveTo(x - 11, gy - 70 - hop); ctx.lineTo(x + 2, gy - 96 - hop); ctx.lineTo(x + 11, gy - 70 - hop); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  ctx.fillStyle = WIZC.stoneLt; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillRect(0, gy - 54, W, 18); ctx.strokeRect(-4, gy - 54, W + 8, 18);
-  // the Blot, small and sorry, waving from its jar on the wall
-  const jx = 600, jy = gy - 54;
-  ctx.fillStyle = 'rgba(200,230,255,0.45)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(jx - 18, jy - 40, 36, 40, 8); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#9a6a3e'; ctx.fillRect(jx - 20, jy - 46, 40, 8); ctx.strokeRect(jx - 20, jy - 46, 40, 8);
-  ctx.fillStyle = WIZC.ink; ctx.beginPath(); ctx.ellipse(jx, jy - 10, 13, 9 + Math.sin(t * 3) * 1.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = WIZC.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(jx + 8, jy - 14); ctx.lineTo(jx + 14, jy - 24 + Math.sin(t * 9) * 4); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; circle(jx - 4, jy - 13, 3); ctx.fill(); circle(jx + 4, jy - 13, 3); ctx.fill();
-  // spell sparks in the sky
-  for (const f of c.fw) {
-    const u = f.t / 1.3, r = 10 + u * 46;
-    ctx.globalAlpha = clamp(1 - u, 0, 1);
-    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + f.x; wizDrawStar(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + u * u * 26, 4 - u * 2, k % 2 ? f.col : '#ffffff', { line: false }); }
-    ctx.globalAlpha = 1;
-  }
-  // the courtyard flagstones
-  ctx.fillStyle = '#5e587a'; ctx.fillRect(0, gy, W, H - gy);
-  ctx.strokeStyle = 'rgba(28,26,54,0.35)'; ctx.lineWidth = 2;
-  for (let x = 0; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x - 30, H); ctx.stroke(); }
-  ctx.beginPath(); ctx.moveTo(0, gy + 40); ctx.lineTo(W, gy + 40); ctx.stroke();
-  wizDrawHm(st.hm);
-  // the hats in the air (drawn without their owners); the winner's has the gold tassel
-  if (c.hats) for (const h of c.hats) { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); wizDrawHat(c.hats.indexOf(h), 0, 0, 1.2, wizHatStars(st), wizChampOf(st) === c.hats.indexOf(h)); ctx.restore(); }
-}
+function wizDrawEndScene(st) { WZA.endScene(st); }
 
 /* --- drawing: robes, hats and wands --- */
 const wizChampOf = st => { const s = st && st.stats && st.stats.duel; return s && s.champ != null ? s.champ : -1; };
-// the stars on a hat, in class order, each in its spell's colour (k: 0..n-1)
-const WIZ_HAT_SPOTS = [[-5, -6], [4, -8], [-1, -14], [6, -16], [-4, -21], [3, -25], [-2, -31], [5, -34], [0, -39], [3, -45]];
-// a floppy first-year hat, brim centre at (x, y), s = 1 for a player; n stars; tassel: the duel winner's gold tassel
-function wizDrawHat(id, x, y, s, n, tassel) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineJoin = 'round';
-  const t = G.clock, flop = Math.sin(t * 2.2 + id) * 2;
-  ctx.fillStyle = '#2b2f5e'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(0, 0, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-10, -1); ctx.quadraticCurveTo(-6, -30, 2, -44); ctx.quadraticCurveTo(10 + flop, -52, 16 + flop * 2, -44); ctx.quadraticCurveTo(8, -40, 5, -28); ctx.quadraticCurveTo(8, -12, 10, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = PCOL[id]; ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(10, -2); ctx.lineTo(9.4, -6); ctx.lineTo(-9.4, -6); ctx.closePath(); ctx.fill();
-  for (let k = 0; k < Math.min(n, 10); k++) {
-    const [sx, sy] = WIZ_HAT_SPOTS[k], ph = WIZ_ORDER[k], sp = WIZ_CLASSES[ph].spell;
-    const col = sp === 'frostflame' ? WIZ_SPELLS.frost.col : WIZ_SPELLS[sp].col;
-    wizDrawStar(sx * (1 - (-sy) / 120) + (sy < -30 ? flop * 0.4 : 0), sy * 0.95, 2.6, col, { lw: 0.6, col2: sp === 'frostflame' ? WIZ_SPELLS.flame.col : null });
-  }
-  if (tassel) { ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(16 + flop * 2, -44); ctx.quadraticCurveTo(22 + flop, -38, 20, -28); ctx.stroke(); ctx.fillStyle = '#ffd23f'; ctx.fillRect(18, -30, 4, 7); }
-  ctx.restore();
-}
-// the robe, hat and wand over a body drawn elsewhere: feet centre (x, y), body w x h, o: face, stars, tassel, noHat,
-// noRobe, wand (false hides it), sx, sy
-function wizDrawOutfit(id, x, y, w, h, o = {}) {
-  const sx = o.sx || 1, sy = o.sy || 1, bw = w * sx, bh = h * sy, face = o.face || 1;
-  ctx.save(); ctx.lineJoin = 'round';
-  if (!o.noRobe) {
-    // the robe: the lower part of the body, deep navy with a trim in the player's own colour, a collar clasp
-    ctx.fillStyle = '#2b2f5e'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
-    const top = y - bh * 0.3;
-    ctx.beginPath(); ctx.moveTo(x - bw / 2 + 1, top); ctx.lineTo(x + bw / 2 - 1, top); ctx.lineTo(x + bw / 2 + 2, y - 1); ctx.lineTo(x - bw / 2 - 2, y - 1); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = PCOL[id]; ctx.fillRect(x - bw / 2 - 1, y - 4, bw + 2, 3);
-    ctx.fillStyle = '#ffd23f'; circle(x, top + 2, 2); ctx.fill();
-  }
-  if (o.wand !== false) {
-    // the stubby wand, sparking in the player's colour
-    const hx = x + face * (bw / 2 + 1), hy = y - bh * 0.35, tx = hx + face * 9, ty = hy - 6;
-    ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
-    const tw = 0.5 + 0.5 * Math.sin(G.clock * 7 + id * 2);
-    ctx.fillStyle = PCOL[id]; ctx.globalAlpha *= 0.6 + 0.4 * tw; circle(tx, ty, 2.2); ctx.fill();
-  }
-  ctx.restore();
-  if (!o.noHat) wizDrawHat(id, x - face * 1, y - bh + 3, 0.5, o.stars != null ? o.stars : wizHatStars(G.mst), !!o.tassel);
-}
+// a floppy first-year hat, brim centre at (x, y), s = 1 for a player; n stars, one for each spell learned; tassel: the
+// duel winner's gold tassel
+function wizDrawHat(id, x, y, s, n, tassel) { WZA.hat(id, x, y, s, n, tassel); }
 // the player's wand tip (where spells come out): p's own coords (screen between ticks, world inside the tick)
 const wizWandTip = p => ({ x: p.x + p.w / 2 + (p.face || 1) * (p.w / 2 + 10), y: p.y + p.h * 0.65 - 6 });
 
@@ -1695,8 +1374,8 @@ function wizSlotPos(i) { const B = wizStripBox(); return { x: B.x0 + 12 + i * (B
 function wizDrawStrip(st) {
   const B = wizStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
   ctx.save(); if (wizUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(30,20,66,0.86)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(224,164,60,0.8)'; ctx.lineWidth = 2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
+  ctx.fillStyle = 'rgba(12,16,24,0.62)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
   text(end ? 'Graduation night' : st.cls.where + (st.cls.spellName ? ' · ' + st.cls.spellName : ''), W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : wizCall(wizPh(st), 'progress', st);
   for (let i = 0; i < WIZ_ORDER.length; i++) {
@@ -1720,9 +1399,9 @@ function wizDrawStrip(st) {
     const k1 = clamp(f.t / 0.9, 0, 1), e1 = k1 * k1 * (3 - 2 * k1);
     if (f.t < 1.0 && f.i < 10) for (const p of G.players) {
       if (!p.alive) continue;
-      const tx = p.x + p.w / 2, ty = p.y - 14, x = f.x0 + (tx - f.x0) * e1, y = f.y0 + (ty - f.y0) * e1 - Math.sin(k1 * Math.PI) * 60;
+      const tx = Cam.sx(p.x + p.w / 2), ty = Cam.sy(p.y) - 14, x = f.x0 + (tx - f.x0) * e1, y = f.y0 + (ty - f.y0) * e1 - Math.sin(k1 * Math.PI) * 60;
       wizDrawSpellIcon(ph, x, y, 9 + 4 * Math.sin(k1 * Math.PI));
-      if (f.t > 0.85 && !f.sparked) { f.sparked = true; for (const q of G.players) if (q.alive) burst(q.x + q.w / 2, q.y - 10, WIZ_CLASSES[ph].col, 10); }
+      if (f.t > 0.85 && !f.sparked) { f.sparked = true; for (const q of G.players) if (q.alive) { burst(q.x + q.w / 2, q.y - 10, WIZ_CLASSES[ph].col, 10); FX.ring(q.x + q.w / 2, q.y - 10, 46, WIZ_CLASSES[ph].col, 4, 0.5); } }
     }
     const k = clamp((f.t - 0.8) / 0.9, 0, 1), e = k * k * (3 - 2 * k), pop = Math.min(1, f.t / 0.25);
     const x = f.x0 + (sp.x - f.x0) * e, y = f.y0 + (sp.y - f.y0) * e - Math.sin(k * Math.PI) * 30, s = (26 - 12 * e) * (0.4 + 0.6 * pop) * (B.sw / 26);
@@ -1731,6 +1410,7 @@ function wizDrawStrip(st) {
 }
 // what draws over (or under) each player's head: role badges, then hint bubbles (from 20-1)
 function wizDrawHeads(st, rightBox, newsBox) {
+  st.headBoxes = null;
   if (G.introT > 0) return;
   const big = wizBig(), B = wizStripBox();
   const clearTop = (x0, x1) => {
@@ -1743,7 +1423,6 @@ function wizDrawHeads(st, rightBox, newsBox) {
   };
   const placed = [], sb = wizSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
-  if (st.swapT > 0) { const fs = big ? 46 : 36; ctx.font = wizLilita(fs); const w = ctx.measureText('Swap jobs!').width * 1.1; placed.push([W / 2 - w / 2, 150 - fs * 0.65, w, fs * 1.3]); }
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
   const place = (x0, w, h, k) => {
     let y = k.top - h, under = false;
@@ -1760,7 +1439,7 @@ function wizDrawHeads(st, rightBox, newsBox) {
   // meanwhile (the bubble is the computer talking; the hint would say the same thing twice)
   const cpuBox = G.players.map(p => wizCpuSayBox(p));
   for (const r of cpuBox) if (r) placed.push(r);
-  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: p.x + p.w / 2, top: p.y - 8 - wizHeadLift(st, p), below: p.y + p.h + 10 }));
+  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: Cam.sx(p.x + p.w / 2), top: Cam.sy(p.y - wizHeadLift(st, p)) - 8, below: Cam.sy(p.y + p.h) + 10 }));
   const roles = st.badgeT > 0 && !st.cut ? wizCall(wizPh(st), 'roles', st) : null;
   if (roles) for (const k of heads) {
     const word = roles[k.p.id];
@@ -1779,38 +1458,24 @@ function wizDrawHeads(st, rightBox, newsBox) {
   for (const k of heads) {
     const h = st.hints[k.p.id];
     if (!h || cpuBox[k.p.id]) continue;
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 23 : 12;
-    ctx.font = wizFont(fs);
-    const tw = ctx.measureText(h.text).width + (big ? 22 : 16), th = fs + (big ? 14 : 10), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
-    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y;
+    // dark glass like HUD.prompt, with the key names in the sentence as buttons
+    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
+    const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
+    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = h.gold ? '#fff3c4' : '#ffffff'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
+    ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
     rr(cx - tw / 2, top, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath();
-    if (pl.under) { ctx.moveTo(k.px - 5, top + 1); ctx.lineTo(k.px + 5, top + 1); ctx.lineTo(k.px, top - 5); }
-    else { ctx.moveTo(k.px - 5, top + th - 1); ctx.lineTo(k.px + 5, top + th - 1); ctx.lineTo(k.px, top + th + 5); }
+    ctx.fillStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.beginPath();
+    if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
+    else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
-    text(h.text, cx, top + th / 2 + 0.5, fs, C.ink, 'center', 'body');
+    line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
+  st.headBoxes = placed.map(([x, y, w, h]) => ({ x0: x, x1: x + w, y0: y, y1: y + h }));   // (the pop words step over these)
 }
 // the class change: two tall classroom doors swing shut over the screen (k = 0 open .. 1 shut), with a brass ring each
-function wizDrawWipe(k) {
-  if (k <= 0) return;
-  const e = k * k * (3 - 2 * k), half = W / 2 * e;
-  ctx.save(); ctx.lineJoin = 'round';
-  for (const side of [-1, 1]) {
-    const x0 = side < 0 ? 0 : W - half, x1 = side < 0 ? half : W;
-    ctx.fillStyle = WIZC.wood; ctx.fillRect(x0, 0, x1 - x0, H);
-    ctx.strokeStyle = WIZC.woodDk; ctx.lineWidth = 3;
-    for (let x = side < 0 ? x1 - 60 : x0 + 60; side < 0 ? x > x0 : x < x1; x += side < 0 ? -60 : 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(side < 0 ? x1 : x0, 0); ctx.lineTo(side < 0 ? x1 : x0, H); ctx.stroke();
-    ctx.fillStyle = '#3a3552'; for (const by of [90, H - 120]) ctx.fillRect(x0, by, x1 - x0, 14);
-    const rx = side < 0 ? x1 - 34 : x0 + 34;
-    ctx.strokeStyle = WIZC.band; ctx.lineWidth = 5; circle(rx, H / 2 + 20, 14); ctx.stroke();
-  }
-  ctx.restore();
-}
+function wizDrawWipe(k) { WZA.doors(k); }
 function wizHud(st) {
   const ph = wizPh(st), big = wizBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
   // the classroom doors swing shut at the end of a class, and open on the next one (under the HUD)
@@ -1824,15 +1489,15 @@ function wizHud(st) {
   const s = fmtTime(G.time) + (extra ? '   ' + extra : ''), SB = wizStripBox();
   let fs = big ? 20 : 14;
   ctx.font = wizFont(fs);
-  while (fs > 11 && W - 14 - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = wizFont(--fs);
-  const rw = ctx.measureText(s).width + 28, rx = pill(W - 14, 12, rw, h, 'right');
-  text(s, W - 28, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
+  while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = wizFont(--fs);
+  const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
+  text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
   const rightBox = [rx, 12 + h];
   const n = st.news, newsBox = wizNewsBox(st);
   if (newsBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = newsBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1) * (wizUnder(x0, y0, x1, newsBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
     if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke(); }
     text(n.text, W / 2, y0 + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
     ctx.restore();
@@ -1842,7 +1507,7 @@ function wizHud(st) {
   if (noteBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = noteBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = noteBox.a * (G.introT <= 0 && wizUnder(x0, y0, x1, noteBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(30,20,66,0.88)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
     ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke();
     text(st.cpNote.text, W / 2, y0 + nh / 2 + 0.5, nfs, C.gold, 'center', 'body');
     ctx.restore();
@@ -1850,21 +1515,17 @@ function wizHud(st) {
   if (!end) wizCall(ph, 'hud', st);
   // a player up under the level / room pills or the time pill: draw them again, a little see-through, on top
   for (const p of G.players) {
-    if (!p.alive || p.y - 8 > 80 || (st.hid && st.hid[p.id])) continue;
-    if (p.x < 294 || p.x + p.w > rightBox[0] - 4 && p.y - 8 < rightBox[1] + 4) { ctx.save(); ctx.globalAlpha = 0.75; drawPlayer(p); ctx.restore(); }
+    if (!p.alive || Cam.sy(p.y) - 8 > 80 || (st.hid && st.hid[p.id])) continue;
+    if (Cam.sx(p.x) < 294 || Cam.sx(p.x + p.w) > rightBox[0] - 4 && Cam.sy(p.y) - 8 < rightBox[1] + 4) { ctx.save(); Cam.apply(); ctx.globalAlpha = 0.75; drawPlayer(p); ctx.restore(); }
   }
+  wizDrawTalk(st);
   wizDrawHeads(st, rightBox, wizTopBox(st));
-  if (st.swapT > 0 && G.introT <= 0) {
-    const k = 1 - st.swapT / WIZ.swapT, a = clamp(st.swapT / 0.4, 0, 1);
-    ctx.save(); ctx.globalAlpha = a; bigText('Swap jobs!', W / 2, 150, big ? 46 : 36, C.gold, 0.8 + 0.25 * Math.min(1, k * 6)); ctx.restore();
-  }
   if (st.idle && !st.cut) { ctx.save(); ctx.globalAlpha = 0.85; bigText('Thimblewick sips her tea...', W / 2, H - 40, big ? 26 : 18, '#f6d37a', 1); ctx.restore(); }
 }
 
 /* --- sounds --- */
 Sfx.extra.wizTalk = function () { for (let k = 0; k < 3; k++) this.tone(520 + Math.random() * 260, 0.05, 'triangle', 0.014, null, k * 0.07); };
 Sfx.extra.wizGold = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.wizSwap = function () { [523, 784, 659, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
 // an Oops: a sad little fizzle (a wand spluttering)
 Sfx.extra.wizBonk = function (p) { this.tone(700 * p, 0.18, 'sawtooth', 0.025, 160 * p); this.tone(220, 0.12, 'square', 0.02, 110, 0.12); };
 Sfx.extra.wizPhase = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, null, i * 0.09)); };
@@ -1917,7 +1578,7 @@ function wizMakeStub(phase) {
       if (ph.inT > 0.5) wizPhaseDone(st, {});
     },
     drawBack(st) {
-      wizScreen(st, () => wizDusk(G.clock, 0, 0));
+      wizScreen(st, () => WZA.back('mwLawns', 0));
       const x = st.ph.goal + 60, y = wizGroundY(x, 300);
       ctx.fillStyle = WIZC.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(x - 30, y - 90, 60, 90, 26); ctx.fill(); ctx.stroke();
       wizScreen(st, () => text(st.cls.title + ' (coming soon)', W / 2, 110, 20, 'rgba(255,255,255,0.7)', 'center'));

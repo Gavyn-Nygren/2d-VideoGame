@@ -293,8 +293,8 @@ const AMBIENCE_LEVEL = {
   '17-1': 'dust|', '17-3': 'pollen|', '19-3': 'dust|',
   '22-1': 'bubbles|', '22-3': 'bubbles|', '22-4': '|gulls', '23-3': '|',
   '26-2': 'glow|', '26-3': 'pollen|birds', '26-4': 'glow|', '28-4': 'dust|birds', '29-4': 'dust|',
-  '31-2': 'dust|', '33-3': '|', '34-1': 'snow|gulls', '34-3': 'dust|', '34-4': 'snow|gulls',
-  '36-1': 'dust|birds', '39-1': 'dust|', '39-4': '|',
+  '31-2': 'dust|', '33-3': '|', '34-1': '|', '34-3': 'dust|', '34-4': '|',
+  '36-1': '|', '36-2': '|', '36-3': '|', '36-4': '|', '39-1': 'dust|', '39-4': '|',
 };
 function ambience() {
   const d = G.level && G.level.def; if (!d || artPlain() || G.mode === 'title') return ['', ''];
@@ -304,6 +304,8 @@ function ambience() {
   if (C.life !== undefined) a[1] = C.life;
   return a;
 }
+// is this spot of the screen open air (not inside the ground)? Drifting things don't show over solid ground
+function airAt(x, y) { const L = G.level; if (!L || !L.grid || L.def.view3d) return true; const z = Cam.on ? Cam.z : 1, r = L.grid[Math.floor((Cam.on ? Cam.y : 0) / T + y / z / T)], ch = r && r[Math.floor((Cam.on ? Cam.x : G.camX || 0) / T + x / z / T)]; return ch !== '#' && ch !== '%'; }
 function drawLife(kind) {
   const t = reduceMotion ? 0 : G.clock;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -331,13 +333,14 @@ function drawLife(kind) {
     for (let i = 0; i < 4; i++) {
       const h = hash(i, 733), hx = ((((h % 1000) / 1000 * (W + 200) - cam) % (W + 200)) + W + 200) % (W + 200) - 100, hy = 250 + ((h >>> 10) % 190);
       const x = hx + Math.sin(t * 0.37 + i * 2.1) * 46 + Math.sin(t * 1.3 + i) * 9, y = hy + Math.cos(t * 0.5 + i * 1.3) * 26 + Math.sin(t * 2.2 + i) * 5;
-      const fl = Math.abs(Math.sin(t * 11 + i * 2)), c = cols[i % 4];
+      const fl = Math.abs(Math.sin(t * 11 + i * 2)), c = cols[i % 4]; if (!airAt(x, y)) continue;
+      ctx.save(); ctx.translate(x, y); ctx.scale(1.7, 1.7); ctx.translate(-x, -y);
       ctx.fillStyle = 'rgba(' + c + ',0.85)';
       for (const sd of [-1, 1]) {
         ctx.beginPath(); ctx.ellipse(x + sd * 2.2 * fl, y - 1, 2.6 * fl + 0.4, 2.8, sd * 0.4, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(x + sd * 1.7 * fl, y + 1.8, 1.8 * fl + 0.3, 1.9, -sd * 0.4, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.fillStyle = 'rgba(50,40,60,0.7)'; ctx.fillRect(x - 0.5, y - 2.4, 1, 5);
+      ctx.fillStyle = 'rgba(50,40,60,0.7)'; ctx.fillRect(x - 0.5, y - 2.4, 1, 5); ctx.restore();
     }
   } else if (kind === 'stars') {
     // a shooting star every few seconds, somewhere in the upper sky
@@ -365,6 +368,7 @@ function drawMotes() {
     if (kind === 'pollen' || kind === 'dust') {
       x = wrap(u * (W + 40) + t * (5 + w * 9) - cam, W + 40) - 20 + Math.sin(t * 0.6 + i) * 10; y = wrap(v * (H + 40) - t * (3 + u * 5), H + 40) - 20 + Math.sin(t * 0.45 + i * 2.1) * 8;
       a = (kind === 'dust' ? 0.2 : 0.34) * (0.55 + 0.45 * Math.sin(t * 0.9 + i * 1.3)); r = 1 + w * 1.3;
+      if (!airAt(x, y)) continue;
       ctx.fillStyle = kind === 'dust' ? 'rgba(255,244,214,' + a + ')' : 'rgba(255,255,236,' + a + ')'; circle(x, y, r); ctx.fill();
     } else if (kind === 'snow') {
       x = wrap(u * (W + 40) + Math.sin(t * 0.8 + i) * 14 - t * (4 + w * 8) - cam, W + 40) - 20; y = wrap(v * (H + 20) + t * (22 + w * 26), H + 20) - 10;
@@ -378,17 +382,20 @@ function drawMotes() {
       x = wrap(u * (W + 40) + Math.sin(t * 0.33 + i * 1.7) * 34 + Math.sin(t * 0.9 + i) * 8 - cam, W + 40) - 20; y = 120 + v * (H - 170) + Math.cos(t * 0.4 + i * 2.3) * 22;
       a = Math.max(0, Math.sin(t * (0.7 + w * 0.6) + i * 2.9)); if (a <= 0.02) continue;
       const col = kind === 'wisps' ? '190,255,200' : '255,240,170';
+      if (!airAt(x, y)) continue;
       ctx.fillStyle = 'rgba(' + col + ',' + (a * 0.16) + ')'; circle(x, y, 5); ctx.fill();
       ctx.fillStyle = 'rgba(' + col + ',' + (a * 0.75) + ')'; circle(x, y, 1.4); ctx.fill();
     } else if (kind === 'sparkle') {
       // little four-point twinkles that come and go in place
       const ph = t * (0.5 + w * 0.5) + i * 1.9, n = Math.floor(ph / Math.PI), hh = hash(i, 400 + (n % 97));
       a = Math.sin(ph - n * Math.PI); x = wrap((hh % 1000) / 1000 * W - cam, W); y = 30 + ((hh >>> 10) % 1000) / 1000 * (H - 90); r = (2 + w * 2.2) * a;
+      if (!airAt(x, y)) continue;
       ctx.fillStyle = 'rgba(255,255,240,' + (a * 0.6) + ')';
       ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
     } else if (kind === 'petals' || kind === 'leaves') {
       const sp = kind === 'leaves' ? 70 + w * 60 : 12 + w * 14;
       x = wrap(u * (W + 60) - t * sp + Math.sin(t * 0.9 + i) * 18 - cam, W + 60) - 30; y = wrap(v * (H + 30) + t * (kind === 'leaves' ? 26 + u * 20 : 20 + w * 16) + Math.sin(t * 1.3 + i * 2) * 10, H + 30) - 15;
+      if (!airAt(x, y)) continue;
       ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + w) + i);
       ctx.fillStyle = kind === 'leaves' ? ['rgba(150,190,90,0.6)', 'rgba(205,165,80,0.6)', 'rgba(120,170,110,0.6)'][i % 3] : 'rgba(255,196,214,' + (0.5 + w * 0.25) + ')';
       ctx.beginPath(); ctx.ellipse(0, 0, 3 + w * 1.4, 1.5 + w * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -404,7 +411,6 @@ function drawMotes() {
 // One cached picture at the screen's own size, copied on whole pixels without smoothing, and only its four edge
 // bands: the middle of the screen is untouched (clear in the picture), so it isn't copied at all.
 let _finish = { key: '' };
-const FINISH_HOLE = { x0: 150, y0: 60, x1: 810, y1: 436 };   // inside the vignette's clear radius (380 round 480, 248)
 function drawFinish() {
   if (artPlain() || G.mode === 'title') return;
   const m = ctx.getTransform(), sc = canvas.width / W, sunOn = !/,\s*0\)\s*$/.test(C.sun);
@@ -417,17 +423,11 @@ function drawFinish() {
     c.fillStyle = v; c.fillRect(0, 0, W, H);
     if (sunOn) {   // the sun's side keeps a touch of its colour instead of going dark
       const g = c.createRadialGradient(900, 20, 20, 900, 20, 330); g.addColorStop(0, rgbaOf(C.sunGlow, 0.16)); g.addColorStop(1, rgbaOf(C.sunGlow, 0));
-      c.fillStyle = g; c.fillRect(FINISH_HOLE.x1, 0, W - FINISH_HOLE.x1, 360); c.fillRect(560, 0, FINISH_HOLE.x1 - 560, FINISH_HOLE.y0);
+      c.fillStyle = g; c.fillRect(560, 0, W - 560, 360);
     }
     _finish = { key, cv };
   }
-  const cv = _finish.cv, sy = canvas.height / H;
-  const x0 = Math.round(FINISH_HOLE.x0 * sc), x1 = Math.round(FINISH_HOLE.x1 * sc), y0 = Math.round(FINISH_HOLE.y0 * sy), y1 = Math.round(FINISH_HOLE.y1 * sy), cw = cv.width, chh = cv.height;
   const sm = ctx.imageSmoothingEnabled;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cv, 0, 0, cw, y0, 0, 0, cw, y0);
-  ctx.drawImage(cv, 0, y1, cw, chh - y1, 0, y1, cw, chh - y1);
-  ctx.drawImage(cv, 0, y0, x0, y1 - y0, 0, y0, x0, y1 - y0);
-  ctx.drawImage(cv, x1, y0, cw - x1, y1 - y0, x1, y0, cw - x1, y1 - y0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(_finish.cv, 0, 0);
   ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
 }

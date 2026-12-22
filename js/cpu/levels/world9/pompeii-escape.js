@@ -1,170 +1,69 @@
-/* Pip & Bo - Computer partner: pompeii escape. */
+/* Pip & Bo - Computer partner: 9-1 Pompeii Escape (js/levels/world9/pompeii-escape.js). It runs, jumps and bounces along
+   with you, stops for you where two are needed, and at a crane takes the job you leave: hold the winch and it rides,
+   step on the deck and it winds. */
 'use strict';
 
-/* 9-1 Pompeii Escape. Every room is a row of teamwork walls (st.objs, done left to right), a cart to push (Room 4)
-   and an exit (or the ship). Each wall has a crane lift (a deck at the foot, a lever beside it) and a rope ladder
-   rolled up at the top. For the wall in front, the brain looks at who is up already:
-   - both up: wait (the column tips, the ship sails, or the wall counts as done).
-   - I'm up, the partner is below: go to the edge and press use: the ladder drops. Then wait for them.
-   - the partner is up, I'm below: wait at the foot; once the ladder is down, walk to it and hold jump to climb.
-   - nobody up: the room's def.leads says who rides the lift ("lead") and who pulls the lever ("step"). A computer
-     partner keeps to that; with a person it adapts: the person standing on the deck makes me the lever-puller,
-     the person at the lever makes me the rider. The lever-puller waits for the rider to stand still on the deck.
-   Walking uses cpuNav with the lava pools kept out; the cart is pushed by walking into it together.
-   Reads only what is on screen (positions, the lift, the ladder, the column, the cart). */
 (() => {
-  const near = (a, b, d) => Math.abs(a - b) <= d;
-  // a short bubble for the person: at most one every 6 s, the same words again only after twice as long each time
-  // (st.said is cleared at every new wall), and nothing while the person is away from the keys
-  function say(st, p, info, text) {
-    if (info.partnerCpu || info.partnerIdle > 20 || G.time - (st.saidT == null ? -99 : st.saidT) < 6) return;
-    const S = st.said || (st.said = {}), k = S[text] || { n: 0, t: -99 };
-    if (G.time - k.t < Math.min(30, 6 * Math.pow(2, k.n))) return;
-    S[text] = { n: k.n + 1, t: G.time }; st.saidT = G.time; cpuSay(p, text, 2);
-  }
-  const still = q => q.grounded && Math.abs(q.vx) < 10;
-  // the job in front: a wall spot (kind spot / column / ship), the cart, or null (go to the exit)
-  function curObj(m) {
-    const ob = m.objs[pompeiiStage(m)];
-    if (!ob) return null;
-    if (ob.kind === 'column' && m.column && m.column.phase !== 'stand') return { kind: 'wait' };
-    return ob;
-  }
-  // the lava pools as cells to keep out of
-  function navOpts(st, m) {
-    if (!st.avoid || st.avoidRoom !== G.room) {
-      const set = new Set();
-      for (const pc of m.pools) set.add(pc.c + ',' + pc.r);
-      st.avoid = set; st.avoidRoom = G.room;
-    }
-    const set = st.avoid;
-    return { avoid: (tx, ty) => set.has(tx + ',' + ty), key: 'pompeii' + G.room };
-  }
-  function go(st, p, m, x, feet, tol = 4, noHop) {
-    const o = navOpts(st, m);
-    o.tol = tol; o.noHop = !!noHop;
-    const out = cpuNav(st, p, x, feet, o);
-    // bouncing on an awning (the map doesn't know them): steer straight for the target so it doesn't bounce forever
-    if (!p.grounded && m.awnings.some(a => p.x + p.w > a.x0 && p.x < a.x1 && cpuFeet(p) <= a.top + 2 && cpuFeet(p) > a.top - 120)) {
-      cpuSteer(out, p, x, tol); out.jump = false;
-    }
-    // no way on the map (an awning bounce, a gap): walk straight on, jumping only at a wall
-    if (st.nav && st.nav.status === 'noPath' && p.grounded) {
-      const d = x - cpuCx(p);
-      out.left = d < -tol; out.right = d > tol; out.jump = false;
-      const dir = d < 0 ? -1 : 1, fx = Math.floor((cpuCx(p) + dir * (p.w / 2 + 6)) / T), fy = Math.floor((cpuFeet(p) - 2) / T);
-      if (Math.abs(d) > tol && solidFor(tile(fx, fy), p) && feet < cpuFeet(p) - 10) out.jump = !CPU.last[p.id].jump;
-    }
-    return out;
-  }
-  // a spot's handy x positions (dir points from the wall toward the drop side)
-  const geo = s => ({ deck: (s.lift.x0 + s.lift.x1) / 2, lever: s.lift.leverX, edge: s.edgeX - s.dir * 12, wait: s.lift.leverX + s.dir * 30 });
+  const N = q => cpuCx(q) / T, tap = p => !CPU.last[p.id].jump, solid = (c, r) => '#%'.includes(tile(c, r)), floor = (c, r) => '#%='.includes(tile(c, r));
 
-  /* ---------- the rider: stand on the deck and keep still ---------- */
-  function lead(st, p, o, m, s, dt, info) {
-    const g = geo(s), base = pompeiiBaseY(s), out = {};
-    if (!pompeiiOnDeck(m, p, s) || !near(cpuCx(p), g.deck, 5)) return go(st, p, m, g.deck, base, 3, true);
-    cpuSeek(out, p, g.deck, 3);
-    if (cpuFor(st, 'askLever', still(p) && s.lift.phase === 'down', dt) > 3) say(st, p, info, 'Pull the lever!');
+  // to the right: over whatever is in the way, off the last bit of every edge
+  function run(p, out) {
+    out.right = true; if (!p.grounded) { out.jump = p.vy < 0 && p.vy > -700; return out; }
+    const row = Math.round(cpuFeet(p) / T) - 1, a = Math.floor((p.x + p.w + 15) / T), edge = Math.floor((p.x + p.w + 5) / T);
+    let hole = true; for (let r = row + 1; r <= row + 3; r++) if (floor(edge, r)) hole = false;
+    for (const m of Movers.list) if (!m.off && p.x + p.w + 6 > m.x && p.x < m.x + m.w && Math.abs(m.y - cpuFeet(p)) < 70) hole = false;
+    if (solid(a, row) || hole) out.jump = tap(p);
     return out;
   }
-  /* ---------- the lever-puller: stand at the lever, pull it once the rider is on the deck ---------- */
-  function step(st, p, o, m, s, dt, info) {
-    const g = geo(s), out = {}, lg = pompeiiGroundY(m, g.lever, true);
-    if (!pompeiiAtLever(m, p, s) || !near(cpuCx(p), g.lever, 6)) return go(st, p, m, g.lever, lg, 3, true);
-    cpuSeek(out, p, g.lever, 4);
-    const ready = s.lift.phase === 'down' && pompeiiOnDeck(m, o, s) && still(o);
-    if (cpuFor(st, 'riderStill', ready, dt) > 0.25 + (1 - info.skill) * 0.4 && !CPU.last[p.id].act) { out.act = true; st._for_riderStill = 0; }
-    if (!ready && cpuFor(st, 'askDeck', still(p), dt) > 3) say(st, p, info, 'Stand on the lift!');
-    return out;
-  }
-  /* ---------- up top: drop the ladder ---------- */
-  function helper(st, p, o, m, s, dt, info) {
-    const g = geo(s), out = {};
-    if (pompeiiEdge(m, p) !== s) return go(st, p, m, g.edge, s.top, 3);
-    cpuSeek(out, p, g.edge, 4);
-    if (!s.ladder.down) { if (!CPU.last[p.id].act && cpuFor(st, 'atEdge', true, dt) > 0.15 + (1 - info.skill) * 0.3) { out.act = true; st._for_atEdge = 0; } return out; }
-    cpuFor(st, 'atEdge', false, dt);
-    if (!pompeiiNear(o, s) && m.pl[o.id].lock !== 'climb' && cpuFor(st, 'askCome', true, dt) > 4) say(st, p, info, 'Climb the ladder!');
-    return out;
-  }
-  /* ---------- below a wall the partner is up on: climb the ladder once it is down ---------- */
-  function below(st, p, o, m, s, dt, info) {
-    const g = geo(s), base = pompeiiBaseY(s), out = {};
-    if (!s.ladder.down || s.ladder.k < 1) {
-      if (!pompeiiNear(p, s) || Math.abs(cpuFeet(p) - base) > 3) return go(st, p, m, g.deck, base, 4, true);
-      if (cpuFor(st, 'askLadder', true, dt) > 3.5) say(st, p, info, 'Drop the ladder!');
-      return out;
-    }
-    if (!pompeiiAtLadder(p, s) || !near(cpuCx(p), g.deck, 6) || !p.grounded) return go(st, p, m, g.deck, base, 3, true);
-    // take hold (a fresh press)
-    if (!CPU.last[p.id].jump) out.jump = true;
-    return out;
-  }
+  function stand(p, x, out, tol = 5) { cpuSteer(out, p, x * T, tol); const row = Math.round(cpuFeet(p) / T) - 1, d = out.right ? 1 : out.left ? -1 : 0; 
+    if (p.grounded && d) { const c = Math.floor((cpuCx(p) + d * 24) / T), e = Math.floor((cpuCx(p) + d * 14) / T); if (solid(c, row) || ![1, 2, 3].some(k => floor(e, row + k))) out.jump = tap(p); }
+    if (!p.grounded) out.jump = p.vy < 0; return out; }
 
-  // which job is mine at a wall nobody has climbed yet
-  function role(st, p, o, s, dt, info, m) {
-    if (st.roleFor !== s) { st.roleFor = s; st.role = s.lead === p.id ? 'lead' : 'step'; st.roleT = 9; }
-    st.roleT += dt;
-    if (!info.partnerCpu && st.roleT > 1) {
-      if (st.role === 'lead' && cpuFor(st, 'oDeck', pompeiiOnDeck(m, o, s) && still(o), dt) > 0.6) { st.role = 'step'; st.roleT = 0; }
-      else if (st.role === 'step' && cpuFor(st, 'oLever', pompeiiAtLever(m, o, s) && still(o), dt) > 0.6) { st.role = 'lead'; st.roleT = 0; }
+  // a crane. over = q is up on the wall
+  function crane(st, p, o, k, info, dt) {
+    const q = k.q, out = {}, up = z => z.alive && cpuFeet(z) < q.y1 + 6 && z.x > q.x + PMP.deck - 8, lo = q.lo / T, hi = q.hi / T, mid = (q.x + PMP.deck / 2) / T, m = k.m;
+    if (up(p)) { // up here: wind the other one up
+      if (up(o)) return null;
+      if (cpuFor(st, 'top', Math.abs(N(p) - hi) < 0.5 && !m.on[o.id], dt) > 1.2) cpuSay(p, 'Hop on, I’ll wind you up!', 2);
+      stand(p, hi, out, 7); if (Math.abs(N(p) - hi) < 0.8) out.act = m.on[o.id]; return out;
     }
-    return st.role;
+    const ride = () => {
+      if (m.on[p.id]) { if (m.y <= q.y1 + 4) { out.right = true; return out; } cpuSteer(out, p, mid * T, 8); if (k.by < 0 && cpuFor(st, 'ride', true, dt) > 2) cpuSay(p, 'Hold the winch!', 2); return out; }
+      cpuFor(st, 'ride', false, dt); if (m.y < q.y0 - 34) return stand(p, (q.x - 34) / T, out, 8);
+      cpuSteer(out, p, mid * T, 8); if (p.grounded && Math.abs(cpuFeet(p) - m.y) > 3 && Math.abs(N(p) - mid) < 2) out.jump = tap(p); if (!p.grounded) out.jump = p.vy < 0; return out;
+    };
+    if (up(o)) return ride();
+    const oWinch = o.alive && Math.abs(N(o) - lo) < 1.4 && !m.on[o.id]; st.oW = oWinch ? 1.2 : (st.oW || 0) - dt;
+    if (!m.on[o.id] && (info.partnerCpu ? p.id === 0 : st.oW > 0 && o.input.act || m.on[p.id])) return ride();
+    stand(p, lo, out, 7); const near = Math.abs(N(p) - lo) < 0.9; if (near) out.act = m.on[o.id];
+    if (cpuFor(st, 'low', near && !m.on[o.id], dt) > 1.4) cpuSay(p, 'Get on, I’ll wind!', 2.2);
+    return out;
   }
 
   cpuBrain('pompeii', {
     think(st, p, o, dt, info) {
-      const m = info.mst, out = {};
-      if (!m || !m.pl || !p.alive || info.intro) return out;
-      const P = m.pl[p.id];
-      if (P.lock === 'climb') { out.jump = true; return out; }   // up the ladder
-      if (P.lock) return out;
-      // fell back down below a wall we already climbed: hold ▼ to hop back up to my banner
-      const sp = pompeiiSpawnFor(m, p.id);
-      const fell = m.spots.some(s2 => s2.done && s2.kind === 'spot' && pompeiiBehind(cpuCx(p), cpuFeet(p), s2) && !pompeiiBehind(sp.x + PW / 2, sp.y + PH, s2));
-      if (fell && p.grounded) { out.down = true; return out; }
-      const ob = curObj(m);
-      if (st.sayStage !== m.stage) { st.sayStage = m.stage; st.said = null; }
-      if (!ob) {
-        // to the exit arch, side by side
-        const d = m.exit;
-        if (!d) return out;
-        return go(st, p, m, doorX(p, o, d), d.y + d.h, 4);
+      if (!p.alive) return {};
+      const M = G.mst, x = N(p), ox = o.alive ? N(o) : st.ox === undefined ? x : st.ox, out = {}; st.ox = ox; const safe = p.x - M.cloud > 520;
+      if (M.fly[p.id] > 0) return out;
+      if (x > 40 && x < 70 && ox < 60) { const c = crane(st, p, o, M.cranes[0], info, dt); if (c) return c; }
+      if (x > 172.5 && x < 200 && ox < 189 && !M.run) { const c = crane(st, p, o, M.cranes[1], info, dt); if (c) return c; }
+      if (x < 143 && x > 131 && M.drums[0].ph === 'up') { if (x < 141.5) return run(p, out); out.right = true; if (ox < 141 && cpuFor(st, 'col', true, dt) > 1.5) cpuSay(p, 'Help me push!', 2); return out; }
+      if (x < 143.6 && x > 131 && M.drums.some(d => d.ph === 'fall')) return p.x + p.w > 142 * T ? { left: true } : {};
+      if (x > 412.5) { // aboard: the rope nobody has
+        const mine = info.partnerCpu ? p.id : Math.abs(ox - (M.ship.x + 3 * T) / T) < 4 ? 1 : 0, j = M.cut[mine] < 1 ? mine : 1 - mine, rx = MODES.pompeii.rope(M, j) / T;
+        if (M.away || M.cut[j] >= 1) return out; stand(p, rx, out, 9); if (Math.abs(x - rx) < 1) out.act = true; return out;
       }
-      if (ob.kind === 'wait') return out;
-      if (ob.kind === 'cart') return cart(st, p, o, m, ob, dt, info);
-      const s = ob, upMe = pompeiiUp(p, s), upO = pompeiiUp(o, s);
-      if (upMe && upO) return out;
-      if (upMe) return helper(st, p, o, m, s, dt, info);
-      if (upO) return below(st, p, o, m, s, dt, info);
-      if (s.lift.phase !== 'down') return out;   // (the lift is moving: wait)
-      const r = role(st, p, o, s, dt, info, m);
-      return r === 'lead' ? lead(st, p, o, m, s, dt, info) : step(st, p, o, m, s, dt, info);
+      const R = M.raft; if (x > 268.6 && x < 401 && (R.on[p.id] || R.ride[p.id])) { // on the raft: near the front, hop the beams; at a dam to the back
+        if (R.x > 392.4 * T) return run(p, out);
+        const row = Math.round((R.y + 4) / T) - 1; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, R.x + R.w * 0.45, 26); return out; }
+        const back = R.wait || M.back; stand(p, (R.x + R.w * (back ? 0.2 + p.id * 0.1 : p.id ? 0.4 : 0.62)) / T, out, 8); out.jump = false; if (R.wait && R.on[p.id] && !R.on[o.id] && o.alive) cpuSay(p, 'Come to the back!', 2); else if (R.wait && cpuFor(st, 'dam', !R.hop, dt) > 1.5) cpuSay(p, 'Both to the back!', 2);
+        for (let d = 1; d <= 2; d++) if (solid(Math.floor((p.x + p.w) / T) + d, row)) out.jump = tap(p); return out;
+      }
+      // the four columns: they sink, so do not dawdle; and never far ahead of the other one
+      if (x > 262 && x < 268 && !(R.x > 270 * T)) return R.on[o.id] || ox > 256 ? run(p, out) : out;
+      if (x - ox > 9 && safe && !(M.run && x > 188 && x < 400) && !(x > 100 && x < 114) && !(x > 142 && x < 173) && p.grounded) { if (cpuFor(st, 'wait', true, dt) > 2) cpuSay(p, 'This way!', 2); return out; }
+      cpuFor(st, 'wait', false, dt);
+      return run(p, out);
     },
   });
-
-  // where to stand in a doorway: the half on my side of the partner (players can't pass each other, so neither
-  // walks into the other)
-  function doorX(p, o, d) {
-    const dx = cpuCx(p) - cpuCx(o);
-    return d.x + d.w / 2 + (!o.alive || Math.abs(dx) < 1 ? (p.id ? 1 : -1) : Math.sign(dx)) * 13;
-  }
-
-  /* ---------- the cart: both walk into it, one behind the other ---------- */
-  function cart(st, p, o, m, c, dt, info) {
-    const x0 = c.c * T, floor = (c.r + c.h) * T, out = {};
-    const onFloor = p.grounded && p.tileGround && near(cpuFeet(p), floor, 2) && cpuCx(p) < x0;
-    if (!onFloor) {
-      // first down behind the cart: the front spot if the partner isn't there yet, else just behind them
-      const oThere = o.alive && near(cpuFeet(o), floor, 2) && o.x + o.w <= x0 + 1;
-      const x = oThere && cpuCx(o) > x0 - 60 ? Math.min(cpuCx(o) - 24, x0 - 40) : x0 - 14;
-      return go(st, p, m, x, floor, 6, true);
-    }
-    out.right = true;
-    const front = Math.abs(p.x + p.w - x0) < 1.5, behind = o.alive && Math.abs(p.x + p.w - o.x) < 2 && near(cpuFeet(o), floor, 2);
-    if (front && cpuFor(st, 'alone', !(o.input.right && near(o.x + o.w, p.x, 2)), dt) > 2.5) say(st, p, info, 'Push with me!');
-    if (behind && !front) cpuFor(st, 'alone', false, dt);
-    return out;
-  }
 })();

@@ -14,7 +14,7 @@
    THREE STRETCHES with a flag between (the stomps pause `flagPause` s at a flag; the flags are safe spots):
      1 Open dunes       shadows and wave hops; toppled obelisks lie as ramps (rivets over them).
      2 Trampled ruins   temple walls too high to jump: a STEAM LIFT at each (one rides, one holds the low lever;
-                        then the one on top holds the high lever for the other; the plan alternates who rides first);
+                        then the one on top holds the high lever for the other; the same hero rides first at every wall);
                         cracks open in the ground after each footfall (jump them); pillars lean (1 s) and topple.
                         The feet never land near a wall someone is climbing.
      3 The heel chain   the chain's ring drags on the sand ahead. One grabs it (action), the other must take their hand
@@ -55,7 +55,7 @@ function ironChaseSetup(st, L) {
   ph.t = 0; ph.strideT = 1.6; ph.pat = 0; ph.feet = [{ id: 0, state: 'air', t: 0, x: 0 }, { id: 1, state: 'air', t: 0, x: 0 }]; ph.next = 0;
   ph.waves = []; ph.rain = []; ph.dust = []; ph.flagAt = -1; ph.pauseT = 0; ph.stretch = 0; ph.jumpAt = [-9, -9];
   ph.obelisks = K.obelisks.map(([x, k]) => ({ x, k }));
-  ph.walls = K.walls.map((x, i) => ({ x, i, done: false, first: (ph.first + i) % 2,
+  ph.walls = K.walls.map((x, i) => ({ x, i, done: false, first: ph.first,
     lift: ironLiftMake({ x0: x - IRON.lift.w, base: gy, top: gy - K.wallH, low: x - IRON.lift.w - IRON.lift.gap, high: x + 62 }) }));
   ph.cracks = K.cracks.map(x => ({ x, open: false, t: 0 }));
   ph.pillars = K.pillars.map(x => ({ x, state: 'up', t: 0 }));
@@ -75,6 +75,7 @@ function ironChaseSetup(st, L) {
   ph.prep = [];
   for (let l = 0; l < 4; l++) for (let c = 0; c < (l === 0 ? 2 : l === 1 ? 4 : 3); c++) ph.prep.push(() => IRON_ART.desert(l, c));
   ph.prep.push(() => IRON_ART.foot(), () => IRON_ART.shin(), () => IRON_ART.paving(0), () => IRON_ART.paving(1), () => IRON_ART.ring(), () => IRON_ART.pillar(), () => IRON_ART.boneArch());
+  ph.prep.push(() => IRON_ART.oasis(), () => IRON_ART.camp(0), () => IRON_ART.camp(1), () => IRON_ART.sphinx());
   for (let k = 0; k < 2; k++) ph.prep.push(() => IRON_ART.obelisk(k), () => IRON_ART.rock(k), () => IRON_ART.cactus(k));
   for (let k = 0; k < 3; k++) ph.prep.push(() => IRON_ART.ruinWall(k));
   ph.prep.push(() => IRON_ART.rubble(0), () => IRON_ART.rubble(1), () => IRON_ART.piston(), () => IRON_ART.legLever());
@@ -203,6 +204,9 @@ function ironChaseStep(st, dt) {
   for (const p of ps) {
     const was = p.grounded;
     ironBody(p, dt, ph.solids, { partner: true, ctl: ph.chain.who === p.id ? ironChaseHeld : null });
+    // up on a wall while the partner is still below: the far edge catches your feet, so nobody slips off by accident (a jump goes over)
+    const wl = was && p.vy >= 0 && ph.walls.find(q => !q.done && p.x + p.w / 2 > q.x && p.x < q.x + K.wallW && Math.abs(p.y + p.h - (gy - K.wallH)) < 14);
+    if (wl && ps[1 - p.id].y + ps[1 - p.id].h > gy - K.wallH + 10 && p.x + p.w > wl.x + K.wallW) { p.x = wl.x + K.wallW - p.w; p.vx = Math.min(0, p.vx); }
     if (was && !p.grounded && p.vy < -300) ph.jumpAt[p.id] = ph.t;
     // the screen edges (the camera never pushes; it waits for the slower hero)
     if (p.x < st.cam.x + K.leftPad) { p.x = st.cam.x + K.leftPad; p.vx = Math.max(0, p.vx); }
@@ -218,7 +222,7 @@ function ironChaseStep(st, dt) {
   ironChaseRainStep(st, dt);
   ironChasePillars(st, dt);
   for (const w of ph.walls) if (!w.done && ps.every(p => p.x > w.x + K.wallW - 4 || (p.x + p.w / 2 > w.x && p.y + p.h <= gy - K.wallH + 2))) {
-    if (ps.every(p => p.x + p.w / 2 > w.x)) { w.done = true; ironCelebrate(st, 0.6); if (ph.walls.filter(q => q.done).length < ph.walls.length) ironSwap(st); }
+    if (ps.every(p => p.x + p.w / 2 > w.x)) { w.done = true; ironCelebrate(st, 0.6); if (ph.walls.filter(q => q.done).length < ph.walls.length) ironNext(st); }
   }
   for (const c of ph.cracks) c.t += dt;
   if (ph.birds) for (const b of ph.birds) b.t += dt;
@@ -319,7 +323,7 @@ function ironChaseChain(st, dt) {
     for (const p of ps) {
       if (!p.alive || !(p.input.act || p.pendingAct)) continue;
       if (Math.abs(p.x + p.w / 2 - c.x) < K.chain.grab && p.y + p.h > gy - 40) {
-        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++;
+        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++; st.hints[p.id] = null;
         Sfx.play('ironchaseChainGrab'); ironPop(st, c.x, gy - 50, 'GOT IT!', { size: 14 });
         ironHint(st, 1 - p.id, 'Take ' + NAMES[p.id] + '\'s hand! (' + ironKey(1 - p.id, 'act') + ')', { life: 4, cpu: '' });
         break;
@@ -344,7 +348,7 @@ function ironChaseChain(st, dt) {
 function ironChaseTowStart(st) {
   const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), c = ph.chain;
   ph.towLead = c.who >= 0 ? c.who : 0;
-  c.state = 'tow'; c.who = -1;
+  c.state = 'tow'; c.who = -1; st.hints = [null, null];
   ph.tow = { t: 0, x0: c.x, whipT: K.stride, whips: 0, stuff: K.towStuff.map(([kind, t], i) => ({ kind, x: c.x - 30 + K.tow.v * t, i, hit: [false, false] })) };
   // the three whip rivets: at the top of each of the first three whips (a hero is at ring - 30 / - 64)
   const R = ph.rivets.filter(r => r.x < -9000);
@@ -459,6 +463,7 @@ function ironChaseDrawBack(st) {
   // the page and the four layers (screen coords for the parallax ones)
   ironScreen(st, () => {
     SKETCH.paper(ctx, 'sand');
+    IRON_ART.desertSky(ctx, clamp(cx / 8200, 0, 1));
     const par = [0.08, 0.25, 0.55];
     for (let l = 0; l < 3; l++) {
       const off = cx * par[l], n = l === 0 ? 2 : l === 1 ? 4 : 3, c0 = Math.floor(off / 960);
@@ -466,6 +471,7 @@ function ironChaseDrawBack(st) {
       // aerial perspective: a warm haze over the far layers (soft top and bottom, never a band with an edge)
       if (l === 1) { const hz = ctx.createLinearGradient(0, 120, 0, 340); hz.addColorStop(0, 'rgba(244,227,194,0)'); hz.addColorStop(0.45, 'rgba(244,227,194,0.24)'); hz.addColorStop(0.8, 'rgba(244,227,194,0.2)'); hz.addColorStop(1, 'rgba(244,227,194,0)'); ctx.save(); ctx.fillStyle = hz; ctx.fillRect(0, 120, W, 220); ctx.restore(); }
     }
+    IRON_ART.desertLife(ctx, cx * 0.55, G.clock);
     SKETCH.glow(ctx, 168 - cx * 0.08, 172, 560, '255,206,128', 0.32);
     SKETCH.glow(ctx, 168 - cx * 0.08, 172, 150, '255,236,190', 0.5);
   });

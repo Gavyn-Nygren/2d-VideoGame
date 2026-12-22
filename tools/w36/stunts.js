@@ -1,44 +1,25 @@
 #!/usr/bin/env node
-// 36-4 Stunt Show Showdown: each stunt alone, many times, at each Opponent skill.
-//   node tools/w36/stunts.js [--n=20] [--stunts=0,1,2,3,4] [--skills=easy,normal,hard]
-// Prints, per stunt and skill, the totals (min / median / max of 30), the bail rate and the mean of each judge, so the
-// spreads of neighbouring skills can be compared (they should overlap a little, so matches are not foregone). Both
-// players are the computer at the same skill (two samples per round), gold help off.
+// 36-4 Stunt Show Showdown: one act played many times, to see how close the skills are.
+//   node tools/w36/stunts.js [act 1-5|all] [n] [skill of Pip] [skill of Bo]      e.g. node tools/w36/stunts.js 3 8 hard normal
+// Prints for each run the length and the points, and for the act who won how often. No drawing.
 'use strict';
-const path = require('path');
-const { chromium } = require('playwright');
-const args = process.argv.slice(2);
-const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const N = +opt('n', 20), stunts = opt('stunts', '0,1,2,3,4').split(',').map(Number), skills = opt('skills', 'easy,normal,hard').split(',');
+const path = require('path'), { chromium } = require('playwright');
 (async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
-  const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await page.goto('file://' + path.resolve(__dirname, '../../index.html'));
-  await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  for (const si of stunts) for (const sk of skills) {
-    const r = await page.evaluate(({ si, sk, N }) => {
-      const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.mode === 'stuntshow'), M = P.MODES.stuntshow;
-      M.testStunt = si; M.testNoHelp = true;
-      const tots = [], js = [[], [], []]; let bails = 0, timeouts = 0;
-      for (let k = 0; k < Math.ceil(N / 2); k++) {
-        G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = [sk, sk];
-        P.loadLevel(i);
-        let n = 0;
-        while (n < 60 / P.DT && G.mode === 'play' && !(G.match && G.match.phase === 'end')) { P.step(P.DT); n++; }
-        for (const Pl of G.mst.pl || []) {
-          if (!Pl.sc) { timeouts++; continue; }
-          tots.push(Pl.sc.tot); js[0].push(Pl.sc.n); js[1].push(Pl.sc.s); js[2].push(Pl.sc.f); if (Pl.bail) bails++;
-          if (Pl.sc.label === 'Out of time!') timeouts++;
-        }
+  const [act = 'all', n = '6', a = 'normal', b = 'normal'] = process.argv.slice(2), acts = act === 'all' ? [1, 2, 3, 4, 5] : [+act];
+  const browser = await chromium.launch(), page = await browser.newPage(); page.on('pageerror', e => console.log('page error:', e.message));
+  await page.goto('file://' + path.resolve(__dirname, '../../index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo); await page.evaluate(() => { window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; });
+  for (const r of acts) {
+    const res = await page.evaluate(({ r, n, a, b }) => {
+      const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, q) => P.levelCode(q) === '36-4'), out = [];
+      for (let k = 0; k < n; k++) {
+        G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0; CPU.skillOf = [a, b]; G.match.round = r; MODES.stuntshow.resetRound(r, { wins: [0, 0] }); const st = G.mst; let t = 0;
+        while (!st.end && t < 70 * 120) { P.step(P.DT); G.clock += P.DT; if (++t % 6 === 0) G.particles.length = 0; }
+        out.push({ secs: +st.t.toFixed(1), pts: st.P.map(q => q.pts), falls: st.stat.falls });
       }
-      M.testStunt = null; M.testNoHelp = false;
-      tots.sort((a, b) => a - b);
-      const mean = a => (a.reduce((s, x) => s + x, 0) / Math.max(1, a.length)).toFixed(1);
-      return { min: tots[0], med: tots[Math.floor(tots.length / 2)], max: tots[tots.length - 1], bails, timeouts, n: tots.length, j: js.map(mean), all: tots.join(' ') };
-    }, { si, sk, N });
-    console.log(`stunt ${si} ${sk.padEnd(6)} total ${r.min}/${r.med}/${r.max}  judges ${r.j.join(' ')}  bails ${r.bails}/${r.n}  timeouts ${r.timeouts}   [${r.all}]`);
+      return { name: G.mst.act.name, out };
+    }, { r, n: +n, a, b });
+    const w = [0, 0, 0]; for (const q of res.out) w[q.pts[0] > q.pts[1] ? 0 : q.pts[1] > q.pts[0] ? 1 : 2]++;
+    console.log(`act ${r} ${res.name}: Pip (${a}) ${w[0]}, Bo (${b}) ${w[1]}, ties ${w[2]}   ` + res.out.map(q => `${q.pts.join('-')} in ${q.secs}s, falls ${q.falls.join('/')}`).join('; '));
   }
-  if (errs.length) console.log('errors:', errs.slice(0, 5));
   await browser.close();
 })();

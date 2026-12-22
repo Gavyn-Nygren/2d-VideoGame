@@ -2,136 +2,67 @@
 'use strict';
 
 (() => {
-  /* The computer is the other rider. It presses the same keys a person does: ▲ (jump) to swim up, ▼ (down) to dive,
-     a fresh action press to leap (or flip in the air).
-     The start: after a short reaction (Hard about 0.12 s, Normal 0.3, Easy 0.75 s, usually too late for it) it leaps off
-     the line, so Hard and Normal usually get the "Great start!".
-     Swimming, it re-plans every reaction time (Hard 0.06 s, Normal 0.16 s, Easy 0.42 s) by trying a few short plans
-     in its head with the level's own movement rule (MODES.dolphinrace.test.move, the same maths the dolphin follows):
-       hold ▲, hold nothing or hold ▼ for the next "look" seconds (Hard 1.3 s, Normal 1.0, Easy 0.6), each with or
-       without a leap now (only when the leap is ready). Each plan is scored:
-         - running into an obstacle it has noticed (where that obstacle will be by then): very bad, worse the sooner;
-         - going through a gold hoop it wants: very good (Hard wants every hoop, Normal 80%, Easy 22%);
-         - time in a fast current: good; a big splash landing: a little bad (it costs speed); a leap that buys
-           nothing: a little bad (keep it for a hoop);
-         - where it ends up: near the surface when a hoop it wants is coming, otherwise its comfy depth or the
-           middle of a current ahead.
-       It does the best plan (sticking with the last one when they're about level, so it doesn't twitch).
-     Mistakes: Normal misses 10% of obstacles and Easy 35% (it just doesn't see them), Easy presses its leaps a bit
-     early or late (up to 0.2 s, so it often misses high hoops), and Easy (a little Normal) has lapses where it lets
-     go of everything for a moment, or fidgets ▲ / ▼, like a kid looking at the other dolphin.
-     What it reads: the course (what is on screen and a little past it), its own dolphin, its leap ring. Never the
-     other player's keys.
-     It talks (1-player mode only) in short bubbles: "Eee-eee!", "Splash!", "Good race!". */
+  /* The computer is the other rider and presses what a person does: ▲ (jump) and ▼ (down) to steer and to spin in the air,
+     a fresh action press to zoom.
+     Every reaction time it plays a few plans forward in its head with the level's own rule (DOLF.phys): steer up or down or
+     not at all, dive and then burst out (with or without a flip), and in the air spin for so long. A plan is worth the way it
+     gets along the course, the rings and snacks it swims through, flips it lands and the speed it ends with; belly flops,
+     boats, jellies, lightning and rocks cost.
+     Skill: Hard thinks 2.5 s ahead every 0.1 s, sees everything, flips when there is height for it and zooms often. Normal
+     1.8 s ahead every 0.2 s, misses some things, zooms when it has two stars. Easy 1.1 s ahead every 0.45 s, misses half,
+     never flips, lets go for a moment now and then, and hardly zooms. Well ahead, Normal and Easy play about and let you catch up. It never reads the other player's keys. */
   const SK = {
-    easy: { react: 0.42, hz: 0.6, see: 0.65, hoopP: 0.22, lapse: 0.12, lapseT: 1.0, kickJit: 0.2, startReact: 0.75, startSd: 0.25, fidget: 0.07 },
-    normal: { react: 0.16, hz: 1.0, see: 0.9, hoopP: 0.8, lapse: 0.04, lapseT: 0.6, kickJit: 0.06, startReact: 0.3, startSd: 0.1, fidget: 0.04 },
-    hard: { react: 0.06, hz: 1.3, see: 1, hoopP: 1, lapse: 0, lapseT: 0, kickJit: 0, startReact: 0.12, startSd: 0.03, fidget: 0 },
+    easy: { react: 0.45, hz: 1.1, see: 0.42, lapse: 0.22, wait: 180, flip: 0, stars: 3, zoom: 0.25, start: 0.7 },
+    normal: { react: 0.2, hz: 1.8, see: 0.78, lapse: 0.06, wait: 520, flip: 0.5, stars: 2, zoom: 1.1, start: 0.3 },
+    hard: { react: 0.1, hz: 2.5, see: 1, lapse: 0, wait: 1e9, flip: 1, stars: 1.6, zoom: 5, start: 0.08 },
   };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
-  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;
-  const T = () => MODES.dolphinrace.test;
-  const SIM_DT = 1 / 60;
+  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), DT2 = 1 / 36;
 
-  // play one plan forward in its head and score it
+  // what a plan presses now. go: 'hold' a way for t s, 'leap' (dive to `deep` first, then up and out), and in the air spin for `flip` s
+  function press(plan, D, deep, t, q) {
+    if (D.air) { if (!q.up) q.up = t + 1e-6; return t - q.up < plan.flip ? -1 : plan.go === 'air' && t < plan.t ? plan.dir : 0; }
+    if (q.up) return 0; if (plan.go === 'hold' || plan.go === 'air') return t < plan.t ? plan.dir : 0; if (!q.dn && deep < plan.deep && D.a < 1) return 1; q.dn = true; return D.a > plan.a ? -1 : 0;
+  }
   function score(S, st, me, plan, sk) {
-    const q = T().DLR, c = st.course;
-    const B = { slot: me.slot, x: me.x, y: me.y, vy: me.vy, sp: Math.max(me.sp, 120), air: me.air, kickT: me.kickT, tail: me.tail };
-    if (plan.kick) B.kickT = q.kickT;
-    const inp = { up: plan.dir === 'up', down: plan.dir === 'down' }, n = Math.round(sk.hz / SIM_DT);
-    let sc = 0, t = st.rt, gotHoop = false, imm = me.immT;
+    const F = DOLF, D = Object.assign({}, me, { tw: null }), Q = { amp: st.amp, wt: st.wt, swell: st.swell, C: st.C }, n = Math.round(sk.hz / DT2), C = st.C, mem = { up: 0, dn: !!plan.dn }; let sc = 0, cool = 0; if (me.air) mem.up = plan.go === 'air' ? 0 : -9; S.hit.clear();
     for (let i = 0; i < n; i++) {
-      const px = B.x, py = B.y;
-      const ev = T().move(B, inp, SIM_DT);
-      t += SIM_DT; imm -= SIM_DT;
-      if (ev === 'splash' && py < q.surf - q.bigLeap + q.surfD) sc -= 12;
-      for (const g of c.hoops) {
-        if (g.got[me.k] || px >= g.x || B.x < g.x || !S.want[g.id]) continue;
-        if (Math.abs(B.y - g.y) <= q.hoopR - 5) { sc += 400 * (1 - 0.3 * i / n); gotHoop = true; }
-      }
-      if (!B.air && T().inCurrent(c, B.x, B.y)) sc += 60 * SIM_DT;
-      if (imm <= 0) {
-        const h = T().hitAt(c, B.x, B.y, t);
-        if (h && S.seen[h.o.id]) { sc -= 1000 * (1 - 0.6 * i / n); return sc; }
-      }
+      const s0 = F.surf(Q, D.x), t0 = i * DT2, dir = press(plan, D, D.y - s0, t0, mem), wasAir = D.air, ev = F.phys(D, dir, DT2, Q); Q.wt += DT2; cool -= DT2; const w = 1 - 0.4 * i / n;
+      if (ev === 'flop') sc -= 330 * w; else if (ev === 'bonk') sc -= 90 * w; else if (ev === 'in' && D.flips) sc += 130 * D.flips * w; if (wasAir && ev === 'in' && D.landOff > 0.62) sc -= 70;
+      for (let k = S.r0; k < C.rings.length; k++) { const r = C.rings[k]; if (r.x > D.x + 60) break; if (S.want(r.id) && !st.got[r.id][me.k] && !S.hit.has(r.id) && Math.hypot(r.x - D.x, r.y - D.y) < 42) { S.hit.add(r.id); sc += 170 * w; D.sp = Math.min(F.MAX, D.sp + 90); } }
+      for (let k = S.s0; k < C.snacks.length; k++) { const f = C.snacks[k]; if (f.x > D.x + 50) break; if (!st.ate[k] && !S.hit.has(-1 - k) && Math.hypot(f.x - D.x - Math.cos(D.a) * 24, f.y - D.y - Math.sin(D.a) * 24) < 38) { S.hit.add(-1 - k); sc += 24 * w; } }
+      const s = F.surf(Q, D.x), deep = D.y - s;
+      if (cool <= 0) for (const q of S.near) { const dx = D.x - q.x; if (Math.abs(dx) > 140) continue; let v = 0;
+        if (q.k === 'boat') { const b = q.big || 1; if (Math.abs(dx) < 92 * b) v = D.air ? (D.vy > 0 && deep > -40 * b ? 70 : 0) : deep < 62 * b ? -190 : 0; } else if (q.k === 'buoy') { if (Math.hypot(dx, deep) < 52) v = D.air ? 30 : -110; } else if (q.k === 'crate') { if (Math.hypot(dx, deep) < 52) v = 20; }
+        else if (q.k === 'jelly') { if (Math.hypot(dx, D.y - F.SEA - q.d) < 66) v = -240; } else if (q.k === 'zap') { if (q.st === 1 && q.t + t0 > 1.2 && q.t + t0 < 1.75 && Math.abs(dx) < 150 && deep < 150) v = -420; }
+        else if (q.k === 'pad') { if (D.air && D.vy > 0 && Math.abs(dx) < 60 && Math.abs(deep) < 40) v = 190; } else if (q.k === 'whale') { if (Math.abs(dx) < 50 && deep < 66 && deep > -200) v = 130; } else if (q.k === 'jet') { if (Math.abs(dx) < 46 && deep > 40) v = 150; } else if (q.k === 'twist') { if (Math.abs(dx) < 60 && deep < 165 && deep > -320) v = 420; }
+        if (v) { sc += v * w; cool = 0.4; if (v > 100) break; } }
     }
-    // where it ends up
-    let comfy = q.surf + q.restD[me.slot];
-    const nextHoop = c.hoops.find(g => !g.got[me.k] && S.want[g.id] && g.x > B.x && g.x - B.x < 700);
-    if (nextHoop) comfy = q.surf + 24;
-    else for (const u of c.curs) if (u.x1 > B.x + 100 && u.x0 < B.x + 500) { comfy = (u.y0 + u.y1) / 2; break; }
-    if (!B.air) sc -= 0.12 * Math.abs(B.y - comfy);
-    if (plan.kick && !gotHoop) sc -= 25;
-    return sc;
+    return sc + (D.x - me.x) * 1.1 + (D.air ? D.vx : D.sp) * 0.5;
+  }
+  // the plans worth a thought where it is now
+  function plans(me, st, sk) {
+    if (me.air) { const L = [{ go: 'air', dir: 0, t: 0, flip: 0 }]; for (const t of [0.12, 0.3, 0.5, 0.7, 0.85, 1, 1.2, 1.5, 1.8]) L.push({ go: 'air', dir: -1, t, flip: 0 }); L.push({ go: 'air', dir: 1, t: 0.2, flip: 0 }, { go: 'air', dir: 1, t: 0.45, flip: 0 }); return L; }
+    const L = [{ go: 'hold', dir: 0, t: 0, flip: 0 }], f = sk.flip ? [0, 0.72] : [0]; for (const dir of [-1, 1]) for (const t of [0.15, 0.35, 0.7]) L.push({ go: 'hold', dir, t, flip: 0 }); const deep = me.y - DOLF.surf(st, me.x);
+    for (const flip of f) { for (const a of [-1.15, -0.8]) L.push({ go: 'leap', deep: 0, dn: 1, a, flip }); for (const d of [110, 200, 300]) if (deep < d - 20 && me.a > -0.3) L.push({ go: 'leap', deep: d, a: -1.1, flip }); } return L;
   }
 
   cpuBrain('dolphinrace', {
-    // the computer races on by itself; a person who walked away just loses the rounds (nothing gets stuck)
-    noIdleStop: true,
-    bubbleHidden: true,
-    bubblePos(p) {
-      const st = G.mst;
-      if (!st || !st.cam || !st.pl) return null;
-      const D = st.pl[p.id], x = D.x - st.cam.x;
-      return x < 0 || x > W ? null : { x, y: Math.max(110, D.y - 52) };
-    },
+    noIdleStop: true, // (a person who walked away just loses the rounds)
     reset(S) { S.pl = null; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, m = G.match;
-      if (!st || !st.pl || !st.course || !m) return out;
-      const sk = skOf(info.skill), me = st.pl[p.id], c = st.course;
-      if (S.pl !== st.pl) {
-        S.pl = st.pl; S.planT = 0; S.plan = { dir: 'none', kick: false }; S.lapse = 0; S.fidget = 0; S.kickAt = null;
-        S.saidEnd = false; S.seen = {}; S.want = {}; S.lastHoops = st.stat.hoops[p.id];
-        S.startAt = sk.startReact * (1 + gauss() * sk.startSd * 2);
-      }
-      if (info.frozen) {
-        if (m.phase === 'end' && m.end && !S.saidEnd) {
-          S.saidEnd = true;
-          if (m.end.winner === p.id) cpuSay(p, 'Eee-eee!');
-          else if (m.end.winner === o.id) cpuSay(p, 'Good race!');
-        }
-        return out;
-      }
-      if (me.done || st.ph === 'set') return out;
-      if (st.stat.hoops[p.id] > S.lastHoops) { S.lastHoops = st.stat.hoops[p.id]; if (Math.random() < 0.25) cpuSay(p, 'Splash!'); }
-      // the start: leap off the line
-      if (!me.started && st.rt < 1.5) {
-        if (st.rt >= S.startAt) out.act = 'tap';
-        return out;
-      }
-      // a lapse: hands off for a moment (Easy, a little Normal)
-      if (S.lapse > 0) { S.lapse -= dt; return out; }
-      if (sk.lapse && Math.random() < sk.lapse * dt) { S.lapse = sk.lapseT * (0.6 + Math.random() * 0.8); return out; }
-      // a fidget: a random ▲ or ▼ held for a moment
-      if (S.fidget > 0) { S.fidget -= dt; if (S.fidgetUp) out.jump = true; else out.down = true; return out; }
-      if (sk.fidget && Math.random() < sk.fidget * dt) { S.fidget = 0.2 + Math.random() * 0.4; S.fidgetUp = Math.random() < 0.5; return out; }
-      // what it notices (once per thing, as it comes into view)
-      const view = me.x + 760;
-      for (const ob of c.obs) if (S.seen[ob.id] === undefined && T().span(ob)[0] < view) S.seen[ob.id] = Math.random() < sk.see;
-      for (const g of c.hoops) if (S.want[g.id] === undefined && g.x < view) S.want[g.id] = Math.random() < sk.hoopP;
-      // re-plan every reaction time
+      const out = {}, st = info.mst, m = G.match; if (!st || !st.pl || !m) return out; const me = st.pl[p.id], it = st.pl[1 - p.id], sk = skOf(info.skill), C = st.C;
+      if (S.pl !== st.pl) { S.pl = st.pl; S.planT = 0; S.plan = { go: 'hold', dir: 0, t: 0, flip: 0 }; S.mem = { up: 0, dn: 0 }; S.hit = new Set(); S.lapse = 0; S.seen = {}; S.said = false; S.held = 0; S.want = id => { if (S.seen[id] === undefined) S.seen[id] = Math.random() < sk.see; return S.seen[id]; }; }
+      if (info.frozen) { if (m.phase === 'end' && m.end && !S.said) { S.said = true; if (m.end.winner === p.id) cpuSay(p, ['Eee-eee!', 'Woohoo!', 'Splash!'][st.i % 3]); else if (m.end.winner === o.id) cpuSay(p, 'Good race!'); } return out; }
+      if (me.tw || me.stun > 0 || st.rt < sk.start) return out; if (S.lapse > 0) { S.lapse -= dt; return out; } if (sk.lapse && Math.random() < (sk.lapse + (me.x - it.x > sk.wait ? 1.1 : 0)) * dt) { S.lapse = 0.5 + Math.random() * 0.7; return out; }
       S.planT -= dt;
       if (S.planT <= 0) {
-        S.planT = sk.react * (0.8 + Math.random() * 0.4);
-        const plans = [];
-        for (const dir of ['up', 'none', 'down']) {
-          plans.push({ dir, kick: false });
-          if (!me.air && me.leapCd <= 0 && me.kickT <= 0) plans.push({ dir, kick: true });
-        }
-        let best = null, bestSc = -Infinity;
-        for (const pl of plans) {
-          let sc = score(S, st, me, pl, sk);
-          if (pl.dir === S.plan.dir && !pl.kick) sc += 4;
-          if (sc > bestSc) { bestSc = sc; best = pl; }
-        }
-        S.plan = { dir: best.dir, kick: false };
-        if (best.kick && S.kickAt == null) S.kickAt = st.rt + (sk.kickJit ? (Math.random() * 2 - 0.6) * sk.kickJit : 0);
-        if (!best.kick && S.kickAt != null && S.kickAt > st.rt + 0.02) S.kickAt = null;
+        S.planT = sk.react * (0.8 + Math.random() * 0.4); S.r0 = 0; while (S.r0 < C.rings.length && C.rings[S.r0].x < me.x - 60) S.r0++; S.s0 = 0; while (S.s0 < C.snacks.length && C.snacks[S.s0].x < me.x - 60) S.s0++;
+        S.near = C.things.filter((q, i) => q.x > me.x - 150 && q.x < me.x + 1000 && (q.k === 'twist' || S.want('t' + i)));
+        let best = null, top = -1e9; const nip = !me.air && S.plan.go === 'leap' ? [Object.assign({}, S.plan)] : []; for (const pl of nip.concat(plans(me, st, sk))) { let v = score(S, st, me, pl, sk); if (nip.length && pl === nip[0]) v += 30; else if (pl.go === S.plan.go && pl.dir === S.plan.dir) v += 5; if (sk.see < 1) v += (Math.random() - 0.5) * 110 * (1 - sk.see); if (v > top) { top = v; best = pl; } } S.plan = best; S.mem = { up: me.air && best.go !== 'air' ? -9 : 0, dn: !!best.dn }; S.held = 0;
       }
-      if (S.kickAt != null && st.rt >= S.kickAt) { S.kickAt = null; if (!me.air && me.leapCd <= 0) out.act = 'tap'; }
-      if (S.plan.dir === 'up') out.jump = true;
-      else if (S.plan.dir === 'down') out.down = true;
+      const dir = press(S.plan, me, me.y - DOLF.surf(st, me.x), S.held, S.mem); if (S.mem.dn) S.plan.dn = 1; S.held += dt; if (dir < 0) out.jump = true; else if (dir > 0) out.down = true;
+      // zoom: on the way up and out, when the other is ahead, and with everything at the end
+      const rush = C.len - me.x < 1500, need = rush ? 1 : it.x > me.x + 220 ? Math.min(sk.stars, 1.4) : sk.stars; if (me.star >= Math.max(1, need) && me.zoomT <= 0 && me.sp < 640 && (me.air ? sk.flip === 1 && me.airT > 0.25 && !me.hop && me.star > 2 : me.y - DOLF.surf(st, me.x) > 40) && Math.random() < sk.zoom * dt * (rush ? 2 : 1)) out.act = 'tap';
       return out;
     },
   });

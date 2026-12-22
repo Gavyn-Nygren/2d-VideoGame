@@ -3,8 +3,9 @@
 
 /* The only global here is HEROCITY. Pip and Bo are superheroes for a day in a big city: in every level each of them has
    a different power, and the two powers only work together (a speedster pulls the brakes while a strong hero holds up
-   the falling beams, a stretchy hero becomes a bridge while a strong hero carries a bus over it...). Powers swap between
-   stretches, so both players try both.
+   the falling beams, a stretchy hero becomes a bridge while a strong hero carries a bus over it...). Each player keeps one power
+   for the whole level (Gavyn, Nov 2026: no swaps half way). Every level is a comic page of four panels (comic-book.js, K.book),
+   and its pictures sit in a file of their own (subway-art.js, bridge-art.js, rooftop-art.js, punch-art.js).
    THE LOOK (Nov 2026, Gavyn: "straight out of a comic book"): everything in World 32 is drawn like a printed comic: black
    ink outlines, flat saturated colours (no greys, no soft gradients or glows), colour fades printed as dots, yellow
    caption boxes, white speech balloons, hand-lettered sound words, a white paper gutter and a printed finish. The ink,
@@ -119,14 +120,21 @@ const HEROCITY = (() => {
     if (st.pops.length > 10) st.pops.shift();
   };
   K.drawPops = (st, cx = 0, cy = 0) => {
-    const big = hudBig();
+    const big = hudBig(), box = [];
+    // a new word on the spot of an older one: the older one goes at once (they used to print on top of each other)
+    for (let i = st.pops.length - 1; i >= 0; i--) {
+      const q = st.pops[i]; if (q.from || q.t > 1.24) continue;
+      const size = q.size * (big ? 1.3 : 1) * 1.35, w = size * 0.6 * String(q.s).length + 14, h = size * 1.3, x = clamp(Lens.sx(q.x - cx), 120, W - 120), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
+      if (box.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2)) q.t = Math.max(q.t, 1.2); else box.push({ x, y, w, h });
+    }
+    st.popBox = box;
     for (const q of st.pops) {
       const a = clamp((1.3 - q.t) / 0.3, 0, 1), pop = 1 + 0.25 * Math.max(0, 1 - q.t / 0.15);
       if (q.from) {
         // a speech balloon from someone in the scene (the thief), following them
         const fs = big ? 17 : 13, str = String(q.s).toUpperCase();
         ctx.font = CK.body(fs);
-        const w = ctx.measureText(str).width + 22, h = fs + 14, hx = q.from.x - cx, hy = q.from.y - cy - 64;
+        const w = ctx.measureText(str).width + 22, h = fs + 14, hx = Lens.sx(q.from.x - cx), hy = Lens.sy(q.from.y - cy) - 64 * Lens.zz;
         const x = clamp(hx - w / 2, 16, W - w - 16), y = clamp(hy - h, 90, H - 120);
         ctx.globalAlpha = a; ctx.save(); ctx.translate(hx, hy); ctx.scale(pop, pop); ctx.translate(-hx, -hy);
         K.balloon(x, y, w, h, hx, { sh: 3 });
@@ -134,7 +142,7 @@ const HEROCITY = (() => {
         ctx.restore(); ctx.globalAlpha = 1;
         continue;
       }
-      const x = clamp(q.x - cx, 120, W - 120), y = clamp(q.y - cy - q.t * 30, 96, H - 110);
+      const x = clamp(Lens.sx(q.x - cx), 120, W - 120), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
       ctx.globalAlpha = a;
       const size = q.size * (big ? 1.3 : 1) * 1.35;
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
@@ -155,13 +163,14 @@ const HEROCITY = (() => {
   K.drawWords = (st, cx = 0, cy = 0, heroes = []) => {
     if (st.foc) {
       const u = st.foc.t / 0.25;
-      if (u < 1) K.focus(st.foc.x - cx, st.foc.y - cy, 220 + u * 60, 40, 0.6 * (1 - u * u), st.foc.seed);
+      if (u < 1) K.focus(Lens.sx(st.foc.x - cx), Lens.sy(st.foc.y - cy), 220 + u * 60, 40, 0.6 * (1 - u * u), st.foc.seed);
     }
     if (!st.words) return;
-    const big = hudBig(), placed = [];
+    const big = hudBig(), placed = (st.popBox || []).slice(); // (sound words keep clear of the other words too)
+    heroes = heroes.map(h => ({ x: Lens.sx(h.x - cx) + cx, y: Lens.sy(h.y - cy) + cy }));
     for (const w of st.words) {
       const size = w.size * (big ? 1.2 : 1), wd = size * 0.62 * w.word.length * 1.25 + 20, ht = size * 1.6;
-      let x = clamp(w.x - cx, 24 + wd / 2, W - 24 - wd / 2), y = clamp(w.y - cy, 70 + ht / 2, H - 100 - ht / 2);
+      let x = clamp(Lens.sx(w.x - cx), 24 + wd / 2, W - 24 - wd / 2), y = clamp(Lens.sy(w.y - cy), 70 + ht / 2, H - 100 - ht / 2);
       const hit = (xx, yy) => heroes.some(h => Math.abs(h.x - cx - xx) < wd / 2 + 16 && h.y - cy - 46 < yy + ht / 2 && h.y - cy + 6 > yy - ht / 2)
         || placed.some(p => Math.abs(p.x - xx) < (p.w + wd) / 2 && Math.abs(p.y - yy) < (p.h + ht) / 2);
       for (let k = 0; k < 8 && hit(x, y); k++) y = clamp(y - ht * 0.6, 70 + ht / 2, H - 100 - ht / 2);
@@ -528,7 +537,7 @@ const HEROCITY = (() => {
     const sx = cx * par, i0 = Math.floor(sx / step) - 2, i1 = Math.ceil((sx + W) / step) + 2;
     const neonP = o.neon ? 0.6 - o.neon * 0.45 : 0.6;
     for (let i = i0; i <= i1; i++) {
-      const seed = i * 13 + seedK, w = Math.round(step * (0.7 + H_(seed) * 0.6)), x = Math.round(i * step - sx + (H_(seed + 1) - 0.5) * step * 0.3);
+      const seed = (o.loop ? ((i % o.loop) + o.loop) % o.loop : i) * 13 + seedK, w = Math.round(step * (0.7 + H_(seed) * 0.6)), x = Math.round(i * step - sx + (H_(seed + 1) - 0.5) * step * 0.3);
       if (x > W + 20 || x + w < -20) continue;
       const h = hMin + H_(seed + 2) * (hMax - hMin), top = Math.round(base - h), kind = Math.floor(H_(seed + 3) * 5);
       const [col, dk, hi] = pal[Math.floor(H_(seed + 4) * pal.length)];
@@ -594,6 +603,22 @@ const HEROCITY = (() => {
       }
     }
   }
+  K.cityLayer = layer; K.cloudBlob = cloudBlob; K.landmarks = landmarks; K.crane = crane; K.scaffold = scaffold; K.elTrain = elTrain; // (for painted pictures, below)
+  /* Painted once (Dec 2026): the comic painters draw on the game's `ctx`, so K.onto(c, fn) lends them another canvas.
+     K.still(key, paint, k)    a full-screen picture (sky, far town), painted the first time it is seen
+     K.tiles(key, scroll, y0, y1, w, n, paint, k)   a strip of land that repeats: n pieces of w px, `scroll` px along. paint(m, x0)
+                               draws piece m in its own coordinates (0..w); K.cityLayer(m * w, 0, 1, ..., { loop: n * w / step })
+                               repeats without a seam. Under Lens.apply; the next piece is painted ahead in a quiet frame */
+  K.onto = (c, fn) => { const keep = ctx; ctx = c; try { fn(); } finally { ctx = keep; } };
+  K.still = (key, paint, k = 1.15) => Lens.pic('w32' + key, 0, 0, [0, 0, W, H], c => K.onto(c, paint), k);
+  K.tiles = (key, scroll, y0, y1, w, n, paint, k = 1.3) => {
+    const V = Lens.view(), i0 = Math.floor((V.x + scroll) / w), i1 = Math.floor((V.x + V.w + scroll) / w), box = [0, y0, w + 0.7, y1], md = i => ((i % n) + n) % n;
+    const fn = m => c => K.onto(c, () => paint(m, m * w));
+    for (let i = i0; i <= i1; i++) Lens.pic('w32' + key + '|' + md(i), i * w - scroll, 0, box, fn(md(i)), k);
+    const nx = 'w32' + key + '|' + md(i1 + 1); if (!Lens._pics.has(nx) && Lens._did !== G.clock) { Lens._did = G.clock; Lens._get(nx, box, fn(md(i1 + 1)), k); }
+  };
+  // Pip or Bo in costume, bigger than life: K.suit drawn s times as large, feet at x, y (the rules keep the small body)
+  K.big = (id, x, y, s, o) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); K.suit(id, 0, 0, o); ctx.restore(); };
   K.skyline = (cx, t, o = {}) => {
     const base = o.base === undefined ? 460 : o.base, n = o.n || 3, dusk = o.mode === 'dusk';
     const far = dusk ? [['#ffc24a'], ['#ff9a5a']] : o.neon ? [['#ff8ac8'], ['#7af0ff'], ['#8a7aff']] : [['#7aa4ff'], ['#ff8ac8'], ['#8a7aff']];
@@ -776,7 +801,7 @@ const HEROCITY = (() => {
     const L = G.level, big = hudBig(), fs = big ? 22 : 18, h = big ? 36 : 30, w = K.pillW();
     K.box(14, 10, w, h, '#ffe14a', { sh: 4 });
     K.word(levelCode(G.levelIndex) + '  ' + L.def.name, 28, 10 + h / 2 + 1.5, fs, INK, { align: 'left', lw: 0 });
-    if (L.def.rooms && L.def.roomCount) {
+    if (L.def.rooms && L.def.roomCount && !(st && st.narrT > 5)) {
       const nf = big ? 17 : 13, nh = big ? 30 : 26, y = 10 + h + 8;
       const line = 'PART ' + (L.def.roomIndex + 1) + ' OF ' + L.def.roomCount + ':  ' + (L.def.narr || NARR[L.def.title] || String(L.def.title).toUpperCase() + '!');
       ctx.font = CK.body(nf, true);
@@ -790,7 +815,7 @@ const HEROCITY = (() => {
   K.counter = (st, tm, n) => {
     const big = hudBig(), fs = big ? 20 : 15, h = big ? 38 : 30;
     ctx.font = CK.body(fs);
-    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - 14 - w, cy = 10 + h / 2 + 1;
+    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - Math.max(14, HUD.right) - w, cy = 10 + h / 2 + 1;
     K.box(x0, 10, w, h, '#ffe14a', { sh: 4 });
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = st.waiting ? '#6a6070' : INK; ctx.fillText(tm, x0 + 15, cy);
@@ -834,6 +859,15 @@ const HEROCITY = (() => {
     K.portrait(id, id === 0 ? px + 6 : px + pw - q - 6, py - q * 0.42, q, kit || K.JOBKIT[job] || null, id === 0 ? -0.06 : 0.06);
     return { x: px, y: py, w: pw, h: ph };
   };
+  // a small name plate in the hero's corner: portrait, name and power (Dec 2026: the buttons show over the heroes when they matter)
+  K.badge = (id, job, o = {}) => {
+    const z = hudBig() ? 1.35 : 1, q = 44 * z, h = 26 * z, s = (NAMES[id] + ' · ' + job).toUpperCase(); let fs = 14 * z; ctx.font = K.disp(fs);
+    const w = ctx.measureText(s).width + q + 24 * z, y = H - h - 18, x = id ? W - 18 - w : 18;
+    K.box(x, y, w, h, PCOL[id], { r: 3, sh: 4 }); K.word(s, id ? x + 12 * z : x + q + 10 * z, y + h / 2 + 1, fs, '#ffffff', { align: 'left', lw: 3.5 });
+    if (o.meter !== undefined) { K.box(x + (id ? 0 : q * 0.6), y - 13 * z, w - q * 0.6, 11 * z, PAPER, { r: 3, sh: 2, lw: 2 }); K.meter(x + (id ? 3 : q * 0.6 + 3) + 1, y - 11 * z, w - q * 0.6 - 8, 7 * z, o.meter, o.col || '#19a89a'); }
+    K.portrait(id, id ? x + w - q + 4 : x - 4, y + h - q + 4, q, o.kit || K.JOBKIT[job] || null, id ? 0.06 : -0.06);
+    return { x, y, w, h };
+  };
   K.meter = (x, y, w, h, frac, col, mark) => {
     ctx.fillStyle = '#ffffff'; rr(x, y, w, h, 3); ctx.fill();
     const fw = Math.max(h, w * clamp(frac, 0, 1));
@@ -850,7 +884,8 @@ const HEROCITY = (() => {
     const left = 14 + K.pillW() + 10, right = rightX - 10;
     ctx.font = CK.body(fs);
     let w = ctx.measureText(str).width + 30, cx = W / 2 + 40, y = 10;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
+    if (isVersus()) { cx = W / 2; y = big ? 122 : 88; while (w > 420 * (big ? 1.4 : 1) && fs > 12) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; } } // (under the score and the clock)
+    else if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
     else {
       cx = W / 2; y = G.level.def.rooms ? (big ? 104 : 86) : (big ? 56 : 48);
       while (w > W - 40 && fs > 11) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; }
@@ -872,21 +907,27 @@ const HEROCITY = (() => {
       placed.push({ x, y, w });
       return { x, y };
     };
-    const balloon = (str, x, y, edge, sc) => {
-      ctx.font = CK.body(fs);
-      str = K.caps(str);
-      const w = ctx.measureText(str).width + 26 * z, h = fs + 14 * z, o = place(w, h, x, y);
+    // a printed key: white, inked, with a hard shadow
+    const btn = (lab, x, y, w, S) => {
+      ctx.save(); ctx.translate(x + 1, y - S / 2); w -= 2;
+      ctx.fillStyle = INK; rr(1.6, 2.4, w, S, S * 0.24); ctx.fill();
+      ctx.fillStyle = '#ffe14a'; rr(0, 0, w, S, S * 0.24); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = `700 ${Math.round(S * 0.66)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(lab, w / 2, S / 2 + 1);
+      ctx.restore();
+    };
+    const balloon = (id, str, x, y, edge, sc) => {
+      const l = btnLine(id, str, fs, { font: CK.body(fs), caps: true, cap: 1.42, btn }), w = l.w + 26 * z, h = fs + 16 * z, o = place(w, h, x, y);
       ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc); ctx.translate(-(o.x + w / 2), -(o.y + h / 2));
       K.balloon(o.x, o.y, w, h, x, { edge, lw: 4.5 });
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, o.x + w / 2, o.y + h / 2 + 1);
+      l.draw(o.x + 13 * z, o.y + h / 2 + 1, INK);
       ctx.restore();
     };
     return {
       say(id, str, x, y, col, pulse) {
         const hn = st.hints[id];
-        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
+        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
         if (K.quiet(id) || !str) return;
-        balloon(str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
+        balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
       },
     };
   };

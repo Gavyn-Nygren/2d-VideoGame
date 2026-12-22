@@ -1,141 +1,42 @@
-/* Pip & Bo - Computer partner brain for 11-4 Javelin Throw (mode 'javelin'). */
+/* Pip & Bo - Computer opponent brain for 11-4 Javelin Throw (mode 'javelin').
+   Run-up: holds ▶ and throws on the gold strip (Easy up to 60 px off, Hard within 8).
+   Flight: a few times a second it tries a handful of ways to steer against the game's own flight rules (jvAir), a second or
+   two ahead, and takes the best: rings and feathers it would fly through, height and speed kept, nothing hit. Easy looks
+   less far, thinks less often and sometimes picks a poor way. It spends a feather when it gets slow and low, or when the
+   other is close ahead or beside it. */
 'use strict';
 
-(() => {
-  /* Javelin Throw is head-to-head: the computer throws against you, on its own runway, at the same time as you.
-     It reads only what the screen shows: its own athlete's place and speed, its power meter (and whether it is the gold
-     steady one), the angle needle, and the wind (the flags and the wind pill). It plans each throw like a person:
-     - Run: after a moment to react it holds ▶ (easy and normal sometimes settle for a little under full speed). The meter
-       swings from "go" and starts each throw at a random point, so normal and hard (most of the time) wait for the right
-       moment to start running, so that a top of the meter comes along just where they want to press; easy just goes.
-     - Press: it looks at the coming tops of its meter and picks the last one that still lets it aim and let go before
-       the line (it knows how far it slides while it aims: the game's own numbers; normal and hard also hold ◀ while
-       they aim, which stops them sooner, so they can press later), then presses at that top, a little
-       early or late (easy by up to about a fifth of a swing, hard by a few hundredths of a second). If it is suddenly too
-       close to the line it presses at once.
-     - Aim: it picks an angle for the wind it sees (easy only partly reads the wind and guesses wide), holds throw until
-       the needle gets there and lets go, a bit early or late. Near the line it lets go at once to save the throw; easy
-       now and then forgets to check and steps over (a foul), hard almost never.
-     It never sees the other player's throw ahead of time and has no side bias (both sides run the same code).
-     When you walk away it keeps playing long enough to finish a match against nobody (WALK_AWAY s), then stops
-     (noIdleStop: its own stop replaces the core's 30 s one; the level pauses itself 40 s after nobody presses anything). */
-  const by = (s, e, n, h) => (s <= 0.7 ? e + (n - e) * clamp((s - 0.35) / 0.35, 0, 1) : n + (h - n) * clamp((s - 0.7) / 0.3, 0, 1));
-  const SK = s => ({
-    react: by(s, 0.6, 0.35, 0.2),        // how long after "go" it starts running (s, plus up to 0.3 more)
-    timeErr: by(s, 0.12, 0.065, 0.03),   // spread of its press around the meter's top (s)
-    angErr: by(s, 7, 3.5, 1.6),          // spread of its angle choice (degrees)
-    relErr: by(s, 0.09, 0.045, 0.02),    // let go this much early or late (s)
-    speedMin: by(s, 0.74, 0.92, 1),      // the lowest share of top speed it settles for
-    margin: by(s, 2.4, 1.1, 0.45),       // how far behind the line it plans to let go (m)
-    windRead: by(s, 0.3, 0.75, 1),       // how much of the wind it takes into account when picking the angle
-    forget: by(s, 0.1, 0.03, 0.005),     // chance it forgets to watch the line on a throw (it plans too close and steps over)
-    sync: by(s, 0, 0.6, 0.9),            // chance it times its start so a meter top comes where it wants to press
-    syncErr: by(s, 0.3, 0.16, 0.08),     // how far off that timing is (s)
-    brake: s >= 0.6,                     // holds ◀ while aiming (stops sooner, so it can press closer to the line)
-  });
-  const WALK_AWAY = 180;
-  const JT = () => MODES.javelin.test;
-  const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += Math.random(); return (u - 2) / 0.58; }; // about N(0, 1)
-
-  // how far it slides while aiming for `th` seconds from speed v (holding ◀ or not)
-  function slide(v, th, brake) {
-    const J = JT().JAV, d = J.aimDecel + (brake ? J.brake : 0);
-    return v / d < th ? (v * v) / (2 * d) : v * th - 0.5 * d * th * th;
-  }
-  // how long it takes to run from x to xp, starting at speed v, toward top speed cap
-  function runTime(x, v, xp, cap) {
-    const J = JT().JAV, dt = 1 / 120; let t = 0;
-    while (x < xp && t < 8) { v = v < cap ? Math.min(cap, v + J.runAcc * dt) : v; x += v * dt; t += dt; }
-    return t;
-  }
-  // its place and speed `tau` seconds from now if it keeps running toward top speed `cap` (m/s)
-  function ahead(x, v, tau, cap) {
-    const J = JT().JAV, dt = 1 / 60;
-    for (let t = 0; t < tau; t += dt) { v = v < cap ? Math.min(cap, v + J.runAcc * dt) : v; x += v * dt; }
-    return { x, v };
-  }
-  function plan(st, a, mst, sk) {
-    const J = JT().JAV;
-    // the angle: what suits the wind it sees, for a strong throw, then its own guess around that
-    const vGuess = J.vMin + (J.vMax - J.vMin) * 0.95;
-    const best = JT().bestAngle(vGuess, mst.wind * sk.windRead);
-    const P = st.p = {
-      start: sk.react + Math.random() * 0.3,
-      cap: J.runMax * (sk.speedMin + Math.random() * (1 - sk.speedMin)),
-      ang: clamp(best + gauss() * sk.angErr, 18, 66),
-      err: gauss() * sk.timeErr,
-      rel: gauss() * sk.relErr,
-      forget: Math.random() < sk.forget,
-      said: false,
-    };
-    // wait for the meter: start running when a top will come just at the spot where it wants to press
-    if (Math.random() < sk.sync) {
-      const th = Math.max(0, (P.ang - J.ang0) / J.angRate) + Math.max(0, P.rel);
-      const xp = -sk.margin - slide(P.cap, th, sk.brake) - 0.3, tRun = runTime(a.x, 0, xp, P.cap);
-      const per = JT().period(a.k), mt0 = a.meterT - a.clock;   // (the meter's place at "go")
-      const wait = ((0.5 * per - (mt0 + P.start + tRun)) % per + per) % per;
-      P.start = Math.max(0.12, P.start + wait + gauss() * sk.syncErr);
-    }
-  }
-
-  cpuBrain('javelin', {
-    noIdleStop: true,
-    bubbleHidden: true,
-    bubblePos(p) {
-      const mst = G.mst; if (!mst || !mst.ath || !mst.cam) return null;
-      const t = JT().toePx(p.id); return { x: t.x - 12, y: t.y - 48 };
-    },
-    reset(st) { st.attId = -1; st.round = -1; },
-    think(st, p, o, dt, info) {
-      const out = {}, M = G.match, mst = info.mst;
-      if (!M || !mst || !mst.ath || M.phase !== 'live') return out;
-      if (!info.partnerCpu && info.partnerIdle > WALK_AWAY) return out;
-      const k = p.id, a = mst.ath[k], J = JT().JAV, sk = SK(info.skill);
-      if (mst.attId !== st.attId || M.round !== st.round) { st.attId = mst.attId; st.round = M.round; plan(st, a, mst, sk); st.saidEnd = false; }
-      const P = st.p;
-      // a word after its own throw (1-player mode only; cpuSay checks)
-      if (!st.saidEnd && a.done) {
-        st.saidEnd = true;
-        const mk = mst.marks[k][mst.att];
-        if (mk && mk.foul && mk.why === 'Foul!') cpuSay(p, 'Oops! Over the line!');
-        else if (mk && !mk.foul && mk.d >= 82) cpuSay(p, 'What a throw!');
-      }
-      if (mst.aphase !== 'go') return out;
-      if (a.phase === 'ready' || a.phase === 'run') {
-        if (a.clock < P.start) return out;
-        out.right = a.v < P.cap - 0.05 || a.v < 0.5;
-        const th = Math.max(0, (P.ang - J.ang0) / J.angRate) + Math.max(0, P.rel), margin = P.forget ? -0.8 : sk.margin;
-        const brk = sk.brake && !P.forget, sl = v => slide(v, th, brk);
-        // too close already: press now (unless it forgot to look this time)
-        if (!P.forget && a.x + sl(a.v) > -0.2) { out.act = 'tap'; return out; }
-        if (!a.running) return out;
-        // the coming tops of its meter: the last one that still lets it let go before the line
-        const per = JT().period(k), mt = a.meterT, next = (Math.floor(mt / per - 0.5) + 1.5) * per;
-        let pick = null;
-        for (let n = 0; n < 6; n++) {
-          const top = next + n * per, tau = top - mt;
-          if (tau > 4) break;
-          const f = ahead(a.x, a.v, tau, P.cap);
-          if (f.x + sl(f.v) <= -margin) pick = top; else break;
+cpuBrain('javelin', {
+  reset(b) { b.next = 0; b.act = 0; b.off = null; b.hold = 0; },
+  think(b, p, o, dt, info) {
+    const st = G.mst, f = st.f[p.id], r = st.f[o.id], out = {}, sk = info.skill < 0.55 ? 0 : info.skill < 0.9 ? 1 : 2;
+    if (f.ph === 'run') { if (b.off === null || b.run !== st.id) { b.run = st.id; b.off = (Math.random() * 2 - 1) * [62, 30, 9][sk] + (sk < 1 ? 20 : 0); } out.right = true; if (JV.X0 - f.x <= 34 + b.off + f.v * dt && !CPU.last[p.id].jump) out.jump = true; return out; }
+    if (f.ph !== 'fly') return out;
+    b.next -= dt;
+    if (b.next <= 0) {
+      b.next = [0.36, 0.22, 0.09][sk]; const T = [1.1, 1.6, 2.1][sk], D = 0.045, near = st.items.filter(q => q.x > f.x - 80 && q.x < f.x + 1500 && (q.w || !(q.got && q.got[p.id]))), best = [];
+      for (const a1 of [0, 1, -1]) for (const t1 of [0.18, 0.5, 0.95]) for (const a2 of [0, 1, -1]) {
+        if (a1 === a2 && t1 > 0.2) continue; const s = { x: f.x, y: f.y, v: f.v, a: f.a, spin: 0 }; let sc = 0, dead = false; const hit = new Set();
+        for (let t = 0; t < T; t += D) {
+          const a = t < t1 ? a1 : a2, px = s.x; jvAir(s, a > 0, a < 0, st, D, st.T + t);
+          if (s.y > JV.G - 6) { const lim = st.P.skip || JV.skip; if (s.v > lim && s.a > -0.68) { s.a = 0.24 + Math.abs(s.a) * 0.55; s.v *= st.P.water ? 0.86 : 0.78; s.y = JV.G - 8; sc -= 60; } else { sc -= 900 - t * 200; dead = true; break; } }
+          for (const q of near) {
+            if (hit.has(q)) continue;
+            if (q.k === 'ring') { if (s.x > q.x && px <= q.x) { hit.add(q); const d = Math.abs(s.y - q.y); if (d < q.r) sc += 190; else sc -= Math.min(60, d * 0.12); } }
+            else if (q.k === 'gem') { if (f.gems < 3 && Math.hypot(s.x - q.x, s.y - q.y) < q.r + 20) { hit.add(q); sc += 100; } } else if (q.k === 'bal') { if (!q.pop && Math.hypot(s.x - q.x, s.y - q.y) < q.r + 20) { hit.add(q); sc += 80; } }
+            else if (q.k === 'gull' || q.k === 'kite' || q.k === 'globe') { if (Math.hypot(s.x - q.x, s.y - q.y) < q.r + 34) { hit.add(q); sc -= q.k === 'globe' ? 30 : 150; } }
+            else if (q.k === 'bolt') { if (Math.abs(s.x - q.x) < 44 && s.y > q.y && jvBolt(q, st.T + t) === 2) { hit.add(q); sc -= 170; } }
+            else if (q.k === 'solid') { if (s.x > q.x - 14 && s.x < q.x + q.w && s.y > q.y - 12) { hit.add(q); sc -= s.y > q.y + 30 ? 330 : 140; } }
+            else if (q.k === 'hang') { if (s.x > q.x - 10 && s.x < q.x + q.w && s.y < q.y + 14) { hit.add(q); sc -= 260; } }
+          }
         }
-        // the top it is in the middle of right now also counts (when it is inside its own timing)
-        const prev = next - per;
-        if (pick === null && mt - prev < 0.15 && a.x + sl(a.v) <= -margin) pick = prev;
-        if (pick !== null && mt >= pick + P.err) out.act = 'tap';
-        if (pick === null && a.x + sl(a.v) > -margin * 0.5) out.act = 'tap'; // no good top left: go now
-        return out;
+        if (!dead) sc += (JV.G - s.y) * 0.34 + s.v * s.v / 840 * 0.34 + (s.x - f.x) * 0.3 - (s.v < 330 ? (330 - s.v) * 0.8 : 0); best.push([sc + Math.random() * [100, 42, 0][sk], a1]);
       }
-      if (a.phase === 'aim') {
-        const want = P.ang + P.rel * J.angRate;
-        let hold = a.ang < want;
-        if (!P.forget && a.x + a.v * 0.06 > -0.05) hold = false; // the line: let go now
-        if (a.pt < 0.02) hold = true; // (the press itself)
-        out.act = hold;
-        // normal and hard dig in while they aim (hold ◀), so they stop before the line
-        if (sk.brake && !P.forget) out.left = a.x + slide(a.v, Math.max(0, (want - a.ang) / J.angRate) + 0.05, false) > -sk.margin;
-        return out;
-      }
-      return out;
-    },
-  });
-})();
+      best.sort((a, c) => c[0] - a[0]); b.act = best[Math.random() < [0.26, 0.1, 0][sk] ? 1 + Math.floor(Math.random() * 5) : 0][1];
+    }
+    if (b.act > 0) out.up = true; else if (b.act < 0) out.down = true;
+    b.hold = Math.max(0, b.hold - dt); if (f.gems > 0 && !b.hold && f.a > -0.35 && !f.climb) { const low = f.v < 300 && JV.G - f.y < 420, close = f.x > JV.X0 + 1300 && r.ph === 'fly' && Math.hypot(r.x - f.x, r.y - f.y) < 240 && r.x > f.x - 80, rich = f.gems === 3; if (low || (close && Math.random() < [0.006, 0.02, 0.05][sk]) || (rich && f.v < 520)) { out.act = true; b.hold = [2.2, 1.2, 0.7][sk]; } }
+    return out;
+  },
+  bubblePos(p) { const f = G.mst.f && G.mst.f[p.id]; return f ? { x: f.x, y: f.y - 46 } : null; },
+});

@@ -11,9 +11,6 @@ const PHYS = {
   accG: 2400, accA: 1600, fricG: 2600, fricA: 500,
   maxFall: 900, coyote: 0.08, buffer: 0.12, cut: 0.45,
 };
-// 2-4 Crown Keep: the crown is heavy. Its holder runs at 75% speed and jumps at 84% (about 70% as high: 77 px, just
-// over 2.5 tiles, so the map's steps are all 2 tiles apart). The computer's path finding reads these too.
-const CROWN_HOLD = { run: 0.75, jump: 0.84 };
 const C = {
   pip: '#ff6b4a', pipDark: '#b8402a', bo: '#5b95ff', boDark: '#2f5fc4',
   gold: '#ffc53d', goldDark: '#b9850f', ink: '#1c1a36', paper: '#f6efdf',
@@ -23,7 +20,7 @@ const C = {
   rope: '#f1d7a6', ropeDark: '#6b4630', doorIn: '#2b2850', glow: '#ffd77a',
   sun: 'rgba(255, 238, 176, 0.95)', sunGlow: 'rgba(255, 238, 176, 0.35)',
 };
-const LETTER_COL = { a: '#ffc53d', b: '#ff8fc7', c: '#b28dff' };
+const LETTER_COL = { a: '#ffc53d', b: '#ff8fc7', c: '#b28dff', d: '#6fd8c4', e: '#ff9a4d', f: '#8fd957', g: '#6fb4ff', h: '#ffc53d', i: '#ff8fc7', j: '#6fd8c4' };
 const NAMES = ['Pip', 'Bo'];
 const PCOL = [C.pip, C.bo], PDARK = [C.pipDark, C.boDark];
 const BASE_C = { ...C };
@@ -40,4 +37,10 @@ const overlap = (a, b) => a.x < b.x + b.w - 0.001 && a.x + a.w > b.x + 0.001 && 
 const rectHit = (p, x, y, w, h) => p.x < x + w && p.x + p.w > x && p.y < y + h && p.y + p.h > y;
 const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
 const fmtTime = s => { const t = Math.round(s * 10) / 10, m = Math.floor(t / 60), r = (t - m * 60).toFixed(1); return m + ':' + (+r < 10 ? '0' : '') + r; };
+// The kits keep what they have painted, so it is painted once. KEPT lists those stores (a Map of pictures, or a function
+// that empties one): all are emptied when another level opens, or an evening of thirty levels would hold the pictures of
+// every one of them and the browser would run out of memory. A new kit with a store of its own adds it: KEPT.push(map).
+const KEPT = [];
+let _keptFor = -1;
+function forgetPictures(level) { if (level === _keptFor) return; _keptFor = level; for (const k of KEPT) if (typeof k === 'function') k(); else k.clear(); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

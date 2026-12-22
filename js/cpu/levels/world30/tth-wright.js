@@ -2,7 +2,7 @@
 'use strict';
 
 /* The plan (rules: js/levels/world30/tth-wright.js). The jobs are fixed per flight (S.ph.bal levels the wings, S.ph.eng
-   pedals the engine) and swap after every landing, so the computer simply plays whichever seat its player sits in.
+   pedals the engine), so the computer simply plays whichever seat its player sits in.
    It reads only what a person sees: the Flyer's tilt and height, the gust arrow, the pedal ring, the gauges, the sand
    ahead, the seagulls, the falling sandbag and its red target ring, the Thief's height in the catch.
    - On the launch rail it holds right. The Flyer only rolls while BOTH hold right, so it never takes off alone; in
@@ -90,7 +90,7 @@ TTH_BRAINS.wright = {
     const ph = S.ph, out = { left: false, right: false, jump: false, down: false, act: false };
     if (!ph || !ph.mode) return out;
     if (ph.mode === 'rail') {
-      out.right = ph.swap <= 0;
+      out.right = true;
       if (!o.input.right && ph.modeT > 2.5) tthBrainSay(bst, p, 'rail', 'Hold right with me!', 7);
       return out;
     }

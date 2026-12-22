@@ -10,7 +10,7 @@
    st.cam stays 0, 0). The sea has 3 LANES (far, middle, near). Pip and Bo ride the ship: the era draws them itself
    (hide() is true) and keeps p.x / p.y on them for hints and bubbles.
 
-   THE TWO JOBS (room field `first` rows first; jobs swap at the two marker buoys, so both do both)
+   THE TWO JOBS (one each for the whole era; room field `first` says who rows)
      ROWER    sits at the oars. A drum beats (a drum sound, the drum on deck, and the beat track at the bottom left:
               notes slide into the ring). Press the ACTION on the beat: "Perfect!" (within 0.085 s) or "Good!" (0.19 s)
               is a strong stroke; off the beat is a weak splash that also uses up that beat, and a second press on the
@@ -31,12 +31,12 @@
                        then rains 4.6 s) and makes JET WAVES: he dips to the ship's lane, a "!" blinks there for
                        1.15 s, then a wave rolls down that lane (about 1.5 s more). Steer out of the lane or it is a
                        "Splash!" (team bump: lots of water, the ship slows).
-     buoy: a gust fills the sail and carries the ship for 2.6 s while the jobs swap ("Swap jobs!").
+     buoy: a gust fills the sail and carries the ship for 2.2 s, a breather.
      2 Iceberg Field   packs of iceberg rows in the fog (every row leaves one lane free, rows are 450+ px apart so a
                        lane change always fits). From the deck the fog shows 240 px ahead of the bow (about 1 s);
                        from the mast top 900 px. Hitting one is a "Crunch!": the berg crumbles, the ship bounces back
                        a little and takes on water. Rain clouds now and then.
-     buoy: swap again.
+     buoy: another gust.
      3 Serpent Strait  a friendly sea serpent lies across the lanes: each of its loops has a tall HOOP in one lane
                        (thread it: "Threaded!") and coils in the other two ("Boing!", the coil ducks, the ship bounces
                        back). The open lane moves one lane at a time. A jet wave between its passes, rain clouds.
@@ -91,7 +91,7 @@ const TTHVIK = {
   // the course (px of sea): stretch 1, then generated packs of iceberg rows and serpent passes
   len1: 6200, lead: 820, tail: 620, rowGap: [450, 490], packGap: [900, 1000], packs2: [2, 3, 4, 4], packs3: [3, 4, 4, 3],
   bergW: [62, 82], gateW: 46, jetGap: 550,
-  swapT: 2.6, gustV: 165, seatT: 0.7, watchMax: 45,
+  gustT: 2.2, gustV: 165, watchMax: 45,
   // the Thief's mischief per stretch: R rain cloud, J jet wave
   ev: [{ first: 5, every: 6.4, pat: 'RJRJJ' }, { first: 9, every: 14, pat: 'R' }, { first: 8, every: 12, pat: 'R' }],
   rain: { in: 1.0, on: 4.6, out: 0.8 },
@@ -186,14 +186,9 @@ function tthVikPt(ph, lx, ly) {
   const K = TTHVIK, c = Math.cos(ph.rot), s = Math.sin(ph.rot), dx = lx - K.len / 2;
   return { x: K.sternX + K.len / 2 + dx * c - ly * s, y: ph.sy + dx * s + ly * c };
 }
-// where each player is drawn (ship-local feet spot): the rower on the bench, the lookout on deck or up the mast,
-// and the hop to the bench while the jobs swap
+// where each player is drawn (ship-local feet spot): the rower on the bench, the lookout on deck or up the mast
 function tthVikSpot(ph, id) {
   const K = TTHVIK, L = ph.L;
-  if (ph.seat && ph.seat.id === id) {
-    const k = tthVikEase(clamp(ph.seat.t, 0, 1));
-    return { x: ph.seat.x0 + (K.benchX - ph.seat.x0) * k, y: ph.seat.y0 + (K.deckY - ph.seat.y0) * k - Math.sin(k * Math.PI) * 34, air: true };
-  }
   if (id === ph.rower) return { x: K.benchX, y: K.deckY, air: false };
   return { x: L.onMast ? K.mastX + 7 : L.x, y: K.deckY - (L.onMast ? L.h : 0), air: false };
 }
@@ -225,7 +220,7 @@ function tthVikTip(st, id, key, text, cpuText, again = 9, o = {}) {
 }
 function tthVikFb(ph, text, col) { ph.fb = { text, col, t: 0 }; }
 function tthVikSpray(x, y, n, col = 'rgba(235,250,255,0.9)', up = 260) {
-  for (let i = 0; i < n; i++) G.particles.push({ x: x + (Math.random() - 0.5) * 30, y, vx: (Math.random() - 0.5) * 220, vy: -up * (0.4 + Math.random() * 0.6), life: 0.4, max: 0.4, col, size: 3 + Math.random() * 3, grav: 900, kind: 'dot' });
+  FX.splash(x, y, clamp(n / 14, 0.5, 1.8), col); if (n > 10) FX.dust(x, y, -1, 6);
 }
 
 /* ---------- the drum beat and the rower ---------- */
@@ -239,7 +234,6 @@ function tthVikBeat(st, dt) {
 }
 function tthVikStroke(st, p) {
   const ph = st.ph, K = TTHVIK, id = p.id, S = tthStats(st);
-  if (ph.seat && ph.seat.id === id) return;
   const n = Math.round(ph.beatT / ph.P), off = ph.beatT - n * ph.P, a = Math.abs(off), lvl = ph.gold.drum[id];
   let q;
   if (n <= ph.claim) q = 'mash';
@@ -276,10 +270,10 @@ function tthVikStroke(st, p) {
   }
 }
 function tthVikRower(st, p, dt) {
-  const ph = st.ph, K = TTHVIK, seated = !(ph.seat && ph.seat.id === p.id);
+  const ph = st.ph, K = TTHVIK;
   const up = tthUp(p), dn = !!p.input.down, dir = up && !dn ? -1 : dn && !up ? 1 : 0;
   if (ph.steerLock) { if (!dir) ph.steerLock = false; }
-  else if (seated) {
+  else {
     let go = 0;
     if (dir) { if (dir !== ph.steerDir) { go = dir; ph.steerT = K.laneRepeat; } else if ((ph.steerT -= dt) <= 0) { go = dir; ph.steerT = K.laneRepeat; } }
     if (go && ph.state === 'finale') tthVikTip(st, p.id, 'norow', 'No steering now: row up the big waves!', 'I row up the waves!', 8);
@@ -289,7 +283,7 @@ function tthVikRower(st, p, dt) {
     }
   }
   ph.steerDir = dir;
-  if (p.pendingAct && seated && ph.state !== 'won') tthVikStroke(st, p);
+  if (p.pendingAct && ph.state !== 'won') tthVikStroke(st, p);
   p.pendingAct = false;
 }
 
@@ -352,7 +346,7 @@ function tthVikGrab(st, p) {
     F.grabs++; S.grabs++; if (w) w.got = true;
     F.tease = 1.0; F.tug = 0.5;
     const s = tthVikStone(st);
-    burst(s.x, s.y, '#bfeaff', 12); Sfx.play('tthVikYoink', p.id); rumble(p.id, 0.5, 0.5, 140);
+    burst(s.x, s.y, '#bfeaff', 12); FX.hit(s.x, s.y, { k: 1.3, col: '#bfeaff' }); FX.ring(s.x, s.y, 90, '#bfeaff', 6, 0.4); Sfx.play('tthVikYoink', p.id); rumble(p.id, 0.5, 0.5, 140);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.16);
     if (F.grabs >= KF.grabs) { tthVikWon(st, p); return; }
     tthPop(st, s.x, s.y - 26, 'Yoink! ' + F.grabs + '/' + KF.grabs, C.gold, 24);
@@ -382,12 +376,12 @@ function tthVikSail(st, dt) {
   const ph = st.ph, K = TTHVIK;
   if (ph.laneK < 1) { ph.laneK = Math.min(1, ph.laneK + dt / K.laneT); ph.lanePos = ph.laneFrom + (ph.lane - ph.laneFrom) * tthVikEase(ph.laneK); }
   if (ph.strokeA > 0 && (ph.strokeA += dt / K.strokeT) >= 1) ph.strokeA = 0;
-  if (ph.state === 'swap' || ph.state === 'won') ph.v = approach(ph.v, Math.max(ph.v, K.gustV), 260 * dt);
+  if (ph.state === 'gust' || ph.state === 'won') ph.v = approach(ph.v, Math.max(ph.v, K.gustV), 260 * dt);
   ph.v -= ph.v * (ph.v < 0 ? 3 : K.drag) * dt;
   if (ph.swamped) ph.v = approach(ph.v, 0, 500 * dt);
   ph.dist = Math.max(ph.floor, ph.dist + ph.v * dt);
   // the hull fills (never in a calm moment), is swamped at 100%, and floats again once bailed down
-  if (ph.state !== 'swap' && ph.state !== 'won' && !ph.swamped && !tthCalm(st)) {
+  if (ph.state !== 'gust' && ph.state !== 'won' && !ph.swamped && !tthCalm(st)) {
     ph.water += ((ph.fin && ph.fin.gold ? 0 : K.seep[ph.k]) + (ph.rain && ph.rain.state === 'on' ? K.rainFill : 0)) * dt;   // (golden waves: the hull stays dry)
     if (ph.water >= 1) tthVikSwamp(st);
   }
@@ -412,7 +406,7 @@ function tthVikStartJet(st) {
   c.pose = 'point'; tthSay(st, ph.jetN++ % 2 ? 'Surf\'s up! Ha ha!' : 'Jet wave! Wheee!', 1.6);
   Sfx.play('tthVikRev');
   tthWarn(st, ph.rower, 1.1);
-  tthVikTip(st, ph.rower, 'steer', 'Steer out of his lane: ' + tthVikUD(ph.rower, ' or '), 'I steer away!', 14, { force: true });
+  tthVikTip(st, ph.rower, 'steer', 'Steer out of his lane: ' + tthVikUD(ph.rower), 'I steer away!', 14, { force: true });
 }
 // true when no row or loop is close ahead (a jet wave would be unfair there)
 function tthVikOpenSea(ph) {
@@ -498,11 +492,11 @@ function tthVikCrash(st, h) {
   S.crashes++; ph.crashN++;
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
   if (gate) {
-    Sfx.play('boing'); tthVikSpray(bow, ph.sy - 10, 12);
+    Sfx.play('boing'); tthVikSpray(bow, ph.sy - 10, 12); FX.ring(bow + 10, ph.sy - 30, 70, '#9ff0b4', 6, 0.35);
     tthPop(st, clamp(bow + 60, 80, W - 80), ph.sy - 120, 'Oopsss! Sorry!', '#9ff0b4', 18);
   } else {
     Sfx.play('tthVikCrunch');
-    for (let i = 0; i < 12; i++) G.particles.push({ x: bow + Math.random() * 40, y: ph.sy - 10 - Math.random() * 50, vx: (Math.random() - 0.2) * 260, vy: -120 - Math.random() * 240, life: 0.8, max: 0.8, col: i % 3 ? '#eaf7ff' : '#bcdff2', size: 5 + Math.random() * 5, grav: 900, kind: 'dot' });
+    FX.shards(bow + 14, ph.sy - 34, 26, ['#eaf7ff', '#bcdff2', '#8fd0ee', '#ffffff'], 420); FX.hit(bow + 6, ph.sy - 30, { k: 1.5, col: '#d8f4ff' }); FX.splash(bow + 10, ph.sy, 1.5);
     if (S.crashes % 2 === 1) tthReact(st, 'happy', 'Crunch! Ha ha!', 1.3);
   }
   if (ph.crashN >= K.goldCrash && !ph.gold.lantern) {
@@ -543,7 +537,7 @@ function tthVikHazards(st, dt) {
       if (mine) tthVikCrash(st, h);
       else if (gate && sx + h.w < bow - 36) {
         h.thread = true; h.done = true; h.wig = 1; S.threads++;
-        tthPop(st, bow - 30, ph.sy - 150, 'Threaded!', C.gold, 20); Sfx.play('tthVikThread');
+        tthPop(st, bow - 30, ph.sy - 150, 'Threaded!', C.gold, 20); Sfx.play('tthVikThread'); FX.ring(bow - 60, ph.sy - 80, 110, '#ffe27a', 7, 0.45); FX.sparks(bow - 60, ph.sy - 90, 18, '#ffe27a', -1.57, 6, 260);
       }
     } else if (sx + h.w <= K.sternX + 90) h.done = true;
   }
@@ -571,7 +565,7 @@ function tthVikHazards(st, dt) {
   }
 }
 
-/* ---------- the buoys (jobs swap), the grab, the win ---------- */
+/* ---------- the buoys, the grab, the win ---------- */
 const tthVikNewLookout = x => ({ x, vx: 0, h: 0, onMast: false, face: 1, cd: 0, scoopT: 0, grabT: 0, gripT: 0, stillT: 0 });
 function tthVikLeg(st) { const ph = st.ph; tthStats(st).legs.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.legT0 = st.phT; }
 function tthVikJobTips(st) {
@@ -579,19 +573,17 @@ function tthVikJobTips(st) {
   tthVikTip(st, row, 'job', 'Row: press ' + tthKey(row, 'act') + ' on the drum beat. Steer: ' + tthVikUD(row), 'I row on the beat and steer!', 2, { force: true, life: 5 });
   tthVikTip(st, look, 'job', ph.k === 0 ? 'Bail at the bucket: ' + tthKey(look, 'act') : 'Bail: ' + tthKey(look, 'act') + ' at the bucket. Climb the mast: ' + tthKey(look, 'up'), ph.k === 0 ? 'I bail the water out!' : 'I bail and watch from the mast!', 2, { force: true, life: 5 });
 }
-function tthVikSwap(st) {
-  const ph = st.ph, K = TTHVIK, now = 1 - ph.rower, sp = tthVikSpot(ph, now);
+function tthVikBuoy(st) {
+  const ph = st.ph, K = TTHVIK;
   tthVikLeg(st);
-  ph.seat = { id: now, t: 0, x0: sp.x, y0: sp.y };      // the lookout hops to the bench...
-  ph.rower = now; ph.L = tthVikNewLookout(K.benchX + 24);   // ...and the rower stands up
-  ph.state = 'swap'; ph.stT = 0; ph.k++; ph.P = K.beat[ph.k]; ph.beatT = 0; ph.claim = 0; ph.combo = 0; ph.steerLock = true; ph.steerDir = 0;
+  ph.state = 'gust'; ph.stT = 0; ph.k++; ph.P = K.beat[ph.k]; ph.beatT = 0; ph.claim = 0; ph.combo = 0; ph.steerLock = true; ph.steerDir = 0;
   ph.evT = K.ev[ph.k].first; ph.evI = 0; ph.crashN = 0; ph.floor = ph.dist; ph.sailTo = 1; ph.swellTo = 1 + ph.k * 0.15;
   if (ph.rain && ph.rain.state !== 'out') { ph.rain.state = 'out'; ph.rain.t = 0; }
-  tthSwap(st); Sfx.play('tthVikHorn');
+  tthNext(st); Sfx.play('tthVikHorn');
   tthVikJobTips(st);
   tthNews(st, ph.k === 1 ? 'A gust fills the sail! Longships had both oars AND a sail.' : 'Vikings told tales of a giant sea serpent...', false, 4.4);
 }
-function tthVikSwapDone(st) {
+function tthVikGustDone(st) {
   const ph = st.ph;
   ph.state = 'sail'; ph.stT = 0; ph.sailTo = 0;
   tthSay(st, ph.k === 1 ? 'Icebergs ahead! Mind the bumps!' : 'Meet my wiggly friend! Hee hee!', 2.4);
@@ -674,9 +666,9 @@ function tthVikFlow(st, dt) {
   const ph = st.ph, K = TTHVIK;
   ph.stT += dt;
   if (ph.state === 'sail') {
-    if (ph.k < 2 && ph.dist >= ph.marks[ph.k]) tthVikSwap(st);
+    if (ph.k < 2 && ph.dist >= ph.marks[ph.k]) tthVikBuoy(st);
     else if (ph.k === 2 && ph.dist >= ph.marks[2]) tthVikFinale(st);
-  } else if (ph.state === 'swap') { if (ph.stT >= K.swapT) tthVikSwapDone(st); }
+  } else if (ph.state === 'gust') { if (ph.stT >= K.gustT) tthVikGustDone(st); }
   else if (ph.state === 'finale') tthVikFin(st, dt);
   else if (ph.state === 'won') {
     tthVikRoll(ph, dt);
@@ -721,7 +713,6 @@ function tthVikCoast(st, dt) {
   ph.dist = Math.max(ph.floor, ph.dist + ph.v * dt);
   if (ph.laneK < 1) { ph.laneK = Math.min(1, ph.laneK + dt / K.laneT); ph.lanePos = ph.laneFrom + (ph.lane - ph.laneFrom) * tthVikEase(ph.laneK); }
   if (ph.strokeA > 0 && (ph.strokeA += dt / K.strokeT) >= 1) ph.strokeA = 0;
-  if (ph.seat && (ph.seat.t += dt / K.seatT) >= 1) ph.seat = null;
   ph.drumT = Math.max(0, ph.drumT - dt); ph.slosh += dt * 2;
   tthVikRoll(ph, dt);
   if (go) { ph.rain = null; ph.jet = null; }
@@ -736,477 +727,7 @@ function tthVikCoast(st, dt) {
   for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
 }
 
-/* ---------- drawing: the sky, the sea, the fog (the camera never moves: screen = world) ---------- */
-const TTHVIK_COL = { wood: '#b0703c', woodDk: '#7a4a26', woodLt: '#d39a5e', sailA: '#f3e6c4', sailB: '#d8483e', rope: '#e8dcb0',
-  sea: ['#2a5673', '#2f6787', '#35799d'], far: '#234a64', fog: '206,219,230', ice: '#e9f7ff', iceDk: '#b3d9ee',
-  serp: '#57c58d', serpDk: '#2f8f62', serpLt: '#d2f5b0', shields: ['#d8483e', '#f2c14e', '#4a8fd8', '#f3e6c4'] };
-const TTHVIK_NX = 52, TTHVIK_DX = 20;   // the water lines: 52 points, 20 px apart, from x = -20
-const tthVikBuf = [new Float32Array(TTHVIK_NX), new Float32Array(TTHVIK_NX), new Float32Array(TTHVIK_NX)];   // scratch (drawing only)
-function tthVikDrawBack(st) {
-  const ph = st.ph, t = ph.t, d = ph.dist, CO = TTHVIK_COL, cl = tthVikEase(clamp(ph.clear, 0, 1)), hz = 268;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // the sky: a storm, and once the sunstone is back a clear golden evening
-  tthSky('#1c2742', '#516c88', 0, hz + 30);
-  if (cl > 0) {
-    ctx.save(); ctx.globalAlpha = cl;
-    tthSky('#58b3f0', '#ffe3a6', 0, hz + 30);
-    const sx = 690, sy = 156;
-    ctx.fillStyle = 'rgba(255,244,180,0.3)';
-    for (let k = 0; k < 9; k++) { const a = k * 0.698 + t * 0.15; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * 560, sy + Math.sin(a) * 560); ctx.lineTo(sx + Math.cos(a + 0.17) * 560, sy + Math.sin(a + 0.17) * 560); ctx.closePath(); ctx.fill(); }
-    ctx.fillStyle = '#fff3b0'; circle(sx, sy, 42); ctx.fill(); ctx.strokeStyle = '#ffcf5a'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.restore();
-  }
-  // lightning far off
-  if (ph.flash > 0 && cl < 0.5) {
-    ctx.fillStyle = 'rgba(235,240,255,' + (ph.flash * 0.3) + ')'; ctx.fillRect(0, 0, W, hz);
-    ctx.strokeStyle = 'rgba(255,250,200,' + Math.min(1, ph.flash * 1.4) + ')'; ctx.lineWidth = 4;
-    ctx.beginPath(); let bx = ph.boltX, by = 96; ctx.moveTo(bx, by);
-    for (let k = 0; k < 5; k++) { bx += ((ph.boltN * 13 + k * 29) % 41) - 20; by += 30; ctx.lineTo(bx, by); }
-    ctx.stroke();
-  }
-  // clouds: dark and heavy, then white and fluffy
-  const dark = cl < 0.5, ca = dark ? 1 - cl * 2 : (cl * 2 - 1) * 0.85;
-  ctx.fillStyle = dark ? 'rgba(40,50,78,' + ca * 0.92 + ')' : 'rgba(255,255,255,' + ca + ')';
-  for (let k = 0; k < 7; k++) {
-    const s = 1 + (k % 3) * 0.35, x = ((k * 173 - d * 0.04 - t * 9) % (W + 300) + W + 300) % (W + 300) - 150, y = 92 + (k * 37) % 70;
-    ctx.beginPath(); ctx.arc(x, y, 22 * s, 0, 7); ctx.arc(x + 28 * s, y - 10 * s, 27 * s, 0, 7); ctx.arc(x + 60 * s, y - 2 * s, 22 * s, 0, 7); ctx.arc(x + 86 * s, y + 4 * s, 16 * s, 0, 7); ctx.rect(x, y + 2 * s, 86 * s, 18 * s); ctx.fill();
-  }
-  // storm rain in the wind
-  if (cl < 0.9) {
-    ctx.strokeStyle = 'rgba(190,215,240,' + (0.22 * (1 - cl)) + ')'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let k = 0; k < 34; k++) { const x = ((k * 137 - t * 260) % (W + 60) + W + 60) % (W + 60) - 30, y = (k * 71 + t * 620 * (0.8 + (k % 4) * 0.1)) % (hz + 40); ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 18); }
-    ctx.stroke();
-  }
-  // Vinland: a green coast on the horizon (it slides into view when the fog lifts)
-  if (cl > 0.02) {
-    const x0 = W - 600 * cl - (d - (ph.shore || d) + 1500) * 0.05;
-    ctx.save(); ctx.globalAlpha = Math.min(1, cl * 1.5);
-    ctx.fillStyle = '#5f9d5a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(x0 - 40, hz + 8);
-    for (let x = 0; x <= 720; x += 40) ctx.lineTo(x0 + x, hz - 8 - Math.min(1, x / 160) * (44 + Math.sin(x * 0.013) * 20 + Math.sin(x * 0.041) * 8));
-    ctx.lineTo(x0 + 720, hz + 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e8d9a0'; ctx.beginPath(); ctx.ellipse(x0 + 250, hz + 4, 260, 9, 0, 0, Math.PI * 2); ctx.fill();
-    for (let k = 0; k < 8; k++) {   // pines
-      const px = x0 + 130 + k * 66 + (k % 2) * 17, py = hz - 36 - Math.sin((px - x0) * 0.013) * 20;
-      ctx.fillStyle = '#2f6b45'; ctx.beginPath(); ctx.moveTo(px, py - 34); ctx.lineTo(px + 13, py + 4); ctx.lineTo(px - 13, py + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-  // the far sea
-  ctx.fillStyle = CO.far; ctx.fillRect(0, hz, W, 92);   // (the lanes cover the rest)
-  ctx.strokeStyle = 'rgba(190,225,240,0.28)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let k = 0; k < 9; k++) { const x = ((k * 211 - d * 0.3) % (W + 80) + W + 80) % (W + 80) - 40, y = hz + 12 + (k * 23) % 44; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 13, y - 5, x + 26, y); }
-  ctx.stroke();
-  // the serpent says hello from the far water
-  for (const hd of ph.heads) { const sx = tthVikSx(ph, hd.x); if (sx > -90 && sx < W + 90) tthVikDrawHead(sx, hz + 46, t + hd.x); }
-  // far marker buoys
-  for (let k = 0; k < 2; k++) { const sx = tthVikSx(ph, ph.marks[k]); if (sx > -60 && sx < W + 60) tthVikDrawBuoy(sx - 46, TTHVIK.laneY[0] - 34 + Math.sin(t * 2 + k) * 3, 0.7, t); }
-  // the three lanes of the sea: far, middle, near
-  for (let l = 0; l < 3; l++) {
-    const b = tthVikBuf[l];
-    for (let i = 0; i < TTHVIK_NX; i++) b[i] = tthVikSurf(ph, l, i * TTHVIK_DX - 20);
-    ctx.beginPath(); ctx.moveTo(-20, H + 10);
-    for (let i = 0; i < TTHVIK_NX; i++) ctx.lineTo(i * TTHVIK_DX - 20, b[i]);
-    ctx.lineTo(W + 40, H + 10); ctx.closePath();
-    ctx.fillStyle = CO.sea[l]; ctx.fill();
-    ctx.beginPath(); for (let i = 0; i < TTHVIK_NX; i++) ctx.lineTo(i * TTHVIK_DX - 20, b[i]);
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.beginPath(); for (let i = 0; i < TTHVIK_NX; i++) ctx.lineTo(i * TTHVIK_DX - 20, b[i] + 4);
-    ctx.strokeStyle = 'rgba(225,245,255,0.5)'; ctx.lineWidth = 2.5; ctx.stroke();
-    // foam flecks rush by with the ship's speed
-    ctx.strokeStyle = 'rgba(230,248,255,0.45)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let k = 0; k < 7; k++) {
-      const x = ((k * 151 + l * 67 - d) % (W + 80) + W + 80) % (W + 80) - 40, y = b[clamp(Math.round((x + 20) / TTHVIK_DX), 0, TTHVIK_NX - 1)] + 16 + (k % 3) * 11;
-      ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 9, y - 5, x + 18, y);
-    }
-    ctx.stroke();
-    // the crest of a jet wave or a big wave
-    for (const h of ph.humps) {
-      if (h.kind === 'jet' ? h.lane !== l : false) continue;
-      const hx = h.kind === 'big' ? h.sx + (2 - l) * 34 : h.sx, y = tthVikSurf(ph, l, hx), w2 = h.plat / 2 + 26;
-      if (hx < -80 || hx > W + 80) continue;
-      ctx.fillStyle = 'rgba(240,252,255,0.92)'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(hx - w2, y + 3);
-      for (let q = 0; q <= 4; q++) { const fx = hx - w2 + q * w2 / 2; ctx.quadraticCurveTo(fx - w2 / 4, y - 15 - Math.sin(t * 9 + q) * 3, fx, y - 2); }
-      ctx.lineTo(hx + w2, y + 5); ctx.quadraticCurveTo(hx, y + 12, hx - w2, y + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
-    }
-  }
-  if (cl > 0) { ctx.fillStyle = 'rgba(110,215,245,' + cl * 0.3 + ')'; ctx.fillRect(0, hz, W, H - hz); }
-  tthVikDrawFog(ph);
-}
-// the fog bank: everything past ph.vis (the lookout's view pushes it back)
-function tthVikDrawFog(ph) {
-  const f = ph.fog, x0 = ph.vis - 70, c = TTHVIK_COL.fog;
-  if (f <= 0.01 || x0 > W) return;
-  const g = ctx.createLinearGradient(x0, 0, x0 + 230, 0);
-  g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(0.45, 'rgba(' + c + ',' + 0.55 * f + ')'); g.addColorStop(1, 'rgba(' + c + ',' + 0.94 * f + ')');
-  ctx.fillStyle = g; ctx.fillRect(x0, 262, W - x0 + 10, H - 262);
-  ctx.save();
-  for (let k = 0; k < 9; k++) { ctx.globalAlpha = (k + 1) / 10; ctx.fillRect(x0, 226 + k * 4, W - x0 + 10, 4); }
-  ctx.restore();
-}
-// the friendly sea serpent's head, peeking from the far water
-function tthVikDrawHead(x, y, t) {
-  const CO = TTHVIK_COL, bob = Math.sin(t * 2.2) * 4, hx = x + 16, hy = y - 62 + bob;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 23; ctx.beginPath(); ctx.moveTo(x - 8, y + 10); ctx.quadraticCurveTo(x - 16, y - 34, hx - 6, hy + 6); ctx.stroke();
-  ctx.strokeStyle = CO.serp; ctx.lineWidth = 18; ctx.stroke();
-  ctx.strokeStyle = CO.serpLt; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x - 2, y + 8); ctx.quadraticCurveTo(x - 9, y - 30, hx - 2, hy + 10); ctx.stroke();
-  ctx.fillStyle = CO.serp; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(hx + 6, hy, 24, 16, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ff8a5c'; ctx.beginPath(); ctx.moveTo(hx - 12, hy - 13); ctx.lineTo(hx - 6, hy - 26); ctx.lineTo(hx, hy - 15); ctx.lineTo(hx + 6, hy - 25); ctx.lineTo(hx + 10, hy - 14); ctx.closePath(); ctx.fill(); ctx.stroke();   // a little crest
-  for (const ex of [hx + 4, hx + 18]) { ctx.fillStyle = '#ffffff'; circle(ex, hy - 5, 5.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; circle(ex + 1.5, hy - 4, 2.4); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hx + 4, hy + 6); ctx.quadraticCurveTo(hx + 16, hy + 12, hx + 27, hy + 3); ctx.stroke();
-  ctx.fillStyle = 'rgba(235,250,255,0.8)'; ctx.beginPath(); ctx.ellipse(x - 6, y + 12, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
-}
-// a marker buoy (the jobs swap there)
-function tthVikDrawBuoy(x, y, s, t) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(Math.sin(t * 2.3 + x) * 0.1);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.fillStyle = '#e8473f'; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-9, -44); ctx.lineTo(9, -44); ctx.lineTo(20, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-15, -20); ctx.lineTo(-11.5, -34); ctx.lineTo(11.5, -34); ctx.lineTo(15, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(0, -74); ctx.stroke();
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(0, -74); ctx.lineTo(24, -66 + Math.sin(t * 6) * 2); ctx.lineTo(0, -58); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(235,250,255,0.85)'; ctx.beginPath(); ctx.ellipse(0, 1, 26, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-/* ---------- drawing: icebergs, the serpent's loops ---------- */
-function tthVikDrawBerg(ph, h, sx) {
-  const CO = TTHVIK_COL, w = h.w, hh = h.hh, s = h.seed, base = tthVikSurf(ph, h.lane, sx + w / 2) + 4;
-  let a = 1, dy = 0;
-  if (h.broken) { const u = h.breakT / 0.55; if (u >= 1) return; a = 1 - u; dy = u * 34; }
-  const p1 = 0.28 + (s % 7) * 0.03, p2 = 0.64 + (s % 5) * 0.03, k1 = 0.66 + (s % 3) * 0.1;
-  ctx.save(); ctx.translate(sx, base + dy); ctx.globalAlpha *= a;
-  ctx.fillStyle = 'rgba(190,230,245,0.35)'; ctx.beginPath(); ctx.ellipse(w / 2, 9, w * 0.62, 10, 0, 0, Math.PI * 2); ctx.fill();   // the part under water
-  ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(w * 0.1, -hh * 0.45); ctx.lineTo(w * p1, -hh * k1); ctx.lineTo(w * 0.48, -hh); ctx.lineTo(w * p2, -hh * 0.64); ctx.lineTo(w * 0.87, -hh * 0.4); ctx.lineTo(w + 5, 0); ctx.closePath();
-  ctx.fillStyle = CO.ice; ctx.fill();
-  ctx.fillStyle = CO.iceDk; ctx.beginPath(); ctx.moveTo(w * 0.48, -hh); ctx.lineTo(w * p2, -hh * 0.64); ctx.lineTo(w * 0.87, -hh * 0.4); ctx.lineTo(w + 5, 0); ctx.lineTo(w * 0.56, 0); ctx.closePath(); ctx.fill();
-  // (art pass) a faceted berg: lit and shadowed faces, blue fracture lines, old snow on the ledges, a turquoise waterline, bubbles and glints
-  ctx.save(); ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(w * 0.1, -hh * 0.45); ctx.lineTo(w * p1, -hh * k1); ctx.lineTo(w * 0.48, -hh); ctx.lineTo(w * p2, -hh * 0.64); ctx.lineTo(w * 0.87, -hh * 0.4); ctx.lineTo(w + 5, 0); ctx.closePath(); ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(w * 0.1, -hh * 0.45); ctx.lineTo(w * p1, -hh * k1); ctx.lineTo(w * 0.36, -hh * 0.3); ctx.lineTo(w * 0.14, -hh * 0.2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(110,170,210,0.3)'; ctx.beginPath(); ctx.moveTo(w * p1, -hh * k1); ctx.lineTo(w * 0.48, -hh); ctx.lineTo(w * 0.46, -hh * 0.42); ctx.lineTo(w * 0.36, -hh * 0.3); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(40,100,150,0.22)'; ctx.beginPath(); ctx.moveTo(w * p2, -hh * 0.64); ctx.lineTo(w * 0.87, -hh * 0.4); ctx.lineTo(w * 0.74, -hh * 0.18); ctx.lineTo(w * 0.6, -hh * 0.3); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(40,150,170,0.3)'; ctx.fillRect(-6, -hh * 0.14, w + 12, hh * 0.14);
-  ctx.fillStyle = 'rgba(200,250,255,0.45)'; ctx.fillRect(-6, -hh * 0.14, w + 12, 2);
-  ctx.strokeStyle = 'rgba(60,120,170,0.6)'; ctx.lineWidth = 1.3; ctx.beginPath();
-  ctx.moveTo(w * 0.36, -hh * 0.3); ctx.lineTo(w * 0.46, -hh * 0.42); ctx.lineTo(w * 0.48, -hh * 0.75);
-  ctx.moveTo(w * 0.46, -hh * 0.42); ctx.lineTo(w * 0.6, -hh * 0.3); ctx.lineTo(w * 0.74, -hh * 0.18);
-  ctx.moveTo(w * 0.22, -hh * 0.12); ctx.lineTo(w * 0.28, -hh * 0.26); ctx.lineTo(w * 0.25, -hh * 0.36);
-  ctx.moveTo(w * 0.68, -hh * 0.5); ctx.lineTo(w * 0.72, -hh * 0.36);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath();
-  ctx.moveTo(w * 0.1 - 1, -hh * 0.45); ctx.lineTo(w * p1, -hh * k1 - 1); ctx.lineTo(w * 0.48, -hh - 1); ctx.lineTo(w * p2, -hh * 0.64 - 1); ctx.lineTo(w * 0.87, -hh * 0.4 - 1);
-  ctx.lineTo(w * 0.85, -hh * 0.34); ctx.lineTo(w * 0.78, -hh * 0.38); ctx.lineTo(w * p2, -hh * 0.56); ctx.lineTo(w * 0.55, -hh * 0.78); ctx.lineTo(w * 0.5, -hh * 0.86); ctx.lineTo(w * 0.47, -hh * 0.8);
-  ctx.lineTo(w * 0.4, -hh * 0.86); ctx.lineTo(w * p1, -hh * k1 + 5); ctx.lineTo(w * 0.2, -hh * 0.5); ctx.lineTo(w * 0.12, -hh * 0.38); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.75)'; for (const [bx, by, br] of [[0.3, 0.22, 2], [0.55, 0.12, 1.6], [0.7, 0.28, 1.3], [0.42, 0.55, 1.4]]) { circle(w * bx, -hh * by, br); ctx.fill(); }
-  ctx.restore();
-  ctx.fillStyle = '#ffffff'; for (const [gx, gy2] of [[0.3, 0.6], [0.52, 0.9]]) { const x2 = w * gx, y2 = -hh * gy2, g = 2.5 + Math.sin(ph.t * 3 + s + gx * 9) * 1.2; ctx.beginPath(); ctx.moveTo(x2 - g, y2); ctx.lineTo(x2, y2 - 0.6); ctx.lineTo(x2 + g, y2); ctx.lineTo(x2, y2 + 0.6); ctx.closePath(); ctx.moveTo(x2, y2 - g); ctx.lineTo(x2 + 0.6, y2); ctx.lineTo(x2, y2 + g); ctx.lineTo(x2 - 0.6, y2); ctx.closePath(); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(w * 0.1, -hh * 0.45); ctx.lineTo(w * p1, -hh * k1); ctx.lineTo(w * 0.48, -hh); ctx.lineTo(w * p2, -hh * 0.64); ctx.lineTo(w * 0.87, -hh * 0.4); ctx.lineTo(w + 5, 0); ctx.stroke();
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w * 0.2, -hh * 0.4); ctx.lineTo(w * 0.34, -hh * 0.62); ctx.stroke();
-  ctx.fillStyle = 'rgba(240,252,255,0.9)'; ctx.beginPath(); ctx.ellipse(w / 2, 1, w * 0.6, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-function tthVikSerpStroke(wd) {
-  const CO = TTHVIK_COL;
-  ctx.strokeStyle = C.ink; ctx.lineWidth = wd + 5; ctx.stroke();
-  ctx.strokeStyle = CO.serp; ctx.lineWidth = wd; ctx.stroke();
-}
-// a low coil of the serpent in lane l ("Boing!")
-function tthVikDrawCoil(ph, h, sx, l) {
-  const CO = TTHVIK_COL, cx = sx + h.w / 2, base = tthVikSurf(ph, l, cx) + 5;
-  const duck = h.broken ? Math.min(1, h.breakT * 3.2) : 0, hg = (58 + Math.sin(ph.t * 3 + h.seed + l) * 3) * (1 - duck), r = 27;
-  if (hg > 5) {
-    ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(cx - r, base); ctx.bezierCurveTo(cx - r, base - hg * 1.3, cx + r, base - hg * 1.3, cx + r, base);
-    tthVikSerpStroke(17);
-    ctx.strokeStyle = CO.serpLt; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - r + 5, base); ctx.bezierCurveTo(cx - r + 5, base - hg * 1.3 + 8, cx + r - 5, base - hg * 1.3 + 8, cx + r - 5, base); ctx.stroke();
-    ctx.fillStyle = CO.serpDk; for (const q of [-0.6, 0, 0.6]) { circle(cx + q * r * 0.9, base - hg * (0.98 - Math.abs(q) * 0.35) - 1, 3); ctx.fill(); }
-    ctx.lineCap = 'round';
-  }
-  ctx.fillStyle = 'rgba(235,250,255,0.85)'; ctx.beginPath(); ctx.ellipse(cx - r, base + 1, 13, 4, 0, 0, Math.PI * 2); ctx.ellipse(cx + r, base + 1, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
-}
-// the tall hoop in the open lane: half 0 is the far side (behind the ship), half 1 the near side (in front of it)
-function tthVikDrawHoop(ph, h, sx, half) {
-  const CO = TTHVIK_COL, cx = sx + h.w / 2, base = tthVikSurf(ph, h.lane, cx), wig = h.wig > 0 ? Math.sin(h.wig * 18) * 9 * h.wig : 0;
-  const ay = base - 182 + wig, fx = cx - 20, fy = base - 12, nx = cx + 22, ny = base + 13;
-  ctx.lineCap = 'butt';
-  ctx.beginPath();
-  if (half === 0) { ctx.moveTo(fx, fy); ctx.bezierCurveTo(fx - 12, base - 120, cx - 26, ay, cx + 1, ay); }
-  else { ctx.moveTo(cx, ay); ctx.bezierCurveTo(cx + 28, ay, nx + 12, base - 110, nx, ny); }
-  tthVikSerpStroke(half ? 17 : 14);
-  ctx.lineCap = 'round';
-  ctx.fillStyle = CO.serpDk;
-  if (half === 0) { for (const q of [0.3, 0.55, 0.8]) { circle(fx - 9 * Math.sin(q * 3) + (cx - fx) * q * q, fy + (ay - fy) * (1 - (1 - q) * (1 - q)), 2.6); ctx.fill(); } }
-  else {
-    for (const q of [0.25, 0.5, 0.75]) { circle(cx + (nx - cx) * (1 - (1 - q) * (1 - q)) + 6 * Math.sin(q * 3), ay + (ny - ay) * q * q, 3); ctx.fill(); }
-    // a gold star marks the way through
-    const sy = base - 96 + Math.sin(ph.t * 4 + h.seed) * 5, k = h.thread ? 1 + h.wig : 0.85 + 0.15 * Math.sin(ph.t * 6);
-    if (!h.broken) { ctx.save(); ctx.translate(cx + 1, sy); ctx.scale(k, k); ctx.fillStyle = C.gold; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); for (let q = 0; q < 10; q++) { const a = q * Math.PI / 5 - Math.PI / 2, r = q % 2 ? 5 : 11; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  }
-  ctx.fillStyle = 'rgba(235,250,255,0.85)'; ctx.beginPath();
-  if (half === 0) ctx.ellipse(fx, fy + 2, 11, 3.5, 0, 0, Math.PI * 2); else ctx.ellipse(nx, ny + 1, 14, 4.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-// everything of lane l that the fog has given up; pass 0 before the ship, pass 1 after it (the near half of a hoop)
-function tthVikDrawHaz(ph, l, pass) {
-  for (let i = ph.hi; i < ph.haz.length; i++) {
-    const h = ph.haz[i], sx = tthVikSx(ph, h.x);
-    if (sx > W + 60) break;
-    if (!h.seen || h.kind === 'jetmark' || sx < -120) continue;
-    const inFog = sx > ph.vis + 30 && ph.fog > 0.5;
-    if (inFog) { ctx.save(); ctx.globalAlpha = 0.86; }
-    if (h.kind === 'berg') { if (pass === 0 && h.lane === l) tthVikDrawBerg(ph, h, sx); }
-    else if (h.lane === l) tthVikDrawHoop(ph, h, sx, pass);
-    else if (pass === 0) tthVikDrawCoil(ph, h, sx, l);
-    if (inFog) ctx.restore();
-    // "spotted from the mast": a gold ring pops over it
-    if (pass === 1 && h.spot > 0 && (h.kind === 'berg' ? h.lane === l : l === 1)) {
-      const y = tthVikLaneY(h.kind === 'berg' ? h.lane : 1) - (h.kind === 'berg' ? h.hh + 22 : 120), a = clamp(h.spot, 0, 1);
-      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; circle(sx + h.w / 2, y, 10 + (1 - a) * 16); ctx.stroke(); ctx.restore();
-    }
-  }
-}
-
-/* ---------- drawing: the longship, Pip and Bo, the raven ---------- */
-function tthVikDrawOar(px, py, u, near) {
-  const CO = TTHVIK_COL;
-  let bx = px - 4, by = py + 22;
-  if (u > 0) { if (u < 0.6) { const q = u / 0.6; bx = px + 30 - 62 * q; by = py + 30 + Math.sin(q * Math.PI) * 5; } else { const q = (u - 0.6) / 0.4; bx = px - 32 + 28 * q; by = py + 30 - Math.sin(q * Math.PI) * 16 - 8 * q; } }
-  const hx = px + (px - bx) * 0.42, hy = py + (py - by) * 0.42;
-  ctx.strokeStyle = C.ink; ctx.lineWidth = near ? 6 : 5; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(bx, by); ctx.stroke();
-  ctx.strokeStyle = near ? CO.woodLt : CO.woodDk; ctx.lineWidth = near ? 3 : 2.5; ctx.stroke();
-  ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(by - hy, bx - hx));
-  ctx.fillStyle = near ? CO.woodLt : CO.woodDk; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(6, 0, 11, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.restore();
-}
-function tthVikDrawBucket(x, y, rot, full) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.arc(0, -13, 8, Math.PI, 0); ctx.stroke();
-  ctx.fillStyle = '#c98b5a'; ctx.beginPath(); ctx.moveTo(-9, -13); ctx.lineTo(9, -13); ctx.lineTo(7, 0); ctx.lineTo(-7, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#8a8f9c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-8.4, -8); ctx.lineTo(8.4, -8); ctx.stroke();
-  if (full) { ctx.fillStyle = '#7fd0f7'; ctx.beginPath(); ctx.ellipse(0, -13, 8, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-function tthVikDrawRaven(x, y, t, caw) {
-  ctx.save(); ctx.translate(x, y);
-  if (caw) ctx.translate(0, -6 - Math.abs(Math.sin(t * 9)) * 6);
-  ctx.fillStyle = '#23233a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  if (caw) { const f = Math.sin(t * 18) * 0.7; for (const d of [-1, 1]) { ctx.save(); ctx.rotate(d * (0.5 + f)); ctx.beginPath(); ctx.ellipse(-9 * d, -6, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore(); } }
-  ctx.beginPath(); ctx.ellipse(0, -7, 8, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-15, -1); ctx.lineTo(-6, -9); ctx.closePath(); ctx.fill();   // tail
-  circle(5, -14, 5.5); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#f2b01e'; ctx.beginPath();
-  if (caw) { ctx.moveTo(9, -16); ctx.lineTo(18, -19); ctx.lineTo(10, -14); ctx.lineTo(17, -10); ctx.lineTo(9, -12); } else { ctx.moveTo(9, -16); ctx.lineTo(18, -13); ctx.lineTo(9, -11); }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; circle(6.5, -15, 1.8); ctx.fill();
-  ctx.restore();
-}
-function tthVikDrawShip(st) {
-  const ph = st.ph, K = TTHVIK, CO = TTHVIK_COL, t = ph.t, L = ph.L, row = ph.rower, look = 1 - row;
-  const mx = K.mastX, dy = K.deckY, top = dy - K.mastH, yard = top + 16, sw = 54, u = ph.strokeA;
-  ctx.save();
-  ctx.translate(K.sternX + K.len / 2, ph.sy + (reduceMotion ? 0 : ph.kick * Math.sin(t * 46) * 3)); ctx.rotate(ph.rot); ctx.translate(-K.len / 2, 0);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  // the far oar, the rigging, the mast
-  tthVikDrawOar(70, -9, u, false);
-  ctx.strokeStyle = CO.rope; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(mx, top + 6); ctx.lineTo(250, -50); ctx.moveTo(mx, top + 6); ctx.lineTo(-10, -56); ctx.stroke();
-  ctx.fillStyle = CO.woodDk; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(mx - 3.5, top - 4, 7, K.mastH + 14, 3); ctx.fill(); ctx.stroke();
-  // the sail: rolled up on the yard, or full of wind (a gust carries the ship at the buoys)
-  const sh = 9 + ph.sail * 66, belly = ph.sail * (11 + Math.sin(t * 5) * 2.5);
-  ctx.beginPath(); ctx.moveTo(mx - sw, yard); ctx.lineTo(mx + sw, yard); ctx.quadraticCurveTo(mx + sw + belly, yard + sh / 2, mx + sw - 2, yard + sh);
-  ctx.quadraticCurveTo(mx + belly, yard + sh + 5 * ph.sail, mx - sw + 2, yard + sh); ctx.quadraticCurveTo(mx - sw + belly, yard + sh / 2, mx - sw, yard); ctx.closePath();
-  ctx.fillStyle = CO.sailA; ctx.fill();
-  ctx.save(); ctx.clip(); ctx.fillStyle = CO.sailB; for (let k = 0; k < 4; k++) ctx.fillRect(mx - sw + 7 + k * 28 + belly * 0.5, yard, 14, sh + 8); ctx.restore();
-  ctx.stroke();
-  ctx.fillStyle = CO.wood; rr(mx - sw - 7, yard - 4, sw * 2 + 14, 7, 3); ctx.fill(); ctx.stroke();
-  if (!L.onMast && Math.abs(L.x - mx) < K.mastGrab && ph.k > 0 && ph.state !== 'won' && ph.state !== 'swap' && !(tthVikSolo(look))) {
-    const ay = dy - 46 - Math.abs(Math.sin(t * 6)) * 7;
-    ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(mx, ay - 12); ctx.lineTo(mx + 10, ay); ctx.lineTo(mx + 4, ay); ctx.lineTo(mx + 4, ay + 9); ctx.lineTo(mx - 4, ay + 9); ctx.lineTo(mx - 4, ay); ctx.lineTo(mx - 10, ay); ctx.closePath(); ctx.fill(); ctx.stroke();
-  }
-  // the pennant
-  ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(mx, top - 4); ctx.lineTo(mx - 22, top - 10 + Math.sin(t * 7) * 2); ctx.lineTo(mx, top - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
-  tthVikDrawRaven(mx - sw - 2, yard - 4, t, ph.caw && ph.fog > 0.5);
-  // the far rail and the walkway
-  ctx.fillStyle = CO.woodDk; ctx.beginPath(); ctx.moveTo(20, -10); ctx.quadraticCurveTo(125, -5, 232, -10); ctx.lineTo(238, -30); ctx.quadraticCurveTo(125, -23, 14, -30); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = CO.woodLt; rr(24, dy, 206, 4, 2); ctx.fill();
-  ctx.fillStyle = CO.wood; rr(K.benchX - 14, dy - 5, 28, 6, 2); ctx.fill(); ctx.stroke();
-  // the drum (it thumps on the beat)
-  { const k = 1 + ph.drumT * 1.3, x = 98; ctx.save(); ctx.translate(x, dy); ctx.scale(k, k);
-    ctx.fillStyle = '#c0413a'; ctx.beginPath(); ctx.moveTo(-9, -13); ctx.lineTo(9, -13); ctx.lineTo(8, 0); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f6e7c0'; ctx.beginPath(); ctx.ellipse(0, -13, 9, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-8, -9); ctx.lineTo(-3, -3); ctx.lineTo(2, -9); ctx.lineTo(7, -3); ctx.stroke();
-    ctx.restore(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; }
-  // the bucket: on deck by the bow, or in the lookout's hands
-  const bail = L.scoopT > 0 && !L.onMast, far = Math.abs(L.x - K.bucketX) > K.bucketR || L.onMast;
-  if (!bail) {
-    if (ph.water > 0.55 && far && ph.state !== 'swap' && ph.state !== 'won') { ctx.save(); ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 9); ctx.strokeStyle = C.gold; ctx.lineWidth = 3; circle(K.bucketX, dy - 8, 17); ctx.stroke(); ctx.restore(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; }
-    tthVikDrawBucket(K.bucketX, dy, 0, false);
-  }
-  // Pip and Bo
-  const rs = tthVikSpot(ph, row), ls = tthVikSpot(ph, look);
-  tthDrawHero(row, rs.x, rs.y, rs.air ? { face: -1, sy: 1.1, sx: 0.92 } : { face: 1, sy: 0.92, sx: 1.05, rot: u > 0 ? -Math.sin(u * Math.PI) * 0.24 : 0 });
-  if (L.onMast) {
-    const moving = L.h > 2 && L.h < tthVikMastTop() - 1, gr = L.grabT > 0 ? Math.sin(Math.min(1, (0.4 - L.grabT) / 0.3) * Math.PI) : 0;
-    tthDrawHero(look, ls.x + (moving ? Math.sin(L.h * 0.22) * 1.5 : 0), ls.y - gr * 7, { face: 1, sy: 1 + gr * 0.22, sx: 1 - gr * 0.1 });
-    if (gr > 0) { ctx.strokeStyle = PDARK[look]; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ls.x + 6, ls.y - 18); ctx.lineTo(ls.x + 9 + gr * 9, ls.y - 26 - gr * 16); ctx.stroke(); ctx.fillStyle = PCOL[look]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(ls.x + 9 + gr * 9, ls.y - 26 - gr * 16, 4.5); ctx.fill(); ctx.stroke(); ctx.lineWidth = 2.5; }
-  } else {
-    const step = Math.abs(L.vx) > 20 ? Math.abs(Math.sin(t * 16)) * 2.5 : 0;
-    tthDrawHero(look, ls.x, ls.y - step - (ls.air ? 0 : bail ? Math.sin(L.scoopT / 0.3 * Math.PI) * 4 : 0), { face: bail ? 1 : L.face, sy: ls.air ? 1.1 : 1 });
-    if (bail) tthVikDrawBucket(L.x + 15, dy - 20 - Math.sin(L.scoopT / 0.3 * Math.PI) * 10, 0.4 + (0.3 - L.scoopT) * 4, L.scoopT > 0.15);
-  }
-  if (ph.state === 'won' && !st.cut) {
-    const k = Math.min(1, ph.stT / 0.25), wy = ls.y - 44 - Math.sin(t * 6) * 2;
-    ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = '#fff6c0'; circle(ls.x, wy, 24 + Math.sin(t * 9) * 3); ctx.fill(); ctx.restore();
-    tthDrawLoot('sunstone', ls.x, wy, 0.5 + 0.6 * k, t);
-  }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  // the crow's nest (in front of whoever stands in it)
-  ctx.fillStyle = CO.wood; rr(mx - 9, top + 1, 30, 9, 3); ctx.fill(); ctx.stroke();
-  // the water in the hull
-  if (ph.water > 0.02) {
-    const wl = -10 - ph.water * 24, amp = 1.2 + ph.water * 2.6;
-    ctx.fillStyle = ph.swamped ? 'rgba(86,170,240,0.9)' : 'rgba(100,198,248,0.82)'; ctx.beginPath(); ctx.moveTo(22, -8);
-    for (let x = 22; x <= 230; x += 16) ctx.lineTo(x, wl + Math.sin(ph.slosh * 3 + x * 0.09) * amp);
-    ctx.lineTo(230, -8); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(240,252,255,0.9)'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let x = 22; x <= 230; x += 16) ctx.lineTo(x, wl + Math.sin(ph.slosh * 3 + x * 0.09) * amp);
-    ctx.stroke(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  }
-  // the hull: stern curl, rail, dragon prow, keel
-  ctx.fillStyle = CO.wood; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(-11, -82); ctx.quadraticCurveTo(-4, -38, 22, -11); ctx.quadraticCurveTo(125, -5, 230, -11); ctx.quadraticCurveTo(250, -34, 254, -72);
-  ctx.lineTo(266, -72); ctx.quadraticCurveTo(268, -20, 238, 7); ctx.quadraticCurveTo(125, 17, 12, 7); ctx.quadraticCurveTo(-18, -30, -22, -82); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = CO.woodDk; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(4, -6); ctx.quadraticCurveTo(125, 4, 248, -8); ctx.moveTo(8, 1); ctx.quadraticCurveTo(125, 11, 242, 0); ctx.stroke();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.fillStyle = CO.wood; circle(-16, -88, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = CO.woodDk; circle(-15, -88, 3.5); ctx.fill();   // the stern curl
-  // the dragon head
-  ctx.fillStyle = CO.wood; ctx.beginPath(); ctx.moveTo(252, -70); ctx.quadraticCurveTo(250, -96, 266, -98); ctx.lineTo(288, -92); ctx.quadraticCurveTo(294, -86, 286, -82); ctx.lineTo(272, -80); ctx.lineTo(268, -70); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; circle(269, -90, 4); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; circle(270, -90, 1.8); ctx.fill();
-  ctx.fillStyle = CO.sailB; ctx.beginPath(); ctx.moveTo(284, -83); ctx.quadraticCurveTo(296, -80, 293, -74); ctx.quadraticCurveTo(289, -79, 280, -80); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = CO.woodDk; ctx.beginPath(); ctx.moveTo(256, -94); ctx.lineTo(250, -108); ctx.lineTo(263, -98); ctx.closePath(); ctx.fill(); ctx.stroke();
-  // shields along the rail
-  let n = 0;
-  for (const x of [42, 100, 128, 156, 184, 212]) {
-    const y = -1 - Math.sin((x - 16) / 218 * Math.PI) * 4.5 + 4;
-    ctx.fillStyle = CO.shields[n++ % 4]; circle(x, y - 3, 9.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#8a8f9c'; circle(x, y - 3, 3); ctx.fill();
-  }
-  // the near oar
-  tthVikDrawOar(70, -6, u, true);
-  // the sea laps over the keel; the bow wave and the wake
-  const v = clamp(ph.v / 260, 0, 1);
-  ctx.fillStyle = TTHVIK_COL.sea[clamp(Math.round(ph.lanePos), 0, 2)]; ctx.beginPath(); ctx.moveTo(-34, 4);
-  for (let x = -34; x <= 286; x += 20) ctx.lineTo(x, 4 + Math.sin(x * 0.07 + t * 6) * 1.6);
-  ctx.lineTo(286, 20); ctx.lineTo(-34, 20); ctx.closePath(); ctx.fill();
-  if (ph.clear > 0) { ctx.fillStyle = 'rgba(110,215,245,' + tthVikEase(clamp(ph.clear, 0, 1)) * 0.3 + ')'; ctx.fill(); }
-  ctx.strokeStyle = 'rgba(240,252,255,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath();
-  for (let x = -34; x <= 286; x += 20) ctx.lineTo(x, 4 + Math.sin(x * 0.07 + t * 6) * 1.6);
-  ctx.stroke();
-  if (v > 0.1) {
-    ctx.fillStyle = 'rgba(240,252,255,' + (0.5 + 0.4 * v) + ')';
-    ctx.beginPath(); ctx.moveTo(240, 6); ctx.quadraticCurveTo(262, -8 - v * 14, 276 + v * 10, 2 - v * 6); ctx.quadraticCurveTo(268, 4, 262, 8); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(-22 - v * 14, 7, 18 + v * 16, 4, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-}
-// the Thief's rain cloud
-function tthVikDrawRain(ph) {
-  const r = ph.rain, t = ph.t;
-  if (!r) return;
-  const a = r.state === 'out' ? clamp(1 - r.t / TTHVIK.rain.out, 0, 1) : r.state === 'in' ? clamp(r.t / 0.3, 0, 1) : 1;
-  ctx.save(); ctx.globalAlpha = a;
-  if (r.state === 'on') {
-    const y1 = ph.sy - 14;
-    ctx.strokeStyle = 'rgba(150,215,255,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
-    for (let k = 0; k < 14; k++) { const x = r.x - 62 + k * 9.5 + Math.sin(k * 7) * 4, u = (t * 2.6 + k * 0.37) % 1, y = r.y + 20 + u * (y1 - r.y - 20); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 15); }
-    ctx.stroke();
-  }
-  ctx.translate(r.x, r.y + Math.sin(t * 5) * 2);
-  ctx.fillStyle = '#4d5b7c'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(-44, 6, 20, 0, 7); ctx.arc(-18, -10, 26, 0, 7); ctx.arc(18, -12, 28, 0, 7); ctx.arc(46, 5, 21, 0, 7); ctx.rect(-44, 4, 90, 22); ctx.fill();
-  ctx.beginPath(); ctx.arc(-44, 6, 20, Math.PI * 0.5, Math.PI * 1.35); ctx.arc(-18, -10, 26, Math.PI * 1.1, Math.PI * 1.72); ctx.arc(18, -12, 28, Math.PI * 1.32, Math.PI * 1.92); ctx.arc(46, 5, 21, Math.PI * 1.6, Math.PI * 0.5); ctx.closePath(); ctx.stroke();
-  for (const ex of [-12, 12]) { ctx.fillStyle = '#ffffff'; circle(ex, 0, 6); ctx.fill(); ctx.fillStyle = C.ink; circle(ex, 2, 2.6); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-20, -9); ctx.lineTo(-6, -5); ctx.moveTo(20, -9); ctx.lineTo(6, -5); ctx.stroke();
-  ctx.fillStyle = '#2a2f4f'; ctx.beginPath(); ctx.ellipse(0, 13, 5, r.state === 'on' ? 5 : 2.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-function tthVikDraw(st) {
-  const ph = st.ph, shipL = clamp(Math.round(ph.lanePos), 0, 2);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (let l = 0; l < 3; l++) {
-    tthVikDrawHaz(ph, l, 0);
-    if (l === shipL) tthVikDrawShip(st);
-    tthVikDrawHaz(ph, l, 1);
-  }
-  // near marker buoys
-  for (let k = 0; k < 2; k++) { const sx = tthVikSx(ph, ph.marks[k]); if (sx > -60 && sx < W + 60) tthVikDrawBuoy(sx + 30, H - 22 + Math.sin(ph.t * 2 + k + 2) * 3, 1.05, ph.t); }
-  tthVikDrawRain(ph);
-}
-function tthVikDrawTop(st) {
-  const ph = st.ph, K = TTHVIK, t = ph.t, j = ph.jet, F = ph.fin;
-  // fog wisps drift over everything in the fog
-  if (ph.fog > 0.05) {
-    ctx.fillStyle = 'rgba(' + TTHVIK_COL.fog + ',' + 0.16 * ph.fog + ')';
-    for (let k = 0; k < 5; k++) {
-      const x = Math.max(ph.vis - 40, 0) + ((k * 197 + t * (14 + k * 3)) % 520), y = 300 + (k * 53) % 190;
-      if (x < W + 100) { ctx.beginPath(); ctx.ellipse(x, y, 90 + (k % 3) * 30, 15 + (k % 2) * 6, 0, 0, Math.PI * 2); ctx.fill(); }
-    }
-  }
-  // a jet wave is coming down this lane: "!" and arrows
-  if (j && j.state === 'aim') {
-    const y = tthVikLaneY(j.lane), on = Math.sin(t * 16) > -0.2, x1 = W - 150;
-    ctx.save(); ctx.globalAlpha = on ? 0.95 : 0.45;
-    ctx.fillStyle = 'rgba(255,95,109,0.2)'; rr(tthVikBow() + 16, y - 30, x1 - tthVikBow() - 20, 40, 16); ctx.fill();
-    ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (let x = x1 - 40 - (t * 220) % 70; x > tthVikBow() + 40; x -= 70) { ctx.beginPath(); ctx.moveTo(x + 12, y - 22); ctx.lineTo(x, y - 10); ctx.lineTo(x + 12, y + 2); ctx.stroke(); }
-    ctx.restore();
-    bigText('!', x1, y - 16 - Math.abs(Math.sin(t * 12)) * 5, tthBig() ? 44 : 36, '#ff5f6d', 1);
-  }
-  // the sunstone: a ring shows when the lookout can reach it
-  if (F && ph.state === 'finale') {
-    const s = tthVikStone(st);
-    if (F.reach) { ctx.strokeStyle = C.gold; ctx.lineWidth = 4; circle(s.x, s.y, 22 + Math.sin(t * 20) * 3); ctx.stroke(); }
-    else if (F.wave && !F.wave.got && F.tease <= 0) { ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.setLineDash([5, 6]); circle(s.x, s.y, K.fin.reach); ctx.stroke(); ctx.restore(); }
-  }
-}
-
-/* ---------- the HUD: the beat track and the water gauge (bottom left, under the ship) ---------- */
-function tthVikHud(st) {
-  const ph = st.ph, K = TTHVIK, big = tthBig(), z = big ? 1.36 : 1, row = ph.rower, look = 1 - row;
-  if (G.introT > 0 || ph.state === 'won' || st.cut || st.idle) return;
-  // the beat: notes slide left into the ring; press on the ring
-  const h = Math.round(42 * z), w = Math.round(236 * z), x0 = 12, y0 = H - 10 - h, cy = y0 + h / 2, ringX = x0 + h / 2 + 2, pps = 150 * z, r = 9 * z;
-  ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(x0, y0, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = PCOL[row]; ctx.lineWidth = 2.5; rr(x0, y0, w, h, h / 2); ctx.stroke();
-  ctx.save(); rr(x0 + 2, y0 + 2, w - 4, h - 4, h / 2 - 2); ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ringX, cy); ctx.lineTo(x0 + w, cy); ctx.stroke();
-  const n0 = Math.floor(ph.beatT / ph.P);
-  for (let n = n0; n <= n0 + 4; n++) {
-    const dtb = n * ph.P - ph.beatT, x = ringX + dtb * pps;
-    if (dtb < -0.14 || n < 1) continue;
-    if (x > x0 + w + r) break;
-    const used = n <= ph.claim;
-    ctx.fillStyle = used ? 'rgba(255,255,255,0.22)' : C.gold; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(x, cy, used ? r * 0.7 : r); ctx.fill(); ctx.stroke();
-  }
-  ctx.restore();
-  const pulse = 1 + ph.drumT * 1.4;
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * z; circle(ringX, cy, (r + 4 * z) * pulse); ctx.stroke();
-  ctx.strokeStyle = PCOL[row]; ctx.lineWidth = 1.5 * z; circle(ringX, cy, (r + 4 * z) * pulse + 3 * z); ctx.stroke();
-  if (ph.fb) { const k = ph.fb.t; ctx.save(); ctx.globalAlpha = clamp((0.7 - k) / 0.25, 0, 1); bigText(ph.fb.text, x0 + 20 + tthVikTextHalf(ph.fb.text, 17 * z), y0 - 13 * z - k * 12, 17 * z, ph.fb.col, 0.8 + 0.3 * Math.min(1, k / 0.08)); ctx.restore(); }
-  // the water in the hull
-  const gh = Math.round(30 * z), gw = Math.round(176 * z), gx = x0 + w + 10, gy = H - 10 - gh, bx = gx + gh + 2, bw = gw - gh - 12, bh = gh - 14, wv = clamp(ph.water, 0, 1);
-  const hot = ph.swamped || wv > 0.8, blink = hot && Math.sin(G.clock * 14) > 0;
-  ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(gx, gy, gw, gh, gh / 2); ctx.fill();
-  ctx.strokeStyle = blink ? '#ff5f6d' : PCOL[look]; ctx.lineWidth = 2.5; rr(gx, gy, gw, gh, gh / 2); ctx.stroke();
-  ctx.save(); ctx.translate(gx + gh / 2 + 2, gy + gh - 7); ctx.scale(z * 0.8, z * 0.8); tthVikDrawBucket(0, 0, 0, wv > 0.3); ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(bx, gy + 7, bw, bh, bh / 2); ctx.fill();
-  if (wv > 0.02) { ctx.fillStyle = ph.swamped ? '#ff5f6d' : wv > 0.8 ? '#ff9a4a' : wv > K.slowFrom ? '#59b7ff' : '#7fe0ff'; rr(bx, gy + 7, Math.max(bh, bw * wv), bh, bh / 2); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(bx + bw * K.slowFrom - 1, gy + 5, 2, bh + 4);
-  if (ph.swamped) text('Swamped! Bail!', bx + bw / 2, gy + gh / 2 + 0.5, 12 * z, '#ffffff', 'center', 'body');
-  else if (wv > K.slowFrom + 0.04) text('Heavy: slow', bx + bw / 2, gy + gh / 2 + 0.5, 11 * z, 'rgba(255,255,255,0.92)', 'center', 'body');
-}
-function tthVikTextHalf(str, px) { ctx.font = tthLilita(px); return ctx.measureText(str).width / 2; }
+/* the pictures of this era are in art-vikings.js */
 
 /* ---------- sounds ---------- */
 Sfx.extra.tthVikDrum = function () { this.tone(118, 0.16, 'sine', 0.11, 52); this.tone(240, 0.04, 'triangle', 0.035, 120); };
@@ -1243,7 +764,7 @@ tthRoom('vikings', {
   tip: 'Rower: press on the drum beat and steer. Lookout: bail at the bucket and climb the mast to see through the fog.',
   legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer the ship', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd><kbd>↓</kbd> mast',
     pad: 'stick: steer the ship (rower), walk and climb the mast (lookout),' },
-  map: TTH_EMPTY_MAP,
+  map: TTH_EMPTY_MAP, noTiles: true, cam: { zoom: 1.14, min: 1, look: 0, pad: [40, 0], leash: false, y: 0.2 },
 });
 
 /* ---------- the phase ---------- */
@@ -1251,7 +772,7 @@ TTH_PHASES.vikings = {
   setup(st, L) {
     const K = TTHVIK, ph = st.ph, c = st.thief, first = L.def.first ? 1 : 0, course = tthVikCourse();
     Object.assign(ph, {
-      t: 0, state: 'sail', stT: 0, k: 0, rower: first, L: tthVikNewLookout(K.bucketX - 10), seat: null,
+      t: 0, state: 'sail', stT: 0, k: 0, rower: first, L: tthVikNewLookout(K.bucketX - 10),
       dist: 0, floor: 0, v: 0, lane: 1, laneFrom: 1, lanePos: 1, laneK: 1, steerDir: 0, steerT: 0, steerLock: true,
       P: K.beat[0], beatT: 0, claim: 0, combo: 0, drumT: 0, strokeA: 0, strokeQ: '', strokeN: 0, lastOff: 0, lastQ: '', lastStrokeT: 0, fb: null, rowLog: [[], []],
       water: 0.12, swamped: false, swampN: 0, slosh: 0, crashN: 0,
@@ -1267,6 +788,8 @@ TTH_PHASES.vikings = {
     tthVikPose(ph, 1); tthVikPlace(st);
   },
   step(st, dt) {
+    if (Cam.on) Cam.lead = { x: 809, y: 520 };   // (the picture looks ahead)
+   
     const ph = st.ph, K = TTHVIK, ps = G.players;
     if (st.idle) { tthVikCoast(st, dt); return; }
     ph.t += dt;
@@ -1278,7 +801,6 @@ TTH_PHASES.vikings = {
     }
     if (ph.hello && st.thief.pose === 'laugh' && !st.say) st.thief.pose = 'idle';
     tthVikBeat(st, dt);
-    if (ph.seat && (ph.seat.t += dt / K.seatT) >= 1) ph.seat = null;
     const n0 = ph.strokeN;
     tthVikRower(st, ps[ph.rower], dt);
     if (ph.strokeN !== n0) ph.lastStrokeT = ph.t;
@@ -1315,6 +837,7 @@ TTH_PHASES.vikings = {
   },
   progress(st) { const ph = st.ph; return { n: Math.min(ph.k, 3) + (ph.fin ? ph.fin.grabs : 0), of: 6 }; },
   headLift(st, p) { const ph = st.ph; return ph.state === 'won' && p.id === ph.winner ? 40 : 0; },
+  backdrop(st) { return tthVikBackdrop(st); },
   drawBack(st) { tthVikDrawBack(st); },
   draw(st) { tthVikDraw(st); },
   drawTop(st) { tthVikDrawTop(st); },

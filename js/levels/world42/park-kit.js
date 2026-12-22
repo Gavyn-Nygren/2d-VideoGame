@@ -18,6 +18,9 @@
                                  paper lanterns between two posts
      PARK.flags(K, a, b, o)      bunting between two points (flaps in the wind, in the shader)
      PARK.balloons(K, x, y, z)   a bunch of balloons tugging at their strings
+     PARK.meadow(K, spots)      long grass and wild flowers standing on the lawns at spots [x, y, z]
+     PARK.leafy(balls, n, seed)  a leafy skin over balls (trees, hedge animals); PARK.leafM(colours) its painting
+     PARK.signBoard(tex, size, shape)  a warning board of painted metal, plain and braced on the back
      PARK.bench / bin / sign / hedgeAnimal / tree / fence / robot (a wind-up mascot sweeper that trundles about)
      PARK.ride(K, kind, o)       the rides as animated set pieces: 'wheel' (ferris wheel), 'carousel', 'swings',
                                  'drop' (drop tower), 'teacups', 'flume' (log flume with splashes); each lit with bulbs
@@ -82,14 +85,14 @@ const PARK = (function () {
   }, { repeat: true });
   // a soft round glow (halos, reflections)
   P.glowTex = () => K3D.paint('pk-glow', 128, 128, (c, w, h) => {
-    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    // (light is added in linear colour, where a straight fade shows as a flat disc with a rim: so a steep one)
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,255,255,${Math.pow(1 - i / 16, 2.8).toFixed(4)})`);
     c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
   P.streakTex = () => K3D.paint('pk-streak', 64, 256, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.15, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    const g = c.createLinearGradient(0, 0, 0, h), S = t => t * t * (3 - 2 * t); for (let i = 0; i <= 20; i++) { const t = i / 20; g.addColorStop(t, `rgba(255,255,255,${(0.95 * (t < 0.16 ? Math.pow(S(t / 0.16), 1.6) : Math.pow(1 - (t - 0.16) / 0.84, 2.2))).toFixed(4)})`); }
     c.fillStyle = g; c.fillRect(0, 0, w, h);
-    const g2 = c.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(0.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
+    const g2 = c.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g2.addColorStop(i / 16, `rgba(0,0,0,${(1 - Math.pow(1 - Math.abs(i / 8 - 1), 1.9)).toFixed(4)})`);
     c.globalCompositeOperation = 'destination-out'; c.fillStyle = g2; c.fillRect(0, 0, w, h);
   });
 
@@ -180,25 +183,40 @@ const PARK = (function () {
     const corona = add(new T.PlaneGeometry(mo.r * 3.6, mo.r * 3.6), '#fff4dc', 0.9, { map: P.glowTex(), blending: T.AdditiveBlending }); corona.position.z = -1;
     const disc = add(new T.CircleGeometry(mo.r, 64), '#ffffff', 1.5, { map: moonTex });
     halo.renderOrder = -8.7; ring.renderOrder = -8.6; corona.renderOrder = -8.5; disc.renderOrder = -8;
-    // clouds: billows with dark bellies whose edges turn silver near the moon (a shader per cloud: the angle to the moon)
-    const cloudTex = K3D.paint('pk-cloud3', 512, 192, (c, w, h) => {
-      for (let i = 0; i < 170; i++) { const x = 60 + rnd() * (w - 120), y = h * 0.55 + (rnd() - 0.5) * h * 0.3 - Math.sin((x / w) * Math.PI) * h * 0.14, r = 24 + rnd() * 40; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.11)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-    });
-    const cloudMat = (op) => new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
-      uniforms: { map: { value: cloudTex }, uMoon: { value: K.moonDir }, uOp: { value: op } },
+    // clouds: soft banks of billows, flat below and heaped above; thin edges glow silver near the moon, tops catch its
+    // light and the bellies hold a little of the park's pink. Four shapes, computed once (R how thick, G lit from above)
+    const cloudTex = [0, 1, 2, 3].map(k => dataTex('pk-cloud4-' + k, 512, 192, (c, w, h) => {
+      const h1 = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return q - Math.floor(q); };
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const p0 = h1(i, j), p1 = h1(i + 1, j), p2 = h1(i, j + 1), p3 = h1(i + 1, j + 1); return p0 + (p1 - p0) * f + (p2 + (p3 - p2) * f - p0 - (p1 - p0) * f) * g; };
+      const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.03 + 5, y * 2.03) * 0.25 + vn(x * 4.1, y * 4.1 + 9) * 0.125 + vn(x * 8.3 + 3, y * 8.3) * 0.0625 + vn(x * 16.5, y * 16.5) * 0.03;
+      const D = new Float32Array(w * h), im = c.createImageData(w, h), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const u = x / w, v = y / h, wx = (fbm(u * 4 + 11, v * 2) - 0.48) * 0.12, heap = 0.62 - 0.44 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 2.2)), 0.8) * (0.55 + 0.9 * (fbm(u * 5 + wx * 9, k * 3.1) - 0.2));
+        const body = sm(heap - 0.10, heap + 0.22, v) * (1 - sm(0.66, 0.90, v + (fbm(u * 9, 4) - 0.5) * 0.12)) * sm(0, 0.22, u) * (1 - sm(0.78, 1, u));
+        D[y * w + x] = Math.max(0, Math.min(1, body * 1.25 + (fbm(u * 9 + wx * 6, v * 4.4) - 0.52) * 1.5 * Math.pow(body, 0.45) - 0.10));
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const d = D[y * w + x]; let up = 0; for (let q = 1; q <= 5; q++) up += D[Math.max(0, y - q * 5) * w + Math.max(0, x - q)];
+        const o4 = (y * w + x) * 4; im.data[o4] = d * 255; im.data[o4 + 1] = 255 * Math.exp(-up * 0.62); im.data[o4 + 2] = 255 * (y / h); im.data[o4 + 3] = 255;
+      }
+      c.putImageData(im, 0, 0);
+    }));
+    const cloudMat = (op, k) => new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
+      uniforms: { map: { value: cloudTex[k % 4] }, uMoon: { value: K.moonDir }, uOp: { value: op } },
       vertexShader: 'varying vec2 vUv; varying vec3 vD; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vD = normalize(w.xyz - cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform sampler2D map; uniform vec3 uMoon; uniform float uOp; varying vec2 vUv; varying vec3 vD;
-        void main() { float a = texture2D(map, vUv).a; if (a < 0.01) discard;
-          float near = pow(max(dot(normalize(vD), uMoon), 0.0), 18.0), wide = pow(max(dot(normalize(vD), uMoon), 0.0), 4.0);
-          float edge = smoothstep(0.02, 0.25, a) * (1.0 - smoothstep(0.25, 0.75, a));
-          vec3 belly = vec3(0.13, 0.13, 0.27), lit = vec3(0.55, 0.58, 0.8);
-          vec3 c = mix(belly, lit, 0.1 + wide * 0.5) + vec3(0.95, 0.95, 1.0) * edge * near * 0.9;
-          gl_FragColor = vec4(c, min(1.0, a * 1.8) * uOp * (0.5 + 0.5 * wide) * (1.0 - near * 0.35));
+        void main() { vec3 t = texture2D(map, vUv).rgb; float a = t.r; if (a < 0.01) discard;
+          float md = max(dot(normalize(vD), uMoon), 0.0), near = pow(md, 26.0), wide = pow(md, 4.0);
+          float thin = exp(-a * 3.4);
+          vec3 belly = mix(vec3(0.075, 0.070, 0.19), vec3(0.23, 0.10, 0.22), smoothstep(0.35, 0.85, t.b) * 0.7), lit = vec3(0.34, 0.37, 0.62);
+          vec3 c = mix(belly, lit, t.g * (0.30 + 0.55 * wide));
+          c += vec3(0.80, 0.82, 0.96) * near * (thin * 1.05 + t.g * 0.18) + vec3(0.42, 0.44, 0.66) * wide * thin * 0.22;
+          gl_FragColor = vec4(c, smoothstep(0.0, 0.55, a) * uOp * (1.0 - near * 0.25));
           #include <colorspace_fragment>
         }` });
     const clouds = [];
     for (let i = 0; i < 12; i++) {
-      const cl = new T.Mesh(new T.PlaneGeometry(240 + rnd() * 260, 70 + rnd() * 40), cloudMat(0.55 + rnd() * 0.4));
+      const cw = 300 + rnd() * 280, cl = new T.Mesh(new T.PlaneGeometry(cw, cw * (0.26 + rnd() * 0.08)), cloudMat(0.72 + rnd() * 0.26, i));
       // a few drift close past the moon (their silver edges are the point), the rest round the sky
       const a = i < 4 ? Math.atan2(mo.z, mo.x) + (rnd() - 0.5) * 0.5 : -Math.PI / 2 + (rnd() - 0.5) * 3.2, d = 560 + rnd() * 120;
       const y = i < 4 ? mo.y * (d / Math.hypot(mo.x, mo.z)) * (0.75 + rnd() * 0.5) : 90 + rnd() * 130;
@@ -206,7 +224,7 @@ const PARK = (function () {
       cl.renderOrder = -7; K.scene.add(cl); clouds.push({ m: cl, a, d, sp: (0.004 + rnd() * 0.006) * (i < 4 ? 0.4 : 1) });
     }
     // moonbeams: long pale shafts slanting down from the moon's side of the sky (additive, very faint, they sway)
-    const beamTex = K3D.paint('pk-beam', 64, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.25, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = v; c.fillRect(0, 0, w, h); });
+    const beamTex = K3D.paint('pk-beam', 64, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,255,255,${Math.pow(1 - Math.abs(i / 8 - 1), 2.6).toFixed(4)})`); c.fillStyle = g; c.fillRect(0, 0, w, h); const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.25, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = v; c.fillRect(0, 0, w, h); });
     const beams = [];
     for (let i = 0; i < 5; i++) {
       const bm = new T.Mesh(new T.PlaneGeometry(26 + rnd() * 30, 420), new T.MeshBasicMaterial({ map: beamTex, color: new T.Color('#aebcff').multiplyScalar(0.05 + rnd() * 0.04), transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
@@ -433,12 +451,13 @@ const PARK = (function () {
       K.groundAll = g.allAt = (x, z, r, kind) => { if (g.kindAt(x, z) !== kind) return false; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; if (g.kindAt(x + Math.cos(a) * r, z + Math.sin(a) * r) !== kind) return false; } return true; }; }
     const mat = K3D.toon('#ffffff');
     const U = { uPave: { value: P.cobbles() }, uGrass: { value: P.lawnTex() }, uGravel: { value: P.gravelTex() }, uNoise: { value: P.noiseTex() }, uMask: { value: mask },
-      uMaskO: { value: new T.Vector2(cx, cz) }, uMaskS: { value: size }, uMoonDir: { value: new T.Vector3(-0.1, 0.25, -0.96).normalize() }, uMoonCol: { value: new T.Color('#dfe6ff') }, uT: { value: 0 } };
+      uMaskO: { value: new T.Vector2(cx, cz) }, uMaskS: { value: size }, uMoonDir: { value: new T.Vector3(-0.1, 0.25, -0.96).normalize() }, uMoonCol: { value: new T.Color('#dfe6ff') }, uT: { value: 0 }, uLit: { value: new T.Color(0, 0, 0) } };
+    g.lit = U.uLit.value; // extra moonlight of the ground's own (a colour; black = none), for when the scene's lights are down
     mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vGW; uniform sampler2D uPave, uGrass, uGravel, uNoise, uMask; uniform vec2 uMaskO; uniform float uMaskS, uT; uniform vec3 uMoonDir, uMoonCol;
+        varying vec3 vGW; uniform sampler2D uPave, uGrass, uGravel, uNoise, uMask; uniform vec2 uMaskO; uniform float uMaskS, uT; uniform vec3 uMoonDir, uMoonCol, uLit;
         float gWet, gPave;`).replace('#include <map_fragment>', `
         vec2 wp = vGW.xz;
         vec4 mk = texture2D(uMask, (wp - uMaskO) / uMaskS + 0.5);
@@ -464,15 +483,17 @@ const PARK = (function () {
           float rm = max(dot(Rf, uMoonDir), 0.0);
           float rip = texture2D(uNoise, wp / 2.3 + vec2(uT * 0.01, 0.0)).b;
           float sharp = pow(rm, 700.0) * smoothstep(0.45, 0.8, rip) * 1.6, soft = pow(rm, 30.0);
+          gl_FragColor.rgb += col * uLit;
           gl_FragColor.rgb += uMoonCol * (gWet * (sharp * 2.2 + soft * 0.12) + gPave * soft * 0.035) * 1.0;
           // puddles mirror the night sky a little
           gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.08, 0.09, 0.22), gWet * 0.25 * (1.0 - V.y));
         }`);
     };
     mat.customProgramCacheKey = () => 'pk-ground';
-    const ground = mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat, { ink: false, cast: false });
+    const shore = o.shore != null ? Math.max(0, o.shore - (cz - size / 2)) : 0;   // (o.shore: the lawn stops at this z, the beach and the sea begin)
+    const ground = mesh(new T.PlaneGeometry(size, size - shore).rotateX(-Math.PI / 2), mat, { ink: false, cast: false });
     ground.receiveShadow = true; ground.userData.live = true; // (its own shader: kept out of the bake)
-    ground.position.set(cx, 0, cz); g.add(ground);
+    ground.position.set(cx, 0, cz + shore / 2); g.add(ground);
     K.add(g);
     K.tick(dt => { U.uT.value += dt; if (K.moonDir) U.uMoonDir.value.copy(K.moonDir); });
     return g;
@@ -510,6 +531,28 @@ const PARK = (function () {
     if (o.yaw) g.rotation.y = o.yaw;
     K.add(g); // in the scene by itself (a caller that adds it to its own group simply moves it there)
     g.userData.neonMat = mat;
+    return g;
+  };
+
+  /* ---------- a warning board: a real sheet of enamelled metal ----------
+     P.signBoard(tex, size, shape): the painting lit from behind on the front so it keeps its colours at night
+     (never washed out), cut to its own shape ('square', 'diamond', 'round'), in a dark frame, and on the back plain
+     metal with two braces and bolts, since the cameras look back over the track too. */
+  P.signBoard = (tex, sz, shape = 'square', o = {}) => {
+    const g = new T.Group(), sides = shape === 'diamond' ? 4 : shape === 'round' ? 32 : 0, R0 = sz / 2;
+    const dark = toonM('#1d1a30'), tin = toonM('#6d7189');
+    const plate = (r, d) => sides
+      ? new T.CylinderGeometry(r, r, d, sides, 1).rotateX(Math.PI / 2)
+      : new T.BoxGeometry(r * 2, r * 2, d);
+    g.add(mesh(plate(R0 * 1.06, 0.07), dark, { ink: P.INK, inkW: 0.9 }));
+    const paint = M('board|' + tex.uuid, () => { const m = K3D.flat(new T.Color('#ffffff').multiplyScalar(0.92), { map: tex, side: T.DoubleSide }); m.alphaTest = 0.5; return m; });
+    const face = new T.Mesh(new T.PlaneGeometry(sz, sz), paint); face.position.z = 0.045; if (o.flip) face.scale.x = -1; g.add(face);
+    const back = new T.Mesh(plate(R0 * 0.94, 0.02), tin); back.position.z = -0.042; g.add(back);
+    const bw = sides === 4 ? sz * 0.62 : sz * 0.82;
+    for (const y of [-1, 1]) {
+      const br = mesh(new T.BoxGeometry(bw, sz * 0.07, 0.05), dark, { ink: false }); br.position.set(0, y * sz * 0.17, -0.07); g.add(br);
+      for (const x of [-1, 0, 1]) { const b = new T.Mesh(K3D.geo('pk-bolt', () => new T.SphereGeometry(0.035, 8, 6)), toonM('#b9bccb')); b.position.set(x * bw * 0.38, y * sz * 0.17, -0.1); g.add(b); }
+    }
     return g;
   };
 
@@ -711,23 +754,106 @@ const PARK = (function () {
     g.position.set(x, 0, z); g.rotation.y = yaw; K.add(g); return g;
   };
   P.hedgeAnimal = function (K, x, z, kind = 'rabbit', yaw = 0) {
-    const g = new T.Group(), _nm = (g.name = 'hedge'), m = toonM('#2f6b45'), mk = (geo, px, py, pz, s) => { const o = mesh(geo, m, { ink: '#14301f' }); o.position.set(px, py, pz); if (s) o.scale.set(...s); g.add(o); };
-    const box = mesh(new T.BoxGeometry(2.4, 1, 1.4), toonM('#5a4a3a')); box.position.y = 0.5; g.add(box);
-    const ball = K3D.geo('pk-hedgeBall', () => { const s = new T.IcosahedronGeometry(1, 2); const a = s.attributes.position; for (let i = 0; i < a.count; i++) { const k = 1 + Math.sin(a.getX(i) * 9) * 0.05 + Math.cos(a.getY(i) * 11) * 0.05; a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k); } s.computeVertexNormals(); return s; });
-    if (kind === 'rabbit') { mk(ball, 0, 1.9, 0, [1, 0.9, 0.8]); mk(ball, 0.2, 3, 0.3, [0.6, 0.6, 0.6]); mk(ball, 0.05, 3.9, 0.2, [0.18, 0.6, 0.15]); mk(ball, 0.45, 3.9, 0.3, [0.18, 0.6, 0.15]); }
-    else if (kind === 'elephant') { mk(ball, 0, 2.1, 0, [1.3, 1, 0.9]); mk(ball, 1.1, 2.6, 0, [0.7, 0.7, 0.7]); mk(ball, 1.8, 1.8, 0, [0.22, 0.7, 0.22]); mk(ball, 0.9, 2.8, 0.6, [0.4, 0.5, 0.15]); }
-    else { mk(ball, 0, 1.9, 0, [1.1, 0.8, 0.7]); mk(ball, 0.9, 2.7, 0, [0.5, 0.5, 0.5]); mk(ball, -0.9, 2.3, 0, [0.3, 0.3, 0.6]); }
+    const g = new T.Group(); g.name = 'hedge';
+    const box = mesh(new T.BoxGeometry(2.4, 0.9, 1.4), toonM('#ffffff', { map: P.wood('#7a5a44') })); box.position.y = 0.45; g.add(box);
+    for (const y of [0.12, 0.8]) { const rim = mesh(new T.BoxGeometry(2.52, 0.12, 1.52), toonM('#8f6a4c'), { inkW: 0.6 }); rim.position.y = y; g.add(rim); }
+    const earth = new T.Mesh(new T.BoxGeometry(2.3, 0.1, 1.3), toonM('#2c2026')); earth.position.y = 0.88; g.add(earth);
+    const [balls, eyes] = kind === 'rabbit' ? [[[0, 1.85, 0, 1, 0.95, 0.8], [0.25, 3.0, 0.2, 0.62, 0.62, 0.6], [0.05, 3.95, 0.12, 0.2, 0.68, 0.17], [0.5, 3.92, 0.25, 0.2, 0.66, 0.17], [-0.95, 1.75, 0, 0.3, 0.3, 0.3], [0.75, 1.3, 0.35, 0.4, 0.3, 0.3]], [0.62, 3.12, 0.36]]
+      : kind === 'elephant' ? [[[0, 2.1, 0, 1.3, 1, 0.9], [1.15, 2.6, 0, 0.7, 0.7, 0.68], [1.8, 1.85, 0, 0.24, 0.72, 0.24], [2.0, 1.25, 0, 0.3, 0.2, 0.2], [0.9, 2.8, 0.72, 0.45, 0.55, 0.16], [0.9, 2.8, -0.72, 0.45, 0.55, 0.16], [-0.75, 1.2, 0.3, 0.34, 0.5, 0.34], [0.7, 1.2, 0.3, 0.34, 0.5, 0.34]], [1.66, 2.8, 0.36]]
+      : [[[0, 1.9, 0, 1.1, 0.8, 0.7], [0.75, 2.5, 0, 0.35, 0.6, 0.35], [0.95, 3.1, 0, 0.48, 0.44, 0.44], [-1.0, 2.4, 0, 0.4, 0.28, 0.6], [-1.25, 2.9, 0, 0.28, 0.4, 0.45], [0.95, 3.6, 0, 0.14, 0.24, 0.24]], [1.24, 3.18, 0.3]];
+    g.add(mesh(K3D.geo('pk-hedgeL|' + kind, () => P.leafy(balls, 330, 57 + kind.length, 0.48)), P.leafM(LEAVES[1]), { ink: false }));
+    for (const sz of [-1, 1]) { const e = mesh(K3D.geo('pk-hedgeEye', () => new T.SphereGeometry(0.08, 10, 8)), toonM('#1a1626'), { ink: false }); e.position.set(eyes[0], eyes[1], eyes[2] * sz); g.add(e); }
     g.position.set(x, 0, z); g.rotation.y = yaw; K.add(g); return g;
   };
-  // a park tree (four leaf balls in one of a few greens); with B, some wear fairy lights wound round the crown
-  const LEAVES = ['#2a6a4a', '#2f5e3a', '#3a6e3e', '#245a52', '#4a6a34'];
+  /* ---------- trees with real leaves ----------
+     A crown is a few dark inner clumps wrapped in sprays of painted leaves (small cards cut out along the leaves), all
+     in one mesh and one painting per colour, so a whole park of them is batched like everything else. The sprays are
+     lit as one round crown, darker underneath and catching the light on top. Four shapes (round oak, wide lime, tall
+     poplar, low blossom), a barked trunk that forks up into the leaves. */
+  const LEAVES = [['#2f7d52', '#5aa66a'], ['#3a7a42', '#74ac58'], ['#4a8444', '#94b85a'], ['#23706a', '#4fa694'], ['#6a7c34', '#b0a84e']], BLOSSOM = ['#c25a92', '#ffb4d4'];
+  const mixC = (p, q, k) => '#' + new T.Color(p).lerp(new T.Color(q), k).getHexString();
+  // (its own dice, so the drawing of a leaf never moves where the next tree stands)
+  const dice = n => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  const leafTex = ([lo, hi]) => K3D.paint('pk-leaf|' + lo, 512, 512, (c, w) => {
+    const r = dice(977), S = w / 4, petal = lo === BLOSSOM[0];
+    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
+      const base = mixC(mixC(lo, '#0b1c2c', 0.52 - row * 0.17), hi, row * 0.26), x0 = col * S, y0 = row * S;
+      c.save(); c.beginPath(); c.rect(x0, y0, S, S); c.clip(); c.translate(x0 + S / 2, y0 + S / 2);
+      const leaf = (x, y, a, l, cl) => {
+        c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = cl; c.strokeStyle = mixC(cl, '#071420', 0.6); c.lineWidth = 2.2;
+        c.beginPath(); c.moveTo(0, l * 0.5); c.bezierCurveTo(l * 0.46, l * 0.2, l * 0.34, -l * 0.3, 0, -l * 0.55); c.bezierCurveTo(-l * 0.34, -l * 0.3, -l * 0.46, l * 0.2, 0, l * 0.5); c.stroke(); c.fill();
+        c.strokeStyle = mixC(cl, '#fff6c8', 0.3); c.lineWidth = 1.3; c.beginPath(); c.moveTo(0, l * 0.4); c.lineTo(0, -l * 0.36); c.stroke(); c.restore();
+      };
+      const flower = (x, y, l, cl) => { c.fillStyle = cl; c.strokeStyle = mixC(cl, '#3a0f3a', 0.45); c.lineWidth = 1.5; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + x; c.beginPath(); c.arc(x + Math.cos(a) * l * 0.26, y + Math.sin(a) * l * 0.26, l * 0.22, 0, 6.3); c.stroke(); c.fill(); } c.fillStyle = '#fff0b0'; c.beginPath(); c.arc(x, y, l * 0.1, 0, 6.3); c.fill(); };
+      if (col === 3) { c.fillStyle = mixC(base, '#06121e', 0.45); c.fillRect(-S / 2, -S / 2, S, S); for (let i = 0; i < 46; i++) leaf((r() - 0.5) * S, (r() - 0.5) * S, r() * 6.3, 20 + r() * 12, mixC(base, '#06121e', 0.2 + r() * 0.35)); }
+      else for (let ring = 2; ring >= 0; ring--) { const n = [3, 7, 11][ring], d = [4, 21, 40][ring]; for (let i = 0; i < n; i++) { const a = (i + r() * 0.7) / n * 6.283, dd = d + r() * 7, cl = mixC(base, r() < 0.5 ? hi : '#0b1c2c', r() * 0.2 + (2 - ring) * 0.04), x = Math.cos(a) * dd, y = Math.sin(a) * dd; if (petal && r() < 0.72) flower(x, y, 25, cl); else leaf(x, y, a + 1.57 + (r() - 0.5) * 0.9, 27 + r() * 8, petal ? mixC('#3a7a4a', '#0b1c2c', 0.4 - row * 0.1) : cl); } }
+      c.restore();
+    }
+  });
+  const CROWNS = [
+    { n: 74, balls: [[0, 4.4, 0, 1.55], [1.15, 3.7, 0.3, 1.15], [-1.1, 3.8, -0.4, 1.2], [0.2, 3.6, -1.15, 1.05], [-0.25, 3.75, 1.15, 1.1], [0.35, 5.4, 0.1, 1.0]] },
+    { n: 78, balls: [[0.9, 4.1, 0.2, 1.4], [-0.95, 4.3, 0.1, 1.4], [0, 4.0, 1.0, 1.15], [0.1, 4.15, -1.0, 1.2], [0.15, 5.1, 0, 1.2]] },
+    { n: 72, balls: [[0, 3.1, 0, 1.1], [0.15, 4.2, 0.1, 1.2], [-0.1, 5.3, -0.05, 1.05], [0.05, 6.3, 0, 0.8], [0, 7.1, 0, 0.5]] },
+    { n: 76, balls: [[1.25, 3.4, 0.1, 1.05], [-1.2, 3.55, 0.35, 1.05], [0.1, 3.5, -1.15, 1.0], [0, 3.6, 1.2, 0.95], [0, 4.25, 0, 1.35]] },
+  ];
+  // a leafy skin over a set of balls: [x, y, z, r] each, or [x, y, z, rx, ry, rz]; n sprays, each about `card` wide
+  P.leafy = (balls, n, seed, card = 1.15) => {
+    const r = dice(seed), pos = [], nor = [], uv = [], idx = [], V = (x, y, z) => new T.Vector3(x, y, z);
+    const lo = Math.min(...balls.map(b => b[1] - (b[4] || b[3]))), hi = Math.max(...balls.map(b => b[1] + (b[4] || b[3])));
+    const mid = V(0, 0, 0); for (const b of balls) mid.add(V(b[0], b[1], b[2])); mid.divideScalar(balls.length);
+    const cell = (cx, cy, u, v) => uv.push((cx + 0.02 + u * 0.96) / 4, 1 - (cy + 0.02 + (1 - v) * 0.96) / 4);
+    const rad = b => V(b[3], b[4] || b[3], b[5] || b[3]);
+    for (const b of balls) { // the dark inside
+      const g = new T.IcosahedronGeometry(1, 1), P0 = g.attributes.position, R1 = rad(b), i0 = pos.length / 3;
+      for (let i = 0; i < P0.count; i++) { const v = V(P0.getX(i), P0.getY(i), P0.getZ(i)), t = v.clone().normalize(); pos.push(b[0] + v.x * R1.x * 0.86, b[1] + v.y * R1.y * 0.86, b[2] + v.z * R1.z * 0.86); nor.push(t.x, t.y, t.z); cell(3, t.y < -0.2 ? 0 : 1, (Math.atan2(t.z, t.x) / 6.2832 + 0.5) % 1, t.y * 0.5 + 0.5); idx.push(i0 + i); }
+      g.dispose();
+    }
+    const area = balls.map(b => { const q = rad(b); return q.x * q.y + q.z * q.y + q.x * q.z; }), sum = area.reduce((p, q) => p + q, 0);
+    balls.forEach((b, bi) => {
+      const m = Math.max(4, Math.round(n * area[bi] / sum)), R1 = rad(b);
+      for (let i = 0; i < m; i++) {
+        const y = 1 - (i + 0.5) / m * 1.86, q = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + r() * 0.7, d = V(Math.cos(a) * q, y, Math.sin(a) * q);
+        const p = V(b[0] + d.x * R1.x, b[1] + d.y * R1.y, b[2] + d.z * R1.z);
+        if (balls.some((o, oi) => { if (oi === bi) return false; const q2 = rad(o); return Math.hypot((p.x - o[0]) / q2.x, (p.y - o[1]) / q2.y, (p.z - o[2]) / q2.z) < 0.8; })) continue;
+        const face = d.clone().add(V((r() - 0.5) * 0.9, (r() - 0.2) * 0.7, (r() - 0.5) * 0.9)).normalize();
+        const ux = V(0, 1, 0).cross(face); if (ux.lengthSq() < 0.01) ux.set(1, 0, 0); ux.normalize(); const uy = face.clone().cross(ux), sp = r() * 6.283, cs = Math.cos(sp), sn = Math.sin(sp);
+        const e1 = ux.clone().multiplyScalar(cs).addScaledVector(uy, sn), e2 = uy.clone().multiplyScalar(cs).addScaledVector(ux, -sn), h = card * (0.8 + r() * 0.45) / 2;
+        const shade = p.clone().sub(mid).normalize().add(d).normalize(), tone = Math.max(0, Math.min(3, Math.floor((p.y - lo) / (hi - lo) * 3 + d.y * 0.7 + r() * 0.9))), kind = Math.floor(r() * 3), i0 = pos.length / 3;
+        for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const v = p.clone().addScaledVector(e1, su * h).addScaledVector(e2, sv * h).addScaledVector(d, -0.12 * (su * su + sv * sv) * h); pos.push(v.x, v.y, v.z); nor.push(shade.x, shade.y, shade.z); cell(kind, tone, su * 0.5 + 0.5, sv * 0.5 + 0.5); }
+        idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+      }
+    });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    return g;
+  };
+  P.leafM = cols => M('leaf|' + cols[0], () => K3D.toon('#ffffff', { map: leafTex(cols), side: T.DoubleSide, alphaTest: 0.42, emissive: cols[0], emissiveIntensity: 0.05 }));
+  const barkTex = () => K3D.paint('pk-bark', 128, 256, (c, w, h) => {
+    const r = dice(61); c.fillStyle = '#4c3730'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, l = 20 + r() * 60; c.strokeStyle = r() < 0.6 ? `rgba(22,13,20,${0.25 + r() * 0.3})` : `rgba(150,116,90,${0.15 + r() * 0.2})`; c.lineWidth = 1.5 + r() * 3; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + r() * 8 - 4, y + l * 0.3, x + r() * 8 - 4, y + l * 0.7, x + r() * 6 - 3, y + l); c.stroke(); }
+    for (let i = 0; i < 5; i++) { const x = r() * w, y = r() * h; c.strokeStyle = 'rgba(20,12,18,0.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 5, 9, 0, 0, 6.3); c.stroke(); c.beginPath(); c.ellipse(x, y, 2, 4, 0, 0, 6.3); c.stroke(); }
+  }, { repeat: true });
+  // a trunk with a flared foot that forks into three boughs
+  const trunkGeo = () => K3D.geo('pk-trunk2', () => {
+    const pos = [], uv = [], idx = [];
+    const limb = (pts, seg) => { const i0 = pos.length / 3; pts.forEach(([x, y, z, r], j) => { for (let i = 0; i <= seg; i++) { const a = i / seg * 6.2832, k = j === 0 && r > 0.3 ? 1 + 0.28 * Math.max(0, Math.cos(a * 4)) : 1; pos.push(x + Math.cos(a) * r * k, y, z + Math.sin(a) * r * k); uv.push(i / seg, y / 3); } }); for (let j = 0; j < pts.length - 1; j++) for (let i = 0; i < seg; i++) { const p = i0 + j * (seg + 1) + i, q = p + seg + 1; idx.push(p, q, p + 1, p + 1, q, q + 1); } };
+    limb([[0, 0, 0, 0.44], [0, 0.35, 0, 0.29], [0.03, 1.4, 0, 0.22], [0, 2.5, 0.02, 0.2], [0, 3.8, 0, 0.1]], 10);
+    limb([[0, 2.05, 0, 0.14], [0.45, 2.7, 0.15, 0.11], [1.0, 3.4, 0.25, 0.06]], 7);
+    limb([[0, 2.2, 0, 0.13], [-0.45, 2.8, 0.1, 0.1], [-0.95, 3.5, -0.2, 0.06]], 7);
+    limb([[0, 2.35, 0, 0.12], [0.05, 2.9, -0.45, 0.09], [0.1, 3.5, -0.95, 0.05]], 7);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  });
+  // a park tree; with B, some wear fairy lights wound round the crown
   P.tree = function (K, x, z, s = 1, B) {
-    const g = new T.Group();
-    const tr = mesh(K3D.geo('pk-trunk', () => new T.CylinderGeometry(0.2, 0.32, 3, 8)), toonM('#3a2a2a')); tr.position.y = 1.5; g.add(tr);
-    const leaf = toonM(LEAVES[Math.floor(rnd() * LEAVES.length)]);
-    for (let i = 0; i < 4; i++) { const b = mesh(K3D.geo('pk-crown', () => new T.IcosahedronGeometry(1.4, 1)), leaf, { ink: '#0e2420' }); b.position.set((i % 2 - 0.5) * 1.1, 3.4 + i * 0.5, (i > 1 ? 0.6 : -0.5)); g.add(b); }
-    g.position.set(x, 0, z); g.scale.setScalar(s); g.name = 'tree'; K.add(g);
-    if (B && rnd() < 0.35) { const c = ['#ffe0a0', '#ff9ad6', '#9ae0ff'][Math.floor(rnd() * 3)]; for (let i = 0; i < 26; i++) { const a = i * 0.9, y = 2.6 + i * 0.11, r = 1.9 - i * 0.03; B.add(x + Math.cos(a) * r * s, y * s, z + Math.sin(a) * r * s, i % 3 ? c : '#ffffff', { size: 0.07, speed: 2, phase: i * 0.4 }); } }
+    const g = new T.Group(), pick = Math.floor(rnd() * LEAVES.length);
+    const own = dice(1 + Math.floor(Math.abs(x * 7919 + z * 104729)) % 2000000); own();
+    const k = own(), kind = k < 0.38 ? 0 : k < 0.68 ? 1 : k < 0.86 ? 2 : 3, C = CROWNS[kind];
+    const tr = mesh(trunkGeo(), M('bark', () => K3D.toon('#ffffff', { map: barkTex() })), { inkW: 0.7 }); g.add(tr);
+    const cr = mesh(K3D.geo('pk-crown|' + kind, () => P.leafy(C.balls, C.n * 2, 31 + kind * 17)), P.leafM(kind === 3 ? BLOSSOM : LEAVES[pick]), { ink: false }); g.add(cr);
+    g.position.set(x, 0, z); g.scale.set(s, s * (0.94 + own() * 0.14), s); g.rotation.y = own() * 6.283; g.name = 'tree'; K.add(g);
+    if (B && rnd() < 0.35) {
+      const c = ['#ffe0a0', '#ff9ad6', '#9ae0ff'][Math.floor(rnd() * 3)], ys = g.scale.y, top = kind === 2 ? 7.4 : kind === 0 ? 6.2 : kind === 1 ? 6.0 : 5.3;
+      for (let i = 0; i < 26; i++) { const a = i * 0.9, u = i / 25, y = 2.7 + (top - 2.7) * u, r = kind === 2 ? 1.45 * (1 - u * 0.65) : (2.35 - (kind === 0 ? 0.1 : 0)) * Math.sqrt(Math.max(0.06, 1 - Math.pow(u * 0.98, 2.2))); B.add(x + Math.cos(a) * r * s, y * ys, z + Math.sin(a) * r * s, i % 3 ? c : '#ffffff', { size: 0.07, speed: 2, phase: i * 0.4 }); }
+    }
     return g;
   };
   // a tree bed for a tree standing in paving: a low stone ring round a disc of grass with a few flowers' worth of soil
@@ -942,33 +1068,59 @@ const PARK = (function () {
 
   /* ---------- the sea, the beach and the pier ---------- */
   P.sea = function (K, B, o = {}) {
-    const z0 = o.z || -150;
-    // the sea: a big plane with moving moonlight glitter (a shader: ripples catch the moon on a path toward it)
-    const mat = new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uMoon: { value: new T.Vector3(-60, 120, -520) }, uCam: { value: new T.Vector3() }, uFog: { value: K.fogCol } },
+    const z0 = o.z || -150, pr = o.pier || { x: 120, z0: -146, z1: -300, w: 12 };
+    // the sea: rolling waves that mirror the night sky, a glittering path toward the moon, warm light under the pier,
+    // and long lines of foam that run up the beach and slide back (a shader on one big plane)
+    const LIT = Array.from({ length: 8 }, () => new T.Vector4(0, 4, z0 - 9999, 0));   // lamps out at sea: where, how bright
+    const mat = new T.ShaderMaterial({ transparent: true, fog: false,
+      uniforms: { uT: { value: 0 }, uM: { value: new T.Vector3(-0.1, 0.36, -0.93).normalize() }, uCam: { value: new T.Vector3() }, uFog: { value: K.fogCol }, uZ: { value: z0 }, uPier: { value: new T.Vector4(pr.x, pr.w / 2, pr.z0, pr.z1) }, uL: { value: LIT },
+        top: { value: new T.Color('#0b0c2a') }, mid: { value: new T.Color('#2b2768') }, low: { value: new T.Color('#7a4a7c') } },
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 vW; uniform float uT; uniform vec3 uMoon, uCam, uFog;
-        float n(vec2 p) { return sin(p.x * 0.9 + uT * 1.1) * sin(p.y * 1.3 - uT * 0.8) + 0.5 * sin(p.x * 2.7 - p.y * 1.9 + uT * 2.0); }
+      fragmentShader: `varying vec3 vW; uniform float uT, uZ; uniform vec3 uM, uCam, uFog, top, mid, low; uniform vec4 uPier; uniform vec4 uL[8];
+        float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+        // one set of waves: its slope at p (gone where it would be finer than a pixel)
+        vec2 wv(vec2 p, vec2 dir, float len, float sp, float a, float d) { float k = 6.2832 / len, w = sin(dot(p, dir) * k + uT * sp); return dir * w * a / (1.0 + pow(d * 0.006 / len, 2.0)); }
         void main() {
-          vec3 base = mix(vec3(0.03, 0.05, 0.16), vec3(0.08, 0.10, 0.26), smoothstep(-900.0, -160.0, vW.z));
-          vec2 toM = normalize(uMoon.xz - uCam.xz), rel = vW.xz - uCam.xz;
-          float side = abs(rel.x * toM.y - rel.y * toM.x), along = dot(rel, toM);
-          float path = exp(-side * side / (300.0 + along * 2.4)) * step(0.0, along);
-          float rip = n(vW.xz * 0.35) + n(vW.xz * 1.1) * 0.5;
-          float gl = path * smoothstep(0.7, 1.3, rip) * 3.2 + path * 0.2 + path * smoothstep(1.2, 1.45, rip) * 4.0;
-          vec3 c = base + vec3(0.9, 0.92, 1.0) * gl + vec3(0.06, 0.06, 0.12) * smoothstep(0.9, 1.4, rip);
-          float d = length(vW - uCam); c = mix(uFog * 0.7, c, exp(-d * 0.0012));
-          gl_FragColor = vec4(c, 1.0);
+          vec2 p = vW.xz; float d = length(vW - uCam), out0 = uZ - p.y;   // out0: how far out to sea
+          vec2 q = p + 5.0 * vec2(vn(p * 0.05 + uT * 0.05), vn(p * 0.05 + 7.0 - uT * 0.04));
+          vec2 s = wv(q, vec2(0.21, 0.98), 19.0, 0.9, 0.075, d) + wv(q, vec2(-0.45, 0.89), 11.0, 1.2, 0.07, d) + wv(q, vec2(0.7, 0.71), 6.3, 1.6, 0.075, d) + wv(q, vec2(-0.83, 0.55), 3.4, 2.1, 0.08, d) + wv(q, vec2(0.36, 0.93), 1.7, 2.9, 0.08, d);
+          s += (vec2(vn(p * 1.3 + uT * 0.5), vn(p * 1.3 + 19.0 - uT * 0.4)) - 0.5) * 0.22 / (1.0 + d * 0.012);
+          vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(uCam - vW), R = reflect(-V, N); R.y = abs(R.y);
+          float fr = 0.05 + 0.95 * pow(1.0 - max(dot(V, N), 0.0), 4.0);
+          vec3 sky = mix(low, mix(mid, top, smoothstep(0.1, 0.7, R.y)), smoothstep(0.0, 0.24, R.y));
+          vec3 deep = mix(vec3(0.030, 0.085, 0.135), vec3(0.012, 0.030, 0.085), smoothstep(10.0, 170.0, out0));
+          vec3 c = mix(deep * (1.0 + 2.2 * (s.x + s.y)), sky, clamp(fr, 0.0, 0.85));
+          // the moon in the waves: sparks near its path, a soft sheen around it
+          float rm = max(dot(R, uM), 0.0);
+          c += vec3(0.86, 0.9, 1.0) * (pow(rm, 420.0) * 1.5 + pow(rm, 60.0) * 0.28 + pow(rm, 12.0) * 0.05);
+          for (int i = 0; i < 8; i++) { vec3 tl = uL[i].xyz - vW; c += vec3(1.0, 0.70, 0.36) * pow(max(dot(R, normalize(tl)), 0.0), 700.0) * uL[i].w; }
+          // the pier's bulbs, long and warm in the water beside it
+          float px = max(abs(p.x - uPier.x) - uPier.y, 0.0), pz = smoothstep(uPier.w - 6.0, uPier.w + 4.0, p.y);
+          c += vec3(1.0, 0.62, 0.28) * exp(-px * 0.16) * pz * (0.10 + 0.55 * smoothstep(0.05, 0.16, s.y + s.x * 0.6)) * 0.55;
+          // foam: three waves on their way in, and the wash at the water's edge
+          float edge = 13.0 + 3.0 * sin(uT * 0.42 + p.x * 0.013) + 5.0 * (vn(vec2(p.x * 0.045, uT * 0.05)) - 0.5) + 1.2 * vn(vec2(p.x * 0.4, uT * 0.1)), w0 = out0 - edge;
+          float lace = vn(p * vec2(0.9, 1.6)) * 0.6 + vn(p * vec2(2.7, 3.9) + 3.0) * 0.4;
+          float ph = (w0 + 4.0 * vn(vec2(p.x * 0.03, 2.0))) / 17.0 + uT * 0.085, roll = fract(ph), on = smoothstep(0.35, 0.7, vn(vec2(p.x * 0.022 + floor(ph) * 7.3, floor(ph))));
+          float crest = smoothstep(0.80, 0.93, roll) * (1.0 - smoothstep(0.95, 1.0, roll)) + 0.45 * smoothstep(0.42, 0.9, roll) * smoothstep(0.5, 0.62, lace);
+          float foam = crest * on * smoothstep(0.25, 0.6, lace) * (1.0 - smoothstep(26.0, 56.0, w0)) * smoothstep(0.0, 3.0, w0);
+          foam = max(foam, (1.0 - smoothstep(0.5, 2.6, w0)) * smoothstep(0.18, 0.5, lace + 0.25 * (1.0 - smoothstep(0.0, 1.2, w0))));
+          c = mix(c, vec3(0.50, 0.55, 0.74), clamp(foam, 0.0, 1.0) * 0.9);
+          c = mix(mix(uFog, low, 0.45), c, exp(-d * 0.0011));
+          gl_FragColor = vec4(c, smoothstep(0.0, 0.5, w0) * (0.72 + 0.28 * smoothstep(0.0, 7.0, w0)));
           #include <colorspace_fragment>
-        }`, fog: false });
+        }` });
     const sea = new T.Mesh(new T.PlaneGeometry(2400, 1200, 1, 1).rotateX(-Math.PI / 2), mat);
-    sea.position.set(0, -0.6, z0 - 600); K.add(sea);
-    K.tick(dt => { mat.uniforms.uT.value += dt; mat.uniforms.uCam.value.copy(K.camera.position); mat.uniforms.uMoon.value.copy(K.camera.position).addScaledVector(K.moonDir || new T.Vector3(-0.1, 0.36, -0.93), 560); });
-    // the beach and the sea wall with its railing and lamps
-    const sand = mesh(new T.PlaneGeometry(2400, 26).rotateX(-Math.PI / 2), K3D.toon('#6a6080'), { ink: false, cast: false }); sand.position.set(0, -0.3, z0 - 10); K.add(sand);
-    const wall = mesh(new T.BoxGeometry(2400, 2.2, 1.2), toonM('#4a4566'), { ink: false }); wall.position.set(0, -0.2, z0 + 3); K.add(wall);
+    sea.position.set(0, -0.36, z0 - 600); sea.userData.live = true; K.add(sea);
+    K.tick(dt => { mat.uniforms.uT.value += dt; mat.uniforms.uCam.value.copy(K.camera.position); if (K.moonDir) mat.uniforms.uM.value.copy(K.moonDir); });
+    // the beach, sloping under the water, with the sea wall behind it
+    const sandG = new T.PlaneGeometry(2400, 46, 1, 1).rotateX(-Math.PI / 2); { const q = sandG.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getZ(i) > 0 ? 0.55 : -1.45); sandG.computeVertexNormals(); }
+    const sandT = K3D.paint('pk-sand', 512, 512, (c, w, h) => { c.fillStyle = '#b3a3a6'; c.fillRect(0, 0, w, h); const r = K3D.rng ? K3D.rng(5) : rnd; for (let i = 0; i < 5200; i++) { c.fillStyle = r() < 0.5 ? 'rgba(70,58,86,0.16)' : 'rgba(255,240,220,0.16)'; c.fillRect(r() * w, r() * h, 1 + r() * 2.4, 1 + r() * 1.6); } c.lineWidth = 2; for (let y = 10; y < h; y += 22) { c.strokeStyle = 'rgba(72,60,92,0.20)'; c.beginPath(); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x / w * Math.PI * 4 + y) * 5); c.stroke(); } });
+    const sm = sandT.clone(); sm.wrapS = sm.wrapT = T.RepeatWrapping; sm.repeat.set(300, 6); sm.needsUpdate = true;
+    const sand = mesh(sandG, K3D.toon('#d8c8c4', { map: sm }), { ink: false, cast: false }); sand.position.set(0, -0.45, z0 - 20); K.add(sand);
+    const wall = mesh(new T.BoxGeometry(2400, 2.2, 1.2), toonM('#5d5880'), { ink: false }); wall.position.set(0, -0.2, z0 + 3); K.add(wall);
     if (B) for (let x = -500; x <= 700; x += 6) B.add(x, 1.4, z0 + 3.4, x % 12 ? '#ffe0a0' : '#ffb0d0', { size: 0.16, speed: 2, phase: x * 0.08 });
     // the pier: a boardwalk on legs out to sea, bulbs both sides, a little wheel and a helter-skelter at the end
-    const pr = o.pier || { x: 120, z0: -146, z1: -300, w: 12 };
     const plen = pr.z0 - pr.z1;
     const deck = mesh(new T.BoxGeometry(pr.w, 0.6, plen), K3D.toon('#ffffff', { map: P.wood('#6a4a3a') })); deck.position.set(pr.x, 2.8, (pr.z0 + pr.z1) / 2); K.add(deck);
     for (let z = pr.z0; z > pr.z1; z -= 8) for (const sx of [-1, 1]) { const lg = mesh(K3D.geo('pk-pierLeg', () => new T.CylinderGeometry(0.4, 0.4, 4, 8).translate(0, 0.8, 0)), toonM('#3a2f3f'), { inkW: 0.7 }); lg.position.set(pr.x + sx * (pr.w / 2 - 0.5), 0, z); K.add(lg); }
@@ -983,8 +1135,32 @@ const PARK = (function () {
     const sp = []; for (let i = 0; i <= 80; i++) { const u = i / 80, a = u * Math.PI * 7; sp.push(new T.Vector3(Math.cos(a) * 3.6, 15 - u * 14, Math.sin(a) * 3.6)); }
     const slide = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sp), 200, 0.6, 6), toonM('#f2c14e')); slide.scale.set(1, 1, 1); hs.add(slide);
     if (B) { hs.updateMatrixWorld(true); for (let i = 0; i <= 80; i += 2) { const p = sp[i].clone().applyMatrix4(hs.matrixWorld); B.add(p.x, p.y + 0.6, p.z, '#ffe07a', { size: 0.2, speed: 6, phase: i * 0.4 }); } }
-    // boats far out with a light each (a lighthouse blinking on the point)
+    // the far coast: two dark headlands with the lamps of small towns along their feet
+    const coast = (x0, x1, hh, sd) => {
+      const n = 90, pos = [], col = [], idx = [], low = new T.Color('#4a3464'), high = new T.Color('#2a2350');
+      for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, e = Math.sin(Math.PI * Math.pow(u, 0.8)), y = e * hh * (0.62 + 0.24 * Math.sin(u * 7 + sd) + 0.12 * Math.sin(u * 19 + sd * 2) + 0.05 * Math.sin(u * 53)); for (const v of [0, 1]) { pos.push(x, v ? Math.max(0, y) : -1, z0 - 1010); const c = v ? high : low; col.push(c.r, c.g, c.b); } if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide })); m.userData.live = true; K.add(m);
+      if (B) for (let i = 0; i < 34; i++) { const u = 0.1 + 0.8 * Math.pow(rnd(), 0.8), t = rnd(); B.add(x0 + (x1 - x0) * u, 1.6 + t * t * hh * 0.3 * Math.sin(Math.PI * u), z0 - 1004, rnd() < 0.7 ? '#ffd890' : '#ffb070', { size: 0.55 + rnd() * 0.4, phase: rnd() * 9 }); }
+    };
+    coast(-1150, -430, 58, 1); coast(330, 1150, 76, 4);
+    // fishing boats on the swell, each with its lantern
+    const hullM = ['#a8433a', '#3a6a8a', '#d8a848', '#4a7a5a'], boats = [[-300, 120, 0], [-176, 230, 1], [-64, 90, 2], [16, 330, 3], [246, 150, 1], [330, 260, 2], [432, 110, 0]].filter(q => Math.abs(q[0] - pr.x) > pr.w / 2 + 14 || z0 - q[1] < pr.z1 - 20).map(([x, dz, k], i) => {
+      const g = new T.Group(); g.position.set(x, -0.36, z0 - dz); g.rotation.y = 0.5 + i * 1.7; g.scale.setScalar(1.5); K.add(g);
+      const hull = mesh(K3D.geo('pk-boatHull', () => { const q = new T.CylinderGeometry(1.5, 1.0, 1.5, 14, 1).scale(2.1, 1, 0.8); const at = q.attributes.position; for (let j = 0; j < at.count; j++) if (at.getX(j) > 2) at.setY(j, at.getY(j) + (at.getX(j) - 2) * 0.55); q.computeVertexNormals(); return q; }), toonM(hullM[k])); hull.position.y = 0.4; g.add(hull);
+      const cab = mesh(K3D.geo('pk-boatCab', () => new T.BoxGeometry(1.5, 1.3, 1.3)), toonM('#e8dcc4')); cab.position.set(-0.9, 1.7, 0); g.add(cab);
+      const win = new T.Mesh(K3D.geo('pk-boatWin', () => new T.BoxGeometry(1.54, 0.5, 0.9)), P.flatM('#ffd890', 1.1)); win.position.set(-0.9, 1.85, 0); g.add(win);
+      const mast = mesh(K3D.geo('pk-boatMast', () => new T.CylinderGeometry(0.07, 0.1, 5, 8)), toonM('#4a3428')); mast.position.set(0.5, 3.3, 0); g.add(mast);
+      if (k !== 3) { const sail = mesh(K3D.geo('pk-boatSail', () => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([0.6, 5.6, 0, 0.6, 1.6, 0, 3.1, 1.7, 0.35], 3)); q.setIndex([0, 1, 2]); q.computeVertexNormals(); return q; }), K3D.toon(['#f0e4c8', '#d86a4a', '#c8d8e0'][k % 3], { side: T.DoubleSide })); g.add(sail); }
+      const lan = new T.Mesh(K3D.geo('pk-boatLamp', () => new T.SphereGeometry(0.24, 10, 8)), P.flatM('#ffdf9a', 2.2)); lan.position.set(-0.9, 2.75, 0); g.add(lan);
+      P.halo(K, x, 4.2, z0 - dz, 7, '#ffcf80', 0.5); LIT[i].set(x, 3.8, z0 - dz, 0.75);
+      return { g, k: i * 1.9 };
+    });
+    let bt = 0; K.tick(dt => { bt += dt; for (const q of boats) { q.g.position.y = -0.36 + Math.sin(bt * 0.8 + q.k) * 0.22; q.g.rotation.z = Math.sin(bt * 0.9 + q.k) * 0.06; q.g.rotation.x = Math.sin(bt * 0.7 + q.k * 2) * 0.05; } });
+    // the lighthouse on its rocks, its lamp turning
     const lh = new T.Group(); lh.position.set(-420, 0, z0 - 260); K.add(lh);
+    for (const [x, y, z, r] of [[0, -1, 0, 9], [9, -2, 3, 6], [-9, -2.5, -1, 6.5], [3, -2, 8, 5], [16, -2, -2, 3.4], [-16, -2, 4, 3]]) { const rk = mesh(K3D.geo('pk-rock', () => new T.IcosahedronGeometry(1, 1)), toonM('#4c4664')); rk.position.set(x, y, z); rk.scale.set(r, r * 0.62, r); rk.rotation.y = x; lh.add(rk); }
+    LIT[7].set(-420, 31, z0 - 260, 1.1);
     const lhT = mesh(new T.CylinderGeometry(3, 4.5, 30, 12), K3D.toon('#ffffff', { map: P.stripes('#f4ecd8', '#d8483a', 6, { v: true }) })); lhT.position.y = 15; lh.add(lhT);
     const beam = new T.Mesh(new T.ConeGeometry(14, 160, 16, 1, true).translate(0, -80, 0).rotateZ(Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color('#fff6d0').multiplyScalar(0.12), transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
     beam.position.y = 31; lh.add(beam);
@@ -1109,8 +1285,15 @@ const PARK = (function () {
      flowers along its edge; F.done() after the last. Flower heads are a little bright, so they glow faintly in the dark. */
   P.flowers = function (K, max = 6000) {
     const cols = ['#ff6a8a', '#ffd24a', '#ff9ad6', '#fff2e0', '#b48aff', '#ff8a4a', '#7ad0ff'];
-    const im = new T.InstancedMesh(K3D.geo('pk-flower', () => new T.IcosahedronGeometry(0.14, 0)), new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18 }), max);
-    const stems = new T.InstancedMesh(K3D.geo('pk-tuft', () => new T.ConeGeometry(0.16, 0.42, 5).translate(0, 0.21, 0)), toonM('#2a5a3a'), max);
+    // (a real little flower: five petals cupped round a raised middle; and a clump of leaves under it)
+    const tris = (key, f) => K3D.geo(key, () => { const p = []; f((...q) => p.push(...q)); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; });
+    const im = new T.InstancedMesh(tris('pk-flower', tri => {
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, at = (r, w, y) => [Math.cos(a + w) * r, y, Math.sin(a + w) * r]; tri(...at(0.02, 0, 0), ...at(0.17, 0.42, 0.05), ...at(0.17, -0.42, 0.05)); tri(...at(0.17, 0.42, 0.05), ...at(0.215, 0, 0.075), ...at(0.17, -0.42, 0.05)); }
+      for (let k = 0; k < 5; k++) { const a = k * 1.2566, b = a + 1.2566; tri(0, 0.09, 0, Math.cos(b) * 0.06, 0.02, Math.sin(b) * 0.06, Math.cos(a) * 0.06, 0.02, Math.sin(a) * 0.06); }
+    }), new T.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.16, side: T.DoubleSide }), max);
+    const stems = new T.InstancedMesh(tris('pk-tuft', tri => {
+      for (let k = 0; k < 7; k++) { const a = k * 0.8976, r = 0.13 + (k % 3) * 0.05, h = 0.42 - (k % 3) * 0.1, c = Math.cos(a), s = Math.sin(a); tri(-s * 0.05, 0, c * 0.05, s * 0.05, 0, -c * 0.05, c * r, h, s * r); }
+    }), toonM('#2f6a44', { side: T.DoubleSide }), max);
     im.castShadow = false; stems.castShadow = false;
     const m4 = new T.Matrix4(), q = new T.Quaternion(), v = new T.Vector3(), one = new T.Vector3(1, 1, 1), col = new T.Color();
     let n = 0;
@@ -1137,6 +1320,59 @@ const PARK = (function () {
       done() { im.count = stems.count = n; im.instanceMatrix.needsUpdate = stems.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; K.add(im); K.add(stems); },
     };
     return F;
+  };
+
+  /* ---------- meadow: the grass itself ----------
+     P.meadow(K, spots): long grass standing on the lawns, at spots [x, y, z]: blades, seed heads, daisies, clover and
+     bluebells, painted once and set out as crossed cards. Its own dice, so it never moves anything else. */
+  P.meadow = function (K, spots) {
+    const r = dice(4817), kinds = ['blades', 'blades', 'seeds', 'daisy', 'bells', 'clover'], sets = {};
+    const tex = kind => K3D.paint('pk-meadow|' + kind, 192, 128, (c, w, h) => {
+      const q = dice(300 + kind.length * 71), n = kind === 'clover' ? 16 : 38;
+      for (let i = 0; i < n; i++) {
+        const x = 18 + q() * (w - 36), l = (0.45 + q() * 0.5) * (kind === 'clover' ? 0.5 : 1) * (h - 12) * (1 - Math.abs(x / w - 0.5) * 0.8), lean = (x / w - 0.5) * 34 + (q() - 0.5) * 22, k = q();
+        c.fillStyle = mixC('#1c4a3a', '#5fa05c', k); c.strokeStyle = '#0d2420'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(x - 3.4, h); c.quadraticCurveTo(x - 2 + lean * 0.3, h - l * 0.6, x + lean, h - l); c.quadraticCurveTo(x + 3 + lean * 0.3, h - l * 0.55, x + 3.4, h); c.closePath(); c.stroke(); c.fill();
+      }
+      const heads = (m, f) => { for (let i = 0; i < m; i++) { const x = 26 + (i + 0.2 + q() * 0.6) / m * (w - 52), y = h * (0.12 + q() * 0.36); c.strokeStyle = '#3f7a4e'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(x + (q() - 0.5) * 14, h); c.quadraticCurveTo(x, h * 0.7, x, y); c.stroke(); f(x, y); } };
+      if (kind === 'seeds') heads(9, (x, y) => { c.fillStyle = '#c9b27a'; for (let k = 0; k < 6; k++) { c.beginPath(); c.ellipse(x + (k % 2 ? 3 : -3), y + k * 4.5, 2.4, 4.4, k % 2 ? 0.5 : -0.5, 0, 6.3); c.fill(); } });
+      if (kind === 'daisy') heads(6, (x, y) => { c.fillStyle = '#f6f2ff'; c.strokeStyle = '#5a5480'; c.lineWidth = 0.8; for (let k = 0; k < 9; k++) { const a = k * 0.698; c.beginPath(); c.ellipse(x + Math.cos(a) * 6.5, y + 8 + Math.sin(a) * 6, 4.6, 2.6, a, 0, 6.3); c.fill(); c.stroke(); } c.fillStyle = '#ffc94a'; c.beginPath(); c.arc(x, y + 8, 3.8, 0, 6.3); c.fill(); });
+      if (kind === 'bells') heads(7, (x, y) => { for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? '#8f8cff' : '#6f7cf0'; c.beginPath(); const bx = x + (k % 2 ? 5 : -5), by = y + 4 + k * 8; c.moveTo(bx - 1, by - 5); c.quadraticCurveTo(bx - 6, by + 2, bx - 6, by + 5); c.lineTo(bx + 6, by + 5); c.quadraticCurveTo(bx + 6, by + 2, bx + 1, by - 5); c.fill(); } });
+      if (kind === 'clover') for (let i = 0; i < 26; i++) { const x = 16 + q() * (w - 32), y = h - 12 - q() * 38; c.fillStyle = mixC('#2f7a50', '#6cb46a', q()); for (let k = 0; k < 3; k++) { const a = k * 2.094 - 1.57; c.beginPath(); c.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4.8, 0, 6.3); c.fill(); } }
+    });
+    const geo = K3D.geo('pk-meadowCard', () => { const p = [], n = [], u = [], ix = []; for (let k = 0; k < 3; k++) { const a = k * 1.0472, c = Math.cos(a) * 0.62, s = Math.sin(a) * 0.62, i0 = k * 4; p.push(-c, -0.02, -s, c, -0.02, s, c, 0.72, s, -c, 0.72, -s); for (let i = 0; i < 4; i++) n.push(0, 1, 0); u.push(0, 0, 1, 0, 1, 1, 0, 1); ix.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3, i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(ix); return g; });
+    // (drifts: one kind keeps to its own patch, so the lawn reads as patches of wild flowers and not as confetti)
+    for (const s of spots) { const k = Math.sin(s[0] * 0.21) + Math.sin(s[2] * 0.17 + 2) + r() * 1.3, kind = k > 1.75 ? 'daisy' : k > 1.2 ? 'seeds' : k < -0.95 ? 'bells' : k < -0.4 ? 'clover' : 'blades'; (sets[kind] = sets[kind] || []).push(s); }
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), v = new T.Vector3(), sc = new T.Vector3();
+    for (const kind of new Set(kinds)) {
+      const list = sets[kind]; if (!list) continue;
+      const im = new T.InstancedMesh(geo, M('meadow|' + kind, () => K3D.toon('#ffffff', { map: tex(kind), alphaTest: 0.4 })), list.length);
+      list.forEach((s, i) => { const k = 0.7 + r() * 0.75; m4.compose(v.set(s[0], s[1], s[2]), q.setFromAxisAngle(up, r() * 3.14), sc.set(k, k * (0.75 + r() * 0.5), k)); im.setMatrixAt(i, m4); });
+      im.castShadow = false; im.receiveShadow = true; im.name = 'meadow'; K.add(im);
+    }
+  };
+
+  // grass beside a way: at(s) gives its middle and the direction across it [x, z, nx, nz]; from `inner` out to `outer`
+  // metres either side, thick near the way and thinner further off, wherever ok(x, z) says lawn and nothing stands
+  P.meadowAlong = function (K, at, len, o = {}) {
+    const r = dice(9241), cell = 2, taken = new Map(), box = new T.Box3(), sz = new T.Vector3(), spots = [], y = o.y || (() => 0);
+    for (const g of K.root.children) {
+      if (g.isInstancedMesh || g.isPoints || g.isSprite || g.name === 'tree') continue;
+      box.setFromObject(g); if (box.isEmpty()) continue; box.getSize(sz); if (sz.x > 40 || sz.z > 40 || box.min.y > 1.2) continue;
+      for (let a = Math.floor(box.min.x / cell); a <= Math.floor(box.max.x / cell); a++) for (let b = Math.floor(box.min.z / cell); b <= Math.floor(box.max.z / cell); b++) { const k = a + ',' + b; if (!taken.has(k)) taken.set(k, []); taken.get(k).push([box.min.x, box.max.x, box.min.z, box.max.z]); }
+    }
+    const clear = (x, z) => !(taken.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)) || []).some(b => x > b[0] - 0.2 && x < b[1] + 0.2 && z > b[2] - 0.2 && z < b[3] + 0.2);
+    const inner = o.inner || 2.5, outer = o.outer || 26, per = o.per || 5;
+    for (let s = 0; s < len; s += 1) {
+      const [x, z, nx, nz] = at(s); if (x == null) continue;
+      for (let i = 0; i < per; i++) {
+        const d = (inner + Math.pow(r(), 1.8) * (outer - inner)) * (r() < 0.5 ? -1 : 1), px = x + nx * d + (r() - 0.5) * 2, pz = z + nz * d + (r() - 0.5) * 2;
+        // (in clumps, with short grass between them)
+        if (Math.sin(px * 0.55 + Math.sin(pz * 0.31) * 2) + Math.sin(pz * 0.6 + Math.sin(px * 0.27) * 2) < -0.5) continue;
+        if (o.ok(px, pz) && clear(px, pz)) spots.push([px, y(px, pz), pz]);
+      }
+    }
+    P.meadow(K, spots); return spots.length;
   };
 
   return P;

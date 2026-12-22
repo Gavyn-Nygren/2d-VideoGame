@@ -6,6 +6,7 @@
      btnLabel(id, what)          -> plain text for a canvas hint: 'W', '↑', 'A', '✕', '▲', '●' ...
      btnHTML(id, what)           -> the same button as HTML for a card
      drawBtn(id, what, x, y, o)  -> draws the button on the game canvas (o: { size, label, alpha, align }); returns its width
+     btnLine(id, str, size, o)   -> a sentence for the canvas with its key names as buttons: { w, draw(x, y, col) }
      what is 'left', 'right', 'jump', 'down', 'act', 'act2', 'act3' or 'move' (left + right)
      (act2 / act3: the second and third actions of a level with def.act2 / def.act3; there a controller's act is the right
      trigger, act2 the right bumper and act3 X. In a legend, Pip's <kbd>Q</kbd> and Bo's <kbd>,</kbd> mean act2,
@@ -69,7 +70,7 @@ function btnLabel(id, what) {
   const d = playerDevice(id);
   if (what === 'move') return d.kind === 'pad' ? 'stick' : btnLabel(id, 'left') + ' ' + btnLabel(id, 'right');
   if (what === 'hop') return d.kind === 'kb' ? HOP_CAPS[keysetFor(id)] : d.kind === 'touch' ? '▲' : glyph('a', id);
-  if (d.kind === 'kb') return KEYCAPS[keysetFor(id)][what] || '';
+  if (d.kind === 'kb') return KEYCAPS[keysetFor(id)][what === 'up' ? 'jump' : what] || ''; // (up and jump are one key)
   if (d.kind === 'touch') return TOUCH_ACT[what] || ARROWS[what] || '';
   if (what === 'jump') return glyph('a', id);
   if (what === 'act') return glyph(padActGlyph(), id);
@@ -262,14 +263,48 @@ function drawBtn(id, what, x, y, o = {}) {
     rr(x0, y - s / 2, bw, s, isActW(what) ? s / 2 : s * 0.28); ctx.fill();
   } else {
     // a keycap (keyboard), or the stick's direction (controller)
-    ctx.fillStyle = '#15132b'; rr(x0, y - s / 2 + 2, bw, s, s * 0.26); ctx.fill();
-    ctx.fillStyle = '#26244a'; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.fill();
-    ctx.strokeStyle = d.kind === 'pad' ? 'rgba(255,255,255,0.45)' : '#6a66a8'; ctx.lineWidth = 1.5; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.stroke();
+    ctx.fillStyle = '#8f897c'; rr(x0, y - s / 2 + 2, bw, s, s * 0.26); ctx.fill();
+    ctx.fillStyle = '#f4efe4'; rr(x0, y - s / 2, bw, s - 1, s * 0.26); ctx.fill();
+    ctx.fillStyle = '#ffffff'; rr(x0 + 1.5, y - s / 2 + 1, bw - 3, s * 0.42, s * 0.2); ctx.fill();
   }
-  text(lab, x0 + bw / 2, y + (isBtn || d.kind === 'touch' ? 0.5 : 0), Math.round(s * 0.6), '#fff', 'center', 'body');
+  text(lab, x0 + bw / 2, y + (isBtn || d.kind === 'touch' ? 0.5 : 0), Math.round(s * 0.6), isBtn || d.kind === 'touch' ? '#fff' : '#23262d', 'center', 'body');
   if (o.label) text(o.label, x0 + bw + s * 0.3, y + 0.5, Math.round(s * 0.62), o.color || C.paper, 'left', 'body');
   ctx.restore();
   return total;
+}
+
+// A sentence with buttons in it: btnLine(0, 'Jump! W', 14).draw(x, y, '#fff') writes "Jump!" and draws Pip's W key. Every
+// word that is the name of one of that player's buttons now (btnLabel) becomes the button. w is the whole width; x is the
+// left end, y the middle. o: { font: a css font, caps: true for capitals, cap: how big a button is next to the letters,
+// btn(label, x, y, w, s): draws a button in the level's own style }.
+const LINE_BTNS = ['act', 'jump', 'left', 'right', 'down', 'act2', 'act3'];
+function btnLine(id, str, size, o = {}) {
+  const names = LINE_BTNS.map(w => btnLabel(id, w)), font = o.font || `700 ${size}px "Atkinson Hyperlegible", system-ui, sans-serif`, S = Math.round(size * (o.cap || 1.4));
+  const bare = w => String(w || '').replace(/[:,.!?]+$/, ''), key = w => (w ? names.indexOf(bare(w) || w) : -1), bits = [];
+  const say = s => { const l = bits[bits.length - 1]; if (l && l.k < 0) l.s += s; else bits.push({ k: -1, s }); };
+  const words = String(str).replace(/(\S)([\/+])(?=\S)/g, (m, a, b) => (names.includes(a) ? a + ' ' + b + ' ' : m)).split(' ');
+  words.forEach((w, i) => {
+    let k = key(w); const prev = words[i - 1], next = words[i + 1];
+    if (w === '/' && key(prev) >= 0 && key(next) >= 0) k = -1;                                                       // "W / S"
+    if (/^[A-Z]$/.test(w) && (!prev || /[:.!?]$/.test(prev)) && next && key(next) < 0 && !/^[\/+]$/.test(next)) k = -1; // "A girder!"
+    if (k >= 0) { bits.push({ k, s: names[k] }); const end = w.slice(bare(w) ? bare(w).length : 1); say(end + ' '); } else say(w + ' ');
+  });
+  const last = bits[bits.length - 1]; if (last && last.k < 0) { last.s = last.s.replace(/ $/, ''); if (!last.s) bits.pop(); }
+  ctx.save(); ctx.font = font;
+  for (const b of bits) if (b.k < 0) { if (o.caps) b.s = b.s.toUpperCase(); b.w = ctx.measureText(b.s).width; }
+  ctx.font = `700 ${Math.round(S * 0.6)}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+  for (const b of bits) if (b.k >= 0) b.w = Math.max(S, Math.ceil(ctx.measureText(b.s).width) + S * 0.5);
+  ctx.restore();
+  return {
+    w: bits.reduce((a, b) => a + b.w, 0), keys: bits.filter(b => b.k >= 0).length,
+    draw(x, y, col) {
+      for (const b of bits) {
+        if (b.k < 0) { ctx.font = font; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(b.s, x, y); }
+        else if (o.btn) o.btn(b.s, x, y, b.w, S); else drawBtn(id, LINE_BTNS[b.k], x, y - 1, { size: S, align: 'left' });
+        x += b.w;
+      }
+    },
+  };
 }
 
 /* ---------- cards: each player's controls, one row per action ---------- */
@@ -396,7 +431,7 @@ function showReadyCard() {
       <div class="rdy-duo" data-ready-duo></div>
       <p class="rdy-swap" data-ready-swap hidden></p>
       <p class="rdy-foot" data-ready-foot role="status" aria-live="polite"></p>
-    </div>`);
+    </div>`, true);
   readyRender();
   // a 3D level: the card says "Loading..." until three.js and the 3D kit are in (or turns into the plain card if they can't be)
   if (def.view3d && K3D.state !== 'ready') K3D.need().then(() => { if (G.mode === 'ready' && G.levelIndex === i) readyRender(); });

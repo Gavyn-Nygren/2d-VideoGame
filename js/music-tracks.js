@@ -5,7 +5,7 @@
 const SONGS = {
   /* ---------- menus: the Pip & Bo theme, warm and easy-going ---------- */
   menu: {
-    bpm: 104, vol: 0.15, root: 60, scale: 'major', form: ['A', 'A2', 'B', 'A2'],
+    bpm: 104, vol: 0.20, root: 60, scale: 'major', form: ['A', 'A2', 'B', 'A2'],
     inst: { lead: 'flute', bass: 'bass', arp: 'pluck', pad: 'softpad' },
     bass: '0 . . 0 2 . 0 .', arp: '0 1 2 1 3 1 2 1',
     drums: { k: 'x.......x.x.....', w: '....x.......x...', z: 'o.o.o.o.o.o.o.o.' },
@@ -365,6 +365,31 @@ const SONGS = {
       A2: { ch: [0, 0, 5, 4], lead: ['7 - 6 4', '2 - 0 -', '0 - 2 5', '4 - 6 -'] },
     },
   },
+  /* World 25 Zombie Acres by day, while you build: a slow porch tune */
+  zombieday: {
+    bpm: 92, vol: 0.36, root: 57, scale: 'dorian', form: ['A', 'A2', 'B', 'A2'],
+    inst: { lead: 'harmonica', bass: 'upright', comp: 'banjo', pad: 'softpad' },
+    bass: '0 . . 2 0 . 2 .', comp: '. x . x . x x .',
+    drums: { k: 'x.......x.......', c: '....o.......o...', z: 'o.o.o.o.o.o.o.o.' },
+    sec: {
+      A: { ch: [0, 3, 0, 4], lead: ['4 - 2 0 2 - 4 -', '5 - 3 5 7 - - .', '4 - 2 4 7 - 4 2', '1 - 4 - 1 - - .'] },
+      A2: { ch: [0, 3, 6, 0], lead: ['7 - 4 2 4 - 7 -', '9 - 7 5 7 - - .', '8 - 6 4 3 - 1 -', '0 - 2 - 0 - - .'] },
+      B: { ch: [2, 6, 3, 4], lead: ['6 - 4 6 9 - - .', '8 - 6 3 6 - - .', '7 - 5 3 5 - 7 -', '6 - 4 1 -1 - - .'] },
+    },
+  },
+  /* World 25 Zombie Acres when a boss comes: the same dread at a gallop */
+  zombieboss: {
+    bpm: 144, vol: 0.35, root: 55, scale: 'harmonic', form: ['A', 'A', 'B', 'A2'],
+    inst: { lead: 'brass', bass: 'tuba', arp: 'pizz', pad: 'strings' }, oct: { arp: 1 },
+    bass: '0 . 0 0 3 . 0 2', arp: '0 2 1 2 0 2 1 2',
+    drums: { t: 'x..x..x.x..x..x.', k: 'x.......x.......', s: '....x.......x...', m: 'x...............' },
+    sec: {
+      A: { ch: [0, 0, 5, 4], lead: ['0 - . 0 2 - 4 -', '7 - 6 7 4 - - .', '5 - . 7 5 - 2 -', '4 - 6 - 8 - 6 -'] },
+      A2: { ch: [0, 3, 4, 0], lead: ['7 - 9 - 11 - 9 7', '10 - 7 - 5 - 3 -', '4 - 6 8 11 - 8 -', '7 - 4 - 0 - - .'] },
+      B: { ch: [3, 5, 1, 4], lead: ['3 5 7 5 3 5 7 10', '9 - 7 - 5 - 2 -', '1 3 5 3 1 3 5 8', '6 - 8 - 11 - - .'],
+        drums: { k: 'x.x.x.x.x.x.x.x.', s: '....x.......x.xx', t: '..............xx' } },
+    },
+  },
   /* World 30 Time Chase (boss): the clock is ticking */
   timechase: {
     bpm: 156, vol: 0.45, root: 57, scale: 'harmonic', form: ['A', 'A', 'B'],
@@ -379,7 +404,7 @@ const SONGS = {
   },
   /* World 31 Shrunk in the Backyard: tiptoe */
   shrunk: {
-    bpm: 100, vol: 0.65, root: 57, scale: 'harmonic', form: ['A'],
+    bpm: 100, vol: 0.59, root: 57, scale: 'harmonic', form: ['A'],
     inst: { lead: 'pizz', bass: 'tuba', lead2: 'flute' }, oct: { lead: 1, lead2: 1 },
     bass: '0 . . . 2 . . .',
     drums: { w: 'x...x...x...x.x.', z: '..o...o...o...o.' },

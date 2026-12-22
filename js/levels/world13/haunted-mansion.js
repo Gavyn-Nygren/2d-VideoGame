@@ -1,1314 +1,440 @@
-/* Pip & Bo - Level 13-3 Haunted Mansion (team, World 13 Spooky Hollow). */
+/* Pip & Bo - Level 13-3 Haunted Mansion (team, World 13 Spooky Hollow). Rebuilt December 2026: one night through the whole house. */
 'use strict';
 
-/* ===== 13-3 Haunted Mansion (mode 'mansion', team) — Gavyn's own idea =====
-   "One player carries a flashlight that reveals hidden ghost platforms; the other can only move while the light is off
-   them; portraits that swap players; a ghost race." Silly-spooky, nobody gets hurt.
-   - The HOLDER has the flashlight. The action ('light') turns it on and off. While it is on, ▲ / ▼ tilt the beam (so no
-     jumping with the light on) and ◀ ▶ walk and turn it. The beam is a soft yellow cone: stone walls and floors stop it,
-     and so do the ghosts it lands on. With the light on the holder has careful feet: they stop at a floor's edge (a
-     little teeter, "Whoa, careful!") instead of walking off, and aiming down near an edge they lean over it, so the lamp
-     moves out past the edge and the beam reaches what lies below (light off to hop down).
-   - Sleepy ghosts lie about as platforms (faint outlines). Light one and it wakes up, glows minty and holds the MOVER up
-     (only the mover: the holder falls through with a "Tee-hee! Not you!"). It stays awake MANSION.awake s after the
-     beam leaves (flickering at the end), then dozes off again.
-   - The MOVER is spooked still while the beam touches them ("Eep!"): no walking or jumping, sideways speed stops at
-     once and gravity still pulls (a startled drop, never a hover). They can move again MANSION.shake s after the light
-     leaves them. So the holder lights the ghosts ahead of (or below) the mover and keeps the beam off them.
-   - Haunted portraits: the mover presses the action ('swap') at one and Pip and Bo swap places in a puff of purple
-     smoke. The flashlight stays in the holder's hand, so a portrait brings the light to where only the mover could go.
-     Jobs swap every room. Rooms: Foyer, Library (a floating ghost book lifts the mover), Portrait Gallery (two
-     portraits: leapfrog the light ahead), Attic Race (Bertie the friendly sheet ghost races you to the attic door:
-     both must get there first; a miss restarts the race with a gold head start).
-   - Soft failure only: off the bottom is "Boo-hoo!" and a puff of purple smoke back on your last safe floor; a ghost
-     that dozes off under the mover is a "Whoops!" (both count as Falls). Gold help: wide-awake ghosts after 2 falls in
-     a room (or a long time stuck), a narrow beam after 5 Eeps in a room, Flap the bat shows the way when you are stuck.
-   Map chars (parsed here): g ghost platform (a run of them is one ghost), p haunted portrait (the mover stands at it),
-   d candle stand, E the door (the engine's door rect, taken over here). Room def: { title, tip, holder: 0|1, style:
-   'foyer'|'library'|'gallery'|'attic', act, deco: [...], cat: [c, r], books: [{ c, w, low, high, period, pause }],
-   race: { route: [[x, y]...], time }, plan: [...] (the designed route: the bat and the computer use it. A step is
-   { portrait: i, hold?: [c, r] } or { lean: [c, r, face] }: the holder's floor cell at an edge to light the next ghosts
-   from above, which the bat shows ("Shine down here!") and the holder's chip explains) }.
-   Every top-level name starts with mansion / MANSION (Sfx.extra.mansion* too); level state lives in G.mst. */
-const MANSION = {
-  // the flashlight beam
-  range: 330, half: 0.25, halfNarrow: 0.16, rays: 27, step: 4, tiltV: 1.9, tiltMax: 1.45, handX: 8, handY: 11,
-  // leaning over a floor's edge to shine down (beam tilted below -leanTilt, fully leaned at -leanFull), and careful
-  // feet: with the light on, the holder stops at a floor's edge with the centre at most `lip` px over it
-  leanReach: 34, leanTilt: 0.2, leanFull: 0.55, lip: 6, teeterCD: 2.5,
-  // the ghosts
-  awake: 3.0, wideAwake: 6.0, flicker: 0.8, slab: 12,
-  // the mover's freeze
-  shake: 0.25, eepGap: 0.5,
-  // portraits and calls
-  swapCD: 1.0, swapSafe: 0.7, portraitReach: 22, callCD: 1.0, callLife: 1.4,
-  // flow
-  introHold: 0.4, exitHold: 0.35, winHold: 1.6, badgeT: 6, newsLife: 3.6,
-  // help
-  goldFalls: 2, goldStuck: 55, narrowEeps: 5, batAfter: 22, nudgeFrozen: 1.6, nudgePortrait: 3,
-  // the race
-  raceCount: 2.6, headStart: 5, slowMul: 0.82, lostHold: 2.6,
-};
-const mansionIx = (c, r) => r * COLS + c;
-const mansionBig = () => (typeof hudBig === 'function' && hudBig());
-const mansionCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: the computer's character
+/* ===== 13-3 Haunted Mansion (mode 'mansion', team) - Gavyn's own idea =====
+   "One player carries a flashlight that reveals hidden ghost platforms; the other can only move while the light is off them; portraits that
+   swap players; a ghost race." All of it is here, in one walk through a house that is cut open like a doll's house: the garden, the great
+   hall, a library that fills with ink, a gallery where the way leads through the paintings, the ballroom with the Big Boo, and a race against
+   a small ghost over the attic and the roofs to the bell. Painted by mansion-art.js (SPOOK.manor).
+   World px, y down. One camera keeps both in the picture (Lens.fit).
+   FIXED JOBS for the whole level:
+   PIP HAS THE FLASHLIGHT. Hold the action: the light is on, the arrows turn it (it leans to what it could hit), ◀ ▶ still walk, slowly and never over an edge. Light
+     off: run and ▲ jump. The light wakes sleepy ghosts (they are platforms for S.awake s), dazes spooks and knights, finds the hidden baby
+     ghosts, and shows the Big Boo.
+   BO HAS THE GHOST SACK. Action: a swing with it. A dazed spook drifts to him and goes into it, one that is not dazed only bounces off. Holding ▲ in a fall
+     lets the sack fill with air: he floats over gaps that Pip can't jump. In the light he stands frozen ("Eep!"), on the ground only.
+   Being touched by a spook, an axe, a plate or the dark below is a "Boo!": he turns into a little ghost, floats back to the last safe spot and
+     is himself again after S.boo s. Nobody loses the level; every Boo counts for the medal.
+   WAY: every platform in the order of the way: 'floor' 'ledge' 'ghost' (only solid when awake) 'lift' (moves) 'chand' (swings) 'jelly' (throws)
+     'crumb' (falls a moment after a step). Doors GATES: the first needs the key that a crowned spook carries, the second both heroes.
+   BOSS bossStep(): he hides, Pip finds him with the light, he falls down dazed, Bo tears a sheet off him (S.tugs swings), then he strikes back;
+     three sheets. Under the last is Bertie, who only wanted to race. RACE raceStep(). END bellStep(): the bell, the morning.
+   MEDAL: time, Boos, baby ghosts. IDLE: 12 s without a person pressing anything = a break.
+   MODES.mansion.plan(st) says what each should do now; the prompts and the computer's brain read it. */
+(() => {
+  const TAU = Math.PI * 2, M = () => SPOOK.manor, A = () => SPOOK.patch, K = () => SHRUNK, HS = 1.34;
+  const S = { run: 268, acc: 2300, jump: 645, g: 1780, fall: 860, glide: 128, coy: 0.1, buf: 0.13, range: 440, half: 0.27, stick: 0.62, awake: 5.2, eep: 0.22, daze: 1.1, swing: 0.28, cd: 0.36, reach: 98, boo: 1.35, inv: 1.3, spook: 82, tugs: 5, seen: 0.75, dazeT: 5, idleWait: 12, goldT: 230, silverT: 380 };
+  const L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
 
-/* ---------- each player's own keys (keyboard, controller or touch) for the hint chips ---------- */
-function mansionDev(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function mansionKeys(id, role) {
-  const dev = mansionDev(id);
-  if (role === 'hold') return dev === 'pad' ? glyph('act') + ' light on/off · stick ▲▼ aim'
-    : dev === 'touch' ? 'light button on/off · ▲ ▼ aim'
-    : id === 0 ? 'F light on/off · W S aim' : '/ light on/off · ↑ ↓ aim';
-  return dev === 'pad' ? 'stick move · ' + glyph('a') + ' jump · ' + glyph('act') + ' at a painting: swap'
-    : dev === 'touch' ? '◀ ▶ move · ▲ jump · swap button at a painting'
-    : id === 0 ? 'A D move · W jump · F at a painting: swap' : '← → move · ↑ jump · / at a painting: swap';
-}
-function mansionLeanKeys(id) {
-  const dev = mansionDev(id);
-  return 'walk to the edge · ' + (dev === 'pad' ? glyph('act') + ' light · stick ▼ aims down' : dev === 'touch' ? 'light button · ▼ aims down'
-    : id === 0 ? 'F light · S aims down' : '/ light · ↓ aims down');
-}
-const mansionActKey = id => { const d = mansionDev(id); return d === 'pad' ? glyph('act') : d === 'touch' ? 'the swap button' : id === 0 ? 'F' : '/'; };
-// the top-bar legend shows each player's keys for their job in this room (the framework adds "F <act label>")
-const MANSION_LEGEND = {
-  hold: ['<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump <kbd>W</kbd><kbd>S</kbd> aim (light on)', '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump <kbd>↑</kbd><kbd>↓</kbd> aim (light on)'],
-  move: ['<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> drop', '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>↓</kbd> drop'],
-};
-function mansionLegend(st) {
-  try {
-    const lg = Object.assign({}, LEVELS[G.levelIndex].legend || {});
-    for (const id of [0, 1]) lg[id === 0 ? 'pip' : 'bo'] = MANSION_LEGEND[id === st.holder ? 'hold' : 'move'][id];
-    setLegend(lg);
-  } catch (e) { /* the level's own legend stays */ }
-}
-// the touch buttons and the legend name each player's own action this room (one act label per level in the framework)
-let mansionLabelEls = null;
-function mansionActLabels(st) {
-  try {
-    if (!mansionLabelEls || !mansionLabelEls.every(o => document.contains(o.el))) mansionLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.pad-only');
-      const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.dataset.legp !== undefined ? +box.dataset.legp : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of mansionLabelEls) {
-      const want = o.id < 0 ? 'light/swap' : o.id === st.holder ? 'light' : 'swap';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
+  /* ---------- the house ---------- */
+  const F = (x0, x1, y, look, o) => Object.assign({ k: 'floor', x0, x1, y, look }, o || {}), L = (look, x, y, w, o) => Object.assign({ k: 'ledge', look, x0: x - w / 2, x1: x + w / 2, y }, o || {}), Z = (x, y, w = 124) => ({ k: 'ghost', x0: x - w / 2, x1: x + w / 2, y });
+  const WAY = [
+    F(-520, 430, 0, 'garden'), Z(532, -10), Z(712, -34), F(850, 1200, -40, 'garden'),
+    F(1200, 1760, -40, 'hall'), Z(1910, -58, 140), F(2060, 3500, -40, 'hall'), L('plank', 2640, -138, 130), Z(2800, -232), L('plank', 2968, -326, 150), L('chand', 3150, -352, 150, { k: 'chand', cx: 3150, amp: 46, T: 3.6 }), L('balc', 3390, -330, 220),
+    F(3500, 4560, -330, 'library'), L('shelf', 3660, -430, 160), L('shelf', 3850, -528, 150), Z(4040, -622), L('shelf', 4230, -716, 160), L('shelf', 4010, -808, 130, { k: 'lift', cx: 4010, amp: 70, T: 4.4 }), L('shelf', 3770, -900, 160), Z(3640, -996), L('shelf', 3810, -1088, 150), Z(3995, -1180), L('shelf', 4200, -1272, 130, { k: 'lift', cx: 4200, amp: 60, T: 4 }), L('shelf', 4020, -1368, 160), L('balc', 4380, -1465, 360),
+    F(4560, 4790, -1465, 'gallery'), L('ship', 4905, -1468, 150, { k: 'lift', bob: 13, T: 3 }), Z(5082, -1486), L('ship', 5262, -1474, 150, { k: 'lift', bob: 16, T: 3.4 }), L('ship', 5470, -1500, 140, { k: 'lift', bob: 12, T: 2.7 }), F(5640, 5850, -1465, 'gallery'),
+    L('bread', 5966, -1488, 146), L('jelly', 6136, -1440, 104, { k: 'jelly', up: 905 }), L('cheese', 6318, -1640, 150), L('cup', 6484, -1570, 96), Z(6596, -1510, 110), F(6680, 6880, -1465, 'gallery'), L('stone', 7160, -1484, 96, { bo: true }), F(7440, 7760, -1465, 'gallery', { far: true }),
+    F(7760, 9360, -1465, 'ball'), F(9360, 9560, -1465, 'attic'), L('board', 9652, -1510, 132, { k: 'crumb' }), L('board', 9822, -1566, 132, { k: 'crumb' }), L('board', 9992, -1622, 132, { k: 'crumb' }), L('plank', 10166, -1600, 190), Z(10350, -1664), L('board', 10510, -1732, 126, { k: 'crumb' }), L('plank', 10690, -1790, 170),
+    F(10800, 11100, -1760, 'tiles'), F(11235, 11480, -1800, 'tiles'), L('tiles', 11596, -1876, 104), L('tiles', 11756, -1952, 104), Z(11915, -2034), L('stone', 12094, -2114, 130), L('stone', 12246, -2208, 130), L('stone', 12094, -2302, 130), L('stone', 12246, -2396, 130), F(12010, 12420, -2490, 'stone', { top: true }),
+  ];
+  WAY.forEach((p, i) => { p.i = i; }); const IX = f => WAY.findIndex(f), LAST = WAY.length - 1, BALL = IX(p => p.look === 'ball'), BO = IX(p => p.bo), FAR = IX(p => p.far), LIB = IX(p => p.look === 'library'), GAL = IX(p => p.look === 'gallery');
+  const FY = -1465, ARENA = [7850, 9270], CX = 8560, SIZE = [262, 214, 166], BELL = 12215;
+  const pitY = x => x < 1200 ? 250 : x < 3500 ? 200 : x < 4560 ? 1e9 : x < 7760 ? FY + (x > 4790 && x < 5640 ? 62 : 150) : x < 9360 ? 1e9 : x < 10760 ? FY + 160 : x < 11900 ? -1470 : -1700;
+  // [where a hero has to be, where it comes from, what: '' a spook, 'key']
+  const SPOOKS = [[1330, 1560, -230, ''], [2150, 2480, -260, ''], [2230, 2020, -330, ''], [2700, 3300, -480, 'key'], [3700, 4240, -690, '', -520], [3700, 3560, -1010, '', -860], [3700, 4260, -1330, '', -1180], [5660, 5960, -1660, ''], [6200, 6420, -1800, ''], [6690, 6990, -1660, ''], [6700, 7300, -1700, ''], [7450, 7300, -1650, ''], [10100, 10420, -1840, ''], [10830, 11160, -1950, ''], [11600, 11900, -2210, '']];
+  const KNIGHTS = [[1650, -40], [2400, -40], [5770, FY], [7690, FY]], BOOKS = [[-560, 4400, -640], [-740, 3600, -830], [-930, 4400, -1010], [-1110, 3600, -1200], [-1290, 4400, -1390]];
+  const BABIES = [[250, -70], [640, -170], [1120, -200], [1480, -290], [1935, -210], [2260, -330], [2500, -150], [2850, -480], [3330, -130], [3580, -560], [4300, -470], [3930, -760], [4420, -900], [3560, -1130], [4130, -1080], [3850, -1500], [4480, -1590], [5082, -1640], [5380, -1720], [6040, -1650], [6440, -1770], [6780, -1700], [7300, -1590], [7620, -1660], [9480, -1640], [9900, -1780], [10350, -1840], [10960, -1900], [11420, -1930], [11900, -2200]];
+  const MARKS = [[0, 'The Garden', 'Nobody has been asked in'], [1210, 'The Great Hall', 'Mind the axes'], [3510, 'The Library', 'Quiet, please'], [4570, 'The Long Gallery', 'Step inside'], [7770, 'The Ballroom', 'Who put the candles out?'], [9370, 'The Attic', 'Race you to the bell!'], [10790, 'The Roofs', 'Nearly there']];
 
-/* ---------- the room: ghosts, books, portraits, candles, the door ---------- */
-function mansionRoom(st, L) {
-  const def = L.def, g = L.grid;
-  st.k = def.roomIndex || 0;
-  st.holder = def.holder; st.mover = 1 - def.holder;
-  st.style = def.style || 'foyer';
-  st.plats = []; st.books = []; st.portraits = []; st.candles = [];
-  st.ghostAt = new Int16Array(COLS * ROWS).fill(-1);
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c];
-    if (ch === 'g' && st.ghostAt[mansionIx(c, r)] < 0) {
-      let c1 = c; while (c1 + 1 < COLS && g[r][c1 + 1] === 'g') c1++;
-      const pl = { id: st.plats.length, c0: c, c1, r, x: c * T, y: r * T, w: (c1 - c + 1) * T, h: MANSION.slab, t: 0, lit: false, wake: 0, seen: 0, ph: (hash(c, r) % 100) / 16, book: false, stood: false };
-      st.plats.push(pl);
-      for (let k = c; k <= c1; k++) st.ghostAt[mansionIx(k, r)] = pl.id;
-    } else if (ch === 'p') st.portraits.push({ i: st.portraits.length, c, r, x: c * T + T / 2, y: (r + 1) * T, cd: 0, anim: 0, used: 0, look: 0, near: 0, art: (st.portraits.length + st.k) % 3 });
-    else if (ch === 'd') st.candles.push({ x: c * T + T / 2, y: (r + 1) * T, ph: (hash(r, c) % 100) / 10 });
+  /* ---------- it begins ---------- */
+  const snd = (n, p) => Sfx.play('mansion' + n, p), fx = (x, y, fn) => Lens.fx(x, y, fn), word = (x, y, s, col = '#ffe9a0', size = 22) => { const w = G.mst.words; if (s && w) { w.push({ x, y, s, col, size, t: 0 }); if (w.length > 14) w.shift(); } }, paper = (X, Y, n, cols) => { for (let i = 0; i < n; i++) confetti(X + (Math.random() - 0.5) * 60, Y + (Math.random() - 0.5) * 40); if (cols) FX.shards(X, Y, n >> 1, cols, 420); };
+  function begin(st) {
+    st.way = WAY.map(p => Object.assign({}, p, { on: 0, awake: 0, sag: 0, dx: 0, dy: 0 })); st.h = [0, 1].map(id => ({ id, x: id ? 150 : 90, y: 0, vx: 0, vy: 0, on: st.way[0], i: 0, face: 1, coy: 0, buf: 0, act: 0, cd: 0, boo: 0, inv: 0, eep: 0, safe: { x: id ? 150 : 90, y: 0 }, glide: 0, far: 0, land: 0 }));
+    st.beam = { on: false, a: -0.12, k: 0, len: S.range }; st.bad = []; st.sp = SPOOKS.map(q => ({ q })); st.kn = KNIGHTS.map(([x, y], i) => ({ x, y, t: i * 0.7, a: 0, off: 0 })); st.bk = BOOKS.map(q => ({ q })); st.babies = BABIES.map(([x, y], k) => ({ x, y, k, found: 0, lit: 0 })); st.found = 0; st.trail = []; st.bag = 0; st.key = 0; st.gates = [0, 0, 0];
+    st.ink = null; st.boss = null; st.race = null; st.bell = null; st.state = 'go'; st.mark = -1; st.dark = 0; st.dawn = 0; st.bolt = 0; st.boltT = 3; st.shots = []; st.words = []; st.hp = 0; st.ht = 0; st.prev = [{}, {}]; K().fx(st); Lens.free = true; const c = camGoal(st); Lens.cut(c.z * 1.15, c.x, c.y); G.slow = 1;
   }
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if ('gpd'.includes(g[r][c])) g[r][c] = '.';
-  for (const bd of def.books || []) {
-    const pl = { id: st.plats.length, x: bd.c * T, y: bd.low * T, w: (bd.w || 3) * T, h: MANSION.slab, t: 0, lit: false, wake: 0, seen: 0, ph: 0, book: true, stood: false,
-      y0: bd.low * T, y1: bd.high * T, period: bd.period || 9, pause: bd.pause || 1.4, s: 0, dy: 0, c0: bd.c, c1: bd.c + (bd.w || 3) - 1 };
-    st.plats.push(pl); st.books.push(pl);
-  }
-  st.exit = L.door; L.door = null;
-  st.deco = def.deco || [];
-  st.cat = def.cat ? { x: def.cat[0] * T + T / 2, y: (def.cat[1] + 1) * T, face: def.cat[2] || -1, mew: 0, cd: 0, look: 0 } : null;
-  st.plan = def.plan || [];
-  // per-room state
-  st.light = false; st.tilt = 0.35; st.cast = null; st.ride = null;
-  st.frz = { on: false, after: 0, t: 0, endT: 9 }; st.safeT = 0; st.callCD = 0; st.call = null;
-  st.safe = G.players.map(p => ({ x: p.x, y: p.y })); st.safeStand = [0, 0];
-  st.roomT = 0; st.exitT = 0; st.phase = 'play'; st.winT = 0;
-  st.roomFalls = 0; st.roomEeps = 0; st.wide = false; st.narrow = false; st.stuckT = 0;
-  st.pops = []; st.news = null; st.nudge = { frozenT: 0, portT: 0 };
-  st.bat = { x: W / 2, y: -40, on: false, t: 0, flap: 0 };
-  st.giggleCD = 0; st.drops = 0; st.wasOn = -1;
-  st.teeter = 0; st.teeterCD = 0; st.leanStep = null; st.leanT = 0; st.winTick = 0;
-  st.race = def.race ? mansionNewRace(def.race, st.raceMisses || 0) : null;
-  st.stats.roomT[st.k] = 0;
-  for (const p of G.players) p.face = 1;
-  if (G.mode === 'play') { mansionLegend(st); mansionActLabels(st); }
-}
-function mansionNewRace(rd, misses) {
-  const pts = rd.route.map(([x, y]) => ({ x, y })), segs = [];
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); segs.push(d); len += d; }
-  const wait = MANSION.raceCount + MANSION.headStart * misses;
-  return { pts, segs, len, time: rd.time / (misses >= 2 ? MANSION.slowMul : 1), wait, t: 0, prog: 0, phase: 'count', misses, x: pts[0].x, y: pts[0].y, face: 1, say: null, sayT: 0, lostT: 0 };
-}
-const mansionSolid = pl => pl.t > 0 || (MODES.mansion.debug && !pl.book);
+  const alive = h => h.boo <= 0, ground = h => h.on, lead = st => (st.h[0].x > st.h[1].x ? st.h[0] : st.h[1]), solid = p => !(p.k === 'ghost' && p.on < 0.35) && !(p.k === 'crumb' && p.gone > 0);
+  const lamp = h => [h.x + h.face * 14, h.y - 30];
 
-/* ---------- the beam: rays from the holder's hand, stopped by stone, ghosts and the mover ---------- */
-// where the beam starts: the hand in front of the holder. Shining down (tilt below -leanTilt) near a floor's edge, the
-// holder leans over it and the lamp moves out past the edge (so a holder near the edge can light what lies below).
-function mansionHand(cx, feet, face, tilt, grounded) {
-  const base = { x: cx + face * MANSION.handX, y: feet - PH + MANSION.handY, lean: 0 };
-  if (tilt == null || !grounded || tilt > -MANSION.leanTilt) return base;
-  const r = Math.floor((feet + 1) / T), stone = x => tile(Math.floor(x / T), r) === '#';
-  let seen = false;
-  for (let d = -PW / 2; d <= MANSION.leanReach; d += 2) {
-    const x = cx + face * d;
-    if (stone(x)) { seen = true; continue; }
-    if (!seen) continue;
-    const c = Math.floor(x / T), edge = face > 0 ? c * T : (c + 1) * T;
-    if (tile(c, r - 1) === '#') return base;   // (a wall there, not an edge)
-    const k = clamp((-tilt - MANSION.leanTilt) / (MANSION.leanFull - MANSION.leanTilt), 0, 1);
-    const lx = edge + face * 4, ly = feet - 6;
-    return { x: base.x + (lx - base.x) * k, y: base.y + (ly - base.y) * k, lean: k, edge };
+  /* ---------- the tick ---------- */
+  function tick(st, dt) {
+    if (!st.h) return; K().track(st); st.waiting = st.state === 'go' && K().idle(st, dt, S.idleWait); st.clock += dt; const P = G.players;
+    st.in = [0, 1].map(id => { const i = P[id].input, up = !!(i.jump || i.up), act = !!i.act, was = st.prev[id], o = { left: !!i.left, right: !!i.right, up, down: !!i.down, act, jumpHit: P[id].pendingJump || up && !was.up, actHit: P[id].pendingAct || act && !was.act }; st.prev[id] = { up, act }; return o; });
+    if (G.introT <= 0 && !st.waiting) { st.T += dt; platforms(st, dt); if (st.state === 'go') { for (const h of st.h) hero(st, h, dt); light(st, dt); spooks(st, dt); knights(st, dt); books(st, dt); ink(st, dt); gates(st, dt); if (st.boss) bossStep(st, dt); if (st.race) raceStep(st, dt); shots(st, dt); } else bellStep(st, dt); babies(st, dt); if (st.state === 'go') help(st, dt); }
+    for (const w of st.words) w.t += dt; st.words = st.words.filter(w => w.t < 1.15); for (const p of P) { p.pendingJump = false; p.pendingAct = false; } st.boltT -= dt; if (st.boltT < 0) { st.boltT = 5 + (st.clock * 7.3) % 6; st.bolt = 1; if (st.dawn < 0.1) snd('Thunder'); } st.bolt = Math.max(0, st.bolt - dt * 2.4);
+    const w = st.boss && st.boss.st === 'daze' ? ['light', 'pull'] : ['light', 'sack']; if (w.join() !== st.lastW) { st.lastW = w.join(); K().actLabels(w); } K().tickFx(st, dt); camera(st, dt); mirror(st);
+    const x = lead(st).x; let m = 0; MARKS.forEach((q, i) => { if (x >= q[0]) m = i; }); if (m > st.mark && st.clock > 0.3) { st.mark = m; HUD.chapter(MARKS[m][1], MARKS[m][2]); }
   }
-  return base;
-}
-function mansionOrigin(h, face, tilt) { return mansionHand(h.x + h.w / 2, h.y + h.h, face, tilt, h.grounded); }
-// the cast the game makes for a holder facing `face` with the beam at `tilt` (tests and the computer use it too)
-function mansionCastFor(st, h, face, tilt, mover) {
-  const o = mansionOrigin(h, face, tilt);
-  return mansionCast(st, o.x, o.y, face, tilt, mansionHalf(st), mover || null);
-}
-// cast from (ox, oy) facing face (+1 right, -1 left), tilt radians up; mover = a rect the beam spooks (or null).
-// Returns { pts: [x0, y0, x1, y1, ...] ray ends, plats: Set of ghost ids lit, hit: the mover was touched, ox, oy }
-function mansionCast(st, ox, oy, face, tilt, half, mover) {
-  const n = MANSION.rays, R = MANSION.range, S = MANSION.step, grid = G.level.grid, res = { pts: [], plats: new Set(), hit: false, ox, oy, face, tilt, half };
-  for (let i = 0; i < n; i++) {
-    const a = tilt + half * (2 * i / (n - 1) - 1), dx = face * Math.cos(a), dy = -Math.sin(a);
-    let ex = ox + dx * R, ey = oy + dy * R;
-    for (let d = 3; d <= R; d += S) {
-      const x = ox + dx * d, y = oy + dy * d;
-      if (mover && x > mover.x - 1 && x < mover.x + mover.w + 1 && y > mover.y - 1 && y < mover.y + mover.h + 1) { res.hit = true; ex = x; ey = y; break; }
-      const tx = Math.floor(x / T), ty = Math.floor(y / T);
-      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) { ex = x; ey = y; break; }
-      const gi = st.ghostAt[ty * COLS + tx];
-      if (gi >= 0 && y - ty * T <= MANSION.slab) { res.plats.add(gi); ex = x; ey = y; break; }
-      if (grid[ty][tx] === '#') { ex = x; ey = y; break; }
-      let hb = -1;
-      for (const b of st.books) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { hb = b.id; break; }
-      if (hb >= 0) { res.plats.add(hb); ex = x; ey = y; break; }
+  function platforms(st, dt) {
+    for (const p of st.way) {
+      const ox = p.x0, oy = p.y; if (p.k === 'ghost') { if (p.awake > 0) p.awake -= dt; p.on = clamp(p.on + (p.awake > 0 ? 5 : -4) * dt, 0, 1); p.sag += ((st.h.some(h => h.on === p) ? 1 : 0) - p.sag) * Math.min(1, dt * 12); if (p.awake <= 0 && p.was) { p.was = false; snd('Doze'); } }
+      else if (p.k === 'chand') { p.ang = Math.sin(st.T * TAU / p.T) * p.amp; const w = p.x1 - p.x0; p.x0 = p.cx + p.ang - w / 2; p.x1 = p.x0 + w; p.y = WAY[p.i].y + Math.abs(p.ang) * -0.12; }
+      else if (p.k === 'lift') { if (p.amp) { const w = p.x1 - p.x0; p.x0 = p.cx + Math.sin(st.T * TAU / p.T) * p.amp - w / 2; p.x1 = p.x0 + w; } p.y = WAY[p.i].y + (p.bob ? Math.sin(st.T * TAU / p.T + p.i) * p.bob : 0); }
+      else if (p.k === 'crumb') { if (p.step > 0) { p.step -= dt; if (p.step <= 0) { p.gone = 3.2; snd('Crumb'); fx((p.x0 + p.x1) / 2, p.y, (X, Y) => { FX.shards(X, Y, 12, ['#a87450', '#5f3e2c', '#d99a62'], 260); FX.dust(X, Y, 0, 8, 'rgba(200,180,170,0.5)'); }); } } else if (p.gone > 0) p.gone -= dt; }
+      p.dx = p.x0 - ox; p.dy = p.y - oy;
     }
-    res.pts.push(ex, ey);
   }
-  return res;
-}
-// is the point inside the beam fan of a cast?
-function mansionLitAt(cs, x, y) {
-  if (!cs) return false;
-  const P = cs.pts, n = P.length / 2;
-  let inside = false;
-  const vx = k => (k < 0 ? cs.ox : P[k * 2]), vy = k => (k < 0 ? cs.oy : P[k * 2 + 1]);
-  for (let i = -1, j = n - 1; i < n; j = i++) {
-    const xi = vx(i), yi = vy(i), xj = vx(j), yj = vy(j);
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-const mansionHalf = st => (st.narrow ? MANSION.halfNarrow : MANSION.half);
 
-function mansionBeam(st, h, m, dt) {
-  st.cast = null;
-  for (const pl of st.plats) pl.lit = false;
-  if (st.light && h.alive && st.phase === 'play') {
-    st.cast = mansionCastFor(st, h, h.face, st.tilt, m.alive && st.safeT <= 0 ? m : null);
-    for (const id of st.cast.plats) st.plats[id].lit = true;
+  /* ---------- the two heroes ---------- */
+  function boo(st, h, why, col = '#e6f2ff') {
+    if (h.boo > 0 || h.inv > 0 || st.state !== 'go') return false; h.boo = S.boo; h.on = null; h.from = [h.x, h.y]; h.glide = 0; h.vx = h.vy = 0; st.stats.boos++; st.stats.per[h.id]++; snd('Boo'); rumble(h.id, 0.6, 180); fx(h.x, h.y - 30, (X, Y) => { FX.smoke(X, Y, 12, 'rgba(210,190,255,0.7)', 15); FX.ring(X, Y, 60, '#c8a8ff', 5, 0.3); }); word(h.x, h.y - 90, why, col, 30); Lens.kick(0, 7); return true;
   }
-  const awake = st.wide ? MANSION.wideAwake : MANSION.awake;
-  for (const pl of st.plats) {
-    const was = pl.t > 0;
-    if (pl.lit) { pl.t = awake; pl.seen = 1; } else pl.t = Math.max(0, pl.t - dt);
-    if (pl.t > 0 && !was) { pl.wake = 1; Sfx.play('mansionWake'); if (MODES.mansion.rand() < 0.5) mansionPop(st, pl.x + pl.w / 2, pl.y - 14, MODES.mansion.rand() < 0.5 ? 'hee hee!' : 'tee hee!', '#b8ffe6', 13); st.stats.woken++; }
-    if (pl.t <= 0 && was) Sfx.play('mansionDoze');
-    pl.wake = Math.max(0, pl.wake - dt * 3);
+  function hero(st, h, dt) {
+    const i = st.in[h.id], me = h.id; if (h.act > 0) h.act -= dt; if (h.cd > 0) h.cd -= dt; if (h.inv > 0) h.inv -= dt; if (h.eep > 0) h.eep -= dt; if (h.land > 0) h.land -= dt;
+    if (h.boo > 0) { h.boo -= dt; let s = h.safe; if (st.ink !== null && s.y > st.ink - 50 && h.x < 4560) { const o = st.h[1 - me], best = st.way.filter(p => p.i > LIB && p.i < GAL && p.k === 'ledge' && p.y < st.ink - 70).sort((a, b) => b.y - a.y)[0]; s = o.boo <= 0 && o.on && o.y < st.ink - 40 ? { x: o.x, y: o.y } : best ? { x: (best.x0 + best.x1) / 2, y: best.y } : s; } const u = ease(1 - h.boo / S.boo); h.x = mix(h.from[0], s.x, u); h.y = mix(h.from[1], s.y - 6, u) - Math.sin(u * Math.PI) * 90; if (h.boo <= 0) { h.x = s.x; h.y = s.y - 6; h.vy = 0; h.inv = S.inv; snd('Pop'); fx(h.x, h.y - 30, (X, Y) => { FX.ring(X, Y, 44, '#ffffff', 5, 0.25); FX.sparks(X, Y, 10, '#ffe9a0'); }); } return; }
+    const held = me === 0 && i.act, stuck = me === 1 && h.eep > 0 && h.on, d = stuck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0), max = S.run * (held ? 0.42 : h.glide > 0.5 ? 0.96 : 1); if (d) h.face = d; const a = S.acc * (h.on ? 1 : 0.72) * dt, want = d * max; h.vx = h.push > 0 ? h.vx : h.vx + clamp(want - h.vx, -a, a); if (h.push > 0) h.push -= dt;
+    h.buf = i.jumpHit && !held && !stuck ? S.buf : h.buf - dt; h.coy = h.on ? S.coy : h.coy - dt; if (h.on) { h.x += h.on.dx; h.y = h.on.y; } if (stuck) h.vx = 0;
+    if (h.buf > 0 && h.coy > 0) { h.vy = -S.jump; h.on = null; h.coy = h.buf = 0; h.cut = false; snd('Jump', me ? 1.12 : 1); st.stats.jumps++; } if (!i.up && h.vy < -260 && !h.on && !h.cut && !h.thrown) { h.vy *= 0.55; h.cut = true; }
+    const y0 = h.y; h.x += h.vx * dt; if (!h.on) { const fl = me === 1 && i.up && h.vy > 0 && !(h.push > 0); h.glide += ((fl ? 1 : 0) - h.glide) * Math.min(1, dt * 9); if (fl && h.vy > S.glide) h.vy += (S.glide - h.vy) * Math.min(1, dt * 14); else h.vy += S.g * dt; h.vy = Math.min(h.vy, S.fall); h.y += h.vy * dt; } else h.glide *= 1 - Math.min(1, dt * 12); if (held && h.on) h.x = clamp(h.x, h.on.x0 + 5, h.on.x1 - 5);
+    const wall = st.gates.findIndex((g, n) => !g && GATEX[n] !== undefined && h.x > GATEX[n] - 24 && h.x < GATEX[n] + 40); if (wall >= 0) { h.x = GATEX[wall] - 24; h.vx = Math.min(0, h.vx); } if (st.boss && st.boss.st !== 'gone') h.x = clamp(h.x, ARENA[0], ARENA[1]); h.x = Math.max(h.x, -380); if (h.x > 12400) h.x = 12400; if (st.race && h.x < 7790) h.x = 7790;
+    // on to what is under the feet
+    if (h.on && (!solid(h.on) || h.x < h.on.x0 - 9 || h.x > h.on.x1 + 9)) { const next = st.way.find(p => p !== h.on && solid(p) && Math.abs(p.y - h.y) < 9 && h.x >= p.x0 - 9 && h.x <= p.x1 + 9); if (next) { h.on = next; h.y = next.y; h.i = next.i; } else { h.on = null; h.vy = 0; } }
+    if (!h.on && h.vy >= 0) for (const p of st.way) if (h.x > p.x0 - 11 && h.x < p.x1 + 11 && y0 <= p.y - Math.min(0, p.dy) + 7 && h.y >= p.y && solid(p) && !(i.down && p.k === 'ledge' && h.drop > 0)) { if (p.k === 'jelly') { h.y = p.y; h.vy = -p.up; h.thrown = true; p.boing = 1; snd('Boing'); fx(h.x, p.y, (X, Y) => { FX.ring(X, Y, 60, '#ffb0d0', 5, 0.3); FX.sparks(X, Y, 12, '#ff9ac0', -1.57, 1, 300); }); h.i = p.i; break; } const hard = h.vy; h.on = p; h.y = p.y; h.vy = 0; h.i = p.i; h.thrown = false; h.push = 0; h.land = 0.16; if (p.k === 'crumb' && !(p.step > 0)) p.step = 0.62; if (p.k === 'ghost') snd('Soft'); else snd('Step', 0.9 + (h.x % 7) / 40); if (hard > 500) fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 6, 'rgba(210,200,230,0.5)')); break; }
+    if (h.on) { h.drop = 0; if (i.down && !held && h.on.k === 'ledge' && h.on.i > 0) { h.drop = 0.2; h.on = null; h.y += 8; h.vy = 60; } else if (['floor', 'ledge'].includes(h.on.k)) h.safe = { x: clamp(h.x, h.on.x0 + 26, h.on.x1 - 26), y: h.on.y, i: h.on.i }; } else if (h.drop > 0) h.drop -= dt;
+    if (h.on && Math.abs(h.vx) > 120) { h.stepT = (h.stepT || 0) + Math.abs(h.vx) * dt; if (h.stepT > 62) { h.stepT = 0; snd('Step', 0.8 + Math.random() * 0.2); } }
+    if (h.y > pitY(h.x)) { if (h.x > 4790 && h.x < 5640) { snd('Splash'); fx(h.x, FY + 40, (X, Y) => FX.splash(X, Y, 1.4, '#8ad0e0')); } h.inv = 0; boo(st, h, h.x > 4790 && h.x < 5640 ? 'Splash!' : 'Boo!'); }
+    if (me === 1 && i.actHit && h.cd <= 0) sack(st, h);
+    // the camera can't hold them both: the last one is carried after the other
+    const o = st.h[1 - me]; if (h.x < o.x - 1080 || h.y > o.y + 720 || h.y < o.y - 720 && h.i < o.i) { h.far += dt; if (h.far > 1.6 && o.on && ['floor', 'ledge'].includes(o.on.k)) { h.far = 0; h.safe = { x: o.x - 20, y: o.y }; h.boo = S.boo; h.from = [h.x, h.y]; h.on = null; } } else h.far = 0;
   }
-}
-// static ghosts live in the tile grid as one-way planks while they are awake (so jumps, landings and the computer's map
-// all work the usual way); for the holder they are taken out while the holder moves
-function mansionSync(st) {
-  const g = G.level.grid;
-  for (const pl of st.plats) if (!pl.book) { const ch = mansionSolid(pl) ? '=' : '.'; for (let c = pl.c0; c <= pl.c1; c++) g[pl.r][c] = ch; }
-}
-function mansionHide(st, hide) {
-  const g = G.level.grid;
-  for (const pl of st.plats) if (!pl.book && mansionSolid(pl)) for (let c = pl.c0; c <= pl.c1; c++) g[pl.r][c] = hide ? '.' : '=';
-}
+  const GATEX = [3478, 7744, 9344];
+  function sack(st, h) { // one swing: dazed spooks go in, the others bounce off
+    h.act = S.swing; h.cd = S.cd; snd('Swing'); const x = h.x + h.face * 34, y = h.y - 34, near = (q, r = S.reach) => Math.hypot(q.x - x, q.y - y) < r;
+    for (const q of st.bad) { if (q.gone || q.st === 'in' || !near(q)) continue; if (q.daze > 0) { q.st = 'in'; q.t = 0; q.x0 = q.x; q.y0 = q.y; st.bag++; st.stats.caught++; snd('Suck'); word(q.x, q.y - 50, ['Gotcha!', 'In you go!', 'Got one!'][st.bag % 3], '#c8ffd8'); if (q.key) { st.key = 1; snd('Key'); word(q.x, q.y - 86, 'The key!', '#ffd76a', 28); } } else { q.vx = h.face * 420; q.vy = -120; q.out = 0.9; snd('Hee'); word(q.x, q.y - 40, 'Hee hee!', '#d8c8ff', 19); } }
+    for (const q of st.bk) if (q.on && !q.off && near(q)) { q.off = 0.001; q.vy = -260; q.vx = h.face * 300; snd('Bonk'); st.stats.books++; hitStop(0.05); fx(q.x, q.y, (X, Y) => { FX.hit(X, Y, { k: 0.8 }); paper(X, Y, 10, ['#fff4dc', '#ffffff', '#e8dcc0']); }); word(q.x, q.y - 40, 'Shut!'); }
+    for (const q of st.shots) if (!q.back && near(q, 90)) { q.back = true; q.vx = (st.boss.x - q.x) * 1.6; q.vy = -420; snd('Bonk', 1.2); word(q.x, q.y - 30, 'Return!'); }
+    const b = st.boss; if (b && b.st === 'daze' && Math.hypot(b.x - h.x, b.y - h.y + 20) < SIZE[b.n] * 0.5 + 84) { b.tug++; b.pull = 1; b.side = Math.sign(h.x - b.x) || 1; b.t = Math.max(b.t, 1.3); snd('Tug', 0.9 + b.tug * 0.1); hitStop(0.04); Lens.kick(b.side * 7, 0); rumble(1, 0.5, 120); fx(h.x, h.y - 36, (X, Y) => FX.sparks(X, Y, 10, '#ffd76a')); word(b.x + b.side * 60, b.y - SIZE[b.n] * 0.5, ['Pull!', 'PULL!', 'Rrrip!', 'RRRIP!', ''][Math.min(4, b.tug - 1)], '#ffe07a', 22 + b.tug * 3); }
+  }
 
-/* ---------- floating ghost books (Library): they drift up and down, and lift the mover while awake ---------- */
-function mansionBookY(b, s) {
-  const tr = (b.period - 2 * b.pause) / 2, k = s % b.period, ease = u => u * u * (3 - 2 * u);
-  if (k < b.pause) return b.y0;
-  if (k < b.pause + tr) return b.y0 + (b.y1 - b.y0) * ease((k - b.pause) / tr);
-  if (k < 2 * b.pause + tr) return b.y1;
-  return b.y1 + (b.y0 - b.y1) * ease((k - 2 * b.pause - tr) / tr);
-}
-function mansionBooks(st, dt) {
-  for (const b of st.books) { b.s += dt; const ny = mansionBookY(b, b.s); b.dy = ny - b.y; b.y = ny; }
-}
-function mansionRide(st, p) {
-  const b = st.ride;
-  if (!b) return;
-  if (!mansionSolid(b) || p.x >= b.x + b.w - 1 || p.x + p.w <= b.x + 1) { st.ride = null; return; }
-  moveY(p, (b.y - p.h) - p.y, true);
-}
-function mansionBookLand(st, p, prevBottom) {
-  let on = null;
-  for (const b of st.books) {
-    if (!mansionSolid(b) || p.vy < 0) continue;
-    if (p.x >= b.x + b.w - 1 || p.x + p.w <= b.x + 1) continue;
-    const top = b.y, was = prevBottom <= top + 2 + Math.max(0, -b.dy);
-    if (was && p.y + p.h >= top - 0.5) { if (st.ride !== b && p.vy > 200) { Sfx.play('land'); p.sx = 1.2; p.sy = 0.82; } p.y = top - p.h; p.vy = 0; on = b; break; }
+  /* ---------- the flashlight ---------- */
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function light(st, dt) {
+    const h = st.h[0], i = st.in[0], b = st.beam, was = b.on; b.on = i.act && alive(h); b.k += ((b.on ? 1 : 0) - b.k) * Math.min(1, dt * 16); if (b.on !== was) snd('Click', b.on ? 1.2 : 0.9); if (!b.on) { b.a = h.face > 0 ? -0.12 : Math.PI + 0.12; b.to = null; return; }
+    const [x, y] = lamp(h), dx = (i.right ? 1 : 0) - (i.left ? 1 : 0), dy = (i.down ? 1 : 0) - (i.up ? 1 : 0), want = dx || dy ? Math.atan2(dy, dx || (dy ? h.face * 0.12 : h.face)) : h.face > 0 ? -0.12 : Math.PI + 0.12;
+    const T = []; for (const p of st.way) if (p.k === 'ghost') T.push([(p.x0 + p.x1) / 2, p.y + 8, 40, p, p.awake > S.awake - 0.5 ? 0.3 : 0]); for (const q of st.bad) if (q.st !== 'in') T.push([q.x, q.y, 24, q, -0.12]); for (const q of st.babies) if (!q.found) T.push([q.x, q.y, 16, q, 0.12]); for (const q of st.kn) T.push([q.x, q.y - 90, 40, q, q.off > 1 ? 0.6 : 0.06]); const B = st.boss; if (B && ['hide', 'daze', 'swoop'].includes(B.st)) T.push([B.x, B.y, SIZE[B.n] * 0.4, B, -0.3]);
+    let best = null, bd = S.stick; for (const q of T) { const D = Math.hypot(q[0] - x, q[1] - y); if (D > S.range + q[2]) continue; const e = Math.abs(wrap(Math.atan2(q[1] - y, q[0] - x) - want)) + q[4]; if (e < bd) { bd = e; best = q; } } b.to = best && best[3];
+    const goal = best ? Math.atan2(best[1] - y, best[0] - x) : want; b.a += wrap(goal - b.a) * Math.min(1, dt * 11); if (Math.abs(Math.cos(b.a)) > 0.2) h.face = Math.cos(b.a) > 0 ? 1 : -1;
+    const lit = (X, Y, r, half = S.half) => { const D = Math.hypot(X - x, Y - y); return D < S.range + r && Math.abs(wrap(Math.atan2(Y - y, X - x) - b.a)) < half + Math.atan2(r, Math.max(30, D)) * 0.8; };
+    for (const p of st.way) if (p.k === 'ghost' && lit((p.x0 + p.x1) / 2, p.y + 8, 26)) { if (p.awake <= 0) { snd('Wake'); p.was = true; st.stats.woken++; fx((p.x0 + p.x1) / 2, p.y + 6, (X, Y) => { FX.ring(X, Y, 60, '#9affd0', 5, 0.35); FX.sparks(X, Y, 10, '#c8ffe8'); }); } p.awake = S.awake; }
+    for (const q of st.bad) if (q.st !== 'in' && lit(q.x, q.y, 20)) { if (q.daze <= 0) snd('Daze'); q.daze = S.daze; q.lit = (q.lit || 0) + dt; }
+    for (const q of st.babies) if (!q.found && lit(q.x, q.y, 14)) { q.lit += dt; if (q.lit > 0.22) { q.found = 0.001; q.n = st.found++; snd('Baby', 1 + (st.found % 6) * 0.07); fx(q.x, q.y, (X, Y) => { FX.ring(X, Y, 40, '#ffe9ff', 4, 0.3); FX.sparks(X, Y, 14, '#fff2b0'); }); word(q.x, q.y - 34, ['Peekaboo!', 'Found you!', 'Hello!'][st.found % 3], '#ffe0f4', 19); } }
+    for (const q of st.kn) if (lit(q.x, q.y - 90, 26)) { if (q.off <= 0) snd('Clank'); q.off = 1.9; }
+    const o = st.h[1], D = Math.hypot(o.x - x, o.y - 26 - y); if (alive(o) && D > 44 && D < S.range && Math.abs(wrap(Math.atan2(o.y - 26 - y, o.x - x) - b.a)) < 0.12 + 14 / D) { if (o.eep <= 0 && o.on) { st.stats.eeps++; if (st.clock - (st.eepT || -9) > 1.6) { st.eepT = st.clock; snd('Eep'); word(o.x, o.y - 76, 'Eep!', '#ffe9a0', 20); } } o.eep = S.eep; }
+    if (B && ['hide', 'swoop'].includes(B.st) && lit(B.x, B.y, SIZE[B.n] * 0.34)) { B.seen += dt; B.litNow = 0.1; if (B.seen >= S.seen) daze(st, B); } if (B && B.st === 'daze' && lit(B.x, B.y, SIZE[B.n] * 0.4)) B.litNow = 0.1;
   }
-  st.ride = on;
-}
-function mansionBookGround(st, p) {
-  if (!st.ride) return;
-  p.grounded = true; p.tileGround = true; p.onOneWay = false; p.lastVy = 0; p.jumping = false;
-}
 
-/* ---------- moving the players (own step: partners pass through each other here) ---------- */
-function mansionMove(st, p, dt, isMover) {
-  const o = other(p), oa = o.alive, saved = p.input;
-  let inp = saved;
-  if (isMover && st.frz.on) { inp = NO_INPUT; p.pendingJump = false; p.jumpBuf = 0; }
-  if (!isMover && st.light) { inp = { left: saved.left, right: saved.right, jump: false, down: false, up: false, act: false }; p.pendingJump = false; p.jumpBuf = 0; }
-  const hide = !isMover;
-  o.alive = false;
-  if (hide) mansionHide(st, true);
-  p.input = inp;
-  try {
-    if (isMover) mansionRide(st, p);
-    control(p, dt);
-    if (isMover && st.frz.on) p.vx = 0;
-    if (p.alive) {
-      const prevB = p.y + p.h, careful = !isMover && st.light && p.grounded;
-      const cx0 = p.x + p.w / 2;
-      moveX(p, p.vx * dt, true);
-      if (careful) mansionCareful(st, p, cx0);
-      moveY(p, p.vy * dt, true);
-      if (isMover) mansionBookLand(st, p, prevB);
-      postStep(p);
-      if (isMover) mansionBookGround(st, p);
+  /* ---------- those who live here ---------- */
+  function spooks(st, dt) {
+    const H = st.h; for (const s of st.sp) { const q = s.q; if (!s.done && H.some(h => alive(h) && h.x > q[0] && (q[4] === undefined || h.y < q[4]) && h.x < q[0] + 1300)) { s.done = true; st.bad.push({ k: 'spook', x: q[1], y: q[2], hx: q[1], hy: q[2], vx: 0, vy: 0, st: 'float', t: 0, daze: 0, key: q[3] === 'key', a: 0, seed: q[1] % 9 }); snd('Spook'); } }
+    for (const q of st.bad) {
+      q.t += dt; q.a = Math.min(1, q.a + dt * 2.4); if (q.st === 'in') { const h = H[1], u = L01(q.t / 0.24); q.x = mix(q.x0, h.x + h.face * 20, ease(u)); q.y = mix(q.y0, h.y - 34, ease(u)); q.s = 1 - u * 0.85; if (u >= 1) q.gone = true; continue; }
+      if (q.daze > 0) { q.daze -= dt; const b = H[1], X = b.x - q.x, Y = b.y - 40 - q.y, D = Math.hypot(X, Y) || 1, v = alive(b) && D < 420 && D > 50 ? 92 : 0; q.vx += (X / D * v - q.vx) * Math.min(1, dt * 6); q.vy += (Y / D * v - q.vy) * Math.min(1, dt * 6); if (q.lit > 3.4 && !q.key) { q.gone = true; snd('Puff'); st.stats.shooed++; fx(q.x, q.y, (X, Y) => FX.smoke(X, Y, 12, 'rgba(230,240,255,0.8)', 14)); } } else {
+        if (q.out > 0) { q.out -= dt; q.vx *= 1 - 2 * dt; } else if (q.key) { const t = q.t * 1.1; q.vx += ((q.hx + Math.sin(t) * 130 - q.x) * 3 - q.vx) * Math.min(1, dt * 4); q.vy += ((q.hy + Math.sin(t * 2) * 34 - q.y) * 3 - q.vy) * Math.min(1, dt * 4); }
+        else { const h = H.filter(alive).sort((a, b) => Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y))[0]; if (h) { const X = h.x - q.x, Y = h.y - 30 - q.y, D = Math.hypot(X, Y) || 1, v = q.t < 0.9 ? 12 : S.spook * (D > 520 ? 1.6 : 1); q.vx += (X / D * v + Math.sin(q.t * 3 + q.seed) * 26 - q.vx) * Math.min(1, dt * 3); q.vy += (Y / D * v + Math.cos(q.t * 2.6 + q.seed) * 26 - q.vy) * Math.min(1, dt * 3); if (D < 34 && q.t > 0.9 && boo(st, h, 'Boo!')) { q.out = 1.6; q.vx = -X / D * 220; q.vy = -160; } } }
+      } q.x += q.vx * dt; q.y += q.vy * dt; if (Math.hypot(q.x - lead(st).x, q.y - lead(st).y) > 1500 && !q.key) q.gone = true;
+    } st.bad = st.bad.filter(q => !q.gone);
+  }
+  // up slowly, a shake, down fast. In the light he only rattles
+  function knights(st, dt) {
+    for (const q of st.kn) { if (Math.abs(q.x - lead(st).x) > 1000) continue; if (q.off > 0) { q.off -= dt; q.a = Math.max(0, q.a - dt * 2); q.t = 0; continue; } const was = q.t; q.t += dt; const u = q.t; q.shake = u > 1.15 && u < 1.6; q.a = u < 1.6 ? 0 : u < 1.72 ? (u - 1.6) / 0.12 : u < 2.15 ? 1 : 1 - L01((u - 2.15) / 0.6); if (was < 1.7 && u >= 1.7) { snd('Chop'); if (Math.abs(q.x - lead(st).x) < 500) Lens.kick(0, 5); fx(q.x - 120, q.y - 4, (X, Y) => { FX.sparks(X, Y, 10, '#ffd98a', -1.57, 1, 260); FX.dust(X, Y, 0, 6, 'rgba(210,200,220,0.5)'); }); for (const h of st.h) if (alive(h) && h.x > q.x - 156 && h.x < q.x - 14 && h.y > q.y - 74 && h.y < q.y + 10) boo(st, h, 'Eek!'); } if (u > 3) q.t = 0; }
+  }
+  function books(st, dt) {
+    const H = st.h; for (const s of st.bk) {
+      const q = s.q; if (!s.on) { if (H.some(h => alive(h) && h.x > 3500 && h.x < 4560 && h.y < q[0])) { s.on = true; s.x = q[1]; s.y = q[2]; s.t = 0; s.vx = s.vy = 0; s.seed = q[1] % 7 + q[2] % 5; snd('Flap'); } continue; } if (s.gone) continue; s.t += dt;
+      if (s.off) { s.off += dt; s.vy += 1200 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.off > 1.6) s.gone = true; continue; }
+      const h = H.filter(alive).sort((a, b) => Math.abs(a.y - s.y) - Math.abs(b.y - s.y))[0]; if (!h) continue; const c = s.t % 3.6; if (c < 1.5) { const X = h.x + (s.side || (s.side = s.x > h.x ? 1 : -1)) * 240, Y = h.y - 70; s.vx += (clamp((X - s.x) * 2.4, -260, 260) - s.vx) * dt * 4; s.vy += (clamp((Y - s.y) * 2.4, -260, 260) - s.vy) * dt * 4; s.warn = c > 1; s.dir = null; } else { if (!s.dir) { const D = Math.hypot(h.x - s.x, h.y - 26 - s.y) || 1; s.dir = [(h.x - s.x) / D, (h.y - 26 - s.y) / D]; s.side *= -1; snd('Flap', 1.3); } s.warn = false; s.vx = s.dir[0] * 330; s.vy = s.dir[1] * 330; if (c > 2.9) s.t = 3.6; }
+      s.x += s.vx * dt; s.y += s.vy * dt; for (const e of H) if (alive(e) && e.inv <= 0 && Math.hypot(e.x - s.x, e.y - 28 - s.y) < 36) { e.vx = Math.sign(s.vx || 1) * 300; e.vy = -260; e.on = null; e.push = 0.3; e.inv = 0.9; snd('Oof'); st.stats.bumps++; rumble(e.id, 0.4, 100); fx(e.x, e.y - 30, (X, Y) => FX.hit(X, Y, { k: 0.7 })); word(e.x, e.y - 80, 'Oof!', '#ffd0a0', 20); s.t = 3.6; } if (lead(st).x > 4700) s.gone = true;
     }
-  } finally { p.input = saved; o.alive = oa; if (hide) mansionHide(st, false); }
-}
+  }
+  function ink(st, dt) {
+    const H = st.h, A2 = H.filter(alive); if (st.ink === null) { if (A2.some(h => h.x > 3500 && h.x < 4560 && h.y < -500)) { st.ink = -318; snd('Ink'); word(4020, -420, 'Blub!', '#8ab0ff', 34); Lens.kick(0, 8); } return; } if (H.every(h => h.x > 4500 && h.y < -1400)) { st.inkOff = true; } if (st.inkOff || st.ink < -1400) return;
+    const low = Math.max(...A2.map(h => (h.x < 4560 ? h.y : -1465)), -2000), gap = st.ink - low; st.ink -= (gap > 430 ? 170 : gap > 250 ? 46 : 27) * dt; if (Math.random() < dt * 5) fx(3560 + Math.random() * 940, st.ink, (X, Y) => FX.ring(X, Y, 18, '#5a7ad0', 3, 0.5)); for (const h of A2) if (h.x > 3480 && h.x < 4560 && h.y > st.ink + 6) { snd('Splash', 0.8); fx(h.x, st.ink, (X, Y) => FX.splash(X, Y, 1.4, '#3a4a9a')); h.inv = 0; boo(st, h, 'Blub!', '#a8c0ff'); }
+  }
+  function gates(st, dt) {
+    const H = st.h; if (!st.gates[0] && st.key && H.some(h => alive(h) && h.x > 3270 && h.y < -300)) { st.gates[0] = 0.01; snd('Door'); word(3440, -470, 'Click!', '#ffd76a', 26); } if (!st.gates[1] && H.every(h => alive(h) && h.x > 7600 && h.on)) { st.gates[1] = 0.01; snd('Door'); } st.gates = st.gates.map(g => (g > 0 ? Math.min(1, g + dt * 1.6) : g));
+    if (!st.key && !st.bad.some(q => q.key) && st.sp[3].done) st.sp[3].done = false;
+    // the haunted portrait at the far side: whoever touches it changes places with the other
+    st.swapT = Math.max(0, (st.swapT || 0) - dt); const far = H.find(h => alive(h) && h.on && h.x > 7500 && h.x < 7580 && h.y > FY - 20), o = far && H[1 - far.id]; if (far && st.swapT <= 0 && !st.boss && alive(o) && o.on && o.x > 6660 && o.x < 6900) { st.swapT = 2.5; st.stats.swaps++; const a = [far.x, far.y, far.on, far.i], c = [o.x, o.y, o.on, o.i]; snd('Swap'); for (const h of [far, o]) fx(h.x, h.y - 30, (X, Y) => { FX.smoke(X, Y, 16, 'rgba(170,110,255,0.8)', 17); FX.ring(X, Y, 70, '#c88aff', 6, 0.35); }); [far.x, far.y, far.on, far.i] = c; [o.x, o.y, o.on, o.i] = a; for (const h of [far, o]) { h.vx = 0; h.safe = { x: h.x, y: h.y }; word(h.x, h.y - 90, 'Swap!', '#e0b0ff', 28); } }
+    if (!st.boss && st.gates[1] && H.every(h => alive(h) && h.x > ARENA[0] + 20)) startBoss(st);
+  }
+  // nobody gets any further for a good while: the house helps, in gold
+  function help(st, dt) {
+    const [a, b] = st.h, B = st.boss, boss = B && B.st !== 'gone', q = boss ? 1000 + B.n * 10 : a.i + b.i + (st.race ? 2000 : 0); if (q > st.hp) { st.hp = q; st.ht = 0; } st.ht += dt; if (st.ht < (boss ? 26 : 22)) return;
+    if (boss) { if (['hide', 'swoop'].includes(B.st)) { st.ht = 6; st.bolt = 1; snd('Thunder'); K().goldHelp(st, 'The lightning shows him!'); daze(st, B); B.t = 8; } return; } st.ht = 10; const lo = a.i < b.i ? a : b, hi = lo === a ? b : a;
+    if (hi.i > lo.i + 1 && hi.on && alive(lo) && ['floor', 'ledge'].includes(hi.on.k)) { K().goldHelp(st, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); lo.safe = { x: hi.x - 18, y: hi.y, i: hi.i }; lo.boo = S.boo; lo.from = [lo.x, lo.y]; lo.on = null; lo.glide = 0; snd('Suck'); return; }
+    K().goldHelp(st, 'The sleepy ghosts wake up for you'); for (const p of st.way) if (p.k === 'ghost' && p.i > lo.i && p.i <= hi.i + 4) { p.awake = 12; p.was = true; } for (const s of st.bad) if (s.key) { s.st = 'in'; s.t = 0; s.x0 = s.x; s.y0 = s.y; st.bag++; st.key = 1; snd('Key'); }
+  }
+  function babies(st, dt) {
+    const L2 = st.h[1].boo > 0 ? st.h[0] : st.h[1], tr = st.trail, p = tr[0]; if (!p || Math.hypot(p[0] - L2.x, p[1] - L2.y + 30) > 7) { tr.unshift([L2.x - L2.face * 6, L2.y - 34]); if (tr.length > 260) tr.pop(); }
+    for (const q of st.babies) { if (!q.found) { q.lit = Math.max(0, q.lit - dt * 0.3); continue; } q.found += dt; const g = st.bell ? [BELL + Math.sin(st.clock * 1.1 + q.n * 0.9) * (120 + q.n % 4 * 46), -2650 + Math.cos(st.clock * 1.1 + q.n * 0.9) * 70 - q.n % 5 * 18] : tr[Math.min(tr.length - 1, 5 + q.n * 4)] || [L2.x, L2.y - 34]; const k = Math.min(1, dt * (q.found < 0.7 ? 2 : 7)); q.x += (g[0] - q.x) * k; q.y += (g[1] + Math.sin(st.clock * 3 + q.n) * 5 - q.y) * k; q.face = g[0] > q.x ? 1 : -1; }
+  }
 
-// careful feet: with the light on, the holder never walks off a floor. They stop at its edge (the centre at most
-// MANSION.lip px over it) and teeter, so they can lean the beam over the edge; light off to hop down.
-function mansionCareful(st, p, cx0) {
-  const r = Math.floor((p.y + p.h + 1) / T), cx = p.x + p.w / 2, L = MANSION.lip;
-  const stone = x => tile(Math.floor(x / T), r) === '#';
-  const dir = Math.sign(cx - cx0);
-  if (!dir) return;
-  const back = cx - dir * L;           // the point that must stay over the floor
-  if (stone(back) || !stone(cx0 - dir * L)) return;
-  const c = Math.floor((cx0 - dir * L) / T), edge = dir > 0 ? (c + 1) * T : c * T;
-  p.x = edge + dir * (L - 0.01) - p.w / 2; p.vx = 0;
-  st.teeter = 0.35;
-  if (st.teeterCD <= 0) { st.teeterCD = MANSION.teeterCD; mansionPop(st, cx, p.y - 14, 'Whoa, careful!', '#ffe9a8', 15); Sfx.play('mansionTeeter', p.id); }
-}
+  /* ---------- the Big Boo ---------- */
+  function startBoss(st) { st.boss = { n: 0, st: 'intro', t: 0, x: CX, y: FY + 160, seen: 0, tug: 0, a: 1, litNow: 0, side: 1, ph: 1.4 }; snd('Organ'); st.bad = st.bad.filter(q => q.st === 'in'); st.stats.bossT = st.clock; }
+  const bossTo = (b, s) => { b.st = s; b.t = 0; b.e = {}; };
+  function daze(st, b) { bossTo(b, 'daze'); b.t = S.dazeT; b.tug = b.keep || 0; b.keep = 0; b.y0 = b.y; b.seen = 0; b.vy = 0; b.fallen = false; snd('Found'); Lens.punch(0.05); word(b.x, b.y - SIZE[b.n] * 0.62, 'Found you!', '#fff2b0', 30); fx(b.x, b.y, (X, Y) => { FX.ring(X, Y, 130, '#fff2b0', 8, 0.35); FX.sparks(X, Y, 24, '#fff2b0'); }); }
+  function bossStep(st, dt) {
+    const b = st.boss, H = st.h, live = H.filter(alive), s = SIZE[b.n] || 100, once = (n, at, fn) => { b.e = b.e || {}; if (b.t >= at && !b.e[n]) { b.e[n] = 1; fn(); } }; b.litNow = Math.max(0, b.litNow - dt); b.pull = Math.max(0, (b.pull || 0) - dt * 3.4); const dk = ['hide', 'swoop', 'daze'].includes(b.st) ? 1 : ['waltz', 'plates', 'strip'].includes(b.st) ? 0.6 : 0; st.dark += (dk - st.dark) * Math.min(1, dt * 2.6);
+    if (b.st === 'daze') { b.t -= dt * (b.litNow > 0 ? 1 : 1.7); b.vy += 1500 * dt; b.y = Math.min(FY - s * 0.42, b.y + b.vy * dt); if (b.y >= FY - s * 0.43 && !b.fallen) { b.fallen = true; snd('Thud'); Lens.kick(0, 12); rumble(0, 0.5, 160); rumble(1, 0.5, 160); fx(b.x, FY, (X, Y) => { FX.dust(X, Y, 0, 20, 'rgba(200,190,240,0.6)'); FX.ring(X, Y, 120, '#c8c0ff', 6, 0.3); }); } if (b.tug >= S.tugs) { st.shots = []; b.sheet = { x: b.x, y: b.y, n: b.n, vx: b.side * 420, vy: -520, t: 0, a: 0 }; b.n++; b.keep = 0; st.stats.sheets++; snd('Rip'); snd('Cheer'); hitStop(0.12); Lens.punch(0.09); Lumen.flash('#fff2d0', 0.4); fx(b.x, b.y, (X, Y) => { paper(X, Y, 40, [['#c8508a', '#ffcf6a'], ['#d63848', '#ffffff'], ['#ff8ab0', '#ffc64a', '#8ac8ff']][b.n - 1]); FX.ring(X, Y, 200, '#ffe9a0', 10, 0.45); }); bossTo(b, b.n >= 3 ? 'bertie' : 'strip'); } else if (b.t <= 0) { b.keep = Math.min(3, b.tug); bossTo(b, 'hide'); b.gx = b.x; snd('Laugh'); word(b.x, b.y - s * 0.6, 'Ha ha!', '#d8c8ff', 24); } return; }
+    b.t += dt; if (b.sheet) { const q = b.sheet; q.t += dt; q.vy += 700 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += dt * 3; if (q.t > 2) b.sheet = null; }
+    if (b.st === 'intro') { const u = ease(L01((b.t - 0.5) / 0.9)); b.x = CX; b.y = mix(FY + 190, FY - 260, u); b.a = 1; b.roar = L01((b.t - 1.3) * 5) * L01((2.7 - b.t) * 4); once('r', 1.35, () => { snd('Roar'); Lens.kick(0, 16); rumble(0, 0.9, 500); rumble(1, 0.9, 500); word(CX, FY - 470, 'BOOOO!', '#ff9ad0', 52); fx(CX, FY - 260, (X, Y) => FX.ring(X, Y, 320, '#ff9ad0', 12, 0.6)); }); if (b.t > 2.9) { bossTo(b, 'hide'); b.gx = b.x; } }
+    else if (b.st === 'hide') { // where is he? Only his eyes blink now and then
+      const q = b.t * (0.62 + b.n * 0.16) + b.ph; b.gx += (CX + Math.sin(q) * 430 - b.gx) * Math.min(1, dt * 1.7); b.x = b.gx; b.y += (FY - 235 + Math.sin(q * 1.9) * 60 - b.y) * Math.min(1, dt * 2.4); if (b.litNow <= 0) b.seen = Math.max(0, b.seen - dt * 0.6); const target = Math.max(0.07 + (b.t > 6 ? 0.25 : 0), L01(b.seen / S.seen)); b.a += (target - b.a) * Math.min(1, dt * 7); b.sw = (b.sw || 0) + dt; if (b.sw > 4.6 - b.n * 0.6 && b.litNow <= 0 && live.length) { b.sw = 0; const h = live.sort((p, q2) => Math.abs(p.x - b.x) - Math.abs(q2.x - b.x))[0]; b.x0 = b.x; b.y0 = b.y; b.x1 = clamp(h.x, ARENA[0] + 60, ARENA[1] - 60); bossTo(b, 'swoop'); snd('Laugh'); } }
+    else if (b.st === 'swoop') { const w = 0.95, d = 1.25; if (b.t < w) { b.a += (0.55 - b.a) * Math.min(1, dt * 6); b.x = b.x0 + Math.sin(b.t * 50) * 3; b.y = b.y0 - b.t * 20; } else { const u = L01((b.t - w) / d); b.a = 0.85; b.x = mix(b.x0, b.x1 * 2 - b.x0, u); b.x = clamp(b.x, ARENA[0] - 60, ARENA[1] + 60); b.y = mix(b.y0, FY - s * 0.36, Math.sin(u * Math.PI)); once('w', w + 0.02, () => snd('Swoop')); for (const h of live) if (Math.hypot(h.x - b.x, (h.y - 28 - b.y) * 0.95) < s * 0.42 + 8) boo(st, h, 'BOO!', '#ff9ad0'); if (u >= 1) { bossTo(b, 'hide'); b.gx = b.x; } } if (b.litNow <= 0) b.seen = Math.max(0, b.seen - dt * 0.6); }
+    else if (b.st === 'strip') { b.y += (FY - 320 - b.y) * Math.min(1, dt * 2.6); b.x += (CX - b.x) * Math.min(1, dt * 2); b.a = 1; b.roar = L01(b.t * 2) * 0.8; once('a', 0.7, () => { snd('Roar'); word(b.x, b.y - s * 0.62, b.n === 1 ? 'My curtain!' : 'My table cloth!', '#ffb0a0', 27); }); if (b.t > 1.9) { bossTo(b, b.n === 1 ? 'waltz' : 'plates'); snd(b.n === 1 ? 'Waltz' : 'Laugh'); if (b.n === 1) { const d = b.side > 0 ? -1 : 1; b.pairs = [0, 1, 2, 3, 4].map(i => ({ x: CX + d * (820 + i * 300), d: -d, i })); word(CX, FY - 420, 'May I have this dance?', '#ffd0e8', 25); } } }
+    else if (b.st === 'waltz') { b.x = CX + Math.sin(b.t * 1.6) * 200; b.y += (FY - 330 + Math.sin(b.t * 3.2) * 16 - b.y) * Math.min(1, dt * 3); b.a = 1; b.arms = 1 + Math.sin(b.t * 6.4) * 0.7; b.roar = 0.3; for (const q of b.pairs) { q.x += q.d * 318 * dt; for (const h of live) if (Math.abs(h.x - q.x) < 35 && h.y > FY - 62) boo(st, h, 'Oh!'); } if (b.t > 7.4) { b.pairs = null; bossTo(b, 'hide'); b.gx = b.x; } }
+    else if (b.st === 'plates') { b.x = CX + Math.sin(b.t * 2) * 330; b.y += (FY - 340 - b.y) * Math.min(1, dt * 3); b.a = 1; b.arms = 0.7 + Math.sin(b.t * 9) * 0.8; b.roar = 0.5; b.pl = (b.pl || 0) + dt; if (b.pl > 0.52 && b.t < 5.4 && live.length) { b.pl = 0; const h = live[(b.pn = (b.pn || 0) + 1) % live.length], T = 1.05, tx = clamp(h.x + h.vx * 0.42 + (b.pn % 3 - 1) * 46, ARENA[0], ARENA[1]); st.shots.push({ x: b.x, y: b.y, tx, vx: (tx - b.x) / T, vy: (FY - 12 - b.y - 0.5 * 900 * T * T) / T, a: 0, k: b.pn % 4 }); snd('Throw'); } if (b.t > 6.8) { bossTo(b, 'hide'); b.gx = b.x; } }
+    else if (b.st === 'bertie') { b.x += (clamp(b.x, CX - 260, CX + 260) - b.x) * dt * 2; b.y += (FY - 50 - b.y) * Math.min(1, dt * 3); b.a = 1; st.dark *= 1 - Math.min(1, dt * 3); once('a', 0.9, () => { snd('Hee'); word(b.x, b.y - 90, 'Oh. Hello!', '#e6f6ff', 28); }); once('b', 2.1, () => { word(b.x, b.y - 90, 'Race you to the bell!', '#ffe07a', 32); snd('Horn'); st.gates[2] = 0.01; }); if (b.t > 2.9) { b.st = 'gone'; st.race = { s: 0, t: 0, x: b.x, y: b.y, last: 0, face: 1 }; BR[0] = [b.x, b.y]; } }
+  }
+  function shots(st, dt) { for (const q of st.shots) { q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += dt * 14; if (!q.back) for (const h of st.h) if (alive(h) && Math.hypot(h.x - q.x, h.y - 30 - q.y) < 32 && boo(st, h, 'Crash!')) q.gone = true; if (q.y > FY - 6 || q.gone) { q.gone = true; snd('Plate'); fx(q.x, Math.min(q.y, FY - 6), (X, Y) => FX.shards(X, Y, 10, ['#ffffff', '#9ab8ff', '#e0e8ff'], 260)); } } st.shots = st.shots.filter(q => !q.gone); }
 
-/* ---------- the holder's flashlight and the mover's freeze ---------- */
-function mansionHolder(st, h, dt) {
-  if (h.pendingAct) {
-    h.pendingAct = false;
-    if (h.alive) {
-      st.light = !st.light; st.stats.clicks++;
-      Sfx.play(st.light ? 'mansionClickOn' : 'mansionClickOff', h.id); rumble(h.id, 0, 0.2, 50);
-    }
+  /* ---------- the race ---------- */
+  const BR = [[CX, FY - 50], [9300, FY - 60], [9560, FY - 70], [9822, -1640], [10166, -1680], [10350, -1750], [10690, -1870], [10950, -1840], [11360, -1880], [11596, -1960], [11756, -2040], [11915, -2120], [12094, -2200], [12246, -2290], [12094, -2390], [12246, -2480], [12180, -2560]];
+  const BL = () => { let s = 0; const o = [0]; for (let i = 1; i < BR.length; i++) { s += Math.hypot(BR[i][0] - BR[i - 1][0], BR[i][1] - BR[i - 1][1]); o.push(s); } return o; };
+  const along = (o, s) => { let i = 1; while (i < BR.length - 1 && s > o[i]) i++; const u = L01((s - o[i - 1]) / (o[i] - o[i - 1])); return [mix(BR[i - 1][0], BR[i][0], u), mix(BR[i - 1][1], BR[i][1], u)]; };
+  const nearS = (o, h) => { let best = 0, bd = 1e9; for (let i = 1; i < BR.length; i++) for (let k = 0; k <= 8; k++) { const u = k / 8, X = mix(BR[i - 1][0], BR[i][0], u), Y = mix(BR[i - 1][1], BR[i][1], u), d = Math.hypot(h.x - X, h.y - 40 - Y); if (d < bd) { bd = d; best = mix(o[i - 1], o[i], u); } } return best; };
+  function raceStep(st, dt) {
+    const r = st.race, o = r.o || (r.o = BL()), end = o[o.length - 1], hs = Math.max(...st.h.map(h => nearS(o, h))), gap = r.s - hs; r.t += dt; const last = r.s > end - 900, v = r.done ? 0 : last ? 205 : gap > 470 ? 0 : gap > 260 ? 190 : gap > 60 ? 262 : 312; r.v = (r.v || 0) + (v - (r.v || 0)) * Math.min(1, dt * 4); r.s = Math.min(end, r.s + r.v * dt); const [x, y] = along(o, r.s); r.face = v === 0 ? -1 : x >= r.x - 0.2 ? 1 : -1; r.x = x; r.y = y + Math.sin(st.clock * 6) * 9; r.wait = v === 0 && !r.done;
+    if (r.wait) { r.w = (r.w || 0) + dt; if (r.w > 2.6) { r.w = 0; snd('Hee'); word(r.x, r.y - 60, ['Come on!', 'Over here!', 'Slowpokes!'][(r.wn = (r.wn || 0) + 1) % 3], '#e6f6ff', 22); } } if (Math.random() < dt * 14) fx(r.x - r.face * 16, r.y + 10, (X, Y) => FX.glint(X, Y, '#ffe9ff', 8));
+    if (r.s >= end - 1 && !r.done) { r.done = true; if (!st.raceWin) { st.raceWin = 'bertie'; snd('Hee'); word(r.x, r.y - 70, 'I win!', '#e6f6ff', 30); } } const top = st.h.filter(h => h.on && h.on.i === LAST); if (top.length && !st.raceWin) { st.raceWin = 'you'; snd('Cheer'); word(top[0].x, top[0].y - 100, 'First!', '#ffe07a', 36); fx(top[0].x, top[0].y - 60, (X, Y) => paper(X, Y, 40)); }
+    if (top.length === 2) { st.state = 'bell'; st.bell = { t: 0 }; r.done = true; for (const h of st.h) { h.bx = h.x; h.vx = 0; } }
   }
-  if (st.light && h.alive) {
-    const up = h.input.up || h.input.jump, dn = h.input.down;
-    st.tilt = clamp(st.tilt + ((up ? 1 : 0) - (dn ? 1 : 0)) * MANSION.tiltV * dt, -MANSION.tiltMax, MANSION.tiltMax);
+  function bellStep(st, dt) { // both hang on to the rope: three strokes, and the morning comes
+    const b = st.bell, T = b.t += dt, e = (n, at, fn) => { if (T >= at && !b[n]) { b[n] = 1; fn(); } }; st.h.forEach((h, i) => { h.on = st.way[LAST]; h.y = -2490; const u = ease(L01(T / 0.6)); h.x = mix(h.bx, BELL + (i ? 20 : -20), u); h.face = i ? -1 : 1; h.hang = T > 0.7 ? Math.max(0, Math.sin((T - 0.7) * TAU / 1.1)) * 62 * L01((4.6 - T) * 2) : 0; h.boo = 0; h.vx = u < 1 ? (h.x > h.bx ? 200 : -200) : 0; }); st.beam.on = false; st.beam.k *= 0.9;
+    for (let i = 0; i < 4; i++) e('bong' + i, 0.98 + i * 1.1, () => { snd('Bell', 1); b.swing = 1; Lens.kick(0, 9); rumble(0, 0.7, 200); rumble(1, 0.7, 200); fx(BELL, -2700, (X, Y) => { FX.ring(X, Y, 180 + i * 70, '#ffe9a0', 9, 0.8); FX.ring(X, Y, 90 + i * 40, '#ffffff', 5, 0.6); }); if (i === 0) Lumen.flash('#ffe9c0', 0.35); }); b.swing = Math.max(0, (b.swing || 0) - dt * 0.9); st.dawn = ease(L01((T - 1.1) / 3)); st.dark = 0; e('yawn', 3.6, () => { snd('Yawn'); word(BELL + 170, -2630, 'Good night!', '#e6e0ff', 28); }); e('win', 6.4, () => { G.level.goal = { x: Lens.sx(BELL), y: Lens.sy(-2540) }; levelClear(); }); const r = st.race; r.x += (BELL + 150 - r.x) * dt * 2; r.y += (-2530 - r.y) * dt * 2; r.face = -1; r.sleep = T > 3.4;
   }
-}
-function mansionFreeze(st, m, dt) {
-  const f = st.frz, hit = !!(st.cast && st.cast.hit) && m.alive;
-  st.safeT = Math.max(0, st.safeT - dt);
-  if (hit) {
-    if (!f.on) {
-      f.on = true; f.t = 0;
-      if (f.endT > MANSION.eepGap) {
-        st.stats.eeps[m.id]++; st.roomEeps++;
-        mansionPop(st, m.x + m.w / 2, m.y - 16, 'Eep!', '#fff2a8', 20);
-        Sfx.play('mansionEep', m.id); rumble(m.id, 0.3, 0.4, 120);
-        if (!st.narrow && st.roomEeps >= MANSION.narrowEeps) { st.narrow = true; mansionNews(st, 'Narrow beam! It’s easier to keep the light off ' + NAMES[m.id], true); Sfx.play('mansionGold'); }
-      }
-      m.vy = Math.max(m.vy, -60); m.vx = 0; m.jumping = false;
-    }
-    f.after = MANSION.shake;
-  } else if (f.on) { f.after -= dt; if (f.after <= 0) { f.on = false; f.endT = 0; } }
-  if (f.on) f.t += dt; else f.endT += dt;
-  if (f.on && !reduceMotion) { const k = Math.sin(G.clock * 70) * 0.05; m.sx = 1 + k; m.sy = 1 - k; }
-}
 
-/* ---------- portraits: the mover swaps Pip and Bo ---------- */
-function mansionPortraitAt(st, p) {
-  for (const pt of st.portraits) if (Math.abs(p.x + p.w / 2 - pt.x) <= MANSION.portraitReach && Math.abs(p.y + p.h - pt.y) < 8) return pt;
-  return null;
-}
-function mansionSwap(st, pt) {
-  const a = G.players[0], b = G.players[1];
-  puff(a.x + a.w / 2, a.y + a.h / 2, 14, 'rgba(190,120,255,0.9)'); puff(b.x + b.w / 2, b.y + b.h / 2, 14, 'rgba(190,120,255,0.9)');
-  const ax = a.x, ay = a.y;
-  a.x = b.x; a.y = b.y; b.x = ax; b.y = ay;
-  for (const p of G.players) { p.vx = 0; p.vy = 0; p.jumping = false; p.jumpBuf = 0; p.carryVx = 0; p.sx = 0.6; p.sy = 1.4; p.coyote = 0; }
-  const s0 = st.safe[0]; st.safe[0] = st.safe[1]; st.safe[1] = s0;
-  G.spawnPts = st.safe.map(s => ({ x: s.x, y: s.y }));
-  st.ride = null; st.frz.on = false; st.frz.after = 0; st.safeT = MANSION.swapSafe;
-  pt.cd = MANSION.swapCD; pt.anim = 1; pt.used++; st.stats.swaps++; st.stuckT = 0;
-  for (const p of G.players) { burst(p.x + p.w / 2, p.y + p.h / 2, '#b98cff', 16); rumble(p.id, 0.3, 0.5, 140); }
-  mansionPop(st, pt.x, pt.y - 66, 'Poof!', '#d6b8ff', 22);
-  Sfx.play('mansionSwap');
-}
-function mansionMoverAct(st, m, h, dt) {
-  st.callCD -= dt;
-  if (st.call) { st.call.t += dt; if (st.call.t > MANSION.callLife) st.call = null; }
-  for (const pt of st.portraits) { pt.cd = Math.max(0, pt.cd - dt); pt.anim = Math.max(0, pt.anim - dt * 1.4); pt.near = approach(pt.near, mansionPortraitAt(st, m) === pt ? 1 : 0, dt * 5); }
-  if (!m.pendingAct) return;
-  m.pendingAct = false;
-  if (!m.alive) return;
-  const pt = mansionPortraitAt(st, m);
-  if (pt && pt.cd <= 0 && h.alive) { mansionSwap(st, pt); return; }
-  if (st.callCD <= 0) {   // anywhere else the action is a call for light
-    st.callCD = MANSION.callCD; st.call = { t: 0, text: 'Light, please!' };
-    Sfx.play('mansionCall', m.id); rumble(h.id, 0, 0.3, 80); st.stats.calls++;
+  /* ---------- the camera, and the engine's own bodies ---------- */
+  function camGoal(st) {
+    const H = st.h, a = H.map(h => [h.x + (h.boo > 0 ? 0 : h.face * 40), h.y - 40]), pts = a.slice(); if (st.bell) { const u = ease(L01((st.bell.t - 0.4) / 2)); return { z: mix(1.02, 0.92, u), x: BELL, y: mix(-2590, -2620, u) }; }
+    if (st.boss && st.boss.st !== 'gone') { const f = Lens.fit(pts, 0.8, 0.86, 260, 200); return { z: f.z, x: clamp(f.x * 0.75 + CX * 0.25, ARENA[0] + 480 / f.z - 60, ARENA[1] - 480 / f.z + 60), y: FY - 184 / f.z }; }
+    const f = Lens.fit(pts, 0.74, 1.12, 235, 180), near = H.map(h => h.y); let y = f.y - 34 / f.z; const lib = H.some(h => h.x > 3500 && h.x < 4560 && h.y < -360); if (lib) { f.z = Math.min(f.z, 0.92); y -= 40; f.x = f.x * 0.55 + 4030 * 0.45; } else if (Math.max(...near) - Math.min(...near) < 200) y = Math.max(...near) - 130 / f.z; return { z: f.z, x: f.x + (lib ? 0 : (H[0].face + H[1].face) * 26), y };
   }
-}
+  function camera(st, dt) { const c = camGoal(st); Lens.free = true; Lens.to(dt, c.z, c.x, c.y, st.boss && st.boss.st !== 'gone' ? 1.7 : 2.5); }
+  function mirror(st) { st.h.forEach((h, id) => { const p = G.players[id]; p.x = Lens.sx(h.x) - PW / 2; p.y = Lens.sy(h.y) - PH; p.alive = true; p.grounded = true; p.vy = 0; p.stun = 0; }); }
 
-/* ---------- safe floors, falls, the door ---------- */
-function mansionSafeStep(st, dt) {
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded || st.ride && p.id === st.mover) { st.safeStand[p.id] = 0; continue; }
-    const c = Math.floor((p.x + p.w / 2) / T), r = Math.floor((p.y + p.h + 1) / T);
-    const ok = tile(c, r) === '#' && tile(Math.floor((p.x + 2) / T), r) === '#' && tile(Math.floor((p.x + p.w - 2) / T), r) === '#';
-    st.safeStand[p.id] = ok ? st.safeStand[p.id] + dt : 0;
-    if (st.safeStand[p.id] >= 0.25) { st.safe[p.id] = { x: p.x, y: p.y }; G.spawnPts[p.id] = { x: p.x, y: p.y }; }
+  /* ---------- what to do now ---------- */
+  const mid = p => (p.x0 + p.x1) / 2, good = (p, t = 0.9) => p.k === 'ghost' ? p.awake > t : p.k === 'crumb' ? !(p.gone > 0) && !(p.step > 0 && p.step < 0.3) : true;
+  const reach = h => (h.id ? 330 : 172);
+  // from where h stands to the next place of the way: { dir, jump, hold, wait }
+  function go(st, h, to) {
+    const o = { dir: 0, jump: false, hold: false, wait: '' }, W2 = st.way, c = h.on || W2[h.i], n = W2[to === undefined ? Math.min(LAST, c.i + 1) : to]; if (h.boo > 0) return o; o.next = n;
+    if (!h.on) { const g = h.goal === undefined || h.thrown ? n : W2[h.goal], x = clamp(h.x, g.x0 + 22, g.x1 - 22), d = x - h.x - h.vx * 0.06; o.dir = Math.abs(d) < 6 ? 0 : Math.sign(d); o.hold = h.vy < 0 || h.id === 1 && Math.abs(x - h.x) > 14 || h.id === 1 && h.vy > 0 && Math.abs(x - h.x) > 4; return o; }
+    if (c.i === n.i) return o; const over = n.x0 < c.x1 - 10 && n.x1 > c.x0 + 10, flat = Math.abs(n.y - c.y) < 9 && n.x0 <= c.x1 + 9 && n.x1 >= c.x0 - 9; if (flat) { o.dir = Math.sign(mid(n) - h.x) || 1; return o; }
+    let x, dir; if (over) { x = clamp(h.x, Math.max(n.x0 + 16, c.x0 + 8), Math.min(n.x1 - 16, c.x1 - 8)); dir = 0; } else { dir = n.x0 >= c.x1 - 12 ? 1 : -1; x = dir > 0 ? c.x1 - 7 : c.x0 + 7; } const gap = over ? 0 : dir > 0 ? n.x0 - c.x1 : c.x0 - n.x1, can = good(n) && c.y - n.y < 116 && gap < reach(h) - Math.max(0, c.y - n.y) * 0.45;
+    if (n.k === 'ghost' && n.awake < 0.9) o.wait = 'light'; else if (gap >= reach(h)) o.wait = 'far'; const d = x - h.x; if (!can) { const stop = over ? x : x - dir * 26; o.dir = Math.abs(stop - h.x) < 10 ? 0 : Math.sign(stop - h.x); return o; } if (over) { o.dir = Math.abs(d) < 9 ? 0 : Math.sign(d); if (Math.abs(d) < 12) { o.jump = true; o.goal = n.i; } } else { o.dir = dir; if (d * dir < 13) { o.jump = true; o.goal = n.i; } } return o;
   }
-  // the mover standing on a ghost that dozes off: "Whoops!"
-  const m = G.players[st.mover];
-  let under = -1;
-  if (m.alive && m.grounded) {
-    const r = Math.floor((m.y + m.h + 1) / T);
-    for (const x of [m.x + 3, m.x + m.w / 2, m.x + m.w - 3]) { const gi = r >= 0 && r < ROWS ? st.ghostAt[mansionIx(Math.floor(x / T), r)] : -1; if (gi >= 0) under = gi; }
-    if (st.ride) under = st.ride.id;
+  const axe = (st, h, dir) => { const q = st.kn.find(k => Math.abs(k.y - h.y) < 60 && h.x < k.x && h.x > k.x - 240); if (!q || dir <= 0 || q.off > 0.5) return false; const d = q.x - 160 - h.x, t = q.t; if (d < -8) return false; if (d > 46) return false; return !(t > 1.74 && t < 2.3); };
+  function plan(st) {
+    const p = { dir: 0, jump: false, hold: false, light: false, aim: null, why: '' }, o = { dir: 0, jump: false, hold: false, act: false, why: '' }, out = { p, o }; if (!st.h || st.state !== 'go') return out; const [a, b] = st.h, [lx, ly] = lamp(a), B = st.boss, inR = (x, y, m = 0) => Math.hypot(x - lx, y - ly) < S.range - 20 + m; const shine = (x, y, why) => { p.light = true; p.aim = Math.atan2(y - ly, x - lx); p.why = why; p.dir = 0; p.jump = false; };
+    const swing = [...st.bad.filter(q => q.st !== 'in'), ...st.bk.filter(q => q.on && !q.off && !q.gone), ...st.shots.filter(q => !q.back)].find(q => Math.hypot(q.x - b.x, q.y - b.y + 34) < 96);
+    if (B && B.st !== 'gone') {
+      const s = SIZE[B.n] || 100, danger = h => { if (B.st === 'swoop') { const X = B.x1; if (Math.abs(h.x - X) < s * 0.5 + 70 || Math.abs(h.x - B.x) < s * 0.5 + 60) return h.x > X ? 1 : -1; } return 0; }, near = h => (B.pairs || []).find(q => (h.x - q.x) * q.d > 0 && Math.abs(h.x - q.x) < 108), plate = h => st.shots.find(q => !q.back && Math.abs(q.tx - h.x) < 54 && q.y > FY - 330);
+      if (['hide', 'swoop'].includes(B.st)) { if (alive(a)) { if (inR(B.x, B.y, s * 0.2)) shine(B.x, B.y, 'boo'); else { p.dir = Math.sign(B.x - a.x); p.why = 'find'; } } const k = danger(a); if (k && !p.light) p.dir = k; const X = B.x + (b.x > B.x ? 150 : -150), kb = danger(b); o.dir = kb || (Math.abs(X - b.x) > 40 ? Math.sign(X - b.x) : 0); o.why = 'near'; }
+      else if (B.st === 'daze') { if (Math.abs(B.x - a.x) > 330) p.dir = Math.sign(B.x - a.x); else shine(B.x, B.y, 'keep'); const d = B.x - b.x; if (Math.abs(d) > s * 0.3 + 40) o.dir = Math.sign(d); else if (Math.sign(d) !== b.face && Math.abs(d) > 12) o.dir = Math.sign(d); if (Math.abs(d) < s * 0.5 + 60 && B.y > FY - s * 0.62) { o.act = true; o.why = 'pull'; } }
+      else for (const [h, q] of [[a, p], [b, o]]) { if (near(h)) { q.jump = true; q.hold = true; q.why = 'over'; } const k = plate(h); if (k) q.dir = k.tx > h.x ? -1 : 1; else if (Math.abs(h.x - CX) > 420) q.dir = Math.sign(CX - h.x); }
+      if (swing) o.act = true; return out;
+    }
+    const ga = go(st, a), gb = go(st, b), ia = a.on ? a.on.i : a.i, ib = b.on ? b.on.i : b.i, low = Math.min(ia, ib); Object.assign(p, ga); Object.assign(o, gb);
+    // stay together, wait at a door
+    const block = h => !st.gates[0] && h.x > 3395 && h.y < -300 || !st.gates[1] && h.x > 7610; if (block(a) && p.dir > 0) p.dir = 0; if (block(b) && o.dir > 0) o.dir = 0; if (alive(b) && a.on && ia > ib + 2 && a.x > b.x + 200) { p.dir = 0; p.jump = false; p.why = 'wait'; } if (alive(a) && b.on && b.on.k !== 'ghost' && b.on.k !== 'crumb' && ib > ia + 2 && !(ib >= BO && ia < FAR) && Math.hypot(a.x - b.x, a.y - b.y) > 260) { o.dir = 0; o.jump = false; o.why = 'wait'; } if (axe(st, a, p.dir)) { p.dir = 0; p.why = 'axe'; } if (axe(st, b, o.dir)) { o.dir = 0; o.why = 'axe'; }
+    // the gap that only the sack crosses: Bo floats over and touches the portrait
+    if (ia === BO - 1 && !st.boss && ib <= FAR) { if (a.x > 6810) p.dir = 0; else if (a.on) p.dir = 1; p.jump = false; p.why = 'swap'; p.wait = ''; } if (ib === FAR && ia < BO) { o.dir = Math.sign(7540 - b.x); o.jump = false; o.why = 'swap'; }
+    // the sack
+    const dz = st.bad.filter(q => q.st !== 'in' && (q.daze > 0.1 || q.key)).sort((q, r) => Math.hypot(q.x - b.x, q.y - b.y) - Math.hypot(r.x - b.x, r.y - b.y))[0]; if (dz && b.on && Math.abs(dz.x - b.x) < 420 && Math.abs(dz.y - b.y) < 230 && b.on.k !== 'crumb') { const X = clamp(dz.x - Math.sign(dz.x - b.x) * 30, b.on.x0 + 10, b.on.x1 - 10), d = X - b.x; o.why = 'bag'; o.jump = false; o.dir = Math.abs(d) > 12 ? Math.sign(d) : 0; if (Math.sign(dz.x - b.x) !== b.face && !o.dir) o.dir = Math.sign(dz.x - b.x); if (Math.abs(d) < 40 && dz.y < b.y - 92) { o.jump = true; o.hold = true; } } if (!b.on && dz) o.hold = true; if (swing && (swing.daze === undefined || swing.daze > 0 || Math.hypot(swing.x - b.x, swing.y - b.y + 30) < 74)) o.act = true;
+    // the light: a spook first, then the ghosts of the way, then an axe, then a baby
+    if (a.on && a.on.k !== 'crumb' && !(st.ink !== null && !st.inkOff && a.x < 4560 && a.y > st.ink - 70)) {
+      const sp = st.bad.filter(q => q.st !== 'in' && inR(q.x, q.y) && (Math.min(Math.hypot(q.x - a.x, q.y - a.y), Math.hypot(q.x - b.x, q.y - b.y)) < 300 || q.key)).sort((q, r) => Math.hypot(q.x - a.x, q.y - a.y) - Math.hypot(r.x - a.x, r.y - a.y))[0], need = st.way.find(q => q.k === 'ghost' && q.i > low && q.i <= low + 5 && q.awake < (st.beam.to === q ? S.awake - 0.4 : 1.7) && inR(mid(q), q.y + 8) && !(st.h.every(h => h.i > q.i))), kn = st.kn.find(q => q.off < 0.6 && inR(q.x, q.y - 90) && st.h.some(h => h.x < q.x && h.x > q.x - 330 && Math.abs(h.y - q.y) < 60)), bb = !st.race && st.babies.find(q => !q.found && inR(q.x, q.y, -70));
+      if (sp) shine(sp.x, sp.y, 'spook'); else if (need) shine(mid(need), need.y + 8, 'wake'); else if (kn) shine(kn.x, kn.y - 90, 'knight'); else if (bb) shine(bb.x, bb.y, 'baby');
+      else if (a.on.k !== 'ghost' && p.wait === 'light') { const q = p.next; p.dir = Math.sign(mid(q) - a.x) * (inR(mid(q), q.y) ? 0 : 1); }
+    }
+    return out;
   }
-  if (under >= 0) { const pl = st.plats[under]; if (!pl.stood) { pl.stood = true; st.stuckT = 0; } }
-  if (st.wasOn >= 0 && under < 0 && !st.plats[st.wasOn].t && m.alive && !m.grounded && m.vy >= 0 && !st.frz.on) {
-    G.falls++; st.roomFalls++; st.stats.drops++;
-    mansionPop(st, m.x + m.w / 2, m.y - 12, 'Whoops!', '#c8fff0', 18); Sfx.play('mansionWhoops', m.id);
-    mansionGoldCheck(st);
-  }
-  st.wasOn = under;
-  // the holder drops through an awake ghost: it giggles
-  const h = G.players[st.holder];
-  st.giggleCD -= dt;
-  if (h.alive && st.giggleCD <= 0) for (const pl of st.plats) {
-    if (!mansionSolid(pl) || h.x >= pl.x + pl.w || h.x + h.w <= pl.x) continue;
-    const fb = h.y + h.h;
-    if (fb > pl.y + 2 && fb < pl.y + 16 && h.vy > 0) { st.giggleCD = 4; mansionPop(st, pl.x + pl.w / 2, pl.y - 16, 'Tee-hee! Not you!', '#b8ffe6', 15); Sfx.play('mansionGiggle'); break; }
-  }
-}
-function mansionGoldCheck(st) {
-  if (!st.wide && (st.roomFalls >= MANSION.goldFalls || st.stuckT >= MANSION.goldStuck)) {
-    st.wide = true; mansionNews(st, 'Wide-awake ghosts! They stay solid longer', true); Sfx.play('mansionGold');
-  }
-}
-function mansionExitStep(st, dt) {
-  const d = st.exit;
-  if (!d) return;
-  const inD = p => { if (!p.alive) return false; const cx = p.x + p.w / 2, cy = p.y + p.h / 2; return cx > d.x + 2 && cx < d.x + d.w - 2 && cy > d.y && cy < d.y + d.h; };
-  st.doorIn = G.players.map(inD);
-  if (st.doorIn[0] && st.doorIn[1]) { st.exitT += dt; if (st.exitT >= MANSION.exitHold) mansionWin(st); }
-  else st.exitT = 0;
-}
-function mansionWin(st) {
-  st.phase = 'won'; st.winT = 0; st.light = false;
-  st.stats.roomT[st.k] = st.roomT;
-  const d = st.exit, x = d.x + d.w / 2, y = d.y + 10;
-  if (st.race) {
-    st.race.phase = 'won';
-    st.stats.race = { tries: st.race.misses + 1, margin: Math.max(0, (1 - st.race.prog) * st.race.time) };
-    st.race.say = 'You win! Boo-ray!'; st.race.sayT = 2.5;
-  }
-  Sfx.play('mansionRoom'); rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-  for (let i = 0; i < 40; i++) confetti(x, y);
-}
 
-/* ---------- the ghost race (Attic): Bertie flies his route; both of you must reach the door first ---------- */
-function mansionRaceStep(st, dt) {
-  const R = st.race;
-  if (!R) return;
-  if (R.sayT > 0) R.sayT -= dt;
-  if (R.phase === 'count') {
-    R.t += dt;
-    const left = R.wait - R.t, n = Math.ceil(left);
-    if (n !== R.lastN && n >= 1 && n <= 3) { R.lastN = n; Sfx.play('mansionTick'); R.say = ['', 'Set...', 'Ready...', 'Ready...'][n] || ''; R.sayT = 0.9; }
-    if (left > 3 && R.sayT <= 0 && R.misses > 0) { R.say = 'I’ll count to ' + Math.ceil(left) + '!'; R.sayT = 1; }
-    if (R.t >= R.wait) { R.phase = 'go'; R.t = 0; R.say = 'BOO! Catch me!'; R.sayT = 1.6; Sfx.play('mansionGo'); }
-    return;
+  /* ---------- drawing: the house ---------- */
+  const put = (k, x, y, bx, fn, q) => A().put('mn' + k, x, y, bx, fn, q), at = (...a) => A().at(...a), shine = (...a) => A().shine(...a);
+  let didAt = 0;
+  function pieces(key, v, w, y0, y1, a, b, paint, k = 1.1) { // a long wall or floor, painted in parts as they come into view
+    if (v.x > b || v.x + v.w < a || v.y > y1 || v.y + v.h < y0) return; const one = i => { const xa = a + i * w, xb = Math.min(b, xa + w); put(key + i, 0, 0, [xa, y0, Math.min(b, xb + 1.6), y1], c => paint(c, xa, Math.min(b, xb + 2)), k); }, i0 = Math.max(0, Math.floor((v.x - a) / w)), i1 = Math.min(Math.ceil((b - a) / w) - 1, Math.floor((v.x + v.w - a) / w)); for (let i = i0; i <= i1; i++) one(i);
+    if (i1 >= i0 && a + (i1 + 1) * w < b && !Lens._pics.has('ppmn' + key + (i1 + 1)) && didAt !== G.clock) { didAt = G.clock; ctx.save(); ctx.globalAlpha = 0; one(i1 + 1); ctx.restore(); }
   }
-  if (R.phase === 'go') {
-    R.t += dt;
-    R.prog = Math.min(1, R.t / R.time);
-    let d = R.prog * R.len, i = 0;
-    while (i < R.segs.length - 1 && d > R.segs[i]) { d -= R.segs[i]; i++; }
-    const a = R.pts[i], b = R.pts[i + 1], u = R.segs[i] ? clamp(d / R.segs[i], 0, 1) : 1;
-    const nx = a.x + (b.x - a.x) * u, ny = a.y + (b.y - a.y) * u;
-    if (Math.abs(nx - R.x) > 0.01) R.face = nx > R.x ? 1 : -1;
-    R.x = nx; R.y = ny;
-    if (R.sayT <= 0 && MODES.mansion.rand() < dt * 0.25) { R.say = ['Hee hee!', 'Too slow!', 'Wheee!', 'Boo-hoo-hoo!'][Math.floor(MODES.mansion.rand() * 4)]; R.sayT = 1.3; }
-    if (R.prog >= 1) {
-      R.phase = 'lost'; R.lostT = 0; st.stats.raceMisses++;
-      R.say = 'I win! Again?'; R.sayT = 2.4;
-      Sfx.play('mansionLose');
-      for (let k = 0; k < 20; k++) confetti(R.x, R.y);
+  function backdrop(st) {
+    const d = st.dawn, t = st.clock, dx = -((Lens.x * 0.012) % 60), sky = k => put('sky' + k, dx, -10, [-60, -60, 1020, 600], c => M().sky(c, k), 1), hills = k => Lens.layer(0.07, 0, 0, v => { for (let n = Math.floor(v.x / 1500); n * 1500 < v.x + v.w; n++) Lens.strip('ppmnhl' + k, n * 1500, 0, 720, 1500, 300, (c, a, b) => M().hills(c, a, b, k), { top: 180, k: 0.9 }); }, 0.03);
+    if (d < 1) { sky(0); hills(0); } if (d > 0) { ctx.save(); ctx.globalAlpha = d; sky(1); hills(1); ctx.restore(); } const L2 = st.bolt * (0.6 + 0.4 * Math.sin(t * 60)); if (L2 > 0.02 && d < 0.5) { ctx.fillStyle = 'rgba(206,214,255,' + (L2 * 0.5).toFixed(3) + ')'; ctx.fillRect(-10, -10, W + 20, H + 20); if (st.bolt > 0.45) { let x = 200 + (Math.floor(st.clock) * 137) % 600, y = 0; const P = [[x, y]]; for (let i = 0; i < 7; i++) { x += ((i * 53 + Math.floor(st.clock) * 31) % 70) - 35; y += 44; P.push([x, y]); } A().line(ctx, P, 'rgba(200,214,255,0.6)', 9); A().line(ctx, P, '#ffffff', 3.4); } }
+    if (d < 0.6) { ctx.save(); ctx.globalAlpha = 0.5 * (1 - d / 0.6); ctx.strokeStyle = 'rgba(180,196,255,0.7)'; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i < 80; i++) { const q = (i * 0.618) % 1, x = ((i * 97 - t * 160) % 1100 + 1100) % 1100 - 60, y = ((i * 61 + t * (760 + q * 300)) % 640) - 50; ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 20 + q * 10); } ctx.stroke(); ctx.restore(); } return true;
+  }
+  // stone between two rooms: [x, top, the floor of the doorway, how far down it goes]
+  const PARTS = [[1200, -800, -40, 500], [3500, -2100, -330, 700], [4560, -2100, FY, 1700], [7760, -2180, FY, 500], [9360, -2280, FY, 500], [10760, -2280, -1790, 900]];
+  const SCONCES = [[1540, -250], [1722, -250], [2040, -250], [2222, -250], [2880, -510], [3250, -510], [4520, -1640], [3745, -1660], ...[4600, 5690, 5796, 6720, 6826, 7180, 7490, 7700].map(x => [x, FY - 200])];
+  const green = (x, y, s, t) => { for (const [k, c] of [[1, '#2fae6a'], [0.7, '#7af09a'], [0.4, '#e8ffd8']]) { const f = Math.sin(t * 12 + x) * 0.14; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - s * 0.5 * k, y); ctx.quadraticCurveTo(x - s * 0.6 * k, y - s * 0.8 * k, x + f * s, y - s * (1.7 + f) * k); ctx.quadraticCurveTo(x + s * 0.6 * k, y - s * 0.8 * k, x + s * 0.5 * k, y); ctx.fill(); } };
+  function rooms(st, v, t) {
+    const R = M().ROOMS; ctx.fillStyle = '#0b0716'; if (v.x < 11000) { const y0 = x => (x < 1200 ? 6 : x < 3500 ? -40 : x < 4560 ? -330 : FY); for (const [a, b] of [[-600, 1200], [1200, 3500], [3500, 4560], [4560, 10780]]) if (b > v.x && a < v.x + v.w) ctx.fillRect(a, y0(a + 1), b - a, 1600); }
+    pits(v, t); if (v.x < 1240) garden(st, v, t); for (const r of R) { if (r.x1 < v.x || r.x0 > v.x + v.w) continue; pieces('w' + r.k, v, 320, r.top - 2, r.floor + 4, r.x0, r.x1, (c, a, b) => M().wall(c, a, b, r), 1.05); pieces('r' + r.k, v, 400, r.top - 74, r.top + 4, r.x0 - 24, r.x1 + 24, (c, a, b) => M().floor(c, a - 40, b + 40, r.top - 70, 'tiles', 60), 0.9); }
+    // light in the walls
+    const dk = st.dark, X = lead(st).x; for (const [x, y] of SCONCES) if (x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 60) { for (const s of [-14, 14]) SPOOK.flame(ctx, x + s, y - 17, 8.4, t + s); shine(x, y - 26, 110, '255,190,100', 0.42); Lumen.lamp(x, y - 26, 210, '#ffbe78', 0.75); }
+    if (3200 > v.x && 2900 < v.x + v.w && v.y + v.h > -300) { for (let i = 0; i < 6; i++) green(3012 + i * 19, -48, 17 + (i % 3) * 6, t + i); shine(3060, -80, 190, '110,255,160', 0.4); Lumen.lamp(3060, -80, 330, '#8affb0', 0.9); for (const s of [-104, 104]) SPOOK.flame(ctx, 3060 + s, -260, 8, t + s); }
+    for (const [x, y, s] of M().FACES) if (x > v.x - 40 && x < v.x + v.w + 40 && y > v.y - 40 && y < v.y + v.h + 40) M().eyes(x, y, s, X, lead(st).y - 30, t);
+    if (v.x < 5700 && v.x + v.w > 4750) painting(st, v, t, 1); if (v.x < 6720 && v.x + v.w > 5810) painting(st, v, t, 2); if (v.x < 9360 && v.x + v.w > 7760) lustre(st, t); if (v.x + v.w > 10760) roofs(st, v, t);
+  }
+  // the holes: an old cellar wall that goes down into the dark, mist, and somebody who looks up
+  const PITS = [[430, 850, 6, '#4a5a7a', '120,240,200', 3], [1760, 2060, -40, '#4a3a5a', '190,140,255', 2], [6880, 7440, FY, '#3f3460', '150,170,255', 4], [9560, 10770, FY, '#4a3432', '255,170,120', 6], [11100, 11235, -1760, '#3a3060', '190,160,255', 1]];
+  function pits(v, t) {
+    for (const [a, b, y, col, mist, n] of PITS) {
+      if (b < v.x || a > v.x + v.w || y > v.y + v.h) continue; pieces('pit' + a + '_', v, 420, y, y + 420, a, b, (c, xa, xb) => { const w = xb - xa; c.fillStyle = '#0b0716'; c.fillRect(xa, y, w, 420); c.save(); c.beginPath(); c.rect(xa, y, w, 420); c.clip(); Brush.stones(c, a, y, b - a, 300, col, a, { row: 26 }); for (let x = a + 70; x < b - 40; x += 210) { c.beginPath(); c.moveTo(x - 34, y + 320); c.lineTo(x - 34, y + 116); c.quadraticCurveTo(x, y + 60, x + 34, y + 116); c.lineTo(x + 34, y + 320); c.closePath(); c.fillStyle = '#0d0818'; c.fill(); c.strokeStyle = '#120c1e'; c.lineWidth = 4; c.stroke(); for (const k of [-16, 0, 16]) A().line(c, [[x + k, y + 92], [x + k, y + 320]], '#2c2844', 4); } SPOOK.web(c, a, y + 2, 90, 0, Math.PI / 2); SPOOK.web(c, b, y + 2, 70, Math.PI / 2, Math.PI); c.fillStyle = A().lg(c, 0, y, 0, y + 260, 'rgba(8,4,20,0.42)', 'rgba(8,4,20,0.6)', 'rgba(8,4,20,1)'); c.fillRect(xa, y, w, 420); c.restore(); }, 1);
+      for (let i = 0; i < n; i++) { const X = a + (b - a) * (i + 0.5) / n, q = Math.sin(t * 0.8 + i * 2.4 + a); shine(X + Math.sin(t * 0.4 + i) * 40, y + 200 + Math.sin(t * 0.7 + i * 2) * 14, 130, mist, 0.2); if (q > 0) for (const e of [-1, 1]) A().el(ctx, X + e * 6, y + 132 + (i * 37) % 50, 3.4, Math.min(4.6, q * 14), 0, 'rgba(255,240,150,0.85)'); }
     }
-    return;
   }
-  if (R.phase === 'lost') {
-    R.lostT += dt;
-    if (R.lostT >= MANSION.lostHold) mansionRaceReset(st);
+  function garden(st, v, t) {
+    pieces('gd', v, 340, -420, 14, -560, 1200, (c, a, b) => {
+      for (const [x, s, q] of [[-420, 300, 3], [-90, 360, 5], [330, 330, 8], [980, 300, 4]]) if (x + 260 > a && x - 260 < b) SPOOK.tree(c, x, x > 800 ? -36 : 6, s, q, { col: '#241c3c', rim: '#7a78b8', face: q === 5 }); SPOOK.fence(c, Math.max(-560, a - 60), Math.min(410, b + 60), 4, 62, 3); for (const [x, s, q] of [[-330, 34, 1], [-210, 30, 2], [40, 36, 4], [215, 32, 6], [365, 36, 9], [905, 28, 3]]) if (x + 70 > a && x - 70 < b) SPOOK.stone(c, x, x > 800 ? -38 : 4, s, q); for (const [x, r, f] of [[-140, 20, 1], [120, 17, 3], [400, 19, 2], [880, 18, 0]]) if (x + 50 > a && x - 50 < b) SPOOK.pumpkin(c, x, (x > 800 ? -38 : 4) - r + 5, r, { face: f, seed: x | 0 });
+    }, 1.1); for (const [x, y] of [[-140, -10], [120, -10], [400, -10], [880, -50]]) shine(x, y, 60, '255,170,70', 0.5); for (const [x, y] of [[300, 0], [-260, 0]]) { put('lmp', x, y, [-30, -190, 30, 8], c => SPOOK.lamp(c, 0, 0, 150), 1.3); shine(x, y - 136, 130, '255,200,110', 0.55); Lumen.lamp(x, y - 136, 270, '#ffc880', 0.95); }
+    // the porch
+    put('porch', 1200, -40, [-190, -270, 10, 6], c => { M().column(c, -140, 0, 190, '#a89ac0'); M().column(c, -40, 0, 190, '#a89ac0'); A().poly(c, [[-188, -186], [-96, -262], [8, -262], [8, -186]], A().lg(c, 0, -262, 0, -186, '#5a4a82', '#2f2650'), 3.4); A().box(c, -188, -194, 198, 16, 3, '#a89ac0', 3); SPOOK.pumpkin(c, -92, -222, 21, { face: 2, seed: 9 }); }, 1.2); shine(1108, -262, 80, '255,170,70', 0.6); Lumen.lamp(1108, -200, 240, '#ffb060', 0.8);
   }
-}
-function mansionRaceReset(st) {
-  const L = G.level, misses = st.race.misses + 1;
-  st.raceMisses = misses;
-  G.players.forEach((p, k) => {
-    const input = p.input;
-    Object.assign(p, makePlayer(k), { x: L.spawns[k].x, y: L.spawns[k].y, input, prevJump: true, prevAct: true, sx: 0.6, sy: 1.4, face: 1 });
-    burst(p.x + p.w / 2, p.y + p.h / 2, '#b98cff', 12);
-  });
-  for (const pl of st.plats) { pl.t = 0; pl.stood = false; if (pl.book) { pl.s = 0; pl.y = pl.y0; } }
-  mansionSync(st);
-  st.light = false; st.tilt = 0.35; st.ride = null; st.frz = { on: false, after: 0, t: 0, endT: 9 }; st.exitT = 0; st.wasOn = -1;
-  st.safe = G.players.map(p => ({ x: p.x, y: p.y })); G.spawnPts = st.safe.map(s => ({ ...s }));
-  st.race = mansionNewRace(G.level.def.race, misses);
-  mansionNews(st, misses >= 2 ? 'Head start! And sleepy Bertie flies slower now' : 'Head start! Bertie counts to ' + Math.round(st.race.wait) + ' first', true, 4.2);
-  Sfx.play('mansionGold');
-}
+  function parts(st, v) {
+    for (const [x, top, f, d] of PARTS) { if (x < v.x - 60 || x > v.x + v.w + 60) continue; put('pt' + x, x, f, [-30, top - f, 30, d], c => { const B = Brush; c.fillStyle = '#4a4062'; c.fillRect(-22, top - f, 44, -190 - (top - f)); B.stones(c, -22, top - f, 44, -190 - (top - f), '#7a6f98', x, { row: 26 }); A().line(c, [[-22, top - f], [-22, -190]], M().INK, 3.4); A().line(c, [[22, top - f], [22, -190]], M().INK, 3.4); A().box(c, -29, -204, 58, 20, 4, '#b8a8cc', 3.4); if (x === 4560) { B.stones(c, -22, 4, 44, d, '#5a5078', x + 1, { row: 26 }); A().line(c, [[-22, 4], [-22, d]], M().INK, 3.4); } }, 1.05); }
+    GATEX.forEach((x, i) => { if (x < v.x - 60 || x > v.x + v.w + 60) return; const f = i ? FY : -330, u = ease(st.gates[i]); if (u >= 1) return; ctx.save(); ctx.beginPath(); ctx.rect(x - 40, f - 190, 100, 192); ctx.clip(); put('gate' + i, x + 16, f - u * 186, [-24, -188, 24, 4], c => { A().box(c, -17, -186, 34, 187, 4, A().lg(c, -17, 0, 17, 0, '#5a3426', '#a86a44', '#5a3426'), 3.4); for (const y of [-160, -100, -34]) A().box(c, -20, y, 40, 11, 2, '#5a6080', 2.6); if (!i) { A().el(c, 0, -76, 12, 12, 0, '#ffd770', 3); A().el(c, 0, -79, 4, 4, 0, M().INK); A().poly(c, [[-2.6, -78], [2.6, -78], [4, -68], [-4, -68]], M().INK); } else SPOOK.pumpkin(c, 0, -76, 11, { face: 1, seed: 2 }); }, 1.3); ctx.restore(); });
+  }
+  // the two paintings that one can walk into
+  const PA = { 1: [4790, 5640], 2: [5850, 6680] }, PT = FY - 400, PB = FY + 112;
+  function painting(st, v, t, k) {
+    const [x0, x1] = PA[k], w = x1 - x0; put('pa' + k, x0, PT, [0, 0, w, PB - PT], c => (k === 1 ? M().storm(c, w, PB - PT) : M().feast(c, w, PB - PT)), 1.05); ctx.save(); ctx.beginPath(); ctx.rect(x0, PT, w, PB - PT); ctx.clip();
+    if (k === 1) { for (let q = 0; q < 2; q++) sea(x0, x1, FY + 10 + q * 22, q, t, ['#1f5a78', '#17486a'][q]); if (Math.sin(t * 0.9) > 0.9) { ctx.fillStyle = 'rgba(220,240,255,0.18)'; ctx.fillRect(x0, PT, w, 300); } }
+    else { for (const s of [5930, 6640]) { SPOOK.flame(ctx, s, FY - 212, 15, t + s); shine(s, FY - 226, 130, '255,190,100', 0.55); Lumen.lamp(s, FY - 226, 280, '#ffc070', 0.9); } const pole = (x, y, b) => A().rod(ctx, [[x, y], [x, b]], '#c9b8d8', 12, 3); pole(6318, FY - 105, PB - 30); A().el(ctx, 6318, PB - 26, 54, 11, 0, '#c9b8d8', 3); } ctx.restore();
+  }
+  function sea(x0, x1, y, q, t, col) { ctx.beginPath(); ctx.moveTo(x0, PB + 10); for (let x = x0; x <= x1 + 9; x += 9) { const u = (x + t * (q % 2 ? 60 : -46) + q * 90) / 64; ctx.lineTo(x, y - Math.abs(Math.sin(u)) * 20 + 10); } ctx.lineTo(x1, PB + 10); ctx.closePath(); const g = ctx.createLinearGradient(0, y - 12, 0, PB); g.addColorStop(0, col); g.addColorStop(1, '#0c2440'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = q > 1 ? '#e8f6ff' : '#9ad0e0'; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = 'rgba(12,30,50,0.6)'; ctx.lineWidth = 1.6; ctx.stroke(); }
+  function framesFront(st, v, t) {
+    if (v.x < 5700 && v.x + v.w > 4750) { ctx.save(); ctx.beginPath(); ctx.rect(4790, PT, 850, PB - PT); ctx.clip(); sea(4790, 5640, FY + 52, 2, t, '#2f7a94'); sea(4790, 5640, FY + 78, 3, t, '#1f5a78'); ctx.restore(); }
+    for (const k of [1, 2]) { const [x0, x1] = PA[k], w = x1 - x0; if (x0 > v.x + v.w + 40 || x1 < v.x - 40) continue; put('pf' + k, x0, PT, [-34, -34, w + 34, PB - PT + 34], c => { const h = PB - PT, lg = A().lg, bar = (x, y, bw, bh) => { A().box(c, x, y, bw, bh, 5, bw > bh ? lg(c, 0, y, 0, y + bh, '#8a5520', '#ffe08a', '#c98a34', '#7a4818') : lg(c, x, 0, x + bw, 0, '#8a5520', '#ffe08a', '#c98a34', '#7a4818'), 3.4); }; bar(-30, -30, w + 60, 30); bar(-30, h, w + 60, 30); bar(-30, -30, 30, h - 82); bar(w, -30, 30, h - 82); for (let x = 20; x < w; x += 46) for (const y of [-15, h + 15]) { A().el(c, x, y, 13, 6, 0, '#ffe9a8', 1.8); A().el(c, x + 23, y, 4, 4, 0, '#8a5520'); } for (const x of [-15, w + 15]) for (let y = 20; y < h - 130; y += 46) A().el(c, x, y, 6, 13, 0, '#ffe9a8', 1.8); for (const [x, y] of [[-15, -15], [w + 15, -15], [-15, h + 15], [w + 15, h + 15]]) { A().el(c, x, y, 24, 24, 0, '#ffd770', 3.4); A().el(c, x, y, 11, 11, 0, '#c98a34', 2.4); } }, 1); }
+  }
+  function lustre(st, t) { const lit = st.dark < 0.4, a = Math.sin(t * 0.8) * 0.025, y = FY - 660; at(CX, y, () => { A().line(ctx, [[0, 0], [0, 150]], '#d9a544', 5); put('lus', 0, 150, [-190, -20, 190, 150], c => { A().el(c, 0, 4, 20, 14, 0, '#ffd770', 3); for (const [w, yy] of [[110, 40], [176, 92]]) { A().line(c, [[-w * 0.5, 8], [-w, yy - 10, -w, yy]], '#d9a544', 6); A().line(c, [[w * 0.5, 8], [w, yy - 10, w, yy]], '#d9a544', 6); A().el(c, 0, yy, w, 13, 0, A().lg(c, 0, yy - 13, 0, yy + 13, '#ffe08a', '#a86a20'), 3); for (let i = 0; i <= 8; i++) { const x = -w + i * w / 4; A().poly(c, [[x - 5, yy + 10], [x + 5, yy + 10], [x, yy + 32]], '#cfe6ff', 2); } } for (let i = 0; i < 9; i++) SPOOK.candle(c, -168 + i * 42, 86, 20); }, 1); if (lit) { for (let i = 0; i < 9; i++) SPOOK.flame(ctx, -168 + i * 42, 212, 10, t + i); } }, a); if (lit) { shine(CX, y + 230, 330, '255,210,130', 0.4); for (const s of [-1, 1]) Lumen.lamp(CX + s * 170, y + 240, 470, '#ffd090', 0.8); } }
+  function roofs(st, v, t) {
+    for (const p of st.way) if (p.look === 'tiles' && p.k === 'ledge') put('stk' + p.i, (p.x0 + p.x1) / 2, p.y, [-60, 90, 60, 560], c => { Brush.stones(c, -38, 92, 76, 470, '#8f6f70', p.i, { row: 15 }); c.fillStyle = A().lg(c, 0, 100, 0, 560, 'rgba(20,10,40,0)', 'rgba(20,10,40,0.85)'); c.fillRect(-38, 92, 76, 470); A().line(c, [[-38, 92], [-38, 560]], M().INK, 3); A().line(c, [[38, 92], [38, 560]], M().INK, 3); }, 1);
+    put('tower', 12215, -2490, [-300, -700, 300, 1100], c => M().tower(c), 1); const b = st.bell; at(12215, -2490 - 262, () => put('bell', 0, 0, [-72, -8, 72, 130], c => SPOOK.bell(c, 0, 0, 108), 1.3), b ? Math.sin(st.bell.t * 9) * 0.42 * (b.swing || 0) : Math.sin(t) * 0.02); shine(12215, -2640, 160, '255,200,110', 0.35 + st.dawn * 0.3); Lumen.lamp(12215, -2620, 330, '#ffc880', 0.8); const X = b ? st.h.map(h => h.hang).reduce((p, q) => p + q, 0) / 2 : 0; A().rod(ctx, [[12215, -2640], [12215, -2536 + 26 - X * 0.4]], '#d9b88a', 5, 2); A().el(ctx, 12215, -2536 + 28 - X * 0.4, 7, 9, 0, '#c93a4a', 2.4);
+  }
+  function floors(st, v) {
+    for (const p of st.way) { if (p.k !== 'floor' || p.x1 < v.x - 20 || p.x0 > v.x + v.w + 20) continue; if (p.top) continue; const D = p.look === 'garden' ? 420 : p.look === 'tiles' ? 480 : 420; pieces('f' + p.i + '_', v, 400, p.y - 14, p.y + D, p.x0, p.x1, (c, a, b) => { c.save(); c.beginPath(); c.rect(a, p.y - 20, b - a, D + 40); c.clip(); M().floor(c, p.x0, p.x1, p.y, p.look, D); c.restore(); }, 1.05); }
+  }
+  function ledges(st, v, t) {
+    for (const p of st.way) {
+      if (p.k === 'floor' || p.x1 < v.x - 60 || p.x0 > v.x + v.w + 60 || p.y < v.y - 160 || p.y > v.y + v.h + 60) continue; const w = WAY[p.i].x1 - WAY[p.i].x0, x = mid(p);
+      if (p.k === 'ghost') { const g = Math.min(1, p.on); M().sleeper(x, p.y, w, { t, on: ease(g), seed: p.i * 1.7, last: p.awake, sag: p.sag }); if (g > 0.1) { shine(x, p.y + 14, 90, '130,255,200', 0.34 * g); Lumen.lamp(x, p.y + 10, 170, '#8affcc', 0.5 * g); } else { Lumen.lamp(x, p.y + 6, 90, '#9ab0ff', 0.4); } continue; }
+      if (p.gone > 0) { if (p.gone < 0.5) { ctx.save(); ctx.globalAlpha = 1 - p.gone * 2; } else continue; } const j = p.step > 0 ? Math.sin(t * 60) * 2.2 : 0;
+      if (p.look === 'balc') put('balc' + p.i, x, p.y, [-w / 2 - 6, -10, w / 2 + 6, 70], c => { M().ledge.plank(c, w); A().box(c, -w / 2, -3, w, 9, 3, A().lg(c, 0, -3, 0, 6, p.x0 > 3500 ? '#3a9a86' : '#d0506a', p.x0 > 3500 ? '#1f5a4a' : '#8a2438'), 2.4); for (let X = -w / 2 + 30; X < w / 2; X += 90) A().poly(c, [[X, 17], [X + 40, 17], [X, 60]], '#7a4a30', 3); }, 1.2);
+      else if (p.k === 'chand') { at(p.cx, p.y - 330, () => { A().line(ctx, [[0, 0], [p.ang * 0.9, 176]], '#d9a544', 5); }); at(x, p.y, () => { put('chd', 0, 0, [-w / 2 - 8, -156, w / 2 + 8, 60], c => M().ledge.chand(c, w), 1.2); M().chandCandles(w, t, 1); }); shine(x, p.y - 20, 120, '255,200,110', 0.4); Lumen.lamp(x, p.y - 24, 260, '#ffc880', 0.8); }
+      else { const sq = p.k === 'jelly' ? (p.boing = Math.max(0, (p.boing || 0) - 0.02)) : 0; at(x + j, p.y, () => put('l' + p.look + w, 0, 0, [-w / 2 - 32, -24, w / 2 + 32, 150], c => M().ledge[p.look](c, w), 1.2), p.look === 'ship' ? Math.sin(t * 1.7 + p.i) * 0.035 : 0, 1 + Math.sin(sq * 20) * sq * 0.1, 1 - Math.sin(sq * 20) * sq * 0.16); if (p.look === 'ship') shipTop(x, p.y, t, p.i); }
+      if (p.gone > 0) ctx.restore();
+    }
+  }
+  const shipTop = (x, y, t, i) => put('sail' + i % 2, x, y, [-70, -190, 70, 4], c => { A().rod(c, [[0, 0], [0, -176]], '#8a5a3c', 6, 2.4); A().poly(c, [[-44, -150], [44, -150], [54, -62], [-54, -62]], A().lg(c, 0, -150, 0, -62, '#e8dcc8', '#a8a0b0'), 3); A().el(c, 0, -106, 15, 14, 0, '#5a4a62'); for (const e of [-1, 1]) A().el(c, e * 5.4, -108, 3.4, 4, 0, '#e8dcc8'); A().poly(c, [[0, -176], [i % 2 ? 40 : -40, -186], [0, -164]], '#c93a4a', 2.4); }, 1.1);
 
-/* ---------- help: gold, the bat, nudges ---------- */
-function mansionNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || MANSION.newsLife }; }
-function mansionPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || C.gold, size: size || 18, t: 0 }); }
-// the designed route's next stop: the first portrait in the plan nobody has used yet, else the door. A plan step
-// { lean: [c, r, face] } (the holder's last floor cell before an edge, and which way the edge is) is the "light it from
-// above" stop: it counts once every portrait before it is used and none after it, while the mover is still below
-// that floor (the bat then shows the edge, and the holder gets a chip about leaning the beam down).
-function mansionLeanStep(st) {
-  const m = G.players[st.mover], plan = st.plan;
-  for (let i = 0; i < plan.length; i++) {
-    const s = plan[i];
-    if (!s.lean) continue;
-    const usedBefore = plan.slice(0, i).every(q => q.portrait == null || (st.portraits[q.portrait] && st.portraits[q.portrait].used));
-    const usedAfter = plan.slice(i + 1).some(q => q.portrait != null && st.portraits[q.portrait] && st.portraits[q.portrait].used);
-    const feet = (s.lean[1] + 1) * T;
-    if (usedBefore && !usedAfter && m.alive && m.y + m.h > feet + 6) return { step: s, x: s.lean[0] * T + T / 2 + s.lean[2] * 12, feet, face: s.lean[2] };
+  /* ---------- drawing: who is in it ---------- */
+  const sackOf = (x, y, r, rot, t, n) => at(x, y, () => { const c = ctx, w = Math.sin(t * 7) * 0.04 * Math.min(4, n); c.scale(1 + w, 1 - w); A().poly(c, [[-r * 0.3, -r * 0.7], [r * 0.3, -r * 0.7], [r * 0.24, -r * 1.05], [-r * 0.24, -r * 1.05]], '#8a6ab8', 2.4); A().el(c, 0, r * 0.12, r, r * 0.92, 0, A().rg(c, r * 0.3, -r * 0.3, 2, r * 1.3, '#c8a8f0', '#7a56b0'), 2.6); A().line(c, [[-r * 0.34, -r * 0.68], [r * 0.34, -r * 0.68]], '#ffd770', 4); A().box(c, r * 0.12, r * 0.2, r * 0.44, r * 0.4, 2, '#e0a05a', 1.8); if (n) for (const e of [-1, 1]) A().el(c, -r * 0.2 + e * r * 0.2, -r * 0.06, r * 0.1, r * 0.15, 0, '#1c1430'); }, rot);
+  function torch(x, y, a, on) { at(x, y, () => { ctx.scale(1, Math.cos(a) < 0 ? -1 : 1); put('torch' + (on ? 1 : 0), 0, 0, [-14, -12, 34, 12], c => { A().box(c, -10, -5, 24, 10, 3, A().lg(c, 0, -5, 0, 5, '#5a6a9a', '#2c3458'), 2.4); A().poly(c, [[12, -5], [24, -9.6], [24, 9.6], [12, 5]], '#8a96c0', 2.4); A().el(c, 24, 0, 3.4, 9, 0, on ? '#fffbe0' : '#7a86a8', 1.8); A().box(c, -4, -8, 7, 4, 1.5, '#ff5a6a', 1.6); }, 1.8); }, a); }
+  function heroes(st, t) {
+    for (const id of [1, 0]) {
+      const h = st.h[id], X = h.x, Y = h.y; if (h.boo > 0) { SPOOK.ghost(ctx, X, Y - 32, 54, t, { mood: 'sad', a: 0.92, col: id ? '#d8e6ff' : '#ffe0d0', col2: id ? '#6a94f0' : '#f0805a' }); ctx.save(); ctx.globalAlpha = 0.55; Lens.hero(id, X, Y - 8, { s: HS * 0.82, mood: 'dizzy', air: true }); ctx.restore(); shine(X, Y - 30, 80, id ? '140,180,255' : '255,170,130', 0.4); continue; }
+      if (h.inv > 0 && Math.sin(t * 34) > 0.2) ctx.globalAlpha = 0.6; if (h.on) { ctx.fillStyle = 'rgba(8,4,18,0.36)'; ctx.beginPath(); ctx.ellipse(X, h.on.y + 3, 17, 4, 0, 0, TAU); ctx.fill(); } const run = Math.abs(h.vx) > 20, o = { s: HS, face: h.face, vx: h.vx, vy: h.vy, air: !h.on, mood: '' }, j = h.eep > 0 && id ? Math.sin(t * 50) * 1.6 : 0; if (h.land > 0) { o.sx = 1 + h.land * 0.7; o.sy = 1 - h.land * 0.9; }
+      Lumen.lamp(X, Y - 30, 130, id ? '#bcd0ff' : '#ffd8c0', 0.5);
+      if (id === 0) { const b = st.beam, on = b.on, a = on ? b.a : h.face > 0 ? 0.25 : Math.PI - 0.25, hx = Math.cos(a), hy = Math.sin(a); if (on) { o.hands = [[hx * 15 * h.face, -25 + hy * 13], [hx * 9 * h.face, -21 + hy * 8]]; o.mood = 'fierce'; } if (st.bell && st.bell.t > 0.6) { o.hands = [[4, -40], [8, -36]]; o.mood = 'joy'; } else torch(X + hx * 17, Y - 30 + hy * 15, a, on); Lens.hero(0, X, Y - (h.hang || 0), o); }
+      else { const n = Math.min(9, st.bag), r = 12 + n * 1.5, u = h.act > 0 ? 1 - h.act / S.swing : -1, gl = h.glide; if (st.bell && st.bell.t > 0.6) { o.hands = [[4, -40], [8, -36]]; o.mood = 'joy'; } else if (gl > 0.25) { const R2 = 17 + gl * 17; A().line(ctx, [[X, Y - 40], [X, Y - 66]], '#ffd770', 3); sackOf(X + Math.sin(t * 4) * 3, Y - 74 - R2 * 0.6, R2, Math.PI + Math.sin(t * 3) * 0.12, t, 0); o.hands = [[-7, -42], [7, -42]]; o.mood = 'joy'; } else if (u >= 0) { const a = -2.5 + 3 * ease(u); sackOf(X + h.face * Math.cos(a) * 44, Y - 34 + Math.sin(a) * 40, r + 7, (a + 1.57) * h.face, t, n); o.hands = [[Math.cos(a) * 15, -26 + Math.sin(a) * 12], [Math.cos(a) * 12, -22 + Math.sin(a) * 9]]; o.mood = 'fierce'; } else sackOf(X - h.face * (15 + r * 0.4), Y - 22 + (run && h.on ? Math.sin(t * 18) * 1.6 : 0), r, -0.3 * h.face, t, n); if (h.eep > 0 && h.on) { o.mood = 'scared'; o.hands = [[-13, -38], [13, -38]]; o.vx = 0; } Lens.hero(1, X + j, Y - (h.hang || 0), o); } ctx.globalAlpha = 1;
+    }
   }
-  return null;
-}
-function mansionNextStop(st) {
-  for (const step of st.plan) {
-    if (step.portrait != null) { const pt = st.portraits[step.portrait]; if (pt && !pt.used) return { x: pt.x, y: pt.y - 70, kind: 'portrait', pt }; }
-    else if (step.lean) { const ln = mansionLeanStep(st); if (ln && ln.step === step) return { x: ln.x + ln.face * 26, y: ln.feet + 46, kind: 'lean', lean: ln }; }
+  function beam(st, t) {
+    const b = st.beam; if (b.k < 0.03) return; const [x, y] = lamp(st.h[0]), a = b.a, R2 = S.range + 40, X = x + Math.cos(a) * 26, Y = y + Math.sin(a) * 26, k = b.k * (0.94 + Math.sin(t * 31) * 0.03); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(X, Y); ctx.rotate(a); const g = ctx.createRadialGradient(0, 0, 4, 0, 0, R2); g.addColorStop(0, 'rgba(255,246,200,' + (0.34 * k).toFixed(3) + ')'); g.addColorStop(0.4, 'rgba(255,238,170,' + (0.13 * k).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,230,150,0)'); ctx.fillStyle = g; for (const q of [1, 0.62]) { const h = S.half * q; ctx.beginPath(); ctx.moveTo(0, -7); ctx.lineTo(Math.cos(h) * R2, -Math.sin(h) * R2); ctx.quadraticCurveTo(R2 * 1.06, 0, Math.cos(h) * R2, Math.sin(h) * R2); ctx.lineTo(0, 7); ctx.closePath(); ctx.fill(); }
+    for (let i = 0; i < 16; i++) { const q = (i * 0.618 + t * 0.05) % 1, d = 40 + q * (R2 - 80), w = Math.sin(i * 7 + t * 0.8) * S.half * 0.8; ctx.fillStyle = 'rgba(255,250,220,' + (0.5 * k * Math.sin(q * Math.PI)).toFixed(3) + ')'; ctx.beginPath(); ctx.arc(Math.cos(w) * d, Math.sin(w) * d, 1.3 + (i % 3) * 0.6, 0, TAU); ctx.fill(); } ctx.restore(); for (const [d, r] of [[80, 110], [200, 140], [330, 170]]) Lumen.lamp(x + Math.cos(a) * d, y + Math.sin(a) * d, r, '#fff0c0', 0.62 * b.k);
   }
-  const d = st.exit;
-  return d ? { x: d.x + d.w / 2, y: d.y - 34, kind: 'door' } : null;
-}
-function mansionHelp(st, dt) {
-  st.stuckT += dt;
-  if (st.stuckT >= MANSION.goldStuck) mansionGoldCheck(st);
-  const bat = st.bat;
-  bat.flap += dt;
-  const stop = mansionNextStop(st);
-  bat.on = st.stuckT >= MANSION.batAfter && !!stop && st.phase === 'play' && !(st.race && st.race.phase !== 'go');
-  if (bat.on) bat.say = stop.kind === 'lean' ? 'Shine down here!' : 'This way!';
-  // the "light it from above" step: how long it has been the next stop (for the holder's chip)
-  const ln = stop && stop.kind === 'lean' ? stop.lean.step : null;
-  if (ln !== st.leanStep) { st.leanStep = ln; st.leanT = 0; } else st.leanT = (st.leanT || 0) + dt;
-  if (bat.on) { bat.t += dt; bat.x += (stop.x - bat.x) * Math.min(1, dt * 2); bat.y += (stop.y + Math.sin(bat.t * 3) * 6 - bat.y) * Math.min(1, dt * 2); if (Math.floor(bat.t / 3) !== Math.floor((bat.t - dt) / 3)) Sfx.play('mansionSqueak'); }
-  else { bat.t = 0; bat.x += (W / 2 - bat.x) * Math.min(1, dt); bat.y += (-40 - bat.y) * Math.min(1, dt); }
-  const m = G.players[st.mover];
-  st.nudge.frozenT = st.frz.on ? st.nudge.frozenT + dt : 0;
-  const pt = mansionPortraitAt(st, m), stp = mansionNextStop(st);
-  st.nudge.portT = pt && stp && stp.pt === pt && m.grounded ? st.nudge.portT + dt : 0;
-}
-function mansionFx(st, dt) {
-  st.pops = st.pops.filter(q => (q.t += dt) < 1.3);
-  if (st.news) { st.news.t += dt; if (st.news.t > st.news.life) st.news = null; }
-  const c = st.cat;
-  if (c) {
-    c.cd -= dt; c.mew = Math.max(0, c.mew - dt);
-    const near = G.players.find(p => p.alive && Math.abs(p.x + p.w / 2 - c.x) < 46 && Math.abs(p.y + p.h - c.y) < 40);
-    if (near) { c.look = approach(c.look, near.x + near.w / 2 > c.x ? 1 : -1, dt * 4); if (c.cd <= 0) { c.cd = 7; c.mew = 1.1; Sfx.play('mansionMew'); } }
+  function others(st, v, t) {
+    for (const q of st.kn) if (q.x > v.x - 200 && q.x < v.x + v.w + 200) { M().knight(q.x, q.y, t, { face: -1, a: q.a, shake: q.shake || q.off > 0, off: q.off > 0 }); if (q.shake) { ctx.save(); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 40); A().line(ctx, [[q.x - 150, q.y - 3], [q.x - 26, q.y - 3]], '#ff6a5a', 5); ctx.restore(); } }
+    for (const q of st.bk) if (q.on && !q.gone) { M().book(q.x, q.y, t, { seed: q.seed | 0, s: 1.05, rot: q.off ? q.off * 8 : clamp(q.vx / 700, -0.4, 0.4) }); if (q.warn) shine(q.x, q.y, 60, '255,90,80', 0.6); }
+    for (const q of st.bad) { const s = 56 * (q.s === undefined ? 1 : q.s), dz = q.daze > 0; ctx.save(); if (dz) ctx.translate(Math.sin(t * 46) * 2, 0); SPOOK.ghost(ctx, q.x, q.y, s, t, { mood: dz ? 'sad' : 'boo', look: q.vx > 0 ? 1 : -1, a: q.a * (dz ? 1 : 0.88), col: q.key ? '#fff2c0' : dz ? '#fffbe0' : '#e8dcff', col2: q.key ? '#e0a83c' : dz ? '#e8c85a' : '#8a6ad0' }); if (q.key) { A().poly(ctx, [[q.x - 13, q.y - 40], [q.x - 15, q.y - 57], [q.x - 6, q.y - 49], [q.x, q.y - 61], [q.x + 6, q.y - 49], [q.x + 15, q.y - 57], [q.x + 13, q.y - 40]], '#ffd23f', 2.4); at(q.x + 27, q.y + 12, () => { A().el(ctx, 0, -9, 7, 7, 0, '', 0); ctx.strokeStyle = M().INK; ctx.lineWidth = 8; circle(0, -8, 7); ctx.stroke(); A().line(ctx, [[0, 0], [0, 20], [8, 20]], M().INK, 8); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 4; circle(0, -8, 7); ctx.stroke(); A().line(ctx, [[0, 0], [0, 20], [8, 20]], '#ffd23f', 4); }, Math.sin(t * 3) * 0.3); } if (dz) for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; A().el(ctx, q.x + Math.cos(a) * 24, q.y - 44 + Math.sin(a) * 6, 3.4, 3.4, 0, '#ffe07a', 1.4); } ctx.restore(); shine(q.x, q.y, 70, q.key ? '255,210,90' : '190,160,255', 0.35 * q.a); Lumen.lamp(q.x, q.y, 120, q.key ? '#ffe08a' : '#c8b0ff', 0.6 * q.a); }
+    for (const q of st.babies) { if (q.x < v.x - 40 || q.x > v.x + v.w + 40 || q.y < v.y - 40 || q.y > v.y + v.h + 40) continue; if (!q.found) { const b = Math.sin(t * 1.3 + q.k * 2.1); if (b > -0.55) { ctx.save(); ctx.globalAlpha = Math.min(1, (b + 0.55) * 2) * 0.85; for (const e of [-1, 1]) A().el(ctx, q.x + e * 5, q.y, 3.2, Math.sin(t * 0.9 + q.k) > 0.96 ? 0.7 : 4.4, 0, '#cfe0ff'); ctx.restore(); } if (q.lit > 0) M().baby(q.x, q.y + 6, 32, t, { k: q.k, a: Math.min(0.9, q.lit * 4) }); } else M().baby(q.x, q.y, 21 + (q.found < 0.6 ? Math.sin(q.found * 5.2) * 14 : 0), t + q.k, { k: q.k, face: q.face, sad: st.bell && st.bell.t > 3.6 }); }
+    if (st.race) { const r = st.race; M().boo(r.x, r.y, 78, t, { stage: 3, look: r.face, mood: '' }); if (r.sleep) M().zed(r.x + 24, r.y - 40, t); A().line(ctx, [[r.x - 24, r.y - 24], [r.x, r.y - 20, r.x + 24, r.y - 25]], '#ff5a6a', 7); shine(r.x, r.y, 90, '200,230,255', 0.4); Lumen.lamp(r.x, r.y, 170, '#d8ecff', 0.8); }
+    if (st.ink !== null && v.x < 4560 && v.x + v.w > 3500 && st.ink < v.y + v.h + 30) { const y = st.ink; for (const [q, col, a] of [[0, '#1c2c6a', 1], [1, '#0e1640', 1]]) { ctx.beginPath(); ctx.moveTo(3522, -326); for (let x = 3522; x <= 4538; x += 14) ctx.lineTo(x, y + q * 16 + Math.sin(x * 0.024 + t * (2 + q)) * 5 + Math.sin(x * 0.06 - t * 3) * 3); ctx.lineTo(4538, -326); ctx.closePath(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fill(); if (!q) { ctx.strokeStyle = '#8aa8ff'; ctx.lineWidth = 3.4; ctx.stroke(); } } ctx.globalAlpha = 1; for (let i = 0; i < 7; i++) { const x = 3560 + ((i * 157 + t * 12) % 940), u = (t * 0.5 + i * 0.37) % 1; A().el(ctx, x, y + 40 - u * 38, 5 + u * 5, 5 + u * 5, 0, '#2c4496', 1.6, '#8aa8ff'); } }
   }
-}
+  function bossDraw(st, t) {
+    const b = st.boss; if (!b || b.st === 'gone') return; const s = SIZE[Math.min(2, b.n)]; if (b.st === 'bertie') { M().boo(b.x, b.y, 92, t, { stage: 3, look: Math.sign(st.h[0].x - b.x) || 1 }); Lumen.lamp(b.x, b.y, 230, '#d8ecff', 1); }
+    else { const dz = b.st === 'daze', hid = b.st === 'hide' || b.st === 'swoop'; ctx.save(); if (b.st === 'intro') { ctx.beginPath(); ctx.rect(ARENA[0] - 200, FY - 700, 2000, 702); ctx.clip(); } if (b.a > 0.05) M().boo(b.x + (b.pull || 0) * b.side * 14, b.y, s, t, { stage: b.n, a: b.a, mood: dz ? 'daze' : b.st === 'swoop' || b.st === 'strip' ? 'angry' : 'boo', roar: b.st === 'swoop' ? 1 : b.roar || 0.4, arms: dz ? -0.8 : b.st === 'swoop' ? 1.5 : b.arms || 0.5, look: Math.sign(st.h[1].x - b.x) || 1, sx: 1 + (b.pull || 0) * 0.16, sy: dz && b.fallen ? 0.88 + Math.sin(t * 9) * 0.02 : 1, rot: dz ? (b.pull || 0) * b.side * 0.1 : b.st === 'waltz' ? Math.sin(t * 3.2) * 0.14 : 0 }); if (hid && b.a < 0.6) for (const e of [-1, 1]) if (Math.sin(t * 2.1) > -0.4) { const X = b.x + e * s * 0.19, Y = b.y - s * 0.2; A().el(ctx, X, Y, s * 0.05, s * 0.075, 0, b.st === 'swoop' ? '#ff6a4a' : '#ffe86a'); shine(X, Y, 26, '255,230,110', 0.6); } ctx.restore(); if (dz) Lumen.lamp(b.x, b.y - s * 0.62, 240, '#ffe9b0', 0.8); if (b.a > 0.3 || dz) Lumen.lamp(b.x, b.y, 240, ['#ff9ad0', '#ffd0c8', '#d8d0ff'][b.n], 0.6 * b.a); if (dz) for (let i = 0; i < 5; i++) { const a = t * 4 + i * TAU / 5; A().poly(ctx, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => { const r = k % 2 ? 4.4 : 10, q = k * Math.PI / 5; return [b.x + Math.cos(a) * s * 0.42 + Math.sin(q) * r, b.y - s * 0.6 + Math.sin(a) * s * 0.09 - Math.cos(q) * r]; }), '#ffe07a', 2); } if (dz && b.fallen) { const w = 92, y = b.y - s * 0.78; ctx.fillStyle = 'rgba(12,8,24,0.75)'; rr(b.x - w / 2 - 4, y - 7, w + 8, 14, 7); ctx.fill(); for (let i = 0; i < S.tugs; i++) { ctx.fillStyle = i < b.tug ? '#ffd23f' : 'rgba(255,255,255,0.25)'; rr(b.x - w / 2 + i * w / S.tugs + 2, y - 4, w / S.tugs - 4, 8, 3); ctx.fill(); } } if (b.st === 'swoop' && b.t < 0.95) { ctx.save(); ctx.globalAlpha = 0.35 + 0.3 * Math.sin(t * 24); ctx.fillStyle = '#ff6a5a'; ctx.beginPath(); ctx.ellipse(b.x1, FY - 2, s * 0.5, 9, 0, 0, TAU); ctx.fill(); ctx.restore(); } }
+    if (b.sheet) { const q = b.sheet; at(q.x, q.y, () => put('sheet' + q.n, 0, 0, [-130, -80, 130, 90], c => { c.beginPath(); c.moveTo(-120, -30); c.bezierCurveTo(-60, -90, 0, 10, 60, -60); c.bezierCurveTo(140, -70, 120, 40, 100, 60); c.bezierCurveTo(40, 20, 0, 90, -50, 50); c.bezierCurveTo(-90, 30, -110, 80, -120, -30); c.closePath(); c.fillStyle = ['#a83a70', '#f0dcd8', '#e8e0ff'][q.n]; c.fill(); c.save(); c.clip(); if (q.n === 1) { c.fillStyle = 'rgba(214,56,72,0.6)'; for (let i = -6; i < 6; i += 2) { c.fillRect(i * 22, -100, 22, 200); c.fillRect(-140, i * 22, 280, 22); } } else for (let i = 0; i < 20; i++) A().el(c, (i * 53) % 240 - 120, (i * 37) % 150 - 70, 7, 7, 0, q.n ? ['#ff8ab0', '#ffc64a', '#8ac8ff'][i % 3] : 'rgba(80,16,60,0.5)'); c.restore(); c.strokeStyle = M().INK; c.lineWidth = 3.4; c.stroke(); }, 1.1), q.a); }
+    if (b.pairs) for (const q of b.pairs) { M().pair(q.x, FY, t, q.i); Lumen.lamp(q.x, FY - 40, 120, '#ffd8f0', 0.5); }
+    for (const q of st.shots) { if (!q.back) { ctx.save(); ctx.globalAlpha = 0.6; ctx.strokeStyle = '#ff8a7a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(q.tx, FY - 2, 30, 7, 0, 0, TAU); ctx.stroke(); ctx.restore(); } at(q.x, q.y, () => { A().el(ctx, 0, 0, 23, 23, 0, '#f4f8ff', 2.6); A().el(ctx, 0, 0, 15, 15, 0, ['#8ab0ff', '#ff9ab8', '#8ad8a8', '#ffd07a'][q.k], 1.6); A().el(ctx, 0, 0, 10, 10, 0, '#f4f8ff', 1.2); }, q.a, 1, 0.55 + 0.45 * Math.abs(Math.sin(q.a * 0.5))); }
+  }
+  function draw(st) {
+    const t = st.clock; Lumen.look({ day: mix(mix(0.8, 0.32, st.dark), 1, st.dawn), dayCol: st.dawn > 0.4 ? '#ffe8d8' : '#cfd2ff' }); Lens.flow(0, 0); ctx.save(); Lens.apply(); const v = Lens.view(); v.x -= 6; v.w += 12; warm(st);
+    rooms(st, v, t); Lumen.mark(); parts(st, v); floors(st, v); if (st.dark > 0.02 && !Lumen.on()) { ctx.fillStyle = 'rgba(8,6,32,' + (st.dark * 0.62).toFixed(3) + ')'; ctx.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40); } swapFrame(st, v, t); ledges(st, v, t); if (v.x + v.w > 11990) at(12215, -2490, () => { put('bfl', 0, 0, [-214, -8, 214, 58], c => { M().floor(c, -205, 205, 0, 'stone', 30); }, 1.1); });
+    others(st, v, t); bossDraw(st, t); heroes(st, t); framesFront(st, v, t); beam(st, t); ctx.restore();
+  }
+  function swapFrame(st, v, t) { if (v.x > 7700 || v.x + v.w < 6700) return; for (const x of [6780, 7540]) { put('swp', x, FY - 4, [-56, -168, 56, 4], c => { M().frame(c, -38, -150, 76, 138, () => { c.fillStyle = A().rg(c, 0, -80, 4, 90, '#ffe0ff', '#c87aff', '#4a1f8a'); c.fillRect(-40, -152, 80, 142); }); }, 1.3); ctx.save(); ctx.beginPath(); ctx.rect(x - 37, FY - 153, 74, 136); ctx.clip(); for (let i = 0; i < 4; i++) { ctx.strokeStyle = 'rgba(255,230,255,' + (0.7 - i * 0.14) + ')'; ctx.lineWidth = 4; ctx.beginPath(); for (let a = 0; a < 8; a += 0.3) ctx.lineTo(x + Math.cos(a + t * 3 + i * 1.57) * a * 6, FY - 84 + Math.sin(a + t * 3 + i * 1.57) * a * 9); ctx.stroke(); } ctx.restore(); shine(x, FY - 84, 110, '210,130,255', 0.5); Lumen.lamp(x, FY - 84, 210, '#d08aff', 0.9); } }
+  function warm(st) { // the big pictures of the next room are painted a little ahead, one at a time
+    st.wt = (st.wt || 0) + 1; if (st.wt % 20) return; const x = lead(st).x, jobs = [[3800, 'pa1', [0, 0, 850, PB - PT], c => M().storm(c, 850, PB - PT), 1.05], [4700, 'pa2', [0, 0, 830, PB - PT], c => M().feast(c, 830, PB - PT), 1.05], [9400, 'tower', [-300, -700, 300, 1100], c => M().tower(c), 1], [10200, 'sky1', [-60, -60, 1020, 600], c => M().sky(c, 1), 1]]; ctx.save(); ctx.globalAlpha = 0; for (const j of jobs) if (x > j[0] && x < j[0] + 3000 && !Lens._pics.has('ppmn' + j[1])) { put(j[1], 0, 0, j[2], j[3], j[4]); break; } ctx.restore();
+  }
 
-/* ---------- the tick (ownStep) ---------- */
-function mansionStep(st, dt) {
-  const h = G.players[st.holder], m = G.players[st.mover];
-  mansionLegendTick(st);
-  if (st.phase === 'won') {
-    st.winT += dt; st.winTick = (st.winTick || 0) + 1;   // (the level's own tick count, so a seeded run repeats)
-    if (st.winT < 1.0 && st.winTick % 14 === 0 && st.exit) confetti(st.exit.x + st.exit.w / 2, st.exit.y);
-    if (st.winT >= MANSION.winHold) { const L = G.level; if (L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear(); }
-    return;
+  /* ---------- HUD ---------- */
+  function hud(st) {
+    const X = x => Lens.sx(x), Y = y => Lens.sy(y); Lens.time(st.waiting); HUD.count(0, c => { const k = ctx; ctx = c; c.translate(0, 3); M().baby(0, 0, 17, 0, { k: 1 }); ctx = k; }, st.found, BABIES.length); if (st.boss && st.boss.st !== 'gone') HUD.count(1, c => { A().poly(c, [[-9, 8], [-9, -3], [0, -10], [9, -3], [9, 8], [4, 5], [0, 9], [-4, 5]], '#e8e0ff', 1.6); for (const e of [-1, 1]) A().el(c, e * 3.2, -2, 1.7, 2.4, 0, '#1c1430'); }, st.boss.n, 3);
+    for (const w of st.words) { const u = w.t, k = u < 0.12 ? 0.5 + u * 5 : Math.max(1, 1.1 - (u - 0.12)), y = Y(w.y) - 46 * (1 - Math.exp(-u * 2.6)), at = wordAt(w, w.s, clamp(X(w.x), 90, W - 90), Math.max(30, y), w.size, PICTURE); ctx.save(); ctx.globalAlpha *= clamp((1.15 - u) * 3.4, 0, 1); ctx.translate(at[0], at[1]); ctx.scale(k, k); ctx.font = w.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = w.size * 0.24; ctx.strokeStyle = M().INK; ctx.strokeText(w.s, 0, 0); ctx.fillStyle = w.col; ctx.fillText(w.s, 0, 0); ctx.restore(); }
+    if (st.msg && st.msg.gold) K().drawMsg(st, st.msg, W); if (st.waiting) HUD.say(K().BREAK, 0.4); if (st.waiting || G.introT > 0 || st.state !== 'go') return; const P = plan(st), p = P.p, o = P.o, [a, b] = st.h, n = st.stats, say = (h, w, s) => HUD.prompt(h.id, w, s, { at: [X(h.x), Y(h.y - 66)] });
+    if (alive(a)) { if (p.why === 'wake' && n.woken < 6) say(a, 'act', st.beam.on ? 'Turn to it' : 'Hold: light'); else if (p.why === 'spook' && !st.beam.on) say(a, 'act', 'Light on him'); else if (p.why === 'boo' && !st.beam.on || p.why === 'find') say(a, 'act', 'Find him'); else if (p.why === 'keep' && !st.beam.on) say(a, 'act', 'Keep him lit'); else if (p.why === 'over') say(a, 'jump', ''); else if (p.why === 'knight' && n.boos < 3 && !st.beam.on) say(a, 'act', 'Light him'); }
+    if (alive(b)) { if (o.why === 'pull') say(b, 'act', 'Pull!'); else if (o.act && (n.caught < 6 || st.boss)) say(b, 'act', 'Sack!'); else if (o.why === 'over') say(b, 'jump', ''); else if ((b.i === BO - 1 || b.i === BO) && b.i < FAR && !st.boss) say(b, 'jump', 'Hold to float'); else if (o.why === 'swap') say(b, 'right', 'Touch it'); }
   }
-  if (G.introT > MANSION.introHold) { for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; } return; }
-  st.roomT += dt;
-  if (st.race) {
-    mansionRaceStep(st, dt);
-    if (st.race.phase === 'lost') {
-      // Bertie won: nobody steers until the race starts again, but anyone in the air still lands (gravity keeps going)
-      st.light = false;
-      for (const p of G.players) {
-        p.pendingAct = false; p.pendingJump = false;
-        const saved = p.input; p.input = NO_INPUT;
-        try { mansionMove(st, p, dt, p.id === st.mover); } finally { p.input = saved; }
-      }
-      mansionFx(st, dt); return;
-    }
-  }
-  st.teeter = Math.max(0, (st.teeter || 0) - dt); st.teeterCD = (st.teeterCD || 0) - dt;
-  if (st.teeter > 0 && h.alive && !reduceMotion) { const k = Math.sin(G.clock * 28) * 0.06; h.sx = 1 - k; h.sy = 1 + k; }
-  mansionBooks(st, dt);
-  mansionHolder(st, h, dt);
-  mansionBeam(st, h, m, dt);
-  mansionSync(st);
-  mansionFreeze(st, m, dt);
-  mansionMove(st, m, dt, true);
-  mansionMove(st, h, dt, false);
-  mansionMoverAct(st, m, h, dt);
-  if (h.pendingAct) h.pendingAct = false;
-  mansionSafeStep(st, dt);
-  mansionExitStep(st, dt);
-  mansionHelp(st, dt);
-  mansionFx(st, dt);
-}
-// (the legend and touch labels follow each room's jobs; re-checked now and then in case the page rebuilt them)
-function mansionLegendTick(st) { if ((G.tickN % 120) === 0) mansionActLabels(st); }
 
-/* ---------- drawing ---------- */
-let mansionBack = null;
-const MANSION_WALL = { foyer: ['#3e2c64', '#2c1f4a'], library: ['#3a2a52', '#2a1d3e'], gallery: ['#45284f', '#2f1b3a'], attic: ['#3b2e4a', '#271d33'] };
-function mansionPaintBack(c, st, L) {
-  const [w0, w1] = MANSION_WALL[st.style] || MANSION_WALL.foyer;
-  const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, w0); gr.addColorStop(1, w1);
-  c.fillStyle = gr; c.fillRect(0, 0, W, H);
-  // wallpaper: little diamonds and stripes (the attic has bare boards)
-  if (st.style === 'attic') {
-    c.fillStyle = 'rgba(255,230,200,0.04)';
-    for (let x = 0; x < W; x += 24) c.fillRect(x, 0, 2, H);
-    c.strokeStyle = 'rgba(20,12,30,0.55)'; c.lineWidth = 16;
-    c.beginPath(); c.moveTo(0, 260); c.lineTo(W / 2, 20); c.lineTo(W, 260); c.stroke();
-    c.lineWidth = 8; for (const x of [150, 330, 630, 810]) { c.beginPath(); c.moveTo(x, x < W / 2 ? 260 - x * 0.93 + 20 : 260 - (W - x) * 0.93 + 20); c.lineTo(x, H); c.stroke(); }
-  } else {
-    c.fillStyle = 'rgba(255,255,255,0.035)';
-    for (let x = 0; x < W; x += 48) c.fillRect(x, 0, 14, H);
-    c.fillStyle = 'rgba(255,214,150,0.07)';
-    for (let y = 18; y < H; y += 40) for (let x = (y / 40) % 2 ? 24 : 0; x < W; x += 48) {
-      c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 4, y); c.lineTo(x, y + 5); c.lineTo(x - 4, y); c.closePath(); c.fill();
-      // a little damask curl either side of each diamond
-      c.strokeStyle = 'rgba(255,214,150,0.05)'; c.lineWidth = 1.2;
-      c.beginPath(); c.arc(x - 8, y - 2, 4, 0.2, Math.PI * 1.4); c.moveTo(x + 12, y - 2); c.arc(x + 8, y - 2, 4, 0, Math.PI * 1.2, true); c.stroke();
-    }
-    c.strokeStyle = 'rgba(255,255,255,0.05)'; c.lineWidth = 1; for (let x = 0; x < W; x += 48) { c.beginPath(); c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, H); c.stroke(); }
-    // panelled wainscot along every floor, with a chair rail on top
-    for (let ty = 1; ty < ROWS; ty++) for (let tx = 2; tx < COLS - 2; tx++) {
-      if (L.grid[ty][tx] !== '#' || tile(tx, ty - 1) === '#') continue;
-      const x = tx * T, y = ty * T, top = y - 54;
-      let free = true; for (let k = 1; k <= 2; k++) if (ty - k >= 0 && L.grid[ty - k][tx] === '#') free = false;
-      if (!free) continue;
-      c.fillStyle = 'rgba(30,16,30,0.35)'; c.fillRect(x, top, T, 54);
-      c.fillStyle = 'rgba(255,220,180,0.06)'; c.fillRect(x + 4, top + 12, T - 8, 1.5); c.fillRect(x + 4, top + 12, 1.5, 34);
-      c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + 4, top + 45, T - 8, 1.5); c.fillRect(x + T - 5.5, top + 12, 1.5, 34);
-      c.fillStyle = '#5a3a2c'; c.fillRect(x, top, T, 5); c.fillStyle = 'rgba(255,220,180,0.18)'; c.fillRect(x, top, T, 1.5);
-    }
-  }
-  // a soft vignette: the corners of the room fall into shadow
-  const vg = c.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,4,16,0.4)');
-  c.fillStyle = vg; c.fillRect(0, 0, W, H);
-  for (const d of st.deco) mansionPaintDeco(c, d);
-  // stone and wood: floorboards on top, panelled walls, a dark frame around the room
-  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
-    if (L.grid[ty][tx] !== '#') continue;
-    const x = tx * T, y = ty * T, open = (a, b) => { const ch = tile(a, b); return ch !== '#'; };
-    const edge = tx <= 1 || tx >= COLS - 2 || ty <= 0 || ty >= ROWS - 2, g = hash(tx, ty);
-    c.fillStyle = edge ? '#1f1630' : '#4a3352'; c.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-    if (!edge) {
-      // an inner block: two dark-stained boards with grain, a knot, a seam, peg heads, a lit top-left and a shaded foot
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 2, y + 4, T - 4, T - 8); c.fillStyle = 'rgba(255,220,180,0.06)'; c.fillRect(x + 3, y + 5, T - 6, 2);
-      c.fillStyle = g % 3 === 0 ? 'rgba(255,220,180,0.04)' : 'rgba(10,4,16,0.08)'; c.fillRect(x, y + T / 2, T, T / 2);
-      rkGrain(c, x + 1, y + 1, T - 2, T - 2, '#4a3352', g % 211, false, 5);
-      c.strokeStyle = 'rgba(30,14,30,0.35)'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x + 2, y + 14 + g % 6); c.lineTo(x + T - 2, y + 15 + (g >> 3) % 6); c.stroke();
-      if (g % 4 === 0) { c.beginPath(); c.ellipse(x + 8 + g % 14, y + 20, 3, 1.6, 0, 0, Math.PI * 2); c.stroke(); }
-      c.fillStyle = 'rgba(255,220,180,0.08)'; c.fillRect(x, y, 1.2, T);
-      c.fillStyle = 'rgba(10,4,16,0.22)'; c.fillRect(x + T - 1.2, y, 1.2, T); c.fillRect(x, y + T - 1.5, T, 1.5);
-      if (g % 5 === 2) { rkNail(c, x + 5, y + T - 6, 1, '#7a6a5a'); rkNail(c, x + T - 5, y + T - 6, 1, '#7a6a5a'); }
-    } else {
-      // the frame: old stone blocks with their own tones, lit tops, specks and the odd crack or moss
-      const off = ty % 2 ? 0 : T / 2;
-      for (const [bx, by, bw] of [[x, y, off || T / 2], [x + off, y, T / 2], [x, y + T / 2, (off + T / 2) % T || T / 2], [x + (off + T / 2) % T, y + T / 2, T / 2]]) {
-        const q = hash(bx | 0, by | 0);
-        c.fillStyle = q % 3 === 0 ? 'rgba(255,255,255,0.03)' : q % 3 === 1 ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0)'; c.fillRect(bx, by, Math.min(bw, x + T - bx), T / 2);
-        c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(bx + 2 + q % 10, by + 4 + (q >>> 5) % 8, 1, 1);
-      }
-      c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1;
-      c.beginPath(); c.moveTo(x, y + T / 2); c.lineTo(x + T, y + T / 2); c.moveTo(x + off, y); c.lineTo(x + off, y + T / 2); c.moveTo(x + (off + T / 2) % T, y + T / 2); c.lineTo(x + (off + T / 2) % T, y + T); c.stroke();
-      c.fillStyle = 'rgba(255,255,255,0.035)'; c.fillRect(x + 1, y + 1, T - 2, 1.5); c.fillRect(x + 1, y + T / 2 + 1, T - 2, 1.5);
-      c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 1, y + T / 2 - 2, T - 2, 1.5); c.fillRect(x + 1, y + T - 2, T - 2, 1.5);
-      if (g % 9 === 4) { c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 6 + g % 12, y + 2); c.lineTo(x + 4 + g % 12, y + 8); c.lineTo(x + 8 + g % 12, y + 13); c.stroke(); }
-      if (g % 13 === 6) { c.fillStyle = 'rgba(90,130,80,0.28)'; c.beginPath(); c.ellipse(x + 10 + g % 10, y + T / 2, 6, 2, 0, Math.PI, 0); c.fill(); }
-    }
-    if (ty > 0 && open(tx, ty - 1)) {
-      // floorboards: a dark lip, the board with grain, staggered seams, nail pairs, a lit edge and scuffs
-      const bc = ['#9b6a40', '#a8754a', '#8f6038'][g % 3];
-      c.fillStyle = '#6b4127'; c.fillRect(x, y, T, 9);
-      c.fillStyle = bc; c.fillRect(x, y, T, 6);
-      rkGrain(c, x, y + 0.5, T, 5, bc, g % 157, false, 2);
-      if (!edge) {
-        // the floor's front: a carved moulding bead under the boards, then a sunken panel (dark top-left, lit
-        // bottom-right) with a faint stain, so each floor reads as a solid beam of old wood
-        c.fillStyle = '#5a3a2a'; c.fillRect(x, y + 9, T, 3);
-        c.fillStyle = 'rgba(255,220,180,0.22)'; c.fillRect(x, y + 9, T, 1);
-        c.fillStyle = 'rgba(10,4,16,0.45)'; c.fillRect(x, y + 12, T, 1.2);
-        const px = x + 3.5, py = y + 15, pw = T - 7, ph = T - 19;
-        c.fillStyle = 'rgba(10,4,16,0.22)'; c.fillRect(px, py, pw, ph);
-        c.fillStyle = 'rgba(10,4,16,0.5)'; c.fillRect(px, py, pw, 1.2); c.fillRect(px, py, 1.2, ph);
-        c.fillStyle = 'rgba(255,220,180,0.16)'; c.fillRect(px, py + ph - 1, pw, 1); c.fillRect(px + pw - 1, py, 1, ph);
-        if (g % 6 === 1) { c.fillStyle = 'rgba(255,220,180,0.05)'; c.beginPath(); c.ellipse(px + pw / 2, py + ph / 2, pw * 0.3, ph * 0.3, 0, 0, Math.PI * 2); c.fill(); }
-      }
-      c.fillStyle = 'rgba(60,30,15,0.5)'; c.fillRect(x + (g % 18) + 4, y + 1, 2, 5);
-      c.fillStyle = 'rgba(255,230,180,0.25)'; c.fillRect(x, y, T, 1.5);
-      c.fillStyle = 'rgba(40,20,10,0.55)'; c.fillRect(x + T - 1, y, 1, 6);   // board seams
-      if (g % 2) { c.fillStyle = 'rgba(40,20,10,0.45)'; c.fillRect(x + 8 + (g >>> 4) % 14, y, 1, 6); }
-      c.fillStyle = 'rgba(30,15,5,0.5)'; c.fillRect(x, y + 5.5, T, 1);
-      if (g % 3 === 0) { c.fillStyle = '#3a2418'; c.fillRect(x + 4, y + 2.5, 1.6, 1.6); c.fillRect(x + T - 6, y + 2.5, 1.6, 1.6); c.fillStyle = 'rgba(255,230,190,0.35)'; c.fillRect(x + 4, y + 2.5, 0.8, 0.8); c.fillRect(x + T - 6, y + 2.5, 0.8, 0.8); }
-      if (g % 7 === 3) { c.fillStyle = 'rgba(255,230,190,0.12)'; c.fillRect(x + 6 + g % 10, y + 3, 8, 1); }
-      c.fillStyle = 'rgba(20,10,5,0.35)'; c.fillRect(x, y + 8, T, 1);
-    }
-    if (open(tx, ty + 1) && ty < ROWS - 1) { c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x, y + T - 3, T, 3); }
-  }
-  // cobwebs in the room's top corners
-  mansionWeb(c, 2 * T, T, 1); mansionWeb(c, (COLS - 2) * T, T, -1);
-}
-function mansionWeb(c, x, y, dir) {
-  c.strokeStyle = 'rgba(230,225,255,0.28)'; c.lineWidth = 1;
-  for (let k = 0; k < 5; k++) { const a = k / 4 * Math.PI / 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + dir * Math.cos(a) * 46, y + Math.sin(a) * 46); c.stroke(); }
-  for (let r = 12; r <= 40; r += 10) { c.beginPath(); for (let k = 0; k <= 4; k++) { const a = k / 4 * Math.PI / 2, rr2 = r * (k % 2 ? 0.86 : 1); const px = x + dir * Math.cos(a) * rr2, py = y + Math.sin(a) * rr2; if (k) c.lineTo(px, py); else c.moveTo(px, py); } c.stroke(); }
-}
-function mansionPaintDeco(c, d) {
-  const x = d.x, y = d.y;
-  if (d.kind === 'window') {
-    const w = d.w || 70, h = d.h || 100;
-    c.fillStyle = '#1b1430'; c.beginPath(); c.moveTo(x - w / 2 - 6, y + h + 4); c.lineTo(x - w / 2 - 6, y + w / 2); c.arc(x, y + w / 2, w / 2 + 6, Math.PI, 0); c.lineTo(x + w / 2 + 6, y + h + 4); c.closePath(); c.fill();
-    const sky = c.createLinearGradient(0, y, 0, y + h); sky.addColorStop(0, '#2b2155'); sky.addColorStop(1, '#a8587a');
-    c.fillStyle = sky; c.beginPath(); c.moveTo(x - w / 2, y + h); c.lineTo(x - w / 2, y + w / 2); c.arc(x, y + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w / 2, y + h); c.closePath(); c.fill();
-    if (d.moon) { c.fillStyle = 'rgba(255,160,80,0.35)'; c.beginPath(); c.arc(x + 8, y + 34, 22, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffb867'; c.beginPath(); c.arc(x + 8, y + 34, 14, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(200,110,50,0.4)'; c.beginPath(); c.arc(x + 4, y + 31, 3, 0, Math.PI * 2); c.fill(); }
-    c.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) c.fillRect(x - w / 2 + 8 + (hash(k, x) % (w - 16)), y + 16 + (hash(x, k) % 50), 1.5, 1.5);
-    c.fillStyle = '#1b1430'; c.fillRect(x - 2, y + 4, 4, h); c.fillRect(x - w / 2, y + h * 0.55, w, 4);
-    c.fillStyle = 'rgba(20,12,30,0.8)'; // a little bat silhouette
-    c.beginPath(); c.moveTo(x - 16, y + 60); c.quadraticCurveTo(x - 10, y + 54, x - 6, y + 60); c.quadraticCurveTo(x - 2, y + 56, x + 2, y + 60); c.quadraticCurveTo(x - 6, y + 64, x - 16, y + 60); c.fill();
-  } else if (d.kind === 'frame') {
-    const w = d.w || 40, h = d.h || 50;
-    c.fillStyle = 'rgba(8,4,16,0.35)'; c.fillRect(x - w / 2 - 1, y - h / 2 + 1, w + 10, h + 10);
-    c.fillStyle = '#8a6a2a'; c.fillRect(x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8);
-    c.fillStyle = '#d9b35a'; c.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4);
-    c.fillStyle = '#f0d488'; c.fillRect(x - w / 2 - 4, y - h / 2 - 4, w + 8, 1.5); c.fillRect(x - w / 2 - 4, y - h / 2 - 4, 1.5, h + 8);
-    c.fillStyle = '#6a4e1a'; c.fillRect(x - w / 2 - 4, y + h / 2 + 2.5, w + 8, 1.5); c.fillRect(x + w / 2 + 2.5, y - h / 2 - 4, 1.5, h + 8);
-    c.fillStyle = d.bg || '#3b5a6a'; c.fillRect(x - w / 2, y - h / 2, w, h);
-    if (d.art === 'pumpkin') { c.fillStyle = '#ff8a2a'; c.beginPath(); c.ellipse(x, y + 4, w * 0.3, h * 0.24, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = '#3a6a2a'; c.fillRect(x - 2, y - h * 0.24, 4, 7); c.fillStyle = '#2a1a10'; c.fillRect(x - 6, y, 4, 4); c.fillRect(x + 3, y, 4, 4); }
-    else if (d.art === 'moon') { c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(x, y, w * 0.26, 0, Math.PI * 2); c.fill(); c.fillStyle = d.bg || '#3b5a6a'; c.beginPath(); c.arc(x + 6, y - 4, w * 0.24, 0, Math.PI * 2); c.fill(); }
-    else if (d.art === 'cat') { c.fillStyle = '#1a1424'; c.beginPath(); c.ellipse(x, y + 8, w * 0.22, h * 0.24, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x, y - 6, w * 0.16, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffd84a'; c.fillRect(x - 4, y - 8, 3, 2); c.fillRect(x + 2, y - 8, 3, 2); }
-    else { c.fillStyle = '#eef3ff'; c.beginPath(); c.arc(x, y - 4, w * 0.22, Math.PI, 0); c.lineTo(x + w * 0.22, y + h * 0.26); c.lineTo(x - w * 0.22, y + h * 0.26); c.closePath(); c.fill(); c.fillStyle = '#1c1a36'; c.fillRect(x - 5, y - 6, 3, 4); c.fillRect(x + 3, y - 6, 3, 4); }
-  } else if (d.kind === 'shelf') {   // a background bookcase (library)
-    const w = d.w || 120, h = d.h || 150;
-    c.fillStyle = 'rgba(8,4,16,0.3)'; c.fillRect(x + 6, y + 6, w, h);
-    c.fillStyle = '#3a2418'; c.fillRect(x, y, w, h);
-    c.fillStyle = '#24160f'; c.fillRect(x + 4, y + 4, w - 8, h - 8);
-    const cols = ['#c0504d', '#4f81bd', '#9bbb59', '#e0a040', '#8064a2', '#4bacc6', '#d07c9a'];
-    for (let sy = y + 8; sy < y + h - 20; sy += 34) {
-      let bx = x + 6;
-      while (bx < x + w - 10) { const bw = 6 + (hash(bx, sy) % 7), bh = 18 + (hash(sy, bx) % 9); c.fillStyle = cols[hash(bx, sy) % cols.length]; c.globalAlpha = 0.55; c.fillRect(bx, sy + 26 - bh, bw, bh); c.globalAlpha = 1; bx += bw + 1; }
-      c.fillStyle = '#5a3a24'; c.fillRect(x, sy + 26, w, 5); c.fillStyle = 'rgba(255,220,180,0.15)'; c.fillRect(x, sy + 26, w, 1.2);
-    }
-    c.fillStyle = '#5a3a24'; c.fillRect(x - 4, y - 6, w + 8, 8); c.fillStyle = 'rgba(255,220,180,0.18)'; c.fillRect(x - 4, y - 6, w + 8, 1.5);
-    c.fillStyle = '#4a2e1c'; c.fillRect(x, y, 4, h); c.fillRect(x + w - 4, y, 4, h);
-  } else if (d.kind === 'pillar') {
-    const h = d.h || 200;
-    c.fillStyle = 'rgba(30,18,40,0.55)'; c.fillRect(x - 14, y, 28, h);
-    c.fillStyle = 'rgba(255,230,200,0.06)'; c.fillRect(x - 10, y, 5, h);
-    c.fillStyle = 'rgba(30,18,40,0.7)'; c.fillRect(x - 20, y, 40, 10); c.fillRect(x - 20, y + h - 10, 40, 10);
-  } else if (d.kind === 'carpet') {
-    c.fillStyle = '#7a2238'; c.fillRect(x, y - 3, d.w || 200, 3);
-    c.fillStyle = '#c9a240'; for (let k = x + 6; k < x + (d.w || 200); k += 14) c.fillRect(k, y - 3, 6, 1.2);
-  } else if (d.kind === 'stairs') {   // the old broken staircase (why you need the ghosts!)
-    c.strokeStyle = 'rgba(20,12,30,0.6)'; c.lineWidth = 3; c.fillStyle = 'rgba(110,70,50,0.35)';
-    const n = d.n || 6, sx = d.dx || 30, sy2 = d.dy || 30;
-    for (let k = 0; k < n; k++) {
-      if ((d.broken || []).includes(k)) {
-        // a snapped tread: two splintered stubs
-        c.fillStyle = 'rgba(110,70,50,0.3)';
-        c.beginPath(); c.moveTo(x + k * sx, y - k * sy2); c.lineTo(x + k * sx + 7, y - k * sy2); c.lineTo(x + k * sx + 4, y - k * sy2 + 3); c.lineTo(x + k * sx + 8, y - k * sy2 + 8); c.lineTo(x + k * sx, y - k * sy2 + 8); c.closePath(); c.fill();
-        continue;
-      }
-      const tx = x + k * sx, ty = y - k * sy2;
-      c.fillStyle = 'rgba(110,70,50,0.35)'; c.fillRect(tx, ty, sx, 8);
-      c.fillStyle = 'rgba(255,220,180,0.12)'; c.fillRect(tx, ty, sx, 1.2);
-      c.fillStyle = 'rgba(20,10,20,0.3)'; c.fillRect(tx, ty + 6.5, sx, 1.5); c.fillRect(tx + sx - 1, ty, 1, 8);
-      c.strokeStyle = 'rgba(40,20,20,0.3)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(tx + 2, ty + 3.5); c.lineTo(tx + sx - 3, ty + 4); c.stroke();
-      c.fillStyle = 'rgba(30,15,15,0.5)'; c.fillRect(tx + 3, ty + 2.5, 1.2, 1.2); c.fillRect(tx + sx - 5, ty + 2.5, 1.2, 1.2);
-      // a baluster up to the handrail
-      c.fillStyle = 'rgba(110,70,50,0.28)'; c.fillRect(tx + sx / 2 - 1.5, ty - 34, 3, 34);
-    }
-    c.strokeStyle = 'rgba(20,12,30,0.6)'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(x, y + 8); c.lineTo(x + n * sx, y - n * sy2 + 8); c.stroke();
-    c.strokeStyle = 'rgba(110,70,50,0.4)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + sx / 2, y - 34); c.lineTo(x + (n - 0.5) * sx, y - (n - 1) * sy2 - 34); c.stroke();
-    c.strokeStyle = 'rgba(255,220,180,0.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + sx / 2, y - 35.5); c.lineTo(x + (n - 0.5) * sx, y - (n - 1) * sy2 - 35.5); c.stroke();
-  } else if (d.kind === 'trunk') {
-    // an old steamer trunk: planked body with grain, a domed lid, leather straps, brass corners, a lock with a keyhole
-    rkShadow(c, x + 30, y + 1, 32, 3, 0.3);
-    c.fillStyle = '#6a3e24'; c.fillRect(x, y - 30, 56, 30);
-    rkGrain(c, x, y - 30, 56, 30, '#6a3e24', 61, false, 5);
-    c.strokeStyle = 'rgba(30,14,6,0.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y - 20.5); c.lineTo(x + 56, y - 20.5); c.moveTo(x, y - 10.5); c.lineTo(x + 56, y - 10.5); c.stroke();
-    c.fillStyle = '#8a5432'; c.beginPath(); c.moveTo(x, y - 26); c.lineTo(x, y - 33); c.quadraticCurveTo(x + 28, y - 41, x + 56, y - 33); c.lineTo(x + 56, y - 26); c.closePath(); c.fill();
-    rkGrain(c, x, y - 36, 56, 10, '#8a5432', 67, false, 2);
-    c.fillStyle = 'rgba(30,14,6,0.45)'; c.fillRect(x, y - 27, 56, 1.5);
-    c.fillStyle = '#4a2a16'; c.fillRect(x + 5, y - 37, 6, 37); c.fillRect(x + 45, y - 37, 6, 37);
-    c.fillStyle = 'rgba(255,220,180,0.15)'; c.fillRect(x + 5, y - 37, 1.2, 37); c.fillRect(x + 45, y - 37, 1.2, 37);
-    c.fillStyle = '#d9b35a'; c.fillRect(x + 6, y - 24, 4, 3); c.fillRect(x + 46, y - 24, 4, 3);
-    for (const [cx, cy] of [[x, y - 34], [x + 50, y - 34], [x, y - 6], [x + 50, y - 6]]) { c.fillStyle = '#b8902a'; c.fillRect(cx, cy, 6, 6); c.fillStyle = '#f0d488'; c.fillRect(cx, cy, 6, 1.2); rkRivet(c, cx + 3, cy + 3, 1, '#d9b35a'); }
-    c.fillStyle = '#b8902a'; c.fillRect(x + 24, y - 31, 8, 10);
-    c.fillStyle = '#d9b35a'; c.fillRect(x + 25, y - 30, 6, 8);
-    c.fillStyle = '#f0d488'; c.fillRect(x + 25, y - 30, 6, 1);
-    c.fillStyle = '#2a1a10'; c.beginPath(); c.arc(x + 28, y - 27, 1.3, 0, Math.PI * 2); c.fill(); c.fillRect(x + 27.5, y - 27, 1, 3);
-    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(x + 40, y - 26, 16, 26); c.fillStyle = 'rgba(255,230,190,0.2)'; c.fillRect(x, y - 36, 56, 1.5);
-    c.strokeStyle = '#3a2214'; c.lineWidth = 1.6; c.strokeRect(x, y - 30, 56, 30);
-    c.beginPath(); c.moveTo(x, y - 30); c.lineTo(x, y - 33); c.quadraticCurveTo(x + 28, y - 41, x + 56, y - 33); c.lineTo(x + 56, y - 30); c.stroke();
-  } else if (d.kind === 'boxes') {
-    // a stack of framed crates with braces and nails, a dust sheet corner and a cobweb
-    rkShadow(c, x + 38, y + 1, 42, 3, 0.3);
-    rkCrate(c, x, y - 34, 40, 34, '#7a5a3a', 3, {});
-    rkCrate(c, x + 44, y - 24, 30, 24, '#6e5236', 8, {});
-    rkCrate(c, x + 8, y - 60, 30, 26, '#84603e', 5, { brace: false });
-    c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + 34, y - 34, 6, 34); c.fillRect(x + 69, y - 24, 5, 24); c.fillRect(x + 33, y - 60, 5, 26);
-    c.fillStyle = 'rgba(220,215,235,0.35)'; c.beginPath(); c.moveTo(x + 8, y - 60); c.lineTo(x + 24, y - 60); c.quadraticCurveTo(x + 16, y - 52, x + 9, y - 42); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(230,225,255,0.25)'; c.lineWidth = 0.8; c.beginPath();
-    for (let k = 0; k < 4; k++) { c.moveTo(x + 38, y - 60); c.lineTo(x + 38 + Math.cos(k * 0.5) * 16, y - 60 + Math.sin(k * 0.5) * 16); }
-    c.moveTo(x + 44, y - 60); c.quadraticCurveTo(x + 46, y - 55, x + 50, y - 52); c.stroke();
-  } else if (d.kind === 'rails') {   // a balcony railing (scenery only): a moulded handrail on turned balusters
-    c.fillStyle = 'rgba(100,66,40,0.75)'; c.fillRect(x, y - 23, d.w, 6);
-    c.fillStyle = 'rgba(160,110,70,0.75)'; c.fillRect(x, y - 22, d.w, 4);
-    c.fillStyle = 'rgba(255,220,180,0.3)'; c.fillRect(x, y - 22, d.w, 1);
-    for (let k = x + 4; k < x + d.w; k += 12) {
-      c.fillStyle = 'rgba(160,110,70,0.75)'; c.fillRect(k, y - 20, 3, 20);
-      c.beginPath(); c.ellipse(k + 1.5, y - 10, 2.6, 4, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(40,20,10,0.35)'; c.fillRect(k + 2, y - 20, 1, 20);
-      c.fillStyle = 'rgba(255,220,180,0.2)'; c.fillRect(k, y - 14, 1, 8);
-    }
-    c.fillStyle = 'rgba(100,66,40,0.75)'; c.fillRect(x, y - 2, d.w, 2);
-  } else if (d.kind === 'round') {   // the attic's round window
-    c.fillStyle = '#1b1430'; c.beginPath(); c.arc(x, y, 40, 0, Math.PI * 2); c.fill();
-    const sky = c.createLinearGradient(0, y - 34, 0, y + 34); sky.addColorStop(0, '#2b2155'); sky.addColorStop(1, '#c06a6a');
-    c.fillStyle = sky; c.beginPath(); c.arc(x, y, 34, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#ffb867'; c.beginPath(); c.arc(x + 10, y - 6, 12, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#1b1430'; c.fillRect(x - 34, y - 2, 68, 4); c.fillRect(x - 2, y - 34, 4, 68);
-  }
-}
-function mansionDrawBack(st) {
-  const L = G.level, cw = canvas.width, ch = canvas.height;
-  try {
-    if (!mansionBack || mansionBack.L !== L || mansionBack.cv.width !== cw || mansionBack.cv.height !== ch) {
-      const cv = (mansionBack && mansionBack.cv) || document.createElement('canvas');
-      cv.width = cw; cv.height = ch;
-      const c = cv.getContext('2d');
-      c.setTransform(cw / W, 0, 0, ch / H, 0, 0); c.clearRect(0, 0, W, H);
-      mansionPaintBack(c, st, L);
-      mansionBack = { cv, L };
-    }
-    ctx.drawImage(mansionBack.cv, 0, 0, W, H);
-  } catch (e) { mansionBack = null; mansionPaintBack(ctx, st, L); }
-}
-function mansionCandle(cd, t) {
-  const x = cd.x, y = cd.y, fl = reduceMotion ? 0 : Math.sin(t * 9 + cd.ph) * 1.2 + Math.sin(t * 23 + cd.ph) * 0.6;
-  ctx.fillStyle = '#8a6a2a'; ctx.fillRect(x - 8, y - 4, 16, 4); ctx.fillRect(x - 2, y - 30, 4, 26); ctx.fillRect(x - 10, y - 32, 20, 3);
-  ctx.fillStyle = '#d9b35a'; ctx.fillRect(x - 8, y - 4, 16, 1); ctx.fillRect(x - 2, y - 30, 1.2, 26); ctx.fillRect(x - 10, y - 32, 20, 0.9);
-  ctx.fillStyle = '#5a4214'; ctx.fillRect(x + 1, y - 30, 1, 26); ctx.fillRect(x - 3.5, y - 18, 7, 2.5);
-  for (const dx of [-8, 0, 8]) { ctx.fillStyle = '#6a4e1a'; ctx.fillRect(x + dx - 3, y - 33.5, 6, 2); }
-  for (const dx of [-8, 0, 8]) {
-    ctx.fillStyle = '#f4ead2'; ctx.fillRect(x + dx - 2, y - 44, 4, 12);
-    ctx.fillStyle = 'rgba(160,140,110,0.45)'; ctx.fillRect(x + dx + 0.8, y - 44, 1.2, 12);
-    ctx.fillStyle = '#fffaf0'; ctx.fillRect(x + dx - 2, y - 44, 4, 1.4); ctx.fillRect(x + dx - 2.6, y - 43, 1, 3 + ((dx + 8) % 5));
-    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x + dx - 0.4, y - 46, 0.8, 2);
-    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(x + dx, y - 49 + fl * 0.3, 2.6, 5 + fl * 0.4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.ellipse(x + dx, y - 48, 1.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-  }
-}
-function mansionGlow(x, y, r, a, col) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, col.replace('A', String(a))); g.addColorStop(1, col.replace('A', '0'));
-  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-}
-// a sleepy sheet ghost lying flat: the platform. a: how awake (0 asleep .. 1 awake), book: a floating ghost book instead
-function mansionDrawGhost(pl, t) {
-  const x = pl.x, y = pl.y, w = pl.w, awake = mansionSolid(pl), left = pl.t;
-  let a = awake ? 1 : 0;
-  if (awake && left < MANSION.flicker && !MODES.mansion.debug) a = 0.45 + 0.55 * (Math.sin(t * 30) > 0 ? 1 : 0.2);
-  const bob = reduceMotion ? 0 : Math.sin(t * 2.2 + pl.ph) * (awake ? 0.8 : 1.6), yy = y + bob - pl.wake * 4;
-  ctx.save();
-  if (!awake) {
-    // asleep: a faint dotted outline with closed eyes (and a little "z" now and then). The line keeps about 1.5 screen
-    // pixels on a small phone screen, and a soft halo lifts it off the wallpaper.
-    const lw = Math.max(1.8, 1.6 / mansionScreenScale());
-    ctx.globalAlpha = 0.5 + 0.1 * Math.sin(t * 1.5 + pl.ph);
-    ctx.fillStyle = 'rgba(190,255,235,0.07)'; rr(x - 3, yy - 4, w + 6, MANSION.slab + 10, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(215,247,255,0.14)'; mansionGhostPath(x, yy, w, pl.book, true); ctx.fill();
-    ctx.strokeStyle = '#d7f7ff'; ctx.lineWidth = lw; ctx.setLineDash([5, 4]);
-    mansionGhostPath(x, yy, w, pl.book, true); ctx.stroke(); ctx.setLineDash([]);
-    if (pl.book) {   // a closed storybook: spine, page edges and a little moon on the cover
-      ctx.lineWidth = Math.max(1.2, lw * 0.7);
-      ctx.beginPath(); ctx.moveTo(x + 8, yy + 1); ctx.lineTo(x + 8, yy + MANSION.slab + 1); ctx.stroke();
-      for (const k of [3, 6]) { ctx.beginPath(); ctx.moveTo(x + 12, yy + MANSION.slab + 2 - k * 0.5); ctx.lineTo(x + w - 4, yy + MANSION.slab + 2 - k * 0.5); ctx.stroke(); }
-    }
-    ctx.lineWidth = Math.max(1.5, lw * 0.85);
-    for (const ex of [x + w / 2 - 7, x + w / 2 + 7]) { ctx.beginPath(); ctx.arc(ex, yy + 4, 2.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-    const zp = (t * 0.6 + pl.ph) % 3;
-    if (zp < 1.2) { ctx.globalAlpha = 0.6 * Math.sin(zp / 1.2 * Math.PI); text('z', x + w - 6 + zp * 6, yy - 6 - zp * 10, mansionBig() ? 15 : 12, '#d7f7ff', 'center', 'body'); }
-  } else {
-    ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(140,255,215,0.22)'; rr(x - 4, yy - 6, w + 8, MANSION.slab + 14, 10); ctx.fill();
-    ctx.fillStyle = '#c8fff0'; mansionGhostPath(x, yy, w, pl.book); ctx.fill();
-    ctx.strokeStyle = '#3fbf96'; ctx.lineWidth = 1.5; mansionGhostPath(x, yy, w, pl.book); ctx.stroke();
-    if (pl.book) { ctx.strokeStyle = 'rgba(60,140,120,0.55)'; ctx.lineWidth = 1; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + w / 2, yy + 2); ctx.quadraticCurveTo(x + w / 2 - k * 10, yy - 2, x + 6 + (3 - k) * 6, yy + 3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x + w / 2, yy + 2); ctx.quadraticCurveTo(x + w / 2 + k * 10, yy - 2, x + w - 6 - (3 - k) * 6, yy + 3); ctx.stroke(); } }
-    ctx.fillStyle = C.ink;
-    for (const ex of [x + w / 2 - 7, x + w / 2 + 7]) { ctx.beginPath(); ctx.ellipse(ex, yy + 5, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,140,170,0.6)'; circle(x + w / 2 - 12, yy + 8, 2); ctx.fill(); circle(x + w / 2 + 12, yy + 8, 2); ctx.fill();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x + w / 2, yy + 7, 2.6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
-    if (left < MANSION.awake * 0.98 && !MODES.mansion.debug) {   // a little ring: how long it stays awake
-      const max = G.mst.wide ? MANSION.wideAwake : MANSION.awake;
-      ctx.strokeStyle = 'rgba(63,191,150,0.9)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x + w - 7, yy - 7, 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left / max, 0, 1)); ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-// how big the stage is drawn on screen (1 = 960 px wide); thin lines get thicker on a small phone screen
-let mansionScaleMemo = { t: -1, v: 1 };
-function mansionScreenScale() {
-  if (mansionScaleMemo.t === G.clock) return mansionScaleMemo.v;
-  let v = 1; try { v = (canvas.clientWidth || W) / W; } catch (e) { /* (no layout: full size) */ }
-  mansionScaleMemo = { t: G.clock, v: clamp(v, 0.3, 2) };
-  return mansionScaleMemo.v;
-}
-// the ghost book's way up: a faint dotted track with little arrows, so a sleeping book reads as something that floats
-function mansionDrawBookTrack(b, t) {
-  if (!(b.y1 < b.y0)) return;
-  const x = b.x + b.w / 2, top = b.y1 - 4, bot = b.y0 - 6;
-  ctx.save();
-  ctx.globalAlpha = 0.32; ctx.strokeStyle = '#d7f7ff'; ctx.lineWidth = Math.max(1.5, 1.4 / mansionScreenScale()); ctx.setLineDash([2, 8]);
-  ctx.lineDashOffset = reduceMotion ? 0 : -t * 14;
-  ctx.beginPath(); ctx.moveTo(x, bot); ctx.lineTo(x, top); ctx.stroke(); ctx.setLineDash([]);
-  for (let y = bot - 40; y > top + 20; y -= 70) { ctx.beginPath(); ctx.moveTo(x - 6, y + 5); ctx.lineTo(x, y - 1); ctx.lineTo(x + 6, y + 5); ctx.stroke(); }
-  ctx.restore();
-}
-function mansionGhostPath(x, y, w, book, closed) {
-  const h = MANSION.slab;
-  ctx.beginPath();
-  if (book && closed) { rr(x + 3, y, w - 6, h + 2, 3); return; }
-  if (book) { ctx.moveTo(x + 2, y + 2); ctx.quadraticCurveTo(x + w / 4, y - 4, x + w / 2, y + 2); ctx.quadraticCurveTo(x + 3 * w / 4, y - 4, x + w - 2, y + 2); ctx.lineTo(x + w - 2, y + h); ctx.lineTo(x + 2, y + h); ctx.closePath(); return; }
-  ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 5); ctx.quadraticCurveTo(x + 2, y, x + 8, y); ctx.lineTo(x + w - 8, y); ctx.quadraticCurveTo(x + w - 2, y, x + w - 2, y + 5); ctx.lineTo(x + w - 2, y + h);
-  const n = Math.max(3, Math.round(w / 10)), sw = (w - 4) / n;
-  for (let k = n - 1; k >= 0; k--) ctx.quadraticCurveTo(x + 2 + sw * (k + 0.5), y + h + 5, x + 2 + sw * k, y + h);
-  ctx.closePath();
-}
-function mansionDrawPortrait(st, pt, t) {
-  const x = pt.x, base = pt.y, w = 40, h = 50, y = base - 62;
-  const glowA = 0.18 + 0.12 * Math.sin(t * 3 + pt.i) + pt.near * 0.25 + pt.anim * 0.4;
-  mansionGlow(x, y + h / 2, 48, glowA.toFixed(3), 'rgba(185,120,255,A)');
-  ctx.fillStyle = '#7a5a1a'; rr(x - w / 2 - 6, y - 6, w + 12, h + 12, 4); ctx.fill();
-  ctx.fillStyle = '#e0b85a'; rr(x - w / 2 - 4, y - 4, w + 8, h + 8, 3); ctx.fill();
-  ctx.fillStyle = '#5a3a8a'; ctx.fillRect(x - w / 2, y, w, h);
-  // the painted ancestor: a ghost with a moustache, a skeleton in a top hat, or a pumpkin-head lady
-  const look = clamp((G.players[st.mover].x - x) / 120, -1, 1) * 2.5, sw = pt.anim > 0 ? Math.sin(pt.anim * 20) * 3 : 0;
-  if (pt.art === 0) {
-    ctx.fillStyle = '#eef3ff'; ctx.beginPath(); ctx.arc(x, y + 22, 12, Math.PI, 0); ctx.lineTo(x + 12, y + h - 4); ctx.lineTo(x - 12, y + h - 4); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.ink; circle(x - 4 + look + sw, y + 21, 2); ctx.fill(); circle(x + 4 + look + sw, y + 21, 2); ctx.fill();
-    ctx.strokeStyle = '#3a2a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, y + 29); ctx.quadraticCurveTo(x, y + 25, x + 7, y + 29); ctx.stroke();
-  } else if (pt.art === 1) {
-    ctx.fillStyle = '#f2ede0'; circle(x, y + 24, 10); ctx.fill(); ctx.fillRect(x - 6, y + 32, 12, 6);
-    ctx.fillStyle = '#1c1a36'; ctx.fillRect(x - 12, y + 8, 24, 4); ctx.fillRect(x - 8, y - 2, 16, 11);
-    ctx.fillStyle = C.ink; circle(x - 4 + look * 0.6 + sw, y + 23, 2.6); ctx.fill(); circle(x + 4 + look * 0.6 + sw, y + 23, 2.6); ctx.fill();
-    ctx.fillStyle = '#e0503a'; ctx.fillRect(x - 6, y + 40, 12, 4);
-  } else {
-    ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.ellipse(x, y + 22, 13, 11, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#3a6a2a'; ctx.fillRect(x - 2, y + 7, 4, 6);
-    ctx.fillStyle = '#ffe36a'; ctx.beginPath(); ctx.moveTo(x - 7 + look, y + 19); ctx.lineTo(x - 3 + look, y + 19); ctx.lineTo(x - 5 + look, y + 15); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 3 + look, y + 19); ctx.lineTo(x + 7 + look, y + 19); ctx.lineTo(x + 5 + look, y + 15); ctx.fill();
-    ctx.fillStyle = '#c04a8a'; ctx.beginPath(); ctx.moveTo(x - 12, y + h); ctx.lineTo(x, y + 34); ctx.lineTo(x + 12, y + h); ctx.fill();
-  }
-  if (pt.anim > 0) { ctx.save(); ctx.globalAlpha = pt.anim; ctx.strokeStyle = '#d6b8ff'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(x, y + h / 2, 8 + k * 7 + (1 - pt.anim) * 16, t * 6 + k, t * 6 + k + 4); ctx.stroke(); } ctx.restore(); }
-  // a ⇄ swap sign hangs under it
-  const big = mansionBig(), sy = base - 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.75)'; rr(x - 13, sy - 9, 26, 14, 7); ctx.fill();
-  text('⇄', x, sy - 2, big ? 14 : 12, pt.near > 0.5 ? C.gold : '#d6b8ff', 'center', 'body');
-}
-function mansionDrawDoor(st, t) {
-  const d = st.exit; if (!d) return;
-  const x = d.x, y = d.y, w = d.w, h = d.h, cx = x + w / 2, open = st.phase === 'won';
-  ctx.fillStyle = 'rgba(8,4,16,0.35)'; ctx.beginPath(); ctx.moveTo(x - 8, y + h); ctx.lineTo(x - 8, y + 18); ctx.arc(cx, y + 18, w / 2 + 8, Math.PI, 0); ctx.lineTo(x + w + 8, y + h); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2a1a14'; ctx.beginPath(); ctx.moveTo(x - 4, y + h); ctx.lineTo(x - 4, y + 18); ctx.arc(cx, y + 18, w / 2 + 4, Math.PI, 0); ctx.lineTo(x + w + 4, y + h); ctx.closePath(); ctx.fill();
-  // arch stones round the frame
-  ctx.strokeStyle = 'rgba(255,220,180,0.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, y + 18, w / 2 + 3.4, Math.PI * 1.05, Math.PI * 1.6); ctx.stroke();
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath();
-  for (let k = 1; k < 6; k++) { const a = Math.PI + k * Math.PI / 6; ctx.moveTo(cx + Math.cos(a) * (w / 2), y + 18 + Math.sin(a) * (w / 2)); ctx.lineTo(cx + Math.cos(a) * (w / 2 + 4), y + 18 + Math.sin(a) * (w / 2 + 4)); }
-  for (let yy = y + 30; yy < y + h; yy += 14) { ctx.moveTo(x - 4, yy); ctx.lineTo(x, yy); ctx.moveTo(x + w, yy + 7); ctx.lineTo(x + w + 4, yy + 7); }
-  ctx.stroke();
-  if (open) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#fff2c4'); g.addColorStop(1, C.glow); ctx.fillStyle = g; }
-  else ctx.fillStyle = '#7a4a2a';
-  ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + 18); ctx.arc(cx, y + 18, w / 2, Math.PI, 0); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
-  if (!open) {
-    ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + 18); ctx.arc(cx, y + 18, w / 2, Math.PI, 0); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.clip();
-    ctx.strokeStyle = 'rgba(60,30,14,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath();
-    for (let k = 0; k < 9; k++) { const gx = x + 3 + k * (w - 6) / 8 + Math.sin(k * 2.3) * 1.5; ctx.moveTo(gx, y + 4); for (let yy = y + 4; yy <= y + h; yy += 8) ctx.lineTo(gx + Math.sin(yy * 0.08 + k) * 0.8, yy); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,220,180,0.12)'; ctx.fillRect(x, y, 2, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(x + w - 4, y, 4, h);
-    // iron straps with studs
-    for (const sy of [y + 16, y + h - 16]) { ctx.fillStyle = '#2e2a36'; ctx.fillRect(x, sy - 2.5, w, 5); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, sy - 2.5, w, 1); for (let k = 0; k < 4; k++) rkRivet(ctx, x + 4 + k * (w - 8) / 3, sy, 1.1, '#6a6280'); }
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(40,20,10,0.5)'; ctx.lineWidth = 2; for (const k of [0.33, 0.66]) { ctx.beginPath(); ctx.moveTo(x + w * k, y + 6); ctx.lineTo(x + w * k, y + h); ctx.stroke(); }
-    ctx.fillStyle = '#c98a3a'; circle(cx, y + 30, 7.6); ctx.fill();
-    ctx.fillStyle = '#ff8a2a'; circle(cx, y + 30, 7); ctx.fill();   // a jack-o'-lantern knocker
-    ctx.fillStyle = '#ffe36a'; ctx.fillRect(cx - 4, y + 28, 2.5, 2.5); ctx.fillRect(cx + 1.5, y + 28, 2.5, 2.5); ctx.fillRect(cx - 3, y + 32, 6, 1.5);
-  }
-  if (st.style === 'attic') text('ATTIC', cx, y - 18, mansionBig() ? 16 : 12, C.gold, 'center');
-  for (let i = 0; i < 2; i++) {
-    const dx = cx + (i === 0 ? -9 : 9), dy = y - 4;
-    circle(dx, dy, 5.5);
-    if (st.doorIn && st.doorIn[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-}
-function mansionDrawCat(c, t) {
-  const x = c.x, y = c.y, f = c.face, blink = (t % 4) < 0.15;
-  ctx.fillStyle = '#17121f';
-  ctx.beginPath(); ctx.ellipse(x, y - 9, 10, 9, 0, 0, Math.PI * 2); ctx.fill();
-  circle(x + f * 7, y - 21, 7); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x + f * 2, y - 25); ctx.lineTo(x + f * 4, y - 33); ctx.lineTo(x + f * 8, y - 27); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x + f * 8, y - 27); ctx.lineTo(x + f * 12, y - 33); ctx.lineTo(x + f * 13, y - 24); ctx.fill();
-  const sw = reduceMotion ? 0 : Math.sin(t * 2) * 6;
-  ctx.strokeStyle = '#17121f'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - f * 9, y - 4); ctx.quadraticCurveTo(x - f * 22, y - 8, x - f * 18 + sw, y - 24); ctx.stroke(); ctx.lineCap = 'butt';
-  if (!blink) { ctx.fillStyle = '#ffd84a'; const lx = c.look * 1.2; ctx.beginPath(); ctx.ellipse(x + f * 4 + lx, y - 22, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + f * 10 + lx, y - 22, 2, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
-  if (c.mew > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, c.mew * 2); bigText('Mew!', x + f * 14, y - 44 - (1.1 - c.mew) * 10, mansionBig() ? 17 : 13, '#fff'); ctx.restore(); }
-}
-function mansionDrawBeam(st) {
-  const cs = st.cast; if (!cs) return;
-  const P = cs.pts;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(cs.ox, cs.oy, 6, cs.ox, cs.oy, MANSION.range);
-  g.addColorStop(0, 'rgba(255,236,150,0.42)'); g.addColorStop(0.6, 'rgba(255,220,120,0.2)'); g.addColorStop(1, 'rgba(255,210,110,0.05)');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(cs.ox, cs.oy);
-  for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
-  ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-function mansionDraw() {
-  const st = G.mst; if (!st.plats) return;
-  const t = G.clock;
-  mansionDrawBack(st);
-  // dim the room; candles and the moon windows keep a warm glow
-  ctx.fillStyle = 'rgba(10,6,24,0.34)'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const cd of st.candles) mansionGlow(cd.x, cd.y - 46, 70, (0.16 + (reduceMotion ? 0 : 0.03 * Math.sin(t * 7 + cd.ph))).toFixed(3), 'rgba(255,170,80,A)');
-  for (const d of st.deco) if (d.kind === 'window' && d.moon) mansionGlow(d.x + 8, d.y + 34, 80, 0.12, 'rgba(255,160,90,A)');
-  ctx.restore();
-  for (const cd of st.candles) mansionCandle(cd, t);
-  if (st.style === 'foyer') mansionChandelier(W / 2, 30, t);
-  for (const pt of st.portraits) mansionDrawPortrait(st, pt, t);
-  mansionDrawDoor(st, t);
-  if (st.cat) mansionDrawCat(st.cat, t);
-  for (const b of st.books) mansionDrawBookTrack(b, t);
-  mansionDrawBeam(st);
-  for (const pl of st.plats) mansionDrawGhost(pl, t);
-}
-function mansionChandelier(x, y, t) {
-  ctx.strokeStyle = '#8a6a2a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, y); ctx.stroke();
-  ctx.fillStyle = '#b8902a'; ctx.beginPath(); ctx.ellipse(x, y + 6, 46, 7, 0, 0, Math.PI * 2); ctx.fill();
-  for (let k = -2; k <= 2; k++) {
-    const cx = x + k * 20, fl = reduceMotion ? 0 : Math.sin(t * 8 + k) * 0.8;
-    ctx.fillStyle = '#f4ead2'; ctx.fillRect(cx - 2, y - 6, 4, 9);
-    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(cx, y - 10 + fl * 0.3, 2.4, 4.5, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; mansionGlow(x, y, 110, 0.12, 'rgba(255,180,90,A)'); ctx.restore();
-}
-// Bertie, the friendly sheet ghost, with a bow tie and a racing scarf
-function mansionDrawBertie(R, t) {
-  const x = R.x, y = R.y + (reduceMotion ? 0 : Math.sin(t * 4) * 3), f = R.face, s = mansionBig() ? 1.15 : 1;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.globalAlpha = 0.95;
-  mansionGlow(0, 0, 40, 0.25, 'rgba(220,240,255,A)');
-  ctx.fillStyle = '#f4f7ff'; ctx.strokeStyle = '#9aa6c8'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-15, 16); ctx.lineTo(-15, -4); ctx.arc(0, -4, 15, Math.PI, 0); ctx.lineTo(15, 16);
-  for (let k = 3; k >= 0; k--) ctx.quadraticCurveTo(-15 + 7.5 * (k + 0.5), 22 + (reduceMotion ? 0 : Math.sin(t * 8 + k) * 2), -15 + 7.5 * k, 16);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(-5 + f * 3, -6, 2.6, 3.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(5 + f * 3, -6, 2.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff7aa8'; circle(f * 3, 2, 3); ctx.fill();
-  ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.moveTo(-1, 9); ctx.lineTo(-8, 5); ctx.lineTo(-8, 13); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(1, 9); ctx.lineTo(8, 5); ctx.lineTo(8, 13); ctx.closePath(); ctx.fill(); circle(0, 9, 2); ctx.fill();
-  const fl = reduceMotion ? 0 : Math.sin(t * 12) * 3;
-  ctx.strokeStyle = '#8f6bff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-f * 10, 0); ctx.quadraticCurveTo(-f * 22, -2 + fl, -f * 30, 4 - fl); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.restore();
-  if (R.say && R.sayT > 0) {
-    const fs = mansionBig() ? 18 : 13;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(R.say).width + 18, bx = clamp(x - w / 2, 6, W - w - 6), by = Math.max(6, y - 34 * s - fs - 10);
-    ctx.fillStyle = '#f4f7ff'; ctx.strokeStyle = '#8f6bff'; ctx.lineWidth = 2; rr(bx, by, w, fs + 10, 9); ctx.fill(); ctx.stroke();
-    text(R.say, bx + w / 2, by + (fs + 10) / 2 + 0.5, fs, '#4a3a8a', 'center', 'body');
-  }
-}
-function mansionDrawBat(b, t) {
-  if (b.y < -20) return;
-  const s = mansionBig() ? 1.3 : 1, fl = reduceMotion ? 0.5 : Math.abs(Math.sin(b.flap * 12));
-  ctx.save(); ctx.translate(b.x, b.y); ctx.scale(s, s);
-  ctx.fillStyle = '#6a4a9a';
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * 5, 0); ctx.quadraticCurveTo(d * 14, -10 * fl - 2, d * 22, -4 * fl); ctx.quadraticCurveTo(d * 17, 2, d * 12, 4); ctx.quadraticCurveTo(d * 9, 1, d * 5, 4); ctx.closePath(); ctx.fill(); }
-  circle(0, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-5, -4); ctx.lineTo(-4, -11); ctx.lineTo(-1, -6); ctx.fill(); ctx.beginPath(); ctx.moveTo(5, -4); ctx.lineTo(4, -11); ctx.lineTo(1, -6); ctx.fill();
-  ctx.fillStyle = '#fff'; circle(-2.6, -1, 2.4); ctx.fill(); circle(2.6, -1, 2.4); ctx.fill();
-  ctx.fillStyle = C.ink; circle(-2.4, -0.6, 1.2); ctx.fill(); circle(2.4, -0.6, 1.2); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillRect(-2, 3, 1.5, 2); ctx.fillRect(0.6, 3, 1.5, 2);
-  ctx.restore();
-  if (b.on && (b.t % 3) < 1.4) { ctx.save(); ctx.globalAlpha = Math.min(1, (b.t % 3) * 3); bigText(b.say || 'This way!', b.x, b.y - 22 * s, mansionBig() ? 17 : 13, C.gold); ctx.restore(); }
-}
-function mansionFlashlight(st, h) {
-  if (!h.alive) return;
-  const o = mansionOrigin(h, h.face, st.light ? st.tilt : null), a = h.face > 0 ? -st.tilt : Math.PI + st.tilt;
-  if (o.lean > 0.05) {   // leaning over the edge: an arm reaches out with the lamp
-    const sx = h.x + h.w / 2 + h.face * 6, sy = h.y + MANSION.handY;
-    ctx.strokeStyle = PDARK[h.id]; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(o.x - h.face * 3, o.y); ctx.stroke();
-    ctx.strokeStyle = PCOL[h.id]; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(o.x - h.face * 3, o.y); ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(a);
-  ctx.fillStyle = '#5a5a72'; rr(-9, -3.5, 13, 7, 2); ctx.fill();
-  ctx.fillStyle = '#8a8aa8'; rr(2, -5, 6, 10, 2); ctx.fill();
-  ctx.fillStyle = st.light ? '#fff4b0' : '#3a3a4a'; ctx.fillRect(7, -4, 2.5, 8);
-  ctx.restore();
-}
-// the spooked mover: big round eyes, shiver lines and a sweat drop
-function mansionDrawSpooked(st, m, t) {
-  if (!m.alive || !st.frz.on) return;
-  const cx = m.x + m.w / 2, top = m.y + m.h - m.h * m.sy, ey = top + m.h * 0.4;
-  ctx.fillStyle = '#fff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2;
-  for (const ex of [-5, 5]) { circle(cx + ex, ey, 4.6); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; circle(cx + ex, ey, 1.4); ctx.fill(); ctx.fillStyle = '#fff'; }
-  ctx.fillStyle = C.ink; rr(cx - 3, ey + 7, 6, 4, 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
-  const j = reduceMotion ? 0 : Math.sin(t * 50) * 1.5;
-  for (const d of [-1, 1]) for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(cx + d * (m.w / 2 + 4 + k * 4) + j, top + 4 + k * 7); ctx.lineTo(cx + d * (m.w / 2 + 7 + k * 4) + j, top + 10 + k * 7); ctx.stroke(); }
-  ctx.fillStyle = '#8fd8ff'; ctx.beginPath(); ctx.moveTo(cx + m.w / 2 + 2, top - 4); ctx.quadraticCurveTo(cx + m.w / 2 + 6, top + 2, cx + m.w / 2 + 2, top + 4); ctx.quadraticCurveTo(cx + m.w / 2 - 2, top + 2, cx + m.w / 2 + 2, top - 4); ctx.fill();
-}
-// a dark chip with a coloured title and an optional key line (role hints and nudges)
-function mansionChip(t1, t2, x, y, col, avoid) {
-  const z = mansionBig() ? 1.45 : 1, f1 = Math.round(13 * z), f2 = Math.round(12 * z);
-  ctx.font = '700 ' + f1 + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  let w = ctx.measureText(t1).width;
-  if (t2) { ctx.font = '700 ' + f2 + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; w = Math.max(w, ctx.measureText(t2).width); }
-  w += 22 * z; const h = (t2 ? 38 : 22) * z;
-  const x0 = clamp(x - w / 2, 8, W - 8 - w);
-  let y0 = clamp(y - h, 78, H - 8 - h);
-  // (stacked above a chip it would cover)
-  for (const b of avoid || []) if (x0 < b.x1 + 4 && x0 + w > b.x0 - 4 && y0 < b.y1 + 4 && y0 + h > b.y0 - 4) y0 = b.y0 - h - 6 >= 78 ? b.y0 - h - 6 : b.y1 + 6;
-  ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x0, y0, w, h, 9 * z); ctx.fill();
-  text(t1, x0 + w / 2, y0 + 11 * z, f1, col, 'center', 'body');
-  if (t2) text(t2, x0 + w / 2, y0 + 28 * z, f2, C.paper, 'center', 'body');
-  return { x0, y0, x1: x0 + w, y1: y0 + h };
-}
-function mansionDrawTop() {
-  const st = G.mst; if (!st.plats) return;
-  const t = G.clock, h = G.players[st.holder], m = G.players[st.mover], z = mansionBig() ? 1.4 : 1;
-  mansionFlashlight(st, h);
-  mansionDrawSpooked(st, m, t);
-  if (st.race) mansionDrawBertie(st.race, t);
-  mansionDrawBat(st.bat, t);
-  // role badges in the first seconds of the room, then nudges
-  const boxes = [];
-  if (st.phase === 'play' && G.introT <= MANSION.introHold) {
-    const hx = h.x + h.w / 2, mx = m.x + m.w / 2;
-    let hy = h.y - 22, my = m.y - 22;
-    if (Math.abs(hx - mx) < 170 && Math.abs(hy - my) < 60) { if (hy <= my) hy = my - 46 * z; else my = hy - 46 * z; }
-    if (st.roomT < MANSION.badgeT && !(st.race && st.race.misses > 0)) {
-      const a = clamp((MANSION.badgeT - st.roomT) / 0.6, 0, 1);
-      ctx.save(); ctx.globalAlpha = a;
-      if (h.alive) boxes.push(mansionCpu(h.id) ? mansionChip(NAMES[h.id] + ' (computer) has the flashlight', 'it lights the ghosts for you', hx, hy, PCOL[h.id])
-        : mansionChip(NAMES[h.id] + ': you have the flashlight!', mansionKeys(h.id, 'hold'), hx, hy, PCOL[h.id]));
-      if (m.alive) boxes.push(mansionCpu(m.id) ? mansionChip(NAMES[m.id] + ' (computer) sneaks', 'keep the light off them', mx, my, PCOL[m.id], boxes)
-        : mansionChip(NAMES[m.id] + ': hop on lit ghosts!', mansionKeys(m.id, 'move'), mx, my, PCOL[m.id], boxes));
-      ctx.restore();
-    } else {
-      ctx.save(); ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 6);
-      if (st.nudge.frozenT > MANSION.nudgeFrozen && h.alive && !st.ride && !mansionCpu(h.id)) boxes.push(mansionChip(NAMES[h.id] + ': light off ' + NAMES[m.id] + '!', NAMES[m.id] + ' can’t move in the light', hx, hy, PCOL[h.id]));
-      else if (st.nudge.portT > MANSION.nudgePortrait && m.alive && !mansionCpu(m.id)) boxes.push(mansionChip(NAMES[m.id] + ': press ' + mansionActKey(m.id) + ' to swap!', 'the light goes with ' + NAMES[h.id], mx, my, PCOL[m.id]));
-      else if (st.leanStep && h.alive && !mansionCpu(h.id) && (st.leanT < 5 || st.stuckT > 12) && !(st.light && st.tilt < -0.3 && mansionOrigin(h, h.face, st.tilt).lean > 0.5))
-        boxes.push(mansionChip(NAMES[h.id] + ': shine down from the edge!', mansionLeanKeys(h.id), hx, hy, PCOL[h.id]));
-      ctx.restore();
-    }
-  }
-  // the mover's call for light (lifted above any chip it would cover)
-  if (st.call && m.alive) {
-    const k = st.call.t / MANSION.callLife, fs = Math.round(15 * z);
-    ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 3);
-    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const bw = ctx.measureText(st.call.text).width + 18 * z, bh = 24 * z, bx = clamp(m.x + m.w / 2 - bw / 2, 6, W - 6 - bw);
-    let by = Math.max(78, m.y - 22 - bh - k * 8);
-    for (let pass = 0; pass < 2; pass++) for (const b of boxes) if (bx < b.x1 + 3 && bx + bw > b.x0 - 3 && by < b.y1 + 3 && by + bh > b.y0 - 3) by = b.y0 - bh - 5 >= 70 ? b.y0 - bh - 5 : b.y1 + 5;
-    ctx.fillStyle = '#fff6e0'; ctx.strokeStyle = PDARK[m.id]; ctx.lineWidth = 2.5; rr(bx, by, bw, bh, 10); ctx.fill(); ctx.stroke();
-    text(st.call.text, bx + bw / 2, by + bh / 2, fs, PDARK[m.id], 'center');
-    ctx.restore();
-    boxes.push({ x0: bx, y0: by, x1: bx + bw, y1: by + bh });
-  }
-  // pops ("Eep!", "Poof!", "Whoops!"), lifted above any chip they would cover
-  for (const q of st.pops) {
-    const size = q.size * (mansionBig() ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, hh = size * 1.1, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6);
-    let y = Math.max(86, q.y - q.t * 26);
-    for (let pass = 0; pass < 2; pass++) for (const b of boxes) if (x + w / 2 > b.x0 && x - w / 2 < b.x1 && y + hh / 2 > b.y0 && y - hh / 2 < b.y1) y = b.y0 - hh / 2 - 3;
-    ctx.save(); ctx.globalAlpha = clamp(Math.min(q.t / 0.1, (1.3 - q.t) / 0.4), 0, 1);
-    bigText(q.s, x, y, Math.round(size), q.col);
-    ctx.restore();
-  }
-  // banners
-  if (st.phase === 'won') {
-    const k = Math.min(1, st.winT / 0.3), last = G.level.def.roomIndex >= G.level.def.roomCount - 1;
-    bigText(st.race ? 'You beat Bertie!' : last ? 'Mansion cleared!' : 'Room clear!', W / 2, 210, 44, C.gold, 0.6 + 0.4 * k);
-    if (st.race && st.stats.race) { ctx.save(); ctx.globalAlpha = k; const s = 'by ' + st.stats.race.margin.toFixed(1) + ' s'; ctx.fillStyle = 'rgba(28,26,54,0.75)'; rr(W / 2 - 70, 236, 140, 28, 14); ctx.fill(); text(s, W / 2, 250.5, 17, C.paper, 'center', 'body'); ctx.restore(); }
-  }
-  if (st.race && st.race.phase === 'lost') {
-    const k = Math.min(1, st.race.lostT / 0.3);
-    bigText('Bertie wins this time!', W / 2, 200, 40, '#e6dcff', 0.6 + 0.4 * k);
-    ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(W / 2 - 150, 228, 300, 30, 15); ctx.fill(); text('Boo-hoo! Race again, with a head start', W / 2, 243.5, 15, C.gold, 'center', 'body'); ctx.restore();
-  }
-  if (st.race && st.race.phase === 'count' && G.introT <= 0) {
-    const left = st.race.wait - st.race.t;
-    if (left <= 3.2) bigText(left > 0.05 ? String(Math.ceil(left)) : 'BOO!', W / 2, 220, 60, C.gold, 1 + 0.3 * (1 - (left % 1)));
-  }
-}
-function mansionHud() {
-  const st = G.mst; if (!st.stats) return;
-  const big = mansionBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const eeps = st.stats.eeps[0] + st.stats.eeps[1];
-  const parts = [[fmtTime(G.time), C.paper], ['Eeps ' + eeps, eeps ? '#fff2a8' : C.paper], ['Falls ' + G.falls, G.falls ? '#ffd2a8' : C.paper]];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(q => ctx.measureText(q[0]).width), gap = fs * 1.1;
-  const w = ws.reduce((a, b) => a + b, 0) + gap * 2 + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  parts.forEach((q, i) => { text(q[0], x, cy, fs, q[1], 'left', 'body'); x += ws[i] + gap; });
-  // the race bar: Bertie's way to the attic door
-  const R = st.race;
-  let ny = big ? 86 : 50;
-  if (R) {
-    const bw = big ? 300 : 240, bh = big ? 30 : 22, bx = W / 2 - bw / 2, by = big ? 58 : 14;
-    ctx.fillStyle = 'rgba(28,26,54,0.8)'; rr(bx - 70, by, bw + (R.misses ? 150 : 106), bh, bh / 2); ctx.fill();
-    text('Bertie', bx - 58, by + bh / 2 + 0.5, big ? 17 : 13, '#e6dcff', 'left', 'body');
-    ctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(bx, by + bh / 2 - 4, bw, 8, 4); ctx.fill();
-    ctx.fillStyle = R.prog > 0.75 ? '#ff9a7a' : '#b98cff'; if (R.prog > 0) { rr(bx, by + bh / 2 - 4, Math.max(8, bw * R.prog), 8, 4); ctx.fill(); }
-    ctx.fillStyle = '#f4f7ff'; circle(bx + bw * R.prog, by + bh / 2, big ? 8 : 6); ctx.fill();
-    // the attic door at the end of the bar
-    const dx0 = bx + bw + 8, dh = bh - 6, dw = dh * 0.7;
-    ctx.fillStyle = '#9b6a40'; ctx.beginPath(); ctx.moveTo(dx0, by + 3 + dh); ctx.lineTo(dx0, by + 3 + dw / 2); ctx.arc(dx0 + dw / 2, by + 3 + dw / 2, dw / 2, Math.PI, 0); ctx.lineTo(dx0 + dw, by + 3 + dh); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.gold; circle(dx0 + dw * 0.7, by + 3 + dh * 0.6, 1.6); ctx.fill();
-    text(R.misses ? 'try ' + (R.misses + 1) : '', bx + bw + 14 + dw, by + bh / 2 + 0.5, big ? 15 : 11, C.paper, 'left', 'body');
-    ny = by + bh + 6;
-  }
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 19 : 14, nh = big ? 34 : 26;
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = ctx.measureText(n.s).width + 32;
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, ny, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, ny, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, ny + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-}
+  MODES.mansion = {
+    S, WAY, SPOOKS, KNIGHTS, BABIES, GATEX, SIZE, FY, ARENA, plan, go, BR,
+    from(st, i) { begin(st); for (const h of st.h) { const p = st.way[i]; h.x = mid(p) + (h.id ? 20 : -20); h.y = p.y; h.on = p; h.i = i; h.safe = { x: h.x, y: h.y }; } const x = st.h[0].x; st.sp.forEach(q => { q.done = q.q[0] < x - 100 && (q.q[4] === undefined || i > GAL); }); if (x > 3500) { st.gates[0] = 1; st.key = 1; } if (x > 9400) { st.gates = [1, 1, 1]; st.boss = { n: 3, st: 'gone' }; st.race = { s: 900, t: 0, x, y: FY - 60, last: 0, face: 1 }; } const c = camGoal(st); Lens.cut(c.z, c.x, c.y); },   // from: start at a platform of the way (for the tools)
+    medals: { bronze: 'Ring the bell at the top of the house', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'boos', gold: 6, silver: 16, text: n => 'At most ' + n + ' Boos', gap: (v, n) => Math.ceil(v - n) + ' fewer Boos' }, { key: 'babies', gold: Math.round(BABIES.length * 0.6), silver: Math.round(BABIES.length * 0.34), more: true, text: n => n + ' of the ' + BABIES.length + ' baby ghosts', gap: (v, n) => Math.ceil(n - v) + ' more baby ghosts' }] },
+    medalValues() { const st = G.mst; return { boos: st.stats.boos, babies: st.found }; },
+    music() { const st = G.mst; if (!st || !st.h) return null; const b = st.boss; if (st.bell) return { song: 'mansiondawn' }; if (st.race) return { song: 'mansionrace' }; if (b) return { song: b.st === 'bertie' ? 'mansiondawn' : 'mansionball' }; const x = lead(st).x; return { song: x > 3500 && st.ink !== null && !st.inkOff ? 'mansionrace' : x > 4560 ? 'mansionhall' : 'mansionnight' }; },
+    setup(st, L) {
+      st.stats = { boos: 0, per: [0, 0], jumps: 0, eeps: 0, caught: 0, shooed: 0, books: 0, woken: 0, bumps: 0, swaps: 0, sheets: 0, helps: 0 };
+      st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0; for (const row of L.grid) row.fill('.'); begin(st);
+    },
+    room(k, L) { const st = G.mst; for (const row of L.grid) row.fill('.'); if (!st.h) begin(st); },
+    step(dt) { tick(G.mst, dt); },
+    backdrop() { const st = G.mst; return st.h ? backdrop(st) : false; },
+    draw() { const st = G.mst; if (!st.h) return; draw(st); K().hide(st); },
+    drawTop() { K().unhide(G.mst); },
+    hud() { const st = G.mst; if (st.h) hud(st); },
+    stats() {
+      const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Baby ghosts', value: st.found + ' of ' + BABIES.length }, { label: 'Spooks in the sack', value: String(s.caught) }, { label: 'Boos', value: String(s.boos) }];
+      out.push((st.raceWin === 'you' ? 'You beat Bertie to the bell! ' : 'Bertie was at the bell first. ') + (s.eeps ? 'Bo stood frozen in the light ' + (s.eeps === 1 ? 'once' : s.eeps + ' times') + '.' : 'Bo was never caught in the light.')); const hl = K().helpLine(s.helps); if (hl) out.push(hl); return out;
+    },
+  };
 
-MODES.mansion = {
-  // medal goals (js/medals.js): time and Eeps plus falls
-  medals: { bronze: 'Escape the haunted mansion', goals: [
-    { key: 'time', gold: 270, silver: 480 },
-    { key: 'eeps', gold: 12, silver: 30, word: 'Eep or fall', text: n => `${n} or fewer Eeps and falls`,
-      gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return d + ' fewer ' + (d === 1 ? 'Eep or fall' : 'Eeps and falls'); } },
-  ] },
-  medalValues() { const s = G.mst.stats; return s ? { eeps: s.eeps[0] + s.eeps[1] + G.falls } : {}; },
-  rand: Math.random,   // cosmetic randomness (giggles, Bertie's chatter); tests may swap in a seeded one
-  debug: false,        // true: every ghost drawn awake and solid (for screenshots)
-  setup(st, L) {
-    st.stats = { eeps: [0, 0], swaps: 0, drops: 0, woken: 0, clicks: 0, calls: 0, raceMisses: 0, race: null, roomT: [] };
-    st.raceMisses = 0;
-    mansionRoom(st, L);
-  },
-  room(k, L) { mansionRoom(G.mst, L); },
-  step(dt) { const st = G.mst; if (st.plats) mansionStep(st, dt); },
-  onKill(p) {
-    const st = G.mst; if (!st.plats) return;
-    st.roomFalls++;
-    if (p.id === st.mover) { st.ride = null; st.frz.on = false; }
-    mansionPop(st, p.x + p.w / 2, Math.min(p.y, H - 80), 'Boo-hoo!', '#d6b8ff', 22);
-    for (let i = 0; i < 12; i++) G.particles.push({ x: p.x + p.w / 2 + (MODES.mansion.rand() - 0.5) * 20, y: Math.min(p.y + p.h / 2, H - 20), vx: (MODES.mansion.rand() - 0.5) * 60, vy: -40 - MODES.mansion.rand() * 60, life: 0.9, max: 0.9, col: 'rgba(170,110,240,0.7)', size: 6 + MODES.mansion.rand() * 4, grav: -30, kind: 'dot' });
-    Sfx.play('mansionBooHoo', p.id);
-    mansionGoldCheck(st);
-  },
-  onRespawn(p) {
-    const st = G.mst; if (!st.plats) return;
-    puff(p.x + p.w / 2, p.y + p.h / 2, 12, 'rgba(190,120,255,0.9)');
-    Sfx.play('mansionPopBack', p.id);
-  },
-  draw() { mansionDraw(); },
-  drawTop() { mansionDrawTop(); },
-  hud() { mansionHud(); },
-  stats() {
-    const s = G.mst.stats, eeps = s.eeps[0] + s.eeps[1], falls = G.falls;
-    // (two computers: about 76 s with 7 Eeps and a fall; a first try by people takes a lot longer, with many more Eeps)
-    const race = s.race ? (s.race.tries === 1 ? 'Won by ' + s.race.margin.toFixed(1) + ' s' : 'Won on try ' + s.race.tries) : '–';
-    const words = eeps + falls === 0 ? 'Not one Eep! Super sneaky teamwork!' : eeps <= 12 ? 'A few Eeps, lots of brave teamwork!' : 'Lots of Eeps, and you made it together!';
-    return [
-      { label: 'Eeps (frozen)', values: s.eeps.slice() },
-      { label: 'Ghost race', value: race },
-      words,
-      'Portrait swaps: ' + s.swaps + ' · Ghosts woken: ' + s.woken,
-    ];
-  },
-};
+  /* ---------- music ---------- */
+  SONGS.mansionnight = {
+    bpm: 116, vol: 0.22, root: 45, scale: 'minor', form: ['A', 'B', 'A', 'C'], inst: { lead: 'pluck', lead2: 'flute', bass: 'bass', comp: 'pluck' }, oct: { lead: 2, lead2: 1 },
+    bass: '0 . . 4 0 . 2 .', comp: '. . x . . x . .', drums: { k: 'x.....x.', t: '..x..x..', j: '....x...' },
+    sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 4 . 3 . 2 .', '0 . . 4 7 . . .', '5 . 9 . 8 . 7 .', '4 . 6 4 1 . . .'], lead2: ['. . . . . . . .', '7 - - 6 4 - - .', '. . . . . . . .', '8 - - 6 4 - - .'] }, B: { ch: [3, 0, 1, 4], lead: ['7 . 5 . 3 . 5 .', '4 . 2 . 0 . . .', '5 . 3 . 1 . 3 .', '4 6 8 6 4 . . .'], lead2: ['10 - - - 9 - 7 -', '7 - - - . . . .', '8 - - - 5 - 3 -', '4 - - - - - . .'] }, C: { ch: [5, 2, 3, 4], lead: ['9 7 5 7 9 . . .', '6 4 2 4 6 . . .', '7 5 3 5 7 . . .', '8 . 6 . 4 . 1 .'] } },
+  };
+  SONGS.mansionhall = {
+    bpm: 128, vol: 0.19, root: 47, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bass: '0 . 4 . 7 . 4 .', comp: '. x . x . x . x', drums: { k: 'x...x...', s: '....x...', t: 'x.x.x.xx' },
+    sec: { A: { ch: [0, 3, 4, 0], lead: ['4 - 3 2 4 - . .', '5 - 4 3 7 - . .', '8 - 6 4 6 - 4 .', '2 - 1 - 0 - . .'], lead2: ['0 4 7 4 0 4 7 4', '3 5 7 5 3 5 7 5', '4 6 8 6 4 6 8 6', '0 4 7 4 0 . . .'] }, B: { ch: [5, 2, 3, 4], lead: ['9 - 7 - 5 - 7 -', '6 - 4 - 2 - . .', '7 - 5 - 3 - 5 -', '4 - 6 - 8 - . .'], lead2: ['5 . 9 . 5 . 9 .', '2 . 6 . 2 . 6 .', '3 . 7 . 3 . 7 .', '4 . 8 . 6 . 4 .'] } },
+  };
+  SONGS.mansionball = {
+    bpm: 164, vol: 0.27, root: 50, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'brass', lead2: 'flute', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bass: '0 . 4 0 . 4 0 4', comp: '. x x . x x . x', drums: { k: 'x..x..x.', s: '..x..x.x', t: 'x.xx.xx.' },
+    sec: { A: { ch: [0, 0, 5, 4], lead: ['0 . 2 4 - . 7 .', '6 . 4 2 - . . .', '5 . 7 9 - . 7 .', '8 . 6 4 - . . .'], lead2: ['7 . 9 7 . 9 7 .', '4 . 6 4 . 6 4 .', '9 . 7 9 . 7 9 .', '8 . 6 8 . 6 4 .'] }, B: { ch: [3, 0, 5, 4], lead: ['7 - 5 3 . 5 7 .', '4 - 2 0 . 2 4 .', '9 - 7 5 . 7 9 .', '8 7 6 4 1 . . .'] } },
+  };
+  SONGS.mansionrace = {
+    bpm: 184, vol: 0.20, root: 52, scale: 'minor', form: ['A', 'A', 'B', 'A'], inst: { lead: 'flute', lead2: 'pluck', bass: 'sawbass', comp: 'pluck' }, oct: { lead: 2, lead2: 2 },
+    bass: '0 0 4 0 0 0 4 7', comp: 'x . x x . x x .', drums: { k: 'x..xx...', s: '....x..x', t: 'xxx.xxx.' },
+    sec: { A: { ch: [0, 5, 3, 4], lead: ['0 2 4 2 7 - 4 .', '5 7 9 7 5 - . .', '3 5 7 5 3 - 5 .', '4 6 8 6 4 - . .'], lead2: ['0 . 4 . 0 . 4 .', '5 . 9 . 5 . 9 .', '3 . 7 . 3 . 7 .', '4 . 8 . 4 . 8 .'] }, B: { ch: [2, 3, 5, 4], lead: ['9 - 6 4 6 - 9 .', '10 - 7 5 7 - . .', '9 7 5 7 9 - . .', '8 6 4 6 8 - . .'] } },
+  };
+  SONGS.mansiondawn = {
+    bpm: 104, vol: 0.22, root: 48, scale: 'major', form: ['A', 'B'], inst: { lead: 'flute', lead2: 'pluck', bass: 'bass', comp: 'pluck' }, oct: { lead: 1, lead2: 2 },
+    bass: '0 . . 4 . . 7 .', comp: '. . x . . x . .', drums: { k: 'x.......', t: '...x..x.' },
+    sec: { A: { ch: [0, 3, 4, 0], lead: ['4 - 2 - 0 - 2 -', '5 - 3 - 5 - 7 -', '8 - - 6 4 - - .', '7 - - - - - . .'], lead2: ['0 2 4 7 4 2 0 .', '3 5 7 10 7 5 3 .', '4 6 8 11 8 6 4 .', '0 2 4 7 9 11 14 .'] }, B: { ch: [5, 3, 4, 0], lead: ['9 - 7 - 5 - . .', '7 - 5 - 3 - . .', '6 - 8 - 6 - 4 -', '0 - - - - - . .'], lead2: ['5 7 9 12 9 7 5 .', '3 5 7 10 7 5 3 .', '4 6 8 11 8 6 4 .', '0 2 4 7 4 2 0 .'] } },
+  };
 
-/* ---------- sounds ---------- */
-Sfx.extra.mansionClickOn = function (p) { this.tone(1500 * p, 0.03, 'square', 0.03); this.tone(900 * p, 0.05, 'triangle', 0.03, null, 0.02); };
-Sfx.extra.mansionClickOff = function (p) { this.tone(900 * p, 0.03, 'square', 0.025); this.tone(500 * p, 0.04, 'triangle', 0.025, null, 0.02); };
-Sfx.extra.mansionWake = function () { this.tone(660, 0.08, 'sine', 0.035, 990); this.tone(1320, 0.07, 'triangle', 0.02, null, 0.05); };
-Sfx.extra.mansionDoze = function () { this.tone(520, 0.18, 'sine', 0.02, 300); };
-Sfx.extra.mansionGiggle = function () { [1175, 1397, 1175, 1568].forEach((f, i) => this.tone(f, 0.05, 'triangle', 0.03, null, i * 0.06)); };
-Sfx.extra.mansionEep = function (p) { this.tone(1200 * p, 0.12, 'square', 0.03, 1800 * p); this.tone(1800 * p, 0.06, 'triangle', 0.02, null, 0.1); };
-Sfx.extra.mansionSwap = function () { this.tone(300, 0.3, 'sine', 0.06, 1200); this.tone(1200, 0.25, 'triangle', 0.03, 300, 0.08); [784, 988].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.035, null, 0.25 + i * 0.07)); };
-Sfx.extra.mansionCall = function (p) { this.tone(700 * p, 0.07, 'square', 0.03, 1000 * p); this.tone(1000 * p, 0.09, 'square', 0.025, null, 0.08); };
-Sfx.extra.mansionWhoops = function (p) { this.tone(700 * p, 0.25, 'triangle', 0.045, 250 * p); };
-Sfx.extra.mansionBooHoo = function (p) { this.tone(440 * p, 0.2, 'sine', 0.05, 330 * p); this.tone(370 * p, 0.3, 'sine', 0.05, 220 * p, 0.2); };
-Sfx.extra.mansionPopBack = function (p) { this.tone(500 * p, 0.12, 'triangle', 0.05, 900 * p); };
-Sfx.extra.mansionGold = function () { [784, 988, 1319].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.mansionRoom = function () { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.09)); };
-Sfx.extra.mansionTick = function () { this.tone(880, 0.08, 'triangle', 0.04); };
-Sfx.extra.mansionGo = function () { this.tone(330, 0.3, 'sine', 0.06, 880); this.tone(990, 0.2, 'triangle', 0.04, null, 0.1); };
-Sfx.extra.mansionLose = function () { [523, 440, 392, 330].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.045, null, i * 0.14)); };
-Sfx.extra.mansionMew = function () { this.tone(900, 0.18, 'sine', 0.03, 600); };
-Sfx.extra.mansionTeeter = function (p) { this.tone(620 * p, 0.09, 'triangle', 0.03, 760 * p); this.tone(560 * p, 0.1, 'triangle', 0.03, 700 * p, 0.11); };
-Sfx.extra.mansionSqueak = function () { this.tone(2200, 0.05, 'square', 0.018); this.tone(2600, 0.05, 'square', 0.015, null, 0.07); };
-MODES.mansion.test = { MANSION, mansionCast, mansionCastFor, mansionHand, mansionLitAt, mansionOrigin, mansionHalf, mansionSolid, mansionPortraitAt, mansionNextStop, mansionLeanStep, mansionBookY };
+  /* ---------- sounds ---------- */
+  const X = Sfx.extra, N = (s, d, type, f, vol, o) => s.noise(d, Object.assign({ type, f, vol }, o || {})), snds = {
+    Thunder() { N(this, 1.9, 'lowpass', 210, 0.2); N(this, 0.5, 'lowpass', 700, 0.08, { delay: 0.05 }); this.tone(52, 1.5, 'sine', 0.1, 30, 0.1); }, Doze() { this.tone(420, 0.4, 'sine', 0.035, 210); }, Crumb() { N(this, 0.35, 'lowpass', 1400, 0.2); for (let k = 0; k < 4; k++) this.tone(240 + k * 70, 0.05, 'triangle', 0.03, 120, k * 0.05); }, Boo() { this.tone(330, 0.5, 'sine', 0.1, 160); this.tone(495, 0.4, 'triangle', 0.04, 220, 0.04); N(this, 0.4, 'bandpass', 900, 0.07, { q: 0.8 }); }, Pop() { this.tone(280, 0.14, 'sine', 0.11, 860); N(this, 0.07, 'highpass', 1800, 0.08); },
+    Jump(p) { this.tone(260 * (p || 1), 0.14, 'triangle', 0.055, 520 * (p || 1)); }, Boing() { this.tone(150, 0.5, 'sine', 0.13, 720); this.tone(225, 0.35, 'triangle', 0.04, 900, 0.05); }, Soft() { this.tone(300, 0.2, 'sine', 0.06, 190); N(this, 0.12, 'lowpass', 600, 0.05); }, Step(p) { N(this, 0.05, 'lowpass', 900 * (p || 1), 0.055); this.tone(130 * (p || 1), 0.04, 'triangle', 0.022, 80); }, Splash(p) { N(this, 0.5, 'lowpass', 1300 * (p || 1), 0.22); this.tone(230 * (p || 1), 0.3, 'sine', 0.08, 70); }, Swing() { N(this, 0.16, 'bandpass', 560, 0.09, { q: 1.1 }); },
+    Suck() { N(this, 0.26, 'bandpass', 700, 0.12, { q: 1.6 }); this.tone(900, 0.24, 'sine', 0.06, 180); this.tone(320, 0.12, 'triangle', 0.06, 640, 0.2); }, Key() { [880, 1109, 1319, 1760].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.04, null, i * 0.07)); }, Hee() { [620, 740, 660, 820].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.04, f * 1.12, i * 0.085)); }, Bonk(p) { this.tone(430 * (p || 1), 0.12, 'triangle', 0.1, 160); N(this, 0.09, 'bandpass', 1500, 0.12, { q: 1 }); }, Tug(p) { N(this, 0.16, 'bandpass', 1100 * (p || 1), 0.12, { q: 1.3 }); this.tone(170 * (p || 1), 0.16, 'triangle', 0.09, 300 * (p || 1)); }, Rip() { N(this, 0.6, 'bandpass', 2100, 0.2, { q: 0.7 }); for (let k = 0; k < 7; k++) N(this, 0.04, 'highpass', 1600 + k * 240, 0.1, { delay: k * 0.05 }); this.tone(240, 0.5, 'sawtooth', 0.04, 900); },
+    Click(p) { this.tone(1500 * (p || 1), 0.03, 'square', 0.022, 900); N(this, 0.02, 'highpass', 3000, 0.06); }, Wake() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.18, 'sine', 0.045, f * 1.04, i * 0.05)); }, Daze() { this.tone(780, 0.26, 'sine', 0.05, 520); this.tone(1170, 0.2, 'triangle', 0.02, 820, 0.04); }, Baby(p) { [880, 1175].forEach((f, i) => this.tone(f * (p || 1), 0.12, 'sine', 0.05, f * (p || 1) * 1.2, i * 0.08)); }, Clank() { for (const [f, d] of [[760, 0], [1130, 0.03], [540, 0.09]]) this.tone(f, 0.16, 'square', 0.02, f * 0.9, d); N(this, 0.1, 'highpass', 2200, 0.07); }, Eep() { this.tone(900, 0.16, 'triangle', 0.05, 1500); }, Spook() { this.tone(300, 0.6, 'sine', 0.045, 460); this.tone(306, 0.6, 'triangle', 0.018, 440, 0.08); }, Puff() { N(this, 0.3, 'bandpass', 800, 0.1, { q: 0.7 }); this.tone(520, 0.24, 'sine', 0.04, 240); },
+    Chop() { N(this, 0.12, 'lowpass', 1500, 0.2); this.tone(150, 0.18, 'triangle', 0.12, 60); this.tone(1240, 0.3, 'sine', 0.016, 1180); }, Flap(p) { for (let k = 0; k < 3; k++) N(this, 0.05, 'bandpass', 900 * (p || 1), 0.07, { q: 1, delay: k * 0.07 }); }, Oof() { this.tone(290, 0.15, 'triangle', 0.07, 130); N(this, 0.08, 'lowpass', 900, 0.1); }, Ink() { for (let k = 0; k < 5; k++) this.tone(120 + k * 34, 0.16, 'sine', 0.09, 260 + k * 30, k * 0.12); N(this, 0.9, 'lowpass', 500, 0.14); }, Door() { this.tone(170, 0.8, 'sawtooth', 0.03, 260); N(this, 0.7, 'lowpass', 420, 0.12); this.tone(90, 0.2, 'sine', 0.13, 45, 0.55); }, Swap() { this.tone(300, 0.45, 'sine', 0.08, 1200); this.tone(1200, 0.45, 'sine', 0.05, 300); [659, 880, 1109].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.03, null, 0.25 + i * 0.06)); },
+    Organ() { [98, 147, 196, 233, 294].forEach((f, i) => { this.tone(f, 1.9, 'sawtooth', 0.028, null, i * 0.02); this.tone(f * 2, 1.7, 'square', 0.009, null, i * 0.02); }); N(this, 1.2, 'lowpass', 260, 0.12); }, Roar() { this.tone(210, 1.1, 'sawtooth', 0.08, 82); this.tone(316, 1, 'triangle', 0.07, 118); N(this, 0.9, 'lowpass', 640, 0.24); }, Laugh() { [330, 392, 349, 294, 262].forEach((f, i) => this.tone(f, 0.11, 'sawtooth', 0.03, f * 0.8, i * 0.12)); }, Found() { [392, 523, 659, 988].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.05, null, i * 0.05)); this.tone(700, 0.7, 'sine', 0.06, 120, 0.12); }, Thud() { this.tone(88, 0.36, 'sine', 0.2, 34); N(this, 0.26, 'lowpass', 700, 0.24); }, Swoop() { N(this, 0.7, 'bandpass', 520, 0.18, { q: 0.8 }); this.tone(520, 0.7, 'sine', 0.07, 150); }, Cheer() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.24, 'triangle', 0.045, null, i * 0.055)); }, Waltz() { [[294, 0], [440, 0.22], [440, 0.44], [349, 0.66], [440, 0.88], [440, 1.1]].forEach(([f, d]) => this.tone(f * 2, 0.2, 'triangle', 0.04, null, d)); }, Throw() { N(this, 0.14, 'bandpass', 1300, 0.07, { q: 1 }); this.tone(500, 0.16, 'sine', 0.03, 900); }, Plate(p) { for (const f of [2100, 2700, 3300]) this.tone(f * (0.94 + Math.random() * 0.1), 0.12, 'triangle', 0.022, f * 0.9, Math.random() * 0.05); N(this, 0.16, 'highpass', 2600, 0.12); }, Horn() { [523, 523, 784].forEach((f, i) => this.tone(f, i === 2 ? 0.4 : 0.12, 'sawtooth', 0.026, null, i * 0.16)); },
+    Bell() { for (const [f, v, d] of [[196, 0.13, 2.6], [392, 0.07, 2.1], [466, 0.045, 1.8], [588, 0.04, 1.5], [784, 0.03, 1.1], [1176, 0.018, 0.7]]) this.tone(f, d, 'sine', v, f * 0.996); N(this, 0.06, 'bandpass', 1800, 0.1, { q: 1 }); }, Yawn() { this.tone(520, 0.9, 'sine', 0.05, 330); this.tone(330, 0.9, 'sine', 0.03, 210, 0.5); },
+  }; for (const k in snds) X['mansion' + k] = snds[k];
+})();

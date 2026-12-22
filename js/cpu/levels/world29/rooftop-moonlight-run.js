@@ -2,48 +2,19 @@
 'use strict';
 
 (() => {
-  /* 29-1 Rooftop Moonlight Run (MODES.roofrun): G.mst.thr says who throws the hook this stretch; the other swings.
-     Both jobs read MODES.roofrun.plan(st), the same plan the prompts and HUD chips read, and run with
-     MODES.roofrun.nav(st, id, x) (hop small gaps, steps and cats; stop at a wide gap; wait for a crumbly roof).
-     THROWER: runs to the throwing strip at the edge of the next wide gap, throws when the plan says the sweeping aim
-     line will pass through the ring, gives the swinger one tug at the back of the swing, then holds the action all the
-     way across while the swinger heaves.
-     SWINGER: waits by the peg, grabs the rope once the hook has bitten, leans the way it is swinging, leaps off as soon
-     as the plan says the leap lands on the far roof, then heaves in rhythm (a tap the moment the rope is ready).
-     It waits for a person who has fallen behind, and it can't finish alone: the thrower can't cross without someone
-     swinging over to pull, and the swinger has no hook. After 12 s with no person pressing anything the level takes a
-     break, and the shared idle stop (CPU.idleStop) waits too. */
-  const M = () => MODES.roofrun;
+  /* 29-1 Rooftop Moonlight Run (MODES.roofrun): both read MODES.roofrun.plan(st, id), the plan the prompts read. The computer
+     runs, hops, slides, throws its hook when a hook-on is in reach, holds, and lets go on the way up. On the bell log it leans
+     with the swing, in the pagoda it runs to the corner that leads up. With a person it waits on a roof when it is far
+     ahead (plan does that; not while the works blow up behind them) and says what comes next.
+     It can't finish alone: both have to sit down on the log, and both have to light the great lantern. */
   cpuBrain('roofrun', {
-    reset(S) { S.t = 0; },
+    reset(S) { S.actT = 0; S.hopT = 0; S.off = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.c || info.intro || st.state !== 'go' || st.waiting) return out;
-      const pl = M().plan(st), thr = p.id === st.thr, me = st.run[p.id], pal = st.run[o.id], w = thr ? pl.thr : pl.swg;
-      const human = !info.partnerCpu, g = pl.g;
-      if (me.st === 'run') {
-        let tx = w.x;
-        // a person who has fallen behind: wait for them
-        if (human && tx != null && tx > me.x && me.x - pal.x > 380) { tx = null; cpuSay(p, 'This way!', 1.4); }
-        const nv = M().nav(st, p.id, tx);
-        if (nv.dir > 0) out.right = true; else if (nv.dir < 0) out.left = true;
-        if (nv.jump) out.jump = true;
-      } else if (me.st === 'swing') {
-        if (w.dir > 0) out.right = true; else if (w.dir < 0) out.left = true;
-      }
-      if (w.act === 'tap') out.act = 'tap'; else if (w.act === 'hold') out.act = true;
-      if (!human || !g) return out;
-      // short, helpful words for the person
-      const near = pal.x > g.xL - 320 || pal.x > g.xR;
-      if (thr) {
-        if (pl.phase === 'swing' && !pl.onRope && near) cpuSay(p, pl.canGrab ? 'Grab the rope!' : 'Come to the rope!', 1.6);
-        else if (pl.phase === 'swing' && pl.letGo) cpuSay(p, 'Leap now!', 0.8);
-        else if (pl.phase === 'pull' && pl.holding) cpuSay(p, 'Heave ho! Pull me over!', 1.6);
-      } else {
-        if (pl.phase === 'throw' && me.x > g.xL - 200 && near) cpuSay(p, pl.aiming ? 'Hook the ring!' : 'Throw from the edge!', 1.6);
-        else if (pl.phase === 'swing' && pl.tug) cpuSay(p, 'Give me a tug!', 0.8);
-        else if (pl.phase === 'pull' && !pl.holding) cpuSay(p, 'Hold on tight!', 1.6);
-      }
+      const out = {}, st = info.mst; if (!st || !st.h || info.intro || st.waiting) return out; const pl = MODES.roofrun.plan(st, p.id), h = st.h[p.id], q = st.h[o.id], human = !info.partnerCpu;
+      S.actT -= dt; S.hopT -= dt; S.off -= dt; if (pl.dir > 0) out.right = true; if (pl.dir < 0) out.left = true; if (pl.duck) out.down = true;
+      if (pl.jump && S.hopT <= 0) { out.jump = 'hold'; S.hopT = 0.16; } else if (pl.up || (h.air && h.vy < -60 && !h.rope && st.state === 'go')) out.jump = 'hold';
+      if (h.rope && !pl.act) S.off = 0.1; if (pl.act && S.off <= 0) out.act = 'hold'; else if (pl.tap && S.actT <= 0) { out.act = 'tap'; S.actT = 0.3; }
+      if (human) { if (st.state === 'go' && st.part === 1 && h.seat && !q.seat) cpuSay(p, 'Sit down on the log with me!', 1.6); else if (st.state === 'bell' && st.t < 1.4) cpuSay(p, 'Lean with the swing!', 1.4); else if (st.blast && st.blast.t > 1.5 && st.blast.t < 3) cpuSay(p, 'RUN! Everything is going off!', 1.6); else if (st.state === 'tower' && st.t < 2) cpuSay(p, 'Up, corner by corner!', 1.6); else if (st.state === 'go' && st.part === 5 && h.on === st.c.last && Math.abs(q.x - st.c.moon.x) > 260 && Math.abs(h.x - st.c.moon.x) < 200) cpuSay(p, 'Come on, we light it together!', 1.6); else if (st.state === 'go' && !st.blast && h.x - q.x > 380 && !pl.dir) cpuSay(p, 'Over here!', 1.4); }
       return out;
     },
   });

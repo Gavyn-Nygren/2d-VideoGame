@@ -2,33 +2,7 @@
    Each level file draws its own level. */
 'use strict';
 
-/* ---------- particles ---------- */
-function puff(x, y, n, col) {
-  for (let i = 0; i < n; i++) G.particles.push({ x, y, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 60, life: 0.35, max: 0.35, col, size: 3 + Math.random() * 3, grav: 200, kind: 'dot' });
-}
-function burst(x, y, col, n) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = 80 + Math.random() * 220;
-    G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, life: 0.6, max: 0.6, col, size: 3 + Math.random() * 4, grav: 500, kind: 'dot' });
-  }
-}
-function confetti(x, y) {
-  const cols = [C.pip, C.bo, C.gold, C.grass, '#ff8fc7'];
-  const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2, s = 180 + Math.random() * 320;
-  G.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.6, max: 1.6, col: cols[(Math.random() * cols.length) | 0], size: 4 + Math.random() * 4, grav: 420, kind: 'conf', rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14 });
-}
-function updateParticles(dt) {
-  const arr = G.particles;
-  for (let i = arr.length - 1; i >= 0; i--) {
-    const q = arr[i];
-    q.life -= dt;
-    if (q.life <= 0) { arr.splice(i, 1); continue; }
-    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.kind === 'conf') { q.rot += q.vr * dt; q.vx *= 0.99; }
-  }
-  if (arr.length > 600) arr.splice(0, arr.length - 600);
-}
-
+// (particles and effects: js/fx.js)
 /* ---------- drawing ---------- */
 function rr(x, y, w, h, r) {
   ctx.beginPath();
@@ -160,6 +134,8 @@ function bgLayers() {
 }
 function drawBackground() {
   if (artPlain()) return drawBackgroundPlain();
+  const scene = Backdrop.pick();   // painted, layered scenery (js/backdrop.js)
+  if (scene) return Backdrop.draw(scene);
   const B = bgLayers(), sc = B.sc, exact = sc === canvas.width / W, sm = ctx.imageSmoothingEnabled;
   if (exact) ctx.imageSmoothingEnabled = false;
   ctx.drawImage(B.sky, 0, 0, W, H);
@@ -307,6 +283,7 @@ function drawStone(tx, ty) {
 // theme) change, and copied in one go: copying ~200 small tile pictures a frame still cost a phone-speed CPU several
 // ms. render() draws them before its tile loop and the loop skips '#'. Off (null) when the screen is rotated or zoomed.
 const STONE_CHUNK = 16, _chunks = new Map();
+KEPT.push(_sprites, _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
   const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
@@ -451,7 +428,7 @@ function paintTurf(c, h, L, R) {
    across tile edges; the pattern repeats every SL_PX x SL_PY tiles, so a tile's picture depends only on where it sits
    in that repeat and on its open sides (drawStone caches one picture per such case, drawStoneChunks paints them). */
 const STONE_LOOKS = { 7: 'brick' };
-function stoneLook() { return C.stoneLook || STONE_LOOKS[THEME_W] || ''; }
+function stoneLook() { return C.stoneLook !== undefined ? C.stoneLook : STONE_LOOKS[THEME_W] || ''; } // (theme: { stoneLook: '' } = the land of js/terrain.js)
 const SL_PX = 8, SL_PY = 4, SL_PW = SL_PX * T, _slCourses = {};
 // the courses of a look over one repeat: [{ y, h, blocks: [[x0, x1, id]] }]; each course's blocks fill
 // [off, off + SL_PW), wrapping round, so a block can sit astride the repeat's edge
@@ -1299,20 +1276,6 @@ function drawCrownShape(x, y, s) {
   ctx.fillStyle = '#7fd8ff'; circle(-7, 3, 2); ctx.fill(); circle(7, 3, 2); ctx.fill();
   ctx.restore();
 }
-function drawCrown() {
-  const c = G.crown;
-  if (!c) return;
-  if (c.holder === null) {
-    const bob = Math.sin(G.clock * 3) * 4;
-    ctx.fillStyle = 'rgba(255,215,90,0.28)'; circle(c.x, c.y + bob, 20 + Math.sin(G.clock * 5) * 2); ctx.fill();
-    drawCrownShape(c.x, c.y + bob, 1.1);
-  } else {
-    const p = G.players[c.holder];
-    if (!p.alive) return;
-    const flash = c.invuln > 0 && Math.floor(G.clock * 16) % 2 === 0;
-    if (!flash) drawCrownShape(p.x + p.w / 2, p.y + p.h - p.h * p.sy - 10, 0.85);
-  }
-}
 function drawRope() {
   const [a, b] = G.players;
   if (!a.alive || !b.alive) return;
@@ -1389,7 +1352,8 @@ function drawBungee() {
   ctx.setLineDash([]);
 }
 function drawPlayer(p) {
-  if (!p.alive) return;
+  if (!p.alive || p.hide) return;
+  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
   const cx = p.x + p.w / 2, by = p.y + p.h;
@@ -1450,9 +1414,13 @@ function drawPlayer(p) {
 
 function pill(x, y, w, h, align) {
   const px = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-  if (!artPlain()) { ctx.fillStyle = 'rgba(0,0,0,0.16)'; rr(px, y + 2, w, h, h / 2); ctx.fill(); }
-  ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill();
-  if (!artPlain()) { ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1; rr(px + 0.5, y + 0.5, w - 1, h - 1, (h - 1) / 2); ctx.stroke(); }
+  if (artPlain()) { ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill(); return px; }
+  // dark glass: a soft drop shadow, a body that is lighter at the top, a bright hairline along its upper edge
+  ctx.fillStyle = 'rgba(8,9,14,0.2)'; rr(px - 1, y + 1, w + 2, h + 2.5, h / 2 + 1); ctx.fill();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(52,56,66,0.78)'); g.addColorStop(0.5, 'rgba(28,31,37,0.8)'); g.addColorStop(1, 'rgba(17,19,24,0.84)');
+  ctx.fillStyle = g; rr(px, y, w, h, h / 2); ctx.fill();
+  const e = ctx.createLinearGradient(0, y, 0, y + h); e.addColorStop(0, 'rgba(255,255,255,0.4)'); e.addColorStop(0.35, 'rgba(255,255,255,0.1)'); e.addColorStop(1, 'rgba(255,255,255,0.05)');
+  ctx.strokeStyle = e; ctx.lineWidth = 1; rr(px + 0.5, y + 0.5, w - 1, h - 1, (h - 1) / 2); ctx.stroke();
   return px;
 }
 function text(str, x, y, size, col, align = 'left', font = 'display') {
@@ -1663,8 +1631,9 @@ function drawHUD() {
   const label = `${levelCode(i)} · ${L.def.name}`;
   const lw = ctx.measureText(label).width + 28;
   // (a level that draws its own level and room pills, World 40's hand-drawn HUD, sets def.ownPills)
-  if (!L.def.ownPills) { pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); }
-  if (L.def.rooms && !L.def.golf && !L.def.ownPills) {
+  // (it steps back a few seconds in: you know where you are)
+  if (!L.def.ownPills) { ctx.save(); ctx.globalAlpha = artPlain() ? 1 : 1 - 0.62 * clamp((G.time - 7) / 1.5, 0, 1); pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); ctx.restore(); }
+  if (L.def.rooms && !L.def.golf && !L.def.ownPills && !L.def.flowRooms) {
     const rl = `${L.def.roomWord || 'Room'} ${L.def.roomIndex + 1} of ${L.def.roomCount}: ${L.def.title}`;
     ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
     pill(14, 46, ctx.measureText(rl).width + 44, 26);
@@ -1674,34 +1643,18 @@ function drawHUD() {
   }
   if (G.build) {
     drawBuildHUD();
-  } else if (G.pong) {
-    drawPongHUD();
   } else if (G.golf) {
     drawGolfHUD();
   } else if (G.match) {
     // (a level that draws its own score, like 42-4's flags, sets def.ownMatchHUD)
     if (!L.def.ownMatchHUD) drawMatchHUD();
-  } else if (L.def.kind === 'versus' && G.vs) {
-    const vs = G.vs, bw = 150;
-    pill(W / 2, 10, 440, 34, 'center');
-    for (let k = 0; k < 2; k++) {
-      const bx = k === 0 ? W / 2 - 205 : W / 2 + 55;
-      text(NAMES[k], k === 0 ? bx : bx + bw, 27, 16, PCOL[k], k === 0 ? 'left' : 'right');
-      const barX = k === 0 ? bx + 34 : bx, barW = bw - 34;
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; rr(barX, 22, barW, 10, 5); ctx.fill();
-      const f = clamp(vs.score[k] / vs.target, 0, 1);
-      ctx.fillStyle = PCOL[k];
-      if (f > 0) { if (k === 0) rr(barX, 22, Math.max(10, barW * f), 10, 5); else rr(barX + barW - Math.max(10, barW * f), 22, Math.max(10, barW * f), 10, 5); ctx.fill(); }
-    }
-    if (vs.time <= 10) text(String(Math.ceil(vs.time)), W / 2, 27.5, 20, C.gold, 'center');
-    else text('First to ' + vs.target + 's', W / 2, 27.5, 13, C.paper, 'center', 'body');
   } else if (!L.def.ownHUD && L.def.kind !== 'versus') {
-    const s = `${fmtTime(G.time)}   Falls ${G.falls}`;
+    const s = L.def.noFalls ? fmtTime(G.time) : `${fmtTime(G.time)}   Falls ${G.falls}`;
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
     const sw = ctx.measureText(s).width + 28;
-    pill(W - 14, 12, sw, 28, 'right');
+    pill(W - HUD.right, 12, sw, 28, 'right');
     ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-    text(s, W - 28, 26.5, 14, C.paper, 'right', 'body');
+    text(s, W - HUD.right - 14, 26.5, 14, C.paper, 'right', 'body');
   }
   if (L.key && L.door) {
     const got = L.key.got;
@@ -1734,7 +1687,8 @@ function drawMatchHUD() {
   ctx.font = big ? S.mid + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif' : '700 12px "Atkinson Hyperlegible", system-ui, sans-serif';
   const mw = ctx.measureText(mid).width + 28, side = 16 + Math.max(nameW[0], nameW[1]) + S.toDot + (m.need - 1) * S.gap + S.r + 2.5;
   const w = Math.round(mw + 2 * side), x0 = pill(W / 2, 10, w, S.h, 'center'), y = 10 + S.h / 2;
-  G.matchHudBox = { x0, x1: x0 + w, y1: 10 + S.h }; // where the match pill sits this frame (modes keep their pills clear of it)
+  // where the match pill sits this frame, and the clock under it (modes keep their pills clear of it, words both)
+  G.matchHudBox = { x0, x1: x0 + w, y1: 10 + S.h, clock: m.roundTime > 0 ? { x0: W / 2 - (big ? 45 : 33), x1: W / 2 + (big ? 45 : 33), y0: 0, y1: big ? 90 : 72 } : null };
   // the dot a player just won pulses during the round-end banner
   const popFor = k => (m.end && m.end.winner === k && (m.phase === 'end' || m.phase === 'over') ? Math.max(0, Math.sin(Math.min(1, m.t / 0.5) * Math.PI)) : 0);
   text(NAMES[0], x0 + 16, y + 0.5, S.name, PCOL[0], 'left');
@@ -1754,17 +1708,19 @@ function drawMatchHUD() {
 function drawNameTags(alpha, card) {
   // half the tag's width: its words plus 8 px of air each side (12 px bold)
   const tagHw = p => { ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; return Math.max(18, Math.ceil(ctx.measureText(cpuSolo() && cpuOn(p.id) ? NAMES[p.id] + ' · CPU' : NAMES[p.id]).width / 2) + 8); };
-  const onCard = (p, y0, y1) => card && p.x - (G.camX || 0) + p.w / 2 + tagHw(p) > card[0] && p.x - (G.camX || 0) + p.w / 2 - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
+  const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
   const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
-  const moved = p => onCard(p, p.y - 27 - lift, p.y - 5 - lift) || onCard(p, p.y, p.y + p.h); // the tag, or the hero, is on the card
-  let row = 0; // moved tags share one row, under the lowest of those heroes
-  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, p.y + p.h + 18);
+  const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
+  let was = null, row = 0; // (was: the tag drawn before this one) moved tags share one row, under the lowest of those heroes
+  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
   for (const p of G.players) {
     if (!p.alive) continue;
-    const x = p.x + p.w / 2 - (G.camX || 0); let y = p.y - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
+    const x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
     const up = moved(p);
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;
+    if (was && Math.abs(x - was.x) < hw + was.hw + 2 && Math.abs(y - was.y) < 21) y = up ? was.y + 21 : was.y - 21; // (heroes at one place: one tag above the other)
+    was = { x, y, hw };
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.fillStyle = PCOL[p.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
     ctx.beginPath();
@@ -1784,6 +1740,27 @@ function bigText(str, x, y, size, col, scale = 1) {
   ctx.fillStyle = col; ctx.fillText(str, 0, 0);
   ctx.restore();
 }
+// The round card of a match that goes to a new place every round (js/versus.js, matchPlace): the round, the place, what is
+// new there, whose match point it is and the gift for the one behind. In 3-2-1 what is new stays up above the number and
+// the gift below it, so there is time to read both.
+function drawPlaceCard(m, own, subs, ease) {
+  const big = hudBig() ? 1.25 : 1, gc = own.who >= 0 ? PCOL[own.who] : C.gold, font = px => `700 ${px}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+  const width = (str, px, disp) => { ctx.font = disp ? px + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif' : font(px); return ctx.measureText(str).width; };
+  if (m.phase === 'count') {
+    const bar = (str, y, col, edge) => { const px = 16 * big, w = width(str, px) + 40 * big, h = 34 * big; pill(W / 2, y, w, h, 'center'); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1.5; rr(W / 2 - w / 2, y, w, h, h / 2); ctx.stroke(); } text(str, W / 2, y + h / 2 + 0.5, px, col, 'center', 'body'); };
+    if (own.what) bar(own.what, 122 - 8 * (big - 1), C.paper); if (own.gift) bar(own.gift, 288, gc, gc); return;
+  }
+  const lines = []; if (own.what) lines.push([own.what, 17, C.paper]); if (own.gift) lines.push([own.gift, 15, gc]); for (const [t, c] of subs) lines.push([t, 15, c]);
+  const nm = Math.min(38, 38 * (W - 160) / Math.max(1, width(own.name, 38, true))), w = Math.min(W - 40, Math.max(340, width(own.name, nm, true) + 76, ...lines.map(l => width(l[0], l[1]) + 60))), h = 98 + lines.length * 25;
+  const sc = ease(m.t / 0.25) * Math.min(big, (W - 20) / w); ctx.save(); ctx.translate(W / 2, 214); ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  // "Round 2" between two short rules, the place under it, and a gold line that draws itself out
+  const lab = 'Round ' + m.round, lw = width(lab, 18, true); text(lab, 0, -h / 2 + 25, 18, '#cfd4de', 'center'); ctx.fillStyle = 'rgba(207,212,222,0.4)'; for (const d of [-1, 1]) ctx.fillRect(d * (lw / 2 + 12) - (d < 0 ? 34 : 0), -h / 2 + 24, 34, 1.6);
+  text(own.name, 0, -h / 2 + 57, nm, C.gold, 'center'); const u = clamp((m.t - 0.12) / 0.4, 0, 1), rule = (w - 90) * u; ctx.fillStyle = 'rgba(255,197,61,0.55)'; ctx.fillRect(-rule / 2, -h / 2 + 81, rule, 1.8);
+  lines.forEach(([t, px, c], i) => text(t, 0, -h / 2 + 101 + i * 25, px, c, 'center', 'body')); ctx.restore();
+}
 // "Round N" banner, 3-2-1, GO!, and the round-end banner
 function drawMatchOverlay() {
   const m = G.match;
@@ -1791,20 +1768,25 @@ function drawMatchOverlay() {
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
     drawNameTags(1);
-    const subs = matchSubtitles();
-    if (m.phase === 'ready') {
+    const own = matchPlace(), subs = matchSubtitles(own);
+    if (own) drawPlaceCard(m, own, subs, easeBack);
+    else if (m.phase === 'ready') {
       const sc = easeBack(m.t / 0.25), h = 84 + subs.length * 22;
       ctx.save(); ctx.translate(W / 2, 205); ctx.scale(sc, sc);
       ctx.fillStyle = 'rgba(23,25,29,0.88)'; rr(-180, -h / 2, 360, h, 20); ctx.fill();
       text('Round ' + m.round, 0, -h / 2 + 40, 40, C.paper, 'center');
       subs.forEach(([t, c], k) => text(t, 0, -h / 2 + 78 + k * 22, 15, c, 'center', 'body'));
       ctx.restore();
-    } else {
-      // a small reminder of the round, and the number popping in on every beat
-      ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const lab = 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
-      pill(W / 2, 128, lw, 30, 'center');
-      text(lab, W / 2, 143.5, 14, subs[0][1], 'center', 'body');
+    }
+    if (m.phase === 'count') {
+      // a small reminder of the round (a round with a place of its own says what is new there instead), and the number
+      // popping in on every beat
+      if (!own) {
+        ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
+        const lab = 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
+        pill(W / 2, 128, lw, 30, 'center');
+        text(lab, W / 2, 143.5, 14, subs[0][1], 'center', 'body');
+      }
       const n = Math.max(1, 3 - Math.floor(m.t / MATCH.beat)), f = (m.t % MATCH.beat) / MATCH.beat;
       ctx.fillStyle = 'rgba(23,25,29,0.82)'; circle(W / 2, 222, 52); ctx.fill();
       ctx.strokeStyle = 'rgba(255,197,61,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W / 2, 222, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); ctx.stroke();
@@ -1963,36 +1945,66 @@ function drawIntroJobs(a, def) {
   if (!(G.mst && G.mst.arriveT > 0)) drawNameTags(a, card);
 }
 
+// a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
+// standing on posts with { post: true } (then y is the ground)
+function drawSigns(L) {
+  for (const sg of L.def.signs || []) {
+    if (!isFinite(sg.x) || !isFinite(sg.y)) continue; // (24-3 keeps signs of its own here)
+    if (artPlain()) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(28,26,54,0.5)'; ctx.fillText(sg.text, sg.x, sg.y); continue; }
+    const lines = String(sg.text).split('\n'), fs = sg.size || 15;
+    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
+    const w = Math.ceil(Math.max(...lines.map(s => ctx.measureText(s).width)) / 8) * 8 + 30, h = lines.length * (fs + 4) + 15, wood = C.signWood || '#a8703f';
+    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : ''), w + 12, h + (sg.post ? 34 : 12), w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0 }, w), 2);
+    ctx.save(); ctx.translate(sg.x, sg.post ? sg.y - 24 - h / 2 : sg.y);
+    if (!sg.post) {
+      // the ropes go up to whatever is over the board
+      let ty = Math.floor((sg.y - h / 2) / T); const tx = Math.floor(sg.x / T); while (ty > 0 && tile(tx, ty) !== '#') ty--;
+      const top = (ty + (tile(tx, ty) === '#' ? 1 : 0)) * T - sg.y, a = reduceMotion ? 0 : Math.sin(G.clock * 0.9 + sg.x) * 0.012;
+      ctx.translate(0, top); ctx.rotate(a); ctx.translate(0, -top);
+      for (const sd of [-1, 1]) { ctx.strokeStyle = '#5b3f2c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sd * w * 0.36, top - 2); ctx.lineTo(sd * w * 0.36, -h / 2 + 4); ctx.stroke(); ctx.strokeStyle = '#d9b98a'; ctx.lineWidth = 1.3; ctx.stroke(); }
+    }
+    blitSprite(sp, 0, 0);
+    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    lines.forEach((s, i) => { const y = (i - (lines.length - 1) / 2) * (fs + 4) - 0.5; ctx.fillStyle = 'rgba(40,20,10,0.55)'; ctx.fillText(s, 0, y + 1.6); ctx.fillStyle = '#fff3d6'; ctx.fillText(s, 0, y); });
+    ctx.restore();
+  }
+}
+
 function render(dt) {
   if (K3D.proofOn) { K3D.proofFrame(dt); return; } // the 3D look-proof page (?k3dproof)
   const L = G.level;
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
   K3D.leave(); // (does nothing unless a 3D scene was up)
+  if (G.mode === 'title') { Lumen.begin(); TitleScene.render(dt || 0); return; } // the view over the worlds behind the title and menus (js/title-scene.js)
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
   if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
-  drawBackground();
-  // the world scrolls by G.camX in a wide level (0 everywhere else); the HUD and cards below stay on the screen
-  const camX = Math.round(G.camX || 0);
-  ctx.save(); ctx.translate(-camX, 0);
+  Lumen.begin();   // the light pass (js/lumen.js): what is drawn up to finish() below gets lit; the HUD stays crisp
+  // the level's own coordinates start at Cam.apply() (js/camera.js): the moving camera, or just G.camX in a wide level, or
+  // nothing in a one-screen level. The HUD and cards below stay on the screen.
+  const camX = Math.round(G.camX || 0), V = Cam.view();
+  // a level may paint its own backdrop on the screen (hook backdrop, return true) instead of the shared sky and hills,
+  // and things that stand behind the play space in the level (hook back)
+  let ownBack = false;
+  if (G.mode !== 'title' && G.lmode && G.lmode.backdrop) { ctx.save(); ownBack = hook('backdrop') === true; ctx.restore(); }
+  if (!ownBack) drawBackground();
+  if (L.def.back || (G.lmode && G.lmode.back)) { ctx.save(); Cam.apply(); Terra.drawBack(); drawHook('back'); ctx.restore(); }
+  Lumen.mark(true);
+  ctx.save(); Cam.apply();
   if (G.golf && L.def.cave) drawGolfCaves(camX);
-  for (const sg of L.def.signs || []) {
-    ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (!artPlain()) { ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(sg.text, sg.x, sg.y); }
-    ctx.fillStyle = artPlain() ? 'rgba(28,26,54,0.5)' : 'rgba(28,26,54,0.62)'; ctx.fillText(sg.text, sg.x, sg.y);
-  }
-  const tx0 = Math.max(0, Math.floor(camX / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((camX + W) / T));
-  const chunked = drawStoneChunks(tx0, tx1);
-  for (let ty = 0; ty < ROWS; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+  drawSigns(L);
+  const tx0 = Math.max(0, Math.floor(V.x / T)), tx1 = Math.min((L.cols || COLS) - 1, Math.floor((V.x + V.w) / T));
+  const ty0 = Math.max(0, Math.floor(V.y / T)), ty1 = Math.min((L.rows || ROWS) - 1, Math.floor((V.y + V.h) / T));
+  // (def.noTiles: a level that paints its whole world itself; its map is only a stub, so no ground is drawn round it)
+  const chunked = L.def.noTiles || Terra.draw() || drawStoneChunks(tx0, tx1);
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
     else if (ch === '^') drawSpikes(x, y);
-    else if (ch === '=') drawPlank(x, y, tx, ty);
-    else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
-    else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
-    else if (L.sw[ch]) drawSwitchTile(ch, x, y);
+    else if (ch === '=') { if (!L.def.ownArt || !L.def.ownArt.includes('=')) drawPlank(x, y, tx, ty); }
+    else if (ch === 'o' || ch === 'u') { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawColorBlock(x, y, ch === 'u' ? 1 : 0, tx, ty); }
+    else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)
     else if (ch === 'P') { drawBrick(x, y, L.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
     else if (ch === 'w') drawWater(x, y, tx, ty);
     else if (ch === 's') drawSand(x, y, tx, ty);
@@ -2000,28 +2012,30 @@ function render(dt) {
   }
   if (G.golf) drawGolf();
   if (G.build) drawBuild();
-  if (G.pong) drawPong();
   for (const pl of L.plates) drawPlate(pl);
   for (const f of L.flags) drawFlag(f);
   if (L.door) drawDoor(L.door);
   if (L.key) drawKey(L.key);
-  if (L.def.tether) { const c = cordType(); if (c === 'chain') drawChain(); else if (c === 'bungee') drawBungee(); else drawRope(); }
+  if (L.def.tether) { const c = cordType(); if (G.lmode && G.lmode.cord) drawHook('cord'); else if (c === 'chain') drawChain(); else if (c === 'bungee') drawBungee(); else drawRope(); }
   drawHook('draw');
   if (G.mode !== 'title') for (const p of G.players) drawPlayer(p);
   if (G.golf && G.mode !== 'title') { drawGolfClub(); drawGolfBall(); }
-  drawCrown();
+  if (chunked && !L.def.noTiles) Terra.live();
   drawHook('drawTop');
   cpuDraw();
   drawParticles();
   ctx.restore();
+  Backdrop.drawFront();
+  Cam.marks();
   // drifting motes and the soft light finish over the scene, under the HUD (js/scenery.js)
-  drawMotes(); drawFinish();
+  drawMotes(); if (!Lumen.finish(dt)) drawFinish();
   // a level's own printPage() over the whole scene, under the HUD (World 32's printed comic page; not 'finish', which 11-3 already uses)
   if (G.mode !== 'title') drawHook('printPage');
-  if (G.mode !== 'title') { drawHUD(); drawMatchOverlay(); drawIntro(); }
+  if (G.mode !== 'title') { drawHUD(); HUD.draw(dt || 0); drawMatchOverlay(); drawIntro(); }
   ctx.restore();
 }
-function drawParticles() {
+// Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
+function drawParticlesPlain() {
   for (const q of G.particles) {
     ctx.globalAlpha = clamp(q.life / q.max, 0, 1);
     ctx.fillStyle = q.col;

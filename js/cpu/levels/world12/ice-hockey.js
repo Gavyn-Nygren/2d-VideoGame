@@ -4,8 +4,8 @@
 /* The computer skates like a person on the keyboard: 8 directions and the action button. Each step it picks a job:
    - Attack (it has a puck): carry it toward a shooting spot to one side of the far net, picking the side away from the
      other skater. Every step it checks each of the 8 directions it could face: a shot that way (the level's own aim
-     help and the skater's glide included) must cross the goal line inside the posts, miss the goalie robot (wherever
-     the robot could slide to while the shot flies) and miss the other skater's body and stick (and the snowman).
+     help and the skater's glide included) must cross the goal line inside the posts, miss the goalie (wherever
+     the robot could slide to while the shot flies) and miss the other skater's body and stick (and bumpers, chicks and holes).
      When one is good enough it turns that way and taps; with room and time it charges a slapshot instead. Pressed
      close by the other skater, it shoots at any open chance or swerves away. Waiting at its spot with no line (a Big
      Puck shrinks the gap) it settles for less, tries the other side, then a spot nearer the middle, and after about
@@ -14,7 +14,7 @@
    - Defend (the other skater has the puck): get goal-side, between the puck and its own net, then skate at the puck
      and poke check when its stick can reach. Standing in the lane also blocks (a carried puck pops loose on a body).
    - Loose puck: skate to where the puck will be (it glides), or wait outside a crease while a robot sweeps it.
-   With two pucks it chases a loose one unless the other skater is carrying one near its net.
+   With more pucks (the final) it chases a loose one unless the other skater is carrying one near its net.
    Getting about: each net (crease in front, frame box behind) is an obstacle; it takes the shortest way through a few
    corner points round it (route). If its keys are down but it hardly moves for 0.4 s, it sidesteps for a moment.
    It sees the puck and the other skater a little late (cpuLag): easy reacts slowly, sometimes hesitates, misjudges
@@ -25,7 +25,7 @@
 (() => {
   const SK = { // per skill: reaction lag (s), shot margin wanted (px), poke chance per look, slapshot chance, hesitation
     // chance per s, how far ahead it leads a loose puck, how hard it chases
-    // seeBot: the chance it shoots round the goalie robot this time (otherwise it just shoots at the net, like a beginner)
+    // seeBot: the chance it shoots round the goalie this time (otherwise it just shoots at the net, like a beginner)
     // range: the farthest it shoots from (px); back: it gets goal-side on defence (easy just chases the puck)
     easy: { lag: 0.7, margin: 2, poke: 0.15, slap: 0.1, hesitate: 0.8, lead: 0.4, chase: 0.55, seeBot: 0.15, range: 450, back: false },
     normal: { lag: 0.22, margin: 5, poke: 0.7, slap: 0.3, hesitate: 0.08, lead: 0.8, chase: 0.95, seeBot: 0.6, range: 360, back: true },
@@ -114,6 +114,14 @@
     }
     return { x: clamp(x, R.x0 + 24, R.x1 - 24), y: clamp(y, R.y0 + 24, R.y1 - 24) };
   }
+  // a shove away from holes (seen as soon as the ice cracks) and round bumpers and chicks that are close ahead
+  function around(me) {
+    const st = G.mst, P = st.P, out = { x: 0, y: 0 }, add = (x, y, r, k) => {
+      const tx = me.x + me.vx * 0.22, ty = me.y + me.vy * 0.22; let dx = tx - x, dy = ty - y; const d = Math.hypot(dx, dy) || 1, lim = r + P.r + 26; if (d > lim) return;
+      const side = me.vx * dy - me.vy * dx >= 0 ? 1 : -1, f = (lim - d) / lim * k; out.x += (dx / d - side * me.vy / 260 * 0.6) * f; out.y += (dy / d + side * me.vx / 260 * 0.6) * f;
+    };
+    for (const h of st.holes) if (h.st === 'open' || (h.st === 'crack' && h.t > 0.35)) add(h.x, h.y, h.r, 620); for (const q of st.obs) add(q.x, q.y, q.r - 8, 260); return out;
+  }
   // skate toward (tx, ty), going round the creases; arrive slowly unless `fast`
   function skateTo(out, me, tx, ty, fast, push) {
     const w = route(me.x, me.y, tx, ty), dx = w.x - me.x, dy = w.y - me.y, d = Math.hypot(dx, dy);
@@ -121,6 +129,7 @@
     const want = fast || !final ? 260 : Math.min(260, Math.sqrt(2 * 420 * Math.max(0, d - 6)));
     let vx = d > 1 ? dx / d * want : 0, vy = d > 1 ? dy / d * want : 0;
     if (push) { vx += push.x; vy += push.y; }
+    const av = around(me); vx += av.x; vy += av.y;
     const ex = vx - me.vx, ey = vy - me.vy;
     if (Math.hypot(ex, ey) > 22) keys(out, ex, ey);
     return d;
@@ -158,10 +167,10 @@
     let room = inner - Math.abs(yG - R.cy);
     if (room < 0) return room;
     const L = sp * tG;
-    // the goalie robot: wherever it could slide to (after its reaction) before the puck passes it
+    // the goalie: wherever it could slide to (after its reaction) before the puck passes it
     const bx = gl - dir * P.botX, tB = Math.max(0, (bx - sx) / vx), free = Math.max(0, tB - P.botDelay * 0.85);
     const lo = clamp(b.y - P.botV * free, R.cy - P.botRange, R.cy + P.botRange), hi = clamp(b.y + P.botV * free, R.cy - P.botRange, R.cy + P.botRange);
-    if (seeBot) {
+    if (seeBot && !st.ot && !(b.dizzy > 0.15)) {
       let bd = 1e9;
       for (let i = 0; i <= 6; i++) bd = Math.min(bd, segDist(sx, sy, ux, uy, L, bx, lo + (hi - lo) * i / 6));
       room = Math.min(room, bd - b.r - pr);
@@ -176,11 +185,9 @@
         room = Math.min(room, segDist(sx, sy, ux, uy, L, blx, bly) - (P.catchR + pr + 4));
       }
     }
-    // the snowman (where it will be when the puck crosses the middle)
-    if (P.snowman && st.snow) {
-      const tc = (R.cx - sx) / vx;
-      if (tc > 0 && tc < tG) room = Math.min(room, segDist(sx, sy, ux, uy, L, st.snow.x, st.snow.y + st.snow.vy * tc) - P.snowR - pr - 4);
-    }
+    // whatever stands in the way: a bumper, a chick, a hole (a slow puck drops into it)
+    for (const q of st.obs) room = Math.min(room, segDist(sx, sy, ux, uy, L, q.x + q.vx * 0.3, q.y + q.vy * 0.3) - q.r - pr - 3);
+    if (sp < 760) for (const h of st.holes) if (h.st !== 'shut') room = Math.min(room, segDist(sx, sy, ux, uy, L, h.x, h.y) - h.r);
     return room;
   }
   // the best of the 8 directions for a shot of speed v: { a, room }
@@ -304,7 +311,7 @@
   cpuBrain('hockey', {
     bubbleHidden: true,
     noIdleStop: true, // the level has no idle pause: a match against nobody plays out and ends (the computer wins)
-    bubblePos(p) { const st = G.mst, s = st && st.sk && st.sk[p.id]; return s ? { x: s.x, y: s.y - 62 } : null; },
+    bubblePos(p) { const st = G.mst, s = st && st.sk && st.sk[p.id]; return s ? { x: s.x, y: hkY(s.y, s.x) - 78 } : null; },
     reset(S) { S.goals = null; },
     think(S, p, o, dt, info) {
       const out = plan(S, p, o, dt, info), st = info.mst, me = st && st.sk && st.sk[p.id];
@@ -350,7 +357,7 @@
       // what it sees (a little late)
       const lag = sk.lag;
       const view = cpuLag(S, 'op', { x: op.x, y: op.y, vx: op.vx, vy: op.vy, a: op.a, puck: op.puck }, lag);
-      const pucks = cpuLag(S, 'pk', st.pucks.map(q => ({ i: q.i, x: q.x, y: q.y, vx: q.vx, vy: q.vy, carrier: q.carrier, inNet: q.inNet, drop: q.drop })), lag);
+      const pucks = cpuLag(S, 'pk', st.pucks.map(q => ({ i: q.i, x: q.x, y: q.y, vx: q.vx, vy: q.vy, carrier: q.carrier, inNet: q.inNet, drop: q.drop, sunk: q.sunk })), lag);
       if (me.puck >= 0) {
         attack(S, out, st, P, me, view, sk, info);
         if (sk.chase < 1 && Math.random() > sk.chase) out.left = out.right = out.up = out.down = false; // (easy skates slower)
@@ -361,7 +368,7 @@
       const R = Rk();
       let free = null, ft = 1e9, carried = null;
       for (const q of pucks) {
-        if (q.inNet >= 0) continue;
+        if (q.inNet >= 0 || q.sunk > 0) continue;
         const live = st.pucks[q.i];
         if (live && live.carrier === me.id) continue;
         if (q.carrier === o.id) { carried = q; continue; }

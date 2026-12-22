@@ -19,8 +19,8 @@
 const POPDRAGON_MOOD = (function () {
   const M = {};
   // the light levels (x PI, the kit's convention: amb 0.42 + sun 0.58 = 1 on a lit face in daylight levels)
-  M.LIGHT = { amb: '#45558a', ambI: 0.4, sun: '#ffd49a', sunI: 0.15, lamp: '#ffc47a', lampI: 19, lampDecay: 0.72, lampReach: 170,
-    moon: '#8ea6e6', moonI: 0.24 };
+  M.LIGHT = { amb: '#6676b0', ambI: 0.74, sun: '#ffd49a', sunI: 0.15, lamp: '#ffc47a', lampI: 12.5, lampDecay: 0.72, lampReach: 170,
+    moon: '#8ea6e6', moonI: 0.34 };
 
   // a soft beam of light: see-through, brightest where you look straight through it and fading toward its silhouette
   // (so it has no hard edge), and fading along its length from a0 (the geometry's bottom, uv.y 0) to a1 (its top)
@@ -277,8 +277,8 @@ const POPDRAGON_MOOD = (function () {
       if (t >= mood.next) { mood.flash(t); mood.next = t + (34 - 22 * along) * (0.7 + rng() * 0.6); }
       if (mood.thunder != null && t >= mood.thunder) { mood.thunder = null; if (typeof Sfx !== 'undefined' && !window.__w41shot) Sfx.play('popdragonThunder'); }
       const fl = mood.hold != null ? mood.hold : flashAt(t - mood.flashT);
-      K.amb.intensity = ambBase * (1 + fl * 2.6); K.amb.color.copy(ambCol).lerp(flashCol, fl * 0.8);
-      moon.intensity = moonBase * (1 + fl * 9);
+      K.amb.intensity = ambBase * (1 + fl * 1.5); K.amb.color.copy(ambCol).lerp(flashCol, fl * 0.8);
+      moon.intensity = moonBase * (1 + fl * 6);
       mood.fl = fl; winGlow.material.opacity = 0.28 + fl * 0.7; patch.material.opacity = 0.32 + fl * 0.6;
       // the lamp flickers a hair, like an old bulb
       lampL.intensity = L.lampI * PI * (1 + Math.sin(t * 13.1) * 0.012 + Math.sin(t * 5.3) * 0.01);

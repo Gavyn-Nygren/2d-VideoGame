@@ -1,124 +1,60 @@
-/* Pip & Bo - Computer opponent brain for 36-4 Stunt Show Showdown (mode 'stuntshow'). */
+/* Pip & Bo - Computer opponent for 36-4 Stunt Show Showdown (js/levels/world36/stunt-show-showdown.js), an act at a time:
+   the bikes (turbo into the ramp, as many flips as there is air for, then level), the dive (tuck until it is time to
+   stretch), the aeroplanes (the nearest thing worth points, and out of the ground) and the trampoline (the press as the
+   feet touch, a hoop it can reach, now and then a slam). Easy misjudges all of it a lot, Hard hardly. */
 'use strict';
 
 (() => {
-  /* 36-4 Stunt Show Showdown (MODES.stuntshow): the computer performs its own half, reading MODES.stuntshow.plan(st, id)
-     and its own stunt state. Versus brains use the Opponent setting (info.skill: Easy < 0.5 <= Normal <= 0.9 < Hard).
-     It picks its plan once per stunt (S.key) and then only makes timing errors of that size. It ignores the crowd.
-     RAMP JUMP: lets go of the rev off the band's middle by Easy 25%, Normal 10%, Hard 4% of the dial (either side);
-       tries Easy 1, Normal 2, Hard 3 flips (as many as the air time allows) and lands level Easy 70%, Normal 85%,
-       Hard 95% (else it stops 30-70 degrees out: a Bail).
-     HIGH DIVE: climbs to Easy half, Normal three-quarters, Hard full height; Easy 1 turn, Normal 2-3, Hard 4 (tucked
-       when it needs the speed); straightens for a clean entry Easy 67%, Normal 75%, Hard 92%.
-     WALL SMASH: reads the fake panel right Easy 65%, Normal 85%, Hard 97% once it is in focus; Easy slows for every
-       wall, Normal for the walls it is unsure of (30%), Hard runs flat out. Charges inside the window (Easy is late
-       now and then).
-     FIRE HOOP LEAP: hits the bounce window Easy 55%, Normal 78%, Hard 93%; steers under the lowest hoop it can reach;
-       Hard pikes at the top of its highest bounces.
-     GRAND FINALE: the same habits strung together. */
-  const M = () => MODES.stuntshow;
-  const LV = sk => (sk < 0.5 ? 0 : sk > 0.9 ? 2 : 1);
-  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const lv = sk => (sk < 0.5 ? 0 : sk > 0.9 ? 2 : 1);
+
+  function bike(S, q, L, dt, out) {
+    const { P, A, SS } = q; if (P.done || P.down > 0) return;
+    if (P.air) {
+      const a = P.air; if (!a.j) return; if (S.air !== a) { S.air = a; S.err = gauss() * [70, 34, 12][L]; S.greed = Math.random() < [0.5, 0.2, 0.06][L] ? 1 : 0; S.n = -1; }
+      const y = SS.GY - a.j.h2, d = y - P.y, T = (-P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * SS.G * Math.max(0, d)))) / SS.G, left = Math.max(0, T - 0.12); if (a.t < 0.04) return;
+      // it turns over backwards: the nose is up as it leaves and has to come down with the landing
+      const down = Math.atan(1.25 * a.j.h2 / 270) * 57.3; if (S.n < 0) S.n = Math.max(0, Math.min([1, 2, 4][L], Math.floor((left * SS.turn + 60 + [-150, -50, -20][L] + S.greed * 90) / 360))); if (S.n && P.rot + P.av / 7 > down - 360 * S.n + S.err) out.left = true; return;
+    }
+    const j = A.js.find(k => k.lip > P.x), d = j ? j.lip - P.x : A.goal - P.x; if (S.jump !== j) { S.jump = j; S.from = [470, 640, 740][L] + gauss() * [260, 120, 40][L]; S.pop = Math.random() < [0.1, 0.45, 0.9][L]; } if (P.hot > 0) return;
+    if (d < S.from && P.heat < [0.97, 0.94, 0.94][L]) out.act = 'hold'; else if (d > 900 && P.heat < 0.25 && L) out.act = 'hold'; if (j && S.pop && d < 26) out.jump = true;
+  }
+
+  function dive(S, q, L, dt, out) {
+    const { P, A, SS } = q, id = P.id;
+    if (P.s === 'board') { if (A.ph !== 'go') { S.wait = 0.15 + Math.random() * [0.9, 0.5, 0.25][L]; S.full = 1 + gauss() * [0.34, 0.14, 0.05][L]; S.err = gauss() * [64, 38, 15][L]; S.keep = [0.55, 0.36, 0.3][L] + Math.random() * 0.1; return; } if ((S.wait -= dt) > 0) return; if (P.load < Math.min(1.24, S.full)) out.act = 'hold'; return; }
+    if (P.s !== 'air') return; const d = SS.WY - P.y, T = (-P.vy + Math.sqrt(P.vy * P.vy + 2 * SS.G * Math.max(0, d))) / SS.G, fin = P.spin + (P.av - 74) / 9 + 74 * T, off = ((fin % 180) + 270) % 180 - 90 - S.err;
+    if (!S.done && T < S.keep + 0.3 && Math.abs(off) < 14 || T < 0.16) S.done = true; if (T > 0.8) S.done = false; if (!S.done) out.act = 'hold';
+    const s = A.stars.filter(k => !k.got && k.id === id && k.y > P.y - 10).sort((a, b) => a.y - b.y)[0], to = s && L && S.miss !== s ? s : { x: q.tx(id), y: SS.WY }, t2 = Math.max(0.08, (-P.vy + Math.sqrt(P.vy * P.vy + 2 * SS.G * Math.max(0, to.y - P.y + 20))) / SS.G), at = P.x + P.vx * t2 - to.x; if (s && S.seen !== s) { S.seen = s; if (Math.random() < [0.6, 0.3, 0.06][L]) S.miss = s; } if (Math.abs(at) > 14) out[at > 0 ? 'left' : 'right'] = true;
+  }
+
+  function plane(S, q, L, dt, out) {
+    const { P, O, A, SS, barn } = q; if (P.dizzy > 0) { S.rest = 5; S.t = null; if (A.barnBy === P.id) A.barnBy = undefined; return; } S.w = (S.w || 0) - dt; const vx = Math.cos(P.a), vy = Math.sin(P.a);
+    if (S.w <= 0 || S.t && S.t.gone) {
+      S.rest = Math.max(0, (S.rest || 0) - 0.3); S.w = [0.8, 0.4, 0.22][L] * (0.7 + Math.random() * 0.6); const val = (x, y, n) => { const dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy), c = (dx * vx + dy * vy) / (d || 1); return n / (d + 90 + (1 - c) * 190 + (d < 150 && c < 0.3 ? 400 : 0)); }; let best = null, v = 0; const see = (o, x, y, n) => { const k = val(x, y, n) * (1 + gauss() * [0.7, 0.3, 0.1][L]); if (S.t === o && !o.gone) { const q = k * 1.4; if (q > v) { v = q; best = o; } } else if (k > v) { v = k; best = o; } };
+      for (const b of A.bal) if (b.y < SS.GY - 60 && b.y > SS.AT + 40) see(b, b.x, b.y, b.k === 4 ? [1.4, 2.4, 3][L] : 1); if (L && !S.rest && O.cut <= 0 && O.rib.length > 8 && vx * Math.cos(O.a) + vy * Math.sin(O.a) > -0.2) see('rib', O.rib[8][0], O.rib[8][1], [0, 1, 1.5][L]); const mine = A.barnBy === undefined || A.barnBy === P.id || Math.hypot(O.x - barn.x, O.y - SS.GY) > 700; if (P.barnT <= 0 && mine && L && !(S.rest > 3.5)) { const sd = P.x < barn.x ? -1 : 1; see('barn', barn.x + sd * 330, SS.GY - 70, [0, 0.8, 1.4][L]); } if (S.t !== 'barn' || P.barnT > 0) S.t = best; if (S.t === 'barn') A.barnBy = P.id; else if (A.barnBy === P.id) A.barnBy = undefined;
+    }
+    let x, y; const t = S.t; if (!t) { x = SS.AX + SS.AW / 2; y = SS.GY - 380; } else if (t === 'rib') { const r = O.rib[Math.min(6, O.rib.length - 1)]; if (!r) { S.t = null; return; } [x, y] = r; } else if (t === 'barn') { const sd = S.side || (S.side = P.x < barn.x ? -1 : 1), dx = (P.x - barn.x) * sd; if (Math.abs(P.y - SS.GY + 64) < 34 && dx < 480 || dx < 150 && dx > -200 && P.y > SS.GY - 110) { x = barn.x - sd * 400; y = SS.GY - 64; } else if (dx < 300) { x = barn.x + sd * 520; y = SS.GY - 240; } else { x = barn.x + sd * 260; y = SS.GY - 60; } if (dx < -160) { S.t = null; S.side = 0; } } else { x = t.x; y = t.y; }
+    if (t !== 'barn') S.side = 0; let a = Math.atan2(y - P.y, x - P.x); const near = P.y > SS.GY - 110 && t !== 'barn', roof = t !== 'barn' && Math.abs(P.x + vx * 150 - barn.x) < barn.w + 70 && P.y + vy * 150 > SS.GY - 240; if (near && Math.sin(a) > -0.1 || roof) a = Math.atan2(-0.7, vx < 0 ? -1 : 1); else if (t !== 'barn' && Math.hypot(x - P.x, y - P.y) < 180 && Math.cos(a - P.a) < 0.45) return; // inside its own turning circle: fly on a little first
+    if (!L) a += Math.sin(q.st.clock * 1.7 + P.id) * 0.35;
+    const off = Math.atan2(Math.sin(a - P.a), Math.cos(a - P.a)), go = Math.round((P.a + Math.sign(off) * 0.85) / 0.7854) * 0.7854, cx = Math.cos(go), cy = Math.sin(go), turn = Math.abs(off) > [0.3, 0.12, 0.06][L]; if (turn) { if (cx > 0.38) out.right = true; if (cx < -0.38) out.left = true; if (cy > 0.38) out.down = true; if (cy < -0.38) out.up = true; } S.b = P.boost > 0.6 ? true : P.boost < 0.08 ? false : S.b; if (S.b && Math.abs(off) < 0.4 && Math.hypot(x - P.x, y - P.y) > 150 && L) out.act = 'hold';
+  }
+
+  function bounce(S, q, L, dt, out) {
+    const { P, O, A, SS } = q, T = P.vy > 0 ? (SS.BY - P.y) / P.vy : 9; if (P.vy < 0 && !S.up) { S.up = true; S.at = 0.07 + gauss() * [0.3, 0.17, 0.05][L]; S.hit = false; S.tgt = null; S.slam = Math.random() < [0.04, 0.09, 0.12][L]; } if (P.vy > 0) S.up = false;
+    if (P.vy >= 0 && !S.hit && T < S.at) { S.hit = true; out.act = 'tap'; } const down = v => { const h = SS.BY - P.y; return (v + Math.sqrt(Math.max(0, v * v + 2 * 1300 * h))) / 1300; }, land = P.x + P.vx * down(-P.vy);
+    const top = P.y - (P.vy < 0 ? P.vy * P.vy / 2600 : 0); if (!S.tgt || !S.tgt.lit) { S.tgt = A.hoops.filter(h => h.lit && (h.y > top + 6)).sort((a, b) => (b.n - a.n) * [60, 190, 150][L] + Math.abs(a.x - P.x) - Math.abs(b.x - P.x))[0] || null; }
+    // on the way down Hard still finds one it can drop through
+    if (L > 1 && P.vy > 0 && S.tgt && P.y - 24 > S.tgt.y) S.tgt = A.hoops.filter(h => h.lit && h.y > P.y + 30 && Math.abs(h.x - P.x) < (h.y - P.y) / P.vy * 330).sort((a, b) => b.n - a.n)[0] || S.tgt;
+    const h = S.tgt; let x = SS.BX + (P.id ? 90 : -90); if (h && P.y > h.y - 260 && Math.abs(h.x - P.x) < 460) x = h.x; const passed = P.vy > 0 && (!h || P.y - 24 > h.y); if (passed || T < [0.36, 0.4, 0.5 + Math.max(0, Math.abs(P.x - SS.BX) - 220) / 340][L]) x = Math.max(SS.BX - 250, Math.min(SS.BX + 250, h ? h.x : x)); if (Math.abs(land - SS.BX) > (L > 1 ? 250 : 290) && P.vy > 0 && (passed || !h || L > 1 && T < 0.75)) x = SS.BX; const e = x - P.x - P.vx * 0.16; if (Math.abs(e) > 16) out[e > 0 ? 'right' : 'left'] = true;
+    if (S.slam && P.vy > -40 && P.y < SS.BY - 300 && O.y > SS.BY - 260 && O.vy > 0 && Math.abs(O.x - P.x) < 340) out.down = true; if (P.slam) out.down = true;
+  }
+
   cpuBrain('stuntshow', {
-    reset(S) { S.key = null; },
+    reset(S) { S.act = null; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.pl || info.frozen) return out;
-      const m = M(), SS = m.SS, P = st.pl[p.id], pl = m.plan(st, p.id);
-      if (!P || P.done) return out;
-      const lv = LV(info.skill);
-      const key = st.round + ':' + st.si + ':' + st.ties;
-      if (S.key !== key) {
-        S.key = key;
-        const sign = Math.random() < 0.5 ? -1 : 1;
-        S.revOff = sign * [0.25, 0.10, 0.04][lv] * Math.random() * 1.4 * 0.5 + sign * [0.25, 0.10, 0.04][lv] * 0.15;
-        S.flips = [1, 2, 3][lv];
-        S.land = Math.random() < [0.7, 0.85, 0.95][lv];
-        S.miss = (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 40);
-        S.h = [0.5, 0.75, 1][lv];
-        S.turns = [1, pick([2, 3]), 4][lv];
-        S.clean = Math.random() < [0.67, 0.75, 0.92][lv];
-        S.entry = Math.random() * [14, 12, 9][lv];
-        S.walls = {}; S.bounce = null; S.tapT = 0;
-        S.fLand = Math.random() < [0.7, 0.85, 0.95][lv];
-        S.fClean = Math.random() < [0.67, 0.75, 0.92][lv];
-      }
-      S.tapT = Math.max(0, S.tapT - dt);
-      const ph = P.ph;
-      // ---- the rev (ramp jump and the finale)
-      if (ph === 'rev') {
-        const tgt = clamp(pl.band.c + S.revOff, 0.1, 0.98);
-        if (P.needle < tgt) out.act = true;
-        return out;
-      }
-      // ---- in the air on the bike
-      if (ph === 'air' && (st.si === 0 || st.si === 4)) {
-        const left = P.airT - P.t;
-        if (st.si === 0 && S.flipT === undefined) S.flipT = Math.min(S.flips, Math.max(0, Math.floor((P.airT - 0.12) * SS.spinRate / 360)));
-        const want = st.si === 0 ? S.flipT * 360 : 0, land = st.si === 0 ? S.land : S.fLand;
-        const goal = want + (land ? 0 : S.miss);
-        if (P.rot < goal - 3 && left > 0.02) out.right = true;
-        if (P.t + dt >= P.airT) S.flipT = undefined;
-        return out;
-      }
-      // ---- the high dive
-      if (st.si === 1) {
-        if (ph === 'climb') { if (P.h < S.h - 0.01 && P.clock > 0.3) out.up = true; else out.act = S.tapT <= 0 ? 'tap' : false; S.tapT = 0.1; return out; }
-        if (ph === 'air') {
-          // (a clean entry still stops a few degrees out: it doesn't press ▲ to straighten the last of it)
-          const left = P.airT - P.t, goal = S.turns * 360 + (S.clean ? S.entry : S.miss);
-          // can it still make the turns? tuck when it needs the speed
-          const need = (goal - P.rot) / SS.turnRate;
-          if (P.rot < goal - 4) { out.right = true; if (need > left - 0.15) out.down = true; }
-          return out;
-        }
-        return out;
-      }
-      // ---- walls (wall smash and the finale's three)
-      if (ph === 'walls' || ph === 'run') {
-        const W8 = pl.wall;
-        if (!W8) { out.right = lv === 2; return out; }
-        const w = W8.w, id = st.round + ':' + w.x;
-        if (!S.walls[id]) {
-          const right = Math.random() < [0.65, 0.85, 0.97][lv];
-          S.walls[id] = { guess: right ? w.fake : pick([0, 1, 2].filter(q => q !== w.fake)), slow: lv === 0 || (lv === 1 && Math.random() < 0.3), late: Math.random() < [0.25, 0.08, 0.02][lv] };
-        }
-        const plan = S.walls[id];
-        // speed: slow to look (until it's in focus), else run (Hard flat out)
-        if (W8.fake === null && plan.slow) out.left = true;
-        else if (lv === 2 || W8.fake !== null && !plan.slow) out.right = true;
-        if (W8.fake !== null && W8.eta < 0.6) { if (plan.guess === 0) out.up = true; else if (plan.guess === 2) out.down = true; }
-        const winT = SS.chargeWin * (P.gold ? SS.gold : 1);
-        if (W8.fake !== null && W8.eta < winT * (plan.late ? 1.25 : 0.55) && S.charged !== id) { out.act = 'tap'; S.charged = id; }
-        return out;
-      }
-      // ---- the trampoline
-      if (st.si === 3 && (ph === 'bounce' || ph === 'finish')) {
-        // steering: under the lowest hoop it can reach, else the middle (or the cross to finish)
-        let tx = 240;
-        if (ph === 'bounce') {
-          const reach = m.apexH(P.L) - 8, hs = [0, 1, 2, 3, 4].filter(k => !P.lit[k]).map(k => Object.assign({ k }, m.hoopPos(st, k))).filter(h => h.h <= reach);
-          if (hs.length && P.vy < 0) tx = hs.sort((a, b) => a.h - b.h)[0].x;
-          if (P.vy > 0 && P.y > 300) tx = clamp(P.x, 190, 290);
-        }
-        if (tx - P.x > 6) out.right = true; else if (tx - P.x < -6) out.left = true;
-        // the bounce: decide once per fall whether it hits the window
-        if (P.vy > 0 && P.y > SS.bed - 160) {
-          if (!S.bounce) S.bounce = { hit: Math.random() < [0.55, 0.78, 0.93][lv], at: (Math.random() - 0.5) * 0.08, wrong: 0.14 + Math.random() * 0.2 };
-          const tc = (SS.bed - P.y) / Math.max(50, P.vy);
-          const when = S.bounce.hit ? S.bounce.at : S.bounce.wrong;
-          if (tc <= Math.max(0, when) && !S.bounce.done) { out.act = 'tap'; S.bounce.done = true; }
-        } else if (P.vy < 0) {
-          if (S.bounce && S.bounce.hit && !S.bounce.done && S.bounce.at < 0 && P.y > SS.bed - 40) { out.act = 'tap'; S.bounce.done = true; }
-          if (P.y < SS.bed - 60) S.bounce = null;
-        }
-        // Hard pikes at the top of its big bounces
-        if (lv === 2 && P.L >= 5 && Math.abs(P.vy) < 120 && !P.pike && P.lit.filter(Boolean).length >= 4) out.down = true;
-        return out;
-      }
-      // ---- the finale's dive
-      if (ph === 'dive') { if (S.fClean) out.up = true; else if (P.t < 0.4) out.right = true; return out; }
-      return out;
+      const out = {}, st = info.mst; if (!st || !st.P || info.frozen || st.end) return out; if (S.act !== st.a) { for (const k of Object.keys(S)) delete S[k]; S.act = st.a; }
+      const q = MODES.stuntshow.plan(st, p.id); ({ bike, dive, plane, bounce })[st.act.key](S, q, lv(info.skill), dt, out); return out;
     },
   });
 })();

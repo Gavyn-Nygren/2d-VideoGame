@@ -1,153 +1,61 @@
-/* Pip & Bo - Computer partner brain for 15-1 Tethered Spacewalk (mode 'spacewalk'). */
+/* Pip & Bo - Computer partner: 15-1 Tethered Spacewalk (js/levels/world15/tethered-spacewalk.js). They leapfrog: the one further
+   back lets go and is swung on to the next handle the tether reaches. It holds the sockets until the power is through,
+   waits behind a shield for the meteors, and on the comet it spreads out for crystals and tucks in for the rocks. */
 'use strict';
 
-/* 15-1 Tethered Spacewalk. Pip and Bo are tied together in zero gravity; whoever holds a handhold (holding the action)
-   is the anchor and spins the floater round to the next handhold, then they swap. The brain follows the mode's own plan
-   (MODES.spacewalk.plan: the same next handhold or panel the gold guide ring shows) and plays whichever job it has
-   right now, so it never cares who started it:
-   - Anchor (holding on, partner floating): keeps holding the action, reels the tether to the target's distance and spins
-     the floater the short way round (the long way when a rock, the satellite core or the hull is in the way), easing
-     off as it gets there so the floater stops on the target. On a panel it holds the floater there while it bolts.
-   - Floater: holds the action as it reaches the target handhold (or a panel: it keeps holding, and keeps still, until it is
-     fixed), and uses its small suit puff to finish the last bit or brake. With a person anchor who doesn't spin, it
-     puffs the whole way, slowly, and asks "Spin me round!".
-   - Both holding: the one further back lets go (as the plan says). With a person who should let go, it waits and says
-     "Let go! I've got it!". A person who grabs the wrong thing just changes the plan.
-   - Both drifting: grabs a handhold in reach; otherwise waits for Bleep the tow robot.
-   It never fixes a panel or moves on without the person holding on at some point (the mode needs an anchored partner
-   for every bolt), so it can't clear the level alone. Skill only changes how quickly it reacts. It reads what is on the
-   screen: the handholds, panels, rocks and the tether. */
 (() => {
-  const K = () => SPACEWALK;
-  function say(st, p, text, gap = 6) {
-    const n = st.sayN && st.sayN.text === text ? st.sayN.n : 0, all = st.sayAll || 0;
-    if (G.time - (st.saidT == null ? -99 : st.saidT) < gap * (1 + Math.floor(n / 3) + Math.floor(all / 8))) return;
-    st.saidT = G.time; st.sayN = { text, n: n + 1 }; st.sayAll = all + 1; cpuSay(p, text, 1.8);
+  const TL = () => SPWALK.TL - 7, at = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  // steer from (x, y, vx, vy) to a spot: which keys
+  function steer(out, h, x, y, sp = 300, dead = 26) { const dx = x - h.x, dy = y - h.y, wx = clamp(dx * 3, -sp, sp) - h.vx, wy = clamp(dy * 3, -sp, sp) - h.vy; if (wx > dead) out.right = true; else if (wx < -dead) out.left = true; if (wy > dead) out.down = true; else if (wy < -dead) out.jump = true; return out; }
+  // a shield between here and there: round its nearer end
+  function round(h, t) { for (const [x, y] of SPWALK.plates) { const f = q => [(q.x - x) * 0.8 - (q.y - y) * 0.6, (q.x - x) * 0.6 + (q.y - y) * 0.8], [a, c] = f(h), [b, d] = f(t); if (Math.sign(a) === Math.sign(b) && Math.abs(a) > 30) continue; const k = c + (d - c) * (a / ((a - b) || 1)); if (Math.abs(k) < 116 && Math.abs(c) < 122) { const s = c + d > 0 ? 1 : -1, e = clamp(a, -46, 46) * 0.6; return { x: x + 0.6 * 140 * s + 0.8 * e, y: y + 0.8 * 140 * s - 0.6 * e }; } } return t; }
+  // past the socket the power has to go through next, or on the far arm of its satellite, where the tether never reaches
+  // the live one: come back first
+  const past = (c, g) => { if (!c) return false; if (!MODES.spacewalk.same(g, c.b)) return g.n > c.b.n && !(c.b.s && g.s === c.b.s); return !!(c.b.s && c.a.s) && at(g, c.a.s) > TL() + at(c.a, c.a.s); };
+  // the best handle for somebody whose friend holds `g`: the furthest one along the way that the tether reaches
+  function goal(M, g, me) {
+    const c = M.circ.find(q => !q.done), S = MODES.spacewalk.same, top = c ? c.b.n + (c.b.s ? 1 : 0) : 1e9; let b = null; const wait = M.hail > 1.5;
+    for (const q of M.grips) { const mate = q.host && q.host === g.host && (g.host === 'crane' || (g.s && g.s === q.s)); if (q.off || q === g || (q.n <= g.n && !mate) || q.n > top || past(c, q) || at(q, g) > TL()) continue; if (M.met && q.x > 4900 && q.x < 6400 && !q.shade && wait && M.circ[2].done && !M.circ[4].done) continue; if (!b || q.n > b.n) b = q; }
+    if (c && S(g, c.b)) { b = null; for (const w of M.grips) if (S(w, c.a) && at(w, g) < TL() + 6 && (!b || at(w, g) < at(b, g))) b = w; }
+    return b;
   }
-  const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
-  // would the floater bump into something going round the anchor at radius r from angle a0 by `span` (signed)?
-  function arcBlocked(m, ax, ay, r, a0, span) {
-    const R = K().bodyR + 6, n = Math.max(2, Math.ceil(Math.abs(span) / 0.12));
-    for (let i = 1; i <= n; i++) {
-      if (Math.abs(span * i / n) < 0.3) continue;   // (where it is now doesn't count: it may be touching something)
-      const a = a0 + span * i / n, x = ax + Math.cos(a) * r, y = ay + Math.sin(a) * r;
-      for (const k of m.rocks) if (k.solid && Math.hypot(x - k.cx, y - k.cy) < k.r + R) return true;
-      for (const s of m.sats) if (Math.hypot(x - s.x, y - s.y) < s.r + R) return true;
-      for (const h of m.hull) if (x > h.x - R && x < h.x + h.w + R && y > h.y - R && y < h.y + h.h + R) return true;
-    }
-    return false;
-  }
+  const back = (M, g, me) => { let b = null, d = 1e9; for (const q of M.grips) { if (q.off || q === g || (g && at(q, g) > TL())) continue; const k = at(q, me); if (k < d) { d = k; b = q; } } return b; };
 
-  /* ---------- the anchor: spin and reel the floater onto the target ---------- */
-  function anchor(st, p, o, m, plan, dt, info) {
-    const S = K(), me = m.pl[p.id], f = m.pl[o.id], out = { act: true };
-    const tg = plan.target;
-    if (!tg) {
-      // nowhere to go from here (a rock drifted off): let go after a while and let Bleep tow us back
-      if (plan.noPath && m.noPathT > 5 && (info.partnerCpu || m.noPathT > 9)) out.act = false;
-      return out;
-    }
-    const dx = f.x - me.x, dy = f.y - me.y, d = Math.hypot(dx, dy) || 0.001;
-    const tx = tg.x - me.x, ty = tg.y - me.y, rT = Math.hypot(tx, ty);
-    const Lm = MODES.spacewalk.Lmax(m);
-    // the tether length we want: the target's distance (pulled right in for the airlock)
-    const Lw = clamp(tg.kind === 'lock' ? S.Lmin : rT, S.Lmin, Lm);
-    if (m.L > Lw + 3) out.jump = true; else if (m.L < Lw - 3) out.down = true;
-    // the angle to go
-    const th = Math.atan2(dy, dx), thT = Math.atan2(ty, tx), e = wrap(thT - th);
-    const vt = ((f.vx - me.vx) * -dy + (f.vy - me.vy) * dx) / d, w = vt / d;   // the floater's turn rate round me (+ = the ▶ way)
-    if (d < 22) return out;
-    // the short way, unless something is in the way and the long way is clear; looked at again while it turns (a
-    // satellite or a rock moves), keeping the way it goes unless that way gets blocked and the other is clear
-    const key = tg.kind + ':' + (tg.hold ? tg.hold.id : tg.panel ? tg.panel.id : 'lk');
-    if (Math.abs(e) < 0.05) st.dir = 0;
-    else {
-      const r = Math.max(d, Lw), sh = e, lg = e > 0 ? e - Math.PI * 2 : e + Math.PI * 2;
-      const span = d2 => (Math.sign(d2) === Math.sign(sh) ? sh : lg);
-      if (st.dirKey !== key || !st.dir) st.dir = arcBlocked(m, me.x, me.y, r, th, sh) && !arcBlocked(m, me.x, me.y, r, th, lg) ? Math.sign(lg) : Math.sign(sh);
-      else if ((st.chk = (st.chk || 0) + dt) > 0.25) {
-        st.chk = 0;
-        if (arcBlocked(m, me.x, me.y, r, th, span(st.dir)) && !arcBlocked(m, me.x, me.y, r, th, span(-st.dir))) st.dir = -st.dir;
-      }
-      // a little overshoot: come back the short way (unless that's blocked)
-      if (Math.sign(e) !== st.dir && Math.abs(e) < 0.6 && !arcBlocked(m, me.x, me.y, r, th, sh)) st.dir = Math.sign(e);
-      st.dirKey = key;
-    }
-    let left = st.dir > 0 ? (e >= 0 ? e : e + Math.PI * 2) : st.dir < 0 ? (e <= 0 ? -e : Math.PI * 2 - e) : 0;
-    const r = Math.max(d, 30), k = clamp((d / m.L - 0.25) / 0.5, 0.35, 1), alpha = S.spinA * k / r, wMax = (st.fast ? 280 : 250) / r;
-    let wDes = st.dir * Math.min(wMax, Math.sqrt(2 * alpha * 0.7 * left));
-    if (left < 0.05) wDes = 0;
-    // too close in to swing out: keep it turning gently, so it flies out to the tether's length
-    if (d < Lw - 16 && Math.abs(e) < 0.4 && tg.kind !== 'lock') wDes = (st.dir || 1) * Math.max(Math.abs(wDes), 0.9);
-    const tol = 0.06 + (1 - info.skill) * 0.05;
-    if (w < wDes - tol) out.right = true; else if (w > wDes + tol) out.left = true;
-    // a person floater near the target who doesn't grab: say so (now and then)
-    if (!info.partnerCpu) {
-      const near = Math.hypot(tg.x - f.x, tg.y - f.y);
-      st.nearT = near < MODES.spacewalk.grabR(m) * 1.4 && !f.want ? (st.nearT || 0) + dt : 0;
-      if (st.nearT > 1.2) say(st, p, tg.kind === 'panel' ? 'Hold grab to fix it!' : 'Grab the handle!');
-    }
-    return out;
-  }
-
-  /* ---------- the floater: grab the target, bolt a panel, puff a little ---------- */
-  function floater(st, p, o, m, plan, dt, info) {
-    const S = K(), me = m.pl[p.id], a = m.pl[o.id], out = {};
-    const tg = plan.target, gR = MODES.spacewalk.grabR(m), fR = MODES.spacewalk.fixR(m);
-    if (!tg) return out;
-    const dist = Math.hypot(tg.x - me.x, tg.y - me.y), sp = Math.hypot(me.vx, me.vy);
-    // a moment late on easy
-    const close = cpuLag(st, 'close', dist, 0.02 + (1 - info.skill) * 0.06);
-    if (tg.kind === 'hold' && close < gR * 0.85) out.act = true;
-    // any handhold in reach that is nearer the goal than the anchor's is a fine grab too
-    if (!out.act && a.hold != null) {
-      const da = plan.dist[a.hold];
-      for (const h of m.holds) if (plan.dist[h.i] < da && !m.pl.some(q => q.hold === h.i) && Math.hypot(h.x - me.x, h.y - me.y) < gR * 0.7) out.act = true;
-    }
-    if (tg.kind === 'panel' && dist < fR * 0.95) out.act = true;
-    // the suit puff: the last bit to the target, a brake on a panel, or all the way when the anchor doesn't spin
-    if (a.spin || st.spinSeen == null) st.spinSeen = G.time;
-    const anchorSpins = info.partnerCpu || G.time - st.spinSeen < 2.5;
-    let push = null;
-    // (bolting needs keeping still: a puff only when drifting off the panel)
-    if (tg.kind === 'panel' && dist < fR) { if (!out.act || (dist > fR * 0.7 && me.vx * (me.x - tg.x) + me.vy * (me.y - tg.y) > 0)) push = { x: (tg.x - me.x) * 3 - me.vx, y: (tg.y - me.y) * 3 - me.vy }; }
-    else if (tg.kind === 'lock' || dist < 60 || !anchorSpins) {
-      const vWant = Math.min(tg.kind === 'lock' ? 90 : 110, dist * 2.2), ux = (tg.x - me.x) / (dist || 1), uy = (tg.y - me.y) / (dist || 1);
-      push = { x: ux * vWant - me.vx, y: uy * vWant - me.vy };
-      if (!anchorSpins && dist > 60 && !info.partnerCpu) say(st, p, 'Spin me round! ' + MODES.spacewalk.key(o.id, 'lr'), 8);
-    }
-    if (push && Math.hypot(push.x, push.y) > 30 && me.fuel > (dist < 60 ? 0.05 : 0.35)) {
-      const n = Math.hypot(push.x, push.y), px = push.x / n, py = push.y / n;
-      out.right = px > 0.38; out.left = px < -0.38; out.down = py > 0.38; out.jump = py < -0.38;
-    }
-    return out;
+  function comet(M, h, o, out) {
+    // look ahead: which height is free, and where the crystals are
+    const c = M.comet, up = h.id === 0 ? !(h.ry > o.ry + 30) : h.ry < o.ry - 30; let want = up ? -70 : 70, near = 1e9; const R = M.course.filter(q => !q.dead && q.x > h.x - 30 && q.x < h.x + 560);
+    for (const q of R) if (q.k === 'c' && q.x < near) near = q.x; const cr = R.filter(q => q.k === 'c' && q.x < near + 60); if (cr.length && near < c.x + 520) { const ys = cr.map(q => q.y - SPWALK.path(q.x)), lo = Math.min(...ys), hi = Math.max(...ys); want = up ? clamp(lo - 22, -205, 60) : clamp(hi + 22, -60, 205); }
+    for (const q of R) if (q.k !== 'c' && q.x - h.x < 330) { const y = q.y - SPWALK.path(q.x), m = q.r + 30; if (q.k === 'i' && Math.abs(y) < 60) { continue; } if (Math.abs(want - y) < m) { const a = y - m - 6, b = y + m + 6, ok = v => v > -212 && v < 212 && !R.some(z => z !== q && z.k !== 'c' && Math.abs(z.x - q.x) < 150 && Math.abs(v - (z.y - SPWALK.path(z.x))) < z.r + 20), A = ok(a), B = ok(b); want = A && (!B || Math.abs(want - a) < Math.abs(want - b)) ? a : B ? b : 0; } }
+    const d = want - h.ry; if (d > 12 && h.vy < d * 5) out.down = true; else if (d < -12 && h.vy > d * 5) out.jump = true; if (Math.abs(want) < 62 && h.rx > -100) out.left = true; return out;
   }
 
   cpuBrain('spacewalk', {
-    reset(st) { st.dir = 0; st.dirKey = null; },
     think(st, p, o, dt, info) {
-      const m = info.mst;
-      if (!m || !m.pl || info.intro || m.tow || m.fin) return {};
-      const plan = MODES.spacewalk.plan(m), me = m.pl[p.id], him = m.pl[o.id];
-      // both holding: the one further back lets go
-      if (me.hold != null && him.hold != null) {
-        if (plan.releaser === p.id) {
-          st.relT = (st.relT || 0) + dt;
-          if (st.relT > 0.08 + (1 - info.skill) * 0.25) return {};
-          return { act: true };
+      const M = G.mst, out = {}; if (!M.H) return out; const h = M.H[p.id], q = M.H[o.id], act = !!CPU.last[p.id].act; if (M.tow || M.phase === 'dawn') return out;
+      if (M.phase === 'comet') return comet(M, h, q, out); if (M.phase === 'shoot') { out.act = !!h.g && !h.auto; return out; }
+      const c = M.circ.find(z => !z.done), human = !info.partnerCpu;
+      if (h.g) {
+        cpuFor(st, 'sk', false, dt); out.act = !h.auto; const stay = () => out;
+        if (!q.g) { // swing the friend on
+          const t = goal(M, h.g, q) || back(M, h.g, q), op = o.input, moved = human && (op.left || op.right || op.jump || op.down); if (human && cpuFor(st, 'hint', true, dt) > 9) { cpuFor(st, 'hint', false, dt); if (t) cpuSay(p, t.sock ? 'Plug in over there!' : 'Hold on over there!', 2); }
+          if (moved) { if (op.right) out.right = true; if (op.left) out.left = true; if (op.jump) out.jump = true; if (op.down) out.down = true; } else if (t) { const w = round(q, t), sp = M.sats.some(s => at(s, q) < 90) ? 200 : 290; steer(out, q, w.x, w === t ? t.y + 10 : w.y, sp); }
+          return out;
         }
-        st.relT = 0;
-        if (!info.partnerCpu && G.time - Math.max(me.since, him.since) > 2.5) say(st, p, 'Let go! I\'ve got it!');
-        return { act: true };
+        // both hold on: the one further back goes
+        if (c && MODES.spacewalk.closed(c, h.g, q.g)) return stay();
+        if (M.crane.dir || (h.g.host === 'crane' && q.g.host === 'crane' && M.crane.u < 1)) return stay();
+        if (M.wing.on && M.wing.u < 1 && h.g.host === 'wing') return stay();
+        if (M.tug && M.tug.t < 1 && h.g.s === M.sats[2] && q.g.s === M.sats[2]) return stay();
+        const rank = g => past(c, g) ? -1 : (c && MODES.spacewalk.same(g, c.b) ? 1e6 : c && c.a.live && MODES.spacewalk.same(g, c.a) ? 1e5 : 0) + g.n, mine = rank(h.g), his = rank(q.g); if (mine > his) { if (human && cpuFor(st, 'go', true, dt) > 4) { cpuFor(st, 'go', false, dt); const t = goal(M, h.g, q); if (t) cpuSay(p, 'Let go, I’ll swing you on!', 2); } return stay(); }
+        const t = goal(M, q.g, h); if (!t || t === h.g) return stay(); if (M.hail && h.x > 4880 && h.g.shade && M.hail > (t.shade ? SPWALK.hail.warn - 0.3 : 1.2)) return stay();
+        out.act = h.auto ? !act : false; const dx = t.x - h.x; if (Math.abs(dx) > 20) out[dx > 0 ? 'right' : 'left'] = true; return out;
       }
-      st.relT = 0;
-      if (me.hold != null) return anchor(st, p, o, m, plan, dt, info);
-      if (him.hold != null) return floater(st, p, o, m, plan, dt, info);
-      // both drifting: grab a handhold in reach (the plan's best one)
-      const tg = plan.target, gR = MODES.spacewalk.grabR(m);
-      if (tg && Math.hypot(tg.x - me.x, tg.y - me.y) < gR * 0.9) return { act: true };
-      for (const h of m.holds) if (Math.hypot(h.x - me.x, h.y - me.y) < gR * 0.8 && !m.pl.some(q => q.hold === h.i)) return { act: true };
-      return {};
+      if (h.stun > 0) return out;
+      // floating
+      const t = (q.g && goal(M, q.g, h)) || back(M, q.g, h); if (!t) { if (human) cpuSay(p, 'Hold on to something!', 2); return steer(out, h, h.x + 80, 540); }
+      // a detour for star sparks the tether reaches
+      if (q.g && !(c && c.b.s) && !(M.hail > 1) && cpuFor(st, 'sk', true, dt) < 3.4 && !(M.wing.on && M.wing.u < 1)) { const k = Pickups.list.filter(z => !z.by && at(z, q.g) < SPWALK.TL + 14).sort((a, b) => at(a, h) - at(b, h))[0]; if (k) { const w = round(h, k); return steer(out, h, w.x, w.y, 300); } }
+      const d = at(h, t), sat = M.sats.find(s => at(s, h) < 70); const w = round(h, t); steer(out, h, w.x, w.y, q.g ? 300 : 260); if (sat) { out.jump = h.y < sat.y; out.down = !out.jump; } out.act = d < 44 && MODES.spacewalk.near(M, h) === t || (!q.g && !!MODES.spacewalk.near(M, h)); return out;
     },
   });
 })();

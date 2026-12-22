@@ -3,7 +3,9 @@
 
 (() => {
   /* King of the Hill is head-to-head: the computer plays against you. It sees you a moment late (longer on easy).
-     - Getting up: cpuNav walks and hops up the steps (it hops over the spring pads in the Springs round).
+     - Getting up: cpuNav walks and hops up the steps, and rides the steam vents in the Steam Vents round. In Twin Peaks
+       it goes where the sun goes; it steps off the old geyser before it blows, and out of the ring of a falling lava
+       bomb (easy often misses both).
      - On top alone: it stands a little toward your side of the summit, faces you and waits for you to come up.
      - Both on top, or you on top: it walks at you and punches. Right next to you it jabs; from a little farther it winds
        up a charged punch and lets go when you are in reach (the glove lunges forward for big ones). Against a glove
@@ -27,6 +29,7 @@
     dodge: 0.1 + 0.75 * s,         // chance it hops over a big charged punch coming its way
     gold: 0.35 + 0.65 * s,         // chance it goes for a golden glove near it
     guard: 0.2 + 0.25 * s,         // how far toward your side of the summit it stands (share of half the zone)
+    heed: by(s, 0.35, 0.8, 0.95),  // chance it gets out of the way of the geyser or a lava bomb
   });
   const K = () => MODES.koth.K;
   // what it sees of a player (it reads this a moment late)
@@ -43,6 +46,17 @@
     if (Math.sign(v) === Math.sign(d) && (v * v) / (2 * PHYS.fricG) >= Math.abs(d) - 4) return false;
     out.left = d < 0; out.right = d > 0;
     return false;
+  }
+  // the steam vents as cpuNav's pads (always the same object while the round lasts, so its map stays cached)
+  let PADS = null, padsOf = null;
+  function vents(mst) {
+    if (mst.twist !== 'springs') return null; if (padsOf === mst.springs) return PADS;
+    padsOf = mst.springs; PADS = new Map(mst.springs.map(q => [q.ty * navW() + q.tx, K().springV])); return PADS;
+  }
+  // something about to blow under it: where, how wide
+  function danger(mst, p) {
+    if (mst.arena === 'springs' && (mst.vent.t < 0.9 || mst.vent.on > 0) && Math.abs(cpuFeet(p) - mst.sumTop) < 60 && Math.abs(cpuCx(p) - mst.hx) < 60) return { x: mst.hx, r: 44, key: mst.vent };
+    return mst.bombs.find(q => q.t < 1 && Math.abs(q.x - cpuCx(p)) < 62 && Math.abs(q.y - cpuFeet(p)) < 70) || null;
   }
   // a fresh press of the glove: jab (let go at once) or a wind-up let go later
   function startPunch(st, kind, want, blind) { st.pm = { kind, t: 0, want, blind }; }
@@ -124,11 +138,13 @@
       }
       let mv;
       if (nav) {
-        const springs = mst.twist === 'springs' ? mst.springs : null;
-        mv = cpuNav(st, p, tx, navFeet, { tol: 6, key: springs ? 'spr' : '',
-          avoid: springs ? (cx, cy) => springs.some(sp => sp.tx === cx && sp.ty === cy) : null }) || {};
+        const pads = vents(mst); mv = cpuNav(st, p, tx, navFeet, { tol: 6, key: pads ? 'vent' : '', pads }) || {};
       } else { mv = {}; if (fight) { if (!close) cpuSeek(mv, p, tx, 3); } else walkTo(mv, p, tx); }
       out.left = mv.left; out.right = mv.right; out.down = mv.down;
+      const boom = danger(mst, p); if (boom) { // out of the ring, to the nearer side (on the top: the side with room)
+        const key = boom.key || boom; if (st.boom !== key) { st.boom = key; st.heed = Math.random() < sk.heed; }
+        if (st.heed && p.grounded) { let d = pcx < boom.x ? -1 : 1; const to = boom.x + d * 66; if (onTop && (to < mst.zoneX0 || to > mst.zoneX1)) d = -d; out.left = d < 0; out.right = d > 0; mv.jump = false; }
+      } else st.boom = null;
       if (st.jumpT > 0) { st.jumpT -= dt; out.jump = true; } else out.jump = mv.jump;
 
       // turn to face you when you're close and it is standing still

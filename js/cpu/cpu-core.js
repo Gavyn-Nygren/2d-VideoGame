@@ -11,7 +11,7 @@
 
    A brain is registered with cpuBrain(key, { reset, think }):
      key       the level's def.mode ('koth', 'pizza'...), or for the older levels without a mode: 'level:<name>' for each
-               World 1 level, 'build' (2-1, 2-2), 'pong' (2-3), 'crown' (2-4), 'golf' (World 3).
+               World 1 level, 'build' (2-1, 2-2), 'golf' (World 3).
      reset(st, p, info)            optional: a level loaded or a new room started (st is a fresh {} for this player)
      bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
@@ -64,7 +64,6 @@ function cpuBrainKey(def) {
   if (def.golf) return 'golf';
   if (def.build) return 'build';
   if (def.pong) return 'pong';
-  if (def.kind === 'versus') return 'crown';
   return 'level:' + def.name;
 }
 const cpuBrainFor = def => CPU.brains[cpuBrainKey(def)] || CPU.brains.follow;
@@ -327,8 +326,8 @@ function cpuDraw() {
     const big = typeof hudBig === 'function' && hudBig(); // (phones: bigger, like the HUD)
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     const tw = ctx.measureText(b.text).width, w = tw + (big ? 22 : 16), h = big ? 30 : 22;
-    const cx0 = G.camX || 0, px = at.x, x = clamp(px - w / 2, cx0 + 4, cx0 + W - w - 4), // (world coordinates: a wide level scrolls)
-      y = clamp(at.y - 22 - h, 4, H - h - 4);
+    const V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
+      y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
     rr(x, y, w, h, 10); ctx.fill(); ctx.stroke();
     const tx = clamp(px, x + 10, x + w - 10);

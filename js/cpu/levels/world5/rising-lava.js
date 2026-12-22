@@ -6,15 +6,16 @@
    1. press its own buttons that it can reach and that have not been pressed yet (they only ever help the partner);
    2. hold its own hold plate until the partner stands above the steps it builds (standing, not mid-jump; a partner who
       falls back below is waited for again);
-   3. stand on its star button (top floor) until the hatch opens, then go to the door; on other floors go to the door
-      once it can reach it;
+   3. stand on its star button (the crater) until the chains break, then on the round stone (with the partner on it too, it
+      flies up); in "Run!" just climb to the crater;
    4. nothing to do: wait next to the lowest of the steps the partner will build for it, up out of the lava's way, and
       climb them as soon as they pop in (they make the next job reachable). Stuck below with no way up: hold ▼ to hop
       back to the checkpoint.
+   On the way it picks up gems that cost it next to nothing, waits under a stone mask that is about to breathe fire, and
+   steps out from under falling rocks. On the sun stone it keeps the balance: it goes where the partner isn't.
    It reads the same things a person sees: buttons, ghost steps, the lava, the partner. When the person has pressed
    nothing for the level's own AFK time (and isn't holding a button), it stands still too, so the lava pauses.
-   Tall towers: the brain thinks in climb coordinates (MODES.lava.enter/leave) and gives cpuNav a window of rows round
-   the two players (LV_K.above rows over the higher one, LV_K.below under the lower one); jobs outside it wait. It
+   The map is very tall: the brain gives cpuNav a window of rows round the two players (LV_K.above rows over the higher one, LV_K.below under the lower one); jobs outside it wait. It
    doesn't wait politely with the lava close, never climbs on more than LV_K.leash tiles above a person who is behind,
    and drops its plan after every trip back to the checkpoint (G.mst.resetN). */
 (() => {
@@ -27,14 +28,16 @@
     politeMax: 10,     // s at most waiting by a button for a partner who isn't climbing on to come to its new steps
     lavaNear: 150,     // px: lava this close to either player: no polite waiting
     above: 14, below: 6, snap: 3,   // rows of the nav window over the higher player / under the lower one; moves in steps of `snap`
-    leash: 10,         // tiles: a person this far below: don't climb on, wait for them
+    leash: 9,          // tiles: a person this far below: don't climb on, wait for them
+    gem: 1.5,          // s: a gem this near is worth the way
+    rock: 0.8,         // s before a rock comes down: step aside
   };
   // the nav window (rows) round the two players, in steps of LV_K.snap so the map isn't rebuilt every row
   function lvWindow(S, p, o) {
     const rowOf = q => Math.floor(((q.alive ? q.y + q.h : (S.cp[q.id].r + 1) * T) - 1) / T);
     const hi = Math.min(rowOf(p), rowOf(o)), lo = Math.max(rowOf(p), rowOf(o)), n = LV_K.snap;
     const r0 = Math.max(0, Math.floor((hi - LV_K.above) / n) * n), r1 = Math.min(S.N - 1, Math.ceil((lo + LV_K.below) / n) * n);
-    return { rows: S.N, r0, r1 };
+    return { rows: S.N, r0, r1, c0: LAVA.off, c1: LAVA.off + 31 };
   }
 
   // shortest times (s) from the player's map cell to every cell of cpuNav's map
@@ -53,13 +56,13 @@
   // the map cell a player stands in (a head or a corner: the nearest cell at about that height)
   function lvFrom(g, p) {
     if (!p.grounded) return null;
-    const tx = Math.floor(cpuCx(p) / T), ty = Math.floor((cpuFeet(p) - 1) / T), n = g.at.get(ty * COLS + tx);
+    const tx = Math.floor(cpuCx(p) / T), ty = Math.floor((cpuFeet(p) - 1) / T), n = g.at.get(ty * G.level.cols + tx);
     if (n) return n;
     let best = null, bd = Infinity;
     for (const k of g.cells) { const dd = Math.abs(k.tx * T + T / 2 - cpuCx(p)) + Math.abs((k.ty + 1) * T - cpuFeet(p)) * 3; if (dd < bd) { bd = dd; best = k; } }
     return bd < 60 ? best : null;
   }
-  const lvCell = (g, c, r) => g.at.get(r * COLS + c);
+  const lvCell = (g, c, r) => g.at.get(r * G.level.cols + c);
   const lvTop = gr => Math.min(...gr.cells.map(cl => cl.r)) * T;
   // the partner has climbed past these steps: they stand (not jump) above the top step. In the air the last answer
   // stands, so a hop on the top step doesn't count as past, and a fall back below makes it count again
@@ -147,6 +150,58 @@
     return out;
   }
 
+  // a gem that costs next to no time (nothing else to do, or on the way): the cell to stand in or jump to
+  function lvGem(S, p, D, g) {
+    if (S.lavaY - cpuFeet(p) < 170) return null;
+    let best = null;
+    for (const q of Pickups.list) {
+      if (q.by || Math.abs(q.y - p.y) > 200) continue;
+      const c = Math.floor(q.x / T), r = Math.floor(q.y / T);
+      for (const [dc, dr] of [[0, 0], [-1, 0], [1, 0], [0, 1], [0, 2]]) {
+        const n = lvCell(g, c + dc, r + dr), t = n ? D[n.i] : Infinity; if (t > LV_K.gem || (dc && Math.abs((c + dc) * T + T / 2 - q.x) > 26)) continue;
+        if (!best || t + dr * 0.3 < best.t) best = { c: c + dc, r: r + dr, kind: 'gem', t: t + dr * 0.3, q, hop: dr > 0 }; break;
+      }
+    }
+    return best;
+  }
+  // a stone mask is about to breathe (or breathes) fire over the next step up: stay where you are
+  function lvFire(S, p, up) {
+    if (!up || S.lavaY - cpuFeet(p) < 80) return false;
+    const r = Math.floor((cpuFeet(p) - 1) / T);
+    for (const m of S.masks) {
+      if (m.sec !== S.sec || r - m.r < 1 || r - m.r > 3) continue;
+      for (let t = 0.15; t < 1.45; t += 0.15) if (MODES.lava.maskAt(S, m, S.clock + t)[0] === 2) { const c = Math.floor(cpuCx(p) / T) - LAVA.off, x = m.side ? 31 - c : c; if (x <= m.reach + 4) return true; }
+    }
+    return false;
+  }
+  // a rock is coming down on me: which way to step (0: none is)
+  function lvRock(S, p) {
+    for (const q of S.rocks) {
+      const dx = cpuCx(p) - q.x, eta = q.y === null ? S.cfg.rockWarn - q.t : (cpuFeet(p) - q.y) / S.cfg.rockV; if (Math.abs(dx) > 34 || eta > LV_K.rock || eta < -0.05 || (q.land && q.land < cpuFeet(p) - 40)) continue;
+      const ok = d => { const c = Math.floor((q.x + d * 44) / T), r = Math.round(cpuFeet(p) / T); const ch = tile(c, r); return solidFor(ch, p) || ch === '='; };
+      const d = dx >= 0 ? 1 : -1; return ok(d) ? d : ok(-d) ? -d : 0;
+    }
+    return 0;
+  }
+  // on the sun stone: stand opposite to the partner and the rocks, fetch the gems on your side, kick rocks off
+  function lvRide(st, p, o) {
+    const S = G.mst, R = S.ride, k = p.id, out = {}; if (!R || R.toss[k] || R.mode === 'fly') return out;
+    const u0 = (cpuCx(p) - R.X) / R.half, uo = R.toss[1 - k] ? 0 : clamp((cpuCx(o) - R.X) / R.half, -1, 1); let want = clamp(-uo, -0.8, 0.8), jump = false;
+    if (R.mode === 'up') want = k ? 0.3 : -0.3;
+    else {
+      const rk = R.rocks.find(r => r.on && !r.go); let q = 0; for (const r of R.rocks) if (r.on) q += r.u * 1.1; want = clamp(-uo - q + (R.gustW ? R.side * 0.9 * (R.gust ? 1 : 0.3) : 0), -0.85, 0.85);
+      if (Math.abs(want) < 0.12) want = (k ? 0.14 : -0.14);
+      const mine = R.gems.filter(g => g.x !== undefined && (Math.abs(g.u - uo) > 0.35 || Math.abs(g.u - u0) < Math.abs(g.u - uo) - 0.05)).sort((a, b) => Math.abs(a.u - u0) - Math.abs(b.u - u0))[0];
+      if (mine && Math.abs(R.a) < 0.3) { want = mine.u; if (Math.abs(mine.u - u0) < 0.2 && mine.h > 44 && p.grounded) jump = true; }
+      if (rk && Math.abs(rk.u - u0) <= Math.abs(rk.u - uo) + 0.02) want = rk.u;
+      for (const r of R.rocks) if (!r.on && !r.off && r.at - r.t < 0.9 && Math.abs(want - r.u) < 0.36) want = r.u - Math.sign(r.u) * 0.42;
+      if (R.a > 0.34) want = Math.min(want, -0.3); if (R.a < -0.34) want = Math.max(want, 0.3);
+    }
+    const d = (want - u0) * R.half, l = CPU.last[k]; if (Math.abs(d) > ((d < 0 ? l.left : l.right) ? 4 : 17)) { out.left = d < 0; out.right = d > 0; }   // (sets off late, stops late: no jitter)
+    if (jump && !CPU.last[k].jump) out.jump = true; else if (!p.grounded && p.vy < 0) out.jump = true;
+    return out;
+  }
+
   // what to do now: { c, r, kind } (stand in cell c,r) or { kind: 'back' } or null
   function lvPlan(st, p, o, g, D, info) {
     const S = G.mst, k = p.id;
@@ -161,7 +216,7 @@
     // 1. my buttons not pressed yet. Manners: new steps can be in the way (a low ceiling) while the partner is still on
     //    the way to them, so press when the partner stands by the lowest new step, or waits for me, or after politeMax s
     const inWin = j => j.r >= st.win.r0 && j.r <= st.win.r1;
-    const mine = S.buttons.filter(b => b.owner === k && !b.hold && !b.latched && S.groups[b.group] && inWin(b));
+    const mine = S.buttons.filter(b => b.sec === S.sec && b.owner === k && !b.hold && !b.latched && S.groups[b.group] && inWin(b));
     const lavaNear = S.lavaY - Math.max(cpuFeet(p), o.alive ? cpuFeet(o) : 0) < LV_K.lavaNear;
     const oc = Math.floor(cpuCx(o) / T), orow = Math.floor((cpuFeet(o) - 1) / T);
     const waiting = info.partnerIdle > 5;
@@ -176,7 +231,7 @@
       if (waiting && orow <= low + 1 && !under) return false;
       // (a partner who hasn't climbed yet this floor and stands about level with the steps counts as near from anywhere
       //  on that level: the opening presses, where you both press at once and then climb, must not wait)
-      const fresh = S.best[o.id] >= (S.cp[o.id].r + 1) * T - T / 2, span = fresh ? COLS : 3;
+      const fresh = S.best[o.id] >= (S.cp[o.id].r + 1) * T - T / 2, span = fresh ? S.tall[0].length : 3;
       return !(o.grounded && orow >= low && orow <= low + 2 && cells.some(cl => cl.r === low && Math.abs(cl.c - oc) <= span));
     };
     let j = cat(mine.filter(b => !rude(b)).map(b => ({ c: b.c, r: b.r, kind: 'press' })));
@@ -200,28 +255,32 @@
       return { c: b.c, r: b.r, kind: 'press' }; // (nowhere to wait on my side: just press it)
     }
     // 2. my hold plates the partner still needs
-    j = cat(S.buttons.filter(b => b.owner === k && b.hold && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
+    j = cat(S.buttons.filter(b => b.sec === S.sec && b.owner === k && b.hold && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
     if (j) return j;
     // 3. my star, then the door
-    if (S.twins.length && !S.hatchOpen) {
+    const D0 = S.secs[S.sec].seal, chained = D0 && D0.ride && !S.hatchOpen;
+    if (chained) {
       j = cat(S.twins.filter(tw => tw.owner === k && inWin(tw)).map(tw => ({ c: tw.c, r: tw.r, kind: 'star' })));
       if (j) return j;
     }
-    const d = S.door;
-    if (d && (!S.twins.length || S.hatchOpen) && inWin({ r: Math.round((d.y + d.h) / T) - 1 })) {
-      const c0 = Math.floor(d.x / T), r = Math.round((d.y + d.h) / T) - 1;
-      // Pip takes the left half, Bo the right, unless the partner already stands there
-      const mySide = c0 + k, theirSide = c0 + 1 - k;
-      const cs = oc === mySide && Math.abs(cpuFeet(o) - (r + 1) * T) < 4 ? [theirSide, mySide] : [mySide, theirSide];
-      for (const c of cs) if (reach(c, r) < Infinity) return { c, r, kind: 'door' };
-      st.want.push(...cs.map(c => ({ c, r, kind: 'door' })));
+    // (Pip takes the left half of the stone, Bo the right, unless the partner already stands there)
+    let spots = null, r = 0;
+    if (D0 && !chained) { r = D0.r - 1; const m = D0.c + D0.w / 2, a = m - 1 + k, b = m - k; spots = oc === a && Math.abs(cpuFeet(o) - (r + 1) * T) < 4 ? [b, a] : [a, b]; }
+    else if (!D0) { const cp = S.cps.find(q => q.enter && q.sec === S.sec + 1); if (cp) { r = cp.r; spots = [cp.at[k][0], cp.at[1 - k][0]]; } }
+    if (spots && inWin({ r })) {
+      for (const c of spots) if (reach(c, r) < Infinity) return { c, r, kind: 'door' };
+      st.want.push(...spots.map(c => ({ c, r, kind: 'door' })));
+    } else if (spots && S.cfg.chase) { // (running: the top is out of the window, so just the highest place there is)
+      let hi = null; for (const cell of g.cells) { const t = D[cell.i]; if (t < Infinity && cell.ty >= st.win.r0 + 2 && (!hi || cell.ty * 8 + t < hi.s)) hi = { s: cell.ty * 8 + t, c: cell.tx, r: cell.ty }; }
+      if (hi && hi.r < Math.floor((cpuFeet(p) - 1) / T)) return { c: hi.c, r: hi.r, kind: 'run' };
     }
     // 4. wait by the steps the partner will build for me, out of the lava's way
     // (not steps that only lead up to where I already am: a hold plate's steps I climbed past and that are gone now)
-    const ghosts = Object.values(S.groups).filter(gr => gr.holder === k && gr.state !== 'on' && gr.state !== 'building' && lvTop(gr) < cpuFeet(p) - T / 2);
+    const ghosts = Object.values(S.groups).filter(gr => gr.sec === S.sec && gr.holder === k && gr.state !== 'on' && gr.state !== 'building' && lvTop(gr) < cpuFeet(p) - T / 2);
     const mineGhost = (c, r) => ghosts.some(gr => gr.cells.some(cl => cl.c === c && cl.r === r));
     const theirBtn = (c, r) => S.buttons.some(b => b.owner !== k && b.c === c && b.r === r) || S.twins.some(tw => tw.owner !== k && tw.c === c && tw.r === r);
-    let best = null;
+    let best = lvGem(S, p, D, g);
+    if (best) return best;
     for (const gr of ghosts) {
       const low = gr.cells.reduce((a, cl) => (cl.r > a.r ? cl : a), gr.cells[0]);
       for (const cell of g.cells) {
@@ -242,13 +301,14 @@
   }
 
   cpuBrain('lava', {
-    reset(st) { st.past = {}; st.resetN = -1; st.win = null; st.job = null; st.planT = 0; st.key = ''; st.back = 0; st.sayT = 0; st.waitT = 0; st.D = null; st.want = []; st.hops = null; st.hopBan = {}; st.polite = {}; st.react = 0; st.yieldT = 0; st.yieldCD = 0; st.stuckT = 0; },
-    // (in climb coordinates: the tall grid, and the players down the whole tower)
+    reset(st) { st.past = {}; st.resetN = -1; st.win = null; st.job = null; st.planT = 0; st.key = ''; st.back = 0; st.sayT = 0; st.waitT = 0; st.D = null; st.want = []; st.hops = null; st.hopBan = {}; st.polite = {}; st.react = 0; st.sec = -1; st.yieldT = 0; st.yieldCD = 0; st.stuckT = 0; },
     think(st, p, o, dt, info) {
-      const S = G.mst, M = MODES.lava;
+      const S = G.mst;
       if (!S.tall) return {};
-      M.enter(S);
-      try { return lvThink(st, p, o, dt, info); } finally { M.leave(S); }
+      if (S.phase === 'ride') return lvRide(st, p, o);
+      if (S.phase === 'lift') { st.job = null; st.nav = null; st.air = null; st.planT = 0; const D = S.lift.D, d = (D.x0 + D.x1) / 2 + (p.id ? 22 : -22) - cpuCx(p); return Math.abs(d) > 6 ? { left: d < 0, right: d > 0 } : {}; }
+      if (st.sec !== S.sec) { st.sec = S.sec; st.past = {}; st.job = null; st.planT = 0; st.win = null; st.nav = null; st.hops = null; st.air = null; }
+      return lvThink(st, p, o, dt, info);
     },
   });
   function lvThink(st, p, o, dt, info) {
@@ -276,7 +336,7 @@
       if (!info.partnerCpu && info.partnerIdle > S.cfg.afkPause && !M.onOwnButton(o) && p.grounded) { st.job = null; return out; }
       // in the air on a jump of the old map while the tiles change (steps popping in or fading): keep flying at the
       // spot that jump was for (a new map numbers its cells differently, and holding the old keys overshoots)
-      const building = Object.values(S.groups).some(gr => gr.state === 'building');
+      const building = Object.values(S.groups).some(gr => gr.sec === S.sec && gr.state === 'building');
       const g = building && p.grounded ? null : navGraph(p, st.win);
       if (!p.grounded && st.air && (building || !g || g.key !== st.air.key)) {
         const m = navSteer(st.air.kind, { x: p.x, vy: p.vy }, st.air.tx, true);
@@ -289,6 +349,8 @@
         const l = CPU.last[p.id];
         return { left: l.left, right: l.right, jump: l.jump };
       }
+      // a rock on its way down here: out from under it
+      if (p.grounded && S.rocks.length) { const d = lvRock(S, p); if (d) return { left: d < 0, right: d > 0 }; }
       // a tricky hop under way (dropped if the tiles change before take-off)
       if (st.job && st.job.kind === 'hop') {
         const h = st.job.h;
@@ -325,6 +387,7 @@
       }
       const j = st.job;
       if (!j) return out;
+      if (p.grounded && lvFire(S, p, (j.r + 1) * T < cpuFeet(p) - T / 2)) return out;
       // a person far behind: don't climb on any higher, wait for them where it is (pressing and holding still happen)
       if (!info.partnerCpu && o.alive && cpuFeet(o) - cpuFeet(p) > LV_K.leash * T && p.grounded && (j.r + 1) * T < cpuFeet(p) - T / 2 && j.kind !== 'press' && j.kind !== 'hold') return out;
       if (j.kind === 'back') {
@@ -350,13 +413,14 @@
       const e = st.nav.cur;
       if (e && e.kind !== 'walk' && g.cells[e.to] && (!st.air || p.grounded)) st.air = { key: g.key, tx: g.cells[e.to].tx, kind: e.kind, jump: e.kind === 'jump' || e.kind === 'high' || e.kind === 'run' };
       const there = st.nav.status === 'arrived';
+      if (there && j.kind === 'gem') { if (j.q.by) { st.job = null; st.planT = 0; } else if (j.hop && !CPU.last[p.id].jump) return { jump: true }; else if (j.hop) return { jump: !p.grounded }; else return { left: j.q.x < cpuCx(p) - 2, right: j.q.x > cpuCx(p) + 2 }; }
       st.waitT = there ? st.waitT + dt : 0;
       // a few words for a person who seems unsure (1-player mode only)
       if (there && !info.partnerCpu && st.sayT <= 0 && st.waitT > LV_K.nudge && info.partnerIdle > 3) {
-        const line = j.kind === 'wait' ? 'Press your button!' : j.kind === 'polite' ? 'Come on up!' : j.kind === 'hold' ? 'Go! I’m holding!' : j.kind === 'star' ? 'Stand on your star!' : j.kind === 'door' ? 'Meet at the door!' : null;
+        const line = j.kind === 'wait' ? 'Press your button!' : j.kind === 'polite' ? 'Come on up!' : j.kind === 'hold' ? 'Go! I’m holding!' : j.kind === 'star' ? 'Stand on your star!' : j.kind === 'door' ? (S.cfg.chase ? 'Come on, run!' : 'Come onto the stone!') : null;
         if (line) { cpuSay(p, line, 2.5); st.sayT = LV_K.sayEvery; }
       }
       return res;
   }
-  CPU.brains.lava.model = { lvPlan, lvDist, lvFrom, lvHopFind }; // (tests)
+  CPU.brains.lava.model = { lvPlan, lvDist, lvFrom, lvHopFind, lvRide }; // (tests)
 })();

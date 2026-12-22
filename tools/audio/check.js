@@ -5,6 +5,7 @@
 //   every world and level resolves to a song and an ambience that exist;
 //   every sound effect in the game plays without an error; the music follows the menus and levels.
 // Usage: node tools/audio/check.js [--wav] [--secs=20]     --wav also saves build/audio/<song>.wav to listen to
+//        --songs=menu,boss,...   measures only these songs. The number after `vol` is the volume that puts a song on target
 // (needs Playwright; exit code 1 on a failure)
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -77,7 +78,9 @@ function wav(b64, sr) {
   if (arg('list')) console.log(maps.rows.join('\n'));
 
   // --- render every song offline and measure it
-  const names = await page.evaluate(() => Object.keys(SONGS));
+  // (the game stands still meanwhile: its own music would play into the first song measured, and drawing makes this slow)
+  await page.evaluate(() => { const raf = window.requestAnimationFrame, held = []; window.requestAnimationFrame = f => { held.push(f); return 0; }; window.__goOn = () => { window.requestAnimationFrame = raf; held.forEach(f => raf(f)); }; });
+  const only = arg('songs'), names = (await page.evaluate(() => Object.keys(SONGS))).filter(n => !only || String(only).split(',').includes(n));
   console.log('\nsong        bars  loop(s)  peak   LUFS');
   for (const name of names) {
     const r = await page.evaluate(async ([name, secs, wantWav]) => {
@@ -115,6 +118,8 @@ function wav(b64, sr) {
     if (WAV) { fs.mkdirSync(path.join(root, 'build', 'audio'), { recursive: true }); fs.writeFileSync(path.join(root, 'build', 'audio', name + '.wav'), wav(r.pcm, 48000)); }
   }
 
+  await page.evaluate(() => window.__goOn());
+
   // --- every sound effect plays, and its texture layer is looked up, without an error
   const sfx = await page.evaluate(() => {
     Sfx.init();
@@ -135,7 +140,7 @@ function wav(b64, sr) {
   ok(s.state === 'running' && s.song === 'menu', 'the menu song plays on the menus (' + JSON.stringify(s) + ')');
   await page.evaluate(() => { const P = window.__pipbo; P.startLevel(P.LEVELS.findIndex(l => l.world === 17)); });
   await page.waitForTimeout(500); s = await st();
-  ok(s.song === 'pirate' && s.amb === 'ocean', 'a World 18 level plays the pirate song over the sea (' + JSON.stringify(s) + ')');
+  ok(s.song === 'runaway' && s.amb === 'ocean', 'a World 18 level plays its own song over the sea (' + JSON.stringify(s) + ')');
   await page.evaluate(() => { const P = window.__pipbo; P.G.mode = 'play'; P.pause(); });
   await page.waitForTimeout(300); s = await st();
   ok(s.mode === 'paused' && s.duck < 1, 'pausing turns the music down');
@@ -145,7 +150,7 @@ function wav(b64, sr) {
   ok(s.song === null, 'Music: Off stops the music');
   ok(await page.evaluate(() => localStorage.getItem('pipbo:volMusic')) === '0', 'the music volume is saved');
   await page.click('[data-act="syscfg"][data-k="music"][data-v="3"]'); await page.waitForTimeout(300); s = await st();
-  ok(s.song === 'pirate', 'Music: High brings it back');
+  ok(s.song === 'runaway', 'Music: High brings it back');
   await page.keyboard.press('KeyM'); await page.waitForTimeout(200); s = await st();
   ok(s.song === null && s.amb === null, 'M mutes music and ambience');
   await page.keyboard.press('KeyM'); await page.waitForTimeout(200);

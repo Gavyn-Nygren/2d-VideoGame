@@ -9,7 +9,8 @@ function makePlayer(id) {
     coyote: 0, jumpBuf: 0, jumping: false, pendingJump: false, prevJump: true,
     dropT: 0, face: id === 0 ? 1 : -1, alive: true, respawnT: 0,
     sx: 1, sy: 1, stun: 0, stompSafe: 0, ropeCD: 0, lastVy: 0, blinkT: 2 + id * 1.3, blink: 0,
-    carryVx: 0, offT: 0, kickReady: true, kickQueued: false,
+    runK: 1, jumpK: 1, // (a level can make this hero slower or springier: a heavy crown, 2-4)
+    carryVx: 0, offT: 0, kickReady: true, kickQueued: false, hide: false, // (hide: a level draws this hero itself)
     pendingAct: false, prevAct: true, actAge: 0, knockT: 0, // action button (def.act levels) and knock() slides
     input: { left: false, right: false, jump: false, down: false, up: false, act: false },
   };
@@ -23,7 +24,7 @@ function tile(tx, ty) {
   return G.level.grid[ty][tx];
 }
 function solidFor(ch, p) {
-  if (ch === '#' || ch === 'P') return true;
+  if (ch === '#' || ch === 'P' || ch === '%') return true;   // ('%': solid, and the level paints it itself)
   if (ch === 'o') return p.id === 0;
   if (ch === 'u') return p.id === 1;
   // a switch tile first: World 1's 'X' bridges use the same letter as the golf bumper
@@ -77,6 +78,7 @@ function moveY(p, dy, ignorePartner) {
       const ch = tile(tx, ty);
       if (solidFor(ch, p) || (ch === '=' && prevBottom <= top + 0.5 && p.dropT <= 0)) { p.y = top - p.h; p.vy = 0; break; }
     }
+    if (Movers.list.length) { const m = Movers.land(p, prevBottom, p.y + p.h); if (m) { p.y = m.y - p.h; p.vy = 0; } }
     if (!ignorePartner && solidPartners()) {
       const o = other(p);
       if (o.alive && overlap(p, o) && prevBottom <= o.y + 1) {
@@ -107,7 +109,7 @@ function moveY(p, dy, ignorePartner) {
 }
 
 function probe(p) {
-  const r = { tile: false, partner: false, oneway: false };
+  const r = { tile: false, partner: false, oneway: false, mover: null };
   const by = p.y + p.h;
   const ty = Math.floor((by + 1) / T), top = ty * T;
   // same column inset as moveY, so anything you can land on also counts as ground
@@ -118,6 +120,7 @@ function probe(p) {
     // (not while rising: jumping up through a plank is not standing on it, and used to allow a second jump there)
     else if (ch === '=' && p.dropT <= 0 && by <= top + 0.5 && p.vy >= 0) { r.tile = true; r.oneway = true; }
   }
+  if (Movers.list.length) { r.mover = Movers.at(p); if (r.mover) r.tile = true; }
   const o = other(p);
   // (someone coming down hard onto a head isn't standing on it yet: that's a stomp or a landing)
   if (o.alive && solidPartners() && Math.abs(by - o.y) <= 1.5 && p.x < o.x + o.w - 0.001 && p.x + p.w > o.x + 0.001
@@ -421,7 +424,7 @@ function jump(p, v) {
   p.vy = -v; p.jumpBuf = 0; p.coyote = 0; p.jumping = true; p.grounded = false; p.offT = 0.05;
   p.sx = 0.78; p.sy = 1.28;
   Sfx.play('jump', p.id);
-  puff(p.x + p.w / 2, p.y + p.h, 4, 'rgba(255,255,255,0.8)');
+  FX.dust(p.x + p.w / 2, p.y + p.h, 0, 3);
 }
 
 function control(p, dt) {
@@ -439,9 +442,8 @@ function control(p, dt) {
   p.dropT -= dt;
   p.offT -= dt;
   const canAct = p.stun <= 0;
-  const holder = G.crown && G.crown.holder === p.id;
   const mv = canAct ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0;
-  const max = PHYS.maxRun * (holder ? CROWN_HOLD.run : 1);
+  const max = PHYS.maxRun * p.runK;
   // a jump off a moving partner keeps its ride speed until you land or steer (like a moving platform)
   if (p.grounded || mv) p.carryVx = 0;
   if (mv) { p.vx = approach(p.vx, mv * max, (p.grounded ? PHYS.accG : PHYS.accA) * dt); p.face = mv; }
@@ -456,7 +458,7 @@ function control(p, dt) {
         p.vx = clamp(p.vx + o.vx, -PHYS.maxRun, PHYS.maxRun);
         p.carryVx = clamp(o.vx, -PHYS.maxRun, PHYS.maxRun);
       }
-      jump(p, PHYS.jumpV * (holder ? CROWN_HOLD.jump : 1));
+      jump(p, PHYS.jumpV * p.jumpK);
     }
     else if (canRopeJump(p)) { jump(p, PHYS.ropeJumpV); p.ropeCD = 0.35; }
   }
@@ -476,11 +478,12 @@ function postStep(p) {
   if (!p.alive) return;
   const was = p.grounded;
   const pr = probe(p);
-  p.tileGround = pr.tile; p.onPartner = pr.partner; p.onOneWay = pr.oneway;
+  p.tileGround = pr.tile; p.onPartner = pr.partner; p.onOneWay = pr.oneway || !!(pr.mover && pr.mover.thin); p.onMover = pr.mover;
   p.grounded = pr.tile || pr.partner;
   if (p.grounded && !was && p.lastVy > 260) {
     p.sx = 1.25; p.sy = 0.78;
-    puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)');
+    FX.dust(p.x + p.w / 2, p.y + p.h, 0, p.lastVy > 620 ? 10 : 5);
+    if (p.lastVy > 760) Cam.kick(0, 4);
     Sfx.play('land');
   }
   p.lastVy = p.grounded ? 0 : p.vy;
@@ -490,7 +493,14 @@ function postStep(p) {
   for (let ty = ty1; ty <= ty2; ty++) for (let tx = tx1; tx <= tx2; tx++) {
     if (tile(tx, ty) === '^' && rectHit(p, tx * T + 4, ty * T + 17, T - 8, 13)) { kill(p); return; }
   }
-  if (p.y > H + 60) kill(p);
+  if (p.y > (G.level.rows || ROWS) * T + 60) kill(p);
+  // the last firm ground they stood on (def.respawn: 'safe' brings them back there; a level can also read G.safe)
+  else if (p.tileGround && G.safe) {
+    const c1 = Math.floor((p.x + 0.01) / T), c2 = Math.floor((p.x + p.w - 0.01) / T), r = Math.floor((p.y + p.h + 1) / T);
+    let firm = true;
+    for (let c = c1; c <= c2; c++) if (!'#=%'.includes(tile(c, r))) firm = false;
+    if (firm && tile(c1 - 1, r - 1) !== '^' && tile(c2 + 1, r - 1) !== '^') G.safe[p.id] = { x: p.x, y: p.y };
+  }
 }
 
 function kill(p) {
@@ -502,7 +512,7 @@ function kill(p) {
   for (const q of victims) {
     if (!q.alive) continue;
     rumble(q.id, 0.8, 0.5, 220);
-    burst(q.x + q.w / 2, Math.min(q.y + q.h / 2, H - 10), PCOL[q.id], 18);
+    burst(q.x + q.w / 2, Math.min(q.y + q.h / 2, (G.level.rows || ROWS) * T - 10), PCOL[q.id], 18);
     q.alive = false; q.respawnT = 0.8;
     if (G.lmode && isLive()) hook('onKill', q);
   }
@@ -510,6 +520,7 @@ function kill(p) {
 
 function respawn(p) {
   if (isTower() && p.id === G.build.climber) G.spawnPts[p.id] = towerSpot(p);
+  if (G.level.def.respawn === 'safe' && G.safe && G.safe[p.id]) G.spawnPts[p.id] = Object.assign({}, G.safe[p.id]);
   const s = G.spawnPts[p.id];
   Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, alive: true, grounded: false, jumping: false, jumpBuf: 0, pendingJump: false, coyote: 0, stun: 0, stompSafe: 0, dropT: 0, sx: 0.6, sy: 1.4, lastVy: 0, carryVx: 0, offT: 0 });
   p.pendingAct = false; p.knockT = 0;
@@ -538,14 +549,7 @@ function stomp(p, o) {
   p.vy = -520; p.jumping = true;
   p.vx = clamp(p.vx + dir * 90, -PHYS.maxRun, PHYS.maxRun);
   Sfx.play('stomp');
-  puff(o.x + o.w / 2, o.y, 6, 'rgba(255,255,255,0.9)');
-  if (!reduceMotion) G.shake = 0.12;
-  const c = G.crown;
-  if (c && c.holder === o.id && c.invuln <= 0) {
-    c.holder = p.id; c.invuln = 1.0;
-    Sfx.play('crown');
-    burst(p.x + p.w / 2, p.y, C.gold, 14);
-  }
+  FX.hit(o.x + o.w / 2, o.y, { k: 0.8, col: '#fff2c0' });
   if (G.lmode && isLive()) hook('onStomp', p, o);
 }
 

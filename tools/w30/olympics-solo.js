@@ -2,7 +2,7 @@
 // 30-1 era 'olympics' in 1-player mode: scripted "people" play one of Pip / Bo and the computer plays the other.
 // Tries to break the computer's brain and the era's rules with people who are good, sloppy, or plain odd.
 //   node tools/w30/olympics-solo.js [--seeds=1,2] [--max=600] [--only=good,sloppy,...] [--v]
-// People (each plays both jobs, because the jobs swap every lap):
+// People (as Pip they grab, as Bo they drive, all three laps):
 //   good      steers under the branches and round the junk (0.25 s late), reins in for the posts, times the hook well
 //   sloppy    steers late (0.6 s) and only for branches, never reins in, lets go of the hook up to 0.25 s off
 //   masher    only holds "gallop" as a driver; as a grabber just taps the button twice a second (never holds)

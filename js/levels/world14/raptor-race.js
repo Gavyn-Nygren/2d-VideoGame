@@ -1,1751 +1,519 @@
-/* Pip & Bo - Level 14-4 Raptor Race (versus, World 14 Dino Valley). */
+/* Pip & Bo - 14-4 Raptor Race (rebuilt Dec 2026; versus, best of 5): five wild races on raptors that run by themselves.
+   ▶ runs flat out, ◀ holds back. Jump over things; hold it in the air and the feathers glide. ▼ ducks, slides downhill (faster
+   than running) and dives out of the air: a dive that lands on a downhill gives a "Swoop!" of speed.
+     Golden eggs hold a dash each (three at most). The action spends one: smash through anything, bowl the other raptor over.
+     Landing on the other raptor is a leapfrog. Berries give a little speed each. High roads are faster and harder to stay on.
+     Falling into a gap costs about 1.4 s: Terry the pterodactyl carries you out.
+   Rounds: 1 Sunrise Valley (over a brontosaur's back), 2 Falling Forest (giant trees come down and become the road), 3 Canyon
+   Stampede (ride the triceratops herd, a bridge that breaks, the great leap), 4 Mammoth Pass (ice, snowballs, trunks that throw
+   you up), 5 Night of the Rex (she is right behind you, fire from above). A sudden death is the last stretch of the fifth.
+   RAPT holds the rules and the builder, RAPT_COURSES the five courses (heights in px above the ground line at RAPT.B),
+   RAPTart the paintings, MODES.raptor the race. Creatures and backdrops: dino-kit.js, dino-valley.js, dino-race.js (DINO).
+   Brain: js/cpu/levels/world14/raptor-race.js. */
 'use strict';
 
-/* ===== 14-4 Raptor Race (mode 'raptor', versus, best of 5): ride friendly feathered raptors through a jungle =====
-   Side-on, one shared course and one shared camera. def.ownStep: this mode runs the whole live tick, the camera and the
-   picture; the platformer bodies are hidden (Pip rides Zippy, a sunny yellow raptor with orange feathers; Bo rides
-   Noodle, a lilac raptor with blue feathers). Raptors run forward by themselves, so a kid can just hop and duck:
-     ▶ runs fast, ◀ slows down (to wait for a herd or a geyser). Jump (W, ↑, pad A, touch ▲) hops logs, rocks, little compies,
-     puddles and the gaps between treetop branches; hold it for a full hop. ▼ (S, ↓, stick down) ducks under low branches,
-     vines and roots. A raptor drifts a little slower through its own hops and needs a short push-off step after landing,
-     so hopping all the time (mashing jump) is slower than hopping just the logs.
-     Forks: three paths for a while. Jump (or stick up) by the sign to leap up to the Treetops (fast springy branches with
-     gaps: miss one and you drop down onto the bridge with a "Whoops!"), hold ▼ to slide down to the Muddy Creek (mud
-     slows you, but it has the most speed eggs), or keep running along the Jungle Trail bridge (logs and compies).
-     Speed eggs: run into one to pick it up (one at a time), then press dash (the action) for a raptor dash: much faster
-     for about a second, smashing through logs, skimming the mud, ducking branches and flying over gaps.
-     A stumble (a log, a rock, a branch, a compy, a trike) is a cartoon "Oof!" that slows you down; nobody gets hurt.
-     Raptors bump each other a little in the same lane, and jumping over the other raptor is a "Leapfrog!".
-   First nose through the brachiosaurus arch wins the round. Crossings 0.005 s apart or closer are a dead heat (replayed);
-   a second tie in a row goes to more hops this match (then fewer stumbles, then more eggs), else a short
-   Sudden Sprint. A safety bell at 75 s gives the
-   round to whoever is farther along. After 4 ties in a row the match is called (framework).
-   Round 1 is the plain Jungle Dash; rounds 2-5 are a fresh shuffle of Trike Stampede, Bouncy Ferns, Geyser Gully and
-   Firefly Night. Every course is built at the start of its round from MODES.raptor.rand.
-   Catch-up help, always gold and announced: Gold Zoomies (a raptor far behind runs a bit faster, with a gold dust trail
-   and a HUD chip) and, for a player 2+ rounds behind, a Gold Egg ready at the start of every round (a bigger dash).
-   Every top-level name is prefixed raptor / RAPTOR, every sound is Sfx.extra.raptor*. Looks use their own raptorVR. */
-const RAPTOR = {
-  len: 10400, sprintLen: 3600, startX: 150, startY: [0, 0], final: 720,
-  // the three paths: feet height of the Treetops branch walk, the Jungle Trail (a rope bridge in forks), the Muddy Creek
-  laneY: [196, 352, 470], walkT: 18, bridgeT: 12,
-  bodyH: 64, duckH: 40,
-  // forward speed (px/s): cruise with no key, ▶ fast, ◀ slow; a stumble drops to stumbleV
-  cruise: 300, fast: 380, slow: 185, accX: 320, decX: 560, stumbleV: 120,
-  // jumping (a full hop is about 89 px high and 0.55 s long; letting go early cuts it)
-  jumpV: 640, g: 2300, cut: 0.5, coyote: 0.08, jumpBuf: 0.14,
-  // a hop of your own drifts a little slower than running (air), and after landing the raptor needs a short push-off
-  // step before the next hop, so hopping all the time (mashing jump) is slower than hopping just the logs
-  airMul: 0.9, pushOff: 0.1,
-  // speed changes
-  highMul: 1.08, duckMul: 0.9, mudMul: 0.55, splashMul: 0.8, splashT: 0.45,
-  stumbleT: 0.55, bonkT: 0.5, peepT: 0.3, peepMul: 0.6, booT: 0.4,
-  // speed eggs and the dash
-  eggR: 13, dashAdd: 250, dashT: 1.1, dashRamp: 0.18, goldDashAdd: 330, goldDashT: 1.5,
-  // forks: the zone before the sign where jump / ▼ picks a path, and the lane changes
-  forkZone: 190, transUp: 0.42, transDown: 0.34, fallMul: 0.65,
-  // the two raptors
-  bumpDX: 40, bumpCD: 0.45,
-  // catch-up (gold): Zoomies for a raptor far behind, a Gold Egg for a player 2+ rounds behind
-  tailGap: 300, tailK: 0.2, tailMax: 50, tailShow: 10, goldMin: 2,
-  // camera
-  camAvg: 380, camLead: 560, camLeadMax: 170, edgeL: 60,
-  // finish: a photo-finish wait after the first crossing; crossings this close are a dead heat; the safety bell
-  finWait: 0.03, photo: 0.005, capT: 75,
-  // twists
-  fernV: 1000, geyserV: 860, geyserMul: 0.5, geyserTop: 230,
-  trikeCross: 2.4, trikeOn: [0.24, 0.43], trikeY0: 268, trikeY1: 520,
+const RAPT = {
+  B: 900, x0: 250, cruise: 335, fast: 392, slow: 225, acc: 430, dec: 560,          // the ground line, the start, speeds (px a second)
+  jump: 640, g: 1850, cut: 0.46, coyote: 0.1, buffer: 0.14, glide: 135, glideT: 0.55, dive: 2300,
+  tall: 80, low: 48, bar: 66,                                                       // how high they stand and duck; how low a branch hangs
+  dash: 330, dashT: 0.62, dashMax: 3, burstMax: 300, stun: 0.55, inv: 1.2, save: 1.35, tow: 1120, photo: 0.02,
+  trike: 1.5, spring: 900,
 };
-const RAPTOR_TWISTS = {
-  plain: { name: 'Jungle Dash', hint: 'Hop the logs, duck the branches, pick a path at every fork!' },
-  stampede: { name: 'Trike Stampede', hint: 'Friendly triceratops cross the trail! Wait for a gap, or dash through.' },
-  ferns: { name: 'Bouncy Ferns', hint: 'Springy ferns BOING you over logs. A fern under a branch? Duck!' },
-  geyser: { name: 'Geyser Gully', hint: 'Geysers bubble, then WHOOSH! Slow down or hurry to slip past.' },
-  night: { name: 'Firefly Night', hint: 'It’s dark! Fireflies glow by the eggs, and logs have glowing mushrooms.' },
-  sprint: { name: 'Sudden Sprint', hint: 'Two ties! One short sprint decides it.' },
-};
-const RAPTOR_MIX = ['stampede', 'ferns', 'geyser', 'night'];
-const RAPTOR_LANES = ['Treetops', 'Jungle Trail', 'Muddy Creek'];
-// the two raptors: Pip rides Zippy, Bo rides Noodle
-const RAPTOR_DINO = [
-  { name: 'Zippy', body: '#ffcf4a', dark: '#d98f1f', stripe: '#ff8a3d', belly: '#fff2bf', feather: '#ff6b4a', featherDk: '#c8442c' },
-  { name: 'Noodle', body: '#b9a0ff', dark: '#7a5fd0', stripe: '#8a6ee8', belly: '#f1e9ff', feather: '#5b95ff', featherDk: '#2f5fc4' },
-];
-// looks-only randomness (sparkles, dust): never MODES.raptor.rand, so the rules' random sequence doesn't depend on the looks
-let raptorVS = 20261104;
-const raptorVR = () => { raptorVS = (Math.imul(raptorVS, 1664525) + 1013904223) >>> 0; return raptorVS / 4294967296; };
-const raptorHash = (a, b) => (((Math.imul(a + 11, 73856093) ^ Math.imul(b + 5, 19349663)) >>> 0) % 1000) / 1000;
-// 1-player mode: the computer rides this raptor (no key reminders for it)
-const raptorCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 
-/* ---------- the course ---------- */
-const raptorForkAt = (c, x) => { for (const f of c.forks) if (x >= f.x0 && x <= f.x1) return f; return null; };
-// a treetop gap under x (lane 0 only)
-function raptorGapAt(c, x) { for (const g of c.gaps) if (x > g.x && x < g.x + g.w) return g; return null; }
-// the ground (feet y) of a lane at x, or null over a treetop gap
-function raptorGroundAt(c, lane, x) { return lane === 0 && raptorGapAt(c, x) ? null : RAPTOR.laneY[lane]; }
-// the lowest the top of a raptor's head may go on a lane at x (the branch walk over the bridge, the bridge over the creek)
-function raptorCeilAt(c, lane, x) {
-  if (lane === 1 && raptorForkAt(c, x)) return RAPTOR.laneY[0] + RAPTOR.walkT;
-  if (lane === 2) return RAPTOR.laneY[1] + RAPTOR.bridgeT;
-  return -1e9;
-}
-function raptorMudAt(c, lane, x) { for (const m of c.muds) if (m.lane === lane && x > m.x0 && x < m.x1) return m; return null; }
-// a geyser's state at time t: 'quiet', 'bubble' (warning) or 'blow' (erupting), and how far through it is
-function raptorGeyserState(g, t) {
-  const per = g.quiet + 0.7 + 1.0, u = (((t + g.ph) % per) + per) % per;
-  if (u < g.quiet) return { s: 'quiet', k: u / g.quiet, left: g.quiet - u };
-  if (u < g.quiet + 0.7) return { s: 'bubble', k: (u - g.quiet) / 0.7, left: g.quiet + 0.7 - u };
-  return { s: 'blow', k: (u - g.quiet - 0.7) / 1.0, left: per - u };
-}
-// the trikes of a herd at time t: each one's depth d (0 far, 1 near) while it crosses, or null
-function raptorTrikes(h, t) {
-  const P = RAPTOR, u = (((t + h.ph) % h.period) + h.period) % h.period, out = [];
-  for (let k = 0; k < h.offs.length; k++) {
-    const l = u - h.offs[k];
-    out.push(l >= 0 && l <= P.trikeCross ? l / P.trikeCross : null);
-  }
-  return out;
-}
-const raptorTrikeOn = d => d != null && d >= RAPTOR.trikeOn[0] && d <= RAPTOR.trikeOn[1];
-// is the herd on the trail at time t?
-const raptorHerdBlocks = (h, t) => raptorTrikes(h, t).some(raptorTrikeOn);
-// the next time (from t) the herd's crossing is clear for at least `need` seconds; returns the wait in seconds
-function raptorHerdWait(h, t, need) {
-  for (let w = 0; w < h.period + 2; w += 0.05) {
-    let ok = true;
-    for (let s = 0; s <= need; s += 0.05) if (raptorHerdBlocks(h, t + w + s)) { ok = false; break; }
-    if (ok) return w;
-  }
-  return 0;
-}
-
-// build one round's course with the rules' random numbers
-function raptorBuild(twist, R) {
-  const P = RAPTOR, sprint = twist === 'sprint', len = sprint ? P.sprintLen : P.len;
-  const c = { twist, len, forks: [], gaps: [], obs: [], muds: [], eggs: [], herds: [], trees: [], flies: [], signs: [] };
-  const rr = (a, b) => a + R() * (b - a);
-  const add = (o) => { o.hit = [false, false]; o.passed = [false, false]; o.fx = 0; c.obs.push(o); return o; };
-  const egg = (lane, x, h) => { c.eggs.push({ lane, x: Math.round(x), h, got: [false, false], ph: R() * 6.28, t: 0 }); };
-  // the layout: open trail, then a fork, three times (once in a sprint), then a last open stretch to the arch
-  const n = sprint ? 1 : 3, start = P.startX + 520, span = (len - P.final - start) / n, secs = [];
-  let x = start;
-  for (let k = 0; k < n; k++) {
-    const ow = sprint ? span * 0.38 : rr(1100, 1400);
-    // (right after a fork the raptor is still climbing back onto the trail: keep that bit clear)
-    secs.push({ k: 'open', x0: x + (k ? 230 : 0), x1: x + ow });
-    const f = { x0: Math.round(x + ow), x1: Math.round(x + span), i: k };
-    c.forks.push(f); secs.push({ k: 'fork', x0: f.x0, x1: f.x1, f });
-    x += span;
-  }
-  secs.push({ k: 'open', x0: x + 230, x1: len - 260, last: true });
-  // ----- open trail (the Jungle Trail only) -----
-  for (const s of secs) {
-    if (s.k !== 'open') continue;
-    const end = s.last ? s.x1 : s.x1 - P.forkZone - 120;
-    const keep = []; // zones kept clear for the twist's own things
-    if (twist === 'stampede' && !s.last && end - s.x0 > 500) {
-      const mid = Math.round(s.x0 + (end - s.x0) * rr(0.45, 0.6)), w = 140;
-      const offs = R() < 0.5 ? [0, 0.7, 1.9] : [0, 1.25, 1.95];
-      c.herds.push({ x0: mid - w / 2, x1: mid + w / 2, period: rr(4.6, 5.4), ph: R() * 5, offs });
-      keep.push([mid - 300, mid + 230]);
-    }
-    if (twist === 'geyser') {
-      // two geysers in a stretch sit at least 460 px apart, so each one can be timed on its own (and one WHOOSH can't
-      // throw a raptor straight into the next one)
-      const ng = s.last || end - s.x0 < 760 ? 1 : 2;
-      let gPrev = -1e9;
-      for (let k = 0; k < ng; k++) {
-        const gx = Math.max(gPrev + 460, Math.round(s.x0 + 200 + (end - s.x0 - 300) * (k + 0.3 + R() * 0.4) / ng));
-        if (gx > end - 60) break;
-        gPrev = gx;
-        add({ k: 'geyser', lane: 1, x: gx, w: 44, h: 0, quiet: rr(1.6, 2.3), ph: R() * 4, cd: [0, 0] });
-        keep.push([gx - 200, gx + 150]);
-      }
-    }
-    if (twist === 'ferns' && !s.last) {
-      // a fern before a row of logs (boing over them all), and one before a low branch (duck to skip it!)
-      const fx = Math.round(s.x0 + 160 + R() * 80);
-      add({ k: 'fern', lane: 1, x: fx, w: 50, h: 0, sq: [0, 0] });
-      for (let j = 0; j < 3; j++) add({ k: 'log', lane: 1, x: fx + 150 + j * 82, w: 40, h: 30, rot: R() });
-      if (R() < 0.6) egg(1, fx + 230, 150);
-      // a fern right under a low branch: duck past it (ducking never boings), or BOING into the branch
-      const bx = Math.round(Math.max(s.x0 + (end - s.x0) * 0.62, fx + 150 + 3 * 82 + 300));
-      keep.push([fx - 120, fx + 150 + 3 * 82 + 160]);
-      if (bx + 120 < end) {
-        add({ k: 'branch', lane: 1, x: bx - 12, w: 74, h: 48 });
-        add({ k: 'fern', lane: 1, x: bx, w: 50, h: 0, sq: [0, 0] });
-        keep.push([bx - 140, bx + 260]);
-      }
-    }
-    const inKeep = p => keep.some(([a, b]) => p > a && p < b);
-    let p = s.x0 + 150, eggs = 0;
-    while (p < end - 40) {
-      if (inKeep(p)) { p += 40; continue; }
-      const u = R();
-      if (u < 0.36) { add({ k: 'log', lane: 1, x: Math.round(p), w: 40, h: 30, rot: R() }); if (!eggs && R() < 0.35) { egg(1, p + 20, 96); eggs++; } p += 40 + rr(250, 330); }
-      else if (u < 0.52) { add({ k: 'rock', lane: 1, x: Math.round(p), w: 38, h: 40 }); p += 38 + rr(260, 330); }
-      else if (u < 0.68) { add({ k: 'compy', lane: 1, x: Math.round(p + 36), w: 26, h: 26, range: 34, ph: R() * 6.28, hop: 0, col: Math.floor(R() * 3) }); p += 110 + rr(230, 300); }
-      else if (u < 0.82) { add({ k: 'branch', lane: 1, x: Math.round(p), w: 76, h: 48 }); p += 76 + rr(220, 290); }
-      else if (u < 0.9 && !s.last) { const w = Math.round(rr(150, 230)); c.muds.push({ lane: 1, x0: Math.round(p), x1: Math.round(p + w) }); p += w + rr(200, 260); }
-      else if (!eggs) { egg(1, p, 16); eggs++; p += rr(160, 220); }
-      else p += 120;
-    }
-  }
-  // ----- forks: Treetops (gaps, vines), Jungle Trail bridge (logs, compies, a dangling branch), Muddy Creek (mud, eggs) -----
-  for (const s of secs) {
-    if (s.k !== 'fork') continue;
-    const a = s.x0 + 160, b = s.x1 - 170, L = b - a;
-    c.signs.push({ x: s.x0 - P.forkZone - 20, f: s.f });
-    // Treetops: 2-3 gaps, maybe a vine curtain, maybe an egg over a gap
-    const ng = sprint ? 2 : 2 + (R() < 0.6 ? 1 : 0);
-    let vineDone = R() < 0.3, eggDone = R() < 0.4;
-    const topEgg = R() < 0.6;
-    for (let k = 0; k < ng; k++) {
-      const gx = Math.round(a + 60 + (L - 200) * (k + 0.2 + R() * 0.5) / ng), gw = Math.round(rr(80, 104));
-      c.gaps.push({ x: gx, w: gw });
-      if (!eggDone && topEgg && (k === ng - 1 || R() < 0.5)) { egg(0, gx + gw / 2, 92); eggDone = true; }
-      if (!vineDone && k < ng - 1) { add({ k: 'vine', lane: 0, x: gx + gw + Math.round(rr(150, 190)), w: 60, h: 48 }); vineDone = true; }
-    }
-    // Jungle Trail (the rope bridge): logs, a compy, a branch dangling from the walk above
-    let p = a + rr(0, 80);
-    const kinds = ['log', 'log', 'compy', 'branch', sprint ? 'log' : (R() < 0.5 ? 'log' : 'rock')];
-    for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
-    let bEgg = R() < 0.8;
-    for (const k of kinds) {
-      if (p > b - 60) break;
-      if (k === 'log') { add({ k: 'log', lane: 1, x: Math.round(p), w: 40, h: 30, rot: R() }); if (bEgg) { egg(1, p + 20, 96); bEgg = false; } p += 40 + rr(240, 300); }
-      else if (k === 'rock') { add({ k: 'rock', lane: 1, x: Math.round(p), w: 36, h: 38 }); p += 36 + rr(250, 300); }
-      else if (k === 'compy') { add({ k: 'compy', lane: 1, x: Math.round(p + 36), w: 26, h: 26, range: 30, ph: R() * 6.28, hop: 0, col: Math.floor(R() * 3) }); p += 100 + rr(220, 280); }
-      else { add({ k: 'branch', lane: 1, x: Math.round(p), w: 70, h: 48, hang: true }); p += 70 + rr(210, 260); }
-    }
-    // Muddy Creek: an egg, then a big mud patch (dash through it!), puddles, roots, a second egg
-    const m1 = Math.round(a + L * rr(0.22, 0.3)), m1w = Math.round(rr(260, 330));
-    egg(2, m1 - rr(110, 150), 16);
-    c.muds.push({ lane: 2, x0: m1, x1: m1 + m1w });
-    let q = m1 + m1w + rr(150, 200);
-    const ck = ['puddle', 'root', twist === 'geyser' ? 'geyser' : 'puddle'];
-    if (!sprint && R() < 0.6) ck.push('mud');
-    for (let i = ck.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ck[i], ck[j]] = [ck[j], ck[i]]; }
-    let egg2 = false; const want2 = R() < 0.35;
-    for (const k of ck) {
-      if (q > b - 60) break;
-      if (k === 'puddle') { add({ k: 'puddle', lane: 2, x: Math.round(q), w: Math.round(rr(56, 76)), h: 0 }); q += 70 + rr(170, 220); }
-      else if (k === 'root') { add({ k: 'root', lane: 2, x: Math.round(q), w: 64, h: 46 }); q += 64 + rr(190, 240); }
-      else if (k === 'geyser') { add({ k: 'geyser', lane: 2, x: Math.round(q), w: 44, h: 0, quiet: rr(1.5, 2.1), ph: R() * 4, cd: [0, 0] }); q += 44 + rr(220, 260); }
-      else { const w = Math.round(rr(130, 180)); c.muds.push({ lane: 2, x0: Math.round(q), x1: Math.round(q + w) }); q += w + rr(170, 220); }
-      if (!egg2 && want2 && q < b - 40 && R() < 0.6) { egg(2, q - rr(70, 100), 16); egg2 = true; }
-    }
-    if (!egg2 && want2) egg(2, Math.min(b - 30, q), 16);
-  }
-  // decorations (looks only): background trees, fireflies at night
-  for (let tx = -400; tx < len + 1400; tx += 260 + R() * 260) c.trees.push({ x: Math.round(tx), h: 150 + R() * 140, kind: Math.floor(R() * 3), seed: Math.floor(R() * 1000) });
-  if (twist === 'night') {
-    for (const e of c.eggs) for (let k = 0; k < 4; k++) c.flies.push({ x: e.x + rr(-50, 50), y: P.laneY[e.lane] - e.h - rr(10, 70), ph: R() * 6.28, r: rr(14, 34) });
-    for (let fx = 300; fx < len; fx += 140 + R() * 160) c.flies.push({ x: fx, y: rr(120, 440), ph: R() * 6.28, r: rr(20, 60) });
-  }
-  c.obs.sort((u, v) => u.x - v.x);
-  c.eggs.sort((u, v) => u.x - v.x);
-  c.gaps.sort((u, v) => u.x - v.x);
+/* ---------- building a course ---------- */
+function raptCourse(n) {
+  const D = RAPT_COURSES[n], B = RAPT.B, H = D.hills, c = { n, D, len: D.len, name: D.name, hint: D.hint, gaps: [], obs: [], bars: [], plats: [], eggs: [], ber: [], mud: [], springs: [], vents: [], trees: [], herds: [], falls: [], ices: [], deco: [], snow: null, ice: null };
+  c.hf = x => { const u = clamp(x / 300, 0, H.length - 1.001), i = Math.floor(u), f = u - i, s = f * f * (3 - 2 * f); return H[i] + (H[i + 1] - H[i]) * s; };
+  const ob = (k, w, h) => (x, up) => c.obs.push({ k, x, w, h, up, dead: 0, i: c.obs.length }), G = x => B - c.hf(x);
+  const K = {
+    c, G, log: ob('log', 48, 36), rock: ob('rock', 58, 42), bones: ob('bones', 96, 34), stump: ob('stump', 50, 44), ice: ob('ice', 54, 46),
+    compies: (x, m = 3) => { for (let i = 0; i < m; i++) c.obs.push({ k: 'compy', x: x + i * 34, w: 16, h: 27, dead: 0, i: c.obs.length, run: true }); },
+    gap: (x0, x1, kind) => c.gaps.push({ x0, x1, kind }),
+    bar: (x, w = 60, k = 0, up = 0, h = RAPT.bar) => c.bars.push({ x0: x - w / 2, x1: x + w / 2, k, up, h, i: c.bars.length }),   // h: how much room there is under it
+    mudpit: (x0, x1) => c.mud.push({ x0, x1 }),
+    spring: (x, v = RAPT.spring) => c.springs.push({ x, v, t: 9 }),
+    vent: (x, kind, ph = 0, per = 2.4) => c.vents.push({ x, kind, ph, per, on: 0 }),
+    egg: (x, h = 60) => c.eggs.push({ x, y: G(x) - h, got: [0, 0], i: c.eggs.length }),
+    ber: (x, m, dx, h = 40, arc = 0, y) => { for (let i = 0; i < m; i++) { const X = x + i * dx; c.ber.push({ x: X, y: (y === undefined ? G(X) : y) - h - Math.sin((i + 0.5) / m * Math.PI) * arc, got: [0, 0], i }); } },
+    // berries and an egg along a road above
+    along: (p, m, h = 38) => { for (let i = 0; i < m; i++) { const x = p.x0 + (p.x1 - p.x0) * (i + 0.7) / (m + 0.4), y = p.at(x); if (y !== null) c.ber.push({ x, y: y - h, got: [0, 0], i }); } }, eggOn: (p, u, h = 60) => { const x = p.x0 + (p.x1 - p.x0) * u; c.eggs.push({ x, y: p.at(x) - h, got: [0, 0], i: c.eggs.length }); },
+    // a road above the ground: h0 and h1 over the ground at its two ends. ramp: you run up it from the ground unless you duck
+    road(x0, x1, h0, h1, k, o = {}) { const y0 = G(x0) - h0, y1 = G(x1) - h1, p = Object.assign({ k, x0, x1, y0, y1, i: c.plats.length, at: x => (x < x0 || x > x1 ? null : y0 + (y1 - y0) * (x - x0) / (x1 - x0) - Math.sin((x - x0) / (x1 - x0) * Math.PI) * (o.bend || 0)) }, o); c.plats.push(p); return p; },
+    // a brontosaur standing in the water (or beside the road): tail, back, neck and head
+    bronto(x, y, s, dir, col, belly, a = 0) { const p = { k: 'bronto', x, y, s, dir, col, belly, a, n: 0, i: c.plats.length, ramp: true }; p.x0 = x - (dir > 0 ? 238 : 224) * s / 100; p.x1 = x + (dir > 0 ? 224 : 238) * s / 100; p.at = X => { if (X < p.x0 || X > p.x1) return null; const P = RAPT.back(p); let i = 1; while (i < P.length - 1 && P[i][0] < X) i++; const a0 = P[i - 1], b = P[i], u = clamp((X - a0[0]) / (b[0] - a0[0] || 1), 0, 1); return a0[1] + (b[1] - a0[1]) * u; }; c.plats.push(p); return p; },
+    // a mammoth: her back is a road, and her trunk throws you up when you run into it
+    mammoth(x, col, k = 1) { const y = G(x) + 4, p = { k: 'mammoth', x, y, s: k, col, i: c.plats.length, toss: 9, x0: x - 92 * k, x1: x + 118 * k, at: X => { const u = (X - x) / k; return u < -92 || u > 118 ? null : y - k * (u < -30 ? 118 + (u + 92) * 0.36 : u < 50 ? 141 + (u + 30) * 0.34 : 168 - (u - 50) * 0.06); } }; c.plats.push(p); return p; },
+    // a giant tree at x that comes down to the right: its top lands l px away, tip px above the ground there
+    tree: (x, l, tip, seed, trig = 720) => { const y0 = G(x) - 4, y1 = G(x + l) - tip, p = { k: 'tree', x, l, x0: x - 6, x1: x + l, y0, y1, seed, trig, t: -1, i: c.plats.length, ramp: true, len: Math.hypot(l, y1 - y0), ang: Math.atan2(y1 - y0, l), at: X => (p.t < RAPT.treeT || X < p.x0 || X > p.x1 ? null : p.y0 + (p.y1 - p.y0) * (X - x) / l - 30 + 11 * clamp((X - x) / l, 0, 1)) }; c.plats.push(p); c.trees.push(p); return p; },
+    // planks on two ropes. brk: three in seven are loose and fall soon after somebody stood on them
+    bridge(x0, x1, brk) { const m = Math.round((x1 - x0) / 34), y0 = G(x0) + 2, y1 = G(x1) + 2, p = { k: 'bridge', x0: x0 - 10, x1: x1 + 10, X0: x0, X1: x1, m, brk, f: new Array(m).fill(0), sag: Math.min(70, (x1 - x0) * 0.07), i: c.plats.length, ramp: true, y: u => y0 + (y1 - y0) * u + Math.sin(clamp(u, 0, 1) * Math.PI) * p.sag, at: X => { if (X < p.x0 || X > p.x1) return null; const u = (X - x0) / (x1 - x0), j = clamp(Math.floor(u * m), 0, m - 1); return p.f[j] > 0.55 ? null : p.y(clamp(u, 0, 1)); } }; c.plats.push(p); return p; },
+    herd: (x, m, end) => c.herds.push({ x, m, end, on: false }),
+    fall: (...xs) => xs.forEach(x => c.falls.push({ x, t: -1 })), icicle: (...xs) => xs.forEach(x => c.ices.push({ x, t: -1 })),
+    deco: (x, w, draw, layer = 0) => c.deco.push({ x0: x - w, x1: x + w, draw, layer }),
+  };
+  D.build(K); for (const k of ['gaps', 'bars', 'mud', 'plats', 'deco']) c[k].sort((a, b) => a.x0 - b.x0); for (const k of ['obs', 'eggs', 'ber', 'springs', 'vents', 'falls', 'ices']) c[k].sort((a, b) => a.x - b.x);
+  // the land: the hills, with steep walls where the gaps are
+  const F = [], deep = 420; for (let x = -900; x <= c.len + 1500; x += 60) if (!c.gaps.some(q => x > q.x0 - 34 && x < q.x1 + 34)) F.push([x, G(x)]); for (const q of c.gaps) { const a = G(q.x0), b = G(q.x1), d = q.kind === 'water' || q.kind === 'lake' ? 330 : deep; F.push([q.x0 - 26, G(q.x0 - 26)], [q.x0, a + 3], [q.x0 + 10, a + 40], [q.x0 + 26, a + d * 0.6], [q.x0 + 60, a + d], [q.x1 - 60, b + d], [q.x1 - 26, b + d * 0.6], [q.x1 - 10, b + 40], [q.x1, b + 3], [q.x1 + 26, G(q.x1 + 26)]); } F.sort((a, b) => a[0] - b[0]);
+  c.land = Crag.make({ key: 'rapt' + n, floor: F, wob: 2.4, zoom: 1.1, seed: 20 + n, pal: () => D.land, grow: D.grow });
+  c.g = x => { for (const q of c.gaps) if (x > q.x0 && x < q.x1) return Infinity; return c.land.y(x); };
+  c.gapAt = x => c.gaps.find(q => x > q.x0 && x < q.x1) || null;
   return c;
 }
+RAPT.treeT = 1.62;
+// where a brontosaur's back is: points from left to right
+RAPT.back = b => { const k = b.s / 100, n = b.n, P = [[-238, -99], [-196, -104], [-150, -108], [-106, -110], [-66, -110], [-26, -110], [14, -111], [46, -109], [92, -114 + n * 0.3], [142, -120 + n * 0.7], [190, -122 + n], [224, -119 + n]].map(([x, y]) => [b.x + b.dir * x * k, b.y + y * k]); if (b.dir < 0) P.reverse(); return P; };
 
-/* ---------- the raptors ---------- */
-function raptorMakeRider(k) {
-  const P = RAPTOR;
-  return { id: k, x: P.startX - k * 0, px: P.startX, y: P.laneY[1], vy: 0, lane: 1, air: false, coyote: 0, cutDone: false, jumpBuf: 0,
-    base: P.cruise, v: P.cruise, dashT: 0, dashAdd: P.dashAdd, dashGold: false, egg: 0, holdT: 0, stumble: 0, stumbleKind: '',
-    duck: false, splashT: 0, trans: null, pick: null, tail: 0, tailSaid: false, bumpCD: 0, finT: null, carried: 0, noEggT: 0, hopAir: false, groundT: 9,
-    // looks only (never read by the rules)
-    run: k * 1.7, popT: 9, pop: '', popCol: '#fff', tilt: 0, trailT: 0, dustT: 0, cheerT: -1, landT: 9, blink: 0 };
-}
-const raptorDashV = r => (r.dashT > 0 ? r.dashAdd * Math.min(1, (r.dashT0 - r.dashT) / RAPTOR.dashRamp + 0.25, r.dashT / 0.25) : 0);
-// how high a raptor's feet are above its lane's ground
-const raptorHAbove = r => RAPTOR.laneY[r.lane] - r.y;
-const raptorHeight = r => (r.duck || r.dashT > 0 ? RAPTOR.duckH : RAPTOR.bodyH);
-function raptorPop(r, text, col) { r.pop = text; r.popCol = col || '#ffffff'; r.popT = 0; }
-function raptorStumble(st, r, kind, t, word, live) {
-  const P = RAPTOR;
-  r.stumble = Math.max(r.stumble, t); r.stumbleKind = kind; r.base = Math.min(r.base, kind === 'peep' ? r.base * P.peepMul : P.stumbleV);
-  r.dashT = 0; r.duck = false;
-  if (live) st.stat.stumbles[r.id]++;
-  raptorPop(r, word, '#ffe2b0');
-  rumble(r.id, 0.25, 0.45, 110);
-}
-// one raptor's run for one tick. inp: { jumpP, jumpH, up, duck, fast, slow } or null (no input: it just trots on)
-function raptorRun(st, r, inp, dt, live) {
-  const P = RAPTOR, c = st.c;
-  r.px = r.x;
-  r.bumpCD = Math.max(0, r.bumpCD - dt); r.splashT = Math.max(0, r.splashT - dt); r.noEggT -= dt;
-  if (r.stumble > 0) r.stumble = Math.max(0, r.stumble - dt);
-  if (r.dashT > 0) r.dashT = Math.max(0, r.dashT - dt);
-  r.jumpBuf = Math.max(0, r.jumpBuf - dt);
-  if (inp && inp.jumpP) r.jumpBuf = P.jumpBuf;
-  // forward speed
-  const tv = !inp ? P.cruise : inp.fast ? P.fast : inp.slow ? P.slow : P.cruise;
-  if (r.stumble > 0) r.base = Math.min(r.base, tv);
-  else r.base = approach(r.base, tv, (r.base < tv ? P.accX : P.decX) * dt);
-  const grounded = !r.air && !r.trans;
-  r.duck = !!(inp && inp.duck && grounded && r.stumble <= 0);
-  const mud = grounded && r.dashT <= 0 && raptorMudAt(c, r.lane, r.x);
-  // (dropping through a treetop gap: mostly straight down, so it falls into the gap rather than through the branch)
-  let v = r.base * (r.trans && r.trans.kind === 'fall' ? 0.4 : r.lane === 0 ? P.highMul : 1) * (r.duck ? P.duckMul : 1) * (mud ? P.mudMul : 1) * (r.splashT > 0 ? P.splashMul : 1) * (r.air && r.hopAir ? P.airMul : 1);
-  v += raptorDashV(r) + r.tail;
-  r.v = v; r.inMud = !!mud;
-  r.x += v * dt;
-  // forks: by the sign, jump (or stick up) picks the Treetops and ▼ picks the Creek; the pick happens at the fork
-  // (fpx: where the last fork check left off. The camera's left edge, or a bump, can carry a raptor over a fork line after
-  // its own step, and the crossing used to be missed: it stayed on the creek/treetop level past the fork's end)
-  const fpx = r.chk != null && r.chk <= r.px ? r.chk : r.px;
-  for (const f of c.forks) {
-    if (r.lane === 1 && !r.trans && inp && r.x >= f.x0 - P.forkZone && r.x < f.x0) {
-      if (inp.jumpP || inp.up) r.pick = 0;
-      else if (inp.duck) r.pick = 2;
-    }
-    if (fpx < f.x0 && r.x >= f.x0 && r.lane === 1 && !r.trans) {
-      if (r.pick === 0) { raptorTrans(r, 0, P.transUp, 'up'); raptorPop(r, 'Treetops!', '#d8ffb0'); Sfx.play('raptorUp', r.id); }
-      else if (r.pick === 2) { raptorTrans(r, 2, P.transDown, 'slide'); raptorPop(r, 'Splish!', '#ffe0b0'); Sfx.play('raptorSlide', r.id); }
-      if (live) st.stat.paths[r.id][r.pick == null ? 1 : r.pick]++;
-      r.pick = null;
-    }
-    if (fpx < f.x1 && r.x >= f.x1 && (r.trans ? r.trans.lane !== 1 : r.lane !== 1)) {
-      raptorTrans(r, 1, r.lane === 0 ? P.transDown : P.transUp, r.lane === 0 ? 'down' : 'climb');
-      Sfx.play(r.lane === 0 ? 'raptorSlide' : 'raptorUp', r.id);
-    }
-  }
-  r.chk = r.x;
-  // up and down
-  if (r.trans) {
-    const T = r.trans; T.t += dt;
-    const k = clamp(T.t / T.dur, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    r.y = T.y0 + (T.y1 - T.y0) * e - Math.sin(k * Math.PI) * T.arc;
-    if (k >= 1) {
-      r.lane = T.lane; r.y = P.laneY[T.lane]; r.vy = 0; r.air = false; r.trans = null; r.landT = 0; r.coyote = 0; r.hopAir = false; r.groundT = P.pushOff;
-      if (T.kind === 'fall') { r.base *= P.fallMul; raptorPop(r, 'Boing! On a leaf', '#d8ffb0'); Sfx.play('raptorBoing', r.id); raptorDust(st, r.x, r.y, 6, 'rgba(140,210,90,0.9)'); }
-      else { Sfx.play('raptorLand', r.id); raptorDust(st, r.x, r.y, 4, 'rgba(240,220,180,0.9)'); }
-    }
-  } else {
-    const gy = raptorGroundAt(c, r.lane, r.x);
-    if (!r.air) {
-      if (gy == null) { r.coyote += dt; if (r.coyote > P.coyote) { r.air = true; r.vy = 0; } }
-      else r.coyote = 0;
-      if (r.jumpBuf > 0 && r.stumble <= 0.15 && r.groundT >= P.pushOff) {
-        r.air = true; r.vy = -P.jumpV; r.jumpBuf = 0; r.cutDone = false; r.coyote = 0; r.duck = false; r.hopAir = true;
-        Sfx.play('raptorHop', r.id); raptorDust(st, r.x - 10, r.y, 3, 'rgba(240,220,180,0.8)');
-      }
-    }
-    if (r.air) {
-      if (r.vy < 0 && !r.cutDone && inp && !inp.jumpH && r.dashT <= 0) { r.vy *= P.cut; r.cutDone = true; }
-      r.vy += P.g * dt; r.y += r.vy * dt;
-      const ceil = raptorCeilAt(c, r.lane, r.x), hh = P.bodyH;
-      if (r.y - hh < ceil) { r.y = ceil + hh; if (r.vy < 0) r.vy = 0; }
-      const g2 = raptorGroundAt(c, r.lane, r.x);
-      if (g2 != null && r.y >= g2 && r.vy >= 0) {
-        r.y = g2; r.vy = 0; r.air = false; r.landT = 0; r.groundT = 0; r.hopAir = false; Sfx.play('raptorLand', r.id); raptorDust(st, r.x, r.y, 4, 'rgba(240,220,180,0.85)');
-      } else if (g2 == null && r.lane === 0 && r.y > P.laneY[0] + 22) {
-        // missed the branch: drop down onto the bridge below (a big leaf breaks the fall)
-        raptorTrans(r, 1, 0.42, 'fall'); r.trans.arc = 0;
-        raptorPop(r, 'Whoops!', '#ffe2b0'); Sfx.play('raptorFall', r.id);
-        if (live) st.stat.falls[r.id]++;
-      }
-    }
-  }
-  // looks
-  r.run += dt * (4 + v / 45) * (r.air || r.trans ? 0.3 : 1);
-  r.tilt += ((r.dashT > 0 ? 0.12 : r.stumble > 0 ? 0.22 : r.air ? clamp(r.vy / 1800, -0.2, 0.25) : 0) - r.tilt) * Math.min(1, dt * 10);
-  r.landT += dt;
-  if (!r.air && !r.trans) r.groundT += dt;
-}
-function raptorTrans(r, lane, dur, kind) {
-  const P = RAPTOR;
-  r.trans = { y0: r.y, y1: P.laneY[lane], t: 0, dur, kind, lane, arc: kind === 'up' ? 46 : kind === 'climb' ? 24 : kind === 'down' ? 30 : 8 };
-  r.air = false; r.vy = 0; r.duck = false;
-}
-function raptorDash(st, r) {
-  const P = RAPTOR;
-  if (!r.egg) { if (r.noEggT <= 0) { Sfx.play('raptorNope', r.id); raptorPop(r, 'No egg!', '#e8e0d0'); r.noEggT = 0.5; } return; }
-  const gold = r.egg === 2;
-  r.egg = 0; r.dashT = r.dashT0 = gold ? P.goldDashT : P.dashT; r.dashAdd = gold ? P.goldDashAdd : P.dashAdd; r.dashGold = gold;
-  r.stumble = 0; r.holdT = 0; r.base = Math.max(r.base, P.cruise);
-  st.stat.dashes[r.id]++;
-  raptorPop(r, gold ? 'GOLD DASH!' : 'DASH!', C.gold);
-  Sfx.play('raptorDash', r.id); rumble(r.id, 0.25, 0.5, 140);
-  for (let k = 0; k < 12; k++) { const a = raptorVR() * 6.28, s = 60 + raptorVR() * 140; raptorFx(st, r.x + 6, r.y - 40, Math.cos(a) * s - 60, Math.sin(a) * s, 0.5, k % 3 ? '#fff6dc' : '#f3d9a4', 3.5, 300, 'shell'); }
-  st.vis.shock.push({ x: r.x, y: r.y - 30, t: 0 });
-}
+/* ---------- the five courses ---------- */
+const raptGreen = (leafs, flowers, tree, big) => [
+  { every: 40, up: 0.62, box: 60, s: [15, 30], paint: (c, s, R) => (R() < 0.6 ? Brush.fern(c, 0, 3, s, { leaf: R.pick(leafs) }, R.int(1, 99)) : Brush.flowers(c, -9, 9, () => 1, flowers, R.int(1, 99), 7, 1)) },
+  { every: big, up: 0.8, box: 330, s: [150, 270], paint: tree },
+];
+const RAPT_COURSES = [null,
+  { name: 'Sunrise Valley', hint: 'Eggs hold a dash. Dive onto the downhills', scene: 'dinovalley', len: 10300,
+    land: { col: '#8a6a4c', deep: '#241c30', stone: '#b89670', rim: '#fff0c0', top: '#86c04c', top2: '#3f7f3c', cover: 11 },
+    look: { day: 1, dayCol: '#fffaf0', sun: [180, 120], sunCol: '#ffe6a8', rays: 0.16, haze: 0.05, hazeCol: '#dff0e0', shadowTint: '#24304a', lightTint: '#fff2d0', rim: 0.6, vignette: 0.28 },
+    get grow() { return raptGreen(['#5fae4c', '#7cc94e', '#4f9a48'], ['#ffe08a', '#ff9f6b', '#ffffff'], (c, s, R) => (R() < 0.6 ? Brush.tree(c, 0, 8, s, { leaf: R.pick(['#5fae4c', '#74bd50']) }, R.int(1, 99), 'palm') : DINO.horsetail(c, 0, 8, s * 0.7, {}, R.int(1, 99))), 330); },
+    hills: [0, 0, 0, 20, 70, 120, 90, 30, 0, 0, 0, 0, 0, 20, 90, 170, 200, 150, 70, 10, 0, 30, 100, 150, 100, 30, -10, 0, 60, 140, 190, 130, 50, 0, 0, 0, 0, 0, 0, 0, 0],
+    build(K) {
+      K.ber(560, 4, 44); K.log(900); K.egg(1010, 120); K.rock(1290); K.ber(1560, 6, 46, 34); K.compies(2130, 3); K.spring(2330); let p = K.road(2470, 3130, 190, 200, 'branch', { bend: 14 }); K.along(p, 9); K.eggOn(p, 0.5, 74); K.log(2620); K.bar(2850, 60, 0, 1); K.mudpit(2900, 3110);
+      K.gap(3300, 4180, 'lake'); p = K.bronto(3742, RAPT.B + 208, 190, 1, '#5fa88a', '#cfe3b4'); K.along(p, 11); K.eggOn(p, 0.55, 84); K.log(4450); K.ber(4720, 5, 50, 40, 60); K.rock(4960); K.ber(5050, 8, 46, 26); K.log(5600); K.egg(5760, 110); K.bar(5960, 70); K.bar(6160, 70);
+      K.compies(6430, 4); K.spring(6610); p = K.road(6720, 7230, 160, 150, 'branch', { bend: 10 }); K.along(p, 7); K.eggOn(p, 0.7, 74); K.rock(6900); K.bones(7120); K.log(6930, 1); K.gap(7450, 7640, 'water'); K.ber(7430, 5, 54, 60, 60, RAPT.B); K.log(7900); K.ber(8160, 5, 48); K.egg(8330, 60);
+      K.bar(8560, 70); K.log(8800); K.rock(9000); K.ber(9180, 9, 44, 26); K.gap(9620, 9790, 'water'); K.ber(9900, 6, 44); } },
+  { name: 'Falling Forest', hint: 'Timber! A crack means run, and then it is a road', scene: 'dinowood', len: 10500,
+    land: { col: '#6a5238', deep: '#1c1a1c', stone: '#957a54', rim: '#f4f0b4', top: '#7cab48', top2: '#35693a', cover: 12 },
+    look: { day: 0.98, dayCol: '#fbffe8', sun: [690, 130], sunCol: '#fff6c0', rays: 0.24, haze: 0.06, hazeCol: '#d8e8a4', shadowTint: '#16302c', lightTint: '#fffbd8', rim: 0.7, vignette: 0.34 },
+    get grow() { return raptGreen(['#5f9a42', '#7ab04c', '#437f3e'], ['#ffd98a', '#d9774a', '#fff6cf'], (c, s, R) => (R() < 0.4 ? Brush.mushroom(c, 0, 5, s * 0.24, { cap: R.pick(['#d9774a', '#e8b050']) }, R.int(1, 99)) : R() < 0.5 ? DINO.cycad(c, 0, 6, s * 0.45, { leaf: '#5f9a42' }, R.int(1, 99)) : Brush.rock(c, 0, 8, s * 0.24, { mid: '#7d8a68' }, R.int(1, 99))), 150); },
+    hills: [0, 0, 0, 0, 30, 80, 60, 0, 0, 40, 60, 20, 0, 0, 60, 150, 190, 130, 50, 0, 0, 0, 40, 110, 80, 10, 0, 0, 70, 160, 220, 160, 70, 0, 0, 0, 0, 0, 0, 0, 0],
+    build(K) {
+      K.ber(520, 4, 44); K.log(860); K.tree(1180, 560, 150, 3); let p = K.road(1700, 2190, 160, 170, 'branch'); K.along(p, 7); K.eggOn(p, 0.55, 74); K.stump(1600); K.bar(1880); K.stump(2070, 1); K.mudpit(1990, 2150); K.compies(2420, 3); K.gap(2700, 3130, 'mist'); K.tree(2600, 640, 34, 5, 760); K.egg(2930, 90); K.log(3400); K.spring(3620);
+      p = K.road(3750, 4300, 180, 130, 'branch', { bend: 12 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.bar(3880); K.stump(4060); K.bar(4130, 60, 0, 1); K.ber(4500, 6, 48); K.tree(4860, 600, 190, 7); p = K.road(5400, 5960, 170, 120, 'branch'); K.along(p, 7); K.eggOn(p, 0.4, 74); K.rock(5190); K.bar(5450); K.log(5700); K.stump(5790, 1);
+      K.compies(6230, 4); K.gap(6480, 6700, 'mist'); K.ber(6460, 5, 60, 64, 60); K.bar(6990, 70); K.log(7180); K.egg(7330, 110); K.tree(7560, 700, 40, 9, 760); K.gap(7680, 8080, 'mist'); K.ber(8380, 5, 44); K.spring(8620); p = K.road(8740, 9260, 150, 170, 'branch', { bend: 10 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.stump(8900); K.bar(9100, 80, 0, 1);
+      K.log(9500); K.tree(9640, 520, 70, 11); K.ber(9860, 8, 46); } },
+  { name: 'Canyon Stampede', hint: 'Jump on their backs and ride! A long leap waits at the end', scene: 'dinocanyon', len: 10800,
+    land: { col: '#a85a3c', deep: '#30151f', stone: '#d08a5c', rim: '#ffe0a8', top: '#e6ac66', top2: '#a85c38', cover: 9 },
+    look: { day: 1, dayCol: '#fff4e4', sun: [640, 150], sunCol: '#ffd9a0', rays: 0.14, haze: 0.04, hazeCol: '#f0b888', shadowTint: '#3a2030', lightTint: '#ffe6c0', rim: 0.6, vignette: 0.3 },
+    get grow() { return raptGreen(['#8a9a4a', '#a0a04a'], ['#ffd98a', '#ffb06a'], (c, s, R) => (R() < 0.5 ? Brush.rock(c, 0, 8, s * 0.28, { mid: '#b0644a' }, R.int(1, 99)) : DINO.cycad(c, 0, 6, s * 0.42, { leaf: '#8f9c4a' }, R.int(1, 99))), 180); },
+    hills: [0, 0, 0, 40, 110, 80, 20, 0, 0, 0, 40, 90, 60, 10, 0, 0, 0, 60, 150, 210, 140, 60, 20, 0, 0, 50, 90, 50, 0, 0, 60, 150, 210, 210, 120, 40, 0, 0, 0, 0, 0, 0],
+    build(K) {
+      K.ber(520, 4, 44); K.rock(880); K.bones(1200); K.herd(1300, 6, 4050); K.ber(1500, 6, 48, 110); K.log(1800); K.bar(2060, 80, 1, 0, 128); K.egg(2250, 150); K.compies(2500, 4); K.ber(2700, 8, 60, 116); K.rock(3000); K.bar(3260, 80, 1, 0, 128); K.bones(3560); K.egg(3780, 150); K.log(3960);
+      K.gap(4300, 4880, 'mist'); K.bridge(4300, 4880, true); K.ber(4360, 8, 62, 24); K.vent(5150, 'steam', 0, 2); const p = K.road(5290, 5860, 155, 165, 'ledge'); K.along(p, 8); K.eggOn(p, 0.6, 74); K.rock(5380); K.log(5640); K.rock(5700, 1); K.bar(5990, 80, 1); K.bones(6200); K.ber(6290, 5, 50, 34);
+      K.herd(6500, 5, 8300); K.egg(6820, 150); K.log(6900); K.bar(7160, 90, 1, 0, 128); K.rock(7440); K.ber(7560, 6, 60, 116); K.compies(7800, 4); K.log(8150); K.vent(8480, 'steam', 1, 2); K.egg(8620, 200); K.ber(8640, 5, 50, 50); K.rock(8860); K.ber(9060, 6, 48, 30);
+      K.road(9700, 9880, 6, 96, 'kick', { ramp: true, bend: -8 }); K.gap(9880, 10440, 'mist'); for (let i = 0; i < 8; i++) { const u = 0.14 + i * 0.11; K.ber(9880 + 520 * u, 1, 0, 40, 0, 594 - 790 * u + 925 * u * u); } } },
+  { name: 'Mammoth Pass', hint: 'Slide with down. Snowballs roll up from behind', scene: 'dinofrost', len: 10900,
+    land: { col: '#7a98b4', deep: '#142238', stone: '#b8d0e2', rim: '#ffffff', top: '#ffffff', top2: '#a8cce4', cover: 14 },
+    look: { day: 0.98, dayCol: '#f2f8ff', sun: [250, 330], sunCol: '#ffe8cc', rays: 0.08, haze: 0.04, hazeCol: '#c8dcec', shadowTint: '#12244a', lightTint: '#ffffff', rim: 0.75, vignette: 0.32 },
+    get grow() { return [{ every: 210, up: 0.8, box: 330, s: [120, 250], paint: (c, s, R) => DINO.fir(c, 0, 10, s, R.pick(['#2f6478', '#386f80', '#27566a']), R.int(1, 99)) }, { every: 120, up: 0.7, box: 70, s: [18, 40], paint: (c, s, R) => { if (R() < 0.5) DINO.berg(c, 0, 6, s, s * 1.2, '#7cc4e4', R.int(1, 99)); else { Brush.rock(c, 0, 6, s * 0.7, { mid: '#7f98ae' }, R.int(1, 99)); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -s * 0.5, s * 0.5, s * 0.2, 0, 0, 6.3); c.fill(); } } }]; },
+    hills: [0, 0, 0, 60, 150, 230, 260, 220, 120, 30, 0, 0, 0, 50, 140, 240, 320, 340, 280, 180, 80, 10, 0, 0, 40, 110, 80, 20, 0, 60, 170, 280, 360, 380, 310, 200, 90, 0, 0, 0, 0, 0],
+    build(K) {
+      K.c.ice = x => x > 1700 && x < 3000 || x > 5000 && x < 6500 || x > 9700 && x < 11100; K.c.snow = [[1500, 3300], [4900, 6700], [9500, 10800]];
+      K.ber(560, 4, 44); K.rock(860); K.ice(1180); K.egg(1330, 70); K.ber(1960, 9, 60, 26); K.ice(2420); K.egg(2700, 60); K.mammoth(3080, '#8a5a3c', 1.05); let p = K.road(3330, 3860, 210, 200, 'floe', { bend: 10 }); K.along(p, 8); K.eggOn(p, 0.5, 74); K.icicle(3470, 3730); K.rock(3560); K.bar(3960, 70, 2);
+      K.compies(4180, 4); K.log(4420); K.ber(4560, 6, 50); K.ice(4800); K.ber(5180, 10, 62, 26); K.egg(5760, 100); K.ice(5560); K.ice(6080); K.gap(6560, 6960, 'cold'); K.bridge(6560, 6960, true).ice = true; K.ber(6620, 6, 56, 26); K.mammoth(7260, '#6f4a3a', 1.1); K.icicle(7600, 7860); p = K.road(7520, 8020, 150, 190, 'floe', { bend: 12 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.rock(7680); K.bar(8130, 80, 2);
+      K.log(8360); K.compies(8560, 3); K.egg(8740, 110); K.rock(8960); K.icicle(9200, 9360); K.ber(9860, 13, 60, 26); K.ice(10180); K.egg(10420, 60); K.ice(10560); } },
+  { name: 'Night of the Rex', hint: 'She is awake, and hungry. Run!', scene: 'dinoember', len: 11200,
+    land: { col: '#4c2a38', deep: '#120812', stone: '#7a4048', rim: '#ff9a50', top: '#7a3a3c', top2: '#3a1a28', cover: 7 },
+    look: { day: 0.9, dayCol: '#ffe8e0', sun: [560, 120], sunCol: '#ff8a4a', rays: 0.06, haze: 0.03, hazeCol: '#c2452a', shadowTint: '#160a24', lightTint: '#ffd8a8', rim: 0.9, bloom: 0.4, vignette: 0.42 },
+    get grow() { return [{ every: 150, up: 0.8, box: 280, s: [60, 200], paint: (c, s, R) => (R() < 0.4 ? DINO.spire(c, 0, 8, -s * 0.7, s * 0.5, '#4a2434', R.int(1, 99), 'rgba(255,140,70,0.6)') : R() < 0.6 ? Brush.tree(c, 0, 8, s, { leaf: '#5a2c3c', trunk: '#24121f' }, R.int(1, 99), 'palm') : Brush.rock(c, 0, 8, s * 0.24, { mid: '#5a2e38' }, R.int(1, 99))) }, { every: 60, up: 0.62, box: 50, s: [14, 24], paint: (c, s, R) => Brush.fern(c, 0, 3, s, { leaf: R.pick(['#8a4038', '#a85a38']) }, R.int(1, 99)) }]; },
+    hills: [0, 0, 0, 20, 90, 140, 90, 20, 0, 0, 0, 60, 120, 160, 100, 20, 0, 0, 80, 180, 250, 190, 90, 10, 0, 0, 60, 120, 60, 0, 30, 120, 200, 220, 130, 40, 0, 0, 0, 0, 0, 0, 0],
+    rex: true, build(K) {
+      K.ber(520, 5, 44); K.log(980); K.egg(1100, 110); K.fall(1500, 1860); K.rock(1980); K.bar(2220, 70, 3); K.gap(2480, 2690, 'lava'); K.ber(2460, 5, 56, 60, 60); K.vent(2960, 'fire', 0, 2.2); K.egg(3060, 60); K.fall(3300, 3560); K.log(3480); K.bones(3860); K.ber(3960, 7, 48, 26); K.gap(4420, 4960, 'lava'); K.road(4480, 4640, 20, 16, 'slab'); K.road(4730, 4890, 24, 20, 'slab'); K.egg(4800, 90);
+      K.compies(5230, 5); K.fall(5480, 5840, 6060); K.bar(5700, 70, 3); K.rock(6140); K.egg(6280, 90); K.ber(6320, 7, 46, 26); K.vent(6900, 'fire', 0.6, 2.2); K.vent(7130, 'fire', 1.7, 2.2); K.spring(7300); const p = K.road(7420, 7980, 170, 170, 'ledge2', { bend: 8 }); K.along(p, 8); K.eggOn(p, 0.5, 74); K.gap(7500, 7700, 'lava'); K.log(7850); K.rock(7800, 1);
+      K.fall(8250, 8520, 8760); K.bones(8640); K.log(8960); K.egg(9100, 120); K.bar(9330, 70, 3); K.ber(9560, 9, 46, 24); K.vent(10160, 'fire', 0, 2); K.gap(10420, 11000, 'lava'); K.bridge(10420, 11000, true); K.ber(10480, 8, 62, 26); } },
+];
 
-/* ---------- hazards, eggs, the other raptor ---------- */
-// does the raptor at x overlap [a, b] (its body from just behind its feet to its chest)?
-const raptorOver = (r, a, b) => r.x + 22 > a && r.x - 16 < b;
-function raptorHazards(st, r, live) {
-  const P = RAPTOR, c = st.c, t = st.t;
-  if (r.trans) return;
-  const h = raptorHAbove(r), top = h + raptorHeight(r), grounded = !r.air, dash = r.dashT > 0;
-  for (const o of c.obs) {
-    if (o.x > r.x + 40) break;
-    if (o.x + o.w + (o.range || 0) < r.x - 40) continue;
-    if (o.lane !== r.lane) continue;
-    const id = r.id;
-    switch (o.k) {
-      case 'log': case 'rock': {
-        if (o.gone || o.hit[id]) break;
-        if (!o.passed[id] && r.x - 16 > o.x + o.w) { o.passed[id] = true; if (live) st.stat.hops[id]++; if (r.air && h > 6) { if (o.k === 'log' || raptorVR() < 0.5) raptorSparkle(st, o.x + o.w / 2, P.laneY[o.lane] - o.h - 8); } break; }
-        if (raptorOver(r, o.x, o.x + o.w) && h < o.h - 2) {
-          o.hit[id] = true; o.passed[id] = true;
-          if (dash && o.k === 'log') { o.gone = true; o.goneT = 0; raptorPop(r, 'CRASH!', C.gold); Sfx.play('raptorCrash', r.id); raptorChips(st, o); if (live) st.stat.smash[id]++; }
-          else if (dash) { r.vy = -420; r.air = true; r.cutDone = true; r.hopAir = false; raptorPop(r, 'Hup!', C.gold); Sfx.play('raptorHop', r.id); }
-          else {
-            if (o.k === 'log') { o.gone = true; o.goneT = 0; o.rollDir = 1; }
-            else o.fx = 0.4;
-            raptorStumble(st, r, 'log', P.stumbleT, o.k === 'log' ? 'Oof! Log!' : 'Oof! Rock!', live);
-            Sfx.play('raptorStumble', r.id); raptorDust(st, r.x + 10, r.y, 8, 'rgba(220,190,140,0.9)');
-            if (live && !st.hinted[id]) st.hinted[id] = 'jump';
-          }
-        }
-        break;
-      }
-      case 'compy': {
-        if (o.hop > 0 || o.hit[id]) break;
-        const cx = raptorCompyX(o, t);
-        if (r.x + 22 > cx - 13 && r.x - 16 < cx + 13 && h < o.h - 2) {
-          o.hit[id] = true; o.hop = 1.2; o.hopDir = r.x < cx ? 1 : -1;
-          if (dash) { raptorPop(r, 'Wheee!', '#d8ffb0'); Sfx.play('raptorPeep', r.id); }
-          else { raptorStumble(st, r, 'peep', P.peepT, 'Peep! Sorry!', live); Sfx.play('raptorPeep', r.id); }
-          for (let k = 0; k < 5; k++) raptorFx(st, cx, P.laneY[o.lane] - 18, (raptorVR() - 0.5) * 90, -60 - raptorVR() * 80, 0.6, '#ff9ec7', 2.5, 100, 'heart');
-        } else if (!o.passed[id] && r.x - 16 > cx + 13) { o.passed[id] = true; if (live && h > 6) st.stat.hops[id]++; }
-        break;
-      }
-      case 'branch': case 'vine': case 'root': {
-        if (o.hit[id]) break;
-        if (raptorOver(r, o.x, o.x + o.w) && top > o.h && h < o.h + 22 && !dash) {
-          o.hit[id] = true; o.fx = 0.6;
-          raptorStumble(st, r, 'bonk', P.bonkT, 'Bonk! Duck!', live);
-          Sfx.play('raptorBonk', r.id);
-          for (let k = 0; k < 6; k++) raptorFx(st, r.x + 18, P.laneY[o.lane] - o.h, (raptorVR() - 0.5) * 120, raptorVR() * 60, 0.8, raptorVR() < 0.5 ? '#6fbf4a' : '#9bdc5e', 3, 160, 'leaf');
-          if (live && !st.hinted[id]) st.hinted[id] = 'duck';
-        } else if (!o.passed[id] && r.x - 16 > o.x + o.w) { o.passed[id] = true; if (dash && !o.hit[id]) o.fx = 0.4; }
-        break;
-      }
-      case 'puddle': {
-        if (o.hit[id] || !grounded || dash) break;
-        if (r.x > o.x + 4 && r.x < o.x + o.w - 4) {
-          o.hit[id] = true; r.splashT = P.splashT; o.fx = 0.5;
-          raptorPop(r, 'Splash!', '#bfe6ff'); Sfx.play('raptorSplash', r.id);
-          if (live) st.stat.splashes[id]++;
-          for (let k = 0; k < 9; k++) raptorFx(st, r.x, r.y - 4, (raptorVR() - 0.5) * 160, -80 - raptorVR() * 140, 0.6, raptorVR() < 0.5 ? '#9fd4ff' : '#e6f6ff', 3, 500);
-        }
-        break;
-      }
-      case 'fern': {
-        if (!grounded || r.duck || r.stumble > 0) break;
-        if (r.x > o.x + 6 && r.x < o.x + o.w - 6 && (!o.boing || o.boing[id] < t)) {
-          o.boing = o.boing || [0, 0]; o.boing[id] = t + 0.6; o.sq[id] = 0.35;
-          r.air = true; r.vy = -P.fernV; r.cutDone = true; r.jumpBuf = 0; r.hopAir = false;
-          raptorPop(r, 'BOING!', '#d8ffb0'); Sfx.play('raptorFern', r.id);
-          if (live) st.stat.boings[id]++;
-          for (let k = 0; k < 6; k++) raptorFx(st, o.x + o.w / 2, P.laneY[1] - 10, (raptorVR() - 0.5) * 140, -100 - raptorVR() * 120, 0.7, raptorVR() < 0.5 ? '#6fbf4a' : '#c8f08a', 3, 300, 'leaf');
-        }
-        break;
-      }
-      case 'geyser': {
-        if (o.cd[id] > t) break;
-        const gs = raptorGeyserState(o, t);
-        if (gs.s === 'blow' && gs.k < 0.92 && raptorOver(r, o.x + 4, o.x + o.w - 4) && h < P.geyserTop) {
-          o.cd[id] = t + 1.4;
-          // (never so high that the raptor leaves the top of the screen)
-          r.air = true; r.vy = -Math.min(P.geyserV * (r.lane === 2 ? 0.55 : 1), Math.sqrt(2 * P.g * Math.max(0, r.y - 90))); r.cutDone = true; r.hopAir = false; r.base *= P.geyserMul; r.dashT = 0; r.stumble = 0.35; r.stumbleKind = 'whoosh';
-          raptorPop(r, 'WHOOSH!', '#e6f6ff'); Sfx.play('raptorWhoosh', r.id); rumble(r.id, 0.25, 0.4, 120);
-          if (live) { st.stat.whoosh[id]++; st.stat.stumbles[id]++; }
-        }
-        break;
-      }
-    }
-  }
-  // eggs: run (or hop) into one to pick it up; one at a time. Each raptor can take each egg once (the nest lays another
-  // for the raptor behind), so the leader can't take them all
-  for (const e of c.eggs) {
-    if (e.got[r.id] || e.lane !== r.lane || Math.abs(e.x - r.x - 6) > 30) continue;
-    const eh = e.h + Math.sin(st.t * 2.6 + e.ph) * (e.h > 40 ? 5 : 0);
-    if (eh < h - P.eggR || eh > top + P.eggR) continue;
-    if (r.egg) { if (!e.full || e.full < st.t) { e.full = st.t + 1; raptorPop(r, 'Paws full!', '#e8e0d0'); } continue; }
-    e.got[r.id] = true; e.t = 0; e.pop = 0.4; r.egg = 1; r.holdT = 0;
-    if (live) st.stat.eggs[r.id]++;
-    raptorPop(r, 'Speed egg!', C.gold); Sfx.play('raptorEgg', r.id);
-    for (let k = 0; k < 10; k++) { const a = raptorVR() * 6.28, sp = 50 + raptorVR() * 110; raptorFx(st, e.x, P.laneY[e.lane] - eh, Math.cos(a) * sp, Math.sin(a) * sp, 0.55, k % 3 ? C.gold : '#ffffff', 3, 0, 'spark'); }
-  }
-  // the trike herds: a trike on the trail blocks it (wait for a gap, or dash through one)
-  for (const hd of c.herds) {
-    if (r.lane !== 1 || r.x + 22 < hd.x0 - 4 || r.x - 16 > hd.x1 + 4) continue;
-    if (!raptorHerdBlocks(hd, t) || h > 150) continue;
-    // pushed out of the crossing: back to the near side, or on to the far side if nearly through
-    const mid = (hd.x0 + hd.x1) / 2;
-    if (r.x > mid + 30) { r.x = Math.max(r.x, hd.x1 + 18); continue; }
-    r.x = Math.min(r.x, hd.x0 - 24);
-    if (r.v > 140 || r.dashT > 0) {
-      r.dashT = 0; r.stumble = Math.max(r.stumble, P.booT); r.stumbleKind = 'boop'; r.base = 40;
-      raptorPop(r, 'Boop! Big trike!', '#ffe2b0'); Sfx.play('raptorBoop', r.id);
-      if (live) { st.stat.boops[r.id]++; st.stat.stumbles[r.id]++; }
-    } else r.base = Math.min(r.base, 60);
-  }
-}
-// the two raptors bump a little in the same lane; jumping right over the other one is a "Leapfrog!"
-function raptorBump(st, live) {
-  const P = RAPTOR, [A, B] = st.riders;
-  if (A.finT != null || B.finT != null || A.trans || B.trans || A.lane !== B.lane) return;
-  const dx = B.x - A.x, was = Math.abs(B.px - A.px);
-  if (Math.abs(dx) >= P.bumpDX) return;
-  const hA = raptorHAbove(A), hB = raptorHAbove(B);
-  if (Math.abs(hA - hB) > 40) {
-    // jumping right over the other raptor
-    for (const [r, o] of [[A, B], [B, A]]) if (r.px <= o.px && r.x > o.x && raptorHAbove(r) > raptorHAbove(o) + 30) { raptorPop(r, 'Leapfrog!', '#d8ffb0'); Sfx.play('raptorFrog', r.id); if (live) st.stat.frogs[r.id]++; }
-    return;
-  }
-  // only a raptor that runs into the other one bumps (side by side at the start line is fine)
-  if (was < P.bumpDX - 0.5 || A.bumpCD > 0 || B.bumpCD > 0) return;
-  A.bumpCD = B.bumpCD = P.bumpCD;
-  const da = A.dashT > 0, db = B.dashT > 0;
-  const back = da !== db ? (da ? B : A) : (A.x < B.x ? A : B), front = back === A ? B : A;
-  back.base = Math.max(P.slow * 0.8, back.base - (da !== db ? 100 : 40)); back.x -= 6; front.x += 4;
-  if (live) st.stat.bumps++;
-  const mx = (A.x + B.x) / 2 + 10, my = (A.y + B.y) / 2 - 40;
-  st.vis.words.push({ x: mx, y: my, text: da !== db ? 'BONK!' : 'Bump!', t: 0, col: '#ffffff' });
-  Sfx.play('raptorBump'); rumble(0, 0.2, 0.3, 70); rumble(1, 0.2, 0.3, 70);
-  for (let k = 0; k < 6; k++) { const a = raptorVR() * 6.28; raptorFx(st, mx, my + 10, Math.cos(a) * 120, Math.sin(a) * 120, 0.3, k % 2 ? '#fff6c8' : C.gold, 2.5, 0); }
-}
-// a compy's x at time t (it potters back and forth, and hops off the path after a bump)
-function raptorCompyX(o, t) { return o.x + Math.sin(t * 1.6 + o.ph) * o.range + (o.hop > 0 ? (1.2 - o.hop) * 60 * (o.hopDir || 1) : 0); }
-// catch-up: a raptor far behind gets gold Zoomies (more the farther behind, up to tailMax)
-function raptorCatchup(st, dt, live) {
-  const P = RAPTOR, [A, B] = st.riders;
-  for (const r of st.riders) {
-    const o = r === A ? B : A, gap = o.x - r.x;
-    const want = live && r.finT == null && o.finT == null && !st.sd ? clamp((gap - P.tailGap) * P.tailK, 0, P.tailMax) : 0;
-    r.tail = approach(r.tail, want, 120 * dt);
-    if (live && r.tail > P.tailShow && !r.tailSaid) { r.tailSaid = true; raptorPop(r, 'Gold zoomies!', C.gold); Sfx.play('raptorZoomies', r.id); st.stat.tails[r.id]++; }
-    if (r.tail <= 0) r.tailSaid = false;
-  }
-}
-// the shared camera: follows the pair, keeps the leader off the right edge, and the left edge carries the trailer along
-function raptorCamera(st, dt, snap) {
-  const P = RAPTOR, [A, B] = st.riders, cam = st.cam;
-  const lead = Math.max(A.x, B.x), avg = (A.x + B.x) / 2;
-  const want = Math.max(avg - P.camAvg, lead - P.camLead, 0);
-  cam.x = snap ? want : cam.x + (want - cam.x) * Math.min(1, dt * 5);
-  cam.x = Math.max(cam.x, lead - (W - P.camLeadMax));
-  for (const r of st.riders) if (r.x < cam.x + P.edgeL) { r.x = cam.x + P.edgeL; r.carried = 0.2; }
-  for (const r of st.riders) r.carried = Math.max(0, (r.carried || 0) - dt);
-}
+/* ---------- the level ---------- */
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Raptor Race'); for (const k of ['legend', 'switches', 'signs', 'map', 'tip', 'medals', 'ownHUD']) delete LV[k];
+  Object.assign(LV, Land.make(450, 60, m => { m.put(8, 28, '1'); m.put(9, 28, '2'); }), {
+    big: true, ownStep: true, noFalls: true, match: { bestOf: 5 }, act: { label: 'dash' }, scenes: ['dinovalley', 'dinowood', 'dinocanyon', 'dinofrost', 'dinoember'],
+    cam: { zoom: 1.3, min: 0.62, look: 170, pad: [210, 165], y: 0.58, leash: false },
+    theme: { scene: 'dinovalley', terrain: { base: 'forest' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.16, haze: 0.05, rim: 0.6, vignette: 0.28, bloom: 0.34, sat: 1.1 } },
+    legend: { pip: '<kbd>W</kbd> jump, hold to glide <kbd>S</kbd> duck, slide, dive <kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>F</kbd> dash', bo: '<kbd>↑</kbd> jump, hold to glide <kbd>↓</kbd> duck, slide, dive <kbd>←</kbd><kbd>→</kbd> slower, faster <kbd>/</kbd> dash', pad: 'stick ◀ ▶ slower, faster, ▼ duck, slide, dive, <span data-glyph="a"></span> jump, hold to glide,' },
+    tip: 'Golden eggs hold a dash. Dive onto a downhill for a burst of speed.',
+  });
+})();
 
-/* ---------- looks: effects that never touch the rules ---------- */
-function raptorFx(st, x, y, vx, vy, life, col, size, grav, kind) {
-  const v = st.vis; if (!v) return;
-  v.fx.push({ x, y, vx, vy, life, max: life, col, size, grav, kind: kind || 'dot', rot: raptorVR() * 6 });
-  if (v.fx.length > 420) v.fx.splice(0, v.fx.length - 420);
-}
-function raptorDust(st, x, y, n, col) { for (let k = 0; k < n; k++) raptorFx(st, x + (raptorVR() - 0.5) * 16, y - 3, -40 - raptorVR() * 70, -20 - raptorVR() * 50, 0.4, col, 3 + raptorVR() * 3, 120); }
-function raptorSparkle(st, x, y) { for (let k = 0; k < 4; k++) raptorFx(st, x + (raptorVR() - 0.5) * 20, y, (raptorVR() - 0.5) * 60, -30 - raptorVR() * 50, 0.45, k % 2 ? '#fff6c8' : C.gold, 2.6, 0, 'spark'); }
-function raptorChips(st, o) {
-  for (let k = 0; k < 12; k++) raptorFx(st, o.x + o.w / 2, RAPTOR.laneY[o.lane] - o.h / 2, 40 + raptorVR() * 220, -80 - raptorVR() * 220, 0.8, raptorVR() < 0.5 ? '#a8693a' : '#d9a066', 4, 700, 'chip');
-}
-function raptorVisNew() { return { fx: [], words: [], shock: [], puffs: [], bubT: 0 }; }
-function raptorVisTick(st, dt) {
-  const v = st.vis; if (!v) return;
-  for (const q of v.fx) { q.life -= dt; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += dt * 6; }
-  v.fx = v.fx.filter(q => q.life > 0);
-  const age = (arr, life) => { for (const e of arr) e.t += dt; return arr.filter(e => e.t < life); };
-  v.words = age(v.words, 0.8); v.shock = age(v.shock, 0.45); v.puffs = age(v.puffs, 2.6);
-  if (!st.riders || !st.c) return;
-  for (const o of st.c.obs) {
-    if (o.fx > 0) o.fx = Math.max(0, o.fx - dt);
-    if (o.gone) o.goneT = (o.goneT || 0) + dt;
-    if (o.k === 'compy' && o.hop > 0) o.hop = Math.max(0, o.hop - dt);
-    if (o.sq) for (const k of [0, 1]) if (o.sq[k] > 0) o.sq[k] = Math.max(0, o.sq[k] - dt);
-  }
-  for (const e of st.c.eggs) e.t += dt;
-  for (const r of st.riders) {
-    r.popT += dt;
-    if (r.cheerT >= 0) r.cheerT += dt;
-    // a dust trail while running fast, sparkles while dashing (gold with zoomies)
-    r.trailT -= dt;
-    if (r.trailT <= 0) {
-      const dash = r.dashT > 0, gold = dash && r.dashGold || r.tail > RAPTOR.tailShow;
-      r.trailT = dash ? 0.015 : gold ? 0.03 : 0.09;
-      if (dash || gold) raptorFx(st, r.x - 40 + (raptorVR() - 0.5) * 8, r.y - 26 + (raptorVR() - 0.5) * 24, -60 - raptorVR() * 50, (raptorVR() - 0.5) * 30, 0.5,
-        gold ? (raptorVR() < 0.5 ? C.gold : '#fff6c8') : (raptorVR() < 0.5 ? RAPTOR_DINO[r.id].feather : '#ffffff'), gold ? 2.8 : 2.3, 0, 'spark');
-      else if (!r.air && !r.trans && r.v > 200) raptorFx(st, r.x - 18, r.y - 3, -30 - raptorVR() * 40, -10 - raptorVR() * 30, 0.35, r.inMud ? 'rgba(120,80,40,0.8)' : r.lane === 2 ? 'rgba(190,225,255,0.8)' : 'rgba(230,205,160,0.7)', 2.5 + raptorVR() * 2, 80);
-    }
-  }
-  // geyser bubbles and steam puffs (looks)
-  v.bubT -= dt;
-  if (v.bubT <= 0) {
-    v.bubT = 0.06;
-    for (const o of st.c.obs) if (o.k === 'geyser' && o.x > st.cam.x - 60 && o.x < st.cam.x + W + 60) {
-      const gs = raptorGeyserState(o, st.t), gy = RAPTOR.laneY[o.lane];
-      if (gs.s === 'bubble') raptorFx(st, o.x + 8 + raptorVR() * (o.w - 16), gy - 6, (raptorVR() - 0.5) * 20, -40 - raptorVR() * 50, 0.5, 'rgba(240,250,255,0.85)', 2.5 + raptorVR() * 2, -20, 'bubble');
-      if (gs.s === 'blow') v.puffs.push({ x: o.x + o.w / 2 + (raptorVR() - 0.5) * 18, y: gy - 10, t: 0, s: 0.8 + raptorVR() * 0.6, lane: o.lane });
-    }
-  }
-  for (const pf of v.puffs) pf.y -= dt * (pf.lane === 2 ? 70 : 180);
-}
-
-/* ---------- the tick ---------- */
-function raptorInput(p) {
-  const i = p.input;
-  return { jumpP: !!p.pendingJump, jumpH: !!i.jump, up: !!i.up, duck: !!i.down, fast: !!i.right && !i.left, slow: !!i.left && !i.right };
-}
-// live = the round is live; false during the round-end banner (the raptors trot on by themselves, nothing counts)
-function raptorTick(dt, live) {
-  const st = G.mst, P = RAPTOR;
-  st.t += dt;
-  // fresh presses: dash (the action)
-  for (const r of st.riders) {
-    const p = G.players[r.id];
-    if (live && r.finT == null) {
-      if (p.pendingAct) raptorDash(st, r);
-      if (r.egg) r.holdT += dt;
-    }
-    r.inpNow = live && r.finT == null ? raptorInput(p) : null;
-    p.pendingAct = false; p.pendingJump = false;
-  }
-  // in versus, who moves first alternates every tick so neither player wins every bump
-  const order = G.tickN & 1 ? [st.riders[1], st.riders[0]] : st.riders;
-  for (const r of order) {
-    raptorRun(st, r, r.inpNow, dt, live);
-    raptorHazards(st, r, live);
-  }
-  raptorBump(st, live);
-  raptorCatchup(st, dt, live);
-  raptorCamera(st, dt);
-  // the finish line
-  for (const r of st.riders) {
-    if (r.finT == null && r.x >= st.c.len) {
-      const v = Math.max(1, r.v);
-      r.finT = st.t - (r.x - st.c.len) / v;
-      if (live || (G.match && G.match.phase === 'end')) {
-        const rt = r.finT - st.t0;
-        if (st.stat.best[r.id] == null || rt < st.stat.best[r.id]) st.stat.best[r.id] = rt;
-      }
-      st.gateFlash = 0.6;
-      if (!st.fin && live) st.fin = { first: r.id, wait: P.finWait };
-      Sfx.play('raptorGate', r.id);
-      for (let k = 0; k < 18; k++) { const a = raptorVR() * 6.28, sp = 80 + raptorVR() * 200; raptorFx(st, st.c.len, r.y - 40, Math.cos(a) * sp, Math.sin(a) * sp, 0.7, [C.gold, '#7ccf4f', RAPTOR_DINO[r.id].feather, '#ffffff'][k % 4], 3.5, 200, k % 2 ? 'spark' : 'dot'); }
-    }
-  }
-  st.gateFlash = Math.max(0, (st.gateFlash || 0) - dt);
-  raptorVisTick(st, dt);
-  if (!live) { raptorCelebrate(st, dt); return; }
-  if (st.fin) {
-    st.fin.wait -= dt;
-    const [A, B] = st.riders;
-    if (st.fin.wait <= 0 || (A.finT != null && B.finT != null)) {
-      if (A.finT != null && B.finT != null && Math.abs(A.finT - B.finT) <= P.photo) { matchRoundEnd(-1, 'Photo finish: a dead heat!'); return; }
-      const w = A.finT != null && (B.finT == null || A.finT < B.finT) ? 0 : 1, l = st.riders[1 - w];
-      // the margin: how long the other raptor still needs, at its speed, to reach the arch
-      const margin = l.finT != null ? l.finT - st.riders[w].finT : (st.c.len - l.x) / Math.max(60, l.v) + (st.t - st.riders[w].finT);
-      if (st.stat.closest == null || margin < st.stat.closest.m) st.stat.closest = { m: margin, w };
-      const why = margin < 0.25 ? RAPTOR_DINO[w].name + ' wins by a nose!' : RAPTOR_DINO[w].name + ' first, by ' + margin.toFixed(1) + ' s!';
-      if (matchRoundEnd(w, why)) st.cele = { id: w, t: 0 };
-      return;
-    }
-  }
-  // a safety bell: a round that somehow runs this long goes to whoever is farther along
-  if (st.t - st.t0 > P.capT) {
-    const [A, B] = st.riders;
-    matchRoundEnd(Math.abs(A.x - B.x) < 2 ? -1 : A.x > B.x ? 0 : 1, 'Farther along at sunset!');
-  }
-}
-// round won: the winner's raptor does a happy hop, the brachiosaurs cheer
-function raptorCelebrate(st, dt) {
-  const ce = st.cele; if (!ce) return;
-  ce.t += dt;
-  const w = st.riders[ce.id];
-  if (ce.t >= 0.2 && w.cheerT < 0) { w.cheerT = 0; Sfx.play('raptorCheer'); }
-}
-
+/* ---------- the race ---------- */
 MODES.raptor = {
-  rand: Math.random,
-  setup(st, L) {
-    for (const row of L.grid) row.fill('.');
-    st.stat = { hops: [0, 0], eggs: [0, 0], dashes: [0, 0], smash: [0, 0], stumbles: [0, 0], falls: [0, 0], splashes: [0, 0], boings: [0, 0],
-      whoosh: [0, 0], boops: [0, 0], frogs: [0, 0], tails: [0, 0], paths: [[0, 0, 0], [0, 0, 0]], best: [null, null], closest: null, bumps: 0 };
-    const mix = RAPTOR_MIX.slice();
-    for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
-    st.order = ['plain', ...mix];
-    st.forceTwist = this.testTwist || null;
-    st.hinted = [null, null]; st.hintAt = [0, 0]; // one jump / duck reminder per player per match, after their first stumble
-    st.vis = raptorVisNew();
-  },
+  setup(st) { Object.assign(st, { stat: { hops: [0, 0], eggs: [0, 0], swoops: [0, 0], trips: [0, 0], frogs: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, rex: null, balls: [], herd: [] }); },
+  rider: (i, x, y) => ({ id: i, x, y, px: x, v: 0, vy: 0, base: 120, burst: 0, hill: 0, a: 0, on: null, low: false, diving: false, dash: 0, eggs: 1, stun: 0, inv: 0, coy: 0, buf: 0, held: false, glide: 0, cut: false, save: null, sq: 0, run: i * 2, fin: null, tow: 0, streak: 0, streakT: 0, jaw: 0, air: 0, act0: true, jmp0: true, spin: 0, cheer: 0, swoop: 0 }),
   resetRound(n, info) {
-    const st = G.mst, m = G.match;
-    st.sd = !!info.suddenDeath;
-    st.twist = info.suddenDeath ? 'sprint' : (st.forceTwist || st.order[Math.min(n, st.order.length) - 1]);
-    st.c = raptorBuild(st.twist, () => this.rand());
-    st.riders = [0, 1].map(k => raptorMakeRider(k));
-    st.t = 0; st.t0 = 0; st.fin = null; st.cele = null; st.gateFlash = 0; st.goldSaid = false;
-    st.vis = raptorVisNew();
-    st.cam = { x: 0 };
-    // a player 2+ rounds behind starts with a gold egg (not in a sudden-death sprint)
-    const lead = m.wins[0] - m.wins[1];
-    for (const k of [0, 1]) { const behind = k === 0 ? -lead : lead; st.riders[k].goldStart = !info.suddenDeath && behind >= RAPTOR.goldMin; if (st.riders[k].goldStart) st.riders[k].egg = 2; }
-    // the raptors are the players: hide the platformer bodies every round (matchResetPlayers revives them)
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
+    const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = raptCourse(k); st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 7950 : RAPT.x0;
+    st.R = [0, 1].map(i => { const x = from + (i ? -26 : 26) * (n % 2 ? 1 : -1), r = this.rider(i, x, c.land.y(x)); r.on = 'g'; return r; });
+    Object.assign(st, { t: 0, t0: 0, balls: [], herd: [], over: false, cele: 0, wait: null, from, rex: c.D.rex ? { x: from - 760, y: 0, run: 0, jaw: 0, cd: 0, roar: 0 } : null, ballT: 0.4 }); G.slow = 1;
+    C.scene = c.D.scene; Lumen.look({ mist: 0, ...c.D.look }); this.put(st); Cam.reset();
   },
-  go() {
-    const st = G.mst; st.t0 = st.t;
-    for (const r of st.riders) raptorDust(st, r.x - 10, r.y, 8, 'rgba(240,220,180,0.9)');
-    Sfx.play('raptorRoar');
-  },
-  step(dt) { raptorTick(dt, true); },
-  idle(dt) {
-    const st = G.mst, m = G.match; if (!st.riders) return;
-    if (m.phase === 'end' && m.end && m.end.winner >= 0 && !st.cele) st.cele = { id: m.end.winner, t: 0 };
-    if (m.phase === 'end') { raptorTick(dt, false); return; }
-    // before GO: the raptors bounce on the spot at the start line, eager to go
-    st.t += dt;
-    for (const r of st.riders) { r.run += dt * 3; const p = G.players[r.id]; p.pendingAct = false; p.pendingJump = false; }
-    raptorVisTick(st, dt);
-    raptorCamera(st, dt, true);
-    if (m.phase === 'count' && !st.goldSaid && m.t >= 0.05) {
-      st.goldSaid = true;
-      for (const r of st.riders) if (r.goldStart) { Sfx.play('raptorGold', r.id); for (let k = 0; k < 10; k++) { const a = raptorVR() * 6.28; raptorFx(st, r.x, r.y - 90, Math.cos(a) * 90, Math.sin(a) * 90, 0.5, C.gold, 3, 0, 'spark'); } }
+  roundLines() { const st = G.mst; return st.c ? st.sd ? ['Photo Finish', 'One last stretch decides it'] : [st.c.name, st.c.hint] : null; },
+  put(st) { st.R.forEach((r, i) => Object.assign(G.players[i], { x: r.x - PW / 2, y: r.y - 62, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 })); },
+  go() { const st = G.mst; st.t0 = st.t; Sfx.play('rpGo'); st.R.forEach(r => { r.burst = 60; FX.dust(r.x - 20, r.y, -1, 9); }); if (st.rex) { Sfx.play('rpRoar'); fxShake(0.3); st.rex.roar = 1; } },
+  word(r, s, col, size = 20) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; r.w = fxAdd({ kind: 'word', str: s, x: r.x + 24, y: r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
+  step(dt) { this.tick(G.mst, dt, true); },
+  tick(st, dt, live) {
+    const c = st.c, R = st.R; st.t += dt; this.events(st, dt, live);
+    for (const r of G.tickN & 1 ? [R[1], R[0]] : R) {
+      const i = G.players[r.id].input, p = G.players[r.id], on = live && r.fin === null, inp = on ? { x: (i.right ? 1 : 0) - (i.left ? 1 : 0), down: !!i.down, jump: !!(i.up || i.jump), act: !!p.pendingAct } : { x: 0, down: false, jump: false, act: false }; p.pendingAct = p.pendingJump = false; this.run(st, r, inp, dt, live);
     }
+    this.pair(st, dt, live); this.finish(st, dt, live); this.put(st);
+    // on the last night she has to be in the picture
+    const l = R[0].x < R[1].x ? R[0] : R[1], x = st.rex; Cam.lead = x && live && l.fin === null ? { x: clamp(x.x - 30, l.x - 330, l.x), y: l.y - 90 } : null;
   },
-  tiebreak() {
-    // most hops this match, then fewer stumbles, then more speed eggs; all the same: run it again
-    const s = G.mst.stat;
-    if (s.hops[0] !== s.hops[1]) return { winner: s.hops[0] > s.hops[1] ? 0 : 1, reason: 'Most hops this match!' };
-    if (s.stumbles[0] !== s.stumbles[1]) return { winner: s.stumbles[0] < s.stumbles[1] ? 0 : 1, reason: 'Fewest stumbles this match!' };
-    if (s.eggs[0] !== s.eggs[1]) return { winner: s.eggs[0] > s.eggs[1] ? 0 : 1, reason: 'Most speed eggs this match!' };
-    return -1;
+
+  /* ---------- running ---------- */
+  // the roads a rider can stand on at x: [surface, y]
+  roads(st, x) { const L = [], c = st.c, g = c.g(x); if (g < 1e8) L.push(['g', g]); for (const p of c.plats) { if (p.x0 > x + 5) break; if (p.x1 < x) continue; const y = p.at(x); if (y !== null) L.push([p, y]); } for (const t of st.herd) { const y = this.back1(st, t, x); if (y !== null) L.push([t, y]); } return L; },
+  back1(st, t, x) { const u = (x - t.x) / RAPT.trike; return u < -46 || u > 34 ? null : t.y - RAPT.trike * (46 - Math.max(0, -u - 20) * 0.5); },
+  yOf(st, s, x) { if (s === 'g') { const y = st.c.g(x); return y < 1e8 ? y : null; } if (s.k === 'trike') return this.back1(st, s, x); return s.at(x); },
+  jump(st, r, v, held) { r.vy = -v; r.on = null; r.coy = 0; r.buf = 0; r.glide = RAPT.glideT; r.cut = !held; r.air = 0; r.sq = -0.22; },
+  trip(st, r, word, up = 250) {
+    if (r.inv > 0 || r.save || r.fin !== null) return false; r.stun = RAPT.stun; r.inv = RAPT.inv; r.burst = 0; r.hill = 0; r.base = 120; r.dash = 0; r.vy = -up; r.on = null; r.streak = 0; r.glide = 0; r.cut = false; st.stat.trips[r.id]++;
+    this.word(r, word, '#ffffff', 22); Sfx.play('rpOof', r.id); FX.hit(r.x + 26, r.y - 30, { k: 0.8, dir: 0 }); FX.dust(r.x, r.y, 1, 6); rumble(r.id, 0.4, 0.6, 140); return true;
   },
-  draw() { raptorDrawWorld(); },
-  drawTop() { raptorDrawTop(); },
-  hud() { raptorHud(); },
-  stats() {
-    const s = G.mst.stat, f = t => (t == null ? '–' : t.toFixed(1)), g = t => (t == null ? '–' : String(Math.round(t)));
-    const out = [
-      { label: 'Hops', values: s.hops.slice() },
-      { label: 'Egg dashes', values: s.dashes.slice() },
-      { label: 'Stumbles', values: s.stumbles.slice() },
-      // whole seconds here ("28.1 – 27.5" wraps onto two lines in a desktop tile); the line below gives the tenths
-      { label: 'Best secs', values: [g(s.best[0]), g(s.best[1])] },
-    ];
-    const fast = s.best[0] == null && s.best[1] == null ? null : s.best[1] == null || (s.best[0] != null && s.best[0] <= s.best[1]) ? 0 : 1;
-    const fastTxt = fast == null ? '' : ' Fastest: ' + NAMES[fast] + ' on ' + RAPTOR_DINO[fast].name + ', ' + f(s.best[fast]) + ' s.';
-    if (s.closest) out.push((s.closest.m < 0.25 ? 'Closest finish: ' + NAMES[s.closest.w] + ' by a nose!' : 'Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.') + fastTxt);
-    else if (fastTxt) out.push(fastTxt.trim());
-    // favourite paths at the forks
-    const fav = k => { const a = s.paths[k], mx = Math.max(a[0], a[1], a[2]); return mx > 0 ? RAPTOR_LANES[a.indexOf(mx)] : null; };
-    const fp = fav(0), fb = fav(1);
-    if (fp && fb) out.push(fp === fb ? 'Both raptors liked the ' + fp + ' best!' : 'Favourite paths: ' + NAMES[0] + ' the ' + fp + ', ' + NAMES[1] + ' the ' + fb + '.');
-    return out;
+  smash(st, r, o) { o.dead = st.t + 0.001; const [x, y] = [o.x === undefined ? (o.x0 + o.x1) / 2 : o.x, r.y - 26]; const col = { log: ['#a8713f', '#d9a86a', '#5f9a4a'], stump: ['#8a5a3a', '#d9b080', '#5f9a4a'], rock: ['#9a9488', '#c9c0ae', '#6f6a62'], bones: ['#fff4d8', '#d8c49a', '#ffffff'], ice: ['#dff6ff', '#8fd8f4', '#ffffff'], compy: ['#8fd07a', '#ffe27a', '#ffffff'] }[o.k] || ['#fff', '#dfe8ff', '#ffd76a']; FX.shards(x, y, 18, col, 420); FX.ring(x, y, 60, '#fff3c0', 5, 0.25); Sfx.play('rpSmash', r.id); Cam.kick(7, 2); r.burst = Math.min(RAPT.burstMax, r.burst + 26); this.word(r, o.k === 'compy' ? 'Peep!' : 'Smash!', '#ffd76a', 20); },
+  run(st, r, i, dt, live) {
+    const E = RAPT, c = st.c, o = st.R[1 - r.id], up = i.jump && !r.jmp0; r.jmp0 = i.jump; r.px = r.x; for (const k of ['inv', 'coy', 'buf', 'dash', 'cheer', 'streakT', 'swoop']) r[k] = Math.max(0, r[k] - dt); r.jaw = approach(r.jaw, 0, dt * 2.4); r.sq = approach(r.sq, 0, dt * 1.6); if (r.streakT <= 0) r.streak = 0;
+    if (r.stun > 0) { r.stun -= dt; r.spin += dt * 11; if (r.stun <= 0) r.spin = 0; } if (r.save) { this.carry(st, r, dt); return; }
+    const free = r.stun <= 0; if (up) r.buf = E.buffer; r.held = i.jump;
+    if (i.act && free && live) { if (r.eggs > 0 && r.dash <= 0) { r.eggs--; r.dash = E.dashT; r.inv = Math.max(r.inv, 0.1); r.jaw = 1; Sfx.play('rpDash', r.id); this.word(r, 'RAAH!', '#ffe08a', 23); FX.ring(r.x - 10, r.y - 40, 60, r.id ? '#9cc4ff' : '#ffb36a', 6, 0.26); if (!r.on) r.vy = Math.min(r.vy, 40); Cam.kick(-6, 0); rumble(r.id, 0.3, 0.5, 130); st.stat.eggs[r.id]++; } else if (r.eggs <= 0) Sfx.play('rpNope', r.id); }
+    // on the ground: the slope under the feet, sliding, running
+    const g = r.on, icy = g === 'g' && c.ice && c.ice(r.x) || g && g.ice; let a = 0; if (g) { const y0 = this.yOf(st, g, r.x - 9), y1 = this.yOf(st, g, r.x + 9); if (y0 !== null && y1 !== null) a = Math.atan2(y1 - y0, 18); } r.a += (((g ? a : clamp(r.vy / 1300, -0.4, 0.45)) - r.a)) * Math.min(1, dt * (g ? 16 : 6));
+    r.low = !!(g && free && i.down); r.diving = !g && free && i.down;
+    let want = r.fin !== null ? 0 : i.x > 0 ? E.fast : i.x < 0 ? E.slow : E.cruise; if (r.low && a < 0.1 && !icy) want = Math.min(want, 262); if (!free) want = 130; if (!live && r.fin === null) want = 200;
+    r.base += clamp(want - r.base, -E.dec * dt, E.acc * dt); r.burst *= Math.exp(-(r.on || r.on === 'g' ? 0.95 : 0.5) * dt); if (r.burst < 1) r.burst = 0; if (g) { const h = (a > 0 ? a * 250 * (r.low ? 1.75 : 1) * (icy ? 1.25 : 1) : a * 190); r.hill += (h - r.hill) * Math.min(1, dt * (a > 0 ? 2.6 : 3.4)); }
+    const gap = o.x - r.x; let v = r.base + r.burst + r.hill + (r.dash > 0 ? E.dash * Math.min(1, r.dash * 5) : 0) + (live && r.fin === null ? clamp((gap - 380) * 0.1, 0, 58) : 0); const mud = g === 'g' && r.dash <= 0 && c.mud.some(m => r.x > m.x0 && r.x < m.x1); if (mud) { v *= 0.56; if (Math.random() < dt * 26) fxAdd({ kind: 'drop', x: r.x - 10, y: r.y, vx: -60, vy: -90 - Math.random() * 90, life: 0.4, col: '#7a5a3a', size: 3, grav: 600 }); } r.mud = mud;
+    if (g && g.k === 'trike') v = Math.max(v, g.v + (r.base - E.cruise) * 0.55 + r.burst * 0.4 + (r.dash > 0 ? E.dash : 0));
+    if (r.fin !== null) { const tx = c.len + 300 - r.id * 96; r.x += (tx - r.x) * Math.min(1, dt * 2.2); v = (tx - r.x) * 2.2; } else r.x += v * dt; r.v = v; r.run += Math.max(0.5, v) * dt / (30 + clamp(v - 380, 0, 300) * 0.05);
+    // jumping
+    if (r.buf > 0 && free && (r.on || r.coy > 0) && r.fin === null) { const t = r.on && r.on.k === 'trike' ? r.on : null, lift = clamp(-Math.sin(a) * v * 0.35, 0, 120); this.jump(st, r, E.jump + lift, i.jump); if (t) { r.burst = clamp(t.v - r.base + 30, r.burst, E.burstMax); } Sfx.play('rpHop', r.id); FX.dust(r.x - 8, r.y, -1, 4); }
+    if (r.on) {
+      const y = this.yOf(st, r.on, r.x);
+      if (y === null) { const kick = r.on.k === 'kick'; r.vy = kick ? -790 : clamp(Math.tan(a) * v, -330, 160); if (kick) { r.burst = Math.max(r.burst, 190); this.word(r, 'WHEEE!', '#ffe08a', 26); Sfx.play('rpLeap', r.id); FX.flash(r.x, r.y - 20, 60, '#fff2c0', 0.12); if (live && !G.manual && !reduceMotion && Math.abs(gap) < 500) G.slow = 0.55; } r.on = null; r.coy = kick ? 0 : E.coyote; r.glide = E.glideT; r.cut = true; r.air = 0; }
+      else { r.y = y; for (const p of c.plats) if (p !== r.on && p.ramp && p.x0 >= r.px - 1 && p.x0 < r.x && !i.down) { const q = p.at(r.x); if (q !== null && Math.abs(q - y) < 44) { r.on = p; r.y = q; } } if (r.on !== 'g') { const gy = c.g(r.x); if (gy < r.y - 2) { r.on = 'g'; r.y = gy; } if (r.on.f && r.on.brk) { const j = clamp(Math.floor((r.x - r.on.X0) / (r.on.X1 - r.on.X0) * r.on.m), 0, r.on.m - 1); if (!r.on.f[j] && j % 7 > 3) { r.on.f[j] = 0.001; Sfx.play('rpPlank', j); } } } }
+    } else {
+      r.air += dt; if (!r.held && r.vy < -200 && !r.cut) { r.vy *= E.cut; r.cut = true; } const fl = r.held && free && r.vy > 0 && r.glide > 0 && !r.diving; r.fly = fl; if (fl) { if (r.glide === E.glideT) Sfx.play('rpFlap', r.id); r.glide -= dt; }
+      r.vy += (E.g + (r.diving ? E.dive : 0)) * dt; r.vy = Math.min(r.vy, fl ? E.glide : r.diving ? 1050 : 820); const y0 = r.y, y1 = r.y + r.vy * dt; let best = null; if (r.vy > -30) for (const [s, y] of this.roads(st, r.x)) { const was = this.yOf(st, s, r.px), from2 = was === null ? y : was; if (y0 <= from2 + 9 && y1 >= y - 1 && (!best || y < best[1])) best = [s, y]; }
+      r.y = y1;
+      if (best) this.land(st, r, best[0], best[1], live);
+      else { const wall = c.g(r.x), q = c.gapAt(r.px); if (q && wall < 1e8 && r.y > wall + 6) { if (r.y < wall + 58) { r.y = wall; r.on = 'g'; r.vy = 0; r.base = 130; r.burst = 0; r.sq = 0.3; this.word(r, 'Phew!', '#ffffff', 18); Sfx.play('rpLand', r.id); } else r.x = q.x1 - 4; } else if (!q && wall < 1e8 && r.y > wall + 20) { r.y = wall; r.on = 'g'; r.vy = 0; } if (c.gapAt(r.x) && r.y > E.B + 330) this.fallen(st, r); else if (c.gapAt(r.x) && (c.gapAt(r.x).kind === 'lava' || c.gapAt(r.x).kind === 'water') && r.y > E.B + (c.gapAt(r.x).kind === 'water' ? 100 : 130)) this.fallen(st, r); else if (c.gapAt(r.x) && r.y > E.B + 230) this.fallen(st, r); }
+    }
+    if (r.fin === null && live && !r.save) { this.meet(st, r, dt); this.pick(st, r); }
+    this.trail(st, r, dt, a, icy);
   },
-  // test access for the bot harness and the brain (no window globals)
-  test: { RAPTOR, RAPTOR_TWISTS, build: raptorBuild, gapAt: raptorGapAt, groundAt: raptorGroundAt, ceilAt: raptorCeilAt, mudAt: raptorMudAt,
-    geyserState: raptorGeyserState, trikes: raptorTrikes, herdBlocks: raptorHerdBlocks, herdWait: raptorHerdWait, compyX: raptorCompyX, forkAt: raptorForkAt },
+  trail(st, r, dt, a, icy) {
+    const k = r.dash > 0 ? 60 : r.on && (r.v > 440 || r.low && r.v > 280) ? 26 : r.on && r.v > 250 ? 7 : 0; if (Math.random() < dt * k) { const snow = st.k === 4, fire = st.k === 5; if (r.dash > 0) fxAdd({ kind: 'spark', x: r.x - 30, y: r.y - 20 - Math.random() * 44, vx: -60, vy: (Math.random() - 0.5) * 60, life: 0.4, col: r.id ? '#9cc4ff' : '#ffc06a', size: 3.4, grav: 0 }); else fxAdd({ kind: 'soft', x: r.x - 16, y: r.y - 3, vx: r.v * 0.25 - 40, vy: -30 - Math.random() * 50, life: 0.45, col: snow ? 'rgba(255,255,255,0.8)' : fire ? 'rgba(150,90,90,0.6)' : 'rgba(222,196,150,0.6)', size: r.low ? 8 : 5, grow: 10, grav: 60 }); }
+  },
+  land(st, r, s, y, live) {
+    const v = r.vy; r.y = y; r.on = s; r.vy = 0; r.fly = false; const y0 = this.yOf(st, s, r.x - 9), y1 = this.yOf(st, s, r.x + 9), a = y0 !== null && y1 !== null ? Math.atan2(y1 - y0, 18) : 0; r.sq = clamp(v / 2600, 0.05, 0.34); if (v > 200) { FX.dust(r.x, y, 1, 3); FX.dust(r.x, y, -1, 3); Sfx.play('rpLand', r.id); }
+    if (r.fin !== null || !live) return; if (a > 0.13 && r.diving && v > 420) { r.burst = Math.min(RAPT.burstMax, r.burst + 60 + a * 150); r.swoop = 0.5; st.stat.swoops[r.id]++; this.word(r, 'Swoop!', '#c8f7a0', 21); Sfx.play('rpSwoop', r.id); FX.sparks(r.x, y - 4, 10, '#eaffc0', 0, 0.8, 260); } else if (a > 0.13 && v > 420) r.burst = Math.min(RAPT.burstMax, r.burst + 26); else if (r.diving && v > 640) { r.base *= 0.86; Cam.kick(0, 4); FX.dust(r.x, y, 1, 6); }
+    if (s.k === 'trike' && !s.said) { s.said = true; this.word(r, 'Ride!', '#ffe08a', 22); Sfx.play('rpMoo'); }
+  },
+  fallen(st, r) { const c = st.c, q = c.gapAt(r.x); if (r.save) return; const hot = q && q.kind === 'lava'; r.save = { t: 0, x0: r.x, y0: r.y, x1: (q ? q.x1 : r.x) + 100 }; r.streak = 0; st.stat.trips[r.id]++; r.stun = 0; r.spin = 0; r.dash = 0; r.burst = 0; r.hill = 0; r.on = null; if (hot) { this.word(r, 'HOT! HOT!', '#ffd76a', 24); Sfx.play('rpHot', r.id); FX.sparks(r.x, r.y - 10, 18, '#ffb04a', -1.57, 1, 320); } else if (q && (q.kind === 'water' || q.kind === 'lake' || q.kind === 'cold')) { this.word(r, 'Splash!', '#dff4ff', 22); Sfx.play('rpSplash'); FX.splash(r.x, RAPT.B + 86, 1.6); } else { this.word(r, 'Whoops!', '#ffffff', 22); Sfx.play('rpWhoops', r.id); } rumble(r.id, 0.5, 0.5, 160); },
+  // Terry comes down, takes the raptor by the saddle and sets it down on the far side
+  carry(st, r, dt) { const s = r.save, c = st.c, D = RAPT.save; s.t += dt; const u = clamp((s.t - 0.22) / (D - 0.22), 0, 1), e = u * u * (3 - 2 * u), y1 = c.land.y(s.x1); r.x = s.x0 + (s.x1 - s.x0) * e; r.y = s.y0 + (y1 - 34 - s.y0) * e - Math.sin(u * 3.1416) * 90; r.v = 0; r.vy = 0; r.a *= 0.9; r.run += dt * 9; if (s.t >= D) { r.save = null; r.vy = 0; r.on = null; r.base = 210; r.inv = 0.9; r.y = Math.min(r.y, y1 - 2); } },
+  // everything in the way
+  meet(st, r, dt) {
+    const c = st.c, E = RAPT, dashing = r.dash > 0, top = r.y - (r.low ? E.low : E.tall);
+    for (const o of c.obs) { if (o.x > r.x + 90) break; if (o.x < r.x - 90 || o.dead) continue; const gy = o.gy === undefined ? (o.gy = this.under(st, o)) : o.gy; if (o.k === 'compy') continue; const dx = Math.abs(o.x - r.x - 8); if (dx < o.w / 2 + 14 && r.y > gy - o.h + 9 && top < gy) { if (dashing) this.smash(st, r, o); else if (this.trip(st, r, { log: 'Oof! Log!', rock: 'Bonk!', bones: 'Clatter!', stump: 'Oof!', ice: 'Crack!' }[o.k])) o.hit = st.t; } else if (o.x < r.x - o.w / 2 - 14 && o.x > r.px - o.w / 2 - 14 && !r.on && r.y < gy - o.h + 9) { st.stat.hops[r.id]++; if (r.y > gy - o.h - 26) { r.burst = Math.min(E.burstMax, r.burst + 24); FX.sparks(r.x - 6, r.y, 5, '#fff3b4', Math.PI, 0.6, 180); Sfx.play('rpNear', r.id); } } }
+    for (const o of c.obs) { if (o.k !== 'compy' || o.dead) continue; if (Math.abs(o.x - r.x - 8) < 24 && r.y > o.y - o.h + 6 && r.y < o.y + 30) { if (dashing) this.smash(st, r, o); else if (r.inv <= 0) { r.inv = 0.5; r.base *= 0.62; r.burst *= 0.5; o.dead = st.t + 0.001; this.word(r, 'Peep!', '#ffffff', 18); Sfx.play('rpPeep', r.id); FX.shards(o.x, o.y - 16, 6, ['#8fd07a', '#ffe27a'], 260); } } }
+    for (const b of c.bars) { if (b.x0 > r.x + 60) break; if (b.x1 < r.x - 60 || b.dead) continue; const gy = b.gy === undefined ? (b.gy = this.under(st, { x: (b.x0 + b.x1) / 2, up: b.up })) : b.gy, y1 = gy - b.h; if (r.x + 20 > b.x0 && r.x - 12 < b.x1 && top < y1 && r.y > y1 - 120 && r.y < gy + 40) { if (dashing) { b.dead = st.t + 0.001; this.smash(st, r, { k: 'log', x: (b.x0 + b.x1) / 2 }); } else this.trip(st, r, 'Bonk! Duck!', 60); } }
+    for (const s of c.springs) if (Math.abs(s.x - r.x) < 30 && r.vy >= 0 && r.y > c.land.y(s.x) - 34 && r.y < c.land.y(s.x) + 8 && !r.low) { s.t = 0; this.jump(st, r, s.v, true); r.cut = true; r.sq = -0.34; this.word(r, 'Boing!', '#ffe08a', 22); Sfx.play('rpBoing', r.id); }
+    for (const p of c.plats) if (p.k === 'mammoth' && r.on === 'g' && p.toss > 1.2 && Math.abs(r.x - p.x + 150 * p.s) < 24 && !r.low) { p.toss = 0; this.jump(st, r, 860, true); r.cut = true; r.burst = Math.min(E.burstMax, r.burst + 60); this.word(r, 'Upsy-daisy!', '#dff4ff', 22); Sfx.play('rpTrunk'); }
+    for (const w of c.vents) if (w.on > 0 && Math.abs(w.x - r.x) < 30 && r.y > c.land.y(w.x) - (w.kind === 'fire' ? 150 : 40) && r.y < c.land.y(w.x) + 10) { if (w.kind === 'fire') { if (!dashing) this.trip(st, r, 'Hot!', 420); } else if (r.vy > -300) { this.jump(st, r, 960, true); r.cut = true; r.burst = Math.min(E.burstMax, r.burst + 50); this.word(r, 'Whoosh!', '#eafcff', 24); Sfx.play('rpWhoosh', r.id); } }
+    for (const b of st.balls) if (!b.off && Math.hypot(b.x - r.x, b.y - b.r - r.y + (r.low ? 18 : 34)) < b.r + (r.low ? 14 : 24)) { if (dashing) { b.off = true; FX.shards(b.x, b.y - b.r, 20, ['#ffffff', '#cfe8f6'], 380); Sfx.play('rpSnow'); this.word(r, 'Smash!', '#ffffff', 20); } else if (this.trip(st, r, 'Snowball!', 300)) { b.off = true; FX.shards(b.x, b.y - b.r, 20, ['#ffffff', '#cfe8f6'], 380); Sfx.play('rpSnow'); } }
+  },
+  // the ground something stands on: the road above when it was put up there
+  under(st, o) { if (o.up) for (const p of st.c.plats) if (o.x > p.x0 && o.x < p.x1) { const y = p.at(o.x); if (y !== null) return y; } return st.c.land.y(o.x); },
+  pick(st, r) {
+    const c = st.c, i = r.id, my = r.y - (r.low ? 26 : 44);
+    for (const e of c.eggs) { if (e.x > r.x + 60) break; if (e.got[i] || e.x < r.x - 60) continue; if (Math.abs(e.x - r.x) < 34 && Math.abs(e.y - my) < 50) { e.got[i] = 1; if (r.eggs < RAPT.dashMax) r.eggs++; r.burst = Math.min(RAPT.burstMax, r.burst + 20); r.cheer = 0.4; this.word(r, r.eggs >= RAPT.dashMax ? 'Full!' : 'Dash egg!', '#ffe08a', 18); Sfx.play('rpEgg', i); FX.sparks(e.x, e.y, 14, '#ffe08a', null, 1, 220); FX.ring(e.x, e.y, 34, '#fff2c0', 4, 0.3); } }
+    for (const b of c.ber) { if (b.x > r.x + 50) break; if (b.got[i] || b.x < r.x - 50) continue; if (Math.abs(b.x - r.x) < 26 && Math.abs(b.y - my) < 46) { b.got[i] = 1; r.burst = Math.min(RAPT.burstMax, r.burst + 11); r.streak++; r.streakT = 0.7; Sfx.play('rpBerry', Math.min(9, r.streak)); FX.sparks(b.x, b.y, 4, i ? '#a6cbff' : '#ffbe8a', null, 1, 130); } }
+  },
+
+  /* ---------- what the land does ---------- */
+  events(st, dt, live) {
+    const c = st.c, R = st.R, lead = Math.max(R[0].x, R[1].x), last = Math.min(R[0].x, R[1].x), t = st.t;
+    for (const s of c.springs) s.t += dt; for (const p of c.plats) { if (p.k === 'mammoth') p.toss += dt; else if (p.k === 'bronto') { const here = R.some(r => r.on === p); p.n += (Math.sin(t * 1.05 + p.a) * 15 - 4 - p.n) * Math.min(1, dt * 3); if (here && !p.said) { p.said = true; Sfx.play('rpMoo'); } } else if (p.f) for (let j = 0; j < p.m; j++) if (p.f[j]) p.f[j] += dt; }
+    for (const o of c.obs) if (o.k === 'compy') { if (o.y === undefined) { o.y = c.land.y(o.x); o.v = 0; } if (!o.dead && o.x - lead < 620) { o.v = approach(o.v, -70, dt * 300); o.x += o.v * dt; o.y = c.land.y(o.x); } }
+    // steam and fire out of the ground
+    for (const w of c.vents) { const u = (t + w.ph) % w.per, on = u > w.per - 0.85; w.warn = u > w.per - 1.4 && !on; if (on && !w.on && Math.abs(w.x - lead) < 700) Sfx.play(w.kind === 'fire' ? 'rpJet' : 'rpSteam'); w.on = on ? 1 : 0; }
+    // giant trees: a crack, a shadow, down it comes
+    for (const p of c.trees) { if (p.t < 0) { if (live && lead > p.x - p.trig) { p.t = 0; Sfx.play('rpCrack'); if (Math.abs(p.x - lead) < 900) fxShake(0.12); } continue; } const was = p.t; p.t += dt; if (was < 0.72 && p.t >= 0.72) Sfx.play('rpTimber'); if (was < RAPT.treeT && p.t >= RAPT.treeT) { Sfx.play('rpThud'); fxShake(0.5); Cam.kick(0, 12); for (let i = 0; i < 9; i++) FX.dust(p.x + p.l * (0.3 + i * 0.085), c.land.y(p.x + p.l * (0.3 + i * 0.085)), i % 2 ? 1 : -1, 3); FX.shards(p.x1, p.y1, 22, ['#5f9a4a', '#8a5a3a', '#c8d86a'], 380); for (const r of R) { if (r.save || r.fin !== null || r.x < p.x + 50 || r.x > p.x1 + 20) continue; const y = p.at(r.x); if (y !== null && r.y > y + 4 && r.y - RAPT.low < y + 56) { r.inv = r.dash > 0 ? r.inv : 0; if (r.dash > 0) { r.on = p; r.y = y; r.vy = 0; } else { this.trip(st, r, 'Timber!', 120); r.on = p; r.y = y; r.vy = 0; } } } } }
+    // the herd comes from behind
+    for (const h of c.herds) if (!h.on && live && lead > h.x) { h.on = true; Sfx.play('rpHerd'); for (let i = 0; i < h.m; i++) st.herd.push({ k: 'trike', x: last - 420 - i * 250, y: 0, v: 505 + (i % 2) * 14, end: h.end - i * 130, run: i * 1.3, i, col: ['#c9803e', '#8f6a9c', '#6f8f5c', '#b8674a', '#5f86a8', '#a88a4a'][i % 6] }); HUD.chapter('Stampede!', 'Jump on and ride'); }
+    for (const q of st.herd) { const rest = q.x > q.end; q.v = approach(q.v, rest ? 0 : 505 + (q.i % 2) * 14, dt * (rest ? 420 : 200)); q.x += q.v * dt; q.y = c.land.y(q.x); q.run += q.v * dt / 26; if (q.v > 300 && Math.random() < dt * 14) FX.dust(q.x - 60, q.y, -1, 1); }
+    // snowballs, icicles, burning rocks
+    if (c.snow && live) { const z = c.snow.find(q => lead > q[0] && last < q[1]); if (z && (st.ballT -= dt) <= 0) { st.ballT = 2.3; const x = last - 560; if (x > 200) { st.balls.push({ x, y: c.land.y(x), r: 17, v: 560, rot: 0, z, vy: 0 }); Sfx.play('rpRoll'); } } }
+    for (const b of st.balls) { b.x += b.v * dt; b.r = Math.min(44, b.r + dt * 9); b.rot += b.v * dt / b.r; const g = c.g(b.x); if (g < 1e8 && b.y >= g - 4) { b.y = g; b.vy = 0; } else { b.vy += 1700 * dt; b.y += b.vy * dt; if (g < 1e8 && b.y > g) b.y = g; } if (b.y > RAPT.B + 240 || b.x > Math.max(lead + 720, 0) || b.x > b.z[1] + 500) b.off = true; if (Math.random() < dt * 18) fxAdd({ kind: 'soft', x: b.x - b.r * 0.5, y: b.y - 4, vx: -20, vy: -50, life: 0.5, col: 'rgba(255,255,255,0.75)', size: 7, grow: 12, grav: 40 }); } st.balls = st.balls.filter(b => !b.off);
+    for (const f of c.ices) { if (f.t < 0) { if (live && lead > f.x - 330) { f.t = 0; f.gy = this.under(st, f); for (const p of c.plats) if (p.k === 'floe' && f.x > p.x0 && f.x < p.x1) f.gy = p.at(f.x); Sfx.play('rpCrack'); } continue; } if (f.done) continue; f.t += dt; const u = clamp((f.t - 0.5) / 0.34, 0, 1); f.y = f.gy - 330 * (1 - u * u); if (u > 0) for (const r of R) if (!r.save && Math.abs(r.x - f.x) < 30 && r.y > f.y - 20 && r.y - 70 < f.y + 6) this.trip(st, r, 'Brrr!', 200); if (u >= 1) { f.done = 1; FX.shards(f.x, f.gy - 12, 18, ['#dff6ff', '#8fd8f4', '#ffffff'], 340); Sfx.play('rpIce'); } }
+    for (const f of c.falls) { if (f.t < 0) { if (live && lead > f.x - 560) { f.t = 0; f.gy = c.land.y(f.x); Sfx.play('rpFall'); } continue; } if (f.done) { f.done += dt; continue; } f.t += dt; if (f.t >= 1.15) { f.done = 0.001; Sfx.play('rpBoom'); fxShake(0.34); FX.boom(f.x, f.gy - 8, 1.3); FX.dust(f.x, f.gy, 1, 8); FX.dust(f.x, f.gy, -1, 8); for (const r of R) if (!r.save && Math.abs(r.x - f.x) < 58 && r.y > f.gy - 90) this.trip(st, r, 'Ouch!', 420); } }
+    this.rexRun(st, dt, live, last);
+    if (!live && G.match.phase === 'end') { st.cele += dt; if (Math.random() < dt * 5) this.pop(c.len + 180 + (Math.random() - 0.5) * 700, RAPT.B - 230 - Math.random() * 200); }
+  },
+  // she keeps right behind the last one. A bite throws you forward (that is how you catch up)
+  rexRun(st, dt, live, last) {
+    const x = st.rex; if (!x) return; const c = st.c, over = !live || st.R.some(r => r.fin !== null), l = st.R[0].x < st.R[1].x ? st.R[0] : st.R[1]; x.cd = Math.max(0, x.cd - dt); x.roar = Math.max(0, x.roar - dt * 0.8); const wantX = over ? x.x : last - 236 - 74 * Math.sin(st.t * 0.9) - (x.cd > 0 ? 190 : 0), d = wantX - x.x, v = over ? 0 : clamp(d * 1.7 + 330, 120, 620); x.v = approach(x.v || 0, v, dt * 900); if (st.t0 || live) x.x += x.v * dt; const y = RAPT.B - c.hf(x.x); x.y += (y - x.y) * Math.min(1, dt * 12) * (x.y ? 1 : 1e3); x.run += x.v * dt / 62; const near = l.x - x.x; x.jaw = approach(x.jaw, near < 260 || x.roar > 0 ? 1 : 0.25, dt * 5);
+    if (live && near < 172 && x.cd <= 0 && !l.save && l.fin === null && l.inv <= 0) { x.cd = 3.4; x.jaw = 0; l.on = null; l.vy = -650; l.burst = 290; l.inv = 1.5; l.stun = 0; l.glide = RAPT.glideT; l.cut = true; l.coy = 0; this.word(l, 'CHOMP!', '#ffd76a', 28); Sfx.play('rpChomp'); fxShake(0.4); FX.hit(l.x - 40, l.y - 40, { k: 1.1 }); FX.shards(l.x - 40, l.y - 44, 16, l.id ? ['#5b95ff', '#ffffff'] : ['#ff6b4a', '#ffd35c'], 320); rumble(l.id, 0.7, 0.8, 220); }
+    if (live && x.v > 200 && Math.floor(x.run / 3.1416) !== x.step) { x.step = Math.floor(x.run / 3.1416); Sfx.play('rpStomp'); if (near < 700) fxShake(0.07); FX.dust(x.x + 30, y, -1, 2); }
+  },
+  pop(x, y) { const col = ['#ffb04a', '#8ff0b4', '#a6cbff', '#ff8a8a', '#ffe08a'][Math.floor(Math.random() * 5)]; FX.flash(x, y, 50, col, 0.14); FX.sparks(x, y, 26, col, null, 1, 300); FX.sparks(x, y, 10, '#ffffff', null, 1, 170); Sfx.play('rpPop'); },
+
+  /* ---------- the two of them ---------- */
+  pair(st, dt, live) {
+    const [A, B] = st.R; if (!live || A.fin !== null || B.fin !== null) return;
+    if (!A.save && !B.save) for (const [r, o] of [[A, B], [B, A]]) {
+      const dx = o.x - r.x, dy = o.y - r.y;
+      if (r.dash > 0 && o.dash <= 0 && Math.abs(dx + 10) < 58 && Math.abs(dy) < 56 && o.inv <= 0 && st.t - st.t0 > 2) { this.trip(st, o, 'Bowled over!', 380); Sfx.play('rpPow'); hitStop(0.05); Cam.punch(0.05); r.burst = Math.min(RAPT.burstMax, r.burst + 40); }
+      else if (r.vy > 90 && !r.on && dy > 40 && dy < 92 && Math.abs(dx) < 42 && !(r.frog > st.t)) { r.frog = st.t + 0.6; this.jump(st, r, 610, r.held); r.burst = Math.min(RAPT.burstMax, r.burst + 80); o.sq = 0.5; o.base *= 0.72; o.burst *= 0.5; st.stat.frogs[r.id]++; this.word(r, 'Leapfrog!', '#c8f7a0', 24); Sfx.play('rpFrog', r.id); FX.ring(o.x, o.y - 74, 40, '#eaffc0', 5, 0.25); }
+    }
+    if (A.dash > 0 && B.dash > 0 && Math.abs(A.x - B.x) < 50 && Math.abs(A.y - B.y) < 50 && !(st.clash > st.t)) { st.clash = st.t + 0.8; Sfx.play('rpPow'); FX.hit((A.x + B.x) / 2, A.y - 40, { k: 1 }); const f = A.x > B.x ? A : B, l = f === A ? B : A; f.burst += 60; l.dash = 0; }
+    if (A.on && A.on === B.on && Math.abs(A.x - B.x) < 40 && A.dash <= 0 && B.dash <= 0) { const n = A.x === B.x ? 1 : Math.sign(B.x - A.x), p = (40 - Math.abs(B.x - A.x)) * dt * 3; A.x -= n * p; B.x += n * p; }
+    // nobody is left out of the picture: Terry brings the last one closer
+    const [f, l] = A.x > B.x ? [A, B] : [B, A]; if (f.x - l.x > RAPT.tow && !l.save && !f.save) { let x = Math.min(f.x + f.v * RAPT.save - 420, st.c.len - 900); for (const q of st.c.gaps) if (x > q.x0 - 60 && x < q.x1 + 60) x = q.x0 - 200; if (x > l.x + 60) { l.save = { t: 0, x0: l.x, y0: l.y, x1: x }; l.stun = l.spin = l.dash = 0; l.on = null; this.word(l, 'Terry taxi!', '#dff4ff', 20); Sfx.play('rpTaxi'); } }
+  },
+  finish(st, dt, live) {
+    const c = st.c, R = st.R, lead = Math.max(R[0].x, R[1].x); for (const r of R) if (r.fin === null && r.x >= c.len && !r.save) { r.fin = st.t - (r.x - c.len) / Math.max(1, r.v); r.stun = r.spin = r.dash = 0; r.cheer = 9; const tm = r.fin - st.t0; if (!st.sd && (st.stat.best[r.id] === null || tm < st.stat.best[r.id])) st.stat.best[r.id] = tm; if (st.over === false) st.over = r.id; Sfx.play('rpGate', r.id); Cam.punch(0.08); fxShake(0.24); FX.flash(c.len, r.y - 50, 150, '#fff2c0', 0.2); confetti(c.len + 40, r.y - 90); }
+    if (live && !G.manual && !reduceMotion) { const gap = Math.abs(R[0].x - R[1].x), near = c.len - lead < 300 && c.len - lead > 0 && gap < 130; if (near) G.slow = 0.4; else if (G.slow < 1 && !(R.some(r => !r.on && r.x > 9880 && st.k === 3))) G.slow = 1; }
+    if (!live) return; const [a, b] = R; if (a.fin === null && b.fin === null) { if (st.t - st.t0 > 90) matchRoundEnd(a.x > b.x ? 0 : 1, 'Farther along at the bell!'); return; } if (st.wait === null) st.wait = 0.04; st.wait -= dt; if (st.wait > 0 && (a.fin === null || b.fin === null)) return; st.wait = null; G.slow = 1;
+    if (a.fin !== null && b.fin !== null && Math.abs(a.fin - b.fin) <= RAPT.photo) { matchRoundEnd(-1, 'A dead heat!'); return; } const w = a.fin !== null && (b.fin === null || a.fin < b.fin) ? 0 : 1, l = R[1 - w], m = l.fin !== null ? l.fin - R[w].fin : (c.len - l.x) / Math.max(220, l.v); if (!st.stat.closest || m < st.stat.closest.m) st.stat.closest = { w, m }; matchRoundEnd(w, m < 0.25 ? 'By a snout!' : 'Home first by ' + m.toFixed(1) + ' seconds!');
+  },
+  idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; if (m.phase === 'end') { this.tick(st, dt, false); return; } st.t += dt; for (const r of st.R) { r.y = st.c.land.y(r.x); r.v = 0; } for (const p of st.c.plats) if (p.k === 'bronto') p.n = Math.sin(st.t * 1.05 + p.a) * 15 - 4; if (st.rex) { st.rex.y = RAPT.B - st.c.hf(st.rex.x); st.rex.jaw = 0.2; } this.put(st); },
+  tiebreak() { const s = G.mst.stat.hops; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'Most hops this match!' }; },
+  stats() { const s = G.mst.stat, f = t => (t === null ? '–' : t.toFixed(1)); const o = [{ label: 'Hops', values: s.hops.slice() }, { label: 'Dashes', values: s.eggs.slice() }, { label: 'Swoops', values: s.swoops.slice() }, { label: 'Leapfrogs', values: s.frogs.slice() }, { label: 'Best round', values: [f(s.best[0]), f(s.best[1])] }]; if (s.closest) o.push('Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.'); return o; },
+  music: () => ({ song: G.mst && G.mst.k === 5 ? 'raptorrex' : 'raptorrun' }),
+
+  /* ---------- pictures ---------- */
+  sp: (k, w, h, ox, oy, f, q) => artSprite('ra' + k, w, h, ox, oy, f, q || 1.3),
+  see: (V, x0, x1, m = 80) => x1 > V.x - m && x0 < V.x + V.w + m,
+  back() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return;
+    // what holds the high roads up, the trees that will fall
+    for (const p of c.plats) if (this.see(V, p.x0, p.x1, 260)) { if (['branch', 'ledge', 'ledge2', 'floe'].includes(p.k)) { const h = Math.round(c.land.y((p.x0 + p.x1) / 2) - p.y0) + 60; blitSprite(this.sp('sup' + st.k + '|' + p.i, p.x1 - p.x0 + 300, h + 500, 150, 460, q => RAPTart.support(q, p, h, st.k), 1.1), p.x0, p.y0); } else if (p.k === 'tree') this.tree(st, p); else if (p.k === 'kick') blitSprite(this.sp('pl' + st.k + '|' + p.i, 420, 460, 180, 170, q => RAPTart.road(q, p, st.k), 1.25), p.x0, p.y0); }
+    for (const b of c.bars) if (this.see(V, b.x0, b.x1, 200)) { const y = b.gy === undefined ? (b.gy = this.under(st, { x: (b.x0 + b.x1) / 2, up: b.up })) : b.gy; if (!b.dead) blitSprite(this.sp('post' + b.k + '|' + b.h, 300, 520, 130, 480, q => RAPTart.post(q, b.k, b.h), 1.15), (b.x0 + b.x1) / 2, y); }
+    if (V.x + V.w > c.len - 700) this.home(st, 0);
+    c.land.draw(); for (const m of c.mud) if (this.see(V, m.x0, m.x1)) RAPTart.mud(ctx, m, x => c.land.y(x), t);
+  },
+  draw() {
+    const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return; const near = (o, m = 90) => o.x > V.x - m && o.x < V.x + V.w + m;
+    if (V.x < st.from + 400 && !st.sd) this.startLine(st);
+    for (const p of c.plats) if (p.k === 'bronto' && this.see(V, p.x0, p.x1, 120)) { ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.dir, 1); DINO.bronto(ctx, p.s, { t: t + p.a, col: p.col, belly: p.belly, tail: [[-242, -95, 4], [-196, -95, 9], [-150, -93, 15], [-106, -87, 23], [-66, -80, 30]], neck: [[46, -85, 24], [92, -98 + p.n * 0.3, 16], [142, -107 + p.n * 0.7, 13], [190, -109 + p.n, 12.5]], headA: 0.1 + p.n * 0.004, chew: true, gaze: [-0.5, -0.4] }); ctx.restore(); }
+    for (const q of c.gaps) if (this.see(V, q.x0, q.x1, 60)) RAPTart.pit(ctx, q, t, 0, c);
+    for (const p of c.plats) if (this.see(V, p.x0, p.x1, 160)) this.plat(st, p, t);
+    for (const s of c.springs) if (near(s)) { const k = s.t < 0.7 ? Math.exp(-s.t * 6) * Math.cos(s.t * 26) * 0.4 : Math.sin(t * 2 + s.x) * 0.02; ctx.save(); ctx.translate(s.x, c.land.y(s.x) + 4); ctx.scale(1 + k * 0.6, 1 - k); blitSprite(this.sp('spr' + st.k, 110, 80, 55, 68, q => RAPTart.spring(q, st.k), 1.4), 0, 0); ctx.restore(); if (st.k === 5) Lumen.lamp(s.x, c.land.y(s.x) - 24, 150, '#ff9a5a', 0.6); }
+    for (const w of c.vents) if (near(w, 160)) RAPTart.vent(ctx, w, c.land.y(w.x), t);
+    for (const o of c.obs) if (near(o) && !o.dead) { const y = o.k === 'compy' ? (o.y === undefined ? c.land.y(o.x) : o.y) : o.gy === undefined ? this.under(st, o) : o.gy; if (o.k === 'compy') { ctx.save(); ctx.translate(o.x, y); ctx.scale(o.v ? -1.1 : 1.1, 1.1); const f = Math.floor((o.v ? t * 13 + o.i : Math.sin(t * 1.5 + o.i) * 0.6) / 6.2832 * 8) & 7; blitSprite(this.sp('cp' + (o.i % 3) + f, 70, 50, 32, 42, q => DINO.compy(q, { run: f / 8 * 6.2832, col: ['#7fc06a', '#e0a04a', '#6fb8c8'][o.i % 3] }), 1.5), 0, 0); ctx.restore(); } else { const sh = o.hit && st.t - o.hit < 0.3 ? Math.sin((st.t - o.hit) * 60) * 4 : 0; blitSprite(this.sp('ob' + o.k + st.k + o.i % 3, 150, 100, 75, 84, q => RAPTart.ob(q, o.k, st.k, o.i % 3), 1.35), o.x + sh, y + 3); } }
+    for (const b of c.ber) if (near(b, 20) && !(b.got[0] && b.got[1])) { ctx.globalAlpha = b.got[0] || b.got[1] ? 0.35 : 1; blitSprite(this.sp('ber' + st.k, 30, 32, 15, 17, q => RAPTart.berry(q, st.k), 1.6), b.x, b.y + Math.sin(t * 3 + b.i * 0.7) * 2.6); } ctx.globalAlpha = 1;
+    for (const e of c.eggs) if (near(e, 60) && !(e.got[0] && e.got[1])) this.eggAt(e.x, e.y + Math.sin(t * 2.4 + e.i) * 4, 1, t + e.i, e.got[0] || e.got[1] ? 0.4 : 1);
+    for (const q of st.herd) if (near(q, 160)) { const f = q.v > 20 ? Math.floor(q.run / 6.2832 * 10) % 10 : 10; ctx.save(); ctx.translate(q.x, q.y + 3); ctx.rotate(clamp(Math.atan2(c.land.y(q.x + 30) - c.land.y(q.x - 30), 60), -0.4, 0.4)); ctx.scale(RAPT.trike, RAPT.trike); blitSprite(this.sp('tri' + q.col + f, 150, 100, 72, 86, z => DINO.trike(z, { col: q.col, frill: ['#c95a44', '#e0a040', '#8f3f4f', '#4f8f8a', '#d9764a', '#6f5a9c'][q.i % 6], run: f === 10 ? undefined : f / 10 * 6.2832, mood: f === 10 ? 'joy' : 'happy' }), 2), 0, 0); ctx.restore(); }
+    if (st.rex) this.rexDraw(st, V, t);
+    for (const b of st.balls) if (near(b, 80)) { ctx.save(); ctx.translate(b.x, b.y - b.r); ctx.rotate(b.rot); ctx.scale(b.r / 40, b.r / 40); blitSprite(this.sp('ball', 100, 100, 50, 50, q => RAPTart.ball(q), 1.3), 0, 0); ctx.restore(); }
+    // who is ahead is painted last
+    const [a, b] = st.R[0].x < st.R[1].x ? [st.R[0], st.R[1]] : [st.R[1], st.R[0]]; this.shadow(st, a); this.shadow(st, b); this.riderDraw(st, a); this.riderDraw(st, b); for (const p of G.players) p.alive = false;   // (they ride: painted above)
+  },
+  drawTop() {
+    for (const p of G.players) p.alive = true; const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return;
+    for (const b of c.bars) if (this.see(V, b.x0, b.x1, 160) && !b.dead) { blitSprite(this.sp('bar' + b.k + '|' + (b.x1 - b.x0), 260, 330, 130, 280, q => RAPTart.bar(q, b.k, b.x1 - b.x0), 1.25), (b.x0 + b.x1) / 2, b.gy - b.h); if (b.k === 3) Lumen.lamp((b.x0 + b.x1) / 2, b.gy - b.h - 20, 170, '#ff7a3a', 0.6); }
+    for (const q of c.gaps) if (this.see(V, q.x0, q.x1, 60)) RAPTart.pit(ctx, q, t, 1, c);
+    for (const p of c.trees) if (p.t >= 0 && p.t < RAPT.treeT && this.see(V, p.x0, p.x1, 200)) { const u = p.t / RAPT.treeT; ctx.save(); ctx.globalAlpha = 0.1 + 0.34 * u; ctx.fillStyle = '#10160c'; for (let i = 0; i < 14; i++) { const x = p.x + p.l * (i + 0.5) / 14, y = c.land.y(x); if (y < RAPT.B + 60) { ctx.beginPath(); ctx.ellipse(x, y + 2, p.l / 24 * (0.4 + u), 7, 0, 0, 6.3); ctx.fill(); } } ctx.restore(); }
+    for (const f of c.ices) if (f.t >= 0 && !f.done && near2(f)) { const s = f.t < 0.5 ? Math.sin(f.t * 60) * 2 : 0; blitSprite(this.sp('icy', 50, 110, 25, 96, q => RAPTart.icicle(q), 1.4), f.x + s, f.y); ctx.fillStyle = 'rgba(16,36,70,' + (0.16 + f.t * 0.3) + ')'; ctx.beginPath(); ctx.ellipse(f.x, f.gy + 1, 24, 5, 0, 0, 6.3); ctx.fill(); }
+    for (const f of c.falls) if (f.t >= 0 && !f.done && near2(f)) RAPTart.meteor(ctx, f, t); if (V.x + V.w > c.len - 700) this.home(st, 1);
+    for (const r of st.R) if (r.save) this.terry(st, r, t);
+    function near2(o) { return o.x > V.x - 300 && o.x < V.x + V.w + 300; }
+  },
+  plat(st, p, t) {
+    const w = p.x1 - p.x0; if (['branch', 'ledge', 'ledge2', 'floe', 'slab'].includes(p.k)) { const dy = p.k === 'slab' ? Math.sin(t * 1.4 + p.i) * 2 : 0; blitSprite(this.sp('pl' + st.k + '|' + p.i, w + 160, 360, 80, 150, q => RAPTart.road(q, p, st.k, x => st.c.land.y(x)), 1.25), p.x0, p.y0 + dy); }
+    else if (p.k === 'mammoth') { const up = p.toss < 0.9 ? (p.toss < 0.16 ? p.toss / 0.16 : 1 - (p.toss - 0.16) / 0.74) : 0, f = Math.round(up * 6); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(p.s * -1, p.s); ctx.translate(-10, 0); blitSprite(this.sp('mam' + p.col + f, 340, 290, 130, 272, q => DINO.mammoth(q, { col: p.col, trunk: f / 6, mood: 'joy' }), 1.4), 0, 0); ctx.restore(); }
+    else if (p.k === 'bridge') RAPTart.bridge(ctx, p, t); else if (p.k === 'tree' && p.t >= RAPT.treeT) this.tree(st, p, 1);
+  },
+  // a giant tree: standing, leaning, down
+  tree(st, p, down) {
+    if (!down && p.t >= RAPT.treeT) return; const u = p.t < 0 ? 0 : p.t / RAPT.treeT, k = u >= 1 ? 1 : Math.pow(clamp((u - 0.16) / 0.84, 0, 1), 2.6), after = p.t > RAPT.treeT ? Math.exp(-(p.t - RAPT.treeT) * 6) * Math.sin((p.t - RAPT.treeT) * 30) * 0.018 : 0, sh = p.t > 0 && u < 0.3 ? Math.sin(p.t * 50) * 0.006 : 0, a0 = -1.5 + (p.seed % 3) * 0.03, a = a0 + (p.ang - a0) * k + sh - after;
+    ctx.save(); ctx.translate(p.x, p.y0); ctx.rotate(a); blitSprite(this.sp('tree' + st.k + '|' + p.i, p.len + 320, 400, 90, 200, q => RAPTart.bigTree(q, p), 1.15), 0, 0); ctx.restore(); if (p.t >= 0 && u < 1 && Math.random() < 0.5) { const l = p.len * (0.5 + Math.random() * 0.5); FX.leaves(p.x + Math.cos(a) * l, p.y0 + Math.sin(a) * l, 1, ['#7fb558', '#c8d86a', '#d9a04a']); }
+  },
+  eggAt(x, y, s, t, a = 1) { ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(s, s); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.rotate(t * 0.5); blitSprite(this.sp('rays', 90, 90, 45, 45, q => { for (let i = 0; i < 9; i++) { q.rotate(0.698); const g = q.createLinearGradient(0, 0, 42, 0); g.addColorStop(0, 'rgba(255,214,110,0.5)'); g.addColorStop(1, 'rgba(255,214,110,0)'); q.fillStyle = g; q.beginPath(); q.moveTo(0, 0); q.lineTo(42, -6); q.lineTo(42, 6); q.fill(); } }, 1), 0, 0); ctx.restore(); ctx.rotate(Math.sin(t * 2) * 0.12); blitSprite(this.sp('egg', 40, 48, 20, 25, q => DINO.egg(q, 13, { col: '#ffd45e', spot: '#ff8a3a', seed: 3 }), 1.7), 0, 0); ctx.restore(); if (a > 0.5) Lumen.lamp(x, y, 120 * s, '#ffd070', 0.6); },
+  shadow(st, r) { const g = r.on && r.on !== 'g' ? r.y : st.c.g(r.x); if (g > 1e8) return; const h = clamp((g - r.y) / 260, 0, 1); ctx.fillStyle = 'rgba(16,14,30,' + (0.34 * (1 - h * 0.7)) + ')'; ctx.save(); ctx.translate(r.x, g + 2); ctx.rotate(r.on ? r.a : 0); ctx.beginPath(); ctx.ellipse(0, 0, 46 * (1 - h * 0.4), 6.5, 0, 0, 6.3); ctx.fill(); ctx.restore(); },
+  riderDraw(st, r) {
+    const t = st.t, p = G.players[r.id], E = RAPTart.pets[r.id], gone = r.fin !== null, won = gone && st.over === r.id, stun = r.stun > 0, air = !r.on, sit = r.save, S = 1.12; ctx.save(); ctx.translate(r.x, r.y);
+    // speed: fire behind a dash, lines behind a burst
+    if (r.dash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = Math.min(1, r.dash * 5), g = ctx.createLinearGradient(50, 0, -170, 0), q = r.id ? ['190,220,255', '90,150,255'] : ['255,240,180', '255,130,50']; g.addColorStop(0, 'rgba(' + q[0] + ',' + 0.8 * k + ')'); g.addColorStop(0.4, 'rgba(' + q[1] + ',' + 0.45 * k + ')'); g.addColorStop(1, 'rgba(' + q[1] + ',0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(60, -46); ctx.quadraticCurveTo(30, -104, -40, -84); ctx.lineTo(-170 - Math.random() * 30, -48); ctx.lineTo(-40, -8); ctx.quadraticCurveTo(40, 0, 60, -46); ctx.fill(); ctx.restore(); }
+    else if (r.v > 430 && !stun) { ctx.strokeStyle = 'rgba(255,255,255,' + clamp((r.v - 420) / 260, 0.1, 0.5) + ')'; ctx.lineWidth = 2; ctx.lineCap = 'round'; for (let i = 0; i < 5; i++) { const x = -20 - ((t * 700 + i * 47) % 130), y = -14 - i * 17; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 36, y); ctx.stroke(); } }
+    ctx.save(); ctx.scale(S, S); if (r.inv > 0 && !stun && !r.save && Math.sin(t * 40) > 0.2) ctx.globalAlpha = 0.6; const spin = stun && air ? r.spin * 0.6 : 0; ctx.translate(0, -34); ctx.rotate(r.a * (air ? 0.8 : 0.9) + (r.diving ? 0.36 : 0) + (spin ? Math.sin(spin) * 0.5 : 0)); ctx.scale(1 + r.sq * 0.5, 1 - r.sq * 0.7 - (r.low ? 0.14 : 0)); ctx.translate(0, 34);
+    const lw = r.low ? 1 : 0, flap = r.fly ? Math.sin(t * 34) : 0, o = { col: E.col, belly: E.belly, feather: E.feather, tip: E.tip, stripe: E.stripe, iris: E.iris, t, run: r.on && !gone && Math.abs(r.v) > 20 ? r.run : r.on ? undefined : r.run * 0.3, crouch: lw, leap: air ? clamp(1 - Math.max(0, r.vy) / 900, 0.35, 1) : 0, neck: lw * 10 + clamp((r.v - 380) / 60, 0, 5), head: lw * 0.12 + (r.jaw > 0 ? -0.2 : 0) + (won ? -0.35 + Math.sin(t * 9) * 0.12 : 0), jaw: Math.max(r.jaw, r.dash > 0 ? 0.7 : 0, won ? 0.4 + Math.sin(t * 9) * 0.3 : 0), mood: stun ? 'dizzy' : gone || r.cheer > 0 ? 'joy' : r.save ? 'sad' : r.dash > 0 || r.v > 430 ? 'fierce' : 'happy', gaze: [0.7, r.on ? 0 : clamp(r.vy / 500, -0.6, 0.8)] }; if (r.save) { o.run = r.run; o.leap = 0; }
+    DINO.raptor(ctx, o); const dy = lw * 12 + (o.run === undefined ? Math.sin(t * 2.4) * 0.8 : Math.sin(o.run * 2) * 2.2); ctx.translate(0, dy);
+    // the wing feathers spread when it glides
+    if (r.fly || r.air > 0.05 && !r.on) { const f = r.fly ? 1 : 0.5; for (let i = 0; i < 6; i++) DINO.plume(ctx, 8 - i * 2.4, -39, 34 * f - i * 2, 3.5 - i * 0.24 + flap * 0.22 - (r.fly ? 0.1 : -0.5), i % 2 ? Brush.lite(E.feather, 0.14) : E.feather, E.tip); }
+    // blanket, girth and reins
+    blitSprite(this.sp('sad' + r.id, 60, 50, 30, 20, q => RAPTart.saddle(q, r.id), 1.8), -2, -47); ctx.strokeStyle = '#5a3524'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, -59); ctx.quadraticCurveTo(20, -55 + Math.sin(t * 12) * 1.6, 36 + (o.neck || 0), -60); ctx.stroke();
+    for (let i = 0; i < r.eggs; i++) { ctx.save(); ctx.translate(-21 - i * 9.5, -52 - (i % 2) * 2 + Math.sin(t * 14 + i) * (r.v > 100 ? 1 : 0)); ctx.rotate(-0.3 + i * 0.2); ctx.scale(0.5, 0.5); blitSprite(this.sp('egg', 40, 48, 20, 25, q => DINO.egg(q, 13, { col: '#ffd45e', spot: '#ff8a3a', seed: 3 }), 1.7), 0, 0); ctx.restore(); }
+    const lean = lw * 0.4 + (r.dash > 0 ? 0.25 : 0) + clamp((r.v - 330) / 900, 0, 0.2); ctx.save(); ctx.translate(-3, -48); ctx.rotate(lean); const q = Object.assign({}, p, { x: -PW / 2, y: -PH + 2, alive: true, face: 1, vx: 0, vy: 0, grounded: true, sx: 1, sy: lw ? 0.86 : 1, pose: won ? 'cheer' : 'sit', _poseT: undefined, hands: won ? null : r.save ? [[4, -30], [-4, -29]] : r.fly ? [[-15, -17 + flap * 3], [15, -19 - flap * 3]] : stun ? [[-13, -26], [13, -27]] : [[14, -10], [10, -8]], mood: stun || r.save ? 'scared' : won || r.cheer > 0 ? 'happy' : r.dash > 0 ? 'fierce' : !r.on && r.vy < 0 ? 'wow' : gone ? 'sad' : 'happy', gaze: [0.9, r.on ? 0 : clamp(r.vy / 500, -0.6, 0.8)], stun: 0 }); heroDraw(q);
+    ctx.save(); ctx.translate(0, -PH + 3 + (lw ? 4 : 0)); ctx.rotate(-0.05 + Math.sin(o.run === undefined ? t * 2 : o.run * 2) * 0.04 - (stun ? 0.25 : 0)); blitSprite(this.sp('hel' + r.id, 40, 34, 20, 20, q => RAPTart.helmet(q, r.id), 2), 0, stun ? -3 : 0); ctx.restore(); ctx.restore(); ctx.restore(); ctx.restore();
+    Lumen.lamp(r.x + 10, r.y - 54, r.dash > 0 ? 330 : 200, r.dash > 0 ? (r.id ? '#9cc4ff' : '#ffc060') : r.id ? '#c8dcff' : '#ffdcb8', r.dash > 0 ? 0.9 : st.k === 5 ? 0.8 : 0.36);
+  },
+  // Terry the pterodactyl, who carries raptors out of holes
+  terry(st, r, t) { const s = r.save, D = RAPT.save, in1 = clamp(s.t / 0.24, 0, 1), out = 0, x = r.x - (1 - in1) * 340 + out, y = r.y - 118 - (1 - in1) * 260, f = Math.sin(t * 13); ctx.save(); if (in1 >= 1) { ctx.strokeStyle = '#5a3524'; ctx.lineWidth = 3; for (const d of [-14, 12]) { ctx.beginPath(); ctx.moveTo(x + d * 0.6, y + 22); ctx.lineTo(r.x + d, r.y - 56); ctx.stroke(); } } ctx.translate(x, y + f * 4); ctx.scale(2, 2); ctx.rotate(-0.12); const k = Math.round((f + 1) * 5); blitSprite(this.sp('ter' + k, 160, 150, 90, 78, q => DINO.ptero(q, { flap: k / 5 - 1, col: '#4fb0a8' }), 2.2), 0, 0); ctx.restore(); if (s.t > D - 0.04) FX.leaves(r.x, r.y - 60, 3, ['#bff0e8', '#4fb0a8']); },
+  rexDraw(st, V, t) {
+    const x = st.rex, c = st.c; if (x.x < V.x - 420 || x.x > V.x + V.w + 400) return; ctx.fillStyle = 'rgba(10,6,16,0.4)'; ctx.beginPath(); ctx.ellipse(x.x - 10, x.y + 4, 170, 13, 0, 0, 6.3); ctx.fill();
+    ctx.save(); ctx.translate(x.x - 70, x.y + 4); ctx.scale(0.86, 0.86); DINO.rex(ctx, { t, run: x.v > 40 ? x.run : undefined, jaw: x.jaw * (0.55 + 0.45 * Math.sin(t * 11)), head: 0.12 - x.jaw * 0.1, col: '#8f3f3c' }); ctx.restore(); Lumen.lamp(x.x + 40, x.y - 210, 330, '#ff8a4a', 0.7); if (x.jaw > 0.6 && Math.random() < 0.2) fxAdd({ kind: 'drop', x: x.x + 110, y: x.y - 190, vx: x.v * 0.6, vy: 40, life: 0.5, col: '#dff0e0', size: 2.4, grav: 700 });
+  },
+  startLine(st) { const c = st.c, x = RAPT.x0 + 78, y = c.land.y(x); if (st.sd) return; for (const s of [0, 1]) blitSprite(this.sp('gate' + s, 160, 280, 80, 258, q => RAPTart.totem(q, s, st.k), 1.3), x + 30 - s * 34, y + (s ? 8 : -2)); const yy = y - 212; for (let i = 0; i < 9; i++) { const u = i / 8; ctx.fillStyle = ['#ff6b4a', '#ffd35c', '#5b95ff', '#fff3dc'][i % 4]; const a = x - 4 + 34 * u, b = yy + 6 + Math.sin(u * 3.14) * 12 - 8 * u; ctx.beginPath(); ctx.moveTo(a - 3, b); ctx.lineTo(a + 4, b); ctx.lineTo(a + Math.sin(st.t * 3 + i) * 3, b + 15); ctx.fill(); } },
+  // the finish: a rib arch as high as a house, garlands, everybody waiting
+  archAt(k, x, y) { ctx.save(); ctx.translate(x, y); ctx.scale(0.86, 0.86); blitSprite(this.sp('arch' + k, 420, 460, 210, 420, q => RAPTart.arch(q, k), 1.1), 0, 0); ctx.restore(); },
+  home(st, part) {
+    const c = st.c, x = c.len, y = c.land.y(x), t = st.t, V = Cam.view(); if (!part) { this.archAt(0, x, y - 6);
+      const F = [['bronto', 520, 128, '#6fae9a'], ['trike', 190, 1.35, '#e08a4a'], ['trike', 370, 1.2, '#b98ac8'], ['mam', 700, 0.8, '#8a5a3c']]; for (const [k, dx, s, col] of F) { const X = x + dx, Y = c.land.y(X) - 2, h = st.over !== false ? -Math.abs(Math.sin(t * 7 + dx)) * 11 : 0; if (X > V.x + V.w + 300) continue; ctx.save(); ctx.translate(X, Y + (k === 'bronto' ? 0 : h)); if (k === 'bronto') { ctx.scale(-1, 1); DINO.bronto(ctx, s, { t, col, chew: true, headA: st.over !== false ? Math.sin(t * 6) * 0.14 : 0 }); } else if (k === 'mam') { ctx.scale(-s, s); const f = st.over !== false ? 3 + Math.round(Math.sin(t * 5) * 3) : 0; blitSprite(this.sp('mam#8a5a3c' + f, 340, 290, 130, 272, q => DINO.mammoth(q, { col: '#8a5a3c', trunk: f / 6, mood: 'joy' }), 1.4), 0, 0); } else { ctx.scale(-s, s); DINO.trike(ctx, { col, mood: 'joy', head: Math.sin(t * 5 + dx) * 0.08 }); } ctx.restore(); } }
+    else { this.archAt(1, x, y + 8); for (const s of [-1, 1]) Lumen.lamp(x + s * 90, y - 150, 250, '#ffc070', 0.7); for (let i = 0; i < 7; i++) { const X = x + 90 + i * 58, h = st.over !== false ? Math.abs(Math.sin(t * 9 + i * 2)) * 16 : 0; ctx.save(); ctx.translate(X, c.land.y(X) + 26 - h); ctx.scale(-1.25, 1.25); blitSprite(this.sp('cf' + i % 3, 70, 50, 32, 42, q => DINO.compy(q, { run: 0.4, col: ['#7fc06a', '#e0a04a', '#6fb8c8'][i % 3] }), 1.6), 0, 0); ctx.restore(); } }
+  },
+  hud() {
+    const st = G.mst, c = st.c; if (!c || !st.R.length) return; const w = 300, x0 = W / 2 - w / 2, y = H - 24, live = G.match && G.match.phase === 'live';
+    ctx.fillStyle = 'rgba(16,18,26,0.62)'; rr(x0 - 16, y - 13, w + 50, 26, 13); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); ctx.strokeStyle = 'rgba(255,226,140,0.8)'; ctx.lineWidth = 3; for (const p of c.plats) if (p.k !== 'slab') { ctx.beginPath(); ctx.moveTo(x0 + w * p.x0 / c.len, y - 4.5); ctx.lineTo(x0 + w * Math.min(1, p.x1 / c.len), y - 4.5); ctx.stroke(); }
+    blitSprite(this.sp('goal', 30, 32, 15, 17, q => { q.strokeStyle = '#fff4d8'; q.lineWidth = 3.4; q.lineCap = 'round'; for (const s of [-1, 1]) { q.beginPath(); q.moveTo(s * 9, 9); q.quadraticCurveTo(s * 10, -8, s * 1.5, -10); q.stroke(); } q.fillStyle = '#ff6b4a'; q.fillRect(-7, -4, 14, 4); }, 1), x0 + w + 16, y);
+    if (st.rex) { const u = clamp((st.rex.x - st.from) / (c.len - st.from), 0, 1); ctx.fillStyle = '#c23a30'; circle(x0 + w * u, y, 5); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); for (let i = 0; i < 3; i++) { ctx.moveTo(x0 + w * u - 4 + i * 3, y - 1); ctx.lineTo(x0 + w * u - 2.5 + i * 3, y + 3); ctx.lineTo(x0 + w * u - 1 + i * 3, y - 1); } ctx.fill(); }
+    for (const r of st.R) { const u = clamp((r.x - st.from) / (c.len - st.from), 0, 1); ctx.fillStyle = '#14101e'; circle(x0 + w * u, y, 8); ctx.fill(); ctx.fillStyle = PCOL[r.id]; circle(x0 + w * u, y, 6.2); ctx.fill(); }
+    if (!live) return; for (const r of st.R) if (!cpuOn(r.id)) { const b = st.k === 1 && c.bars.find(b => b.x0 > r.x && b.x0 - r.x < 300 && !b.up); if (b) HUD.prompt(r.id, 'down', 'duck'); else if (r.eggs && st.t - st.t0 > 3 && !st.stat.eggs[r.id] && (st.t % 6 < 2.6)) HUD.prompt(r.id, 'act', 'dash'); }
+  },
 };
 
-/* ---------- drawing ---------- */
-const RAPTOR_COLS = {
-  dirt: '#b07a44', dirtDk: '#946233', dirtDk2: '#7d522b', grass: '#7ccf4f', grassDk: '#3f8f3a', grassHi: '#a8e86e',
-  wall: '#6e4a2a', wallDk: '#573a20', mud: '#6b4426', mudHi: '#8a5a32', water: '#9b8a5a', waterHi: '#cfe8ee',
-  bark: '#8a5a32', barkHi: '#a8743f', barkDk: '#6a4224', leaf: '#4f9a3f', leafHi: '#6fbf4a', leafDk: '#3a7a30',
-  plank: '#c9925a', plankDk: '#7d5530', rope: '#e8d3a0', ropeDk: '#a8875a', hat: '#ecd9a4', hatDk: '#bfa46a',
-  egg: '#fff4d6', eggSpot: '#3fb8a8', eggSpot2: '#ff9a3d', brachio: '#86c2ad', brachioDk: '#5f9a86', brachioSpot: '#a8dccb',
-  trike: '#f0a35a', trikeDk: '#c9783a', frill: '#ff8a7a', horn: '#fff2d6',
+/* ---------- paintings: each stands on 0,0 unless it says otherwise ---------- */
+const RAPTart = {
+  pets: [{ col: '#ffc93c', belly: '#fff3d0', feather: '#ff5f3c', tip: '#fff0a0', stripe: '#c8702a', iris: '#3f9f6c' }, { col: '#9a90f0', belly: '#f0ebff', feather: '#3f7cff', tip: '#c7f4ff', stripe: '#5550b8', iris: '#ffcf4a' }],
+  // the colours of rock, wood, leaves and moss in each round
+  mat: [null, { rock: '#a8926e', wood: '#7a5238', leaf: ['#5fae4c', '#7cc94e', '#4f9a48'], moss: ['#7fb558', '#5f9a4a', '#9ac862'] }, { rock: '#7d8a68', wood: '#7a5038', leaf: ['#5f9a42', '#8fbf52', '#437f3e'], moss: ['#7fb558', '#5f9a4a', '#b8d066'] }, { rock: '#c0785a', wood: '#8a5a44', leaf: ['#a0a04a', '#8a9a4a', '#c8b45a'], moss: ['#e0a868', '#d08a58', '#f0c888'] }, { rock: '#8fb4d0', wood: '#5a4a52', leaf: ['#4f8a9a', '#6fa8b8', '#3a6f80'], moss: ['#ffffff', '#dcecf6', '#f4fbff'] }, { rock: '#5a3444', wood: '#3a2028', leaf: ['#a8482f', '#d9703a', '#6a2c34'], moss: ['#7a3a3c', '#a8503c', '#5a2c38'] }],
+  chev(c, x, y, s, col = '#fff6d8') { for (const [k, q] of [[1, 'rgba(20,14,24,0.7)'], [0, col]]) { c.strokeStyle = q; c.lineWidth = s * 0.3 + k * 4; c.lineCap = c.lineJoin = 'round'; for (const d of [0, s * 0.55]) { c.beginPath(); c.moveTo(x - s * 0.55, y + d - s * 0.3); c.lineTo(x, y + d + s * 0.2); c.lineTo(x + s * 0.55, y + d - s * 0.3); c.stroke(); } } },
+  // things in the way: about as wide and high as their boxes
+  ob(c, k, n, v) {
+    const M = this.mat[n], R = Brush.rng(v * 7 + n), dk = 'rgba(16,12,22,0.85)'; c.fillStyle = 'rgba(14,10,24,0.3)'; c.beginPath(); c.ellipse(0, 0, k === 'bones' ? 54 : 34, 6, 0, 0, 6.3); c.fill();
+    if (k === 'log') { // a log lying across the road: we look at its sawn end
+      const r = 18.5, w = M.wood; for (const [g, q] of [[2.6, dk], [0, w]]) { c.fillStyle = q; c.beginPath(); c.moveTo(-8, -r * 2 - g); c.lineTo(26 + g, -r * 2 - 6 - g); c.quadraticCurveTo(36 + g, -r - 6, 26 + g, -4 + g); c.lineTo(-8, g); c.fill(); } c.strokeStyle = Brush.dark(w, 0.35); c.lineWidth = 2; for (let i = 0; i < 6; i++) { const y = -4 - i * 6; c.beginPath(); c.moveTo(4, y); c.quadraticCurveTo(16, y - 3, 30, y - 4); c.stroke(); }
+      c.fillStyle = dk; circleOn(c, -8, -r, r + 2.6); c.fill(); c.fillStyle = Brush.dark(w, 0.1); circleOn(c, -8, -r, r); c.fill(); c.fillStyle = n === 5 ? '#6a3a30' : '#e0b27c'; circleOn(c, -8, -r, r - 3.4); c.fill(); c.strokeStyle = n === 5 ? '#ff8a3c' : '#b07c4a'; c.lineWidth = 1.5; for (const q of [4, 8, 12]) { c.beginPath(); c.ellipse(-8 + R(-1, 1), -r + R(-1, 1), q, q * 0.94, R(0, 3), 0, 6.3); c.stroke(); } c.beginPath(); c.moveTo(-8, -r); c.lineTo(-20, -r - 7); c.stroke();
+      for (let i = 0; i < 9; i++) { c.fillStyle = R.pick(M.moss); c.beginPath(); c.ellipse(R(-20, 28), -r * 2 + R(-4, 2) - 2, R(5, 10), R(2.4, 4.4), 0, 0, 6.3); c.fill(); } if (n < 4) { Brush.leaf(c, 22, -r * 2 - 4, 17, -0.9, M.leaf[1]); Brush.leaf(c, 22, -r * 2 - 4, 14, -0.2, M.leaf[0]); } if (v === 1 && n < 3) Brush.mushroom(c, 30, 0, 18, { cap: '#e8743f' }, 3);
+    } else if (k === 'stump') { Brush.stump(c, 0, 2, 66, { trunk: M.wood }, v + 2); for (let i = 0; i < 8; i++) { c.fillStyle = R.pick(M.moss); c.beginPath(); c.ellipse(R(-20, 20), R(-8, 0), R(5, 10), R(2.4, 4.4), 0, 0, 6.3); c.fill(); } Brush.leaf(c, 14, -30, 16, -0.6, M.leaf[1]); }
+    else if (k === 'rock') { Brush.rock(c, 6, 3, 50, { mid: Brush.dark(M.rock, 0.16) }, v + 6); Brush.rock(c, -12, 4, 38, { mid: M.rock }, v + 11); if (n === 4) { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-26, -22); c.quadraticCurveTo(-8, -46, 24, -36); c.quadraticCurveTo(8, -28, -4, -24); c.quadraticCurveTo(-14, -16, -26, -22); c.fill(); } else if (n < 4) { Brush.fern(c, 27, 3, 20, { leaf: M.leaf[0] }, v + 3); for (let i = 0; i < 6; i++) { c.fillStyle = R.pick(M.moss); c.beginPath(); c.ellipse(R(-22, 14), R(-30, -20), R(4, 8), R(2, 4), 0, 0, 6.3); c.fill(); } } }
+    else if (k === 'bones') DINO.bones(c, -6, 2, 58);
+    else if (k === 'ice') { for (const [x, w, h, q, s] of [[8, 34, 44, '#7cc4e4', 2], [-12, 30, 32, '#a4dcf2', 5], [22, 20, 24, '#8fd0ec', 8]]) { c.save(); c.shadowColor = 'rgba(12,30,60,0.6)'; c.shadowBlur = 3; DINO.berg(c, x, 3, w, h, q, s + v); c.restore(); } c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, 2, 34, 6, 0, 3.14, 6.3); c.fill(); }
+  },
+  berry(c, n) { const q = ['', '#ff4f5e', '#a86cf0', '#ff9a2e', '#5fd0ff', '#ffd23f'][n]; Brush.leaf(c, 0, -5, 12, -0.6, '#6fc04f'); Brush.leaf(c, 0, -5, 12, -2.4, '#4f9a48'); for (const [x, y] of [[-4.6, 0], [4.8, 0.6], [0, 6]]) { c.fillStyle = Brush.dark(q, 0.55); circleOn(c, x, y, 6); c.fill(); c.fillStyle = q; circleOn(c, x, y, 4.9); c.fill(); c.fillStyle = 'rgba(255,255,255,0.75)'; circleOn(c, x + 1.6, y - 1.8, 1.5); c.fill(); } },
+  spring(c, n) { const cap = ['', '#ff7a5c', '#e8b050', '#ff9a4a', '#8fd8f4', '#ff6a3a'][n], W0 = 40; c.fillStyle = 'rgba(14,10,24,0.3)'; c.beginPath(); c.ellipse(0, 0, 34, 6, 0, 0, 6.3); c.fill(); for (const [g, q] of [[2.4, 'rgba(20,12,24,0.9)'], [0, '#f3e4c8']]) { c.fillStyle = q; c.beginPath(); c.moveTo(-13 - g, 2); c.quadraticCurveTo(-8 - g, -16, -14 - g, -30); c.lineTo(14 + g, -30); c.quadraticCurveTo(8 + g, -16, 13 + g, 2); c.fill(); } c.fillStyle = 'rgba(120,80,70,0.35)'; c.fillRect(-11, -26, 8, 26); for (const [g, q] of [[2.6, 'rgba(20,12,24,0.9)'], [0, cap]]) { c.fillStyle = q; c.beginPath(); c.moveTo(-W0 - g, -25 + g); c.bezierCurveTo(-W0 - g, -58 - g, W0 + g, -58 - g, W0 + g, -25 + g); c.quadraticCurveTo(0, -14 + g, -W0 - g, -25 + g); c.fill(); } const g = c.createLinearGradient(0, -52, 0, -20); g.addColorStop(0, 'rgba(255,255,255,0.45)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(60,10,40,0.4)'); c.fillStyle = g; c.beginPath(); c.moveTo(-W0, -25); c.bezierCurveTo(-W0, -58, W0, -58, W0, -25); c.quadraticCurveTo(0, -14, -W0, -25); c.fill(); c.fillStyle = '#fff6dc'; for (const [x, y, r] of [[-22, -34, 5], [-4, -44, 6.4], [17, -38, 5.4], [30, -29, 3.4], [4, -28, 3.6]]) { c.beginPath(); c.ellipse(x, y, r, r * 0.72, 0, 0, 6.3); c.fill(); } },
+  icicle(c) { c.save(); c.shadowColor = 'rgba(10,30,70,0.7)'; c.shadowBlur = 4; const g = c.createLinearGradient(-14, 0, 14, 0); g.addColorStop(0, '#6fb8e0'); g.addColorStop(0.5, '#e8faff'); g.addColorStop(1, '#8fd0f0'); c.fillStyle = g; c.beginPath(); c.moveTo(-17, -88); c.lineTo(17, -88); c.quadraticCurveTo(10, -40, 0, 6); c.quadraticCurveTo(-10, -40, -17, -88); c.fill(); c.restore(); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -88, 19, 6, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-5, -78); c.lineTo(-1, -20); c.stroke(); },
+  ball(c) { const g = c.createRadialGradient(-12, -14, 4, 0, 0, 44); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#e4f2fb'); g.addColorStop(1, '#8fb8d8'); c.fillStyle = 'rgba(20,50,90,0.6)'; circleOn(c, 0, 0, 42.5); c.fill(); c.fillStyle = g; circleOn(c, 0, 0, 40); c.fill(); const R = Brush.rng(5); for (let i = 0; i < 26; i++) { const a = R(0, 6.28), d = R(4, 34); c.strokeStyle = 'rgba(110,150,190,' + R(0.2, 0.5) + ')'; c.lineWidth = R(1.4, 3); c.beginPath(); c.arc(Math.cos(a) * d, Math.sin(a) * d, R(4, 10), a, a + R(1, 2.4)); c.stroke(); } c.fillStyle = '#6a4a3a'; c.save(); c.rotate(0.7); c.fillRect(16, -2, 20, 3.4); c.restore(); Brush.leaf(c, -18, 16, 12, 2, '#3f7f6c'); },
+  meteor(c, f, t) { const u = f.t / 1.15, d = 1 - u, x = f.x - d * 360, y = f.gy - 18 - d * 620; c.save(); c.fillStyle = 'rgba(20,6,10,' + (0.2 + 0.4 * u) + ')'; c.beginPath(); c.ellipse(f.x, f.gy + 1, 30 + 28 * u, 7, 0, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(255,170,70,' + (0.5 + 0.5 * Math.sin(t * 24)) + ')'; c.lineWidth = 2.6; c.beginPath(); c.ellipse(f.x, f.gy + 1, 64 - 26 * u, 11 - 3 * u, 0, 0, 6.3); c.stroke(); c.translate(x, y); c.rotate(Math.atan2(620, 360)); c.globalCompositeOperation = 'lighter'; const g = c.createLinearGradient(20, 0, -190, 0); g.addColorStop(0, 'rgba(255,230,150,0.95)'); g.addColorStop(0.3, 'rgba(255,140,50,0.6)'); g.addColorStop(1, 'rgba(255,60,20,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(24, 0); c.quadraticCurveTo(10, -30, -40, -20); c.lineTo(-190 - Math.sin(t * 40) * 20, 0); c.lineTo(-40, 20); c.quadraticCurveTo(10, 30, 24, 0); c.fill(); c.globalCompositeOperation = 'source-over'; c.rotate(t * 5); blitSprite(artSprite('rametr', 60, 60, 30, 30, q => { q.fillStyle = '#20101a'; Brush.clump(q, 0, 0, 23, 9, 0); q.fill(); q.fillStyle = '#5a2c34'; Brush.clump(q, 1, -1, 19, 8, 0); q.fill(); q.strokeStyle = '#ffb04a'; q.lineWidth = 2.6; q.lineCap = 'round'; q.beginPath(); q.moveTo(-14, -4); q.lineTo(-4, 2); q.lineTo(0, 13); q.moveTo(-4, 2); q.lineTo(9, -6); q.lineTo(12, -14); q.stroke(); }, 1.4), 0, 0); c.restore(); Lumen.lamp(x, y, 260, '#ff9a4a', 1); if (Math.random() < 0.6) fxAdd({ kind: 'soft', x: x - 14, y: y - 22, vx: -30, vy: -40, life: 0.6, col: 'rgba(60,34,44,0.7)', size: 9, grow: 16, grav: -20 }); },
+  mud(c, m, f, t) { const n = Math.round((m.x1 - m.x0) / 16); for (const [g, q] of [[0, '#3a2620'], [3, '#5f4030'], [7, '#7a563c']]) { c.fillStyle = q; c.beginPath(); for (let i = 0; i <= n; i++) { const u = i / n, x = m.x0 + (m.x1 - m.x0) * u; c.lineTo(x, f(x) + 1 + g * 0.8); } for (let i = n; i >= 0; i--) { const u = i / n, x = m.x0 + (m.x1 - m.x0) * u; c.lineTo(x, f(x) + 3 + Math.sin(u * 3.14) * (20 - g * 1.7)); } c.fill(); } for (let i = 0; i < (m.x1 - m.x0) / 34; i++) { const u = (t * 0.6 + i * 0.37) % 1, x = m.x0 + 18 + i * 34, r = 6 * Math.sin(u * 3.14); c.fillStyle = '#9a7450'; c.beginPath(); c.ellipse(x, f(x) + 5, r, r * 0.7, 0, 3.14, 6.3); c.fill(); c.fillStyle = 'rgba(255,240,210,0.6)'; c.beginPath(); c.ellipse(x - r * 0.3, f(x) + 5 - r * 0.4, r * 0.25, r * 0.16, 0, 0, 6.3); c.fill(); } },
+  puff: () => artSprite('rapuff', 80, 80, 40, 40, z => { const g = z.createRadialGradient(-6, -8, 4, 0, 0, 38); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.6, 'rgba(244,250,255,0.75)'); g.addColorStop(1, 'rgba(230,240,250,0)'); z.fillStyle = g; circleOn(z, 0, 0, 38); z.fill(); }, 1),
+  // steam or fire out of the ground
+  vent(c, w, y, t) {
+    const fire = w.kind === 'fire', u = (w.warn ? 0.35 : 0); blitSprite(artSprite('raven' + w.kind, 110, 50, 55, 36, q => { for (const [g, k] of [[2.4, '#1a1018'], [0, fire ? '#5a2c36' : '#c08a68']]) { q.fillStyle = k; q.beginPath(); q.moveTo(-46 - g, 6); q.quadraticCurveTo(-22 - g, -4, -15 - g, -22 - g); q.quadraticCurveTo(0, -28 - g, 15 + g, -22 - g); q.quadraticCurveTo(22 + g, -4, 46 + g, 6); q.fill(); } q.fillStyle = fire ? '#ffb04a' : '#5a3a38'; q.beginPath(); q.ellipse(0, -21, 13, 4, 0, 0, 6.3); q.fill(); q.strokeStyle = fire ? '#ff7a30' : '#e8b890'; q.lineWidth = 2; for (const s of [-1, 1]) { q.beginPath(); q.moveTo(s * 8, -16); q.quadraticCurveTo(s * 14, -6, s * 26, 2); q.stroke(); } }, 1.4), w.x, y);
+    if (w.warn && Math.random() < 0.5) fxAdd({ kind: fire ? 'spark' : 'soft', x: w.x + (Math.random() - 0.5) * 14, y: y - 22, vx: (Math.random() - 0.5) * 40, vy: -90, life: 0.4, col: fire ? '#ffb04a' : 'rgba(255,255,255,0.7)', size: fire ? 3 : 6, grow: fire ? 0 : 8, grav: 0 }); if (!w.on && !u) { if (fire) Lumen.lamp(w.x, y - 20, 90, '#ff8a3a', 0.5); return; }
+    c.save(); c.translate(w.x, y - 22); if (w.on) { const h = fire ? 150 : 200; if (fire) c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const q = h * (1 - i * 0.2) * (0.92 + Math.sin(t * 37 + i) * 0.08), b = 24 - i * 6; c.fillStyle = fire ? ['rgba(255,90,30,0.55)', 'rgba(255,170,60,0.7)', 'rgba(255,240,180,0.9)'][i] : ['rgba(236,246,255,0.16)', 'rgba(244,250,255,0.24)', 'rgba(255,255,255,0.4)'][i]; c.beginPath(); c.moveTo(-b * 0.6, 2); c.bezierCurveTo(-b * 0.8, -q * 0.4, -b * 1.5 + Math.sin(t * 21 + i) * 5, -q * 0.7, Math.sin(t * 15 + i) * 6, -q); c.bezierCurveTo(b * 1.5 + Math.sin(t * 19) * 5, -q * 0.7, b * 0.8, -q * 0.4, b * 0.6, 2); c.fill(); } if (!fire) for (let i = 0; i < 11; i++) { const u = (t * 2.3 + i / 11) % 1, r = 9 + u * 30, a = 0.62 * (1 - u) * Math.min(1, u * 8); c.save(); c.globalAlpha = a; c.translate(Math.sin(i * 7 + t * 3) * 12 * u, -u * 235); c.scale(r / 30, r / 30); blitSprite(this.puff(), 0, 0); c.restore(); } if (!fire && Math.random() < 0.7) fxAdd({ kind: 'soft', x: w.x + (Math.random() - 0.5) * 30, y: y - 150, vx: (Math.random() - 0.5) * 90, vy: -80, life: 0.7, col: 'rgba(255,255,255,0.6)', size: 10, grow: 22, grav: -20 }); } c.restore(); if (fire) Lumen.lamp(w.x, y - 80, w.on ? 260 : 110, '#ff8a3a', w.on ? 1.1 : 0.7);
+  },
+  // under a gap: part 0 behind the riders, part 1 over their feet
+  pit(c, q, t, part, C0) {
+    const k = q.kind, B = RAPT.B, x0 = q.x0 - 4, x1 = q.x1 + 4, w = x1 - x0, y = { lake: B + 96, water: B + 50, lava: B + 74, cold: B + 150, mist: B + 210 }[k], col = { lake: ['#58b8c8', '#1f5f88', '#eaffff'], water: ['#58b8c8', '#1f5f88', '#eaffff'], cold: ['#3f84b0', '#0f2c58', '#ffffff'], lava: ['#ff9a3a', '#c22a1a', '#fff0a0'], mist: [0, 0, 0] }[k];
+    const g0 = k === 'lake' || k === 'water' ? 330 : 420; if (k === 'mist') { if (part) return; const m = { 1: '220,240,230', 2: '226,238,190', 3: '250,214,176', 4: '230,242,250', 5: '255,140,80' }[C0.n]; const g = c.createLinearGradient(0, y - 90, 0, y + 150); g.addColorStop(0, 'rgba(' + m + ',0)'); g.addColorStop(1, 'rgba(' + m + ',0.95)'); c.fillStyle = g; c.fillRect(x0, y - 90, w, 320); for (let i = 0; i < w / 60 + 2; i++) { const X = x0 + ((i * 74 + t * (12 + i % 3 * 8)) % (w + 60)) - 30, r = 44 + (i * 37 % 30); blitSprite(artSprite('ramist' + C0.n, 200, 100, 100, 50, z => { const h = z.createRadialGradient(0, 0, 4, 0, 0, 50); h.addColorStop(0, 'rgba(' + m + ',0.75)'); h.addColorStop(1, 'rgba(' + m + ',0)'); z.save(); z.scale(1.9, 0.9); z.fillStyle = h; circleOn(z, 0, 0, 50); z.fill(); z.restore(); }, 1), X, y - 20 + (i % 3) * 22 + Math.sin(t + i) * 5); } return; }
+    const wave = (x, o) => y + Math.sin(x * 0.03 + t * (k === 'lava' ? 1.1 : 2.2) + o) * (k === 'lava' ? 4 : 3) + Math.sin(x * 0.071 - t * 1.7 + o) * 2; c.save(); c.beginPath(); c.moveTo(x0, y + g0); for (let i = 0; i <= w / 12; i++) c.lineTo(x0 + i * 12, wave(x0 + i * 12, part * 2) + part * 9); c.lineTo(x1, y + g0); c.closePath(); if (part) { c.globalAlpha = k === 'lava' ? 0.7 : 0.45; } const g = c.createLinearGradient(0, y, 0, y + 170); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.fill(); c.globalAlpha = 1; if (part && k !== 'lava') { c.restore(); return; }
+    c.strokeStyle = col[2]; c.lineWidth = k === 'lava' ? 3.4 : 2.4; c.beginPath(); for (let i = 0; i <= w / 12; i++) c.lineTo(x0 + i * 12, wave(x0 + i * 12, part * 2) + part * 9); c.stroke(); if (!part) { for (let i = 0; i < w / 46; i++) { const X = x0 + 20 + (i * 97 % Math.max(40, w - 40)), Y = y + 18 + (i * 53 % 90), l = 18 + i * 29 % 30; c.strokeStyle = k === 'lava' ? 'rgba(255,240,150,0.7)' : 'rgba(255,255,255,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(X - l, Y); c.quadraticCurveTo(X, Y - 3 + Math.sin(t * 2 + i) * 2, X + l, Y); c.stroke(); } if (k === 'cold') for (let i = 0; i < w / 110; i++) { const X = x0 + 50 + i * 104, Y = wave(X, 0); c.fillStyle = '#bfe4f4'; c.beginPath(); c.ellipse(X, Y + 5, 40, 9, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(X, Y, 40, 8, Math.sin(t + i) * 0.04, 0, 6.3); c.fill(); } }
+    if (k === 'lava') { for (let X = x0 + 60; X < x1; X += 150) Lumen.lamp(X, y + 10, 260, '#ff7a30', 0.8); if (!part && Math.random() < 0.12) fxAdd({ kind: 'spark', x: x0 + Math.random() * w, y: y - 4, vx: (Math.random() - 0.5) * 60, vy: -160 - Math.random() * 120, life: 0.9, col: '#ffc060', size: 3.6, grav: 260 }); } c.restore();
+  },
+  // a road up high, from (0, 0) at its left end to its right end
+  road(c, p, n, land) {
+    const M = this.mat[n], w = p.x1 - p.x0, R = Brush.rng(p.i * 13 + n), top = x => (p.at(clamp(p.x0 + x, p.x0 + 0.1, p.x1 - 0.1)) || p.y1) - p.y0, dk = 'rgba(18,12,24,0.9)'; c.lineJoin = 'round';
+    const slab = (g, th, low) => { c.beginPath(); for (let i = 0; i <= 40; i++) { const x = -10 - g + (w + 20 + 2 * g) * i / 40; c.lineTo(x, top(x) - g); } for (let i = 40; i >= 0; i--) { const u = i / 40, x = -10 - g + (w + 20 + 2 * g) * u; c.lineTo(x + (i === 40 ? 6 : i === 0 ? -6 : 0), top(x) + low(u) + g); } c.closePath(); };
+    if (p.k === 'branch') { // a bough as thick as a cow
+      const low = u => 34 - 12 * u + Math.sin(u * 21 + p.i) * 3; c.fillStyle = dk; slab(2.8, 0, low); c.fill(); const g = c.createLinearGradient(0, -6, 0, 38); g.addColorStop(0, Brush.lite(M.wood, 0.34)); g.addColorStop(0.36, M.wood); g.addColorStop(1, Brush.dark(M.wood, 0.5)); c.fillStyle = g; slab(0, 0, low); c.fill(); c.save(); slab(0, 0, low); c.clip(); for (let i = 0; i < w / 7; i++) { const x = R(0, w), y = top(x) + R(3, 32); c.strokeStyle = R() < 0.6 ? 'rgba(40,22,18,0.5)' : 'rgba(240,190,140,0.35)'; c.lineWidth = R(1.4, 3.6); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 26, y + R(-3, 3) + 1, x + R(38, 86), top(x + 60) + y - top(x)); c.stroke(); } for (let i = 0; i < w / 170; i++) { const x = 60 + i * 170 + R(-20, 20), y = top(x) + 19; c.fillStyle = 'rgba(34,18,16,0.9)'; c.beginPath(); c.ellipse(x, y, 13, 8, 0, 0, 6.3); c.fill(); c.strokeStyle = Brush.lite(M.wood, 0.3); c.lineWidth = 2.6; c.stroke(); } c.restore();
+      for (let i = 0; i < w / 9; i++) { const x = R(-8, w + 8); c.fillStyle = R.pick(M.moss); c.beginPath(); c.ellipse(x, top(x) + R(0, 4), R(9, 19), R(3, 6), 0, 0, 6.3); c.fill(); } for (let i = 0; i < w / 46; i++) { const x = R(10, w - 10), y = top(x) + 28, l = R(24, 90), q = R.pick(M.leaf); c.strokeStyle = Brush.dark(q, 0.35); c.lineWidth = 2.4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + R(-10, 10), y + l * 0.6, x + R(-5, 5), y + l); c.stroke(); for (let k = 0; k < l / 14; k++) Brush.leaf(c, x + R(-3, 3), y + k * 14, R(9, 15), R(0.4, 2.7), R() < 0.5 ? q : Brush.lite(q, 0.18)); } for (const x of [w + 4, w - 20]) for (let k = 0; k < 7; k++) Brush.leaf(c, x + 6, top(w) + 14, R(26, 44), -1.3 + k * 0.42, R.pick(M.leaf));
+    } else if (p.k === 'slab') { const low = u => 26 + Math.sin(u * 9 + p.i) * 5; c.fillStyle = '#140a12'; slab(3, 0, low); c.fill(); const g = c.createLinearGradient(0, 0, 0, 30); g.addColorStop(0, '#7a4a54'); g.addColorStop(0.4, '#4a2838'); g.addColorStop(1, '#ff7a30'); c.fillStyle = g; slab(0, 0, low); c.fill(); c.strokeStyle = '#ffb04a'; c.lineWidth = 2; for (let i = 1; i < w / 34; i++) { const x = i * 34 + R(-6, 6); c.beginPath(); c.moveTo(x, top(x) + 6); c.lineTo(x + R(-8, 8), top(x) + 24); c.stroke(); } c.fillStyle = '#a86a68'; for (let i = 0; i < 7; i++) { const x = i / 7 * w; c.beginPath(); c.ellipse(x + 12, top(x) + 2, 15, 3, 0, 0, 6.3); c.fill(); } }
+    else if (p.k === 'kick') { // a natural ramp of stone out over the edge
+      c.beginPath(); c.moveTo(-150, 30); c.quadraticCurveTo(-70, 2, -6, 0); for (let i = 0; i <= 30; i++) { const x = (w + 6) * i / 30; c.lineTo(x, top(clamp(x, 1, w - 1)) - 2); } c.lineTo(w + 12, top(w) + 24); c.quadraticCurveTo(w + 6, top(w) + 60, w - 6, top(w) + 96); c.quadraticCurveTo(w + 14, 110, w - 20, 210); c.lineTo(-150, 230); c.closePath(); c.fillStyle = dk; c.lineWidth = 6; c.strokeStyle = dk; c.stroke(); const g = c.createLinearGradient(0, -100, 0, 110); g.addColorStop(0, Brush.lite(M.rock, 0.3)); g.addColorStop(0.4, M.rock); g.addColorStop(1, Brush.dark(M.rock, 0.4)); c.fillStyle = g; c.fill(); c.save(); c.clip(); for (let i = 0; i < 22; i++) { const y = -90 + i * 11; c.strokeStyle = i % 2 ? 'rgba(80,30,30,0.35)' : 'rgba(255,226,180,0.35)'; c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(-10, y + 30); c.quadraticCurveTo(w / 2, y + R(-6, 20), w + 10, y - 20); c.stroke(); } c.restore(); c.strokeStyle = '#ffe9b8'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); for (let i = 1; i <= 29; i++) { const x = w * i / 30; c.lineTo(x, top(x) + 1); } c.stroke(); for (let i = 0; i < 4; i++) { const x = 34 + i * 36; c.save(); c.translate(x, top(x) + 20); c.rotate(Math.atan2(top(x + 6) - top(x - 6), 12)); c.strokeStyle = '#fff2cc'; c.lineWidth = 5; c.beginPath(); c.moveTo(-7, -8); c.lineTo(3, 0); c.lineTo(-7, 8); c.stroke(); c.restore(); }
+    } else { // a shelf of rock or ice
+      const ice = p.k === 'floe', em = p.k === 'ledge2', low = u => 38 + Math.sin(u * 13 + p.i) * 8 + Math.sin(u * 31) * 4 - 16 * Math.abs(u - 0.5); c.fillStyle = dk; slab(2.8, 0, low); c.fill(); const g = c.createLinearGradient(0, -8, 0, 48); g.addColorStop(0, ice ? '#ffffff' : Brush.lite(M.rock, 0.36)); g.addColorStop(0.32, ice ? '#a8dcf2' : M.rock); g.addColorStop(1, ice ? '#3a74a4' : Brush.dark(M.rock, 0.5)); c.fillStyle = g; slab(0, 0, low); c.fill(); c.save(); slab(0, 0, low); c.clip(); for (let i = 0; i < w / 12; i++) { const x = R(0, w), y = top(x) + R(6, 40); c.fillStyle = ice ? 'rgba(255,255,255,' + R(0.14, 0.4) + ')' : R() < 0.5 ? 'rgba(30,14,24,0.28)' : 'rgba(255,226,180,0.2)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + R(14, 42), y - R(4, 14)); c.lineTo(x + R(20, 50), y + R(4, 12)); c.closePath(); c.fill(); } if (em) { c.strokeStyle = '#ff9a3c'; c.lineWidth = 2.4; for (let i = 0; i < w / 60; i++) { const x = i * 60 + R(0, 30); c.beginPath(); c.moveTo(x, top(x) + 44); c.lineTo(x + R(-8, 8), top(x) + 28); c.lineTo(x + R(4, 18), top(x) + 15); c.stroke(); } } c.restore();
+      for (let i = 0; i < w / 10; i++) { const x = R(-8, w + 8); c.fillStyle = R.pick(M.moss); c.beginPath(); c.ellipse(x, top(x) + R(0, 4), R(9, 19), R(3, ice ? 7 : 5), 0, 0, 6.3); c.fill(); } if (ice) for (let i = 0; i < w / 17; i++) { const x = R(0, w), y = top(x) + low(x / w) - 3, l = R(12, 46); const q = c.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, '#8fccea'); q.addColorStop(1, '#f4fdff'); c.fillStyle = q; c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 5, y); c.lineTo(x, y + l); c.fill(); } else for (let i = 0; i < w / 60; i++) { const x = R(0, w); if (em) Brush.leaf(c, x, top(x), 12, -1.5 + R(-0.5, 0.5), '#a8482f'); else Brush.fern(c, x, top(x) + 5, R(12, 20), { leaf: R.pick(M.leaf) }, i); }
+    }
+  },
+  // what carries a high road: two giant trunks, stone pillars or columns of ice, down to the ground (h px)
+  support(c, p, h, n) {
+    const M = this.mat[n], w = p.x1 - p.x0, L = [w * 0.16, w * 0.8]; L.forEach((x, i) => { const y0 = p.at(p.x0 + x) - p.y0, H = h - y0 + 40; if (p.k === 'branch') { DINO.trunk(c, x, y0 + H, 74, H + 340, { col: Brush.dark(M.wood, 0.22), seed: p.i * 3 + i, mossCols: M.moss }); this.crown(c, x, y0 - 356, M, p.i + i); } else if (p.k === 'floe') { DINO.berg(c, x, y0 + H, 170, H + 40, '#5f9fc8', p.i + i * 5); DINO.berg(c, x + 40, y0 + H, 90, H * 0.6, '#7cbce0', p.i + i * 7); } else { const q = Brush.dark(M.rock, 0.3); c.fillStyle = Brush.dark(q, 0.55); const path = g => { c.beginPath(); c.moveTo(x - 62 - g, y0 + 10); c.quadraticCurveTo(x - 24 - g, y0 + H * 0.4, x - 54 - g, y0 + H); c.lineTo(x + 58 + g, y0 + H); c.quadraticCurveTo(x + 22 + g, y0 + H * 0.4, x + 64 + g, y0 + 10); c.closePath(); }; path(3); c.fill(); const g = c.createLinearGradient(x - 60, 0, x + 60, 0); g.addColorStop(0, Brush.dark(q, 0.4)); g.addColorStop(0.6, q); g.addColorStop(1, Brush.lite(q, 0.2)); c.fillStyle = g; path(0); c.fill(); c.save(); path(0); c.clip(); for (let k = 0; k < H / 15; k++) { c.strokeStyle = k % 3 ? 'rgba(30,12,20,0.3)' : 'rgba(255,220,170,0.22)'; c.lineWidth = 2 + k % 3; c.beginPath(); c.moveTo(x - 70, y0 + k * 15); c.quadraticCurveTo(x, y0 + k * 15 + 8, x + 70, y0 + k * 15 - 2); c.stroke(); } c.restore(); } });
+  },
+  crown(c, x, y, M, seed) { const R = Brush.rng(seed + 9); for (let row = 0; row < 3; row++) for (let i = 0; i < 15; i++) { const a = R(0, 6.283), d = R(0, 1); Brush.leaf(c, x + Math.cos(a) * 74 * d, y + 10 + Math.sin(a) * 34 * d + row * 7, R(38, 66), R(-0.7, 0.7) + (Math.cos(a) < 0 ? 3.14 : 0), row === 0 ? Brush.dark(M.leaf[2], 0.4) : row === 1 ? Brush.dark(M.leaf[0], 0.22) : Brush.dark(M.leaf[1], 0.08)); } },
+  // a thing hanging over the road (its underside at 0) and, behind the riders, what it hangs from (standing on the ground at 0)
+  bar(c, k, w) {
+    const R = Brush.rng(k * 9 + w), a = w / 2 + 10, dk = 'rgba(16,10,20,0.92)'; c.lineJoin = 'round'; if (k === 0) { // a hollow log on creepers
+      for (const s of [-1, 1]) { c.strokeStyle = '#2f4a24'; c.lineWidth = 6; c.beginPath(); c.moveTo(s * a * 0.6, -50); c.quadraticCurveTo(s * a * 0.8, -160, s * a * 0.4, -270); c.stroke(); c.strokeStyle = '#6f9a44'; c.lineWidth = 3; c.stroke(); for (let i = 0; i < 9; i++) Brush.leaf(c, s * a * 0.68, -70 - i * 22, R(12, 18), R(0, 6.3), R.pick(['#5fae4c', '#7cc94e', '#4f9a48'])); } const r = 30; c.fillStyle = dk; rrOn(c, -a - 3, -r * 2 - 3, a * 2 + 6, r * 2 + 6, 24); c.fill(); const g = c.createLinearGradient(0, -60, 0, 0); g.addColorStop(0, '#c08a5c'); g.addColorStop(0.4, '#8f5f3e'); g.addColorStop(1, '#402620'); c.fillStyle = g; rrOn(c, -a, -r * 2, a * 2, r * 2, 22); c.fill(); for (let i = 0; i < 12; i++) { const y = -6 - i * 4.4; c.strokeStyle = i % 2 ? 'rgba(50,26,20,0.5)' : 'rgba(240,190,140,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-a + 8, y); c.quadraticCurveTo(0, y + R(-3, 3), a - 10, y); c.stroke(); } for (const s of [-1, 1]) { c.strokeStyle = '#6f9a44'; c.lineWidth = 7; c.beginPath(); c.moveTo(s * a * 0.6, -62); c.lineTo(s * a * 0.62, 2); c.stroke(); } for (let i = 0; i < 12; i++) { c.fillStyle = R.pick(['#7fb558', '#5f9a4a', '#9ac862']); c.beginPath(); c.ellipse(R(-a, a), -60 + R(-3, 3), R(7, 13), R(3, 5), 0, 0, 6.3); c.fill(); } this.chev(c, 0, -34, 22);
+    } else if (k === 1 || k === 2) { const ice = k === 2, q = ice ? '#8fc4e4' : '#c0785a', path = g => { c.beginPath(); c.moveTo(-a - 10 - g, -40); c.quadraticCurveTo(-a - 26 - g, -92 - g, -a * 0.4, -112 - g); c.quadraticCurveTo(a * 0.6, -130 - g, a + 20 + g, -88 - g); c.quadraticCurveTo(a + 26 + g, -30, a + 2 + g, -6 + g); c.quadraticCurveTo(a * 0.4, -14 + g, 0, 0 + g); c.quadraticCurveTo(-a * 0.5, -10 + g, -a - 10 - g, -40); c.closePath(); }; c.fillStyle = dk; path(3); c.fill(); const g = c.createLinearGradient(0, -120, 0, 0); g.addColorStop(0, Brush.lite(q, 0.4)); g.addColorStop(0.4, q); g.addColorStop(1, Brush.dark(q, 0.5)); c.fillStyle = g; path(0); c.fill(); c.save(); path(0); c.clip(); for (let i = 0; i < 10; i++) { c.strokeStyle = i % 2 ? 'rgba(40,14,24,0.28)' : 'rgba(255,240,210,0.3)'; c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(-a - 40, -100 + i * 12); c.quadraticCurveTo(0, -112 + i * 12, a + 40, -94 + i * 12); c.stroke(); } c.restore(); if (ice) { for (let i = 0; i < 13; i++) { const x = -a + i / 12 * a * 2, l = R(10, 26); c.fillStyle = i % 2 ? '#e8faff' : '#a8dcf2'; c.beginPath(); c.moveTo(x - 5, -16); c.lineTo(x + 5, -16); c.lineTo(x, -14 + l * 0.6); c.fill(); } c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-a - 22, -84); c.quadraticCurveTo(-a * 0.4, -132, a * 0.4, -126); c.quadraticCurveTo(a + 10, -118, a + 22, -84); c.quadraticCurveTo(a * 0.5, -104, 0, -96); c.quadraticCurveTo(-a * 0.5, -88, -a - 22, -84); c.fill(); } else for (let i = 0; i < 6; i++) Brush.fern(c, R(-a, a), -108, R(12, 20), { leaf: '#a0a04a' }, i); this.chev(c, 0, -62, 22);
+    } else { // burnt boughs with embers in them
+      for (const [g, m] of [[6, dk], [0, '#3a1e26']]) { c.strokeStyle = m; c.lineWidth = 30 + g; c.lineCap = 'round'; c.beginPath(); c.moveTo(52, -190); c.quadraticCurveTo(30, -100, a * 0.4, -30); c.stroke(); c.lineWidth = 14 + g; c.beginPath(); c.moveTo(-a + 14, -30); c.quadraticCurveTo(-a - 16, -70, -a - 6, -112); c.moveTo(-a * 0.5, -34); c.quadraticCurveTo(-a * 0.6, -66, -a * 0.2, -92); c.stroke(); } c.strokeStyle = '#ff8a3a'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(56, -170); c.lineTo(46, -146); c.lineTo(52, -128); c.lineTo(38, -104); c.moveTo(34, -88); c.lineTo(36, -66); c.lineTo(26, -52); c.stroke(); c.fillStyle = dk; rrOn(c, -a - 3, -46, a * 2 + 6, 49, 20); c.fill(); const g = c.createLinearGradient(0, -44, 0, 0); g.addColorStop(0, '#5a3038'); g.addColorStop(0.6, '#38202a'); g.addColorStop(1, '#d9502a'); c.fillStyle = g; rrOn(c, -a, -43, a * 2, 43, 18); c.fill(); for (let i = 0; i < 8; i++) { const x = R(-a, a); c.strokeStyle = '#ffb04a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, -2); c.lineTo(x + R(-6, 6), -14); c.lineTo(x + R(-10, 10), -24); c.stroke(); } this.chev(c, 0, -30, 20, '#ffe0a0');
+    }
+  },
+  post(c, k, h) {
+    if (k === 0) { DINO.trunk(c, 40, 20, 62, 380, { col: '#5a4030', seed: 4, vine: 0 }); this.crown(c, 38, -374, this.mat[2], 3); } else if (k === 3) { DINO.trunk(c, 44, 20, 50, 430, { col: '#2e1820', seed: 6, vine: 0, moss: 0 }); }
+    else { const q = k === 2 ? '#5f9ac4' : '#8f5444', top = -h - 60; const path = g => { c.beginPath(); c.moveTo(-14 - g, 16); c.quadraticCurveTo(14 - g, top * 0.5, -6 - g, top); c.lineTo(66 + g, top); c.quadraticCurveTo(48 + g, top * 0.5, 84 + g, 16); c.closePath(); }; c.fillStyle = Brush.dark(q, 0.6); path(3); c.fill(); const g = c.createLinearGradient(-10, 0, 80, 0); g.addColorStop(0, Brush.dark(q, 0.35)); g.addColorStop(1, Brush.lite(q, 0.12)); c.fillStyle = g; path(0); c.fill(); c.save(); path(0); c.clip(); for (let i = 0; i < 16; i++) { c.strokeStyle = i % 2 ? 'rgba(24,10,24,0.3)' : 'rgba(255,240,210,0.2)'; c.lineWidth = 3; c.beginPath(); c.moveTo(-20, top + i * 15); c.quadraticCurveTo(30, top + i * 15 + 8, 90, top + i * 15); c.stroke(); } c.restore(); }
+  },
+  // a giant tree lying along +x from its roots at 0,0: the trunk and a crown at its end
+  bigTree(c, p) { const l = p.len, R = Brush.rng(p.seed * 5); for (let i = 0; i < 46; i++) { const x = l + R(-70, 150), y = R(-1, 1) * (110 - Math.abs(x - l - 30) * 0.3), q = R.pick(['#437f3e', '#35693a', '#5f9a42']); if (x < l && y < 0) continue; Brush.leaf(c, x - 20, y * 0.6 + 26, R(40, 70), R(-0.6, 0.8), q); } DINO.fallen(c, l, 60, p.seed); for (let i = 0; i < 30; i++) { const x = l + R(-10, 130), y = R(-0.9, 1) * (90 - (x - l) * 0.4); Brush.leaf(c, x - 16, y * 0.6 + 22, R(34, 58), R(-0.5, 0.7), R.pick(['#7fb558', '#9ac862', '#5f9a42'])); } },
+  // planks on two ropes; f: seconds since each was stepped on
+  bridge(c, p, t) {
+    const w = p.X1 - p.X0, X = u => p.X0 + w * u, ice = p.ice, Y = u => p.y(u); for (const x of [p.X0 - 8, p.X1 + 8]) { const y = p.y(x < p.X0 ? 0 : 1); c.strokeStyle = '#1e1218'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y + 26); c.lineTo(x, y - 62); c.stroke(); c.strokeStyle = '#a8744c'; c.lineWidth = 10; c.stroke(); c.strokeStyle = '#d9a86a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 2, y + 20); c.lineTo(x + 2, y - 58); c.stroke(); }
+    const rope = (dy, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let i = 0; i <= 30; i++) { const u = i / 30; c.lineTo(X(u), Y(u) + dy - (dy < 0 ? -Math.sin(u * 3.14) * 12 : 0)); } c.stroke(); }; for (const [dy, q] of [[-50, 1], [4, 1]]) { rope(dy, '#1e1218', 7); rope(dy, '#c8a06a', 4); } c.lineCap = 'butt'; for (let i = 1; i < p.m; i += 2) { const u = i / p.m; c.strokeStyle = '#8a6a48'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(X(u), Y(u) - 50 + Math.sin(u * 3.14) * 12); c.lineTo(X(u), Y(u)); c.stroke(); }
+    for (let i = 0; i < p.m; i++) { const u = (i + 0.5) / p.m, f = p.f[i], fall = f > 0.55 ? f - 0.55 : 0, loose = p.brk && i % 7 > 3; if (fall > 1.4) continue; const sh = f && !fall ? Math.sin(t * 60 + i) * 2.4 : 0; c.save(); c.translate(X(u), Y(u) + sh + fall * fall * 900); c.rotate(Math.atan2(Y(u + 0.02) - Y(u - 0.02), w * 0.04) + fall * (i % 2 ? 5 : -4)); blitSprite(artSprite('raplank' + (i % 4) + (ice ? 'i' : '') + (loose ? 'l' : ''), 44, 26, 22, 10, q => { q.fillStyle = '#1e1218'; rrOn(q, -17, -3, 34, 15, 3); q.fill(); q.fillStyle = ['#b9824e', '#a8703f', '#c8925c', '#9a663a'][i % 4]; rrOn(q, -15.4, -1.6, 30.8, 12, 2.4); q.fill(); q.fillStyle = 'rgba(255,226,170,0.5)'; q.fillRect(-14, -1, 28, 2.4); q.strokeStyle = 'rgba(60,30,20,0.5)'; q.lineWidth = 1.4; q.beginPath(); q.moveTo(-12, 5); q.lineTo(11, 4); q.moveTo(-9, 8); q.lineTo(13, 8); q.stroke(); if (loose) { q.fillStyle = 'rgba(40,16,14,0.45)'; rrOn(q, -15.4, -1.6, 30.8, 12, 2.4); q.fill(); q.strokeStyle = '#1e1218'; q.lineWidth = 2; q.beginPath(); q.moveTo(-3, -2); q.lineTo(2, 3); q.lineTo(-2, 6); q.lineTo(3, 11); q.stroke(); } else if (ice) { q.fillStyle = '#ffffff'; q.beginPath(); q.ellipse(0, -1, 15, 3.4, 0, 0, 6.3); q.fill(); } }, 1.5), 0, 0); c.restore(); }
+  },
+  // half an eggshell makes a fine helmet
+  helmet(c, id) { const sp = id ? '#5b95ff' : '#ff7a4a', edge = g => { c.beginPath(); c.moveTo(-13 - g, 4 + g); c.bezierCurveTo(-13.6 - g, -13 - g, 13.6 + g, -13 - g, 13 + g, 4 + g); for (let i = 0; i <= 8; i++) c.lineTo(13 + g - i * (26 + 2 * g) / 8, (i % 2 ? 1 : 5) + g); c.closePath(); }; c.lineJoin = 'round'; c.fillStyle = '#4a3a2c'; edge(1.5); c.fill(); const g = c.createRadialGradient(4, -7, 1, 0, -2, 17); g.addColorStop(0, '#fffdf2'); g.addColorStop(0.5, '#f6e8c4'); g.addColorStop(1, '#c9a878'); c.fillStyle = g; edge(0); c.fill(); c.save(); edge(0); c.clip(); c.fillStyle = sp; for (const [x, y, r] of [[-7, -3, 2.6], [1, -7, 2.2], [8, -2, 2.8], [1, 1, 1.8], [-3, -8, 1.2]]) { c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0.3, 0, 6.3); c.fill(); } c.restore(); c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.ellipse(4.5, -6, 2.6, 1.3, -0.4, 0, 6.3); c.fill(); if (!id) { Brush.leaf(c, 0, -8.5, 9, -0.9, '#5fae4c'); Brush.leaf(c, 0, -8.5, 8, -2.2, '#7cc94e'); } else for (const e of [-1, 1]) { c.fillStyle = '#2f5cb0'; circleOn(c, e * 8.4, -7.4, 3.6); c.fill(); c.fillStyle = '#7fb0ff'; circleOn(c, e * 8.4, -7.2, 2.2); c.fill(); } },
+  saddle(c, id) { const q = id ? ['#2f4a8f', '#5b95ff', '#ffe08a'] : ['#1f6f6a', '#3fb8a8', '#fff0b8']; c.strokeStyle = '#4a2a20'; c.lineWidth = 3; c.beginPath(); c.moveTo(-1, 2); c.quadraticCurveTo(5, 14, 1, 24); c.stroke(); for (const [g, m] of [[1.6, '#1c1420'], [0, q[0]]]) { c.fillStyle = m; c.beginPath(); c.moveTo(-16 - g, -3 - g); c.quadraticCurveTo(0, 2 - g, 15 + g, -4 - g); c.lineTo(13 + g, 13 + g); c.quadraticCurveTo(0, 18 + g, -14 - g, 13 + g); c.closePath(); c.fill(); } c.strokeStyle = q[1]; c.lineWidth = 3; c.beginPath(); c.moveTo(-13.4, 8.6); c.quadraticCurveTo(0, 13.4, 12.6, 8.6); c.stroke(); c.fillStyle = q[2]; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(-11 + i * 5.4, 1); c.lineTo(-8.4 + i * 5.4, 5.6); c.lineTo(-5.6 + i * 5.4, 1); c.fill(); } },
+  // the start: two carved poles
+  totem(c, s, n) { const R = Brush.rng(s + n), q = ['#a8744c', '#8a5a3c'][s]; c.fillStyle = 'rgba(14,10,24,0.3)'; c.beginPath(); c.ellipse(0, 0, 30, 6, 0, 0, 6.3); c.fill(); c.fillStyle = '#1e1218'; rrOn(c, -18, -226, 36, 232, 8); c.fill(); const g = c.createLinearGradient(-16, 0, 16, 0); g.addColorStop(0, Brush.dark(q, 0.4)); g.addColorStop(0.6, q); g.addColorStop(1, Brush.lite(q, 0.25)); c.fillStyle = g; rrOn(c, -15.6, -223, 31, 227, 7); c.fill(); const cols = ['#ff6b4a', '#ffd35c', '#5b95ff', '#5fae8a']; for (let i = 0; i < 4; i++) { const y = -30 - i * 50; c.fillStyle = cols[(i + s) % 4]; c.fillRect(-15.6, y - 22, 31, 7); c.fillStyle = '#fff4d8'; for (const e of [-1, 1]) { circleOn(c, e * 7, y, 5.4); c.fill(); } c.fillStyle = '#1e1218'; for (const e of [-1, 1]) { circleOn(c, e * 7 + 1.4, y + 0.6, 2.6); c.fill(); } c.fillStyle = '#fff4d8'; c.beginPath(); for (let k = 0; k < 5; k++) { c.moveTo(-11 + k * 4.6, y + 9); c.lineTo(-8.7 + k * 4.6, y + 15); c.lineTo(-6.4 + k * 4.6, y + 9); } c.fill(); } for (let i = 0; i < 6; i++) DINO.plume(c, 0, -224, 40 - Math.abs(i - 2.5) * 5, -1.57 + (i - 2.5) * 0.32, cols[(i + s) % 4], '#fff4d8'); },
+  // the finish: ribs as high as a house with a skull on top. part 0 the far half, 1 the near one
+  arch(c, part) {
+    const s = part ? 1 : -1, w = '#f6ead0', d = '#7a6250', f = part ? 1 : 0.86, dx = part ? 26 : -26, q = part ? w : '#d8c8a6'; for (const side of [-1, 1]) for (let i = 0; i < 2; i++) { const X = side * (120 - i * 34) + dx, h = 300 * f - i * 6; for (const [m, lw] of [[d, 30 - i * 7], [q, 22 - i * 6]]) { c.strokeStyle = m; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, 10); c.bezierCurveTo(X + side * 34, -h * 0.5, X + side * 10, -h * 0.94, dx + side * 14, -h); c.stroke(); } c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X + 4, -10); c.bezierCurveTo(X + side * 34 + 4, -h * 0.5, X + side * 10 + 2, -h * 0.9, dx + side * 20, -h - 2); c.stroke(); }
+    if (part) { // garlands, torches and the skull
+      for (let i = 0; i <= 14; i++) { const u = i / 14, x = -110 + dx + 220 * u, y = -190 + Math.sin(u * 3.14) * 46; Brush.leaf(c, x, y, 22, 0.6 + (i % 2) * 1.6, i % 3 ? '#5fae4c' : '#7cc94e'); if (i % 2) { c.fillStyle = ['#ff6b4a', '#ffd35c', '#5b95ff', '#ff9ac0'][i % 4]; for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; circleOn(c, x + Math.cos(a) * 5.4, y + Math.sin(a) * 5.4, 4.6); c.fill(); } c.fillStyle = '#fff4b0'; circleOn(c, x, y, 3.6); c.fill(); } }
+      c.save(); c.translate(dx, -322); c.scale(1.05, 1.05); c.fillStyle = d; c.beginPath(); c.ellipse(0, 0, 58, 44, 0, 0, 6.3); c.fill(); rrOn(c, -40, 10, 80, 46, 14); c.fill(); c.fillStyle = w; c.beginPath(); c.ellipse(0, -1, 53, 39, 0, 0, 6.3); c.fill(); rrOn(c, -35, 10, 70, 41, 11); c.fill(); for (const e of [-1, 1]) { c.fillStyle = w; c.strokeStyle = d; c.lineWidth = 4; c.beginPath(); c.moveTo(e * 34, -22); c.quadraticCurveTo(e * 56, -54, e * 82, -62); c.quadraticCurveTo(e * 70, -30, e * 50, -8); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#3a2a30'; c.beginPath(); c.ellipse(e * 22, -4, 13, 11, e * 0.2, 0, 6.3); c.fill(); c.fillStyle = '#ffb04a'; circleOn(c, e * 22, -3, 5); c.fill(); c.fillStyle = '#3a2a30'; c.beginPath(); c.ellipse(e * 6, 22, 3, 4.6, 0, 0, 6.3); c.fill(); } c.fillStyle = '#3a2a30'; for (let i = 0; i < 6; i++) c.fillRect(-28 + i * 10, 34, 2.4, 14); c.restore();
+      for (const e of [-1, 1]) { const x = dx + e * 122, y = -118; c.strokeStyle = '#3a2420'; c.lineWidth = 8; c.beginPath(); c.moveTo(x, y + 40); c.lineTo(x + e * 14, y); c.stroke(); for (const [m, r] of [['rgba(255,120,40,0.9)', 15], ['#ffd35c', 9], ['#fff6d0', 4.4]]) { c.fillStyle = m; c.beginPath(); c.moveTo(x + e * 14 - r, y); c.quadraticCurveTo(x + e * 14 - r, y - r * 1.4, x + e * 14, y - r * 2.6); c.quadraticCurveTo(x + e * 14 + r, y - r * 1.4, x + e * 14 + r, y); c.quadraticCurveTo(x + e * 14, y + r * 0.8, x + e * 14 - r, y); c.fill(); } } }
+  },
 };
-function raptorStarShape(x, y, r, col, rot = 0) {
-  ctx.fillStyle = col; ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + rot + i * Math.PI / 5, q = i % 2 ? r * 0.48 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
-  ctx.closePath(); ctx.fill();
-}
-function raptorEggShape(x, y, s, gold) {
-  const K = RAPTOR_COLS;
-  ctx.fillStyle = gold ? '#b9850f' : '#c8b48a'; ctx.beginPath(); ctx.ellipse(x, y + 0.8, 9.6 * s, 12.6 * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = gold ? C.gold : K.egg; ctx.beginPath(); ctx.ellipse(x, y, 9 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
-  // a zig-zag speed stripe and spots
-  ctx.strokeStyle = gold ? '#fff3b0' : K.eggSpot2; ctx.lineWidth = 2.2 * s; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 8 * s, y + 1 * s); ctx.lineTo(x - 4 * s, y - 3 * s); ctx.lineTo(x, y + 2 * s); ctx.lineTo(x + 4 * s, y - 3 * s); ctx.lineTo(x + 8 * s, y + 1 * s); ctx.stroke();
-  ctx.fillStyle = gold ? '#fff3b0' : K.eggSpot;
-  circle(x - 3 * s, y - 7 * s, 1.8 * s); ctx.fill(); circle(x + 4 * s, y - 8 * s, 1.3 * s); ctx.fill(); circle(x + 2 * s, y + 7 * s, 1.8 * s); ctx.fill(); circle(x - 5 * s, y + 6 * s, 1.2 * s); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.ellipse(x - 3.5 * s, y - 5 * s, 2 * s, 3.4 * s, -0.3, 0, Math.PI * 2); ctx.fill();
-}
-function raptorDrawSky(st) {
-  const cam = st.cam, night = st.c.twist === 'night';
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  if (night) { g.addColorStop(0, '#121838'); g.addColorStop(0.6, '#24305a'); g.addColorStop(1, '#3a4a6a'); }
-  else { g.addColorStop(0, '#f6a85e'); g.addColorStop(0.45, '#ffd08a'); g.addColorStop(1, '#fff1c9'); }
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (night) {
-    for (let i = 0; i < 60; i++) {
-      const sx = ((i * 157.3 - cam.x * 0.02) % W + W) % W, sy = 10 + (i * 53) % 260, tw = 0.4 + 0.6 * Math.abs(Math.sin(G.clock * (0.7 + (i % 4) * 0.3) + i));
-      ctx.globalAlpha = tw; ctx.fillStyle = '#fff6dc'; circle(sx, sy, i % 3 ? 1.1 : 1.7); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    const mx = 760 - ((cam.x * 0.02) % 1400);
-    ctx.fillStyle = 'rgba(255,246,210,0.18)'; circle(mx, 90, 70); ctx.fill();
-    ctx.fillStyle = '#fff4cf'; circle(mx, 90, 40); ctx.fill();
-    ctx.fillStyle = '#121838'; circle(mx + 16, 82, 34); ctx.fill(); // a crescent moon
-  } else {
-    const sx = 720 - ((cam.x * 0.02) % 1400);
-    const gl = ctx.createRadialGradient(sx, 120, 30, sx, 120, 170);
-    gl.addColorStop(0, 'rgba(255,240,180,0.7)'); gl.addColorStop(1, 'rgba(255,220,150,0)');
-    ctx.fillStyle = gl; circle(sx, 120, 170); ctx.fill();
-    ctx.fillStyle = '#fff3c0'; circle(sx, 120, 52); ctx.fill();
-  }
-  // the sleepy volcano far away, puffing little smoke clouds
-  const vx = ((520 - cam.x * 0.05) % 2200 + 2200) % 2200 - 300;
-  ctx.fillStyle = night ? '#2e3354' : '#c99a7a';
-  ctx.beginPath(); ctx.moveTo(vx - 190, 330); ctx.lineTo(vx - 46, 168); ctx.quadraticCurveTo(vx, 158, vx + 46, 168); ctx.lineTo(vx + 190, 330); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = night ? '#3a3f66' : '#dcae8a'; ctx.beginPath(); ctx.moveTo(vx - 46, 168); ctx.quadraticCurveTo(vx, 158, vx + 46, 168); ctx.lineTo(vx + 22, 200); ctx.lineTo(vx - 8, 186); ctx.lineTo(vx - 30, 204); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,140,90,0.45)'; ctx.beginPath(); ctx.ellipse(vx, 166, 34, 6, 0, 0, Math.PI * 2); ctx.fill();
-  for (let i = 0; i < 4; i++) {
-    const k = ((G.clock * 0.12 + i * 0.25) % 1), py = 150 - k * 120, px = vx + Math.sin(k * 5 + i) * 12 + k * 30;
-    ctx.fillStyle = night ? 'rgba(200,205,235,' + (0.35 * (1 - k)) + ')' : 'rgba(255,255,255,' + (0.6 * (1 - k)) + ')';
-    circle(px, py, 10 + k * 22); ctx.fill(); circle(px + 12 + k * 10, py + 4, 8 + k * 16); ctx.fill();
-  }
-  // pterodactyls gliding far away
-  for (let i = 0; i < 2; i++) {
-    const px = ((i * 520 + G.clock * (22 + i * 8) - cam.x * 0.08) % (W + 200) + W + 200) % (W + 200) - 100, py = 70 + i * 46 + Math.sin(G.clock * 0.8 + i) * 8, f = Math.sin(G.clock * 3 + i * 2) * 5;
-    ctx.strokeStyle = night ? 'rgba(160,170,210,0.6)' : 'rgba(120,80,70,0.55)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(px - 18, py - f); ctx.quadraticCurveTo(px - 8, py - 6, px, py); ctx.quadraticCurveTo(px + 8, py - 6, px + 18, py - f); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + 8, py - 2); ctx.stroke(); ctx.lineCap = 'butt';
-  }
-  // far hills, then a jungle line of palms and round trees
-  const off = cam.x * 0.12;
-  ctx.fillStyle = night ? '#253a4a' : C.hillFar; ctx.beginPath(); ctx.moveTo(0, H);
-  for (let x = 0; x <= W; x += 16) ctx.lineTo(x, 300 + Math.sin((x + off) * 0.005 + 1.2) * 26 + Math.sin((x + off) * 0.016) * 9);
-  ctx.lineTo(W, H); ctx.fill();
-  const off2 = cam.x * 0.3, JW = 110;
-  for (let i = -1; i < W / JW + 2; i++) {
-    const k = Math.floor(off2 / JW) + i, x = k * JW - off2 + raptorHash(k, 1) * 40, hh = 60 + raptorHash(k, 2) * 60;
-    ctx.fillStyle = night ? '#1f3a3a' : C.hillNear;
-    if (raptorHash(k, 3) < 0.45) { // a palm
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, 340); ctx.quadraticCurveTo(x - 10, 340 - hh * 0.6, x + 6, 330 - hh); ctx.stroke();
-      for (let j = 0; j < 5; j++) { const a = -2.6 + j * 0.55; ctx.beginPath(); ctx.ellipse(x + 6 + Math.cos(a) * 20, 330 - hh + Math.sin(a) * 9 + 6, 22, 6, a, 0, Math.PI * 2); ctx.fill(); }
-    } else { circle(x, 330 - hh * 0.6, 28 + hh * 0.25); ctx.fill(); circle(x + 26, 336 - hh * 0.45, 22 + hh * 0.2); ctx.fill(); }
-  }
-  ctx.fillStyle = night ? '#1f3a3a' : C.hillNear; ctx.fillRect(0, 330, W, 30);
-}
-// a background tree near the trail (parallax 0.6)
-function raptorDrawBgTree(t, sx, night) {
-  const K = RAPTOR_COLS, base = 354;
-  ctx.globalAlpha = 0.9;
-  if (t.kind === 1) { // a tall palm
-    ctx.strokeStyle = night ? '#3a3a3a' : '#8a6a42'; ctx.lineWidth = 10; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx, base); ctx.quadraticCurveTo(sx + 20, base - t.h * 0.6, sx + 4, base - t.h); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = night ? '#24463a' : '#4f9a3f';
-    for (let j = 0; j < 6; j++) { const a = -Math.PI + j * 0.62 + Math.sin(G.clock + t.seed) * 0.05; ctx.beginPath(); ctx.ellipse(sx + 4 + Math.cos(a) * 30, base - t.h + Math.sin(a) * 12 + 10, 34, 8, a, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = night ? '#5a4a2a' : '#8a5a32'; circle(sx + 2, base - t.h + 8, 6); ctx.fill(); circle(sx + 10, base - t.h + 10, 5); ctx.fill();
-  } else if (t.kind === 2) { // a clump of giant ferns
-    ctx.fillStyle = night ? '#22403a' : '#5fae48';
-    for (let j = 0; j < 7; j++) { const a = -Math.PI * 0.95 + j * 0.31; ctx.beginPath(); ctx.ellipse(sx + Math.cos(a) * 34, base - 30 + Math.sin(a) * 40, 36, 9, a, 0, Math.PI * 2); ctx.fill(); }
-  } else { // a round jungle tree
-    ctx.fillStyle = night ? '#3a3226' : K.barkDk; ctx.fillRect(sx - 9, base - t.h * 0.7, 18, t.h * 0.7);
-    ctx.fillStyle = night ? '#203a30' : K.leafDk; circle(sx, base - t.h * 0.75, 46); ctx.fill();
-    ctx.fillStyle = night ? '#284a3a' : K.leaf; circle(sx - 22, base - t.h * 0.8, 32); ctx.fill(); circle(sx + 24, base - t.h * 0.72, 30); ctx.fill();
-    if (!night && t.seed % 3 === 0) { ctx.fillStyle = '#ff8fa8'; for (let j = 0; j < 4; j++) { circle(sx - 30 + j * 20, base - t.h * 0.8 + (j % 2) * 16, 4); ctx.fill(); } }
-  }
-  ctx.globalAlpha = 1;
-}
-// the earth of the trail (open stretches)
-function raptorDrawEarth(x0, x1, cam) {
-  const K = RAPTOR_COLS, gy = RAPTOR.laneY[1];
-  const a = Math.max(x0, cam.x - 20), b = Math.min(x1, cam.x + W + 20);
-  if (b <= a) return;
-  ctx.fillStyle = K.dirt; ctx.fillRect(a, gy, b - a, H - gy);
-  // wavy layers of earth (not straight stripes), a shady band under the turf and a lit seam on each layer
-  const wav = (base, amp, k0) => { ctx.beginPath(); ctx.moveTo(a, H + 10); for (let xx = Math.floor(a / 16) * 16; xx <= b + 16; xx += 16) ctx.lineTo(Math.min(b, Math.max(a, xx)), base + Math.sin(xx * 0.011 + k0) * amp + Math.sin(xx * 0.033 + k0 * 2) * amp * 0.4); ctx.lineTo(b, H + 10); ctx.closePath(); };
-  ctx.fillStyle = K.dirtDk; wav(gy + 56, 7, 1); ctx.fill();
-  ctx.fillStyle = K.dirt; wav(gy + 80, 6, 3); ctx.fill();
-  ctx.fillStyle = K.dirtDk2; wav(gy + 122, 8, 5); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,230,190,0.16)'; ctx.lineWidth = 2;
-  for (const [bb, am, k0] of [[gy + 80, 6, 3], [gy + 122, 8, 5]]) { ctx.beginPath(); for (let xx = Math.floor(a / 16) * 16; xx <= b + 16; xx += 16) { const yy = bb + Math.sin(xx * 0.011 + k0) * am + Math.sin(xx * 0.033 + k0 * 2) * am * 0.4 + 2; xx === Math.floor(a / 16) * 16 ? ctx.moveTo(xx, yy) : ctx.lineTo(Math.min(b, xx), yy); } ctx.stroke(); }
-  ctx.fillStyle = 'rgba(40,24,12,0.22)'; ctx.fillRect(a, gy + 6, b - a, 10);
-  // (rich props pass, Nov 2026) the soil's still detail: a humus band, layer dashes, grit, roots, shaded pebbles,
-  // buried rocks and fossils, painted once per 240 px chunk of this stretch and copied
-  const flat = () => gy, inSeg = xx => xx > x0 + 6 && xx < x1 - 6, key = 'rpE' + Math.round(x0) + '|' + Math.round(x1);
-  CK.chunks(key, a, b, 240, { x: 0, y: 0 }, flat, 4, 200, (c0, c1) => CK.soil(c0, c1, flat, inSeg, K.dirt, 300));
-  // grass on top, with tufts
-  ctx.fillStyle = K.grassDk; ctx.fillRect(a, gy - 2, b - a, 12);
-  ctx.fillStyle = K.grass; ctx.fillRect(a, gy - 4, b - a, 9);
-  ctx.fillStyle = K.grassHi; ctx.fillRect(a, gy - 4, b - a, 2.5);
-  ctx.fillStyle = K.grass;
-  for (let k = Math.floor(a / 26); k <= Math.ceil(b / 26); k++) {
-    const tx = k * 26 + raptorHash(k, 3) * 12; if (tx < x0 + 4 || tx > x1 - 4) continue;
-    ctx.beginPath(); ctx.moveTo(tx - 5, gy - 2); ctx.lineTo(tx - 1, gy - 10 - raptorHash(k, 4) * 6); ctx.lineTo(tx + 1, gy - 2); ctx.lineTo(tx + 4, gy - 8 - raptorHash(k, 5) * 5); ctx.lineTo(tx + 7, gy - 2); ctx.fill();
-  }
-  // the turf's shaded underside, blades, clover and tiny flowers (still, per chunk)
-  CK.chunks(key + 't', a, b, 240, { x: 0, y: 0 }, x => gy - 4, 24, 24, (c0, c1) => {
-    ctx.fillStyle = shade(K.grassDk, 0.15); ctx.beginPath();
-    for (let xx = Math.floor(c0 / 12) * 12; xx < c1; xx += 12) { if (!inSeg(xx) || !inSeg(xx + 12)) continue; ctx.moveTo(xx + 12, gy + 9); ctx.arc(xx + 6, gy + 9, 6, 0, Math.PI); }
-    ctx.fill();
-    ctx.fillStyle = K.grassDk; ctx.beginPath();
-    for (let xx = Math.floor(c0 / 12) * 12; xx < c1; xx += 12) { if (!inSeg(xx) || !inSeg(xx + 12)) continue; ctx.moveTo(xx + 11, gy + 8); ctx.arc(xx + 6, gy + 8, 5, 0, Math.PI); }
-    ctx.fill();
-    CK.turf(c0, c1, x => gy - 4, inSeg, K.grass, K.grassDk, 310);
-  });
-}
-// a fork: the gully with the Muddy Creek, the big trees and the Treetops branch walk
-function raptorDrawForkBack(st, f) {
-  const K = RAPTOR_COLS, P = RAPTOR, cam = st.cam, gy = P.laneY[1], cy = P.laneY[2], hy = P.laneY[0];
-  const a = Math.max(f.x0, cam.x - 40), b = Math.min(f.x1, cam.x + W + 40);
-  // the gully: a shady back wall with hanging roots, the creek bed
-  ctx.fillStyle = K.wall; ctx.fillRect(a, gy, b - a, cy - gy);
-  // (art director pass) the gully wall: rock ledges jutting out of the earth (each shaded, with a lit top), smaller
-  // stones set in the wall, cracks with a lit edge, moss and a dark wet band above the water; painted once per chunk
-  CK.chunks('rpgully' + Math.round(f.x0), a, b, 240, { x: 0, y: 0 }, () => gy, 0, cy - gy, (c0, c1) => raptorGullyPaint(c0, c1, f, gy, cy, K));
-  ctx.fillStyle = K.wallDk; ctx.fillRect(a, gy, b - a, 22);
-  for (let k = Math.floor(a / 48); k <= Math.ceil(b / 48); k++) {
-    const rx = k * 48 + raptorHash(k, 21) * 30; if (rx < f.x0 + 20 || rx > f.x1 - 20) continue;
-    ctx.strokeStyle = 'rgba(40,24,12,0.5)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(rx, gy + 16); ctx.quadraticCurveTo(rx + 6, gy + 40, rx - 2, gy + 40 + raptorHash(k, 22) * 40); ctx.stroke();
-  }
-  ctx.fillStyle = K.water; ctx.fillRect(a, cy - 6, b - a, H - cy + 6);
-  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(a, cy - 6, b - a, 2);
-  ctx.fillStyle = 'rgba(20,40,60,0.15)'; ctx.fillRect(a, cy + 10, b - a, 12);
-  ctx.fillStyle = K.mud; ctx.fillRect(a, cy + 22, b - a, H);
-  ctx.fillStyle = 'rgba(40,24,12,0.25)'; for (let k = Math.floor(a / 40); k <= Math.ceil(b / 40); k++) { const mx = k * 40 + raptorHash(k, 51) * 24; ctx.beginPath(); ctx.ellipse(mx, cy + 34 + raptorHash(k, 52) * 30, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.strokeStyle = 'rgba(207,232,238,0.55)'; ctx.lineWidth = 2;
-  for (let k = Math.floor(a / 60); k <= Math.ceil(b / 60); k++) {
-    const wx = k * 60 + ((G.clock * 20) % 60), wy = cy + 4 + (((k % 3) + 3) % 3) * 6;
-    if (wx < f.x0 + 10 || wx > f.x1 - 30) continue;
-    ctx.beginPath(); ctx.moveTo(wx, wy); ctx.quadraticCurveTo(wx + 8, wy - 3, wx + 16, wy); ctx.stroke();
-  }
-  // banks: a slide down into the creek at the start, a ramp up out of it at the end
-  // (art director pass) the banks were two flat brown wedges: now each is a cached picture of layered earth with a
-  // lit, grassy lip along the slope, roots, pebbles and a rock or two, a wet dark foot and an outline (same shape)
-  for (const sd of [1, -1]) {
-    const ex = sd > 0 ? f.x0 : f.x1;
-    if (ex + 80 < cam.x - 20 || ex - 80 > cam.x + W + 20) continue;
-    CK.pic('rpbank' + sd + '|' + gy + '|' + cy, 90, H - gy + 24, sd > 0 ? 10 : 80, 14, () => raptorBankPaint(sd, gy, cy, K), ex, gy);
-  }
-  // the big trees at each end, with leafy tops
-  for (const tx of [f.x0 - 34, f.x1 + 34]) {
-    if (tx < cam.x - 140 || tx > cam.x + W + 140) continue;
-    ctx.fillStyle = K.barkDk; rr(tx - 36, 40, 72, gy - 40 + 4, 14); ctx.fill();
-    ctx.fillStyle = K.bark; rr(tx - 30, 40, 52, gy - 40, 12); ctx.fill();
-    ctx.strokeStyle = 'rgba(60,34,16,0.4)'; ctx.lineWidth = 2;
-    for (let yy = 80; yy < gy - 10; yy += 34) { ctx.beginPath(); ctx.moveTo(tx - 20, yy); ctx.quadraticCurveTo(tx - 6, yy + 8, tx + 10, yy); ctx.stroke(); }
-    // (rich props pass) long bark ridges, a lit left edge, moss and a shaded right side
-    CK.pic('rptrunk' + gy, 80, gy - 30, 40, 0, () => {
-      ctx.strokeStyle = 'rgba(50,28,12,0.45)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-      for (let k = 0; k < 7; k++) { const bx = -24 + k * 7; let yy = 44 + k * 7; while (yy < gy - 40) { const l = 16 + CK.r(k, yy) * 26; ctx.moveTo(bx, yy); ctx.quadraticCurveTo(bx + 2, yy + l / 2, bx, yy + l); yy += l + 6; } }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = 'rgba(40,20,8,0.22)'; ctx.fillRect(4, 40, 18, gy - 80);
-      ctx.fillStyle = 'rgba(255,230,190,0.16)'; ctx.fillRect(-29, 44, 4, gy - 90);
-      CK.moss(-14, 120, 10, 3, K.leafHi, 3); CK.moss(8, 200, 8, 2.5, K.leafHi, 4);
-    }, tx, 40);
-    ctx.fillStyle = K.barkDk; ctx.beginPath(); ctx.ellipse(tx - 4, 270, 9, 13, 0, 0, Math.PI * 2); ctx.fill(); // a knot hole
-    ctx.fillStyle = K.leafDk; circle(tx, 46, 64); ctx.fill();
-    ctx.fillStyle = K.leaf; circle(tx - 40, 56, 44); ctx.fill(); circle(tx + 42, 50, 40); ctx.fill(); circle(tx, 20, 46); ctx.fill();
-    ctx.fillStyle = K.leafHi; circle(tx - 20, 20, 18); ctx.fill(); circle(tx + 30, 34, 14); ctx.fill();
-    // roots at the foot (art director pass: shaded flares with bark ridges, a lit left edge and an outline)
-    CK.pic('rproots' + gy, 110, 50, 55, 44, () => {
-      ctx.fillStyle = K.bark; ctx.beginPath(); ctx.moveTo(-50, 2); ctx.quadraticCurveTo(-30, -24, -20, -40); ctx.lineTo(20, -40); ctx.quadraticCurveTo(30, -24, 50, 2); ctx.closePath(); ctx.fill();
-      ctx.save(); ctx.clip();
-      ctx.fillStyle = 'rgba(40,20,8,0.25)'; ctx.beginPath(); ctx.moveTo(6, -40); ctx.lineTo(20, -40); ctx.quadraticCurveTo(30, -24, 50, 2); ctx.lineTo(8, 2); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = 'rgba(50,28,12,0.5)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
-      for (const [x0, x1] of [[-12, -38], [-4, -16], [4, 10], [12, 36]]) { ctx.moveTo(x0, -34); ctx.quadraticCurveTo((x0 + x1) / 2 - 2, -14, x1, 2); }
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,230,190,0.2)'; ctx.lineWidth = 1.2; ctx.beginPath();
-      for (const [x0, x1] of [[-10, -35], [-2, -13], [6, 13]]) { ctx.moveTo(x0, -34); ctx.quadraticCurveTo((x0 + x1) / 2, -14, x1 + 2, 1); }
-      ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = 'rgba(40,20,8,0.3)'; ctx.fillRect(-60, -4, 120, 8);
-      ctx.restore();
-      ctx.strokeStyle = shade(K.bark, 0.5); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-50, 2); ctx.quadraticCurveTo(-30, -24, -20, -40); ctx.moveTo(20, -40); ctx.quadraticCurveTo(30, -24, 50, 2); ctx.stroke();
-      CK.moss(-34, -6, 9, 2.5, K.leafHi, 7);
-    }, tx, gy + 2);
-  }
-  // lianas from the canopy holding up the branch walk
-  ctx.strokeStyle = '#5a8a3a'; ctx.lineWidth = 3;
-  for (let lx = f.x0 + 240; lx < f.x1 - 120; lx += 330) {
-    if (lx < cam.x - 30 || lx > cam.x + W + 30) continue;
-    ctx.beginPath(); ctx.moveTo(lx - 30, 0); ctx.quadraticCurveTo(lx - 10, hy * 0.6, lx, hy + 4); ctx.stroke();
-    ctx.fillStyle = K.leafHi; for (let j = 1; j < 4; j++) { ctx.beginPath(); ctx.ellipse(lx - 24 + j * 6, hy * j / 4, 6, 3, 0.6, 0, Math.PI * 2); ctx.fill(); }
-  }
-  // the Treetops branch walk, broken by gaps
-  const segs = [];
-  let sx = f.x0 - 40;
-  for (const g of st.c.gaps) if (g.x > f.x0 && g.x < f.x1) { segs.push([sx, g.x]); sx = g.x + g.w; }
-  segs.push([sx, f.x1 + 40]);
-  for (const [s0, s1] of segs) {
-    if (s1 < cam.x - 20 || s0 > cam.x + W + 20) continue;
-    // (rich props pass) a real branch: plated bark, knots, moss and broken ends with splinters; painted once per length
-    const bl = Math.round(s1 - s0);
-    CK.pic('rpwalk' + bl, bl + 40, P.walkT + 30, 20, 12, () => raptorBranchPaint(bl, P.walkT + 4, K), s0, hy - 3);
-    // leafy tufts along the top, and at the broken ends
-    for (let xx = s0 + 10; xx < s1 - 6; xx += 64) { ctx.fillStyle = K.leafHi; ctx.beginPath(); ctx.ellipse(xx + 8, hy - 4, 9, 4, -0.4, 0, Math.PI * 2); ctx.fill(); }
-    for (const ex of [s0, s1]) { ctx.fillStyle = K.leaf; circle(ex, hy + 8, 10); ctx.fill(); ctx.fillStyle = K.leafHi; circle(ex + 3, hy + 4, 6); ctx.fill(); }
-  }
-}
-function raptorGullyPaint(x0, x1, f, gy, cy, K) {
-  const ok = x => x > f.x0 + 76 && x < f.x1 - 76;
-  // ledges: long flat rocks with a lit top lip and a shadow under them
-  for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) {
-    const h0 = CK.r(x, 41), lx = x + 6, lw = 54 + h0 * 26, ly = gy + 32 + h0 * 22;
-    if (!ok(lx) || !ok(lx + lw)) continue;
-    ctx.fillStyle = 'rgba(30,16,6,0.28)'; ctx.beginPath(); ctx.ellipse(lx + lw / 2 + 3, ly + 11, lw / 2, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    CK.blob(lx + lw / 2, ly + 4, lw / 2, 6, x + 3, 12, 0.08, 0.7); ctx.fillStyle = tint(K.wall, 0.1); ctx.fill();
-    ctx.save(); CK.blob(lx + lw / 2, ly + 4, lw / 2, 6, x + 3, 12, 0.08, 0.7); ctx.clip();
-    ctx.fillStyle = shade(K.wall, 0.12); ctx.fillRect(lx - 4, ly + 5, lw + 8, 8);
-    ctx.fillStyle = 'rgba(255,230,190,0.28)'; ctx.fillRect(lx - 4, ly - 3, lw + 8, 3);
-    ctx.restore();
-    CK.blob(lx + lw / 2, ly + 4, lw / 2, 6, x + 3, 12, 0.08, 0.7); ctx.strokeStyle = shade(K.wall, 0.45); ctx.lineWidth = 1.4; ctx.stroke();
-  }
-  // stones set in the wall
-  for (let x = Math.floor(x0 / 34) * 34; x < x1; x += 34) {
-    const r = CK.r(x, 43); if (r > 0.5) continue;
-    const sx = x + r * 20, sy = gy + 30 + CK.r(43, x) * (cy - gy - 50), w = 5 + r * 8;
-    if (!ok(sx - w) || !ok(sx + w)) continue;
-    CK.rock(sx, sy, w, w * 0.62, ['#8a6a4a', '#7a5a3c', '#94785c'][Math.floor(r * 6) % 3], x + 1, { shadow: false, n: 8, lw: 1.2 });
-  }
-  // cracks with a lit edge
-  for (let x = Math.floor(x0 / 90) * 90; x < x1; x += 90) {
-    const h0 = CK.r(x, 45), rx = x + 66; if (!ok(rx)) continue;
-    const pts = [[rx + 4, gy + 48], [rx - 2, gy + 62 + h0 * 10], [rx + 5, gy + 80 + h0 * 8], [rx + 2, cy - 12]];
-    ctx.strokeStyle = 'rgba(40,24,12,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.moveTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[1][0] - 8, pts[1][1] + 9); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,230,190,0.14)'; ctx.lineWidth = 1; ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px + 1.5, py) : ctx.moveTo(px + 1.5, py))); ctx.stroke();
-    if (h0 < 0.5) CK.moss(rx - 20, gy + 70 + h0 * 20, 9, 2.5, K.leaf, x);
-  }
-  // a dark wet band just above the water, with drips
-  const wa = Math.max(x0, f.x0 + 70), wb = Math.min(x1, f.x1 - 70);
-  if (wb <= wa) return;
-  ctx.fillStyle = 'rgba(30,20,10,0.22)'; ctx.fillRect(wa, cy - 16, wb - wa, 10);
-  ctx.fillStyle = 'rgba(30,20,10,0.18)'; ctx.beginPath();
-  for (let x = Math.ceil(wa / 14) * 14; x < wb - 3; x += 14) { const l = 3 + CK.r(x, 47) * 7; ctx.moveTo(x, cy - 16); ctx.lineTo(x + 3, cy - 16); ctx.lineTo(x + 1.5, cy - 16 - l); ctx.closePath(); }
-  ctx.fill();
-}
-// a creek bank (art director pass): the same wedge as before, from the trail edge (0, 0) sloping down to the water at
-// (sd * 70, cy - gy - 4), with the dark wet foot under it; sd 1 = the start of the gully, -1 = the end
-function raptorBankPaint(sd, gy, cy, K) {
-  const d = cy - gy - 4, foot = H - gy;
-  const shape = () => { ctx.beginPath(); ctx.moveTo(-sd, 0); ctx.quadraticCurveTo(sd * 40, 30, sd * 70, d); ctx.lineTo(sd * 70, foot); ctx.lineTo(-sd, foot); ctx.closePath(); };
-  shape(); ctx.fillStyle = K.dirt; ctx.fill();
-  ctx.save(); shape(); ctx.clip();
-  // (rich props) the wet foot under the waterline: darker, glossy mud that deepens downward, a scum line and a
-  // fringe of green algae where the water laps, half-sunk wet pebbles with bright glints, mud lumps with lit tops,
-  // water streaks running down and a trailing root
-  { const fx = Math.min(-1, sd * 70), g = ctx.createLinearGradient(0, d, 0, d + 120);
-    g.addColorStop(0, K.dirtDk); g.addColorStop(0.5, shade(K.dirtDk, 0.22)); g.addColorStop(1, shade(K.dirtDk, 0.4));
-    ctx.fillStyle = g; ctx.fillRect(fx, d, 72, foot);
-    // mud lumps
-    for (let k = 0; k < 7; k++) { const mx = fx + 6 + CK.r(k, 141 + sd) * 60, my = d + 18 + CK.r(142, k) * 90, mr = 5 + CK.r(k, 143) * 7;
-      ctx.fillStyle = 'rgba(30,18,8,0.3)'; ctx.beginPath(); ctx.ellipse(mx + 1, my + 2, mr, mr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = shade(K.dirtDk, 0.1); ctx.beginPath(); ctx.ellipse(mx, my, mr, mr * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(220,240,245,0.28)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(mx, my, mr * 0.8, mr * 0.4, 0, Math.PI * 1.15, Math.PI * 1.75); ctx.stroke(); }
-    // water streaks running down the wet face, each ending in a bead
-    for (let k = 0; k < 6; k++) { const sx = fx + 5 + CK.r(k, 151 + sd) * 62, l = 16 + CK.r(152, k) * 40;
-      ctx.strokeStyle = 'rgba(207,232,238,0.22)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx, d + 8); ctx.quadraticCurveTo(sx + 1.5, d + 8 + l / 2, sx, d + 8 + l); ctx.stroke();
-      ctx.fillStyle = 'rgba(230,245,250,0.5)'; ctx.beginPath(); ctx.arc(sx, d + 9 + l, 1.5, 0, Math.PI * 2); ctx.fill(); }
-    // half-sunk wet pebbles
-    for (let k = 0; k < 5; k++) { const px = fx + 8 + CK.r(k, 161 + sd) * 56, py = d + 30 + CK.r(162, k) * 70;
-      CK.pebble(px, py, 2.4 + CK.r(k, 163) * 2.6, ['#7d6e62', '#8a7a6c', '#6a5c50'][k % 3], k + 70 + sd * 9);
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(px - 1.5, py - 2, 1.2, 1.2); }
-    // a trailing root into the water
-    ctx.strokeStyle = 'rgba(50,30,14,0.7)'; ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx + 36, d - 2); ctx.quadraticCurveTo(fx + 30 + sd * 6, d + 26, fx + 38, d + 48); ctx.stroke();
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(fx + 33, d + 22); ctx.lineTo(fx + 26, d + 34); ctx.stroke(); ctx.lineCap = 'butt';
-    // the waterline: a dark wet band, a pale scum line and a scalloped fringe of algae
-    ctx.fillStyle = 'rgba(30,20,10,0.3)'; ctx.fillRect(fx, d, 72, 8);
-    ctx.fillStyle = 'rgba(230,236,210,0.45)'; ctx.fillRect(fx, d + 1, 72, 1.6);
-    ctx.fillStyle = '#4f7a34'; ctx.beginPath(); ctx.moveTo(fx, d + 3); for (let x = 0; x <= 72; x += 6) ctx.quadraticCurveTo(fx + x + 3, d + 9 + CK.r(x, 171 + sd) * 4, fx + x + 6, d + 3); ctx.lineTo(fx + 72, d + 2); ctx.lineTo(fx, d + 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(160,220,110,0.6)'; for (let x = 3; x < 72; x += 6) ctx.fillRect(fx + x, d + 3.5, 1.4, 1.4); }
-  // wavy layers with lit seams
-  for (const [yy, col] of [[30, K.dirtDk], [62, K.dirtDk2]]) {
-    ctx.fillStyle = col; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(-sd * 4, yy); ctx.quadraticCurveTo(sd * 30, yy - 6, sd * 74, yy + 4); ctx.lineTo(sd * 74, yy + 12); ctx.quadraticCurveTo(sd * 30, yy + 4, -sd * 4, yy + 10); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(255,230,190,0.18)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-sd * 4, yy - 1); ctx.quadraticCurveTo(sd * 30, yy - 7, sd * 74, yy + 3); ctx.stroke();
-  }
-  // roots poking out of the slope, pebbles and a stone
-  ctx.strokeStyle = 'rgba(60,34,16,0.6)'; ctx.lineCap = 'round';
-  for (const [x, y, l] of [[18, 10, 22], [40, 30, 16]]) { ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sd * x, y); ctx.quadraticCurveTo(sd * (x - 6), y + l * 0.6, sd * (x - 2), y + l); ctx.stroke(); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sd * (x - 4), y + l * 0.5); ctx.lineTo(sd * (x - 10), y + l * 0.8); ctx.stroke(); }
-  ctx.lineCap = 'butt';
-  for (let k = 0; k < 9; k++) CK.pebble(sd * (6 + CK.r(k, 31 + sd) * 50), 18 + CK.r(31, k) * (d - 14), 2 + CK.r(k, 32) * 2.4, ['#9a8a7c', '#b3a08a', '#7d6e62'][k % 3], k + 40 * sd);
-  CK.rock(sd * 22, d - 18, 10, 6.5, '#9a8a7c', 61 + sd, { shadow: false, j: 0.2 });
-  ctx.restore();
-  // a lit grassy lip along the slope and an outline in deep brown
-  ctx.strokeStyle = shade(K.dirt, 0.45); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-sd, 0); ctx.quadraticCurveTo(sd * 40, 30, sd * 70, d); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,235,200,0.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(sd * 2, 2); ctx.quadraticCurveTo(sd * 40, 31, sd * 66, d - 2); ctx.stroke();
-  CK.tufts(sd > 0 ? 0 : -40, sd > 0 ? 40 : 0, x => { const t = (80 - Math.sqrt(Math.max(0, 6400 - 40 * Math.abs(x)))) / 20; return 60 * t * (1 - t) + d * t * t + 1; }, K.grassDk, 77 + sd, 6);
-}
-// the Treetops branch walk (rich props pass): a long bough with plated bark, knots, moss and splintered broken ends
-function raptorBranchPaint(len, d, K) {
-  CK.log(0, 0, len, d, { bark: K.bark, seed: 83, stub: false, shadow: false, moss: K.leafHi });
-  // splintered ends where it broke over each gap
-  for (const [ex, dir] of [[0, 1], [len, -1]]) {
-    ctx.fillStyle = '#e0b07a'; ctx.beginPath(); ctx.moveTo(ex + dir * 6, 0); ctx.lineTo(ex - dir * 3, 3); ctx.lineTo(ex + dir * 2, 6); ctx.lineTo(ex - dir * 4, 9); ctx.lineTo(ex + dir * 1, 13); ctx.lineTo(ex - dir * 2, d - 2); ctx.lineTo(ex + dir * 7, d); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#7d5028'; ctx.lineWidth = 1.2; ctx.stroke();
-  }
-  ctx.fillStyle = 'rgba(255,240,200,0.3)'; ctx.fillRect(d * 0.6, 1.5, len - d * 1.2, 1.4);
-}
-// the rope bridge (drawn over the creek, behind the raptors)
-function raptorDrawBridge(st, f) {
-  const K = RAPTOR_COLS, P = RAPTOR, cam = st.cam, gy = P.laneY[1];
-  const a = Math.max(f.x0, cam.x - 30), b = Math.min(f.x1, cam.x + W + 30);
-  ctx.strokeStyle = K.ropeDk; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(a, gy + 6); ctx.lineTo(b, gy + 6); ctx.stroke();
-  for (let px = Math.floor(a / 22) * 22; px < b; px += 22) {
-    if (px < f.x0 || px > f.x1 - 18) continue;
-    ctx.fillStyle = K.plankDk; rr(px, gy - 1, 19, P.bridgeT + 1, 3); ctx.fill();
-    // (rich props pass) each plank grained, lit on top, with two nails and a dark edge; painted once
-    CK.pic('rpplank' + (px % 3), 24, 16, 2, 4, () => {
-      const col = [K.plank, '#bf8750', '#d29a62'][px % 3];
-      ctx.fillStyle = col; rr(0, 2, 19, P.bridgeT - 2, 3); ctx.fill();
-      ctx.fillStyle = shade(col, 0.18); ctx.fillRect(1, P.bridgeT - 3, 17, 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(2, 2.5, 15, 1.3);
-      ctx.strokeStyle = shade(col, 0.32); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(3, 5.5); ctx.bezierCurveTo(8, 6.5, 12, 4.5, 16, 5.5); ctx.moveTo(4, 8); ctx.lineTo(14, 8.5); ctx.stroke();
-      ctx.fillStyle = '#5c5864'; ctx.beginPath(); ctx.arc(3.5, 4.5, 1.1, 0, Math.PI * 2); ctx.arc(15.5, 4.5, 1.1, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = shade(col, 0.55); ctx.lineWidth = 1.2; rr(0, 2, 19, P.bridgeT - 2, 3); ctx.stroke();
-    }, px, gy - 4);
-  }
-  // posts and a sagging hand rope
-  ctx.strokeStyle = K.rope; ctx.lineWidth = 2.5;
-  const step = 300;
-  for (let px = f.x0; px < f.x1; px += step) {
-    const q = Math.min(f.x1, px + step);
-    if (q < cam.x - 30 || px > cam.x + W + 30) continue;
-    ctx.strokeStyle = K.rope; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(px, gy - 34); ctx.quadraticCurveTo((px + q) / 2, gy - 2, q, gy - 34); ctx.stroke();
-    ctx.lineWidth = 1.5;
-    for (let vx = px + 30; vx < q - 10; vx += 30) { const u = (vx - px) / (q - px), ry = gy - 34 + 32 * 2 * u * (1 - u); ctx.beginPath(); ctx.moveTo(vx, ry); ctx.lineTo(vx, gy); ctx.stroke(); }
-    ctx.fillStyle = K.plankDk; rr(px - 3, gy - 40, 6, 42, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(255,230,190,0.25)'; ctx.fillRect(px - 2, gy - 38, 1.5, 38);
-    ctx.fillStyle = '#d9a86a'; ctx.beginPath(); ctx.ellipse(px, gy - 40, 3, 1.3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = K.rope; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(px - 3.5, gy - 32); ctx.lineTo(px + 3.5, gy - 34); ctx.moveTo(px - 3.5, gy - 29); ctx.lineTo(px + 3.5, gy - 31); ctx.stroke();
-    ctx.strokeStyle = '#4a2c14'; ctx.lineWidth = 1; rr(px - 3, gy - 40, 6, 42, 3); ctx.stroke();
-  }
-}
-function raptorDrawSign(st, sg) {
-  const gy = RAPTOR.laneY[1], x = sg.x;
-  ctx.fillStyle = '#6a4224'; ctx.fillRect(x - 3, gy - 100, 6, 100);
-  const board = (y, label, col) => {
-    ctx.save(); ctx.translate(x + 4, y);
-    ctx.fillStyle = 'rgba(40,25,10,0.22)'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(78, -8); ctx.lineTo(90, 3); ctx.lineTo(78, 14); ctx.lineTo(-6, 14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9925a'; ctx.beginPath(); ctx.moveTo(-8, -11); ctx.lineTo(76, -11); ctx.lineTo(88, 0); ctx.lineTo(76, 11); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b98250'; ctx.fillRect(-8, 6, 84, 5);
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(-4, -9, 76, 1.5);
-    ctx.beginPath(); ctx.moveTo(-8, -11); ctx.lineTo(76, -11); ctx.lineTo(88, 0); ctx.lineTo(76, 11); ctx.lineTo(-8, 11); ctx.closePath();
-    ctx.strokeStyle = '#7d5530'; ctx.lineWidth = 2; ctx.stroke();
-    text(label, 38, 0.5, 12, col, 'center', 'body');
-    ctx.restore();
-  };
-  board(gy - 90, '▲ Treetops', '#2f6a22');
-  board(gy - 64, '▶ Trail', '#5a3a1a');
-  board(gy - 38, '▼ Creek', '#2a4a7a');
-  // the pick zone: gold chevrons on the path up to the fork
-  for (let k = 0; k < 4; k++) {
-    const cx = sg.x + 50 + k * 42, a = 0.35 + 0.35 * Math.max(0, Math.sin(G.clock * 4 - k));
-    ctx.strokeStyle = 'rgba(255,197,61,' + a + ')'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(cx - 6, gy + 8); ctx.lineTo(cx + 2, gy + 13); ctx.lineTo(cx - 6, gy + 18); ctx.stroke();
-  }
-}
-// the herd's crossing sign
-function raptorDrawHerdSign(hd) {
-  const gy = RAPTOR.laneY[1], x = hd.x0 - 120;
-  ctx.fillStyle = '#6a4224'; ctx.fillRect(x - 2, gy - 62, 4, 62);
-  ctx.save(); ctx.translate(x, gy - 78); ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = C.gold; rr(-19, -19, 38, 38, 5); ctx.fill(); ctx.strokeStyle = '#7d5530'; ctx.lineWidth = 2.5; rr(-19, -19, 38, 38, 5); ctx.stroke();
-  ctx.restore();
-  ctx.save(); ctx.translate(x, gy - 62); ctx.scale(0.2, 0.2); raptorDrawTrikeFace(0, 0, 0); ctx.restore();
-}
-function raptorDrawWorld() {
-  const st = G.mst; if (!st.c || !st.cam) return;
-  const cam = st.cam, c = st.c, P = RAPTOR, night = c.twist === 'night';
-  raptorDrawSky(st);
-  // background trees near the trail (parallax)
-  for (const t of c.trees) { const sx = t.x - cam.x * 0.6; if (sx > -120 && sx < W + 120) raptorDrawBgTree(t, sx, night); }
-  ctx.save(); ctx.translate(-cam.x, 0);
-  // the brachiosaurs at the finish stand behind the trail
-  raptorDrawArch(st, 'back');
-  // earth between the forks, the forks themselves
-  let x = -200;
-  for (const f of c.forks) { raptorDrawEarth(x, f.x0, cam); x = f.x1; }
-  raptorDrawEarth(x, c.len + 1200, cam);
-  for (const f of c.forks) if (f.x1 + 120 > cam.x && f.x0 - 120 < cam.x + W) { raptorDrawForkBack(st, f); raptorDrawBridge(st, f); }
-  // trunks for the low branches over the open trail (the branch itself is drawn in front of the raptors)
-  for (const o of c.obs) if (o.k === 'branch' && !o.hang && o.x > cam.x - 140 && o.x < cam.x + W + 60) {
-    const tx = o.x + o.w + 22, gy = P.laneY[1];
-    ctx.fillStyle = RAPTOR_COLS.barkDk; rr(tx - 12, 60, 24, gy - 58, 8); ctx.fill();
-    ctx.fillStyle = RAPTOR_COLS.bark; rr(tx - 9, 60, 16, gy - 60, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(50,28,12,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (const bx of [-6, -1, 4]) for (let yy = 90 + (bx + 6) * 4; yy < gy - 10; yy += 40) { ctx.moveTo(tx + bx, yy); ctx.quadraticCurveTo(tx + bx + 1.5, yy + 10, tx + bx, yy + 22); }
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255,230,190,0.2)'; ctx.fillRect(tx - 8, 66, 2, gy - 76);
-    ctx.fillStyle = RAPTOR_COLS.leafDk; circle(tx, 62, 40); ctx.fill(); ctx.fillStyle = RAPTOR_COLS.leaf; circle(tx - 22, 72, 26); ctx.fill(); circle(tx + 20, 54, 24); ctx.fill();
-  }
-  for (const sg of c.signs) if (sg.x > cam.x - 120 && sg.x < cam.x + W + 40) raptorDrawSign(st, sg);
-  for (const hd of c.herds) if (hd.x0 > cam.x - 80 && hd.x0 - 120 < cam.x + W + 40) raptorDrawHerdSign(hd);
-  // the start line
-  if (P.startX + 60 > cam.x - 80) {
-    const sx = P.startX + 36, gy = P.laneY[1];
-    for (let k = 0; k < 4; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#ffffff' : '#2b2850'; ctx.fillRect(sx - 6 + j * 6, gy - 2 + k * 5, 6, 5); }
-    ctx.fillStyle = '#6a4224'; ctx.fillRect(sx + 22, gy - 54, 4, 54);
-    ctx.fillStyle = '#c9925a'; rr(sx - 8, gy - 74, 64, 24, 6); ctx.fill(); ctx.strokeStyle = '#7d5530'; ctx.lineWidth = 2; rr(sx - 8, gy - 74, 64, 24, 6); ctx.stroke();
-    text('START', sx + 24, gy - 61.5, 13, '#3a2210', 'center');
-  }
-  ctx.restore();
-}
-// a front-view triceratops (for the herd and the crossing sign); (0, 0) = between its front feet
-function raptorDrawTrikeFace(x, y, step) {
-  const K = RAPTOR_COLS;
-  ctx.save(); ctx.translate(x, y);
-  // the frill, then the legs and body behind the head
-  ctx.fillStyle = K.frill; ctx.beginPath(); ctx.ellipse(0, -96, 70, 52, 0, Math.PI, 0); ctx.lineTo(70, -84); ctx.quadraticCurveTo(0, -60, -70, -84); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffb3a8'; for (let k = -2; k <= 2; k++) { circle(k * 28, -128 + Math.abs(k) * 9, 6); ctx.fill(); }
-  ctx.fillStyle = K.trikeDk; rr(-46, -40 - Math.max(0, step) * 6, 26, 40 + Math.max(0, step) * 6, 9); ctx.fill(); rr(20, -40 - Math.max(0, -step) * 6, 26, 40 + Math.max(0, -step) * 6, 9); ctx.fill();
-  ctx.fillStyle = '#fff2d6'; for (const fx of [-38, -28, 28, 38]) { circle(fx, -2, 4); ctx.fill(); }
-  ctx.fillStyle = K.trike; ctx.beginPath(); ctx.ellipse(0, -52, 52, 30, 0, 0, Math.PI * 2); ctx.fill();
-  // the head with two brow horns and a little nose horn, all soft and round
-  ctx.fillStyle = K.trike; ctx.beginPath(); ctx.ellipse(0, -80, 40, 36, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = K.horn;
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 14, -102); ctx.quadraticCurveTo(s * 30, -138, s * 22, -148); ctx.quadraticCurveTo(s * 18, -128, s * 4, -106); ctx.closePath(); ctx.fill(); }
-  ctx.beginPath(); ctx.moveTo(-7, -70); ctx.quadraticCurveTo(0, -94, 7, -70); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd2a0'; ctx.beginPath(); ctx.ellipse(0, -60, 22, 14, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * 16, -88, 8, 9, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = C.ink; for (const s of [-1, 1]) { circle(s * 16 + 1, -86, 4.2); ctx.fill(); }
-  ctx.fillStyle = '#fff'; for (const s of [-1, 1]) { circle(s * 16 + 2.5, -88, 1.5); ctx.fill(); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, -62, 12, 0.35, Math.PI - 0.35); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-28, -70, 7); ctx.fill(); circle(28, -70, 7); ctx.fill();
-  ctx.restore();
-}
-function raptorDrawHerd(st, hd, front) {
-  const P = RAPTOR, ds = raptorTrikes(hd, st.t), mid = (hd.x0 + hd.x1) / 2;
-  ds.forEach((d, k) => {
-    if (d == null) return;
-    const y = P.trikeY0 + (P.trikeY1 - P.trikeY0) * d, isFront = y > P.laneY[1] + 2;
-    if (isFront !== front) return;
-    const s = 0.5 + 0.62 * d, step = Math.sin(st.t * 7 + k * 1.3);
-    ctx.save(); ctx.translate(mid + (k - 1) * 8, y + Math.abs(step) * -3); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(0, 2, 60, 9, 0, 0, Math.PI * 2); ctx.fill();
-    raptorDrawTrikeFace(0, 0, step);
-    ctx.restore();
-    if (raptorTrikeOn(d) && raptorVR() < 0.3) raptorFx(st, mid + (raptorVR() - 0.5) * 120, y - 4, (raptorVR() - 0.5) * 60, -30 - raptorVR() * 30, 0.5, 'rgba(230,205,160,0.7)', 4, 40);
-  });
-}
-// the two brachiosaurs at the finish, nose to nose, holding the FINISH banner. part 'back' (behind) or 'front' (the banner)
-function raptorDrawArch(st, part) {
-  const c = st.c, gx = c.len, K = RAPTOR_COLS, fl = st.gateFlash > 0 ? st.gateFlash / 0.6 : 0;
-  if (gx < st.cam.x - 420 || gx > st.cam.x + W + 420) return;
-  const cheer = st.cele ? Math.abs(Math.sin(G.clock * 6)) * 8 : Math.sin(G.clock * 1.5) * 3;
-  if (part === 'back') {
-    for (const s of [-1, 1]) {
-      const bx = gx + s * 250, by = 278;
-      ctx.save(); ctx.translate(bx, 0); ctx.scale(-s, 1); // each one faces the arch
-      // tail, legs, body
-      ctx.fillStyle = K.brachioDk; ctx.beginPath(); ctx.moveTo(60, by + 4); ctx.quadraticCurveTo(140, by + 10, 170, by + 50 + Math.sin(G.clock * 2 + s) * 6); ctx.quadraticCurveTo(120, by + 34, 60, by + 30); ctx.closePath(); ctx.fill();
-      for (const lx of [-58, -30, 32, 58]) { ctx.fillStyle = lx === -30 || lx === 32 ? K.brachioDk : K.brachio; rr(lx - 13, by, 26, 345 - by, 10); ctx.fill(); ctx.fillStyle = '#fff2d6'; for (const t of [-6, 0, 6]) { circle(lx + t, 344, 3); ctx.fill(); } }
-      ctx.fillStyle = K.brachio; ctx.beginPath(); ctx.ellipse(0, by, 96, 54, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = K.brachioSpot; for (const [sx, sy, sr] of [[-30, -26, 10], [8, -36, 8], [40, -18, 12], [-56, -4, 7], [18, -8, 6]]) { circle(sx, by + sy, sr); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(-20, by - 30, 40, 12, -0.2, 0, Math.PI * 2); ctx.fill();
-      // the long neck up and over, the head bending down to the arch
-      ctx.strokeStyle = K.brachio; ctx.lineWidth = 34; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-60, by - 24); ctx.bezierCurveTo(-110, by - 120, -150, 150 - cheer, -214, 110 - cheer); ctx.stroke();
-      ctx.strokeStyle = K.brachioSpot; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-70, by - 52); ctx.bezierCurveTo(-112, by - 130, -150, 140 - cheer, -200, 102 - cheer); ctx.stroke(); ctx.lineCap = 'butt';
-      ctx.fillStyle = K.brachio; ctx.beginPath(); ctx.ellipse(-222, 108 - cheer, 34, 22, 0.15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(-224, 98 - cheer, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; circle(-227, 99 - cheer, 4); ctx.fill(); ctx.fillStyle = '#fff'; circle(-228.5, 97 - cheer, 1.4); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(-238, 112 - cheer, 11, 0.2, Math.PI - 0.6); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-212, 116 - cheer, 6); ctx.fill();
-      ctx.fillStyle = K.brachioDk; circle(-250, 104 - cheer, 2); ctx.fill();
-      ctx.restore();
-    }
-    // the finish line on the ground: checkered
-    const gy = RAPTOR.laneY[1];
-    for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#ffffff' : '#2b2850'; ctx.fillRect(gx - 6 + j * 6, gy - 3 + k * 5, 6, 5); }
-    return;
-  }
-  // the FINISH banner hanging from their chins, swinging a little
-  const sw = Math.sin(G.clock * 2) * 0.03, by = 140 - cheer;
-  ctx.strokeStyle = RAPTOR_COLS.rope; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(gx - 40, by - 14); ctx.lineTo(gx - 52, by + 4); ctx.moveTo(gx + 40, by - 14); ctx.lineTo(gx + 52, by + 4); ctx.stroke();
-  ctx.save(); ctx.translate(gx, by + 18); ctx.rotate(sw);
-  ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(-58, -14, 116, 28, 10); ctx.fill(); ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; rr(-58, -14, 116, 28, 10); ctx.stroke();
-  text('FINISH', 0, 0.5, 17, fl > 0 ? '#ffffff' : C.gold, 'center');
-  ctx.restore();
-}
-// obstacles on the ground (behind the raptors)
-function raptorDrawGroundThing(st, o, night) {
-  const P = RAPTOR, gy = P.laneY[o.lane], t = st.t;
-  if (o.k === 'log') {
-    let x = o.x, y = gy, rot = 0, a = 1;
-    if (o.gone) { const k = clamp(o.goneT / 0.8, 0, 1); x += k * 70; y -= Math.sin(k * Math.PI) * 26 + k * 20; rot = k * 3; a = 1 - k; if (a <= 0) return; }
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x + o.w / 2, y - o.h / 2); ctx.rotate(rot);
-    ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(0, o.h / 2, o.w * 0.6, 4, 0, 0, Math.PI * 2); ctx.fill();
-    // (rich props pass) plated bark, knots, moss and a ringed cut end facing the riders; painted once per size
-    CK.pic('rplog' + o.w + '|' + o.h + (night ? 'n' : ''), o.w + 30, o.h + 24, o.w / 2 + 15, o.h / 2 + 14, () => {
-      ctx.scale(-1, 1); CK.log(-o.w / 2, -o.h / 2, o.w, o.h, { bark: '#8a5530', seed: 57, stub: false, shadow: false, moss: night ? '#3a8a6a' : '#6fbf4a' });
-    }, 0, 0);
-    // a little mushroom on top (it glows at night)
-    const mx = -6 + o.rot * 10;
-    if (night) { ctx.fillStyle = 'rgba(140,255,220,0.35)'; circle(mx, -o.h / 2 - 6, 14); ctx.fill(); }
-    ctx.fillStyle = '#fff2d6'; ctx.fillRect(mx - 1.5, -o.h / 2 - 7, 3, 7);
-    ctx.fillStyle = night ? '#7affd8' : '#ff6b6b'; ctx.beginPath(); ctx.ellipse(mx, -o.h / 2 - 7, 7, 5, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(mx - 2.5, -o.h / 2 - 9, 1.2); ctx.fill(); circle(mx + 2.5, -o.h / 2 - 8.5, 1.1); ctx.fill();
-    ctx.restore();
-  } else if (o.k === 'rock') {
-    const wob = o.fx > 0 ? Math.sin(o.fx * 50) * 2 : 0;
-    ctx.save(); ctx.translate(o.x + o.w / 2 + wob, gy);
-    ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(0, 0, o.w * 0.65, 4, 0, 0, Math.PI * 2); ctx.fill();
-    // (rich props pass) a chiselled boulder: facets, specks, a crack and a lit edge (same outline as before)
-    CK.pic('rprock' + o.w + '|' + o.h, o.w + 20, o.h + 12, o.w / 2 + 10, o.h + 6, () => {
-      const body = () => { ctx.beginPath(); ctx.moveTo(-o.w / 2 - 2, 0); ctx.quadraticCurveTo(-o.w / 2 - 2, -o.h, 0, -o.h); ctx.quadraticCurveTo(o.w / 2 + 4, -o.h, o.w / 2 + 2, 0); ctx.closePath(); };
-      const col = '#8a8079';
-      ctx.fillStyle = col; body(); ctx.fill();
-      ctx.save(); body(); ctx.clip();
-      ctx.fillStyle = shade(col, 0.25); ctx.beginPath(); ctx.ellipse(o.w * 0.3, -o.h * 0.15, o.w * 0.55, o.h * 0.6, -0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#a49a90'; ctx.beginPath(); ctx.moveTo(-o.w / 2 + 2, -2); ctx.quadraticCurveTo(-o.w / 2 + 2, -o.h + 3, 0, -o.h + 3); ctx.quadraticCurveTo(o.w / 2 - 6, -o.h + 6, -2, -o.h * 0.4); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = shade(col, 0.4); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-2, -o.h * 0.4); ctx.lineTo(o.w * 0.15, -o.h * 0.05); ctx.moveTo(-2, -o.h * 0.4); ctx.lineTo(-o.w * 0.3, -o.h * 0.15); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-3, -o.h * 0.4 - 1.5); ctx.lineTo(o.w * 0.14, -o.h * 0.06 - 1.5); ctx.stroke();
-      ctx.fillStyle = shade(col, 0.42); ctx.beginPath(); for (let k = 0; k < 12; k++) ctx.rect(-o.w / 2 + CK.r(o.w, k) * o.w, -o.h + 4 + CK.r(k, o.h) * (o.h - 6), 1.5, 1.5); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); for (let k = 0; k < 6; k++) ctx.rect(-o.w / 2 + 4 + CK.r(o.w + 1, k) * o.w * 0.5, -o.h + 5 + CK.r(k, o.h + 1) * o.h * 0.5, 1.2, 1.2); ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-o.w / 2, -4); ctx.quadraticCurveTo(-o.w / 2, -o.h + 1, -2, -o.h + 1); ctx.stroke();
-      ctx.strokeStyle = shade(col, 0.55); ctx.lineWidth = 2; body(); ctx.stroke();
-    }, 0, 0);
-    if (night) { ctx.fillStyle = 'rgba(140,255,220,0.3)'; circle(-4, -o.h + 4, 16); ctx.fill(); }
-    ctx.fillStyle = night ? '#7affd8' : '#7ccf4f'; ctx.beginPath(); ctx.ellipse(-4, -o.h + 4, 12, 5, -0.2, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,30,30,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(6, -o.h + 10); ctx.lineTo(2, -o.h + 20); ctx.lineTo(8, -o.h + 26); ctx.stroke();
-    ctx.restore();
-  } else if (o.k === 'compy') {
-    const cols = [['#7fd36a', '#4f9a3f'], ['#ffb86a', '#d9822b'], ['#8ad0ff', '#4a8ac8']][o.col];
-    const cx = raptorCompyX(o, t), hopK = o.hop > 0 ? 1 - o.hop / 1.2 : 0;
-    const hop = o.hop > 0 ? Math.sin(hopK * Math.PI) * 90 : Math.abs(Math.sin(t * 6 + o.ph)) * 5, a = o.hop > 0 ? 1 - hopK : 1;
-    const face = Math.cos(t * 1.6 + o.ph) >= 0 ? 1 : -1;
-    // it looks up at a raptor hopping over
-    const over = st.riders.some(r => r.lane === o.lane && Math.abs(r.x - cx) < 60 && raptorHAbove(r) > 20);
-    if (night) { ctx.fillStyle = 'rgba(200,255,160,0.3)'; circle(cx, gy - 16 - hop, 20); ctx.fill(); }
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, gy - hop); ctx.scale(face, 1);
-    ctx.fillStyle = 'rgba(28,26,54,0.18)'; ctx.beginPath(); ctx.ellipse(0, hop, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = cols[1]; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(-5, 0); ctx.moveTo(3, -8); ctx.lineTo(5, 0); ctx.stroke();
-    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-8, -12); ctx.quadraticCurveTo(-18, -14, -22, -20); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.fillStyle = cols[0]; ctx.beginPath(); ctx.ellipse(0, -13, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(8, -22, 7.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; circle(10, over ? -25 : -23, 3.2); ctx.fill(); ctx.fillStyle = C.ink; circle(10.8, over ? -26.2 : -22.6, 1.7); ctx.fill();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(11, -19, 2.5, 0.2, Math.PI - 0.2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,120,140,0.55)'; circle(6, -19, 1.8); ctx.fill();
-    ctx.restore();
-  } else if (o.k === 'puddle') {
-    const s = o.fx > 0 ? 1 + o.fx * 0.4 : 1;
-    ctx.fillStyle = 'rgba(120,180,220,0.75)'; ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, gy + 2, o.w / 2 * s, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(230,246,255,0.8)'; ctx.lineWidth = 1.5;
-    const k = (G.clock * 0.8 + o.x * 0.01) % 1; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, gy + 2, 6 + k * o.w * 0.4, 1.5 + k * 3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
-  } else if (o.k === 'fern') {
-    const sq = Math.max(o.sq[0], o.sq[1]), k = sq > 0 ? Math.sin((1 - sq / 0.35) * Math.PI) : 0;
-    const sy = 1 - 0.45 * k + (sq > 0 ? 0 : Math.sin(G.clock * 3 + o.x) * 0.04);
-    ctx.save(); ctx.translate(o.x + o.w / 2, gy); ctx.scale(1 + 0.25 * k, sy);
-    ctx.fillStyle = '#3f8f3a';
-    for (let j = 0; j < 6; j++) { const a = -Math.PI + 0.3 + j * (Math.PI - 0.6) / 5; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 22, -6 + Math.sin(a) * 20, 22, 6, a, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#7ccf4f';
-    for (let j = 0; j < 5; j++) { const a = -Math.PI + 0.45 + j * (Math.PI - 0.9) / 4; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 18, -8 + Math.sin(a) * 18, 17, 4.5, a, 0, Math.PI * 2); ctx.fill(); }
-    // the springy coil in the middle
-    ctx.strokeStyle = '#e0ff9a'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -26); ctx.arc(5, -26, 5, Math.PI, Math.PI * 2.6); ctx.stroke(); ctx.lineCap = 'butt';
-    ctx.restore();
-    if (sq <= 0 && Math.sin(G.clock * 4 + o.x) > 0.6) raptorStarShape(o.x + o.w / 2 + 14, gy - 40, 3, 'rgba(255,240,180,0.8)', G.clock);
-  } else if (o.k === 'geyser') {
-    const gs = raptorGeyserState(o, t), cx = o.x + o.w / 2, sh = gs.s === 'bubble' ? Math.sin(G.clock * 50) * 1.5 : 0;
-    ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(cx, gy + 1, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
-    // (rich props pass) a ring of chiselled stones crusted with pale minerals
-    CK.pic('rpgeyser', 70, 30, 35, 18, () => {
-      for (const [dx, r, k] of [[-20, 9, 1], [19, 8, 4], [-8, 8, 2], [6, 9, 3]]) CK.rock(dx, -3, r, r * 0.85, k % 2 ? '#8a7a6e' : '#958577', 60 + k, { shadow: false, n: 8 });
-      ctx.fillStyle = '#efe4c4'; ctx.beginPath(); for (let k = 0; k < 9; k++) { const a = Math.PI * (1 + k / 8), px = Math.cos(a) * 13, py = -6 + Math.sin(a) * 4; ctx.moveTo(px + 1.3, py); ctx.arc(px, py, 1.3, 0, Math.PI * 2); } ctx.fill();
-    }, cx + sh, gy);
-    ctx.fillStyle = gs.s === 'quiet' ? '#5a4a3e' : '#cfe8ee'; ctx.beginPath(); ctx.ellipse(cx + sh, gy - 6, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
-  }
-}
-// a mud patch on the ground
-function raptorDrawMud(st, m) {
-  const gy = RAPTOR.laneY[m.lane], w = m.x1 - m.x0;
-  ctx.fillStyle = RAPTOR_COLS.mud; ctx.beginPath(); ctx.ellipse(m.x0 + w / 2, gy + 3, w / 2 + 6, 9, 0, 0, Math.PI * 2); ctx.fill();
-  // (rich props pass) a darker wet middle, a lit rim, lumps, footprints and a twig; painted once per size
-  CK.pic('rpmud' + Math.round(w), w + 30, 26, w / 2 + 15, 12, () => {
-    ctx.fillStyle = shade(RAPTOR_COLS.mud, 0.2); ctx.beginPath(); ctx.ellipse(0, 4, w / 2 - 4, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,230,190,0.25)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, 3, w / 2 + 5, 8, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-    ctx.strokeStyle = shade(RAPTOR_COLS.mud, 0.45); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(0, 3, w / 2 + 6, 9, 0, 0, Math.PI * 2); ctx.stroke();
-    for (let k = 0; k < Math.floor(w / 26); k++) { const lx = -w / 2 + 14 + k * 26 + CK.r(w, k) * 10, ly = 1 + CK.r(k, w) * 6; ctx.fillStyle = RAPTOR_COLS.mudHi; ctx.beginPath(); ctx.ellipse(lx, ly, 4, 2, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = shade(RAPTOR_COLS.mud, 0.3); ctx.beginPath(); ctx.ellipse(lx + 1, ly + 0.5, 4, 1.4, 0, 0, Math.PI); ctx.fill(); }
-    ctx.fillStyle = shade(RAPTOR_COLS.mud, 0.35);
-    for (let k = 0; k < Math.floor(w / 50); k++) { const fx = -w / 2 + 30 + k * 50, fy = 2 + (k % 2) * 4; for (const a of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.ellipse(fx + Math.sin(a) * 4, fy - Math.cos(a) * 3, 1.2, 2.6, a, 0, Math.PI * 2); ctx.fill(); } }
-    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(w * 0.22, 0); ctx.lineTo(w * 0.22 + 12, 3); ctx.moveTo(w * 0.22 + 6, 1.5); ctx.lineTo(w * 0.22 + 9, -2); ctx.stroke(); ctx.lineCap = 'butt';
-  }, m.x0 + w / 2, gy);
-  ctx.fillStyle = RAPTOR_COLS.mudHi;
-  for (let k = 0; k < w / 40; k++) { const bx = m.x0 + 16 + k * 40 + raptorHash(k, m.x0) * 14, b = (G.clock * 0.9 + raptorHash(k, 3)) % 1; ctx.globalAlpha = 1 - b; circle(bx, gy + 1 - b * 6, 2 + b * 4); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.ellipse(m.x0 + w * 0.35, gy, w * 0.2, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-}
-// things hanging overhead (drawn in front of the raptors): low branches, dangling twigs, vines, roots
-function raptorDrawOverhead(st, o, night) {
-  const K = RAPTOR_COLS, P = RAPTOR, gy = P.laneY[o.lane], bot = gy - o.h, wob = o.fx > 0 ? Math.sin(o.fx * 30) * 4 * o.fx : 0;
-  if (o.k === 'branch' && !o.hang) {
-    // (rich props pass) a real bough: bark plates, knots, moss and a cut end
-    CK.pic('rpbough' + o.w, o.w + 70, 36, 24, 20, () => CK.log(0, -18, o.w + 46, 16, { bark: K.bark, seed: 71, stub: false, shadow: false, moss: K.leafHi }), o.x - 14, bot + wob);
-    for (let k = 0; k < 4; k++) { const lx = o.x + 4 + k * (o.w - 8) / 3; ctx.fillStyle = k % 2 ? K.leaf : K.leafHi; ctx.beginPath(); ctx.ellipse(lx, bot - 4 + wob + (k % 2) * 2, 10, 6, 0.3, 0, Math.PI * 2); ctx.fill(); }
-    if (night) { ctx.fillStyle = 'rgba(140,255,220,0.6)'; circle(o.x + o.w / 2, bot - 2, 3.5); ctx.fill(); }
-  } else if (o.k === 'branch') {
-    const top = P.laneY[0] + P.walkT;
-    ctx.strokeStyle = K.barkDk; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(o.x + o.w / 2, top); ctx.lineTo(o.x + o.w / 2 + wob, bot - 10); ctx.stroke();
-    for (let k = 0; k < 5; k++) { const lx = o.x + 4 + k * (o.w - 8) / 4; ctx.fillStyle = k % 2 ? K.leaf : K.leafHi; ctx.beginPath(); ctx.ellipse(lx + wob, bot - 10 + Math.abs(k - 2) * -4, 11, 8, 0.2 * (k - 2), 0, Math.PI * 2); ctx.fill(); }
-    if (night) { ctx.fillStyle = 'rgba(140,255,220,0.6)'; circle(o.x + o.w / 2, bot - 4, 3.5); ctx.fill(); }
-  } else if (o.k === 'vine') {
-    for (let k = 0; k < 4; k++) {
-      const vx = o.x + 6 + k * (o.w - 12) / 3, sway = Math.sin(G.clock * 1.5 + k) * 3 + wob;
-      ctx.strokeStyle = '#4f8a2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(vx, 0); ctx.quadraticCurveTo(vx + sway, bot * 0.6, vx + sway, bot - 2 - (k % 2) * 6); ctx.stroke();
-      ctx.fillStyle = K.leafHi; for (let y = 20; y < bot - 6; y += 22) { ctx.beginPath(); ctx.ellipse(vx + sway * y / bot + (y % 44 ? 4 : -4), y, 5, 3, y % 44 ? 0.6 : -0.6, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = night ? '#7affd8' : (k % 2 ? '#ff8fa8' : '#ffd25a'); circle(vx + sway, bot - 2 - (k % 2) * 6, 4); ctx.fill();
-    }
-  } else if (o.k === 'root') {
-    const top = P.laneY[1] + P.bridgeT;
-    for (let k = 0; k < 4; k++) {
-      const rx = o.x + 6 + k * (o.w - 12) / 3, sway = wob + Math.sin(G.clock + k) * 1.5;
-      ctx.strokeStyle = k % 2 ? '#7a5030' : '#8a6038'; ctx.lineWidth = 5 - k % 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(rx, top); ctx.bezierCurveTo(rx + 8, top + 20, rx - 8, bot - 20, rx + sway, bot - (k % 2) * 6); ctx.stroke(); ctx.lineCap = 'butt';
-    }
-    if (night) { ctx.fillStyle = 'rgba(140,255,220,0.6)'; circle(o.x + o.w / 2, bot, 4); ctx.fill(); }
-  }
-}
-function raptorDrawSteam(st, o) {
-  const gs = raptorGeyserState(o, st.t); if (gs.s !== 'blow') return;
-  const P = RAPTOR, gy = P.laneY[o.lane], cx = o.x + o.w / 2, top = o.lane === 2 ? P.laneY[1] + P.bridgeT : gy - P.geyserTop;
-  const rise = Math.min(1, gs.k * 6), fade = gs.k > 0.85 ? (1 - gs.k) / 0.15 : 1, hgt = (gy - top) * rise;
-  const g = ctx.createLinearGradient(0, gy, 0, gy - hgt);
-  g.addColorStop(0, 'rgba(255,255,255,' + 0.9 * fade + ')'); g.addColorStop(1, 'rgba(230,240,255,' + 0.25 * fade + ')');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx - 12, gy - 4);
-  for (let y = 0; y <= hgt; y += 12) ctx.lineTo(cx - 12 - y * 0.08 + Math.sin(y * 0.08 + G.clock * 14) * 4, gy - 4 - y);
-  for (let y = hgt; y >= 0; y -= 12) ctx.lineTo(cx + 12 + y * 0.08 + Math.sin(y * 0.09 + G.clock * 13) * 4, gy - 4 - y);
-  ctx.closePath(); ctx.fill();
-  for (const pf of st.vis.puffs) if (Math.abs(pf.x - cx) < 30 && pf.lane === o.lane && pf.y > top) { const k = pf.t / 2.6; ctx.fillStyle = 'rgba(255,255,255,' + 0.55 * (1 - k) * fade + ')'; circle(pf.x + Math.sin(pf.t * 5) * 6, pf.y, (8 + k * 16) * pf.s); ctx.fill(); }
-}
-function raptorDrawEgg(st, e, night) {
-  if (e.got[0] && e.got[1]) return;
-  const gy = RAPTOR.laneY[e.lane], fl = e.h > 40, y = gy - e.h - (fl ? Math.sin(st.t * 2.6 + e.ph) * 5 : 0);
-  if (!fl) { // a twig nest
-    ctx.fillStyle = '#8a5a32'; ctx.beginPath(); ctx.ellipse(e.x, gy - 4, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#b07a44'; ctx.lineWidth = 1.5; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(e.x - 16 + k * 8, gy - 2); ctx.lineTo(e.x - 10 + k * 8, gy - 8); ctx.stroke(); }
-  }
-  const glow = 0.25 + 0.12 * Math.sin(G.clock * 4 + e.ph), ey = y - (fl ? 0 : 8);
-  ctx.fillStyle = 'rgba(255,215,90,' + (night ? glow + 0.2 : glow) + ')'; circle(e.x, ey, fl ? 22 : 18); ctx.fill();
-  const wig = Math.sin(G.clock * 9 + e.ph) * (Math.sin(G.clock * 1.3 + e.ph) > 0.7 ? 0.2 : 0);
-  ctx.save(); ctx.translate(e.x, ey); ctx.rotate(wig); raptorEggShape(0, 0, 1, false); ctx.restore();
-  if (Math.sin(G.clock * 3 + e.ph) > 0.5) raptorStarShape(e.x + 12, ey - 12, 3.2, '#fff6c8', G.clock * 2);
-  // who already took it: a dot in their colour over it (it's still there for the other raptor)
-  for (const k of [0, 1]) if (e.got[k]) { ctx.fillStyle = PCOL[k]; circle(e.x, ey - 22, 4); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); }
-}
-// a raptor and its rider; (0, 0) = the raptor's feet (Bo's raptor runs a few px nearer, so two side by side both show)
-function raptorDrawRider(st, r) {
-  const P = RAPTOR, D = RAPTOR_DINO[r.id], col = PCOL[r.id], dk = PDARK[r.id], K = RAPTOR_COLS;
-  const grounded = !r.air && !r.trans, dash = r.dashT > 0;
-  r.duckK = (r.duckK || 0) + (((r.duck || dash) && !r.air ? 1 : 0) - (r.duckK || 0)) * 0.25;
-  const dK = r.duckK, ph = r.run, bob = grounded ? Math.abs(Math.sin(ph)) * 3 : 0, near = r.id ? 6 : -5;
-  const cheer = r.cheerT >= 0 ? Math.abs(Math.sin(r.cheerT * 7)) * Math.max(0, 1 - r.cheerT / 2.5) * 26 : 0;
-  const x = r.x, y = r.y + near - cheer;
-  let rot = r.tilt;
-  if (r.stumble > 0 && r.stumbleKind === 'whoosh') rot += Math.sin(G.clock * 20) * 0.3;
-  // a shadow on the path below (none over a treetop gap)
-  const gy = raptorGroundAt(st.c, r.lane, r.x);
-  if (gy != null && !r.trans) { const hh = clamp((gy - r.y) / 150, 0, 0.7); ctx.fillStyle = 'rgba(28,26,54,' + (0.22 * (1 - hh)) + ')'; ctx.beginPath(); ctx.ellipse(x + 2, gy + near, 30 * (1 - hh * 0.5), 5, 0, 0, Math.PI * 2); ctx.fill(); }
-  ctx.save(); ctx.translate(x, y);
-  // zoomies (gold swirls) and the dash (an aura and speed lines)
-  if (r.tail > P.tailShow) {
-    ctx.strokeStyle = 'rgba(255,197,61,' + clamp(r.tail / P.tailMax, 0.3, 0.85) + ')'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) { const q = (G.clock * 3 + i * 0.33) % 1, sx = -50 - q * 50, sy = -50 + i * 16; ctx.beginPath(); ctx.arc(sx, sy, 6, Math.PI * 0.2, Math.PI * 1.6); ctx.moveTo(sx + 2, sy - 6); ctx.lineTo(sx + 22, sy - 6); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  if (dash) {
-    const gz = r.dashGold ? 1.25 : 1;
-    ctx.fillStyle = r.dashGold ? 'rgba(255,214,90,0.36)' : 'rgba(255,197,61,0.26)'; ctx.beginPath(); ctx.ellipse(0, -28, 52 * gz, 30 * gz, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,245,200,0.9)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (const oy of r.dashGold ? [-52, -36, -20, -6] : [-46, -28, -10]) { const L = 30 + raptorHash(Math.floor(G.clock * 40), oy + 60) * 30; ctx.beginPath(); ctx.moveTo(-64, oy); ctx.lineTo(-64 - L, oy); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  }
-  ctx.rotate(rot);
-  const hipX = -4, hipY = -30 + dK * 9 + bob;
-  // a leg: thigh, shin, toes and a little claw (running cycle, tucked in the air)
-  const leg = (k, isNear) => {
-    const a = ph + k * Math.PI;
-    let fx, fy;
-    if (!grounded) { fx = hipX + 8 + (k ? -6 : 4); fy = hipY + 20; }
-    else { fx = hipX + 6 + Math.cos(a) * 15; fy = -Math.max(0, Math.sin(a)) * 11; }
-    const kx = (hipX + 4 + fx) / 2 + 8, ky = (hipY + 4 + fy) / 2 - 2;
-    ctx.strokeStyle = isNear ? D.body : D.dark; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(hipX + 4, hipY + 2); ctx.lineTo(kx, ky); ctx.stroke();
-    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(fx - 3, fy - 4); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.strokeStyle = isNear ? D.dark : '#5a4a3a'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(fx - 2, fy); ctx.lineTo(fx + 9, fy); ctx.moveTo(fx, fy - 1); ctx.quadraticCurveTo(fx + 4, fy - 9, fx + 7, fy - 6); ctx.stroke();
-    ctx.lineCap = 'butt';
-  };
-  leg(1, false);
-  // the tail with a feather tuft, the body, the belly and back stripes
-  const wag = Math.sin(ph * 0.5 + r.id) * 5 - (r.air ? 6 : 0);
-  ctx.fillStyle = D.body; ctx.beginPath(); ctx.moveTo(hipX - 12, hipY - 12); ctx.quadraticCurveTo(hipX - 36, hipY - 18 + wag * 0.4, hipX - 56, hipY - 18 + wag); ctx.quadraticCurveTo(hipX - 36, hipY - 4 + wag * 0.3, hipX - 10, hipY + 4); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = D.feather; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(hipX - 58 - k * 2, hipY - 20 + wag + (k - 1) * 5, 9, 3.4, (k - 1) * 0.35, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = D.body; ctx.beginPath(); ctx.ellipse(hipX + 2, hipY - 4, 24, 13 - dK * 2, -0.08 - dK * 0.05, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = D.belly; ctx.beginPath(); ctx.ellipse(hipX + 6, hipY + 2, 15, 6, -0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = D.stripe; ctx.lineWidth = 3; ctx.lineCap = 'round';
-  for (let k = 0; k < 3; k++) { const sx = hipX - 14 + k * 9; ctx.beginPath(); ctx.moveTo(sx, hipY - 15); ctx.lineTo(sx + 3, hipY - 9); ctx.stroke(); }
-  ctx.lineCap = 'butt';
-  leg(0, true);
-  // the neck and head (low and forward when ducking or dashing)
-  const hx = hipX + 34 + dK * 8, hy = hipY - 26 + dK * 18;
-  ctx.strokeStyle = D.body; ctx.lineWidth = 11; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hipX + 16, hipY - 6); ctx.quadraticCurveTo(hipX + 24, hipY - 14, hx - 4, hy + 4); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = D.feather; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(hx - 10 - k * 4, hy - 9 + k * 3, 7, 3, -0.9 - k * 0.2, 0, Math.PI * 2); ctx.fill(); } // the head crest
-  ctx.fillStyle = D.body; ctx.beginPath(); ctx.ellipse(hx, hy, 13, 10, 0, 0, Math.PI * 2); ctx.fill();
-  rr(hx, hy - 6, 17, 12, 6); ctx.fill(); // the snout
-  ctx.fillStyle = D.belly; rr(hx + 2, hy + 1, 15, 5, 3); ctx.fill();
-  const dizzy = r.stumble > 0 && r.stumbleKind !== 'peep';
-  if (dizzy) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(hx + 2, hy - 3, 3.5, 0, Math.PI * 1.6); ctx.stroke(); }
-  else {
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(hx + 2, hy - 3, 4.6, 5.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = C.ink; circle(hx + 3.6, hy - 2.6, 2.6); ctx.fill(); ctx.fillStyle = '#fff'; circle(hx + 4.4, hy - 3.8, 1); ctx.fill();
-  }
-  ctx.fillStyle = C.ink; circle(hx + 14, hy - 3, 1); ctx.fill(); // nostril
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
-  if (dash || r.cheerT >= 0) { ctx.fillStyle = '#ff7a8a'; ctx.beginPath(); ctx.arc(hx + 9, hy + 2, 4.5, 0, Math.PI); ctx.fill(); ctx.beginPath(); ctx.arc(hx + 9, hy + 2, 4.5, 0, Math.PI); ctx.stroke(); }
-  else { ctx.beginPath(); ctx.moveTo(hx + 4, hy + 2.5); ctx.quadraticCurveTo(hx + 10, hy + 5.5, hx + 16, hy + 1.5); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,120,140,0.5)'; circle(hx - 2, hy + 3, 2.6); ctx.fill();
-  // a little feathered arm, flapping
-  const flap = Math.sin(ph * 2) * 0.4;
-  ctx.save(); ctx.translate(hipX + 18, hipY - 4); ctx.rotate(0.6 + flap);
-  ctx.fillStyle = D.feather; ctx.beginPath(); ctx.ellipse(6, 0, 9, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = D.featherDk; ctx.beginPath(); ctx.ellipse(9, 2, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  // the saddle and the rider (Pip or Bo in a safari hat), holding the reins
-  const sx = hipX - 2, sy = hipY - 14;
-  ctx.fillStyle = col; rr(sx - 12, sy - 1, 24, 6, 3); ctx.fill();
-  ctx.fillStyle = '#8a5a32'; rr(sx - 9, sy - 4, 18, 6, 3); ctx.fill();
-  const hug = dK, rx = sx + hug * 5, ry = sy - 12 + hug * 4, rw = 18, rh = 20 - hug * 5;
-  ctx.strokeStyle = '#6a4224'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(rx + 8, ry + 2); ctx.quadraticCurveTo(hx - 8, hy + 10, hx - 4, hy + 4); ctx.stroke(); // reins
-  if (r.id === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 1.8; circle(rx - 6, ry - rh / 2 + 1, 3.6); ctx.fill(); ctx.stroke(); circle(rx + 6, ry - rh / 2 + 1, 3.6); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 2;
-  rr(rx - rw / 2, ry - rh / 2, rw, rh, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(rx - rw / 2 + 2, ry - rh / 2 + 2, 6, 6, 3); ctx.fill();
-  ctx.fillStyle = col; circle(rx + 9, ry + 3, 3); ctx.fill(); ctx.stroke(); // a hand on the reins
-  const ey = ry - 2;
-  if (dizzy) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; for (const ex of [2, 7]) { ctx.beginPath(); ctx.moveTo(rx + ex - 2, ey - 2); ctx.lineTo(rx + ex + 2, ey + 2); ctx.moveTo(rx + ex + 2, ey - 2); ctx.lineTo(rx + ex - 2, ey + 2); ctx.stroke(); } }
-  else for (const ex of [2, 7]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(rx + ex, ey, 2.4, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = C.ink; circle(rx + ex + 0.9, ey + 0.4, 1.3); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,120,140,0.5)'; circle(rx + 8.5, ey + 4.5, 1.8); ctx.fill();
-  if (r.popT < 0.9 || r.cheerT >= 0 || dash) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(rx + 4.5, ey + 4, 2.2, 0.2, Math.PI - 0.2); ctx.stroke(); }
-  // the safari hat (Pip's sprout pokes out the top)
-  const ht = ry - rh / 2 - 1;
-  ctx.fillStyle = K.hatDk; ctx.beginPath(); ctx.ellipse(rx + 1, ht + 1, 13, 3.2, -0.05, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = K.hat; ctx.beginPath(); ctx.ellipse(rx, ht - 1, 9.5, 8, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = col; ctx.fillRect(rx - 9.5, ht - 3, 19, 2.6);
-  if (r.id === 0) { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(rx, ht - 9); ctx.lineTo(rx + 1, ht - 13); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(rx + 4.5, ht - 14, 4.6, 2.3, -0.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-  // a held egg floats over the rider (gold-ringed for a Gold Egg)
-  if (r.egg) {
-    const ex = x + 30, ey2 = y - 92 + Math.sin(G.clock * 4 + r.id) * 3, pulse = r.holdT > 3 ? 1 + 0.12 * Math.sin(G.clock * 10) : 1;
-    if (r.egg === 2) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; circle(ex, ey2, 16 * pulse); ctx.stroke(); }
-    raptorEggShape(ex, ey2, 0.85 * pulse, r.egg === 2);
-  }
-  if (dizzy) for (let i = 0; i < 3; i++) { const a = G.clock * 9 + i * 2.1; raptorStarShape(x + 8 + Math.cos(a) * 16, y - 84 + Math.sin(a) * 4, 4, C.gold); }
-  // the fork pick: a little arrow over the raptor once it has picked a path
-  if (r.pick != null) {
-    const ax = x - 30, ay = y - 84;
-    ctx.fillStyle = r.pick === 0 ? '#5aa83a' : '#4a7ac8'; ctx.beginPath();
-    if (r.pick === 0) { ctx.moveTo(ax - 8, ay + 5); ctx.lineTo(ax, ay - 6); ctx.lineTo(ax + 8, ay + 5); } else { ctx.moveTo(ax - 8, ay - 5); ctx.lineTo(ax, ay + 6); ctx.lineTo(ax + 8, ay - 5); }
-    ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-}
-// night: darkness with soft light around the raptors, the fireflies and the eggs (an offscreen mask)
-let raptorNightCv = null;
-function raptorDrawNight(st) {
-  const cam = st.cam, c = st.c;
-  if (!raptorNightCv) { try { raptorNightCv = document.createElement('canvas'); raptorNightCv.width = W / 2; raptorNightCv.height = H / 2; } catch (e) { return; } }
-  const m = raptorNightCv.getContext('2d'); if (!m) return;
-  m.setTransform(0.5, 0, 0, 0.5, 0, 0);
-  m.globalCompositeOperation = 'source-over'; m.clearRect(0, 0, W, H);
-  m.fillStyle = 'rgba(8,12,34,0.78)'; m.fillRect(0, 0, W, H);
-  m.globalCompositeOperation = 'destination-out';
-  const hole = (x, y, r, a) => { const g = m.createRadialGradient(x, y, r * 0.2, x, y, r); g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); m.fillStyle = g; m.beginPath(); m.arc(x, y, r, 0, Math.PI * 2); m.fill(); };
-  for (const r of st.riders) { const sx = r.x - cam.x; hole(sx + 150, r.y - 40, 230, 0.95); hole(sx, r.y - 40, 120, 0.9); }
-  for (const f of c.flies) { const sx = f.x - cam.x + Math.sin(G.clock + f.ph) * 10; if (sx > -60 && sx < W + 60) hole(sx, f.y + Math.cos(G.clock * 1.3 + f.ph) * 8, f.r * (0.7 + 0.3 * Math.sin(G.clock * 3 + f.ph)), 0.6); }
-  for (const e of c.eggs) if (!(e.got[0] && e.got[1])) { const sx = e.x - cam.x; if (sx > -60 && sx < W + 60) hole(sx, RAPTOR.laneY[e.lane] - e.h - 6, 60, 0.85); }
-  const gx = c.len - cam.x; if (gx > -300 && gx < W + 300) hole(gx, 200, 260, 0.9);
-  m.globalCompositeOperation = 'source-over';
-  ctx.drawImage(raptorNightCv, 0, 0, W, H);
-  // the fireflies themselves
-  for (const f of c.flies) {
-    const sx = f.x - cam.x + Math.sin(G.clock + f.ph) * 10, sy = f.y + Math.cos(G.clock * 1.3 + f.ph) * 8; if (sx < -10 || sx > W + 10) continue;
-    const a = 0.5 + 0.5 * Math.sin(G.clock * 4 + f.ph * 3);
-    ctx.fillStyle = 'rgba(230,255,140,' + 0.25 * a + ')'; circle(sx, sy, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(250,255,190,' + (0.5 + 0.5 * a) + ')'; circle(sx, sy, 2.2); ctx.fill();
-  }
-}
-function raptorWordY(x, y, below) {
-  const b = G.matchHudBox; if (!b) return y;
-  return y < (hudBig() ? 104 : 86) && x > b.x0 - 60 && x < b.x1 + 60 ? Math.max(y, below) : y;
-}
-function raptorDrawTop() {
-  const st = G.mst, m = G.match; if (!st.c || !st.riders) return;
-  const c = st.c, cam = st.cam, night = c.twist === 'night';
-  ctx.save(); ctx.translate(-cam.x, 0);
-  const vis = (x, pad = 80) => x > cam.x - pad && x < cam.x + W + pad;
-  const over = o => o.k === 'branch' || o.k === 'vine' || o.k === 'root';
-  for (const md of c.muds) if (md.x1 > cam.x - 20 && md.x0 < cam.x + W + 20) raptorDrawMud(st, md);
-  for (const hd of c.herds) if (vis(hd.x0, 200)) raptorDrawHerd(st, hd, false);
-  for (const o of c.obs) if (vis(o.x) && !over(o)) raptorDrawGroundThing(st, o, night);
-  for (const e of c.eggs) if (vis(e.x)) raptorDrawEgg(st, e, night);
-  // the raptors (the one behind drawn first)
-  // (side by side, as at the start line: the computer's raptor goes behind its person's)
-  const order = st.riders.slice().sort((a, b) => Math.abs(a.x - b.x) < 8 ? (raptorCpu(b.id) ? 1 : raptorCpu(a.id) ? -1 : a.id - b.id) : a.x - b.x);
-  for (const r of order) raptorDrawRider(st, r);
-  for (const o of c.obs) if (vis(o.x) && o.k === 'geyser') raptorDrawSteam(st, o);
-  for (const o of c.obs) if (vis(o.x) && over(o)) raptorDrawOverhead(st, o, night);
-  for (const hd of c.herds) if (vis(hd.x0, 200)) raptorDrawHerd(st, hd, true);
-  raptorDrawArch(st, 'front');
-  // sparkles and effects
-  for (const q of st.vis.fx) {
-    const a = clamp(q.life / q.max, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = q.col;
-    if (q.kind === 'spark') raptorStarShape(q.x, q.y, q.size * (0.6 + 0.6 * a), q.col, q.life * 4);
-    else if (q.kind === 'heart') { const s = q.size; ctx.beginPath(); ctx.moveTo(q.x, q.y + s); ctx.bezierCurveTo(q.x - s * 2, q.y - s * 0.5, q.x - s * 0.6, q.y - s * 2, q.x, q.y - s * 0.6); ctx.bezierCurveTo(q.x + s * 0.6, q.y - s * 2, q.x + s * 2, q.y - s * 0.5, q.x, q.y + s); ctx.fill(); }
-    else if (q.kind === 'leaf' || q.kind === 'chip' || q.kind === 'shell') {
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot);
-      if (q.kind === 'leaf') { ctx.beginPath(); ctx.ellipse(0, 0, q.size * 1.6, q.size * 0.7, 0, 0, Math.PI * 2); ctx.fill(); }
-      else { ctx.beginPath(); ctx.moveTo(-q.size, -q.size * 0.6); ctx.lineTo(q.size, -q.size * 0.3); ctx.lineTo(q.size * 0.2, q.size * 0.8); ctx.closePath(); ctx.fill(); }
-      ctx.restore();
-    } else if (q.kind === 'bubble') { ctx.strokeStyle = q.col; ctx.lineWidth = 1.5; circle(q.x, q.y, q.size); ctx.stroke(); }
-    else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  for (const s of st.vis.shock) { const k = s.t / 0.45; ctx.strokeStyle = 'rgba(255,197,61,' + (1 - k) + ')'; ctx.lineWidth = 4 * (1 - k) + 1; circle(s.x, s.y, 12 + 46 * k); ctx.stroke(); }
-  ctx.restore();
-  if (night) raptorDrawNight(st);
-  ctx.save(); ctx.translate(-cam.x, 0);
-  // floating words: each rider's latest, and bumps
-  for (const r of st.riders) if (r.popT < 0.9 && r.pop) {
-    const k = r.popT / 0.9, sx = r.x - cam.x, yy = r.y - 104 - 24 * k + (r.id ? 14 : 0);
-    ctx.globalAlpha = 1 - k * k; bigText(r.pop, clamp(r.x, cam.x + 80, cam.x + W - 80), raptorWordY(sx, yy, r.y + 30), 18, r.popCol, 1 + 0.3 * Math.max(0, 1 - k * 5)); ctx.globalAlpha = 1;
-  }
-  for (const w of st.vis.words) { const k = w.t / 0.8; ctx.globalAlpha = 1 - k; bigText(w.text, w.x, raptorWordY(w.x - cam.x, w.y - 18 * k, w.y + 50), 16, w.col); ctx.globalAlpha = 1; }
-  // name tags through "Round N" and 3-2-1 (the framework draws none for hidden players)
-  const tagA = G.introT > 0 ? 1 - clamp(G.introT / 0.5, 0, 1) : m && (m.phase === 'ready' || m.phase === 'count') ? 1 : 0;
-  if (tagA > 0) for (const r of st.riders) {
-    ctx.globalAlpha = tagA; const cpu = raptorCpu(r.id), hw = cpu ? 30 : 18, x = r.x + (r.id ? 1 : -1) * (hw + 6), y = r.y - (r.egg ? 116 : 94);
-    ctx.fillStyle = PCOL[r.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x - 4, y + 7); ctx.lineTo(x + 4, y + 7); ctx.lineTo(x, y + 11); ctx.fill();
-    text(cpu ? NAMES[r.id] + ' · CPU' : NAMES[r.id], x, y - 1.5, 12, '#fff', 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  if (m && m.phase === 'count' && m.t < 1.1) for (const r of st.riders) if (r.goldStart) {
-    const k = m.t / 1.1; ctx.globalAlpha = 1 - k * k; bigText('Gold egg!', r.x + 96, r.y - 140 - 20 * k, 17, C.gold); ctx.globalAlpha = 1;
-  }
-  ctx.restore();
-}
-// each player's own keys for a reminder chip (none for the computer)
-function raptorKeyLabel(id, what) {
-  let k = 'kb'; try { k = actKey(id); } catch (e) { k = 'kb'; }
-  if (what === 'dash') return k === 'pad' ? glyph('act') + ' dash!' : k === 'touch' ? 'Tap dash!' : (id === 0 ? 'F' : '/') + ' dash!';
-  if (what === 'jump') return k === 'pad' ? glyph('a') + ' jumps logs!' : k === 'touch' ? '▲ jumps logs!' : (id === 0 ? 'W' : '↑') + ' jumps logs!';
-  if (what === 'duck') return k === 'pad' ? 'Stick down ducks!' : k === 'touch' ? '▼ ducks!' : (id === 0 ? 'S' : '↓') + ' ducks!';
-  if (what === 'fork') return k === 'pad' ? glyph('a') + ' Treetops · ▼ Creek' : k === 'touch' ? '▲ Treetops · ▼ Creek' : id === 0 ? 'W Treetops · S Creek' : '↑ Treetops · ↓ Creek';
-  return k === 'pad' ? glyph('a') + ' jump · ▼ duck · ▶ fast · ' + glyph('act') + ' dash' : k === 'touch' ? '▲ jump · ▼ duck · ▶ fast · dash' : id === 0 ? 'W jump · S duck · D fast · F dash' : '↑ jump · ↓ duck · → fast · / dash';
-}
-function raptorChip(label, x, y, big, col, fromLeft) {
-  const fs = big ? 18 : 13, h = big ? 30 : 22;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(label).width + (big ? 26 : 20), cx = clamp(fromLeft ? x + w / 2 : x, w / 2 + 6, W - w / 2 - 6);
-  ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(cx - w / 2, y - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(cx - w / 2, y - h / 2, w, h, h / 2); ctx.stroke();
-  text(label, cx, y + 0.5, fs, C.gold, 'center', 'body');
-}
-function raptorHud() {
-  const st = G.mst, m = G.match; if (!st.riders || !st.c) return;
-  const big = hudBig(), tw = RAPTOR_TWISTS[st.twist], cam = st.cam;
-  // bottom corners: each player's egg slot
-  for (const r of st.riders) {
-    const left = r.id === 0, sz = big ? 1.45 : 1, pw = 98 * sz, ph = 34 * sz, y = H - 8 - ph, x = left ? 12 : W - 12 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.86)'; rr(x, y, pw, ph, 12); ctx.fill();
-    if (r.egg === 2 || r.tail > RAPTOR.tailShow) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, pw, ph, 12); ctx.stroke(); }
-    text(NAMES[r.id], left ? x + 12 * sz : x + pw - 12 * sz, y + ph / 2 + 0.5, 17 * sz, PCOL[r.id], left ? 'left' : 'right');
-    const sx = left ? x + pw - 22 * sz : x + 22 * sz, sy = y + ph / 2;
-    if (r.egg) raptorEggShape(sx, sy, 0.95 * sz * (r.holdT > 3 ? 1 + 0.1 * Math.sin(G.clock * 10) : 1), r.egg === 2);
-    else if (r.dashT > 0) raptorStarShape(sx, sy, 11 * sz * (0.6 + 0.4 * Math.sin(G.clock * 30)), 'rgba(255,197,61,0.7)', G.clock * 6);
-    else { ctx.strokeStyle = 'rgba(246,239,223,0.35)'; ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.ellipse(sx, sy, 8 * sz, 11 * sz, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
-  }
-  // bottom centre: the course map, start to arch, with the forks and both raptors
-  {
-    const mw = big ? 360 : 380, mh = big ? 28 : 22, x0 = W / 2 - mw / 2, y = H - (big ? 4 : 5) - mh;
-    ctx.fillStyle = 'rgba(28,26,54,0.92)'; rr(x0, y, mw, mh, mh / 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(246,239,223,0.18)'; ctx.lineWidth = 1.5; rr(x0, y, mw, mh, mh / 2); ctx.stroke();
-    const a = x0 + 18, b = x0 + mw - 28, cy = y + mh / 2, len = st.c.len, sx = RAPTOR.startX, X = v => a + (b - a) * clamp((v - sx) / (len - sx), 0, 1);
-    ctx.strokeStyle = 'rgba(246,239,223,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(a, cy); ctx.lineTo(b, cy); ctx.stroke(); ctx.setLineDash([]);
-    for (const f of st.c.forks) { ctx.fillStyle = 'rgba(124,207,79,0.45)'; rr(X(f.x0), cy - mh * 0.3, X(f.x1) - X(f.x0), mh * 0.6, 4); ctx.fill(); }
-    ctx.strokeStyle = 'rgba(246,239,223,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a - 6, cy - mh * 0.28); ctx.lineTo(a - 6, cy + mh * 0.28); ctx.stroke();
-    for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (k + j) % 2 ? '#fff' : '#1c1a36'; ctx.fillRect(b + 6 + j * 4, cy - 4 + k * 4, 4, 4); }
-    for (const r of st.riders) {
-      const px = X(r.x), py = cy + (r.id ? 3 : -3);
-      ctx.fillStyle = PCOL[r.id]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; circle(px, py, big ? 7 : 5.5); ctx.fill(); ctx.stroke();
-    }
-  }
-  // twist pill (not in the plain round), top left under the level pill
-  if (st.twist !== 'plain') {
-    const fs = big ? 20 : 13, h = big ? 36 : 26, y0 = 46;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(tw.name).width + (big ? 36 : 28); pill(14, y0, w, h); text(tw.name, 14 + (big ? 18 : 14), y0 + h / 2 + 0.5, fs, C.gold, 'left', 'body');
-  }
-  if (m.phase === 'live') {
-    // top right: what's coming up (a fork, a herd, geysers), then gold zoomies under it
-    const chips = [], ahead = cam.x + W, lead = Math.max(st.riders[0].x, st.riders[1].x);
-    if (st.c.forks.some(f => f.x0 > lead && f.x0 < ahead + 150)) chips.push({ text: 'Fork ahead! Pick a path', col: '#d8ffb0' });
-    else if (st.c.herds.some(h => h.x0 > lead && h.x0 < ahead + 200)) chips.push({ text: 'Trikes crossing!', col: '#ffd2a0' });
-    else if (st.c.obs.some(o => o.k === 'geyser' && o.lane === 1 && o.x > lead && o.x < ahead + 100)) chips.push({ text: 'Geyser ahead!', col: '#cfe8ee' });
-    const tr = st.riders.find(r => r.tail > RAPTOR.tailShow);
-    if (tr) chips.push({ text: 'Gold zoomies for ' + NAMES[tr.id] + '!', col: C.gold });
-    let cy = null;
-    for (const chip of chips) {
-      const fs = big ? 20 : 13, h = big ? 36 : 28;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(chip.text).width + (big ? 36 : 28), x1 = W - 14, box = G.matchHudBox;
-      const y = cy != null ? cy : box && x1 - w < box.x1 + 8 ? box.y1 + 6 : 12;
-      pill(x1 - w, y, w, h); text(chip.text, x1 - (big ? 18 : 14), y + h / 2 + 0.5, fs, chip.col, 'right', 'body');
-      cy = y + h + 6;
-    }
-    // reminder chips over a raptor, in its player's own keys (never for the computer): an egg held a while,
-    // the first stumble on a log or a branch (jump / duck), the first fork of the match
-    for (const r of st.riders) {
-      if (raptorCpu(r.id) || r.finT != null || r.popT < 0.9) continue; // (after its "Oof!" word has floated away)
-      let lab = null;
-      const hk = st.hinted[r.id];
-      if (r.egg && r.holdT > 3.5 && r.holdT < 9) lab = raptorKeyLabel(r.id, 'dash');
-      else if (hk && hk !== 'done') { if (!st.hintAt[r.id]) st.hintAt[r.id] = st.t; if (st.t - st.hintAt[r.id] < 2.2) lab = raptorKeyLabel(r.id, hk); else st.hinted[r.id] = 'done'; }
-      else if (m.round === 1 && st.c.forks[0] && r.lane === 1 && r.x > st.c.forks[0].x0 - RAPTOR.forkZone - 260 && r.x < st.c.forks[0].x0) lab = raptorKeyLabel(r.id, 'fork');
-      if (lab && Math.sin(G.clock * 5) > -0.6) raptorChip(lab, r.x - cam.x + 10, r.y - (big ? 136 : 124), big, PCOL[r.id]);
-    }
-  }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the twist card, every round (the plain one too)
-    const nf = big ? 30 : 26, hf = big ? 19 : 14, ch = big ? 78 : 60, cy = big ? 380 : 392;
-    ctx.font = hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const hw = ctx.measureText(tw.hint).width, w = Math.min(W - 40, Math.max(big ? 380 : 300, hw + 48)), a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1;
-    const cx = clamp(Math.max(W / 2 + 30, 300 + w / 2), w / 2 + 20, W - w / 2 - 20);
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(cx - w / 2, cy, w, ch, 16); ctx.fill();
-    text(tw.name, cx, cy + (big ? 25 : 21), nf, C.gold, 'center'); text(tw.hint, cx, cy + (big ? 57 : 46), hf, C.paper, 'center', 'body');
-    // the gold egg, announced
-    const gs = st.riders.filter(r => r.goldStart);
-    if (gs.length) raptorChip('Gold egg for ' + NAMES[gs[0].id] + ': a bigger dash!', cx, cy - (big ? 22 : 18), big, C.gold);
-    // key reminders by each raptor before rounds 1 and 2 (each player's own device)
-    if (m.round <= 2) for (const r of st.riders) if (!raptorCpu(r.id)) raptorChip(raptorKeyLabel(r.id, 'all'), r.x - cam.x + 92, r.y - (r.id ? 26 : 60) - (big ? 12 : 0), big, PCOL[r.id], true);
-    ctx.globalAlpha = 1;
-  }
-}
 
-Sfx.extra.raptorHop = function (p) { this.tone(300 * p, 0.1, 'triangle', 0.045, 620 * p); };
-Sfx.extra.raptorLand = function () { this.tone(150, 0.05, 'triangle', 0.04, 100); };
-Sfx.extra.raptorStumble = function (p) { this.tone(180 * p, 0.12, 'triangle', 0.07, 90 * p); this.tone(420 * p, 0.12, 'square', 0.025, 260 * p, 0.06); };
-Sfx.extra.raptorBonk = function (p) { this.tone(700 * p, 0.05, 'square', 0.03, 500 * p); this.tone(220 * p, 0.14, 'triangle', 0.06, 140 * p, 0.03); };
-Sfx.extra.raptorPeep = function () { this.tone(1500, 0.05, 'triangle', 0.035, 2100); this.tone(1800, 0.06, 'triangle', 0.03, 2400, 0.07); };
-Sfx.extra.raptorEgg = function (p) { [880, 1175, 1480, 1760].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.045)); };
-Sfx.extra.raptorDash = function (p) { this.tone(160 * p, 0.32, 'sawtooth', 0.05, 760 * p); this.tone(520 * p, 0.22, 'triangle', 0.04, 1400 * p, 0.05); this.tone(1200 * p, 0.05, 'square', 0.02, 900 * p); };
-Sfx.extra.raptorNope = function (p) { this.tone(260 * p, 0.08, 'triangle', 0.03, 200 * p); };
-Sfx.extra.raptorCrash = function () { [0, 0.03, 0.07].forEach((d, i) => this.tone(320 - i * 70, 0.08, 'square', 0.04, 120, d)); this.tone(90, 0.2, 'triangle', 0.07, 50); };
-Sfx.extra.raptorSplash = function () { this.tone(900, 0.1, 'sine', 0.035, 300); this.tone(500, 0.12, 'triangle', 0.03, 200, 0.04); };
-Sfx.extra.raptorBoing = function (p) { this.tone(160 * p, 0.25, 'sine', 0.08, 520 * p); };
-Sfx.extra.raptorFern = function (p) { this.tone(140 * p, 0.3, 'sine', 0.09, 700 * p); this.tone(420 * p, 0.15, 'triangle', 0.03, 900 * p, 0.05); };
-Sfx.extra.raptorWhoosh = function () { this.tone(200, 0.4, 'sawtooth', 0.025, 900); this.tone(1200, 0.25, 'sine', 0.02, 2200, 0.05); };
-Sfx.extra.raptorBoop = function (p) { this.tone(130 * p, 0.18, 'sine', 0.09, 90 * p); this.tone(330 * p, 0.1, 'triangle', 0.035, 240 * p, 0.08); };
-Sfx.extra.raptorUp = function (p) { this.tone(330 * p, 0.12, 'triangle', 0.045, 880 * p); this.tone(990 * p, 0.08, 'triangle', 0.03, null, 0.1); };
-Sfx.extra.raptorSlide = function (p) { this.tone(700 * p, 0.25, 'sine', 0.035, 240 * p); };
-Sfx.extra.raptorFall = function (p) { this.tone(600 * p, 0.32, 'sine', 0.04, 200 * p); };
-Sfx.extra.raptorBump = function () { this.tone(260, 0.07, 'triangle', 0.06, 170); this.tone(620, 0.05, 'square', 0.02, 420); };
-Sfx.extra.raptorFrog = function (p) { [660, 990].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, i * 0.06)); };
-Sfx.extra.raptorZoomies = function (p) { this.tone(400 * p, 0.3, 'sine', 0.035, 700 * p); this.tone(800 * p, 0.25, 'triangle', 0.025, 1100 * p, 0.12); };
-Sfx.extra.raptorGate = function (p) { this.tone(392 * p, 0.12, 'triangle', 0.06); this.tone(523 * p, 0.12, 'triangle', 0.05, null, 0.09); this.tone(784 * p, 0.2, 'triangle', 0.045, null, 0.18); };
-Sfx.extra.raptorRoar = function () { this.tone(220, 0.3, 'sawtooth', 0.035, 520); this.tone(330, 0.25, 'square', 0.02, 700, 0.05); };
-Sfx.extra.raptorCheer = function () { this.tone(660, 0.08, 'triangle', 0.03, 880, 0.05); this.tone(784, 0.1, 'triangle', 0.03, 1046, 0.15); this.tone(988, 0.14, 'triangle', 0.025, 1318, 0.25); };
-Sfx.extra.raptorGold = function (p) { this.tone(784 * p, 0.1, 'triangle', 0.05); this.tone(1046 * p, 0.12, 'triangle', 0.045, null, 0.08); this.tone(1318 * p, 0.16, 'triangle', 0.04, null, 0.16); };
-/* ===== end of 14-4 Raptor Race ===== */
+/* ---------- sounds ---------- */
+Object.assign(Sfx.extra, {
+  rpGo() { this.tone(180, 0.5, 'sawtooth', 0.05, 420); this.tone(520, 0.4, 'square', 0.022, 900, 0.05); this.noise(0.3, { f: 1200, vol: 0.03 }); },
+  rpHop(p) { this.tone(260 * p, 0.12, 'triangle', 0.05, 520 * p); this.noise(0.06, { f: 1400, vol: 0.016 }); },
+  rpLand(p) { this.tone(130 * p, 0.08, 'sine', 0.07, 70); this.noise(0.05, { f: 700, vol: 0.022 }); },
+  rpFlap(p) { for (let i = 0; i < 4; i++) this.noise(0.05, { f: 1500 + i * 120, vol: 0.02, delay: i * 0.09 }); this.tone(620 * p, 0.2, 'triangle', 0.024, 860 * p); },
+  rpDash(p) { this.tone(220 * p, 0.34, 'sawtooth', 0.055, 760 * p); this.tone(760 * p, 0.2, 'square', 0.02, 1300 * p, 0.04); this.noise(0.36, { f: 1500, vol: 0.036 }); },
+  rpNope(p) { this.tone(240 * p, 0.08, 'triangle', 0.03, 180 * p); },
+  rpOof(p) { this.tone(420 * p, 0.2, 'triangle', 0.06, 150 * p); this.tone(180, 0.08, 'triangle', 0.08, 90); this.noise(0.09, { f: 800, vol: 0.03 }); },
+  rpSmash() { this.noise(0.22, { f: 1100, vol: 0.05 }); this.tone(170, 0.14, 'square', 0.04, 60); this.tone(900, 0.05, 'triangle', 0.03, 400); },
+  rpNear(p) { this.tone(1100 * p, 0.07, 'triangle', 0.028, 1700 * p); },
+  rpPeep(p) { this.tone(1800, 0.07, 'square', 0.025, 2500); this.tone(2200, 0.08, 'triangle', 0.03, 1600, 0.08); },
+  rpBoing(p) { this.tone(150 * p, 0.3, 'sine', 0.09, 620 * p); this.tone(300 * p, 0.2, 'triangle', 0.04, 900 * p, 0.03); },
+  rpTrunk() { this.tone(180, 0.3, 'sawtooth', 0.045, 520); this.tone(270, 0.3, 'sawtooth', 0.03, 700, 0.04); this.noise(0.3, { f: 900, vol: 0.02 }); },
+  rpWhoosh() { this.noise(0.5, { f: 2200, vol: 0.05 }); this.tone(260, 0.4, 'sine', 0.05, 1100); },
+  rpSnow() { this.noise(0.2, { f: 2600, vol: 0.05 }); this.tone(200, 0.1, 'sine', 0.06, 90); },
+  rpEgg(p) { [784, 988, 1318].forEach((f, i) => this.tone(f * p, 0.1, 'triangle', 0.045, null, i * 0.05)); },
+  rpBerry(p, n = 0) { const f = 620 * Math.pow(1.0595, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][n] || 0); this.tone(f, 0.06, 'triangle', 0.034, f * 1.3); },
+  rpLeap(p) { this.tone(240 * p, 0.8, 'triangle', 0.06, 1200 * p); this.noise(0.8, { f: 900, vol: 0.03 }); },
+  rpSwoop(p) { this.tone(900 * p, 0.12, 'triangle', 0.035, 420 * p); this.tone(420 * p, 0.3, 'triangle', 0.045, 1100 * p, 0.1); this.noise(0.3, { f: 1700, vol: 0.028 }); },
+  rpFrog(p) { this.tone(300 * p, 0.1, 'square', 0.03, 600 * p); this.tone(600 * p, 0.16, 'triangle', 0.05, 1200 * p, 0.08); },
+  rpPow() { this.tone(260, 0.14, 'square', 0.05, 70); this.noise(0.18, { f: 1400, vol: 0.055 }); this.tone(1200, 0.08, 'triangle', 0.03, 600); },
+  rpPlank() { this.noise(0.05, { f: 1200, vol: 0.022 }); this.tone(420, 0.05, 'triangle', 0.03, 260); },
+  rpSplash() { this.noise(0.3, { f: 1500, vol: 0.05 }); },
+  rpHot(p) { this.tone(700 * p, 0.3, 'square', 0.03, 1500 * p); this.noise(0.4, { f: 3200, vol: 0.04 }); },
+  rpWhoops(p) { this.tone(900 * p, 0.55, 'triangle', 0.05, 240 * p); },
+  rpTaxi() { this.tone(900, 0.14, 'sawtooth', 0.03, 1400); this.tone(1200, 0.2, 'sawtooth', 0.03, 800, 0.14); },
+  rpMoo() { this.tone(130, 0.7, 'sawtooth', 0.035, 180); this.tone(196, 0.6, 'triangle', 0.04, 260, 0.05); },
+  rpCrack() { this.noise(0.09, { f: 2400, vol: 0.07 }); this.noise(0.1, { f: 1500, vol: 0.05, delay: 0.12 }); this.tone(300, 0.08, 'square', 0.03, 120); },
+  rpTimber() { this.noise(0.9, { f: 700, vol: 0.05 }); this.tone(160, 0.9, 'sawtooth', 0.03, 50); },
+  rpThud() { this.tone(80, 0.4, 'sine', 0.16, 34); this.noise(0.4, { f: 420, vol: 0.09 }); this.noise(0.6, { f: 1800, vol: 0.03, delay: 0.06 }); },
+  rpHerd() { for (let i = 0; i < 9; i++) this.tone(70 + (i % 3) * 12, 0.1, 'sine', 0.08, 44, i * 0.11); this.tone(240, 0.5, 'sawtooth', 0.03, 330, 0.1); },
+  rpRoll() { this.noise(0.8, { f: 340, vol: 0.05 }); },
+  rpIce() { this.noise(0.12, { f: 4200, vol: 0.045 }); [1568, 2093, 2637].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.025, null, i * 0.03)); },
+  rpFall() { this.tone(1400, 1, 'sine', 0.035, 260); },
+  rpBoom() { this.tone(90, 0.4, 'sine', 0.14, 32); this.noise(0.5, { f: 500, vol: 0.09 }); },
+  rpJet() { this.noise(0.5, { f: 1100, vol: 0.03 }); this.tone(110, 0.4, 'sawtooth', 0.025, 220); },
+  rpSteam() { this.noise(0.6, { f: 3000, vol: 0.026 }); },
+  rpRoar() { this.tone(150, 0.9, 'sawtooth', 0.08, 62); this.tone(97, 0.9, 'square', 0.04, 48, 0.03); this.noise(0.8, { f: 600, vol: 0.06 }); },
+  rpChomp() { this.noise(0.08, { f: 2000, vol: 0.08 }); this.tone(140, 0.12, 'square', 0.07, 60); this.tone(240, 0.5, 'sawtooth', 0.04, 90, 0.1); },
+  rpStomp() { this.tone(62, 0.18, 'sine', 0.09, 34); this.noise(0.08, { f: 260, vol: 0.03 }); },
+  rpGate(p) { [392, 523, 659, 784].forEach((f, i) => this.tone(f * p, 0.22, 'triangle', 0.06, null, i * 0.08)); this.tone(196 * p, 0.5, 'sawtooth', 0.03, 392 * p); },
+  rpPop(p) { this.tone(520 * p, 0.07, 'triangle', 0.05, 1100 * p); this.noise(0.05, { f: 1600, vol: 0.021 }); },
+});
+{
+  const drums = { k: 'x..x..x.x..x..x.', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx', t: '..x...x...x..xx.' }, d2 = { k: 'x.x...x.x.x...x.', s: '....x..x....x.xx', h: 'xxxxxxxxxxxxxxxx', t: 'x..x..x.x..x..x.' };
+  SONGS.raptorrun = { bpm: 164, vol: 0.26, root: 50, scale: 'mixo', form: ['A', 'A2', 'B', 'A2'], inst: { lead: 'marimba', bass: 'upright', comp: 'pluck', arp: 'pizz', pad: 'strings' }, bass: '0 . 0 4 0 . 6 4', comp: '. x . x x . x .', arp: '0 2 1 2 3 2 1 2', drums,
+    sec: { A: { ch: [0, 0, 6, 3], lead: ['0 0 2 4 - 2 4 5', '4 - 2 0 - . 0 2', '3 3 5 8 - 5 6 5', '4 - 2 1 0 - . .'] }, A2: { ch: [0, 3, 6, 0], lead: ['7 7 6 4 - 6 7 9', '8 - 7 5 - . 3 5', '6 6 8 10 - 8 6 5', '4 2 4 6 7 - . .'] }, B: { ch: [3, 4, 0, 6], lead: ['10 - 9 7 5 - 7 9', '8 - 6 4 - . 4 6', '7 9 11 9 7 - 4 .', '6 - 5 3 1 3 5 6'], drums: d2 } } };
+  SONGS.raptorrex = { bpm: 176, vol: 0.26, root: 45, scale: 'harmonic', form: ['A', 'B', 'A2', 'B'], inst: { lead: 'brass', bass: 'sawbass', comp: 'pluck', arp: 'marimba', pad: 'strings' }, bass: '0 0 . 0 0 . 0 1', comp: 'x . . x . . x .', arp: '0 1 2 1 0 1 3 2', drums: d2,
+    sec: { A: { ch: [0, 0, 5, 4], lead: ['0 - . 0 2 - 1 0', '4 - . 4 5 - 4 2', '5 - 7 5 4 - 2 .', '4 - 6 8 6 - 4 .'] }, A2: { ch: [0, 3, 5, 4], lead: ['7 - 9 7 6 7 4 .', '3 5 7 5 3 - . .', '5 7 9 12 11 - 9 7', '8 - 6 4 6 - 8 .'] }, B: { ch: [5, 6, 0, 4], lead: ['9 - - 7 9 - 10 -', '11 - 9 - 8 - 6 -', '7 4 7 9 11 9 7 4', '6 - 8 - 11 - - .'] } } };
+  MUSIC_BY_LEVEL['Raptor Race'] = 'raptorrun';
+}

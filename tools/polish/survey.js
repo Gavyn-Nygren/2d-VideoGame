@@ -6,7 +6,7 @@
 //   Menus: every text in the visible overlay is checked against its own box (clipped, cut off or spilling out) and
 //   against the screen.
 // Usage: node tools/polish/survey.js [levels|w5|w5-9|all] [--out=build/polish] [--times=3,20,60] [--sizes=laptop,phone]
-//        [--noshots]   (only the text checks)
+//        [--noshots]   (only the text checks)   [--lumen] (with the light pass on: it is off by itself without a graphics chip)
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -145,7 +145,7 @@ const DOMCHECK = () => {
       page = await ctx.newPage();
       page.on('pageerror', e => errors.push(String(e.message)));
       await page.addInitScript(PROBE);
-      await page.goto('file://' + path.join(root, 'index.html'));
+      await page.goto('file://' + path.join(root, 'index.html') + (flag('lumen') ? '?lumen=1' : ''));
       await page.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
       await page.waitForTimeout(300);
     };

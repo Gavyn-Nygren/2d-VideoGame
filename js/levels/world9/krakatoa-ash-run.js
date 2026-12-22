@@ -1,1372 +1,458 @@
-/* Pip & Bo - Level 9-4 Krakatoa Ash Run (team). */
+/* Pip & Bo - 9-4 Krakatoa Ash Run (rebuilt Dec 2026, team): out from under the volcano, one with the light, one with the fan.
+     1 The dark forest   ash covers everything: the fan blows it away, the lantern opens the night flowers
+     2 The windy gorge   Pip hangs on a banana leaf and Bo's wind carries it over; Pip lets the bridge and the basket down
+     3 The hot river     the fan cools lava to stone for a few seconds, the leaf keeps the falling cinders off them both
+     4 The big bang      the mountain blows its top, and the great wave comes in over the village
+     5 The great wave    their boat rides on it, over the tree tops: Pip steers it up and down, Bo's fan drives it along
+   Fixed jobs (Gavyn's idea: "ash hides the way; one clears a path with a fan, the other leads"). Glow bugs sleep all along
+   the way: the wind wakes them and they fly to the lantern, which gets brighter. Nobody gets hurt: lava is a "Hot foot!".
+   Own step on js/levels/world11/games-kit.js. The ground is a list of pieces, ASH.land; everything else stands on it. */
 'use strict';
 
-/* ===== MODES.ash — 9-4 Krakatoa Ash Run (World 9 "Great Escapes", team) =====
-   Gavyn's idea: a sky full of ash blocks your view, so one player clears a path with a fan while the other leads the way.
-   A cartoony Krakatoa, 1883: palms, jungle, lava rocks, sea cliffs and a rescue ship. Nobody gets hurt: the ash is
-   fluffy grey clumps, lava is "Toasty toes!" and the sea a "Splash!", and both just pop back at their last camp torch.
-   - The FANNER holds the action ('fan') to blow a wind cone the way they face. The wind clears the ash cloud (it
-     drifts back a few seconds later), blows away soft ash drifts (solid piles in tunnels: only the fan moves them),
-     gusts the leader through the air (glide + push: the 7-tile gust gaps, marked by a windsock, need it; even a
-     perfect running jump falls short) and blows the ash hat off the leader's head.
-   - The LEADER knows the way: glowing footprints and levers show through the ash only near the leader. The action
-     ('pull') pulls a lever (a bamboo gate opens, a rope bridge drops for the fanner); anywhere else it is a
-     "This way!" call. Volcano puffs drop ash clumps on the leader's head (an ash hat): the more ash, the less they see.
-   Roles swap every room. A parrot perches over the next job; hints after 12 s stuck; gold "Sea breeze" / "Super
-   gust" help is always announced.
-   Map chars (parsed here; replaced by '#' or '.'):
-     #  rock / earth (drawn in the room's style)   z  sand   w  ship / dock planks   d  ash drift (solid, the fan blows it)
-     A B C  levers   3 4 5  bamboo gate of lever A / B / C (solid until pulled)   6 7 8  rope bridge of lever A / B / C
-     v  lava (hot foot)   ~  sea water (splash)   m  footprint (trail marker)   t  camp torch (checkpoint)
-     p  palm   f  fern   E  the exit (the engine's door, taken over here)
-   Room def: { title, tip, leader: 0|1, style: 'jungle'|'lava'|'cliff'|'beach', act, exitKind: 'arch'|'cave'|'ship',
-     ash: { windy, hats, top (first cloud row), clear: [[c0,r0,c1,r1]] (clear pockets),
-            turn, climb (a room that climbs to a higher path walked back right to left: see ashRK) },
-     boards: [{ x, y, post, text }] }
-   Every top-level name starts with ash / ASH (Sfx.extra.ash* too); all level state lives in G.mst. */
 const ASH = {
-  // the fan: a wind cone the way the fanner faces
-  range: 230, half: 0.63, nearR: 44, clearRate: 4.2,
-  regrowDelay: 2.6, regrowRate: 0.33, windyDelay: 1.7, windyRate: 0.5,
-  driftT: 0.8, driftRange: 175,
-  // gusts: over a gust gap, a leader in mid-air glides (fall speed capped) and is pushed along while the fan reaches
-  // the gap (gustR: how far behind its edge the fan may stand)
-  gustR: 260, gustX: 170, glideV: 85, gustHalf: 0.72, gustH: 150, luckyGust: 1.35, luckyReach: 1.3, gustMin: 0.15, gustDist: 150,
-  // the updraft over a gust gap: a leader in the wind below liftH above the gap's ground is lifted (rise speed liftV), so a
-  // quick tap of jump, or just stepping off the edge, floats across too
-  liftH: 40, liftV: 110, liftA: 3400,
-  // the leader
-  seeR: 165, hatSee: 36, hatMax: 3, hatEvery: 9, hatJitter: 5, hatOffT: 0.25, clumpV: 230,
-  reach: 34, callCD: 0.7, callLife: 1.6,
-  // flow and help
-  hopHold: 1.0, hopShow: 0.15, exitHold: 0.35, stuckHint: 12, stuckLucky: 30, luckyFalls: 3, luckyT: 10, gapFalls: 2,
-  badgeT: 7, hintLife: 3, newsLife: 3, bridgeStep: 0.06, introHold: 0.4,
+  S: 1.2, G: 1500, v: 235, jump: 590, reach: 330, leaf: 66,
+  parts: [['The dark forest', 'Light and wind'], ['The windy gorge', 'Hang on to the leaf'], ['The hot river', 'Stay under the leaf'], ['The big bang', 'Run!'], ['The great wave', 'Over the tree tops']],
+  // the ground: from, to, height there and there, how much it bulges
+  land: [[-700, 900, 600, 592, 0], [1020, 1560, 606, 600, 14], [2000, 2700, 590, 562, -10], [2830, 3180, 560, 556, 8], [3860, 4500, 552, 520, 12], [5020, 5560, 540, 540, 6], [5560, 5980, 220, 214, 0], [6760, 7300, 238, 262, 10], [7300, 7700, 262, 420, 0], [8140, 8420, 420, 416, 6], [9080, 9330, 420, 420, 6], [10290, 11700, 420, 446, -12]],
+  pads: [[1690, 602], [1872, 596], [3306, 548], [3508, 520], [3706, 540]], mounds: [760, 1260, 2560, 2990, 4060], lamps: [1090, 2060, 3920, 6830, 9200],
+  // sleeping fireflies: x, how high over the ground there
+  bugs: [[500, 30], [1180, 34], [1420, 150], [2170, 40], [2400, 160], [2900, 40], [3400, 190], [3990, 40], [4240, 150], [4760, 120], [5200, 40], [5380, 190], [5690, 60], [6160, 150], [6380, 220], [6600, 120], [6960, 50], [7180, 160], [7520, 60], [7920, 90], [8280, 60], [8600, 100], [8900, 100], [9200, 150], [9520, 90], [9800, 120], [10080, 90], [10460, 60], [10800, 150]],
+  bridges: [{ x0: 4500, x1: 5020, y0: 520, y1: 540 }, { x0: 5980, x1: 6760, y0: 214, y1: 238 }], needle: [6370, 118, 34], lift: { x: 5500, y0: 526, y1: 220, w: 96 }, winch: 5650,
+  lava: [[7700, 8140], [8420, 9080], [9330, 10290]], hot: 446, cell: 30, rain: [[8480, 9020, 0], [9420, 9840, 0], [9840, 10230, 1.6]], // cinder showers: from, to, when
+  pier: { x0: 11700, n: 14, w: 104, y: 446, gone: [4, 9] }, boat: 13260, blast: 11080,
+  ride: { t: 28, v: 430, y: 700 },
 };
-// lever letter -> its gate char and bridge char
-const ASH_LEVER = { A: ['3', '6'], B: ['4', '7'], C: ['5', '8'] };
-const ASH_GATE = { 3: 'A', 4: 'B', 5: 'C' }, ASH_BRIDGE = { 6: 'A', 7: 'B', 8: 'C' };
-const ashIdx = (c, r) => r * COLS + c;
-
-// the player's own key for hint bubbles: keyboard (F / '/', S / ↓), controller or touch (the round button says fan or pull)
-function ashHow(id) { try { return actKey(id); } catch (e) { return 'kb'; } }
-function ashKey(id, what) {
-  const how = ashHow(id);
-  if (what === 'act') return how === 'pad' ? glyph('act') : how === 'touch' ? 'the ' + (G.mst && G.mst.fanner === id ? 'fan' : 'pull') + ' button' : id === 0 ? 'F' : '/';
-  return how === 'pad' ? 'stick ▼' : how === 'touch' ? '▼' : id === 0 ? 'S' : '↓';
-}
-
-/* ---------- the room: parse the map, set up the ash cloud, levers, drifts, camps ---------- */
-function ashRoom(st, L) {
-  const def = L.def, g = L.grid, A = def.ash || {};
-  st.leader = def.leader; st.fanner = 1 - def.leader;
-  st.style = def.style || 'jungle';
-  st.windy = !!A.windy; st.hats = !!A.hats;
-  st.kind = new Array(COLS * ROWS).fill('');
-  st.levers = []; st.drifts = []; st.gates = []; st.bridges = []; st.camps = []; st.marks = [];
-  st.palms = []; st.ferns = []; st.hazard = new Array(COLS * ROWS).fill('');
-  const driftCells = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const ch = g[r][c], i = ashIdx(c, r);
-    if (ch === 'z' || ch === 'w') { st.kind[i] = ch; g[r][c] = '#'; }
-    else if (ch === 'd') { st.kind[i] = 'd'; g[r][c] = '#'; driftCells.push({ c, r }); }
-    else if (ASH_LEVER[ch]) { st.levers.push({ id: ch, c, r, x: c * T + T / 2, y: (r + 1) * T, on: false, t: 0, seen: 0 }); g[r][c] = '.'; }
-    else if (ASH_GATE[ch]) { st.kind[i] = 'g'; st.gates.push({ c, r, lever: ASH_GATE[ch], open: false, t: 0 }); g[r][c] = '#'; }
-    else if (ASH_BRIDGE[ch]) { st.kind[i] = 'b'; st.bridges.push({ c, r, lever: ASH_BRIDGE[ch], on: false, t: 0, at: 0 }); g[r][c] = '.'; }
-    else if (ch === 'v' || ch === '~') { st.hazard[i] = ch; g[r][c] = '.'; }
-    else if (ch === 'm') { st.marks.push({ c, r, x: c * T + T / 2, y: (r + 1) * T, found: false, t: 0, seen: 0 }); g[r][c] = '.'; }
-    else if (ch === 't') { st.camps.push({ c, r, x: c * T + T / 2, y: (r + 1) * T, lit: false, t: 0 }); g[r][c] = '.'; }
-    else if (ch === 'p') { st.palms.push({ x: c * T + T / 2, y: (r + 1) * T, s: 0.9 + (hash(c, r) % 5) * 0.08, ph: (hash(c, r) % 100) / 16 }); g[r][c] = '.'; }
-    else if (ch === 'f') { st.ferns.push({ x: c * T + T / 2, y: (r + 1) * T, ph: (hash(r, c) % 100) / 16 }); g[r][c] = '.'; }
-  }
-  // drifts: connected drift cells make one pile
-  const seen = new Set();
-  for (const d of driftCells) {
-    if (seen.has(ashIdx(d.c, d.r))) continue;
-    const cells = [], todo = [d];
-    seen.add(ashIdx(d.c, d.r));
-    while (todo.length) {
-      const q = todo.pop(); cells.push(q);
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const n = driftCells.find(e => e.c === q.c + dc && e.r === q.r + dr);
-        if (n && !seen.has(ashIdx(n.c, n.r))) { seen.add(ashIdx(n.c, n.r)); todo.push(n); }
-      }
-    }
-    const xs = cells.map(e => e.c), ys = cells.map(e => e.r);
-    const c0 = Math.min(...xs), c1 = Math.max(...xs), r0 = Math.min(...ys), r1 = Math.max(...ys);
-    st.drifts.push({ cells, c0, c1, r0, r1, x: (c0 + c1 + 1) * T / 2, y: (r0 + r1 + 1) * T / 2, hp: 1, gone: false, wob: 0, hitT: 0 });
-  }
-  // bridges: build order from the lever's end outward; each bridge is a gust gap until it is down
-  st.gaps = [];
-  for (const id of Object.keys(ASH_LEVER)) {
-    const bs = st.bridges.filter(b => b.lever === id);
-    if (!bs.length) continue;
-    const lv = st.levers.find(l => l.id === id);
-    if (lv) bs.sort((a, b) => Math.abs(a.c * T + 15 - lv.x) - Math.abs(b.c * T + 15 - lv.x));
-    bs.forEach((b, k) => { b.at = k * ASH.bridgeStep; });
-    const c0 = Math.min(...bs.map(b => b.c)), c1 = Math.max(...bs.map(b => b.c));
-    st.gaps.push({ lever: id, c0, c1, r: bs[0].r, x0: c0 * T, x1: (c1 + 1) * T, falls: 0, crossed: false });
-  }
-  // a room that climbs to a higher path walked back right to left: ash.turn = the first row below that path,
-  // ash.climb = [c, r], the top of the way up (the parrot points there first)
-  st.turnY = A.turn != null ? A.turn * T : null; st.ldUp = false;
-  st.climb = A.climb ? { x: A.climb[0] * T + 15, y: A.climb[1] * T - 40 } : null;   // (y like a lever job: 40 above the floor)
-  st.marks.sort((a, b) => ashRK(st, a.x, a.y) - ashRK(st, b.x, b.y)); st.camps.sort((a, b) => ashRK(st, a.x, a.y) - ashRK(st, b.x, b.y));
-  // the exit: the engine's door rect, checked and drawn here
-  st.exit = L.door; L.door = null;
-  st.exitKind = def.exitKind || 'arch';
-  // the ash cloud: density per cell (0 clear .. 1 thick); top rows are open sky, clear pockets stay clear
-  st.base = new Float32Array(COLS * ROWS); st.dens = new Float32Array(COLS * ROWS); st.since = new Float32Array(COLS * ROWS).fill(99);
-  const top = A.top == null ? 4 : A.top;
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const tr = top + (hash(c, 99) % 3) - 1;   // a lumpy cloud top
-    let b = r < tr ? 0 : r === tr ? 0.5 : 1;
-    for (const [c0, r0, c1, r1] of A.clear || []) if (c >= c0 && c <= c1 && r >= r0 && r <= r1) b = 0;
-    st.base[ashIdx(c, r)] = b;
-  }
-  // soft edges: thick ash next to a clear cell is only half thick
-  const hard = st.base.slice();
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const i = ashIdx(c, r);
-    if (hard[i] < 1) continue;
-    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => { const x = c + dc, y = r + dr; return x >= 0 && x < COLS && y >= 0 && y < ROWS && hard[ashIdx(x, y)] === 0; });
-    if (nb) st.base[i] = 0.6;
-  }
-  st.dens.set(st.base);
-  // the start: each player's camp is the room spawn
-  st.camp = [-1, -1];
-  st.roomT = 0; st.exitT = 0; st.progT = 0; st.hintN = 0; st.roomFalls = 0; st.luckyT = 0; st.luckyUsed = false; st.luckyGust = false;
-  st.hat = 0; st.hatT = ASH.hatEvery + 4; st.hatOff = 0; st.clumps = [];
-  st.pops = []; st.bubbles = []; st.news = null; st.calls = []; st.nudge = { kind: '', t: 0, cd: 0 };
-  st.fan = { on: false, t: 0, snd: 0, ph: 0 };
-  st.gust = { t: 0, x0: 0, air: false, on: false, gp: null };
-  st.pl = [0, 1].map(() => ({ downT: 0, downOk: false, prevDown: true, why: '', nearLever: 0 }));
-  const lp = G.players[st.leader];
-  for (const p of G.players) p.face = 1;   // the way out is to the right: the fan starts blowing that way
-  st.parrot = { x: lp.x + 40, y: lp.y - 60, tx: lp.x + 40, ty: lp.y - 60, face: 1, flap: 0, perch: false, squawk: 0, gold: false };
-  st.boards = def.boards || [];
-  st.wind = [];   // wind streaks (cosmetic)
-  st.done = false;
-  ashActLabels(st);
-}
-/* ---------- little feedback helpers ---------- */
-function ashPop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || C.gold, size: size || 18, t: 0 }); }
-function ashSay(st, id, s, life) {
-  if (typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id)) return;   // 1-player mode: no key hints for the computer's character
-  st.bubbles = st.bubbles.filter(b => b.id !== id);
-  st.bubbles.push({ id, s, t: 0, life: life || ASH.hintLife });
-}
-function ashNews(st, s, gold, life) { st.news = { s, gold: !!gold, t: 0, life: life || ASH.newsLife }; }
-function ashProgress(st) { st.progT = 0; st.hintN = 0; st.parrot.gold = false; }
-// the touch buttons and the top-bar legend name each player's own action this room: the fanner fans, the leader pulls
-// (the framework has one act label per level; this only touches the DOM when a word differs)
-let ashLabelEls = null;
-function ashActLabels(st) {
-  try {
-    if (!ashLabelEls || !ashLabelEls.every(o => document.contains(o.el))) ashLabelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-      const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-      const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-      return { el, id };
-    });
-    let changed = false;
-    for (const o of ashLabelEls) {
-      const want = o.id < 0 ? 'fan/pull' : o.id === st.leader ? 'pull' : 'fan';
-      if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-    }
-    if (changed && typeof fitActLabels === 'function') fitActLabels();
-  } catch (e) { /* labels stay as the framework set them */ }
-}
-
-/* ---------- the fan ---------- */
-// the fan's wind origin and direction (the fanner's face)
-function ashFanO(p) { return { x: p.x + p.w / 2 + p.face * 10, y: p.y + p.h * 0.45, dir: p.face }; }
-// 0..1: how strongly the cone reaches the point (x, y) (0 = outside)
-function ashInCone(o, x, y, range, half) {
-  const dx = (x - o.x) * o.dir, dy = y - o.y, d = Math.hypot(dx, dy);
-  if (d > range) return 0;
-  if (d < 18) return 1;
-  if (dx <= 0 || Math.abs(Math.atan2(dy, dx)) > half) return 0;
-  return 1 - 0.55 * (d / range) * (d / range);
-}
-function ashFanStep(st, dt) {
-  const f = G.players[st.fanner], ld = G.players[st.leader], S = st.stats;
-  const on = f.alive && f.input.act && G.introT <= ASH.introHold && !st.done;
-  f.pendingAct = false;   // the fan is a hold; a fresh press means nothing else
-  if (on && !st.fan.on) { Sfx.play('ashFanOn', f.id); rumble(f.id, 0, 0.18, 60); }
-  st.fan.on = on; st.fan.ph += dt * (on ? 16 : 3);
-  if (!on) { st.gust.on = false; st.gust.gp = null; return; }
-  st.fan.t += dt; st.fan.snd -= dt;
-  if (st.fan.snd <= 0) { st.fan.snd = 0.22; Sfx.play('ashWhoosh', f.id); }
-  const o = ashFanO(f), R = ASH.range;
-  // clear the cloud
-  const c0 = Math.max(0, Math.floor((o.x - R) / T)), c1 = Math.min(COLS - 1, Math.floor((o.x + R) / T));
-  const r0 = Math.max(0, Math.floor((o.y - R) / T)), r1 = Math.min(ROWS - 1, Math.floor((o.y + R) / T));
-  let cleared = 0;
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-    const i = ashIdx(c, r), cx = c * T + 15, cy = r * T + 15;
-    let k = ashInCone(o, cx, cy, R, ASH.half);
-    if (Math.hypot(cx - o.x, cy - o.y) < ASH.nearR) k = Math.max(k, 1);
-    if (k <= 0) continue;
-    st.since[i] = 0;
-    const d0 = st.dens[i];
-    if (d0 > 0) { const d1 = Math.max(0, d0 - ASH.clearRate * k * dt); st.dens[i] = d1; cleared += d0 - d1; }
-  }
-  S.ash[f.id] += cleared;
-  // blow drifts away
-  for (const d of st.drifts) {
-    if (d.gone) continue;
-    const k = Math.max(...d.cells.map(e => ashInCone(o, e.c * T + 15, e.r * T + 15, ASH.driftRange, ASH.half + 0.15)));
-    if (k <= 0) continue;
-    d.hp -= dt / ASH.driftT; d.wob = 0.2; d.hitT += dt;
-    if (d.hitT > 0.12 && Math.floor(d.hitT * 9) !== Math.floor((d.hitT - dt) * 9)) puff(d.x - o.dir * 8, d.y + (MODES.ash.rand() - 0.5) * (d.r1 - d.r0 + 1) * T, 2, 'rgba(160,150,170,0.8)');
-    if (d.hp <= 0) ashBlowDrift(st, d, o.dir);
-  }
-  // gust the leader; blow the ash hat off
-  const lc = { x: ld.x + ld.w / 2, y: ld.y + ld.h / 2 };
-  const k = ld.alive ? ashInCone(o, lc.x, lc.y, R, ASH.gustHalf) : 0;
-  // the wind only carries the leader over a big gust gap (marked with a windsock), so little hops stay little;
-  // while the fan blows at the gap from behind its edge, it carries the leader all the way over (any height up to gustH)
-  const gp = ld.alive ? ashGapAt(st, lc.x) : null;
-  st.gust.on = !!gp && ashGustReach(st, gp, f) && (lc.x - o.x) * o.dir > -12 && Math.abs(lc.y - o.y) < ASH.gustH
-    && ld.y + ld.h > gp.r * T - ASH.gustH;   // (not through the rock of a path that runs above the gap)
-  st.gust.gp = st.gust.on ? gp : null;
-  if (k > 0 && st.hat > 0) {
-    st.hatOff += dt;
-    if (st.hatOff >= ASH.hatOffT) {
-      S.hatsOff++; st.hat = 0; st.hatOff = 0;
-      ashPop(st, lc.x, ld.y - 34, 'Fwoosh! Hat off!', '#fff', 16);
-      Sfx.play('ashHatOff'); puff(lc.x, ld.y, 10, 'rgba(150,140,160,0.9)'); ashProgress(st);
-    }
-  } else st.hatOff = 0;
-  // wind streaks (cosmetic)
-  if (!reduceMotion && st.wind.length < 26 && MODES.ash.rand() < dt * 30) {
-    const a = (MODES.ash.rand() * 2 - 1) * ASH.half * 0.85;
-    st.wind.push({ x: o.x, y: o.y, vx: Math.cos(a) * o.dir * 420, vy: Math.sin(a) * 420, t: 0, life: 0.5, ph: MODES.ash.rand() * 6 });
-  }
-}
-function ashBlowDrift(st, d, dir) {
-  d.gone = true; st.stats.drifts++;
-  for (const e of d.cells) { G.level.grid[e.r][e.c] = '.'; st.kind[ashIdx(e.c, e.r)] = ''; }
-  const R = MODES.ash.rand;
-  for (let i = 0; i < 26; i++) G.particles.push({ x: d.x + (R() - 0.5) * 24, y: d.y + (R() - 0.5) * (d.r1 - d.r0 + 1) * T, vx: dir * (120 + R() * 260), vy: -60 - R() * 140,
-    life: 0.9, max: 0.9, col: i % 3 ? 'rgba(170,160,180,0.9)' : 'rgba(225,220,230,0.95)', size: 5 + R() * 6, grav: 120, kind: 'dot' });
-  ashPop(st, d.x, d.r0 * T - 12, 'Poof!', '#fff', 22);
-  Sfx.play('ashPoof'); rumble(st.fanner, 0.2, 0.4, 120);
-  ashProgress(st);
-}
-// does the fanner's wind reach this gust gap? (fan on, facing it, standing behind its near edge, close enough)
-function ashGustReach(st, gp, f) {
-  if (!st.fan.on || !f.alive) return false;
-  const o = ashFanO(f), back = o.dir > 0 ? gp.x0 - o.x : o.x - gp.x1;
-  return back > -30 && back < ASH.gustR * (st.luckyGust ? ASH.luckyReach : 1);   // a Lucky gust also reaches further
-}
-// the gust gap (bridge not down yet) the point x is over, from a little before its edge
-function ashGapAt(st, x) {
-  return st.gaps.find(gp => x >= gp.x0 - 34 && x <= gp.x1 + 16 && !st.levers.some(l => l.id === gp.lever && l.on)) || null;
-}
-// a leader in the wind in mid-air glides and is pushed along (after the players moved)
-function ashGustStep(st, dt) {
-  const ld = G.players[st.leader], f = G.players[st.fanner], gs = st.gust;
-  if (!ld.alive) { gs.air = false; gs.t = 0; return; }
-  if (!ld.grounded) {
-    if (!gs.air) { gs.air = true; gs.t = 0; gs.x0 = ld.x; }
-    if (gs.on) {
-      const mul = st.luckyGust ? ASH.luckyGust : 1;
-      moveX(ld, f.face * ASH.gustX * mul * dt, true);
-      if (ld.vy > ASH.glideV) ld.vy = ASH.glideV;
-      // the updraft: below float height with the whole body over the open gap, the wind lifts the leader (a full jump still
-      // rises higher); over the ground at either edge it only glides, so nobody hovers above a ledge without landing
-      const gp = gs.gp;
-      if (gp && ld.x >= gp.x0 - 2 && ld.x + ld.w <= gp.x1 + 2 && ld.y + ld.h > gp.r * T - ASH.liftH && ld.vy > -ASH.liftV) ld.vy = Math.max(-ASH.liftV, ld.vy - ASH.liftA * dt);
-      gs.t += dt;
-      if (Math.floor(gs.t * 8) !== Math.floor((gs.t - dt) * 8)) puff(ld.x + ld.w / 2 - f.face * 12, ld.y + ld.h / 2, 1, 'rgba(255,255,255,0.85)');
-      if (gs.t > 0 && gs.t - dt <= 0) Sfx.play('ashGust', ld.id);
-    }
-  } else if (gs.air) {
-    // landed: a real gust jump carried the leader a good way
-    if (gs.t >= ASH.gustMin && Math.abs(ld.x - gs.x0) >= ASH.gustDist) {
-      st.stats.gusts++;
-      ashPop(st, ld.x + ld.w / 2, ld.y - 30, 'Whoosh! Nice gust!', C.gold, 18);
-      Sfx.play('ashGustLand'); rumble(ld.id, 0.15, 0.3, 80); rumble(f.id, 0, 0.3, 80);
-      for (const gp of st.gaps) if (!gp.crossed && ld.x + ld.w / 2 > gp.x1 && gs.x0 < gp.x0) { gp.crossed = true; ashProgress(st); }
-    }
-    gs.air = false; gs.t = 0;
-  }
-}
-
-/* ---------- the leader: levers, calls, footprints ---------- */
-function ashLeverNear(st, p) {
-  const cx = p.x + p.w / 2, feet = p.y + p.h;
-  let best = null;
-  for (const lv of st.levers) if (!lv.on && Math.abs(cx - lv.x) <= ASH.reach && Math.abs(feet - lv.y) <= 36) if (!best || Math.abs(cx - lv.x) < Math.abs(cx - best.x)) best = lv;
-  return best;
-}
-function ashPull(st, lv) {
-  lv.on = true; lv.t = 0; st.stats.levers++;
-  const gates = st.gates.filter(g => g.lever === lv.id), bridges = st.bridges.filter(b => b.lever === lv.id);
-  for (const g of gates) { g.open = true; g.t = 0; G.level.grid[g.r][g.c] = '.'; st.kind[ashIdx(g.c, g.r)] = ''; }
-  for (const b of bridges) b.t = -b.at;
-  Sfx.play('ashLever'); rumble(st.leader, 0.25, 0.4, 120);
-  if (gates.length) { Sfx.play('ashGate'); ashNews(st, 'Gate open!'); const gx = gates[0].c * T + 15; for (const g of gates) puff(gx, g.r * T + 15, 4, '#d9c07a'); }
-  if (bridges.length) ashNews(st, (st.exitKind === 'ship' ? 'Gangplank down! ' : 'Rope bridge down! ') + NAMES[st.fanner] + ', come across!');
-  ashPop(st, lv.x, lv.y - 50, 'Clunk!', '#fff', 18);
-  // the leader's pull also fans out the ash around the lever a little (a puff of air)
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (Math.hypot(c * T + 15 - lv.x, r * T + 15 - (lv.y - 20)) < 50) { const i = ashIdx(c, r); st.dens[i] = Math.min(st.dens[i], 0.2); st.since[i] = 0; }
-  ashProgress(st);
-}
-function ashBridgeStep(st, dt) {
-  for (const b of st.bridges) {
-    if (b.on || !st.levers.some(l => l.id === b.lever && l.on)) continue;
-    b.t += dt;
-    if (b.t < 0) continue;
-    b.on = true; b.t = 0;
-    G.level.grid[b.r][b.c] = '#';
-    for (const p of G.players) if (p.alive && rectHit(p, b.c * T, b.r * T, T, T)) { p.y = b.r * T - p.h; p.vy = Math.min(p.vy, 0); }
-    Sfx.play('ashPlank');
-    puff(b.c * T + 15, b.r * T + 6, 3, '#e0b070');
-    const i = ashIdx(b.c, b.r); st.dens[i] = Math.min(st.dens[i], 0.3); st.since[i] = 0;
-  }
-}
-function ashLeaderStep(st, dt) {
-  const p = G.players[st.leader], P = st.pl[p.id];
-  const lv = p.alive ? ashLeverNear(st, p) : null;
-  if (p.pendingAct) {
-    p.pendingAct = false;
-    if (G.introT <= ASH.introHold && p.alive && !st.done) {
-      if (lv) ashPull(st, lv);
-      else if (!st.calls.some(c => c.t < ASH.callCD)) ashCall(st, p);
-    }
-  }
-  // the fanner by a lever for a moment: say whose job it is
-  const f = G.players[st.fanner], fl = f.alive ? ashLeverNear(st, f) : null;
-  st.pl[f.id].nearLever = fl ? st.pl[f.id].nearLever + dt : 0;
-  if (st.pl[f.id].nearLever > 1.2 && (f.input.act || st.pl[f.id].nearLever > 3)) { st.pl[f.id].nearLever = -20; ashSay(st, f.id, 'Only ' + NAMES[st.leader] + ' can pull levers!'); }
-  // footprints: the leader finds them by walking past
-  const cx = p.x + p.w / 2, feet = p.y + p.h, see = ashSeeR(st);
-  // standing past a gust gap (however they got there): the job there now is its lever
-  if (p.alive && p.grounded) for (const gp of st.gaps) if (!gp.crossed && cx > gp.x1 && Math.abs(feet - gp.r * T) < 70) { gp.crossed = true; ashProgress(st); }
-  for (const m of st.marks) {
-    const d = Math.hypot(m.x - cx, m.y - feet);
-    m.seen = p.alive && d < see ? Math.min(1, m.seen + dt * 4) : Math.max(0, m.seen - dt * 2);
-    if (!m.found && p.alive && Math.abs(m.x - cx) < 26 && Math.abs(m.y - feet) < 40) {
-      m.found = true; m.t = 0; st.stats.marks++;
-      Sfx.play('ashMark', p.id); ashProgress(st);
-    }
-    if (m.found) m.t += dt;
-  }
-  for (const l of st.levers) { const d = Math.hypot(l.x - cx, l.y - feet); l.seen = p.alive && d < see + 20 ? Math.min(1, l.seen + dt * 4) : Math.max(0, l.seen - dt * 2); l.t += dt; }
-  P.lever = lv;
-}
-function ashSeeR(st) { return ASH.seeR - st.hat * ASH.hatSee; }
-// "This way!": an arrow toward the next footprint (or job) for the fanner, and the parrot squawks
-function ashCall(st, p) {
-  const nx = ashNextTarget(st);
-  st.calls.push({ t: 0, dir: nx && nx.x < p.x + p.w / 2 ? -1 : 1, id: p.id });
-  st.stats.calls++;
-  Sfx.play('ashCall', p.id); rumble(st.fanner, 0, 0.3, 70);
-  st.parrot.squawk = 0.6;
-}
-// how far along the trail a spot is (y = the floor under it): left to right, and in a room that climbs to a
-// higher path (ash.turn), the higher path comes after, walked right to left
-function ashRK(st, x, y) { return st.turnY != null && y < st.turnY ? 2 * W - x : x; }
-// the next thing on the trail: the nearest unfound footprint ahead of the leader, else the next job
-function ashNextTarget(st) {
-  const p = G.players[st.leader], here = ashRK(st, p.x + p.w / 2, p.y + p.h);
-  const m = st.marks.find(q => !q.found && ashRK(st, q.x, q.y) > here - 10);
-  const j = ashNextJob(st);
-  if (m && (!j || ashRK(st, m.x, m.y) < j.k)) return { x: m.x, y: m.y - 10, kind: 'mark' };
-  return j;
-}
-// the next job, in trail order: drifts, gust gaps, levers, then the exit (k = how far along the trail)
-function ashNextJob(st) {
-  const jobs = [];
-  for (const d of st.drifts) if (!d.gone) jobs.push({ x: d.x, y: d.r0 * T, k: ashRK(st, d.x, (d.r1 + 1) * T), kind: 'drift', ref: d });
-  for (const gp of st.gaps) {
-    const lv = st.levers.find(l => l.id === gp.lever);
-    if (lv && lv.on) continue;
-    if (!gp.crossed) jobs.push({ x: (gp.x0 + gp.x1) / 2, y: gp.r * T - 60, k: ashRK(st, (gp.x0 + gp.x1) / 2, gp.r * T), kind: 'gap', ref: gp });
-    else if (lv) jobs.push({ x: lv.x, y: lv.y - 40, k: ashRK(st, lv.x, lv.y), kind: 'lever', ref: lv });
-  }
-  for (const lv of st.levers) if (!lv.on && !st.gaps.some(gp => gp.lever === lv.id)) jobs.push({ x: lv.x, y: lv.y - 40, k: ashRK(st, lv.x, lv.y), kind: 'lever', ref: lv });
-  jobs.sort((a, b) => a.k - b.k);
-  const e = st.exit;
-  let j = jobs.length ? jobs[0] : e ? { x: e.x + e.w / 2, y: e.y - 20, k: ashRK(st, e.x + e.w / 2, e.y + e.h), kind: 'exit' } : null;
-  // the next job is up on the higher path and the leader is still down below: first, the climb
-  // (where the leader last stood decides, so a jump up the steps doesn't flip it back and forth)
-  const ld = G.players[st.leader];
-  if (ld.alive && ld.grounded) st.ldUp = st.turnY != null && ld.y + ld.h < st.turnY;
-  if (j && st.climb && j.k > W && !st.ldUp) j = { x: st.climb.x, y: st.climb.y, k: W, kind: 'climb' };
-  return j;
-}
-
-/* ---------- camps, hazards, hop back, the exit ---------- */
-function ashCampStep(st) {
-  for (const p of G.players) {
-    if (!p.alive || !p.grounded) continue;
-    const cx = p.x + p.w / 2, feet = p.y + p.h;
-    st.camps.forEach((cp, k) => {
-      if (k <= st.camp[p.id] || Math.abs(cx - cp.x) > 40 || Math.abs(feet - cp.y) > 4) return;
-      st.camp[p.id] = k;
-      G.spawnPts[p.id] = { x: cp.x - PW / 2 + (p.id === st.leader ? 14 : -14), y: cp.y - PH };
-      if (!cp.lit) {
-        cp.lit = true; cp.t = 0; st.stats.camps++;
-        // a lit torch keeps a little pocket of the cloud clear around it
-        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (Math.hypot(c * T + 15 - cp.x, r * T + 15 - (cp.y - 30)) < 62) { st.base[ashIdx(c, r)] = 0; }
-        Sfx.play('ashCamp'); ashPop(st, cp.x, cp.y - 70, 'Camp!', C.gold, 18); ashProgress(st);
-      }
-      puff(cp.x, cp.y - 40, 5, C.gold);
-    });
-  }
-}
-function ashHazardStep(st) {
-  for (const p of G.players) {
-    if (!p.alive) continue;
-    const c1 = Math.floor((p.x + 3) / T), c2 = Math.floor((p.x + p.w - 3) / T), r = Math.floor((p.y + p.h - 4) / T);
-    for (let c = c1; c <= c2; c++) {
-      const hz = r >= 0 && r < ROWS && c >= 0 && c < COLS ? st.hazard[ashIdx(c, r)] : '';
-      if (!hz) continue;
-      st.pl[p.id].why = hz === 'v' ? 'hot' : 'splash';
-      kill(p);
-      return;
-    }
-  }
-}
-function ashHopStep(st, dt) {
-  for (const p of G.players) {
-    const P = st.pl[p.id], i = p.input;
-    const canHold = p.alive && p.grounded && !i.left && !i.right;
-    if (i.down && !P.prevDown) P.downOk = canHold;
-    if (!i.down || !canHold) P.downOk = false;
-    P.prevDown = i.down;
-    if (P.downOk) {
-      P.downT += dt;
-      if (P.downT >= ASH.hopHold) {
-        P.downOk = false; P.downT = 0; st.stats.hops++;
-        respawn(p); p.downLatch = true;
-        Sfx.play('ashHop', p.id); rumble(p.id, 0, 0.3, 80);
-        ashPop(st, p.x + p.w / 2, p.y - 24, 'Back to camp!', '#fff', 14);
-      }
-    } else P.downT = 0;
-  }
-}
-function ashExitStep(st, dt) {
-  const e = st.exit;
-  if (!e || st.done) return;
-  const inside = p => { if (!p.alive) return false; const cx = p.x + p.w / 2, cy = p.y + p.h / 2; return cx > e.x + 2 && cx < e.x + e.w - 2 && cy > e.y && cy < e.y + e.h; };
-  st.exitIn = G.players.map(inside);
-  if (st.exitIn[0] && st.exitIn[1]) {
-    st.exitT += dt;
-    if (st.exitT >= ASH.exitHold) {
-      st.done = true;
-      const def = G.level.def;
-      st.stats.roomT.push({ title: def.title, t: st.roomT });
-      if (def.roomIndex < def.roomCount - 1) { nextRoom(); return; }
-      G.level.door = e;   // (the confetti comes out of the exit)
-      Sfx.play('ashHorn');
-      levelClear();
-    }
-  } else st.exitT = 0;
-}
-
-/* ---------- the volcano: puffs drop ash clumps on the leader's head ---------- */
-function ashHatStep(st, dt) {
-  if (!st.hats || st.done || G.introT > 0) return;
-  const ld = G.players[st.leader];
-  st.hatT -= dt;
-  if (st.hatT <= 0) {
-    st.hatT = ASH.hatEvery + MODES.ash.rand() * ASH.hatJitter;
-    st.puffT = 1.2;
-    Sfx.play('ashRumble'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08);
-    rumble(0, 0.15, 0.25, 200); rumble(1, 0.15, 0.25, 200);
-    if (ld.alive && st.hat < ASH.hatMax) st.clumps.push({ x: clamp(ld.x + ld.w / 2 + ld.vx * 0.9, 20, W - 20), y: -30, vy: ASH.clumpV, t: 0, ph: MODES.ash.rand() * 6 });
-  }
-  if (st.puffT > 0) st.puffT -= dt;
-  for (const cl of st.clumps) {
-    cl.t += dt; cl.y += cl.vy * dt;
-    // it drifts a little toward the leader (the leader can dodge it by running)
-    if (ld.alive) cl.x += clamp(ld.x + ld.w / 2 - cl.x, -40, 40) * dt * 0.8;
-    if (ld.alive && Math.abs(cl.x - (ld.x + ld.w / 2)) < 18 && cl.y > ld.y - 14 && cl.y < ld.y + 10) {
-      cl.done = true; st.hat = Math.min(ASH.hatMax, st.hat + 1); st.stats.hats++;
-      Sfx.play('ashPlop'); puff(cl.x, ld.y, 6, 'rgba(150,140,160,0.9)');
-      ashPop(st, ld.x + ld.w / 2, ld.y - 36, st.hat >= 2 ? 'Can’t see much!' : 'Ash hat!', '#fff', 15);
-      if (!st.saidHat) { st.saidHat = true; ashSay(st, st.fanner, 'Fan ' + NAMES[st.leader] + '’s ash hat off!'); }
-    } else if (cl.y > H + 20) cl.done = true;
-    else if (cl.y > 0 && ashSolidAt(Math.floor(cl.x / T), Math.floor(cl.y / T))) { cl.done = true; puff(cl.x, cl.y - 6, 4, 'rgba(150,140,160,0.9)'); }   // a rock above keeps your head clean
-  }
-  st.clumps = st.clumps.filter(c => !c.done);
-}
-
-/* ---------- the parrot guide, stuck hints, gold help ---------- */
-function ashHelpStep(st, dt) {
-  const pr = st.parrot, job = ashNextJob(st), ld = G.players[st.leader], f = G.players[st.fanner];
-  if (G.introT <= 0 && !st.done) st.progT += dt;
-  // the parrot perches over the next job (or flies along with the leader when it is far away)
-  let tx = job ? job.x : ld.x, ty = job ? job.y - 34 : ld.y - 60;
-  if (job && job.kind === 'drift') {
-    // beside the drift, on the side the leader comes from (a drift often reaches up to the rock above it)
-    const d = job.ref, side = ld.x + ld.w / 2 < d.x ? -1 : 1;
-    tx = d.x + side * ((d.c1 - d.c0 + 1) * T / 2 + 22); ty = d.y - 10;
-  } else if (job) ty = Math.max(ty, ashRoof(job.x, job.kind === 'gap' ? job.y + 50 : job.y + 30) + 18);   // under any rock above
-  if (job && Math.abs(job.x - (ld.x + ld.w / 2)) > 420) { tx = ld.x + ld.w / 2 + Math.sign(job.x - ld.x) * 120; ty = ld.y - 70; }
-  ty = Math.max(90, ty);
-  const dx = tx - pr.x, dy = ty - pr.y, d = Math.hypot(dx, dy), sp = 260 * dt;
-  if (d > sp) { pr.x += dx / d * sp; pr.y += dy / d * sp; pr.perch = false; if (Math.abs(dx) > 4) pr.face = Math.sign(dx); }
-  else { pr.x = tx; pr.y = ty; pr.perch = true; }
-  pr.flap += dt * (pr.perch ? 3 : 14); if (pr.squawk > 0) pr.squawk -= dt;
-  // stuck: a squawk and a hint for each of you
-  if (st.progT > ASH.stuckHint * (st.hintN + 1) && job) {
-    st.hintN++; pr.squawk = 1.0; Sfx.play('ashCall', 0);
-    ashHint(st, job);
-    if (st.hintN === 3) for (const id of [0, 1]) ashSay(st, id, 'Stuck? Hold ' + ashKey(id, 'down') + ' to go back to camp', 4);
-  }
-  // gold help: Lucky breeze (stuck a long time, or 3 Oops in this room)
-  if (!st.luckyUsed && (st.progT > ASH.stuckLucky || st.roomFalls >= ASH.luckyFalls)) {
-    st.luckyUsed = true; st.luckyT = ASH.luckyT; pr.gold = true;
-    ashNews(st, 'Sea breeze! The ash thins for a bit', true, 4);
-    Sfx.play('ashLucky'); rumble(0, 0, 0.3, 120); rumble(1, 0, 0.3, 120);
-  }
-  if (st.luckyT > 0) {
-    st.luckyT -= dt;
-    const cx = (ld.x + f.x) / 2 + 11;
-    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      if (Math.abs(c * T + 15 - cx) > 330) continue;
-      const i = ashIdx(c, r); st.dens[i] = Math.max(0, st.dens[i] - 1.2 * dt); st.since[i] = 0;
-    }
-    if (!reduceMotion && MODES.ash.rand() < dt * 12) G.particles.push({ x: MODES.ash.rand() * W, y: 120 + MODES.ash.rand() * 380, vx: 160, vy: -10, life: 0.8, max: 0.8, col: C.gold, size: 3, grav: 0, kind: 'dot' });
-  }
-}
-function ashHint(st, job) {
-  const L = st.leader, F = st.fanner, fk = ashKey(F, 'act'), lk = ashKey(L, 'act');
-  if (job.kind === 'drift') { ashSay(st, F, 'Hold ' + fk + ': blow the drift away!'); ashSay(st, L, 'A drift! ' + NAMES[F] + ' can blow it away'); }
-  else if (job.kind === 'gap') { ashSay(st, F, 'Hold ' + fk + ' by the windsock to blow ' + NAMES[L] + ' over!'); ashSay(st, L, 'Jump when the windsock blows!'); }
-  else if (job.kind === 'lever') { ashSay(st, L, 'Find the lever, press ' + lk + '!'); ashSay(st, F, 'Clear the ash so ' + NAMES[L] + ' can see!'); }
-  else if (job.kind === 'climb') { ashSay(st, L, 'Climb the rocks up to the high path!'); ashSay(st, F, 'Follow ' + NAMES[L] + ' up the rocks!'); }
-  else { ashSay(st, L, 'The way out is over there!'); ashSay(st, F, 'Stay close and keep fanning!'); }
-}
-// quick nudges (sooner than the stuck hints) when the leader waits at a gust gap's edge or pushes on a drift
-function ashNudgeStep(st, dt) {
-  const ld = G.players[st.leader], f = G.players[st.fanner], N = st.nudge;
-  N.cd = Math.max(0, N.cd - dt);
-  let want = '';
-  if (ld.alive && ld.grounded && !st.done && G.introT <= 0) {
-    const cx = ld.x + ld.w / 2, feet = ld.y + ld.h;
-    const gp = st.gaps.find(g => !g.crossed && !st.levers.some(l => l.id === g.lever && l.on) && cx > g.x0 - 70 && cx < g.x0 + 4 && Math.abs(feet - g.r * T) < 4);
-    if (gp) want = ashGustReach(st, gp, f) ? 'jump' : 'fan';
-    else if (st.drifts.some(d => !d.gone && d.wob <= 0 && feet > d.r0 * T && feet <= (d.r1 + 1) * T + 1
-      && (Math.abs(ld.x + ld.w - d.c0 * T) < 4 || Math.abs(ld.x - (d.c1 + 1) * T) < 4))) want = 'drift';
-  }
-  if (want !== N.kind) { N.kind = want; N.t = 0; }
-  if (!want) return;
-  N.t += dt;
-  if (N.t < 1.8 || N.cd > 0) return;
-  N.cd = 9; N.t = 0;
-  const fk = ashKey(st.fanner, 'act');
-  if (want === 'fan') ashSay(st, st.fanner, 'Hold ' + fk + ' by the windsock to blow ' + NAMES[st.leader] + ' over!');
-  else if (want === 'jump') ashSay(st, st.leader, 'Jump! The wind will carry you over');
-  else ashSay(st, st.fanner, 'Hold ' + fk + ': blow the drift away!');
-}
-// the cloud drifts back where the wind left it (not while a Lucky breeze blows)
-function ashRegrow(st, dt) {
-  const delay = st.windy ? ASH.windyDelay : ASH.regrowDelay, rate = st.windy ? ASH.windyRate : ASH.regrowRate, calm = st.luckyT > 0;
-  for (let i = 0; i < st.dens.length; i++) {
-    st.since[i] += dt;
-    const b = st.base[i], d = st.dens[i];
-    if (d > b) st.dens[i] = Math.max(b, d - 2 * dt);
-    else if (d < b && !calm && st.since[i] > delay) st.dens[i] = Math.min(b, d + rate * dt);
-  }
-}
-function ashFx(st, dt) {
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.1);
-  for (const b of st.bubbles) b.t += dt;
-  st.bubbles = st.bubbles.filter(b => b.t < b.life);
-  if (st.news && (st.news.t += dt) > st.news.life) st.news = null;
-  for (const c of st.calls) c.t += dt;
-  st.calls = st.calls.filter(c => c.t < ASH.callLife);
-  for (const w of st.wind) { w.t += dt; w.x += w.vx * dt; w.y += w.vy * dt; }
-  st.wind = st.wind.filter(w => w.t < w.life);
-  for (const d of st.drifts) { if (d.wob > 0) d.wob -= dt; else d.hitT = 0; }
-  for (const g of st.gates) if (g.open) g.t += dt;
-  for (const b of st.bridges) if (b.on) b.t += dt;
-  for (const cp of st.camps) cp.t += dt;
-}
-
+ASH.end = ASH.pier.x0 + ASH.pier.n * ASH.pier.w;
+ASH.y = x => { for (const [a, b, p, q, k] of ASH.land) if (x >= a && x <= b) { const u = (x - a) / (b - a); return p + (q - p) * u * u * (3 - 2 * u) - Math.sin(u * 9.42) * k; } return null; };
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Krakatoa Ash Run'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches', 'noFalls', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
+  Object.assign(LV, {
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Krakatoa Ash Run 2', act: { labels: ['hold up a leaf', 'hold to fan'] },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump, boat up <kbd>S</kbd> boat down', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump, fan upwards' }, theme: { look: { day: 0.86, dayCol: '#e4dcf4', rays: 0, bloom: 0.36, vignette: 0.34, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
+    tip: 'The volcano is awake and ash hides the way. Pip has the light, Bo has the wind. Get out together!',
+    howTo: ['Bo’s fan clears the ash, cools lava to stone and carries Pip’s leaf. Up and fan blows upwards.', 'Pip’s lantern opens the night flowers and collects the glow bugs that Bo wakes. The leaf keeps cinders off.'],
+  });
+})();
+Object.assign(Sfx.extra, {
+  ashWind() { this.noise(0.26, { f: 700, to: 1700, vol: 0.05 }); }, ashPoof() { this.noise(0.5, { f: 1600, to: 200, vol: 0.2 }); this.tone(180, 0.2, 'sine', 0.1, 70); }, ashBug(n) { const k = Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(9, n || 0)] / 12); this.tone(990 * k, 0.12, 'sine', 0.05, 1010 * k); }, ashWake() { for (let i = 0; i < 4; i++) this.tone(1300 + i * 260, 0.1, 'sine', 0.04, 1500 + i * 260, i * 0.05); },
+  ashOpen() { this.tone(300, 0.35, 'triangle', 0.07, 660); this.tone(600, 0.4, 'sine', 0.05, 990, 0.06); }, ashCool() { this.noise(0.4, { f: 5200, to: 1400, vol: 0.07 }); }, ashHot() { this.noise(0.4, { f: 3000, to: 700, vol: 0.14 }); this.tone(520, 0.22, 'triangle', 0.1, 1100); }, ashBoom() { this.noise(3.2, { f: 900, to: 30, vol: 0.5 }); this.tone(56, 2.6, 'sawtooth', 0.2, 20); this.tone(90, 1.2, 'square', 0.07, 30); },
+  ashThunder() { this.noise(1.3, { f: 500, to: 60, vol: 0.13 }); }, ashRumble() { this.noise(1.6, { f: 220, to: 60, vol: 0.12 }); this.tone(44, 1.4, 'sawtooth', 0.06, 34); }, ashLeaf() { this.noise(0.18, { f: 1200, to: 2600, vol: 0.07 }); this.tone(330, 0.12, 'triangle', 0.05, 440); }, ashTick() { this.tone(760, 0.05, 'square', 0.03, 500); }, ashWave() { this.noise(2.6, { f: 300, to: 1500, vol: 0.2 }); },
+});
 MODES.ash = {
-  // medal goals (js/medals.js): time and falls (both built in)
-  medals: { bronze: 'Escape the ash cloud', goals: [
-    { key: 'time', gold: 200, silver: 320 },
-    { key: 'falls', gold: 2, silver: 7, word: 'fall' },
-  ] },
-  rand: Math.random,   // cosmetic randomness and the volcano's puff timing; tests may swap in a seeded one
-  setup(st, L) {
-    st.stats = { ash: [0, 0], gusts: 0, drifts: 0, marks: 0, markTotal: 0, levers: 0, hatsOff: 0, hats: 0, calls: 0, camps: 0, hops: 0, oops: [0, 0], hot: 0, splash: 0, roomT: [] };
-    ashRoom(st, L);
-    st.stats.markTotal += st.marks.length;
+  medals: { bronze: 'Both safe on the ship', goals: [{ key: 'bugs', gold: 150, silver: 95, more: true, word: 'glow bug' }, { key: 'falls', gold: 5, silver: 12, word: 'fall' }] },
+  medalValues() { return { bugs: G.mst.got }; }, stats() { return [['Glow bugs', G.mst.got + ' of ' + G.mst.total]]; },
+  setup(st) {
+    GAMES.hide(); Object.assign(st, { T: 0, part: 0, ch: -1, got: 0, row: 0, rowT: -9, fog: 0, ashT: 0, holes: [], swarm: [], blast: 0, end: 0, surf: null, quake: 6, bolt: 0, boltX: 0 });
+    st.pads = ASH.pads.map(([x, y], i) => ({ x, y, i, open: 0, on: 0, dip: 0 })); st.mounds = ASH.mounds.map((x, i) => ({ x, i, hp: 1, hit: 0 })); st.lamps = ASH.lamps.map(x => ({ x, lit: 0 })); st.bridges = ASH.bridges.map(b => Object.assign({ k: 0 }, b)); st.lift = { y: ASH.lift.y0, k: 0 };
+    st.bugs = ASH.bugs.map(([x, h], i) => { const y = ASH.y(x); return { x, y: (y === null ? this.nearY(x) : y) - h, i, n: 5, awake: 0 }; }); st.lava = ASH.lava.map(([a, b]) => ({ x0: a, x1: b, c: new Array(Math.ceil((b - a) / ASH.cell)).fill(0) })); st.planks = Array.from({ length: ASH.pier.n }, (_, i) => ({ i, x0: ASH.pier.x0 + i * ASH.pier.w, y: ASH.pier.y, vy: 0, fall: 0, gone: ASH.pier.gone.includes(i) })); st.wave = { x: -9e9, v: 0 };
+    st.h = [0, 1].map(i => ({ id: i, x: 160 - i * 90, y: 600, vx: 0, vy: 0, g: 'land', face: 1, co: 0, buf: 0, up: false, hot: 0, stun: 0, out: 0, tool: 0, aim: 0, soak: 0, safe: 160 - i * 90, sy: 600, ph: 0, fly: null }));
+    st.items = this.course(); st.total = st.bugs.length * 5 + st.items.filter(q => q.k === 'bug').length; this.cam(st, Infinity);
   },
-  room(k, L) { const st = G.mst; ashRoom(st, L); st.stats.markTotal += st.marks.length; },
+  nearY(x) { let b = null, d = 1e9; for (const L of ASH.land) for (const [X, Y] of [[L[0], L[2]], [L[1], L[3]]]) if (Math.abs(X - x) < d) { d = Math.abs(X - x); b = Y; } return b; },
+  // what comes towards the boat on the great wave: s = how far along, y = 0 (the foot of the wave) to 1 (its top)
+  course() {
+    const L = [], line = (s, n, f, st = 46) => { for (let i = 0; i < n; i++) L.push({ k: 'bug', s: s + i * st, y: f(i / (n - 1)) }); }, ob = (s, y, k) => L.push({ k, s, y });
+    line(900, 8, u => 0.5); ob(1500, 0.1, 'palm'); line(1700, 9, u => 0.5 + Math.sin(u * 3.14) * 0.34); ob(2250, 0.16, 'palm'); ob(2560, 0.86, 'rock'); line(2700, 9, u => 0.62 - u * 0.44); ob(3350, 0.62, 'roof'); line(3500, 9, u => 0.2 + Math.sin(u * 6.28) * 0.12); ob(4100, 0.08, 'palm'); ob(4160, 0.94, 'rock'); line(4300, 9, u => 0.3 + u * 0.5); ob(4900, 0.34, 'roof'); line(5000, 8, u => 0.82 - Math.sin(u * 3.14) * 0.2); ob(5560, 0.8, 'rock'); ob(5700, 0.12, 'palm'); line(5760, 9, u => 0.44); ob(6330, 0.5, 'log'); line(6480, 10, u => 0.5 + Math.sin(u * 6.28) * 0.36); ob(7080, 0.12, 'roof'); ob(7160, 0.9, 'rock'); line(7300, 9, u => 0.6 - Math.sin(u * 3.14) * 0.3); ob(7860, 0.66, 'temple'); line(7980, 9, u => 0.2 + u * 0.2); ob(8560, 0.2, 'palm'); ob(8800, 0.7, 'rock'); line(8900, 10, u => 0.4 + Math.sin(u * 9.4) * 0.2); ob(9500, 0.14, 'roof'); line(9640, 10, u => 0.5 + u * 0.3); ob(10260, 0.4, 'log'); line(10400, 12, u => 0.5 + Math.sin(u * 6.28) * 0.3); return L;
+  },
+
+  // ----- what holds them up at x: the highest top that isn't above y0
+  top(st, x, y0) {
+    let best = [1e9, null, null]; const add = (y, k, m) => { if (y !== null && y >= y0 - 14 && y < best[0]) best = [y, k, m]; }; add(ASH.y(x), 'land'); for (const q of st.pads) if (q.open > 0.5 && Math.abs(x - q.x) < 62) add(q.y + q.dip * 9, 'pad', q); for (const b of st.bridges) if (b.k >= 1 && x > b.x0 - 4 && x < b.x1 + 4) add(this.bridgeY(b, x), 'bridge', b);
+    if (Math.abs(x - ASH.lift.x) < ASH.lift.w / 2) add(st.lift.y, 'lift'); for (const L of st.lava) if (x > L.x0 && x < L.x1) { const i = Math.floor((x - L.x0) / ASH.cell); if (L.c[i] > 0.34) add(ASH.hot - 5, 'crust', L); } for (const q of st.planks) if (!q.gone && !q.fall && x >= q.x0 - 2 && x <= q.x0 + ASH.pier.w + 2) add(q.y, 'plank', q); if (st.part >= 3 && Math.abs(x - ASH.boat) < 100) add(ASH.pier.y + 6, 'boat'); return best;
+  },
+  bridgeY(b, x) { const u = clamp((x - b.x0) / (b.x1 - b.x0), 0, 1); return b.y0 + (b.y1 - b.y0) * u + Math.sin(u * 3.1416) * 26; },
+  // walls: a step up, a mound of ash, the needle in the gorge
+  wall(st, h, x) { const d = Math.sign(x - h.x), X = x + d * 13, y = ASH.y(X); if (y !== null && y < h.y - 28 && (ASH.y(h.x) === null || ASH.y(h.x) > y + 28)) return true; for (const m of st.mounds) if (m.hp > 0 && Math.abs(x - m.x) < 46 && Math.abs(x - m.x) < Math.abs(h.x - m.x) && h.y > this.moundY(m) - 150 + (1 - m.hp) * 60) return true; const N = ASH.needle; return Math.abs(x - N[0]) < N[2] + 12 && Math.abs(h.x - N[0]) > Math.abs(x - N[0]) && h.y > N[1] + 6 && h.y < 216 + 0 && !h.g; },
+  moundY: m => ASH.y(m.x),
+
+  // ----- wind: from the fan at (x, y) along ang. How much of it reaches a point (0 to 1)
+  gust(b, x, y, reach = ASH.reach, half = 0.5) { if (b.tool < 0.5 || b.out) return 0; const ox = b.x + b.face * 14, oy = b.y - 26, dx = x - ox, dy = y - oy, d = Math.hypot(dx, dy); if (d > reach) return 0; const a = this.ang(b); let q = Math.atan2(dy, dx) - a; q = Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); return d < 46 ? 1 : q < half ? 1 - 0.4 * d / reach : 0; },
+  ang: b => (b.aim > 0.5 ? -1.5708 + b.face * 0.42 : b.face > 0 ? 0 : 3.1416),
+  fall(st, h, word, col) { if (h.out) return; h.out = 0.001; h.fx = h.x; st.row = 0; G.falls++; st.falls = (st.falls || 0) + 1; h.g = null; h.tool = 0; Sfx.play('die'); FX.word(word, h.x, h.y - 60, col || '#ffffff', 26); rumble(h.id, 0.7, 0.4, 200); },
+  again(st, h) { const o = st.h[1 - h.id]; let x = h.safe; if (!o.out && o.g && o.g !== 'crust' && o.g !== 'pad' && Math.abs(o.x - (h.fx || h.safe)) < 480 && Math.abs(o.y - h.sy) < 200) x = o.x; if (st.part === 3 && st.blast) x = Math.max(x, st.wave.x + 330); const L = ASH.land.find(l => x >= l[0] && x <= l[1]); if (L) x = clamp(x, L[0] + 60, L[1] - 60); let y = ASH.y(x); if (y === null) { const p = st.planks.find(q => !q.gone && !q.fall && q.x0 > x); if (st.part >= 3 && p) { x = p.x0 + 50; y = p.y; } else if (st.part >= 3 && x > ASH.pier.x0 - 200) { x = ASH.boat - 40; y = ASH.pier.y; } else { x = h.safe; y = h.sy; } } Object.assign(h, { out: 0, x, y: y - 46, vx: 0, vy: 0, g: null, hot: 1.4, stun: 0, soak: 0, safe: x, sy: y }); FX.glint(x, y - 40); FX.smoke(x, y - 30, 8, 'rgba(255,255,255,0.8)', 12); },
+
+  hero(st, h, dt) {
+    const p = G.players[h.id], n = p.input, o = st.h[1 - h.id]; h.hot = Math.max(0, h.hot - dt); h.stun = Math.max(0, h.stun - dt); if (h.out) { h.out += dt; p.pendingJump = false; if (h.burn) { h.vy += 1100 * dt; h.x += h.vx * dt; h.y += h.vy * dt; } if (h.out > (h.burn ? 0.85 : 0.75)) { h.burn = 0; this.again(st, h); } return; }
+    const use = !!n.act && !h.stun, fan = h.id === 1, up = !!(n.jump || n.up); h.tool += ((use ? 1 : 0) - h.tool) * Math.min(1, dt * 14); if (fan) h.aim += ((use && up ? 1 : 0) - h.aim) * Math.min(1, dt * 14); if (fan && use) p.pendingJump = false; if (p.pendingJump) { h.buf = 0.14; p.pendingJump = false; } else h.buf -= dt;
+    const lean = h.stun ? 0 : (n.right ? 1 : 0) - (n.left ? 1 : 0); if (lean) h.face = lean; h.co = h.g ? 0.1 : h.co - dt; const open = !fan && h.tool > 0.5, V = ASH.v * (fan && use ? 0.8 : open && h.g ? 0.86 : 1);
+    if (h.buf > 0 && h.co > 0 && !h.stun) { h.buf = 0; h.co = 0; h.vy = -ASH.jump; h.g = null; h.up = true; Sfx.play('jump'); FX.dust(h.x, h.y, -h.face, 4, st.fog > 0.5 ? '#a49cb4' : '#cbb89a'); }
+    let ax = 1700, want = lean * V; if (!h.g) { if (h.up && !up && h.vy < -160) h.vy *= 0.9; if (h.vy >= 0) h.up = false; ax = 1500; const wind = !fan && open && o.tool > 0.5 && !o.out && h.vy > -300 && (h.x - o.x) * o.face > -50 && (h.x - o.x) * o.face < 860 && Math.abs(h.y - o.y) < 420; h.ride = wind ? 1 : 0; if (!wind) h.vy = Math.min(900, h.vy + ASH.G * dt); if (open && !wind && h.vy > 0) { h.vy += (ASH.leaf - h.vy) * Math.min(1, dt * 9); want = lean * 190; ax = 900; } }
+    // Bo's wind under Pip's leaf: level it drives, upwards it lifts
+    if (h.g) h.ride = 0; else if (h.ride) { if (o.aim > 0.5) { h.vy += (-215 - h.vy) * Math.min(1, dt * 5); want = o.face * 90 + lean * 90; } else { h.vy += (30 - h.vy) * Math.min(1, dt * 5); want = o.face * 340 + lean * 40; } ax = 1100; }
+    h.vx += clamp(want - h.vx, -ax * dt, ax * dt); let x = h.x + h.vx * dt; if (this.wall(st, h, x)) { x = h.x; h.vx = 0; } h.x = clamp(x, -260, ASH.boat + 60); h.ph += Math.abs(h.vx) * dt;
+    if (h.g) { const [y, k, m] = this.top(st, h.x, h.y - 16); if (k && y < h.y + 16) { h.y = y; h.g = k; h.m = m; } else { h.g = null; h.vy = 0; } if (k === 'pad') m.on = 1; } else { const y0 = h.y; h.y += h.vy * dt; const [y, k, m] = this.top(st, h.x, y0 + 0); if (k && h.vy >= 0 && h.y >= y && y0 <= y + 14) { if (h.vy > 260) { Sfx.play('land'); for (let i = 0; i < 3; i++) FX.dust(h.x - 8 + i * 8, y, i - 1, 4, k === 'crust' ? '#8a5a4a' : st.fog > 0.5 ? '#a49cb4' : '#cbb89a'); } h.y = y; h.vy = 0; h.g = k; h.m = m; if (k === 'pad') m.dip = 1; } }
+    if (h.g === 'land' && ASH.y(h.x - 40) !== null && ASH.y(h.x + 40) !== null || h.g === 'plank') { h.safe = h.x; h.sy = h.y; }
+    // the fan: it wakes what sleeps, clears the ash, melts the mounds and cools the lava
+    if (fan && h.tool > 0.5) this.blow(st, h, dt);
+    for (const L of st.lava) if (h.x > L.x0 - 6 && h.x < L.x1 + 6 && h.y > ASH.hot - 2 && !(h.g === 'crust')) { this.fall(st, h, 'Hot foot!', '#ffd08a'); h.burn = 1; const X = h.safe, d = X - h.x; h.vy = -470; h.vx = d / 0.85; Sfx.play('ashHot'); FX.sparks(h.x, h.y - 4, 16, '#ffb040', -1.57, 0.8, 380); FX.smoke(h.x, h.y - 6, 6, 'rgba(90,70,80,0.8)', 14); return; }
+    const deep = st.part >= 3 && h.x > ASH.pier.x0 ? 620 : 0; if (h.y > (deep || this.nearY(h.x) + 330)) { this.fall(st, h, deep ? 'Splash!' : 'Whoops!'); if (deep) { FX.splash(h.x, 600, 3); Sfx.play('iceSplash'); } }
+  },
+  blow(st, b, dt) {
+    const a = this.ang(b), ox = b.x + b.face * 16, oy = b.y - 26; b.puff = (b.puff || 0) - dt; if (b.puff <= 0) { b.puff = 0.055; const r = 40 + Math.random() * 280, w = (Math.random() - 0.5) * 0.8 * r * 0.5, x = ox + Math.cos(a) * r - Math.sin(a) * w, y = oy + Math.sin(a) * r + Math.cos(a) * w; for (const [d, s] of [[r, 1], [r * 0.45, 0.8]]) st.holes.push({ x: ox + Math.cos(a) * d - Math.sin(a) * w * s, y: oy + Math.sin(a) * d + Math.cos(a) * w * s, r: 44 + d * 0.28, t: 0 }); if (Math.random() < 0.5) FX.streak ? 0 : 0; if (st.holes.length > 90) st.holes.splice(0, st.holes.length - 90); } if (G.time % 0.24 < dt) Sfx.play('ashWind');
+    for (const m of st.mounds) if (m.hp > 0) { const g = this.gust(b, m.x - b.face * 30, this.moundY(m) - 50, 240, 0.8); if (g) { m.hp -= dt / 0.8; m.hit = 1; if (Math.random() < 0.4) FX.smoke(m.x + b.face * 20, this.moundY(m) - Math.random() * 110, 1, 'rgba(150,140,164,0.8)', 16); if (m.hp <= 0) { Sfx.play('ashPoof'); FX.smoke(m.x, this.moundY(m) - 50, 22, 'rgba(160,150,174,0.9)', 26); FX.word('Poof!', m.x, this.moundY(m) - 120, '#ffffff', 28); fxShake(0.12); st.holes.push({ x: m.x, y: this.moundY(m) - 60, r: 190, t: 0 }); } } }
+    for (const q of st.bugs) if (!q.awake && this.gust(b, q.x, q.y, 400, 0.62)) { q.awake = 1; Sfx.play('ashWake'); for (let i = 0; i < q.n; i++) st.swarm.push({ x: q.x + i * 5 - 10, y: q.y + (i % 2) * 8, vx: Math.cos(a) * 190 + (Math.random() - 0.5) * 160, vy: Math.sin(a) * 190 - 60 - Math.random() * 120, t: -i * 0.05, ph: i * 1.7 }); }
+    if (b.aim < 0.5) for (const L of st.lava) if (b.x > L.x0 - 240 && b.x < L.x1 + 60 && b.y > ASH.hot - 170) L.c.forEach((c, i) => { const x = L.x0 + (i + 0.5) * ASH.cell, d = (x - b.x) * b.face; if (d > -46 && d < 300) { const k = Math.min(1, c + dt * (3.4 - d * 0.0072)); if (c <= 0.34 && k > 0.34) { if (i % 2) FX.smoke(x, ASH.hot - 8, 1, 'rgba(230,220,230,0.7)', 14); if (i % 4 === 0) Sfx.play('ashCool'); } L.c[i] = k; } });
+  },
+
   step(dt) {
-    const st = G.mst;
-    if (!st.dens) return;
-    st.roomT += dt;
-    ashFanStep(st, dt);
-    ashGustStep(st, dt);
-    ashLeaderStep(st, dt);
-    ashBridgeStep(st, dt);
-    ashCampStep(st);
-    ashHazardStep(st);
-    ashHopStep(st, dt);
-    ashHatStep(st, dt);
-    ashHelpStep(st, dt);
-    ashNudgeStep(st, dt);
-    ashRegrow(st, dt);
-    ashFx(st, dt);
-    ashExitStep(st, dt);
+    const st = G.mst; st.T += dt; const [a, b] = st.h; if (st.part < 4) { for (const h of st.h) this.hero(st, h, dt); this.world(st, dt); } else this.ride(st, dt); this.swarmStep(st, dt); for (const q of st.holes) q.t += dt; st.holes = st.holes.filter(q => q.t < 5.5);
+    st.h.forEach((h, i) => { const p = G.players[i]; GAMES.at(i, h.x, h.y); p.vx = h.vx; p.vy = h.vy; p.grounded = !!h.g; p.alive = true; }); this.cam(st, 5); st.bolt = Math.max(0, st.bolt - dt); if (st.part < 4 && !st.end && st.T > 4) { st.quake -= dt; if (st.quake < 0) { st.quake = 5 + Math.random() * 4; st.bolt = 0.5; st.boltX = Math.random(); Sfx.play('ashThunder'); if (st.part < 3) { Sfx.play('ashRumble'); fxShake(0.14); } } } if (a && b) return;
   },
-  onKill(p) {
-    const st = G.mst, P = st.pl[p.id], R = MODES.ash.rand;
-    st.roomFalls++; st.stats.oops[p.id]++;
-    const x = p.x + p.w / 2, y = Math.min(p.y + p.h / 2, H - 20);
-    if (P.why === 'hot') {
-      st.stats.hot++; ashPop(st, x, y - 30, 'Toasty toes!', '#ffb347', 22); Sfx.play('ashSizzle');
-      for (let i = 0; i < 8; i++) G.particles.push({ x: x + (R() - 0.5) * 16, y, vx: (R() * 2 - 1) * 30, vy: -60 - R() * 50, life: 0.9, max: 0.9, col: 'rgba(120,110,120,0.6)', size: 5 + R() * 3, grav: -40, kind: 'dot' });
-    } else if (P.why === 'splash') {
-      st.stats.splash++; ashPop(st, x, y - 30, 'Splash!', '#bfe9ff', 22); Sfx.play('splash');
-      for (let i = 0; i < 14; i++) G.particles.push({ x, y, vx: (R() * 2 - 1) * 140, vy: -150 - R() * 200, life: 0.7, max: 0.7, col: i % 2 ? '#bfe9ff' : '#ffffff', size: 3 + R() * 3, grav: 700, kind: 'dot' });
-    } else { ashPop(st, x, Math.min(y, H - 60) - 20, 'Oops!', '#fff', 22); Sfx.play('ashOops', p.id); }
-    P.why = '';
-    // a leader who keeps missing the same gust gap gets a gold Lucky gust
-    if (p.id === st.leader) for (const gp of st.gaps) {
-      if (x < gp.x0 - 10 || x > gp.x1 + 10 || st.levers.some(l => l.id === gp.lever && l.on)) continue;
-      gp.falls++;
-      if (gp.falls >= ASH.gapFalls && !st.luckyGust) {
-        st.luckyGust = true; st.parrot.gold = true;
-        ashNews(st, 'Super gust! ' + NAMES[st.fanner] + '’s fan blows extra strong', true, 4);
-        Sfx.play('ashLucky');
-      }
+  chap(st, i) { if (st.ch >= i) return; st.ch = i; HUD.chapter(...ASH.parts[i]); },
+  lantern: h => [h.x + h.face * 34, h.y - 30],
+  swarmStep(st, dt) { const h = st.h[0], [lx, ly] = st.surf ? [h.x + 10, h.y - 40] : this.lantern(h); for (const q of st.swarm) { q.t += dt; if (q.t < 0) continue; const dx = lx - q.x, dy = ly - q.y, d = Math.hypot(dx, dy) || 1, f = q.t < 0.45 ? 0 : Math.min(2600, 700 + q.t * 900); q.vx += dx / d * f * dt; q.vy += dy / d * f * dt; const dr = Math.exp(-dt * (q.t < 0.45 ? 2.4 : 2.9)); q.vx = q.vx * dr + Math.sin(q.t * 11 + q.ph) * 30 * dt * 10; q.vy *= dr; q.x += q.vx * dt; q.y += q.vy * dt; if (q.t > 0.45 && (d < 24 || q.t > 3.4)) { q.done = 1; st.got++; st.glow = 1; st.row = st.T - st.rowT < 0.4 ? st.row + 1 : 0; st.rowT = st.T; Sfx.play('ashBug', st.row); FX.glint(lx, ly, '#e8ff9a', 7); } } if (st.swarm.some(q => q.done)) st.swarm = st.swarm.filter(q => !q.done); st.glow = Math.max(0, (st.glow || 0) - dt * 3); },
+
+  world(st, dt) {
+    const [a, b] = st.h, lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x); // the ash comes down 2.4 s after the start
+    if (st.T > 2.2 && !st.ashT) { st.ashT = 0.001; Sfx.play('ashBoom'); Sfx.play('ashRumble'); fxShake(0.7); Lumen.flash('#ff9a6a', 0.3); this.chap(st, 0); } if (st.ashT) st.ashT += dt; const thick = !st.ashT ? 0 : st.part === 0 ? 1 : st.part === 1 ? 0.5 : st.part === 2 ? 0.2 : 0; st.fog += clamp(thick * Math.min(1, st.ashT / 1.6) - st.fog, -dt * 0.5, dt * 0.9);
+    if (st.part === 0 && lo > 4140) { st.part = 1; this.chap(st, 1); Sfx.play('ashLeaf'); } if (st.part === 1 && lo > 6800) { st.part = 2; this.chap(st, 2); } if (st.part === 2 && lo > ASH.blast - 700) st.part = 3;
+    for (const q of st.pads) { const near = !a.out && Math.hypot(q.x - a.x, q.y - a.y) < 240 || q.open > 0.3 && st.h.some(h => h.g === 'pad' && h.m === q), old = q.open; q.open = clamp(q.open + (near ? dt * 4 : -dt * 0.6), 0, 1); if (near && old < 0.05 && q.open >= 0.05) Sfx.play('ashOpen'); q.dip += (((st.h.some(h => h.g === 'pad' && h.m === q)) ? 0.7 : 0) - q.dip) * Math.min(1, dt * 9); }
+    for (const l of st.lamps) if (!l.lit && !a.out && Math.abs(a.x - l.x) < 70 && Math.abs(a.y - ASH.y(l.x)) < 90) { l.lit = 0.001; Sfx.play('ashOpen'); FX.glint(l.x, ASH.y(l.x) - 60, '#ffd98a', 14); } else if (l.lit) l.lit = Math.min(1, l.lit + dt * 2); for (const m of st.mounds) m.hit = Math.max(0, m.hit - dt * 5);
+    st.bridges.forEach((B, i) => { if (!B.k && a.g === 'land' && a.x > B.x1 && a.x < B.x1 + 260) { B.k = 0.001; Sfx.play('ashLeaf'); FX.word('Come over!', a.x, a.y - 70, PCOL[0], 24); } else if (B.k && B.k < 1) { const k0 = B.k; B.k = Math.min(1, B.k + dt / 0.9); if (Math.floor(k0 * 9) !== Math.floor(B.k * 9)) Sfx.play('ashTick'); } });
+    const L = ASH.lift, who = st.h.findIndex(h => !h.out && h.g && Math.abs(h.x - ASH.winch) < 60 && h.y < 300 && G.players[h.id].input.act && !h.stun), w = who >= 0; st.winch = who + 1; const ly = st.lift.y; st.lift.y = clamp(ly + (w ? -170 : 200) * dt, L.y1, L.y0); st.lift.k += (st.lift.y - ly) * 0.04; for (const h of st.h) if (h.g === 'lift') h.y = st.lift.y; if (w && G.time % 0.2 < dt && st.lift.y > L.y1) Sfx.play('ashTick');
+    for (const V of st.lava) for (let i = 0; i < V.c.length; i++) V.c[i] = Math.max(0, V.c[i] - dt / 4.6); // cinders: under the leaf nothing touches you
+    st.rains = ASH.rain.map(([x0, x1, ph]) => { const u = (st.T + ph) % 4.4; return { x0, x1, on: u > 1.3 && u < 3.9 ? 1 : 0, warn: u <= 1.3 ? u / 1.3 : 0 }; }); for (const h of st.h) { const r = st.rains.find(r => r.on && h.x > r.x0 && h.x < r.x1), safe = a.tool > 0.6 && !a.out && Math.abs(h.x - a.x) < 104 && h.y > a.y - 90; if (r && !safe && !h.out && !h.hot) { h.soak += dt; if (h.soak > 0.42) { h.soak = 0; h.stun = 0.45; h.hot = 1.5; h.vx = 0; Sfx.play('ashHot'); FX.word('Ouch, hot!', h.x, h.y - 70, '#ffb070', 24); FX.sparks(h.x, h.y - 50, 12, '#ffa040', null, 0, 260); rumble(h.id, 0.5, 0.3, 140); st.row = 0; } } else h.soak = Math.max(0, h.soak - dt); }
+    if (st.part === 3) { // the mountain goes, then the sea comes
+      if (!st.blast && lo > ASH.blast) { st.blast = 0.001; this.chap(st, 3); Sfx.play('ashBoom'); fxShake(1.2); Lumen.flash('#ffffff', 0.9); st.wave.x = lo - 1500; Cam.punch(0.08); st.h.forEach((h, i) => { h.g = null; h.vy = -430; h.vx = 360 + i * 30; h.stun = 0.8; h.face = 1; }); } if (st.blast) { st.blast += dt; const go = st.blast > 1.2 ? 1 : 0; if (go && !st.roar) { st.roar = 1; Sfx.play('ashWave'); } st.wave.x += go * clamp((lo - st.wave.x - 170) * 1.3, 175, 520) * dt; for (const h of st.h) if (!h.out && h.x < st.wave.x + 24 && hi < ASH.boat - 60) { this.fall(st, h, 'Glug!', '#bfe9ff'); FX.splash(h.x, h.y, 3); st.wave.x -= 210; } }
+      for (const q of st.planks) { if (!q.gone && !q.fall && st.wave.x > q.x0 - 60) { q.fall = 0.001; Sfx.play('ashTick'); } if (q.fall) { q.fall += dt; q.vy += 900 * dt; q.y += q.vy * dt; } } st.aboard = st.h.every(h => !h.out && Math.abs(h.x - ASH.boat) < 92 && h.g === 'boat'); if (st.aboard) { st.ab = (st.ab || 0) + dt; if (st.ab > 0.5) this.launch(st); } else st.ab = 0;
     }
   },
-  onRespawn(p) {
-    const st = G.mst;
-    if (!st.dens) return;
-    st.pl[p.id].downT = 0; st.pl[p.id].downOk = false;
-    if (p.id === st.leader) st.gust.air = false;
-    Sfx.play('ashPopBack', p.id);
+
+  // ----- the great wave: s = along, u = across the screen (-1 the curl, 1 ahead), v = 0 the foot, 1 the top
+  launch(st) { st.part = 4; this.chap(st, 4); st.surf = { t: 0, s: 0, u: 0, v: 0.3, vu: 0, vv: 0, spin: 0, z: 0, vz: 0, X: ASH.boat, slow: 0 }; Sfx.play('ashWave'); fxShake(0.5); },
+  ride(st, dt) {
+    const S = st.surf, R = ASH.ride, [pa, pb] = [G.players[0].input, G.players[1].input]; for (const p of G.players) p.pendingJump = false; S.t += dt; S.spin = Math.max(0, S.spin - dt); const done = S.s > R.v * R.t - 700; if (!st.end) { const sp = R.v * Math.min(1, 0.4 + S.t * 0.5) * (done ? Math.max(0.12, (R.v * R.t - S.s) / 700) : 1); S.s += sp * dt; S.sp = sp;
+      const up = (pa.jump || pa.up ? 1 : 0) - (pa.down ? 1 : 0), fan = pb.act && !S.spin ? 1 : 0; st.h[1].tool += (fan - st.h[1].tool) * Math.min(1, dt * 12); st.h[0].tool = 0; S.vv += (up * 1.05 - S.vv) * Math.min(1, dt * 5); S.vu += ((fan ? 0.72 : -0.5) - S.vu) * Math.min(1, dt * 2.6); if (done) { S.vv += (0.25 - S.v) * dt * 8; S.vu += (0 - S.u) * dt * 6; } S.v = clamp(S.v + S.vv * dt, 0, 1); S.u = S.u + S.vu * dt; if (S.u > 1) { S.u = 1; S.vu = 0; } if (S.v <= 0 || S.v >= 1) S.vv = 0; if (fan && G.time % 0.24 < dt) Sfx.play('ashWind');
+      const c = done ? -2 : this.curl(S.s); S.curl = (S.curl === undefined ? -1.5 : S.curl) + clamp(c - (S.curl === undefined ? -1.5 : S.curl), -dt * 0.5, dt * 0.62); if (S.u < S.curl && !done) { S.u = Math.min(0.9, S.curl + 0.55); S.vu = 0.4; S.spin = 0.7; G.falls++; st.row = 0; Sfx.play('iceSplash'); FX.word('Glug!', st.h[0].x, st.h[0].y - 80, '#bfe9ff', 30); FX.splash(st.h[0].x, st.h[0].y, 5); fxShake(0.3); } }
+    const [x, y] = this.boatAt(st); S.x = x; S.y = y; st.h.forEach((h, i) => { h.x = x + (i ? -38 : 30); h.y = y - 14; h.vx = S.sp; h.vy = 0; h.g = 'boat'; h.face = 1; h.out = 0; });
+    for (const q of st.items) { if (q.t) { q.t += dt; continue; } const [X, Y] = this.itemAt(st, q); q.X = X; q.Y = Y; if (Math.abs(X - x) > 260) continue; if (q.k === 'bug') { if (Math.abs(X - x) < 66 && Math.abs(Y - y + 24) < 50) { q.t = 0.001; st.got++; st.glow = 1; st.row = st.T - st.rowT < 0.6 ? st.row + 1 : 0; st.rowT = st.T; Sfx.play('ashBug', st.row); FX.glint(X, Y, '#e8ff9a', 9); } } else if (!S.spin && !st.end) { const [w, hh] = { palm: [44, 46], roof: [74, 44], rock: [46, 40], log: [66, 24], temple: [70, 60] }[q.k]; if (Math.abs(X - x) < w + 34 && Math.abs(Y - y + 8) < hh) { q.hit = 1; S.spin = 0.8; S.vu = -0.9; S.vv = (y < Y ? 0.8 : -0.8); G.falls++; st.row = 0; Sfx.play('bonk'); fxShake(0.4); rumble(0, 0.7, 0.5, 200); rumble(1, 0.7, 0.5, 200); FX.word({ palm: 'Swish!', roof: 'Knock knock!', rock: 'Bonk!', log: 'Bump!', temple: 'Sorry!' }[q.k], X, Y - 60, '#ffffff', 28); if (q.k === 'palm') FX.leaves(X, Y - 20, 16, ['#6fae4c', '#3f8a55', '#b8c957']); else FX.shards(X, Y, 14, ['#c9a27a', '#8a6a5a', '#f0e2c8'], 320); FX.splash(X, Y, 2); } } }
+    if (S.s > R.v * R.t - 60 && !st.end) { st.end = 0.001; Sfx.play('ashOpen'); for (let i = 0; i < 4; i++) confetti(x + i * 90 - 130, y - 280); } if (st.end) { st.end += dt; if (st.end % 0.9 < dt) confetti(x + Math.random() * 400 - 200, y - 300); if (st.end > 5 && G.mode === 'play') levelClear(); }
   },
-  draw() { const st = G.mst; if (st.dens) ashDraw(st); },
-  drawTop() { const st = G.mst; if (st.dens) ashDrawTop(st); },
-  printPage() { const st = G.mst; if (st.dens && st.pops) ashDrawWords(st); },
-  hud() { const st = G.mst; if (st.dens) ashHud(st); },
-  stats() {
-    const s = G.mst.stats, falls = G.falls;
-    const words = falls === 0 ? 'Not one Oops! Super teamwork!' : falls <= 3 ? 'A few Oops, lots of teamwork!' : 'Ash everywhere, and you made it together!';
-    const extra = [s.hatsOff ? 'Ash hats blown off: ' + s.hatsOff : '', 'Levers pulled: ' + s.levers, s.calls ? '“This way!” calls: ' + s.calls : ''].filter(Boolean).join(' · ');
-    return [
-      { label: 'Ash puffs blown', values: [Math.round(s.ash[0] / 100), Math.round(s.ash[1] / 100)] },
-      { label: 'Gust jumps', value: s.gusts },
-      { label: 'Drifts blown', value: s.drifts },
-      { label: 'Footprints found', value: s.marks + ' of ' + s.markTotal },
-      words,
-      extra,
-    ];
+  // how far forward the curl of the wave comes: it catches who hangs back, and three times it comes a lot closer
+  curl: s => { let k = -1.02; for (const [a, b, c] of [[2300, 3500, -0.05], [5300, 6500, 0.2], [8300, 9900, 0.35]]) if (s > a && s < b) k = c; return k; },
+  // from the wave's own numbers to the level: its foot is at ASH.ride.y, its top 330 higher
+  boatAt(st) { const S = st.surf, y = ASH.ride.y - 36 - S.v * 290 + Math.sin(S.t * 3.1) * 5; return [S.X + S.s + S.u * 330, y]; }, itemAt: (st, q) => [st.surf.X + 200 + q.s, ASH.ride.y - 36 - q.y * 290],
+
+  cam(st, k) {
+    const [a, b] = st.h; Cam.box = { x: -400, y: -900, w: 40000, h: 2600 }; if (st.part === 4) { const S = st.surf; return GAMES.look(S.X + S.s + (st.end ? 390 : 60), ASH.ride.y - (st.end ? 236 : 186), st.end ? 0.92 : 0.9, S.t < 1 ? 2.4 : st.end ? 1.6 : 6); }
+    const live = st.h.filter(h => !h.out), L = live.length ? live : st.h, x = L.reduce((s, h) => s + h.x, 0) / L.length; for (const h of st.h) if (h.g || h.cy === undefined || k === Infinity) h.cy = h.y; else if (h.y > h.cy) h.cy = Math.min(h.y, h.cy + 400); else if (!h.g && h.y < h.cy - 130) h.cy = h.y + 130; const y = L.reduce((s, h) => s + h.cy, 0) / L.length, d = L.length < 2 ? 0 : Math.max(Math.abs(a.x - b.x), Math.abs(a.cy - b.cy) * 1.7);
+    GAMES.look(x + (st.part === 3 ? st.blast ? 0 : 110 : 70), y - 105, clamp(W / (d + 720), 0.66, st.part < 3 ? 1.16 : st.blast ? 0.88 : 0.98), st.blast && st.blast < 1 ? 2 : 4.5);
+  },
+  idle(dt) { const st = G.mst; if (!st.h) return; st.T += dt; if (st.end) st.end += dt; this.cam(st, 4); },
+};
+// ----- the painters. 0, 0 is the foot of each (or its left end)
+const ASHPart = {
+  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
+  poly(c, p, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); c.fill(); },
+  dot(c, x, y, r, col) { c.fillStyle = col; circleOn(c, x, y, r); c.fill(); }, oval(c, x, y, a, b, col, r = 0) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, r, 0, 6.3); c.fill(); },
+  line(c, col, w, ...p) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); if (p.length === 4) c.lineTo(p[2], p[3]); else if (p.length === 6) c.quadraticCurveTo(p[2], p[3], p[4], p[5]); else c.bezierCurveTo(p[2], p[3], p[4], p[5], p[6], p[7]); c.stroke(); },
+  // a broad leaf from (x, y), l long, at angle a: two halves, a rib and side veins, cuts like a banana leaf
+  leaf(c, x, y, l, a, w, col, seed = 1, cut = 0) {
+    const R = Brush.rng(seed); c.save(); c.translate(x, y); c.rotate(a); for (const s of [-1, 1]) { c.fillStyle = this.g(c, 0, 0, l, s * w, s < 0 ? Brush.mix(col, '#ffffff', 0.2) : col, s < 0 ? col : Brush.dark(col, 0.28)); c.beginPath(); c.moveTo(0, 0); const n = 9; for (let i = 1; i <= n; i++) { const u = i / n, h = Math.sin(Math.pow(u, 0.72) * 3.1416) * w; c.lineTo(u * l, s * h * R(0.94, 1.05)); if (cut && i < n && R() < cut) c.lineTo((u - 0.03) * l, s * h * 0.35); } c.closePath(); c.fill(); c.strokeStyle = Brush.a(Brush.dark(col, 0.4), 0.4); c.lineWidth = 1.1; for (let i = 1; i < 11; i++) { const u = i / 11, h = Math.sin(Math.pow(u, 0.72) * 3.1416) * w * 0.86; c.beginPath(); c.moveTo((u - 0.07) * l, 0); c.lineTo(u * l, s * h); c.stroke(); } } c.strokeStyle = Brush.mix(col, '#f4ffc4', 0.55); c.lineWidth = Math.max(1.6, l * 0.018); c.beginPath(); c.moveTo(0, 0); c.lineTo(l * 0.97, 0); c.stroke(); c.restore();
+  },
+  frond(c, x, y, l, a, bend, col, seed = 1) { const R = Brush.rng(seed), P = []; for (let i = 0; i <= 14; i++) { const u = i / 14, q = a + bend * u; const [px, py] = i ? P[i - 1] : [x, y]; P.push(i ? [px + Math.cos(q) * l / 14, py + Math.sin(q) * l / 14, q] : [x, y, q]); } c.lineCap = 'round'; for (const s of [-1, 1]) for (let i = 1; i < 14; i++) { const [px, py, q] = P[i], u = i / 14, m = l * 0.3 * Math.sin(Math.pow(u, 0.6) * 3.1) * R(0.85, 1.1) + 3; c.strokeStyle = s < 0 ? Brush.mix(col, '#ffffff', 0.16) : Brush.dark(col, 0.22); c.lineWidth = Math.max(1.6, l * 0.028); c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + Math.cos(q + s * 0.7) * m * 0.6, py + Math.sin(q + s * 0.7) * m * 0.6, px + Math.cos(q + s * 0.55) * m, py + Math.sin(q + s * 0.55) * m + m * 0.24); c.stroke(); } c.strokeStyle = Brush.mix(col, '#f0ffb0', 0.4); c.lineWidth = Math.max(1.4, l * 0.02); c.beginPath(); for (const p of P) c.lineTo(p[0], p[1]); c.stroke(); },
+  palm(c, h, seed, col = '#3f8a5c', lean = 0.2) { const R = Brush.rng(seed), tx = h * lean, ty = -h; c.lineCap = 'butt'; for (let i = 0; i < 16; i++) { const u = i / 16, v = (i + 1) / 16, X = q => tx * q * q, w = h * 0.075 * (1.25 - u * 0.7); this.poly(c, [X(u) - w * 0.56, -h * u, X(v) - w * 0.42, -h * v, X(v) + w * 0.42, -h * v, X(u) + w * 0.56, -h * u], i & 1 ? '#7a5a4c' : '#8f6c58'); this.poly(c, [X(u) + w * 0.1, -h * u, X(v) + w * 0.1, -h * v, X(v) + w * 0.42, -h * v, X(u) + w * 0.56, -h * u], 'rgba(40,20,40,0.28)'); } const N = 9; for (let i = 0; i < N; i++) { const a = -1.571 + (i - (N - 1) / 2) * 0.62 + R(-0.12, 0.12), s = Math.sign(Math.cos(a)) || 1; this.frond(c, tx, ty, h * R(0.46, 0.6), a, s * R(1, 1.5), Brush.mix(col, i & 1 ? '#8fc85c' : '#1f4a58', R(0, 0.35)), seed + i); } for (const [x, y] of [[-5, 6], [6, 8], [1, 13]]) this.dot(c, tx + x * h / 200, ty + y * h / 200, h * 0.03, '#6a4436'); },
+  // an old fig tree: a trunk like a curtain of roots, and vines. h is the height of its crown
+  fig(c, h, seed, pal = ['#6a5a6c', '#463a54', '#2c2440']) {
+    const R = Brush.rng(seed); for (let i = 0; i < 9; i++) { const x0 = (i - 4) * h * 0.075 + R(-6, 6), x1 = (i - 4) * h * 0.034, w = h * R(0.03, 0.055); c.fillStyle = this.g(c, x0 - w, 0, x0 + w, 0, pal[0], pal[1], pal[2]); c.beginPath(); c.moveTo(x0 - w * 1.7, 6); c.bezierCurveTo(x0 - w * 0.4, -h * 0.16, x1 - w * 0.7, -h * 0.3, x1 - w * 0.6, -h * 1.1); c.lineTo(x1 + w * 0.6, -h * 1.1); c.bezierCurveTo(x1 + w * 0.6, -h * 0.3, x0 + w * 0.8, -h * 0.14, x0 + w * 2, 6); c.fill(); } for (let i = 0; i < 7; i++) this.line(c, pal[1], h * 0.045 * R(0.5, 1), (i - 3) * h * 0.03, -h * 0.72 - R(0, h * 0.2), (i - 3) * h * 0.14, -h * 0.96, (i - 3) * h * 0.23, -h * R(1, 1.2));
+    for (let i = 0; i < 9; i++) { const x = R(-0.6, 0.6) * h, l = R(0.2, 0.6) * h, y = -h * R(0.94, 1.1); this.line(c, Brush.a('#4f7a4c', 0.95), 3, x, y, x + R(-14, 14), y + l * 0.6, x + R(-9, 9), y + l); for (let j = 1; j < l / 15; j++) this.oval(c, x + (j & 1 ? 5 : -5), y + j * 15, 6, 3, ['#5f9a54', '#86b85c'][j & 1], j & 1 ? 0.6 : 2.5); }
+    for (let i = 0; i < 17; i++) { const u = (i / 16 - 0.5) * 2, x = u * h * 0.5, y = -h * (1.27 - u * u * 0.2) + (i & 1 ? 0 : h * 0.09), r = h * R(0.13, 0.19); this.crown(c, x, y, r, ['#a4cc6c', '#4f8f5c', '#234a52'], R); for (let j = 0; j < 16; j++) { const a = R(0, 6.28), d = r * R(0.3, 0.95); this.oval(c, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7, 6, 3, ['#7fb862', '#b8dc7c', '#3f7a58'][j % 3], a); } }
+  },
+  fern(c, s, seed, col = '#3f8f62') { const R = Brush.rng(seed); for (let i = 0; i < 9; i++) { const a = -1.571 + (i - 4) * 0.33 + R(-0.1, 0.1); this.frond(c, 0, 0, s * R(0.75, 1), a, (i - 4) * 0.2, Brush.mix(col, i & 1 ? '#9fd45c' : '#174a50', R(0, 0.4)), seed + i); } },
+  banana(c, s, seed) { const R = Brush.rng(seed); c.fillStyle = this.g(c, -s * 0.06, 0, s * 0.06, 0, '#9fb464', '#5c7a4c'); c.beginPath(); c.moveTo(-s * 0.07, 2); c.lineTo(-s * 0.04, -s * 0.5); c.lineTo(s * 0.04, -s * 0.5); c.lineTo(s * 0.07, 2); c.fill(); for (let i = 0; i < 7; i++) { const a = -1.571 + (i - 3) * 0.42 + R(-0.08, 0.08); this.leaf(c, 0, -s * 0.46, s * R(0.62, 0.8), a, s * 0.13, ['#4f9a54', '#6fb85a', '#3f8660'][i % 3], seed + i, 0.3); } },
+  shroom(c, s, col) { for (const [x, k, l] of [[-0.5, 0.6, -0.2], [0.1, 1, 0.1], [0.62, 0.5, 0.3]]) { const h = s * k, X = x * s; this.line(c, '#e8f4e4', h * 0.16, X, 2, X + l * h * 0.2, -h * 0.4, X + l * h * 0.4, -h * 0.7); c.fillStyle = this.g(c, 0, -h * 1.15, 0, -h * 0.6, '#ffffff', col, Brush.dark(col, 0.3)); c.beginPath(); c.ellipse(X + l * h * 0.4, -h * 0.68, h * 0.42, h * 0.42, 0, 3.1416, 6.2832); c.fill(); this.oval(c, X + l * h * 0.4, -h * 0.68, h * 0.42, h * 0.09, Brush.mix(col, '#ffffff', 0.55)); } },
+  lamp(c, lit) { // a mossy stone lantern
+    const st = '#8a86a0'; this.poly(c, [-26, 0, -20, -14, 20, -14, 26, 0], this.g(c, -26, 0, 26, 0, '#a29cb4', '#6a6684')); this.poly(c, [-8, -14, -6, -58, 6, -58, 8, -14], this.g(c, -8, 0, 8, 0, '#a29cb4', '#5c5876')); this.poly(c, [-20, -58, -16, -68, 16, -68, 20, -58], '#9a94ae'); this.poly(c, [-15, -68, -15, -94, 15, -94, 15, -68], '#4a4662'); this.poly(c, [-9, -71, -9, -91, 9, -91, 9, -71], lit ? '#ffe9a4' : '#2c2a44'); if (lit) this.oval(c, 0, -79, 4, 8, '#ffffff'); this.poly(c, [-30, -92, -17, -108, 17, -108, 30, -92], this.g(c, -30, 0, 30, 0, '#b0aac0', '#6a6684')); this.poly(c, [-6, -108, 0, -124, 6, -108], st); for (const [x, y, w] of [[-20, -3, 9], [14, -106, 12], [-12, -58, 8]]) this.oval(c, x, y, w, 4, '#6f9a5c');
+  },
+  hut(c) { for (const x of [-92, -40, 44, 92]) this.poly(c, [x - 4, 4, x - 4, -44, x + 4, -44, x + 4, 4], '#6a4a3c'); this.poly(c, [-112, -40, -112, -50, 112, -50, 112, -40], '#a87a4c'); this.poly(c, [-94, -50, -88, -116, 88, -116, 94, -50], this.g(c, -90, 0, 90, 0, '#d9a86a', '#a8744a')); c.strokeStyle = 'rgba(110,60,40,0.5)'; c.lineWidth = 2; for (let i = -8; i < 9; i++) { c.beginPath(); c.moveTo(i * 11 - 6, -52); c.lineTo(i * 11 + 6, -114); c.moveTo(i * 11 + 6, -52); c.lineTo(i * 11 - 6, -114); c.stroke(); } this.poly(c, [-18, -50, -18, -98, 18, -98, 18, -50], '#4a2c34'); this.poly(c, [40, -72, 40, -96, 70, -96, 70, -72], '#ffd98a'); const R = Brush.rng(4); for (let r = 0; r < 6; r++) for (let i = 0; i < 26; i++) { const u = i / 25, w = 128 - r * 20, x = -w + u * w * 2, y = -106 - r * 15; this.poly(c, [x - 6, y - 15, x + 6, y - 15, x + R(1, 8), y + R(6, 13), x - R(1, 7), y + R(5, 12)], ['#b98a50', '#9a6c44', '#cfa362'][R.int(0, 2)]); } this.line(c, '#6a4436', 8, -52, -196, 0, -206, 54, -196); for (const s of [-1, 1]) this.line(c, '#8a5a3c', 6, s * 48, -192, s * 66, -206, s * 74, -226); },
+  // the ground: a texture 1000 wide in thin slices along its top. 0 the forest, 1 black rock with glowing cracks, 2 sand
+  body(c, w, h, k) {
+    const [t0, t1, t2] = [['#5a4450', '#3a2c44', '#1c1830'], ['#4a3a4c', '#2c2238', '#150f22'], ['#d9b088', '#a4745f', '#4c3450']][k], R = Brush.rng(8 + k), wrap = (x, b, f) => Brush.wrap(w, x, b, f); c.fillStyle = this.g(c, 0, 0, 0, h, t0, t1, t2, t2); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 10; i++) { const y = 40 + i * 48 + R(-9, 9), a = R(4, 12), ph = R(0, 6); c.strokeStyle = Brush.a(i & 1 ? '#ffffff' : '#0e0820', i & 1 ? 0.06 : 0.16); c.lineWidth = R(5, 18); c.beginPath(); for (let x = -20; x <= w + 20; x += 10) c.lineTo(x, y + Math.sin(x / w * 6.283 * 2 + ph) * a + Math.sin(x / w * 6.283 * 5 + ph) * a * 0.4); c.stroke(); }
+    for (let i = 0; i < 70; i++) { const x = R(0, w), y = R(18, h * 0.8), r = R(7, 34) * (k === 1 ? 1.4 : 1), n = R.int(5, 7), P = Array.from({ length: n }, (_, j) => [Math.cos(j / n * 6.283 + R(-0.2, 0.2)) * r * R(0.8, 1), Math.sin(j / n * 6.283) * r * R(0.55, 0.75)]), lt = Brush.mix(t0, '#ffffff', R(0.08, 0.26)); wrap(x, r, X => { c.fillStyle = this.g(c, 0, y - r * 0.7, 0, y + r * 0.7, lt, Brush.mix(t1, t2, y / h)); c.beginPath(); for (const p of P) c.lineTo(X + p[0], y + p[1]); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.1)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(X + P[Math.floor(n / 2)][0], y + P[Math.floor(n / 2)][1]); for (let j = Math.floor(n / 2); j < n; j++) c.lineTo(X + P[j][0], y + P[j][1]); c.stroke(); }); }
+    if (k === 0) { for (let i = 0; i < 26; i++) { const x = R(0, w), l = R(60, 260), s = R.int(1, 999); wrap(x, 90, X => { const Q = Brush.rng(s); let px = X, py = 0, lw = Q(4, 9); for (let j = 0; j < 9; j++) { const nx = px + Q(-15, 15), ny = py + l / 9; this.line(c, Brush.mix('#8a6a5c', '#4a3444', py / 260), lw, px, py, nx, ny); px = nx; py = ny; lw *= 0.86; } }); } for (let i = 0; i < 16; i++) { const x = R(0, w), y = R(60, 300); wrap(x, 14, X => { this.shroomSmall(c, X, y, R(6, 11), ['#58e6d4', '#b07aff', '#7affb0'][i % 3]); }); } }
+    if (k === 1) for (let i = 0; i < 16; i++) { const x = R(0, w), y = R(20, 200), s = R.int(1, 999); wrap(x, 130, X => { const Q = Brush.rng(s), P = [[X, y]]; let a = Q(0.4, 2.7); for (let j = 0; j < 8; j++) { const [px, py] = P[j]; a += Q(-0.7, 0.7); P.push([px + Math.cos(a) * 20, py + Math.sin(a) * 18]); } for (const [lw, col] of [[11, 'rgba(255,90,40,0.16)'], [5, 'rgba(255,110,40,0.6)'], [1.8, '#ffd27a']]) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); for (const p of P) c.lineTo(p[0], p[1]); c.stroke(); } }); }
+    if (k === 2) for (let i = 0; i < 40; i++) { const x = R(0, w), y = R(10, 200); wrap(x, 12, X => { c.strokeStyle = 'rgba(255,240,214,0.5)'; c.lineWidth = 2; c.beginPath(); c.arc(X, y, R(3, 8), 3.3, 6.1); c.stroke(); }); }
+  },
+  shroomSmall(c, x, y, r, col) { this.dot(c, x, y, r * 2.2, Brush.a(col, 0.14)); this.line(c, '#e8f4e4', r * 0.4, x, y + r, x, y); c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 3.1416, 6.2832); c.fill(); this.oval(c, x, y, r, r * 0.26, Brush.mix(col, '#ffffff', 0.6)); },
+  mound(c, s) { const R = Brush.rng(s), p = () => { c.beginPath(); c.moveTo(-70, 6); c.bezierCurveTo(-84, -34, -58, -58, -52, -66); c.bezierCurveTo(-62, -104, -30, -118, -24, -124); c.bezierCurveTo(-14, -158, 26, -156, 28, -122); c.bezierCurveTo(56, -112, 58, -84, 50, -68); c.bezierCurveTo(80, -54, 82, -20, 70, 6); c.closePath(); }; p(); c.fillStyle = this.g(c, 0, -150, 0, 6, '#cbc4da', '#978fac', '#5f5878'); c.fill(); c.save(); c.clip(); for (let i = 0; i < 70; i++) { const y = R(-150, 6), x = R(-76, 76), q = R(14, 34), g = c.createRadialGradient(x - q * 0.2, y - q * 0.5, 1, x, y, q); const l = R() < 0.55; g.addColorStop(0, l ? 'rgba(236,230,246,0.42)' : 'rgba(64,54,92,0.32)'); g.addColorStop(1, l ? 'rgba(236,230,246,0)' : 'rgba(64,54,92,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, q * 2, q * 2); } for (const [x, y, w] of [[-34, -60, 30], [30, -66, 26], [0, -118, 26], [-46, -14, 26], [40, -14, 34], [0, -36, 24]]) { c.strokeStyle = 'rgba(70,60,100,0.35)'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.arc(x, y, w, 0.3, 2.3); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, w, 3.7, 5.3); c.stroke(); } c.restore(); for (let i = 0; i < 26; i++) this.dot(c, R(-60, 60), R(-140, 0), R(1, 2.6), 'rgba(255,255,255,0.35)'); },
+  // the night flower: one petal, its bowl. The mode opens it
+  petal(c, k) { const col = ['#e06ad0', '#ff9ac4', '#ffd0e4'][k]; c.fillStyle = this.g(c, 0, 0, 0, -74, Brush.dark(col, 0.24), col, Brush.mix(col, '#ffffff', 0.45)); c.beginPath(); c.moveTo(-9, 0); c.bezierCurveTo(-30, -26, -20, -58, 0, -76); c.bezierCurveTo(20, -58, 30, -26, 9, 0); c.fill(); this.line(c, 'rgba(255,255,255,0.5)', 2, 0, -8, 1, -40, 0, -64); for (const s of [-1, 1]) this.line(c, 'rgba(255,255,255,0.25)', 1.4, s * 4, -8, s * 12, -34, s * 6, -56); },
+  stem(c) { this.line(c, '#2c6a5c', 17, 0, 10, 26, 160, -14, 330); this.line(c, '#4f9a74', 7, -4, 10, 22, 160, -18, 330); for (const [y, s] of [[90, 1], [170, -1], [240, 1]]) this.leaf(c, 8, y, 90, s > 0 ? 0.3 : 2.8, 22, '#3f8a68', y); },
+  basket(c) { for (const s of [-1, 1]) this.line(c, '#d9b070', 3, s * 44, -2, 0, -150); this.poly(c, [-50, -2, 50, -2, 40, 34, -40, 34], this.g(c, 0, 0, 0, 34, '#d9a45c', '#8a5638')); c.strokeStyle = 'rgba(90,44,30,0.6)'; c.lineWidth = 2; for (let i = -5; i < 6; i++) { c.beginPath(); c.moveTo(i * 9, 0); c.lineTo(i * 7.4, 33); c.stroke(); } for (const y of [10, 21]) { c.beginPath(); c.moveTo(-48 + y * 0.3, y); c.lineTo(48 - y * 0.3, y); c.stroke(); } this.poly(c, [-54, -5, 54, -5, 54, 3, -54, 3], '#f0c884'); this.dot(c, 0, -152, 7, '#8a5638'); },
+  needle(c) { // the rock in the gorge, with the hole the bridge goes through
+    const p = () => { c.beginPath(); c.moveTo(-34, 0); c.quadraticCurveTo(-20, -18, 4, -14); c.quadraticCurveTo(30, -10, 34, 6); c.bezierCurveTo(44, 90, 52, 200, 78, 460); c.lineTo(110, 900); c.lineTo(-120, 900); c.lineTo(-84, 460); c.bezierCurveTo(-52, 200, -46, 90, -34, 0); c.closePath(); }; p(); c.fillStyle = this.g(c, -90, 0, 90, 0, '#7a7ca0', '#4c4a70', '#2a2648'); c.fill(); c.save(); c.clip(); const R = Brush.rng(5); for (let i = 0; i < 60; i++) { const x = R(-90, 90), y = R(0, 880), r = R(14, 50); this.poly(c, [x, y - r, x + r * 0.7, y, x + r * 0.2, y + r, x - r * 0.6, y + r * 0.2], Brush.a(R() < 0.5 ? '#a4a8d0' : '#1c1838', R(0.08, 0.24))); } for (const [d, col] of [[9, '#8c8eb8'], [0, null]]) { c.fillStyle = col || this.g(c, 0, 66, 0, 176, '#1a1638', '#3c3c60'); c.beginPath(); c.moveTo(-31 - d, 176); c.lineTo(-31 - d, 104); c.quadraticCurveTo(-28 - d, 66 - d, 0, 64 - d); c.quadraticCurveTo(28 + d, 66 - d, 31 + d, 104); c.lineTo(31 + d, 176); c.fill(); } c.restore(); for (let i = 0; i < 12; i++) this.oval(c, -34 + i * 6, -6 + Math.abs(i - 6) * 1.2, 9, 6, ['#5f9a54', '#86b85c', '#3f7a54'][i % 3]); for (const [x, y, l] of [[-36, 20, 90], [36, 24, 130], [-46, 170, 120], [58, 190, 90]]) { this.line(c, '#4f8a54', 3, x, y, x + 5, y + l * 0.5, x - 3, y + l); for (let j = 1; j < l / 13; j++) this.oval(c, x + (j & 1 ? 5 : -5), y + j * 13, 6, 3, '#6faa5a', j & 1 ? 0.6 : 2.5); }
+  },
+  beast(c, k) { // who lives here: 0 a tarsier, 1 a hornbill, 2 a tapir child, 3 an orang-utan, 4 a mouse deer. They look at you
+    const eye = (x, y, r) => { this.dot(c, x, y, r, '#ffe27a'); this.dot(c, x, y, r * 0.55, '#1c1428'); this.dot(c, x + r * 0.2, y - r * 0.25, r * 0.2, '#ffffff'); };
+    if (k === 0) { this.line(c, '#8a6450', 5, 4, -6, 30, 6, 24, 34); this.oval(c, 0, -18, 13, 17, '#a67a5c'); this.oval(c, 0, -14, 7, 11, '#d9b48c'); for (const s of [-1, 1]) { this.oval(c, s * 14, -45, 8, 10, '#8a6450', s * 0.6); this.oval(c, s * 14, -45, 4.5, 6, '#e0a08c', s * 0.6); this.oval(c, s * 8, -4, 6, 4, '#8a6450'); } this.oval(c, 0, -38, 17, 14, '#b48a66'); eye(-7.4, -39, 7); eye(7.4, -39, 7); this.oval(c, 0, -31, 2.4, 1.8, '#5c3a34'); }
+    else if (k === 1) { this.oval(c, -2, -26, 15, 24, '#2c2a40', 0.3); this.poly(c, [-14, -14, -34, 14, -20, 14, -4, -4], '#f4ecd8'); this.oval(c, 6, -52, 12, 12, '#f0e4c4'); this.poly(c, [14, -60, 48, -48, 44, -42, 14, -46], '#f2a33c'); this.poly(c, [8, -64, 30, -68, 34, -58, 12, -58], '#e0523c'); eye(9, -54, 4.6); this.line(c, '#d98a3c', 3, -4, -4, -4, 4); }
+    else if (k === 2) { for (const x of [-26, -12, 14, 26]) this.poly(c, [x - 5, -22, x + 5, -22, x + 4, 2, x - 4, 2], '#2c2438'); this.oval(c, 0, -34, 40, 23, '#3a3048'); this.oval(c, -8, -36, 24, 21, '#e4dcea'); this.oval(c, 38, -44, 18, 14, '#3a3048', 0.3); this.oval(c, 55, -36, 8, 6, '#4c4060', 0.7); for (const s of [0, 9]) this.oval(c, 28 + s, -58, 4, 8, '#3a3048', 0.2); eye(42, -47, 4.4); }
+    else if (k === 3) { this.oval(c, 0, -30, 30, 32, '#c2622e'); for (const s of [-1, 1]) { this.line(c, '#b4542a', 14, s * 22, -44, s * 42, -20, s * 26, -4); this.oval(c, s * 14, -3, 12, 7, '#a44a28'); } for (let i = 0; i < 16; i++) this.line(c, 'rgba(240,150,80,0.6)', 2.4, -24 + i * 3.2, -44, -26 + i * 3.4, -30, -25 + i * 3.4, -14); this.oval(c, 0, -66, 24, 22, '#c2622e'); this.oval(c, 0, -62, 16, 16, '#8a5a54'); this.oval(c, 0, -55, 11, 8, '#a87668'); eye(-6, -67, 4); eye(6, -67, 4); this.line(c, '#4a2c30', 2, -6, -53, 0, -49, 6, -53); }
+    else { for (const x of [-12, -6, 9, 14]) this.line(c, '#8a5a40', 3, x, -16, x, 2); this.oval(c, 0, -24, 20, 12, '#b87a4e'); this.oval(c, 0, -18, 13, 6, '#f0dcc4'); this.poly(c, [12, -26, 22, -46, 30, -42, 20, -20], '#b87a4e'); this.oval(c, 29, -46, 10, 7, '#c08656', 0.3); for (const s of [0, 7]) this.oval(c, 22 + s, -55, 3, 7, '#a86a44', 0.2); eye(30, -48, 3.8); }
+  },
+  house(c, s) { // a village house on stilts: a roof like a boat
+    const R = Brush.rng(s), w = 74 + (s % 3) * 12; for (const x of [-0.8, -0.3, 0.3, 0.8]) this.poly(c, [x * w - 4, 6, x * w - 4, -62, x * w + 4, -62, x * w + 4, 6], '#5c3c3a'); this.poly(c, [-w - 12, -58, -w - 12, -68, w + 12, -68, w + 12, -58], '#a8744a'); this.poly(c, [-w, -68, -w * 0.94, -128, w * 0.94, -128, w, -68], this.g(c, -w, 0, w, 0, ['#d99a5c', '#c4785a', '#cfa870'][s % 3], '#7a4a40')); for (let i = -6; i < 7; i++) this.line(c, 'rgba(90,44,40,0.4)', 2, i * w / 7, -70, i * w / 7.3, -126); this.poly(c, [-13, -68, -13, -112, 13, -112, 13, -68], '#4a2834'); for (const x of [-0.62, 0.62]) { this.poly(c, [x * w - 13, -84, x * w - 13, -108, x * w + 13, -108, x * w + 13, -84], '#ffd68a'); this.line(c, '#6a3c34', 3, x * w, -84, x * w, -108); } c.fillStyle = this.g(c, 0, -210, 0, -118, '#b98a5c', '#8a5a44', '#5c3a3c'); c.beginPath(); c.moveTo(-w * 1.42, -196); c.quadraticCurveTo(-w, -120, -w * 1.1, -116); c.lineTo(w * 1.1, -116); c.quadraticCurveTo(w, -120, w * 1.42, -196); c.quadraticCurveTo(w * 0.6, -158, 0, -160); c.quadraticCurveTo(-w * 0.6, -158, -w * 1.42, -196); c.fill(); c.save(); c.clip(); for (let i = 0; i < 90; i++) { const x = R(-1.4, 1.4) * w, y = R(-196, -118); this.line(c, Brush.a(R() < 0.5 ? '#e0b478' : '#4a2c34', 0.5), 2, x, y, x + R(-3, 3), y + 15); } c.restore(); this.line(c, '#f0cc8c', 5, -w * 1.42, -196, 0, -124, w * 1.42, -196); this.steps(c, w);
+  },
+  steps(c, w) { for (const s of [0, 1]) this.line(c, '#8a5a40', 4, w * 0.1 + s * 15, -60, w * 0.1 + s * 15 + 12, 5); for (let i = 1; i < 5; i++) this.line(c, '#c08a54', 3, w * 0.1 + i * 2, -60 + i * 13, w * 0.1 + 15 + i * 2, -60 + i * 13); },
+  // their boat: a long hull with a curl at each end and a striped sail. 0, 0 is the waterline
+  boat(c, sail = 1) {
+    c.fillStyle = this.g(c, 0, -30, 0, 26, '#e0a058', '#a8603c', '#5c3034'); c.beginPath(); c.moveTo(-118, -46); c.quadraticCurveTo(-100, -14, -80, -12); c.lineTo(78, -12); c.quadraticCurveTo(106, -16, 126, -56); c.quadraticCurveTo(124, 6, 70, 26); c.lineTo(-66, 26); c.quadraticCurveTo(-118, 12, -118, -46); c.fill(); this.line(c, '#ffd98a', 5, -116, -42, -98, -12, -78, -12); this.line(c, '#ffd98a', 5, -78, -12, 78, -12); this.line(c, '#ffd98a', 5, 78, -12, 106, -16, 124, -52); for (let i = 0; i < 9; i++) { const x = -66 + i * 17; this.poly(c, [x, 2, x + 7, -5, x + 14, 2, x + 7, 9], ['#e0523c', '#3fa8a4', '#fff0cc'][i % 3]); } this.dot(c, 98, -14, 7, '#fff0cc'); this.dot(c, 100, -14, 3.6, '#2c1c34'); for (const s of [-118, 126]) this.dot(c, s, s < 0 ? -48 : -58, 7, '#e0523c');
+    if (sail) { this.poly(c, [-6, -10, -2, -186, 4, -186, 4, -10], '#7a4a38'); }
+  },
+  sail(c) { const p = () => { c.beginPath(); c.moveTo(-84, -26); c.quadraticCurveTo(-20, -60, 6, -178); c.quadraticCurveTo(64, -110, 52, -30); c.quadraticCurveTo(-14, -12, -84, -26); c.closePath(); }; p(); c.fillStyle = '#fff0d4'; c.fill(); c.save(); c.clip(); for (let i = 0; i < 6; i++) { c.fillStyle = ['#e0523c', '#f2a33c'][i & 1]; c.beginPath(); c.moveTo(-90, -30 - i * 28); c.lineTo(70, -34 - i * 28); c.lineTo(70, -20 - i * 28); c.lineTo(-90, -16 - i * 28); c.fill(); } c.fillStyle = this.g(c, -84, 0, 60, 0, 'rgba(60,20,50,0.4)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.3)'); c.fillRect(-90, -190, 170, 190); c.restore(); this.line(c, '#7a4a38', 5, -88, -24, -10, -10, 56, -28); },
+  ship(c) { // the old steamer that the wave left on the hill
+    c.fillStyle = this.g(c, 0, -80, 0, 90, '#4a5680', '#2c3358', '#8a3a44', '#6a2a3c'); c.beginPath(); c.moveTo(-300, -84); c.lineTo(290, -84); c.quadraticCurveTo(330, -92, 356, -104); c.quadraticCurveTo(330, 20, 270, 80); c.lineTo(-250, 80); c.quadraticCurveTo(-300, 40, -300, -84); c.fill(); this.poly(c, [-302, -92, 330, -92, 352, -106, 356, -96, 332, -82, -302, -82], '#f0e4cc'); for (let i = 0; i < 12; i++) { this.dot(c, -250 + i * 44, -44, 9, '#e0c084'); this.dot(c, -250 + i * 44, -44, 6, '#ffe9a4'); } for (let i = 0; i < 40; i++) this.dot(c, -286 + i * 15, -68, 1.8, 'rgba(255,255,255,0.35)'); this.poly(c, [-190, -92, -190, -146, 110, -146, 110, -92], this.g(c, 0, -146, 0, -92, '#fff4e0', '#d9b4a4')); for (let i = 0; i < 7; i++) this.poly(c, [-176 + i * 40, -106, -176 + i * 40, -132, -152 + i * 40, -132, -152 + i * 40, -106], '#ffd98a'); this.poly(c, [-206, -146, 126, -146, 126, -154, -206, -154], '#c4604a'); this.poly(c, [40, -154, 40, -196, 104, -196, 104, -154], '#fff4e0'); this.poly(c, [48, -166, 48, -186, 96, -186, 96, -166], '#8fd0dc'); this.poly(c, [32, -196, 112, -196, 108, -204, 36, -204], '#c4604a'); this.poly(c, [-90, -154, -84, -262, -36, -262, -30, -154], this.g(c, -90, 0, -30, 0, '#e8705a', '#a83c44')); this.poly(c, [-86, -228, -85, -246, -35, -246, -34, -228], '#fff4e0'); this.poly(c, [-88, -262, -32, -262, -32, -272, -88, -272], '#2c2a40'); for (const x of [-240, 200]) { this.poly(c, [x - 4, -92, x - 2, -330, x + 2, -330, x + 4, -92], '#7a5044'); this.line(c, 'rgba(90,60,70,0.8)', 2, x, -326, x - 90, -92); this.line(c, 'rgba(90,60,70,0.8)', 2, x, -326, x + 90, -92); } for (let i = 0; i < 26; i++) this.line(c, '#f0e4cc', 2, -296 + i * 24, -92, -296 + i * 24, -110); this.line(c, '#f0e4cc', 2.6, -300, -110, 326, -110); for (let i = 0; i < 14; i++) { const u = i / 13, x = -240 + u * 440, y = -326 + Math.sin(u * 3.1416) * 56; this.poly(c, [x - 8, y, x + 8, y, x, y + 17], ['#ffd25a', '#e0523c', '#3fa8a4', '#fff0cc'][i % 4]); }
   },
 };
-/* ---------- drawing ---------- */
-// cached canvas gradients and the ash-clump sprites (the canvas and its context never change)
-let ashSkyG = null, ashSeaG = null, ashSprites = null, ashBase = null, ashBaseX = null, ashBaseImg = null;
-const ASH_VOLC_X = { jungle: 760, lava: 600, cliff: 420, beach: 190 };
-function ashDraw(st) {
-  const t = G.clock;
-  ashDrawBack(st, t);
-  for (const pm of st.palms) ashPalm(pm.x, pm.y, pm.s, t + pm.ph, false);
-  for (const fn of st.ferns) ashFern(fn.x, fn.y, t + fn.ph);
-  ashDrawBoards(st);
-  ashDrawTiles(st, t);
-  ashDrawHazards(st, t);
-  ashDrawExit(st, t);
-  for (const cp of st.camps) ashTorch(cp, t, false);
-  for (const lv of st.levers) ashLeverShape(lv, 1);
-  for (const m of st.marks) ashPrints(m, 0.8, false);
-  ashDrawCloud(st, t);
-  // what the leader knows shows through the ash: footprints and levers near them, footprints already found
-  for (const m of st.marks) { const a = Math.max(m.seen, m.found ? 0.5 : 0); if (a > 0.02) ashPrints(m, a, true); }
-  for (const lv of st.levers) if (lv.seen > 0.02 && !lv.on) { ctx.save(); ctx.globalAlpha = lv.seen; ashLeverGlow(lv, t); ashLeverShape(lv, 1); ctx.restore(); }
-  for (const cp of st.camps) if (cp.lit) ashTorch(cp, t, true);
-  // gust gaps: a windsock at the edge (it streams out while the fan blows that way), and swirls over the gap
-  const f = G.players[st.fanner];
-  for (const gp of st.gaps) {
-    if (st.levers.some(l => l.id === gp.lever && l.on)) continue;
-    const blow = ashGustReach(st, gp, f);
-    ashWindsock(gp.x0 - 6, gp.r * T, t, blow);
-    if (blow && !reduceMotion) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-      for (let k = 0; k < 4; k++) {
-        const u = (t * 0.9 + k / 4) % 1, x = gp.x0 + u * (gp.x1 - gp.x0), y = gp.r * T - 40 - Math.sin(u * Math.PI) * 50 - k * 6;
-        ctx.globalAlpha = Math.sin(u * Math.PI);
-        ctx.beginPath(); ctx.arc(x, y, 7, Math.PI * 0.2, Math.PI * 1.5); ctx.stroke();
-      }
-      ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-    }
-  }
-}
-function ashWindsock(x, y, t, blow) {
-  ctx.fillStyle = '#8a5833'; ctx.fillRect(x - 2, y - 54, 4, 54);
-  ctx.fillStyle = '#5c3a20'; ctx.fillRect(x - 6, y - 3, 12, 3);
-  const lift = blow ? 0 : 0.9 + Math.sin(t * 2) * 0.15, flap = Math.sin(t * (blow ? 14 : 4)) * (blow ? 2 : 1.5);
-  ctx.save(); ctx.translate(x + 2, y - 50); ctx.rotate(lift);
-  for (let k = 0; k < 3; k++) {
-    const x0 = k * 10, h0 = 8 - k * 1.6, h1 = 8 - (k + 1) * 1.6;
-    ctx.fillStyle = k % 2 ? '#ffffff' : '#ff7a3d';
-    ctx.beginPath(); ctx.moveTo(x0, -h0 + flap * k * 0.4); ctx.lineTo(x0 + 10, -h1 + flap * (k + 1) * 0.4); ctx.lineTo(x0 + 10, h1 + flap * (k + 1) * 0.4); ctx.lineTo(x0, h0 + flap * k * 0.4); ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
-}
-function ashDrawBack(st, t) {
-  if (!ashSkyG) {
-    ashSkyG = ctx.createLinearGradient(0, 0, 0, H);
-    ashSkyG.addColorStop(0, '#f29a7c'); ashSkyG.addColorStop(0.35, '#ffc49a'); ashSkyG.addColorStop(0.6, '#ffe3bb'); ashSkyG.addColorStop(1, '#fff0d6');
-    ashSeaG = ctx.createLinearGradient(0, 300, 0, H);
-    ashSeaG.addColorStop(0, '#6cc6cf'); ashSeaG.addColorStop(1, '#2f8fb0');
-  }
-  ctx.fillStyle = ashSkyG; ctx.fillRect(0, 0, W, H);
-  // hazy sun
-  ctx.fillStyle = 'rgba(255,240,200,0.35)'; circle(ASH_VOLC_X[st.style] > 480 ? 200 : 780, 110, 62); ctx.fill();
-  ctx.fillStyle = 'rgba(255,246,214,0.9)'; circle(ASH_VOLC_X[st.style] > 480 ? 200 : 780, 110, 36); ctx.fill();
-  // the sea at the horizon, with a far island
-  ctx.fillStyle = ashSeaG; ctx.fillRect(0, 300, W, H - 300);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  for (let i = 0; i < 9; i++) { const x = ((i * 137 + t * 8) % (W + 80)) - 40, y = 312 + (i * 23) % 60; ctx.fillRect(x, y, 26, 2); }
-  ashVolcano(ASH_VOLC_X[st.style], 300, t, st.puffT > 0 ? st.puffT : 0);
-  ctx.fillStyle = '#6ba58f'; ctx.beginPath(); ctx.ellipse(ASH_VOLC_X[st.style] > 480 ? 120 : 860, 302, 70, 12, 0, Math.PI, 0); ctx.fill();
-  // seagulls (scenery)
-  ctx.strokeStyle = 'rgba(80,60,70,0.6)'; ctx.lineWidth = 2;
-  for (let i = 0; i < 3; i++) {
-    const x = ((i * 311 + t * (18 + i * 5)) % (W + 100)) - 50, y = 70 + i * 26 + Math.sin(t * 2 + i) * 6, w = Math.sin(t * 7 + i * 2) * 3;
-    ctx.beginPath(); ctx.moveTo(x - 8, y - w); ctx.quadraticCurveTo(x - 4, y - 5, x, y); ctx.quadraticCurveTo(x + 4, y - 5, x + 8, y - w); ctx.stroke();
-  }
-  // the far shore for each part of the island
-  if (st.style === 'jungle' || st.style === 'beach') {
-    ctx.fillStyle = 'rgba(70,130,90,0.55)'; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, 330 + Math.sin(x * 0.013 + 2) * 14 + Math.sin(x * 0.041) * 6);
-    ctx.lineTo(W, H); ctx.fill();
-    for (let i = 0; i < 7; i++) ashPalm(60 + i * 140 + (i % 2) * 30, 345, 0.7, t + i, true);
-  } else if (st.style === 'lava') {
-    ctx.fillStyle = 'rgba(90,60,80,0.55)'; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 30) ctx.lineTo(x, 320 + Math.abs(Math.sin(x * 0.02 + 1)) * 30);
-    ctx.lineTo(W, H); ctx.fill();
-  } else {
-    ctx.fillStyle = 'rgba(120,100,110,0.5)'; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 300 + (x % 120 === 0 ? 0 : 26) + Math.sin(x * 0.01) * 20);
-    ctx.lineTo(W, H); ctx.fill();
-  }
-}
-// Krakatoa on the horizon: a friendly cone with a glowing top, puffing fluffy grey clouds
-function ashVolcano(x, base, t, puff) {
-  ctx.fillStyle = '#8f6f7d';
-  ctx.beginPath(); ctx.moveTo(x - 190, base); ctx.quadraticCurveTo(x - 70, base - 110, x - 34, base - 170); ctx.lineTo(x + 34, base - 170);
-  ctx.quadraticCurveTo(x + 70, base - 110, x + 190, base); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7a5c6b';
-  ctx.beginPath(); ctx.moveTo(x + 10, base - 170); ctx.lineTo(x + 34, base - 170); ctx.quadraticCurveTo(x + 70, base - 110, x + 190, base); ctx.lineTo(x + 60, base); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5f9a6e';
-  ctx.beginPath(); ctx.moveTo(x - 190, base); ctx.quadraticCurveTo(x - 120, base - 46, x - 60, base - 40); ctx.quadraticCurveTo(x, base - 30, x + 70, base - 44); ctx.quadraticCurveTo(x + 130, base - 40, x + 190, base); ctx.closePath(); ctx.fill();
-  // glowing crater and lava stripes
-  ctx.fillStyle = '#ff9a4a'; ctx.beginPath(); ctx.ellipse(x, base - 170, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.ellipse(x, base - 171, 22, 4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,140,70,0.7)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 12, base - 166); ctx.quadraticCurveTo(x - 24, base - 130, x - 18, base - 104); ctx.moveTo(x + 14, base - 166); ctx.quadraticCurveTo(x + 22, base - 140, x + 30, base - 122); ctx.stroke();
-  ctx.lineCap = 'butt';
-  // the puffing ash column: fluffy balls rising and growing
-  const big = puff > 0 ? 1 + puff * 0.5 : 1;
-  for (let i = 0; i < 7; i++) {
-    const f = ((t * 0.12 + i / 7) % 1), y = base - 178 - f * 160, r = (14 + f * 34) * big;
-    const sx = x + Math.sin(f * 5 + i) * 16 + f * 40;
-    ctx.fillStyle = 'rgba(150,140,160,' + (0.75 - f * 0.35) + ')'; circle(sx, y, r); ctx.fill();
-    ctx.fillStyle = 'rgba(205,198,212,' + (0.6 - f * 0.3) + ')'; circle(sx - r * 0.3, y - r * 0.3, r * 0.55); ctx.fill();
-  }
-}
-function ashPalm(x, y, s, t, far) {
-  const sway = Math.sin(t * 1.3) * 0.06;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.strokeStyle = far ? 'rgba(60,110,80,0.6)' : '#9b6a3e'; ctx.lineWidth = far ? 5 : 8; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(10, -50, 4 + sway * 120, -96); ctx.stroke();
-  if (!far) { ctx.strokeStyle = '#7d5230'; ctx.lineWidth = 2; for (let k = 1; k < 6; k++) { const yy = -k * 16; ctx.beginPath(); ctx.moveTo(-4 + k * 0.8, yy); ctx.lineTo(6 + k * 0.8, yy - 2); ctx.stroke(); } }
-  ctx.translate(4 + sway * 120, -96);
-  const leaf = far ? 'rgba(60,120,80,0.6)' : '#3fa45a', dark = far ? 'rgba(50,100,70,0.6)' : '#2e7f45';
-  for (let k = 0; k < 6; k++) {
-    const a = -Math.PI / 2 + (k - 2.5) * 0.62 + sway * 2;
-    ctx.save(); ctx.rotate(a);
-    ctx.fillStyle = k % 2 ? leaf : dark;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(26, -14, 52, 8); ctx.quadraticCurveTo(26, 0, 0, 0); ctx.fill();
-    ctx.restore();
-  }
-  if (!far) { ctx.fillStyle = '#6b4a2a'; circle(-4, 4, 5); ctx.fill(); circle(5, 5, 5); ctx.fill(); }
-  ctx.restore(); ctx.lineCap = 'butt';
-}
-function ashFern(x, y, t) {
-  const sw = Math.sin(t * 1.7) * 2;
-  ctx.fillStyle = '#4caf5c';
-  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(x + k * 8 + sw * (k / 2), y - 10 - (2 - Math.abs(k)) * 4, 6, 13, k * 0.4, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = '#ff7fae'; circle(x + 3, y - 20, 3.5); ctx.fill();
-}
-function ashDrawBoards(st) {
-  for (const b of st.boards) {
-    const big = hudBig(), fs = big ? 17 : 13;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(b.text).width + 20, h = fs + 12;
-    // (rich props, cached per size) a grained post and a board of two planks with nails and an outline
-    const ph = b.post || 40;
-    paStamp('ashpost', b.x - 3, b.y, 6, ph, 2, g => paPlank(g, 0, 0, 6, ph, '#7d5230', 1301, { r: 1.5, lw: 1.1, vert: true }));
-    paStamp('ashboard', b.x - w / 2, b.y - h, w, h, 3, g => {
-      g.fillStyle = 'rgba(40,20,10,0.2)'; paRR(g, 2, 2.5, w, h, 5); g.fill();
-      g.save(); paRR(g, 0, 0, w, h, 5); g.clip();
-      paPlank(g, -2, 0, w + 4, h / 2, '#c98b5a', 1311, { r: 0, lw: 0.8, edge: 0.35 });
-      paPlank(g, -2, h / 2, w + 4, h / 2, '#c3854f', 1313, { r: 0, lw: 0.8, edge: 0.35 });
-      g.fillStyle = 'rgba(255,236,210,0.28)'; g.fillRect(8, 2, w - 16, h - 4);
-      g.restore();
-      for (const nx of [4.5, w - 4.5]) paNail(g, nx, h / 2, '#c98b5a', 1);
-      g.strokeStyle = '#8a5833'; g.lineWidth = 2; paRR(g, 0, 0, w, h, 5); g.stroke();
-    });
-    text(b.text, b.x, b.y - h / 2 + 0.5, fs, '#4a2a14', 'center', 'body');
-  }
-}
-// the bottom of the first rock above the spot (x, y), or 0 when it is open sky
-function ashRoof(x, y) {
-  const c = Math.floor(x / T);
-  for (let r = Math.min(ROWS - 1, Math.floor(y / T)); r >= 0; r--) if (c >= 0 && c < COLS && G.level.grid[r][c] === '#') return (r + 1) * T;
-  return 0;
-}
-function ashSolidAt(c, r) { return c < 0 || c >= COLS || r < 0 ? true : r >= ROWS ? false : G.level.grid[r][c] === '#'; }
-function ashDrawTiles(st, t) {
-  const g = G.level.grid;
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    if (g[r][c] !== '#') continue;
-    const k = st.kind[ashIdx(c, r)];
-    if (k === 'd' || k === 'g' || k === 'b') continue;
-    ashCell(st, k === 'z' ? 'sand' : k === 'w' ? 'wood' : st.style, c, r);
-  }
-  for (const b of st.bridges) if (b.on) ashBridgeCell(st, b);
-  for (const gt of st.gates) ashGateCell(gt, t);
-  for (const d of st.drifts) if (!d.gone) ashDriftShape(d, t);
-}
-function ashCell(st, style, c, r) {
-  const x = c * T, y = r * T, h = hash(c, r), topOpen = !ashSolidAt(c, r - 1) || st.kind[ashIdx(c, r - 1)] === 'd';
-  const leftOpen = !ashSolidAt(c - 1, r), rightOpen = !ashSolidAt(c + 1, r), botOpen = !ashSolidAt(c, r + 1);
-  // (rich props) every ground block is a small cached picture, one per look (style, open sides, a hashed variant):
-  // strata, buried shaded stones, roots, specks, shaded open sides with an outline, a lit grassy or crusted top
-  const v = h % 6, crack = style === 'lava' && h % 5 === 1;
-  paStamp('ash|' + style + '|' + (topOpen ? 1 : 0) + (leftOpen ? 1 : 0) + (rightOpen ? 1 : 0) + (botOpen ? 1 : 0) + v + (crack ? 1 : 0), x, y, T, T, 1,
-    g => ashCellPaint(g, style, v, crack, topOpen, leftOpen, rightOpen, botOpen));
-}
-function ashCellPaint(g, style, v, crack, top, lft, rgt, bot) {
-  const q = k => hash(v * 31 + k, 1201 + style.length * 7);
-  if (style === 'sand') {
-    g.fillStyle = '#f0d193'; g.fillRect(-0.5, -0.5, T + 1, T + 1);
-    g.strokeStyle = '#e3bf7c'; g.lineWidth = 1.2; g.beginPath();
-    for (const ry of [13 + v % 3, 23 - v % 2]) { g.moveTo(0, ry); for (let sx = 0; sx <= T; sx += 5) g.lineTo(sx, ry + Math.sin(sx * 0.35 + v) * 1.4); }
-    g.stroke();
-    // a packed, slightly damp layer low in the block, and a pale wind-blown streak
-    g.fillStyle = 'rgba(190,140,70,0.16)'; g.beginPath(); g.moveTo(0, 22 + v % 3); for (let sx = 0; sx <= T; sx += 6) g.lineTo(sx, 22 + v % 3 + Math.sin(sx * 0.25 + v * 2) * 1.6); g.lineTo(T, T); g.lineTo(0, T); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(255,248,225,0.35)'; g.beginPath(); g.ellipse(8 + v * 3, 10 + v % 2 * 6, 7, 1.2, -0.1, 0, Math.PI * 2); g.fill();
-    for (let i = 0; i < 18; i++) { const k = q(i); g.fillStyle = (k >>> 8) % 3 ? '#d9b46e' : '#fff3d0'; g.fillRect(2 + k % 26, 7 + (k >>> 5) % 21, (k >>> 14) % 2 ? 1.4 : 1, 1.2); }
-    for (let i = 0; i < 2; i++) { const k = q(i + 40); g.fillStyle = (k >>> 3) % 2 ? '#c9a8a0' : '#9a8f86'; g.fillRect(3 + k % 24, 9 + (k >>> 6) % 18, 1.8, 1.4); }
-    if (v === 2 || v === 5) paPebble(g, v === 2 ? 20 : 8, v === 2 ? 19 : 24, 2.6, 1.8, v === 2 ? '#c2b6a1' : '#a99e8e', 0.3);
-    if (v === 4) {   // a little scallop shell: ribs, a lit edge and a hinge
-      g.fillStyle = '#fbe0d0'; g.beginPath(); g.arc(9, 20, 3, Math.PI, 0); g.closePath(); g.fill();
-      g.strokeStyle = '#d99a7a'; g.lineWidth = 0.6; g.beginPath(); for (let k = 0; k < 5; k++) { const a = Math.PI + (k + 0.5) * Math.PI / 5; g.moveTo(9, 20); g.lineTo(9 + Math.cos(a) * 3, 20 + Math.sin(a) * 3); } g.stroke();
-      g.lineWidth = 0.8; g.beginPath(); g.arc(9, 20, 3, Math.PI, 0); g.closePath(); g.stroke();
-      g.fillStyle = '#e8b49a'; g.fillRect(8, 20, 2, 1.2);
-    }
-    if (v === 1) {   // a starfish
-      g.fillStyle = '#f08a5d'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 1.3 : 3.4; g.lineTo(21 + Math.cos(a) * r, 18 + Math.sin(a) * r); } g.closePath(); g.fill();
-      g.strokeStyle = '#c0603a'; g.lineWidth = 0.6; g.stroke(); g.fillStyle = '#ffd2b0'; g.fillRect(20.5, 17.5, 1, 1);
-    }
-    if (lft) { g.fillStyle = '#d9b46e'; g.fillRect(0, 0, 2.5, T); g.fillStyle = '#b8904e'; g.fillRect(-0.5, 0, 1, T); }
-    if (rgt) { g.fillStyle = '#d9b46e'; g.fillRect(T - 2.5, 0, 2.5, T); g.fillStyle = '#b8904e'; g.fillRect(T - 0.5, 0, 1, T); }
-    if (bot) { g.fillStyle = '#d9b46e'; g.fillRect(0, T - 3, T, 3); }
-    if (top) { g.fillStyle = '#e0bd7e'; g.fillRect(0, 5, T, 1.5); g.fillStyle = '#fbe6b4'; g.fillRect(0, 0, T, 5); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, 0, T, 1.3); }
-    return;
-  }
-  if (style === 'wood') {
-    g.fillStyle = '#8a5230'; g.fillRect(-0.5, -0.5, T + 1, T + 1);
-    const sx = v % 2 ? 8 : 20;
-    for (const [by, bh, k] of [[0, 9, 0], [11, 9, 1], [22, 8, 2]]) {
-      paPlank(g, -0.5, by, sx + 0.5, bh, '#a8683c', 1220 + v * 5 + k, { r: 0.5, lw: 0.8, edge: 0.4 });
-      paPlank(g, sx + 2, by, T - sx - 1.5, bh, '#a8683c', 1240 + v * 5 + k, { r: 0.5, lw: 0.8, edge: 0.4 });
-      paNail(g, sx + 4.5, by + bh / 2, '#a8683c', 0.9);
-    }
-    if (top) { paPlank(g, -0.5, 0, T + 1, 5, '#d39a62', 1260 + v, { r: 0, lw: 0.8, edge: 0.4 }); paNail(g, 6, 2.5, '#d39a62', 1.2); paNail(g, 24, 2.5, '#d39a62', 1.2); }
-    if (lft) { g.fillStyle = '#5c3a20'; g.fillRect(-0.5, 0, 1.2, T); }
-    if (rgt) { g.fillStyle = '#5c3a20'; g.fillRect(T - 0.7, 0, 1.2, T); }
-    return;
-  }
-  const pal = {
-    jungle: ['#7a5236', '#8c6142', '#5c3c26', '#6cc04a', '#4c9a38'],
-    lava: ['#4d3c52', '#5f4b66', '#33263a', '#7b6578', '#5a4660'],
-    cliff: ['#8b7869', '#9d8a7a', '#6a5a4e', '#93d26c', '#5ea44a'],
-    beach: ['#7f7069', '#93847c', '#5f524c', '#a89a8e', '#7f7069'],
-  }[style] || ['#7a5236', '#8c6142', '#5c3c26', '#6cc04a', '#4c9a38'];
-  const grassy = style === 'jungle' || style === 'cliff';
-  g.fillStyle = pal[0]; g.fillRect(-0.5, -0.5, T + 1, T + 1);
-  // strata: a lighter and a darker wavy band (a hard ledge line on the cliff)
-  g.fillStyle = paLt(pal[0], 0.07); g.beginPath(); g.moveTo(0, 12 + v % 4); for (let sx = 0; sx <= T; sx += 6) g.lineTo(sx, 12 + v % 4 + Math.sin(sx * 0.2 + v) * 1.5); g.lineTo(T, 18 + v % 3); g.lineTo(0, 18 + v % 3); g.closePath(); g.fill();
-  g.fillStyle = paDk(pal[0], 0.1); g.fillRect(0, 24, T, 6);
-  if (style === 'cliff') { g.fillStyle = pal[2]; g.fillRect(0, 14 + v % 5, T, 2); g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(0, 16 + v % 5, T, 1); }
-  // specks
-  for (let i = 0; i < 7; i++) { const k = q(i); g.fillStyle = (k >>> 8) % 3 ? paDk(pal[0], 0.3) : paLt(pal[0], 0.25); g.fillRect(1 + k % 27, 9 + (k >>> 5) % 19, 1.3, 1.2); }
-  if (style === 'lava') {
-    // porous rock: vesicles with a dark hollow and a lit lower lip
-    for (let i = 0; i < 4; i++) { const k = q(i + 20), vx = 4 + k % 22, vy = 11 + (k >>> 6) % 15, vr = 1.2 + (k >>> 12) % 2;
-      g.fillStyle = pal[2]; g.beginPath(); g.ellipse(vx, vy, vr * 1.3, vr, 0, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = paLt(pal[0], 0.3); g.lineWidth = 0.7; g.beginPath(); g.ellipse(vx, vy, vr * 1.3, vr, 0, 0.2, Math.PI - 0.2); g.stroke(); }
-  } else {
-    // buried stones and, in the jungle, root threads
-    const k = q(30), cols = [pal[1], paLt(pal[0], 0.28), '#a99e8e'];
-    if (v % 2 === 0) paPebble(g, 6 + k % 16, 13 + (k >>> 6) % 10, 3 + (k >>> 12) % 3, 2 + (k >>> 15) % 2, cols[(k >>> 18) % 3], ((k >>> 20) % 5 - 2) * 0.2);
-    if (v % 3 === 1) paPebble(g, 18 + (k >>> 3) % 8, 21 + (k >>> 9) % 5, 2.2, 1.6, cols[(k >>> 22) % 3], 0.3);
-    if (style === 'jungle' && top) { g.strokeStyle = pal[2]; g.lineWidth = 0.9; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(6 + v * 3, 8); g.quadraticCurveTo(8 + v * 3, 13, 5 + v * 3, 18); g.moveTo(20 - v, 8); g.quadraticCurveTo(18 - v, 12, 21 - v, 15); g.stroke(); g.globalAlpha = 1; }
-  }
-  if (crack) {
-    g.strokeStyle = 'rgba(255,140,60,0.35)'; g.lineWidth = 4; g.beginPath(); g.moveTo(6, 8); g.lineTo(13, 16); g.lineTo(10, 24); g.stroke();
-    g.strokeStyle = 'rgba(255,140,60,0.75)'; g.lineWidth = 2; g.stroke();
-    g.strokeStyle = '#ffd27a'; g.lineWidth = 0.8; g.stroke();
-  }
-  // open sides: a shaded face, a lit edge on the left, an outline in the rock's own dark
-  if (lft) { g.fillStyle = pal[2]; g.fillRect(0, 0, 3, T); g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(3, 0, 1, T); g.fillStyle = paDk(pal[2], 0.35); g.fillRect(-0.5, 0, 1, T); }
-  if (rgt) { g.fillStyle = pal[2]; g.fillRect(T - 3, 0, 3, T); g.fillStyle = paDk(pal[2], 0.35); g.fillRect(T - 0.5, 0, 1, T); }
-  if (bot) {
-    g.fillStyle = pal[2]; g.fillRect(0, T - 4, T, 4);
-    g.beginPath(); for (const dx of [5 + v, 17 + v % 3]) { g.moveTo(dx - 3, T - 1); g.quadraticCurveTo(dx, T + 1.5, dx + 3, T - 1); } g.fill();
-    g.fillStyle = paDk(pal[2], 0.35); g.fillRect(0, T - 0.5, T, 1);
-  }
-  if (top) {
-    g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, 8, T, 2.5);
-    g.fillStyle = pal[4]; g.fillRect(0, 0, T, 8);
-    g.fillStyle = pal[3]; g.fillRect(0, 0, T, 5);
-    if (grassy) {
-      for (let i = 0; i < 3; i++) { g.fillStyle = pal[4]; paCirc(g, 5 + i * 10, 6.6, 3.4); g.fill(); g.fillStyle = pal[3]; paCirc(g, 5 + i * 10, 6, 3.2); g.fill(); }
-      g.strokeStyle = paLt(pal[3], 0.3); g.lineWidth = 1; g.beginPath();
-      for (let i = 0; i < 6; i++) { const bx = 2 + i * 5 + (v + i) % 3; g.moveTo(bx, 4); g.lineTo(bx + ((i + v) % 2 ? 1.2 : -1.2), 1); }
-      g.stroke();
-      if (v === 3) { g.fillStyle = style === 'jungle' ? '#ff6f91' : '#fff3a8'; paCirc(g, 21, 3, 1.4); g.fill(); g.fillStyle = '#ffd75e'; paCirc(g, 21, 3, 0.6); g.fill(); }
-    } else {
-      // an ash crust: lumpy, with pale specks
-      g.fillStyle = pal[3]; for (const [cx2, cr] of [[6, 3], [16, 2.5], [25, 3.2]]) { g.beginPath(); g.ellipse(cx2 + v % 3, 5, cr + 1, cr * 0.7, 0, 0, Math.PI * 2); g.fill(); }
-      g.fillStyle = 'rgba(230,224,236,0.55)'; for (let i = 0; i < 5; i++) { const k = q(i + 40); g.fillRect(1 + k % 27, 1 + (k >>> 5) % 5, 1.2, 1); }
-    }
-    g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(0, 0, T, 1.2);
-    g.fillStyle = paDk(pal[4], 0.3); g.fillRect(0, 7.5, T, 0.8);
-  }
-}
-function ashBridgeCell(st, b) {
-  const x = b.c * T, y = b.r * T, u = Math.min(1, b.t / 0.15);
-  ctx.save(); ctx.translate(x + 15, y + 4); ctx.scale(1, 0.6 + 0.4 * u);
-  ctx.fillStyle = '#8a5833'; rr(-15, -2, T, 9, 2); ctx.fill();
-  paStamp('ashbridge', -14, -3, T - 2, 7, 2, g => {
-    paPlank(g, 0, 0, T - 2, 7, '#d39a62', 1321, { r: 2, lw: 1, edge: 0.45 });
-    g.strokeStyle = '#e8cf95'; g.lineWidth = 1.4; for (const lx of [3, T - 5]) { g.beginPath(); g.moveTo(lx - 1.5, -0.3); g.lineTo(lx + 1.5, 7.3); g.stroke(); }
-  });
-  ctx.restore();
-  ctx.strokeStyle = '#e8cf95'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.quadraticCurveTo(x + 15, y - 8, x + T, y - 12); ctx.stroke();
-  ctx.strokeStyle = '#a07a45'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(x + 4, y - 11); ctx.lineTo(x + 4, y + 2); ctx.moveTo(x + 26, y - 11); ctx.lineTo(x + 26, y + 2); ctx.stroke();
-}
-function ashGateCell(gt, t) {
-  const x = gt.c * T, y = gt.r * T;
-  if (gt.open && gt.t > 0.5) return;
-  const u = gt.open ? Math.min(1, gt.t / 0.5) : 0;
-  ctx.save(); ctx.globalAlpha = 1 - u; ctx.translate(0, -u * 40);
-  for (let k = 0; k < 3; k++) {
-    const sx = x + 3 + k * 9;
-    ctx.fillStyle = k % 2 ? '#c9b45a' : '#b39d45'; rr(sx, y, 7, T, 3); ctx.fill();
-    ctx.fillStyle = 'rgba(90,70,20,0.3)'; ctx.fillRect(sx + 4.5, y + 1, 2.5, T - 2);
-    ctx.fillStyle = '#7f6e2a'; ctx.fillRect(sx, y + 13, 7, 2.5); ctx.fillRect(sx, y + 3, 7, 1.5);
-    ctx.fillStyle = 'rgba(255,240,180,0.5)'; ctx.fillRect(sx, y + 15.5, 7, 0.8);
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(sx + 1.5, y + 2, 1.5, 9); ctx.fillRect(sx + 1.5, y + 17, 1.5, 9);
-    ctx.strokeStyle = '#6b5a20'; ctx.lineWidth = 1; rr(sx, y, 7, T, 3); ctx.stroke();
-  }
-  ctx.fillStyle = '#7d5230'; ctx.fillRect(x + 1, y + 22, T - 2, 4);
-  ctx.strokeStyle = '#d9c7a0'; ctx.lineWidth = 1; ctx.beginPath(); for (let lx = x + 3; lx < x + T - 2; lx += 3) { ctx.moveTo(lx, y + 22); ctx.lineTo(lx + 2, y + 26); } ctx.stroke();
-  ctx.restore();
-}
-function ashDriftShape(d, t) {
-  const x0 = d.c0 * T, y0 = d.r0 * T, w = (d.c1 - d.c0 + 1) * T, h = (d.r1 - d.r0 + 1) * T;
-  const wob = d.wob > 0 && !reduceMotion ? Math.sin(t * 50) * 2 : 0, sq = 0.55 + 0.45 * clamp(d.hp, 0, 1);
-  ctx.save(); ctx.translate(x0 + w / 2 + wob, y0 + h); ctx.scale(1, sq);
-  ctx.fillStyle = '#6f6678'; rr(-w / 2 - 4, -h, w + 8, h, 12); ctx.fill();
-  ctx.fillStyle = '#857c90';
-  for (let k = 0; k < h / 15; k++) { circle(-w / 4 + (k % 2) * w / 2, -h + 10 + k * 15, 11); ctx.fill(); }
-  ctx.fillStyle = '#a49bad'; circle(-w / 4, -h + 7, 8); ctx.fill(); circle(w / 5, -h + 4, 9); ctx.fill();
-  ctx.strokeStyle = 'rgba(220,214,228,0.75)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, -h / 2, 6, 0.3, Math.PI * 1.6); ctx.stroke();
-  ctx.restore();
-}
-function ashDrawHazards(st, t) {
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const hz = st.hazard[ashIdx(c, r)];
-    if (!hz) continue;
-    const x = c * T, y = r * T, top = r === 0 || st.hazard[ashIdx(c, r - 1)] !== hz;
-    ctx.fillStyle = hz === 'v' ? (top ? '#ff7a2e' : '#e0502a') : (top ? '#4fb9dc' : '#2f8bc0');
-    ctx.fillRect(x - 0.5, y + (top ? 6 : 0), T + 1, T - (top ? 6 : 0) + 0.5);
-    if (top) {
-      const ph = t * (hz === 'v' ? 2 : 3) + c * 1.7;
-      ctx.fillStyle = hz === 'v' ? '#ffd27a' : 'rgba(210,240,255,0.95)';
-      ctx.beginPath(); ctx.moveTo(x, y + 9);
-      for (let i = 0; i <= 6; i++) ctx.lineTo(x + i * 5, y + 6 + Math.sin(ph + i * 0.9) * 1.8);
-      ctx.lineTo(x + T, y + 11); ctx.lineTo(x, y + 11); ctx.closePath(); ctx.fill();
-      if (hz === 'v' && !reduceMotion) {
-        const b = (t * 0.8 + (hash(c, r) % 100) / 100) % 1;
-        if (b < 0.5) { ctx.fillStyle = '#ffcf6b'; circle(x + 8 + (hash(r, c) % 14), y + 10 - b * 6, 2 + b * 3); ctx.fill(); }
-      }
-    }
-  }
-}
-function ashTorch(cp, t, glowOnly) {
-  const x = cp.x, y = cp.y;
-  if (!glowOnly) {
-    // (rich props, cached) a bamboo pole with nodes and a lashed cross-tie, a woven bowl with a lit rim
-    paStamp('ashtorch|' + (cp.lit ? 1 : 0), x - 9, y - 52, 18, 52, 3, g => {
-      g.fillStyle = 'rgba(40,20,10,0.22)'; g.beginPath(); g.ellipse(9, 52, 8, 2, 0, 0, Math.PI * 2); g.fill();
-      paRod(g, 6, 8, 6, 44, '#8a5a34');
-      g.fillStyle = '#5c3a20'; for (const ny of [20, 34, 46]) g.fillRect(6, ny, 6, 1.5);
-      paPlank(g, 3, 22, 12, 3, '#5c3a20', 1331, { r: 1, lw: 0.8 });
-      g.strokeStyle = '#d9c7a0'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(7, 21); g.lineTo(11, 26); g.moveTo(11, 21); g.lineTo(7, 26); g.stroke();
-      const bc = cp.lit ? '#c98b5a' : '#8a7a70';
-      g.fillStyle = bc; paRR(g, 0, 0, 18, 10, 4); g.fill();
-      g.strokeStyle = paDk(bc, 0.3); g.lineWidth = 0.8; g.beginPath(); for (let wx = 3; wx < 17; wx += 3) { g.moveTo(wx, 1); g.lineTo(wx - 1.5, 9); } g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(2, 1, 14, 1.4);
-      g.strokeStyle = paDk(bc, 0.5); g.lineWidth = 1.2; paRR(g, 0, 0, 18, 10, 4); g.stroke();
-    });
-  }
-  if (!cp.lit) return;
-  const f = reduceMotion ? 0 : Math.sin(t * 13 + x) * 2;
-  ctx.fillStyle = 'rgba(255,200,90,0.22)'; circle(x, y - 62, 26 + f); ctx.fill();
-  ctx.fillStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(x - 8, y - 52); ctx.quadraticCurveTo(x - 9, y - 66, x + f * 0.5, y - 78); ctx.quadraticCurveTo(x + 9, y - 66, x + 8, y - 52); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.moveTo(x - 4, y - 52); ctx.quadraticCurveTo(x - 4, y - 62, x + f * 0.3, y - 69); ctx.quadraticCurveTo(x + 4, y - 62, x + 4, y - 52); ctx.closePath(); ctx.fill();
-}
-function ashLeverGlow(lv, t) {
-  const p = 0.5 + 0.5 * Math.sin(t * 6);
-  ctx.fillStyle = 'rgba(255,215,90,' + (0.18 + 0.12 * p) + ')'; circle(lv.x, lv.y - 22, 26); ctx.fill();
-}
-function ashLeverShape(lv) {
-  const x = lv.x, y = lv.y, a = lv.on ? 0.75 * Math.min(1, lv.t / 0.2) : -0.6;
-  paStamp('ashlever', x - 13, y - 11, 26, 11, 3, g => {
-    g.fillStyle = 'rgba(40,20,10,0.25)'; g.beginPath(); g.ellipse(13, 11, 15, 2.2, 0, 0, Math.PI * 2); g.fill();
-    paPlank(g, 0, 2, 26, 9, '#5c3a20', 1341, { r: 3, lw: 1.1, nails: true });
-    paPlank(g, 2, 0, 22, 5, '#8a5833', 1343, { r: 2, lw: 1 });
-  });
-  ctx.save(); ctx.translate(x, y - 8); ctx.rotate(a);
-  ctx.strokeStyle = '#d9c7a0'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -30); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = lv.on ? '#5fd17a' : '#e8344e'; circle(0, -32, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(-2, -34, 2.4); ctx.fill();
-  ctx.restore();
-}
-// two glowing footprints on the ground (a trail marker)
-function ashPrints(m, a, glow) {
-  ctx.save(); ctx.globalAlpha = a;
-  if (glow) { ctx.fillStyle = 'rgba(255,215,90,0.28)'; ctx.beginPath(); ctx.ellipse(m.x, m.y - 4, 22, 9, 0, 0, Math.PI * 2); ctx.fill(); }
-  const pop = m.found && m.t < 0.3 ? 1 + 0.5 * Math.sin(m.t / 0.3 * Math.PI) : 1;
-  for (const [dx, dy, s] of [[-6, -3, 1], [6, -6, -1]]) {
-    ctx.save(); ctx.translate(m.x + dx, m.y + dy); ctx.scale(pop, pop);
-    ctx.fillStyle = glow ? '#ffd75e' : '#c9a24a';
-    ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 2.4, 0, 0, Math.PI * 2); ctx.fill();
-    for (let k = 0; k < 3; k++) { circle(3.5 + k * 0.4, -2.2 + k * 2.2, 0.95); ctx.fill(); }
-    ctx.restore();
-  }
-  ctx.restore();
-}
-function ashDrawExit(st, t) {
-  const e = st.exit;
-  if (!e) return;
-  const x = e.x, y = e.y, w = e.w, h = e.h, cx = x + w / 2, big = hudBig();
-  if (st.exitKind === 'ship') {
-    // the rescue ship: hull under the deck, a mast with a striped sail, a cabin door (the exit) and a flag
-    const deck = y + h, hx0 = x - 90;
-    ctx.fillStyle = '#7a3b2a'; ctx.beginPath(); ctx.moveTo(hx0, deck); ctx.lineTo(W + 4, deck); ctx.lineTo(W + 4, H); ctx.lineTo(hx0 + 26, H); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#5e2c1f'; ctx.fillRect(hx0 + 18, deck + 70, W - hx0, 6);
-    ctx.fillStyle = '#f2e6c8'; ctx.fillRect(hx0 + 4, deck + 14, W - hx0, 6);
-    ctx.fillStyle = '#2f5f8c'; for (let k = 0; k < 4; k++) { circle(hx0 + 34 + k * 36, deck + 42, 6.5); ctx.fill(); ctx.strokeStyle = '#d9c7a0'; ctx.lineWidth = 2; ctx.stroke(); }
-    ctx.fillStyle = 'rgba(210,240,255,0.8)';
-    for (let k = 0; k < 5; k++) { const wx = hx0 + 20 + k * 30 + Math.sin(t * 2 + k) * 4; ctx.beginPath(); ctx.ellipse(wx, H - 50 + Math.sin(t * 3 + k) * 2, 12, 3, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#8a5230'; ctx.fillRect(hx0, deck - 4, W - hx0, 5);
-    ctx.fillStyle = '#7d5230'; ctx.fillRect(x - 46, y - 200, 7, 200 + h);
-    const sw = Math.sin(t * 1.5) * 4;
-    ctx.fillStyle = '#fff7e6'; ctx.beginPath(); ctx.moveTo(x - 39, y - 190); ctx.quadraticCurveTo(x + 30 + sw, y - 140, x - 39, y - 70); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff6b4a'; ctx.beginPath(); ctx.moveTo(x - 39, y - 160); ctx.quadraticCurveTo(x + 8 + sw, y - 140, x - 39, y - 120); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#5b95ff'; ctx.beginPath(); ctx.moveTo(x - 39, y - 200); ctx.lineTo(x - 8, y - 192 + Math.sin(t * 6) * 2); ctx.lineTo(x - 39, y - 184); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c98b5a'; rr(x - 2, y - 8, w + 4, h + 8, 6); ctx.fill();
-    ctx.fillStyle = '#8a5833'; rr(x - 6, y - 14, w + 12, 8, 3); ctx.fill();
-    ctx.fillStyle = '#fff2c4'; rr(x + 8, y + 6, w - 16, h - 6, 8); ctx.fill();
-  } else if (st.exitKind === 'cave') {
-    ctx.fillStyle = '#3a2c40'; ctx.beginPath(); ctx.ellipse(cx, y + h, w / 2 + 14, h + 10, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffd77a'; ctx.globalAlpha = 0.55 + 0.15 * Math.sin(t * 3); ctx.beginPath(); ctx.ellipse(cx, y + h, w / 2 - 2, h - 6, 0, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1;
-    ctx.fillStyle = '#5f4b66'; for (const s of [-1, 1]) { circle(cx + s * (w / 2 + 6), y + h - 10, 12); ctx.fill(); }
-  } else {
-    // a bamboo trail arch with a leafy thatch roof and hanging vines
-    ctx.fillStyle = 'rgba(255,236,170,' + (0.22 + 0.08 * Math.sin(t * 3)) + ')'; ctx.beginPath(); ctx.ellipse(cx, y + h - 4, w / 2 + 8, h * 0.75, 0, Math.PI, 0); ctx.fill();
-    for (const sx of [x - 2, x + w - 8]) {
-      ctx.fillStyle = '#b39d45'; rr(sx, y - 28, 10, h + 28, 4); ctx.fill();
-      ctx.fillStyle = '#7f6e2a'; for (let k = 0; k < 3; k++) ctx.fillRect(sx, y - 12 + k * 26, 10, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(sx + 2, y - 24, 2, h + 18);
-    }
-    ctx.fillStyle = '#8a6a2a'; ctx.beginPath(); ctx.moveTo(x - 16, y - 24); ctx.lineTo(cx, y - 46); ctx.lineTo(x + w + 16, y - 24); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9a24a'; ctx.beginPath(); ctx.moveTo(x - 12, y - 26); ctx.lineTo(cx, y - 44); ctx.lineTo(x + w + 12, y - 26); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#3fa45a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    for (const [vx, len] of [[x + 6, 26], [x + w - 4, 18], [cx + 4, 12]]) { ctx.beginPath(); ctx.moveTo(vx, y - 24); ctx.quadraticCurveTo(vx + 5, y - 24 + len / 2, vx - 2, y - 24 + len); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-    ctx.fillStyle = '#4caf5c'; for (const [lx, ly] of [[x + 4, y + 2], [x + w - 6, y - 6]]) { ctx.beginPath(); ctx.ellipse(lx, ly, 6, 3, 0.6, 0, Math.PI * 2); ctx.fill(); }
-  }
-  // who is in: two dots
-  for (let i = 0; i < 2; i++) {
-    const dx = cx + (i === 0 ? -9 : 9), dy = st.exitKind === 'ship' ? y - 24 : st.exitKind === 'cave' ? y - 26 : y - 58;
-    circle(dx, dy, big ? 7 : 6);
-    if (st.exitIn && st.exitIn[i]) { ctx.fillStyle = PCOL[i]; ctx.fill(); }
-    else { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill(); ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; ctx.stroke(); }
-  }
-}
-// the ash cloud: a flat fill that really hides what is under thick ash, with fluffy clumps on top for the soft edges
-// a sprite is a little cartoon cloud: shaded circles (a darker underside, a light top), drawn at 2x for sharp edges
-function ashMakeSprites() {
-  ashSprites = [];
-  const shapes = [
-    [[0, 4, 26], [-20, 10, 17], [20, 9, 19], [-8, -12, 17], [11, -10, 15]],
-    [[0, 2, 24], [-22, 6, 15], [19, 12, 18], [6, -14, 18], [-14, -8, 13]],
-    [[0, 6, 27], [-18, -4, 16], [21, 2, 16], [-2, -16, 15], [-24, 14, 12], [16, 18, 12]],
-  ];
-  for (const sh of shapes) {
-    const cv = document.createElement('canvas'), S = 128, k = 2;
-    cv.width = S; cv.height = S;
-    const g = cv.getContext('2d');
-    g.scale(k, k);
-    for (const [dx, dy, r] of sh) { g.fillStyle = '#857c91'; g.beginPath(); g.arc(32 + dx * 0.95, 32 + dy * 0.95 + 3, r * 0.95, 0, Math.PI * 2); g.fill(); }
-    for (const [dx, dy, r] of sh) {
-      const ox = 32 + dx * 0.95, oy = 32 + dy * 0.95, rr0 = r * 0.95;
-      const gr = g.createRadialGradient(ox - rr0 * 0.35, oy - rr0 * 0.45, rr0 * 0.1, ox, oy, rr0);
-      gr.addColorStop(0, '#e4dfe8'); gr.addColorStop(0.6, '#bdb5c6'); gr.addColorStop(1, '#a69eb0');
-      g.fillStyle = gr; g.beginPath(); g.arc(ox, oy, rr0 - 1.2, 0, Math.PI * 2); g.fill();
-    }
-    ashSprites.push(cv);
-  }
-}
-function ashDrawCloud(st, t) {
-  if (!ashSprites) ashMakeSprites();
-  // the flat base: really hides what is under thick ash (the gaps between the clumps read as shade).
-  // One pixel per cell on a tiny canvas, stretched smoothly over the stage, so it has soft edges and no squares;
-  // each cell uses the thinnest of itself and its four neighbours, so the base stays inside the clumps
-  if (!ashBase) { ashBase = document.createElement('canvas'); ashBase.width = COLS + 2; ashBase.height = ROWS + 2; ashBaseX = ashBase.getContext('2d'); ashBaseImg = ashBaseX.createImageData(COLS + 2, ROWS + 2); }
-  const px = ashBaseImg.data, dn = (c, r, d) => (c < 0 || c >= COLS || r < 0 || r >= ROWS ? d : st.dens[ashIdx(c, r)]);
-  for (let r = -1; r <= ROWS; r++) for (let c = -1; c <= COLS; c++) {
-    const cc = clamp(c, 0, COLS - 1), rc = clamp(r, 0, ROWS - 1), d = st.dens[ashIdx(cc, rc)];   // (the rim copies the edge)
-    const m = d < 0.3 ? 0 : Math.min(d, dn(cc - 1, rc, d), dn(cc + 1, rc, d), dn(cc, rc - 1, d), dn(cc, rc + 1, d));
-    const k = ((r + 1) * (COLS + 2) + c + 1) * 4;
-    px[k] = 0x98; px[k + 1] = 0x90; px[k + 2] = 0xa3; px[k + 3] = m < 0.3 ? 0 : Math.round(clamp(m * 1.6 - 0.6, 0, 1) * 255);
-  }
-  ashBaseX.putImageData(ashBaseImg, 0, 0);
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low';
-  ctx.drawImage(ashBase, 1, 1, COLS, ROWS, 0, 0, COLS * T, ROWS * T);
-  ctx.restore();
-  // the fluffy clumps: one per cell, jittered and of mixed sizes so no grid shows; they bob slowly
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const d = st.dens[ashIdx(c, r)];
-    if (d < 0.06) continue;
-    const h = hash(c * 3 + 1, r * 5 + 7), sp = ashSprites[h % 3], s = (0.62 + ((h >> 3) % 9) * 0.05) * (0.55 + 0.45 * d);
-    const bx = reduceMotion ? 0 : Math.sin(t * 0.6 + (h % 50)) * 3, by = reduceMotion ? 0 : Math.cos(t * 0.5 + (h % 31)) * 2;
-    const jx = ((h >> 6) % 17) - 8, jy = ((h >> 11) % 13) - 6;
-    ctx.globalAlpha = clamp(d * 1.25, 0, 1);
-    ctx.drawImage(sp, c * T + 15 - 32 * s + bx + jx, r * T + 15 - 32 * s + by + jy, 64 * s, 64 * s);
-  }
-  ctx.globalAlpha = 1;
-}
+const ASH_ANIMALS = [[640, 4, 0], [1340, 0, 128], [2280, 3, 0], [2470, 1, 150], [3070, 2, 0], [4010, 0, 132], [4330, 4, 0], [5130, 1, 140], [5830, 0, 120], [6930, 3, 0], [7200, 2, 0], [10520, 4, 0]];
+Object.assign(MODES.ash, {
+  sp: (k, b, f) => artSprite('ash9' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f, Math.max(1.01, Cam.art())),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  at(s, x, y) { ctx.save(); ctx.translate(x, y); blitSprite(s, 0, 0); ctx.restore(); },
+  kind: x => (x < 7300 ? 0 : x < 10290 ? 1 : 2),
+  draw() {
+    const st = G.mst; if (!st.h) return; const t = reduceMotion ? 0 : G.clock, V = Cam.view(), a = V.x - 30, b = V.x + V.w + 30; if (st.part === 4) { this.rideDraw(st, t, V, a, b); return; }
+    this.pits(st, t, V, a, b); this.trees(st, t, a, b); if (b > 10700) this.village(st, t, a, b); for (const q of ASH_ANIMALS) if (q[0] > a - 60 && q[0] < b + 60) this.animal(q, t); Lumen.mark();
+    if (st.wave.x > a - 900 && st.blast > 1) this.waveBack(st, t, V, a); for (const L of st.lava) if (L.x1 > a && L.x0 < b) this.lava(st, L, t, V); this.ground(st, t, V, a, b); this.lift(st, t, a, b);
+    for (const q of st.pads) if (q.x > a - 160 && q.x < b + 160) this.pad(q, t); for (const B of st.bridges) if (B.x1 > a && B.x0 < b) this.bridge(B, t); for (const l of st.lamps) if (l.x > a - 60 && l.x < b + 60) { const y = ASH.y(l.x) + 3; this.at(this.sp('lamp' + (l.lit ? 1 : 0), [-36, -128, 36, 6], c => ASHPart.lamp(c, l.lit)), l.x, y); if (l.lit) Lumen.lamp(l.x, y - 80, 230 * l.lit, '#ffd080', 1); }
+    for (const m of st.mounds) if (m.hp > 0 && m.x > a - 100 && m.x < b + 100) { const k = 0.55 + m.hp * 0.45, w = m.hit * Math.sin(t * 50 + m.i) * 3; this.put(this.sp('mound', [-88, -168, 88, 10], c => ASHPart.mound(c, 3)), m.x + w, this.moundY(m) + 4, w * 0.008, 1.05 + (1 - m.hp) * 0.2, k * 1.05); }
+    if (b > ASH.pier.x0 - 100) this.pierDraw(st, t, V, a, b); this.sleepers(st, t, a, b); this.wind(st, t); this.heroes(st, t); if (st.rains) this.cinders(st, t, V, a, b); if (st.wave.x > a - 200 && st.blast > 1) this.waveFront(st, t, V, a);
+  },
 
-/* ---------- on top of the players ---------- */
-function ashDrawTop(st) {
-  const t = G.clock, big = hudBig(), f = G.players[st.fanner], ld = G.players[st.leader];
-  // wind streaks
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineCap = 'round';
-  for (const w of st.wind) {
-    const a = 1 - w.t / w.life;
-    ctx.globalAlpha = a; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.quadraticCurveTo(w.x - w.vx * 0.03, w.y - w.vy * 0.03 + Math.sin(w.ph + w.t * 20) * 5, w.x - w.vx * 0.06, w.y - w.vy * 0.06); ctx.stroke();
-  }
-  ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-  if (f.alive) ashFanShape(st, f, t);
-  if (ld.alive) ashHatShape(st, ld, t);
-  // ash clumps falling from the volcano's puff
-  for (const cl of st.clumps) {
-    ctx.fillStyle = 'rgba(150,140,160,0.35)'; ctx.fillRect(cl.x - 2, cl.y - 40, 4, 30);
-    ctx.fillStyle = '#8e8598'; circle(cl.x, cl.y, 10); ctx.fill();
-    ctx.fillStyle = '#b9b1c2'; circle(cl.x - 3, cl.y - 3, 5); ctx.fill();
-  }
-  ashParrot(st, t);
-  // "This way!" calls: an arrow over the leader
-  for (const c of st.calls) {
-    const p = G.players[c.id]; if (!p.alive) continue;
-    const a = clamp((ASH.callLife - c.t) / 0.3, 0, 1), s = big ? 1.4 : 1, bob = reduceMotion ? 0 : Math.sin(c.t * 12) * 4;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(p.x + p.w / 2 + c.dir * (30 + bob), p.y - 34 * s); ctx.scale(c.dir * s, s);
-    ctx.beginPath(); ctx.moveTo(-14, -5); ctx.lineTo(2, -5); ctx.lineTo(2, -12); ctx.lineTo(16, 0); ctx.lineTo(2, 12); ctx.lineTo(2, 5); ctx.lineTo(-14, 5); ctx.closePath();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = PCOL[p.id]; ctx.fill();
-    ctx.restore();
-    ctx.save(); ctx.globalAlpha = a; bigText('This way!', p.x + p.w / 2, p.y - 62 * (big ? 1.25 : 1), big ? 22 : 16, PCOL[p.id]); ctx.restore();
-  }
-  // hold-down ring (hop back to camp)
-  for (const p of G.players) {
-    const P = st.pl[p.id];
-    if (!p.alive || P.downT < ASH.hopShow) continue;
-    const rs = big ? 1.6 : 1, R = 9 * rs, cx = p.x + p.w / 2, cy = p.y - 10 - R, fr = clamp(P.downT / ASH.hopHold, 0, 1);
-    ctx.lineWidth = 3 * rs; ctx.strokeStyle = 'rgba(255,255,255,0.4)'; circle(cx, cy, R); ctx.stroke();
-    ctx.strokeStyle = PCOL[p.id]; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr); ctx.stroke(); ctx.lineCap = 'butt';
-  }
-}
-// (polish) the words (role badges, hint bubbles, pops) go on the printPage layer, drawn after the core's particles, so
-// the fan's dust puffs never cover a word
-function ashDrawWords(st) {
-  const big = hudBig(), f = G.players[st.fanner], ld = G.players[st.leader];
-  // role badges for the first seconds of a room (boxes: where words are, so the pops can keep clear of them)
-  const boxes = [];
-  if (G.introT <= 0 && st.roomT < ASH.badgeT + 3.4 + 0.6 && !st.done) {
-    const a = clamp((ASH.badgeT + 4 - st.roomT) / 0.6, 0, 1), fs = big ? 19 : 13;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const bh = fs * 1.85;
-    const cpuSeat = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);   // 1-player mode: no keys for the computer
-    const tags = [[f, cpuSeat(f.id) ? NAMES[f.id] + ' (computer) fans the ash' : ashHow(f.id) === 'touch' ? 'Hold the fan button!' : 'Hold ' + ashKey(f.id, 'act') + ' to fan the ash'],
-      [ld, cpuSeat(ld.id) ? NAMES[ld.id] + ' (computer) leads the way' : ashHow(ld.id) === 'touch' ? 'Lead the way! Tap pull at levers' : 'Lead the way! Press ' + ashKey(ld.id, 'act') + ' at levers']].map(([p, msg]) => {
-      const w = ctx.measureText(msg).width + 20;
-      return { p, msg, w, x: clamp(p.x + p.w / 2, w / 2 + 4, W - w / 2 - 4), y: p.y - 40 - (big ? 10 : 0) };
-    });
-    // side by side when they would overlap: the leader's tag goes on top
-    const [a0, a1] = tags;
-    if (Math.abs(a0.x - a1.x) < (a0.w + a1.w) / 2 + 6 && Math.abs(a0.y - a1.y) < bh + 4) a1.y = Math.min(a1.y, a0.y - bh - 4);
-    for (const tg of tags) {
-      if (!tg.p.alive || st.bubbles.some(b => b.id === tg.p.id)) continue;
-      ctx.fillStyle = 'rgba(28,26,54,0.84)'; rr(tg.x - tg.w / 2, tg.y - fs * 0.92, tg.w, bh, fs * 0.92); ctx.fill();
-      boxes.push({ x0: tg.x - tg.w / 2, y0: tg.y - fs * 0.92, x1: tg.x + tg.w / 2, y1: tg.y - fs * 0.92 + bh });
-      text(tg.msg, tg.x, tg.y + 0.5, fs, tg.p.id === 0 ? '#ffb39f' : '#a9c6ff', 'center', 'body');
+  // ----- the ground
+  ground(st, t, V, a, b) {
+    const A = ASHPart, bot = V.y + V.h + 10, S = 12.5, tex = [0, 1, 2].map(k => GAMES.pic('ashBody' + k, 1012, 520, 1, (c, w, h) => { A.body(c, 1000, h, k); const s = c.canvas.width / w; c.drawImage(c.canvas, 0, 0, 12 * s, h * s, 1000, 0, 12, h); }));
+    for (const [x0, x1] of ASH.land) { if (x1 < a || x0 > b) continue; const k = this.kind((x0 + x1) / 2), T0 = tex[k], sx = T0.width / 1012, Y = x => ASH.y(clamp(x, x0, x1)); for (let x = Math.max(x0, Math.floor(a / S) * S); x < Math.min(x1, b); ) { const x2 = Math.min(x1, (Math.floor(x / S + 0.001) + 1) * S), w = x2 - x, y = Y(x), sl = (Y(x2) - y) / w, hh = Math.min(520, bot - y + 30); if (hh > 0) { ctx.transform(1, sl, 0, 1, x, y); ctx.drawImage(T0, ((x % 1000) + 1000) % 1000 * sx, 0, w * sx, hh * sx, 0, 0, w + 0.6, hh); if (hh >= 520) { ctx.fillStyle = ['#1c1830', '#150f22', '#4c3450'][k]; ctx.fillRect(0, 519, w + 0.6, bot - y - 480); } ctx.transform(1, -sl, 0, 1, -x, sl * x - y); } x = x2; }
+      for (const [X, s] of [[x0, 1], [x1, -1]]) { if (X < a - 60 || X > b + 60 || (s > 0 && X === 7300) || (s < 0 && X === 7300)) continue; const y = Y(X); ctx.fillStyle = A.g(ctx, X, 0, X + s * 40, 0, k === 1 ? 'rgba(255,130,60,0.34)' : 'rgba(180,170,220,0.34)', 'rgba(20,12,40,0)'); ctx.fillRect(Math.min(X, X + s * 40), y, 40, bot - y); if (k === 0) this.put(this.sp('vines', [-10, -8, 54, 260], c => { for (let i = 0; i < 6; i++) { const x = i * 7, l = 90 + (i * 57) % 150; A.line(c, '#4f8a54', 3, x, 0, x + 7, l * 0.5, x - 3, l); for (let j = 1; j < l / 13; j++) A.oval(c, x + (j & 1 ? 5 : -5), j * 13, 6.5, 3.4, ['#5f9a54', '#8fc462'][j & 1], j & 1 ? 0.6 : 2.5); } }), X, y + 2, Math.sin(t * 1.1 + X) * 0.012, s, 1); }
+      const line = (d, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); for (let x = Math.max(x0, a - 20); x < Math.min(x1, b + 20); x += 14) ctx.lineTo(x, Y(x) + d); if (x1 < b + 20) ctx.lineTo(x1, Y(x1) + d); ctx.stroke(); }; if (k === 0) { line(10, '#24504a', 16); line(5, '#3f7a54', 12); line(1.5, '#7fb862', 6); line(-0.5, '#c4e884', 2); } else if (k === 1) { line(6, '#1c1428', 10); line(2, '#8a6a7c', 5); line(0, '#e0a48c', 1.8); } else { line(6, '#c48a64', 14); line(2, '#f4cf98', 7); line(0, '#fff2cc', 2); }
+      if (k === 0) for (let i = Math.ceil(Math.max(x0, a) / 23); i * 23 < Math.min(x1, b) - 6; i++) { const h = hash(i, 5), x = i * 23 + h % 16, y = Y(x) + 2, w = Math.sin(t * 1.6 + x * 0.03) * 0.08; if (x < x0 + 6 || x > x1 - 6) continue; this.put(this.sp('tuft' + h % 4, [-22, -32, 22, 4], c => { const q = h % 4; if (q === 3) { A.shroomSmall(c, 0, -9, 7, '#58e6d4'); } else for (let j = -3; j < 4; j++) A.line(c, ['#3f8a54', '#8fc85c', '#5fa858'][(j + 3 + q) % 3], 3.2, j * 3, 2, j * 4, -10, j * 6 + q * 2, -17 - ((j * 7 + q * 5 + 21) % 11)); }), x, y, w); }
     }
-    ctx.restore();
-  }
-  // hint bubbles
-  for (const b of st.bubbles) {
-    const p = G.players[b.id]; if (!p.alive) continue;
-    const fs = big ? 19 : 13, a = clamp(Math.min(b.t, b.life - b.t) / 0.2, 0, 1);
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(b.s).width + 20, th = fs + (big ? 14 : 10), px = p.x + p.w / 2, x = clamp(px, w / 2 + 4, W - w / 2 - 4);
-    let by = Math.max(th + 6, p.y - (b.id === st.leader ? 40 : 20) - (big ? 8 : 0));
-    // two players side by side with a hint each: the second bubble stacks above the first (and above any badge)
-    const by0 = by;
-    for (let pass = 0; pass < 3; pass++) for (const q of boxes) if (x + w / 2 > q.x0 && x - w / 2 < q.x1 && by + 5 > q.y0 && by - th < q.y1) by = q.y0 - 7;
-    by = Math.max(th + 6, by);
-    // the tail points at its player; a lifted bubble has no tail, so it gets a dot in its player's colour instead
-    const lifted = by !== by0, dot = lifted ? th * 0.55 : 0, bw = w + dot, bx0 = clamp(x - bw / 2, 4, W - bw - 4);
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = PCOL[b.id]; ctx.lineWidth = 2;
-    rr(bx0, by - th, bw, th, th / 2); ctx.fill(); ctx.stroke();
-    boxes.push({ x0: bx0, y0: by - th, x1: bx0 + bw, y1: by + 5 });
-    if (!lifted) { ctx.beginPath(); ctx.moveTo(px - 5, by - 1); ctx.lineTo(px + 5, by - 1); ctx.lineTo(px, by + 5); ctx.closePath(); ctx.fill(); }
-    else { ctx.fillStyle = PCOL[b.id]; circle(bx0 + th * 0.5, by - th / 2, th * 0.2); ctx.fill(); }
-    text(b.s, bx0 + dot + bw / 2 - dot / 2, by - th / 2 + 0.5, fs, C.ink, 'center', 'body');
-    ctx.restore();
-  }
-  // pops ("Poof!", "Camp!"): kept on screen, and lifted above any badge, bubble or older pop they would cover
-  for (const q of st.pops) {
-    const size = q.size * (big ? 1.3 : 1);
-    ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(q.s).width + size * 0.3, h = size * 1.1, x = clamp(q.x, w / 2 + 6, W - w / 2 - 6);
-    let y = Math.max(24, q.y - q.t * 30);
-    for (let pass = 0; pass < 3; pass++) for (const b of boxes) if (x + w / 2 > b.x0 - 4 && x - w / 2 < b.x1 + 4 && y + h / 2 > b.y0 - 4 && y - h / 2 < b.y1 + 4) y = b.y0 - h / 2 - 6;
-    y = Math.max(h / 2 + 4, y);
-    ctx.globalAlpha = clamp(1.1 - q.t, 0, 1); bigText(q.s, x, y, size, q.col); ctx.globalAlpha = 1;
-    boxes.push({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });   // a newer pop goes above this one
-  }
-}
-// the fanner's big palm-leaf fan, waving while it blows
-function ashFanShape(st, p, t) {
-  const dir = p.face, on = st.fan.on, hx = p.x + p.w / 2 + dir * 9, hy = p.y + p.h * 0.62;
-  const wave = on ? Math.sin(st.fan.ph) * 0.35 : Math.sin(t * 2) * 0.05;
-  ctx.save(); ctx.translate(hx, hy); ctx.scale(dir, 1); ctx.rotate(-0.55 + wave);
-  ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(10, -8); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.translate(10, -8);
-  ctx.fillStyle = on ? '#58c46e' : '#4caf5c'; ctx.strokeStyle = '#2e7f45'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 22, -1.25, 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = 'rgba(30,90,50,0.6)'; ctx.lineWidth = 1.2;
-  for (let k = 0; k < 5; k++) { const a = -1.25 + k * 0.46; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 21, Math.sin(a) * 21); ctx.stroke(); }
-  ctx.restore();
-}
-// the leader's explorer hat, with any ash piled on it
-function ashHatShape(st, p, t) {
-  const cx = p.x + p.w / 2, top = p.y + p.h - p.h * p.sy;
-  ctx.fillStyle = '#c9a66b'; ctx.beginPath(); ctx.ellipse(cx, top + 2, 15, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e0c48a'; ctx.beginPath(); ctx.ellipse(cx, top + 1, 9, 8, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#8a5833'; ctx.fillRect(cx - 9, top - 1, 18, 2.5);
-  for (let k = 0; k < st.hat; k++) {
-    const y = top - 6 - k * 7, w = 12 - k * 2;
-    ctx.fillStyle = '#8e8598'; ctx.beginPath(); ctx.ellipse(cx + (k % 2 ? 2 : -2), y, w, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#b9b1c2'; circle(cx - 3 + (k % 2 ? 3 : 0), y - 2, 3); ctx.fill();
-  }
-  if (st.hat >= ASH.hatMax && Math.floor(t * 3) % 2) text('?', cx + 16, top - 10, 16, '#fff', 'center');
-}
-// the friendly parrot guide
-function ashParrot(st, t) {
-  const pr = st.parrot, s = hudBig() ? 1.25 : 1, x = pr.x, y = pr.y + (pr.perch && !reduceMotion ? Math.sin(t * 3) * 2 : 0);
-  ctx.save(); ctx.translate(x, y); ctx.scale(pr.face * s, s);
-  if (pr.gold) { ctx.fillStyle = 'rgba(255,215,90,0.35)'; circle(0, 0, 20); ctx.fill(); }
-  ctx.fillStyle = '#3a7fd6'; ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(-20, 12); ctx.lineTo(-17, 2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = pr.gold ? C.gold : '#e8344e'; ctx.beginPath(); ctx.ellipse(0, 0, 10, 8, -0.2, 0, Math.PI * 2); ctx.fill();
-  circle(7, -7, 6); ctx.fill();
-  ctx.fillStyle = '#ffd75e'; ctx.beginPath(); ctx.moveTo(12, -8); ctx.quadraticCurveTo(18, -6, 13, -2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff'; circle(8, -8, 2.4); ctx.fill(); ctx.fillStyle = C.ink; circle(8.6, -8, 1.2); ctx.fill();
-  const fl = pr.perch ? 0.1 : Math.sin(pr.flap) * 0.9;
-  ctx.fillStyle = '#3fa45a'; ctx.save(); ctx.translate(-2, -1); ctx.rotate(-0.3 + fl); ctx.beginPath(); ctx.ellipse(-4, 0, 9, 4.5, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  if (pr.perch) { ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, 8); ctx.lineTo(-3, 11); ctx.moveTo(3, 8); ctx.lineTo(3, 11); ctx.stroke(); }
-  ctx.restore();
-  if (pr.squawk > 0) bigText('Squawk!', x, y - 26 * s, hudBig() ? 18 : 13, pr.gold ? C.gold : '#fff');
-}
+  },
+  pits(st, t, V, a, b) { // what is seen in the holes of the forest; the gorge stays open
+    const A = ASHPart, bot = V.y + V.h; for (const [x0, x1, y] of [[900, 1020, 600], [1560, 2000, 606], [2700, 2830, 566], [3180, 3860, 560]]) if (x1 > a && x0 < b) { ctx.fillStyle = A.g(ctx, 0, y + 30, 0, y + 330, 'rgba(26,42,66,0)', 'rgba(30,58,80,0.9)', '#0c1026'); ctx.fillRect(x0 - 4, y + 10, x1 - x0 + 8, bot - y); for (let i = 0; i < (x1 - x0) / 44; i++) { const h = hash(i, x0), x = x0 + 14 + i * 44, r = 60 + h % 40, Y = y + 270 + Math.sin(t * 0.7 + i) * 9 + (h >>> 8) % 40; ctx.globalAlpha = 0.5; ctx.drawImage(softPuff('#6a7ca8'), x - r, Y - r, r * 2, r * 2); ctx.globalAlpha = 1; } }
+    if (a < 6900 && b > 4400) for (const [x0, x1] of [[4500, 5020], [5980, 6760]]) for (let i = 0; i < (x1 - x0) / 70; i++) { const h = hash(i, x0), x = x0 + 30 + i * 70 + Math.sin(t * 0.3 + i) * 20, r = 90 + h % 60, y = 900 + Math.sin(t * 0.5 + i * 1.3) * 14; ctx.globalAlpha = 0.55; ctx.drawImage(softPuff('#8fb4c4'), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
+    const N = ASH.needle; if (N[0] > a - 160 && N[0] < b + 160) this.put(this.sp('needle', [-124, -24, 124, 700], c => A.needle(c)), N[0], N[1] + 6);
+  },
+  trees(st, t, a, b) {
+    const A = ASHPart, blow = Math.min(1, st.blast ? 1.6 - st.blast * 0.3 : 0); if (a < 160) this.put(this.sp('hut', [-150, -232, 150, 8], c => A.hut(c)), -70, ASH.y(-70) + 4, 0, 1.15, 1.15);
+    for (let i = Math.floor((a - 220) / 128); i * 128 < b + 220; i++) { const h = hash(i, 17), x = i * 128 + h % 74, y0 = ASH.y(x); if (y0 === null || ASH.y(x - 26) === null || ASH.y(x + 26) === null || (x > -230 && x < 110) || (x > 5470 && x < 5680)) continue; const y = y0 + 6, k = this.kind(x), q = (h >>> 6) % 10, s = 0.8 + ((h >>> 11) % 50) / 90, w = Math.sin(t * 0.9 + x) * 0.012 + blow * 0.1; if (k === 0) { if (q < 3) this.put(this.sp('fig' + (q & 1), [-236, -476, 236, 14], c => A.fig(c, 306, 4 + (q & 1))), x, y, 0, s * 1.05, s * 1.1); else if (q < 5) this.put(this.sp('palm' + (q & 1), [-150, -400, 210, 8], c => A.palm(c, 250, 3 + (q & 1))), x, y, w, s * (q & 1 ? -1 : 1), s); else if (q < 7) this.put(this.sp('fern' + (q & 1), [-110, -100, 110, 30], c => A.fern(c, 96, q)), x, y, w, s, s); else if (q < 9) this.put(this.sp('ban', [-150, -200, 150, 8], c => A.banana(c, 170, 3)), x, y, w * 1.4, s, s); else { this.put(this.sp('shr', [-60, -80, 70, 6], c => A.shroom(c, 60, '#58e6d4')), x, y, 0, s, s); Lumen.lamp(x, y - 40, 130, '#58e6d4', 0.6); } }
+      else if (k === 1) { if (q < 4) this.put(this.sp('dead' + (q & 1), [-110, -230, 110, 8], c => { const R = Brush.rng(q & 1 ? 5 : 8), go = (x, y, a, l, w) => { const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l; A.line(c, w > 6 ? '#2c2036' : '#3a2a42', w, x, y, nx, ny); if (w > 2.4) { go(nx, ny, a - R(0.2, 0.7), l * R(0.62, 0.8), w * 0.62); go(nx, ny, a + R(0.2, 0.7), l * R(0.62, 0.8), w * 0.62); } }; go(0, 4, -1.6, 66, 17); }), x, y, 0, s, s); else this.put(this.sp('crag' + (q & 1), [-90, -130, 90, 10], c => { const R = Brush.rng(q & 1 ? 2 : 6), P = [-80, 8]; for (let j = 0; j < 7; j++) P.push(-66 + j * 22, -30 - Math.sin((j + 0.5) / 7 * 3.14) * R(40, 90)); P.push(80, 8); A.poly(c, P, A.g(c, -70, -120, 70, 8, '#6a5068', '#35283e', '#1c1428')); for (let j = 0; j < 5; j++) A.line(c, 'rgba(255,120,60,0.55)', 2.4, -40 + j * 20, 4, -34 + j * 18, -16, -44 + j * 21, -30 - j % 2 * 14); }), x, y, 0, s, s); }
+      else if (x < 10780 || x > 11620) this.put(this.sp('palm' + (q & 1), [-150, -400, 210, 8], c => A.palm(c, 250, 3 + (q & 1))), x, y, w, s, s); }
+    if (4230 > a - 200 && 4230 < b + 200) this.put(this.sp('banB', [-190, -260, 190, 8], c => A.banana(c, 226, 9)), 4236, ASH.y(4236) + 5, Math.sin(t) * 0.02);
+  },
+  animal([x, k, up], t) { const A = ASHPart, y = ASH.y(x) - up + 2, hop = Math.max(0, Math.sin(t * 2.2 + x)) * (k === 4 || k === 0 ? 5 : 2); if (up) this.put(this.sp('branch', [-76, -640, 76, 30], c => { for (const s of [-1, 1]) { A.line(c, '#4f8a54', 3.4, s * 50, 4, s * 56, -300, s * 48, -640); for (let j = 1; j < 40; j++) A.oval(c, s * (51 + Math.sin(j * 0.3) * 3) + (j & 1 ? 5 : -5), -j * 16, 6, 3, ['#5f9a54', '#86b85c'][j & 1], j & 1 ? 0.6 : 2.5); } A.line(c, '#6a4a48', 11, -66, 12, 0, 3, 62, 4); A.line(c, '#b08070', 3, -62, 8, 0, -1, 58, 0); for (const [x, y] of [[-40, 6], [26, 2], [52, 4]]) A.leaf(c, x, y, 26, 1 + x * 0.01, 8, '#5fa858', 2); }), x, y + 2); this.put(this.sp('beast' + k, [-50, -92, 72, 42], c => A.beast(c, k)), x, y - hop, 0, G.mst.h[0].x > x ? 1 : -1, 1); },
+  pad(q, t) { // the night flower: closed it is a bud, open it carries them
+    const A = ASHPart, o = q.open, y = q.y + q.dip * 9 + 6, e = o * o * (3 - 2 * o); this.put(this.sp('stem', [-110, -4, 110, 340], c => A.stem(c)), q.x, y - 8); const P = [[0, [-1.5, 1.5, -1.18, 1.18]], [1, [-0.9, 0.9, -0.5, 0.5]], [2, [-0.2, 0.2]]]; ctx.save(); ctx.translate(q.x, y + 8); for (const [k, L] of P) for (const r of L) this.put(this.sp('petal' + k, [-32, -80, 32, 4], c => A.petal(c, k)), 0, 0, r * (0.1 + 0.95 * e) + Math.sin(t * 1.3 + r) * 0.02, 0.8 + e * 0.12, 0.92); if (e > 0.1) { ctx.globalAlpha = e; A.oval(ctx, 0, -10, 60 * e, 9, '#ffe9a8'); A.oval(ctx, 0, -12, 46 * e, 5, '#fff8dc'); ctx.globalAlpha = 1; } ctx.restore(); Lumen.lamp(q.x, y - 24, 90 + e * 150, '#ff9ad8', 0.35 + e * 0.6);
+  },
+  bridge(B, t) { // it unrolls from Pip's side
+    const A = ASHPart, k = B.k; for (const [x, y] of [[B.x0 - 6, B.y0], [B.x1 + 6, B.y1]]) { A.line(ctx, '#5c3c38', 9, x, y + 8, x, y - 46); A.line(ctx, '#a87850', 4, x - 2, y + 4, x - 2, y - 44); } if (!k) { const x = B.x1 - 8; for (let r = 19; r > 3; r -= 5) { A.dot(ctx, x, B.y1 - 18, r, r % 10 === 4 ? '#c08a54' : '#8a5a40'); } return; } const n = Math.round((B.x1 - B.x0) / 20), m = Math.max(1, Math.floor(n * k)); const at = i => { const x = B.x1 - (B.x1 - B.x0) * i / n; return [x, this.bridgeY(B, x) + (k < 1 ? Math.max(0, i - m + 6) * 6 : 0)]; };
+    for (const d of [0, -40]) { ctx.strokeStyle = d ? '#e0b478' : '#8a5a40'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i <= m; i++) { const [x, y] = at(i); ctx.lineTo(x, y + d + 4); } ctx.stroke(); } const s = this.sp('plk', [-11, -3, 11, 10], c => { A.poly(c, [-9.4, 0, 9.4, 0, 9.4, 7, -9.4, 7], A.g(c, 0, 0, 0, 7, '#d9a468', '#8a5638')); c.fillStyle = 'rgba(255,240,200,0.5)'; c.fillRect(-9, 0, 18, 1.4); }); for (let i = 0; i <= m; i++) { const [x, y] = at(i); this.at(s, x, y); if (i % 4 === 0) A.line(ctx, '#e0b478', 2, x, y, x, y - 36); }
+  },
+  lift(st, t, a, b) {
+    const L = ASH.lift; if (L.x < a - 320 || L.x > b + 320) return; const A = ASHPart, y = st.lift.y, top = L.y1 - 178; A.line(ctx, '#5c3c38', 13, ASH.winch - 24, 222, ASH.winch - 34, top); A.line(ctx, '#a87850', 5, ASH.winch - 27, 220, ASH.winch - 37, top); A.line(ctx, '#5c3c38', 11, ASH.winch - 36, top + 4, L.x - 6, top - 6); A.line(ctx, '#a87850', 4, ASH.winch - 36, top + 1, L.x - 6, top - 9); A.line(ctx, '#e8c890', 3, L.x, top, L.x, y - 150); A.dot(ctx, L.x, top, 10, '#8a5638'); A.dot(ctx, L.x, top, 4, '#f0c884');
+    this.at(this.sp('basket', [-60, -164, 60, 40], c => A.basket(c)), L.x, y); const wx = ASH.winch, wy = 190; A.line(ctx, '#5c3c38', 8, wx - 16, 222, wx, wy); A.line(ctx, '#5c3c38', 8, wx + 16, 222, wx, wy); ctx.save(); ctx.translate(wx, wy); ctx.rotate(-st.lift.k * 1.6); A.dot(ctx, 0, 0, 17, '#8a5638'); A.dot(ctx, 0, 0, 12, '#e0b478'); for (let i = 0; i < 4; i++) { ctx.rotate(1.5708); A.line(ctx, '#7a4a38', 5, 0, 0, 25, 0); A.dot(ctx, 25, 0, 4, '#f0c884'); } ctx.restore();
+  },
 
-/* ---------- HUD: time, Oops and footprints top right; news top centre ---------- */
-function ashHud(st) {
-  const big = hudBig(), fs = big ? 20 : 14, h = big ? 40 : 28;
-  const found = st.marks.filter(m => m.found).length;
-  const parts = [fmtTime(G.time), 'Falls ' + G.falls, found + '/' + st.marks.length];
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const ws = parts.map(s => ctx.measureText(s).width), gap = fs * 1.1, icon = fs * 1.2;
-  const w = ws[0] + ws[1] + ws[2] + gap * 2 + icon + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-  let x = x0 + 15;
-  text(parts[0], x, cy, fs, C.paper, 'left', 'body'); x += ws[0] + gap;
-  text(parts[1], x, cy, fs, G.falls ? '#ffd2a8' : C.paper, 'left', 'body'); x += ws[1] + gap;
-  ashPrints({ x: x + icon / 2, y: cy + fs * 0.35, found: false, t: 1 }, 1, false);
-  x += icon;
-  text(parts[2], x, cy, fs, C.gold, 'left', 'body');
-  // the news: gold help, gates and bridges
-  const n = st.news;
-  if (n && G.mode === 'play') {
-    const a = clamp(Math.min(n.t / 0.2, (n.life - n.t) / 0.3), 0, 1), nfs = big ? 20 : 14, nh = big ? 34 : 26;
-    ctx.font = '700 ' + nfs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const nw = ctx.measureText(n.s).width + 32, ny = big ? 84 : 14;
-    ctx.save(); ctx.globalAlpha = a;
-    const px = pill(W / 2, ny, nw, nh, 'center');
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(px, ny, nw, nh, nh / 2); ctx.stroke(); }
-    text(n.s, W / 2, ny + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
-    ctx.restore();
-  }
-}
+  // ----- lava: it glows and bubbles, and the fan makes a dark road on it
+  lava(st, L, t, V) {
+    const A = ASHPart, y = ASH.hot, bot = V.y + V.h + 10; const G9 = ctx.createLinearGradient(0, y - 8, 0, y + 230); for (const [k, q] of [[0, '#fff4b0'], [0.07, '#ffc850'], [0.24, '#ff8a34'], [0.5, '#e0482c'], [0.78, '#8c2040'], [1, '#3c1034']]) G9.addColorStop(k, q); ctx.fillStyle = G9; ctx.beginPath(); ctx.moveTo(L.x0 - 14, bot); for (let x = L.x0 - 14; x <= L.x1 + 14; x += 10) ctx.lineTo(x, y + Math.sin(x * 0.03 + t * 1.7) * 3 + Math.sin(x * 0.071 - t * 2.3) * 2); ctx.lineTo(L.x1 + 14, bot); ctx.fill();
+    for (let i = 0; i < (L.x1 - L.x0) / 34; i++) { const h = hash(i, L.x0), x = L.x0 + 14 + ((i * 34 + t * (12 + h % 10)) % (L.x1 - L.x0 - 28)), Y = y + 18 + (h >>> 7) % 150, w = 16 + (h >>> 3) % 40; ctx.fillStyle = i % 3 ? 'rgba(150,30,50,0.4)' : 'rgba(255,240,150,0.55)'; ctx.beginPath(); ctx.ellipse(x, Y + Math.sin(t + i) * 4, w, 4 + (h >>> 9) % 6, 0, 0, 6.3); ctx.fill(); } for (let i = 0; i < (L.x1 - L.x0) / 110; i++) { const h = hash(i, L.x0 + 7), u = (t * (0.5 + (h % 30) / 90) + i * 0.37) % 1, x = L.x0 + 40 + i * 110 + h % 50, c = L.c[Math.floor((x - L.x0) / ASH.cell)] || 0; if (c > 0.2) continue; if (u < 0.7) { const r = 4 + u * 14; ctx.fillStyle = '#ffd25a'; ctx.beginPath(); ctx.arc(x, y + 2, r, 3.1416, 6.2832); ctx.fill(); ctx.fillStyle = '#fff6c4'; circle(x - r * 0.3, y - r * 0.45, r * 0.22); ctx.fill(); } else for (let j = 0; j < 4; j++) { const q = (u - 0.7) / 0.3; ctx.fillStyle = '#ffc04a'; circle(x + (j - 1.5) * q * 22, y - Math.sin(q * 3.14) * (22 + j % 2 * 14), 3.4 * (1 - q) + 1); ctx.fill(); } }
+    for (let i = 0; i < L.c.length; i++) { const c = L.c[i]; if (c < 0.05) continue; const x = L.x0 + i * ASH.cell, h = hash(i, 3), d = c > 0.34 ? 0 : (0.34 - c) * 40, k = Math.min(1, c * 2.4); ctx.globalAlpha = k; const Y = y - 6 + d + Math.sin(t * 1.4 + i) * 1; ctx.fillStyle = A.g(ctx, 0, Y, 0, Y + 24, '#7a5c70', '#3a2838', '#20141f'); ctx.beginPath(); ctx.moveTo(x - 2, Y + 3 - h % 3); ctx.lineTo(x + 12, Y - (h >>> 3) % 3); ctx.lineTo(x + ASH.cell + 1, Y + 2 - (h >>> 5) % 3); const e0 = 9 + (hash(i, 8) >>> 5) % 17, e1 = 9 + (hash(i + 1, 8) >>> 5) % 17, em = 12 + (h >>> 8) % 24; ctx.lineTo(x + ASH.cell + 1, Y + e1); ctx.lineTo(x + 12 + (h >>> 4) % 9, Y + em); ctx.lineTo(x - 1, Y + e0); ctx.fill(); ctx.strokeStyle = `rgba(255,${120 + (1 - c) * 100 | 0},60,${0.25 + (1 - c) * 0.75})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 4, Y + 16); ctx.lineTo(x + 9 + h % 8, Y + 8); ctx.lineTo(x + 16 + h % 5, Y + 11); ctx.stroke(); ctx.strokeStyle = 'rgba(240,210,220,0.65)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, Y + 2); ctx.lineTo(x + 12, Y); ctx.lineTo(x + ASH.cell - 1, Y + 1); ctx.stroke(); ctx.globalAlpha = 1; if (c > 0.6 && (h + Math.floor(t * 3)) % 11 === 0) FX.smoke(x + 14, Y - 4, 1, 'rgba(230,220,235,0.3)', 10); }
+    for (let x = Math.max(L.x0 + 60, V.x - 100); x < Math.min(L.x1, V.x + V.w + 100); x += 170) Lumen.lamp(x, y - 14, 280, '#ff7a3a', 0.62);
+  },
+  cinders(st, t, V, a, b) {
+    for (const r of st.rains) { if (r.x1 < a || r.x0 > b || (!r.on && !r.warn)) continue; const w = r.x1 - r.x0; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = r.on ? 0.5 : 0.5 * r.warn * (0.6 + 0.4 * Math.sin(t * 16)); for (let i = 0; i < w / 90; i++) { const x = r.x0 + 45 + i * 90; ctx.drawImage(softPuff('#ff7a3a'), x - 90, V.y - 90, 180, 180); } ctx.restore(); if (!r.on) continue; const P = st.h[0], cover = P.tool > 0.6 && !P.out; for (let i = 0; i < w / 9; i++) { const h = hash(i, r.x0), sp = 620 + h % 260, span = ASH.hot - V.y + 30, y = V.y - 20 + ((h % 997) + t * sp) % span, x = r.x0 + (h >>> 8) % w + (y - V.y) * 0.08; if (cover && Math.abs(x - P.x) < 96 && y > P.y - 84) continue; ctx.strokeStyle = i % 3 ? '#ff9a3c' : '#ffe08a'; ctx.lineWidth = 2 + h % 2; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(x - 1.6, y - 20); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = '#fff2b0'; circle(x, y, 2 + h % 2); ctx.fill(); } ctx.globalAlpha = 1; if (cover && P.x > r.x0 - 60 && P.x < r.x1 + 60 && Math.random() < 0.7) FX.sparks(P.x + (Math.random() - 0.5) * 170, P.y - 92, 2, '#ffc060', -1.57, 1.1, 170); }
+  },
 
-/* ---------- sounds ---------- */
-Sfx.extra.ashFanOn = function (p) { this.tone(300 * p, 0.12, 'triangle', 0.03, 520 * p); };
-Sfx.extra.ashWhoosh = function (p) { this.tone(620 * p, 0.2, 'sawtooth', 0.008, 260 * p); this.tone(180, 0.18, 'triangle', 0.015, 120); };
-Sfx.extra.ashPoof = function () { this.tone(500, 0.25, 'sawtooth', 0.025, 120); this.tone(160, 0.3, 'triangle', 0.06, 70, 0.03); [880, 1175].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.035, null, 0.12 + i * 0.06)); };
-Sfx.extra.ashGust = function (p) { this.tone(260 * p, 0.35, 'sine', 0.05, 700 * p); };
-Sfx.extra.ashGustLand = function () { [659, 880, 1175].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.ashLever = function () { this.tone(140, 0.12, 'square', 0.05, 90); this.tone(620, 0.06, 'triangle', 0.04, null, 0.08); };
-Sfx.extra.ashGate = function () { [0, 0.05, 0.1, 0.15].forEach((d, i) => this.tone(520 - i * 60, 0.06, 'square', 0.03, null, d)); };
-Sfx.extra.ashPlank = function () { this.tone(300 + Math.random() * 60, 0.05, 'triangle', 0.045, 200); };
-Sfx.extra.ashMark = function (p) { this.tone(1175 * p, 0.07, 'triangle', 0.04); this.tone(1568 * p, 0.1, 'triangle', 0.035, null, 0.05); };
-Sfx.extra.ashCamp = function () { this.tone(200, 0.25, 'sawtooth', 0.02, 600); [523, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, 0.1 + i * 0.08)); };
-Sfx.extra.ashCall = function (p) { this.tone(1400 * p, 0.06, 'square', 0.035, 1900 * p); this.tone(1700 * p, 0.08, 'square', 0.03, 1200 * p, 0.08); };
-Sfx.extra.ashOops = function (p) { this.tone(500 * p, 0.25, 'triangle', 0.05, 180 * p); };
-Sfx.extra.ashSizzle = function () { this.tone(1400, 0.3, 'sawtooth', 0.016, 300); this.tone(220, 0.2, 'triangle', 0.04, 440, 0.05); };
-Sfx.extra.ashPopBack = function (p) { this.tone(400 * p, 0.1, 'triangle', 0.045, 800 * p); };
-Sfx.extra.ashHop = function (p) { this.tone(700 * p, 0.12, 'triangle', 0.04, 350 * p); };
-Sfx.extra.ashRumble = function () { [0, 0.08, 0.16, 0.24].forEach((d, i) => this.tone(70 - i * 5, 0.1, 'square', 0.035, 50, d)); };
-Sfx.extra.ashPlop = function () { this.tone(240, 0.1, 'sine', 0.07, 120); };
-Sfx.extra.ashHatOff = function () { this.tone(400, 0.2, 'sawtooth', 0.015, 1200); this.tone(990, 0.08, 'triangle', 0.04, null, 0.12); };
-Sfx.extra.ashLucky = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-Sfx.extra.ashHorn = function () { this.tone(196, 0.6, 'sawtooth', 0.04); this.tone(247, 0.6, 'sawtooth', 0.03, null, 0.05); this.tone(294, 0.7, 'triangle', 0.04, null, 0.65); };
-MODES.ash.test = { ASH, ashInCone, ashNextJob, ashNextTarget, ashLeverNear, ashSeeR };
+  // ----- glow bugs: asleep in a leaf cup, and on their way to the lantern
+  sleepers(st, t, a, b) { for (const q of st.bugs) { if (q.awake || q.x < a - 40 || q.x > b + 40) continue; const y = q.y + Math.sin(t * 1.3 + q.i) * 4; this.put(this.sp('cup', [-30, -22, 30, 26], c => { for (const s of [-1, 1]) ASHPart.leaf(c, 0, 14, 34, s > 0 ? -0.5 : 3.64, 9, '#4f9a6a', 3); ASHPart.line(c, '#4f9a6a', 2.4, 0, 14, 2, 18, 0, 25); }), q.x, y); for (let i = 0; i < 5; i++) { const x = q.x - 14 + i * 7, Y = y + 3 - Math.sin(i / 4 * 3.14) * 9 + Math.sin(t * 2 + i * 1.7) * 1.6; ctx.fillStyle = `rgba(214,255,130,${0.55 + 0.3 * Math.sin(t * 2.2 + i)})`; circle(x, Y, 3); ctx.fill(); } Lumen.lamp(q.x, y, 70, '#d0ff7a', 0.45 + 0.15 * Math.sin(t * 2 + q.i)); } },
+  flies(st, t) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const P = softPuff('#c8ff6a'); for (const q of st.swarm) { if (q.t < 0) continue; const v = Math.hypot(q.vx, q.vy), n = 5; for (let i = 0; i < n; i++) { const k = 1 - i / n, x = q.x - q.vx * i * 0.012, y = q.y - q.vy * i * 0.012, r = 11 * k; ctx.globalAlpha = 0.75 * k; ctx.drawImage(P, x - r, y - r, r * 2, r * 2); } ctx.globalAlpha = 1; ctx.fillStyle = '#f8ffd0'; circle(q.x, q.y, 2.8); ctx.fill(); if (v < 60 || (q.ph | 0) % 3 === 0) Lumen.lamp(q.x, q.y, 60, '#d0ff7a', 0.5); } ctx.restore(); },
+
+  // ----- the two of them and what they carry
+  heroes(st, t) {
+    st.h.forEach((h, i) => { const run = h.g && Math.abs(h.vx) > 20; let hands = null, pose = '', mood = null, rot = 0; const k = h.tool, f = h.face, S = ASH.S; if (h.out) { rot = h.out * 9; mood = 'sad'; } if (h.stun) mood = 'dizzy';
+      if (!i) { const open = k > 0.3; if (open && !h.g && !h.out) { hands = [[-7, -41], [7, -41]]; rot = clamp(h.vx / 900, -0.35, 0.35) + Math.sin(t * 5) * 0.06; mood = h.ride ? 'happy' : 'wow'; } else if (open) hands = f > 0 ? [[-9, -41], [15, -22]] : [[-15, -22], [9, -41]]; else hands = f > 0 ? [[-13, -10], [17, -15 + (run ? Math.sin(h.ph * 0.09) * 2 : 0)]] : [[-17, -15 + (run ? Math.sin(h.ph * 0.09) * 2 : 0)], [13, -10]]; if (st.winch === 1) hands = [[Math.cos(t * 9) * 6 + 8, -20 + Math.sin(t * 9) * 7], [Math.cos(t * 9) * 6 + 13, -20 + Math.sin(t * 9) * 7]]; } else { const a = this.ang(h), w = Math.sin(t * 21) * 5 * k; hands = k > 0.2 ? [[Math.cos(a) * 12 - f * 2 + w * 0.3, -20 + Math.sin(a) * 9 + w], [Math.cos(a) * 16 + f * 2, -23 + Math.sin(a) * 10 + w]] : f > 0 ? [[-9, -19], [10, -24]] : [[-10, -24], [9, -19]]; if (k > 0.3) mood = 'fierce'; }
+      const back = () => { if (i) this.fan(h, t); else if (k <= 0.05) this.lanternDraw(st, h, t); }; if (i) back(); GAMES.hero(i, h.x, h.y, { s: S, rot, face: f, pose, hands, mood, vx: h.g ? h.vx : 0, vy: h.vy, air: !h.g, stun: h.stun > 0, shade: !!h.g }); if (!i) { this.lanternDraw(st, h, t); if (k > 0.05 && !h.out) this.leafDraw(h, t); } });
+  },
+  lanternDraw(st, h, t) {
+    const A = ASHPart, f = h.face, sw = Math.sin(t * 4 + h.ph * 0.05) * 0.12 - clamp(h.vx / 1600, -0.2, 0.2), k = st.got / st.total, X = h.x + f * 20, x = h.x + f * 36, y = h.y - 52; A.line(ctx, '#7a4a38', 4, X - f * 2, h.y - 8, X + f * 2, h.y - 46, x, y); ctx.save(); ctx.translate(x, y); ctx.rotate(sw); A.line(ctx, '#e0b478', 1.6, 0, 0, 0, 7); blitSprite(this.lant(), 0, 0); const n = 2 + Math.round(k * 9); for (let i = 0; i < n; i++) { ctx.fillStyle = '#f4ffb0'; circle(Math.sin(t * 2.3 + i * 2.1) * 6, 22 + Math.cos(t * 1.9 + i * 1.3) * 7, 1.9); ctx.fill(); } ctx.restore(); const R = 210 + k * 130 + (st.glow || 0) * 40; Lumen.lamp(x, y + 22, R, '#e8f48a', 0.62); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.24 + (st.glow || 0) * 0.16; ctx.drawImage(softPuff('#d8ff7a'), x - 30, y - 8, 60, 60); ctx.restore(); },
+  lant() { const A = ASHPart; return this.sp('lant', [-13, 4, 13, 38], c => { A.poly(c, [-6, 9, 0, 5, 6, 9], '#8a5638'); A.poly(c, [-9, 10, 9, 10, 9, 13, -9, 13], '#e0b478'); c.fillStyle = 'rgba(226,255,176,0.5)'; c.beginPath(); c.ellipse(0, 22, 9.4, 10, 0, 0, 6.3); c.fill(); A.poly(c, [-8, 31, 8, 31, 9, 35, -9, 35], '#e0b478'); for (const s of [-1, 0, 1]) A.line(c, 'rgba(138,86,56,0.8)', 1.4, s * 6, 13, s * 10, 22, s * 6, 31); }); },
+  leafDraw(h, t) { const A = ASHPart, k = h.tool, air = !h.g, y = h.y - 50 * ASH.S - (air ? 12 : 4), b = air ? Math.sin(t * (h.ride ? 24 : 7)) * (h.ride ? 0.05 : 0.03) : 0, s = this.sp('big', [-8, -34, 112, 34], c => { A.leaf(c, 0, 0, 106, 0, 27, '#5fae54', 7, 0.12); }); ctx.save(); ctx.translate(h.x, y); ctx.rotate(b + clamp(h.vx / 1500, -0.2, 0.2)); for (const d of [-1, 1]) this.put(s, 0, 0, d > 0 ? 0.24 - 0.2 * (air ? 1 : 0) : 3.1416 - 0.24 + 0.2 * (air ? 1 : 0), k, k * (d > 0 ? 1 : -1)); A.line(ctx, '#d4f08a', 3.4, 0, 0, 0, air ? 16 : 34); ctx.restore(); },
+  fan(h, t) { const A = ASHPart, k = h.tool, a = this.ang(h), w = Math.sin(t * 21) * 0.62 * k, base = k > 0.1 ? a : -1.5708 - h.face * 0.62, x = h.x + (k > 0.1 ? Math.cos(a) * 16 : -h.face * 4), y = h.y - 24 * ASH.S + (k > 0.1 ? Math.sin(a) * 12 : 0); this.put(this.sp('fan', [-8, -40, 92, 40], c => { A.line(c, '#7a4a38', 6, 0, 0, 34, 0); A.line(c, '#c08a54', 2.4, 0, -1, 34, -1); for (let i = 0; i < 11; i++) { const q = (i - 5) * 0.24; A.leaf(c, 30, 0, 56 - Math.abs(i - 5) * 2, q, 9, i & 1 ? '#e8b25c' : '#d9584a', i); } A.dot(c, 31, 0, 7, '#fff0cc'); A.dot(c, 31, 0, 4, '#3fa8a4'); }), x, y, base + w, 1.05, (1.05 - Math.abs(w) * 0.5)); },
+  wind(st, t) {
+    const b = st.h[1]; if (b.tool < 0.3 || b.out) return; const a = this.ang(b), x = b.x + b.face * 26, y = b.y - 28, P = st.h[0], far = P.ride ? Math.min(820, Math.hypot(P.x - x, P.y - y) + 60) : ASH.reach + 40; ctx.save(); ctx.translate(x, y); ctx.rotate(P.ride && b.aim < 0.5 ? Math.atan2(P.y - 60 - y, P.x - x) : a); ctx.lineCap = 'round'; for (let i = 0; i < 15; i++) { const u = (t * 1.9 + i * 0.367) % 1, h = hash(i, 2), sp = ((h % 100) / 50 - 1) * 0.42, d = 26 + u * far, w = Math.sin(d * 0.03 + i) * 7, l = 34 + u * 40; ctx.globalAlpha = Math.sin(u * 3.14) * 0.62 * b.tool; ctx.strokeStyle = i % 3 ? '#ffffff' : '#c4f0e0'; ctx.lineWidth = 2.2 + (h % 3); const s2 = P.ride ? sp * 0.5 : sp; ctx.beginPath(); ctx.moveTo(d - l, (d - l) * s2 + w); ctx.quadraticCurveTo(d - l * 0.4, d * s2 - w, d, d * s2 + w * 0.6); if (i % 4 === 0) ctx.arc(d, d * s2 - 8, 8, 1.6, 5.4, true); ctx.stroke(); } ctx.globalAlpha = 1; for (let i = 0; i < 4; i++) { const u = (t * 1.3 + i / 4) % 1, d = 30 + u * far; this.put(this.sp('lf', [-10, -6, 12, 6], c => ASHPart.leaf(c, -8, 0, 18, 0, 4.6, '#8fc85c', 2)), d, Math.sin(u * 9 + i * 2) * 22 * (0.4 + u), u * 14 + i); } ctx.restore();
+  },
+});
+// ----- what is far away: 0 the morning, 1 the ash forest, 2 the gorge, 3 the hot river, 4 the village, 5 the village after the bang
+const ASH_TONE = [
+  { sky: [[0, '#3a86b4'], [0.4, '#8ed0cc'], [0.72, '#f3efbc'], [1, '#ffd890']], sun: [742, 176, 26, '#ffe59a'], far: ['#8fbcb4', '#b4d2b4'], mid: ['#4f9a78', '#2f6e66'], lit: '#c8e08a', near: ['#2f7460', '#17443f'], nlit: '#8fc860', mist: '#f0efc4', mtn: ['#8fb0b8', '#5c8494', '#cfe0c8'], hot: 0, puff: ['#ffffff', '#cfd4dc', '#98a4b8'], look: { day: 1, dayCol: '#fff6dc' } },
+  { sky: [[0, '#1d2036'], [0.4, '#434660'], [0.75, '#7a7086'], [1, '#c4928a']], far: ['#54546e', '#6c687e'], mid: ['#3a425c', '#262c46'], lit: '#8c8ca6', near: ['#2a3452', '#16182f'], nlit: '#5c7c8c', mist: '#958ea2', mtn: ['#38304a', '#221c34', '#7a4a54'], hot: 0.7, puff: ['#8c7a94', '#4c3f5c', '#2a2038'], look: { day: 0.72, dayCol: '#d2d0ea' } },
+  { sky: [[0, '#17263c'], [0.34, '#2f5668'], [0.62, '#8a7c84'], [0.84, '#f08c58'], [1, '#ffc470']], far: ['#4f6a7c', '#8a7480'], mid: ['#365468', '#1f3448'], lit: '#c08878', near: ['#24394c', '#101a2c'], nlit: '#6a5060', mist: '#f0a078', mtn: ['#4c3c50', '#2a2036', '#c0604c'], hot: 0.9, puff: ['#a4686c', '#4f3648', '#241a2c'], look: { day: 0.84, dayCol: '#ffdcc8' } },
+  { sky: [[0, '#0f1230'], [0.26, '#33143c'], [0.58, '#982a36'], [0.84, '#f07038'], [1, '#ffc25c']], far: ['#5c2030', '#8c3034'], mid: ['#34161f', '#1f0f1a'], lit: '#ff7a3c', near: ['#1c0f1a', '#0e0812'], nlit: '#c0402c', mist: '#d8502f', mtn: ['#2c121e', '#170a14', '#c03a2c'], hot: 1, puff: ['#a05048', '#46283c', '#1c1326'], look: { day: 0.76, dayCol: '#ffb49a' } },
+  { sky: [[0, '#4c5440'], [0.36, '#8c8c54'], [0.7, '#d8c878'], [1, '#f6e8ac']], sun: [700, 196, 20, '#fff2b0'], far: ['#8a8c68', '#a8a474'], mid: ['#6f8450', '#4a6248'], lit: '#d4d088', near: ['#4c6644', '#2c4038'], nlit: '#a8b060', mist: '#ece0a0', mtn: ['#4f5048', '#3a3a3c', '#8c8860'], hot: 0.8, puff: ['#a49c78', '#5c5850', '#34323a'], look: { day: 0.98, dayCol: '#fbf0b8' } },
+  { sky: [[0, '#0f0818'], [0.3, '#35122e'], [0.62, '#84263c'], [0.86, '#e05a34'], [1, '#ffb050']], far: ['#4c1f38', '#742c40'], mid: ['#3a2034', '#241627'], lit: '#e0703c', near: ['#26182a', '#120c18'], nlit: '#b04a34', mist: '#c04c38', mtn: ['#1e0e1c', '#120812', '#ff6a34'], hot: 1.3, puff: ['#c4583c', '#4a2030', '#180c18'], look: { day: 0.8, dayCol: '#ffbca4' } },
+];
+Object.assign(ASHPart, {
+  crown(c, x, y, r, cols, R) { const [lite, mid, dark] = cols; c.fillStyle = dark; c.beginPath(); c.ellipse(x, y + r * 0.16, r, r * 0.74, 0, 0, 6.3); c.fill(); for (let i = 0; i < 9; i++) { const a = R(0, 6.28), d = R(0.1, 0.68) * r, q = r * R(0.24, 0.42), X = x + Math.cos(a) * d, Y = y + Math.sin(a) * d * 0.62; c.fillStyle = Brush.mix(dark, mid, R(0.5, 1)); circleOn(c, X, Y, q); c.fill(); c.fillStyle = Brush.a(lite, R(0.35, 0.8)); c.beginPath(); c.ellipse(X - q * 0.14, Y - q * 0.36, q * 0.7, q * 0.42, -0.2, 0, 6.3); c.fill(); } },
+  farPalm(c, x, y, h, cols, R) { const l = R(-0.16, 0.2) * h; this.line(c, cols[2], Math.max(1.6, h * 0.045), x, y, x + l * 0.2, y - h * 0.6, x + l, y - h); for (let i = 0; i < 9; i++) { const a = -3.4 + i * 0.47, k = h * R(0.32, 0.42); this.line(c, i % 2 ? cols[1] : cols[0], Math.max(1.4, h * 0.035), x + l, y - h, x + l + Math.cos(a) * k * 0.6, y - h + Math.sin(a) * k * 0.7 - h * 0.05, x + l + Math.cos(a) * k, y - h + Math.sin(a) * k * 0.6 + h * 0.14); } },
+  fall(c, x, y, w, l, a) { c.fillStyle = this.g(c, 0, y, 0, y + l, `rgba(255,255,255,${a})`, `rgba(235,250,255,${a * 0.7})`, 'rgba(255,255,255,0)'); c.beginPath(); c.moveTo(x - w * 0.4, y); c.lineTo(x + w * 0.4, y); c.lineTo(x + w * 0.62, y + l); c.lineTo(x - w * 0.62, y + l); c.fill(); for (let i = 0; i < 4; i++) { c.fillStyle = `rgba(255,255,255,${a * 0.6})`; c.fillRect(x - w * 0.35 + i * w * 0.2, y, w * 0.07, l * (0.5 + (i * 37 % 40) / 100)); } },
+  mist(c, w, h, y0, col, a) { c.fillStyle = this.g(c, 0, y0, 0, h, Brush.a(col, 0), Brush.a(col, a)); c.fillRect(0, y0, w, h - y0); },
+  // a wooded ridge: o { seed, base, amp, n, trees: how big, cols: [lite, mid, dark], palms, giants }
+  wood(c, w, h, R, p, o) {
+    const f = Brush.ridge(o.seed, w, o.base, o.amp, o.n || 3), [lite, mid, dark] = o.cols, r = o.r; c.fillStyle = this.g(c, 0, o.base - o.amp, 0, h, mid, dark); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, f(x)); c.lineTo(w, h); c.fill();
+    for (let i = 0; i < (o.giants || 0); i++) { const x = (i + R(0.2, 0.8)) * w / o.giants, y = f(x) + 10, H2 = r * R(4, 5.6), s = R.at(); p(x, r * 4, X => { R.at(s); this.poly(c, [X - r * 0.3, y, X - r * 0.13, y - H2 * 0.6, X - r * 0.6, y - H2, X, y - H2 * 0.72, X + r * 0.7, y - H2 * 0.96, X + r * 0.13, y - H2 * 0.6, X + r * 0.32, y], dark); for (const [dx, dy, k] of [[-1.5, -0.94, 0.9], [1.6, -0.9, 0.95], [0, -1.08, 1.25], [-0.7, -1.02, 1], [0.9, -1.04, 1]]) this.crown(c, X + dx * r, y + dy * H2, r * k, [lite, mid, dark], R); for (let j = 0; j < 7; j++) this.line(c, Brush.a(dark, 0.8), 1.5, X - r * 2 + j * r * 0.7, y - H2 * 0.86, X - r * 2 + j * r * 0.7 + 3, y - H2 * R(0.25, 0.6)); }); }
+    for (let i = 0; i < (o.palms || 0); i++) { const x = (i + R(0.1, 0.9)) * w / o.palms, y = f(x) + 8, H2 = r * R(2.4, 3.8), s = R.at(); p(x, r * 2.4, X => { R.at(s); this.farPalm(c, X, y, H2, [lite, mid, dark], R); }); }
+    for (let row = 0; row < 5; row++) for (let i = 0; i < w / r / 1.1; i++) { const x = (i + (row & 1) * 0.5) * r * 1.1 + R(-4, 4), y = f(((x % w) + w) % w) + r * 0.3 + row * r * 0.82, q = r * R(0.62, 1.05), s = R.at(), k = row * 0.13; p(x, q * 1.2, X => { R.at(s); this.crown(c, X, y, q, [Brush.mix(lite, mid, k), Brush.mix(mid, dark, k), dark], R); }); }
+    if (o.mist) this.mist(c, w, h, o.base + r, o.mist, o.ma || 0.7); return f;
+  },
+  // walls of a gorge: tall blocks with ledges, trees on top and falling water
+  cliffs(c, w, h, R, p, o) {
+    const [lite, mid, dark] = o.cols; for (let i = 0; i < o.n; i++) { const W2 = w / o.n * R(0.62, 1.04), x = (i + 0.5) * w / o.n + R(-16, 16), y = o.base + R(-1, 1) * o.amp, s = R.at(); p(x, W2, X => { R.at(s); const P = [X - W2 * 0.5, y + R(0, 14)], n = 6; for (let j = 1; j < n; j++) P.push(X - W2 * 0.5 + W2 * j / n, y + R(-12, 10)); P.push(X + W2 * 0.5, y + 8); let q = y; const RT = []; while (q < h) { q += R(46, 90); RT.push([X + W2 * 0.5 + (q - y) * 0.06 + R(-10, 12), q]); } const LF = RT.map(([a, b]) => [X - W2 * 0.5 - (b - y) * 0.06 + R(-12, 10), b]).reverse(); for (const e of RT) P.push(...e); for (const e of LF) P.push(...e); c.fillStyle = this.g(c, X - W2 * 0.5, 0, X + W2 * 0.5, 0, lite, mid, dark); c.beginPath(); for (let j = 0; j < P.length; j += 2) c.lineTo(P[j], P[j + 1]); c.closePath(); c.fill(); c.save(); c.clip(); for (let j = 0; j < 34; j++) { const a = X + R(-0.5, 0.5) * W2, b = y + R(0, h - y), l = R(30, 130); c.fillStyle = Brush.a(R() < 0.5 ? '#ffffff' : '#0a0a24', R(0.04, 0.13)); this.poly(c, [a, b, a + R(6, 20), b + 8, a + R(4, 16), b + l, a - R(2, 8), b + l * 0.8], c.fillStyle); } for (let b = y + 40; b < h; b += R(54, 96)) { c.fillStyle = 'rgba(10,10,36,0.2)'; c.fillRect(X - W2, b, W2 * 2, 5); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(X - W2, b - 3, W2 * 2, 3); } c.restore(); if (R() < (o.water || 0)) this.fall(c, X + R(-0.2, 0.2) * W2, y + 6, R(9, 18), R(180, 330), 0.75); for (let j = 0; j < W2 / o.r / 0.8; j++) this.crown(c, X - W2 * 0.48 + j * o.r * 0.8, y + R(-5, 8), o.r * R(0.5, 0.86), o.tree, R); if (R() < 0.7) this.farPalm(c, X + R(-0.3, 0.3) * W2, y, o.r * R(2.6, 4), o.tree, R); }); }
+    if (o.mist) this.mist(c, w, h, o.my || h * 0.55, o.mist, o.ma || 0.8);
+  },
+  // black mountains with burning streams
+  crags(c, w, h, R, p, o) {
+    const [lite, mid, dark] = o.cols, f = Brush.ridge(o.seed, w, o.base, o.amp, 4), tip = x => { const q = ((x % w) + w) % w; return f(q) - Math.abs(((q * 9 / w) % 1) - 0.5) * o.amp * 1.5 - Math.abs(((q * 23 / w) % 1) - 0.5) * 26; }; c.fillStyle = this.g(c, 0, o.base - o.amp * 1.6, 0, h, mid, dark, dark); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 4) c.lineTo(x, tip(x)); c.lineTo(w, h); c.fill();
+    for (let i = 0; i < 40; i++) { const x = R(0, w), y = tip(x) + R(4, 90), l = R(20, 70), d = R.sign(); p(x, 60, X => this.poly(c, [X, y, X + d * l * 0.5, y + l * 0.7, X + d * l * 0.2, y + l * 1.3, X - d * 4, y + l * 0.8], Brush.a(d < 0 ? lite : dark, d < 0 ? 0.13 : 0.4))); }
+    for (let i = 0; i < o.streams; i++) { const x = (i + R(0.2, 0.8)) * w / o.streams, y = tip(x) + 14, W2 = R(5, 11), s = R.at(); p(x, 90, X => { R.at(s); const P = [[X, y]]; while (P[P.length - 1][1] < h) { const [a, b] = P[P.length - 1]; P.push([a + R(-26, 26), b + R(22, 44)]); } for (const [k, col] of [[4, 'rgba(255,90,40,0.16)'], [2.1, 'rgba(255,90,40,0.35)'], [1, '#ff8a3c'], [0.42, '#ffe48a']]) { c.strokeStyle = col; c.lineCap = c.lineJoin = 'round'; P.forEach(([a, b], j) => { if (!j) return; c.lineWidth = W2 * k * (0.5 + j * 0.16); c.beginPath(); c.moveTo(...P[j - 1]); c.lineTo(a, b); c.stroke(); }); } }); }
+    if (o.mist) this.mist(c, w, h, o.base + 60, o.mist, o.ma || 0.6);
+  },
+  // rice fields in steps, huts and palms: the hill where everybody waits
+  terraces(c, w, h, R, p, o) {
+    const [lite, mid, dark] = o.cols, f = Brush.ridge(o.seed, w, o.base, o.amp, 2); for (let k = 0; k < 9; k++) { const g = x => f(x) + k * 24 + Math.sin(x / w * 6.283 * 3 + k * 1.3) * 6; c.fillStyle = this.g(c, 0, o.base - o.amp + k * 24, 0, o.base + 60 + k * 24, Brush.mix(lite, mid, k / 9), Brush.mix(mid, dark, k / 9)); c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 8) c.lineTo(x, g(x)); c.lineTo(w, h); c.fill(); c.strokeStyle = Brush.a(o.shine, 0.5 - k * 0.03); c.lineWidth = 3; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, g(x) + 1); c.stroke(); c.strokeStyle = Brush.a(dark, 0.5); c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, g(x) + 5); c.stroke(); for (let i = 0; i < 5; i++) { const x = R(0, w), y = g(x) + 4, s = R.at(), q = R(); p(x, 50, X => { R.at(s); if (q < 0.5) this.farPalm(c, X, y, R(46, 74), [Brush.mix(lite, '#ffffff', 0.1), mid, dark], R); else { this.poly(c, [X - 15, y, X - 14, y - 15, X + 14, y - 15, X + 15, y], Brush.mix(mid, '#e0a868', 0.6)); this.poly(c, [X - 25, y - 28, X - 17, y - 13, X + 17, y - 13, X + 25, y - 28, X, y - 22], Brush.mix(dark, '#7a4a3c', 0.5)); this.poly(c, [X - 4, y - 3, X - 4, y - 11, X + 4, y - 11, X + 4, y - 3], '#ffe08a'); } }); } }
+    if (o.mist) this.mist(c, w, h, o.base + 90, o.mist, o.ma || 0.5);
+  },
+  strip(L, i) {
+    const P = ASH_TONE[i], S = GAMES.strip.bind(GAMES), k = 'ash' + i + 'L' + L, jung = i < 2, dk = Brush.dark(P.mid[1], 0.2);
+    if (L === 0) { if (jung) S(k, { par: 0.05, vy: 0.05, cy: 500, w: 1500, h: 420, y: 236, res: 1, blur: 0.8, seed: 3, below: P.far[1] }, (c, w, h, R, p) => this.wood(c, w, h, R, p, { seed: 21, base: 90, amp: 62, r: 15, cols: [Brush.mix(P.far[1], P.lit, 0.35), P.far[1], P.far[0]], palms: 8, giants: 5, mist: P.mist, ma: 0.75 })); else if (i === 2) S(k, { par: 0.05, vy: 0.06, cy: 400, w: 1500, h: 520, y: 210, res: 1, blur: 0.8, seed: 5, below: P.mist }, (c, w, h, R, p) => this.cliffs(c, w, h, R, p, { n: 9, base: 120, amp: 60, r: 14, cols: [Brush.mix(P.far[1], P.lit, 0.5), P.far[1], P.far[0]], tree: [Brush.mix(P.far[1], '#8fc8a0', 0.3), P.far[0], Brush.dark(P.far[0], 0.2)], water: 0.5, mist: P.mist, ma: 0.85, my: 240 })); else if (i === 3) S(k, { par: 0.05, vy: 0.05, cy: 340, w: 1500, h: 420, y: 230, res: 1, blur: 0.8, seed: 5, below: P.mist }, (c, w, h, R, p) => this.crags(c, w, h, R, p, { seed: 8, base: 130, amp: 60, cols: [P.lit, P.far[1], P.far[0]], streams: 6, mist: P.mist, ma: 0.7 })); else this.sea(i); return; }
+    if (L === 1) { if (jung) S(k, { par: 0.14, vy: 0.14, cy: 500, w: 1800, h: 520, y: 262, res: 1.1, seed: 9, below: P.mid[1] }, (c, w, h, R, p) => this.wood(c, w, h, R, p, { seed: 5, base: 160, amp: 76, r: 26, cols: [P.lit, P.mid[0], P.mid[1]], palms: 9, giants: 4, mist: P.mist, ma: 0.6 })); else if (i === 2) S(k, { par: 0.15, vy: 0.17, cy: 400, w: 1900, h: 760, y: 240, res: 1.1, seed: 12, below: P.mist }, (c, w, h, R, p) => this.cliffs(c, w, h, R, p, { n: 7, base: 170, amp: 100, r: 24, cols: [P.lit, P.mid[0], P.mid[1]], tree: ['#7fb88c', '#3f7a74', P.mid[1]], water: 0.6, mist: P.mist, ma: 0.8, my: 420 })); else if (i === 3) S(k, { par: 0.15, vy: 0.14, cy: 340, w: 1800, h: 460, y: 270, res: 1.1, seed: 14, below: P.mid[1] }, (c, w, h, R, p) => this.crags(c, w, h, R, p, { seed: 4, base: 150, amp: 84, cols: [P.lit, P.mid[0], P.mid[1]], streams: 5, mist: P.mist, ma: 0.34 })); else S(k, { par: 0.13, vy: 0.12, cy: 340, w: 1700, h: 420, y: 250, res: 1.1, seed: 14, below: P.mid[1] }, (c, w, h, R, p) => this.terraces(c, w, h, R, p, { seed: 6, base: 110, amp: 70, cols: [P.lit, P.mid[0], P.mid[1]], shine: P.sky[3][1], mist: P.mist, ma: 0.4 })); return; }
+    if (jung) S(k, { par: 0.34, vy: 0.34, cy: 500, w: 2100, h: 760, y: 206, res: 1, seed: 19, blur: 1, below: P.near[1] }, (c, w, h, R, p) => { this.wood(c, w, h, R, p, { seed: 9, base: 300, amp: 60, r: 40, cols: [P.nlit, P.near[0], P.near[1]], palms: 7, giants: 3, mist: Brush.mix(P.near[1], P.mist, 0.25), ma: 0.9 }); });
+    else if (i === 2) S(k, { par: 0.36, vy: 0.36, cy: 400, w: 2300, h: 1000, y: 330, res: 1, seed: 23, blur: 1, below: P.near[1] }, (c, w, h, R, p) => this.cliffs(c, w, h, R, p, { n: 5, base: 180, amp: 70, r: 34, cols: [P.nlit, P.near[0], P.near[1]], tree: ['#4f8a78', '#2a5a5c', P.near[1]], water: 0.4, mist: P.near[1], ma: 0.9, my: 560 }));
+    else if (i === 3) S(k, { par: 0.36, vy: 0.3, cy: 340, w: 2100, h: 520, y: 296, res: 1, seed: 27, blur: 1, below: P.near[1] }, (c, w, h, R, p) => { this.crags(c, w, h, R, p, { seed: 15, base: 190, amp: 66, cols: [P.nlit, P.near[0], P.near[1]], streams: 3, mist: 0 }); for (let j = 0; j < 9; j++) { const x = (j + R(0.2, 0.8)) * w / 9, y = 210, s = R.at(), H2 = R(80, 170); p(x, 80, X => { R.at(s); const go = (x, y, a, l, W2) => { const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l; this.line(c, P.near[1], W2, x, y, nx, ny); if (W2 > 2.4) { go(nx, ny, a - R(0.2, 0.7), l * 0.68, W2 * 0.6); go(nx, ny, a + R(0.2, 0.7), l * 0.68, W2 * 0.6); } }; go(X, y, -1.57 + R(-0.1, 0.1), H2 * 0.45, 12); }); } });
+  },
+  // the bay in front of the village: first the sea has run away, and after the bang the great wave stands behind it
+  sea(i) { const P = ASH_TONE[i], y = 330 - (Cam.cy - 340) * 0.05; ctx.drawImage(GAMES.pic('ashBay' + i, W, 230, 1, (c, w, h) => { c.fillStyle = this.g(c, 0, 0, 0, h, P.far[1], Brush.mix(P.far[0], '#c0a070', 0.3), Brush.mix(P.far[0], '#8a6a50', 0.4)); c.fillRect(0, 0, w, h); const R = Brush.rng(5); for (let j = 0; j < 60; j++) { const y = 4 + Math.pow(R(), 1.6) * h, k = 0.2 + y / h; this.oval(c, R(0, w), y, R(20, 90) * k, R(1.4, 4) * k, Brush.a(j % 3 ? P.sky[3][1] : P.far[0], j % 3 ? 0.5 : 0.4)); } }), 0, y, W, 230); },
+  volcano(i, gone) { const P = ASH_TONE[i], [a, b, l] = P.mtn; return GAMES.pic('ashMt' + i + (gone ? 'x' : ''), 900, 420, 1, c => { const R = Brush.rng(6), top = gone ? [[250, 236], [300, 178], [344, 196], [392, 262], [452, 284], [512, 262], [530, 222], [546, 230], [560, 186], [580, 178], [596, 146], [606, 170], [622, 168], [640, 204], [664, 214]] : [[210, 270], [268, 206], [300, 214], [352, 150], [402, 52], [420, 58], [438, 50], [454, 60], [500, 132], [548, 176], [586, 160], [622, 178], [690, 262]], E = [[0, 420], [90, 366], [170, 318], ...top, [760, 330], [830, 376], [900, 420]]; c.fillStyle = this.g(c, 300, 60, 640, 400, l, a, b); c.beginPath(); for (const q of E) c.lineTo(...q); c.closePath(); c.fill(); c.save(); c.clip(); for (let j = 0; j < 70; j++) { const x = R(120, 780), y = R(60, 400), k = Math.sign(x - 430) || 1, q = R(40, 120); c.strokeStyle = Brush.a(R() < 0.45 ? l : b, R(0.14, 0.42)); c.lineWidth = R(3, 11); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + k * q * 0.2, y + q * 0.6, x + k * q * 0.6, y + q); c.stroke(); } if (i < 1) for (let j = 0; j < 260; j++) { const x = R(20, 880), y = 330 + R() * 90; this.dot(c, x, y, R(3, 8), Brush.a(R() < 0.5 ? '#6fa08a' : '#8fbf94', 0.6)); } if (P.hot > 0) { const S = gone ? [[392, 262], [452, 284], [512, 262], [330, 200]] : [[420, 58], [440, 60], [404, 70], [590, 166]]; for (const [x0, y0] of S) { let x = x0, y = y0; const L = [[x, y]]; while (y < 400) { x += R(-16, 16) + Math.sign(x0 - 424) * 5; y += R(18, 34); L.push([x, y]); } for (const [w, col] of [[22, 'rgba(255,80,40,0.16)'], [11, 'rgba(255,90,40,0.4)'], [5, '#ff9a48'], [2, '#fff0a4']]) { c.strokeStyle = col; c.lineJoin = c.lineCap = 'round'; c.lineWidth = w; c.beginPath(); for (const q of L) c.lineTo(...q); c.stroke(); } } } c.fillStyle = this.g(c, 0, 250, 0, 420, Brush.a(P.mist, 0), Brush.a(P.mist, 0.8)); c.fillRect(0, 250, 900, 170); c.restore(); }); },
+  puff(i, n) { return GAMES.art('ashPuff' + i + n, 220, 200, c => { const [hi, mid, lo] = ASH_TONE[i].puff, R = Brush.rng(n * 9 + 4), hot = ASH_TONE[i].hot, B = []; c.fillStyle = lo; c.beginPath(); c.ellipse(110, 104, 78, 62, 0, 0, 6.3); c.fill(); for (let j = 0; j < 40; j++) { const a = R(0, 6.28), d = Math.sqrt(R()) * 66; B.push([110 + Math.cos(a) * d * 1.1, 100 + Math.sin(a) * d * 0.82, (j < 14 ? R(28, 44) : R(10, 24)) * (1 - d / 190)]); } for (const [x, y, r] of B) { const g = c.createRadialGradient(x - r * 0.22, y - r * 0.42, 0, x, y, r); g.addColorStop(0, Brush.mix(hi, mid, 0.15)); g.addColorStop(0.5, mid); g.addColorStop(0.82, Brush.a(Brush.mix(mid, lo, 0.6), 0.75)); g.addColorStop(1, Brush.a(lo, 0)); c.fillStyle = g; circleOn(c, x, y, r); c.fill(); if (hot) { const q = c.createRadialGradient(x + r * 0.2, y + r * 0.7, 0, x + r * 0.2, y + r * 0.7, r * 0.8); q.addColorStop(0, `rgba(255,110,50,${Math.min(0.5, hot * 0.34)})`); q.addColorStop(1, 'rgba(255,110,50,0)'); c.fillStyle = q; circleOn(c, x, y, r); c.fill(); } } c.globalCompositeOperation = 'destination-in'; const m = c.createRadialGradient(110, 100, 46, 110, 100, 104); m.addColorStop(0, '#000'); m.addColorStop(0.72, 'rgba(0,0,0,0.94)'); m.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = m; c.fillRect(0, 0, 220, 200); }, 1.2); },
+  // one flash of lightning: jagged, with side branches
+  bolt(x0, y0, x1, y1, seed, a, w = 3) { const R = Brush.rng(seed), n = 11, P = Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n + (i && i < n ? R(-1, 1) * Math.hypot(x1 - x0, y1 - y0) * 0.07 : 0), y0 + (y1 - y0) * i / n]), go = (L, k) => { for (const [q, col] of [[5, `rgba(190,170,255,${a * 0.22})`], [2.2, `rgba(220,210,255,${a * 0.5})`], [1, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = col; ctx.lineWidth = w * q * k; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); for (const e of L) ctx.lineTo(...e); ctx.stroke(); } }; go(P, 1); for (const i of [3, 5, 8]) { const [x, y] = P[i], s = R.sign(), B = [[x, y]]; for (let j = 1; j < 5; j++) B.push([B[j - 1][0] + s * R(8, 24), B[j - 1][1] + R(8, 22)]); go(B, 0.5); } },
+});
+Object.assign(MODES.ash, {
+  backdrop() {
+    const st = G.mst, A = ASHPart, t = reduceMotion ? 0 : G.clock; if (!st.h) return true; if (st.part === 4) return this.rideBack(st, t); const to = !st.ashT ? 0 : st.part === 0 ? 1 : st.part === 1 ? 2 : st.part === 2 ? 3 : st.blast ? 5 : 4, K = st.sk || (st.sk = { a: to, b: to, u: 1, T: st.T }), dt = clamp(st.T - K.T, 0, 9); K.T = st.T; if (K.b !== to) { K.a = K.u > 0.5 ? K.b : K.a; K.b = to; K.u = 0; } K.u = Math.min(1, K.u + dt / (to === 1 || to === 5 ? 1.1 : 2.6)); const k = K.b, u = K.u * K.u * (3 - 2 * K.u), two = fn => { if (u < 1) fn(K.a); if (u > 0) { ctx.globalAlpha = u; fn(k); ctx.globalAlpha = 1; } }; if (st.look !== k) { st.look = k; Lumen.look(ASH_TONE[k].look); }
+    two(i => GAMES.sky('ash' + i, ASH_TONE[i].sky, { sun: ASH_TONE[i].sun, seed: 4 + i, streaks: 9 })); const mx = 566 - Cam.x * 0.026, my = 96 - (Cam.y - 340) * 0.04, z = 0.86 + (Cam.z - 1) * 0.1, gone = st.blast > 0.4; this.plume(st, mx, my + (gone ? 236 : 56) * z, z, t, k); two(i => ctx.drawImage(A.volcano(i, gone), mx - 430 * z, my, 900 * z, 420 * z)); if (ASH_TONE[k].hot) { const g = ASH_TONE[k].hot * (0.8 + 0.2 * Math.sin(t * 5)), y = my + (gone ? 250 : 58) * z; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.6 * g) * u; const r = (gone ? 210 : 96) * z; ctx.drawImage(softPuff('#ff7a38'), mx - r + (gone ? 20 : 0), y - r * 0.8, r * 2, r * 1.6); ctx.restore(); Lumen.lamp(mx, y, 220, '#ff8a48', 0.5 * g); }
+    const fl = st.bolt > 0 ? Math.max(0, Math.sin(st.bolt * 34)) * Math.min(1, st.bolt * 3) : 0; if (fl > 0.05 && st.part < 4) { const s = Math.floor(st.boltX * 999), x = mx + (st.boltX - 0.5) * 420; A.bolt(mx + (st.boltX - 0.5) * 120, Math.max(-30, my - 130), x, my + 190, s, fl, 2.4); if (st.blast) A.bolt(mx + 200 - st.boltX * 100, -20, mx + 330 * st.boltX + 160, my + 230, s + 5, fl, 2); ctx.globalAlpha = fl * 0.2; ctx.fillStyle = '#d8ccff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    if (st.blast && st.blast < 7) { const e = clamp(1 - st.blast / 3.2, 0, 1); if (e > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [q, col, a] of [[420, '#ff6a30', 0.8], [250, '#ffb050', 0.9], [130, '#fff4c0', 1]]) { const r = q * (0.5 + Math.min(1, st.blast * 2.4) * 0.6); ctx.globalAlpha = a * e; ctx.drawImage(softPuff(col), mx - r, my + 200 * z - r, r * 2, r * 2); } for (let i = 0; i < 15; i++) { const an = -3.3 + i * 0.25 + Math.sin(i * 7) * 0.1, l = 260 + (i * 97) % 300; ctx.globalAlpha = 0.5 * e; const g = ctx.createRadialGradient(mx, my + 200 * z, 60, mx, my + 200 * z, l); g.addColorStop(0, 'rgba(255,214,140,0.9)'); g.addColorStop(1, 'rgba(255,120,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(mx, my + 200 * z); ctx.lineTo(mx + Math.cos(an - 0.04) * l, my + 200 * z + Math.sin(an - 0.04) * l); ctx.lineTo(mx + Math.cos(an + 0.04) * l, my + 200 * z + Math.sin(an + 0.04) * l); ctx.fill(); } ctx.restore(); Lumen.lamp(mx, my + 160 * z, 520, '#ffb060', e); } const r = st.blast * 520, a = Math.max(0, 1 - st.blast / 1.6); if (a > 0) { ctx.globalAlpha = a; ctx.strokeStyle = '#fff2d0'; ctx.lineWidth = 16 * a + 2; ctx.beginPath(); ctx.ellipse(mx, my + 120, r, r * 0.6, 0, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; } for (let i = 0; i < 26; i++) { const h = hash(i, 71), q = st.blast * 0.62 - (h % 30) / 40; if (q < 0 || q > 2.6) continue; const vx = ((h >>> 5) % 200 - 90) * 5.4, x = mx + vx * q, y = my + 180 - (300 + (h >>> 9) % 260) * q * 1.6 + 330 * q * q, r = 3 + (h >>> 3) % 8; ctx.globalAlpha = 0.55; ctx.drawImage(softPuff('#ff8a3c'), x - r * 3.4, y - r * 3.4, r * 6.8, r * 6.8); ctx.globalAlpha = 1; ctx.fillStyle = '#fff0b0'; circle(x, y, r * 0.7); ctx.fill(); } }
+    for (const L of [0, 1, 2]) { two(i => A.strip(L, i)); if (!L && k > 3 && st.blast) this.farWave(st, t); } return true;
+  },
+  // the column over the mountain: thin white steam in the morning, a black tower with fire in it later, and after the bang half of the sky
+  plume(st, x0, y0, z, t, k) {
+    const A = ASHPart, B = st.blast || 0, G0 = st.ashT ? Math.min(1, 0.25 + st.ashT * 0.4) : 0, big = B ? Math.min(2.1, 1.2 + B * 0.5) : G0, n = big ? 46 : 9, L = []; for (let i = 0; i < n; i++) L.push([(t * (big ? 0.03 : 0.045) + i / n) % 1, i]); L.sort((a, b) => b[0] - a[0]); const rise = (big ? 150 + big * 90 : 90) + (B > 0.4 ? 190 : 0);
+    for (const [u, i] of L) { const v = Math.min(1, u / 0.55), w = Math.max(0, (u - 0.45) / 0.55), sd = Math.sin(i * 12.9), y = y0 + 16 - Math.pow(v, 0.72) * rise * z - Math.sin(i * 5.1) * 30 * w * big, x = x0 + (sd * (8 + v * 34 * big) + sd * w * 420 * big + w * 40 + (big ? 0 : u * 60)) * z, r = (big ? (26 + v * 62 + w * 74) * (0.55 + big * 0.45) : 10 + u * 34) * z; ctx.globalAlpha = big ? Math.min(1, (1 - u) * 5) * 0.97 : (1 - u) * 0.55; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(i * 3.7) * 0.7 + t * 0.02 * (i & 1 ? 1 : -1)); ctx.drawImage(A.puff(big ? Math.max(1, k) : 0, i % 3), -r * 1.1, -r, r * 2.2, r * 2); ctx.restore(); } ctx.globalAlpha = 1;
+  },
+  farWave(st, t) { const k = clamp((st.blast - 1.5) / 9, 0, 1), y = 338 - k * 92 - (Cam.cy - 340) * 0.05; if (st.blast < 1.5) return; ctx.fillStyle = ASHPart.g(ctx, 0, y, 0, 360, '#6fc0b8', '#2c6a84', '#1c3a5c'); ctx.beginPath(); ctx.moveTo(0, 372); for (let x = 0; x <= W; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.012 + t * 0.6) * 5 + Math.sin(x * 0.043 - t) * 2.4); ctx.lineTo(W, 372); ctx.fill(); for (let i = 0; i < 58; i++) { const h = hash(i, 6), x = (i * 17.6 + (h >>> 6) % 14 + t * 12) % (W + 40) - 20, r = 5 + h % 17 + k * 6; ctx.globalAlpha = 0.5 + (h >>> 9) % 40 / 90; ctx.drawImage(softPuff(h & 1 ? '#ffffff' : '#c8ece4'), x - r, y - r * 0.6 + (h >>> 4) % 8 + Math.sin(x * 0.012 + t * 0.6) * 5, r * 2.4, r * 1.1); } ctx.globalAlpha = 1; },
+
+  // ----- the ash: a thick layer with billows in it. The fan's holes, the lantern and Bo's own little space are cut out of it
+  ashLayer(st, t) {
+    const f = st.fog; if (f < 0.02) return; const A = ASHPart, cv = A._ash || (A._ash = document.createElement('canvas')), q = 0.5; if (cv.width !== W * q) { cv.width = W * q; cv.height = H * q; } const c = cv.getContext('2d'), z = Cam.z, C = st.part === 0 ? ['#3a374f', '#69647a', '#9a909e'] : st.part === 1 ? ['#4c4a68', '#8c7488', '#c88c84'] : ['#3a2030', '#6a3440', '#a84c40'], hue = st.part === 0 ? 0 : st.part === 1 ? 1 : 2; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, cv.width, cv.height); const base = clamp(f * 2.2 - 1.3, 0, 1); if (base > 0) { c.globalAlpha = base * 0.94; c.fillStyle = A.g(c, 0, 0, 0, cv.height, ...C); c.fillRect(0, 0, cv.width, cv.height); c.globalAlpha = 1; } c.setTransform(q * z, 0, 0, q * z, -Cam.x * q * z, -Cam.y * q * z);
+    const V = Cam.view(), S = 118, dr = t * 13; for (let j = Math.floor((V.y - 120) / S); j * S < V.y + V.h + 120; j++) for (let i = Math.floor((V.x + dr - 160) / S); i * S < V.x + V.w + dr + 160; i++) { const h = hash(i * 7 + j * 131, 5), k = (h % 100) / 100; if (k > f * 1.12) continue; const x = i * S - dr + (h >>> 7) % 70, y = j * S + (h >>> 11) % 60 + Math.sin(t * 0.5 + (h % 9)) * 9, r = 84 + (h >>> 4) % 56; c.globalAlpha = f > 0.9 ? 0.4 + (h % 40) / 110 : 0.8; const P = this.billow(hue, h % 4); c.save(); c.translate(x, y); if (h & 1) c.scale(-1, 1); c.rotate(Math.sin(t * 0.2 + h % 7) * 0.14); c.drawImage(P, -r * 1.2, -r, r * 2.4, r * 2); c.restore(); }
+    c.globalCompositeOperation = 'destination-out'; const O = softPuff('#000000'), cut = (x, y, r, a) => { c.globalAlpha = a; c.drawImage(O, x - r, y - r, r * 2, r * 2); }; for (const o of st.holes) { const g = Math.min(1, o.t * 6 + 0.2), a = o.t < 2.8 ? 1 : clamp(1 - (o.t - 2.8) / 2.7, 0, 1); cut(o.x + Math.sin(o.t + o.x) * 4, o.y - o.t * 3, o.r * (0.6 + g * 0.7), a * 0.95); }
+    const [a, b] = st.h, [lx, ly] = this.lantern(a), R = 132 + st.got / st.total * 90 + (st.glow || 0) * 26 + Math.sin(t * 2) * 4; if (!a.out) { cut(lx, ly, R, 1); cut(lx, ly, R * 0.72, 1); } cut(b.x + b.face * 14, b.y - 30, 92, 1); cut(b.x, b.y - 30, 66, 1); for (const l of st.lamps) if (l.lit) cut(l.x, ASH.y(l.x) - 76, 150 * l.lit, 0.95); for (const p of st.pads) if (p.open > 0.1) cut(p.x, p.y - 20, 96, p.open * 0.7); for (const g of st.bugs) if (!g.awake) cut(g.x, g.y, 40, 0.8); if (st.ashT < 1.7) { const e = st.ashT / 1.7, X = V.x - 260 + e * (V.w + 700); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(X, V.y - 50, V.w * 2 + 900, V.h + 100); for (let i = 0; i < 9; i++) cut(X + 20 + Math.sin(i * 2.4 + t * 3) * 40, V.y + i * V.h / 8, 100, 1); }
+    ctx.save(); GAMES.front(); ctx.globalAlpha = Math.min(1, f * 3) * (f > 0.9 ? 0.955 : 0.9); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, W, H); const fl = st.bolt > 0 ? Math.max(0, Math.sin(st.bolt * 34)) * Math.min(1, st.bolt * 3) : 0; if (fl > 0.05) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fl * 0.3; ctx.drawImage(cv, 0, 0, W, H); } ctx.restore();
+  },
+  billow(k, n) { return GAMES.art('ashBil' + k + n, 200, 170, c => { const P = [['#ccc4c6', '#7c7688', '#403c52'], ['#e8bca8', '#8f7a88', '#4a4660'], ['#c86a50', '#64343e', '#32192a']][k], R = Brush.rng(n * 5 + 2), blob = (x, y, r, a) => { const g = c.createRadialGradient(x - r * 0.12, y - r * 0.44, 0, x, y, r); g.addColorStop(0, Brush.a(P[0], a)); g.addColorStop(0.4, Brush.a(Brush.mix(P[0], P[1], 0.7), a)); g.addColorStop(0.72, Brush.a(P[1], a * 0.7)); g.addColorStop(1, Brush.a(P[2], 0)); c.fillStyle = g; circleOn(c, x, y, r); c.fill(); }; for (let i = 0; i < 9; i++) { const a = i * 0.7 + R(-0.2, 0.2); blob(100 + Math.cos(a) * 46, 92 + Math.sin(a) * 28, R(34, 48), 0.62); } for (let i = 0; i < 11; i++) { const a = Math.PI + i / 10 * Math.PI + R(-0.15, 0.15); blob(100 + Math.cos(a) * R(30, 64), 84 + Math.sin(a) * R(18, 42), R(16, 30), 0.5); } blob(96, 84, 50, 0.5); }, 0.6); },
+});
+const ASH_HOUSES = [[10808, 1], [11082, 2], [11344, 3], [11588, 4]];
+Object.assign(MODES.ash, {
+  // ----- the village: everybody is up on the hill already
+  village(st, t, a, b) {
+    const A = ASHPart, blow = st.blast ? Math.max(0, 1 - st.blast * 0.5) : 0; for (const [x, s] of ASH_HOUSES) if (x > a - 170 && x < b + 170) { this.put(this.sp('house' + s, [-150, -206, 150, 12], c => A.house(c, s)), x, ASH.y(x) + 4, blow * Math.sin(t * 30 + x) * 0.02, 0.96, 1.06); Lumen.lamp(x, ASH.y(x) - 110, 150, '#ffd080', 0.7); }
+    for (let i = 0; i < 4; i++) { const x0 = ASH_HOUSES[i][0] + 40, x1 = i < 3 ? ASH_HOUSES[i + 1][0] - 50 : 11690, y0 = ASH.y(x0) - 142, y1 = ASH.y(Math.min(11690, x1)) - 142; A.line(ctx, 'rgba(60,30,50,0.8)', 1.6, x0, y0, (x0 + x1) / 2, y0 + 34, x1, y1); for (let j = 1; j < 6; j++) { const u = j / 6, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u + Math.sin(u * 3.14) * 17, w = Math.sin(t * 2 + j + i) * 0.12 + blow; ctx.save(); ctx.translate(x, y); ctx.rotate(w); A.line(ctx, '#6a3c44', 1.4, 0, 0, 0, 6); A.oval(ctx, 0, 14, 7, 9, ['#ff9a4c', '#ffd25a', '#f26a5c'][j % 3]); A.oval(ctx, -2, 12, 2.6, 5, 'rgba(255,255,220,0.8)'); ctx.restore(); } Lumen.lamp((x0 + x1) / 2, (y0 + y1) / 2 + 30, 170, '#ffb060', 0.5); }
+    for (const [x, k] of [[10946, 0], [11212, 1], [11470, 2], [11666, 0]]) if (x > a - 60 && x < b + 60) this.put(this.sp('jar' + k, [-46, -52, 46, 8], c => { if (k === 0) for (const [x, s] of [[-18, 1], [12, 0.8]]) { c.fillStyle = A.g(c, x - 16, 0, x + 16, 0, '#d98a5c', '#8a4a40'); c.beginPath(); c.moveTo(x - 7 * s, -40 * s); c.bezierCurveTo(x - 26 * s, -30 * s, x - 20 * s, 0, x - 9 * s, 4); c.lineTo(x + 9 * s, 4); c.bezierCurveTo(x + 20 * s, 0, x + 26 * s, -30 * s, x + 7 * s, -40 * s); c.fill(); A.oval(c, x, -40 * s, 8 * s, 3, '#4a2834'); A.line(c, '#ffe0a0', 2, x - 17 * s, -20 * s, x, -16 * s, x + 17 * s, -20 * s); } else if (k === 1) { for (const [x, y, q] of [[-20, 0, 1], [16, 0, 1], [-2, -22, 0]]) { A.poly(c, [x - 18, y + 4, x - 20, y - 20, x + 20, y - 20, x + 18, y + 4], q ? '#c89a5c' : '#e0b87c'); for (let i = -2; i < 3; i++) A.line(c, 'rgba(90,50,40,0.5)', 1.5, x + i * 8, y + 2, x + i * 8, y - 18); for (let i = 0; i < 6; i++) A.dot(c, x - 13 + i * 5, y - 22 - (i % 2) * 4, 5, ['#ff8a4c', '#ffd25a', '#8fc85c'][(i + q) % 3]); } } else { A.line(c, '#6a3c34', 4, -34, 4, -30, -46); A.line(c, '#6a3c34', 4, 34, 4, 30, -46); A.line(c, '#6a3c34', 3, -31, -44, 31, -44); for (let i = 0; i < 6; i++) { const x = -24 + i * 9.6; A.line(c, '#f0c8a0', 1, x, -44, x, -36); A.oval(c, x, -26, 3.6, 10, ['#9ad0dc', '#f0b8a0'][i & 1]); A.poly(c, [x - 5, -12, x + 5, -12, x, -18], ['#6fb0c4', '#d08a80'][i & 1]); } } }), x, ASH.y(x) + 3);
+  },
+  // the bay without its sea: wet sand, corals, boats lying on their sides, fish that wonder where the water went
+  pierDraw(st, t, V, a, b) {
+    const A = ASHPart, y = 566, x0 = ASH.pier.x0 - 20, bot = V.y + V.h + 10, dark = st.blast > 0.6; ctx.fillStyle = A.g(ctx, 0, y, 0, y + 260, dark ? '#a8604c' : '#cdb27c', dark ? '#5c2c3c' : '#8a7250', dark ? '#2a1428' : '#4c4038'); ctx.beginPath(); ctx.moveTo(Math.max(x0, a), bot); for (let x = Math.max(x0, a); x <= b + 20; x += 20) ctx.lineTo(x, y + Math.sin(x * 0.011) * 9 + Math.sin(x * 0.031) * 4 - Math.max(0, 1 - (x - x0) / 90) * 70); ctx.lineTo(b + 20, bot); ctx.fill();
+    for (let i = Math.floor(a / 74); i * 74 < b + 80; i++) { const h = hash(i, 33), x = i * 74 + h % 50, Y = y + 16 + (h >>> 5) % 120, k = 0.7 + (Y - y) / 160; if (x < x0 + 80) continue; ctx.fillStyle = dark ? 'rgba(255,150,100,0.34)' : 'rgba(250,244,200,0.5)'; ctx.beginPath(); ctx.ellipse(x, Y, (26 + h % 40) * k, (3 + h % 4) * k, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(x - 14 * k, Y - 1, 20 * k, 1.4); const q = (h >>> 11) % 7; if (q < 3) this.put(this.sp('coral' + q, [-34, -56, 34, 8], c => { const R = Brush.rng(q + 3), col = ['#ff8a7a', '#ffb45c', '#c878b0'][q]; if (q === 2) { for (let j = 0; j < 7; j++) A.line(c, j & 1 ? col : Brush.dark(col, 0.2), 6 - j * 0.3, -14 + j * 5, 4, -18 + j * 6, -20, -26 + j * 9, -30 - R(0, 18)); } else { const go = (x, y, a, l, w) => { const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l; A.line(c, w > 5 ? Brush.dark(col, 0.2) : col, w, x, y, nx, ny); if (w > 2.6) { go(nx, ny, a - R(0.3, 0.7), l * 0.74, w * 0.7); go(nx, ny, a + R(0.3, 0.7), l * 0.74, w * 0.7); } else A.dot(c, nx, ny, 2.4, '#fff0d0'); }; go(0, 4, -1.57, 18, 8); } }), x + 30, Y + 4, 0, k, k); else if (q === 3) { const j = Math.max(0, Math.sin(t * 4.6 + i)) * 22; this.put(this.sp('fish' + (i & 1), [-20, -14, 22, 14], c => { const col = i & 1 ? '#ff9a4c' : '#7ad0dc'; A.poly(c, [-10, 0, -19, -9, -16, 0, -19, 9], Brush.dark(col, 0.2)); A.oval(c, 2, 0, 14, 8, col); A.oval(c, 3, 3, 11, 4, 'rgba(255,255,255,0.45)'); A.dot(c, 10, -2, 3, '#ffffff'); A.dot(c, 11, -2, 1.6, '#1c1838'); }), x, Y - j, Math.sin(t * 9 + i) * 0.6, k, k); } }
+    for (const [x, r, k] of [[12160, 0.3, 0.8], [12720, -0.34, 0.9]]) if (x > a - 160 && x < b + 160) this.put(this.sp('boat0', [-130, -196, 140, 34], c => A.boat(c, 1)), x, y + 44, r, k, k);
+    for (const q of st.planks) { if (q.x0 > b || q.x0 + 120 < a) continue; const tl = q.fall ? q.fall * (q.i & 1 ? 1.4 : -1.2) : 0; if (!q.fall) for (const X of [q.x0 + 6, q.x0 + 98]) { A.line(ctx, '#3a2434', 11, X, y + 40, X, ASH.pier.y + 8); A.line(ctx, '#7a5046', 4, X - 3, y + 34, X - 3, ASH.pier.y + 8); } this.put(this.sp('plank' + (q.gone ? 'x' : q.i % 3), [-60, -46, 60, 22], c => { const R = Brush.rng(q.i + 2); if (q.gone) { for (const s of [-1, 1]) A.poly(c, [s * 54, 0, s * 38, 1, s * 44, 6, s * 34, 9, s * 54, 12], '#a8704c'); return; } for (let j = 0; j < 7; j++) A.poly(c, [-53 + j * 15.2, R(-1, 1), -39.4 + j * 15.2, R(-1, 1), -39.8 + j * 15.2, 12, -52.6 + j * 15.2, 12], ['#c08a5c', '#a8704c', '#d09c6a'][(j + q.i) % 3]); A.poly(c, [-54, 12, 54, 12, 54, 18, -54, 18], '#5c3440'); c.fillStyle = 'rgba(255,240,200,0.5)'; c.fillRect(-53, -0.6, 106, 1.6); if (q.i % 3 === 0) { A.line(c, '#6a4038', 5, -48, 4, -48, -34); A.oval(c, -48, -36, 6, 4, '#e0b478'); } }), q.x0 + 52, q.y + 1, tl); }
+    const X = ASH.boat, by = ASH.pier.y + 20 + Math.sin(t * 1.3) * 1.5; if (X > a - 200 && X < b + 200) { A.oval(ctx, X, y + 24, 150, 12, 'rgba(30,14,40,0.4)'); A.line(ctx, '#e0c08c', 3, X - 112, by - 40, X - 180, by - 10, ASH.end - 6, ASH.pier.y - 26); this.put(this.sp('sail', [-96, -190, 72, 6], c => A.sail(c)), X, by + Math.sin(t * 2) * 0.6, 0, 1.12, 1.12); this.put(this.sp('boat1', [-130, -196, 140, 34], c => A.boat(c, 1)), X, by, 0, 1.12, 1.12); }
+  },
+
+  // ----- the great wave behind them on the land
+  waveBack(st, t, V, a) {
+    const A = ASHPart, X = st.wave.x, g = 440, R = clamp((st.blast - 1.2) / 1.2, 0, 1), H2 = 272 * R + 60, top = g - H2, bot = V.y + V.h + 20, w = Math.sin(t * 2) * 10; if (X < a - 100) return; const face = () => { ctx.beginPath(); ctx.moveTo(a - 40, bot); ctx.lineTo(a - 40, top - 30); for (let x = a - 40; x < X - 190; x += 30) ctx.lineTo(x, top - 26 + Math.sin(x * 0.02 + t * 2) * 9); ctx.bezierCurveTo(X - 100, top - 60 + w, X + 40, top - 40 + w, X + 74, top + 96 + w); ctx.bezierCurveTo(X + 20, top + 36, X - 74, top + 70, X - 80, g - 90); ctx.quadraticCurveTo(X - 80, g - 20, X + 20, g + 14); ctx.lineTo(X + 20, bot); ctx.closePath(); }; face(); ctx.fillStyle = A.g(ctx, 0, top - 60, 0, g + 40, '#c8f0dc', '#5fc0b8', '#2a7c98', '#1c4470', '#141f48'); ctx.fill(); ctx.save(); ctx.clip(); ctx.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = X - 90 - i * 34 - (t * 60) % 34; ctx.strokeStyle = i % 3 ? 'rgba(210,255,240,0.32)' : 'rgba(16,30,80,0.3)'; ctx.lineWidth = 3 + i % 4 * 2; ctx.beginPath(); ctx.moveTo(x - 30, g + 30); ctx.bezierCurveTo(x - 60, g - 120, x - 40, top + 80, x + 70, top - 60); ctx.stroke(); } ctx.fillStyle = A.g(ctx, X - 130, 0, X + 60, 0, 'rgba(12,20,60,0)', 'rgba(12,20,60,0.5)'); ctx.beginPath(); ctx.moveTo(X + 74, top + 96 + w); ctx.bezierCurveTo(X + 20, top + 36, X - 74, top + 70, X - 80, g - 90); ctx.lineTo(X - 170, g - 60); ctx.bezierCurveTo(X - 150, top + 60, X - 40, top - 30, X + 74, top + 96 + w); ctx.fill(); ctx.restore();
+    for (let i = 0; i < 6; i++) { const x = X - 180 - i * 128 - (t * 40 + i * 30) % 60, y = top + 120 + (i * 83) % 190; if (x < a - 80) continue; this.put(i % 2 ? this.sp('house' + (i % 5 + 1), [-150, -206, 150, 12], c => A.house(c, i % 5 + 1)) : this.sp('palm0', [-150, -400, 210, 8], c => A.palm(c, 250, 3)), x, y + 60, Math.sin(t * 1.7 + i) * 0.4 + 0.5, 0.62, 0.62); } this.crest(X, top, w, t, a);
+  },
+  crest(X, top, w, t, a) { for (let i = 0; i < 46; i++) { const h = hash(i, 91), u = i / 45, x = i < 12 ? X + 74 - Math.sin(i / 12 * 1.5) * 10 - i * 14 : X - 90 - (i - 12) * 26, y = (i < 12 ? top + 92 - Math.sin(i / 12 * 1.57) * 140 : top - 34 + Math.sin(x * 0.02 + t * 2) * 9) + w * (i < 12 ? 1 : 0) + Math.sin(t * 5 + i * 1.9) * 6, r = 20 + h % 20; if (x < a - 60) break; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.6 + i); ctx.drawImage(ASHPart.boil(i % 3), -r * 1.2, -r, r * 2.4, r * 2); ctx.restore(); if (u < 0.5) { const q = (t * 1.7 + h % 10 / 10) % 1; ctx.fillStyle = '#ffffff'; circle(x + q * 60, y - 20 + q * q * 120 - q * 40, 3.4 * (1 - q) + 1); ctx.fill(); } } ctx.globalAlpha = 1; },
+  waveFront(st, t, V, a) { const X = st.wave.x, k = clamp(st.blast - 1.2, 0, 1), sea = X > ASH.pier.x0 - 30; for (let i = 0; i < 64; i++) { const h = hash(i, 95), row = sea ? i % 4 : 0, x = X + 44 - row * 8 - (sea ? i >> 2 : i) * (sea ? 34 : 24) + Math.sin(t * 6 + i) * 8, gy = ASH.y(x) || ASH.pier.y + 10, y = gy - 6 + row * 58 - (h % 26) - Math.abs(Math.sin(t * 4 + i * 1.7)) * 18, r = (34 + h % 26) * k; if (x < a - 80) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(t * (h & 1 ? 1.4 : -1.4) + i); ctx.drawImage(ASHPart.boil(i % 3), -r, -r * 0.9, r * 2, r * 1.8); ctx.restore(); } ctx.globalAlpha = 1; if (!reduceMotion && Math.random() < 0.5) FX.splash(X + 20, (ASH.y(X + 20) || ASH.pier.y) - 6, 0.5, '#e8fff8'); },
+});
+// ----- the ride: the whole screen is the face of the wave
+const ASH_SET = [[[0, '#120a20'], [0.4, '#3c1a40'], [0.75, '#a03a48'], [1, '#f08048']], [[0, '#1c2450'], [0.34, '#6a3a78'], [0.68, '#e8604c'], [1, '#ffc060']], [[0, '#2a4c8c'], [0.26, '#4fa89a'], [0.5, '#f2d07a'], [0.76, '#ff8a4c'], [1, '#f2506a']]];
+Object.assign(ASHPart, {
+  face(c, w, h, k) { // the moving skin of the wave: long streaks that run up it, and lace of foam
+    const R = Brush.rng(31 + k), p = (x, b, f) => Brush.wrap(w, x, b, f); if (!k) { for (let i = 0; i < 120; i++) { const x = R(0, w), y0 = R(h * 0.2, h * 1.1), l = R(60, 220), lw = R(2, 11), col = R() < 0.55 ? `rgba(190,255,236,${R(0.08, 0.24)})` : `rgba(10,24,84,${R(0.1, 0.26)})`; p(x, 160, X => { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.beginPath(); c.moveTo(X, y0); c.bezierCurveTo(X - l * 0.5, y0 - l * 0.24, X - l * 0.8, y0 - l * 0.6, X - l * 0.86, y0 - l); c.stroke(); }); } return; }
+    for (let i = 0; i < 46; i++) { const x = R(0, w), y = R(10, h - 10), n = R.int(4, 8), s = R.at(); p(x, 130, X => { R.at(s); let a = X, b = y; c.strokeStyle = `rgba(255,255,255,${R(0.35, 0.8)})`; c.lineCap = 'round'; for (let j = 0; j < n; j++) { const nx = a - R(14, 34), ny = b - R(2, 24); c.lineWidth = R(1.5, 5) * (1 - j / n) + 1; c.beginPath(); c.moveTo(a, b); c.quadraticCurveTo(a - 14, b + R(-10, 10), nx, ny); c.stroke(); if (R() < 0.6) { c.beginPath(); c.ellipse(nx, ny, R(4, 12), R(2, 6), -0.5, 0, 6.3); c.stroke(); } a = nx; b = ny; } }); }
+  },
+  boil(k) { return GAMES.art('ashBoil' + k, 220, 200, c => { const R = Brush.rng(k + 60), B = []; for (let i = 0; i < 44; i++) { const a = R(0, 6.28), d = Math.sqrt(R()) * 72; B.push([110 + Math.cos(a) * d, 104 + Math.sin(a) * d * 0.86, (i < 16 ? R(26, 42) : R(8, 22)) * (1 - d / 200)]); } for (const [x, y, r] of B) { const g = c.createRadialGradient(x - r * 0.16, y - r * 0.42, 0, x, y, r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, 'rgba(244,253,249,0.95)'); g.addColorStop(0.8, 'rgba(172,224,222,0.7)'); g.addColorStop(1, 'rgba(110,184,200,0)'); c.fillStyle = g; circleOn(c, x, y, r); c.fill(); } for (let i = 0; i < 40; i++) { const a = R(0, 6.28), d = R(60, 104); this.dot(c, 110 + Math.cos(a) * d, 100 + Math.sin(a) * d * 0.88, R(1, 3.4), 'rgba(255,255,255,0.9)'); } }, 1.2); },
+  temple(c) { for (let i = 0; i < 6; i++) { const w = 74 - i * 11, y = -i * 19; this.poly(c, [-w, y + 14, -w + 4, y - 5, w - 4, y - 5, w, y + 14], this.g(c, -w, 0, w, 0, '#c4b0a4', '#7c6a78')); this.poly(c, [-w - 3, y - 4, -w - 3, y - 9, w + 3, y - 9, w + 3, y - 4], '#d9c8b4'); for (let j = -2; j < 3; j++) if (i < 4) { this.poly(c, [j * w * 0.36 - 5, y + 11, j * w * 0.36 - 5, y + 1, j * w * 0.36, y - 3, j * w * 0.36 + 5, y + 1, j * w * 0.36 + 5, y + 11], '#4a3c54'); } } c.fillStyle = this.g(c, -20, -160, 20, -100, '#e0d0b8', '#8a7880'); c.beginPath(); c.moveTo(-18, -104); c.bezierCurveTo(-26, -126, -8, -138, 0, -164); c.bezierCurveTo(8, -138, 26, -126, 18, -104); c.fill(); for (const [x, y] of [[-60, -4], [50, -26], [-34, -62], [28, -84]]) this.leaf(c, x, y, 22, 1.8 + x * 0.01, 7, '#6faa5a', 3); },
+  rock(c) { const R = Brush.rng(12); this.poly(c, [-58, 24, -48, -18, -20, -42, 10, -36, 34, -48, 54, -10, 60, 24], this.g(c, -50, -40, 50, 24, '#8a7088', '#4c3a5c', '#241a38')); for (let i = 0; i < 12; i++) { const x = R(-40, 40), y = R(-26, 14), r = R(8, 20); this.poly(c, [x, y - r, x + r * 0.7, y, x, y + r * 0.7, x - r * 0.6, y], Brush.a(i & 1 ? '#c8a8c0' : '#1c1230', 0.2)); } for (let i = 0; i < 9; i++) this.dot(c, -44 + i * 11, 6 + (i % 3) * 4, 3.4, '#f0e0d0'); },
+  log(c) { this.poly(c, [-86, -12, 80, -16, 80, 12, -86, 14], this.g(c, 0, -16, 0, 14, '#c08a64', '#7a4c48', '#40243c')); this.oval(c, 80, -2, 8, 14, '#f0c890'); this.oval(c, 80, -2, 4.6, 8.6, '#b87c54'); this.line(c, '#7a4c48', 9, -30, -10, -44, -34); this.leaf(c, -44, -34, 30, -2, 9, '#7fb862', 2); this.leaf(c, -44, -34, 28, -0.9, 9, '#5f9a54', 4); for (let i = 0; i < 6; i++) this.line(c, 'rgba(40,18,40,0.4)', 2, -78 + i * 26, -4 + i % 3 * 4, -60 + i * 26, -5 + i % 3 * 4); },
+  roof(c) { const R = Brush.rng(4); c.fillStyle = this.g(c, 0, -76, 0, 14, '#c89866', '#94604c', '#5c3440'); c.beginPath(); c.moveTo(-118, -72); c.quadraticCurveTo(-82, 4, -92, 18); c.lineTo(92, 18); c.quadraticCurveTo(82, 4, 118, -72); c.quadraticCurveTo(50, -34, 0, -36); c.quadraticCurveTo(-50, -34, -118, -72); c.fill(); c.save(); c.clip(); for (let i = 0; i < 90; i++) { const x = R(-116, 116), y = R(-70, 14); this.line(c, Brush.a(R() < 0.5 ? '#f0c488' : '#4a2834', 0.5), 2, x, y, x + R(-3, 3), y + 14); } c.restore(); this.line(c, '#ffdc9c', 5, -118, -72, 0, 0, 118, -72); this.poly(c, [-10, -36, 0, -58, 10, -36], '#e0523c'); },
+});
+Object.assign(MODES.ash, {
+  // how far the ride is: 0 dark and red, 1 the great sunset. And how much the wave has calmed down at the end
+  prog: st => clamp(st.surf.s / (ASH.ride.v * ASH.ride.t), 0, 1), calm(st) { const e = clamp((st.surf.s - ASH.ride.v * ASH.ride.t + 700) / 640, 0, 1); return e * e * (3 - 2 * e); },
+  lip(st, x) { const c = this.calm(st), S = st.surf, y = ASH.ride.y - 352 + (Math.sin(x * 0.006 + S.t * 0.7) * 11 + Math.sin(x * 0.017 - S.t * 1.3) * 5); return y + (ASH.ride.y - 112 - y) * c + (1 - Math.min(1, S.t / 0.9)) * 0; },
+  rideBack(st, t) {
+    const A = ASHPart, u = this.prog(st) * 2, i = Math.min(1, Math.floor(u)), f = u - i, L = Math.round(u * 5); if (st.look !== 'r' + L) { st.look = 'r' + L; const k = u / 2; Lumen.look({ day: 0.8 + k * 0.18, dayCol: Brush.mix('#ffbca4', '#ffe2b8', k) }); } const sky = k => GAMES.sky('ashR' + k, ASH_SET[k], { seed: 9 + k, stars: k === 0 ? 40 : 0, streaks: k ? 16 : 6, sun: k === 2 ? [720, 236, 34, '#fff0a0'] : k === 1 ? [720, 300, 26, '#ffb060'] : null }); sky(i); if (f > 0.01) { ctx.globalAlpha = f; sky(i + 1); ctx.globalAlpha = 1; }
+    const x = 210 - u * 60, y = 96; this.plume(st, x, y + 176, 0.66, t, 5); ctx.globalAlpha = 0.86 - u * 0.2; ctx.drawImage(A.volcano(5, true), x - 280, y + 30, 580, 270); ctx.globalAlpha = 1; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4; ctx.drawImage(softPuff('#ff7a38'), x - 90, y + 130, 200, 110); ctx.restore(); const fl = u < 1.2 && t % 3.7 < 0.4 ? Math.max(0, Math.sin((t % 3.7) * 34)) : 0; if (fl > 0.05) A.bolt(x + 40, -20, x + 90, y + 130, Math.floor(t / 3.7) + 3, fl, 2);
+    for (const [L, n, y0, par, h0] of [[0, 0, 250, 0.03, 90], [1, 1, 292, 0.07, 120]]) { const k = i ? 1 : 0, P = [[['#6a3058', '#3c1a40'], ['#4c2244', '#24122e']], [['#b85a6a', '#6a3a6c'], ['#6a3a5c', '#38224a']]][k][L]; GAMES.strip('ashIsl' + L + k, { par, w: 1500, h: 330, y: y0 - 60, res: 1, seed: 40 + n, below: P[1] }, (c, w, h, R, p) => A.wood(c, w, h, R, p, { seed: 13 + n, base: 90, amp: h0 * 0.5, r: 11 + n * 7, cols: [Brush.mix(P[0], '#ffb070', 0.4), P[0], P[1]], palms: 12, giants: 4 })); } return true;
+  },
+  rideDraw(st, t, V, a, b) {
+    const A = ASHPart, S = st.surf, F = ASH.ride.y, c = this.calm(st), O = S.X + S.s, u = this.prog(st), top = [], bot = V.y + V.h + 10, end = O + 200 + ASH.ride.v * ASH.ride.t - S.s; Lumen.mark(); for (let x = a; x <= b + 24; x += 24) top.push([x, this.lip(st, x)]); const path = () => { ctx.beginPath(); ctx.moveTo(a, bot); for (const q of top) ctx.lineTo(...q); ctx.lineTo(b + 24, bot); ctx.closePath(); }; path(); const ty = F - 366 + c * 240, lt = u > 0.5 ? Brush.mix('#8fe8c4', '#ffd890', (u - 0.5) * 1.3) : '#8fe8c4'; ctx.fillStyle = A.g(ctx, 0, ty, 0, F + 40, lt, '#38b0a4', '#1f7c94', '#1c4c80', '#1a2c60'); ctx.fill(); ctx.save(); ctx.clip();
+    const tex = (k, w, h, y, sp, al) => { const cv = GAMES.pic('ashFace' + k, w, h, 1, (c, w, h) => A.face(c, w, h, k)); ctx.globalAlpha = al; const z = V.x + (((-S.s * sp - S.t * 90) % w) - w) % w; for (let x = z; x < b; x += w) if (x + w > a) ctx.drawImage(cv, x, y, w + 0.6, h); ctx.globalAlpha = 1; }; tex(0, 1400, 460, F - 390 + c * 200, 0.7, 1); tex(1, 1500, 400, F - 340 + c * 200, 0.95, 0.75 - c * 0.3); ctx.fillStyle = A.g(ctx, 0, F - 30, 0, bot, 'rgba(20,34,90,0)', 'rgba(14,20,60,0.75)'); ctx.fillRect(a, F - 30, b - a, bot - F + 30); if (u > 0.4) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 34; i++) { const h = hash(i, 51), x = V.x + ((i * 61 - S.s * 0.8) % (V.w + 160) + V.w + 160) % (V.w + 160) - 80, y = F - 320 + c * 210 + (h >>> 5) % 330, w = 16 + h % 50; ctx.globalAlpha = (u - 0.4) * (0.5 + 0.4 * Math.sin(t * 3 + i)); ctx.fillStyle = '#ffb860'; ctx.beginPath(); ctx.ellipse(x, y, w, 2 + h % 3, 0, 0, 6.3); ctx.fill(); } } ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (c < 1) this.lipFoam(st, t, V, a, b, 1 - c); if (c > 0) this.hill(st, t, S.X + ASH.ride.v * ASH.ride.t + 560, c);
+    const L = st.items.filter(q => (!q.t || q.k !== 'bug') && this.itemAt(st, q)[0] > a - 240 && this.itemAt(st, q)[0] < b + 240).sort((p, q) => q.y - p.y); let boat = false; for (const q of L) { const [X, Y] = this.itemAt(st, q); if (q.k !== 'bug' && !boat && Y > S.y) { this.boatRide(st, t); boat = true; } this.item(st, q, X, Y, t); } if (!boat) this.boatRide(st, t); this.curlDraw(st, t, V, a); this.flies(st, t);
+  },
+  lipFoam(st, t, V, a, b, k) { const A = ASHPart, S = st.surf, w = 58, z = Math.floor((V.x - 120 + S.s * 0) / w); for (let i = -1; i < V.w / w + 4; i++) { const off = (S.s * 0.25 + t * 30) % w, x = z * w + i * w - off, h = hash(z + i + Math.floor((S.s * 0.25 + t * 30) / w), 7), y = this.lip(st, x) + 8 + Math.sin(t * 4 + h % 9) * 5, r = (40 + h % 24) * k; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.8 + h % 7) * 0.4); ctx.drawImage(A.boil(h % 3), -r * 1.1, -r * 0.86, r * 2.2, r * 1.7); ctx.restore(); if (h % 3 === 0) { const q = (t * 0.9 + h % 10 / 10) % 1; ctx.fillStyle = `rgba(255,255,255,${(1 - q) * 0.9})`; for (let j = 0; j < 4; j++) { const m = hash(j + h % 97, 13); circle(x - q * (40 + m % 90) + m % 50 - 25, y - 22 - Math.sin(q * 3.14) * (12 + (m >>> 5) % 56), 3 - j * 0.5); ctx.fill(); } } } },
+  item(st, q, X, Y, t) {
+    const A = ASHPart, wob = Math.sin(t * 2.4 + q.s) * 0.06; if (q.k === 'bug') { const y = Y + Math.sin(t * 3 + q.s * 0.02) * 4; ctx.globalAlpha = 0.85; ctx.drawImage(softPuff('#d8f45a'), X - 17, y - 17, 34, 34); ctx.globalAlpha = 1; ctx.fillStyle = '#4c3a3c'; circle(X, y - 5, 4.4); ctx.fill(); ctx.fillStyle = '#fbffb0'; ctx.beginPath(); ctx.ellipse(X, y + 3, 5.4, 7, 0, 0, 6.3); ctx.fill(); const f = Math.sin(t * 40 + q.s) * 5; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(X - 5, y - 6 - f * 0.4, 5, 2.4, 0.6, 0, 6.3); ctx.ellipse(X + 5, y - 6 - f * 0.4, 5, 2.4, -0.6, 0, 6.3); ctx.fill(); Lumen.lamp(X, y, 70, '#f0f48a', 0.3); return; }
+    const hit = q.hit && q.t > 0 ? Math.min(1, q.t * 1.4) : 0, wake = (w, y) => { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineCap = 'round'; for (let i = 0; i < 4; i++) { ctx.lineWidth = 6 - i; ctx.globalAlpha = 0.85 - i * 0.2; ctx.beginPath(); ctx.moveTo(X + w * 0.7, y + 4 - i * 3); ctx.quadraticCurveTo(X - w * 0.4, y + 6 - i * 8, X - w * 1.4 - i * 34, y - 12 - i * 14); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X + w * 0.7, y + 4 + i * 2); ctx.quadraticCurveTo(X - w * 0.4, y + 10 + i * 5, X - w * 1.4 - i * 34, y + 8 + i * 8); ctx.stroke(); } ctx.globalAlpha = 1; }, foam = (w, y) => { for (let i = 0; i < 5; i++) { const r = w * 0.32 + Math.sin(t * 6 + i) * 3, x = X + w * (0.72 - i * 0.36); ctx.drawImage(softPuff('#ffffff'), x - r, y - r * 0.5, r * 2, r * 1.1); } }; ctx.globalAlpha = 1 - hit * 0.0;
+    if (q.k === 'palm') { wake(44, Y + 40); this.put(this.sp('palmTop' + (q.s & 1), [-130, -230, 190, 0], c => { c.translate(0, 172); A.palm(c, 250, 3 + (q.s & 1)); }), X - 14, Y + 46, wob - 0.1 - hit * 0.9, 0.95, 0.95); foam(34, Y + 44); }
+    else { const [w, p, bx] = { roof: [96, c => A.roof(c), [-126, -80, 126, 26]], rock: [58, c => A.rock(c), [-66, -56, 68, 32]], log: [82, c => A.log(c), [-96, -70, 98, 22]], temple: [78, c => A.temple(c), [-88, -172, 88, 22]] }[q.k]; const Y2 = Y + (q.k === 'temple' ? 52 : q.k === 'roof' ? 30 : 12); wake(w, Y2 + 14); this.put(this.sp(q.k, bx, p), X, Y2 + Math.sin(t * 3 + q.s) * 3, wob * (q.k === 'rock' || q.k === 'temple' ? 0.2 : 1.6) + hit * 0.3, 1, 1); foam(w, Y2 + 16); }
+  },
+  boatRide(st, t) {
+    const A = ASHPart, S = st.surf, x = S.x, y = S.y, tilt = clamp(-S.vv * 0.2, -0.3, 0.3) + Math.sin(S.t * 2.6) * 0.03 + (S.spin > 0 ? Math.sin(S.spin * 7.8) * 0.5 : 0), c = this.calm(st), sp = (S.sp || 0) / 430; ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 7; i++) { ctx.globalAlpha = (0.85 - i * 0.11) * sp; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 12 - i * 1.4; ctx.beginPath(); ctx.moveTo(x - 60, y + 22 - i); ctx.quadraticCurveTo(x - 180, y + 28 + i * 3 + S.vv * 20, x - 270 - i * 40, y + 6 + i * 7 + S.vv * 90 + Math.sin(t * 9 + i) * 4); ctx.stroke(); } ctx.restore(); ctx.save(); ctx.translate(x, y + 6); ctx.rotate(tilt); const fan = st.h[1].tool; this.put(this.sp('sail', [-96, -190, 72, 6], c => A.sail(c)), 0, 0, 0, 1.04 + fan * 0.14 + Math.sin(t * 9) * 0.012, 1.06); ctx.restore(); // the two of them stand in it, behind its side
+    const cs = Math.cos(tilt), sn = Math.sin(tilt), P = (dx, dy) => [x + dx * cs - dy * sn, y + 6 + dx * sn + dy * cs], [px, py] = P(52, -4), [bx, by] = P(-52, -4), dizzy = S.spin > 0, joy = st.end > 0; GAMES.hero(1, bx, by, { s: 1.16, rot: tilt, face: 1, hands: joy ? [[-11, -40], [11, -40]] : fan > 0.2 ? [[10, -23 + Math.sin(t * 21) * 4], [15, -25 + Math.sin(t * 21) * 4]] : [[-8, -18], [10, -22]], mood: dizzy ? 'dizzy' : joy ? 'happy' : fan > 0.3 ? 'fierce' : 'wow', stun: dizzy, shade: false }); if (fan > 0.05 && !joy) this.fan(Object.assign({}, st.h[1], { x: bx, y: by, face: 1 }), t); const lean = clamp(-S.vv, -1, 1); GAMES.hero(0, px, py, { s: 1.16, rot: tilt + lean * 0.1, face: 1, hands: joy ? [[-11, -40], [11, -40]] : [[-14, -13], [14, -17 - lean * 6]], mood: dizzy ? 'dizzy' : joy ? 'happy' : null, stun: dizzy, shade: false });
+    ctx.save(); ctx.translate(x, y + 6); ctx.rotate(tilt); blitSprite(this.sp('hull', [-130, -66, 140, 34], c => A.boat(c, 0)), 0, 0); const lk = st.got / st.total; ctx.save(); ctx.translate(38, -30 - lean * 6); ctx.rotate(-lean * 0.32); A.line(ctx, '#7a4a38', 5, 6, -12, -16, 62); A.line(ctx, '#e0b478', 2, 5, -11, -16, 58); A.poly(ctx, [-12, 48, -23, 50, -31, 84, -22, 90, -12, 84], '#a8603c'); A.poly(ctx, [-14, 52, -20, 53, -26, 82, -21, 86], '#e0a468'); ctx.restore(); A.line(ctx, '#7a4a38', 4, 112, -40, 124, -92, 142, -84); ctx.restore(); const [lx, ly] = P(142, -84); ctx.save(); ctx.translate(lx, ly); ctx.rotate(tilt + Math.sin(t * 4) * 0.2); blitSprite(this.lant(), 0, 0); for (let i = 0; i < 3 + lk * 9; i++) { ctx.fillStyle = '#f4ffb0'; circle(Math.sin(t * 2.3 + i * 2.1) * 6, 22 + Math.cos(t * 1.9 + i * 1.3) * 7, 1.9); ctx.fill(); } ctx.restore(); Lumen.lamp(lx, ly + 22, 200 + lk * 110, '#f0e48a', 0.42); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.24 + (st.glow || 0) * 0.16; ctx.drawImage(softPuff('#e8ff7a'), lx - 30, ly - 8, 60, 60); ctx.restore();
+    for (let i = 0; i < 9; i++) { const u = (t * 2.3 + i / 9) % 1, r = (7 + u * 17) * sp; ctx.globalAlpha = (1 - u) * 0.9 * Math.min(1, sp * 1.4); ctx.drawImage(softPuff('#ffffff'), x + 96 - u * 190 - r, y + 26 - Math.sin(u * 3.14) * 13 - r * 0.6, r * 2, r * 1.3); } ctx.globalAlpha = 1; if (fan > 0.3 && !joy) for (let i = 0; i < 8; i++) { const u = (t * 2.1 + i * 0.37) % 1, Y = by - 40 - (i * 29) % 90; ctx.globalAlpha = Math.sin(u * 3.14) * 0.6; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(bx + 20 + u * 90, Y); ctx.quadraticCurveTo(bx + 45 + u * 90, Y - 8, bx + 62 + u * 100, Y + 2); ctx.stroke(); } ctx.globalAlpha = 1;
+  },
+  // the wave breaks from behind: a sheet of falling water with white boiling foam under it
+  curlDraw(st, t, V, a) {
+    const S = st.surf, k = 1 - this.calm(st); if (S.curl === undefined || k <= 0) return; const A = ASHPart, x = S.X + S.s + S.curl * 330 - 30, F = ASH.ride.y, y0 = this.lip(st, x + 60) - 6, bot = V.y + V.h; if (x < a - 260) return; const w = Math.sin(t * 2.3) * 9; ctx.save(); ctx.beginPath(); ctx.moveTo(a - 20, y0 - 20); ctx.lineTo(x - 40, y0 - 22); ctx.bezierCurveTo(x + 90, y0 - 26, x + 176 + w, y0 + 40, x + 140 + w, y0 + 170); ctx.bezierCurveTo(x + 116, y0 + 270, x + 70, F - 60, x + 14, bot); ctx.lineTo(a - 20, bot); ctx.closePath(); ctx.fillStyle = A.g(ctx, x - 120, 0, x + 170, 0, '#1c5c88', '#38a8a8', '#a8f0d4'); ctx.fill(); ctx.clip(); ctx.lineCap = 'round'; for (let i = 0; i < 46; i++) { const s = hash(i, 4), q = i * 23 - (t * 130) % 23 + s % 9; ctx.strokeStyle = i % 3 === 0 ? 'rgba(16,50,100,0.34)' : 'rgba(255,255,255,0.42)'; ctx.lineWidth = 3 + s % 6; ctx.beginPath(); ctx.moveTo(x - 110 - q * 0.3, y0 - 20); ctx.bezierCurveTo(x + 84 - q * 0.62, y0 - 6, x + 150 - q * 0.7 + w, y0 + 60, x + 116 - q * 0.7 + w, y0 + 190); ctx.bezierCurveTo(x + 90 - q * 0.7, F - 80, x + 40 - q * 0.7, F, x + 10 - q * 0.7, bot); ctx.stroke(); } ctx.fillStyle = A.g(ctx, x - 300, 0, x + 60, 0, 'rgba(10,26,70,0.55)', 'rgba(10,26,70,0)'); ctx.fillRect(a - 20, y0 - 30, x + 80 - a, bot - y0 + 30); ctx.fillStyle = A.g(ctx, 0, F - 170, 0, bot, 'rgba(214,244,238,0)', 'rgba(214,244,238,0.75)'); ctx.fillRect(a - 20, F - 170, x + 260 - a, bot - F + 170); ctx.restore();
+    const n = 52, w9 = x - a + 160; for (let i = 0; i < n; i++) { const h = hash(i, 14), u = (i / n + t * 0.16) % 1, X = x + 40 - u * w9 * 0.94 + Math.sin(i * 5) * 26, Y = bot + 10 - (h % 100) * 2.1 * (0.5 + u * 0.6) - Math.abs(Math.sin(t * 4 + i)) * 26, r = 44 + (h >>> 7) % 46; ctx.save(); ctx.translate(X, Y); ctx.rotate(t * (h & 1 ? 0.7 : -0.7) + i); ctx.drawImage(A.boil(i % 3), -r, -r * 0.9, r * 2, r * 1.8); ctx.restore(); } for (let i = 0; i < 15; i++) { const u = i / 14, r = 26 + hash(i, 3) % 16, X = (1 - u) * (1 - u) * (x + 50) + 2 * u * (1 - u) * (x + 214 + w) + u * u * (x + 124), Y = y0 - 14 + u * 190; ctx.save(); ctx.translate(X + Math.sin(t * 6 + i) * 4, Y); ctx.rotate(i + t * 0.8); ctx.drawImage(A.boil(i % 3), -r, -r * 0.9, r * 2, r * 1.8); ctx.restore(); } if (!reduceMotion && Math.random() < 0.6) FX.splash(x + 40, F + 6, 0.7, '#f0fffa');
+  },
+  // where the wave lets go of them: the hill with the old steamer on it, and everybody waving
+  // the water in front of the beach
+  shore(X, y, t, V) { const b = V.y + V.h + 10, p = () => { ctx.moveTo(X - 500, y + 12); ctx.quadraticCurveTo(X - 330, y + 40, X - 250, y + 120); ctx.quadraticCurveTo(X - 190, y + 180, X - 120, b); }; ctx.fillStyle = ASHPart.g(ctx, X - 560, 0, X - 200, 0, 'rgba(56,176,164,0)', '#4cc4b0', '#9fe8cc'); ctx.beginPath(); p(); ctx.lineTo(X - 560, b); ctx.lineTo(X - 560, y + 12); ctx.fill(); ctx.fillStyle = ASHPart.g(ctx, 0, y, 0, b, 'rgba(24,60,120,0)', 'rgba(24,50,110,0.7)'); ctx.beginPath(); p(); ctx.lineTo(X - 560, b); ctx.lineTo(X - 560, y + 12); ctx.fill(); for (let i = 0; i < 3; i++) { ctx.strokeStyle = `rgba(255,255,255,${0.9 - i * 0.3})`; ctx.lineWidth = 7 - i * 2; ctx.lineCap = 'round'; ctx.save(); ctx.translate(-i * 22 - Math.sin(t * 1.3 + i) * 7, i * 3); ctx.beginPath(); p(); ctx.stroke(); ctx.restore(); } },
+  hill(st, t, X, c) {
+    const A = ASHPart, y = ASH.ride.y - 112, V = Cam.view(); if (X - 460 > V.x + V.w) return; ctx.save(); ctx.translate(X, y + (1 - c) * 60); this.put(this.sp('ship', [-320, -350, 370, 96], c => A.ship(c)), 130, -186, -0.1, 0.94, 0.94);
+    ctx.drawImage(GAMES.pic('ashHill', 1400, 520, 1.2, c => { const R = Brush.rng(44), E = [[0, 330], [60, 312], [150, 296], [240, 262], [340, 226], [440, 200], [640, 168], [900, 142], [1400, 118]], f = x => { for (let i = 1; i < E.length; i++) if (x <= E[i][0]) { const u = (x - E[i - 1][0]) / (E[i][0] - E[i - 1][0]); return E[i - 1][1] + (E[i][1] - E[i - 1][1]) * u * u * (3 - 2 * u); } return 118; }, path = d => { c.beginPath(); c.moveTo(400, 520); c.quadraticCurveTo(330, 500, 262, 436); c.quadraticCurveTo(170, 356, 0, 334); for (let x = 0; x <= 1400; x += 10) c.lineTo(x, f(x) + d(x)); c.lineTo(1400, 520); }; path(() => 0); c.fillStyle = A.g(c, 0, 110, 0, 460, '#a4c85c', '#5c9a54', '#2c6258', '#1c3c50'); c.fill(); path(x => Math.max(6, 96 - x * 0.34)); c.save(); path(() => 0); c.clip(); c.fillStyle = '#f2d8a0'; c.beginPath(); c.moveTo(0, 520); c.lineTo(0, 300); c.lineTo(180, 276); c.quadraticCurveTo(270, 330, 220, 390); c.lineTo(200, 520); c.fill(); for (let i = 0; i < 60; i++) A.oval(c, R(0, 210), R(312, 420), R(5, 22), R(1, 3), i & 1 ? 'rgba(200,150,100,0.35)' : 'rgba(255,250,220,0.6)'); for (let i = 0; i < 70; i++) { const x = R(230, 1400), d = R(24, 260), y = f(x) + d, r = R(16, 40); A.crown(c, x, y, r, [Brush.mix('#a8d060', '#4f8f5c', d / 260), Brush.mix('#5c9a54', '#2c6258', d / 260), '#1f4a50'], R); } c.strokeStyle = '#f0dca4'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.moveTo(190, 312); c.bezierCurveTo(300, 330, 330, 262, 420, 268); c.bezierCurveTo(540, 276, 560, 200, 700, 196); c.stroke(); c.restore(); c.strokeStyle = '#d8ec8c'; c.lineWidth = 5; c.beginPath(); for (let x = 200; x <= 1400; x += 10) c.lineTo(x, f(x) + 1); c.stroke(); for (let i = 0; i < 260; i++) { const x = R(214, 1396), y = f(x) + 2; A.line(c, ['#8fc85c', '#c4e07c', '#5fa858'][i % 3], 2.6, x, y, x + R(-4, 4), y - R(6, 15)); } for (let i = 0; i < 40; i++) { const x = R(240, 1380); A.dot(c, x, f(x) + R(-6, 14), 3, ['#ff8a9a', '#ffd25a', '#ffffff'][i % 3]); } }), -520, -320, 1400, 520);
+    this.put(this.sp('palm1', [-150, -400, 210, 8], c => A.palm(c, 250, 4)), -210, -70, Math.sin(t) * 0.02, 0.9, 0.9); this.put(this.sp('fern0', [-110, -100, 110, 30], c => A.fern(c, 96, 6)), 60, -134, 0, 0.9, 0.9); this.put(this.sp('fern1', [-110, -100, 110, 30], c => A.fern(c, 96, 5)), 470, -178, 0, 1.2, 1.2); const yy = x => (x < -180 ? -58 + (-180 - x) * 0.36 : x < -80 ? -94 + (-80 - x) * 0.36 : -94 - (x + 80) * 0.2);
+    for (let i = 0; i < 9; i++) { const x = -262 + i * 40 + (i > 4 ? 26 : 0), q = yy(x), j = Math.abs(Math.sin(t * 5 + i * 1.3)) * 9, col = ['#e0523c', '#3fa8a4', '#ffc24c', '#c8609a', '#6f9ad8'][i % 5], sk = ['#c48a64', '#a87050', '#d8a078'][i % 3]; ctx.save(); ctx.translate(x, q + 2 - j); ctx.scale(1.1, 1.1); A.line(ctx, sk, 4, -7, -18, -13, -31 - Math.sin(t * 9 + i) * 4); A.line(ctx, sk, 4, 7, -18, 13, -31 + Math.sin(t * 9 + i) * 4); A.poly(ctx, [-8, 0, -7, -21, 7, -21, 8, 0], col); A.dot(ctx, 0, -28, 8, sk); if (i % 3 === 0) A.poly(ctx, [-14, -31, 0, -44, 14, -31], '#f0d08c'); else A.oval(ctx, 0, -33, 8, 4.6, '#2c1c2c'); A.dot(ctx, -2.6, -27, 1.2, '#1c1230'); A.dot(ctx, 2.6, -27, 1.2, '#1c1230'); ctx.restore(); } ctx.restore(); this.shore(X, y + (1 - c) * 60, t, V);
+  },
+
+  // ----- on top: the ash, what flies in front of everything, and the words
+  drawTop() {
+    const st = G.mst; if (!st.h) return; const t = reduceMotion ? 0 : G.clock; if (st.part < 4) { this.ashLayer(st, t); this.flies(st, t); } if (reduceMotion) return; GAMES.front();
+    if (st.part === 0 || st.part === 1) { const cv = this.sp('nearL', [-190, -20, 190, 170], c => { const R = Brush.rng(9); for (let i = 0; i < 13; i++) { const x = -160 + i * 26, l = R(60, 140); ASHPart.frond(c, x, -14, l, 1.57 + R(-0.5, 0.5), R(-0.6, 0.6), '#14263a', i + 2); } }); for (let i = 0; i < 4; i++) { const X = ((i * 520 - Cam.cx * 1.4) % 2080 + 2080) % 2080 - 300; if (X < W + 200) { ctx.globalAlpha = 0.9; blitSprite(cv, X, -44 + (i % 2) * 18 + Math.sin(t + i) * 3); ctx.globalAlpha = 1; } } }
+    const ash = st.ashT > 1 && st.part < 4 && !st.wetT, hot = st.part === 2 || st.part === 3 && st.blast || st.part === 4 && this.prog(st) < 0.6, n = st.part === 4 ? 40 : 64; if (ash || st.part === 4) for (let i = 0; i < n; i++) { const h = hash(i, 3), d = 0.4 + (h % 60) / 60, q = i % 4 === 0 && hot, x = ((((h >>> 4) % 1000) - Cam.cx * 0.5 * d - t * (24 + 30 * d)) % 1000 + 1000) % 1000 - 20, y = ((((h >>> 12) % 600) + (q ? -1 : 1) * t * 46 * d - Cam.cy * 0.5 * d) % 600 + 600) % 600 - 20; if (q) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 7 + i); ctx.fillStyle = '#ffb45c'; circle(x + Math.sin(t * 2 + i) * 14, y, 1 + d * 1.4); ctx.fill(); ctx.globalAlpha = 1; } else { ctx.fillStyle = `rgba(${st.part === 0 ? '222,212,234' : '206,190,204'},${0.24 + d * 0.32})`; ctx.save(); ctx.translate(x + Math.sin(t * 1.4 + i) * 12, y); ctx.rotate(t + i); ctx.fillRect(-1.4 * d - 0.6, -1 * d, 2.8 * d + 1.2, 2 * d); ctx.restore(); } }
+  },
+  hud() {
+    const st = G.mst; if (!st.h) return; const A = ASHPart; HUD.count(0, c => { c.save(); c.globalCompositeOperation = 'lighter'; c.drawImage(softPuff('#c8ff6a'), -14, -14, 28, 28); c.restore(); A.oval(c, -5, -5, 5, 2.6, 'rgba(255,255,255,0.85)', 0.6); A.oval(c, 5, -5, 5, 2.6, 'rgba(255,255,255,0.85)', -0.6); A.oval(c, 0, 1, 3.6, 5.6, '#4c3a3c'); A.oval(c, 0, 4, 3.6, 4, '#eaff8a'); }, st.got, st.total); if (G.mode !== 'play') return; const [a, b] = st.h; if (st.part === 4) { const S = st.surf; if (st.end) return; if (S.t < 3) HUD.prompt(0, 'jump', 'Hold: up'); else if (st.h[1].tool < 0.4 && (S.t < 7 || S.curl > -0.8)) HUD.prompt(1, 'act', 'Hold: fan'); if (S.curl > -0.8 && S.u < S.curl + 0.7) HUD.point(S.x - 120, S.y - 90, { text: 'The wave is closing!' }); return; }
+    if (a.out || b.out) return; const m = st.mounds.find(m => m.hp > 0 && Math.abs(m.x - b.x) < 190); if (m && b.tool < 0.4) HUD.prompt(1, 'act', 'Hold: blow it away'); if (st.part === 0 && st.ashT > 1 && st.ashT < 9 && b.tool < 0.4) HUD.prompt(1, 'act', 'Hold: fan'); const B = st.bridges.find(B => !B.k && Math.abs(a.x - B.x0) < 200); if (B) { if (a.g && a.tool < 0.5) HUD.prompt(0, 'act', a.x > B.x0 - 90 ? 'Hold in the air' : 'Your leaf flies'); if (b.tool < 0.4 && b.x > B.x0 - 220) HUD.prompt(1, 'act', 'Blow Pip over'); } const L = ASH.lift; if (st.part === 1 && !st.winch) { const up = st.h.find(h => h.g && h.y < 300 && Math.abs(h.x - ASH.winch) < 60), low = st.h.find(h => h.y > 400 && Math.abs(h.x - L.x) < 260); if (up && low) HUD.prompt(up.id, 'act', 'Hold: basket up'); else if (low && low.id && a.y > 400) HUD.point(L.x + 60, 250, { text: 'Blow Pip up there' }); }
+    const V = st.lava.find(V => b.x > V.x0 - 150 && b.x < V.x1 + 10); if (V && b.tool < 0.4) HUD.prompt(1, 'act', 'Hold: cool it'); const r = st.rains && st.rains.find(r => (r.on || r.warn > 0.3) && a.x > r.x0 - 160 && a.x < r.x1); if (r && a.tool < 0.5) HUD.prompt(0, 'act', 'Hold: leaf up'); if (st.part === 3 && st.blast && st.h.every(h => h.x < ASH.boat - 400)) HUD.point(ASH.boat, ASH.pier.y - 170, { text: 'To the boat!' });
+  },
+});

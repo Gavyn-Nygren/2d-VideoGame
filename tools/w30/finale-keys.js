@@ -2,12 +2,13 @@
 // 30-1 The Time Thief, era 'finale' (The End of Time): do the real input paths work both jobs and the smash, and do
 // the hints name each device's own keys?   node tools/w30/finale-keys.js [--shots]
 //   kb     two people on one keyboard: real key events with the live loop running (G.manual false): Pip walks to the
-//          lever and holds F (the brake), Bo walks and jumps; Bo presses / at the button, Pip rides the lift; after the
-//          swap Bo brakes with / ; at the top F + / together smash the machine; the kick is dodged by letting go
+//          lever and holds F (the brake), Bo walks and jumps; Bo presses / at the button, Pip rides the lift; on the
+//          next ledge both keep their jobs; at the top F + / together smash the machine; the kick is dodged by letting go
 //   pad    two stubbed controllers (navigator.getGamepads): d-pad / stick, A (jump), X (brake / press / smash)
 //   touch  an 844x390 phone: the ◀ ▶ ▲ pads and the round buttons (pointer events)
 //   solo   1-player mode, both ways round: the person's hints name keys, the computer's only say what it does; the
 //          computer takes the other job, waits for the person, and never clears a climb for an idle person
+// (In the game Bo has the brake and Pip climbs; here it is the other way round, so every check starts at the lever.)
 // Prints one line per check; exits 1 when one fails. --shots writes build/w30/finale/keys-<name>.png.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -42,6 +43,7 @@ fs.mkdirSync(out, { recursive: true });
       if (o2.pads) window.__padOn = true;
       if (o2.solo != null) { P.cpuSetCfg('players', 1); P.cpuSetCfg('human', o2.solo); } else P.cpuSetCfg('players', 2);
       G.manual = !o2.live;
+      tthRoom('finale', { first: 0 });   // (Pip on the brake, see the top)
       TT.jump('finale', { seed: 5 });
       if (o2.solo == null) G.cpuOn = [false, false];
       P.fit();
@@ -118,14 +120,14 @@ fs.mkdirSync(out, { recursive: true });
       check(mode, 'Bo presses / at the button: the lift comes down', h.stage === 'lift', h.stage);
       check(mode, 'Pip is told to hop on the lift', /lift/i.test(h.hints[0]), h.hints[0]);
       await run(1.8); await walk(0, h.liftX, pr(0), rl(0), 16); await run(4.5); let i = await S();
-      check(mode, 'Pip walks onto the lift with A and rides up: ledge 1, the jobs swap', i.k === 1 && i.holder === 1 && i.labels.join() === 'press,brake', `k ${i.k}, ${i.labels.join('/')}`);
+      check(mode, 'Pip walks onto the lift with A and rides up: ledge 1, both keep their jobs', i.k === 1 && i.holder === 0 && i.labels.join() === 'brake,press', `k ${i.k}, ${i.labels.join('/')}`);
       await run(2.6); let j = await S();
-      check(mode, 'after the swap Bo\'s hint names / , the legend swaps', /\//.test(j.hints[1]) && /lever/.test(j.leg[1]) && /climb/.test(j.leg[0]), j.hints.join(' | ') + ' || ' + j.leg.join(' | '));
-      await walk(1, j.lever, pr(1), rl(1), 16);
-      await page.keyboard.down('Slash'); await run(0.6); let k2 = await S(); await page.keyboard.up('Slash');
-      check(mode, 'Bo holds / at the lever: braked', k2.braking, 'braking ' + k2.braking);
-      await page.keyboard.down('KeyW'); await run(0.15); let k3 = await S(); await page.keyboard.up('KeyW'); await run(0.6);
-      check(mode, 'Pip jumps with W', !k3.g[0], 'grounded ' + k3.g[0]);
+      await walk(0, j.lever, pr(0), rl(0), 16);
+      await page.keyboard.down('KeyF'); await run(0.6); let k2 = await S(); await page.keyboard.up('KeyF');
+      check(mode, 'ledge 1: Pip holds F at the next lever: braked', k2.braking, 'braking ' + k2.braking);
+      await page.evaluate(() => { const ph = window.__pipbo.G.mst.ph; ph.bubs = []; for (const q of ph.P) q.frozenT = 0; for (const q of window.__pipbo.G.players) q.stun = 0; });   // (no time bubble during this check)
+      await page.keyboard.down('ArrowUp'); await run(0.15); let k3 = await S(); await page.keyboard.up('ArrowUp'); await run(0.6);
+      check(mode, 'ledge 1: Bo jumps with ↑', !k3.g[1], 'grounded ' + k3.g[1]);
       // climb 5: the lever kicks. A person who lets go in time dodges it; one who holds on is kicked off
       await auto('ph.k === 4 && ph.stage === "climb" && st.celebT <= 0', 200); let m = await S();
       check(mode, 'climb 5 reached by the computer pair (Pip brakes there)', m.k === 4 && m.holder === 0, `k ${m.k}, holder ${m.holder}`);
@@ -247,9 +249,7 @@ fs.mkdirSync(out, { recursive: true });
       if (held) await page.keyboard.up('KeyF');
       check(mode, 'solo holder: with the person on the brake (F) the computer climbs and presses the button', s.stage === 'lift', `${s.stage} after ${t.toFixed(1)} s, on ${s.on[1]}`);
       await run(1.8); await walk(0, s.liftX, pr, rl, 16); await run(5); let c = await S();
-      check(mode, 'solo holder: the person rides the lift: ledge 1, now the person climbs', c.k === 1 && c.holder === 1, `k ${c.k}, holder ${c.holder}`);
-      await run(2.6); let c2 = await S();
-      check(mode, 'solo: after the swap the person\'s hint is about climbing, the computer\'s has no keys', /climb/i.test(c2.hints[0]) && noKeys(c2.hints[1] || ''), c2.hints.join(' | '));
+      check(mode, 'solo holder: the person rides the lift: ledge 1, the person still brakes', c.k === 1 && c.holder === 0, `k ${c.k}, holder ${c.holder}`);
       await shot('solo-holder');
       // the person is Bo = the climber; the computer brakes
       await start({ solo: 1 }); await run(1.6);

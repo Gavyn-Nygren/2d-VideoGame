@@ -3,7 +3,7 @@
 // and do the hints name each device's own keys?   node tools/w30/davinci-keys.js [--shots]
 //   kb     two people on one keyboard: real key events with the live loop running (G.manual false) for a few seconds
 //          (take off, flap, climb, dive, toot), then a scripted "pair of people" on real key presses who fly the whole
-//          first stretch to the tower, then the swapped jobs (labels, legend, hints, keys)
+//          first stretch to the tower and take off from there with the same jobs
 //   pad    two stubbed controllers (navigator.getGamepads): X / RB, the stick, the d-pad, A
 //   touch  an 844x390 phone: the ▲ ▼ pads and the round buttons (pointer events)
 //   solo   1-player mode on the keyboard: the person's hints name keys, the computer's say what it does; the computer
@@ -101,18 +101,17 @@ fs.mkdirSync(out, { recursive: true });
       }
       for (const code of Object.keys(held)) await key(code, false);
       check(mode, 'a scripted pair on real keys flies the first stretch to the tower', s.stage === 1 && s.pages >= 25 && s.bumps <= 3, `${t.toFixed(1)} s, ${s.pages} pages, ${s.bumps} bumps`);
-      // on the tower the seats swap: Pip flaps now, Bo steers
+      // on the tower both keep their seats: Bo flaps, Pip steers
       await run(2.2); let m = await S();
-      check(mode, 'on the tower the seats swap: action words (labels, legend)', m.flap === 0 && m.labels[0] === 'flap' && m.labels[1] === 'shoo' && /steady beat/.test(m.leg[0]) && /flap/.test(m.leg[0]) && /climb/.test(m.leg[1]) && /shoo/.test(m.leg[1]), m.labels.join('/') + ' | ' + m.leg.join(' | '));
-      check(mode, 'hints name the new keys (F for Pip, ↑ ↓ for Bo)', /\bF\b/.test(m.hints[0]) && /↑/.test(m.hints[1]) && /↓/.test(m.hints[1]), m.hints.join(' | '));
-      await page.keyboard.down('KeyF'); await run(0.1); await page.keyboard.up('KeyF'); await run(0.3); let n = await S();
-      check(mode, 'Pip\'s F takes off from the tower', n.mode === 'fly', n.mode);
-      await page.keyboard.down('ArrowUp');
-      for (let k = 0; k < 3; k++) { await page.keyboard.down('KeyF'); await run(0.08); await page.keyboard.up('KeyF'); await run(0.42); }
-      let n2 = await S(); await page.keyboard.up('ArrowUp');
-      check(mode, 'Bo\'s ↑ climbs', n2.y < n.y - 50, `y ${n.y} -> ${n2.y}`);
-      await page.keyboard.down('Slash'); await run(0.1); await page.keyboard.up('Slash'); let n3 = await S();
-      check(mode, 'Bo\'s / toots the horn now', n3.toot, 'toot ' + n3.toot);
+      check(mode, 'on the tower both keep their seats (labels)', m.flap === 1 && m.labels.join() === 'shoo,flap', m.labels.join('/'));
+      await page.keyboard.down('Slash'); await run(0.1); await page.keyboard.up('Slash'); await run(0.3); let n = await S();
+      check(mode, 'Bo\'s / takes off from the tower', n.mode === 'fly', n.mode);
+      await page.keyboard.down('KeyW');
+      for (let k = 0; k < 3; k++) { await page.keyboard.down('Slash'); await run(0.08); await page.keyboard.up('Slash'); await run(0.42); }
+      let n2 = await S(); await page.keyboard.up('KeyW');
+      check(mode, 'Pip\'s W climbs', n2.y < n.y - 50, `y ${n.y} -> ${n2.y}`);
+      await page.keyboard.down('KeyF'); await run(0.1); await page.keyboard.up('KeyF'); let n3 = await S();
+      check(mode, 'Pip\'s F toots the horn', n3.toot, 'toot ' + n3.toot);
     }
 
     if (mode === 'pad') {
