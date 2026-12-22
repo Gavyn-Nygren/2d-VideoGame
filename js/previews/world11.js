@@ -1,52 +1,19 @@
 /* Pip & Bo - Level previews for World 11 (see js/previews/preview-core.js for how to write one). */
 'use strict';
 
-/* ---------- shared bits for World 11 (every top-level name starts with pw11) ---------- */
-// draws scene(k) and, at the end of the loop, fades the opening frame in over it, so the loop has no seam
-function pw11Loop(v, k, scene, from = 0.92) {
-  scene(k);
-  if (k > from) { v.ctx.save(); v.ctx.globalAlpha *= v.ease.inOut(v.seg(k, from, 1)); scene(0); v.ctx.restore(); }
-}
-// a gold medal on a ribbon, hanging from (x, y)
-function pw11Medal(v, x, y, r = 9) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.moveTo(x - r * 0.9, y); ctx.lineTo(x - r * 0.15, y + r * 1.4); ctx.lineTo(x + r * 0.15, y + r * 1.4); ctx.lineTo(x + r * 0.9, y); ctx.lineTo(x + r * 0.3, y); ctx.lineTo(x, y + r * 0.8); ctx.lineTo(x - r * 0.3, y); ctx.closePath(); ctx.fill();
-  v.fillCircle(x, y + r * 2.2, r, v.c.gold);
-  ctx.strokeStyle = v.c.goldDark; ctx.lineWidth = 1.5; v.circle(x, y + r * 2.2, r * 0.68); ctx.stroke();
-  v.star(x, y + r * 2.2, r * 0.5, '#fff3b0');
-}
-// a little crowd: rows of fans (shirt + head) that bob, and jump while cheer > 0
-function pw11Crowd(v, x0, x1, y, rows, gap, t, cheer, seed) {
-  const ctx = v.ctx, shirts = ['#ff6b6b', '#2ec4b6', '#ffd23f', '#8e6cff', '#5bd16f', '#ff9f1c', '#ffffff', '#ff8fc7'], skins = ['#f6d3b3', '#e0a97c', '#b97a53', '#8a5636'];
-  for (let r = 0; r < rows; r++) for (let x = x0 + (r % 2) * gap / 2, i = 0; x < x1; x += gap, i++) {
-    const h = v.rand(seed + r * 97 + i * 7);
-    if (h < 0.12) continue;
-    const yy = y + r * 11 - (cheer > 0 ? Math.abs(Math.sin(t * 9 + i * 1.7 + r)) * 3 * cheer : 0);
-    ctx.fillStyle = shirts[Math.floor(h * 8)]; ctx.fillRect(x - 4, yy - 1, 8, 6);
-    v.fillCircle(x, yy - 4, 3, skins[Math.floor(v.rand(seed + i * 13 + r) * 4)]);
-  }
-}
-
 /* ---------- 11-1 Synchro Diving ---------- */
-// falling side by side past the moon: a ring each, a flip together, the gold heart ring, head first into the lagoon
-function pw11Hoop(v, x, y, r, col, half) { const c = v.ctx; for (const [w, k] of [[5.4, Brush.dark(col, 0.45)], [3.6, col], [1.1, Brush.lite(col, 0.7)]]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, r, r * 0.3, 0, half < 0 ? Math.PI : 0, half < 0 ? 2 * Math.PI : Math.PI); c.stroke(); } }
+// three dives out of the level itself: the stadium at sunset, the night over the harbour, and Moon Cliffs
 definePreview('Synchro Diving', {
   blurb: 'Leap off ever higher boards side by side, through your own rings, all the way to Moon Cliffs.',
-  loop: 6, still: 2.15,
+  loop: 7.8, still: 6.1,
   draw(v, t) {
-    const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H); [[0, '#161a54'], [0.5, '#4a48a0'], [1, '#c088c0']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-    for (let i = 0; i < 34; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 50) * 120, 0.5 + v.rand(i + 9) * 0.7, 'rgba(255,255,255,0.7)');
-    const m = c.createRadialGradient(160, 66, 20, 160, 66, 120); m.addColorStop(0, 'rgba(255,244,214,0.5)'); m.addColorStop(1, 'rgba(255,244,214,0)'); c.fillStyle = m; c.fillRect(0, 0, v.W, v.H); v.fillCircle(160, 66, 42, '#f8f0dc'); for (const [x, y, r] of [[148, 56, 9], [172, 78, 11], [168, 48, 5], [146, 84, 5]]) v.fillCircle(x, y, r, 'rgba(200,190,190,0.35)');
-    const end = 6 * 150 - 190, S = Math.min(t * 150, end + 30); // how far they fell
-    for (const [par, x0, a, b] of [[0.4, 84, '#5a57a8', '#6f6abc'], [1, 48, '#2a2c66', '#46508c']]) for (const s of [0, 1]) { c.save(); if (s) { c.translate(v.W, 0); c.scale(-1, 1); } c.beginPath(); c.moveTo(-4, 0); for (let y = 0; y <= v.H + 8; y += 8) { const q = y + S * par + s * 70; c.lineTo(x0 + Math.sin(q * 0.03) * 7 + Math.sin(q * 0.083) * 4, y); } c.lineTo(-4, v.H + 8); c.closePath(); c.fillStyle = a; c.fill(); c.strokeStyle = b; c.lineWidth = 2.4; c.stroke(); if (par === 1) for (let i = 0; i < 6; i++) { const y = ((i * 47 + s * 21 - S) % 282 + 282) % 282 - 40, q = y + S + s * 70, x = x0 + Math.sin(q * 0.03) * 7 + Math.sin(q * 0.083) * 4; for (let k = -2; k <= 2; k++) v.line(x - 3, y, x + 12 - Math.abs(k) * 2, y + k * 5 - 2, k & 1 ? '#3f9a80' : '#5fc09a', 2); } c.restore(); }
-    c.fillStyle = 'rgba(255,255,255,0.35)'; for (let i = 0; i < 12; i++) c.fillRect(60 + v.rand(i) * 200, ((v.rand(i + 20) * 260 - S * 1.4) % 260 + 260) % 260 - 40, 1, 22);
-    const at = q => 62 + q - S, rings = [[150, 112, 208, 0], [330, 160, 160, 2], [560, 200, 120, 0]], u = v.seg(t, 2.75, 3.35), fall = Math.min(S, end + 26), hx = id => { const k = [[0, 0], [150, 1], [330, 2], [440, 2], [560, 3], [end, 4]], X = [[150, 170], [112, 208], [146, 174], [200, 120], [142, 178]]; let i = 0; while (i < k.length - 2 && fall > k[i + 1][0]) i++; return v.lerp(X[k[i][1]][id], X[k[i + 1][1]][id], v.ease.inOut(v.seg(fall, k[i][0], k[i + 1][0]))); };
-    for (const [q, a, b, both] of rings) { const y = at(q); if (y < -20 || y > v.H + 20) continue; if (both) { pw11Hoop(v, 160, y, 40, '#ffcb3d', -1); v.heart(160, y - 26, 7, '#ff6b8a'); } else { pw11Hoop(v, a, y, 22, v.c.pip, -1); pw11Hoop(v, b, y, 22, v.c.bo, -1); } }
-    const fy = at(440); if (fy > -10 && fy < v.H + 10) { c.fillStyle = 'rgba(190,255,214,0.25)'; c.fillRect(56, fy - 6, 208, 12); c.fillStyle = '#dfffe9'; c.fillRect(56, fy - 1, 208, 2); }
-    const wy = at(end) + 20, wet = S > end; if (wy < v.H + 10) { c.fillStyle = '#1f8f9c'; c.fillRect(0, wy, v.W, v.H); c.strokeStyle = '#a8fff0'; c.lineWidth = 2.4; c.beginPath(); for (let x = 0; x <= v.W; x += 10) c.lineTo(x, wy + Math.sin(x * 0.08 + t * 5) * 1.6); c.stroke(); }
-    if (!wet) for (const id of [0, 1]) { const x = hx(id), y = 76, dive = v.seg(S, end - 90, end - 50); c.globalAlpha = 0.75; for (let i = 0; i < 12; i++) v.fillCircle(hx(id) + (i > 5 ? (160 - x) * 0 : 0), y - 14 - i * 6, 2.6 - i * 0.2, S > 330 ? '#ffd447' : id ? v.c.bo : v.c.pip); c.globalAlpha = 1; v.hero(id, x, y + 4 * dive, { face: id ? -1 : 1, rot: (u > 0 && u < 1 ? (id ? -1 : 1) * v.ease.out(u) * 6.283 : 0) + dive * 3.1416, mood: S > 300 ? 'joy' : 'wow' }); }
-    else { const q = v.seg(t, end / 150, 5.9); for (const x of [142, 178]) for (let i = 0; i < 9; i++) v.fillCircle(x + (i - 4) * 7 * q, wy - Math.sin(q * Math.PI) * (34 - Math.abs(i - 4) * 5), 2.6 * (1 - q) + 0.6, '#dffcff'); }
-    for (const [q, a, b, both] of rings) { const y = at(q); if (y < -20 || y > v.H + 20) continue; if (both) pw11Hoop(v, 160, y, 40, '#ffcb3d', 1); else { pw11Hoop(v, a, y, 22, v.c.pip, 1); pw11Hoop(v, b, y, 22, v.c.bo, 1); } if (S > q && S < q + 70) v.label('Together!', 160, y - 34, 13, '#ffd76a'); }
+    const n = Math.min(2, Math.floor(t / 2.6)), u = t - n * 2.6, [k, y0, sp, pts] = [[0, 480, 300, [[480, 390, 810], [750, 480, 720], [1040, 560, 640], [1270, 570, 630]]], [2, 1010, 395, [[1010, 415, 785], [1185, 580, 620], [1340, 700, 500], [1670, 780, 420], [1920, 640, 560], [2300, 570, 630]]], [4, 1990, 425, [[1960, 470, 740], [2180, 330, 560], [2400, 412, 468], [2560, 700, 640], [2650, 760, 690], [2940, 640, 820], [3200, 480, 400]]]][n];
+    const at = (id, y) => { let i = 0; while (i < pts.length - 2 && y > pts[i + 1][0]) i++; return v.lerp(pts[i][1 + id], pts[i + 1][1 + id], v.ease.inOut(v.seg(y, pts[i][0], pts[i + 1][0]))); }, y = y0 + u * sp, F = [1040, 1920, 1960][n], f = v.seg(y, F - 60, F + 150);
+    pw9Stage(v, 'Synchro Diving', { x: 600 + ((at(0, y) + at(1, y)) / 2 - 600) * 0.45, y: y + 34, z: 1.9 }, st => {
+      if (st.k !== k) MODES.dive.begin(st, k); Object.assign(st, { T: 20 + t, t: 1 + u, ph: 'fall', streak: n === 2 ? 4 : 1, moon: 0, look: k, wave: 0 });
+      st.h.forEach((h, id) => { const x = at(id, y), vx = (at(id, y + 8) - at(id, y - 8)) / 16 * sp; Object.assign(h, { x, y, vx, vy: sp, face: vx < -20 ? -1 : vx > 20 ? 1 : h.face, flip: f > 0 && f < 1 ? f : 0, tuck: 0, wet: 0, bonk: 0, rot: f > 0 && f < 1 ? (id ? -1 : 1) * 6.283 * (1 - Math.pow(1 - f, 1.7)) : clamp(vx * 0.0011, -0.4, 0.4), tail: Array.from({ length: 26 }, (_, i) => { const Y = y - (25 - i) * 0.034 * sp; return [at(id, Y), Y - 13]; }) }); });
+      for (const q of st.items) { const d = y - q.y, on = d > 0 ? st.T - d / sp : null; q.done = d > 0; q.t = [on, on]; if (q.k === 'star') q.by = d > -10 && st.h.some(h => Math.abs(h.x - q.x) < 60); if (q.ok) q.ok = [on, on]; if (q.k === 'bats') q.x = 640 + Math.sin(t * 1.5) * 90; }
+    }); pw9Cut(v, u, 2.6);
   },
 });
 
@@ -102,16 +69,18 @@ definePreview('Hurdle Dash', {
 
 /* ---------- 11-4 Javelin Throw ---------- */
 // thrown, they hang on and fly: Bo dives for speed, Pip climbs through the gold ring, both race for the target
+// three flights out of the level itself: past the scoreboard, low over the harbour, through an arch of the canyon
 definePreview('Javelin Throw', {
   blurb: 'Throw your javelin, hang on, and fly it further than the other one: rings, warm air and sky-high dives.',
-  loop: 6, still: 2.6,
-  draw(v, t) {
-    const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H); [[0, '#5b4a9c'], [0.35, '#d06a8e'], [0.65, '#ff9a6a'], [1, '#ffe0a0']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); v.fillCircle(228, 96, 26, 'rgba(255,236,170,0.35)'); v.fillCircle(228, 96, 18, '#fff0b8');
-    const S = t * 150, hill = (par, y, a, col, n) => { c.fillStyle = col; for (let i = -1; i < 6; i++) { const w = 70 + v.rand(i + n) * 60, x = i * 90 - (S * par) % 90, k = i + Math.floor(S * par / 90), h = a * (0.5 + v.rand(k * 7 + n) * 0.8); c.beginPath(); c.moveTo(x - 8, v.H); c.lineTo(x + 6, y - h); c.lineTo(x + w - 6, y - h - 3); c.lineTo(x + w + 10, v.H); c.fill(); } };
-    for (let i = 0; i < 4; i++) { const x = ((i * 110 - S * 0.08) % 440 + 440) % 440 - 60, y = 24 + (i % 2) * 22; for (const [dx, r] of [[-16, 8], [0, 13], [16, 9], [30, 6]]) v.fillCircle(x + dx, y, r, 'rgba(255,214,170,0.75)'); }
-    hill(0.12, 150, 46, '#c2668c', 3); hill(0.3, 166, 54, '#a04c70', 23); hill(0.6, 190, 50, '#7c3454', 43); c.fillStyle = '#d8784a'; c.fillRect(0, 166, v.W, 14); c.fillStyle = '#ffb070'; c.fillRect(0, 166, v.W, 2); for (let i = 0; i < 4; i++) { const x = ((i * 120 - S) % 480 + 480) % 480 - 40; v.fillCircle(x, 172, 2, '#8a3a40'); v.pill(((Math.floor((S + x) / 120) % 9) + 5) * 10 + ' m', x, 160, { size: 7, bg: '#fff6e2', col: '#3a2434' }); }
-    const X = [150 + Math.sin(t * 1.05) * 42, 150 - Math.sin(t * 1.05) * 46], Y = [92 - Math.sin(t * 2.1 + 0.6) * 34, 96 + Math.sin(t * 2.1 + 0.2) * 30], A = [-Math.cos(t * 2.1 + 0.6) * 0.5, Math.cos(t * 2.1 + 0.2) * 0.5], rings = [1.2, 2.7, 4.6];
-    const hoop = half => { for (const r of rings) { const x = 150 + (r - t) * 150, y = 92 - Math.sin(r * 2.1 + 0.6) * 34; if (x < -30 || x > v.W + 30) continue; for (const [w, k] of [[5, '#a86a10'], [3.2, '#ffcb3d'], [1, '#fff2b8']]) { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.ellipse(x, y, 7, 24, 0, half < 0 ? 1.5708 : -1.5708, half < 0 ? 4.712 : 1.5708); c.stroke(); } } };
-    hoop(-1); for (const id of [1, 0]) { const col = id ? v.c.bo : v.c.pip; for (let i = 1; i < 14; i++) { const q = t - i * 0.035, y = id ? 96 + Math.sin(q * 2.1 + 0.2) * 30 : 92 - Math.sin(q * 2.1 + 0.6) * 34; c.globalAlpha = 0.6 * (1 - i / 14); v.fillCircle(X[id] - 34 - i * 5, y, 2.4 - i * 0.14, col); } c.globalAlpha = 1; c.save(); c.translate(X[id], Y[id]); c.rotate(A[id]); v.line(-34, 0, 30, 0, '#4a2a34', 4.6); v.line(-34, 0, 30, 0, '#f0d09a', 3); for (const x of [-22, -8, 16]) v.line(x, 0, x + 5, 0, col, 3); c.fillStyle = '#e8eef8'; c.beginPath(); c.moveTo(30, -3); c.lineTo(42, 0); c.lineTo(30, 3); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-26, 0); c.lineTo(-40, -8); c.lineTo(-36, 0); c.lineTo(-40, 8); c.fill(); v.hero(id, -4, 1, { face: 1, s: 0.8, mood: A[id] > 0.2 ? 'grit' : 'joy' }); c.restore(); } hoop(1);
+  loop: 7.8, still: 6.75,
+  draw(v, t) { // the paths: [how far from the line, Pip's height, Bo's height]
+    const n = Math.min(2, Math.floor(t / 2.6)), u = t - n * 2.6, [id, x0, sp, pts] = [['stadium', 560, 480, [[300, 300, 220], [560, 440, 330], [820, 520, 430], [1160, 440, 330], [1500, 470, 330], [1720, 420, 250], [2100, 330, 380]]], ['harbour', 3960, 480, [[3700, 260, 440], [3960, 190, 420], [4260, 100, 330], [4440, 52, 300], [4800, 330, 220], [5170, 600, 420], [5500, 560, 380]]], ['canyon', 4080, 460, [[3800, 380, 250], [4100, 330, 170], [4600, 300, 380], [4960, 540, 330], [5100, 560, 380], [5500, 460, 520]]]][n];
+    const h = (k, x) => { let i = 0; while (i < pts.length - 2 && x > pts[i + 1][0]) i++; const p = j => pts[clamp(j, 0, pts.length - 1)][1 + k], q = clamp((x - pts[i][0]) / (pts[i + 1][0] - pts[i][0]), 0, 1), [a, b, c, d] = [p(i - 1), p(i), p(i + 1), p(i + 2)]; return b + 0.5 * q * (c - a + q * (2 * a - 5 * b + 4 * c - d + q * (3 * (b - c) + d - a))); };
+    const X = [x0 + u * sp, x0 + u * sp - 70 + Math.sin(t * 1.4) * 40], mid = (h(0, X[0]) + h(1, X[1])) / 2, z = 1.3, y = JV.G - Math.max(mid, 270 / z - 50);
+    pw9Stage(v, 'Javelin Throw', { x: JV.X0 + x0 + u * sp + 70, y, z }, st => {
+      if (st.id !== id) { MODES.javelin.place(st, id, [0, 0]); st.look = id; } st.T = 30 + t; st.cheer = 0.6;
+      st.f.forEach((f, k) => { const x = X[k], s = (h(k, x + 6) - h(k, x - 6)) / 12, a = Math.atan(s); Object.assign(f, { ph: 'fly', x: JV.X0 + x, y: JV.G - h(k, x), a, v: s > 0.5 ? 480 : 560, gems: 1, spin: 0, bonk: 0, gust: 0, dr: 0, tail: Array.from({ length: 34 }, (_, i) => { const Q = x - (33 - i) * 0.03 * sp; return [JV.X0 + Q - 54, JV.G - h(k, Q) + 54 * s]; }) }); });
+      for (const q of st.items) { const d = (k, r) => st.f[k].x > q.x - 8 && Math.abs(JV.G - h(k, q.x - JV.X0) - q.y) < r; if (q.k === 'ring' || q.k === 'gem') q.got = [0, 1].map(k => (d(k, q.r + 16) ? st.T - (st.f[k].x - q.x) / sp : 0)); if (q.k === 'bal') q.pop = d(0, 60) || d(1, 60) ? 1 : 0; if (q.k === 'kite') { q.x = q.x0 + Math.sin(st.T * 1.1 + q.y0) * q.a; } }
+    }); pw9Cut(v, u, 2.6);
   },
 });

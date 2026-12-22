@@ -3,18 +3,19 @@
 
 /* ---------- shared bits for World 9 (every top-level name starts with pw9) ---------- */
 // a piece of the real level: its own rules set it up once (movers, scenery, coins), after that each frame puts everything
-// where it should be for the picture and the level draws itself. go(st, on) does that; heroes(st) draws the pair
+// where it should be for the picture and the level draws itself, with the pair through v.hero. go(st) does that; heroes(st)
+// draws them afterwards instead, in a level that leaves them out (h.out). World 11 uses it too
 const pw9Stages = {};
-function pw9Stage(v, name, cam, go, heroes) {
-  const M = MODES[LEVELS.find(l => l.name === name).mode], kits = [Movers, Pools, Props, Pickups], old = kits.map(k => k.list), keep = [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total], cam0 = [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg], c = v.ctx;
+function pw9Stage(v, name, cam, go, heroes = () => {}) {
+  const hero = GAMES.hero, M = MODES[LEVELS.find(l => l.name === name).mode], kits = [Movers, Pools, Props, Pickups], old = kits.map(k => k.list), keep = [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total], cam0 = [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg], c = v.ctx;
   c.save(); c.scale(v.W / W, v.W / W);
   v.game(() => { try {
-    G.mode = 'preview'; Lumen.lamp = Lumen.look = Lumen.flash = HUD.meter = () => {};
+    GAMES.hero = (id, x, y, o = {}) => v.hero(id, x, y, Object.assign({}, o, { mood: o.mood || 'happy' })); G.mode = 'preview'; Lumen.lamp = Lumen.look = Lumen.flash = HUD.meter = () => {};
     let q = pw9Stages[name]; if (!q) { const def = LEVELS.find(l => l.name === name); G.level = { def, grid: def.map.map(r => r.split('')), cols: def.map[0].length, rows: def.map.length, sw: {}, plates: [] }; for (const k of kits) k.list = []; G.mst = {}; M.setup(G.mst, G.level); q = pw9Stages[name] = { L: G.level, st: G.mst, lists: kits.map(k => k.list) }; }
     G.level = q.L; G.mst = q.st; kits.forEach((k, i) => { k.list = q.lists[i]; }); go(q.st);
     Object.assign(Cam, { on: true, z: cam.z, x: cam.x - W / cam.z / 2, y: cam.y - H / cam.z / 2, cx: cam.x, cy: cam.y, _art: 1, cfg: Object.assign({}, q.L.def.cam) });
     c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); if (M.back) M.back(); M.draw(); heroes(q.st); c.save(); M.drawTop(); c.restore(); c.restore();
-  } finally { kits.forEach((k, i) => { k.list = old[i]; }); [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total] = keep; [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg] = cam0; } });
+  } finally { GAMES.hero = hero; kits.forEach((k, i) => { k.list = old[i]; }); [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total] = keep; [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg] = cam0; } });
   c.restore();
 }
 // a short cut to dark between two pieces
@@ -56,7 +57,7 @@ definePreview('San Francisco 1906 Quake', {
     } else if (n === 1) {
       const a = 1.571 * Math.pow(clamp((u - 0.3) / 2, 0, 1), 2.2); pw9Stage(v, name, { x: SFQ.foot[0] + 40 + a * 90, y: 400, z: 0.56 }, st => { Object.assign(st, { T: t, quake: 40, shake: 0, fall: 2, turn: a, down: a > 1.57 ? u - 2.3 : 0, face: 1, blanket: 0, tear: 3300 }); st.car.go = 0; M.place(st, 0); st.h.forEach(h => { h.out = 1; }); }, st => { for (const id of [1, 0]) { const w = a < 0.5 ? M.at(st, 60 + id * 46 - a * 90, SFQ.roof) : M.at(st, 0, SFQ.roof + 14 + (a - 0.5) * (60 + id * 50) + id * 34), j = a > 1.57 ? Math.abs(Math.sin(u * 9 + id)) * 22 : 0; v.hero(id, w[0], w[1] - j, { s: 1.5, face: a < 0.5 ? -1 : 1, vx: a > 0.02 && a < 1.5 ? -160 : 0, mood: a > 1.57 ? 'joy' : 'scared' }); } });
     } else {
-      const x = 7480 + u * 330; pw9Stage(v, name, { x: x + 70, y: sfqHill2(x) - 130, z: 1.16 }, st => { Object.assign(st, { T: t, quake: 60, shake: 0, fall: 2, turn: 1.571, down: 5, blanket: 1, sat: ['lady', 'cop', 'kid', 'goat', 'granny'], sag: Math.max(0, 1 - Math.abs(u - 1.62) * 3) }); const c = st.car; Object.assign(c, { x, go: 3, ph: x / 15, fly: 0 }); for (let i = 0; i < 9; i++) M.place(st, 0.03); const S = c.seg; st.drops.forEach(q => { q.t = -1; q.done = q.x < x - 300 ? 1 : 0; }); const q = st.drops[6], k = u / 1.45; if (k < 1) { const X1 = (S.x0 + S.x1) / 2 + 30, Y1 = (S.y0 + S.y1) / 2 - 27; Object.assign(q, { t: Math.max(0.01, k * 1.35), done: 0, px: q.bx + (X1 - q.bx) * k, py: q.by + (Y1 - q.by) * k * k - Math.sin(k * 3.14) * 34 }); } else q.done = 1; st.h.forEach((h, i) => { const s = 180 + (i ? -52 : 52), f = s / 300; Object.assign(h, { out: 0, g: S, s, run: 0, hold: 0, push: 0, x: S.x0 + (S.x1 - S.x0) * f, y: S.y0 + (S.y1 - S.y0) * f, vy: 0 }); }); }, () => {});
+      const x = 7480 + u * 330; pw9Stage(v, name, { x: x + 70, y: sfqHill2(x) - 130, z: 1.16 }, st => { Object.assign(st, { T: t, quake: 60, shake: 0, fall: 2, turn: 1.571, down: 5, blanket: 1, sat: ['lady', 'cop', 'kid', 'goat', 'granny'], sag: Math.max(0, 1 - Math.abs(u - 1.62) * 3) }); const c = st.car; Object.assign(c, { x, go: 3, ph: x / 15, fly: 0 }); for (let i = 0; i < 9; i++) M.place(st, 0.03); const S = c.seg; st.drops.forEach(q => { q.t = -1; q.done = q.x < x - 300 ? 1 : 0; }); const q = st.drops[6], k = u / 1.45; if (k < 1) { const X1 = (S.x0 + S.x1) / 2 + 30, Y1 = (S.y0 + S.y1) / 2 - 27; Object.assign(q, { t: Math.max(0.01, k * 1.35), done: 0, px: q.bx + (X1 - q.bx) * k, py: q.by + (Y1 - q.by) * k * k - Math.sin(k * 3.14) * 34 }); } else q.done = 1; st.h.forEach((h, i) => { const s = 180 + (i ? -52 : 52), f = s / 300; Object.assign(h, { out: 0, g: S, s, run: 0, hold: 0, push: 0, x: S.x0 + (S.x1 - S.x0) * f, y: S.y0 + (S.y1 - S.y0) * f, vy: 0 }); }); });
     }
     pw9Cut(v, u, 3);
   },
@@ -91,15 +92,15 @@ definePreview('Krakatoa Ash Run', {
   blurb: 'Pip has the light and a big leaf, Bo has the wind. Out from under the volcano, and away on the great wave!',
   loop: 9, still: 7.2,
   draw(v, t) {
-    const n = Math.min(2, Math.floor(t / 3)), u = t - n * 3, name = 'Krakatoa Ash Run', part = [1, 2, 4][n], show = (id, x, y, o) => v.hero(id, x, y, Object.assign({}, o, { mood: { fierce: 'grit', wow: 'joy' }[o.mood] || o.mood || 'happy' }));
-    const base = { T: 60 + t, part, show, ashT: 30, fog: 0, blast: 0, end: 0, bolt: 0, holes: [], swarm: [], rains: null, surf: null, winch: 0, glow: 0, got: 150, wave: { x: -9e9, v: 0 } }, put = (st, P) => st.h.forEach((h, i) => Object.assign(h, { vx: 0, vy: 0, face: 1, tool: 0, aim: 0, ride: 0, out: 0, stun: 0, burn: 0, g: 'land', ph: t * 260 }, P[i]));
+    const n = Math.min(2, Math.floor(t / 3)), u = t - n * 3, name = 'Krakatoa Ash Run', part = [1, 2, 4][n];
+    const base = { T: 60 + t, part, ashT: 30, fog: 0, blast: 0, end: 0, bolt: 0, holes: [], swarm: [], rains: null, surf: null, winch: 0, glow: 0, got: 150, wave: { x: -9e9, v: 0 } }, put = (st, P) => st.h.forEach((h, i) => Object.assign(h, { vx: 0, vy: 0, face: 1, tool: 0, aim: 0, ride: 0, out: 0, stun: 0, burn: 0, g: 'land', ph: t * 260 }, P[i]));
     const bugs = (st, x, y) => { st.swarm = Array.from({ length: 5 }, (_, i) => ({ t: 1, ph: i, x: x + Math.cos(t * 3 + i * 1.3) * (16 + i * 5), y: y + Math.sin(t * 3.4 + i * 1.7) * (12 + i * 4), vx: Math.cos(t * 3 + i) * 90, vy: Math.sin(t * 3 + i) * 90 })); };
     if (n === 0) {
-      const x = 6040 + u * 190, y = 92 + Math.sin(u * 2.4) * 12; pw9Stage(v, name, { x: 6120 + u * 50, y: 130, z: 1.12 }, st => { Object.assign(st, base, { sk: { a: 2, b: 2, u: 1, T: 60 + t }, look: 2 }); st.bridges[1].k = 0; put(st, [{ x, y, g: null, ride: 1, tool: 1, vx: 300 }, { x: 5950, y: ASH.y(5950), tool: 1 }]); bugs(st, x + 60, y - 10); }, () => {});
+      const x = 6040 + u * 190, y = 92 + Math.sin(u * 2.4) * 12; pw9Stage(v, name, { x: 6120 + u * 50, y: 130, z: 1.12 }, st => { Object.assign(st, base, { sk: { a: 2, b: 2, u: 1, T: 60 + t }, look: 2 }); st.bridges[1].k = 0; put(st, [{ x, y, g: null, ride: 1, tool: 1, vx: 300 }, { x: 5950, y: ASH.y(5950), tool: 1 }]); bugs(st, x + 60, y - 10); });
     } else if (n === 1) {
-      const x = 9470 + u * 150; pw9Stage(v, name, { x: x + 40, y: 340, z: 1.2 }, st => { Object.assign(st, base, { sk: { a: 3, b: 3, u: 1, T: 60 + t }, look: 3, rains: [{ x0: 9330, x1: 9980, on: 1, warn: 0 }] }); st.lava[2].c = st.lava[2].c.map((c, i) => clamp((x + 260 - 9330 - i * ASH.cell) / 90, 0, 1)); put(st, [{ x: x - 26, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }, { x: x + 32, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }]); }, () => {});
+      const x = 9470 + u * 150; pw9Stage(v, name, { x: x + 40, y: 340, z: 1.2 }, st => { Object.assign(st, base, { sk: { a: 3, b: 3, u: 1, T: 60 + t }, look: 3, rains: [{ x0: 9330, x1: 9980, on: 1, warn: 0 }] }); st.lava[2].c = st.lava[2].c.map((c, i) => clamp((x + 260 - 9330 - i * ASH.cell) / 90, 0, 1)); put(st, [{ x: x - 26, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }, { x: x + 32, y: ASH.hot - 5, g: 'crust', tool: 1, vx: 150 }]); });
     } else {
-      const s = 7330 + u * 430, w = Math.sin(u * 2 + 0.6), S = { t: 20 + u, s, u: 0.12, v: 0.52 + w * 0.12, vv: Math.cos(u * 2 + 0.6) * 0.5, vu: 0, spin: 0, X: 0, sp: 430, curl: -0.95 + u * 0.1 }; pw9Stage(v, name, { x: s + 60, y: ASH.ride.y - 190, z: 0.94 }, st => { Object.assign(st, base, { surf: S, look: 'r' }); const [x, y] = MODES.ash.boatAt(st); S.x = x; S.y = y; put(st, [{ x: x + 30, y, g: 'boat' }, { x: x - 38, y, g: 'boat', tool: 1 }]); st.items.forEach(q => { q.t = q.k === 'bug' && MODES.ash.itemAt(st, q)[0] < x + 60 ? 1 : 0; q.hit = 0; }); }, () => {});
+      const s = 7330 + u * 430, w = Math.sin(u * 2 + 0.6), S = { t: 20 + u, s, u: 0.12, v: 0.52 + w * 0.12, vv: Math.cos(u * 2 + 0.6) * 0.5, vu: 0, spin: 0, X: 0, sp: 430, curl: -0.95 + u * 0.1 }; pw9Stage(v, name, { x: s + 60, y: ASH.ride.y - 190, z: 0.94 }, st => { Object.assign(st, base, { surf: S, look: 'r' }); const [x, y] = MODES.ash.boatAt(st); S.x = x; S.y = y; put(st, [{ x: x + 30, y, g: 'boat' }, { x: x - 38, y, g: 'boat', tool: 1 }]); st.items.forEach(q => { q.t = q.k === 'bug' && MODES.ash.itemAt(st, q)[0] < x + 60 ? 1 : 0; q.hit = 0; }); });
     }
     pw9Cut(v, u, 3);
   },
