@@ -1,84 +1,44 @@
-/* Pip & Bo - Computer partner brain for 24-2 Jack-in-the-Box Launch (mode 'jackbox'). */
+/* Pip & Bo - Computer partner brain for 24-2 Jack-in-the-Box Launch. */
 'use strict';
 
 (() => {
-  /* 24-2 Jack-in-the-Box Launch (MODES.jackbox): the computer does whichever job this launch gives it (G.mst.cranker
-     and G.mst.jumper say who; they swap after every launch) and reads what the team needs from G.mst.plan, made once a
-     step by MODES.jackbox.plan (the same thing the prompts and the job panels read).
-     CRANKER: it presses the action right on the beat (it watches the beat clock like a person watching the beat ball
-       and listening to the tick, pressing about a twentieth of a second early so the press lands on the beat; one press
-       per beat; before the last note, which pops the lid, it waits up to 4 beats while MODES.jackbox.risk says the
-       pop's arc would run into the car, the mobile or the cat's tail), and taps ◀ / ▶ until the box's tilt matches the plan's tilt (the tilt whose no-steering arc lands
-       nearest the yo-yo hook, worked out with MODES.jackbox.predict, the same arc the level draws for people). When
-       the yo-yo has come down it presses the action to hook the box.
-     JUMPER: in the box it holds ▼ to squish the spring once the tune is half played. In the air it presses ◀ ▶ toward
-       the plan's wanted speed (to a star on the way up when one is in reach, then to the landing spot near the hook,
-       leaning against a fan and away from the car, mobile or tail) and hops (▲) when the plan says the arc won't reach
-       the shelf. On the shelf it walks to the gold hook, drops the yo-yo, and hauls with a press about every 0.16 s
-       (a quick, steady person).
-     It can never climb alone: as the cranker it can't haul the box up, and as the jumper it can't crank or hook. With a
-     person who does nothing it waits too (CPU.idleStop), and the gold help in the level only comes while both are
-     pressing things. With a person it says short things ("Crank on the beat!", "Hook the box!", "Haul me up!",
-     "Wheee!"). Bubbles only show in 1-player mode (cpuSay). Team brains always play at full skill. */
-  const M = () => MODES.jackbox;
-
+  /* 24-2 Jack-in-the-Box Launch: Pip is the jack, Bo drives, all the way. Both read JACK.goal(st), the same thing the
+     arrow over the next job reads.
+     BO drives to the goal's spot (under the thing to reach, behind the falling dominoes, on along the shelf), winds just
+     far enough for the height it takes and lets go, stays under Pip while Pip flies, hops the gaps, and brakes when the
+     cat's shadow is ahead.
+     PIP steers for the goal, or the nearest star on the way up, then back over the spring, and punches what is in reach. */
+  const nearStar = (st, x, y, w, h0, h1) => { let q = null, d = 1e9; for (const s of st.stars) if (!s.got && Math.abs(s.x - x) < w && y - s.y > h0 && y - s.y < h1) { const e = Math.abs(s.x - x) + Math.abs(y - s.y) * 0.2; if (e < d) { d = e; q = s; } } return q; };
   cpuBrain('jackbox', {
-    reset(S) { S.tapT = 0; S.haulT = 0; S.boings = null; S.waitT = 0; S.lastSlot = -99; S.tune = null; },
-    bubblePos(p) { return M().bubblePos(p); },
+    reset(S) { S.w = 0; S.skip = new Set(); S.tr = 0; S.tap = 0; S.tt = 0; S.stuck = 0; S.jig = 0; S.x = 0; S.rest = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (S.tapT == null) this.reset(S); // (a brain switched on without a reset still starts its timers at 0, not NaN)
-      if (!st || !st.c || !st.plan || info.intro || st.state !== 'play' || st.waiting) return out;
-      const D = M().JBOX, pl = st.plan, human = !info.partnerCpu, ph = st.phase;
-      S.tapT -= dt;
-      if (p.id === st.cranker) {
-        if (ph === 'crank' && !st.pop) {
-          // (a new tune, after a boing or on a new launch, starts its beats from 0 again)
-          if (S.tune !== st.grades) { S.tune = st.grades; S.lastSlot = -99; }
-          // aim first (a tap per step change), then crank on the beat
-          if (st.box.tilt !== pl.tilt && S.tapT <= 0) { if (pl.tilt < st.box.tilt) out.left = true; else out.right = true; S.tapT = 0.12; }
-          const bt = (G.time - st.beat0) / D.beatT, slot = Math.round(bt), off = G.time - (st.beat0 + slot * D.beatT);
-          if (slot >= 0 && slot !== st.lastSlot && slot !== S.lastSlot && off > -0.05 && off < 0.04) {
-            S.lastSlot = slot;
-            // the last note pops the lid: wait a beat (up to 4) while the car, mobile or tail would be in the way
-            const last = st.note === st.c.tune.length - 1;
-            if (S.noteAt !== st.note) { S.noteAt = st.note; S.held = 0; }
-            if (last && S.held < 4 && M().risk(st, st.box.tilt, M().power(st, true) + D.pK / st.c.tune.length + 0.06, D.popT * 0.5)) S.held++;
-            else out.act = 'tap';
-          }
-          if (human && st.note === 0 && st.phaseT > 3) cpuSay(p, 'Hop in! Here we go!');
-        } else if (ph === 'hook' && st.yoyo && st.yoyo.t > D.yoyoT + 0.15) {
-          if (S.tapT <= 0) { out.act = 'tap'; S.tapT = 0.3; }
-        } else if (ph === 'yoyo' && human) {
-          S.waitT += dt;
-          if (S.waitT > 5) cpuSay(p, 'Drop the yo-yo to me!');
-        }
-        if (ph !== 'yoyo') S.waitT = 0;
-        if (human && ph === 'fly') cpuSay(p, 'Steer to the shelf!');
-        if (human && ph === 'haul') cpuSay(p, 'Haul me up!');
-      } else {
-        if (ph === 'crank') {
-          if (st.note >= st.c.tune.length / 2 || st.pop) out.down = true;
-          if (human && st.note === 0 && st.phaseT > 4) cpuSay(p, 'Crank on the beat!');
-        } else if (ph === 'fly') {
-          if (pl.steer > 0) out.right = true; else if (pl.steer < 0) out.left = true;
-          if (pl.hop) out.jump = 'tap';
-          if (human && st.flyT < 0.4) cpuSay(p, 'Wheee!', 1.2);
-        } else if (ph === 'yoyo') {
-          if (pl.walk > 0) out.right = true; else if (pl.walk < 0) out.left = true;
-          if (pl.atHook && S.tapT <= 0) { out.act = 'tap'; S.tapT = 0.3; }
-        } else if (ph === 'hook') {
-          if (human && st.yoyo && st.yoyo.t > 2) cpuSay(p, 'Hook the box!');
-        } else if (ph === 'haul') {
-          S.haulT -= dt;
-          if (S.haulT <= 0) { out.act = 'tap'; S.haulT = 0.16; }
-        }
+      const out = {}, st = info.mst; if (!st || !st.box || info.intro) return out; const J = JACK, K = J.K, Y = J.Y, D = Y - 200, b = st.box, a = st.pip, g = J.goal(st), human = !info.partnerCpu, go = (d, tol = 8) => { if (d > tol) out.right = true; else if (d < -tol) out.left = true; }; S.tap = Math.max(0, S.tap - dt);
+      if (st.phase === 'fly') {
+        const r = st.rk; if (p.id === 1) { S.tt -= dt; if (S.tt <= 0) { out.act = 'tap'; S.tt = 0.2; } return out; }
+        let tx = null, e = 1e9; for (const s of st.stars) if (!s.got && s.y < r.y - 90 && r.y - 120 - s.y < e) { e = r.y - 120 - s.y; tx = s.x; } if (tx === null) tx = K.pad; for (const q of st.planets) if (!q.len && r.y - 120 - q.py > -90 && r.y - 120 - q.py < 330) { const fx = q.x + Math.sin((st.t + (r.y - 120 - q.py) / Math.max(120, r.v)) * 0.9 + q.y) * q.dx; if (Math.abs(tx - fx) < q.r + 86) tx = fx + (r.x > fx ? 1 : -1) * (q.r + 100); } go(tx - r.x - r.vx * 0.25, 14); return out;
       }
-      if (human) {
-        const b = st.stats.boings;
-        if (S.boings != null && b > S.boings) cpuSay(p, p.id === st.jumper ? 'Boing! Again!' : 'Boing! You okay?', 1.6);
-        S.boings = b;
+      if (st.phase !== 'go') return out;
+      if (p.id === 0) {
+        if (a.mode === 'kite') { const k = st.kite; if (k.st !== 'fly') { if (human) cpuSay(p, 'Hop under me!', 2); return out; } let ty = null, e = 1e9; for (const s of st.stars) if (!s.got && s.x > a.x + 20 && s.x - a.x < e) { e = s.x - a.x; ty = s.y + 16 - 84; } if (ty === null || e > 400) ty = D - 470; for (const q of st.planets) if (q.len && q.x > k.x - 90 && q.x < k.x + 240) { const lo = q.y - q.r - 60, hi = q.y + q.r + 60; if (ty > lo && ty < hi) ty = ty < q.y ? lo : hi; const by = ty + 84 + 34 + 150; if (by > lo && by < hi) ty = lo - 268; } const d = ty - k.y - k.vy * 0.25; if (d > 16) out.down = true; else if (d < -16) out.up = true; return out; }
+        const reach = g.x !== undefined && Math.abs(g.x - a.x) < 330 && !g.wait, w = st.cat.paw, punchy = (x, y) => Math.abs(x - a.x) < 92 && Math.abs(y - a.y + 16) < 58; let foe = null; if (w && w.st === 'down' && punchy(w.x, w.y)) foe = w.x; for (const q of st.pencils) if (!q.dead && q.x > a.x - 10 && q.x - a.x < 82 && Math.abs(q.y - 14 - a.y + 16) < 55) foe = q.x; if (foe !== null) { if ((foe - a.x) * a.face < -22) { if (foe > a.x) out.right = true; else out.left = true; } else if (S.tap <= 0) { out.act = 'tap'; S.tap = 0.45; } return out; }
+        if (a.mode === 'box') { S.jig = 0; if (g.punch && !g.wait && g.k === 'tower' && Math.abs(g.x - a.x) < 62) { if (a.face < 0) out.right = true; else if (S.tap <= 0) { out.act = 'tap'; S.tap = 0.5; } } return out; }
+        if (a.mode !== 'free') return out;
+        if (g.punch && reach && Math.abs(g.x - a.x) < 58 && Math.abs(g.y - a.y) < (g.k === 'book' ? 90 : 46)) { if (a.face < 0) { out.right = true; return out; } if (S.tap <= 0) { out.act = 'tap'; S.tap = 0.36; } }
+        let tx = b.x + b.vx * 0.15, onto = false; if (reach && !(a.has)) { tx = g.x; onto = true; } else if (!a.ground && !a.has) { const s = nearStar(st, a.x, a.y, 230, -60, 220); if (s && a.vy < 160) { tx = s.x; onto = true; } } if (!onto && a.ground) { S.rest += dt; if (Math.abs(b.x - a.x) < 170 && b.y < a.y + 130) out.up = S.rest % 0.8 > 0.4; if (S.rest > 6) S.rest = 0; } else if (onto && a.ground && g.y !== undefined && a.y - g.y > 60) { S.rest += dt; if (S.rest > 1) { tx = b.x; out.up = S.rest % 0.8 > 0.4; } } else S.rest = 0;
+        go(tx - a.x - a.vx * (a.ground ? 0.05 : 0.22), 9); if (g.punch && reach && a.ground && Math.abs(a.x - g.x) < 14 && a.face < 0) out.right = true; if (human && a.ground && S.rest > 1.4) cpuSay(p, 'Over here!', 2); return out;
       }
+      // ---- the driver
+      if (b.out > 0 || b.pin > 0) return out;
+      if (st.kite.st === 'fly') { const pl = st.planes.find(q => !q.hit && q.x > b.x - 40 && Math.hypot(q.x - b.x, q.y - J.top(b) + 20) < 330); if (pl) out.act = Math.hypot(pl.x - b.x, pl.y - J.top(b) + 20) > 104; for (const q of st.planets) if (q.len && q.x > b.x - 60 && q.x < b.x + 170 && Math.abs((q.py || q.y) - b.y + 40) < q.r + 70) out[q.px > b.x ? 'left' : 'right'] = true; return out; }
+      const lim = J.stop(st), w = st.cat.paw, flying = a.mode === 'free' && !a.ground; let tx = Math.min(lim, g.box !== undefined ? g.box : b.x + 400);
+      if (g.robot) { if (Math.abs(b.x - g.box) < 30 && a.mode !== 'free') { out.act = true; return out; } } if (a.mode === 'kite') tx = K.cliff - 56; else if (flying && b.x < K.sill) tx = Math.min(lim, a.vy > -200 ? a.x + a.vx * 0.12 : Math.max(b.x, a.x)); else if (a.mode === 'free' && a.ground && g.k !== 'run' && Math.abs(a.x - b.x) > 60 && !(g.x !== undefined && Math.abs(a.x - g.x) < 60)) tx = Math.min(lim, a.x);
+      const gap = J.roadY(st, b.x + 62) === null && J.roadY(st, b.x) !== null && b.x < K.wool + 900; let run = true; if (gap) { const far = J.roadY(st, b.x + 150) !== null || J.roadY(st, b.x + 120) !== null; if (far && b.vx > 170 && J.roadY(st, b.x + 34) === null) out.up = true; if (!far) { tx = Math.min(tx, b.x); } } if (!b.ground && b.hopT <= 0 && b.vy >= 0 && J.roadY(st, b.x) !== null && J.roadY(st, b.x + 70) === null) tx = Math.min(tx, b.x);
+      if (w && (w.st === 'up' || w.st === 'slam') && w.t > (w.st === 'up' ? 0.42 : -1)) { const e = w.x - b.x; if (e > 40 && e < 210) { tx = b.x - 20; run = false; } else if (Math.abs(e) <= 40) tx = b.x + 200; }
+      // how far to wind
+      const can = b.ground && a.mode === 'box' && run && (!gap || g.punch || g.touch); let need = 0; const T0 = J.top(b); if (can && g.k !== 'tower') { if (g.y !== undefined && !g.wait && !g.load && Math.abs(b.x - tx) < 26) need = T0 - g.y + (g.punch ? 14 : g.touch ? 6 : 0); else if (!g.punch || Math.abs(b.x - g.box) > 200) { const s = nearStar(st, b.x + (b.vx > 60 ? 130 : 30), T0, 120, 24, 380); if (s && !S.skip.has(s) && J.roadY(st, b.x + 260) !== null && J.roadY(st, b.x + 160) !== null) { need = T0 - s.y + 8; S.aim = s; } } }
+      if (b.wind > 0 && !b.was) S.w = 0; if (need > 0 || S.w > 0) { if (need > 0) S.w = clamp((Math.sqrt(2 * J.G * Math.max(30, need)) - J.POP0) / J.POP1 + 0.12, 0.12, 3); if (!can) S.w = 0; else { if (b.wind < S.w - 0.02 && b.wind < 2.99) out.act = true; else { S.w = 0; if (S.aim) { S.tr = S.last === S.aim ? S.tr + 1 : 0; S.last = S.aim; if (S.tr > 1) S.skip.add(S.aim); S.aim = null; } } } }
+      go(tx - b.x - b.vx * 0.12, 10); if (g.k === 'run' && Math.abs(b.vx) < 4 && !gap) S.stuck += dt; else S.stuck = 0;
+      if (human) { if (g.punch && a.mode === 'box' && g.k === 'tower' && Math.abs(b.x - g.box) < 30) cpuSay(p, 'Punch it!', 2.5); else if (g.k === 'wool') cpuSay(p, 'Hit the wool!', 3); else if (st.part === 3 && w && w.st === 'down') cpuSay(p, 'Bop that paw!', 2); }
       return out;
     },
   });

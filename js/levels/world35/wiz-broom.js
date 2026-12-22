@@ -5,7 +5,7 @@
    Both ride one long, wobbly school broom over the academy grounds, scrolling right. The gentlest class: it teaches
    that two jobs make one machine. The class draws Pip and Bo itself (hide() is true): they sit on the broom.
 
-   THE TWO JOBS (room field `first` is the first STEERER; they swap at the two landing platforms)
+   THE TWO JOBS (room field `first` is the STEERER; each keeps the job for the whole class)
    - STEERER (front, action word "swat"): hold UP (the jump button, wizUp) to climb, DOWN to dive, nothing held levels
      out. The broom has a little lag and bobs. The action swats with the hat: it knocks away one weather vane or one
      flapping laundry sheet within WIZBROOM.swat.r px ahead (then rests WIZBROOM.swat.rest s).
@@ -21,8 +21,8 @@
      3 The Moat Edge  wind gusts with visible streaks, the waterfall pouring off the island's edge to skim under, old
                       bridge pillars
    Rings of floating lanterns mark the way: flying through one gives a speed puff, and every ring passed is the safe
-   spot (a mid-class checkpoint about every 5 s). Jobs swap at the two landing platforms between stretches (the broom
-   lands by itself, they hop off and trade places, then the new kicker's first kick takes off).
+   spot (a mid-class checkpoint about every 5 s). Two landing platforms lie between the stretches (the broom lands by
+   itself, a breather, and the kicker's first kick takes off again).
 
    FAILS. Hitting anything is a "Bonk!": a counted Oops (team), the broom spins once and reappears at the last lantern
    ring (at a height that clears what comes next), with WIZBROOM.graceT s of grace. GOLD HELP after WIZ.goldAfter Oops in one stretch: a gold bristle, the
@@ -64,9 +64,6 @@ const WIZBROOM_COURSE = [
     ['hedge', 4500, 70, 110], ['ring', 4850, 370], ['fall', 5200, 140, 350], ['gust', 5500, 320, -1], ['ring', 5850, 300], ['hedge', 6200, 70, 140]],
 ];
 const WIZBROOM_NEWS = ['The Lawns: climb over hedges, dive under the washing!', 'The Rooftops: mind the chimney smoke and the weather vanes!', 'The Moat Edge: wind gusts and the waterfall!'];
-const WIZBROOM_C = { stick: '#a8743e', stickDk: '#6e4622', straw: '#e8c25a', strawDk: '#b8902a', hedge: '#3f8a4a', hedgeDk: '#2a5e33', roof: '#5a4a7a', roofDk: '#3e3258',
-  brick: '#9a5a4a', brickDk: '#6a3a30', smoke: 'rgba(200,196,214,0.85)', water: '#3a5a9a', waterLt: '#7aa0d8', lantern: '#ffcf6a', vane: '#c9a24a', sheet: '#f4efe4' };
-
 const wizBroomBase = k => WIZBROOM.start + k * (WIZBROOM.len + WIZBROOM.gap);
 const wizBroomPadX = k => (k === 0 ? 260 : wizBroomBase(k - 1) + WIZBROOM.len + WIZBROOM.gap / 2);   // the middle of platform k
 function wizBroomGround(ph, x) {
@@ -97,7 +94,7 @@ function wizBroomSetup(st, L) {
     }
   });
   ph.x = wizBroomPadX(0); ph.y = WIZBROOM.padTop - 10; ph.v = 0; ph.vy = 0; ph.live = 0; ph.grounded = true;
-  ph.stretch = 0; ph.mode = 'wait';   // wait (on a platform, for the first kick) | fly | land | swap | done
+  ph.stretch = 0; ph.mode = 'wait';   // wait (on a platform, for the first kick) | fly | land | rest | done
   ph.kicks = []; ph.hot = 0; ph.sinceKick = 9; ph.swatT = 0; ph.swing = 0; ph.spin = 0; ph.grace = 0; ph.kickAnim = 0;
   ph.safe = { x: ph.x, y: 300 }; ph.lastRing = null; ph.gold = 0; ph.modeT = 0; ph.swapK = 0; ph.bonkRing = null; ph.bonkN = 0; ph.tow = 0; ph.hitX = 0;
   ph.t = 0;
@@ -191,7 +188,7 @@ function wizBroomStep(st, dt) {
   // presses
   const kickP = kick.pendingAct; kick.pendingAct = false; kick.pendingJump = false;
   const swatP = steer.pendingAct; steer.pendingAct = false; steer.pendingJump = false;
-  if (ph.mode === 'swap') {
+  if (ph.mode === 'rest') {
     if (ph.modeT >= 0.9) {
       ph.mode = 'wait'; ph.modeT = 0;
       wizNews(st, WIZBROOM_NEWS[ph.stretch]);
@@ -235,9 +232,8 @@ function wizBroomStep(st, dt) {
       ph.y = ty; ph.v = 0; ph.grounded = true; Sfx.play('wizBroomLand');
       if (ph.stretch >= 2) { ph.mode = 'done'; wizStats(st).flown = true; wizPhaseDone(st, { say: 'Lovely landing. Zoom is yours!' }); }
       else {
-        ph.stretch++; ph.mode = 'swap'; ph.modeT = 0;
-        [ph.steer, ph.kick] = [ph.kick, ph.steer];
-        wizSwap(st); ph.safe = { x: ph.x, y: 300 }; ph.hot = 0; ph.kicks = [];
+        ph.stretch++; ph.mode = 'rest'; ph.modeT = 0;
+        FX.dust(ph.x - st.cam.x, K.padTop, 0, 8); ph.safe = { x: ph.x, y: 300 }; ph.hot = 0; ph.kicks = [];
       }
     }
     wizBroomSeat(st); wizBroomCam(st, dt); return;
@@ -334,8 +330,9 @@ function wizBroomHints(st) {
 function wizBroomCam(st, dt) {
   const ph = st.ph;
   st.cam.x = ph.x - WIZBROOM.sx; st.cam.y = 0;
+  if (Cam.on) Cam.lead = { x: 800, y: 290 };   // (the picture looks ahead)
   const c = st.hm;
-  c.x += (ph.x + 470 - c.x) * Math.min(1, dt * 2); c.y = 160 + Math.sin(ph.t * 0.9) * 16;
+  c.x += (ph.x + 470 - c.x) * Math.min(1, dt * 2); c.y = 206 + Math.sin(ph.t * 0.9) * 12;
   c.face = -1;
   if (ph.mode === 'fly' && c.pose === 'talk' && !st.say) c.pose = 'idle';
 }
@@ -344,272 +341,6 @@ function wizBroomCoast(st, dt) {
   if (!ph.items) return;
   ph.y += Math.sin((ph.t || 0) * 2) * 6 * dt;
   wizBroomSeat(st); wizBroomCam(st, dt || 0);
-}
-
-/* ---------- drawing ---------- */
-// (art pass) the rooftop slates, painted into cached world-pinned chunks: rows drawn from the bottom up so each row
-// laps over the one below with a rounded edge and a soft shadow
-function wizBroomRoofTex(c, gx, w, h) {
-  const R = RICH, C2 = WIZBROOM_C, rh = 18, sw = 20, rows = Math.ceil(h / rh) + 1;
-  c.fillStyle = R.dk(C2.roof, 0.45); c.fillRect(0, 0, w, h);
-  for (let j = rows - 1; j >= 0; j--) {
-    const by = j * rh + 2, off = (j % 2) * sw / 2, k0 = Math.floor((gx - off) / sw) - 1, k1 = Math.floor((gx + w - off) / sw) + 1;
-    for (let k = k0; k <= k1; k++) {
-      const s = j * 977 + k * 13, a = off + k * sw - gx, tone = (R.r(s, 1) - 0.5) * 0.22 - j * 0.01, bc = tone > 0 ? R.lit(C2.roof, tone) : R.dk(C2.roof, -tone);
-      c.fillStyle = 'rgba(16,10,34,0.4)'; R.rr(c, a + 1.5, by + 2.5, sw - 1, rh + 1, 5); c.fill();
-      c.fillStyle = bc; R.rr(c, a + 0.5, by, sw - 1, rh + 1, 5); c.fill();
-      c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(a + 1.5, by + 2, 1.5, rh - 5); c.fillRect(a + 4, by + rh - 1.5, sw - 9, 1);
-      c.fillStyle = R.rgba(R.dk(C2.roof, 0.6), 0.45); c.fillRect(a + sw - 2.5, by + 2, 1.5, rh - 4);
-      c.fillStyle = R.rgba(R.dk(C2.roof, 0.5), 0.5); for (let q = 0; q < 3; q++) c.fillRect(a + 3 + R.r(s, q + 4) * (sw - 6), by + 4 + R.r(s, q + 8) * (rh - 7), 1.2, 1.2);
-      if (R.r(s, 2) < 0.1) { c.fillStyle = 'rgba(110,160,110,0.7)'; c.beginPath(); c.ellipse(a + 5, by + rh - 1, 4.5, 2.2, 0, 0, Math.PI * 2); c.fill(); c.fillStyle = 'rgba(170,220,150,0.6)'; c.fillRect(a + 3, by + rh - 2.5, 3, 1); }
-      if (R.r(s, 3) < 0.08) { c.strokeStyle = R.rgba(R.dk(C2.roof, 0.8), 0.8); c.lineWidth = 1; c.beginPath(); c.moveTo(a + 8, by + 3); c.lineTo(a + 11, by + 9); c.lineTo(a + 9, by + rh - 1); c.stroke(); }
-    }
-  }
-  c.fillStyle = R.lit(C2.roof, 0.1); c.fillRect(0, 0, w, 4); c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, 0, w, 1.5); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, 4, w, 2);
-}
-function wizBroomDrawBack(st) {
-  const ph = st.ph, cx = st.cam.x, t = G.clock, K = WIZBROOM, C2 = WIZBROOM_C;
-  const k = wizBroomStretchAt(ph.x);
-  wizScreen(st, () => wizDusk(t, cx, 0, { skyY: WIZBROOM.grounds[k] + 4 }));
-  // the ground of each stretch, the platforms
-  const x0 = cx - 40, x1 = cx + W + 40;
-  // (art pass) neighbouring lawn or roof columns at one height are drawn as one run: a cached world-pinned texture
-  // clipped to the run (wizLawn's turf; the slate roof strip), then the lit dormer windows of that run
-  let run = null;
-  const flush = () => {
-    if (!run) return;
-    const { s, g, a, b, win } = run; run = null;
-    if (s === 0) { wizLawn(a, g, b, H); return; }
-    // a slate roof: overlapping rounded slates pinned to the world, each its own tone, the odd mossy or cracked one,
-    // a lit ridge, and a lit dormer window now and then
-    const rh = Math.min(Math.ceil(H - g), 200);
-    ctx.save(); ctx.beginPath(); ctx.rect(a, g, b - a, H - g); ctx.clip();
-    RICH.strip('wizroof|' + rh, a, b, g, rh, 256, wizBroomRoofTex);
-    ctx.restore();
-    for (const xx of win) {
-      ctx.fillStyle = 'rgba(255,200,110,0.16)'; circle(xx + 18, g + 60, 17); ctx.fill();
-      ctx.fillStyle = C2.roofDk; rr(xx + 7, g + 47, 22, 26, 8); ctx.fill();
-      ctx.fillStyle = '#ffd77a'; rr(xx + 10, g + 50, 16, 20, 6); ctx.fill();
-      ctx.fillStyle = '#fff2c0'; ctx.fillRect(xx + 12, g + 53, 4, 6);
-      ctx.fillStyle = C2.roofDk; ctx.fillRect(xx + 17, g + 50, 2, 20); ctx.fillRect(xx + 10, g + 59, 16, 2);
-    }
-  };
-  for (let xx = Math.floor(x0 / 40) * 40; xx < x1; xx += 40) {
-    const g = wizBroomGround(ph, xx + 20), s = wizBroomStretchAt(xx + 20), pad = g === K.padTop;
-    if (pad) { flush(); continue; }
-    if (s < 2) {
-      if (run && run.s === s && run.g === g) run.b = xx + (s ? 41 : 40.5); else { flush(); run = { s, g, a: xx, b: xx + (s ? 41 : 40.5), win: [] }; }
-      if (s === 1 && (xx / 40) % 5 === 2) run.win.push(xx);
-      continue;
-    }
-    flush();
-    {
-      ctx.fillStyle = C2.water; ctx.fillRect(xx, g, 41, H - g);
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(xx, g + 40, 41, H - g - 40);
-      ctx.fillStyle = C2.waterLt; ctx.fillRect(xx, g + 4 + Math.sin(t * 2 + xx * 0.05) * 2, 41, 3);
-      const hw = hash(xx, 31); if (hw % 3 === 0) { ctx.fillStyle = 'rgba(255,248,220,' + (0.2 + 0.15 * Math.sin(t * 3 + hw)) + ')'; ctx.fillRect(xx + hw % 24, g + 18 + (hw >> 4) % 40, 12, 2); }
-    }
-  }
-  flush();
-  for (let n = 0; n <= 3; n++) {
-    const px = wizBroomPadX(n);
-    if (Math.abs(px - (cx + W / 2)) > W) continue;
-    const g0 = WIZBROOM.grounds[Math.min(2, Math.max(0, n === 0 ? 0 : n - 1))];
-    // (art pass) the landing pad: a planked deck with joints and nails on grained posts with iron bands (cached)
-    { const ph2 = Math.round(Math.max(g0, 480) - K.padTop + 80);
-      for (const dx of [-K.padW / 2 + 30, 0, K.padW / 2 - 30]) RICH.pic('wizpadpost|' + ph2, 12, ph2, (c, w, h) => {
-        RICH.wood(c, 0, 0, w, h, { col: WIZC.woodDk, vert: true, bw: 12, seed: 5, edge: false });
-        c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, 16, w, 5);
-        for (let y = 44; y < h - 12; y += 70) { c.fillStyle = '#4a4658'; c.fillRect(0, y, w, 4); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, y, w, 1); RICH.nail(c, 6, y + 2, 1.1); }
-      }, px + dx - 6, K.padTop);
-      RICH.pic('wizpad|' + K.padW, K.padW, 16, (c, w, h) => RICH.wood(c, 0, 0, w, h, { col: WIZC.wood, seam: 60, r: 4, seed: 11, edge: false }), px - K.padW / 2, K.padTop);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 3; rr(px - K.padW / 2, K.padTop, K.padW, 16, 4); ctx.stroke(); }
-    if (n > 0) { ctx.fillStyle = '#ffd23f'; text(n < 3 ? 'Swap!' : 'Finish', px, K.padTop + 40, 16, '#ffe9a8', 'center'); }
-  }
-}
-function wizBroomDraw(st) {
-  const ph = st.ph, K = WIZBROOM, C2 = WIZBROOM_C, t = G.clock, cx = st.cam.x;
-  for (const o of ph.items) {
-    if (o.x < cx - 260 || o.x > cx + W + 260) continue;
-    ctx.lineJoin = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    switch (o.kind) {
-      case 'ring': {
-        const lit = o.passed;
-        for (let n = 0; n < 8; n++) {
-          const a = n * Math.PI / 4 + t * 0.6, lx = o.x + Math.cos(a) * K.ring.r, ly = o.y + Math.sin(a) * K.ring.r;
-          ctx.fillStyle = lit ? '#fff3c4' : C2.lantern; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; rr(lx - 5, ly - 7, 10, 14, 4); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = 'rgba(255,207,106,0.25)'; circle(lx, ly, 10); ctx.fill();
-        }
-        break;
-      }
-      case 'hedge': {
-        if (o.stretch === 2) {   // an old bridge pillar standing in the moat
-          // (art pass) coursed stone, a shaded right side, a wet dark foot and weed on the lit side (cached)
-          RICH.pic('wizmoatpil|' + o.w + '|' + o.h, o.w, o.h + 40, (c, w, h) => {
-            RICH.stone(c, 0, 0, w, h, { col: WIZC.stone, course: 22, len: 30, seed: o.w + o.h, r: 6, edge: false });
-            c.save(); RICH.rr(c, 0, 0, w, h, 6); c.clip();
-            c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(w - 10, 0, 10, h);
-            const wg = c.createLinearGradient(0, h - 64, 0, h); wg.addColorStop(0, 'rgba(30,60,90,0)'); wg.addColorStop(1, 'rgba(30,60,90,0.6)'); c.fillStyle = wg; c.fillRect(0, h - 64, w, 64);
-            c.fillStyle = 'rgba(110,170,110,0.65)'; for (let y = 26; y < h - 30; y += 37) { c.beginPath(); c.ellipse(2, y, 4, 8, 0, 0, Math.PI * 2); c.fill(); }
-            c.restore();
-          }, o.x - o.w / 2, o.g - o.h);
-          ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(o.x - o.w / 2, o.g - o.h, o.w, o.h + 40, 6); ctx.stroke();
-          ctx.fillStyle = '#3f6a5a'; ctx.beginPath(); ctx.ellipse(o.x, o.g - o.h, o.w / 2 + 4, 6, 0, 0, Math.PI * 2); ctx.fill();
-        } else {
-          // a clipped topiary hedge: a scalloped leafy top, a moonlit left side and a shaded right, leaf clusters and
-          // the odd night flower (placed by hash, so nothing flickers); the box it bonks with is unchanged
-          const hx = o.x - o.w / 2, hy = o.g - o.h, n = Math.max(3, Math.round(o.w / 18)), r = o.w / (2 * n);
-          ctx.fillStyle = 'rgba(10,5,30,0.22)'; ctx.beginPath(); ctx.ellipse(o.x, o.g + 3, o.w / 2 + 12, 5, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = C2.hedge; ctx.beginPath(); ctx.moveTo(hx, o.g + 4); ctx.lineTo(hx, hy + r);
-          for (let k = 0; k < n; k++) ctx.arc(hx + r + 2 * r * k, hy + r, r, Math.PI, 0);
-          ctx.lineTo(hx + o.w, o.g + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = 'rgba(8,30,24,0.24)'; ctx.fillRect(hx + o.w * 0.68, hy + r, o.w * 0.32 - 1, o.h - r + 3);
-          ctx.fillStyle = 'rgba(8,30,24,0.2)'; ctx.fillRect(hx + 1, o.g - 8, o.w - 2, 11);
-          ctx.fillStyle = 'rgba(210,255,210,0.13)'; ctx.fillRect(hx + 1, hy + r, 5, o.h - r + 3);
-          // leaves: a dark crescent with a lit dab on its upper left
-          ctx.fillStyle = C2.hedgeDk; ctx.beginPath();
-          for (let ly = hy + r + 6, row = 0; ly < o.g - 6; ly += 15, row++) for (let lx = hx + 9 + (row % 2) * 7; lx < hx + o.w - 7; lx += 15) {
-            const hv = hash(Math.round(o.x) + Math.round(lx - hx), row * 7 + 3), ax = lx + hv % 5 - 2, ay = ly + (hv >> 3) % 5 - 2;
-            ctx.moveTo(ax + 5, ay); ctx.arc(ax, ay, 5, 0, Math.PI * 2);
-          }
-          ctx.fill();
-          ctx.fillStyle = tint(C2.hedge, 0.22); ctx.beginPath();
-          for (let ly = hy + r + 6, row = 0; ly < o.g - 6; ly += 15, row++) for (let lx = hx + 9 + (row % 2) * 7; lx < hx + o.w - 7; lx += 15) {
-            const hv = hash(Math.round(o.x) + Math.round(lx - hx), row * 7 + 3), ax = lx + hv % 5 - 2, ay = ly + (hv >> 3) % 5 - 2;
-            ctx.moveTo(ax + 1, ay - 2); ctx.arc(ax - 1.5, ay - 2, 2.5, 0, Math.PI * 2);
-          }
-          ctx.fill();
-          // moonlight on the scallops
-          ctx.strokeStyle = 'rgba(210,255,210,0.3)'; ctx.lineWidth = 2; ctx.beginPath();
-          for (let k = 0; k < n; k++) { const bx = hx + r + 2 * r * k; ctx.moveTo(bx - r * 0.75, hy + r * 0.62); ctx.arc(bx, hy + r, r - 3, Math.PI * 1.2, Math.PI * 1.62); }
-          ctx.stroke();
-          for (let k = 0; k < 3; k++) {
-            const hv = hash(Math.round(o.x) + k * 31, 91);
-            if (hv % 3) { const fx = hx + 8 + hv % Math.max(1, o.w - 16), fy = hy + r + 8 + (hv >> 5) % Math.max(1, o.h - r - 22); ctx.fillStyle = ['#ffe9a8', '#ffb3d9', '#e8f4ff'][(hv >> 2) % 3]; circle(fx, fy, 2.4); ctx.fill(); ctx.fillStyle = '#fff6d0'; circle(fx, fy, 0.9); ctx.fill(); }
-          }
-        }
-        break;
-      }
-      case 'line': case 'fall': {
-        if (o.kind === 'line') {
-          ctx.strokeStyle = WIZC.woodDk; ctx.lineWidth = 6; for (const dx of [-o.w / 2, o.w / 2]) { ctx.beginPath(); ctx.moveTo(o.x + dx, 0); ctx.lineTo(o.x + dx, o.bot - 30); ctx.stroke(); }
-          ctx.strokeStyle = '#e8e0c8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(o.x - o.w / 2, o.bot - 64); ctx.quadraticCurveTo(o.x, o.bot - 50, o.x + o.w / 2, o.bot - 64); ctx.stroke();
-          ctx.fillStyle = 'rgba(40,30,70,0.5)'; ctx.fillRect(o.x - o.w / 2, 0, o.w, o.bot - 64);   // (the line's tall frame: no way over)
-          const cols = ['#f4efe4', '#ff9a8a', '#8ac9ff', '#ffe08a', '#b6f0a0'];
-          for (let k = 0; k < 4; k++) { const sx = o.x - o.w / 2 + 14 + k * (o.w - 28) / 3, sw = Math.sin(t * 3 + k) * 3; ctx.fillStyle = cols[k % 5]; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(sx - 16, o.bot - 60); ctx.lineTo(sx + 16, o.bot - 60); ctx.lineTo(sx + 14 + sw, o.bot); ctx.lineTo(sx - 14 + sw, o.bot - 4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-        } else {   // the waterfall: the island's lip overhead, water pouring off it
-          ctx.fillStyle = WIZC.stoneDk; ctx.fillRect(o.x - o.w / 2 - 30, 0, o.w + 60, o.bot - 70);
-          const g = ctx.createLinearGradient(0, o.bot - 80, 0, o.bot); g.addColorStop(0, '#7aa0d8'); g.addColorStop(1, 'rgba(200,225,255,0.9)');
-          ctx.fillStyle = g; ctx.fillRect(o.x - o.w / 2, o.bot - 80, o.w, 80);
-          ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; for (let k = 0; k < 6; k++) { const lx = o.x - o.w / 2 + 12 + k * (o.w - 24) / 5, off = (t * 160 + k * 37) % 70; ctx.beginPath(); ctx.moveTo(lx, o.bot - 80 + off); ctx.lineTo(lx, o.bot - 64 + off); ctx.stroke(); }
-          ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let k = 0; k < 5; k++) { circle(o.x - o.w / 2 + k * o.w / 4, o.bot + Math.sin(t * 5 + k) * 3, 7); ctx.fill(); }
-        }
-        break;
-      }
-      case 'tower': {
-        // (art pass) the tower: coursed stone with a moonlit left edge, a shaded right side, a lintel over the gap and
-        // a mossy sill under it (cached pictures)
-        { const th1 = Math.round(o.gy + 20);
-          RICH.pic('wiztow1|' + o.w + '|' + th1, o.w, th1, (c, w, h) => { RICH.stone(c, 0, 0, w, h, { col: WIZC.stone, course: 20, len: 34, seed: 9, edge: false }); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(w - 14, 0, 14, h); c.fillStyle = 'rgba(220,200,255,0.14)'; c.fillRect(0, 0, 4, h); c.fillStyle = WIZC.stoneDk; c.fillRect(0, h - 12, w, 12); c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(0, h - 12, w, 1.5); c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, h - 3, w, 3); }, o.x - o.w / 2, -20);
-          RICH.pic('wiztow2|' + o.w + '|' + H, o.w, H, (c, w, h) => { RICH.stone(c, 0, 0, w, h, { col: WIZC.stone, course: 20, len: 34, seed: 10, edge: false, moss: '#4f7a5a' }); c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(w - 14, 0, 14, h); c.fillStyle = 'rgba(220,200,255,0.14)'; c.fillRect(0, 0, 4, h); }, o.x - o.w / 2, o.gy + o.gh); }
-        ctx.fillStyle = WIZC.stone; ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
-        ctx.strokeRect(o.x - o.w / 2, -20, o.w, o.gy + 20);
-        ctx.strokeRect(o.x - o.w / 2, o.gy + o.gh, o.w, H);
-        // the bell hanging in the gap's roof
-        ctx.fillStyle = '#d9a441'; ctx.beginPath(); ctx.moveTo(o.x - 16, o.gy + 30); ctx.quadraticCurveTo(o.x - 14, o.gy + 4, o.x, o.gy + 2); ctx.quadraticCurveTo(o.x + 14, o.gy + 4, o.x + 16, o.gy + 30); ctx.closePath(); ctx.fill(); ctx.stroke();
-        break;
-      }
-      case 'chimney': {
-        // (art pass) a brick stack: soot at the top, a shaded right side, lead flashing where it meets the slates and a
-        // stone cap (cached pictures)
-        RICH.pic('wizchim|' + o.w + '|' + o.h, o.w, o.h + 4, (c, w, h) => {
-          RICH.bricks(c, 0, 0, w, h, { col: C2.brick, mortar: '#5e4048', bh: 10, bw: 22, seed: o.w + o.h, edge: false });
-          const sg = c.createLinearGradient(0, 0, 0, 30); sg.addColorStop(0, 'rgba(20,14,20,0.55)'); sg.addColorStop(1, 'rgba(20,14,20,0)'); c.fillStyle = sg; c.fillRect(0, 0, w, 30);
-          c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(w - 8, 0, 8, h); c.fillStyle = 'rgba(255,220,200,0.14)'; c.fillRect(0, 0, 3, h);
-          c.fillStyle = '#6e6c80'; c.fillRect(0, h - 12, w, 8); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(0, h - 12, w, 1.5); c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, h - 5, w, 1.5);
-        }, o.x - o.w / 2, o.g - o.h);
-        ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.strokeRect(o.x - o.w / 2, o.g - o.h, o.w, o.h + 4);
-        RICH.pic('wizchimcap|' + o.w, o.w + 8, 10, (c, w, h) => { RICH.stone(c, 0, 0, w, h, { col: C2.brickDk, course: 10, len: 18, seed: 3, edge: false }); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(0, 0, w, 1.5); }, o.x - o.w / 2 - 4, o.g - o.h - 8);
-        ctx.strokeRect(o.x - o.w / 2 - 4, o.g - o.h - 8, o.w + 8, 10);
-        if (o.warnK && !o.puff) { ctx.fillStyle = 'rgba(255,160,80,0.6)'; circle(o.x, o.g - o.h - 8, 8 + Math.sin(t * 20) * 2); ctx.fill(); }
-        if (o.puff) for (let k = 0; k < 6; k++) { const yy = o.g - o.h - 18 - k * 24, r = 16 + k * 3 + Math.sin(t * 6 + k) * 3; ctx.fillStyle = C2.smoke; circle(o.x + Math.sin(t * 3 + k) * 6, yy, r); ctx.fill(); }
-        break;
-      }
-      case 'vane': {
-        if (o.gone) break;
-        ctx.strokeStyle = WIZC.woodDk; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(o.x, o.g); ctx.lineTo(o.x, o.y); ctx.stroke();
-        const spin = o.state === 'warn' ? t * 20 : o.state === 'lunge' ? 0 : Math.sin(t) * 0.3;
-        const reach = o.state === 'lunge' ? Math.min(1, o.t / 0.2) * 40 : 0;
-        ctx.save(); ctx.translate(o.x - reach, o.y); ctx.scale(Math.cos(spin), 1);
-        ctx.fillStyle = C2.vane; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-24, -10); ctx.lineTo(-24, -4); ctx.lineTo(30, -4); ctx.lineTo(40, -16); ctx.lineTo(40, 14); ctx.lineTo(30, 4); ctx.lineTo(-24, 4); ctx.lineTo(-24, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.restore();
-        if (o.state === 'lunge') { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(o.x + 10, o.y - 10 + k * 10); ctx.lineTo(o.x + 40, o.y - 10 + k * 10); ctx.stroke(); } }
-        if (o.state === 'warn') bigText('!', o.x, o.y - 40, 26, '#ff5f6d', 1);
-        break;
-      }
-      case 'sheet': {
-        ctx.save(); ctx.translate(o.x, o.y); if (o.gone) { ctx.rotate(o.goneT * 3); ctx.globalAlpha = clamp(1 - o.goneT, 0, 1); }
-        const fl = Math.sin(t * 9) * 6;
-        ctx.fillStyle = C2.sheet; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-28, -22); ctx.quadraticCurveTo(0, -22 + fl, 28, -22); ctx.lineTo(30 + fl, 24); ctx.quadraticCurveTo(0, 26 - fl, -26, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = C.ink; circle(-8, -4, 2.4); ctx.fill(); circle(8, -4, 2.4); ctx.fill(); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-8, 8); ctx.lineTo(8, 8); ctx.stroke();
-        ctx.restore();
-        break;
-      }
-      case 'gust': {
-        ctx.save(); ctx.strokeStyle = 'rgba(230,240,255,0.55)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-        for (let k = 0; k < 12; k++) {
-          const lx = o.x - o.w / 2 + 14 + ((k * 53) % (o.w - 28)), span = 380, yy = (((k * 97 + t * 260 * -o.dir) % span) + span) % span + 80;
-          ctx.beginPath(); ctx.moveTo(lx, yy); ctx.lineTo(lx + 6, yy + o.dir * 34); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(lx + 6, yy + o.dir * 34); ctx.lineTo(lx, yy + o.dir * 26); ctx.lineTo(lx + 12, yy + o.dir * 26); ctx.stroke();
-        }
-        ctx.restore();
-        break;
-      }
-    }
-  }
-}
-// the broom and its two riders
-function wizBroomDrawRide(st) {
-  const ph = st.ph, t = G.clock, C2 = WIZBROOM_C;
-  const spin = ph.spin > 0 ? (1 - ph.spin / WIZBROOM.spinT) * Math.PI * 2 : 0, blink = ph.grace > 0 && Math.sin(t * 30) > 0;
-  const bob = ph.grounded ? 0 : Math.sin(t * 5) * WIZBROOM.steer.bob, tilt = clamp(ph.vy / 600, -0.25, 0.25);
-  ctx.save(); ctx.translate(ph.x, ph.y + bob); ctx.rotate(tilt + spin);
-  if (blink) ctx.globalAlpha = 0.55;
-  // the bristles (smoking when hot) and the stick
-  const kick = ph.kickAnim > 0 ? Math.sin(ph.kickAnim / 0.25 * Math.PI) * 5 : 0;
-  ctx.fillStyle = C2.straw; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(-58, -4); ctx.lineTo(-96 - kick, -16); ctx.lineTo(-100 - kick, 0); ctx.lineTo(-96 - kick, 14); ctx.lineTo(-58, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = C2.strawDk; ctx.lineWidth = 1; for (let k = -3; k <= 3; k++) { ctx.beginPath(); ctx.moveTo(-60, k * 1.2); ctx.lineTo(-96 - kick, k * 4); ctx.stroke(); }
-  ctx.fillStyle = '#c0504a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.fillRect(-62, -6, 7, 12); ctx.strokeRect(-62, -6, 7, 12);
-  ctx.strokeStyle = C2.stickDk; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-58, 0); ctx.quadraticCurveTo(0, 3, 62, -4); ctx.stroke();
-  ctx.strokeStyle = C2.stick; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-58, 0); ctx.quadraticCurveTo(0, 3, 62, -4); ctx.stroke();
-  // the riders: front (steerer) and back (kicker), facing right; during the swap they hop over each other
-  for (const p of G.players) {
-    const front = p.id === ph.steer;
-    let sx = front ? 24 : -26, sy = 0;
-    if (ph.mode === 'swap') { const k = clamp(ph.modeT / 0.9, 0, 1), from = front ? -26 : 24; sx = from + (sx - from) * k; sy = -Math.sin(k * Math.PI) * (front ? 48 : 30); }
-    const kickLeg = !front && ph.kickAnim > 0;
-    wizDrawHero(p.id, sx, sy - 2, { face: 1, sx: kickLeg ? 1.08 : 1, sy: kickLeg ? 0.92 : 1 });
-    if (front && ph.swing > 0) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx + 20, sy - 30, 34, -1.2, -1.2 + (1 - ph.swing / 0.3) * 2.2); ctx.stroke(); }
-  }
-  ctx.restore();
-  if (ph.hot > 0) for (let k = 0; k < 4; k++) { ctx.fillStyle = 'rgba(160,160,170,' + (0.5 - k * 0.1) + ')'; circle(ph.x - 100 - k * 14 - (t * 40) % 14, ph.y - 6 - k * 8 + Math.sin(t * 8 + k) * 3, 7 + k * 2); ctx.fill(); }
-}
-function wizBroomDrawTop(st) {
-  wizBroomDrawRide(st);
-}
-function wizBroomHud(st) {
-  const ph = st.ph, big = wizBig(), z = big ? 1.4 : 1;
-  // the kicker's rhythm gauge: kicks in the last second (2 good, 4 too many) and the bristle heat
-  const kp = G.players[ph.kick], x = kp.x + kp.w / 2, y = kp.y + kp.h + 16;
-  const n = ph.kicks.filter(k => ph.t - k < 1).length, w = 46 * z, h = 8 * z;
-  ctx.save(); ctx.globalAlpha = ph.mode === 'fly' ? 0.95 : 0.4;
-  ctx.fillStyle = 'rgba(30,20,66,0.8)'; rr(x - w / 2 - 3, y - 3, w + 6, h + 6, 5); ctx.fill();
-  const hot = ph.hot > 0;
-  for (let k = 0; k < WIZBROOM.hotN - 1; k++) { ctx.fillStyle = hot ? '#ff9a3c' : k < n ? (k < 2 ? '#9fe07f' : '#ffd23f') : 'rgba(255,255,255,0.25)'; rr(x - w / 2 + k * w / 4 + 1, y, w / 4 - 2, h, 2); ctx.fill(); }
-  ctx.restore();
-  if (ph.gold > 0) { ctx.save(); ctx.globalAlpha = 0.9; text('Gold bristle ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body'); ctx.restore(); }
 }
 
 WIZ_PHASES.broom = {
@@ -631,10 +362,11 @@ WIZ_PHASES.broom = {
   },
   hudText(st) { const ph = st.ph; return 'Stretch ' + (ph.stretch + 1) + ' of 3'; },
   progress(st) { const ph = st.ph; return { n: ph.stretch + (ph.mode === 'done' ? 1 : 0), of: 3 }; },
-  drawBack(st) { wizBroomDrawBack(st); },
-  draw(st) { wizBroomDraw(st); },
-  drawTop(st) { wizBroomDrawTop(st); },
-  hud(st) { wizBroomHud(st); },
+  // the pictures: art-broom.js
+  backdrop(st) { return WZBROOM.backdrop(st); },
+  draw(st) { WZBROOM.things(st); },
+  drawTop(st) { WZBROOM.ride(st); },
+  hud(st) { WZBROOM.hud(st); },
   statLine(st) { const s = st.stats.broom; return s && s.puffs >= 30 ? 'Through ' + s.puffs + ' lantern rings' : ''; },
 };
 
@@ -658,5 +390,5 @@ wizRoom('broom', {
   act: { label: 'kick', labels: ['swat', 'kick'] },
   tip: 'Front steers (up climbs, down dives), back kicks on a steady beat. Fly through the lantern rings!',
   legend: { pip: '<kbd>W</kbd> climb <kbd>S</kbd> dive', bo: 'kick on a steady beat', pad: 'steerer: stick up climbs, down dives,' },
-  map: WIZ_EMPTY_MAP,
+  map: WIZ_EMPTY_MAP, noTiles: true, cam: { zoom: 1.14, min: 1, look: 0, pad: [50, 0], leash: false, y: 0.5 },
 });

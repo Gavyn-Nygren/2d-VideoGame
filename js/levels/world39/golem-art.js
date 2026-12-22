@@ -211,5 +211,5 @@
     if (G.introT <= 0 && !st.waiting && st.h) for (const id of [0, 1]) { const p = M().plan(st, id), h = st.h[id]; if (!p.why || !WHY[p.why] || h.st !== 'run') continue; if (p.why === 'up' && st.clock > 26) continue; if (p.why === 'beat' && st.stats.beats > 8) continue; HUD.prompt(id, WHY[p.why][0], WHY[p.why][1]); }
     if (st.waiting) HUD.say('Taking a break. Press any key to climb on.', 0.4); if (st.msg) K.drawMsg(st, st.msg); K.prompter(st); for (const id of [0, 1]) if (st.hints[id]) HUD.prompt(id, [], st.hints[id].text);
   }
-  K.golemArt = { draw, hud };
+  K.golemArt = { draw, hud, body, inner, thornAt }; // (body, inner and thornAt: for the preview)
 })();

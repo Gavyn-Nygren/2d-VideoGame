@@ -313,7 +313,7 @@
   const mirror = st => { for (const h of st.h) K.place(h.id, Lens.sx(h.x), Lens.sy(h.y - 26)); };
 
   MODES.cavegolem = {
-    S, plan, SURF, spot, P2, L2, thorn, atThorn, partOf, NAMES,
+    S, plan, pose, SURF, spot, P2, L2, thorn, atThorn, partOf, NAMES,
     medals: { bronze: 'Pull out all four thorns', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'falls', gold: 1, silver: 5, word: 'Tumble' },

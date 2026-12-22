@@ -212,5 +212,5 @@
     if (G.introT <= 0 && !st.waiting) for (const id of [0, 1]) { const p = M().plan(st, id); if (!p.why) continue; const steer = p.why === 'out' || p.why === 'brake'; if (steer && st.L.y > 6200 && !(st.clock - st.hitT < 4)) continue; if (p.why === 'letgo' && !(st.h[id].th > 0.2 && st.h[id].fwd)) continue; HUD.prompt(id, WHY[p.why][0], WHY[p.why][1]); }
     if (st.waiting) HUD.say('Taking a break. Press any key to ride on.', 0.4); if (st.msg) K.drawMsg(st, st.msg); K.prompter(st); for (const id of [0, 1]) if (st.hints[id]) HUD.prompt(id, [], st.hints[id].text);
   }
-  K.liftArt = { land, draw, hud };
+  K.liftArt = { land, draw, hud, well: q => WELL[0].forEach(q), bat, rope, winch, body: liftBody }; // (the second half is for the preview)
 })();

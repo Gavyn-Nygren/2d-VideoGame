@@ -1,1684 +1,245 @@
-/* Pip & Bo - Level 23-1 Tractor & Trailer (team, World 23 Barnyard Fair). */
+/* Pip & Bo - Level 23-1 Tractor & Trailer (team, mode 'haytractor'): the rules. Drawing: ride-art.js, skies: ride-scenes.js,
+   the computer partner: js/cpu/levels/world23/tractor-trailer.js.
+
+   One ride from the hay fields to the fair, with the jobs fixed all the way. Pip drives the tractor (▶ gas, ◀ brake, ▲ hop,
+   action = horn). Bo stands on the load of the wagon (◀ ▶ run, ▲ jump, action = fork: whatever flies past or is about to fall
+   off is flung back on the pile, crows and cows are batted away; ▼ = lie down and hold the load tight).
+   The load is real: every bale, sack and pumpkin is a box in js/boxes.js, worked out in the wagon's own frame. The wagon's
+   speeding up, braking, tilting, jumping and landing push the pieces about, wind takes what sticks out too high.
+
+   st.T tractor and st.W wagon: { x, y (road height between its wheels), a (tilt), w: [{ o, y, vy, gr }, ...] its two wheels };
+   st.v the speed; st.load a BOXES world (0 deck, 1 front rack, 2 back rack, then the pieces), x and y from the middle of the
+   deck; st.fly things in the air or on the road; st.bo Bo on the load. RIDE.course() lays out the road and everything that
+   happens along it; st.ph: 'drive', 'air' (inside the twister), 'top', 'win'. */
 'use strict';
 
-/* ===== 23-1 Tractor & Trailer (mode 'haytractor', World 23 "Barnyard Fair", team, Gavyn's pick) =====
-   Gavyn's pick, as offered: "one drives the tractor over bumpy hills, the other stands in the trailer and catches hay
-   bales and pumpkins tossed from the fields. Too many bumps and the load spills."
-   Pip and Bo take ONE little red tractor pulling a flat wooden hay wagon across rolling farmland, seen from the side. The
-   road scrolls to the right and the camera follows the tractor. The mode owns the tick, the camera, the whole picture
-   and the HUD (def.ownStep + def.ownHUD + def.noFalls); the engine grid is empty apart from the two spawns. All
-   positions are world px (x grows to the right, y grows down; the farm is one screen tall, so the camera only scrolls
-   sideways). Everything lives inside one closure: the only globals are MODES.haytractor and Sfx.extra.haytractor*.
-   THE DRIVER (on the tractor seat): ▶ is the gas, ◀ slows down (held when stopped it backs up a little), ▼ brakes. With
-   nothing pressed the tractor rolls to a stop. The action is 'honk': the horn shoos sheep and geese off the road and the
-   crows that land on the load ("Caw!"). Sheep and geese on the road stop the tractor ("Baa!") until honked away (or
-   they wander off by themselves after 6 s).
-   THE CATCHER (standing on the wagon): ◀ ▶ walk along the wagon, ▲ (or jump) jumps. Farmers, a kid, a hay baler and a
-   pumpkin catapult at the roadside toss hay bales, pumpkins and the odd golden corn cob (bonus) in arcs toward the road
-   as the wagon passes. Touching one with your head and hands catches it and it goes onto the stack by itself. A toss
-   nobody catches bounces off the wagon or lands on the road. The baler shoots its bales high and fast over the wagon:
-   jump to catch those. Holding the action is 'hold': the catcher hugs the stack and steadies it through a bump (half
-   the wobble), but can't walk, jump or catch while holding.
-   THE PACE: tossers aim for where the wagon will be if it keeps the field's pace (about 140-160 px/s, the gold mark on
-   the driver's speed meter). Going much slower or faster makes the tosses land off the wagon, and racing past a tosser
-   means it gets fewer tosses away.
-   BUMPS (rocks, ruts, humps, logs, the planks of a little bridge; a yellow sign stands before each one): when the wagon
-   rolls over one faster than its safe speed (small 100, big 72 px/s) it bounces hard and the load's wobble meter (on
-   the back of the wagon) fills. The wobble fades slowly while you drive smoothly. A full meter spills the top items off
-   the back ("Whoops!"). Pumpkins are heavy: every pumpkin in the stack makes it wobble a bit more. A hard bounce also
-   makes a catcher who isn't holding go "Whoa!" for a moment. Nobody ever gets hurt.
-   ON THE ROAD: a spilled or missed item lies on the road for 7 s. Roll slowly (under 95 px/s, so back up for it) until
-   it is under the wagon and the catcher scoops it up by standing over it.
-   CROWS land on the load and peck; after 5 s a crow flies off with the top item, unless the driver honks first.
-   THE END OF A FIELD: drive up to the barn; the load goes into the barn one item at a time ("12 in the barn!"), then Pip
-   and Bo hop over each other and SWAP JOBS. 4 fields (roomWord 'Field'): Hay Meadow, Pumpkin Patch, Bumpy Hills,
-   Sunset Lane to the Big Barn. Pip drives 1 and 3, Bo drives 2 and 4 (room def `drive`); each room has its own `act`
-   labels and the mode rewrites the [data-actlabel] text so each player's touch button says their own word.
-   GOLD HELP (always announced in the news line, only while both players are playing): 3 spills in one field: a gold
-   rope ties the load for the rest of that field (it can't spill). 6 tosses in a row missed: gold hay (tosses glow, float
-   down slowly and aim right at the catcher) for the rest of the field. 2 items taken by crows in one field: a gold
-   scarecrow rides on the wagon and the crows stay away. A driver who keeps pressing things but hasn't got 300 px further
-   in 20 s (a little kid mashing, holding ◀ or only honking): a gold engine, so the tractor putters on at 62 px/s by
-   itself (slower than every bump's safe speed; ▶ still goes faster, it can't back up) for the rest of that field. It
-   only runs while both players are playing, so it never carries a player who has wandered off.
-   IDLE: when no person has pressed anything for 15 s the tractor waits ("Taking a break") and the clock stops.
-   Scoring: items delivered to the barns (golden corn counts as one, and is also counted on its own).
-   Medal (MODES.haytractor.medals, js/medals.js; medal() is kept for the tools): Gold at <= 3:45 with >= 70%
-   delivered, Silver at <= 6:30 with >= 50%, else Bronze.
-   Room def: { title, drive: 0|1, look: 'meadow'|'patch'|'hills'|'sunset', pace, y0, tip, act, course: [tokens] }.
-   Course tokens (x advances only with f and g):
-     fN flat road for N px   gN:Y the road rises or falls smoothly to height Y over N px
-     r small rock   u rut   R big rock   H hump   L log   B:N a little plank bridge N px long over a creek (a bump at each end)
-     T:kind:items a tosser here (kind farmer | kid | baler | catapult; items b bale, p pumpkin, c golden corn, B a high
-       bale from the baler)   S:n sheep / G:n geese wander onto the road here   C:n crows fly in when the wagon gets here
-     Y:text a sign ({D} the driver's name, {C} the catcher's)   E the barn (E:big the Big Barn at the fair).
-   MODES.haytractor.plan(st) is the one place that says what to do next (the prompts, the HUD chips and the computer
-   brain read it). */
-(() => {
-  const S = {
-    STEP: 4, g: 760, gGold: 360,
-    vMax: 250, acc: 250, brake: 430, coast: 110, revMax: 95, revAcc: 220,
-    rearR: 30, frontR: 17, base: 78, trOff: 178, deckHalf: 108, deckH: 44, wheelOff: 64, wheelR: 16,
-    walk: 235, uMax: 92, jumpV: 450, jumpG: 1450, headH: 26, catchDX: 30,
-    safe: { 1: 100, 2: 72 }, shakeK: { 1: 0.3, 2: 0.48 }, shakeBase: 0.12, wobDecay: 0.075, wobAfter: 0.35,
-    lieT: 7, scoopV: 95, scoopDX: 38,
-    honkCd: 0.45, honkReach: 560, crowPeck: 5, sheepWait: 6,
-    camLead: 600, idleWait: 15, tryWin: 12,
-    goldSpills: 3, goldMiss: 6, goldSteals: 2, goldStall: 20, stallGo: 300, cruiseV: 62,
-    finT: 4.2, slot: 44, row: 25, cols: 4,
-  };
-  const lerp = (a, b, u) => a + (b - a) * u;
-  const smooth = u => u * u * (3 - 2 * u);
-  const BUMP = {
-    r: { size: 1, word: 'rock' }, u: { size: 1, word: 'rut' }, plank: { size: 1, word: 'planks' },
-    R: { size: 2, word: 'big rock' }, H: { size: 2, word: 'hump' }, L: { size: 2, word: 'log' },
-  };
-  const TOSS = { farmer: { T: 1.2, gap: 1.05 }, kid: { T: 1.05, gap: 1.1 }, baler: { T: 1.1, gap: 0.55 }, catapult: { T: 1.5, gap: 1.35 } };
-  const ITEM = { b: { r: 12, word: 'Hay!', w: 1 }, p: { r: 13, word: 'Pumpkin!', w: 1 }, c: { r: 9, word: 'Golden corn!', w: 1 } };
+const RIDE = {
+  G: 1500, GV: 900, COLS: 2310, ROWS: 130, SC: 1.5, HITCH: 292, DH: 62, DECK: 176,
+  // half width, half height, how heavy, how rough, what it counts
+  KIND: { bale: [30, 19, 1, 0.8, 1], sack: [23, 20, 1.1, 0.85, 1], pump: [22, 18, 1.2, 0.62, 1], crate: [23, 21, 1.1, 0.75, 1], corn: [22, 11, 0.8, 0.7, 3], coop: [26, 21, 0.9, 0.8, 1], king: [62, 46, 2.6, 0.9, 5] },
+  PARTS: ['Harvest Day', 'Pumpkin Hills', 'Corn Country', 'Here Comes the Storm', 'TWISTER!', 'Inside the Twister', 'Down to the Fair'],
 
-  /* ---------- the course: tokens -> road heights (4 px steps) and everything along it ---------- */
-  function compile(def) {
-    const X0 = -560, drive = def.drive || 0;
-    const name = s => s.replace(/\{D\}/g, NAMES[drive]).replace(/\{C\}/g, NAMES[1 - drive]);
-    const c = { x0: X0, look: def.look || 'meadow', pace: def.pace || 150, bumps: [], humps: [], tossers: [], flocks: [], crows: [],
-      signs: [], creeks: [], barn: null, len: 0, total: 0, corn: 0 };
-    const gy = [];
-    let x = X0, y = def.y0 || 405;
-    const seg = (len, f) => { len = Math.max(S.STEP, Math.round(len / S.STEP) * S.STEP); for (let k = 0; k < len; k += S.STEP) gy.push(f(k, len)); x += len; };
-    const flat = len => { const y0 = y; seg(len, () => y0); };
-    const go = (len, Y) => { const y0 = y; seg(len, (k, L) => lerp(y0, Y, smooth(k / L))); y = Y; };
-    const bump = (bx, kind) => {
-      const b = BUMP[kind];
-      c.bumps.push({ x: bx, kind, size: b.size, safe: S.safe[b.size], word: b.word, n: 0 });
-      if (kind === 'H') c.humps.push({ x: bx, w: 46, h: 15 });
-      if (kind === 'u') c.humps.push({ x: bx, w: 22, h: -7 });
-    };
-    flat(-X0);
-    for (const tk of def.course || []) {
-      const t = String(tk), parts = t.split(':'), k = parts[0];
-      if (k === 'Y') { c.signs.push({ x, text: name(t.slice(2)) }); continue; }
-      if (k[0] === 'f' && k.length > 1) { flat(+k.slice(1)); continue; }
-      if (k[0] === 'g' && k.length > 1) { go(+k.slice(1), +parts[1]); continue; }
-      if (BUMP[k] && k !== 'plank') { bump(x, k); continue; }
-      if (k === 'B') {
-        const len = +parts[1] || 160;
-        c.creeks.push({ x0: x, x1: x + len, y });
-        bump(x + 8, 'plank'); bump(x + len - 8, 'plank');
-        flat(len);
-        continue;
-      }
-      if (k === 'T') {
-        const items = (parts[2] || 'bbb').split('');
-        c.tossers.push({ x, kind: parts[1] || 'farmer', items, i: 0, t: 0, arm: 0, id: c.tossers.length });
-        c.total += items.length; c.corn += items.filter(q => q === 'c').length;
-        continue;
-      }
-      if (k === 'S' || k === 'G') { c.flocks.push({ x, n: +parts[1] || 2, kind: k === 'S' ? 'sheep' : 'goose', st: 'field', walk: 0, wait: 0, t: 0 }); continue; }
-      if (k === 'C') { c.crows.push({ x, n: +parts[1] || 1, done: false }); continue; }
-      if (k === 'E') { flat(240); c.barn = { x, big: parts[1] === 'big' }; flat(1100); continue; }
-    }
-    flat(300);
-    c.gy = Float32Array.from(gy); c.len = x;
-    return c;
-  }
-  // the road height at x (y of the surface the wheels roll on)
-  function gyAt(st, x) {
-    const c = st.c, n = c.gy.length, f = clamp((x - c.x0) / S.STEP, 0, n - 1.001), i = Math.floor(f), u = f - i;
-    let y = c.gy[i] + (c.gy[i + 1] - c.gy[i]) * u;
-    for (const h of c.humps) { const d = Math.abs(x - h.x); if (d < h.w) y -= h.h * (0.5 + 0.5 * Math.cos(Math.PI * d / h.w)); }
-    return y;
-  }
-  const tcOf = st => st.tr.s - S.trOff;
-  // the top of the wagon's deck at x (it tilts with the road under its wheels and bounces)
-  function deckTop(st, x) {
-    const tc = tcOf(st), ya = gyAt(st, tc - S.wheelOff), yb = gyAt(st, tc + S.wheelOff);
-    return (ya + yb) / 2 + (yb - ya) / (2 * S.wheelOff) * (x - tc) - S.deckH + st.wag.by;
-  }
-  const deckSlope = st => { const tc = tcOf(st); return Math.atan2(gyAt(st, tc + S.wheelOff) - gyAt(st, tc - S.wheelOff), 2 * S.wheelOff); };
-  // the catcher's head (the catch spot) in world px
-  function head(st) { const c = st.cat, x = tcOf(st) + c.u; return { x, y: deckTop(st, x) - c.jy - S.headH }; }
-  // where a toss aims at x (about head height for a wagon there)
-  const aimYAt = (st, x) => gyAt(st, x) - S.deckH - S.headH + 4;
-  // the tractor's rear axle, front axle and lean
-  function tractorPose(st) {
-    const s = st.tr.s, yr = gyAt(st, s), yf = gyAt(st, s + S.base);
-    const a = Math.atan2((yf - S.frontR) - (yr - S.rearR), S.base);
-    return { x: s, y: yr - S.rearR + st.tr.bob, a };
-  }
-  const toWorld = (pose, lx, ly) => ({ x: pose.x + lx * Math.cos(pose.a) - ly * Math.sin(pose.a), y: pose.y + lx * Math.sin(pose.a) + ly * Math.cos(pose.a) });
+  // ---------- the road and all that waits along it
+  course() {
+    const H = [], C = { gaps: [], toss: [], things: [], crows: [], gusts: [], bolts: [], part: [], cps: [], signs: [], deco: [], walls: [], bridge: null }; let y = 1500, x = 0; const D = 10, put = v => { H.push(v); x += D; };
+    const flat = n => { for (let i = 0; i < n; i += D) put(y); }, hill = (n, dy) => { const y0 = y; for (let i = D; i <= n; i += D) { const u = i / n; put(y0 + dy * u * u * (3 - 2 * u)); } y = y0 + dy; }, bump = (n, h) => { for (let i = D; i <= n; i += D) put(y - h * (1 - Math.cos(i / n * 6.2832)) / 2); }, ramp = (n, h) => { for (let i = D; i <= n; i += D) { const u = i / n; put(y - h * u * u * (1.6 - 0.6 * u)); } };
+    const gap = (n, dy = 0, kind = 'brook') => { C.gaps.push({ x0: x, x1: x + n, y: y + dy, kind }); y += dy; for (let i = 0; i < n; i += D) put(y); }, part = () => { C.part.push(x); C.cps.push(x); }, cp = () => C.cps.push(x);
+    const toss = (who, items, dx = 0) => C.toss.push({ x: x + dx, who, items: items.split(' '), n: 0, t: 0 }), thing = (k, dx = 0, o = {}) => C.things.push(Object.assign({ k, x: x + dx }, o)), sign = (s, dx = 0) => C.signs.push({ x: x + dx, s });
+    // 0 Harvest Day
+    part(); flat(1100); toss('cow', 'bale bale bale'); flat(700); hill(500, -60); toss('sheep', 'bale bale sack'); flat(500); sign('MUD', -120); thing('mud', 240, { w: 130 }); flat(700); hill(600, 90); toss('goose', 'bale crate bale'); flat(500); thing('sheep', 420, { n: 3 }); flat(800); hill(500, -80); toss('dog', 'sack bale corn'); flat(300); thing('log', 280); flat(700);
+    thing('baler', 0); hill(900, 110); flat(300); hill(800, -120); flat(500); bump(260, 34); flat(160); bump(260, 34); flat(400); toss('horse', 'crate bale coop'); flat(500);
+    // 1 Pumpkin Hills
+    part(); hill(700, -190); flat(200); toss('cat', 'pump pump pump'); hill(700, 220); flat(260); thing('log', 120); flat(500); hill(600, -150); toss('bear', 'pump pump corn'); flat(420); sign('JUMP!', -60); ramp(240, 90); gap(200); flat(300); cp(); hill(600, 130); thing('sheep', 360, { n: 4 }); flat(700); toss('fox', 'pump sack pump'); hill(600, -170); flat(500); thing('mud', 60, { w: 140 }); flat(700); sign('THE KING', -300); thing('king', 260); flat(900); cp();
+    hill(500, -140); flat(160); hill(700, 260); bump(320, 66); hill(600, 200); bump(300, 70); hill(500, 120); ramp(240, 90); gap(230, 40, 'ditch'); hill(400, 60); flat(500);
+    // 2 Corn Country
+    part(); flat(300); toss('mouse', 'sack corn sack'); flat(400); C.crows.push({ x: x + 200, n: 2 }); flat(700); hill(500, -90); thing('log', 200); flat(500); toss('goat', 'crate coop bale'); flat(500); thing('sheep', 100, { n: 3 }); flat(400); C.crows.push({ x: x, n: 3 }); flat(400); hill(600, 110); sign('KEEP UP', 0); thing('combine', 200, { len: 3300 }); hill(700, -70); flat(500); hill(800, 90); flat(400); hill(700, -60); flat(800); C.crows.push({ x: x, n: 4 }); thing('mud', 500, { w: 130 }); flat(1000); bump(280, 48); flat(200); bump(280, 48); toss('rabbit', 'corn sack corn'); flat(500);
+    // 3 Here Comes the Storm
+    part(); hill(700, -160); C.gusts.push({ x, t: 2.2 }); flat(700); toss('cow', 'bale coop bale'); hill(500, 100); C.bolts.push({ x: x + 520 }); flat(1000); C.gusts.push({ x, t: 2.4 }); hill(600, -120); flat(300); C.bolts.push({ x: x + 420 }); flat(800); thing('sheep', 100, { n: 4 }); flat(600); C.gusts.push({ x: x - 200, t: 2 }); flat(300); cp(); sign('OLD BRIDGE', -120); { const x0 = x + 120; flat(120); hill(500, 30); flat(1100); hill(500, -30); C.bridge = { x0, x1: x, fall: -1 }; } flat(300); C.bolts.push({ x: x + 420 }); flat(900); hill(500, -80); flat(300);
+    // 4 TWISTER!
+    part(); C.tw0 = x + 500; flat(700); thing('drop', 500, { d: 'cow' }); flat(700); bump(300, 60); thing('drop', 420, { d: 'loo' }); flat(700); hill(500, -90); C.bolts.push({ x: x + 460 }); flat(700); ramp(240, 95); gap(230, 20, 'crack'); flat(330); cp(); flat(170); thing('drop', 380, { d: 'cow' }); hill(600, 110); flat(500); thing('drop', 200, { d: 'tub' }); flat(500); bump(300, 66); bump(300, 66); flat(300); thing('drop', 300, { d: 'loo' }); flat(700); hill(500, -80); ramp(250, 105); gap(270, 30, 'crack'); flat(700); thing('drop', 100, { d: 'cow' }); flat(500); C.tw1 = x; ramp(380, 190); C.cliff = x; gap(2600, 700, 'void');
+    // 5 inside the twister happens over the void; 6 Down to the Fair
+    C.eye = C.cliff + 700; part(); C.part.push(x); C.land = x + 500; flat(1500); cp(); hill(700, 160); thing('wall', 100); flat(500); hill(600, 180); bump(320, 70); hill(500, 140); thing('wall', 60); flat(400); toss('hen', 'crate corn bale'); hill(600, 170); ramp(240, 95); gap(270, 60, 'pond'); hill(500, 90); flat(300); cp(); thing('wall', 180); flat(300); toss('frog', 'corn crate corn'); hill(700, 200); bump(300, 74); bump(300, 74); flat(500); C.big = x; ramp(380, 180); gap(330, 40, 'pond'); C.barn = x + 420; C.end = x + 760; flat(2400); C.len = x;
+    C.H = Float32Array.from(H); C.D = D; return C;
+  },
+  mk(C) { const n = C.H.length; return x => { const q = clamp(x / C.D, 0, n - 1.001), i = Math.floor(q), a = C.H[i], b = C.H[i + 1]; return Math.abs(b - a) > 40 ? a : a + (b - a) * (q - i); }; },
+  gapAt(C, x) { for (const g of C.gaps) if (x > g.x0 && x < g.x1) return g; return null; },
 
-  // each player's own keys (a player with a controller is shown its buttons, touch shows the arrows)
-  function key(id, what) {
-    const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-    if (what === 'act') return pad ? glyph('act') : touch ? '●' : id === 0 ? 'F' : '/';
-    if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-    if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-    if (what === 'up') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-    if (what === 'down') return pad || touch ? '▼' : id === 0 ? 'S' : '↓';
-    if (what === 'lr') return pad ? 'stick' : touch ? '◀▶' : id === 0 ? 'A D' : '← →';
-    return '';
-  }
-  const quiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-  // both seats are playing (a person who pressed something lately, or the computer)
-  const both = st => [0, 1].every(q => cpuOn(q) || G.time - st.inT[q] < S.tryWin);
+  fresh() {
+    const C = this.course(), f = this.mk(C), st = { C, f, v: 0, t: 0, ph: 'drive', room: 0, horn: 0, fly: [], crow: [], hen: 0, gust: 0, gx: 0, air: null, fail: null, got: 0, lost: 0, best: 0, shakeT: 0, dust: 0, tw: null, king: 0, cp: 0, putt: 0, told: {}, done: 0, sky: 0, rain: 0, para: 0, balT: 0 };
+    st.T = this.rig(st, 420, [-52, 58]); st.W = this.rig(st, 420 - this.HITCH, [-112, 112]); st.load = this.deck(); st.bo = { x: 40, y: 0, vx: 0, vy: 0, face: 1, sw: 0, cd: 0, hold: 0, on: 1, wob: 0 }; this.save(st, 0); return st;
+  },
+  rig(st, x, os) { return { x, y: st.f(x), a: 0, w: os.map(o => ({ o, y: st.f(x + o), vy: 0, gr: 1 })), spin: 0, sq: 0 }; },
+  deck() { return BOXES.world([BOXES.fixed(0, 20, 176, 20), BOXES.fixed(184, -46, 8, 54), BOXES.fixed(-184, -26, 8, 34)]); },
+  piece(kind, x, y, a = 0, c = 0) { const [hw, hh, d, fr] = this.KIND[kind]; return Object.assign(BOXES.body(hw, hh, { d, fr }, x, y, a), { kind, c }); },
+  // between the wagon's frame and the world
+  toW(st, x, y) { const W = st.W, c = Math.cos(W.a), s = Math.sin(W.a), ox = W.x + s * this.DH, oy = W.y - c * this.DH; return [ox + c * x - s * y, oy + s * x + c * y]; },
+  toL(st, x, y) { const W = st.W, c = Math.cos(W.a), s = Math.sin(W.a), dx = x - W.x - s * this.DH, dy = y - W.y + c * this.DH; return [c * dx + s * dy, -s * dx + c * dy]; },
+  count(st) { let n = 0; for (const b of st.load.b) if (b.im) n += this.KIND[b.kind][4]; return n; },
+  has(st, k) { return st.load.b.some(b => b.kind === k); },
+  say(str, x, y, col, size) { const V = Cam.view(), h = Math.min(V.w / 2, String(str).length * size * 0.31 + 14); FX.word(str, clamp(x, V.x + h, V.x + V.w - h), Math.max(V.y + 96, y), col, size); },
 
-  /* ---------- a field (one room) ---------- */
-  function room(st, L, k) {
-    const def = L.def;
-    st.k = k; st.drive = def.drive || 0; st.catch = 1 - st.drive; st.look = def.look || 'meadow'; st.title = def.title || '';
-    st.c = compile(def);
-    st.tr = { s: 0, v: 0, bob: 0, bobV: 0, honkT: 0, honkCd: 0, gas: 0, brk: 0, puff: 0, wheel: 0, blockedT: 0 };
-    st.wag = { by: 0, bv: 0 };
-    st.cat = { u: 10, jy: 0, jv: 0, air: false, hold: false, stun: 0, face: 1, catchT: 0, prevUp: true, walk: 0 };
-    st.stack = []; st.wob = 0; st.wobShow = 0; st.items = []; st.birds = []; st.toBarn = [];
-    st.state = 'go'; st.barn = null; st.roomT = 0; st.segStart = G.time;
-    st.cam = { x: st.tr.s - S.camLead };
-    st.parts = []; st.pops = []; st.hints = [null, null]; st.hinted = {}; st.msg = null; st.waiting = false;
-    st.gold = { rope: false, hay: false, scare: false, cruise: false }; st.rSpills = 0; st.missRun = 0; st.rSteals = 0;
-    st.prog = { s: st.tr.s, t: 0 }; st.liveT = 0;
-    st.stats.roomT[k] = null;
-    mirror(st);
-  }
+  // ---------- a place to come back to
+  save(st, i) { if (i !== st.cp) st.help = 0; st.cp = i; st.keep = st.load.b.filter(b => b.im).map(b => [b.kind, b.x, b.y, b.a, b.c]); st.keepN = [st.got, st.lost]; },
+  // A second try is a little kinder: st.help counts the tries since the last checkpoint (the twister and the falling bridge
+  // take it slower), and a gap somebody fell into gets gold boost boards on its ramp.
+  oops(st, why) {
+    if (st.fail || st.ph === 'win') return; st.fail = { t: 0, why }; st.help = (st.help || 0) + 1; if (why === 'splash' || why === 'fall') { const g = st.C.gaps.find(q => q.kind !== 'void' && q.x0 < st.T.x + 260 && q.x1 > st.W.x - 260); if (g) g.bo = 1; } hitStop(0.08); fxShake(0.24); Sfx.play('rdOops'); const [x, y] = [st.T.x, st.T.y - 120]; this.say({ king: 'NOT THE KING!', splash: 'SPLASH!', fall: 'WHOOOPS!', twist: 'IT\'S GOT US!' }[why] || 'OOPS!', x, y - 60, '#ffffff', 46);
+  },
+  back(st) {
+    const C = st.C, x = Math.max(420, C.cps[st.cp] + 60); st.fail = null; st.v = st.cp ? 230 : 0; st.T = this.rig(st, x, [-52, 58]); st.W = this.rig(st, x - this.HITCH, [-112, 112]); st.load = this.deck(); for (const [k, a, b, r, c] of st.keep) st.load.b.push(this.piece(k, a, b, r, c)); [st.got, st.lost] = st.keepN; st.fly = []; st.crow = []; st.gust = 0; st.bo.x = 40; st.bo.y = -90; st.bo.vy = 0; st.para = 0; st.wx = 0;
+    for (const L of [C.things, C.toss, C.crows, C.gusts, C.bolts]) for (const q of L) if (q.x > x - 500) { q.on = q.hit = q.gone = q.n = 0; q.t = 0; if (q.k === 'king') q.on = this.has(st, 'king') ? 9 : 0; } if (C.bridge.x1 > x) C.bridge.fall = -1; for (const g of C.gaps) if (g.bo) g.bo = 1; st.tw = x > C.tw0 && x < C.cliff ? { x: x - 900, t: 0 } : null; st.combine = st.baler = null; FX.smoke(x - 100, st.f(x) - 40, 10, 'rgba(255,244,220,0.8)', 14); Sfx.play('rdHop'); st.cam = null; st.wipe = 1;
+  },
 
-  /* ---------- the tick (def.ownStep: this is all of it) ---------- */
-  function tick(st, dt) {
-    if (!st.c) return;
-    const ps = G.players;
-    for (const q of [0, 1]) {
-      const i = ps[q].input;
-      if (i.left || i.right || i.jump || i.down || i.up || i.act || ps[q].pendingJump || ps[q].pendingAct) st.inT[q] = G.time;
-      if (!cpuOn(q) && (i.left || i.right || i.jump || i.down || i.up || i.act)) st.personT = G.time;
-    }
-    st.roomT += dt;
-    actLabels(st);
-    // nobody (no person) has pressed anything for a while: the tractor waits and the clock stops
-    const people = [0, 1].filter(q => !cpuOn(q));
-    st.waiting = st.state === 'go' && G.introT <= 0 && people.length > 0 && G.time - st.personT > S.idleWait;
-    if (st.waiting) G.time -= dt;
-    if (G.introT > 0 || st.waiting) {
-      for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-      st.tr.v = approach(st.tr.v, 0, S.brake * dt);
-      move(st, dt);
-      items(st, dt, false);
-    } else if (st.state === 'go') {
-      driver(st, dt);
-      move(st, dt);
-      catcher(st, dt);
-      tossers(st, dt);
-      items(st, dt, true);
-      birds(st, dt);
-      flocks(st, dt);
-      wobble(st, dt);
-      nudges(st);
-      stall(st, dt);
-      if (st.c.barn && st.tr.s + 100 >= st.c.barn.x - 130) enterBarn(st);
-    } else {
-      for (const p of ps) { p.pendingJump = false; p.pendingAct = false; }
-      items(st, dt, false);
-      birds(st, dt);
-      if (barnStep(st, dt)) return;
-    }
-    springs(st, dt);
-    cam(st, dt);
-    fx(st, dt);
-    mirror(st);
-  }
+  // ---------- driving
+  wheel(st, q, X, dt) { // one wheel on the road or in the air; tells how hard it came down
+    const g = this.gapAt(st.C, X), y = g ? 1e5 : st.f(X), sl = (st.f(X) - st.f(X - 8)) / 8, vy = Math.abs(sl) > 1.2 ? 0 : sl * st.v; let hit = 0;
+    if (q.gr) { if (y - q.y > 5 + Math.max(0, q.vy) * dt * 2.2 || y - (q.y + q.vy * dt + 0.5 * this.GV * dt * dt) > 0.7) { q.gr = 0; q.vy -= 0; q.y += q.vy * dt; } else { q.y = y; q.vy = vy; } }
+    else { q.vy += this.GV * (st.para ? 0.26 : 1) * dt; if (st.para) q.vy = Math.min(q.vy, 190); q.y += q.vy * dt; if (q.y >= y) { if (q.y - y > (st.help ? 120 : 56)) return -1; hit = Math.max(0, q.vy - vy); q.y = y; q.vy = vy; q.gr = 1; } }
+    return q.y > (g ? g.y + 200 : 1e9) ? -1 : hit;
+  },
+  jolt(st, k) { const B = st.bo; for (const b of st.load.b) if (b.im) { const near = B.hold > 0 && Math.abs(b.x - B.x) < 175 ? 0.22 : 1, q = k * near * (b.kind === 'king' ? 0.6 : 1); b.vy -= q * (0.5 + Math.random() * 0.6); b.vx += (Math.random() - 0.62) * q * 0.5; b.w += (Math.random() - 0.5) * q * 0.012; } if (k > 90 && B.on && !B.hold) { B.vy = -k * 1.1; B.on = 0; B.wob = 0.5; } },
+  drive(st, dt) {
+    const C = st.C, p = G.players[0], I = p.input, T = st.T, W = st.W, ok = !st.fail && st.ph === 'drive', gr = T.w[0].gr || T.w[1].gr, sl = Math.sin(Math.atan2(st.f(T.x + 20) - st.f(T.x - 20), 40)); let gas = ok && I.right, brk = ok && I.left; st.gas = gas ? 1 : 0; st.brk = brk && !gas ? 1 : 0;
+    if (st.ph === 'win') { brk = 0; const d = C.end - T.x; st.v = d < 6 ? 0 : Math.min(st.v, Math.max(40, d * 1.7)); if (st.v < 0) st.v = 0; } else if (st.para) st.v += clamp((gas ? 330 : brk ? 90 : 210) - st.v, -300 * dt, 300 * dt);
+    else if (gr) { let a = gas ? 360 * (1 - st.v / 430) : 0; if (brk && !gas) a -= st.v > 0 ? 640 : 160; else if (!gas) a -= Math.sign(st.v) * Math.min(80, Math.abs(st.v) / dt); a += 420 * sl - (st.v > 430 ? (st.v - 430) * 1.2 : 0); if (st.mud > 0) a -= st.v > 130 ? 1100 : 0; st.v = clamp(st.v + a * dt, -110, 680); const g = C.gaps.find(q => q.bo && q.x0 > T.x && q.x0 - T.x < 250); if (g && ok && st.v > 40 && st.v < 430) { st.v = Math.min(430, st.v + 1500 * dt); if (g.bo === 1) { g.bo = 2; Sfx.play('rdUp'); this.say('BOOST!', T.x, T.y - 170, '#ffd23f', 44); FX.dust(T.x - 60, T.y, 0, 10); } } } st.mud = Math.max(0, (st.mud || 0) - dt);
+    // the hop: the tractor now, the wagon when it gets there
+    const up = (I.up || I.jump) && ok; st.buf = up && !st.upW ? 0.12 : Math.max(0, (st.buf || 0) - dt); st.upW = up; if (st.buf > 0 && T.w[0].gr && T.w[1].gr && !st.para) { st.buf = 0; for (const q of T.w) { q.vy = Math.min(q.vy, 0) * 0.6 - 430; q.gr = 0; } T.sq = 1; Sfx.play('rdHop'); FX.dust(T.x, T.y, 0, 6); const o = C.things.find(k => (k.k === 'log' || k.k === 'tree') && !k.hit && !k.gone && k.x > T.x + 30 && k.x - T.x < 300); st.wx = o ? o.x - 26 : T.x + 58; st.hops = (st.hops || 0) + 1; }
+    const x0 = T.x; T.x += st.v * dt; if (T.x < 330) { T.x = 330; st.v = Math.max(0, st.v); } W.x = T.x - this.HITCH; T.spin += (T.x - x0); const pv = [st.v - (st.pvx || 0), 0]; st.pvx = st.v; const vy0 = (W.w[0].vy + W.w[1].vy) / 2, a0 = W.a;
+    if (st.wx && W.x + 112 >= st.wx) { st.wx = 0; if (W.w[0].gr || W.w[1].gr) { for (const q of W.w) { q.vy = Math.min(q.vy, 0) * 0.5 - 500; q.gr = 0; } W.sq = 0.7; this.jolt(st, 60); Sfx.play('rdHop', 0.8); } }
+    let land = 0, wl = 0; for (const R of [T, W]) { for (const q of R.w) { const h = this.wheel(st, q, R.x + q.o, dt); if (h < 0) { const g = this.gapAt(C, R.x + q.o) || C.gaps.reduce((m, k) => (Math.abs(k.x1 - R.x) < Math.abs(m.x1 - R.x) ? k : m)); if (g.kind === 'void') { q.y = Math.min(q.y, g.y + 200); continue; } if (g.kind !== 'crack') FX.splash(R.x, g.y + 70, 3); return this.oops(st, g.kind === 'crack' ? 'fall' : 'splash'); } if (h > 60) { if (R === W) wl = Math.max(wl, h); else land = Math.max(land, h); } } const [p0, p1] = R.w, da = Math.atan2(p1.y - p0.y, p1.o - p0.o); R.y = (p0.y * p1.o - p1.y * p0.o) / (p1.o - p0.o); R.a += clamp(da - R.a, -5 * dt, 5 * dt); R.sq = Math.max(0, R.sq - dt * 2.6); }
+    if (land) { T.sq = Math.min(1, land / 500); FX.dust(T.x + 30, T.y, 0, Math.min(9, 2 + land / 90 | 0)); if (land > 240) { fxShake(Math.min(0.16, land / 4200)); Sfx.play('rdLand', land > 480 ? 0.8 : 1.1); Cam.kick(0, land / 90); } }
+    if (wl) { W.sq = Math.min(1, wl / 460); FX.dust(W.x, W.y, 0, Math.min(8, 2 + wl / 90 | 0)); if (wl > 200) { Sfx.play('rdCrate', 1.1 - wl / 2000); this.jolt(st, Math.min(210, wl * 0.24)); } }
+    st.air0 = !W.w[0].gr && !W.w[1].gr ? (st.air0 || 0) + dt : 0; const vy1 = (W.w[0].vy + W.w[1].vy) / 2; st.fr = [clamp(pv[0], -14, 14), clamp(vy1 - vy0, -700, 700), W.a - a0];
+    // the engine
+    st.putt -= dt * (0.5 + Math.abs(st.v) / 300 + (gas ? 0.5 : 0)); if (st.putt < 0 && !st.fail) { st.putt = 0.16; Sfx.play('rdPutt', 0.8 + Math.abs(st.v) / 900 + (gas ? 0.12 : 0)); st.puff = (st.puff || 0) + 1; if (st.puff % 2) FX.smoke(T.x + 34, T.y - 158, 1, gas ? 'rgba(90,80,96,0.7)' : 'rgba(230,226,230,0.6)', 8); if (gr && gas) FX.dust(T.x - 70, T.y, -1, 1); }
+    // the horn
+    st.horn = Math.max(0, st.horn - dt); if (ok && SEA.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); }
+  },
+  honk(st) {
+    const x = st.T.x; Sfx.play('rdHorn'); FX.ring(x + 60, st.T.y - 110, 90, '#fff2b0', 6, 0.35); this.say('TOOOT!', x + 90, st.T.y - 190, '#ffe27a', 32); st.honks = (st.honks || 0) + 1; for (const c of st.crow) if (c.st !== 'off') this.shoo(st, c); for (const k of st.C.things) if (k.k === 'sheep' && !k.hit && k.x - x > -40 && k.x - x < 640) { k.hit = 1; k.t = 0; Sfx.play('rdBaa'); this.say(k.x % 2 ? 'BAAA!' : 'SORRY!', k.x, st.f(k.x) - 110, '#ffffff', 28); }
+    if (st.air) for (const o of st.air.o) if (o.kind === 'cow' && o.z > 0) o.moo = 0.6;
+  },
 
-  /* ---------- the driver ---------- */
-  function driver(st, dt) {
-    const p = G.players[st.drive], i = p.input, tr = st.tr;
-    p.pendingJump = false;
-    if (p.pendingAct) { p.pendingAct = false; honk(st); }
-    const gas = i.right && !i.left, brk = i.left || i.down, v0 = tr.v;
-    if (gas && !i.down) tr.v = Math.min(S.vMax, tr.v + (tr.v < 0 ? S.brake : S.acc) * dt);
-    else if (brk) {
-      if (tr.v > 0) tr.v = Math.max(0, tr.v - S.brake * dt);
-      else if (i.left && !i.down) tr.v = Math.max(-S.revMax, tr.v - S.revAcc * dt);
-      else tr.v = Math.min(0, tr.v + S.brake * dt);
-    } else tr.v = tr.v > 0 ? Math.max(0, tr.v - S.coast * dt) : Math.min(0, tr.v + S.coast * 2 * dt);
-    // the gold engine (help for a driver who is trying but not getting anywhere): it never goes slower than a putter
-    // forward and can't back up; ▶ still goes faster. Only while both players are playing, so it can't carry a player
-    // who has wandered off.
-    if (st.gold.cruise && both(st)) tr.v = Math.max(tr.v, Math.min(S.cruiseV, v0 + S.acc * dt));
-    tr.gas = gas ? 1 : 0; tr.brk = brk ? 1 : 0;
-  }
-  function honk(st) {
-    const tr = st.tr;
-    if (tr.honkCd > 0) return;
-    tr.honkCd = S.honkCd; tr.honkT = 0.5; st.stats.honks++;
-    Sfx.play('haytractorHonk', st.drive);
-    const pose = tractorPose(st), hp = toWorld(pose, 96, -30);
-    pop(st, hp.x + 30, hp.y - 50, 'Honk honk!', '#ffffff', 20);
-    for (let i = 0; i < 5; i++) part(st, hp.x + 10, hp.y, 60 + Math.random() * 80, -60 + Math.random() * 60, 0.7, '#ffffff', 3, -30, 'note');
-    const front = tr.s + 100;
-    let shooed = 0;
-    for (const b of st.birds) if ((b.st === 'in' || b.st === 'peck') && Math.abs(b.x - tr.s) < S.honkReach + 200) { b.st = 'off'; b.t = 0; b.vx = 160 + Math.random() * 80; shooed++; }
-    if (shooed) { st.stats.shooed += shooed; Sfx.play('haytractorCaw'); pop(st, tcOf(st), deckTop(st, tcOf(st)) - 150, 'Caw! Caw!', '#ffffff', 22); }
-    for (const fl of st.c.flocks) {
-      if ((fl.st === 'walk' || fl.st === 'road') && fl.x - front < S.honkReach && fl.x - front > -120) {
-        fl.st = 'leave'; fl.t = 0;
-        Sfx.play(fl.kind === 'sheep' ? 'haytractorBaa' : 'haytractorGoose');
-        pop(st, fl.x, gyAt(st, fl.x) - 80, fl.kind === 'sheep' ? 'Baa! Okay!' : 'Honk! Honk!', '#ffffff', 20);
-      }
+  // ---------- the load
+  pileY(st, x, w = 16) { let y = 0; for (const b of st.load.b) { if (!b.im || (b.t < 0.25 && Math.abs(b.vy) > 60) || Math.abs(b.vy) > 170) continue; const c = Math.abs(Math.cos(b.a)), s = Math.abs(Math.sin(b.a)), hw = b.hw * c + b.hh * s; if (Math.abs(b.x - x) < hw + w * 0.4) y = Math.min(y, b.y - b.hh * c - b.hw * s * 0.8); } return Math.max(y, -210); },
+  loadStep(st, dt) {
+    const L = st.load, W = st.W, B = st.bo, [dx, dy, da] = st.fr || [0, 0, 0], c = Math.cos(W.a), s = Math.sin(W.a), G0 = st.ph === 'air' ? 620 : st.ph === 'top' ? 120  : st.para ? 1300 : st.air0 > 0 ? this.GV + 90 : this.G, hold = B.hold > 0, wind = st.ph === 'drive' && !st.para ? Math.max(0, st.v - 200) * 0.9 : 0; st.gx += ((st.gust > 0 ? -640 : 0) + (st.tw && !st.air ? -clamp(520 - (st.T.x - st.tw.x), 0, 420) * 0.9 : 0) - st.gx) * Math.min(1, dt * 5);
+    const lx = (c * dx + s * dy) * 0.8, ly = -s * dx + c * dy; for (const b of L.b) if (b.im) { const near = hold && Math.abs(b.x - B.x) < 175; b.vx -= lx * (near ? 0.4 : 1); b.vy -= ly; b.w -= clamp(da / dt, -3, 3) * dt * 0.6; const high = b.y < -112 ? 1 : 0; b.vx += ((high ? -wind : 0) + st.gx * (b.kind === 'king' ? 0.35 : 1) * (0.55 + 0.45 * high)) * (near ? 0.15 : 1) * dt; if (near) { const k = Math.exp(-dt * 7); b.vx *= k; b.w *= k; if (b.vy < 0) b.vy *= k; } if (b.y < -330) b.vy += 900 * dt; if (b.kind === 'king') { b.w += (-Math.sin(b.a) * 11 - b.w * 1.6) * dt; b.vx += (-Math.sign(b.x) * Math.min(2000, Math.max(0, Math.abs(b.x) - 40) * 20) - b.vx * 1.4) * dt; } }
+    L.live = 0; BOXES.solve(L, dt, G0 * s, G0 * c, (k, x, y) => { Sfx.play('rdThump', 1.3 - k * 0.5); if (k > 0.35) { const [X, Y] = this.toW(st, x, y); this.straw(X, Y, 4, 80); } });
+    // what has gone over the side
+    for (let i = L.b.length - 1; i > 2; i--) { const b = L.b[i]; if ((Math.abs(b.x) > 186 + b.hw * 0.5 && b.y > -b.hh - 60) || b.y > 70 || Math.abs(b.x) > 300 || b.y < -420) { if (st.ph === 'top') { b.x = clamp(b.x, -150, 150); b.y = -200; b.vx = b.vy = 0; continue; } L.b.splice(i, 1); const [X, Y] = this.toW(st, b.x, b.y); if (st.ph === 'air') { const q = Math.random() * 1.2 - 0.6 + (X < st.C.eye ? 3.1416 : 0); st.air.o.push({ kind: b.kind, c: b.c, load: 1, r: Math.max(300, Math.abs(X - st.C.eye)), ph: q, v: 0.8, y0: clamp(Y, 480, 900), a: b.a, w: 2, x: X, y: Y, z: Math.sin(q) }); continue; } st.fly.push({ kind: b.kind, c: b.c, x: X, y: Y, a: b.a + W.a, w: b.w + 2, vx: st.v + b.vx, vy: (W.w[0].vy + W.w[1].vy) / 2 + b.vy, t: 0, off: 1 }); if (st.ph === 'drive') { Sfx.play('rdLost'); if (b.kind !== 'king') this.say(['OH NO!', 'WHOOPS!', 'BYE BYE!'][(st.sayN = (st.sayN || 0) + 1) % 3], X, Y - 60, '#ffffff', 26); } } }
+  },
+  straw(x, y, n, v) { FX.shards(x, y, n, ['#ffe08a', '#e8b04a', '#fff0b8'], v); },
+  // things in the air: caught by the wagon, by Bo's hands, or lost on the road
+  flyStep(st, dt) {
+    const W = st.W, B = st.bo; for (const o of st.fly) {
+      o.t += dt; const g = o.g || 950; if (o.lie) { o.lie += dt; continue; } o.vy += g * (st.ph === 'air' ? 0 : 1) * dt; if (o.off) o.vx *= Math.exp(-dt * 0.7); o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.w * dt; const [hw, hh] = this.KIND[o.kind], [lx, ly] = this.toL(st, o.x, o.y);
+      if (!st.fail && !(o.off && o.t < 0.45) && Math.abs(lx) < 186 && ly < -hh * 0.6 && ly > -260 && (Math.abs(lx) < 172 || ly < -70)) { const c = Math.cos(W.a), s = Math.sin(W.a), rx = o.vx - st.v, ry = o.vy - (W.w[0].vy + W.w[1].vy) / 2, b = this.piece(o.kind, lx, ly, o.a - W.a, o.c); b.vx = clamp(c * rx + s * ry, -260, 260) * 0.6; b.vy = clamp(-s * rx + c * ry, -300, 520); b.w = clamp(o.w, -3, 3); if (o.kind === 'king') { b.a = 0; b.w = 0; b.vx *= 0.3; } st.load.b.push(b); o.gone = 1; this.caught(st, o); continue; }
+      const y = st.f(o.x) - hh; if (o.y > y && !this.gapAt(st.C, o.x) && st.ph === 'drive') { if (o.kind === 'king') { if (st.t - (st.kb || -9) < 6) return this.oops(st, 'king'); st.kb = st.t; o.y = y; o.off = 0; o.t = 0; o.vy = -640; o.vx = st.v + clamp((W.x - o.x) * 0.72, -230, 230); o.w = 3; hitStop(0.05); fxShake(0.16); Sfx.play('rdBoing'); this.say('BOOOING!', o.x, o.y - 90, '#ffd23f', 50); FX.dust(o.x, y + hh, 0, 10); continue; } o.y = y; if (o.vy > 220) { o.vy *= -0.34; o.vx *= 0.6; o.w *= 0.6; this.straw(o.x, y + hh, 5, 120); } else { o.lie = 0.001; o.a = Math.round(o.a / 1.571) * 1.571 + this.slope(st, o.x); st.lost++; } } if (o.y > st.f(o.x) + 900) { if (o.kind === 'king') return this.oops(st, 'king'); o.gone = 1; }
     }
-  }
+    st.fly = st.fly.filter(o => !o.gone && o.x > st.W.x - 1500); void B;
+  },
+  slope(st, x) { return Math.atan2(st.f(x + 10) - st.f(x - 10), 20); },
+  caught(st, o) { if (!o.off) st.got++; const n = st.got; Sfx.play(o.kind === 'corn' ? 'rdGold' : 'rdCatch', 0.9 + (n % 8) * 0.05); if (o.kind === 'corn') { FX.sparks(o.x, o.y, 10, '#ffe27a'); this.say('GOLDEN CORN!', o.x, o.y - 50, '#ffd23f', 26); } else this.straw(o.x, o.y, 5, 90); if (o.kind === 'king') { st.king = 1; hitStop(0.09); fxShake(0.24); this.jolt(st, 120); for (const q of st.W.w) q.y = Math.max(q.y, st.W.y); st.W.sq = 1; Sfx.play('rdBoom'); this.say(st.air ? 'GOT HIM!' : 'KA-THUMP!', o.x, o.y - 80, '#ffd23f', 52); } },
+  // Bo on top of it all
+  boStep(st, dt) {
+    const B = st.bo, p = G.players[1], I = p.input, ok = !st.fail && st.ph !== 'win', d = ok ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, up = ok && (I.up || I.jump); B.sw = Math.max(0, B.sw - dt); B.cd = Math.max(0, B.cd - dt); B.wob = Math.max(0, B.wob - dt); B.hold = ok && I.down && B.on ? B.hold + dt : 0; B.vx += clamp((B.hold ? 0 : d * 290) - B.vx, -2400 * dt, 2400 * dt); if (d && !B.hold) B.face = d; B.x = clamp(B.x + B.vx * dt, -164, 160); const y = this.pileY(st, B.x);
+    if (up && !B.upW && B.on && !B.hold) { B.vy = -640; B.on = 0; Sfx.play('rdJump'); } B.upW = up; if (B.on) { if (y > B.y + 40) B.on = 0, B.vy = 0; else B.y += (y - B.y) * Math.min(1, dt * 18); } else { B.vy += (st.ph === 'top' ? 700 : 1500) * dt; B.y += B.vy * dt; if (B.y >= y && B.vy > 0) { B.y = y; B.vy = 0; B.on = 1; } } B.y = Math.max(B.y, -330);
+    if (ok && SEA.pressed(p) && B.cd <= 0) { p.pendingAct = false; B.sw = 0.26; B.cd = 0.3; Sfx.play('rdFork'); st.forks = (st.forks || 0) + 1; B.done = 0; } if (B.sw > 0.06) this.fork(st);
+  },
+  // the fork: what flies past is pulled in, what is about to fall is pushed back, birds are batted off
+  fork(st) {
+    const B = st.bo, [bx, by] = this.toW(st, B.x, B.y - 34); let n = 0; for (const o of st.fly) { if (o.lie || o.got || Math.hypot(o.x - bx, o.y - by) > (o.kind === 'king' ? 190 : 165)) continue; o.got = 1; o.off = 0; const T = 0.42, [tx, ty] = this.toW(st, clamp(B.x * 0.3, -60, 60), this.pileY(st, 0) - 60); o.g = 950; o.vx = (tx - o.x) / T + st.v; o.vy = (ty - o.y) / T - 0.5 * 950 * T + (st.W.w[0].vy + st.W.w[1].vy) / 2; if (st.ph === 'air') { o.vy = (ty - o.y) / T; } o.w = 5; n++; Sfx.play('rdYoink'); this.say('YOINK!', o.x, o.y - 30, '#a8d4ff', 30); FX.sparks(o.x, o.y, 6, '#ffffff'); hitStop(0.03); }
+    for (const c of st.crow) if (c.st !== 'off' && Math.hypot(c.x - bx, c.y - by) < 120) { this.shoo(st, c, 1); n++; }
+    if (!B.done) for (const b of st.load.b) if (b.im && Math.hypot(b.x - B.x, (b.y - B.y + 20) * 0.8) < 100 && (b.x - B.x) * B.face > -30) { const k = b.kind === 'king' ? 0.45 : 1, out = Math.abs(b.x) > 120 || b.y < -120; if (!out && Math.abs(b.vx) < 40) { b.vy -= 90 * k; continue; } b.vx = clamp(-b.x * 1.5, -230, 230) * k; b.vy = -230 * k; b.w *= 0.3; b.sq = 1; n++; } if (st.air) for (const o of st.air.o) if (o.kind === 'cow' && o.z > 0.1 && !o.bat && Math.hypot(o.x - bx, o.y - by) < 150) { o.bat = 1; o.v *= 2.6; Sfx.play('rdMoo', 1.3); this.say('MOOOO!', o.x, o.y - 50, '#ffffff', 34); hitStop(0.05); n++; }
+    if (n && !B.done) { B.done = 1; rumble(1, 0.3, 0.2, 80); const [X, Y] = this.toW(st, B.x + B.face * 50, B.y - 40); this.straw(X, Y, 6, 160); }
+  },
+  shoo(st, c, bat) { if (c.b) c.b.held = 0; c.st = 'off'; c.t = 0; c.vx = bat ? 500 : -200 - Math.random() * 200; c.vy = -340 - Math.random() * 200; Sfx.play('rdCaw', 1.2); FX.shards(c.x, c.y, 7, ['#3a3450', '#5a5078', '#2a2440'], 180); if (bat) { this.say('BONK!', c.x, c.y - 30, '#ffffff', 26); hitStop(0.03); } st.shooed = (st.shooed || 0) + 1; },
 
-  /* ---------- the tractor rolls; bumps under the wagon ---------- */
-  function move(st, dt) {
-    const tr = st.tr, c = st.c, tc0 = tcOf(st), s0 = tr.s;
-    // sheep and geese on the road stop the tractor
-    const front = tr.s + 100;
-    for (const fl of c.flocks) {
-      const onRoad = fl.st === 'road' || (fl.st === 'walk' && fl.walk > 0.5);
-      if (!onRoad) continue;
-      const lim = fl.x - 64;
-      if (front + tr.v * dt > lim && front < fl.x + 40) {
-        if (tr.v > 40 && !fl.bonked) { fl.bonked = true; Sfx.play(fl.kind === 'sheep' ? 'haytractorBaa' : 'haytractorGoose'); pop(st, fl.x, gyAt(st, fl.x) - 80, fl.kind === 'sheep' ? 'Baa! We\'re in the way!' : 'Honk! Our road!', '#ffffff', 18); st.stats.stops++; }
-        tr.s = Math.min(tr.s, lim - 100); tr.v = Math.min(tr.v, 0);
-      }
+  // ---------- what happens along the road
+  along(st, dt) {
+    const C = st.C, x = st.T.x, w = st.W.x, f = st.f, vy = Math.max(60, st.v);
+    // friends who throw things up to the wagon, and the two machines
+    for (const q of C.toss) { if (q.n >= q.items.length || w < q.x - 560) continue; q.t -= dt; q.w = Math.max(0, (q.w || 0) - dt); if (q.t <= 0 && w < q.x + 330) { q.t = 0.62; const k = q.items[q.n++]; q.w = 0.4; this.lob(st, k, q.x, f(q.x) - 110, 1.05, q.n); Sfx.play('rdToss', 0.9 + q.n * 0.08); } }
+    if (st.baler) { const b = st.baler; b.t += dt; b.v += ((b.t > 9.5 ? 640 : clamp(st.v + (x + 560 - b.x) * 1.4, 90, 620)) - b.v) * Math.min(1, dt * 3); b.x += b.v * dt; b.p -= dt; b.sq = Math.max(0, (b.sq || 0) - dt * 4); if (b.p <= 0 && b.n < 7 && b.x - x < 900) { b.p = 1.15; b.n++; b.sq = 1; const k = b.n % 4 === 0 ? 'corn' : 'bale'; this.lob(st, k, b.x - 90, f(b.x) - 120, b.n % 2 ? 1.1 : 1.5, b.n); Sfx.play('rdPop'); } if (b.x > x + 1500) st.baler = null; }
+    if (st.combine) { const b = st.combine; b.t += dt; const v = 285 + Math.sin(b.t * 0.7) * 40; b.v = b.x > b.x1 ? 520 : v; b.x += b.v * dt; b.x = Math.max(b.x, x - 900); b.p -= dt; const sx = b.x + 20; if (b.x < b.x1 && b.t > 1 && Math.abs(w - sx) < 700 && b.p <= 0) { b.p = 0.86; b.n++; const o = { kind: b.n % 4 === 0 ? 'corn' : 'sack', c: b.n, x: sx, y: f(sx) - 285, vx: b.v * 0.98, vy: 40, a: Math.random(), w: 1, t: 0, g: 900 }; st.fly.push(o); Sfx.play('rdPop', 1.3); } if (b.x > b.x1 + 900 || b.x > x + 1700) st.combine = null; }
+    for (const k of C.things) {
+      if (k.gone || k.x > x + 1300 || k.x < x - 1200) continue; k.t = (k.t || 0) + dt; const tx = [st.T.w[1], st.T.w[0]].map(q => [x + q.o, q]);
+      if (k.k === 'mud') { if (!k.hit) for (const [X, q] of tx) if (X > k.x - k.w / 2 && X < k.x + k.w / 2 && q.gr) { k.hit = 1; st.mud = 0.4; Sfx.play('rdSplat'); this.say('SPLOSH!', x + 40, st.T.y - 170, '#d8b08a', 34); this.jolt(st, 50); st.dirty = 1; FX.shards(X, q.y, 16, ['#6a4430', '#8a5a3a', '#4a2c20'], 320); } }
+      else if (k.k === 'log' || k.k === 'tree') { const h = k.k === 'log' ? 30 : 34; if (!k.hit && !k.up) for (const [X, q] of tx) if (Math.abs(X - k.x) < 12 + Math.abs(st.v) * dt && q.y > f(k.x) - h * 0.55) { k.hit = 1; k.t = 0; st.v *= 0.42; for (const u of st.T.w) { u.vy = -300; u.gr = 0; } st.wx = 0; this.jolt(st, 120); fxShake(0.16); hitStop(0.05); Sfx.play('rdBonk'); this.say('BONK!', x + 70, st.T.y - 150, '#ffffff', 40); FX.shards(k.x, f(k.x) - 16, 14, ['#c98a52', '#8a5a34', '#f0c890'], 340); st.bonks = (st.bonks || 0) + 1; rumble(0, 0.7, 0.5, 200); break; } }
+      else if (k.k === 'sheep') { if (!k.hit && k.x - x < 84 && k.x - x > -40) { k.hit = 1; k.t = 0; st.v *= 0.45; this.jolt(st, 80); Sfx.play('rdBaa', 0.8); this.say('BAAAA!', k.x, f(k.x) - 120, '#ffffff', 36); st.bonks = (st.bonks || 0) + 1; } if (k.hit && k.t > 3) k.gone = 1; }
+      else if (k.k === 'baler') { if (!k.on && x > k.x - 200) { k.on = 1; st.baler = { x: x + 1050, v: st.v, t: 0, p: 1.4, n: 0 }; Sfx.play('rdHorn', 0.7); } }
+      else if (k.k === 'combine') { if (!k.on && x > k.x - 300) { k.on = 1; st.combine = { x: x - 1000, v: 300, t: 0, p: 0, n: 0, x1: k.x + k.len }; st.combine.x = x - 700; Sfx.play('rdRumble'); } }
+      else if (k.k === 'king') { if (!k.on && w > k.x - 60) { k.on = 1; k.t = 0; const [hw, hh] = this.KIND.king; void hw; st.fly.push({ kind: 'king', c: 0, x: k.x + st.v * 0.02, y: f(k.x) - 330 + hh, vx: st.v, vy: 60, a: 0, w: 0, t: 0, g: 1300 }); Sfx.play('rdSnip'); } }
+      else if (k.k === 'drop') { if (!k.on && x > k.x - 620) { k.on = 1; k.t = 0; k.h = 700; Sfx.play(k.d === 'cow' ? 'rdMoo' : 'rdFall'); } if (k.on === 1) { k.h -= 780 * dt; if (k.h <= 0) { k.on = 2; k.h = 0; k.t = 0; Sfx.play('rdBonk', 0.7); fxShake(0.1); FX.dust(k.x, f(k.x), 0, 10); if (k.d === 'cow') this.say('MOO?', k.x, f(k.x) - 120, '#ffffff', 28); } } if (k.on === 2 && !k.hit) for (const [X, q] of tx) if (Math.abs(X - k.x) < 26 && q.y > f(k.x) - 34) { k.hit = 1; k.t = 0; st.v *= 0.5; this.jolt(st, 110); Sfx.play('rdBonk'); this.say(k.d === 'cow' ? 'MOOO!' : 'CRUNCH!', k.x, f(k.x) - 130, '#ffffff', 38); FX.shards(k.x, f(k.x) - 40, 14, ['#e8dcc8', '#a87a50', '#ffffff'], 340); fxShake(0.14); break; } }
+      else if (k.k === 'wall') { if (!k.hit && x + 96 > k.x - 30) { k.hit = 1; k.t = 0; hitStop(0.07); fxShake(0.2); Sfx.play('rdBoom', 1.3); this.say('SMAAASH!', k.x, f(k.x) - 190, '#ffd23f', 52); this.straw(k.x, f(k.x) - 80, 40, 460); st.v = Math.max(300, st.v * 0.92); for (let i = 0; i < 4; i++) this.lob(st, 'bale', k.x + 10, f(k.x) - 40 - i * 40, 1 + i * 0.16, i); } }
     }
-    tr.s += tr.v * dt;
-    const minS = c.x0 + S.trOff + 260;
-    if (tr.s < minS) { tr.s = minS; tr.v = Math.max(0, tr.v); }
-    tr.wheel += (tr.s - s0) / S.rearR;
-    // the tractor's own wheels just bob over bumps; the wagon's crossing is what shakes the load
-    const tc1 = tcOf(st);
-    for (const b of c.bumps) {
-      for (const off of [0, S.base]) {
-        const a = s0 + off, z = tr.s + off;
-        if ((a < b.x && z >= b.x) || (a > b.x && z <= b.x)) { tr.bobV -= 30 + Math.min(120, Math.abs(tr.v) * 0.45) * (b.size === 2 ? 1.3 : 0.9); if (Math.abs(tr.v) > 30) Sfx.play('haytractorTick'); }
-      }
-      if ((tc0 < b.x && tc1 >= b.x) || (tc0 > b.x && tc1 <= b.x)) crossBump(st, b, Math.abs(tr.v));
-    }
-    if (Math.abs(tr.v) > 5) tr.puff -= dt * (1 + Math.abs(tr.v) / 80); else tr.puff -= dt * 0.5;
-    if (tr.puff <= 0) {
-      tr.puff = 0.35;
-      const pose = tractorPose(st), ex = toWorld(pose, 62, -70);
-      part(st, ex.x, ex.y, -20 - tr.v * 0.3, -40 - Math.random() * 20, 1.4, st.gold.cruise ? 'rgba(255,214,90,0.85)' : 'rgba(255,255,255,0.75)', 5 + Math.random() * 3, -10, 'smoke');
-    }
-    if (tr.honkCd > 0) tr.honkCd -= dt;
-    if (tr.honkT > 0) tr.honkT -= dt;
-  }
-  function crossBump(st, b, v) {
-    const tc = tcOf(st), c = st.cat;
-    b.n++;
-    st.wag.bv -= Math.min(300, 50 + v * 1.0) * (b.size === 2 ? 1.15 : 0.85);
-    if (v <= b.safe) { if (v > 25) Sfx.play('haytractorTick'); if (!b.soft) { b.soft = true; pop(st, b.x, gyAt(st, b.x) - 70, 'Nice and slow!', '#d9ffd0', 15); } return; }
-    // a hard bounce
-    const pumpkins = st.stack.filter(q => q.k === 'p').length;
-    const mult = (1 + 0.07 * pumpkins + 0.015 * st.stack.length) * (c.hold ? 0.5 : 1);
-    const add = st.stack.length ? (S.shakeBase + (v - b.safe) / 100 * S.shakeK[b.size]) * mult : 0;
-    st.stats.hard++;
-    Sfx.play(b.size === 2 ? 'haytractorThud' : 'haytractorBump');
-    G.shake = reduceMotion ? 0 : (b.size === 2 ? 0.07 : 0.045);
-    rumble(st.catch, 0.3, 0.5, 160); rumble(st.drive, 0.15, 0.3, 120);
-    pop(st, b.x, gyAt(st, b.x) - 60, b.size === 2 ? 'BUMP!' : 'Bump!', '#ffe7a8', b.size === 2 ? 24 : 19);
-    if (c.hold) { pop(st, tc + c.u, deckTop(st, tc + c.u) - 70, 'Hold tight!', '#d9ffd0', 16); }
-    else if (!c.air) { c.stun = 0.4; c.jv = 150; c.air = true; pop(st, tc + c.u, deckTop(st, tc + c.u) - 70, 'Whoa!', '#ffffff', 17); }
-    for (let i = 0; i < 6; i++) part(st, b.x + (Math.random() - 0.5) * 30, gyAt(st, b.x), (Math.random() - 0.5) * 120, -60 - Math.random() * 80, 0.7, '#d9b07a', 3.5, 300, 'dust');
-    if (st.gold.rope) { st.wob = Math.min(0.92, st.wob + add * 0.5); return; }
-    st.wob += add;
-    if (st.wob >= 1) spill(st);
-    else if (add > 0.25) hint(st, st.drive, 'Slow down ' + key(st.drive, 'left') + ' before the bumps!', 2.8);
-  }
-  function spill(st) {
-    const tc = tcOf(st), n = Math.min(st.stack.length, 2 + Math.floor(st.stack.length / 6));
-    for (let k = 0; k < n; k++) {
-      const q = st.stack.pop(), sp = slotPos(st, st.stack.length);
-      st.items.push({ k: q.k, x: sp.x, y: sp.y, vx: st.tr.v * 0.5 - 120 - Math.random() * 150, vy: -230 - Math.random() * 140, st: 'bounce', rot: 0, vr: (Math.random() - 0.5) * 9, t: 0, g: S.g, missed: true, spilled: true, lieT: S.lieT });
-    }
-    st.wob = S.wobAfter; st.stats.spills++; st.rSpills++;
-    Sfx.play('haytractorWhoops');
-    pop(st, tc - 40, deckTop(st, tc) - 120, 'Whoops! The load spilled!', '#ffffff', 24);
-    if (n) hint(st, st.catch, 'Scoop them up! Stand over them when the wagon is slow', 3.4);
-    hint(st, st.drive, 'Back up ' + key(st.drive, 'left') + ' to pick them up!', 3.2);
-    if (st.rSpills >= S.goldSpills && !st.gold.rope && both(st)) {
-      st.gold.rope = true; st.stats.helps++; Sfx.play('haytractorHelp');
-      msg(st, 'Gold rope! The load can\'t spill in this field', C.gold, 4.4);
-    }
-  }
+    // crows
+    for (const q of C.crows) if (!q.on && x > q.x) { q.on = 1; Sfx.play('rdCaw'); for (let i = 0; i < q.n; i++) st.crow.push({ x: x + 500 + i * 90, y: st.T.y - 520 - i * 50, st: 'in', t: -i * 0.35, n: i, a: 0 }); }
+    for (const c of st.crow) { c.t += dt; if (c.st === 'in') { const L = st.load.b.filter(b => b.im && b.kind !== 'king' && !b.held).sort((a, b) => a.y - b.y), b = c.b && st.load.b.includes(c.b) ? c.b : (c.b = L[c.n % Math.max(1, Math.min(4, L.length))]); if (!b) { this.shoo(st, c); continue; } const [X, Y] = this.toW(st, b.x, b.y - b.hh - 6); const k = 1 - Math.exp(-dt * (c.t > 0 ? 2.6 : 0.4)); c.x += st.v * dt + (X - c.x) * k; c.y += (Y - c.y) * k; if (Math.hypot(X - c.x, Y - c.y) < 16) { c.st = 'sit'; c.t = 0; b.held = 1; } } else if (c.st === 'sit') { const b = c.b; if (!st.load.b.includes(b)) { this.shoo(st, c); continue; } const [X, Y] = this.toW(st, b.x, b.y - b.hh - 6); c.x = X; c.y = Y; if (Math.floor(c.t / 0.5) !== Math.floor((c.t - dt) / 0.5)) { Sfx.play('rdPeck'); this.straw(X + 8, Y + 6, 2, 60); } if (c.t > 3.6) { c.st = 'lift'; c.t = 0; Sfx.play('rdCaw', 0.8); } } else if (c.st === 'lift') { const b = c.b; if (!st.load.b.includes(b)) { this.shoo(st, c); continue; } b.vy = -150 - 60 * c.t; b.vx = -40; b.w *= 0.9; const [X, Y] = this.toW(st, b.x, b.y - b.hh - 6); c.x = X; c.y = Y; if (b.y < -300) { st.load.b.splice(st.load.b.indexOf(b), 1); c.st = 'off'; c.take = b.kind; c.tc = b.c; c.vx = st.v - 160; c.vy = -260; st.lost++; Sfx.play('rdLost'); this.say('THIEF!', c.x, c.y + 40, '#ffffff', 30); } } else { c.x += (c.vx + st.v * 0.6) * dt; c.y += c.vy * dt; } } st.crow = st.crow.filter(c => c.st !== 'off' || c.t < 2.4);
+    // the storm: gusts, lightning that fells a tree, the old bridge
+    for (const q of C.gusts) if (!q.on && x > q.x) { q.on = 1; st.gust = -0.8; st.gustT = q.t; Sfx.play('rdWind'); this.say('HOLD ON!', w, st.W.y - 260, '#dff0ff', 40); } if (st.gust < 0) { st.gust += dt; if (st.gust >= 0) st.gust = st.gustT; } else st.gust = Math.max(0, st.gust - dt);
+    for (const q of C.bolts) { if (!q.on && x > q.x - 640) { q.on = 1; q.t = 0; st.flash = 1; Sfx.play('rdBolt'); fxShake(0.2); this.say('CRACK!', q.x, f(q.x) - 330, '#fff6b0', 44); q.tree = { k: 'tree', x: q.x + 40, up: 1, t: 0 }; C.things = C.things.filter(k => k.from !== q); q.tree.from = q; C.things.push(q.tree); } if (q.on && q.tree) { q.t += dt; if (q.tree.up && q.t > 0.75) { q.tree.up = 0; Sfx.play('rdBonk', 0.6); fxShake(0.12); FX.dust(q.x, f(q.x), 0, 12); } } } st.flash = Math.max(0, (st.flash || 0) - dt * 2.4); if (st.room === 3 || st.room === 4) { st.thun = (st.thun || 3) - dt; if (st.thun < 0) { st.thun = 4 + Math.random() * 4; st.flash = 0.6; Sfx.play('rdThunder'); } }
+    const R = C.bridge; if (R.fall < 0 && w > R.x0 + 190) { R.fall = R.x0; Sfx.play('rdCreak'); this.say('IT\'S FALLING!', x, st.T.y - 240, '#ffffff', 44); } if (R.fall >= 0 && R.fall < R.x1) { const o = R.fall; R.fall += clamp(170 + (w - 330 - R.fall) * 0.5, 150, 420) * Math.max(0.5, 1 - (st.help || 0) * 0.2) * dt; if (Math.floor(o / 60) !== Math.floor(R.fall / 60)) { Sfx.play('rdPlank', 0.8 + Math.random() * 0.5); FX.shards(R.fall, f(R.fall) + 10, 5, ['#8a5a34', '#c98a52', '#5a3a24'], 160); } if (w - 120 < R.fall && w < R.x1) this.oops(st, 'fall'); }
+    // the twister behind them
+    if (!st.tw && !st.told.tw && x > C.tw0) { st.tw = { x: x - 1150, t: 0 }; Sfx.play('rdRoar'); this.say('RUUUUN!', x, st.T.y - 260, '#ffffff', 60); fxShake(0.2); } if (st.tw && !st.air) { const T = st.tw; T.t += dt; const d = x - T.x; const k = Math.max(0.55, 1 - (st.help || 0) * 0.12); T.x += clamp(300 * k + (d - 480) * 1.1, 60 * k, 640) * dt; // (it creeps when it is close: letting go for a moment is a fright, not the end)
+      if (Math.floor(T.t / 1.1) !== Math.floor((T.t - dt) / 1.1)) Sfx.play('rdRoar', clamp(1.3 - d / 1600, 0.5, 1)); if (d < 240 && x < C.tw1) this.oops(st, 'twist'); }
+  },
+  // throw k from x, y so that it comes down on the wagon in T seconds (if the tractor keeps its speed)
+  lob(st, k, x, y, T, n) { const g = 950, [tx, ty] = this.toW(st, ((n * 0.618) % 1 - 0.5) * 300, -70), X = tx + st.v * T, Y = ty + (st.f(X) - st.f(tx)); st.fly.push({ kind: k, c: n, x, y, vx: (X - x) / T, vy: (Y - y) / T - 0.5 * g * T, a: Math.random() * 3, w: 2.4 + Math.random() * 2, t: 0, g }); },
 
-  /* ---------- the catcher ---------- */
-  function catcher(st, dt) {
-    const p = G.players[st.catch], i = p.input, c = st.cat;
-    const upFresh = i.up && !c.prevUp; c.prevUp = !!i.up;
-    const jump = p.pendingJump || upFresh;
-    p.pendingJump = false; p.pendingAct = false;
-    if (c.stun > 0) c.stun -= dt;
-    c.hold = !!i.act && !c.air;
-    const dx = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    c.walk = 0;
-    if (!c.hold && c.stun <= 0 && dx) { c.u += dx * S.walk * (c.air ? 0.85 : 1) * dt; c.face = dx; c.walk = dx; }
-    c.u = clamp(c.u, -S.uMax, S.uMax);
-    if (jump && !c.air && !c.hold && c.stun <= 0) { c.air = true; c.jv = S.jumpV; Sfx.play('haytractorJump', st.catch); }
-    if (c.catchT > 0) c.catchT -= dt;
-  }
-  function springs(st, dt) {
-    const c = st.cat, w = st.wag, tr = st.tr;
-    if (c.air) { c.jy += c.jv * dt; c.jv -= S.jumpG * dt; if (c.jy <= 0) { c.jy = 0; c.jv = 0; c.air = false; } }
-    // the wagon and tractor bounce on springy tyres
-    w.bv += (-w.by * 320 - w.bv * 9) * dt; w.by += w.bv * dt;
-    tr.bobV += (-tr.bob * 380 - tr.bobV * 10) * dt; tr.bob += tr.bobV * dt;
-    st.wobShow = approach(st.wobShow, st.wob, dt * 2);
-  }
+  // ---------- inside the twister: Pip flies the tractor, everything they own goes round and round
+  suck(st) {
+    const C = st.C, A = st.air = { t: 0, x: C.eye - 380, y: 900, vx: 420, vy: -300, h: 0, o: [], tilt: 0, got: 0 }; st.ph = 'air'; st.tw = null; st.told.tw = 1; Sfx.play('rdRoar', 0.7); this.say('WHOOOOAAA!', st.T.x, st.T.y - 160, '#ffffff', 64); fxShake(0.3); hitStop(0.1); A.x = st.T.x - this.HITCH / 2; A.y = st.T.y - 60;
+    // the king and most of the load are torn off, with cows and farm things for company
+    const L = st.load.b.filter(b => b.im), off = L.filter((b, i) => b.kind === 'king' || i % 5 !== 0).slice(-14); if (!off.some(b => b.kind === 'king')) { const K = L.find(b => b.kind === 'king'); if (K) off.push(K); } st.load.b = st.load.b.filter(b => !off.includes(b)); off.forEach((b, i) => A.o.push({ kind: b.kind, c: b.c, load: 1, r: b.kind === 'king' ? 470 : 380 + (i * 97) % 260, ph: Math.PI + i * 0.62, v: b.kind === 'king' ? 0.8 : 0.7 + (i % 4) * 0.12, y0: b.kind === 'king' ? 330 : 470 + (i * 191) % 460, a: i, w: 1 + i % 3 })); if (!off.some(b => b.kind === 'king')) A.o.push({ kind: 'king', c: 0, load: 1, r: 470, ph: 1, v: 0.8, y0: 330, a: 0, w: 1 });
+    ['cow', 'loo', 'cow', 'tub', 'door', 'cow', 'tyre', 'hen'].forEach((k, i) => A.o.push({ kind: k, r: 360 + (i * 71) % 240, ph: i * 1.7 + 0.6, v: 0.8 + (i % 3) * 0.13, y0: 490 + (i * 173) % 400, a: i, w: 0.7 + i % 2 })); for (let i = 0; i < 4; i++) A.o.push({ kind: 'corn', c: i, load: 1, r: 420 + i * 50, ph: Math.PI + i * 1.5, v: 1, y0: 500 + i * 120, a: i, w: 2 }); for (const o of A.o) { o.x = C.eye + Math.cos(o.ph) * o.r; o.z = Math.sin(o.ph); o.y = o.y0; }
+  },
+  airStep(st, dt) {
+    const A = st.air, C = st.C, p = G.players[0], I = p.input, x0 = A.x, y0 = A.y; A.t += dt; A.h = Math.min(1, A.h + dt / 17); if (st.fail) return; const dx = (I.right ? 1 : 0) - (I.left ? 1 : 0), dy = (I.down ? 1 : 0) - (I.up || I.jump ? 1 : 0), ax = dx * 1000 + Math.cos(A.t * 1.3) * 130 + (Math.abs(A.x - C.eye) > 360 ? (C.eye - A.x) * 3 : 0), ay = dy * 900 + Math.sin(A.t * 1.9) * 120 + (A.t < 1.4 ? (720 - A.y) * 6 : 0); st.gas = dx > 0 ? 1 : 0; A.vx += (ax - A.vx * 2.6) * dt; A.vy += (ay - A.vy * 2.6) * dt; A.x += A.vx * dt; A.y = clamp(A.y + A.vy * dt, 620, 900 + Math.max(0, 1.2 - A.t) * 3000); A.tilt += (clamp(A.vx / 1500 + Math.sin(A.t * 1.7) * 0.13, -0.32, 0.32) - A.tilt) * Math.min(1, dt * 4);
+    this.hang(st, A.x, A.y, A.tilt, (A.vx + 0) , dt); st.fr = [clamp(A.vx - (A.pvx || 0), -14, 14), clamp(A.vy - (A.pvy || 0), -14, 14), 0]; A.pvx = A.vx; A.pvy = A.vy; st.v = A.vx; void x0; void y0;
+    if (SEA.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); } st.horn = Math.max(0, st.horn - dt); const K = A.o.find(o => o.kind === 'king'); if (K) K.y0 += (clamp(330 + (A.t - 6) * 90, 330, 700) - K.y0) * dt * 3;
+    // what they lost on the road is in here too
+    A.nx = (A.nx || 2.5) - dt; if (A.nx < 0 && A.n1 !== 14) { A.n1 = (A.n1 || 0) + 1; A.nx = 1.05; const i = A.n1; A.o.push({ kind: ['bale', 'pump', 'sack', 'bale', 'crate', 'corn', 'coop'][i % 7], c: i, load: 1, r: 400 + (i * 83) % 230, ph: Math.PI, v: 0.75 + (i % 3) * 0.14, y0: 480 + (i * 211) % 440, a: i, w: 1 + i % 2, x: C.eye - 500, y: 900, z: 0 }); }
+    for (const o of A.o) { o.ph += o.v * dt; o.z = Math.sin(o.ph); o.a += o.w * dt; o.moo = Math.max(0, (o.moo || 0) - dt); let tx = C.eye + Math.cos(o.ph) * o.r, ty = o.y0 + Math.sin(o.ph * 0.7 + o.r) * 60; if (o.kind === 'king' && A.t > 19) ty = A.y - 40; if (o.bat) { o.r += 500 * dt; if (o.r > 1300) o.out = 1; } o.x = tx; o.y = ty; if (o.moo > 0) o.y -= 60 * o.moo;
+      if (o.z > 0.35 && o.load) { const [lx, ly] = this.toL(st, o.x, o.y), [hw, hh] = this.KIND[o.kind]; if (Math.abs(lx) < 180 + hw * 0.4 && ly < 0 && ly > -200 - hh * 0.4) { o.out = 1; const b = this.piece(o.kind, clamp(lx, -150, 150), Math.min(ly, this.pileY(st, clamp(lx, -150, 150)) - hh - 6), o.kind === 'king' ? 0 : o.a, o.c); if (o.kind === 'king') b.x = clamp(b.x, -100, 100); b.vx = 0; b.vy = 60; st.load.b.push(b); A.got++; this.caught(st, o); } }
+      else if (o.z > 0.2 && !o.load && !o.bat && !(o.cool > 0) && Math.hypot(o.x - st.T.x, o.y - st.T.y + 70) < 96) { o.cool = 1.4; A.vx += o.x > st.T.x ? -420 : 420; A.vy += o.y > st.T.y - 70 ? -260 : 260; Sfx.play(o.kind === 'cow' ? 'rdMoo' : 'rdBonk'); this.say(o.kind === 'cow' ? 'MOOO!' : 'CLONK!', o.x, o.y - 60, '#ffffff', 34); fxShake(0.12); this.jolt(st, 60); } o.cool = Math.max(0, (o.cool || 0) - dt); }
+    A.o = A.o.filter(o => !o.out); if (Math.floor(A.t / 1.6) !== Math.floor((A.t - dt) / 1.6)) Sfx.play('rdRoar', 0.8);
+    if (A.h >= 1 && !K && !A.o.some(o => o.kind === 'king') && A.t > 12) { st.ph = 'top'; A.t = 0; Sfx.play('rdUp'); this.say('POP!', st.T.x, st.T.y - 160, '#ffffff', 60); fxShake(0.24); A.y += 1500; A.yy = A.y; if (st.cam) { st.cam.y += 1500; Cam.cy += 1500; } } // (they go on lower down in the level, so that there is room for the sky)
+  },
+  // the rig hangs in the air at X, Y (the middle between tractor and wagon)
+  hang(st, X, Y, a, v, dt) { const h = this.HITCH / 2, c = Math.cos(a), s = Math.sin(a); for (const [R, d] of [[st.T, h], [st.W, -h]]) { R.x = X + d * c; R.y = Y + d * s; R.a = a + (d > 0 ? 0.05 : -0.03) * Math.sin(G.clock * 3 + d); for (const q of R.w) { q.y = R.y + Math.sin(R.a) * q.o; q.vy = 0; q.gr = 0; } } st.T.spin += 200 * dt; },
+  topStep(st, dt) { // out at the top: it is quiet up there; then down under a bed sheet
+    const A = st.air, C = st.C; A.t += dt; const u = Math.min(1, A.t / 3.4), y = A.yy - 1000 * Math.sin(Math.min(1, u * 1.25) * 1.571) + 200 * u * u; A.x += (C.eye - A.x) * dt; this.hang(st, A.x, y, -0.18 + 0.4 * u, 0, dt); st.fr = [0, 0, 0]; st.gas = 0; if (u > 0.55 && !A.moon) { A.moon = 1; this.say('ooooh...', A.x, y - 200, '#fff6d0', 34); }
+    if (A.t > 3.4) { st.ph = 'drive'; st.air = null; const x = C.land - 500, X = x; st.T = this.rig(st, X, [-52, 58]); st.W = this.rig(st, X - this.HITCH, [-112, 112]); for (const R of [st.T, st.W]) for (const q of R.w) { q.y = st.f(X) - 1500; q.gr = 0; q.vy = 60; } for (const R of [st.T, st.W]) R.y = st.f(X) - 1500; st.v = 210; st.para = 1; st.cam = null; for (let i = 0; i < 6; i++) st.fly.push({ kind: 'corn', c: i, x: X + 240 + i * 190, y: st.f(X) - 1290 + i * 175, vx: 0, vy: 0, a: 0.4, w: 0.8, t: 0, g: 0.001, hang: 1 }); st.wipe = 1; }
+  },
+};
 
-  /* ---------- the tossers ---------- */
-  function origin(st, tz) {
-    const y = gyAt(st, tz.x) - 18;
-    if (tz.kind === 'baler') return { x: tz.x + 34, y: y - 44 };
-    if (tz.kind === 'catapult') return { x: tz.x + 10, y: y - 62 };
-    if (tz.kind === 'kid') return { x: tz.x, y: y - 40 };
-    return { x: tz.x + 4, y: y - 58 };
-  }
-  function tossers(st, dt) {
-    const tr = st.tr, tc = tcOf(st), c = st.c;
-    for (const tz of c.tossers) {
-      if (tz.arm > 0) tz.arm -= dt;
-      if (tz.i >= tz.items.length) continue;
-      if (tz.t > 0) { tz.t -= dt; continue; }
-      if (Math.abs(tz.x - tc) > 900) continue;
-      const k = tz.items[tz.i], high = k === 'B', gold = st.gold.hay && !high, o = origin(st, tz);
-      let aimX, T, vx, vy, g = gold ? S.gGold : S.g;
-      if (high) {
-        // the baler shoots a bale forward over the wagon: highest point just above jumping height, then it lands ahead
-        const off = -50 + hash(tz.id * 7 + tz.i, st.k + 3) % 60;
-        const apexY = aimYAt(st, tz.x + 200) - 76;
-        T = Math.sqrt(2 * Math.max(40, o.y - apexY) / g);
-        aimX = tc + c.pace * T + off;
-        if (aimX < tz.x + 190 || aimX > tz.x + 300) continue;
-        vx = (aimX - o.x) / T; vy = -g * T;
-      } else {
-        T = TOSS[tz.kind].T * (gold ? 1.45 : 1);
-        const off = gold ? st.cat.u : -70 + hash(tz.id * 13 + tz.i, st.k + 11) % 141;
-        aimX = tc + (gold ? tr.v : c.pace) * T + off;
-        if (aimX < tz.x - 260 || aimX > tz.x + 320) continue;
-        const aimY = aimYAt(st, aimX);
-        vx = (aimX - o.x) / T; vy = (aimY - o.y - 0.5 * g * T * T) / T;
-      }
-      st.items.push({ k: k.toLowerCase(), x: o.x, y: o.y, vx, vy, st: 'fly', rot: 0, vr: (Math.random() - 0.5) * 6, t: 0, g, gold, high, missed: false, lieT: S.lieT, from: tz.kind });
-      tz.i++; tz.t = TOSS[tz.kind].gap; tz.arm = 0.4;
-      Sfx.play(tz.kind === 'catapult' ? 'haytractorFling' : 'haytractorToss');
-      if (!st.hinted['toss' + st.k]) { st.hinted['toss' + st.k] = true; hint(st, st.catch, 'Here it comes! Walk under it ' + key(st.catch, 'lr'), 3); }
-      if (high && !st.hinted['high' + st.k]) { st.hinted['high' + st.k] = true; hint(st, st.catch, 'High bale! Jump ' + key(st.catch, 'up') + ' to catch it', 3.2); }
-    }
-  }
+MODES.haytractor = {
+  setup(st) { Object.assign(st, RIDE.fresh()); this.pose(st); this.frame(st, 0); },
+  pose(st) { const T = st.T, B = st.bo, a = G.players[0], b = G.players[1], [X, Y] = RIDE.toW(st, B.x, B.y); a.x = T.x - 40 - a.w / 2; a.y = T.y - 112 - a.h; b.x = X - b.w / 2; b.y = Y - b.h; for (const p of [a, b]) { p.vx = p.vy = 0; p.grounded = true; } },
+  // the camera: both of them and what is coming; wider when it goes fast, high when they fly
+  frame(st, dt) {
+    const S = RIDE, T = st.T, C = st.C; let w = 1130 + clamp(st.v, 0, 560) * 0.36, cx = T.x - 40 + clamp(st.v, -100, 560) * 0.36, cy; const gy = (st.f(T.x - 250) + st.f(T.x + 100) + st.f(T.x + 420)) / 3; cy = gy - w * 0.5625 * 0.24; const up = gy - T.y; if (up > 60) cy -= (up - 60) * 0.8;
+    if (st.tw && !st.air) { w = Math.max(w, 1480); cx = T.x - 190; cy = gy - w * 0.5625 * 0.26; } if (st.air) { w = 1420; cx = C.eye + (st.air.x - C.eye) * 0.35; cy = st.ph === 'top' ? T.y - 90 : 664; } if (st.para) { w = 1480; cx = T.x + 10; cy = T.y - 46; } if (st.baler || st.combine) w = Math.max(w, 1290);
+    if (st.ph === 'win') { w = 1240; cx = C.end - 40; cy = st.f(C.end) - 250; } else if (T.x > C.barn - 900 && !st.para && !st.air) { w = 1440; cy = Math.min(T.y, gy) - 170; } const h = w * 0.5625, s = st.cam, cut = !s && dt, k = dt ? Math.min(1, dt * (st.para || st.ph === 'top' ? 5 : 3.2)) : 1, q = { w, x: cx - w / 2, y: cy - h / 2 }; if (s) { q.w = s.w + (w - s.w) * Math.min(1, dt * 1.6); const u = Math.min(1, dt * 7); q.x = s.x + st.v * dt * (st.air ? 0 : 1) + (cx - q.w / 2 - s.x - st.v * dt * (st.air ? 0 : 1)) * k; q.y = s.y + (cy - q.w * 0.28125 - s.y) * (st.para ? u : k); } if (s && st.ph === 'top') q.y += (T.y - st.camT) * 0.96; st.camT = T.y; st.cam = q; Cam.shot = { x: Math.max(0, q.x), y: q.y, w: q.w, h: q.w * 0.5625, t: 1, min: 0.5 }; if (cut) { const q = Cam.want(); Cam.cx = q.cx; Cam.cy = q.cy; Cam._z = q.z; Cam.place(); }
+  },
+  step(dt) {
+    const st = G.mst, S = RIDE, C = st.C; st.t += dt; st.wipe = Math.max(0, (st.wipe || 0) - dt * 2.2); const x = st.T.x;
+    if (st.fail) { st.fail.t += dt; const u = Math.exp(-dt * 2.4); st.v *= u; for (const R of [st.T, st.W]) { for (const q of R.w) { const g = S.gapAt(C, R.x + q.o) || (C.bridge.fall >= 0 && R.x > C.bridge.x0 - 200 && R.x < C.bridge.x1 && st.fail.why === 'fall' ? { y: 0 } : null); q.vy += S.GV * dt; q.y += q.vy * dt; if (!g && q.y > st.f(R.x + q.o)) { q.y = st.f(R.x + q.o); q.vy = 0; } } R.x += st.v * dt; if (R === st.W) R.x = st.T.x - S.HITCH; R.y = (R.w[0].y + R.w[1].y) / 2; if (st.fail.why === 'twist') { R.y -= 400 * st.fail.t * st.fail.t; R.a += dt * 3; } } S.loadStep(st, dt); S.flyStep(st, dt); if (st.fail && st.fail.t > 1.25) S.back(st); this.pose(st); this.frame(st, dt); return; }
+    if (st.ph === 'air') S.airStep(st, dt); else if (st.ph === 'top') S.topStep(st, dt); else S.drive(st, dt); if (st.fail) return;
+    if (st.para && (st.T.w[0].gr || st.W.w[0].gr)) { st.para = 0; st.v = Math.max(st.v, 260); S.jolt(st, 90); fxShake(0.18); Sfx.play('rdLand', 0.7); S.say('YEEHAW!', x, st.T.y - 190, '#ffd23f', 52); FX.dust(x, st.T.y, 0, 14); S.save(st, C.cps.indexOf(C.land - 500)); }
+    S.boStep(st, dt); S.loadStep(st, dt); if (st.fail) return; S.flyStep(st, dt); if (st.fail) return; if (st.ph === 'drive') S.along(st, dt); if (st.fail) return;
+    // where they are, and what they have got
+    const r = st.ph === 'air' || st.ph === 'top' ? 5 : C.part.reduce((m, q, i) => (st.T.x >= q - 1 ? i : m), 0); if (r > st.room || !st.told.t0) { st.told.t0 = 1; st.room = r; if (r !== 5) HUD.chapter(S.PARTS[r]); } for (let i = st.cp + 1; i < C.cps.length; i++) if (st.W.x > C.cps[i] && st.ph === 'drive' && st.W.w[0].gr) S.save(st, i); st.best = Math.max(st.best, S.count(st));
+    if (st.ph === 'drive' && x > C.cliff - 6 && x < C.cliff + 300) S.suck(st);
+    // the barn at the fair
+    if (st.ph === 'drive' && x > C.barn && st.T.w[1].gr) { st.ph = 'win'; st.win = 0; st.total = S.count(st); st.cnt = 0; Sfx.play('rdBoom', 1.2); fxShake(0.2); S.say('SMAAASH!', x, st.T.y - 220, '#ffd23f', 56); S.straw(x + 60, st.T.y - 60, 50, 500); }
+    if (st.ph === 'win') this.winStep(st, dt); this.pose(st); this.frame(st, dt);
+  },
+  // the load is counted into the barn, one thing after the other, the king last
+  winStep(st, dt) {
+    const S = RIDE; st.win += dt; if (Math.abs(st.v) > 1 || st.win < 1) return; st.wt = (st.wt || 0) + dt; const L = st.load.b.filter(b => b.im); st.out = st.out || []; for (const o of st.out) o.t += dt; if (L.length && st.wt > 0.1) { L.sort((a, b) => (a.kind === 'king' ? 1 : 0) - (b.kind === 'king' ? 1 : 0) || a.y - b.y); const b = L[0], K = b.kind === 'king'; if (K && st.wt < 0.7) return; st.wt = 0; const [X, Y] = S.toW(st, b.x, b.y); st.load.b.splice(st.load.b.indexOf(b), 1); st.out.push({ kind: b.kind, c: b.c, x: X, y: Y, a: b.a + st.W.a, t: 0, n: st.out.length }); st.cnt += S.KIND[b.kind][4]; Sfx.play(K ? 'rdKing' : 'rdCount', 1 + Math.min(1.1, st.out.length * 0.04)); if (K) { st.first = 0.001; S.say('FIRST PRIZE!', st.C.end + 330, st.f(st.C.end) - 380, '#ffd23f', 64); } }
+    if (!L.length) { st.first = (st.first || 0.001) + dt; if (Math.random() < dt * 30) confetti(st.C.end - 300 + Math.random() * 800, st.f(st.C.end) - 420); if (st.first > 2.8 && !st.done) { st.done = 1; levelClear(); } }
+  },
+  idle() {},
+  medals: { bronze: 'Bring the king to the fair', goals: [{ key: 'time', gold: 320, silver: 520 }, { key: 'load', gold: 36, silver: 22, more: true, word: 'load point' }] },
+  medalValues() { const st = G.mst; return { time: G.time, load: st.total || 0 }; },
+  stats() { const st = G.mst; return `${st.total || 0} on the wagon at the fair, ${st.lost} lost on the road`; },
+  backdrop() { return RIDEDraw.back(G.mst); },
+  draw() { RIDEDraw.draw(G.mst); },
+  drawTop() { RIDEDraw.top(G.mst); },
+  hud() { RIDEDraw.hud(G.mst); },
+};
 
-  /* ---------- flying, bouncing and lying items ---------- */
-  function items(st, dt, live) {
-    const tr = st.tr, tc = tcOf(st), c = st.cat, hd = head(st);
-    for (const it of st.items) {
-      it.t += dt;
-      if (it.st === 'fly' || it.st === 'bounce') {
-        it.vy += it.g * dt; it.x += it.vx * dt; it.y += it.vy * dt; it.rot += it.vr * dt;
-        const r = ITEM[it.k].r;
-        // a catch: the item touches the catcher's head and hands
-        if (it.st === 'fly' && live && !c.hold && c.stun <= 0 && it.vy > -160 && Math.abs(it.x - hd.x) < S.catchDX && it.y > hd.y - 22 && it.y < hd.y + 22) { catchIt(st, it, false); continue; }
-        // the wagon deck (in front of the stack) and the tractor bonk it off
-        const onDeck = it.x > tc - S.deckHalf && it.x < tc + S.deckHalf;
-        if (it.vy > 0 && onDeck && it.y + r >= deckTop(st, it.x) && it.y + r < deckTop(st, it.x) + 30) {
-          it.vy = -Math.max(140, Math.abs(it.vy) * 0.45); it.vx = (it.x < tc ? -1 : 1) * (110 + Math.random() * 60) + tr.v * 0.6; it.vr *= -1.5;
-          if (it.st === 'fly') { miss(st, it); pop(st, it.x, it.y - 30, 'Boing! Missed', '#ffe7a8', 16); Sfx.play('haytractorBoing'); }
-          it.st = 'bounce'; continue;
-        }
-        const pose = tractorPose(st);
-        if (it.vy > 0 && it.x > tr.s - 34 && it.x < tr.s + 104 && it.y + r > pose.y - 40 && it.y < pose.y + 10) {
-          it.vy = -Math.max(120, Math.abs(it.vy) * 0.4); it.vx = 150 + tr.v * 0.6;
-          if (it.st === 'fly') { miss(st, it); pop(st, it.x, it.y - 30, 'Bonk! Missed', '#ffe7a8', 16); Sfx.play('haytractorBoing'); }
-          it.st = 'bounce'; continue;
-        }
-        const gy = gyAt(st, it.x);
-        if (it.y + r >= gy) {
-          if (it.st === 'fly') { miss(st, it); Sfx.play('haytractorPlop'); }
-          if (it.vy > 160) { it.vy = -it.vy * 0.28; it.vx *= 0.5; it.y = gy - r; it.st = 'bounce'; }
-          else { it.st = 'lie'; it.y = gy - r; it.vx = 0; it.vy = 0; it.lieT = S.lieT; }
-        }
-      } else if (it.st === 'lie') {
-        it.y = gyAt(st, it.x) - ITEM[it.k].r;
-        if (live) it.lieT -= dt;
-        // scooped up: the wagon rolls slowly over it and the catcher stands right above it
-        if (live && Math.abs(tr.v) < S.scoopV && !c.air && !c.hold && Math.abs(it.x - (tc + c.u)) < S.scoopDX && it.x > tc - S.deckHalf && it.x < tc + S.deckHalf) { catchIt(st, it, true); continue; }
-        if (it.lieT <= 0) { it.st = 'gone'; puff(st, it.x, it.y, '#d9b07a'); }
-      }
-    }
-    st.items = st.items.filter(q => q.st !== 'gone' && q.st !== 'caught' && q.x > st.c.x0 - 200 && q.x < st.c.len + 200 && q.y < H + 100);
-  }
-  function miss(st, it) {
-    if (it.missed) return;
-    it.missed = true; st.stats.missed++; st.missRun++;
-    if (st.missRun >= S.goldMiss && !st.gold.hay && both(st)) {
-      st.gold.hay = true; st.stats.helps++; Sfx.play('haytractorHelp');
-      msg(st, 'Gold hay! The tosses glow and float right to the catcher', C.gold, 4.4);
-    }
-  }
-  function catchIt(st, it, scoop) {
-    const c = st.cat;
-    it.st = 'caught';
-    st.stack.push({ k: it.k, anim: 0, fx: it.x, fy: it.y, gold: it.gold });
-    if (!scoop) st.missRun = 0;
-    st.stats[scoop ? 'scooped' : 'caught']++;
-    c.catchT = 0.3;
-    Sfx.play(scoop ? 'haytractorScoop' : it.k === 'c' ? 'haytractorCorn' : it.k === 'p' ? 'haytractorPumpkin' : 'haytractorCatch', st.catch);
-    pop(st, it.x, it.y - 34, scoop ? 'Scooped!' : ITEM[it.k].word, it.k === 'c' ? C.gold : it.k === 'p' ? '#ffc08a' : '#ffffff', it.k === 'c' ? 22 : 18);
-    if (it.k === 'c' || it.gold) spark(st, it.x, it.y, C.gold, 8); else spark(st, it.x, it.y, '#fff3b0', 4);
-  }
-  // where the n-th item sits in the stack (4 to a row, rows a little offset like stacked bales)
-  function slotPos(st, n) {
-    const tc = tcOf(st), row = Math.floor(n / S.cols), col = n % S.cols;
-    const sway = Math.sin(G.clock * 9) * st.wobShow * row * 2.2 + (st.wobShow > 0.55 ? Math.sin(G.clock * 23) * (st.wobShow - 0.55) * row * 2 : 0);
-    const x = tc - S.slot * 1.5 + col * S.slot + (row % 2 ? 6 : -4) + sway;
-    return { x, y: deckTop(st, x) - 13 - row * S.row, row, col };
-  }
+Object.assign(Sfx.extra, {
+  rdPutt(p) { this.tone(62 * (p || 1), 0.07, 'square', 0.022, 48 * (p || 1)); this.noise(0.04, { f: 260 * (p || 1), vol: 0.035 }); }, rdHorn(p) { const q = p || 1; for (const f of [311, 392]) this.tone(f * q, 0.34, 'sawtooth', 0.05, f * q * 0.98); this.tone(622 * q, 0.3, 'square', 0.015); }, rdHop(p) { this.tone(150 * (p || 1), 0.28, 'sine', 0.13, 520 * (p || 1)); this.noise(0.05, { f: 900, vol: 0.05 }); }, rdJump() { this.tone(330, 0.13, 'sine', 0.07, 640); }, rdLand(p) { this.tone(90 * (p || 1), 0.16, 'sine', 0.2, 44); this.noise(0.12, { f: 420 * (p || 1), to: 180, vol: 0.16 }); this.tone(420 * (p || 1), 0.05, 'square', 0.02, 200, 0.03); }, rdCrate(p) { this.noise(0.07, { f: 700 * (p || 1), vol: 0.12 }); this.tone(170 * (p || 1), 0.08, 'triangle', 0.08, 90); this.tone(230 * (p || 1), 0.06, 'triangle', 0.05, 120, 0.06); },
+  rdThump(p) { this.noise(0.05, { f: 380 * (p || 1), vol: 0.07 }); this.tone(130 * (p || 1), 0.06, 'triangle', 0.04, 80); }, rdToss(p) { this.tone(260 * (p || 1), 0.18, 'sine', 0.05, 620 * (p || 1)); }, rdPop(p) { this.tone(200 * (p || 1), 0.12, 'square', 0.03, 520 * (p || 1)); this.noise(0.08, { f: 1200 * (p || 1), vol: 0.1 }); }, rdCatch(p) { this.tone(520 * (p || 1), 0.08, 'triangle', 0.07); this.tone(780 * (p || 1), 0.1, 'triangle', 0.05, 0, 0.05); this.noise(0.06, { f: 900, vol: 0.05 }); }, rdGold(p) { [988, 1319, 1760].forEach((f, i) => this.tone(f * (p || 1), 0.13, 'triangle', 0.055, 0, i * 0.05)); }, rdLost(p) { this.tone(420 * (p || 1), 0.3, 'triangle', 0.06, 160); },
+  rdBoing() { this.tone(120, 0.5, 'sine', 0.2, 620); this.tone(240, 0.4, 'triangle', 0.06, 900, 0.04); },
+  rdFork() { this.noise(0.1, { f: 1800, to: 900, vol: 0.07 }); }, rdYoink() { this.tone(300, 0.16, 'sine', 0.09, 980); this.noise(0.05, { f: 2400, vol: 0.05 }); }, rdBaa(p) { const q = p || 1; for (let i = 0; i < 5; i++) this.tone((330 + (i & 1) * 34) * q, 0.07, 'sawtooth', 0.03, 300 * q, i * 0.065); }, rdMoo(p) { const q = p || 1; this.tone(150 * q, 0.55, 'sawtooth', 0.05, 118 * q); this.tone(300 * q, 0.5, 'triangle', 0.05, 230 * q); }, rdCaw(p) { const q = p || 1; for (const d of [0, 0.17]) { this.tone(620 * q, 0.12, 'sawtooth', 0.035, 430 * q, d); this.noise(0.1, { f: 1500 * q, vol: 0.05, delay: d }); } }, rdPeck() { this.tone(900, 0.03, 'square', 0.025, 500); }, rdSnip() { this.noise(0.05, { f: 3800, vol: 0.12 }); this.tone(900, 0.5, 'sine', 0.05, 200); },
+  rdSplat() { this.noise(0.22, { f: 600, to: 200, vol: 0.16 }); this.tone(110, 0.14, 'sine', 0.1, 60); }, rdBonk(p) { this.tone(190 * (p || 1), 0.14, 'square', 0.05, 70); this.noise(0.12, { f: 600 * (p || 1), vol: 0.18 }); }, rdOops() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.08, f * 0.94, i * 0.12)); }, rdWind() { this.noise(2.4, { f: 380, to: 900, vol: 0.12 }); }, rdBolt() { this.noise(0.12, { f: 5200, vol: 0.28 }); this.noise(1, { f: 700, to: 120, vol: 0.26, delay: 0.05 }); }, rdThunder() { this.noise(1.5, { f: 300, to: 90, vol: 0.2 }); this.tone(56, 1.2, 'sine', 0.12, 36); }, rdCreak() { this.tone(180, 0.4, 'sawtooth', 0.03, 260); this.tone(240, 0.3, 'sawtooth', 0.025, 170, 0.3); }, rdPlank(p) { this.noise(0.06, { f: 900 * (p || 1), vol: 0.1 }); this.tone(260 * (p || 1), 0.08, 'triangle', 0.05, 120); },
+  rdRumble() { this.tone(52, 1.4, 'sawtooth', 0.05, 70); this.noise(1.2, { f: 200, vol: 0.12 }); }, rdRoar(p) { const q = p || 1; this.noise(1.3, { f: 240 * q, to: 420 * q, vol: 0.17 }); this.tone(58 * q, 1.2, 'sawtooth', 0.04, 80 * q); }, rdFall() { this.tone(1200, 0.7, 'sine', 0.06, 260); }, rdBoom(p) { const q = p || 1; this.tone(100 * q, 0.5, 'sine', 0.24, 34); this.noise(0.5, { f: 1500 * q, to: 160, vol: 0.26 }); }, rdUp() { this.tone(240, 1.1, 'sine', 0.09, 1300); [784, 988, 1175].forEach((f, i) => this.tone(f, 0.7, 'triangle', 0.04, 0, 0.8 + i * 0.16)); }, rdCount(p) { this.tone(440 * (p || 1), 0.07, 'triangle', 0.08); this.tone(660 * (p || 1), 0.09, 'triangle', 0.05, 0, 0.03); }, rdKing() { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { this.tone(f, 0.3, 'triangle', 0.08, 0, i * 0.09); this.tone(f / 2, 0.3, 'square', 0.02, 0, i * 0.09); }); this.tone(66, 0.4, 'sine', 0.2, 40); },
+});
 
-  /* ---------- the load's wobble ---------- */
-  function wobble(st, dt) {
-    // it calms down while you drive smoothly (faster when rolling slowly or stopped)
-    const calm = Math.abs(st.tr.v) < 60 ? 1.6 : 1;
-    st.wob = Math.max(0, st.wob - S.wobDecay * calm * dt);
-    for (const q of st.stack) if (q.anim < 1) q.anim = Math.min(1, q.anim + dt * 3.2);
-  }
-
-  /* ---------- crows ---------- */
-  function birds(st, dt) {
-    const tc = tcOf(st), c = st.c, live = st.state === 'go' && !st.waiting && G.introT <= 0;
-    if (live) for (const cs of c.crows) {
-      if (cs.done || tc < cs.x - 160) continue;
-      cs.done = true;
-      for (let i = 0; i < cs.n; i++) st.birds.push({ st: st.gold.scare ? 'shy' : 'in', x: tc + 520 + i * 70, y: 90 + i * 34, slot: i, t: 0, vx: 0, flap: Math.random() * 6, carry: null });
-      Sfx.play('haytractorCaw');
-      if (!st.gold.scare) hint(st, st.drive, 'A crow! Honk ' + key(st.drive, 'act') + ' to shoo it', 3.2);
-    }
-    for (const b of st.birds) {
-      b.flap += dt * (b.st === 'peck' ? 3 : 14);
-      if (b.st === 'in') {
-        const top = st.stack.length ? slotPos(st, Math.max(0, st.stack.length - 1)).y - 20 : deckTop(st, tc) - 8;
-        const tx = tc - 30 + b.slot * 46, ty = top - b.slot * 2;
-        const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1, sp = 240;
-        if (d < sp * dt + 2) { b.st = 'peck'; b.t = 0; b.x = tx; b.y = ty; }
-        else { b.x += dx / d * sp * dt + st.tr.v * dt; b.y += dy / d * sp * dt; }
-        if (st.gold.scare) { b.st = 'shy'; }
-      } else if (b.st === 'peck') {
-        const top = st.stack.length ? slotPos(st, Math.max(0, st.stack.length - 1)).y - 20 : deckTop(st, tc) - 8;
-        b.x = tc - 30 + b.slot * 46; b.y = top - b.slot * 2;
-        if (live) b.t += dt;
-        if (st.gold.scare) b.st = 'shy';
-        else if (b.t >= S.crowPeck) {
-          b.st = 'off'; b.t = 0; b.vx = 140;
-          if (st.stack.length) {
-            const q = st.stack.pop(); b.carry = q.k; st.stats.stolen++; st.rSteals++;
-            Sfx.play('haytractorCaw');
-            pop(st, b.x, b.y - 30, q.k === 'p' ? 'Caw! A whole pumpkin!' : q.k === 'c' ? 'Caw! Shiny corn!' : 'Caw! A bale for my nest!', '#ffffff', 18);
-            if (st.rSteals >= S.goldSteals && !st.gold.scare && both(st)) {
-              st.gold.scare = true; st.stats.helps++; Sfx.play('haytractorHelp');
-              msg(st, 'Gold scarecrow! It rides on the wagon and the crows stay away', C.gold, 4.4);
-            }
-          }
-        }
-      } else {
-        // off (or shy): flap away up and to the right
-        b.t += dt; b.x += (b.vx || 160) * dt + st.tr.v * dt * 0.3; b.y -= (b.carry ? 70 : 120) * dt;
-        if (b.st === 'shy' && !b.said) { b.said = true; pop(st, b.x, b.y, 'Caw?! A scarecrow!', '#ffffff', 15); }
-      }
-    }
-    st.birds = st.birds.filter(b => b.y > -80 && b.x < st.cam.x + W + 400);
-  }
-
-  /* ---------- sheep and geese ---------- */
-  function flocks(st, dt) {
-    const front = st.tr.s + 100;
-    for (const fl of st.c.flocks) {
-      fl.t += dt;
-      if (fl.st === 'field' && front > fl.x - 720) { fl.st = 'walk'; fl.t = 0; if (!st.hinted['flock' + fl.x]) { st.hinted['flock' + fl.x] = true; hint(st, st.drive, (fl.kind === 'sheep' ? 'Sheep' : 'Geese') + ' on the road! Honk ' + key(st.drive, 'act'), 3.4); } }
-      else if (fl.st === 'walk') { fl.walk = Math.min(1, fl.walk + dt / 1.6); if (fl.walk >= 1) fl.st = 'road'; }
-      if (fl.st === 'road' || fl.st === 'walk') {
-        if (fl.x - 64 - front < 60 && st.tr.v < 20) fl.wait += dt;
-        if (fl.wait > S.sheepWait) { fl.st = 'leave'; fl.t = 0; pop(st, fl.x, gyAt(st, fl.x) - 80, fl.kind === 'sheep' ? 'Baa... fine, we\'ll move' : 'Honk... we\'ll move', '#ffffff', 16); Sfx.play(fl.kind === 'sheep' ? 'haytractorBaa' : 'haytractorGoose'); }
-      } else if (fl.st === 'leave') { fl.walk = Math.max(0, fl.walk - dt / 0.9); if (fl.walk <= 0) fl.st = 'gone'; }
-    }
-  }
-
-  /* ---------- nudges (the gold help switches on where it happens: spill(), miss() and birds()) ---------- */
-  function hintOnce(st, keyName, id, text, life) { if (st.hinted[keyName]) return; st.hinted[keyName] = true; hint(st, id, text, life); }
-  function nudges(st) {
-    const D = st.drive, Cc = st.catch;
-    if (st.roomT > 0.4 && st.roomT < 1.5) {
-      hintOnce(st, 'drive' + st.k, D, 'You drive! ' + key(D, 'right') + ' gas, ' + key(D, 'left') + ' slow down', 3.4);
-      hintOnce(st, 'catch' + st.k, Cc, 'You catch! ' + key(Cc, 'lr') + ' walk, ' + key(Cc, 'up') + ' jump', 3.4);
-    }
-    const tc = tcOf(st), b = st.c.bumps.find(q => q.x > tc && q.x - tc < 420);
-    if (b && st.stack.length >= 3) hintOnce(st, 'hold' + st.k, Cc, 'A bump! Hold ' + key(Cc, 'act') + ' to steady the load', 3.2);
-  }
-
-  // the gold engine: a driver who keeps pressing things but hasn't got 300 px further along in 20 s of play (a little kid
-  // mashing, holding ◀, only honking) gets a tractor that putters on by itself for the rest of the field
-  function stall(st, dt) {
-    st.liveT += dt;
-    if (st.tr.s > st.prog.s + S.stallGo) { st.prog.s = st.tr.s; st.prog.t = st.liveT; }
-    if (!st.gold.cruise && st.liveT - st.prog.t > S.goldStall && both(st)) {
-      st.gold.cruise = true; st.stats.helps++; Sfx.play('haytractorHelp');
-      msg(st, 'Gold engine! The tractor putters on by itself', C.gold, 4.4);
-      hint(st, st.drive, 'Gold engine! ' + key(st.drive, 'right') + ' still goes faster', 3.4);
-    }
-  }
-
-  /* ---------- the barn: count the load, swap jobs ---------- */
-  function enterBarn(st) {
-    const last = !(G.level.def.rooms && G.level.def.roomIndex < G.level.def.roomCount - 1);
-    st.state = 'barn';
-    st.barn = { t: 0, last, n: st.stack.length, counted: 0, next: 0.6, said: false, x0: st.tr.s };
-    st.stats.roomT[st.k] = G.time - st.segStart;
-    if (last) st.stats.finishT = G.time;
-    st.cat.hold = false;
-    Sfx.play('haytractorArrive');
-    pop(st, st.c.barn.x + 60, gyAt(st, st.c.barn.x) - 230, last ? 'The Big Barn!' : 'The barn!', C.gold, 28);
-  }
-  function barnStep(st, dt) {
-    const B = st.barn, tr = st.tr, bx = st.c.barn.x;
-    B.t += dt;
-    // the tractor rolls up to the big doors and stops
-    const park = bx - 160;
-    tr.v = approach(tr.v, clamp((park - tr.s) * 2.2, -60, 160), 420 * dt);
-    tr.s += tr.v * dt; tr.wheel += tr.v * dt / S.rearR;
-    if (tr.s > park) { tr.s = park; tr.v = 0; }
-    // the load goes into the barn one item at a time
-    const gap = Math.min(0.12, 1.9 / Math.max(1, B.n));
-    if (B.t >= B.next && st.stack.length) {
-      B.next = B.t + gap;
-      const q = st.stack.pop(), sp = slotPos(st, st.stack.length);
-      st.toBarn.push({ k: q.k, x0: sp.x, y0: sp.y, t: 0 });
-      st.delivered++; B.counted++; if (q.k === 'c') st.stats.corn++;
-      Sfx.play('haytractorCount', 0);
-    }
-    for (const f of st.toBarn) f.t += dt;
-    st.toBarn = st.toBarn.filter(f => f.t < 0.6);
-    const doneT = 0.6 + gap * B.n + 0.3;
-    if (B.t >= doneT && !B.said) {
-      B.said = true;
-      Sfx.play(B.n ? 'haytractorBarn' : 'haytractorSwap');
-      const word = B.n === 0 ? 'Empty wagon... next field!' : B.n === 1 ? '1 in the barn!' : B.n + ' in the barn!';
-      pop(st, bx + 40, gyAt(st, bx) - 200, word, C.gold, 30);
-      for (let i = 0; i < 16; i++) spark(st, bx + 30, gyAt(st, bx) - 120, i % 2 ? C.gold : '#ffffff', 1);
-      rumble(0, 0.2, 0.5, 200); rumble(1, 0.2, 0.5, 200);
-    }
-    if (!B.last) {
-      const swapAt = Math.max(doneT + 0.35, 1.9);
-      if (B.t > swapAt && !B.swapped) { B.swapped = true; B.hopT = B.t; Sfx.play('haytractorSwap'); pop(st, tr.s - 80, gyAt(st, tr.s) - 170, 'Swap jobs!', '#ffffff', 30); Sfx.play('haytractorHop', 0); Sfx.play('haytractorHop', 1); }
-      if (B.swapped && B.t >= B.hopT + 1.25) { nextRoom(); return true; }
-    } else {
-      if (B.t > doneT && !B.party) { B.party = true; Sfx.play('haytractorFanfare'); }
-      if (B.party && Math.random() < dt * 30) { const a = -Math.PI * (0.15 + 0.7 * Math.random()), sp = 160 + Math.random() * 180; part(st, bx + 40, gyAt(st, bx) - 160, Math.cos(a) * sp, Math.sin(a) * sp, 1.7, ['#ffd36b', '#ffffff', '#ff9fb5', '#9fe8ff', '#8fe3b0', '#ff8a5a'][Math.floor(Math.random() * 6)], 4, 140, 'conf'); }
-      if (B.t >= Math.max(S.finT, doneT + 1.8) && !B.cleared) {
-        B.cleared = true;
-        G.level.goal = { x: bx + 40 - st.cam.x, y: gyAt(st, bx) - 160 };
-        levelClear();
-      }
-      return !!B.cleared;
-    }
-    return false;
-  }
-
-  /* ---------- what to do next (prompts, chips and the computer read this) ---------- */
-  // when (and where along the wagon) the catcher could catch item it: { t, rel, jump, jumpAt } or null
-  function catchSpot(st, it, v) {
-    const tc = tcOf(st), c = st.cat;
-    let x = it.x, y = it.y, vx = it.vx, vy = it.vy, best = null;
-    const dt = 1 / 60;
-    for (let t = dt; t < 2.6; t += dt) {
-      vy += it.g * dt; x += vx * dt; y += vy * dt;
-      const wc = tc + v * t, rel = x - wc;
-      const dTop = gyAt(st, wc) - S.deckH + (gyAt(st, wc + S.wheelOff) - gyAt(st, wc - S.wheelOff)) / (2 * S.wheelOff) * rel;
-      const hy = dTop - S.headH;
-      if (y + ITEM[it.k].r > gyAt(st, x)) break;
-      if (Math.abs(rel) <= S.uMax + 14 && y + ITEM[it.k].r >= dTop) break; // (it reached the deck)
-      if (Math.abs(rel) > S.uMax + 18 || vy < -160) continue;
-      if (y > hy - 16 && y < hy + 20) {
-        // a standing catch is best, if the catcher can walk there in time (else a jump catch found earlier)
-        const walkT = Math.abs(rel - c.u) / S.walk;
-        if (!best || walkT <= t + 0.05) best = { t, rel: clamp(rel, -S.uMax, S.uMax), jump: false, jumpAt: 99 };
-        break;
-      }
-      if (!best && y < hy - 16 && y > hy - 16 - 84) {
-        // reachable by jumping: when to jump so the head is up there at time t
-        const need = clamp(hy - y + 4, 0, S.jumpV * S.jumpV / (2 * S.jumpG) - 1), V = S.jumpV, g = S.jumpG;
-        const tau = (V - Math.sqrt(Math.max(0, V * V - 2 * g * need))) / g;
-        const walkT = Math.abs(rel - c.u) / S.walk;
-        if (t - tau >= -0.02 && walkT <= t + 0.05) best = { t, rel: clamp(rel, -S.uMax, S.uMax), jump: true, jumpAt: t - tau };
-      }
-    }
-    return best;
-  }
-  function plan(st) {
-    const out = { vWant: 0, dWhy: 'none', honk: false, uWant: null, cWhy: 'none', jumpNow: false, jumpSoon: false, holdNow: false, item: null, bump: null, scoop: null, catchT: 99 };
-    if (!st.c || st.state !== 'go') return out;
-    const tr = st.tr, tc = tcOf(st), c = st.cat, v = tr.v, pace = st.c.pace;
-    // ---- the driver ----
-    let vWant = pace, why = 'pace';
-    // a lying item behind or under the wagon: back up and stop over it (while it's still there)
-    let scoop = null;
-    for (const it of st.items) {
-      if (it.st !== 'lie' || it.lieT < 1.2 || it.skip) continue;
-      const rel = it.x - tc;
-      if (st.gold.cruise && rel < -S.deckHalf + 20) continue; // (the gold engine can't back up)
-      if (rel < -S.deckHalf - 300 || rel > S.deckHalf + 260) continue;
-      if (!scoop || Math.abs(rel) < Math.abs(scoop.x - tc)) scoop = it;
-    }
-    if (scoop) {
-      const rel = scoop.x - tc;
-      if (rel < -S.deckHalf + 20) { vWant = -Math.min(S.revMax - 10, 60 + (-rel - S.deckHalf) * 0.4); why = 'back'; }
-      else if (rel > S.deckHalf - 20) { vWant = Math.min(S.scoopV - 15, 50 + (rel - S.deckHalf) * 0.4); why = 'creep'; }
-      else { vWant = 0; why = 'scoop'; }
-      out.scoop = scoop;
-    }
-    // bumps: be under the safe speed when the wagon gets there
-    let bump = null, bd = 1e9;
-    const dirV = vWant >= 0 ? 1 : -1;
-    for (const b of st.c.bumps) { const d = (b.x - tc) * dirV; if (d >= -4 && d < bd) { bd = d; bump = b; } }
-    if (bump && bd < 420) {
-      const vs = bump.safe - 16, av = Math.abs(v);
-      const need = Math.max(0, av * av - vs * vs) / (2 * S.brake) + 40 + av * 0.25;
-      if (bd < need && Math.abs(vWant) > vs) { vWant = dirV * vs; why = 'bump'; }
-    } else bump = null;
-    out.bump = bump;
-    // sheep or geese ahead: honk; stop if they are in the way
-    const front = tr.s + 100;
-    for (const fl of st.c.flocks) {
-      if ((fl.st === 'walk' || fl.st === 'road') && fl.x - front < S.honkReach - 60 && fl.x - front > -100) { out.honk = true; if (fl.x - 64 - front < 80 && vWant > 0) { vWant = 0; why = 'flock'; } }
-    }
-    for (const b of st.birds) if ((b.st === 'in' && b.x - tc < 500) || b.st === 'peck') out.honk = true;
-    out.vWant = vWant; out.dWhy = why;
-    // ---- the catcher ----
-    let pick = null;
-    for (const it of st.items) {
-      if (it.st !== 'fly') continue;
-      const sp = catchSpot(st, it, v);
-      if (!sp) continue;
-      const walkT = Math.abs(sp.rel - c.u) / S.walk;
-      const ok = walkT <= sp.t + 0.08;
-      if (!pick || (ok && !pick.ok) || (ok === pick.ok && sp.t < pick.sp.t)) pick = { it, sp, ok };
-    }
-    if (pick) {
-      out.item = pick.it; out.uWant = pick.sp.rel; out.cWhy = pick.sp.jump ? 'jump' : 'catch'; out.catchT = pick.sp.t;
-      if (pick.sp.jump) { out.jumpSoon = pick.sp.jumpAt < 0.7; out.jumpNow = pick.sp.jumpAt <= 0.03 && Math.abs(pick.sp.rel - c.u) < 26; }
-    }
-    // a hard bump coming under the wagon: hold on (unless a catch comes first)
-    if (bump && Math.abs(v) > bump.safe + 4 && st.stack.length) {
-      const d = Math.abs(bump.x - tc), tt = d / Math.max(1, Math.abs(v));
-      if (tt < 0.55 && (!pick || pick.sp.t > tt + 0.35)) { out.holdNow = true; out.cWhy = 'hold'; }
-    }
-    if (!pick && !out.holdNow && scoop) {
-      const rel = scoop.x - tc;
-      if (Math.abs(rel) < S.deckHalf) { out.uWant = clamp(rel, -S.uMax, S.uMax); out.cWhy = 'scoop'; }
-    }
-    if (out.uWant == null) { out.uWant = 20; out.cWhy = out.holdNow ? 'hold' : 'ready'; }
-    return out;
-  }
-
-  /* ---------- small helpers ---------- */
-  function hint(st, id, text, life) { if (quiet(id)) return; st.hints[id] = { text, t: 0, life: life || 2.8 }; }
-  function msg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-  function pop(st, x, y, s, col, size) { st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); }
-  function part(st, x, y, vx, vy, life, col, size, grav, kind) {
-    if (st.parts.length > 300) st.parts.shift();
-    st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
-  }
-  function spark(st, x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 120; part(st, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0.55, col, 3 + Math.random() * 2, 0, 'star'); } }
-  function puff(st, x, y, col) { for (let i = 0; i < 6; i++) part(st, x + (Math.random() - 0.5) * 20, y, (Math.random() - 0.5) * 60, -30 - Math.random() * 40, 0.6, col, 4, 40, 'dust'); }
-  // the touch buttons and the top-bar legend name each player's own action this field: the driver honks, the catcher holds
-  let labelEls = null;
-  function actLabels(st) {
-    try {
-      if (!labelEls || !labelEls.every(o => document.contains(o.el))) labelEls = Array.from(document.querySelectorAll('[data-actlabel]')).map(el => {
-        const box = el.closest('[data-p]') || el.closest('[data-legp]') || el.closest('.kb-only') || el.closest('.pad-only');
-        const id = box && box.dataset.p !== undefined ? +box.dataset.p : box && box.dataset.legp !== undefined ? +box.dataset.legp : box && box.querySelector('.nm-bo') ? 1 : box && box.querySelector('.nm-pip') ? 0 : -1;
-        return { el, id };
-      });
-      let changed = false;
-      for (const o of labelEls) {
-        const want = o.id < 0 ? 'honk/hold' : o.id === st.drive ? 'honk' : 'hold';
-        if (o.el.textContent !== want) { o.el.textContent = want; changed = true; }
-      }
-      if (changed && typeof fitActLabels === 'function') fitActLabels();
-    } catch (e) { /* labels stay as the framework set them */ }
-  }
-  function cam(st, dt) {
-    const tr = st.tr, c = st.c;
-    let tx = tr.s - S.camLead + clamp(tr.v * 0.45, -40, 100);
-    if (st.state === 'barn' && c.barn) tx = c.barn.x - 600;
-    tx = clamp(tx, c.x0, c.len - W);
-    st.cam.x += (tx - st.cam.x) * Math.min(1, dt * 2.6);
-    // never let the tractor or the back of the wagon leave the screen
-    if (tr.s + 130 - st.cam.x > W - 10) st.cam.x = tr.s + 130 - (W - 10);
-    if (tcOf(st) - S.deckHalf - 30 - st.cam.x < 0) st.cam.x = tcOf(st) - S.deckHalf - 30;
-  }
-  function fx(st, dt) {
-    for (let i = st.parts.length - 1; i >= 0; i--) {
-      const q = st.parts[i];
-      if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-      q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 5;
-      if (q.kind === 'smoke' || q.kind === 'note') { q.vx *= 1 - dt * 1.5; q.size += dt * 6; }
-      if (q.kind === 'dust') q.vx *= 1 - dt * 2;
-    }
-    for (const q of st.pops) q.t += dt;
-    st.pops = st.pops.filter(q => q.t < 1.3);
-    for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-    if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-    // hay dust from the wheels while driving
-    if (Math.abs(st.tr.v) > 90 && Math.random() < dt * 8) { const x = st.tr.s - 10; part(st, x, gyAt(st, x) - 2, -30 - Math.random() * 30, -20 - Math.random() * 20, 0.7, 'rgba(217,176,122,0.7)', 3, 20, 'dust'); }
-  }
-  // where a player is drawn (world px, feet): the driver on the seat, the catcher on the wagon; hopping during a swap
-  function seatSpot(st, id) {
-    const pose = tractorPose(st), seat = toWorld(pose, -10, -43), c = st.cat, tc = tcOf(st);
-    const cx = tc + c.u, catchSpot = { x: cx, y: deckTop(st, cx) - c.jy };
-    let a = id === st.drive ? seat : catchSpot, hop = 0;
-    const B = st.barn;
-    if (B && B.swapped && !B.last) {
-      const u = clamp((B.t - B.hopT - 0.2) / 0.9, 0, 1), b = id === st.drive ? catchSpot : seat;
-      a = { x: lerp(a.x, b.x, smooth(u)), y: lerp(a.y, b.y, u) };
-      hop = Math.sin(u * Math.PI) * (id === st.drive ? 70 : 54);
-    }
-    return { x: a.x, y: a.y - hop, hop, seat: id === st.drive && hop < 4, lean: id === st.drive ? pose.a : deckSlope(st) };
-  }
-  // copy the seats into the engine players (screen px): name tags and bubbles read p.x / p.y
-  function mirror(st) {
-    const cam = st.cam;
-    for (const p of G.players) {
-      const sp = seatSpot(st, p.id);
-      p.x = sp.x - cam.x - PW / 2; p.y = sp.y - PH * 0.9 - (sp.seat ? 6 : 2);
-      p.alive = true; p.grounded = true; p.stompSafe = 0; p.vy = 0; p.vx = st.tr.v;
-      p.face = 1; p.stun = 0;
-    }
-  }
-
-  /* ---------- drawing ---------- */
-  const LOOK = {
-    meadow: { skyT: '#6ec3f2', skyB: '#fff3c4', far: '#b9dc7a', far2: '#9fd06a', field: '#ead07a', fieldD: '#d2b45a', grass: '#7fd05a', grassD: '#4a9a3c', dirt: '#d2a06a', dirtD: '#a8784a', sun: '#fff4be', crop: 'hay' },
-    patch: { skyT: '#78c6ee', skyB: '#fdf0c8', far: '#a8d27a', far2: '#8cc65a', field: '#86c05a', fieldD: '#5e9a3c', grass: '#7fd05a', grassD: '#4a9a3c', dirt: '#c9925a', dirtD: '#9a6a3a', sun: '#fff4be', crop: 'pumpkin' },
-    hills: { skyT: '#5fb8f0', skyB: '#e9f6ff', far: '#8ec86a', far2: '#6fb454', field: '#a6d46a', fieldD: '#7cb24a', grass: '#79c955', grassD: '#438f36', dirt: '#c99560', dirtD: '#9a6a3a', sun: '#fff4be', crop: 'corn' },
-    sunset: { skyT: '#f08a6a', skyB: '#ffe2a0', far: '#c99a6a', far2: '#b98a5a', field: '#f0c070', fieldD: '#d09a50', grass: '#9cc955', grassD: '#5f9a3c', dirt: '#c98e5a', dirtD: '#94643a', sun: '#ffd27a', crop: 'hay' },
-  };
-  function draw(st) {
-    const cam = st.cam, lk = LOOK[st.look] || LOOK.meadow;
-    drawSky(st, lk);
-    drawFar(st, lk);
-    drawMid(st, lk);
-    ctx.save(); ctx.translate(-Math.round(cam.x * 10) / 10, 0);
-    drawBank(st, lk);
-    for (const s of st.c.signs) drawSign(st, s);
-    for (const b of st.c.bumps) drawBumpSign(st, b);
-    drawBarn(st, false);
-    for (const tz of st.c.tossers) if (tz.x > cam.x - 160 && tz.x < cam.x + W + 160) drawTosser(st, tz);
-    drawRoad(st, lk);
-    for (const b of st.c.bumps) if (b.x > cam.x - 60 && b.x < cam.x + W + 60) drawBump(st, b);
-    for (const fl of st.c.flocks) drawFlock(st, fl);
-    ctx.restore();
-  }
-  function drawTop(st) {
-    const cam = st.cam;
-    ctx.save(); ctx.translate(-Math.round(cam.x * 10) / 10, 0);
-    for (const it of st.items) if (it.st === 'lie') drawItem(it.k, it.x, it.y, 0, it.lieT < 2 ? 0.4 + 0.6 * (Math.sin(G.clock * 14) > 0 ? 1 : 0.4) : 1, false);
-    drawWagon(st);
-    drawCrew(st, 'catch');
-    drawTractor(st);
-    for (const b of st.birds) drawCrow(st, b);
-    for (const f of st.toBarn) { const bx = st.c.barn.x, u = smooth(clamp(f.t / 0.5, 0, 1)), tx = bx + 80, ty = gyAt(st, bx) - 50; drawItem(f.k, lerp(f.x0, tx, u), lerp(f.y0, ty, u) - Math.sin(u * Math.PI) * 60, u * 5, 1 - clamp((f.t - 0.45) / 0.15, 0, 1), false); }
-    for (const it of st.items) if (it.st === 'fly' || it.st === 'bounce') { if (it.gold) { ctx.fillStyle = 'rgba(255,215,90,0.35)'; circle(it.x, it.y, 22 + Math.sin(G.clock * 10) * 3); ctx.fill(); } drawItem(it.k, it.x, it.y, it.rot, 1, it.gold); }
-    drawBarn(st, true);
-    for (const q of st.parts) {
-      if (q.x < cam.x - 40 || q.x > cam.x + W + 40) continue;
-      const a = clamp(q.life / q.max, 0, 1);
-      ctx.globalAlpha = a; ctx.fillStyle = q.col;
-      if (q.kind === 'star') { starPath(q.x, q.y, q.size * 1.8, q.size * 0.7, q.r); ctx.fill(); }
-      else if (q.kind === 'conf') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillRect(-q.size, -q.size / 2, q.size * 2, q.size); ctx.restore(); }
-      else if (q.kind === 'note') text('♪', q.x, q.y, 14 + q.size, '#ffffff', 'center', 'body');
-      else if (q.kind === 'smoke') { ctx.globalAlpha = a * 0.7; circle(q.x, q.y, q.size); ctx.fill(); }
-      else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
-    }
-    ctx.globalAlpha = 1;
-    ctx.restore();
-    const big = hudBig();
-    for (const q of st.pops) {
-      const x = clamp(q.x - cam.x, 120, W - 120), y = clamp(q.y - q.t * 30, 96, H - 120);
-      ctx.globalAlpha = clamp((1.3 - q.t) / 0.3, 0, 1);
-      bigText(q.s, x, y, q.size * (big ? 1.3 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-      ctx.globalAlpha = 1;
-    }
-  }
-  function starPath(x, y, ro, ri, rot) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    ctx.closePath();
-  }
-  const skyCache = {};
-  function drawSky(st, lk) {
-    let g = skyCache[st.look];
-    if (!g) { g = ctx.createLinearGradient(0, 0, 0, H * 0.8); g.addColorStop(0, lk.skyT); g.addColorStop(1, lk.skyB); skyCache[st.look] = g; }
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // the sun (low and big at sunset)
-    const sunset = st.look === 'sunset', sx = sunset ? 700 : 820, sy = sunset ? 250 : 92, sr = sunset ? 54 : 38;
-    ctx.fillStyle = sunset ? 'rgba(255,190,110,0.35)' : 'rgba(255,230,150,0.35)'; circle(sx, sy, sr * 1.8); ctx.fill();
-    ctx.fillStyle = lk.sun; circle(sx, sy, sr); ctx.fill();
-    // fluffy clouds drifting
-    const cx = st.cam.x * 0.06 + G.clock * 6;
-    for (let k = 0; k < 5; k++) {
-      const x = ((k * 263 - cx) % 1300 + 1300) % 1300 - 170, y = 60 + (k * 37) % 90, s = 0.8 + (k % 3) * 0.25;
-      ctx.fillStyle = sunset ? 'rgba(255,236,220,0.85)' : 'rgba(255,255,255,0.92)';
-      circle(x, y, 18 * s); ctx.fill(); circle(x + 22 * s, y - 9 * s, 23 * s); ctx.fill(); circle(x + 46 * s, y, 17 * s); ctx.fill(); rr(x - 14 * s, y, 76 * s, 17 * s, 8 * s); ctx.fill();
-    }
-  }
-  // far hills with a Ferris wheel and fair tents; red barns and silos
-  function drawFar(st, lk) {
-    const cam = st.cam;
-    for (const [par, col, base, amp] of [[0.08, lk.far, 300, 26], [0.18, lk.far2, 330, 22]]) {
-      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 16) { const wx = x + cam.x * par; ctx.lineTo(x, base + Math.sin(wx * 0.006 + par * 10) * amp + Math.sin(wx * 0.017) * 8); }
-      ctx.lineTo(W, H); ctx.fill();
-      if (par === 0.08) {
-        // the county fair far away: a Ferris wheel and striped tents (bigger and nearer in the last field)
-        const near = st.look === 'sunset' ? Math.min(1, Math.max(0, (st.tr.s - 2400) / 4000)) : 0;
-        const fx = ((1400 - cam.x * par) % 1800 + 1800) % 1800 - 300 + (st.look === 'sunset' ? 0 : 0);
-        const fy = base - 10, R = 46 + near * 40;
-        ferris(fx, fy - R - 6, R, G.clock * 0.25);
-        for (let i = 0; i < 3; i++) tent(fx + 70 + i * 46, fy + 4, ['#ff6b6b', '#ffd36b', '#6bb6ff'][i]);
-      } else {
-        const off = cam.x * par, k0 = Math.floor((off - 200) / 520), k1 = Math.floor((off + W + 200) / 520);
-        for (let k = k0; k <= k1; k++) {
-          const h = hash(k, 61), x = k * 520 + (h % 200) - off, wx = x + off;
-          const y = base + Math.sin(wx * 0.006 + par * 10) * amp + Math.sin(wx * 0.017) * 8 + 6;
-          if (h % 3 === 0) { farBarn(x, y, 0.55); if (h % 2) silo(x + 44, y, 0.55); }
-          else if (h % 3 === 1) { tree(x, y, 0.7); tree(x + 30, y + 2, 0.55); }
-          else windmill(x, y, 0.6, G.clock);
-        }
-      }
-    }
-  }
-  function ferris(x, y, R, a) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3;
-    circle(x, y, R); ctx.stroke();
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 8; i++) { const b = a + i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * R, y + Math.sin(b) * R); ctx.stroke(); }
-    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - R * 0.5, y + R + 8); ctx.lineTo(x, y); ctx.lineTo(x + R * 0.5, y + R + 8); ctx.stroke();
-    const cols = ['#ff6b6b', '#ffd36b', '#6bb6ff', '#8fe3b0', '#ff9fd0', '#c8a0ff', '#ffb36b', '#6be0d0'];
-    for (let i = 0; i < 8; i++) { const b = a + i * Math.PI / 4; ctx.fillStyle = cols[i]; rr(x + Math.cos(b) * R - 5, y + Math.sin(b) * R, 10, 8, 3); ctx.fill(); }
-  }
-  function tent(x, y, col) {
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x - 20, y); ctx.lineTo(x, y - 30); ctx.lineTo(x + 20, y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = col; for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.moveTo(x - 20 + i * 20, y); ctx.lineTo(x, y - 30); ctx.lineTo(x - 10 + i * 20, y); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = '#8a5a36'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.lineTo(x, y - 38); ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(x, y - 38, 7, 4);
-  }
-  function farBarn(x, y, s) {
-    ctx.fillStyle = '#c8483c'; ctx.fillRect(x - 24 * s, y - 34 * s, 48 * s, 34 * s);
-    ctx.fillStyle = '#7e2a22'; ctx.beginPath(); ctx.moveTo(x - 28 * s, y - 32 * s); ctx.lineTo(x - 16 * s, y - 50 * s); ctx.lineTo(x + 16 * s, y - 50 * s); ctx.lineTo(x + 28 * s, y - 32 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(80,20,20,0.25)'; ctx.fillRect(x + 8 * s, y - 34 * s, 16 * s, 34 * s);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * s; ctx.strokeRect(x - 9 * s, y - 20 * s, 18 * s, 20 * s);
-    ctx.beginPath(); ctx.moveTo(x - 9 * s, y - 20 * s); ctx.lineTo(x + 9 * s, y); ctx.moveTo(x + 9 * s, y - 20 * s); ctx.lineTo(x - 9 * s, y); ctx.stroke();
-  }
-  function silo(x, y, s) {
-    ctx.fillStyle = '#d8dce6'; ctx.fillRect(x - 9 * s, y - 60 * s, 18 * s, 60 * s);
-    ctx.fillStyle = '#a8b0c0'; ctx.beginPath(); ctx.arc(x, y - 60 * s, 9 * s, Math.PI, 0); ctx.fill();
-    ctx.fillRect(x + 3 * s, y - 60 * s, 6 * s, 60 * s);
-    ctx.fillStyle = 'rgba(90,100,120,0.35)'; for (let k = 1; k < 5; k++) ctx.fillRect(x - 9 * s, y - k * 12 * s, 18 * s, 1.5 * s);
-  }
-  function tree(x, y, s) {
-    ctx.fillStyle = '#8a5a36'; ctx.fillRect(x - 3 * s, y - 24 * s, 6 * s, 24 * s);
-    ctx.fillStyle = '#3f8a3e'; circle(x + 2 * s, y - 32 * s, 17 * s); ctx.fill(); circle(x + 13 * s, y - 25 * s, 12 * s); ctx.fill();
-    ctx.fillStyle = '#4fa04a'; circle(x - 1 * s, y - 35 * s, 16 * s); ctx.fill(); circle(x - 11 * s, y - 27 * s, 11 * s); ctx.fill(); circle(x + 9 * s, y - 29 * s, 10 * s); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.18)'; circle(x - 6 * s, y - 41 * s, 6 * s); ctx.fill();
-  }
-  function windmill(x, y, s, t) {
-    ctx.fillStyle = '#e8e2d4'; ctx.beginPath(); ctx.moveTo(x - 8 * s, y); ctx.lineTo(x - 3 * s, y - 60 * s); ctx.lineTo(x + 3 * s, y - 60 * s); ctx.lineTo(x + 8 * s, y); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * s;
-    for (let i = 0; i < 4; i++) { const a = t * 1.2 + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(x, y - 60 * s); ctx.lineTo(x + Math.cos(a) * 26 * s, y - 60 * s + Math.sin(a) * 26 * s); ctx.stroke(); }
-  }
-  // the fields behind the road: rows of hay, pumpkins or corn on a nearer band
-  function drawMid(st, lk) {
-    const cam = st.cam, par = 0.45, base = 372;
-    ctx.fillStyle = lk.field; ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 12) { const wx = x + cam.x * par; ctx.lineTo(x, base + Math.sin(wx * 0.004) * 12 + Math.sin(wx * 0.013) * 5); }
-    ctx.lineTo(W, H); ctx.fill();
-    const off = cam.x * par;
-    if (lk.crop === 'hay') {
-      // round hay bales and stripes
-      ctx.strokeStyle = lk.fieldD; ctx.lineWidth = 2;
-      for (let k = Math.floor((off - 40) / 60); k <= Math.floor((off + W + 40) / 60); k++) {
-        const x = k * 60 - off, wx = x + off, y = base + Math.sin(wx * 0.004) * 12 + Math.sin(wx * 0.013) * 5;
-        ctx.beginPath(); ctx.moveTo(x, y + 8); ctx.lineTo(x - 30, y + 60); ctx.stroke();
-        if (hash(k, 5) % 4 === 0) { ctx.fillStyle = '#f2cf63'; circle(x + 10, y + 4, 11); ctx.fill(); ctx.strokeStyle = '#c99a3a'; circle(x + 10, y + 4, 6); ctx.stroke(); ctx.strokeStyle = lk.fieldD; }
-      }
-    } else if (lk.crop === 'pumpkin') {
-      for (let k = Math.floor((off - 40) / 34); k <= Math.floor((off + W + 40) / 34); k++) {
-        const x = k * 34 - off, wx = x + off, y = base + Math.sin(wx * 0.004) * 12 + Math.sin(wx * 0.013) * 5;
-        const h = hash(k, 9);
-        ctx.strokeStyle = lk.fieldD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 17, y + 12); ctx.quadraticCurveTo(x, y + 4, x + 17, y + 12); ctx.stroke();
-        if (h % 3 !== 1) { ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.ellipse(x, y + 12 + (h % 20), 8, 6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#3f7a2a'; ctx.fillRect(x - 1, y + 5 + (h % 20), 2, 3); }
-      }
-    } else {
-      for (let k = Math.floor((off - 40) / 18); k <= Math.floor((off + W + 40) / 18); k++) {
-        const x = k * 18 - off, wx = x + off, y = base + Math.sin(wx * 0.004) * 12 + Math.sin(wx * 0.013) * 5;
-        const sway = Math.sin(G.clock * 1.5 + k * 0.7) * 2;
-        ctx.strokeStyle = '#5e9a3c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.lineTo(x + sway, y - 12); ctx.stroke();
-        ctx.fillStyle = '#f2d060'; ctx.beginPath(); ctx.ellipse(x + sway + 2, y - 4, 2.5, 5, 0.3, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-  }
-  // the grassy bank behind the road: a wooden fence, flowers
-  function drawBank(st, lk) {
-    const cam = st.cam, x0 = Math.floor((cam.x - 20) / 8) * 8, x1 = cam.x + W + 20;
-    ctx.fillStyle = lk.grass; ctx.beginPath(); ctx.moveTo(x0, H);
-    for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) - 26);
-    ctx.lineTo(x1, H); ctx.closePath(); ctx.fill();
-    // the fence (behind the tossers): posts and two rails
-    for (const dy of [44, 58]) {
-      for (const [col, lw, off] of [['#8a5a36', 4.5, 0.8], ['#c89a6a', 3, 0], ['rgba(255,240,210,0.6)', 1, -0.9]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, gyAt(st, x) - 26 - dy + off); ctx.stroke(); }
-    }
-    for (let x = Math.floor(x0 / 80) * 80; x < x1; x += 80) {
-      const y = gyAt(st, x) - 26;
-      ERICH.put('ttpost' + (hash(x, 5) % 3), 14, 76, 7, 70, c => {
-        c.fillStyle = 'rgba(40,30,10,0.2)'; c.beginPath(); c.ellipse(1, 0, 7, 2, 0, 0, Math.PI * 2); c.fill();
-        ERICH.board(c, -3.5, -64, 7, 64, { col: '#a8784a', seed: 160 + hash(x, 5) % 3, vert: true, r: 1, nails: false, lw: 1.1 });
-        c.fillStyle = '#a8784a'; c.strokeStyle = shade('#a8784a', 0.42); c.lineWidth = 1.1; c.beginPath(); c.moveTo(-3.5, -64); c.lineTo(0, -69); c.lineTo(3.5, -64); c.closePath(); c.fill(); c.stroke();
-        ERICH.nails(c, [[0, -47], [0, -33]], 1.1);
-      }, x, y);
-    }
-    for (let x = Math.floor(x0 / 34) * 34; x < x1; x += 34) {
-      const h = hash(x, 23), y = gyAt(st, x) - 24;
-      if (h % 4 === 0) { ctx.fillStyle = ['#ffffff', '#ffd36b', '#ff9fd0'][h % 3]; circle(x + (h % 20), y - 4, 3); ctx.fill(); }
-    }
-  }
-  // the dirt road along the ground, grass in front of it, creeks under the little bridges
-  function drawRoad(st, lk) {
-    const cam = st.cam, x0 = Math.floor((cam.x - 20) / 8) * 8, x1 = cam.x + W + 20;
-    // creeks under bridges
-    for (const cr of st.c.creeks) {
-      if (cr.x1 < x0 || cr.x0 > x1) continue;
-      ctx.fillStyle = '#6ec6f0'; rr(cr.x0 - 10, cr.y - 6, cr.x1 - cr.x0 + 20, H - cr.y + 10, 10); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
-      for (let k = 0; k < 4; k++) { const yy = cr.y + 40 + k * 26, xx = cr.x0 + ((G.clock * 30 + k * 40) % (cr.x1 - cr.x0)); ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + 18, yy); ctx.stroke(); }
-    }
-    // the road surface: a dirt band
-    ctx.fillStyle = lk.dirt; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) - 12);
-    for (let x = x1; x >= x0; x -= 8) ctx.lineTo(x, gyAt(st, x) + 8);
-    ctx.closePath(); ctx.fill();
-    const band = (dy0, dy1, col) => { ctx.fillStyle = col; ctx.beginPath(); for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) + dy0); for (let x = x1; x >= x0; x -= 8) ctx.lineTo(x, gyAt(st, x) + dy1); ctx.closePath(); ctx.fill(); };
-    const line = (dy, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) + dy); ctx.stroke(); };
-    band(-12, -8, tint(lk.dirt, 0.18));             // the sunny crown
-    band(2, 8, shade(lk.dirt, 0.14));               // the shaded lower edge
-    line(-11, 'rgba(255,255,255,0.35)', 1.5);
-    // two wheel ruts: a dark groove with a lit lip under it
-    line(-6, shade(lk.dirtD, 0.1), 2.4); line(-4.4, 'rgba(255,240,210,0.35)', 1.2);
-    line(1, shade(lk.dirtD, 0.05), 2); line(2.4, 'rgba(255,240,210,0.25)', 1);
-    // tyre tread marks in the ruts
-    ctx.strokeStyle = 'rgba(90,60,30,0.28)'; ctx.lineWidth = 1.4; ctx.beginPath();
-    for (let x = Math.floor(x0 / 9) * 9; x < x1; x += 9) { const y = gyAt(st, x); ctx.moveTo(x, y - 8); ctx.lineTo(x + 3, y - 6); ctx.moveTo(x + 4, y - 1); ctx.lineTo(x + 7, y + 1); }
-    ctx.stroke();
-    // crumbs of soil (dark and light) and wisps of straw
-    ctx.fillStyle = shade(lk.dirtD, 0.15); ctx.beginPath();
-    for (let x = Math.floor(x0 / 7) * 7; x < x1; x += 7) { const h = hash(x, 43); if (h % 3) continue; ctx.rect(x + (h % 5), gyAt(st, x) - 10 + ((h >>> 4) % 17), 1.6, 1.6); }
-    ctx.fill();
-    ctx.fillStyle = tint(lk.dirt, 0.4); ctx.beginPath();
-    for (let x = Math.floor(x0 / 11) * 11; x < x1; x += 11) { const h = hash(x, 47); if (h % 3) continue; ctx.rect(x + (h % 7), gyAt(st, x) - 10 + ((h >>> 4) % 16), 1.4, 1.4); }
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(242,207,99,0.85)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = Math.floor(x0 / 37) * 37; x < x1; x += 37) { const h = hash(x, 49); if (h % 3) continue; const y = gyAt(st, x) - 9 + (h % 12), a = (h % 7) * 0.4; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 2); }
-    ctx.stroke();
-    // shaded pebbles and the odd clod
-    for (let x = Math.floor(x0 / 23) * 23; x < x1; x += 23) {
-      const h = hash(x, 41); if (h % 3 === 2) continue;
-      const v = (h >>> 3) % 6, px = x + (h % 17), py = gyAt(st, px) - 9 + ((h >>> 6) % 14);
-      ERICH.put('ttpeb' + v + lk.dirt, 16, 12, 8, 7, c => {
-        if (v < 4) ERICH.pebble(c, 0, 0, 2.6 + v * 0.7, 1.9 + v * 0.4, ['#b8ab96', '#9a8f80', '#c8bca4', '#8a8a92'][v], 31 + v);
-        else ERICH.pebble(c, 0, 0, 3.4 + (v - 4), 2.4, shade(lk.dirt, 0.18), 41 + v);
-      }, px, py);
-    }
-    // grass tufts nibbling at the road's upper edge
-    for (let x = Math.floor(x0 / 19) * 19; x < x1; x += 19) {
-      const h = hash(x, 53); if (h % 4) continue;
-      const y = gyAt(st, x) - 11;
-      ctx.strokeStyle = lk.grassD; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath();
-      ctx.moveTo(x, y); ctx.lineTo(x - 3, y - 6); ctx.moveTo(x + 2, y); ctx.lineTo(x + 3, y - 7); ctx.moveTo(x + 4, y); ctx.lineTo(x + 7, y - 5); ctx.stroke();
-      ctx.strokeStyle = lk.grass; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 1, y); ctx.lineTo(x, y - 5); ctx.stroke();
-    }
-    // grass in front (below the road) down to the bottom
-    ctx.fillStyle = lk.grass; ctx.beginPath(); ctx.moveTo(x0, H + 10);
-    for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) + 6);
-    ctx.lineTo(x1, H + 10); ctx.closePath(); ctx.fill();
-    { const gg = ctx.createLinearGradient(0, 420, 0, H); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(1, 'rgba(30,70,20,0.22)'); ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(x0, H + 10); for (let x = x0; x <= x1; x += 16) ctx.lineTo(x, gyAt(st, x) + 8); ctx.lineTo(x1, H + 10); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = lk.grassD; ctx.lineWidth = 3; ctx.beginPath();
-    for (let x = x0; x <= x1; x += 8) ctx.lineTo(x, gyAt(st, x) + 7);
-    ctx.stroke();
-    // the near grass texture: dense blades, clover, daisies and buttercups (cached lawn tiles, three variants of 240 px,
-    // copied in 24 px slices that each sit just under the road's lower edge, so nothing needs a clip)
-    for (let k = Math.floor(x0 / 24); k * 24 < x1; k++) {
-      let top = 0;
-      for (let x = k * 24; x <= k * 24 + 24; x += 8) top = Math.max(top, gyAt(st, x) + 8);
-      const v = hash(Math.floor(k / 10), 67) % 3, sl = ((k % 10) + 10) % 10;
-      ERICH.put('ttlawn' + st.look + v + '_' + sl, 24, 240, 0, 0, c => { c.translate(-sl * 24, 0); ERICH.grassTile(c, 240, 240, { base: lk.grass, seed: 70 + v * 13, fill: false, flowers: 0.7 }); }, k * 24, Math.floor(top));
-    }
-    // mown stripes across the near grass
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    for (let x = Math.floor(x0 / 120) * 120; x < x1; x += 240) { ctx.beginPath(); ctx.moveTo(x, gyAt(st, x) + 10); ctx.lineTo(x + 120, gyAt(st, x + 120) + 10); ctx.lineTo(x + 60, H + 10); ctx.lineTo(x - 60, H + 10); ctx.closePath(); ctx.fill(); }
-    // bridges: planks and rails over the creeks
-    for (const cr of st.c.creeks) {
-      if (cr.x1 < x0 || cr.x0 > x1) continue;
-      const bw = Math.round(cr.x1 - cr.x0 + 8);
-      ERICH.put('ttbridge' + bw, bw + 8, 90, 4, 14, c => {
-        for (const px of [4, bw - 4]) ERICH.board(c, px - 5, 16, 10, 62, { col: '#8a5a36', seed: px + 7, vert: true, r: 1.5, nails: false, lw: 1.2 });
-        for (let x = 0, i = 0; x < bw; x += 14, i++) ERICH.board(c, x, -10, Math.min(14, bw - x), 18, { col: ['#c8955a', '#bf8c52', '#d09c62'][i % 3], seed: 100 + i, vert: true, r: 1, nails: false, lw: 1 });
-        ERICH.nails(c, Array.from({ length: Math.ceil(bw / 14) }, (_, i) => [i * 14 + 7, -6]), 1.2);
-        c.fillStyle = 'rgba(40,20,5,0.3)'; c.fillRect(0, 8, bw, 3);
-        ERICH.board(c, 0, 8, bw, 6, { col: '#8a5a36', seed: 140, r: 1, lw: 1, nails: true });
-      }, cr.x0 - 4, cr.y);
-    }
-    // tufts of grass and flowers in front
-    for (let x = Math.floor(x0 / 26) * 26; x < x1; x += 26) {
-      const h = hash(x, 77), y = gyAt(st, x) + 22 + (h % 60);
-      if (y > H - 6) continue;
-      ctx.strokeStyle = lk.grassD; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 3, y - 8); ctx.moveTo(x + 3, y); ctx.lineTo(x + 5, y - 9); ctx.stroke();
-      if (h % 5 === 0) { ctx.fillStyle = ['#ffffff', '#ffd36b', '#ff9fd0', '#c8a0ff'][h % 4]; circle(x + 1, y - 10, 3); ctx.fill(); }
-    }
-  }
-  function drawSign(st, s) {
-    const cam = st.cam;
-    if (s.x < cam.x - 400 || s.x > cam.x + W + 400) return;
-    const y = gyAt(st, s.x) - 22, top = y - 176; // the board sits up high, over the rig and its load
-    ctx.font = '700 15px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(s.text).width + 24;
-    ERICH.put('ttsignpost' + Math.round(y - top - 30), 12, Math.round(y - top - 30) + 4, 6, 0, c => ERICH.board(c, -3.5, 0, 7, Math.round(y - top - 30), { col: '#8a5a36', seed: 171, vert: true, r: 1, nails: false, lw: 1.1 }), s.x, top + 30);
-    ctx.fillStyle = 'rgba(40,30,20,0.18)'; ctx.beginPath(); ctx.ellipse(s.x, y + 1, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(40,30,20,0.18)'; rr(s.x - w / 2 + 3, top + 4, w, 34, 8); ctx.fill();
-    ctx.fillStyle = '#fff6dc'; ctx.strokeStyle = '#a8784a'; ctx.lineWidth = 3; rr(s.x - w / 2, top, w, 34, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(168,120,74,0.18)'; ctx.beginPath(); ctx.rect(s.x - w / 2 + 3, top + 25, w - 6, 6); ctx.fill();
-    ctx.fillStyle = '#a8784a'; circle(s.x - w / 2 + 7, top + 7, 1.6); ctx.fill(); circle(s.x + w / 2 - 7, top + 7, 1.6); ctx.fill();
-    text(s.text, s.x, top + 17.5, 15, C.ink, 'center', 'body');
-  }
-  // a little yellow warning sign before every bump
-  function drawBumpSign(st, b) {
-    const x = b.x - 150;
-    if (x < st.cam.x - 60 || x > st.cam.x + W + 60 || b.kind === 'plank' && b !== st.c.bumps.find(q => q.kind === 'plank' && Math.abs(q.x - b.x) < 400)) return;
-    const y = gyAt(st, x) - 22, big = b.size === 2;
-    // (faint while the tractor drives past it, so it doesn't look like it sits on the hood)
-    const tx = st.tr.s + 40, fade = Math.abs(x - tx) < 100 ? 0.3 + 0.7 * Math.abs(x - tx) / 100 : 1;
-    ctx.save(); ctx.globalAlpha *= fade;
-    ctx.fillStyle = '#7a6a5a'; ctx.fillRect(x - 2, y - 40, 4, 40);
-    ctx.save(); ctx.translate(x, y - 52); ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(-12, -12, 24, 24, 3); ctx.fill(); ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(x - 9, y - 47); ctx.quadraticCurveTo(x, y - (big ? 66 : 60), x + 9, y - 47); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  }
-  function drawBump(st, b) {
-    const y = gyAt(st, b.x), slow = Math.abs(st.tr.v) <= b.safe;
-    void slow;
-    if (b.kind === 'r' || b.kind === 'R') {
-      const s = b.kind === 'R' ? 1.5 : 1;
-      ERICH.put('ttrock' + b.kind, 52, 34, 26, 26, c => ttPaintRock(c, s), b.x, y);
-    } else if (b.kind === 'u') {
-      ERICH.put('ttpothole', 52, 20, 26, 10, c => {
-        c.fillStyle = 'rgba(70,45,20,0.6)'; c.beginPath(); c.ellipse(0, -2, 20, 5, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(40,25,10,0.55)'; c.beginPath(); c.ellipse(1, -1, 14, 3.2, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(140,190,220,0.45)'; c.beginPath(); c.ellipse(2, -0.5, 9, 1.8, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(-2, -1.3, 5, 0.9);
-        c.strokeStyle = 'rgba(255,235,200,0.55)'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -2, 20, 5, 0, 0.15, Math.PI - 0.15); c.stroke();
-        c.fillStyle = '#7a5530'; for (const [cx, cy] of [[-22, -3], [21, -2], [-18, 1], [17, 2]]) { c.beginPath(); c.arc(cx, cy, 1.5, 0, Math.PI * 2); c.fill(); }
-      }, b.x, y);
-    } else if (b.kind === 'H') {
-      ctx.strokeStyle = 'rgba(255,240,210,0.45)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 22, y - 9); ctx.quadraticCurveTo(b.x - 6, y - 14, b.x + 6, y - 12); ctx.stroke();
-      ctx.strokeStyle = 'rgba(90,60,30,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 20, y + 4); ctx.quadraticCurveTo(b.x, y - 6, b.x + 20, y + 4); ctx.stroke();
-      ctx.fillStyle = 'rgba(90,60,30,0.18)'; ctx.beginPath(); ctx.ellipse(b.x + 14, y + 4, 12, 3, 0, 0, Math.PI * 2); ctx.fill();
-      for (const [dx, dy, v] of [[-10, -4, 1], [8, -2, 3], [16, 2, 0]]) ERICH.put('ttpeb' + v + lk0(st), 16, 12, 8, 7, c => ERICH.pebble(c, 0, 0, 2.6 + v * 0.7, 1.9 + v * 0.4, ['#b8ab96', '#9a8f80', '#c8bca4', '#8a8a92'][v], 31 + v), b.x + dx, y + dy);
-    } else if (b.kind === 'L') {
-      ERICH.put('ttlog', 64, 24, 30, 18, c => { ERICH.shadow(c, 2, 0, 28, 3, 0.2); c.save(); c.translate(-26, -6.5); ERICH.log(c, 52, 6.5, { col: '#a8703a', seed: 23, moss: '#6fae4a', lw: 2 }); c.restore(); }, b.x, y);
-    }
-  }
-  /* farmers, the kid, the baler and the pumpkin catapult at the roadside */
-  function drawTosser(st, tz) {
-    const y = gyAt(st, tz.x) - 18, arm = clamp(tz.arm / 0.4, 0, 1), done = tz.i >= tz.items.length;
-    const next = done ? null : tz.items[tz.i];
-    if (tz.kind === 'farmer' || tz.kind === 'kid') {
-      const s = tz.kind === 'kid' ? 0.66 : 0.88, x = tz.x;
-      // a pile of what's left to toss
-      for (let i = tz.i; i < tz.items.length; i++) drawItem(tz.items[i].toLowerCase(), x - 30 - (i - tz.i) * 8 * s, y - 8 - (i - tz.i) * 5, 0, 1, false, 0.7);
-      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-      // legs and overalls
-      ctx.fillStyle = '#3f6fb8'; rr(-11, -30, 22, 30, 5); ctx.fill();
-      ctx.fillStyle = '#5a3a22'; ctx.fillRect(-10, -4, 8, 4); ctx.fillRect(2, -4, 8, 4);
-      // shirt
-      ctx.fillStyle = tz.kind === 'kid' ? '#ff9f43' : '#d8483c'; rr(-12, -52, 24, 26, 7); ctx.fill();
-      ctx.fillStyle = '#3f6fb8'; ctx.fillRect(-7, -46, 4, 18); ctx.fillRect(3, -46, 4, 18);
-      // arms: up when tossing
-      ctx.strokeStyle = '#f2c09a'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-      for (const sx of [-10, 10]) { const sg = Math.sign(sx); ctx.beginPath(); ctx.moveTo(sx, -46); ctx.lineTo(sx + sg * lerp(5, 4, arm), -46 + lerp(14, -20, arm)); ctx.stroke(); }
-      // head, hat
-      ctx.fillStyle = '#f2c09a'; circle(0, -62, 10); ctx.fill();
-      ctx.fillStyle = C.ink; circle(-3.5, -63, 1.6); ctx.fill(); circle(3.5, -63, 1.6); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -60, 4, 0.2, Math.PI - 0.2); ctx.stroke();
-      if (tz.kind === 'kid') { ctx.fillStyle = '#6bb6ff'; ctx.beginPath(); ctx.arc(0, -66, 10, Math.PI, 0); ctx.fill(); ctx.fillRect(0, -68, 15, 4); }
-      else { ctx.fillStyle = '#f2d27a'; ctx.beginPath(); ctx.ellipse(0, -70, 18, 4.5, 0, 0, Math.PI * 2); ctx.fill(); rr(-9, -82, 18, 13, 5); ctx.fill(); ctx.fillStyle = '#d8483c'; ctx.fillRect(-9, -73, 18, 3); }
-      if (next && arm < 0.2) drawItem(next.toLowerCase(), 0, -86, 0, 1, false, 0.7);
-      ctx.restore();
-    } else if (tz.kind === 'baler') {
-      const x = tz.x;
-      ctx.fillStyle = '#2f9a5a'; rr(x - 40, y - 52, 70, 42, 8); ctx.fill();
-      ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 40, y - 34, 70, 6);
-      ctx.fillStyle = '#2a2a3a'; circle(x - 22, y - 10, 11); ctx.fill(); circle(x + 14, y - 10, 11); ctx.fill();
-      ctx.fillStyle = '#c8ccd8'; circle(x - 22, y - 10, 4); ctx.fill(); circle(x + 14, y - 10, 4); ctx.fill();
-      // the chute pointing forward and up
-      ctx.save(); ctx.translate(x + 24, y - 44); ctx.rotate(-0.6 - arm * 0.25);
-      ctx.fillStyle = '#257a48'; ctx.fillRect(0, -9, 34, 18); ctx.restore();
-      ctx.fillStyle = '#ffffff'; ctx.font = '700 11px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BALER', x - 5, y - 40);
-      if (arm > 0) for (let i = 0; i < 3; i++) { ctx.fillStyle = 'rgba(242,207,99,0.7)'; circle(x + 40 + i * 6, y - 66 - i * 6, 2.5); ctx.fill(); }
-    } else {
-      // the pumpkin catapult: a wooden frame with a spoon arm
-      const x = tz.x;
-      ctx.fillStyle = '#a8703a'; ctx.strokeStyle = '#6e4420'; ctx.lineWidth = 2;
-      rr(x - 30, y - 16, 60, 10, 4); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x - 16, y - 12); ctx.lineTo(x - 2, y - 44); ctx.lineTo(x + 12, y - 12); ctx.stroke();
-      ctx.fillStyle = '#2a2a3a'; circle(x - 20, y - 6, 7); ctx.fill(); circle(x + 20, y - 6, 7); ctx.fill();
-      const since = 0.4 - tz.arm, swing = tz.arm <= 0 ? 0 : since < 0.08 ? since / 0.08 : Math.max(0, 1 - (since - 0.08) / 0.32);
-      ctx.save(); ctx.translate(x - 2, y - 40); ctx.rotate(lerp(Math.PI + 0.35, Math.PI * 2 - 1.0, swing));
-      ctx.strokeStyle = '#8a5a36'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(40, 0); ctx.stroke();
-      ctx.fillStyle = '#6e4420'; ctx.beginPath(); ctx.ellipse(42, 4, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
-      if (next && arm <= 0.05) drawItem(next.toLowerCase(), 42, 13, Math.PI, 1, false, 0.8);
-      ctx.restore();
-      for (let i = tz.i; i < tz.items.length; i++) drawItem(tz.items[i].toLowerCase(), x + 40 + ((i - tz.i) % 2) * 18, y - 10 - Math.floor((i - tz.i) / 2) * 16, 0, 1, false, 0.8);
-    }
-  }
-  // hay bale, pumpkin or golden corn at (x, y) (centre)
-  function drawItem(k, x, y, rot, alpha, gold, s) {
-    s = s || 1;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s, s);
-    if (alpha != null && alpha < 1) ctx.globalAlpha *= alpha;
-    if (k === 'b') ERICH.put('ttbale' + (gold ? 'g' : ''), 48, 32, 24, 16, c => ERICH.bale(c, 40, 24, gold), 0, 0);
-    else if (k === 'p') ERICH.put('ttpumpkin', 40, 40, 20, 20, c => ERICH.pumpkin(c, 16, 13), 0, 0);
-    else {
-      ctx.fillStyle = '#7fc84a'; ctx.beginPath(); ctx.ellipse(-6, 2, 12, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(-6, -2, 12, 4, 0.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#c8961a'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(4, 0, 13, 6.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffe98a'; for (let i = -2; i <= 2; i++) { circle(4 + i * 4.5, -2, 1.4); ctx.fill(); circle(4 + i * 4.5, 2, 1.4); ctx.fill(); }
-      const tw = 0.5 + 0.5 * Math.sin(G.clock * 8 + x * 0.1);
-      ctx.fillStyle = 'rgba(255,255,255,' + (0.6 * tw) + ')'; starPath(14, -8, 5, 2, G.clock); ctx.fill();
-    }
-    ctx.restore();
-  }
-  /* the hay wagon: wheels, deck, front rack, the stack, the wobble meter, the gold rope and scarecrow */
-  function drawWagon(st) {
-    const tc = tcOf(st), tr = st.tr, pose = tractorPose(st), sl = deckSlope(st);
-    const dl = tc - S.deckHalf, dr = tc + S.deckHalf, yl = deckTop(st, dl), yr = deckTop(st, dr);
-    // the drawbar to the tractor's hitch
-    const hitch = toWorld(pose, -40, 6);
-    ctx.strokeStyle = '#5a4030'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(dr - 6, yr + 12); ctx.lineTo(hitch.x, hitch.y); ctx.stroke();
-    // a soft shadow on the road under the wagon
-    ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.beginPath(); ctx.ellipse(tc, gyAt(st, tc) + 1, S.deckHalf + 14, 6, 0, 0, Math.PI * 2); ctx.fill();
-    // wheels
-    for (const wx of [tc - S.wheelOff, tc + S.wheelOff]) {
-      const wy = gyAt(st, wx) - S.wheelR;
-      ctx.fillStyle = '#2a2a3a'; circle(wx, wy, S.wheelR); ctx.fill();
-      ctx.fillStyle = '#ffd23f'; circle(wx, wy, S.wheelR - 5); ctx.fill();
-      ctx.strokeStyle = '#b8901a'; ctx.lineWidth = 2.5;
-      for (let i = 0; i < 3; i++) { const a = tr.s / S.wheelR + i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(wx - Math.cos(a) * (S.wheelR - 6), wy - Math.sin(a) * (S.wheelR - 6)); ctx.lineTo(wx + Math.cos(a) * (S.wheelR - 6), wy + Math.sin(a) * (S.wheelR - 6)); ctx.stroke(); }
-      ctx.fillStyle = '#b8901a'; circle(wx, wy, 3.5); ctx.fill();
-      // the axle frame to the deck
-      ctx.fillStyle = '#5a4030'; ctx.fillRect(wx - 4, deckTop(st, wx) + 10, 8, Math.max(2, wy - deckTop(st, wx) - 10));
-    }
-    // the front rack (ladder) behind the stack
-    ctx.save(); ctx.translate(dr, yr); ctx.rotate(sl);
-    ERICH.put('ttrack', 36, 104, 32, 98, c => {
-      for (let yy = -20; yy >= -88; yy -= 22) ERICH.board(c, -29, yy - 2, 26, 4.5, { col: '#b8804a', seed: 240 - yy, r: 1.5, nails: false, lw: 0.9, knots: 0 });
-      for (const px of [-26, -6]) ERICH.board(c, px - 2.6, -93, 5.2, 94, { col: '#a8703a', seed: 250 + px, vert: true, r: 2.4, nails: false, lw: 1.1 });
-      for (let yy = -20; yy >= -88; yy -= 22) ERICH.nails(c, [[-26, yy], [-6, yy]], 1.1);
-    }, 0, 0);
-    ctx.restore();
-    // the stack (back to front, bottom to top)
-    for (let n = 0; n < st.stack.length; n++) {
-      const q = st.stack[n], sp = slotPos(st, n);
-      let x = sp.x, y = sp.y;
-      if (q.anim < 1) { const u = smooth(q.anim); x = lerp(q.fx, sp.x, u); y = lerp(q.fy, sp.y, u) - Math.sin(u * Math.PI) * 40; }
-      drawItem(q.k, x, y, (sl + (sp.row ? Math.sin(G.clock * 9 + n) * st.wobShow * 0.06 : 0)), 1, false);
-    }
-    // the gold rope over the load
-    if (st.gold.rope && st.stack.length) {
-      const top = slotPos(st, st.stack.length - 1).y - 14;
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 4;
-      for (const xx of [-50, 0, 50]) { ctx.beginPath(); ctx.moveTo(tc + xx - 30, deckTop(st, tc + xx - 30)); ctx.quadraticCurveTo(tc + xx, top - 10, tc + xx + 30, deckTop(st, tc + xx + 30)); ctx.stroke(); }
-    }
-    // the deck itself (in front of the stack)
-    ctx.save(); ctx.transform(1, (yr - yl) / (dr - dl), 0, 1, dl, yl);
-    ERICH.put('ttdeck' + Math.round(dr - dl), Math.round(dr - dl) + 8, 20, 4, 4, c => {
-      const L = Math.round(dr - dl);
-      for (let x = 0, i = 0; x < L; x += 27, i++) ERICH.board(c, x, 0, Math.min(27, L - x), 12, { col: ['#c8955a', '#be8c52', '#d29e62'][i % 3], seed: 200 + i, r: 0, nails: false, lw: 1, edge: '#7a5030', knots: i % 2 });
-      ERICH.board(c, 0, 0, L, 4, { col: '#d8a868', seed: 230, r: 0, nails: false, lw: 1, edge: '#7a5030', knots: 0 });
-      for (let x = 0; x < L; x += 27) ERICH.nails(c, [[x + 4, 8], [x + 23, 8]], 1.3);
-      c.fillStyle = 'rgba(40,20,5,0.3)'; c.fillRect(0, 12, L, 3);
-      c.strokeStyle = '#7a5030'; c.lineWidth = 2.5; c.strokeRect(0, 0, L, 12);
-    }, 0, 0);
-    ctx.restore();
-    // the gold scarecrow riding at the back
-    if (st.gold.scare) drawScarecrow(dl + 14, deckTop(st, dl + 14));
-    // the wobble meter on the back of the wagon
-    const mx = dl - 16, my = yl - 64, w = st.wobShow;
-    ctx.fillStyle = 'rgba(28,26,54,0.75)'; rr(mx - 9, my - 4, 18, 66, 8); ctx.fill();
-    const fh = 58 * clamp(w, 0, 1);
-    ctx.fillStyle = st.gold.rope ? C.gold : w < 0.45 ? '#7fd05a' : w < 0.75 ? '#ffd23f' : (Math.sin(G.clock * 16) > 0 ? '#ff6a5a' : '#ffa08a');
-    if (fh > 1) { rr(mx - 5, my + 58 - fh, 10, fh, 5); ctx.fill(); }
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; rr(mx - 9, my - 4, 18, 66, 8); ctx.stroke();
-    // the spill line, and a little wobbly stack of bales on top
-    ctx.fillStyle = '#ff6a5a'; ctx.fillRect(mx - 9, my - 1, 18, 2);
-    const wig = Math.sin(G.clock * (5 + w * 12)) * (1 + w * 3);
-    drawItem('b', mx - wig * 0.3, my - 14, wig * 0.03, 1, st.gold.rope, 0.42);
-    drawItem('b', mx + wig, my - 25, wig * 0.06, 1, st.gold.rope, 0.42);
-    if (st.gold.rope) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(mx - 9, my - 30); ctx.lineTo(mx + 9, my - 8); ctx.stroke(); }
-  }
-  const lk0 = st => st.look;
-  // a roadside rock (bottom middle at 0,0): a faceted shaded stone with a crack, specks and a cap of moss
-  function ttPaintRock(c, s) {
-    c.fillStyle = 'rgba(60,40,20,0.22)'; c.beginPath(); c.ellipse(3 * s, 1.5, 17 * s, 3.5 * s, 0, 0, Math.PI * 2); c.fill();
-    const path = () => { c.beginPath(); c.moveTo(-14 * s, 2); c.lineTo(-11 * s, -8 * s); c.lineTo(-3 * s, -13 * s); c.lineTo(5 * s, -12.5 * s); c.lineTo(11 * s, -8 * s); c.lineTo(14 * s, 2); c.closePath(); };
-    path(); c.fillStyle = '#9aa0ae'; c.fill();
-    c.save(); path(); c.clip();
-    c.fillStyle = '#b4bac6'; c.beginPath(); c.moveTo(-11 * s, -8 * s); c.lineTo(-3 * s, -13 * s); c.lineTo(5 * s, -12.5 * s); c.lineTo(1 * s, -6 * s); c.lineTo(-8 * s, -4 * s); c.closePath(); c.fill();
-    c.fillStyle = '#767c8e'; c.beginPath(); c.moveTo(5 * s, -12.5 * s); c.lineTo(11 * s, -8 * s); c.lineTo(14 * s, 2); c.lineTo(2 * s, 2); c.lineTo(1 * s, -6 * s); c.closePath(); c.fill();
-    for (let i = 0; i < 12; i++) { c.fillStyle = i % 3 ? 'rgba(60,64,80,0.4)' : 'rgba(255,255,255,0.45)'; c.beginPath(); c.arc((ERICH.fr(i, 7 + s) - 0.5) * 24 * s, -ERICH.fr(i, 9) * 10 * s, 0.7 + (i % 2) * 0.4, 0, Math.PI * 2); c.fill(); }
-    c.restore();
-    c.strokeStyle = '#4c5266'; c.lineWidth = 1; c.lineCap = 'round'; c.beginPath(); c.moveTo(-1 * s, -11 * s); c.lineTo(1 * s, -6 * s); c.lineTo(-1 * s, -1 * s); c.stroke();
-    path(); c.strokeStyle = '#5c6278'; c.lineWidth = 1.8; c.lineJoin = 'round'; c.stroke();
-    c.fillStyle = '#6fae4a'; c.beginPath(); c.ellipse(-6 * s, -10 * s, 4 * s, 2 * s, -0.4, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#a6dc7a'; c.beginPath(); c.arc(-7 * s, -11 * s, 1.1 * s, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#4a9a3c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(13 * s, 2); c.lineTo(15 * s, -4 * s); c.moveTo(14.5 * s, 2); c.lineTo(18 * s, -3 * s); c.stroke();
-  }
-  function drawScarecrow(x, y) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.strokeStyle = '#8a5a36'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -58); ctx.moveTo(-18, -40); ctx.lineTo(18, -40); ctx.stroke();
-    ctx.fillStyle = C.gold; rr(-9, -48, 18, 24, 5); ctx.fill();
-    ctx.fillStyle = '#ffe9a0'; circle(0, -56, 8); ctx.fill();
-    ctx.fillStyle = '#c8961a'; ctx.beginPath(); ctx.ellipse(0, -63, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); rr(-6, -72, 12, 9, 3); ctx.fill();
-    ctx.fillStyle = C.ink; circle(-3, -57, 1.4); ctx.fill(); circle(3, -57, 1.4); ctx.fill();
-    ctx.restore();
-  }
-  /* the little red tractor (rear axle at the pose, leaning with the road) */
-  function drawTractor(st) {
-    const pose = tractorPose(st), tr = st.tr;
-    { const sx = pose.x + 30; ctx.fillStyle = 'rgba(60,40,20,0.2)'; ctx.beginPath(); ctx.ellipse(sx, gyAt(st, sx) + 1, 78, 7, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.save(); ctx.translate(pose.x, pose.y); ctx.rotate(pose.a);
-    // cab roof posts and the sun roof (behind the driver)
-    ctx.strokeStyle = '#3a3a4a'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-30, -30); ctx.lineTo(-30, -92); ctx.moveTo(16, -30); ctx.lineTo(16, -92); ctx.stroke();
-    ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#b8901a'; ctx.lineWidth = 2.5; rr(-40, -100, 66, 11, 5); ctx.fill(); ctx.stroke();
-    // body and hood
-    ctx.fillStyle = '#e8443a'; ctx.strokeStyle = '#8e2a22'; ctx.lineWidth = 3;
-    rr(-14, -26, 40, 26, 6); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(20, -40); ctx.lineTo(96, -34); ctx.lineTo(100, -4); ctx.lineTo(20, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.moveTo(26, -36); ctx.lineTo(90, -31); ctx.lineTo(90, -27); ctx.lineTo(26, -31); ctx.closePath(); ctx.fill();
-    // grille and headlight
-    ctx.fillStyle = '#b8b8c8'; rr(92, -30, 9, 24, 3); ctx.fill();
-    ctx.strokeStyle = '#7a7a8a'; ctx.lineWidth = 1.5; for (let yy = -26; yy < -8; yy += 5) { ctx.beginPath(); ctx.moveTo(93, yy); ctx.lineTo(100, yy); ctx.stroke(); }
-    ctx.fillStyle = '#fff6c0'; ctx.strokeStyle = '#b8901a'; ctx.lineWidth = 2; circle(86, -38, 5); ctx.fill(); ctx.stroke();
-    // the exhaust stack
-    ctx.fillStyle = '#5a5a6a'; rr(58, -70, 7, 32, 3); ctx.fill(); ctx.fillStyle = '#3a3a4a'; rr(56, -72, 11, 5, 2); ctx.fill();
-    // the big back wheel with its fender, the small front wheel
-    const wh = (x, y, r, hub) => {
-      ctx.fillStyle = '#2a2a3a'; circle(x, y, r); ctx.fill();
-      ctx.strokeStyle = '#1a1a26'; ctx.lineWidth = 3;
-      for (let i = 0; i < 10; i++) { const a = tr.wheel * (S.rearR / r) + i * Math.PI / 5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (r - 4), y + Math.sin(a) * (r - 4)); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
-      ctx.fillStyle = '#ffd23f'; circle(x, y, hub); ctx.fill();
-      ctx.fillStyle = '#e8b81a'; circle(x, y, hub * 0.45); ctx.fill();
-    };
-    wh(0, 0, S.rearR, 13);
-    const fy = S.rearR - S.frontR;
-    wh(S.base, fy, S.frontR, 7);
-    ctx.fillStyle = '#e8443a'; ctx.strokeStyle = '#8e2a22'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, S.rearR + 5, Math.PI * 1.05, Math.PI * 1.95); ctx.lineTo(S.rearR + 5, 2); ctx.lineTo(S.rearR - 1, 2); ctx.arc(0, 0, S.rearR - 1, Math.PI * 1.95, Math.PI * 1.05, true); ctx.closePath(); ctx.fill(); ctx.stroke();
-    // the seat on top of the fender
-    ctx.fillStyle = '#3a3a4a'; rr(-24, -44, 26, 7, 3); ctx.fill(); rr(-27, -64, 7, 24, 3); ctx.fill();
-    ctx.restore();
-    drawCrew(st, 'drive');
-    ctx.save(); ctx.translate(pose.x, pose.y); ctx.rotate(pose.a);
-    // the steering wheel, in front of the driver
-    ctx.strokeStyle = '#3a3a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(22, -38); ctx.lineTo(12, -52); ctx.stroke();
-    ctx.save(); ctx.translate(11, -53); ctx.rotate(-0.5); ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(0, 0, 9, 3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    ctx.restore();
-    // the horn's sound waves
-    if (tr.honkT > 0) {
-      const hp = toWorld(pose, 100, -32);
-      ctx.globalAlpha = tr.honkT / 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(hp.x, hp.y, 12 + i * 12 + (0.5 - tr.honkT) * 60, -0.7, 0.7); ctx.stroke(); }
-      ctx.globalAlpha = 1;
-    }
-  }
-  // Pip and Bo: the driver on the seat (before the tractor body, which hides their legs), the catcher on the wagon
-  function drawCrew(st, which) {
-    for (const id of [0, 1]) {
-      const sp = seatSpot(st, id), isD = id === st.drive, hopping = sp.hop > 6;
-      if (which === 'drive' ? !(isD && !hopping) : (isD && !hopping)) continue;
-      const p = G.players[id], save = { x: p.x, y: p.y, face: p.face, sx: p.sx, sy: p.sy, vy: p.vy, stun: p.stun, alive: p.alive, blink: p.blink };
-      const sc = isD && !hopping ? 0.9 : 1;
-      ctx.save(); ctx.translate(sp.x, sp.y); ctx.rotate(sp.lean * 0.6); ctx.scale(sc, sc);
-      p.x = -PW / 2; p.y = -PH; p.alive = true; p.vy = 0;
-      p.face = isD ? 1 : st.cat.face;
-      p.stun = !isD && st.cat.stun > 0.25 ? 0.5 : 0;
-      if (isD) { p.sy = 1 + Math.sin(G.clock * 3 + id) * 0.02 - clamp(st.tr.bob * 0.01, -0.06, 0.06); p.sx = 2 - p.sy; }
-      else if (st.cat.hold) { p.sy = 0.86; p.sx = 1.14; }
-      else if (st.cat.catchT > 0) { p.sy = 0.88; p.sx = 1.12; }
-      else if (st.cat.air) { p.sy = 1.1; p.sx = 0.92; }
-      else { p.sy = 1 + Math.sin(G.clock * (st.cat.walk ? 14 : 3) + id) * (st.cat.walk ? 0.05 : 0.02); p.sx = 2 - p.sy; }
-      if (hopping) { p.sy = 1.08; p.sx = 0.94; }
-      drawPlayer(p);
-      // the catcher's arms: up and ready, or hugging the stack
-      if (!isD && !hopping) {
-        const col = PCOL[id], h = PH * p.sy;
-        ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
-        if (st.cat.hold) { ctx.beginPath(); ctx.moveTo(-9, -h * 0.55); ctx.lineTo(-20, -h * 0.75); ctx.moveTo(9, -h * 0.55); ctx.lineTo(20, -h * 0.75); ctx.stroke(); }
-        else { const up = st.cat.catchT > 0 ? 1 : 0.7; ctx.beginPath(); ctx.moveTo(-9, -h * 0.6); ctx.lineTo(-15, -h * 0.6 - 14 * up); ctx.moveTo(9, -h * 0.6); ctx.lineTo(15, -h * 0.6 - 14 * up); ctx.stroke(); }
-      }
-      ctx.restore();
-      Object.assign(p, save);
-    }
-  }
-  function drawCrow(st, b) {
-    const wing = Math.sin(b.flap) * (b.st === 'peck' ? 0.2 : 1);
-    ctx.save(); ctx.translate(b.x, b.y);
-    if (b.carry) drawItem(b.carry, 0, 22, 0.2, 1, false, 0.75);
-    const face = b.st === 'off' || b.st === 'shy' ? 1 : -1;
-    ctx.scale(face, 1);
-    ctx.fillStyle = '#2a2a3a';
-    ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); ctx.fill();
-    circle(-12, -6, 7); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(10, -2); ctx.lineTo(22, -6); ctx.lineTo(20, 4); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(10, -4 - 16 * wing); ctx.lineTo(14, -2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffb84a'; ctx.beginPath(); ctx.moveTo(-18, -7); ctx.lineTo(-25, -4 + (b.st === 'peck' ? Math.sin(G.clock * 12) * 2 : 0)); ctx.lineTo(-18, -3); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(-13, -8, 2.4); ctx.fill(); ctx.fillStyle = C.ink; circle(-13.5, -8, 1.2); ctx.fill();
-    ctx.restore();
-  }
-  function drawFlock(st, fl) {
-    if (fl.st === 'gone' || fl.x < st.cam.x - 200 || fl.x > st.cam.x + W + 200) return;
-    const roadY = gyAt(st, fl.x), u = fl.st === 'field' ? 0 : smooth(fl.walk);
-    for (let i = 0; i < fl.n; i++) {
-      const x = fl.x + i * 34 - (fl.n - 1) * 17 + (fl.st === 'leave' ? (1 - fl.walk) * 30 * (i % 2 ? 1 : -1) : 0);
-      const y = lerp(roadY - 40, roadY - 2, u) + (i % 2) * 4, step = (fl.st === 'walk' || fl.st === 'leave') ? Math.sin(G.clock * 12 + i) * 2 : 0;
-      ctx.save(); ctx.translate(x, y); ctx.scale(fl.st === 'leave' ? 1 : -1, 1);
-      if (fl.kind === 'sheep') {
-        ctx.fillStyle = '#3a3a4a'; ctx.fillRect(-9, -4, 3, 6 + step); ctx.fillRect(6, -4, 3, 6 - step);
-        ctx.fillStyle = '#ffffff'; for (const [cx, cy, r] of [[-8, -12, 8], [0, -16, 9], [8, -12, 8], [0, -8, 9]]) { circle(cx, cy, r); ctx.fill(); }
-        ctx.fillStyle = '#3a3a4a'; ctx.beginPath(); ctx.ellipse(-15, -14, 5, 6.5, 0.3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff'; circle(-17, -15, 1.6); ctx.fill();
-      } else {
-        ctx.fillStyle = '#ffa030'; ctx.fillRect(-2, -6, 2.5, 7 + step); ctx.fillRect(3, -6, 2.5, 7 - step);
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(2, -12, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-6, -14); ctx.lineTo(-10, -26); ctx.stroke();
-        ctx.fillStyle = '#ffffff'; circle(-10, -28, 4.5); ctx.fill();
-        ctx.fillStyle = '#ffa030'; ctx.beginPath(); ctx.moveTo(-14, -29); ctx.lineTo(-20, -27); ctx.lineTo(-14, -26); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = C.ink; circle(-11, -29, 1.2); ctx.fill();
-      }
-      ctx.restore();
-    }
-  }
-  // the barn at the end of the field: back part (behind the road things) and the front with the big open door
-  function drawBarn(st, front) {
-    const b = st.c.barn;
-    if (!b || b.x > st.cam.x + W + 400 || b.x + 400 < st.cam.x) return;
-    const s = b.big ? 1.25 : 1, y = gyAt(st, b.x), x = b.x;
-    const w = 300 * s, h = 170 * s;
-    if (!front) {
-      if (b.big) {
-        // bunting from the barn to a flag pole
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - 160, y - 150); ctx.quadraticCurveTo(x - 80, y - 110, x, y - h * 0.8); ctx.stroke();
-        for (let i = 0; i < 8; i++) { const u = (i + 0.5) / 8, px = lerp(x - 160, x, u), py = lerp(y - 150, y - h * 0.8, u) + Math.sin(u * Math.PI) * 18; ctx.fillStyle = ['#ff6b6b', '#ffd36b', '#6bb6ff', '#8fe3b0'][i % 4]; ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py); ctx.lineTo(px, py + 12); ctx.closePath(); ctx.fill(); }
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 162, y - 160, 4, 160);
-      }
-      // walls and roof
-      ctx.fillStyle = '#c8483c'; ctx.fillRect(x, y - h, w, h + 6);
-      ctx.strokeStyle = 'rgba(126,42,34,0.45)'; ctx.lineWidth = 2;
-      for (let xx = x + 18; xx < x + w; xx += 18) { ctx.beginPath(); ctx.moveTo(xx, y - h); ctx.lineTo(xx, y + 4); ctx.stroke(); }
-      ctx.fillStyle = '#7e2a22';
-      ctx.beginPath(); ctx.moveTo(x - 16, y - h + 4); ctx.lineTo(x + w * 0.18, y - h - 70 * s); ctx.lineTo(x + w * 0.82, y - h - 70 * s); ctx.lineTo(x + w + 16, y - h + 4); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 16, y - h, w + 32, 7);
-      // the hayloft door with hay poking out
-      ctx.fillStyle = '#5a1e18'; rr(x + w / 2 - 30, y - h - 40 * s, 60, 46, 4); ctx.fill();
-      ctx.fillStyle = '#f2cf63'; ctx.beginPath(); ctx.moveTo(x + w / 2 - 26, y - h + 6); for (let i = 0; i <= 8; i++) ctx.lineTo(x + w / 2 - 26 + i * 6.5, y - h - 8 - (i % 2) * 8); ctx.lineTo(x + w / 2 + 26, y - h + 6); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(x + w / 2 - 30, y - h - 40 * s, 60, 46);
-      // the big open door on the left: dark inside with hay
-      const dw = 120 * s, dh = 120 * s;
-      ctx.fillStyle = '#3a1a14'; ctx.fillRect(x + 20, y - dh, dw, dh + 4);
-      ctx.fillStyle = '#c8a24a'; ctx.beginPath(); ctx.moveTo(x + 20, y + 2); ctx.lineTo(x + 20, y - 30); ctx.quadraticCurveTo(x + 20 + dw / 2, y - 60, x + 20 + dw, y - 26); ctx.lineTo(x + 20 + dw, y + 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.strokeRect(x + 20, y - dh, dw, dh + 4);
-      // the open door leaf with its white X, swung to the left
-      ctx.fillStyle = '#b83c32'; ctx.fillRect(x - 40, y - dh, 58, dh + 4);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.strokeRect(x - 40, y - dh, 58, dh + 4);
-      ctx.beginPath(); ctx.moveTo(x - 40, y - dh); ctx.lineTo(x + 18, y + 4); ctx.moveTo(x + 18, y - dh); ctx.lineTo(x - 40, y + 4); ctx.stroke();
-      // the sign over the door
-      const label = b.big ? 'Big Barn' : 'Barn';
-      ctx.font = '22px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-      const lw = ctx.measureText(label).width + 26;
-      ctx.fillStyle = '#fff6dc'; ctx.strokeStyle = '#7e2a22'; ctx.lineWidth = 3; rr(x + 20 + dw / 2 - lw / 2, y - dh - 40, lw, 32, 8); ctx.fill(); ctx.stroke();
-      text(label, x + 20 + dw / 2, y - dh - 23, 22, '#c8483c', 'center');
-      if (b.big) { ctx.fillStyle = '#4a7ad8'; circle(x + w - 50, y - h - 20, 22); ctx.fill(); ctx.fillStyle = '#ffd23f'; circle(x + w - 50, y - h - 20, 14); ctx.fill(); ctx.fillStyle = '#4a7ad8'; ctx.beginPath(); ctx.moveTo(x + w - 62, y - h); ctx.lineTo(x + w - 70, y - h + 26); ctx.lineTo(x + w - 54, y - h + 14); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + w - 38, y - h); ctx.lineTo(x + w - 30, y - h + 26); ctx.lineTo(x + w - 46, y - h + 14); ctx.closePath(); ctx.fill(); text('1st', x + w - 50, y - h - 19, 13, '#7a4a00', 'center'); }
-    }
-  }
-
-  /* ---------- the HUD: clock and delivered, the two job panels, prompts ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, ps = G.players, play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-    let timeX0 = W - 14;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), n = st.delivered + ' / ' + st.totalAll;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const tw = ctx.measureText(tm).width, nw = ctx.measureText(n).width, icon = fs * 1.6, gap = fs;
-      const w = tw + gap + icon + fs * 0.4 + nw + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      drawItem('b', x0 + 15 + tw + gap + icon / 2, cy, 0, 1, false, fs / 26);
-      text(n, x0 + 15 + tw + gap + icon + fs * 0.4, cy, fs, '#ffffff', 'left', 'body');
-      timeX0 = x0;
-    }
-    if (!play) return;
-    const pl = plan(st), tr = st.tr, c = st.cat;
-    const tc = tcOf(st);
-    const honkLit = pl.honk;
-    for (const id of [0, 1]) {
-      const pw = Math.round(230 * z), ph = Math.round(58 * z), py = H - ph - 10, px = id === 0 ? 12 : W - 12 - pw;
-      // (it fades while the tractor or the wagon is right behind it)
-      const sx0 = tc - S.deckHalf - 20 - st.cam.x, sx1 = tr.s + 110 - st.cam.x;
-      const fade = sx1 > px && sx0 < px + pw && gyAt(st, st.cam.x + px + pw / 2) + 10 > py ? 0.45 : 1;
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(28,26,54,0.84)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-      ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-      const qt = quiet(id), isD = id === st.drive;
-      text(NAMES[id] + (isD ? ' · driver' : ' · catcher') + (qt ? ' (computer)' : ''), px + 12 * z, py + 14 * z, 13 * z, PCOL[id], 'left');
-      const cy = py + 27 * z, chh = 23 * z;
-      if (isD) {
-        // a speed meter: the gold mark is the field's pace; it turns red if too fast for a bump just ahead
-        const gx = px + 12 * z, gw = pw * 0.56, v = Math.max(0, tr.v);
-        ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(gx, cy, gw, chh, chh / 2); ctx.fill();
-        const tooFast = pl.bump && Math.abs(tr.v) > pl.bump.safe && Math.abs(pl.bump.x - tc) < 300;
-        const near = Math.abs(tr.v - st.c.pace) < 28;
-        ctx.fillStyle = tooFast ? (Math.sin(t * 14) > 0 ? '#ff6a5a' : '#ffa08a') : near ? '#8fe3b0' : '#9fd0ff';
-        const fw = (gw - 4) * clamp(v / S.vMax, 0, 1);
-        if (fw > 2) { rr(gx + 2, cy + 2, Math.max(chh - 4, fw), chh - 4, (chh - 4) / 2); ctx.fill(); }
-        const pxm = gx + 2 + (gw - 4) * st.c.pace / S.vMax;
-        ctx.fillStyle = C.gold; ctx.fillRect(pxm - 2, cy - 3, 4, chh + 6);
-        if (pl.bump) { const sx = gx + 2 + (gw - 4) * pl.bump.safe / S.vMax; ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 1, cy + 3, 2, chh - 6); }
-        const lab = (qt ? '' : key(id, 'right') + ' ') + (tr.v < -5 ? 'BACK' : 'SPEED');
-        // (outlined so it reads over the fill and the marks)
-        ctx.font = '700 ' + Math.round(11 * z) + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        // (at the left end, clear of the gold pace mark)
-        ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(28,26,54,0.95)'; ctx.lineWidth = 3.5 * z; ctx.strokeText(lab, gx + 9 * z, cy + chh / 2 + 0.5);
-        ctx.fillStyle = '#ffffff'; ctx.fillText(lab, gx + 9 * z, cy + chh / 2 + 0.5);
-        chip(px + 12 * z + gw + 6 * z, cy, pw - 24 * z - gw - 6 * z, chh, (qt ? '' : key(id, 'act') + ' ') + 'HONK', honkLit, tr.honkT > 0, z, t);
-      } else {
-        const moveLit = pl.cWhy !== 'none' && pl.cWhy !== 'hold' && Math.abs(pl.uWant - c.u) > 16 && pl.cWhy !== 'ready';
-        const jumpLit = pl.jumpSoon && pl.cWhy === 'jump';
-        const holdLit = pl.holdNow;
-        const cw = (pw - 24 * z - 12 * z) / 3;
-        chip(px + 12 * z, cy, cw, chh, (qt ? '' : key(id, 'lr') + ' ') + 'WALK', moveLit, !!c.walk, z, t);
-        chip(px + 12 * z + cw + 6 * z, cy, cw, chh, (qt ? '' : key(id, 'up') + ' ') + 'JUMP', jumpLit, c.air, z, t);
-        chip(px + 12 * z + 2 * (cw + 6 * z), cy, cw, chh, (qt ? '' : key(id, 'act') + ' ') + 'HOLD', holdLit, c.hold, z, t);
-      }
-      ctx.globalAlpha = 1;
-    }
-    // the message line (gold help): between the level pill and the clock when it fits, else under the field pill
-    const m = st.waiting ? { text: 'Taking a break... press anything to drive on', col: '#ffffff', t: 1, life: 2 } : st.msg;
-    if (m) {
-      let fs = big ? 20 : 14;
-      const h = big ? 32 : 26, font = n => '700 ' + n + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      ctx.font = font(14);
-      const left = 14 + ctx.measureText(levelCode(G.levelIndex) + ' · ' + G.level.def.name).width + 28 + 10, right = timeX0 - 10;
-      ctx.font = font(fs);
-      let w = ctx.measureText(m.text).width + 30, cx = W / 2 + 40, y = 12;
-      if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
-      else {
-        cx = W / 2; y = big ? 96 : 80;
-        while (w > W - 40 && fs > 11) { fs--; ctx.font = font(fs); w = ctx.measureText(m.text).width + 30; }
-      }
-      ctx.globalAlpha = clamp((m.life - m.t) / 0.3, 0, 1);
-      pill(cx, y, w, h, 'center'); text(m.text, cx, y + h / 2 + 0.5, fs, m.col, 'center', 'body'); ctx.globalAlpha = 1;
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    // prompts: the driver's over the tractor, the catcher's over the load. A hint bubble replaces that player's prompt.
-    const fs = 14 * z, yMin = big ? 100 : 84, yMax = H - Math.round(58 * z) - 18;
-    const pose = tractorPose(st);
-    const stackTop = st.stack.length ? slotPos(st, st.stack.length - 1).y - 16 : deckTop(st, tc) - 10;
-    const spot = id => (id === st.drive ? { x: pose.x - st.cam.x - 20, y: pose.y - 100, side: 1 } : { x: tc + 60 - st.cam.x, y: Math.min(stackTop, head(st).y - 12) - 30, side: -1 });
-    const placed = [];
-    const place = (id, w, h) => {
-      const sp = spot(id);
-      let top = sp.y - h;
-      // (1-player mode: keep clear of the computer's speech bubble)
-      if (typeof CPU === 'object' && cpuSolo() && !cpuOn(id)) { const cb = CPU.bubbles[1 - id]; if (cb && cb.t > 0 && Math.abs(sp.x - ps[1 - id].x) < w + 80) top = Math.min(top, ps[1 - id].y - 22 - (big ? 30 : 22) - 8 - h); }
-      const x = clamp(sp.side > 0 ? sp.x : sp.x - w, 4, W - w - 4);
-      let y = clamp(top, yMin, yMax - h);
-      for (const q of placed) if (Math.abs(q.y - y) < h + 4 && x < q.x + q.w && x + w > q.x) y = clamp(q.y - h - 6, yMin, yMax - h);
-      placed.push({ x, y, w });
-      return { x, y };
-    };
-    const say = (id, str, col, pulse) => {
-      if (quiet(id) || st.hints[id] || !str) return;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(str).width + 20 * z, h = fs + 12 * z, o = place(id, w, h);
-      const sc = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-      ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc);
-      ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-      ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-      text(str, 0, 0.5, fs, col, 'center', 'body');
-      ctx.restore();
-    };
-    const D = st.drive, Cc = st.catch;
-    // the driver
-    {
-      let str = null, col = C.gold, pulse = false;
-      const dv = pl.vWant - tr.v;
-      if (pl.honk) { str = 'Honk! ' + key(D, 'act'); pulse = true; }
-      else if (pl.dWhy === 'flock') str = 'Honk at them! ' + key(D, 'act');
-      else if (pl.dWhy === 'bump' && dv < -12) { str = 'Bump ahead! Slow down ' + key(D, 'left'); pulse = true; }
-      else if (pl.dWhy === 'back' && dv < -12) str = 'Back up ' + key(D, 'left') + ' for it!';
-      else if (pl.dWhy === 'scoop' && Math.abs(tr.v) > 30) str = 'Stop ' + key(D, 'down') + ' so it can be scooped';
-      else if (pl.dWhy === 'creep' && dv < -12) str = 'Slowly over it...';
-      else if (pl.dWhy === 'pace' && dv > 45) { str = 'Faster! ' + key(D, 'right'); col = '#ffe7a8'; }
-      else if (pl.dWhy === 'pace' && dv < -60) { str = 'A bit slower ' + key(D, 'left'); col = '#ffe7a8'; }
-      say(D, str, col, pulse);
-    }
-    // the catcher
-    {
-      let str = null, col = C.gold, pulse = false;
-      const du = pl.uWant - c.u, ar = du < -14 ? key(Cc, 'left') : du > 14 ? key(Cc, 'right') : '';
-      if (pl.holdNow) { str = 'Hold on! ' + key(Cc, 'act'); pulse = true; }
-      else if (pl.cWhy === 'jump' && pl.jumpSoon && !ar) { str = 'Jump! ' + key(Cc, 'up'); pulse = pl.jumpNow; }
-      else if (pl.cWhy === 'jump' && ar) str = 'High bale! ' + ar;
-      else if (pl.cWhy === 'catch' && ar) { str = 'Catch! ' + ar; pulse = pl.catchT < 0.5; }
-      else if (pl.cWhy === 'catch' && !ar && pl.catchT < 1) { str = 'Right there!'; col = '#d9ffd0'; }
-      else if (pl.cWhy === 'scoop' && ar) str = 'Scoop it up! ' + ar;
-      else if (c.hold && !pl.holdNow && pl.item) { str = 'Let go to catch!'; col = '#ffe7a8'; }
-      say(Cc, str, col, pulse);
-    }
-    for (const id of [0, 1]) {
-      const hn = st.hints[id];
-      if (!hn) continue;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const w = ctx.measureText(hn.text).width + 22 * z, h = fs + 14 * z, o = place(id, w, h);
-      ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1);
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5;
-      rr(o.x, o.y, w, h, h / 2); ctx.fill(); ctx.stroke();
-      text(hn.text, o.x + w / 2, o.y + h / 2 + 0.5, fs, C.ink, 'center', 'body');
-      ctx.globalAlpha = 1;
-    }
-  }
-  function chip(x, y, w, h, str, lit, held, z, t) {
-    ctx.fillStyle = lit ? (Math.sin(t * 12) > -0.3 ? C.gold : 'rgba(255,197,61,0.55)') : held ? 'rgba(143,227,176,0.85)' : 'rgba(255,255,255,0.12)';
-    rr(x, y, w, h, h / 2); ctx.fill();
-    let fs = 12 * z;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    while (fs > 8 && ctx.measureText(str).width > w - 8) { fs -= 0.5; ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; }
-    text(str, x + w / 2, y + h / 2 + 0.5, fs, lit || held ? C.ink : '#ffffff', 'center', 'body');
-  }
-
-  const medal = (t, frac) => (t <= 225 && frac >= 0.7 ? 'Gold' : t <= 390 && frac >= 0.5 ? 'Silver' : 'Bronze');
-
-  MODES.haytractor = {
-    medals: { bronze: 'Drive to the Big Barn', goals: [{ key: 'time', gold: 225, silver: 390 }, { key: 'delivered', gold: 0.7, silver: 0.5, more: true, pct: true, word: 'the load delivered' }] },
-    medalValues() { const st = G.mst; return st.stats ? { delivered: st.delivered / (st.totalAll || 1) } : {}; },
-    S, compile, gy: gyAt, deckTop, head, plan, catchSpot, tc: tcOf, slotPos, key, medal, tractorPose,
-    setup(st, L) {
-      st.stats = { spills: 0, missed: 0, caught: 0, scooped: 0, helps: 0, honks: 0, shooed: 0, stolen: 0, stops: 0, hard: 0, corn: 0, roomT: [], finishT: 0 };
-      st.delivered = 0; st.inT = [G.time, G.time]; st.personT = G.time;
-      // count every field's items up front (the HUD shows "x of all")
-      const def = LEVELS[G.levelIndex];
-      let n = 0, corn = 0;
-      for (const r of def.rooms || [def]) { const c = compile(Object.assign({}, def, r)); n += c.total; corn += c.corn; }
-      st.totalAll = n; st.cornAll = corn;
-      room(st, L, 0);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; room(st, L, k); },
-    step(dt) { tick(G.mst, dt); },
-    // the engine draws the players between draw() and drawTop(): they are hidden then, and drawn on the tractor instead
-    draw() {
-      const st = G.mst;
-      if (!st.c) return;
-      draw(st);
-      st.hid = G.players.map(p => p.alive);
-      for (const p of G.players) p.alive = false;
-    },
-    drawTop() {
-      const st = G.mst;
-      if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-      if (!st.c) return;
-      drawTop(st);
-    },
-    hud() { const st = G.mst; if (st.c) hud(st); },
-    stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const all = st.totalAll || 1, frac = st.delivered / all;
-      const out = [
-        { label: 'Delivered', value: st.delivered + ' of ' + all },
-        { label: 'Spills', value: String(s.spills) },
-        { label: 'Gold corn', value: s.corn + ' of ' + st.cornAll },
-      ];
-      const words = frac >= 0.85 ? 'A barn full to the roof. Champion farmers!' : frac >= 0.6 ? 'Hay for every cow and pumpkins for the fair!' : 'You drove the whole way to the Big Barn!';
-      out.push(words + ' Caught: ' + s.caught + (s.scooped ? ', scooped: ' + s.scooped : '') + '. Crows shooed: ' + s.shooed + '.');
-      if (s.helps) out.push('Gold help: ' + s.helps + (s.helps === 1 ? ' time' : ' times') + '. Next time, try it without!');
-      return out;
-    },
-  };
-
-  /* ---------- sounds ---------- */
-  Sfx.extra.haytractorHonk = function (p) { this.tone(330 * p, 0.14, 'square', 0.04); this.tone(392 * p, 0.2, 'square', 0.04, null, 0.17); };
-  Sfx.extra.haytractorToss = function () { this.tone(300, 0.14, 'triangle', 0.03, 600); };
-  Sfx.extra.haytractorFling = function () { this.tone(160, 0.1, 'square', 0.03, 90); this.tone(400, 0.25, 'triangle', 0.035, 900, 0.05); };
-  Sfx.extra.haytractorCatch = function (p) { this.tone(520 * p, 0.06, 'triangle', 0.05); this.tone(780 * p, 0.09, 'triangle', 0.045, null, 0.05); };
-  Sfx.extra.haytractorPumpkin = function (p) { this.tone(180 * p, 0.12, 'sine', 0.07, 120); this.tone(660 * p, 0.1, 'triangle', 0.04, null, 0.06); };
-  Sfx.extra.haytractorCorn = function () { [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.04, null, i * 0.05)); };
-  Sfx.extra.haytractorScoop = function () { this.tone(300, 0.1, 'triangle', 0.04, 620); [784, 988].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.035, null, 0.08 + i * 0.05)); };
-  Sfx.extra.haytractorTick = function () { this.tone(150, 0.06, 'triangle', 0.035, 110); };
-  Sfx.extra.haytractorBump = function () { this.tone(120, 0.16, 'sine', 0.08, 70); this.tone(240, 0.08, 'square', 0.02, 160, 0.02); };
-  Sfx.extra.haytractorThud = function () { this.tone(95, 0.24, 'sine', 0.1, 55); this.tone(200, 0.1, 'square', 0.025, 120, 0.03); };
-  Sfx.extra.haytractorWhoops = function () { this.tone(660, 0.12, 'triangle', 0.05, 990); this.tone(880, 0.35, 'triangle', 0.05, 220, 0.12); };
-  Sfx.extra.haytractorBoing = function () { this.tone(260, 0.22, 'sine', 0.05, 560); };
-  Sfx.extra.haytractorPlop = function () { this.tone(140, 0.12, 'triangle', 0.05, 90); };
-  Sfx.extra.haytractorJump = function (p) { this.tone(340 * p, 0.12, 'square', 0.03, 620 * p); };
-  Sfx.extra.haytractorCaw = function () { this.tone(520, 0.12, 'sawtooth', 0.025, 380); this.tone(500, 0.14, 'sawtooth', 0.025, 340, 0.18); };
-  Sfx.extra.haytractorBaa = function () { for (let i = 0; i < 4; i++) this.tone(420 + (i % 2) * 18, 0.07, 'sawtooth', 0.02, null, i * 0.07); };
-  Sfx.extra.haytractorGoose = function () { this.tone(700, 0.1, 'square', 0.025, 560); this.tone(700, 0.1, 'square', 0.025, 560, 0.16); };
-  Sfx.extra.haytractorHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
-  Sfx.extra.haytractorArrive = function () { [392, 523, 659].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.08)); };
-  Sfx.extra.haytractorCount = function () { this.tone(880 + Math.random() * 60, 0.05, 'triangle', 0.035); };
-  Sfx.extra.haytractorBarn = function () { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.11, 'triangle', 0.05, null, i * 0.08)); };
-  Sfx.extra.haytractorSwap = function () { [659, 784, 988, 784, 988].forEach((f, i) => this.tone(f, 0.09, 'triangle', 0.045, null, i * 0.07)); };
-  Sfx.extra.haytractorHop = function (p) { this.tone(300 * p, 0.2, 'sine', 0.05, 640 * p); };
-  Sfx.extra.haytractorFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.055, null, i * 0.11)); };
-})();
+// the map is only its size and the two starts (js/levels/level-list.js has the rest of the level)
+Object.assign(LEVELS.find(l => l.name === 'Tractor & Trailer'), Land.make(RIDE.COLS, RIDE.ROWS, m => { m.put(12, 46, '1'); m.put(5, 46, '2'); }));

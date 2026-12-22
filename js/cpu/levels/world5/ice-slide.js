@@ -333,8 +333,8 @@
   /* ---------- the rides ---------- */
   // a jump from here: the way it goes, [x, height of the feet above the land, y] every 1/40 s until it lands
   function rideArc(R, r, id) {
-    const s = rideSlope(R, r.x, id), out = []; let x = r.x, y = r.y, v = r.v, vy = r.v * Math.min(s, 0.25) / Math.hypot(1, s) - RIDE.jump; const h = 1 / 40;
-    const slow = clamp(RIDE.v0 + (R.fast || 0), 300, 760); for (let n = 0; n < 70; n++) { vy += RIDE.g * h; v = approach(v, slow, 90 * h); x += v * h; y += vy * h; const g = rideY(R, x, id); out.push([x, g === null ? 999 : g - y, y]); if (g !== null && y >= g) break; } return out;
+    const s = rideSlope(R, r.x, id), out = []; let x = r.x, y = r.y, v = r.v, vy = r.v * Math.min(s, 0.25) / Math.hypot(1, s) - ICE_RIDE.jump; const h = 1 / 40;
+    const slow = clamp(ICE_RIDE.v0 + (R.fast || 0), 300, 760); for (let n = 0; n < 70; n++) { vy += ICE_RIDE.g * h; v = approach(v, slow, 90 * h); x += v * h; y += vy * h; const g = rideY(R, x, id); out.push([x, g === null ? 999 : g - y, y]); if (g !== null && y >= g) break; } return out;
   }
   function rideThink(st, p, o, dt, info) {
     const out = {}, m = G.mst, R = m.ride, r = m.rd[p.id]; if (!r || !p.alive || r.done) return out; const sk = info.skill; if (st.ride !== R) { st.ride = R; st.miss = new Map(); st.jumped = 0; }

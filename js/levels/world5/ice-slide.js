@@ -46,7 +46,7 @@ const ISLIDE = {
   cubeV: 330,       // px/s the ice cube slides
 };
 // the rides
-const RIDE = {
+const ICE_RIDE = {
   v0: 410, slopeV: 420, vMin: 250, vMax: 700, lean: 80, brake: -130, acc: 420, // px/s: on the flat, per unit of slope, limits, ▶, ◀
   jump: 580, g: 1500, dive: 2200, hopG: 1100,  // ▲ (about 112 px high), and falling faster with ▼
   tum: 0.75, tumV: 190, inv: 1.3,              // s of tumbling, the speed left, s nothing can hit you after it
@@ -261,11 +261,11 @@ const rideRail = (R, x, id) => R.rails.find(r => r.who === id && x >= r.c.x0 && 
 function rideSlope(R, x, id) { const a = rideY(R, x + 5, id), b = rideY(R, x - 5, id); return a === null || b === null ? 0 : (a - b) / 10; }
 const rideNew = (p, v = 60) => ({ x: p.x + PW / 2, y: p.y + PH, v, vy: 0, air: false, airT: 0, tum: 0, inv: 0, duck: false, buf: 0, done: false, rot: 0, held: 0, off: 0, shoveT: 0, flip: 0, spin: 0, whee: 0 });
 function rideTumble(p, r, why) {
-  if (r.tum > 0 || r.inv > 0 || r.done) return; const st = G.mst; r.tum = RIDE.tum; r.inv = RIDE.inv + RIDE.tum; r.v = Math.min(r.v, RIDE.tumV); r.spin = 0; st.stats.tumbles[p.id]++; G.falls++;
+  if (r.tum > 0 || r.inv > 0 || r.done) return; const st = G.mst; r.tum = ICE_RIDE.tum; r.inv = ICE_RIDE.inv + ICE_RIDE.tum; r.v = Math.min(r.v, ICE_RIDE.tumV); r.spin = 0; st.stats.tumbles[p.id]++; G.falls++;
   Sfx.play('iceTumble', p.id); rumble(p.id, 0.6, 0.6, 180); FX.hit(r.x, r.y - 14, { k: 0.9, col: '#ffffff' }); FX.dust(r.x, r.y, 0, 10, 'rgba(255,255,255,0.95)'); hitStop(0.05); Cam.kick(-5, 4); if (why) FX.word(why, r.x, r.y - 46, '#ffffff', 18);
 }
 function rideLost(p, r) { // into a crevasse
-  const st = G.mst; p.alive = false; p.respawnT = RIDE.back; st.stats.tumbles[p.id]++; G.falls++; r.lostX = r.x; Sfx.play('splash', p.id); rumble(p.id, 0.8, 0.6, 220); FX.splash(r.x, r.y, 1.6, '#c4f0ff'); Cam.kick(0, 6);
+  const st = G.mst; p.alive = false; p.respawnT = ICE_RIDE.back; st.stats.tumbles[p.id]++; G.falls++; r.lostX = r.x; Sfx.play('splash', p.id); rumble(p.id, 0.8, 0.6, 220); FX.splash(r.x, r.y, 1.6, '#c4f0ff'); Cam.kick(0, 6);
 }
 function rideBack(p, r) { // back beside the partner (never behind the crevasse), a little up in the air
   const st = G.mst, R = st.ride, o = other(p), q = st.rd[o.id]; let x = Math.max(r.lostX, o.alive ? q.x - 40 : 0); for (let n = 0; n < 400; n++) { const a = rideY(R, x, p.id), b = rideY(R, x + 60, p.id), c = rideY(R, x - 30, p.id); if (a !== null && b !== null && c !== null && !st.ride.things.some(t => t.solid && !t.gone && Math.abs(t.x - x) < 90)) break; x += 20; }
@@ -280,21 +280,21 @@ function rideHero(p, r, dt) {
   const tum = r.tum > 0; if (tum) { r.tum -= dt; r.spin += dt * 13; if (r.tum <= 0) { r.spin = 0; p.sx = 1.3; p.sy = 0.75; } }
   const s = r.air ? 0 : rideSlope(R, r.x, p.id), gap = o.alive && !q.done ? q.x - r.x : 0;
   // the speed: the land sets it, leaning changes it; whoever is behind is a little faster (and slower far in front)
-  let want = clamp(RIDE.v0 + RIDE.slopeV * s + (R.fast || 0), RIDE.vMin, RIDE.vMax) + (inp.right ? RIDE.lean : 0) + (inp.left ? RIDE.brake : 0) + clamp(gap * 0.5, -70, 190); if (tum) want = RIDE.tumV; if (st.endT > 0) want = 0;
-  if (!r.air) r.v = approach(r.v, want, (r.v > want ? (inp.left ? 700 : 240) : RIDE.acc) * dt); else r.v = approach(r.v, clamp(want, 300, 760), 90 * dt);
+  let want = clamp(ICE_RIDE.v0 + ICE_RIDE.slopeV * s + (R.fast || 0), ICE_RIDE.vMin, ICE_RIDE.vMax) + (inp.right ? ICE_RIDE.lean : 0) + (inp.left ? ICE_RIDE.brake : 0) + clamp(gap * 0.5, -70, 190); if (tum) want = ICE_RIDE.tumV; if (st.endT > 0) want = 0;
+  if (!r.air) r.v = approach(r.v, want, (r.v > want ? (inp.left ? 700 : 240) : ICE_RIDE.acc) * dt); else r.v = approach(r.v, clamp(want, 300, 760), 90 * dt);
   const stop = R.stop ? R.stop[p.id] : null; if (stop !== null) r.v = Math.min(r.v, Math.sqrt(2 * 760 * Math.max(0, stop - r.x)) + 16);
   r.duck = inp.down && !tum;
   // off you go: a jump, or the land falls away under you
   const y0 = rideY(R, r.x, p.id);
-  if (!r.air && r.buf > 0 && !tum && !st.endT) { r.air = true; r.buf = 0; r.airT = 0; r.vy = r.v * Math.min(s, 0.25) / Math.hypot(1, s) - RIDE.jump; r.y -= 2; Sfx.play('jump', p.id); FX.dust(r.x, r.y, -1, 5, 'rgba(255,255,255,0.9)'); p.sx = 0.8; p.sy = 1.2; st.stats.jumps[p.id]++; }
+  if (!r.air && r.buf > 0 && !tum && !st.endT) { r.air = true; r.buf = 0; r.airT = 0; r.vy = r.v * Math.min(s, 0.25) / Math.hypot(1, s) - ICE_RIDE.jump; r.y -= 2; Sfx.play('jump', p.id); FX.dust(r.x, r.y, -1, 5, 'rgba(255,255,255,0.9)'); p.sx = 0.8; p.sy = 1.2; st.stats.jumps[p.id]++; }
   const dx = r.air ? r.v * dt : r.v * dt / Math.hypot(1, s); r.x += dx; const y = rideY(R, r.x, p.id);
   if (!r.air) {
     const fall = y === null ? 1 : (y - r.y) / dt, vy = r.v * s; // (as steep as the land was: does it now drop faster than a fall?)
     if (y === null) { r.air = true; r.airT = 0; r.vy = Math.min(vy, 60); }
-    else if (fall > vy + RIDE.g * dt * 6 && fall > 90) { r.air = true; r.airT = 0; r.vy = vy * 0.96; r.y += vy * dt; if (r.y > y) r.y = y; }
+    else if (fall > vy + ICE_RIDE.g * dt * 6 && fall > 90) { r.air = true; r.airT = 0; r.vy = vy * 0.96; r.y += vy * dt; if (r.y > y) r.y = y; }
     else r.y = y;
   } else {
-    r.airT += dt; r.vy = Math.min(r.vy + (RIDE.g + (inp.down ? RIDE.dive : r.vy > 0 && !inp.jump ? 260 : 0)) * dt, 1100); r.y += r.vy * dt;
+    r.airT += dt; r.vy = Math.min(r.vy + (ICE_RIDE.g + (inp.down ? ICE_RIDE.dive : r.vy > 0 && !inp.jump ? 260 : 0)) * dt, 1100); r.y += r.vy * dt;
     if (y !== null && r.y >= y && r.vy > -40) {
       const sl = rideSlope(R, r.x, p.id), hard = r.vy - r.v * sl; // (landing on a downhill is soft and keeps the speed)
       if (y0 === null && r.y > y + 34) { rideTumble(p, r, 'Oof!'); r.v = 210; } // (caught the edge: over it, on all fours)
@@ -305,7 +305,7 @@ function rideHero(p, r, dt) {
   if (!r.air && G.tickN % 3 === p.id) { FX.sparks(r.x - 12, r.y, 1, '#ffffff', 3.5, 0.5, 60 + r.v * 0.3); if (inp.left && !tum) FX.dust(r.x + 10, r.y, 1, 1, 'rgba(255,255,255,0.95)'); }
   if (stop !== null && r.x >= stop - 0.6) { r.x = stop; r.v = 0; r.done = true; r.rot = 0; r.air = false; r.y = rideY(R, stop, p.id); }
   // a friend you slide into gets a shove
-  if (o.alive && !q.done && !r.air && !q.air && !tum && r.shoveT <= 0 && q.x > r.x && q.x - r.x < 25 && r.v > q.v + 12 && Math.abs(r.y - q.y) < 16) { q.v = Math.min(RIDE.vMax + 80, q.v + RIDE.shove); r.v -= 40; r.shoveT = q.shoveT = 1.1; st.stats.shoves++; Sfx.play('iceBump', p.id); FX.hit((r.x + q.x) / 2, r.y - 12, { k: 0.5, col: C.gold }); o.sx = 1.25; o.sy = 0.8; q.whee = 0.6; }
+  if (o.alive && !q.done && !r.air && !q.air && !tum && r.shoveT <= 0 && q.x > r.x && q.x - r.x < 25 && r.v > q.v + 12 && Math.abs(r.y - q.y) < 16) { q.v = Math.min(ICE_RIDE.vMax + 80, q.v + ICE_RIDE.shove); r.v -= 40; r.shoveT = q.shoveT = 1.1; st.stats.shoves++; Sfx.play('iceBump', p.id); FX.hit((r.x + q.x) / 2, r.y - 12, { k: 0.5, col: C.gold }); o.sx = 1.25; o.sy = 0.8; q.whee = 0.6; }
 }
 // what stands on the ride, and what falls on it
 const RIDE_HIT = { log: [15, 24], lump: [17, 26], spike: [11, 30] }; // half width, height

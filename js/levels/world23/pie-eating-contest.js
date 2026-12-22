@@ -1,1154 +1,226 @@
-/* Pip & Bo - Level 23-4 Pie-Eating Contest (versus, World 23 Barnyard Fair). */
+/* Pip & Bo - Level 23-4 Pie-Eating Contest: the rules (drawing: pie-art.js, computer: js/cpu/levels/world23/).
+   Versus, best of 5, five different pie rounds from noon to sunset (rebuilt December 2026).
+
+   The buttons are the same in every round:
+     ◀ ▶         slide along the table (with your face in the pie you plough through it, slowly)
+     hold action  face in the pie: munch. The longer you stay the faster you eat, but you hold your breath. Come up with
+                  almost none left and you catch it twice as fast (PHEW!); run out and you cough (1.1 s lost).
+     ▲           spit out a cherry stone (one for every 45 points of pie, 3 at most). It bonks a face that is up; a face
+                  that is in the pie is safe.
+   A pie is a row of columns 5 px wide (pie.h), so it gets eaten exactly where the mouth is. st.e[k] is an eater: x, dk
+   (0 up .. 1 face in the pie), air 0..1, pts, tw (its tower).
+
+   The rounds (PIE.ROUNDS; the first to fill the tummy meter wins, or whoever ate more after 60 s):
+     dunk   four pies each, one after the other
+     storm  goats kick pies in from both sides: be under one with your mouth open (hold the action) and it goes down whole.
+            Caught with your mouth shut it lands in your face. Hens and boots taste bad.
+     giant  both stand on one huge pie and dig. The filling runs down into the holes, custard at the bottom counts more, and
+            things are baked in: golden cherries, bubbles of air, chillies, and four and twenty blackbirds.
+     ride   pies go past on a turning table that stops and changes its way. Your face sticks to the pie you are eating.
+     tower  eat the bottom pie of your tower and it drops one down. It sways: push it straight with ◀ ▶. Topple it and it
+            lands on you, and two pies go back on.
+     last   (sudden death) one pie between the two of them, and the golden cherry at the bottom wins. */
 'use strict';
 
-/* ===== 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, one screen) =====
-   Gavyn's pick: "Mash to eat and time your gulps, but don't eat too fast or you get the hiccups. Best of 5."
-   def.ownStep: the mode runs the whole live tick and the picture. The platformer bodies are hidden (alive false) and the
-   mode draws Pip and Bo sitting side by side at the judges' table on the fair stage, hands behind their backs (contest
-   rules!), a paper bib each, a pie on a plate in front and their stack of pies beside it. Farmer Fern (straw hat with a
-   sunflower, a whistle and a clipboard) judges from behind the table, with the blue ribbon on its stand; the crowd
-   claps along at the front; the fair (tents, a red barn, the Ferris wheel) is behind the stage.
-   A round (after the framework's Round N card and 3-2-1; Farmer Fern blows her whistle at "GO!"):
-     bite   the action (F or E / / . , Enter / X Y RB RT / the round touch button "bite") takes a bite: one bite of pie
-            goes off the plate (the pie gets visibly smaller) into your cheeks, which puff up. The cheeks hold 6 bites
-            (PIEEAT.cap): the 6 segments of your cheek ring above your head fill up.
-     gulp   ▲ (W / Space / ↑ / A or B / stick up / touch ▲) swallows. The crowd claps a steady beat (every 1.3-1.5 s,
-            per round) and your cheek ring shows it: a circle shrinks onto the ring and lands on it at each clap.
-            A gulp on the clap (0.13 s early to 0.2 s late; the ring glows green) is a GULP!: everything in your cheeks
-            goes down, plus two extra bites straight off the plate (the bonus), and it calms your tummy a little.
-            A gulp off the beat is a "Glug!": only a third of your cheeks (rounded up) go down, you swallow air (the
-            hiccup jar fills 32%) and you cough (0.5 s instead of 0.22 s, no biting meanwhile). A gulp with
-            empty cheeks off the beat is air too (15%). One bonus per clap.
-     hiccups  eating too fast fills your hiccup jar (on the table beside you): a bite sooner than 0.17 s after your last
-            one adds 32%, sooner than 0.25 s 16%, sooner than 0.32 s 5%; a bite with full cheeks ("Too full!") adds
-            38% and eats nothing; air gulps add 15-32%. The jar empties by itself (26% a second). Full: "HIC!": you
-            bounce in your seat for 1.6 s and can't bite or gulp (the jar empties). So mashing loses: a steady fast
-            munch (about 3-4 bites a second) with a gulp on every clap is the way to win.
-     pies   each round has its own pies (PIEEAT_ROUNDS): when a plate is empty the next pie slides over from your stack
-            (0.55 s, no biting). The last pie of every round has whipped cream on top (just for fun: it leaves a cream
-            moustache). The first to swallow every bite of every pie wins the round ("Pip ate 3 pies!", or "Bo had the
-            hiccups!" when the other was hiccuping at the end, "...just a nibble ahead!" when it was close). Both in
-            the same tick: a tie (replayed).
-     time   the round clock is 60 s (def.match.roundTime; rounds usually end by pies in 17-45 s): whoever swallowed more
-            wins ("Time! Pip ate the most!"); within half a bite it's a tie.
-   Rounds: 1 Cherry Pie (3 pies of 26 bites, claps every 1.5 s), 2 Blueberry Pie (3, 1.45 s), 3 Apple Pie (3, 1.3 s: the band
-     plays faster), 4 Giant Pumpkin Pie (2 big pies of 38 bites, 1.45 s), 5 Triple Berry Final (3 pies, the claps
-     speed up from 1.45 to 1.25 s over 25 s). Sudden death (2nd tie in a row) is a Sudden Slurp: one pie.
-     tiebreak(): more GULP!s (perfect gulps) this match, else replay.
-   Catch-up help, gold and announced (round card chip, a gold panel border, the panel line, a gold cheek ring): 1 round
-   behind = gold gulps (the GULP! window is wider: 0.18 s early to 0.28 s late); 2+ behind = gold gulps and a gold
-   tummy (the hiccup jar fills 30% slower). Off in sudden death. Crowd cheers for every 3 GULP!s in a row.
-   Soft fails only: hiccups are a comic bounce, nobody gets hurt. Every top-level name is prefixed pieeat / PIEEAT, every
-   sound Sfx.extra.pieeat*. Rule randomness: none (the rules are fixed); looks use their own pieeatVR. */
-const PIEEAT = {
-  cap: 6,                                   // cheeks hold this many bites
-  early: 0.13, late: 0.2,                   // the GULP! window around each clap (s)
-  earlyGold: 0.18, lateGold: 0.28,          // ... with gold gulps
-  fast: [[0.17, 0.32], [0.25, 0.16], [0.32, 0.05]],   // a bite sooner than [0] s after the last adds [1] to the hiccup jar
-  full: 0.38, air: 0.32, airEmpty: 0.15, calm: 0.12, drain: 0.26, goldTummy: 0.7,
-  hicT: 1.6, gulpT: 0.22, glugT: 0.5, glugPart: 3, swapT: 0.55, bonus: 2,
-  roundTime: 60, timeTie: 0.5,
-};
-// each round's pies: name, flavour key (looks), pies, bites a pie, clap period (per0 -> per1 over rampT s), the hint
-const PIEEAT_ROUNDS = [
-  { name: 'Cherry Pie', key: 'cherry', pies: 3, bites: 26, per0: 1.5, hint: 'Bite, bite, bite... then GULP when the crowd claps!' },
-  { name: 'Blueberry Pie', key: 'blueberry', pies: 3, bites: 26, per0: 1.45, hint: 'Not too fast, or you get the hiccups! Watch your jar.' },
-  { name: 'Apple Pie', key: 'apple', pies: 3, bites: 26, per0: 1.3, hint: 'The band plays faster: gulp on every clap!' },
-  { name: 'Giant Pumpkin Pie', key: 'pumpkin', pies: 2, bites: 38, per0: 1.45, hint: 'Two giant pumpkin pies! Keep a steady munch.' },
-  { name: 'Triple Berry Final', key: 'berry', pies: 3, bites: 26, per0: 1.45, per1: 1.25, rampT: 25, hint: 'The final! The claps speed up as you go.' },
-];
-const PIEEAT_SUDDEN = { name: 'Sudden Slurp', key: 'cherry', pies: 1, bites: 30, per0: 1.4, hint: 'Sudden Slurp! One big pie: first to finish wins!' };
-// pie looks: filling, its darker shade, crust, crust edge
-const PIEEAT_LOOK = {
-  cherry: { fill: '#d8324a', dark: '#9c1f34', dot: '#ff6b7f', crust: '#f2c27a', edge: '#d6974c', lattice: true },
-  blueberry: { fill: '#4a4fb8', dark: '#2e3180', dot: '#8a90ff', crust: '#f0c07a', edge: '#d0924a', lattice: true },
-  apple: { fill: '#f2c46a', dark: '#c99a3a', dot: '#fff0b0', crust: '#e9b46a', edge: '#c88a44', lattice: false, vents: true },
-  pumpkin: { fill: '#f08a2c', dark: '#bf5f14', dot: '#ffb46a', crust: '#e9b46a', edge: '#c88a44', lattice: false },
-  berry: { fill: '#b83a8c', dark: '#7e2260', dot: '#ff8fd0', crust: '#f2c27a', edge: '#d6974c', lattice: true },
-};
-// where things are on the stage
-const PIEEAT_X = [290, 670];          // each eater's middle
-const PIEEAT_BASE = 370;              // the eaters sit just behind the table top (their bottom edge)
-const PIEEAT_TABLE = 358;             // table top: back edge (seen from a little above)
-const PIEEAT_FRONT = 404;             // table top: front edge (the checked cloth hangs from here to y 470)
-const PIEEAT_PLATE_Y = 384;           // the middle of the plate in front of each eater
-const PIEEAT_RING_Y = 214;            // the cheek ring over each head
-const PIEEAT_S = 4;                   // eater scale (a hero is 21 x 24 units)
-// looks-only randomness (crumbs, bubbles, confetti): never part of the rules
-let pieeatVS = 20261123;
-const pieeatVR = () => { pieeatVS = (Math.imul(pieeatVS, 1664525) + 1013904223) >>> 0; return pieeatVS / 4294967296; };
-const pieeatHash = (a, b) => { let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-// 1-player mode: the computer eats for this player (no key reminders for it)
-const pieeatCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
+const PIE = {
+  COLS: 56, ROWS: 32, CX: 840, TY: 640, STEP: 5, REACH: 36, RATE: 44, LUNG: 2.7, REST: 0.8, RX: 410, TN: 10, TH: 30,
+  // how a pie looks is in pie-art.js; here only its size, what it is worth and the colour it leaves on a face
+  KIND: {
+    cherry: { pts: 100, col: '#d3203c' }, blue: { pts: 100, col: '#4a3fb0' }, custard: { pts: 90, col: '#ffd65a', soft: 1.5 }, apple: { pts: 100, col: '#e0a03c' }, pumpkin: { pts: 110, col: '#ee7f22' },
+    lime: { pts: 100, col: '#8fd04a' }, cream: { pts: 90, col: '#fff8ea', soft: 1.6 }, gold: { pts: 220, col: '#ffc62e' }, chilli: { pts: 70, col: '#ff4a22' }, soap: { pts: 0, col: '#bfe8ff' }, giant: { pts: 1000, col: '#c81e3c', soft: 0.82 },
+  },
+  ROUNDS: [
+    { k: 'dunk', name: 'Four Pies Each', goal: 400, scene: 'pie-noon', sc: 5.2 },
+    { k: 'storm', name: 'Flying Pies', goal: 640, scene: 'farm-corn', sc: 4.6 },
+    { k: 'giant', name: 'The Giant Pie', goal: 500, scene: 'pie-barn', sc: 3.4 },
+    { k: 'ride', name: 'The Merry-Go-Round', goal: 600, scene: 'pie-ride', sc: 4.6 },
+    { k: 'tower', name: 'Pie Towers', goal: 1000, scene: 'farm-fair', sc: 4.4 },
+  ],
+  LAST: { k: 'last', name: 'The Last Cherry', goal: 999, scene: 'fair-gala', sc: 5.2, up: 46 },
 
-/* ---------- the round ---------- */
-function pieeatMakeEater(k, R) {
-  return { k, pie: 0, left: R.bites, cheeks: 0, eaten: 0, H: 0, hicT: 0, hicN: 0, gulpT: 0, swapT: 0, lastBite: -9,
-    usedClap: -1, streak: 0, gold: 0, done: false, prevUp: true, bites: 0,
-    // looks only
-    pop: '', popT: 9, popCol: '#fff', popBig: false, biteA: 0, gulpA: 0, glug: false, cheer: 0, cream: 0, hicBob: 0,
-    smudge: 0, fullT: 9, nudge: '', blinkT: 2 + pieeatVR() * 3 };
-}
-function pieeatPop(E, text, col, big) { E.pop = text; E.popCol = col || '#ffffff'; E.popT = 0; E.popBig = !!big; }
-function pieeatNewRound(st, n, info) {
-  const R = info.suddenDeath ? PIEEAT_SUDDEN : st.forceRound ? PIEEAT_ROUNDS[st.forceRound - 1] : PIEEAT_ROUNDS[Math.min(n, PIEEAT_ROUNDS.length) - 1];
-  st.R = R; st.round = n; st.sudden = !!info.suddenDeath;
-  st.goal = R.pies * R.bites;
-  st.pl = [0, 1].map(k => pieeatMakeEater(k, R));
-  for (const E of st.pl) E.gold = info.suddenDeath || st.noHelp ? 0 : Math.max(0, info.wins[1 - E.k] - info.wins[E.k]);
-  st.ph = 'set'; st.rt = 0; st.bph = 0; st.clapN = 0; st.clapT = 9; st.res = null; st.ended = false;
-  st.whistleT = 9; st.cheerT = 9; st.cheerFor = -1;
-  st.vis.fx = []; st.vis.pops = [];
-}
-// the clap period right now
-function pieeatPer(st) {
-  const R = st.R;
-  if (!R.per1) return R.per0;
-  return R.per0 + (R.per1 - R.per0) * clamp(st.rt / (R.rampT || 25), 0, 1);
-}
-// how far from the nearest clap a gulp now would be (s, negative = early) and that clap's number (claps are 1, 2, 3...
-// at whole beats after GO; GO itself is not a clap)
-function pieeatClapOff(st) {
-  const per = pieeatPer(st), ph = st.bph;
-  if (ph < 0.5) return { off: -(1 - ph) * per, n: 1 };
-  const n = Math.round(ph);
-  return { off: (ph - n) * per, n };
-}
-// the GULP! window for this eater
-function pieeatWin(E) { return E.gold >= 1 ? [PIEEAT.earlyGold, PIEEAT.lateGold] : [PIEEAT.early, PIEEAT.late]; }
-function pieeatOnBeat(st, E) { const c = pieeatClapOff(st), w = pieeatWin(E); return c.off >= -w[0] && c.off <= w[1]; }
-function pieeatAddHic(st, E, a) {
-  if (a > 0 && E.gold >= 2) a *= PIEEAT.goldTummy;
-  E.H = clamp(E.H + a, 0, 1);
-  if (E.H >= 1 && E.hicT <= 0) {
-    E.hicT = PIEEAT.hicT; E.hicN++; st.stat.hics[E.k]++; E.streak = 0; E.H = 1;
-    pieeatPop(E, 'HIC!', '#bfe9ff', true); Sfx.play('pieeatHic', E.k); rumble(E.k, 0.12, 0.35, 120);
-    for (let i = 0; i < 8; i++) pieeatFx(st, PIEEAT_X[E.k] + (pieeatVR() - 0.5) * 60, PIEEAT_BASE - 70, (pieeatVR() - 0.5) * 80, -90 - pieeatVR() * 80, 1.1, 'rgba(200,240,255,0.9)', 4 + pieeatVR() * 5, -30, 'bubble');
-  }
-}
-function pieeatBite(st, E) {
-  const q = PIEEAT;
-  if (E.done || E.hicT > 0 || E.gulpT > 0 || E.swapT > 0) return;
-  if (E.left <= 0) { if (E.cheeks > 0) pieeatPop(E, 'Gulp it down!', C.gold, false); return; }
-  const gap = st.rt - E.lastBite;
-  E.lastBite = st.rt;
-  let add = 0;
-  for (const [g, a] of q.fast) if (gap < g) { add = a; break; }
-  if (E.cheeks >= q.cap) {
-    // too full: nothing goes in, the jar fills
-    E.fullT = 0; st.stat.full[E.k]++;
-    pieeatPop(E, 'Too full! Gulp!', '#ffd0a0', false); Sfx.play('pieeatFull', E.k);
-    pieeatAddHic(st, E, add + q.full);
-    return;
-  }
-  E.cheeks++; E.left--; E.bites++; st.stat.bites[E.k]++;
-  E.biteA = 1;
-  Sfx.play('pieeatBite', E.k);
-  const lk = PIEEAT_LOOK[st.R.key] || PIEEAT_LOOK.cherry;
-  for (let i = 0; i < 5; i++) pieeatFx(st, PIEEAT_X[E.k] + (pieeatVR() - 0.5) * 50, PIEEAT_PLATE_Y - 18, (pieeatVR() - 0.5) * 160, -60 - pieeatVR() * 140, 0.7, i % 2 ? lk.crust : lk.fill, 2.5 + pieeatVR() * 2.5, 600, 'crumb');
-  if (pieeatHash(E.bites, E.k + 7) < 0.25) E.smudge = Math.min(14, E.smudge + 1);
-  if (add > 0) pieeatAddHic(st, E, add);
-  // the plate is empty: the next pie slides over from the stack
-  if (E.left <= 0 && E.pie < st.R.pies - 1) { E.swapT = q.swapT; }
-}
-function pieeatSwallow(st, E, n) {
-  n = Math.min(n, E.cheeks);
-  E.cheeks -= n; E.eaten += n;
-}
-function pieeatGulp(st, E) {
-  const q = PIEEAT;
-  if (E.done || E.hicT > 0 || E.gulpT > 0) return;
-  const c = pieeatClapOff(st), on = pieeatOnBeat(st, E);
-  E.gulpA = 1;
-  if (E.cheeks <= 0) {
-    E.gulpT = 0.2; E.glug = !on;
-    if (on) pieeatPop(E, 'Nothing to gulp!', '#ffffff', false);
-    else { pieeatPop(E, 'Gulp... air!', '#bfe9ff', false); pieeatAddHic(st, E, q.airEmpty); }
-    Sfx.play('pieeatAir', E.k);
-    return;
-  }
-  if (on) {
-    const first = E.usedClap !== c.n;
-    E.usedClap = c.n;
-    pieeatSwallow(st, E, E.cheeks);
-    if (first) {
-      // the bonus: two more bites straight off the plate (never more than is left)
-      if (E.left > 0 && E.swapT <= 0) {
-        const b = Math.min(q.bonus, E.left);
-        E.left -= b; E.eaten += b; st.stat.bonus[E.k] += b;
-        if (E.left <= 0 && E.pie < st.R.pies - 1) E.swapT = q.swapT;
-      }
-      E.streak++; st.stat.perfect[E.k]++;
-      st.stat.bestStreak[E.k] = Math.max(st.stat.bestStreak[E.k], E.streak);
-      E.H = Math.max(0, E.H - q.calm);
-      pieeatPop(E, E.streak >= 3 ? 'GULP! x' + E.streak : 'GULP!', C.gold, true);
-      Sfx.play('pieeatGulp', E.k);
-      for (let i = 0; i < 9; i++) pieeatFx(st, PIEEAT_X[E.k] + (pieeatVR() - 0.5) * 40, PIEEAT_RING_Y + (pieeatVR() - 0.5) * 40, (pieeatVR() - 0.5) * 180, (pieeatVR() - 0.5) * 180, 0.6, i % 2 ? C.gold : '#ffffff', 3.5, 0, 'spark');
-      if (E.streak % 3 === 0) { st.cheerT = 0; st.cheerFor = E.k; Sfx.play('pieeatCheer'); pieeatWorldPop(st, 'Hooray, ' + NAMES[E.k] + '!', PIEEAT_X[E.k] + (E.k ? 170 : -170), 450, PCOL[E.k]); }
-    } else pieeatPop(E, 'Gulp!', C.gold, false);
-    E.gulpT = q.gulpT; E.glug = false;
-  } else {
-    pieeatSwallow(st, E, Math.ceil(E.cheeks / q.glugPart));
-    E.streak = 0; st.stat.glugs[E.k]++;
-    E.gulpT = q.glugT; E.glug = true;
-    pieeatPop(E, c.off < 0 ? 'Glug! Too soon' : 'Glug! Too late', '#ffe6a8', false);
-    Sfx.play('pieeatGlug', E.k);
-    pieeatAddHic(st, E, q.air);
-  }
-}
-function pieeatEnd(st, winner, reason) {
-  if (st.ended) return;
-  st.ended = true; st.ph = 'done';
-  st.res = { winner, reason };
-  if (winner >= 0) {
-    st.stat.wins[winner]++; st.pl[winner].cheer = 1; st.cheerT = 0; st.cheerFor = winner;
-    for (let k = 0; k < 40; k++) confetti(PIEEAT_X[winner] + (pieeatVR() - 0.5) * 60, PIEEAT_BASE - 110);
-  }
-  matchRoundEnd(winner, reason);
-}
-function pieeatReason(st, w) {
-  const l = 1 - w, L = st.pl[l], R = st.R;
-  const pies = R.pies === 1 ? 'the pie' : R.pies + (R.key === 'pumpkin' ? ' giant pies' : ' pies');
-  if (L.hicT > 0) return NAMES[l] + ' had the hiccups!';
-  if (st.goal - L.eaten <= 4) return NAMES[w] + ' ate ' + pies + ', just a nibble ahead!';
-  return NAMES[w] + ' ate ' + pies + '!';
-}
-function pieeatTick(dt, live) {
-  const st = G.mst, q = PIEEAT;
-  st.t += dt;
-  if (live) {
-    st.rt += dt;
-    if (st.ph === 'set') st.ph = 'eat';
-    const was = Math.floor(st.bph);
-    st.bph += dt / pieeatPer(st);
-    if (Math.floor(st.bph) > was) { st.clapN = Math.floor(st.bph); st.clapT = 0; Sfx.play('pieeatClap'); }
-  }
-  for (const E of st.pl) {
-    const p = G.players[E.k];
-    const up = !!(p.input.jump || p.input.up);
-    const gulp = up && !E.prevUp;
-    E.prevUp = up;
-    const bite = !!p.pendingAct;
-    p.pendingAct = false; p.pendingJump = false;
-    if (live && !E.done && !st.ended) {
-      // timers
-      if (E.hicT > 0) { E.hicT -= dt; if (E.hicT <= 0) { E.hicT = 0; E.H = 0; } }
-      else E.H = Math.max(0, E.H - q.drain * dt);
-      E.gulpT = Math.max(0, E.gulpT - dt);
-      if (E.swapT > 0) {
-        E.swapT -= dt;
-        if (E.swapT <= 0) {
-          E.swapT = 0; E.pie++; E.left = st.R.bites;
-          if (E.pie === st.R.pies - 1) pieeatPop(E, st.R.pies > 1 ? 'Last pie! Whipped cream!' : 'Whipped cream!', '#ffffff', false);
-          else pieeatPop(E, 'Next pie!', '#ffffff', false);
-          Sfx.play('pieeatSlide', E.k);
-        }
-      }
-      if (bite) pieeatBite(st, E);
-      if (gulp) pieeatGulp(st, E);
-      if (E.left <= 0 && E.cheeks <= 0 && E.pie >= st.R.pies - 1 && E.eaten >= st.goal) E.done = true;
+  // ---------- pies
+  pie(kind, x, w, H, o = {}) {
+    const n = Math.round(w / this.STEP), f = new Float32Array(n); let v = 0; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, s = Math.min(1, u * w / 16, (1 - u) * w / 16); f[i] = H * (0.55 + 0.45 * s) * (0.9 + 0.1 * Math.sin(u * 3.1416)); }
+    const q = Object.assign({ kind, x, y: 0, w: n * this.STEP, H, n, f, h: Float32Array.from(f), z: 1, vx: 0, pts: this.KIND[kind].pts, k: -1, wob: 0, t: 0 }, o); for (let i = 0; i < n; i++) v += this.worth(q, 0, f[i]); q.v0 = v; q.left = 1; return q;
+  },
+  // what the filling between two heights is worth: in the giant pie the crust is dull and the custard at the bottom is best
+  worth(q, a, b) { if (b <= a) return 0; if (q.kind !== 'giant') return b - a; const c = (l, h, m) => Math.max(0, Math.min(b, h) - Math.max(a, l)) * m; return c(0, 48, 1.7) + c(48, q.H - 20, 1) + c(q.H - 20, 999, 0.6); },
+  col(q, x) { return Math.floor(((x - q.x) / q.z + q.w / 2) / this.STEP); },
+  // how much pie is under a mouth at x (the highest column there)
+  top(q, x, r = 26) { let m = 0; const a = Math.max(0, this.col(q, x - r)), b = Math.min(q.n - 1, this.col(q, x + r)); for (let i = a; i <= b; i++) m = Math.max(m, q.h[i]); return m; },
+  mean(q, x, r = 22) { let m = 0, k = 0; for (let i = this.col(q, x - r), b = this.col(q, x + r); i <= b; i++) { m += i < 0 || i >= q.n ? 0 : q.h[i]; k++; } return k ? m / k : 0; },
+  // a mouth at x eats deep px: what it was worth, in points
+  eat(q, x, deep) {
+    const r = this.REACH, a = Math.max(0, this.col(q, x - r)), b = Math.min(q.n - 1, this.col(q, x + r)); let v = 0;
+    for (let i = a; i <= b; i++) { const d = (q.x + ((i + 0.5) * this.STEP - q.w / 2) * q.z - x) / r, k = 1 - d * d; if (k <= 0) continue; const h = q.h[i], g = Math.max(0, h - deep * (0.35 + 0.65 * k)), e = g < 3 ? 0 : g; v += this.worth(q, e, h); q.h[i] = e; }
+    q.left = Math.max(0, q.left - v / q.v0); return v / q.v0 * q.pts;
+  },
+  // the giant pie's filling runs down into the holes
+  flow(q, dt) { const h = q.h, k = Math.min(0.5, dt * 5); for (let i = 0; i < q.n - 1; i++) { const d = h[i] - h[i + 1], hi = Math.max(h[i], h[i + 1]), lim = hi > q.H - 24 ? 15 : hi > 60 ? 7 : 3.4; if (Math.abs(d) > lim) { const m = (Math.abs(d) - lim) * 0.5 * k * Math.sign(d); h[i] -= m; h[i + 1] += m; } } },
+
+  // ---------- eaters
+  eater(k) { return { k, x: 0, y: 0, v: 0, dk: 0, dt: 0, air: 1, stun: 0, how: '', gape: 0, ammo: 0, am: 0, spitT: 0, pts: 0, cream: [], chew: 0, fire: 0, happy: 0, phew: 0, hot: 0, hat: 0, hatV: 0, bub: 0, up0: false, mouth: 0, look: 0, tw: null, kick: 0, lie: 0 }; },
+  // where the mouth is
+  mouthY(st, E) { const s = st.R.sc; return st.R.k === 'giant' ? E.y - 11 * s : this.TY - 12 * s - (st.R.up || 0) + (st.R.k === 'tower' ? 0 : E.dk * (st.R.k === 'ride' ? 28 : 44)); },
+  // something sticks to the face: n blobs, more around the mouth
+  smear(E, col, n = 3) { for (let i = 0; i < n; i++) E.cream.push({ x: (Math.random() - 0.5) * 17, y: -4 - Math.random() * 11 - (n > 5 ? Math.random() * 8 : 0), r: 1.1 + Math.random() * 2.1, col, t: 0, v: 0.12 + Math.random() * 0.3 }); while (E.cream.length > 26) E.cream.shift(); },
+  bonk(st, E, how, t) {
+    if ((E.stun > 0.25 && how !== 'choke') || (how === 'bonk' && E.safe > 0)) return false; const y = this.mouthY(st, E); E.stun = t; E.how = how; E.st0 = t; E.dt = 0; E.gape = 0; if (!E.hat) E.hatV = -300; st.stat.oops[E.k]++; rumble(E.k, 0.5, 0.4, 180);
+    const W = { choke: ['PFFFT!', '#ffffff'], bonk: ['BONK!', '#fff0c0'], splat: ['SPLAT!', '#fff8ea'], yuck: ['YUCK!', '#c8f08a'], birds: ['TWEET! TWEET!', '#ffffff'], toast: ['TOASTED!', '#ffb04a'], bubble: ['BLUB... BLUB...', '#dff4ff'], fall: ['CRASH!', '#ffd23f'] }[how]; if (W) FX.word(W[0], E.x, y - 118, W[1], how === 'fall' ? 46 : 34); return true;
+  },
+  // points for eater E
+  gain(st, E, v) { E.pts += v; st.stat.pie[E.k] += v; E.am += v * (st.R.k === 'storm' ? 0.3 : 1); while (E.am >= 45) { E.am -= 45; if (E.ammo < 3) E.ammo++; } },
+
+  // ---------- one eater for one tick; free: nobody is playing (before the start, after the end)
+  step(st, E, dt, free) {
+    const p = G.players[E.k], o = st.e[1 - E.k], R = st.R, i = p.input, tower = R.k === 'tower', ys = this.mouthY(st, E);
+    E.safe = E.stun > 0 ? 0.8 : Math.max(0, (E.safe || 0) - dt); for (const f of ['stun', 'fire', 'happy', 'phew', 'spitT', 'hot', 'bub', 'kick']) E[f] = Math.max(0, E[f] - dt); E.mouth = Math.max(0, E.mouth - dt * 3);
+    E.hatV += 1500 * dt; E.hat = Math.min(0, E.hat + E.hatV * dt); if (E.hat === 0) E.hatV = Math.min(0, E.hatV);
+    for (const b of E.cream) { b.t += dt; if (b.t > 0.6) { b.y += b.v * dt; b.r -= dt * 0.05; } } E.cream = E.cream.filter(b => b.r > 0.5 && b.y < 0.5);
+    const ok = !free && E.stun <= 0, dir = ok ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, up = ok && !!(i.jump || i.up), hold = ok && !!i.act, spit = up && !E.up0; E.up0 = up; E.dir = dir;
+    // hold the action: the face goes into whatever pie is under it. With nothing there (or a pie flying in) the mouth opens wide
+    const q = tower ? E.tw && !E.tw.fall && E.tw.n > 0 && E.tw : this.under(st, E), inc = R.k === 'storm' && E.dk < 0.4 && st.fl.some(f => !f.done && f.T - f.t < 0.75 && Math.abs(f.x - E.x) < 130), dunk = hold && !!q && !inc && (E.dk > 0.05 || E.air > 0.1);
+    E.dk = clamp(E.dk + (dunk ? dt / 0.12 : -dt / 0.13), 0, 1); E.gape += ((hold && !dunk && E.dk < 0.3 ? 1 : 0) - E.gape) * Math.min(1, dt * 22);
+    if (dunk && E.dk >= 0.8) {
+      if (!E.dt) { Sfx.play('pieDunk', E.k ? 0.88 : 1); const K = this.KIND[tower ? 'cream' : q.kind]; FX.shards(E.x, ys + 10, 7, [K.col, '#f0c070', '#fff4dc'], 260); Cam.kick(0, 2.5); }
+      E.dt += dt; E.chew += dt * 13; const k = (1 + Math.min(1, E.dt / 2) * 1.1) * (st.goT || 1); let v = 0, kind = q.kind;
+      if (tower) { q.bite += dt * k / 2.2; v = dt * k / 2.2 * 100; kind = this.towerKind(q.n - 1 + (q.off || 0)); if (q.bite >= 1) this.drop(st, E); } else { v = this.eat(q, E.x, this.RATE * k * (this.KIND[kind].soft || 1) * dt); q.wob = 1; if (q.kind === 'giant') this.dig(st, E, q); if (kind === 'chilli') { E.hot += dt * 2; if (q.left < 0.35 && !q.used) { q.used = 1; this.flame(st, E); } } if (kind === 'soap' && E.dt > 0.3) { E.bub = 2.2; this.smear(E, '#dff4ff', 6); this.bonk(st, E, 'bubble', 1.3); Sfx.play('pieBubble'); } }
+      E.col = this.KIND[kind].col; this.gain(st, E, v); E.eatT = (E.eatT || 0) - dt; if (E.eatT <= 0) { E.eatT = 0.11; E.jaw = !E.jaw; Sfx.play('pieMunch', (E.k ? 0.85 : 1.05) + Math.random() * 0.2); FX.shards(E.x + (Math.random() - 0.5) * 50, ys - 6, 2, [E.col, '#f0c070', '#fff4dc'], 200); if (Math.random() < 0.5) this.smear(E, Math.random() < 0.4 ? '#fff8ea' : E.col, 1); }
+      E.air -= dt / this.LUNG; if (E.air < 0.25 && E.air > 0) { E.warn = (E.warn || 0) - dt; if (E.warn <= 0) { E.warn = 0.16; Sfx.play('pieLow', 1 + (0.25 - E.air) * 2); } }
+      if (E.air <= 0) { E.air = 0; this.smear(E, E.col, 8); this.bonk(st, E, 'choke', 1.1); Sfx.play('pieChoke', E.k ? 0.85 : 1); FX.shards(E.x, ys - 20, 22, [E.col, '#fff4dc', '#f0c070'], 520); fxShake(0.1); }
+    } else {
+      if (E.dt > 0.25 && E.stun <= 0) { this.smear(E, E.col || '#fff8ea', 2 + Math.min(4, Math.floor(E.dt * 1.6))); st.stat.long[E.k] = Math.max(st.stat.long[E.k], E.dt); if (E.air < 0.24) { E.phew = 0.9; E.happy = 0.8; Sfx.play('piePhew', E.k ? 0.85 : 1); FX.word('PHEW!', E.x, ys - 116, E.k ? '#a8d4ff' : '#ffc890', 30); } else Sfx.play('pieUp', E.k ? 0.85 : 1); }
+      E.dt = 0; if (E.gape > 0.6) { E.air -= dt / 3.6; if (E.air <= 0) { E.air = 0.05; this.bonk(st, E, 'choke', 0.9); Sfx.play('pieChoke', E.k ? 0.85 : 1); } } else if (E.dk < 0.5) E.air = Math.min(1, E.air + dt / this.REST * (E.phew > 0 ? 2 : 1) * (E.stun > 0 ? 1.3 : 1));
     }
-  }
-  // who finished?
-  if (live && !st.ended) {
-    const done = st.pl.filter(E => E.done);
-    if (done.length === 2) pieeatEnd(st, -1, 'Both at once! What a finish!');
-    else if (done.length === 1) {
-      const w = done[0].k;
-      st.stat.fast[w] = Math.min(st.stat.fast[w], st.rt);
-      Sfx.play('pieeatWin', w);
-      pieeatEnd(st, w, pieeatReason(st, w));
-    }
-  }
-  pieeatVisTick(st, dt);
-  pieeatMirror(st);
-}
-// the platformer bodies stay hidden, but p.x / p.y follow the picture (speech bubbles, confetti fall-backs)
-function pieeatMirror(st) {
-  for (const p of G.players) { p.x = PIEEAT_X[p.id] - p.w / 2; p.y = PIEEAT_BASE - 110 - p.h; }
-}
-// how much of the round this eater has swallowed (0..1) and the pies done (with a fraction)
-const pieeatFrac = (st, E) => clamp(E.eaten / st.goal, 0, 1);
-const pieeatPiesDone = (st, E) => E.eaten / st.R.bites;
+    if (spit && E.dk < 0.35 && E.spitT <= 0) { if (E.ammo > 0) { E.ammo--; E.spitT = 0.35; E.mouth = 1; const d = o.x > E.x ? 1 : -1; st.shots.push({ x: E.x + d * 44, y: ys, vx: d * 860, vy: -46, k: E.k, t: 0 }); Sfx.play('pieSpit', E.k ? 0.85 : 1); } else { E.spitT = 0.25; E.mouth = 0.5; Sfx.play('pieDry', E.k ? 0.85 : 1); } }
+    // chilli breath: a jet of fire at the other
+    if (E.fire > 0) { const d = o.x > E.x ? 1 : -1; if (o.dk < 0.5 && Math.abs(o.x - E.x) < 380 && Math.abs(this.mouthY(st, o) - ys) < 90 && o.stun <= 0 && E.fire < 1.1) { o.soot = 3.4; this.bonk(st, o, 'toast', 0.9); Sfx.play('pieToast'); FX.smoke(o.x, this.mouthY(st, o) - 60, 8); } E.look = d; }
+    // along the table
+    if (tower) { E.v = 0; return; }
+    const face = E.dk > 0.3, top = face ? 118 : E.gape > 0.5 ? 190 : 400, carry = face && q ? q.vx : 0; E.v += clamp(dir * top - E.v, -2600 * dt, 2600 * dt); E.x = clamp(E.x + (E.v + carry) * dt, E.lo, E.hi); E.look += ((dir || (face ? 0 : (o.x > E.x ? 0.35 : -0.35))) - E.look) * Math.min(1, dt * 9);
+    if (R.k === 'giant') { const g = this.TY - this.mean(st.pies[0], E.x); E.y += (g - E.y) * Math.min(1, dt * 16); }
+  },
+  // the pie under a face (each has their own in the first round)
+  under(st, E) { let b = null, m = 3; for (const q of st.pies) { if ((q.k >= 0 && q.k !== E.k) || q.slide || q.back) continue; const h = this.top(q, E.x); if (h > m) { m = h; b = q; } } return b; },
+  flame(st, E) { E.fire = 1.35; E.hot = 0; Sfx.play('pieFire'); FX.word('HOT! HOT! HOT!', E.x, this.mouthY(st, E) - 118, '#ff9a3c', 34); fxShake(0.08); },
 
-/* ---------- looks: effects that never touch the rules ---------- */
-function pieeatFx(st, x, y, vx, vy, life, col, size, grav, kind) {
-  const v = st.vis; if (!v) return;
-  v.fx.push({ x, y, vx, vy, life, max: life, col, size, grav, kind: kind || 'dot', rot: pieeatVR() * 6.28 });
-  if (v.fx.length > 300) v.fx.splice(0, v.fx.length - 300);
-}
-function pieeatWorldPop(st, text, x, y, col) { st.vis.pops.push({ text, x, y, t: 0, col: col || '#ffffff' }); }
-function pieeatVisNew() { return { fx: [], pops: [], t: 0 }; }
-function pieeatVisTick(st, dt) {
-  const v = st.vis; if (!v) return;
-  v.t += dt;
-  let n = 0;
-  for (const f of v.fx) {
-    f.life -= dt; f.vx *= Math.exp(-1.4 * dt); f.vy += f.grav * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += dt * 6;
-    if (f.kind === 'crumb' && f.y > PIEEAT_PLATE_Y + 4 && f.vy > 0) { f.y = PIEEAT_PLATE_Y + 4; f.vy = 0; f.vx = 0; f.grav = 0; }
-    if (f.life > 0) v.fx[n++] = f;
-  }
-  v.fx.length = n;
-  v.pops = v.pops.filter(p => (p.t += dt) < 1.4);
-  st.clapT += dt; st.whistleT += dt; st.cheerT += dt;
-  for (const E of st.pl || []) {
-    E.popT += dt; E.fullT += dt;
-    E.biteA = Math.max(0, E.biteA - dt * 7); E.gulpA = Math.max(0, E.gulpA - dt * 3.5);
-    E.cheer = Math.max(0, E.cheer - dt * 0.35);
-    E.blinkT -= dt; if (E.blinkT < -0.12) E.blinkT = 2 + pieeatVR() * 3;
-    E.hicBob = E.hicT > 0 ? E.hicBob + dt : 0;
-    if (E.pie === st.R.pies - 1 && E.biteA > 0.9) E.cream = Math.min(1, E.cream + 0.08);
-    // the hiccup jar fizzes when it is nearly full
-    if (E.H > 0.6 && E.hicT <= 0 && pieeatVR() < dt * 10 * E.H) pieeatFx(st, PIEEAT_X[E.k] + (E.k ? -104 : 104) + (pieeatVR() - 0.5) * 14, PIEEAT_TABLE - 50, (pieeatVR() - 0.5) * 20, -40 - pieeatVR() * 30, 0.8, 'rgba(210,245,255,0.9)', 2 + pieeatVR() * 2.5, -20, 'bubble');
-    if (E.hicT > 0 && pieeatVR() < dt * 6) pieeatFx(st, PIEEAT_X[E.k] + (pieeatVR() - 0.5) * 50, PIEEAT_BASE - 96, (pieeatVR() - 0.5) * 40, -60 - pieeatVR() * 40, 1.2, 'rgba(210,245,255,0.95)', 3 + pieeatVR() * 4, -20, 'bubble');
-  }
-}
+  // ---------- what is baked into the giant pie
+  dig(st, E, q) {
+    for (const s of st.bake) { if (s.got) continue; const h = this.mean(q, s.x, 12); if (h > s.y + (s.k === 'birds' ? 0 : 12)) continue; if (Math.abs(s.x - E.x) > 52) continue; s.got = 0.001; const y = this.TY - s.y;
+      if (s.k === 'gold') { this.gain(st, E, 40); E.happy = 1; Sfx.play('pieGold'); FX.word('+40', s.x, y - 60, '#ffd23f', 34); FX.sparks(s.x, y, 16, '#ffe27a'); st.stat.gold[E.k]++; } else if (s.k === 'air') { E.air = Math.min(1, E.air + 0.7); Sfx.play('pieAir'); FX.bubbles(s.x, y, 14); FX.word('AIR!', s.x, y - 60, '#dff4ff', 26); } else if (s.k === 'chilli') { this.gain(st, E, 10); this.flame(st, E); } else if (s.k === 'duck') { this.gain(st, E, 15); Sfx.play('pieDuck'); FX.word('QUACK?', s.x, y - 60, '#ffe04a', 30); st.toys.push({ k: 'duck', x: s.x, y, vx: (Math.random() - 0.5) * 300, vy: -720, r: 0, t: 0 }); }
+      else if (s.k === 'birds') { Sfx.play('pieBirds'); for (let i = 0; i < 6; i++) st.toys.push({ k: 'bird', x: s.x + (i - 2.5) * 12, y: y - 10, vx: (i - 2.5) * 110 + (Math.random() - 0.5) * 90, vy: -260 - Math.random() * 240, t: Math.random(), r: 0, hat: i === 2 ? E.k : -1 }); FX.shards(s.x, y, 22, ['#f0c070', '#d8943c', '#fff0c8'], 520); this.bonk(st, E, 'birds', 0.75); E.nohat = 3.2; fxShake(0.1); } }
+  },
 
-/* ---------- the mode ---------- */
+  // ---------- towers
+  towerKind(i) { return i <= 0 ? 'gold' : ['cherry', 'lime', 'cream', 'blue', 'pumpkin', 'custard', 'apple'][i % 7]; },
+  drop(st, E) { const T = E.tw; T.n--; T.bite = 0; T.jolt = 1; T.fallY = this.TH; T.om += (Math.random() < 0.5 ? -1 : 1) * (0.24 + Math.random() * 0.2); Sfx.play('pieDrop', 1.4 - T.n * 0.05); Cam.kick(0, 6); FX.dust(T.x, this.TY - 26, 0, 6, 'rgba(255,240,210,0.7)'); this.smear(E, '#fff8ea', 3); if (T.n > 0) FX.word(T.n === 1 ? 'THE GOLDEN PIE!' : `${T.n} left`, T.x, this.TY - 90 - T.n * this.TH, T.n === 1 ? '#ffd23f' : '#fff4dc', T.n === 1 ? 32 : 22); },
+  tower(st, E, dt, free) {
+    const T = E.tw; T.jolt = Math.max(0, T.jolt - dt * 3); T.fallY = Math.max(0, T.fallY - dt * 260); if (T.fall) { T.fall += dt; if (T.fall > 1.5 && !free) { T.fall = 0; T.up = 0.6; T.th = T.om = 0; Sfx.play('pieStack'); } return; } T.up = Math.max(0, (T.up || 0) - dt); if (T.n <= 0) return;
+    const h = 0.45 + T.n / this.TN * 0.55, push = E.stun > 0 || free ? 0 : E.dir || 0, wind = Math.sin(st.rt * 1.7 + E.k * 2.4) * 0.1 + Math.sin(st.rt * 0.9 + E.k) * 0.08; T.push = push; T.om += (T.th * 2.6 * h + wind * (1 + st.rt / 40) + push * (E.dk > 0.4 ? 0.7 : 2.7) - T.om * 1.15) * dt; T.th += T.om * dt; if (free) { T.th *= 1 - dt; T.om *= 1 - dt * 2; }
+    if (T.creak !== (Math.abs(T.th) > 0.24)) { T.creak = Math.abs(T.th) > 0.24; if (T.creak) Sfx.play('pieCreak'); }
+    if (Math.abs(T.th) > 0.46) { const n = T.n; T.fall = 0.001; Sfx.play('pieCrash'); fxShake(0.24); hitStop(0.06); for (let i = 0; i < n; i++) st.toys.push({ k: 'pie', kind: this.towerKind(i), x: T.x + T.th * (n - i) * this.TH, y: this.TY - 40 - (n - i) * this.TH, vx: Math.sign(T.th) * (60 + (n - i) * 30) + (Math.random() - 0.5) * 80 + (E.x - T.x) * 0.9, vy: -60 - Math.random() * 120, r: T.th, vr: Math.sign(T.th) * (1 + Math.random() * 4), t: 0, to: E }); T.n = Math.min(this.TN, n + 2); E.pts = Math.min(E.pts, (this.TN - T.n) * 100); T.bite = 0; E.stun = 0; this.smear(E, '#fff8ea', 14); this.bonk(st, E, 'fall', 1.5); }
+  },
+
+  // ---------- pies in the air
+  LAUNCH: 530, HIGH: 430,
+  fly(st) { const n = st.fn++, bad = n > 3 && (n % 7 === 5 ? 'hen' : n % 7 === 2 ? 'boot' : ''), kind = bad || (n % 9 === 4 ? 'gold' : n % 9 === 7 ? 'chilli' : ['cherry', 'cream', 'blue', 'lime', 'custard'][n % 5]), s = n & 1 ? 1 : -1; let x; do x = this.CX + (Math.random() - 0.5) * 760; while (st.lx !== undefined && Math.abs(x - st.lx) < 130); st.lx = x; st.fl.push({ kind, bad: !!bad, s, x, x0: this.CX + s * this.LAUNCH, t: 0, T: 1.75 + Math.random() * 0.25, n }); st.goat[s > 0 ? 1 : 0] = 0.001; Sfx.play('pieFling', 0.9 + Math.random() * 0.25); },
+  at(st, f) { const u = f.t / f.T, y1 = this.TY - 12 * st.R.sc; return { x: f.x0 + (f.x - f.x0) * u, y: this.TY - 60 + (y1 - this.TY + 60) * u - Math.sin(Math.min(1, u) * 3.1416) * this.HIGH * (0.9 + (f.n % 3) * 0.12), r: f.t * (f.s > 0 ? -5 : 5) }; },
+  land(st, f) {
+    f.done = 1; const E = st.e.slice().sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x)), open = E.find(e => e.gape > 0.55 && e.stun <= 0 && Math.abs(e.x - f.x) < 60), y = this.TY - 12 * st.R.sc, col = f.bad ? '#fff' : this.KIND[f.kind].col;
+    if (open) { const e = open; e.gape = 0; e.mouth = 1; if (f.bad) { e.stuck = { k: f.kind, t: 0 }; this.bonk(st, e, 'yuck', 1); Sfx.play(f.kind === 'hen' ? 'pieHen' : 'pieBoot'); return; } const v = f.kind === 'gold' ? 150 : f.kind === 'chilli' ? 40 : 62; this.gain(st, e, v); e.happy = 0.9; e.gulp = 0.5; st.stat.gulps[e.k]++; e.row = (e.row || 0) + 1; Sfx.play('pieGulp', (e.k ? 0.85 : 1) * (1 + Math.min(4, e.row) * 0.06)); FX.word(f.kind === 'gold' ? 'GOLDEN GULP!' : e.row > 2 ? `GULP x${e.row}!` : 'GULP!', e.x, y - 118, f.kind === 'gold' ? '#ffd23f' : e.k ? '#a8d4ff' : '#ffc890', f.kind === 'gold' ? 42 : 30); this.smear(e, col, 2); FX.shards(e.x, y, 8, [col, '#f0c070'], 260); if (f.kind === 'chilli') this.flame(st, e); if (f.kind === 'gold') { hitStop(0.05); FX.sparks(e.x, y, 20, '#ffe27a'); } return; }
+    const hit = E.find(e => Math.abs(e.x - f.x) < 38 && e.stun <= 0); if (hit) { hit.row = 0; if (f.bad) { this.bonk(st, hit, 'bonk', 0.6); Sfx.play(f.kind === 'hen' ? 'pieHen' : 'pieBoot'); st.toys.push({ k: f.kind, x: f.x, y: y - 40, vx: (Math.random() - 0.5) * 400, vy: -420, r: 0, vr: 5, t: 0 }); } else { this.smear(hit, col, 9); this.smear(hit, '#fff8ea', 5); this.bonk(st, hit, 'splat', 0.9); Sfx.play('pieSplat'); hitStop(0.04); FX.shards(f.x, y, 20, [col, '#fff8ea', '#f0c070'], 480); fxShake(0.08); } return; }
+    if (f.bad) { st.toys.push({ k: f.kind, x: f.x, y: this.TY - 20, vx: (Math.random() - 0.5) * 260, vy: -380, r: 0, vr: 5, t: 0 }); Sfx.play(f.kind === 'hen' ? 'pieHen' : 'pieBoot'); return; } // on the table: still good for a few bites
+    Sfx.play('pieFlop'); FX.shards(f.x, this.TY - 10, 10, [col, '#f0c070'], 260); const q = this.pie(f.kind, f.x, 130, 30, { pts: f.kind === 'gold' ? 90 : 36, flop: 1, life: 6 }); q.wob = 2; st.pies = st.pies.filter(z => Math.abs(z.x - q.x) > 100); st.pies.push(q);
+  },
+
+  // ---------- the turning table: pies on a ring; only those in front can be eaten
+  ring(st, dt) {
+    const G0 = st.ring; G0.t += dt; if (G0.turn > 0) { G0.turn -= dt; if (G0.turn <= 0) { G0.dir *= -1; G0.t = 0; Sfx.play('pieBell'); } } else if (G0.t > 8.5) { G0.turn = 0.9; Sfx.play('pieBell'); FX.word('OTHER WAY!', this.CX, this.TY - 250, '#ffe27a', 36); } const w = (0.42 + Math.min(0.16, st.rt * 0.005)) * G0.dir * (G0.turn > 0 ? Math.max(0, G0.turn - 0.4) * 2 : Math.min(1, G0.t * 2 + 0.05)); G0.w += (w - G0.w) * Math.min(1, dt * 5); G0.a += G0.w * dt;
+    for (const q of st.pies) { const a = q.a + G0.a, s = Math.sin(a); q.vx = -Math.sin(a) * this.RX * G0.w; q.x = this.CX + Math.cos(a) * this.RX; q.s = s; q.y = (s - 1) * 74; q.z = 0.74 + 0.26 * s; q.back = s < 0.42; if (s < -0.5 && (q.left < 0.2 || q.used)) { const k = st.fresh++; Object.assign(q, this.pie(['blue', 'cherry', 'soap', 'custard', 'gold', 'lime', 'chilli', 'cream', 'soap', 'apple'][k % 10], q.x, 170, 46, { a: q.a, back: true, s, z: q.z, y: q.y }), { used: 0 }); } }
+  },
+};
+
 MODES.pieeat = {
-  setup(st, L) {
-    for (const row of L.grid) row.fill('.');
-    st.stat = { wins: [0, 0], perfect: [0, 0], glugs: [0, 0], hics: [0, 0], full: [0, 0], bites: [0, 0], bonus: [0, 0],
-      eaten: [0, 0], bestStreak: [0, 0], fast: [Infinity, Infinity] };
-    st.forceRound = this.testRound || 0;   // bot tests: always this round's pies
-    st.noHelp = !!this.testNoHelp;         // bot tests: no gold help (to measure raw skill)
-    st.vis = pieeatVisNew();
-    st.t = 0; st.rt = 0;
-    st.R = PIEEAT_ROUNDS[0]; st.goal = 60; st.pl = null;
+  setup(st) { Object.assign(st, { rt: 0, wt: 0, e: [PIE.eater(0), PIE.eater(1)], pies: [], shots: [], fl: [], toys: [], bake: [], goat: [0, 0], fn: 0, fresh: 0, R: PIE.ROUNDS[0], cheer: 0, stat: { pie: [0, 0], oops: [0, 0], long: [0, 0], stones: [0, 0], gulps: [0, 0], gold: [0, 0] } }); this.round(st, PIE.ROUNDS[0]); this.pose(st); this.frame(st, 0); Cam.cx = Cam.shot.x + Cam.shot.w / 2; Cam.cy = Cam.shot.y + Cam.shot.h / 2; },
+  resetRound(n, info) { const st = G.mst; this.round(st, info.suddenDeath ? PIE.LAST : PIE.ROUNDS[(n - 1) % PIE.ROUNDS.length]); this.pose(st); st.cur = info.first ? 1 : 0; },
+  go() { HUD.chapter(G.mst.R.name); Sfx.play('pieCheer'); },
+  round(st, R) {
+    const P = PIE, CX = P.CX; st.R = R; st.rt = 0; st.pies = []; st.shots = []; st.fl = []; st.toys = []; st.bake = []; st.goat = [0, 0]; st.fn = 0; st.ft = 0.5; st.lx = undefined; st.won = -1; st.wt = 0; st.gag = 0;
+    st.e = [0, 1].map(k => { const c = st.e[k].cream, E = P.eater(k), s = k ? 1 : -1; E.cream = c.slice(-6); E.lo = CX - 400; E.hi = CX + 400; E.x = CX + s * 215; E.y = P.TY;
+      if (R.k === 'dunk') { E.lo = E.x - 125; E.hi = E.x + 125; E.pi = 0; st.pies.push(P.pie('cherry', E.x, 214, 50, { k })); } else if (R.k === 'tower') { E.x = CX + s * 322; E.tw = { x: CX + s * 218, n: P.TN, th: 0, om: 0, bite: 0, jolt: 0, fallY: 0, fall: 0 }; E.look = -s; } else if (R.k === 'giant') { E.x = CX + s * 230; E.y = P.TY - 148; } return E; });
+    if (R.k === 'giant') { st.pies.push(P.pie('giant', CX, 860, 150)); const R1 = Brush.rng(41 + G.match.round * 7 + st.fresh++), S = (k, y, n) => { for (let i = 0; i < n; i++) for (const s of [-1, 1]) for (let j = 0; j < 40; j++) { const x = CX + s * R1(40, 380); if (st.bake.every(b => Math.abs(b.x - x) > 34)) { st.bake.push({ k, x, y: y + R1(-12, 12), got: 0, r: R1(-0.5, 0.5) }); break; } } }; S('birds', 134, 1); S('gold', 34, 2); S('air', 78, 1); S('chilli', 70, 1); S('duck', 90, 1); }
+    if (R.k === 'ride') { const d = Math.random() < 0.5 ? 1 : -1; st.ring = { a: 0, w: 0.4 * d, dir: d, t: 4, turn: 0 }; ['cherry', 'cream', 'blue', 'soap', 'apple', 'gold', 'lime', 'chilli'].forEach((k, i) => st.pies.push(P.pie(k, 0, 170, 46, { a: i / 8 * 6.2832 }))); P.ring(st, 0.001); }
+    if (R.k === 'last') { st.pies.push(P.pie('cherry', CX, 420, 92, { pts: 0 })); st.bake = [{ k: 'last', x: CX, y: 20, got: 0 }]; st.e.forEach((E, k) => { E.x = CX + (k ? 280 : -280); }); }
   },
-  resetRound(n, info) {
-    const st = G.mst;
-    // (a round that just ended adds what each ate to the match's pie count)
-    if (st.pl && !st.counted) for (const E of st.pl) st.stat.eaten[E.k] += E.eaten / st.R.bites;
-    st.vis = pieeatVisNew();
-    pieeatNewRound(st, n, info);
-    st.counted = false;
-    // the eaters are the players: hide the platformer bodies every round (matchResetPlayers revives them)
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
-    G.particles.length = 0;
-    pieeatMirror(st);
+  // the two players stand where their eaters are (the framework aims its confetti there)
+  pose(st) { st.e.forEach((E, k) => { const p = G.players[k]; p.x = E.x - p.w / 2; p.y = (st.R.k === 'giant' ? E.y : PIE.TY) - 100; p.vx = p.vy = 0; p.grounded = true; }); },
+  // the camera: both of them, closer near the end, and the winner's messy face when the round is over
+  frame(st, dt) {
+    const P = PIE, k = st.R.k, m = G.match, e = st.e; let cx = P.CX, top = P.TY - 335, w = 960; if (k === 'storm') { w = 1180; top = P.TY - 470; } else if (k === 'giant') { w = 1040; top = P.TY - 400; } else if (k === 'ride') { w = 1010; top = P.TY - 345; } else if (k === 'tower') { w = 1010; top = P.TY - 415; }
+    if (k === 'storm') cx += clamp((e[0].x + e[1].x) / 2 - P.CX, -200, 200) * 0.22; else { const best = Math.max(e[0].pts, e[1].pts) / st.R.goal, z = clamp((best - 0.7) / 0.3, 0, 1) * 0.07; w *= 1 - z; top += w * 0.5625 * z * 0.75; cx += clamp((e[0].x + e[1].x) / 2 - P.CX, -90, 90) * 0.4 + Math.sin(st.wt * 0.31) * 8; }
+    if (m && m.phase === 'ready' && m.t < 0.9) { const u = 1 - m.t / 0.9; w += 260 * u * u; top -= 150 * u * u; } let h = w * 0.5625;
+    // the end: the winner on one side of the banner, the one with the pie in the face on the other
+    if (m && (m.phase === 'end' || m.phase === 'over') && st.won >= 0 && m.t > 0.3) { const E = e[st.won], d = Math.abs(e[0].x - e[1].x), y = P.mouthY(st, E); if (d > 280) { cx = (e[0].x + e[1].x) / 2; w = clamp(d * 1.75, 640, 1080); } else { w = 640; cx = E.x + (E.x < e[1 - E.k].x || (E.x === e[1 - E.k].x && !E.k) ? 190 : -190); } h = w * 0.5625; top = y - h * 0.64; }
+    const s = Cam.shot; const q = { x: cx - w / 2, y: top, w, h, t: 1 }; if (s && dt) { const u = Math.min(1, dt * 5); for (const f of ['x', 'y', 'w', 'h']) q[f] = s[f] + (q[f] - s[f]) * u; } Cam.shot = q;
   },
-  go() {
-    const st = G.mst;
-    if (G.match) G.match.goT = 0.45;
-    st.ph = 'eat'; st.rt = 0; st.bph = 0; st.whistleT = 0;
-    Sfx.play('pieeatWhistle');
-    for (const E of st.pl) {
-      E.prevUp = true; // (a ▲ held through the countdown is not a gulp)
-      if (E.gold) pieeatPop(E, E.gold >= 2 ? 'Gold gulps + gold tummy!' : 'Gold gulps!', C.gold, true);
-    }
+  // everything that moves by itself
+  world(st, dt) {
+    const P = PIE; st.rt += dt; st.wt += dt; st.cheer = Math.max(0, st.cheer - dt * 0.7); st.cur = Math.min(1, (st.cur || 0) + dt * 1.6); for (const q of st.pies) { q.wob = Math.max(0, q.wob - dt * 4); q.t += dt; if (q.slide) { q.slide = Math.max(0, q.slide - dt / 0.42); } if (q.life !== undefined) q.life -= dt; } st.pies = st.pies.filter(q => !(q.life <= 0 || (q.flop && q.left < 0.08))); for (const k of [0, 1]) if (st.goat[k]) { st.goat[k] += dt; if (st.goat[k] > 0.7) st.goat[k] = 0; } for (const E of st.e) { E.soot = Math.max(0, (E.soot || 0) - dt); E.gulp = Math.max(0, (E.gulp || 0) - dt); E.nohat = Math.max(0, (E.nohat || 0) - dt); if (E.stuck && (E.stuck.t += dt) > 0.75) { st.toys.push({ k: E.stuck.k, x: E.x, y: P.mouthY(st, E), vx: (E.k ? -1 : 1) * 320, vy: -460, r: 0, vr: 6, t: 0 }); E.stuck = null; } if (E.bub > 0 && Math.random() < dt * 14) FX.bubbles(E.x + (Math.random() - 0.5) * 30, P.mouthY(st, E), 1); }
+    for (const s of st.bake) if (s.got) s.got += dt;
+    for (const o of st.toys) { o.t += dt; if (o.k === 'bird') { o.vy -= 60 * dt; o.x += (o.vx + Math.sin(o.t * 5) * 40) * dt; o.y += o.vy * dt; } else { o.vy += 1500 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += (o.vr || 0) * dt; if (o.to && !o.hit && o.y > P.TY - 120) { o.hit = 1; o.vx *= 0.4; o.vy = -120 - Math.random() * 160; FX.shards(o.x, o.y, 6, [P.KIND[o.kind].col, '#fff8ea', '#f0c070'], 340); Sfx.play('pieFlop', 0.8 + Math.random() * 0.5); } } } st.toys = st.toys.filter(o => o.t < 4 && o.y < P.TY + 420 && o.y > -200);
   },
-  step(dt) { pieeatTick(dt, true); },
+  shots(st, dt) {
+    const P = PIE; for (const s of st.shots) { s.t += dt; s.vy += 150 * dt; s.x += s.vx * dt; s.y += s.vy * dt; const o = st.e[1 - s.k]; if (!s.hit && Math.abs(s.x - o.x) < 48 && Math.abs(s.y - P.mouthY(st, o)) < 60) { if (o.dk < 0.45) { s.hit = 1; s.vx *= -0.25; s.vy = -330; if (P.bonk(st, o, 'bonk', 0.6)) { st.stat.stones[s.k]++; Sfx.play('pieBonk'); st.e[s.k].happy = 0.8; hitStop(0.04); FX.flash(o.x - Math.sign(s.vx) * -20, s.y, 26); } } else if (!s.by) { s.by = 1; Sfx.play('pieWhoosh'); } } if (o.tw && !s.hit && !s.tk && !o.tw.fall && Math.abs(s.x - o.tw.x) < 50) { s.tk = 1; s.hit = 1; o.tw.om += Math.sign(s.vx) * 0.5; o.tw.jolt = 1; Sfx.play('pieBonk'); st.stat.stones[s.k]++; FX.word('WOBBLE!', o.tw.x, P.TY - 80 - o.tw.n * P.TH, '#fff0c0', 26); s.vx *= -0.2; s.vy = -260; } } st.shots = st.shots.filter(s => s.t < 2 && s.y < P.TY + 200);
+  },
+  step(dt) {
+    const st = G.mst, P = PIE, R = st.R, e = st.e; this.world(st, dt); if (R.k === 'ride') P.ring(st, dt);
+    for (const E of e) { P.step(st, E, dt, false); if (E.tw) P.tower(st, E, dt, false); }
+    if (R.k !== 'dunk' && R.k !== 'tower') { const [a, b] = e, need = R.sc * 22, d = b.x - a.x; if (Math.abs(d) < need) { const s = d < 0 ? -1 : 1, m = need - Math.abs(d), ka = a.dk > 0.5 ? 0.25 : 1, kb = b.dk > 0.5 ? 0.25 : 1; a.x = clamp(a.x - s * m * ka / (ka + kb), a.lo, a.hi); b.x = clamp(b.x + s * m * kb / (ka + kb), b.lo, b.hi); if (!(st.shT > 0) && Math.abs(a.v - b.v) > 200) { st.shT = 0.5; Sfx.play('pieShove'); FX.dust((a.x + b.x) / 2, P.TY - 40, 0, 4); } } st.shT = Math.max(0, (st.shT || 0) - dt); }
+    this.shots(st, dt);
+    if (R.k === 'dunk') for (const E of e) { const q = st.pies.find(z => z.k === E.k); if (q.left < 0.045 && !q.slide) { E.pts = Math.max(E.pts, ++E.pi * 100); if (E.pi < 4) { E.dk = Math.min(E.dk, 0.4); E.happy = 0.7; Sfx.play('piePlate', 1 + E.pi * 0.12); FX.word(['', 'CLEAN PLATE!', 'TWO DOWN!', 'LAST PIE!'][E.pi], E.x, P.TY - 178, E.k ? '#a8d4ff' : '#ffc890', 32); st.pies[st.pies.indexOf(q)] = P.pie(['cherry', 'blue', 'custard', 'pumpkin'][E.pi], q.x, 214, 50, { k: E.k, slide: 1 }); st.cheer = 1; } } }
+    if (R.k === 'giant') { P.flow(st.pies[0], dt); P.flow(st.pies[0], dt); }
+    if (R.k === 'storm') { st.ft -= dt; if (st.ft <= 0) { P.fly(st); st.ft = Math.max(0.58, 1 - st.rt * 0.018); } for (const f of st.fl) { f.t += dt; if (f.t >= f.T && !f.done) P.land(st, f); } st.fl = st.fl.filter(f => !f.done); }
+    if (R.k === 'last') { const q = st.pies[0], s = st.bake[0]; P.flow(q, dt); if (P.mean(q, s.x, 10) < s.y + 14) { const E = e.filter(z => z.dk > 0.5).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0]; if (E && Math.abs(E.x - s.x) < 60) { s.got = 0.001; E.pts = 1000; } } }
+    // is anyone full?
+    const full = e.filter(E => E.pts >= R.goal - 0.01 || (E.tw && E.tw.n <= 0)), out = R.k === 'giant' && st.pies[0].left < 0.03; if (full.length || out) { const w = full.length === 1 ? full[0].k : Math.abs(e[0].pts - e[1].pts) < 0.5 ? -1 : e[0].pts > e[1].pts ? 0 : 1; this.end(st, w, ''); } this.pose(st); this.frame(st, dt);
+  },
+  end(st, w, why) {
+    const E = st.e, gap = Math.abs(E[0].pts - E[1].pts) / st.R.goal; st.won = w; st.cheer = 1.6; st.gag = 0; if (w >= 0) { hitStop(0.08); Sfx.play('pieBurp', w ? 0.8 : 1); E[w].happy = 9; E[w].stun = 0; E[w].air = 1; }
+    matchRoundEnd(w, why || (w < 0 ? 'Two full tummies!' : st.R.k === 'last' ? 'The golden cherry!' : gap < 0.06 ? 'Ahead by a crumb!' : st.R.k === 'tower' ? 'Down to the golden pie!' : gap < 0.3 ? 'The fullest tummy!' : 'What an appetite!'));
+  },
+  timeUp() { const st = G.mst, e = st.e, d = e[0].pts - e[1].pts; st.won = Math.abs(d) < 3 ? -1 : d > 0 ? 0 : 1; st.gag = 0; st.cheer = 1.4; if (st.won >= 0) e[st.won].happy = 9; return st.won < 0 ? -1 : { winner: st.won, reason: 'Time! ' + NAMES[st.won] + ' ate more.' }; },
+  tiebreak() { const p = G.mst.stat.pie; return p[0] > p[1] ? 0 : p[1] > p[0] ? 1 : -1; },
+  // before the start and after the end; the loser gets one more pie, from the crowd
   idle(dt) {
-    const st = G.mst, m = G.match; if (!st.pl) return;
-    for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; }
-    for (const E of st.pl) { const p = G.players[E.k]; E.prevUp = !!(p.input.jump || p.input.up); }
-    st.t += dt;
-    pieeatVisTick(st, dt);
-    pieeatMirror(st);
-    if (m && m.phase === 'count' && !st.goldSaid) { st.goldSaid = true; if (st.pl.some(E => E.gold)) Sfx.play('pieeatGold'); }
-    if (m && m.phase === 'ready') st.goldSaid = false;
+    const st = G.mst, m = G.match; if (!st.e) return; const rt = st.rt; this.world(st, dt); const end = m && (m.phase === 'end' || m.phase === 'over'); if (!end) st.rt = rt; for (const E of st.e) { PIE.step(st, E, dt, true); if (E.tw) PIE.tower(st, E, dt, true); }
+    if (end && st.won >= 0) { st.gag += dt; const L = st.e[1 - st.won]; if (st.gag - dt < 0.34 && st.gag >= 0.34) Sfx.play('pieFling'); if (st.gag - dt < 0.86 && st.gag >= 0.86) { L.stun = 0; PIE.smear(L, '#fff8ea', 16); PIE.bonk(st, L, 'splat', 4); Sfx.play('pieSplat'); FX.shards(L.x, PIE.mouthY(st, L), 26, ['#fff8ea', '#ffd98a', '#f0c070'], 520); fxShake(0.08); } }
+    this.shots(st, dt); this.pose(st); this.frame(st, dt);
   },
-  timeUp() {
-    const st = G.mst, [A, B] = st.pl, d = A.eaten - B.eaten;
-    st.ended = true; st.ph = 'done';
-    if (Math.abs(d) < PIEEAT.timeTie) { st.res = { winner: -1 }; return { winner: -1, reason: 'Time! Exactly the same!' }; }
-    const w = d > 0 ? 0 : 1;
-    st.res = { winner: w }; st.stat.wins[w]++; st.pl[w].cheer = 1; st.cheerT = 0; st.cheerFor = w;
-    for (let k = 0; k < 40; k++) confetti(PIEEAT_X[w], PIEEAT_BASE - 110);
-    return { winner: w, reason: 'Time! ' + NAMES[w] + ' ate the most!' };
-  },
-  tiebreak() {
-    const r = G.mst.stat.perfect;
-    if (r[0] !== r[1]) return { winner: r[0] > r[1] ? 0 : 1, reason: 'More GULP!s this match!' };
-    return -1;
-  },
-  draw() { pieeatDrawWorld(); },
-  drawTop() { pieeatDrawTop(); },
-  hud() { pieeatHud(); },
-  stats() {
-    const st = G.mst, s = st.stat;
-    // pies eaten: every finished round plus the one on the table now
-    const eaten = [0, 1].map(k => s.eaten[k] + (st.pl && !st.counted ? st.pl[k].eaten / st.R.bites : 0));
-    const out = [
-      // (the match's own count: a round won on the tiebreak counts too)
-      { label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() },
-      { label: 'Pies eaten', values: eaten.map(v => (Math.round(v * 10) / 10).toFixed(1)) },
-      { label: 'GULP!s', values: s.perfect.slice() },
-      { label: 'Hiccups', values: s.hics.slice() },
-    ];
-    const b = s.bestStreak;
-    if (b[0] + b[1] > 0) out.push(b[0] === b[1] ? '★ Gulp streak: Pip and Bo, ' + b[0] + ' in a row each!' : '★ Best gulp streak: ' + NAMES[b[0] > b[1] ? 0 : 1] + ', ' + Math.max(b[0], b[1]) + ' in a row!');
-    const h = s.hics;
-    if (h[0] !== h[1]) out.push('Calmest tummy: ' + NAMES[h[0] < h[1] ? 0 : 1] + ' (' + Math.min(h[0], h[1]) + (Math.min(h[0], h[1]) === 1 ? ' hiccup)' : ' hiccups)'));
-    else if (h[0] === 0) out.push('Calmest tummies: no hiccups at all!');
-    return out;
-  },
-  // test access for the bot harness and the computer brain (read-only)
-  test: { PIEEAT, PIEEAT_ROUNDS, clapOff: pieeatClapOff, per: pieeatPer, win: pieeatWin, onBeat: pieeatOnBeat },
+  stats() { const s = G.mst.stat; return [{ label: 'Pie eaten', values: s.pie.map(v => (v / 100).toFixed(1) + ' pies') }, { label: 'Stones on target', values: s.stones }, { label: 'Longest dive', values: s.long.map(v => v.toFixed(1) + ' s') }, { label: 'Oops', values: s.oops }]; },
+  backdrop() { return PIEDraw.back(G.mst); },
+  draw() { PIEDraw.draw(G.mst); },
+  drawTop() { PIEDraw.top(G.mst); },
+  hud() { PIEDraw.hud(G.mst); },
 };
 
-/* ---------- drawing: the fair behind the stage ---------- */
-function pieeatCloud(x, y, s) {
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  circle(x, y, 18 * s); ctx.fill(); circle(x + 20 * s, y - 9 * s, 22 * s); ctx.fill(); circle(x + 42 * s, y, 16 * s); ctx.fill();
-  rr(x - 12 * s, y - 2 * s, 66 * s, 18 * s, 9 * s); ctx.fill();
-}
-function pieeatTent(x, y, w, h, a, b) {
-  // a striped fair tent with a little flag
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    ctx.fillStyle = i % 2 ? b : a;
-    ctx.beginPath(); ctx.moveTo(x, y - h);
-    ctx.lineTo(x - w / 2 + (w / n) * i, y - h * 0.42); ctx.lineTo(x - w / 2 + (w / n) * (i + 1), y - h * 0.42); ctx.closePath(); ctx.fill();
-    ctx.fillRect(x - w / 2 + (w / n) * i, y - h * 0.42, w / n + 0.5, h * 0.42);
-  }
-  // the right side of the tent in shade
-  ctx.fillStyle = 'rgba(60,30,40,0.14)'; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + w / 2, y - h * 0.42); ctx.lineTo(x + w / 2, y); ctx.lineTo(x + w * 0.12, y); ctx.lineTo(x + w * 0.12, y - h * 0.42); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(60,30,30,0.35)'; rr(x - w * 0.1, y - h * 0.3, w * 0.2, h * 0.3, 4); ctx.fill();
-  // the scalloped edge
-  ctx.fillStyle = a;
-  for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x - w / 2 + (w / n) * (i + 0.5), y - h * 0.42, w / n / 2, 0, Math.PI); ctx.fill(); }
-  ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x, y - h - 16); ctx.stroke();
-  ctx.fillStyle = b === '#ffffff' ? a : b; ctx.beginPath(); ctx.moveTo(x, y - h - 16); ctx.lineTo(x + 14, y - h - 12); ctx.lineTo(x, y - h - 8); ctx.closePath(); ctx.fill();
-}
-function pieeatBarn(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = '#c8483c'; ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-40, -44); ctx.lineTo(-24, -64); ctx.lineTo(24, -64); ctx.lineTo(40, -44); ctx.lineTo(40, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#7e2a22'; ctx.beginPath(); ctx.moveTo(-46, -42); ctx.lineTo(-26, -68); ctx.lineTo(26, -68); ctx.lineTo(46, -42); ctx.lineTo(40, -42); ctx.lineTo(22, -62); ctx.lineTo(-22, -62); ctx.lineTo(-40, -42); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-  ctx.strokeRect(-14, -30, 28, 30); ctx.beginPath(); ctx.moveTo(-14, -30); ctx.lineTo(14, 0); ctx.moveTo(14, -30); ctx.lineTo(-14, 0); ctx.stroke();
-  ctx.fillStyle = '#fff3c4'; rr(-7, -54, 14, 10, 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(110,30,20,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = -34; x < 40; x += 7) { if (x > -16 && x < 16) continue; ctx.moveTo(x, -42); ctx.lineTo(x, -1); } ctx.stroke();
-  ctx.fillStyle = 'rgba(80,20,20,0.2)'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(20, -62); ctx.lineTo(24, -64); ctx.lineTo(40, -44); ctx.lineTo(40, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-46, -42); ctx.lineTo(-26, -68); ctx.lineTo(26, -68); ctx.stroke();
-  // the silo
-  ctx.fillStyle = '#d9dde6'; ctx.fillRect(44, -74, 22, 74); ctx.fillStyle = '#b8bfcc'; ctx.fillRect(58, -74, 8, 74); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(46, -74, 2, 74);
-  ctx.fillStyle = 'rgba(120,130,150,0.45)'; for (let y = -64; y < 0; y += 12) ctx.fillRect(44, y, 22, 1.5);
-  ctx.fillStyle = '#a9b0c0'; ctx.beginPath(); ctx.arc(55, -74, 11, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.arc(53, -76, 5, Math.PI, Math.PI * 1.6); ctx.lineTo(53, -76); ctx.fill();
-  ctx.strokeStyle = '#8a92a4'; ctx.lineWidth = 1; ctx.strokeRect(44.5, -74, 21, 74);
-  ctx.restore();
-}
-function pieeatFerris(x, y, r, t) {
-  ctx.strokeStyle = '#8a6a9a'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(x - r * 0.55, y + r + 34); ctx.lineTo(x, y); ctx.lineTo(x + r * 0.55, y + r + 34); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3; circle(x, y, r); ctx.stroke();
-  ctx.lineWidth = 1.5; circle(x, y, r * 0.86); ctx.stroke();
-  const a0 = t * 0.12, cols = ['#ff6b8a', '#ffc53d', '#5b95ff', '#7fd05a', '#ff9f43', '#b28dff', '#ff6b8a', '#4fd0d8'];
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 8; i++) { const a = a0 + i * Math.PI / 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke(); }
-  for (let i = 0; i < 8; i++) {
-    const a = a0 + i * Math.PI / 4, gx = x + Math.cos(a) * r, gy = y + Math.sin(a) * r;
-    ctx.fillStyle = cols[i]; rr(gx - 9, gy + 2, 18, 13, 4); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy + 3); ctx.stroke();
-  }
-  ctx.fillStyle = '#ffc53d'; circle(x, y, 7); ctx.fill();
-}
 
-/* ---------- richer props (cached pictures; drawing only) ---------- */
-// the stage's back rail: weathered planks in two rows, upright battens with nails, a capping rail with a lit edge
-function pieeatPaintStage(c) {
-  for (let r = 0; r < 2; r++) {
-    let x = -(r * 37) % 120;
-    for (let i = 0; x < W; i++) { const len = 120 + ERICH.fr(r + 3, i) * 80; ERICH.board(c, x, 4 + r * 20, len, 20, { col: ['#a06c44', '#98663f', '#a8744a'][(r + i) % 3], seed: r * 17 + i, r: 1, lw: 1, nails: false, knots: ERICH.fr(r, i) < 0.15 ? 1 : 0 }); x += len; }
-  }
-  c.fillStyle = 'rgba(70,40,20,0.22)'; c.fillRect(0, 26, W, 18);
-  for (let x = 0; x < W; x += 48) { c.fillStyle = 'rgba(40,20,10,0.25)'; c.fillRect(x + 4, 4, 2, 40); ERICH.board(c, x, 4, 5, 40, { col: '#8a5a36', seed: x, vert: true, r: 0, nails: false, lw: 0.9, knots: 0 }); }
-  const pts = []; for (let x = 0; x < W; x += 48) pts.push([x + 2.5, 10], [x + 2.5, 36]);
-  ERICH.nails(c, pts, 1.2);
-  ERICH.board(c, 0, 0, W, 6, { col: '#c08a5a', seed: 91, r: 1, lw: 1, nails: false, knots: 0 });
-}
-// a candy-striped pole: a rounded cylinder (lit left, shaded right), red spiral bands, a gold cap
-function pieeatPaintPole(c) {
-  const g = c.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#f6f2ee'); g.addColorStop(1, '#c8c0bc');
-  c.fillStyle = g; c.fillRect(-8, 0, 16, 280);
-  c.save(); c.beginPath(); c.rect(-8, 0, 16, 280); c.clip();
-  const gr = c.createLinearGradient(-8, 0, 8, 0); gr.addColorStop(0, '#ff6a5a'); gr.addColorStop(0.4, '#e2483c'); gr.addColorStop(1, '#a8302a');
-  c.fillStyle = gr;
-  for (let y = 8; y < 290; y += 34) { c.beginPath(); c.moveTo(-8, y); c.lineTo(8, y - 10); c.lineTo(8, y + 6); c.lineTo(-8, y + 16); c.closePath(); c.fill(); }
-  c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(-5, 0, 2, 280);
-  c.restore();
-  c.strokeStyle = '#9a8a84'; c.lineWidth = 1; c.strokeRect(-8, 0, 16, 280);
-  c.fillStyle = '#ffd36b'; rrOn(c, -10, -2, 20, 6, 2); c.fill(); c.strokeStyle = '#b9850f'; c.stroke();
-}
-// the awning: stripes with a soft fold in each, shaded scallops, gold piping, a shadow cast under it
-function pieeatPaintAwning(c) {
-  const aw = 34;
-  c.fillStyle = 'rgba(60,20,10,0.12)'; for (let x = 0; x < W; x += aw) { c.beginPath(); c.arc(x + aw / 2, 25, aw / 2, 0, Math.PI); c.fill(); }
-  for (let x = 0, i = 0; x < W; x += aw, i++) {
-    const col = i % 2 ? '#ffffff' : '#e2483c';
-    const g = c.createLinearGradient(x, 0, x + aw, 0); g.addColorStop(0, tint(col, 0.12)); g.addColorStop(0.45, col); g.addColorStop(1, shade(col, 0.12));
-    c.fillStyle = g; c.fillRect(x, 0, aw, 22); c.beginPath(); c.arc(x + aw / 2, 22, aw / 2, 0, Math.PI); c.fill();
-    c.fillStyle = shade(col, 0.15); c.beginPath(); c.arc(x + aw / 2, 22, aw / 2, 0.15, Math.PI - 0.15); c.arc(x + aw / 2, 20, aw / 2 - 4, Math.PI - 0.15, 0.15, true); c.closePath(); c.fill();
-  }
-  c.strokeStyle = '#ffd36b'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 21); c.lineTo(W, 21); c.stroke();
-  c.strokeStyle = 'rgba(150,90,10,0.55)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, 22.5); c.lineTo(W, 22.5); c.stroke();
-  c.fillStyle = 'rgba(0,0,0,0.1)'; c.fillRect(0, 0, W, 4);
-}
-// the hanging sign: two grained planks in a frame, lit top edge, nails, iron rings for the chains
-function pieeatPaintSign(c) {
-  c.fillStyle = 'rgba(60,30,10,0.22)'; rrOn(c, -147, 3, 300, 40, 10); c.fill();
-  c.fillStyle = '#8a5a36'; rrOn(c, -150, 0, 300, 40, 10); c.fill();
-  c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(-140, 0.5, 280, 1.2);
-  c.save(); rrOn(c, -145, 4, 290, 32, 8); c.clip();
-  ERICH.board(c, -145, 4, 290, 16, { col: '#c99a62', seed: 51, r: 0, lw: 0.6, nails: false, knots: 0 });
-  ERICH.board(c, -145, 20, 290, 16, { col: '#c29258', seed: 52, r: 0, lw: 0.6, nails: false, knots: 0 });
-  c.restore();
-  c.strokeStyle = '#5e3c22'; c.lineWidth = 1.2; rrOn(c, -145, 4, 290, 32, 8); c.stroke(); rrOn(c, -150, 0, 300, 40, 10); c.stroke();
-  ERICH.nails(c, [[-140, 9], [140, 9], [-140, 31], [140, 31]], 1.5);
-  for (const rx of [-116, 116]) { c.strokeStyle = '#6a6a76'; c.lineWidth = 1.6; c.beginPath(); c.arc(rx, 2, 3, 0, Math.PI * 2); c.stroke(); }
-}
-// the table top seen from a little above: a woven checked cloth, checks growing toward the front, a soft crease, a shade at the back
-function pieeatPaintTableTop(c) {
-  const w = W - 80, h = PIEEAT_FRONT - PIEEAT_TABLE;
-  c.fillStyle = '#fff8ef'; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(226,72,60,0.28)'; for (let x = 0; x < w; x += 28) c.fillRect(x, 0, 14, h);
-  for (let y = 0, hh = 8; y < h; y += hh * 2, hh += 1.5) { c.fillStyle = 'rgba(226,72,60,0.24)'; c.fillRect(0, y, w, Math.min(hh, h - y)); }
-  // the weave: fine threads across and down
-  c.strokeStyle = 'rgba(160,60,50,0.08)'; c.lineWidth = 0.6; c.beginPath();
-  for (let x = 1; x < w; x += 3) { c.moveTo(x, 0); c.lineTo(x, h); }
-  c.stroke();
-  c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, h * 0.55); for (let x = 0; x <= w; x += 30) c.lineTo(x, h * 0.55 + Math.sin(x * 0.02) * 1.5); c.stroke();
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(28,26,54,0.14)'); g.addColorStop(0.3, 'rgba(28,26,54,0)'); g.addColorStop(1, 'rgba(255,255,255,0.12)');
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, h - 1.5, w, 1.5);
-}
-// the cloth hanging down the front: woven checks, soft drape folds, a shaded scalloped hem with stitching
-function pieeatPaintCloth(c) {
-  const w = W - 80, h = 470 - PIEEAT_FRONT;
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 26) { c.fillStyle = 'rgba(226,72,60,0.55)'; c.fillRect(x, 0, 13, h); }
-  for (let y = 0; y < h; y += 26) { c.fillStyle = 'rgba(226,72,60,0.45)'; c.fillRect(0, y, w, 13); }
-  c.strokeStyle = 'rgba(160,50,40,0.08)'; c.lineWidth = 0.6; c.beginPath(); for (let y = 1; y < h; y += 3) { c.moveTo(0, y); c.lineTo(w, y); } c.stroke();
-  // drape folds: wide soft bands of light and shade
-  for (let x = 0, i = 0; x < w; x += 60, i++) {
-    const g = c.createLinearGradient(x, 0, x + 60, 0); g.addColorStop(0, 'rgba(255,255,255,0.14)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.8, 'rgba(80,10,10,0.1)'); g.addColorStop(1, 'rgba(80,10,10,0)');
-    c.fillStyle = g; c.fillRect(x, 0, 60, h);
-  }
-  const gv = c.createLinearGradient(0, 0, 0, h); gv.addColorStop(0, 'rgba(0,0,0,0.14)'); gv.addColorStop(0.12, 'rgba(0,0,0,0)'); gv.addColorStop(1, 'rgba(80,10,10,0.1)');
-  c.fillStyle = gv; c.fillRect(0, 0, w, h);
-  // the scalloped hem
-  for (let x = 0; x < w; x += 30) {
-    c.fillStyle = '#e2483c'; c.beginPath(); c.arc(x + 15, h, 15, 0, Math.PI); c.fill();
-    c.fillStyle = '#b8342a'; c.beginPath(); c.arc(x + 15, h, 15, 0.2, Math.PI - 0.2); c.arc(x + 15, h - 2, 12, Math.PI - 0.2, 0.2, true); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.beginPath(); c.arc(x + 11, h + 4, 4, Math.PI * 0.6, Math.PI * 1.1); c.lineTo(x + 11, h + 4); c.fill();
-  }
-  c.fillStyle = '#e2483c'; c.fillRect(0, h - 3, w, 3);
-  c.save(); c.setLineDash([3, 2.5]); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, h - 1.5); c.lineTo(w, h - 1.5); c.stroke(); c.restore();
-}
-function pieeatDrawBack(st) {
-  const t = st.t;
-  // the sky
-  let g = ctx.createLinearGradient(0, 0, 0, PIEEAT_TABLE);
-  g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, PIEEAT_TABLE + 4);
-  ctx.fillStyle = C.sunGlow; circle(760, 150, 64); ctx.fill();
-  ctx.fillStyle = C.sun; circle(760, 150, 38); ctx.fill();
-  for (let i = 0; i < 4; i++) pieeatCloud(((i * 290 + t * 6) % 1260) - 150, 150 + (i % 2) * 38, 0.75 + (i % 3) * 0.15);
-  // far hills, the hay field, the barn, the Ferris wheel and the fair tents
-  ctx.fillStyle = C.hillFar;
-  ctx.beginPath(); ctx.moveTo(0, 300);
-  for (let x = 0; x <= W; x += 40) ctx.lineTo(x, 262 - Math.sin(x / 150 + 0.6) * 22 - Math.sin(x / 63) * 6);
-  ctx.lineTo(W, 330); ctx.lineTo(0, 330); ctx.closePath(); ctx.fill();
-  pieeatFerris(842, 196, 74, t);
-  pieeatBarn(110, 286, 1.05);
-  ctx.fillStyle = C.hillNear; ctx.fillRect(0, 286, W, 90);
-  // hay bales on the grass, each with a shadow
-  for (let i = 0; i < 7; i++) {
-    const x = 30 + i * 140 + (i % 2) * 40, y = 300 + (i % 3) * 6;
-    ctx.fillStyle = 'rgba(40,80,20,0.18)'; ctx.beginPath(); ctx.ellipse(x + 22, y + 23, 24, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    ERICH.put('pebale' + (i % 2), 50, 32, 25, 16, c => ERICH.bale(c, 40, 22, false, { col: '#e9cf6a', seed: 7 + (i % 2) }), x + 20, y + 11);
-  }
-  pieeatTent(250, 312, 120, 92, '#e2483c', '#ffffff');
-  pieeatTent(700, 316, 104, 80, '#ffc53d', '#ffffff');
-  pieeatTent(470, 300, 84, 64, '#5b95ff', '#ffffff');
-  // the stage: a wooden back rail, the posts and the striped awning with bunting
-  ERICH.put('pestage', W, 46, 0, 0, pieeatPaintStage, 0, 326);
-  for (const px of [22, W - 22]) ERICH.put('pepole', 24, 284, 12, 2, pieeatPaintPole, px, 92);
-  // the awning (red and white stripes, scalloped)
-  ERICH.put('peawning', W, 46, 0, 0, pieeatPaintAwning, 0, 78);
-  // bunting
-  const cols = ['#ffc53d', '#5b95ff', '#7fd05a', '#ff6b8a', '#ff9f43'];
-  for (const [x0, x1] of [[30, 300], [300, 660], [660, W - 30]]) {
-    ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, 122); ctx.quadraticCurveTo((x0 + x1) / 2, 150, x1, 122); ctx.stroke();
-    for (let k = 1; k < 9; k++) {
-      const u = k / 9, x = x0 + (x1 - x0) * u, y = 122 + 4 * 14 * u * (1 - u) * 1.0;
-      ctx.fillStyle = cols[(k + x0) % 5]; ctx.beginPath(); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 18); ctx.closePath(); ctx.fill();
-    }
-  }
-}
-// the hanging sign under the awning
-function pieeatDrawSign(st) {
-  const x = W / 2, y = 104;
-  ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(x - 120, 96); ctx.lineTo(x - 116, y + 4); ctx.moveTo(x + 120, 96); ctx.lineTo(x + 116, y + 4); ctx.stroke();
-  ERICH.put('pesign', 310, 52, 155, 4, pieeatPaintSign, x, y);
-  text('PIE-EATING CONTEST', x, y + 21, 22, '#7e2a22', 'center');
-  for (const sx of [x - 128, x + 128]) { ctx.fillStyle = '#b9850f'; pieeatStar(sx + 0.8, y + 21, 7.6); ctx.fillStyle = C.gold; pieeatStar(sx, y + 20, 7); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(sx - 1.6, y + 17.5, 1.3); ctx.fill(); }
-}
-function pieeatStar(x, y, r) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r0 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); }
-  ctx.closePath(); ctx.fill();
-}
+Object.assign(Sfx.extra, {
+  pieDunk(p) { const q = p || 1; this.noise(0.12, { f: 900 * q, to: 260, vol: 0.18 }); this.tone(190 * q, 0.12, 'sine', 0.11, 90 * q); },
+  pieMunch(p) { const q = p || 1; this.noise(0.06, { f: 1300 * q, to: 500 * q, vol: 0.09 }); this.tone(150 * q, 0.05, 'triangle', 0.05, 95 * q); },
+  pieLow(p) { this.tone(760 * (p || 1), 0.06, 'triangle', 0.05); },
+  pieUp(p) { const q = p || 1; this.noise(0.12, { f: 600 * q, to: 1900 * q, vol: 0.06 }); },
+  piePhew(p) { const q = p || 1; this.noise(0.34, { f: 1200 * q, to: 3000 * q, vol: 0.1 }); this.tone(420 * q, 0.2, 'sine', 0.06, 700 * q); },
+  pieChoke(p) { const q = p || 1; this.noise(0.3, { f: 2200, to: 300, vol: 0.2 }); for (const d of [0.16, 0.38, 0.58]) { this.noise(0.09, { f: 700 * q, vol: 0.13, delay: d }); this.tone(240 * q, 0.09, 'sawtooth', 0.03, 150 * q, d); } },
+  pieSpit(p) { const q = p || 1; this.tone(520 * q, 0.07, 'square', 0.04, 1300 * q); this.noise(0.06, { f: 2600, vol: 0.12 }); },
+  pieDry(p) { this.noise(0.07, { f: 1400 * (p || 1), vol: 0.06 }); },
+  pieBonk() { this.tone(760, 0.12, 'triangle', 0.15, 340); this.tone(1240, 0.08, 'sine', 0.07, 800); }, pieWhoosh() { this.noise(0.14, { f: 1500, to: 600, vol: 0.05 }); }, pieShove() { this.noise(0.08, { f: 380, vol: 0.13 }); this.tone(130, 0.1, 'sine', 0.1, 80); },
+  pieGulp(p) { const q = p || 1; this.tone(300 * q, 0.08, 'sine', 0.13, 160 * q); this.tone(210 * q, 0.16, 'sine', 0.14, 520 * q, 0.08); this.tone(880 * q, 0.14, 'triangle', 0.06, 0, 0.16); }, pieSplat() { this.noise(0.24, { f: 1500, to: 200, vol: 0.26 }); this.tone(170, 0.14, 'sine', 0.14, 60); this.noise(0.2, { f: 500, to: 260, vol: 0.08, delay: 0.16 }); }, pieFlop(p) { const q = p || 1; this.noise(0.13, { f: 620 * q, to: 220, vol: 0.13 }); this.tone(120 * q, 0.1, 'sine', 0.09, 70); },
+  pieFling(p) { const q = p || 1; this.tone(180 * q, 0.22, 'sine', 0.12, 620 * q); this.noise(0.2, { f: 700 * q, to: 2200 * q, vol: 0.06 }); }, pieFire() { this.noise(1.1, { f: 900, to: 2600, vol: 0.18 }); this.tone(90, 1, 'sawtooth', 0.05, 160); }, pieToast() { this.noise(0.3, { f: 3400, to: 900, vol: 0.12 }); this.tone(300, 0.24, 'triangle', 0.08, 140); }, pieBubble() { for (let i = 0; i < 6; i++) this.tone(420 + i * 130, 0.09, 'sine', 0.06, 700 + i * 150, i * 0.09); },
+  pieGold() { [988, 1319, 1568, 1976].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, 0, i * 0.05)); }, pieAir() { this.tone(500, 0.22, 'sine', 0.08, 1300); this.noise(0.2, { f: 1800, to: 3600, vol: 0.05 }); }, pieDuck() { for (const d of [0, 0.18]) { this.tone(640, 0.1, 'sawtooth', 0.05, 420, d); this.tone(1280, 0.1, 'square', 0.015, 800, d); } }, pieBirds() { for (let i = 0; i < 9; i++) this.tone(1900 + (i * 577) % 900, 0.07, 'sine', 0.05, 2700, i * 0.055); this.noise(0.5, { f: 2400, to: 900, vol: 0.12 }); },
+  pieDrop(p) { const q = p || 1; this.tone(230 * q, 0.16, 'triangle', 0.13, 110 * q); this.noise(0.07, { f: 800 * q, vol: 0.12 }); this.tone(520 * q, 0.2, 'sine', 0.05, 760 * q, 0.06); }, pieCreak() { this.tone(210, 0.3, 'sawtooth', 0.022, 270); this.tone(150, 0.34, 'triangle', 0.05, 120); }, pieCrash() { this.noise(0.7, { f: 1600, to: 160, vol: 0.26 }); for (let i = 0; i < 6; i++) { this.tone(420 - i * 45, 0.1, 'triangle', 0.08, 120, i * 0.09); this.noise(0.1, { f: 900, vol: 0.12, delay: i * 0.1 }); } this.tone(1900, 0.5, 'triangle', 0.03, 1500, 0.5); }, pieStack() { for (let i = 0; i < 6; i++) this.tone(260 + i * 70, 0.07, 'triangle', 0.08, 180 + i * 60, i * 0.07); },
+  pieHen() { for (const [d, f] of [[0, 520], [0.12, 560], [0.24, 900]]) this.tone(f, 0.11, 'sawtooth', 0.045, f * 1.25, d); this.noise(0.24, { f: 2600, vol: 0.05, delay: 0.1 }); }, pieBoot() { this.tone(240, 0.14, 'triangle', 0.13, 110); this.noise(0.09, { f: 420, vol: 0.16 }); }, pieBell() { for (const d of [0, 0.14]) { this.tone(1760, 0.4, 'triangle', 0.07, 0, d); this.tone(2640, 0.3, 'sine', 0.03, 0, d); } }, piePlate(p) { const q = p || 1; this.tone(1320 * q, 0.2, 'triangle', 0.07); this.tone(1980 * q, 0.24, 'sine', 0.04, 0, 0.05); this.noise(0.16, { f: 1000, to: 3000, vol: 0.06, delay: 0.12 }); },
+  pieBurp(p) { const q = p || 1; this.tone(120 * q, 0.7, 'sawtooth', 0.1, 74 * q); this.tone(181 * q, 0.62, 'square', 0.03, 100 * q); this.noise(0.6, { f: 420 * q, to: 220 * q, vol: 0.1 }); }, pieCheer() { this.noise(0.9, { f: 1100, to: 1700, vol: 0.07 }); [523, 659, 784].forEach((f, i) => this.tone(f, 0.14, 'triangle', 0.05, 0, i * 0.07)); },
+});
 
-/* ---------- drawing: Farmer Fern the judge, the blue ribbon ---------- */
-function pieeatDrawJudge(st) {
-  const m = G.match, x = W / 2, base = PIEEAT_TABLE + 4;
-  // she looks at whoever is ahead, points at a round's winner, toots at GO
-  let look = 0;
-  if (st.pl) { const d = st.pl[1].eaten - st.pl[0].eaten; look = clamp(d / 6, -1, 1); }
-  const win = st.res && st.res.winner >= 0 ? st.res.winner : -1;
-  if (win >= 0) look = win ? 1 : -1;
-  const bob = Math.sin(st.t * 2.2) * 2, clap = st.clapT < 0.15 ? 1 - st.clapT / 0.15 : 0;
-  ctx.save(); ctx.translate(x, base + bob);
-  // overalls and checked shirt
-  ctx.fillStyle = '#d24a3c'; rr(-42, -112, 84, 112, 22); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  for (let i = -36; i < 40; i += 14) ctx.fillRect(i, -110, 5, 110);
-  for (let j = -104; j < 0; j += 14) ctx.fillRect(-40, j, 80, 5);
-  ctx.fillStyle = '#4f7ac9'; rr(-30, -76, 60, 76, 10); ctx.fill();
-  ctx.fillRect(-30, -96, 10, 24); ctx.fillRect(20, -96, 10, 24);
-  ctx.fillStyle = '#ffc53d'; circle(-25, -80, 3.5); ctx.fill(); circle(25, -80, 3.5); ctx.fill();
-  ctx.fillStyle = '#3d63a8'; rr(-14, -62, 28, 18, 4); ctx.fill();
-  // the clipboard arm (or pointing at the winner)
-  ctx.strokeStyle = '#d24a3c'; ctx.lineWidth = 14; ctx.lineCap = 'round';
-  if (win >= 0) {
-    const s = win ? 1 : -1;
-    ctx.beginPath(); ctx.moveTo(s * 34, -90); ctx.lineTo(s * 70, -120); ctx.stroke();
-    ctx.fillStyle = '#f2c49a'; circle(s * 74, -124, 9); ctx.fill();
-  } else {
-    ctx.beginPath(); ctx.moveTo(-34, -86); ctx.lineTo(-24, -54); ctx.stroke();
-    ctx.fillStyle = '#c99a62'; rr(-34, -72, 30, 38, 4); ctx.fill(); ctx.fillStyle = '#fffaf0'; rr(-30, -66, 22, 28, 2); ctx.fill();
-    ctx.strokeStyle = '#9aa0b8'; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-27, -60 + i * 6); ctx.lineTo(-12, -60 + i * 6); ctx.stroke(); }
-    ctx.strokeStyle = '#d24a3c'; ctx.lineWidth = 14;
-    // the other arm claps along with the crowd (a little wave)
-    ctx.beginPath(); ctx.moveTo(34, -86); ctx.lineTo(44 - clap * 6, -60 - clap * 12); ctx.stroke();
-    ctx.fillStyle = '#f2c49a'; circle(44 - clap * 6, -58 - clap * 12, 8); ctx.fill();
-  }
-  ctx.lineCap = 'butt';
-  // the head
-  ctx.fillStyle = '#f2c49a'; circle(0, -134, 30); ctx.fill();
-  // braids
-  ctx.fillStyle = '#b8743a';
-  for (const s of [-1, 1]) { rr(s * 26 - 6, -136, 12, 34, 6); ctx.fill(); ctx.fillStyle = '#5b95ff'; circle(s * 26, -100, 5); ctx.fill(); ctx.fillStyle = '#b8743a'; }
-  // the face: eyes look at the leader
-  const lx = look * 4;
-  ctx.fillStyle = C.ink; circle(-10 + lx, -138, 3.4); ctx.fill(); circle(10 + lx, -138, 3.4); ctx.fill();
-  ctx.fillStyle = 'rgba(255,120,120,0.45)'; circle(-18, -126, 5); ctx.fill(); circle(18, -126, 5); ctx.fill();
-  ctx.fillStyle = '#b07a4a'; for (const [fx, fy] of [[-14, -130], [-8, -128], [10, -128], [15, -130]]) { circle(fx + lx * 0.5, fy, 1.2); ctx.fill(); }
-  // the whistle at GO, else a big smile
-  if (st.whistleT < 0.9) {
-    ctx.fillStyle = '#c0c8d8'; rr(-4 + lx, -126, 18, 9, 4); ctx.fill(); ctx.fillStyle = '#8a92a8'; circle(14 + lx, -121, 4); ctx.fill();
-  } else {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, -126, 9, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
-    ctx.strokeStyle = '#c0c8d8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-14, -108); ctx.quadraticCurveTo(0, -96, 14, -108); ctx.stroke();
-    ctx.fillStyle = '#c0c8d8'; rr(-5, -100, 10, 6, 3); ctx.fill();
-  }
-  // the straw hat with a sunflower
-  ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.ellipse(0, -158, 50, 11, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#f2d27a'; rr(-26, -186, 52, 30, 14); ctx.fill();
-  ctx.fillStyle = '#e2483c'; ctx.fillRect(-26, -166, 52, 7);
-  ctx.fillStyle = '#ffc53d'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; circle(18 + Math.cos(a) * 7, -170 + Math.sin(a) * 7, 4.5); ctx.fill(); }
-  ctx.fillStyle = '#7a4a22'; circle(18, -170, 5); ctx.fill();
-  ctx.restore();
-  // "Tweet!" at GO
-  if (st.whistleT < 0.8) { ctx.globalAlpha = 1 - st.whistleT / 0.8; bigText('Tweet!', x + 64, base - 168 - st.whistleT * 24, 24, '#ffffff', 1); ctx.globalAlpha = 1; }
-}
-function pieeatDrawRibbon(st) {
-  const x = W / 2, y = PIEEAT_TABLE - 26, sp = Math.sin(st.t * 1.6) * 0.06;
-  // the stand
-  ctx.fillStyle = '#8a5a36'; ctx.fillRect(x - 3, y, 6, 44); ctx.fillRect(x - 16, PIEEAT_TABLE + 16, 32, 5);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(sp);
-  // the tails
-  ctx.fillStyle = '#2f5fc4';
-  ctx.beginPath(); ctx.moveTo(-12, 6); ctx.lineTo(-20, 44); ctx.lineTo(-12, 38); ctx.lineTo(-6, 46); ctx.lineTo(-2, 8); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(12, 6); ctx.lineTo(20, 44); ctx.lineTo(12, 38); ctx.lineTo(6, 46); ctx.lineTo(2, 8); ctx.closePath(); ctx.fill();
-  // the rosette
-  ctx.fillStyle = '#5b95ff';
-  for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7; circle(Math.cos(a) * 17, Math.sin(a) * 17, 7); ctx.fill(); }
-  ctx.fillStyle = '#2f5fc4'; circle(0, 0, 16); ctx.fill();
-  ctx.fillStyle = C.gold; circle(0, 0, 11); ctx.fill();
-  text('1st', 0, 1, 12, '#7a4a10', 'center');
-  ctx.restore();
-}
-
-/* ---------- drawing: the table, pies, plates, stacks, hiccup jars ---------- */
-function pieeatDrawTableTop() {
-  // the table top (seen a little from above) and the checked cloth hanging down the front
-  ERICH.put('petable', W - 80, PIEEAT_FRONT - PIEEAT_TABLE, 0, 0, pieeatPaintTableTop, 40, PIEEAT_TABLE);
-}
-function pieeatDrawCloth(st) {
-  const y0 = PIEEAT_FRONT, y1 = 470;
-  ERICH.put('pecloth', W - 80, y1 - y0 + 18, 0, 0, pieeatPaintCloth, 40, y0);
-  // name cards on the front of the table, pinned on with a shadow behind
-  for (const k of [0, 1]) {
-    const x = PIEEAT_X[k], y = y0 + 16;
-    ctx.fillStyle = 'rgba(90,20,20,0.22)'; rr(x - 51, y + 3, 108, 34, 8); ctx.fill();
-    ctx.fillStyle = '#fffaf0'; rr(x - 54, y, 108, 34, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(200,170,140,0.22)'; ctx.fillRect(x - 52, y + 24, 104, 8);
-    ctx.fillStyle = PCOL[k]; circle(x - 46, y + 6, 2.2); ctx.fill(); circle(x + 46, y + 6, 2.2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'; circle(x - 46.6, y + 5.4, 0.8); ctx.fill(); circle(x + 45.4, y + 5.4, 0.8); ctx.fill();
-    ctx.strokeStyle = PCOL[k]; ctx.lineWidth = 3; rr(x - 54, y, 108, 34, 8); ctx.stroke();
-    text(NAMES[k], x, y + 18, 22, PCOL[k], 'center');
-  }
-}
-// a pie on its plate: f = how much is left (0..1), the bitten-away wedge faces the eater (the back)
-function pieeatDrawPie(x, y, rx, ry, f, key, cream, plate) {
-  const lk = PIEEAT_LOOK[key] || PIEEAT_LOOK.cherry, dep = ry * 0.55;
-  if (plate) {
-    ctx.fillStyle = 'rgba(28,26,54,0.15)'; ctx.beginPath(); ctx.ellipse(x, y + dep + 6, rx * 1.28, ry * 1.25, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, y + dep * 0.6, rx * 1.25, ry * 1.25, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#8fb8e8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y + dep * 0.6, rx * 1.12, ry * 1.1, 0, 0, Math.PI * 2); ctx.stroke();
-  }
-  if (f <= 0.001) return;
-  // the remaining sector: from the back (angle -PI/2) round both sides
-  const gap = Math.PI * 2 * (1 - f), a0 = -Math.PI / 2 + gap / 2, a1 = -Math.PI / 2 - gap / 2 + Math.PI * 2;
-  const sector = (oy, sx, sy) => {
-    ctx.beginPath();
-    if (f < 0.999) ctx.moveTo(x, y + oy);
-    ctx.ellipse(x, y + oy, rx * sx, ry * sy, 0, a0, a1);
-    ctx.closePath();
-  };
-  // the tin side (darker), then the cut face showing the filling, then the top
-  ctx.fillStyle = '#b8b8c8'; sector(dep, 1, 1); ctx.fill();
-  ctx.fillStyle = lk.edge; sector(dep * 0.55, 0.98, 1); ctx.fill();
-  if (f < 0.999) {
-    // the cut faces: two filling-coloured quads from the centre to the rim
-    ctx.fillStyle = lk.dark;
-    for (const a of [a0, a1]) {
-      const ex = x + Math.cos(a) * rx, ey = y + Math.sin(a) * ry;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.lineTo(ex, ey + dep); ctx.lineTo(x, y + dep); ctx.closePath(); ctx.fill();
-    }
-  }
-  // the top: crust rim and filling (or a full crust with vents for apple)
-  ctx.fillStyle = lk.crust; sector(0, 1, 1); ctx.fill();
-  ctx.fillStyle = lk.vents ? '#f0c27a' : lk.fill; sector(0, 0.8, 0.74); ctx.fill();
-  ctx.save(); sector(0, 0.8, 0.74); ctx.clip();
-  if (lk.lattice) {
-    ctx.fillStyle = lk.dot; for (let i = 0; i < 10; i++) { circle(x + (pieeatHash(i, 3) - 0.5) * rx * 1.4, y + (pieeatHash(i, 4) - 0.5) * ry * 1.2, Math.max(1.5, rx * 0.045)); ctx.fill(); }
-    // (drawn round, then squashed into the plate's perspective)
-    ctx.translate(x, y); ctx.scale(1, ry / rx);
-    ctx.strokeStyle = lk.crust; ctx.lineWidth = rx * 0.1;
-    for (let i = -2; i <= 2; i++) {
-      ctx.beginPath(); ctx.moveTo(i * rx * 0.32, -rx); ctx.lineTo(i * rx * 0.32, rx); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-rx, i * rx * 0.32); ctx.lineTo(rx, i * rx * 0.32); ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(120,60,20,0.18)'; ctx.lineWidth = 1;
-    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * rx * 0.32 + rx * 0.05, -rx); ctx.lineTo(i * rx * 0.32 + rx * 0.05, rx); ctx.stroke(); }
-  } else if (lk.vents) {
-    ctx.strokeStyle = lk.edge; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    for (const [dx, dy] of [[-0.3, -0.2], [0.3, -0.2], [0, 0.25], [-0.32, 0.3], [0.32, 0.3]]) { ctx.beginPath(); ctx.moveTo(x + dx * rx - 5, y + dy * ry); ctx.lineTo(x + dx * rx + 5, y + dy * ry); ctx.stroke(); }
-    ctx.lineCap = 'butt';
-  } else {
-    ctx.fillStyle = lk.dot; ctx.beginPath(); ctx.ellipse(x - rx * 0.25, y - ry * 0.2, rx * 0.2, ry * 0.15, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.restore();
-  // whipped cream swirls on the last pie
-  if (cream) {
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (i + 0.5) / n * Math.PI * 2;
-      if (f < 0.999 && (a < a0 + 0.15 || a > a1 - 0.15) && !(a + Math.PI * 2 >= a0 + 0.15 && a + Math.PI * 2 <= a1 - 0.15)) continue;
-      const cx = x + Math.cos(a) * rx * 0.55, cy = y + Math.sin(a) * ry * 0.5;
-      ctx.fillStyle = '#ffffff'; circle(cx, cy - 4, rx * 0.12); ctx.fill(); circle(cx, cy - 9, rx * 0.08); ctx.fill();
-      ctx.fillStyle = '#ff4f6a'; circle(cx + 1, cy - 14, 2.6); ctx.fill();
-    }
-    if (f > 0.3) { ctx.fillStyle = '#ffffff'; circle(x, y - 6, rx * 0.16); ctx.fill(); circle(x, y - 13, rx * 0.1); ctx.fill(); ctx.fillStyle = '#ff4f6a'; circle(x + 1, y - 20, 3.4); ctx.fill(); }
-  }
-}
-// the stack of pies still to eat, beside the plate (outer side), with a little "pies left" tag
-function pieeatDrawStack(st, E) {
-  const R = st.R, x = PIEEAT_X[E.k] + (E.k ? 172 : -172), base = PIEEAT_TABLE + 24;
-  const n = R.pies - E.pie - 1, slide = E.swapT > 0 ? 1 - E.swapT / PIEEAT.swapT : 0;
-  for (let i = 0; i < n; i++) {
-    const y = base - i * 16;
-    // (the bottom of the stack is the round's last pie: it has the whipped cream)
-    const isLast = i === 0;
-    let px = x, py = y;
-    if (i === n - 1 && slide > 0) { px = x + (PIEEAT_X[E.k] - x) * slide; py = y + (PIEEAT_PLATE_Y - 8 - y) * slide; }
-    ctx.fillStyle = '#a8a8ba'; ctx.beginPath(); ctx.ellipse(px, py + 7, 46, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c8c8d8'; ctx.fillRect(px - 46, py - 1, 92, 8);
-    pieeatDrawPie(px, py - 2, 44, 12, 1, R.key, isLast, false);
-  }
-}
-// the hiccup jar on the table (inner side): fills with fizzy bubbles; full = HIC!
-function pieeatDrawJar(st, E) {
-  const x = PIEEAT_X[E.k] + (E.k ? -104 : 104), y1 = PIEEAT_TABLE + 20, h = 64, w = 34, y0 = y1 - h;
-  const f = E.hicT > 0 ? E.hicT / PIEEAT.hicT : E.H, warn = f > 0.7 && E.hicT <= 0;
-  const shake = warn ? Math.sin(st.t * 40) * 1.5 : E.hicT > 0 ? Math.sin(st.t * 30) * 2.5 : 0;
-  ctx.save(); ctx.translate(x + shake, 0);
-  // glass
-  ctx.fillStyle = 'rgba(220,240,255,0.55)'; rr(-w / 2, y0, w, h, 8); ctx.fill();
-  // the fizz
-  if (f > 0.01) {
-    ctx.save(); rr(-w / 2, y0, w, h, 8); ctx.clip();
-    const top = y1 - (h - 4) * f;
-    ctx.fillStyle = warn || E.hicT > 0 ? '#9fe0ff' : '#c4ecff'; ctx.fillRect(-w / 2, top, w, y1 - top);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    for (let i = 0; i < 6; i++) { const by = y1 - ((st.t * 30 + i * 13) % Math.max(4, y1 - top)); circle(-w / 2 + 7 + (i * 7) % (w - 12), by, 1.8 + (i % 3)); ctx.fill(); }
-    ctx.restore();
-  }
-  ctx.strokeStyle = warn ? C.gold : 'rgba(255,255,255,0.95)'; ctx.lineWidth = warn ? 3 : 2; rr(-w / 2, y0, w, h, 8); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; rr(-w / 2 + 4, y0 + 6, 5, h - 14, 3); ctx.fill();
-  // the lid and the label
-  ctx.fillStyle = E.gold >= 2 ? C.gold : '#e2483c'; rr(-w / 2 - 3, y0 - 8, w + 6, 10, 4); ctx.fill();
-  ctx.fillStyle = '#fffaf0'; rr(-w / 2 + 3, y0 + 18, w - 6, 16, 4); ctx.fill();
-  text('HIC', 0, y0 + 26.5, 11, '#2f5fc4', 'center', 'body');
-  ctx.restore();
-}
-
-/* ---------- drawing: Pip and Bo ---------- */
-// one eater: a big Pip or Bo behind the table with puffable cheeks, a bib, hands behind the back
-function pieeatDrawEater(st, E) {
-  const k = E.k, col = PCOL[k], dk = PDARK[k], s = PIEEAT_S, q = PIEEAT;
-  const bw = 21, bh = 24;
-  let dy = 0, sx = 1, sy = 1, rot = 0;
-  // a bite: a dip toward the pie; a gulp: a tall stretch; hiccups: a bounce
-  dy += 12 * Math.sin(E.biteA * Math.PI) * (E.biteA > 0 ? 1 : 0);
-  if (E.gulpA > 0) { const g = Math.sin((1 - E.gulpA) * Math.PI); sy += 0.07 * g; sx -= 0.05 * g; }
-  if (E.hicT > 0) { const b = Math.abs(Math.sin(E.hicBob * 7.5)); dy -= 22 * b; sy += 0.06 * b; rot = Math.sin(E.hicBob * 15) * 0.05; }
-  if (E.cheer > 0 || (st.res && st.res.winner === k)) dy -= 8 * Math.abs(Math.sin(st.t * 6));
-  const x = PIEEAT_X[k], y = PIEEAT_BASE + dy;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s * sx, s * sy);
-  // the arms, hands behind the back (contest rules!)
-  ctx.strokeStyle = dk; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * (bw / 2 - 2), -9); ctx.quadraticCurveTo(d * (bw / 2 + 3), -6, d * (bw / 2 - 1), -1); ctx.stroke(); }
-  ctx.lineCap = 'butt';
-  if (k === 1) { ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 0.55; for (const ex of [-bw / 2 + 3.5, bw / 2 - 3.5]) { circle(ex, -bh + 1, 4.4); ctx.fill(); ctx.stroke(); } }
-  ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 0.6;
-  rr(-bw / 2, -bh, bw, bh, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-bw / 2 + 3, -bh + 3, bw * 0.32, bh * 0.36, 3.5); ctx.fill();
-  const sprout = lift => { ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(0, -bh - lift); ctx.lineTo(1, -bh - lift - 5); ctx.stroke(); ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(4.5, -bh - lift - 7, 5.2, 2.6, -0.5, 0, Math.PI * 2); ctx.fill(); };
-  const lift = outfitSproutLift(k) * bh / PH;
-  if (k === 0 && !lift) sprout(0);
-  // the paper bib with a little pie on it
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(-7, -7.5); ctx.quadraticCurveTo(0, -5.5, 7, -7.5); ctx.lineTo(6, 0); ctx.lineTo(-6, 0); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(28,26,54,0.25)'; ctx.lineWidth = 0.3; ctx.stroke();
-  ctx.fillStyle = '#f2c27a'; ctx.beginPath(); ctx.ellipse(0, -3, 2.6, 1.3, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#d8324a'; ctx.beginPath(); ctx.ellipse(0, -3.2, 1.7, 0.8, 0, 0, Math.PI * 2); ctx.fill();
-  // the face
-  const ey = -bh * 0.64, puff = E.cheeks / q.cap, cr = 2 + puff * 4.6, full = E.cheeks >= q.cap;
-  const down = E.biteA > 0.1 ? 1.2 : 0;
-  let mood = 'happy';
-  if (E.hicT > 0) mood = 'hic';
-  else if (st.res && st.res.winner === k) mood = 'joy';
-  else if (st.res && st.res.winner === 1 - k) mood = 'oops';
-  else if (E.gulpA > 0.3 && !E.glug) mood = 'yum';
-  else if (E.H > 0.7 || full) mood = 'worry';
-  // puffed cheeks (behind the eyes, round the mouth)
-  if (E.cheeks > 0) {
-    for (const d of [-1, 1]) {
-      ctx.fillStyle = col; ctx.strokeStyle = dk; ctx.lineWidth = 0.5;
-      circle(d * (5.2 + puff * 2.2), ey + 6.4, cr); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = full ? 'rgba(255,90,110,0.55)' : 'rgba(255,120,140,0.45)'; circle(d * (5.6 + puff * 2.4), ey + 6, cr * 0.5); ctx.fill();
-    }
-  } else { ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-6.5, ey + 5, 1.9); ctx.fill(); circle(6.5, ey + 5, 1.9); ctx.fill(); }
-  // eyes
-  ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = 0.75; ctx.lineCap = 'round';
-  for (const ex of [-4.2, 4.2]) {
-    if (mood === 'hic') { ctx.beginPath(); ctx.moveTo(ex - 2.2, ey - 1.6); ctx.lineTo(ex + 1.8, ey); ctx.lineTo(ex - 2.2, ey + 1.6); if (ex > 0) { ctx.moveTo(ex + 2.2, ey - 1.6); ctx.lineTo(ex - 1.8, ey); ctx.lineTo(ex + 2.2, ey + 1.6); } ctx.stroke(); }
-    else if (mood === 'joy' || mood === 'yum') { ctx.beginPath(); ctx.arc(ex, ey + 1, 2.4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-    else if (E.blinkT < 0) { ctx.beginPath(); ctx.moveTo(ex - 2.4, ey); ctx.lineTo(ex + 2.4, ey); ctx.stroke(); }
-    else {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 2.9, mood === 'worry' ? 3.8 : 3.4, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; circle(ex + (k ? -0.6 : 0.6), ey + 0.6 + down, 1.6); ctx.fill();
-      if (mood === 'worry') { ctx.beginPath(); ctx.moveTo(ex - 2.6, ey - 4.6 + (ex < 0 ? 0.8 : -0.8) * -1); ctx.lineTo(ex + 2.6, ey - 4.6 + (ex < 0 ? -0.8 : 0.8) * -1); ctx.stroke(); }
-    }
-  }
-  // the mouth: open wide for a bite, puckered when the cheeks are full, a happy grin otherwise
-  const my = ey + 6.8;
-  if (E.biteA > 0.25) {
-    ctx.fillStyle = '#5a1e2a'; ctx.beginPath(); ctx.ellipse(0, my, 3.4, 2.8 * E.biteA + 0.6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(-2.2, my - 2.6 * E.biteA - 0.2, 1.6, 1.2); ctx.fillRect(0.6, my - 2.6 * E.biteA - 0.2, 1.6, 1.2);
-  } else if (E.cheeks > 0 || mood === 'hic') {
-    ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.ellipse(0, my, 1.4, 1.2, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (mood === 'oops') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-2.4, my + 0.5); ctx.quadraticCurveTo(0, my - 0.8, 2.4, my + 0.5); ctx.stroke();
-  } else {
-    ctx.fillStyle = '#7a2a3a'; ctx.beginPath(); ctx.arc(0, my - 0.6, 2.6, 0.1, Math.PI - 0.1); ctx.fill();
-  }
-  // pie on the face: smudges of filling, and a cream moustache from the whipped-cream pie
-  const lk = PIEEAT_LOOK[st.R.key] || PIEEAT_LOOK.cherry;
-  for (let i = 0; i < E.smudge; i++) {
-    ctx.fillStyle = i % 3 === 0 ? lk.crust : lk.fill;
-    circle((pieeatHash(i, k + 11) - 0.5) * 14, my + 1 + (pieeatHash(i, k + 13) - 0.3) * 6, 0.7 + pieeatHash(i, k + 17) * 0.8); ctx.fill();
-  }
-  if (E.cream > 0) {
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.6 + 0.4 * E.cream).toFixed(2) + ')';
-    for (let i = -2; i <= 2; i++) { circle(i * 1.6, my - 1.6 - Math.abs(i) * 0.2, 1.1 + E.cream * 0.7); ctx.fill(); }
-    if (E.cream > 0.5) { circle(-5, ey - 6, 1.2); ctx.fill(); }
-  }
-  // the contest hats (js/outfits.js), Pip's sprout out of the top
-  drawOutfit(k, 'head', 0, 0, bw, bh, { face: k ? -1 : 1 });
-  if (k === 0 && lift) sprout(lift);
-  ctx.lineCap = 'butt';
-  ctx.restore();
-  // a gold glow round an eater with gold help
-  if (E.gold && st.ph !== 'done') {
-    ctx.strokeStyle = 'rgba(255,197,61,' + (0.35 + 0.25 * Math.sin(st.t * 4)).toFixed(2) + ')'; ctx.lineWidth = 3;
-    rr(x - bw * s / 2 - 8, y - bh * s - 8, bw * s + 16, bh * s + 8, 30); ctx.stroke();
-  }
-}
-// the cheek ring over each head: 6 segments (bites in the cheeks) and the clap circle that lands on it at each clap
-function pieeatDrawRing(st, E, big) {
-  const q = PIEEAT, m = G.match, x = PIEEAT_X[E.k], y = PIEEAT_RING_Y, sc = big ? 1.25 : 1, r = 26 * sc;
-  const live = m && m.phase === 'live' && st.ph === 'eat';
-  const w = pieeatWin(E), c = pieeatClapOff(st);
-  const on = live && c.off >= -w[0] && c.off <= w[1] && !E.done;
-  const gold = E.gold >= 1;
-  // the dark disc
-  ctx.fillStyle = 'rgba(28,26,54,0.78)'; circle(x, y, r + 12 * sc); ctx.fill();
-  // the green (or gold) glow while a gulp now would be a GULP!
-  if (on) { ctx.fillStyle = gold ? 'rgba(255,197,61,0.45)' : 'rgba(110,230,120,0.5)'; circle(x, y, r + 12 * sc); ctx.fill(); }
-  if (gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3 * sc; circle(x, y, r + 12 * sc); ctx.stroke(); }
-  // the 6 cheek segments
-  const n = q.cap, full = E.cheeks >= n, flash = full && Math.sin(st.t * 18) > 0;
-  ctx.lineWidth = 8 * sc; ctx.lineCap = 'butt';
-  for (let i = 0; i < n; i++) {
-    const a0 = -Math.PI / 2 + i * (Math.PI * 2 / n) + 0.09, a1 = a0 + Math.PI * 2 / n - 0.18;
-    ctx.strokeStyle = i < E.cheeks ? (full ? (flash ? '#ff6b6b' : '#ffd0a0') : PCOL[E.k]) : 'rgba(255,255,255,0.18)';
-    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
-  }
-  // the clap circle: shrinks onto the ring, landing exactly at the clap
-  if (live && !E.done) {
-    const u = st.bph - Math.floor(st.bph), rr0 = r + (52 * sc - r) * (1 - u);
-    ctx.strokeStyle = on ? (gold ? C.gold : '#7dff8a') : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 3 * sc;
-    circle(x, y, rr0); ctx.stroke();
-  }
-  // the middle: GULP! in the window, else the cheeks count or a mouth icon
-  if (on && E.cheeks > 0) text('GULP!', x, y + 1, 15 * sc, gold ? C.gold : '#7dff8a', 'center');
-  else if (E.hicT > 0) text('Hic!', x, y + 1, 16 * sc, '#bfe9ff', 'center');
-  else text(String(E.cheeks), x, y + 1, 22 * sc, full ? '#ffd0a0' : C.paper, 'center');
-  // a quick white flash on each clap
-  if (live && st.clapT < 0.12) { ctx.strokeStyle = 'rgba(255,255,255,' + (1 - st.clapT / 0.12).toFixed(2) + ')'; ctx.lineWidth = 4 * sc; circle(x, y, r + 12 * sc); ctx.stroke(); }
-}
-
-/* ---------- drawing: the crowd (from behind, at the front of the stage) ---------- */
-function pieeatDrawCrowd(st) {
-  const m = G.match, live = m && m.phase === 'live';
-  const clap = live && st.clapT < 0.18 ? 1 - st.clapT / 0.18 : 0, cheer = st.cheerT < 1.6 ? 1 - st.cheerT / 1.6 : 0;
-  const end = m && (m.phase === 'end' || m.phase === 'over');
-  const skins = ['#f2c49a', '#c98a5a', '#8a5a3a', '#f6d2b0', '#e0a878'];
-  const hairs = ['#5a3a22', '#2a2030', '#b8743a', '#e9c46a', '#7a4a2a'];
-  const tops = ['#5b95ff', '#7fd05a', '#ff9f43', '#b28dff', '#ff6b8a', '#4fd0d8', '#ffc53d'];
-  for (let row = 0; row < 2; row++) {
-    const yb = row === 0 ? 506 : 540, n = row === 0 ? 15 : 13, step = W / n;
-    for (let i = 0; i < n; i++) {
-      const id = row * 40 + i, x = step * (i + 0.5) + (row ? step * 0.25 : 0) + (pieeatHash(id, 1) - 0.5) * 16;
-      const hop = (end || cheer > 0) ? Math.abs(Math.sin(st.t * 8 + id)) * 8 * Math.max(cheer, end ? 1 : 0) : clap * (pieeatHash(id, 9) < 0.6 ? 3 : 0);
-      const y = yb - hop, kind = pieeatHash(id, 2);
-      const hands = (cheer > 0 || end) ? true : clap > 0 && pieeatHash(id, 3) < 0.55;
-      if (kind < 0.07) { pieeatCrowdCow(x, y, hands); continue; }
-      if (kind < 0.14) { pieeatCrowdPig(x, y, hands, st.t + id); continue; }
-      const skin = skins[Math.floor(pieeatHash(id, 4) * skins.length)], hair = hairs[Math.floor(pieeatHash(id, 5) * hairs.length)];
-      const top = tops[Math.floor(pieeatHash(id, 6) * tops.length)], r = 17 + pieeatHash(id, 7) * 5;
-      // shoulders
-      ctx.fillStyle = top; rr(x - r * 1.5, y - r * 0.6, r * 3, r * 2, r); ctx.fill();
-      // hands up
-      if (hands) { ctx.fillStyle = skin; circle(x - r * 1.3, y - r * 1.9 - clap * 4, r * 0.38); ctx.fill(); circle(x + r * 1.3, y - r * 1.9 - clap * 4, r * 0.38); ctx.fill(); ctx.fillStyle = top; ctx.fillRect(x - r * 1.45, y - r * 1.7, r * 0.3, r * 1.3); ctx.fillRect(x + r * 1.15, y - r * 1.7, r * 0.3, r * 1.3); }
-      // the back of the head, hair, maybe a hat
-      ctx.fillStyle = skin; circle(x, y - r * 1.15, r); ctx.fill();
-      ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(x, y - r * 1.15, r, Math.PI * 0.95, Math.PI * 2.05); ctx.fill(); circle(x, y - r * 0.9, r * 0.78); ctx.fill();
-      const hat = pieeatHash(id, 8);
-      if (hat < 0.25) { ctx.fillStyle = '#e9c46a'; ctx.beginPath(); ctx.ellipse(x, y - r * 1.75, r * 1.45, r * 0.32, 0, 0, Math.PI * 2); ctx.fill(); rr(x - r * 0.7, y - r * 2.4, r * 1.4, r * 0.75, r * 0.3); ctx.fill(); ctx.fillStyle = '#e2483c'; ctx.fillRect(x - r * 0.7, y - r * 1.9, r * 1.4, r * 0.18); }
-      else if (hat < 0.42) { ctx.fillStyle = tops[(Math.floor(hat * 50)) % tops.length]; ctx.beginPath(); ctx.arc(x, y - r * 1.4, r * 0.95, Math.PI, Math.PI * 2); ctx.fill(); }
-      else if (hat < 0.5) { ctx.fillStyle = '#ff6b8a'; circle(x - r * 0.4, y - r * 2.05, r * 0.3); ctx.fill(); circle(x + r * 0.4, y - r * 2.05, r * 0.3); ctx.fill(); }
-    }
-  }
-}
-function pieeatCrowdCow(x, y, hands) {
-  ctx.fillStyle = '#ffffff'; rr(x - 26, y - 12, 52, 34, 16); ctx.fill();
-  ctx.fillStyle = '#ffffff'; circle(x, y - 22, 20); ctx.fill();
-  ctx.fillStyle = '#2a2030'; circle(x - 8, y - 28, 7); ctx.fill(); circle(x + 12, y - 14, 5); ctx.fill(); circle(x - 14, y + 2, 6); ctx.fill();
-  ctx.fillStyle = '#f2e6c8'; ctx.beginPath(); ctx.moveTo(x - 14, y - 38); ctx.lineTo(x - 22, y - 50); ctx.lineTo(x - 8, y - 40); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 14, y - 38); ctx.lineTo(x + 22, y - 50); ctx.lineTo(x + 8, y - 40); ctx.fill();
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x - 22, y - 30, 9, 5, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 22, y - 30, 9, 5, 0.4, 0, Math.PI * 2); ctx.fill();
-  if (hands) { ctx.fillStyle = '#ffd36b'; circle(x + 30, y - 40, 6); ctx.fill(); } // (a little bell flag)
-}
-function pieeatCrowdPig(x, y, hands, t) {
-  ctx.fillStyle = '#ffb3c6'; rr(x - 24, y - 12, 48, 34, 16); ctx.fill();
-  circle(x, y - 22, 19); ctx.fill();
-  ctx.fillStyle = '#ff8fab'; ctx.beginPath(); ctx.moveTo(x - 14, y - 36); ctx.lineTo(x - 18, y - 48); ctx.lineTo(x - 4, y - 40); ctx.fill(); ctx.beginPath(); ctx.moveTo(x + 14, y - 36); ctx.lineTo(x + 18, y - 48); ctx.lineTo(x + 4, y - 40); ctx.fill();
-  // the curly tail
-  ctx.strokeStyle = '#ff8fab'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 22, y + 4, 5, 0, Math.PI * 1.6 + Math.sin(t * 3) * 0.3); ctx.stroke();
-  if (hands) { ctx.fillStyle = '#ff8fab'; circle(x - 26, y - 30, 6); ctx.fill(); circle(x + 26, y - 30, 6); ctx.fill(); }
-}
-
-function pieeatDrawWorld() {
-  const st = G.mst; if (!st.pl) return;
-  pieeatDrawBack(st);
-  pieeatDrawSign(st);
-  pieeatDrawJudge(st);
-  for (const E of st.pl) pieeatDrawEater(st, E);
-  pieeatDrawTableTop();
-  pieeatDrawRibbon(st);
-  for (const E of st.pl) {
-    pieeatDrawStack(st, E);
-    const f = E.left / st.R.bites, last = E.pie === st.R.pies - 1;
-    pieeatDrawPie(PIEEAT_X[E.k], PIEEAT_PLATE_Y - 6, 66, 22, E.swapT > 0 ? 0 : f, st.R.key, last, true);
-    pieeatDrawJar(st, E);
-  }
-  pieeatDrawCloth(st);
-}
-function pieeatDrawTop() {
-  const st = G.mst, m = G.match; if (!st.pl) return;
-  const big = hudBig();
-  // (the cheek rings stay hidden behind the framework's "Round N" card: they'd only peek out round its edges)
-  if (!(m && m.phase === 'ready')) for (const E of st.pl) pieeatDrawRing(st, E, big);
-  // crumbs, sparkles and bubbles
-  for (const f of st.vis.fx) {
-    const a = clamp(f.life / f.max, 0, 1);
-    ctx.globalAlpha = a;
-    if (f.kind === 'bubble') { ctx.strokeStyle = f.col; ctx.lineWidth = 1.5; circle(f.x, f.y, f.size); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(f.x - f.size * 0.3, f.y - f.size * 0.3, f.size * 0.3); ctx.fill(); }
-    else if (f.kind === 'spark') { ctx.fillStyle = f.col; pieeatStar(f.x, f.y, f.size * (0.8 + 0.6 * a)); }
-    else { ctx.fillStyle = f.col; circle(f.x, f.y, f.size); ctx.fill(); }
-  }
-  ctx.globalAlpha = 1;
-  pieeatDrawCrowd(st);
-  // world pops (the crowd's hooray)
-  for (const p of st.vis.pops) { const k = p.t / 1.4; ctx.globalAlpha = 1 - k * k; bigText(p.text, clamp(p.x, 120, W - 120), p.y - 30 * k, big ? 30 : 24, p.col, 1 + 0.3 * Math.max(0, 1 - p.t * 6)); ctx.globalAlpha = 1; }
-  // pops over each eater (beside the head, on the outer side, clear of the ring)
-  for (const E of st.pl) if (E.popT < 1.2 && E.pop) {
-    const k = E.popT / 1.2, fs = E.popBig ? (big ? 34 : 28) : (big ? 26 : 19);
-    ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-    const w = ctx.measureText(E.pop).width * 1.1 + 8;
-    const x = clamp(PIEEAT_X[E.k] + (E.k ? 1 : -1) * ((big ? 52 : 66) + w / 2), w / 2 + 8, W - w / 2 - 8); // out past the hat brim
-    ctx.globalAlpha = 1 - k * k;
-    bigText(E.pop, x, 300 - 26 * k, fs, E.popCol, 1 + 0.25 * Math.max(0, 1 - k * 5));
-    ctx.globalAlpha = 1;
-  }
-  // name tags through the intro card, "Round N" and 3-2-1
-  const tagA = G.introT > 0 ? 1 - clamp(G.introT / 0.5, 0, 1) : m && (m.phase === 'ready' || m.phase === 'count') ? 1 : 0;
-  if (tagA > 0) for (const E of st.pl) {
-    const cpu = pieeatCpu(E.k), hw = cpu ? 34 : 22, x = PIEEAT_X[E.k], y = PIEEAT_BASE - 100;
-    ctx.globalAlpha = tagA; ctx.fillStyle = PCOL[E.k]; rr(x - hw, y - 11, hw * 2, 22, 11); ctx.fill();
-    text(cpu ? NAMES[E.k] + ' · CPU' : NAMES[E.k], x, y + 0.5, 14, '#fff', 'center', 'body'); ctx.globalAlpha = 1;
-  }
-}
-
-/* ---------- HUD ---------- */
-// each player's own keys (none for the computer)
-function pieeatKeys(id) {
-  let k = 'kb'; try { k = actKey(id); } catch (e) { k = 'kb'; }
-  if (k === 'pad') return { bite: glyph('act'), gulp: glyph('a') };
-  if (k === 'touch') return { bite: 'bite', gulp: '▲', touch: true };
-  if (typeof cpuSolo === 'function' && cpuSolo()) return { bite: 'F or /', gulp: 'W or ↑' };
-  return id === 0 ? { bite: 'F', gulp: 'W' } : { bite: '/', gulp: '↑' };
-}
-function pieeatChip(label, x, y, big, col, gold) {
-  const fs = big ? 21 : 14, h = big ? 36 : 24;
-  ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-  const w = ctx.measureText(label).width + (big ? 26 : 22), cx = clamp(x, w / 2 + 6, W - w / 2 - 6), cy = clamp(y, h / 2 + 4, H - h / 2 - 4);
-  ctx.fillStyle = 'rgba(28,26,54,0.9)'; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.stroke();
-  text(label, cx, cy + 0.5, fs, gold ? C.gold : C.paper, 'center', 'body');
-}
-// a tiny pie icon (the panels): f = how much of it is eaten
-function pieeatIcon(x, y, r, f, key) {
-  const lk = PIEEAT_LOOK[key] || PIEEAT_LOOK.cherry;
-  ctx.fillStyle = 'rgba(255,255,255,0.16)'; circle(x, y, r); ctx.fill();
-  if (f > 0) {
-    ctx.fillStyle = lk.crust; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(f, 0, 1)); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = lk.fill; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.66, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(f, 0, 1)); ctx.closePath(); ctx.fill();
-  }
-  if (f >= 1) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; circle(x, y, r + 1); ctx.stroke(); }
-}
-// what a person should do next (null when nothing needs saying)
-function pieeatAdvice(st, E, kk) {
-  if (E.done) return null;
-  if (E.hicT > 0) return { t: 'Hic! Hic! Wait a moment...', col: '#bfe9ff' };
-  if (E.cheeks >= PIEEAT.cap) return { t: 'Cheeks full! Gulp (' + kk.gulp + ') on the clap!', col: '#ffd0a0', warn: true };
-  if (E.H > 0.62) return { t: 'Slow down! Your hiccup jar is nearly full!', col: '#bfe9ff', warn: true };
-  if (E.left <= 0 && E.cheeks > 0) return { t: 'Last bite! Gulp (' + kk.gulp + ') on the clap!', col: C.gold };
-  return null;
-}
-function pieeatHud() {
-  const st = G.mst, m = G.match; if (!st.pl || !m) return;
-  const big = hudBig(), sz = big ? 1.45 : 1, R = st.R;
-  // bottom corners: each eater's panel: name, a pie icon per pie, what is happening
-  for (const E of st.pl) {
-    const left = E.k === 0, pw = 286 * sz, ph = 40 * sz, y = H - 6 - ph, x = left ? 10 : W - 10 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(x, y, pw, ph, ph / 2); ctx.fill();
-    if (E.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; rr(x, y, pw, ph, ph / 2); ctx.stroke(); }
-    const nx = left ? x + 16 * sz : x + pw - 16 * sz;
-    text(NAMES[E.k], nx, y + ph / 2 + 0.5, 18 * sz, PCOL[E.k], left ? 'left' : 'right');
-    // the pies: each fills as it is swallowed
-    const ir = 11 * sz, gapI = 27 * sz, done = pieeatPiesDone(st, E);
-    for (let i = 0; i < R.pies; i++) {
-      const ix = left ? x + 64 * sz + i * gapI : x + pw - 64 * sz - i * gapI;
-      pieeatIcon(ix, y + ph / 2, ir, clamp(done - i, 0, 1), R.key);
-    }
-    // the status line
-    let lab = '', col = 'rgba(246,239,223,0.85)';
-    if (m.phase === 'ready' || m.phase === 'count' || m.phase === 'intro') { lab = E.gold ? (E.gold >= 2 ? 'Gold gulps + tummy' : 'Gold gulps') : 'Ready...'; if (E.gold) col = C.gold; }
-    else if (E.done || st.res) {
-      const w = m.end ? m.end.winner : st.res ? st.res.winner : -2;
-      lab = w === E.k ? 'Winner! Yum!' : 'Good munching!';
-    }
-    else if (E.hicT > 0) { lab = 'Hic! Hic!'; col = '#bfe9ff'; }
-    else if (E.swapT > 0) lab = 'Next pie...';
-    else if (E.cheeks >= PIEEAT.cap) { lab = 'Cheeks full!'; col = '#ffd0a0'; }
-    else if (E.popT < 0.6 && E.pop.startsWith('GULP')) { lab = E.streak >= 2 ? E.streak + ' GULP!s in a row!' : 'GULP!'; col = C.gold; }
-    else if (E.H > 0.62) { lab = 'Tummy fizzing...'; col = '#bfe9ff'; }
-    else if (E.gold) { lab = E.gold >= 2 ? 'Gold gulps + tummy' : 'Gold gulps'; col = C.gold; }
-    else lab = E.cheeks > 0 ? 'Munch munch...' : 'Bite!';
-    const sx = left ? x + pw - 14 * sz : x + 14 * sz;
-    text(lab, sx, y + ph / 2 + 0.5, 13 * sz, col, left ? 'right' : 'left', 'body');
-  }
-  // the pie name, top left under the level pill
-  {
-    const fs = big ? 17 : 13, h = big ? 32 : 26, y0 = 46;
-    const lab = R.name + (st.sudden ? '' : '  ·  ' + R.pies + ' pies' + (st.round >= 5 ? '  ·  the final!' : ''));
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(lab).width + (big ? 34 : 28); pill(14, y0, w, h); text(lab, 14 + (big ? 17 : 14), y0 + h / 2 + 0.5, fs, C.gold, 'left', 'body');
-  }
-  const chipY = (k) => H - 6 - 40 * sz - (big ? 28 : 20);
-  const cxp = k => (k === 0 ? 10 + 286 * sz / 2 : W - 10 - 286 * sz / 2);
-  if (m.phase === 'live') {
-    // each person: the keys early in rounds 1-2 (never the computer's), and a warning when the cheeks are full or the jar fizzes
-    for (const E of st.pl) {
-      if (pieeatCpu(E.k) || E.done || st.res) continue;
-      const kk = pieeatKeys(E.k), adv = pieeatAdvice(st, E, kk);
-      if (adv && (adv.warn || st.round <= 2 || E.left <= 0)) pieeatChip(adv.t, cxp(E.k), chipY(E.k), big, adv.warn ? C.gold : PCOL[E.k], !!adv.warn);
-      else if (st.round <= 2 && st.rt < 9) pieeatChip(kk.touch ? 'tap bite to eat  ·  ▲ gulp on the clap' : kk.bite + ' bite  ·  ' + kk.gulp + ' gulp on the clap', cxp(E.k), chipY(E.k), big, PCOL[E.k], false);
-    }
-  }
-  if (m.phase === 'ready' || m.phase === 'count') {
-    // the round card, below the framework's 3-2-1 circle (which ends at y 274)
-    const nf = big ? 30 : 22, hf = big ? 20 : 14;
-    ctx.font = '700 ' + hf + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const lines = [R.hint];
-    const w = Math.min(W - 20, Math.max(big ? 380 : 320, ...lines.map(l => ctx.measureText(l).width + 44)));
-    const ch = big ? 72 : 52, gold = st.pl.some(E => E.gold), yy = big ? 282 : 286;
-    const a = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1, cx = W / 2;
-    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(cx - w / 2, yy, w, ch, 14); ctx.fill();
-    ctx.strokeStyle = gold ? C.gold : 'rgba(246,239,223,0.25)'; ctx.lineWidth = 2; rr(cx - w / 2, yy, w, ch, 14); ctx.stroke();
-    text(R.name, cx, yy + ch * 0.32, nf, C.gold, 'center');
-    text(R.hint, cx, yy + ch * 0.73, hf, C.paper, 'center', 'body');
-    for (const E of st.pl) {
-      let y = chipY(E.k);
-      if (!pieeatCpu(E.k) && m.round <= 2) {
-        const kk = pieeatKeys(E.k);
-        pieeatChip(kk.touch ? NAMES[E.k] + ': tap bite · ▲ gulp' : NAMES[E.k] + ': ' + kk.bite + ' bite · ' + kk.gulp + ' gulp', cxp(E.k), y, big, PCOL[E.k], false);
-        y -= big ? 44 : 30;
-      }
-      if (E.gold) pieeatChip(E.gold >= 2 ? 'Gold for ' + NAMES[E.k] + ': easier GULP!s + a calm tummy!' : 'Gold for ' + NAMES[E.k] + ': easier GULP!s!', cxp(E.k), y, big, C.gold, true);
-    }
-    ctx.globalAlpha = 1;
-  }
-}
-
-/* ---------- sounds ---------- */
-Sfx.extra.pieeatBite = function (p) { this.tone(520 * p, 0.05, 'square', 0.025, 300 * p); this.tone(180 * p, 0.06, 'triangle', 0.04, 120 * p, 0.02); };
-Sfx.extra.pieeatGulp = function (p) { this.tone(300 * p, 0.12, 'sine', 0.07, 140 * p); [784, 1047, 1319].forEach((f, i) => this.tone(f * p, 0.08, 'triangle', 0.04, null, 0.08 + i * 0.05)); };
-Sfx.extra.pieeatGlug = function (p) { this.tone(260 * p, 0.1, 'sine', 0.06, 160 * p); this.tone(220 * p, 0.12, 'sine', 0.05, 130 * p, 0.12); };
-Sfx.extra.pieeatAir = function (p) { this.tone(400 * p, 0.08, 'sine', 0.03, 250 * p); };
-Sfx.extra.pieeatFull = function (p) { this.tone(200 * p, 0.12, 'triangle', 0.05, 150 * p); this.tone(160 * p, 0.12, 'triangle', 0.04, 120 * p, 0.08); };
-Sfx.extra.pieeatHic = function (p) { this.tone(700 * p, 0.06, 'square', 0.04, 1300 * p); this.tone(1200 * p, 0.05, 'sine', 0.03, 700 * p, 0.06); };
-Sfx.extra.pieeatClap = function () { this.tone(1900, 0.025, 'square', 0.012, 900); this.tone(240, 0.04, 'triangle', 0.03, 150); };
-Sfx.extra.pieeatSlide = function (p) { this.tone(420 * p, 0.1, 'triangle', 0.03, 640 * p); };
-Sfx.extra.pieeatCheer = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.04, null, i * 0.06)); this.tone(1400, 0.2, 'sawtooth', 0.008, 1800, 0.05); };
-Sfx.extra.pieeatWhistle = function () { this.tone(2200, 0.12, 'sine', 0.05, 2500); this.tone(2400, 0.25, 'sine', 0.05, 2200, 0.13); };
-Sfx.extra.pieeatGold = function () { this.tone(784, 0.1, 'triangle', 0.05); this.tone(1046, 0.12, 'triangle', 0.045, null, 0.08); this.tone(1318, 0.16, 'triangle', 0.04, null, 0.16); };
-Sfx.extra.pieeatWin = function (p) { [523, 659, 784, 1047].forEach((f, i) => this.tone(f * p, 0.14, 'triangle', 0.05, null, i * 0.07)); };
+// the map is only its size and the two starts (js/levels/level-list.js has the rest of the level)
+Object.assign(LEVELS.find(l => l.name === 'Pie-Eating Contest'), Land.make(PIE.COLS, PIE.ROWS, m => { m.put(22, 20, '1'); m.put(33, 20, '2'); }));

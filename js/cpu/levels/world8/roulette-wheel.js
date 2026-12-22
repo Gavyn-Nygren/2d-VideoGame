@@ -1,181 +1,70 @@
+
 /* Pip & Bo - Computer partner: roulette wheel. */
 'use strict';
 
 (() => {
-  /* Roulette Wheel is head-to-head: the computer plays against you.
-     - While the ball rolls it waits near the hub (from there every color is close), a little toward where it stands.
-     - When a color lights it notices a moment later (later on easy) and runs to the ball: while the ball drops in, to the
-       lit wedge near the ball; once it sits in a pocket, right onto it. Hoppy Ball: hard and normal run to the landing
-       shadow of the next hop. Double Trouble: it picks the ball it can get to well before you.
-     - It steers round the hub and the Bumper Pegs and brakes in time on the slippery Speedy Spin wheel.
-     - Bump: when you would win the chip (you're closer or alone on the color) and you're in reach, it bumps you; when it
-       would win and you're right next to it near LOCK, hard and normal bump first. Easy bumps late and seldom, sometimes
-       from too far (a stumble), and never bumps you again while you're dizzy.
-     It reads only what a person sees: the lit color, where the ball is, the lock ring and who it would go to.
-     The level never pauses itself, so it keeps playing when you walk away (noIdleStop) and the match ends. */
+  /* Roulette Wheel is head-to-head: the computer plays against you, with the eight ways of a keyboard and the leap.
+     - The ball rolls: it keeps out of the ball's line, and leaps over the ball when it is too late to step aside (easy is
+       often late or forgets the leap).
+     - A prize lies on the wheel: it fetches it when it is about as near as you are and the ball is not in between.
+     - A colour is called: after a moment it runs to the nearest lit plate (round the hub, the bumpers and the holes) and
+       leaps the last bit when the time is almost up. With time to spare and you beside it, it leaps at you, best of all
+       when that throws you off the lit plates.
+     - The plates are down: it stays off the edges and tries to push you over yours; it also meets your leap with its own.
+     It sees only what a person sees, a little late. The level never pauses itself, so it keeps playing when you walk away. */
   const SK = s => ({
-    react: s > 0.8 ? 0.22 : 0.95 - 0.8 * s,   // notices a call this late: easy 0.67 s, normal 0.39 s, hard 0.22 s (a quick person)
-    late: 0.6 * (1 - s),            // chance a call is noticed even later (looked away)
-    duty: 0.55 + 0.45 * s,          // share of the time it keeps running (easy runs in fits and starts)
-    lag: Math.max(0.15, 0.36 - 0.26 * s),   // sees you this late (hard 0.15 s, a quick person)
-    aim: 50 * (1 - s),              // stands up to this far off the ball (px)
-    dawdle: 0.7 * (1 - s),          // short stops per second (none on hard)
-    range: 40 + 26 * s + (s > 0.8 ? 14 : 0),   // bumps when you're this close (px between centres; a lunge reaches about 95)
-    rate: 1 + 14 * s * s,           // how eagerly it bumps when it should (per second)
-    guard: s > 0.5 ? 0.6 + 0.8 * s : 0,   // when it leads: bumps first in the last this many s before LOCK
-    wild: 0.25 * (1 - s),           // easy: a bump from too far now and then (per second)
-    waitR: 150 - 40 * s,            // waits this far from the centre while the ball rolls
-    hopRead: s > 0.5,               // runs to the next hop's shadow
+    react: 0.16 + 0.62 * (1 - s) * (1.3 - 0.3 * s),   // seconds until it notices a call
+    lag: 0.12 + 0.2 * (1 - s), ball: s >= 0.9 ? 0.97 : 0.4 + 0.5 * s,   // how surely it leaps over the ball
+    rate: 0.7 + 5 * s * s, range: 88 + 24 * s, aim: 46 * (1 - s), nap: 0.5 * (1 - s), wild: 0.35 * (1 - s), brave: s,
   });
-  const RW = () => MODES.roulette.test;
-  const ang = (u, v) => Math.atan2(v, u);
-  function toFloor(u, v, th) { const c = Math.cos(th), s = Math.sin(th); return { x: u * c - v * s, y: u * s + v * c }; }
-  // the 8 key directions: a wheel-frame direction turned into held keys
-  function keysFor(out, du, dv, th) {
-    const f = toFloor(du, dv, th), a = Math.atan2(f.y, f.x), k = Math.round(a / (Math.PI / 4));
-    const dx = Math.round(Math.cos(k * Math.PI / 4)), dy = Math.round(Math.sin(k * Math.PI / 4));
-    out.right = dx > 0; out.left = dx < 0; out.down = dy > 0; out.up = dy < 0;
+  const T0 = () => MODES.roulette.test, W8 = Array.from({ length: 8 }, (_, i) => [Math.round(Math.cos(i * Math.PI / 4)), Math.round(Math.sin(i * Math.PI / 4))]).map(([x, y]) => { const l = Math.hypot(x, y); return [x / l, y / l]; });
+  const keys = (out, d) => { out.right = d[0] > 0.3; out.left = d[0] < -0.3; out.down = d[1] > 0.3; out.up = d[1] < -0.3; };
+  // is there floor at (x, y) in t seconds, and nothing in the way?
+  function floor(st, x, y, t) {
+    const r = Math.hypot(x, y), R = T0().ROUL; if (r > R.R - 8) return false; const w = -st.w[r < R.mid ? 0 : 1] * t, c = Math.cos(w), s = Math.sin(w); const q = T0().at(x * c - y * s, x * s + y * c); if (!T0().solid(q)) return false; if (st.phase === 'set' && st.lock - st.pt < t && !st.lit.includes(q)) return false; return true;
   }
-  // circles to steer round (wheel frame): the hub and the pegs
-  function obstacles(mst) {
-    const P = mst.P, list = [{ u: 0, v: 0, r: P.hubR + P.rb + 10 }];
-    if (P.pegs) for (const pg of mst.pegs || []) list.push({ u: pg.u, v: pg.v, r: P.pegR + P.rb + 7 });
-    return list;
+  // the best of the eight ways to (gx, gy); pen = extra cost of a spot
+  function way(st, me, gx, gy, pen) {
+    const R = T0().ROUL, gd = Math.hypot(gx - me.X, gy - me.Y); if (gd < 9) return null; let tx = gx, ty = gy; const L = [{ X: 0, Y: 0, r: R.hub + 26 }, ...st.props.map(q => ({ X: q.X, Y: q.Y, r: q.r + 25 }))]; let bt = 1e9;
+    for (const c of L) { const ex = (gx - me.X) / gd, ey = (gy - me.Y) / gd, t = (c.X - me.X) * ex + (c.Y - me.Y) * ey; if (t < 0 || t > gd || t > bt) continue; const px = me.X + ex * t - c.X, py = me.Y + ey * t - c.Y, d = Math.hypot(px, py); if (d >= c.r || Math.hypot(gx - c.X, gy - c.Y) < c.r) continue; bt = t; const nx = d < 1 ? -ey : px / d, ny = d < 1 ? ex : py / d; tx = c.X + nx * (c.r + 14); ty = c.Y + ny * (c.r + 14); }
+    const d = Math.hypot(tx - me.X, ty - me.Y) || 1; let best = null, bs = -1e9; for (const w of W8) { let s = (w[0] * (tx - me.X) + w[1] * (ty - me.Y)) / d; for (const l of [16, 34, 56]) { const x = me.X + w[0] * Math.min(l, d + 8), y = me.Y + w[1] * Math.min(l, d + 8); if (!floor(st, x, y, l / 240)) s -= l < 20 ? 2.4 : l < 40 ? 1.3 : 0.5; if (pen) s -= pen(x, y); } if (s > bs) { bs = s; best = w; } } return bs > -0.9 ? best : null;
   }
-  // a way point round the first circle on the straight line to (tu, tv), or null
-  function detour(mst, s, tu, tv) {
-    const du = tu - s.u, dv = tv - s.v, L = Math.hypot(du, dv);
-    if (L < 1) return null;
-    const ex = du / L, ey = dv / L;
-    let best = null, bt = 1e9;
-    for (const c of obstacles(mst)) {
-      const t = (c.u - s.u) * ex + (c.v - s.v) * ey;
-      if (t < -c.r || t > L) continue;
-      const px = s.u + ex * t - c.u, py = s.v + ey * t - c.v, d = Math.hypot(px, py);
-      if (d >= c.r || t >= bt) continue;
-      // the target itself inside the circle (a ball beside a peg): just go there
-      if (Math.hypot(tu - c.u, tv - c.v) < c.r) continue;
-      bt = t;
-      let nx = px, ny = py;
-      if (d < 1) { nx = -ey; ny = ex; } else { nx /= d; ny /= d; }
-      best = { u: c.u + nx * (c.r + 16), v: c.v + ny * (c.r + 16) };
-    }
-    return best;
-  }
-  // run to (tu, tv) and stop there (the wheel frame: a spot on the wheel stays put while nobody pushes)
-  function seek(out, mst, s, tu, tv, dead) {
-    const P = mst.P, th = mst.th;
-    const w = detour(mst, s, tu, tv);
-    if (w) { keysFor(out, w.u - s.u, w.v - s.v, th); return false; }
-    const du = tu - s.u, dv = tv - s.v, d = Math.hypot(du, dv), vu = s.wu, vv = s.wv, sp = Math.hypot(vu, vv);
-    if (d <= dead) {
-      if (sp > 40) keysFor(out, -vu, -vv, th);
-      return sp <= 40;
-    }
-    const ex = du / d, ey = dv / d, vt = vu * ex + vv * ey;
-    const stop = vt > 0 ? vt * vt / (2 * P.fric) : 0;
-    if (stop >= d - dead * 0.5 && sp > 30) { if (P.fric < 1500) keysFor(out, -vu, -vv, th); return false; }  // brake (slippery: push back)
-    const vmax = P.maxV, cu = ex * vmax - vu, cv = ey * vmax - vv;
-    if (Math.hypot(cu, cv) < 25) keysFor(out, ex, ey, th); else keysFor(out, cu, cv, th);
-    return false;
-  }
-  const lit = b => b.wedge >= 0 && (b.state === 'set' || b.state === 'drop');
-
   cpuBrain('roulette', {
     noIdleStop: true,
-    reset(st) { st.round = -1; },
-    bubblePos(p) { return { x: p.x + p.w / 2, y: p.y + p.h - p.h * 1.25 }; },
-    think(st, p, o, dt, info) {
-      const out = {}, M = G.match, mst = info.mst;
-      if (!M || !mst || !mst.pl || !mst.P) return out;
-      if (M.phase !== 'live' || mst.ended) {
-        st.seen = {}; st.aimFor = null; st.dawT = 0; st.ball = null; st._lag_o = null;
-        if (M.phase === 'live') st.round = M.round;
-        return out;
+    bubblePos(p) { const s = G.mst && G.mst.pl && G.mst.pl[p.id]; if (!s) return { x: cpuCx(p), y: p.y }; const c = MODES.roulette.test.ROUL; return { x: c.X + s.X, y: c.Y + s.Y * c.k - s.Z - 44 }; },
+    think(S, p, o, dt, info) {
+      const out = {}, st = info.mst; if (!st || !st.pl || !st.P) return out; if (info.frozen) { S.nap = 0.1 + (1 - info.skill) * 0.3; return out; } if (S.nap > 0) { S.nap -= dt; return out; }
+      const sk = SK(info.skill), P = st.P, me = st.pl[p.id], ov = st.pl[o.id], R = T0().ROUL; const ox = cpuLag(S, 'ox', ov.X, sk.lag), oy = cpuLag(S, 'oy', ov.Y, sk.lag), ost = cpuLag(S, 'ost', ov.st, sk.lag), phase = cpuLag(S, 'ph', st.phase + st.spin, sk.react).replace(/\d+/, '') || st.phase;
+      if (me.st === 'hang') { out[p.id ? 'left' : 'right'] = true; return out; } if (me.st !== 'run') { S.ball = null; return out; }
+      if (cpuChance(sk.nap, dt)) { S.nap = 0.15 + Math.random() * 0.35; return out; } if ((S.nT = (S.nT || 0) - dt) <= 0) { S.nT = 0.7 + Math.random(); S.nx = (Math.random() * 2 - 1) * sk.aim; S.ny = (Math.random() * 2 - 1) * sk.aim; }
+      const dox = ox - me.X, doy = oy - me.Y, od = Math.hypot(dox, doy) || 1, there = !T0().out(ov) && ov.st !== 'float' && ov.ghost <= 0, balls = st.balls.filter(b => b.st === 'floor');
+      // the ball: its line, and whether it gets here
+      const pen = (x, y) => { let s = 0; for (const b of balls) { const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, a = (x - b.X) * ux + (y - b.Y) * uy, c = Math.abs(-(x - b.X) * uy + (y - b.Y) * ux), r = b.r + P.r + 14; if (a > -30 && a < 330 && c < r) s += (1 - c / r) * (1.7 - a / 260); } return s; };
+      for (const b of balls) {
+        const v = Math.hypot(b.vx, b.vy) || 1, a = ((me.X - b.X) * b.vx + (me.Y - b.Y) * b.vy) / v, c = Math.abs(-(me.X - b.X) * b.vy + (me.Y - b.Y) * b.vx) / v, eta = (a - b.r - P.r) / (v + 40); if (a < 0 || c > b.r + P.r - 2) continue;
+        if (eta < 0.13) { const id = b.i + ':' + b.at + ':' + Math.round(b.vx); if (S.ball !== id) { S.ball = id; S.jump = Math.random() < sk.ball; } if (S.jump && me.cd <= 0) { keys(out, W8.reduce((m, w) => (w[0] * -b.vx + w[1] * -b.vy > m[0] * -b.vx + m[1] * -b.vy ? w : m), W8[0])); out.act = 'tap'; return out; } }
       }
-      const sk = SK(info.skill), P = mst.P, s = mst.pl[p.id], so = mst.pl[o.id], k = p.id;
-      st.idleLive = info.partnerCpu || info.partnerIdle <= 0.02 ? 0 : (st.idleLive || 0) + dt;   // you pressed nothing in live play
-      st.seen = st.seen || {};
-      // what it sees of you, a moment late
-      const ov = cpuLag(st, 'o', { u: so.u, v: so.v, stun: so.stun, lunge: so.lungeT }, sk.lag);
-
-      /* ---- which ball (if any) it is racing for ---- */
-      let tb = null;
-      const cands = [];
-      for (const b of mst.balls) {
-        if (!lit(b)) continue;
-        const key = mst.spinN + ':' + b.id + ':' + b.wedge;
-        if (st.seen[key] === undefined) st.seen[key] = G.time + sk.react + (Math.random() < sk.late ? 0.3 + Math.random() * 0.5 : 0);
-        if (G.time >= st.seen[key]) cands.push(b);
+      const lit = st.phase === 'set' && phase === 'set', left = st.lock - st.pt, on = T0().at(me.X, me.Y), safe = !st.lit.length || st.lit.includes(on); let goal = null, gapLeap = false;
+      if (lit || (st.phase === 'hole' && !safe)) {
+        const n = T0().near(me.X, me.Y, 34, q => st.lit.includes(q)); if (n) { goal = [n.X, n.Y]; const c = T0().centre(n.q), k = safe ? 0.55 : 0.3; goal = [n.X + (c[0] - n.X) * k + S.nx * 0.5, n.Y + (c[1] - n.Y) * k + S.ny * 0.5]; const w = st.w[n.q.ring] * Math.min(0.5, n.d / 260), X = goal[0]; goal[0] = X * Math.cos(w) - goal[1] * Math.sin(w); goal[1] = X * Math.sin(w) + goal[1] * Math.cos(w); }
+        // the last bit in one leap
+        const e = T0().near(me.X, me.Y, 12, q => st.lit.includes(q)); if (!safe && e && me.cd <= 0 && e.d > 60 && e.d < 175 && (left < 0.55 || e.d > left * 238) && Math.random() < 0.25 + 0.75 * sk.brave) { const dx = e.X - me.X, dy = e.Y - me.Y; const w = W8.reduce((m, q) => (q[0] * dx + q[1] * dy > m[0] * dx + m[1] * dy ? q : m), W8[0]); if ((w[0] * dx + w[1] * dy) / e.d > 0.9) { keys(out, w); out.act = 'tap'; return out; } }
       }
-      if (cands.length) {
-        const score = b => { const q = RW().ballUV(b); return Math.hypot(q.u - s.u, q.v - s.v) - 0.8 * Math.hypot(q.u - ov.u, q.v - ov.v); };
-        const cur = cands.find(b => b === st.ball);
-        let best = cands[0];
-        for (const b of cands) if (score(b) < score(best)) best = b;
-        tb = cur && score(cur) < score(best) + 50 ? cur : best;
+      // leap at the other one: on the island, or when it helps
+      if (there && me.cd <= 0 && od < sk.range && (st.phase === 'set' ? (safe && lit) || left > 1.5 : st.phase === 'hole' ? safe : balls.length === 0 || info.skill > 0.6)) {
+        const ux = dox / od, uy = doy / od, on2 = T0().at(ox + ux * 90, oy + uy * 90), throws = st.phase === 'hole' || st.phase === 'set' ? !T0().solid(on2) || !st.lit.includes(on2) : false, stay = floor(st, ox - ux * 30, oy - uy * 30, 0.35);
+        const want = ost === 'hang' ? 9 : ost === 'leap' ? 1.5 : throws ? sk.rate : st.phase === 'set' && left < 1.2 ? sk.rate * 0.5 : sk.rate * 0.22; if (stay && cpuChance(want, dt)) { keys(out, W8.reduce((m, w) => (w[0] * ux + w[1] * uy > m[0] * ux + m[1] * uy ? w : m), W8[0])); out.act = 'tap'; return out; }
       }
-      st.ball = tb;
-      // the next hop's shadow, noticed a moment after it shows (like a lit color)
-      const hopSeen = tb ? cpuLag(st, 'hop' + tb.id, tb.hopTo, sk.react * 0.8) : -1;
-
-      // easy and normal stop for a moment now and then
-      if (st.dawT > 0) { st.dawT -= dt; return out; }
-      if (cpuChance(sk.dawdle, dt)) { st.dawT = 0.15 + Math.random() * 0.35; return out; }
-
-      /* ---- where to stand ---- */
-      let tu, tv, dead = 5;
-      if (tb) {
-        const q = RW().ballUV(tb), wa = tb.wedge * Math.PI / 3;
-        if (tb.state === 'drop') {
-          // still dropping in: the lit wedge, near where the ball is now
-          let a = ang(q.u, q.v), da = Math.atan2(Math.sin(a - wa), Math.cos(a - wa));
-          da = clamp(da, -0.38, 0.38); a = wa + da;
-          tu = 236 * Math.cos(a); tv = 236 * Math.sin(a);
-        } else {
-          let a = ang(q.u, q.v);
-          if (P.hop && sk.hopRead && hopSeen >= 0) a = RW().pocketA(hopSeen);   // the shadow of its next hop
-          tu = 258 * Math.cos(a); tv = 258 * Math.sin(a);
-        }
-        // a small aiming error, the same for the whole spin (none on hard)
-        const ak = mst.spinN + ':' + tb.id;
-        if (!st.aimFor || st.aimFor.key !== ak) { const r = sk.aim * Math.random(), t = Math.random() * Math.PI * 2; st.aimFor = { key: ak, u: r * Math.cos(t), v: r * Math.sin(t) }; }
-        tu += st.aimFor.u; tv += st.aimFor.v;
-        const rr = Math.hypot(tu, tv), rMax = P.R - P.rb - 2;
-        if (rr > rMax) { tu *= rMax / rr; tv *= rMax / rr; }
-      } else {
-        // the ball is rolling: wait near the hub, on its own side
-        const a = ang(s.u, s.v);
-        tu = sk.waitR * Math.cos(a); tv = sk.waitR * Math.sin(a); dead = 14;
-      }
-      // easy runs in fits and starts (a short let-go every now and then)
-      st.fitT = (st.fitT || 0) - dt;
-      if (st.fitT <= 0) { st.fitT = 0.12; st.fit = Math.random() < sk.duty; }
-      if (s.stun <= 0 && s.whiff <= 0 && s.wob <= 0 && s.lungeT <= 0 && st.fit) seek(out, mst, s, tu, tv, dead);
-
-      /* ---- bump ---- */
-      const canBump = s.cd <= 0 && s.whiff <= 0 && s.wob <= 0 && s.stun <= 0 && s.lungeT <= 0;
-      const d = Math.hypot(ov.u - s.u, ov.v - s.v);
-      if (canBump) {
-        let want = 0;
-        if (tb) {
-          const q = RW().ballUV(tb), myD = Math.hypot(q.u - s.u, q.v - s.v), oD = Math.hypot(q.u - ov.u, q.v - ov.v);
-          const wedgeOf = (u, v) => RW().wedgeAt(ang(u, v));
-          const meOn = wedgeOf(s.u, s.v) === tb.wedge, oOn = wedgeOf(ov.u, ov.v) === tb.wedge;
-          const oLeads = (oOn && !meOn) || (oOn === meOn && oD < myD);
-          const dizzy = ov.stun > 0.05;
-          const lockIn = tb.state === 'set' ? tb.lockLeft : 9;
-          if (d < sk.range && (!dizzy || (info.skill > 0.8 && lockIn < 1.2))) {
-            if (oLeads) want = sk.rate;
-            else if (lockIn < sk.guard && lockIn > 0.15 && d < sk.range - 8) want = sk.rate;
-          }
-          if (d < 120 && d > sk.range && cpuChance(sk.wild, dt)) want = Infinity;
-        } else if (d < sk.range - 10 && ov.stun <= 0 && info.skill > 0.5) want = 0.3 * info.skill;   // shoving for the middle
-        if (want && cpuChance(want, dt)) out.act = 'tap';
-      }
-      // you let a spin or two go by without pressing anything (live play only, not the intro or banners) and you're off
-      // the lit color: once it says what to do
-      if (tb && st.idleLive > 12 && !st.said && RW().wedgeAt(ang(so.u, so.v)) !== tb.wedge) { st.said = true; cpuSay(p, 'Race me to it!'); }
+      if (there && od < 150 && od > sk.range && cpuChance(sk.wild, dt)) out.act = 'tap';
+      const q = st.prize; if (!goal && q && q.z < 120 && st.phase !== 'hole' && !(me[q.kind] > 0)) { const d = Math.hypot(q.X - me.X, q.Y - me.Y), d2 = Math.hypot(q.X - ox, q.Y - oy); if (!there || d < d2 + 70 + 60 * info.skill) goal = [q.X, q.Y]; }
+      if (!goal && st.phase === 'hole' && safe && st.lit.length) { // stand on the far side of the island's middle, so a bump sends the other one over
+        const c = T0().centre(st.lit.includes(on) ? on : st.lit[0]); goal = there && od < 260 && sk.brave > 0.4 && st.lit.includes(T0().at(ox, oy)) ? [c[0] * 0.5 + (ox - dox / od * 74) * 0.5, c[1] * 0.5 + (oy - doy / od * 74) * 0.5] : [c[0] + S.nx * 0.5, c[1] + S.ny * 0.5]; }
+      if (!goal && !lit) { // between things: about the middle of the ring, not beside the hub
+        const r = Math.hypot(me.X, me.Y) || 1; const a = Math.atan2(me.Y, me.X) + (p.id ? 0.25 : -0.25); goal = balls.length || r < 150 || r > 330 ? [Math.cos(a) * 225 + S.nx, Math.sin(a) * 225 + S.ny] : null; }
+      if (!goal) return out; const w = way(st, me, goal[0], goal[1], balls.length ? pen : null); if (w) { keys(out, w); // over a gap that has to be crossed
+        if (st.phase !== 'hole' && me.cd <= 0) { const ahead = floor(st, me.X + w[0] * 30, me.Y + w[1] * 30, 0.1), far = floor(st, me.X + w[0] * 135, me.Y + w[1] * 135, 0.3); gapLeap = !ahead && far; if (gapLeap) out.act = 'tap'; } }
+      else if (lit && me.cd <= 0 && !safe) { const dx = goal[0] - me.X, dy = goal[1] - me.Y; keys(out, W8.reduce((m, q2) => (q2[0] * dx + q2[1] * dy > m[0] * dx + m[1] * dy ? q2 : m), W8[0])); out.act = 'tap'; }
+      if (lit && !safe && info.t !== undefined && !st.said && cpuFor(S, 'idle', ov.vx === 0 && ov.vy === 0, dt) > 1.6 && !st.lit.includes(T0().at(ox, oy))) { st.said = true; cpuSay(p, 'Over here, quick!'); }
       return out;
     },
   });

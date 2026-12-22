@@ -41,7 +41,7 @@ const tdmLane = i => 0.13 + i * 0.247;
     tip: 'One bike, two seats. Out of the velodrome, through the city and back: catch all five!', howTo: ['Ride close behind a rival to fill the turbo.'],
     jobs: {
       pilot: { title: 'Front seat', act: 'hop', legend: '<kbd>W</kbd><kbd>S</kbd> steer <kbd>F</kbd> hop', howTo: ['Bends push you to the rail. Steer against it.'] },
-      legs: { title: 'Back seat', act: 'turbo', legend: '<kbd>A</kbd><kbd>D</kbd> pedal in turn, on the beat <kbd>S</kbd> tuck downhill <kbd>F</kbd> turbo', howTo: ['Press when the ring meets the pedals.'] },
+      legs: { title: 'Back seat', act: 'turbo', legend: '<kbd>A</kbd><kbd>D</kbd> pedal in turn <kbd>S</kbd> tuck downhill <kbd>F</kbd> turbo', howTo: ['Press when the ring meets the pedals.'] },
     },
     job: ['pilot', 'legs'],
   });
