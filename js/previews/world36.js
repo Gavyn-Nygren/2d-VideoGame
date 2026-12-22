@@ -1,91 +1,6 @@
-/* Pip & Bo - Level previews for World 36 Movie Studio. Helpers are prefixed pw36. Each level's preview sits between
+/* Pip & Bo - Level previews for World 36 Movie Studio. Each level's preview sits between
    its own BEGIN/END lines. */
 'use strict';
-
-// shared: the backlot sky, a clapperboard, Director Bellow, and each level's outfit (small: helmet, cap, suit, cape)
-const pw36TAU = Math.PI * 2;
-const pw36Sky = (v, o = {}) => {
-  const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H);
-  if (o.night) { g.addColorStop(0, '#141838'); g.addColorStop(1, '#3a3a6a'); }
-  else if (o.dusk) { g.addColorStop(0, '#ff9a6a'); g.addColorStop(1, '#ffd8a8'); }
-  else { g.addColorStop(0, '#7ab8ff'); g.addColorStop(1, '#d8eeff'); }
-  c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-  if (o.night) { for (let k = 0; k < 24; k++) { c.fillStyle = 'rgba(255,255,240,' + (0.3 + 0.4 * Math.abs(Math.sin(v.t + k))) + ')'; c.fillRect(v.rand(k) * v.W, v.rand(k + 30) * 70, 1.2, 1.2); } }
-  else if (!o.plain) { // a soft cloud or two
-    for (let k = 0; k < 2; k++) { const cx = ((k * 180 + 60 - v.t * 3) % 400 + 400) % 400 - 40, cy = 18 + k * 14;
-      c.fillStyle = o.dusk ? 'rgba(255,236,210,0.7)' : 'rgba(255,255,255,0.8)'; v.circle(cx, cy, 7); c.fill(); v.circle(cx + 9, cy - 3, 9); c.fill(); v.circle(cx + 19, cy, 7); c.fill(); c.fillRect(cx, cy, 19, 5); }
-  }
-};
-// the soundstages far behind (big numbered sheds with a lit side, ribs, a door and a roof lamp)
-const pw36Stages = (v, base, scroll) => {
-  const c = v.ctx;
-  for (let k = -1; k < 6; k++) {
-    const x = k * 70 - (scroll * 0.2) % 70;
-    c.fillStyle = '#c8c0b0'; c.fillRect(x, base - 46, 62, 46);
-    c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x, base - 46, 3, 46);
-    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(x + 56, base - 46, 6, 46);
-    c.fillStyle = 'rgba(120,100,80,0.18)'; for (let r = 10; r < 62; r += 10) c.fillRect(x + r, base - 46, 1, 46);
-    c.fillStyle = '#8a7a6a'; c.fillRect(x + 8, base - 16, 14, 16); c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x + 8, base - 16, 14, 2);
-    c.fillStyle = '#a89a8a'; c.beginPath(); c.moveTo(x - 2, base - 46); c.quadraticCurveTo(x + 31, base - 62, x + 64, base - 46); c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.moveTo(x - 2, base - 46); c.quadraticCurveTo(x + 31, base - 62, x + 64, base - 46); c.quadraticCurveTo(x + 31, base - 58, x - 2, base - 46); c.fill();
-    c.fillStyle = '#f6efdf'; v.circle(x + 31, base - 30, 7); c.fill(); c.strokeStyle = '#8a7a6a'; c.lineWidth = 1; c.stroke();
-    v.text(String(3 + ((k + Math.floor(scroll * 0.2 / 70)) % 9 + 9) % 9), x + 31, base - 29.5, 9, '#7a6a5a', 'center');
-    c.fillStyle = '#ffe9a8'; c.fillRect(x + 28, base - 18, 6, 2);
-  }
-};
-const pw36Clapper = (v, x, y, s, open) => {
-  const c = v.ctx;
-  c.save(); c.translate(x, y); c.scale(s, s);
-  c.fillStyle = '#2a2a34'; c.fillRect(-14, -6, 28, 18);
-  c.fillStyle = '#ffffff'; c.fillRect(-12, -2, 24, 2); c.fillRect(-12, 4, 24, 2);
-  c.save(); c.translate(-14, -6); c.rotate(-open * 0.5);
-  c.fillStyle = '#2a2a34'; c.fillRect(0, -6, 28, 6);
-  c.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(3 + k * 7, -6); c.lineTo(7 + k * 7, -6); c.lineTo(4 + k * 7, 0); c.lineTo(0 + k * 7, 0); c.fill(); }
-  c.restore(); c.restore();
-};
-const pw36Bellow = (v, x, y, s, shout) => {
-  const c = v.ctx;
-  c.fillStyle = '#e8c0a0'; v.circle(x, y - 10 * s, 8 * s); c.fill();
-  c.fillStyle = '#3a3a5a'; c.beginPath(); c.ellipse(x, y - 4 * s, 9 * s, 7 * s, 0, 0, pw36TAU); c.fill();
-  c.fillStyle = '#c8323a'; c.beginPath(); c.ellipse(x - 1 * s, y - 17 * s, 9 * s, 3 * s, -0.2, 0, pw36TAU); c.fill();
-  c.fillStyle = '#ffd23a'; c.beginPath(); c.moveTo(x + 6 * s, y - 11 * s); c.lineTo(x + 18 * s, y - 17 * s); c.lineTo(x + 18 * s, y - 3 * s); c.closePath(); c.fill();
-  if (shout) v.label(shout, x - 22 * s, y - 24 * s, 9, '#ffffff');
-};
-// Pip or Bo in the level's outfit: 'stunt' (helmet + goggles), 'crew' (peaked cap), 'agent' (sunglasses + tie), 'show' (cape + visor)
-const pw36Hero = (v, id, x, y, look, o = {}) => {
-  const c = v.ctx, s = o.s || 0.6, face = o.face || 1, rot = o.rot || 0;
-  if (look === 'show') {
-    c.save(); c.translate(x, y - 13 * s); c.rotate(rot);
-    c.fillStyle = id === 0 ? '#7a1a8a' : '#1a7a6a';
-    c.beginPath(); c.moveTo(-6 * s, -10 * s); c.lineTo(6 * s, -10 * s); c.lineTo(-face * 20 * s, 10 * s + Math.sin(v.t * 9) * 2); c.closePath(); c.fill();
-    c.restore();
-  }
-  v.hero(id, x, y, o);
-  c.save(); c.translate(x, y - 13 * s); c.rotate(rot);
-  const top = -15 * s;
-  if (look === 'stunt' || look === 'show') {
-    c.fillStyle = id === 0 ? '#d8dce4' : '#ffd23a'; c.beginPath(); c.arc(0, top + 6 * s, 12 * s, Math.PI, pw36TAU); c.fill();
-    c.fillStyle = id === 0 ? '#e8322a' : '#2a6ae8'; c.fillRect(-1.5 * s, top - 6 * s, 3 * s, 12 * s);
-    if (look === 'stunt') { c.fillStyle = id === 0 ? '#ffd68c' : '#9fd8ff'; v.circle(-4 * s + face * 2 * s, top + 2 * s, 2.5 * s); c.fill(); v.circle(4 * s + face * 2 * s, top + 2 * s, 2.5 * s); c.fill(); }
-    else { c.fillStyle = id === 0 ? 'rgba(255,200,120,0.35)' : 'rgba(150,230,255,0.35)'; c.fillRect(-9 * s, top + 4 * s, 18 * s, 5 * s); }
-  } else if (look === 'crew') {
-    c.fillStyle = id === 0 ? '#5a1a1a' : '#1a2a5a'; c.beginPath(); c.arc(0, top + 6 * s, 11 * s, Math.PI, pw36TAU); c.fill();
-    c.fillRect(face > 0 ? 0 : -16 * s, top + 4 * s, 16 * s, 3 * s);
-    c.fillStyle = '#ffd23a'; c.fillRect(-2 * s, top - 2 * s, 4 * s, 3 * s);
-  }
-  // Pip's sprout and Bo's ears poke out through the helmet or cap
-  if (look !== 'agent') {
-    if (id === 0) { c.strokeStyle = '#3f8f5c'; c.lineWidth = 1.6 * s; c.beginPath(); c.moveTo(0, top - 5 * s); c.lineTo(1 * s, top - 10 * s); c.stroke(); c.fillStyle = '#5cc27f'; c.beginPath(); c.ellipse(4 * s, top - 12 * s, 5 * s, 2.5 * s, -0.5, 0, pw36TAU); c.fill(); }
-    else if (look !== 'crew') { c.fillStyle = '#5b95ff'; c.strokeStyle = '#2f5fc4'; c.lineWidth = 1.2 * s; v.circle(-10 * s, top - 1 * s, 4 * s); c.fill(); c.stroke(); v.circle(10 * s, top - 1 * s, 4 * s); c.fill(); c.stroke(); }
-  }
-  if (look === 'agent') {
-    c.fillStyle = '#0a0a10'; c.fillRect(-9 * s + face * s, top + 8 * s, 18 * s, 4 * s);
-    c.fillStyle = id === 0 ? '#e8322a' : '#2a6ae8'; c.fillRect(-1.5 * s, top + 22 * s, 3 * s, 6 * s);
-  }
-  c.restore();
-};
-const pw36Prop = (v, x, y) => { const c = v.ctx; c.fillStyle = '#ffd23a'; c.fillRect(x - 9, y - 4, 18, 8); v.text('PROP', x, y + 0.5, 5, '#2a2a34', 'center'); };
-const pw36Real = (v, x, y, w) => { const c = v.ctx; for (let k = 0; k < w; k += 6) { c.fillStyle = (k / 6) % 2 ? '#ffffff' : '#e8322a'; c.fillRect(x + k, y, 6, 4); } };
 
 // ----- BEGIN 36-1 Car Chase, Take One -----
 // Two cars after the magpies' laundry van: out through the wall of the studio, through the china on the first floor of a
@@ -129,47 +44,43 @@ const pw36Real = (v, x, y, w) => { const c = v.ctx; for (let k = 0; k < w; k += 
 // ----- END 36-1 Car Chase, Take One -----
 
 // ----- BEGIN 36-2 Backlot Tram Runaway -----
-// The tour tram rolls through a western set. Bo hauls the brake on the front car (sparks), while Pip, ahead on foot,
-// pushes a foam cactus off the rails just in time and jumps back aboard as the front car arrives.
+// Pip lays the track in front of the runaway tram, Bo throws it forward: through a western, round a loop on the moon, round
+// the head of the robot dinosaur, and home on the wave out of the lagoon. The tram, the track and its legs are the level's.
 {
+  const Z = 0.4, line = (f, n0 = -700, n1 = 1000) => { const Q = { x: [], y: [], a: [], k: [], v: [] }; let x = n0, y = f(n0); while (x < n1) { const a = Math.atan2(f(x + 6) - y, 6); Q.x.push(x); Q.y.push(y); Q.a.push(a); Q.k.push(0); Q.v.push(0); x += Math.cos(a) * TR.DS; y = f(x); } return Q; };
+  // the level's own tram on a path: S = how far along, o: carry, d (Bo, behind the front), fly (no rails), low (where the legs end)
+  const tram = (v, Q, S, o = {}) => {
+    const c = v.ctx, n = Math.min(Q.x.length, Math.floor((S + 66) / TR.DS)), cut = {}; for (const k in Q) cut[k] = Q[k].slice(0, n); const st = { Q: o.whirl ? Q : cut, S, HS: S + 66, t: v.t, flow: o.flow || 'drive', look: '', thrill: o.joy ? 1 : 0, box: o.box || 14, boxPop: 0, whirl: o.whirl || null, mix: 0, v: 0, riders: [], hats: [], toss: [], fly: [], b: { d: o.d || 300, h: 0, vh: 0, vd: 0, carry: 0, stun: 0, face: 1, land: 0 } }, M = Object.create(MODES.tramrun), low = o.low;
+    M.pipPic = () => { const C = M.car(st, 0), a = C[2]; c.save(); c.translate(C[0] + Math.cos(a) * 92 + Math.sin(a) * 12, C[1] + Math.sin(a) * 92 - Math.cos(a) * 12); c.rotate(a); TAG.B(c, -22, -3, 44, 9, '#7a4a2a', '#1e1622', 3, 3); const q = Math.abs(Math.sin(v.t * 13)), lay = !o.joy; if (lay) FILM.put('rail1', 42, -34 + q * 26, { rot: -0.7 + q * 0.75, s: 0.55 }); v.hero(0, 0, -3, { s: 1.95, face: 1, shadow: false, hands: lay ? [[11, -20 + q * 9], [18, -18 + q * 10]] : [[-14, -31], [14, -31]], mood: lay ? 'grit' : 'joy' }); c.restore(); };
+    M.boPic = () => { const [x, y, a] = M.roof(st, st.b.d, 0); c.save(); c.translate(x, y - (o.hop || 0)); c.rotate(a); if (o.carry) for (let i = 0; i < o.carry; i++) FILM.put('rail1', (i % 2) * 5 - 2, -76 - i * 12, { s: 0.66 }); v.hero(1, 0, 0, { s: 1.95, face: 1, shadow: false, hands: o.carry ? [[-11, -34], [11, -34]] : [[-15, -28], [15, -28]], mood: o.joy ? 'joy' : o.carry ? 'happy' : 'wow' }); c.restore(); };
+    if (low !== undefined && !o.fly) { const K = cut; c.lineCap = 'butt'; for (let i = 6; i < K.x.length; i += 18) { if (K.x[i] < -40 || K.x[i] > 820 || Math.abs(K.a[i]) > 1) continue; const x = K.x[i], y = K.y[i] + 8, sp = 13 + (low - y) * 0.07; if (low - y < 20) continue; for (const [w, col] of [[10, o.dark || '#5a2c18'], [5.6, o.wood || '#e8b468']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x - sp, low); c.moveTo(x + 9, y); c.lineTo(x + sp, low); for (let q = y + 34, k = 0; q < low - 10; q += 74, k++) { const A = 9 + (q - y) * 0.07, B = 9 + (Math.min(low, q + 74) - y) * 0.07; c.moveTo(x - A - 4, q); c.lineTo(x + A + 4, q); c.moveTo(x + (k & 1 ? -A : A), q); c.lineTo(x + (k & 1 ? B : -B), Math.min(low, q + 74)); } c.stroke(); } } c.lineCap = 'round'; }
+    if (!o.fly) M.tracks(st, { x: -60, w: 900 }); M.tram(st, v.t); return [M, st];
+  };
+  const ground = (c, y, q) => { c.fillStyle = q[0]; c.fillRect(-10, y - 46, 830, 60); c.fillStyle = TAG.lg(c, 0, y, 0, y + 140, q[2], q[3]); c.fillRect(-10, y, 830, 180); c.fillStyle = q[1]; c.fillRect(-10, y - 4, 830, 7); };
+  const bits = (v, x, y, u, n, cols) => { if (u <= 0 || u >= 1) return; const c = v.ctx; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * 330 * u; c.save(); c.translate(x + Math.cos(a) * r - u * 60, y + Math.sin(a) * r * 0.7 + 240 * u * u - 90 * u); c.rotate(a + u * 9); c.globalAlpha = 1 - u * u; c.fillStyle = cols[i % cols.length]; c.strokeStyle = '#2c1620'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-15, -9); c.lineTo(17, -6); c.lineTo(8, 14); c.lineTo(-12, 10); c.closePath(); c.fill(); c.stroke(); c.restore(); } };
+  const stars = (v, l) => { const c = v.ctx; for (const [x, y] of l) { c.save(); c.translate(x, y); c.scale(0.6 + 0.4 * Math.abs(Math.cos(v.t * 3 + x)), 1); FILM.star(c, '#7a4410', null, 21); FILM.star(c, '#ffd447', null, 17); c.restore(); } };
   definePreview('Backlot Tram Runaway', {
-    blurb: 'The studio tram has no brakes! One brakes in short pulls; the other runs ahead and clears the props off the line.',
-    loop: 6, still: 2.6,
+    blurb: 'The studio tram has no brakes and no more rails! Pip lays the track in front, Bo hauls it up behind and throws it forward.',
+    loop: 9.8, still: 1.2,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 40;
-      pw36Sky(v);
-      pw36Stages(v, 110, scroll);
-      // saloon fronts
-      for (let k = -1; k < 5; k++) { const x = k * 90 - (scroll * 0.6) % 90; c.fillStyle = ['#c8844a', '#a8643a'][((k % 2) + 2) % 2]; c.fillRect(x, 66, 76, 66); c.fillStyle = '#5a3418'; c.fillRect(x + 28, 104, 20, 28); }
-      // rails
-      c.fillStyle = '#7a6a5a'; c.fillRect(0, 150, v.W, 30);
-      c.fillStyle = '#5a4a3a'; for (let k = 0; k < 14; k++) c.fillRect(k * 26 - (scroll % 26), 148, 14, 5);
-      c.fillStyle = '#c8ccd6'; c.fillRect(0, 146, v.W, 3);
-      // the tram: front at x tx
-      const tx = 150 + v.seg(t, 0, 4.4) * 60, brake = t > 0.6 && t < 2.6;
-      for (let k = 0; k < 3; k++) {
-        const x0 = tx - 52 - k * 56;
-        c.fillStyle = '#e8d8b8'; c.fillRect(x0, 124, 50, 20);
-        c.fillStyle = k % 2 ? '#e8322a' : '#ffffff'; for (let q = 0; q < 5; q++) { c.fillStyle = q % 2 ? '#e8322a' : '#ffffff'; c.fillRect(x0 + q * 10, 106, 10, 6); }
-        c.fillStyle = '#5a5a6a'; c.fillRect(x0 + 2, 112, 3, 12); c.fillRect(x0 + 45, 112, 3, 12);
-        c.fillStyle = '#2a2a34'; v.circle(x0 + 10, 146, 4); c.fill(); v.circle(x0 + 40, 146, 4); c.fill();
-      }
-      if (brake) for (let k = 0; k < 4; k++) v.sparkle(tx - 40 + v.rand(k + Math.floor(t * 10)) * 20, 146, k);
-      pw36Hero(v, 1, tx - 20, 124, 'crew', { s: 0.42, face: 1, mood: brake ? 'grit' : 'happy' });
-      if (brake) v.label('BRAKE!', tx - 20, 92, 9, '#ffe7a8');
-      // the cactus on the line, pushed off 1.6-2.4
-      const push = v.seg(t, 1.6, 2.4), cxp = 262, off = v.ease.in(push) * 40;
-      if (t < 3.4) {
-        c.save(); c.translate(cxp + off * 0.3, 146 + off); c.rotate(push * 1.2);
-        c.fillStyle = '#5fb84a'; v.rr(-6, -36, 12, 36, 5); c.fill(); v.rr(-16, -26, 8, 14, 4); c.fill(); v.rr(8, -22, 8, 12, 4); c.fill();
-        pw36Prop(v, 0, -42);
+      FILM.scenes(); FILM.tramScenes(); const c = v.ctx, seg = v.seg, LAND = MODES.tramrun.LAND, k = t < 2.6 ? 0 : t < 4.9 ? 1 : t < 7.3 ? 2 : 3;
+      v.scene(['w36west', 'w36moon', 'w36jung', 'w36day'][k], t * 60, { y: 0 }); v.game(() => {
+        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
+        if (k === 0) {   // the western: over the wagon, through the saloon
+          const off = t * 300, g = 372; ground(c, g, LAND.west); FILM.put('b1', 640 - off * 0.7, g - 40, { s: 0.6 }); FILM.put('cact1', 760 - off, g - 6, { s: 0.8 }); const X = 1130 - off, hit = seg(X, 640, 180); if (!hit) FILM.put('saloon', X, g, { s: 0.92 }); else MODES.tramrun.halves({ hit: hit * 1.5 }, 'saloon', X, g, g - 190, {});
+          const f = x => 262 - Math.sin((x + off) / 190) * 26, Q = line(f), i = Q.x.findIndex(x => x > 610); stars(v, [0, 1, 2, 3, 4].map(q => [700 + q * 90 - off % 90 * 1, f(700 + q * 90) - 60]).filter(q => q[0] < X - 170)); const thr = seg(t, 1.1, 1.7); tram(v, Q, i * TR.DS, { low: g, carry: thr > 0 ? 0 : 5, d: 400 - seg(t, 0.3, 1) * 150 }); if (thr > 0 && thr < 1) { c.save(); c.translate(v.lerp(330, 540, thr), 120 - Math.sin(thr * 3.14) * 90); c.rotate(thr * 6.28); for (let q = 0; q < 5; q++) FILM.put('rail1', 0, -q * 12, { s: 0.62 }); c.restore(); } bits(v, 620, 190, hit * 1.05, 26, ['#e8b06a', '#a8623e', '#fff0d0', '#d8843c']); FILM.put('op', 900 - off * 1.3 % 1200, 520, { s: 1.6 });
+        } else if (k === 1) {   // the moon: a loop
+          const q = t - 2.6, g = 420; ground(c, g, LAND.moon); FILM.put('dome0', 130, g - 30, { s: 0.7 }); FILM.put('moonie', 650, g - 8 - Math.abs(Math.sin(t * 3)) * 30, { s: 1.4 }); const Q = { x: [], y: [], a: [], k: [], v: [] }, R = 150, add = (x, y, a) => { Q.x.push(x); Q.y.push(y); Q.a.push(a); Q.k.push(0); Q.v.push(0); }; for (let x = -640; x < 400; x += 8) add(x, 356, 0); for (let i = 1; i < 118; i++) { const a = -i / 118 * 6.283; add(400 + Math.cos(a + 1.571) * R, 356 - R + Math.sin(a + 1.571) * R, a); } for (let x = 400; x < 1300; x += 8) add(x, 356, 0); c.save(); c.translate(400, 356 - R); FILM.put('planet1', 0, 0, { s: 0.8 }); c.restore(); tram(v, Q, 760 + q * 780, { low: g, d: 260, joy: q > 0.5, wood: '#c8d0ec', dark: '#2c2e5a' });
+        } else if (k === 2) {   // the dinosaur has got the last car
+          const q = t - 4.9, g = 420; ground(c, g, LAND.jung); FILM.put('jtree', 640, g - 40, { s: 0.8 }); FILM.put('jtree', 60, g - 50, { s: 0.7 }); const u = v.ease.inOut(seg(q, 0.3, 1.75)), a = -0.1 - u * 6.283 * 1.0 + 0.1, hx = 330, hy = 190, go = seg(q, 1.75, 2.4), n = 5, bx = 170, by = g - 80; for (const [lw, col] of [[13, '#1e1622'], [7, '#f0b040']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let i = 0; i < n; i++) { const X = z => bx + (hx - 40 - bx) * z / n, Y = z => by + (hy + 40 - by) * z / n; c.moveTo(X(i) - 26, Y(i)); c.lineTo(X(i + 1) + 26, Y(i + 1)); c.moveTo(X(i) + 26, Y(i)); c.lineTo(X(i + 1) - 26, Y(i + 1)); } c.stroke(); } FILM.put('truck', 160, g, { s: 0.95 });
+          const w = { x: hx + go * 620, y: hy - Math.sin(go * 2.6) * 60 + go * go * 90, a: go ? a - go * 0.2 : a, lag: u > 0 && u < 1 ? 0.7 : 0 }; c.save(); c.translate(w.x, w.y); c.scale(0.8, 0.8); c.translate(-w.x, -w.y); tram(v, { x: [0, 1], y: [0, 0], a: [0, 0], k: [1, 1], v: [0, 0] }, 4, { whirl: w, fly: true, joy: true, flow: 'whirl', d: 250 }); c.restore(); c.save(); c.translate(hx, hy); c.rotate(go ? 0 : a); c.save(); c.rotate(0.14 + go * 0.4); FILM.put('rexJ', 0, 12); c.restore(); c.rotate(-go * 0.3); FILM.put('rexT', 0, 0); c.restore();
+        } else {   // home on the wave
+          const q = t - 7.3, off = q * 330; ground(c, 440, LAND.day); FILM.put('palm', 700 - off * 0.8, 410, { s: 0.9 }); FILM.put('bus', 1010 - off, 424, { s: 0.9 }); FILM.put('lampp', 420 - off, 424); const hop = Math.sin(seg(q, 0.7, 1.7) * 3.14) * 110, f = x => 288 - Math.sin((x + off) / 150) * 12 - hop * Math.exp(-(((x - 470) / 330) ** 2)), top = x => 292 - Math.sin((x + off) / 150) * 12 + Math.max(0, x - 690) ** 2 * 0.016; tram(v, line(f), 1240, { fly: true, joy: true, d: 300, flow: 'surf', hop: hop * 0.2 });
+          c.fillStyle = TAG.lg(c, 0, 280, 0, 520, '#7ae0dc', '#2fa0b8', '#165a88'); c.beginPath(); c.moveTo(-10, 540); for (let x = -10; x < 822; x += 16) c.lineTo(x, top(x)); c.lineTo(822, 540); c.fill(); c.strokeStyle = '#f4fffc'; c.lineWidth = 9; c.beginPath(); for (let x = -10; x < 822; x += 16) c.lineTo(x, top(x)); c.stroke(); for (let i = 0; i < 13; i++) { const z = (t * 1.9 + i * 0.37) % 1; TAG.E(c, 748 + (i * 23) % 60 + z * 24, 380 + (i * 31) % 90 - z * 30, 17, 14, i % 3 ? '#ffffff' : '#c8f0f0'); } for (const [n, x, y, s] of [['shark', 210, 430, 0.7], ['boss', 400, 410, 1.4]]) { const X = x + Math.sin(t * 2 + x) * 16; if (n === 'boss') TAG.B(c, X - 64, y - 8, 128, 18, '#c8743a', '#4a2414', 6, 4); FILM.put(n, X, y - 4, { s, rot: Math.sin(t * 3 + x) * 0.12 }); } const j = Math.sin(t * 4) * 150; if (j > 0) FILM.put('fish1', 90 + t * 9 % 60, 340 - j, { s: 1.4, rot: -Math.cos(t * 4) });
+        }
         c.restore();
-      }
-      // Pip: pushing 1.0-2.4, then jumps aboard at 3.6
-      const board = v.seg(t, 3.4, 3.9);
-      const px = t < 2.4 ? 244 : t < 3.4 ? 244 : v.lerp(244, tx - 34, board), py = t < 3.4 ? 146 : 146 - 22 * board + v.hop(board, 18);
-      pw36Hero(v, 0, t > 3.9 ? tx - 34 : px, t > 3.9 ? 124 : py, 'crew', { s: 0.42, face: 1, mood: push > 0 && push < 1 ? 'grit' : 'joy' });
-      if (push > 0 && push < 1) v.label('PUSH!', 244, 100, 9, '#d9ffd0');
+      });
+      if (t > 1.35 && t < 2.4) v.label('CRASH!', 200, 30, 18, '#ffe27a'); if (t > 3.6 && t < 4.7) v.label('LOOP!', 70, 34, 18, '#ffe27a'); if (t > 4.95 && t < 5.6) v.label('GOTCHA!', 230, 30, 16, '#ffffff'); if (t > 6.7 && t < 7.3) v.label('WHEEEE!', 230, 30, 18, '#ffe27a'); if (t > 8.4) v.label('Again!', 160, 28, 16, '#ffe27a');
     },
   });
 }
