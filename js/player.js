@@ -9,6 +9,7 @@ function makePlayer(id) {
     coyote: 0, jumpBuf: 0, jumping: false, pendingJump: false, prevJump: true,
     dropT: 0, face: id === 0 ? 1 : -1, alive: true, respawnT: 0,
     sx: 1, sy: 1, stun: 0, stompSafe: 0, ropeCD: 0, lastVy: 0, blinkT: 2 + id * 1.3, blink: 0,
+    runK: 1, jumpK: 1, // (a level can make this hero slower or springier: a heavy crown, 2-4)
     carryVx: 0, offT: 0, kickReady: true, kickQueued: false, hide: false, // (hide: a level draws this hero itself)
     pendingAct: false, prevAct: true, actAge: 0, knockT: 0, // action button (def.act levels) and knock() slides
     input: { left: false, right: false, jump: false, down: false, up: false, act: false },
@@ -441,9 +442,8 @@ function control(p, dt) {
   p.dropT -= dt;
   p.offT -= dt;
   const canAct = p.stun <= 0;
-  const holder = G.crown && G.crown.holder === p.id;
   const mv = canAct ? (inp.right ? 1 : 0) - (inp.left ? 1 : 0) : 0;
-  const max = PHYS.maxRun * (holder ? CROWN_HOLD.run : 1) * (p.runK || 1); // (runK, jumpK: a mode may slow a hero down, say one who carries something heavy)
+  const max = PHYS.maxRun * p.runK;
   // a jump off a moving partner keeps its ride speed until you land or steer (like a moving platform)
   if (p.grounded || mv) p.carryVx = 0;
   if (mv) { p.vx = approach(p.vx, mv * max, (p.grounded ? PHYS.accG : PHYS.accA) * dt); p.face = mv; }
@@ -458,7 +458,7 @@ function control(p, dt) {
         p.vx = clamp(p.vx + o.vx, -PHYS.maxRun, PHYS.maxRun);
         p.carryVx = clamp(o.vx, -PHYS.maxRun, PHYS.maxRun);
       }
-      jump(p, PHYS.jumpV * (holder ? CROWN_HOLD.jump : 1) * (p.jumpK || 1));
+      jump(p, PHYS.jumpV * p.jumpK);
     }
     else if (canRopeJump(p)) { jump(p, PHYS.ropeJumpV); p.ropeCD = 0.35; }
   }
@@ -550,12 +550,6 @@ function stomp(p, o) {
   p.vx = clamp(p.vx + dir * 90, -PHYS.maxRun, PHYS.maxRun);
   Sfx.play('stomp');
   FX.hit(o.x + o.w / 2, o.y, { k: 0.8, col: '#fff2c0' });
-  const c = G.crown;
-  if (c && c.holder === o.id && c.invuln <= 0) {
-    c.holder = p.id; c.invuln = 1.0;
-    Sfx.play('crown');
-    burst(p.x + p.w / 2, p.y, C.gold, 14);
-  }
   if (G.lmode && isLive()) hook('onStomp', p, o);
 }
 

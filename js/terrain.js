@@ -10,6 +10,7 @@
      body kind   'earth' | 'rock' | 'blocks' (hewn masonry) | 'snow' | 'sand' | 'ice' | 'wood' | 'metal' | 'candy' | 'plain'
      top  kind   'grass' | 'snow' | 'sand' | 'moss' | 'icing' | 'slab' | 'none'
      under       'roots' | 'icicles' | 'moss' | 'drips' | ''        what hangs from ceilings
+     by          [[col, { changes }], ...]  the land looks different from that column on (a multiple of 16; put it in a gap)
    A back wall (the inside of a cave, a castle, a cellar): def.back = rows like the map; any character but '.' and ' ' is
    wall behind the play space (one of the letters in TERRAIN_BACKS picks another material). It counts as backdrop for the
    light, so heroes and props throw their shadow on it.
@@ -52,6 +53,10 @@ const Terra = {
     if (!t.grass) { t.grass = C.grass; t.grass2 = C.grassDark; }
     return t;
   },
+  zone(t, cx) {
+    if (!t || !t.by) return t; let n = -1; t.by.forEach((q, i) => { if (cx * this.CW >= q[0]) n = i; }); if (n < 0) return t;
+    const o = t.by[n][1]; let r = this._looks[t.by[n][0] + JSON.stringify(o)]; if (!r) r = this._looks[t.by[n][0] + JSON.stringify(o)] = Object.assign({}, t, o, { by: null }); return r;
+  },
   id(t) { return [t.base, t.body, t.col, t.col2, t.deep, t.stone, t.top, t.grass, t.grass2, t.under, t.mown, (t.flowers || []).join()].join(); },
   solid(tx, ty) { const g = G.level.grid; return ty >= g.length ? tile(tx, g.length - 1) === '#' : tile(tx, ty) === '#'; },
 
@@ -68,7 +73,7 @@ const Terra = {
     if (!back) this.frame++;
     if (this.job && this.job.level !== L) { this._spare.push(this.job.cv); this.job = null; } // (half painted for a level that is gone)
     let made = 0;
-    for (let cy = Math.max(0, y0); cy <= Math.min(my, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(mx, x1); cx++) made += this.blit(this.piece(cx, cy, t, look, sharp, back)) || 0;
+    for (let cy = Math.max(0, y0); cy <= Math.min(my, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(mx, x1); cx++) { const z = this.zone(t, cx); made += this.blit(this.piece(cx, cy, z, z === t ? look : this.id(z), sharp, back)) || 0; }
     if (!made) this.ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back);
     return true;
   },
@@ -82,9 +87,9 @@ const Terra = {
       if (r > 1 && this.painted > this.max * 0.75) return;
       for (let cy = Math.max(0, y0 - r); cy <= Math.min(my, y1 + r); cy++) for (let cx = Math.max(0, x0 - r); cx <= Math.min(mx, x1 + r); cx++) {
         if (cx > x0 - r && cx < x1 + r && cy > y0 - r && cy < y1 + r) continue;
-        const id = this.key(cx, cy, back), ch = this.map.get(id);
-        if (ch && ch.look === look && ch.sharp === sharp) continue;
-        const n = this.start(id, cx, cy, t, look, sharp, back, this.sig(cx, cy, back));
+        const id = this.key(cx, cy, back), ch = this.map.get(id), z = this.zone(t, cx), lk = z === t ? look : this.id(z);
+        if (ch && ch.look === lk && ch.sharp === sharp) continue;
+        const n = this.start(id, cx, cy, z, lk, sharp, back, this.sig(cx, cy, back));
         if (n.steps) { this.job = n; return; }
       }
     }
@@ -390,11 +395,11 @@ const Terra = {
   live() {
     if (G.level.def.noTiles) return;
     if (artPlain() || stoneLook()) return;
-    const t = this.look(); if (t.top !== 'grass' || t.mown) return;
+    const t = this.look(); if ((t.top !== 'grass' && !t.by) || t.mown) return;
     const V = Cam.view(), clock = reduceMotion ? 0 : G.clock, x0 = Math.floor(V.x / T), x1 = Math.ceil((V.x + V.w) / T), y0 = Math.max(1, Math.floor(V.y / T)), y1 = Math.min((G.level.rows || ROWS) - 1, Math.ceil((V.y + V.h) / T));
     const cols = [t.grass2, tMix(t.grass, t.grass2, 0.4), t.grass];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const h = hash(x * 31 + 5, y * 7 + 2); if (h % 5 || !this.solid(x, y) || tile(x, y - 1) !== '.') continue;
+      const h = hash(x * 31 + 5, y * 7 + 2); if (h % 5 || !this.solid(x, y) || tile(x, y - 1) !== '.' || (t.by && this.zone(t, Math.floor(x / this.CW)).top !== 'grass')) continue;
       const X = x * T + 6 + (h >>> 5) % 18, Y = y * T;
       let push = 0; for (const p of G.players) if (p.alive) { const d = X - (p.x + p.w / 2); if (Math.abs(d) < 20 && Math.abs(p.y + p.h - Y) < 14) push += (d >= 0 ? 1 : -1) * (1 - Math.abs(d) / 20) * 9; }
       const sway = Math.sin(clock * 1.7 + X * 0.03) * 1.8 + Math.sin(clock * 3.1 + X * 0.11) * 0.7 + push;
