@@ -2808,47 +2808,20 @@ const LEVELS = [
      Gavyn's picks (Nov 2026): 13-1 Pumpkin Patch Roll (team), 13-2 Graveyard Bone Hunt (team), 13-3 Haunted Mansion (team,
      Gavyn's own idea), 13-4 Broomstick Race (versus). Each level's def sits between its own BEGIN/END lines. world: 12 ===== */
   // ----- BEGIN 13-1 Pumpkin Patch Roll (mode 'pumpkin', js/levels/world13/pumpkin-patch-roll.js) -----
-  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true,
-    // side-on giant-pumpkin roll (MODES.pumpkin): the map is only the two spawns, the mode builds each room from its course
+  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
+    // one long roll seen from the side (MODES.pumpkin): the map is only the two spawns, the mode holds the whole way
     jobs: {
-      pusher: { title: 'Pusher', act: 'push', legend: '<kbd>A</kbd><kbd>D</kbd> walk, push <kbd>W</kbd> hop, leapfrog in front',
-        howTo: ['Walk into the pumpkin to push it.', 'Before a steep drop, leapfrog to the front and hold it back.'] },
-      rider: { title: 'Rider', act: 'hug', legend: '<kbd>A</kbd><kbd>D</kbd> lean back, forward <kbd>S</kbd> hug the stem',
-        howTo: ['Where you stand is your lean. Lean uphill on climbs.'] },
+      pusher: { title: 'Pusher', act: 'spade', legend: '<kbd>A</kbd><kbd>D</kbd> dig in, push <kbd>W</kbd> hop',
+        howTo: ['Run into the pumpkin to push it. A smack with the spade makes it go.', 'Whack whoever grabs the vine.'] },
+      rider: { title: 'Rider', act: 'broom', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>W</kbd> make it leap <kbd>S</kbd> duck',
+        howTo: ['Leap over holes and spikes. Smash through the rest.', 'Shoo crows before they peck.'] },
     },
-    jobOf: 'pusher', jobSwap: 'You swap jobs every room.',
-    tip: 'Roll the giant pumpkin to the hayride! One pushes, one rides on top and leans. Big hills need you both.',
-    act: { label: 'push', labels: ['push', 'hug'] },
-    theme: { skyTop: '#241b4d', skyBot: '#f0915a' },
+    job: ['pusher', 'rider'],
+    tip: 'Roll Great Jack to the Midnight Parade before his candle goes out.',
+    act: { label: 'spade', labels: ['spade', 'broom'] },
+    theme: { skyTop: '#241b4d', skyBot: '#f0915a', look: { day: 0.92, dayCol: '#efe4ff', rays: 0, haze: 0, mist: 0.06, soft: 0.12, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.3, vignette: 0.24, shadowTint: '#241a44', lightTint: '#ffe9cc', sat: 1.12, contrast: 1.06 } },
     map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Patch Hills', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes ▶. Bo rides: walk against the roll, lean ▶ uphill, ◀ downhill. Steep hills need you both!',
-        course: ['f170', 'S:{P}: walk into it to push!', 'f140', 'D:crows', 'f120', 'k', 'f160', 'u240', 'f140', 'b', 'S:Steep! {P} pushes, {R} leans ▶', 'f150',
-          'U340', 'f160', 'D:scarecrow', 'd200', 'f160', 'k', 'f160', 'b', 'U280', 'f100', 'b', 'f60', 'S:Mud! {P}: leapfrog in front', 'f120', 'D340', 'm130',
-          'f200', 'D:ghost', 'f160', 'k', 'f120', 'D:jacks', 'f150', 'X'],
-      },
-      {
-        title: 'Pond Bridge', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Swap! Bo pushes, Pip rides. Bridges only hold a SLOW pumpkin: leapfrog in front, hold ◀ and lean back!',
-        course: ['f170', 'D:frog', 'f130', 'u200', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'S:Pond! Go SLOW over the bridge', 'f120', 'D340', 'p160', 'f200', 'D:cattails',
-          'f60', 'k', 'f160', 'b', 'U320', 'f100', 'b', 'f40', 'D:willow', 'f140', 'D360', 'p170', 'f160', 'D:frog', 'f60', 'k', 'f140', 'D:crows', 'f150', 'X'],
-      },
-      {
-        title: 'Scarecrow Ridge', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes again. Windy ridge! Bo, lean into the gusts. Zoom down one hill and up the next!',
-        course: ['f170', 'D:scarecrow', 'f120', 'b', 'U300', 'f60', 'b', 'f80', 'S:Windy ridge! {R}: lean into the gusts', 'g<', 'f170', 'D:crows', 'g>', 'f120', 'D320', 'p150',
-          'f180', 'b', 'U260', 'f100', 'g<', 'f120', 'D:scarecrow', 'f80', 'S:Zoom down, roll up!', 'f80', 'D240', 'f30', 'U220', 'f150', 'g>', 'f70', 'b',
-          'f160', 'D320', 'm140', 'f180', 'k', 'f140', 'D:ghost', 'f150', 'X'],
-      },
-      {
-        title: 'Hayride Hill', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Bo pushes to the top! One last pond, then the big climb up Hayride Hill and onto the wagon.',
-        course: ['f170', 'D:jacks', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'D:willow', 'f120', 'D340', 'p170', 'f180', 'D:frog', 'f60', 'k', 'f160', 'b', 'U280', 'f120',
-          'D:scarecrow', 'f80', 'U260', 'f150', 'b', 'u200', 'f120', 'k', 'f140', 'S:Hayride! Up the ramp!', 'U300', 'f180', 'D:jacks', 'f100', 'E'],
-      },
-    ],
+    rooms: [{ title: 'The Old Patch', sub: 'Midnight is close' }],
   },
   // ----- END 13-1 Pumpkin Patch Roll -----
   //
