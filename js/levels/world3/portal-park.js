@@ -157,11 +157,11 @@ linksCourse('Portal Park', {
   onDoor(st, x, y) { st.dpOut = null; dpCut(st, x, y - 40, 0); Sfx.play('dpDoor', 1); },
   onBounce(st, b, nx, ny, v, name) { if (name === 'jelly') { if (!st.dpJel) st.dpJel = {}; st.dpJel[b.jel] = st.t; FX.ring(b.x, b.y + 10, 60, '#ffe0f0', 5, 0.4); FX.bubbles(b.x, b.y, 8); } },
   hud(st, at) {
-    if (typeof dpHudTop !== 'undefined') dpHudTop(st); if (st.phase !== 'fly') return; const b = st.b, g = 1, big = { at: [b.x, b.y - 64] };
+    if (typeof dpHudTop !== 'undefined') dpHudTop(st); if (st.phase !== 'fly') return; const b = st.b, g = 1, big = { at: [b.x, b.y - Cam.view().y < 150 ? b.y + 96 : b.y - 64] };
     if (b.leg) { const L = DP_LEGS[b.leg - 1]; if (st.w.v[0] !== L.right) HUD.prompt(g, 'act', 'Switch!', { at: [L.x1 - 20, L.y - 118] }); return; }
     if (st.hole === 3 && b.loops) { HUD.prompt(g, 'act', b.loops < 2 ? 'Wait for it...' : 'Switch!', { at: [DP_WELL.x + 250, 1010] }); return; }
     if (dpUp(b)) { const q = DP_PANES.find(q => b.x < q.x1 - 4); if (q && st.w.v[0] !== q.c) HUD.prompt(g, 'act', 'Switch!', { at: [(q.x0 + q.x1) / 2, DP_UP.roof + 60] }); else if (st.hole === 4 && !st.dpFell) HUD.prompt(0, 'act', 'Hold: fall the other way', big); return; }
-    if (st.hole === 0 && (st.dpSw || 0) < 2 && b.x < DP_DOORS[0].x) HUD.prompt(g, 'act', 'Switch the doors', { at: [DP_DOORS[0].x, DP_DOORS[0].y - 116] }); if (st.hole < 2 && (st.dpFlips || 0) < 2 && b.x > DP_DOORS[st.hole].x + 100) HUD.prompt(0, 'act', 'Hold: fall up', at);
+    if (st.hole === 0 && (st.dpSw || 0) < 2 && b.x < DP_DOORS[0].x - 180) HUD.prompt(g, 'act', 'Switch the doors', { at: [DP_DOORS[0].x, DP_DOORS[0].y - 116] }); if (st.hole < 2 && (st.dpFlips || 0) < 2 && b.x > DP_DOORS[st.hole].x + 100) HUD.prompt(0, 'act', 'Hold: fall up', at);
   },
 });
 // through a door: seen, heard and felt

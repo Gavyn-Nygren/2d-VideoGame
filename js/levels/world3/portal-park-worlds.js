@@ -17,7 +17,7 @@ const DP_LOOK = [
   { day: 1, dayCol: '#d6f4ff', sunCol: '#d8fff6', sun: [480, -60], rays: 0.2, haze: 0.12, hazeCol: '#2a86b4', shadow: 0.3, bloom: 0.18, caustics: 0.2, mist: 0, vignette: 0.24, shadowTint: '#0a2c50', lightTint: '#e8fff4', sat: 1.12 },
   { day: 0.98, dayCol: '#d2e4ff', sunCol: '#dfeaff', sun: [760, 96], rays: 0.05, haze: 0.07, hazeCol: '#3a6a88', shadow: 0.42, bloom: 0.2, caustics: 0, mist: 0.08, mistCol: '#bfe0ee', vignette: 0.24, shadowTint: '#10264c', lightTint: '#e8f6ff', sat: 1.1 },
   { day: 1.06, dayCol: '#fff0dc', sunCol: '#ffd890', sun: [700, 130], rays: 0.14, haze: 0.08, hazeCol: '#ffd09a', shadow: 0.42, bloom: 0.18, caustics: 0, mist: 0, vignette: 0.18, shadowTint: '#5a2c4a', lightTint: '#fff0c8', sat: 1.1 },
-  { day: 1.02, dayCol: '#ffe9da', sunCol: '#ffc69a', sun: [480, 270], rays: 0.05, haze: 0.05, hazeCol: '#e8a088', shadow: 0.4, bloom: 0.2, caustics: 0, mist: 0, vignette: 0.2, shadowTint: '#2c3560', lightTint: '#ffe8c4', sat: 1.1 },
+  { day: 1.13, dayCol: '#ffeee2', sunCol: '#ffc69a', sun: [480, 270], rays: 0.05, haze: 0.05, hazeCol: '#e8a088', shadow: 0.4, bloom: 0.2, caustics: 0, mist: 0, vignette: 0.2, shadowTint: '#2c3560', lightTint: '#ffe8c4', sat: 1.1 },
   { day: 1.04, dayCol: '#dcecff', sunCol: '#e2f4ff', sun: [180, 90], rays: 0, haze: 0.02, hazeCol: '#1a4a60', shadow: 0.3, bloom: 0.24, caustics: 0, mist: 0, vignette: 0.24, shadowTint: '#0a1838', lightTint: '#eaf6ff', sat: 1.12 },
 ];
 const dpMod = (x, w) => ((x % w) + w) % w;
