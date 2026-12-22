@@ -14,9 +14,8 @@
 // one press of a key: held for a few frames, then let go (so the next press is a new press)
 function wizMorphBrainPress(bst, out, key) {
   bst.pr = (bst.pr || 0) - DT;
-  if (bst.pr > 0.12) { out[key] = true; return; }
-  if (bst.pr <= 0) bst.pr = 0.24;
-  if (bst.pr > 0.12) out[key] = true;
+  if (bst.pr <= 0) bst.pr = 0.6;   // (then a look at the dial)
+  if (bst.pr > 0.48) out[key] = true;
 }
 function wizMorphBrainCast(bst, p, out, S, P) {
   const cx = p.x + p.w / 2, ph = S.ph;
@@ -66,7 +65,12 @@ function wizMorphBrainShift(bst, p, out, S, P) {
     return wizBrainHop(bst, out, p);
   }
   if (shape === 'frog') {
-    if (!p.grounded && ph.float <= 0) { const a = bst.airTx != null ? bst.airTx : tx; if (Math.abs(a - cx) > 6) { if (a > cx) out.right = true; else out.left = true; } return out; }
+    if (!p.grounded && ph.float <= 0) { 
+      // (steer by where it would come down if it let go now)
+      const a = bst.airTx != null ? bst.airTx : tx, fall = Math.max(0, (p.vy + Math.sqrt(Math.max(0, p.vy * p.vy + 2 * PHYS.g * Math.max(0, F - 20 - feet)))) / PHYS.g), stop = Math.abs(p.vx) / K.frog.glide, tt = Math.min(fall, stop), land = cx + p.vx * tt - Math.sign(p.vx) * K.frog.glide * tt * tt / 2;
+      if (Math.abs(a - land) > 8) out[a > land ? 'right' : 'left'] = true;
+      return out;
+    }
     if (ph.float > 0) { out.right = true; jumpPress(); bst.airTx = o.exit + 40; return out; }
     bst.jp = false;
     const hop = P.why === 'through' && wizMorphBrainHop(o, cx, feet);
@@ -90,8 +94,7 @@ function wizMorphBrainShift(bst, p, out, S, P) {
     // the height to hold: the next hole's, or a low glide to the pad
     const h = P.why === 'through' && wizMorphHole(o, cx), ty = h ? h.bot : (o && o.pad ? o.pad.y : F) - 22;
     if (o && o.pad && P.why === 'rope' && Math.abs(cx - (o.pad.x0 + o.pad.x1) / 2) < 20) { bst.jp = false; return out; }   // just drop onto the pad
-    const lined = h && feet < h.y1 - 2 && feet > h.y0 + 17;
-    if (!(h && cx > h.x0 - 24 && cx < h.x0 - 2 && !lined)) go(tx);
+    go(tx);   // (beside a hole it clings to the wall and crawls in)
     if (feet > ty + 2 && p.vy > -40) jumpPress(); else bst.jp = false;
     return out;
   }

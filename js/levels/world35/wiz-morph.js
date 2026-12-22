@@ -13,7 +13,8 @@
      jump goes very high and far (steer it in the air). FISH: flops helplessly on land, but swims freely in water and
      leaps out at the bank; a fountain's jet carries it up. BAT: can't walk; each action (or jump) is a flap, it glides
      between flaps and fits through small holes in walls, but flies low (WIZMORPH.bat.ceil over where it took off) and
-     never over water. Reaching the plain pad turns them plain again and opens the gate; at the end of a garden the gate
+     never over water. Beside a hole it clings to the wall and crawls in. A frog that just misses a toadstool holds on to
+     its edge. Reaching the plain pad turns them plain again and opens the gate; at the end of a garden the gate
      only opens when the SHIFTER rings the bell. So the SHIFTER can't change shape alone and the CASTER can't pass alone.
 
    THE WALK (WIZMORPH_WALK, 12 obstacles in five parts):
@@ -42,9 +43,9 @@ const WIZMORPH = {
   range: 420,
   shapes: ['frog', 'fish', 'bat'],
   box: { plain: [22, 26], frog: [22, 18], fish: [26, 14], bat: [16, 14] },
-  frog: { walk: 80, jumpV: 930, air: 240, airAcc: 900, float: 1.4 },
+  frog: { walk: 80, jumpV: 930, air: 240, airAcc: 900, glide: 260, toes: 34, float: 1.4 },
   fish: { swim: 200, acc: 900, flop: 70, flopV: 260, flopT: 0.5, leap: 560, dash: 420, air: 190, jet: 330, pop: 540 },
-  bat: { g: 900, flap: 260, fly: 130, acc: 700, fall: 135, ceil: 110, damp: 130 },
+  bat: { g: 900, flap: 260, fly: 130, acc: 700, fall: 135, ceil: 110, damp: 130, cling: [44, 64], crawl: 105 },
   pool: 100, ring: 58, mud: 70, bank: 130,
   pike: { wake: 0.7, v: 168, r: 24 },
   draught: { over: 130, reach: 100, g: 0.28, fall: 130 },     // the warm air before the leap's hole
@@ -139,6 +140,11 @@ const wizMorphOb = ph => ph.obs[Math.min(ph.ob, 11)];
 // the water at a spot: a pool or a fountain's jet
 function wizMorphInPool(ph, x, y) { return ph.pools.find(pl => x > pl.x0 && x < pl.x1 && y > WIZMORPH.floor - 4) || null; }
 function wizMorphInJet(ph, x, y) { return (ph.jets && ph.jets.find(j => x > j.x0 - 4 && x < j.x1 + 4 && y > j.y0 && y <= WIZMORPH.floor + 6)) || null; }
+// the hole beside which a bat with its feet at y pushes against the wall (in direction d)
+function wizMorphCling(ph, x, y, d) {
+  const o = ph.obs && wizMorphOb(ph), K = WIZMORPH.bat, half = WIZMORPH.box.bat[0] / 2 + 3; if (!o || !o.holes) return null;
+  return o.holes.find(h => Math.abs(x + d * half - (d > 0 ? h.x0 : h.x1)) < 5 && y > h.y0 - K.cling[0] && y < h.y1 + K.cling[1]) || null;
+}
 const wizMorphHole = (o, x) => o.holes.find(h => x < h.x1 + 8) || null;
 // the shape the SHIFTER needs right now
 function wizMorphNeed(ph) {
@@ -268,7 +274,7 @@ function wizMorphCtl(st, p, dt) {
       if (p.grounded) {
         p.vx = toward(p.vx, dir * fr.walk, 1600);
         if (jumpP) { p.vy = -fr.jumpV; p.vx = (dir || 0) * fr.air; p.grounded = false; Sfx.play('wizMorphBoing'); FX.dust(cx, p.y + p.h, 0, 5, '#a8d890'); }
-      } else { p.vx = toward(p.vx, dir * fr.air, fr.airAcc); }
+      } else { p.vx = toward(p.vx, dir * fr.air, dir ? fr.airAcc : fr.glide); }   // (a leap carries on by itself)
       // the warm draught under the leap's hole holds a falling frog up for a moment
       if (ph.draft && p.vy > -140) p.vy = Math.min(K.draught.fall, p.vy + PHYS.g * K.draught.g * dt);
       else p.vy = Math.min(PHYS.maxFall, p.vy + PHYS.g * dt);
@@ -294,7 +300,7 @@ function wizMorphCtl(st, p, dt) {
         // on land: flop flop
         ph.jetIn = false; ph.flopT = Math.max(0, ph.flopT - dt);
         if (p.grounded) { p.vx = toward(p.vx, 0, 900); if (dir && ph.flopT <= 0) { p.vy = -fi.flopV; p.vx = dir * fi.flop; ph.flopT = fi.flopT; Sfx.play('wizMorphFlop'); } }
-        else if (ph.flopT <= 0) p.vx = toward(p.vx, dir * fi.air, 500);
+        else if (ph.flopT <= 0 && ph.obs) p.vx = toward(p.vx, dir * fi.air, 500);   // (not in the exam's moat)
         p.vy = Math.min(PHYS.maxFall, p.vy + PHYS.g * dt);
       }
       break;
@@ -308,6 +314,9 @@ function wizMorphCtl(st, p, dt) {
       if (p.y + p.h < top && p.vy < 0) p.vy = 0;
       p.vx = p.grounded && !jumpP ? toward(p.vx, 0, 1200) : toward(p.vx, dir * bt.fly, bt.acc);
       p.vy = Math.min(ph.draft ? 42 : bt.fall, p.vy + bt.g * (ph.draft ? 0.5 : 1) * dt);   // (a bat hangs on the warm draught)
+      // pushed against the wall beside a hole it clings on and crawls to the opening
+      const h = dir && !p.grounded && wizMorphCling(ph, cx, p.y + p.h, dir); ph.cling = !!h;
+      if (h) { const y = (h.y0 + h.y1 + p.h) / 2 - p.y - p.h; p.vy = clamp(y * 9, -bt.crawl, bt.crawl); }
       break;
     }
   }
@@ -341,6 +350,8 @@ function wizMorphStep(st, dt) {
   wizMorphBody(st, sh, dt);
   const cx = sh.x + sh.w / 2, feet = sh.y + sh.h;
   if (!!wizMorphInPool(ph, cx, feet - 2) !== wasWet) FX.splash(cx, F + 2, wasWet ? 0.7 : 1.1);
+  // a frog that only just misses a toadstool holds on to its edge with sticky toes
+  if (ph.shape === 'frog' && !sh.grounded && sh.vy > 0 && o.stools) for (const s of o.stools) { const gap = s.x0 - cx > 0 ? s.x0 - cx : cx - s.x1; if (gap > 0 && gap < K.frog.toes && feet > s.y0 && feet < s.y0 + 22) { sh.x += (s.x0 - cx > 0 ? 1 : -1) * (gap + 6); sh.y = s.y0 - sh.h; sh.vy = 0; sh.vx = 0; sh.grounded = true; sh.ground = s; FX.dust(sh.x + sh.w / 2, s.y0, 0, 4, '#ffd8c0'); break; } }
   if (sh.ground && sh.ground.kind === 'stool') { if (ph.stool !== sh.ground) { ph.stool = sh.ground; sh.ground.bob = 0; Sfx.play('wizMorphBoing'); } } else ph.stool = null;
   for (const q of ph.obs) if (q.stools) for (const s of q.stools) s.bob += dt;
   // the water: a fish swims; anyone else sinks ("Glub!"), unless a frog just turned in it is about to leap
@@ -448,8 +459,9 @@ function wizDragonStep(st, dt) {
     // the brambles: through the burnt hole or not at all
     for (const c of fl.curtains) {
       if (c.lit) c.burnt = Math.min(1, c.burnt + dt * 2.4);
-      if (fl.x > c.x + 70 || fl.x < c.x - D.nose) continue;
-      if (c.burnt > 0.5 && (Math.abs(fl.y - c.y) < D.gap - 22 || fl.x > c.x - 30)) { fl.y = clamp(fl.y, c.y - D.gap + 24, c.y + D.gap - 24); continue; }
+      if (fl.x > c.x + 70 || fl.x < c.x - D.nose) { c.nose = false; continue; }
+      if (c.burnt > 0.5 && (c.nose || Math.abs(fl.y - c.y) < D.gap - 22)) { c.nose = true;   // (the nose is in: the hole leads the rest of the dragon)
+        fl.y = clamp(fl.y, c.y - D.gap + 24, c.y + D.gap - 24); continue; }
       fl.x = c.x - D.nose; if (fl.vx > 60) { fl.vx = -150; if (!(c.ouch > fl.t - 1.6)) { c.ouch = fl.t; Sfx.play('wizMorphPrick'); Cam.kick(-3, 0); wizPop(st, c.x - 40, fl.y - 60, c.burnt > 0.5 ? 'Through the hole!' : 'Prickly!', '#ffffff', 17); } }
     }
     wizDragonSnaps(st, dt);
