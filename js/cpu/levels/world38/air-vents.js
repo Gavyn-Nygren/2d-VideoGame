@@ -12,6 +12,7 @@
        gets more than 4 cells (about 150 px) ahead of the hacker;
      - as HACKER: opens the panel and presses the arrows at a person-like 0.25 s a press, only while they're readable;
        in the dark it says "Light, please!" instead of guessing;
+     - in the Furnace Run it never waits for anybody; in the laundry chute it steers to where the next row is open;
      - shuts doors behind it when a Sniffer is close (the plan's optional 'close' steps); reels in side ducts are
        skipped while a Sniffer is within 320 px. */
   const M = () => MODES.spyvents;
@@ -19,8 +20,11 @@
     reset(s) { s.pulse = 0; s.pressT = 0; s.darkT = 0; s.coverT = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
-      if (!st || !st.ag || info.intro || st.state !== 'go' || st.waiting) return out;
-      const m = M(), S = m.S, pl = m.plan(st), a = st.ag[p.id], b = st.ag[1 - p.id], P = pl.ag[p.id];
+      if (!st || !st.ag || info.intro || st.waiting) return out;
+      // the laundry chute: steer to where the next row is open
+      if (st.state === 'plunge') { const a = st.pl.a[p.id], d = M().plungeAim(st, p.id) - a.x - a.vx * 0.09; if (d > 5) out.right = true; else if (d < -5) out.left = true; return out; }
+      if (st.state !== 'go') return out;
+      const m = M(), hot = st.fire && st.fire.on, S = m.S, pl = m.plan(st), a = st.ag[p.id], b = st.ag[1 - p.id], P = pl.ag[p.id];
       if (!P) return out;
       const isLight = p.id === st.lightId;
       // the wrist screen is open: press the pattern, one arrow every 0.25 s, only while it can be read
@@ -61,7 +65,7 @@
       const far = ahead(st, m, a, b, pl);
       // (a reel is a short side trip: it goes and comes back, rather than wait at the side duct for a person who
       // has crawled on along the main duct)
-      if (!inSteam && P.why !== 'rush' && P.why !== 'reel' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
+      if (!inSteam && !hot && P.why !== 'rush' && P.why !== 'reel' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
       // the next cell along the shortest way
       const D = m.bfs(st, tc, tr, a);
       const id = here.c + here.r * st.L.cols;

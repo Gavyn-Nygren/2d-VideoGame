@@ -11,8 +11,8 @@
        roof: [[x, y], ...]              left to right: solid above it          (or roofs)
        rocks: [[[x, y], ...], ...]      closed lumps, any direction
        wob: 7,                          how uneven the edge is, px             step: 16  px between edge points
-       soft: 11                         the edge of the dark inside melts away over about this many px (default: a harder step)
        sides: 0,                        how rough the walls below a floor's two ends are, px (holes between two floors)
+       soft: 11                         the edge of the dark inside melts away over about this many px (default: a harder step)
        zoom: 1.2                        how sharp to paint it (default: the level's cam.zoom). Set it when a level changes its zoom as it goes
        pal(x, y)                        its colours there: { col, deep, stone, rim, top, top2, cover: 9 } (top: '' = bare)
        grow: [{ every: 60, up: 0.5, from: 0, to: 9e9, y0, y1, box: 60, paint(c, s, R), s: [20, 40] }]

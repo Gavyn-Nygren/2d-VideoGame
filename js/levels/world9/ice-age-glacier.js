@@ -47,7 +47,7 @@ ICE.shore = ICE.fall.x + ICE.whale.end + 236; ICE.camp = ICE.shore + 270; // whe
 (() => {
   const LV = LEVELS.find(l => l.name === 'Ice Age Glacier'); for (const k of ['rooms', 'legend', 'ownHUD', 'roomWord', 'switches', 'noFalls', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
   Object.assign(LV, {
-    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Ice Age Glacier 2', act: { label: 'hold: pull' },
+    big: true, noTiles: true, ownStep: true, switches: {}, signs: [], cam: { zoom: 1, min: 0.5, leash: false }, map: GAMES.field(900, 60), recordName: 'Ice Age Glacier 2', act: { label: 'hold to pull' },
     legend: { jump: 'jump', down: 'belly slide', pip: '', bo: '' },
     theme: { look: { day: 1, dayCol: '#fff0ea', rays: 0.16, bloom: 0.34, vignette: 0.26, soft: 0.1, deep: 0, mist: 0, haze: 0 } },
     tip: 'One rope, two friends and a glacier that is breaking up. Bring the little mammoth home!',

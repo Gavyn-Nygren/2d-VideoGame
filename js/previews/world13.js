@@ -3,220 +3,38 @@
 'use strict';
 
 /* ----- BEGIN 13-1 Pumpkin Patch Roll ----- */
-// side-on: Pip pushes the giant pumpkin up the hill while Bo rides on top leaning forward; on the crest Pip leapfrogs
-// over to the front and holds it back down the steep slope and over the pond bridge; then Pip leapfrogs back behind it
-// and both of them get it up the ramp onto the hayride wagon (Pip pushing, Bo leaning), where it gets its carved grin
-const pw13PumpkinR = 24, pw13PumpkinL = 6.5;
-// the rolling surface: hill, crest, steep drop, the bridge (y 150), a plank ramp and the wagon bed (y 128)
-function pw13PumpkinGY(x) {
-  const ss = u => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-  if (x < 30) return 150;
-  if (x < 122) return 150 - 32 * ss((x - 30) / 92);
-  if (x < 136) return 118;
-  if (x < 176) return 118 + 32 * ss((x - 136) / 40);
-  if (x < 238) return 150;
-  if (x < 254) return 150 - 22 * (x - 238) / 16;
-  return 128;
-}
-// the pumpkin's centre over x: the lowest spot where a circle of radius R still rests on the surface
-function pw13PumpkinCY(x) {
-  const R = pw13PumpkinR;
-  let y = Infinity;
-  for (let d = -R; d <= R; d += 4) y = Math.min(y, pw13PumpkinGY(x + d) - Math.sqrt(R * R - d * d));
-  return y;
-}
-// the giant pumpkin (like the level's), centre (x, y), turned by ang; face 0..1 pops in the carved grin
-function pw13PumpkinBall(v, x, y, ang, face) {
-  const ctx = v.ctx, R = pw13PumpkinR, TAU = Math.PI * 2, fl = 0.85 + 0.15 * Math.sin(v.t * 9);
-  if (face > 0) { v.fillCircle(x, y, R * 1.9, 'rgba(255,200,90,' + (0.28 * face * fl).toFixed(3) + ')'); v.fillCircle(x, y, R * 1.4, 'rgba(255,210,110,' + (0.22 * face).toFixed(3) + ')'); }
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-  v.fillCircle(0, 0, R, '#f07a1e');
-  ctx.fillStyle = '#ff9233'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.72, R * 0.98, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#ffa547'; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.36, R * 0.96, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#c4581a'; ctx.lineWidth = 1.8;
-  for (const k of [0.36, 0.72]) { ctx.beginPath(); ctx.ellipse(0, 0, R * k, R * 0.98, 0, 0, TAU); ctx.stroke(); }
-  ctx.strokeStyle = '#a8460f'; ctx.lineWidth = 2.4; v.circle(0, 0, R - 1); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,230,170,0.45)'; ctx.beginPath(); ctx.ellipse(-R * 0.5, -R * 0.35, R * 0.12, R * 0.3, 0.4, 0, TAU); ctx.fill();
-  // the stem, a leaf and a curly vine
-  ctx.fillStyle = '#6b7a2a'; ctx.beginPath(); ctx.moveTo(-3.5, -R + 3); ctx.lineTo(-2.5, -R - 7); ctx.quadraticCurveTo(1, -R - 10, 5, -R - 8); ctx.lineTo(3.5, -R + 3); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#5f9a4c'; ctx.beginPath(); ctx.ellipse(-7, -R - 3, 5.5, 2.8, -0.5, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#5f9a4c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(4, -R - 5); ctx.quadraticCurveTo(11, -R - 9, 10, -R - 2); ctx.arc(7.5, -R - 2, 2.5, 0, Math.PI * 1.5); ctx.stroke();
-  ctx.restore();
-  if (face <= 0) return;
-  // the carved face, always facing you: triangle eyes, a nose and a big goofy grin with one tooth
-  ctx.save(); ctx.translate(x, y); const s = (R / 46) * v.ease.back(Math.min(1, face)); ctx.scale(s, s);
-  const path = () => {
-    ctx.beginPath(); ctx.moveTo(-26, -6); ctx.lineTo(-15, -24); ctx.lineTo(-5, -6); ctx.closePath();
-    ctx.moveTo(5, -6); ctx.lineTo(15, -24); ctx.lineTo(26, -6); ctx.closePath();
-    ctx.moveTo(-4, 2); ctx.lineTo(0, -5); ctx.lineTo(4, 2); ctx.closePath();
-    ctx.moveTo(-30, 8); ctx.quadraticCurveTo(0, 44, 30, 8); ctx.quadraticCurveTo(14, 18, 6, 16); ctx.lineTo(6, 24); ctx.lineTo(-2, 24); ctx.lineTo(-2, 17); ctx.quadraticCurveTo(-16, 18, -30, 8); ctx.closePath();
-  };
-  ctx.fillStyle = '#5a2208'; path(); ctx.fill();
-  ctx.translate(0, 2); ctx.scale(0.9, 0.88); ctx.fillStyle = 'rgba(255,226,120,' + fl.toFixed(3) + ')'; path(); ctx.fill();
-  ctx.restore();
-}
-// a little patch pumpkin sitting at (x, y)
-function pw13PumpkinMini(v, x, y, r) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#e8741c'; ctx.beginPath(); ctx.ellipse(x, y - r * 0.8, r, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(150,55,10,0.65)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, y - r * 0.8, r * 0.4, r * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#5b7a2a'; ctx.fillRect(x - 1, y - r * 1.75, 2, r * 0.4);
-}
-// a friendly bat, wings flapping by f (-1..1)
-function pw13PumpkinBat(v, x, y, s, f) {
-  const ctx = v.ctx;
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = '#2a1d44';
-  for (const sd of [-1, 1]) {
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sd * 12, -10 - f * 12, sd * 24, -4 - f * 14);
-    ctx.quadraticCurveTo(sd * 18, 0, sd * 16, 4); ctx.quadraticCurveTo(sd * 10, 2, sd * 7, 6); ctx.closePath(); ctx.fill();
-  }
-  ctx.beginPath(); ctx.ellipse(0, 1, 7, 8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-5, -5); ctx.lineTo(-3, -11); ctx.lineTo(-1, -6); ctx.moveTo(5, -5); ctx.lineTo(3, -11); ctx.lineTo(1, -6); ctx.fill();
-  v.fillCircle(-2.5, -1, 1.8, '#ffe08a'); v.fillCircle(2.5, -1, 1.8, '#ffe08a');
-  ctx.restore();
-}
-// the backdrop, the same at both ends of the loop: night sky, moon, far farm, the patch, the pond and the hayride
-function pw13PumpkinBack(v, t) {
-  const ctx = v.ctx, L = pw13PumpkinL, TAU = Math.PI * 2, gy = pw13PumpkinGY;
-  const sky = ctx.createLinearGradient(0, 0, 0, v.H);
-  sky.addColorStop(0, '#241b4d'); sky.addColorStop(0.45, '#5a3a86'); sky.addColorStop(0.75, '#c46a7a'); sky.addColorStop(1, '#f0915a');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, v.W, v.H);
-  ctx.fillStyle = '#fff4d8';
-  for (let i = 0; i < 16; i++) { ctx.globalAlpha = 0.45 + 0.4 * Math.sin(TAU * t / L * (1 + i % 3) + i * 1.7); v.circle(8 + v.rand(i * 3 + 1) * 304, 6 + v.rand(i * 5 + 2) * 60, 0.8 + v.rand(i + 9) * 0.8); ctx.fill(); }
-  ctx.globalAlpha = 1;
-  // the big harvest moon
-  const mx = 52, my = 40;
-  v.fillCircle(mx, my, 34, 'rgba(255,170,90,0.16)'); v.fillCircle(mx, my, 26, 'rgba(255,186,100,0.28)'); v.fillCircle(mx, my, 20, '#ffc86e');
-  for (const [dx, dy, r] of [[-7, -5, 4], [6, 4, 3], [-2, 9, 2.2], [9, -8, 2]]) v.fillCircle(mx + dx, my + dy, r, '#f5b357');
-  // a bat flaps across early in the loop (off screen at both ends, so out of the way of the leapfrog and the payoff)
-  const bu = v.seg(t, 0, 2.1); if (bu > 0 && bu < 1) pw13PumpkinBat(v, -24 + bu * 368, 24 + Math.sin(bu * TAU) * 8, 0.55, Math.sin(t * 22) * 0.8);
-  // far hills with a barn (lit window) and a windmill
-  const hy = x => 112 + Math.sin(x * 0.02 + 1) * 7 + Math.sin(x * 0.047) * 3;
-  ctx.fillStyle = '#5a3f78'; ctx.beginPath(); ctx.moveTo(0, v.H); for (let x = 0; x <= v.W; x += 10) ctx.lineTo(x, hy(x)); ctx.lineTo(v.W, v.H); ctx.fill();
-  ctx.fillStyle = '#3f2c5a';
-  const bx = 112, by = hy(112) + 3;
-  ctx.beginPath(); ctx.moveTo(bx - 15, by); ctx.lineTo(bx - 15, by - 15); ctx.lineTo(bx - 9, by - 23); ctx.lineTo(bx + 9, by - 23); ctx.lineTo(bx + 15, by - 15); ctx.lineTo(bx + 15, by); ctx.fill();
-  v.fillCircle(bx, by - 16, 7, 'rgba(255,207,110,0.25)'); ctx.fillStyle = '#ffcf6e'; ctx.fillRect(bx - 3, by - 19, 6, 5);
-  ctx.fillStyle = '#3f2c5a'; const wx = 196, wy = hy(196) + 3; ctx.fillRect(wx - 1.5, wy - 30, 3, 30);
-  ctx.save(); ctx.translate(wx, wy - 30); ctx.rotate(TAU * t / L);
-  for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-1, 0, 2, 13); ctx.fillRect(-3, 4, 6, 8); }
-  ctx.restore();
-  // the soil, cut away into a pond under the bridge
-  const basin = x => (x > 178 && x < 238 ? 26 * Math.pow(Math.sin(Math.PI * (x - 178) / 60), 0.6) : 0);
-  ctx.fillStyle = '#2b4a80'; ctx.fillRect(178, 157, 60, 30);
-  ctx.fillStyle = 'rgba(255,200,120,0.4)';
-  for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(208 + Math.sin(TAU * t / L * 2 + k) * 2, 161 + k * 5, 11 - k * 3, 1.3, 0, 0, TAU); ctx.fill(); }
-  ctx.fillStyle = '#4f9a54'; ctx.beginPath(); ctx.ellipse(190, 159, 6, 2, 0, 0.3, TAU - 0.1); ctx.lineTo(190, 159); ctx.fill();
-  v.fillCircle(192, 157.5, 1.8, '#ffb3d1');
-  ctx.fillStyle = '#4a2f2a'; ctx.beginPath(); ctx.moveTo(0, v.H);
-  for (let x = 0; x <= v.W; x += 4) ctx.lineTo(x, (x < 238 ? gy(x) : 150) + basin(x));
-  ctx.lineTo(v.W, v.H); ctx.fill();
-  ctx.strokeStyle = 'rgba(30,18,20,0.4)'; ctx.lineWidth = 6; ctx.beginPath();
-  for (let x = 0; x <= v.W; x += 8) { const y = (x < 238 ? gy(x) : 150) + 18 + basin(x) * 0.5; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-  ctx.stroke();
-  ctx.strokeStyle = v.c.grass; ctx.lineWidth = 3.5; ctx.lineJoin = 'round';
-  for (const [a, b] of [[0, 180], [236, 320]]) { ctx.beginPath(); for (let x = a; x <= b; x += 4) { const y = (x < 238 ? gy(x) : 150) + 1; if (x === a) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
-  // patch pumpkins and vines along the way
-  ctx.strokeStyle = '#3f7a3c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(4, 152); ctx.quadraticCurveTo(14, 148, 22, 152); ctx.moveTo(60, gy(60) + 2); ctx.quadraticCurveTo(70, gy(70) - 2, 80, gy(80) + 2); ctx.stroke();
-  pw13PumpkinMini(v, 10, 152, 6); pw13PumpkinMini(v, 74, gy(74) + 2, 5); pw13PumpkinMini(v, 150, gy(150) + 2, 4.5);
-  // the hayride: ramp, posts with a string of glowing jack-o'-lanterns, hay bale at the back
-  ctx.fillStyle = '#b87b4c'; ctx.strokeStyle = '#7a4c2c'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(236, 151); ctx.lineTo(255, 128); ctx.lineTo(255, 133); ctx.lineTo(240, 151); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#6b4630'; ctx.fillRect(254, 34, 4, 94); ctx.fillRect(314, 34, 4, 94);
-  ctx.strokeStyle = '#6b4630'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(256, 37); ctx.quadraticCurveTo(286, 54, 316, 37); ctx.stroke();
-  for (let k = 0; k < 4; k++) {
-    const u = (k + 0.5) / 4, px = 256 + 60 * u, py = 37 + 17 * 4 * u * (1 - u) * 0.85 + 6, f = 0.75 + 0.25 * Math.sin(TAU * t / L * 5 + k);
-    v.fillCircle(px, py, 7, 'rgba(255,190,90,' + (0.25 * f).toFixed(3) + ')');
-    v.fillCircle(px, py, 4, '#ff8a1f'); ctx.fillStyle = 'rgba(255,236,140,' + f.toFixed(3) + ')'; ctx.fillRect(px - 2.2, py - 1.5, 1.6, 1.6); ctx.fillRect(px + 0.6, py - 1.5, 1.6, 1.6); ctx.fillRect(px - 2, py + 1, 4, 1.1);
-  }
-  ctx.fillStyle = '#d9a63a'; v.rr(302, 110, 22, 18, 4); ctx.fill(); ctx.fillStyle = '#e8bd55'; v.rr(302, 110, 22, 6, 3); ctx.fill();
-  ctx.strokeStyle = '#a8761e'; ctx.lineWidth = 1; for (let k = 306; k < 320; k += 4) { ctx.beginPath(); ctx.moveTo(k, 113); ctx.lineTo(k + 1.5, 127); ctx.stroke(); }
-  // the wagon's red side boards and wheels
-  ctx.fillStyle = '#b8423a'; v.rr(252, 128, 70, 12, 3); ctx.fill(); ctx.fillStyle = '#d65a4a'; ctx.fillRect(252, 130, 70, 3);
-  for (const wx2 of [266, 306]) {
-    v.fillCircle(wx2, 141, 9, '#3a2a40'); v.fillCircle(wx2, 141, 3.5, '#e8c36a');
-    ctx.strokeStyle = '#e8c36a'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 4; ctx.moveTo(wx2 + Math.cos(a) * 3, 141 + Math.sin(a) * 3); ctx.lineTo(wx2 + Math.cos(a) * 8, 141 + Math.sin(a) * 8); ctx.moveTo(wx2 - Math.cos(a) * 3, 141 - Math.sin(a) * 3); ctx.lineTo(wx2 - Math.cos(a) * 8, 141 - Math.sin(a) * 8); }
-    ctx.stroke();
-  }
-}
-// the bridge over the pond, sagging by sag where the pumpkin is (at px)
-function pw13PumpkinBridge(v, px, sag) {
-  const ctx = v.ctx;
-  ctx.fillStyle = '#6b4630'; ctx.fillRect(186, 150, 3, 20); ctx.fillRect(228, 150, 3, 20);
-  for (let x = 178; x < 238; x += 6) {
-    const d = sag * Math.max(0, 1 - Math.abs(x + 3 - px) / 34);
-    ctx.fillStyle = x % 12 ? v.c.plank : '#b5743f'; v.rr(x, 150 + d, 5.6, 5, 1.5); ctx.fill();
-  }
-}
-// where everyone is at time t (s): the pumpkin's x, Pip, Bo's lean and the carve
-function pw13PumpkinPose(v, t) {
-  const R = pw13PumpkinR, e = v.ease;
-  let px;
-  if (t < 2.0) px = v.lerp(50, 126, e.inOut(v.seg(t, 0.25, 2.0)));
-  else if (t < 2.6) px = v.lerp(126, 132, v.seg(t, 2.0, 2.6));
-  else if (t < 3.7) px = v.lerp(132, 206, e.inOut(v.seg(t, 2.6, 3.7)));
-  else px = v.lerp(206, 270, e.inOut(v.seg(t, 4.15, 4.9)));
-  const s = { px, py: pw13PumpkinCY(px), ang: (px - 50) / R, sag: 0, carve: v.seg(t, 5.0, 5.35), sparkle: v.seg(t, 4.85, 5.15) };
-  if (px > 180 && px < 236) s.sag = 2.5 * Math.sin(Math.PI * (px - 180) / 56);
-  if (px > 180 && px < 236) s.py += s.sag;
-  // Bo on top: phi is where on the top Bo stands (+ forward), lean tips the body
-  const joy = t > 5.0;
-  s.bo = t < 2.0 ? { phi: 0.14, lean: 0.28, mood: 'grit' } : t < 2.6 ? { phi: 0.05, lean: 0, mood: 'wow' } : t < 3.7 ? { phi: -0.14, lean: -0.32, mood: 'grit' }
-    : t < 4.15 ? { phi: 0, lean: 0, mood: 'wow' } : t < 4.9 ? { phi: 0.16, lean: 0.3, mood: 'grit' } : { phi: 0, lean: 0, mood: joy ? 'joy' : 'happy' };
-  // Pip: pushes from behind, leapfrogs over (a flip over Bo's head), holds it back from the front, leapfrogs back,
-  // pushes it up the wagon ramp (a climb takes both of them), then steps back and cheers
-  const front = px + R + 6, back = px - R - 7;
-  if (t < 2.0) s.pip = { x: back, y: pw13PumpkinGY(back), rot: 0.3, face: 1, mood: 'grit', step: 1 };
-  else if (t < 2.6) {
-    const u = v.seg(t, 2.0, 2.6), x = v.lerp(back, front, e.inOut(u));
-    s.pip = { x, y: v.lerp(pw13PumpkinGY(back), pw13PumpkinGY(front), u) + v.hop(u, 100), rot: e.inOut(v.seg(u, 0.15, 0.85)) * Math.PI * 2, face: 1, mood: 'joy', air: 1 };
-  } else if (t < 3.7) s.pip = { x: front, y: pw13PumpkinGY(front) + (front > 180 && front < 236 ? s.sag * 0.4 : 0), rot: -0.3, face: -1, mood: 'grit', step: 1 };
-  else if (t < 4.15) {
-    const u = v.seg(t, 3.7, 4.15), x = v.lerp(front, back, e.inOut(u));
-    s.pip = { x, y: 150 + v.hop(u, 100), rot: -e.inOut(v.seg(u, 0.15, 0.85)) * Math.PI * 2, face: -1, mood: 'joy', air: 1 };
-  } else if (t < 4.9) s.pip = { x: back, y: pw13PumpkinGY(back) + (back > 180 && back < 236 ? s.sag * 0.4 : 0), rot: 0.3, face: 1, mood: 'grit', step: 1 };
-  else {
-    const u = e.inOut(v.seg(t, 4.9, 5.15)), x = v.lerp(back, 226, u);
-    s.pip = { x, y: pw13PumpkinGY(x), rot: 0, face: 1, mood: joy ? 'joy' : 'happy', cheer: joy };
-  }
-  return s;
-}
+// Great Jack rolls through the corn with the harvester behind him: Pip pushes, Bo rides, crates burst, a plough is leapt and a crow is swatted
 definePreview('Pumpkin Patch Roll', {
-  blurb: 'One pushes a giant pumpkin, one rides on top and leans. Roll it to the hayride!',
-  loop: pw13PumpkinL, still: 2.3,
+  blurb: 'Pip pushes Great Jack, Bo rides him: all the way to the Midnight Parade.',
+  loop: 5, still: 3.12,
   draw(v, t) {
-    const L = pw13PumpkinL, ctx = v.ctx, from = L - 0.5;
-    pw13PumpkinBack(v, t);
-    if (t <= from) { this.scene(v, t); return; }
-    const a = v.ease.inOut(v.seg(t, from, L));
-    ctx.save(); ctx.globalAlpha *= 1 - a; this.scene(v, t); ctx.restore();
-    ctx.save(); ctx.globalAlpha *= a; this.scene(v, 0); ctx.restore();
-  },
-  scene(v, t) {
-    const s = pw13PumpkinPose(v, t), R = pw13PumpkinR, p = s.pip, b = s.bo;
-    pw13PumpkinBridge(v, s.px, s.sag);
-    pw13PumpkinBall(v, s.px, s.py, s.ang, s.carve);
-    if (s.sparkle > 0) for (let i = 0; i < 4; i++) v.star(s.px + Math.cos(t * 20 + i * 1.6) * R * 0.6, s.py + Math.sin(t * 17 + i) * R * 0.4, 5 * (1 - s.sparkle) + 1, '#fff', t * 5);
-    // Bo on top, stepping to keep the balance (hops for joy at the end)
-    const bx = s.px + Math.sin(b.phi) * R, by = s.py - Math.cos(b.phi) * R + 1;
-    const bHop = t > 5.0 ? v.hop(v.phase(t, 0.5), 9) : v.hop(v.phase(t, 0.36), 1.6);
-    v.hero(1, bx, by + bHop, { s: 0.9, face: 1, rot: b.lean, mood: b.mood, shadow: false });
-    // Pip
-    const pHop = p.cheer ? v.hop(v.phase(t, 0.5, 0.25), 9) : p.step ? v.hop(v.phase(t, 0.4), 2) : 0;
-    v.hero(0, p.x, p.y + pHop, { s: 0.9, face: p.face, rot: p.rot, mood: p.mood, shadow: !p.air, sq: p.step ? 0.08 : 0 });
-    if (p.step && t > 0.3) v.puff(p.x - 6 * p.face, p.y, v.phase(t, 0.4));
-    // the beats, big and short
-    if (t > 0.35 && t < 1.9) v.label('PUSH!', Math.max(30, p.x - 6), p.y - 38, 15, v.c.gold);
-    if (t > 2.0 && t < 2.65) v.label('LEAPFROG!', 214, 52, 15, '#bfe8ff');
-    if (t > 2.75 && t < 3.65) v.label('SLOW...', 200, 44, 15, '#bfe8ff');
-    if (t > 3.7 && t < 4.15) v.label('LEAPFROG!', 112, 60, 15, '#bfe8ff');
-    if (t > 4.2 && t < 4.9) v.label('PUSH!', 190, 112, 15, v.c.gold);
-    if (t > 5.05) {
-      const pop = v.ease.back(v.seg(t, 5.05, 5.35));
-      v.label('HAYRIDE!', 196, 30, 18 * pop, v.c.gold);
-      v.confetti(s.px, s.py - R, v.seg(t, 5.05, 6.2));
-    }
+    const A = SPOOK.patch, T = A.things, TAU = Math.PI * 2, R = 78, u = v.phase(t, 5) * 5, V = 320, L = V * 5, G0 = 432, X = u * V, JX = 470, E = q => q * q * (3 - 2 * q), S = q => Math.min(1, Math.max(0, q));
+    v.game(() => {
+      ctx.save(); ctx.scale(v.W / 960, v.W / 960); ctx.beginPath(); ctx.rect(0, 0, 960, 540); ctx.clip(); const put = (k, x, y, b, fn, q) => A.put('pv' + k, x, y, b, fn, q || 0.7), at = A.at;
+      put('sky', 0, -20, [-60, -60, 1020, 640], c => A.sky(c, 1), 0.5); for (let i = 0; i < 3; i++) at(((i * 420 + 90 - u * 16) % 1300 + 1300) % 1300 - 160, 100 + i * 46, () => put('cl', 0, 0, [-200, -200, 200, 60], c => A.cloud(c, 1)), 0, 0.7 + i * 0.12);
+      const g0 = () => G0; for (let i = -1; i < 4; i++) { const x = i * 400 - X % 400; put('corn', x, 0, [0, G0 - 330, 400.8, G0 + 40], c => { c.save(); c.beginPath(); c.rect(0, 0, 401, 600); c.clip(); A.back(c, 0, 400, g0, 1); c.restore(); }); }
+      for (let i = -1; i < 4; i++) { const x = i * 400 - X % 400; put('gr', x, 0, [0, G0 - 20, 404, 560], c => { c.fillStyle = A.lg(c, 0, G0, 0, 560, '#7a5638', '#3a2430'); c.fillRect(0, G0, 404, 140); const r = Brush.rng(5); for (let k = 0; k < 26; k++) A.el(c, r(10, 390), G0 + r(24, 104), r(3, 9), r(2, 6), 0, r(0, 1) > 0.5 ? 'rgba(200,160,130,0.35)' : 'rgba(30,16,30,0.4)'); c.fillStyle = '#8f6a34'; c.fillRect(0, G0 - 1, 404, 12); c.fillStyle = '#d9a84a'; c.fillRect(0, G0 - 2, 404, 7); for (let k = 0; k < 66; k++) A.line(c, [[k * 6.1, G0 + 2], [k * 6.1 + r(-4, 4), G0 - r(4, 13)]], ['#e8c070', '#b8843f', '#ffe08a'][k % 3], 2); }); }
+      const at0 = x => JX + ((x - X + L / 2) % L + L) % L - L / 2;   // a thing at x on the way, seen from Jack
+      const cr = at0(430), pl = at0(1010), hopT = (u * V - 1010) / V + 0.373, hop = hopT > 0 && hopT < 0.747 ? 560 * hopT - 750 * hopT * hopT : 0, since = X - 430 + 60;
+      if (since < 0) at(cr, G0 + 5, () => put('crate', 0, 0, [-66, -140, 66, 12], c => T.crates(c), 0.8));
+      at(pl, G0 + 6, () => put('plough', 0, 0, [-98, -86, 62, 12], c => T.plough(c), 0.8)); A.shine(pl - 78, G0 - 60, 44, '255,80,50', 0.6);
+      for (let i = 0; i < 3; i++) if (X < 1010 + (i - 1) * 60 - 20) at(at0(1010 + (i - 1) * 60), G0 - (i === 1 ? 292 : 270), () => put('sweet', 0, 0, [-20, -18, 20, 18], c => T.candy(c), 1), Math.sin(t * 2 + i) * 0.2, 1.4);
+      // the harvester
+      const hx = 96 + Math.sin(u * TAU / 5) * 26, jig = Math.sin(t * 38) * 1.5; ctx.save(); ctx.translate(hx, G0 + jig); const b = ctx.createLinearGradient(40, 0, 560, 0); b.addColorStop(0, 'rgba(255,240,170,0.4)'); b.addColorStop(1, 'rgba(255,240,170,0)'); ctx.fillStyle = b; ctx.beginPath(); ctx.moveTo(30, -276); ctx.lineTo(560, -390); ctx.lineTo(560, -30); ctx.lineTo(30, -256); ctx.fill();
+      put('harv', 0, 0, [-350, -362, 204, 12], c => T.harvester(c), 0.8); at(150, -72, () => put('reel', 0, 0, [-108, -108, 108, 108], c => T.reel(c, 78), 0.8), t * 9); at(-40, -48, () => put('hw', 0, 0, [-54, -54, 54, 54], c => T.wheel(c, 50), 0.8), t * 7); ctx.restore();
+      // the crates in bits
+      if (since > 0 && since < 330) { const q = since / V; for (let i = 0; i < 16; i++) { const a = -2.6 + i * 0.16, w = 260 + (i * 97 % 200); at(JX + 40 + Math.cos(a) * w * q + 120 * q, G0 - 70 + Math.sin(a) * w * q + 620 * q * q, () => { ctx.fillStyle = ['#c98a54', '#8a5a3c', '#ff8a2a'][i % 3]; ctx.strokeStyle = '#17101f'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.rect(-11, -6, 22, 12); ctx.fill(); ctx.stroke(); }, i + q * 12); } }
+      // Jack, Bo on top of him, the vine and Pip
+      const sq = hopT > 0.747 && hopT < 1 ? Math.sin((hopT - 0.747) / 0.253 * Math.PI) * 0.1 : since > 0 && since < 60 ? 0.06 : 0, jy = G0 - R - hop, px = JX - R - 26, py = G0;
+      ctx.fillStyle = 'rgba(14,4,22,0.4)'; ctx.beginPath(); ctx.ellipse(JX, G0 + 5, 62 - hop * 0.12, 8, 0, 0, TAU); ctx.fill(); A.shine(JX, jy, 220, '255,160,60', 0.4);
+      const by = jy - R * (1 - sq) - Math.max(0, hop > 0 ? 16 : 0), sw = S((u - 4.05) / 0.28), swing = u > 4.05 && u < 4.36, ba = swing ? -2.4 + 3 * E(sw) : -0.5;
+      ctx.save(); ctx.translate(JX, jy + R); ctx.scale(1 + sq * 0.7, 1 - sq); ctx.translate(0, -R); ctx.save(); ctx.rotate(X / R); put('stem', 0, 0, [-60, -128, 60, -40], c => A.stem(c, R), 1); put('jack', 0, 0, [-R - 3, -R - 3, R + 3, R + 3], c => A.jack(c, R), 1); ctx.restore(); put('shade', 0, 0, [-R - 3, -R - 3, R + 3, R + 3], c => A.shade(c, R), 1); ctx.restore();
+      ctx.lineCap = 'round'; for (const [w, col] of [[9, '#17101f'], [5.4, '#5f8a3a'], [2, '#a8cc6a']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(px + 10, py - 24); ctx.quadraticCurveTo((px + JX) / 2 - 10, (py + jy) / 2 + 10, JX - R * 0.8, jy + R * 0.3); ctx.stroke(); }
+      at(JX + (swing ? Math.cos(ba) * 50 : 20), by - (swing ? 40 - Math.sin(ba) * 46 : 48), () => put('broom', 0, 0, [-66, -22, 54, 22], c => SPOOK.broom(c, 92), 1), swing ? ba + Math.PI : ba); v.hero(1, JX, by + 2, { s: 1.7, face: 1, vx: hop > 0 ? 0 : 230, air: hop > 0, mood: hop > 0 ? 'joy' : swing ? 'fierce' : '', shadow: false });
+      const cu = S((u - 3) / 1.15), off = u > 4.2; if (u > 3) { const q = u - 4.2; at(off ? JX + 60 + q * 330 : 1000 - (1000 - JX - 70) * E(cu), off ? by - 40 - q * 300 + 240 * q * q : 60 + (by - 100) * E(cu), () => A.crow(0, 0, { t, seed: 2, s: 1.4, pose: 'fly', face: off ? 1 : -1 }), off ? q * 7 : 0); }
+      at(px - 6, py - 30, () => put('spade', 0, 0, [-14, -12, 84, 12], c => { A.rod(c, [[-8, 0], [44, 0]], '#c9925a', 5, 2); A.poly(c, [[42, -9], [62, -10], [80, 0], [62, 10], [42, 9]], A.lg(c, 0, -10, 0, 10, '#eef4ff', '#8a96b0'), 2.6); }, 1), 2.4); v.hero(0, px, py + 1, { s: 1.7, face: 1, vx: 300, rot: 0.3, mood: 'fierce', shadow: false, hands: [[17, -26], [17, -18]] });
+      ctx.restore();
+    });
   },
 });
 /* ----- END 13-1 Pumpkin Patch Roll ----- */
@@ -259,299 +77,30 @@ definePreview('Graveyard Bone Hunt', {
 /* ----- END 13-2 Graveyard Bone Hunt ----- */
 
 /* ----- BEGIN 13-3 Haunted Mansion ----- */
-// side-on, one dim mansion room: Pip holds the flashlight, Bo hops. The light lands on Bo first ("Eep!", frozen), then
-// Pip lifts it over Bo's head and the two sleepy ghosts wake up minty; light off, Bo hops up them to the balcony, where
-// a haunted portrait swaps Pip and Bo in purple smoke. Now Pip leans over the edge and shines down, the ghosts wake
-// again, Bo hops up, and the door opens for both. The ghosts doze off as the loop wraps, so it starts over seamlessly.
-const pw13MansionL = 7.2, pw13MansionFloor = 160, pw13MansionLedge = 64, pw13MansionEdge = 222;
-// the two sleepy ghost platforms: left x, top y, width, and the times they wake and doze (twice per loop)
-const pw13MansionGhosts = [
-  { x: 136, y: 124, w: 38, wake: [1.12, 4.12], doze: [3.2, 6.85], ph: 0.4 },
-  { x: 180, y: 94, w: 38, wake: [1.26, 4.0], doze: [3.2, 6.85], ph: 1.9 },
-];
-// how awake ghost g is at time t: 0 asleep, 1 awake (with a pop just after waking and a flicker before dozing off)
-function pw13MansionAwake(g, t) {
-  for (let i = 0; i < 2; i++) {
-    if (t >= g.wake[i] && t < g.doze[i]) {
-      const left = g.doze[i] - t, since = t - g.wake[i];
-      return { a: left < 0.35 ? (Math.sin(t * 40) > 0 ? 1 : 0.35) : 1, pop: since < 0.25 ? since / 0.25 : 1 };
-    }
-  }
-  return { a: 0, pop: 1 };
-}
-// a sheet-ghost platform: lying flat, scalloped hem; asleep it is a faint dotted outline with closed eyes and a "z"
-function pw13MansionGhost(v, g, t) {
-  const ctx = v.ctx, st = pw13MansionAwake(g, t), w = g.w, h = 11;
-  const bob = Math.sin(t * Math.PI * 2 / 1.8 + g.ph) * 1.2, x = g.x, y = g.y + bob;
-  const path = () => {
-    ctx.beginPath(); ctx.moveTo(x + 2, y + h); ctx.lineTo(x + 2, y + 5); ctx.quadraticCurveTo(x + 2, y, x + 8, y);
-    ctx.lineTo(x + w - 8, y); ctx.quadraticCurveTo(x + w - 2, y, x + w - 2, y + 5); ctx.lineTo(x + w - 2, y + h);
-    const n = 4, sw = (w - 4) / n;
-    for (let k = n - 1; k >= 0; k--) ctx.quadraticCurveTo(x + 2 + sw * (k + 0.5), y + h + 5, x + 2 + sw * k, y + h);
-    ctx.closePath();
-  };
-  const cx = x + w / 2;
-  ctx.save();
-  const a0 = ctx.globalAlpha;
-  if (st.a <= 0) {
-    ctx.globalAlpha = a0 * (0.62 + 0.12 * Math.sin(t * 3 + g.ph));
-    ctx.fillStyle = 'rgba(215,247,255,0.16)'; path(); ctx.fill();
-    ctx.strokeStyle = '#d7f7ff'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); path(); ctx.stroke(); ctx.setLineDash([]);
-    ctx.lineWidth = 1.5; ctx.lineCap = 'round';
-    for (const ex of [cx - 6, cx + 6]) { ctx.beginPath(); ctx.arc(ex, y + 4.5, 2.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-    const zp = v.phase(t, 1.8, g.ph / 3) * 1.8;
-    if (zp < 1.2) { ctx.globalAlpha = a0 * 0.85 * Math.sin(zp / 1.2 * Math.PI); v.text('z', x + w - 4 + zp * 5, y - 5 - zp * 8, 10, '#d7f7ff', 'center', true); }
-  } else {
-    const s = v.ease.back(st.pop);
-    ctx.globalAlpha = a0 * st.a;
-    ctx.translate(cx, y + h / 2); ctx.scale(0.7 + 0.3 * s, 0.7 + 0.3 * s); ctx.translate(-cx, -(y + h / 2));
-    ctx.fillStyle = 'rgba(140,255,215,0.2)'; ctx.beginPath(); ctx.ellipse(cx, y + 7, w * 0.68, 12, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#c8fff0'; path(); ctx.fill();
-    ctx.strokeStyle = '#3fbf96'; ctx.lineWidth = 1.6; path(); ctx.stroke();
-    ctx.fillStyle = v.c.ink;
-    for (const ex of [cx - 6, cx + 6]) { ctx.beginPath(); ctx.ellipse(ex, y + 4.5, 1.9, 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
-    v.fillCircle(cx - 11, y + 7.5, 1.8, 'rgba(255,140,170,0.7)'); v.fillCircle(cx + 11, y + 7.5, 1.8, 'rgba(255,140,170,0.7)');
-    ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, y + 6.5, 2.4, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
-  }
-  ctx.restore();
-  if (st.a > 0 && st.pop < 1) v.sparkle(x + w + 2, y - 4, st.pop, '#c8fff0', 6);
-}
-// the room, the same at both ends of the loop: wallpaper, the moon window, a candle, the floor, the pit and the balcony
-function pw13MansionBack(v, t) {
-  const ctx = v.ctx, F = pw13MansionFloor, Lg = pw13MansionLedge, E = pw13MansionEdge;
-  const gr = ctx.createLinearGradient(0, 0, 0, v.H); gr.addColorStop(0, '#45306c'); gr.addColorStop(1, '#2c1f4a');
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, v.W, v.H);
-  ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.beginPath(); for (let x = 6; x < v.W; x += 22) ctx.rect(x, 0, 7, v.H); ctx.fill();
-  ctx.fillStyle = 'rgba(255,214,150,0.08)'; ctx.beginPath();
-  for (let y = 12; y < v.H; y += 20) for (let x = (y / 20) % 2 > 0.5 ? 11 : 0; x < v.W; x += 22) { ctx.moveTo(x, y - 3); ctx.lineTo(x + 2.5, y); ctx.lineTo(x, y + 3); ctx.lineTo(x - 2.5, y); ctx.closePath(); }
-  ctx.fill();
-  // the arched window with the big orange moon and a tiny bat
-  const wx = 66, wy = 18, ww = 40, wh = 64;
-  ctx.fillStyle = '#1b1430'; ctx.beginPath(); ctx.moveTo(wx - ww / 2 - 4, wy + wh + 3); ctx.lineTo(wx - ww / 2 - 4, wy + ww / 2); ctx.arc(wx, wy + ww / 2, ww / 2 + 4, Math.PI, 0); ctx.lineTo(wx + ww / 2 + 4, wy + wh + 3); ctx.closePath(); ctx.fill();
-  const sky = ctx.createLinearGradient(0, wy, 0, wy + wh); sky.addColorStop(0, '#2b2155'); sky.addColorStop(1, '#b05e7c');
-  ctx.fillStyle = sky; ctx.beginPath(); ctx.moveTo(wx - ww / 2, wy + wh); ctx.lineTo(wx - ww / 2, wy + ww / 2); ctx.arc(wx, wy + ww / 2, ww / 2, Math.PI, 0); ctx.lineTo(wx + ww / 2, wy + wh); ctx.closePath(); ctx.fill();
-  ctx.save(); ctx.clip();
-  v.fillCircle(wx + 5, wy + 24, 17, 'rgba(255,160,80,0.35)'); v.fillCircle(wx + 5, wy + 24, 11, '#ffb867'); v.fillCircle(wx + 2, wy + 21, 2.5, 'rgba(200,110,50,0.45)');
-  const bx = wx - 26 + v.phase(t, pw13MansionL) * 52, by = wy + 44 + Math.sin(t * 3) * 3, fl = Math.sin(t * 18) * 3;
-  ctx.fillStyle = '#1b1430'; ctx.beginPath(); ctx.moveTo(bx - 7, by - fl); ctx.quadraticCurveTo(bx - 3, by - 2, bx, by + 1); ctx.quadraticCurveTo(bx + 3, by - 2, bx + 7, by - fl); ctx.quadraticCurveTo(bx + 3, by + 3, bx, by + 3); ctx.quadraticCurveTo(bx - 3, by + 3, bx - 7, by - fl); ctx.fill();
-  ctx.restore();
-  ctx.fillStyle = '#1b1430'; ctx.fillRect(wx - 1.5, wy + 2, 3, wh); ctx.fillRect(wx - ww / 2, wy + wh * 0.58, ww, 3);
-  // cobweb in the corner
-  ctx.strokeStyle = 'rgba(230,225,255,0.3)'; ctx.lineWidth = 0.9; ctx.beginPath();
-  for (let k = 0; k < 4; k++) { const a = k / 3 * Math.PI / 2; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); }
-  for (const r of [10, 18, 26]) { ctx.moveTo(r, 0); for (let k = 1; k <= 3; k++) { const a = k / 3 * Math.PI / 2, q = r * (k % 2 ? 0.85 : 1); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } }
-  ctx.stroke();
-  // the pit: a dark drop between the floor and the balcony
-  const pit = ctx.createLinearGradient(0, 110, 0, v.H); pit.addColorStop(0, 'rgba(14,8,28,0)'); pit.addColorStop(1, 'rgba(14,8,28,0.85)');
-  ctx.fillStyle = pit; ctx.fillRect(128, 110, E - 128, v.H - 110);
-  // the floor (left) and the balcony wall (right): plum stone with a wooden floorboard top
-  const slab = (x, y, w, h) => {
-    ctx.fillStyle = '#4a3352'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); for (let ty = y + 12; ty < y + h; ty += 16) for (let tx = x + ((ty - y) / 16 % 2 ? 4 : 12); tx < x + w - 4; tx += 18) ctx.rect(tx, ty, 14, 11); ctx.fill();
-    ctx.fillStyle = '#6b4127'; ctx.fillRect(x, y, w, 7); ctx.fillStyle = '#9b6a40'; ctx.fillRect(x, y, w, 5);
-    ctx.fillStyle = 'rgba(255,230,180,0.28)'; ctx.fillRect(x, y, w, 1.2);
-    ctx.fillStyle = 'rgba(60,30,15,0.5)'; for (let tx = x + 10; tx < x + w; tx += 26) ctx.fillRect(tx, y + 1, 1.5, 4);
-  };
-  slab(0, F, 128, v.H - F); slab(E, Lg, v.W - E, v.H - Lg);
-  // a red carpet runner on the balcony and a balcony rail
-  ctx.fillStyle = '#7a2238'; ctx.fillRect(E + 6, Lg - 2, v.W - E - 6, 2);
-  // a candle stand by the window (with a warm glow)
-  const cx = 18, fy = F, fk = Math.sin(t * 9) * 0.8;
-  v.fillCircle(cx, fy - 36, 22, 'rgba(255,170,80,0.12)');
-  ctx.fillStyle = '#8a6a2a'; ctx.fillRect(cx - 6, fy - 3, 12, 3); ctx.fillRect(cx - 1.5, fy - 24, 3, 22); ctx.fillRect(cx - 8, fy - 26, 16, 2.5);
-  for (const dx of [-6, 0, 6]) {
-    ctx.fillStyle = '#f4ead2'; ctx.fillRect(cx + dx - 1.5, fy - 34, 3, 8);
-    ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(cx + dx, fy - 37.5 + fk * 0.3, 1.9, 3.6 + fk * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // dim the whole room: only the candle, the moon and the flashlight light it
-  ctx.fillStyle = 'rgba(10,6,24,0.3)'; ctx.fillRect(0, 0, v.W, v.H);
-}
-// the haunted portrait (a ghost with a moustache whose eyes follow lookX); glow 0..1 lights it up purple
-function pw13MansionPortrait(v, x, y, glow, lookX, t) {
-  const ctx = v.ctx, w = 24, h = 28, look = v.clamp((lookX - x) / 80, -1, 1) * 1.8;
-  v.fillCircle(x, y + h / 2, 26, 'rgba(185,120,255,' + (0.16 + 0.06 * Math.sin(t * 3) + glow * 0.45).toFixed(3) + ')');
-  ctx.fillStyle = '#7a5a1a'; v.rr(x - w / 2 - 4, y - 4, w + 8, h + 8, 3); ctx.fill();
-  ctx.fillStyle = '#e0b85a'; v.rr(x - w / 2 - 2.5, y - 2.5, w + 5, h + 5, 2); ctx.fill();
-  ctx.fillStyle = '#5a3a8a'; ctx.fillRect(x - w / 2, y, w, h);
-  ctx.fillStyle = '#eef3ff'; ctx.beginPath(); ctx.arc(x, y + 12, 7.5, Math.PI, 0); ctx.lineTo(x + 7.5, y + h - 2); ctx.lineTo(x - 7.5, y + h - 2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = v.c.ink; v.circle(x - 2.6 + look, y + 11, 1.4); ctx.fill(); v.circle(x + 2.6 + look, y + 11, 1.4); ctx.fill();
-  ctx.strokeStyle = '#3a2a2a'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 6, y + 13.5); ctx.quadraticCurveTo(x - 4, y + 17.5, x, y + 15); ctx.quadraticCurveTo(x + 4, y + 17.5, x + 6, y + 13.5); ctx.stroke();
-  if (glow > 0) {
-    ctx.save(); ctx.globalAlpha *= glow; ctx.strokeStyle = '#d6b8ff'; ctx.lineWidth = 1.8;
-    for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.arc(x, y + h / 2, 20 + k * 6, t * 6 + k * 2, t * 6 + k * 2 + 3.6); ctx.stroke(); }
-    ctx.restore();
-  }
-}
-// the arched door with a jack-o'-lantern knocker; open 0..1 makes it glow
-function pw13MansionDoor(v, x, y, open) {
-  const ctx = v.ctx, w = 24, h = 34, top = y - h;
-  const arch = (dx, r) => { ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x - r, top + 12 + dx); ctx.arc(x, top + 12 + dx, r, Math.PI, 0); ctx.lineTo(x + r, y); ctx.closePath(); };
-  ctx.fillStyle = '#2a1a14'; arch(-2, w / 2 + 3); ctx.fill();
-  ctx.fillStyle = '#7a4a2a'; arch(0, w / 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(40,20,10,0.5)'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(x - 4, top + 4); ctx.lineTo(x - 4, y); ctx.moveTo(x + 4, top + 4); ctx.lineTo(x + 4, y); ctx.stroke();
-  v.fillCircle(x, top + 18, 4.5, '#ff8a2a');
-  ctx.fillStyle = '#ffe36a'; ctx.fillRect(x - 2.5, top + 16.5, 1.8, 1.8); ctx.fillRect(x + 0.8, top + 16.5, 1.8, 1.8); ctx.fillRect(x - 2, top + 19.5, 4, 1);
-  if (open > 0) {
-    ctx.save(); const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * open;
-    const g = ctx.createLinearGradient(0, top, 0, y); g.addColorStop(0, '#fff2c4'); g.addColorStop(1, v.c.glow);
-    ctx.fillStyle = g; arch(0, w / 2); ctx.fill();
-    ctx.globalAlpha = a0 * open * 0.4; v.fillCircle(x, y - 16, 30, v.c.glow);
-    ctx.restore();
-  }
-}
-// the flashlight's warm cone from (ox, oy) along angle a, cut off by the stone (and at len)
-function pw13MansionBeam(v, ox, oy, a, half, len, on) {
-  if (on <= 0) return;
-  const ctx = v.ctx;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, pw13MansionEdge, pw13MansionFloor); ctx.rect(128, pw13MansionFloor, pw13MansionEdge - 128, v.H); ctx.rect(pw13MansionEdge, 0, v.W, pw13MansionLedge); ctx.clip();
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= on;
-  const g = ctx.createRadialGradient(ox, oy, 3, ox, oy, len);
-  g.addColorStop(0, 'rgba(255,236,150,0.6)'); g.addColorStop(0.65, 'rgba(255,220,120,0.3)'); g.addColorStop(1, 'rgba(255,210,110,0.08)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.arc(ox, oy, len, a - half, a + half); ctx.closePath(); ctx.fill();
-  ctx.restore();
-}
-// the flashlight itself, lens at (x, y) pointing along a; the holder's arm reaches to it from (sx, sy)
-function pw13MansionLamp(v, sx, sy, x, y, a, on) {
-  const ctx = v.ctx;
-  v.line(sx, sy, x - Math.cos(a) * 7, y - Math.sin(a) * 7, v.c.pipDark, 4.5);
-  v.line(sx, sy, x - Math.cos(a) * 7, y - Math.sin(a) * 7, v.c.pip, 2.6);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.fillStyle = '#5a5a72'; v.rr(-10, -2.8, 10, 5.6, 1.5); ctx.fill();
-  ctx.fillStyle = '#8a8aa8'; v.rr(-2, -4, 4.5, 8, 1.5); ctx.fill();
-  ctx.fillStyle = on > 0.5 ? '#fff4b0' : '#3a3a4a'; ctx.fillRect(2, -3.2, 2, 6.4);
-  ctx.restore();
-}
-// purple smoke puffing up at (x, y), k = 0..1
-function pw13MansionSmoke(v, x, y, k) {
-  if (k <= 0 || k >= 1) return;
-  const ctx = v.ctx;
-  ctx.save(); ctx.globalAlpha *= Math.sin(k * Math.PI);
-  for (let q = 0; q < 7; q++) {
-    const a = q / 7 * Math.PI * 2 + k * 2, r = 6 + k * 12;
-    v.fillCircle(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75, 7 + 4 * k, q % 2 ? '#b98cff' : '#d6b8ff');
-  }
-  v.fillCircle(x, y, 10 + 4 * k, '#c9a6ff');
-  ctx.restore();
-}
-// a hop from (x0, y0) to (x1, y1) over k = 0..1, clearing the higher end by `over` px
-function pw13MansionHop(v, k, x0, y0, x1, y1, over = 10) {
-  const h = Math.max(0, (y0 - y1) / 2) + over;
-  return [v.lerp(x0, x1, k), v.lerp(y0, y1, k) + v.hop(k, h)];
-}
+// the dark ballroom: two eyes in the air, Pip's light finds the Big Boo, he tumbles down dazed, Bo pulls the curtain off him, and there is another sheet underneath
 definePreview('Haunted Mansion', {
-  blurb: 'One shines the light to wake sleepy ghosts, the other hops up on them!',
-  loop: pw13MansionL, still: 1.42,
+  blurb: 'Pip’s light finds the ghosts, Bo’s sack takes them. All the way up to the midnight bell.',
+  loop: 5, still: 1.95,
   draw(v, t) {
-    const L = pw13MansionL, k = t / L, from = 0.952, ctx = v.ctx;
-    pw13MansionBack(v, t);
-    if (k <= from) { this.scene(v, t, 3); return; }
-    // the crossfade back to the start: the props that never move are drawn once at full strength (the ghosts are
-    // asleep and bob on a 1.8 s beat that fits the loop; the portrait's eyes swing back to Bo, the door's glow dims),
-    // and only Pip, Bo and the cheering fade between the two passes
-    const a = v.ease.inOut(v.seg(k, from, 1));
-    this.props(v, t, v.lerp(250, 108, a), 0, 1 - a);
-    ctx.save(); ctx.globalAlpha *= 1 - a; this.scene(v, t, 2); ctx.restore();
-    ctx.save(); ctx.globalAlpha *= a; this.scene(v, 0, 2); ctx.restore();
-  },
-  // the ghosts, the portrait (eyes on lookX, glow pg) and the door (open 0..1)
-  props(v, t, lookX, pg, open) {
-    for (const g of pw13MansionGhosts) pw13MansionGhost(v, g, t);
-    pw13MansionPortrait(v, 200, 12, pg, lookX, t);
-    pw13MansionDoor(v, 302, pw13MansionLedge, open);
-  },
-  // parts: 1 the props, 2 Pip, Bo, the light and the effects, 3 both
-  scene(v, t, parts) {
-    const ctx = v.ctx, F = pw13MansionFloor, Lg = pw13MansionLedge, E = pw13MansionEdge, Gs = pw13MansionGhosts;
-    const G1 = Gs[0], G2 = Gs[1], bob = g => Math.sin(t * Math.PI * 2 / 1.8 + g.ph) * 1.2;
-    const top1 = G1.y + bob(G1), top2 = G2.y + bob(G2), c1 = G1.x + G1.w / 2, c2 = G2.x + G2.w / 2;
-    const SWAP = 242;   // where Bo stands under the portrait when it swaps him with Pip
-    // ----- Bo (the mover): where his feet are
-    const hop = (a, b, x0, y0, x1, y1) => { const kk = v.ease.inOut(v.seg(t, a, b)); return pw13MansionHop(v, kk, x0, y0, x1, y1); };
-    let bx, by, bAir = false, bLand = -9, bFace = 1;
-    if (t < 1.55) { bx = 108; by = F; }
-    else if (t < 1.95) { [bx, by] = hop(1.55, 1.95, 108, F, c1, top1); bAir = true; }
-    else if (t < 2.05) { bx = c1; by = top1; bLand = 1.95; }
-    else if (t < 2.42) { [bx, by] = hop(2.05, 2.42, c1, top1, c2, top2); bAir = true; }
-    else if (t < 2.5) { bx = c2; by = top2; bLand = 2.42; }
-    else if (t < 2.88) { [bx, by] = hop(2.5, 2.88, c2, top2, 238, Lg); bAir = true; }
-    else if (t < 3.24) { bx = v.lerp(238, SWAP, v.ease.out(v.seg(t, 2.88, 3.0))); by = Lg; bLand = 2.88; }
-    else if (t < 4.5) { bx = 92; by = F; }
-    else if (t < 4.88) { [bx, by] = hop(4.5, 4.88, 92, F, c1, top1); bAir = true; }
-    else if (t < 4.98) { bx = c1; by = top1; bLand = 4.88; }
-    else if (t < 5.34) { [bx, by] = hop(4.98, 5.34, c1, top1, c2, top2); bAir = true; }
-    else if (t < 5.42) { bx = c2; by = top2; bLand = 5.34; }
-    else if (t < 5.8) { [bx, by] = hop(5.42, 5.8, c2, top2, 240, Lg); bAir = true; }
-    else { bx = v.lerp(240, 250, v.ease.inOut(v.seg(t, 5.8, 6.0))); by = Lg; bLand = 5.8; }
-    if (t > 2.95 && t < 3.24) bFace = -1;   // turns to the portrait... and to Pip
-    // ----- Pip (the holder): where Pip is and what the light does
-    let px, py, pFace = 1, pRot = 0, light = 0, lx, ly, la, len, sx, sy, half = 0.19;
-    if (t < 3.24) {
-      px = t < 1.6 ? 46 : v.lerp(46, 92, v.ease.inOut(v.seg(t, 1.6, 2.6))); py = F;
-      const lift = v.ease.inOut(v.seg(t, 0.98, 1.3)) * (1 - v.ease.inOut(v.seg(t, 1.6, 1.85)));
-      sx = px + 7; sy = py - 13;
-      lx = px + 13 + lift * 0; ly = py - 13 - lift * 20;
-      la = -0.19 * lift; len = v.lerp(bx - 9 - lx, 175, lift);
-      light = v.seg(t, 0.34, 0.4) * (1 - v.seg(t, 1.5, 1.58));
-    } else {
-      // after the swap: Pip is on the balcony, walks to the edge, leans over and shines down
-      const walk = v.ease.inOut(v.seg(t, 3.45, 3.78)), go = v.ease.inOut(v.seg(t, 4.5, 5.3));
-      px = go > 0 ? v.lerp(230, 276, go) : v.lerp(SWAP, 230, walk); py = Lg;
-      pFace = go > 0 ? 1 : -1;
-      const lean = v.ease.out(v.seg(t, 3.78, 3.92)) * (1 - v.ease.inOut(v.seg(t, 4.4, 4.55)));
-      pRot = -0.32 * lean;
-      sx = px - 6; sy = py - 14;
-      lx = px - 8 - lean * 10; ly = py - 10 + lean * 6;
-      la = Math.PI - 0.95 * lean - 0.05; len = 104; half = 0.21;
-      light = v.seg(t, 3.9, 3.96) * (1 - v.seg(t, 4.36, 4.44));
-      if (go > 0) { sx = px + 6; lx = px + 10; ly = py - 10; la = 0; }
-    }
-    const eep = t > 0.38 && t < 1.2;
-    // ----- the light, the ghosts, the portrait and the door
-    if (parts & 2) pw13MansionBeam(v, lx, ly, la, half, len, light);
-    if (parts & 1) this.props(v, t, bx, v.seg(t, 2.95, 3.12) * (1 - v.seg(t, 3.4, 3.6)), v.ease.out(v.seg(t, 6.0, 6.25)));
-    if (!(parts & 2)) return;
-    // ----- the swap: both vanish in purple smoke and come back in each other's place
-    const sw = v.seg(t, 3.12, 3.62), gone = t > 3.2 && t < 3.3;
-    const fadeOut = 1 - v.seg(t, 3.12, 3.22), fadeIn = v.seg(t, 3.28, 3.4);
-    const heroA = t < 3.24 ? fadeOut : fadeIn;
-    // ----- Pip
-    const pHop = t > 6.1 ? v.hop(v.phase(t - 6.1, 0.5), 9) : 0;
-    const pMood = t > 6.05 ? 'joy' : eep ? 'wow' : t > 3.9 && t < 4.4 ? 'grit' : 'happy';
-    if (!gone) {
-      v.hero(0, px, py + pHop, { face: pFace, rot: pRot, mood: pMood, alpha: heroA });
-      if (t < 4.5 || light > 0) { ctx.save(); ctx.globalAlpha *= heroA; pw13MansionLamp(v, sx, sy + pHop, lx, ly + pHop, la, light); ctx.restore(); }
-    }
-    // ----- Bo
-    const jit = eep ? Math.sin(t * 70) * 1.1 : 0, land = v.seg(t, bLand, bLand + 0.12);
-    const bSq = bAir ? -0.12 : land > 0 && land < 1 ? 0.25 * (1 - land) : eep ? -0.15 : 0;
-    const bHop = t > 6.15 ? v.hop(v.phase(t - 6.15, 0.5, 0.25), 9) : 0;
-    const bMood = eep ? 'wow' : t > 6.05 ? 'joy' : 'happy';
-    if (!gone) v.hero(1, bx + jit, by + bHop, { face: bFace, sq: bSq, mood: bMood, alpha: heroA });
-    if (eep) {
-      // the spooked shiver: little lines on both sides and a sweat drop
-      const j = Math.sin(t * 50) * 1.2;
-      for (const d of [-1, 1]) for (let q = 0; q < 2; q++) v.line(bx + d * (15 + q * 4) + j, by - 20 + q * 7, bx + d * (18 + q * 4) + j, by - 15 + q * 7, 'rgba(255,255,255,0.9)', 1.6);
-      ctx.fillStyle = '#8fd8ff'; ctx.beginPath(); ctx.moveTo(bx + 11, by - 30); ctx.quadraticCurveTo(bx + 14.5, by - 25, bx + 11, by - 23.5); ctx.quadraticCurveTo(bx + 7.5, by - 25, bx + 11, by - 30); ctx.fill();
-      const pop = v.ease.back(v.seg(t, 0.4, 0.55));
-      v.label('Eep!', bx + 2, by - 44, 17 * pop, '#fff');
-    }
-    pw13MansionSmoke(v, 92, F - 12, sw); pw13MansionSmoke(v, SWAP, Lg - 12, sw);
-    if (sw > 0 && sw < 1) {
-      // two sparks cross over on a purple arc: Pip's goes up, Bo's comes down
-      const u = v.ease.inOut(v.seg(t, 3.18, 3.36));
-      const arc = (q) => [v.lerp(92, SWAP, q), v.lerp(F - 14, Lg - 14, q) - Math.sin(q * Math.PI) * 40];
-      if (u > 0 && u < 1) { const [ax, ay] = arc(u), [cx2, cy2] = arc(1 - u); v.fillCircle(ax, ay, 5, v.c.pip); v.fillCircle(cx2, cy2, 5, v.c.bo); v.star(ax, ay, 3, '#fff'); v.star(cx2, cy2, 3, '#fff'); }
-      v.label('Swap!', 150, 34, 15 * v.ease.back(v.seg(t, 3.15, 3.3)), '#d6b8ff');
-    }
-    if (t > 2.95 && t < 3.16) v.pill('⇄', 236, 20, { size: 11, col: v.c.gold });
-    // ----- the payoff: the door glows open, hearts and confetti
-    if (t > 6.0) {
-      v.heart(263, 30 - v.seg(t, 6.1, 6.9) * 6, 5 * v.ease.back(v.seg(t, 6.05, 6.25)));
-      v.confetti(302, 36, v.seg(t, 6.05, 6.95), 18);
-      v.label('Hooray!', 262, 13, 17 * v.ease.back(v.seg(t, 6.05, 6.25)), v.c.gold);
-    }
+    const M = SPOOK.manor, A = SPOOK.patch, TAU = Math.PI * 2, u = v.phase(t, 5) * 5, FY = -1465, X0 = 7960, L = q => Math.min(1, Math.max(0, q)), E = q => q * q * (3 - 2 * q), mix = (a, b, q) => a + (b - a) * q;
+    v.game(() => {
+      ctx.save(); ctx.scale(v.W / 1200, v.W / 1200); ctx.beginPath(); ctx.rect(0, 0, 1200, 675); ctx.clip(); ctx.translate(-X0, 575 - FY); const put = (k, x, y, b, fn, q) => A.put('pv' + k, x, y, b, fn, q || 0.62);
+      put('mbsky', X0, FY, [0, -600, 1200, 0], c => { c.fillStyle = A.lg(c, 0, -600, 0, 0, '#0a0c22', '#2a2c62', '#7a5a92'); c.fillRect(0, -600, 1200, 600); A.el(c, 330, -400, 60, 60, 0, '#e6e0ff'); }, 0.4);
+      put('mbwall', 0, 0, [X0, FY - 580, X0 + 1200, FY + 3], c => M.wall(c, X0, X0 + 1200, M.ROOMS.find(r => r.k === 'ball'))); put('mbfl', 0, 0, [X0, FY - 6, X0 + 1200, FY + 110], c => M.floor(c, X0 - 20, X0 + 1220, FY, 'ball', 120));
+      // 0 hidden, 1.3 found, 2.2 he falls, 2.7 to 3.9 four pulls, 3.95 the curtain is off, 4.5 gone again
+      const off = u > 3.95, found = L((u - 1.25) / 0.2), gone = L((u - 4.55) / 0.4), n = off ? 1 : 0, s = n ? 262 : 300, a = off ? 1 - gone : mix(0.04, 1, found), dz = u > 2.15 && !off, fall = E(L((u - 2.15) / 0.3)), up = off ? E(L((u - 3.95) / 0.35)) : 0, bx = X0 + 760 + (u < 1.3 || off && gone > 0 ? Math.sin(u * 1.26) * 0 : 0), hi = FY - 330 + Math.sin(t * TAU / 2.5) * 10, by = off ? mix(FY - s * 0.42, hi, up) : mix(hi, FY - s * 0.42, fall), tug = u > 2.7 && u < 3.95 ? L(1 - ((u - 2.7) % 0.31) / 0.2) : 0, pull = u > 2.7 && u < 3.95;
+      ctx.fillStyle = 'rgba(8,6,32,' + (0.62 - 0.2 * found * (1 - gone)).toFixed(3) + ')'; ctx.fillRect(X0, FY - 600, 1200, 720);
+      const px = X0 + 300, py = FY, on = u > 0.45 && u < 4, aim = u < 1.25 ? mix(-1.25, -0.62, E(L((u - 0.45) / 0.8))) : mix(-0.62, -0.2, fall), lx = px + 16, ly = py - 52; if (on || off) A.shine(bx, by, 330, off ? '255,210,200' : '255,120,180', 0.2 * a);
+      ctx.save(); ctx.globalAlpha = Math.max(0.04, a); M.boo(bx - tug * 16, by, s, t, { stage: n, mood: dz ? 'daze' : 'angry', roar: dz ? 0.2 : found, arms: dz ? -0.8 : 1 + Math.sin(t * TAU * 2 / 2.5) * 0.4, look: -1, sx: 1 + tug * 0.12, sy: dz && fall >= 1 ? 0.9 : 1, rot: -tug * 0.06 }); ctx.restore();
+      if (a < 0.5) for (const e of [-1, 1]) { const X = bx + e * s * 0.19, Y = by - s * 0.2; A.el(ctx, X, Y, s * 0.05, u > 0.7 && u < 0.8 ? 2 : s * 0.075, 0, '#ffe86a'); A.shine(X, Y, 40, '255,230,110', 0.7); }
+      if (dz && fall >= 1) for (let i = 0; i < 5; i++) { const q = t * TAU / 2.5 + i * TAU / 5; A.poly(ctx, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => { const r = k % 2 ? 6 : 14, w = k * Math.PI / 5; return [bx + Math.cos(q) * 124 + Math.sin(w) * r, by - 176 + Math.sin(q) * 26 - Math.cos(w) * r]; }), '#ffe07a', 2.4); }
+      if (off) { const q = u - 3.95; ctx.globalAlpha = 1 - L((u - 4.6) / 0.35); A.at(bx - 90 - q * 520, by - 40 - q * 460 + q * q * 620, () => put('mbsheet', 0, 0, [-134, -84, 134, 94], c => { c.beginPath(); c.moveTo(-120, -30); c.bezierCurveTo(-60, -90, 0, 10, 60, -60); c.bezierCurveTo(140, -70, 120, 40, 100, 60); c.bezierCurveTo(40, 20, 0, 90, -50, 50); c.bezierCurveTo(-90, 30, -110, 80, -120, -30); c.closePath(); c.fillStyle = '#a83a70'; c.fill(); c.strokeStyle = M.INK; c.lineWidth = 4; c.stroke(); }, 0.8), -q * 3, 1.25); ctx.globalAlpha = 1; }
+      // the light
+      if (on) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(lx + Math.cos(aim) * 30, ly + Math.sin(aim) * 30); ctx.rotate(aim); const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 760); g.addColorStop(0, 'rgba(255,246,200,0.55)'); g.addColorStop(0.5, 'rgba(255,238,170,0.2)'); g.addColorStop(1, 'rgba(255,230,150,0)'); ctx.fillStyle = g; for (const k of [1, 0.62]) { const h = 0.25 * k; ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(Math.cos(h) * 760, -Math.sin(h) * 760); ctx.lineTo(Math.cos(h) * 760, Math.sin(h) * 760); ctx.lineTo(0, 9); ctx.fill(); } ctx.restore(); }
+      for (const [x, id] of [[px, 0], [0, 1]]) if (!id) { const c = Math.cos(aim), q = Math.sin(aim); A.shine(x, py - 46, 110, '255,190,150', 0.3); v.hero(0, x, py, { s: 2.35, face: 1, mood: on ? 'fierce' : '', hands: [[c * 17, -26 + q * 14], [c * 10, -21 + q * 8]], shadow: false }); A.at(x + c * 46, py - 58 + q * 40, () => put('mbtorch', 0, 0, [-26, -22, 60, 22], k => { k.scale(1.7, 1.7); A.box(k, -10, -5, 24, 10, 3, '#5a6a9a', 2.4); A.poly(k, [[12, -5], [24, -9.6], [24, 9.6], [12, 5]], '#8a96c0', 2.4); A.el(k, 24, 0, 3.4, 9, 0, '#fffbe0', 1.8); }, 0.9), aim); }
+        else { const run = E(L((u - 2.05) / 0.6)), back = E(L((u - 4.3) / 0.65)), X = mix(mix(X0 + 150, bx - 176, run), X0 + 150, back), go = u > 2.05 && u < 2.65 || u > 4.3 && u < 4.95, hop = off && u < 4.3 ? Math.sin(L((u - 3.95) / 0.35) * Math.PI) * 34 : 0; A.shine(X, FY - 46, 110, '150,190,255', 0.3); const sk = pull ? -0.5 + tug * 1.1 : -0.3; A.at(X + (pull ? 62 - tug * 30 : -40), FY - 50 - hop - (pull ? 26 : 0), () => put('mbsack', 0, 0, [-34, -40, 34, 34], k => { A.poly(k, [[-9, -19], [9, -19], [7, -30], [-7, -30]], '#8a6ab8', 2.6); A.el(k, 0, 4, 28, 26, 0, A.rg(k, 8, -8, 2, 34, '#c8a8f0', '#7a56b0'), 3); A.line(k, [[-10, -19], [10, -19]], '#ffd770', 4.4); A.box(k, 4, 6, 12, 11, 2, '#e0a05a', 2); }, 1), sk); v.hero(1, X, FY - hop, { s: 2.35, face: u > 4.3 ? -1 : 1, vx: go ? 260 : 0, air: hop > 2, mood: off ? 'joy' : pull ? 'fierce' : u < 1.3 ? 'scared' : '', hands: pull ? [[18 - tug * 8, -24], [16 - tug * 8, -20]] : undefined, rot: pull ? -0.1 - tug * 0.22 : 0, shadow: false }); }
+      ctx.restore();
+    });
   },
 });
 /* ----- END 13-3 Haunted Mansion ----- */

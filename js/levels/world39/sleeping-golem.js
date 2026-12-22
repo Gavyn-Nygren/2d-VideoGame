@@ -1,1053 +1,368 @@
 /* Pip & Bo - Level 39-2 Sleeping Golem (team, World 39 Crystal Caverns). */
 'use strict';
 
-/* ===== 39-2 Sleeping Golem (mode 'cavegolem', team, the giant is the level, Gavyn's pick) =====
-   At the bottom of the mine is the Crystal Cavern and its guardian, a giant crystal golem, awake, hurting and stomping
-   about with red eyes. Dark shards are stuck in it like thorns. Pip and Bo climb the walking giant and pull them out.
-   SIDE VIEW. The golem (about three screens tall) walks slowly right; the camera stays on it (the cavern scrolls past
-   behind) and pans up and down to frame both heroes. Everything is in the golem's own frame: x across (0 = its
-   middle), y up is negative, the cavern floor (glow-mushrooms) is y = 0.
-   THE BODY (SURF): ledges you stand on (one-way: jump up through them, land on them) and climb zones (moss, old
-   expedition rope, crystal studs) you climb with ▲ ▼. Body ledges bob with its stride; the two legs swing (a 4 s step
-   for each, out of step: a footfall every 4 s) and carry anyone on them; the near arm is a lift: its forearm rises
-   from hip height to shoulder height and back (S.armPer), pausing at each end, and its palm closes into a fist once on
-   the way down (tell: the fingers curl). Hollows (dark gaps between blocks) are steady spots.
-   BOTH: ◀ ▶ walk, ▲ jump (or climb, in a climb zone), ▼ held = crouch and HOLD ON (no moving; a Stomp cannot shake
-   you off; at the top of a climb ▼ climbs down instead). On a climb ▼ climbs, so there the action held holds on.
-   (Gavyn, 2026-11-16, controls audit: holding on is ▼ on a ledge; the action only pulls or rings. ▼ + action still
-   holds on as well, the old way, so the computer and anyone used to it keep working.)
-   ROLES (swap each stretch; tongs and chime change hands): the PULLER holds the action at the current shard to pull
-   (a 3 s bar; the crown takes three bars). The SOOTHER holds the action at that shard's teal ear crystal to ring the
-   chime: Rage falls while it rings, and the golem's flinches (one at each third of a bar) are cancelled. An unsoothed
-   flinch throws the puller off. Ringing is not holding on: a Stomp shakes off a ringer who is not in a hollow (hop
-   over it: anyone in the air is not shaken; ▼ = hold on flat, through a stomp and a sweep at once, never pulling or
-   ringing). Big shards (one per stretch from stretch 2) come loose when the bar is
-   full and then need a HEAVE: both next to it press the action within 0.5 s of each other.
-   TROUBLE: Stomps (a groan and the foot's shadow 1 s before); scratches from stretch 2 (the eye looks at the next
-   shard and a hand lifts 1.5 s before, then it sweeps there: crouch or be brushed off); the fist (palm riders are
-   knocked off); crystal mites sitting on some ear crystals (no ringing until one lands on it to pop it; walking
-   into one is a pinch); roof crystals in stretches 2 and 4 when the golem bumps the roof (a marker and a tinkle 1 s
-   before: step away); Rage geysers from stretch 3 (cracks hiss and vent when Rage is above half); low arches in
-   stretch 4 (a horn and the arch ahead 2 s before: everyone on the shoulders or the head must crouch, or hold on
-   flat if they are on a climb; a climber holding on is safe from a sweeping hand too). Falling to the
-   floor is a TUMBLE: a bounce in the glow-mushrooms and a puff back up to the stretch's base ledge (2 s).
-   RAGE (shared, the golem's face on the HUD; its eyes and cracks show it too): pulling unsoothed, flinches, tumbles,
-   brushes and bonks fill it; ringing drains it fast, clean play slowly. Full: a TANTRUM: it roars, shakes, both are
-   flung down to the stretch's base and the shard being pulled is back in (pulled shards stay out).
-   STRETCHES: The Legs, The Belt and Back, The Chest and Arms (the pool wade: the cavern floor is under glowing water),
-   The Head. The crown shard is the finale; the golem sits, its eyes turn teal, the cavern lights up, Pip and Bo stand
-   on its palm and see the shard is a tooth, and the wall behind them cracks. Level clear.
-   GOLD HELP (3 bad events in a stretch, both playing): a gold chime: its ring reaches twice as far, Stomp tells show
-   0.5 s earlier and Rage fills 30% slower.
-   COLLECTABLES: 20 glow gems on the body (some only on the arm). MEDALS (MODES.cavegolem.medals): time (Gold <= 215 s,
-   Silver <= 370 s), Tumbles (Gold 1 or fewer, Silver 4) and glow gems (Gold all 20, Silver 12).
-   MODES.cavegolem.plan(st) says what each hero should do now (the prompts, the HUD chips and the brain read it).
-   Sounds are Sfx.extra.cavegolem*. */
+/* ===== 39-2 Sleeping Golem (mode 'cavegolem', team, the giant is the level, Gavyn's pick; made new Dec 2026) =====
+   At the bottom of the mine sleeps the guardian of the caverns, a giant of standing stones, with four dark thorns stuck in
+   it. Pip and Bo climb it, once, from its toes to its crown, and pull them out. No jobs, no swaps: both run, jump, hold on
+   and pull. One adventure in one go:
+     climb   it sleeps like a mountain. A mushroom throws them on its knee; they run along its arm to its folded hands, ride
+             its belly up as it breathes in, and let its snore lift them past its nose to the shoulder: the first thorn
+     wake    it opens its eyes, roars and stands up with them on its shoulder
+     ride    it stamps off through the hall. Along its shoulders and out on its stretched arm to the thorn in its hand, while it
+             stamps, swats at them, blows at them and the roof comes down in lumps
+     carry   that one helped. It lifts them to its face, has a good look at them, and opens its chest: the third is in its heart
+     heart   inside. The stones jump each time the heart beats: jump WITH the beat and it throws them up to the next rib. The
+             thorn comes out, and the light shoots them up through its neck, out of the top of its head
+     crown   the last thorn, on a head that lurches. Five heaves
+     calm    the thorn breaks into light, its eyes turn teal, the hall lights up, its hand keeps a falling rock off them
+   THE BODY: pose(st) works out where every stone is (st.T: name -> { x, y, a }) from a few numbers: rise (0 sitting .. 1 standing),
+   br (breath -1..1), awake, the step, the tilt, and where its wrists want to be (st.want -> st.wr; elbows by ik()). SURF are the
+   edges to run on, each fixed to a stone, so whoever stands there is carried along. They are one-way: up through, down on.
+   World coordinates: x = 0 its middle, y = 0 the floor, up is negative. The Lens is the camera.
+   BOTH: left, right, jump; hold down = lie flat and HOLD ON (a stamp, a swat and a blow pass over); the action at a thorn = heave.
+   A HEAVE counts when both press within S.heaveWin: the thorn comes out one notch (3, 4, 4 and 5 notches). An awake giant feels
+   each one: the thorn burns red until it has stamped, swatted or beaten once more.
+   TROUBLE (ride and crown), one at a time, always announced (S.tell): a stamp (whoever is not holding on or in the air is
+   thrown), a swat of the right hand along the shoulders or over the head, a blow along the arm, lumps of roof (a light where
+   they land: step aside), and crystal crabs that pinch (land on one: gems). Falling off is a TUMBLE: a glowing spore floats the
+   hero back up to the friend. GOLD HELP after 3 tumbles or 9 knocks, both playing: everything is announced earlier.
+   MODES.cavegolem.plan(st, id) says what to press now (the prompts and the brain read it). The picture is in golem-art.js
+   (CAVE.golemArt). Sounds are Sfx.extra.cavegolem*. */
 (() => {
-  const K = CAVE, TAU = Math.PI * 2;
+  const K = CAVE, TAU = Math.PI * 2, lerp = K.lerp;
   const S = {
-    walk: 150, climb: 120, grav: 1500, jumpV: 520, maxFall: 950, air: 0.85,
-    hipY: -700, stride: 120, lift: 70, step: 4, golemV: 60,
-    stompTell: 1.0, goldTell: 0.5, holdAhead: 0.6,
-    pullT: 3, reach: 34, earR: 42, goldEarR: 84, heaveWin: 0.5, heaveR: 70,
-    rage: { pull: 0.1, flinch: 0.07, tumble: 0.06, brush: 0.04, bonk: 0.02, gold: 0.7 }, ringDrain: 0.11, idleDrain: 0.012,
-    scratchEvery: 14, scratchTell: 1.5, scratchT: 0.9, scratchR: 110,
-    archEvery: 11, archTell: 2, archT: 1.2, archY: -1080,
-    armPer: 10, armLow: -704, armHigh: -1136, armX: 300, fistTell: 1, fistAt: 7.5, fistT: 1.2, palm: 25,
-    geyserEvery: 3, geyserTell: 0.7, geyserT: 0.8, roofEvery: 16, roofTell: 1.1,
-    tumbleT: 2, tantrumT: 2.6, idleWait: 12, goldT: 215, silverT: 370, gems: 20, pool: -300,
+    run: 262, grav: 1550, jumpV: 655, maxFall: 980, sit: -150, stand: -980, L: 400,
+    breath: 3.8, wind: -400, boing: 1130, shroom: 830,
+    tell: 0.9, goldTell: 0.45, stomp: 2.5, swat: 2.7, blow: 3.0, rocks: 2.4, rockT: 1.0,
+    beat: 1.9, beatWin: 0.26, beatV: 990, heaveWin: 0.5, near: 125, spore: 1.7, idleWait: 14, goldT: 170, silverT: 270,
   };
-  const X0 = W / 2 - 40;                                          // the golem's middle on screen
+  const NAMES = ['The Sleeping Mountain', 'It Is Awake', 'The Long Arm', 'Its Heart', 'The Crown'];
+  const RX = 9000; // the heart room stands this far to the right of everything
 
-  /* ---------- the body: ledges and climb zones ---------- */
-  // part: 'body' (bobs), 'leg0' (the far leg), 'leg1' (the near leg), 'arm' (the lift). Ledges: x0..x1 at y, maybe a
-  // hollow [a, b]. Climbs: x0..x1 from top to bot, joining ledge `up` (at top) and ledge `down` (at bot).
-  const SURF = [];
-  const ledge = (n, part, x0, x1, y, hollow) => SURF.push({ n, part, kind: 'ledge', x0, x1, y, hollow: hollow || null });
-  const climb = (n, part, x0, x1, top, bot, up, down, look) => SURF.push({ n, part, kind: 'climb', x0, x1, top, bot, up, down, look: look || 'moss' });
-  ledge('belt', 'body', -240, 215, -700, [125, 180]);
-  ledge('back', 'body', -255, -130, -910, [-250, -205]);
-  ledge('rib', 'body', 110, 235, -890);
-  ledge('shoulder', 'body', -255, 225, -1140, [-205, -150]);
-  ledge('ear', 'body', -175, -90, -1310, [-175, -140]);
-  ledge('brow', 'body', 95, 175, -1390);
-  ledge('crown', 'body', -135, 135, -1490);
-  ledge('arm', 'arm', -90, 90, 0);
-  for (const k of [0, 1]) { ledge('foot' + k, 'leg' + k, -55, 75, -110); ledge('knee' + k, 'leg' + k, -55, 55, -430); }
-  climb('rope', 'body', -245, -212, -910, -700, 'back', 'belt', 'rope');
-  climb('belly', 'body', 180, 212, -890, -700, 'rib', 'belt');
-  climb('backup', 'body', -253, -220, -1140, -910, 'shoulder', 'back', 'rope');
-  climb('chestup', 'body', 200, 225, -1140, -890, 'shoulder', 'rib', 'studs');
-  climb('earup', 'body', -128, -96, -1310, -1140, 'ear', 'shoulder');
-  climb('beard', 'body', 125, 158, -1390, -1140, 'brow', 'shoulder');
-  climb('headback', 'body', -132, -100, -1490, -1310, 'crown', 'ear', 'studs');
-  climb('browup', 'body', 100, 133, -1490, -1390, 'crown', 'brow', 'studs');
-  for (const k of [0, 1]) { climb('thigh' + k, 'leg' + k, -22, 22, -700, -430, 'belt', 'knee' + k); climb('shin' + k, 'leg' + k, -22, 22, -430, -110, 'knee' + k, 'foot' + k); }
-  const SI = {}; SURF.forEach((s, i) => { s.i = i; SI[s.n] = i; });
-  const LEDGES = SURF.filter(s => s.kind === 'ledge'), CLIMBS = SURF.filter(s => s.kind === 'climb');
+  /* ---------- the body ---------- */
+  const flat = (x, y) => { let a = Math.atan2(y, x); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; return a; };
+  // shoulder, wrist -> elbow, bent outwards or down (s = -1 its left as we see it, 1 its right)
+  function ik(sx, sy, wx, wy, s) { const dx = wx - sx, dy = wy - sy, d = Math.max(60, Math.hypot(dx, dy)), h = Math.sqrt(Math.max(0, S.L * S.L - d * d / 4)), nx = -dy / d, ny = dx / d, k = nx * s * 0.6 + ny * 0.8 > 0 ? 1 : -1; return [sx + dx / 2 + nx * h * k, sy + dy / 2 + ny * h * k]; }
+  function pose(st) {
+    const r = st.rise, w = st.walk, u = st.stepU, n = st.stepN & 1 ? 1 : -1, bk = lerp(1, 0.4, st.awake), b = st.br * bk, H = lerp(S.sit, S.stand, K.smooth(r)) - w * 34 * Math.sin(Math.PI * u) + st.dip, roll = st.tilt + w * n * 0.018 * Math.sin(Math.PI * u), co = Math.cos(roll), si = Math.sin(roll);
+    const T = st.T || (st.T = {}), tor = (x, y, a = 0) => ({ x: x * co - y * si, y: H + x * si + y * co, a: roll + a });
+    T.ground = { x: 0, y: 0, a: 0 }; T.pel = tor(0, 0); T.belly = tor(0, -355 - 36 * b); T.chest = tor(0, -500 - 13 * b); T.collar = tor(0, -745 - 8 * b);
+    T.head = tor(st.hx, -960 - 9 * b + (1 - st.awake) * 46, st.ha); T.lap = tor(0, -170 - 6 * b); { const q = st.pound || 0; T.room = { x: RX, y: 0, a: 0 }; T.hrt = { x: RX, y: -560 - q * 9, a: 0 }; for (let i = 0; i < 6; i++) T['rb' + i] = { x: RX + (i & 1 ? 1 : -1) * [300, 402, 322][i >> 1], y: [-222, -452, -684][i >> 1] - q * 12, a: (i & 1 ? 1 : -1) * 0.05 }; }
+    for (const i of [0, 1]) {
+      const s = i ? 1 : -1, sh = tor(s * 350, -760 - 8 * b); T['sh' + i] = sh;
+      let wx = st.wr[i].x, wy = st.wr[i].y; const a0 = tor(s * 338, -712), d = Math.hypot(wx - a0.x, wy - a0.y), m = S.L * 1.97; if (d > m) { wx = a0.x + (wx - a0.x) * m / d; wy = a0.y + (wy - a0.y) * m / d; }
+      const [ex, ey] = ik(a0.x, a0.y, wx, wy, s); T['el' + i] = { x: ex, y: ey, a: 0 }; T['wr' + i] = { x: wx, y: wy, a: 0 };
+      T['up' + i] = { x: (a0.x + ex) / 2, y: (a0.y + ey) / 2, a: flat(ex - a0.x, ey - a0.y) }; T['fo' + i] = { x: (ex + wx) / 2, y: (ey + wy) / 2, a: flat(wx - ex, wy - ey), dir: Math.atan2(wy - ey, wx - ex) };
+      const f = T['fo' + i].dir + (i ? Math.PI - T['fo' + i].dir - 0.12 : 0.12 - T['fo' + i].dir) * (1 - Math.min(1, r * 3)); T['ha' + i] = { x: wx + Math.cos(f) * 112, y: wy + Math.sin(f) * 112 + 66 * (1 - Math.min(1, r * 3)), a: Math.abs(T['fo' + i].a) < 0.7 ? T['fo' + i].a * 0.5 : 0, dir: f };
+      // legs: folded, or standing and stamping
+      const lift = w * (n === s ? Math.sin(Math.PI * u) : 0), hip = tor(s * 150, 10); T['hip' + i] = hip; T['kn' + i] = { x: lerp(s * 560, s * 215, r), y: lerp(-330, -520 - lift * 90, K.smooth(r)), a: 0 }; T['ft' + i] = { x: lerp(s * 262, s * 215, r), y: -62 - lift * 120, a: 0 };
+    }
+    return T;
+  }
+  const P2 = (T, x, y) => { const c = Math.cos(T.a), s = Math.sin(T.a); return [T.x + x * c - y * s, T.y + x * s + y * c]; };
+  const L2 = (T, x, y) => { const c = Math.cos(T.a), s = Math.sin(T.a), dx = x - T.x, dy = y - T.y; return [dx * c + dy * s, -dx * s + dy * c]; };
 
-  /* ---------- the shards (3 a stretch), their ear crystals, and the gems ---------- */
-  // a spot: [surface name, local x, height above it (ledges) or y (climbs)]
-  const STRETCH = [
-    { title: 'The Legs', base: ['foot1', 0], shards: [
-      { name: 'ankle', at: ['foot1', 42], ear: ['foot1', -42] },
-      { name: 'knee', at: ['knee0', 30], ear: ['knee1', -32], mite: true },
-      { name: 'hip', at: ['belt', -150], ear: ['belt', 152] } ],
-      gems: [['foot1', 70], ['shin1', -300], ['knee0', -45], ['thigh0', -560], ['belt', -205]] },
-    { title: 'The Belt and Back', base: ['belt', -40], shards: [
-      { name: 'belt', at: ['belt', 60], ear: ['belt', 152] },
-      { name: 'back', at: ['back', -165], ear: ['back', -228], big: true, mite: true },
-      { name: 'elbow', at: ['arm', -55], ear: ['shoulder', 170] } ],
-      gems: [['rope', -820], ['back', -140], ['arm', 70], ['shoulder', 205], ['belt', 205]] },
-    { title: 'The Chest and Arms', base: ['belt', 60], shards: [
-      { name: 'chest', at: ['rib', 140], ear: ['rib', 222], big: true },
-      { name: 'shoulder', at: ['shoulder', -100], ear: ['shoulder', -178], mite: true },
-      { name: 'palm', at: ['arm', 60], ear: ['rib', 200] } ],
-      gems: [['belly', -800], ['rib', 120], ['chestup', -1020], ['shoulder', -230], ['arm', 85]] },
-    { title: 'The Head', base: ['shoulder', -40], shards: [
-      { name: 'neck', at: ['shoulder', 30], ear: ['ear', -160] },
-      { name: 'brow', at: ['brow', 150], ear: ['crown', 110], mite: true },
-      { name: 'crown', at: ['crown', -10], ear: ['crown', -66], big: true, bars: 3 } ],
-      gems: [['earup', -1230], ['ear', -110], ['beard', -1260], ['brow', 110], ['crown', 60]] },
-  ];
+  /* ---------- the edges to run on ---------- */
+  const seated = st => st.rise < 0.02, mir = p => p.map(([x, y]) => [-x, y]).reverse(), SH = [[-150, -26], [-80, -80], [30, -98], [120, -66], [168, -14]];
+  const neck = st => st.phase !== 'crown' && st.phase !== 'calm';
+  const SURF = {
+    ground: { p: 'ground', pts: [[-1750, 0], [1750, 0]], on: st => st.rise < 0.3 },
+    kn0: { p: 'kn0', pts: [[-118, -66], [-60, -92], [64, -92], [118, -66]], on: seated }, kn1: { p: 'kn1', pts: [[-118, -66], [-64, -92], [60, -92], [118, -66]], on: seated },
+    lap: { p: 'lap', pts: [[-196, -62], [-120, -84], [120, -84], [196, -62]], on: seated },
+    fo0: { p: 'fo0', pts: [[-205, -74], [150, -74]], on: st => Math.abs(st.T.fo0.a) < 0.95 && st.phase !== 'wake' }, fo1: { p: 'fo1', pts: [[-150, -74], [205, -74]], on: st => seated(st) },
+    belly: { p: 'belly', pts: [[-175, 4], [-110, -14], [110, -14], [175, 4]], on: seated }, chest: { p: 'chest', pts: [[-235, 0], [235, 0]], on: seated },
+    collar: { p: 'collar', pts: [[-216, -36], [-120, 8], [120, 8], [216, -36]], on: neck }, sh0: { p: 'sh0', pts: mir(SH), on: neck }, sh1: { p: 'sh1', pts: SH, on: neck },
+    up0: { p: 'up0', pts: [[-150, -78], [205, -78]], on: st => st.phase === 'ride' && Math.abs(st.T.up0.a) < 0.8 },
+    ha0: { p: 'ha0', pts: [[-236, -92], [-150, -120], [60, -124], [112, -98]], on: st => st.phase === 'ride' },
+    head: { p: 'head', pts: [[-212, -134], [-152, -206], [-54, -242], [54, -242], [152, -206], [212, -134]], on: st => st.phase === 'crown' || st.phase === 'calm' },
+  };
+  const inside = st => st.phase === 'heart' || st.phase === 'blast'; SURF.room = { p: 'room', pts: [[-470, 0], [470, 0]], on: inside }; SURF.htop = { p: 'hrt', pts: [[-128, -168], [-70, -196], [70, -196], [128, -168]], on: inside };
+  for (let i = 0; i < 6; i++) SURF['rb' + i] = { p: 'rb' + i, pts: [[-122, 0], [122, 0]], on: inside };
+  for (const n in SURF) SURF[n].n = n;
+  // where a run goes on past an end of an edge: [edge, end] (0 = its left end)
+  function link(st, n, end) {
+    const L = { collar: ['sh0', 'sh1'], sh0: [st.phase === 'ride' ? 'up0' : null, 'collar'], sh1: ['collar', null], up0: [null, 'sh0'], fo0: [st.phase === 'ride' ? 'ha0' : null, seated(st) ? 'lap' : null], ha0: [null, 'fo0'], lap: ['fo0', 'fo1'], fo1: ['lap', null] }[n];
+    const q = L && L[end]; return q && SURF[q].on(st) ? SURF[q] : null;
+  }
+  const yAt = (pts, x) => { for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return pts[pts.length - 1][1]; };
+  const spot = (st, n, lx, up = 0) => { const s = SURF[n]; return P2(st.T[s.p], lx, yAt(s.pts, lx) - up); };
 
-  /* ---------- the body's motion (st.gt = the golem's own clock) ---------- */
-  const bob = gt => 5 * Math.sin(gt * Math.PI / 2);
-  function legPose(k, gt) {
-    const u = (((gt + (k ? S.step : 0)) % (S.step * 2)) + S.step * 2) % (S.step * 2) / (S.step * 2);
-    if (u < 0.5) return { f: S.stride * (1 - 4 * u), lift: 0, stance: true, left: (0.5 - u) * S.step * 2 };
-    const v = (u - 0.5) * 2;
-    return { f: -S.stride + 2 * S.stride * K.smooth(v), lift: S.lift * Math.sin(Math.PI * v), stance: false, left: 0 };
-  }
-  // the arm: bottom pause, rise, top pause, fall; the fist closes on the way down
-  function armPose(gt) {
-    const P = S.armPer, u = ((gt % P) + P) % P;
-    let y, ph;
-    if (u < 1.5) { y = S.armLow; ph = 'bottom'; }
-    else if (u < 5) { y = K.lerp(S.armLow, S.armHigh, K.smooth((u - 1.5) / 3.5)); ph = 'up'; }
-    else if (u < 6.5) { y = S.armHigh; ph = 'top'; }
-    else { y = K.lerp(S.armHigh, S.armLow, K.smooth((u - 6.5) / 3.5)); ph = 'down'; }
-    const fc = u - S.fistAt, closed = fc >= 0 && fc < S.fistT, curl = fc > -S.fistTell && fc < 0 ? (fc + S.fistTell) / S.fistTell * 0.35 : closed ? 1 : fc >= S.fistT && fc < S.fistT + 0.4 ? 1 - (fc - S.fistT) / 0.4 : 0;
-    return { y, ph, u, closed, curl, fistIn: fc < 0 ? -fc : P - fc, pauseLeft: ph === 'bottom' ? 1.5 - u : ph === 'top' ? 6.5 - u : 0 };
-  }
-  // a point of a part, in the golem's frame
-  function world(st, part, lx, ly, gt = st.gt) {
-    const b = bob(gt);
-    if (part === 'body') return { x: lx, y: ly + b };
-    if (part === 'arm') { const a = armPose(gt); return { x: S.armX + lx, y: a.y + ly + b }; }
-    const k = part === 'leg1' ? 1 : 0, p = legPose(k, gt), fr = clamp((ly - S.hipY) / -S.hipY, 0, 1);
-    return { x: (k ? 60 : -60) + lx + p.f * fr, y: ly - p.lift * fr + b * (1 - fr) };
-  }
-  const origin = (st, s, gt) => world(st, s.part, 0, s.kind === 'ledge' ? s.y : s.top, gt);
-  // where a spot is: ledges give the standing point; climbs give the point on the climb
-  function spotXY(st, sp, up = 0) {
-    const s = SURF[SI[sp[0]]];
-    if (s.kind === 'ledge') return world(st, s.part, sp[1], s.y - up);
-    return world(st, s.part, (s.x0 + s.x1) / 2, sp[1]);
-  }
+  /* ---------- gems, thorns, crabs ---------- */
+  // [edge, along it, how high, part: 0 asleep, 1 awake, 2 the head]
+  const GEMS = [['ground', -1180, 40], ['ground', -1110, 40], ['ground', -1040, 40], ['ground', -830, 210], ['ground', -812, 300], ['ground', -770, 390], ['kn0', -70, 40], ['kn0', 0, 40], ['fo0', -120, 40], ['fo0', -40, 40], ['fo0', 40, 40], ['lap', -90, 120], ['lap', 90, 120], ['belly', -80, 110], ['belly', 80, 110],
+    ['chest', 0, 90], ['chest', -24, 140], ['chest', 24, 190], ['collar', 0, 40], ['collar', -150, 40], ['collar', 150, 40], ['sh0', -40, 50], ['sh1', -60, 40], ['sh1', 120, 50],
+    ['collar', 90, 40, 1], ['collar', -90, 40, 1], ['sh0', 60, 40, 1], ['sh0', -10, 40, 1], ['sh0', -90, 40, 1], ['up0', 120, 40, 1], ['up0', 40, 40, 1], ['up0', -40, 40, 1], ['up0', -190, 120, 1], ['fo0', 178, 120, 1], ['fo0', 80, 40, 1], ['fo0', 0, 40, 1], ['fo0', -80, 40, 1], ['ha0', -170, 44, 1], ['ha0', 60, 44, 1],
+    ['room', -180, 40, 2], ['room', 180, 40, 2], ['room', 0, 120, 2], ['rb0', 0, 40, 2], ['rb1', 0, 40, 2], ['rb0', -40, 150, 2], ['rb1', 40, 150, 2], ['rb2', 0, 40, 2], ['rb3', 0, 40, 2], ['rb2', 20, 160, 2], ['rb3', -20, 160, 2], ['rb4', 40, 40, 2], ['rb5', -40, 40, 2],
+    ['head', -140, 44, 3], ['head', 140, 44, 3], ['head', -80, 120, 3], ['head', 80, 120, 3]];
+  const THORNS = [{ on: 'sh1', lx: 26, n: 3 }, { on: 'ha0', lx: -66, n: 4 }, { on: 'htop', lx: 0, n: 4 }, { on: 'head', lx: 0, n: 5 }];
 
-  /* ---------- a stretch ---------- */
-  function room(st, L, k) {
-    st.k = k; st.title = STRETCH[k].title; st.state = 'go'; st.endT = 0;
-    st.puller = k % 2 === 0 ? 0 : 1; st.soother = 1 - st.puller;
-    st.shards = STRETCH[k].shards.map((d, n) => Object.assign({ n, prog: 0, loose: false, out: false, bars: d.bars || 1, mite: !!d.mite, thirds: 0 }, d));
-    st.cur = 0;
-    st.gemsHere = STRETCH[k].gems.map((g, n) => ({ sp: g, id: k * 5 + n, got: !!st.gotGem[k * 5 + n] }));
-    st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false;
-    st.scratch = null; st.scratchT = S.scratchEvery * 0.7; st.arch = null; st.archT = S.archEvery * 0.6; st.drops = []; st.roofT = S.roofEvery * 0.5; st.geyT = 0;
-    st.heave = [-9, -9]; st.ringT = st.T; st.tant = 0;
-    for (const id of [0, 1]) spawn(st, id);
-    K.fx(st);
-    st.segStart = G.time;
-    labels(st);
-    if (k === 0) Music.cue({ song: 'cavegolem0' });
+  function start(st) {
+    Object.assign(st, { clock: 0, t: 0, phase: 'climb', rise: 0, walk: 0, stepU: 0, stepN: 0, br: -1, brT: 0, awake: 0, calm: 1, tilt: 0, dip: 0, hx: 0, ha: 0.05, open: 0.1, blink: 0, look: [0, 0.4], wx: 0, wv: 0, want: [{ x: -170, y: -330 }, { x: 170, y: -330 }], ev: null, evN: 0, rocks: [], fly: [], words: 0, light: 0, k: 0, gold: false, nGem: 0, shield: 0, chest: 0, beatT: 0, beatN: 0, pound: 0, flash: 0, cleared: false });
+    st.wr = st.want.map(q => Object.assign({}, q)); st.fk = [-1, -1]; st.hk = [-1, -1]; st.gems = GEMS.map((g, i) => ({ on: g[0], lx: g[1], up: g[2], part: g[3] || 0, col: i % 7, got: false })); st.th = THORNS.map(q => Object.assign({ got: 0, out: false, sh: 0, cd: 0, beat: 0 }, q));
+    st.crabs = [['fo0', -30, 0], ['chest', 150, 0], ['kn1', 0, 0], ['sh0', 20, 1], ['fo0', 40, 1], ['rb2', 0, 2], ['rb5', 0, 2]].map(([on, lx, part]) => ({ on, x0: lx, lx, part, d: 1, t: 0, dead: false }));
+    pose(st); st.h = [0, 1].map(id => ({ id, x: -1420 - id * 70, y: 0, vx: 0, vy: 0, s: 'ground', lx: -1420 - id * 70, face: 1, hold: 0, stun: 0, pull: 0, st: 'run', t: 0, sq: 0, mood: '', moodT: 0, last: 'ground', lastX: -1300, inv: 0, boing: false, cy: 0 }));
+    K.fx(st); K.actLabels(['heave', 'heave'], 'heave'); cam(st, 9, true); mirror(st); HUD.chapter(NAMES[0], 'Shh! Four thorns to pull');
   }
-  const roleWord = (st, id) => (id === st.puller ? 'pull' : 'ring');
-  function labels(st) { K.actLabels([roleWord(st, 0), roleWord(st, 1)], 'pull'); }
-  // put a hero on the stretch's base ledge (the start, a tumble, a tantrum)
-  function spawn(st, id) {
-    let [n, lx] = STRETCH[st.k].base;
-    const s = SURF[SI[n]];
-    st.h[id] = { mode: 'stand', s: s.i, lx: clamp(lx + (id ? 22 : -22), s.x0 + 6, s.x1 - 6), ly: 0, x: 0, y: 0, vx: 0, vy: 0, face: 1, knockT: 0, stunT: 0, tumbleT: 0, hold: false, ring: false, pull: false, crouch: false, walkPh: 0, landT: -9 };
-    place(st, st.h[id]);
-  }
-  function place(st, h) {
-    const s = SURF[h.s];
-    if (h.mode === 'stand') { const o = world(st, s.part, h.lx, s.y); h.x = o.x; h.y = o.y; }
-    else if (h.mode === 'climb') { const o = world(st, s.part, h.lx, h.ly); h.x = o.x; h.y = o.y; }
-  }
-  const inHollow = h => { if (h.mode !== 'stand') return false; const s = SURF[h.s]; return !!(s.hollow && h.lx >= s.hollow[0] && h.lx <= s.hollow[1]); };
-  const curShard = st => st.shards[st.cur] || null;
-  const earR = st => (st.gold ? S.goldEarR : S.earR);
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const heroC = h => ({ x: h.x, y: h.y - 18 });
-  const atShard = (st, h) => { const sh = curShard(st); return sh && h.mode === 'stand' && dist(heroC(h), spotXY(st, sh.at, 30)) < S.reach; };
-  const atEar = (st, h) => { const sh = curShard(st); return sh && h.mode === 'stand' && dist(heroC(h), spotXY(st, sh.ear, 30)) < earR(st); };
-  const stompIn = st => S.step - (((st.gt % S.step) + S.step) % S.step);
-  const tellT = st => S.stompTell + (st.gold ? S.goldTell : 0);
-  const rageUp = (st, v) => { st.rage = Math.min(1, st.rage + v * (st.gold ? S.rage.gold : 1)); };
+  const fx = (x, y, fn) => Lens.fx(x, y, fn), say = (st, x, y, s, col = '#ffffff', size = 26) => fx(x, y, (X, Y) => FX.word(s, X, Y, col, size)), clear = () => { for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } };
+  const free = st => !['calm'].includes(st.phase) || st.t < 0.4, mood = (h, m, t = 1) => { h.mood = m; h.moodT = t; };
+  const thorn = st => (st.phase === 'climb' ? st.th[0] : st.phase === 'ride' ? st.th[1] : st.phase === 'heart' ? st.th[2] : st.phase === 'crown' ? st.th[3] : null), atThorn = (h, q) => q && h.st === 'run' && h.s === q.on && Math.abs(h.lx - q.lx) < S.near;
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
-    if (!st.h) return;
-    K.track(st);
-    st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait);
-    const live = G.introT <= 0 && !st.waiting && st.state === 'go';
-    st.clock += dt;
-    K.tickMabel(st, dt);
-    K.glitter(st, dt, 40);
-    if (live) {
-      st.T += dt;
-      const prev = LEDGES.map(s => origin(st, s));
-      const gt0 = st.gt;
-      st.gt += dt; st.wx += S.golemV * dt;
-      const now = LEDGES.map(s => origin(st, s));
-      for (let id = 0; id < 2; id++) heroStep(st, id, dt, prev, now);
-      pickup(st, prev, now);
-      events(st, dt, gt0);
-      shardStep(st, dt);
-      rageStep(st, dt);
-      gemStep(st);
-      if (st.rage >= 1 && st.state === 'go') tantrum(st);
-    } else if (st.state === 'tantrum') tantrumStep(st, dt);
-    else if (st.state === 'end') endStep(st, dt);
-    else if (st.state === 'sit') sitStep(st, dt);
-    for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    for (const h of st.h) if (h.mode === 'tumble') { h.tumbleT -= dt; if (h.tumbleT <= 0 && st.state === 'go') { spawn(st, st.h.indexOf(h)); Sfx.play('caveBoing'); } }
-    camera(st, dt);
-    K.tickOfx(st, dt);
-    K.tickFx(st, dt);
-    mirror(st);
+    K.track(st); st.waiting = ['climb', 'ride', 'heart', 'crown'].includes(st.phase) && K.idle(st, dt, S.idleWait); if (st.waiting) { clear(); cam(st, dt); mirror(st); K.tickFx(st, dt); return; }
+    st.clock += dt; if (G.introT <= 0) st.t += dt; giant(st, dt); pose(st);
+    for (const h of st.h) hero(st, h, dt); heave(st, dt); gems(st); crabs(st, dt); rocks(st, dt);
+    for (const f of st.fly) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 1500 * dt; f.a += f.w * dt; } st.fly = st.fly.filter(f => f.t < 2.6);
+    clear(); cam(st, dt); mirror(st); K.tickFx(st, dt); K.tickOfx(st, dt);
   }
 
-  function heroStep(st, id, dt, prev, now) {
-    const p = G.players[id], i = p.input, h = st.h[id];
-    if (h.mode === 'tumble') return;
-    if (h.knockT > 0) h.knockT -= dt;
-    if (h.stunT > 0) h.stunT -= dt;
-    const ctl = h.knockT <= 0 && h.stunT <= 0;
-    const lr = ctl ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, act = ctl && !!i.act, down = ctl && !!i.down, up = ctl && !!(i.jump || i.up), jumpP = ctl && p.pendingJump;
-    const wet = st.k === 2 && h.y > S.pool, sp = wet ? 0.6 : 1;
-    h.hold = h.ring = h.pull = h.crouch = false;
-    if (h.mode === 'stand') {
-      const s = SURF[h.s];
-      // stepping off a climb onto a ledge: the key still held from the climb does not start the next climb (several
-      // ledges have one climb straight above another, and nobody could stop on the knee or the back ledge between
-      // them without letting go on the exact tick). Let go, then press again to climb on.
-      if ((h.climbLock === 'up' && !up) || (h.climbLock === 'down' && !down)) h.climbLock = null;
-      if (act && !down) {
-        // (the action only pulls or rings here: holding on is ▼)
-        if (id === st.puller && atShard(st, h) && !curShard(st).loose) h.pull = true;
-        else if (id === st.soother && atEar(st, h) && !curShard(st).mite) h.ring = true;
-        if (id === st.soother && atEar(st, h) && curShard(st).mite) K.hintOnce(st, 'mite' + st.k + st.cur, id, 'A crystal mite is on it! Jump on it', 2.4);
-      }
-      if (act && down) { h.hold = true; h.crouch = true; } // (▼ + action: hold on, flat, without pulling or ringing)
-      else if (h.pull || h.ring) { /* busy pulling or ringing: stands still */ }
-      // (review, 2026-11-16) the action held with nothing to pull or ring no longer roots you to the spot: you walk on
-      else if (down) {
-        const c = h.climbLock === 'down' ? null : CLIMBS.find(c => c.up === s.n && overClimb(st, c, h, s.y));
-        if (c) { h.mode = 'climb'; h.s = c.i; h.ly = c.top + 2; h.lx = clamp(h.x - world(st, c.part, 0, h.ly).x, c.x0, c.x1); }
-        else { h.crouch = true; h.hold = true; }   // ▼ held: crouch and hold on tight
-      } else {
-        if (lr) { h.lx += lr * S.walk * sp * dt; h.face = lr; h.walkPh += dt * 10; }
-        const c = up && h.climbLock !== 'up' ? CLIMBS.find(c => c.down === s.n && overClimb(st, c, h, s.y)) : null;
-        if (c) { h.mode = 'climb'; h.s = c.i; h.ly = c.bot - 2; h.lx = clamp(h.x - world(st, c.part, 0, h.ly).x, c.x0, c.x1); }
-        else if (jumpP) { h.mode = 'air'; h.vx = lr * S.walk * S.air; h.vy = -S.jumpV * (wet ? 0.8 : 1); Sfx.play('cavegolemJump'); }
-        else if (h.lx < s.x0 || h.lx > s.x1) {
-          // off the end: onto a ledge at about the same height, or a fall
-          const o = world(st, s.part, h.lx, s.y), to = LEDGES.find(L => L !== s && Math.abs(origin(st, L).y - o.y) < 8 && o.x >= origin(st, L).x + L.x0 && o.x <= origin(st, L).x + L.x1);
-          if (to) { h.s = to.i; h.lx = o.x - origin(st, to).x; }
-          else { h.mode = 'air'; h.vx = lr * S.walk * S.air; h.vy = 0; }
-        }
-      }
-      place(st, h);
-    } else if (h.mode === 'climb') {
-      const c = SURF[h.s];
-      if (act) h.hold = true;
+  /* ---------- the giant ---------- */
+  function go(st, ph) { st.phase = ph; st.t = 0; st.ev = null; st.evN = 0; }
+  const roar = (st, k = 1) => { Sfx.play('cavegolemRoar'); Lens.kick(0, 10 * k); Lens.punch(0.05 * k); G.shake = Math.max(G.shake || 0, 0.45 * k); };
+  function giant(st, dt) {
+    const T = st.clock, ph = st.phase; let want = st.want, rate = 3.2, tilt = 0, hx = 0, ha = 0, open = 0.06, look = [0, 0.3], calm = st.calm, wk = 0;
+    // breath: in quicker than out
+    const old = st.brT; st.brT = (st.brT + dt / (st.awake > 0.5 ? S.breath * 0.7 : S.breath)) % 1; const u = st.brT; st.inhale = u < 0.46; if (!(ph === 'carry' && st.t > 6.5) && ph !== 'blast') st.flash = Math.max(0, st.flash - dt * 1.8); st.br = st.inhale ? -Math.cos(u / 0.46 * Math.PI) : Math.cos((u - 0.46) / 0.54 * Math.PI);
+    if (ph === 'climb') { ha = 0.05 + Math.sin(T * 0.5) * 0.012; open = 0.12 + 0.3 * (st.inhale ? Math.sin(u / 0.46 * Math.PI) : 0); if (u < old) Sfx.play('cavegolemSnore'); want[0] = { x: -170, y: -330 }; want[1] = { x: 170, y: -330 }; }
+    else if (ph === 'wake') {
+      const t = st.t; look = [0.8, 0.9]; if (t > 1.1 && !st.w1) { st.w1 = true; Sfx.play('caveGolemGroan'); Lens.kick(0, 5); HUD.say('Uh oh...', 1.6); } st.awake = clamp((t - 1.1) / 0.9, 0, 1); calm = t > 1.1 ? 0 : 1; if (t > 2.1) { open = t < 3.5 ? 1 : 0.2; look = t < 3.5 ? [0, -0.6] : [0.7, 0.6]; ha = t < 3.5 ? -0.05 : 0.02; }
+      if (t > 2.1 && !st.w2) { st.w2 = true; roar(st, 1.2); HUD.chapter(NAMES[1], 'Hold on!'); for (let i = 0; i < 14; i++) lump(st, (i / 13 - 0.5) * 1500, -1650 - (i * 97) % 200); } st.rise = clamp((t - 2.6) / 3.6, 0, 1); G.shake = Math.max(G.shake || 0, t > 2.6 && t < 6.2 ? 0.12 : 0);
+      want[0] = { x: -620, y: lerp(-150, st.T.sh0.y + 560, clamp((t - 2.6) / 2, 0, 1)) }; want[1] = { x: 620, y: lerp(-150, st.T.sh1.y + 560, clamp((t - 2.6) / 2, 0, 1)) }; if (t > 6 && !st.w3) { st.w3 = true; Sfx.play('cavegolemStomp'); Lens.kick(0, 16); st.dip = 34; for (let i = 0; i < 10; i++) lump(st, (i / 9 - 0.5) * 1300, st.T.head.y - 330); }
+      if (t > 6.7) { go(st, 'ride'); st.k = 1; HUD.chapter(NAMES[2], 'To the thorn in its hand'); }
+    }
+    else if (ph === 'ride' || ph === 'crown') {
+      const q = trouble(st, dt), c = ph === 'crown', far = st.h.filter(h => h.x < -520).length, mx = (st.h[0].x + st.h[1].x) / 2; wk = q.kind === 'stomp' ? 1 : 0; const Sy = st.T.sh0.y;
+      want[0] = c ? { x: -600, y: Sy + 380 + Math.sin(T * 2) * 60 } : { x: -1120, y: Sy + 40 + Math.sin(T * 0.8) * 60 }; want[1] = { x: 640, y: Sy + 480 + Math.sin(T * 1.7) * 60 }; look = [clamp(mx / 500, -1, 1), c ? -0.8 : 0.5]; ha = c ? 0 : clamp(mx / 6000, -0.08, 0.08); if (c) tilt = Math.sin(T * 1.15) * 0.05;
+      if (q.kind === 'swat') { const a = q.tell, y = c ? st.T.head.y - 392 : st.T.sh1.y - 236, k = clamp((q.t - a) / 0.62, 0, 1); rate = q.t < a ? 6 : 16; want[1] = q.t < a ? { x: 560, y: y - 150 } : q.t < a + 0.9 ? { x: lerp(560, -470, k), y: y + Math.sin(k * Math.PI) * (c ? -14 : 80) } : want[1]; look = [0.6, 0.2]; }
+      if (q.kind === 'blow') { const a = q.tell; hx = -46; ha = -0.1; look = [-1, 0.5]; open = q.t < a ? 0.7 * q.t / a : q.t < a + 1.15 ? 0.34 : 0.1; if (q.t > a && q.t < a + 1.15 && Math.random() < dt * 50) fx(st.T.head.x - 120, st.T.head.y + 110 + Math.random() * 60, (X, Y) => FX.smoke(X, Y, 1, 'rgba(235,250,255,0.6)', 9)); }
+      if (q.kind === 'rocks' && q.t < 0.5) open = 0.8;
+    }
+    else if (inside(st)) heartRoom(st, dt);
+    else if (ph === 'carry') carry(st, dt, v => { look = v.look; ha = v.ha; open = v.open; rate = v.rate; tilt = v.tilt || 0; });
+    else { // calm
+      const t = st.t; calm = clamp(t / 1.6, 0, 1); look = [0, t < 3 ? -0.9 : -0.6]; open = t < 1.4 ? 0.5 * (1 - t / 1.4) : t > 4.4 ? 0.22 : 0.05; ha = Math.sin(T * 0.9) * 0.02; const y = st.T.head.y; want[0] = { x: -560, y: y + 620 }; want[1] = t > 1.7 && t < 3.9 ? { x: 350, y: y - 420 } : { x: 600, y: y + 640 }; rate = 7; st.shield = approach(st.shield, t > 1.7 && t < 3.8 ? 1 : 0, dt * 3);
+      if (t > 1.5 && !st.c1) { st.c1 = true; st.slab = { x: 40, y: y - 1000, vy: 60, a: 0.3, done: false }; Sfx.play('cavegolemRoofTinkle'); HUD.say('Look out!', 1.2); }
+      if (st.slab && !st.slab.done) { st.slab.vy += 900 * dt; st.slab.y += st.slab.vy * dt; if (st.slab.y > y - 520) { st.slab.done = true; Sfx.play('cavegolemStomp'); Lens.kick(0, 14); Lens.punch(0.06); st.dip = 20; for (let i = 0; i < 16; i++) lump(st, 40 + (i - 8) * 26, y - 530, 1); fx(40, y - 520, (X, Y) => { FX.hit(X, Y, { k: 1.5 }); FX.smoke(X, Y, 14, 'rgba(200,220,215,0.8)', 22); }); } }
+      if (t > 3.2 && !st.c2) { st.c2 = true; Sfx.play('caveGolemSigh'); HUD.chapter('A Giant Friend', ''); } if (t > 4.6 && !st.c3) { st.c3 = true; Sfx.play('caveCheer'); for (const h of st.h) mood(h, 'happy', 9); } if (t > 7 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
+      st.light = clamp((t - 0.2) / 1.8, 0, 1);
+    }
+    for (const i of [0, 1]) { const q = st.wr[i], k = Math.min(1, dt * rate); q.x += (want[i].x - q.x) * k; q.y += (want[i].y - q.y) * k; }
+    // which side of a forearm and a hand is up: they turn over when the arm swings across
+    for (const i of [0, 1]) { const c = Math.cos(st.T['fo' + i].dir), g = Math.cos(st.T['ha' + i].dir); if (Math.abs(c) > 0.25) st.fk[i] = approach(st.fk[i], (i ? 1 : -1) * Math.sign(c), dt * 7); if (Math.abs(g) > 0.25) st.hk[i] = approach(st.hk[i], -Math.sign(g), dt * 7); }
+    if (ph === 'climb') st.awake = 0; st.calm = approach(st.calm, ph === 'climb' ? 1 : ph === 'ride' || ph === 'wake' ? 0 : ph === 'calm' ? calm : ph === 'carry' ? st.cCalm : ph === 'heart' ? 0.35 : ph === 'blast' ? 1 : 0.12, dt * 1.6);
+    st.tilt = lerp(st.tilt, tilt, Math.min(1, dt * 3)); st.hx = lerp(st.hx, hx, Math.min(1, dt * 5)); st.ha = lerp(st.ha, ha, Math.min(1, dt * 4)); st.open = lerp(st.open, open, Math.min(1, dt * 9)); st.look = [lerp(st.look[0], look[0], Math.min(1, dt * 5)), lerp(st.look[1], look[1], Math.min(1, dt * 5))]; st.dip *= Math.exp(-dt * 6);
+    st.walk = approach(st.walk, wk, dt * 4); st.wv = lerp(st.wv, wk * 150, Math.min(1, dt * 3)); st.wx += st.wv * dt; st.blink = st.awake > 0.9 ? (T % 3.7 < 0.13 ? 1 : 0) : 1 - st.awake;
+  }
+  // it holds them up to its face, has a look, and opens its chest
+  function carry(st, dt, set) {
+    const t = st.t, y = st.T.head.y, cy = st.T.chest.y; st.cCalm = t < 0.9 ? 0.1 : 0.55; const v = { look: [-0.9, 0.7], ha: 0, open: 0.06, rate: 3.4 }; st.chest = clamp((t - 4.4) / 0.9, 0, 1);
+    if (t < 1) st.want[0] = { x: -980, y: y + 330 }; else if (t < 3.9) { st.want[0] = { x: -560, y: y + 170 }; v.look = [-0.7, 0.55]; v.ha = -0.05 - 0.05 * Math.sin(t * 1.4); } else { st.want[0] = { x: -480, y: cy + 90 }; v.look = [-0.3, 1]; v.ha = -0.03; }
+    if (t > 0.2 && !st.v0) { st.v0 = true; HUD.say('It has us!', 1.6); Sfx.play('caveGolemGroan'); for (const h of st.h) mood(h, 'scared', 1.9); } if (t > 2 && !st.v1) { st.v1 = true; HUD.say('It is looking at us...', 1.8); for (const h of st.h) mood(h, 'wow', 2); Sfx.play('caveCrystalRing'); }
+    if (t > 4.3 && !st.v2) { st.v2 = true; Sfx.play('cavegolemWallCrack'); Lens.kick(0, 5); HUD.say('It wants to show us something', 2); for (let i = 0; i < 6; i++) lump(st, (i - 3) * 60, cy - 60); }
+    if (t > 6) for (const h of st.h) if (h.st === 'held') { h.st = 'leap'; h.t = -h.id * 0.12; h.fx = h.x; h.fy = h.y; Sfx.play('cavegolemJump'); } if (t > 6.55) st.flash = Math.min(1, st.flash + dt * 4);
+    if (t > 6.95) { go(st, 'heart'); st.chest = 0; st.beatT = S.beat * 0.4; for (const h of st.h) Object.assign(h, { st: 'run', s: null, x: RX + (h.id ? 70 : -70), y: -330, vx: 0, vy: 0, last: 'room', lastX: h.id ? 70 : -70, inv: 1, mood: 'wow', moodT: 1.6 }); st.cut = true; HUD.chapter(NAMES[3], 'Jump with the beat'); } set(v);
+  }
+  // inside: every beat lifts the ribs. A jump close to it goes twice as high
+  function heartRoom(st, dt) {
+    const per = S.beat * (st.gold ? 1.15 : 1), q = st.th[2]; st.pound = Math.max(0, st.pound - dt * 3.4); st.beatT += dt;
+    if (st.beatT >= per) { st.beatT -= per; st.beatN++; st.pound = 1; Sfx.play('cavegolemBeat'); Lens.kick(0, -4); for (const h of st.h) if (h.st === 'run' && st.phase === 'heart') { if (h.s && h.s !== 'htop' && !h.hold) { h.hop = true; } else if (!h.s && h.jt !== undefined && st.clock - h.jt < S.beatWin && h.vy < 0) beatJump(st, h); } }
+    if (st.phase === 'heart') { if (q.hot > 0) { const e = st.ev || (st.ev = { kind: 'beat', t: 0, tell: 0.75 + (st.gold ? S.goldTell : 0), hit: false }); e.t += dt; if (e.t >= e.tell && !e.hit) { e.hit = true; q.hot = 0; st.pound = 1; st.stats.stomps++; Sfx.play('cavegolemPound'); Lens.kick(0, -14); Lens.punch(0.05); const [x, y] = spot(st, 'htop', 0); fx(x, y + 130, (X, Y) => { FX.ring(X, Y, 330, '#ff8a7a', 12); }); for (const h of st.h) if (h.st === 'run' && (h.s === 'htop' || (h.s && /^rb[45]$/.test(h.s)))) { if (h.hold) mood(h, 'focus', 0.5); else knock(st, h, (h.x < x ? -1 : 1) * 330, -430, 'Ba-dum!'); } } if (e.t > e.tell + 0.4) st.ev = null; } else if (st.ev && (st.ev.t += dt) > st.ev.tell + 0.4) st.ev = null; }
+    else { // the light takes them up and out
+      const t = st.t; for (const h of st.h) { h.s = null; h.st = 'blast'; const k = clamp((t - 0.7) / 0.9, 0, 1); h.x = lerp(h.x, RX + (h.id ? 40 : -40), Math.min(1, dt * 4)); h.y = (h.by === undefined ? (h.by = h.y) : h.by) - 40 * Math.min(1, t) - k * k * 1500; h.mood = 'wow'; } if (t > 0.7 && !st.b1) { st.b1 = true; Sfx.play('cavegolemWhoosh'); Lens.punch(0.08); } if (t > 1.25) st.flash = Math.min(1, st.flash + dt * 6);
+      if (t > 1.75) { go(st, 'crown'); st.k = 3; st.cut = true; for (const h of st.h) Object.assign(h, { st: 'run', s: null, x: st.T.head.x + (h.id ? 70 : -70), y: st.T.head.y - 250, vx: h.id ? 60 : -60, vy: -760, boing: true, last: 'head', lastX: h.id ? 70 : -70, inv: 1.4, mood: 'happy', moodT: 1.2 }); roar(st, 0.9); fx(st.T.head.x, st.T.head.y - 250, (X, Y) => { FX.boom(X, Y, 1); FX.sparks(X, Y, 40, '#8ff5e8', null, 0.7, 560); }); HUD.chapter(NAMES[4], 'One more thorn!'); for (let i = 0; i < 12; i++) lump(st, (i - 6) * 90, st.T.head.y - 700); }
+    }
+  }
+  function beatJump(st, h) { h.s = null; h.vy = -S.beatV; h.boing = true; h.jt = undefined; h.big = st.clock; st.stats.beats++; Sfx.play('caveBoing'); mood(h, 'happy', 0.6); fx(h.x, h.y, (X, Y) => { FX.ring(X, Y, 80, '#ffb0a0', 7); FX.sparks(X, Y, 10, '#ffd0c0'); }); }
+  // loose stone, only to look at
+  const lump = (st, x, y, up = 0) => st.fly.push({ x, y, vx: (Math.random() - 0.5) * (up ? 900 : 160), vy: up ? -Math.random() * 420 : Math.random() * 60, a: Math.random() * 6, w: (Math.random() - 0.5) * 8, t: 0, s: 14 + Math.random() * 30, k: Math.floor(Math.random() * 4) });
+
+  /* ---------- the trouble it makes ---------- */
+  function trouble(st, dt) {
+    const c = st.phase === 'crown', Q = thorn(st); if (!st.ev) {
+      const n = st.evN++, onArm = st.h.filter(h => h.x < -470 && h.st !== 'spore').length, alt = n >> 1 & 1; let kind = n % 2 === 0 ? 'stomp' : c ? (alt ? 'rocks' : 'swat') : onArm ? (alt ? 'rocks' : 'blow') : alt ? 'rocks' : 'swat'; if (n === 0 && !c) kind = 'stomp';
+      st.ev = { kind, t: 0, tell: (kind === 'rocks' ? 0.2 : S.tell) + (st.gold ? S.goldTell : 0), hit: false }; if (kind === 'stomp') { st.stepN++; st.stepU = 0; Sfx.play('cavegolemStompTell'); } if (kind === 'swat') Sfx.play('cavegolemScratchTell'); if (kind === 'blow') Sfx.play('cavegolemInhale');
+    }
+    const q = st.ev, D = S[q.kind] + (st.gold ? S.goldTell : 0), a = q.tell; q.t += dt;
+    if (q.kind === 'stomp') {
+      st.stepU = q.t < a ? q.t / a * 0.999 : 1; if (q.t >= a && !q.hit) { q.hit = true; st.stepU = 1; st.dip = 46; st.stats.stomps++; Sfx.play('cavegolemStomp'); Lens.kick(0, 18); G.shake = Math.max(G.shake || 0, 0.35); for (let i = 0; i < 5; i++) lump(st, (Math.random() - 0.5) * 1500, st.T.head.y - 420);
+        for (const h of st.h) if (h.st === 'run' && h.s && !h.hold) { knock(st, h, (Math.random() - 0.5) * 260, -430, 'Whoa!'); } else if (h.hold) { mood(h, 'focus', 0.5); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 4, 'rgba(210,225,220,0.8)')); } }
+    } else if (q.kind === 'swat') {
+      if (q.t >= a && !q.hit) { q.hit = true; Sfx.play('cavegolemScratch'); } if (q.t > a && q.t < a + 0.75) { const w = st.T.ha1; for (const h of st.h) if (h.st === 'run' && !h.hold && h.inv <= 0 && Math.abs(h.x - w.x) < 120 && h.y - w.y < 235 && h.y - w.y > -90) knock(st, h, -430, -360, 'Swat!'); }
+    } else if (q.kind === 'blow') {
+      if (q.t >= a && !q.hit) { q.hit = true; Sfx.play('cavegolemBlow'); } q.on = q.t > a && q.t < a + 1.15; if (q.on) for (const h of st.h) if (h.st === 'run' && h.x < -430) { if (h.hold) mood(h, 'focus', 0.3); else if (h.s) { knock(st, h, -330, -300, 'Whoosh!'); } else h.vx -= 900 * dt; }
+    } else if (!q.hit && q.t >= a) {
+      q.hit = true; Sfx.play('cavegolemRoofTinkle'); G.shake = Math.max(G.shake || 0, 0.15); const E = st.phase === 'crown' ? ['head'] : null;
+      for (const h of st.h) if (h.st === 'run') drop(st, h.s || h.last, h.lx, 0); for (let i = 0; i < 2; i++) { const n = E ? 'head' : st.h[i].s || st.h[i].last, p = SURF[n].pts; drop(st, n, lerp(p[0][0], p[p.length - 1][0], 0.12 + Math.random() * 0.76), 0.35 + i * 0.2); }
+    }
+    if (Q && Q.hot && q.hit && q.t > a + (q.kind === 'stomp' ? 0.25 : q.kind === 'rocks' ? S.rockT : 0.95)) Q.hot = 0; if (q.t > D) st.ev = null; return q;
+  }
+  function drop(st, on, lx, wait) { if (!SURF[on].on(st)) return; const p = SURF[on].pts; st.rocks.push({ on, lx: clamp(lx, p[0][0] + 10, p[p.length - 1][0] - 10), t: -wait, v: Math.floor(Math.random() * 4) }); }
+  function rocks(st, dt) {
+    const D = S.rockT + (st.gold ? S.goldTell : 0); for (const q of st.rocks) {
+      q.t += dt; if (q.t < D || q.done) continue; q.done = true; const [x, y] = spot(st, q.on, q.lx); Sfx.play('cavegolemRoofHit'); Lens.kick(0, 5); fx(x, y - 10, (X, Y) => { FX.hit(X, Y, { k: 0.8, col: '#cfeee6' }); FX.shards(X, Y, 14, ['#8fa0a0', '#c9d6d0', '#5b6d74'], 320); });
+      for (const h of st.h) if (h.st === 'run' && h.inv <= 0 && Math.abs(h.x - x) < 54 && h.y - y < 24 && h.y - y > -90) { h.stun = 0.75; knock(st, h, (h.x < x ? -1 : 1) * 190, -260, 'Bonk!'); mood(h, 'dizzy', 0.9); Sfx.play('cavegolemBonk'); }
+    } st.rocks = st.rocks.filter(q => !q.done);
+  }
+  function knock(st, h, vx, vy, word) {
+    if (h.inv > 0) return; h.s = null; h.vx = vx; h.vy = vy; h.stun = Math.max(h.stun, 0.4); h.inv = 1.1; h.pull = 0; h.hold = 0; mood(h, 'wow', 0.8); st.stats.knocks++; Sfx.play('cavegolemBonk'); say(st, h.x, h.y - 80, word, '#ffd0a0', 28); help(st);
+  }
+  const help = st => { if (!st.gold && K.both(st) && (st.stats.tumbles >= 3 || st.stats.knocks >= 9)) { st.gold = true; st.stats.helps++; K.goldHelp(st, 'Gold help: you see its next move earlier'); } };
+
+  /* ---------- the heroes ---------- */
+  function hero(st, h, dt) {
+    const p = G.players[h.id], i = G.introT > 0 || h.stun > 0 || !free(st) || (st.phase === 'climb' && st.t < 1.2) ? NO_INPUT : p.input, ph = st.phase; h.t += dt; h.stun = Math.max(0, h.stun - dt); h.inv = Math.max(0, h.inv - dt); h.pull = Math.max(0, h.pull - dt); h.sq = Math.max(0, h.sq - dt * 5); if (h.moodT > 0 && (h.moodT -= dt) <= 0) h.mood = '';
+    if (h.st === 'held') { const T = st.T.ha0, k = Math.min(1, h.t / 0.5), x = T.x + (h.id ? 46 : -34), y = T.y - 122; if (k < 1) { h.x = lerp(h.x, x, k); h.y = lerp(h.y, y, k); } else { h.x = x; h.y = y; } h.face = 1; return; }
+    if (h.st === 'leap') { const u = clamp(h.t / 0.6, 0, 1), T = st.T.chest; h.x = lerp(h.fx, T.x, u); h.y = lerp(h.fy, T.y - 100, u) - Math.sin(u * Math.PI) * 90; h.face = 1; return; } if (h.st === 'blast') return;
+    if (h.st === 'spore') { const u = clamp(h.t / S.spore, 0, 1), [x, y] = home(st, h); h.x = lerp(h.fx, x, K.smooth(u)) + Math.sin(h.t * 5) * 14 * (1 - u); h.y = lerp(h.fy, y - 120, K.smooth(u)); if (u >= 1) { h.st = 'run'; h.s = null; h.vx = 0; h.vy = 0; h.inv = 1.2; } return; }
+    const lr = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (lr && h.pull <= 0) h.face = lr;
+    if (h.s) { // on an edge: carried with its stone
+      let s = SURF[h.s]; if (!s.on(st)) { h.s = null; h.vy = -60; h.vx = 0; }
       else {
-        h.ly += ((down ? 1 : 0) - (up ? 1 : 0)) * S.climb * sp * dt;
-        h.lx += lr * S.climb * 0.7 * dt; if (lr) h.face = lr;
-        if (up || down) h.walkPh += dt * 8;
-        if (h.lx < c.x0 - 6 || h.lx > c.x1 + 6) { place(st, h); h.mode = 'air'; h.vx = lr * 80; h.vy = 0; }
-        else if (h.ly <= c.top) { const L = SURF[SI[c.up]]; place(st, h); h.mode = 'stand'; h.s = L.i; h.lx = h.x - origin(st, L).x; h.lx = clamp(h.lx, L.x0, L.x1); h.climbLock = 'up'; }
-        else if (h.ly >= c.bot) { const L = SURF[SI[c.down]]; place(st, h); h.mode = 'stand'; h.s = L.i; h.lx = clamp(h.x - origin(st, L).x, L.x0, L.x1); h.climbLock = 'down'; }
-      }
-      place(st, h);
-    } else if (h.mode === 'air') {
-      if (ctl) h.vx = approach(h.vx, lr * S.walk * S.air * sp, 900 * dt);
-      h.vy = Math.min(S.maxFall * (wet ? 0.4 : 1), h.vy + S.grav * (wet ? 0.45 : 1) * dt);
-      const y0 = h.y;
-      h.x += h.vx * dt; h.y += h.vy * dt;
-      if (lr) h.face = lr;
-      if (h.vy >= 0) {
-        for (let n = 0; n < LEDGES.length; n++) {
-          const L = LEDGES[n], a = prev[n], b = now[n];
-          if (y0 <= a.y + 3 && h.y >= b.y && h.x >= b.x + L.x0 - 4 && h.x <= b.x + L.x1 + 4) { land(st, id, h, L, b); break; }
-        }
-      }
-      if (h.mode === 'air' && up && h.knockT <= 0) {
-        const c = CLIMBS.find(c => { const o = world(st, c.part, 0, clamp(h.y, c.top, c.bot)); return h.y > c.top + 4 && h.y < c.bot - 4 && h.x >= o.x + c.x0 - 4 && h.x <= o.x + c.x1 + 4; });
-        if (c) { h.mode = 'climb'; h.s = c.i; h.ly = h.y; h.lx = clamp(h.x - world(st, c.part, 0, h.y).x, c.x0, c.x1); h.vx = h.vy = 0; Sfx.play('cavegolemGrip'); }
-      }
-      if (h.mode === 'air' && h.y > -6) tumble(st, id);
-    }
-  }
-  const overClimb = (st, c, h, y) => { const o = world(st, c.part, 0, y); return h.x >= o.x + c.x0 - 2 && h.x <= o.x + c.x1 + 2; };
-  function land(st, id, h, L, o) {
-    h.mode = 'stand'; h.s = L.i; h.lx = clamp(h.x - o.x, L.x0, L.x1); h.vx = h.vy = 0; h.landT = st.T;
-    place(st, h);
-    // landing on a mite pops it
-    const sh = curShard(st);
-    if (sh && sh.mite && dist(heroC(h), spotXY(st, sh.ear, 30)) < 30) { sh.mite = false; st.stats.mites++; Sfx.play('cavegolemMitePop'); K.spark(st, X0 + h.x, scrY(st, h.y), 8, [K.GLOW.teal, '#ffffff']); K.pop(st, X0 + h.x, scrY(st, h.y) - 50, 'Pop!', '#bff8ef', 16); }
-    else Sfx.play('cavegolemLand');
-  }
-  // a rising ledge picks up anyone standing just above it (the arm lift, a swinging foot)
-  function pickup(st, prev, now) {
-    for (const h of st.h) {
-      // (never off the body itself: the forearm passes the end of the rib ledge on every rise, and used to carry the
-      // ringer at the chest's teal crystal away for a whole 10 s cycle, again and again)
-      if (h.mode !== 'stand' || SURF[h.s].part === 'body') continue;
-      for (let n = 0; n < LEDGES.length; n++) {
-        const L = LEDGES[n]; if (L.i === h.s || L.part === 'body') continue;
-        const a = prev[n], b = now[n];
-        if (a.y > h.y + 0.5 && b.y <= h.y + 0.5 && h.x >= b.x + L.x0 && h.x <= b.x + L.x1) { h.s = L.i; h.lx = h.x - b.x; place(st, h); break; }
+        const wake = ph === 'wake' && st.t > 1.1; h.hold = i.down || wake ? Math.min(1, h.hold + dt * 9) || 0.01 : 0; if (h.hold > 0 && h.hold - dt * 9 <= 0.02 && i.down) Sfx.play('cavegolemLand'); if (i.act) h.hold = h.hold > 0 && i.down ? h.hold : wake ? h.hold : 0;
+        const T = st.T[s.p]; h.vx = h.hold || h.pull > 0 ? 0 : approach(h.vx, lr * S.run, 2600 * dt); h.lx += h.vx * dt * Math.cos(T.a); const a = s.pts[0][0], b = s.pts[s.pts.length - 1][0];
+        if (h.lx < a || h.lx > b) { const e = h.lx < a ? 0 : 1, n = link(st, h.s, e); if (n) { h.s = n.n; h.lx = e ? n.pts[0][0] + 2 : n.pts[n.pts.length - 1][0] - 2; s = n; } else if (h.s === 'ground') h.lx = clamp(h.lx, a, b); else { h.last = h.s; h.lastX = clamp(h.lx, a + 30, b - 30); const [x, y] = P2(T, clamp(h.lx, a - 3, b + 3), e ? s.pts[s.pts.length - 1][1] : s.pts[0][1]); h.x = x; h.y = y; h.s = null; h.vy = 0; h.cy = 0.09; } }
+        if (h.s) { const [x, y] = spot(st, h.s, h.lx); h.x = x; h.y = y; h.vy = 0; h.last = h.s; h.lastX = h.lx; h.boing = false; }
+        // the snore: whoever stands under its nose goes up with the breath in
+        if (h.s === 'chest' && ph === 'climb' && Math.abs(h.lx) < 112 && st.inhale && st.brT > 0.06 && st.brT < 0.26) { h.s = null; h.vy = -120; h.wind = true; Sfx.play('cavegolemWind'); mood(h, 'wow', 1.4); }
+        if (h.s && p.pendingJump && !h.hold && h.pull <= 0 && i !== NO_INPUT) { if (ph === 'heart' && h.s !== 'htop' && st.beatN && st.beatT < S.beatWin) beatJump(st, h); else jump(st, h); } if (h.hop) { h.hop = false; if (h.s) { h.s = null; h.vy = -250; h.jt = st.clock; h.hopT = st.clock; } }
       }
     }
+    if (!h.s) { // in the air
+      h.hold = 0; h.cy = Math.max(0, h.cy - dt); if (p.pendingJump && h.cy > 0 && i !== NO_INPUT) { h.cy = 0; jump(st, h); }
+      const ox = h.x, oy = h.y, inW = h.wind && ph === 'climb' && Math.abs(h.x) < 150 && h.y > st.T.collar.y - 74; if (inW && (st.inhale || h.vy < -60)) h.vy = lerp(h.vy, S.wind, Math.min(1, dt * 6)); else { if (h.wind && !inW) h.wind = false; h.vy = Math.min(S.maxFall, h.vy + S.grav * dt * (h.vy < 0 && !i.jump && !h.boing && h.stun <= 0 ? 1.55 : 1)); }
+      if (h.stun <= 0) h.vx = approach(h.vx, lr * S.run, (lr ? 1500 : 700) * dt); h.x += h.vx * dt; h.y += h.vy * dt; if (seated(st)) h.x = clamp(h.x, -1740, 1740); if (ph === 'heart') { h.x = clamp(h.x, RX - 540, RX + 540); if (h.hopT && st.clock - h.hopT < 0.24 && p.pendingJump && i !== NO_INPUT) { h.hopT = 0; beatJump(st, h); } }
+      if (h.vy > 0) {
+        if (seated(st)) for (const s of [-1, 1]) if (Math.abs(h.x - s * S.shroom) < 104 && h.y > -98 && oy <= -80) { h.y = -98; h.vy = -S.boing; h.boing = true; st['sm' + (s > 0 ? 1 : 0)] = st.clock; h.vx = lr * S.run * 0.7; Sfx.play('caveBoing'); fx(h.x, -90, (X, Y) => { FX.ring(X, Y, 90, '#c9fff0', 7); FX.sparks(X, Y, 10, '#c9fff0'); }); return; }
+        for (const n in SURF) { const s = SURF[n]; if (!s.on(st)) continue; const T = st.T[s.p], [x1, y1] = L2(T, h.x, h.y), [, y0] = L2(T, ox, oy), a = s.pts[0][0], b = s.pts[s.pts.length - 1][0]; if (x1 < a - 8 || x1 > b + 8) continue; const y = yAt(s.pts, clamp(x1, a, b)); if (y1 >= y && y0 <= y + 14 + Math.abs(h.vx) * dt) { h.s = n; h.lx = clamp(x1, a, b); h.sq = clamp(h.vy / 900, 0, 1); h.wind = false; if (h.vy > 260) { Sfx.play('cavegolemLand'); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 4, 'rgba(200,220,210,0.7)')); } h.vy = 0; const [X, Y] = spot(st, n, h.lx); h.x = X; h.y = Y; break; } }
+      }
+      const low = ph === 'heart' ? 500 : ph === 'crown' || ph === 'calm' ? st.T.head.y + 170 : st.rise > 0.5 ? st.T.collar.y + 460 : 400; if (h.y > low) tumble(st, h);
+    }
   }
-  function knock(st, id, vx, vy, t) {
-    const h = st.h[id]; if (h.mode === 'tumble') return;
-    place(st, h); h.mode = 'air'; h.vx = vx; h.vy = vy; h.knockT = t || 0.35;
+  function jump(st, h) { h.s = null; h.vy = -S.jumpV; h.boing = false; h.cy = 0; h.jt = st.clock; Sfx.play('cavegolemJump'); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 3, 'rgba(200,220,210,0.7)')); }
+  // where a spore takes a hero: to the friend, or to the last good spot
+  function home(st, h) { const o = st.h[1 - h.id], n = o.st === 'run' && o.s && o.s !== 'ground' && SURF[o.s].on(st) ? o.s : SURF[h.last] && SURF[h.last].on(st) ? h.last : st.phase === 'crown' ? 'head' : st.phase === 'heart' ? 'room' : 'collar', p = SURF[n].pts; return spot(st, n, clamp(n === o.s ? o.lx + (o.lx > 0 ? -60 : 60) : h.lastX, p[0][0] + 40, p[p.length - 1][0] - 40)); }
+  function tumble(st, h) { h.st = 'spore'; h.t = 0; const v = Lens.view(); h.fx = clamp(h.x, v.x + 80, v.x + v.w - 80); h.fy = Math.min(h.y, v.y + v.h + 60); h.s = null; h.stun = 0; h.hold = 0; st.stats.tumbles++; Sfx.play('cavegolemTumble'); mood(h, 'scared', 1.4); help(st); }
+
+  // both at once: one notch
+  function heave(st, dt) {
+    const q = thorn(st); if (!q || q.out) return; q.cd = Math.max(0, q.cd - dt); q.sh = Math.max(0, q.sh - dt * 3); const near = st.h.map(h => atThorn(h, q)); q.near = near; q.beat = near[0] && near[1] && q.cd <= 0 && !q.hot ? q.beat + dt : 0;
+    for (const h of st.h) { const p = G.players[h.id]; if (!p.pendingAct || !near[h.id] || h.stun > 0 || q.cd > 0 || q.hot > 0 || h.pull > 0 || G.introT > 0) continue; h.pull = S.heaveWin; h.hold = 0; h.vx = 0; h.face = h.lx < q.lx ? 1 : -1; q.sh = Math.max(q.sh, 0.4); Sfx.play('cavegolemHeaveGrunt', h.id); K.ofx(st, h.id).dust = 1; if (!near[1 - h.id]) say(st, h.x, h.y - 84, 'Together!', '#c9fff4', 24); }
+    if (st.h[0].pull > 0 && st.h[1].pull > 0 && !q.hot && q.cd <= 0) {
+      q.got++; q.cd = 0.62; q.sh = 1; for (const h of st.h) { h.pull = 0.34; h.sq = 0.5; } const [x, y] = spot(st, q.on, q.lx, 60); Sfx.play('cavegolemHeave'); Lens.punch(0.05); Lens.kick(0, -8); fx(x, y, (X, Y) => { FX.ring(X, Y, 100, '#ff9a8a', 7); FX.sparks(X, Y, 18, '#ffb0a0'); });
+      if (st.phase !== 'climb' && q.got < q.n) { q.hot = 1; q.near2 = 0; if (st.phase !== 'heart') { st.ev = null; q.wait = true; } }
+      if (q.got < q.n) { say(st, x, y - 140, q.got === q.n - 1 ? 'Nearly!' : ['Heave!', 'Ho!', 'And heave!'][(q.got - 1) % 3], '#ffe08a', 34); if (st.awake > 0.5) { Sfx.play('cavegolemFlinch'); st.dip = -16; } } else out(st, q, x, y);
+    }
   }
-  function tumble(st, id) {
-    const h = st.h[id];
-    h.mode = 'tumble'; h.tumbleT = S.tumbleT; h.y = 0; h.vy = 0;
-    st.stats.tumbles++; rageUp(st, S.rage.tumble);
-    Sfx.play('caveBoing'); Sfx.play('cavegolemTumble');
-    K.pop(st, X0 + h.x, scrY(st, -40), 'Boing!', '#ffffff', 18);
-    bad(st, NAMES[id] + ' tumbled into the mushrooms!');
+  function out(st, q, x, y) {
+    q.out = true; q.outT = st.clock; st.stats.thorns++; Sfx.play('cavegolemShardOut'); Lens.punch(0.1); Lumen.flash('#c9fff4', 0.4); say(st, x, y - 110, st.phase === 'crown' ? 'It is out!' : 'Got it!', '#fff2b0', 44); fx(x, y, (X, Y) => { FX.boom(X, Y, 1); FX.sparks(X, Y, 40, '#8ff5e8', null, 0.7, 520); });
+    for (const h of st.h) { mood(h, 'happy', 1.2); h.pull = 0; if (h.s === q.on) { h.s = null; h.vy = -380; h.vx = (h.lx < q.lx ? -1 : 1) * 60; h.stun = 0.25; } }
+    if (st.phase === 'climb') go(st, 'wake'); else if (st.phase === 'ride') { go(st, 'carry'); for (const h of st.h) { h.st = 'held'; h.t = 0; h.s = null; h.vx = h.vy = 0; h.hold = 0; } } else if (st.phase === 'heart') { go(st, 'blast'); st.flash = 0.2; for (const h of st.h) h.by = undefined; Sfx.play('caveSting'); } else { go(st, 'calm'); st.rocks = []; Sfx.play('caveSting'); }
   }
-  function bad(st, text) {
-    st.rc.bad++;
-    if (text) K.msg(st, text, '#ffd0c8', 2.2);
-    if (st.rc.bad >= 3 && !st.goldUsed && K.both(st)) {
-      st.goldUsed = true; st.gold = true;
-      K.goldHelp(st, 'Gold chime! It rings twice as far, stomps warn earlier and its temper rises slower');
+  const partOf = st => (st.phase === 'climb' ? 0 : st.phase === 'ride' ? 1 : st.phase === 'heart' ? 2 : st.phase === 'crown' || st.phase === 'calm' ? 3 : -1);
+  function gems(st) { const k = partOf(st); for (const g of st.gems) { if (g.got || g.part !== k) continue; const [x, y] = spot(st, g.on, g.lx, g.up); g.x = x; g.y = y; for (const h of st.h) if (h.st === 'run' && Math.abs(h.x - x) < 40 && Math.abs(h.y - 24 - y) < 46) { g.got = true; st.nGem++; Sfx.play('caveGem', 1 + (st.nGem % 8) * 0.06); fx(x, y, (X, Y) => { FX.glint(X, Y, '#ffffff', 11); FX.sparks(X, Y, 5, K.art.GEMS[g.col]); }); break; } } }
+  function crabs(st, dt) {
+    const k = partOf(st); for (const c of st.crabs) {
+      if (c.dead || c.part !== k || !SURF[c.on].on(st)) continue; c.t += dt; c.lx += c.d * 46 * dt; if (Math.abs(c.lx - c.x0) > 62) { c.d = c.lx > c.x0 ? -1 : 1; } const [x, y] = spot(st, c.on, c.lx); c.x = x; c.y = y;
+      for (const h of st.h) { if (h.st !== 'run' || Math.abs(h.x - x) > 42 || h.y - y > 20 || h.y - y < -64) continue; if (!h.s && h.vy > 40 && h.y < y - 8) { c.dead = true; h.vy = -470; st.stats.crabs++; st.nGem += 3; Sfx.play('cavegolemMitePop'); say(st, x, y - 60, '+3', '#ffe08a', 26); fx(x, y - 16, (X, Y) => { FX.sparks(X, Y, 18, '#ffb0c8'); FX.shards(X, Y, 10, ['#ff7fa8', '#ffc9d8'], 260); }); break; } else if (h.inv <= 0 && h.stun <= 0) { Sfx.play('cavegolemMitePinch'); knock(st, h, Math.sign(h.x - x || 1) * 210, -240, 'Ouch!'); } }
     }
   }
 
-  /* ---------- stomps, scratches, arches, the fist, geysers, roof crystals ---------- */
-  function events(st, dt, gt0) {
-    // a footfall every 4 s
-    const si = stompIn(st);
-    if (si < tellT(st) && !st.toldStomp) { st.toldStomp = true; Sfx.play('cavegolemStompTell'); }
-    if (Math.floor(st.gt / S.step) > Math.floor(gt0 / S.step)) {
-      st.toldStomp = false;
-      Sfx.play('cavegolemStomp'); G.shake = 0.4; st.stats.stomps++;
-      for (let x = -200; x <= 200; x += 40) K.dust(st, X0 + x + (Math.random() - 0.5) * 30, scrY(st, -4), 'rgba(200,240,235,0.8)', 2);
-      for (let id = 0; id < 2; id++) {
-        const h = st.h[id]; K.ofx(st, id).dust = 2.5;
-        if ((h.mode === 'stand' || h.mode === 'climb') && !h.hold && !h.pull && !inHollow(h)) {
-          knock(st, id, (h.x >= 0 ? 1 : -1) * (60 + Math.random() * 90), -250);
-          st.stats.shaken++; Sfx.play('cavegolemShake');
-          K.hint(st, id, h.mode === 'climb' ? 'On a climb, hold ' + K.key(id, 'act') + ' when it stomps!' : 'Hold ' + K.key(id, 'down') + ' to hold on when it stomps!', 2);
-        }
-      }
-    }
-    const sh = curShard(st);
-    // scratches (stretch 2 on): the eye looks, a hand lifts, then it sweeps the next shard's spot
-    if (st.k >= 1 && sh) {
-      if (!st.scratch) { st.scratchT -= dt; if (st.scratchT <= 0) { const p = spotXY(st, sh.at, 30); st.scratch = { t: 0, x: p.x, y: p.y, hit: [false, false], sh: sh.at }; Sfx.play('cavegolemScratchTell'); } }
-      else {
-        const sc = st.scratch; sc.t += dt; const p = spotXY(st, sc.sh, 30); sc.x = p.x; sc.y = p.y;
-        if (sc.t >= S.scratchTell && !sc.swept) { sc.swept = true; Sfx.play('cavegolemScratch'); }
-        if (sc.t >= S.scratchTell && sc.t < S.scratchTell + S.scratchT) {
-          for (let id = 0; id < 2; id++) {
-            const h = st.h[id];
-            if (sc.hit[id] || h.mode === 'tumble' || h.crouch || inHollow(h) || (h.mode === 'climb' && h.hold)) continue;
-            if (dist(heroC(h), sc) < S.scratchR) { sc.hit[id] = true; knock(st, id, (h.x >= sc.x ? 1 : -1) * 230, -170); st.stats.brushed++; rageUp(st, S.rage.brush); bad(st, NAMES[id] + ' got brushed off! Crouch ▼ when the hand comes'); }
-          }
-        }
-        if (sc.t > S.scratchTell + S.scratchT) { st.scratch = null; st.scratchT = S.scratchEvery; }
-      }
-    }
-    // low arches (stretch 4)
-    if (st.k === 3) {
-      if (!st.arch) { st.archT -= dt; if (st.archT <= 0) { st.arch = { t: 0, hit: [false, false] }; Sfx.play('cavegolemArchHorn'); } }
-      else {
-        const a = st.arch; a.t += dt;
-        if (a.t >= S.archTell && a.t < S.archTell + S.archT) {
-          if (!a.scr) { a.scr = true; Sfx.play('cavegolemArchScrape'); G.shake = 0.25; }
-          for (let id = 0; id < 2; id++) {
-            const h = st.h[id];
-            if (a.hit[id] || h.mode === 'tumble' || h.crouch || h.y > S.archY || (h.mode === 'climb' && h.hold)) continue;
-            a.hit[id] = true; knock(st, id, -200, -100); st.stats.brushed++; rageUp(st, S.rage.brush); bad(st, NAMES[id] + ' was swept off by the arch! Crouch ▼ under it');
-          }
-        }
-        if (a.t > S.archTell + S.archT) { st.arch = null; st.archT = S.archEvery; }
-      }
-    }
-    // the fist
-    const ap = armPose(st.gt);
-    if (ap.closed && !st.fistOn) { st.fistOn = true; Sfx.play('cavegolemFist'); for (let id = 0; id < 2; id++) { const h = st.h[id]; if (h.mode === 'stand' && SURF[h.s].n === 'arm' && h.lx > S.palm) { knock(st, id, 160, -260); st.stats.fisted++; bad(st, NAMES[id] + ' got squeezed out of the hand! Off the palm before it closes'); } } }
-    if (!ap.closed) st.fistOn = false;
-    // geysers (stretch 3 on, Rage above half)
-    if (st.k >= 2) {
-      st.geyT += dt;
-      const ph = st.geyT % S.geyserEvery, venting = st.rage > 0.5 && ph > S.geyserTell && ph < S.geyserTell + S.geyserT;
-      if (st.rage > 0.5 && ph < dt * 1.5) Sfx.play('cavegolemGeyserHiss');
-      st.venting = venting;
-      if (venting) for (const g of GEYSERS) for (let id = 0; id < 2; id++) { const h = st.h[id]; if (h.mode === 'stand' && SURF[h.s].n === g[0] && Math.abs(h.lx - g[1]) < 22) { knock(st, id, (Math.random() - 0.5) * 80, -420); Sfx.play('cavegolemGeyser'); st.stats.geysered++; } }
-    }
-    // roof crystals (stretches 2 and 4)
-    if (st.k === 1 || st.k === 3) {
-      st.roofT -= dt;
-      if (st.roofT <= 0) {
-        st.roofT = S.roofEvery; Sfx.play('cavegolemRoofTinkle'); G.shake = 0.15;
-        for (let id = 0; id < 2; id++) { const h = st.h[id]; if (h.mode === 'stand') st.drops.push({ s: h.s, lx: h.lx + (Math.random() - 0.5) * 40, t: 0 }); }
-      }
-      for (const d of st.drops) {
-        d.t += dt;
-        if (!d.hit && d.t >= S.roofTell) {
-          d.hit = true; Sfx.play('cavegolemRoofHit');
-          for (let id = 0; id < 2; id++) { const h = st.h[id]; if (h.mode === 'stand' && h.s === d.s && Math.abs(h.lx - d.lx) < 24 && !inHollow(h)) { h.stunT = 0.8; st.stats.bonks++; rageUp(st, S.rage.bonk); Sfx.play('cavegolemBonk'); bad(st, NAMES[id] + ' got bonked by a roof crystal! Step away from the marker'); } }
-        }
-      }
-      st.drops = st.drops.filter(d => d.t < S.roofTell + 0.5);
-    }
-    // mites pinch anyone walking into them
-    if (sh && sh.mite) {
-      const m = spotXY(st, sh.ear, 0);
-      for (let id = 0; id < 2; id++) { const h = st.h[id]; if (h.mode === 'stand' && Math.abs(h.x - m.x) < 12 && Math.abs(h.y - m.y) < 10 && st.T - h.landT > 0.2 && h.knockT <= 0) { knock(st, id, h.x < m.x ? -130 : 130, -160, 0.25); Sfx.play('cavegolemMitePinch'); K.hintOnce(st, 'pinch' + id, id, 'Ouch! Jump onto the mite to pop it', 2.2); } }
-    }
-  }
-  const GEYSERS = [['rib', 170], ['shoulder', 60], ['belt', -120], ['crown', 40]];
-
-  /* ---------- pulling, ringing, heaving ---------- */
-  function shardStep(st, dt) {
-    const sh = curShard(st); if (!sh) return;
-    const P = st.h[st.puller], Sh = st.h[st.soother];
-    const ringing = Sh.ring;
-    if (ringing) { st.ringT = st.T; st.ringSnd = (st.ringSnd || 0) - dt; if (st.ringSnd <= 0) { st.ringSnd = 0.9; Sfx.play('cavegolemRing'); } }
-    if (P.pull && !sh.loose) {
-      const was = sh.prog;
-      sh.prog = Math.min(sh.bars, sh.prog + dt / S.pullT);
-      st.pullSnd = (st.pullSnd || 0) - dt; if (st.pullSnd <= 0) { st.pullSnd = 0.5; Sfx.play('cavegolemPull'); }
-      if (!ringing) rageUp(st, S.rage.pull * dt);
-      // a flinch at each third of a bar
-      const th = Math.floor(sh.prog * 3 + 1e-6), th0 = Math.floor(was * 3 + 1e-6);
-      if (th > th0 && sh.prog < sh.bars - 1e-6) {
-        if (ringing) { st.stats.soothed++; Sfx.play('cavegolemSoothed'); K.pop(st, X0 + Sh.x, scrY(st, Sh.y) - 56, 'Shh...', '#bff8ef', 15); }
-        else { st.stats.flinches++; rageUp(st, S.rage.flinch); Sfx.play('cavegolemFlinch'); G.shake = 0.2; knock(st, st.puller, (P.x >= 0 ? 1 : -1) * 70, -210); bad(st, 'It flinched! Ring the chime while ' + NAMES[st.puller] + ' pulls'); }
-      }
-      if (sh.prog >= sh.bars - 1e-6) {
-        if (sh.big) { sh.loose = true; Sfx.play('cavegolemLoose'); K.msg(st, 'It\'s loose! Both of you: HEAVE together', '#ffffff', 2.6); }
-        else shardOut(st, sh);
-      }
-    }
-    // heave: both near the loose shard press the action within 0.5 s of each other
-    if (sh.loose) {
-      const p = spotXY(st, sh.at, 30);
-      for (let id = 0; id < 2; id++) if (G.players[id].pendingAct && st.h[id].mode !== 'air' && st.h[id].mode !== 'tumble' && dist(heroC(st.h[id]), p) < S.heaveR) { st.heave[id] = st.T; Sfx.play('cavegolemHeaveGrunt', id); }
-      if (Math.abs(st.heave[0] - st.heave[1]) <= S.heaveWin && st.T - Math.max(st.heave[0], st.heave[1]) < 0.05) { st.heave = [-9, -9]; st.stats.heaves++; Sfx.play('cavegolemHeave'); shardOut(st, sh); }
-    }
-  }
-  function shardOut(st, sh) {
-    sh.out = true; st.pulled++; st.stats.shards++;
-    const p = spotXY(st, sh.at, 30);
-    Sfx.play('cavegolemShardOut'); Sfx.play('caveGolemSigh');
-    K.spark(st, X0 + p.x, scrY(st, p.y), 14, [K.GLOW.teal, '#ffffff']);
-    st.flyShards.push({ x: p.x, y: p.y, vx: (p.x >= 0 ? 1 : -1) * 260, vy: -380, r: 0, t: 0 });
-    st.rage = Math.max(0, st.rage - 0.2);
-    K.pop(st, X0 + p.x, scrY(st, p.y) - 40, 'Shard out! ' + st.pulled + ' of 12', '#ffffff', 18);
-    if (st.pulled === 4) Music.cue({ song: 'cavegolem1' }); else if (st.pulled === 8) Music.cue({ song: 'cavegolem2' }); else if (st.pulled === 12) Music.cue({ song: 'cavegolem3' });
-    st.cur++;
-    st.scratch = null; st.scratchT = Math.max(st.scratchT, 5);
-    if (st.cur >= st.shards.length) {
-      st.stats.roomT[st.k] = G.time - st.segStart;
-      if (st.k === 3) { st.state = 'sit'; st.sitT = 0; st.sit = 0; st.calmEnd = 0; Sfx.play('caveGolemSigh'); }
-      else { st.state = 'end'; st.endT = 0; Sfx.play('caveSting'); K.pop(st, W / 2, 170, st.title + ' done!', '#ffffff', 22); }
-    }
-  }
-  function rageStep(st, dt) {
-    const ringing = st.h[st.soother].ring;
-    if (ringing) st.rage = Math.max(0, st.rage - S.ringDrain * dt);
-    else if (!st.h[st.puller].pull) st.rage = Math.max(0, st.rage - S.idleDrain * dt);
-  }
-  function tantrum(st) {
-    st.state = 'tantrum'; st.tantT = 0; st.stats.tantrums++;
-    Sfx.play('cavegolemTantrum'); Sfx.play('caveGolemGroan'); G.shake = 0.8;
-    K.msg(st, 'TANTRUM! It shakes you both off. Soothe it before it gets that angry', '#ffd0c8', 3);
-    const sh = curShard(st); if (sh) { sh.prog = 0; sh.loose = false; }
-    for (let id = 0; id < 2; id++) knock(st, id, (st.h[id].x >= 0 ? 1 : -1) * 200, -320, 2);
-    bad(st);
-  }
-  function tantrumStep(st, dt) {
-    st.tantT += dt;
-    for (const h of st.h) if (h.mode === 'air') { h.vy += S.grav * dt; h.x += h.vx * dt; h.y += h.vy * dt; if (h.y > -6) { h.mode = 'tumble'; h.tumbleT = 9; h.y = 0; } }
-    if (st.tantT > S.tantrumT) {
-      st.state = 'go'; st.rage = 0.3; st.scratch = null; st.arch = null; st.drops = [];
-      for (const id of [0, 1]) spawn(st, id);
-      K.msg(st, 'Back on at the base of ' + st.title + '. Ring first, then pull!', '#ffffff', 2.4);
-    }
-  }
-  function gemStep(st) {
-    for (const g of st.gemsHere) {
-      if (g.got) continue;
-      const p = gemXY(st, g);
-      for (let id = 0; id < 2; id++) {
-        const h = st.h[id]; if (h.mode === 'tumble') continue;
-        if (dist(heroC(h), p) < 28) { g.got = true; st.gotGem[g.id] = true; st.gems++; Sfx.play('caveGem', 1 + st.gems * 0.02); K.spark(st, X0 + p.x, scrY(st, p.y), 8, [K.GLOW.teal, '#ffffff']); K.pop(st, X0 + p.x, scrY(st, p.y) - 24, 'Gem!', '#bff8ef', 15); break; }
-      }
-    }
-  }
-  const gemXY = (st, g) => { const s = SURF[SI[g.sp[0]]]; return s.kind === 'ledge' ? world(st, s.part, g.sp[1], s.y - 22) : world(st, s.part, (s.x0 + s.x1) / 2, g.sp[1]); };
-
-  /* ---------- the end of a stretch, and the finale ---------- */
-  function endStep(st, dt) {
-    st.endT += dt; st.gt += dt; st.wx += S.golemV * dt;
-    for (const h of st.h) place(st, h);
-    if (st.endT > 2.2) nextRoom();
-  }
-  function sitStep(st, dt) {
-    st.sitT += dt;
-    const t = st.sitT;
-    // the golem sits down (ride it down), its eyes turn teal, the cavern lights up; Pip and Bo end up on its palm
-    st.sit = K.smooth(clamp(t / 2.4, 0, 1));
-    st.calmEnd = K.smooth(clamp((t - 1) / 2, 0, 1));
-    if (t > 2.6 && !st.onPalm) { st.onPalm = true; Sfx.play('caveCrystalRing', 1); for (let id = 0; id < 2; id++) { const h = st.h[id]; h.mode = 'palm'; h.face = 1; } K.msg(st, 'It\'s calm! ...Wait. That shard is a TOOTH', '#ffffff', 3); }
-    if (t > 4.4 && !st.cracked) { st.cracked = true; Sfx.play('cavegolemWallCrack'); G.shake = 0.5; }
-    if (t > 5.8 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
+  /* ---------- what to press now ----------
+     plan(st, id): { left, right, jump, hold, act, why }: why names the prompt: hold, dodge, pull, up (jump), snore (stand under its nose) */
+  function plan(st, id) {
+    const h = st.h[id], o = {}, q = thorn(st), T = st.T, e = st.ev, to = (x, m = 12) => { if (h.x < x - m) o.right = true; else if (h.x > x + m) o.left = true; else return true; return false; }; if (h.st !== 'run' || h.stun > 0 || !free(st) || st.phase === 'carry' || st.phase === 'blast') return o;
+    if (st.phase === 'wake') { if (st.t > 1.1) { o.hold = true; o.why = 'hold'; } return o; }
+    // trouble first
+    if (e && h.s) { const a = e.tell; if (e.kind === 'stomp' && e.t > a - 0.5 && e.t < a + 0.1) o.hold = true; if (e.kind === 'swat' && e.t > a - 0.25 && e.t < a + 0.72 && h.x > -640) o.hold = true; if (e.kind === 'blow' && e.t > a - 0.25 && e.t < a + 1.2 && h.x < -380) o.hold = true; if (e.kind === 'beat' && e.t > a - 0.3 && e.t < a + 0.1 && (h.s === 'htop' || h.s === 'rb4' || h.s === 'rb5')) o.hold = true; if (o.hold) { o.why = 'hold'; return o; } }
+    if (h.s) { const r = st.rocks.find(z => z.on === h.s && z.t > -0.1 && Math.abs(z.lx - h.lx) < 84); if (r) { const p = SURF[h.s].pts, L = h.lx - p[0][0], R = p[p.length - 1][0] - h.lx; let d = r.lx > h.lx ? -1 : r.lx < h.lx ? 1 : id ? 1 : -1; if (d < 0 ? L < 46 && !link(st, h.s, 0) : R < 46 && !link(st, h.s, 1)) d = -d; o[d > 0 ? 'right' : 'left'] = true; o.why = 'dodge'; return o; } }
+    if (q && !q.out && h.s === q.on) { const side = id ? 1 : -1, [x] = spot(st, q.on, q.lx + side * 62); if (Math.abs(h.lx - q.lx) < S.near - 20 && (Math.abs(h.x - x) < 26 || (q.near && q.near[0] && q.near[1]))) { o.why = 'pull'; if (st.h[1 - id].pull > 0.06 || (!q.hot && q.beat > 0.22 && !(e && !q.got && e.t > e.tell - 0.75 && e.t < e.tell + 0.2 && e.kind !== 'rocks'))) o.act = true; return o; } to(x); return o; }
+    const s = h.s, sg = h.x < 0 ? -1 : 1, up = () => { o.jump = true; o.why = 'up'; };
+    if (st.phase === 'climb') {
+      if (!s) { const l = h.last; if (h.wind || l === 'chest') to(id ? 40 : -40, 14); else if (l === 'ground') to(h.boing && h.vy < 500 && h.y < -330 ? sg * 560 : sg * S.shroom, 16); else if (l === 'kn0' || l === 'kn1') to(sg * 350, 16); else to(id ? 50 : -50, 20); return o; }
+      if (s === 'ground') { const t = (h.x < 200 ? -1 : 1) * S.shroom, d = Math.abs(h.x - t); if (d < 40) { o[h.x < t ? 'left' : 'right'] = true; if (d < 8 || true) o.left = true, o.right = false; } else to(t); if (d > 60 && d < 150) up(); }
+      else if (s === 'kn0' || s === 'kn1') { const f = s === 'kn0' ? 1 : -1; o[f > 0 ? 'right' : 'left'] = true; if (h.lx * f > 60) up(); }
+      else if (s === 'fo0' || s === 'fo1') o[s === 'fo0' ? 'right' : 'left'] = true;
+      else if (s === 'lap') { if (to(id ? 60 : -60, 30) && st.br < 0.1) up(); } else if (s === 'belly') { if (to(id ? 50 : -50, 40) && st.br > 0.25) up(); }
+      else if (s === 'chest') { to(id ? 40 : -40, 22); o.why = 'snore'; } else o.right = true;
+    } else if (st.phase === 'ride') {
+      if (!s) { if (h.last === 'up0') to(P2(T.fo0, 60, 0)[0], 20); else o.left = true; return o; } o.left = true; if (s === 'up0' && h.lx < -112) up();
+    } else if (st.phase === 'heart') { // up the ribs on its own side, on the beat
+      const f = id ? 1 : -1, own = h.x < RX - 30 ? -1 : h.x > RX + 30 ? 1 : f, R = k => 'rb' + (k * 2 + (own > 0 ? 1 : 0)), k = !s ? -1 : s === 'room' ? 0 : s[0] === 'r' ? (+s[2] >> 1) + 1 : -1, go2 = k >= 0 && k < 3 ? R(k) : null, beat = st.beatN && st.beatT < 0.14;
+      if (!s) { const l = h.last === 'room' ? 0 : h.last[0] === 'r' ? (+h.last[2] >> 1) + 1 : 3, up2 = h.vy < -340 || h.big && st.clock - h.big < 1; to(l < 3 ? (up2 ? T[R(l)].x : T[R(Math.max(0, l - 1))].x) : RX + f * 62, 14); return o; }
+      if (go2) { const n = T[go2], x = s === 'room' ? n.x - own * 20 : n.x; to(clamp(x, T[SURF[s].p].x + SURF[s].pts[0][0] + 24, T[SURF[s].p].x + SURF[s].pts[SURF[s].pts.length - 1][0] - 24), 16); o.why = 'beat'; if (beat) o.jump = true; } else if (s !== 'htop') { const d = -own; o[d > 0 ? 'right' : 'left'] = true; if (h.lx * d > 60) up(); } else to(RX + f * 62, 14);
+    } else if (st.phase === 'crown' && !s) to(T.head.x + (id ? 60 : -60), 20); else if (st.phase === 'crown') to(T.head.x + (id ? 60 : -60), 20);
+    // a crab in the way: over it
+    if (s) { const d = o.right ? 1 : o.left ? -1 : 0, c = st.crabs.find(z => !z.dead && z.part === partOf(st) && z.on === s && (z.lx - h.lx) * d > 0 && Math.abs(z.lx - h.lx) < 112); if (d && c) up(); } else { const c = st.crabs.find(z => !z.dead && z.part === partOf(st) && z.x !== undefined && Math.abs(z.x - h.x) < 130 && z.y > h.y); if (c && h.vy > -200) { o.left = o.right = false; to(c.x, 8); } }
+    return o;
   }
 
-  /* ---------- the camera: frames both heroes ---------- */
-  function camera(st, dt) {
-    const ys = st.h.map(h => (h.mode === 'tumble' ? -200 : h.y - 30));
-    let want = (ys[0] + ys[1]) / 2;
-    if (st.state === 'sit') want = -1000 + st.sit * 300;
-    want = clamp(want, -1440, -250);
-    st.camY = st.camY === undefined ? want : approach(st.camY, want, Math.max(120, Math.abs(want - st.camY) * 3) * dt);
+  /* ---------- the camera ---------- */
+  function cam(st, dt, now) {
+    if (st.cut) { st.cut = false; now = true; }
+    const [a, b] = st.h, T = st.T, t = st.t, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ph = st.phase; let z = 0.9, x = mx, y = my - 60, r = 3;
+    const fit = (z0, z1, pad, more = []) => { const f = Lens.fit([[a.x, a.y - 30], [b.x, b.y - 30], ...more], z0, z1, pad, pad * 0.62); z = f.z; x = f.x; y = f.y; };
+    if (ph === 'climb') { if (t < 2.4 || G.introT > 0) { z = 0.335; x = -150; y = -690; r = 1.6; if (t > 1.5) { z = 0.85; x = mx + 160; y = my - 150; r = 2.4; } } else { const q = st.h.some(h => h.s === 'ground') ? 0.82 : 1; fit(0.5, q, 250); y -= 70; x += (0 - x) * 0.12 + (a.s === 'ground' ? 90 : 0); if (st.h.every(h => atThorn(h, st.th[0]))) { z = 1.08; x = 190; y = T.sh1.y - 130; } } }
+    else if (ph === 'wake') { z = t < 1.2 ? 1.05 : t < 2.7 ? 0.86 : t < 4 ? 0.42 : 0.26; x = t < 2.7 ? 150 : 0; y = t < 1.2 ? T.head.y - 10 : t < 2.7 ? T.head.y + 40 : t < 4 ? T.head.y + 420 : -1130; r = t < 2.5 ? 3 : 2.2; if (t > 6) { z = 0.7; y = T.sh1.y - 80; } }
+    else if (ph === 'ride') { fit(0.5, 0.86, 260, [[T.head.x * 0.5 + mx * 0.5 + 90, T.head.y + 90]]); y -= 10; }
+    else if (ph === 'carry') { z = t < 1 ? 0.8 : t < 4 ? 0.88 : t < 6 ? 0.86 : 1.6; x = t < 1 ? T.ha0.x : t < 4 ? -270 : t < 6 ? -190 : T.chest.x; y = t < 1 ? T.ha0.y - 60 : t < 4 ? T.head.y + 40 : T.chest.y - (t < 6 ? 60 : 120); r = 2.6; }
+    else if (ph === 'heart') { fit(0.66, 0.84, 280, [[RX, -480]]); x = lerp(x, RX, 0.6); y = Math.min(y, -330); } else if (ph === 'blast') { z = 0.8; x = RX; y = Math.max(-900, Math.min(-560, my - 60)); }
+    else if (ph === 'crown') { fit(0.7, 0.92, 260, [[0, T.head.y + 40]]); y = T.head.y - 150; } else { z = t < 1.6 ? 0.8 : t < 4.4 ? 0.66 : 0.94; x = 0; y = t < 4.4 ? T.head.y - 160 : T.head.y - 110; r = 2; }
+    if (now) { Lens.free = true; Lens.cut(z, x, y); Lens.free = true; st.cz = z; st.cx = x; st.cy = y; return; }
+    const k = Math.min(1, dt * r); st.cx = lerp(st.cx, x, k); st.cy = lerp(st.cy, y, k); st.cz = lerp(st.cz, z, k); Lens.free = true; Lens.to(dt, st.cz, st.cx, st.cy, 1e4);
   }
-  const scrY = (st, y) => H / 2 + (y - st.camY) + (st.sit ? st.sit * 300 : 0);
-  function mirror(st) { for (let id = 0; id < 2; id++) { const h = st.h[id]; K.place(id, X0 + h.x, scrY(st, h.mode === 'tumble' ? -10 : h.y)); } }
-
-  /* ---------- what to do next (the prompts, the HUD chips and the brain all read this) ---------- */
-  // the path from a hero's surface to a goal surface (breadth-first over ledges, climbs and the arm lift)
-  function nextSurf(from, to) {
-    if (from === to) return to;
-    const prev = { [from]: -1 }, q = [from];
-    while (q.length) {
-      const a = q.shift();
-      for (const b of links(a)) if (prev[b] === undefined) { prev[b] = a; if (b === to) { let c = b; while (prev[c] !== from) c = prev[c]; return c; } q.push(b); }
-    }
-    return null;
-  }
-  const LINKS = (() => {
-    const L = SURF.map(() => []);
-    for (const c of CLIMBS) { const u = SI[c.up], d = SI[c.down]; L[c.i].push(u, d); L[u].push(c.i); L[d].push(c.i); }
-    L[SI.belt].push(SI.arm); L[SI.shoulder].push(SI.arm); L[SI.arm].push(SI.belt, SI.shoulder);
-    return L;
-  })();
-  const links = a => LINKS[a];
-  // how to take one step toward a goal [surface name, local x]: {k: 'walk', x} (a local x on this ledge), 'up', 'down',
-  // 'wait' (at x), or 'here'
-  function move(st, h, goal) {
-    const gs = SI[goal[0]], s = SURF[h.s];
-    if (h.mode !== 'stand' && h.mode !== 'climb') return { k: 'none' };
-    if (h.s === gs && h.mode === 'stand') return Math.abs(h.lx - goal[1]) < 5 ? { k: 'here' } : { k: 'walk', x: goal[1] };
-    const n = nextSurf(h.s, gs); if (n === null) return { k: 'none' };
-    const t = SURF[n];
-    if (h.mode === 'climb') return { k: t.n === s.up ? 'up' : 'down' };
-    const ap = armPose(st.gt);
-    if (t.n === 'arm') {
-      // board the lift at the end of the belt (bottom pause) or of the shoulder (top pause)
-      const ready = s.n === 'belt' ? ap.ph === 'bottom' && ap.pauseLeft > 0.45 : ap.ph === 'top' && ap.pauseLeft > 0.45;
-      const edge = s.n === 'belt' ? 203 : 200;
-      if (ready && Math.abs(h.lx - edge) < 30) return { k: 'walk', x: s.x1 + 40, board: true };
-      return Math.abs(h.lx - edge) < 5 ? { k: 'wait', x: edge } : { k: 'walk', x: edge };
-    }
-    if (s.n === 'arm') {
-      const ready = t.n === 'belt' ? ap.ph === 'bottom' && ap.pauseLeft > 0.25 : ap.ph === 'top' && ap.pauseLeft > 0.25;
-      if (ready) return { k: 'walk', x: s.x0 - 40, board: true };
-      return Math.abs(h.lx + 50) < 5 ? { k: 'wait', x: -50 } : { k: 'walk', x: -50 };
-    }
-    // a climb from this ledge: walk to its middle, then press up or down
-    const o = world(st, t.part, (t.x0 + t.x1) / 2, s.y), x = o.x - origin(st, s).x;
-    if (Math.abs(h.lx - x) > 6) return { k: 'walk', x };
-    return { k: t.down === s.n ? 'up' : 'down' };
-  }
-  function plan(st) {
-    if (st.planMemo && st.planMemo.n === G.tickN) return st.planMemo.p;
-    const sh = curShard(st), out = { shard: sh, puller: st.puller, soother: st.soother, stompIn: stompIn(st), tell: stompIn(st) < tellT(st), goal: [null, null], mv: [null, null], hold: [false, false], crouch: [false, false], hop: [false, false], noJump: [false, false], dodge: [0, 0], freeze: [false, false], gem: [null, null], act: [null, null] };
-    const ap = armPose(st.gt); out.arm = ap;
-    if (sh) {
-      for (const id of [0, 1]) {
-        const h = st.h[id];
-        let g;
-        if (sh.loose) g = [sh.at[0], sh.at[1] + (id === st.puller ? -14 : 14)];
-        else if (id === st.puller) g = sh.at;
-        else if (sh.mite) {
-          // pop it from the near side, but not from a spot where ▲ would start a climb instead of a jump
-          const e = spotXY(st, sh.ear, 0), es = SURF[SI[sh.ear[0]]], near = h.x > e.x ? 20 : -20;
-          const okAt = lx => lx > es.x0 + 3 && lx < es.x1 - 3 && !CLIMBS.some(c => c.down === es.n && lx > c.x0 - 6 && lx < c.x1 + 6);
-          g = [sh.ear[0], okAt(sh.ear[1] + near) ? sh.ear[1] + near : sh.ear[1] - near];
-        }
-        else g = sh.ear;
-        // the palm shard: off the palm before the fist closes
-        let flee = false;
-        if (g[0] === 'arm' && g[1] > S.palm && (ap.fistIn < 1.2 || ap.closed)) { g = ['arm', -10]; flee = true; }
-        // a gem on the ledge I am on (and not where I am going): pick it up first, unless it is time to act
-        if (h.mode === 'stand' && !sh.loose && !(id === st.soother && st.h[st.puller].pull)) {
-          const gm = st.gemsHere.find(q => !q.got && q.sp[0] === SURF[h.s].n && SURF[h.s].kind === 'ledge');
-          const blocked = gm && sh.mite && sh.ear[0] === gm.sp[0] && Math.min(h.lx, gm.sp[1]) < sh.ear[1] + 14 && Math.max(h.lx, gm.sp[1]) > sh.ear[1] - 14; // (not past a mite)
-          if (gm && !blocked && !(g[0] === gm.sp[0] && Math.abs(g[1] - gm.sp[1]) < 20)) { const gs2 = SURF[h.s]; g = [gm.sp[0], clamp(gm.sp[1], gs2.x0 + 4, gs2.x1 - 4)]; out.gem[id] = gm; }
-        }
-        out.goal[id] = g;
-        out.mv[id] = move(st, h, g);
-        const here = out.mv[id].k === 'here';
-        if (out.gem[id]) out.act[id] = null;
-        else if (sh.loose) out.act[id] = here ? 'heave' : null;
-        else if (flee) out.act[id] = null; // (off the palm first: the fist is closing)
-        else if (id === st.puller) out.act[id] = here || atShard(st, h) ? 'pull' : null;
-        else if (sh.mite && here) out.act[id] = 'pop';
-        else out.act[id] = here && atEar(st, h) ? 'ring' : null;
-        // a stomp coming: hold on (a ringer away from a hollow hops instead)
-        const safe = inHollow(h);
-        if (out.stompIn < S.holdAhead && (h.mode === 'stand' || h.mode === 'climb') && !safe) {
-          if (out.act[id] === 'ring' && h.mode === 'stand') out.hop[id] = out.stompIn < 0.3;
-          else out.hold[id] = true;
-        }
-        // a scratch or an arch coming over: crouch
-        const sc = st.scratch;
-        if (sc && h.mode !== 'air' && sc.t > S.scratchTell - 0.45 && sc.t < S.scratchTell + S.scratchT && dist(heroC(h), sc) < S.scratchR + 30 && !safe) out.crouch[id] = true;
-        const ar = st.arch;
-        if (ar && h.mode !== 'air' && ar.t > S.archTell - 0.5 && h.y < S.archY + 40) out.crouch[id] = true;
-        // a jump now would still be in the air when the hand or the arch sweeps through (no crouching up there):
-        // no hop over a stomp and no jump onto a mite until it has passed
-        // (in a hollow too: a jump leaves its shelter)
-        if (((sc && sc.t > S.scratchTell - 0.85 && sc.t < S.scratchTell + S.scratchT && dist(heroC(h), sc) < S.scratchR + 30) || (ar && ar.t > S.archTell - 0.85 && h.y < S.archY + 40))) {
-          out.noJump[id] = true;
-          if (out.hop[id]) { out.hop[id] = false; out.hold[id] = true; }
-          if (out.act[id] === 'pop') out.act[id] = null;
-        }
-        // (on a climb you cannot crouch: hold on flat against the rock instead)
-        if (out.crouch[id] && h.mode === 'climb') { out.crouch[id] = false; out.hold[id] = true; }
-        // crouching through a stomp: hold on as well (▼ + action)
-        if (out.crouch[id] && out.stompIn < S.holdAhead && !safe) { out.hold[id] = true; out.hop[id] = false; }
-        // roof crystals: step away
-        for (const d of st.drops) if (!d.hit && h.mode === 'stand' && d.s === h.s && Math.abs(h.lx - d.lx) < 56) out.freeze[id] = true;
-        {
-          // roof crystals: step to the nearest spot clear of every marker on this ledge
-          const ds = st.drops.filter(d => !d.hit && h.mode === 'stand' && d.s === h.s);
-          if (ds.some(d => Math.abs(h.lx - d.lx) < 34)) {
-            const s2 = SURF[h.s], clear = x => x > s2.x0 + 2 && x < s2.x1 - 2 && ds.every(d => Math.abs(x - d.lx) >= 36);
-            const spots = ds.flatMap(d => [d.lx - 38, d.lx + 38]).filter(clear).sort((p, q) => Math.abs(p - h.lx) - Math.abs(q - h.lx));
-            out.dodge[id] = spots.length ? Math.sign(spots[0] - h.lx) || 1 : 0;
-          }
-        }
-        // geysers venting under me: step off
-        if (st.k >= 2 && st.rage > 0.45 && h.mode === 'stand') for (const g2 of GEYSERS) if (SURF[h.s].n === g2[0] && Math.abs(h.lx - g2[1]) < 26) out.dodge[id] = h.lx >= g2[1] ? 1 : -1;
-      }
-    }
-    out.scratch = st.scratch; out.arch = st.arch;
-    // the puller only pulls while the ring will last through the next moment (not just before the ringer hops a stomp)
-    if (sh) { const so = st.h[st.soother]; out.ringSafe = so.ring && (inHollow(so) || out.stompIn > 0.4); }
-    st.planMemo = { n: G.tickN, p: out };
-    return out;
-  }
-
-  /* ---------- drawing ---------- */
-  const SX = x => X0 + x;
-  function draw(st) {
-    const t = st.clock, calm = calmNow(st), dy = st.sit ? st.sit * 300 : 0, cy = st.camY - dy;
-    K.back(st.wx, cy * 0.5, t, { zone: 'cavern', par: 0.4, bright: 0.6 + 0.4 * calm });
-    // the arch coming over (stretch 4): a low rock arch in the backdrop sliding in from the right
-    if (st.arch) { const u = st.arch.t / (S.archTell + S.archT), ax = W + 200 - u * (W + 500), ay = scrY(st, S.archY - 60); ctx.fillStyle = '#28383e'; ctx.beginPath(); ctx.moveTo(ax - 260, -20); ctx.lineTo(ax + 260, -20); ctx.lineTo(ax + 220, ay); ctx.quadraticCurveTo(ax, ay + 50, ax - 220, ay); ctx.closePath(); ctx.fill(); K.stalactites(ax - 200, ax + 200, ay + 10, { seed: 4 }); }
-    // the cavern floor: glow-mushrooms scrolling by
-    const fy = scrY(st, 0);
-    if (fy < H + 100) {
-      ctx.fillStyle = '#1c3a40'; ctx.fillRect(0, fy, W, H - fy + 40);
-      const off = ((st.wx % 300) + 300) % 300;
-      K.mushrooms(-off - 40, W + 300, fy + 4, t, { seed: Math.floor(st.wx / 300) * 3, s: 1.2, squish: st.squish });
-      // the lift that brought them down, left behind on the floor (stretch 1)
-      if (st.k === 0) { const lx = SX(-470) - st.T * S.golemV; if (lx > -500) { ctx.fillStyle = '#7a5230'; ctx.fillRect(lx, fy - 16, 420, 14); ctx.fillStyle = '#5a3a1c'; ctx.fillRect(lx, fy - 50, 6, 40); ctx.fillRect(lx + 414, fy - 50, 6, 40); } }
-    }
-    drawGolem(st, t, calm, false);
-    // the pool (stretch 3): glowing water up to the shins
-    if (st.k === 2) { const py = scrY(st, S.pool); if (py < H) { ctx.fillStyle = 'rgba(79,232,214,0.22)'; ctx.fillRect(0, py, W, H - py + 20); ctx.strokeStyle = 'rgba(223,246,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= W; x += 16) ctx.lineTo(x, py + Math.sin(x * 0.05 + t * 3) * 3); ctx.stroke(); } }
-    K.drawGlitter(st, 0, 0);
-  }
-  const calmNow = st => (st.state === 'sit' ? K.lerp(0.5, 1, st.calmEnd || 0) : clamp((1 - st.rage) * (0.15 + 0.6 * st.pulled / 12), 0, 1));
-  // a block of a part: corners through world(), so the legs shear and the arm moves
-  function quad(st, part, x0, x1, ya, yb, o = {}) {
-    const p = [world(st, part, x0, ya), world(st, part, x1, ya), world(st, part, x1, yb), world(st, part, x0, yb)];
-    const g = ctx.createLinearGradient(SX(p[0].x), 0, SX(p[1].x), 0);
-    g.addColorStop(0, o.dark ? '#4a5260' : '#7a8494'); g.addColorStop(1, o.dark ? '#323844' : '#535c6a');
-    ctx.fillStyle = g; ctx.beginPath(); p.forEach((q, n) => (n ? ctx.lineTo(SX(q.x), scrY(st, q.y)) : ctx.moveTo(SX(q.x), scrY(st, q.y)))); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 3; ctx.stroke();
-    return p;
-  }
-  // (art pass, 2nd look) a clump of moss to climb: overlapping leafy lobes in three greens with a lit top, a dark rim,
-  // tiny pale spore heads and a hanging strand (four cached looks, copied at whole pixels)
-  function mossClump(x, y, v, a, w, h) {
-    ctx.save(); ctx.globalAlpha = a;
-    RICH.pic('w39moss|' + v + '|' + w, w + 8, h + 8, c => {
-      const cx = (w + 8) / 2, cy = (h + 8) / 2, lobes = [[-0.32, 0.1, 0.42], [0.3, 0.12, 0.4], [0, -0.12, 0.5], [-0.12, 0.25, 0.38], [0.18, 0.28, 0.34]];
-      c.fillStyle = '#2a4a1e'; for (const [dx, dy, r] of lobes) { c.beginPath(); c.ellipse(cx + dx * w, cy + dy * h + 1, r * w * 0.62 + 1.2, r * h * 0.7 + 1.2, 0, 0, TAU); c.fill(); }
-      lobes.forEach(([dx, dy, r], i) => {
-        const col = ['#5a9a3e', '#6eaa4a', '#7ab852', '#5e9e42', '#82c05a'][(i + v) % 5];
-        c.fillStyle = col; c.beginPath(); c.ellipse(cx + dx * w, cy + dy * h, r * w * 0.62, r * h * 0.7, 0, 0, TAU); c.fill();
-        c.fillStyle = 'rgba(30,60,20,0.35)'; c.beginPath(); c.ellipse(cx + dx * w + 1.5, cy + dy * h + r * h * 0.25, r * w * 0.5, r * h * 0.4, 0, 0, Math.PI); c.fill();
-        c.fillStyle = 'rgba(220,255,180,0.4)'; c.beginPath(); c.ellipse(cx + dx * w - r * w * 0.2, cy + dy * h - r * h * 0.3, r * w * 0.25, r * h * 0.18, -0.3, 0, TAU); c.fill();
-      });
-      // leaf tips
-      c.strokeStyle = '#3a6a2a'; c.lineWidth = 1; c.beginPath();
-      for (let k = 0; k < 9; k++) { const ang = RICH.r(v * 31 + 5, k) * TAU, px = cx + Math.cos(ang) * w * 0.3, py = cy + Math.sin(ang) * h * 0.3; c.moveTo(px, py); c.lineTo(px + Math.cos(ang) * 3, py + Math.sin(ang) * 3); }
-      c.stroke();
-      // spore heads and a hanging strand
-      for (let k = 0; k < 4; k++) { const px = cx + (RICH.r(v * 17 + 3, k) - 0.5) * w * 0.7, py = cy - h * 0.25 + RICH.r(v * 17 + 4, k) * h * 0.3; c.strokeStyle = 'rgba(200,230,150,0.7)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(px, py + 3); c.lineTo(px, py); c.stroke(); c.fillStyle = '#e8f2b8'; c.fillRect(px - 0.8, py - 1.2, 1.6, 1.6); }
-      c.strokeStyle = '#4a7a32'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx + (v - 1.5) * 3, cy + h * 0.35); c.quadraticCurveTo(cx + (v - 1.5) * 3 + 2, cy + h * 0.5, cx + (v - 1.5) * 3 - 1, cy + h / 2 + 3); c.stroke();
-    }, x - (w + 8) / 2, y - (h + 8) / 2);
-    ctx.restore();
-  }
-  function drawLeg(st, k, t, calm, dark) {
-    const P = 'leg' + k;
-    quad(st, P, -46, 46, -720, -440, { dark });
-    quad(st, P, -40, 40, -440, -120, { dark });
-    const f = quad(st, P, -60, 82, -120, 0, { dark });
-    // a moss strip for the climbs, the knee cap, crystal studs
-    const sh = !dark ? 1 : 0.6;
-    for (let y = -690; y < -130; y += 26) { const o = world(st, P, 0, y); mossClump(SX(o.x) + Math.sin(y) * 5, scrY(st, o.y), Math.abs(y / 26 | 0) % 4, 0.85 * sh, 30, 20); }
-    const kc = world(st, P, 0, -440); K.crystal(SX(kc.x) + 30, scrY(st, kc.y) + 20, 26, 0.5, { col: K.GLOW.teal, glow: 0.3 + calm * 0.6, t, seed: k * 7 });
-    // the foot's shadow before it lands (the stomp tell)
-    const lp = legPose(k, st.gt);
-    if (!lp.stance && stompIn(st) < tellT(st) + 0.2) { const fx = SX((f[0].x + f[1].x) / 2), u = 1 - stompIn(st) / (tellT(st) + 0.2); ctx.fillStyle = `rgba(0,0,0,${0.15 + u * 0.35})`; ctx.beginPath(); ctx.ellipse(fx, scrY(st, 0) - 2, 70 + u * 40, 10, 0, 0, TAU); ctx.fill(); }
-  }
-  function drawGolem(st, t, calm, top) {
-    void top;
-    const rage = st.rage, crk = sh => (sh.out ? 1 : 0);
-    // the far arm and far leg, in shadow
-    { const a = armPose(st.gt + 5); const s = world(st, 'body', -40, -1110), e = { x: -40 - 120, y: a.y + bob(st.gt) }; ctx.strokeStyle = '#3a404c'; ctx.lineWidth = 60; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(SX(s.x), scrY(st, s.y)); ctx.lineTo(SX(e.x), scrY(st, e.y)); ctx.stroke(); ctx.lineCap = 'butt'; }
-    drawLeg(st, 0, t, calm, true);
-    // the belt of boulders, the torso, the neck and the head
-    const B = (x0, x1, ya, yb, o) => { const a = world(st, 'body', x0, ya), b = world(st, 'body', x1, yb); K.golemBlock(SX(a.x), scrY(st, a.y), b.x - a.x, b.y - a.y, Object.assign({ t, calm }, o)); };
-    B(-235, 230, -1150, -700, { seed: 2, crack: st.k >= 2 ? (st.shards && st.k === 2 ? crk(st.shards[0]) : 1) : 0 });
-    // the heart crystal behind its rib of rock
-    { const hc = world(st, 'body', 40, -960), beat = 0.5 + 0.5 * Math.sin(t * (2 + rage * 4)); const g = ctx.createRadialGradient(SX(hc.x), scrY(st, hc.y), 4, SX(hc.x), scrY(st, hc.y), 110); g.addColorStop(0, K.calmCol(calm, 0.55 * beat + 0.2)); g.addColorStop(1, K.calmCol(calm, 0)); ctx.fillStyle = g; ctx.fillRect(SX(hc.x) - 110, scrY(st, hc.y) - 110, 220, 220); K.crystal(SX(hc.x), scrY(st, hc.y) + 30, 70, 0, { col: calm > 0.5 ? K.GLOW.teal : K.GLOW.rose, glow: 0.5 + 0.5 * beat, t }); }
-    for (let x = -230; x < 220; x += 76) { const a = world(st, 'body', x, -700); K.rock(SX(a.x), scrY(st, a.y) - 4, 80, 64, { seed: x, col: '#5e6876' }); }
-    B(-60, 60, -1240, -1140, { seed: 5 });
-    B(-145, 145, -1490, -1236, { seed: 9 });
-    const fc = world(st, 'body', 62, -1350), eyeLook = st.scratch && st.scratch.t < S.scratchTell ? clamp((st.scratch.x - 62) / 200, -1, 1) : Math.sin(t * 0.4) * 0.5;
-    K.golemFace(SX(fc.x), scrY(st, fc.y), 1.55, t, { calm, look: eyeLook, blink: (t % 5) < 0.12, roar: st.state === 'tantrum' ? 1 : 0, chuckle: st.state === 'sit' && st.sitT > 3 });
-    // ear crystal on the side of the head (the head's own ear, not the chime ones)
-    drawLeg(st, 1, t, calm, false);
-    // the near arm: the upper arm from the shoulder, the forearm lift, the hand
-    {
-      const a = armPose(st.gt), sh = world(st, 'body', 160, -1110), el = world(st, 'arm', -90, 0), hd = world(st, 'arm', 40, 0);
-      ctx.strokeStyle = '#6a7484'; ctx.lineWidth = 64; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(SX(sh.x), scrY(st, sh.y)); ctx.lineTo(SX(el.x), scrY(st, el.y) + 20); ctx.stroke();
-      ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 3; ctx.lineCap = 'butt';
-      K.golemBlock(SX(el.x) - 10, scrY(st, el.y), 140, 44, { t, calm, seed: 21 });
-      K.golemHand(SX(hd.x) - 6, scrY(st, hd.y) + 20, 0.9, t, { open: 1 - a.curl, calm });
-    }
-    drawSurfaces(st, t, calm);
-    // cracks heal from red to teal as shards come out; Rage geysers hiss
-    if (st.k >= 2 && st.rage > 0.5) for (const g of GEYSERS) { const s = SURF[SI[g[0]]], o = world(st, s.part, g[1], s.y), ph = st.geyT % S.geyserEvery; const sx = SX(o.x), sy = scrY(st, o.y); ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx - 10, sy + 2); ctx.lineTo(sx, sy + 8); ctx.lineTo(sx + 10, sy + 2); ctx.stroke(); if (ph < S.geyserTell && Math.random() < 0.5) K.part(st, sx, sy, (Math.random() - 0.5) * 20, -60, 0.5, 'rgba(255,220,200,0.6)', 3, 0, 'dot'); if (st.venting) for (let k = 0; k < 3; k++) K.part(st, sx + (Math.random() - 0.5) * 16, sy, (Math.random() - 0.5) * 40, -360 - Math.random() * 120, 0.5, k % 2 ? 'rgba(255,240,200,0.8)' : K.rgba(K.GLOW.gold, 0.8), 4, 0, 'star'); }
-  }
-  function drawSurfaces(st, t, calm) {
-    for (const s of SURF) {
-      if (s.kind === 'ledge') {
-        if (s.n === 'arm') continue;
-        const o = origin(st, s), x0 = SX(o.x + s.x0), x1 = SX(o.x + s.x1), y = scrY(st, o.y);
-        // (art pass) a stone ledge on the golem: chiselled rock in a rounded slab, a lit worn top, moss in the corner,
-        // a shadow line under it (a picture per width and part)
-        { const lw = Math.round(x1 - x0), col = s.part === 'body' ? '#8e98a6' : '#7e8896';
-          ctx.fillStyle = 'rgba(10,14,20,0.3)'; ctx.fillRect(x0 + 4, y + 12, x1 - x0 - 8, 3);
-          RICH.pic('w39ledge|' + lw + '|' + col, lw, 12, c => {
-            RICH.rr(c, 0, 0, lw, 12, 5); c.save(); c.clip(); RICH.rock(c, 0, 0, lw, 12, { col, seed: lw }); c.fillStyle = 'rgba(20,24,34,0.3)'; c.fillRect(0, 8, lw, 4); c.restore();
-            c.fillStyle = '#b8c2cc'; c.fillRect(4, 0, lw - 8, 3); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(6, 0, lw - 12, 1);
-            c.fillStyle = 'rgba(110,170,80,0.8)'; c.beginPath(); c.ellipse(6, 10, 6, 3, 0, Math.PI, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(lw - 8, 10, 4, 2.5, 0, Math.PI, Math.PI * 2); c.fill();
-            c.strokeStyle = '#2a303a'; c.lineWidth = 2; RICH.rr(c, 1, 1, lw - 2, 10, 5); c.stroke();
-          }, x0, y); }
-        if (s.hollow) { const h0 = SX(o.x + s.hollow[0]), h1 = SX(o.x + s.hollow[1]); ctx.fillStyle = 'rgba(10,14,20,0.75)'; ctx.beginPath(); ctx.moveTo(h0, y); ctx.lineTo(h0 + 4, y - 50); ctx.quadraticCurveTo((h0 + h1) / 2, y - 66, h1 - 4, y - 50); ctx.lineTo(h1, y); ctx.closePath(); ctx.fill(); ctx.strokeStyle = K.rgba(K.GLOW.teal, 0.35); ctx.lineWidth = 2; ctx.stroke(); }
-      } else {
-        const a = world(st, s.part, (s.x0 + s.x1) / 2, s.top), b = world(st, s.part, (s.x0 + s.x1) / 2, s.bot);
-        if (s.part !== 'body') continue; // (the legs draw their own moss)
-        if (s.look === 'rope') {
-          // (art pass, 2nd look) a rope ladder: twisted rope sides with a shaded lay and wooden rungs lashed on
-          for (const dx of [-12, 12]) {
-            const ax = SX(a.x) + dx, ay = scrY(st, a.y), bx = SX(b.x) + dx, by = scrY(st, b.y);
-            ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
-            ctx.strokeStyle = '#e8cc8c'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(ax - 0.6, ay); ctx.lineTo(bx - 0.6, by); ctx.stroke();
-            ctx.strokeStyle = 'rgba(90,60,20,0.75)'; ctx.lineWidth = 1; ctx.beginPath();
-            for (let q = 0; q < (by - ay) / 5; q++) { const u = q * 5 / (by - ay), px = ax + (bx - ax) * u, py = ay + (by - ay) * u; ctx.moveTo(px - 2, py); ctx.lineTo(px + 2, py + 3); }
-            ctx.stroke();
-          }
-          for (let y = a.y + 14; y < b.y; y += 22) {
-            const ry = scrY(st, y), rx = SX(a.x);
-            ctx.fillStyle = '#7a5430'; ctx.fillRect(rx - 13, ry - 2.5, 26, 5); ctx.fillStyle = 'rgba(255,225,170,0.45)'; ctx.fillRect(rx - 13, ry - 2.5, 26, 1.3); ctx.fillStyle = 'rgba(40,22,8,0.45)'; ctx.fillRect(rx - 13, ry + 1.2, 26, 1.3);
-            ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 0.8; ctx.strokeRect(rx - 13, ry - 2.5, 26, 5);
-            ctx.fillStyle = '#d8b878'; for (const dx of [-12, 12]) { ctx.fillRect(rx + dx - 2, ry - 3.5, 4, 1.5); ctx.fillRect(rx + dx - 2, ry + 2, 4, 1.5); }
-          }
-        } else if (s.look === 'studs') {
-          for (let y = a.y + 12; y < b.y; y += 24) { K.crystal(SX(a.x) + ((y / 24) % 2 ? -7 : 7), scrY(st, y) + 8, 16, 0, { col: K.GLOW.ice, glow: 0.3 + calm * 0.4, t, seed: y }); }
-        } else {
-          for (let y = a.y + 10; y < b.y; y += 24) mossClump(SX(a.x) + Math.sin(y) * 5, scrY(st, y), Math.abs(Math.round(y / 24)) % 4, 0.95, 32, 22);
-        }
-      }
-    }
-  }
-  function drawThings(st, t, calm) {
-    const sh = curShard(st);
-    // ear crystals: the current one glows and rings
-    if (st.shards) for (const s of st.shards) {
-      if (s.out) continue;
-      const cur = s === sh, e = spotXY(st, s.ear, 0), ex = SX(e.x), ey = scrY(st, e.y);
-      K.crystal(ex, ey, cur ? 30 : 20, 0, { col: K.GLOW.teal, glow: cur ? 0.9 : 0.35, t, seed: s.n });
-      if (cur) {
-        const R = earR(st);
-        ctx.strokeStyle = K.rgba(K.GLOW.teal, 0.3); ctx.setLineDash([4, 5]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ex, ey - 30, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-        if (st.h[st.soother].ring) for (let k = 0; k < 3; k++) { const u = ((t * 1.2 + k / 3) % 1); ctx.strokeStyle = K.rgba(K.GLOW.teal, 0.7 * (1 - u)); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, ey - 30, 14 + u * 90, 0, TAU); ctx.stroke(); }
-      }
-      if (cur && s.mite) drawMite(ex, ey - 6, t);
-    }
-    // shards: dark jagged thorns with a sick red glow; the current one has a marker and its pull bar
-    if (st.shards) for (const s of st.shards) {
-      if (s.out) continue;
-      const cur = s === sh, p = spotXY(st, s.at, 30), x = SX(p.x), y = scrY(st, p.y) + (s.loose ? Math.sin(t * 30) * 2 : 0), big = s.big ? 1.5 : 1;
-      const g = ctx.createRadialGradient(x, y, 2, x, y, 40 * big); g.addColorStop(0, 'rgba(255,80,60,0.45)'); g.addColorStop(1, 'rgba(255,80,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - 40 * big, y - 40 * big, 80 * big, 80 * big);
-      drawShard(x, y, big * (cur ? 1 : 0.8), t);
-      if (cur && G.introT <= 0) {
-        const bw = 60, by = y - 44 * big;
-        ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(x - bw / 2 - 3, by - 3, bw + 6, 12, 6); ctx.fill();
-        ctx.fillStyle = s.loose ? C.gold : '#ff8a6a'; rr(x - bw / 2, by, bw * (s.prog / s.bars), 6, 3); ctx.fill();
-        for (let k = 1; k < s.bars * 3; k++) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(x - bw / 2 + bw * k / (s.bars * 3) - 0.5, by, 1, 6); }
-        if (s.loose) text('HEAVE!', x, by - 12, 13, C.gold, 'center', 'body');
-      }
-    }
-    // shards flying off
-    for (const f of st.flyShards) drawShard(SX(f.x), scrY(st, f.y), 1, t, f.r);
-    // the scratching hand
-    if (st.scratch) {
-      const sc = st.scratch, u = sc.t < S.scratchTell ? sc.t / S.scratchTell : 1, sw = sc.t >= S.scratchTell ? (sc.t - S.scratchTell) / S.scratchT : 0;
-      const hx = SX(sc.x) + 200 - sw * 400, hy = scrY(st, sc.y) - 160 * (1 - u) * (sw > 0 ? 0 : 1) - (sw > 0 ? 0 : 0);
-      if (sw === 0) { ctx.strokeStyle = 'rgba(255,90,70,0.6)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(SX(sc.x), scrY(st, sc.y), S.scratchR, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
-      K.golemHand(hx, hy, 1.1, t, { open: 0.6, calm, flip: true, ang: sw > 0 ? -0.3 : 0.4 });
-    }
-    // roof crystals falling on their markers
-    for (const d of st.drops) {
-      const s = SURF[d.s], o = world(st, s.part, d.lx, s.kind === 'ledge' ? s.y : s.top), x = SX(o.x), y = scrY(st, o.y), u = clamp(d.t / S.roofTell, 0, 1);
-      ctx.strokeStyle = 'rgba(255,210,90,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - 2, 18, 5, 0, 0, TAU); ctx.stroke();
-      if (!d.hit) K.crystal(x, K.lerp(-30, y - 10, u * u), 26, Math.PI, { col: K.GLOW.ice, glow: 0.6, t });
-    }
-    // gems
-    if (st.gemsHere) for (const g of st.gemsHere) if (!g.got) { const p = gemXY(st, g); K.gem(SX(p.x), scrY(st, p.y), 8, t, { col: K.GLOW.teal }); }
-  }
-  function drawShard(x, y, s, t, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot || -0.4); ctx.scale(s, s);
-    ctx.fillStyle = '#1e1a20'; ctx.beginPath(); ctx.moveTo(-6, 16); ctx.lineTo(-10, -4); ctx.lineTo(-3, -6); ctx.lineTo(0, -30); ctx.lineTo(5, -8); ctx.lineTo(11, -10); ctx.lineTo(7, 16); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.moveTo(-1, -24); ctx.lineTo(2, -8); ctx.lineTo(-2, -6); ctx.closePath(); ctx.fill();
-    if (Math.sin(t * 3 + x) > 0.6) { ctx.fillStyle = 'rgba(160,150,150,0.5)'; circle(4, -34 - (t * 20 % 10), 3); ctx.fill(); }
-    ctx.restore();
-  }
-  function drawMite(x, y, t) {
-    const b = Math.abs(Math.sin(t * 8)) * 2;
-    ctx.fillStyle = '#9fe0e0'; ctx.beginPath(); ctx.ellipse(x, y - 8 - b, 12, 8, 0, Math.PI, TAU); ctx.fill();
-    ctx.strokeStyle = '#2a4a50'; ctx.lineWidth = 2; ctx.stroke();
-    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + sd * 8, y - 8 - b); ctx.lineTo(x + sd * 14, y - 2); ctx.moveTo(x + sd * 4, y - 8 - b); ctx.lineTo(x + sd * 8, y); ctx.stroke(); ctx.beginPath(); ctx.arc(x + sd * 16, y - 14 - b, 4, 0, TAU); ctx.stroke(); }
-    ctx.fillStyle = '#1a1c22'; circle(x - 4, y - 12 - b, 1.6); ctx.fill(); circle(x + 4, y - 12 - b, 1.6); ctx.fill();
-  }
-  function drawHeroes(st, t) {
-    for (let id = 0; id < 2; id++) {
-      const h = st.h[id];
-      let x = SX(h.x), y = scrY(st, h.y), rot = 0, sy = 1;
-      if (h.mode === 'tumble') { y = scrY(st, 0) - 20 - Math.abs(Math.sin((S.tumbleT - h.tumbleT) * 7)) * 60 * (h.tumbleT / S.tumbleT); rot = (S.tumbleT - h.tumbleT) * 8; st.squish = { x: x, a: 0.6 }; }
-      if (h.mode === 'palm') { const hd = world(st, 'body', 250 + id * 40, -900); x = SX(hd.x); y = scrY(st, hd.y); }
-      if (h.crouch) sy = 0.72;
-      if (h.mode === 'climb') rot = Math.sin(h.walkPh) * 0.08;
-      K.hero(id, x, y, { face: h.face, sy, rot, stun: h.stunT > 0, vy: h.mode === 'air' ? h.vy : 0 });
-      // role props: brass tongs for the puller, a silver chime for the soother
-      const fx = x + h.face * 14, fy = y - 18;
-      if (id === st.puller) { ctx.strokeStyle = '#d8a83a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + h.face * 16, fy - 6 + (h.pull ? Math.sin(t * 20) * 2 : 0)); ctx.moveTo(fx, fy); ctx.lineTo(fx + h.face * 16, fy + 4); ctx.stroke(); }
-      else { ctx.strokeStyle = '#e8eef4'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(fx, fy + 6); ctx.lineTo(fx, fy - 4); ctx.moveTo(fx - 4, fy - 4); ctx.lineTo(fx - 4, fy - 16); ctx.moveTo(fx + 4, fy - 4); ctx.lineTo(fx + 4, fy - 16); ctx.moveTo(fx - 4, fy - 4); ctx.lineTo(fx + 4, fy - 4); ctx.stroke(); if (h.ring) { ctx.strokeStyle = K.rgba(K.GLOW.teal, 0.8); ctx.beginPath(); ctx.arc(fx, fy - 12, 8 + Math.sin(t * 30) * 2, 0, TAU); ctx.stroke(); } }
-      if (h.hold && h.mode !== 'air') { ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y - 18, 22, 0, TAU); ctx.stroke(); }
-      // off screen: an arrow at the edge
-      if (y < 40 || y > H + 10) { const ay = clamp(y, 70, H - 90); ctx.fillStyle = PCOL[id]; ctx.beginPath(); if (y < 40) { ctx.moveTo(x, ay - 14); ctx.lineTo(x - 10, ay); ctx.lineTo(x + 10, ay); } else { ctx.moveTo(x, ay + 14); ctx.lineTo(x - 10, ay); ctx.lineTo(x + 10, ay); } ctx.closePath(); ctx.fill(); }
-    }
-    if (st.state === 'sit' && st.onPalm) {
-      const p = world(st, 'body', 270, -950);
-      drawShard(SX(p.x), scrY(st, p.y), 1.8, t, 0.2);
-      text('a tooth...', SX(p.x), scrY(st, p.y) - 60, 14, '#ffffff', 'center', 'body');
-    }
-    if (st.cracked) { ctx.strokeStyle = 'rgba(255,240,200,0.9)'; ctx.lineWidth = 4; ctx.beginPath(); const cx = 80, cy = H / 2 - 40; ctx.moveTo(cx, cy - 120); ctx.lineTo(cx + 30, cy - 50); ctx.lineTo(cx - 10, cy); ctx.lineTo(cx + 40, cy + 60); ctx.lineTo(cx + 10, cy + 130); ctx.stroke(); }
-  }
-  function drawTop(st) { K.drawParts(st, 0); K.drawPops(st, 0, 0); }
-  function fxTick(st, dt) {
-    for (const f of st.flyShards) { f.t += dt; f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += dt * 8; }
-    st.flyShards = st.flyShards.filter(f => f.t < 2);
-    if (st.squish) { st.squish.a *= 1 - dt * 5; if (st.squish.a < 0.02) st.squish = null; }
-  }
-
-  /* ---------- HUD ---------- */
-  function hud(st) {
-    const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
-    let timeX0;
-    {
-      const fs = big ? 20 : 14, h = big ? 40 : 28, tm = fmtTime(G.time), sh = '✦ ' + st.pulled + ' / 12', n = '◆ ' + st.gems + ' / ' + S.gems;
-      ctx.font = K.FONT(fs);
-      const w = ctx.measureText(tm).width + ctx.measureText(sh).width + ctx.measureText(n).width + fs * 2 + 30, x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-      text(tm, x0 + 15, cy, fs, st.waiting ? '#aab' : C.paper, 'left', 'body');
-      text(sh, x0 + 15 + ctx.measureText(tm).width + fs, cy, fs, '#ffd0c8', 'left', 'body');
-      text(n, x0 + w - 15, cy, fs, '#bff8ef', 'right', 'body');
-      timeX0 = x0;
-    }
-    K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
-    K.drawMabel(st);
-    if (!play || !st.h) return;
-    // the Rage meter with the golem's face, the stomp foot and the arch horn
-    {
-      const w = 200 * z, hh = 12 * z, x = W / 2 - w / 2 + 14 * z, y = H - 40 * z;
-      ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(x - 44 * z, y - 24 * z, w + 100 * z, 48 * z, 12 * z); ctx.fill();
-      ctx.fillStyle = K.calmCol(1 - st.rage); circle(x - 24 * z, y + hh / 2, 13 * z); ctx.fill();
-      ctx.fillStyle = '#1a1c22'; ctx.fillRect(x - 31 * z, y + hh / 2 - 3 * z, 4 * z, 3 * z); ctx.fillRect(x - 21 * z, y + hh / 2 - 3 * z, 4 * z, 3 * z);
-      text('Rage', x, y - 9 * z, 11 * z, '#ffffff', 'left', 'body');
-      K.meter(x, y, w, hh, st.rage, K.calmCol(1 - st.rage));
-      const si = stompIn(st), tl = si < tellT(st), fx = x + w + 30 * z, fy = y + hh / 2;
-      ctx.fillStyle = tl ? (Math.sin(G.clock * 16) > 0 ? '#ff8a6a' : '#ffd0c8') : 'rgba(255,255,255,0.5)';
-      rr(fx - 10 * z, fy - 6 * z, 20 * z, 14 * z, 4 * z); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(fx, fy, 16 * z, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - si / S.step)); ctx.stroke();
-      text(tl ? 'STOMP!' : 'stomp', fx, y - 9 * z, 10 * z, tl ? '#ffb4a0' : '#ffffff', 'center', 'body');
-      if (st.arch && st.arch.t < S.archTell + S.archT) { K.horn(W / 2, 92 * z, z); text('Low arch! Crouch (or hold on, on a climb)', W / 2 + 24 * z, 92 * z, 13 * z, C.gold, 'left', 'body'); }
-    }
-    const pl = plan(st);
-    for (let id = 0; id < 2; id++) {
-      const role = id === st.puller ? 'puller' : 'soother', bx = K.panel(id, role, 210, 58, z), cy = bx.y + 27 * z, chh = 23 * z, cw = (bx.w - 24 * z - 12 * z) / 3, x0 = bx.x + 12 * z, h = st.h[id];
-      const kk = what => (K.quiet(id) ? '' : K.key(id, what) + ' ');
-      const job = pl.act[id];
-      K.chip(x0, cy, cw, chh, kk('act') + (id === st.puller ? (pl.shard && pl.shard.loose ? 'HEAVE' : 'PULL') : 'RING'), (job === 'pull' || job === 'ring' || job === 'heave') && !h.pull && !h.ring, h.pull || h.ring, z);
-      K.chip(x0 + cw + 6 * z, cy, cw, chh, kk(h.mode === 'climb' ? 'act' : 'down') + 'HOLD ON', pl.hold[id] && !h.hold && !h.pull, h.hold, z);
-      K.chip(x0 + (cw + 6 * z) * 2, cy, cw, chh, kk('down') + 'CROUCH', pl.crouch[id] && !h.crouch, h.crouch, z);
-    }
-    if (G.introT > 0 || st.state !== 'go' || st.waiting) return;
-    const P = K.prompter(st);
-    for (let id = 0; id < 2; id++) {
-      const h = st.h[id]; if (h.mode === 'tumble') continue;
-      const x = SX(h.x), y = scrY(st, h.y) - 46;
-      let s = null, pulse = false;
-      const mv = pl.mv[id], sh = pl.shard;
-      if (pl.crouch[id]) { s = (st.arch ? 'Arch! Crouch ' : 'The hand! Crouch ') + K.key(id, 'down'); pulse = true; }
-      else if (pl.dodge[id]) { s = 'Step ' + K.key(id, pl.dodge[id] > 0 ? 'right' : 'left'); pulse = true; }
-      else if (pl.hop[id]) { s = 'Stomp! Hop ' + K.key(id, 'jump'); pulse = true; }
-      else if (pl.hold[id] && !h.hold && !h.pull) { s = 'Stomp! Hold on ' + K.key(id, h.mode === 'climb' ? 'act' : 'down'); pulse = true; }
-      else if (sh && sh.loose && pl.act[id] === 'heave') { s = 'HEAVE together! ' + K.key(id, 'act'); pulse = true; }
-      else if (pl.act[id] === 'pull' && !h.pull) { s = (st.h[st.soother].ring ? 'Pull now! Hold ' : 'Pull (wait for the chime) ') + K.key(id, 'act'); pulse = st.h[st.soother].ring; }
-      else if (pl.act[id] === 'ring' && !h.ring) { s = 'Ring the chime! Hold ' + K.key(id, 'act'); pulse = true; }
-      else if (pl.act[id] === 'pop') { s = 'Jump on the mite ' + K.key(id, 'jump'); pulse = true; }
-      else if (mv && mv.k === 'up') s = 'Climb ' + K.key(id, 'jump');
-      else if (mv && mv.k === 'down') s = 'Climb down ' + K.key(id, 'down');
-      else if (mv && mv.k === 'wait') s = 'Wait for the arm...';
-      else if (mv && mv.board) s = 'Now! Hop on ' + K.key(id, mv.x > h.lx ? 'right' : 'left');
-      else if (mv && mv.k === 'walk') s = (id === st.puller ? 'To the shard ' : 'To the teal crystal ') + K.key(id, mv.x > h.lx ? 'right' : 'left');
-      P.say(id, s, x, y, C.gold, pulse);
-    }
-  }
+  const mirror = st => { for (const h of st.h) K.place(h.id, Lens.sx(h.x), Lens.sy(h.y - 26)); };
 
   MODES.cavegolem = {
-    medals: {
-      bronze: 'Calm the Guardian',
-      goals: [
-        { key: 'time', gold: S.goldT, silver: S.silverT },
-        { key: 'tumbles', gold: 1, silver: 4, word: 'Tumble' },
-        { key: 'gems', gold: S.gems, silver: 12, more: true, word: 'glow gem' },
-      ],
-    },
-    medalValues() { const st = G.mst; return { tumbles: st.stats ? st.stats.tumbles : 0, gems: st.gems || 0 }; },
-    S, SURF, SI, plan, world, spotXY, armPose, legPose, stompIn, atShard, atEar, inHollow,
-    setup(st, L) {
-      st.stats = { shards: 0, tumbles: 0, tantrums: 0, soothed: 0, flinches: 0, brushed: 0, bonks: 0, shaken: 0, stomps: 0, fisted: 0, geysered: 0, heaves: 0, mites: 0, gems: 0, helps: 0, roomT: [] };
-      st.gems = 0; st.gotGem = {}; st.rage = 0; st.pulled = 0; st.inT = [G.time, G.time]; st.personT = G.time; st.clock = 0; st.T = 0;
-      st.gt = 0.4; st.wx = 0; st.h = [null, null]; st.flyShards = []; st.camY = undefined;
-      for (const row of L.grid) row.fill('.');
-      K.mabel(st, 'That\'s the Guardian. Something\'s hurting it. Don\'t make it madder!');
-      room(st, L, 0);
-      camera(st, 1);
-    },
-    room(k, L) { const st = G.mst; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); room(st, L, k); st.camY = undefined; camera(st, 1); },
-    step(dt) { const st = G.mst; tick(st, dt); if (st.h) fxTick(st, dt); },
-    draw() { const st = G.mst; if (!st.h) return; draw(st); drawThings(st, st.clock, calmNow(st)); drawHeroes(st, st.clock); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (st.h) drawTop(st); },
-    hud() { const st = G.mst; if (st.h) hud(st); },
+    S, plan, pose, SURF, spot, P2, L2, thorn, atThorn, partOf, NAMES,
+    medals: { bronze: 'Pull out all four thorns', goals: [
+      { key: 'time', gold: S.goldT, silver: S.silverT },
+      { key: 'falls', gold: 1, silver: 5, word: 'Tumble' },
+      { key: 'gems', gold: 0.75, silver: 0.45, more: true, pct: true, word: 'the gems' },
+    ] },
+    medalValues() { const st = G.mst; return { falls: st.stats ? st.stats.tumbles : 0, gems: Math.min(1, st.nGem / GEMS.length) }; },
+    setup(st, L) { st.stats = { tumbles: 0, knocks: 0, stomps: 0, thorns: 0, crabs: 0, beats: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); start(st); },
+    step(dt) { tick(G.mst, dt); },
+    draw() { const st = G.mst; if (st.h) K.golemArt.draw(st); K.hide(st); },
+    drawTop() { K.unhide(G.mst); },
+    hud() { const st = G.mst; if (st.h) K.golemArt.hud(st); },
+    music() { const st = G.mst; return { song: { climb: 'cavegolem0', wake: st.t > 2 ? 'cavechase1' : 'cavegolem0', ride: 'cavechase2', carry: 'cavegolem1', heart: 'cavegolem2', blast: 'cavegolem2', crown: 'cavechase3', calm: 'cavegolem3' }[st.phase || 'climb'] }; },
     stats() {
-      const st = G.mst, s = st.stats;
-      if (!s) return [];
-      const out = [
-        { label: 'Shards pulled', value: s.shards + ' of 12' },
-        { label: 'Glow gems', value: st.gems + ' of ' + S.gems },
-        { label: 'Tumbles', value: String(s.tumbles) },
-      ];
-      out.push('Tantrums: ' + s.tantrums + '. Flinches soothed: ' + s.soothed + '.');
-      const hl = K.helpLine(s.helps); if (hl) out.push(hl);
-      return out;
+      const st = G.mst, s = st.stats; if (!s) return [];
+      const out = [{ label: 'Gems', value: String(st.nGem) }, { label: 'Tumbles', value: String(s.tumbles) }, { label: 'Stamps lived through', value: String(s.stomps) }, { label: 'Crabs popped', value: String(s.crabs) }, { label: 'Jumps on the beat', value: String(s.beats) }];
+      out.push('It says thank you. It takes about a minute to say it.'); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out;
     },
   };
 
   /* ---------- the level ---------- */
-  const legend = {
-    pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump / climb <kbd>S</kbd> crouch',
-    bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump / climb <kbd>↓</kbd> crouch',
-  };
-  const acts = k => ({ label: 'pull', labels: [k % 2 === 0 ? 'pull' : 'ring', k % 2 === 0 ? 'ring' : 'pull'] });
-  CAVE.defs.cavegolem = {
-    jobs: {
-      puller: { title: 'Puller', act: 'pull', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump, climb <kbd>S</kbd> hold on, crouch',
-        howTo: ['Hold pull at the dark shard while it rings.'] },
-      soother: { title: 'Soother', act: 'ring', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump, climb <kbd>S</kbd> hold on, crouch',
-        howTo: ['Hold ring at the teal crystal to calm it.'] },
-    },
-    jobSwap: 'You swap jobs every stretch.',
-    name: 'Sleeping Golem', world: 38, kind: 'team', mode: 'cavegolem', outfit: 'cavegolem', music: 'cavegolem0', amb: 'caveCavern',
-    ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    legend,
-    tip: 'One rings the chime to calm it, one pulls the shard. Hold on when it stomps.',
-    howTo: [
-      'Hold down to crouch and hold on tight. A stomp shakes off anyone who isn\'t.',
-      'On a climb, down climbs: hold the action there to hold on.',
-      'The red face is its temper. Too angry and it shakes you both off.',
-      'Climb moss, ropes and crystal studs with up and down. Crouch when its hand or a low arch comes.',
-    ],
-    act: acts(0),
-    map: K.stubMap(),
-    rooms: STRETCH.map((s, k) => ({ title: s.title, act: acts(k), tip: [
-      'Pip pulls, Bo rings. The legs swing as it walks, and every footfall is a stomp: hold on!',
-      'Bo pulls, Pip rings. Ride the arm up and down; it scratches at its shards, so crouch when the hand comes.',
-      'Pip pulls, Bo rings. The floor is a glowing pool now. Get off the palm before the fist closes.',
-      'Bo pulls, Pip rings. Crouch under the low arches. The crown shard needs three pulls and a heave!',
-    ][k] })),
+  K.defs.cavegolem = {
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> hold on', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> hold on' },
+    howTo: ['Climb the sleeping giant. Ride its belly up as it breathes in, then let its snore lift you.', 'At a thorn, both press heave at the same moment.', 'When it stamps, swats or blows, hold on flat and it passes over you.', 'Inside, jump as the heart beats and it throws you up.'],
+    name: 'Sleeping Golem', recordName: 'Sleeping Golem 2', world: 38, kind: 'team', mode: 'cavegolem', outfit: 'cavegolem', music: 'cavegolem0', amb: 'caveCavern',
+    ownStep: true, ownHUD: true, noFalls: true, tip: 'Climb the giant and pull the thorns out together. Hold on when it stamps!',
+    act: { label: 'heave', labels: ['heave', 'heave'] }, map: K.stubMap(), theme: { look: { sunOff: true } },
   };
 
   /* ---------- sounds ---------- */
+  Sfx.extra.cavegolemBeat = function () { this.tone(62, 0.22, 'sine', 0.13, 44); this.tone(54, 0.3, 'sine', 0.11, 36, 0.2); };
+  Sfx.extra.cavegolemPound = function () { this.tone(70, 0.5, 'sine', 0.2, 34); this.noise(0.5, { type: 'lowpass', f: 600, to: 120, vol: 0.1 }); };
+  Sfx.extra.cavegolemWhoosh = function () { this.noise(1.1, { type: 'bandpass', f: 400, to: 2600, q: 0.9, vol: 0.1, a: 0.1 }); this.tone(261, 1, 'triangle', 0.04, 1046); this.tone(392, 1, 'sine', 0.03, 1568, 0.08); };
+  Sfx.extra.cavegolemRoar = function () { this.tone(74, 1.5, 'sawtooth', 0.09, 46); this.tone(111, 1.2, 'square', 0.03, 66, 0.05); this.noise(1.5, { type: 'bandpass', f: 420, to: 130, q: 0.8, vol: 0.12, a: 0.08 }); };
+  Sfx.extra.cavegolemSnore = function () { this.noise(1.5, { type: 'bandpass', f: 180, to: 420, q: 2, vol: 0.05, a: 0.5 }); this.tone(58, 1.3, 'sawtooth', 0.02, 78, 0.1); this.noise(1.4, { type: 'lowpass', f: 700, to: 180, vol: 0.03, a: 0.3, delay: 1.9 }); };
+  Sfx.extra.cavegolemWind = function () { this.noise(1.1, { type: 'bandpass', f: 500, to: 1700, q: 1.2, vol: 0.05, a: 0.2 }); this.tone(392, 0.8, 'sine', 0.02, 784); };
+  Sfx.extra.cavegolemInhale = function () { this.noise(0.9, { type: 'bandpass', f: 300, to: 1300, q: 1.6, vol: 0.06, a: 0.5 }); this.tone(90, 0.8, 'sawtooth', 0.02, 150); };
+  Sfx.extra.cavegolemBlow = function () { this.noise(1.25, { type: 'bandpass', f: 1300, to: 420, q: 0.7, vol: 0.14, a: 0.05 }); };
   Sfx.extra.cavegolemStomp = function () { this.tone(46, 0.7, 'sine', 0.18, 28); this.noise(0.6, { type: 'lowpass', f: 300, to: 60, vol: 0.14 }); this.tone(2400, 0.4, 'triangle', 0.008, 2600, 0.05); };
   Sfx.extra.cavegolemStompTell = function () { this.tone(70, 0.9, 'sawtooth', 0.03, 120); this.noise(0.8, { type: 'lowpass', f: 200, to: 500, vol: 0.03, a: 0.5 }); };
-  Sfx.extra.cavegolemShake = function () { this.noise(0.15, { f: 500, q: 1, vol: 0.04 }); this.tone(500, 0.15, 'triangle', 0.02, 300); };
   Sfx.extra.cavegolemJump = function () { this.tone(320, 0.1, 'triangle', 0.02, 540); };
   Sfx.extra.cavegolemLand = function () { this.noise(0.06, { type: 'lowpass', f: 700, vol: 0.03 }); };
-  Sfx.extra.cavegolemGrip = function () { this.noise(0.05, { f: 1400, q: 2, vol: 0.02 }); };
   Sfx.extra.cavegolemPull = function () { this.tone(180, 0.35, 'sawtooth', 0.016, 150); this.noise(0.3, { f: 900, q: 3, vol: 0.02 }); };
   Sfx.extra.cavegolemFlinch = function () { this.tone(110, 0.4, 'sawtooth', 0.05, 70); this.noise(0.3, { type: 'lowpass', f: 600, vol: 0.06 }); };
-  Sfx.extra.cavegolemRing = function () { this.tone(1318, 1.2, 'sine', 0.03); this.tone(1976, 0.9, 'sine', 0.012, null, 0.02); this.tone(2637, 0.5, 'sine', 0.006, null, 0.04); };
-  Sfx.extra.cavegolemSoothed = function () { this.tone(880, 0.6, 'sine', 0.03, 660); this.tone(660, 0.8, 'sine', 0.02, null, 0.2); };
-  Sfx.extra.cavegolemLoose = function () { this.tone(300, 0.2, 'square', 0.03, 200); this.noise(0.2, { f: 1200, q: 2, vol: 0.04 }); };
   Sfx.extra.cavegolemHeaveGrunt = function (id) { this.tone(id ? 300 : 240, 0.12, 'triangle', 0.025, id ? 220 : 180); };
   Sfx.extra.cavegolemHeave = function () { this.tone(200, 0.25, 'square', 0.04, 500); this.noise(0.4, { f: 600, to: 2400, q: 1, vol: 0.05 }); };
   Sfx.extra.cavegolemShardOut = function () { this.noise(0.12, { type: 'highpass', f: 2500, vol: 0.06 }); this.tone(1200, 0.08, 'square', 0.03, 300); this.tone(1568, 0.6, 'sine', 0.03, null, 0.1); };
   Sfx.extra.cavegolemTumble = function () { this.tone(500, 0.3, 'triangle', 0.03, 200); };
-  Sfx.extra.cavegolemTantrum = function () { this.tone(60, 1.6, 'sawtooth', 0.1, 40); this.noise(1.5, { type: 'lowpass', f: 500, to: 120, vol: 0.12 }); this.tone(90, 1.2, 'square', 0.04, 55, 0.2); };
   Sfx.extra.cavegolemScratchTell = function () { this.tone(140, 1.2, 'sawtooth', 0.02, 220); this.noise(1.2, { type: 'lowpass', f: 300, to: 900, vol: 0.025, a: 0.8 }); };
   Sfx.extra.cavegolemScratch = function () { this.noise(0.8, { f: 400, to: 1600, q: 1, vol: 0.08 }); this.tone(90, 0.7, 'sawtooth', 0.04, 70); };
-  Sfx.extra.cavegolemArchHorn = function () { this.tone(220, 0.5, 'sawtooth', 0.03, 220); this.tone(330, 0.5, 'sawtooth', 0.02, 330, 0.02); };
-  Sfx.extra.cavegolemArchScrape = function () { this.noise(1.2, { type: 'bandpass', f: 500, q: 1, vol: 0.07, a: 0.2 }); };
-  Sfx.extra.cavegolemFist = function () { this.tone(120, 0.25, 'square', 0.05, 70); this.noise(0.2, { type: 'lowpass', f: 800, vol: 0.06 }); };
-  Sfx.extra.cavegolemGeyserHiss = function () { this.noise(0.7, { type: 'highpass', f: 3000, vol: 0.02, a: 0.5 }); };
-  Sfx.extra.cavegolemGeyser = function () { this.noise(0.8, { f: 1600, to: 600, q: 0.8, vol: 0.08 }); };
   Sfx.extra.cavegolemRoofTinkle = function () { for (let k = 0; k < 5; k++) this.tone(2600 + Math.random() * 1400, 0.12, 'sine', 0.014, null, k * 0.09); };
   Sfx.extra.cavegolemRoofHit = function () { this.tone(1900, 0.2, 'triangle', 0.03, 900); this.noise(0.15, { type: 'highpass', f: 2200, vol: 0.04 }); };
   Sfx.extra.cavegolemBonk = function () { this.tone(1400, 0.2, 'triangle', 0.025, 2000); this.tone(1800, 0.25, 'triangle', 0.015, 2400, 0.08); };

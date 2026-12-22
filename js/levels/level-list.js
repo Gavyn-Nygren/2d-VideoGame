@@ -2808,47 +2808,20 @@ const LEVELS = [
      Gavyn's picks (Nov 2026): 13-1 Pumpkin Patch Roll (team), 13-2 Graveyard Bone Hunt (team), 13-3 Haunted Mansion (team,
      Gavyn's own idea), 13-4 Broomstick Race (versus). Each level's def sits between its own BEGIN/END lines. world: 12 ===== */
   // ----- BEGIN 13-1 Pumpkin Patch Roll (mode 'pumpkin', js/levels/world13/pumpkin-patch-roll.js) -----
-  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true,
-    // side-on giant-pumpkin roll (MODES.pumpkin): the map is only the two spawns, the mode builds each room from its course
+  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
+    // one long roll seen from the side (MODES.pumpkin): the map is only the two spawns, the mode holds the whole way
     jobs: {
-      pusher: { title: 'Pusher', act: 'push', legend: '<kbd>A</kbd><kbd>D</kbd> walk, push <kbd>W</kbd> hop, leapfrog in front',
-        howTo: ['Walk into the pumpkin to push it.', 'Before a steep drop, leapfrog to the front and hold it back.'] },
-      rider: { title: 'Rider', act: 'hug', legend: '<kbd>A</kbd><kbd>D</kbd> lean back, forward <kbd>S</kbd> hug the stem',
-        howTo: ['Where you stand is your lean. Lean uphill on climbs.'] },
+      pusher: { title: 'Pusher', act: 'spade', legend: '<kbd>A</kbd><kbd>D</kbd> dig in, push <kbd>W</kbd> hop',
+        howTo: ['Run into the pumpkin to push it. A smack with the spade makes it go.', 'Whack whoever grabs the vine.'] },
+      rider: { title: 'Rider', act: 'broom', legend: '<kbd>A</kbd><kbd>D</kbd> lean <kbd>W</kbd> make it leap <kbd>S</kbd> duck',
+        howTo: ['Leap over holes and spikes. Smash through the rest.', 'Shoo crows before they peck.'] },
     },
-    jobOf: 'pusher', jobSwap: 'You swap jobs every room.',
-    tip: 'Roll the giant pumpkin to the hayride! One pushes, one rides on top and leans. Big hills need you both.',
-    act: { label: 'push', labels: ['push', 'hug'] },
-    theme: { skyTop: '#241b4d', skyBot: '#f0915a' },
+    job: ['pusher', 'rider'],
+    tip: 'Roll Great Jack to the Midnight Parade before his candle goes out.',
+    act: { label: 'spade', labels: ['spade', 'broom'] },
+    theme: { skyTop: '#241b4d', skyBot: '#f0915a', look: { day: 0.92, dayCol: '#efe4ff', rays: 0, haze: 0, mist: 0.06, soft: 0.12, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.3, vignette: 0.24, shadowTint: '#241a44', lightTint: '#ffe9cc', sat: 1.12, contrast: 1.06 } },
     map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Patch Hills', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes ▶. Bo rides: walk against the roll, lean ▶ uphill, ◀ downhill. Steep hills need you both!',
-        course: ['f170', 'S:{P}: walk into it to push!', 'f140', 'D:crows', 'f120', 'k', 'f160', 'u240', 'f140', 'b', 'S:Steep! {P} pushes, {R} leans ▶', 'f150',
-          'U340', 'f160', 'D:scarecrow', 'd200', 'f160', 'k', 'f160', 'b', 'U280', 'f100', 'b', 'f60', 'S:Mud! {P}: leapfrog in front', 'f120', 'D340', 'm130',
-          'f200', 'D:ghost', 'f160', 'k', 'f120', 'D:jacks', 'f150', 'X'],
-      },
-      {
-        title: 'Pond Bridge', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Swap! Bo pushes, Pip rides. Bridges only hold a SLOW pumpkin: leapfrog in front, hold ◀ and lean back!',
-        course: ['f170', 'D:frog', 'f130', 'u200', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'S:Pond! Go SLOW over the bridge', 'f120', 'D340', 'p160', 'f200', 'D:cattails',
-          'f60', 'k', 'f160', 'b', 'U320', 'f100', 'b', 'f40', 'D:willow', 'f140', 'D360', 'p170', 'f160', 'D:frog', 'f60', 'k', 'f140', 'D:crows', 'f150', 'X'],
-      },
-      {
-        title: 'Scarecrow Ridge', pusher: 0, act: { label: 'push', labels: ['push', 'hug'] },
-        tip: 'Pip pushes again. Windy ridge! Bo, lean into the gusts. Zoom down one hill and up the next!',
-        course: ['f170', 'D:scarecrow', 'f120', 'b', 'U300', 'f60', 'b', 'f80', 'S:Windy ridge! {R}: lean into the gusts', 'g<', 'f170', 'D:crows', 'g>', 'f120', 'D320', 'p150',
-          'f180', 'b', 'U260', 'f100', 'g<', 'f120', 'D:scarecrow', 'f80', 'S:Zoom down, roll up!', 'f80', 'D240', 'f30', 'U220', 'f150', 'g>', 'f70', 'b',
-          'f160', 'D320', 'm140', 'f180', 'k', 'f140', 'D:ghost', 'f150', 'X'],
-      },
-      {
-        title: 'Hayride Hill', pusher: 1, act: { label: 'push', labels: ['hug', 'push'] },
-        tip: 'Bo pushes to the top! One last pond, then the big climb up Hayride Hill and onto the wagon.',
-        course: ['f170', 'D:jacks', 'f120', 'b', 'U300', 'f100', 'b', 'f60', 'D:willow', 'f120', 'D340', 'p170', 'f180', 'D:frog', 'f60', 'k', 'f160', 'b', 'U280', 'f120',
-          'D:scarecrow', 'f80', 'U260', 'f150', 'b', 'u200', 'f120', 'k', 'f140', 'S:Hayride! Up the ramp!', 'U300', 'f180', 'D:jacks', 'f100', 'E'],
-      },
-    ],
+    rooms: [{ title: 'The Old Patch', sub: 'Midnight is close' }],
   },
   // ----- END 13-1 Pumpkin Patch Roll -----
   //
@@ -2857,163 +2830,21 @@ const LEVELS = [
   // ----- END 13-2 Graveyard Bone Hunt -----
   //
   // ----- BEGIN 13-3 Haunted Mansion (mode 'mansion', js/levels/world13/haunted-mansion.js) -----
-  // Gavyn's own idea: one holds the flashlight that wakes the ghost platforms, the other hops on them (and freezes in the
-  // light: "Eep!"). Map chars (read by the mode): g sleepy ghost platform, p haunted portrait (swaps Pip and Bo), d candle.
-  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true,
-    act: { label: 'light', labels: ['light', 'swap'] },
+  // Gavyn's own idea: a flashlight that wakes ghost platforms, a partner who freezes in the light, portraits that swap players, a ghost race.
+  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
+    // one night through the whole house (MODES.mansion): the map is only the two spawns, the mode holds the way from the garden to the bell
     jobs: {
-      holder: { title: 'Light holder', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd><kbd>S</kbd> aim the beam (light on) <kbd>F</kbd> light on, off',
-        howTo: ['With the light off, ▲ jumps and ▼ drops.', 'Shine on sleepy ghosts: they wake up as platforms for the mover.'] },
-      mover: { title: 'Mover', act: 'swap', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> drop',
-        howTo: ['Press swap at a haunted painting to trade places.'] },
+      light: { title: 'Light keeper', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> light, hold and aim',
+        howTo: ['Hold the light on, turn it with the arrows. It wakes sleepy ghosts to stand on.', 'It dazes spooks. Keep it off Bo, or Eep!'] },
+      sack: { title: 'Ghost catcher', act: 'sack', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump, hold to float',
+        howTo: ['Swing the sack at dazed spooks.', 'Hold jump and it carries you over wide gaps.'] },
     },
-    jobOf: 'holder', jobSwap: 'You swap jobs every room.',
-    theme: { skyTop: '#2a1f45', skyBot: '#3b2a55', hillFar: '#2e2348', hillNear: '#2a2042', sun: 'rgba(0,0,0,0)', sunGlow: 'rgba(0,0,0,0)',
-      stone: '#4a3352', stoneLight: '#5a4062', stoneEdge: '#1f1630', grass: '#9b6a40', grassDark: '#6b4127' },
-    tip: 'A silly-spooky house! One of you holds the flashlight, the other hops on the ghosts it wakes up.',
-    switches: {}, signs: [],
-    rooms: [
-      {
-        title: 'The Foyer',
-        holder: 0, style: 'foyer',
-        act: { label: 'light', labels: ['light', 'swap'] },
-        tip: 'Pip, shine the light on the sleepy ghosts so Bo can hop up. Keep it off Bo, or Eep!',
-        cat: [27, 14, -1],
-        plan: [{ portrait: 0 }, { lean: [23, 6, 1] }],
-        deco: [
-          { kind: 'window', x: 450, y: 292, moon: true }, { kind: 'window', x: 690, y: 300 },
-          { kind: 'frame', x: 300, y: 104, w: 44, h: 54 }, { kind: 'frame', x: 630, y: 100, art: 'moon', bg: '#2e3f66' },
-          { kind: 'frame', x: 760, y: 110, art: 'cat', bg: '#6a4a7a' },
-          { kind: 'stairs', x: 240, y: 438, n: 7, dx: 30, dy: 30, broken: [2, 3, 5] },
-          { kind: 'carpet', x: 180, y: 210, w: 540 }, { kind: 'rails', x: 540, y: 210, w: 180 },
-          { kind: 'pillar', x: 165, y: 240, h: 210 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##......p....d....E...........##',
-          '##....##################.gg...##',
-          '##............................##',
-          '##ggg.........................##',
-          '##..........................####',
-          '##............................##',
-          '##..gg...................ggg..##',
-          '##............................##',
-          '##.....2.1......d......d......##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Library',
-        holder: 1, style: 'library',
-        act: { label: 'light', labels: ['swap', 'light'] },
-        tip: 'Swap jobs! Bo has the light. Wake the ghost book so Pip rides up. From up top, aim down over the edge.',
-        cat: [21, 14, 1],
-        books: [{ c: 13, w: 3, low: 15, high: 5, period: 7.2, pause: 1.4 }],
-        plan: [{ book: 0 }, { portrait: 0 }, { lean: [16, 4, -1] }],
-        deco: [
-          { kind: 'shelf', x: 66, y: 196, w: 150, h: 254 }, { kind: 'shelf', x: 232, y: 256, w: 124, h: 194 },
-          { kind: 'shelf', x: 530, y: 210, w: 150, h: 240 }, { kind: 'shelf', x: 700, y: 40, w: 110, h: 110 },
-          { kind: 'window', x: 790, y: 250, moon: true }, { kind: 'frame', x: 620, y: 92, art: 'pumpkin', bg: '#3a2a5a' },
-          { kind: 'carpet', x: 480, y: 150, w: 390 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##................p....d...E..##',
-          '##..............################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##..d....1........2......d....##',
-          '#############...################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Portrait Gallery',
-        holder: 0, style: 'gallery',
-        act: { label: 'light', labels: ['light', 'swap'] },
-        tip: 'Two magic paintings! Bo swaps places with Pip to carry the light up, one floor at a time.',
-        cat: [26, 14, -1],
-        plan: [{ portrait: 1 }, { lean: [13, 9, 1] }, { portrait: 0 }, { lean: [17, 4, -1] }],
-        deco: [
-          { kind: 'frame', x: 130, y: 150, art: 'moon', bg: '#2e3f66' }, { kind: 'frame', x: 250, y: 140, w: 46, h: 58 },
-          { kind: 'frame', x: 370, y: 160, art: 'cat', bg: '#6a4a7a' }, { kind: 'frame', x: 150, y: 390, art: 'pumpkin', bg: '#3a2a5a' },
-          { kind: 'frame', x: 300, y: 385, w: 36, h: 46 }, { kind: 'frame', x: 660, y: 80, art: 'moon', bg: '#4a2e5a' },
-          { kind: 'window', x: 790, y: 250, moon: true }, { kind: 'frame', x: 650, y: 330, art: 'pumpkin', bg: '#2e4a4a' },
-          { kind: 'pillar', x: 445, y: 30, h: 420 }, { kind: 'rails', x: 60, y: 300, w: 360 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##.................p...d..E...##',
-          '##...............###############',
-          '##............................##',
-          '##............................##',
-          '##.............gg.............##',
-          '##..p....d....................##',
-          '##############................##',
-          '##............................##',
-          '##.............ggg............##',
-          '##............................##',
-          '##.....2..1...........d.......##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-      {
-        title: 'The Attic Race',
-        holder: 1, style: 'attic',
-        act: { label: 'light', labels: ['swap', 'light'] },
-        tip: 'Race Bertie the ghost to the attic door! You both have to get there before he does.',
-        cat: [20, 4, -1],
-        race: { route: [[84, 420], [84, 104], [420, 92], [840, 112]], time: 40 },
-        plan: [{ portrait: 0, hold: [27, 8] }, { lean: [22, 4, 1] }],
-        deco: [
-          { kind: 'round', x: 480, y: 84 }, { kind: 'trunk', x: 360, y: 450 }, { kind: 'boxes', x: 520, y: 450 },
-          { kind: 'boxes', x: 560, y: 150 }, { kind: 'trunk', x: 380, y: 150 },
-          { kind: 'stairs', x: 600, y: 440, n: 3, dx: 30, dy: 26 },
-        ],
-        map: [
-          '################################',
-          '##............................##',
-          '##............................##',
-          '##............................##',
-          '##.......p.....d...........E..##',
-          '##.....################...######',
-          '##............................##',
-          '##gg....................gg....##',
-          '##............................##',
-          '##...gg.................########',
-          '##............................##',
-          '##............................##',
-          '##ggg...............####......##',
-          '##............................##',
-          '##......1.2....d..............##',
-          '################################',
-          '################################',
-          '################################',
-        ],
-      },
-    ],
+    job: ['light', 'sack'],
+    tip: 'Nobody has rung the midnight bell. Go through the house and find out who scares everyone.',
+    act: { label: 'light', labels: ['light', 'sack'] },
+    theme: { skyTop: '#0a0c22', skyBot: '#5a4a80', look: { day: 0.8, dayCol: '#cfd2ff', rays: 0, haze: 0, mist: 0.04, soft: 0.12, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.3, vignette: 0.3, shadowTint: '#150f30', lightTint: '#ffe9cc', sat: 1.1, contrast: 1.06 } },
+    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
+    rooms: [{ title: 'The Garden', sub: 'Nobody has been asked in' }],
   },
   // ----- END 13-3 Haunted Mansion -----
   //
@@ -3075,177 +2906,29 @@ const LEVELS = [
      sweet and silly, nothing scary. Gavyn's picks (Nov 2026): 16-1 Conveyor Belt Chaos (team), 16-2 Gumball Machine Puzzle
      (team), 16-3 Chocolate River Raft (team), 16-4 Sprinkle Catch (versus). Each level's def sits between its own BEGIN/END
      lines. world: 15 ===== */
-  // ----- BEGIN 16-1 Conveyor Belt Chaos (mode 'conveyor', js/levels/world16/conveyor-belt-chaos.js) -----
-  // 16-1 (MODES.conveyor, Gavyn's pick): one works the levers on the catwalk (belt speed and direction, a lift, a
-  // trapdoor), the other runs and jumps on the belts below and sorts candy into the right bins; jobs swap every room.
-  // The map is only the two spawns: the mode builds each room's grid from its belts and shelves (see the level file).
-  { name: 'Conveyor Belt Chaos', world: 15, kind: 'team', mode: 'conveyor', ownStep: true, ownHUD: true, noFalls: true,
-    jobs: {
-      sorter: { title: 'Sorter', act: 'grab', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> drop down <kbd>F</kbd> grab, toss into a bin',
-        howTo: ['Hold down and press grab to put a candy down.'] },
-      operator: { title: 'Lever operator', act: 'lever', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> faster, lift up <kbd>S</kbd> slower, lift down <kbd>F</kbd> flip the lever',
-        howTo: ['Stand on a lever to work the belt, lift or trapdoor under it.'] },
-    },
-    jobOf: 'sorter', jobSwap: 'You swap jobs every room.',
-    tip: 'One works the levers that run the belts, one grabs the candy and tosses it into the right bin!',
-    act: { label: 'grab', labels: ['grab', 'lever'] },
-    map: [...Array(14).fill('.'.repeat(32)), '...1....2' + '.'.repeat(23), ...Array(3).fill('.'.repeat(32))],
-    rooms: [
-      {
-        title: 'Lollipop Line', sorter: 0, act: { label: 'grab', labels: ['grab', 'lever'] }, sorterX: 480, opX: 330,
-        tip: 'Bo: at the lever, ▲ ▼ set the speed and the action flips the belt. Pip: grab candy, toss it in its bin!',
-        belts: [{ id: 'A', name: 'Belt', c0: 5, c1: 22, r: 12, col: 'mint', st: 420 }],
-        chutes: [{ belt: 'A', x: 225, every: 3.0, mix: ['lolly', 'gum'] }],
-        bins: [{ kind: 'lolly', x: 46, y: 450 }, { kind: 'gum', x: 880, y: 450 }],
-        order: { lolly: 3, gum: 3 },
-      },
-      {
-        title: 'Gumdrop Gallery', sorter: 1, act: { label: 'grab', labels: ['lever', 'grab'] }, sorterX: 420, opX: 600,
-        tip: 'Swap! Bo sorts, Pip works the levers. Gumdrops go up on the high shelf: Pip works the lift!',
-        belts: [
-          { id: 'U', name: 'Top belt', c0: 9, c1: 22, r: 8, col: 'lilac', st: 480 },
-          { id: 'L', name: 'Low belt', c0: 6, c1: 20, r: 12, col: 'mint', st: 240 },
-        ],
-        shelves: [[26, 31, 8]],
-        lift: { x0: 690, x1: 780, lo: 450, hi: 240, st: 735 },
-        chutes: [{ belt: 'U', x: 630, every: 3.2, mix: ['gum', 'lolly', 'choc'] }],
-        bins: [{ kind: 'lolly', x: 50, y: 450 }, { kind: 'choc', x: 868, y: 450 }, { kind: 'gum', x: 876, y: 240 }],
-        order: { gum: 3, lolly: 2, choc: 2 },
-      },
-      {
-        title: 'Wrap & Ribbon', sorter: 0, act: { label: 'grab', labels: ['grab', 'lever'] }, sorterX: 450, opX: 420,
-        tip: 'The wrapper only wraps toffees on SLOW. Bo opens the trapdoor to drop candy down to Pip!',
-        belts: [
-          { id: 'U', name: 'Top belt', c0: 3, c1: 29, r: 8, col: 'lilac', st: 240, ends: ['wall', 'mouth'] },
-          { id: 'L', name: 'Low belt', c0: 8, c1: 24, r: 12, col: 'mint', st: 760 },
-        ],
-        wrap: { belt: 'U', x: 340 },
-        trap: { belt: 'U', c0: 17, c1: 18, st: 540 },
-        chutes: [{ belt: 'U', x: 150, every: 2.6, mix: ['toffee', 'choc', 'lolly'] }],
-        bins: [{ kind: 'gift', x: 44, y: 450 }, { kind: 'lolly', x: 124, y: 450 }, { kind: 'choc', x: 886, y: 450 }],
-        order: { gift: 3, choc: 2, lolly: 2 },
-      },
-      {
-        title: 'Rush Hour', sorter: 1, act: { label: 'grab', labels: ['lever', 'grab'] }, sorterX: 420, opX: 480,
-        tip: 'Rush hour! Two chutes, the lift, the trapdoor and the wrapper. Fill Boss Bonbon\'s big order!',
-        belts: [
-          { id: 'U', name: 'Top belt', c0: 9, c1: 22, r: 8, col: 'lilac', st: 360 },
-          { id: 'L', name: 'Low belt', c0: 4, c1: 20, r: 12, col: 'mint', st: 200, ends: ['wall', 'fall'] },
-        ],
-        shelves: [[26, 31, 8]],
-        lift: { x0: 690, x1: 780, lo: 450, hi: 240, st: 735 },
-        wrap: { belt: 'U', x: 410 },
-        trap: { belt: 'U', c0: 17, c1: 18, st: 560 },
-        chutes: [{ belt: 'U', x: 320, every: 2.6, mix: ['toffee', 'gum', 'choc', 'lolly'] }, { belt: 'L', x: 190, every: 3.4, mix: ['lolly', 'choc', 'gum'] }],
-        bins: [{ kind: 'lolly', x: 48, y: 450 }, { kind: 'choc', x: 828, y: 450 }, { kind: 'gift', x: 912, y: 450 }, { kind: 'gum', x: 876, y: 240 }],
-        order: { lolly: 3, gum: 3, choc: 2, gift: 2 },
-      },
-    ],
-  },
+  // ----- BEGIN 16-1 Conveyor Belt Chaos (js/levels/world16/conveyor-belt-chaos.js has the whole level) -----
+  { name: 'Conveyor Belt Chaos', world: 15, kind: 'team', mode: 'conveyor', ownStep: true, map: [] },
   // ----- END 16-1 Conveyor Belt Chaos -----
   //
   // ----- BEGIN 16-2 Gumball Machine Puzzle (mode 'gumball', js/levels/world16/gumball-machine-puzzle.js) -----
-  // 16-2: a giant gumball machine seen from the front (MODES.gumball, team): one cranks gumballs into the board and picks
-  // the chute, the other runs the wafer ledges and flips the levers so each colour rolls into its own cup. Jobs swap every
-  // machine (room `crank`: 0 Pip cranks, 1 Bo cranks). `machine` names the board in GUMBALL_MACHINES (the level file);
-  // the map only holds the keeper's wafer ledges ('=' one-way, levers stand on rows 8, 11 and 14) and the board's walls.
-  { name: 'Gumball Machine Puzzle', world: 15, kind: 'team', mode: 'gumball', ownStep: true, ownHUD: true, noFalls: true,
-    roomWord: 'Machine',
-    jobs: {
-      cranker: { title: 'Cranker', act: 'crank', legend: '<kbd>A</kbd><kbd>D</kbd> pick a chute <kbd>S</kbd> swap the next two <kbd>W</kbd> call the colour',
-        howTo: ['Crank drops one gumball.'] },
-      keeper: { title: 'Gate keeper', act: 'flip', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> hop <kbd>S</kbd> drop down',
-        howTo: ['Flip at a lever to work the part with the same picture.'] },
-    },
-    jobOf: 'crank', jobSwap: 'You swap jobs every machine.',
-    tip: 'One turns the crank to drop gumballs, one flips the levers so every colour rolls into its matching cup!',
-    act: { label: 'crank', labels: ['crank', 'flip'] },
-    map: [
-      '......#..................#......', '......#..................#......', '......#..................#......',
-      '......#..................#......', '......#..................#......', '......#..................#......',
-      '......#..................#......', '......#..................#......', '======#..................#======',
-      '......#..................#......', '......#..................#......', '======#..................#======',
-      '......#..................#......', '......#..................#......', '======#..................#======',
-      '................................', '...1.2..........................', '################################',
-    ],
-    rooms: [
-      { title: 'Sweet Start', machine: 'start', crank: 0, act: { label: 'crank', labels: ['crank', 'flip'] },
-        tip: 'Pip cranks gumballs out of the globe. Bo runs the ledges and flips each lever so the gumball rolls into its own cup!' },
-      { title: 'Switch Tracks', machine: 'switch', crank: 1, act: { label: 'crank', labels: ['flip', 'crank'] },
-        tip: 'Swap! Bo cranks and picks the chute with ◀ ▶. The seesaw tips over by itself after every gumball!' },
-      { title: 'Spinner Swirl', machine: 'spin', crank: 0, act: { label: 'crank', labels: ['crank', 'flip'] },
-        tip: 'Pip cranks again. Trapdoors only stay open for 3 seconds: open them just before the gumball gets there!' },
-      { title: 'Jackpot Machine', machine: 'jackpot', crank: 1, act: { label: 'crank', labels: ['flip', 'crank'] },
-        tip: 'Bo cranks the big one! Flick the flipper to send a gumball flying. Fill every cup for the golden JACKPOT!' },
-    ],
-  },
+  // 16-2 (team): shrunk and in candy shells, the two roll down through the inside of a giant gumball machine. The level file
+  // builds the course and fills in the rest of this entry.
+  { name: 'Gumball Machine Puzzle', world: 15, kind: 'team', mode: 'gumball', ownStep: true, map: [] },
   // ----- END 16-2 Gumball Machine Puzzle -----
   //
   // ----- BEGIN 16-3 Chocolate River Raft (mode 'raft', js/levels/world16/chocolate-river-raft.js) -----
-  // 16-3: a top-down cookie raft (MODES.raft): one paddles, one hooks candy and shoves things away; jobs swap at every
-  // dock. The map is only the two spawns, the mode builds each stretch of river from its course (tokens: see the top of
-  // the level file).
-  { name: 'Chocolate River Raft', world: 15, kind: 'team', mode: 'raft', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    jobs: {
-      paddler: { title: 'Paddler', act: 'paddle', legend: '<kbd>D</kbd> faster <kbd>A</kbd> slower, back <kbd>W</kbd><kbd>S</kbd> across',
-        howTo: ['Paddle for a strong stroke.'] },
-      hooker: { title: 'Hooker', act: 'hook', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> aim the hook',
-        howTo: ['Hook candy into the basket and shove rocks and logs away.'] },
-    },
-    jobOf: 'paddler', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Ride a cookie raft down the chocolate river! One paddles, one hooks candy and shoves logs away.',
-    act: { label: 'hook', labels: ['paddle', 'hook'] },
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Cocoa Creek', paddler: 0, width: 420, current: 70, act: { label: 'hook', labels: ['paddle', 'hook'] },
-        tip: 'Pip paddles: steer, and paddle for a big push. Bo hooks candy into the basket and shoves things away!',
-        course: ['f420', 'S:{P} steers the raft  ·  {H} aims the hook', 'f200', 'c:wrap:0.25', 'f240', 'c:wrap:-0.35', 'f180',
-          'S:{H}: hook the candy!', 'f120', 'c:lolly:0.8', 'd500:120', 'c:wrap:-0.85', 'f160', 'm:0', 'f220', 'c:wrap:0.6',
-          'u560:160', 'c:lolly:-0.88', 'f200', 'E:0.75:440', 'c:gummy:0.85+200', 'f480', 'S:Candy by the bank? Steer close to it!',
-          'L:-0.2:150', 'f300', 'c:wrap:0.9', 'd420:100', 'm:-0.5', 'c:wrap:0.05+80', 'f220', 'F', 'W300', 'f260',
-          'S:Log jam! {H}: shove it twice', 'f300', 'J', 'f220', 'W420', 'c:lolly:-0.85', 'f200', 'b:0.3', 'f260', 'c:wrap:0.75',
-          'u420:100', 'c:gummy:-0.88', 'f320', 'S:Dock at the pier to swap jobs!', 'D'],
-      },
-      {
-        title: 'Marshmallow Rapids', paddler: 1, width: 380, current: 85, act: { label: 'hook', labels: ['hook', 'paddle'] },
-        tip: 'Swap! Bo paddles, Pip hooks. Rapids push hard: steer round the marshmallow rocks, or shove them away!',
-        course: ['f420', 'S:Swap! {P} paddles, {H} hooks', 'f200', 'c:wrap:0.5', 'f220', 'c:wrap:-0.55', 'f160',
-          'C150', 'W300', 'S:Rapids! Hold on to your sprinkles!', 'f220', 'm:-0.45', 'f240', 'm:0.45', 'c:wrap:0+110', 'f260', 'b:0',
-          'f220', 'c:lolly:-0.85', 'f200', 'C85', 'W400', 'd420:120', 'E:-0.75:420', 'c:gummy:-0.88+200', 'f460', 'F',
-          'C150', 'W280', 'S:A wall of rocks! {H}: shove one away', 'f360', 'm:-0.66', 'm:0', 'm:0.66', 'f320', 'c:wrap:0.4', 'f200',
-          'b:-0.3', 'f220', 'C85', 'W400', 'u420:120', 'c:wrap:0.85', 'f200', 'L:0.3:160', 'f260', 'c:lolly:0.88', 'f200',
-          'c:wrap:-0.75', 'f200', 'F', 'W300', 'f220', 'J', 'f240', 'W400', 'c:gummy:0.88', 'f300', 'b:0.2', 'c:wrap:-0.6+100', 'f320', 'D'],
-      },
-      {
-        title: 'Caramel Swirls', paddler: 0, width: 440, current: 75, act: { label: 'hook', labels: ['paddle', 'hook'] },
-        tip: 'Pip paddles again. Paddle round the caramel whirlpools while Bo hooks the swirling candy. Toffee gates!',
-        course: ['f420', 'S:Caramel whirlpools! Paddle round the edge', 'f200', 'c:wrap:-0.4', 'f320', 'P:0.15:110:3', 'f620',
-          'c:wrap:0.85', 'd420:120', 'E:0.72:400', 'c:gummy:0.86+190', 'f480', 'F', 'S:Toffee gate! Paddle to the ring and hold still',
-          'f340', 'G:-1', 'f520', 'c:lolly:-0.86', 'f200', 'P:-0.3:120:4', 'f640', 'c:wrap:0.65', 'u420:150', 'b:0', 'f260',
-          'c:wrap:-0.85', 'f220', 'F', 'W320', 'f220', 'J', 'f240', 'W440', 'G:1', 'f420', 'c:gummy:0.88', 'f220', 'P:0.2:100:3',
-          'f640', 'c:wrap:-0.75', 'f320', 'D'],
-      },
-      {
-        title: 'Fudge Falls', paddler: 1, width: 400, current: 85, act: { label: 'hook', labels: ['hook', 'paddle'] },
-        tip: 'Bo paddles to the candy village! Hit the fudge ramp straight and fast to jump Fudge Falls. Splat? Try again!',
-        course: ['f420', 'S:Last stretch! Fudge Falls ahead', 'f200', 'c:wrap:0.45', 'f220', 'C140', 'W300', 'm:0.4', 'f220', 'b:-0.3',
-          'f220', 'c:lolly:0.8', 'f200', 'm:-0.55', 'm:0.15+10', 'f320', 'C85', 'W400', 'G:-1', 'f420', 'c:gummy:-0.88', 'f220',
-          'P:0.3:110:3', 'f620', 'F', 'W300', 'f220', 'J', 'f220', 'W400', 'c:wrap:0.75', 'f240',
-          'S:Fudge Falls! Line up with the ramp and paddle hard!', 'C125', 'f300', 'F', 'b:0.45', 'f320', 'c:wrap:-0.6',
-          'b:-0.45+120', 'f420', 'K:0', 'C55', 'W460', 'f240', 'c:gummy:0.35', 'f220', 'c:wrap:-0.45', 'f300', 'V'],
-      },
-    ],
-  },
+  // 16-3 Chocolate River Raft (team): one wild ride on a wafer raft, seen from the side. Pip paddles, Bo throws the candy
+  // cane. The level file builds the course and fills in the rest of this entry.
+  { name: 'Chocolate River Raft', world: 15, kind: 'team', mode: 'raft', ownStep: true, map: [] },
   // ----- END 16-3 Chocolate River Raft -----
   //
   // ----- BEGIN 16-4 Sprinkle Catch (mode 'sprinkle', js/levels/world16/sprinkle-catch.js) -----
   { name: 'Sprinkle Catch', world: 15, kind: 'versus', mode: 'sprinkle', ownStep: true,
-    // one candy-land arena (MODES.sprinkle runs its own little platformer): the map is only the two spawns
+    // a different corner of candy land each round (MODES.sprinkle runs its own little platformer): the map is only the two spawns
     match: { bestOf: 5 },
-    act: { label: 'bump' },
+    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' },   // (paints all its own ground)
     tagLift: 18,   // name tags clear the basket on each head
-    tip: 'Catch falling candy in your basket! Dodge the bouncy gobstoppers and bump the other one to make them spill.',
+    tip: 'Catch falling candy in your basket! Burst the piñata, dodge the gobstoppers, and be ready when the giant jars tip over.',
     switches: {}, signs: [],
     map: [
       '................................', '................................', '................................',
@@ -3264,376 +2947,25 @@ const LEVELS = [
      friendly, nothing scary. Gavyn's picks (Nov 2026): 17-1 Temple Doors (team), 17-2 River Rapids Canoe (team),
      17-3 Waterfall Climb (team), 17-4 Vine Swing (versus). Each level's def sits between its own BEGIN/END lines. world: 16 ===== */
   // ----- BEGIN 17-1 Temple Doors (mode 'temple', js/levels/world17/temple-doors.js) -----
-  // 17-1 Temple Doors (mode 'temple', team): one stands on a pressure plate to open a stone door while the other runs
-  // through (Gavyn's pick). Doors slide down SLOWLY when the plate is let go, and glyph lights above each door count
-  // down how long it can still be passed. Map chars (read by the mode): a door letter from the room's `doors` (a door
-  // column), a plate char from `plates`, ~ water (a soft "Splash!"), z golden banana, f torch (checkpoint, each player
-  // their own), Y the stone monkey idol, E the exit (both must stand in it). The mode draws everything itself.
-  // Room def: logic ('gate' | 'relay' | 'idol' | 'sun': which helper plans the room), lead (who holds first), style,
-  // doors: { L: { glyph, close (s to shut), lights, open: [[plates...], ...] (any group fully pressed), shut: [plates]
-  // (pressed: forced shut), sun: true (opens when the Sun Door glyphs are done) } }, plates: { ch: { seq: glyph } },
-  // mango: [x, y] (Mango the monkey's perch).
-  { name: 'Temple Doors', world: 16, kind: 'team', mode: 'temple', noFalls: true, ownHUD: true,
-    act: { label: 'shout' },
-    legend: { down: 'hold to go back', padDown: 'hold down to go back' },
-    tip: 'Stand on a plate to open a stone door for your partner. Let go and it slides shut slowly: dash!',
-    signs: [],
-    rooms: [
-      { // ---------- Room 1: Mossy Gate (Pip holds first, then Bo holds from the far side) ----------
-        title: 'Mossy Gate', logic: 'gate', lead: 0, style: 'gate', act: { label: 'shout' }, mango: [450, 54],
-        tip: 'Pip, stand on the plate: the leaf door opens for Bo! Then Bo holds the far plate for Pip.',
-        doors: { A: { glyph: 'leaf', close: 2.0, lights: 5, open: [['3'], ['4']] } },
-        plates: {},
-        map: [
-          '################################',
-          '################################',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##.............#..............##',
-          '##..........z..#..............##',
-          '##...z.........#..............##',
-          '##...##........#..............##',
-          '##.............A..........z...##',
-          '##.............A..............##',
-          '##3.f1.2.......A..f...E......4##',
-          '#########~~##############~~#####',
-          '#########~~##############~~#####',
-        ],
-      },
-      { // ---------- Room 2: Two-Way Plates (each plate opens one door and shuts the other) ----------
-        title: 'Two-Way Plates', logic: 'relay', lead: 1, style: 'relay', act: { label: 'shout' }, mango: [390, 54],
-        tip: 'Each plate opens one door and shuts the other! Leaf plate, then hop to the flower plate: dash through both!',
-        doors: {
-          A: { glyph: 'leaf', close: 2.8, lights: 5, open: [['3'], ['6']], shut: ['4', '5'] },
-          B: { glyph: 'flower', close: 2.8, lights: 5, open: [['4'], ['5']], shut: ['3', '6'] },
-        },
-        plates: {},
-        map: [
-          '################################',
-          '################################',
-          '##..........###...............##',
-          '##..........###...............##',
-          '##..........###...............##',
-          '##..........###...............##',
-          '##..........###...............##',
-          '##.......z..###...............##',
-          '##..........###...............##',
-          '##..........###...............##',
-          '##......3.4.###.5.6....z......##',
-          '##....###############.........##',
-          '####........###........##.....##',
-          '####........A.B........##.....##',
-          '#####.......AzB.......###.....##',
-          '#####.f2.1..A.B.f.....###.E...##',
-          '#############~##################',
-          '#############~##################',
-        ],
-      },
-      { // ---------- Room 3: Idol Hall (the moon door needs two plates at once; the big star door is slow) ----------
-        title: 'Idol Hall', logic: 'idol', lead: 0, style: 'idol', act: { label: 'pull' }, mango: [660, 54],
-        tip: 'The moon door needs BOTH moon plates! Push the monkey idol onto one, or stand on one each and run together.',
-        doors: {
-          C: { glyph: 'moon', close: 2.6, lights: 6, open: [['3', '4'], ['6']] },
-          D: { glyph: 'star', close: 8.5, lights: 8, open: [['5'], ['7']] },
-        },
-        plates: {},
-        map: [
-          '################################',
-          '################################',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##................#.......#...##',
-          '##..z.............#.......#...##',
-          '##..##............#...z...#...##',
-          '##..........z.....C.......D...##',
-          '##................C.......D...##',
-          '##.5..Y1.3f2...4..C.f...6.DE.7##',
-          '############~~##################',
-          '############~~##################',
-        ],
-      },
-      { // ---------- Room 4: The Sun Door (one on each side; press the glyphs in the order carved on the door) ----------
-        title: 'The Sun Door', logic: 'sun', lead: 0, style: 'sun', act: { label: 'shout' }, mango: [480, 40],
-        tip: 'One on each side! Press the glyph plates in the order carved on the Sun Door. Star plates open your partner’s star door.',
-        doors: {
-          K: { glyph: 'star', close: 1.6, lights: 4, open: [['p']] },
-          N: { glyph: 'star', close: 1.6, lights: 4, open: [['n']] },
-          S: { glyph: 'sun', close: 2, lights: 0, sun: true },
-          W: { glyph: 'sun', close: 2, lights: 0, sun: true },
-        },
-        plates: { m: { seq: 'leaf' }, j: { seq: 'frog' }, g: { seq: 'bird' }, q: { seq: 'fish' }, l: { seq: 'flower' }, h: { seq: 'moon' } },
-        map: [
-          '################################',
-          '################################',
-          '##..............z.............##',
-          '##............................##',
-          '##............1f.2............##',
-          '##..........########..........##',
-          '########....#......#....########',
-          '##.....K....#......#....N.....##',
-          '##.z...K....#......#....N...z.##',
-          '##...g.K....#......#....N.h...##',
-          '##.######...#......#...######.##',
-          '##..........#......#..........##',
-          '##........j.#......#.l........##',
-          '##.......##.S......W.##.......##',
-          '##.......##.S......W.##.......##',
-          '##..m.n..##.S..E...W.##..p.q..##',
-          '################################',
-          '################################',
-        ],
-      },
-    ],
-  },
+  // 17-1 Temple Doors (team): one holds a stone, the other goes, through a temple that is awake. The map, the switches
+  // and the rules are all in the level's own file.
+  { name: 'Temple Doors', world: 16, kind: 'team', mode: 'temple' },
   // ----- END 17-1 Temple Doors -----
   //
-  // ----- BEGIN 17-2 River Rapids Canoe (mode 'canoe', js/levels/world17/river-rapids-canoe.js) -----
-  // 17-2 River Rapids Canoe (team, Gavyn's pick): both ride one canoe down a jungle river, seen from above. The paddler
-  // steers with paddle strokes (◀ ▶ in turn on a steady beat is fast and straight, ▼ slows); the bailer scoops water out
-  // with a bucket (the action, timed) and pokes rocks, logs and branches out of the way with an oar (◀ ▶ aim, ▲ poke).
-  // Jobs swap at the calm pool after each stretch. Course tokens: the top of the level file. The map is only the spawns.
-  { name: 'River Rapids Canoe', world: 16, kind: 'team', mode: 'canoe', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    act: { label: 'paddle', labels: ['paddle', 'bail'] },
-    jobs: {
-      paddler: { title: 'Paddler', act: 'paddle', legend: '<kbd>A</kbd><kbd>D</kbd> stroke on that side <kbd>S</kbd> back-paddle, slow',
-        howTo: ['Paddle (or ▲) is a straight stroke.', 'Mashing only splashes: steady strokes!'] },
-      bailer: { title: 'Bailer', act: 'bail', legend: '<kbd>A</kbd><kbd>D</kbd> aim the oar <kbd>W</kbd> poke',
-        howTo: ['Bail when the bucket is full of water.'] },
-    },
-    jobOf: 'paddler', jobSwap: 'You swap jobs every stretch.',
-    tip: 'Paddle down the jungle river together! One paddles and steers, one bails water and pokes logs away.',
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Lazy Bend', paddler: 0, pal: 'lazy', act: { label: 'paddle', labels: ['paddle', 'bail'] },
-        tip: 'Pip paddles: left, right, left, right! Bo bails water and pokes the branches out of the way.',
-        course: ['v40', 'w215', 'f420', 'S:{P}: {Plr} in turn to paddle. Swish!||{P} paddles left, right, in turn. Swish!', 'm:0:mango', 'f260', 'm:-34:banana', 'f300',
-          'S:An island! {P}: steer around it||An island! {P} steers around it', 'f120', 'i:0:62:110:tapir', 'f330', 'c380', 'm:-40:mango', 'f260', 'A:toucan:R', 'f180',
-          'S:Splashy water! {B}: {Bact} to bail when the bucket is full||Splashy water! {B} bails when the bucket is full', 'f60', 'R:340', 'm:30:berry', 'f460', 'c570', 'm:40:banana', 'f220', 'A:monkey:L', 'f240', 'F',
-          'S:A wobbly rock! {B}: aim {Blr}, poke {Bpoke}||A wobbly rock! {B} aims the oar and pokes it', 'f160', 'p:0', 'f300', 'm:-70:mango', 'f160', 'p:50', 'f320', 'c480',
-          'S:Branches! {B}: poke them out of the way||Branches! {B} pokes them out of the way', 'f200', 'j:4', 'f340', 'b:-80', 'b:85', 'm:0:melon', 'f300', 'A:frog:L',
-          'R:280', 'm:40:mango', 'f420', 'c420', 'm:-30:starfruit', 'f300', 'A:parrot:R', 'f260', 'P'],
-      },
-      {
-        title: 'Rocky Rapids', paddler: 1, pal: 'rapids', act: { label: 'paddle', labels: ['bail', 'paddle'] },
-        tip: 'Swap! Bo paddles round the big rocks. Pip bails fast in the white water and pokes the wobbly rocks.',
-        course: ['v60', 'w195', 'f380', 'S:Big rocks! {P}: steer round them||Big rocks! {P} steers round them', 'i:0:50:90', 'f280', 'b:-70', 'm:65:mango', 'f220', 'b:60', 'f220',
-          'S:White water! {B}: bail, bail, bail!||White water! {B} bails fast', 'RR:520', 'b:-10', 'm:-80:banana', 'f190', 'b:70', 'f170', 'b:-75', 'f240', 'c410', 'f160',
-          'S:{P}: {Pdown} slows down, so less water splashes in||{P} slows down, so less water splashes in', 'p:-10', 'm:70:coconut', 'f260', 'A:monkey:R', 'RR:440', 'b:55', 'f170', 'b:-55', 'f170', 'p:5', 'f240', 'F',
-          'c550', 'w175', 'R:300', 'f120', 'b:0', 'f80', 'm:-55:berry', 'm:55:mango', 'f220', 'j:3', 'f320',
-          'RR:520', 'b:-60', 'f160', 'b:45', 'f170', 'p:-25', 'f200', 'm:0:starfruit', 'A:toucan:L', 'f300', 'c480', 'w200', 'F',
-          'R:300', 'b:75', 'b:-75', 'f280', 'm:0:mango', 'f280', 'A:parrot:L', 'f200', 'P'],
-      },
-      {
-        title: 'Log Jam', paddler: 0, pal: 'logjam', act: { label: 'paddle', labels: ['paddle', 'bail'] },
-        tip: 'Pip paddles again. Logs float across the river! Bo pokes the big logs twice to clear the log jams.',
-        course: ['v48', 'w210', 'f380', 'S:Floating logs! Go round them or poke them away', 'i:0:56:100:turtle', 'f300', 'l:-70:120:80:38', 'f300', 'm:40:mango',
-          'l:60:110:70:-34', 'f320', 'S:A log jam! Big logs need two pokes', 'f140', 'j:4:2', 'f320', 'm:-60:banana', 'm:60:berry', 'f260', 'A:sloth:L',
-          'i:-25:66:130:turtle', 'f380', 'l:0:130:90:46', 'f300', 'F', 'R:300', 'l:-40:100:60:30', 'f240', 'p:30', 'f240', 'c380', 'j:5:2', 'f320',
-          'c560', 'l:40:140:80:-42', 'f260', 'm:-40:coconut', 'f260', 'A:frog:R', 'l:-50:120:90:40', 'l:60:120:90:-40', 'f320', 'F', 'j:4:2', 'f300',
-          'm:0:starfruit', 'f220', 'c480', 'R:260', 'f380', 'A:monkey:L', 'P'],
-      },
-      {
-        title: 'Big Waterfall Drop', paddler: 1, pal: 'falls', act: { label: 'paddle', labels: ['bail', 'paddle'] },
-        tip: 'Bo paddles to the Big Waterfall! Keep the canoe dry, aim for the gold gap, then WHOOSH!',
-        course: ['v70', 'w200', 'f380', 'S:The Big Waterfall is ahead! Keep the canoe dry', 'i:0:52:96', 'f240', 'RR:460', 'b:-60', 'm:70:mango', 'f200', 'b:55', 'f230',
-          'c410', 'p:0', 'f220', 'm:55:berry', 'f240', 'A:parrot:R', 'l:30:110:80:40', 'f320', 'F',
-          'RR:500', 'b:60', 'f170', 'b:-45', 'f170', 'p:20', 'f220', 'j:3', 'f300', 'm:0:coconut', 'c480', 'w185', 'f240',
-          'S:Bail before the drop! {P}: aim for the gold gap||Bail before the drop! {P} aims for the gold gap', 'f220', 'v95', 'f240', 'g:40:120', 'f150', 'W',
-          'v55', 'w230', 'f80', 'S:SPLASH! {B}: bail it all out!||SPLASH! {B} bails it all out', 'RR:360', 'm:-45:starfruit', 'm:45:mango', 'f380', 'A:capy:L', 'R:200', 'f380', 'E'],
-      },
-    ],
-  },
+  // ----- BEGIN 17-2 River Rapids Canoe (mode 'canoe', js/levels/world17/river-rapids-canoe.js: the rest of its entry) -----
+  { name: 'River Rapids Canoe', world: 16, kind: 'team', mode: 'canoe', ownStep: true, map: [] },
   // ----- END 17-2 River Rapids Canoe -----
   //
   // ----- BEGIN 17-3 Waterfall Climb (mode 'waterfall', js/levels/world17/waterfall-climb.js) -----
-  // 17-3 Waterfall Climb (mode 'waterfall', team, Gavyn's pick): a tall climb up beside a big jungle waterfall; the camera
-  // scrolls up with the pair. Ledges are too high for one jump: one rides the bamboo lift while the other pulls its
-  // lever, then lowers a vine at the post for the partner. Wet rocks, a stream a log keeps
-  // blocking, a drifting log, mist geysers, springy moss and friendly frogs on the way. The 18-row map is only for the
-  // engine; the mode builds the climb from def.climb (rows top first, 32 wide). Climb chars (read by the mode):
-  // # rock, s wet slippery rock, m springy moss, g mist geyser vent (solid), ~ water (Splash!), w falling stream,
-  // L the log's lane over a pool, V vine post (on a ledge's top edge), C checkpoint, * gem, r frog, N toucan nest,
-  // 1 2 starts. The comment after each row is the height of a player's feet standing in that row (in tiles).
-  // route: one step per ledge (at: [col0, col1, feet height]) saying how to move on from it, for the hints and the
-  // computer: jump (from: take-off column, to: [column, height]), wall (a boost wall, by order from the bottom), log,
-  // geyser, frog, nest. Columns may have halves (x = col * 30 px). hop: the computer jumps from a standstill (no run-up).
-  { name: 'Waterfall Climb', world: 16, kind: 'team', mode: 'waterfall', ownStep: true, ownHUD: true, noFalls: true,
-    act: { label: 'lever' },
-    legend: { down: 'climb down', padDown: 'down climbs down', jump: 'jump, climb', padJump: 'jump, climb' },
-    tip: 'Ledges too high? One rides the bamboo lift, the other pulls its lever. Then drop a vine for your partner!',
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    sections: [{ name: 'Mossy Steps', h: 0 }, { name: 'Log Jam Falls', h: 18 }, { name: 'Misty Geysers', h: 44 }, { name: 'Toucan Top', h: 75 }],
-    streams: [{ flow: 3.2, off: 3.6 }],
-    lanes: [{ speed: 55 }],
-    route: [
-      { at: [1, 13, 0], go: 'wall', wall: 0 },
-      { at: [14, 20, 5], go: 'jump', from: 19.5, to: [23.5, 8] },
-      { at: [22, 26, 8], go: 'jump', from: 26.4, to: [29.8, 8], say: 'slip' },
-      { at: [29, 30, 8], go: 'jump', from: 30.1, to: [26.5, 12], say: 'moss' },
-      { at: [20, 27, 12], go: 'wall', wall: 1 },
-      { at: [7, 19, 18], go: 'jump', from: 8.75, to: [6.9, 21], stream: 0 },
-      { at: [6, 7, 21], go: 'jump', from: 6.35, to: [4, 24], stream: 0 },
-      { at: [3, 4, 24], go: 'jump', from: 4.6, to: [6.9, 27], stream: 0 },
-      { at: [6, 7, 27], go: 'jump', from: 7.4, to: [9.5, 30], stream: 0 },
-      { at: [8, 13, 30], go: 'log', lane: 0, to: [24.5, 30] },
-      { at: [23, 26, 30], go: 'wall', wall: 2 },
-      { at: [27, 30, 36], go: 'jump', from: 27.4, to: [23.4, 38] },
-      { at: [18, 24, 38], go: 'wall', wall: 3, say: 'slip' },
-      { at: [1, 17, 44], go: 'geyser', gey: 0, to: [9.6, 51] },
-      { at: [8, 12, 51], go: 'frog', frog: 0, to: [14.6, 56] },
-      { at: [13, 22, 56], go: 'wall', wall: 4 },
-      { at: [23, 30, 62], go: 'geyser', gey: 1, to: [24.6, 69] },
-      { at: [16, 26, 69], go: 'wall', wall: 5 },
-      { at: [1, 15, 75], go: 'jump', from: 7.7, to: [5, 78], hop: true, say: 'slip' },
-      { at: [4, 6, 78], go: 'jump', from: 4.4, to: [1.6, 81], say: 'moss' },
-      { at: [1, 2, 81], go: 'jump', from: 1.5, to: [5.2, 85], say: 'moss' },
-      { at: [4, 8, 85], go: 'frog', frog: 1, to: [11.6, 90] },
-      { at: [10, 19, 90], go: 'wall', wall: 6, say: 'slip' },
-      { at: [20, 30, 96], go: 'nest' },
-    ],
-    climb: [
-      '#..............................#', // 101
-      '#..............................#', // 100
-      '#.....................*........#', // 99
-      '#..............................#', // 98
-      '#..............................#', // 97
-      '#...................V...C..N...#', // 96
-      '#...................############', // 95
-      '#...................############', // 94
-      '#...................############', // 93
-      '#...................############', // 92
-      '#...................############', // 91
-      '#...................############', // 90
-      '#.........ssssssssss############', // 89
-      '#..............................#', // 88
-      '#..............................#', // 87
-      '#*.............................#', // 86
-      '#......r.......................#', // 85
-      '#...#####......................#', // 84
-      '#..............................#', // 83
-      '#..............................#', // 82
-      '#..............................#', // 81
-      '#mm............................#', // 80
-      '#..............................#', // 79
-      '#..............................#', // 78
-      '#...sss........................#', // 77
-      '#..............................#', // 76
-      '#..........C...V...............#', // 75
-      '################...............#', // 74
-      '#........#######...............#', // 73
-      '#........#######...............#', // 72
-      '#........#######...............#', // 71
-      '#........#######...............#', // 70
-      '#........#######...............#', // 69
-      '#........##################....#', // 68
-      '#..............................#', // 67
-      '#..............................#', // 66
-      '#..............................#', // 65
-      '#..............................#', // 64
-      '#..............................#', // 63
-      '#......................V..C....#', // 62
-      '#......................######gg#', // 61
-      '#......................######..#', // 60
-      '#..................*...######..#', // 59
-      '#......................######..#', // 58
-      '#......................######..#', // 57
-      '#......................######..#', // 56
-      '#............##########........#', // 55
-      '#..............................#', // 54
-      '#..............................#', // 53
-      '#..............................#', // 52
-      '#..........r...................#', // 51
-      '#.......#####..................#', // 50
-      '#..............................#', // 49
-      '#..............................#', // 48
-      '#..............................#', // 47
-      '#.*............................#', // 46
-      '#..............................#', // 45
-      '#............C...V.............#', // 44
-      '####gg############.............#', // 43
-      '#..........#######.............#', // 42
-      '#..........#######.............#', // 41
-      '#..........#######.............#', // 40
-      '#..........#######.............#', // 39
-      '#..........#######.............#', // 38
-      '#..........#######sssssss......#', // 37
-      '#..........................V.C.#', // 36
-      '#..........................#####', // 35
-      '#..........................#####', // 34
-      '########..........*........#####', // 33
-      '########...................#####', // 32
-      '#wwwwwww...................#####', // 31
-      '#wwwwwww..C...LLLLLLLLL....#####', // 30
-      '#wwwwwww######~~~~~~~~~#########', // 29
-      '#wwwwwww########################', // 28
-      '#wwwwwww.......................#', // 27
-      '#ww*wwss.......................#', // 26
-      '#wwwwwww.......................#', // 25
-      '#wwwwwww.......................#', // 24
-      '#wwsswww.......................#', // 23
-      '#wwwwwww.......................#', // 22
-      '#wwwwwww.......................#', // 21
-      '#wwwwwss.......................#', // 20
-      '#wwwwwww.......................#', // 19
-      '#wwwwwww.......C...V...........#', // 18
-      '#~~~~~~#############...........#', // 17
-      '####################...........#', // 16
-      '#.............######...........#', // 15
-      '#.............######.........*.#', // 14
-      '#.............######...........#', // 13
-      '#.............######...........#', // 12
-      '#.............##############...#', // 11
-      '#.......................*......#', // 10
-      '#..............................#', // 9
-      '#..............................#', // 8
-      '#.....................sssss..mm#', // 7
-      '#..............................#', // 6
-      '#.............V................#', // 5
-      '#.............#######..........#', // 4
-      '#.............#######..........#', // 3
-      '#.............#######..........#', // 2
-      '#.............#######..........#', // 1
-      '#..1.2........#######..........#', // 0
-      '#####################~~~~~~~~~~#', // -1
-    ],
-  },
+  // 17-3 Waterfall Climb (mode 'waterfall', team): two climbers on one rope, up a huge waterfall and out of its top. The
+  // level file builds the course and fills in the rest of this entry.
+  { name: 'Waterfall Climb', world: 16, kind: 'team', mode: 'waterfall', ownStep: true, map: [] },
   // ----- END 17-3 Waterfall Climb -----
   //
   // ----- BEGIN 17-4 Vine Swing (mode 'vine', js/levels/world17/vine-swing.js) -----
-  // 17-4 Vine Swing (mode 'vine', versus, best of 5, Gavyn's pick): both swing from their own vines at once, pump with
-  // the swing, let go at the right moment and fly; the camera follows them right. Longest landing wins the round.
-  { name: 'Vine Swing', world: 16, kind: 'versus', mode: 'vine', ownStep: true,
-    // the map is only the two spawns: the mode builds each round's field (MODES.vine)
-    match: { bestOf: 5 },
-    act: { label: 'glide' },
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> pump <kbd>W</kbd> let go <kbd>S</kbd> tuck',
-      bo: '<kbd>←</kbd><kbd>→</kbd> pump <kbd>↑</kbd> let go <kbd>↓</kbd> tuck',
-      pad: 'stick ◀ ▶ pump, <span data-glyph="a"></span> let go, down tucks,',
-    },
-    tip: 'Pump ◀ ▶ with the swing, jump to let go, open your leaf at the top. Longest swing wins!',
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '.....1..........................', '................................', '................................',
-      '.....2..........................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-    ],
-  },
+  // 17-4 Vine Swing (mode 'vine', versus, best of 5): a race through the treetops from vine to vine. The level file fills in
+  // the rest (its map, legend, tip and look) and builds a new course for each round.
+  { name: 'Vine Swing', world: 16, kind: 'versus', mode: 'vine', ownStep: true, map: [] },
   // ----- END 17-4 Vine Swing -----
   //
   // ===== END World 17 =====
@@ -3644,296 +2976,30 @@ const LEVELS = [
   //   Each level's def sits between its own BEGIN/END lines. world: 17 =====
   //
   // ----- BEGIN 18-1 Runaway Ship (mode 'runship', js/levels/world18/runaway-ship.js) -----
-  // 18-1 Runaway Ship (team, Gavyn's pick): the ship broke loose and sails itself out of the harbor, seen from the side.
-  // The helm steers between three sea lanes round rocks and reefs (▲ ▼), eases off (◀) and rings the bell (the action) as
-  // big waves hit; the deckhand runs round the deck patching leaks, pumping, hauling the flapping rope when the wind
-  // changes, untangling the rigging up the rope ladder and looking out from the crow's nest in fog. Jobs swap at the buoy
-  // after each stretch. Course tokens: the top of the level file. The map is only the spawns.
-  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch',
-    act: { label: 'bell', labels: ['bell', 'fix'] },
-    jobs: {
-      helm: { title: 'Helm', act: 'bell', legend: '<kbd>W</kbd><kbd>S</kbd> steer to a lane <kbd>A</kbd> hold to ease off',
-        howTo: ['Ring the bell as a big wave reaches the ship.'] },
-      deckhand: { title: 'Deckhand', act: 'fix', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump, climb <kbd>S</kbd> hold on (big wave)',
-        howTo: ['Hold fix at a leak, a rope or a sail.'] },
-    },
-    jobOf: 'helm', jobSwap: 'You swap jobs at every buoy.',
-    tip: 'Sail the runaway ship to Treasure Cove! One steers round the rocks, one fixes leaks, ropes and sails.',
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Harbor Mouth', helm: 0, pal: 'harbor', cruise: 150, act: { label: 'bell', labels: ['bell', 'fix'] },
-        tip: 'Pip steers with ▲ ▼ round the rocks. Bo runs the deck: patch leaks, pump, pull ropes, untangle!',
-        course: ['f250', 'S:{H}: steer with {Hud} round the rocks!||{H} steers round the rocks', 'f350', 'r1', 'f450', 'r0', 'f220', 'c2', 'f420',
-          'S:A reef! Steer round it, or the ship runs aground', 'f220', 'R1', 'f420', 'c1', 'f300',
-          'S:Creak! {D}: stand on the leak and hold {Dact}||Creak! {D} patches the leak', 'L', 'f600',
-          'S:The wind changed! {D}: pull the glowing rope {Dact}||The wind changed! {D} pulls the flapping rope', 'N', 'f650', 'r2', 'f350', 'r01', 'f400',
-          'S:A big wave! {H}: ring the bell {Hact} as it hits the front||A big wave! {H} rings the bell as it hits', 'f200', 'V', 'f650',
-          'S:Squawk! {D}: climb the ladder {Dup} and hold {Dact} on the knot||Squawk! {D} climbs up to untangle the ropes', 'T:200', 'f700',
-          'R02', 'f380', 'c1', 'f380', 'r1', 'f450', 'B'],
-      },
-      {
-        title: 'Reef Run', helm: 1, pal: 'reef', cruise: 168, act: { label: 'bell', labels: ['fix', 'bell'] },
-        tip: 'Swap! Bo steers between the reefs. Pip keeps the ship patched, pumped and the sail full.',
-        course: ['f250', 'S:Reef Run! {H}: weave between the reefs||{H} weaves between the reefs', 'f300', 'R1', 'f420', 'R02', 'c1', 'f450', 'r1', 'f160', 'c2', 'f320', 'R01', 'f320',
-          'N', 'f420', 'r2', 'f300', 'r0', 'f300', 'c1', 'f380', 'T:150', 'f320', 'R1', 'f450', 'r02', 'f400', 'V', 'f500', 'L', 'R12', 'c0', 'f450', 'r0', 'f300', 'r1', 'f380',
-          'c2', 'f300', 'R01', 'f550', 'B'],
-      },
-      {
-        title: 'Stormy Patch', helm: 0, pal: 'storm', cruise: 165, act: { label: 'bell', labels: ['bell', 'fix'] },
-        tip: 'Pip steers through the storm: ring the bell for big waves! Bo looks out from the crow\'s nest in the fog.',
-        course: ['f250', 'S:Stormy seas! {H}: ring the bell {Hact} as each big wave hits||Stormy seas! {H} rings the bell for each big wave', 'f250', 'V', 'f600', 'r1', 'f300', 'N', 'r0', 'f380', 'V', 'f520', 'c2', 'f300',
-          'S:Fog ahead! {D}: climb to the crow\'s nest so {H} can see||Fog ahead! {D} climbs to the crow\'s nest to look out', 'f450', 'F:1900', 'f220', 'q', 'f420', 'q', 'f420', 'q', 'f420', 'q', 'f420',
-          'T:220', 'f300', 'N', 'f380', 'V', 'f600', 'R1', 'f400', 'c0', 'r2', 'f450', 'L', 'f300', 'r01', 'f500', 'B'],
-      },
-      {
-        title: 'Treasure Cove', helm: 1, pal: 'cove', cruise: 168, act: { label: 'bell', labels: ['fix', 'bell'] },
-        tip: 'Bo steers to Treasure Cove through the last fog. Then both run to the anchor and hold the action!',
-        course: ['f250', 'S:Nearly there! Sail on to Treasure Cove', 'f300', 'r1', 'f350', 'c0', 'f300', 'R12', 'f400', 'N', 'f300', 'r0', 'f300', 'c2', 'f300',
-          'S:More fog! {D}: look out from the crow\'s nest||More fog! {D} looks out from the crow\'s nest', 'f450', 'F:1500', 'f220', 'q', 'f420', 'q', 'f420', 'q', 'f420',
-          'T:180', 'f380', 'V', 'f500', 'R02', 'c1', 'f400', 'r1', 'f300', 'c0', 'f300', 'r2', 'f420', 'S:Land ho! Treasure Cove!', 'f380', 'E'],
-      },
-    ],
-  },
+  // 18-1 Runaway Ship (team, Gavyn's pick): she tears loose with nobody at the wheel. Everything about it is in its own file.
+  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', ownStep: true, map: [] },
   // ----- END 18-1 Runaway Ship -----
   //
   //
   //
   //
-  // ----- BEGIN 18-2 Grapple & Zip (mode 'grapple', js/levels/world18/grapple-and-zip.js) -----
-  // 18-2 Grapple & Zip (mode 'grapple', team, Gavyn's pick): cross a whole fleet of friendly pirate ships, side view, the
-  // camera scrolling right ship by ship. From the crow's nest the thrower aims (▲ ▼), holds the action to charge and lets
-  // go to throw a grappling hook through the next ship's ring. The zipper grabs the handle and zips down the rope for
-  // coins (▶ faster, ◀ brake, ▲ legs up, ▼ dip, action lets go), then cranks the capstan to haul the thrower across in
-  // the bosun's chair. Whoever arrives first throws next, so the jobs swap every hop. 4 fleets of 2 hops.
-  // fleet: the first ship is where the fleet starts; each later ship also describes the hop INTO it (see the level file:
-  // gap, nest, ring, coins 'm.h.l', chair coins, obs, wind, gust, boom, lines, gulls, sign).
-  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Fleet',
-    act: { label: 'throw', labels: ['throw', 'grab'] },
-    jobs: {
-      thrower: { title: 'Thrower', act: ['throw', 'ride'], legend: '<kbd>W</kbd><kbd>S</kbd> aim <kbd>F</kbd> hold, let go to throw',
-        howTo: ['Throw the hook through the ring.', 'Then press the action in the chair to ride across.'] },
-      zipper: { title: 'Zipper', act: ['grab', 'drop', 'crank'], legend: '<kbd>A</kbd><kbd>D</kbd> walk, then brake, tuck <kbd>W</kbd> climb, legs up <kbd>S</kbd> dangle low',
-        howTo: ['Grab the handle and zip down for coins; let go at the knot.', 'Crank the capstan on a steady beat.'] },
-    },
-    jobSwap: 'You swap jobs every hop.',
-    tip: 'Throw the hook through the next ring, zip down the rope for coins, then crank your partner across!',
-    map: [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)],
-    rooms: [
-      {
-        title: 'Dockside Hop', act: { label: 'throw', labels: ['throw', 'grab'] },
-        tip: 'Pip throws first: aim, hold to charge, let go. Bo zips down the rope, then cranks Pip across!',
-        fleet: [
-          { dock: true, name: 'Pirate Cove Dock', nest: 150 },
-          { name: 'Sea Biscuit', pal: 'red', gap: 400, nest: 190, ring: 90, coins: 'm.m.h.m', chair: 'm.h', crew: 2,
-            sign: '{T}: {Tud} aim, hold {Tact}, let go to throw the hook through the ring!||{T} throws the hook through the ring. Then {Z} zips!' },
-          { name: 'Jolly Jelly', pal: 'teal', gap: 430, nest: 200, ring: 95, coins: 'm.h.l.m.m', chair: 'l.h', obs: ['flag:0.55'], crew: 2,
-            sign: 'Swap! {T} throws now. Zipping: {Zud} for high and low coins||Swap! {T} throws now, {Z} zips for the coins' },
-        ],
-      },
-      {
-        title: 'Laundry Day', act: { label: 'throw', labels: ['throw', 'grab'] },
-        tip: 'Laundry lines! Throw over the socks or under them. Dip under the lanterns as you zip.',
-        fleet: [
-          { name: 'Jolly Jelly', pal: 'teal', nest: 200, ring: 95, crew: 2 },
-          { name: 'Salty Sock', pal: 'yellow', gap: 470, nest: 215, ring: 110, coins: 'm.l.h.m.l', chair: 'h.m', obs: ['lant:0.45'], crew: 1,
-            lines: [[-70, 250, 60, 246]], sign: 'Socks on the line! Throw over them or under them' },
-          { name: 'Merry Mermaid', pal: 'pink', gap: 500, nest: 225, ring: 100, coins: 'h.m.l.m.h.m', chair: 'l.h', obs: ['flag:0.4', 'lant:0.7'], crew: 2,
-            lines: [[-130, 236, -30, 240], [70, 262, 170, 256]] },
-        ],
-      },
-      {
-        title: 'Windy Boom', act: { label: 'throw', labels: ['throw', 'grab'] },
-        tip: 'Wind and a swinging boom! Watch the wind arrow and throw as the ring swings by.',
-        fleet: [
-          { name: 'Merry Mermaid', pal: 'pink', nest: 225, ring: 100, crew: 2 },
-          { name: 'Breezy Barnacle', pal: 'green', gap: 520, nest: 232, ring: 115, wind: 90, boom: 34, coins: 'm.h.l.h.m.l', chair: 'h.l.m', obs: ['lant:0.35', 'flag:0.65'], crew: 2,
-            sign: 'A tailwind pushes the hook further, and the ring swings on its boom!' },
-          { name: 'Wobbly Whale', pal: 'purple', gap: 540, nest: 240, ring: 108, wind: -70, gust: 55, boom: 40, coins: 'l.m.h.m.l.h', chair: 'm.h', obs: ['flag:0.3', 'lant:0.55', 'flag:0.76'], crew: 1,
-            lines: [[-40, 284, 90, 288]], sign: 'A gusty headwind! Throw a little harder' },
-        ],
-      },
-      {
-        title: "Polly's Flagship", act: { label: 'throw', labels: ['throw', 'grab'] },
-        tip: "Gulls and gusts on the way to Captain Polly's flagship. The last haul is uphill: heave together!",
-        fleet: [
-          { name: 'Wobbly Whale', pal: 'purple', nest: 240, ring: 108, crew: 1 },
-          { name: 'Lucky Lobster', pal: 'blue', gap: 560, nest: 248, ring: 120, gust: 90, coins: 'h.l.m.h.l.m', chair: 'l.m.h', obs: ['lant:0.4', 'flag:0.62'], crew: 2,
-            gulls: [[0, 300, 120, 30, 0.8]], lines: [[-160, 232, -60, 228]], sign: 'Gulls! Throw when the way is clear' },
-          { name: 'The Golden Polly', pal: 'flag', flagship: true, gap: 590, nest: 270, ring: 160, wind: 40, gust: 70, coins: 'm.h.l.m.h.l.m', chair: 'h.l.h', obs: ['flag:0.35', 'lant:0.6'], crew: 3,
-            gulls: [[-90, 292, 90, 26, 0.9], [130, 252, 70, 30, 1.1]], sign: "Captain Polly's flagship! The last bit of the haul is uphill" },
-        ],
-      },
-    ],
-  },
+  // ----- BEGIN 18-2 Grapple & Zip (mode 'grapple'; the whole entry is in js/levels/world18/grapple-and-zip.js) -----
+  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', ownStep: true, map: [] },
   // ----- END 18-2 Grapple & Zip -----
   //
   //
   //
   //
   // ----- BEGIN 18-3 Tide Pool Dig (mode 'tidedig', js/levels/world18/tide-pool-dig.js) -----
-  // 18-3 Tide Pool Dig (mode 'tidedig', team): one digs for buried chests while the other bails out seawater with a
-  // bucket and shoos away crabs that steal coins (Gavyn's pick). A side view of a beach, cut away under the sand.
-  // Map chars (read by the mode): # sand (diggable only under an x), r rock, x an X mark (a chest is buried under it,
-  // see chests), w the sea (the dump spot is its edge), p a rock pool in the sand (another dump spot), n a crab burrow,
-  // h the treasure blanket (coins saved), y the sand-wall spot, q a rope post (the big chest haul). Row 9 is the beach.
-  // Room def: title, tip, digger (0 Pip, 1 Bo; the other bails), polly (x of Captain Polly's perch), act (labels per
-  // role), style ('cove' | 'pools' | 'wreck' | 'skull'), chests: [{ depth (tiles of sand over it), coins, big, haul
-  // (both haul it up on the ropes) }] in the X marks' left-to-right order, waves: { every (s), first (s), pour (px of water into a hole), reach (x the waves
-  // run up to), big (every Nth wave is BIG, over the sand wall), bigPour, ramp: { every, pour, reach, over (s) } (the
-  // tide coming in: the numbers move to these over the room) }, crabs: { max, every, first } (null: no crabs).
-  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig', noFalls: true, ownHUD: true,
-    act: { label: 'dig', labels: ['dig', 'bail'] },
-    jobs: {
-      digger: { title: 'Digger', act: 'dig', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump (hold to climb out)',
-        howTo: ['Dig on the X. The action shoos a crab away too.'] },
-      bailer: { title: 'Bailer', act: 'bail', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump',
-        howTo: ['Bail at the hole, dump it in the sea. The action shoos a crab away too.'] },
-    },
-    jobOf: 'digger', jobSwap: 'You swap jobs every room.',
-    tip: 'One digs at the X, the other bails the waves out with a bucket and shoos the coin-grabbing crabs!',
-    signs: [],
-    rooms: [
-      { // ---------- Room 1: Sandy Cove (one chest, gentle waves, no crabs; Pip digs) ----------
-        title: 'Sandy Cove', digger: 0, polly: 320, style: 'cove', act: { label: 'dig', labels: ['dig', 'bail'] },
-        tip: 'Pip, dig at the X! Bo, scoop the seawater out of the hole and dump it in the sea.',
-        chests: [{ depth: 4, coins: 12 }],
-        waves: { every: 7, first: 4, pour: 24, reach: 330 },
-        crabs: null,
-        map: [
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '......h.......1.....2...........',
-          '################x#########wwwwww',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-        ],
-      },
-      { // ---------- Room 2: Rock Pools (two chests, crabs, a rock pool to dump in; Bo digs) ----------
-        title: 'Rock Pools', digger: 1, polly: 470, style: 'pools', act: { label: 'dig', labels: ['bail', 'dig'] },
-        tip: 'Bo digs, Pip bails. Cheeky crabs grab coins: shoo them (action, or land a jump next to them)!',
-        chests: [{ depth: 3, coins: 12 }, { depth: 4, coins: 14 }],
-        waves: { every: 6, first: 4, pour: 26, reach: 300 },
-        crabs: { max: 2, every: 6, first: 3 },
-        map: [
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          'rr..............................',
-          'rrn.....h....2..1...............',
-          '####pp######x######x######wwwwww',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-        ],
-      },
-      { // ---------- Room 3: Shipwreck Beach (a deep chest under the wreck, bigger waves, a sand wall; Pip digs) ----------
-        title: 'Shipwreck Beach', digger: 0, polly: 320, style: 'wreck', act: { label: 'dig', labels: ['dig', 'bail'] },
-        tip: 'Pip digs deep under the wreck. Bo, pat a sand wall to stop a small wave: BIG waves go over it!',
-        chests: [{ depth: 6, coins: 20 }],
-        waves: { every: 6, first: 4, pour: 26, reach: 380, big: 2, bigPour: 40 },
-        crabs: { max: 2, every: 6, first: 3 },
-        map: [
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          'rr..............................',
-          'rrn...h........1...2..y..n......',
-          '################x#########wwwwww',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-        ],
-      },
-      { // ---------- Room 4: Skull Rock Lagoon (a small chest, then the big one; the tide comes in; Bo digs) ----------
-        title: 'Skull Rock Lagoon', digger: 1, polly: 265, style: 'skull', act: { label: 'dig', labels: ['bail', 'dig'] },
-        tip: 'The tide is coming in! Bo digs, Pip bails and shoos. Haul the big chest up together on the ropes!',
-        chests: [{ depth: 2, coins: 8 }, { depth: 6, coins: 30, big: true, haul: true }],
-        waves: { every: 6.5, first: 4, pour: 24, reach: 300, big: 3, bigPour: 40, ramp: { every: 4.5, pour: 32, reach: 240, over: 150 } },
-        crabs: { max: 3, every: 5, first: 3 },
-        map: [
-          '................................',
-          '................................',
-          '................................',
-          '................................',
-          'rrrr............................',
-          'rrrr............................',
-          'rrrr............................',
-          'rrrr............................',
-          'rrrrn.....2..1h..q...q.y.n......',
-          '######pp###x#######x######wwwwww',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          '################################',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-          'rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr',
-        ],
-      },
-    ],
-  },
+  // One long treasure hunt: its map and everything else is in the level's own file.
+  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig' },
   // ----- END 18-3 Tide Pool Dig -----
   //
   //
   //
   //
   // ----- BEGIN 18-4 Plank Duel (mode 'plankduel', js/levels/world18/plank-duel.js) -----
-  // 18-4 Plank Duel (mode 'plankduel', versus, best of 5, Gavyn's pitch): a foam-sword fight on a plank over the lagoon.
-  // Swing high or low, block by guarding the same height (stand = high, hold down = low), hop over low swings, hold the
-  // action to charge a lunge. Every bonk pushes the other back; off the end is a splash and the round.
-  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', ownStep: true,
-    // the map is only the two spawns: the mode builds each round's plank (MODES.plankduel); round time is set per plank
-    match: { bestOf: 5, roundTime: 45 },
-    act: { label: 'swing' },
-    legend: {
-      pip: '<kbd>A</kbd><kbd>D</kbd> step <kbd>S</kbd> low <kbd>W</kbd> hop',
-      bo: '<kbd>←</kbd><kbd>→</kbd> step <kbd>↓</kbd> low <kbd>↑</kbd> hop',
-      pad: 'stick ◀ ▶ step, down guards low, <span data-glyph="a"></span> hops,',
-    },
-    tip: 'Swing high, or hold ▼ to swing low. Guard the same height to block. Bonk them off the end!',
-    howTo: ['Hold swing past the wind-up to charge a lunge, then let go.'],
-    switches: {}, signs: [],
-    map: [
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-      '................................', '................................', '..............1..2..............',
-      '................................', '................................', '................................',
-      '................................', '................................', '................................',
-    ],
-  },
+  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', ownStep: true, map: [] },
   // ----- END 18-4 Plank Duel -----
   //
   //
