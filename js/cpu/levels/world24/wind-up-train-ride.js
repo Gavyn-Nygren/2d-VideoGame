@@ -2,79 +2,32 @@
 'use strict';
 
 (() => {
-  /* 24-1 Wind-Up Train Ride (MODES.windtrain): G.mst.wind says who winds this stretch; the other is the switcher. Both
-     jobs read MODES.windtrain.plan(st), the same plan the prompts and the HUD chips read: the first thing ahead the
-     train must stop for (a block, a lever set to the dead end, the raised drawbridge, a bouncing toy that will be down
-     when the engine gets there, a station with a passenger, the end station) with brake = "brake now" and hold = "keep
-     the brake on here"; and the switcher's next job (rx, ry where to stand, act = a press does it now).
-     WINDER: holds ▼ while the plan says brake, and otherwise winds with a steady rhythm of about 0.42-0.58 s (the gold
-     window is 0.3-0.7 s), never with the spring nearly full (so it never sproings). It also winds while braked, so the
-     train leaves a stop with a full spring. It waits at a stop for the switcher however long it takes.
-     SWITCHER: runs to the plan's spot (or, with nothing to do, to just ahead of the engine), jumps gaps it is about to
-     run into, roaming dust bunnies just ahead and onto anything above it, and jumps when it has been stuck a moment.
-     With time to spare it hops for a high star near its path. It presses the action when the plan says a press does
-     the job now (at a station and at the bell that means once the winder has the train stopped with the brake on).
-     It can't finish a stretch alone: as the winder it can't flip, kick or ring; as the switcher it can't move the train.
-     In 1-player mode it says short things ("Flip the lever!", "Brake now!", "Ring the bell!"). It never cheats with
-     level state: everything it reads is on screen (the plan only looks at what the players can see). Team brains always
-     play at full skill. */
-  const M = () => MODES.windtrain;
-
+  /* 24-1 Wind-Up Train Ride: both read RAIL.plan(st), what the prompts read too.
+     PIP goes where the plan says along the roofs: to the key to wind, to a dust bunny, under a butterfly, to the last
+     wagon when the puppy has it, to the ball when it is time to throw it; and ducks when a low thing comes.
+     BO points the track at a spot a little further along the good way (RAIL.WAY, where the marbles lie), over or under
+     the paper dragon, and lays a loop where a ring of marbles hangs. */
   cpuBrain('windtrain', {
-    reset(S) { S.beat = 0.5; S.stuckT = 0; S.lastX = null; S.hopT = 0; },
+    reset(S) { S.tap = 0; S.jump = 0; S.off = 0; S.hits = 0; S.up = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.c || info.intro || st.state !== 'go' || st.waiting) return out;
-      const D = M().WTR, pl = M().plan(st), tr = st.tr, human = !info.partnerCpu;
-      if (p.id === st.wind) {
-        if (pl.brake) out.down = true;
-        const since = st.roomT - tr.lastPress;
-        if (tr.sproing <= 0 && tr.spring < 0.86 && since >= S.beat) { out.act = 'tap'; S.beat = 0.42 + Math.random() * 0.16; }
-        if (human && pl.job) {
-          const j = pl.job;
-          if (pl.brake || pl.hold) {
-            if (j.kind === 'lever' && !pl.bonus) cpuSay(p, 'Flip the lever!', 1.8);
-            else if (j.kind === 'block') cpuSay(p, j.o.kind === 'bunny' ? 'Shoo the bunny!' : 'Kick it off the track!', 1.8);
-            else if (j.kind === 'bridge') cpuSay(p, 'Lower the bridge!', 1.8);
-            else if (j.kind === 'station' && !pl.wait) cpuSay(p, 'Help ' + j.o.name + ' on!', 1.8);
-            else if (j.kind === 'end' && !pl.wait) cpuSay(p, 'Ring the bell!', 1.8);
-          }
-        }
-        return out;
+      const out = {}, st = info.mst; if (!st || !st.truck || info.intro) return out; const R = RAIL, [A, B] = st.plan; S.tap -= dt; S.jump -= dt; const tap = (every = 0.16) => { if (S.tap <= 0) { out.act = 'tap'; S.tap = every; } };
+      if (st.fin === 'both') { if (p.id === 0 ? A.act : B.act) { S.w = (S.w || 0) + dt; if (S.w > 0.09) { S.w = 0; tap(0.1); } } return out; }
+      if (p.id === 0) {
+        const a = st.pip, s = st.tr.s; if (st.fin && st.fin !== 'build' || a.diz > 0) return out;
+        for (const lead of [0.1, 0.22, 0.34]) { const [x, y, q] = R.at(st, s - a.u + st.tr.v * lead), h = R.roof(a.u) + 32, X = x + Math.sin(q) * h, Y = y - Math.cos(q) * h; if (st.solid.some(k => !k.off && k.k !== 'sofa' && k.y1 < Y + 34 && X > k.x0 - 10 && X < k.x1 + 10 && Y > k.y0 && Y < k.y1 + 5)) { out.down = true; return out; } }
+        if (A.u === undefined) return out; const d = A.u - a.u, near = A.why === 'key' ? 12 : A.why === 'bunny' ? 4 : A.why === 'fly' ? 16 : 10;
+        if (Math.abs(d) > near) { if (d > 0) out.left = true; else out.right = true; } else if (A.why === 'key' && A.word) out.act = true;
+        if (A.why === 'fly' && Math.abs(d) < 30) { const f = st.fly.find(q => q.t < 7.5); if (f && f.h < 104 && S.jump <= 0 && a.h <= 0) { out.jump = true; S.jump = 0.7; } else if (S.jump > 0.4) out.jump = true; }
+        if ((A.why === 'dog' || A.why === 'ball') && Math.abs(d) < 30) tap(0.3);
+        if (A.why === 'dog' && !info.partnerCpu) cpuSay(p, 'I have got him!', 2); return out;
       }
-      // the switcher
-      const s = st.sw, F = D.FLOOR;
-      let tx = tr.x + 150, ty = F, urgent = false;
-      if (pl.job && pl.rx != null && pl.job.x - tr.x < 1200) { tx = pl.rx; ty = pl.ry; urgent = true; }
-      // spare time: hop for a high star near the way
-      if (!urgent || pl.job.x - tr.x > 500) {
-        let best = null;
-        for (const q of st.c.stars) if (!q.got && q.x > s.x - 60 && q.x < s.x + 160 && q.y < s.feet - 60 && q.y > s.feet - 160) if (!best || q.x < best.x) best = q;
-        if (best) { tx = best.x; ty = best.y + 60; if (Math.abs(best.x - s.x) < 34 && s.ground) out.jump = true; }
-      }
-      const dx = tx - s.x, dir = dx > 0 ? 1 : -1;
-      if (Math.abs(dx) > (urgent ? 8 : 24)) { if (dir > 0) out.right = true; else out.left = true; }
-      // jumps: a gap just ahead, a roaming dust bunny just ahead, something above, stuck
-      if (s.ground) {
-        const ahead = s.x + dir * 34, moving = out.left || out.right;
-        const footing = M().surfaces(st, ahead).some(q => Math.abs(q.y - s.feet) < 10);
-        if (moving && !footing && s.feet >= F - 2) out.jump = true;
-        if (!st.sleepy) for (const b of st.c.bunnies) if ((b.x - s.x) * dir > 0 && Math.abs(b.x - s.x) < 70 && s.feet > F - 20) out.jump = true;
-        if (ty < s.feet - 24 && Math.abs(dx) < 110) out.jump = true;
-        if (moving && S.lastX != null && Math.abs(s.x - S.lastX) < 0.2) S.stuckT += dt; else S.stuckT = 0;
-        if (S.stuckT > 0.8) { out.jump = true; S.stuckT = 0; }
-        // a target below (on the floor while on a roof or a deck): drop down near it
-        if (ty > s.feet + 30 && Math.abs(dx) < 60 && s.ground !== 'floor') out.down = true;
-      }
-      if (!s.ground && s.vy < 0) out.jump = true; // keep holding for a full hop
-      S.lastX = s.x;
-      if (pl.act) out.act = 'tap';
-      if (human) {
-        if (pl.brake && tr.v > 20) cpuSay(p, 'Brake now!', 1.4);
-        else if (pl.hold && pl.wait && pl.can) cpuSay(p, 'Stop here, brake on!', 1.6);
-        else if (tr.spring < 0.05 && !pl.brake && !tr.rev) cpuSay(p, 'Wind the key!', 1.6);
-      }
-      return out;
+      const q = st.truck; if (q.st !== 'go' || q.loop || !B.to) return out; let tx = B.to[0], ty = B.to[1];
+      const l = B.loop; if (l && Math.abs(q.x - l.x) < 24 && Math.abs(q.y - l.y) < 46 && Math.abs(q.a) < 0.7 && q.cd <= 0) tap(0.4);
+      if (st.castle > 0.4 && q.x > 7360 && q.x < 7790) { const g = st.drag, u = Math.max(0, (g.x - 40 - q.x) / Math.max(120, q.v)), y = 1236 + Math.sin((st.t + u) * 1.75) * 92; tx = Math.max(q.x + 50, g.x - 70); ty = y > 1236 ? y - 112 : Math.min(1382, y + 122); }
+      for (const s of st.solid) if (s.mv && q.x < s.x1 && q.x > s.x1 - 330 && q.y > s.y0 - 14 && q.y < s.y1 + 160) { tx = s.x1 - 150; ty = s.y0 - 60; if (q.x > tx - 24) tx = q.x + 24; }
+      const f = st.fallS; if (f.st && f.st !== 'down' && q.x > 4700 && q.x < 5300) { tx = q.x + 90; ty = Math.min(ty, 2330); }
+      if (q.hits !== S.hits) { S.hits = q.hits; S.up = 0.9; } if (S.up > 0) S.up -= dt;
+      const w = Math.atan2(ty - q.y, tx - q.x), e = w - q.a; if (e < -0.05) out.up = true; else if (e > 0.05) out.down = true; if (S.up > 0 && q.diz <= 0 && ty < q.y + 20) { out.up = true; out.down = false; } return out;
     },
   });
 })();
