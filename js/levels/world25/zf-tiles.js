@@ -127,6 +127,7 @@ const ZFT = (() => {
 
   /* ---------- the chunks on screen ---------- */
   let CK = { st: null, map: new Map(), sc: 0 };
+  KEPT.push(() => { CK = { st: null, map: new Map(), sc: 0 }; });
   function draw(st, V) {
     const sc = Math.min(3, Math.max(1, canvas.width / W) * 1.25);
     if (CK.st !== st || CK.sc !== sc) { CK = { st, map: new Map(), sc }; st.touched.length = 0; }

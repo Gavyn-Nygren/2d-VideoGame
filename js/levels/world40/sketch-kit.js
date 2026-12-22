@@ -662,6 +662,7 @@ const SKETCH = (() => {
 
   /* ---------- sheets ---------- */
   const SHEETS = {};
+  KEPT.push(() => { for (const k in SHEETS) delete SHEETS[k]; });
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   S.sheet = (key, w, h, draw, o = {}) => {
     const have = SHEETS[key];

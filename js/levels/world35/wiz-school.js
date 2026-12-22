@@ -566,6 +566,8 @@ LEVELS.push(
     tip: 'One long school day: ten classes, ten spells, then the final exam. Every class has two jobs!',
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
+    // the backdrops in the order of the day (js/backdrop.js paints the next one ahead of time)
+    scenes: ['mwLawns', 'mwRoofs', 'mwMoat', 'mwPantry', 'mwWine', 'mwBoiler', 'mwDeep', 'mwPotions', 'mwStore', 'mwMaze', 'mwAttic', 'mwAurora', 'mwGlass', 'mwIce', 'mwPeaks', 'mwDawn', 'mwRidge', 'mwThunder', 'mwCourtA', 'mwCourtB', 'mwCourtC'],
     rooms: WIZ_ORDER.map((phase, k) => ({ phase, title: WIZ_CLASSES[phase].title, ownStep: true, first: k % 2, cam: { zoom: 1, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.5 }, act: { label: 'cast' }, map: WIZ_FLOOR_MAP,
       tip: phase === 'duel' ? 'The graduation duel: best of three!' : 'Walk to the classroom door together!' })),
   },
