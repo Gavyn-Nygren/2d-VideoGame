@@ -31,7 +31,8 @@
     if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
     if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0; else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
     if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } return mv(st, p, 45.6, 8); }
-    if (x > 41.8) return M.bas.vis > 7.6 * T ? { left: true, jump: !was(p).jump } : {}; if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
+    if (x > 41.8) return M.bas.vis > 7.6 * T ? { left: true, jump: !was(p).jump } : { left: true, jump: p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0 }; // (fell in too soon: up the ledges by the wall)
+    if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
   }
   function flats(st, p, M) {
     const x = N(p), W0 = M.wave, R = TIDE.rocks; if (x < 63 && feet(p) > 15 * T && (tile(61, 19) === '%' || tile(62, 19) === '%') && x < 62.4) return p.id ? mv(st, p, 59.6, 10) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
