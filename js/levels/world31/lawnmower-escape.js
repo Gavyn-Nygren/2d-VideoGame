@@ -482,7 +482,7 @@
     cam: { zoom: 1.25, min: 0.66, look: 90, pad: [150, 120], y: 0.79, leash: false },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck <kbd>F</kbd> slash with the thorn',
-      bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> duck <kbd>/</kbd> hold: bend, pinch, lift',
+      bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> duck <kbd>/</kbd> hold to bend, pinch, lift',
       pad: 'stick runs, down ducks, <span data-glyph="a"></span> jumps,',
     },
     tip: 'Bo bends it, Pip cuts it. Then run: the Chomper is right behind you!',
