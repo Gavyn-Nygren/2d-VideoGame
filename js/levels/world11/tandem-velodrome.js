@@ -1,1353 +1,437 @@
-/* Pip & Bo - Level 11-2 Tandem Velodrome (team, World 11 Summer Games). */
+/* Pip & Bo - 11-2 Tandem Velodrome (rebuilt Dec 2026, team, fixed jobs): one bike, two seats, one race of about three minutes.
+   It starts under the lights of the velodrome, bursts out of the doors into the city at night, bumps down the old town's
+   stairs, flies over an opening drawbridge, winds through the lantern park and comes back for the last lap.
+   Pip sits in front: steers up and down the road and hops (action) over holes, logs and ropes. In every bend the bike is
+   pushed outwards, so Pip always has something to hold. Left alone it ends up against the rail and stops there.
+   Bo sits behind: presses left and right in turn on the drum beat (the ring closing on the pedals), which gives the
+   power, tucks (down) on the way downhill, and fires a turbo (action) when a bottle is full. No pedalling, no speed.
+   Stars, good beats and riding close behind a rival fill the bottles. Five rival tandems: a place, not a time, is scored.
+   Own step on js/levels/world11/games-kit.js. Seen from the side and a little above: x along the road, d across it
+   (0 = far kerb, 1 = near kerb), z up. tdmY(x, d) gives the picture. Brain: js/cpu/levels/world11/tandem-velodrome.js */
 'use strict';
 
-/* ===== 11-2 Tandem Velodrome (mode 'tandem', team) =====
-   Pip and Bo ride ONE tandem bike round a banked wooden velodrome, seen from above (the whole oval fits on screen, so
-   the rival bikes are always in view). The mode owns the tick, the picture and the HUD (def.ownStep + def.ownHUD); the
-   engine grid is empty apart from the two spawns.
-   The PEDALER (back seat, the stoker) presses ◀ and ▶ in turn on the drum beat: a press on the beat pushes hard
-   ("Perfect!" / "Good"), an off-beat press much less, the same foot twice half, and extra presses in one beat nothing
-   (so mashing is slow). The LEANER (front seat, the captain) holds ▲ to lean in and ▼ to straighten: the bank needs a
-   lean that grows in the turns and with speed (the gold wedge on the lean gauge and the dashed line in the Tandem
-   Cam). Too little lean slides the bike up the bank to the rail, where it wobbles to a stop and leans there until the
-   leaner leans in; too much slides it down onto the blue apron, which is slow (and slower still while the lean stays
-   far too deep, so holding ▲ all race is no shortcut). Nobody gets hurt: a wobble is a
-   cartoon "Wobble!". So an idle pedaler means no speed and an idle leaner means a stop at the first turn's rail.
-   Four races, roles swap every race (Pip pedals races 1 and 3, Bo races 2 and 4):
-     1 Warm-up Laps (2 rivals)   2 Draft Line (ride behind a bike: less drag)   3 Sprint Finish (bell lap: the drum
-     speeds up)   4 Keirin Final (a pace bike leads, nobody may pass it; it pulls off, then sprint).
-   Scored by place, not time (noTime): 1st 3 points, 2nd 2, 3rd 1. A medal per race, and one for the level (MODES.tandem.medals).
-   Gold help (announced): Steady wheels (a wider lean wedge and a slower slide after 2 rail wobbles or 6 trips onto the
-   apron in a race),
-   Big drum (wider beat windows, and one missed beat is forgiven, after 12 off-beat pedals), Tailwind (25% more speed
-   for the rest of the race once the bike is 0.12 lap behind every rival, after the first lap).
-   Room def: { title, tip, ped: 0|1, laps, rivals: [{ team, v, pos, p }], us: { pos, p }, sprint, pacer: { pullAt } }.
-   Every global is prefixed tandem / TANDEM (and Sfx.extra.tandem*); all state lives in G.mst. */
-const TANDEM = {
-  XA: 250, XB: 710, CY: 285, R: 140, TW: 66, apron: 12, railPad: 6,   // the oval: straights x XA..XB, turn radius R
-  FIN: 330,                                    // the finish line (s along the lap, on the home straight at the bottom)
-  vRef: 320, vMax: 430, tau: 1.4, kick: 6,     // pedal power 1 at the normal beat rides at vRef px/s (reached with time constant tau)
-  powerK: 0.35, missAfter: 1.6, missAfterHelp: 2.2, missFade: 0.7, // each press moves the power toward its grade; after 1.6 beats with no press it fades
-  scrub: 0.15, scrubAt: 0.5,                   // leaning outside the wedge scrubs off up to 15% of the speed (fully 0.5 outside)
-  P: 0.55, Psprint: 0.43, count: 4,            // drum beat (s), the bell-lap sprint beat; beats in the start count
-  perfect: 0.07, good: 0.15, bigDrum: 1.45,    // beat windows (s) for Perfect and Good; the Big drum widens them
-  qPerfect: 1, qGood: 0.85, qOff: 0.3, qFoot: 0.55,
-  leanRate: 2.6, leanMax: 1.4, needMin: 0.3, needCap: 1.3,           // lean units: 1 = the lean the turns need at 320 px/s
-  tol: 0.18, tolHelp: 0.29, drift: 2.8, driftHelp: 0.6, home: 0.6, line: 0.32,       // within tol: back to the racing line, else drift
-  rampIn: 80, rampLen: 220,                    // the bank's lean ramps in from 80 px before a turn, over 220 px
-  railDecel: 520, railExit: 0.3, apronMul: 0.62, apronHome: 1.8, apronScrub: 0.45, wobT: 0.6,
-  draftMul: 1.18, draftNear: 16, draftFar: 120, draftLat: 0.3,
-  finishWait: 3.2, podiumT: 3.6, helpRails: 2, helpAprons: 6, helpOff: 12, windBehind: 0.12, windMul: 1.25,
-  pts: [3, 2, 1, 0],
+const TDM = { RH: 190, Y0: 1500, fin: 69000, end: 72000, gap: [48600, 49180], cruise: 470, G: 1500,
+  parts: [
+    { x: 0, title: 'The Velodrome', sub: 'Bo pedals on the beat, Pip steers' }, { x: 10600, title: 'Night City', sub: 'Out of the doors and up the hill' }, { x: 26200, title: 'Old Town', sub: 'Mind the melons. And the stairs' },
+    { x: 38600, title: 'The Harbour', sub: 'The bridge is opening. Save a turbo!' }, { x: 50700, title: 'Lantern Park', sub: 'Quiet, please. Geese' }, { x: 60600, title: 'The Last Lap', sub: 'Everything you have' } ],
+  hills: [[9700, 10500, 70], [11300, 12000, -70], [14100, 15300, 330], [15500, 16500, -310], [18500, 19300, 190], [19480, 20300, -230], [22500, 23700, 300], [23880, 25200, -300],
+    [26900, 27600, 130], [29000, 30250, -400], [33000, 34100, 250], [35200, 36050, -270], [41300, 42000, 90], [42200, 42800, -90], [47250, 48600, 250], [49180, 50300, -250], [51800, 53100, -230], [54400, 55500, 170], [56500, 57700, -160], [59700, 60500, 50]],
+  bends: [[1900, 4000, 1], [5600, 7700, 1], [12300, 13500, -0.8], [16800, 18200, 0.9], [20700, 22100, -1], [27400, 28700, 0.9], [30600, 32300, -1], [34300, 35100, 0.8], [36300, 38000, -0.9], [39500, 41100, 0.8], [43500, 45600, -0.9], [50900, 51700, 0.9], [53300, 54300, -1], [55600, 56500, 0.9], [57900, 59500, -1], [61500, 63700, 1], [65000, 67100, 1]],
+  stairs: [[29000, 30250], [35200, 36050]],
+  teams: [
+    { name: 'Lizards', col: '#8fd14f', skin: '#7cc94a', kind: 1, v: 368 }, { name: 'Rabbits', col: '#ff7fb0', skin: '#f4e6f0', kind: 3, v: 392 }, { name: 'Toucans', col: '#19b3a6', skin: '#2f3560', kind: 0, v: 410 },
+    { name: 'Pandas', col: '#9b7fe6', skin: '#fbfaf6', kind: 2, v: 424 }, { name: 'Foxes', col: '#ffb03a', skin: '#ee7a3a', kind: 4, v: 438 } ] };
+const tdmPart = x => { let i = 0; while (i + 1 < TDM.parts.length && x >= TDM.parts[i + 1].x) i++; return i; };
+const tdmOrd = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+// how high the road is (a table: it is asked for hundreds of times a picture), how it bends
+const TDM_H = (() => { const n = Math.ceil((TDM.end + 3000) / 20) + 2, a = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 20; let y = TDM.Y0; for (const [p, q, h] of TDM.hills) { const u = clamp((x - p) / (q - p), 0, 1); y -= h * u * u * (3 - 2 * u); } a[i] = y; } return a; })();
+const tdmHill = x => { const u = clamp(x / 20, 0, TDM_H.length - 2), i = u | 0; return TDM_H[i] + (TDM_H[i + 1] - TDM_H[i]) * (u - i); };
+const tdmSlope = x => (tdmHill(x + 20) - tdmHill(x - 20)) / 40;
+const tdmBend = x => { let b = 0; for (const [p, q, k] of TDM.bends) if (x > p - 300 && x < q + 300) b += k * clamp((x - p + 300) / 600, 0, 1) * clamp((q + 300 - x) / 600, 0, 1); return b; };
+// the picture: in a bend the road ahead and behind curls away
+const tdmCurl = x => { const st = G.mst, b = st && st.curl; if (!b) return 0; const u = (x - Cam.cx) / 560; return -b * u * u * 74; };
+const tdmY = (x, d) => tdmHill(x) + tdmCurl(x) + d * TDM.RH;
+const tdmLane = i => 0.13 + i * 0.247;
+
+(() => {
+  const LV = LEVELS.find(l => l.name === 'Tandem Velodrome'); for (const k of ['rooms', 'jobSwap', 'jobOf', 'ownHUD', 'legend', 'roomWord']) delete LV[k];
+  Object.assign(LV, {
+    big: true, cam: { zoom: 0.95, min: 0.4, leash: false }, map: GAMES.field(40, 24), recordName: 'Tandem Velodrome 2', act: { label: 'turbo', labels: ['hop', 'turbo'] },
+    theme: { look: { day: 0.86, dayCol: '#dfe4ff', rays: 0.1, mist: 0.1, bloom: 0.36, vignette: 0.36, soft: 0 } },
+    tip: 'One bike, two seats. Out of the velodrome, through the city and back: catch all five!', howTo: ['Ride close behind a rival to fill the turbo.'],
+    jobs: {
+      pilot: { title: 'Front seat', act: 'hop', legend: '<kbd>W</kbd><kbd>S</kbd> steer <kbd>F</kbd> hop', howTo: ['Bends push you to the rail. Steer against it.'] },
+      legs: { title: 'Back seat', act: 'turbo', legend: '<kbd>A</kbd><kbd>D</kbd> pedal in turn, on the beat <kbd>S</kbd> tuck downhill <kbd>F</kbd> turbo', howTo: ['Press when the ring meets the pedals.'] },
+    },
+    job: ['pilot', 'legs'],
+  });
+})();
+Object.assign(Sfx.extra, {
+  tdmBeat(k) { this.tone(k ? 92 : 118, 0.09, 'sine', 0.1, 55); this.noise(0.03, { f: 900, to: 300, vol: 0.025 }); }, tdmPed(n) { this.tone(300 * Math.pow(2, Math.min(12, n || 0) / 12), 0.06, 'triangle', 0.045); this.noise(0.03, { f: 3200, vol: 0.02 }); },
+  tdmStar(n) { this.tone(880 * Math.pow(2, Math.min(12, n || 0) / 12), 0.09, 'triangle', 0.06); }, tdmFull() { [660, 880, 1320].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.06, null, i * 0.06)); }, tdmTurbo() { this.noise(0.8, { f: 400, to: 3600, vol: 0.13 }); this.tone(110, 0.7, 'sawtooth', 0.05, 440); },
+  tdmBonk() { this.noise(0.2, { f: 1200, to: 200, vol: 0.14 }); this.tone(180, 0.18, 'square', 0.06, 70); }, tdmHonk() { this.tone(392, 0.18, 'square', 0.035); this.tone(494, 0.18, 'square', 0.035); this.tone(392, 0.26, 'square', 0.035, null, 0.24); this.tone(494, 0.26, 'square', 0.035, null, 0.24); }, tdmTram() { for (let i = 0; i < 4; i++) this.tone(1480, 0.12, 'sine', 0.05, 1470, i * 0.13); },
+  tdmBell() { this.tone(1760, 0.3, 'sine', 0.05); this.tone(2217, 0.26, 'sine', 0.04, null, 0.05); }, tdmGoose() { this.tone(330, 0.13, 'sawtooth', 0.045, 260); this.tone(350, 0.18, 'sawtooth', 0.045, 250, 0.18); }, tdmHen() { this.tone(700, 0.07, 'square', 0.03, 900); this.tone(880, 0.12, 'square', 0.03, 600, 0.09); }, tdmSkid() { this.noise(0.25, { f: 2600, to: 1500, vol: 0.05, q: 3 }); },
+  tdmStairs() { this.noise(0.05, { f: 500, to: 160, vol: 0.09 }); }, tdmCrowd() { this.noise(1.6, { f: 900, to: 1300, vol: 0.09, q: 0.6 }); }, tdmHorn() { this.tone(130, 1.1, 'sawtooth', 0.05, 124); this.tone(196, 1.1, 'sawtooth', 0.04, 190); },
+});
+
+// ----- what lies on the road. Rows about 500 px apart; one lane is always free, it wanders, and the stars show the way
+const tdmBuild = () => {
+  const it = [], add = o => { it.push(o); return o; }, R = Brush.rng(412);
+  // low things can be hopped (h), others must be steered round; t0 = when a moving one wakes up
+  const K = { cone: { w: 9, h: 26 }, hole: { w: 34, h: 10 }, cart: { w: 46, h: 90 }, wall: { w: 30, h: 70 }, melon: { w: 20, h: 40 }, hen: { w: 13, h: 24, soft: 1 }, barrel: { w: 22, h: 44 }, crate: { w: 30, h: 60 }, log: { w: 18, h: 26 }, goose: { w: 20, h: 46 }, gosling: { w: 11, h: 20 }, taxi: { w: 66, h: 90 }, tram: { w: 230, h: 200 }, bin: { w: 16, h: 60 }, rope: { w: 12, h: 16 }, box: { w: 24, h: 40 }, wet: { w: 60, h: 3, slip: 1 }, ramp: { w: 60, h: 0, ramp: 1 } };
+  const put = (k, x, d, o) => add(Object.assign({ k, x, d, dw: 0.075, v: 0, vd: 0 }, K[k], o)), star = (x, d, z = 0) => add({ k: 'star', x, d, z }), fizz = (x, d) => add({ k: 'fizz', x, d, z: 0 });
+  let lane = 2; const wander = (lo, hi) => { const n = clamp(lane + R.pick([-1, -1, 0, 1, 1]), lo, hi); lane = n === lane && R() < 0.6 ? clamp(lane + (lane > lo ? -1 : 1), lo, hi) : n; return lane; };
+  // rows from a to b: n things of these kinds in lanes that are not free
+  const rows = (a, b, gap, n, kinds, lo = 0, hi = 3) => {
+    for (let x = a; x < b; x += gap * R(0.86, 1.14)) {
+      const was = lane, f = wander(lo, hi), all = [0, 1, 2, 3].filter(q => q >= lo && q <= hi && q !== f).sort(() => R() - 0.5), m = R() < n % 1 ? Math.ceil(n) : Math.floor(n); for (let i = 0; i < Math.min(m, all.length); i++) { const k = R.pick(kinds); put(k, x + R(-26, 26), tdmLane(all[i]) + R(-0.02, 0.02), { art: R.int(0, 9) }); }
+      const c = R.int(3, 4); for (let i = 0; i < c; i++) star(x - 70 + i * 62, tdmLane(f)); if (was !== f) for (let i = 1; i < 3; i++) star(x - gap * 0.5 + i * 62 - 60, tdmLane(was + (f - was) * i / 3));
+    }
+  };
+  const jump = (x, l, n = 5) => { put('ramp', x, tdmLane(l)); for (let i = 0; i < n; i++) { const u = (i + 1) / (n + 1); star(x + 50 + u * 330, tdmLane(l), 34 + 4 * 74 * u * (1 - u)); } };
+  // the velodrome: only the rivals, then a few cones and bottles
+  for (let i = 0; i < 5; i++) star(1500 + i * 70, tdmLane(2)); for (let i = 0; i < 5; i++) star(2300 + i * 70, tdmLane(1)); for (let i = 0; i < 6; i++) star(3300 + i * 70, tdmLane(3 - (i > 2 ? 1 : 0))); rows(4300, 9200, 640, 1.4, ['cone', 'box', 'cone']); fizz(5300, tdmLane(1)); jump(9350, 1);
+  // the city: road works, taxis, trams on the far rails, a hop over every open manhole
+  rows(11500, 13900, 560, 1.7, ['wall', 'hole', 'cone', 'taxi'], 0, 3); jump(13950, 2, 4); rows(14700, 16800, 520, 1.6, ['cone', 'hole', 'bin'], 0, 3); fizz(16100, tdmLane(2)); lane = 2; put('tram', 18100, tdmLane(0) - 0.02, { v: -250, at: 900, dw: 0.13 }); rows(17000, 18500, 540, 1.5, ['wall', 'hole', 'taxi'], 1, 3); jump(18850, 2, 5);
+  rows(19500, 22400, 520, 1.8, ['hole', 'wall', 'cone', 'taxi', 'bin'], 0, 3); lane = 2; put('tram', 24100, tdmLane(0) - 0.02, { v: -300, at: 1000, dw: 0.13 }); rows(22700, 24400, 540, 1.6, ['hole', 'cone', 'bin'], 1, 3); fizz(22900, tdmLane(3)); jump(25250, 1, 5);
+  // the old town: market carts, hens, melons rolling across, two flights of stairs
+  rows(26800, 28800, 520, 1.7, ['cart', 'box', 'hen'], 0, 3); for (let i = 0; i < 6; i++) star(29150 + i * 160, tdmLane(1 + (i >> 1) % 2)); for (const [x, s] of [[30700, 1], [31150, -1], [31600, 1], [32100, 1], [32450, -1]]) put('melon', x, s > 0 ? -0.15 : 1.15, { vd: s * 0.52, at: 780, sp: 0 }); for (let i = 0; i < 9; i++) star(30600 + i * 210, tdmLane([2, 2, 1, 1, 2, 3, 3, 2, 2][i])); rows(32700, 35000, 500, 1.8, ['cart', 'hen', 'box', 'bin'], 0, 3); fizz(33700, tdmLane(1)); jump(35120, 2, 6);
+  for (const [x, s] of [[36500, -1], [36850, 1], [37250, 1]]) put('melon', x, s > 0 ? -0.15 : 1.15, { vd: s * 0.6, at: 780 }); rows(37500, 38300, 460, 2, ['cart', 'hen', 'box'], 0, 3);
+  // the harbour: crates coming down from the cranes, barrels rolling at you, ropes; then the bridge
+  rows(39000, 41200, 520, 1.6, ['rope', 'crate', 'box', 'wet'], 0, 3); for (const [x, l] of [[41700, 1], [42300, 2], [42900, 0], [43300, 3]]) put('barrel', x, tdmLane(l), { v: -170, at: 800 }); jump(42050, 3, 5); for (const [x, l] of [[43900, 2], [44300, 1], [44700, 3], [45150, 2], [45500, 0]]) put('crate', x, tdmLane(l), { drop: 1, at: 640 }); for (let i = 0; i < 9; i++) star(43850 + i * 210, tdmLane([1, 1, 2, 2, 2, 1, 1, 3, 3][i]));
+  rows(45900, 47000, 520, 1.6, ['rope', 'crate', 'wet'], 0, 3); fizz(47200, tdmLane(1)); fizz(47200, tdmLane(2)); for (let i = 0; i < 6; i++) star(47450 + i * 90, tdmLane(1.5)); for (let i = 0; i < 7; i++) { const u = (i + 1) / 8; star(TDM.gap[0] + u * 620, 0.5, 14 + 600 * u * (1 - u)); }
+  // the park: logs to hop, puddles, and a goose who has the right of way
+  rows(51300, 52000, 500, 1.4, ['log', 'wet'], 0, 3); for (const [x, s] of [[52700, 1], [55100, -1], [58300, 1]]) for (let i = 0; i < 5; i++) put(i ? 'gosling' : 'goose', x - i * 7, (s > 0 ? -0.05 : 1.05) - s * (i ? 0.05 + i * 0.075 : 0), { vd: s * 0.2, at: 760, art: i, face: s, dw: i ? 0.045 : 0.06 }); rows(53100, 54700, 500, 1.7, ['log', 'wet', 'bin', 'log'], 0, 3); jump(56450, 1, 6); fizz(55700, tdmLane(2)); rows(56950, 58000, 480, 1.8, ['log', 'bin', 'wet'], 0, 3); rows(58900, 60200, 480, 1.7, ['log', 'wet', 'bin'], 0, 3);
+  // the last lap: bottles for whoever still has the legs
+  rows(61300, 67400, 620, 1.3, ['cone', 'box', 'cone'], 0, 3); jump(63900, 2, 6); fizz(62600, tdmLane(1)); fizz(65600, tdmLane(2));
+  const clean = it.filter(q => !(q.x > TDM.gap[0] - 60 && q.x < TDM.gap[1] + 120 && q.k !== 'star')); return clean.sort((a, b) => a.x - b.x);
 };
-TANDEM.S1 = TANDEM.XB - TANDEM.XA; TANDEM.S2 = TANDEM.S1 + Math.PI * TANDEM.R; TANDEM.S3 = TANDEM.S2 + TANDEM.S1;
-TANDEM.LAP = TANDEM.S3 + Math.PI * TANDEM.R;
-TANDEM.rIn = TANDEM.R - TANDEM.TW / 2; TANDEM.rOut = TANDEM.R + TANDEM.TW / 2;
-// the made-up rival teams (and the keirin pace bike's rider)
-const TANDEM_TEAMS = [
-  { name: 'Teal Toucans', short: 'Toucans', col: '#19b3a6', dark: '#0b6b63', kind: 'toucan', skin: '#2a2f4f' },
-  { name: 'Lime Lizards', short: 'Lizards', col: '#8fd14f', dark: '#4f8a22', kind: 'lizard', skin: '#7cc94a' },
-  { name: 'Plum Pandas', short: 'Pandas', col: '#9b6fd6', dark: '#5d3d96', kind: 'panda', skin: '#ffffff' },
-  { name: 'Rose Rabbits', short: 'Rabbits', col: '#ff7fb0', dark: '#b8406e', kind: 'rabbit', skin: '#ffd9e6' },
-];
-const TANDEM_MEDAL = [['Gold', '#ffc53d', '#b9850f'], ['Silver', '#d9dde8', '#8a90a6'], ['Bronze', '#e09a5a', '#8f5426'], ['Ribbon', '#7fd0ff', '#2f7fb8']];
-const tandemOrd = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
-const tandemSmooth = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
-const tandemWrap = s => ((s % TANDEM.LAP) + TANDEM.LAP) % TANDEM.LAP;
-
-/* ---------- the track ---------- */
-// lateral position on the boards: 0 = just above the apron, 1 = at the rail (below 0 = on the blue apron)
-const tandemRad = pos => TANDEM.rIn + TANDEM.apron + pos * (TANDEM.TW - TANDEM.apron - TANDEM.railPad);
-// a point on the track (s along the lap, pos across it) and the heading there; counter-clockwise on screen
-function tandemXY(s, pos) {
-  const K = TANDEM, r = tandemRad(pos);
-  s = tandemWrap(s);
-  if (s < K.S1) return { x: K.XA + s, y: K.CY + r, a: 0 };
-  if (s < K.S2) { const th = Math.PI / 2 - (s - K.S1) / K.R; return { x: K.XB + r * Math.cos(th), y: K.CY + r * Math.sin(th), a: th - Math.PI / 2 }; }
-  if (s < K.S3) return { x: K.XB - (s - K.S2), y: K.CY - r, a: Math.PI };
-  const th = -Math.PI / 2 - (s - K.S3) / K.R;
-  return { x: K.XA + r * Math.cos(th), y: K.CY + r * Math.sin(th), a: th - Math.PI / 2 };
-}
-// how much of a turn's bank is under s (0 on the straights, 1 in the middle of a turn)
-function tandemShape(s) {
-  const K = TANDEM;
-  s = tandemWrap(s);
-  let best = 0;
-  for (const [a, b] of [[K.S1, K.S2], [K.S3, K.LAP]]) for (const x of [s, s + K.LAP, s - K.LAP]) {
-    const up = tandemSmooth((x - (a - K.rampIn)) / K.rampLen), down = tandemSmooth(((b + K.rampIn) - x) / K.rampLen);
-    best = Math.max(best, Math.min(up, down));
-  }
-  return best;
-}
-// the lean the bank needs at s at speed v (the gold wedge)
-function tandemNeed(s, v) {
-  const K = TANDEM, u = v / K.vRef;
-  return tandemShape(s) * Math.min(K.needCap, K.needMin + (1 - K.needMin) * u * u);
-}
-function tandemStadium(r) {
-  const K = TANDEM;
-  ctx.moveTo(K.XA, K.CY + r); ctx.lineTo(K.XB, K.CY + r);
-  ctx.arc(K.XB, K.CY, r, Math.PI / 2, -Math.PI / 2, true);
-  ctx.lineTo(K.XA, K.CY - r);
-  ctx.arc(K.XA, K.CY, r, -Math.PI / 2, -Math.PI * 1.5, true);
-  ctx.closePath();
-}
-
-/* ---------- keys (each player's own device) ---------- */
-function tandemKey(id, what) {
-  const how = actKey(id), touch = how === 'touch', pad = how === 'pad';
-  if (what === 'left') return pad || touch ? '◀' : id === 0 ? 'A' : '←';
-  if (what === 'right') return pad || touch ? '▶' : id === 0 ? 'D' : '→';
-  if (what === 'pedal') return pad ? 'stick ◀ ▶' : touch ? '◀ ▶' : id === 0 ? 'A D' : '← →';
-  if (what === 'in') return pad ? glyph('a') : touch ? '▲' : id === 0 ? 'W' : '↑';
-  if (what === 'out') return pad ? 'stick ▼' : touch ? '▼' : id === 0 ? 'S' : '↓';
-  return pad ? glyph('a') + ' / stick ▼' : touch ? '▲ ▼' : id === 0 ? 'W S' : '↑ ↓';
-}
-// 1-player mode: the computer's seat gets no key hints or prompts (it knows its job; the person might think the keys
-// were meant for them)
-const tandemQuiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
-
-/* ---------- a race (one room) ---------- */
-function tandemRoom(st, L, k) {
-  const K = TANDEM, def = L.def;
-  st.k = k; st.n = def.roomCount || 1; st.def = def;
-  st.ped = def.ped || 0; st.lean = 1 - st.ped;
-  st.laps = def.laps || 3; st.goal = st.laps; st.title = def.title || '';   // (goal: the laps we ride; see tandemRaceChecks)
-  const us = def.us || { pos: K.line, p: -6 };
-  st.bike = { s0: K.FIN + us.p, d: 0, v: 0, pos: us.pos, lean: 0, power: 0, rail: false, railT: 0, wob: 0, down: 0,
-    crank: 0, crankTo: 0, lastFoot: -1, draft: false, apron: false, done: false, finT: 0, place: 0, shake: 0, swapT: 1.1 };
-  st.rivals = (def.rivals || []).map((r, i) => ({ i, team: TANDEM_TEAMS[r.team], s0: K.FIN + (r.p || 0), d: 0, v: 0, vBase: r.v,
-    pos: r.pos == null ? K.line : r.pos, pref: r.pos == null ? K.line : r.pos, done: false, place: 0, ph: i * 1.7 + k, crank: 0 }));
-  st.pacer = def.pacer ? { s0: K.FIN + 50, d: 0, v: 0, pos: K.line, on: true, gone: 0, pullAt: def.pacer.pullAt * K.LAP, crank: 0 } : null;
-  st.order = [];                 // finishers: 'us' or a rival index
-  st.phase = 'wait'; st.rt = 0; st.phT = 0;
-  st.beat = { P: K.P, base: 0.35, n: 0, judged: -1, hitT: 9, flash: 0 };
-  st.sprint = false; st.bell = false;
-  st.raceRails = 0; st.raceAprons = 0; st.raceOff = 0; st.helpLean = false; st.helpDrum = false; st.helpWind = false;
-  st.prevLR = [[true, true], [true, true]]; st.prevUD = [[true, true], [true, true]];
-  st.lastStroke = -99; st.grade = null; st.streak = 0;
-  st.pops = []; st.parts = []; st.hints = [null, null]; st.hinted = {}; st.hintPend = null; st.msg = null; st.big = null;
-  st.wrongT = [0, 0];
-  tandemTip(st, def);
-  tandemMirror(st);
-}
-// the room card tip; in 1-player mode the computer's job is named without its keys
-function tandemTip(st, def) {
-  const P = NAMES[st.ped], Ln = NAMES[st.lean];
-  const solo = typeof cpuSolo === 'function' && cpuSolo();
-  const pedTxt = solo && cpuOn(st.ped) ? P + ' (computer) pedals' : P + ' pedals ◀ ▶ on the drum beat';
-  const leanTxt = solo && cpuOn(st.lean) ? Ln + ' (computer) leans' : Ln + ' leans ▲ ▼ to match the bank';
-  def.tip = pedTxt + '. ' + leanTxt + '. ' + (def.twist || '');
-  st.tipKey = solo + ':' + cpuOn(0) + cpuOn(1);
-}
-
-/* ---------- the tick (def.ownStep: this is all of it) ---------- */
-function tandemStep(st, dt) {
-  if (!st.bike) return;
-  const K = TANDEM, ps = G.players, b = st.bike;
-  const key = (typeof cpuSolo === 'function' && cpuSolo()) + ':' + cpuOn(0) + cpuOn(1);
-  if (key !== st.tipKey) tandemTip(st, G.level.def);
-  // presses: the pedaler's ◀ ▶ edges, the leaner's ▲ ▼ held
-  const P = ps[st.ped], Ln = ps[st.lean];
-  const lr = ps.map(p => [p.input.left, p.input.right]);
-  const edge = lr.map((v, id) => [v[0] && !st.prevLR[id][0], v[1] && !st.prevLR[id][1]]);
-  st.prevLR = lr;
-  for (const p of ps) p.pendingJump = false;
-  const leanIn = Ln.input.jump || Ln.input.up, leanOut = Ln.input.down;
-  b.swapT = Math.max(0, b.swapT - dt);
-  if (st.phase === 'wait') {
-    if (G.introT <= 0) { st.phase = 'count'; st.rt = 0; st.phT = 0; Sfx.play('tandemSwap'); }
-  } else {
-    st.rt += dt; st.phT += dt;
-  }
-  if (st.phase === 'count' || st.phase === 'race' || st.phase === 'done') tandemBeat(st, dt);
-  // pedal presses (judged against the drum from the first count beat; they only push from GO)
-  if (st.phase === 'count' || st.phase === 'race') {
-    const e = edge[st.ped];
-    if (e[0] || e[1]) {
-      const foot = e[0] && e[1] ? 1 - b.lastFoot : e[0] ? 0 : 1;
-      tandemPedal(st, foot === 0 ? 0 : 1);
-    }
-    // the leaner's lean (it stays where it is when let go)
-    b.lean = clamp(b.lean + ((leanIn ? 1 : 0) - (leanOut ? 1 : 0)) * K.leanRate * dt, 0, K.leanMax);
-    // the other job's buttons: a friendly nudge now and then
-    if ((P.input.jump || P.input.up || P.input.down) && st.phase === 'race') { st.wrongT[P.id] += dt; if (st.wrongT[P.id] > 0.7) tandemWrong(st, P.id); } else st.wrongT[P.id] = 0;
-    if ((edge[Ln.id][0] || edge[Ln.id][1]) && st.phase === 'race') { st.wrongT[Ln.id] += 0.35; if (st.wrongT[Ln.id] > 0.9) tandemWrong(st, Ln.id); }
-    else st.wrongT[Ln.id] = Math.max(0, st.wrongT[Ln.id] - dt * 0.2);
-  }
-  if (st.phase === 'race' || st.phase === 'done') { tandemRide(st, dt); tandemRivals(st, dt); }
-  if (st.phase === 'race') tandemRaceChecks(st);
-  if (st.phase === 'done') {
-    const rivalsLeft = st.rivals.some(r => !r.done);
-    if (st.phT >= K.finishWait || (!rivalsLeft && st.phT >= 1.6)) tandemPodium(st);
-  } else if (st.phase === 'podium') {
-    tandemRide(st, dt); tandemRivals(st, dt);
-    if (st.phT >= K.podiumT) {
-      const L = G.level;
-      if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) { nextRoom(); return; }
-      G.level.goal = { x: 480, y: 250 };
-      levelClear();
-      return;
-    }
-  }
-  if (st.hintPend && st.rt >= st.hintPend.at) { const q = st.hintPend; st.hintPend = null; tandemHintOnce(st, q.key, q.id, q.text, q.life); }
-  tandemFx(st, dt);
-  tandemMirror(st);
-}
-// the drum: a beat every P seconds; the first `count` beats are the start count (3, 2, 1, GO!)
-function tandemBeat(st, dt) {
-  const K = TANDEM, bt = st.beat;
-  bt.hitT += dt; bt.flash = Math.max(0, bt.flash - dt);
-  while (st.rt >= bt.base + bt.n * bt.P) {
-    const n = bt.n;
-    bt.n++; bt.hitT = 0;
-    if (st.phase === 'count' && n < K.count) {
-      if (n < K.count - 1) { Sfx.play('tandemLight'); st.big = { text: String(K.count - 1 - n), col: C.gold, t: 0, life: bt.P * 0.95, size: 74 }; }
-      else tandemGo(st);
-    }
-    if (st.phase === 'race' || st.phase === 'count') Sfx.play(n % 4 === 0 ? 'tandemDrumBig' : 'tandemDrum');
-  }
-}
-function tandemGo(st) {
-  st.phase = 'race'; st.phT = 0; st.goT = st.rt;
-  st.big = { text: 'GO!', col: C.gold, t: 0, life: 0.8, size: 84 };
-  Sfx.play('tandemGun'); Sfx.play('tandemCheer');
-  rumble(0, 0.15, 0.35, 90); rumble(1, 0.15, 0.35, 90);
-  for (const p of G.players) { p.sx = 0.8; p.sy = 1.25; }
-}
-// one pedal press, judged against the nearest beat
-function tandemPedal(st, foot) {
-  const K = TANDEM, b = st.bike, bt = st.beat, S = st.stats, wide = st.helpDrum ? K.bigDrum : 1;
-  const k = Math.round((st.rt - bt.base) / bt.P), off = st.rt - (bt.base + k * bt.P), live = k >= K.count - 1;   // (a press just before GO counts for the GO beat)
-  if (k === bt.judged) {   // an extra press in the same beat: nothing (mashing is slow)
-    st.mash = (st.mash || 0) + 1;
-    if (st.mash >= 3 && G.time - (st.mashSaid || -9) > 4) { st.mashSaid = G.time; tandemPopUI(st, 'Easy! One press a beat', '#ffd2a8'); }
-    return;
-  }
-  st.mash = 0; bt.judged = k;
-  const a = Math.abs(off);
-  let q, word, col;
-  if (a <= K.perfect * wide) { q = K.qPerfect; word = 'Perfect!'; col = C.gold; }
-  else if (a <= K.good * wide) { q = K.qGood; word = 'Good'; col = '#8fe3b0'; }
-  else { q = K.qOff; word = off < 0 ? 'Early' : 'Late'; col = '#ffb3a0'; }
-  const same = foot === b.lastFoot;
-  if (same) { q *= K.qFoot; word = 'Other foot!'; col = '#ffd2a8'; }
-  b.lastFoot = foot;
-  b.crankTo += Math.PI;
-  st.lastStroke = st.rt;
-  st.grade = { word, col, t: 0, q };
-  if (!live) { if (st.phase === 'count') st.grade.word = q >= K.qGood ? 'Ready!' : word; Sfx.play('tandemTick', st.ped); return; }
-  S.strokes[st.ped]++;
-  if (q >= K.qGood && !same) S.onBeat[st.ped]++;
-  if (q >= K.qGood && !same) { st.streak++; S.bestStreak = Math.max(S.bestStreak, st.streak); } else st.streak = 0;
-  if (word === 'Early' || word === 'Late' || same) {
-    st.raceOff++;
-    if (!st.helpDrum && st.raceOff >= K.helpOff) {
-      st.helpDrum = true; S.helps++;
-      tandemMsg(st, 'Big drum! The beat is easier to hit now', C.gold, 3.4);
-      Sfx.play('tandemHelp');
-    }
-  }
-  if (b.rail) { st.grade.word = 'Stuck!'; st.grade.col = '#ffd2a8'; return; }
-  b.power += (q * (b.wob > 0 ? 0.6 : 1) - b.power) * K.powerK;
-  b.v = Math.min(K.vMax, b.v + K.kick * q);   // (a little kick you can feel on every press)
-  Sfx.play(q >= K.qPerfect ? 'tandemPerfect' : q >= K.qGood ? 'tandemGood' : 'tandemOff', st.ped);
-  if (q >= K.qPerfect && st.streak > 0 && st.streak % 8 === 0) tandemPopUI(st, st.streak + ' in a row!', C.gold);
-}
-// the bike: speed, lean against the bank, the rail and the apron, drafting, laps
-function tandemRide(st, dt) {
-  const K = TANDEM, b = st.bike, S = st.stats;
-  const s = tandemWrap(b.s0 + b.d);
-  b.wob = Math.max(0, b.wob - dt); b.shake = Math.max(0, b.shake - dt);
-  b.crank = approach(b.crank, b.crankTo, dt * 14 * Math.max(0.4, b.v / 200));
-  if (b.done) {
-    // the cool-down roll after the line: easy speed, sitting up, back on the line
-    b.v = approach(b.v, 110, 160 * dt); b.power = 0; b.rail = false;
-    b.lean = approach(b.lean, tandemNeed(s, b.v), dt * 2);
-    b.pos = approach(b.pos, K.line + 0.25, dt * 0.5);
-    b.d += b.v * dt;
-    b.crankTo += b.v * dt / 22; b.crank = b.crankTo;
-    return;
-  }
-  // speed: the pedal power (faster on the sprint beat) sets the speed the bike rides up (or coasts down) to
-  // (with the Big drum one missed beat is forgiven too)
-  if (st.rt - st.lastStroke > st.beat.P * (st.helpDrum ? K.missAfterHelp : K.missAfter)) b.power *= Math.exp(-dt / K.missFade);
-  b.draft = tandemDraft(st);
-  if (b.draft) S.draftT += dt;
-  b.apron = b.pos < 0;
-  const need = tandemNeed(s, b.v), e = need - b.lean, tol = st.helpLean ? K.tolHelp : K.tol, drift = K.drift * (st.helpLean ? K.driftHelp : 1);
-  b.scrub = K.scrub * clamp((Math.abs(e) - tol) / K.scrubAt, 0, 1);   // (a lean off the bank scrubs speed: "Wobbly!")
-  // down on the apron and still leaning far too much: the bike wallows (so holding ▲ all race is no shortcut)
-  if (b.apron && e < -tol) b.scrub += K.apronScrub * clamp((-e - tol) / 0.6, 0, 1);
-  const vEq = K.vRef * b.power * (K.P / st.beat.P) * (b.draft ? K.draftMul : 1) * (b.apron ? K.apronMul : 1) * (1 - b.scrub) * (st.helpWind ? K.windMul : 1);
-  b.v += (vEq - b.v) * Math.min(1, dt / K.tau * (vEq < b.v && b.apron ? 3 : 1));
-  if (b.rail) { b.v = approach(b.v, 0, K.railDecel * dt); b.power = 0; }
-  b.v = clamp(b.v, 0, K.vMax);
-  // the keirin pace bike: nobody passes it before it pulls off
-  const pc = st.pacer, p = b.s0 + b.d - K.FIN;
-  // far behind every rival after the first lap: a gold tailwind for the rest of the race (announced)
-  if (!st.helpWind && p > K.LAP && st.rivals.length && st.rivals.every(r => r.s0 + r.d - K.FIN - p > K.windBehind * K.LAP)) {
-    st.helpWind = true; S.helps++;
-    tandemMsg(st, 'Tailwind! A gold breeze helps you catch up', C.gold, 3.4);
-    Sfx.play('tandemHelp');
-  }
-  if (pc && pc.on) {
-    const pp = pc.s0 + pc.d - K.FIN;
-    if (p > pp - 34) b.v = Math.min(b.v, pc.v);
-    if (p > pp - 30) b.d = pp - 30 - (b.s0 - K.FIN);
-  }
-  // the bank: within the wedge the bike rides back to the racing line, outside it drifts up (too little lean) or down
-  S.leanT[st.lean] += dt;
-  if (Math.abs(e) <= tol && !b.rail) S.grooveT[st.lean] += dt;
-  if (b.rail) {
-    b.railT += dt;
-    if (b.lean >= Math.max(K.railExit, need)) {
-      b.rail = false; b.wob = K.wobT; b.down = 0.45; b.pos = 0.97;
-      tandemPop(st, 'Phew!', '#8fe3b0', 20);
-      Sfx.play('tandemPhew');
-    } else if (b.railT > 1.4 && !st.hintPend && !st.hints[st.lean]) tandemHintOnce(st, 'rail' + st.k, st.lean, 'Lean in ' + tandemKey(st.lean, 'in') + ' to get off the rail!', 3);
-  } else if (b.down > 0) {
-    b.down -= dt; b.pos -= 0.8 * dt;
-  } else if (e > tol) b.pos += drift * (e - tol) * dt;
-  else if (e < -tol) b.pos += drift * (e + tol) * dt;
-  else b.pos = approach(b.pos, K.line, (b.pos < 0 ? K.apronHome : K.home) * dt);   // (off the apron quickly once the lean is right)
-  if (b.pos >= 1 && !b.rail) {
-    b.pos = 1;
-    if (e > tol) tandemRail(st);
-  }
-  b.pos = clamp(b.pos, -0.26, 1);
-  if (b.pos < 0 && !st.apronSaid) {
-    st.apronSaid = true; S.aprons++; st.raceAprons++;
-    tandemPop(st, 'Off the boards!', '#bfeaff', 20);
-    Sfx.play('tandemBump');
-    tandemHintOnce(st, 'apron', st.lean, 'Too much lean! ' + tandemKey(st.lean, 'out') + ' to straighten', 3);
-    if (st.raceAprons >= K.helpAprons) tandemSteady(st);
-  }
-  if (b.pos > 0.1) st.apronSaid = false;
-  b.d += b.v * dt;
-  // the pedals keep turning with the wheels between presses (the cam's legs)
-  b.crankTo += b.v * dt / 60;
-}
-// too little lean at the rail: a cartoon wobble, then the bike leans on the rail until the leaner leans in
-function tandemRail(st) {
-  const K = TANDEM, b = st.bike, S = st.stats;
-  b.rail = true; b.railT = 0; b.shake = 0.5;
-  S.rails++; st.raceRails++;
-  const at = tandemXY(b.s0 + b.d, 1);
-  tandemPop(st, 'Wobble!', '#ffffff', 24, at.x, at.y - 24);
-  Sfx.play('tandemWobble'); Sfx.play('tandemRail');
-  rumble(0, 0.5, 0.5, 220); rumble(1, 0.5, 0.5, 220);
-  if (!reduceMotion) G.shake = Math.max(G.shake, 0.15);
-  for (const p of G.players) { p.sx = 1.3; p.sy = 0.7; }
-  for (let i = 0; i < 12; i++) tandemPart(st, at.x, at.y, (Math.random() - 0.5) * 160, (Math.random() - 0.5) * 160, 0.5, i % 2 ? '#ffffff' : '#f3d9a8', 2 + Math.random() * 2.5);
-  // (the hint pill waits until the big "Wobble!" has faded, so only one message is up at a time)
-  if (!st.hinted['railA' + st.k]) st.hintPend = { at: st.rt + 1.05, key: 'railA' + st.k, id: st.lean, text: 'Turns: hold ' + tandemKey(st.lean, 'in') + ' to lean in!', life: 3 };
-  if (st.raceRails >= K.helpRails) tandemSteady(st);
-}
-// gold help after 2 rail wobbles or 6 trips onto the apron in a race: a wider lean wedge, and the bike slides more slowly
-function tandemSteady(st) {
-  if (st.helpLean) return;
-  st.helpLean = true; st.stats.helps++;
-  tandemMsg(st, 'Steady wheels! The lean wedge is wider now', C.gold, 3.4);
-  Sfx.play('tandemHelp');
-}
-// riding close behind another bike on about the same line: less drag
-function tandemDraft(st) {
-  const K = TANDEM, b = st.bike, p = b.s0 + b.d - K.FIN;
-  const bikes = st.rivals.filter(r => !r.done).map(r => ({ p: r.s0 + r.d - K.FIN, pos: r.pos }));
-  if (st.pacer && st.pacer.on) bikes.push({ p: st.pacer.s0 + st.pacer.d - K.FIN, pos: st.pacer.pos });
-  return !b.rail && b.v > 60 && bikes.some(o => tandemWrap(o.p - p) > K.draftNear && tandemWrap(o.p - p) < K.draftFar &&   // (wrapped: a lapped bike right ahead on the track counts)
-    Math.abs(o.pos - b.pos) < K.draftLat);
-}
-// the rival tandems (and the pace bike): steady riders on their own lines, who ride round you rather than into you
-function tandemRivals(st, dt) {
-  const K = TANDEM, b = st.bike, us = b.s0 + b.d - K.FIN, pc = st.pacer, racing = st.phase !== 'wait' && st.phase !== 'count';
-  if (pc && racing) {
-    const pp = pc.s0 + pc.d - K.FIN;
-    if (pc.on) {
-      const want = 205 + 65 * clamp(pp / pc.pullAt, 0, 1);
-      pc.v = approach(pc.v, want, 140 * dt);
-      if (pp >= pc.pullAt) {
-        pc.on = false; pc.gone = 0;
-        Sfx.play('tandemWhistle');
-        st.big = { text: 'GO GO GO!', col: C.gold, t: 0, life: 1.2, size: 54 };
-        tandemMsg(st, 'The pace bike pulls off: race for the line!', '#ffe28a', 2.6);
-      }
-    } else { pc.gone += dt; pc.pos = approach(pc.pos, -0.9, dt * 0.9); pc.v = approach(pc.v, 150, 120 * dt); }
-    pc.d += pc.v * dt; pc.crank += pc.v * dt / 30;
-  }
-  const order = st.rivals.slice().sort((a, c) => (c.s0 + c.d) - (a.s0 + a.d));
-  for (const r of st.rivals) {
-    const rp = r.s0 + r.d - K.FIN;
-    if (racing) {
-      let vt = r.vBase * (1 + 0.035 * Math.sin(st.rt * 0.7 + r.ph));
-      if (st.def.sprint && rp >= (st.laps - 1) * K.LAP) vt *= st.def.sprint;
-      if (pc && pc.on) {
-        const slot = (pc.s0 + pc.d - K.FIN) - 44 * (order.indexOf(r) + 1);
-        vt = pc.v + clamp((slot - rp) * 1.2, -60, 60);
-      }
-      if (r.done) vt = 110;
-      r.v = approach(r.v, Math.max(0, vt), (r.v < vt ? 115 : 160) * dt);
-      if (pc && pc.on) { const pp = pc.s0 + pc.d - K.FIN; if (rp + r.v * dt > pp - 30) r.v = Math.min(r.v, pc.v); }
-      r.d += r.v * dt; r.crank += r.v * dt / 30;
-    }
-    // lanes: ride round our bike and round each other (the one behind goes high, or low near the rail)
-    let want = r.done ? K.line + 0.4 : r.pref;
-    const dz = tandemWrap(rp - us + K.LAP / 2) - K.LAP / 2;   // (on the track, so a lapped bike rides round us too)
-    if (!b.done && Math.abs(dz) < 62 && Math.abs(r.pos - b.pos) < 0.36) want = b.pos + (b.pos < 0.56 ? 0.42 : -0.42);
-    else if (!b.done && Math.abs(dz) < 62) want = r.pos;   // already beside us: hold the line
-    for (const o of st.rivals) {
-      if (o === r) continue;
-      const od = (o.s0 + o.d) - (r.s0 + r.d);
-      if (od > 0 && od < 56 && Math.abs(o.pos - want) < 0.3) want = o.pos + (o.pos < 0.56 ? 0.34 : -0.34);
-    }
-    r.pos = approach(r.pos, clamp(want, 0.04, 0.96), dt * 1.4);
-    if (!r.done && rp >= st.laps * K.LAP && racing) {
-      r.done = true; st.order.push(r.i); r.place = st.order.length;
-      if (!b.done) Sfx.play('tandemBeep');
-    }
-  }
-}
-// laps, the bell, the finish
-function tandemRaceChecks(st) {
-  const K = TANDEM, b = st.bike, p = b.s0 + b.d - K.FIN;
-  // every rival is home already: our place can't change, so the lap we are on is the last one (a slow race stays short)
-  if (st.goal === st.laps && st.rivals.length && st.rivals.every(r => r.done)) {
-    const cut = Math.floor(Math.max(0, p) / K.LAP) + 1;
-    if (cut < st.laps) {
-      st.goal = cut;
-      if (!st.bell) { st.bell = true; Sfx.play('tandemBell'); }
-      st.big = { text: 'Last lap!', col: '#ffffff', t: 0, life: 1.2, size: 46 };
-      tandemMsg(st, 'Everyone else is home: this is your last lap!', '#ffe28a', 3);
-    }
-  }
-  if (!st.bell && p >= (st.goal - 1) * K.LAP) {
-    st.bell = true;
-    Sfx.play('tandemBell');
-    if (st.def.sprint) {
-      st.sprint = true;
-      const bt = st.beat, next = bt.base + bt.n * bt.P;
-      bt.P = K.Psprint; bt.base = next - bt.n * bt.P;
-      st.big = { text: 'BELL LAP! SPRINT!', col: C.gold, t: 0, life: 1.4, size: 46 };
-      tandemMsg(st, 'Sprint! The drum is faster now', '#ffe28a', 2.6);
-    } else st.big = { text: 'Last lap!', col: '#ffffff', t: 0, life: 1.2, size: 46 };
-  }
-  if (p >= st.goal * K.LAP) {
-    b.done = true; st.order.push('us'); b.place = st.order.length;
-    st.phase = 'done'; st.phT = 0;
-    const S = st.stats, pl = b.place;
-    S.places[st.k] = pl; S.pts += K.pts[Math.min(pl, 4) - 1] || 0;
-    const m = TANDEM_MEDAL[Math.min(pl, 4) - 1];
-    st.big = { text: tandemOrd(pl) + ' place!', col: m[1], t: 0, life: 2.4, size: 58 };
-    Sfx.play(pl === 1 ? 'tandemWin' : 'tandemCheer');
-    rumble(0, 0.3, 0.6, 250); rumble(1, 0.3, 0.6, 250);
-    const at = tandemXY(K.FIN, b.pos);
-    for (let i = 0; i < (pl === 1 ? 60 : 24); i++) confetti(at.x, at.y - 10);
-  }
-}
-function tandemPodium(st) {
-  st.phase = 'podium'; st.phT = 0;
-  Sfx.play('tandemFanfare');
-  const pl = st.bike.place;
-  for (let i = 0; i < (pl <= 3 ? 50 : 16); i++) confetti(480, 230);
-}
-// pressing the other job's buttons: a friendly nudge (at most once every 9 s)
-function tandemWrong(st, id) {
-  st.wrongT[id] = 0;
-  const key = 'wrong' + id;
-  if (st.hinted[key] && G.time - st.hinted[key] < 9) return;
-  st.hinted[key] = G.time;
-  if (id === st.ped) tandemHint(st, id, NAMES[st.lean] + ' leans! You pedal ' + tandemKey(id, 'pedal'));
-  else tandemHint(st, id, NAMES[st.ped] + ' pedals! You lean ' + tandemKey(id, 'lean'));
-}
-function tandemHint(st, id, text, life) { if (tandemQuiet(id)) return; st.hints[id] = { text, t: 0, life: life || 2.8 }; }
-function tandemHintOnce(st, key, id, text, life) { if (st.hinted[key]) return; st.hinted[key] = true; tandemHint(st, id, text, life); }
-function tandemMsg(st, text, col, life) { st.msg = { text, col, t: 0, life }; }
-function tandemPop(st, s, col, size, x, y) {
-  if (x == null) { const at = tandemXY(st.bike.s0 + st.bike.d, st.bike.pos); x = at.x; y = at.y - 22; }
-  st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 });
-  if (st.pops.length > 12) st.pops.shift();
-}
-// a short word by the pedaler's panel (streaks, "Easy!")
-function tandemPopUI(st, s, col) { st.uiPop = { s, col, t: 0 }; }
-function tandemPart(st, x, y, vx, vy, life, col, size) {
-  if (st.parts.length > 220) st.parts.shift();
-  st.parts.push({ x, y, vx, vy, life, max: life, col, size });
-}
-function tandemFx(st, dt) {
-  const b = st.bike;
-  for (let i = st.parts.length - 1; i >= 0; i--) {
-    const q = st.parts[i];
-    if ((q.life -= dt) <= 0) { st.parts.splice(i, 1); continue; }
-    q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.96; q.vy *= 0.96;
-  }
-  for (const q of st.pops) q.t += dt;
-  st.pops = st.pops.filter(q => q.t < 1.1);
-  for (const k of [0, 1]) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  if (st.msg && (st.msg.t += dt) >= st.msg.life) st.msg = null;
-  if (st.big && (st.big.t += dt) >= st.big.life) st.big = null;
-  if (st.grade) st.grade.t += dt;
-  if (st.uiPop && (st.uiPop.t += dt) > 1.4) st.uiPop = null;
-  // wind streaks while drafting, wood dust at the rail and on the apron
-  if (st.phase === 'race' && b.v > 80) {
-    st.fxT = (st.fxT || 0) - dt;
-    if (st.fxT <= 0) {
-      st.fxT = 0.05;
-      const at = tandemXY(b.s0 + b.d - 18, b.pos), ux = Math.cos(at.a), uy = Math.sin(at.a);
-      if (b.draft) tandemPart(st, at.x + (Math.random() - 0.5) * 10, at.y + (Math.random() - 0.5) * 10, -ux * 90, -uy * 90, 0.35, 'rgba(255,255,255,0.9)', 1.6);
-      if (st.helpWind && Math.random() < 0.6) tandemPart(st, at.x - ux * 14 + (Math.random() - 0.5) * 14, at.y - uy * 14 + (Math.random() - 0.5) * 14, ux * 60, uy * 60, 0.4, C.gold, 1.8);
-      if (b.apron || b.rail) tandemPart(st, at.x, at.y, -ux * 40 + (Math.random() - 0.5) * 50, -uy * 40 + (Math.random() - 0.5) * 50, 0.45, '#f6e2b8', 2 + Math.random() * 2);
-    }
-  }
-}
-// the engine players sit where the riders are drawn (name tags, bubbles): the leaner in front, the pedaler behind
-function tandemMirror(st) {
-  const b = st.bike, at = tandemXY(b.s0 + b.d, b.pos), ux = Math.cos(at.a), uy = Math.sin(at.a);
-  for (const p of G.players) {
-    const front = p.id === st.lean, k = front ? 1 : -1;
-    // (spread out along the bike so the two name tags on the room card don't overlap)
-    p.x = at.x + ux * k * 20 - PW / 2; p.y = at.y + uy * k * 20 - PH + 6;
-    p.vx = b.v; p.vy = 0; p.alive = true; p.grounded = true; p.face = 1; p.stompSafe = 0;
-    p.stun = b.rail ? 0.4 : 0;
-  }
-}
+// where a thing on the road is, s seconds from now
+const tdmAt = (q, s = 0) => [q.x + (q.on || !q.at ? q.v : 0) * s, q.d + (q.on ? q.vd : 0) * s];
+// how much trouble lies ahead for a bike at x going v that moves to lane d (and gets there at 0.75 a second)
+const tdmRisk = (st, x, d0, d, v, secs, z = 0) => { let r = 0; for (const q of st.items) { if (q.x < x - 260) continue; if (q.x > x + 1500) break; if (q.got || q.k === 'star' || q.k === 'fizz' || q.ramp) continue; const rel = v - (q.on || !q.at ? q.v : 0), T = (q.x - x) / Math.max(60, rel); if (T < -0.3 || T > secs) continue; const w = (q.w + 62) / Math.max(120, rel); for (const s of [T - w, T, T + w]) { if (s < -0.02) continue; const e = d0 + clamp(d - d0, -0.75 * s, 0.75 * s), D = tdmAt(q, s)[1]; if (Math.abs(e - D) < q.dw + 0.075) { r += (q.soft || q.slip ? 0.25 : q.h < 32 ? 0.8 : 1.6) * (1.4 - s / secs); break; } } } return r; };
 
 MODES.tandem = {
-  // medal goals for the level (js/medals.js): podium points over the four races (each race's own medal is by place)
-  medals: { bronze: 'Ride all four races', goals: [
-    { key: 'pts', gold: 10, silver: 6, more: true, word: 'podium point' },
-  ] },
-  medalValues() { const s = G.mst.stats; return s ? { pts: s.pts } : {}; },
-  TANDEM, xy: tandemXY, need: tandemNeed, shape: tandemShape, key: tandemKey,
-  setup(st, L) {
-    st.stats = { places: [], pts: 0, strokes: [0, 0], onBeat: [0, 0], leanT: [0, 0], grooveT: [0, 0], rails: 0, aprons: 0,
-      draftT: 0, helps: 0, bestStreak: 0 };
-    tandemRoom(st, L, 0);
+  medals: { bronze: 'Finish the race', goals: [{ key: 'place', gold: 1, silver: 3, text: n => (n === 1 ? 'Win the race' : 'Finish in the top 3'), show: v => tdmOrd(v), gap: v => 'You came ' + tdmOrd(v) }] },
+  medalValues() { return { place: G.mst.place || 6 }; },
+  stats() { const st = G.mst; return [{ label: 'Place', value: tdmOrd(st.place || 6) + ' of 6' }, { label: 'Stars', value: String(st.stars) }, { label: 'On the beat', value: Math.round(100 * st.good / Math.max(1, st.beats)) + '%' }, { label: 'Turbos', value: String(st.turbos) }, { label: 'Top speed', value: Math.round(st.top / 9) + ' km/h' }]; },
+  setup(st) {
+    GAMES.hide(); Object.assign(st, { T: 0, part: -1, items: tdmBuild(), stars: 0, good: 0, beats: 0, turbos: 0, top: 0, place: 0, end: 0, curl: 0, combo: 0, hens: 0, slow: 0, bnk: 0 });
+    st.b = { x: 330, d: 0.62, vd: 0, v: 0, z: 0, vz: 0, y: 0, rail: 0, safe: 0, crash: 0, slip: 0, turbo: 0, fuel: 0.34, draft: 0, a: 0, cr: 0, up: [0, 0], uv: [0, 0], fall: 0, tuck: 0 };
+    st.p = { pw: 0, foot: -1, ph: 0, last: -9, n: 0, run: 0, word: 0, was: [0, 0], q: 0, P: 0.5 };
+    st.riv = TDM.teams.map((t, i) => ({ i, t, x: 470 + i * 118, d: tdmLane([1, 3, 0, 2, 1][i]), td: tdmLane([1, 3, 0, 2, 1][i]), v: 0, z: 0, vz: 0, cr: i, spin: 0, next: i * 0.2, bob: 0, done: 0, boost: 0 }));
+    this.cam(st, Infinity);
   },
-  room(k, L) { tandemRoom(G.mst, L, k); },
-  step(dt) { tandemStep(G.mst, dt); },
-  // the engine draws the players between draw() and drawTop(): they ride the tandem instead (drawn by the mode)
-  draw() {
-    const st = G.mst;
-    if (!st.bike) return;
-    tandemDrawWorld(st);
-    st.hid = G.players.map(p => p.alive);
-    for (const p of G.players) p.alive = false;
+  rank(st) { const b = st.b; let n = 1; for (const r of st.riv) if (r.done || r.x > b.x) n++; return n; },
+  fuel(st, k) { const b = st.b, was = Math.floor(b.fuel * 3 + 1e-6); b.fuel = Math.min(1, b.fuel + k); if (Math.floor(b.fuel * 3 + 1e-6) > was) { Sfx.play('tdmFull'); b.pop = 1; } },
+
+  step(dt) {
+    const st = G.mst, b = st.b, k = tdmPart(b.x); st.T += dt; if (k !== st.part) { st.part = k; const q = TDM.parts[k]; HUD.chapter(q.title, q.sub); if (k) { Sfx.play('tdmCrowd'); Cam.punch(0.03); } if (k === 3) Sfx.play('tdmHorn'); }
+    if (st.slow && st.T > st.slow) { G.slow = 1; st.slow = 0; }
+    this.legs(st, dt); this.ride(st, dt); for (const r of st.riv) this.rival(st, r, dt); this.meet(st, dt); this.rubs(st, dt);
+    const n = this.rank(st); if (!st.end) { if (st.pos && n < st.pos && st.T > 3 && !b.fall) { FX.word(tdmOrd(n) + '!', b.x, b.y - 150, n === 1 ? '#ffd447' : '#ffffff', n === 1 ? 44 : 32); Sfx.play('tdmFull'); if (n === 1) { FX.ring(b.x, b.y - 40, 130, '#ffd447', 7, 0.5); Sfx.play('tdmCrowd'); } } st.pos = n; }
+    if (b.x > TDM.fin && !st.end) { st.end = 0.001; st.place = n; b.turbo = 0; FX.word(n === 1 ? 'YOU WIN!' : tdmOrd(n) + ' place!', b.x + 60, b.y - 190, '#ffd447', 54); Lumen.flash('#fff0c0', 0.4); Sfx.play('tdmCrowd'); Sfx.play('tdmFull'); if (!G.manual) { G.slow = 0.4; st.slow = st.T + 0.5; } }
+    if (st.end) { st.end += dt; b.v = Math.max(0, b.v - dt * 190); if (st.end % 0.2 < dt) confetti(b.x - 300 + Math.random() * 600, b.y - 330); if (st.end > 4.2) levelClear(); }
+    const c = tdmBend(b.x); st.curl += (c - st.curl) * Math.min(1, dt * 1.6); st.top = Math.max(st.top, b.v);
+    G.players.forEach((p, i) => { p.pendingJump = p.pendingAct = false; p.vx = p.vy = 0; p.grounded = true; GAMES.at(i, b.x + (i ? -26 : 20), b.y - b.z - 30); }); this.cam(st, 5);
   },
-  drawTop() {
-    const st = G.mst;
-    if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; }
-    if (!st.bike) return;
-    tandemDrawFront(st);
+
+  // ----- Bo: the pedals. A press on the beat, with the other foot than last time, keeps the power up
+  legs(st, dt) {
+    const b = st.b, q = st.p, i = G.players[1].input, sl = tdmSlope(b.x), P = st.part === 5 ? 0.44 : sl < -0.09 ? 0.58 : 0.5; q.P += (P - q.P) * Math.min(1, dt * 4); const w = q.ph; q.ph += dt / q.P; if (Math.floor(q.ph) > Math.floor(w)) { Sfx.play('tdmBeat', Math.floor(q.ph) & 1); st.kick = 1; } st.kick = Math.max(0, (st.kick || 0) - dt * 5); q.word = Math.max(0, q.word - dt); q.pop = Math.max(0, (q.pop || 0) - dt * 4);
+    q.pw = Math.max(0, q.pw - dt * (0.2 + 0.05 * q.pw)); b.tuck = approach(b.tuck, i.down && b.crash <= 0 ? 1 : 0, dt * 6); if (b.fall > 0 || st.end) { q.was = [i.left, i.right]; return; }
+    for (const s of [0, 1]) {
+      const on = s ? i.right : i.left, new1 = on && !q.was[s]; q.was[s] = on; if (!new1 || b.crash > 0) continue;
+      const e = Math.abs(q.ph - Math.round(q.ph)) * q.P, n = Math.round(q.ph), same = q.foot === s; q.pop = 1; if (n === q.last) { q.pw = Math.max(0, q.pw - 0.02); continue; } q.last = n; st.beats++;
+      const good = !same && e < 0.15, perf = !same && e < 0.075; q.foot = s; q.run = good ? q.run + 1 : 0; q.pw = Math.min(1, q.pw + (perf ? 0.17 : good ? 0.135 : same ? 0.03 : 0.07)); if (good) { st.good++; Sfx.play('tdmPed', Math.min(12, q.run)); this.fuel(st, perf ? 0.007 : 0.004); }
+      const say = same ? 'Other foot!' : perf ? (q.run % 8 === 0 && q.run ? q.run + ' in a row!' : q.word <= 0 && q.run < 6 ? 'Perfect!' : '') : good ? '' : q.word <= 0 ? 'Off beat' : ''; if (say) { FX.word(say, b.x - 40, b.y - 108, same ? '#ffb0a0' : perf ? '#ffe08a' : '#cfd6ea', q.run % 8 === 0 && perf ? 24 : 17); q.word = 1.1; }
+    }
+    if (G.players[1].pendingAct && b.turbo <= 0 && b.crash <= 0) { if (b.fuel >= 0.3333 - 1e-6) { b.fuel -= 0.3333; b.turbo = 1.25; st.turbos++; FX.word('TURBO!', b.x - 20, b.y - 120, '#8fe0ff', 34); FX.ring(b.x - 60, b.y - 30, 110, '#8fe0ff', 7, 0.35); FX.sparks(b.x - 70, b.y - 20, 22, '#8fe0ff', 3.14, 0.7, 420); Sfx.play('tdmTurbo'); Cam.punch(-0.04); fxShake(0.3); rumble(1, 0.4, 0.6, 200); } else { FX.word('Empty!', b.x - 30, b.y - 108, '#cfd6ea', 18); } }
   },
-  hud() { const st = G.mst; if (st.bike) tandemHud(st); },
-  stats() {
-    const s = G.mst.stats;
-    if (!s) return [];
-    // (compact values so each tile fits on one line on a phone: whole percentages, places as 1-1-2-1)
-    const pct = (a, b) => (b > 0 ? String(Math.round(100 * a / b)) : '–');
-    const max = TANDEM.pts[0] * (G.mst.n || 4);
-    const out = [
-      { label: 'Podium points', value: s.pts + ' of ' + max },
-      { label: 'Places', value: s.places.map(n => (n ? String(n) : '·')).join('-') || '–' },
-      { label: 'Pedals on the beat %', values: [pct(s.onBeat[0], s.strokes[0]), pct(s.onBeat[1], s.strokes[1])] },
-      { label: 'Leaning in the groove %', values: [pct(s.grooveT[0], s.leanT[0]), pct(s.grooveT[1], s.leanT[1])] },
-    ];
-    const words = s.pts >= 10 ? 'Champions of the boards!' : s.pts >= 6 ? 'A super team ride!' : 'You rode it together!';
-    out.push(words);
-    const bits = [];
-    bits.push(s.rails === 0 ? 'No rail wobbles' : s.rails === 1 ? '1 rail wobble' : s.rails + ' rail wobbles');
-    if (s.bestStreak >= 8) bits.push(s.bestStreak + ' perfect pedals in a row');
-    if (s.draftT >= 3) bits.push(Math.round(s.draftT) + ' s of drafting');
-    out.push(bits.join(' · '));
-    return out;
+
+  // ----- Pip: the handlebars. Everything the bike does
+  ride(st, dt) {
+    const b = st.b, i = G.players[0].input, sl = tdmSlope(b.x), g = TDM; b.safe = Math.max(0, b.safe - dt); b.slip = Math.max(0, b.slip - dt); b.turbo = Math.max(0, b.turbo - dt); b.pop = Math.max(0, (b.pop || 0) - dt * 3);
+    for (const k of [0, 1]) if (b.up[k] > 0 || b.uv[k] > 0) { b.uv[k] -= 1500 * dt; b.up[k] = Math.max(0, b.up[k] + b.uv[k] * dt); if (!b.up[k]) b.uv[k] = 0; }
+    if (b.fall > 0) { // into the river, and a fountain throws them out on the far side
+      const was = b.fall; b.fall -= dt; b.z = -(1.9 - b.fall) * (1.9 - b.fall) * 420; if (was > 1.1 && b.fall <= 1.1) { FX.splash(b.x, tdmHill(TDM.gap[1]) + 330, 4, '#bfe9ff'); FX.word('SPLASH!', b.x, tdmHill(TDM.gap[1]) + 200, '#bfe9ff', 44); Sfx.play('splash'); fxShake(0.6); } if (b.fall <= 0) { b.fall = 0; b.x = g.gap[1] + 40; b.z = 6; b.vz = 760; b.v = 300; b.safe = 2; FX.splash(b.x, tdmY(b.x, 0.5), 3, '#dff4ff'); FX.word('Fwoosh!', b.x, tdmY(b.x, 0.5) - 160, '#bfe9ff', 34); Sfx.play('sjBoing'); } b.y = tdmY(b.x, b.d); return;
+    }
+    const air = b.z > 0.5, pow = Math.pow(st.p.pw, 0.62); let want = g.cruise * pow + (b.draft > 0 ? 45 : 0), k = 1.15; if (b.turbo > 0) { want = 700; k = 3.2; } if (b.crash > 0) { b.crash -= dt; want = 40; k = 3; } if (st.end) want = Math.max(0, b.v - 100);
+    if (!air) b.v += ((want - b.v) * k + sl * (sl > 0 ? 820 * (1 + b.tuck * 0.55) : 420)) * dt; b.v = clamp(b.v, 0, 780); if (b.v < 6 && want < 1) b.v = 0;
+    // sideways: the bars against the bend
+    const c = tdmBend(b.x), grip = b.slip > 0 ? 0.25 : air ? 0.45 : 1, in1 = st.end ? 0 : (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0), aim = in1 * 0.62 * Math.min(1, b.v / 130 + 0.25); b.vd += (aim - b.vd) * Math.min(1, dt * 9 * grip); if (!st.end) b.d += (b.vd + (air ? 0 : c * 0.3 * clamp(b.v / 430, 0, 1.25))) * dt; else b.d += (0.5 - b.d) * dt * 1.4;
+    if (b.d < 0.03 || b.d > 0.97) { const s = b.d < 0.5 ? -1 : 1; b.d = clamp(b.d, 0.03, 0.97); if (in1 * s >= 0 && !air) { b.rail += dt; b.v -= b.v * Math.min(1, dt * (b.rail > 0.5 ? 4 : 1.6)); if (b.v < 12) b.v = 0; if (st.T % 0.06 < dt && b.v > 40) FX.sparks(b.x + 40, tdmY(b.x, b.d) - 6, 2, '#ffd76a', 3.4, 0.6, 260); if (b.rail > 0.3 && !b.said) { b.said = 1; FX.word('Steer!', b.x + 20, b.y - 128, PCOL[0], 24); Sfx.play('tdmSkid'); } } } else { b.rail = 0; if (b.d > 0.12 && b.d < 0.88) b.said = 0; }
+    // up in the air: a hop, a ramp or the crest of a hill
+    if (G.players[0].pendingAct && !air && b.crash <= 0 && !st.end) { b.vz = 440; b.z = 1; b.hop = 1; Sfx.play('jump'); FX.dust(b.x - 30, tdmY(b.x, b.d), -1, 5); }
+    const x0 = b.x; b.x += b.v * dt; const y0 = tdmHill(x0), y1 = tdmHill(b.x); if (b.z > 0 || b.vz > 0) { b.vz -= g.G * dt; b.z += b.vz * dt + (y1 - y0); if (b.z <= 0) this.down(st, b); } else { const s1 = tdmSlope(b.x), d = (s1 - (b.sl0 || 0)) * b.v; b.sl0 = s1; if (d / dt > g.G * 1.02 && b.v > 430) { b.z = 0.6; b.vz = 20 + b.v * 0.12; } }
+    if (!(b.z > 0)) b.sl0 = tdmSlope(b.x); else b.air = (b.air || 0) + dt;
+    // the bridge
+    if (x0 <= g.gap[0] && b.x > g.gap[0]) { const ok = b.turbo > 0 || b.v > 590; if (ok) { b.z = Math.max(b.z, 2); b.vz = 700; b.v = 700; b.big = 1; FX.word('FLY!', b.x + 60, b.y - 170, '#ffd447', 56); Sfx.play('tdmTurbo'); Sfx.play('tdmCrowd'); if (!G.manual) { G.slow = 0.45; st.slow = st.T + 0.62; } } else { b.z = 1; b.vz = 120; } }
+    if (b.x > g.gap[0] && b.x < g.gap[1] && b.z <= 0 && !b.fall) { b.fall = 1.9; b.v = 0; b.turbo = 0; FX.word('Aaaah!', b.x, b.y - 130, '#ffffff', 34); Sfx.play('fall'); }
+    if (sl < -0.05 || sl > 0.05) for (const [p, q] of g.stairs) if (b.x > p && b.x < q && !air) { const n = Math.floor(b.x / 42); if (n !== b.step) { b.step = n; b.jolt = 1; Sfx.play('tdmStairs'); if (n % 4 === 0) fxShake(0.12); } } b.jolt = Math.max(0, (b.jolt || 0) - dt * 9);
+    b.a += (Math.atan(air ? clamp(-b.vz / 1500, -0.35, 0.4) + sl * 0.4 : sl) - b.a) * Math.min(1, dt * 12); b.cr += (st.p.pw > 0.02 && !air ? b.v * 0.0135 : b.v * 0.002) * dt; b.wh = (b.wh || 0) + b.v * dt / 24; b.y = tdmY(b.x, b.d); if (b.v > 300 && !air && Math.random() < dt * 14) FX.dust(b.x - 60, b.y, -1, 1);
+    if (b.turbo > 0 && Math.random() < dt * 60) FX.sparks(b.x - 72, b.y - b.z - 22, 1, Math.random() < 0.5 ? '#8fe0ff' : '#ffffff', 3.14, 0.3, 300);
+  },
+  down(st, b) { const hard = b.vz < -520, x = b.x; b.z = 0; b.vz = 0; if (x > TDM.gap[0] && x < TDM.gap[1]) return; Sfx.play('land'); FX.dust(x, tdmY(x, b.d), 0, hard ? 12 : 5); if (hard) { fxShake(0.3); Cam.punch(0.02); } if (b.big) { b.big = 0; FX.word('WE MADE IT!', x, b.y - 150, '#ffd447', 40); FX.boom(x, b.y, 0.3); st.combo = 0; this.fuel(st, 0.34); } b.air = 0; b.hop = 0; },
+  crash(st, word, q) {
+    const b = st.b; if (b.safe > 0 || b.fall > 0 || st.end) return; b.crash = 0.75; b.safe = 2.1; b.v *= 0.25; b.turbo = 0; st.p.pw *= 0.45; st.p.run = 0; st.combo = 0; b.uv = [430, 370]; b.up = [1, 1]; const y = b.y - 34; FX.hit(b.x + 60, y, { k: 1.1, col: '#ffffff', dir: 3.14 }); FX.word(word, b.x + 30, y - 100, '#ffffff', 34); FX.shards(b.x + 60, y, 8, ['#ffd447', '#ff7f48', '#639cff'], 300); Sfx.play('tdmBonk'); fxShake(0.5); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); if (q) q.hit = st.T;
+  },
+
+  // ----- the road and what is on it
+  meet(st, dt) {
+    const b = st.b; for (const q of st.items) {
+      if (q.x < b.x - 1300) continue; if (q.x > b.x + 1500) break; if (q.at && !q.on && q.x - b.x < q.at && b.x > q.x - 2200) { q.on = 1; q.t0 = st.T; Sfx.play(q.k === 'tram' ? 'tdmTram' : q.k === 'goose' ? 'tdmGoose' : q.k === 'melon' ? 'tdmStairs' : q.k === 'crate' ? 'whoosh' : 'tdmHonk'); }
+      if (q.v && (q.on || !q.at)) q.x += q.v * dt; if (q.on) q.d += q.vd * dt; if (q.k === 'taxi' && !q.honk && q.x - b.x < 330 && q.x > b.x) { q.honk = 1; Sfx.play('tdmHonk'); } if (q.drop && q.on && !q.land && st.T - q.t0 > 0.62) { q.land = 1; FX.dust(q.x, tdmY(q.x, q.d), 0, 14); Sfx.play('land'); fxShake(0.25); }
+      if (q.got || q.gone || b.fall > 0) continue; const dx = q.x - b.x, dd = Math.abs(q.d - b.d);
+      if (q.k === 'star' || q.k === 'fizz') { if (Math.abs(dx) < (q.k === 'fizz' ? 72 : 64) && dd < 0.13 && Math.abs(q.z - b.z) < 62) { q.got = st.T; const y = tdmY(q.x, q.d) - q.z - 40; if (q.k === 'star') { st.combo = st.T - (st.lastC || -9) < 1 ? st.combo + 1 : 0; st.lastC = st.T; st.stars++; this.fuel(st, 0.012); Sfx.play('tdmStar', st.combo); FX.glint(q.x, y); if (st.combo && st.combo % 10 === 9) FX.word('Star line!', q.x, y - 40, '#ffe08a', 22); } else { this.fuel(st, 0.3334); FX.ring(q.x, y, 70, '#8fe0ff', 6, 0.35); FX.bubbles(q.x, y, 14); FX.word('Fizz!', q.x, y - 40, '#8fe0ff', 26); } } continue; }
+      if (dx < -q.w - 60 || dx > q.w + 58 || dd > q.dw + 0.05) continue; if (q.drop && !q.land) { if (q.on && st.T - q.t0 < 0.42) continue; if (!q.on) continue; }
+      if (q.ramp) { if (dx < 0 && dx > -40 && b.z < 6) { b.vz = 610; b.z = 2; b.v = Math.max(b.v, 380); FX.word('Wheee!', b.x, b.y - 130, '#ffe08a', 26); Sfx.play('whoosh'); G.players.forEach(p => { p.trick = st.T; }); } continue; }
+      if (b.z > q.h * 0.72) { if (!q.over && q.h < 32 && dx < 0) { q.over = 1; if (!q.soft && !q.slip) { this.fuel(st, 0.04); FX.word('Hop!', b.x, b.y - 120, PCOL[0], 18); } } continue; }
+      if (q.slip) { if (!q.used) { q.used = 1; b.slip = 0.6; FX.splash(b.x + 30, b.y, 1.4); Sfx.play('splash'); } continue; }
+      if (q.soft) { q.got = st.T; st.hens++; FX.leaves(b.x + 40, b.y - 30, 12, ['#ffffff', '#ffe9c8', '#ffb45a']); FX.word('Bawk!', q.x, b.y - 90, '#ffffff', 24); Sfx.play('tdmHen'); this.fuel(st, 0.05); continue; }
+      if (b.safe > 0) continue; const w = { cone: 'Bonk!', hole: 'Clonk!', melon: 'SPLAT!', barrel: 'Bong!', crate: 'CRASH!', goose: 'HONK!', gosling: 'Honk!', tram: 'DING DING!', taxi: 'Beep!', cart: 'Crunch!', log: 'Bonk!' }[q.k] || 'Crash!'; this.crash(st, w, q); if (q.k === 'melon') { q.gone = 1; FX.shards(q.x, b.y - 20, 22, ['#ff5a5a', '#ff8a7a', '#3f9a4a', '#ffffff'], 380); } if (q.k === 'cone' || q.k === 'box') { q.fly = st.T; q.gone = 1; } if (q.k === 'goose') { Sfx.play('tdmGoose'); q.mad = st.T; } if (q.k === 'taxi') Sfx.play('tdmHonk'); if (q.k === 'crate' || q.k === 'cart') FX.shards(q.x, b.y - 40, 16, ['#c98f4f', '#8a5a35', '#ffd98a'], 340);
+    }
+  },
+  // close to the others: draughts, bumps, elbows
+  rubs(st, dt) {
+    const b = st.b; let dr = 0; if (b.fall > 0) return; for (const r of st.riv) { const dx = r.x - b.x, dd = r.d - b.d, near = Math.abs(dd); if (r.done && st.end) continue; if (dx > 110 && dx < 380 && near < 0.13 && b.z < 30) dr = 1; if (Math.abs(dx) > 138 || near > 0.13 || Math.abs(r.z - b.z) > 40 || r.spin > 0) continue;
+      if (dx > 84 && b.v > r.v + 12) { if (b.turbo > 0) { this.spin(st, r); continue; } b.v = Math.max(120, r.v - 40); r.v += 70; if (!(st.bumpT > st.T - 0.6)) { st.bumpT = st.T; FX.hit(b.x + 72, b.y - 26, { k: 0.45, col: '#ffffff' }); FX.word('Bump!', b.x + 60, b.y - 90, '#ffffff', 20); Sfx.play('cuHit', 0.7); r.td = clamp(r.d + (r.d > 0.5 ? -0.3 : 0.3), 0.1, 0.9); r.next = 1; } }
+      else if (Math.abs(dx) < 100) { const s = dd >= 0 ? 1 : -1; if (b.turbo > 0) { this.spin(st, r); continue; } r.d = clamp(r.d + s * dt * 0.7, 0.05, 0.95); b.d = clamp(b.d - s * dt * 0.25, 0.04, 0.96); r.td = clamp(r.d + s * 0.12, 0.08, 0.92); if (st.T % 0.12 < dt) FX.sparks((r.x + b.x) / 2, (r.y + b.y) / 2 - 30, 2, '#ffd76a'); } }
+    b.draft = dr ? Math.min(1, (b.draft || 0) + dt * 2) : Math.max(0, (b.draft || 0) - dt * 3); if (dr && b.draft > 0.5) { this.fuel(st, 0.07 * dt); if (!(st.drT > st.T - 6)) { st.drT = st.T; FX.word('Slipstream!', b.x, b.y - 128, '#8fe0ff', 24); } }
+  },
+  spin(st, r) { r.spin = 1.1; r.v *= 0.45; FX.word('Whoops!', r.x, r.y - 110, '#ffffff', 24); FX.ring(r.x, r.y - 30, 80, '#8fe0ff', 5, 0.3); Sfx.play('tdmSkid'); Sfx.play('cuHit'); this.fuel(st, 0.08); },
+
+  // ----- the other five
+  rival(st, r, dt) {
+    const b = st.b, t = r.t; r.next -= dt; r.spin = Math.max(0, r.spin - dt); r.boost = Math.max(0, r.boost - dt); if (st.T < 1.1) { r.y = tdmY(r.x, r.d); return; }
+    // each team has its place in the story: it stays ahead until its part of the race, then it can be caught, then it hangs on behind
+    const g = r.x - b.x, sl = tdmSlope(r.x), turn = [0, 1, 2, 3, 5][r.i], P = TDM.parts[turn], L = (turn < 5 ? TDM.parts[turn + 1].x : TDM.fin) - P.x, mine = b.x > P.x + L * [0.25, 0.35, 0.3, 0.3, 0.42][r.i], want = mine ? -250 - r.i * 55 : 170 + r.i * 125 + Math.sin(st.T * 0.5 + r.i * 2) * 50; let v = t.v + clamp((want - g) * 0.7, mine ? -34 : -95, mine ? 150 : 235) + sl * (sl > 0 ? 330 : 200); if (r.boost > 0) v += 150; if (r.spin > 0) v = 130; if (r.done) v = Math.max(0, 260 - (st.T - r.done) * 130);
+    r.v += (v - r.v) * Math.min(1, dt * 1.6); if (r.next <= 0 && !r.done) { r.next = 0.35 + Math.random() * 0.3; let best = 1e9; for (let l = 0; l < 5; l++) { const d = 0.1 + l * 0.2; let c = tdmRisk(st, r.x, r.d, d, r.v, 1.5) * 3 + Math.abs(d - r.d) * 0.7 + Math.random() * 0.25; for (const o of st.riv) if (o !== r && Math.abs(o.x - r.x) < 200) c += Math.max(0, 0.16 - Math.abs(o.d - d)) * 6; if (g < 0 && g > -330 && Math.abs(b.d - d) < 0.15) c += 0.6; if (r.i === 0 && g > 110 && g < 420) c += Math.abs(b.d - d) * 0.9; if (c < best) { best = c; r.td = d; } } }
+    r.d += clamp((r.td - r.d) * 3, -0.62, 0.62) * dt; const x0 = r.x; r.x += r.v * dt; if (g < -1000 && !r.done) r.x = b.x - 1000; const dy = tdmHill(r.x) - tdmHill(x0);
+    if (x0 <= TDM.gap[0] && r.x > TDM.gap[0]) { r.vz = 600; r.z = 2; r.v = 690; }
+    if (r.z > 0 || r.vz > 0) { r.vz -= TDM.G * dt; r.z += r.vz * dt + dy; if (r.x > TDM.gap[0] && r.x < TDM.gap[1]) { r.z = Math.max(r.z, 3); r.v = Math.max(r.v, 640); } if (r.z <= 0) { r.z = 0; r.vz = 0; FX.dust(r.x, tdmY(r.x, r.d), 0, 4); } }
+    else for (const q of st.items) { if (q.x < r.x - 100) continue; if (q.x > r.x + 220) break; if (q.got || q.gone || q.k === 'star' || q.k === 'fizz' || q.soft || q.slip) continue; const dx = q.x - r.x; if (Math.abs(q.d - r.d) > q.dw + 0.05 || (q.drop && !q.land)) continue; if (q.ramp) { if (dx < 0 && dx > -40) { r.vz = 560; r.z = 2; } continue; } if (q.h < 32 && dx > 40 && dx < q.w + 100) { r.vz = 420; r.z = 1; break; } if (Math.abs(dx) < q.w + 50 && r.spin <= 0 && q.h >= 32) { r.spin = 0.9; r.v *= 0.4; r.next = 0; r.td = r.d + (r.d > 0.5 ? -0.3 : 0.3); if (Math.abs(g) < 700) { FX.word('Bonk!', r.x, r.y - 100, '#ffffff', 22); Sfx.play('tdmBonk'); } if (q.k === 'melon') { q.gone = 1; FX.shards(q.x, r.y - 20, 18, ['#ff5a5a', '#3f9a4a', '#ffffff'], 320); } break; } }
+    if (!r.done && r.x > TDM.fin) r.done = st.T; r.cr += r.v * 0.0135 * dt; r.wh = (r.wh || 0) + r.v * dt / 24; r.y = tdmY(r.x, r.d); r.a = (r.a || 0) + (Math.atan(r.z > 0 ? clamp(-r.vz / 1500, -0.3, 0.35) : sl) - (r.a || 0)) * Math.min(1, dt * 10);
+  },
+
+  cam(st, k) {
+    Cam.box = { x: 0, y: 0, w: TDM.end + 900, h: TDM.Y0 + 900 }; const b = st.b, e = st.end > 0, big = b.big || b.fall > 0 ? 1 : 0, z = e ? 1.12 : big ? 0.84 : 0.98 - clamp((b.v - 420) / 300, 0, 1) * 0.09, gy = tdmHill(b.x + (e ? 0 : 130)) * 0.7 + tdmHill(b.x + 420) * (e ? 0 : 0.3) + (e ? tdmHill(b.x) * 0.3 : 0);
+    GAMES.look(b.x + (e ? 40 : 175 + b.v * 0.1), gy - 4 - clamp(b.z, 0, 260) * 0.25 - (big ? 50 : 0), z, k);
   },
 };
 
-/* ---------- drawing ---------- */
-let tandemBg = null;
-// the static picture (stands, track, infield), drawn once at twice the size into an offscreen canvas
-function tandemBuildBg() {
-  const cv = document.createElement('canvas');
-  cv.width = W * 2; cv.height = H * 2;
-  const g = cv.getContext('2d');
-  g.scale(2, 2);
-  tandemPaintBg(g);
-  return cv;
-}
-function tandemPaintBg(g) {
-  const K = TANDEM;
-  const path = r => { g.beginPath(); stadiumOn(g, r); };
-  const stadiumOn = (c, r) => {
-    c.moveTo(K.XA, K.CY + r); c.lineTo(K.XB, K.CY + r);
-    c.arc(K.XB, K.CY, r, Math.PI / 2, -Math.PI / 2, true);
-    c.lineTo(K.XA, K.CY - r);
-    c.arc(K.XA, K.CY, r, -Math.PI / 2, -Math.PI * 1.5, true);
-    c.closePath();
-  };
-  const rr2 = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  // the arena: stands all round
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#3b4f8a'); sky.addColorStop(0.5, '#4a5f9c'); sky.addColorStop(1, '#3b4f8a');
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  // seat rows: rings around the track, alternating colours
-  for (let i = 9; i >= 0; i--) {
-    const r = K.rOut + 14 + i * 13;
-    path(r + 6);
-    g.fillStyle = i % 2 ? '#56689f' : '#6476ad'; g.fill();
-  }
-  // aisles of steps up through the stands, and a lit edge on each row
-  g.save(); g.beginPath(); g.rect(0, 0, W, H); stadiumOn(g, K.rOut + 14); g.clip('evenodd');
-  for (let i = 0; i < 10; i++) { const r = K.rOut + 20 + i * 13; path(r); g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.stroke(); }
-  g.strokeStyle = 'rgba(216,210,196,0.55)'; g.lineWidth = 6;
-  for (const x of [K.XA + 60, K.XA + 230, K.XB - 230 + 60, K.XB - 60]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, K.CY - K.rOut - 14); g.moveTo(x, K.CY + K.rOut + 14); g.lineTo(x, H); g.stroke(); }
-  for (const [cx, a] of [[K.XA, Math.PI * 0.8], [K.XA, Math.PI * 1.2], [K.XB, Math.PI * 0.2], [K.XB, -Math.PI * 0.2]]) { g.beginPath(); g.moveTo(cx + Math.cos(a) * (K.rOut + 14), K.CY + Math.sin(a) * (K.rOut + 14)); g.lineTo(cx + Math.cos(a) * (K.rOut + 160), K.CY + Math.sin(a) * (K.rOut + 160)); g.stroke(); }
-  g.strokeStyle = 'rgba(120,110,95,0.5)'; g.lineWidth = 1; g.setLineDash([1, 4]);
-  for (const x of [K.XA + 60, K.XA + 230, K.XB - 230 + 60, K.XB - 60]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, K.CY - K.rOut - 14); g.moveTo(x, K.CY + K.rOut + 14); g.lineTo(x, H); g.stroke(); }
-  g.setLineDash([]); g.restore();
-  // a walkway ring and the wall round the track
-  path(K.rOut + 14); g.fillStyle = '#d8d2c4'; g.fill();
-  path(K.rOut + 14); g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.2; g.stroke();
-  path(K.rOut + 6); g.fillStyle = '#2b3f63'; g.fill();
-  // the boards
-  path(K.rOut); g.fillStyle = '#e4b273'; g.fill();
-  // the bank: darker as it climbs to the rail in the turns, a gentle slope on the straights
-  for (const [cx, side] of [[K.XB, 1], [K.XA, -1]]) {
-    g.save();
-    g.beginPath(); g.rect(side > 0 ? cx : 0, 0, side > 0 ? W - cx : cx, H); g.clip();
-    const rg = g.createRadialGradient(cx, K.CY, K.rIn + K.apron, cx, K.CY, K.rOut);
-    rg.addColorStop(0, 'rgba(255,240,205,0.35)'); rg.addColorStop(0.55, 'rgba(160,95,40,0.0)'); rg.addColorStop(1, 'rgba(110,60,25,0.42)');
-    path(K.rOut); g.fillStyle = rg; g.fill();
-    g.restore();
-  }
-  for (const sgn of [1, -1]) {
-    const y0 = K.CY + sgn * (K.rIn + K.apron), y1 = K.CY + sgn * K.rOut;
-    const lg = g.createLinearGradient(0, y0, 0, y1);
-    lg.addColorStop(0, 'rgba(255,240,205,0.25)'); lg.addColorStop(1, 'rgba(110,60,25,0.22)');
-    g.fillStyle = lg; g.fillRect(K.XA, Math.min(y0, y1), K.XB - K.XA, Math.abs(y1 - y0));
-  }
-  // planks: thin lines along the track, with staggered joints
-  g.lineWidth = 0.7;
-  for (let r = K.rIn + K.apron + 4; r < K.rOut - 1; r += 4.4) { path(r); g.strokeStyle = 'rgba(120,70,30,0.2)'; g.stroke(); }
-  g.strokeStyle = 'rgba(120,70,30,0.28)'; g.lineWidth = 0.8;
-  for (let lane = 0, r = K.rIn + K.apron + 4; r < K.rOut - 5; r += 4.4, lane++) {
-    const pos0 = (r - K.rIn - K.apron) / (K.TW - K.apron - K.railPad), pos1 = (r + 4.4 - K.rIn - K.apron) / (K.TW - K.apron - K.railPad);
-    for (let s = (lane * 37) % 90; s < K.LAP; s += 90) {
-      const a = tandemXY(s, pos0), c = tandemXY(s, Math.min(pos1, 1.1));
-      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); g.stroke();
-    }
-  }
-  // board by board: some boards a little lighter or darker (a short streak along the lane), nail pairs at the joints
-  for (let lane = 0, r = K.rIn + K.apron + 4; r < K.rOut - 5; r += 4.4, lane++) {
-    const pm = (r + 2.2 - K.rIn - K.apron) / (K.TW - K.apron - K.railPad);
-    for (let s = (lane * 37) % 90; s < K.LAP; s += 90) {
-      const hh = hash(lane, s | 0);
-      if (hh % 3 !== 2) {
-        g.strokeStyle = hh % 3 ? 'rgba(255,236,200,0.22)' : 'rgba(120,70,30,0.12)'; g.lineWidth = 3.2; g.beginPath();
-        for (let u = 4; u <= 86; u += 8) { const q = tandemXY(s + u, pm); u === 4 ? g.moveTo(q.x, q.y) : g.lineTo(q.x, q.y); }
-        g.stroke();
-      }
-      const n0 = tandemXY(s + 2, pm - 0.04), n1 = tandemXY(s + 2, pm + 0.04);
-      g.fillStyle = 'rgba(90,60,40,0.45)'; g.fillRect(n0.x - 0.5, n0.y - 0.5, 1, 1); g.fillRect(n1.x - 0.5, n1.y - 0.5, 1, 1);
-    }
-  }
-  // the blue apron, the black measurement line, the red sprinter's line and the blue stayer's line
-  g.beginPath(); stadiumOn(g, K.rIn + K.apron); stadiumOn(g, K.rIn); g.fillStyle = '#62b6ea'; g.fill('evenodd');
-  g.lineWidth = 2; path(K.rIn + K.apron + 1.5); g.strokeStyle = '#26243f'; g.stroke();
-  g.lineWidth = 1.6; path(tandemRad(0.24)); g.strokeStyle = '#e8483d'; g.stroke();
-  g.lineWidth = 1.6; path(tandemRad(0.66)); g.strokeStyle = '#3a7fd6'; g.stroke();
-  // the rail
-  g.lineWidth = 4; path(K.rOut - 2); g.strokeStyle = '#ffffff'; g.stroke();
-  g.lineWidth = 1.2; path(K.rOut - 4.5); g.strokeStyle = 'rgba(43,63,99,0.5)'; g.stroke();
-  // the finish line on the home straight, and the pursuit marks
-  const fx = K.XA + K.FIN;
-  g.fillStyle = '#ffffff'; g.fillRect(fx - 4, K.CY + K.rIn, 8, K.TW);
-  g.fillStyle = '#26243f'; g.fillRect(fx - 1, K.CY + K.rIn, 2, K.TW);
-  for (const [x, y0] of [[480, K.CY + K.rIn], [480, K.CY - K.rOut]]) { g.fillStyle = '#e8483d'; g.fillRect(x - 1.5, y0, 3, K.TW); }
-  // the infield: mown grass in stripes
-  g.save(); path(K.rIn); g.clip();
-  g.fillStyle = '#7cc66a'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(255,255,255,0.08)';
-  for (let x = 0; x < W; x += 56) g.fillRect(x, 0, 28, H);
-  // the bank's shadow on the grass edge, and tufts here and there
-  path(K.rIn); g.strokeStyle = 'rgba(30,70,30,0.25)'; g.lineWidth = 16; g.stroke();
-  g.fillStyle = 'rgba(60,120,50,0.45)';
-  for (let i = 0; i < 60; i++) { const hh = hash(i, 88), x = K.XA - K.rIn + hh % (K.XB - K.XA + 2 * K.rIn), y = K.CY - K.rIn + (hh >> 11) % (2 * K.rIn); g.fillRect(x, y, 1.5, 3); g.fillRect(x + 2, y + 1, 1.5, 2); }
-  g.restore();
-  path(K.rIn); g.lineWidth = 3; g.strokeStyle = '#4c9a48'; g.stroke();
-  // little benches and rollers in the infield bends
-  // (a team bench: three slats with grain and screws on painted steel legs, a towel and a bottle; beside it a training
-  // roller: three drums in a frame)
-  for (const [x, y, k] of [[170, 350, 0], [790, 220, 1]]) {
-    rkShadow(g, x + 2, y + 6, 26, 4, 0.2);
-    for (const lx of [x - 18, x + 14]) { rkMetal(g, lx, y - 2, 4, 10, 1, '#4a5d92', lx, { rivets: false, lw: 0.8 }); g.fillStyle = '#2b3f63'; g.fillRect(lx - 1, y + 7, 6, 1.5); }
-    for (let s = 0; s < 3; s++) rkBoard(g, x - 22, y - 8 + s * 3.4, 44, 3.4, s === 1 ? '#c98b5a' : '#d39662', 500 + s + k * 7, { nails: false, r: 1, lw: 0.8, grain: 1 });
-    for (const sx of [x - 16, x + 16]) for (let s = 0; s < 3; s++) { g.fillStyle = '#8a90a8'; g.fillRect(sx, y - 7 + s * 3.4, 1, 1); }
-    // a folded towel over one end and a water bottle
-    const tc = k ? '#5b95ff' : '#ff6b4a';
-    g.fillStyle = tc; rkRR(g, x + 4, y - 9, 12, 8, 1.5); g.fill(); g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(x + 4, y - 9, 12, 1.2); g.fillStyle = tint(tc, 0.5); g.fillRect(x + 4, y - 5.5, 12, 1);
-    g.strokeStyle = shade(tc, 0.5); g.lineWidth = 0.8; rkRR(g, x + 4, y - 9, 12, 8, 1.5); g.stroke();
-    g.fillStyle = '#e9f6ff'; rkRR(g, x - 14, y - 15, 5, 8, 1.5); g.fill(); g.fillStyle = '#19b3a6'; g.fillRect(x - 14, y - 12, 5, 2.5); g.fillStyle = '#26243f'; g.fillRect(x - 13, y - 16.5, 3, 1.6);
-    g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(x - 13.4, y - 14, 0.8, 5);
-    // the roller
-    const rx = x + (k ? -48 : 40), ry = y - 2;
-    rkShadow(g, rx, ry + 8, 15, 3, 0.18);
-    rkMetal(g, rx - 14, ry - 6, 28, 12, 3, '#9aa7bd', 7 + k, { rivets: false, lw: 1 });
-    for (const dx of [-8, 0, 8]) { g.fillStyle = '#3c4260'; rkRR(g, rx + dx - 2.5, ry - 4, 5, 8, 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(rx + dx - 2, ry - 3.5, 1, 7); }
-  }
-  // banner boards on the wall along the straights (made-up colours, no words but "SUMMER GAMES")
-  const boards = ['#ff6b4a', '#19b3a6', '#ffc53d', '#9b6fd6', '#8fd14f', '#5b95ff'];
-  for (const [y, k0] of [[K.CY - K.rOut - 12, 0], [K.CY + K.rOut + 4, 3]]) {
-    for (let i = 0; i < 6; i++) {
-      const x = K.XA + 12 + i * 74;
-      g.fillStyle = boards[(i + k0) % 6]; rr2(x, y, 66, 8, 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.85)';
-      g.font = '700 6.5px "Atkinson Hyperlegible", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText((i + k0) % 2 ? 'SUMMER GAMES' : '★ TANDEM ★', x + 33, y + 4.4);
-    }
-  }
-  // the judges' stand by the finish line: a white box with a shaded side, a navy trim and a shadow
-  rkShadow(g, fx + 2, K.CY + K.rOut + 35, 30, 4, 0.25);
-  g.fillStyle = '#ffffff'; rr2(fx - 26, K.CY + K.rOut + 16, 52, 18, 4); g.fill();
-  g.fillStyle = '#e1e6ef'; g.fillRect(fx - 26, K.CY + K.rOut + 29, 52, 5); g.fillStyle = '#2b3f63'; g.fillRect(fx - 26, K.CY + K.rOut + 29, 52, 1.2);
-  g.strokeStyle = '#9aa7bd'; g.lineWidth = 1; rr2(fx - 26, K.CY + K.rOut + 16, 52, 18, 4); g.stroke();
-  g.fillStyle = '#26243f'; g.font = '700 9px "Atkinson Hyperlegible", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('FINISH', fx, K.CY + K.rOut + 25.5);
-}
-function tandemDrawWorld(st) {
-  if (!tandemBg) tandemBg = tandemBuildBg();
-  ctx.drawImage(tandemBg, 0, 0, W, H);
-  tandemDrawCrowd(st);
-  tandemDrawScoreboard(st);
-  tandemDrawDrummer(st);
-  tandemDrawInfield(st);
-}
-// the crowd in the stands: bobbing on the drum beat, jumping up at the finish, waving made-up flags
-let tandemFans = null;
-function tandemDrawCrowd(st) {
-  const K = TANDEM;
-  if (!tandemFans) {
-    tandemFans = [];
-    const cols = ['#ff6b4a', '#5b95ff', '#ffc53d', '#19b3a6', '#9b6fd6', '#8fd14f', '#ff7fb0', '#f6efdf', '#c98b5a'];
-    for (let ring = 0; ring < 9; ring++) {
-      const r = K.rOut + 22 + ring * 13, n = Math.floor((2 * (K.XB - K.XA) + 2 * Math.PI * r) / 15);
-      for (let i = 0; i < n; i++) {
-        const h = hash(i, ring + 40), u = (i + (ring % 2) * 0.5) / n;
-        // a point on the stadium ring at fraction u
-        const per = 2 * (K.XB - K.XA) + 2 * Math.PI * r;
-        let d = u * per, x, y;
-        const S1 = K.XB - K.XA, S2 = S1 + Math.PI * r, S3 = S2 + S1;
-        if (d < S1) { x = K.XA + d; y = K.CY + r; }
-        else if (d < S2) { const th = Math.PI / 2 - (d - S1) / r; x = K.XB + r * Math.cos(th); y = K.CY + r * Math.sin(th); }
-        else if (d < S3) { x = K.XB - (d - S2); y = K.CY - r; }
-        else { const th = -Math.PI / 2 - (d - S3) / r; x = K.XA + r * Math.cos(th); y = K.CY + r * Math.sin(th); }
-        if (x < -8 || x > W + 8 || y < -8 || y > H + 8) continue;
-        if (h % 7 === 0) continue;   // an empty seat
-        if ((y < K.CY - K.rOut - 10 || y > K.CY + K.rOut + 10) && [K.XA + 60, K.XA + 230, K.XB - 170, K.XB - 60].some(ax => Math.abs(x - ax) < 7)) continue;   // the aisles
-        if ((x > 428 && x < 536 && y > 478) || (x > 546 && x < 614 && y > 470 && y < 506)) continue;   // Bongo's drum, the judges
-        tandemFans.push({ x: x + ((h >> 3) % 5) - 2, y: y + ((h >> 6) % 3) - 1, col: cols[h % cols.length], skin: ['#f3c9a0', '#c98b5a', '#8a5833', '#ffe0c2'][(h >> 9) % 4],
-          flag: h % 11 === 0 ? cols[(h >> 4) % cols.length] : null, ph: (h % 100) / 16 });
-      }
-    }
-  }
-  const hit = st.beat.hitT, beatBob = st.phase !== 'wait' && hit < 0.18 ? Math.sin(hit / 0.18 * Math.PI) : 0;
-  const cheer = (st.phase === 'done' || st.phase === 'podium') ? Math.abs(Math.sin(G.clock * 9)) : st.phase === 'race' && st.phT < 1 ? Math.abs(Math.sin(G.clock * 9)) * (1 - st.phT) : 0;
-  for (const f of tandemFans) {
-    const jump = cheer * (2 + (f.ph % 1) * 3) + beatBob * 1.5 * ((f.ph * 3) % 1 > 0.5 ? 1 : 0);
-    const y = f.y - jump;
-    ctx.fillStyle = f.col; rr(f.x - 4, y - 1, 8, 6, 3); ctx.fill();
-    ctx.fillStyle = f.skin; circle(f.x, y - 3.5, 3); ctx.fill();
-    if (f.flag) {
-      const wv = Math.sin(G.clock * 6 + f.ph) * 2;
-      ctx.strokeStyle = '#26243f'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(f.x + 3, y); ctx.lineTo(f.x + 3, y - 12); ctx.stroke();
-      ctx.fillStyle = f.flag; ctx.beginPath(); ctx.moveTo(f.x + 3, y - 12); ctx.lineTo(f.x + 11, y - 10 + wv * 0.4); ctx.lineTo(f.x + 3, y - 7); ctx.closePath(); ctx.fill();
-    }
-  }
-}
-// the scoreboard over the top straight, with a torch bowl either side
-function tandemDrawScoreboard(st) {
-  const x = 480, y = 8, w = 210, h = 52;
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; rr(x - w / 2 + 3, y + 3, w, h, 10); ctx.fill();
-  ctx.fillStyle = '#26243f'; rr(x - w / 2, y, w, h, 10); ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x - w / 2, y, w, h, 10); ctx.stroke();
-  text('SUMMER GAMES', x, y + 14, 15, C.gold, 'center');
-  const sub = 'Race ' + (st.k + 1) + ' of ' + st.n + ' · ' + st.title;
-  text(sub, x, y + 35, 12, '#ffe8b0', 'center', 'body');
-  for (const tx of [x - w / 2 - 20, x + w / 2 + 20]) {
-    ctx.fillStyle = '#8a90a6'; ctx.fillRect(tx - 2.5, y + 22, 5, 26);
-    ctx.fillStyle = '#d9dde8'; ctx.beginPath(); ctx.moveTo(tx - 12, y + 14); ctx.lineTo(tx + 12, y + 14); ctx.lineTo(tx + 7, y + 24); ctx.lineTo(tx - 7, y + 24); ctx.closePath(); ctx.fill();
-    const f = G.clock * 7 + tx;
-    ctx.fillStyle = '#ff8a3d';
-    ctx.beginPath(); ctx.moveTo(tx - 10, y + 14); ctx.quadraticCurveTo(tx - 9 + Math.sin(f) * 2, y - 2, tx + Math.sin(f * 1.3) * 3, y - 10); ctx.quadraticCurveTo(tx + 9 + Math.sin(f * 0.8) * 2, y - 2, tx + 10, y + 14); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffd34d';
-    ctx.beginPath(); ctx.moveTo(tx - 5, y + 14); ctx.quadraticCurveTo(tx - 4, y + 4, tx + Math.sin(f * 1.7) * 2, y - 1); ctx.quadraticCurveTo(tx + 4, y + 4, tx + 5, y + 14); ctx.closePath(); ctx.fill();
-  }
-}
-// Bongo the bear bangs the big drum on every beat (bottom centre, between the job panels)
-function tandemDrawDrummer(st) {
-  const x = 480, y = 520, hit = st.phase === 'wait' ? 9 : st.beat.hitT, k = hit < 0.12 ? 1 - hit / 0.12 : 0;
-  ctx.fillStyle = 'rgba(28,26,54,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 44, 6, 0, 0, Math.PI * 2); ctx.fill();
-  // bear
-  const bx = x - 24, by = y - 18 - k * 2;
-  ctx.fillStyle = '#9b6a4a'; circle(bx - 9, by - 13, 5); ctx.fill(); circle(bx + 9, by - 13, 5); ctx.fill();
-  ctx.fillStyle = '#b07a55'; rr(bx - 13, by - 12, 26, 30, 11); ctx.fill();
-  ctx.fillStyle = '#e8c9a8'; ctx.beginPath(); ctx.ellipse(bx, by - 2, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = C.ink; circle(bx - 5, by - 7, 1.8); ctx.fill(); circle(bx + 5, by - 7, 1.8); ctx.fill(); circle(bx, by - 3, 1.8); ctx.fill();
-  ctx.fillStyle = '#ff6b4a'; ctx.fillRect(bx - 13, by + 8, 26, 5);   // a sash
-  // the drum (side on), glowing on the beat
-  ctx.fillStyle = '#e8483d'; rr(x - 8, y - 22, 46, 34, 6); ctx.fill();
-  ctx.fillStyle = k > 0 ? `rgba(255,236,170,${(0.55 + 0.45 * k).toFixed(3)})` : '#f6efdf';
-  ctx.beginPath(); ctx.ellipse(x + 15, y - 5, 17 + k * 2, 14 + k * 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#ffc53d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x + 15, y - 5, 17, 14, 0, 0, Math.PI * 2); ctx.stroke();
-  // the mallet: up between beats, down on the beat
-  ctx.save(); ctx.translate(bx + 10, by + 2); ctx.rotate(hit < 0.1 ? 0.25 : -0.75);
-  ctx.strokeStyle = '#8a5833'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(22, 0); ctx.stroke();
-  ctx.fillStyle = '#f6efdf'; circle(24, 0, 5); ctx.fill();
-  ctx.restore();
-  if (k > 0) {
-    ctx.strokeStyle = `rgba(255,236,170,${k.toFixed(3)})`; ctx.lineWidth = 2.5;
-    for (const r of [26, 34]) { ctx.beginPath(); ctx.arc(x + 15, y - 5, r + (1 - k) * 8, -0.9, 0.9); ctx.stroke(); }
-  }
-}
-// the infield: laps-to-go board (left), the Tandem Cam (middle), the standings (right)
-function tandemDrawInfield(st) {
-  const K = TANDEM, b = st.bike, z = hudBig() ? 1.12 : 1;
-  // laps to go
-  {
-    const p = b.s0 + b.d - K.FIN, togo = b.done ? 0 : Math.max(1, st.goal - Math.max(0, Math.floor(p / K.LAP)));
-    const x = 250, y = 285, w = 104 * z, h = 112 * z;
-    ctx.fillStyle = 'rgba(28,26,54,0.22)'; rr(x - w / 2 + 3, y - h / 2 + 4, w, h, 12); ctx.fill();
-    ctx.fillStyle = '#26243f'; rr(x - w / 2, y - h / 2, w, h, 12); ctx.fill();
-    ctx.strokeStyle = '#f6efdf'; ctx.lineWidth = 2; rr(x - w / 2, y - h / 2, w, h, 12); ctx.stroke();
-    text(b.done ? 'FINISHED' : 'LAPS TO GO', x, y - h / 2 + 14 * z, 11 * z, '#d9d3ef', 'center', 'body');
-    if (b.done) text('✓', x, y + 6 * z, 52 * z, '#8fe3b0', 'center');
-    else text(String(togo), x, y + 8 * z, 56 * z, togo === 1 ? C.gold : '#ffffff', 'center');
-    if (togo === 1 && !b.done) {
-      // the bell
-      const sw = Math.sin(G.clock * 10) * 0.4, bx = x + w / 2 - 18 * z, by = y - h / 2 + 34 * z;
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(sw); ctx.scale(z, z);
-      ctx.fillStyle = C.gold; ctx.beginPath(); ctx.moveTo(-8, 6); ctx.quadraticCurveTo(-8, -9, 0, -9); ctx.quadraticCurveTo(8, -9, 8, 6); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = C.goldDark; circle(0, 8, 2.6); ctx.fill();
-      ctx.restore();
-    }
-    text(st.laps + (st.laps === 1 ? ' lap' : ' laps') + ' race', x, y + h / 2 - 12 * z, 11 * z, '#d9d3ef', 'center', 'body');
-  }
-  // the standings
-  {
-    const rows = tandemStandings(st), x = 712, y = 285, rh = 19 * z, w = 120 * z, h = 22 * z + rows.length * rh;
-    ctx.fillStyle = 'rgba(28,26,54,0.22)'; rr(x - w / 2 + 3, y - h / 2 + 4, w, h, 12); ctx.fill();
-    ctx.fillStyle = '#26243f'; rr(x - w / 2, y - h / 2, w, h, 12); ctx.fill();
-    ctx.strokeStyle = '#f6efdf'; ctx.lineWidth = 2; rr(x - w / 2, y - h / 2, w, h, 12); ctx.stroke();
-    text('PLACES', x, y - h / 2 + 12 * z, 11 * z, '#d9d3ef', 'center', 'body');
-    rows.forEach((r, i) => {
-      const ry = y - h / 2 + 22 * z + i * rh + rh / 2;
-      if (r.us) { ctx.fillStyle = 'rgba(255,197,61,0.22)'; rr(x - w / 2 + 5, ry - rh / 2 + 1, w - 10, rh - 2, 6); ctx.fill(); }
-      text(String(i + 1), x - w / 2 + 14 * z, ry + 0.5, 12 * z, r.us ? C.gold : '#ffffff', 'center');
-      if (r.us) {
-        ctx.fillStyle = PCOL[0]; circle(x - w / 2 + 30 * z, ry, 5 * z); ctx.fill();
-        ctx.fillStyle = PCOL[1]; circle(x - w / 2 + 40 * z, ry, 5 * z); ctx.fill();
-        text('Pip & Bo', x - w / 2 + 50 * z, ry + 0.5, 12 * z, '#ffffff', 'left', 'body');
-      } else {
-        ctx.fillStyle = r.team.col; circle(x - w / 2 + 35 * z, ry, 5.5 * z); ctx.fill();
-        text(r.team.short, x - w / 2 + 50 * z, ry + 0.5, 12 * z, '#d9d3ef', 'left', 'body');
-      }
-      if (r.done) text('✓', x + w / 2 - 10 * z, ry + 0.5, 11 * z, '#8fe3b0', 'center', 'body');
-    });
-  }
-  if (st.phase === 'podium') tandemDrawPodium(st);
-  else tandemDrawCam(st);
-}
-function tandemStandings(st) {
-  const K = TANDEM, b = st.bike;
-  const rows = [{ us: true, p: b.s0 + b.d - K.FIN, done: b.done, place: b.place }].concat(st.rivals.map(r => ({ us: false, team: r.team, p: r.s0 + r.d - K.FIN, done: r.done, place: r.place })));
-  return rows.sort((a, c) => (a.done && c.done ? a.place - c.place : a.done ? -1 : c.done ? 1 : c.p - a.p));
-}
-// a rider seen from the front (the house style: a round-cornered body with a face), at x, y = the seat
-function tandemRiderFront(id, x, y, s, mood, look) {
-  const col = PCOL[id], dark = PDARK[id], w = 22 * s, h = 26 * s;
-  ctx.save(); ctx.translate(x, y);
-  if (id === 1) {
-    ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2 * s;
-    for (const ex of [-w / 2 + 4 * s, w / 2 - 4 * s]) { circle(ex, -h + 1 * s, 5 * s); ctx.fill(); ctx.stroke(); }
-  }
-  ctx.fillStyle = col; ctx.strokeStyle = dark; ctx.lineWidth = 2.5 * s;
-  rr(-w / 2, -h, w, h, 8 * s); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(-w / 2 + 3 * s, -h + 3 * s, w * 0.35, h * 0.4, 5 * s); ctx.fill();
-  if (id === 0) {
-    ctx.strokeStyle = '#3f8f5c'; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(1 * s, -h - 6 * s); ctx.stroke();
-    ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(5 * s, -h - 8 * s, 6 * s, 3 * s, -0.5, 0, Math.PI * 2); ctx.fill();
-  }
-  // a race number on the tummy
-  ctx.fillStyle = '#ffffff'; rr(-6 * s, -h * 0.34, 12 * s, 8 * s, 2 * s); ctx.fill();
-  text(String(id + 1), 0, -h * 0.34 + 4.3 * s, 7 * s, C.ink, 'center', 'body');
-  const ey = -h * 0.62, lk = (look || 0) * 1.5 * s;
-  if (mood === 'dizzy') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2 * s;
-    for (const ex of [-5 * s, 5 * s]) { ctx.beginPath(); ctx.moveTo(ex - 3 * s, ey - 3 * s); ctx.lineTo(ex + 3 * s, ey + 3 * s); ctx.moveTo(ex + 3 * s, ey - 3 * s); ctx.lineTo(ex - 3 * s, ey + 3 * s); ctx.stroke(); }
-  } else if (mood === 'happy') {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2 * s;
-    for (const ex of [-5 * s, 5 * s]) { ctx.beginPath(); ctx.arc(ex, ey + 1 * s, 3 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
-  } else {
-    for (const ex of [-5 * s, 5 * s]) {
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + lk, ey, 3.6 * s, 4.4 * s, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.ink; circle(ex + lk * 1.3, ey + (mood === 'push' ? -0.5 : 0.8) * s, 2 * s); ctx.fill();
-    }
-    if (mood === 'push') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6 * s; for (const ex of [-5 * s, 5 * s]) { ctx.beginPath(); ctx.moveTo(ex - 3.5 * s, ey - 6 * s + (ex < 0 ? -1 : 1) * s); ctx.lineTo(ex + 3.5 * s, ey - 6 * s + (ex < 0 ? 1 : -1) * s); ctx.stroke(); } }
-  }
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(-8 * s, ey + 6 * s, 2.4 * s); ctx.fill(); circle(8 * s, ey + 6 * s, 2.4 * s); ctx.fill();
-  // mouth
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6 * s; ctx.beginPath();
-  if (mood === 'dizzy') { ctx.ellipse(0, ey + 8 * s, 2.5 * s, 2 * s, 0, 0, Math.PI * 2); }
-  else ctx.arc(0, ey + 6.5 * s, (mood === 'happy' ? 3.5 : 2.5) * s, 0.15 * Math.PI, 0.85 * Math.PI);
-  ctx.stroke();
-  ctx.restore();
-}
-// the Tandem Cam: a front view of the bike on the bank, so the lean is easy to see (square to the boards = good)
-function tandemDrawCam(st) {
-  const K = TANDEM, b = st.bike, x0 = 330, y0 = 196, w = 300, h = 178;
-  const s = tandemWrap(b.s0 + b.d), need = tandemNeed(s, b.v), tol = st.helpLean ? K.tolHelp : K.tol;
-  const e = need - b.lean, ok = Math.abs(e) <= tol && !b.rail;
-  const ang = l => l * 0.62;   // lean units -> radians shown (1 = about 35°)
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; rr(x0 + 4, y0 + 5, w, h, 14); ctx.fill();
-  ctx.fillStyle = '#26243f'; rr(x0, y0, w, h, 14); ctx.fill();
-  ctx.save(); rr(x0 + 6, y0 + 6, w - 12, h - 12, 10); ctx.clip();
-  // the arena behind: blurry crowd stripes, speeding by
-  const bg = ctx.createLinearGradient(0, y0, 0, y0 + h);
-  bg.addColorStop(0, '#56689f'); bg.addColorStop(1, '#8090c2');
-  ctx.fillStyle = bg; ctx.fillRect(x0, y0, w, h);
-  const run = (b.d * 0.6) % 40;
-  for (let i = -1; i < 9; i++) {
-    const yy = y0 + 18 + ((i * 17 + run * 0.5) % 120);
-    ctx.fillStyle = ['rgba(255,107,74,0.25)', 'rgba(255,197,61,0.25)', 'rgba(91,149,255,0.25)', 'rgba(143,209,79,0.25)'][(i + 4) % 4];
-    for (let j = 0; j < 9; j++) { circle(x0 + ((j * 41 + i * 23) % (w + 20)) - 10, yy, 4); ctx.fill(); }
-  }
-  // the boards: a slope through the wheel (higher toward the rail, on our left)
-  const cx = x0 + w / 2 + 6, cy = y0 + h - 38, beta = ang(need) * (b.done ? 0.6 : 1);
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(beta);
-  ctx.fillStyle = '#e4b273'; ctx.fillRect(-w, 0, w * 2, h);
-  // board by board as they rush past: each plank a little lighter or darker, a grain streak or two, a nail pair at
-  // its joint, and a shaded lower lip under every joint line (all keyed to the distance ridden, so they scroll as one)
-  const run2 = b.d * 0.35, pk = Math.floor(run2 / 11);
-  for (let i = -1; i < 7; i++) {
-    const yy = 6 + i * 11 - (run2 % 11) + 11, hb = hash(pk - i, 913);
-    if (yy > 80) continue;
-    ctx.fillStyle = hb % 3 === 0 ? 'rgba(255,240,205,0.22)' : hb % 3 === 1 ? 'rgba(150,90,40,0.13)' : 'rgba(255,240,205,0.06)';
-    ctx.fillRect(-w, yy - 11, w * 2, 11);
-    ctx.strokeStyle = 'rgba(150,95,45,0.35)'; ctx.lineWidth = 0.8; ctx.beginPath();
-    for (let j = 0; j < 4; j++) { const gx = -w + ((hb >>> (j * 4)) % 97) * (w * 2 / 97), gy = yy - 8 + j % 3 * 2.5; ctx.moveTo(gx, gy); ctx.lineTo(gx + 26 + (hb >>> j) % 30, gy + 0.6); }
-    ctx.stroke();
-    ctx.fillStyle = '#c98b5a'; ctx.fillRect(-w, yy, w * 2, 1.3);
-    ctx.fillStyle = 'rgba(255,245,220,0.45)'; ctx.fillRect(-w, yy + 1.3, w * 2, 0.8);
-    ctx.fillStyle = 'rgba(80,50,30,0.55)';
-    for (const nx of [-w * 0.5, -w * 0.18, w * 0.14]) { ctx.fillRect(nx + (hb % 9), yy - 2.6, 1.4, 1.4); ctx.fillRect(nx + 6 + (hb % 9), yy - 2.6, 1.4, 1.4); }
-  }
-  // the painted lines run away from us along the boards: stayer blue, sprinter red, the black measurement line
-  ctx.fillStyle = 'rgba(58,127,214,0.8)'; ctx.fillRect(-w * 0.2 - 1.5, 0, 3, h);
-  ctx.fillStyle = 'rgba(232,72,61,0.85)'; ctx.fillRect(w * 0.2 - 1.5, 0, 3, h);
-  ctx.fillStyle = 'rgba(38,36,63,0.85)'; ctx.fillRect(w * 0.42 - 9, 0, 3, h);
-  // the board surface: a lit lip where the light catches it, then deeper toward us
-  const sg = ctx.createLinearGradient(0, 0, 0, 60); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(1, 'rgba(90,50,20,0.22)');
-  ctx.fillStyle = sg; ctx.fillRect(-w, 0, w * 2, 60);
-  ctx.fillStyle = 'rgba(255,250,230,0.55)'; ctx.fillRect(-w, 0, w * 1.42, 1.6);
-  ctx.fillStyle = '#62b6ea'; ctx.fillRect(w * 0.42, 0, w, h);          // the blue apron, low on the right
-  ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(w * 0.42, 0, w, 1.6);
-  ctx.fillStyle = 'rgba(30,80,140,0.18)'; for (let i = 0; i < 5; i++) { const yy = 8 + ((i * 13 + run2) % 64); ctx.fillRect(w * 0.42, yy, w, 1); }
-  ctx.fillStyle = '#26243f'; ctx.fillRect(w * 0.42 - 3, 0, 3, h);
-  // the rail, high on the left: a white steel post and top rail with a shaded side, a lit edge and an outline
-  ctx.fillStyle = '#5a6788'; ctx.fillRect(-w * 0.62 - 1, -27, 7, 27); ctx.fillRect(-w, -29, w * 0.4 + 4, 6);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(-w * 0.62, -26, 5, 26);
-  ctx.fillRect(-w, -28, w * 0.4 + 2, 4);
-  ctx.fillStyle = '#c9d2e4'; ctx.fillRect(-w * 0.62 + 3.4, -24, 1.6, 24); ctx.fillRect(-w, -25.6, w * 0.4 + 2, 1.6);
-  ctx.fillStyle = '#8e9bb4'; ctx.fillRect(-w * 0.62 - 3, -2, 11, 2.5);
-  ctx.fillStyle = 'rgba(30,30,60,0.18)'; ctx.beginPath(); ctx.ellipse(-w * 0.62 + 4, 1.5, 9, 2, 0, 0, Math.PI * 2); ctx.fill();
-  // where the bike should point: square to the boards (dashed, gold when you are there)
-  ctx.setLineDash([5, 5]); ctx.strokeStyle = ok ? '#8fe3b0' : C.gold; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -138); ctx.stroke(); ctx.setLineDash([]);
-  ctx.restore();
-  // speed lines
-  if (b.v > 150 && !b.rail) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      const yy = y0 + 24 + ((i * 29 + G.clock * 420) % (h - 50)), xx = i % 2 ? x0 + 22 : x0 + w - 22, len = 10 + (b.v - 150) / 12;
-      ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx, yy + len); ctx.stroke();
-    }
-  }
-  // the bike, leaning by the leaner's lean, wobbling at the rail
-  const wob = b.rail || b.wob > 0 ? Math.sin(G.clock * 28) * 0.12 * (b.rail ? 1 : b.wob / K.wobT) : 0;
-  const lam = ang(b.lean) + wob + (b.shake > 0 ? Math.sin(G.clock * 50) * 0.05 : 0);
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(lam); ctx.scale(1.3, 1.3);
-  const cr = b.crank, mood = b.rail ? 'dizzy' : st.phase === 'done' || st.phase === 'podium' ? 'happy' : st.sprint ? 'push' : null;
-  const bob = st.phase === 'race' && !b.rail ? Math.abs(Math.sin(cr)) * 1.6 : 0;
-  // the stoker (pedaler) peeks over the captain's shoulder, a little behind, bobbing with every push
-  // (offset up and out past the captain's shoulder and handlebar grip, so both riders and their colours show)
-  ctx.fillStyle = '#26243f'; rr(19, -58, 14, 5, 2.5); ctx.fill();   // the back saddle
-  tandemRiderFront(st.ped, 27, -56 - bob, 0.86, mood, -0.6);
-  // wheel (head on): a fat tyre and the hub, the fork
-  ctx.fillStyle = '#26243f'; rr(-5.5, -40, 11, 40, 5.5); ctx.fill();
-  ctx.fillStyle = '#4a4766'; rr(-2.5, -36, 5, 32, 2.5); ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-5, -22); ctx.lineTo(-3, -56); ctx.moveTo(5, -22); ctx.lineTo(3, -56); ctx.stroke();
-  // the captain (leaner) in front: body, short legs going round, arms on the handlebar
-  const cy0 = -50 - bob * 0.4;
-  tandemRiderFront(st.lean, 0, cy0, 1, mood, 0);
-  for (const side of [-1, 1]) {
-    const k = Math.sin(cr + (side > 0 ? 0 : Math.PI));
-    const hx = side * 6, hy = cy0 - 2, kx = side * 13, ky = cy0 + 9 - k * 6, fx = side * 10, fy = cy0 + 22 - k * 5;
-    ctx.strokeStyle = PDARK[st.lean]; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.ellipse(fx, fy + 1.5, 4.5, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-  }
-  ctx.strokeStyle = '#26243f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, -57); ctx.lineTo(18, -57); ctx.stroke();
-  ctx.strokeStyle = PDARK[st.lean]; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-9, cy0 - 13); ctx.lineTo(-19, -57); ctx.moveTo(9, cy0 - 13); ctx.lineTo(19, -57); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.fillStyle = C.ink; rr(-24, -59.5, 7, 5, 2.5); ctx.fill(); rr(17, -59.5, 7, 5, 2.5); ctx.fill();
-  ctx.restore();
-  // a green glow when the lean is just right
-  if (ok && st.phase === 'race') { ctx.fillStyle = 'rgba(143,227,176,0.16)'; ctx.fillRect(x0, y0, w, h); }
-  ctx.restore();
-  ctx.strokeStyle = ok && st.phase === 'race' ? '#8fe3b0' : '#f6efdf'; ctx.lineWidth = 3; rr(x0, y0, w, h, 14); ctx.stroke();
-  // labels: TANDEM CAM with a blinking REC dot, the speed, and the lean word
-  ctx.fillStyle = Math.sin(G.clock * 5) > 0 ? '#ff4d4d' : 'rgba(255,77,77,0.35)'; circle(x0 + 18, y0 + 18, 4.5); ctx.fill();
-  text('TANDEM CAM', x0 + 28, y0 + 18.5, 11, '#ffffff', 'left', 'body');
-  const kmh = Math.round(b.v * 0.14);
-  text(kmh + ' km/h', x0 + w - 14, y0 + 18.5, 14, b.draft ? '#bfeaff' : '#ffffff', 'right');
-  let chipY = y0 + 30;
-  if (b.draft && st.phase === 'race') {
-    ctx.fillStyle = 'rgba(191,234,255,0.92)'; rr(x0 + w - 74, chipY, 60, 18, 9); ctx.fill();
-    text('DRAFT!', x0 + w - 44, chipY + 9.5, 11, C.ink, 'center', 'body'); chipY += 22;
-  }
-  if (st.helpWind && st.phase === 'race') {
-    ctx.fillStyle = C.gold; rr(x0 + w - 90, chipY, 76, 18, 9); ctx.fill();
-    text('TAILWIND', x0 + w - 52, chipY + 9.5, 11, C.ink, 'center', 'body');
-  }
-  if (st.phase === 'race' || st.phase === 'count') {
-    let word = null, col = '#ffffff';
-    if (b.rail) { word = 'On the rail! Lean in!'; col = '#ffd2a8'; }
-    else if (b.apron) { word = 'On the apron! Sit up!'; col = '#bfeaff'; }
-    else if (st.phase === 'race' && ok && need > 0.2) { word = 'In the groove!'; col = '#8fe3b0'; }
-    else if (st.phase === 'race' && e > tol) { word = 'Lean in more!'; col = C.gold; }
-    else if (st.phase === 'race' && e < -tol) { word = 'Too much lean!'; col = '#bfeaff'; }
-    if (word) {
-      ctx.font = '700 13px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const tw = ctx.measureText(word).width + 20;
-      ctx.fillStyle = 'rgba(28,26,54,0.82)'; rr(x0 + 12, y0 + h - 30, tw, 20, 10); ctx.fill();
-      text(word, x0 + 12 + tw / 2, y0 + h - 19.5, 13, col, 'center', 'body');
-    }
-  }
-}
-// after each race: the podium in the infield (Pip and Bo on it when they placed, or a ribbon for 4th)
-function tandemDrawPodium(st) {
-  const x0 = 330, y0 = 196, w = 300, h = 178, pl = st.bike.place, t = st.phT;
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; rr(x0 + 4, y0 + 5, w, h, 14); ctx.fill();
-  ctx.fillStyle = '#26243f'; rr(x0, y0, w, h, 14); ctx.fill();
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 3; rr(x0, y0, w, h, 14); ctx.stroke();
-  const m = TANDEM_MEDAL[Math.min(pl, 4) - 1];
-  text(pl <= 3 ? m[0] + ' medal!' : tandemOrd(pl) + ' place: nice try!', x0 + w / 2, y0 + 22, 20, m[1], 'center');
-  const order = tandemStandings(st);
-  const blocks = [[1, x0 + w / 2 - 76, 42], [0, x0 + w / 2, 62], [2, x0 + w / 2 + 76, 30]];
-  const base = y0 + h - 14;
-  for (const [i, bx, bh] of blocks) {
-    const r = order[i];
-    ctx.fillStyle = ['#ffc53d', '#d9dde8', '#e09a5a'][i]; rr(bx - 34, base - bh, 68, bh, 6); ctx.fill();
-    text(String(i + 1), bx, base - bh / 2 + 2, 22, C.ink, 'center');
-    if (!r) continue;
-    const hop = Math.max(0, Math.sin((t * 5 + i) * 1.2)) * (r.us ? 8 : 3);
-    if (r.us) {
-      tandemRiderFront(0, bx - 12, base - bh - hop, 0.78, 'happy');
-      tandemRiderFront(1, bx + 12, base - bh - hop * 0.8, 0.78, 'happy');
-      // medals round their necks
-      for (const dx of [-12, 12]) { ctx.fillStyle = ['#ffc53d', '#d9dde8', '#e09a5a'][i]; circle(bx + dx, base - bh - hop - 6, 3.5); ctx.fill(); }
-    } else tandemRivalHead(r.team, bx, base - bh - 12 - hop, 1.6);
-  }
-  if (pl > 3) {
-    // a ribbon rosette for trying
-    const rx = x0 + w - 36, ry = y0 + 58;
-    ctx.fillStyle = '#2f7fb8'; ctx.beginPath(); ctx.moveTo(rx - 8, ry); ctx.lineTo(rx - 14, ry + 26); ctx.lineTo(rx - 4, ry + 20); ctx.lineTo(rx, ry); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(rx + 8, ry); ctx.lineTo(rx + 14, ry + 26); ctx.lineTo(rx + 4, ry + 20); ctx.lineTo(rx, ry); ctx.fill();
-    ctx.fillStyle = '#7fd0ff'; circle(rx, ry, 13); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(rx, ry, 6); ctx.fill();
-  }
-}
-// a rival team's rider, seen from above (heading +x): body and head in the team's style
-function tandemRivalHead(team, x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  if (team.kind === 'rabbit') { ctx.fillStyle = team.skin; ctx.beginPath(); ctx.ellipse(-3, -8, 2, 6, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(3, -8, 2, 6, 0.2, 0, Math.PI * 2); ctx.fill(); }
-  if (team.kind === 'panda') { ctx.fillStyle = '#26243f'; circle(-4.5, -4.5, 2.6); ctx.fill(); circle(4.5, -4.5, 2.6); ctx.fill(); }
-  ctx.fillStyle = team.skin; circle(0, 0, 6); ctx.fill();
-  ctx.strokeStyle = team.dark; ctx.lineWidth = 1.2; circle(0, 0, 6); ctx.stroke();
-  if (team.kind === 'toucan') { ctx.fillStyle = '#ff9a2e'; ctx.beginPath(); ctx.moveTo(2, -1); ctx.lineTo(11, 1.5); ctx.lineTo(2, 3); ctx.closePath(); ctx.fill(); }
-  if (team.kind === 'panda') { ctx.fillStyle = '#26243f'; ctx.beginPath(); ctx.ellipse(-2.4, 0, 1.6, 2.2, 0.3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(2.4, 0, 1.6, 2.2, -0.3, 0, Math.PI * 2); ctx.fill(); }
-  if (team.kind === 'lizard') { ctx.fillStyle = '#4f8a22'; circle(-3, -4.5, 2); ctx.fill(); circle(3, -4.5, 2); ctx.fill(); }
-  ctx.fillStyle = '#ffffff'; circle(-2.2, -0.5, 1.5); ctx.fill(); circle(2.2, -0.5, 1.5); ctx.fill();
-  ctx.fillStyle = C.ink; circle(-2.2, -0.2, 0.8); ctx.fill(); circle(2.2, -0.2, 0.8); ctx.fill();
-  ctx.restore();
-}
-// a tandem seen from above at s, pos: two wheels, the frame, two riders (heading along the track)
-function tandemDrawBike(at, frame, riders, crank, opts) {
-  opts = opts || {};
-  const sc = opts.scale || 1.12;
-  ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(at.a); ctx.scale(sc, sc);
-  if (opts.shake) ctx.translate(0, Math.sin(G.clock * 40) * 1.6);
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.beginPath(); ctx.ellipse(1.5, 3, 20, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#26243f'; rr(9, -1.6, 13, 3.2, 1.6); ctx.fill(); rr(-22, -1.6, 13, 3.2, 1.6); ctx.fill();
-  ctx.strokeStyle = frame; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-15, 0); ctx.lineTo(15, 0); ctx.stroke();
-  ctx.strokeStyle = '#26243f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(12, -5.5); ctx.lineTo(12, 5.5); ctx.stroke();
-  // feet going round on the pedals
-  for (const [rx, ph] of [[-7, 0], [6, 0.5]]) for (const side of [-1, 1]) {
-    const k = Math.cos(crank + ph + (side > 0 ? 0 : Math.PI));
-    ctx.fillStyle = C.ink; circle(rx + k * 3, side * 5, 1.6); ctx.fill();
-  }
-  riders.forEach(([rx, draw]) => { ctx.save(); ctx.translate(rx, -(opts.lean || 0) * 2.6); draw(); ctx.restore(); });
-  ctx.restore();
-}
-function tandemDrawFront(st) {
-  const K = TANDEM, b = st.bike;
-  // rivals and the pace bike
-  for (const r of st.rivals) {
-    const at = tandemXY(r.s0 + r.d, r.pos);
-    tandemDrawBike(at, r.team.col, [[-6, () => tandemBody(r.team.col, r.team.dark, () => tandemRivalHead(r.team, 1.5, 0, 0.72))],
-      [6, () => tandemBody(r.team.col, r.team.dark, () => tandemRivalHead(r.team, 1.5, 0, 0.72))]], r.crank, {});
-  }
-  if (st.pacer && st.pacer.gone < 4) {
-    const pc = st.pacer, at = tandemXY(pc.s0 + pc.d, pc.pos);
-    ctx.save(); ctx.globalAlpha = clamp(1 - (pc.gone - 2.5) / 1.5, 0, 1);
-    ctx.translate(at.x, at.y); ctx.rotate(at.a);
-    ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.beginPath(); ctx.ellipse(1, 3, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#26243f'; rr(7, -1.8, 11, 3.6, 1.8); ctx.fill(); rr(-17, -1.8, 11, 3.6, 1.8); ctx.fill();
-    ctx.fillStyle = C.gold; rr(-12, -5.5, 24, 11, 5); ctx.fill(); ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.5; rr(-12, -5.5, 24, 11, 5); ctx.stroke();
-    // the owl coach in a striped judge's shirt
-    ctx.fillStyle = '#ffffff'; rr(-7, -6, 10, 12, 4); ctx.fill();
-    ctx.fillStyle = '#26243f'; for (let i = 0; i < 3; i++) ctx.fillRect(-6 + i * 3.4, -6, 1.4, 12);
-    ctx.fillStyle = '#9b6a4a'; circle(0, 0, 5.5); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(1.5, -2, 2.1); ctx.fill(); circle(1.5, 2, 2.1); ctx.fill();
-    ctx.fillStyle = C.ink; circle(2.2, -2, 1); ctx.fill(); circle(2.2, 2, 1); ctx.fill();
-    ctx.fillStyle = '#ffc53d'; ctx.beginPath(); ctx.moveTo(4.5, -1); ctx.lineTo(7.5, 0); ctx.lineTo(4.5, 1); ctx.fill();
-    if (pc.on && Math.sin(G.clock * 8) > 0) { ctx.fillStyle = '#ff4d4d'; circle(-13, 0, 2.4); ctx.fill(); }
-    ctx.restore();
-  }
-  // our tandem: the leaner (captain) in front, the pedaler (stoker) behind; a gold frame
-  const at = tandemXY(b.s0 + b.d, b.pos);
-  if (st.phase === 'race' && b.draft) {
-    ctx.strokeStyle = 'rgba(191,234,255,0.7)'; ctx.lineWidth = 2;
-    for (const off of [-7, 7]) {
-      const p0 = tandemXY(b.s0 + b.d + 22, b.pos + off / 60), p1 = tandemXY(b.s0 + b.d + 42, b.pos + off / 60);
-      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-    }
-  }
-  const sw = b.swapT > 0 ? Math.sin(Math.min(1, b.swapT / 1.1) * Math.PI) : 0;
-  const lift = id => sw * 5 * (id === st.lean ? 1 : -1);
-  // (a bit bigger than the rivals' bikes, and bigger still on a small stage such as a phone)
-  const small = typeof stageScale === 'number' && stageScale < 0.8;
-  tandemDrawBike(at, C.gold, [[-7, () => tandemOurRider(st.ped, b, lift(st.ped))], [6, () => tandemOurRider(st.lean, b, lift(st.lean))]], b.crank,
-    { lean: Math.min(1.3, b.lean), shake: b.rail || b.shake > 0, scale: small ? 1.55 : 1.32 });
-  // a bright ring round our bike so it is easy to spot (a dark edge so it shows on the boards and on the crowd)
-  const ringR = small ? 35 : 31, ringA = 0.75 + 0.25 * Math.sin(G.clock * 4);
-  ctx.strokeStyle = 'rgba(28,26,54,0.55)'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(at.x, at.y, ringR, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,214,92,' + ringA.toFixed(3) + ')'; ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.arc(at.x, at.y, ringR, 0, Math.PI * 2); ctx.stroke();
-  // particles and pops
-  for (const q of st.parts) {
-    ctx.globalAlpha = clamp(q.life / q.max, 0, 1); ctx.fillStyle = q.col;
-    circle(q.x, q.y, q.size); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  const big = hudBig();
-  for (const q of st.pops) {
-    const x = clamp(q.x, 70, W - 70), y = q.y - q.t * 30;
-    ctx.globalAlpha = clamp((1.1 - q.t) / 0.3, 0, 1);
-    bigText(q.s, x, y, q.size * (big ? 1.25 : 1), q.col, 1 + 0.25 * Math.max(0, 1 - q.t / 0.15));
-    ctx.globalAlpha = 1;
-  }
-}
-function tandemBody(col, dark, head) {
-  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(-2, 0, 5.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = dark; ctx.lineWidth = 1; ctx.stroke();
-  head();
-}
-// Pip or Bo from above: an orange or blue body, the sprout leaf or the ears
-function tandemOurRider(id, b, lift) {
-  const col = PCOL[id], dark = PDARK[id], s = 1 + (lift > 0 ? lift / 18 : 0);
-  ctx.save(); ctx.scale(s, s);
-  if (id === 1) { ctx.fillStyle = dark; circle(-1, -5.6, 2.6); ctx.fill(); circle(-1, 5.6, 2.6); ctx.fill(); }
-  ctx.fillStyle = col; rr(-6.5, -6, 12, 12, 4.5); ctx.fill();
-  ctx.strokeStyle = dark; ctx.lineWidth = 1.3; rr(-6.5, -6, 12, 12, 4.5); ctx.stroke();
-  if (id === 0) { ctx.fillStyle = '#5cc27f'; ctx.beginPath(); ctx.ellipse(-6, -2, 3.6, 1.8, -0.4, 0, Math.PI * 2); ctx.fill(); }
-  if (b.rail) {
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.1; ctx.beginPath();
-    for (const ey of [-2.4, 2.4]) { ctx.moveTo(1.5, ey - 1.3); ctx.lineTo(4, ey + 1.3); ctx.moveTo(4, ey - 1.3); ctx.lineTo(1.5, ey + 1.3); }
-    ctx.stroke();
-  } else {
-    ctx.fillStyle = '#fff'; circle(2.8, -2.4, 1.9); ctx.fill(); circle(2.8, 2.4, 1.9); ctx.fill();
-    ctx.fillStyle = C.ink; circle(3.6, -2.4, 1); ctx.fill(); circle(3.6, 2.4, 1); ctx.fill();
-  }
-  ctx.restore();
-}
+// ===== the look =====
+const tdmPic = (key, w, h, paint, k) => GAMES.art('tdm' + key, w, h, paint, k || 1.6);
+const TDM_PAL = [
+  { sky: [[0, '#070d22'], [0.5, '#152648'], [1, '#31466e']], glow: '#ffd9a0' },
+  { sky: [[0, '#060a24'], [0.5, '#17225a'], [0.8, '#43407e'], [1, '#a85a78']], glow: '#ffb070' },
+  { sky: [[0, '#0c1030'], [0.45, '#35295c'], [0.75, '#944a5e'], [1, '#f0a066']], glow: '#ffa050' },
+  { sky: [[0, '#040a22'], [0.5, '#0d2c58'], [1, '#2f7a98']], glow: '#9fe0ff' },
+  { sky: [[0, '#081230'], [0.5, '#173c5c'], [1, '#4a8a86']], glow: '#ffd070' },
+  { sky: [[0, '#0a1028'], [0.5, '#1d2c54'], [1, '#4a5682']], glow: '#ffe4a8' } ];
+// people at the windows and behind the fence, seen small
+const TDMart = {
+  // ----- the bike: two wheels on y = 0, cranks at x -20 and 18, seats at -32 and 6
+  frame(c, col) {
+    c.lineCap = c.lineJoin = 'round'; const tube = (pts, w = 6) => { for (const [k, ww] of [['#141830', w + 3], [col, w], [Brush.lite(col, 0.45), w * 0.28]]) { c.strokeStyle = k; c.lineWidth = ww; c.beginPath(); pts.forEach(([x, y], i) => { const o = ww < 3 ? -w * 0.22 : 0; i ? c.lineTo(x, y + o) : c.moveTo(x, y + o); }); c.stroke(); } };
+    tube([[-54, -22], [-20, -20]], 4); tube([[-54, -22], [-32, -46]], 4); tube([[-20, -20], [18, -20], [43, -50]]); tube([[-32, -46], [6, -46], [42, -54]]); tube([[-20, -20], [-32, -46]]); tube([[18, -20], [6, -46]]); tube([[-20, -20], [6, -46]], 4); tube([[45, -58], [48, -40], [54, -22]], 5);
+    c.strokeStyle = '#d8deea'; c.lineWidth = 3; for (const x of [-32, 6]) { c.beginPath(); c.moveTo(x, -46); c.lineTo(x - 1, -51); c.stroke(); } c.strokeStyle = '#141830'; c.lineWidth = 6; for (const x of [-34, 4]) { c.beginPath(); c.moveTo(x - 6, -52); c.quadraticCurveTo(x, -54, x + 10, -52); c.stroke(); }
+    c.strokeStyle = '#141830'; c.lineWidth = 5; for (const x of [2, 42]) { c.beginPath(); c.moveTo(x, x < 10 ? -50 : -54); c.lineTo(x + 1, -62); c.lineTo(x + 9, -63); c.quadraticCurveTo(x + 15, -60, x + 10, -55); c.stroke(); } c.fillStyle = '#fff6d0'; circleOn(c, 53, -50, 4.4); c.fill(); c.strokeStyle = '#141830'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#ff5a4a'; circleOn(c, -46, -40, 3); c.fill();
+    c.strokeStyle = 'rgba(190,200,220,0.9)'; c.lineWidth = 1.6; c.setLineDash([2, 2]); c.beginPath(); c.moveTo(-54, -25); c.lineTo(-20, -28); c.lineTo(18, -28); c.moveTo(-54, -19); c.lineTo(-20, -12); c.lineTo(18, -12); c.stroke(); c.setLineDash([]); for (const x of [-20, 18]) { c.strokeStyle = '#141830'; c.lineWidth = 4.4; circleOn(c, x, -20, 8); c.stroke(); c.strokeStyle = '#ffd25a'; c.lineWidth = 2.4; c.stroke(); }
+  },
+  wheel(c) { c.strokeStyle = '#11142a'; c.lineWidth = 5; circleOn(c, 24, 24, 20); c.stroke(); c.strokeStyle = '#e8ecf6'; c.lineWidth = 1.6; circleOn(c, 24, 24, 17); c.stroke(); c.strokeStyle = 'rgba(214,222,240,0.75)'; c.lineWidth = 1; for (let i = 0; i < 9; i++) { const a = i * 0.698; c.beginPath(); c.moveTo(24, 24); c.lineTo(24 + Math.cos(a) * 17, 24 + Math.sin(a) * 17); c.stroke(); } c.fillStyle = '#ffd25a'; c.beginPath(); c.arc(24, 24, 17, 0.2, 1.1); c.arc(24, 24, 11, 1.1, 0.2, true); c.fill(); c.fillStyle = '#ff7f48'; c.beginPath(); c.arc(24, 24, 17, 3.4, 4.3); c.arc(24, 24, 11, 4.3, 3.4, true); c.fill(); c.fillStyle = '#11142a'; circleOn(c, 24, 24, 3.6); c.fill(); },
+  // a rival, bent over the bars, facing right. Seat at 0, 0
+  rider(c, t) {
+    const s = t.skin, ink = '#171630', d = Brush.dark(s, 0.3); c.lineJoin = c.lineCap = 'round'; c.strokeStyle = ink; c.lineWidth = 2.2;
+    if (t.kind === 4) { c.fillStyle = s; c.beginPath(); c.moveTo(-6, -4); c.quadraticCurveTo(-30, -2, -34, -20); c.quadraticCurveTo(-20, -22, -4, -12); c.fill(); c.stroke(); c.fillStyle = '#fff4e4'; c.beginPath(); c.moveTo(-34, -20); c.quadraticCurveTo(-32, -10, -27, -8); c.quadraticCurveTo(-24, -14, -26, -19); c.fill(); } if (t.kind === 1) { c.strokeStyle = ink; c.lineWidth = 8; c.beginPath(); c.moveTo(-6, -5); c.quadraticCurveTo(-24, 2, -34, -8); c.stroke(); c.strokeStyle = s; c.lineWidth = 5; c.stroke(); c.strokeStyle = ink; c.lineWidth = 2.2; }
+    let g = c.createLinearGradient(0, -26, 0, 2); g.addColorStop(0, Brush.lite(t.col, 0.25)); g.addColorStop(1, Brush.dark(t.col, 0.2)); c.fillStyle = g; c.beginPath(); c.moveTo(-10, 1); c.quadraticCurveTo(-13, -18, 2, -26); c.quadraticCurveTo(15, -28, 14, -14); c.quadraticCurveTo(11, 0, 4, 2); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ffffff'; circleOn(c, -1, -12, 5); c.fill();
+    c.strokeStyle = ink; c.lineWidth = 7; c.beginPath(); c.moveTo(8, -18); c.quadraticCurveTo(16, -10, 34, -12); c.stroke(); c.strokeStyle = s; c.lineWidth = 4.2; c.stroke(); c.strokeStyle = ink; c.lineWidth = 2.2;
+    c.fillStyle = s; if (t.kind === 3) for (const [x, a] of [[8, -0.5], [14, -0.25]]) { c.save(); c.translate(x, -40); c.rotate(a - 0.5); c.beginPath(); c.ellipse(0, -11, 4, 13, 0, 0, 6.3); c.fill(); c.stroke(); c.restore(); } if (t.kind === 2) { c.fillStyle = '#26243a'; circleOn(c, 7, -46, 5); c.fill(); } if (t.kind === 4) { c.beginPath(); c.moveTo(6, -42); c.lineTo(3, -56); c.lineTo(15, -47); c.fill(); c.stroke(); }
+    c.fillStyle = s; circleOn(c, 14, -34, 12); c.fill(); c.stroke();
+    if (t.kind === 0) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(18, -32, 8, 9, 0, 0, 6.3); c.fill(); g = c.createLinearGradient(22, 0, 46, 0); g.addColorStop(0, '#ffd447'); g.addColorStop(0.7, '#ff8a3a'); g.addColorStop(1, '#c43a2e'); c.fillStyle = g; c.beginPath(); c.moveTo(22, -40); c.quadraticCurveTo(44, -42, 45, -24); c.quadraticCurveTo(36, -28, 23, -27); c.closePath(); c.fill(); c.stroke(); } else if (t.kind === 1) { c.fillStyle = s; c.beginPath(); c.ellipse(24, -30, 9, 6.4, 0.1, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = s; c.fillRect(15, -36, 8, 10); } else { c.fillStyle = t.kind === 4 ? '#fff4e4' : '#ffffff'; c.beginPath(); c.ellipse(22, -29, 7.4, 5.4, 0, 0, 6.3); c.fill(); c.lineWidth = 1.6; c.stroke(); c.fillStyle = ink; circleOn(c, 28, -31, 2.4); c.fill(); }
+    if (t.kind === 2) { c.fillStyle = '#26243a'; c.beginPath(); c.ellipse(18, -36, 5, 4.4, 0.4, 0, 6.3); c.fill(); } c.fillStyle = '#ffffff'; circleOn(c, 18.4, -36, 3.4); c.fill(); c.fillStyle = ink; circleOn(c, 19.6, -36, 1.8); c.fill(); c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(14, -41); c.lineTo(22, -39.5); c.stroke();
+    c.lineWidth = 2.2; c.fillStyle = t.col; c.beginPath(); c.moveTo(1, -37); c.bezierCurveTo(-2, -54, 26, -54, 26, -39); c.quadraticCurveTo(14, -44, 1, -37); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(6, -45); c.quadraticCurveTo(13, -49, 20, -45); c.stroke(); c.fillStyle = d;
+  },
+  // ----- the things in the way, feet on 0, 0
+  cone(c) { c.fillStyle = '#c4452e'; rrOn(c, -13, -5, 26, 6, 2); c.fill(); const g = c.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, '#d8502e'); g.addColorStop(0.6, '#ff8a4a'); g.addColorStop(1, '#ffb070'); c.fillStyle = g; c.beginPath(); c.moveTo(-9, -4); c.lineTo(-2.6, -31); c.lineTo(2.6, -31); c.lineTo(9, -4); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-6.4, -14); c.lineTo(-4.4, -22); c.lineTo(4.4, -22); c.lineTo(6.4, -14); c.fill(); },
+  hole(c) { c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.ellipse(0, 1, 38, 12, 0, 0, 6.3); c.fill(); c.fillStyle = '#4a5068'; c.beginPath(); c.ellipse(0, 0, 36, 11, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -8, 0, 9); g.addColorStop(0, '#02040c'); g.addColorStop(1, '#26304c'); c.fillStyle = g; c.beginPath(); c.ellipse(0, 1, 30, 8.4, 0, 0, 6.3); c.fill(); c.fillStyle = '#7a819c'; c.strokeStyle = '#2b3048'; c.lineWidth = 2; c.beginPath(); c.ellipse(38, -8, 20, 9, -0.5, 0, 6.3); c.fill(); c.stroke(); c.strokeStyle = 'rgba(30,34,54,0.7)'; for (const k of [-8, 0, 8]) { c.beginPath(); c.moveTo(30 + k, -14 - k * 0.4); c.lineTo(44 + k, -4 - k * 0.4); c.stroke(); } },
+  wall(c) { for (const x of [-25, 25]) { c.strokeStyle = '#3c4260'; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 7, 0); c.lineTo(x, -54); c.lineTo(x + 7, 0); c.stroke(); } for (const y of [-52, -29]) { c.save(); rrOn(c, -37, y, 74, 16, 4); c.clip(); c.fillStyle = '#fff4e0'; c.fillRect(-40, y, 80, 18); c.fillStyle = '#ff6a3a'; for (let i = -3; i < 4; i++) { c.beginPath(); c.moveTo(i * 24, y + 17); c.lineTo(i * 24 + 12, y + 17); c.lineTo(i * 24 + 24, y - 1); c.lineTo(i * 24 + 12, y - 1); c.fill(); } c.restore(); c.strokeStyle = '#2b2440'; c.lineWidth = 2; rrOn(c, -37, y, 74, 16, 4); c.stroke(); } for (const x of [-30, 30]) { c.fillStyle = '#ffc04a'; circleOn(c, x, -58, 6.4); c.fill(); c.strokeStyle = '#7a4a1a'; c.stroke(); } },
+  bin(c, i) { const col = ['#3f8a6a', '#4f6aa8', '#a85a4a'][i % 3], g = c.createLinearGradient(-15, 0, 15, 0); g.addColorStop(0, Brush.dark(col, 0.35)); g.addColorStop(0.6, col); g.addColorStop(1, Brush.lite(col, 0.25)); c.fillStyle = g; c.strokeStyle = '#1c2238'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-16, -44); c.lineTo(16, -44); c.lineTo(13, 0); c.lineTo(-13, 0); c.closePath(); c.fill(); c.stroke(); for (const x of [-8, 0, 8]) { c.strokeStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.moveTo(x, -40); c.lineTo(x * 0.85, -3); c.stroke(); } c.fillStyle = Brush.lite(col, 0.15); c.strokeStyle = '#1c2238'; rrOn(c, -19, -51, 38, 9, 4); c.fill(); c.stroke(); c.fillStyle = '#ffe9a0'; c.beginPath(); c.moveTo(-10, -51); c.quadraticCurveTo(-4, -66, 2, -51); c.fill(); c.fillStyle = '#d8dcea'; c.beginPath(); c.moveTo(2, -51); c.lineTo(8, -60); c.lineTo(13, -51); c.fill(); },
+  box(c) { Brush.crate(c, 0, 0, 38, { wood: '#c08a4c' }); },
+  crate(c) { Brush.crate(c, -14, 0, 44, { wood: '#a9703c' }); Brush.crate(c, 20, 0, 36, { wood: '#c08a4c' }); Brush.crate(c, 0, -40, 34, { wood: '#b87a44' }); },
+  cart(c, i) { const a = ['#e2574c', '#3f9a78', '#e8a23a', '#4f86d8'][i & 3]; c.strokeStyle = '#2b1c2a'; c.lineWidth = 2.2; for (const x of [-34, 34]) { c.fillStyle = '#6b4632'; circleOn(c, x, -9, 10); c.fill(); c.stroke(); c.fillStyle = '#c99a5a'; circleOn(c, x, -9, 3); c.fill(); } Brush.boards(c, -50, -44, 100, 30, '#9a6240', 5 + i, { row: 10 }); c.strokeRect(-50, -44, 100, 30); const f = [['#ff9a3a', '#ffc04a'], ['#e23a4a', '#ff7a6a'], ['#8fce4a', '#c8e86a'], ['#ffd447', '#fff0a0']]; for (let k = 0; k < 4; k++) for (let j = 0; j < 7; j++) { c.fillStyle = f[k][0]; circleOn(c, -41 + k * 24 + (j % 3) * 7 + (j > 4 ? 3 : 0), -48 - (j / 3 | 0) * 6, 4.6); c.fill(); c.fillStyle = f[k][1]; circleOn(c, -42 + k * 24 + (j % 3) * 7 + (j > 4 ? 3 : 0), -50 - (j / 3 | 0) * 6, 1.7); c.fill(); } c.strokeStyle = '#6b4632'; c.lineWidth = 4; for (const x of [-46, 46]) { c.beginPath(); c.moveTo(x, -44); c.lineTo(x, -92); c.stroke(); } for (let k = 0; k < 7; k++) { c.fillStyle = k & 1 ? '#fff3dc' : a; c.beginPath(); c.moveTo(-50 + k * 14.3, -104); c.lineTo(-36 + k * 14.3, -104); c.lineTo(-33 + k * 14.3 + (k - 3) * 2, -84); c.quadraticCurveTo(-42 + k * 14.3 + (k - 3) * 2, -74, -52 + k * 14.3 + (k - 3) * 2, -84); c.fill(); } c.fillStyle = 'rgba(20,10,30,0.25)'; c.fillRect(-46, -80, 92, 6); },
+  melon(c) { const g = c.createRadialGradient(-8, -8, 2, 0, 0, 23); g.addColorStop(0, '#9fe07a'); g.addColorStop(0.6, '#4f9f45'); g.addColorStop(1, '#1f5a34'); c.fillStyle = g; c.strokeStyle = '#143a26'; c.lineWidth = 2; circleOn(c, 0, 0, 21); c.fill(); c.stroke(); c.strokeStyle = '#2f7a3c'; c.lineWidth = 3.4; for (const k of [-0.75, -0.25, 0.25, 0.75]) { c.beginPath(); for (let i = 0; i <= 8; i++) { const u = i / 8 * 2 - 1, x = k * 20 * Math.sqrt(1 - u * u) + (i & 1 ? 1.6 : -1.6); i ? c.lineTo(x, u * 20) : c.moveTo(x, u * 20); } c.stroke(); } c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.ellipse(-8, -11, 6, 3.4, -0.6, 0, 6.3); c.fill(); },
+  hen(c, up) { c.strokeStyle = '#4a2a34'; c.lineWidth = 1.8; c.lineJoin = 'round'; c.strokeStyle = '#e08a2a'; c.beginPath(); c.moveTo(-3, -6); c.lineTo(-4, 0); c.moveTo(3, -6); c.lineTo(4, 0); c.stroke(); c.strokeStyle = '#4a2a34'; c.fillStyle = '#fff6ea'; c.beginPath(); c.moveTo(-14, -20); c.quadraticCurveTo(-18, -8, -4, -5); c.quadraticCurveTo(12, -4, 12, -18); c.quadraticCurveTo(14, -28, 7, -29); c.quadraticCurveTo(2, -28, 1, -20); c.quadraticCurveTo(-6, -14, -14, -20); c.fill(); c.stroke(); c.fillStyle = '#e8d4c4'; c.beginPath(); if (up) { c.moveTo(-2, -14); c.quadraticCurveTo(-10, -30, -18, -30); c.quadraticCurveTo(-14, -16, -6, -10); } else { c.moveTo(2, -14); c.quadraticCurveTo(-8, -18, -10, -10); c.quadraticCurveTo(-3, -6, 2, -14); } c.fill(); c.stroke(); c.fillStyle = '#e8403a'; c.beginPath(); c.arc(5, -30, 2.6, 0, 6.3); c.arc(9, -30, 2.4, 0, 6.3); c.fill(); c.fillStyle = '#ffb03a'; c.beginPath(); c.moveTo(12, -26); c.lineTo(18, -23.5); c.lineTo(12, -22); c.fill(); c.fillStyle = '#1c1428'; circleOn(c, 9, -25, 1.5); c.fill(); },
+  goose(c, baby, mad) { c.lineJoin = c.lineCap = 'round'; const b = baby ? '#ffe08a' : '#fbfbf6', d = baby ? '#e0b040' : '#c4ccdc', s = baby ? 0.56 : 1; c.save(); c.scale(s, s); c.strokeStyle = '#ff9a3a'; c.lineWidth = 3; for (const x of [-4, 5]) { c.beginPath(); c.moveTo(x, -10); c.lineTo(x, -1); c.lineTo(x + 5, 0); c.stroke(); } c.strokeStyle = '#33304a'; c.lineWidth = 2.4; c.fillStyle = b; c.beginPath(); c.moveTo(-26, -28); c.quadraticCurveTo(-20, -8, 2, -8); c.quadraticCurveTo(18, -9, 17, -24); if (baby) { c.quadraticCurveTo(26, -28, 24, -42); c.quadraticCurveTo(12, -54, 6, -40); c.quadraticCurveTo(6, -30, -2, -28); } else { c.quadraticCurveTo(15, -42, 19, -56); c.quadraticCurveTo(20, -70, 8, -66); c.quadraticCurveTo(2, -62, 5, -50); c.quadraticCurveTo(7, -36, -2, -32); } c.quadraticCurveTo(-14, -34, -26, -28); c.fill(); c.stroke(); c.fillStyle = d; c.beginPath(); c.moveTo(6, -24); c.quadraticCurveTo(-8, -34, -20, -24); c.quadraticCurveTo(-6, -12, 6, -24); c.fill(); c.fillStyle = '#ff9a3a'; const hx = baby ? 24 : 19, hy = baby ? -42 : -60; c.beginPath(); c.moveTo(hx - 2, hy - 4); c.lineTo(hx + 13, hy + (mad ? -4 : 0)); c.lineTo(hx - 2, hy + 5); c.fill(); if (mad) { c.beginPath(); c.moveTo(hx - 2, hy + 3); c.lineTo(hx + 11, hy + 8); c.lineTo(hx - 3, hy + 8); c.fill(); } c.fillStyle = '#1c1428'; circleOn(c, hx - 7, hy - 2, 2.2); c.fill(); if (mad) { c.strokeStyle = '#1c1428'; c.beginPath(); c.moveTo(hx - 12, hy - 8); c.lineTo(hx - 3, hy - 5); c.stroke(); } c.restore(); },
+  log(c) { const g = c.createLinearGradient(0, -22, 0, 0); g.addColorStop(0, '#a87a54'); g.addColorStop(1, '#4e3430'); c.fillStyle = g; c.strokeStyle = '#2f2028'; c.lineWidth = 2; rrOn(c, -11, -52, 24, 58, 10); c.fill(); c.stroke(); c.fillStyle = '#e8c090'; c.beginPath(); c.ellipse(1, 2, 12, 9, 0, 0, 6.3); c.fill(); c.stroke(); c.strokeStyle = 'rgba(130,80,50,0.7)'; c.beginPath(); c.ellipse(1, 2, 7, 5, 0, 0, 6.3); c.stroke(); c.fillStyle = '#6faa5a'; for (const [x, y, r] of [[-6, -42, 6], [2, -47, 7], [6, -30, 4]]) { circleOn(c, x, y, r); c.fill(); } },
+  barrel(c) { const g = c.createLinearGradient(0, -44, 0, 0); g.addColorStop(0, '#e0a060'); g.addColorStop(0.5, '#a8683a'); g.addColorStop(1, '#5a3428'); c.fillStyle = g; c.strokeStyle = '#2f1c22'; c.lineWidth = 2.4; circleOn(c, 0, 0, 23); c.fill(); c.stroke(); c.strokeStyle = 'rgba(60,30,30,0.55)'; c.lineWidth = 1.8; for (const y of [-12, -4, 4, 12]) { const x = Math.sqrt(23 * 23 - y * y); c.beginPath(); c.moveTo(-x, y); c.lineTo(x, y); c.stroke(); } c.strokeStyle = '#8a93ac'; c.lineWidth = 4; circleOn(c, 0, 0, 20.4); c.stroke(); c.fillStyle = '#2f1c22'; circleOn(c, 5, -4, 3.4); c.fill(); },
+  taxi(c) { c.strokeStyle = '#2b2030'; c.lineWidth = 2.6; c.lineJoin = 'round'; c.fillStyle = 'rgba(10,8,30,0.35)'; c.beginPath(); c.ellipse(0, 2, 78, 9, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -70, 0, 0); g.addColorStop(0, '#ffe27a'); g.addColorStop(0.55, '#ffbe2e'); g.addColorStop(1, '#c07818'); c.fillStyle = g; c.beginPath(); c.moveTo(-74, -10); c.quadraticCurveTo(-78, -38, -60, -40); c.lineTo(-44, -42); c.quadraticCurveTo(-34, -72, -10, -72); c.lineTo(16, -72); c.quadraticCurveTo(34, -70, 44, -42); c.quadraticCurveTo(74, -40, 74, -18); c.lineTo(74, -10); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#bfe4ff'; c.beginPath(); c.moveTo(-36, -43); c.quadraticCurveTo(-28, -64, -10, -64); c.lineTo(-4, -64); c.lineTo(-4, -43); c.fill(); c.stroke(); c.beginPath(); c.moveTo(4, -43); c.lineTo(4, -64); c.lineTo(14, -64); c.quadraticCurveTo(28, -62, 34, -43); c.fill(); c.stroke(); for (let i = 0; i < 18; i++) { c.fillStyle = i & 1 ? '#fff' : '#22202e'; c.fillRect(-72 + i * 8, -34 + (i & 1) * 0, 8, 6); } c.fillStyle = '#fff6d0'; rrOn(c, -12, -82, 26, 11, 4); c.fill(); c.stroke(); c.fillStyle = '#ff5a4a'; rrOn(c, -77, -30, 6, 11, 2); c.fill(); c.fillStyle = '#fff8d8'; circleOn(c, 71, -26, 5); c.fill(); for (const x of [-44, 44]) { c.fillStyle = '#17162a'; circleOn(c, x, -10, 13); c.fill(); c.fillStyle = '#c8cede'; circleOn(c, x, -10, 6.4); c.fill(); } },
+  tram(c) { c.lineJoin = 'round'; c.strokeStyle = '#241a30'; c.lineWidth = 3; const g = c.createLinearGradient(0, -150, 0, 0); g.addColorStop(0, '#fff2d6'); g.addColorStop(0.46, '#f0dcb8'); g.addColorStop(0.47, '#d8483e'); g.addColorStop(1, '#8a2434'); c.fillStyle = g; rrOn(c, -228, -152, 456, 146, 20); c.fill(); c.stroke(); c.fillStyle = '#5a4a5a'; rrOn(c, -216, -166, 432, 18, 8); c.fill(); c.stroke(); c.strokeStyle = '#241a30'; c.lineWidth = 3; c.beginPath(); c.moveTo(-20, -166); c.lineTo(10, -196); c.lineTo(40, -166); c.moveTo(-14, -196); c.lineTo(34, -196); c.stroke(); for (let i = 0; i < 7; i++) { const x = -206 + i * 60; const q = c.createLinearGradient(0, -136, 0, -84); q.addColorStop(0, '#fff6cc'); q.addColorStop(1, '#ffc468'); c.fillStyle = q; rrOn(c, x, -138, 50, 52, 7); c.fill(); c.stroke(); const R = Brush.rng(i + 3); if (i !== 0) for (let j = 0; j < 2; j++) { c.save(); rrOn(c, x, -138, 50, 52, 7); c.clip(); GAMES.fan(c, x + 13 + j * 24, -84, 1.5, R, R() < 0.5, 0.1); c.restore(); } } c.fillStyle = '#ffd98a'; c.fillRect(-228, -78, 456, 5); c.fillStyle = '#fff8d8'; circleOn(c, -220, -44, 9); c.fill(); c.stroke(); GAMES.star5(c, 0, -44, 17, '#ffd98a'); for (const x of [-150, -90, 90, 150]) { c.fillStyle = '#17162a'; circleOn(c, x, -6, 14); c.fill(); c.fillStyle = '#8a93ac'; circleOn(c, x, -6, 6); c.fill(); } },
+  ramp(c) { const g = c.createLinearGradient(0, -40, 0, 0); g.addColorStop(0, '#c98f56'); g.addColorStop(1, '#6b4432'); c.fillStyle = g; c.strokeStyle = '#2f1c22'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-64, 16); c.lineTo(58, -26); c.lineTo(58, 16); c.closePath(); c.fill(); c.stroke(); for (const x of [-16, 14, 42]) { c.beginPath(); c.moveTo(x, 14); c.lineTo(x, 14 - (x + 64) * 0.33); c.stroke(); } c.fillStyle = '#ffd447'; c.beginPath(); c.moveTo(-64, 16); c.lineTo(58, -26); c.lineTo(58, -50); c.lineTo(-64, -8); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#ff6a3a'; for (let i = 0; i < 3; i++) { const x = -44 + i * 36, y = 9 - i * 12.4; c.beginPath(); c.moveTo(x, y - 3); c.lineTo(x + 18, y - 21); c.lineTo(x + 12, y - 25 + 1); c.lineTo(x + 32, y - 22); c.lineTo(x + 20, y - 7); c.lineTo(x + 10, y - 5); c.fill(); } },
+  bottle(c, col = '#5fd0ff') { c.strokeStyle = '#123a5c'; c.lineWidth = 2; const g = c.createLinearGradient(-9, 0, 9, 0); g.addColorStop(0, '#2f8fd0'); g.addColorStop(0.6, col); g.addColorStop(1, '#d8f6ff'); c.fillStyle = g; rrOn(c, -9, -32, 18, 32, 6); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-9, -21, 18, 9); GAMES.star5(c, 0, -16.6, 4.6, '#ff7f48'); c.fillStyle = '#ffd447'; rrOn(c, -6, -41, 12, 10, 3); c.fill(); c.stroke(); },
+  fanBack(c, i) { const col = ['#1a1f3e', '#23284a', '#1c1a38', '#2a2448'][i & 3]; c.fillStyle = col; c.beginPath(); c.moveTo(-30, 0); c.quadraticCurveTo(-32, -40, -12, -46); c.lineTo(12, -46); c.quadraticCurveTo(32, -40, 30, 0); c.fill(); circleOn(c, 0, -64, 19); c.fill(); if (i % 3 === 0) { c.beginPath(); c.arc(0, -68, 20, 3.1, 6.3); c.lineTo(28, -66); c.lineTo(20, -72); c.fill(); } if (i % 3 === 1) for (const s of [-1, 1]) { circleOn(c, s * 15, -80, 8); c.fill(); } if (i % 3 === 2) for (const s of [-1, 1]) { c.beginPath(); c.ellipse(s * 8, -92, 6, 18, s * 0.15, 0, 6.3); c.fill(); } if (i % 2) { c.strokeStyle = col; c.lineWidth = 13; c.lineCap = 'round'; c.beginPath(); c.moveTo(22, -34); c.quadraticCurveTo(38, -56, 34, -90); c.stroke(); } c.strokeStyle = 'rgba(255,214,150,0.55)'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, -64, 18, 3.6, 5.6); c.stroke(); c.beginPath(); c.moveTo(-29, -20); c.quadraticCurveTo(-28, -40, -12, -45); c.stroke(); },
+};
+// the six roads, 1200 px that repeat: the far pavement (y 0..62), the road (62..252) and the near side (252..540)
+const TDM_ROAD = [
+  (c, w, h, R, p, k) => { // the velodrome: a barrier, a blue band, the boards with their lines, the grass in the middle
+    const wood = k ? '#c88f56' : '#b67d4a'; c.fillStyle = '#22305a'; c.fillRect(0, 0, w, 62); for (let i = 0; i < 12; i++) { const col = ['#e2574c', '#f4ecd8', '#3f7ae0', '#f4ecd8'][i & 3]; c.fillStyle = col; c.fillRect(i * 100, 8, 100, 40); c.fillStyle = i & 1 ? '#e2574c' : '#ffffff'; GAMES.star5(c, i * 100 + 50, 29, 12, c.fillStyle); } c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(0, 4, w, 5); c.fillStyle = 'rgba(10,14,40,0.5)'; c.fillRect(0, 48, w, 14);
+    Brush.boards(c, 0, 60, w, 194, wood, 3, { row: 9, nails: 0 }); for (let i = 0; i < 40; i++) { const x = R(0, w); c.fillStyle = 'rgba(60,30,20,0.35)'; c.fillRect(x, 60 + (R() * 21 | 0) * 9.2, 1.6, 9); } const g = c.createLinearGradient(0, 60, 0, 254); g.addColorStop(0, 'rgba(30,14,40,0.42)'); g.addColorStop(0.35, 'rgba(255,220,160,0.05)'); g.addColorStop(0.75, 'rgba(255,232,180,0.2)'); g.addColorStop(1, 'rgba(60,24,30,0.16)'); c.fillStyle = g; c.fillRect(0, 60, w, 194);
+    for (const [y, col, lw] of [[116, '#3f7ae0', 4], [206, '#e2574c', 4], [236, '#1c1c30', 4]]) { c.fillStyle = col; c.fillRect(0, y, w, lw); } for (let i = 0; i < 9; i++) { const x = R(0, w), y = R(70, 240), l = R(80, 260); p(x, l, X => { const q = c.createLinearGradient(X - l, 0, X + l, 0); q.addColorStop(0, 'rgba(255,244,214,0)'); q.addColorStop(0.5, 'rgba(255,244,214,0.2)'); q.addColorStop(1, 'rgba(255,244,214,0)'); c.fillStyle = q; c.fillRect(X - l, y, l * 2, 7); }); }
+    c.fillStyle = '#2f6fc0'; c.fillRect(0, 252, w, 30); c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(0, 252, w, 3); c.fillStyle = '#2f7a56'; c.fillRect(0, 282, w, h); for (let i = 0; i < 12; i += 2) { c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(i * 100, 282, 100, h); } Brush.grass(c, 0, w, () => 296, 9, ['#4f9f62', '#6fbf6a', '#2f7a56'], 4);
+  },
+  (c, w, h, R, p) => { // the city: paving, tram rails, wet asphalt full of light
+    c.fillStyle = '#4a5078'; c.fillRect(0, 0, w, 62); for (let y = 0; y < 52; y += 13) for (let x = -20; x < w; x += 34) { c.fillStyle = Brush.mix('#5a608a', '#3c4270', R()); c.fillRect(x + (y / 13 & 1) * 17 + 1, y + 1, 32, 11); } c.fillStyle = '#8f96ba'; c.fillRect(0, 51, w, 5); c.fillStyle = '#23284c'; c.fillRect(0, 56, w, 6);
+    const g = c.createLinearGradient(0, 62, 0, 254); g.addColorStop(0, '#262c54'); g.addColorStop(1, '#343b68'); c.fillStyle = g; c.fillRect(0, 62, w, 192); for (let i = 0; i < 900; i++) { c.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(4,6,30,0.12)'; c.fillRect(R(0, w), R(62, 254), R(2, 7), 1.6); }
+    for (let i = 0; i < 26; i++) { const x = R(0, w), col = R.pick(['255,196,110', '255,140,100', '140,200,255', '255,170,200']), l = R(30, 130), y = R(66, 150); p(x, 20, X => { const q = c.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, `rgba(${col},0)`); q.addColorStop(0.4, `rgba(${col},0.3)`); q.addColorStop(1, `rgba(${col},0)`); c.fillStyle = q; for (let j = 0; j < 5; j++) c.fillRect(X - R(4, 16), y + j * l / 5, R(12, 30), l / 5 - 2); }); }
+    for (const y of [76, 108]) { c.fillStyle = '#0f1330'; c.fillRect(0, y - 1, w, 7); c.fillStyle = '#a4add0'; c.fillRect(0, y, w, 3); } c.fillStyle = 'rgba(240,240,255,0.85)'; for (let x = 0; x < w; x += 120) { c.beginPath(); c.moveTo(x, 162); c.lineTo(x + 62, 162); c.lineTo(x + 58, 168); c.lineTo(x - 4, 168); c.fill(); } c.fillStyle = 'rgba(255,214,110,0.8)'; c.fillRect(0, 243, w, 4); for (let i = 0; i < 6; i++) { const x = R(0, w), y = R(120, 236); p(x, 60, X => { c.fillStyle = 'rgba(14,18,54,0.5)'; c.beginPath(); c.ellipse(X, y, R(24, 60), R(4, 9), 0, 0, 6.3); c.fill(); }); }
+    c.fillStyle = '#8f96ba'; c.fillRect(0, 252, w, 6); c.fillStyle = '#343a64'; c.fillRect(0, 258, w, 13); for (let j = 0; j < 9; j++) { const y = 271 + j * 26 + j * j * 1.2, r = 26 + j * 2.4; for (let x = -60; x < w; x += 60) { c.fillStyle = Brush.mix('#565c88', '#3f4570', R()); c.fillRect(x + (j & 1) * 30 + 1, y + 1, 58, r); } }
+  },
+  (c, w, h, R, p) => { // the old town: cobbles in arcs, a gutter down the middle
+    c.fillStyle = '#4a3644'; c.fillRect(0, 0, w, 62); Brush.stones(c, 0, 0, w, 54, '#8a7280', 3, { row: 11, moss: 0.4 }); c.fillStyle = '#c4a898'; c.fillRect(0, 51, w, 5); c.fillStyle = '#3a2838'; c.fillRect(0, 56, w, 6);
+    c.fillStyle = '#4a3a4c'; c.fillRect(0, 62, w, 192); for (let j = 0, y = 62; y < 254; j++) { const r = 8 + j * 0.42; for (let x = -10, i = 0; x < w; i++) { const b = r * R(1.25, 1.75), col = Brush.mix(R.pick(['#8a7480', '#7d6a7c', '#9a8288', '#776478']), '#ffc890', R(0, 0.14) + (j > 12 ? 0.05 : 0)); c.fillStyle = col; rrOn(c, x + 0.7, y + 0.7 + Math.sin((x + j * 40) / w * 25.13) * 1.6, b - 1.5, r - 1.4, 3); c.fill(); c.fillStyle = 'rgba(255,230,200,0.26)'; c.fillRect(x + 3, y + 1.6 + Math.sin((x + j * 40) / w * 25.13) * 1.6, b - 6, 1.5); x += b; } y += r; }
+    c.fillStyle = 'rgba(30,16,40,0.4)'; c.fillRect(0, 152, w, 7); c.fillStyle = 'rgba(160,200,255,0.25)'; c.fillRect(0, 154, w, 2); for (let i = 0; i < 12; i++) { const x = R(0, w), y = R(80, 240), l = R(60, 150); p(x, l, X => { const q = c.createRadialGradient(X, y, 2, X, y, l); q.addColorStop(0, 'rgba(255,190,110,0.17)'); q.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = q; c.save(); c.translate(0, y * 0.7); c.scale(1, 0.3); c.fillRect(X - l, y - l, l * 2, l * 2); c.restore(); }); }
+    c.fillStyle = '#c4a898'; c.fillRect(0, 252, w, 6); c.fillStyle = '#3a2838'; c.fillRect(0, 258, w, 10); Brush.stones(c, 0, 268, w, h - 268, '#7d6474', 8, { row: 24, moss: 0.5 });
+  },
+  (c, w, h, R, p) => { // the harbour: quay stones, rails for the cranes, planks along the water
+    c.fillStyle = '#31506e'; c.fillRect(0, 0, w, 62); Brush.stones(c, 0, 0, w, 54, '#5f7c96', 5, { row: 18, moss: 0.3 }); c.fillStyle = '#bcd4e4'; c.fillRect(0, 51, w, 4); c.fillStyle = '#16304a'; c.fillRect(0, 55, w, 7);
+    for (let j = 0; j < 5; j++) for (let x = -80; x < w; x += 96) { const y = 62 + j * 38.4; c.fillStyle = '#274460'; c.fillRect(x + (j & 1) * 48, y, 96, 38.4); c.fillStyle = Brush.mix('#48688a', '#3a5674', R()); rrOn(c, x + (j & 1) * 48 + 1.4, y + 1.4, 93, 35.6, 4); c.fill(); c.fillStyle = 'rgba(200,232,255,0.16)'; c.fillRect(x + (j & 1) * 48 + 5, y + 3, 84, 2); } for (let i = 0; i < 16; i++) { const x = R(0, w), y = R(80, 230), a = R(24, 80); p(x, 100, X => { const q = c.createLinearGradient(X - a, 0, X + a, 0); q.addColorStop(0, 'rgba(160,226,255,0)'); q.addColorStop(0.5, 'rgba(160,226,255,0.24)'); q.addColorStop(1, 'rgba(160,226,255,0)'); c.fillStyle = q; c.beginPath(); c.ellipse(X, y, a, R(4, 9), 0, 0, 6.3); c.fill(); }); }
+    for (const y of [70, 84]) { c.fillStyle = '#10263c'; c.fillRect(0, y - 1, w, 7); c.fillStyle = '#c0d4e4'; c.fillRect(0, y, w, 2.6); } c.fillStyle = 'rgba(255,212,71,0.85)'; for (let x = 0; x < w; x += 60) { c.beginPath(); c.moveTo(x, 247); c.lineTo(x + 30, 247); c.lineTo(x + 40, 238); c.lineTo(x + 10, 238); c.fill(); }
+    c.fillStyle = '#7d9ab0'; c.fillRect(0, 252, w, 5); Brush.boards(c, 0, 257, w, 90, '#8a6a58', 6, { row: 22 }); c.fillStyle = '#0c2440'; c.fillRect(0, 347, w, h); for (let i = 0; i < 60; i++) { const x = R(0, w), y = R(352, h), l = R(16, 70); p(x, l, X => { c.fillStyle = `rgba(150,220,255,${R(0.06, 0.26)})`; c.beginPath(); c.ellipse(X, y, l, 1.8, 0, 0, 6.3); c.fill(); }); }
+  },
+  (c, w, h, R, p) => { // the park: a pale path between grass and flowers
+    const leaf = ['#3f8a6a', '#57a872', '#2f6f5e'], f = (y, a) => x => y + Math.sin(x / w * 12.566 + a) * 5; c.fillStyle = '#24584e'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.fillStyle = R() < 0.5 ? 'rgba(120,210,150,0.1)' : 'rgba(4,30,40,0.14)'; c.fillRect(R(0, w), R(0, 60), 2, R(4, 10)); } const g = c.createLinearGradient(0, 56, 0, 256); g.addColorStop(0, '#7a7488'); g.addColorStop(1, '#a4968e'); c.fillStyle = g; c.beginPath(); c.moveTo(0, f(60, 1)(0)); for (let x = 0; x <= w; x += 20) c.lineTo(x, f(60, 1)(x)); for (let x = w; x >= 0; x -= 20) c.lineTo(x, f(252, 3)(x)); c.fill();
+    for (let i = 0; i < 1500; i++) { c.fillStyle = R.pick(['rgba(255,240,210,0.16)', 'rgba(40,30,60,0.16)', 'rgba(255,220,170,0.12)']); c.beginPath(); c.ellipse(R(0, w), R(68, 248), R(1.5, 6), R(1, 2.4), 0, 0, 6.3); c.fill(); } for (const y of [112, 122, 188, 198]) { c.strokeStyle = 'rgba(60,46,70,0.18)'; c.lineWidth = 5; c.beginPath(); for (let x = 0; x <= w; x += 20) c.lineTo(x, y + Math.sin(x / w * 12.566) * 6); c.stroke(); }
+    for (let i = 0; i < 46; i++) { const x = R(0, w), y = R(66, 248), a = R(0, 6), col = R.pick(['#e8a24a', '#d8684a', '#ffd07a']); c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(-5, 0); c.quadraticCurveTo(0, -4, 6, 0); c.quadraticCurveTo(0, 4, -5, 0); c.fill(); c.restore(); } for (let i = 0; i < 8; i++) { const x = R(0, w), y = R(90, 230), l = R(80, 150); p(x, l, X => { c.save(); c.translate(X, y); c.scale(1, 0.3); const q = c.createRadialGradient(0, 0, 2, 0, 0, l); q.addColorStop(0, 'rgba(255,206,120,0.26)'); q.addColorStop(1, 'rgba(255,206,120,0)'); c.fillStyle = q; c.fillRect(-l, -l, l * 2, l * 2); c.restore(); }); }
+    Brush.grass(c, 0, w, f(64, 1), 13, leaf, 4); Brush.grass(c, 0, w, f(262, 3), 17, leaf, 6); Brush.flowers(c, 0, w, f(40, 2), ['#ff9ab8', '#fff0c0', '#8fc4ff'], 5, 30, 1); Brush.flowers(c, 0, w, f(290, 0), ['#ffb0c8', '#fff4d0', '#a8c8ff', '#ffd070'], 7, 26, 1.5); for (let j = 0; j < 5; j++) Brush.grass(c, 0, w, f(320 + j * 46, j), 24, leaf, 20 + j); Brush.flowers(c, 0, w, f(360, 2), ['#ffb0c8', '#fff4d0', '#ffd070'], 9, 34, 1.8);
+  } ];
+const tdmRoad = k => { const i = k === 5 ? 0 : k; return GAMES.pic('tdmRoad' + k, 1200, 540, 1.15, (c, w, h) => { const R = Brush.rng(11 + k); TDM_ROAD[i](c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn), k === 5); }); };
 
-/* ---------- HUD ---------- */
-function tandemHud(st) {
-  const K = TANDEM, b = st.bike, big = hudBig(), ps = G.players, play = G.mode === 'play' || G.mode === 'paused', t = G.clock;
-  const z = big ? 1.4 : 1;
-  // top right: the medals so far (one slot per race)
-  {
-    const fs = big ? 20 : 14, h = big ? 40 : 28, r = (big ? 9 : 6.5), gap = r * 2 + 6;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const lab = 'Medals', lw = ctx.measureText(lab).width, w = 30 + lw + 10 + st.n * gap;
-    const x0 = pill(W - 14, 12, w, h, 'right'), cy = 12 + h / 2 + 0.5;
-    text(lab, x0 + 15, cy, fs, C.paper, 'left', 'body');
-    for (let i = 0; i < st.n; i++) {
-      const pl = st.stats.places[i], x = x0 + 15 + lw + 10 + r + i * gap;
-      if (pl) {
-        const m = TANDEM_MEDAL[Math.min(pl, 4) - 1];
-        ctx.fillStyle = m[1]; circle(x, cy, r); ctx.fill(); ctx.strokeStyle = m[2]; ctx.lineWidth = 1.5; circle(x, cy, r); ctx.stroke();
-        text(String(pl), x, cy + 0.5, r * 1.3, C.ink, 'center', 'body');
-      } else { ctx.strokeStyle = i === st.k ? C.gold : 'rgba(246,239,223,0.45)'; ctx.lineWidth = 2; circle(x, cy, r - 1); ctx.stroke(); }
-    }
-  }
-  if (!play) return;
-  // the job panels, bottom corners: Pip's on the left, Bo's on the right
-  const s = tandemWrap(b.s0 + b.d), need = tandemNeed(s, b.v), tol = st.helpLean ? K.tolHelp : K.tol;
-  for (const id of [0, 1]) {
-    const ped = id === st.ped, pw = Math.round(262 * z), ph = Math.round(58 * z), py = H - ph - 10, px = id === 0 ? 12 : W - 12 - pw;
-    const quiet = tandemQuiet(id);
-    ctx.fillStyle = 'rgba(28,26,54,0.84)'; rr(px, py, pw, ph, 14 * z); ctx.fill();
-    ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 14 * z); ctx.stroke();
-    text(NAMES[id] + (ped ? ' pedals' : ' leans') + (quiet ? ' (computer)' : ''), px + 12 * z, py + 14 * z, 14 * z, PCOL[id], 'left');
-    if (ped) {
-      tandemPedalWord(st, id, px + pw - 12 * z, py + 14 * z, z, quiet);
-      tandemBeatLane(st, id, px + 10 * z, py + 26 * z, pw - 20 * z, 24 * z, z, quiet);
-    } else {
-      if (!quiet) text(tandemKey(id, 'in') + ' lean in · ' + tandemKey(id, 'out') + ' sit up', px + pw - 12 * z, py + 14 * z, 11 * z, '#d9d3ef', 'right', 'body');
-      tandemLeanBar(st, px + 12 * z, py + 30 * z, pw - 24 * z, 16 * z, z, need, tol);
-    }
-  }
-  // the message line (gold help, the pace bike): centred over the Tandem Cam
-  if (st.msg) {
-    const fs = big ? 18 : 14, h = big ? 30 : 26;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = Math.min(W - 40, ctx.measureText(st.msg.text).width + 30), y = big ? 150 : 158;
-    ctx.globalAlpha = clamp((st.msg.life - st.msg.t) / 0.3, 0, 1);
-    pill(W / 2, y, w, h, 'center'); text(st.msg.text, W / 2, y + h / 2 + 0.5, fs, st.msg.col, 'center', 'body'); ctx.globalAlpha = 1;
-  }
-  // big words: the count, GO!, the bell, the place
-  if (st.big) {
-    const q = st.big, a = clamp((q.life - q.t) / 0.25, 0, 1), sc = 1 + 0.35 * Math.max(0, 1 - q.t / 0.15);
-    ctx.globalAlpha = a; bigText(q.text, W / 2, 285, q.size * (big ? 1.1 : 1), q.col, sc); ctx.globalAlpha = 1;
-  }
-  if (G.introT > 0) return;
-  // prompts over the riders' heads (only for a person's seat)
-  const say = (p, str, col, pulse, lift) => {
-    if (tandemQuiet(p.id)) return 0;
-    const fs = 13 * z;
-    ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-    const w = ctx.measureText(str).width + 20 * z, h = fs + 11 * z, hx = p.x + PW / 2;
-    const y = clamp(p.y - 12 * z - lift - h, 12, H - Math.round(58 * z) - 20 - h);
-    const x = clamp(hx - w / 2, 18, W - w - 18), sc = pulse ? 1 + 0.06 * Math.sin(t * 14) : 1;
-    ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(-w / 2, -h / 2, w, h, h / 2); ctx.fill();
-    ctx.strokeStyle = col; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, h / 2); ctx.stroke();
-    text(str, 0, 0.5, fs, col, 'center', 'body');
-    ctx.restore();
-    return h + 5;
-  };
-  const P = ps[st.ped], Ln = ps[st.lean];
-  let liftP = 0, liftL = 0;
-  // 1-player mode: while the computer's speech bubble is up, the person's own prompt waits (one message at a time)
-  const talking = id => typeof CPU !== 'undefined' && CPU.bubbles && CPU.bubbles[id] && CPU.bubbles[id].t > 0;
-  // (the bike's two riders are close together, so the prompts stack: the leaner's first, the pedaler's above it)
-  const hp = st.hints[Ln.id], hpp = st.hints[P.id];
-  if (hp) liftL += say(Ln, hp.text, '#ffffff', false, liftL);
-  else if (talking(P.id)) { /* (the computer pedaler is saying it) */ }
-  else if (st.phase === 'race' && !b.rail) {
-    const ahead = tandemNeed(s + b.v * 0.45, b.v);
-    if (need - b.lean > tol * 0.7 || ahead - b.lean > tol + 0.12) liftL += say(Ln, 'Lean in! ' + tandemKey(Ln.id, 'in'), C.gold, need - b.lean > tol, liftL);
-    else if (b.lean - need > tol * 0.7 && b.lean - ahead > tol * 0.5) liftL += say(Ln, 'Sit up! ' + tandemKey(Ln.id, 'out'), '#bfeaff', b.lean - need > tol, liftL);
-  } else if (b.rail && b.railT > 0.9 && !st.hintPend) liftL += say(Ln, 'Lean in! ' + tandemKey(Ln.id, 'in'), C.gold, true, liftL);
-  const liftBase = liftL + (liftL ? 2 : 0);
-  if (hpp) say(P, hpp.text, '#ffffff', false, liftBase);
-  else if (talking(Ln.id)) { /* (the computer leaner is saying it) */ }
-  else if (st.phase === 'count' && st.phT > 0.2) say(P, 'Pedal on the beat! ' + tandemKey(P.id, 'pedal'), C.gold, true, liftBase);
-  else if (st.phase === 'race' && !b.rail && st.rt - st.lastStroke > 1.8) say(P, 'Pedal! ' + tandemKey(P.id, 'pedal'), C.gold, true, liftBase);
-}
-// the pedaler's beat lane: beats come in from the right to the ring; each shows the foot to press
-function tandemBeatLane(st, id, x, y, w, h, z, quiet) {
-  const K = TANDEM, bt = st.beat, b = st.bike, help = st.helpDrum;
-  ctx.fillStyle = help ? 'rgba(255,197,61,0.18)' : 'rgba(255,255,255,0.08)'; rr(x, y, w, h, h / 2); ctx.fill();
-  if (help) { ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; rr(x, y, w, h, h / 2); ctx.stroke(); }
-  const hx = x + h * 0.7, cy = y + h / 2, px = 58 * z;   // px per beat
-  const now = st.phase === 'wait' ? 0 : st.rt;
-  // the hit ring (pulses on the beat)
-  const pulse = st.phase !== 'wait' && bt.hitT < 0.12 ? 1 - bt.hitT / 0.12 : 0;
-  ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5 + 2 * pulse; circle(hx, cy, h * 0.42 + pulse * 2); ctx.stroke();
-  // the notes: the next few beats (the judged one is gone)
-  let foot = 1 - b.lastFoot;
-  if (b.lastFoot < 0) foot = 0;
-  const k0 = Math.max(bt.judged + 1, Math.ceil((now - bt.base) / bt.P - 0.5));
-  ctx.save(); rr(x, y, w, h, h / 2); ctx.clip();
-  for (let k = k0, n = 0; n < 6; k++, n++) {
-    const tt = bt.base + k * bt.P - now, nx = hx + tt / bt.P * px;
-    if (nx > x + w + 20) break;
-    const f = (foot + n) % 2, lab = quiet ? (f ? '▶' : '◀') : tandemKey(id, f ? 'right' : 'left');
-    // (neutral colours, not Pip's orange or Bo's blue, so nobody reads a key as the other player's job: the left foot is
-    // a white circle, the right foot a mint rounded square)
-    const r = h * 0.36, near = Math.abs(tt) < K.good * (help ? K.bigDrum : 1);
-    ctx.fillStyle = near ? C.gold : f ? '#7fe0c8' : '#f6efdf';
-    if (k < K.count - 1 && st.phase !== 'race') ctx.fillStyle = 'rgba(217,211,239,0.55)';
-    if (f) rr(nx - r, cy - r, r * 2, r * 2, r * 0.45); else circle(nx, cy, r);
-    ctx.fill();
-    text(lab, nx, cy + 0.5, 11 * z, C.ink, 'center', 'body');
-  }
-  ctx.restore();
-  // the last press flashes in the ring: gold for Perfect, green for Good, pink for off the beat
-  const gr = st.grade;
-  if (gr && gr.t < 0.35) {
-    ctx.globalAlpha = clamp((0.35 - gr.t) / 0.2, 0, 1);
-    ctx.fillStyle = gr.col; circle(hx, cy, h * 0.42 * (1 + gr.t)); ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-}
-// the word on the pedaler's panel, top right: a streak, the last press's grade, or the keys
-function tandemPedalWord(st, id, x, y, z, quiet) {
-  const gr = st.grade;
-  if (st.uiPop) { ctx.globalAlpha = clamp((1.4 - st.uiPop.t) / 0.3, 0, 1); text(st.uiPop.s, x, y, 12 * z, st.uiPop.col, 'right', 'body'); ctx.globalAlpha = 1; return; }
-  if (gr && gr.t < 0.7) { text(gr.word, x, y, 13 * z, gr.col, 'right', 'body'); return; }
-  if (!quiet) text(tandemKey(id, 'pedal') + ' on the beat', x, y, 11 * z, '#d9d3ef', 'right', 'body');
-}
-// the leaner's gauge: the gold wedge is the lean the bank needs, the needle is the lean
-function tandemLeanBar(st, x, y, w, h, z, need, tol) {
-  const K = TANDEM, b = st.bike, X = v => x + w * clamp(v / K.leanMax, 0, 1), t = G.clock;
-  ctx.fillStyle = 'rgba(255,255,255,0.12)'; rr(x, y, w, h, h / 2); ctx.fill();
-  // labels at the ends
-  const lo = Math.max(0, need - tol), hi = Math.min(K.leanMax, need + tol), ok = Math.abs(need - b.lean) <= tol && !b.rail;
-  ctx.fillStyle = st.helpLean ? C.gold : ok ? '#8fe3b0' : 'rgba(255,197,61,0.85)';
-  rr(X(lo), y + 1, Math.max(6, X(hi) - X(lo)), h - 2, (h - 2) / 2); ctx.fill();
-  text('up', x + 5 * z, y + h / 2 + 0.5, 9 * z, '#d9d3ef', 'left', 'body');
-  text('in', x + w - 5 * z, y + h / 2 + 0.5, 9 * z, '#d9d3ef', 'right', 'body');
-  const mx = X(b.lean), id = st.lean;
-  ctx.fillStyle = PCOL[id]; ctx.fillRect(mx - 1.5, y - 3, 3, h + 6);
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(mx, y + h + 1); ctx.lineTo(mx - 6 * z, y + h + 8 * z); ctx.lineTo(mx + 6 * z, y + h + 8 * z); ctx.closePath(); ctx.fillStyle = PCOL[id]; ctx.fill(); ctx.stroke();
-  if (b.rail) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2 + 1.5 * Math.abs(Math.sin(t * 8)); rr(x - 2, y - 2, w + 4, h + 4, h / 2 + 2); ctx.stroke(); }
-}
+// ----- one house front, foot at y = h - 90 (the rest goes down behind the pavement on a slope)
+const tdmHouse = (c, w, h, i, old) => {
+  const R = Brush.rng(i * 71 + (old ? 9 : 3)), F = h - 90, ink = old ? '#2c1a2c' : '#12163a', wall = old ? R.pick(['#c98f6a', '#b4766a', '#c9a878', '#a87a80', '#d0a48c', '#98747e']) : ['#5a5f94', '#7a5a78', '#46708e', '#8a6470', '#56618a', '#6f6a9a', '#4a6a7e', '#8f7078'][i % 8], top = R(20, h * 0.42), g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, Brush.dark(wall, 0.42)); g.addColorStop(0.7, Brush.dark(wall, 0.12)); g.addColorStop(1, wall); c.lineJoin = 'round';
+  const kind = i % 5, roof = old ? R.pick(['#8a4a48', '#74405a', '#9a5a44']) : R.pick(['#2f3568', '#4a3860', '#2f4a66']); c.fillStyle = g; c.fillRect(6, top, w - 12, h - top); if (old || kind === 0) { c.fillStyle = roof; c.beginPath(); c.moveTo(-4, top + 8); if (kind & 1) { c.lineTo(w * 0.2, top - 52); c.lineTo(w * 0.8, top - 52); } else c.lineTo(w / 2, top - 74); c.lineTo(w + 4, top + 8); c.closePath(); c.fill(); c.save(); c.clip(); for (let y = top - 74, r = 0; y < top + 8; y += 9, r++) for (let x = -8; x < w; x += 13) { c.fillStyle = Brush.mix(roof, R() < 0.5 ? '#ffb080' : '#1a1030', R(0, 0.22)); rrOn(c, x + (r & 1) * 6, y, 12, 11, 4); c.fill(); } c.restore(); c.fillStyle = Brush.dark(wall, 0.3); c.fillRect(w * 0.7, top - 66, 18, 44); c.fillStyle = ink; c.fillRect(w * 0.7 - 3, top - 70, 24, 7); }
+  else if (kind === 1) { c.fillStyle = Brush.lite(wall, 0.1); c.fillRect(0, top - 6, w, 12); c.fillStyle = '#6b4a44'; c.fillRect(w * 0.3, top - 50, 40, 34); c.beginPath(); c.moveTo(w * 0.3 - 5, top - 50); c.lineTo(w * 0.3 + 20, top - 68); c.lineTo(w * 0.3 + 45, top - 50); c.fill(); c.fillRect(w * 0.3 + 2, top - 18, 4, 16); c.fillRect(w * 0.3 + 34, top - 18, 4, 16); } else if (kind === 2) { c.fillStyle = Brush.dark(wall, 0.2); c.beginPath(); c.moveTo(0, top + 4); c.quadraticCurveTo(w / 2, top - 74, w, top + 4); c.fill(); c.fillStyle = '#ffe6a8'; circleOn(c, w / 2, top - 12, 13); c.fill(); c.strokeStyle = ink; c.lineWidth = 2.4; c.stroke(); c.beginPath(); c.moveTo(w / 2, top - 12); c.lineTo(w / 2, top - 21); c.moveTo(w / 2, top - 12); c.lineTo(w / 2 + 7, top - 9); c.stroke(); } else if (kind === 3) { c.fillStyle = Brush.lite(wall, 0.12); for (let q = 0; q < 9; q++) c.fillRect(q * w / 9 + 2, top - 13, w / 9 - 6, 16); } else { c.fillStyle = Brush.lite(wall, 0.08); c.fillRect(-2, top - 4, w + 4, 9); for (let q = 0; q < 5; q++) { const x = 20 + q * (w - 40) / 4; Brush.bush(c, x, top - 2, 26, { leaf: '#3f7a62' }, q + i); } }
+  if (old) { c.strokeStyle = Brush.dark(roof, 0.25); c.lineWidth = 6; for (const x of [9, w * 0.33, w * 0.66, w - 9]) { c.beginPath(); c.moveTo(x, top + 6); c.lineTo(x, F - 92); c.stroke(); } for (let y = top + 8; y < F - 80; y += 62) { c.beginPath(); c.moveTo(6, y); c.lineTo(w - 6, y); c.stroke(); } c.lineWidth = 4; c.beginPath(); c.moveTo(12, top + 66); c.lineTo(w * 0.33, top + 10); c.stroke(); } else { c.fillStyle = 'rgba(255,255,255,0.08)'; for (let y = top + 62; y < F - 80; y += 62) c.fillRect(6, y, w - 12, 3); }
+  // windows: about a quarter with a light on, some with people, flowers or curtains
+  const n = Math.max(2, Math.floor(w / 52)); for (let y = top + 20; y < F - 116; y += 62) for (let q = 0; q < n; q++) { const x = 16 + (w - 32) * (q + 0.5) / n - 13, lit = R() < 0.28, col = R.pick(['#ffd48a', '#ffe6b0', '#ffbe72', '#ffdf9a']), arch = kind === 2 || kind === 4; c.fillStyle = Brush.lite(wall, 0.24); rrOn(c, x - 4, y - 4, 34, 44, arch ? 12 : 3); c.fill(); c.fillStyle = lit ? col : Brush.mix('#1d2450', wall, 0.18); rrOn(c, x, y, 26, 36, arch ? 11 : 2); c.fill(); if (lit) { c.save(); rrOn(c, x, y, 26, 36, arch ? 11 : 2); c.clip(); const u = R(); if (u < 0.35) GAMES.fan(c, x + 13, y + 34, 1.25, R, R() < 0.6, 0); else if (u < 0.7) { c.fillStyle = 'rgba(190,80,70,0.55)'; c.fillRect(x, y, 7, 36); c.fillRect(x + 19, y, 7, 36); } c.restore(); } else { c.fillStyle = 'rgba(170,200,255,0.2)'; c.beginPath(); c.moveTo(x + 3, y + 20); c.lineTo(x + 14, y + 2); c.lineTo(x + 20, y + 2); c.lineTo(x + 3, y + 30); c.fill(); } c.strokeStyle = ink; c.lineWidth = 1.8; c.beginPath(); c.moveTo(x + 13, y); c.lineTo(x + 13, y + 36); c.moveTo(x, y + 14); c.lineTo(x + 26, y + 14); c.stroke();
+    if (old) { c.fillStyle = Brush.dark(roof, 0.1); c.fillRect(x - 13, y - 1, 9, 38); c.fillRect(x + 30, y - 1, 9, 38); } if (R() < 0.34) { c.fillStyle = '#5a3a3a'; c.fillRect(x - 5, y + 38, 36, 7); for (let f = 0; f < 7; f++) { c.fillStyle = R.pick(['#ff8a9a', '#ffd27a', '#ffffff', '#5aa870', '#5aa870']); circleOn(c, x - 1 + f * 5, y + 37 - R(0, 5), 3.6); c.fill(); } } }
+  // the shop: an awning, a bright window, a door
+  const sh = R.pick(['#e2574c', '#3f9a78', '#e8a23a', '#4f86d8', '#d86a9a']), sy = F - 92; c.fillStyle = Brush.dark(wall, 0.5); c.fillRect(6, sy, w - 12, 96); const q = c.createLinearGradient(0, sy, 0, F); q.addColorStop(0, '#fff2c4'); q.addColorStop(1, '#ffb45a'); c.fillStyle = q; const dw = w * 0.24, ow = R() < 0.72; if (!ow) c.fillStyle = '#28305a'; rrOn(c, 16, sy + 26, w - dw - 42, 52, 4); c.fill(); c.save(); rrOn(c, 16, sy + 26, w - dw - 42, 52, 4); c.clip(); for (let x = 24, j = 0; x < w - dw - 30; x += 21, j++) { c.fillStyle = ow ? R.pick(['#c4524a', '#3f7a9a', '#8a5a34', '#4f8a5a', '#a8508a', '#e8a23a']) : '#1a2048'; const u = (i + j) % 4; if (u === 0) { circleOn(c, x + 5, sy + 68, 8); c.fill(); } else if (u === 1) c.fillRect(x, sy + 52, 11, 28); else if (u === 2) { rrOn(c, x - 2, sy + 60, 16, 20, 6); c.fill(); c.fillRect(x + 3, sy + 50, 6, 12); } else { c.beginPath(); c.moveTo(x - 3, sy + 80); c.lineTo(x + 5, sy + 46); c.lineTo(x + 14, sy + 80); c.fill(); } } c.restore(); c.strokeStyle = ink; c.lineWidth = 2.4; rrOn(c, 16, sy + 26, w - dw - 42, 52, 4); c.stroke();
+  c.fillStyle = Brush.dark(sh, 0.3); rrOn(c, w - dw - 14, sy + 24, dw, 70, [10, 10, 0, 0]); c.fill(); c.stroke(); c.fillStyle = ow ? '#ffe0a0' : '#2a3260'; rrOn(c, w - dw - 7, sy + 32, dw - 14, 26, 5); c.fill(); c.fillStyle = '#ffd25a'; circleOn(c, w - 22, sy + 68, 2.6); c.fill();
+  if (i % 3 !== 1) { const m = Math.round((w - 14) / 17); for (let j = 0; j < m; j++) { const x = 7 + j * (w - 14) / m, W2 = (w - 14) / m; c.fillStyle = j & 1 ? '#fff0da' : sh; c.beginPath(); c.moveTo(x, sy); c.lineTo(x + W2, sy); c.lineTo(x + W2, sy + 18); c.arc(x + W2 / 2, sy + 18, W2 / 2, 0, 3.1416); c.fill(); } c.fillStyle = 'rgba(20,10,40,0.22)'; c.fillRect(7, sy + 13, w - 14, 5); } else { c.fillStyle = Brush.dark(sh, 0.25); rrOn(c, 14, sy - 4, w - 28, 24, 6); c.fill(); c.fillStyle = '#ffe6b0'; for (let j = 0; j < 5; j++) { const x = w / 2 - 48 + j * 24; [() => { circleOn(c, x, sy + 8, 6); c.fill(); }, () => GAMES.star5(c, x, sy + 8, 7, '#ffe6b0'), () => { rrOn(c, x - 6, sy + 3, 12, 10, 3); c.fill(); }][(i + j) % 3](); } }
+};
+const TDM_SCN = { // what stands behind the far pavement of each part: [width of a plot, how it is drawn]
+  tree(c, w, h, i) { const s = 250 + (i % 3) * 34; Brush.tree(c, w / 2, h - 62, s, { leaf: ['#3f8a72', '#4a8a5c', '#5a7fa0', '#b8748e'][i & 3] }, i + 3, i % 4 === 2 ? 'willow' : 'oak'); },
+  shed(c, w, h, i) { const F = h - 90, col = ['#8a4a48', '#3f6a8a', '#7a6a58', '#4a7a74'][i & 3], t = F - 190 - (i % 3) * 26; Brush.boards(c, 6, t, w - 12, F - t + 90, Brush.dark(col, 0.1), i, { up: true, row: 13, nails: 0 }); c.fillStyle = Brush.dark(col, 0.4); c.beginPath(); for (let k = 0; k < 3; k++) { const a = k * w / 3; c.moveTo(a, t + 6); c.lineTo(a, t - 44); c.lineTo(a + w / 3, t + 6); } c.fill(); for (let k = 0; k < 3; k++) { const x = 34 + k * (w - 68) / 2; c.fillStyle = k === i % 3 ? '#ffd48a' : '#152a48'; rrOn(c, x - 22, t + 26, 44, 30, 3); c.fill(); c.strokeStyle = '#0c1a30'; c.lineWidth = 2.4; c.stroke(); c.beginPath(); c.moveTo(x, t + 26); c.lineTo(x, t + 56); c.stroke(); } c.fillStyle = Brush.lite(col, 0.18); c.fillRect(w * 0.22, F - 104, w * 0.56, 106); c.strokeStyle = 'rgba(12,20,44,0.7)'; c.lineWidth = 3; c.strokeRect(w * 0.22, F - 104, w * 0.56, 106); c.beginPath(); c.moveTo(w * 0.22, F - 104); c.lineTo(w * 0.5, F); c.lineTo(w * 0.78, F - 104); c.moveTo(w * 0.5, F - 104); c.lineTo(w * 0.5, F); c.stroke(); c.fillStyle = '#fff2d8'; c.font = '700 40px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText(String(3 + i), w / 2, t + 98); },
+  boxes(c, w, h, i) { const F = h - 90, R = Brush.rng(i + 5); for (let r = 0; r < 3 + (i & 1); r++) for (let k = 0; k < 2; k++) { if (r > 1 && R() < 0.35) continue; const x = 4 + k * w / 2 + (r & 1) * 5, y = F - 58 - r * 60, col = R.pick(['#c9583e', '#3f7ea8', '#d8a03a', '#4f9a78', '#7a6aa8']); const g = c.createLinearGradient(0, y, 0, y + 58); g.addColorStop(0, Brush.lite(col, 0.12)); g.addColorStop(1, Brush.dark(col, 0.35)); c.fillStyle = g; c.fillRect(x, y, w / 2 - 6, 58); c.strokeStyle = 'rgba(10,18,40,0.7)'; c.lineWidth = 2; c.strokeRect(x, y, w / 2 - 6, 58); c.strokeStyle = 'rgba(10,18,40,0.3)'; for (let q = 8; q < w / 2 - 10; q += 9) { c.beginPath(); c.moveTo(x + q, y + 5); c.lineTo(x + q, y + 53); c.stroke(); } } },
+  crane(c, w, h) { const F = h - 90; for (const [a, b] of [[w * 0.2, w * 0.36], [w * 0.8, w * 0.62]]) Brush.beam(c, a, F, b, F - 190, 13, '#d88a2e', 3); Brush.beam(c, w * 0.14, F - 60, w * 0.86, F - 60, 9, '#b8701e', 5); Brush.beam(c, w * 0.26, F - 150, w * 0.74, F - 150, 8, '#b8701e', 6); c.fillStyle = '#e8a03a'; rrOn(c, w * 0.3, F - 236, w * 0.4, 50, 6); c.fill(); c.strokeStyle = '#4a2a1a'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#ffe6a8'; rrOn(c, w * 0.52, F - 228, 34, 24, 4); c.fill(); c.stroke(); Brush.beam(c, w * 0.4, F - 236, w * 0.92, 22, 12, '#e8a03a', 8); Brush.beam(c, w * 0.4, F - 236, w * 0.12, F - 270, 12, '#c98428', 8); c.strokeStyle = '#1c2440'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(w * 0.92, 22); c.lineTo(w * 0.12, F - 270); c.moveTo(w * 0.92, 24); c.lineTo(w * 0.92, 130); c.stroke(); Brush.crate(c, w * 0.92, 172, 42, {}); },
+};
 
-/* ---------- sounds ---------- */
-Sfx.extra.tandemDrum = function () { this.tone(110, 0.12, 'sine', 0.05, 60); this.tone(220, 0.04, 'triangle', 0.02, 140); };
-Sfx.extra.tandemDrumBig = function () { this.tone(90, 0.18, 'sine', 0.07, 45); this.tone(180, 0.06, 'triangle', 0.03, 110); };
-Sfx.extra.tandemTick = function (p) { this.tone(700 * p, 0.04, 'square', 0.02); };
-Sfx.extra.tandemPerfect = function (p) { this.tone(880 * p, 0.06, 'triangle', 0.045); this.tone(1320 * p, 0.08, 'triangle', 0.035, null, 0.03); };
-Sfx.extra.tandemGood = function (p) { this.tone(660 * p, 0.06, 'triangle', 0.04); };
-Sfx.extra.tandemOff = function (p) { this.tone(260 * p, 0.07, 'sawtooth', 0.02, 190 * p); };
-Sfx.extra.tandemLight = function () { this.tone(520, 0.14, 'square', 0.04); };
-Sfx.extra.tandemGun = function () { this.tone(1200, 0.05, 'square', 0.05, 300); this.tone(160, 0.2, 'triangle', 0.08, 60); };
-Sfx.extra.tandemWobble = function () { for (let i = 0; i < 4; i++) this.tone(i % 2 ? 340 : 420, 0.07, 'triangle', 0.045, null, i * 0.07); };
-Sfx.extra.tandemRail = function () { this.tone(1400, 0.16, 'sawtooth', 0.012, 700); };
-Sfx.extra.tandemPhew = function () { this.tone(500, 0.16, 'sine', 0.05, 820); };
-Sfx.extra.tandemBump = function () { this.tone(180, 0.1, 'triangle', 0.06, 110); };
-Sfx.extra.tandemBell = function () { [1568, 1568, 1568].forEach((f, i) => { this.tone(f, 0.25, 'sine', 0.05, null, i * 0.16); this.tone(f * 2.4, 0.12, 'sine', 0.015, null, i * 0.16); }); };
-Sfx.extra.tandemWhistle = function () { this.tone(2200, 0.12, 'square', 0.025); this.tone(2400, 0.3, 'square', 0.025, null, 0.14); };
-Sfx.extra.tandemBeep = function () { this.tone(880, 0.08, 'triangle', 0.03); };
-Sfx.extra.tandemCheer = function () { for (let i = 0; i < 8; i++) this.tone(500 + Math.random() * 500, 0.18, 'sawtooth', 0.008, 300 + Math.random() * 400, i * 0.03); };
-Sfx.extra.tandemWin = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.06, null, i * 0.08)); Sfx.extra.tandemCheer.call(this); };
-Sfx.extra.tandemFanfare = function () { [392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.2, 'square', 0.035, null, i * 0.12)); this.tone(1047, 0.4, 'triangle', 0.05, null, 0.5); };
-Sfx.extra.tandemSwap = function () { [523, 659, 784].forEach((f, i) => this.tone(f, 0.1, 'triangle', 0.05, null, i * 0.06)); };
-Sfx.extra.tandemHelp = function () { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };
+Object.assign(MODES.tandem, {
+  backdrop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx + 260, k = tdmPart(x), n = TDM.parts[k + 1], f = n ? clamp((x - n.x + 260) / 260, 0, 1) : 0;
+    if (st.look !== k) { st.look = k; Lumen.look([{ day: 0.8, dayCol: '#dcdcf0' }, { day: 0.76, dayCol: '#cfd4ff' }, { day: 0.8, dayCol: '#f4d8d0' }, { day: 0.8, dayCol: '#cfe8ff' }, { day: 0.76, dayCol: '#d0ece8' }, { day: 0.92, dayCol: '#fff0dc' }][k]); }
+    ctx.save(); this.scene(k, t); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t); } ctx.restore(); return true;
+  },
+  scene(k, t) {
+    const st = G.mst, P = TDM_PAL[k], own = ctx.globalAlpha, cy = tdmHill(Cam.cx) - 4, yaw = (st.yaw || 0), S = (key, o, paint) => GAMES.strip('tdm' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 + k }, o, { x: (o.x || 0) - yaw * (0.4 + o.par) }), paint); if (!st.end) st.yaw = (st.yaw || 0) + st.curl * st.b.v * (G.mode === 'play' ? 0.005 : 0);
+    if (k === 0 || k === 5) { // the hall: the stand across the track, trusses, lamps
+      GAMES.sky('tdm' + k, P.sky, { streaks: 0 }); ctx.globalAlpha = own; S('Far', { par: 0.1, y: 60, vy: 0.2 }, (c, w, h) => { GAMES.stand(c, 0, 40, w, { rows: 8, rh: 24, s: 1.05, dim: 0.42, step: '#33406e', seed: 5 }); c.fillStyle = '#0e1734'; c.fillRect(0, 0, w, 42); for (let i = 0; i < 15; i++) { c.fillStyle = ['#ff7f48', '#639cff', '#ffd447'][i % 3]; c.globalAlpha = 0.5; c.beginPath(); c.moveTo(i * 100 + 20, 36); c.lineTo(i * 100 + 80, 36); c.lineTo(i * 100 + 80, 74); c.lineTo(i * 100 + 50, 88); c.lineTo(i * 100 + 20, 74); c.fill(); c.globalAlpha = 1; } });
+      S('Roof', { par: 0.24, y: -34, vy: 0.2, h: 190, w: 1200 }, (c, w) => { for (let i = 0; i < 4; i++) { const x = i * 300; for (const [a, b] of [[0, 0], [150, 0]]) { Brush.beam(c, x + a, 20, x + a + 150, 20, 11, '#4a5684', 3); Brush.beam(c, x + a, 92, x + a + 150, 92, 9, '#3a4672', 4); Brush.beam(c, x + a, 92, x + a + 75, 20, 7, '#3a4672', 5); Brush.beam(c, x + a + 75, 20, x + a + 150, 92, 7, '#3a4672', 6); } for (const a of [75, 225]) { c.fillStyle = '#1a2344'; c.fillRect(x + a - 2, 92, 4, 18); c.beginPath(); c.moveTo(x + a - 20, 124); c.lineTo(x + a - 9, 108); c.lineTo(x + a + 9, 108); c.lineTo(x + a + 20, 124); c.fill(); c.fillStyle = '#fff4d0'; c.beginPath(); c.ellipse(x + a, 124, 18, 5, 0, 0, 6.3); c.fill(); } } });
+      const o = ((-Cam.cx - yaw * 2) * 0.24 % 150 + 150) % 150; for (let x = o - 75; x < W + 100; x += 150) GAMES.beam(x, 78, Math.PI + Math.sin(x) * 0.08, 330, 190, '#ffe9b8', 0.11 * own); if (k === 5) { for (let i = 0; i < 2; i++) GAMES.beam(200 + i * 560, 540, Math.sin(t * 0.7 + i * 2) * 0.5, 620, 90, i ? '#8fc8ff' : '#ffc890', 0.16 * own); }
+    } else if (k === 1) { GAMES.sky('tdm1', P.sky, { stars: 150, moon: [770, 84, 26, '#fff2d0'], streaks: 5, seed: 4 }); ctx.globalAlpha = own; for (let i = 0; i < 2; i++) GAMES.beam(180 + i * 420, 470, Math.sin(t * 0.3 + i * 2.2) * 0.45, 520, 60, '#9fb8ff', 0.13 * own); S('CA', { par: 0.05, y: 10, vy: 0.08 }, (c, w, h, R, p) => GAMES.city(c, w, 400, R, p, { col: '#2f2f66', n: 30, min: 110, max: 270, k: 0.2, haze: '#a85a78' })); S('CB', { par: 0.13, y: 40, vy: 0.14, x: 300 }, (c, w, h, R, p) => GAMES.city(c, w, 420, R, p, { col: '#222759', n: 22, min: 120, max: 290, k: 0.24, haze: '#6a4a7e' })); S('CC', { par: 0.3, y: 90, vy: 0.3, x: 700, below: '#151a42' }, (c, w, h, R, p) => GAMES.city(c, w, 430, R, p, { col: '#171c48', n: 17, min: 90, max: 230, k: 0.26 })); }
+    else if (k === 2) { GAMES.sky('tdm2', P.sky, { stars: 60, streaks: 14, seed: 9 }); ctx.globalAlpha = own; GAMES.clouds({ id: 'tdm2', lite: '#e89a80', mid: '#8a4a68', dark: '#4a2c56' }, 5, 40, 150, 0.05, 380, 0.7 * own, t, { cy: Cam.cy, seed: 8 }); ctx.globalAlpha = own; S('Hil', { par: 0.08, y: 40, vy: 0.1 }, (c, w, h, R, p) => { const f = Brush.ridge(5, w, 300, 70, 3); Brush.hill(c, w, h, f, { top: '#5a3a68', bot: '#4a2f5a', rim: '#a86a80', seed: 4 }); for (let i = 0; i < 90; i++) { const x = R(0, w), y = f(x) + R(4, 90), s = R(24, 44), q = i; p(x, 40, X => Brush.house(c, X, y, s, { wall: Brush.mix('#7a5070', '#a06a78', R()), roof: '#5a3458', glass: q % 4 ? '#3a2850' : '#ffcf80' }, q)); } p(700, 160, X => { for (const [dx, s] of [[-70, 190], [0, 260], [64, 170]]) Brush.tower(c, X + dx, f(700) + 24, s, { wall: '#7a5474', roof: '#5a3860', glass: '#ffcf80' }, dx + 80); }); }); S('Rof', { par: 0.26, y: 110, vy: 0.26, below: '#3a2444' }, (c, w, h, R, p) => { for (let r = 0; r < 2; r++) for (let i = 0; i < 13; i++) { const x = (i + (r ? 0.5 : 0)) * w / 13, s = R(130, 180), y = 250 + r * 60 + R(-20, 20), q = i + r * 13; p(x, s, X => { c.fillStyle = r ? '#3a2444' : '#4a2e50'; c.fillRect(X - s * 0.45, y - 10, s * 0.9, 300); Brush.house(c, X, y, s, { wall: r ? '#6a4458' : '#70496a', roof: r ? '#5a2e46' : '#623a58', glass: q % 3 ? '#3a2444' : '#ffc878' }, q); }); } }); }
+    else if (k === 3) { GAMES.sky('tdm3', P.sky, { stars: 170, moon: [600, 92, 40, '#f0fbff'], streaks: 6, seed: 6 }); ctx.globalAlpha = own; const hz = 262 + (cy - Cam.cy) * 0.12; S('HA', { par: 0.04, y: -108, vy: 0.12, h: 380 }, (c, w, h, R, p) => GAMES.city(c, w, 372, R, p, { col: '#18375e', n: 34, min: 40, max: 150, k: 0.24, haze: '#2f7a98' }));
+      const g = ctx.createLinearGradient(0, hz, 0, hz + 230); g.addColorStop(0, '#2a7296'); g.addColorStop(0.3, '#16456e'); g.addColorStop(1, '#0a2142'); ctx.fillStyle = g; ctx.fillRect(0, hz, W, H - hz); ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 90; i++) { const h = hash(i, 31), y = hz + 3 + ((h >>> 4) % 1000) / 1000 * 200, d = (y - hz) / 200, x = (((h % 1200) - Cam.cx * (0.04 + d * 0.3) + Math.sin(t * 0.9 + i) * 9) % 1040 + 1040) % 1040 - 40, m = Math.abs(x - 600) < 34 + d * 60; ctx.globalAlpha = own * (m ? 0.75 : 0.28) * (0.6 + 0.4 * Math.sin(t * 2 + i * 1.7)); ctx.strokeStyle = m ? '#f0fbff' : ['#8fd8ff', '#ffd48a', '#8fd8ff'][i % 3]; ctx.lineWidth = 1.4 + d * 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8 + d * 26, y); ctx.stroke(); } ctx.restore(); ctx.globalAlpha = own;
+      S('HB', { par: 0.15, y: 106, vy: 0.16, h: 260, w: 2100, x: 200 }, (c, w, h, R, p) => { for (let i = 0; i < 6; i++) { const x = (i + 0.5) * w / 6, q = i, s = 0.8 + R(0, 0.5); p(x, 230, X => { c.save(); c.translate(X, 200); c.scale(s, s); const col = ['#c9503e', '#2f5a80', '#3f7a6a'][q % 3]; if (q % 2) { c.fillStyle = Brush.dark(col, 0.25); c.beginPath(); c.moveTo(-150, -34); c.lineTo(160, -40); c.lineTo(136, 8); c.lineTo(-136, 8); c.fill(); c.fillStyle = '#e8e4d8'; c.fillRect(-128, -92, 74, 58); c.fillStyle = '#ffd48a'; for (let j = 0; j < 9; j++) if (j % 4) c.fillRect(-122 + (j % 5) * 13, -84 + (j / 5 | 0) * 20, 8, 9); c.fillStyle = '#e8a03a'; c.fillRect(-108, -118, 22, 28); for (let j = 0; j < 8; j++) { c.fillStyle = ['#c9583e', '#3f7ea8', '#d8a03a', '#4f9a78'][(j * 3 + q) % 4]; c.fillRect(-42 + (j % 4) * 44, -58 - (j / 4 | 0) * 22, 42, 20); } } else { c.fillStyle = '#5a3a34'; c.beginPath(); c.moveTo(-104, -26); c.quadraticCurveTo(0, -8, 112, -34); c.lineTo(84, 8); c.lineTo(-80, 8); c.fill(); c.strokeStyle = '#2a2030'; c.lineWidth = 5; for (const x of [-46, 26]) { c.beginPath(); c.moveTo(x, -20); c.lineTo(x, -190); c.stroke(); c.fillStyle = x < 0 ? '#d8d4e0' : '#c4c4d8'; c.beginPath(); c.moveTo(x + 4, -180); c.quadraticCurveTo(x + 74, -120, x + 58, -44); c.lineTo(x + 4, -40); c.fill(); } } c.fillStyle = '#ffe6a8'; circleOn(c, 118, -46, 4); c.fill(); c.fillStyle = 'rgba(255,220,150,0.25)'; c.fillRect(114, 8, 8, 40); c.restore(); }); } });
+      const lx = 180 - Cam.cx * 0.002 % 60; ctx.save(); ctx.translate(lx, hz - 4); ctx.fillStyle = '#17304e'; ctx.beginPath(); ctx.moveTo(-34, 6); ctx.quadraticCurveTo(0, -18, 40, 6); ctx.fill(); ctx.fillStyle = '#d8e4ee'; ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(-6, -78); ctx.lineTo(6, -78); ctx.lineTo(9, -4); ctx.fill(); ctx.fillStyle = '#c9503e'; ctx.fillRect(-8, -34, 16, 12); ctx.fillRect(-7, -60, 14, 11); ctx.fillStyle = '#fff4c8'; ctx.fillRect(-6, -91, 12, 12); ctx.fillStyle = '#17304e'; ctx.beginPath(); ctx.moveTo(-9, -91); ctx.lineTo(0, -102); ctx.lineTo(9, -91); ctx.fill(); ctx.restore(); GAMES.beam(lx, hz - 89, Math.sin(t * 0.6) * 1.4, 420, 90, '#fff4c8', 0.3 * own); ctx.globalAlpha = own; }
+    else { GAMES.sky('tdm4', P.sky, { stars: 130, moon: [240, 90, 24, '#fff6d8'], streaks: 6, seed: 12 }); ctx.globalAlpha = own; S('PA', { par: 0.05, y: 0, vy: 0.08 }, (c, w, h, R, p) => GAMES.city(c, w, 380, R, p, { col: '#1f4060', n: 26, min: 60, max: 190, k: 0.22, haze: '#4a8a86' }));
+      const wx = 640 - ((Cam.cx + yaw) * 0.045) % 90, wy = 206 + (cy - Cam.cy) * 0.1; ctx.save(); ctx.translate(wx, wy); ctx.strokeStyle = '#24506a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-44, 150); ctx.lineTo(0, 0); ctx.lineTo(44, 150); ctx.stroke(); ctx.lineWidth = 3; circle(0, 0, 100); ctx.stroke(); circle(0, 0, 88); ctx.stroke(); for (let i = 0; i < 14; i++) { const a = i * 0.4488 + t * 0.16, cx = Math.cos(a) * 100, sy = Math.sin(a) * 100; ctx.strokeStyle = '#24506a'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cx, sy); ctx.stroke(); ctx.fillStyle = ['#ffb070', '#ff8fa8', '#8fd8ff', '#ffe08a'][i & 3]; rr(cx - 7, sy + 2, 14, 13, 4); ctx.fill(); ctx.fillStyle = '#fff6d0'; circle(Math.cos(a) * 88, Math.sin(a) * 88, 1.9); ctx.fill(); } ctx.restore(); ctx.globalAlpha = own;
+      for (const [key, par, y, n, s0, s1, leaf] of [['PB', 0.14, 60, 40, 110, 180, ['#2c6a78', '#2f7a70', '#4a6a8a']], ['PC', 0.32, 100, 24, 170, 260, ['#24605e', '#2f7060', '#5a5a7e', '#3a7a6a']]]) S(key, { par, y, vy: par, below: '#1a4a4a' }, (c, w, h, R, p) => { const f = Brush.ridge(par * 40, w, 300, 24, 3); for (let i = 0; i < n; i++) { const x = R(0, w), s = R(s0, s1), q = i, l = R.pick(leaf); p(x, s * 0.7, X => Brush.tree(c, X, f(x) + 16, s, { leaf: l }, q + 3, q % 5 === 1 ? 'willow' : 'oak')); } Brush.hill(c, w, h, x => f(x) + 8, { top: '#2f6a62', bot: '#1a4a4a', rim: '#5fa88a', tex: 'grass', seed: 4 }); for (let i = 0; i < 16; i++) { const x = R(0, w), y = f(x) - R(20, 110), col = R.pick(['#ffcf80', '#ff9a8a', '#ffe6a8']); p(x, 30, X => { const q = c.createRadialGradient(X, y, 1, X, y, 26); q.addColorStop(0, Brush.a(col, 0.55)); q.addColorStop(1, Brush.a(col, 0)); c.fillStyle = q; c.fillRect(X - 26, y - 26, 52, 52); c.fillStyle = col; c.beginPath(); c.ellipse(X, y, 5, 6.4, 0, 0, 6.3); c.fill(); }); } }); }
+  },
+
+  // the road, cut into slices that follow the hills and the bend
+  road(st, x0, x1) {
+    const S = 40; for (let x = Math.floor(x0 / S) * S; x < x1; x += S) { if (x + S > TDM.gap[0] && x < TDM.gap[1]) continue; const k = tdmPart(x + 1), cv = tdmRoad(k), sc = cv.width / 1200, a = tdmY(x, 0) - 62, b = tdmY(x + S, 0) - 62, u = ((x % 1200) + 1200) % 1200; ctx.save(); ctx.transform(1, (b - a) / S, 0, 1, x, a); ctx.drawImage(cv, u * sc, 0, S * sc, cv.height, 0, 0, S + 0.9, 540); ctx.restore(); }
+    for (const [p, q] of TDM.stairs) if (q > x0 && p < x1) for (let x = Math.max(p, Math.floor(x0 / 42) * 42); x < Math.min(q, x1); x += 42) { const X = p + Math.floor((x - p) / 42) * 42, a = tdmY(X, 0) - 2, b = a + TDM.RH + 4; ctx.fillStyle = 'rgba(28,14,36,0.5)'; ctx.beginPath(); ctx.moveTo(X, a); ctx.lineTo(X + 13, a + 5); ctx.lineTo(X + 13, b + 5); ctx.lineTo(X, b); ctx.fill(); ctx.fillStyle = 'rgba(255,226,190,0.6)'; ctx.fillRect(X - 3, a, 3.4, TDM.RH + 4); }
+    // the finish line, the start line
+    for (const X of [420, TDM.fin]) if (X > x0 - 60 && X < x1 + 60) for (let j = 0; j < 10; j++) for (let i = 0; i < 3; i++) { ctx.fillStyle = (i + j) & 1 ? '#ffffff' : '#1a1a2c'; ctx.fillRect(X + i * 14, tdmY(X, j / 10), 14.5, 19.5); }
+  },
+  bridge(st, x0, x1, t) { // the drawbridge, both leaves up, and the river underneath
+    const [a, b] = TDM.gap; if (b < x0 - 300 || a > x1 + 300) return; const ya = tdmY(a, 0), yb = tdmY(b, 0), low = Cam.y + H / Cam.z + 20, wy = Math.max(ya, yb) + 250; const g = ctx.createLinearGradient(0, wy - 90, 0, low); g.addColorStop(0, 'rgba(36,110,150,0)'); g.addColorStop(0.25, '#1f6a94'); g.addColorStop(1, '#0a2446'); ctx.fillStyle = g; ctx.fillRect(a - 10, wy - 90, b - a + 20, low - wy + 90); for (let i = 0; i < 14; i++) { const x = a + ((i * 97 + t * 30) % (b - a)), y = wy - 40 + (i * 37) % 130; ctx.fillStyle = 'rgba(190,236,255,0.4)'; ctx.beginPath(); ctx.ellipse(x, y, 24, 2, 0, 0, 6.3); ctx.fill(); }
+    for (const [x, y, s] of [[a, ya, -1], [b, yb, 1]]) { for (let j = 0; j < 9; j++) { ctx.fillStyle = j & 1 ? '#8a3a34' : '#5a2430'; ctx.fillRect(Math.min(x, x + s * 26), y - 6 + j * 22, 26, 22); } ctx.fillStyle = '#2b3a58'; ctx.fillRect(x + (s < 0 ? -26 : 0), y + 190, 26, 200); ctx.fillStyle = '#ffd447'; ctx.fillRect(x + (s < 0 ? -6 : 0), y - 8, 6, 206); }
+  },
+  gate(x, k, t) { // the way from one part into the next: a wall across the road with an arch in it, its near half in front
+    const y = tdmY(x, 1.12), pic = tdmPic('Gat' + k, 230, 760, c => { const col = ['', '#5a6696', '#8a6474', '#4a6c88', '#3f6a5e', '#5a6696'][k]; if (k === 4) { for (let i = 0; i < 9; i++) Brush.bush(c, 115 + Math.sin(i * 2) * 34, 740 - i * 78, 170, { leaf: i & 1 ? '#2f6f5e' : '#3f8a6a' }, i); } else { Brush.stones(c, 30, 0, 170, 760, col, k, { row: k === 2 ? 26 : 34, moss: k === 2 ? 0.8 : 0.1 }); } const g = c.createLinearGradient(30, 0, 200, 0); g.addColorStop(0, 'rgba(8,8,34,0.6)'); g.addColorStop(0.5, 'rgba(8,8,34,0.05)'); g.addColorStop(1, 'rgba(8,8,34,0.5)'); if (k !== 4) { c.fillStyle = g; c.fillRect(30, 0, 170, 760); c.fillStyle = Brush.lite(col, 0.25); c.fillRect(18, 700, 194, 60); c.fillStyle = 'rgba(8,8,34,0.3)'; c.fillRect(18, 744, 194, 16); } c.fillStyle = '#e2574c'; if (k === 1 || k === 5) { c.fillStyle = '#ff7f48'; c.beginPath(); c.moveTo(70, 210); c.lineTo(160, 210); c.lineTo(160, 420); c.lineTo(115, 460); c.lineTo(70, 420); c.fill(); GAMES.star5(c, 115, 320, 32, '#fff3dc'); } else { c.fillStyle = '#2a2036'; c.fillRect(110, 430, 10, 26); Brush.lamp; c.fillStyle = '#ffdf9a'; rrOn(c, 95, 456, 40, 50, 10); c.fill(); c.strokeStyle = '#2a2036'; c.lineWidth = 5; c.stroke(); } }, 1.2); GAMES.put(pic, x - 115, y - 740); if (k !== 1 && k !== 5) Lumen.lamp(x, y - 262, 200, '#ffd08a', 0.9);
+  },
+  sides(st, x0, x1, t) { // houses, stands, trees behind the far pavement; lamps along it
+    const at = (x, d = -0.3) => tdmY(x, d); for (let X = Math.floor(x0 / 944) * 944; X < x1; X += 944) { const k = tdmPart(clamp(X + 472, 0, TDM.end)); if (k !== 0 && k !== 5) continue; GAMES.crowd('tdmSt' + (k ? 1 : 0), X, at(clamp(X + 472, 0, TDM.end)) - 186, 944.6, 200, t + X, k || st.T < 5 ? 0.8 : 0.25, (c, up) => GAMES.stand(c, 0, 0, 944, { rows: 7, rh: 28, s: 1.28, dim: k ? 0.08 : 0.18, step: '#4a5a90', seed: 9, up, aisle: 472 })); }
+    const D = 236; for (let i = Math.floor((x0 - 260) / D); i * D < x1 + 40; i++) {
+      const x = i * D, k = tdmPart(x + D / 2), h = hash(i, 17), y = Math.max(at(x), at(x + D)) + 90, near = TDM.parts.some(q => q.x && Math.abs(q.x - x - D / 2) < 170); if (x < -300) continue;
+      if (k === 0 || k === 5) continue;
+      const old = k === 2; if (k === 1 || old) { if ((h >>> 9) % 9 === 0) { if (old) this.tree(x + D / 2, at(x + D / 2) + 20, h, t); continue; } const v = (h >>> 4) % 10, tall = old ? 440 : 520; GAMES.put(tdmPic('Hou' + (old ? 'o' : '') + v, D + 8, tall, c => { c.translate(4, 0); tdmHouse(c, D, tall, v, old); }, 1.25), x - 4, y - tall + 6); if (v % 3 !== 1) Lumen.lamp(x + 80, y - 140, 120, '#ffc070', 0.35); if (old && i % 3 === 0) { ctx.strokeStyle = 'rgba(30,16,36,0.7)'; ctx.lineWidth = 2; const ya = at(x) - 210, yb = at(x + D) - 230; ctx.beginPath(); ctx.moveTo(x, ya); ctx.quadraticCurveTo(x + D / 2, (ya + yb) / 2 + 44, x + D, yb); ctx.stroke(); for (let j = 1; j < 6; j++) { const u = j / 6, X = x + D * u, Y = (1 - u) * (1 - u) * ya + 2 * u * (1 - u) * ((ya + yb) / 2 + 44) + u * u * yb, w = Math.sin(t * 2 + X) * 0.12; ctx.save(); ctx.translate(X, Y); ctx.rotate(w); ctx.fillStyle = ['#f4ecd8', '#e2806a', '#8fb8e0', '#ffd28a', '#d8a0c0'][(j + i) % 5 < 0 ? 0 : (j + i) % 5]; if (j & 1) { ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.lineTo(9, 8); ctx.lineTo(9, 30); ctx.lineTo(-9, 30); ctx.lineTo(-9, 8); ctx.fill(); } else ctx.fillRect(-9, 0, 18, 24); ctx.restore(); } } }
+      else if (k === 3) { const v = h % 7; if (v < 2) GAMES.put(tdmPic('She' + (h >>> 5) % 4, 250, 440, c => TDM_SCN.shed(c, 250, 440, (h >>> 5) % 4), 1.25), x, y - 434); else if (v < 4) GAMES.put(tdmPic('Box' + (h >>> 5) % 4, 230, 400, c => TDM_SCN.boxes(c, 230, 400, (h >>> 5) % 4), 1.25), x, y - 394); else if (v === 4) GAMES.put(tdmPic('Cra', 300, 470, c => TDM_SCN.crane(c, 300, 470), 1.25), x, y - 464); else for (let j = 0; j < 3; j++) { const X = x + 40 + j * 70, Y = at(X) + 14; GAMES.put(tdmPic('Bol', 40, 40, c => { const g = c.createLinearGradient(8, 0, 32, 0); g.addColorStop(0, '#1c2c46'); g.addColorStop(1, '#7a94b4'); c.fillStyle = g; rrOn(c, 11, 12, 18, 28, 3); c.fill(); rrOn(c, 6, 5, 28, 11, 5); c.fill(); }, 2), X - 20, Y - 34); if (j < 2) { ctx.strokeStyle = '#c8b088'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(X + 6, Y - 20); ctx.quadraticCurveTo(X + 35, Y + 6, X + 64, at(X + 70) - 6); ctx.stroke(); } } }
+      else if (k === 4 && !near) { this.tree(x + 60 + h % 60, at(x + 90) + 8, h, t); if (h % 3 === 0) { const X = x + 190, Y = at(X) + 16; GAMES.put(tdmPic('Ben', 110, 60, c => { for (const X2 of [16, 94]) { c.fillStyle = '#26304c'; c.fillRect(X2 - 3, 14, 6, 46); } Brush.boards(c, 4, 8, 102, 18, '#a8704a', 3, { row: 9 }); Brush.boards(c, 4, 34, 102, 10, '#b87e54', 4, { row: 10 }); }, 1.6), X - 55, Y - 52); for (let j = 0; j < 2; j++) { ctx.save(); ctx.translate(X - 18 + j * 34, Y - 12 - Math.abs(Math.sin(t * 5 + j + X)) * 4); GAMES.fan(ctx, 0, 0, 1.6, Brush.rng(h % 97 + j), Math.sin(t * 3 + j * 2 + X) > 0, 0.1); ctx.restore(); } } }
+    }
+  },
+  kerb(st, x0, x1, t) { // people along the far kerb, in twos and threes, and the lamps
+    const at = (x, d) => tdmY(x, d);
+    const E = 150; for (let i = Math.floor((x0 - 40) / E); i * E < x1 + 40; i++) { const x = i * E + 40, k = tdmPart(x), h = hash(i, 71), y = at(x, -0.12); if (k === 0 || k === 5 || (x > TDM.gap[0] - 120 && x < TDM.gap[1] + 160)) continue; if (i % 3 === 0) { const s = k === 4 ? 150 : 176; ctx.save(); GAMES.put(tdmPic('Lmp' + k, 60, 190, c => { const m = ['', '#232a52', '#3a2436', '#1c3450', '#24423e'][k]; c.fillStyle = m; c.fillRect(27.5, 34, 5, 150); rrOn(c, 21, 170, 18, 18, 4); c.fill(); c.fillRect(24, 96, 12, 5); if (k === 1) { c.strokeStyle = m; c.lineWidth = 4; c.beginPath(); c.moveTo(30, 40); c.quadraticCurveTo(30, 16, 48, 18); c.stroke(); c.fillStyle = '#fff0c0'; c.beginPath(); c.ellipse(48, 24, 11, 6, 0, 0, 6.3); c.fill(); } else { c.fillStyle = '#ffe2a0'; c.beginPath(); c.moveTo(20, 14); c.lineTo(40, 14); c.lineTo(36, 38); c.lineTo(24, 38); c.fill(); c.fillStyle = m; c.beginPath(); c.moveTo(16, 15); c.lineTo(30, 2); c.lineTo(44, 15); c.fill(); c.fillRect(22, 37, 16, 4); } }, 1.8), x - 30, y - 186); ctx.restore(); Lumen.lamp(x + (k === 1 ? 18 : 0), y - 160, 190, TDM_PAL[k].glow, 0.75); }
+      else { const n = 2 + (h & 3) + (h >>> 7) % 2; for (let j = 0; j < n; j++) { const X = x + (j - n / 2) * 21 + (h >>> (j + 3)) % 7, up = Math.sin(t * 5 + X * 0.7) > 0.1 && Math.abs(X - st.b.x) < 700, v = (h >>> j) % 12; GAMES.put(tdmPic('Fan' + v + (up ? 1 : 0), 44, 60, c => GAMES.fan(c, 22, 50, 1.7, Brush.rng(v * 37 + 5), up, 0.05), 2), X - 22, tdmY(X, -0.1) - 50 - (up ? Math.abs(Math.sin(t * 7 + j)) * 5 : 0)); } if (h % 4 === 0) { const col = h & 64 ? PCOL[0] : PCOL[1]; ctx.fillStyle = '#5a4050'; ctx.fillRect(x + 32, y - 86, 3, 84); ctx.fillStyle = col; const w = t * 6 + x; ctx.beginPath(); ctx.moveTo(x + 35, y - 86); for (let q = 0; q <= 5; q++) ctx.lineTo(x + 35 + q * 8, y - 86 + Math.sin(w + q) * q * 0.7); for (let q = 5; q >= 0; q--) ctx.lineTo(x + 35 + q * 8, y - 58 + Math.sin(w + q) * q * 0.7); ctx.fill(); } } }
+  },
+  tree(x, y, h, t) { const v = (h >>> 6) & 7, s = 250 + (v % 3) * 34; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.9 + x) * 0.008); GAMES.put(tdmPic('Tre' + v, 330, 380, c => TDM_SCN.tree(c, 330, 440, v), 1.2), -165, -378); ctx.restore(); for (let j = 0; j < 3; j++) { const X = x - 70 + j * 68, Y = y - s * 0.5 + (j & 1) * 26 + Math.sin(t * 1.4 + j + x) * 4, col = ['#ffb45a', '#ff8a7a', '#ffe08a'][(v + j) % 3]; ctx.strokeStyle = 'rgba(20,40,50,0.6)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(X, Y - 34); ctx.lineTo(X, Y - 12); ctx.stroke(); GAMES.put(tdmPic('Lan' + (v + j) % 3, 34, 40, c => { const g = c.createLinearGradient(0, 4, 0, 36); g.addColorStop(0, Brush.lite(col, 0.4)); g.addColorStop(1, col); c.fillStyle = g; c.beginPath(); c.ellipse(17, 20, 13, 15, 0, 0, 6.3); c.fill(); c.strokeStyle = Brush.a(Brush.dark(col, 0.4), 0.6); c.lineWidth = 1.4; for (const q of [5, 10]) { c.beginPath(); c.ellipse(17, 20, q, 15, 0, 0, 6.3); c.stroke(); } c.fillStyle = '#5a3440'; c.fillRect(10, 3, 14, 4); c.fillRect(10, 33, 14, 4); }, 2), X - 17, Y - 14); if (j === 1) Lumen.lamp(X, Y, 210, col, 0.7); } },
+
+  draw() {
+    const st = G.mst, b = st.b, t = reduceMotion ? 0 : G.clock, z = Cam.z, x0 = Cam.x - 40, x1 = Cam.x + W / z + 60; this.sides(st, x0, x1, t); this.road(st, x0, x1); this.bridge(st, x0, x1, t); this.kerb(st, x0, x1, t); Lumen.mark(); if (b.fall > 0 && b.fall < 1.75) this.bike(b, null, st, t);
+    // all that stands on the road, from the far kerb to the near one
+    const L = []; for (const q of st.items) { if (q.x < x0 - 320) continue; if (q.x > x1 + 320) break; if (q.got || (q.gone && !q.fly)) continue; L.push([q.ramp || q.k === 'wet' || q.k === 'hole' ? -9 + q.d : q.d, 0, q]); } for (const r of st.riv) if (r.x > x0 - 120 && r.x < x1 + 120) L.push([r.d, 1, r]); if (!(b.fall > 0)) L.push([b.d, 2, b]); L.sort((p, q) => p[0] - q[0]);
+    for (const [, k, q] of L) if (k === 0) this.item(q, st, t); else this.bike(q, k === 1 ? q.t : null, st, t);
+    for (let k = 1; k < 6; k++) { const x = TDM.parts[k].x; if (x > x0 - 140 && x < x1 + 140) this.gate(x, k, t); }
+    if (TDM.fin > x0 - 100 && TDM.fin < x1 + 100) { const X = TDM.fin + 20, y = tdmY(X, -0.12), y2 = tdmY(X, 1.06); ctx.fillStyle = '#2a3058'; ctx.fillRect(X - 5, y - 214, 10, 214); ctx.fillStyle = '#e8ecf8'; ctx.beginPath(); ctx.moveTo(X - 12, y - 226); ctx.lineTo(X + 12, y - 226); ctx.lineTo(X + 12, y2 - 200); ctx.lineTo(X - 12, y2 - 200); ctx.fill(); for (let i = 0; i < 22; i++) { ctx.fillStyle = '#1a1a2c'; ctx.fillRect(X - 12 + (i & 1) * 12, y - 226 + i * (y2 - y + 26) / 22, 12, (y2 - y + 26) / 22); } ctx.fillStyle = '#2a3058'; ctx.fillRect(X - 6, y2 - 200, 12, 210); }
+    this.dials(st);
+  },
+  item(q, st, t) {
+    const x = q.x, y = tdmY(x, q.d), s = 1.12, put = (key, w, h, ox, oy, paint, S = s) => { GAMES.put(tdmPic(key, w, h, c => { c.translate(ox, oy); paint(c); }, 1.8), x - ox * S, y - oy * S, w * S, h * S); }, sh = (w, a = 0.3) => { ctx.fillStyle = `rgba(12,8,34,${a})`; ctx.beginPath(); ctx.ellipse(x, y + 1, w, w * 0.2, 0, 0, 6.3); ctx.fill(); };
+    if (q.k === 'star') { const w = Math.cos(t * 3.2 + x * 0.012), Y = y - 36 - q.z + Math.sin(t * 2.6 + x * 0.01) * 4; if (q.z < 60) sh(10, 0.22); ctx.drawImage(softPuff('#ffe08a'), x - 22, Y - 22, 44, 44); ctx.save(); ctx.translate(x, Y); ctx.scale(0.35 + 0.65 * Math.abs(w), 1); GAMES.put(tdmPic('Str', 40, 40, c => { GAMES.star5(c, 20, 21, 16, '#7a4a10'); GAMES.star5(c, 20, 20, 13.4, '#ffd447'); GAMES.star5(c, 18.6, 18, 6.6, '#fffbe0'); }, 2), -20, -20); ctx.restore(); return; }
+    if (q.k === 'fizz') { const Y = Math.sin(t * 3 + x) * 5; sh(15); ctx.drawImage(softPuff('#7fd8ff'), x - 50, y - 76 + Y, 100, 100); ctx.save(); ctx.translate(x, y - 14 + Y); ctx.rotate(Math.sin(t * 2.4) * 0.16); ctx.scale(1.35, 1.35); GAMES.put(tdmPic('Fiz', 40, 60, c => { c.translate(20, 50); TDMart.bottle(c); }, 2.4), -20, -50); ctx.restore(); Lumen.lamp(x, y - 40, 130, '#8fe0ff', 0.7); return; }
+    if (q.fly) { const u = st.T - q.fly; if (u > 1) { q.fly = 0; return; } ctx.save(); ctx.translate(x + u * 420, y - 20 - u * 420 + u * u * 700); ctx.rotate(u * 9); if (q.k === 'cone') GAMES.put(tdmPic('Con', 40, 44, c => { c.translate(20, 38); TDMart.cone(c); }, 1.8), -22, -38, 45, 49); else GAMES.put(tdmPic('Box1', 50, 50, c => { c.translate(25, 46); TDMart.box(c); }, 1.8), -28, -44, 56, 56); ctx.restore(); return; }
+    if (q.k === 'crate' && q.drop) { const u = q.on ? clamp((st.T - q.t0) / 0.62, 0, 1) : 0, Y = q.land ? 0 : (1 - u * u) * 560; ctx.strokeStyle = 'rgba(255,90,70,0.9)'; ctx.lineWidth = 3; if (!q.land) { sh(20 + u * 26, 0.2 + u * 0.3); ctx.beginPath(); ctx.ellipse(x, y, 52, 13, 0, 0, 6.3); ctx.stroke(); } else sh(44); if (q.on) { if (!q.land) { ctx.strokeStyle = '#141c34'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - Y - 80); ctx.lineTo(x, y - Y - 700); ctx.stroke(); } ctx.save(); ctx.translate(0, -Y); put('Crt', 90, 90, 45, 84, TDMart.crate); ctx.restore(); } return; }
+    const hit = q.hit && st.T - q.hit < 0.4 ? Math.sin((st.T - q.hit) * 44) * 0.09 : 0; if (hit) { ctx.save(); ctx.translate(x, y); ctx.rotate(hit); ctx.translate(-x, -y); }
+    switch (q.k) {
+      case 'cone': sh(16); put('Con', 40, 44, 20, 38, TDMart.cone); break;
+      case 'hole': put('Hol', 120, 50, 46, 30, TDMart.hole); for (let i = 0; i < 4; i++) { const u = (t * 0.5 + i / 4 + x * 0.01) % 1; ctx.globalAlpha = (1 - u) * 0.35; ctx.drawImage(softPuff('#dfe6ff'), x - 22 - u * 18 + Math.sin(i + t) * 8, y - u * 90 - 34, 44 + u * 36, 44 + u * 36); } ctx.globalAlpha = 1; break;
+      case 'wall': sh(46); put('Wal', 90, 80, 45, 72, TDMart.wall); if (Math.sin(t * 7 + x) > 0) { ctx.drawImage(softPuff('#ffb03a'), x - 64, y - 94, 60, 60); ctx.drawImage(softPuff('#ffb03a'), x + 4, y - 94, 60, 60); } break;
+      case 'bin': sh(20); put('Bin' + q.art % 3, 50, 76, 25, 70, c => TDMart.bin(c, q.art)); break;
+      case 'box': sh(24); put('Box1', 50, 50, 25, 46, TDMart.box); break;
+      case 'crate': sh(44); put('Crt', 90, 90, 45, 84, TDMart.crate); break;
+      case 'cart': sh(56); put('Car' + (q.art & 3), 120, 118, 60, 112, c => TDMart.cart(c, q.art)); break;
+      case 'melon': case 'barrel': { const m = q.k === 'melon', r = m ? 24 : 26, hop = m && q.on ? Math.abs(Math.sin((st.T - q.t0) * 7)) * 12 : 0; if (m && !q.on) return; sh(22 - hop * 0.4); ctx.save(); ctx.translate(x, y - r - hop); ctx.rotate(m ? q.d * 9 : x / 24); GAMES.put(tdmPic(m ? 'Mel' : 'Bar', 52, 52, c => { c.translate(26, 26); m ? TDMart.melon(c) : TDMart.barrel(c); }, 2), -26 * s, -26 * s, 52 * s, 52 * s); ctx.restore(); break; }
+      case 'hen': { const near = Math.abs(x - st.b.x) < 420, up = near && Math.sin(t * 22 + x) > 0; sh(12); ctx.save(); ctx.translate(0, near ? -Math.abs(Math.sin(t * 11 + x)) * 9 : 0); put('Hen' + (up ? 1 : 0), 50, 44, 25, 38, c => TDMart.hen(c, up), 1.35); ctx.restore(); if (near && !q.cl) { q.cl = 1; Sfx.play('tdmHen'); } break; }
+      case 'goose': case 'gosling': { const baby = q.k === 'gosling', mad = q.mad && st.T - q.mad < 1.5, hop = Math.abs(Math.sin((baby ? 11 : 6) * t + q.art)) * (baby ? 4 : 2); sh(baby ? 10 : 18); ctx.save(); ctx.translate(x, y - hop); ctx.rotate(Math.sin(t * (baby ? 11 : 6) + q.art) * 0.07); GAMES.put(tdmPic('Goo' + (baby ? 'b' : mad ? 'm' : ''), 80, 84, c => { c.translate(36, 78); TDMart.goose(c, baby, mad); }, 2), -36 * 1.2, -78 * 1.2, 96, 100.8); ctx.restore(); break; }
+      case 'log': sh(18); put('Log', 40, 74, 20, 60, TDMart.log); break;
+      case 'rope': { const y0 = tdmY(x, q.d - 0.11), y1 = tdmY(x, q.d + 0.11); ctx.lineCap = 'round'; for (const [col, w] of [['#4a3424', 10], ['#d8b078', 6.5]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= 8; i++) { const u = i / 8; ctx.lineTo(x + Math.sin(u * 9) * 7, y0 + (y1 - y0) * u); } ctx.stroke(); } ctx.strokeStyle = 'rgba(90,60,30,0.6)'; ctx.lineWidth = 1.6; for (let i = 1; i < 12; i++) { const u = i / 12, X = x + Math.sin(u * 9) * 7, Y = y0 + (y1 - y0) * u; ctx.beginPath(); ctx.moveTo(X - 3, Y - 2); ctx.lineTo(X + 3, Y + 2); ctx.stroke(); } break; }
+      case 'wet': { ctx.fillStyle = 'rgba(30,60,110,0.5)'; ctx.beginPath(); ctx.ellipse(x, y, 74, 15, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(150,216,255,0.42)'; ctx.beginPath(); ctx.ellipse(x + 4, y - 2, 64, 11, 0, 0, 6.3); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.8; const u = (t * 0.8 + x) % 1; ctx.beginPath(); ctx.ellipse(x - 12, y, 10 + u * 30, 2 + u * 6, 0, 0, 6.3); ctx.globalAlpha = 1 - u; ctx.stroke(); ctx.globalAlpha = 1; break; }
+      case 'taxi': put('Tax', 170, 96, 85, 88, TDMart.taxi); Lumen.lamp(x + 120, y - 30, 130, '#fff0c0', 0.7); GAMES.beam(x + 82, y - 28, 1.62, 190, 90, '#fff0c0', 0.32); break;
+      case 'tram': sh(230, 0.4); put('Trm', 470, 214, 235, 206, TDMart.tram, 1); GAMES.beam(x - 220, y - 44, -1.64, 330, 130, '#fff0c0', 0.4); Lumen.lamp(x - 300, y - 40, 230, '#fff0c0', 0.8); for (let i = -1; i < 2; i++) Lumen.lamp(x + i * 130, y - 110, 130, '#ffd48a', 0.5); break;
+      case 'ramp': put('Rmp', 140, 80, 70, 58, TDMart.ramp); break;
+    } if (hit) ctx.restore();
+  },
+  // a tandem with its two riders. t0: a rival team, or null for Pip and Bo. Wheels on (x, y - z)
+  bike(o, team, st, t) {
+    const us = !team, s = us ? 1.24 : 1.16, x = o.x, y = tdmY(x, o.d), z = o.z || 0, col = us ? '#ffffff' : team.col, tb = us && o.turbo > 0; if (z < 200) { ctx.fillStyle = `rgba(10,8,34,${0.36 * (1 - z / 240)})`; ctx.beginPath(); ctx.ellipse(x, y + 3, 88 * s * 0.9, 9, Math.atan(tdmSlope(x)), 0, 6.3); ctx.fill(); }
+    if (us && o.draft > 0.4) { ctx.save(); ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const h = hash(i, 9), u = (t * 2.2 + h % 100 / 100) % 1; ctx.strokeStyle = `rgba(190,236,255,${0.55 * Math.sin(u * 3.14) * o.draft})`; ctx.lineWidth = 2.4; const X = x + 150 - u * 330, Y = y - 16 - h % 96; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + 54, Y); ctx.stroke(); } ctx.restore(); }
+    if (tb) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const l = 60 + Math.random() * 90; ctx.fillStyle = ['rgba(120,214,255,0.4)', 'rgba(255,255,255,0.45)', 'rgba(90,140,255,0.4)'][i % 3]; ctx.beginPath(); ctx.moveTo(x - 74, y - z - 40 + i * 4); ctx.quadraticCurveTo(x - 90 - l * 0.5, y - z - 34 + i * 3, x - 84 - l, y - z - 22 + (i - 3) * 5); ctx.quadraticCurveTo(x - 90 - l * 0.5, y - z - 12 + i, x - 74, y - z - 6 + i); ctx.fill(); } ctx.restore(); Lumen.lamp(x - 90, y - z - 26, 190, '#7fd0ff', 0.9); }
+    ctx.save(); ctx.translate(x, y - z); let a = o.a || 0; if (us) { if (o.crash > 0) a += Math.sin(o.crash * 26) * 0.13 * o.crash; if (o.slip > 0) a += Math.sin(o.slip * 30) * 0.05; if (o.jolt) ctx.translate(0, Math.sin(o.jolt * 9) * 3); a -= o.vd * 0.05; if (o.fall > 0) a += (1.9 - o.fall) * 1.3; } else if (o.spin > 0) { ctx.scale(Math.cos(o.spin * 11.4), 1); a += Math.sin(o.spin * 20) * 0.1; } ctx.rotate(a); ctx.scale(s, s); if (us && o.safe > 0 && o.crash <= 0 && Math.sin(st.T * 40) > 0.3) ctx.globalAlpha = 0.6;
+    const wheel = X => { ctx.save(); ctx.translate(X, -22); ctx.rotate(o.wh || 0); GAMES.put(tdmPic('Whl', 48, 48, c => TDMart.wheel(c), 2.4), -24, -24); ctx.restore(); }, cr = o.cr || 0, foot = (bb, k) => [bb + Math.cos(cr + k * 3.1416) * 9, -20 + Math.sin(cr + k * 3.1416) * 9];
+    const leg = (seat, bb, k, cl, far) => { const [fx, fy] = foot(bb, k), hx = seat + 5, hy = -52, mx = (hx + fx) / 2 + 11, my = (hy + fy) / 2 - 5; ctx.lineCap = ctx.lineJoin = 'round'; for (const [c2, w] of [['#17162c', 9], [cl, 6]]) { ctx.strokeStyle = c2; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo(mx + 4, my - 5, mx, my); ctx.quadraticCurveTo(mx - 3, (my + fy) / 2, fx - 1, fy - 3); ctx.stroke(); } ctx.fillStyle = far ? '#c8ccdc' : '#ffffff'; ctx.strokeStyle = '#17162c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(fx + 3, fy - 1.6, 7, 3.6, 0.1, 0, 6.3); ctx.fill(); ctx.stroke(); };
+    const seats = [[1, -32, -20], [0, 6, 18]], cl = id => (us ? Brush.dark(hexOf(PCOL[id]), 0.12) : Brush.dark(team.skin === '#fbfaf6' ? '#3a384e' : team.skin, 0.1)); for (const [id, sx, bb] of seats) if (!us || !(o.up[id] > 4)) leg(sx, bb, 1, Brush.dark(cl(id), 0.35), true); wheel(-54); wheel(54); GAMES.put(tdmPic('Frm' + (us ? 'U' : team.kind), 150, 84, c => { c.translate(74, 78); TDMart.frame(c, us ? '#ff7f48' : col); }, 2.2), -74, -78); if (us) { ctx.fillStyle = '#639cff'; GAMES.star5(ctx, -2, -33, 5, '#ffe08a'); }
+    for (const [id, sx, bb] of seats) { ctx.strokeStyle = '#c8cede'; ctx.lineWidth = 3.4; const f0 = foot(bb, 0), f1 = foot(bb, 1); ctx.beginPath(); ctx.moveTo(f0[0], f0[1]); ctx.lineTo(f1[0], f1[1]); ctx.stroke(); }
+    for (const [id, sx, bb] of seats) {
+      const fly = us ? o.up[id] : 0; if (us) { const tr = z > 24 && o.air > 0.1, tk = o.tuck, e = st.end > 0, bob = Math.sin(cr * 2 + id) * 1.1; ctx.save(); if (fly > 0) ctx.translate(id ? -6 : 8, -fly); GAMES.hero(id, sx + 2, -52 + bob, { s: 1.16, face: 1, pose: 'sit', shade: false, vx: 0, rot: fly > 0 ? Math.sin(fly * 0.05) * 0.8 : e ? 0 : tr ? -0.08 : 0.12 + tk * 0.3 + (tb ? 0.14 : 0), mood: fly > 0 ? 'scared' : o.fall > 0 ? 'scared' : e ? 'happy' : tr ? 'wow' : tb ? 'fierce' : o.rail > 0.3 ? 'sad' : null, stun: o.crash > 0.4 && fly <= 0, hands: fly > 0 ? [[-15, -28], [15, -30]] : e ? [[-14, -31 + Math.sin(t * 9 + id) * 3], [14, -31 - Math.sin(t * 9 + id) * 3]] : tr ? (id ? [[-15, -29], [15, -31]] : [[-14, -30], [28, -10]]) : [[25, -8], [29, -10]] }); ctx.restore(); }
+      else { ctx.save(); ctx.translate(sx + 1, -51 + Math.sin(cr * 2 + id) * 1); ctx.rotate(o.boost > 0 ? 0.2 : 0.05); GAMES.put(tdmPic('Rid' + team.kind, 96, 76, c => { c.translate(42, 68); TDMart.rider(c, team); }, 2.2), -42, -68); ctx.restore(); }
+      if (!us || !(fly > 4)) leg(sx, bb, 0, cl(id), false);
+    }
+    if (us) for (let i = 0; i < Math.min(3, st.hens); i++) { ctx.save(); ctx.translate(-66 + i * 5, -44 - i * 17 - (Math.sin(t * 9 + i) > 0.6 ? 3 : 0)); GAMES.put(tdmPic('Hen0', 50, 44, c => { c.translate(25, 38); TDMart.hen(c, 0); }, 1.8), -25 * 0.8, -38 * 0.8, 40, 35); ctx.restore(); }
+    ctx.restore(); if (us) Lumen.lamp(x + 20, y - z - 40, 170, '#ffe6c8', 0.4); if (us && !tb) GAMES.beam(x + 66, y - z - 62, 1.66 + (o.a || 0), 170, 70, '#fff0c0', 0.16);
+  },
+  // under the bike: the beat (Bo) and the three turbo bottles; round the pedals: the ring that closes on the beat
+  dials(st) {
+    const b = st.b, q = st.p; if (st.end || b.fall > 0 || G.mode !== 'play') return; const y = b.y + 26, x = b.x - 4;
+    ctx.fillStyle = 'rgba(14,16,24,0.72)'; rr(x - 74, y - 11, 148, 22, 11); ctx.fill(); const u = q.ph - Math.floor(q.ph), next = q.foot === 1 ? 0 : 1, bx = x - 44; for (const s of [0, 1]) { const X = bx + (s ? 13 : -13), on = s === next || q.foot < 0; ctx.fillStyle = on ? (u > 0.72 || u < 0.28 ? '#ffffff' : PCOL[1]) : 'rgba(255,255,255,0.22)'; const k = on ? 1 + (q.pop || 0) * 0.15 + (u < 0.2 ? 0.2 : 0) : 0.85; ctx.beginPath(); ctx.moveTo(X + (s ? 6 : -6) * k, y); ctx.lineTo(X + (s ? -4 : 4) * k, y - 6.5 * k); ctx.lineTo(X + (s ? -4 : 4) * k, y + 6.5 * k); ctx.fill(); }
+    for (let i = 0; i < 3; i++) { const X = x - 6 + i * 25, f = clamp(b.fuel * 3 - i, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(X, y - 5, 21, 10, 4); ctx.fill(); if (f > 0) { ctx.fillStyle = f >= 1 ? '#7fdcff' : '#4a8ab0'; rr(X, y - 5, 21 * f, 10, 4); ctx.fill(); if (f >= 1) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; rr(X + 3, y - 3.6, 15, 2.4, 1.2); ctx.fill(); } } }
+    const s = 1.24, cx = b.x - 20 * s, cy = b.y - b.z - 20 * s, e = 1 - u; if (b.crash <= 0 && b.z < 30 && !(b.tuck > 0.5)) { ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.65 * u})`; ctx.lineWidth = 2 + u * 1.6; circle(cx, cy, 13 + e * 30); ctx.stroke(); if (u < 0.16) { ctx.strokeStyle = '#ffd447'; ctx.lineWidth = 3.4; circle(cx, cy, 13 + u * 40); ctx.stroke(); } }
+  },
+  drawTop() { // heads, flowers and railings right in front of the camera
+    GAMES.front(); const st = G.mst, k = tdmPart(Cam.cx), t = reduceMotion ? 0 : G.clock, P = 1500; const sp = GAMES.pic('tdmNear' + (k === 5 ? 0 : k), P, 170, 0.8, c => { const R = Brush.rng(k + 3); if (k === 0 || k === 5 || k === 1) for (let i = 0; i < 15; i++) { if (k === 1 && i % 5 > 2) continue; const x = i * 100 + R(20, 70), s = R(0.9, 1.2), q = R.int(0, 11); Brush.wrap(P, x, 60, X => { c.save(); c.translate(X, 176); c.scale(s, s); TDMart.fanBack(c, q); c.restore(); }); } else if (k === 2) for (let i = 0; i < 8; i++) { const x = i * 187 + R(20, 90), q = i; Brush.wrap(P, x, 110, X => { if (q % 3 === 0) { Brush.barrel(c, X, 180, 110, { wood: '#5a3834' }); Brush.bush(c, X, 98, 90, { leaf: '#3a5a4a' }, q); } else if (q % 3 === 1) { Brush.crate(c, X, 180, 92, { wood: '#6a4638' }); for (let j = 0; j < 6; j++) { c.fillStyle = ['#c4702e', '#a83a3a', '#c8963a'][j % 3]; circleOn(c, X - 30 + j * 12, 82 - (j & 1) * 7, 11); c.fill(); } } else Brush.bush(c, X, 184, 120, { leaf: '#3a4a4e' }, q); }); } else if (k === 3) { c.strokeStyle = '#0c1a30'; c.lineWidth = 9; for (let i = 0; i < 5; i++) { const x = i * 300 + 60; c.fillStyle = '#0c1a30'; c.fillRect(x - 13, 86, 26, 100); circleOn(c, x, 84, 20); c.fill(); c.beginPath(); c.moveTo(x, 104); c.quadraticCurveTo(x + 150, 190, x + 300, 104); c.stroke(); c.fillStyle = 'rgba(160,226,255,0.4)'; c.fillRect(x + 6, 96, 3, 80); } } else { for (let i = 0; i < 12; i++) { const x = i * 125 + R(0, 50), q = i; Brush.wrap(P, x, 110, X => (q % 3 ? Brush.fern(c, X, 186, 140, { leaf: '#17443e' }, q) : Brush.bush(c, X, 190, 150, { leaf: '#1a4a42' }, q))); } Brush.flowers(c, 0, P, () => 172, ['#c87a90', '#d8c08a'], 5, 60, 3); } }); const o = ((-Cam.cx * 1.5 * Cam.z) % P + P) % P, yy = H - (k === 0 || k === 5 || k === 1 ? 122 : 104) + Math.abs(Math.sin(t * 5)) * 3; ctx.globalAlpha = 0.95; for (let x = o - P; x < W; x += P) ctx.drawImage(sp, x, yy, P, 170); ctx.globalAlpha = 1;
+    if (st.b && st.b.v > 520) { ctx.save(); ctx.lineCap = 'round'; const a = clamp((st.b.v - 520) / 200, 0, 1); for (let i = 0; i < 16; i++) { const h = hash(i, 3), u = (t * (2 + h % 5 * 0.4) + h % 97 / 97) % 1, y = (h >>> 6) % H; ctx.strokeStyle = `rgba(255,255,255,${0.3 * a * Math.sin(u * 3.14)})`; ctx.lineWidth = 2; const x = W + 100 - u * (W + 300); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 130, y); ctx.stroke(); } ctx.restore(); }
+    if (k === 4 && !reduceMotion) for (let i = 0; i < 18; i++) { const h = hash(i, 15), x = (((h % 1000) * 1.1 - Cam.cx * 0.5 + Math.sin(t * 0.7 + i) * 40) % 1000 + 1000) % 1000 - 20, y = 130 + (h >>> 9) % 300 + Math.sin(t + i * 2) * 20; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.3); ctx.drawImage(softPuff('#e8ffa0'), x - 9, y - 9, 18, 18); ctx.fillStyle = '#fbffd8'; circle(x, y, 1.6); ctx.fill(); } ctx.globalAlpha = 1;
+  },
+  hud() {
+    const st = G.mst, b = st.b, q = st.p; if (G.mode !== 'play') return; const n = st.end ? st.place : st.pos || 6; HUD.count(0, (c, x, y) => { c.fillStyle = n === 1 ? '#ffd447' : n < 4 ? '#d9dde8' : '#8f97ac'; c.beginPath(); c.moveTo(x - 8, y - 9); c.lineTo(x + 8, y - 9); c.lineTo(x + 6, y + 1); c.quadraticCurveTo(x, y + 6, x - 6, y + 1); c.fill(); c.fillRect(x - 2, y + 2, 4, 5); c.fillRect(x - 6, y + 7, 12, 3); }, tdmOrd(n) + ' of 6');
+    // the whole race on one line
+    const lx = W / 2 - 150, L = 300, at = x => lx + clamp(x / TDM.fin, 0, 1) * L; ctx.fillStyle = 'rgba(14,16,24,0.62)'; rr(lx - 12, 12, L + 24, 16, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.25)'; rr(lx, 18.5, L, 3, 1.5); ctx.fill(); for (const p of TDM.parts) if (p.x) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(at(p.x) - 1, 15, 2, 10); } for (const r of st.riv) { ctx.fillStyle = r.t.col; circle(at(r.x), 20, 4); ctx.fill(); } ctx.fillStyle = '#ffffff'; circle(at(b.x), 20, 6.4); ctx.fill(); ctx.fillStyle = PCOL[0]; ctx.beginPath(); ctx.arc(at(b.x), 20, 5, -1.57, 1.57); ctx.fill(); ctx.fillStyle = PCOL[1]; ctx.beginPath(); ctx.arc(at(b.x), 20, 5, 1.57, 4.71); ctx.fill();
+    if (st.end || b.fall > 0) return; const sl = tdmSlope(b.x), next = q.foot === 1 ? 0 : 1;
+    const bt = { at: [b.x - 46, b.y - b.z - 116] }, pt = { at: [b.x + 46, b.y - b.z - 116] }; if ((st.T < 14 || q.pw < 0.16) && b.crash <= 0 && !(sl > 0.1)) HUD.prompt(1, next ? 'right' : 'left', st.T < 5 ? 'On the beat!' : 'Pedal!', bt); else if (sl > 0.12 && b.tuck < 0.3 && b.z < 4) HUD.prompt(1, 'down', 'Tuck!', bt); else if (b.fuel > 0.99 && b.turbo <= 0 && b.x < 48000) HUD.prompt(1, 'act', 'Turbo!', bt); if (b.x > 47300 && b.x < TDM.gap[0] && b.turbo <= 0 && b.fuel > 0.33) HUD.prompt(1, 'act', b.x > 47900 ? 'NOW! Turbo!' : 'Turbo at the edge!', bt);
+    if (b.rail > 0.25) HUD.prompt(0, b.d < 0.5 ? 'down' : 'jump', 'Steer!', pt); else if (st.T < 7 && b.v > 120 && st.T > 2.5) HUD.prompt(0, 'jump', 'Steer!', pt); else { const o = st.hopHint > 5 ? null : st.items.find(q2 => q2.x > b.x + 90 && q2.x < b.x + 280 && q2.h < 32 && !q2.soft && !q2.slip && !q2.ramp && !q2.got && q2.w && Math.abs(q2.d - b.d) < 0.12); if (o) { HUD.prompt(0, 'act', 'Hop!', pt); if (!o.hint) { o.hint = 1; st.hopHint = (st.hopHint || 0) + 1; } } }
+  },
+});

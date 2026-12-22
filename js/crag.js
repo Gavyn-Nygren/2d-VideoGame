@@ -77,7 +77,7 @@ const CragLand = {
   path() { if (this._p) return this._p; const P = new Path2D(); for (const l of this.lines) { l.p.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); for (const t of l.tail) P.lineTo(t[0], t[1]); P.closePath(); } return (this._p = P); },
   grow() {
     if (this.grown) return this.grown; const out = [], R = Brush.rng((this.o.seed || 5) + 77);
-    (this.o.grow || []).forEach((g, gi) => { for (const l of this.lines) { let next = R(0, g.every); for (const s of l.e) { next -= s.l; if (next > 0) continue; next = g.every * R(0.45, 1.55); const up = -s.ny; if (g.up >= 0 ? up < g.up : up > g.up) continue; const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; if (x < (g.from || -1e9) || x > (g.to || 1e9) || y < (g.y0 === undefined ? -1e9 : g.y0) || y > (g.y1 || 1e9)) continue; const S = R(g.s[0], g.s[1]); out.push({ g, x: x - s.nx * 3, y: y - s.ny * 3, a: Math.atan2(s.ny, s.nx) * (g.stand ? 0 : 1) + (g.stand ? 0 : 1.5708), s: S, b: (g.box || 1.3) * S, seed: Math.floor(R(1, 1e6)), gi }); } } });
+    (this.o.grow || []).forEach((g, gi) => { for (const l of this.lines) { let next = R(0, g.every); for (const s of l.e) { next -= s.l; if (next > 0) continue; next = g.every * R(0.45, 1.55); const up = -s.ny; if (g.side ? Math.abs(up) > 0.6 : g.up >= 0 ? up < g.up : up > g.up) continue; const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; if (x < (g.from || -1e9) || x > (g.to || 1e9) || y < (g.y0 === undefined ? -1e9 : g.y0) || y > (g.y1 || 1e9)) continue; const S = R(g.s[0], g.s[1]); out.push({ g, x: x - s.nx * 3, y: y - s.ny * 3, a: Math.atan2(s.ny, s.nx) * (g.stand ? 0 : 1) + (g.stand ? 0 : 1.5708), s: S, b: (g.box || 1.3) * S, seed: Math.floor(R(1, 1e6)), gi }); } } });
     return (this.grown = out);
   },
   draw(o = {}) {
