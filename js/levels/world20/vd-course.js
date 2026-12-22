@@ -44,7 +44,7 @@ function vdCourse() {
   let i = 0; for (let k = 0; k <= n; k++) { const x = x0 + k * S; while (i < P.length - 2 && P[i + 1][0] < x) i++; const a = P[i], b = P[i + 1], h = Math.max(1, b[0] - a[0]), u = clamp((x - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u; tab[k] = (2 * u3 - 3 * u2 + 1) * a[1] + (u3 - 2 * u2 + u) * h * tg[i] + (3 * u2 - 2 * u3) * b[1] + (u3 - u2) * h * tg[i + 1]; }
   Q.f = x => { const q = clamp((x - x0) / S, 0, n - 1), k = Math.floor(q); return tab[k] + (tab[k + 1] - tab[k]) * (q - k); };
   Q.slope = x => Math.atan2(Q.f(x + 7) - Q.f(x - 7), 14); Q.up = up; Q.down = down;
-  Q.lavas = [[3566, 4412, 4420], [5994, 6252, 2770], [6608, 6872, 2770], [7148, 7412, 2770], [7724, 8552, 2960]];
+  Q.lavas = [[3566, 4412, 4420], [5994, 6252, 2740], [6608, 6872, 2740], [7148, 7412, 2740], [7724, 8552, 2960]];
   Q.tees = [{ x: 7620, ring: [0] }, { x: 8780, ring: [1] }, { x: 9240, ring: [2] }];
   Q.rings = [{ x: 8060, y: 2230, a: -0.12, v: 1010 }, { x: 8905, y: 2150, a: -1.42, v: 1060 }, { x: 9560, y: 1560, a: -0.62, v: 1080 }];
   Q.gates = [X.g1, X.g2, X.g3];

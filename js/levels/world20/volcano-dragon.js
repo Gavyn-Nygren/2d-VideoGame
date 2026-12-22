@@ -72,7 +72,7 @@ MODES.dragon = {
       cake: { at: 'cart', x: X.cart, y: Q.f(X.cart) - 58 }, home: { s: 0 }, ret: 0, bridge: { on: false, front: X.bridge[0], cut: 0 }, lift: { y: Q.f(X.lift + 20) - 2, want: 0, v: 0, on: false, ev: 0, still: 0 },
       tub: { k: 0, hp: [4, 5, 3], pil: [0, 0, 0], s: 'sit', t: 0, n: 0, barrel: null, bT: 0, foam: 0 }, tee: { k: 0, on: false, a: 0.6, p: 0, up: 1, ch: false, hitT: 0, bridge: 0, lift: 0, gong: 0, shots: 0, bat: 0 }, den: { hp: 9, open: 0, t: 0, s: '', drop: 0 }, race: { leg: 0, go: 0, lift: [0, 0] }, end: { t: 0, blown: 0 },
     });
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); for (const [a, b, y] of Q.lavas) Pools.add({ x: a - 14, y, w: b - a + 28, h: 420, kind: 'lava' });
     this.layout(st); this.jumpTo(st, part); this.camera(st, 0, true); this.mirror(st);
   },
   hero0(k, x) { const y = VDW().f(x); return { k, x, y, vx: 0, vy: 0, face: 1, on: true, plat: null, coy: 0, buf: 0, sh: 0, shT: 9, sw: 0, hit: false, stun: 0, safeT: 0, mood: '', moodT: 0, mode: 'walk', t: 0, safe: [x, y], soot: 0, rot: 0, sq: 0, cheer: 0, slow: 1, trick: 0, spill: 0, boost: 0, tuck: 0, air: false, airT: 0 }; },
@@ -161,7 +161,7 @@ MODES.dragon = {
       h.stun = Math.max(0, h.stun - dt); h.safeT -= dt; h.moodT -= dt; if (h.moodT <= 0) h.mood = ''; h.sq *= Math.exp(-dt * 9); h.soot = Math.max(0, h.soot - dt);
       if (h.mode !== 'walk') this[h.mode + 'Step'](st, h, dt, I, tap); else { this.arms(st, h, dt, I, tap); this.walk(st, h, dt, I); }
     }
-    this.breath(st, dt); this.flying(st, dt); this[st.part](st, dt); this.dragon(st, dt); this.layout(st); this.candles(st);
+    this.breath(st, dt); this.flying(st, dt); this[st.part](st, dt); this.dragon(st, dt); this.layout(st); this.candles(st); Pools.step();
     this.camera(st, dt, false); this.mirror(st);
   },
   hotStep(st, h, dt) { h.t += dt; const T0 = 0.95, u = Math.min(1, h.t / T0), e = u; h.x = h.x0 + (h.x1 - h.x0) * e; h.y = h.y0 + (h.y1 - h.y0) * e - h.arc * 4 * u * (1 - u) * 0.62; h.rot = u * 6.283 * (h.x1 < h.x0 ? -1 : 1); if (Math.random() < dt * 60) FX.smoke(h.x, h.y - 6, 1, 'rgba(70,60,66,0.6)', 7); if (u >= 1) { Object.assign(h, { mode: 'walk', vx: 0, vy: 0, on: true, rot: 0, y: h.y1, sq: 0.25, safeT: 1.3, stun: 0.1 }); FX.dust(h.x, h.y, 0, 6); Sfx.play('land'); } },
@@ -172,10 +172,11 @@ MODES.dragon = {
   eye(st) {
     const Q = VDW(), X = VDX, [p, b] = st.h, c = st.c, m = this.mid(st), a = Math.min(p.x, b.x), z0 = Math.max(p.x, b.x), y = (p.y + b.y) / 2, fit = (l, r, z, k = 0.56) => clamp(W / (r - l), k, z), gap = z0 - a, S = this.part; void S;
     if (st.part === 'home') { if (st.home.s < 4) return { x: 560, y: Q.f(560) - 150, z: 1.02 }; return { x: m + 220, y: y - 120, z: 0.96 }; }
-    if (st.part === 'slope') return { x: m + 210, y: y - 150, z: fit(a - 260, z0 + 760, 0.9) };
+    if (st.part === 'slope' && st.sl.s === 1) { const u = clamp((z0 - 2300) / 640, 0, 1); return { x: m + 210 - 30 * u, y: (y - 150) * (1 - u) + (y + 3480) / 2 * u, z: 0.88 - 0.16 * u }; }
+    if (st.part === 'slope') return st.sl.s ? { x: m + 210, y: y - 150, z: 0.86 } : { x: m + 200, y: y - 205, z: 0.82 };
     if (st.part === 'bridge') return { x: m + (st.bridge.on && st.bridge.t < 0.9 ? -40 : 170), y: Math.min(y, 3930) - 90, z: fit(a - 330, z0 + 560, 0.92) };
     if (st.part === 'lift') { const L = st.lift, L1 = L.now === 'L' ? -130 : L.now === 'R' ? 60 : -30; return { x: (L.y > 3850 ? (m + X.lift) / 2 : X.lift + 96) + L1, y: L.done ? y - 70 : L.y - 130, z: L.now ? 0.94 : 1.02 }; }
-    if (st.part === 'tub') { const U = st.tub, k = U.k, px = VD_PIL[k], u = clamp((z0 - 5480) / 200, 0, 1); return { x: U.s === 'gone' ? m + 160 : (m * 0.5 + px * 0.5) + 30 * u, y: 2480 - 10 * u, z: U.s === 'gone' ? 0.9 : fit(Math.min(a, px) - 330, Math.max(z0, px) + 330, 0.84, 0.66) }; }
+    if (st.part === 'tub') { const U = st.tub, k = U.k, px = VD_PIL[k], u = clamp((z0 - 5480) / 200, 0, 1); return { x: U.s === 'gone' ? m + 160 : (m * 0.5 + px * 0.5) + 30 * u, y: U.s === 'gone' ? y - 130 : 2424 + 40 * (1 - u), z: U.s === 'gone' ? 0.9 : fit(Math.min(a, px) - 330, Math.max(z0, px) + 330, 0.82, 0.66) }; }
     if (st.part === 'golf') { const E = st.tee, t = Q.tees[E.k]; if (p.mode === 'ball') return { x: (p.x * 2 + b.x) / 3 + 90, y: Math.min(p.y, y) + 20, z: fit(b.x - 160, p.x + 380, 0.86, 0.6), r: 5 }; if (E.gong && E.gong < 2.6) return { x: X.gong[0] - 150, y: 1640, z: 0.86 }; if (E.on || E.near) { const w = [900, 640, 1240][E.k], h = [130, 330, 190][E.k]; return { x: t.x + w * 0.42, y: Q.f(t.x) - h, z: [0.8, 0.72, 0.68][E.k] }; } const up = E.k === 1 && Math.abs(p.y - b.y) > 300; return { x: m + (up ? 40 : 170), y: y - 110, z: up ? clamp(H / (Math.abs(p.y - b.y) + 330), 0.5, 0.86) : fit(a - 260, z0 + 420, 0.92) }; }
     if (st.part === 'den') { const D = st.den; if (D.s === 'look') return { x: 11010, y: 1690, z: 1.12 }; if (D.s === 'shake') return { x: 11240, y: 1690, z: 0.94 }; if (D.s === 'trap') return { x: (m + 11330) / 2, y: 1690, z: fit(a - 200, 11760, 0.94) }; if (D.s === 'free') return { x: 11330, y: 1690, z: 0.92 }; return { x: m + 210, y: y - 130, z: 0.98 }; }
     if (st.part === 'surf') { const w = st.race.leg >= 2, v = Math.max(p.vx, b.vx), air = p.x > X.lip || b.x > X.lip; return { x: m + (w ? 90 : 230), y: (air ? y + 60 : y * 0.6 + Q.f(m) * 0.4) - 50, z: air ? 0.62 : fit(a - (w ? 420 : 190), z0 + 560, 0.86 - clamp((v - 500) / 3000, 0, 0.06), 0.52), r: 6, vx: (p.vx + b.vx) / 2 }; }
@@ -191,14 +192,14 @@ MODES.dragon = {
   breathe(st, o = {}) { const c = st.c, m = this.target(st, o); st.br = Object.assign({ s: 'aim', t: 0, aim: 1.15, blow: 1, x: m.x, y: m.y, len: 0, hit: [0, 0], wide: 0, block: 0, safe: false }, o); Sfx.play('vdInhale', st.br.aim); void c; },
   target(st, o) { if (o.x !== undefined) return { x: o.x, y: o.y }; const L = st.h.filter(h => h.mode === 'walk' || h.mode === 'tee'), a = L.length ? L : st.h; return { x: a.reduce((s, h) => s + h.x, 0) / a.length, y: a.reduce((s, h) => s + h.y, 0) / a.length - 18 }; },
   breath(st, dt) {
-    const b = st.br, c = st.c; c.puff = 0; if (!b) { c.glow = 0; if (c.jaw > 0.9) c.jaw = 0; return; } b.t += dt; const m = Cinder.mouth(c), q = this.target(st, b), pip = st.h[0];
+    const b = st.br, c = st.c; c.puff = 0; if (!b) { c.glow = 0; if (c.jaw > 0.9) c.jaw = 0; return; } b.t += dt; const m = Cinder.mouth(c), q = this.target(st, b), pip = st.h[0], lift = st.part === 'lift';
     if (b.s === 'aim') {
-      const u = b.t / b.aim; c.glow = Math.min(1, u * 1.2); c.puff = u > 0.35 ? Math.min(1, (u - 0.35) * 2.4) : 0; c.jaw = u < 0.35 ? 0.5 : 0; c.eye = 'angry'; if (b.aim - b.t > 0.22) { b.x += (q.x - b.x) * Math.min(1, dt * 6); b.y += (q.y - b.y) * Math.min(1, dt * 6); }
+      const u = b.t / b.aim; c.glow = Math.min(1, u * 1.2); c.puff = u > 0.35 ? Math.min(1, (u - 0.35) * 2.4) : 0; c.jaw = u < 0.35 ? 0.5 : 0; c.eye = 'angry'; if (b.aim - b.t > 0.22 || lift) { b.x += (q.x - b.x) * Math.min(1, dt * 7); b.y += (q.y - b.y) * Math.min(1, dt * (lift ? 14 : 7)); }
       if (Math.random() < dt * 30) { const a = Math.random() * 6.28, r = 60 + Math.random() * 60; fxAdd({ kind: 'spark', x: m.x + Math.cos(a) * r, y: m.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, life: 0.3, col: '#ffb04a', size: 2, grav: 0 }); }
       if (b.t >= b.aim) { b.s = 'blow'; b.t = 0; Sfx.play('vdFire', b.blow); fxShake(0.16); c.jaw = 1; b.len = 0; }
       return;
     }
-    const u = b.t / b.blow; c.jaw = 1; c.glow = 1; b.x += clamp(q.x - b.x, -70 * dt, 70 * dt); b.y += clamp(q.y - b.y, -70 * dt, 70 * dt);
+    const u = b.t / b.blow; c.jaw = 1; c.glow = 1; b.x += clamp(q.x - b.x, -70 * dt, 70 * dt); b.y += clamp(q.y - b.y, (lift ? -260 : -70) * dt, 70 * dt);
     const dx = b.x - m.x, dy = b.y - m.y, D = Math.hypot(dx, dy) || 1, nx = dx / D, ny = dy / D, full = D + 150; b.len = Math.min(full, b.len + 1500 * dt); b.a = Math.atan2(ny, nx); b.m = m; b.block = 0;
     const part = h => { const ex = h.x - m.x, ey = h.y - 18 - m.y; return { al: ex * nx + ey * ny, la: Math.abs(ex * ny - ey * nx) }; }, wide = al => 24 + al * 0.11 + b.wide;
     // the shield: it must be up, and towards him (from high above any way will do)

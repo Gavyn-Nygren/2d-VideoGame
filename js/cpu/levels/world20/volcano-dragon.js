@@ -47,7 +47,7 @@
     },
     golfPip(S, me, ot, st, out, go, tap, walls) {
       const E = st.tee, X = VDX, Q = VDW(); if (me.mode === 'tee') return out; if (E.k > 2) { if (st.den.open >= 1) go(X.door + 200); return out; } const t = Q.tees[E.k];
-      if (E.k === 0 && me.x > 8560) { if (!E.bridge) { if (go(X.chain, 20)) tap(0.3); } return out; } if (E.k === 1 && me.y < 1900) { if (!E.lift) { if (go(X.winch, 20)) tap(0.3); } else go(9180); return out; } if (go(t.x, 14) && near(ot.x, me.x, 420)) tap(0.3); walls(); return out;
+      if (E.k === 0 && E.bridge >= 1) { go(8700); return out; } if (E.k === 0 && me.x > 8560) { if (!E.bridge) { if (go(X.chain, 20)) tap(0.3); } return out; } if (E.k === 1 && E.lift && me.y > 1900) { go(8928, 10); return out; } if (E.k === 1 && me.y < 1900) { if (!E.lift) { if (go(X.winch, 20)) tap(0.3); } else go(9180); return out; } if (go(t.x, 14) && near(ot.x, me.x, 420)) tap(0.3); walls(); return out;
     },
     golfBo(S, me, ot, st, out, go, tap, walls) {
       const E = st.tee, X = VDX, Q = VDW(); if (E.k > 2) { if (st.den.open >= 1) go(X.door + 120); return out; } const t = Q.tees[E.k];
