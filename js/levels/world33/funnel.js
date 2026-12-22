@@ -103,3 +103,4 @@ const FUNNEL = {
     ctx.restore();
   },
 };
+KEPT.push(() => { FUNNEL._reel = {}; });
