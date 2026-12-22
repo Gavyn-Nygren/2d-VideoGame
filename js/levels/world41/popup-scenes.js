@@ -880,7 +880,7 @@
     const blobs = [0, 1].map(id => { const b = K3D.blob(PCOL[id]); K.add(b); return b; });
     const rig = K3D.cams.follow({ pitch: (pg.cam && pg.cam.pitch) || 50, heading: K3D.heading || 0, fov: 28, min: 13, max: 24 });
     const lips = guardLips(K, st);
-    st.view = { K, d, worm, lines, marks, pencil, pBlob, heroes, blobs, rig, lips, t: 0, turn: null, dip: 0, finT: 0 };
+    st.view = { K, pg, d, worm, lines, marks, pencil, pBlob, heroes, blobs, rig, lips, t: 0, turn: null, dip: 0, finT: 0 };
     rig.snap();
     update(K, st, 0);
     rig.snap();
@@ -919,7 +919,7 @@
   const tmpA = new T.Vector3(), tmpB = new T.Vector3();
   function update(K, st, dt) {
     const v = st && st.view;
-    if (!v || v.K !== K) return;
+    if (!v || v.K !== K || v.pg !== st.pg) return; // (the rules are a page ahead until the scene is built again)
     const S = S0(), M = MODES.popcarry, ps = G.players, pg = st.pg;
     v.t += dt;
     // the page's pop-ups spring up when it opens, and fold flat as it turns
