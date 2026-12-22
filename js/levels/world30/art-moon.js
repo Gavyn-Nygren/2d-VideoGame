@@ -158,6 +158,6 @@ const TTHMN = (() => {
     for (const b of ph.beacons) { circle(x, y0 + (y1 - y0) * (b.y - K.startY) / span, 4 * z); ctx.fillStyle = b.got ? '#9fe07f' : '#6fe9ff'; ctx.fill(); } tthDrawLoot('flag', x + 3 * z, ry + rh - 15 * z, 0.62 * z, 0); const Yl = y0 + (y1 - y0) * lf, Yt = y0 + (y1 - y0) * tf; rr(x + 3 * z, Yt - 10 * z, 9 * z, 8 * z, 1.5); ctx.fillStyle = '#7a4ab0'; ctx.fill(); ctx.fillRect(x - 0.5 * z, Yt - 3.4 * z, 16 * z, 3 * z); ctx.fillStyle = '#ffd24a'; ctx.fillRect(x + 3 * z, Yt - 5.4 * z, 9 * z, 2 * z); poly(ctx, [[x - 15 * z, Yl - 5 * z], [x - 3 * z, Yl - 5 * z], [x, Yl + 5 * z], [x - 18 * z, Yl + 5 * z]]); ctx.fillStyle = '#ffd86a'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
     const sy = ry + rh + 6 * z, v = Math.max(0, Math.round(L.vy)), col = L.vy > K.bumpV ? '#ff7a84' : L.vy > K.land.v ? '#ffd23f' : '#9fe07f'; pill(rx - 8 * z, sy, rw + 8 * z, 38 * z, 11); ctx.strokeStyle = col; ctx.lineWidth = 2; rr(rx - 8 * z, sy, rw + 8 * z, 38 * z, 11); ctx.stroke(); lab('Speed', rx + rw / 2 - 4 * z, sy + 11 * z, 11 * z, '#ffe6b0'); lab(String(v), rx + rw / 2 - 4 * z, sy + 26 * z, 16 * z, col); ctx.restore();
   }
-  return { backdrop, back, draw, top, hud };
+  return { backdrop, back, draw, top, hud, earth };
 })();
 const tthMoonBackdrop = st => TTHMN.backdrop(st), tthMoonDrawBack = st => TTHMN.back(st), tthMoonDraw = st => TTHMN.draw(st), tthMoonDrawTop = st => TTHMN.top(st), tthMoonHud = st => TTHMN.hud(st);
