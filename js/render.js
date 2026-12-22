@@ -1710,7 +1710,7 @@ function drawNameTags(alpha, card) {
   const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
   const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
   const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
-  let row = 0; // moved tags share one row, under the lowest of those heroes
+  let was = null, row = 0; // (was: the tag drawn before this one) moved tags share one row, under the lowest of those heroes
   for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
   for (const p of G.players) {
     if (!p.alive) continue;
@@ -1718,6 +1718,8 @@ function drawNameTags(alpha, card) {
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
     const up = moved(p);
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;
+    if (was && Math.abs(x - was.x) < hw + was.hw + 2 && Math.abs(y - was.y) < 21) y = up ? was.y + 21 : was.y - 21; // (heroes at one place: one tag above the other)
+    was = { x, y, hw };
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.fillStyle = PCOL[p.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
     ctx.beginPath();
