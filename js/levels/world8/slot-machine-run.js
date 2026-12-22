@@ -197,6 +197,9 @@ MODES.slots = {
   },
   onKill(p) {
     const st = G.mst; if (st.ride && !st.ride.over) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tray.x + 40 + p.id * 60, y: st.tray.y - 60 }; p.trayBack = 1; return; }
+    // two falls in a row far behind a partner who stands on firm ground: come back next to them
+    const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]);
+    if (!st.flood && o.alive && q && q.x - p.x > 700) { if (++n[p.id] >= 2) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
     if (!st.flood) return; const s = [[202, 17], [215, 17], [229, 17], [248, 15]].filter(q => q[0] * T <= Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x + 30 : 0)).pop() || [202, 17]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; st.flood.x = Math.min(st.flood.x, s[0] * T - 330);
   },
 
