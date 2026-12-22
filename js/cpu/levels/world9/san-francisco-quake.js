@@ -13,7 +13,8 @@
     const out = {}, [x] = spot(M, q, h), [ox, oy] = spot(M, q, oh), past = x > q.x1 && h.g !== q.seg, them = oh.out ? st.them : ox > q.x1 && oh.g !== q.seg || !!q.hotel && oy < q.y - 60, go = X => { const d = X - x; if (Math.abs(d) > 7) out[d < 0 ? 'left' : 'right'] = true; return Math.abs(d) <= 20; }; st.them = them;
     if (past && them) return null;
     if (h.g === q.seg) { out.right = true; return out; }
-    if (past) { if (go(q.ropes[1])) { out.act = true; if (cpuFor(st, 'come', true, dt) > 0.6) cpuSay(p, 'Come over, I’ve got it!', 2); } return out; }
+    if (past) { if (go(q.ropes[1] + (q.hotel && x > q.ropes[1] ? 24 : 0))) { // (in the hotel the stairs start right beside the rope)
+      out.act = true; if (cpuFor(st, 'come', true, dt) > 0.6) cpuSay(p, 'Come over, I’ve got it!', 2); } return out; }
     const cross = () => { if (q.up > 0.93) { out.right = true; return out; } go(q.x0 - 14); if (cpuFor(st, 'ask', oh.g && !q.was, dt) > 2.2) cpuSay(p, 'Hold the rope!', 2); return out; };
     if (them) return cross(); cpuFor(st, 'come', false, dt);
     if (q.hold === 1 - p.id) st.goT = 1.2; else st.goT = (st.goT || 0) - dt; if (h.g && (info.partnerCpu ? p.id === 0 : st.goT > 0)) return cross();
@@ -25,10 +26,12 @@
     const out = {}, [x, y] = MODES.quake.local(M, h.x, h.y), g = h.g; if (!g) { out.jump = h.vy < 0; const d = st.dir || 0; if (d) out[d < 0 ? 'left' : 'right'] = true; return out; }
     // the other one is back before the second plank: down again to hold the rope
     const lost = !M.fall && !oh.out && MODES.quake.local(M, oh.x, oh.y), need = lost && lost[1] > -2 * SFQ.hotel.h - 30 && lost[0] < SFQ.plank2[1] - 20, above = g.k > 2 || g.k === 2 && g.kind !== 'floor';
-    if (above && need && cpuFor(st, 'need', true, dt) > 1) { if (g.kind === 'stair') { out.down = true; return out; } const d = 540 - x; if (Math.abs(d) > 16) out[d < 0 ? 'left' : 'right'] = true; else { out.down = true; cpuSay(p, 'Coming back for you!', 3); } return out; } if (!need) cpuFor(st, 'need', false, dt);
+    // or it is still behind the wardrobe, which takes two: all the way down
+    if (lost && !M.robe.gone && g.k >= 2 && lost[1] > -1.6 * SFQ.hotel.h && cpuFor(st, 'robe', true, dt) > 1) { out.down = true; if (g.k === 2) cpuSay(p, 'Coming back for you!', 3); return out; }
+    if (above && need && cpuFor(st, 'need', true, dt) > 1) { if (g.kind === 'stair') { out[g.k === 2 ? 'right' : 'down'] = true; return out; } const d = 540 - x; if (Math.abs(d) > 16) out[d < 0 ? 'left' : 'right'] = true; else { out.down = true; cpuSay(p, 'Coming back for you!', 3); } return out; } if (!need) cpuFor(st, 'need', false, dt);
     if (g.kind === 'stair') { st.dir = g.up ? 1 : -1; out[g.up ? 'right' : 'left'] = true; return out; }
     if (g.kind === 'roof') { st.dir = 0; if (M.fall) return out; to(out, h, SFQ.hotel.x + 190 + p.id * 50, 12); return out; }
-    const k = g.k === undefined ? 0 : g.k, s = M.stairs[k], up = s.b > s.a ? 1 : -1, past = (x - s.a) * up > 6, dir = past ? -up : (st.back > 0 && k !== 1 ? -up : up), [ox, oy] = MODES.quake.local(M, oh.x, oh.y);
+    const k = g.k === undefined ? 0 : g.k, s = M.stairs[k], up = s.b > s.a ? 1 : -1, past = st.past = (x - s.a) * up > (st.past ? -1 : 6), dir = past ? -up : (st.back > 0 && k !== 1 ? -up : up), [ox, oy] = MODES.quake.local(M, oh.x, oh.y);
     if (k === 2) { const q = M.planks[1], r = plank(st, M, p, h, oh, q, info, dt, oy < -1.5 * SFQ.hotel.h); if (r) return r; if (x < q.x0) return stay(out); }
     if (!past && st.back > 0) st.back -= dt; else if (past) st.back = 0;
     if (info.partnerCpu && p.id === 1 && oh.g && Math.abs(ox - x) < 24 && Math.abs(oy - y) < 20 && !h.push && (k !== 1 || M.robe.gone) && cpuFor(st, 'lag', true, dt) < 0.3) return out; cpuFor(st, 'lag', Math.abs(ox - x) < 24, dt);
@@ -53,6 +56,8 @@
         if (!M.down) { const [cx] = MODES.quake.at(M, 0, SFQ.roof), a = M.ang; if (a < 0.3) to(out, h, cx + 60, 10); else if (a < 0.75) to(out, h, cx - 2 + p.id * 8, 7); else to(out, h, cx - 40 - p.id * 24, 10); return out; }
         const c = M.car; if (h.x < SFQ.hill + 40) { out.right = true; return out; } if (h.g) { if (h.x < c.x - SFQ.car / 2 - 46) out.right = true; else { out.right = true; out.jump = tap(p); } } else { out.right = true; out.jump = h.vy < 0; } return out;
       }
+      // the other one is still before the first plank: back to the rope
+      const q0 = M.planks[0]; if (cpuFor(st, 'fetch', !oh.out && !!oh.g && oh.g !== q0.seg && oh.x < q0.x1 && h.x > q0.x1 + 80, dt) > 1.5) { if (h.g && h.g.k > 0) out.down = true; else out.left = true; return out; }
       if (h.x > SFQ.hotel.x + 2 || h.g && h.g.kind !== 'slab' && h.g.kind !== 'plank') return climb(M, p, h, oh, st, info, dt);
       const q = M.planks[0]; if (h.x > q.x0 - 130 && h.x < q.x1 + 90) { const r = plank(st, M, p, h, oh, q, info, dt, true); if (r) return r; }
       // down the breaking street; wait for the other one if there is time
