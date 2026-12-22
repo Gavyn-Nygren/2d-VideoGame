@@ -531,7 +531,7 @@ const PARKKARTS_WORLD = (function () {
       { k: 'drop', x: 142, z: -196, h: 52 }, { k: 'teacups', x: 40, z: -118, r: 9 }, { k: 'flume', x: 252, z: -126, h: 20, yaw: Math.PI / 2 }];
     for (const r of W.rideAt) lay.discs.push({ x: r.x, z: r.z, r: (r.r || 8) + 7 });
     for (const [a, b] of [[[72, -136], [120, -158]], [[120, -158], [168, -140]], [[40, -118], [72, -136]], [[120, -158], [142, -196]]]) lay.paths.push({ pts: [a, b], w: 7 });
-    PARK.ground(K, { x: 110, z: -120, size: 1500, layout: lay });
+    PARK.ground(K, { x: 110, z: -120, size: 1500, layout: lay, shore: SEA.z + 3 });
     W.lay = lay; W.groundAll = K.groundAll;   // the kit's ground mask: is a whole circle grass?
     W.rides = W.rideAt.map(r => PARK.ride(K, B, r.k, r));
     // the lamps along the walks between the rides

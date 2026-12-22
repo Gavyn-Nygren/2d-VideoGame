@@ -85,14 +85,14 @@ const PARK = (function () {
   }, { repeat: true });
   // a soft round glow (halos, reflections)
   P.glowTex = () => K3D.paint('pk-glow', 128, 128, (c, w, h) => {
-    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    // (light is added in linear colour, where a straight fade shows as a flat disc with a rim: so a steep one)
+    const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,255,255,${Math.pow(1 - i / 16, 2.8).toFixed(4)})`);
     c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
   P.streakTex = () => K3D.paint('pk-streak', 64, 256, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.15, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    const g = c.createLinearGradient(0, 0, 0, h), S = t => t * t * (3 - 2 * t); for (let i = 0; i <= 20; i++) { const t = i / 20; g.addColorStop(t, `rgba(255,255,255,${(0.95 * (t < 0.16 ? Math.pow(S(t / 0.16), 1.6) : Math.pow(1 - (t - 0.16) / 0.84, 2.2))).toFixed(4)})`); }
     c.fillStyle = g; c.fillRect(0, 0, w, h);
-    const g2 = c.createLinearGradient(0, 0, w, 0); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(0.5, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,1)');
+    const g2 = c.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g2.addColorStop(i / 16, `rgba(0,0,0,${(1 - Math.pow(1 - Math.abs(i / 8 - 1), 1.9)).toFixed(4)})`);
     c.globalCompositeOperation = 'destination-out'; c.fillStyle = g2; c.fillRect(0, 0, w, h);
   });
 
@@ -183,25 +183,40 @@ const PARK = (function () {
     const corona = add(new T.PlaneGeometry(mo.r * 3.6, mo.r * 3.6), '#fff4dc', 0.9, { map: P.glowTex(), blending: T.AdditiveBlending }); corona.position.z = -1;
     const disc = add(new T.CircleGeometry(mo.r, 64), '#ffffff', 1.5, { map: moonTex });
     halo.renderOrder = -8.7; ring.renderOrder = -8.6; corona.renderOrder = -8.5; disc.renderOrder = -8;
-    // clouds: billows with dark bellies whose edges turn silver near the moon (a shader per cloud: the angle to the moon)
-    const cloudTex = K3D.paint('pk-cloud3', 512, 192, (c, w, h) => {
-      for (let i = 0; i < 170; i++) { const x = 60 + rnd() * (w - 120), y = h * 0.55 + (rnd() - 0.5) * h * 0.3 - Math.sin((x / w) * Math.PI) * h * 0.14, r = 24 + rnd() * 40; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.11)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-    });
-    const cloudMat = (op) => new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
-      uniforms: { map: { value: cloudTex }, uMoon: { value: K.moonDir }, uOp: { value: op } },
+    // clouds: soft banks of billows, flat below and heaped above; thin edges glow silver near the moon, tops catch its
+    // light and the bellies hold a little of the park's pink. Four shapes, computed once (R how thick, G lit from above)
+    const cloudTex = [0, 1, 2, 3].map(k => dataTex('pk-cloud4-' + k, 512, 192, (c, w, h) => {
+      const h1 = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return q - Math.floor(q); };
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const p0 = h1(i, j), p1 = h1(i + 1, j), p2 = h1(i, j + 1), p3 = h1(i + 1, j + 1); return p0 + (p1 - p0) * f + (p2 + (p3 - p2) * f - p0 - (p1 - p0) * f) * g; };
+      const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.03 + 5, y * 2.03) * 0.25 + vn(x * 4.1, y * 4.1 + 9) * 0.125 + vn(x * 8.3 + 3, y * 8.3) * 0.0625 + vn(x * 16.5, y * 16.5) * 0.03;
+      const D = new Float32Array(w * h), im = c.createImageData(w, h), sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const u = x / w, v = y / h, wx = (fbm(u * 4 + 11, v * 2) - 0.48) * 0.12, heap = 0.62 - 0.44 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u * 2 - 1), 2.2)), 0.8) * (0.55 + 0.9 * (fbm(u * 5 + wx * 9, k * 3.1) - 0.2));
+        const body = sm(heap - 0.10, heap + 0.22, v) * (1 - sm(0.66, 0.90, v + (fbm(u * 9, 4) - 0.5) * 0.12)) * sm(0, 0.22, u) * (1 - sm(0.78, 1, u));
+        D[y * w + x] = Math.max(0, Math.min(1, body * 1.25 + (fbm(u * 9 + wx * 6, v * 4.4) - 0.52) * 1.5 * Math.pow(body, 0.45) - 0.10));
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const d = D[y * w + x]; let up = 0; for (let q = 1; q <= 5; q++) up += D[Math.max(0, y - q * 5) * w + Math.max(0, x - q)];
+        const o4 = (y * w + x) * 4; im.data[o4] = d * 255; im.data[o4 + 1] = 255 * Math.exp(-up * 0.62); im.data[o4 + 2] = 255 * (y / h); im.data[o4 + 3] = 255;
+      }
+      c.putImageData(im, 0, 0);
+    }));
+    const cloudMat = (op, k) => new T.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
+      uniforms: { map: { value: cloudTex[k % 4] }, uMoon: { value: K.moonDir }, uOp: { value: op } },
       vertexShader: 'varying vec2 vUv; varying vec3 vD; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vD = normalize(w.xyz - cameraPosition); gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `uniform sampler2D map; uniform vec3 uMoon; uniform float uOp; varying vec2 vUv; varying vec3 vD;
-        void main() { float a = texture2D(map, vUv).a; if (a < 0.01) discard;
-          float near = pow(max(dot(normalize(vD), uMoon), 0.0), 18.0), wide = pow(max(dot(normalize(vD), uMoon), 0.0), 4.0);
-          float edge = smoothstep(0.02, 0.25, a) * (1.0 - smoothstep(0.25, 0.75, a));
-          vec3 belly = vec3(0.13, 0.13, 0.27), lit = vec3(0.55, 0.58, 0.8);
-          vec3 c = mix(belly, lit, 0.1 + wide * 0.5) + vec3(0.95, 0.95, 1.0) * edge * near * 0.9;
-          gl_FragColor = vec4(c, min(1.0, a * 1.8) * uOp * (0.5 + 0.5 * wide) * (1.0 - near * 0.35));
+        void main() { vec3 t = texture2D(map, vUv).rgb; float a = t.r; if (a < 0.01) discard;
+          float md = max(dot(normalize(vD), uMoon), 0.0), near = pow(md, 26.0), wide = pow(md, 4.0);
+          float thin = exp(-a * 3.4);
+          vec3 belly = mix(vec3(0.075, 0.070, 0.19), vec3(0.23, 0.10, 0.22), smoothstep(0.35, 0.85, t.b) * 0.7), lit = vec3(0.34, 0.37, 0.62);
+          vec3 c = mix(belly, lit, t.g * (0.30 + 0.55 * wide));
+          c += vec3(0.80, 0.82, 0.96) * near * (thin * 1.05 + t.g * 0.18) + vec3(0.42, 0.44, 0.66) * wide * thin * 0.22;
+          gl_FragColor = vec4(c, smoothstep(0.0, 0.55, a) * uOp * (1.0 - near * 0.25));
           #include <colorspace_fragment>
         }` });
     const clouds = [];
     for (let i = 0; i < 12; i++) {
-      const cl = new T.Mesh(new T.PlaneGeometry(240 + rnd() * 260, 70 + rnd() * 40), cloudMat(0.55 + rnd() * 0.4));
+      const cw = 300 + rnd() * 280, cl = new T.Mesh(new T.PlaneGeometry(cw, cw * (0.26 + rnd() * 0.08)), cloudMat(0.72 + rnd() * 0.26, i));
       // a few drift close past the moon (their silver edges are the point), the rest round the sky
       const a = i < 4 ? Math.atan2(mo.z, mo.x) + (rnd() - 0.5) * 0.5 : -Math.PI / 2 + (rnd() - 0.5) * 3.2, d = 560 + rnd() * 120;
       const y = i < 4 ? mo.y * (d / Math.hypot(mo.x, mo.z)) * (0.75 + rnd() * 0.5) : 90 + rnd() * 130;
@@ -209,7 +224,7 @@ const PARK = (function () {
       cl.renderOrder = -7; K.scene.add(cl); clouds.push({ m: cl, a, d, sp: (0.004 + rnd() * 0.006) * (i < 4 ? 0.4 : 1) });
     }
     // moonbeams: long pale shafts slanting down from the moon's side of the sky (additive, very faint, they sway)
-    const beamTex = K3D.paint('pk-beam', 64, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.25, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = v; c.fillRect(0, 0, w, h); });
+    const beamTex = K3D.paint('pk-beam', 64, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 16; i++) g.addColorStop(i / 16, `rgba(255,255,255,${Math.pow(1 - Math.abs(i / 8 - 1), 2.6).toFixed(4)})`); c.fillStyle = g; c.fillRect(0, 0, w, h); const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.25, 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = v; c.fillRect(0, 0, w, h); });
     const beams = [];
     for (let i = 0; i < 5; i++) {
       const bm = new T.Mesh(new T.PlaneGeometry(26 + rnd() * 30, 420), new T.MeshBasicMaterial({ map: beamTex, color: new T.Color('#aebcff').multiplyScalar(0.05 + rnd() * 0.04), transparent: true, depthWrite: false, fog: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
@@ -475,9 +490,10 @@ const PARK = (function () {
         }`);
     };
     mat.customProgramCacheKey = () => 'pk-ground';
-    const ground = mesh(new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2), mat, { ink: false, cast: false });
+    const shore = o.shore != null ? Math.max(0, o.shore - (cz - size / 2)) : 0;   // (o.shore: the lawn stops at this z, the beach and the sea begin)
+    const ground = mesh(new T.PlaneGeometry(size, size - shore).rotateX(-Math.PI / 2), mat, { ink: false, cast: false });
     ground.receiveShadow = true; ground.userData.live = true; // (its own shader: kept out of the bake)
-    ground.position.set(cx, 0, cz); g.add(ground);
+    ground.position.set(cx, 0, cz + shore / 2); g.add(ground);
     K.add(g);
     K.tick(dt => { U.uT.value += dt; if (K.moonDir) U.uMoonDir.value.copy(K.moonDir); });
     return g;
@@ -1052,33 +1068,59 @@ const PARK = (function () {
 
   /* ---------- the sea, the beach and the pier ---------- */
   P.sea = function (K, B, o = {}) {
-    const z0 = o.z || -150;
-    // the sea: a big plane with moving moonlight glitter (a shader: ripples catch the moon on a path toward it)
-    const mat = new T.ShaderMaterial({ uniforms: { uT: { value: 0 }, uMoon: { value: new T.Vector3(-60, 120, -520) }, uCam: { value: new T.Vector3() }, uFog: { value: K.fogCol } },
+    const z0 = o.z || -150, pr = o.pier || { x: 120, z0: -146, z1: -300, w: 12 };
+    // the sea: rolling waves that mirror the night sky, a glittering path toward the moon, warm light under the pier,
+    // and long lines of foam that run up the beach and slide back (a shader on one big plane)
+    const LIT = Array.from({ length: 8 }, () => new T.Vector4(0, 4, z0 - 9999, 0));   // lamps out at sea: where, how bright
+    const mat = new T.ShaderMaterial({ transparent: true, fog: false,
+      uniforms: { uT: { value: 0 }, uM: { value: new T.Vector3(-0.1, 0.36, -0.93).normalize() }, uCam: { value: new T.Vector3() }, uFog: { value: K.fogCol }, uZ: { value: z0 }, uPier: { value: new T.Vector4(pr.x, pr.w / 2, pr.z0, pr.z1) }, uL: { value: LIT },
+        top: { value: new T.Color('#0b0c2a') }, mid: { value: new T.Color('#2b2768') }, low: { value: new T.Color('#7a4a7c') } },
       vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 vW; uniform float uT; uniform vec3 uMoon, uCam, uFog;
-        float n(vec2 p) { return sin(p.x * 0.9 + uT * 1.1) * sin(p.y * 1.3 - uT * 0.8) + 0.5 * sin(p.x * 2.7 - p.y * 1.9 + uT * 2.0); }
+      fragmentShader: `varying vec3 vW; uniform float uT, uZ; uniform vec3 uM, uCam, uFog, top, mid, low; uniform vec4 uPier; uniform vec4 uL[8];
+        float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+        // one set of waves: its slope at p (gone where it would be finer than a pixel)
+        vec2 wv(vec2 p, vec2 dir, float len, float sp, float a, float d) { float k = 6.2832 / len, w = sin(dot(p, dir) * k + uT * sp); return dir * w * a / (1.0 + pow(d * 0.006 / len, 2.0)); }
         void main() {
-          vec3 base = mix(vec3(0.03, 0.05, 0.16), vec3(0.08, 0.10, 0.26), smoothstep(-900.0, -160.0, vW.z));
-          vec2 toM = normalize(uMoon.xz - uCam.xz), rel = vW.xz - uCam.xz;
-          float side = abs(rel.x * toM.y - rel.y * toM.x), along = dot(rel, toM);
-          float path = exp(-side * side / (300.0 + along * 2.4)) * step(0.0, along);
-          float rip = n(vW.xz * 0.35) + n(vW.xz * 1.1) * 0.5;
-          float gl = path * smoothstep(0.7, 1.3, rip) * 3.2 + path * 0.2 + path * smoothstep(1.2, 1.45, rip) * 4.0;
-          vec3 c = base + vec3(0.9, 0.92, 1.0) * gl + vec3(0.06, 0.06, 0.12) * smoothstep(0.9, 1.4, rip);
-          float d = length(vW - uCam); c = mix(uFog * 0.7, c, exp(-d * 0.0012));
-          gl_FragColor = vec4(c, 1.0);
+          vec2 p = vW.xz; float d = length(vW - uCam), out0 = uZ - p.y;   // out0: how far out to sea
+          vec2 q = p + 5.0 * vec2(vn(p * 0.05 + uT * 0.05), vn(p * 0.05 + 7.0 - uT * 0.04));
+          vec2 s = wv(q, vec2(0.21, 0.98), 19.0, 0.9, 0.075, d) + wv(q, vec2(-0.45, 0.89), 11.0, 1.2, 0.07, d) + wv(q, vec2(0.7, 0.71), 6.3, 1.6, 0.075, d) + wv(q, vec2(-0.83, 0.55), 3.4, 2.1, 0.08, d) + wv(q, vec2(0.36, 0.93), 1.7, 2.9, 0.08, d);
+          s += (vec2(vn(p * 1.3 + uT * 0.5), vn(p * 1.3 + 19.0 - uT * 0.4)) - 0.5) * 0.22 / (1.0 + d * 0.012);
+          vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), V = normalize(uCam - vW), R = reflect(-V, N); R.y = abs(R.y);
+          float fr = 0.05 + 0.95 * pow(1.0 - max(dot(V, N), 0.0), 4.0);
+          vec3 sky = mix(low, mix(mid, top, smoothstep(0.1, 0.7, R.y)), smoothstep(0.0, 0.24, R.y));
+          vec3 deep = mix(vec3(0.030, 0.085, 0.135), vec3(0.012, 0.030, 0.085), smoothstep(10.0, 170.0, out0));
+          vec3 c = mix(deep * (1.0 + 2.2 * (s.x + s.y)), sky, clamp(fr, 0.0, 0.85));
+          // the moon in the waves: sparks near its path, a soft sheen around it
+          float rm = max(dot(R, uM), 0.0);
+          c += vec3(0.86, 0.9, 1.0) * (pow(rm, 420.0) * 1.5 + pow(rm, 60.0) * 0.28 + pow(rm, 12.0) * 0.05);
+          for (int i = 0; i < 8; i++) { vec3 tl = uL[i].xyz - vW; c += vec3(1.0, 0.70, 0.36) * pow(max(dot(R, normalize(tl)), 0.0), 700.0) * uL[i].w; }
+          // the pier's bulbs, long and warm in the water beside it
+          float px = max(abs(p.x - uPier.x) - uPier.y, 0.0), pz = smoothstep(uPier.w - 6.0, uPier.w + 4.0, p.y);
+          c += vec3(1.0, 0.62, 0.28) * exp(-px * 0.16) * pz * (0.10 + 0.55 * smoothstep(0.05, 0.16, s.y + s.x * 0.6)) * 0.55;
+          // foam: three waves on their way in, and the wash at the water's edge
+          float edge = 13.0 + 3.0 * sin(uT * 0.42 + p.x * 0.013) + 5.0 * (vn(vec2(p.x * 0.045, uT * 0.05)) - 0.5) + 1.2 * vn(vec2(p.x * 0.4, uT * 0.1)), w0 = out0 - edge;
+          float lace = vn(p * vec2(0.9, 1.6)) * 0.6 + vn(p * vec2(2.7, 3.9) + 3.0) * 0.4;
+          float ph = (w0 + 4.0 * vn(vec2(p.x * 0.03, 2.0))) / 17.0 + uT * 0.085, roll = fract(ph), on = smoothstep(0.35, 0.7, vn(vec2(p.x * 0.022 + floor(ph) * 7.3, floor(ph))));
+          float crest = smoothstep(0.80, 0.93, roll) * (1.0 - smoothstep(0.95, 1.0, roll)) + 0.45 * smoothstep(0.42, 0.9, roll) * smoothstep(0.5, 0.62, lace);
+          float foam = crest * on * smoothstep(0.25, 0.6, lace) * (1.0 - smoothstep(26.0, 56.0, w0)) * smoothstep(0.0, 3.0, w0);
+          foam = max(foam, (1.0 - smoothstep(0.5, 2.6, w0)) * smoothstep(0.18, 0.5, lace + 0.25 * (1.0 - smoothstep(0.0, 1.2, w0))));
+          c = mix(c, vec3(0.50, 0.55, 0.74), clamp(foam, 0.0, 1.0) * 0.9);
+          c = mix(mix(uFog, low, 0.45), c, exp(-d * 0.0011));
+          gl_FragColor = vec4(c, smoothstep(0.0, 0.5, w0) * (0.72 + 0.28 * smoothstep(0.0, 7.0, w0)));
           #include <colorspace_fragment>
-        }`, fog: false });
+        }` });
     const sea = new T.Mesh(new T.PlaneGeometry(2400, 1200, 1, 1).rotateX(-Math.PI / 2), mat);
-    sea.position.set(0, -0.6, z0 - 600); K.add(sea);
-    K.tick(dt => { mat.uniforms.uT.value += dt; mat.uniforms.uCam.value.copy(K.camera.position); mat.uniforms.uMoon.value.copy(K.camera.position).addScaledVector(K.moonDir || new T.Vector3(-0.1, 0.36, -0.93), 560); });
-    // the beach and the sea wall with its railing and lamps
-    const sand = mesh(new T.PlaneGeometry(2400, 26).rotateX(-Math.PI / 2), K3D.toon('#6a6080'), { ink: false, cast: false }); sand.position.set(0, -0.3, z0 - 10); K.add(sand);
-    const wall = mesh(new T.BoxGeometry(2400, 2.2, 1.2), toonM('#4a4566'), { ink: false }); wall.position.set(0, -0.2, z0 + 3); K.add(wall);
+    sea.position.set(0, -0.36, z0 - 600); sea.userData.live = true; K.add(sea);
+    K.tick(dt => { mat.uniforms.uT.value += dt; mat.uniforms.uCam.value.copy(K.camera.position); if (K.moonDir) mat.uniforms.uM.value.copy(K.moonDir); });
+    // the beach, sloping under the water, with the sea wall behind it
+    const sandG = new T.PlaneGeometry(2400, 46, 1, 1).rotateX(-Math.PI / 2); { const q = sandG.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getZ(i) > 0 ? 0.55 : -1.45); sandG.computeVertexNormals(); }
+    const sandT = K3D.paint('pk-sand', 512, 512, (c, w, h) => { c.fillStyle = '#b3a3a6'; c.fillRect(0, 0, w, h); const r = K3D.rng ? K3D.rng(5) : rnd; for (let i = 0; i < 5200; i++) { c.fillStyle = r() < 0.5 ? 'rgba(70,58,86,0.16)' : 'rgba(255,240,220,0.16)'; c.fillRect(r() * w, r() * h, 1 + r() * 2.4, 1 + r() * 1.6); } c.lineWidth = 2; for (let y = 10; y < h; y += 22) { c.strokeStyle = 'rgba(72,60,92,0.20)'; c.beginPath(); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x / w * Math.PI * 4 + y) * 5); c.stroke(); } });
+    const sm = sandT.clone(); sm.wrapS = sm.wrapT = T.RepeatWrapping; sm.repeat.set(300, 6); sm.needsUpdate = true;
+    const sand = mesh(sandG, K3D.toon('#d8c8c4', { map: sm }), { ink: false, cast: false }); sand.position.set(0, -0.45, z0 - 20); K.add(sand);
+    const wall = mesh(new T.BoxGeometry(2400, 2.2, 1.2), toonM('#5d5880'), { ink: false }); wall.position.set(0, -0.2, z0 + 3); K.add(wall);
     if (B) for (let x = -500; x <= 700; x += 6) B.add(x, 1.4, z0 + 3.4, x % 12 ? '#ffe0a0' : '#ffb0d0', { size: 0.16, speed: 2, phase: x * 0.08 });
     // the pier: a boardwalk on legs out to sea, bulbs both sides, a little wheel and a helter-skelter at the end
-    const pr = o.pier || { x: 120, z0: -146, z1: -300, w: 12 };
     const plen = pr.z0 - pr.z1;
     const deck = mesh(new T.BoxGeometry(pr.w, 0.6, plen), K3D.toon('#ffffff', { map: P.wood('#6a4a3a') })); deck.position.set(pr.x, 2.8, (pr.z0 + pr.z1) / 2); K.add(deck);
     for (let z = pr.z0; z > pr.z1; z -= 8) for (const sx of [-1, 1]) { const lg = mesh(K3D.geo('pk-pierLeg', () => new T.CylinderGeometry(0.4, 0.4, 4, 8).translate(0, 0.8, 0)), toonM('#3a2f3f'), { inkW: 0.7 }); lg.position.set(pr.x + sx * (pr.w / 2 - 0.5), 0, z); K.add(lg); }
@@ -1093,8 +1135,32 @@ const PARK = (function () {
     const sp = []; for (let i = 0; i <= 80; i++) { const u = i / 80, a = u * Math.PI * 7; sp.push(new T.Vector3(Math.cos(a) * 3.6, 15 - u * 14, Math.sin(a) * 3.6)); }
     const slide = mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sp), 200, 0.6, 6), toonM('#f2c14e')); slide.scale.set(1, 1, 1); hs.add(slide);
     if (B) { hs.updateMatrixWorld(true); for (let i = 0; i <= 80; i += 2) { const p = sp[i].clone().applyMatrix4(hs.matrixWorld); B.add(p.x, p.y + 0.6, p.z, '#ffe07a', { size: 0.2, speed: 6, phase: i * 0.4 }); } }
-    // boats far out with a light each (a lighthouse blinking on the point)
+    // the far coast: two dark headlands with the lamps of small towns along their feet
+    const coast = (x0, x1, hh, sd) => {
+      const n = 90, pos = [], col = [], idx = [], low = new T.Color('#4a3464'), high = new T.Color('#2a2350');
+      for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, e = Math.sin(Math.PI * Math.pow(u, 0.8)), y = e * hh * (0.62 + 0.24 * Math.sin(u * 7 + sd) + 0.12 * Math.sin(u * 19 + sd * 2) + 0.05 * Math.sin(u * 53)); for (const v of [0, 1]) { pos.push(x, v ? Math.max(0, y) : -1, z0 - 1010); const c = v ? high : low; col.push(c.r, c.g, c.b); } if (i < n) idx.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, fog: false, side: T.DoubleSide })); m.userData.live = true; K.add(m);
+      if (B) for (let i = 0; i < 34; i++) { const u = 0.1 + 0.8 * Math.pow(rnd(), 0.8), t = rnd(); B.add(x0 + (x1 - x0) * u, 1.6 + t * t * hh * 0.3 * Math.sin(Math.PI * u), z0 - 1004, rnd() < 0.7 ? '#ffd890' : '#ffb070', { size: 0.55 + rnd() * 0.4, phase: rnd() * 9 }); }
+    };
+    coast(-1150, -430, 58, 1); coast(330, 1150, 76, 4);
+    // fishing boats on the swell, each with its lantern
+    const hullM = ['#a8433a', '#3a6a8a', '#d8a848', '#4a7a5a'], boats = [[-300, 120, 0], [-176, 230, 1], [-64, 90, 2], [16, 330, 3], [246, 150, 1], [330, 260, 2], [432, 110, 0]].filter(q => Math.abs(q[0] - pr.x) > pr.w / 2 + 14 || z0 - q[1] < pr.z1 - 20).map(([x, dz, k], i) => {
+      const g = new T.Group(); g.position.set(x, -0.36, z0 - dz); g.rotation.y = 0.5 + i * 1.7; g.scale.setScalar(1.5); K.add(g);
+      const hull = mesh(K3D.geo('pk-boatHull', () => { const q = new T.CylinderGeometry(1.5, 1.0, 1.5, 14, 1).scale(2.1, 1, 0.8); const at = q.attributes.position; for (let j = 0; j < at.count; j++) if (at.getX(j) > 2) at.setY(j, at.getY(j) + (at.getX(j) - 2) * 0.55); q.computeVertexNormals(); return q; }), toonM(hullM[k])); hull.position.y = 0.4; g.add(hull);
+      const cab = mesh(K3D.geo('pk-boatCab', () => new T.BoxGeometry(1.5, 1.3, 1.3)), toonM('#e8dcc4')); cab.position.set(-0.9, 1.7, 0); g.add(cab);
+      const win = new T.Mesh(K3D.geo('pk-boatWin', () => new T.BoxGeometry(1.54, 0.5, 0.9)), P.flatM('#ffd890', 1.1)); win.position.set(-0.9, 1.85, 0); g.add(win);
+      const mast = mesh(K3D.geo('pk-boatMast', () => new T.CylinderGeometry(0.07, 0.1, 5, 8)), toonM('#4a3428')); mast.position.set(0.5, 3.3, 0); g.add(mast);
+      if (k !== 3) { const sail = mesh(K3D.geo('pk-boatSail', () => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([0.6, 5.6, 0, 0.6, 1.6, 0, 3.1, 1.7, 0.35], 3)); q.setIndex([0, 1, 2]); q.computeVertexNormals(); return q; }), K3D.toon(['#f0e4c8', '#d86a4a', '#c8d8e0'][k % 3], { side: T.DoubleSide })); g.add(sail); }
+      const lan = new T.Mesh(K3D.geo('pk-boatLamp', () => new T.SphereGeometry(0.24, 10, 8)), P.flatM('#ffdf9a', 2.2)); lan.position.set(-0.9, 2.75, 0); g.add(lan);
+      P.halo(K, x, 4.2, z0 - dz, 7, '#ffcf80', 0.5); LIT[i].set(x, 3.8, z0 - dz, 0.75);
+      return { g, k: i * 1.9 };
+    });
+    let bt = 0; K.tick(dt => { bt += dt; for (const q of boats) { q.g.position.y = -0.36 + Math.sin(bt * 0.8 + q.k) * 0.22; q.g.rotation.z = Math.sin(bt * 0.9 + q.k) * 0.06; q.g.rotation.x = Math.sin(bt * 0.7 + q.k * 2) * 0.05; } });
+    // the lighthouse on its rocks, its lamp turning
     const lh = new T.Group(); lh.position.set(-420, 0, z0 - 260); K.add(lh);
+    for (const [x, y, z, r] of [[0, -1, 0, 9], [9, -2, 3, 6], [-9, -2.5, -1, 6.5], [3, -2, 8, 5], [16, -2, -2, 3.4], [-16, -2, 4, 3]]) { const rk = mesh(K3D.geo('pk-rock', () => new T.IcosahedronGeometry(1, 1)), toonM('#4c4664')); rk.position.set(x, y, z); rk.scale.set(r, r * 0.62, r); rk.rotation.y = x; lh.add(rk); }
+    LIT[7].set(-420, 31, z0 - 260, 1.1);
     const lhT = mesh(new T.CylinderGeometry(3, 4.5, 30, 12), K3D.toon('#ffffff', { map: P.stripes('#f4ecd8', '#d8483a', 6, { v: true }) })); lhT.position.y = 15; lh.add(lhT);
     const beam = new T.Mesh(new T.ConeGeometry(14, 160, 16, 1, true).translate(0, -80, 0).rotateZ(Math.PI / 2), new T.MeshBasicMaterial({ color: new T.Color('#fff6d0').multiplyScalar(0.12), transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
     beam.position.y = 31; lh.add(beam);
