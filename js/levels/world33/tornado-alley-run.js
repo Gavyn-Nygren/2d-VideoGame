@@ -437,7 +437,7 @@ Object.assign(MODES.tornadorun, {
 
   hud() {
     const st = G.mst, b = st.b; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); PICKUP_ART.sonde(c, 0); c.restore(); }, st.got, this.total()); HUD.count(1, c => { c.save(); c.translate(0, 9); c.scale(0.9, 0.9); ALLEY.HEAD.pig(c, TAG); c.restore(); }, st.saved.length, 9); if (G.mode !== 'play' || st.win || st.lost) return;
-    const pip = [Cam.sx(this.at(st, 57, -46)[0]), Cam.sy(this.at(st, 57, -112)[1])], P = (id, w, s) => HUD.prompt(id, w, s, id ? {} : { at: pip }), slow = st.tries > 1;
+    const pip = [this.at(st, 57, -46)[0], this.at(st, 57, -112)[1]], P = (id, w, s) => HUD.prompt(id, w, s, id ? {} : { at: pip }), slow = st.tries > 1;
     if (st.flow === 'eye') { const y = st.eye; if (y.n >= 6 && !y.out && y.lit[5].t > 0.8) P(0, 'act', 'Turbo!'); else if (st.flowT < 6) P(0, ['left', 'right', 'up', 'down'], 'Steer'); if (y.orb && y.orb.t > 0.5 && y.n < 3) P(1, 'act', 'Bat it!'); return; } if (st.flow !== 'road') return;
     const next = (k, d) => st.ev.find(e => e.t === k && !e.done && e.x > b.x + 40 && e.x - b.x < d), seen = k => (st.told['n' + k] || 0) < 2 || slow, o = next('o', 360), g = next('g', 520), s = next('s', 420), gp = AL.gaps.find(q => q[0] > b.x && q[0] - b.x < 300 && !(q[0] === 26704 || q[0] === 47304)), pile = next('p', 700);
     if (g && b.cd <= 0 && b.turbo <= 0) P(0, 'act', 'Turbo!'); else if ((o || gp) && b.on && (b.x < 13000 || slow)) P(0, 'jump', gp ? 'Hop over!' : 'Hop'); else if (b.x > 46750 && b.x < 47250 && b.turbo <= 0) P(0, 'act', 'Turbo!');

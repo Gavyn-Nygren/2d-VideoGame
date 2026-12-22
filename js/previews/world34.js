@@ -66,40 +66,42 @@ const pw34Food = (v, k, x, y, s = 1) => {
 };
 
 // ----- BEGIN 34-1 Sea Serpent Chase -----
-// The longship scrolls through grey water. A huge sea serpent rears up behind, its mouth opens (tell), Pip at the helm
-// swerves down a row, and Bo cranks the harpoon and fires into the open mouth: the serpent flinches and dives.
+// Down a wave and off the top of the next; the serpent comes up behind, gets an arrow in the gob, is hopped over - and then
+// comes from in front, a good deal bigger. The rest happens inside it.
 {
+  const Z = 0.42, h = x => 318 - 40 * Math.sin(x / 105) - 7 * Math.sin(x / 41);   // (in the game's own pixels, like all of this)
   definePreview('Sea Serpent Chase', {
-    blurb: 'A sea serpent chases your longship! One steers round its coils, one fires the harpoon into its open mouth.',
-    loop: 6, still: 3.4,
+    blurb: 'Surf the waves and fire arrows with a sea serpent on your tail. It is hungry, and it is not just any old serpent.',
+    loop: 8.4, still: 2.45,
     draw(v, t) {
-      const c = v.ctx, scroll = t * 60;
-      pw34Sky(v, { scroll });
-      pw34Sea(v, 100, scroll, t);
-      // the serpent: rises 0.5-1.6, mouth open 1.6-3.0, hit at 3.0, dives 3.4-4.4
-      const rise = v.ease.out(v.seg(t, 0.5, 1.6)) * (1 - v.ease.in(v.seg(t, 3.4, 4.4))), hit = t > 3.0 && t < 3.6;
-      const sx = 250 + (hit ? 6 : 0), sy = 130 - rise * 70, open = v.seg(t, 1.6, 2.1) * (1 - v.seg(t, 3.0, 3.2));
-      if (rise > 0.02) {
-        c.strokeStyle = '#3a7a5a'; c.lineWidth = 16; c.lineCap = 'round';
-        c.beginPath(); c.moveTo(310, 140); c.quadraticCurveTo(300, sy + 40, sx, sy); c.stroke(); c.lineCap = 'butt';
-        c.fillStyle = '#5fb84a'; for (let k = 0; k < 4; k++) { v.circle(306 - k * 6, 128 - k * 14 * rise, 3); c.fill(); }
-        c.fillStyle = '#3a7a5a'; c.beginPath(); c.ellipse(sx - 10, sy - 2, 22, 13, -0.2, 0, pw34TAU); c.fill();
-        // jaws
-        c.fillStyle = '#7a1a2a'; c.beginPath(); c.moveTo(sx - 14, sy); c.lineTo(sx - 46, sy - 12 - open * 14); c.lineTo(sx - 46, sy + 4 + open * 14); c.closePath(); c.fill();
-        c.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(sx - 20 - k * 7, sy - 4 - open * 4); c.lineTo(sx - 23 - k * 7, sy + 2 - open * 2); c.lineTo(sx - 26 - k * 7, sy - 4 - open * 4); c.fill(); }
-        c.fillStyle = hit ? '#ffffff' : '#ffd23a'; v.circle(sx - 8, sy - 7, 3); c.fill();
-        if (open > 0.5 && t < 3.0) v.label('!', sx - 30, sy - 34, 14, '#ff5a4a');
-        if (hit) v.label('BULLSEYE!', sx - 30, sy - 40, 11, '#ffd23a');
-      }
-      // the ship swerves down a row at 2.3
-      const shipY = v.lerp(118, 136, v.ease.inOut(v.seg(t, 2.3, 2.7))) * (t < 4.8 ? 1 : 1) - (t > 4.8 ? v.seg(t, 4.8, 5.6) * 18 : 0);
-      pw34Ship(v, 110, shipY, 0.9, { tilt: Math.sin(t * 2) * 0.03 });
-      pw34Viking(v, 0, 70, shipY - 10, { s: 0.45, face: 1, mood: t > 1.6 && t < 3.0 ? 'wow' : 'grit' });
-      pw34Viking(v, 1, 150, shipY - 10, { s: 0.45, face: 1, mood: hit ? 'joy' : 'grit' });
-      // the harpoon: cranked 1.8-2.8, flies 2.8-3.0
-      const fly = v.seg(t, 2.8, 3.0);
-      if (t > 1.8 && t < 2.8) v.label('crank...', 150, shipY - 46, 9, '#ffe7a8');
-      if (fly > 0 && fly < 1) { const hx = v.lerp(160, sx - 34, fly), hy = v.lerp(shipY - 24, sy, fly) - Math.sin(fly * Math.PI) * 12; v.line(hx - 14, hy + 3, hx, hy, '#5a3418', 2); c.fillStyle = '#c8ccd6'; c.beginPath(); c.moveTo(hx, hy - 3); c.lineTo(hx + 6, hy); c.lineTo(hx, hy + 3); c.fill(); }
+      const c = v.ctx, inside = t > 6.05; NORSE.scenes(); if (!inside) v.scene('w34open', t * 40, { y: 0 });
+      v.game(() => {
+        c.save(); if (inside) { c.save(); c.scale(v.W / 960, v.W / 960); NORSE.belly(t, t * 130); c.restore(); } c.scale(Z, Z); const X = t * 420, pal = inside ? 'belly' : 'open', hh = inside ? x => 330 + Math.sin(x / 90) * 12 : h, line = x => hh(x + X), sx = 380;
+        // the ship: with the wave, over the loop at 3.7, off the last crest at 4.75
+        const hop = (a, b, H) => Math.sin(v.seg(t, a, b) * Math.PI) * H, up = hop(0.75, 1.6, 70) + hop(3.3, 4.4, 112), leap = inside ? 0 : v.seg(t, 4.95, 5.75), air = up > 4 || leap > 0, y = line(sx) - up - (leap ? Math.sin(leap * 2.3) * 96 : 0), slope = Math.atan((line(sx + 100) - line(sx - 100)) / 200), rot = leap ? -0.28 + leap * 0.6 : air ? -0.1 : slope, held = !air && slope > 0.08 && !inside, s = 0.8 - leap * 0.36;
+        const ship = () => {
+          const O = { t, sail: held ? 0.16 : 1, row: air ? null : t * 1.1, shields: Array(8).fill(true), mood: leap || (t > 1.6 && t < 3.2) ? 'fear' : 'row', look: t > 1.7 && t < 3 ? -1 : 1 }, D = NORSE.deck, aim = t > 1.95 && t < 3 ? [-1, 0.5] : inside ? [1, 1] : null, pull = t < 2.6 ? v.seg(t, 2, 2.4) : inside ? v.seg(t, 6.5, 6.8) * (t < 6.95 ? 1 : 0) : 0;
+          c.save(); c.translate(sx, y); c.rotate(rot); c.scale(s, s); NORSE.ship(0, 0, Object.assign({ back: true }, O)); v.hero(0, -134, D(-134), { s: 1.62, face: 1, mood: leap ? 'scared' : up > 4 ? 'joy' : t > 1.7 && t < 3 ? 'scared' : 'happy', hands: [[-9, -13], [9, held ? -17 : -29]], shadow: false });
+          const f = aim ? aim[0] : 1, a = aim ? -aim[1] : 0.6; v.hero(1, 40, D(40), { s: 1.62, face: f, mood: leap ? 'scared' : aim ? 'fierce' : 'happy', hands: [[f * 17, -15 + a * 6], [f * (6 - pull * 9), -14]], shadow: false });
+          c.save(); c.translate(40, D(40) - 24); c.scale(f, 1); c.rotate(a); c.translate(19, 0); c.lineCap = 'round'; for (const [col, w] of [['#3c1f10', 6], ['#d89a4a', 3]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-14, -31); c.quadraticCurveTo(9, -16, 7, 0); c.quadraticCurveTo(9, 16, -14, 31); c.stroke(); } c.strokeStyle = '#f6f0e0'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(-14, -31); c.lineTo(-14 - pull * 15, 0); c.lineTo(-14, 31); c.stroke(); if (pull) MODES.serpentchase.arrow(16 - pull * 15, 0, 0, false, t); c.restore();
+          NORSE.ship(0, 0, Object.assign({ front: true }, O)); c.restore();
+        };
+        NORSE.water(pal, 'back', line, { dy: -13, x0: -20, x1: 790, t }); if (!inside) {
+          // the loop they hop over
+          const LX = sx + (3.85 - t) * 420, k = v.seg(t, 2.7, 3.3) * (1 - v.seg(t, 4.5, 5)); if (k > 0) NORSE.body(NORSE.loop(LX - 140, LX + 140, line(LX) + 50 + (1 - k) * 150, 84, 34, t * 1.6), 34, { flow: Math.floor(t * 1.6) });
+          // behind them: up, jaws open, an arrow in the throat, down again
+          const r = v.ease.out(v.seg(t, 1.5, 2.1)) * (1 - v.ease.in(v.seg(t, 2.95, 3.5))), ow = v.seg(t, 2.6, 2.75); if (r > 0.01) { const HX = 56 + v.seg(t, 2, 2.6) * 22 - ow * 40, HY = 420 - r * 300 + Math.sin(t * 3) * 6, pts = []; for (let i = 0; i <= 18; i++) { const u = i / 18, w = 1 - u; pts.push([w * w * w * -60 + 3 * w * w * u * -190 + 3 * w * u * u * -110 + u * u * u * (HX - 30), w * w * w * 520 + 3 * w * w * u * 300 + 3 * w * u * u * (HY - 70) + u * u * u * (HY + 12)]); } NORSE.body(pts, 48, {}); NORSE.head(HX, HY, { s: 0.88, rot: -0.06 - ow * 0.5, open: ow ? 0.45 : v.seg(t, 1.95, 2.25), mood: ow ? 'ow' : 'mean', sore: true, look: [0.8, 0.4] }); }
+          const a = v.seg(t, 2.42, 2.62); if (a > 0 && a < 1) MODES.serpentchase.arrow(v.lerp(sx + 20, 160, a), v.lerp(y - 80, 150, a), 3.3, false, t);
+          for (let i = 0; i < 5; i++) { const px = 1010 + i * 60 - X, q = i * 0.05; if (px > sx + 60 && px < 800) MODES.serpentchase.pearl(px, 150 - Math.sin((i + 0.5) / 5 * 3.14) * 26 + Math.sin(t * 3 + i) * 3 + q, t + i); }
+          // and then from in front
+          const g = v.ease.out(v.seg(t, 4.5, 5.2)); if (g > 0) { const HX = 880 - v.seg(t, 4.9, 5.75) * 190, HY = 600 - g * 330, shut = v.seg(t, 5.62, 5.8), neck = []; for (let i = 0; i <= 14; i++) neck.push([HX + 420 - i * 26, HY + 460 - i * 32]); NORSE.body(neck, 130, { under: true }); if (!shut) NORSE.head(HX, HY, { flip: true, s: 2.1, open: 1, mood: 'wow', sore: true }); if (leap < 1 || !shut) ship(); if (t > 5.45) NORSE.head(HX, HY, { flip: true, s: 2.1, open: 1 - shut * 0.94, mood: 'mean', look: [0.9, 0.3] }); } else ship();
+        } else {
+          const gx = 660 - (t - 6.05) * 90, hit = v.seg(t, 7.05, 7.2); c.strokeStyle = '#8a3050'; c.lineWidth = 24; c.beginPath(); c.moveTo(gx, -10); c.lineTo(gx, 24); c.stroke(); NORSE.put('gland', gx, 20, { rot: hit ? Math.sin(t * 24) * 0.4 * Math.exp(-(t - 7.05) * 2.4) : Math.sin(t * 2) * 0.08, s: 1.05 }); ship(); const a = v.seg(t, 6.93, 7.07); if (a > 0 && a < 1) MODES.serpentchase.arrow(v.lerp(sx + 60, gx, a), v.lerp(y - 90, 144, a), -0.5, false, t);
+        }
+        NORSE.water(pal, 'front', line, { x0: -20, x1: 790, t }); NORSE.foam(pal, line, { t, x0: -20, x1: 790 }); c.restore();
+      });
+      const w = Math.max(v.seg(t, 5.78, 6) * (1 - v.seg(t, 6.05, 6.4)), v.seg(t, 8.1, 8.4), 1 - v.seg(t, 0, 0.3)); if (w > 0) { c.fillStyle = t > 5.5 && t < 7 ? `rgba(24,6,28,${w})` : `rgba(255,246,220,${w})`; c.fillRect(0, 0, v.W, v.H); }
+      if (t > 2.65 && t < 3.4) v.label('Bull’s-eye!', 96, 34 - v.seg(t, 2.65, 3.4) * 8, 13, '#ffd86a'); if (t > 7.08 && t < 7.9) v.label('Hic!', 236, 52 - v.seg(t, 7.08, 7.9) * 12, 17, '#f4ffb0');
     },
   });
 }
