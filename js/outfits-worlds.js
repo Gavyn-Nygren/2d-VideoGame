@@ -26,6 +26,39 @@ defineOutfit('golf', {
   bo: [['flatcap', { col: '#c8a46a' }], ['vest', { col: '#3fbf6a', buttons: '#fff' }], ['bowtie', { col: '#2b2840' }]],
 });
 
+// wooden shoes, turned the way they face
+defineOutfitPart('clogs', { draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#ffcf3f', c), ink = o.ink || '#7a4c12', f = c.face >= 0 ? 1 : -1;
+  for (const x of [-5.6, 5.6]) { g.beginPath(); g.moveTo(x - f * 5, 0.4); g.quadraticCurveTo(x - f * 5.8, -5, x - f * 2, -5); g.lineTo(x + f * 1.6, -4.4); g.quadraticCurveTo(x + f * 5.6, -5.4, x + f * 6.8, -2.6); g.quadraticCurveTo(x + f * 6.6, 0.4, x + f * 4, 0.4); g.closePath(); ofFillStroke(g, col, ink, 1); g.fillStyle = 'rgba(255,255,255,0.45)'; ofCircle(g, x + f * 3.4, -3, 0.9); g.fill(); }
+} });
+// a low, hard straw hat with a ribbon that flutters behind (the cheese carriers')
+defineOutfitPart('strawhat', { layer: 'head', lift: 6, draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#e9c66a', c), band = k(o.band || '#2b2840', c), ink = o.ink || OF_INK, f = c.face >= 0 ? 1 : -1, w = Math.sin(c.t * 5) * 1.4 - c.vx * 0.006;
+  g.strokeStyle = band; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-f * 8, -26); g.quadraticCurveTo(-f * 14, -24 + w, -f * 17, -20 + w); g.stroke();
+  g.beginPath(); g.ellipse(0, -25.4, 14.5, 2.9, 0, 0, 6.3); ofFillStroke(g, col, ink, 1.2); g.beginPath(); g.moveTo(-8.4, -26); g.lineTo(-7.6, -32); g.quadraticCurveTo(0, -33.6, 7.6, -32); g.lineTo(8.4, -26); g.quadraticCurveTo(0, -24.6, -8.4, -26); g.closePath(); ofFillStroke(g, col, ink, 1.2);
+  g.fillStyle = band; g.beginPath(); g.moveTo(-8.2, -27.6); g.lineTo(-8.4, -25.8); g.quadraticCurveTo(0, -24.4, 8.4, -25.8); g.lineTo(8.2, -27.6); g.quadraticCurveTo(0, -26.2, -8.2, -27.6); g.fill(); g.fillStyle = 'rgba(255,255,255,0.4)'; g.beginPath(); g.ellipse(2.4, -31.4, 3.4, 0.7, 0, 0, 6.3); g.fill();
+} });
+defineOutfit('millers', { // Windmill Way: the miller, and a carrier from the cheese market
+  pip: [['flatcap', { col: '#3a3440' }], ['vest', { col: '#3a3440', buttons: '#ffcf3f' }], ['neckerchief', { col: '#d8402f' }], ['clogs', { col: '#ffcf3f' }]],
+  bo: [['strawhat', { col: '#8fd07a', band: '#2f7a58' }], ['shirt', { col: '#ffffff', top: -9, collar: '#ffffff' }], ['neckerchief', { col: '#2f8a63' }], ['clogs', { col: '#f4e2b4', ink: '#7a5a2c' }]],
+});
+defineOutfit('airfair', { // Bounce House: a trampoline acrobat, and the showman with the pump
+  pip: [['headband', { col: '#ffcf3f' }], ['shirt', { col: '#ffcf3f', top: -9, emblem: '#ffffff', side: '#e8483a' }], ['belt', { col: '#ffffff', buckle: '#ffcf3f' }]],
+  bo: [['tophat', { col: '#2f8a5a', band: '#ffe14a' }], ['vest', { col: '#2f8a5a', buttons: '#ffe14a' }], ['bowtie', { col: '#ffe14a' }]],
+});
+
+// a doorman's round cap with a gold band and a chin strap
+defineOutfitPart('pillbox', { layer: 'head', lift: 5, draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#2f8a72', c), band = k(o.band || '#ffcf3f', c), ink = o.ink || OF_INK, f = c.face >= 0 ? 1 : -1;
+  g.beginPath(); g.moveTo(-8.6, -25); g.lineTo(-7.8, -32.4); g.quadraticCurveTo(0, -34.6, 7.8, -32.4); g.lineTo(8.6, -25); g.quadraticCurveTo(0, -22.8, -8.6, -25); ofFillStroke(g, col, ink, 1.2);
+  g.fillStyle = band; g.beginPath(); g.moveTo(-8.5, -27.4); g.lineTo(-8.6, -25); g.quadraticCurveTo(0, -22.8, 8.6, -25); g.lineTo(8.5, -27.4); g.quadraticCurveTo(0, -25.2, -8.5, -27.4); g.fill(); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(-f * 2, -31.8, 4.4, 1.1, 0, 0, 6.3); g.fill();
+  g.fillStyle = band; ofStar(g, f * 2.4, -29, 2.2); g.fill();
+} });
+defineOutfit('doormen', { // Portal Park: the doorman of all the doors, and a traveller made of glass
+  pip: [['goggles', { col: '#8a5a32', glass: '#ffe9a0' }], ['scarf', { col: '#ffd23f', stripe: '#ffffff' }]],
+  bo: [['pillbox', { col: '#2f8a72', band: '#ffcf3f' }], ['shirt', { col: '#2f8a72', top: -9, collar: '#ffcf3f' }], ['buttons', { col: '#ffcf3f' }]],
+});
+
 /* ---------- World 4 Rumble Park ---------- */
 defineOutfit('wrestlers', { // King of the Hill
   pip: [['headband', { col: '#ffd23f', tails: true }], ['shirt', { col: '#c8202a', top: -7, belt: '#ffd23f' }]],
@@ -55,7 +88,7 @@ defineOutfit('pizza', { // Pizza Delivery
 });
 defineOutfit('icetrip', { // Ice Slide
   pip: [['beanie', { col: '#3fbf6a', trim: '#fff', pom: '#fff', stripe: '#fff' }], ['scarf', { col: '#ffd23f', stripe: '#e8483a' }]],
-  bo: [['earmuffs', { col: '#ff8fc7', band: '#2b2840' }], ['scarf', { col: '#6a3fc8', stripe: '#fff' }]],
+  bo: [['earmuffs', { col: '#ff8fc7', band: '#2b2840' }], ['scarf', { col: '#3fc8b0', stripe: '#fff' }]],
 });
 defineOutfit('firefighters', { // Rising Lava
   pip: [['helmet', { col: '#e8202a', stripe: '#ffd23f', visor: '#ffd23f' }], ['shirt', { col: '#3a3a4a', top: -7, stripes: null, belt: '#ffd23f' }]],
@@ -71,15 +104,19 @@ defineOutfit('tugteam', { // Tug of War
   pip: [['headband', { col: '#fff', badge: '#e8483a' }], ['shirt', { col: '#fff', top: -8, number: 1, numCol: 'own', side: 'own' }]],
   bo: [['headband', { col: '#fff', badge: '#2f5fc4' }], ['shirt', { col: '#fff', top: -8, number: 2, numCol: 'own', side: 'own' }]],
 });
-defineOutfit('railway', { // Train Tracks: its own hats show who builds, so overalls only
-  pip: [['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
-  bo: [['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
+defineOutfit('railway', { // Train Tracks: the driver and the track layer
+  pip: [['captain', { col: '#4a4a5a', band: '#e8483a', peak: '#23222e' }], ['overalls', { col: '#4a4a5a', button: '#f2c14e' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
+  bo: [['hardhat', { col: '#ffd23f' }], ['overalls', { col: '#6a4a2a', button: '#f2c14e' }], ['neckerchief', { col: '#ffd23f', dots: '#fff' }]],
 });
 
 /* ---------- World 7 Castle Quest ---------- */
 defineOutfit('knights', {
   pip: [['knight', { plume: '#ffd23f' }], ['armor', { emblem: 'own', mail: true }]],
   bo: [['knight', { plume: '#5bd0ff', col: '#e0c070' }], ['armor', { col: '#e0c070', emblem: 'own' }]],
+});
+defineOutfit('cannoneers', { // Cannon Crew: goggles for the smoke, a cloth against the soot
+  pip: [['goggles', { up: true, frame: '#c8902e', strap: '#5a3418', lens: '#bff0ea' }], ['neckerchief', { col: '#ffd23f', dots: '#8a2430' }]],
+  bo: [['bandana', { col: '#ffd23f', dots: '#1f5f52' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
 });
 defineOutfit('burglars', { // Laser Vault: cartoon cat burglars sneaking through the vault
   pip: [['beanie', { col: '#2b2840', trim: '#2b2840', pom: false }], ['domino', {}], ['shirt', { col: '#fff', top: -9, stripes: '#2b2840' }]],
@@ -224,7 +261,6 @@ defineOutfit('railroaders', { // Handcar Hustle
   pip: [['captain', { col: '#3a3a4a', band: '#c8202a', peak: '#1c1a36', badge: '#ffd23f' }], ['overalls', { col: '#6a4a2a' }], ['neckerchief', { col: '#e8483a' }]],
   bo: [['flatcap', { col: '#dfe6f0' }], ['overalls', { col: '#dfe6f0' }], ['neckerchief', { col: '#ffd23f' }]],
 });
-defineOutfit('cowboys-nohat', { from: 'cowboys', noHats: true }); // Gold Mine Cart: its own cowboy hats fly off on a bonk
 
 /* ---------- World 20 Dragon Peak (boss): knights ---------- */
 defineOutfit('dragonknights', {
@@ -264,6 +300,10 @@ defineOutfit('pieeaters', { // Pie-Eating Contest: the level ties its own paper 
 defineOutfit('toys', {
   pip: [['propeller', { cols: ['#e8483a', '#ffd23f', '#3fbf6a', '#b28dff'] }], ['overalls', { col: '#ffd23f', button: '#e8483a' }]],
   bo: [['tophat', { col: '#2b2840', band: '#ffd23f', tall: 9 }], ['shirt', { col: '#2b3a8a', top: -9, belt: '#fff' }], ['buttons', { col: '#ffd23f' }]],
+});
+defineOutfit('slinky', { // Slinky Stairs: the coil sits on their heads, so no hats: rainbow jumpers and scarves
+  pip: [['shirt', { col: '#fff6e2', top: -9, stripes: '#ff8a2c' }], ['neckerchief', { col: '#ffd23f' }]],
+  bo: [['shirt', { col: '#fff6e2', top: -9, stripes: '#7a4fe0' }], ['neckerchief', { col: '#3fd0b0' }]],
 });
 defineOutfit('pyjamas', { // Pillow Fort Battle
   pip: [['nightcap', { col: '#ffc53d', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#ffc53d', top: -9, stripes: '#fff' }]],
@@ -361,28 +401,28 @@ defineOutfit('vikings', {
 /* ---------- which level wears what ---------- */
 Object.assign(OUTFIT_BY_LEVEL, {
   'Brick by Brick': 'builders', 'Sky Tower': 'builders', 'Crown Keep': 'royals',
-  'Tee for Two': 'golf', 'Bounce House': 'golf', 'Windmill Way': 'golf', 'Portal Park': 'golf',
+  'Tee for Two': 'golf', 'Bounce House': 'airfair', 'Windmill Way': 'millers', 'Portal Park': 'doormen',
   'King of the Hill': 'wrestlers', 'Snowball Fight': 'snowday', 'Hot Potato Volleyball': 'beach', 'Paint the Floor': 'painters',
   'Two-Seat Car': 'roadtrip', 'Pizza Delivery': 'pizza', 'Ice Slide': 'icetrip', 'Rising Lava': 'firefighters',
   'Monster Feeding': 'chefs', 'Tug of War': 'tugteam', 'Train Tracks': 'railway',
-  'Cannon Crew': 'knights', 'Seesaw Climb': 'knights', 'Laser Vault': 'burglars',
+  'Cannon Crew': 'cannoneers', 'Seesaw Climb': 'knights', 'Laser Vault': 'burglars',
   'Roulette Wheel': 'casino', 'Slot Machine Run': 'casino', 'Coin Pusher': 'casino',
   'Pompeii Escape': 'romans', 'San Francisco 1906 Quake': 'frisco', 'Ice Age Glacier': 'iceage', 'Krakatoa Ash Run': 'explorers1883',
   'The Grand Collector': 'vaultheroes',
   'Synchro Diving': 'divers', 'Tandem Velodrome': 'cyclists', 'Hurdle Dash': 'runners', 'Javelin Throw': 'runners',
   'Curling': 'curlers', 'Bobsled': 'sledders', 'Ski Jump': 'sledders', 'Ice Hockey': 'hockey',
-  'Pumpkin Patch Roll': 'halloween', 'Graveyard Bone Hunt': 'halloween', 'Haunted Mansion': 'ghosthunters',
+  'Pumpkin Patch Roll': 'halloween', 'Haunted Mansion': 'ghosthunters',
   'Egg Rescue': 'dinos', 'Pterodactyl Express': 'dinos', 'Tar Pit Pull': 'dinos',
   'Tethered Spacewalk': 'space', 'Gravity Flip Station': 'space', 'Moon Buggy Crew': 'space-nohat',
   'Conveyor Belt Chaos': 'sweetworks', 'Gumball Machine Puzzle': 'candy', 'Chocolate River Raft': 'candyraft', 'Sprinkle Catch': 'sprinkles',
   'Temple Doors': 'jungle', 'River Rapids Canoe': 'canoe', 'Waterfall Climb': 'jungle', 'Vine Swing': 'jungle',
   'Runaway Ship': 'pirates-nohat', 'Grapple & Zip': 'riggers', 'Tide Pool Dig': 'pirates', 'Plank Duel': 'pirates',
-  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'cowboys-nohat',
+  'Train Heist Hop': 'cowboys', 'Handcar Hustle': 'railroaders', 'Gold Mine Cart': 'goldminers',
   'Volcano Dragon': 'dragonknights',
   'Hot Air Balloon Climb': 'aviators', 'Kite Tandem': 'aviators', 'Cloud Bridge Builder': 'aviators',
   'Submarine Duo': 'scuba', 'Treasure Diver Rope': 'scuba-nohat', 'Shipwreck Lights': 'scuba',
   'Tractor & Trailer': 'farmers', 'Runaway Pigs': 'farmers', 'Hot Dog Stand Rush': 'hotdogs', 'Pie-Eating Contest': 'pieeaters',
-  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'toys', 'Pillow Fort Battle': 'pyjamas',
+  'Wind-Up Train Ride': 'trainride', 'Jack-in-the-Box Launch': 'toys', 'Slinky Stairs': 'slinky', 'Pillow Fort Battle': 'pyjamas',
   'Defend the Heart': 'zombiefort',
   'Trapeze Catch': 'acrobats', 'Clown Car Getaway': 'clowns', 'Human Cannonball Tour': 'cannonball', 'Stilt Race': 'clowns',
   'Mech Suit Duo': 'factory', 'Runaway Assembly Line': 'factory', 'Magnet Crane Crew': 'factory', 'Robot Rumble': 'factory',

@@ -51,7 +51,7 @@ fs.mkdirSync(out, { recursive: true });
         const st = G.mst, ph = st.ph, K = TT.TTH_PHASES.troy, txt = sel => { const el = document.querySelector(sel); return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
         const eta = (a, b, v) => { const e = tthTroyBrainEta(ph, a, b, v); return e === Infinity ? 99 : +e.toFixed(2); };
         return { phase: st.phase, x: Math.round(ph.h.x), v: Math.round(ph.h.v), peek: +ph.peek.toFixed(2), light: +ph.light.toFixed(2), roller: ph.roller, k: ph.k, lean: +ph.lean.toFixed(2),
-          swap: !!ph.swap, claw: ph.claw ? ph.claw.st : '', caught: st.stats.troy.caught, cpN: ph.cpN, lit: ph.lit, etaB: eta(TTHTROY.body[0] - 10, TTHTROY.body[1] + 10, Math.max(ph.h.v, 108)), etaH: eta(TTHTROY.head[0] - 12, TTHTROY.head[1] + 12, ph.h.v),
+          rest: !!ph.rest, claw: ph.claw ? ph.claw.st : '', caught: st.stats.troy.caught, cpN: ph.cpN, lit: ph.lit, etaB: eta(TTHTROY.body[0] - 10, TTHTROY.body[1] + 10, Math.max(ph.h.v, 108)), etaH: eta(TTHTROY.head[0] - 12, TTHTROY.head[1] + 12, ph.h.v),
           hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), keys: [0, 1].map(id => ({ act: tthKey(id, 'act'), right: tthKey(id, 'right'), left: tthKey(id, 'left'), down: tthKey(id, 'down') })),
           btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], pad: txt('.pad-only'),
           bubbles: P.CPU.bubbles.map(b => (b && b.t > 0 ? b.text : '')), idle: !!st.idle, errs: [...P.CPU.errs] };
@@ -103,16 +103,15 @@ fs.mkdirSync(out, { recursive: true });
       for (const code of Object.keys(held)) await key(code, false);
       check(mode, 'a scripted pair on real keys sneaks past the first guard to the safe spot', s.cpN >= 1 && s.caught <= 1, `${t.toFixed(1)} s, x ${s.x}, caught ${s.caught}`);
       await shot('kb-safe');
-      // the computer pair plays to the Great Gate; after the swap people take over with the other jobs
-      await page.evaluate(() => { const P = window.__pipbo, G = P.G; G.cpuOn = [true, true]; let n = 0; while ((G.mst.ph.k < 1 || G.mst.ph.swap) && n++ < 120 * 120) P.step(P.DT); G.cpuOn = [false, false]; for (const p of G.players) for (const k in p.input) p.input[k] = false; });
+      // the computer pair plays to the Great Gate; people take over behind it with the same jobs
+      await page.evaluate(() => { const P = window.__pipbo, G = P.G; G.cpuOn = [true, true]; let n = 0; while ((G.mst.ph.k < 1 || G.mst.ph.rest) && n++ < 120 * 120) P.step(P.DT); G.cpuOn = [false, false]; for (const p of G.players) for (const k in p.input) p.input[k] = false; });
       await run(0.3); let m = await S();
-      check(mode, 'after the Great Gate the jobs swap: Bo rolls, Pip peeks (labels, buttons, legend)', m.k === 1 && m.roller === 1 && m.labels.join() === 'peek,brake' && /hatch/.test(m.leg[0]) && /roll/.test(m.leg[1]), m.labels.join('/') + ' | ' + m.leg.join(' | '));
-      check(mode, 'swap hints name the new keys (F for Pip, → for Bo)', /\bF\b/.test(m.hints[0]) && /→/.test(m.hints[1]), m.hints.join(' | '));
-      await page.keyboard.down('KeyF'); await page.keyboard.down('ArrowRight'); await run(1.6); let n = await S();
-      check(mode, 'stretch 2: F peeks, → rolls', n.peek > 0.9 && n.x > m.x + 60, `peek ${n.peek}, x ${m.x} -> ${n.x}`);
-      await page.keyboard.up('ArrowRight'); await page.keyboard.down('Slash'); await run(0.7); let o = await S();
-      check(mode, 'stretch 2: Bo\'s action key (/) brakes', o.v === 0, 'v ' + o.v);
-      await page.keyboard.up('Slash'); await page.keyboard.up('KeyF');
+      check(mode, 'after the Great Gate both keep their jobs: Pip rolls, Bo peeks (labels)', m.k === 1 && m.roller === 0 && m.labels.join() === 'brake,peek', m.labels.join('/'));
+      await page.keyboard.down('Slash'); await page.keyboard.down('KeyD'); await run(1.6); let n = await S();
+      check(mode, 'stretch 2: / peeks, D rolls', n.peek > 0.9 && n.x > m.x + 60, `peek ${n.peek}, x ${m.x} -> ${n.x}`);
+      await page.keyboard.up('KeyD'); await page.keyboard.down('KeyF'); await run(0.7); let o = await S();
+      check(mode, 'stretch 2: Pip\'s action key (F) brakes', o.v === 0, 'v ' + o.v);
+      await page.keyboard.up('KeyF'); await page.keyboard.up('Slash');
     }
 
     if (mode === 'pad') {

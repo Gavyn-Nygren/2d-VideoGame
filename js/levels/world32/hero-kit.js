@@ -120,7 +120,14 @@ const HEROCITY = (() => {
     if (st.pops.length > 10) st.pops.shift();
   };
   K.drawPops = (st, cx = 0, cy = 0) => {
-    const big = hudBig();
+    const big = hudBig(), box = [];
+    // a new word on the spot of an older one: the older one goes at once (they used to print on top of each other)
+    for (let i = st.pops.length - 1; i >= 0; i--) {
+      const q = st.pops[i]; if (q.from || q.t > 1.24) continue;
+      const size = q.size * (big ? 1.3 : 1) * 1.35, w = size * 0.6 * String(q.s).length + 14, h = size * 1.3, x = clamp(Lens.sx(q.x - cx), 120, W - 120), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
+      if (box.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2)) q.t = Math.max(q.t, 1.2); else box.push({ x, y, w, h });
+    }
+    st.popBox = box;
     for (const q of st.pops) {
       const a = clamp((1.3 - q.t) / 0.3, 0, 1), pop = 1 + 0.25 * Math.max(0, 1 - q.t / 0.15);
       if (q.from) {
@@ -159,7 +166,7 @@ const HEROCITY = (() => {
       if (u < 1) K.focus(Lens.sx(st.foc.x - cx), Lens.sy(st.foc.y - cy), 220 + u * 60, 40, 0.6 * (1 - u * u), st.foc.seed);
     }
     if (!st.words) return;
-    const big = hudBig(), placed = [];
+    const big = hudBig(), placed = (st.popBox || []).slice(); // (sound words keep clear of the other words too)
     heroes = heroes.map(h => ({ x: Lens.sx(h.x - cx) + cx, y: Lens.sy(h.y - cy) + cy }));
     for (const w of st.words) {
       const size = w.size * (big ? 1.2 : 1), wd = size * 0.62 * w.word.length * 1.25 + 20, ht = size * 1.6;
@@ -877,7 +884,8 @@ const HEROCITY = (() => {
     const left = 14 + K.pillW() + 10, right = rightX - 10;
     ctx.font = CK.body(fs);
     let w = ctx.measureText(str).width + 30, cx = W / 2 + 40, y = 10;
-    if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
+    if (isVersus()) { cx = W / 2; y = big ? 122 : 88; while (w > 420 * (big ? 1.4 : 1) && fs > 12) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; } } // (under the score and the clock)
+    else if (w <= right - left) cx = clamp(cx, left + w / 2, right - w / 2);
     else {
       cx = W / 2; y = G.level.def.rooms ? (big ? 104 : 86) : (big ? 56 : 48);
       while (w > W - 40 && fs > 11) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; }
@@ -899,21 +907,27 @@ const HEROCITY = (() => {
       placed.push({ x, y, w });
       return { x, y };
     };
-    const balloon = (str, x, y, edge, sc) => {
-      ctx.font = CK.body(fs);
-      str = K.caps(str);
-      const w = ctx.measureText(str).width + 26 * z, h = fs + 14 * z, o = place(w, h, x, y);
+    // a printed key: white, inked, with a hard shadow
+    const btn = (lab, x, y, w, S) => {
+      ctx.save(); ctx.translate(x + 1, y - S / 2); w -= 2;
+      ctx.fillStyle = INK; rr(1.6, 2.4, w, S, S * 0.24); ctx.fill();
+      ctx.fillStyle = '#ffe14a'; rr(0, 0, w, S, S * 0.24); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = `700 ${Math.round(S * 0.66)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(lab, w / 2, S / 2 + 1);
+      ctx.restore();
+    };
+    const balloon = (id, str, x, y, edge, sc) => {
+      const l = btnLine(id, str, fs, { font: CK.body(fs), caps: true, cap: 1.42, btn }), w = l.w + 26 * z, h = fs + 16 * z, o = place(w, h, x, y);
       ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc); ctx.translate(-(o.x + w / 2), -(o.y + h / 2));
       K.balloon(o.x, o.y, w, h, x, { edge, lw: 4.5 });
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, o.x + w / 2, o.y + h / 2 + 1);
+      l.draw(o.x + 13 * z, o.y + h / 2 + 1, INK);
       ctx.restore();
     };
     return {
       say(id, str, x, y, col, pulse) {
         const hn = st.hints[id];
-        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
+        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
         if (K.quiet(id) || !str) return;
-        balloon(str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
+        balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
       },
     };
   };

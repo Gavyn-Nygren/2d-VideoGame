@@ -283,6 +283,7 @@ function drawStone(tx, ty) {
 // theme) change, and copied in one go: copying ~200 small tile pictures a frame still cost a phone-speed CPU several
 // ms. render() draws them before its tile loop and the loop skips '#'. Off (null) when the screen is rotated or zoomed.
 const STONE_CHUNK = 16, _chunks = new Map();
+KEPT.push(_sprites, _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
   const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
@@ -427,7 +428,7 @@ function paintTurf(c, h, L, R) {
    across tile edges; the pattern repeats every SL_PX x SL_PY tiles, so a tile's picture depends only on where it sits
    in that repeat and on its open sides (drawStone caches one picture per such case, drawStoneChunks paints them). */
 const STONE_LOOKS = { 7: 'brick' };
-function stoneLook() { return C.stoneLook || STONE_LOOKS[THEME_W] || ''; }
+function stoneLook() { return C.stoneLook !== undefined ? C.stoneLook : STONE_LOOKS[THEME_W] || ''; } // (theme: { stoneLook: '' } = the land of js/terrain.js)
 const SL_PX = 8, SL_PY = 4, SL_PW = SL_PX * T, _slCourses = {};
 // the courses of a look over one repeat: [{ y, h, blocks: [[x0, x1, id]] }]; each course's blocks fill
 // [off, off + SL_PW), wrapping round, so a block can sit astride the repeat's edge
@@ -1736,6 +1737,27 @@ function bigText(str, x, y, size, col, scale = 1) {
   ctx.fillStyle = col; ctx.fillText(str, 0, 0);
   ctx.restore();
 }
+// The round card of a match that goes to a new place every round (js/versus.js, matchPlace): the round, the place, what is
+// new there, whose match point it is and the gift for the one behind. In 3-2-1 what is new stays up above the number and
+// the gift below it, so there is time to read both.
+function drawPlaceCard(m, own, subs, ease) {
+  const big = hudBig() ? 1.25 : 1, gc = own.who >= 0 ? PCOL[own.who] : C.gold, font = px => `700 ${px}px "Atkinson Hyperlegible", system-ui, sans-serif`;
+  const width = (str, px, disp) => { ctx.font = disp ? px + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif' : font(px); return ctx.measureText(str).width; };
+  if (m.phase === 'count') {
+    const bar = (str, y, col, edge) => { const px = 16 * big, w = width(str, px) + 40 * big, h = 34 * big; pill(W / 2, y, w, h, 'center'); if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1.5; rr(W / 2 - w / 2, y, w, h, h / 2); ctx.stroke(); } text(str, W / 2, y + h / 2 + 0.5, px, col, 'center', 'body'); };
+    if (own.what) bar(own.what, 122 - 8 * (big - 1), C.paper); if (own.gift) bar(own.gift, 288, gc, gc); return;
+  }
+  const lines = []; if (own.what) lines.push([own.what, 17, C.paper]); if (own.gift) lines.push([own.gift, 15, gc]); for (const [t, c] of subs) lines.push([t, 15, c]);
+  const nm = Math.min(38, 38 * (W - 160) / Math.max(1, width(own.name, 38, true))), w = Math.min(W - 40, Math.max(340, width(own.name, nm, true) + 76, ...lines.map(l => width(l[0], l[1]) + 60))), h = 98 + lines.length * 25;
+  const sc = ease(m.t / 0.25) * Math.min(big, (W - 20) / w); ctx.save(); ctx.translate(W / 2, 214); ctx.scale(sc, sc);
+  ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
+  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  // "Round 2" between two short rules, the place under it, and a gold line that draws itself out
+  const lab = 'Round ' + m.round, lw = width(lab, 18, true); text(lab, 0, -h / 2 + 25, 18, '#cfd4de', 'center'); ctx.fillStyle = 'rgba(207,212,222,0.4)'; for (const d of [-1, 1]) ctx.fillRect(d * (lw / 2 + 12) - (d < 0 ? 34 : 0), -h / 2 + 24, 34, 1.6);
+  text(own.name, 0, -h / 2 + 57, nm, C.gold, 'center'); const u = clamp((m.t - 0.12) / 0.4, 0, 1), rule = (w - 90) * u; ctx.fillStyle = 'rgba(255,197,61,0.55)'; ctx.fillRect(-rule / 2, -h / 2 + 81, rule, 1.8);
+  lines.forEach(([t, px, c], i) => text(t, 0, -h / 2 + 101 + i * 25, px, c, 'center', 'body')); ctx.restore();
+}
 // "Round N" banner, 3-2-1, GO!, and the round-end banner
 function drawMatchOverlay() {
   const m = G.match;
@@ -1743,20 +1765,25 @@ function drawMatchOverlay() {
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
     drawNameTags(1);
-    const subs = matchSubtitles();
-    if (m.phase === 'ready') {
+    const own = matchPlace(), subs = matchSubtitles(own);
+    if (own) drawPlaceCard(m, own, subs, easeBack);
+    else if (m.phase === 'ready') {
       const sc = easeBack(m.t / 0.25), h = 84 + subs.length * 22;
       ctx.save(); ctx.translate(W / 2, 205); ctx.scale(sc, sc);
       ctx.fillStyle = 'rgba(23,25,29,0.88)'; rr(-180, -h / 2, 360, h, 20); ctx.fill();
       text('Round ' + m.round, 0, -h / 2 + 40, 40, C.paper, 'center');
       subs.forEach(([t, c], k) => text(t, 0, -h / 2 + 78 + k * 22, 15, c, 'center', 'body'));
       ctx.restore();
-    } else {
-      // a small reminder of the round, and the number popping in on every beat
-      ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const own = G.lmode && G.lmode.roundLines, lab = own ? subs[1][0] : 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
-      pill(W / 2, 128, lw, 30, 'center');
-      text(lab, W / 2, 143.5, 14, subs[0][1], 'center', 'body');
+    }
+    if (m.phase === 'count') {
+      // a small reminder of the round (a round with a place of its own says what is new there instead), and the number
+      // popping in on every beat
+      if (!own) {
+        ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
+        const lab = 'Round ' + m.round + '  ·  ' + subs[0][0], lw = ctx.measureText(lab).width + 32;
+        pill(W / 2, 128, lw, 30, 'center');
+        text(lab, W / 2, 143.5, 14, subs[0][1], 'center', 'body');
+      }
       const n = Math.max(1, 3 - Math.floor(m.t / MATCH.beat)), f = (m.t % MATCH.beat) / MATCH.beat;
       ctx.fillStyle = 'rgba(23,25,29,0.82)'; circle(W / 2, 222, 52); ctx.fill();
       ctx.strokeStyle = 'rgba(255,197,61,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(W / 2, 222, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - f)); ctx.stroke();

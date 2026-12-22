@@ -291,6 +291,7 @@ const CANOE_LOOKS = {
 };
 const canoeTile = (h, y, r, fn) => { fn(y); if (y - r < 0) fn(y + h); if (y + r > h) fn(y - h); };
 const _canoeTex = new Map();
+KEPT.push(_canoeTex);
 // the painted water and banks, as seen from straight above; laid down row by row. Three sizes each, for near and far
 function canoeTex(k) {
   let T = _canoeTex.get(k); if (T) return T; const L = CANOE_LOOKS[k], R = Brush.rng(k.length * 13 + 5), cv = (w, h) => { const q = document.createElement('canvas'); q.width = w; q.height = h; return q; };
@@ -327,6 +328,7 @@ function canoeEye(st) {
 }
 function canoeTurn(C0, z) { if (!C0.hd) { C0.hd = new Float32Array(C0.n + 1); for (let i = 0; i < C0.n; i++) C0.hd[i + 1] = C0.hd[i] + C0.cur[i]; } return canoeA(C0.hd, z); }
 const _canoeSky = new Map();
+KEPT.push(_canoeSky);
 function canoeSky(k) {
   let q = _canoeSky.get(k); if (q) return q; const L = CANOE_LOOKS[k], sky = document.createElement('canvas'); sky.width = 1000; sky.height = 420; Brush.sky(sky.getContext('2d'), 1000, 300, L.sky, { sun: L.sun ? [L.sun[0] + 20, L.sun[1], L.sun[2], L.sun[3]] : null, seed: k.length }); { const c = sky.getContext('2d'); c.fillStyle = L.sky[L.sky.length - 1][1]; c.fillRect(0, 298, 1000, 122); if (L.stars) { const R = Brush.rng(5); for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,255,255,${R(0.3, 0.9)})`; circleOn(c, R(0, 1000), R(0, 90), R(0.6, 1.5)); c.fill(); } } }
   let far = null; if (L.far) { far = document.createElement('canvas'); far.width = 2400; far.height = 220; const c = far.getContext('2d'), R = Brush.rng(k.length + 40), w = 2400; const p = (x, h, fn) => Brush.wrap(w, x, h, fn);

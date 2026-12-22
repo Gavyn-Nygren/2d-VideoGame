@@ -36,7 +36,12 @@ const FX = {
   splash(x, y, k = 1, col = '#bfe9ff') { for (let i = 0; i < 16 * k; i++) { const a = -1.5708 + _fxR(-0.75, 0.75), s = _fxR(120, 360) * Math.sqrt(k); fxAdd({ kind: 'drop', x: x + _fxR(-9, 9) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.8), col, size: _fxR(1.6, 3.8), grav: 1100 }); } fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.55, col, size: 34 * k, width: 3, grav: 0, flat: 0.22 }); FX.smoke(x, y - 4, Math.round(4 * k), 'rgba(235,250,255,0.6)', 8 * k); },
   leaves(x, y, n, cols = ['#7cc94e', '#4f9f45', '#b8d957']) { for (let i = 0; i < n; i++) fxAdd({ kind: 'leaf', x: x + _fxR(-10, 10), y: y + _fxR(-6, 6), vx: _fxR(-110, 110), vy: _fxR(-150, -20), life: _fxR(0.9, 1.8), col: cols[i % cols.length], size: _fxR(3, 5.5), grav: 120, drag: 1.6, rot: _fxR(0, 6), vr: _fxR(-5, 5), sway: _fxR(0, 6) }); },
   bubbles(x, y, n) { for (let i = 0; i < n; i++) fxAdd({ kind: 'bub', x: x + _fxR(-8, 8), y: y + _fxR(-6, 6), vx: _fxR(-24, 24), vy: _fxR(-60, -20), life: _fxR(0.6, 1.4), col: '#ffffff', size: _fxR(1.5, 4), grav: -60, drag: 1 }); },
-  word(str, x, y, col = '#ffc53d', size = 20) { fxAdd({ kind: 'word', str: String(str), x, y, vx: 0, vy: -58, life: 0.95, col, size, grav: 40, drag: 1.4 }); },
+  word(str, x, y, col = '#ffc53d', size = 20) {
+    // (two words at the same moment and place: the new one goes above the other. Counting ones, '+1', may pile up)
+    str = String(str); const over = str[0] === '+' ? null : () => G.particles.find(q => q.kind === 'word' && q.str[0] !== '+' && q.max - q.life < 0.3 && Math.abs(q.y - y) < (q.size + size) * 0.5 && Math.abs(q.x - x) < (q.str.length * q.size + str.length * size) * 0.26);
+    for (let i = 0, q; over && i < 2 && (q = over()); i++) y = q.y - (q.size + size) * 0.52;
+    fxAdd({ kind: 'word', str, x, y, vx: 0, vy: -58, life: 0.95, col, size, grav: 40, drag: 1.4 });
+  },
   glint(x, y, col = '#fff6c8', size = 9) { fxAdd({ kind: 'star', x, y, vx: 0, vy: 0, life: 0.34, col, size, grav: 0, rot: _fxR(-0.3, 0.3), vr: 1.4 }); },
   trail(p, col) { fxAdd({ kind: 'soft', x: p.x + p.w / 2, y: p.y + p.h / 2, vx: 0, vy: 0, life: 0.26, col: col || rgbaOf(PCOL[p.id], 0.5), size: 9, grow: -5, grav: 0 }); },
   hit(x, y, o = {}) {
@@ -94,8 +99,19 @@ function softPuff(col) {
   const g = c.createRadialGradient(21, 19, 2, 24, 24, 23); g.addColorStop(0, rgba(1)); g.addColorStop(0.55, rgba(0.72)); g.addColorStop(0.85, rgba(0.2)); g.addColorStop(1, rgba(0)); c.fillStyle = g; c.fillRect(0, 0, 48, 48);
   _softs.set(col, s); return s;
 }
+// a word whose place is in the picture stays in the picture as a whole (ctx.font is set)
+function fxInside(q, V) {
+  if (Cam.roll || q.x < V.x || q.x > V.x + V.w) return q.x;
+  const w = ctx.measureText(q.str).width / 2 + 6; return w * 2 > V.w ? q.x : clamp(q.x, V.x + w, V.x + V.w - w);
+}
+// ... and below the match pill (js/render.js), which is drawn over it
+function fxBelow(q, V, x) {
+  const box = G.match && G.matchHudBox, z = V.w / W; if (!box || Cam.roll || q.y < V.y || q.y > V.y + V.h) return q.y;
+  const w = ctx.measureText(q.str).width / 2; return x + w < V.x + (box.x0 - 6) * z || x - w > V.x + (box.x1 + 6) * z ? q.y : Math.max(q.y, V.y + (box.y1 + 4) * z + q.size * 0.62);
+}
 function drawParticles() {
   if (artPlain()) return drawParticlesPlain();
+  const V = Cam.view();
   ctx.save(); ctx.lineCap = 'round';
   for (const q of G.particles) {
     const u = clamp(q.life / q.max, 0, 1), k = q.kind;
@@ -106,7 +122,7 @@ function drawParticles() {
     else if (k === 'flash') { const r = q.size * (0.7 + 0.5 * (1 - u)); ctx.globalAlpha = u; ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); }
     else if (k === 'shard') { ctx.globalAlpha = Math.min(1, u * 2.5); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); const s = q.size; ctx.beginPath(); ctx.moveTo(-s, -s * q.a * 0.6); ctx.lineTo(s * q.b, -s * 0.7); ctx.lineTo(s, s * q.a * 0.6); ctx.lineTo(-s * q.a * 0.5, s * 0.7); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.moveTo(-s, -s * q.a * 0.6); ctx.lineTo(s * q.b, -s * 0.7); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill(); ctx.restore(); }
     else if (k === 'star') { const r = q.size * Math.sin(u * Math.PI); ctx.globalAlpha = 1; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(0, 0, r, 0); ctx.quadraticCurveTo(0, 0, 0, r); ctx.quadraticCurveTo(0, 0, -r, 0); ctx.quadraticCurveTo(0, 0, 0, -r); ctx.fill(); ctx.restore(); }
-    else if (k === 'word') { const a = 1 - u, s = a < 0.16 ? 0.5 + a / 0.16 * 0.72 : Math.max(1, 1.22 - (a - 0.16) * 2.4); ctx.globalAlpha = Math.min(1, u * 3); ctx.save(); ctx.translate(q.x, q.y); ctx.scale(s, s); ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = q.size * 0.24; ctx.strokeStyle = C.ink; ctx.strokeText(q.str, 0, 0); ctx.fillText(q.str, 0, 0); ctx.restore(); }
+    else if (k === 'word') { const a = 1 - u, s = a < 0.16 ? 0.5 + a / 0.16 * 0.72 : Math.max(1, 1.22 - (a - 0.16) * 2.4); ctx.globalAlpha = Math.min(1, u * 3); ctx.save(); ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const X = fxInside(q, V); ctx.translate(X, fxBelow(q, V, X)); if (Cam.roll) ctx.rotate(-Cam.roll); ctx.scale(s, s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = q.size * 0.24; ctx.strokeStyle = C.ink; ctx.strokeText(q.str, 0, 0); ctx.fillText(q.str, 0, 0); ctx.restore(); }
     else if (k === 'leaf') { ctx.globalAlpha = Math.min(1, u * 2.5); ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(q.life * 6 + q.sway))); ctx.beginPath(); ctx.moveTo(-q.size, 0); ctx.quadraticCurveTo(0, -q.size * 0.8, q.size, 0); ctx.quadraticCurveTo(0, q.size * 0.8, -q.size, 0); ctx.fill(); ctx.restore(); }
     else if (k === 'drop') { ctx.globalAlpha = Math.min(1, u * 2); const v = Math.hypot(q.vx, q.vy) || 1, l = Math.min(9, v * 0.02); ctx.strokeStyle = q.col; ctx.lineWidth = q.size; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx / v * l, q.y - q.vy / v * l); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(q.x - q.size * 0.2, q.y - q.size * 0.2, q.size * 0.25); ctx.fill(); }
     else if (k === 'bub') { ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; circle(q.x, q.y, q.size); ctx.stroke(); circle(q.x - q.size * 0.3, q.y - q.size * 0.3, q.size * 0.25); ctx.fill(); }

@@ -1,206 +1,84 @@
-/* Pip & Bo - Computer partner: train tracks. */
+/* Pip & Bo - Computer partner: 6-3 Train Tracks (js/levels/world6/train-tracks.js). It looks at what lies ahead of the trains, the
+   most urgent first, and does the one you are further away from; when you stand still it does them all, but for the jobs
+   that take two. Nothing to do: it fills its arms at the crate and picks up tickets. It uses only what a person sees: the
+   line, the things on it, the levers, the shadow of the cat's paw. */
 'use strict';
 
 (() => {
-  /* The level gives each room a builder and a switcher (st.builder / st.switcher), so there is no job to pick:
-     the computer does the one it has, with what a person sees on screen (the dotted route preview, the red and green
-     lamps, the next stop, the squirrel).
-     Builder: works out the way the train should go (every junction set right for each stop, stops in trip order) and lays
-     the first dotted cell on it. Empty hands, or few pieces and the wagon closer than the next dot: top up at the wagon.
-     Nothing left to lay: top up to full hands and stand by.
-     Switcher: shoos a squirrel first, then fixes the first red lamp on the preview (walk to its lever, tap the action),
-     else waits by the lever of the next junction the train will reach.
-     Walking: a breadth-first walk map from the target over the room's cells (redone when the target or the map changes,
-     at most a few times a second), steering to the centre of the next cell downhill. */
-  const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const OPP = { N: 'S', S: 'N', E: 'W', W: 'E' };
+  const X = rlyHX, Y = rlyHY, tapAct = p => !CPU.last[p.id].act, V = RLY.run;
 
-  /* ---------- walking ---------- */
-  // walk map from cell (tx, ty): d[i] = steps to the target, -1 = can't get there. block(x, y) keeps extra cells out.
-  function flood(S, tx, ty, block) {
-    const st = G.mst, n = COLS * ROWS, d = S.d || (S.d = new Int16Array(n)), q = S.q || (S.q = new Int16Array(n));
-    d.fill(-1);
-    let h = 0, m = 0;
-    d[ty * COLS + tx] = 0; q[m++] = ty * COLS + tx;
-    while (h < m) {
-      const i = q[h++], x = i % COLS, y = (i / COLS) | 0;
-      for (const [dx, dy] of STEPS) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-        const k = ny * COLS + nx;
-        if (d[k] >= 0 || trainSolid(st, nx, ny) || (block && block(nx, ny))) continue;
-        d[k] = d[i] + 1; q[m++] = k;
+  // what is in the way of a train within `max` px, in order: { kind, d, t, x, y, key, need, ... }
+  function ahead(st, tr, max, L) {
+    if (tr.state === 'end' || tr.state === 'station' && tr.at.end) return; let seg = tr.seg, off = -tr.s, s0 = tr.s; const v = Math.max(46, tr.v), from = tr.state === 'station' ? 1.4 : tr.state === 'bump' ? 1 : 0, add = q => { q.t = q.d / v + from; q.tr = tr; L.push(q); };
+    while (seg && off < max) {
+      const lay = st.rail[seg.id]; let g = null; for (const i of seg.missing) { const d = off + i * RLY.piece; if (lay[i] || d < -10 || d > max || i * RLY.piece < s0 - 10) continue; if (g && i === g.to + 1 && g.n < 8) { g.to = i; g.n++; continue; } if (g) add(g); const c = rlyPiece(seg, i); g = { kind: 'gap', seg, i, to: i, n: 1, d, x: c.x, y: c.y, key: 'g' + seg.id + (seg.id === 'a8' ? '' : i) }; if (seg.id === 'a8' && L.filter(q => q.key === g.key).length > 0) { g = null; break; } } if (g) add(g);
+      for (const q of st.on[seg.id]) {
+        const s = q.kind === 'rock' && q.z > 0 && rlyNear(seg, q.x, q.y).d < q.r + 15 ? rlyNear(seg, q.x, q.y).s : q.kind === 'station' && !q.seen ? q.s : rlyStopAt(st, q); if ((q.kind === 'hold' || q.kind === 'ruler') && !q.done) { const a = q.s - q.half; if (off + a < max && off + q.s + q.half > -260) add({ kind: q.kind, q, d: Math.max(0, off + a), x: q.x, y: q.y, key: q.kind + q.i, need: q.need }); continue; } if (s < 0 || s < s0 - 40 || off + s > max) continue;
+        if (q.kind === 'station') { off += 110; if (q.end) { max = 0; } continue; } const b = q.kind === 'sheep' ? q.herd.filter(b => !b.off) : q.kind === 'drift' ? q.lumps.filter(b => !b.off) : [q]; add({ kind: q.kind, q, d: Math.max(0, off + s), x: b[0].x, y: b[0].y, of: b, key: q.kind + (q.i === undefined ? 'f' + Math.round(q.seed + q.r) + (q.key || (q.key = Math.round(q.x))) : q.i), need: q.both && q.kind === 'rock' ? 2 : 1 });
       }
+      if (seg.j) { const w = st.sw[seg.id]; if (!w.past && off + seg.len < max && (!w.set || w.sq === 'come' || w.sq === 'sit')) add({ kind: 'lever', w, d: off + seg.len, x: w.lever[0], y: w.lever[1], key: 'l' + seg.id }); if (!w.set && off + seg.len > 260) { off += seg.len; s0 = 0; seg = RLYS[seg.j.good]; continue; } }
+      off += seg.len; s0 = 0; seg = rlyNext(st, seg);
     }
-    return d;
   }
-  // a cheap key for "the walkable map changed" (bridges laid or fallen)
-  function mapKey(st) { let k = 0; for (const c of st.cells) if (c.water && c.track && !c.ghost) k += c.i + 1; return k; }
+  const crateOf = st => { const A = st.trains[0], k = A.cars.indexOf('crate'); return A.state === 'bump' || k < 0 || (st.pull && st.stock <= 0) ? null : rlyCar(A, k); };
+  // seconds until hero h could be at work on job j (a gap needs rails in the arms)
+  function cost(st, p, j, still) { const h = st.hero[p.id], c = crateOf(st); let x = X(p), y = Y(p), t = h.stun; if (j.kind === 'gap' && h.rails < Math.min(j.n, 3)) { if (c) { t += rlyDist(x, y, c.x, c.y) / V + 0.5; x = c.x; y = c.y; } else t += 3; } return t + rlyDist(x, y, j.x, j.y) / V + (still ? 4 : 0); }
 
-  // one step toward point (x, y) inside cell (tx, ty); returns the steps left (Infinity: no way there)
-  function walkTo(S, p, out, tx, ty, x, y, block, dead = 3) {
-    const st = G.mst, key = tx + ',' + ty + ',' + mapKey(st) + (block ? 'b' : '');
-    S.mapT = (S.mapT || 0) - 1;
-    if (S.mapKey !== key || S.mapT <= 0) {
-      S.mapKey = key; S.mapT = 30;
-      flood(S, tx, ty, block);
-      // the way is blocked by the cells we keep out of: allow them after all
-      if (block && cellD(S, p) < 0) { flood(S, tx, ty, null); }
-    }
-    const pcx = p.x + p.w / 2, pcy = p.y + p.h / 2, cx = Math.floor(pcx / T), cy = Math.floor(pcy / T);
-    let gx = x, gy = y, left = cellD(S, p);
-    if (left > 0) {
-      // the neighbour one step nearer (prefer the one in the direction we already face)
-      let best = null;
-      for (const [dx, dy] of STEPS) {
-        const nx = cx + dx, ny = cy + dy;
-        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-        const v = S.d[ny * COLS + nx];
-        if (v >= 0 && v < left && (!best || v < best.v)) best = { x: nx, y: ny, v };
-      }
-      if (best) { gx = best.x * T + 15; gy = best.y * T + 15; }
-    } else if (left < 0) left = Infinity;
-    // stuck against something: wiggle sideways for a moment
-    const moved = Math.hypot(pcx - (S.lx || 0), pcy - (S.ly || 0));
-    S.lx = pcx; S.ly = pcy;
-    S.stuck = moved < 0.2 && (Math.abs(gx - pcx) > dead || Math.abs(gy - pcy) > dead) ? (S.stuck || 0) + 1 : 0;
-    if (S.stuck > 40) { S.wig = 30; S.wigD = Math.random() < 0.5 ? 1 : -1; S.stuck = 0; }
-    if (S.wig > 0) {
-      S.wig--;
-      if (Math.abs(gx - pcx) > Math.abs(gy - pcy)) gy = pcy + S.wigD * 20; else gx = pcx + S.wigD * 20;
-    }
-    out.right = gx - pcx > dead; out.left = gx - pcx < -dead;
-    out.down = gy - pcy > dead; out.up = gy - pcy < -dead;
-    return left;
+  // steers to (x, y), round houses and round the trains
+  function go(st, p, x, y, out, tol = 7, thru = false) {
+    let gx = x, gy = y; const px = X(p), py = Y(p), D = rlyDist(px, py, x, y); if (D < tol) return true;
+    if (!thru) { // round the trains: the shortest way over the corners at their ends
+      const cars = [], N = [[px, py], [x, y]]; for (const tr of st.trains) { if (tr.state === 'end') continue; const n = tr.cars.length; for (let k = 0; k < n; k++) { const c = rlyCar(tr, k); if (c.h < 0.9) cars.push(c); } const a = rlyCar(tr, 0), b = rlyCar(tr, n - 1), f = 52 + tr.v * 0.6; for (const s of [-1, 1]) N.push([a.x + Math.cos(a.a) * f - Math.sin(a.a) * s * 34, a.y + Math.sin(a.a) * f + Math.cos(a.a) * s * 34], [b.x - Math.cos(b.a) * 50 - Math.sin(b.a) * s * 34, b.y - Math.sin(b.a) * 50 + Math.cos(b.a) * s * 34]); }
+      const free = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1; for (const c of cars) { if (rlyDist(c.x, c.y, x, y) < 27) continue; const w = (c.x - a[0]) * dx + (c.y - a[1]) * dy, u = clamp(w / l, 0, 1); if (w > 0 && rlyDist(c.x, c.y, a[0] + dx * u, a[1] + dy * u) < 27) return false; } return true; };
+      if (!free(N[0], N[1])) { const D0 = N.map(() => 1e9), from = N.map(() => 0), done = []; D0[0] = 0; for (;;) { let k = -1; N.forEach((_, i) => { if (!done[i] && D0[i] < 1e9 && (k < 0 || D0[i] < D0[k])) k = i; }); if (k < 0 || k === 1) break; done[k] = true; N.forEach((q, i) => { if (done[i]) return; const d = D0[k] + rlyDist(N[k][0], N[k][1], q[0], q[1]) + 12; if (d < D0[i] && free(N[k], q)) { D0[i] = d; from[i] = k; } }); } if (D0[1] < 1e9) { let k = 1; while (from[k]) k = from[k]; gx = N[k][0]; gy = N[k][1]; } } }
+    let dx = gx - px, dy = gy - py; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+    for (const [sx, sy, rx, ry] of RLY_SOLID) { const u = (px - sx) / (rx + 26), w = (py - sy) / (ry + 20); if (u * u + w * w < 1 && (sx - px) * dx + (sy - py) * dy > 0) { const nx = u / (rx + 26), ny = w / (ry + 20), m = Math.hypot(nx, ny) || 1, tx = -ny / m, ty = nx / m, s = tx * dx + ty * dy >= 0 ? 1 : -1; dx = tx * s + nx / m * 0.25; dy = ty * s + ny / m * 0.25; } }
+    // (over the ruler between the tables: along its middle)
+    const [e0, e1, em] = RLY.edge; if ((px - e0 + 30) * (x - e0) < 0 || px > e0 - 60 && px < e1 + 40 && Math.abs(x - px) > 20) { if (Math.abs(py - em) > 16 && px > e0 - 70 && px < e1 + 60) { dx = Math.abs(py - em) > 24 ? 0 : dx; dy = Math.sign(em - py); } }
+    if (rlyIce(px, py)) { dx -= p.vx / V * 0.5; dy -= p.vy / V * 0.5; }
+    if (Math.abs(dx) > 0.3) out[dx > 0 ? 'right' : 'left'] = true; if (Math.abs(dy) > 0.3) out[dy > 0 ? 'down' : 'up'] = true; return false;
   }
-  function cellD(S, p) {
-    const cx = Math.floor((p.x + p.w / 2) / T), cy = Math.floor((p.y + p.h / 2) / T);
-    if (cx < 0 || cy < 0 || cx >= COLS || cy >= ROWS) return -1;
-    return S.d[cy * COLS + cx];
-  }
-  const near = (p, x, y) => Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y);
+  const rlyIce = (x, y) => { const [ex, ey, a, b] = RLY.ice; return (x - ex) * (x - ex) / (a * a) + (y - ey) * (y - ey) / (b * b) < 1; };
 
-  /* ---------- the way the train should go ---------- */
-  // cells ahead of the engine, every junction set the best way for each stop in trip order (stops after the current one
-  // too, so the builder can work ahead). Cached per tick.
-  function plan(st) {
-    if (st._cpuPlanT === G.tickN && st._cpuPlan) return st._cpuPlan;
-    const fn = MODES.train.fn, cells = [];
-    let idx = st.phase === 'dwell' ? st.trip + 1 : st.trip;
-    if (st.phase !== 'done' && st.tr) {
-      let cur = st.tr.hist[0], extra = 1; // the engine stops one cell past the last stop: that cell is needed too
-      for (let k = 0; k < 160 && (idx < st.trips.length || extra-- > 0); k++) {
-        const nc = cur.outS && fn.next(cur.c, cur.outS);
-        if (!nc) break;
-        const letter = st.trips[Math.min(idx, st.trips.length - 1)], inS = OPP[cur.outS], j = nc.junction;
-        let outS;
-        if (j && inS === j.stem) {
-          const b = st.best[j.i] && st.best[j.i][letter];
-          outS = j.exits[b !== undefined ? b : j.set];
-        } else outS = fn.out(nc, inS);
-        cur = { c: nc, inS, outS, idx };
-        cells.push(cur);
-        if (nc === st.stops[letter]) idx++;
-      }
-    }
-    st._cpuPlanT = G.tickN; st._cpuPlan = cells;
-    return cells;
-  }
-
-  /* ---------- builder ---------- */
-  function builder(S, st, p, o, dt, info, out) {
-    const route = plan(st), ghosts = [];
-    for (const r of route) if (r.c.ghost && !ghosts.includes(r.c)) ghosts.push(r.c);
-    const onRoute = new Set(ghosts);
-    const w = st.boxes[2], wx = w.x + w.w / 2, wy = w.y + w.h / 2;
-    const g = ghosts[0], dG = g ? near(p, g.x * T + 15, g.y * T + 15) : Infinity, dW = near(p, wx, wy);
-    let goWagon = st.carry === 0 || (!g && st.carry < TRAIN.carry) || (st.carry < Math.min(TRAIN.carry, ghosts.length) && dW < dG * 0.6);
-    // keep out of dotted cells that aren't on the way (walking over one lays a piece there)
-    const block = (x, y) => { const c = trainCell(x, y); return !!c && c.ghost && !onRoute.has(c); };
-    if (goWagon) {
-      walkTo(S, p, out, clamp(Math.floor(wx / T), 0, COLS - 1), clamp(Math.floor(wy / T), 0, ROWS - 1), wx, wy, block, 2);
-      return;
-    }
-    if (g) { walkTo(S, p, out, g.x, g.y, g.x * T + 15, g.y * T + 15, block, 2); return; }
-  }
-
-  /* ---------- switcher ---------- */
-  function switcher(S, st, p, o, dt, info, out) {
-    const sq = st.sq, tr = st.tr;
-    // 1) a squirrel: walk up to it (it runs off when we're within reach)
-    if (sq.mode === 'run' || sq.mode === 'sit') {
-      if (react(S, 'sq', info, dt)) walkTo(S, p, out, clamp(Math.floor(sq.tx / T), 0, COLS - 1), clamp(Math.floor(sq.ty / T), 0, ROWS - 1), sq.tx, sq.ty, null, 2);
-      return;
-    }
-    S._react_sq = 0;
-    // 2) the first red lamp on the preview: go and flip its lever
-    let red = null, rk = Infinity;
-    for (const [j, lamp] of st.pv.lamps) if (lamp === 'red' && st.pv.lampK.get(j) < rk) { red = j; rk = st.pv.lampK.get(j); }
-    if (red) {
-      if (!react(S, 'red', info, dt)) return;
-      const lx = red.lx * T + 15, ly = red.ly * T + 15;
-      walkTo(S, p, out, red.lx, red.ly, lx, ly, null, 2);
-      const onIt = tr.hist.some(h => h.c.junction === red);
-      if (near(p, lx, ly) < TRAIN.leverReach - 8 && !onIt && st.cool[p.id] <= 0) out.act = 'tap';
-      return;
-    }
-    S._react_red = 0;
-    // 3) wait by the lever of the next junction the train will reach
-    const route = plan(st);
-    let nextJ = null;
-    for (const r of route) { const j = r.c.junction; if (j && r.inS === j.stem && !tr.hist.some(h => h.c.junction === j)) { nextJ = j; break; } }
-    if (nextJ) walkTo(S, p, out, nextJ.lx, nextJ.ly, nextJ.lx * T + 15, nextJ.ly * T + 15, null, 4);
-  }
-  // a short human pause before going for something new (longer at lower skill)
-  function react(S, key, info, dt) {
-    const k = '_react_' + key;
-    S[k] = (S[k] || 0) + dt;
-    return S[k] >= 0.1 + (1 - info.skill) * 0.4;
-  }
-
-  /* ---------- a word for the person now and then ---------- */
-  function talk(S, st, p, o, dt, info) {
-    if (!cpuSolo() || info.partnerIdle > CPU.idleStop) return; // (a person who walked away gets no chatter)
-    S.sayT = Math.max(0, (S.sayT || 0) - dt);
-    if (S.sayT > 0) return;
-    const tr = st.tr, mine = p.id === st.builder ? 'build' : 'switch';
-    let line = null;
-    if (mine === 'switch' && tr.waiting && tr.kind === 'gap' && tr.waitGap > 3 && info.partnerIdle > 2) line = st.carry === 0 ? 'Grab track!' : 'Walk on the dots!';
-    if (mine === 'build') {
-      const sq = st.sq;
-      if (sq.mode === 'sit' && sq.t > 2 && info.partnerIdle > 1.5) line = 'Shoo the squirrel!';
-      else if (tr.waiting && tr.kind === 'red' && tr.redT > 0.8) line = 'Flip the lever!';
-    }
-    if (line) { cpuSay(p, line, 2); S.sayT = 6; }
-  }
-
-  /* ---------- a person who walked away ----------
-     A good partner often has nothing to press for half a minute (all track laid, levers already right), so the core's
-     plain 30 s idle stop would freeze the computer mid-room. Instead it stops (until the person presses again) only when
-     the person has been idle that long AND their own job is waiting: dots on the route for a builder, a red lamp or a
-     squirrel for a switcher. */
-  const AWAY = [null, null]; // per computer player: the level state it stopped in for a person who walked away
-  function partnerNeeded(st, o) {
-    const tr = st.tr;
-    if (o.id === st.builder) return !!st.pv.firstGhost || (tr.waiting && tr.kind === 'gap');
-    if (st.sq.mode === 'run' || st.sq.mode === 'sit' || (tr.waiting && tr.kind === 'red')) return true;
-    for (const lamp of st.pv.lamps.values()) if (lamp === 'red') return true;
-    return false;
+  function fetch(st, M, p, out) { const c = crateOf(st), h = st.hero[p.id]; if (st.pull) return pull(st, M, p, out); if (!c || c.h > 0.4) return false; const side = Y(p) < c.y ? -1 : 1; go(st, p, c.x + Math.cos(c.a) * 10, c.y + side * 30, out, 8, rlyDist(X(p), Y(p), c.x, c.y) < 90); return h.rails < RLY.cap; }
+  // the last part: rails from behind the train
+  function pull(st, M, p, out) {
+    const A = st.trains[0], h = st.hero[p.id], q = st.loose.slice().sort((a, b) => rlyDist(a.x, a.y, X(p), Y(p)) - rlyDist(b.x, b.y, X(p), Y(p)))[0]; if (q && rlyDist(q.x, q.y, X(p), Y(p)) < 200) { go(st, p, q.x, q.y, out, 6); return true; }
+    const c = crateOf(st); if (c && st.stock > 3 && rlyDist(c.x, c.y, X(p), Y(p)) < 330) { go(st, p, c.x, c.y + (Y(p) < c.y ? -28 : 28), out, 8, rlyDist(X(p), Y(p), c.x, c.y) < 90); return true; }
+    const end = A.s - rlyTail(A) - 30; let best = null, bd = 1e9; for (const id of ['a8', 'a7']) { const S = RLYS[id], top = Math.min(S.n - 1, Math.floor((id === A.seg.id ? end : id === 'a7' ? S.len + end : -99) / RLY.piece) - 1); for (let i = top; i >= Math.max(0, top - 22, id === 'a7' ? S.n - 16 : 0); i--) if (st.rail[id][i]) { const c = rlyPiece(S, i), d = rlyDist(c.x, c.y, X(p), Y(p)) + (id === 'a7' ? 90 : 0); if (d < bd) { bd = d; best = c; } } } if (!best) return false; go(st, p, best.x, best.y, out, 5); return true;
   }
 
   cpuBrain('train', {
-    noIdleStop: true, // (its own rule above)
-    reset(S) { S.d = null; },
-    think(S, p, o, dt, info) {
-      const out = {}, st = info.mst;
-      if (!st || !st.cells || !st.tr || !st.pv || st.phase === 'done') return out;
-      // (kept in AWAY, not S, so a new room does not wake it: the level's mode state lives across rooms)
-      if (info.partnerIdle < 0.5) AWAY[p.id] = null;
-      else if (info.partnerIdle > CPU.idleStop && partnerNeeded(st, o)) AWAY[p.id] = st;
-      if (AWAY[p.id] === st) return out;
-      if (p.id === st.builder) builder(S, st, p, o, dt, info, out); else switcher(S, st, p, o, dt, info, out);
-      talk(S, st, p, o, dt, info);
-      return out;
+    think(M, p, o, dt, info) {
+      const st = G.mst, out = {}; if (!st || !st.trains || !p.alive || st.phase === 'end') return out; const h = st.hero[p.id], ho = st.hero[o.id], A = st.trains[0], x = X(p), y = Y(p), sk = info.skill === undefined ? 1 : info.skill; if (h.stun > 0) return out;
+      // look out: the paw, a falling rock, an engine
+      const c = st.cat; if ((c.s === 'aim' && c.t > 0.25 + (1 - sk) * 0.4 || c.s === 'down') && rlyDist(x, y, c.x, c.y) < RLY.cat.r + 26) { const a = Math.atan2(y - c.y, x - c.x || 0.1); go(st, p, c.x + Math.cos(a) * 130, c.y + Math.sin(a) * 130, out, 4); return out; }
+      for (const q of st.things) if (q.kind === 'rock' && q.z > 0 && rlyDist(x, y, q.x, q.y) < q.r + 34) { const a = Math.atan2(y - q.y, x - q.x || 0.1); go(st, p, q.x + Math.cos(a) * 110, q.y + Math.sin(a) * 110, out, 4); return out; }
+      for (const tr of st.trains) if (tr.v > 14 && tr.state === 'run') { const e = rlyCar(tr, 0), dx = x - e.x, dy = y - e.y, u = dx * Math.cos(e.a) + dy * Math.sin(e.a), w = -dx * Math.sin(e.a) + dy * Math.cos(e.a); if (u > 0 && u < 34 + tr.v * 0.55 && Math.abs(w) < 22) { const s = w >= 0 ? 1 : -1; go(st, p, x - Math.sin(e.a) * s * 60 + Math.cos(e.a) * 26, y + Math.cos(e.a) * s * 60 + Math.sin(e.a) * 26, out, 4, true); return out; } }
+      const L = []; for (const tr of st.trains) ahead(st, tr, tr.id ? 820 : 980, L); L.sort((a, b) => a.t - b.t);
+      // whose is which: the more urgent first, to the one who gets there sooner
+      M.idle = Math.hypot(o.vx, o.vy) < 5 && !ho.hold && !(ho.stun > 0) ? (M.idle || 0) + dt : 0; const still = !info.partnerCpu && M.idle > 1.1; let mine = null, his = null; M.keep = Math.max(0, (M.keep || 0) - dt); const kept = M.keep > 0 && L.find(j => j.key === M.key), two = !kept && L.find(j => j.kind === 'rock' && j.need === 2 && j.t < 6 && rlyDist(X(o), Y(o), j.x, j.y) < 70); if (kept) mine = kept; else if (two) { mine = his = two; } for (const j of L) { if (j === kept) continue; if (mine && his) break; if ((j.kind === 'hold' || j.kind === 'ruler') && !(j.q.up > 0.3) && j.t - Math.max(cost(st, p, j, false), j.need === 2 ? cost(st, o, j, false) : 0) > 1.6) continue; if (j.need === 2) { if (!mine && (j.t < 5.5 || L.length < 2 || L[0] === j)) mine = j; if (!his) his = j; continue; } if (j.kind === 'hold' && !mine && !his) { const a = rlyDist(x, y, j.x, j.y), b = rlyDist(X(o), Y(o), j.x, j.y); if (ho.hold && j.q.spots.includes(ho.hold)) { his = j; continue; } if (h.hold) { mine = j; continue; } } const a = mine ? 1e9 : cost(st, p, j, false) - (M.key === j.key ? 0.5 : 0), b = his ? 1e9 : cost(st, o, j, still) + (p.id ? 0.01 : 0) - (info.partnerCpu && M.other === j.key ? 0.5 : 0); if (a <= b) mine = j; else his = j; }
+      M.other = his && his.key; if (!mine && his && st.phase === 'desk' && his.kind === 'gap') mine = his; const key = mine ? mine.key : ''; if (key !== M.key) { M.key = key; M.keep = mine && mine.kind !== 'hold' ? 3 : 0; M.wait = 0.1 + (1 - sk) * 0.35; } M.wait = Math.max(0, (M.wait || 0) - dt); if (M.wait > 0 && !h.hold) return Object.assign(out, M.was || {}, { act: false });
+      M.was = out; if (h.hold) { // hold on while a train is near; let go when none is
+        const q = st.bridges.find(q => q.spots.includes(h.hold)), j = L.find(j => j.q === q); out.act = !q.done && !!j && (j.t < 4 || j.d < 130); if (q.need === 2 && q.n < 2 && out.act && cpuFor(M, 'both', true, dt) > 2.4) { cpuSay(p, 'Take the other end!', 2.4); M._for_both = 0; } return out; }
+      // the last part: one pulls and throws, the other lays
+      if (st.phase === 'desk' && h.rails >= 4 && X(o) > x + 170 && ho.rails < 3 && !st.toss.length && rlyDist(x, y, X(o), Y(o)) < 500 && !(ho.stun > 0) && !still && x < rlyCar(A, 3).x + 40) { out.act = tapAct(p); if (st.n.toss < 2) cpuSay(p, 'Catch!', 1.4); return out; }
+      if (!mine) { // spare time: full arms, then tickets on the way, else a little ahead of the train
+        const e = rlyCar(A, 0); if (h.rails < 6 && (st.pull || crateOf(st) && L.some(j => j.kind === 'gap'))) { if (fetch(st, M, p, out)) return out; }
+        const t = Pickups.list.filter(q => !q.by && q.x > e.x - 60 && q.x < e.x + 640 && rlyDist(q.x, q.y, x, y) < rlyDist(q.x, q.y, X(o), Y(o)) + 60).sort((a, b) => rlyDist(a.x, a.y, x, y) - rlyDist(b.x, b.y, x, y))[0]; if (t && st.phase !== 'desk') { go(st, p, t.x, t.y + 6, out, 5); return out; } go(st, p, e.x + 150, clamp(e.y + (p.id ? 74 : -64), RLY.top + 10, RLY.bottom - 10), out, 26); return out; }
+      // got stuck somewhere? a step to the side, and think again
+      if (!M.at || rlyDist(M.at[0], M.at[1], x, y) > 34) { M.at = [x, y]; M.atT = 0; } M.atT += dt; if (M.atT > 3.5) { M.atT = 0; M.shake = 0.45; M.dir = Math.floor(Math.random() * 4); M.rock = null; M.keep = 0; M.fill = false; } if (M.shake > 0) { M.shake -= dt; out[['left', 'right', 'up', 'down'][M.dir]] = true; return out; }
+      const q = mine.q;
+      if (mine.kind === 'lever') { if (rlyDist(x, y, mine.x, mine.y) < RLY.lever - 10) { if (!mine.w.set) out.act = tapAct(p) && mine.w.t > 0.25; } else go(st, p, mine.x - 8, mine.y + 16, out, 8); return out; }
+      if (mine.kind === 'signal') { if (rlyDist(x, y, RLY_SIG[0], RLY_SIG[1]) < RLY.lever - 10) { const other = st.trains[1 - mine.tr.id], b = other && L.find(j => j.tr === other); out.act = tapAct(p) && st.sigT > 1.2; } else go(st, p, RLY_SIG[0], RLY_SIG[1] + 18, out, 8); return out; }
+      if (mine.kind === 'sheep' || mine.kind === 'drift') { const b = mine.of.slice().sort((a, c) => rlyDist(a.x, a.y, x, y) - rlyDist(c.x, c.y, x, y))[0]; go(st, p, b.x, b.y, out, 4); return out; }
+      if (mine.kind === 'rock') { const n = rlyNear(RLYS[q.line], q.x, q.y), a = rlyAt(RLYS[q.line], n.s).a, nx = -Math.sin(a), ny = Math.cos(a); const dot = h => (q.x - X(h)) * nx + (q.y - Y(h) + 6) * ny; if (M.rock !== mine.key || (st.t - (M.rockT || 0)) > 1) { M.rock = mine.key; M.push = false; M.side = dot(q.both && (q.by[o.id] || !info.partnerCpu || p.id) ? o : p) >= 0 ? 1 : -1; } M.rockT = st.t; const s = M.side, R = q.r + 14, off = q.both ? (p.id ? 13 : -13) : 0, tx = q.x - nx * s * R + Math.cos(a) * off, ty = q.y - ny * s * R + 6 + Math.sin(a) * off;
+        const front = ((x - q.x) * nx + (y - 6 - q.y) * ny) * s; if (rlyDist(x, y, tx, ty) < 15 || M.push && front < -8 && rlyDist(x, y, q.x, q.y) < R + 14) { M.push = true; go(st, p, q.x + nx * s * 60 + Math.cos(a) * off, q.y + ny * s * 60 + Math.sin(a) * off, out, 2, true); if (q.both && !q.by[o.id] && cpuFor(M, 'heavy', true, dt) > 2) { cpuSay(p, 'Push with me!', 2.4); M._for_heavy = 0; } return out; } M.push = false;
+        if (front > -q.r * 0.6) { const u = ((x - q.x) * Math.cos(a) + (y - q.y) * Math.sin(a)) >= 0 ? 1 : -1; go(st, p, q.x + Math.cos(a) * u * (R + 18) - nx * s * (q.r * 0.6 + 14), q.y + Math.sin(a) * u * (R + 18) - ny * s * (q.r * 0.6 + 14), out, 6); } else go(st, p, tx, ty, out, 4); return out; }
+      if (mine.kind === 'hold' || mine.kind === 'ruler') { const S = q.spots.filter(s => s.by !== o.id).sort((a, b) => rlyDist(a.x, a.y, x, y) - rlyDist(b.x, b.y, x, y)); let s = S[0]; if (q.need === 2 && S.length === 2) s = q.spots[rlyDist(q.spots[0].x, q.spots[0].y, x, y) - rlyDist(q.spots[1].x, q.spots[1].y, x, y) < rlyDist(q.spots[0].x, q.spots[0].y, X(o), Y(o)) - rlyDist(q.spots[1].x, q.spots[1].y, X(o), Y(o)) + (p.id ? 0.1 : 0) ? 0 : 1]; if (!s) return out; if (rlyDist(x, y, s.x, s.y) < RLY.hold - 14) { if (mine.t < 4 || mine.d < 130) out.act = true; } else go(st, p, s.x, s.y, out, 8, mine.kind === 'ruler'); return out; }
+      // a gap: enough in the arms, then along it
+      const seg = mine.seg, near = rlyDist(x, y, mine.x, mine.y), want = Math.min(mine.n, st.phase === 'desk' ? 6 : 5), room = mine.t - cost(st, p, mine, false); if (h.rails === 0 || M.fill && h.rails < want) { M.fill = true; if (st.pull && x > rlyCar(A, 0).x + 40 && X(o) < rlyCar(A, 2).x && !still && (info.partnerCpu || ho.rails > 0 || st.toss.length) && cpuFor(M, 'front', true, dt) < 6) { const f = rlyPiece(seg, Math.min(seg.n - 1, mine.i)); go(st, p, f.x + 60, f.y + 40, out, 16); return out; } if (fetch(st, M, p, out)) return out; } if (h.rails >= want) { M.fill = false; cpuFor(M, 'front', false, dt); }
+      let b = null, bd = 1e9; for (let i = mine.i; i <= mine.to; i++) if (!st.rail[seg.id][i]) { const c = rlyPiece(seg, i), d = rlyDist(c.x, c.y, x, y) + (i - mine.i) * 10; if (d < bd) { bd = d; b = c; } } if (b) go(st, p, b.x, b.y, out, 3, near < 60); return out;
     },
   });
 })();

@@ -63,7 +63,7 @@ fs.mkdirSync(out, { recursive: true });
         phase: st.phase, no: st.phaseNo, room: G.room, time: +G.time.toFixed(2), phT: +st.phT.toFixed(2), introT: +G.introT.toFixed(2), mode: G.mode,
         idle: !!st.idle, idleT: +(st.idleT || 0).toFixed(1), statIdle: +(st.stats.idleT || 0).toFixed(1), cut: st.cut ? st.cut.kind + '@' + st.cut.t.toFixed(1) : null,
         cam: [Math.round(st.cam.x), Math.round(st.cam.y)], say: st.say && st.say.text, news: st.news && st.news.text, hints: st.hints.map(h => h && h.text),
-        pops: st.pops.length, fly: st.fly && st.fly.kind, particles: G.particles.length, shake: +G.shake.toFixed(2), labKey: st.labKey, badgeT: +st.badgeT.toFixed(1), swapT: st.swapT, arriveT: st.arriveT,
+        pops: st.pops.length, fly: st.fly && st.fly.kind, particles: G.particles.length, shake: +G.shake.toFixed(2), labKey: st.labKey, badgeT: +st.badgeT.toFixed(1), arriveT: st.arriveT,
         loot: st.loot.map(b => (b ? 1 : 0)).join(''), bumps: st.stats.bumps.join('+') + ' t' + st.stats.team, help: st.stats.help.length, kinds: JSON.stringify(st.stats.kinds), phaseT: (st.stats.phaseT || []).join(','),
         thief: { x: Math.round(st.thief.x), y: Math.round(st.thief.y), pose: st.thief.pose, mood: st.thief.mood, jet: st.thief.jet, item: st.thief.item, hidden: st.thief.hidden },
         players: ps.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), w: p.w, h: p.h, alive: p.alive, stun: +(p.stun || 0).toFixed(2), vx: Math.round(p.vx), vy: Math.round(p.vy),

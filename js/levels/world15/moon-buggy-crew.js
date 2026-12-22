@@ -82,7 +82,7 @@ function mbugCourse() {
     cam: { zoom: 1.15, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
     theme: { scene: 'mooncamp', terrain: 'metal', skyTop: '#081420', skyBot: '#274a5c', sun: 'rgba(0,0,0,0)', look: { day: 0.94, dayCol: '#f2f7ff', sun: [250, 40], sunCol: '#fff2d8', sunOff: false, rays: 0, haze: 0, shadow: 0.34, soft: 0.2, rim: 0.62, bloom: 0.24, vignette: 0.34, shadowTint: '#0c1c34', lightTint: '#fff6e6', sat: 1.12, contrast: 1.1 } },
     tip: 'Crystals fill the rockets, and only the claw can reach most of them. Low gravity: tip the buggy level before it lands.',
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive, tip in the air <kbd>W</kbd> hop <kbd>F</kbd> rocket boost', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move the claw <kbd>/</kbd> hold to grab, let go to throw' },
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive, tip in the air <kbd>W</kbd> hop <kbd>F</kbd> rocket boost', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move the claw <kbd>/</kbd> grab, let go to throw' },
     signs: [], switches: {},
   });
 })();
@@ -282,7 +282,12 @@ MODES.buggy = {
   // ---------- everything else that moves
   world(st, dt) {
     const C = st.C, b = st.b, T = st.T; for (const h of st.hooks) { if (h.h.crane) { const a = T * h.h.w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)); h.vx = h.h.amp * h.h.w * Math.sin(a); h.x = x; } h.sw = Math.max(0, h.sw - dt * 0.7); }
-    { const z = st.zip, Z = C.zip; if (z.on) { const P = this.pivot(b), lag = z.x - P.x; z.v = approach(z.v, lag > 120 ? Math.max(0, b.vx) : lag > 70 ? 240 : 430, dt * (lag > 120 ? 1400 : 330)); } else z.v = approach(z.v, st.b.x < Z.x1 - 300 && z.x > Z.x0 + 1 ? (b.x > Z.x0 + 200 && b.x < Z.x1 - 200 ? 0 : -520) : 0, dt * 900); const was = z.x, wy = z.y; z.x = clamp(z.x + z.v * dt, Z.x0, Z.x1); if (z.x === Z.x1 || z.x === Z.x0) z.v = 0; z.y = C.zy(z.x); z.vx = dt ? (z.x - was) / dt : 0; z.vy = dt ? (z.y - wy) / dt : 0; if (z.x === Z.x1 && z.on && !st.told.off) { st.told.off = 1; HUD.say('Let go!', 1.6); } }
+    { const z = st.zip, Z = C.zip; if (z.on) { const P = this.pivot(b), lag = z.x - P.x; z.snag = z.x < Z.x1 - 4 && lag > 90 && Math.abs(b.vx) < 160 && z.v < 30 ? (z.snag || 0) + dt : 0; if (z.snag > 2.6) { z.snag = 0; HUD.say('Stuck on a tooth! Reel in and out to miss it', 2.4); this.oops(st); return; } // (wedged behind a tooth: nothing to do but try again)
+      z.v = approach(z.v, lag > 120 ? Math.max(0, b.vx) : lag > 70 ? 240 : 430, dt * (lag > 120 ? 1400 : 330)); } else z.v = approach(z.v, st.b.x < Z.x1 - 300 && z.x > Z.x0 + 1 ? (b.x > Z.x0 + 200 && b.x < Z.x1 - 200 ? 0 : -520) : 0, dt * 900); const was = z.x, wy = z.y; z.x = clamp(z.x + z.v * dt, Z.x0, Z.x1); if (z.x === Z.x1 || z.x === Z.x0) z.v = 0; z.y = C.zy(z.x); z.vx = dt ? (z.x - was) / dt : 0; z.vy = dt ? (z.y - wy) / dt : 0; if (z.x === Z.x1 && z.on && !st.told.off) { st.told.off = 1; HUD.say('Let go!', 1.6); } }
+    // held up by a stone between the wheels: it cracks. Set down on a tooth in the lake: back to the cable
+    b.pinT = b.on && !b.tied && Math.abs(b.vx) < 40 ? (b.pinT || 0) + dt : 0;
+    if (b.pinT > 0.7) { const q = st.rocks.find(r => r.on && !r.held && Math.abs(r.x - b.x) < 46 && r.y > b.y - 24 && r.y < b.y + 60); if (q) { q.on = false; b.pinT = 0; Sfx.play('mbThud'); FX.shards(q.x, q.y, 14, ['#cfd8e6', '#93a2b8', '#6d7c94'], 300); FX.dust(q.x, q.y + 20, 0, 8, 'rgba(214,226,240,0.7)'); } }
+    if (b.pinT > 2.4 && b.x > C.lake.x0 + 90 && b.x < C.lake.x1 - 90) { HUD.say('Back to the cable!', 1.8); this.oops(st); return; }
     for (const m of st.mush) m.hitT += dt; for (const f of C.flags) if (f.on) f.t = (f.t || 0) + dt;
     for (const q of [...st.rocks, ...st.barrels, ...st.cheese, ...st.stock]) this.lump(st, q, dt);
     for (let i = st.flying.length - 1; i >= 0; i--) { const f = st.flying[i]; f.t += dt / 0.55; if (f.t >= 1) { st.flying.splice(i, 1); st.aboard.push(f.q.n); Sfx.play('mbAboard'); FX.word(st.aboard.length + ' aboard!', b.x, b.y - 84, '#c8ffd8', 22); } }

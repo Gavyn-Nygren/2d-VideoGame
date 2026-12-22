@@ -12,7 +12,8 @@
      WZA.hm(c, g)                   Headmistress Thimblewick: c = st.hm, g = wizHmGeo(c)
      WZA.hat(id, x, y, s, n, t)     a first-year hat on its own (brim centre at x, y)     the outfit 'moonwick' is in here
      WZA.cast(p, ang, key, k)       this frame p points the wand that way, its tip burning in the spell's colour; returns
-                                    the tip (p's own coordinates)
+                                    the tip in p's own coordinates. While a class draws, the players' x, y are SCREEN
+                                    coordinates (the core took st.cam away): add st.cam.x, st.cam.y to get the class's space
      WZA.beam(x0, y0, x1, y1, key, t, k)   a spell in the air     WZA.sigil(x, y, r, key, t, a)   a turning magic circle
      WZA.motes(x, y, r, key, t, n)  sparks drifting round a spot  WZA.glow(x, y, r, col, a)  a soft light, painted (cheap)
      WZA.tower(c, x, y, w, h, o)    one of the school's crooked towers    WZA.castle(c, x, y, s, o)  the whole school
@@ -43,7 +44,7 @@ const WZA = (() => {
       b.layers.forEach((q, k) => {
         const w = q.w, up = q.L.tall || 0, s = 1.04 + q.L.par * 0.14, dy = cl(fy, -200, 1600) * q.L.par, ox = -(((camX * q.L.par) % w) + w) % w * s, y0 = H - H * s + dy + 10;
         for (let x = ox; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, y0 - up * s, w * s + 0.6, (H + up) * s);
-        if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); ctx.globalAlpha = a; }
+        if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; else if (X < -200) X += w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); ctx.globalAlpha = a; }
       });
       if (o.over && n === L.length - 1) o.over(t);
     });
@@ -302,7 +303,7 @@ const WZA = (() => {
     for (const d of [-1, 1]) { ctx.save(); ctx.beginPath(); const x = d < 0 ? half : W - half; ctx.rect(d < 0 ? 0 : x, 0, d < 0 ? x : W, H); ctx.clip(); blitSprite(spr('seal', 220, 220, 110, 110, c => { disc(c, 0, 0, 96); c.fillStyle = lin(c, -96, -96, 96, 96, '#ffe9a0', '#d8a03e', '#7a4f1a'); c.fill(); ink(c, 4); disc(c, 0, 0, 80); c.fillStyle = rad(c, 0, 0, 10, 80, '#2c5a86', '#16304e'); c.fill(); ink(c, 3); c.beginPath(); c.arc(0, 0, 54, 0.9, 5.4); c.arc(16, 0, 42, 5.1, 1.2, true); c.closePath(); c.fillStyle = lin(c, -54, -54, 30, 54, '#fff6d0', '#e8b84a'); c.fill(); ink(c, 2.4); star(c, 26, 0, 24); c.fillStyle = '#ffe28a'; c.fill(); ink(c, 2.4); for (let i = 0; i < 12; i++) { const a = i * TAU / 12; disc(c, Math.cos(a) * 88, Math.sin(a) * 88, 3.4); c.fillStyle = '#7a4f1a'; c.fill(); } }, 1.2), x, H / 2); ctx.restore(); }
     ctx.fillStyle = 'rgba(6,4,12,0.9)'; if (e > 0.98) ctx.fillRect(W / 2 - 1.5, 0, 3, H / 2 - 98); if (e > 0.98) ctx.fillRect(W / 2 - 1.5, H / 2 + 98, 3, H / 2 - 98); ctx.restore();
   }
-  return { TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, torch, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch };
+  return { TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, candleArt, torch, torchArt, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch };
 })();
 
 /* (until the last classes have their own pictures: beast, duel, frostflame and morph still ask for these two) */

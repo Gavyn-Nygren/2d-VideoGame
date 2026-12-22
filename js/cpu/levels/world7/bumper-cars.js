@@ -12,8 +12,10 @@
        attack           pick the push line: straight through the other car if that line ends in open water soon, else
                         circle round behind it, on the far side from the water nearest to it; once lined up, ram it nose
                         first and boost when close and aimed (hard waits for the super boost when there is time)
+     On the way: out of the dragon's mark, out of the turnstile's reach when a glove comes round, aside for a rolling ball,
+     and over to a prize that it can reach first. Round a pond it follows a way over the tiles, ramps included (way()).
      It sees the other car a little late (cpuLag): easy reacts slowly, aims loosely, sometimes wanders or boosts at
-     nothing, and lets a bumped car go instead of following up. With the Tyre Wall only the open corners count as water. */
+     nothing, and lets a bumped car go instead of following up. */
   const SK = { // per skill: reaction lag (s), aim noise (px), wander chance per s, boost care, defend, fine aim
     easy: { lag: 0.42, noise: 55, wander: 0.12, boostAim: 0.75, boostP: 0.35, defend: 0.25, fine: false, follow: 1.1 },
     normal: { lag: 0.2, noise: 22, wander: 0.03, boostAim: 0.42, boostP: 0.75, defend: 0.7, fine: true, follow: 0.35 },
@@ -27,7 +29,7 @@
   function waterMap(st) {
     const key = st.roundVer + ':' + st.floorVer;
     if (st._cpuWater && st._cpuWater.key === key) return st._cpuWater;
-    const fl = st.floor, fence = st.fenceOn, list = [], crack = [];
+    const fl = st.floor, list = [], crack = [], ROWS = fl.length, COLS = fl[0].length;
     const isF = (tx, ty) => fl[ty] && fl[ty][tx] > 0;
     for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
       if (fl[ty][tx] === 2) crack.push([tx, ty]);
@@ -35,7 +37,7 @@
       let open = false;
       for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const x = tx + ox, y = ty + oy;
-        if (isF(x, y) && !(fence && fence[y] && fence[y][x])) { open = true; break; }
+        if (isF(x, y)) { open = true; break; }
       }
       if (open) list.push([tx, ty]);
     }
@@ -60,13 +62,7 @@
   function runOut(st, x, y, ux, uy, max) {
     for (let s = 0; s <= max; s += 12) {
       const px = x + ux * s, py = y + uy * s;
-      if (!bumperFloorAt(px, py)) {
-        const fence = st.fenceOn;
-        // a tyre wall in the way: the push bounces, it never reaches the water
-        const bx = Math.floor((px - ux * 12) / T), by = Math.floor((py - uy * 12) / T);
-        if (fence && fence[by] && fence[by][bx]) return max;
-        return s;
-      }
+      if (!bumperFloorAt(px, py)) return s;
     }
     return max;
   }
@@ -82,8 +78,8 @@
   }
   // push a wanted direction away from props (well, towers) and from open water near the car
   function shape(st, me, vx, vy, P, edgeCare) {
-    const props = [[BUMPER_WELL[0], BUMPER_WELL[1], P.wellR]].concat(P.towers ? BUMPER_TOWERS.map(t => [t[0], t[1], P.towerR]) : []);
-    for (const [px, py, pr] of props) {
+    for (const { x: px, y: py, r: pr, kind, gone, sunk } of st.props) {
+      if (gone > 0 || sunk || kind === 'snow') continue;
       const dx = me.x - px, dy = me.y - py, d = Math.hypot(dx, dy), near = pr + me.r + 34;
       if (d < near && d > 1e-3) {
         const toward = -(vx * dx + vy * dy) / d;
@@ -106,6 +102,37 @@
     }
     const l = Math.hypot(vx, vy) || 1;
     return [vx / l, vy / l];
+  }
+
+  // the way over the floor from the car to (gx, gy): straight if nothing is in between, else from tile to tile round the
+  // water; a ramp counts as a step to the far side of its pond
+  function way(S, st, me, gx, gy) {
+    const dx = gx - me.x, dy = gy - me.y, l = Math.hypot(dx, dy) || 1; let clear = true;
+    for (let s = 14; s < l && clear; s += 14) clear = !!bumperFloorAt(me.x + dx / l * s, me.y + dy / l * s);
+    if (clear) return [dx, dy];
+    const w = st.floor[0].length, h = st.floor.length, tile = (x, y) => [clamp(Math.floor(x / T), 0, w - 1), clamp(Math.floor(y / T), 0, h - 1)], [tx, ty] = tile(gx, gy);
+    if (!S.nav || S.nav.k !== tx + ',' + ty + ',' + st.floorVer) {
+      const D = new Int16Array(w * h).fill(-1), q = [ty * w + tx]; D[q[0]] = 0; const jumps = st.ramps.filter(r => bumperFloorAt(r.x, r.y)).map(r => ({ r, to: tile(r.x + r.dx * 210, r.y) }));
+      for (let i = 0; i < q.length; i++) {
+        const c = q[i], cx = c % w, cy = (c - cx) / w, put = (x, y) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const k = y * w + x; if (D[k] < 0 && st.floor[y][x] > 0) { D[k] = D[c] + 1; q.push(k); } };
+        put(cx + 1, cy); put(cx - 1, cy); put(cx, cy + 1); put(cx, cy - 1);
+        for (const j of jumps) if (Math.abs(j.to[0] - cx) <= 1 && Math.abs(j.to[1] - cy) <= 1) { const [ax, ay] = tile(j.r.x, j.r.y); put(ax, ay); }
+      }
+      S.nav = { k: tx + ',' + ty + ',' + st.floorVer, D };
+    }
+    let [x, y] = tile(me.x, me.y), D = S.nav.D, bx = x, by = y;
+    for (let n = 0; n < 4; n++) { let bd = D[y * w + x] < 0 ? 9999 : D[y * w + x], mv = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const X = x + ox, Y = y + oy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const d = D[Y * w + X]; if (d < 0 || (ox && oy && (D[y * w + X] < 0 || D[Y * w + x] < 0))) continue; if (d < bd) { bd = d; mv = [X, Y]; } } if (!mv) break; [x, y] = mv; bx = x; by = y; }
+    // on a ramp's run-up: over it
+    for (const r of st.ramps) if (Math.abs(me.y - r.y) < 40 && (me.x - r.x) * r.dx < 22 && (me.x - r.x) * r.dx > -90 && (gx - r.x) * r.dx > 60) return [r.dx * 100, r.y - me.y];
+    return bx * T + 15 === me.x ? [dx, dy] : [bx * T + 15 - me.x, by * T + 15 - me.y];
+  }
+  // trouble near the car: [vx, vy] out of it, or null
+  function dodge(S, st, me, P, skill) {
+    if (skill < 0.4 && (S.blind = S.blind === undefined || Math.random() < 0.004 ? Math.random() < 0.5 : S.blind)) return null;
+    for (const f of st.fires) if (f.state === 'warn' && f.t > (skill >= 0.9 ? 0.15 : 0.4)) { const dx = me.x - f.x, dy = me.y - f.y, d = Math.hypot(dx, dy) || 1; if (d < P.fireR + 42) return [dx / d + (st.cx - me.x) / 500, dy / d + (st.cy - me.y) / 300]; }
+    if (st.arm) { const A = st.arm, dx = me.x - A.x, dy = me.y - A.y, d = Math.hypot(dx, dy); if (d < P.armR + 34) { const w = Math.abs(A.w) || 0.1, rel = ((ang(dx, dy) - A.a) * Math.sign(A.w || 1) % Math.PI + Math.PI) % Math.PI; if (rel / w < (skill >= 0.9 ? 0.75 : 0.5)) { const s = Math.sign(A.w), out = d > 80 ? 1 : 0.4; return [dx / d * out - dy / d * s * 0.7, dy / d * out + dx / d * s * 0.7]; } } }
+    for (const b of st.balls) { if (b.state !== 'roll' && b.state !== 'fly' && !(b.state === 'warn' && b.t > 0.7 && P.parade === 1)) continue; const ahead = (me.x - b.x) * Math.sign(b.vx), dy = me.y - b.y; if (ahead > -10 && ahead < (skill >= 0.9 ? 230 : 160) && Math.abs(dy) < me.r + b.r + 12) return [Math.sign(b.vx) * 0.3, (dy >= 0 ? 1 : -1) * (Math.abs(st.cy - me.y) > 120 && dy * (me.y - st.cy) > 0 ? -1 : 1)]; }
+    return null;
   }
 
   cpuBrain('bumper', {
@@ -145,19 +172,26 @@
         const [vx, vy] = shape(st, me, S.wx - me.x, S.wy - me.y, P, 1.2);
         return keysFor(S, out, vx, vy, false);
       }
-      if (cpuChance(sk.wander, dt)) { S.wanderT = 0.5 + Math.random() * 0.9; S.wx = 300 + Math.random() * 360; S.wy = 160 + Math.random() * 190; }
+      if (cpuChance(sk.wander, dt)) { S.wanderT = 0.5 + Math.random() * 0.9; S.wx = st.cx + (Math.random() - 0.5) * 400; S.wy = st.cy + (Math.random() - 0.5) * 190; }
+      const flee = dodge(S, st, me, P, info.skill);
+      if (flee) { const [vx, vy] = shape(st, me, flee[0], flee[1], P, 1); return keysFor(S, out, vx, vy, sk.fine); }
       // easy and normal let a car they just bumped go for a moment (no follow-up combo)
       if (op.lastHitBy === me.id && op.lastHitT < 0.05 && sk.follow > 0) S.holdT = sk.follow * (0.6 + Math.random() * 0.8);
       if ((S.holdT = (S.holdT || 0) - dt) > 0) {
-        const [vx, vy] = shape(st, me, 480 - me.x, 255 - me.y, P, 1.2);
-        if (Math.hypot(me.x - 480, me.y - 255) > 90) keysFor(S, out, vx, vy, false);
+        const [vx, vy] = shape(st, me, st.cx - me.x, st.cy - me.y, P, 1.2);
+        if (Math.hypot(me.x - st.cx, me.y - st.cy) > 90) keysFor(S, out, vx, vy, false);
         return out;
       }
 
       // 2. the other car is gone (sinking, dropping in, ghost): wait near the middle, off the well
+      const pz = st.prize, pd = pz ? Math.hypot(pz.x - me.x, pz.y - me.y) : 1e9;
+      if (pz && S.pz !== pz) { S.pz = pz; S.wantPz = Math.random() < (info.skill < 0.4 ? 0.45 : info.skill < 0.9 ? 0.8 : 1); }
+      if (pz && S.wantPz && pz.z < 150 && (!opLive || pd < Math.hypot(pz.x - ox, pz.y - oy) * 1.25)) {
+        if (pd < 24 && pz.z > 26) return out; const [wx, wy] = way(S, st, me, pz.x, pz.y), [vx, vy] = shape(st, me, wx, wy, P, 0.7); return keysFor(S, out, vx, vy, sk.fine);
+      }
       if (!opLive) {
-        const home = st.home[o.id], tx = 480 + (home.x - 480) * 0.35, ty = 255 + (p.id ? 60 : -60);
-        if (Math.hypot(me.x - tx, me.y - ty) > 40) { const [vx, vy] = shape(st, me, tx - me.x, ty - me.y, P, 1.2); keysFor(S, out, vx, vy, sk.fine); }
+        const home = st.home[o.id], tx = st.cx + (home.x - st.cx) * (st.arm ? 0.62 : 0.35), ty = st.cy + (p.id ? 65 : -65);
+        if (Math.hypot(me.x - tx, me.y - ty) > 40) { const [wx, wy] = way(S, st, me, tx, ty), [vx, vy] = shape(st, me, wx, wy, P, 1.2); keysFor(S, out, vx, vy, sk.fine); }
         return out;
       }
 
@@ -189,6 +223,9 @@
         if (info.skill >= 0.9 && me.cd <= 0 && dist < 70 && hx * ux0 + hy * uy0 > 0.85) out.act = 'tap'; // meet it with a boost
         return out;
       }
+
+      // the other car is across a pond or a hole: go round, or over a ramp
+      if (dist > 60) { const [wx, wy] = way(S, st, me, ox, oy); if (Math.abs(wx * uy0 - wy * ux0) > 1 || wx * ux0 + wy * uy0 < 0) { const [vx, vy] = shape(st, me, wx, wy, P, 0.25); return keysFor(S, out, vx, vy, sk.fine); } }
 
       // 4. attack: choose the push line
       const ow = water(st, ox, oy, false);

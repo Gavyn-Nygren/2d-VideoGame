@@ -1,143 +1,147 @@
-/* Pip & Bo - Level 5-4 Rising Lava (team). */
+/* Pip & Bo - Level 5-4 Rising Lava (team): the rules. */
 'use strict';
 
 /* ===== MODES.lava — 5-4 Rising Lava (World 5 "Road Trip", teamwork) =====
-   Climb four tall volcano towers while the lava rises. Each tower is one tall map (def.climb, 32 wide, rows top first)
-   and the camera scrolls up with the pair. Every button builds steps in your PARTNER's colour (orange blocks hold only
-   Pip, blue blocks only Bo), so you leapfrog up: I press, you climb. The lava is fast: it never lags more than about
-   half a screen below the lower player (catch-up), and an edge marker shows how far below the screen it is.
-   Touching the lava: a short "Hot toes!" beat, then BOTH go back to the last team checkpoint (a ledge both have stood
-   on; the tower's start until then), everything above it resets (latch buttons, steps, ice pops, the hatch) and the
-   lava sinks below the checkpoint and waits. Each ouch also makes the lava a little slower for that tower, and two
-   ouches close together give a breather. Holding a hold plate keeps you safe from the lava (it sinks to holdShield under you). No hopping back once the lava has reached the checkpoint. Standing where your own
-   step should pop in? The rest pops in, and after a moment the step lifts you up onto it ("boing") or, with no room
-   above, a hint + arrow say "scoot over". No standing on heads (def.passPartners).
-   Climb map chars (this mode parses them itself; the level def is in rising-lava-map.js):
-     # rock, = plank (one-way), . air, 1 2 the starts;
+   One long climb through a temple inside a volcano, with the lava behind you all the way (rebuilt Dec 2026; the towers and
+   their buttons are from the Nov 2026 version, which Gavyn liked). Every button builds steps in your PARTNER's colour
+   (orange blocks hold only Pip, blue blocks only Bo), so you leapfrog up: I press, you climb. The parts (LAVA_PARTS in
+   rising-lava-map.js, made by tools/w5/lava-towers.js) are stacked into one tall map (lavaStack):
+     1 The Old Stairs     learn the buttons                      join 'lift': both on the round stone, and a geyser under
+     2 The Hall of Masks  press together; masks breathe fire                   it throws it up a shaft into the next part
+     3 The Old Machine    chain plates (hold), the lava surges   join 'open': the walkway is the next part's floor
+     4 Run!               loose slabs, fast lava, no buttons     join 'ride': the sun stone, chained down until both
+     5 The Crater         rocks fall from the sky                              star buttons are pressed
+     then the volcano throws the sun stone into the sky with both of you on it (rising-lava-ride.js).
+   Touching the lava: a short "Hot toes!" beat, then BOTH go back to the last team checkpoint (a ledge both have stood on),
+   everything above it is as new (buttons, steps, ice pops, slabs, the chains) and the lava sinks below it and waits. Right under
+   somebody's feet it creeps slower. Each ouch also makes the lava a little slower for that part, and two ouches close together give a breather. Holding a chain
+   plate keeps you safe from the lava (it sinks to holdShield under you). The lava never lags more than about half a screen
+   behind the lower player. Fire and rocks only make you dizzy: they never send anybody back. Standing where your own step
+   should pop in? The rest pops in, and after a moment the step lifts you up onto it ("boing"), or, with no room above, a
+   hint and an arrow say "scoot over". No standing on heads (def.passPartners).
+   Map letters (32 columns a part, put at column LAVA.off of the big map):
+     # rock, = plank (one-way), % a loose slab, . air, 1 2 the starts;
      a-n = Pip's buttons, each builds the BLUE group of the same capital letter (A-N, steps for Bo);
      o-z = Bo's buttons, each builds the ORANGE group of its capital (O-Z, steps for Pip);
-     room.holds lists the buttons that are hold plates (steps only while the owner stands there);
-     < > = Pip's / Bo's star buttons, @ = hatch block (opens when both stand on their stars), $ = the door (2 wide,
-     its bottom row), + = ice pop (freezes the lava), { } = a pad that is always there in Pip's / Bo's colour,
-     ( ) = a team checkpoint: Pip's and Bo's spots (standing anywhere on that row counts).
-   Coordinates: during the mode's step the players and particles are in climb coordinates (y grows down the whole
-   tower) and G.level.grid is the tall grid; outside it p.y is on screen (p.y - camY) and G.level.grid is an empty
-   18-row grid, so the engine draws the players, name tags and bubbles in the right place (the 17-3 pattern).
-   Every global here is prefixed (LAVA, LAVA_BTN, lavaKey, Sfx.extra.lava*); all state lives in G.mst. */
+     part.holds lists the buttons that are chain plates (steps only while the owner stands there);
+     < > = Pip's / Bo's star buttons, @ = the chained cage round the sun stone, + = ice pop (freezes the lava),
+     { } = a pad that is always there in Pip's / Bo's colour, ( ) = a team checkpoint: Pip's and Bo's spots.
+   Drawing: rising-lava-sky.js (far away), rising-lava-view.js (the temple), rising-lava-cast.js (what moves).
+   All state lives in G.mst. */
 const LAVA = {
-  // rules, per tower (a room's def.lava overrides any of them)
-  startGap: 150, delay: 6, speed: 10, catchGap: 230, catchMul: 3, catchMax: 330, capGap: 50,
-  sinkGap: 120, pauseAfterOuch: 2.0, assistStep: 0.85, assistMin: 0.5, killDepth: 4, hotBeat: 0.8,
-  breatherN: 2, breatherWindow: 20, breatherWait: 4, breatherGap: 250, freeze: 5, holdGrace: 0.5, twinHold: 0.25,
-  returnHold: 1.0, returnShow: 0.15, afkPause: 10, waitStill: 3, waitBack: 30, autoReturn: 8, autoRows: 3, buildStep: 0.06, strandT: 3, holdShield: 90, shieldMin: 30, shieldSink: 60,
-  surge: null, surgeStart: 10, surgeAfterOuch: 2, holds: '',
-  maxSep: 13, waitCD: 3.5, camEase: 4.5, camFast: 14, camTop: 110, camBot: 70,
+  off: 4, cols: 40, foot: 4, lift: 10, sky: 44,   // the big map: columns beside a part, its width, rock rows under the first floor, rows between two parts, rows of sky
+  // rules (a part's `lava` overrides any of them)
+  startGap: 150, delay: 6, speed: 10, catchGap: 230, catchMul: 3, catchMax: 330, capGap: 50, chase: 0,
+  sinkGap: 190, pauseAfterOuch: 2.5, assistStep: 0.75, assistMin: 0.35, nearGap: 130, nearMul: 0.45, killDepth: 4, hotBeat: 0.8,
+  breatherN: 2, breatherWindow: 20, breatherWait: 4, breatherGap: 300, freeze: 5, holdGrace: 0.5, twinHold: 0.25,
+  returnHold: 1.0, returnShow: 0.15, afkPause: 10, waitStill: 3, waitBack: 30, autoReturn: 8, autoRows: 3, buildStep: 0.06, holdShield: 90, shieldMin: 30, shieldSink: 60,
+  surge: null, surgeStart: 10, surgeAfterOuch: 2,
+  maxSep: 13.6, waitCD: 3.5,
+  sealHold: 0.3, sealShake: 0.55, sealTime: 2.5,              // the round stones: both on it this long; it shakes; it flies up
+  maskBeat: 4.8, maskGlow: 1.2, maskFire: 1.1,                // a stone mask: one round, eyes glow, fire
+  rocks: 0, rockWarn: 1.15, rockV: 640, rockR: 24,            // falling rocks: seconds between two (0: none), the mark before one, how fast, how near is a hit
+  slabGap: 50, slabShake: 0.4,                                // a loose slab goes when the lava is this near under it
   // feedback only (s / px)
-  heatGap: 45, hintLife: 2.5, lowHint: 3, strandHint: 1, nopeHint: 0.4, startMsg: 1.5, breatherMsg: 3, blockHint: 0.6,
+  heatGap: 45, hintLife: 2.5, lowHint: 3, nopeHint: 0.4, startMsg: 1.5, breatherMsg: 3, blockHint: 0.6,
 };
 // button char -> [owner, block group]; Pip's buttons (a-n) build blue (Bo's) groups A-N, Bo's (o-z) build orange (Pip's) O-Z
 const LAVA_BTN = {};
 for (const ch of 'abcdefghijklmn') LAVA_BTN[ch] = [0, ch.toUpperCase()];
 for (const ch of 'opqrstuvwxyz') LAVA_BTN[ch] = [1, ch.toUpperCase()];
 const LAVA_BLUE = 'ABCDEFGHIJKLMN', LAVA_ORANGE = 'OPQRSTUVWXYZ';
-// an empty 18-row engine map (the tall tower lives in G.mst.tall); the engine only needs the two starts
-const LAVA_DUMMY = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
-// the player's own "down" key for hint bubbles: "S" / "↓" (keyboard), "stick ↓" (controller), "▼" (touch); same test as golfKeys
+// the player's own "down" key for hint bubbles: "S" / "↓" (keyboard), "stick ↓" (controller), "▼" (touch)
 function lavaKey(id) {
   const how = actKey(id), touch = how === 'touch', pad = how === 'pad'; // (each player's own device: js/controls.js)
   return pad ? 'stick ↓' : touch ? '▼' : id === 0 ? 'S' : '↓';
 }
+
+/* ---------- the parts, stacked ---------- */
+// { N rows, secs: [{ part, i, floorR, topR }] }: floorR = the row of the part's floor, topR = the row of its top walkway
+function lavaStack(parts) {
+  let base = LAVA.foot; const at = parts.map(P => { const b = base; base += P.top + (P.join === 'lift' ? LAVA.lift : 0); return b; });
+  const N = base + 1 + LAVA.sky, secs = parts.map((part, i) => ({ part, i, floorR: N - 1 - at[i], topR: N - 1 - at[i] - part.top }));
+  return { N, secs };
+}
+// the map the engine loads: empty but for the two starts (setup() puts the parts in)
+function lavaBlank(parts) {
+  const { N, secs } = lavaStack(parts), rows = Array.from({ length: N }, () => '.'.repeat(LAVA.cols)), P = parts[0].map, k = P.findIndex(r => r.includes('1'));
+  const r = secs[0].floorR - (P.length - 1 - k), l = rows[r].split(''); for (const ch of '12') l[P[k].indexOf(ch) + LAVA.off] = ch; rows[r] = l.join('');
+  return rows;
+}
+
 MODES.lava = {
   // medal (js/medals.js): one ouch = one team trip back to the checkpoint (see GAME_NOTES for the bot times)
-  medals: { bronze: 'Climb out of the lava', goals: [{ key: 'time', gold: 250, silver: 390 }, { key: 'ouches', gold: 2, silver: 8, text: n => n === 1 ? 'At most 1 lava ouch' : `${n} or fewer lava ouches`, gap: (v, n) => `${v - n} fewer ouch${v - n === 1 ? '' : 'es'}` }] },
-  medalValues() { const st = G.mst; return st && st.ouch ? { ouches: st.ouches } : {}; },
-  rand: Math.random,   // cosmetic randomness only (bubbles, embers, smoke); tests swap in a seeded one
-  setup(st, L) {       // match-long stats, then tower 1
-    st.ouch = [0, 0]; st.ouches = 0; st.presses = [0, 0]; st.ices = 0; st.closest = [999, 999]; st.near = [999, 999]; st.floorT = []; st.floorStart = 0; st.returns = [0, 0];
-    st.breathers = 0; st.cpHits = 0; st.strands = 0; st.popN = 0; st.lifts = 0; st.leashes = 0; st.climbed = 0; st.resets = 0;
-    MODES.lava.initFloor(st, L);
-  },
-  room(k, L) {
-    const st = G.mst, M = MODES.lava;
-    M.nearDone(st, 0); M.nearDone(st, 1); st.floorT.push(G.time - st.floorStart); st.floorStart = G.time; st.climbed += st.towerRows || 0;
-    M.initFloor(st, L);
-  },
-
-  /* ---------- building a tower from def.climb ---------- */
-  initFloor(st, L) {
-    const def = L.def, cfg = st.cfg = Object.assign({}, LAVA, def.lava || {});
-    if (def.holds) cfg.holds = def.holds;
-    const rows = def.climb || LAVA_DUMMY, N = rows.length;
-    st.N = N; st.WH = N * T; st.blank = L.grid; st.inClimb = false;
-    st.tall = rows.map(r => r.padEnd(COLS, '.').slice(0, COLS).split(''));
-    st.blockCol = st.tall.map(r => r.map(() => null));
-    st.buttons = []; st.groups = {}; st.icePops = []; st.hatch = []; st.twins = []; st.hatchOpen = false; st.twinT = 0;
-    st.cps = []; st.spawn = [null, null]; st.door = null;
-    const g = st.tall, cpRows = {};
-    const onPlank = (c, r) => !!(g[r + 1] && g[r + 1][c] === '=');
-    for (let r = 0; r < N; r++) for (let c = 0; c < COLS; c++) {
-      const ch = g[r][c];
-      if (LAVA_BTN[ch]) {
-        const [owner, gch] = LAVA_BTN[ch];
-        st.buttons.push({ c, r, ch, owner, group: gch, hold: cfg.holds.includes(ch), down: false, latched: false, odown: false, wig: 0, plank: onPlank(c, r) });
-        g[r][c] = '.';
-      } else if (ch === '<' || ch === '>') {
-        st.twins.push({ c, r, owner: ch === '<' ? 0 : 1, down: false, odown: false, wig: 0, plank: onPlank(c, r) });
-        g[r][c] = '.';
-      } else if (LAVA_BLUE.includes(ch) || LAVA_ORANGE.includes(ch)) {
-        const blue = LAVA_BLUE.includes(ch);
-        (st.groups[ch] = st.groups[ch] || { g: ch, cells: [], state: 'hidden', fadeT: 0, buildT: 0, tile: blue ? 'u' : 'o', holder: blue ? 1 : 0,
-          popN: 0, fresh: 0, waitK: -1, blockT: 0, blkDir: 0, btn: null, invite: false }).cells.push({ c, r, on: false, flash: 0 });
-        g[r][c] = '.';
-      } else if (ch === '@') { st.hatch.push({ c, r }); g[r][c] = 'P'; st.blockCol[r][c] = '#8a6a5a'; }
-      else if (ch === '{' || ch === '}') g[r][c] = ch === '{' ? 'o' : 'u';   // a pad in a player's colour that is always there
-      else if (ch === '+') { st.icePops.push({ x: c * T + T / 2, y: r * T + T / 2, got: false, ph: ((c * 7 + r * 3) % 10) / 10 }); g[r][c] = '.'; }
-      else if (ch === '1' || ch === '2') { st.spawn[ch === '1' ? 0 : 1] = { x: c * T + (T - PW) / 2, y: (r + 1) * T - PH }; g[r][c] = '.'; }
-      else if (ch === '$') { if (!st.door) st.door = { x: c * T, y: (r - 1) * T, w: 2 * T, h: 2 * T }; g[r][c] = '.'; }
-      else if (ch === '(' || ch === ')') {
-        const cp = cpRows[r] = cpRows[r] || { r, at: [null, null], seen: [false, false], lit: false };
-        cp.at[ch === '(' ? 0 : 1] = [c, r];
-        g[r][c] = '.';
-      }
-    }
-    if (!st.spawn[0]) st.spawn = L.spawns.map(s => ({ x: s.x, y: s.y + (N - ROWS) * T }));
-    // team checkpoints, bottom first; index 0 is the start
-    const start = { r: Math.round((st.spawn[0].y + PH) / T) - 1, at: st.spawn.map(s => [Math.floor((s.x + PW / 2) / T), Math.round((s.y + PH) / T) - 1]), seen: [true, true], lit: true, start: true };
-    st.cps = [start].concat(Object.values(cpRows).filter(cp => cp.at[0] && cp.at[1]).sort((a, b) => b.r - a.r));
-    st.cpIdx = 0;
-    st.cp = start.at.map(([c, r]) => ({ c, r }));
-    G.spawnPts = st.spawn.map(s => ({ x: s.x, y: s.y }));
-    L.crack = null; L.door = null;   // (the mode draws and checks its own door)
+  medals: { bronze: 'Escape from the volcano', goals: [{ key: 'time', gold: 285, silver: 420 }, { key: 'gems', gold: 80, silver: 55, more: true, word: 'gem' }, { key: 'ouches', gold: 2, silver: 6, text: n => n === 1 ? 'At most 1 lava ouch' : `${n} or fewer lava ouches`, gap: (v, n) => `${v - n} fewer ouch${v - n === 1 ? '' : 'es'}` }] },
+  medalValues() { const st = G.mst; return st && st.ouch ? { ouches: st.ouches, gems: st.gems[0] + st.gems[1] } : {}; },
+  rand: Math.random,   // chance (where a rock falls, bubbles, embers); tests swap in a seeded one
+  setup(st, L) {
+    st.ouch = [0, 0]; st.ouches = 0; st.presses = [0, 0]; st.ices = 0; st.gems = [0, 0]; st.singes = [0, 0]; st.closest = [999, 999]; st.near = [999, 999]; st.returns = [0, 0];
+    st.partT = []; st.breathers = 0; st.cpHits = 0; st.popN = 0; st.lifts = 0; st.leashes = 0; st.resets = 0; st.resetN = 0; st.tosses = [0, 0];
+    st.tall = L.grid; st.N = L.rows; st.secs = lavaStack(LAVA_PARTS).secs; st.phase = 'climb'; st.lift = null; st.cfg = LAVA;
+    st.buttons = []; st.groups = {}; st.icePops = []; st.hatch = []; st.twins = []; st.hatchOpen = false; st.twinT = 0; st.pads = []; st.ledges = [];
+    st.cps = []; st.slabs = []; st.bits = []; st.masks = []; st.seals = []; st.signs = []; st.rocks = []; st.rockT = 5; st.rockN = 0; st.clock = 0;
+    for (const S of st.secs) MODES.lava.build(st, S);
+    const sp = L.spawns, start = { r: Math.round((sp[0].y + PH) / T) - 1, at: sp.map(s => [Math.floor((s.x + PW / 2) / T), Math.round((s.y + PH) / T) - 1]), seen: [true, true], lit: true, start: true, sec: 0 };
+    st.cps = [start].concat(st.cps.sort((a, b) => b.r - a.r));
+    st.cpIdx = 0; st.cp = start.at.map(([c, r]) => ({ c, r })); st.spawn = sp.map(s => ({ x: s.x, y: s.y }));
+    L.crack = null; L.door = null;
     // build order: nearest to its button first (ties keep map order)
-    for (const b of st.buttons) {
-      const gr = st.groups[b.group];
-      if (gr) { gr.btn = b; gr.cells.sort((p, q) => Math.hypot(p.c - b.c, p.r - b.r) - Math.hypot(q.c - b.c, q.r - b.r)); }
-    }
-    // the lava: from just below the start ledge up to just below the top walkway (it never reaches the door)
-    const spawnFeet = st.spawn[0].y + PH, topFeet = st.door ? st.door.y + st.door.h : 4 * T;
-    st.spawnFeet = spawnFeet; st.topFeet = topFeet; st.towerRows = Math.round((spawnFeet - topFeet) / T);
-    st.startY = spawnFeet + cfg.startGap; st.capY = topFeet + cfg.capGap;
-    st.lavaY = st.startY; st.wait = cfg.delay; st.freezeT = 0; st.assist = 1; st.surgeT = cfg.surge ? Math.max(cfg.surge.every, cfg.surgeStart) : 0; st.surging = 0;
-    st.warned = false; st.started = false; st.towerT = 0; st.beatT = 0; st.flashT = 0; st.exit = false; st.doorHold = 0;
-    st.strand = def.strand || [[], []]; st.strandT = [0, 0];
-    st.afk = [0, 0]; st.downT = [0, 0]; st.lowT = [0, 0]; st.paused = false; st.waitingFor = -1; st.ouchTimes = [];
-    st.best = st.spawn.map(sp => sp.y + PH); st.sinceUp = [0, 0];   // highest feet so far this tower; time since it rose
-    st.prevDown = [true, true]; st.downOk = [false, false];   // a ▼ held into a new tower must be let go and pressed again
-    st.waitT = [0, 0]; st.resetN = st.resetN || 0;
+    for (const b of st.buttons) { const gr = st.groups[b.group]; if (gr) { gr.btn = b; gr.cells.sort((p, q) => Math.hypot(p.c - b.c, p.r - b.r) - Math.hypot(q.c - b.c, q.r - b.r)); } }
     // feedback state
     st.bubbles = []; st.embers = []; st.bubT = 0; st.embT = 0; st.bubSnd = 0; st.zips = [];
-    st.hints = [null, null]; st.hinted = {}; st.nopeT = [0, 0]; st.heat = [false, false]; st.hotCD = [0, 0];
-    st.startT = 0; st.breatherT = 0; st.ouchHint = [false, false]; st.camFastT = 0;
-    // players at the bottom of the tower, camera on them, then back to screen coordinates
-    G.players.forEach((p, k) => { const s = st.spawn[k]; Object.assign(p, { x: s.x, y: s.y, vx: 0, vy: 0, grounded: true, alive: true, downLatch: true }); });
-    st.camY = 0;
-    MODES.lava.camera(st, 0, true);
-    for (const p of G.players) p.y -= st.camY;
-    L.grid = st.blank;
+    st.hints = [null, null]; st.hinted = {}; st.nopeT = [0, 0]; st.heat = [false, false]; st.hotCD = [0, 0]; st.soot = [0, 0]; st.ouchHint = [false, false]; st.breatherT = 0; st.startT = 0;
+    st.afk = [0, 0]; st.downT = [0, 0]; st.lowT = [0, 0]; st.paused = false; st.waitingFor = -1; st.ouchTimes = []; st.waitT = [0, 0]; st.prevDown = [true, true]; st.downOk = [false, false];
+    st.best = sp.map(s => s.y + PH); st.sinceUp = [0, 0]; st.beatT = 0; st.flashT = 0; st.sealT = 0; st.lavaY = (st.secs[0].floorR) * T + LAVA.startGap;
+    MODES.lava.enterPart(st, 0, true);
   },
-  // into climb coordinates (the tall grid, players and particles down the whole tower) and back out
-  enter(st) { if (st.inClimb) return; st.inClimb = true; G.level.grid = st.tall; for (const p of G.players) p.y += st.camY; for (const q of G.particles) q.y += st.camY; },
-  leave(st) { if (!st.inClimb) return; st.inClimb = false; G.level.grid = st.blank; for (const p of G.players) p.y -= st.camY; for (const q of G.particles) q.y -= st.camY; },
+  // put one part into the big map: rock, planks, pads; and lists of everything that does something
+  build(st, S) {
+    const P = S.part, g = st.tall, M = P.map, n = M.length, o = LAVA.off, cpRows = {}, slabAt = {}, last = S.i === st.secs.length - 1;
+    const onPlank = (r, c) => M[r + 1] && M[r + 1][c] === '=', put = (r, c, ch) => { g[r][c] = ch; };
+    S.r0 = S.floorR - (n - 1);                                   // the top row of its drawing
+    const upTo = last ? 0 : S.topR - (P.join === 'lift' ? LAVA.lift : 0);
+    for (let r = upTo; r <= (S.i ? S.floorR : st.N - 1); r++) for (let c = 0; c < LAVA.cols; c++) if (c <= o || c >= o + 31 || r > S.floorR) put(r, c, '#');
+    for (let k = 0; k < n; k++) for (let c0 = 0; c0 < 32; c0++) {
+      const ch = M[k][c0], c = c0 + o, r = S.r0 + k;
+      if (LAVA_BTN[ch]) {
+        const [owner, G0] = LAVA_BTN[ch];
+        st.buttons.push({ c, r, ch, owner, sec: S.i, group: S.i + G0, hold: P.holds.includes(ch), down: false, latched: false, odown: false, wig: 0, plank: onPlank(k, c0) });
+      } else if (ch === '<' || ch === '>') st.twins.push({ c, r, sec: S.i, owner: ch === '<' ? 0 : 1, down: false, odown: false, wig: 0, plank: onPlank(k, c0) });
+      else if (LAVA_BLUE.includes(ch) || LAVA_ORANGE.includes(ch)) {
+        const blue = LAVA_BLUE.includes(ch), key = S.i + ch;
+        (st.groups[key] = st.groups[key] || { g: key, sec: S.i, cells: [], state: 'hidden', fadeT: 0, buildT: 0, tile: blue ? 'u' : 'o', holder: blue ? 1 : 0,
+          popN: 0, fresh: 0, waitK: -1, blockT: 0, blkDir: 0, btn: null, invite: false }).cells.push({ c, r, on: false, flash: 0, t: 0 });
+      } else if (ch === '@') { st.hatch.push({ c, r }); put(r, c, '%'); }
+      else if (ch === '{' || ch === '}') { put(r, c, ch === '{' ? 'o' : 'u'); const q = st.pads[st.pads.length - 1]; if (q && q.r === r && q.c1 === c - 1 && q.ch === ch) q.c1 = c; else st.pads.push({ c0: c, c1: c, r, ch, owner: ch === '{' ? 0 : 1 }); }
+      else if (ch === '+') st.icePops.push({ x: c * T + T / 2, y: r * T + T / 2, got: false, ph: ((c * 7 + r * 3) % 10) / 10 });
+      else if (ch === '(' || ch === ')') { const cp = cpRows[r] = cpRows[r] || { r, at: [null, null], seen: [false, false], lit: false, sec: S.i, enter: r === S.floorR - 1 }; cp.at[ch === '(' ? 0 : 1] = [c, r]; }
+      else if (ch === '%') { put(r, c, '%'); let q = st.slabs[st.slabs.length - 1]; if (q && q.r === r && q.c1 === c - 1) q.c1 = c; else st.slabs.push({ c0: c, c1: c, r, sec: S.i, on: true, t: 0, seed: st.slabs.length }); }
+      else if (ch === '#' || ch === '=') put(r, c, ch);
+    }
+    st.cps.push(...Object.values(cpRows).filter(cp => cp.at[0] && cp.at[1]));
+    const y = S.topR * T, w = P.join === 'ride' ? 8 : 4, c = o + 16 - w / 2, c4 = o + 14;
+    if (P.join !== 'open') {   // the round stone in the walkway, and the shaft over it
+      const D = { sec: S.i, c, x0: c * T, x1: (c + w) * T, w, r: S.topR, y, v: 0, state: 'rest', ride: P.join === 'ride', spin: 0 };
+      S.seal = D; st.seals.push(D);
+      for (let k = 0; k < w; k++) put(S.topR, c + k, '#');
+      if (!D.ride) for (let r = S.topR - 4; r >= S.topR - LAVA.lift; r--) for (let q = o; q < o + 32; q++) put(r, q, q >= c && q < c + 4 ? '.' : '#');
+    }
+    if (S.i && st.secs[S.i - 1].part.join === 'lift') for (let k = 0; k < 4; k++) put(S.floorR, c4 + k, '.');
+    for (const [side, h, reach, t0] of P.masks || []) st.masks.push({ side, r: S.floorR - h, reach, t0, sec: S.i, heat: 0, fire: 0 });
+    for (const [x, h, text] of P.signs || []) st.signs.push({ x: x + o * T, y: (S.floorR - h) * T + 15, text });
+    for (const [x, h] of P.gems) Pickups.add('lavagem', (x + o) * T + T / 2, (S.floorR - h) * T + T / 2, { r: 17 });
+  },
+  // a new part begins (both have come up into it)
+  enterPart(st, i, first) {
+    const S = st.secs[i], cfg = st.cfg = Object.assign({}, LAVA, S.part.lava), M = MODES.lava;
+    if (!first) { st.partT.push(G.time - st.partStart); HUD.chapter(S.part.name, S.part.sub); }
+    st.partStart = G.time; st.sec = i; st.towerT = 0; st.wait = cfg.delay; st.freezeT = 0; st.assist = 1; st.started = false; st.warned = false; st.surging = 0; st.surgeT = cfg.surge ? Math.max(cfg.surge.every, cfg.surgeStart) : 0;
+    st.startY = S.floorR * T + cfg.startGap; st.capY = S.topR * T + cfg.capGap; st.lavaY = first ? st.startY : Math.max(st.lavaY, st.startY); st.beatT = 0; st.ouchTimes = []; st.rockT = 5; st.rocks = [];
+    st.near = [999, 999]; for (const p of G.players) { st.best[p.id] = p.y + p.h; st.sinceUp[p.id] = 0; }
+    if (cfg.chase && !first) { Sfx.play('lavaRumble'); rumble(0, 0.6, 0.6, 600); rumble(1, 0.6, 0.6, 600); if (!reduceMotion) G.shake = Math.max(G.shake, 0.5); }
+    const f = Cam.cfg; if (f) { f.zoom = cfg.chase ? 1.06 : 1.22; f.y = cfg.chase ? 0.5 : 0.54; }
+    void M;
+  },
 
   /* ---------- rules ---------- */
   // a button needs weight: its owner standing on the floor of the button's cell (not jumping through it).
@@ -180,9 +184,9 @@ MODES.lava = {
   },
   buildCell(gr, cl) {
     const st = G.mst;
-    cl.on = true; st.tall[cl.r][cl.c] = gr.tile; cl.flash = 0.15; gr.popN++; gr.fresh++;
+    cl.on = true; cl.t = 0; st.tall[cl.r][cl.c] = gr.tile; cl.flash = 0.15; gr.popN++; gr.fresh++;
     st.popN = gr.popN; Sfx.play('lavaBlock');
-    puff(cl.c * T + T / 2, cl.r * T + T / 2, 6, PCOL[gr.holder]);
+    FX.dust(cl.c * T + T / 2, cl.r * T + T - 2, 0, 3, 'rgba(214,190,170,0.6)'); FX.shards(cl.c * T + T / 2, cl.r * T + T / 2, 2, [PCOL[gr.holder], '#ffffff'], 120);
   },
   hideGroup(gr) {
     const st = G.mst;
@@ -230,83 +234,67 @@ MODES.lava = {
   // pop back to the team checkpoint (▼ hold, stranded, far below): no ouch, nothing resets
   hopBack(p) {
     const st = G.mst, k = p.id;
-    st.returns[k]++; st.downT[k] = 0; st.lowT[k] = 0; st.strandT[k] = 0;
+    st.returns[k]++; st.downT[k] = 0; st.lowT[k] = 0;
     respawn(p);
     Sfx.play('lavaPopBack', k); rumble(k, 0, 0.3, 80);
   },
   openHatch() {
-    const st = G.mst;
-    st.hatchOpen = true; G.level.crack = null;
-    for (const h of st.hatch) { st.tall[h.r][h.c] = '.'; burst(h.c * T + T / 2, h.r * T + T / 2, '#8a6a5a', 10); }
-    const h0 = st.hatch[0];
-    for (let i = 0; i < 36; i++) confetti(W / 2, h0 ? h0.r * T : 75);
+    const st = G.mst, D = st.seals[st.seals.length - 1];
+    st.hatchOpen = true;
+    for (const h of st.hatch) { st.tall[h.r][h.c] = '.'; FX.shards(h.c * T + T / 2, h.r * T + T / 2, 4, ['#8a6a3a', '#ffcf6b', '#5a4a4a'], 300); }
+    FX.hit((D.x0 + D.x1) / 2, D.y - 60, { k: 1.2, col: '#ffcf6b' });
     Sfx.play('lavaHatch'); rumble(0, 0.6, 0.6, 300); rumble(1, 0.6, 0.6, 300);
-    if (!reduceMotion) G.shake = Math.max(G.shake, 0.15);
   },
-  // the feet height of a checkpoint (climb px)
+  // the feet height of a checkpoint (px)
   cpFeet(cp) { return (cp.r + 1) * T; },
   // the lava has reached the team checkpoint (or is about to): hopping back there would be a burn
   cpHot(st) { return st.lavaY < MODES.lava.cpFeet(st.cps[st.cpIdx]) + st.cfg.heatGap; },
-  // a player stands on a lava spot or not: both go back to the last team checkpoint, the tower above it resets
+  // a player stands on the lava: both go back to the last team checkpoint, everything above it is as new
   touch(p) {
-    const st = G.mst, cfg = st.cfg, k = p.id, R = MODES.lava.rand;
+    const st = G.mst, cfg = st.cfg, k = p.id;
     if (st.beatT > 0 || !p.alive) return;
     st.near[0] = 999; st.near[1] = 999;
     st.ouch[k]++; st.ouches++; G.falls++;
     const x = p.x + p.w / 2, ly = st.lavaY;
     Sfx.play('die'); Sfx.play('lavaSizzle');
     rumble(0, 0.6, 0.5, 220); rumble(1, 0.6, 0.5, 220);
-    burst(x, ly, '#ff8a3d', 14); burst(x, p.y + p.h / 2, PCOL[k], 14);
-    for (let i = 0; i < 6; i++) G.particles.push({ x: x + (R() - 0.5) * 16, y: ly, vx: (R() * 2 - 1) * 20, vy: -40 - R() * 30, life: 0.9, max: 0.9, col: 'rgba(90,80,90,0.6)', size: 5 + R() * 3, grav: -30, kind: 'dot' });
+    FX.splash(x, ly, 1.6, '#ffb347'); burst(x, p.y + p.h / 2, PCOL[k], 14); FX.smoke(x, ly - 8, 7, 'rgba(70,58,66,0.75)', 12);
     p.alive = false; p.respawnT = 99;
     st.beatT = cfg.hotBeat; st.flashT = 0.35; st.beatWho = k;
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
-    // two ouches close together: the volcano takes a breather; every ouch makes this tower's lava a bit slower
+    // two ouches close together: the volcano takes a breather; every ouch makes this part's lava a bit slower
     const ts = st.ouchTimes; ts.push(G.time); while (ts.length && G.time - ts[0] > cfg.breatherWindow) ts.shift();
     st.breatherNow = ts.length >= cfg.breatherN; if (st.breatherNow) ts.length = 0;
     st.assist = Math.max(cfg.assistMin, st.assist * cfg.assistStep);
   },
-  // after the "Hot toes!" beat: both to the checkpoint, the tower above it as new, the lava below it, waiting
+  // after the "Hot toes!" beat: both to the checkpoint, everything above it as new, the lava below it, waiting
   resetTo(st) {
     const cfg = st.cfg, cp = st.cps[st.cpIdx], feet = MODES.lava.cpFeet(cp), M = MODES.lava;
     st.resets++; st.resetN++;
     for (const b of st.buttons) {
+      if (b.sec !== st.sec) continue;
       const gr = st.groups[b.group];
       b.down = false; b.odown = false;
       if (b.hold) { if (gr) M.hideGroup(gr); continue; }
       if (b.r < cp.r) { b.latched = false; if (gr) M.hideGroup(gr); }
     }
     for (const ic of st.icePops) if (ic.y < feet) ic.got = false;
-    if (st.hatchOpen && st.hatch.some(h => h.r < cp.r)) { st.hatchOpen = false; for (const h of st.hatch) st.tall[h.r][h.c] = 'P'; }
+    for (const q of st.slabs) if (!q.on || q.t > 0) { q.on = true; q.t = 0; for (let c = q.c0; c <= q.c1; c++) st.tall[q.r][c] = '%'; }
+    if (st.hatchOpen && cp.sec === st.secs.length - 1) { st.hatchOpen = false; for (const h of st.hatch) st.tall[h.r][h.c] = '%'; }
     for (const tw of st.twins) { tw.down = false; tw.odown = false; }
-    st.twinT = 0; G.level.crack = null;
+    st.twinT = 0; st.sealT = 0; st.rocks = []; st.rockT = 3;
     for (const cpx of st.cps) if (!cpx.lit) cpx.seen = [false, false];
     st.zips = []; st.freezeT = 0;
     for (const p of G.players) {
       respawn(p);
-      p.downLatch = true; st.best[p.id] = p.y + p.h; st.sinceUp[p.id] = 0; st.downT[p.id] = 0; st.downOk[p.id] = false; st.lowT[p.id] = 0; st.strandT[p.id] = 0; st.afk[p.id] = Math.min(st.afk[p.id], 1);
+      p.downLatch = true; st.best[p.id] = p.y + p.h; st.sinceUp[p.id] = 0; st.downT[p.id] = 0; st.downOk[p.id] = false; st.lowT[p.id] = 0; st.afk[p.id] = Math.min(st.afk[p.id], 1);
     }
     M.hint(st.beatWho, 'Ouch! Hot toes!', { life: 1.6, always: true });
-    st.lavaY = Math.max(feet + (st.breatherNow ? cfg.breatherGap : cfg.sinkGap), Math.min(st.lavaY, st.startY));
-    st.lavaY = Math.min(st.lavaY, st.startY);
+    st.lavaY = Math.max(feet + (st.breatherNow ? cfg.breatherGap : cfg.sinkGap), st.lavaY); st.lavaY = Math.min(st.lavaY, Math.max(st.startY, feet + cfg.sinkGap));
     st.wait = Math.max(st.wait, st.breatherNow ? cfg.breatherWait : cfg.pauseAfterOuch);
     if (st.breatherNow) { st.breathers++; st.breatherT = cfg.breatherMsg; Sfx.play('lavaBreather'); }
     st.breatherNow = false;
     if (cfg.surge) { st.surgeT = Math.max(st.surgeT, cfg.surgeAfterOuch + cfg.surge.warn); st.warned = false; st.surging = 0; }
-    st.camFastT = 0.8;
-  },
-  // the camera: the pair in view, the lower player always on screen; eases (fast just after a trip back)
-  camera(st, dt, snap) {
-    const cfg = st.cfg, ps = G.players;
-    const feet = ps.map(p => (p.alive ? p.y + p.h : MODES.lava.cpFeet({ r: st.cp[p.id].r }))), tops = ps.map((p, k) => feet[k] - PH);
-    const lowFeet = Math.max(feet[0], feet[1]), highTop = Math.min(tops[0], tops[1]);
-    let ty = (lowFeet + highTop) / 2 - H * 0.5 - 20;
-    ty = Math.min(ty, highTop - cfg.camTop);
-    ty = Math.max(ty, lowFeet + cfg.camBot - H);
-    ty = clamp(ty, 0, st.WH - H);
-    if (snap) { st.camY = ty; return; }
-    const rate = st.camFastT > 0 ? cfg.camFast : cfg.camEase;
-    st.camY += (ty - st.camY) * Math.min(1, dt * rate);
   },
   // "Wait for me!": nobody climbs more than maxSep tiles above the partner (yb: the players' y before they moved)
   leash(st, yb) {
@@ -322,12 +310,12 @@ MODES.lava = {
       if (cpuOn(lo.id) && typeof cpuSay === 'function') cpuSay(lo, 'Wait for me!');
     }
   },
-  // the engine's movement (control, moveX, moveY, landing), for climb coordinates (no falling off the screen)
+  // the engine's movement (control, moveX, moveY, landing); under the picture there is lava, so nobody falls out of it
   move(dt) {
     const ps = G.players;
     for (const p of ps) control(p, dt);
     for (const p of ps) if (p.alive) { const pr = probe(p); p.tileGround = pr.tile; p.onPartner = pr.partner; }
-    moveX(ps[0], ps[0].vx * dt); moveX(ps[1], ps[1].vx * dt);
+    for (const p of ps) moveX(p, p.vx * dt);
     const [up, lo] = ps[1].y < ps[0].y ? [ps[1], ps[0]] : [ps[0], ps[1]];
     moveY(up, up.vy * dt); moveY(lo, lo.vy * dt);
     for (const p of ps) {
@@ -335,37 +323,126 @@ MODES.lava = {
       const was = p.grounded, pr = probe(p);
       p.tileGround = pr.tile; p.onPartner = pr.partner; p.onOneWay = pr.oneway;
       p.grounded = pr.tile || pr.partner;
-      if (p.grounded && !was && p.lastVy > 260) {
-        p.sx = 1.25; p.sy = 0.78;
-        puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)');
-        Sfx.play('land');
-      }
+      if (p.grounded && !was && p.lastVy > 260) { p.sx = 1.25; p.sy = 0.78; FX.dust(p.x + p.w / 2, p.y + p.h, 0, 5, 'rgba(224,200,180,0.7)'); Sfx.play('land'); }
       p.lastVy = p.grounded ? 0 : p.vy;
     }
   },
   step(dt) {
     const st = G.mst, M = MODES.lava;
     if (!st.tall) return;
-    M.enter(st);
-    try { M.tick(st, dt); } finally { M.leave(st); }
-    if (st.exit && G.mode === 'play') {
-      st.exit = false;
-      const L = G.level;
-      if (L.def.rooms && L.def.roomIndex < L.def.roomCount - 1) nextRoom(); else levelClear();
+    st.clock += dt;
+    if (st.phase === 'climb') M.tick(st, dt); else if (st.phase === 'lift') M.liftTick(st, dt); else M.rideTick(st, dt);
+    for (const q of Pickups.step()) { st.gems[q.by.id]++; Sfx.play('lavaGem', q.by.id); FX.glint(q.x, q.y, '#fff2b0', 12); FX.sparks(q.x, q.y, 5, '#ffd76a', null, 3, 160); }
+    M.bitsTick(st, dt); M.fx(dt);
+  },
+  /* ---------- the round stones: a geyser throws them up the shaft ---------- */
+  onSeal(p, D) { return p.alive && p.grounded && Math.abs(p.y + p.h - D.y) < 2 && p.x + p.w / 2 > D.x0 && p.x + p.w / 2 < D.x1; },
+  liftStart(st, D) {
+    const next = st.secs[st.sec + 1];
+    st.phase = 'lift'; st.lift = { D, t: 0, y0: D.y, y1: next.floorR * T }; D.state = 'up';
+    for (let k = 0; k < 4; k++) st.tall[D.r][D.c + k] = '.';
+    for (const p of G.players) { p.jumpBuf = 0; MODES.lava.nearDone(st, p.id); }
+    Sfx.play('lavaGeyser'); rumble(0, 0.5, 0.5, 500); rumble(1, 0.5, 0.5, 500);
+  },
+  // stand on the stone while it moves (its top at D.y, D.v px/s): the engine's walking, with the stone as the ground
+  carry(st, dt, D, x0, x1) {
+    const ps = G.players, was = ps.map(p => p.grounded);
+    for (const p of ps) { if (!p.alive) continue; const v0 = p.vy; control(p, dt); if (was[p.id] && p.vy < v0 - 300) p.vy += Math.min(0, D.v) * 0.7; moveX(p, p.vx * dt); moveY(p, p.vy * dt); }
+    for (const p of ps) {
+      if (!p.alive) continue;
+      if (p.x < x0) { p.x = x0; p.vx = Math.max(0, p.vx); } if (p.x + p.w > x1) { p.x = x1 - p.w; p.vx = Math.min(0, p.vx); }
+      const on = p.y + p.h >= D.y - 0.5 && p.vy >= Math.min(0, D.v) - 40;
+      if (on) { if (!was[p.id] && p.lastVy > 200) { p.sx = 1.2; p.sy = 0.82; Sfx.play('land'); } p.y = D.y - p.h; p.vy = 0; p.jumping = false; }
+      p.grounded = p.tileGround = on; p.onOneWay = false; p.onPartner = false; p.lastVy = on ? 0 : p.vy;
     }
   },
+  liftTick(st, dt) {
+    const cfg = st.cfg, L = st.lift, D = L.D, M = MODES.lava; L.t += dt;
+    const u = clamp((L.t - cfg.sealShake) / cfg.sealTime, 0, 1), e = u * u * (3 - 2 * u), y = L.y0 + (L.y1 - L.y0) * e;
+    D.v = (y - D.y) / dt; D.y = y; D.spin += -D.v * dt * 0.012;
+    if (L.t < cfg.sealShake && !reduceMotion) G.shake = Math.max(G.shake, 0.1); if (L.t >= cfg.sealShake && L.t - dt < cfg.sealShake) { Sfx.play('lavaSurge'); Cam.kick(0, 14); }
+    M.carry(st, dt, D, D.x0 + 3, D.x1 - 3);
+    st.lavaY = Math.min(st.lavaY + 60 * dt, Math.max(st.lavaY - 420 * dt, D.y + 100));
+    if (u >= 1) {
+      const next = st.secs[st.sec + 1]; D.state = 'set'; D.v = 0;
+      for (let k = 0; k < 4; k++) st.tall[next.floorR][D.c + k] = '#';
+      const cp = { r: next.floorR - 1, at: [[D.c + 1, next.floorR - 1], [D.c + 2, next.floorR - 1]], seen: [true, true], lit: true, start: true, sec: st.sec + 1 };
+      st.cps.splice(st.cpIdx + 1, 0, cp); M.setCp(st, st.cpIdx + 1);
+      st.phase = 'climb'; st.lift = null; Sfx.play('lavaClunk'); FX.dust((D.x0 + D.x1) / 2, D.y, 0, 16, 'rgba(224,200,180,0.8)'); rumble(0, 0.5, 0.3, 160); rumble(1, 0.5, 0.3, 160);
+      M.enterPart(st, st.sec + 1);
+    }
+  },
+  setCp(st, z) {
+    const cp = st.cps[z]; cp.lit = true; st.cpIdx = z;
+    st.cp = cp.at.map(([c, r]) => ({ c, r }));
+    G.spawnPts = cp.at.map(([c, r]) => ({ x: c * T + (T - PW) / 2, y: (r + 1) * T - PH }));
+  },
+  /* ---------- masks, rocks, loose slabs ---------- */
+  // dizzy for a moment and knocked away (dir: which way), never more than that
+  knock(p, dir, soot) {
+    const st = G.mst; if (p.stun > 0 || st.soot[p.id] > 5.2) return;
+    p.stun = 0.5; p.knockT = 0.4; p.vx = dir * 210; p.vy = -230; p.grounded = false; st.singes[p.id]++; if (soot) st.soot[p.id] = 6;
+    Sfx.play(soot ? 'lavaSizzle' : 'bonk'); rumble(p.id, 0.5, 0.5, 180); FX.smoke(p.x + p.w / 2, p.y + 6, 6, 'rgba(60,50,58,0.7)', 8);
+  },
+  // 0 resting, 1 eyes glow (and how far along, 0..1), 2 fire
+  maskAt(st, m, t = st.clock) { const c = LAVA, u = ((t + m.t0) % c.maskBeat + c.maskBeat) % c.maskBeat, a = c.maskBeat - c.maskGlow - c.maskFire; return u < a ? [0, u / a] : u < a + c.maskGlow ? [1, (u - a) / c.maskGlow] : [2, (u - a - c.maskGlow) / c.maskFire]; },
+  masksTick(st) {
+    for (const m of st.masks) {
+      if (m.sec !== st.sec) { m.now = 0; continue; }
+      const [k, u] = MODES.lava.maskAt(st, m), near = Cam.see(m.side ? (LAVA.off + 30) * T : (LAVA.off + 1) * T, m.r * T, 60); if (k !== m.now && near) Sfx.play(k === 1 ? 'lavaMask' : k === 2 ? 'lavaFire' : 'lavaThaw'); m.now = k; m.u = u;
+      if (k !== 2 || u > 0.9) continue;
+      const x0 = m.side ? (LAVA.off + 31 - m.reach) * T : (LAVA.off + 1) * T, x1 = x0 + m.reach * T, len = Math.min(1, u * 5) * m.reach * T, a = m.side ? x1 - len : x0, b = m.side ? x1 : x0 + len;
+      for (const p of G.players) if (p.alive && p.x + p.w > a && p.x < b && p.y + p.h > m.r * T + 5 && p.y < m.r * T + T - 5) MODES.lava.knock(p, m.side ? -1 : 1, true);
+    }
+  },
+  // where a thing falling at x comes down: the first rock, plank or step under the top of the picture
+  landing(x) { const st = G.mst, c = Math.floor(x / T); for (let r = Math.max(1, Math.floor((Cam.y + 40) / T)); r < st.N; r++) { const ch = st.tall[r][c]; if (ch !== '.') return r * T; if (r * T > st.lavaY) return st.lavaY; } return st.lavaY; },
+  rocksTick(st, dt) {
+    const cfg = st.cfg, ps = G.players, M = MODES.lava; if (!cfg.rocks) return;
+    st.rockT -= dt;
+    if (st.rockT <= 0 && G.introT <= 0) {
+      const live = ps.filter(p => p.alive); st.rockT = cfg.rocks * (0.75 + 0.5 * M.rand());
+      if (live.length) { const p = live[st.rockN++ % live.length], x = clamp(p.x + p.w / 2 + p.vx * 0.5 + (M.rand() - 0.5) * 50, (LAVA.off + 1.6) * T, (LAVA.off + 30.4) * T); st.rocks.push({ x, y: null, t: 0, r: 11 + M.rand() * 5, seed: st.rockN, land: M.landing(x) }); Sfx.play('lavaWhistle'); }
+    }
+    for (const q of st.rocks) {
+      q.t += dt;
+      if (q.y === null) { q.land = M.landing(q.x); if (q.t >= cfg.rockWarn - (q.land - Cam.y) / cfg.rockV) q.y = Cam.y - 40; continue; }
+      q.y += cfg.rockV * dt;
+      for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - q.x) < cfg.rockR && Math.abs(p.y + p.h / 2 - q.y) < cfg.rockR + 6) { M.knock(p, Math.sign(p.x + p.w / 2 - q.x) || 1, false); q.hit = true; }
+      const ch = tile(Math.floor(q.x / T), Math.floor((q.y + q.r * 0.6) / T));
+      if (q.hit || ch !== '.' || q.y > st.lavaY) {
+        q.done = true; if (q.y > st.lavaY) FX.splash(q.x, st.lavaY, 1, '#ffb347'); else { FX.shards(q.x, q.y, 10, ['#4a3a44', '#6a5460', '#ff8a3d'], 260); FX.dust(q.x, q.y + 6, 0, 8, 'rgba(120,100,104,0.7)'); FX.sparks(q.x, q.y, 6, '#ff9a4a'); }
+        Sfx.play('crumble'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08);
+      }
+    }
+    st.rocks = st.rocks.filter(q => !q.done);
+  },
+  slabsTick(st, dt) {
+    const cfg = st.cfg;
+    for (const q of st.slabs) {
+      if (!q.on || q.sec !== st.sec) continue;
+      const y = q.r * T;
+      if (q.t <= 0 && st.lavaY < y + cfg.slabGap) { q.t = 0.001; Sfx.play('crumble'); }
+      if (q.t > 0 && (q.t += dt) > cfg.slabShake) {
+        q.on = false; q.t = 0; for (let c = q.c0; c <= q.c1; c++) st.tall[q.r][c] = '.';
+        st.bits.push({ q, x: q.c0 * T, y, w: (q.c1 - q.c0 + 1) * T, vy: 20, a: 0, va: (hash(q.seed, 5) % 100 / 100 - 0.5) * 1.6 });
+      }
+    }
+  },
+  // things that only fall and splash
+  bitsTick(st, dt) {
+    for (const b of st.bits) { b.vy += 1300 * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y > st.lavaY + 10) { b.done = true; FX.splash(b.x + b.w / 2, st.lavaY, 1.8, '#ffb347'); Sfx.play('lavaSizzle'); } }
+    st.bits = st.bits.filter(b => !b.done);
+  },
   tick(st, dt) {
-    const cfg = st.cfg, ps = G.players, M = MODES.lava;
+    const cfg = st.cfg, ps = G.players, M = MODES.lava, sec = st.sec;
     if (st.flashT > 0) st.flashT -= dt;
-    if (st.camFastT > 0) st.camFastT -= dt;
     for (const k of [0, 1]) if (st.waitT[k] > 0) st.waitT[k] -= dt;
     // the "Hot toes!" beat: everything holds still, then both go back to the checkpoint
     if (st.beatT > 0) {
       for (const p of ps) { p.pendingJump = false; p.jumpBuf = 0; }
       st.beatT -= dt;
       if (st.beatT <= 0) { st.beatT = 0; M.resetTo(st); }
-      M.camera(st, dt);
-      M.fx(dt);
       return;
     }
     // kids hold ▼ to "press harder", so ▼ never drops you through a plank while you stand on a button or star
@@ -379,20 +456,18 @@ MODES.lava = {
     if (G.introT <= 0) st.towerT += dt;
     // --- buttons (owner only) ---
     for (const b of st.buttons) {
+      if (b.sec !== sec) continue;
       const p = ps[b.owner], q = ps[1 - b.owner], gr = st.groups[b.group];
       const on = M.standingOn(p, b.c, b.r);
       if (on && !b.down) {
-        puff(b.c * T + T / 2, b.r * T + 22, 5, PCOL[b.owner]);
-        if (b.hold || !b.latched) {   // a press that does something (a latch's first, every hold-plate press) counts and chimes
+        FX.dust(b.c * T + T / 2, b.r * T + 26, 0, 5, 'rgba(224,200,180,0.7)');
+        if (b.hold || !b.latched) {   // a press that does something (a latch's first, every plate press) counts and chimes
           st.presses[b.owner]++; Sfx.play('lavaPress', b.owner); rumble(b.owner, 0.1, 0.35, 80);
-          if (gr && gr.state === 'hidden') {
-            const c0 = gr.cells[0];
-            st.zips.push({ x0: b.c * T + T / 2, y0: b.r * T + 20, x1: c0.c * T + T / 2, y1: c0.r * T + T / 2, t: 0, col: PCOL[gr.holder] });
-          }
+          if (gr && gr.state === 'hidden') { const c0 = gr.cells[0]; st.zips.push({ x0: b.c * T + T / 2, y0: b.r * T + 20, x1: c0.c * T + T / 2, y1: c0.r * T + T / 2, t: 0, col: PCOL[gr.holder] }); }
         }
       }
-      // stepping off a hold plate while the partner stands on its blocks
-      if (b.hold && b.down && !on && gr && M.onGroup(q, gr)) M.hintOnce('stay' + b.ch, b.owner, 'Stay on it!');
+      // stepping off a chain plate while the partner stands on its blocks
+      if (b.hold && b.down && !on && gr && M.onGroup(q, gr)) M.hintOnce('stay' + b.group, b.owner, 'Stay on it!');
       b.down = on;
       // the partner on your button: nothing happens (a wiggle and a "nope")
       const qOn = M.standingOn(q, b.c, b.r);
@@ -402,16 +477,17 @@ MODES.lava = {
       if (b.hold) M.setGroup(gr, on);
       else if (on && !b.latched) { b.latched = true; M.setGroup(gr, true); }
     }
-    // standing on the partner's button for a moment: tell them whose it is (once per tower)
+    // standing on the partner's button for a moment: tell them whose it is (once)
     for (const q of ps) {
-      const theirs = st.buttons.some(b => b.owner !== q.id && M.standingOn(q, b.c, b.r)) || st.twins.some(tw => tw.owner !== q.id && M.standingOn(q, tw.c, tw.r));
+      const theirs = st.buttons.some(b => b.owner !== q.id && !b.latched && M.standingOn(q, b.c, b.r)) || st.twins.some(tw => tw.owner !== q.id && M.standingOn(q, tw.c, tw.r));
       st.nopeT[q.id] = theirs ? st.nopeT[q.id] + dt : 0;
       if (st.nopeT[q.id] >= cfg.nopeHint) M.hintOnce('nope' + q.id, q.id, 'That’s ' + NAMES[1 - q.id] + '’s button!');
     }
     // --- groups: build one cell per buildStep, in order; a cell the player it holds is standing in is skipped and pops in
     //     as soon as they move (after blockHint s: a "scoot over" hint, an arrow and a soft bloop); fade ---
     for (const gr of Object.values(st.groups)) {
-      for (const cl of gr.cells) if (cl.flash > 0) cl.flash -= dt;
+      if (gr.sec !== sec) continue;
+      for (const cl of gr.cells) { if (cl.flash > 0) cl.flash -= dt; if (cl.on) cl.t += dt; }
       if (gr.state === 'building') {
         gr.buildT += dt;
         const want = Math.min(gr.cells.length, 1 + Math.floor(gr.buildT / cfg.buildStep));
@@ -441,68 +517,57 @@ MODES.lava = {
         } else gr.blockT = 0;
         if (gr.cells.every(cl => cl.on)) {
           gr.state = 'on';
-          if (gr.fresh > 0) { Sfx.play('lavaReady', gr.holder); rumble(gr.holder, 0, 0.3, 90); M.hint(gr.holder, 'Your steps!', { group: gr }); }
+          if (gr.fresh > 0) { Sfx.play('lavaReady', gr.holder); rumble(gr.holder, 0, 0.3, 90); if (sec === 0) M.hint(gr.holder, 'Your steps!', { group: gr }); }
         }
       } else if (gr.state === 'fading') {
         gr.fadeT -= dt; gr.waitK = -1; gr.blockT = 0;
         if (gr.fadeT <= 0) { M.hideGroup(gr); Sfx.play('lavaFade'); }
       }
     }
-    // --- star buttons -> hatch (both owners on their own star together for twinHold) ---
-    if (st.twins.length) {
-      for (const tw of st.twins) {
-        const p = ps[tw.owner], q = ps[1 - tw.owner];
-        const on = M.standingOn(p, tw.c, tw.r);
-        if (on && !tw.down && !st.hatchOpen) {
-          st.presses[tw.owner]++; Sfx.play('lavaStar', tw.owner); rumble(tw.owner, 0.1, 0.35, 80);
-          puff(tw.c * T + T / 2, tw.r * T + 18, 6, C.gold);
-        }
-        tw.down = on;
-        const qOn = M.standingOn(q, tw.c, tw.r);
-        if (qOn && !tw.odown) { tw.wig = 0.3; Sfx.play('lavaNope', q.id); }
-        tw.odown = qOn;
-      }
-      if (!st.hatchOpen) {
-        if (st.twins.every(tw => tw.down)) {
-          st.twinT += dt;
-          if (!G.level.crack) { G.level.crack = {}; for (const h of st.hatch) G.level.crack[h.r * COLS + h.c] = 1; Sfx.play('crack'); }
-          if (st.twinT >= cfg.twinHold) M.openHatch();
-        } else { st.twinT = 0; G.level.crack = null; }
-      }
+    // --- star buttons -> the chains (both owners on their own star together for twinHold) ---
+    for (const tw of st.twins) {
+      if (tw.sec !== sec) continue;
+      const p = ps[tw.owner], q = ps[1 - tw.owner];
+      const on = M.standingOn(p, tw.c, tw.r);
+      if (on && !tw.down && !st.hatchOpen) { st.presses[tw.owner]++; Sfx.play('lavaStar', tw.owner); rumble(tw.owner, 0.1, 0.35, 80); FX.glint(tw.c * T + T / 2, tw.r * T + 18, C.gold); }
+      tw.down = on;
+      const qOn = M.standingOn(q, tw.c, tw.r);
+      if (qOn && !tw.odown) { tw.wig = 0.3; Sfx.play('lavaNope', q.id); }
+      tw.odown = qOn;
     }
+    if (st.twins.length && !st.hatchOpen && st.twins[0].sec === sec) { if (st.twins.every(tw => tw.down)) { st.twinT += dt; if (st.twinT >= cfg.twinHold) M.openHatch(); } else st.twinT = 0; }
     // --- ice pops: freeze the lava (resets to `freeze` s, doesn't stack) ---
     for (const ic of st.icePops) {
       if (ic.got || !ps.some(p => p.alive && rectHit(p, ic.x - 12, ic.y - 12, 24, 24))) continue;
       ic.got = true; st.ices++; st.freezeT = cfg.freeze;
-      Sfx.play('lavaFreeze'); rumble(0, 0.1, 0.25, 120); rumble(1, 0.1, 0.25, 120); burst(ic.x, ic.y, '#bff0ff', 14);
+      Sfx.play('lavaFreeze'); rumble(0, 0.1, 0.25, 120); rumble(1, 0.1, 0.25, 120); FX.shards(ic.x, ic.y, 10, ['#bff0ff', '#ffffff', '#7fd4f2'], 220); FX.ring(ic.x, ic.y, 60, '#d8f6ff', 4, 0.4);
     }
-    // --- team checkpoints (forward only, lit once both have stood on it); wrong-side strand boxes ---
+    // --- team checkpoints (forward only, lit once both have stood on it) ---
     for (const p of ps) {
       if (!p.alive || !p.grounded || !p.tileGround) continue;
       const fr = Math.round((p.y + p.h) / T);
       if (Math.abs(p.y + p.h - fr * T) > 1.5) continue;
-      const c = Math.floor((p.x + p.w / 2) / T), r = fr - 1, k = p.id;
+      const r = fr - 1, k = p.id;
       for (let z = st.cpIdx + 1; z < st.cps.length; z++) {
         const cp = st.cps[z];
         if (r !== cp.r || cp.seen[k]) continue;
         cp.seen[k] = true;
-        puff(p.x + p.w / 2, p.y + p.h, 4, C.gold);
         if (cp.seen[0] && cp.seen[1]) {
-          cp.lit = true; st.cpIdx = z; st.cpHits++;
-          st.cp = cp.at.map(([cc, rr0]) => ({ c: cc, r: rr0 }));
-          G.spawnPts = cp.at.map(([cc, rr0]) => ({ x: cc * T + (T - PW) / 2, y: (rr0 + 1) * T - PH }));
+          st.cpHits++; M.setCp(st, z);
           Sfx.play('lavaCheck', 1); rumble(0, 0, 0.3, 90); rumble(1, 0, 0.3, 90);
-          for (const [cc, rr0] of cp.at) burst(cc * T + T / 2, rr0 * T + 4, C.gold, 10);
+          for (const [cc, rr0] of cp.at) FX.sparks(cc * T + T / 2, rr0 * T - 8, 9, '#ffd76a', -1.57, 0.9, 190);
+          if (cp.sec > st.sec) { M.enterPart(st, cp.sec); return; }
         } else Sfx.play('lavaCheck', 0.75);
         break;
       }
-      const inStrand = (st.strand[k] || []).some(bx => c >= bx[0] && c <= bx[2] && r >= bx[1] && r <= bx[3]);
-      if (inStrand) {
-        st.strandT[k] += dt;
-        if (st.strandT[k] >= cfg.strandHint) M.hintOnce('low' + k, k, 'Hold ' + lavaKey(k) + ' to hop back up');
-        if (st.strandT[k] >= cfg.strandT) { st.strands++; M.hopBack(p); }
-      } else st.strandT[k] = 0;
     }
+    // --- the round stone at the top: both on it, and up it goes ---
+    const D = st.secs[st.sec].seal;
+    if (D && D.state === 'rest') {
+      const on = ps.map(p => M.onSeal(p, D)); D.on = on;
+      if (on[0] && on[1] && (!D.ride || st.hatchOpen)) { st.sealT += dt; if (st.sealT >= cfg.sealHold) { st.sealT = 0; if (D.ride) M.rideStart(st, D); else M.liftStart(st, D); return; } } else st.sealT = 0;
+    }
+    M.masksTick(st); M.rocksTick(st, dt); M.slabsTick(st, dt);
     // --- AFK, hold ▼ to hop back (a press that started where it may count; never on a button/plate/star), auto-return ---
     for (const p of ps) {
       const i = p.input, k = p.id;
@@ -544,13 +609,11 @@ MODES.lava = {
       else if (!st.paused) {
         if (!st.started) { st.started = true; st.startT = cfg.startMsg; Sfx.play('lavaStart'); }
         let v = cfg.speed;
-        // (surge.from / surge.to: only while the lower player's feet are that many rows up the tower)
-        const lowH = st.N - lowFeet / T, band = !cfg.surge || ((cfg.surge.from == null || lowH >= cfg.surge.from) && (cfg.surge.to == null || lowH <= cfg.surge.to));
-        if (!band && st.surging <= 0) st.warned = false;
-        if (cfg.surge && band && st.waitingFor < 0 && st.towerT >= cfg.surgeStart) {
+        if (cfg.surge && st.waitingFor < 0 && st.towerT >= cfg.surgeStart) {
           st.surgeT -= dt;
           if (st.surgeT <= cfg.surge.warn && !st.warned) { st.warned = true; Sfx.play('lavaRumble'); rumble(0, 0.15, 0.45, 400); rumble(1, 0.15, 0.45, 400); }
-          if (st.surgeT <= 0) {
+          if (st.surgeT <= 0 && st.lavaY - lowFeet < cfg.nearGap) { st.surgeT = 2; st.warned = false; }   // not when it is at their heels already
+          else if (st.surgeT <= 0) {
             st.surging = cfg.surge.time; st.surgeT = cfg.surge.every; st.warned = false;
             Sfx.play('lavaSurge'); rumble(0, 0.5, 0.6, 400); rumble(1, 0.5, 0.6, 400);
             if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
@@ -558,6 +621,8 @@ MODES.lava = {
           if (st.surging > 0) { st.surging -= dt; v = cfg.surge.speed; }
         } else if (cfg.surge && st.surging > 0) { st.surging -= dt; v = cfg.surge.speed; }
         v *= st.assist;
+        // the closer it is to the lower player's feet, the slower it creeps: a close shave is scary, but there is time to jump
+        { const gap = st.lavaY - lowFeet; if (gap < cfg.nearGap) v *= cfg.nearMul + (1 - cfg.nearMul) * clamp(gap / cfg.nearGap, 0, 1); }
         // catch-up: never more than about half a screen below the lower player
         if (st.lavaY - lowFeet > cfg.catchGap) v *= cfg.catchMul;
         if (st.waitingFor >= 0) {   // waiting for the gone player: hold still and ease back to a fair gap below the lowest player
@@ -566,7 +631,7 @@ MODES.lava = {
         } else st.lavaY = Math.min(st.lavaY, lowFeet + cfg.catchMax);
         st.lavaY = Math.max(st.capY, st.lavaY - v * dt);
       }
-      // plate shield: whoever holds a hold plate is never punished for it
+      // plate shield: whoever holds a chain plate is never punished for it
       // (and the lava sinks to holdShield under them, so stepping off the plate later leaves time to get away)
       for (const b of st.buttons) if (b.hold && b.down) {
         const q = ps[b.owner], f = q.y + q.h;
@@ -582,23 +647,10 @@ MODES.lava = {
       if (gap >= cfg.heatGap) M.nearDone(st, p.id);
       if (gap <= -cfg.killDepth && !M.shielded(p)) { M.touch(p); break; }
     }
-    // --- the door: both inside it for a moment ---
-    const d = st.door;
-    if (d && st.beatT <= 0) {
-      G.doorIn = ps.map(p => {
-        if (!p.alive) return false;
-        const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-        return cx > d.x + 2 && cx < d.x + d.w - 2 && cy > d.y && cy < d.y + d.h;
-      });
-      const open = !st.hatch.length || st.hatchOpen;
-      if (open && G.doorIn[0] && G.doorIn[1]) { st.doorHold += dt; if (st.doorHold >= 0.35) st.exit = true; } else st.doorHold = 0;
-    }
-    M.camera(st, dt);
-    M.fx(dt);
   },
-  // feedback that moves with the game clock: timers, heat warnings, bubbles, embers (cosmetic; MODES.lava.rand)
+  // feedback that moves with the game clock: timers, heat warnings, bubbles, embers (cosmetic)
   fx(dt) {
-    const st = G.mst, cfg = st.cfg, R = MODES.lava.rand, frozen = st.freezeT > 0, onScreen = st.lavaY < st.camY + H + 10;
+    const st = G.mst, cfg = st.cfg, R = MODES.lava.rand, frozen = st.freezeT > 0, v = Cam.view(), seen = st.lavaY < v.y + v.h + 10;
     if (st.startT > 0) st.startT -= dt;
     if (st.breatherT > 0) st.breatherT -= dt;
     for (const b of st.buttons) if (b.wig > 0) b.wig -= dt;
@@ -606,46 +658,43 @@ MODES.lava = {
     for (let i = st.zips.length - 1; i >= 0; i--) if ((st.zips[i].t += dt) >= 0.2) st.zips.splice(i, 1);
     for (const p of G.players) {
       const k = p.id, h = st.hints[k];
+      if (st.soot[k] > 0) st.soot[k] -= dt;
       if (h && (h.t += dt) >= h.life) st.hints[k] = null;
       if (st.hotCD[k] > 0) st.hotCD[k] -= dt;
-      const hot = p.alive && !frozen && G.introT <= 0 && st.lavaY - (p.y + p.h) < cfg.heatGap && !MODES.lava.shielded(p);
+      const hot = p.alive && !frozen && st.phase === 'climb' && G.introT <= 0 && st.lavaY - (p.y + p.h) < cfg.heatGap && !MODES.lava.shielded(p);
       if (hot && !st.heat[k] && st.hotCD[k] <= 0) { Sfx.play('lavaHot', k); rumble(k, 0, 0.25, 80); st.hotCD[k] = 1.2; }
       st.heat[k] = hot;
     }
     if (st.bubSnd > 0) st.bubSnd -= dt;
-    if (frozen || !onScreen) { st.bubbles.length = 0; }
+    if (frozen || !seen) st.bubbles.length = 0;
     else {
       st.bubT -= dt;
-      const every = st.warned ? 0.06 : 0.18;
-      while (st.bubT <= 0) { st.bubT += every; if (st.bubbles.length < 60) st.bubbles.push({ x: 8 + R() * (W - 16), d: 6 + R() * 24, r: 2.5 + R() * 2.5 }); }
+      const every = st.warned ? 0.05 : 0.14;
+      while (st.bubT <= 0) { st.bubT += every; if (st.bubbles.length < 60) st.bubbles.push({ x: v.x + R() * v.w, d: 6 + R() * 26, r: 2.5 + R() * R() * 8 }); }
     }
     for (let i = st.bubbles.length - 1; i >= 0; i--) {
       const b = st.bubbles[i];
       b.d -= 30 * dt;
-      if (b.d > 0) continue;
+      if (b.d > -b.r * 0.5) continue;
       st.bubbles.splice(i, 1);
-      for (const s of [-1, 1]) st.embers.push({ x: b.x + s * 2, y: st.lavaY - 2, vx: s * (20 + R() * 25), vy: -50 - R() * 40, life: 0.35, max: 0.35, size: 1.8, col: '#ffcf6b', grav: 320 });
+      for (const s of [-1, 1]) st.embers.push({ x: b.x + s * 2, y: st.lavaY - 4, vx: s * (20 + R() * 25), vy: -60 - R() * 60, life: 0.45, max: 0.45, size: 2.2, col: '#ffcf6b', grav: 340 });
       if (st.bubSnd <= 0) { Sfx.play('lavaBubble'); st.bubSnd = 0.5; }
     }
-    if (onScreen && !frozen && !reduceMotion) {
+    if (!frozen && !reduceMotion) {
       st.embT -= dt;
-      while (st.embT <= 0) {
-        st.embT += 0.35;
-        const life = 1.2 + R() * 0.8;
-        st.embers.push({ x: R() * W, y: st.lavaY - 2, vx: (R() * 2 - 1) * 15, vy: -40 - R() * 50, life, max: life, size: 2, col: '#ffb04a', grav: 0 });
-      }
+      while (st.embT <= 0) { st.embT += cfg.chase ? 0.05 : 0.12; const life = 1.8 + R() * 2; st.embers.push({ x: v.x + R() * v.w, y: Math.min(st.lavaY - 2, v.y + v.h + 10), vx: (R() * 2 - 1) * 24, vy: -50 - R() * 90, life, max: life, size: 1.2 + R() * 1.6, col: R() < 0.4 ? '#ffd98a' : '#ff9a3d', grav: 0, sway: R() * 6 }); }
     }
     for (let i = st.embers.length - 1; i >= 0; i--) {
       const e = st.embers[i];
       if ((e.life -= dt) <= 0) { st.embers.splice(i, 1); continue; }
-      e.vy += e.grav * dt; e.x += e.vx * dt; e.y += e.vy * dt;
+      e.vy += e.grav * dt; e.x += (e.vx + (e.sway ? Math.sin(st.clock * 2.4 + e.sway) * 22 : 0)) * dt; e.y += e.vy * dt;
     }
-    if (st.embers.length > 120) st.embers.splice(0, st.embers.length - 120);
+    if (st.embers.length > 150) st.embers.splice(0, st.embers.length - 150);
   },
   nearDone(st, k) { st.closest[k] = Math.min(st.closest[k], st.near[k]); st.near[k] = 999; },
   onRespawn(p) {
     const st = G.mst;
-    if (st.inClimb) MODES.lava.fixSpawn(p);
+    MODES.lava.fixSpawn(p);
     if (st.ouchHint[p.id]) { st.ouchHint[p.id] = false; MODES.lava.hint(p.id, 'Ouch! Hot toes!', { life: 1.6, always: true }); }
   },
   // a block may have appeared on the checkpoint: slide to the nearest free spot on that row (right first), then rows above
@@ -660,506 +709,6 @@ MODES.lava = {
       const x = p.x + s * k * T, y = p.y - dr * T;
       if (free(x, y)) { p.x = x; p.y = y; return; }
     }
-  },
-
-  /* ---------- drawing ---------- */
-  star(x, y, ro, ri) {   // a 5-point star path
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? ri : ro; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    ctx.closePath();
-  },
-  // where things sit above a head: the go-back ring, then the heat "!", then a hint bubble
-  // (on phones, hudBig(), the ring is 1.6x bigger so it reads on a small screen)
-  headStack(p) {
-    const st = G.mst, heat = st.heat[p.id], rs = hudBig() ? 1.6 : 1;
-    const ring = st.downT[p.id] >= st.cfg.returnShow || (!st.hatchOpen && st.twins.some(tw => tw.down && tw.owner === p.id));
-    const ringR = 9 * rs, ringY = p.y - 7 - ringR, heatY = ring ? ringY - ringR - 15 : p.y - 18;
-    const top = Math.min(ring ? ringY - ringR - 2 : p.y - 6, heat ? heatY - 11 : 1e9);
-    return { ring, heat, ringR, rs, ringY, heatY, bubbleBottom: top - 4 };
-  },
-  // the rows of the tower on screen (and one more each side)
-  rowsOnScreen(st, pad = 1) { return [Math.max(0, Math.floor(st.camY / T) - pad), Math.min(st.N - 1, Math.floor((st.camY + H) / T) + pad)]; },
-  // with the players in climb coordinates and the canvas moved up the tower, draw f
-  inClimb(st, f) {
-    const was = st.inClimb;
-    MODES.lava.enter(st);
-    ctx.save(); ctx.translate(0, -st.camY);
-    try { f(); } finally { ctx.restore(); if (!was) MODES.lava.leave(st); }
-  },
-  // the sky behind the tower: the horizon drops away as you climb (parallax), clouds (tower 3), the crater glow (tower 4)
-  drawBack(st) {
-    const t = G.clock, k = st.WH > H ? st.camY / (st.WH - H) : 1, up = 1 - k, idx = G.level.def.roomIndex || 0;   // up: 0 at the bottom, 1 at the top
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = C.sun; circle(810, 105 + up * 40, 44); ctx.fill();
-    ctx.fillStyle = C.sunGlow; circle(810, 105 + up * 40, 64); ctx.fill();
-    const nCl = idx === 2 ? 9 : 5;
-    for (let i = 0; i < nCl; i++) {
-      const speed = 6 + (i % 3) * 4, x = ((i * 233 + t * speed) % (W + 220)) - 110;
-      const y = ((50 + ((i * 71) % 130) + (idx === 2 ? i * 40 : 0) + st.camY * 0.25) % (H + 200)) - 60;
-      drawCloud(x, y, 0.7 + (i % 2) * 0.4);
-    }
-    const drop = up * 300;
-    ctx.fillStyle = C.hillFar;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 16) ctx.lineTo(x, 330 + drop + Math.sin(x * 0.007 + 1.3) * 34 + Math.sin(x * 0.019) * 12);
-    ctx.lineTo(W, H); ctx.fill();
-    // (third polish pass) the far land has little smoking cones, the near land a lit rim, rock spires and burnt trees
-    if (330 + drop < H + 60) {
-      const fy = x => 330 + drop + Math.sin(x * 0.007 + 1.3) * 34 + Math.sin(x * 0.019) * 12, far = mixCol(C.hillFar, C.skyBot, 0.25);
-      for (let i = 0; i < 4; i++) {
-        const hh = hash(i, 541 + idx), x = 90 + i * 250 + (hh % 90), y = fy(x) + 6, w = 46 + (hh >>> 6) % 30, ht = 30 + (hh >>> 11) % 22;
-        ctx.fillStyle = far; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - 7, y - ht); ctx.lineTo(x + 7, y - ht); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(60,30,50,0.08)'; ctx.beginPath(); ctx.moveTo(x + 1, y - ht); ctx.lineTo(x + 7, y - ht); ctx.lineTo(x + w, y); ctx.lineTo(x + w * 0.25, y); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = 'rgba(255,150,70,' + (0.55 + 0.2 * Math.sin(t * 2 + i * 1.7)) + ')'; ctx.beginPath(); ctx.ellipse(x, y - ht, 7, 2, 0, 0, Math.PI * 2); ctx.fill();
-        for (let j = 0; j < 3; j++) { const u = ((t * 0.12 + j / 3 + i * 0.37) % 1); ctx.fillStyle = 'rgba(120,90,110,' + (0.2 * (1 - u)) + ')'; circle(x + 4 + u * 16 + Math.sin(u * 5 + i) * 3, y - ht - 6 - u * 36, 4 + u * 9); ctx.fill(); }
-      }
-      ctx.fillStyle = C.hillFar; ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 16) ctx.lineTo(x, fy(x) + 5);
-      ctx.lineTo(W, H); ctx.fill();
-      ctx.strokeStyle = tint(C.hillFar, 0.25); ctx.lineWidth = 2.5; ctx.beginPath();
-      for (let x = 0; x <= W; x += 16) x ? ctx.lineTo(x, fy(x) + 6) : ctx.moveTo(x, fy(x) + 6);
-      ctx.stroke();
-    }
-    ctx.fillStyle = C.hillNear;
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 16) ctx.lineTo(x, 400 + drop * 1.4 + Math.sin(x * 0.011 + 4) * 26 + Math.sin(x * 0.027 + 1) * 8);
-    ctx.lineTo(W, H); ctx.fill();
-    if (400 + drop * 1.4 < H + 60) {
-      const ny = x => 400 + drop * 1.4 + Math.sin(x * 0.011 + 4) * 26 + Math.sin(x * 0.027 + 1) * 8, dk = shade(C.hillNear, 0.22);
-      ctx.strokeStyle = tint(C.hillNear, 0.28); ctx.lineWidth = 3; ctx.beginPath();
-      for (let x = 0; x <= W; x += 16) x ? ctx.lineTo(x, ny(x) + 1.5) : ctx.moveTo(x, ny(x) + 1.5);
-      ctx.stroke();
-      for (let i = 0; i < 9; i++) {
-        const hh = hash(i, 613 + idx), x = 30 + i * 108 + (hh % 60), y = ny(x) + 3;
-        if (hh & 1) {   // a rock spire
-          const w = 7 + (hh >>> 4) % 6, ht = 16 + (hh >>> 8) % 16;
-          ctx.fillStyle = dk; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - w * 0.3, y - ht * 0.7); ctx.lineTo(x + 1, y - ht); ctx.lineTo(x + w * 0.6, y - ht * 0.5); ctx.lineTo(x + w, y); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x - w * 0.3, y - ht * 0.7); ctx.lineTo(x + 1, y - ht); ctx.lineTo(x - 1, y); ctx.closePath(); ctx.fill();
-        } else {        // a burnt tree
-          const ht = 20 + (hh >>> 8) % 12;
-          ctx.strokeStyle = dk; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath();
-          ctx.moveTo(x, y); ctx.lineTo(x + 1, y - ht); ctx.moveTo(x + 0.5, y - ht * 0.5); ctx.lineTo(x - 7, y - ht * 0.85); ctx.moveTo(x + 0.7, y - ht * 0.68); ctx.lineTo(x + 7, y - ht * 1.02); ctx.moveTo(x - 4, y - ht * 0.7); ctx.lineTo(x - 5, y - ht * 1.05);
-          ctx.stroke();
-        }
-      }
-      const ng = ctx.createLinearGradient(0, 400 + drop * 1.4, 0, H + 40);
-      ng.addColorStop(0, 'rgba(60,30,50,0)'); ng.addColorStop(1, 'rgba(60,30,50,0.22)');
-      ctx.fillStyle = ng; ctx.fillRect(0, Math.min(H, 380 + drop * 1.4), W, H);
-    }
-    // the volcano's own dark walls rising beside the climb (a slow parallax band at each side)
-    ctx.fillStyle = 'rgba(60,40,55,0.22)';
-    for (const s of [0, 1]) {
-      ctx.beginPath(); ctx.moveTo(s ? W : 0, 0);
-      for (let y = 0; y <= H; y += 20) { const yy = y + st.camY * 0.5, w = 60 + Math.sin(yy * 0.013 + s * 2) * 18 + Math.sin(yy * 0.041) * 8; ctx.lineTo(s ? W - w : w, y); }
-      ctx.lineTo(s ? W : 0, H); ctx.closePath(); ctx.fill();
-      // (third polish pass) a nearer, darker lip of rock inside each wall with a few ledges
-      ctx.beginPath(); ctx.moveTo(s ? W : 0, 0);
-      for (let y = 0; y <= H; y += 20) { const yy = y + st.camY * 0.7, w = 26 + Math.sin(yy * 0.021 + s * 3) * 10 + Math.sin(yy * 0.067 + s) * 5; ctx.lineTo(s ? W - w : w, y); }
-      ctx.lineTo(s ? W : 0, H); ctx.closePath(); ctx.fill();
-    }
-    if (idx === 3) {   // the crater's glow over the top of the last tower
-      const a = 0.15 + 0.4 * up * up;
-      const cg = ctx.createLinearGradient(0, 0, 0, 220);
-      cg.addColorStop(0, 'rgba(255,90,40,' + a + ')'); cg.addColorStop(1, 'rgba(255,90,40,0)');
-      ctx.fillStyle = cg; ctx.fillRect(0, 0, W, 220);
-    }
-  },
-  draw() {
-    const st = G.mst, M = MODES.lava;
-    if (!st.tall) return;
-    M.drawBack(st);
-    M.inClimb(st, () => M.drawWorld(st));
-  },
-  // the tower's tiles (only the rows on screen), signs, checkpoints, the door, then buttons, steps and ice pops
-  drawWorld(st) {
-    const M = MODES.lava, t = G.clock, ps = G.players, L = G.level, [r0, r1] = M.rowsOnScreen(st);
-    const vis = r => r >= r0 && r <= r1;
-    for (let ty = r0; ty <= r1; ty++) for (let tx = 0; tx < COLS; tx++) {
-      const ch = st.tall[ty][tx], x = tx * T, y = ty * T;
-      if (ch === '#') {
-        drawStone(tx, ty);
-        if (ty + 1 < st.N && ty + 1 >= ROWS && !'#s'.includes(st.tall[ty + 1][tx])) { ctx.fillStyle = C.stoneEdge; ctx.fillRect(x, y + T - 3, T, 3); }
-      } else if (ch === '=') drawPlank(x, y, tx, ty);
-      else if (ch === 'o') drawColorBlock(x, y, 0, tx, ty);
-      else if (ch === 'u') drawColorBlock(x, y, 1, tx, ty);
-      else if (ch === 'P') { drawBrick(x, y, st.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
-    }
-    for (const sg of L.def.signs || []) {
-      if (!vis(Math.floor(sg.y / T))) continue;
-      ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(28,26,54,0.55)'; ctx.fillText(sg.text, sg.x, sg.y);
-    }
-    // team checkpoints: a lantern at each player's spot, lit gold once both have stood on the ledge
-    for (let z = 1; z < st.cps.length; z++) {
-      const cp = st.cps[z];
-      if (!vis(cp.r)) continue;
-      cp.at.forEach(([c, r], k) => {
-        const x = c * T + T / 2 + (k ? 10 : -10), y = (r + 1) * T, lit = cp.lit, mine = cp.seen[k];
-        // (rich props pass) an iron post with a foot plate and a lit edge, a crossbar with a hook, and a lantern with a
-        // cap, a ring, a frame round its glass, a flame when lit and a glint
-        ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x + 1, y, 6, 1.6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#3e322c'; rr(x - 4.5, y - 3, 9, 3, 1); ctx.fill();
-        ctx.fillStyle = '#3e322c'; ctx.fillRect(x - 2.2, y - 30.5, 4.4, 30.5);
-        ctx.fillStyle = '#5b4a40'; ctx.fillRect(x - 1.5, y - 30, 3, 30);
-        ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 1.2, y - 29, 0.8, 26);
-        ctx.fillStyle = '#5b4a40'; ctx.fillRect(x - 6, y - 31, 12, 3);
-        ctx.fillStyle = '#3e322c'; ctx.fillRect(x - 6, y - 28.6, 12, 0.8);
-        if (lit && !reduceMotion) { ctx.fillStyle = 'rgba(255,210,110,0.35)'; circle(x, y - 38, 13 + Math.sin(t * 4 + k) * 1.5); ctx.fill(); }
-        const lc = lit ? C.gold : mine ? PCOL[k] : 'rgba(255,255,255,0.55)', fr = lit ? C.goldDark : PDARK[k];
-        ctx.fillStyle = lc; rr(x - 5, y - 44, 10, 12, 3); ctx.fill();
-        if (lit) { const fl = reduceMotion ? 0 : Math.sin(t * 9 + k) * 0.6; ctx.fillStyle = '#fff4c8'; ctx.beginPath(); ctx.ellipse(x, y - 37.5 + fl * 0.3, 2.2, 3.4 + fl, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.ellipse(x, y - 36.4, 1.2, 1.8, 0, 0, Math.PI * 2); ctx.fill(); }
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x - 3.6, y - 42.6, 1.2, 8);
-        ctx.strokeStyle = fr; ctx.lineWidth = 1.5; rr(x - 5, y - 44, 10, 12, 3); ctx.stroke();
-        ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x, y - 44); ctx.lineTo(x, y - 32); ctx.stroke();
-        ctx.fillStyle = fr; rr(x - 6, y - 46.5, 12, 3, 1.4); ctx.fill(); rr(x - 4.5, y - 33, 9, 2, 1); ctx.fill();
-        ctx.strokeStyle = fr; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y - 48, 2, Math.PI, 0); ctx.stroke();
-      });
-    }
-    if (st.door && vis(Math.floor(st.door.y / T))) drawDoor(st.door);
-    // ghosts: the steps a button will build, dashed in the colour of the player they will hold
-    ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
-    for (const gr of Object.values(st.groups)) {
-      const b = gr.btn, o = b && ps[b.owner];
-      gr.invite = gr.state === 'hidden' && !!o && o.alive && Math.abs(o.x + o.w / 2 - (b.c * T + T / 2)) <= 4 * T && Math.abs(o.y + o.h - (b.r + 1) * T) <= 4 * T;
-      const base = gr.invite && !reduceMotion ? 0.575 + 0.225 * Math.sin(t * Math.PI * 4) : 0.5;
-      const blk = gr.state === 'building' && gr.waitK >= 0;
-      for (let k = 0; k < gr.cells.length; k++) {
-        const cl = gr.cells[k];
-        if (cl.on || !vis(cl.r)) continue;
-        const a = blk && k >= gr.waitK && M.cellBlockedFor(cl, gr.tile) ? (Math.floor(t * 12) % 2 ? 0.9 : 0.3) : base;
-        ctx.globalAlpha = a * 0.16; ctx.fillStyle = PCOL[gr.holder]; ctx.fillRect(cl.c * T + 2, cl.r * T + 2, T - 4, T - 4);
-        ctx.globalAlpha = a; ctx.strokeStyle = PCOL[gr.holder]; ctx.strokeRect(cl.c * T + 2, cl.r * T + 2, T - 4, T - 4);
-      }
-    }
-    ctx.setLineDash([]); ctx.globalAlpha = 1;
-    // pop-in flashes and the blink of a hold group that is about to vanish
-    const blinkOn = Math.floor(t * 16) % 2 === 0;
-    for (const gr of Object.values(st.groups)) for (const cl of gr.cells) {
-      if (!cl.on || !vis(cl.r)) continue;
-      let a = cl.flash > 0 ? 0.7 * cl.flash / 0.15 : 0;
-      if (gr.state === 'fading' && blinkOn) a = Math.max(a, 0.5);
-      if (a > 0) { ctx.globalAlpha = a; ctx.fillStyle = '#fff'; ctx.fillRect(cl.c * T, cl.r * T, T, T); }
-    }
-    ctx.globalAlpha = 1;
-    // the colour rule, drawn: while a button's owner is near it and its steps are still ghosts, a dotted line in the
-    // partner's colour flows from the button to the first step it will build
-    for (const gr of Object.values(st.groups)) {
-      const b = gr.btn, o = b && ps[b.owner];
-      if (!b || gr.state !== 'hidden' || !o.alive || Math.abs(o.y + o.h - (b.r + 1) * T) > 1.5 * T || Math.abs(o.x + o.w / 2 - (b.c * T + T / 2)) > 6 * T) continue;
-      const c0 = gr.cells[0], x0 = b.c * T + T / 2, y0 = b.r * T + 16, x1 = c0.c * T + T / 2, y1 = c0.r * T + T / 2;
-      const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 30 - Math.abs(x1 - x0) * 0.08;
-      ctx.lineCap = 'round'; ctx.setLineDash([2, 7]); ctx.lineDashOffset = reduceMotion ? 0 : -t * 22;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1);
-      ctx.globalAlpha = 0.55; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.globalAlpha = 0.85; ctx.strokeStyle = PCOL[gr.holder]; ctx.lineWidth = 3; ctx.stroke();
-      ctx.setLineDash([]); ctx.lineCap = 'butt'; ctx.globalAlpha = 1;
-    }
-    // buttons: cap in the owner's colour, a chip (and later a lamp) in the colour of the partner it builds for
-    for (const b of st.buttons) {
-      if (!vis(b.r)) continue;
-      const x = b.c * T, y = b.r * T, own = PCOL[b.owner], par = PCOL[1 - b.owner], gr = st.groups[b.group];
-      const wig = b.wig > 0 ? Math.sin(b.wig * 60) * 1.5 : 0;
-      if (b.hold) {
-        const fading = gr && gr.state === 'fading', py = y + 24 + (b.down ? 2 : 0);
-        ctx.fillStyle = C.stoneEdge; rr(x + 1, y + 27, T - 2, 3, 1.5); ctx.fill();
-        if (b.down) { ctx.shadowColor = own; ctx.shadowBlur = 8; }
-        ctx.fillStyle = fading && blinkOn ? '#ffffff' : own; rr(x + 2 + wig, py, 26, 4, 2); ctx.fill();
-        ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; rr(x + 2 + wig, py, 26, 4, 2); ctx.stroke();
-        ctx.fillStyle = par; ctx.fillRect(x + 13 + wig, py + 1, 4, 2);
-        if (!b.down) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 11 + wig, y + 15, 2, 6); ctx.fillRect(x + 17 + wig, y + 15, 2, 6); }
-        continue;
-      }
-      // (rich props pass) a bolted housing with a lit top edge
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x + 15, y + 29.4, 14, 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = C.stoneEdge; rr(x + 2, y + 25, 26, 5, 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x + 4, y + 25.4, 22, 0.9);
-      for (const bx of [x + 5, x + 25]) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(bx, y + 27.6, 0.9); ctx.fill(); }
-      if (b.latched) {
-        ctx.fillStyle = own; rr(x + 4 + wig, y + 23, 22, 3, 2); ctx.fill();
-        const building = gr && gr.state === 'building';
-        ctx.globalAlpha = building ? 0.8 + 0.2 * Math.sin(t * Math.PI * 4) : 1;
-        ctx.fillStyle = par; circle(x + 15, y + 13, 3.5); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
-        ctx.fillStyle = PDARK[1 - b.owner]; ctx.fillRect(x + 14, y + 17, 2, 6);
-        ctx.globalAlpha = 1;
-      } else {
-        const bob = gr && gr.invite && !reduceMotion ? (Math.sin(t * Math.PI * 8) > 0 ? -1 : 0) : 0;
-        const cy = y + 15 + bob;
-        ctx.fillStyle = PDARK[b.owner]; rr(x + 3.4 + wig, cy - 0.6, 23.2, 12.2, 4.4); ctx.fill();
-        ctx.fillStyle = PDARK[b.owner]; rr(x + 4 + wig, cy + 2, 22, 9, 4); ctx.fill();
-        ctx.fillStyle = own; rr(x + 4 + wig, cy, 22, 9, 4); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x + 7 + wig, cy + 1, 16, 2);
-        ctx.fillStyle = 'rgba(255,255,255,0.8)'; circle(x + 6.6 + wig, cy + 2, 0.9); ctx.fill();
-        ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.fillRect(x + 21 + wig, cy + 3, 3, 5);
-        ctx.fillStyle = par; rr(x + 9.5 + wig, cy + 2, 11, 6, 1.5); ctx.fill();   // a little block in the partner's colour
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
-      }
-    }
-    // star buttons and the hatch they open
-    for (const tw of st.twins) {
-      const cx = tw.c * T + 15 + (tw.wig > 0 ? Math.sin(tw.wig * 60) * 1.5 : 0), cy = tw.r * T + 21;
-      ctx.fillStyle = C.stoneEdge; rr(tw.c * T + 4, tw.r * T + 27, 22, 3, 1.5); ctx.fill();
-      ctx.fillStyle = PCOL[tw.owner]; circle(cx, cy, 9); ctx.fill();
-      ctx.strokeStyle = PDARK[tw.owner]; ctx.lineWidth = 1.5; ctx.stroke();
-      const lit = tw.down || st.hatchOpen, s = tw.down && !reduceMotion ? 1 + 0.15 * Math.sin(t * 10) : 1;
-      ctx.fillStyle = lit ? C.gold : '#ffffff'; M.star(cx, cy, 6 * s, 2.6 * s); ctx.fill();
-    }
-    if (st.hatch.length && !st.hatchOpen) {
-      const held = st.twins.filter(tw => tw.down);
-      if (held.length === 1) {
-        const tw = held[0], sx = tw.c * T + 15, sy = tw.r * T + 21;
-        let best = null, bd = 1e9;
-        for (const h of st.hatch) { const d = Math.hypot(h.c * T + 15 - sx, h.r * T + 15 - sy); if (d < bd) { bd = d; best = h; } }
-        ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; ctx.setLineDash([4, 6]); ctx.lineDashOffset = -t * 30;
-        ctx.beginPath(); ctx.moveTo(sx, sy - 10); ctx.lineTo(best.c * T + 15, best.r * T + 15); ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      const sh = st.twinT > 0 && !reduceMotion ? 2 : 0;
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.8;
-      for (const h of st.hatch) { M.star(h.c * T + 15 + (sh ? (M.rand() - 0.5) * 2 * sh : 0), h.r * T + 15, 6, 2.6); ctx.stroke(); }
-      ctx.globalAlpha = 1;
-    }
-    // ice pops
-    for (const ic of st.icePops) {
-      if (ic.got || !vis(Math.floor(ic.y / T))) continue;
-      const bob = reduceMotion ? 0 : Math.sin((t * 1.5 + ic.ph) * Math.PI * 2) * 2, x = ic.x, y = ic.y + bob;
-      ctx.fillStyle = 'rgba(200,240,255,0.35)'; circle(x, y - 2, 14); ctx.fill();
-      ctx.fillStyle = '#8a5833'; ctx.fillRect(x - 2.1, y + 5.5, 4.2, 8); ctx.fillStyle = '#c98b5a'; ctx.fillRect(x - 1.5, y + 6, 3, 7); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - 1.2, y + 6, 0.8, 6);
-      ctx.fillStyle = '#9fe8ff'; rr(x - 6, y - 10, 12, 16, 5); ctx.fill();
-      // (rich props pass) a shaded right side, frost bands, a bite out of the corner and a drip
-      ctx.fillStyle = '#6ccbef'; rr(x + 1.5, y - 9, 4, 14, 3); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - 5, y - 4, 10, 1); ctx.fillRect(x - 5, y + 1, 10, 1);
-      ctx.strokeStyle = '#4fa9cf'; ctx.lineWidth = 1.5; rr(x - 6, y - 10, 12, 16, 5); ctx.stroke();
-      ctx.fillStyle = 'rgba(200,240,255,0.95)'; circle(x + 5.4, y - 9.6, 2.2); ctx.fill();
-      ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.ellipse(x - 4, y + 7, 1.2, 1.8, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillRect(x - 3.5, y - 7, 2, 10);
-      const sp = ((t + ic.ph) % 0.8) / 0.8;
-      if (sp < 0.35) {
-        const s = 6 * Math.sin(sp / 0.35 * Math.PI), sx = x + 7, sy = y - 10;
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(sx - s, sy); ctx.lineTo(sx + s, sy); ctx.moveTo(sx, sy - s); ctx.lineTo(sx, sy + s); ctx.stroke();
-      }
-    }
-    // a bright dot zips from a pressed button to the first step it builds
-    for (const z of st.zips) {
-      const f = z.t / 0.2, x = z.x0 + (z.x1 - z.x0) * f, y = z.y0 + (z.y1 - z.y0) * f;
-      ctx.fillStyle = z.col; circle(x, y, 4); ctx.fill();
-      ctx.fillStyle = '#ffffff'; circle(x, y, 2); ctx.fill();
-    }
-  },
-  drawTop() {
-    const st = G.mst, M = MODES.lava;
-    if (!st.tall) return;
-    M.inClimb(st, () => M.drawTopWorld(st));
-  },
-  drawTopWorld(st) {
-    const M = MODES.lava, t = G.clock;
-    M.drawLava();
-    // a player hides the plate or star under their feet: show that it is held
-    for (const b of st.buttons) {
-      if (!b.hold || !b.down) continue;
-      const x = b.c * T, y = b.r * T + 26;
-      ctx.shadowColor = PCOL[b.owner]; ctx.shadowBlur = 10;
-      ctx.fillStyle = PCOL[b.owner]; rr(x, y, T, 4, 2); ctx.fill();
-      ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; rr(x, y, T, 4, 2); ctx.stroke();
-    }
-    for (const tw of st.twins) {
-      if (!tw.down || st.hatchOpen) continue;
-      const p = G.players[tw.owner], s = reduceMotion ? 1 : 1 + 0.12 * Math.sin(t * 10);
-      ctx.shadowColor = C.gold; ctx.shadowBlur = 8;
-      ctx.fillStyle = C.gold; M.star(p.x + p.w / 2, p.y - 14, 8 * s, 3.4 * s); ctx.fill();
-      ctx.shadowBlur = 0; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-    }
-    // standing where your own step should pop in: a bouncing arrow beside you shows which way to scoot
-    for (const gr of Object.values(st.groups)) {
-      if (gr.state !== 'building' || gr.waitK < 0 || gr.blockT < st.cfg.blockHint || !gr.blkDir) continue;
-      const p = G.players[gr.holder];
-      if (!p.alive) continue;
-      const s = hudBig() ? 1.4 : 1, bob = reduceMotion ? 0 : Math.abs(Math.sin(t * 7)) * 5;
-      ctx.save(); ctx.translate(p.x + p.w / 2 + gr.blkDir * (p.w / 2 + 4 + bob), p.y + p.h / 2); ctx.scale(gr.blkDir * s, s);
-      ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(9, -4); ctx.lineTo(9, -9); ctx.lineTo(19, 0); ctx.lineTo(9, 9); ctx.lineTo(9, 4); ctx.lineTo(0, 4); ctx.closePath();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
-      ctx.fillStyle = PCOL[gr.holder]; ctx.fill();
-      ctx.restore();
-    }
-    for (const p of G.players) {
-      if (!p.alive) continue;
-      const hs = M.headStack(p), cx = p.x + p.w / 2;
-      if (st.downT[p.id] >= st.cfg.returnShow) {   // the shared World 5 "go back" ring (same as Ice Slide's)
-        const f = clamp(st.downT[p.id] / st.cfg.returnHold, 0, 1);
-        ctx.lineWidth = 3 * hs.rs; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; circle(cx, hs.ringY, hs.ringR); ctx.stroke();
-        ctx.lineWidth = 3.5 * hs.rs; ctx.lineCap = 'round'; ctx.strokeStyle = PCOL[p.id];
-        ctx.beginPath(); ctx.arc(cx, hs.ringY, hs.ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); ctx.lineCap = 'butt';
-        text('↓', cx, hs.ringY + 0.5, 10 * hs.rs, C.ink, 'center', 'body');
-      }
-      if (hs.heat) {   // too close to the lava
-        ctx.fillStyle = '#ffffff'; rr(cx - 9, hs.heatY - 9, 18, 18, 6); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(cx - 3, hs.heatY + 8); ctx.lineTo(cx + 3, hs.heatY + 8); ctx.lineTo(cx, hs.heatY + 12); ctx.fill();
-        text('!', cx, hs.heatY + 1, 15, '#e5322d', 'center', 'display');
-      }
-    }
-  },
-  // the lava, in climb coordinates (the canvas is already moved up the tower)
-  drawLava() {
-    const st = G.mst, y0 = st.lavaY, bot = st.camY + H;
-    if (y0 >= bot) return;
-    const t = G.clock, frozen = st.freezeT > 0, warn = st.warned && !frozen;
-    const amp = frozen ? 0.25 : reduceMotion ? 0.33 : warn ? 2.5 : 1;
-    const wave = x => y0 + amp * (3 * Math.sin(2 * Math.PI * (x / 60 + 0.7 * t)) + 1.5 * Math.sin(2 * Math.PI * (x / 23 - 1.3 * t)))
-      + (warn && !reduceMotion ? 2 * Math.sin(x * 0.9 + t * 53) : 0);
-    // heat glow above the surface
-    const gl = ctx.createLinearGradient(0, y0 - 60, 0, y0);
-    gl.addColorStop(0, frozen ? 'rgba(170,225,255,0)' : 'rgba(255,140,60,0)'); gl.addColorStop(1, frozen ? 'rgba(170,225,255,0.22)' : 'rgba(255,140,60,0.28)');
-    ctx.fillStyle = gl; ctx.fillRect(0, y0 - 60, W, 60);
-    // body
-    const span = Math.max(1, bot - y0 + 8), sp = v => clamp(v / span, 0, 1);
-    const g = ctx.createLinearGradient(0, y0 - 8, 0, bot);
-    if (frozen) { g.addColorStop(0, '#8fb6c9'); g.addColorStop(sp(20), '#6d8fa6'); g.addColorStop(1, '#4b6478'); }
-    else { g.addColorStop(0, '#ffb347'); g.addColorStop(sp(32), '#ff6a2a'); g.addColorStop(sp(88), '#d8431f'); g.addColorStop(1, '#a8301c'); }
-    ctx.beginPath(); ctx.moveTo(0, bot + 2);
-    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, wave(x));
-    ctx.lineTo(W, bot + 2); ctx.closePath();
-    ctx.fillStyle = g; ctx.fill();
-    // slow glowing blobs inside the lava
-    if (!frozen && bot - y0 > 24) {
-      ctx.fillStyle = 'rgba(255,214,120,0.18)';
-      for (let i = 0; i < 7; i++) {
-        const bx = ((i * 157 + t * (12 + i * 3)) % (W + 80)) - 40, by = y0 + 16 + ((i * 37) % 40) + Math.sin(t * 0.8 + i) * 4;
-        if (by < bot) { ctx.beginPath(); ctx.ellipse(bx, by, 26 + (i % 3) * 8, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-      }
-    }
-    // crest
-    let crest = frozen ? '#c8f1ff' : '#ffe28a';
-    if (frozen && st.freezeT < 1 && Math.floor(t * 8) % 2 === 0) crest = '#ffb347';   // thaw warning
-    ctx.strokeStyle = crest; ctx.lineWidth = 5; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let x = 0; x <= W; x += 8) { const y = wave(x) + 1.5; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-    ctx.stroke();
-    if (frozen) {   // cracks in the crust
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 2;
-      for (const cx of [120, 350, 610, 840]) {
-        const y = wave(cx) + 3;
-        ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx + 6, y + 10); ctx.lineTo(cx - 3, y + 20); ctx.lineTo(cx + 5, y + 32); ctx.lineTo(cx - 1, y + 42); ctx.stroke();
-      }
-    }
-    // bubbles and embers
-    for (const b of st.bubbles) {
-      const by = y0 + b.d;
-      if (by > bot + 6) continue;
-      ctx.fillStyle = '#ffcf6b'; circle(b.x, by, b.r); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'; circle(b.x - b.r * 0.35, by - b.r * 0.35, b.r * 0.35); ctx.fill();
-    }
-    for (const e of st.embers) {
-      ctx.globalAlpha = clamp(e.life / e.max, 0, 1); ctx.fillStyle = e.col;
-      ctx.fillRect(e.x - e.size / 2, e.y - e.size / 2, e.size, e.size);
-    }
-    ctx.globalAlpha = 1;
-  },
-  hud() {
-    const st = G.mst, M = MODES.lava, big = hudBig();
-    if (!st.tall) return;
-    // the lava below the screen: a glow along the bottom edge that brightens as it nears, and how far ("Lava 3 m")
-    const below = st.lavaY - (st.camY + H);
-    if (below > 0 && G.mode === 'play') {
-      const near = clamp(1 - below / 300, 0, 1), frozen = st.freezeT > 0;
-      const gh = 18 + 26 * near, g = ctx.createLinearGradient(0, H - gh, 0, H);
-      g.addColorStop(0, frozen ? 'rgba(170,225,255,0)' : 'rgba(255,120,40,0)');
-      g.addColorStop(1, frozen ? 'rgba(170,225,255,' + (0.3 + 0.4 * near) + ')' : 'rgba(255,110,40,' + (0.35 + 0.5 * near) + ')');
-      ctx.fillStyle = g; ctx.fillRect(0, H - gh, W, gh);
-      const m = Math.max(1, Math.round(below / T)), s = 'Lava ' + m + ' m below', fs = big ? 18 : 13, ph = big ? 28 : 22;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const pw = ctx.measureText(s).width + (big ? 40 : 32), px = pill(W / 2, H - ph - 6, pw, ph, 'center');
-      ctx.fillStyle = frozen ? '#c8f1ff' : '#ff8a3d';
-      const ax = px + (big ? 15 : 12), ay = H - 6 - ph / 2;
-      ctx.beginPath(); ctx.moveTo(ax - 5, ay - 3); ctx.lineTo(ax + 5, ay - 3); ctx.lineTo(ax, ay + 5); ctx.closePath(); ctx.fill();
-      text(s, px + pw / 2 + 6, ay + 0.5, fs, frozen ? '#c8f1ff' : '#ffcf6b', 'center', 'body');
-    }
-    // one status pill, top centre: the most important lava news
-    let msg = null, icon = null, shake = 0;
-    if (G.mode === 'play' && G.introT <= 0) {
-      if (st.beatT > 0) msg = 'Hot toes! Back to the checkpoint';
-      else if (st.paused) msg = 'Lava paused — move to go!';
-      else if (st.breatherT > 0) msg = 'Phew! The lava takes a breather';
-      else if (st.freezeT > 0) { msg = 'Frozen ' + Math.ceil(st.freezeT); icon = 'snow'; }
-      else if (st.warned) { msg = 'Rumble!'; shake = reduceMotion ? 0 : 1; }
-      else if (st.waitingFor >= 0 && !(cpuSolo() && cpuOn(st.waitingFor))) msg = NAMES[st.waitingFor] + ', still there? The lava waits for you'; // (1-player: the computer standing still is waiting for you, not gone)
-      else if (st.startT > 0) msg = 'Here comes the lava!';
-    }
-    if (msg) {
-      const fs = big ? 20 : 14, h = big ? 32 : 24, y = big ? 8 : 14;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const tw = ctx.measureText(msg).width, iw = icon ? fs + 6 : 0, w = tw + iw + 30;
-      const px = pill(W / 2, y, w, h, 'center');
-      const dx = shake ? Math.round(Math.sin(G.clock * 60)) : 0, dy = shake ? Math.round(Math.cos(G.clock * 47)) : 0;
-      if (icon) {   // a little snowflake
-        const sx = px + 15 + fs / 2, sy = y + h / 2, s = fs * 0.45;
-        ctx.strokeStyle = '#c8f1ff'; ctx.lineWidth = big ? 2.4 : 1.6; ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(sx - Math.cos(a) * s, sy - Math.sin(a) * s); ctx.lineTo(sx + Math.cos(a) * s, sy + Math.sin(a) * s); }
-        ctx.stroke(); ctx.lineCap = 'butt';
-      }
-      text(msg, px + 15 + iw + tw / 2 + dx, y + h / 2 + 0.5 + dy, fs, st.beatT > 0 ? '#ffb38a' : st.warned && !icon ? '#ffcf6b' : icon ? '#c8f1ff' : C.paper, 'center', 'body');
-    }
-    // the climb strip on the right edge: checkpoints, the lava, how high Pip and Bo are
-    const sx = W - (big ? 16 : 12), sy0 = big ? 92 : 56, sy1 = H - (big ? 56 : 44), span = st.spawnFeet - st.topFeet;
-    const at = feet => sy1 - (sy1 - sy0) * clamp((st.spawnFeet - feet) / span, 0, 1);
-    ctx.fillStyle = 'rgba(23,25,29,0.55)'; rr(sx - 4, sy0 - 4, 8, sy1 - sy0 + 8, 4); ctx.fill();
-    const ly = at(st.lavaY);
-    ctx.fillStyle = st.freezeT > 0 ? '#9fe8ff' : '#ff7a35'; rr(sx - 3, ly, 6, Math.max(0, sy1 + 3 - ly), 3); ctx.fill();
-    for (let z = 1; z < st.cps.length; z++) { const y = at(M.cpFeet(st.cps[z])); ctx.fillStyle = st.cps[z].lit ? C.gold : 'rgba(255,255,255,0.6)'; ctx.fillRect(sx - 6, y - 1, 12, 2); }
-    ctx.fillStyle = C.gold; M.star(sx, sy0 - 10, 5, 2.2); ctx.fill();
-    for (const p of G.players) { const y = at(p.alive ? p.y + st.camY + p.h : M.cpFeet({ r: st.cp[p.id].r })); ctx.fillStyle = PCOL[p.id]; circle(sx + (p.id ? 3 : -3), y, big ? 5 : 4); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke(); }
-    // hint bubbles above the players
-    for (const p of G.players) {
-      const h = st.hints[p.id];
-      if (!h || !p.alive || G.mode !== 'play') continue;
-      const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1);
-      const fs = big ? 20 : 12;
-      ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
-      const tw = ctx.measureText(h.text).width + (big ? 22 : 16), th = fs + (big ? 14 : 10);
-      const hs = M.headStack(p), px = p.x + p.w / 2, cx = clamp(px, tw / 2 + 4, W - tw / 2 - 4);
-      const by = Math.max(th + 6, hs.bubbleBottom);
-      ctx.save(); ctx.globalAlpha = a;
-      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = PCOL[p.id]; ctx.lineWidth = 2;
-      rr(cx - tw / 2, by - th, tw, th, th / 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(px - 5, by - 1); ctx.lineTo(px + 5, by - 1); ctx.lineTo(px, by + 5); ctx.closePath(); ctx.fill();
-      text(h.text, cx, by - th / 2 + 0.5, fs, C.ink, 'center', 'body');
-      if (h.group) {   // and a bouncing arrow over the first step
-        const gr = h.group;
-        let tc = gr.cells[0];
-        for (const cl of gr.cells) if (cl.r > tc.r || (cl.r === tc.r && Math.abs(cl.c * T + 15 - px) < Math.abs(tc.c * T + 15 - px))) tc = cl;
-        const ax = tc.c * T + T / 2, ay = tc.r * T - st.camY - 6 - (reduceMotion ? 0 : Math.abs(Math.sin(G.clock * 7)) * 6), s = big ? 1.4 : 1;
-        ctx.fillStyle = PCOL[gr.holder]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(ax - 4 * s, ay - 14 * s); ctx.lineTo(ax + 4 * s, ay - 14 * s); ctx.lineTo(ax + 4 * s, ay - 7 * s); ctx.lineTo(ax + 9 * s, ay - 7 * s);
-        ctx.lineTo(ax, ay); ctx.lineTo(ax - 9 * s, ay - 7 * s); ctx.lineTo(ax - 4 * s, ay - 7 * s); ctx.closePath(); ctx.stroke(); ctx.fill();
-      }
-      ctx.restore();
-    }
-    // the hot-toes flash
-    if (st.flashT > 0 && !reduceMotion) { ctx.fillStyle = 'rgba(255,120,50,' + (0.35 * st.flashT / 0.35) + ')'; ctx.fillRect(0, 0, W, H); }
-  },
-  stats() {
-    const st = G.mst, tot = st.ouches, time = G.time;
-    const mmss = s => { const r = Math.round(s); return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); };
-    const floors = st.floorT.concat([time - st.floorStart]);
-    MODES.lava.nearDone(st, 0); MODES.lava.nearDone(st, 1);
-    const who = st.closest[0] <= st.closest[1] ? 0 : 1, cl = st.closest[who];
-    const closest = cl >= 999 ? 'The lava never even got close. Cool!' : cl < 0.5 ? 'Closest call: ' + NAMES[who] + '’s toes touched the lava!'
-      : cl < 40 ? 'Closest call: ' + NAMES[who] + ', ' + Math.round(cl) + ' px from the lava!'
-      : 'Never closer than ' + Math.round(cl) + ' px to the lava. Cool!';
-    const words = tot === 0 ? 'Not one toe toasted!' : tot <= 3 ? 'Warm toes, cool heads!' : 'Hot stuff, and you made it together!';
-    const height = st.climbed + (G.mode === 'play' ? 0 : st.towerRows || 0);
-    return [
-      { label: 'Lava ouches', values: st.ouch.slice() },
-      { label: 'Buttons pressed', values: st.presses.slice() },
-      { label: 'Ice pops', value: st.ices },
-      closest,
-      'Towers: ' + floors.map(mmss).join(' · ') + ' · Height climbed: ' + height + ' m',
-      words,
-    ];
   },
 };
 Sfx.extra.lavaPress = function (pitch) { this.tone(520 * pitch, 0.05, 'square', 0.04); this.tone(780 * pitch, 0.09, 'triangle', 0.04, null, 0.04); };
@@ -1183,4 +732,11 @@ Sfx.extra.lavaBubble = function () { this.tone(170 + MODES.lava.rand() * 90, 0.0
 Sfx.extra.lavaNope = function (pitch) { this.tone(240 * pitch, 0.07, 'square', 0.03, 180 * pitch); };
 Sfx.extra.lavaBoing = function (pitch) { this.tone(260 * pitch, 0.16, 'triangle', 0.05, 780 * pitch); this.tone(520 * pitch, 0.08, 'sine', 0.03, 1040 * pitch, 0.1); };
 Sfx.extra.lavaBloop = function (pitch) { this.tone(330 * pitch, 0.12, 'sine', 0.045, 520 * pitch); this.tone(390 * pitch, 0.1, 'sine', 0.03, 620 * pitch, 0.13); };
-/* ===== end of MODES.lava ===== */
+Sfx.extra.lavaGem = function (pitch) { this.tone(1175 * pitch, 0.06, 'triangle', 0.04); this.tone(1760 * pitch, 0.14, 'sine', 0.035, null, 0.05); };
+Sfx.extra.lavaGeyser = function () { this.tone(55, 0.7, 'sawtooth', 0.05, 90); this.tone(240, 0.6, 'sawtooth', 0.016, 900, 0.1); };
+Sfx.extra.lavaClunk = function () { this.tone(110, 0.16, 'square', 0.06, 55); this.tone(70, 0.3, 'triangle', 0.08, 40, 0.03); };
+Sfx.extra.lavaMask = function () { this.tone(140, 0.5, 'triangle', 0.045, 230); this.tone(210, 0.4, 'sine', 0.03, 350, 0.1); };
+Sfx.extra.lavaFire = function () { this.tone(320, 0.55, 'sawtooth', 0.03, 120); this.tone(900, 0.4, 'sawtooth', 0.012, 260); };
+Sfx.extra.lavaWhistle = function () { this.tone(1500, 0.7, 'sine', 0.022, 700); };
+Sfx.extra.lavaErupt = function () { this.tone(48, 1.4, 'sawtooth', 0.07, 34); this.tone(130, 1, 'square', 0.03, 50, 0.05); this.tone(700, 0.9, 'sawtooth', 0.014, 200, 0.05); };
+/* ===== end of the rules of MODES.lava ===== */

@@ -11,9 +11,8 @@
      64 px ledges, pits. The era runs its own collision (tthDinoBody). Pip and Bo pass through each other here.
    - THE EGG decides the jobs: whoever holds it is the CARRIER, the other one is the CLEARER. It is held over the head.
      It changes hands by a TOSS (the carrier's action, when the partner is within 240 px sideways and 175 px up or
-     down, and the carrier looks at them; it always lands in the partner's hands), and it is tossed to the other one
-     at each of the 2 checkpoint flags ("Swap jobs!"), so both players do both jobs. The room's `first` says who
-     catches it at the start. A loose egg (after a bonk) rolls back a little, wobbles and glows; whoever walks into
+     down, and the carrier looks at them; it always lands in the partner's hands): over every pit and up every ledge,
+     like a ball game, so both players carry it in turn. The room's `first` says who catches it at the start. A loose egg (after a bonk) rolls back a little, wobbles and glows; whoever walks into
      it picks it up. It never breaks, never rolls into a pit, and hops ahead by itself if the fire reaches it.
    - CARRIER: slower (150 px/s; free: 220) and small hops only (40 px; free: 109 px). Action = toss. Hold DOWN to
      duck and hug the egg (planted) when the Thief dives. Can NOT smash, pull or pass a ledge / pit with the egg.
@@ -405,12 +404,12 @@ function tthDinoHit(st, p) {
   } else if (o.hits >= o.need) {
     o.gone = true; o.cleared = true; tthDinoCells(ph.c, o.x0, o.x1, null);
     const col = o.kind === 'log' ? '#a8703c' : o.kind === 'rock' ? '#5a4650' : '#9aa0a8';
-    for (let n = 0; n < 3; n++) burst(mid + (n - 1) * 18, (o.top + o.base) / 2, n === 1 ? '#ffffff' : col, 8);
+    FX.hit(mid, (o.top + o.base) / 2, { k: 1.1, col: '#ffe9b0' }); FX.shards(mid, (o.top + o.base) / 2, 16, [col, '#ffffff', o.kind === 'log' ? '#6a4428' : '#5c626a'], 340); FX.smoke(mid, o.base - 10, 8, 'rgba(230,220,200,0.8)', 14);
     tthPop(st, mid, o.top - 22, 'Smash!', C.gold, 24); Sfx.play('tthDinoSmash');
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.16);
     S.smashed = (S.smashed || 0) + 1;
   } else {
-    burst(hx, hy, o.kind === 'log' ? '#c98b5a' : '#c9ced6', 5); Sfx.play('tthDinoCrack', p.id);
+    FX.hit(hx, hy, { k: 0.4, col: '#fff0c0', dir: o.x0 > tthDinoCx(p) ? 0 : Math.PI }); FX.shards(hx, hy, 4, o.kind === 'log' ? ['#c98b5a', '#7a4e2c'] : ['#c9ced6', '#7a808a'], 220); Sfx.play('tthDinoCrack', p.id);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.06);
   }
   return true;
@@ -507,12 +506,9 @@ function tthDinoFlags(st) {
   ph.hot = 0; ph.bonks = 0; ph.fireSlow = false; ph.sleepy = false; ph.atkN = 0; ph.progT = 0; ph.factT = 7;
   ph.atkT = TTHDINO_STRETCHES[ph.k].first + 1.8;
   ph.fire.x -= 240;
-  // the jobs swap: the egg flies over to the other one
-  const from = ps[e.by], to = ps[1 - e.by];
-  tthDinoThrow(st, from, to);
-  tthSwap(st); tthCelebrate(st, 1.8);
+  tthNext(st); tthCelebrate(st, 1.8);
   tthNews(st, 'Stretch ' + (ph.k + 1) + ' of 3: ' + TTHDINO_STRETCHES[ph.k].name, false, 3);
-  ph.later = { t: TTH.swapT + 0.2, text: ph.k === 1 ? 'Still here? Mind the tar pits! Hee hee!' : 'The volcano is waking up! Give up!' };   // (after "Swap jobs!")
+  ph.later = { t: 2.4, text: ph.k === 1 ? 'Still here? Mind the tar pits! Hee hee!' : 'The volcano is waking up! Give up!' };
 }
 // the end: the carrier steps up to the nest while the partner is up there too; the mother roars the Thief away
 function tthDinoNest(st, dt) {
@@ -558,7 +554,7 @@ function tthDinoNest(st, dt) {
 /* ---------- the Time Thief: hovers at the top right, taunts, and dives for the egg ---------- */
 function tthDinoThief(st, dt) {
   const ph = st.ph, c = st.thief, th = ph.th, K = TTHDINO.dive, cam = st.cam, e = ph.egg, ps = G.players;
-  const hx = cam.x + 806 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 238 + Math.sin(st.phT * 1.3) * 8;
+  const hx = cam.x + 742 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 262 + Math.sin(st.phT * 1.3) * 8;
   const glide = (x, y, k) => { c.x += (x - c.x) * Math.min(1, dt * k); c.y += (y - c.y) * Math.min(1, dt * k); };
   const hid = tthDinoHolder(ph), hp = hid >= 0 ? ps[hid] : null;
   c.face = -1; c.jet = true;
@@ -699,7 +695,7 @@ function tthDinoBoom(st, m) {
   const ph = st.ph, ps = G.players, e = ph.egg, S = tthStats(st);
   m.state = 'boom'; m.bt = 0;
   Sfx.play('tthDinoBoom'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.26);
-  burst(m.x, m.gy - 8, '#ffb347', 14); burst(m.x, m.gy - 8, '#5a4650', 8);
+  FX.boom(m.x, m.gy - 12, 0.62); FX.shards(m.x, m.gy - 8, 7, ['#5a4650', '#8a5a4a', '#2c1826'], 300); Cam.punch(0.025);
   S.meteors = (S.meteors || 0) + 1;
   for (const p of ps) {
     const cx = tthDinoCx(p), f = tthDinoFeet(p);
@@ -838,7 +834,7 @@ function tthDinoIntro(st, dt) {
     Sfx.play('tthDinoBoom'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
     c.pose = 'shock'; c.hitT = 0.5; tthReact(st, 'shocked', 'YIKES! My egg!', 1.8); c.item = null;
     const cl = tthThiefPts(c).claw;
-    burst(cl.x + 20, cl.y, '#ffb347', 14);
+    FX.boom(cl.x + 20, cl.y, 0.6);
     e.state = 'fall'; e.by = ph.first; e.x = e.x0 = cl.x; e.y = e.y0 = cl.y + 16; e.t = 0; e.dur = 0.95; e.arc = 46;
     tthNews(st, 'An asteroid is coming! Carry the egg to its mother. Run from the fire!', false, 4.6);
   }
@@ -874,7 +870,7 @@ TTH_PHASES.dino = {
     });
     st.cam = { x: 0, y: 0 };
     tthDinoCam(st, true);
-    Object.assign(st.thief, { x: st.cam.x + 740, y: st.cam.y + 238, s: K.dive.s, jet: true, face: -1, pose: 'laugh', item: 'egg', claw: 0.5, hidden: false });
+    Object.assign(st.thief, { x: st.cam.x + 700, y: st.cam.y + 258, s: K.dive.s, jet: true, face: -1, pose: 'laugh', item: 'egg', claw: 0.5, hidden: false });
     for (const p of G.players) { p.x -= st.cam.x; p.y -= st.cam.y; }   // (setup runs in screen coords)
     tthStats(st).stretchT = [];
   },
@@ -939,720 +935,14 @@ TTH_PHASES.dino = {
   hudText(st) { return 'Stretch ' + Math.min(3, st.ph.k + 1) + '/3'; },
   progress(st) { return { n: Math.min(3, st.ph.k), of: 3 }; },
   headLift(st, p) { const ph = st.ph; return tthDinoHolder(ph) === p.id ? (ph.P[p.id].duck ? 12 : 30) : 0; },
+  backdrop(st) { return tthDinoBackdrop(st); },
   drawBack(st) { tthDinoDrawBack(st); },
   draw(st) { tthDinoDrawMid(st); },
   drawTop(st) { tthDinoDrawTop(st); },
   hud(st) { tthDinoHud(st); },
 };
 
-/* ---------- drawing ---------- */
-const TTHDINOC = { rex: '#6fae5a', rexDk: '#4d8746', rexLt: '#e9e2ac', tri: '#e0a25a', triDk: '#b97a3a', triLt: '#f6dfae', stone: '#9aa0a8', stoneLt: '#c3c8ce', stoneDk: '#6c727c',
-  wood: '#a8703c', woodDk: '#7a4d28', woodLt: '#d9a066', vine: '#5a9a48', vineDk: '#3d7335', bone: '#f3ecd6', boneDk: '#cfc4a2', tar: '#241c2e', hot: '#5a4650' };
-const tthDinoRgbs = {};
-function tthDinoRgb(hex) { return tthDinoRgbs[hex] || (tthDinoRgbs[hex] = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]); }
-function tthDinoMix(a, b, u) {
-  const A = tthDinoRgb(a), B = tthDinoRgb(b);
-  return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * u) + ',' + Math.round(A[1] + (B[1] - A[1]) * u) + ',' + Math.round(A[2] + (B[2] - A[2]) * u) + ')';
-}
-const tthDinoMix3 = (a, b, c, u) => (u < 0.5 ? tthDinoMix(a, b, u * 2) : tthDinoMix(b, c, u * 2 - 1));
-// a little running dinosaur silhouette (the herds in the background), feet at (x, y), running right
-function tthDinoRunner(x, y, s, t, long) {
-  ctx.save(); ctx.translate(x, y - Math.abs(Math.sin(t * 9)) * 3 * s); ctx.scale(s, s);
-  ctx.beginPath(); ctx.ellipse(0, -16, 15, 9, -0.15, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-10, -20); ctx.quadraticCurveTo(-30, -24, -40, -14); ctx.quadraticCurveTo(-26, -15, -10, -11); ctx.fill();   // tail
-  if (long) { ctx.beginPath(); ctx.moveTo(8, -22); ctx.quadraticCurveTo(20, -44, 28, -52); ctx.lineTo(38, -50); ctx.lineTo(36, -44); ctx.quadraticCurveTo(26, -40, 14, -12); ctx.fill(); }
-  else { ctx.beginPath(); ctx.moveTo(8, -22); ctx.lineTo(18, -34); ctx.lineTo(32, -33); ctx.lineTo(30, -26); ctx.lineTo(18, -24); ctx.lineTo(13, -12); ctx.fill(); }
-  const sw = Math.sin(t * 18) * 7;
-  ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(-3 + sw, 0); ctx.moveTo(5, -10); ctx.lineTo(5 - sw, 0); ctx.stroke();
-  ctx.restore();
-}
-function tthDinoDrawAsteroid(st, d, t) {
-  const ph = st.ph, cut = st.cut && ph.end ? st.cut.t : 0, fall = clamp((cut - 1.2) / 1.5, 0, 1);
-  const x = 150 + 170 * d + (300 - 170 * d) * fall * fall, y = 118 + 44 * d + (280 - 44 * d) * fall * fall, r = (9 + 40 * d) * (1 - 0.5 * fall);
-  const gl = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 3.2);
-  gl.addColorStop(0, 'rgba(255,220,140,0.75)'); gl.addColorStop(1, 'rgba(255,160,80,0)');
-  ctx.fillStyle = gl; circle(x, y, r * 3.2); ctx.fill();
-  // the fiery tail (it comes from the upper left)
-  const fl = 1 + Math.sin(t * 13) * 0.08;
-  ctx.fillStyle = 'rgba(255,170,70,0.75)'; ctx.beginPath(); ctx.moveTo(x - r * 6.2 * fl, y - r * 4.4 * fl); ctx.lineTo(x + r * 0.5, y - r * 0.95); ctx.lineTo(x - r * 0.95, y + r * 0.5); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,240,180,0.85)'; ctx.beginPath(); ctx.moveTo(x - r * 3.6 * fl, y - r * 2.6 * fl); ctx.lineTo(x + r * 0.2, y - r * 0.7); ctx.lineTo(x - r * 0.7, y + r * 0.2); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#6a4a48'; ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1.5, r * 0.09); circle(x, y, r); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#4f3436'; circle(x - r * 0.3, y - r * 0.2, r * 0.26); ctx.fill(); circle(x + r * 0.3, y + r * 0.34, r * 0.18); ctx.fill(); circle(x + r * 0.34, y - r * 0.4, r * 0.12); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,200,110,0.95)'; ctx.lineWidth = Math.max(2, r * 0.16); ctx.beginPath(); ctx.arc(x, y, r * 0.96, -0.3, Math.PI * 0.8); ctx.stroke();
-  if (cut > 2.55) {   // far away, as they leave: the flash on the horizon
-    const k = clamp((cut - 2.55) / 0.9, 0, 1), fg = ctx.createRadialGradient(450, 400, 10, 450, 400, 80 + 700 * k);
-    fg.addColorStop(0, 'rgba(255,255,240,' + 0.95 * k + ')'); fg.addColorStop(0.5, 'rgba(255,230,160,' + 0.6 * k + ')'); fg.addColorStop(1, 'rgba(255,200,120,0)');
-    ctx.fillStyle = fg; ctx.fillRect(0, 0, W, H);
-  }
-}
-function tthDinoDrawBack(st) {
-  const ph = st.ph, cam = st.cam, t = G.clock, c = ph.c;
-  const d = clamp((cam.x + W / 2) / c.nest.x, 0, 1), burn = clamp((d - 0.3) / 0.5, 0, 1);
-  tthScreen(st, () => {
-    tthSky(tthDinoMix3('#63c3e6', '#e98f58', '#5c2238', d), tthDinoMix3('#fff0bd', '#ffd58a', '#ff7a3d', d));
-    tthDinoDrawAsteroid(st, d, t);
-    // the volcano far away, smoking more and more
-    const vx = 770 - cam.x * 0.035, vy = 396 - cam.y * 0.06;
-    for (let k = 0; k < 6; k++) {
-      const u = (t * 0.07 + k / 6) % 1, sr = 16 + u * 40;
-      ctx.fillStyle = tthDinoMix('#f2efe6', '#4a3a44', clamp(d * 1.2, 0, 1)); ctx.globalAlpha = 0.55 * (1 - u);
-      circle(vx + Math.sin(k * 2.1 + u * 3) * 16 - u * 70, vy - 196 - u * 150, sr); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = tthDinoMix3('#8fb3c4', '#8a5a62', '#3c2430', d);
-    ctx.beginPath(); ctx.moveTo(vx - 230, vy + 10); ctx.quadraticCurveTo(vx - 90, vy - 60, vx - 40, vy - 190); ctx.lineTo(vx + 40, vy - 190); ctx.quadraticCurveTo(vx + 90, vy - 60, vx + 240, vy + 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,' + Math.round(150 + 50 * Math.sin(t * 3)) + ',70,' + (0.25 + 0.7 * d) + ')';
-    ctx.beginPath(); ctx.ellipse(vx, vy - 190, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
-    if (d > 0.35) { ctx.strokeStyle = 'rgba(255,150,60,' + (d - 0.35) * 1.3 + ')'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(vx - 12, vy - 186); ctx.quadraticCurveTo(vx - 30, vy - 120, vx - 22, vy - 60); ctx.moveTo(vx + 16, vy - 186); ctx.quadraticCurveTo(vx + 44, vy - 130, vx + 60, vy - 80); ctx.stroke(); }
-    // far hills
-    for (const [par, base, amp, c0, c1] of [[0.1, 372, 30, '#9ed2ae', '#7a4048'], [0.2, 398, 22, '#7fc394', '#5a2c36']]) {
-      ctx.fillStyle = tthDinoMix(c0, c1, d);
-      ctx.beginPath(); ctx.moveTo(0, H);
-      for (let x = 0; x <= W; x += 24) { const wx = x + cam.x * par; ctx.lineTo(x, base - cam.y * par * 0.6 + Math.sin(wx * 0.006 + par * 9) * amp + Math.sin(wx * 0.017) * amp * 0.4); }
-      ctx.lineTo(W, H); ctx.fill();
-    }
-    // pterosaurs gliding the same way
-    ctx.fillStyle = tthDinoMix('#4a5a78', '#2a1a2a', d);
-    for (let k = 0; k < 3; k++) {
-      const px = ((k * 371 + t * (46 + k * 13) - cam.x * 0.12) % (W + 200) + W + 200) % (W + 200) - 100, py = 128 + k * 34 + Math.sin(t * 1.3 + k * 2) * 10, fp = Math.sin(t * 5 + k * 1.7) * 9, s = 0.8 + k * 0.15;
-      ctx.beginPath(); ctx.moveTo(px - 22 * s, py - fp * s); ctx.quadraticCurveTo(px - 8 * s, py - 3 * s, px, py + 2 * s); ctx.quadraticCurveTo(px + 8 * s, py - 3 * s, px + 22 * s, py - fp * s); ctx.quadraticCurveTo(px + 8 * s, py + 3 * s, px + 2 * s, py + 5 * s); ctx.lineTo(px - 2 * s, py + 5 * s); ctx.quadraticCurveTo(px - 8 * s, py + 3 * s, px - 22 * s, py - fp * s); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(px + 2 * s, py); ctx.lineTo(px + 15 * s, py + 2 * s); ctx.lineTo(px + 3 * s, py + 5 * s); ctx.lineTo(px - 9 * s, py - 4 * s); ctx.fill();
-    }
-    // the tree line (palms and monkey-puzzle trees), burning later on
-    const tc = tthDinoMix3('#3f9a68', '#4a6a48', '#2a1a22', d), ty = 410 - cam.y * 0.3;
-    for (let i = Math.floor((cam.x * 0.35 - 100) / 130); i * 130 < cam.x * 0.35 + W + 100; i++) {
-      const hs = hash(i, 31), x = i * 130 + hs % 70 - cam.x * 0.35, hgt = 70 + (hs >> 4) % 60, palm = (hs >> 9) % 3 !== 0;
-      ctx.strokeStyle = tc; ctx.fillStyle = tc; ctx.lineWidth = 6.5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(x, ty + 10); ctx.quadraticCurveTo(x + 8, ty - hgt * 0.5, x + 3, ty - hgt);   // (trunk and fronds: one path, one stroke)
-      if (palm) for (let q = 0; q < 6; q++) { const a = -Math.PI * 0.95 + q * Math.PI * 0.18 + Math.sin(t * 1.5 + i + q) * 0.04; ctx.moveTo(x + 3, ty - hgt); ctx.quadraticCurveTo(x + 3 + Math.cos(a) * 26, ty - hgt + Math.sin(a) * 26 - 8, x + 3 + Math.cos(a) * 44, ty - hgt + Math.sin(a) * 30 + 10); }
-      ctx.stroke();
-      if (!palm) for (let q = 0; q < 3; q++) { const yy = ty - hgt + q * hgt * 0.24, ww = 16 + q * 9; ctx.beginPath(); ctx.moveTo(x + 3 - ww, yy + 14); ctx.quadraticCurveTo(x + 3, yy - 16, x + 3 + ww, yy + 14); ctx.quadraticCurveTo(x + 3, yy + 4, x + 3 - ww, yy + 14); ctx.fill(); }
-      if (d > 0.55 && hs % 3 === 0) { const fl = 6 + Math.sin(t * 9 + i) * 2; ctx.fillStyle = 'rgba(255,150,50,0.85)'; ctx.beginPath(); ctx.ellipse(x + 3, ty - hgt - 4, fl, fl * 1.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,230,120,0.9)'; ctx.beginPath(); ctx.ellipse(x + 3, ty - hgt, fl * 0.5, fl * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-    }
-    // the near meadow, with the herds running the same way
-    const my = 418 - cam.y * 0.5;
-    ctx.fillStyle = tthDinoMix3('#5fb06a', '#7a8a4e', '#3c262c', d);
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += 24) ctx.lineTo(x, my + Math.sin((x + cam.x * 0.5) * 0.011) * 7);
-    ctx.lineTo(W, H); ctx.fill();
-    ctx.fillStyle = ctx.strokeStyle = tthDinoMix3('#2f7a52', '#3a4a38', '#1f141c', d);
-    for (let k = 0; k < 7; k++) {
-      const hx = ((k * 211 + t * (64 + (k % 3) * 16) - cam.x * 0.5) % (W + 260) + W + 260) % (W + 260) - 130;
-      tthDinoRunner(hx, my + 10 + (k % 2) * 7, 0.62 + (k % 3) * 0.14, t + k * 0.37, k % 3 === 0);
-    }
-  });
-  tthDinoDrawGround(st, burn, t);
-  // scorch marks where meteors hit
-  for (const s of ph.scorch) if (s.x > cam.x - 60 && s.x < cam.x + W + 60) { ctx.fillStyle = 'rgba(30,20,26,0.45)'; ctx.beginPath(); ctx.ellipse(s.x, s.y + 3, 40, 7, 0, 0, Math.PI * 2); ctx.fill(); }
-  for (const o of c.obs) if (o.x1 > cam.x - 160 && o.x0 < cam.x + W + 160) tthDinoDrawObs(st, o, t);
-  for (const f of c.flags) if (f.x > cam.x - 80 && f.x < cam.x + W + 80) tthDinoDrawFlag(f, t);
-  if (c.nest.x < cam.x + W + 420) tthDinoDrawNest(st, t);
-}
-function tthDinoDrawGround(st, burn, t) {
-  const ph = st.ph, cam = st.cam, K = TTHDINO, c = ph.c, h = c.h0;
-  const c0 = tthDinoCellOf(c, cam.x - 40), c1 = tthDinoCellOf(c, cam.x + W + 40), bot = cam.y + H + 20;
-  const pts = [];
-  for (let i = c0; i <= c1; i++) {
-    if (i > c0 && Math.abs(h[i] - h[i - 1]) > K.stepUp) { pts.push([tthDinoCellX(c, i), h[i - 1]]); pts.push([tthDinoCellX(c, i), h[i]]); }
-    else if ((i - c0) % 3 === 0 || i === c1) pts.push([tthDinoCellX(c, i) + K.cell / 2, h[i]]);
-  }
-  const x0 = tthDinoCellX(c, c0), x1 = tthDinoCellX(c, c1 + 1);
-  const path = () => { ctx.beginPath(); ctx.moveTo(x0, bot); ctx.lineTo(x0, pts[0][1]); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.lineTo(x1, pts[pts.length - 1][1]); ctx.lineTo(x1, bot); ctx.closePath(); };
-  const g = ctx.createLinearGradient(0, cam.y + 300, 0, cam.y + H);
-  g.addColorStop(0, tthDinoMix('#b9783f', '#54404a', burn)); g.addColorStop(1, tthDinoMix('#7a4a28', '#2a1f28', burn));
-  ctx.fillStyle = g; path(); ctx.fill();
-  ctx.save(); path(); ctx.clip();
-  for (let x = Math.floor((cam.x - 40) / 52) * 52; x < cam.x + W + 40; x += 52) {   // stones and old bones in the earth
-    const hs = hash(x, 13), gy = tthDinoG0(ph, x);
-    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.ellipse(x + hs % 22, gy + 30 + (hs >> 5) % 50, 8 + hs % 6, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(28,26,54,0.16)'; ctx.beginPath(); ctx.ellipse(x + 24 + (hs >> 3) % 16, gy + 66 + (hs >> 8) % 40, 10, 4.5, 0.3, 0, Math.PI * 2); ctx.fill();
-    if (burn > 0.45 && hs % 3 === 0) {   // glowing cracks on the volcano's slope
-      ctx.strokeStyle = 'rgba(255,140,50,' + (0.4 + 0.3 * Math.sin(t * 2 + x * 0.05)) * burn + ')'; ctx.lineWidth = 2.5; ctx.beginPath();
-      let qx = x + 10, qy = gy + 8; ctx.moveTo(qx, qy);
-      for (let n = 0; n < 4; n++) { qx += (hash(x, n) % 17) - 8; qy += 10 + hash(n, x) % 9; ctx.lineTo(qx, qy); }
-      ctx.stroke();
-    }
-    // (art pass) a pebble with a lit top in the earth, hair roots under the turf, and now and then a fossil shell
-    const px = x + 30 + (hs >> 11) % 14, py = gy + 20 + (hs >> 14) % 34, pr = 3 + (hs >> 17) % 4;
-    ctx.fillStyle = tthDinoMix('#c89466', '#4a3a42', burn); ctx.beginPath(); ctx.ellipse(px, py, pr * 1.3, pr, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,26,40,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,240,210,0.45)'; ctx.beginPath(); ctx.ellipse(px - pr * 0.3, py - pr * 0.35, pr * 0.6, pr * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(70,40,20,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 8, gy + 6); ctx.quadraticCurveTo(x + 12, gy + 14, x + 6, gy + 22); ctx.moveTo(x + 10, gy + 12); ctx.lineTo(x + 16, gy + 18); ctx.stroke();
-    if (hs % 5 === 1) {
-      const fx = x + 14 + (hs >> 4) % 20, fy = gy + 50 + (hs >> 9) % 30;
-      ctx.strokeStyle = 'rgba(255,236,200,0.4)'; ctx.lineWidth = 1.6; ctx.beginPath();
-      for (let a = 0; a < 12; a += 0.4) { const r = 1 + a * 0.75; const qx = fx + Math.cos(a) * r, qy = fy + Math.sin(a) * r * 0.8; if (a === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy); }
-      ctx.stroke();
-    }
-  }
-  // soft strata bands that follow the ground's line
-  for (const [dy, th, col] of [[38, 9, 'rgba(255,220,170,0.10)'], [76, 14, 'rgba(60,30,20,0.13)'], [118, 8, 'rgba(255,220,170,0.08)']]) {
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1] + dy); for (const q of pts) ctx.lineTo(q[0], q[1] + dy);
-    for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0], pts[i][1] + dy + th); ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
-  // the grass (ash later) along the top, and the ink line
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.strokeStyle = tthDinoMix('#63bf55', '#6b5a58', burn); ctx.lineWidth = 9;
-  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1] + 4); for (const q of pts) ctx.lineTo(q[0], q[1] + 4); ctx.stroke();
-  ctx.strokeStyle = 'rgba(30,70,30,0.35)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1] + 8); for (const q of pts) ctx.lineTo(q[0], q[1] + 8); ctx.stroke();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.stroke();
-  // (art pass) blades of grass standing up along the top, lit at the tips
-  if (burn < 0.75) {
-    ctx.lineWidth = 1.8; ctx.strokeStyle = tthDinoMix('#4aa84a', '#6b5a58', burn); ctx.beginPath();
-    for (let x = Math.floor((cam.x - 40) / 9) * 9; x < cam.x + W + 40; x += 9) { const gy = tthDinoG0(ph, x); if (Math.abs(gy - tthDinoG0(ph, x + 6)) > 2) continue; const hb = 4 + hash(x, 71) % 6; ctx.moveTo(x, gy - 1); ctx.lineTo(x + 1.5 - (hash(x, 72) % 3), gy - hb); }
-    ctx.stroke();
-    ctx.strokeStyle = tthDinoMix('#9ae07a', '#6b5a58', burn); ctx.lineWidth = 1.2; ctx.beginPath();
-    for (let x = Math.floor((cam.x - 40) / 9) * 9 + 4; x < cam.x + W + 40; x += 18) { const gy = tthDinoG0(ph, x); if (Math.abs(gy - tthDinoG0(ph, x + 6)) > 2) continue; ctx.moveTo(x, gy - 2); ctx.lineTo(x + 1, gy - 6 - hash(x, 73) % 4); }
-    ctx.stroke();
-  }
-  // plants and bones on the ground (a pure function of x), away from the things in the way
-  for (let x = Math.floor((cam.x - 40) / 64) * 64; x < cam.x + W + 40; x += 64) {
-    const hs = hash(x, 5), kind = hs % 8, dx = x + (hs >> 4) % 34;
-    if (c.obs.some(o => !o.gone && dx > o.x0 - 34 && dx < o.x1 + 34) || Math.abs(tthDinoG0(ph, dx - 10) - tthDinoG0(ph, dx + 10)) > 6) continue;
-    const gy = tthDinoG0(ph, dx), sw = Math.sin(t * 1.8 + x) * 2;
-    if (kind <= 2) {   // a fern (a burnt stick later)
-      if (burn > 0.75) { ctx.strokeStyle = '#2a1f28'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(dx, gy); ctx.lineTo(dx + 3, gy - 16); ctx.moveTo(dx + 2, gy - 9); ctx.lineTo(dx + 9, gy - 15); ctx.stroke(); continue; }
-      ctx.strokeStyle = tthDinoMix('#2f8f4a', '#5a4a3a', burn); ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      for (let q = -2; q <= 2; q++) { ctx.moveTo(dx, gy); ctx.quadraticCurveTo(dx + q * 6 + sw, gy - 16 - (kind * 4), dx + q * 11 + sw * 2, gy - 12 - kind * 3 + Math.abs(q) * 5); }
-      ctx.stroke();
-    } else if (kind === 3) {   // a bone
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 6.5; ctx.beginPath(); ctx.moveTo(dx - 9, gy - 4); ctx.lineTo(dx + 9, gy - 6); ctx.stroke();
-      ctx.strokeStyle = TTHDINOC.bone; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(dx - 9, gy - 4); ctx.lineTo(dx + 9, gy - 6); ctx.stroke();
-      ctx.fillStyle = TTHDINOC.bone; for (const [bx, by] of [[-10, -6], [-10, -2], [10, -8], [10, -4]]) { circle(dx + bx, gy + by, 3); ctx.fill(); }
-    } else if (kind === 4) {   // pebbles: a soft shadow, a lit cap, a darker foot, an outline in their own dark shade
-      const pc = tthDinoMix('#b8bcc4', '#5a4a52', burn), po = tthDinoMix('#5e6270', '#2a1f28', burn);
-      ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(dx + 5, gy + 0.5, 15, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-      for (const [px, py, rx, ry] of [[dx, gy - 3, 7, 5], [dx + 11, gy - 2, 4, 3], [dx - 8, gy - 1.2, 2.6, 1.9]]) {
-        ctx.fillStyle = pc; ctx.strokeStyle = po; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.beginPath(); ctx.ellipse(px + rx * 0.25, py, rx * 0.75, ry * 0.4, 0, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(px - rx * 0.3, py - ry * 0.6, rx * 0.35, ry * 0.18, -0.2, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (kind === 5 && burn < 0.6) {   // toadstools
-      ctx.fillStyle = '#f6efd8'; ctx.fillRect(dx - 2, gy - 9, 4, 9); ctx.fillStyle = '#ff7a6a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(dx, gy - 9, 8, 6, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; circle(dx - 3, gy - 12, 1.4); ctx.fill(); circle(dx + 3, gy - 11, 1.2); ctx.fill();
-    } else if (kind === 6 && burn > 0.5) {   // a steam vent
-      ctx.fillStyle = '#2a1f28'; ctx.beginPath(); ctx.ellipse(dx, gy, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
-      for (let n = 0; n < 3; n++) { const u = (t * 0.8 + n / 3 + (hs % 10) / 10) % 1; ctx.fillStyle = 'rgba(230,220,235,' + 0.4 * (1 - u) + ')'; circle(dx + Math.sin(u * 6 + n) * 5, gy - 6 - u * 46, 4 + u * 7); ctx.fill(); }
-    }
-  }
-}
-// cracks on something being smashed: more with every hit
-function tthDinoCracks(cx, cy, w, hgt, k) {
-  if (k <= 0) return;
-  ctx.strokeStyle = 'rgba(28,26,54,0.85)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const n = Math.ceil(k * 5);
-  for (let q = 0; q < n; q++) {
-    const a = q * 2.4 + 0.6, len = (0.25 + 0.2 * (q % 3)) * Math.min(w, hgt);
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * len * 0.5 + 4, cy + Math.sin(a) * len * 0.5); ctx.lineTo(cx + Math.cos(a + 0.3) * len, cy + Math.sin(a + 0.3) * len); ctx.stroke();
-  }
-}
-function tthDinoDrawObs(st, o, t) {
-  const ph = st.ph, cl = 1 - Math.max(0, tthDinoHolder(ph)), w = o.x1 - o.x0, hgt = o.base - o.top, mid = (o.x0 + o.x1) / 2;
-  const sh = o.shake > 0 ? Math.sin(o.shake * 70) * 4 * (o.shake / 0.22) : 0;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (o.kind === 'ledge') {   // a rock face with ferny grips (just for looks) and an arrow of pebbles
-    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(o.x0, o.top + 4, 7, hgt - 4);
-    ctx.strokeStyle = 'rgba(28,26,54,0.4)'; ctx.lineWidth = 2;
-    for (let y = o.top + 20, n = 0; y < o.base - 6; y += 20, n++) { ctx.beginPath(); ctx.moveTo(o.x0, y); ctx.lineTo(o.x0 + 30 + (n % 2) * 16, y + 2); ctx.stroke(); }
-    return;
-  }
-  if (tthDinoPit(o)) { tthDinoDrawPit(st, o, t); return; }
-  if (o.kind === 'nap') { tthDinoDrawNap(st, o, t); return; }
-  if (o.gone) return;
-  ctx.save(); ctx.translate(mid + sh, o.base);
-  ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.6, 6, 0, 0, Math.PI * 2); ctx.fill();
-  // (rich props pass 2) the boulder, the fallen trunk and the meteor rock are painted once per size into a picture
-  // (TTA.pic) on exactly their old outlines; only the cracks from hits, the glow and the smoke are drawn live
-  if (o.kind === 'boulder') {
-    TTA.pic('tdBoulder|' + w + '|' + hgt, w + 44, hgt + 30, w / 2 + 22, hgt + 18, () => tthDinoPaintBoulder(w, hgt), 0, 0);
-    tthDinoCracks(0, -hgt * 0.5, w, hgt, o.hits / o.need);
-  } else if (o.kind === 'log') {
-    TTA.pic('tdLog|' + w + '|' + hgt, w + 40, hgt + 30, w / 2 + 20, hgt + 20, () => tthDinoPaintLog(w, hgt), 0, 0);
-    tthDinoCracks(6, -hgt * 0.5, w, hgt * 1.6, o.hits / o.need);
-  } else {   // a meteor rock: dark, with glowing cracks and smoke
-    for (let n = 0; n < 3; n++) { const u = (t * 0.7 + n / 3) % 1; ctx.fillStyle = 'rgba(70,60,70,' + 0.5 * (1 - u) + ')'; circle(Math.sin(u * 5 + n) * 8, -hgt - 6 - u * 50, 6 + u * 9); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,140,50,0.3)'; ctx.beginPath(); ctx.ellipse(0, -hgt / 2, w * 0.66, hgt * 0.7, 0, 0, Math.PI * 2); ctx.fill();
-    TTA.pic('tdMeteor|' + w + '|' + hgt, w + 24, hgt + 16, w / 2 + 12, hgt + 8, () => tthDinoPaintMeteor(w, hgt), 0, 0);
-    ctx.strokeStyle = 'rgba(255,' + (170 + Math.round(Math.sin(t * 8) * 40)) + ',70,0.95)'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(-w * 0.3, -hgt * 0.3); ctx.lineTo(-w * 0.08, -hgt * 0.5); ctx.lineTo(-w * 0.14, -hgt * 0.8); ctx.moveTo(w * 0.1, -hgt * 0.2); ctx.lineTo(w * 0.26, -hgt * 0.55); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,240,170,' + (0.55 + 0.3 * Math.sin(t * 8)) + ')'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-w * 0.3, -hgt * 0.3); ctx.lineTo(-w * 0.08, -hgt * 0.5); ctx.lineTo(-w * 0.14, -hgt * 0.8); ctx.moveTo(w * 0.1, -hgt * 0.2); ctx.lineTo(w * 0.26, -hgt * 0.55); ctx.stroke();
-    tthDinoCracks(0, -hgt * 0.45, w, hgt, o.hits / o.need);
-  }
-  ctx.restore();
-  // hits left, as pips in the clearer's colour (so everybody sees whose job it is)
-  if (o.hits > 0 || ph.gate === o) {
-    const n = o.need, y = o.top - 16;
-    for (let q = 0; q < n; q++) { ctx.fillStyle = q < n - o.hits ? PCOL[cl] : 'rgba(28,26,54,0.35)'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; circle(mid + (q - (n - 1) / 2) * 13, y, 4.5); ctx.fill(); ctx.stroke(); }
-  }
-}
-// (rich props pass 2) a mossy boulder, its foot at (0, 0): the old outline, a round shading (lit upper left, dark
-// lower right), flat facets, a pale quartz vein, pits and grit, crusty lichen, a cushion of moss with blades on top,
-// an outline in the stone's own dark shade and tufts of grass at its foot
-function tthDinoPaintBoulder(w, hgt) {
-  const Cc = TTHDINOC, ol = mixHex(Cc.stoneDk, '#1c1a36', 0.45), sd = (w * 7 + hgt) | 0;
-  const path = () => { ctx.beginPath(); ctx.moveTo(-w / 2 - 4, 0); ctx.quadraticCurveTo(-w / 2 - 12, -hgt * 0.5, -w / 2 + 6, -hgt * 0.84); ctx.quadraticCurveTo(-6, -hgt - 10, w / 2 - 8, -hgt * 0.88); ctx.quadraticCurveTo(w / 2 + 14, -hgt * 0.5, w / 2 + 5, 0); ctx.closePath(); };
-  path(); ctx.fillStyle = Cc.stone; ctx.fill();
-  ctx.save(); path(); ctx.clip();
-  const g = ctx.createLinearGradient(-w * 0.45, -hgt, w * 0.4, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0.3)'); g.addColorStop(0.42, 'rgba(255,255,255,0.02)'); g.addColorStop(0.7, 'rgba(28,26,54,0.1)'); g.addColorStop(1, 'rgba(28,26,54,0.36)');
-  ctx.fillStyle = g; ctx.fillRect(-w, -hgt - 14, w * 2, hgt + 20);
-  // facets: a lit plane up top, two darker planes low on the right, a mid plane on the left
-  for (const [pts, col] of [
-    [[[-w * 0.36, -hgt * 0.78], [-w * 0.05, -hgt * 0.98], [w * 0.22, -hgt * 0.86], [w * 0.02, -hgt * 0.66], [-w * 0.3, -hgt * 0.6]], 'rgba(255,255,255,0.16)'],
-    [[[w * 0.12, -hgt * 0.4], [w * 0.5, -hgt * 0.5], [w * 0.56, 0], [w * 0.16, 0]], 'rgba(28,26,54,0.16)'],
-    [[[w * 0.2, -hgt * 0.78], [w * 0.46, -hgt * 0.7], [w * 0.5, -hgt * 0.5], [w * 0.12, -hgt * 0.4], [w * 0.02, -hgt * 0.62]], 'rgba(28,26,54,0.08)'],
-    [[[-w * 0.56, -hgt * 0.42], [-w * 0.3, -hgt * 0.55], [-w * 0.18, -hgt * 0.2], [-w * 0.42, -hgt * 0.06]], 'rgba(255,255,255,0.07)']]) {
-    ctx.fillStyle = col; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
-  }
-  ctx.strokeStyle = 'rgba(28,26,54,0.22)'; ctx.lineWidth = 1.2; ctx.beginPath();
-  ctx.moveTo(-w * 0.3, -hgt * 0.6); ctx.lineTo(w * 0.02, -hgt * 0.66); ctx.lineTo(w * 0.12, -hgt * 0.4); ctx.lineTo(w * 0.16, 0);
-  ctx.moveTo(w * 0.12, -hgt * 0.4); ctx.lineTo(w * 0.5, -hgt * 0.5); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-w * 0.29, -hgt * 0.62); ctx.lineTo(w * 0.01, -hgt * 0.68); ctx.stroke();
-  // a pale quartz vein across the face
-  ctx.strokeStyle = 'rgba(240,236,224,0.55)'; ctx.lineWidth = 2.2; ctx.beginPath();
-  ctx.moveTo(-w * 0.62, -hgt * 0.3); ctx.bezierCurveTo(-w * 0.3, -hgt * 0.22, -w * 0.1, -hgt * 0.36, w * 0.1, -hgt * 0.26); ctx.stroke();
-  ctx.strokeStyle = 'rgba(28,26,54,0.18)'; ctx.lineWidth = 0.8; ctx.beginPath();
-  ctx.moveTo(-w * 0.62, -hgt * 0.3 + 1.6); ctx.bezierCurveTo(-w * 0.3, -hgt * 0.22 + 1.6, -w * 0.1, -hgt * 0.36 + 1.6, w * 0.1, -hgt * 0.26 + 1.6); ctx.stroke();
-  TTA.craters(-w / 2 - 6, -hgt - 4, w + 14, hgt, sd, { n: Math.max(4, Math.round(w * hgt / 900)), r: 1.4, rr: 3.2, dk: 'rgba(40,40,60,0.3)', grit: 90 });
-  // crusty lichen rosettes (pale green and white)
-  for (let k = 0; k < 5; k++) {
-    const lx = -w * 0.45 + TTA.u(sd, k + 40) * w * 0.85, ly = -hgt * (0.12 + TTA.u(sd, k + 50) * 0.6), lr = 2.4 + TTA.u(sd, k + 60) * 3;
-    ctx.fillStyle = k % 2 ? 'rgba(236,240,220,0.75)' : 'rgba(185,204,106,0.8)';
-    ctx.beginPath(); for (let a = 0; a < 7; a++) { const ang = a / 7 * Math.PI * 2, rr2 = lr * (0.75 + 0.35 * TTA.u(sd, k * 9 + a)); ctx.lineTo(lx + Math.cos(ang) * rr2, ly + Math.sin(ang) * rr2 * 0.8); } ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(lx - lr * 0.3, ly - lr * 0.3, lr * 0.3); ctx.fill();
-  }
-  // a dark seat where it meets the ground
-  ctx.fillStyle = 'rgba(28,26,54,0.25)'; ctx.fillRect(-w, -5, w * 2, 6);
-  ctx.restore();
-  path(); ctx.strokeStyle = ol; ctx.lineWidth = 3; ctx.stroke();
-  // the moss cushion on top: a dark underside, the moss, a lit top, fine blades and a few spore stalks
-  // (lumps that follow the top of the outline, a strand hanging down the left side)
-  const top = u => [(1 - u) * (1 - u) * (-w / 2 + 6) + 2 * u * (1 - u) * -6 + u * u * (w / 2 - 8), (1 - u) * (1 - u) * (-hgt * 0.84) + 2 * u * (1 - u) * (-hgt - 10) + u * u * (-hgt * 0.88)];
-  const lumps = [0.06, 0.16, 0.26, 0.36, 0.46, 0.55].map((u, k) => { const [lx, ly] = top(u); return [lx, ly + 2.5, 4.2 + (k % 3) * 1.4 - (k === 5 ? 1.5 : 0)]; });
-  ctx.fillStyle = Cc.vineDk; for (const [lx, ly, r] of lumps) { circle(lx + 0.6, ly + 1.6, r + 1); ctx.fill(); }
-  ctx.beginPath(); ctx.moveTo(lumps[0][0] - 2, lumps[0][1]); ctx.quadraticCurveTo(lumps[0][0] - 6, lumps[0][1] + 12, lumps[0][0] - 4.5, lumps[0][1] + 20); ctx.lineTo(lumps[0][0] - 1.5, lumps[0][1] + 19); ctx.quadraticCurveTo(lumps[0][0] - 2, lumps[0][1] + 10, lumps[0][0] + 2, lumps[0][1] + 2); ctx.fill();
-  ctx.fillStyle = Cc.vine; for (const [lx, ly, r] of lumps) { circle(lx, ly, r); ctx.fill(); }
-  ctx.fillStyle = '#86c463'; for (const [lx, ly, r] of lumps) { ctx.beginPath(); ctx.ellipse(lx - r * 0.25, ly - r * 0.4, r * 0.6, r * 0.32, -0.3, 0, Math.PI * 2); ctx.fill(); }
-  const mx = -w * 0.2, my = -hgt * 0.93;
-  ctx.strokeStyle = Cc.vineDk; ctx.lineWidth = 1; ctx.beginPath();
-  for (let k = 0; k < 6; k++) { const bx = mx - 11 + k * 4.4; ctx.moveTo(bx, my - 1 + (5 - k) * 0.6); ctx.lineTo(bx + 0.8, my - 5 + (5 - k) * 0.6 - (k % 2) * 1.5); } ctx.stroke();
-  ctx.fillStyle = '#c96a4a'; for (let k = 0; k < 3; k++) { circle(mx - 6 + k * 5, my - 5.6 + k * 0.4, 0.9); ctx.fill(); }
-  // tufts of grass at its foot
-  for (const [tx, d] of [[-w / 2 - 2, -1], [w / 2 + 2, 1], [w * 0.1, 1]]) {
-    ctx.strokeStyle = '#3d8a3e'; ctx.lineWidth = 2; ctx.beginPath();
-    for (let k = -1; k <= 1; k++) { ctx.moveTo(tx + k * 3, 1); ctx.quadraticCurveTo(tx + k * 3 + d, -4, tx + k * 4.2 + d * 2, -7 - (k === 0 ? 2 : 0)); }
-    ctx.stroke();
-    ctx.strokeStyle = '#8fd56a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx, 0); ctx.quadraticCurveTo(tx + d, -4, tx + d * 2, -8); ctx.stroke();
-  }
-}
-// (rich props pass 2) a fallen tree trunk lying across the path, its foot at (0, 0): the old rounded outline, round
-// shading, ridged bark with plates and knots, moss on top, a broken branch stub, a vine wound round it, a cut end
-// with growth rings and checks, and the little toadstools on top (now three, spotted)
-function tthDinoPaintLog(w, hgt) {
-  const Cc = TTHDINOC, ol = mixHex(Cc.woodDk, '#1c1a36', 0.45), sd = (w * 13 + hgt) | 0, x0 = -w / 2 - 6, x1 = w / 2 + 6;
-  const body = () => rr(x0, -hgt, w + 12, hgt, 22);
-  body(); ctx.fillStyle = Cc.wood; ctx.fill();
-  ctx.save(); body(); ctx.clip();
-  const g = ctx.createLinearGradient(0, -hgt, 0, 0);
-  g.addColorStop(0, 'rgba(255,236,200,0.3)'); g.addColorStop(0.28, 'rgba(255,236,200,0.04)'); g.addColorStop(0.7, 'rgba(50,25,10,0.14)'); g.addColorStop(1, 'rgba(50,25,10,0.45)');
-  ctx.fillStyle = g; ctx.fillRect(x0, -hgt, w + 12, hgt);
-  // bark plates: darker patches between the ridges
-  ctx.fillStyle = 'rgba(60,32,14,0.2)';
-  for (let k = 0; k < Math.round(w / 9); k++) { const bx = x0 + 18 + TTA.u(sd, k) * (w - 20), by = -hgt * (0.15 + TTA.u(sd, k + 30) * 0.75); ctx.beginPath(); ctx.ellipse(bx, by, 7 + TTA.u(sd, k + 60) * 9, 2.2, 0, 0, Math.PI * 2); ctx.fill(); }
-  // ridges: broken lines along the trunk, dark furrows under lit edges
-  const n = Math.max(5, Math.round(hgt / 6));
-  ctx.lineWidth = 1.6; ctx.strokeStyle = Cc.woodDk; ctx.beginPath();
-  for (let k = 0; k < n; k++) {
-    const yy = -hgt + (k + 0.6) * hgt / (n + 0.2);
-    for (let sx = x0 + 18 + (k % 2) * 9; sx < x1 - 4; sx += 22 + (hash(k, sx | 0) % 14)) { const len = 12 + hash(sx | 0, k) % 16; ctx.moveTo(sx, yy); ctx.quadraticCurveTo(sx + len / 2, yy + ((k + sx) % 3 - 1) * 1.2, sx + len, yy + 0.6); }
-  }
-  ctx.stroke();
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,226,180,0.3)'; ctx.beginPath();
-  for (let k = 0; k < n; k++) {
-    const yy = -hgt + (k + 0.6) * hgt / (n + 0.2) - 1.6;
-    for (let sx = x0 + 22 + (k % 2) * 9; sx < x1 - 8; sx += 30 + (hash(sx | 0, k + 9) % 12)) { ctx.moveTo(sx, yy); ctx.lineTo(sx + 9, yy - 0.3); }
-  }
-  ctx.stroke();
-  // knots
-  for (let k = 0; k < 2; k++) {
-    const kx = x0 + w * (0.38 + k * 0.32), ky = -hgt * (0.38 + k * 0.2);
-    ctx.fillStyle = Cc.woodDk; ctx.beginPath(); ctx.ellipse(kx, ky, 5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(60,32,14,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(kx, ky, 8, 5, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#3a2210'; ctx.beginPath(); ctx.ellipse(kx + 0.5, ky + 0.4, 2.4, 1.4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,226,180,0.35)'; ctx.beginPath(); ctx.ellipse(kx - 1.4, ky - 1.8, 2.6, 0.8, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // moss along the top
-  ctx.fillStyle = Cc.vineDk; ctx.beginPath();
-  for (let k = 0; k < Math.round(w / 14); k++) { const mx = x0 + 26 + k * 14 + TTA.u(sd, k + 90) * 6, r = 4 + TTA.u(sd, k + 99) * 4; ctx.moveTo(mx + r, -hgt + 2); ctx.ellipse(mx, -hgt + 2, r, r * 0.7, 0, 0, Math.PI * 2); }
-  ctx.fill();
-  ctx.fillStyle = Cc.vine; ctx.beginPath();
-  for (let k = 0; k < Math.round(w / 14); k++) { const mx = x0 + 26 + k * 14 + TTA.u(sd, k + 90) * 6, r = 3 + TTA.u(sd, k + 99) * 3.4; ctx.moveTo(mx + r, -hgt + 1); ctx.ellipse(mx, -hgt + 1, r, r * 0.55, 0, 0, Math.PI * 2); }
-  ctx.fill();
-  ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.fillRect(x0, -4, w + 12, 4);
-  ctx.restore();
-  body(); ctx.strokeStyle = ol; ctx.lineWidth = 3; ctx.stroke();
-  // a broken branch stub poking up and back
-  const bx = w * 0.06, by = -hgt + 3;
-  ctx.fillStyle = Cc.wood; ctx.strokeStyle = ol; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.moveTo(bx - 6, by + 2); ctx.lineTo(bx - 3, by - 11); ctx.lineTo(bx + 4, by - 9); ctx.lineTo(bx + 6, by + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = Cc.woodLt; ctx.beginPath(); ctx.ellipse(bx + 0.5, by - 10, 3.6, 1.6, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,226,180,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bx - 4, by - 1); ctx.lineTo(bx - 2.4, by - 8); ctx.stroke();
-  // a vine wound round the trunk, with leaves
-  ctx.strokeStyle = Cc.vineDk; ctx.lineWidth = 2.2; ctx.beginPath();
-  const vine = u => [x0 + 34 + u * (w - 52), -hgt * 0.5 + Math.sin(u * Math.PI * 2 + 0.6) * hgt * 0.36];
-  for (let k = 0; k <= 24; k++) { const [vx, vy] = vine(k / 24); if (k) ctx.lineTo(vx, vy); else ctx.moveTo(vx, vy); }
-  ctx.stroke();
-  for (let k = 1; k < 6; k++) {
-    const [vx, vy] = vine(k / 6), a = (k % 2 ? -0.6 : 0.5);
-    ctx.save(); ctx.translate(vx, vy); ctx.rotate(a);
-    ctx.fillStyle = Cc.vine; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(4, -4, 9, 0); ctx.quadraticCurveTo(4, 4, 0, 0); ctx.fill();
-    ctx.strokeStyle = Cc.vineDk; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(8, 0); ctx.stroke();
-    ctx.restore();
-  }
-  // the cut end: bark ring, growth rings, checks, the pith and a lit rim
-  const ex = -w / 2 + 6, ey = -hgt / 2, erx = 13, ery = hgt / 2 - 2;
-  ctx.fillStyle = Cc.woodDk; ctx.beginPath(); ctx.ellipse(ex, ey, erx, ery, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = Cc.woodLt; ctx.beginPath(); ctx.ellipse(ex, ey, erx - 2.4, ery - 2.6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(122,77,40,0.55)'; ctx.lineWidth = 1;
-  for (const k of [0.28, 0.48, 0.66, 0.82]) { ctx.beginPath(); ctx.ellipse(ex + 0.6, ey + 0.8, (erx - 2.4) * k, (ery - 2.6) * k, 0, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(80,45,20,0.7)'; ctx.lineWidth = 1.1; ctx.beginPath();
-  ctx.moveTo(ex + 0.6, ey + 0.8); ctx.lineTo(ex + 6, ey - ery * 0.62); ctx.moveTo(ex + 0.6, ey + 0.8); ctx.lineTo(ex - 5, ey + ery * 0.7); ctx.stroke();
-  ctx.fillStyle = '#7a4d28'; circle(ex + 0.6, ey + 0.8, 1.6); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,240,210,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(ex, ey, erx - 3.2, ery - 3.4, 0, Math.PI * 1.05, Math.PI * 1.55); ctx.stroke();
-  ctx.strokeStyle = ol; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(ex, ey, erx, ery, 0, 0, Math.PI * 2); ctx.stroke();
-  // toadstools on top: the old one, spotted, and two little ones beside it
-  for (const [tx, s2] of [[w * 0.22, 1], [w * 0.22 + 11, 0.62], [w * 0.22 - 9, 0.5]]) {
-    const ty = -hgt - 3 * s2 + (s2 < 1 ? 2.2 : 0);
-    ctx.fillStyle = '#f6efd8'; ctx.strokeStyle = ol; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.rect(tx - 2 * s2, ty, 4 * s2, 4.5 * s2 + 1.5); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff7a6a'; ctx.strokeStyle = mixHex('#ff7a6a', '#1c1a36', 0.55); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(tx, ty, 9 * s2, 6 * s2, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(120,20,20,0.25)'; ctx.beginPath(); ctx.ellipse(tx + 2 * s2, ty - 1 * s2, 6 * s2, 2.4 * s2, 0, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#ffffff'; circle(tx - 3.5 * s2, ty - 3 * s2, 1.3 * s2); ctx.fill(); circle(tx + 2.5 * s2, ty - 4 * s2, 1.1 * s2); ctx.fill(); circle(tx + 5 * s2, ty - 1.5 * s2, 0.9 * s2); ctx.fill();
-  }
-}
-// (rich props pass 2) a fresh meteor rock (its old outline): scorched facets, pits, a crust lit by the glow at its
-// foot, and a dark outline; the glowing cracks and the smoke are drawn live over it
-function tthDinoPaintMeteor(w, hgt) {
-  const Cc = TTHDINOC, ol = mixHex(Cc.hot, '#1c1a36', 0.55), sd = (w * 3 + hgt * 5) | 0;
-  const path = () => { ctx.beginPath(); ctx.moveTo(-w / 2 - 2, 0); ctx.lineTo(-w / 2 - 6, -hgt * 0.55); ctx.lineTo(-w * 0.22, -hgt - 3); ctx.lineTo(w * 0.24, -hgt + 1); ctx.lineTo(w / 2 + 6, -hgt * 0.5); ctx.lineTo(w / 2 + 2, 0); ctx.closePath(); };
-  path(); ctx.fillStyle = Cc.hot; ctx.fill();
-  ctx.save(); path(); ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.moveTo(-w / 2 - 6, -hgt * 0.55); ctx.lineTo(-w * 0.22, -hgt - 3); ctx.lineTo(w * 0.24, -hgt + 1); ctx.lineTo(w * 0.05, -hgt * 0.6); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(20,10,20,0.3)'; ctx.beginPath(); ctx.moveTo(w * 0.05, -hgt * 0.6); ctx.lineTo(w * 0.24, -hgt + 1); ctx.lineTo(w / 2 + 6, -hgt * 0.5); ctx.lineTo(w / 2 + 2, 0); ctx.lineTo(w * 0.1, 0); ctx.closePath(); ctx.fill();
-  TTA.craters(-w / 2 - 6, -hgt - 3, w + 12, hgt + 3, sd, { n: Math.max(3, Math.round(w * hgt / 700)), r: 1.6, rr: 3, dk: 'rgba(20,10,20,0.4)', lt: 'rgba(255,200,170,0.25)', grit: 60 });
-  const g = ctx.createLinearGradient(0, 0, 0, -hgt * 0.5);
-  g.addColorStop(0, 'rgba(255,140,60,0.4)'); g.addColorStop(1, 'rgba(255,140,60,0)');
-  ctx.fillStyle = g; ctx.fillRect(-w, -hgt * 0.5, w * 2, hgt * 0.5);
-  ctx.restore();
-  path(); ctx.strokeStyle = ol; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
-}
-// the napping baby Triceratops (it trots off after the herd once shooed)
-function tthDinoDrawNap(st, o, t) {
-  const cam = st.cam, w = o.x1 - o.x0, run = o.gone ? o.runT || 0 : -1;
-  let x = (o.x0 + o.x1) / 2, y = o.base, hop = 0;
-  if (run >= 0) { hop = run < 0.35 ? Math.sin(run / 0.35 * Math.PI) * 30 : Math.abs(Math.sin(run * 11)) * 5; x += Math.max(0, run - 0.3) * 250; if (x > cam.x + W + 120) return; y = tthDinoG0(st.ph, x); }
-  ctx.save(); ctx.translate(x, y - hop);
-  if (run >= 0.2) ctx.scale(-1, 1);   // it turns round and runs right
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(0, hop, w * 0.5, 5, 0, 0, Math.PI * 2); ctx.fill();
-  const br = run < 0 ? Math.sin(t * 2) * 1.5 : 0, lg = run >= 0.3 ? Math.sin(run * 22) * 7 : 0;
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.fillStyle = TTHDINOC.triDk;
-  for (const [lx, d] of [[-8, 1], [24, -1]]) { rr(lx - 6 + lg * d, -14, 12, 14, 5); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = TTHDINOC.tri;
-  ctx.beginPath(); ctx.moveTo(30, -22); ctx.quadraticCurveTo(50, -24, 56, -8); ctx.quadraticCurveTo(42, -10, 30, -8); ctx.closePath(); ctx.fill(); ctx.stroke();   // tail
-  ctx.beginPath(); ctx.ellipse(8, -26 - br, 30, 21 + br, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = TTHDINOC.triLt; ctx.beginPath(); ctx.ellipse(8, -15, 20, 8, 0, 0, Math.PI); ctx.fill();
-  ctx.fillStyle = TTHDINOC.triDk; ctx.beginPath(); ctx.ellipse(-16, -40 - br, 15, 21, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();   // the frill
-  ctx.fillStyle = TTHDINOC.triLt; for (const a of [-2.6, -2.0, -1.4, -0.8]) { circle(-16 + Math.cos(a) * 13, -40 - br + Math.sin(a) * 19, 2.6); ctx.fill(); }
-  ctx.fillStyle = TTHDINOC.tri; ctx.beginPath(); ctx.ellipse(-28, -24 - br, 17, 14, 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();   // the head
-  ctx.fillStyle = TTHDINOC.bone;
-  ctx.beginPath(); ctx.moveTo(-27, -36 - br); ctx.lineTo(-33, -50 - br); ctx.lineTo(-20, -37 - br); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-43, -25 - br); ctx.lineTo(-50, -33 - br); ctx.lineTo(-40, -30 - br); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2;
-  if (run < 0) { ctx.beginPath(); ctx.arc(-28, -26 - br, 4, 0.15, Math.PI - 0.15); ctx.stroke(); }
-  else { ctx.fillStyle = '#ffffff'; circle(-29, -27, 4.6); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; circle(-30.5, -27, 2); ctx.fill(); }
-  ctx.fillStyle = 'rgba(255,120,140,0.5)'; circle(-36, -19 - br, 3); ctx.fill();
-  ctx.restore();
-  if (run < 0) for (let n = 0; n < 3; n++) { const u = (t * 0.5 + n / 3) % 1; ctx.save(); ctx.globalAlpha = 1 - u; text('z', x - 34 - u * 16 + Math.sin(u * 6) * 4, y - 62 - u * 34, 13 + n * 4, '#ffffff', 'center'); ctx.restore(); }
-  if (run < 0 && st.ph.gate === o) { const cl = 1 - Math.max(0, tthDinoHolder(st.ph)); ctx.fillStyle = PCOL[cl]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; circle(x + 12, o.top - 12, 4.5); ctx.fill(); ctx.stroke(); }
-}
-// a pit of tar (lava on the volcano), its vine bridge and posts, the gold stepping stone
-function tthDinoDrawPit(st, o, t) {
-  const K = TTHDINO, w = o.x1 - o.x0, y = o.base, lava = o.k === 2, sy = y + 26;
-  const g = ctx.createLinearGradient(0, sy, 0, y + K.pit);
-  if (lava) { g.addColorStop(0, '#ffe08a'); g.addColorStop(0.3, '#ff8a3d'); g.addColorStop(1, '#c2402a'); } else { g.addColorStop(0, '#4a3a5a'); g.addColorStop(0.3, TTHDINOC.tar); g.addColorStop(1, '#15101c'); }
-  if (lava) { const hg = ctx.createLinearGradient(0, sy - 50, 0, sy); hg.addColorStop(0, 'rgba(255,140,60,0)'); hg.addColorStop(1, 'rgba(255,140,60,0.35)'); ctx.fillStyle = hg; ctx.fillRect(o.x0, sy - 50, w, 50); }
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(o.x0, sy);
-  for (let x = o.x0; x <= o.x1; x += 8) ctx.lineTo(x, sy + Math.sin(x * 0.07 + t * 2.2) * 2);
-  ctx.lineTo(o.x1, y + K.pit + 2); ctx.lineTo(o.x0, y + K.pit + 2); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = lava ? 'rgba(255,245,190,0.9)' : 'rgba(150,130,170,0.8)'; ctx.lineWidth = 2.5; ctx.beginPath();
-  for (let x = o.x0; x <= o.x1; x += 8) { const yy = sy + Math.sin(x * 0.07 + t * 2.2) * 2; if (x === o.x0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy); }
-  ctx.stroke();
-  for (let n = 0; n < Math.round(w / 50); n++) {   // bubbles
-    const u = (t * 0.6 + hash(n, o.x0) % 100 / 100) % 1, bx = o.x0 + 20 + (hash(o.x0, n) % (w - 40));
-    if (u < 0.8) { ctx.fillStyle = lava ? 'rgba(255,235,150,0.9)' : 'rgba(120,100,140,0.9)'; circle(bx, sy + 14 - u * 12, 2 + u * 5); ctx.fill(); }
-  }
-  if (o.stone) {   // gold help: a stepping stone
-    const sx0 = o.x0 + K.stoneGap, sw = w - 2 * K.stoneGap;
-    ctx.fillStyle = '#d9b860'; ctx.strokeStyle = C.gold; ctx.lineWidth = 3; rr(sx0, y, sw, K.pit + 6, 8); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx0, y); ctx.lineTo(sx0 + sw, y); ctx.stroke();
-  }
-  if (o.kind !== 'vine') return;
-  // the vine bridge: planks hang slack in the pit until someone pulls at the post
-  const px = o.x0 - K.postX, fx = o.x1 + 22, sag = o.taut ? (1 - o.pull) * 16 : (1 - o.pull) * 62, n = Math.round(w / 26), col = PCOL[1 - Math.max(0, tthDinoHolder(st.ph))];
-  const at = u => [o.x0 - 4 + (w + 8) * u, y - 3 + Math.sin(u * Math.PI) * sag + (o.creak ? Math.sin(t * 38 + u * 11) * 2.5 : o.pull >= 0.9 ? Math.sin(t * 3 + u * 9) * 0.8 : Math.sin(t * 2 + u * 5) * 2 * (1 - o.pull))];
-  ctx.strokeStyle = TTHDINOC.vineDk; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, y - 34);
-  ctx.lineTo(o.x0 - 4, y - 3); for (let q = 0; q <= 12; q++) { const [ax, ay] = at(q / 12); ctx.lineTo(ax, ay); } ctx.lineTo(fx, y - 30); ctx.stroke();
-  for (let q = 0; q < n; q++) {
-    const [ax, ay] = at((q + 0.5) / n), [bx, by] = at((q + 0.9) / n), a = Math.atan2(by - ay, bx - ax);
-    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = TTHDINOC.woodLt; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; rr(-11, -2, 22, 8, 3); ctx.fill(); ctx.stroke(); ctx.restore();
-  }
-  for (const [qx, near] of [[px, true], [fx, false]]) {   // the posts (the near one is the handle)
-    if (near && !o.tied) { ctx.fillStyle = 'rgba(255,197,61,' + (0.3 + 0.22 * Math.sin(t * 5)) + ')'; circle(qx, y - 30, 24); ctx.fill(); }
-    ctx.fillStyle = TTHDINOC.wood; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; rr(qx - 6, y - 44, 12, 46, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = near && !o.tied ? col : o.tied ? C.gold : TTHDINOC.vine; circle(qx, y - 44, 7); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = TTHDINOC.vine; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(qx, y - 30, 8, 0.4, Math.PI * 1.6); ctx.stroke();
-  }
-  if (o.tied) { ctx.save(); ctx.globalAlpha = 0.9; text('✓', fx, y - 62, 18, C.gold, 'center'); ctx.restore(); }
-}
-function tthDinoDrawFlag(f, t) {
-  const x = f.x, y = f.y, ph = 104;
-  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - ph); ctx.stroke();   // a bone pole
-  ctx.strokeStyle = TTHDINOC.bone; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - ph); ctx.stroke();
-  ctx.fillStyle = TTHDINOC.bone; ctx.strokeStyle = C.ink; ctx.lineWidth = 2; circle(x - 4, y - ph - 2, 5); ctx.fill(); ctx.stroke(); circle(x + 4, y - ph - 2, 5); ctx.fill(); ctx.stroke();
-  const wav = Math.sin(t * 6) * 4, fy = y - ph + 10, fw = 50;
-  ctx.fillStyle = f.got ? C.gold : '#5fbf5a'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2;   // a big leaf for a flag
-  ctx.beginPath(); ctx.moveTo(x + 3, fy); ctx.quadraticCurveTo(x + fw / 2, fy - 12 + wav, x + fw, fy + 10); ctx.quadraticCurveTo(x + fw / 2, fy + 26 + wav, x + 3, fy + 24); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = f.got ? '#b9850f' : '#2f8f4a'; ctx.beginPath(); ctx.moveTo(x + 5, fy + 12); ctx.quadraticCurveTo(x + fw / 2, fy + 8 + wav, x + fw - 4, fy + 10); ctx.stroke();
-  text(String(f.k + 1), x + fw * 0.42, fy + 12, 15, '#ffffff', 'center');
-}
-// the mother T. rex: big and friendly (to Pip and Bo). Feet at (x, y); she looks left, at the pair.
-function tthDinoDrawRex(x, y, t, o) {
-  const roar = o.roar || 0, nuz = o.nuzzle || 0, br = Math.sin(t * 1.6) * 2;
-  ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.fillStyle = 'rgba(28,26,54,0.22)'; ctx.beginPath(); ctx.ellipse(-10, 0, 110, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5;
-  const leg = (lx, col) => {
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.ellipse(lx, -70, 26, 42, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(lx - 2, -40); ctx.lineTo(lx - 14, -4); ctx.lineTo(lx + 34, -4); ctx.quadraticCurveTo(lx + 40, -12, lx + 26, -14); ctx.lineTo(lx + 16, -38); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = TTHDINOC.bone; for (const cx of [lx + 14, lx + 24, lx + 34]) { ctx.beginPath(); ctx.moveTo(cx - 4, -4); ctx.lineTo(cx, 3); ctx.lineTo(cx + 4, -4); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  };
-  leg(-34, TTHDINOC.rexDk);
-  const tw = Math.sin(t * 2.2) * 8 + roar * 14;   // the tail
-  ctx.fillStyle = TTHDINOC.rex;
-  ctx.beginPath(); ctx.moveTo(-30, -162 + br); ctx.quadraticCurveTo(-120, -150, -196, -96 - tw); ctx.quadraticCurveTo(-120, -92, -36, -84); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(-4, -124 + br, 64, 52, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = TTHDINOC.rexLt; ctx.beginPath(); ctx.ellipse(18, -104 + br, 34, 30, -0.4, -0.3, Math.PI * 0.85); ctx.fill();
-  ctx.fillStyle = TTHDINOC.rexDk; for (const [sx, sy] of [[-50, -162], [-26, -172], [0, -174], [-84, -146], [-118, -128]]) { ctx.beginPath(); ctx.moveTo(sx - 8, sy + br); ctx.lineTo(sx + 2, sy + 16 + br); ctx.lineTo(sx + 10, sy + 1 + br); ctx.closePath(); ctx.fill(); }
-  leg(4, TTHDINOC.rex);
-  // the tiny arm
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(44, -124 + br); ctx.lineTo(60, -108 + br + roar * -8); ctx.lineTo(70, -112 + br + roar * -10); ctx.stroke();
-  ctx.strokeStyle = TTHDINOC.rex; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(44, -124 + br); ctx.lineTo(60, -108 + br + roar * -8); ctx.lineTo(70, -112 + br + roar * -10); ctx.stroke();
-  // neck and head (the head swings up to roar, down to nuzzle the nest)
-  ctx.save(); ctx.translate(30, -150 + br); ctx.rotate(-0.22 * roar + 0.95 * nuz);
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 3.5; ctx.fillStyle = TTHDINOC.rex;
-  ctx.beginPath(); ctx.moveTo(-22, 10); ctx.quadraticCurveTo(0, -40, 26, -78); ctx.lineTo(62, -44); ctx.quadraticCurveTo(36, -10, 24, 24); ctx.closePath(); ctx.fill(); ctx.stroke();
-  const jaw = 0.08 + roar * 0.62 + Math.max(0, Math.sin(t * 2.4)) * 0.03;
-  ctx.save(); ctx.translate(40, -50); ctx.rotate(jaw);   // the lower jaw
-  ctx.fillStyle = TTHDINOC.rexLt; ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(92, -2); ctx.quadraticCurveTo(100, 12, 84, 18); ctx.lineTo(4, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-  if (roar > 0.2) { ctx.fillStyle = '#ff8fa0'; ctx.beginPath(); ctx.ellipse(46, 4, 30, 6, 0, Math.PI, 0); ctx.fill(); }
-  ctx.fillStyle = '#ffffff'; for (let q = 0; q < 5; q++) { ctx.beginPath(); ctx.moveTo(26 + q * 13, -3); ctx.lineTo(31 + q * 13, -12); ctx.lineTo(36 + q * 13, -3); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  ctx.restore();
-  ctx.fillStyle = TTHDINOC.rex;   // the skull
-  ctx.beginPath(); ctx.moveTo(18, -52); ctx.quadraticCurveTo(14, -98, 60, -100); ctx.lineTo(120, -92); ctx.quadraticCurveTo(142, -84, 138, -62); ctx.lineTo(132, -52); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; for (let q = 0; q < 6; q++) { ctx.beginPath(); ctx.moveTo(56 + q * 13, -53); ctx.lineTo(61 + q * 13, -43); ctx.lineTo(66 + q * 13, -53); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  ctx.fillStyle = TTHDINOC.rexDk; circle(126, -80, 3); ctx.fill();
-  const happy = o.happy;   // kind eyes with lashes: worried until the egg is home
-  ctx.fillStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(62, -80, 10, roar > 0.5 ? 7 : 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = C.ink; circle(65 + (nuz ? 2 : 0), -79 + nuz * 3, 4.6); ctx.fill(); ctx.fillStyle = '#ffffff'; circle(66.5, -81, 1.6); ctx.fill();
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; for (const a of [-2.3, -1.9, -1.5]) { ctx.beginPath(); ctx.moveTo(62 + Math.cos(a) * 10, -80 + Math.sin(a) * 11); ctx.lineTo(62 + Math.cos(a) * 16, -80 + Math.sin(a) * 17); ctx.stroke(); }
-  ctx.lineWidth = 3; ctx.beginPath(); if (roar > 0.5) { ctx.moveTo(48, -98); ctx.lineTo(74, -92); } else if (happy) { ctx.moveTo(50, -96); ctx.quadraticCurveTo(62, -100, 74, -96); } else { ctx.moveTo(50, -92); ctx.lineTo(74, -98); } ctx.stroke();
-  ctx.fillStyle = 'rgba(255,120,140,0.45)'; circle(84, -66, 6); ctx.fill();
-  ctx.restore();
-  ctx.restore();
-}
-function tthDinoDrawNest(st, t) {
-  const ph = st.ph, n = ph.c.nest, E = ph.end, e = ph.egg;
-  const roar = E && E.step >= 2 ? clamp(Math.min(E.roarT / 0.12, (1.3 - E.roarT) / 0.3), 0, 1) : 0;
-  const nuz = E && E.step >= 2 ? clamp((E.roarT - 1.5) / 0.6, 0, 1) * (0.85 + 0.15 * Math.sin(t * 3)) : 0;
-  tthDinoDrawRex(n.x + 200, n.y, t, { roar, nuzzle: nuz, happy: !!E });
-  // the nest: a bowl of twigs and ferns with two more eggs
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  tthDinoDrawLootAt(n.x - 20, n.y - 22, 0.8, -0.2, t); tthDinoDrawLootAt(n.x + 22, n.y - 20, 0.8, 0.25, t);
-  if (e.state === 'nest') tthDinoDrawLootAt(e.x, e.y, 0.95, e.rot + (E && E.landed ? Math.sin(t * 5) * 0.06 : 0), t);
-  ctx.fillStyle = '#8a5a30'; ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(n.x - 56, n.y - 20); ctx.quadraticCurveTo(n.x, n.y - 4, n.x + 56, n.y - 20); ctx.quadraticCurveTo(n.x + 52, n.y + 2, n.x + 36, n.y + 2); ctx.lineTo(n.x - 36, n.y + 2); ctx.quadraticCurveTo(n.x - 52, n.y + 2, n.x - 56, n.y - 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = '#c99a5a'; ctx.lineWidth = 2.5; for (let q = 0; q < 7; q++) { const qx = n.x - 44 + q * 14.5; ctx.beginPath(); ctx.moveTo(qx, n.y - 12 + (q % 2) * 3); ctx.lineTo(qx + 12, n.y - 3 - (q % 3) * 2); ctx.stroke(); }
-  ctx.strokeStyle = '#2f8f4a'; ctx.lineWidth = 3; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(n.x + s * 50, n.y - 14); ctx.quadraticCurveTo(n.x + s * 66, n.y - 30, n.x + s * 76, n.y - 20); ctx.stroke(); }
-  if (!E) { const bob = Math.sin(t * 5) * 4; ctx.save(); ctx.globalAlpha = 0.9; text('Nest', n.x, n.y - 70 + bob, 16, C.gold, 'center'); ctx.restore(); }
-}
-// an egg, rolled by rot (the core's own egg drawing, turned)
-function tthDinoDrawLootAt(x, y, s, rot, t) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); tthDrawLoot('egg', 0, 0, s, 0); ctx.restore(); }
-// the clearer's bone club (angle 0: straight up; it swings forward)
-function tthDinoDrawClub(x, y, face, a) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(face, 1); ctx.rotate(a); ctx.lineCap = 'round';
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24); ctx.stroke();
-  ctx.fillStyle = C.ink; circle(-4, -27, 6.5); ctx.fill(); circle(4, -27, 6.5); ctx.fill();
-  ctx.strokeStyle = TTHDINOC.bone; ctx.lineWidth = 5.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -24); ctx.stroke();
-  ctx.fillStyle = TTHDINOC.bone; circle(-4, -27, 4.6); ctx.fill(); circle(4, -27, 4.6); ctx.fill(); circle(0, 1, 3.4); ctx.fill();
-  ctx.restore();
-}
-function tthDinoArrow(x, y) {
-  ctx.fillStyle = C.gold; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(x - 10, y - 18); ctx.lineTo(x + 10, y - 18); ctx.lineTo(x + 10, y); ctx.lineTo(x + 18, y); ctx.lineTo(x, y + 18); ctx.lineTo(x - 18, y); ctx.lineTo(x - 10, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-}
-// in front of the Thief, behind the players: the rings where meteors will land, the loose egg
-function tthDinoDrawMid(st) {
-  const ph = st.ph, t = G.clock, e = ph.egg;
-  for (const m of ph.mets) {
-    if (m.state !== 'warn') continue;
-    const k = clamp(m.t / m.warn, 0, 1), pulse = 0.5 + 0.5 * Math.sin(t * (10 + k * 14));
-    ctx.fillStyle = 'rgba(40,20,30,' + (0.18 + 0.3 * k) + ')'; ctx.beginPath(); ctx.ellipse(m.x, m.gy + 2, m.r * (0.4 + 0.6 * k), 9 * (0.4 + 0.6 * k), 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,' + Math.round(90 + 110 * pulse) + ',60,' + (0.65 + 0.35 * pulse) + ')'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(m.x, m.gy + 2, m.r, 11, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,230,150,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([7, 7]); ctx.lineDashOffset = -t * 30;
-    ctx.beginPath(); ctx.ellipse(m.x, m.gy + 2, m.r - 8, 7, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    if (m.rock) { ctx.save(); ctx.globalAlpha = 0.5 + 0.4 * pulse; text('rock!', m.x, m.gy - 20, 14, '#ffffff', 'center'); ctx.restore(); }
-  }
-  if (e.state === 'loose') {
-    const wob = e.rest > 0 ? Math.sin(t * 9) * 0.16 * Math.max(0.3, 1 - e.rest * 0.4) : 0;
-    ctx.fillStyle = 'rgba(28,26,54,0.2)'; ctx.beginPath(); ctx.ellipse(e.x, tthDinoG(ph, e.x), 13, 3.5, 0, 0, Math.PI * 2); ctx.fill();
-    if (e.rest > 0.3) { ctx.fillStyle = 'rgba(255,197,61,' + (0.3 + 0.2 * Math.sin(t * 6)) + ')'; circle(e.x, e.y, 24); ctx.fill(); }
-    tthDinoDrawLootAt(e.x, e.y, 0.82, e.rot + wob, t);
-  }
-}
-// over the players: the egg in their hands, the bone club, meteors, the claw's aim, the fire wall, gold arrows
-function tthDinoDrawTop(st) {
-  const ph = st.ph, t = G.clock, e = ph.egg, cam = st.cam, ps = G.players, K = TTHDINO, th = ph.th;
-  const hid = tthDinoHolder(ph);
-  // (players are on screen between ticks: world = screen + camera)
-  for (const p of ps) {
-    if (!p.alive) continue;
-    const P = ph.P[p.id], px = p.x + p.w / 2 + cam.x, py = p.y + cam.y;
-    if (p.id === hid) {   // little hands on the egg
-      ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
-      const hy = P.duck ? py + 6 : py - 7; circle(px - 12, hy, 4); ctx.fill(); ctx.stroke(); circle(px + 12, hy, 4); ctx.fill(); ctx.stroke();
-    } else if (e.state !== 'thief' && !(e.by === p.id && (e.state === 'fly' || e.state === 'fall'))) {
-      const sw = P.swing > 0 ? 1 - P.swing / 0.24 : -1, a = P.post ? 1.5 : sw >= 0 ? -0.9 + Math.sin(sw * Math.PI) * 2.5 : -0.5 + Math.sin(t * 3 + p.id) * 0.06;
-      tthDinoDrawClub(px + p.face * 12, py + 15, p.face, a);
-      if (P.post) { ctx.strokeStyle = TTHDINOC.vine; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px + 12, py + 12); ctx.lineTo(P.post.x0 - K.postX, P.post.base - 34); ctx.stroke(); }
-    }
-  }
-  if (e.state === 'held' || e.state === 'fly' || e.state === 'fall') tthDinoDrawLootAt(e.x, e.y, 0.82, e.rot, t);
-  // the claw's aim: a dashed line and a ring on the egg
-  if ((th.mode === 'aim' || th.mode === 'dive') && hid >= 0) {
-    const cl = tthThiefPts(st.thief).claw, k = th.mode === 'dive' ? 1 : clamp(th.t / th.aim, 0, 1), pulse = 0.5 + 0.5 * Math.sin(t * (9 + 12 * k));
-    ctx.strokeStyle = 'rgba(255,95,109,' + (0.6 + 0.4 * pulse) + ')'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 40;
-    ctx.beginPath(); ctx.moveTo(cl.x, cl.y + 10); ctx.lineTo(e.x, e.y - 14); ctx.stroke(); ctx.setLineDash([]);
-    ctx.lineWidth = 3.5; circle(e.x, e.y, 26 - 6 * k + pulse * 2); ctx.stroke();
-    for (let q = 0; q < 4; q++) { const a = q * Math.PI / 2 + t * 2; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 20); ctx.lineTo(e.x + Math.cos(a) * 32, e.y + Math.sin(a) * 32); ctx.stroke(); }
-  }
-  // meteors on their way down (from the asteroid's side of the sky), and where they hit
-  for (const m of ph.mets) {
-    if (m.state === 'warn') {
-      const left = m.warn - m.t;
-      if (left > K.met.fall) continue;
-      const u = 1 - left / K.met.fall, x = m.x - 300 * (1 - u), y = m.gy - 620 * (1 - u);
-      ctx.fillStyle = 'rgba(255,170,70,0.7)'; ctx.beginPath(); ctx.moveTo(x - 62, y - 128); ctx.lineTo(x + 12, y - 8); ctx.lineTo(x - 12, y + 8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,235,160,0.9)'; ctx.beginPath(); ctx.moveTo(x - 34, y - 70); ctx.lineTo(x + 7, y - 5); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = TTHDINOC.hot; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; circle(x, y, 14); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 12, -0.4, Math.PI * 0.8); ctx.stroke();
-    } else {
-      const k = clamp(m.bt / 0.5, 0, 1);
-      ctx.save(); ctx.globalAlpha = 1 - k;
-      ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.ellipse(m.x, m.gy - 10, m.r * (0.5 + k), 44 * (0.5 + k * 0.8), 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 6 * (1 - k) + 1; ctx.beginPath(); ctx.ellipse(m.x, m.gy, m.r * (0.6 + k * 1.2), 14 * (0.6 + k), 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
-  }
-  // the start: the meteor that whizzes past the Thief
-  const I = ph.intro;
-  if (I.streak >= 0 && I.streak < 1.1) {
-    const u = I.streak / 0.7, c = st.thief, x = c.x - 60 - 420 * (1 - u), y = c.y - 40 - 400 * (1 - u);
-    ctx.fillStyle = 'rgba(255,170,70,0.7)'; ctx.beginPath(); ctx.moveTo(x - 74, y - 140); ctx.lineTo(x + 14, y - 10); ctx.lineTo(x - 14, y + 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = TTHDINOC.hot; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5; circle(x, y, 17); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 15, -0.4, Math.PI * 0.8); ctx.stroke();
-  }
-  tthDinoDrawFire(st, t);
-  // gold help: an arrow at what to do next
-  const o = ph.gate;
-  if (o && o.gold) tthDinoArrow(o.kind === 'vine' && !o.tied ? o.x0 - K.postX : o.kind === 'ledge' || tthDinoPit(o) ? o.x0 - 14 : (o.x0 + o.x1) / 2, o.top - 62 + Math.sin(t * 6) * 6);
-  if (!o && ph.goldOpen && !ph.end) { const f = ph.c.flags[ph.k], gx = f ? f.x : ph.c.nest.x, gy = f ? f.y - 150 : ph.c.nest.y - 110; if (gx < cam.x + W + 40) tthDinoArrow(gx, gy + Math.sin(t * 6) * 6); }
-  // hearts over the nest
-  if (ph.end && ph.end.step >= 2 && ph.end.roarT > 1.5) {
-    const n = ph.c.nest;
-    for (let q = 0; q < 4; q++) { const u = (t * 0.6 + q / 4) % 1, hx = n.x + Math.sin(u * 5 + q * 2) * 26 + (q - 1.5) * 16, hy = n.y - 60 - u * 80; ctx.save(); ctx.globalAlpha = 1 - u; text('♥', hx, hy, 18 + q * 2, '#ff6b8a', 'center'); ctx.restore(); }
-  }
-}
-// the wall of fire and smoke that creeps in from the left
-function tthDinoDrawFire(st, t) {
-  const F = st.ph.fire, cam = st.cam, x = F.x, top = cam.y, bot = cam.y + H;
-  if (x < cam.x - 60) {   // off screen behind: a warm glow at the left edge, stronger the closer it is
-    const a = clamp(1 - (cam.x - x) / 420, 0, 1) * (0.55 + 0.1 * Math.sin(t * 7));
-    if (a > 0.02) { const g = ctx.createLinearGradient(cam.x, 0, cam.x + 130, 0); g.addColorStop(0, 'rgba(255,110,40,' + a + ')'); g.addColorStop(1, 'rgba(255,110,40,0)'); ctx.fillStyle = g; ctx.fillRect(cam.x, top, 130, H); }
-    return;
-  }
-  const hg = ctx.createLinearGradient(x - 20, 0, x + 150, 0); hg.addColorStop(0, 'rgba(255,120,40,0.4)'); hg.addColorStop(1, 'rgba(255,120,40,0)');
-  ctx.fillStyle = hg; ctx.fillRect(x - 20, top, 170, H);
-  // smoke above and behind
-  for (let k = 0; k < 9; k++) {
-    const u = (t * 0.22 + k / 9) % 1, sx = x - 30 - (k % 3) * 46 + Math.sin(k * 3 + u * 5) * 16 - u * 30, sy = bot - 170 - u * 420;
-    ctx.fillStyle = 'rgba(60,46,58,' + 0.75 * (1 - u * 0.7) + ')'; circle(sx, sy, 44 + u * 40 + (k % 2) * 12); ctx.fill();
-  }
-  const body = ctx.createLinearGradient(0, bot - 330, 0, bot);
-  body.addColorStop(0, 'rgba(90,40,50,0.92)'); body.addColorStop(0.35, '#d8432a'); body.addColorStop(0.75, '#ff7a2a'); body.addColorStop(1, '#ffb347');
-  ctx.fillStyle = body; ctx.fillRect(cam.x - 30, top, Math.max(0, x - 40 - cam.x + 30), H);
-  // three layers of flame tongues along the front
-  for (const [off, col, amp, sp] of [[0, '#ff5a2a', 30, 6], [-24, '#ff9a3a', 22, 8], [-50, '#ffd86a', 15, 11]]) {
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x + off - 200, bot + 10); ctx.lineTo(x + off + 6, bot + 10);
-    let lx = x + off + 6, ly = bot + 10;
-    for (let q = 0; q <= 16; q++) {   // a wavy front of round tongues that leans back toward the top
-      const yy = bot - q * 26, lean = q * q * 0.55, tip = (q % 2 ? 1 : -0.45) * amp;
-      const nx = x + off - lean + tip + Math.sin(t * sp + q * 1.7) * 9;
-      ctx.quadraticCurveTo(lx, ly, (lx + nx) / 2, (ly + yy) / 2); lx = nx; ly = yy;
-    }
-    ctx.lineTo(x + off - 200, ly); ctx.closePath(); ctx.fill();
-  }
-  // flame tongues licking ahead along the ground
-  for (let k = 0; k < 4; k++) {
-    const u = (t * 1.3 + k * 0.27) % 1, fx = x + 4 + k * 13, fh = 26 + 30 * Math.sin(u * Math.PI), gy = tthDinoG(st.ph, fx + 8);
-    ctx.fillStyle = k % 2 ? '#ff9a3a' : '#ff5a2a';
-    ctx.beginPath(); ctx.moveTo(fx - 9, gy + 2); ctx.quadraticCurveTo(fx - 10, gy - fh * 0.5, fx + 6 + Math.sin(t * 9 + k) * 4, gy - fh); ctx.quadraticCurveTo(fx + 12, gy - fh * 0.4, fx + 11, gy + 2); ctx.closePath(); ctx.fill();
-  }
-  // sparks blown ahead
-  for (let k = 0; k < 10; k++) {
-    const u = (t * (0.5 + (k % 4) * 0.13) + k * 0.19) % 1;
-    ctx.fillStyle = 'rgba(255,' + (190 + (k % 3) * 25) + ',90,' + (1 - u) + ')'; circle(x - 10 + u * (90 + (k % 3) * 50), bot - 60 - ((k * 53) % 300) - Math.sin(u * 3) * 30, 2 + (k % 3)); ctx.fill();
-  }
-}
-// the track along the bottom: the fire, both players, the egg, the flags and the nest
-function tthDinoHud(st) {
-  const ph = st.ph, c = ph.c, big = tthBig(), t = G.clock;
-  if (G.introT > 0 || st.idle || (st.cut && st.cut.kind !== 'leave')) return;
-  const w = big ? 440 : 340, hgt = big ? 12 : 8, x0 = W / 2 - w / 2, y = H - (big ? 24 : 17), z = big ? 1.4 : 1;
-  const X = x => x0 + clamp(x / c.nest.x, 0, 1) * w;
-  ctx.save();
-  if (G.players.some(p => p.alive && p.y + p.h > y - hgt - 14 && p.x + p.w > x0 - 20 && p.x < x0 + w + 30)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(30,20,66,0.8)'; rr(x0 - 14 * z, y - hgt - 5 * z, w + 40 * z, hgt * 2 + 10 * z, hgt + 5 * z); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)'; rr(x0, y - hgt / 2, w, hgt, hgt / 2); ctx.fill();
-  const fx = X(ph.fire.x);
-  if (fx > x0 + 1) { const g = ctx.createLinearGradient(x0, 0, fx, 0); g.addColorStop(0, '#c2402a'); g.addColorStop(1, '#ffb347'); ctx.fillStyle = g; rr(x0, y - hgt / 2, fx - x0, hgt, hgt / 2); ctx.fill(); }
-  ctx.fillStyle = '#ffd86a'; ctx.beginPath(); ctx.moveTo(fx - 5 * z, y + hgt / 2); ctx.quadraticCurveTo(fx - 7 * z, y - 4 * z, fx, y - (11 + Math.sin(t * 9) * 2) * z); ctx.quadraticCurveTo(fx + 7 * z, y - 4 * z, fx + 5 * z, y + hgt / 2); ctx.closePath(); ctx.fill();
-  for (const f of c.flags) { const qx = X(f.x); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(qx, y + hgt / 2); ctx.lineTo(qx, y - 11 * z); ctx.stroke(); ctx.fillStyle = f.got ? C.gold : '#5fbf5a'; ctx.beginPath(); ctx.moveTo(qx, y - 11 * z); ctx.lineTo(qx + 8 * z, y - 7.5 * z); ctx.lineTo(qx, y - 4 * z); ctx.closePath(); ctx.fill(); }
-  tthDinoDrawLootAt(x0 + w + 13 * z, y - 1, 0.42 * z, 0, t);   // the nest at the end
-  const e = ph.egg, cam = st.cam;
-  for (const p of G.players) { ctx.fillStyle = PCOL[p.id]; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; circle(X(p.x + p.w / 2 + cam.x), y + (p.id ? 2 : -2) * z, 4.6 * z); ctx.fill(); ctx.stroke(); }
-  if (e.state !== 'thief' && e.state !== 'nest') { ctx.fillStyle = '#f6efd8'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X(e.x), y - 8 * z, 3.4 * z, 4.4 * z, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-  ctx.restore();
-}
+/* the pictures of this era are in art-dino.js */
 
 /* ---------- sounds ---------- */
 Sfx.extra.tthDinoCrack = function (p) { this.tone(700 * p, 0.05, 'square', 0.045, 300); this.tone(180, 0.09, 'triangle', 0.06, 90, 0.01); };
@@ -1685,5 +975,6 @@ tthRoom('dino', {
   act: { label: 'toss', labels: ['toss', 'smash'] },
   tip: 'One carries the egg (small hops only), one clears the way: smash, shoo, pull vines. Toss the egg at ledges!',
   legend: TTH_PHASES.dino.legend(),
-  map: TTH_EMPTY_MAP,
+  map: TTH_EMPTY_MAP, noTiles: true,
+  cam: { zoom: 1.2, min: 1, look: 70, pad: [110, 60], leash: false, y: 0.68 },   // (closer than the rest: small heroes, a big jungle)
 });

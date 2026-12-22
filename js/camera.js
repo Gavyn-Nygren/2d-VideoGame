@@ -21,6 +21,9 @@
                                      onLeft(p) is called for one who is pushed off (default: kill)
      Cam.punch(k)                    a quick push in (0.04 light .. 0.12 heavy)
      Cam.kick(x, y)                  a jolt that way in px (a landing, a cannon)
+     Cam.shot = { x, y, w, h, t, min }  a director's camera, set every step: this box, for t more seconds (min: how far out it
+                                     may go, default zoom 0.5)
+     Cam.roll = 0.2                  the whole picture leans, in radians (a ship heeling over). HUD.prompt's `at` spots don't lean
    For drawing:
      Cam.on, Cam.x, Cam.y, Cam.z     the picture's top-left corner in the level, and the zoom (0, 0, 1 with no camera)
      Cam.view()                      { x, y, w, h } of the level the picture shows: skip what is outside it
@@ -31,7 +34,7 @@
 
 const CAM_BASE = { zoom: 1.4, min: 0.8, look: 90, pad: [150, 95], leash: true, y: 0.56, onLeft: null };
 const Cam = {
-  on: false, x: 0, y: 0, z: 1, cfg: CAM_BASE, _art: 1, lead: null, auto: 0,
+  on: false, x: 0, y: 0, z: 1, roll: 0, cfg: CAM_BASE, _art: 1, lead: null, auto: 0,
   cx: 0, cy: 0, _z: 1, lx: 0, foot: [0, 0], shot: null, box: null, _p: 0, kx: 0, ky: 0,
 
   // a level or room was loaded
@@ -39,7 +42,7 @@ const Cam = {
     const L = G.level, d = L.def;
     this.on = !!d.cam; this.cfg = Object.assign({}, CAM_BASE, typeof d.cam === 'object' ? d.cam : null);
     this._art = this.cfg.zoom; this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
-    this.lead = null; this.auto = 0; this.shot = null; this.box = null; G.camX = 0;
+    this.lead = null; this.auto = 0; this.shot = null; this.box = null; this.roll = 0; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
     const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place();
@@ -52,7 +55,7 @@ const Cam = {
   // where the picture would like to be: its middle and zoom
   want() {
     const f = this.cfg, W0 = this.mapW(), H0 = this.mapH();
-    if (this.shot) { const s = this.shot; return { cx: s.x + s.w / 2, cy: s.y + s.h / 2, z: clamp(Math.min(W / s.w, H / s.h), Math.max(0.5, W / W0, H / H0), 1.8) }; }
+    if (this.shot) { const s = this.shot; return { cx: s.x + s.w / 2, cy: s.y + s.h / 2, z: clamp(Math.min(W / s.w, H / s.h), Math.max(s.min || 0.5, W / W0, H / H0), 1.8) }; }
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
     for (const p of G.players) {
       if (!p.alive && !(p.respawnT > 0 && p.respawnT < 0.45)) continue;   // (just before someone comes back, make room for them)
@@ -62,8 +65,9 @@ const Cam = {
     if (!n) return { cx: this.cx, cy: this.cy, z: this._z };
     if (this.lead) { x0 = Math.min(x0, this.lead.x); x1 = Math.max(x1, this.lead.x); y0 = Math.min(y0, this.lead.y); y1 = Math.max(y1, this.lead.y); }
     const z = clamp(Math.min(W / (x1 - x0 + f.pad[0] * 2), H / (y1 - y0 + f.pad[1] * 2)), Math.max(f.min, W / W0, H / H0), Math.max(f.zoom, W / W0, H / H0));
-    // the pair stands a little below the middle, so there is more to see above them
-    return { cx: (x0 + x1) / 2 + this.lx, cy: (y0 + y1) / 2 - (f.y - 0.5) * H / z, z };
+    // the pair stands a little below the middle, so there is more to see above them (but far apart, the lower one keeps some ground under the feet)
+    const room = Math.max(0, H / z / 2 - (y1 - y0) / 2 - 56);
+    return { cx: (x0 + x1) / 2 + this.lx, cy: (y0 + y1) / 2 - Math.min((f.y - 0.5) * H / z, room), z };
   },
   step(dt) {
     if (!this.on) return;
@@ -88,9 +92,9 @@ const Cam = {
       if (this.auto && p.x < l) {
         moveX(p, l - p.x, true); p.vx = Math.max(p.vx, this.auto);
         if (p.x < l - 14) { if (f.onLeft) f.onLeft(p); else kill(p); }
-      } else if (f.leash) {
-        if (p.x < l && p.x > l - 60) { moveX(p, l - p.x, true); p.vx = Math.max(0, p.vx); }
-        else if (p.x > r && p.x < r + 60) { moveX(p, r - p.x, true); p.vx = Math.min(0, p.vx); }
+      } else if (f.leash) { // (small steps: a big one would jump into a wall)
+        if (p.x < l && p.x > l - 60) { moveX(p, Math.min(9, l - p.x), true); p.vx = Math.max(0, p.vx); }
+        else if (p.x > r && p.x < r + 60) { moveX(p, Math.max(-9, r - p.x), true); p.vx = Math.min(0, p.vx); }
       }
     }
   },
@@ -114,6 +118,7 @@ const Cam = {
   // the level's own coordinates from here on (render() calls it, and a level may, to draw backdrop pieces of its own)
   apply() {
     if (!this.on) { ctx.translate(-Math.round(G.camX || 0), 0); return; }
+    if (this.roll) { ctx.translate(W / 2, H / 2); ctx.rotate(this.roll); ctx.translate(-W / 2, -H / 2); }
     const s = canvas.width / W; // (the corner sits on a whole pixel, so cached pictures don't shimmer)
     ctx.scale(this.z, this.z); ctx.translate(-Math.round(this.x * this.z * s) / (this.z * s), -Math.round(this.y * this.z * s) / (this.z * s));
   },

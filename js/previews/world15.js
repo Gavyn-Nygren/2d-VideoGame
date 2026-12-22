@@ -94,84 +94,26 @@ if (typeof definePreview === 'function') {
   // ----- END 15-3 Moon Buggy Crew preview -----
   //
   // ----- BEGIN 15-4 Planet Hop Race preview -----
-  // Pip and Bo race across three little planets: run round, hop over, Pip's jet puff wins it, the rocket takes off
-  const pw15HopPlanets = [{ x: 58, y: 132, r: 30, col: '#7fd0ff', dk: '#4a8fc4' }, { x: 160, y: 98, r: 24, col: '#ff9ccf', dk: '#c9659c' },
-    { x: 266, y: 128, r: 30, col: '#ffd36b', dk: '#c99a32' }];
-  function pw15HopSky(v, t) {
-    const ctx = v.ctx, g = ctx.createLinearGradient(0, 0, 0, v.H);
-    g.addColorStop(0, '#1b1640'); g.addColorStop(1, '#3b2a6e'); ctx.fillStyle = g; ctx.fillRect(0, 0, v.W, v.H);
-    for (let k = 0; k < 40; k++) {
-      const tw = 0.5 + 0.5 * Math.sin(t * 3 + k * 1.7);
-      ctx.globalAlpha = 0.35 + 0.5 * tw; v.fillCircle(v.rand(k) * v.W, v.rand(k + 50) * v.H, 0.6 + v.rand(k + 99) * 1.1, '#fff');
-    }
-    ctx.globalAlpha = 1;
-  }
-  function pw15HopPlanet(v, q) {
-    const ctx = v.ctx;
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); v.circle(q.x, q.y, q.r + 22); ctx.stroke(); ctx.setLineDash([]);
-    const g = ctx.createRadialGradient(q.x - q.r * 0.35, q.y - q.r * 0.4, 2, q.x, q.y, q.r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, q.col); g.addColorStop(1, q.dk);
-    ctx.fillStyle = g; v.circle(q.x, q.y, q.r); ctx.fill();
-    ctx.fillStyle = 'rgba(40,30,80,0.2)'; v.circle(q.x + q.r * 0.3, q.y + q.r * 0.25, q.r * 0.16); ctx.fill(); v.circle(q.x - q.r * 0.4, q.y + q.r * 0.35, q.r * 0.1); ctx.fill();
-    // a sleepy smile
-    ctx.strokeStyle = v.c.ink; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(q.x + s * q.r * 0.25, q.y - q.r * 0.05, 2, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(q.x, q.y + q.r * 0.12, 3.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  }
-  // a hero with feet at (x, y), tipped by rot (feet toward the planet)
-  function pw15HopHero(v, id, x, y, rot, o) {
-    const ctx = v.ctx; ctx.save(); ctx.translate(x, y); ctx.rotate(rot); v.hero(id, 0, 0, Object.assign({ s: 0.62, shadow: false }, o)); ctx.restore();
-  }
-  // where a runner is at time k (seconds into the loop): legs of running round a planet and jumping to the next
-  function pw15HopWhere(id, t) {
-    const P = pw15HopPlanets, d = id ? 0.16 : 0; // Bo a little behind
-    const legs = [
-      { run: 0, a0: -2.4, a1: -0.7, t0: 0, t1: 0.75 + d },
-      { hop: 0, from: -0.7, to: 1, la: -2.3, t0: 0.75 + d, t1: 1.45 + d },
-      { run: 1, a0: -2.3, a1: -0.6, t0: 1.45 + d, t1: 2.1 + d },
-      { hop: 1, from: -0.6, to: 2, la: -2.4, t0: 2.1 + d, t1: id ? 3.15 : 2.75, puff: !id },
-      { run: 2, a0: -2.4, a1: id ? -2.0 : -1.62, t0: id ? 3.15 : 2.75, t1: id ? 3.6 : 3.1 },
-    ];
-    for (const L of legs) {
-      if (t > L.t1 && L !== legs[legs.length - 1]) continue;
-      const k = Math.max(0, Math.min(1, (t - L.t0) / (L.t1 - L.t0)));
-      if (L.run != null) {
-        const q = P[L.run], a = L.a0 + (L.a1 - L.a0) * k;
-        return { x: q.x + Math.cos(a) * q.r, y: q.y + Math.sin(a) * q.r, rot: a + Math.PI / 2, air: false, k };
-      }
-      const q = P[L.hop], n = P[L.to], sx = q.x + Math.cos(L.from) * q.r, sy = q.y + Math.sin(L.from) * q.r;
-      const ex = n.x + Math.cos(L.la) * n.r, ey = n.y + Math.sin(L.la) * n.r, cx = (sx + ex) / 2, cy = Math.min(sy, ey) - 42;
-      const u = 1 - k, x = u * u * sx + 2 * u * k * cx + k * k * ex, y = u * u * sy + 2 * u * k * cy + k * k * ey;
-      return { x, y, rot: (L.from + Math.PI / 2) * u + (L.la + Math.PI / 2) * k, air: true, k, puff: L.puff && k > 0.35 && k < 0.7, vx: ex - sx };
-    }
-  }
-  function pw15HopRocket(v, x, y, lift, who) {
-    const ctx = v.ctx; ctx.save(); ctx.translate(x, y - lift);
-    if (lift > 0) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.moveTo(-5, 0); ctx.quadraticCurveTo(0, 14 + Math.sin(v.t * 40) * 3, 5, 0); ctx.fill(); }
-    ctx.fillStyle = '#f7f4ff'; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-9, -20, 0, -36); ctx.quadraticCurveTo(9, -20, 7, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ff5f6d'; ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-12, 4); ctx.lineTo(-8, -10); ctx.fill(); ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(12, 4); ctx.lineTo(8, -10); ctx.fill();
-    v.fillCircle(0, -19, 5, '#8fdcff'); if (who != null) v.fillCircle(0, -18.5, 3.4, who ? v.c.bo : v.c.pip);
-    ctx.restore();
-  }
+  // Out of the woods, over a cake: Bo dives into the black hole and is slung ahead, Pip catches the comet, rides it past and
+  // steps off into the rocket. Paintings from the level (PHOPart), at 0.42 of their size.
+  const pw15Hop = { K: 0.42, W: [[62, 138, 96, 'rock', 1, 0], [184, 126, 72, 'rock', 4, 2], [306, 146, 78, 'rock', 3, 2], [430, 128, 74, 'gear', 5, 2], [556, 146, 104, 'finish', 1, 6]], path: null };
   definePreview('Planet Hop Race', {
-    blurb: 'Run round tiny planets and hop to the next. First to the rocket wins!',
-    loop: 5, still: 2.45,
+    blurb: 'Tiny worlds, each with its own pull. Run round, jump across, ride the comet. First to the rocket wins!',
+    loop: 7, still: 3.55,
     draw(v, t) {
-      const ctx = v.ctx, P = pw15HopPlanets, rk = { x: P[2].x, y: P[2].y - P[2].r };
-      pw15HopSky(v, t);
-      P.forEach(q => pw15HopPlanet(v, q));
-      const lift = t > 3.75 ? Math.pow(t - 3.75, 2) * 70 : 0, inside = t > 3.6;
-      pw15HopRocket(v, rk.x, rk.y, lift, inside ? 0 : null);
-      for (const id of [1, 0]) {
-        if (id === 0 && inside) continue;
-        const w = pw15HopWhere(id, t);
-        if (w.puff) { const ang = w.rot + Math.PI / 2 + 0.6; for (let k = 0; k < 3; k++) v.fillCircle(w.x + Math.cos(ang) * (8 + k * 6), w.y + Math.sin(ang) * (8 + k * 6), 4 - k, k ? 'rgba(255,255,255,0.7)' : '#ffb347'); }
-        const mood = t > 3.7 ? (id ? 'wow' : 'joy') : w.air ? 'wow' : 'grit';
-        pw15HopHero(v, id, w.x, w.y, w.rot, { face: 1, mood, sq: w.air ? -0.15 : Math.sin(t * 22 + id) * 0.08 });
-        if (w.puff && id === 0) v.pill('boost!', w.x, w.y - 30, { size: 9, col: v.c.gold });
-      }
-      if (t > 3.6) { v.confetti(rk.x, rk.y - 20, v.seg(t, 3.6, 4.9)); v.sparkle(rk.x - 20, rk.y - 40, v.seg(t, 3.7, 4.3), v.c.gold); }
-      if (t > 3.8) v.label('Pip wins!', v.W / 2, 26, 18, v.c.pip);
+      const ctx = v.ctx, Q = pw15Hop, K = Q.K, e = v.ease, L = v.lerp, cam = L(0, 400, e.inOut(v.seg(t, 1.3, 5))), on = (i, a, d = 0) => { const [x, y, r] = Q.W[i]; return [x + Math.cos(a) * (r * K + d), y + Math.sin(a) * (r * K + d), a + 1.5708]; }; v.scene('phsprout', cam * 2);
+      if (!Q.path) { const p = []; for (let i = 0; i < 170; i++) { const x = -60 + i * 5.88, u = (x + 60) / 760; p.push([x / K, (L(-30, 92, e.out(v.clamp(u * 2.6, 0, 1))) + Math.sin(u * 14) * 5 - v.clamp((x - 430) / 90, 0, 1) * 34) / K]); } Q.path = { p, d: 14, L: 169 * 14, t0: 0 }; }
+      ctx.save(); ctx.translate(-cam, 0); Q.W.forEach(([x, y, r, kind, sys, ci], i) => { if (x - cam < -90 || x - cam > 410) return; const q = { r, kind, ci, seed: 5 + i * 3, pads: [], goo: [], vents: [], spin: 0 }, m = r + 84; v.pic('w' + i, [-m, -m, m, m], c => PHOPart.planet(c, q, sys), x, y, K, { rot: kind === 'gear' ? t * 0.6 : 0 }); });
+      // the hole, the comet (its place worked out like in the race), the rocket
+      const ct = t + 0.12, cu = ct * PHOP.comet.v / 14 - 28, ci = v.clamp(Math.floor(cu), 0, 168), cp = Q.path.p[ci], cx = cp[0], cy = cp[1], fly = Math.max(0, t - 5.35), rx = Q.W[4][0], ry = Q.W[4][1] - Q.W[4][2] * K; ctx.save(); ctx.scale(K, K); if (cam < 330) v.game(() => PHOPart.hole({ x: 222 / K, y: 34 / K }, t, null)); if (cu > 2 && cu < 167) v.game(() => PHOPart.comet(null, { path: Q.path, cx, cy }, ct - 28 * 14 / PHOP.comet.v)); ctx.restore();
+      const lift = fly * fly * 90; if (fly > 0) { ctx.fillStyle = '#ffb04a'; ctx.beginPath(); ctx.moveTo(rx - 5, ry - lift); ctx.quadraticCurveTo(rx, ry - lift + 34 + Math.sin(t * 60) * 5, rx + 5, ry - lift); ctx.fill(); for (let i = 0; i < 5; i++) v.puff(rx + (i - 2) * 11, ry + 2, v.clamp(fly * 1.1 - i * 0.05, 0, 1)); } v.pic('arch', [-115, -190, 115, 60], c => PHOPart.arch(c, 104, 'FINISH', '#e0503f', '#ffd35a'), rx, ry, K); v.pic('rocket', [-45, -128, 45, 22], c => PHOPart.rocket(c), rx, ry - lift - 2, K);
+      // where the two are: runs round a world, hops, the hole, the comet
+      const run = (i, a0, a1, u) => on(i, L(a0, a1, u)), hop = (A, B, u, h) => [L(A[0], B[0], u), L(A[1], B[1], u) - Math.sin(u * 3.14) * h, L(A[2], B[2], u)], S = (a, b) => v.seg(t, a, b), top = [cx * K, cy * K - 13, 0.15], bo = t < 0.75 ? run(0, -2.3, -0.75, S(0, 0.75)) : t < 1.3 ? hop(on(0, -0.75), on(1, -2.4), S(0.75, 1.3), 24) : t < 1.8 ? run(1, -2.4, -1.35, S(1.3, 1.8)) : t < 2.2 ? hop(on(1, -1.35), [222, 40, 0.4], S(1.8, 2.2), 12) : t < 3.05 ? [222 + Math.cos(t * 13) * 17, 34 + Math.sin(t * 13) * 11 + 6, t * 15] : t < 3.7 ? hop([222, 34, 1.4], on(3, -1.7), S(3.05, 3.7), 20) : t < 4.3 ? run(3, -1.7, -0.7, S(3.7, 4.3)) : t < 5 ? hop(on(3, -0.7), on(4, -2.75), S(4.3, 5), 26) : run(4, -2.75, -2.1, S(5, 5.6));
+      const pip = t < 1 ? run(0, -2.75, -0.75, S(0, 1)) : t < 1.6 ? hop(on(0, -0.75), on(1, -2.4), S(1, 1.6), 26) : t < 2.25 ? run(1, -2.4, -0.95, S(1.6, 2.25)) : t < 2.85 ? hop(on(1, -0.95), top, e.out(S(2.25, 2.85)), 14) : t < 4.72 ? top : hop([top[0], top[1], 0.15], [rx - 4, ry - 10, 0.1], S(4.72, 5.3), 16);
+      if (t > 3.05 && t < 3.75) { const u = S(3.05, 3.7); ctx.save(); ctx.globalAlpha = 0.8 * (1 - u * 0.5); ctx.strokeStyle = '#a8ccff'; ctx.lineCap = 'round'; for (const [w, n] of [[9, 4], [4, 7]]) { ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= n; i++) { const p = hop([222, 34, 0], on(3, -1.7), Math.max(0, u - i * 0.06), 20); ctx.lineTo(p[0], p[1] - 9); } ctx.stroke(); } ctx.restore(); }
+      for (const id of [1, 0]) { if (!id && t > 5.3) continue; const [x, y, r] = id ? bo : pip, hole = id && t > 2.2 && t < 3.05, air = id ? t > 0.75 && t < 1.3 || t > 1.8 && t < 3.7 || t > 4.3 && t < 5 : t > 1 && t < 1.6 || t > 2.25 && t < 2.85 || t > 4.72; ctx.save(); ctx.translate(x, y); ctx.rotate(r); v.hero(id, 0, 0, { s: hole ? 0.46 : 0.56, face: 1, shadow: false, air, vx: air || !id && t > 2.85 ? 0 : 150, pose: !id && t > 2.85 && t < 4.72 ? 'cheer' : id && t > 5.6 ? 'cheer' : '', mood: hole ? 'dizzy' : air || !id && t > 2.8 ? 'wow' : 'grit' }); ctx.restore(); }
+      if (t > 2.8 && t < 3.6) { ctx.globalAlpha = 1 - S(3.2, 3.6); v.label('RIDE IT!', cx * K - 6, cy * K - 48, 15, '#bff4ff'); ctx.globalAlpha = 1; } if (fly > 0) { v.confetti(rx, ry - 40, v.clamp(fly / 1.4, 0, 1)); } ctx.restore();
+      if (fly > 0.35) v.label('Pip is home first!', v.W / 2, 28, 18, v.c.pip); const k = t < 0.3 ? 1 - t / 0.3 : S(6.7, 7); if (k > 0) { ctx.fillStyle = 'rgba(8,24,28,' + k + ')'; ctx.fillRect(0, 0, 320, 180); }
     },
   });
   // ----- END 15-4 Planet Hop Race preview -----

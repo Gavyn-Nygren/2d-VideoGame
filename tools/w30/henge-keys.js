@@ -3,7 +3,7 @@
 // the hints name each device's own keys?   node tools/w30/henge-keys.js [--shots]
 //   kb     two people on one keyboard: real key events with the page's own loop running (G.manual false) for a few
 //          seconds (walk, jump, push), then a scripted "person" pair on real keys: one pushes, the other carries logs
-//          from the back over the stone to the front; then the same after the jobs swapped at the first rest post
+//          from the back over the stone to the front; then the same after the first rest post
 //   pad    the same pair on two stubbed controllers (navigator.getGamepads): stick, A (jump), X (action)
 //   touch  the same pair on an 844x390 phone: the ◀ ▶ ▲ pads and the round buttons (pointer events)
 //   solo   1-player mode on the keyboard, both ways round: the person's hints name keys, the computer's say what it
@@ -60,7 +60,7 @@ fs.mkdirSync(out, { recursive: true });
     const run = s => page.evaluate(s2 => window.__run(s2), s);
     const wait = ms => page.waitForTimeout(ms);
     const shot = async name => { if (shots || name === 'touch') await page.screenshot({ path: path.join(out, 'keys-' + name + '.png') }); };
-    // the computer pair plays on to the first rest post (the jobs swap there), then people take over again
+    // the computer pair plays on to the first rest post, then people take over again
     const toPost = () => page.evaluate(() => { const P = window.__pipbo, G = P.G; G.cpuOn = [true, true]; let n = 0; while ((G.mst.ph.leg < 1 || G.mst.celebT > 0) && n++ < 120 * 150) P.step(P.DT); G.cpuOn = [false, false]; for (const p of G.players) { for (const k in p.input) p.input[k] = false; p.pendingAct = p.pendingJump = false; } });
 
     /* one "press" per device: dev(id, what, on) with what = left | right | jump | act */
@@ -114,7 +114,7 @@ fs.mkdirSync(out, { recursive: true });
       await letGo(); await run(0.1);
       return { s, t };
     };
-    const names = { kb: [/\bF\b/, /→/, /\bD\b/, /\//], pad: [/./, /stick/, /stick/, /./], touch: [/round button/, /▶/, /▶/, /round button/] }[mode];
+    const names = { kb: [/\bF\b/, /→/], pad: [/./, /stick/], touch: [/round button/, /▶/] }[mode];
 
     if (mode !== 'solo') {
       if (mode === 'kb') {
@@ -147,14 +147,13 @@ fs.mkdirSync(out, { recursive: true });
       const r1 = await pair(50, s => s.carried[0] >= 2 && s.sx >= 700);
       check(mode, 'leg 1: Bo pushes, Pip grabs logs, jumps on the stone and drops them in front', r1.s.carried[0] >= 2 && r1.s.sx >= 700, `${r1.t.toFixed(1)} s, stone ${a.sx} -> ${r1.s.sx}, carried ${r1.s.carried.join('/')}, thuds ${r1.s.thuds}`);
       await shot(mode + '-leg1');
-      // leg 2: the jobs are swapped
+      // leg 2: the same jobs
       await toPost(); await run(2.2);
       const m = await S();
-      check(mode, 'after the rest post the jobs swap: Pip pushes, Bo fetches logs (labels)', m.leg === 1 && m.pusher === 0 && m.labels.join() === 'shoo,grab' && (!touch || m.btn.join() === 'shoo,grab'), m.labels.join('/'));
-      check(mode, 'swap hints name the new keys', names[2].test(m.hints[0]) && m.hints[0].includes(m.keys[0].right) && names[3].test(m.hints[1]) && m.hints[1].includes(m.keys[1].act), m.hints.join(' | '));
-      const c0 = m.carried[1];
-      const r2 = await pair(40, s => s.carried[1] >= c0 + 1 && s.sx >= m.sx + 150);
-      check(mode, 'leg 2: Pip pushes, Bo carries a log to the front', r2.s.carried[1] >= c0 + 1 && r2.s.sx >= m.sx + 150, `${r2.t.toFixed(1)} s, stone ${m.sx} -> ${r2.s.sx}, carried ${r2.s.carried.join('/')}`);
+      check(mode, 'after the rest post both keep their jobs: Bo pushes, Pip fetches logs (labels)', m.leg === 1 && m.pusher === 1 && /^(grab|drop),shoo$/.test(m.labels.join()), m.labels.join('/'));
+      const c0 = m.carried[0];
+      const r2 = await pair(40, s => s.carried[0] >= c0 + 1 && s.sx >= m.sx + 150);
+      check(mode, 'leg 2: Bo pushes, Pip carries a log to the front', r2.s.carried[0] >= c0 + 1 && r2.s.sx >= m.sx + 150, `${r2.t.toFixed(1)} s, stone ${m.sx} -> ${r2.s.sx}, carried ${r2.s.carried.join('/')}`);
       if (mode !== 'kb') {   // the page's own loop polls this device too
         await page.evaluate(() => { window.__pipbo.G.manual = false; });
         const e = await S(); await dev(0, 'left', true); await wait(500); const f = await S(); await letGo();
