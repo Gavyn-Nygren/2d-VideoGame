@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -81,7 +81,11 @@ const Terra = {
   // Nearest first: the ring just past the picture, then further out while there is room to keep it
   ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back) {
     const t0 = performance.now(), J = this.job;
-    if (J) { if (J.back !== !!back) return; do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3); return; }
+    if (J) {
+      if (J.back !== !!back || this.rest-- > 0) return;
+      do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3);
+      this.rest = Quill.on() ? Math.min(5, Math.floor((performance.now() - t0) / 5)) : 0; return; // (one step of a hand-drawn ground takes longer: a few frames of rest after it)
+    }
     if (!Cam.on) return;
     for (let r = 1; r <= 4; r++) {
       if (r > 1 && this.painted > this.max * 0.75) return;

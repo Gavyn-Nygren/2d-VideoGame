@@ -330,7 +330,7 @@ function pvGeneric(v, t, l) {
 const pvWarned = new Set();
 function pvDrawLevel(v, i, t) {
   const l = LEVELS[i], spec = previewFor(i), ctx = v.ctx;
-  if (l.drawn && !Quill._force) return Quill.with(() => pvDrawLevel(v, i, t)); // (a hand-drawn level: its preview comes from the same pen, js/quill.js)
+  if (!Quill._force) return Quill[l.drawn ? 'with' : 'without'](() => pvDrawLevel(v, i, t)); // (a hand-drawn level: its preview comes from the same pen, js/quill.js. Any other never does, whatever level is loaded)
   v.setWorld(l.world); v.level = l;
   const loop = (spec && spec.loop) || 4.5, tt = ((t % loop) + loop) % loop;
   v.t = tt;
