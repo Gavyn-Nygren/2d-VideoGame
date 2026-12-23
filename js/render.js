@@ -234,11 +234,12 @@ function artSprite(key, w, h, ox, oy, paint, k) {
   const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
   let sp = _sprites.get(key);
   if (!sp) {
+    if (drawn && Quill.later()) return Quill.none; // (the level is just opening, or this is not in the picture yet: painted a frame or two later)
     if (_sprites.size > 3000) _sprites.clear();
     // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
     const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2);
     sp = document.createElement('canvas'); sp.width = Math.ceil(px + (w - ox) * s2); sp.height = Math.ceil(py + (h - oy) * s2);
-    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); paint(drawn ? Quill.wrap(c) : c);
+    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
     sp.px = px; sp.py = py; sp.k = kk;
     _sprites.set(key, sp);
   }
@@ -1981,6 +1982,7 @@ function render(dt) {
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
   K3D.leave(); // (does nothing unless a 3D scene was up)
   if (G.mode === 'title') { Lumen.begin(); TitleScene.render(dt || 0); return; } // the view over the worlds behind the title and menus (js/title-scene.js)
+  Quill.opening();
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
@@ -2038,6 +2040,7 @@ function render(dt) {
   if (G.mode !== 'title') drawHook('printPage');
   if (G.mode !== 'title') { drawHUD(); HUD.draw(dt || 0); drawMatchOverlay(); drawIntro(); }
   ctx.restore();
+  Quill.ahead();
 }
 // Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
 function drawParticlesPlain() {

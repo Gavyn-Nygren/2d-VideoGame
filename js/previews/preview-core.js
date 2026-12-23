@@ -27,6 +27,7 @@
    -1 left), sq (squash: + wide, - tall), rot, mood ('happy' 'blink' 'joy' 'dizzy' 'wow' 'grit' or the game's 'scared' 'sad'
    'fierce' 'sleepy'), pose ('sit' in a seat, 'hang', 'carry', 'push', 'cheer', 'none' ...), hands, vx (runs on the spot, in
    game px a second), air (true, false), gaze, alpha, shadow false.
+   In a hand-drawn level (drawn: true) all of these paint with the pen of js/quill.js, and v.scene shows the drawn scene.
    v.game(fn) runs fn with the game's own drawing (Brush, Props' painters, anything that uses ctx) on the preview.
    Effects and text: v.text(str, x, y, size, col, align), v.label(str, x, y, size, col) (outlined), v.pill(str, x, y, o),
    (v.pill's o: size, bg, col, align 'left'|'right'|'center', body false for the display font)
@@ -56,12 +57,12 @@ function pvGame(v, fn, theme) {
 // not all there yet), everywhere else at once
 const pvBacks = new Map();
 function pvBack(v, name) {
-  const k = name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
+  const k = (Quill.on() ? 'Q|' : '') + name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
   let q = pvBacks.get(k); if (q) pvBacks.delete(k);
   else { while (pvBacks.size >= 8) pvBacks.delete(pvBacks.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
   pvBacks.set(k, q);
   if (!q.done) pvGame(v, () => {
-    if (!q.steps) q.steps = Backdrop.build(q, SCENES[name], 0.62);
+    if (!q.steps) q.steps = Backdrop.build(q, Backdrop.def(name), 0.62);
     do q.done = q.steps.next().done; while (!q.done && !(PV.paced && performance.now() > PV.until));
     if (!q.done) PV.busy = true;
   }, true);
@@ -89,8 +90,9 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
 
   /* the level's own paintings, kept per level and shown small */
   v.pic = (key, box, paint, x, y, k, o = {}) => {
-    const id = (v.level ? v.level.name : '') + ':' + key; let q = pvPics.get(id);
-    if (!q) { q = document.createElement('canvas'); const s = Math.min(2, k * 4), c = q.getContext('2d'); q.width = Math.ceil((box[2] - box[0]) * s); q.height = Math.ceil((box[3] - box[1]) * s); c.scale(s, s); c.translate(-box[0], -box[1]); paint(c); pvPics.set(id, q); }
+    const id = (Quill.on() ? 'Q|' : '') + (v.level ? v.level.name : '') + ':' + key; let q = pvPics.get(id);
+    if (!q && PV.paced && performance.now() > PV.until) { PV.busy = true; return; } // (on the menus a few paintings a frame, like the backdrops)
+    if (!q) { q = document.createElement('canvas'); const s = Math.min(2, k * 4), c = q.getContext('2d'); q.width = Math.ceil((box[2] - box[0]) * s); q.height = Math.ceil((box[3] - box[1]) * s); c.scale(s, s); c.translate(-box[0], -box[1]); paint(Quill.on() ? Quill.wrap(c) : c); pvPics.set(id, q); }
     ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.scale(k * (o.flip ? -1 : 1), k); ctx.drawImage(q, box[0], box[1], box[2] - box[0], box[3] - box[1]); ctx.restore();
   };
   v.glow = (x, y, r, col, a = 1) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(1, rgbaOf(col, 0)); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.restore(); };
@@ -143,11 +145,11 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     if (ww <= 0 || hh <= 0) return;
     // the ground of this world in the game (js/terrain.js), cut open, with its grass; without grass: a wall of its stone.
     // Painted once, 320 x 120, and pinned to the block's corner (1 preview px = 2 game px)
-    const w0 = 320, h0 = 120, lk = v.level && v.level.theme && v.level.theme.terrain, id = ':ground' + grass + v.world + v.c.stone + v.c.grass + (typeof lk === 'string' ? lk : ''); let q = pvPics.get(id);
+    const w0 = 320, h0 = 120, pen = Quill.on(), lk = v.level && v.level.theme && v.level.theme.terrain, id = (pen ? 'Q|' + v.level.name : '') + ':ground' + grass + v.world + v.c.stone + v.c.grass + (typeof lk === 'string' ? lk : ''); let q = pvPics.get(id);
     if (!q) {
       q = document.createElement('canvas'); q.width = w0 * 3; q.height = h0 * 3; const c = q.getContext('2d'); c.scale(1.5, 1.5);
       pvGame(v, () => {
-        const t = Terra.look(typeof lk === 'string' ? lk : undefined); q.deep = t.deep;
+        const t = Terra.look(typeof lk === 'string' || pen ? lk : undefined); q.deep = t.deep;
         if (grass) Slope.paint(c, { f: () => 16, x0: -99, x1: w0 * 2 + 99, from: -99, to: w0 * 2 + 99, depth: 420, t, id: 'pv' }, 0, w0 * 2, 0, h0 * 2);
         else Brush.stones(c, 0, 0, w0 * 2, h0 * 2, t.body === 'earth' ? '#a2958f' : v.c.stone, 5, { moss: 0.3, row: 18 });
       }, true);
@@ -190,6 +192,7 @@ function pvKit(ctx, w = PV_W, h = PV_H) {
     ctx.quadraticCurveTo(x + 9, y - 27 + Math.sin(wave * 6) * 2, x + 16, y - 24); ctx.lineTo(x + 1, y - 19); ctx.closePath(); ctx.fill();
   };
   v.button = (x, y, col = v.c.gold, down = 0) => {
+    if (Quill.on()) { ctx.save(); ctx.translate(x, y); ctx.scale(0.8, 0.8); v.game(() => QThings.plate({ x: -0.5, y: -1, letter: '', down: down > 0.5 })); ctx.restore(); return; }
     ctx.fillStyle = v.c.ink; v.rr(x - 11, y - 3, 22, 3, 1.5); ctx.fill();
     ctx.fillStyle = col; v.rr(x - 8, y - 7 + down * 3, 16, 5 - down * 3 + 1, 2); ctx.fill();
   };
@@ -327,6 +330,7 @@ function pvGeneric(v, t, l) {
 const pvWarned = new Set();
 function pvDrawLevel(v, i, t) {
   const l = LEVELS[i], spec = previewFor(i), ctx = v.ctx;
+  if (l.drawn && !Quill._force) return Quill.with(() => pvDrawLevel(v, i, t)); // (a hand-drawn level: its preview comes from the same pen, js/quill.js)
   v.setWorld(l.world); v.level = l;
   const loop = (spec && spec.loop) || 4.5, tt = ((t % loop) + loop) % loop;
   v.t = tt;

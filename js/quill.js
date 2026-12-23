@@ -87,6 +87,37 @@ const Quill = {
   without(fn) { const f = this._force; this._force = -1; try { return fn(); } finally { this._force = f; } },
   raw(c) { return c._c || c; },
 
+  // ----- a level opens. A drawn level has a great many pictures to paint, so for its first moments (the card with the controls
+  // is up) only some are painted each frame, the far land first, and the level fills in like a page being painted. Until its
+  // turn comes a picture is `none`. Inside whole(fn) nothing waits: a picture that is made of others, and the heroes.
+  // Tools that step the game by hand (G.manual) get everything at once.
+  opens: false, none: Object.assign(document.createElement('canvas'), { width: 1, height: 1, px: 0, py: 0, k: 2 }), _whole: 0, _for: null, _from: 0, _until: 0, _wait: 0, _made: 0,
+  whole(fn) { this._whole++; try { return fn(); } finally { this._whole--; } },
+  over() { return performance.now() > this._until; },
+  waits() { this._wait++; },
+  later() { if (!(this.opens || this.scouting) || this._whole || !this.over() || this._made++ < (this.scouting ? 1 : 2)) return false; this._wait++; return true; },
+  opening() {   // render() calls this at the start of every frame
+    const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
+    if (this.opens && (!this._wait || now - this._from > 6000)) this.opens = false; this._wait = this._made = 0; this._until = now + 26;
+  },
+  // ----- and then the rest of it, before anybody gets there. The level's own drawing hooks run for a stretch that is not in the
+  // picture yet, on a canvas of one pixel, so that they paint what they will need: all the time while the card with the controls
+  // is up, one picture every few frames once the two are on their way. render() calls this at its end. (What a hook does
+  // besides drawing, such as sparks, it leaves out while Quill.scouting.)
+  scouting: false, _spots: null, _sky: false, _n: 0,
+  coming(k) { return this.scouting ? 1 : k; },   // how far something has come that fades in later (a dawn): all the way, for a scout
+  ahead() {
+    if (this.opens || G.manual || !Cam.on || !G.lmode || (G.mode !== 'ready' && G.mode !== 'play') || !this.on()) return;
+    const card = G.mode === 'ready', V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min; if (!card && ++this._n % 8) return;
+    if (!this._spots) { this._spots = []; for (let y = 0; y < Cam.mapH(); y += h) for (let x = 0; x < Cam.mapW(); x += w) this._spots.push([x, y]); this._sky = true; }
+    let best = this._sky ? 0 : -1, near = this._sky ? 0 : card ? Infinity : 1500; this._spots.forEach(([x, y], i) => { const d = Math.hypot(x + w / 2 - V.x - V.w / 2, y + h / 2 - V.y - V.h / 2); if (d < near) { near = d; best = i; } });
+    if (best < 0 || !this._spots.length) return;
+    const g = ctx, was = [Cam.x, Cam.y, Cam.z], pen = this._live, [x, y] = this._spots[best]; this._wait = this._made = 0; this._until = performance.now() + (card ? 22 : 0);
+    ctx = this.none.getContext('2d'); Cam.x = x; Cam.y = y; Cam.z = Cam.cfg.min; this.scouting = true;
+    try { if (this._sky) Backdrop.soon(); else for (const k of ['back', 'draw', 'drawTop']) drawHook(k); } finally { this.scouting = false; ctx = g; [Cam.x, Cam.y, Cam.z] = was; this._live = pen; }
+    if (!this._wait) { if (this._sky) this._sky = false; else this._spots.splice(best, 1); }
+  },
+
   // ----- colour
   // candy colours become paint: less bright the brighter they were, a little warmer, highlights off white
   tone(col) {

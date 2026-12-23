@@ -32,12 +32,13 @@ const Backdrop = {
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
   def(name) { return Quill.on() && SCENES[name + '*'] || SCENES[name]; },
   key(name) { return name + '|' + (Quill.on() ? 'Q' : '') + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
-  pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); paint(c); return cv; },
+  pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); Quill.whole(() => paint(c)); return cv; },
   // the painted scene, ready to draw (the four used last are kept)
   get(name) {
     const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name);
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
+    if (Quill.opens) { this.job = n; let done = false; do done = n.steps.next().done; while (!done && !Quill.over()); if (done) return this.finish(n); Quill.waits(); return n.b; } // (a drawn level that opens: a layer or two a frame)
     while (!n.steps.next().done);
     return this.finish(n);
   },
@@ -90,6 +91,8 @@ const Backdrop = {
     const at = k => (x, y) => { const q = b.layers[k], { s, ox, oy } = this.spot(q.L.par, q.w); let X = W / 2 + (((x + ox) % q.w + q.w) % q.w - W / 2) * s; if (X > W + 160) X -= q.w * s; return { x: X, y: H + (y - H) * s + oy, s, on: X > -160 && X < W + 160 }; };
     b.layers.forEach((q, k) => { this.strip(q); if (S.live) { ctx.save(); S.live(t, k, at(k)); ctx.restore(); } });
   },
+  // what a drawn scene paints only later in the level, such as the sky of another hour (Quill.ahead asks for it early)
+  soon() { const n = this.pick(), S = n && this.def(n); if (!S || G.lmode && G.lmode.backdrop) return; if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); },
   // (render() calls this once a frame, over the level)
   drawFront() {
     this.warm();

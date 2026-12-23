@@ -327,7 +327,7 @@ MODES.twocolors = {
       for (let i = 0; i < 26; i++) { const h = hash(i, 77), x = a + ((h % 1000) / 1000 * (b - a)), y = TC.bowY(x) + 8 + (h >>> 10) % 54; ctx.fillStyle = `rgba(255,248,226,${0.3 + 0.5 * Math.max(0, Math.sin(t * 3 + i))})`; circle(x, y, 1.2 + (h >>> 18) % 3 * 0.7); ctx.fill(); } ctx.restore();
     });
     this.puffs(B.x0 + 4, TC.bowY(B.x0) + 112, 130, 5); if (st.bow >= 1) this.puffs(B.x1 - 34, TC.gy + 16, 200, 9); this.nap(st, t);
-    if (st.bow < 1) { FX.sparks(end, TC.bowY(end), 3, '#ffffff', null, 0, 240); Lumen.lamp(end, TC.bowY(end), 220, '#fff0c8', 0.8); }
+    if (st.bow < 1 && !Quill.scouting) { FX.sparks(end, TC.bowY(end), 3, '#ffffff', null, 0, 240); Lumen.lamp(end, TC.bowY(end), 220, '#fff0c8', 0.8); }
   },
   drawTop() {
     const st = G.mst, t = G.clock; if (!this.sp) return; Props.draw('front');

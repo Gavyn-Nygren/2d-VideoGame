@@ -13,7 +13,7 @@ const QHero = {
     { hi: '#aec8ea', mid: '#5a8bd0', lo: '#355d9e', edge: '#141f3c', foot: '#2c4675', footHi: '#6b93cb', lid: '#4c7bbd', iris: '#2d4f86', belly: '#bed0e6' },
   ],
   take(id) { return reduceMotion ? 0 : Math.floor(G.clock * 6.5 + id * 1.3) % 3; },
-  pic(key, w, h, ox, oy, paint) { return artSprite('hero' + key, w, h, ox, oy, c => { c = Quill.raw(c); c.lineJoin = c.lineCap = 'round'; const u = Quill.pure; Quill.pure = true; paint(c); Quill.pure = u; }, 2.6); },
+  pic(key, w, h, ox, oy, paint) { return Quill.whole(() => artSprite('hero' + key, w, h, ox, oy, c => { c = Quill.raw(c); c.lineJoin = c.lineCap = 'round'; const u = Quill.pure; Quill.pure = true; paint(c); Quill.pure = u; }, 2.6)); },
   cloth(c) { if (c._c) return c; if (!this._cloth || this._cloth._c !== c) this._cloth = new QuillCtx(c, { quick: true }); return this._cloth; },
   shade(w) { ctx.fillStyle = 'rgba(30,20,26,0.16)'; ctx.beginPath(); ctx.ellipse(-1.5, 0.7, w * 0.86, 4, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(30,20,26,0.4)'; ctx.beginPath(); ctx.ellipse(-1, 0.3, w * 0.55, 2.1, 0, 0, 6.3); ctx.fill(); },
   outline(g, w, h) { const x = w / 2, b = Math.min(1.1, w * 0.05); g.moveTo(0, -h); g.bezierCurveTo(x * 0.72, -h, x - 0.2, -h * 0.9, x - 0.1, -h * 0.62); g.bezierCurveTo(x + b * 0.4, -h * 0.4, x + b, -h * 0.02, x * 0.62, 0); g.lineTo(-x * 0.62, 0); g.bezierCurveTo(-x - b, -h * 0.02, -x - b * 0.4, -h * 0.4, -x + 0.1, -h * 0.62); g.bezierCurveTo(-x + 0.2, -h * 0.9, -x * 0.72, -h, 0, -h); g.closePath(); },

@@ -134,9 +134,9 @@ Backdrop.scene('orchard*', {
       QB.grass(c, 0, w, x => f(x) + 5, 12, ['#666c30', '#868539', '#d0b456'], 4); QB.flowers(c, 0, w, x => f(x) + 9 + (x * 7 % 23), ['#f4e4ba', '#d99b3b', '#b9563a', '#f4e4ba'], 6, 34);
     }) },
   ],
-  liveSky() { DrawnKit.skyIn('dusk', skyClimb(1500, 3000), [[0, '#34406a'], [0.3, '#6e6186'], [0.55, '#c47f74'], [0.78, '#eaa963'], [1, '#f3cd86']], { sun: [700, 392, 46, '#ffd68a'], stars: 90, seed: 5 }); },
+  liveSky() { DrawnKit.skyIn('dusk', Quill.coming(skyClimb(1500, 3000)), [[0, '#34406a'], [0.3, '#6e6186'], [0.55, '#c47f74'], [0.78, '#eaa963'], [1, '#f3cd86']], { sun: [700, 392, 46, '#ffd68a'], stars: 90, seed: 5 }); },
   live(t, k, at) {
-    if (k === 3) { const u = skyClimb(1750, 2350); if (u > 0) for (let j = 0; j < 4; j++) { // over the land lies a sea of cloud, once you are up there
+    if (k === 3) { const u = Quill.coming(skyClimb(1750, 2350)); if (u > 0) for (let j = 0; j < 4; j++) { // over the land lies a sea of cloud, once you are up there
       const P = [['#e2b39b', '#c48d86', '#8f6570'], ['#efc7a0', '#d9a088', '#a67277'], ['#f8dfb6', '#e8bd96', '#bd8b7e'], ['#fdf0d2', '#f2d6ab', '#cda288']][j], go = Cam.x * (0.08 + j * 0.05) + t * (3 + j * 2), n0 = Math.floor(go / 170), y = H - 84 + j * 40 + (1 - u) * 190;
       ctx.fillStyle = P[1]; ctx.fillRect(0, y + 2, W, H - y); for (let i = -1; i < 8; i++) { const v = ((n0 + i) * 7 + j * 3 + 700) % 5; blitSprite(artSprite('qSea' + j + v, 470, 230, 235, 190, c => DrawnKit.pure(() => QB.cloud(Quill.raw(c), 0, 0, 300 + v * 26, { lite: P[0], mid: P[1], dark: P[2] }, v * 5 + j * 11 + 2))()), i * 170 - (go - n0 * 170) + (v % 3) * 16, y + 10 + (v % 2) * 12); }
     } }
@@ -204,7 +204,7 @@ Backdrop.scene('ruins*', {
     }) },
   ],
   liveSky() {
-    const k = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (k <= 0) return; DrawnKit.skyIn('dawn', k, [[0, '#6596b0'], [0.3, '#9dc0c4'], [0.52, '#e6dcc4'], [0.72, '#f5cda2'], [1, '#e5a07a']], { seed: 9 });
+    const k = Quill.coming(clamp((G.mst && G.mst.dawn) || 0, 0, 1)); if (k <= 0) return; DrawnKit.skyIn('dawn', k, [[0, '#6596b0'], [0.3, '#9dc0c4'], [0.52, '#e6dcc4'], [0.72, '#f5cda2'], [1, '#e5a07a']], { seed: 9 });
     const sp = artSprite('qdawnsun', 660, 660, 330, 330, c => DrawnKit.pure(() => QB.orb(Quill.raw(c), 0, 0, 40, '#f6c66e'))()); ctx.save(); ctx.globalAlpha = k; blitSprite(sp, 690, 430 - 240 * k); for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + G.clock * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230; blitSprite(DrawnKit.cloudPic('dawn' + i, w, { lite: '#fff6df', mid: '#f0dcbc', dark: '#b9aeb0' }, i + 3), x, 88 + (i * 97) % 190); } ctx.restore();
   },
   live(t, k) {
@@ -265,13 +265,13 @@ Backdrop.scene('alps*', {
     }) },
   ],
   liveSky(t) {
-    const k = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (k <= 0) return; DrawnKit.skyIn('gold', k, [[0, '#5b6f92'], [0.3, '#b98f82'], [0.55, '#e3ad78'], [0.78, '#f2cd8c'], [1, '#f6dfa8']], { sun: [690, 250, 38, '#ffe6a8'], seed: 12 }); ctx.save(); ctx.globalAlpha = k;
+    const k = Quill.coming(clamp((G.mst && G.mst.gold) || 0, 0, 1)); if (k <= 0) return; DrawnKit.skyIn('gold', k, [[0, '#5b6f92'], [0.3, '#b98f82'], [0.55, '#e3ad78'], [0.78, '#f2cd8c'], [1, '#f6dfa8']], { sun: [690, 250, 38, '#ffe6a8'], seed: 12 }); ctx.save(); ctx.globalAlpha = k;
     for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + t * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230; blitSprite(DrawnKit.cloudPic('gold' + i, w, { lite: '#ffedc8', mid: '#e8bd90', dark: '#a87f80' }, i + 3), x, 96 + (i * 97) % 170); } ctx.restore();
   },
   live(t, k, at) {
     if (k === 1) BackLife.birds(t, 6, 130, 12, 'rgba(48,42,44,0.6)');
     if (k === 2) { const w = W * 1.9, f = Brush.ridge(36, w, 404, 34, 3); for (let i = 0; i < 6; i++) { const x = w * (0.28 + i * 0.018), q = at(x, f(x) + 26 + (i % 3) * 8); if (q.on) DrawnKit.sheep(t, q.x, q.y, 0.9 * q.s, i); } const q = at(w * 0.42 + 15, f(w * 0.42) - 58); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s, '240,232,214'); }
-    const up = Cam.on ? Cam.mapH() - H / Cam.z - Cam.y : 0, hi = clamp((up - 780) / 420, 0, 1); if (hi > 0 && k >= 1) for (let i = 0; i < 8; i++) { const wd = 300 + (i * 71) % 200, sp = [0, 0.05, 0.11, 0.2][k], x = ((i * 190 + k * 97 + t * (4 + k * 3) - (G.camX || 0) * sp) % (W + 700) + W + 700) % (W + 700) - 350, y = [0, 452, 510, 575][k] + (i * 37 % 40) - hi * 26; ctx.globalAlpha = hi * [0, 0.85, 0.92, 1][k]; blitSprite(DrawnKit.cloudPic('sea' + i, wd, { lite: '#fffaf0', mid: '#e4e7e4', dark: '#a6b5c1' }, i + 13), x, y); } ctx.globalAlpha = 1;
+    const up = Cam.on ? Cam.mapH() - H / Cam.z - Cam.y : 0, hi = Quill.coming(clamp((up - 780) / 420, 0, 1)); if (hi > 0 && k >= 1) for (let i = 0; i < 8; i++) { const wd = 300 + (i * 71) % 200, sp = [0, 0.05, 0.11, 0.2][k], x = ((i * 190 + k * 97 + t * (4 + k * 3) - (G.camX || 0) * sp) % (W + 700) + W + 700) % (W + 700) - 350, y = [0, 452, 510, 575][k] + (i * 37 % 40) - hi * 26; ctx.globalAlpha = hi * [0, 0.85, 0.92, 1][k]; blitSprite(DrawnKit.cloudPic('sea' + i, wd, { lite: '#fffaf0', mid: '#e4e7e4', dark: '#a6b5c1' }, i + 13), x, y); } ctx.globalAlpha = 1;
     const g = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (g > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = g * [0.4, 0.5, 0.6, 0.6][k]; const q = ctx.createLinearGradient(0, 100, 0, H); q.addColorStop(0, 'rgba(232,170,110,0)'); q.addColorStop(0.4, '#e8a868'); q.addColorStop(1, '#efc27e'); ctx.fillStyle = q; ctx.fillRect(0, 100, W, H - 100); ctx.restore(); }
   },
 });
