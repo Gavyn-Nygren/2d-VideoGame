@@ -36,14 +36,14 @@ const BC_LAND = Land.make(500, 74, m => {
   const LV = LEVELS.find(l => l.name === 'Rope, Chain & Bungee');
   for (const k of ['map', 'signs', 'medals', 'switches', 'rooms', 'title']) delete LV[k];
   Object.assign(LV, BC_LAND, {
-    mode: 'bigclimb', big: true, respawn: 'safe', recordName: 'Rope, Chain & Bungee 2', ownArt: '=', outfit: 'climbers', passPartners: true, cord: 'rope', tether: BC.len.rope,
+    mode: 'bigclimb', drawn: true, big: true, respawn: 'safe', recordName: 'Rope, Chain & Bungee 2', ownArt: '=', outfit: 'climbers', passPartners: true, cord: 'rope', tether: BC.len.rope,
     cam: { zoom: 1.34, min: 0.72, look: 110, pad: [180, 120], y: 0.6, leash: false },
     theme: {
-      scene: 'alps', look: { day: 1, dayCol: '#f4f8ff', sunCol: '#fff0c4', rays: 0.2, mist: 0.08, mistCol: '#dcebf8', shadowTint: '#22335e' },
-      terrain: { base: 'meadow', body: 'rock', col: '#8f8b96', col2: '#6c6a7c', deep: '#2b2a44', stone: '#b9b5bd', grass: '#79c456', grass2: '#357f45', by: [
-        [160, { col: '#8894a8', col2: '#66718c', deep: '#26304e', stone: '#b4c0d0', grass: '#a5c777', grass2: '#5b8a62' }],
-        [208, { col: '#7f98bd', col2: '#617ba6', deep: '#24345e', stone: '#b2c8e2', top: 'snow', grass: '#ffffff', grass2: '#bcd7f0', flowers: [], under: 'icicles' }],
-        [464, { col: '#9a6540', col2: '#7d4d31', deep: '#4a2c38', stone: '#a8917c', body: 'earth' }]] },
+      scene: 'alps', look: { day: 1, dayCol: '#f6f4ea', sunCol: '#ffeec2', rays: 0.2, mist: 0.08, mistCol: '#dfe6e2', shadowTint: '#2a3444', bloom: 0.3 }, water: { top: '#a4bfc0', mid: '#54808c', deep: '#1f3a48' },
+      terrain: { base: 'meadow', body: 'rock', pure: true, col: '#8f8c86', col2: '#6c6a68', deep: '#282a30', stone: '#b4b0a6', grass: '#8a9a48', grass2: '#4d6632', by: [
+        [160, { col: '#868c90', col2: '#646b73', deep: '#242b36', stone: '#adb3b3', grass: '#9ca468', grass2: '#5f7450' }],
+        [208, { col: '#7f8d9b', col2: '#5f6e80', deep: '#222d3c', stone: '#aebac2', top: 'snow', grass: '#f6f4ea', grass2: '#b4c4d0', flowers: [], under: 'icicles' }],
+        [464, { col: '#93694a', col2: '#73503a', deep: '#3a2622', stone: '#a5937c', body: 'earth' }]] },
     },
     tip: 'You are tied together. Hold your friend, swing your friend, fling your friend.',
     signs: [

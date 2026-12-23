@@ -214,3 +214,64 @@ Backdrop.scene('ruins*', {
   },
   front: [{ par: 1.5, w: 2.8, blur: 1.1, paint: DrawnKit.at(0, (c, w, h, R, p) => { for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 9; k++) (k & 1 ? QB.frond : QB.leaf).call(QB, c, X + (k - 4) * 9, h + 18, R(46, 84), -1.57 + (k - 4) * 0.24, R.pick(['#22352e', '#2a4035', '#1c2d29']), k & 1 ? k : undefined); }); } }) }],
 });
+
+/* ---------- 'alps*': 1-4. High mountains on a clear cold morning: great peaks, pine woods, farms on the last green slopes.
+   Up at the summit the valley lies under a sea of cloud; G.mst.gold (0..1) brings the evening ---------- */
+Object.assign(DrawnKit, {
+  // a great peak near enough to see how it is built: buttresses that run down from the ridge, snow on what faces up, bare
+  // rock where it is too steep, blue shade on the far side of each
+  alp(c, x, base, w, hh, seed, q) {
+    QB.peak(c, x, base, w, hh, seed, q); const R = Brush.rng(seed + 500), top = base - hh, line = hexOf(q.line || qMix(q.dark, '#2c3440', 0.5)), rock = hexOf(q.dark), pale = hexOf(q.lite), blue = hexOf(qMix(q.snow, q.dark, 0.5)), half = u => w * 0.5 * Math.pow(u, 1.18), snowTo = (q.snowTo || 0.4) + 0.1, L1 = [], L2 = [];
+    c.save(); c.beginPath(); c.moveTo(x, top + 3); for (const s of [1, -1]) for (let i = s > 0 ? 1 : 12; s > 0 ? i <= 12 : i > 0; i -= -s) c.lineTo(x + s * half(i / 12) * 0.93, top + hh * i / 12 + 3); c.closePath(); c.clip();
+    for (let k = 0; k < (q.spurs || 9); k++) {
+      const u0 = 0.04 + 0.6 * k / (q.spurs || 9) + R(-0.02, 0.03), side = k & 1 ? 1 : -1, d = side * R(0.25, 1), sx = x - w * 0.1 * u0 + R(-0.5, 0.5) * half(u0) * 0.5, sy = top + hh * u0, len = R(0.24, 0.46) * (1.15 - u0), n = 8, P = [], Q = []; let off = 0;
+      for (let i = 0; i <= n; i++) { const v = i / n; off = off * 0.5 + R(-1, 1) * w * 0.012; const X = sx + d * w * 0.24 * len * 2.4 * v + off, Y = sy + hh * len * v; P.push(X, Y); const f = w * 0.055 * Math.sin(3.1416 * Math.pow(v, 0.7)) * (1.2 - u0) + R(0, 1) * w * 0.008; Q.push([X - f - w * 0.004, Y + f * 0.5]); }
+      const facet = () => { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); for (const p of Q.slice().reverse()) c.lineTo(p[0], p[1]); c.closePath(); }, g = c.createLinearGradient(0, top, 0, top + hh); g.addColorStop(0, blue); g.addColorStop(Math.max(0.02, snowTo - 0.12), blue); g.addColorStop(Math.min(0.98, snowTo + 0.06), rock); g.addColorStop(1, rock); c.globalAlpha = 0.86; c.fillStyle = q.snow ? g : rock; facet(); c.fill(); c.globalAlpha = 1;
+      c.save(); facet(); c.clip(); Quill.hatch(c, [Math.min(P[0], P[P.length - 2]) - w * 0.1, sy, w * 0.34, hh * len], { ang: 2.1, gap: clamp(hh * 0.018, 2.6, 5), len: hh * 0.06, w: clamp(hh * 0.004, 0.55, 1), col: line, a: 0.5, dens: 0.7, seed: seed + k }); c.restore();
+      L1.push(P); L2.push(P.map((v, i) => v + (i & 1 ? 0 : w * 0.007)));
+    }
+    Quill.lines(c, L2, clamp(hh * 0.012, 1.4, 3.4), rgbaOf(q.snow ? '#fffaf0' : pale, 0.75), { a: 0.1, b: 0.7, seed, wob: 0.5 }); Quill.lines(c, L1, clamp(hh * 0.0075, 0.8, 1.9), rgbaOf(line, 0.72), { a: 0.05, b: 0.6, seed, wob: 0.6 });
+    // crags that stand out of the snow
+    for (let i = 0; i < (q.crags || 22); i++) { const u = R(0.1, 0.66), X = x + R(-0.86, 0.86) * half(u), Y = top + hh * u, s = hh * R(0.014, 0.05), P = Quill.path(g => { g.moveTo(X - s * 0.7, Y + s * 0.7); g.lineTo(X - s * 0.3, Y - s * 0.7); g.lineTo(X + s * 0.1, Y - s * 0.3); g.lineTo(X + s * 0.45, Y - s); g.lineTo(X + s * 0.8, Y + s * 0.5); g.lineTo(X + s * 0.2, Y + s * 1.1); g.closePath(); }); Quill.fill(c, P, rgbaOf(X < x ? rock : hexOf(q.col), 0.85)); Quill.lines(c, [[X - s * 0.3, Y - s * 0.7, X - s * 0.4, Y + s * 0.5], [X + s * 0.45, Y - s, X + s * 0.3, Y + s * 0.7], [X, Y - s * 0.2, X - s * 0.05, Y + s]], clamp(s * 0.12, 0.5, 1.3), rgbaOf(line, 0.7), { seed: i + 3 }); }
+    const m = c.createLinearGradient(0, base - hh * 0.42, 0, base); m.addColorStop(0, rgbaOf(hexOf(q.haze), 0)); m.addColorStop(1, rgbaOf(hexOf(q.haze), 0.94)); c.fillStyle = m; c.fillRect(x - w, base - hh * 0.42, w * 2, hh * 0.42 + 4); c.restore();
+  },
+});
+Backdrop.scene('alps*', {
+  sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#4f7d9e'], [0.3, '#84acbe'], [0.56, '#bfd3d2'], [0.78, '#e8e5d2'], [1, '#efd7b2']], { sun: [812, 92, 28, '#f8dc9a'], seed: 6 }))(); },
+  clouds: { n: 8, y: [60, 260], w: [110, 350], pal: { lite: '#fffaee', mid: '#e0e3e0', dark: '#a0b0bc' }, speed: 6, par: 0.04, seed: 4 },
+  layers: [
+    { par: 0.035, w: 1.5, tall: 30, paint(c, w, h, R, p) {
+      const F = { col: '#9fb3c0', dark: '#8499ab', lite: '#cdd5d3', snow: '#fbf8ee', haze: '#d3dcd8', spurs: 5, crags: 10 }, N = { col: '#8297aa', dark: '#5f778f', lite: '#bac6c9', snow: '#fffcf2', haze: '#cfdad8', spurs: 11, crags: 30, snowTo: 0.46 };
+      DrawnKit.at(0.52, () => { for (const [u, ww, hh, s] of [[0.12, 420, 230, 3], [0.36, 380, 200, 5], [0.62, 440, 240, 7], [0.86, 400, 216, 9]]) p(u * w, ww, X => DrawnKit.alp(c, X, 404, ww, hh, s, F)); })();
+      DrawnKit.at(0.32, () => { for (const [u, ww, hh, s] of [[0.24, 470, 300, 12], [0.5, 340, 190, 14], [0.74, 520, 330, 16], [0.99, 420, 230, 18]]) p(u * w, ww, X => DrawnKit.alp(c, X, 434, ww, hh, s, N)); })(); DrawnKit.mist(c, w, 330, 440, '#d8e1dc', 1);
+    } },
+    { par: 0.1, w: 1.7, tall: 40, paint: DrawnKit.at(0.26, (c, w, h, R, p) => {
+      const Q = { col: '#758a95', dark: '#52697b', lite: '#aebbb9', snow: '#fdf9ec', haze: '#a9bfb2', spurs: 11, crags: 26, snowTo: 0.34 }; for (const [u, ww, hh, s] of [[0.08, 420, 190, 23], [0.33, 520, 250, 25], [0.6, 380, 170, 27], [0.83, 500, 230, 29]]) p(u * w, ww, X => DrawnKit.alp(c, X, 432, ww, hh, s, Q));
+      const f = Brush.ridge(16, w, 366, 34, 4); for (let i = 0; i < 90; i++) { const x = R(0, w); p(x, 30, X => QB.tree(c, X, f(x) + 6, R(30, 56), { leaf: R.pick(['#6a8a80', '#5d7d77', '#76947f']), trunk: '#5f6a68' }, i, 'pine')); }
+      QB.hill(c, w, h, f, { top: '#8ba389', bot: '#93a98c', rim: '#ced8b4', tex: 'grass', seed: 3 }); for (let i = 0; i < 70; i++) { const x = R(0, w); p(x, 30, X => QB.tree(c, X, f(x) + R(14, 60), R(30, 52), { leaf: R.pick(['#64847a', '#587870', '#6f8e7a']), trunk: '#5f6a68' }, i + 90, 'pine')); } DrawnKit.mist(c, w, 396, 530, '#d6dfd2', 0.86);
+    }) },
+    { par: 0.21, w: 1.9, tall: 60, paint: DrawnKit.at(0.13, (c, w, h, R, p) => {
+      const Q = { col: '#6c7a80', dark: '#475863', lite: '#a3aca6', snow: '#f7f4e8', haze: '#8ba37e', spurs: 12, crags: 34, snowTo: 0.26 }; for (const [u, ww, hh, s] of [[0.2, 380, 210, 33], [0.72, 460, 250, 35]]) p(u * w, ww, X => DrawnKit.alp(c, X, 444, ww, hh, s, Q));
+      const f = Brush.ridge(36, w, 404, 34, 3); for (let i = 0; i < 62; i++) { const x = R(0, w); p(x, 40, X => QB.tree(c, X, f(x) + 6, R(46, 86), { leaf: R.pick(['#4c6f55', '#587a57', '#42644f']), trunk: '#54493c' }, i, 'pine')); }
+      QB.hill(c, w, h, f, { top: '#98a85f', bot: '#6d864a', rim: '#dcdd9a', tex: 'grass', seed: 7 }); DrawnKit.fields(c, w, f, [[18, 40], [46, 80]], ['#a9b160', '#bdb468', '#8ea055', '#a3aa58'], 8, p, '#5f7a48');
+      for (const [u, s, k, r] of [[0.1, 46, 3, '#9a5a44'], [0.42, 54, 5, '#7d5b48'], [0.475, 40, 8, '#94523e'], [0.9, 50, 9, '#6d6a66']]) p(u * w, 60, X => { c.save(); c.translate(X, f(u * w) + 7); BCart.chalet(c, s * 1.6, k, { roof: r }); c.restore(); });
+      for (const [a, b] of [[0.26, 0.38], [0.52, 0.62]]) QB.fence(c, a * w, b * w, x => f(x) + 16, 13, '#9a7d58', 2);
+      for (let i = 0; i < 24; i++) { const x = R(0, w), y = f(x) + R(28, 90); if (Math.abs(x - w * 0.445) < 70 || Math.abs(x - w * 0.31) < 70) continue; p(x, 40, X => QB.tree(c, X, y, R(44, 74), { leaf: R.pick(['#4a6d50', '#567a54']), trunk: '#54493c' }, i + 200, 'pine')); }
+    }) },
+    { par: 0.4, w: 2.1, tall: 60, paint: DrawnKit.at(0.04, (c, w, h, R, p) => {
+      const f = Brush.ridge(46, w, 462, 30, 3); for (let i = 0; i < 20; i++) { const x = (i + R(0.1, 0.8)) / 20 * w; p(x, 100, X => QB.tree(c, X, f(x) + 8, R(130, 230), { leaf: R.pick(['#365a45', '#41664a', '#2f5242']), trunk: '#4b3a30' }, i + 20, 'pine')); }
+      for (let i = 0; i < 9; i++) { const x = R(0, w); p(x, 60, X => QB.rock(c, X, f(x) + 12, R(34, 66), { mid: '#8d9190', moss: '#7d914c' }, i + 3)); }
+      QB.hill(c, w, h, f, { top: '#74893f', bot: '#43603a', rim: '#cdd07e', tex: 'grass', seed: 8 }); QB.grass(c, 0, w, x => f(x) + 5, 11, ['#46633a', '#637d3f', '#a5ad58'], 4); QB.flowers(c, 0, w, x => f(x) + 8 + (x * 7 % 23), ['#f6f0de', '#d9ab48', '#8f86a8', '#b8685a'], 6, 34);
+    }) },
+  ],
+  liveSky(t) {
+    const k = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (k <= 0) return; DrawnKit.skyIn('gold', k, [[0, '#5b6f92'], [0.3, '#b98f82'], [0.55, '#e3ad78'], [0.78, '#f2cd8c'], [1, '#f6dfa8']], { sun: [690, 250, 38, '#ffe6a8'], seed: 12 }); ctx.save(); ctx.globalAlpha = k;
+    for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + t * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230; blitSprite(DrawnKit.cloudPic('gold' + i, w, { lite: '#ffedc8', mid: '#e8bd90', dark: '#a87f80' }, i + 3), x, 96 + (i * 97) % 170); } ctx.restore();
+  },
+  live(t, k, at) {
+    if (k === 1) BackLife.birds(t, 6, 130, 12, 'rgba(48,42,44,0.6)');
+    if (k === 2) { const w = W * 1.9, f = Brush.ridge(36, w, 404, 34, 3); for (let i = 0; i < 6; i++) { const x = w * (0.28 + i * 0.018), q = at(x, f(x) + 26 + (i % 3) * 8); if (q.on) DrawnKit.sheep(t, q.x, q.y, 0.9 * q.s, i); } const q = at(w * 0.42 + 15, f(w * 0.42) - 58); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s, '240,232,214'); }
+    const up = Cam.on ? Cam.mapH() - H / Cam.z - Cam.y : 0, hi = clamp((up - 780) / 420, 0, 1); if (hi > 0 && k >= 1) for (let i = 0; i < 8; i++) { const wd = 300 + (i * 71) % 200, sp = [0, 0.05, 0.11, 0.2][k], x = ((i * 190 + k * 97 + t * (4 + k * 3) - (G.camX || 0) * sp) % (W + 700) + W + 700) % (W + 700) - 350, y = [0, 452, 510, 575][k] + (i * 37 % 40) - hi * 26; ctx.globalAlpha = hi * [0, 0.85, 0.92, 1][k]; blitSprite(DrawnKit.cloudPic('sea' + i, wd, { lite: '#fffaf0', mid: '#e4e7e4', dark: '#a6b5c1' }, i + 13), x, y); } ctx.globalAlpha = 1;
+    const g = clamp((G.mst && G.mst.gold) || 0, 0, 1); if (g > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = g * [0.4, 0.5, 0.6, 0.6][k]; const q = ctx.createLinearGradient(0, 100, 0, H); q.addColorStop(0, 'rgba(232,170,110,0)'); q.addColorStop(0.4, '#e8a868'); q.addColorStop(1, '#efc27e'); ctx.fillStyle = q; ctx.fillRect(0, 100, W, H - 100); ctx.restore(); }
+  },
+});
