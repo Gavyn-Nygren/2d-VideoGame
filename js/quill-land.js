@@ -33,6 +33,7 @@ const QLand = {
   *body(c, t, a, e, b, f, S, at) {
     const x0 = a * T, x1 = (b + 1) * T, y0 = e * T, y1 = (f + 1) * T, kind = t.body, each = (nx, ny, fn) => QLand.each(a, e, b, f, nx, ny, fn), ink = QLand.ink(t), lt = qMix(t.col, '#f6dfb4', 0.26), lt2 = qMix(t.col, t.stone || t.col, 0.45), dk = t.col2, inkA = k => rgbaOf(hexOf(ink), k);
     if (TERRAIN_BODIES[kind]) { TERRAIN_BODIES[kind](Quill.wrap(c), t, (nx, ny, fn) => each(nx, ny, fn), [x0, y0, x1, y1]); return; }
+    if (kind === 'rock' && t.cut) { yield* QRock[t.cut](c, t, x0, y0, x1, y1, QLand.cutOf(t)); return; }
     // laid on with the brush: strokes along the ground, each cell of land its own
     const cols = [lt, dk, lt2, qMix(t.col, t.deep, 0.4)], brush = (n, l0, l1, al, turn) => each(2, 1, (x, y, h) => { const R = Brush.rng(h & 0xfffff); for (let i = 0; i < n; i++) { const l = R(l0, l1); c.save(); c.translate(x + R(0, 60), y + R(0, 30)); c.rotate(R(-turn, turn)); c.globalAlpha = R(al * 0.6, al * 1.3); c.drawImage(Quill.stamp(R.pick(cols), R.int(1, 4)), -l / 2, -l * 0.16, l, l * 0.32); c.restore(); } });
     brush(kind === 'rock' ? 5 : 6, 30, 86, 0.42, kind === 'rock' ? 1.1 : 0.2); yield;
@@ -69,6 +70,7 @@ const QLand = {
       each(3, 2, (x, y, h) => { if (h % 3) return; const R = Brush.rng(h & 0xffff), X = x + R(10, 80), Y = y + R(8, 50), col = R.pick(['#8f9a5c', '#b08a4a', '#a3a88c']); for (let i = 0; i < 5; i++) { c.fillStyle = rgbaOf(col, R(0.3, 0.6)); const r = R(1.4, 4.6), q = Quill.path(g => { for (let k = 0; k < 8; k++) { const a = k * 0.785, z = r * R(0.6, 1.2); k ? g.lineTo(X + i * 5 - 10 + Math.cos(a) * z, Y + Math.sin(i * 2) * 5 + Math.sin(a) * z * 0.8) : g.moveTo(X + i * 5 - 10 + z, Y + Math.sin(i * 2) * 5); } g.closePath(); }); q.on(c); c.fill(); } }); yield;
     } else { QLand.asIs(c, t, a, e, b, f, S); yield; }
   },
+  cutOf(t) { if (!t._cut) { const G = t.grass && t.top !== 'none' && QB.pal({ leaf: t.grass, dark: t.grass2 }); Object.defineProperty(t, '_cut', { value: Object.assign({ tuft: t.top === 'snow' ? 'snow' : G ? [G.dark, G.mid, G.lite] : null, moss: t.grass }, t.cutting), enumerable: false }); } return t._cut; },
   // kinds without a drawing of their own (metal, wood, candy ...): the old painting, inked
   asIs(c, t, a, e, b, f, S) { QLand._body.call(Terra, Quill.wrap(c), t, a, e, b, f, S); },
   // hatching that gets closer the deeper the ground goes
@@ -101,7 +103,10 @@ const QLand = {
       const pt = ([z, o]) => (v ? [o, z] : [z, o]); L.forEach((q2, i) => { const g = pt(q2); i ? c.lineTo(g[0], g[1]) : c.moveTo(g[0], g[1]); }); M.reverse().forEach(q2 => { const g = pt(q2); c.lineTo(g[0], g[1]); }); c.closePath();
     }
     c.fill();
+    if (t.body === 'rock' && t.cut === 'cliff') for (const [s, k, p, q] of QLand.runs(a, e, b, f, S, t.seams)) if (s === 'l' || s === 'r') QRock.lips(c, t, k * T, QLand.up(k - (s === 'r' ? 1 : 0), p, S, s === 'r' ? 1 : -1) * T, QLand.down(k - (s === 'r' ? 1 : 0), q - 1, S, s === 'r' ? 1 : -1) * T, s === 'r' ? 1 : -1, QLand.cutOf(t));
   },
+  // the whole height of an open side, beyond the piece that is being painted
+  up(x, y, S, d) { while (y > 0 && S(x, y - 1) && !S(x + d, y - 1)) y--; return y; }, down(x, y, S, d) { const m = G.level.grid.length + 2; while (y < m && S(x, y + 1) && !S(x + d, y + 1)) y++; return y + 1; },
   buried(c, x, y, h, t) {
     const ink = hexOf(QLand.ink(t)), w = qMix('#e9dcc0', t.col, 0.24), k = (h >>> 12) % 6, ln = (P, fw) => Quill.ink(c, P, fw || 1.1, ink, { seed: h & 255, wob: 0.2 }); c.save(); c.translate(x, y); c.rotate(((h >>> 3) % 20 - 10) * 0.07);
     if (k === 0) { const P = Quill.path(g => { g.moveTo(-9, -1.8); g.quadraticCurveTo(0, -0.8, 9, -1.8); g.quadraticCurveTo(10, -6, 13, -4); g.quadraticCurveTo(15, -1.6, 12.6, 0); g.quadraticCurveTo(15, 2, 13, 4.2); g.quadraticCurveTo(10, 5.4, 9, 1.8); g.quadraticCurveTo(0, 1.4, -9, 1.8); g.quadraticCurveTo(-10, 5.4, -13, 4.2); g.quadraticCurveTo(-15, 2, -12.6, 0); g.quadraticCurveTo(-15, -1.6, -13, -4); g.quadraticCurveTo(-10, -6, -9, -1.8); g.closePath(); }); Quill.fill(c, P, w); Quill.shade(c, P, ink, { gap: 2, a: 0.5 }); ln(P); }
@@ -165,6 +170,6 @@ const QLand = {
 {
   const swap = (k, fn) => { const old = Terra[k]; Terra[k] = function (...a) { if (!Quill.on()) return old.apply(this, a); const u = Quill.pure; Quill.pure = true; try { return fn.apply(this, a); } finally { Quill.pure = u; } }; };
   QLand._body = Terra.body; for (const k of ['paint', 'under', 'strip', 'live']) swap(k, QLand[k]);
-  const look = Terra.look, id = Terra.id, zone = Terra.zone; Terra.look = function (n) { const t = look.call(this, n); return Quill.on() ? QLand.look(t) : t; }; Terra.id = function (t) { return id.call(this, t) + (Quill.on() ? '|Q' : ''); };
+  const look = Terra.look, id = Terra.id, zone = Terra.zone; Terra.look = function (n) { const w = n !== undefined && Quill.on() && C.terrain && C.terrain.walls && C.terrain.walls[n], t = look.call(this, w ? Object.assign({ base: n }, w) : n); return Quill.on() ? QLand.look(t) : t; }; Terra.id = function (t) { return id.call(this, t) + (Quill.on() ? '|Q' : ''); };
   Terra.body = function (c, t, a, e, b, f, S) { if (!Quill.on()) return QLand._body.call(this, c, t, a, e, b, f, S); for (const _ of QLand.body(c, t, a, e, b, f, S)); }; // (the wall behind)
 }

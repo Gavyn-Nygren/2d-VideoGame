@@ -40,9 +40,9 @@ const BC_LAND = Land.make(500, 74, m => {
     cam: { zoom: 1.34, min: 0.72, look: 110, pad: [180, 120], y: 0.6, leash: false },
     theme: {
       scene: 'alps', look: { day: 1, dayCol: '#f6f4ea', sunCol: '#ffeec2', rays: 0.2, mist: 0.08, mistCol: '#dfe6e2', shadowTint: '#2a3444', bloom: 0.3 }, water: { top: '#a4bfc0', mid: '#54808c', deep: '#1f3a48' },
-      terrain: { base: 'meadow', body: 'rock', pure: true, col: '#8f8c86', col2: '#6c6a68', deep: '#282a30', stone: '#b4b0a6', grass: '#8a9a48', grass2: '#4d6632', by: [
-        [160, { col: '#868c90', col2: '#646b73', deep: '#242b36', stone: '#adb3b3', grass: '#9ca468', grass2: '#5f7450' }],
-        [208, { col: '#7f8d9b', col2: '#5f6e80', deep: '#222d3c', stone: '#aebac2', top: 'snow', grass: '#f6f4ea', grass2: '#b4c4d0', flowers: [], under: 'icicles' }],
+      terrain: { base: 'meadow', body: 'rock', cut: 'cliff', pure: true, col: '#a29d94', col2: '#7d7a76', deep: '#343539', stone: '#c4beb1', grass: '#8a9a48', grass2: '#4d6632', by: [
+        [160, { col: '#98a0a4', col2: '#747c84', deep: '#303844', stone: '#bcc2c0', grass: '#9ca468', grass2: '#5f7450' }],
+        [208, { col: '#92a1ae', col2: '#6f7f90', deep: '#2d3a4a', stone: '#bdc8ce', top: 'snow', grass: '#f6f4ea', grass2: '#b4c4d0', flowers: [], under: 'icicles' }],
         [464, { col: '#93694a', col2: '#73503a', deep: '#3a2622', stone: '#a5937c', body: 'earth', seams: [466] }]] },
     },
     tip: 'You are tied together. Hold your friend, swing your friend, fling your friend.',

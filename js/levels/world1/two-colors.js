@@ -48,7 +48,7 @@ const TC_LAND = Land.make(330, 84, m => {
   Object.assign(LV, TC_LAND, {
     mode: 'twocolors', drawn: true, big: true, respawn: 'safe', recordName: 'Your Color, My Color 2', ownArt: 'ou', outfit: 'explorers',
     cam: { zoom: 1.35, min: 0.76, look: 110, pad: [170, 120], y: 0.62, leash: false },
-    theme: { scene: 'ruins', terrain: { base: 'castle', pure: true, col: '#8d9188', col2: '#676c66', deep: '#232b30', top: 'moss', grass: '#7f9152', grass2: '#43582f' }, water: { top: '#a9bfb8', mid: '#4f7480', deep: '#1d323d' }, look: { day: 0.95, dayCol: '#e2e8ea', sunCol: '#ffd9b0', rays: 0.24, mist: 0.18, mistCol: '#dfe0d2', shadowTint: '#1c2c38', lightTint: '#ffeedb', bloom: 0.3, haze: 0.05, hazeCol: '#c9c7b4' } },
+    theme: { scene: 'ruins', terrain: { base: 'castle', cut: 'masonry', walls: { castle: { cut: 'masonry', cutting: { row: 23, weeds: 0.06, moss: '#5f7452', gone: 0.012 }, col: '#6d7a88', col2: '#58646f', deep: '#25303d', stone: '#8593a0', pure: true } }, pure: true, col: '#a5a596', col2: '#7e8074', deep: '#2f3638', top: 'moss', grass: '#7f9152', grass2: '#43582f' }, water: { top: '#a9bfb8', mid: '#4f7480', deep: '#1d323d' }, look: { day: 0.95, dayCol: '#e2e8ea', sunCol: '#ffd9b0', rays: 0.24, mist: 0.18, mistCol: '#dfe0d2', shadowTint: '#1c2c38', lightTint: '#ffeedb', bloom: 0.3, haze: 0.05, hazeCol: '#c9c7b4' } },
     tip: 'Orange stones hold Pip. Blue stones hold Bo.',
     signs: [
       { x: 8.6 * T, y: TC.gy, text: 'Orange holds Pip\nBlue holds Bo', post: true },
