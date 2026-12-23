@@ -76,15 +76,16 @@ const QLand = {
     const G = [], G2 = []; QLand.each(a, e, b, f, 1, 1, (x, y, h) => { for (let i = 0; i < 6; i++) { const q = hash(h & 0xffff, i + 40), X = x + (i % 3) * 10 + q % 8, Y = y + (i > 2 ? 15 : 0) + (q >>> 5) % 13, d = clamp((at(X, Y) - 0.5) / 3.2, 0, 1); if ((q >>> 9) % 100 < d * 86) G.push([X - 5, Y + 6.5, X + 1, Y + 0.4, X + 6, Y - 6.5]); if (i < 4 && (q >>> 16) % 100 < (d - 0.55) * 150) G2.push([X - 6, Y - 3, X, Y + 0.6, X + 6, Y + 3]); } });
     const ink = hexOf(QLand.ink(t)); Quill.lines(c, G, 0.95, rgbaOf(ink, 0.36), { wob: 0.3, seed: 3, a: 0.4, b: 0.5 }); Quill.lines(c, G2, 0.85, rgbaOf(ink, 0.32), { wob: 0.3, seed: 8, a: 0.4, b: 0.5 });
   },
-  // runs of open edges: [side, fixed, from, to] in tiles
-  runs(a, e, b, f, S) {
-    const o = []; for (let x = a; x <= b; x++) for (const [d, side] of [[-1, 'l'], [1, 'r']]) for (let y = e; y <= f; y++) { if (!(S(x, y) && !S(x + d, y))) continue; let y2 = y; while (y2 < f && S(x, y2 + 1) && !S(x + d, y2 + 1)) y2++; o.push([side, x + (d > 0 ? 1 : 0), y, y2 + 1, S(x + d, y - 1), S(x + d, y2 + 1)]); y = y2; }
+  // runs of open edges: [side, fixed, from, to] in tiles. seams: columns whose side has no edge, where a slope
+  // (js/slope.js) runs on into the ground
+  runs(a, e, b, f, S, seams) {
+    const o = []; for (let x = a; x <= b; x++) for (const [d, side] of [[-1, 'l'], [1, 'r']]) for (let y = e; y <= f; y++) { if (!(S(x, y) && !S(x + d, y)) || seams && seams.includes(x + (d > 0 ? 1 : 0))) continue; let y2 = y; while (y2 < f && S(x, y2 + 1) && !S(x + d, y2 + 1)) y2++; o.push([side, x + (d > 0 ? 1 : 0), y, y2 + 1, S(x + d, y - 1), S(x + d, y2 + 1)]); y = y2; }
     for (let y = e; y <= f; y++) for (const [d, side] of [[-1, 'u'], [1, 'd']]) for (let x = a; x <= b; x++) { if (!(S(x, y) && !S(x, y + d))) continue; let x2 = x; while (x2 < b && S(x2 + 1, y) && !S(x2 + 1, y + d)) x2++; o.push([side, y + (d > 0 ? 1 : 0), x, x2 + 1, S(x - 1, y + d), S(x2 + 1, y + d)]); x = x2; } return o;
   },
   // light on the edges that face it, shade and hatching along the others
   edges(c, t, a, e, b, f, S) {
     const ink = hexOf(QLand.ink(t)), H1 = [], lite = rgbaOf(qMix(t.col, '#ffe2b0', 0.42), 0.5), dark = rgbaOf(hexOf(t.deep), 0.42), n = Quill.n1.bind(Quill);
-    for (const [s, k, p, q] of QLand.runs(a, e, b, f, S)) {
+    for (const [s, k, p, q] of QLand.runs(a, e, b, f, S, t.seams)) {
       const K = k * T; if (s === 'r') { c.fillStyle = lite; c.beginPath(); c.moveTo(K, p * T); for (let y = p * T; y <= q * T; y += 6) c.lineTo(K - 2.2 - 1.5 * n(k, y * 0.07), y); c.lineTo(K + 2, q * T); c.lineTo(K + 2, p * T); c.fill(); }
       if (s === 'l') { c.fillStyle = dark; c.beginPath(); c.moveTo(K - 2, p * T); for (let y = p * T; y <= q * T; y += 6) c.lineTo(K + 6.5 + 3 * n(k + 9, y * 0.06), y); c.lineTo(K - 2, q * T); c.fill(); for (let y = Math.ceil(p * T / 3.6); y * 3.6 < q * T; y++) { const h = hash(y, k * 5 + 1); if (h % 6 === 0) continue; const Y = y * 3.6, l = 6 + h % 8; H1.push([K - 0.5, Y + l * 0.55, K + l * 0.5, Y, K + l, Y - l * 0.75]); } }
       if (s === 'd') { c.fillStyle = dark; c.beginPath(); c.moveTo(p * T, K + 2); for (let x = p * T; x <= q * T; x += 6) c.lineTo(x, K - 7 - 3 * n(k + 5, x * 0.06)); c.lineTo(q * T, K + 2); c.fill(); for (let x = Math.ceil(p * T / 3.6); x * 3.6 < q * T; x++) { const h = hash(x, k * 3 + 2); if (h % 6 === 0) continue; const X = x * 3.6, l = 6 + h % 7; H1.push([X - l * 0.3, K, X, K - l * 0.5, X + l * 0.5, K - l]); } }
@@ -94,7 +95,7 @@ const QLand = {
   // the pen goes round the cliff. Its wobble comes from the place, so the line runs on from piece to piece
   contour(c, t, a, e, b, f, S) {
     const ink = hexOf(QLand.ink(t)), n = Quill.n1.bind(Quill); c.fillStyle = ink; c.beginPath();
-    for (const [s, k, p, q, in0, in1] of QLand.runs(a, e, b, f, S)) {
+    for (const [s, k, p, q, in0, in1] of QLand.runs(a, e, b, f, S, t.seams)) {
       if (s === 'u' && t.top !== 'none') continue; const v = s === 'l' || s === 'r', r0 = in0 ? 2 : 5, r1 = in1 ? 2 : 5, A = p * T + r0, B = q * T - r1, base = s === 'l' || s === 'd' ? 2.3 : 1.5, L = [], M = []; if (B - A < 4) continue;
       for (let u = Math.floor(A / 6) * 6; ; u += 6) { const z = clamp(u, A, B), end = Math.min(1, 0.25 + Math.min(z - A, B - z) / 9), w = base * (0.78 + 0.42 * n(k + 31, z * 0.045)) * end * 0.5, d = 0.7 * n(k + 77, z * 0.07) + (z - A < 7 ? (7 - (z - A)) * 0.16 : B - z < 7 ? (7 - (B - z)) * 0.16 : 0) * (s === 'l' || s === 'u' ? 1 : -1); L.push([z, k * T + d - w]); M.push([z, k * T + d + w]); if (z >= B) break; }
       const pt = ([z, o]) => (v ? [o, z] : [z, o]); L.forEach((q2, i) => { const g = pt(q2); i ? c.lineTo(g[0], g[1]) : c.moveTo(g[0], g[1]); }); M.reverse().forEach(q2 => { const g = pt(q2); c.lineTo(g[0], g[1]); }); c.closePath();

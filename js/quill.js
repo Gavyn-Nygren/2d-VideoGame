@@ -137,7 +137,7 @@ const Quill = {
   },
   line(c, q, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); this.ribbon(c, this.dense(o.smooth ? this.curve(q) : q, Math.max(2.5, w * 2)), w, o); c.fill(); },
   // many strokes of one colour at once: list of point lists
-  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); list.forEach((q, i) => this.ribbon(c, this.dense(o.smooth ? this.curve(q) : q, Math.max(2.5, w * 2)), typeof w === 'function' ? w(i) : w, Object.assign({}, o, { seed: (o.seed || 1) + i * 7 }))); c.fill(); },
+  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); list.forEach((q, i) => { const W0 = typeof w === 'function' ? w(i) : w; this.ribbon(c, this.dense(o.smooth ? this.curve(q) : q, Math.max(2.5, W0 * 2)), W0, Object.assign({}, o, { seed: (o.seed || 1) + i * 7 })); }); c.fill(); },
   ink(c, P, w, col, o = {}) {
     const [lx, ly] = this.LIGHT, seed = o.seed || 1; c.fillStyle = col || this.INK; c.beginPath(); let n = 0;
     for (const { q, k, z } of P.s) {

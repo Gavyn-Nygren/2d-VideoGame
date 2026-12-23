@@ -43,7 +43,7 @@ const BC_LAND = Land.make(500, 74, m => {
       terrain: { base: 'meadow', body: 'rock', pure: true, col: '#8f8c86', col2: '#6c6a68', deep: '#282a30', stone: '#b4b0a6', grass: '#8a9a48', grass2: '#4d6632', by: [
         [160, { col: '#868c90', col2: '#646b73', deep: '#242b36', stone: '#adb3b3', grass: '#9ca468', grass2: '#5f7450' }],
         [208, { col: '#7f8d9b', col2: '#5f6e80', deep: '#222d3c', stone: '#aebac2', top: 'snow', grass: '#f6f4ea', grass2: '#b4c4d0', flowers: [], under: 'icicles' }],
-        [464, { col: '#93694a', col2: '#73503a', deep: '#3a2622', stone: '#a5937c', body: 'earth' }]] },
+        [464, { col: '#93694a', col2: '#73503a', deep: '#3a2622', stone: '#a5937c', body: 'earth', seams: [466] }]] },
     },
     tip: 'You are tied together. Hold your friend, swing your friend, fling your friend.',
     signs: [
@@ -79,7 +79,7 @@ Object.assign(Sfx.extra, {
   bcRumble() { this.noise(0.5, { f: 170, to: 110, vol: 0.09 }); this.tone(46, 0.5, 'sine', 0.07, 40); },
   bcPoof() { this.noise(0.3, { f: 900, to: 200, vol: 0.1 }); },
 });
-PICKUP_ART.edelweiss = (c, t) => BCart.flower(c, 0, 0, 11, Math.sin(t * 1.6) * 0.16);
+PICKUP_ART.edelweiss = (c, t) => { c.save(); c.rotate(Math.sin((t || 0) * 1.6) * 0.16); QThings.pickup('edelweiss', c, 0); c.restore(); };
 
 MODES.bigclimb = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move and swing <kbd>W</kbd> jump and climb <kbd>S</kbd> drop', bo: '<kbd>←</kbd><kbd>→</kbd> move and swing <kbd>↑</kbd> jump and climb <kbd>↓</kbd> drop' },
