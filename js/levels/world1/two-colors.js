@@ -21,6 +21,9 @@ const TC = {
   top: 22 * T, bells: [{ x: 88.5 * T, y: 22 * T - 94 }, { x: 111.5 * T, y: 22 * T - 94 }], pit1: [91, 107], pit2: [115, 131],
   g1: [[92, 94], [97, 99], [102, 104]], g2: [[117, 118], [121, 122], [125, 126], [129, 130]], beat: 1.9,
   great: { x: 123.5 * T, y: 13.4 * T },
+  // the wall of the hall: [from, to, how many rows are gone] at its top, columns [column, stands in a pit], full-height pieces
+  gone: [[86, 86, 2], [92, 93, 1], [94, 94, 2], [101, 102, 1], [103, 103, 2], [109, 109, 1], [110, 112, 1], [113, 113, 1], [120, 121, 1], [122, 122, 2], [123, 123, 1], [128, 128, 1], [129, 130, 2], [133, 133, 2]],
+  cols: [[90.4, 0], [97.4, 1], [105.9, 1], [117.4, 1], [124.8, 1], [132, 0]], high: [[87, 91], [95, 100], [104, 108], [114, 119], [124, 127], [131, 132]],
   giant: 151 * T, rest: 22 * T - 62, tower: [160, 168], roof: 5 * T,
   bow: { x0: 168 * T, y0: 5 * T, x1: 303 * T, y1: 66 * T },
   bowY(x) { const b = this.bow, s = clamp((x - b.x0) / (b.x1 - b.x0), 0, 1); return b.y0 + (b.y1 - b.y0) * (0.18 * s + 0.82 * Math.pow(s, 1.75) - 0.07 * Math.max(0, s - 0.9) * 0); },
@@ -35,6 +38,8 @@ const TC_LAND = Land.make(330, 84, m => {
   TC.g1.forEach(([a, b], i) => m.fill(a, 22, b - a + 1, 1, i & 1 ? 'u' : 'o')); TC.g2.forEach(([a, b], i) => { m.fill(a, 21, 2, 1, i & 1 ? 'u' : 'o'); m.fill(a, 24, 2, 1, i & 1 ? 'o' : 'u'); });
   m.fill(160, 5, 9, 17, '%'); m.ground(296, 329, 66);
   m.wall(86, 6, 48, 25, 'b'); for (const x of [92, 99, 119, 126]) m.open(x, 9, 4, 8); m.open(107, 8, 9, 9);
+  // the top of the hall has come down in places; it still stands to its full height over the columns
+  for (const [a, b, n] of TC.gone) m.open(a, 6, b - a + 1, n);
 });
 
 (() => {
@@ -110,10 +115,10 @@ MODES.twocolors = {
     P('back', 72 * T, gy + 420, [-40, -200, 40, 6], 'colw', c => art.column(c, 180, 7));
     // 3 the hall: columns, hanging lamps, a floor of flagstones
     for (const [x, w, h] of [[92, 4, 8], [99, 4, 8], [119, 4, 8], [126, 4, 8], [107, 9, 9]]) P('back', x * T, (h === 9 ? 8 : 9) * T, [-34, -40, w * T + 34, h * T + 24], 'window' + w, c => art.window(c, w * T, h * T));
-    for (const [x, y, r, id] of [[99.6, 19.4, 128, 0], [119.4, 22.6, 96, 1], [128.4, 22.6, 96, 0]]) P('back', x * T, y * T, [-r * 1.5, -r * 1.5, r * 1.5, r * 1.5], 'mural' + x, c => TCart.mural(c, r, id));
-    for (const [x, h, s] of [[86.6, 400, 7], [90.2, 400, 8], [108.8, 400, 9], [114.2, 400, 10], [132.6, 400, 11], [97.4, 330, 13], [117, 330, 12], [124.8, 330, 14]]) P('back', x * T, x > 91 && x < 108 || x > 115 && x < 131 ? 31 * T : top + 2, [-34, -h - 420, 34, 6], 'hc' + s, c => art.column(c, x > 91 && x < 108 || x > 115 && x < 131 ? h + 270 : h, s));
-    for (const [x, id, h] of [[93.3, 1, 150], [105.6, 0, 170], [116.2, 0, 150], [131, 1, 160]]) P('back', x * T, 14.6 * T, [-26, -10, 26, h + 30], 'ban' + x, c => TCart.banner(c, h, id), { sway: 1 });
-    for (const [x, id] of [[95, 0], [104.6, 1], [121, 0], [128.6, 1]]) { P('back', x * T, 13 * T, [-16, -240, 16, 30], 'lamp' + id, c => art.lamp(c, id)); P('back', x * T, 13 * T, [-16, -20, 16, 30], 'flame' + id, (c, t, q) => { c.pen = 0; const w = Math.sin(t * 7 + q.x) * 0.9; for (const [k, col] of [[1, TC_COL[id][0]], [0.55, '#fff3d2']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(-7 * k, 7, w, 11 - 15 * k); c.quadraticCurveTo(7 * k, 7, 0, 11); c.fill(); } c.pen = 1; Lumen.lamp(q.x, q.y + 4, 120, TC_COL[id][0], 0.4); }, { live: true }); }
+    for (const [x, y, r, id] of [[99.5, 24.6, 112, 0], [119.4, 22.6, 96, 1], [128.4, 22.6, 96, 0]]) P('back', x * T, y * T, [-r * 1.5, -r * 1.5, r * 1.5, r * 1.5], 'mural' + x, c => TCart.mural(c, r, id));
+    for (const [i, [x, pit]] of TC.cols.entries()) { const y = pit ? 31 * T : top + 2, h = y - 6 * T - 40; P('back', x * T, y, [-34, -h - 16, 34, 6], 'hc' + i, c => art.column(c, h, 7 + i)); } for (const [a, b] of TC.high) P('back', a * T, 6 * T, [-12, -16, (b - a + 1) * T + 12, 120], 'corn' + a, c => art.cornice(c, (b - a + 1) * T, a));
+    for (const [x, id, h] of [[88.4, 1, 170], [104.3, 0, 150], [130.6, 1, 170]]) P('back', x * T, 14.6 * T, [-26, -10, 26, h + 30], 'ban' + x, c => TCart.banner(c, h, id), { sway: 1 });
+    for (const [x, id, s] of [[90.4, 0, 1], [97.4, 1, 1], [117.4, 0, 1], [132, 1, -1]].map(([q, id, s]) => [q + s * 1.75, id, s])) { P('back', x * T - s * 38, 13 * T - 70, [-50, -10, 50, 34], 'arm' + s, c => { c.save(); c.scale(s, 1); art.arm(c); c.restore(); }); P('back', x * T, 13 * T, [-16, -72, 16, 30], 'lamp' + id, c => art.lamp(c, id)); P('back', x * T, 13 * T, [-16, -20, 16, 30], 'flame' + id, (c, t, q) => { c.pen = 0; const w = Math.sin(t * 7 + q.x) * 0.9; for (const [k, col] of [[1, TC_COL[id][0]], [0.55, '#fff3d2']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(-7 * k, 7, w, 11 - 15 * k); c.quadraticCurveTo(7 * k, 7, 0, 11); c.fill(); } c.pen = 1; Lumen.lamp(q.x, q.y + 4, 120, TC_COL[id][0], 0.4); }, { live: true }); }
     for (const [i, b] of TC.bells.entries()) P('back', b.x, b.y - 30, [-60, -14, 60, 134], 'bframe' + i, c => { Brush.beam(c, -44, 126, -40, -4, 9, '#6f523c', 3); Brush.beam(c, 44, 126, 40, -4, 9, '#6f523c', 4); Brush.beam(c, -54, -4, 54, -4, 11, '#7d5e44', 5); });
     fe(85, top, 24, 3); fe(109.6, top, 22, 5); fe(133.6, top, 26, 6); bu(134.6, top, 26, 9);
     // 4 the guardian's court
@@ -275,7 +280,7 @@ MODES.twocolors = {
     this.slabs(st);
     // bells
     TC.bells.forEach((b, i) => { if (Cam.see(b.x, b.y, 80)) put(sp('bell', 64, 70, 32, 40, c => art.bell(c)), b.x, b.y, 0); });
-    const G2 = TC.great; if (Cam.see(G2.x, G2.y, 220)) { const gr = st.great, sw = gr.on ? Math.sin((gr.t / gr.next) * Math.PI * 2 - 1.57) * 0.16 : Math.sin(t) * 0.03; put(sp('gbeam', 250, 40, 125, 20, c => Brush.beam(c, -112, 0, 112, 0, 16, '#6f523c', 3)), G2.x, G2.y - 118); ctx.save(); ctx.translate(G2.x, G2.y - 112); ctx.rotate(sw); blitSprite(sp('great', 190, 200, 95, 10, c => { c.translate(0, 108); art.bell(c, 3.5); }), 0, 0); ctx.restore(); if (gr.on) HUD.meter(G2.x, G2.y + 74, 84, gr.t / gr.next, '#ffe49a'); }
+    const G2 = TC.great; if (Cam.see(G2.x, G2.y, 220)) { const gr = st.great, sw = gr.on ? Math.sin((gr.t / gr.next) * Math.PI * 2 - 1.57) * 0.16 : Math.sin(t) * 0.03; const c0 = sp('corbel', 44, 50, 22, 4, c => art.corbel(c)); for (const x of [118.1, 130.6]) put(c0, x * T, G2.y - 108); put(sp('gbeam', 420, 60, 176, 20, c => { Brush.beam(c, -172, 0, 230, 0, 18, '#6f523c', 3); for (const x of [-12, 12]) { c.fillStyle = '#4b4743'; c.fillRect(x - 4, -10, 8, 20); } }), G2.x, G2.y - 118); ctx.save(); ctx.translate(G2.x, G2.y - 112); ctx.rotate(sw); blitSprite(sp('great', 190, 200, 95, 10, c => { c.translate(0, 108); art.bell(c, 3.5); }), 0, 0); ctx.restore(); if (gr.on) HUD.meter(G2.x, G2.y + 74, 84, gr.t / gr.next, '#ffe49a'); }
     Pickups.draw();
     // the rainbow
     if (st.bow > 0) this.drawBow(st, t);
