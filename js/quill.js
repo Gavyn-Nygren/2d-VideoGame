@@ -208,6 +208,8 @@ const Quill = {
   fur(c, box, cols, n, dir, o = {}) {
     const [x, y, w, h] = box, R = Brush.rng(o.seed || 5), l0 = o.l0 || 6, l1 = o.l1 || 15, wd = o.w || 1.1, ga = c.globalAlpha; for (const col of cols) { c.fillStyle = col; c.globalAlpha = ga * (o.a || 0.6); c.beginPath(); for (let i = 0; i < n; i++) { const X = x + R() * w, Y = y + R() * h; if (o.keep && !o.keep(X, Y)) continue; const a = dir(X, Y) + R(-0.35, 0.35), l = R(l0, l1), t = wd * R(0.6, 1.3), co = Math.cos(a), si = Math.sin(a), b = l * R(-0.12, 0.2); c.moveTo(X - si * t * 0.5, Y + co * t * 0.5); c.quadraticCurveTo(X + co * l * 0.5 - si * (b + t * 0.4), Y + si * l * 0.5 + co * (b + t * 0.4), X + co * l, Y + si * l); c.quadraticCurveTo(X + co * l * 0.5 - si * (b - t * 0.4), Y + si * l * 0.5 + co * (b - t * 0.4), X + si * t * 0.5, Y - co * t * 0.5); } c.fill(); } c.globalAlpha = ga;
   },
+  // lines cut into stone or wood: the groove, and the light on its far lip
+  carve(c, list, w, ink, o = {}) { this.lines(c, list.map(q => q.map((v, i) => v + (i & 1 ? w * 0.55 : w * 0.4))), w * 0.8, o.lite || 'rgba(255,240,208,0.5)', Object.assign({ smooth: true, wob: 0.2, a: 0.1, b: 0.15 }, o)); this.lines(c, list, w, ink, Object.assign({ smooth: true, wob: 0.2, a: 0.1, b: 0.15 }, o)); },
   // the painters of a kit that are written with the pen: each gets the plain context, and colours are taken as given
   pens(kit, names) { for (const k of names) { const f = kit[k]; kit[k] = function (c, ...a) { const u = Quill.pure; Quill.pure = true; try { return f.call(kit, Quill.raw(c), ...a); } finally { Quill.pure = u; } }; } return kit; },
 

@@ -62,6 +62,18 @@ const QThings = {
     const L = []; for (let i = 0; i < 6; i++) L.push([-7.6 + i * 1.5, 1 + i * 0.7, -6.8 + i * 1.5, 4.6 + i * 0.7, -5 + i * 1.4, 7.4]); Quill.lines(c, L, 0.7, rgbaOf(ink, 0.6), { smooth: true, wob: 0.1 }); c.fillStyle = 'rgba(255,240,210,0.85)'; c.beginPath(); c.ellipse(5, -2.4, 1.5, 2.3, -0.4, 0, 6.3); c.fill(); c.restore();
     Quill.lines(c, [[-2.6, -5, 0, -3.6, 2.8, -5.2]], 0.9, ink, { smooth: true }); Quill.line(c, [0, -4, -0.4, -7, 1.4, -10], 1.9, '#3b2619', { smooth: true, a: 0, b: 0.1, wob: 0 }); QB.leaf(c, 0.6, -7.4, 9.5, -0.45, '#7d9440'); Quill.ink(c, P, 1.35, ink, { seed: 5, wob: 0.12 });
   },
+  // turf on top of a thing: x0..x1 along y = 0, about deepY deep
+  turf(c, x0, x1, seed = 1, deepY = 5, leaf = '#8c9440', dark = '#565c2b') {
+    c = Quill.raw(c); const G1 = QB.pal({ leaf, dark }), hem = x => deepY + Quill.n1(seed, x * 0.09) * 2.4 + Quill.n1(seed + 3, x * 0.31) * 1.2, R = Brush.rng(seed + 60), band = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(x0, -1); c.lineTo(x1, -1); for (let x = x1; x >= x0; x -= 4) c.lineTo(x, Math.max(0.6, hem(x) * k)); c.closePath(); c.fill(); }; band(1, G1.deep); band(0.7, G1.dark);
+    for (const [col, step, at, l] of [[G1.dark, 3, 0.8, 5.4], [G1.mid, 3.4, 0.35, 4.6], [G1.lite, 5, 0.1, 3.8]]) { c.fillStyle = col; c.beginPath(); for (let x = x0 + 1; x < x1 - 1; x += step * R(0.7, 1.3)) QB.leafTo(c, x, hem(x) * at, l * R(0.7, 1.3), 1.57 + R(-0.5, 0.5), 0.32); c.fill(); }
+    const L = []; for (let x = x0 + 3; x < x1 - 4; x += R(6, 13)) L.push([x, hem(x) + 1, x + 1.6, hem(x) + 4.6, x + 3.6, hem(x + 3) + 1]); Quill.lines(c, L, 0.9, rgbaOf('#231815', 0.75), { smooth: true, wob: 0.1 });
+    c.fillStyle = G1.lite; c.beginPath(); c.moveTo(x0, -1.6); for (let x = x0 + 8; x < x1; x += 8) c.lineTo(x, -1.6 + 0.4 * Quill.n1(seed, x)); c.lineTo(x1, -1.6); c.lineTo(x1, 0.9); c.lineTo(x0, 0.9); c.closePath(); c.fill(); for (const [col, st] of [[G1.dark, 9], [G1.lite, 12]]) { c.fillStyle = col; c.beginPath(); for (let x = x0 + 4; x < x1 - 4; x += st * R(0.5, 1.5)) QB.leafTo(c, x, 0, R(3.4, 7), -1.57 + R(-0.4, 0.4), 0.2); c.fill(); }
+  },
+  // ivy hanging from (x, y), l long. R: the painter's random numbers
+  vine(c, x, y, l, R, cols = ['#66764a', '#7f8f55', '#4f6240', '#98a263']) {
+    c = Quill.raw(c); const b = R(-6, 6), e = R(-5, 5), at = u => [x + 2 * u * (1 - u) * b + u * u * e, y + l * u], q = []; for (let i = 0; i <= 8; i++) q.push(...at(i / 8)); Quill.line(c, q, 1.7, '#3b4630', { a: 0, b: 0.6, smooth: true, wob: 0.3 }); const pure = Quill.pure; Quill.pure = true;
+    for (let k = 3, d = R.sign(); k < l; k += R(5.5, 9)) { const [X, Y] = at(k / l); d = -d; QB.leaf(c, X, Y, R(6.5, 11) * (1 - 0.35 * k / l), 1.57 - d * R(0.5, 1.3), R.pick(cols)); } Quill.pure = pure;
+  },
   // an apple of any size on a picture: r = its radius
   fruit(c, x, y, r, col, leaf = 1) {
     c = Quill.raw(c); if (r < 4) return QB.ball(c, x, y, r, col, 1, true); const k = r / 9, ink = hexOf(Quill.inkOf(col)), n = Math.round(clamp(r * 0.7, 5, 26)), w = v => v / Math.max(1, k * 0.62), P = Quill.path(g => { g.moveTo(0, -4.8); g.bezierCurveTo(3, -8, 10, -6.4, 9.4, 0); g.bezierCurveTo(9, 5.4, 5.4, 9.2, 2.6, 8.8); g.quadraticCurveTo(0, 7.8, -2.6, 8.8); g.bezierCurveTo(-5.8, 9, -9.4, 4.8, -9.4, 0); g.bezierCurveTo(-9.6, -6.4, -3, -7.8, 0, -4.8); g.closePath(); });

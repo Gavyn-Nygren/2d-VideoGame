@@ -33,13 +33,7 @@ const BMUart = {
   },
   // where the trunk spreads into its roots, on the ground
   flare(c) { const [mid, dark] = BMUart.bark; for (const s of [-1, 1]) for (const i of [3, 2, 1, 0]) { const x = s * (92 + i * 8); QB.limb(c, [x, -196 + i * 34, x + s * (14 + i * 4), -110 + i * 26, x + s * (40 + i * 18), -40 + i * 8, s * (196 + i * 40), 6], 46 - i * 6, 11, i & 1 ? dark : mid, i * 7 + s + 9, { gnarl: 1.6 }); } c.save(); c.globalCompositeOperation = 'destination-out'; const f = c.createLinearGradient(0, -214, 0, -96); f.addColorStop(0, '#000'); f.addColorStop(0.35, 'rgba(0,0,0,0.85)'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(-340, -240, 680, 146); c.restore(); },
-  // the turf of a bough or a mound: x0..x1 along y = 0
-  turf(c, x0, x1, seed, deepY = 5) {
-    const G1 = QB.pal({ leaf: '#8c9440', dark: '#565c2b' }), hem = x => deepY + Quill.n1(seed, x * 0.09) * 2.4 + Quill.n1(seed + 3, x * 0.31) * 1.2, R = Brush.rng(seed + 60), band = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(x0, -1); c.lineTo(x1, -1); for (let x = x1; x >= x0; x -= 4) c.lineTo(x, Math.max(0.6, hem(x) * k)); c.closePath(); c.fill(); }; band(1, G1.deep); band(0.7, G1.dark);
-    for (const [col, step, at, l] of [[G1.dark, 3, 0.8, 5.4], [G1.mid, 3.4, 0.35, 4.6], [G1.lite, 5, 0.1, 3.8]]) { c.fillStyle = col; c.beginPath(); for (let x = x0 + 1; x < x1 - 1; x += step * R(0.7, 1.3)) QB.leafTo(c, x, hem(x) * at, l * R(0.7, 1.3), 1.57 + R(-0.5, 0.5), 0.32); c.fill(); }
-    const L = []; for (let x = x0 + 3; x < x1 - 4; x += R(6, 13)) L.push([x, hem(x) + 1, x + 1.6, hem(x) + 4.6, x + 3.6, hem(x + 3) + 1]); Quill.lines(c, L, 0.9, rgbaOf(BMUart.ink, 0.75), { smooth: true, wob: 0.1 });
-    c.fillStyle = G1.lite; c.beginPath(); c.moveTo(x0, -1.6); for (let x = x0 + 8; x < x1; x += 8) c.lineTo(x, -1.6 + 0.4 * Quill.n1(seed, x)); c.lineTo(x1, -1.6); c.lineTo(x1, 0.9); c.lineTo(x0, 0.9); c.closePath(); c.fill(); for (const [col, st] of [[G1.dark, 9], [G1.lite, 12]]) { c.fillStyle = col; c.beginPath(); for (let x = x0 + 4; x < x1 - 4; x += st * R(0.5, 1.5)) QB.leafTo(c, x, 0, R(3.4, 7), -1.57 + R(-0.4, 0.4), 0.2); c.fill(); }
-  },
+  turf(c, x0, x1, seed, deepY = 5) { QThings.turf(c, x0, x1, seed, deepY, '#8c9440', '#565c2b'); },
   // a bough to stand on: w wide, flat on top (y = 0). side: -1 the trunk is to its left, 1 to its right, 0 it crosses it
   bough(c, w, side, seed, bare) {
     const R = Brush.rng(seed * 7 + 5), [mid, dark, lite, deep] = BMUart.bark, ink = BMUart.ink, th = u => { const e = side ? clamp((side > 0 ? 1 - u : u) * w / 26, 0, 1) : 1; return (11 + 17 * (side === 0 ? 1 - Math.abs(u - 0.5) * 2 : side > 0 ? u : 1 - u) + Math.sin(u * 9 + seed) * 2 + Quill.n1(seed, u * 14) * 1.6) * (0.2 + 0.8 * Math.sqrt(e * (2 - e))); };   // (rounded off where it leaves the trunk)

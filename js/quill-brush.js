@@ -27,15 +27,17 @@ const QB = {
     // laid on with a wide brush: long strokes, each a little off the tone of its height
     for (let i = 0; i < 230; i++) { const y = R(-10, h), l = R(120, 420), x = R(-80, w), k = R(), col = k < 0.5 ? at(y + R(-90, 90)) : k < 0.75 ? qMix(at(y), '#fff4dc', 0.25) : qMix(at(y), '#33506a', 0.14); c.save(); c.translate(x, y); c.rotate(R(-0.09, 0.05)); c.globalAlpha = R(0.12, 0.4); c.drawImage(Quill.stamp(hexOf(col), R.int(1, 4)), -l / 2, -l * 0.06, l, l * R(0.07, 0.15)); c.restore(); }
     if (o.stars) for (let i = 0; i < o.stars; i++) { const x = R(0, w), y = R(0, h * 0.7), r = R() < 0.12 ? R(1.1, 1.8) : R(0.4, 0.95); c.fillStyle = 'rgba(255,246,222,' + R(0.35, 0.95) * (1 - y / h * 0.8) + ')'; c.beginPath(); if (r > 1.3) { for (let k = 0; k < 8; k++) { const a = k * 0.785, q = k & 1 ? r * 0.5 : r * 1.9; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); } else c.arc(x, y, r, 0, 6.3); c.fill(); }
-    for (const [key, moon] of [['sun', 0], ['moon', 1]]) if (o[key]) {
-      const [x, y, r, col0] = o[key], col = this.T(col0);
-      for (const [k, a] of [[8, 0.26], [3.6, 0.32], [1.8, 0.4]]) { const s = c.createRadialGradient(x, y, r * 0.6, x, y, r * k); s.addColorStop(0, rgbaOf(qMix(col, '#fff4d6', 0.5), a)); s.addColorStop(0.5, rgbaOf(col, a * 0.3)); s.addColorStop(1, rgbaOf(col, 0)); c.fillStyle = s; c.fillRect(x - r * k, y - r * k, r * k * 2, r * k * 2); }
-      // brushed rings of light round it, and the disc itself, not quite round
-      for (let i = 0; i < 90; i++) { const a = R(0, 6.28), q = r * R(1.15, 4.2); c.save(); c.translate(x + Math.cos(a) * q, y + Math.sin(a) * q); c.rotate(a + 1.57 + R(-0.1, 0.1)); c.globalAlpha = 0.3 * (1.25 - q / r / 4.2); const l = r * R(0.6, 1.5); c.drawImage(Quill.stamp(qMix(col, '#fff6dc', 0.55), R.int(1, 4)), -l / 2, -l * 0.09, l, l * 0.18); c.restore(); }
-      const q = []; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, k = r * (1 + 0.025 * Quill.n1(9, i * 0.8)); q.push(x + Math.cos(a) * k, y + Math.sin(a) * k); } const P = Quill.path(g => { const e = Quill.curve(q, true); g.moveTo(e[0], e[1]); for (let i = 2; i < e.length; i += 2) g._add(e[i], e[i + 1], 0); g.closePath(); });
-      Quill.fill(c, P, moon ? '#f1ead6' : qMix(col, '#fffaea', 0.78)); c.save(); P.on(c); c.clip(); Quill.dabs(c, [x - r, y - r, r * 2, r * 2], [moon ? '#cfc7b4' : qMix(col, '#ffe9b0', 0.4), '#fffdf2'], 26, { size: [r * 0.6, r * 1.6], a: 0.35, seed: 4 }); if (moon) Quill.hatch(c, [x - r, y - r, r * 2, r * 2], { gap: 3, len: 9, w: 0.8, col: '#8d8a86', a: 0.5, dens: (X, Y) => clamp((-(X - x) * 0.7 + (Y - y) * 0.6) / r + 0.1, 0, 1), seed: 6 }); c.restore();
-      Quill.ink(c, P, 1, moon ? 'rgba(90,86,90,0.6)' : rgbaOf(qMix(col, '#8a5a2c', 0.5), 0.5), { seed: 3, wob: 0.5 });
-    }
+    for (const key of ['sun', 'moon']) if (o[key]) this.orb(c, ...o[key], key === 'moon');
+  },
+  // the sun (or the moon) with its light round it
+  orb(c, x, y, r, col0, moon) {
+    const R = Brush.rng(7), col = this.T(col0);
+    for (const [k, a] of [[8, 0.26], [3.6, 0.32], [1.8, 0.4]]) { const s = c.createRadialGradient(x, y, r * 0.6, x, y, r * k); s.addColorStop(0, rgbaOf(qMix(col, '#fff4d6', 0.5), a)); s.addColorStop(0.5, rgbaOf(col, a * 0.3)); s.addColorStop(1, rgbaOf(col, 0)); c.fillStyle = s; c.fillRect(x - r * k, y - r * k, r * k * 2, r * k * 2); }
+    // brushed rings of light round it, and the disc itself, not quite round
+    for (let i = 0; i < 90; i++) { const a = R(0, 6.28), q = r * R(1.15, 4.2); c.save(); c.translate(x + Math.cos(a) * q, y + Math.sin(a) * q); c.rotate(a + 1.57 + R(-0.1, 0.1)); c.globalAlpha = 0.3 * (1.25 - q / r / 4.2); const l = r * R(0.6, 1.5); c.drawImage(Quill.stamp(qMix(col, '#fff6dc', 0.55), R.int(1, 4)), -l / 2, -l * 0.09, l, l * 0.18); c.restore(); }
+    const q = []; for (let i = 0; i < 22; i++) { const a = i / 22 * 6.283, k = r * (1 + 0.025 * Quill.n1(9, i * 0.8)); q.push(x + Math.cos(a) * k, y + Math.sin(a) * k); } const P = Quill.path(g => { const e = Quill.curve(q, true); g.moveTo(e[0], e[1]); for (let i = 2; i < e.length; i += 2) g._add(e[i], e[i + 1], 0); g.closePath(); });
+    Quill.fill(c, P, moon ? '#f1ead6' : qMix(col, '#fffaea', 0.78)); c.save(); P.on(c); c.clip(); Quill.dabs(c, [x - r, y - r, r * 2, r * 2], [moon ? '#cfc7b4' : qMix(col, '#ffe9b0', 0.4), '#fffdf2'], 26, { size: [r * 0.6, r * 1.6], a: 0.35, seed: 4 }); if (moon) Quill.hatch(c, [x - r, y - r, r * 2, r * 2], { gap: 3, len: 9, w: 0.8, col: '#8d8a86', a: 0.5, dens: (X, Y) => clamp((-(X - x) * 0.7 + (Y - y) * 0.6) / r + 0.1, 0, 1), seed: 6 }); c.restore();
+    Quill.ink(c, P, 1, moon ? 'rgba(90,86,90,0.6)' : rgbaOf(qMix(col, '#8a5a2c', 0.5), 0.5), { seed: 3, wob: 0.5 });
   },
   cloud(c, x, y, w, pal, seed = 1) {
     const R = Brush.rng(seed), P = Object.assign({ lite: '#ffffff', mid: '#e8eef8', dark: '#b9c7e0' }, pal), lite = qMix(this.T(P.lite), '#fff3dc', 0.35), mid = this.T(P.mid), dark = this.T(P.dark), line = qMix(dark, '#37404e', 0.42), h = w * R(0.28, 0.38), B = [];
