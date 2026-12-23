@@ -33,6 +33,7 @@ const QLand = {
   *body(c, t, a, e, b, f, S, at) {
     const x0 = a * T, x1 = (b + 1) * T, y0 = e * T, y1 = (f + 1) * T, kind = t.body, each = (nx, ny, fn) => QLand.each(a, e, b, f, nx, ny, fn), ink = QLand.ink(t), lt = qMix(t.col, '#f6dfb4', 0.26), lt2 = qMix(t.col, t.stone || t.col, 0.45), dk = t.col2, inkA = k => rgbaOf(hexOf(ink), k);
     if (TERRAIN_BODIES[kind]) { TERRAIN_BODIES[kind](Quill.wrap(c), t, (nx, ny, fn) => each(nx, ny, fn), [x0, y0, x1, y1]); return; }
+    if (kind === 'earth') { yield* QRock.earth(c, t, a, e, b, f, S); return; }
     if (kind === 'rock' && t.cut) { yield* QRock[t.cut](c, t, x0, y0, x1, y1, QLand.cutOf(t)); return; }
     // laid on with the brush: strokes along the ground, each cell of land its own
     const cols = [lt, dk, lt2, qMix(t.col, t.deep, 0.4)], brush = (n, l0, l1, al, turn) => each(2, 1, (x, y, h) => { const R = Brush.rng(h & 0xfffff); for (let i = 0; i < n; i++) { const l = R(l0, l1); c.save(); c.translate(x + R(0, 60), y + R(0, 30)); c.rotate(R(-turn, turn)); c.globalAlpha = R(al * 0.6, al * 1.3); c.drawImage(Quill.stamp(R.pick(cols), R.int(1, 4)), -l / 2, -l * 0.16, l, l * 0.32); c.restore(); } });
