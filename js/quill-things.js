@@ -199,6 +199,13 @@ Object.assign(QThings, {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.drawImage(sp, -10, -6, 20, 34); lick(5.4, 17, 0, '#c9572a'); ctx.fill(); ctx.strokeStyle = 'rgba(74,28,18,0.75)'; ctx.lineWidth = 0.9; ctx.stroke(); lick(3.4, 9, -2.2, '#e08a35'); ctx.fill(); lick(4, 12.4, 0.6, '#f0ae48'); ctx.fill(); lick(2.2, 7.4, 0.2, '#fff0c4'); ctx.fill();
     ctx.fillStyle = 'rgba(240,174,72,0.85)'; for (let i = 0; i < 3; i++) { const u = (t * 0.8 + i * 0.37 + x * 0.01) % 1; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.arc(Math.sin(u * 7 + i * 2 + x) * 4, -10 - u * 24, 0.8, 0, 6.3); ctx.fill(); } ctx.restore();
   },
+  // a campfire: x, y = the ground under it. Drawn every frame
+  campfire(x, y, s = 1) {
+    const sp = this.pic('logs', 64, 30, 32, 24, c => { QB.shadow(c, 0, 1, 26, 0.35); for (const [i, a] of [[0, -0.42], [1, 0.42], [2, 0.03]]) { c.save(); c.translate(0, i === 2 ? -3 : -6); c.rotate(a); QB.beam(c, -21, 0, 21, 0, 8, i === 2 ? '#6b4a34' : '#7d573c', i + 2); c.restore(); } for (let i = 0; i < 9; i++) QB.rock(c, -26 + i * 6.5, 3.4, 8, { mid: '#8b857a' }, i); });
+    const t = reduceMotion ? 0 : G.clock, lick = (w, h, dx, col, i) => { const b = Math.sin(t * 7.3 + x + i * 2) * 5, k = Math.sin(t * 5.1 + i * 3) * 3.4, f = 0.9 + 0.1 * Math.sin(t * 11 + i); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(dx - w * 0.45, -5); ctx.bezierCurveTo(dx - w * 1.2, -h * 0.34, dx - w * 0.3 + k, -h * 0.55, dx + b, -h * f); ctx.bezierCurveTo(dx + w * 0.45 + k, -h * 0.55, dx + w * 1.2, -h * 0.3, dx + w * 0.45, -5); ctx.closePath(); ctx.fill(); };
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.drawImage(sp, -32, -24, 64, 30); lick(15, 52, 0, '#4a1c12', 0); lick(8.4, 34, -10, '#4a1c12', 1); lick(8, 30, 11, '#4a1c12', 2); lick(13.4, 48.6, 0, '#c9572a', 0); lick(7, 30.6, -10, '#c9572a', 1); lick(6.6, 26.6, 11, '#c9572a', 2); lick(9.4, 35, 0.6, '#e6963c', 0); lick(4.4, 19, -9, '#e6963c', 1); lick(5.6, 21, 0.4, '#fbe7b0', 0);
+    for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i * 0.149 + x * 0.01) % 1; ctx.fillStyle = `rgba(240,174,72,${0.9 * (1 - u)})`; ctx.beginPath(); ctx.arc(Math.sin(u * 6 + i * 2.4) * 11, -28 - u * 52, 1.4 - u * 0.6, 0, 6.3); ctx.fill(); } ctx.restore();
+  },
   // an iron grille with spikes: w wide, h high, its foot at 0
   grille(c, w, h, n = 3, every = 24) {
     c = Quill.raw(c); const ink = this.ink, X = i => -w / 2 + 3 + (w - 6) * i / (n - 1), bars = []; for (let i = 0; i < n; i++) bars.push(Quill.path(g => { g.moveTo(X(i) - 2.6, -h - 4); g.lineTo(X(i) + 2.6, -h - 4); g.lineTo(X(i) + 2.4, -9); g.lineTo(X(i) + 3.6, -9); g.lineTo(X(i), 0); g.lineTo(X(i) - 3.6, -9); g.lineTo(X(i) - 2.4, -9); g.closePath(); }));
@@ -232,5 +239,5 @@ Object.assign(QThings, {
 });
 
 // each of them draws on the game's own ctx, also when they are called from inside Quill.live
-for (const k of ['water', 'plate', 'gate', 'flag', 'door', 'butterfly', 'torch', 'bellows']) { const f = QThings[k]; QThings[k] = function (...a) { return Quill.bare(() => f.apply(QThings, a)); }; }
+for (const k of ['water', 'plate', 'gate', 'flag', 'door', 'butterfly', 'torch', 'campfire', 'bellows']) { const f = QThings[k]; QThings[k] = function (...a) { return Quill.bare(() => f.apply(QThings, a)); }; }
 for (const k in PICKUP_ART) { const old = PICKUP_ART[k]; if (QThings[k]) PICKUP_ART[k] = (c, t) => (Quill.on() ? QThings.pickup(k, c, t || 0) : old(c, t)); }

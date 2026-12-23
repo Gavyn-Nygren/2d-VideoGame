@@ -184,7 +184,7 @@ Object.assign(DrawnKit, {
    burning, water coming down everywhere. G.mst.dawn (0..1) brings the morning ---------- */
 Backdrop.scene('ruins*', {
   sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#22364b'], [0.28, '#43617a'], [0.52, '#7f9ba2'], [0.72, '#cfc0a6'], [0.86, '#e8bd92'], [1, '#dd9d78']], { moon: [196, 92, 21, '#cfd8d4'], stars: 130, seed: 22 }))(); },
-  clouds: { n: 7, y: [80, 270], w: [140, 380], pal: { lite: '#e6cdb0', mid: '#9caab0', dark: '#566c80' }, speed: 4, par: 0.03, seed: 12 },
+  clouds: { n: 7, y: [80, 270], w: [140, 380], pal: { lite: '#f0ccaa', mid: '#a3a9ae', dark: '#566a80' }, speed: 4, par: 0.03, seed: 12 },
   layers: [
     { par: 0.05, w: 1.6, paint: DrawnKit.at(0.42, (c, w, h, R, p) => { QB.range(c, w, h, { base: 372, amp: 170, n: 8, col: '#6f8798', lite: '#b9bdb0', dark: '#4e667b', haze: '#bfbfae', seed: 15 }); for (const u of [0.18, 0.47, 0.82]) p(u * w, 40, X => DrawnKit.fall(c, X, 270, 404, 13, Math.round(u * 50))); }) },
     { par: 0.13, w: 1.7, paint: DrawnKit.at(0.3, (c, w, h, R, p) => {
@@ -204,13 +204,13 @@ Backdrop.scene('ruins*', {
     }) },
   ],
   liveSky() {
-    const k = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (k <= 0) return; DrawnKit.skyIn('dawn', k, [[0, '#6a9ab2'], [0.3, '#9cc3c6'], [0.55, '#e2e0bf'], [0.76, '#f3d29a'], [1, '#e8ac76']], { seed: 9 });
+    const k = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (k <= 0) return; DrawnKit.skyIn('dawn', k, [[0, '#6596b0'], [0.3, '#9dc0c4'], [0.52, '#e6dcc4'], [0.72, '#f5cda2'], [1, '#e5a07a']], { seed: 9 });
     const sp = artSprite('qdawnsun', 660, 660, 330, 330, c => DrawnKit.pure(() => QB.orb(Quill.raw(c), 0, 0, 40, '#f6c66e'))()); ctx.save(); ctx.globalAlpha = k; blitSprite(sp, 690, 430 - 240 * k); for (let i = 0; i < 6; i++) { const w = 190 + (i * 67) % 150, x = ((i * 263 + G.clock * (5 + i % 3) - (G.camX || 0) * 0.03) % (W + 460) + W + 460) % (W + 460) - 230; blitSprite(DrawnKit.cloudPic('dawn' + i, w, { lite: '#fff6df', mid: '#f0dcbc', dark: '#b9aeb0' }, i + 3), x, 88 + (i * 97) % 190); } ctx.restore();
   },
   live(t, k) {
     if (k === 0) BackLife.birds(t, 7, 150, 11, 'rgba(32,38,48,0.55)');
     if (k === 2) for (let i = 0; i < 5; i++) { const x = ((i * 260 + t * (7 + i * 2)) % (W + 520)) - 260, y = 408 + (i % 3) * 32; ctx.save(); ctx.globalAlpha = 0.34; ctx.translate(x, y); ctx.scale(3.6, 0.55); ctx.drawImage(softPuff('#e6dfca'), -80, -60, 160, 120); ctx.restore(); }
-    const d = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (d > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = d * [0.7, 0.75, 0.85, 0.8][k]; const g = ctx.createLinearGradient(0, 130, 0, 340), q = ['#ffd49a', '#f6dc92', '#e9dc7a', '#e6d072'][k]; g.addColorStop(0, q + '00'); g.addColorStop(1, q); ctx.fillStyle = g; ctx.fillRect(0, 130, W, H); ctx.restore(); }
+    const d = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (d > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = d * [0.2, 0.3, 0.42, 0.46][k]; const g = ctx.createLinearGradient(0, 130, 0, 340), q = ['#ffcfa4', '#f8cf9c', '#efd092', '#e6c886'][k]; g.addColorStop(0, q + '00'); g.addColorStop(1, q); ctx.fillStyle = g; ctx.fillRect(0, 130, W, H); ctx.restore(); }
   },
   front: [{ par: 1.5, w: 2.8, blur: 1.1, paint: DrawnKit.at(0, (c, w, h, R, p) => { for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 9; k++) (k & 1 ? QB.frond : QB.leaf).call(QB, c, X + (k - 4) * 9, h + 18, R(46, 84), -1.57 + (k - 4) * 0.24, R.pick(['#22352e', '#2a4035', '#1c2d29']), k & 1 ? k : undefined); }); } }) }],
 });
