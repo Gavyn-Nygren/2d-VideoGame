@@ -171,9 +171,18 @@ const QThings = {
     for (let i = 0; i < 2; i++) { const cx = x + w / 2 + (i ? 9.5 : -9.5), cy = y - 33, P = Quill.path(g => g.ellipse(cx, cy, 6, 6, 0, 0, 6.3)); Quill.fill(ctx, P, G.doorIn[i] ? PCOL[i] : 'rgba(246,238,217,0.85)'); if (!G.doorIn[i]) { ctx.strokeStyle = PCOL[i]; ctx.lineWidth = 2; circle(cx, cy, 4.4); ctx.stroke(); } Quill.ink(ctx, P, 1.2, ink, { seed: i + 2, wob: 0.1 }); }
   },
 
-  // ---------- butterflies: a wing is one picture, folded by squashing it
+  // ---------- butterflies: each has a patch of grass of its own in the level and stays over it, low down. Never over water
+  flies(t) {
+    const L = G.level, z = Cam.on ? Cam.z : 1, vx = Cam.on ? Cam.x : G.camX || 0, vy = Cam.on ? Cam.y : 0, vw = W / z, vh = H / z, P = 330; if (!L || !L.grid) return;
+    for (let k = Math.floor((vx - 80) / P); k * P < vx + vw + 80; k++) {
+      const h = hash(k, 733); if (h % 5 > 2) continue; const hx = k * P + 40 + h % 250, c = Math.floor(hx / T), at = (a, b) => (L.grid[b] || [])[a]; if (at(c, 0) === undefined) continue;
+      let r = Math.max(1, Math.floor(vy / T)); while (r < L.grid.length && (at(c, r) !== '#' || [-2, -1, 0, 1, 2].some(d => at(c + d, r - 1) !== ' ' || at(c + d, r) !== '#'))) r++; if (r >= L.grid.length || r * T > vy + vh + 60) continue;
+      const u = t + k * 7.3, x = hx + Math.sin(u * 0.37) * 34 + Math.sin(u * 1.3) * 8, y = r * T - 46 - (h >>> 8) % 34 + Math.cos(u * 0.5) * 15 + Math.sin(u * 2.2) * 4; this.butterfly((x - vx) * z, (y - vy) * z, h >>> 5, Math.abs(Math.sin(u * 11)), 1.7 * z);
+    }
+  },
+  // a wing is one picture, folded by squashing it
   butterfly(x, y, i, fl, s = 1.7) {
-    const col = ['#d8a43c', '#b9624a', '#e8dcc0', '#7f95a8'][i % 4], ink = this.ink, w = this.pic('fly' + col, 13, 18, 1, 9, c => {
+    const col = ['#e0a83c', '#d0694a', '#f2e6c4', '#8fb4cc', '#e8c765'][i % 5], ink = this.ink, w = this.pic('fly' + col, 13, 18, 1, 9, c => {
       const A = Quill.path(g => { g.moveTo(0, -1); g.bezierCurveTo(2, -8.6, 9.6, -9, 10.6, -5.4); g.bezierCurveTo(11, -2, 5, 0.6, 0, 0.6); g.closePath(); }), B = Quill.path(g => { g.moveTo(0, 0.4); g.bezierCurveTo(5, 0, 9, 2.4, 7.6, 5.4); g.bezierCurveTo(6, 8.4, 1.6, 6, 0, 1.6); g.closePath(); });
       for (const [P, k] of [[B, 0.75], [A, 1]]) { Quill.fill(c, P, qMix(col, '#5a3520', (1 - k) * 0.6)); c.save(); P.on(c); c.clip(); c.strokeStyle = rgbaOf(ink, 0.75); c.lineWidth = 2; P.on(c); c.stroke(); c.restore(); Quill.ink(c, P, 0.8, ink, { seed: 3, wob: 0.05 }); }
       Quill.lines(c, [[0.4, 0, 7.6, -5.4], [0.4, 0, 8, -3.2], [0.4, 0, 4.8, -6.6], [0.4, 1.4, 5.6, 4.2]], 0.5, rgbaOf(ink, 0.8), {}); c.fillStyle = '#f6eed9'; for (const [X, Y] of [[8.6, -6.2], [9.2, -4], [6, 5.4]]) { c.beginPath(); c.arc(X, Y, 0.6, 0, 6.3); c.fill(); }
@@ -239,5 +248,5 @@ Object.assign(QThings, {
 });
 
 // each of them draws on the game's own ctx, also when they are called from inside Quill.live
-for (const k of ['water', 'plate', 'gate', 'flag', 'door', 'butterfly', 'torch', 'campfire', 'bellows']) { const f = QThings[k]; QThings[k] = function (...a) { return Quill.bare(() => f.apply(QThings, a)); }; }
+for (const k of ['water', 'plate', 'gate', 'flag', 'door', 'flies', 'butterfly', 'torch', 'campfire', 'bellows']) { const f = QThings[k]; QThings[k] = function (...a) { return Quill.bare(() => f.apply(QThings, a)); }; }
 for (const k in PICKUP_ART) { const old = PICKUP_ART[k]; if (QThings[k]) PICKUP_ART[k] = (c, t) => (Quill.on() ? QThings.pickup(k, c, t || 0) : old(c, t)); }

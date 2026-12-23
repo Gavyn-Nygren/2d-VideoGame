@@ -77,9 +77,6 @@ Backdrop.scene('meadow*', {
     if (k === 1) BackLife.birds(t, 7, 150, 13, 'rgba(48,42,44,0.62)');
     if (k === 2) { const w = W * 1.8, f = Brush.ridge(36, w, 412, 24, 3); let q = at(w * 0.62, f(w * 0.62) + 4 - 112 * 0.62); if (q.on) DrawnKit.sails(q, 0, 52, t * 0.5, '#efe2c4'); q = at(w * 0.18 + 12, f(w * 0.18) - 50); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s, '240,232,214'); for (let i = 0; i < 5; i++) { const x = w * (0.31 + i * 0.022 + (i % 2) * 0.01); q = at(x, f(x) + 26 + (i % 3) * 8); if (q.on) DrawnKit.sheep(t, q.x, q.y, 0.9 * q.s, i); } }
   },
-  front: [{ par: 1.5, w: 2.6, blur: 1.1, paint: DrawnKit.at(0, (c, w, h, R, p) => {
-    for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 9; k++) (k & 1 ? QB.frond : QB.leaf).call(QB, c, X + (k - 4) * 9, h + 18, R(44, 80), -1.57 + (k - 4) * 0.24, R.pick(['#2c4326', '#35502b', '#243a24']), k & 1 ? k : undefined); }); }
-  }) }],
 });
 DrawnKit.sheep = (t, x, y, s, k) => { const g = Math.sin(t * 0.5 + k) > 0 ? 1 : 0, sp = artSprite('qsheep' + g, 30, 20, 14, 16, c0 => { const c = Quill.raw(c0), ink = '#33292a'; Quill.lines(c, [[-4, -4, -4.4, 0], [-1.6, -4, -1.8, 0], [3, -4, 3.2, 0], [5, -4, 5.4, 0]], 1.3, ink, { a: 0, b: 0 }); const P = Quill.path(q => { q.moveTo(-7, -5); q.quadraticCurveTo(-8.6, -8, -5.6, -9); q.quadraticCurveTo(-4, -11.6, -1.4, -10.4); q.quadraticCurveTo(1, -12, 3, -10.2); q.quadraticCurveTo(6.6, -10.4, 6.6, -7.4); q.quadraticCurveTo(7.8, -4.6, 5, -3.6); q.quadraticCurveTo(1, -2.4, -2, -3.4); q.quadraticCurveTo(-6, -2.6, -7, -5); q.closePath(); }); Quill.fill(c, P, '#efe6d2'); Quill.shade(c, P, ink, { gap: 1.7, a: 0.5, k: 0.6 }); Quill.ink(c, P, 0.9, ink, { seed: 2, wob: 0.1 }); const F = Quill.path(q => q.ellipse(8.4, -6.8 + g * 2, 2.5, 1.8, 0.5 + g * 0.5, 0, 6.3)); Quill.fill(c, F, '#4a3c3a'); Quill.ink(c, F, 0.7, ink, {}); }, 1.5); ctx.save(); ctx.translate(x, y); ctx.scale(k & 1 ? -s : s, s); blitSprite(sp, 0, 0); ctx.restore(); };
 
@@ -143,7 +140,6 @@ Backdrop.scene('orchard*', {
     if (k === 1) BackLife.birds(t, 8, 130, 12, 'rgba(58,40,42,0.6)');
     if (k === 2) { const w = W * 1.8, f = Brush.ridge(37, w, 420, 22, 3); let q = at(w * 0.64, f(w * 0.64) + 4 - 104 * 0.62); if (q.on) DrawnKit.sails(q, 0, 48, t * 0.5, '#f1ddb4'); q = at(w * 0.73 + 13, f(w * 0.73) - 40); if (q.on) BackLife.smoke(t, q.x, q.y, 0.7 * q.s, '246,226,196'); for (let i = 0; i < 4; i++) { const x = w * (0.41 + i * 0.026); q = at(x, f(x) + 30 + (i % 3) * 7); if (q.on) DrawnKit.sheep(t, q.x, q.y, 0.85 * q.s, i); } }
   },
-  front: [{ par: 1.5, w: 2.6, blur: 1.1, paint: DrawnKit.at(0, (c, w, h, R, p) => { for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w; p(x, 130, X => { for (let k = 0; k < 9; k++) (k & 1 ? QB.frond : QB.leaf).call(QB, c, X + (k - 4) * 9, h + 18, R(44, 78), -1.57 + (k - 4) * 0.24, R.pick(['#3c4220', '#474c24', '#30391f']), k & 1 ? k : undefined); }); } }) }],
 });
 
 // ---------- old stonework: arches, temples, waterfalls
@@ -212,7 +208,6 @@ Backdrop.scene('ruins*', {
     if (k === 2) for (let i = 0; i < 5; i++) { const x = ((i * 260 + t * (7 + i * 2)) % (W + 520)) - 260, y = 408 + (i % 3) * 32; ctx.save(); ctx.globalAlpha = 0.34; ctx.translate(x, y); ctx.scale(3.6, 0.55); ctx.drawImage(softPuff('#e6dfca'), -80, -60, 160, 120); ctx.restore(); }
     const d = clamp((G.mst && G.mst.dawn) || 0, 0, 1); if (d > 0) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = d * [0.2, 0.3, 0.42, 0.46][k]; const g = ctx.createLinearGradient(0, 130, 0, 340), q = ['#ffcfa4', '#f8cf9c', '#efd092', '#e6c886'][k]; g.addColorStop(0, q + '00'); g.addColorStop(1, q); ctx.fillStyle = g; ctx.fillRect(0, 130, W, H); ctx.restore(); }
   },
-  front: [{ par: 1.5, w: 2.8, blur: 1.1, paint: DrawnKit.at(0, (c, w, h, R, p) => { for (let i = 0; i < 6; i++) { const x = (i + R(0.2, 0.8)) / 6 * w; p(x, 130, X => { for (let k = 0; k < 9; k++) (k & 1 ? QB.frond : QB.leaf).call(QB, c, X + (k - 4) * 9, h + 18, R(46, 84), -1.57 + (k - 4) * 0.24, R.pick(['#22352e', '#2a4035', '#1c2d29']), k & 1 ? k : undefined); }); } }) }],
 });
 
 /* ---------- 'alps*': 1-4. High mountains on a clear cold morning: great peaks, pine woods, farms on the last green slopes.

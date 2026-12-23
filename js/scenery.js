@@ -327,14 +327,14 @@ function drawLife(kind) {
         else { ctx.strokeStyle = 'rgba(40,36,66,0.5)'; ctx.lineWidth = 1.5; wing(); }
       }
     }
-  } else if (kind === 'flies') {
+  } else if (kind === 'flies' && Quill.on()) QThings.flies(t);
+  else if (kind === 'flies') {
     // butterflies: each keeps to its own patch, wandering in slow loops with quick wing beats
     const cols = ['255,236,150', '255,190,214', '255,255,255', '190,226,255'], cam = (G.camX || 0) * 0.8;
     for (let i = 0; i < 4; i++) {
       const h = hash(i, 733), hx = ((((h % 1000) / 1000 * (W + 200) - cam) % (W + 200)) + W + 200) % (W + 200) - 100, hy = 250 + ((h >>> 10) % 190);
       const x = hx + Math.sin(t * 0.37 + i * 2.1) * 46 + Math.sin(t * 1.3 + i) * 9, y = hy + Math.cos(t * 0.5 + i * 1.3) * 26 + Math.sin(t * 2.2 + i) * 5;
       const fl = Math.abs(Math.sin(t * 11 + i * 2)), c = cols[i % 4]; if (!airAt(x, y)) continue;
-      if (Quill.on()) { QThings.butterfly(x, y, i, fl); continue; }
       ctx.save(); ctx.translate(x, y); ctx.scale(1.7, 1.7); ctx.translate(-x, -y);
       ctx.fillStyle = 'rgba(' + c + ',0.85)';
       for (const sd of [-1, 1]) {
