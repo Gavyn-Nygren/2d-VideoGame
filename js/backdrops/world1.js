@@ -70,7 +70,7 @@ const OrchardKit = {
     c.save(); c.clip(); for (let j = 0; j < 6; j++) for (let i = 0; i < 11; i++) { c.fillStyle = (i + j) & 1 ? 'rgba(70,36,20,0.4)' : 'rgba(255,226,170,0.22)'; c.fillRect(x - s * 0.52 + i * s * 0.1, y - s * 0.56 + j * s * 0.1, s * 0.09, s * 0.08); } c.restore();
     c.fillStyle = '#6b4426'; rrOn(c, x - s * 0.54, y - s * 0.61, s * 1.08, s * 0.1, s * 0.05); c.fill(); c.fillStyle = '#e3ad69'; c.fillRect(x - s * 0.5, y - s * 0.6, s, s * 0.03);
   },
-  apple(c, x, y, r, col) {
+  apple(c, x, y, r, col) { if (Quill.on()) return QThings.fruit(c, x, y, r, Quill.pure ? col : Quill.tone(col));
     c.save(); c.translate(x, y); const lobes = (k, dx, dy) => { c.beginPath(); c.moveTo(dx, dy - r * 0.72 * k); c.bezierCurveTo(dx + r * 0.5 * k, dy - r * 1.12 * k, dx + r * 1.12 * k, dy - r * 0.7 * k, dx + r * k, dy); c.bezierCurveTo(dx + r * 0.95 * k, dy + r * 0.7 * k, dx + r * 0.42 * k, dy + r * 1.05 * k, dx, dy + r * 0.86 * k); c.bezierCurveTo(dx - r * 0.42 * k, dy + r * 1.05 * k, dx - r * 0.95 * k, dy + r * 0.7 * k, dx - r * k, dy); c.bezierCurveTo(dx - r * 1.12 * k, dy - r * 0.7 * k, dx - r * 0.5 * k, dy - r * 1.12 * k, dx, dy - r * 0.72 * k); c.closePath(); };
     c.fillStyle = Brush.dark(col, 0.45); lobes(1.05, 0, 0); c.fill();
     const g = c.createRadialGradient(r * 0.3, -r * 0.42, r * 0.05, 0, 0, r * 1.15); g.addColorStop(0, Brush.lite(col, 0.5)); g.addColorStop(0.35, col); g.addColorStop(1, Brush.dark(col, 0.38)); c.fillStyle = g; lobes(0.98, 0, 0); c.fill();

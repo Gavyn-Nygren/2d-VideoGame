@@ -68,7 +68,7 @@ if (typeof defineOutfit === 'function') defineOutfit('orchard', {   // apple pic
   pip: [['sunhat', { col: '#eccb74', band: '#c8452f' }], ['overalls', { col: '#5f7f3c', pocket: true }]],
   bo: [['flatcap', { col: '#a9824e' }], ['neckerchief', { col: '#ffe08a' }], ['belt', { col: '#8a5a32', pouch: '#8a5a32' }]],
 });
-PICKUP_ART.goldapple = c => { c.fillStyle = 'rgba(255,220,120,0.35)'; circleOn(c, 0, 0, 13); c.fill(); OrchardKit.apple(c, 0, 0, 9.5, '#ffbe2e'); };
+PICKUP_ART.goldapple = (c, t) => QThings.pickup('goldapple', c, t || 0);
 
 /* the paintings are in js/levels/world1/boost-me-up-art.js */
 
