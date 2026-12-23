@@ -309,3 +309,21 @@ for (const k of ['clearRect', 'translate', 'rotate', 'scale', 'transform', 'setT
 QuillCtx.prototype.drawImage = function (im, ...a) { this._c.drawImage(im, ...a); };
 for (const k of ['globalAlpha', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'globalCompositeOperation', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'font', 'textAlign', 'textBaseline', 'shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'filter']) Object.defineProperty(QuillCtx.prototype, k, { get() { return this._c[k]; }, set(v) { this._c[k] = v; } });
 KEPT.push(Quill._stamps);
+
+// ---------- lettering
+// Where a level is drawn by hand its words are too: the game's round poster letters (Lilita One) become a pen-cut hand (Almendra),
+// its plain small print (Atkinson Hyperlegible) a warmer one (Overlock). Everything that writes on the picture sets ctx.font,
+// so that is the one place to change it; boxes are measured with the letters they get.
+{
+  const own = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'), known = new Map();
+  Quill.face = v => { let f = known.get(v); if (f) return f; f = String(v).replace(/^(?:(?:bold|\d00) )?([\d.]+)px "Lilita One"/, (m, n) => '700 ' + (+n * 1.08).toFixed(2) + 'px "Almendra", "Lilita One"').replace(/^(?:bold|\d00) ([\d.]+)px "Atkinson Hyperlegible"/, (m, n) => '900 ' + (+n * 1.06).toFixed(2) + 'px "Overlock", "Atkinson Hyperlegible"'); if (known.size > 400) known.clear(); known.set(v, f); return f; };
+  Object.defineProperty(ctx, 'font', { configurable: true, get() { return own.get.call(this); }, set(v) { own.set.call(this, Quill.on() ? Quill.face(v) : v); } });
+  if (document.fonts && document.fonts.load) for (const f of ['700 20px "Almendra"', '900 20px "Overlock"']) document.fonts.load(f).catch(() => 0);
+}
+// what a counter or a line of help stands on: a strip of dark stained wood-pulp card, cut by hand, a pen line round it and a
+// pale one inside
+Quill.tag = (x, y, w, h) => {
+  const s = Math.round(x * 0.37 + y * 1.7), n = Quill.n1, cut = d => { const P = [], m = Math.max(3, Math.round(w / 26)); P.push(x + d + 3, y + d + 0.6); for (let i = 1; i < m; i++) P.push(x + w * i / m, y + d + n(s, i * 0.9) * 1.1); P.push(x + w - d - 3.5, y + d + 0.3, x + w - d + n(s, 9) * 0.8, y + d + 3.5, x + w - d - 1.2 + n(s, 11), y + h * 0.52, x + w - d + n(s, 13) * 0.8, y + h - d - 4, x + w - d - 4, y + h - d); for (let i = m - 1; i > 0; i--) P.push(x + w * i / m, y + h - d + n(s + 5, i * 0.8) * 1.1); P.push(x + d + 4, y + h - d + 0.4, x + d + n(s, 15) * 0.8, y + h - d - 4, x + d + 1.3 + n(s, 17), y + h * 0.47, x + d + n(s, 19) * 0.8, y + d + 4, x + d + 3, y + d + 0.6); return P; }, P = cut(0), path = (dx, dy) => { ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i] + dx, P[i + 1] + dy); ctx.closePath(); };
+  path(1, 2.6); ctx.fillStyle = 'rgba(20,14,12,0.3)'; ctx.fill(); path(0, 0); const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(74,58,48,0.95)'); g.addColorStop(1, 'rgba(44,34,30,0.96)'); ctx.fillStyle = g; ctx.fill(); ctx.save(); ctx.clip(); const a = ctx.globalAlpha; for (let i = 0; i * 46 < w; i++) { ctx.globalAlpha = a * 0.34; ctx.drawImage(Quill.stamp(i & 1 ? '#8a6f58' : '#201715', 1 + (i + s) % 4), x + i * 46 - 20, y + h * (0.12 + 0.4 * (hash(i, s) % 100) / 100), 92, 13); } ctx.globalAlpha = a; ctx.restore();
+  Quill.lines(ctx, [cut(2.6)], 0.9, 'rgba(236,214,176,0.42)', { wob: 0, seed: s, a: 0.02, b: 0.02 }); Quill.lines(ctx, [P], 1.7, '#1c1413', { wob: 0, seed: s + 3, a: 0.02, b: 0.02 });
+};

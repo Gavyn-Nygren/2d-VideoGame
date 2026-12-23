@@ -53,7 +53,7 @@ const TC_LAND = Land.make(330, 84, m => {
     signs: [
       { x: 8.6 * T, y: TC.gy, text: 'Orange holds Pip\nBlue holds Bo', post: true },
       { x: 60 * T, y: TC.gy, text: 'Jump into\nyour river', post: true },
-      { x: 86.2 * T, y: TC.top, text: 'Ring it!', post: true, size: 19 },
+      { x: 86.2 * T, y: TC.top, text: 'Ring it!', post: true, size: 19, over: true },
       { x: 113 * T, y: TC.top, text: 'Hop on\nevery BONG', post: true },
       { x: 136.4 * T, y: TC.top, text: 'Your color is\nthe heavy one', post: true },
     ],
@@ -129,6 +129,7 @@ MODES.twocolors = {
     P('back', 311.6 * T, gy + 3, [-80, -120, 80, 6], 'tentA', c => Brush.tent(c, 0, 0, 104, { a: C.pip })); P('back', 316.4 * T, gy + 3, [-80, -120, 80, 6], 'tentB', c => Brush.tent(c, 0, 0, 104, { a: C.bo }));
     P('mid', 307.2 * T, gy, [-40, -70, 40, 8], 'fire', (c, t, q) => { QThings.campfire(0, 0); Lumen.lamp(q.x, q.y - 20, 160, '#f0a860', 0.6); }, { live: true });
     for (let i = 0; i < 9; i++) tr(180 + i * 13.4, 78 * T + 10, 150 + (i * 37 % 90), i + 40, i & 1 ? G1 : G2, i % 3 === 1 ? 'palm' : 'oak'); arch(200, 78 * T + 8, 240, 11); arch(250, 78 * T + 8, 200, 12);
+    for (let i = 0; i < 17; i++) P('back', (172 + i * 8) * T, 78 * T, [-6, -70, 8 * T + 6, 40], 'shore' + i % 5, c => art.shore(c, 8 * T, i % 5));
   },
 
   feet: p => p.y + p.h, mid: p => p.x + p.w / 2,
@@ -258,25 +259,17 @@ MODES.twocolors = {
   },
   river(id, t) { Quill.bare(() => this.ribbon(id, t)); },
   ribbon(id, t) {
-    // a ribbon of bright water, brushed upwards, with foam curling along its edges
-    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], foam = '#fbf3df', X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, at = (y, off) => { const [a1, b1] = nx(y); off *= 1 + clamp((y - 60 * T) / 500, 0, 0.6); return [X(y) + a1 * off, y + b1 * off]; }, pt = (y, off) => { const q = at(y, off); ctx.lineTo(q[0], q[1]); }, edge = (y, s) => 44 + Math.sin(y * 0.05 - t * 3 + s * 2) * 2.6 + Math.sin(y * 0.11 - t * 4.4 + s) * 1.6, path = k => { ctx.beginPath(); for (let y = a; y >= b; y -= 12) pt(y, -edge(y, -1) - k); for (let y = b; y <= a; y += 12) pt(y, edge(y, 1) + k); ctx.closePath(); };
-    ctx.lineCap = ctx.lineJoin = 'round'; path(0); ctx.fillStyle = Brush.a(d, 0.42); ctx.fill(); path(-9); ctx.fillStyle = Brush.a(m, 0.5); ctx.fill(); ctx.save(); path(-1); ctx.clip();
-    // long dry strokes of light and dark that run up with the water, each thick in the middle
-    for (let i = 0; i < 96; i++) { const h = hash(i, 31 + id), off = (h % 78) - 39, len = 70 + (h >>> 8) % 120, per = y0 - y1 + 260, u = ((h >>> 4) % 1000 / 1000 * per + t * (240 + (h >>> 12) % 160)) % per, yy = y0 + 130 - u; if (yy < b - len || yy > a + len) continue; const k = i % 7, w = k === 4 ? 0.9 : k === 0 ? 1.4 : 1.2 + (h >>> 16) % 4 * 0.8, P = [], Q = []; for (let j = 0; j <= 6; j++) { const s = j / 6, y = yy + s * len, z = Math.sin(s * 3.14) * w, o = off + Math.sin(y * 0.02 + i) * 4; P.push(at(y, o - z)); Q.push(at(y, o + z)); } ctx.fillStyle = k === 4 ? Brush.a(dd, 0.6) : k === 0 ? Brush.a(foam, 0.75) : k % 3 === 1 ? Brush.a(d, 0.45) : Brush.a(l, k & 1 ? 0.5 : 0.28); ctx.beginPath(); for (const q of P) ctx.lineTo(q[0], q[1]); for (const q of Q.reverse()) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); } ctx.restore();
-    // foam along both edges, thick and thin, with an inked line outside it and loose flecks beside it
-    const rim = (y, s) => { const z = Math.abs(Math.sin(y * 0.041 + t * 8.6 + s)), q = Math.abs(Math.sin(y * 0.103 + t * 9.8 + s * 2)); return 2.4 + 6 * z + 3 * q; };
-    for (const s of [-1, 1]) { const Y = []; for (let y = a; y > b; y -= 7) Y.push(y); Y.push(b); for (const [o, i, col] of [[2.6, 1.3, dd], [0, 0, foam]]) { ctx.fillStyle = col; ctx.beginPath(); for (const y of Y) pt(y, s * (edge(y, s) + o)); for (let k = Y.length - 1; k >= 0; k--) pt(Y[k], s * (edge(Y[k], s) - rim(Y[k], s) - i)); ctx.closePath(); ctx.fill(); } }
-    ctx.fillStyle = foam; ctx.beginPath(); for (let i = 0; i < 70; i++) { const h = hash(i, 5 + id), per = y0 - y1 + 60, y = y0 + 30 - ((h % 1000) / 1000 * per + t * (190 + (h >>> 10) % 60)) % per; if (y < b || y > a) continue; const s = i & 1 ? 1 : -1, [x, yy] = at(y, s * (edge(y, s) - 9 - (h >>> 6) % 15)), r = 0.9 + (h >>> 14) % 3 * 0.7; ctx.moveTo(x + r, yy); ctx.ellipse(x, yy, r, r * 1.9, 0, 0, 6.3); } ctx.fill();
-    // where it comes over the top it breaks into foam
-    if (b <= y1 + 1) { const [ex, ey] = nx(y1), fx = X(y1), D = []; for (let i = 0; i < 20; i++) { const h = hash(i, 3 + id), k = (t * (0.7 + (h % 5) * 0.1) + i / 20) % 1, o = (i / 19 - 0.5) * 94; D.push([fx + ex * o + k * (40 + h % 40), y1 + ey * o - Math.sin(k * 2.2) * 22 + k * k * 30, (13 + (h >>> 8) % 7) * (1 - k * 0.8) * Math.min(1, (1 - k) * 4), i]); } for (const [g, col, dx] of [[1.6, dd, 0], [0, qMix(foam, l, 0.45), 0], [-2.6, foam, 1.6]]) { ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, r] of D) if (r + g > 0.6) { ctx.moveTo(x + dx + r + g, y - dx); ctx.arc(x + dx, y - dx, r + g, 0, 6.3); } ctx.fill(); } }
-    for (let y = Math.ceil(b / 150) * 150; y < a; y += 150) Lumen.lamp(X(y), y, 130, m, 0.2);
+    // a ribbon of bright water that runs up, and breaks into foam where it comes over the top
+    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], K = { deep: d, mid: m, lite: l, foam: '#fbf3df', line: dd }, X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, tilt = y => Math.atan((X(y - 6) - X(y + 6)) / 12), bend = y => { const a = tilt(y); return (tilt(y - 10) - tilt(y + 10)) / 20 * Math.cos(a); }, at = (y, off) => { const [a1, b1] = nx(y), k = bend(y); if (off * k > 0.9) off = 0.9 / k; return [X(y) + a1 * off, y + b1 * off]; }, s0 = 9 * Math.ceil(a / 9);
+    QWater.stream(at, y => 45 * (1 + clamp((y - 60 * T) / 500, 0, 0.6)), Math.min(y0, s0), b, t, K);
+    if (b <= y1 + 1) { const [ex, ey] = nx(y1), fx = X(y1); for (let i = 0; i < 15; i++) { const h = hash(i, 3 + id), k = (t * (0.6 + (h % 5) * 0.08) + i / 15) % 1, o = (i / 14 - 0.5) * 92; QWater.foam(fx + ex * o + k * (22 + h % 22), y1 + ey * o - Math.sin(k * 2.2) * 13 + k * k * 24, (13 + (h >>> 8) % 6) * (1 - k * 0.55), i, K, Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), Math.sin(i + k) * 0.5); } }
   },
   draw() {
     const st = G.mst, t = G.clock, art = TCart, z = Math.max(1.01, Cam.cfg.zoom), sp = this.sp = (k, w, h, ox, oy, f) => artSprite('tc2' + k, w, h, ox, oy, f, z), put = this.put = (s, x, y, a = 0, sx = 1, sy = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); };
     const g = st.g; if (Cam.see(TC.giant, 16 * T, 420)) this.drawGiant(st, t);
     Props.draw('mid');
     if (st.bridge !== 'gone' && Cam.see(18 * T, 68 * T, 300)) { const s = sp('bridge', 400, 200, 20, 20, c => art.bridge(c)); if (st.bridge === 'fall') { for (const [k, r] of [[0, -0.5], [1, 0.4]]) { ctx.save(); ctx.translate((14.5 + k * 6.5) * T, TC.gy + 15 + st.by); ctx.rotate(r * Math.min(1, st.bt)); ctx.beginPath(); ctx.rect(k ? -70 : -90, -40, k ? 170 : 170, 200); ctx.clip(); blitSprite(s, k ? -250 : -75, -15); ctx.restore(); } } else put(s, 12 * T + (st.bridge === 'shake' ? Math.sin(t * 70) * 2 : 0), TC.gy); }
-    this.river(0, t); this.river(1, t); for (const r of st.rocks) if (Cam.see(r.x, r.y, 50)) put(sp('rock', 48, 48, 24, 24, c => art.rock(c)), r.x, r.y, r.a);
+    this.river(0, t); this.river(1, t); drawSigns(G.level, true); for (const r of st.rocks) if (Cam.see(r.x, r.y, 50)) put(sp('rock', 48, 48, 24, 24, c => art.rock(c)), r.x, r.y, r.a);
     this.slabs(st);
     // bells
     TC.bells.forEach((b, i) => { if (Cam.see(b.x, b.y, 80)) put(sp('bell', 64, 70, 32, 40, c => art.bell(c)), b.x, b.y, 0); });

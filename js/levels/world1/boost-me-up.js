@@ -41,7 +41,7 @@ const BMU_LAND = Land.make(114, 117, m => {
   Object.assign(LV, BMU_LAND, {
     mode: 'boostmeup', drawn: true, big: true, respawn: 'safe', recordName: 'Boost Me Up 2', ownArt: '=', outfit: 'orchard',
     cam: { zoom: 1.4, min: 0.78, look: 80, pad: [170, 120], y: 0.62, leash: false },
-    theme: { scene: 'orchard', terrain: { base: 'meadow', pure: true, col: '#89593a', col2: '#684130', deep: '#33212a', stone: '#b09a7e', grass: '#9a9340', grass2: '#585c2b', flowers: ['#f1e2bd', '#d99a3c', '#b4533a', '#e2c46a'] }, water: { top: '#d3c79c', mid: '#7d8f7a', deep: '#33443e' },
+    theme: { scene: 'orchard', terrain: { base: 'meadow', pure: true, col: '#89593a', col2: '#684130', deep: '#33212a', stone: '#b09a7e', grass: '#9a9340', grass2: '#585c2b', flowers: ['#f1e2bd', '#d99a3c', '#b4533a', '#e2c46a'] }, water: { lilies: true, top: '#d3c79c', mid: '#7d8f7a', deep: '#33443e' },
       look: { dayCol: '#fff0da', sunCol: '#ffd08a', rays: 0.3, lightTint: '#ffe8c4', shadowTint: '#37242e', haze: 0.03, hazeCol: '#f0b878' } },
     tip: 'Hop on your friend’s head. Then jump again!',
     signs: [

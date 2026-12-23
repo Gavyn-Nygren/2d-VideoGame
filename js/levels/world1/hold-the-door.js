@@ -355,11 +355,13 @@ MODES.holdthedoor = {
     Pickups.draw();
     // sails: behind the heroes, baskets with a front half in drawTop
     if (Cam.see(HTD.hub.x, HTD.hub.y, 760)) {
-      const Hb = HTD.hub, arm = sp('sail', 300, 84, 6, 8, HTDart.sail); for (let i = 0; i < 4; i++) put(arm, Hb.x, Hb.y, st.ang + i * Math.PI / 2);
-      ctx.fillStyle = '#4c2f20'; circle(Hb.x, Hb.y, 21); ctx.fill(); ctx.fillStyle = '#c98b4e'; circle(Hb.x, Hb.y, 17); ctx.fill(); ctx.fillStyle = '#ffc53d'; circle(Hb.x, Hb.y, 9); ctx.fill(); ctx.fillStyle = '#fff0b0'; circle(Hb.x + 2, Hb.y - 3, 3); ctx.fill();
-      for (const m of st.gon) { const x = m.x + m.w / 2; ctx.save(); ctx.translate(x, m.y - 46); ctx.rotate(st.tilt * (Math.PI * 0.72 + Math.sin(G.clock * 9 + m.i) * 0.25)); ctx.translate(0, 46); blitSprite(sp('roof', 104, 50, 52, 38, HTDart.roof), 0, -46); blitSprite(sp('gon', 98, 78, 49, 48, HTDart.gondola), 0, 0); ctx.restore(); }
+      // (the hub sits as far above HTD.hub as a basket hangs under its pin, so every basket hangs from the tip of its sail)
+      const Hb = HTD.hub, hy = Hb.y - 46, arm = sp('sail', 300, 84, 6, 8, HTDart.sail); for (let i = 0; i < 4; i++) put(arm, Hb.x, hy, st.ang + i * Math.PI / 2);
+      ctx.fillStyle = '#4c2f20'; circle(Hb.x, hy, 21); ctx.fill(); ctx.fillStyle = '#c98b4e'; circle(Hb.x, hy, 17); ctx.fill(); ctx.fillStyle = '#ffc53d'; circle(Hb.x, hy, 9); ctx.fill(); ctx.fillStyle = '#fff0b0'; circle(Hb.x + 2, hy - 3, 3); ctx.fill();
+      for (const m of st.gon) { const x = m.x + m.w / 2; ctx.save(); ctx.translate(x, m.y - 46); // flung outwards while the sails race
+        ctx.save(); ctx.rotate(Math.atan2(-Math.cos(m.a) * st.tilt, 1 - st.tilt + Math.sin(m.a) * st.tilt) + st.tilt * Math.sin(G.clock * 9 + m.i) * 0.08); ctx.translate(0, 46); blitSprite(sp('gon', 98, 78, 49, 48, HTDart.gondola), 0, 0); blitSprite(sp('roof', 104, 50, 52, 38, HTDart.roof), 0, -46); ctx.restore(); ctx.fillStyle = '#3a2a24'; circle(0, 0, 6); ctx.fill(); ctx.fillStyle = '#c9a35c'; circle(0, 0, 3.6); ctx.fill(); ctx.restore(); }
       // the brake rope from the buttons to the hub
-      ctx.strokeStyle = 'rgba(70,40,40,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(205.5 * T, gy - 6); ctx.quadraticCurveTo(208 * T, gy - 110, Hb.x - 30, Hb.y + 60); ctx.stroke(); if (st.spin < 0.7) { ctx.fillStyle = 'rgba(255,190,90,0.8)'; for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; circle(Hb.x + Math.cos(a) * 24, Hb.y + Math.sin(a) * 24, 1.6); ctx.fill(); } }
+      ctx.strokeStyle = 'rgba(70,40,40,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(205.5 * T, gy - 6); ctx.quadraticCurveTo(208 * T, gy - 110, Hb.x - 30, hy + 60); ctx.stroke(); if (st.spin < 0.7) { ctx.fillStyle = 'rgba(255,190,90,0.8)'; for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; circle(Hb.x + Math.cos(a) * 24, hy + Math.sin(a) * 24, 1.6); ctx.fill(); } }
     }
     if (st.chase === 'float' || st.chase === 'done') this.drawBale(st);
     Pools.draw();

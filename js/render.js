@@ -1421,6 +1421,7 @@ function drawPlayer(p) {
 function pill(x, y, w, h, align) {
   const px = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
   if (artPlain()) { ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill(); return px; }
+  if (Quill.on()) { Quill.tag(px, y, w, h); return px; }
   // dark glass: a soft drop shadow, a body that is lighter at the top, a bright hairline along its upper edge
   ctx.fillStyle = 'rgba(8,9,14,0.2)'; rr(px - 1, y + 1, w + 2, h + 2.5, h / 2 + 1); ctx.fill();
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(52,56,66,0.78)'); g.addColorStop(0.5, 'rgba(28,31,37,0.8)'); g.addColorStop(1, 'rgba(17,19,24,0.84)');
@@ -1742,7 +1743,7 @@ function bigText(str, x, y, size, col, scale = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.lineWidth = size * 0.16; ctx.strokeStyle = C.ink; ctx.strokeText(str, 0, 0);
+  ctx.lineWidth = size * (Quill.on() ? 0.13 : 0.16); ctx.strokeStyle = Quill.on() ? '#241916' : C.ink; ctx.strokeText(str, 0, 0);
   ctx.fillStyle = col; ctx.fillText(str, 0, 0);
   ctx.restore();
 }
@@ -1953,8 +1954,10 @@ function drawIntroJobs(a, def) {
 
 // a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
 // standing on posts with { post: true } (then y is the ground)
-function drawSigns(L) {
+// (over: the signs that a level draws itself, in front of something of its own)
+function drawSigns(L, over) {
   for (const sg of L.def.signs || []) {
+    if (!!sg.over !== !!over) continue;
     if (!isFinite(sg.x) || !isFinite(sg.y)) continue; // (24-3 keeps signs of its own here)
     if (artPlain()) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(28,26,54,0.5)'; ctx.fillText(sg.text, sg.x, sg.y); continue; }
     const lines = String(sg.text).split('\n'), fs = sg.size || 15;
