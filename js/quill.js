@@ -189,6 +189,28 @@ const Quill = {
     c.restore();
   },
 
+  // ----- whole things at once, for creatures and props
+  // a body: paint, brush marks that follow it, hatching on its shadow side, ink round it. o: { w: ink, ang, size, a, shade, k, gap, seed, ink, mark: () => paint inside before the hatching }
+  form(c, P, col, o = {}) {
+    const b = P.box(), m = Math.min(b[2], b[3]), ink = o.ink || Quill.inkOf(hexOf(col)), sd = o.seed || 1; this.fill(c, P, col); c.save(); P.on(c); c.clip();
+    this.dabs(c, b, [qMix(col, '#ffe9bd', 0.36), qMix(col, '#231a24', 0.34), col], Math.min(120, Math.round(6 + b[2] * b[3] / (o.per || 150))), { size: o.size || [clamp(m * 0.3, 6, 50), clamp(m * 0.8, 10, 110)], ang: o.ang === undefined ? (b[2] > b[3] ? 0 : 1.57) : o.ang, turn: o.turn === undefined ? 0.4 : o.turn, a: o.a || 0.34, seed: sd });
+    if (o.mark) o.mark(b, ink); c.restore(); if (o.shade !== 0) this.shade(c, P, ink, { a: o.shade || 0.5, k: o.k, gap: o.gap, seed: sd, cross: o.cross }); this.ink(c, P, o.w || clamp(0.7 + Math.sqrt(m) * 0.12, 0.9, 2.4), ink, { seed: sd, wob: o.wob === undefined ? clamp(m * 0.008, 0.08, 0.4) : o.wob });
+  },
+  // a path with tufts along it. step: how far apart, out: how long, where(x, y) -> 0..: longer or shorter there
+  shaggy(P, step = 7, out = 4, seed = 1, lean = 0.5, where) {
+    const R = Brush.rng(seed + 11), g = new QuillPath(); for (const { q, z } of P.s) {
+      let area = 0; const m = q.length / 2; for (let i = 0; i < m; i++) { const j = (i + 1) % m; area += q[i * 2] * q[j * 2 + 1] - q[j * 2] * q[i * 2 + 1]; } const sg = area > 0 ? 1 : -1, r = z ? q.concat(q[0], q[1]) : q, S = [0]; for (let i = 2; i < r.length; i += 2) S.push(S[S.length - 1] + Math.hypot(r[i] - r[i - 2], r[i + 1] - r[i - 1]));
+      const len = S[S.length - 1], n = Math.max(4, Math.round(len / step)), at = v => { let i = 1; while (i < S.length - 1 && S[i] < v) i++; const f = (v - S[i - 1]) / (S[i] - S[i - 1] || 1); return [r[i * 2 - 2] + (r[i * 2] - r[i * 2 - 2]) * f, r[i * 2 - 1] + (r[i * 2 + 1] - r[i * 2 - 1]) * f]; };
+      let a = at(0); g.moveTo(a[0], a[1]); for (let i = 1; i <= n; i++) { const b = i === n && z ? at(0) : at(len * i / n), tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1, nx = ty / l * sg, ny = -tx / l * sg, k = out * R(0.5, 1.25) * (where ? where(a[0], a[1]) : 1), mx = (a[0] + b[0]) / 2 + tx * lean + nx * k, my = (a[1] + b[1]) / 2 + ty * lean + ny * k; g.quadraticCurveTo(a[0] + tx * 0.35 + nx * k * 0.7, a[1] + ty * 0.35 + ny * k * 0.7, mx, my); g.lineTo(b[0], b[1]); a = b; } if (z) g.closePath();
+    } return g;
+  },
+  // hairs: n slivers in each colour over a box (clip first). dir(x, y) -> which way they lie
+  fur(c, box, cols, n, dir, o = {}) {
+    const [x, y, w, h] = box, R = Brush.rng(o.seed || 5), l0 = o.l0 || 6, l1 = o.l1 || 15, wd = o.w || 1.1, ga = c.globalAlpha; for (const col of cols) { c.fillStyle = col; c.globalAlpha = ga * (o.a || 0.6); c.beginPath(); for (let i = 0; i < n; i++) { const X = x + R() * w, Y = y + R() * h; if (o.keep && !o.keep(X, Y)) continue; const a = dir(X, Y) + R(-0.35, 0.35), l = R(l0, l1), t = wd * R(0.6, 1.3), co = Math.cos(a), si = Math.sin(a), b = l * R(-0.12, 0.2); c.moveTo(X - si * t * 0.5, Y + co * t * 0.5); c.quadraticCurveTo(X + co * l * 0.5 - si * (b + t * 0.4), Y + si * l * 0.5 + co * (b + t * 0.4), X + co * l, Y + si * l); c.quadraticCurveTo(X + co * l * 0.5 - si * (b - t * 0.4), Y + si * l * 0.5 + co * (b - t * 0.4), X + si * t * 0.5, Y - co * t * 0.5); } c.fill(); } c.globalAlpha = ga;
+  },
+  // the painters of a kit that are written with the pen: each gets the plain context, and colours are taken as given
+  pens(kit, names) { for (const k of names) { const f = kit[k]; kit[k] = function (c, ...a) { const u = Quill.pure; Quill.pure = true; try { return f.call(kit, Quill.raw(c), ...a); } finally { Quill.pure = u; } }; } return kit; },
+
   // ----- the stand-in for a 2D context
   wrap(c, o) { c = c._c || c; return new QuillCtx(c, o); },
   // run fn with the game's plain ctx, from wherever it is called
