@@ -64,6 +64,10 @@ const LUMEN_LOOKS = {
   36: { rays: 0.36 }, 37: { dayCol: '#d4def6', rays: 0.06, bloom: 0.42, vignette: 0.42, shadowTint: '#0e1834' }, 38: { dayCol: '#dcd6ff', rays: 0, bloom: 0.44, mist: 0.16, mistCol: '#6a5ec0', vignette: 0.42 },
 };
 
+// a level drawn by hand (def.drawn, js/quill.js) stays a drawing: the backdrop keeps its lines, nothing gets a round plastic
+// shine, colours stay as they were mixed, and there is some paper in it. Over the world's look, under the level's own
+const LUMEN_DRAWN = { soft: 0.1, bloom: 0.2, sat: 1.02, contrast: 1.05, bevel: 0.08, rim: 0.2, deep: 0.24, shadow: 0.24, haze: 0.03, rays: 0.28, split: 0.1, vignette: 0.24, grain: 0.034, shadowTint: '#2c2430', lightTint: '#fff0d4' };
+
 const Lumen = {
   want: (() => { try { return store.get('light') || 'auto'; } catch (e) { return 'auto'; } })(),      // Settings > Lighting: auto | on | off
   gl: null, cv: null, dead: false, soft: false,
@@ -83,7 +87,7 @@ const Lumen = {
   look(o) { this._run = Object.assign(this._runFor === G.level && this._run || {}, o); this._runFor = G.level; },
   now() {
     const def = G.level && G.level.def, w = def ? def.world : 0;
-    const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], C.look, G.mode === 'title' ? TitleScene.light : this._runFor === G.level ? this._run : null);
+    const L = Object.assign({}, LUMEN_BASE, LUMEN_LOOKS[THEME_W], Quill.on() ? LUMEN_DRAWN : null, C.look, G.mode === 'title' ? TitleScene.light : this._runFor === G.level ? this._run : null);
     if (!L.hazeCol) L.hazeCol = C.skyBot;
     // a field of the wrong kind (sun: 0.5) would turn the whole picture black: take the usual one, and say so once
     for (const k in LUMEN_BASE) {

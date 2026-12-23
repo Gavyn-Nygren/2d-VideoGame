@@ -231,13 +231,14 @@ function artSprite(key, w, h, ox, oy, paint, k) {
   const sc = Math.max(1, Math.min(3, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   if (kk !== 1) key += '|x' + kk;
+  const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
   let sp = _sprites.get(key);
   if (!sp) {
     if (_sprites.size > 3000) _sprites.clear();
     // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
     const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2);
     sp = document.createElement('canvas'); sp.width = Math.ceil(px + (w - ox) * s2); sp.height = Math.ceil(py + (h - oy) * s2);
-    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); paint(c);
+    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); paint(drawn ? Quill.wrap(c) : c);
     sp.px = px; sp.py = py; sp.k = kk;
     _sprites.set(key, sp);
   }
@@ -895,6 +896,7 @@ function drawSwitchTile(ch, x, y) {
   const s = G.level.sw[ch], col = LETTER_COL[s.plate] || C.gold;
   if (s.type === 'gate') {
     const a = s.anim; // 0 closed, 1 open
+    if (Quill.on()) { QThings.gate(ch, x, y, a); return; }
     if (!artPlain()) { drawGateRich(ch, x, y, col, a); return; }
     if (a < 0.99) {
       ctx.save(); ctx.globalAlpha = 1 - a * 0.85;
@@ -1043,6 +1045,7 @@ function drawPlateRich(pl) {
   } else { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x + 6, top - 0.2, T - 12, 0.6); }
 }
 function drawPlate(pl) {
+  if (Quill.on()) return QThings.plate(pl);
   if (!artPlain()) return drawPlateRich(pl);
   const x = pl.x * T, y = pl.y * T, col = LETTER_COL[pl.letter] || C.gold;
   const plain = artPlain();
@@ -1056,6 +1059,7 @@ function drawPlate(pl) {
   if (!plain && !pl.down) { ctx.fillStyle = 'rgba(255,255,255,' + (0.18 + 0.12 * Math.sin(G.clock * 3 + x)) + ')'; ctx.beginPath(); ctx.ellipse(x + T / 2, top - 1, 9, 3, 0, 0, Math.PI * 2); ctx.fill(); }
 }
 function drawDoor(d) {
+  if (Quill.on()) return QThings.door(d);
   if (!artPlain()) return drawDoorRich(d);
   const L = G.level, locked = L.key && !L.key.got;
   const { x, y, w, h } = d;
@@ -1201,6 +1205,7 @@ function drawKey(k) {
   ctx.restore();
 }
 function drawFlag(f) {
+  if (Quill.on()) return QThings.flag(f);
   if (!artPlain()) return drawFlagRich(f);
   const x = f.x + 15, base = f.y + T;
   const plain = artPlain();

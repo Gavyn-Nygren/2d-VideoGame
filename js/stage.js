@@ -102,6 +102,7 @@ const Pools = {
   },
   splash(x, q, k = 1) { FX.splash(x, q.y, k, POOL_KINDS[q.kind].drop); this.wave(x, 260 * k); Sfx.play(q.kind === 'lava' ? 'sizzle' : 'splash'); },
   draw() {
+    if (Quill.on()) return QThings.water();
     const t = reduceMotion ? 0 : G.clock;
     for (const q of this.list) {
       const V = Cam.view(); if (q.x > V.x + V.w || q.x + q.w < V.x || q.y - 20 > V.y + V.h || q.y + q.h < V.y) continue;

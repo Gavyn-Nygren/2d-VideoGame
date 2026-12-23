@@ -29,7 +29,9 @@ const Backdrop = {
   cache: new Map(), keepN: 4, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
-  key(name) { return name + '|' + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
+  // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
+  def(name) { return Quill.on() && SCENES[name + '*'] || SCENES[name]; },
+  key(name) { return name + '|' + (Quill.on() ? 'Q' : '') + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
   pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); paint(c); return cv; },
   // the painted scene, ready to draw (the four used last are kept)
   get(name) {
@@ -39,7 +41,7 @@ const Backdrop = {
     while (!n.steps.next().done);
     return this.finish(n);
   },
-  begin(name, k) { const S = SCENES[name], b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, steps: this.build(b, S, b.sc) }; },
+  begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, steps: this.build(b, S, b.sc) }; },
   finish(n) {
     if (this.job === n) this.job = null;
     while (this.cache.size >= this.keepN) this.cache.delete(this.cache.keys().next().value);
