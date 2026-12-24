@@ -67,7 +67,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
     if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
     if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, down: R() < 0.25, jump: R() < 0.35, act: R() < 0.5 }; } return q.out; }
     if (k === 'reader') {
-      q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; q.seen = read().slice(); const x = at(as); q.still = Math.abs(x - q.x0) < 4 ? q.still + 0.16 : 0; q.x0 = x; }
+      q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; const old = (q.seen || []).join(); q.seen = read().slice(); if (q.seen.join() !== old) q.beat = true; const x = at(as); q.still = Math.abs(x - q.x0) < 4 ? q.still + 0.16 : 0; q.x0 = x; }
       if (st.waiting) return { act: true }; const o = {}, line = (q.seen || []).join(' '), keys = [...line.matchAll(/<(\w+)>/g)].map(m => m[1]);
       for (const n of keys) { const w = n === 'up' && !/fly|steer/i.test(line) ? 'jump' : n === 'lr' ? 'right' : n, hold = /hold|keep|walk|to the|over|under|next|steer|duck/i.test(line) && !/tap/i.test(line); if (n === 'up') { o.jump = q.beat; o.up = true; } else o[w] = w === 'act' ? hold || q.beat : w === 'jump' ? q.beat : true; }
       if (/keep|hold it|holding|hold on|hold still/i.test(line) && !keys.length) o.act = true;                      // ("Keep pulling!", "Hold it up!")

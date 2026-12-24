@@ -192,13 +192,14 @@
     const dx = (B.x - A.x) * A.face, dy = (B.y - 13) - (A.y - 13);
     return !(dx < -4 || dx > reachOf(A) + PO.hw || Math.abs(dy) > (A.pow === 'giant' ? 52 : 38));
   }
+  const clearBursts = (st, x) => { st.bursts = st.bursts.filter(b => Math.abs(b.x - x) > 170); };   // (a new word takes the place of the last burst)
   function punchHit(st, A) {
     const B = st.f[1 - A.id];
     A.hitDone = true;
     const giant = A.pow === 'giant', fx = A.x + A.face * (reachOf(A) - 6), fy = A.y - 21;
     if (B.shield > 0) {
       B.shield = 0; if (B.pow === 'shield') B.pow = null;
-      Sfx.play('punchoutShield'); K.pop(st, B.x, B.y - 74, 'SHIELD!', '#9ad8c2', 22);
+      Sfx.play('punchoutShield'); clearBursts(st, B.x); K.pop(st, B.x, B.y - 74, 'SHIELD!', '#9ad8c2', 22);
       K.spark(st, fx, fy, 10, ['#9ad8c2', '#ffffff']);
       B.vx = A.face * 140; A.vx = -A.face * 120; A.punch = Math.max(A.punch, PO.hitT);
       return;
@@ -208,7 +209,7 @@
       B.dmg += d; B.vx = A.face * 120; A.vx = -A.face * 90; B.flash = 0.1;
       st.stat.blocks[B.id]++;
       Sfx.play('punchoutBlock'); K.spark(st, fx, fy, 6, ['#bfe6ff', '#ffffff']);
-      K.pop(st, B.x, B.y - 74, 'BLOCK!', '#bfe6ff', 18);
+      clearBursts(st, B.x); K.pop(st, B.x, B.y - 74, 'BLOCK!', '#bfe6ff', 18);
       return;
     }
     B.dmg += giant ? PO.giantDmg : PO.dmg;
@@ -245,7 +246,7 @@
       if (!hit) { if (kind === 'ball' && F.block && F.grounded && !F.ducked && Math.abs(z.x - F.x) < 30 && Math.abs(z.y - F.y) < 110) { F.ducked = true; K.pop(st, F.x, F.y - 90, 'Phew!', '#ffffff', 20); } continue; }
       z.hit[F.id] = true;
       const d = kind === 'signal' ? -1 : Math.sign(z.dir);
-      if (F.shield > 0) { F.shield = 0; if (F.pow === 'shield') F.pow = null; Sfx.play('punchoutShield'); K.pop(st, F.x, F.y - 74, 'SHIELD!', '#9ad8c2', 22); F.vx = d * 160; continue; }
+      if (F.shield > 0) { F.shield = 0; if (F.pow === 'shield') F.pow = null; Sfx.play('punchoutShield'); clearBursts(st, F.x); K.pop(st, F.x, F.y - 74, 'SHIELD!', '#9ad8c2', 22); F.vx = d * 160; continue; }
       F.dmg += PO.hzDmg; const kb = Math.min(700, 240 + F.dmg * 2.4); F.vx = d * kb; F.vy = -(220 + F.dmg * 1.5); F.grounded = false; F.hurt = PO.stun0 + F.dmg * PO.stunK; F.safe = F.hurt + PO.safeT; F.jumps = 1; F.punch = -1; F.block = false; F.flash = 0.18;
       st.bursts.push({ x: F.x, y: F.y - 20, s: kind === 'signal' ? 'CLANG!' : 'BOOOM!', t: 0, big: true, rot: -0.15 }); if (st.bursts.length > 4) st.bursts.shift();
       st.stat.bonks[F.id]++; st.stop = 0.12; Lens.punch(0.1); Lens.kick(d * 14, 6); st.joyT = 1.4; Sfx.play('punchoutGiant'); K.focusAt(st, F.x, F.y - 20); rumble(F.id, 0.5, 0.7, 200);
@@ -487,15 +488,16 @@
         ctx.font = K.body(12 * z, true); const tw = ctx.measureText(Pw.name).width + 16 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, Pw.col, { sh: 2, lw: 2 });
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(Pw.name, tx + tw / 2, y - 14 * z);
       } else if (F.shield === 2) { ctx.font = K.body(12 * z, true); const tw = 118 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, '#efbd48', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText('★ GOLD SHIELD', tx + tw / 2, y - 14 * z); }
-      // a prompt balloon over the head of a person in the first rounds
-      if (live && !K.quiet(F.id) && !F.out && (st.round <= 2 || F.gold)) {
-        const pl = plan(st, F.id);
+      // a prompt balloon over a person's head: punching and blocking until they have got the hang of it, dangers always
+      if (live && !K.quiet(F.id) && !F.out) {
+        const pl = plan(st, F.id), quiet = st.bursts.some(b => b.t < 0.45);         // (not over a burst that is just going off)
         let s = null, pulse = false;
         if (pl.off && !F.grounded) { s = 'Jump back! ' + K.key(F.id, 'up') + ' ' + K.key(F.id, 'up'); pulse = true; }
         else if (pl.duck && F.grounded) { s = 'Duck! Hold ' + K.key(F.id, 'down'); pulse = true; }
         else if (pl.lane && F.y < PO.GY - 20) { s = 'Get down!'; pulse = true; }
-        else if (pl.theyWind && !F.block) { s = 'Block! Hold ' + K.key(F.id, 'down'); pulse = true; }
-        else if (pl.inReach && pl.facing && F.punch < 0) s = 'Punch! ' + K.key(F.id, 'act');
+        else if (quiet) s = null;
+        else if (pl.theyWind && !F.block && st.stat.blocks[F.id] < 2) { s = 'Block! Hold ' + K.key(F.id, 'down'); pulse = true; }
+        else if (pl.inReach && pl.facing && F.punch < 0 && st.stat.hits[F.id] < 4) s = 'Punch! ' + K.key(F.id, 'act');
         else if (st.orb && st.orb.landed && pl.orbMine) s = 'Grab the power!';
         P.say(F.id, s, clamp(Lens.sx(F.x), 80, W - 80), clamp(Lens.sy(F.y - 58), 84, H - 110), null, pulse);
       }
