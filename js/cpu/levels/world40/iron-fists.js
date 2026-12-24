@@ -15,6 +15,7 @@ IRON_BRAINS.fists = {
     if (E.st === 'rise' && bst.lastE === 'hunt' && E.tgt !== p.id && ph.li < 3) { const lk = ironFistLock(ph); if (Math.abs(E.sx - lk.x) >= K.crackR) bst.early++; }
     bst.lastE = E.st;
     if (bst.early >= 2 && E.st === 'hunt') ironBrainSay(bst, p, 'stay', 'Stay on the lock until the eye goes narrow!', 14);
+    if (w === 'go' && p.grounded && p.ground && p.ground.kind === 'weight') { ironBrainJump(bst, out, p, 0.3); return ironBrainJumpHold(bst, out); }
     if (w === 'go' || w === 'hatch') { ironBrainSeek(out, p, P.x, 6); return ironFistCpuMice(bst, p, ph, ironBrainJumpHold(bst, ironBrainHop(bst, out, p))); }
     if (w === 'dodge') return ironFistCpuSweep(bst, p, ph, out);
     if (w === 'lure') {

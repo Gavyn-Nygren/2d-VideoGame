@@ -174,14 +174,7 @@ function ironBoilerLift(st, dt) {
   if (c.t > 1.8 && !st.cut) ironPhaseDone(st, { core: true, say: 'NOT MY EMBER! ...It is going all cold in here.' });
 }
 // the camera: between the two (they stay within one screen of each other: the leapfrog keeps them so)
-function ironBoilerCamera(st, dt) {
-  const ps = G.players.filter(p => p.alive);
-  if (!ps.length) return;
-  const mid = ps.reduce((a, p) => a + p.x + p.w / 2, 0) / ps.length;
-  st.cam.x += (clamp(mid - W / 2, 0, IRONBOILER.end - W) - st.cam.x) * Math.min(1, dt * 3);
-  st.cam.y = IRONBOILER.camY;
-  for (const p of G.players) if (p.alive) p.x = clamp(p.x, st.cam.x + 6, st.cam.x + W - 6 - p.w);
-}
+function ironBoilerCamera(st, dt) { st.cam.y = IRONBOILER.camY; ironKeepBoth(st, 0, IRONBOILER.end, dt * 3); }
 
 /* --- the plan --- */
 function ironBoilerPlan(st) {

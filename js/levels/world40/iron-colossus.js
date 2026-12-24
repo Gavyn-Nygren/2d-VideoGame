@@ -254,6 +254,17 @@ const ironClangN = st => st.stats.clangs[0] + st.stats.clangs[1] + st.stats.team
 const ironUp = p => !!(p.input.jump || p.input.up);
 // solids: [{ x0, y0, x1, y1, one (one-way top), dx, dy (moved this tick: riders go with it), off, src }].
 // o.still: no input; o.ctl(p, dt) runs instead of control(); o.partner: heroes stand on each other's heads.
+// a stage wider than the picture, x0 .. x1: the picture goes toward the middle of the two. It never pushes a hero (that could
+// push them into a wall): too far apart, whoever walks on is held at its edge, and it only moves as far as both stay in it
+function ironKeepBoth(st, x0, x1, rate) {
+  const ps = G.players.filter(p => p.alive), c = st.cam, m = 6;
+  if (!ps.length) return;
+  const span = () => [Math.max(...ps.map(p => p.x + p.w)) + m - W, Math.min(...ps.map(p => p.x)) - m];
+  let [lo, hi] = span();
+  if (lo > hi) { for (const p of ps) p.x = clamp(p.x, c.x + m, c.x + W - m - p.w); [lo, hi] = span(); }
+  const want = clamp(ps.reduce((a, p) => a + p.x + p.w / 2, 0) / ps.length - W / 2, x0, x1 - W);
+  c.x = clamp(clamp(c.x + (want - c.x) * Math.min(1, rate), lo, Math.max(lo, hi)), x0, x1 - W);
+}
 function ironBody(p, dt, solids, o = {}) {
   if (!p.alive) return null;
   const real = p.input;
@@ -291,6 +302,8 @@ function ironBody(p, dt, solids, o = {}) {
       if (up < dn) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; } else { p.y = r.y1; p.vy = Math.max(0, p.vy); }
     }
   }
+  // nobody is ever pushed down into the floor
+  for (const r of solids) if (r.kind === 'floor' && p.y + p.h > r.y0 + 0.5 && p.x + p.w > r.x0 + 0.5 && p.x < r.x1 - 0.5) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; }
   if (!ground && was && p.vy >= 0) for (const r of list) {
     if (r.off || p.x + p.w <= r.x0 + 0.5 || p.x >= r.x1 - 0.5 || (r.one || r.slope) && p.dropT > 0 && !r.head) continue;
     const ty = r.slope ? r.ya + (r.yb - r.ya) * (clamp(p.x + p.w / 2, r.x0, r.x1) - r.x0) / (r.x1 - r.x0) : r.y0;

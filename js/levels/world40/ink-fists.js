@@ -58,6 +58,17 @@ const IFS = {
       for (const [y, h, w] of [[-172, 22, 62], [-100, 14, 52], [-26, 28, 70]]) IR.plate(c, IW.box(-w / 2, y, w, h, 3), I.brass, { riv: 13, r: 2, in: 6, seed: 4 + w, d: 7, w: 2.4 });
     }, 1.3);
   },
+  // the weight off a lock's chain, 60 wide and 96 high: the step up to the plate
+  weight() {
+    return IW.sp('chainweight', 100, 150, 50, 140, c => {
+      const P = IW.path(g => { g.moveTo(-30, 0); g.lineTo(-30, -84); g.quadraticCurveTo(-30, -96, -20, -96); g.lineTo(20, -96); g.quadraticCurveTo(30, -96, 30, -84); g.lineTo(30, 0); g.closePath(); });
+      IR.plate(c, P, '#6a6d80', { riv: 0, seed: 12, d: 13, rust: 0.7, w: 2.6 });
+      for (const y of [-84, -18]) IR.plate(c, IW.box(-32, y, 64, 10, 2), IR.col.brass, { riv: 13, r: 1.8, in: 5, seed: y, d: 4, w: 1.9 });
+      IR.sign(c, 0, -46, 44, 26, ['2 TONS'], { seed: 9 });
+      Quill.ink(c, IW.path(g => g.ellipse(0, -104, 11, 11, 0, 0, 6.3)), 7, IW.INK, { even: true, wob: 0 });
+      Quill.ink(c, IW.path(g => g.ellipse(0, -104, 11, 11, 0, 0, 6.3)), 3.6, '#a9a8a4', { even: true, wob: 0 });
+    }, 1.3);
+  },
   // the shutter across the plate: it stands until the first lock is off, then it drops into the plate
   gate() {
     return IW.sp('chestgate', 80, 170, 40, 150, c => {
@@ -97,6 +108,7 @@ const IFS = {
     { const d = ph.gateT * ph.gateT * 420; if (d < 150) { ctx.save(); ctx.beginPath(); ctx.rect(K.gate - 60, K.plateY - 200, 120, 204); ctx.clip(); IW.put(this.gate(), K.gate, K.plateY + 2 + d); ctx.restore(); } }
     IW.put(this.sternum(ph.hatch ? 1 : 0), K.plate[0], K.plateY); if (ph.hatch) { const a = Math.min(1, ph.hatch.t * 2.4), w = a < 1 ? 0 : Math.sin(ph.hatch.t * 7) * Math.exp(-ph.hatch.t * 1.6) * 0.3; IW.put(this.door(), 1028, K.plateY + 14, 1.57 * (1 - a) + w); }
     for (let k = 0; k < 4; k++) if (IS.seen(k * 480, k * 480 + 480)) IW.put(this.deck(k), k * 480, 0);
+    for (const i of [0, 1]) if (ph.locks[i].done || all) { const t = Math.min(1, (ph.dropT[i] || 0) / 0.32); IW.put(this.weight(), K.weight.x[i] + K.weight.w / 2, 2 - (1 - t * t) * 190); }
     for (const lk of ph.locks) { const n = lk.done ? 3 : Math.min(3, lk.cracks); IW.put(this.lock(n), lk.x, lk.y + 1, 0, lk.done ? 0.9 : 1); }
     this.beam(st); void V;
   },

@@ -26,14 +26,14 @@
    where a slam will land.   Rivets: 8.   Stats (st.stats.fists): slams, pulls, mice.
    Names: ironFist* / IRONFIST*, sounds ironfist*. */
 const IRONFIST = {
-  W: 1920, camY: -470, plateY: -190, plate: [740, 1180], pillar: [940, 980], gate: 1076,
+  W: 1920, camY: -470, plateY: -190, plate: [740, 1180], pillar: [940, 980], gate: 1076, weight: { x: [664, 1196], w: 60, h: 96 },
   eye: { x: 960, y: -392, v: 560, vStuck: 320, hold: 0.8, near: 40, see: 36 },
   rise: 1.3, goldRise: 1.8, hitR: 56, crackR: 40, snapR: 74, stuck: 4.2, goldStuck: 7, goldHold: 3, pullT: 1.5, tellT: 0.8, sweepV: 820, cool: 1.0, taunt: 3.0,
   fist: { hw: 50, h: 90 }, elbowW: 80, elbowUp: 150,
   // the locks: x, the surface they sit on, the zone, the elbow side of each slam in turn, forearm length, slam range
   locks: [
-    { x: 380, y: 0, zone: 0, sides: [1], len: 216, range: [80, 600], safe: 150 },
-    { x: 1540, y: 0, zone: 1, sides: [-1], len: 216, range: [1320, 1860], safe: 1790 },
+    { x: 380, y: 0, zone: 0, sides: [1], len: 216, range: [80, 424], safe: 150 },
+    { x: 1540, y: 0, zone: 1, sides: [-1], len: 216, range: [1496, 1860], safe: 1790 },
     { x: 960, y: -190, zone: 2, sides: [-1, 1], len: 120, range: [900, 1020], safe: 0 },
   ],
   mice: { every: 6, max: 2, v: 82, w: 22, h: 13 },
@@ -58,7 +58,7 @@ function ironFistSetup(st, L) {
   ph.eye = { st: 'wake', t: 0, x: K.locks[0].x, tgt: -1, holdT: 0, sx: 0, sy: 0, side: 1, fx: 0, fy: 0, lift: 0, pulled: false, pull: [0, 0], said: 0 };
   ph.taunt = [0, 0]; ph.moved = [-1, -1]; ph.tauntCd = [0, 0]; ph.lockOn = -1; ph.onLockT = 0;
   ph.mice = []; ph.miceT = 3; ph.soot = []; ph.sootT = 4;
-  ph.arm = null; ph.limp = []; ph.gateT = 0;
+  ph.arm = null; ph.limp = []; ph.gateT = 0; ph.dropT = [0, 0];
   st.cam = { x: 0, y: K.camY };
   G.players.forEach((p, k) => Object.assign(p, { x: 120 + k * 50 - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   ironRivetsSetup(st, K.rivets);
@@ -74,6 +74,9 @@ function ironFistBuild(ph) {
   S.push({ x0: K.pillar[0], y0: K.plateY, x1: K.pillar[1], y1: 0, kind: 'pillar' });
   S.push({ x0: K.plate[0], y0: K.plateY, x1: K.plate[1], y1: K.plateY + 20, kind: 'plate' });
   // (until the first lock is off: from the far ledge there would be no way back to it)
+  // the weight that hung on a lock's chain stands under the plate's end once the lock is off: a step up to it, whoever
+  // is down there and however far away the other one is
+  for (const i of [0, 1]) if (ph.locks[i].done) S.push({ x0: K.weight.x[i], y0: -K.weight.h, x1: K.weight.x[i] + K.weight.w, y1: 0, kind: 'weight' });
   if (!ph.li) S.push({ x0: K.gate - 26, y0: -900, x1: K.gate + 26, y1: K.plateY, kind: 'gate' });
   ph.base = S;
   ph.solids = S.slice();
@@ -110,6 +113,7 @@ function ironFistStep(st, dt) {
   }
   ironFistTaunts(st);
   ironFistEye(st, dt);
+  for (const i of [0, 1]) if (ph.locks[i].done && ph.dropT[i] < 1) { if (ph.dropT[i] < 0.32 && ph.dropT[i] + dt >= 0.32) { Sfx.play('ironfistFistSlam'); ironWord(st, 'THUD!', K.weight.x[i] + K.weight.w / 2, -K.weight.h - 40, 20, { life: 0.8, rise: 10 }); } ph.dropT[i] += dt; }
   if (ph.li && ph.gateT < 1) { if (!ph.gateT) Sfx.play('ironfistHatchDrop'); ph.gateT += dt; }
   for (const p of ps) ironBody(p, dt, ph.solids, { partner: true });
   ironTrack(st);
@@ -361,32 +365,33 @@ function ironFistSoot(st, dt) {
   ph.soot = ph.soot.filter(s => s.t < K.soot.life);
 }
 // the camera slides to keep both heroes in view (they are kept inside it)
-function ironFistCamera(st, dt) {
-  const ps = G.players.filter(p => p.alive);
-  if (!ps.length) return;
-  const mid = ps.reduce((a, p) => a + p.x + p.w / 2, 0) / ps.length;
-  const want = clamp(mid - W / 2, 0, IRONFIST.W - W);
-  st.cam.x += (want - st.cam.x) * Math.min(1, dt * 3);
-  st.cam.y = IRONFIST.camY;
-  for (const p of G.players) if (p.alive) p.x = clamp(p.x, st.cam.x + 6, st.cam.x + W - 6 - p.w);
-}
+function ironFistCamera(st, dt) { st.cam.y = IRONFIST.camY; ironKeepBoth(st, 0, IRONFIST.W, dt * 3); }
 
 /* --- the plan --- */
+// is a hero below the limp arm of their side? (on the floor, or in a jump that doesn't reach it)
+function ironFistUnder(ph, p, side) {
+  const arm = ph.limp[side], feet = p.y + p.h, cx = p.x + p.w / 2;
+  if (!arm) return feet > -30;
+  const [f, r] = arm, on = cx > r.x0 && cx < r.x1;
+  return feet > (on ? r.ya + (r.yb - r.ya) * (cx - r.x0) / (r.x1 - r.x0) : f.y0) + 3;
+}
 // the way to a zone from where a hero is: up the limp arms (walk into the fist and hop it)
 function ironFistRoute(ph, p, z) {
-  const K = IRONFIST, cx = p.x + p.w / 2, at = ironFistZone(p), floor = p.y + p.h > -30;
+  const K = IRONFIST, cx = p.x + p.w / 2, at = ironFistZone(p), floor = ironFistUnder(ph, p, at);
   if (at === z) return null;
-  if (z === 2 || z === 1 && at === 0) {
-    // (walk into the fist from the far side of it and hop it: the ramp starts on its top)
-    if (at === 0) return floor && cx > 390 ? 290 : (z === 2 ? 900 : 1240);
-    if (at === 1) return floor && cx < 1530 ? 1630 : 1000;
+  if (at < 2 && z > 0 && (at === 0 || z === 2)) {
+    // (onto the fist from its far side, or up the weight under the plate's end)
+    const up = z === 2 ? 960 + (at ? 60 : -60) : 1240;
+    if (p.ground && p.ground.kind === 'weight') return up;
+    if (at === 0) return floor && cx > 390 ? K.weight.x[0] + K.weight.w / 2 : up;
+    return floor && cx < 1530 ? K.weight.x[1] + K.weight.w / 2 : up;
   }
   if (at === 2) return z === 1 ? 1240 : 700;
   return z === 0 ? 700 : 1240;
 }
 function ironFistPlan(st) {
   const ph = st.ph, K = IRONFIST, ps = G.players, E = ph.eye, out = [{}, {}];
-  if (ph.hatch) { for (const id of [0, 1]) out[id] = { why: 'hatch', x: 940 + id * 40, say: 'Into the hatch!' }; return out; }
+  if (ph.hatch) { for (const id of [0, 1]) { const x = ironFistRoute(ph, ps[id], 2); out[id] = { why: x == null ? 'hatch' : 'go', x: x == null ? 940 + id * 40 : x, say: 'Into the hatch!' }; } return out; }
   const lk = ironFistLock(ph), decoy = ph.first;
   const side = E.st === 'rise' || E.st === 'stuck' || E.st === 'dazed' ? E.side : lk.sides[lk.cycle % lk.sides.length];
   for (const id of [0, 1]) {
@@ -425,11 +430,17 @@ function ironFistAsks(st) {
     const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, lk = ph.hatch ? null : ironFistLock(ph), pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
     if (!p.alive) return null;
     if (w === 'hatch') return p.y + p.h > K.plateY + 10 || Math.abs(cx - 960) > 60 ? pt(940 + id * 40, K.plateY - 30, 'In here') : null;
-    if (w === 'go') return lk.i ? pt(lk.i === 1 ? 1000 : 960, lk.i === 1 ? -300 : K.plateY - 130, 'Next lock') : pt(lk.x + 92, lk.y - 60, 'This lock first');
+    if (w === 'go') {
+      const z = ironFistZone(p);
+      if (lk && !lk.i) return pt(lk.x + 92, lk.y - 60, 'This lock first');
+      if (p.ground && p.ground.kind === 'weight') return ['jump', 'Up!'];
+      if (z < 2 && ironFistUnder(ph, p, z)) { const f = ph.limp[z][0], k = K.weight.x[z] + K.weight.w / 2, x = (f.x0 + f.x1) / 2; return Math.abs(cx - k) < Math.abs(cx - x) ? pt(k, -K.weight.h - 40, 'Climb up here') : pt(x, f.y0 - 40, 'Up the limp arm'); }
+      return lk && lk.i === 1 ? pt(z === 2 ? 1250 : 1000, z === 2 ? -120 : -300, 'Next lock') : pt(960, K.plateY - 130, lk ? 'Next lock' : 'The hatch');
+    }
     if (w === 'dodge') { const d = (cx - E.fx) * -E.side; return E.st === 'sweep' && d > 0 && d < 260 ? ['jump', 'Jump!'] : null; }
     if (w === 'lure') return Math.abs(cx - lk.x) > K.snapR - 18 || p.y + p.h < lk.y - 60 ? pt(lk.x, lk.y - 136, 'Taunt it here') : E.tgt === id && ph.lockOn === id ? null : E.st === 'hunt' || E.st === 'back' ? ['act', 'Taunt!'] : null;
     if (w === 'clear') return Math.abs(cx - E.sx) < K.hitR + 24 ? [q.x < cx ? 'left' : 'right', 'Get off!'] : null;
-    if (w === 'pull') return q.onElbow ? ['act', 'Hold: pull the pin'] : pt(q.x, ph.arm.ey - 84, 'Up the arm!');
+    if (w === 'pull') { const A = ph.arm; return q.onElbow || Math.abs(cx - A.ex) < 44 && p.y + p.h <= A.ey + 2 ? ['act', 'Hold: pull the pin'] : A.solids.includes(p.ground) || p.y + p.h < A.fist.y0 - 4 ? pt(q.x, A.ey - 84, 'To the elbow!') : pt(A.sx, A.fist.y0 - 44, 'Up onto the fist!'); }
     if (w === 'ready') return learn && Math.abs(cx - q.x) > 60 ? pt(q.x, lk.y - 60, 'Wait here') : null;
     return null;
   });
