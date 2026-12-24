@@ -179,13 +179,13 @@
   function mapInfo(S, p) {
     const g = navGraph(p, navArea(p));
     if (!g.climbs) {
-      // up the team's own walls: from a cell beside one, to the top of it (cpu-nav knows jumps of 3 already)
+      // up a wall: from a cell beside it, to the top of it (cpu-nav knows jumps of 3 already)
       g.climbs = true;
       for (const a of g.cells) for (const d of [-1, 1]) {
         const x = a.tx + d; let r = a.ty, hang = false; const reach = a.ty - 2;
         while (r >= reach && !wallAt(x, r)) r--;
         if (r < reach) continue;
-        while (r > 1 && wallAt(x, r) && isPl(cellAt(x, r))) r--;
+        while (r > 1 && wallAt(x, r)) r--;
         if (wallAt(x, r) || a.ty - r < 3) continue;
         for (let y = r; y <= a.ty; y++) if (wallAt(a.tx, y)) hang = true;
         const b = !hang && g.at.get(r * ZF.cols + x); if (b) a.edges.push({ to: b.i, kind: 'climb', t: 0.7 + (a.ty - r) * TT / ZF.climbV });
@@ -495,7 +495,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -621,7 +621,7 @@ if (p.grounded && M().shutIn(p)) {
     if (targets.length) {
       // nearest the heart first
       targets.sort((a, b) => Math.abs(a.px - M().HX) - Math.abs(b.px - M().HX));
-      for (const z of targets.slice(0, 3)) { const j = shootJob(S, st, p, g, from, z); if (j) { if (ours.length) say(S, p, 'One got in!', 1.4); return j; } }
+      for (const z of targets.slice(0, 3)) { const j = shootJob(S, st, p, g, from, z); if (j) { if (ours.length) say(S, p, 'One got in!', 1.4); S.shotAt = G.time; return j; } }
     }
     const list = stands(S, p, g, from);
     // fix the wall while the turrets shoot the diggers
@@ -646,6 +646,8 @@ if (p.grounded && M().shutIn(p)) {
     if (healNow) { const j = padJob(S, list, RX(S, PLAN.heal), 'heal'); if (j) return j; }
     // keep watch: on top of the wall; over there when nothing comes on this side and the other has its hands full
     const load = m => st.zs.filter(z => z.hp > 0 && !z.hid && (z.px - M().HX) * m < 0).length, F = !load(S.m) && load(-S.m) > 2 && S.help ? S.help : S;
+    // (a shot only just now from a step beside it: stay there a moment, for crows fly in and out again)
+    const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 1.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
     for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x }; }
     return { kind: 'guard', tx: RX(S, PLAN.guard[0]), ty: PLAN.guard[1], f: -S.m, key: 'guard' };
   }
@@ -734,7 +736,10 @@ if (p.grounded && M().shutIn(p)) {
     }
     // up through the ceiling: the button and jump held; where it is high, a new jump each time it has landed
     if (j.kind === 'up') {
-      if (!isNat(cellAt(j.cell[0], j.cell[1]))) { S.job = null; S.planT = 0; return out; }
+      if (!isNat(cellAt(j.cell[0], j.cell[1]))) { // (through: on to the next one, and out at the top, both keys held)
+        let r = j.cell[1]; while (r >= 0 && !wallAt(j.tx, r)) r--;
+        if (r >= 0 && isNat(cellAt(j.tx, r)) && !p.grounded) j.cell = [j.tx, r]; else if (r < 0 && st.shaft[k]) { S.jobT = 0; out.act = out.jump = true; return out; } else { S.job = null; S.planT = 0; return out; }
+      }
       if (p.grounded && !goTo(S, p, Object.assign({}, j, { f: 0 }), out, 7)) return out;
       if (j.ver !== st.ver) { j.ver = st.ver; j.t0 = G.time; } if (G.time - j.t0 > 3) { S.block[j.key] = G.time + 12; S.job = null; return out; }
       S.jobT = 0; out.act = true; out.jump = !(p.grounded && CPU.last[k].jump && j.ty - j.cell[1] > 1); return out;

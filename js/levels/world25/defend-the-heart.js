@@ -27,10 +27,11 @@
          An upgrade paid in coins ends the hold.
        - holding down: the column below-front, 3 deep: digs, takes back one of your blocks, or fills a hole from the bottom
        - in the air: the cell under your feet (jump and hold to build a tower under you)
-       - jump held under natural ground: digs upwards, so nobody is ever stuck in a hole. A hero who is walled in all
-         round breaks out with down and the action (shutIn(), wayOut())
+       - jump held under natural ground: digs upwards and climbs the shaft it makes, out at the top (shaft()), so nobody is
+         ever stuck in a hole. A hero who is walled in all round breaks out with down and the action (shutIn(), wayOut())
      The two pass each other, and a turret on its bracket is in nobody's way (only the zombies have to knock it down).
-     CLIMBING: jump at a wall the team has built and keep holding jump: up you go (ZF.climbV). The way in and out of a fort.
+     CLIMBING: jump at any wall, built or earth, and keep holding jump: up you go (ZF.climbV). The way in and out of a fort
+     or a pit.
      Materials and coins are shared. Nothing can be built in the zombie lanes, on the pads or the 3 cells above them, in
      the heart or right on top of it, or above row ZF.ceilRow.
    - NOTHING FLOATS (zf-fall.js): a block needs a neighbour to hold it, and what loses its hold comes down in one piece.
@@ -108,8 +109,12 @@ const ZFG = (() => {
       if (col === ZF.pads.turret) return { op: 'buy', what: 'turret', x: col, y: feet };
       if (col >= H0.c0 && col <= H0.c1) return { op: 'buy', what: 'heart', x: col, y: feet };
     }
-    // with jump held, the head against a ceiling of earth: dig up
-    if (p.input.jump && !p.input.down) { const y = Math.floor((p.y - 6) / T); if (y >= 0 && y < feet && natural(cellAt(col, y)) && !isLane(col)) return { op: 'dig', x: col, y, up: true }; }
+    // with jump held, below the ground with earth overhead: dig up (far: a hop away still, see shaft())
+    if (p.input.jump && !p.input.down) {
+      const y = Math.floor((p.y - 6) / T), h = st.hold[p.id], c = y >= 0 && y < feet ? cellAt(col, y) : null; if (natural(c) && !isLane(col)) return { op: 'dig', x: col, y, up: true };
+      if (feet >= ZF.ground && !isLane(col) && (!lock || lock === 'dig')) for (let r = y; r >= Math.max(0, y - 3); r--) { const q = wallAt(col, r); if (q) { if (natural(q)) return { op: 'dig', x: col, y: r, up: true, far: true }; break; } }
+      if (h && h.up) return { op: null };
+    }
     // the cell column just in front of your body (not the one you overlap)
     const fx = f > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1; // (0.01: the same inset moveX/moveY use)
     if (p.grounded && !p.input.down) {
@@ -174,7 +179,7 @@ const ZFG = (() => {
   }
   function doHold(st, p, tg, op) {
     const s = st.stats, k = p.id;
-    if (tg.op !== op) return false;
+    if (tg.op !== op || tg.far) return false;
     st.swing[k] = 1;
     if (op === 'chop') {
       const t = tg.tree;
@@ -289,13 +294,26 @@ const ZFG = (() => {
     for (let k = 0; k < 5; k++) { const q = near.find(o => Math.abs(at(o) - y) < 16); if (!q) break; y = at(q) - 17; } st.pops.push({ x, y, t: 0, n, s: '+' + n, what });
   }
 
-  // heroes climb what the team has built: in the air, against one of its blocks, for as long as the jump is held
+  // heroes climb: in the air, against a wall of blocks or earth, for as long as the jump is held. No pit is a trap
   function climb(st, p) {
     const k = p.id, d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), was = st.climb[k]; st.climb[k] = 0;
     if (!p.alive || p.grounded || !d || !p.input.jump || p.stun > 0) return;
-    const x = Math.floor((d > 0 ? p.x + p.w + 2 : p.x - 2) / T), on = y => playerBlock(wallAt(x, Math.floor(y / T)));
+    const x = Math.floor((d > 0 ? p.x + p.w + 2 : p.x - 2) / T), on = y => !!wallAt(x, Math.floor(y / T));
     if (!on(p.y + p.h - 1) && !on(p.y + 5)) return;
     if (p.vy > -ZF.climbV) p.vy = -ZF.climbV; st.climb[k] = was + DT; if (was > 0.25) st.did[k].climb = true;
+  }
+  // up through the earth, jump and the action held (h.up): a hop to the ceiling, then up behind the pick, braced against
+  // the sides of the shaft it makes, and out at the top with a jump to the side (the way pressed, else towards the heart)
+  function shaft(st, p) {
+    const k = p.id, h = st.hold[k], e = st.exit[k], was = st.shaft[k], steer = p.input.left || p.input.right; st.shaft[k] = 0;
+    if (e) { if ((e.t -= DT) <= 0 || (p.grounded && e.t < 0.4) || p.stun > 0) st.exit[k] = null; else if (!steer) p.vx = e.d * 130; }
+    if (!h || !h.up || h.done || !p.input.jump || p.input.down || p.stun > 0) return;
+    const cx = p.x + p.w / 2, col = Math.floor(cx / T), head = Math.floor((p.y - 6) / T), rows = [Math.floor((p.y + 2) / T), Math.floor((p.y + p.h - 1) / T)], off = col * T + T / 2 - cx, roof = wallAt(col, head);
+    if (!steer) p.x += clamp(off, -70 * DT, 70 * DT);   // (under the middle of the hole)
+    if (natural(roof) || (!roof && rows.some(y => wallAt(col - 1, y) || wallAt(col + 1, y)))) { if (p.vy > -ZF.climbV) p.vy = -ZF.climbV; st.shaft[k] = was + DT; return; }
+    let r = head; while (r > head - 4 && r > 0 && !wallAt(col, r)) r--;
+    if (natural(wallAt(col, r))) { if (p.grounded) p.pendingJump = true; else if (was > 0) p.vy = -PHYS.jumpV; return; }   // (a cave: hop on to its ceiling)
+    if (was > 0) { const d = steer ? (p.input.right ? 1 : -1) : Math.sign(HX - cx) || 1, free = q => !wallAt(col + q, rows[1]); p.vy = -430; st.exit[k] = { t: 0.5, d: free(d) || steer ? d : -d }; h.done = true; }
   }
 
   /* ---------- the heart: blast, hits, the end ---------- */
@@ -570,7 +588,7 @@ const ZFG = (() => {
       for (const k of ['zs', 'queue', 'shots', 'pops', 'ghosts', 'goo', 'eggs', 'chicks', 'bolts', 'sparks', 'crates', 'fx', 'bits', 'falls', 'air']) st[k] = []; st.told = false;
       st.zid = 1; st.plane = null; st.dropN = 0; st.dropDue = false; st.show = null; st.view = null; st.card = null; st.bonus = null; st.bossDown = 0;
       st.hold = [null, null]; st.latch = [false, false]; st.cd = [0, 0]; st.say = [null, null]; st.news = null;
-      st.swing = [0, 0]; st.climb = [0, 0]; st.recoil = [0, 0]; st.aimA = [0, 0]; st.lastShot = [-9, -9]; st.muz = [null, null];
+      st.swing = [0, 0]; st.climb = [0, 0]; st.shaft = [0, 0]; st.exit = [null, null]; st.recoil = [0, 0]; st.aimA = [0, 0]; st.lastShot = [-9, -9]; st.muz = [null, null];
       st.idle = false; st.overT = 0; st.ended = false; st.burstDone = false; st.playT = 0; st.did = [{}, {}];
       st.best = null; st.newBest = false;
       st.stats = { downed: [0, 0], built: [0, 0], dug: [0, 0], wood: [0, 0], fixed: [0, 0], upgraded: [0, 0], bought: [0, 0], shots: [0, 0],
@@ -608,7 +626,7 @@ const ZFG = (() => {
         st.cd[k] = Math.max(0, st.cd[k] - dt);
         st.inv[k] = Math.max(0, st.inv[k] - dt);
         if (!p.alive) { st.hold[k] = null; st.burst[k] = null; continue; }
-        st.calm[k] += dt; climb(st, p);
+        st.calm[k] += dt; climb(st, p); shaft(st, p);
         if (st.calm[k] > ZF.regenAfter) st.php[k] = Math.min(ZF.playerHp, st.php[k] + ZF.regen * dt);
         const b = st.burst[k]; if (b && (b.t -= dt) <= 0) { b.t = ZF.guns[1].gap; if (ZF.guns[st.gun[k]].burst) fire(st, p, true); if (--b.n <= 0) st.burst[k] = null; }
         if (p.pendingAct && st.cd[k] <= 0) { p.pendingAct = false; fire(st, p); st.did[k].tap = true; }
@@ -618,7 +636,7 @@ const ZFG = (() => {
           h.t += dt;
           const tg = target(p, h.op), need = tg.op === 'buy' ? ZF.holdBuy : ZF.holdBuild;
           if (h.t >= need && !h.done && h.t >= h.next) {
-            if (!h.op) h.op = tg.op;
+            if (!h.op) { h.op = tg.op; h.up = !!tg.up; }
             if (h.op) {
               const ok = doHold(st, p, tg, h.op);
               if (ok) { st.did[k][h.op] = true; if (tg.up) st.did[k].up = true; }
@@ -702,7 +720,7 @@ LEVELS.push(
     act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
     tip: 'Chop, dig and build a fort round the heart before dark. Then hold out as long as you can!',
-    howTo: ['Tap to shoot. Hold to build in front of you. Every block needs something to hold it.', 'Hold at a tree to chop. Jump at your own wall and keep jump held to climb it.', 'Hold down and the action to dig, or to buy on a pad. Jump and the action digs up.', 'Ready early? Both stand by the heart and hold down.'],
+    howTo: ['Tap to shoot. Hold to build in front of you. Every block needs something to hold it.', 'Hold at a tree to chop. Jump at any wall and keep jump held to climb it.', 'Hold down and the action to dig, or to buy on a pad. Hold jump and the action to dig your way up.', 'Ready early? Both stand by the heart and hold down.'],
     switches: {}, signs: [],
     map: Array.from({ length: ZF.rows }, (_, y) => { const r = new Array(ZF.cols).fill(y >= ZF.ground ? '#' : '.'); if (y === ZF.pads.row) { r[ZF.pads.guns] = '1'; r[ZF.pads.turret] = '2'; } return r.join(''); }),
   },
