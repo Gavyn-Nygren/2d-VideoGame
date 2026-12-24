@@ -103,7 +103,7 @@ MODES.javelin = {
   },
   resetRound(n, info) { const st = G.mst, id = info.suddenDeath ? 'canyon' : st.order[Math.min(n, 5) - 1]; if (!info.first || st.id !== id) this.place(st, id, info.wins); else GAMES.hide(); G.slow = 1; },
   roundLines() { const st = G.mst, w = G.match.wins, k = w[0] === w[1] ? -1 : w[0] < w[1] ? 0 : 1; return st.P ? [st.P.title, st.P.sub, k < 0 || !st.f ? '' : NAMES[k] + ' starts with two feathers', k] : null; },
-  stats() { const s = G.mst.stat; return [{ label: 'Longest flight', values: s.best.map(v => v.toFixed(1) + ' m') }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
+  stats() { const s = G.mst.stat; return [{ label: 'Longest flight, m', values: s.best.map(v => v.toFixed(1)) }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
   dist: f => Math.max(0, (f.x - JV.X0) / JV.M),
   timeUp() { const st = G.mst; return this.verdict(st); },
   verdict(st) { const [a, b] = st.f.map(f => (f.goal ? 1e6 - f.goal : f.d || this.dist(f))); return { winner: Math.abs(a - b) < 0.02 ? -1 : a > b ? 0 : 1, reason: st.f.some(f => f.goal) ? 'First into the golden target!' : 'The longer flight: ' + this.metres(st.f[a > b ? 0 : 1]) }; },

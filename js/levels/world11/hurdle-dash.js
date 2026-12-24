@@ -86,7 +86,7 @@ MODES.hurdles = {
   resetRound(n, info) { const st = G.mst, id = this.test || (info.suddenDeath ? 'final' : st.order[Math.min(n, 5) - 1]); this.place(st, id); G.slow = 1; st.pl = DSH.places[id]; },
   roundLines() { const P = G.mst.pl; return P ? [P.title, P.sub] : null; },
   go() { Sfx.play('dshGun'); Sfx.play('dshCrowd'); const st = G.mst; for (const r of st.r) FX.dust(r.x - 14, r.y + DSH.lane[r.id], -1, 7); },
-  stats() { const s = G.mst.stat; return [{ label: 'Perfect jumps', values: s.perf }, { label: 'Bumps and trips', values: s.hits }, { label: 'Dashes', values: s.dash }, { label: 'Top speed', values: s.top.map(v => Math.round(v / 11) + ' km/h') }]; },
+  stats() { const s = G.mst.stat; return [{ label: 'Perfect jumps', values: s.perf }, { label: 'Bumps and trips', values: s.hits }, { label: 'Dashes', values: s.dash }, { label: 'Top speed, km/h', values: s.top.map(v => Math.round(v / 11)) }]; },
   timeUp() { const [a, b] = G.mst.r; return { winner: Math.abs(a.x - b.x) < 4 ? -1 : a.x > b.x ? 0 : 1, reason: 'Further along the track!' }; },
   tiebreak() { const s = G.mst.stat.perf; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'More perfect jumps in the match!' }; },
   idle(dt) { const st = G.mst; if (!st.r) return; st.T += dt; st.r.forEach(r => { if (r.done) { r.ph += dt; if (r.vx > 4) { r.vx = Math.max(0, r.vx - 300 * dt); r.x += r.vx * dt; } const g = dshG(st.C, r.x); if (g !== null) r.y = Math.min(g, r.y + 600 * dt); } GAMES.at(r.id, r.x + DSH.shear[r.id], r.y + DSH.lane[r.id]); }); this.cam(st, 5); },
