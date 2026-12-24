@@ -16,6 +16,8 @@
      bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
+     calm                          optional: true to stand still for a moment instead of stepping left and right many
+                                   times a second beside a person who hops about (cpuCalm)
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
@@ -139,6 +141,7 @@ function cpuTick(dt) {
     let out = (brain && cpuCall(brain, 'think', [CPU.st[p.id], p, o, dt, cpuInfo(p)])) || {};
     // the person walked away: the computer waits too (a level can opt out with brain.noIdleStop)
     if (!cpuOn(o.id) && cpuPartnerAway(o.id, brain)) out = {};
+    if (brain && brain.calm && !cpuOn(o.id)) out = cpuCalm(CPU.st[p.id], p, out, dt);
     if (CPU.filter) out = CPU.filter(p, out, dt) || out;
     cpuApply(p, out);
   }
@@ -213,6 +216,38 @@ function cpuLag(st, key, value, delay) {
 function cpuLagReset(st, key) { delete st['_lag_' + key]; }
 // a timer in st that counts up while cond is true and resets to 0 otherwise; returns the seconds
 function cpuFor(st, key, cond, dt) { st['_for_' + key] = cond ? (st['_for_' + key] || 0) + dt : 0; return st['_for_' + key]; }
+// the partner stands in the way of where `out` steers, and has for a moment: over them (two who walk towards each other would
+// push for ever). Brains that steer by themselves use it; cpuNav hops by itself
+function cpuPast(st, p, out, dt) {
+  const d = out.left ? -1 : out.right ? 1 : 0;
+  if (cpuFor(st, 'past', p.grounded && d !== 0 && navPartnerAhead(p, d), dt) > 0.3) out.jump = !CPU.last[p.id].jump;
+  return out;
+}
+// it has pushed sideways for a second and got nowhere (somebody hops about right in front of it): jump. Wraps what cpuNav returns
+function cpuUnjam(st, p, out) {
+  if (!p.grounded) { if (st.unjam) out.jump = p.vy < 0; return out; }
+  const x = cpuCx(p), stuck = (out.left || out.right) && !out.jump && Math.abs(x - st.jamX) < 0.3;
+  st.jamT = stuck ? (st.jamT || 0) + DT : 0; st.jamX = x; st.unjam = st.jamT > 1;
+  if (st.unjam) { st.jamT = 0; out.jump = !CPU.last[p.id].jump; }
+  return out;
+}
+// beside a person who hops about, a brain can change its mind many times a second. No turning round again before a
+// finger could, and after a few turns on the spot: stand still for a moment (brain.calm)
+function cpuCalm(st, p, out, dt) {
+  const d = !!out.left === !!out.right ? 0 : out.left ? -1 : 1;
+  st.calmT = Math.max(0, (st.calmT || 0) - dt); st.turns = Math.max(0, (st.turns || 0) - dt * 3);
+  st.turnT = (st.turnT || 0) + dt;
+  if (d && st.turnD && d !== st.turnD) {
+    if (st.turnT < 0.18) { out.left = out.right = false; return out; }
+    st.turnT = 0;
+    if (p.grounded && ++st.turns > 3) { st.turns = 0; st.calmT = 0.8; }
+  }
+  if (d) st.turnD = d;
+  if (st.calmT > 0 && p.grounded) out.left = out.right = false;
+  return out;
+}
+// the partner stands on the very spot (x) this player wants to wait at: beside them is as good
+const cpuBeside = (p, o, x) => o.alive && o.grounded && p.grounded && Math.abs(cpuFeet(o) - cpuFeet(p)) < 8 && Math.abs(cpuCx(o) - x) < p.w + 3 && Math.abs(cpuCx(p) - cpuCx(o)) < p.w + 4 && Math.abs(cpuCx(p) - x) < p.w * 2;
 // true roughly `perSec` times per second (random), for wobble and mistakes
 const cpuChance = (perSec, dt) => Math.random() < perSec * dt;
 
