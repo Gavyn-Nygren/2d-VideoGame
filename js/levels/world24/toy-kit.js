@@ -80,7 +80,7 @@ const TOY = {
       Quill.shade(c, P, E, { a: 0.42, k: 0.36, seed: sd, cross: false }); Quill.line(c, [47.6, -4, 47.6, -96], 1.6, 'rgba(255,246,218,0.7)', { seed: sd }); Quill.line(c, [-40, -98, 44, -98], 1.6, 'rgba(255,246,218,0.7)', { seed: sd + 1 }); Quill.ink(c, P, this.w * 1.5, E, { seed: sd, wob: 0.3 });
     });
   },
-  tower(c, s, n, seed = 1) { const R = Brush.rng(seed), S = 'PIPBOTOYSAMK*JAC@NE#RU&'; for (let i = 0; i < n; i++) { c.save(); c.translate(i ? R(-0.1, 0.1) * s : 0, -i * s * 0.985); c.rotate(i ? R(-0.05, 0.05) : 0); this.block(c, s, this.COL[(seed * 3 + i * 5) % 8], S[(seed * 5 + i * 7) % S.length]); c.restore(); } },
+  tower(c, s, n, seed = 1) { const R = Brush.rng(seed), W3 = n === 3 ? ['TOY', 'PIP', 'BOX', 'CAT', 'ABC'] : n === 2 ? ['BO', 'A*', '@M', 'P#'] : ['CASTLE', 'MARBLE'], S = W3[seed % W3.length]; for (let i = 0; i < n; i++) { c.save(); c.translate(i ? R(-0.1, 0.1) * s : 0, -i * s * 0.985); c.rotate(i ? R(-0.05, 0.05) : 0); this.block(c, s, this.COL[(seed * 3 + i * 5) % 8], S[Math.max(0, S.length - 1 - i % S.length)]); c.restore(); } },   // (they spell a word, read from the top)
   // a little sailing boat, for blocks and shelves
   boat(c, s) { this.at(c, s, () => { this.F(c, [[-46, -24], [48, -26], [34, 0], [-32, 0]], '#8c4a36'); this.L(c, [-44, -17, 44, -18], 1.6, '#e6d8b4'); this.L(c, [2, -24, 2, -98], 3); this.L(c, [2, -24, 2, -98], 1.5, '#8a6238'); this.F(c, [[6, -92], [42, -60, 44, -32], [24, -36, 6, -32]], '#e9dfc6', { shade: 0.3 }); this.F(c, [[-3, -80], [-3, -32], [-38, -33], [-26, -56, -3, -80]], '#d6c7a2', { shade: 0.4 }); this.F(c, [[3, -99], [18, -95], [3, -90]], '#a8453a', { w: 1 }); }); },
 
