@@ -395,7 +395,7 @@
       // more time to go first
       if (st.room !== M.room || n.d < st.low) { st.room = M.room; st.low = n.d; st.seen = {}; st.spot = null; }
       if (st.spot !== n.key) { st.spot = n.key; st.seen[n.key] = (st.seen[n.key] || 0) + 1; }
-            const best = k => {
+      const best = k => {
         const es = n.edges.filter(e => e.k === k && e.to.d < Infinity);
         if (!es.length) return [];
         const dmin = Math.min(...es.map(e => e.to.d));

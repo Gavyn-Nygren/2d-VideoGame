@@ -34,7 +34,7 @@
     const m = info.mst, out = {}; if (!m || !m.pc || !m.R || m.phase !== 'play') return out;
     const Z = M().PZ, R = m.R, me = m.pc[p.id], pal = m.pc[o.id], q = R.stops[m.stop], F = m.lift, Q = m.tram, riding = Q && Q.on, up = F && F.on;
     const goal = F && !F.done && F.xc > m.X - 60 && (!q || F.xc < q.cx) ? F.xc : q ? q.cx : R.len, person = !info.partnerCpu, on = goal > m.X - 14 ? 1 : -1;
-    const back = cpuFor(S, 'back', person && !riding && !up && !info.intro && walking(o.input, -on), dt) > 0.4, dir = back ? -on : on , v = Math.abs(m.V), side = p.id ? 1 : -1;
+    const back = cpuFor(S, 'back', person && !riding && !up && !info.intro && walking(o.input, -on), dt) > 0.4, dir = back ? -on : on, v = Math.abs(m.V), side = p.id ? 1 : -1;
 
     // ----- where my hands should be
     const t = riding ? 0.2 : 0.3, soon = pc => Math.min(pc.feet + 30, floorSoon(m, pc.xc + dir * Math.max(10, v) * t, 0.18));
