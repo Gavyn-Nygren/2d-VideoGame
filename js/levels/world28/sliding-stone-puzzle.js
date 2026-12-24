@@ -81,7 +81,7 @@ const SSP_DEF = Object.assign({ drawn: true,
   switches: { W: { plate: 'y', type: 'gate' }, Y: { plate: 'z', type: 'gate' } },
   signs: [
     { x: 6.6 * T, y: SSP.O * T, text: 'Push!', post: true },
-    { x: 19 * T, y: SSP.L * T, text: 'Heavy: push\ntogether', post: true, size: 16 },
+    { x: 19 * T, y: SSP.L * T, text: 'Push together', post: true, size: 16 },
     { x: 36.6 * T, y: SSP.F2 * T, text: 'Match the\npicture', post: true, size: 16 },
     { x: 89.2 * T, y: SSP.F2 * T, text: 'Bend the light', post: true, size: 16 },
   ],
@@ -290,8 +290,8 @@ MODES.stonepuzzle = {
     if (st.up <= 0) { if (on === 2 || (on === 1 && ps.some(p => !H2.on[p.id] && high(p)))) st.ride = 1; else if (st.ride < 0) st.ride = 0; }
     st.miss = st.up >= 1 && low ? (st.miss || 0) + dt : 0; if (st.miss > 1.2) st.ride = -1;
     st.upV = approach(st.upV || 0, st.ride || 0, dt * 1.2); const span = rest - ROOF * T; st.up = clamp(st.up + st.upV * dt * 150 / span, 0, 1); if (st.up <= 0 || st.up >= 1) st.upV = st.ride > 0 && st.up <= 0 ? st.upV : 0; Movers.to(H2, H2.x, rest - span * st.up);
-    // at the top his hands rest against both edges of the hole, so that one can walk off them
-    H2.w = st.up >= 1 ? 212 : 150; H2.x = SSP.face.x - H2.w / 2;
+    // at the top he lays his fingers over the gap to both edges of the hole, so that one can walk off his hands
+    st.flat = approach(st.flat || 0, st.up >= 1 ? 1 : 0, dt * 2.8); H2.w = st.flat > 0.7 ? 212 : 150; H2.x = SSP.face.x - H2.w / 2;
     if (Math.abs(st.upV) > 0.1 && st.up < 1) { st.gr = (st.gr || 0) - dt; if (st.gr <= 0) { st.gr = 0.4; Sfx.play('sspGrind'); fxShake(0.08); } }
     // the roof bursts before their heads touch it
     if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 149; x < 156; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } FX.boom(SSP.face.x, (ROOF + 4) * T, 1.1); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }

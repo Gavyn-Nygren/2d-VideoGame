@@ -145,6 +145,9 @@ SSPA.show = (() => {
       beam(st); stones(st); pillar(st); sand(st); boat(st, 0); Pickups.draw(); for (const d of st.drops) at(d.x, d.y, () => put('chip', 0, 0, [-9, -9, 10, 9], W3.chip), d.a, d.r / 6);
     });
   }
-  function top(st) { W3.view(() => { if (st.hands > 1.2 && near(KX, st.hand.y, 300)) for (const d of [-1, 1]) put('fing' + d, KX, st.hand.y, [-90, -34, 90, 26], c => W3.fingers(c, d)); boat(st, 1); }); }
+  function top(st) { W3.view(() => { if (st.hands > 1.2 && near(KX, st.hand.y, 300)) {
+    // up on the roof he opens his hands: the fingers lie down over the gap, one behind the other, onto the edge
+    const f = st.flat || 0, u = f * f * (3 - 2 * f), mix = (a, b) => a + (b - a) * u; for (const d of [-1, 1]) for (let i = 0; i < 4; i++) at(KX + d * mix(76 - i * 15, 72), st.hand.y + mix(22, 5 + i * 2.2), () => put('fing' + i, 0, -22, [-10, -30, 10, 26], c => W3.finger(c, i)), d * u * 1.57, 1 - u * 0.2, 1 + u * (0.24 + i * 0.25));
+  } boat(st, 1); }); }
   return { sky, back, draw, top };
 })();
