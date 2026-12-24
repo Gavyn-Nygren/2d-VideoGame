@@ -30,6 +30,10 @@ const arg = (k, d) => (process.argv.find(a => a.startsWith('--' + k + '=')) || '
       at('pyr', 260, 430, () => N.pyramid(c, 0, 0, 480, 300, { seed: 1 })); at('pyr2', 620, 430, () => N.pyramid(c, 0, 0, 220, 170, { seed: 2, casing: 0.3 })); at('pyrfar', 850, 430, () => N.at('#e9cfa0', 0.55, () => N.pyramid(c, 0, 0, 240, 150, { seed: 3 }))); at('obelisk', 1010, 430, () => N.obelisk(c, 0, 0, 380, { seed: 1 })); at('pylon', 1260, 430, () => N.pylon(c, 0, 0, 400, 300, { seed: 1 }));
       at('dune', 0, 440, () => N.dune(c, 1500, 260, x => 60 + 40 * Math.sin(x * 6.283 / 1500 * 2) + 20 * Math.sin(x * 6.283 / 1500 * 5), { seed: 1 })); for (let i = 0; i < 3; i++) at('palm' + i, 100 + i * 190, 960, () => N.palm(c, 0, 0, [300, 220, 160][i], i + 1)); at('hut', 760, 960, () => N.hut(c, 0, 0, 200, 1)); at('hut2', 1000, 960, () => N.hut(c, 0, 0, 160, 2)); at('tent', 1280, 960, () => N.tent(c, 0, 0, 280, 1));
     }
+    if (part === 4) {
+      at('starry', 0, 0, () => N.starry(c, 0, 0, 400, 80)); at('door', 120, 420, () => N.door(c, 0, 0, 120, 220)); at('catFront', 330, 420, () => N.catFront(c, 0, 0, 260)); at('catF2', 500, 420, () => N.catFront(c, 0, 0, 120, { col: C.gold, gold: C.blue })); at('spire', 640, 0, () => { N.spire(c, 0, 0, 300, 90, '#a5694a', 1); N.spire(c, 90, 0, 160, 50, '#a5694a', 2); N.spire(c, 60, 430, 200, 80, '#a5694a', 3, -1); });
+      at('crystal', 840, 420, () => N.crystal(c, 0, 0, 200)); at('crystal2', 980, 420, () => N.crystal(c, 0, 0, 100, '#a9b9b0', 3, 5)); at('whale', 1240, 420, () => N.whale(c, 0, 0, 420)); at('felucca', 1150, 180, () => N.felucca(c, 0, 0, 150)); at('felucca2', 1300, 180, () => N.felucca(c, 0, 0, 50, { d: -1 }));
+    }
     return [L.join('  '), cv.toDataURL('image/jpeg', 0.92)];
   }, [part, k]);
   console.log(ms); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true }); fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64')); await browser.close();
