@@ -93,7 +93,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           if (comply > 0) { comply -= dt; if (comply <= 0) { best = cx(p); bestT = t; } return o; }
           if (t - bestT > patience) comply = tries;
           const wall = p.grounded && Math.abs(p.vx) < 20;
-          return { right: true, jump: p.vy < 0 || (wall && Math.floor(t * 4) % 2 === 0) || (p.grounded && p.onMover && p.x + p.w > p.onMover.x + p.onMover.w - 8) || (p.grounded && '. ^'.includes(tile(Math.floor((p.x + p.w + 6) / T), Math.floor((p.y + p.h + 4) / T))) && !p.onMover) };
+          return { right: true, jump: p.vy < 0 || (wall && Math.floor(t * 4) % 2 === 0) || (p.grounded && p.onMover && p.x + p.w > p.onMover.x + p.onMover.w - 8) || (p.grounded && !window.__noTiles && '. ^'.includes(tile(Math.floor((p.x + p.w + 6) / T), Math.floor((p.y + p.h + 4) / T))) && !p.onMover) };
         }
         next -= dt;
         if (next <= 0) { next = 0.3 + R() * 0.8; const k = R(); wild = style === 'mash' ? (k < 0.33 ? Object.fromEntries(KEYS.map(z => [z, R() < 0.35])) : null) : k < 0.22 ? (style === 'crowd' ? { to: 1 } : { left: true, jump: R() < 0.2 }) : null; }
@@ -106,7 +106,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       B.think = function (s, p, o, dt, info) { return think.call(this, s, p, o, dt, Object.assign({}, info, { partnerCpu: false })); };
       // the computer talks, as it does beside a person
       const say = window.__say || (window.__say = window.cpuSay); window.cpuSay = (...a) => { const on = G.cpuOn; G.cpuOn = [hid !== 0, hid !== 1]; say(...a); G.cpuOn = on; };
-      delete G.results[i]; P.loadLevel(i); G.introT = 0;
+      delete G.results[i]; P.loadLevel(i); G.introT = 0; window.__noTiles = ['haytractor', 'pigherd', 'hotdog'].includes(mode);   // (levels whose ground is a curve have no tiles to look at)
       const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 480 && G.mode === 'play'; k++, n++) {

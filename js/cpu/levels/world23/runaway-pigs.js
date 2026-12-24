@@ -6,14 +6,16 @@
      on the same side, the one nearer the pig chases it to the fence, and the other stays well behind and waits where it
      will leap back. The rest is getting about: hop over boxes, rolls, geese and mud, keep up with the partner. */
   cpuBrain('pigherd', {
-    reset(S) { S.hold = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; },
+    reset(S) { S.hold = 0; S.rest = 0; S.back = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst; if (!st || !st.e || info.intro || st.phase !== 'go') return out; const F = PIG, K = st.K, f = st.f, e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu, g = F.now(st), goal = F.goal(st); S.flop = Math.max(0, S.flop - dt); S.hold = Math.max(0, S.hold - dt); if (S.hold > 0) out.jump = true;
-      const jump = (t = 0.3) => { if (e.on && S.hold <= 0) { S.hold = t; out.jump = true; } }, go = (tx, m = 14) => { const d = tx - e.x; if (Math.abs(d) < m) return 0; const s = Math.sign(d); out[s > 0 ? 'right' : 'left'] = true; if (e.on) { for (const b of st.boxes) if (!b.gone && !b.up && (b.x - e.x) * s > 0 && (b.x - e.x) * s < b.w / 2 + 56 && e.y > b.y - b.h + 8) jump(); for (const m2 of st.C.muds) if (!e.p && s > 0 && m2.x > e.x && m2.x - e.x < 26 && m2.w < 140) jump(0.36); } return s; };
+      const out = {}, st = info.mst; if (!st || !st.e || info.intro || st.phase !== 'go') return out; const F = PIG, K = st.K, f = st.f, e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu, g = F.now(st), goal = F.goal(st); S.flop = Math.max(0, S.flop - dt); S.rest = Math.max(0, S.rest - dt); if (S.hold > 0) { S.hold -= dt; if (S.hold > 0) out.jump = true; else S.rest = 0.06; }
+      const jump = (t = 0.3) => { if (e.on && S.hold <= 0 && S.rest <= 0) { S.hold = t; out.jump = true; } }, go = (tx, m = 14) => { const d = tx - e.x; if (Math.abs(d) < m) return 0; const s = Math.sign(d); out[s > 0 ? 'right' : 'left'] = true; if (e.on) { S.still = Math.abs(e.x - S.gx) < 30 * dt ? (S.still || 0) + dt : 0; S.gx = e.x; if (S.still > 0.4) jump(0.36); for (const b of st.boxes) if (!b.gone && (b.x - e.x) * s > 0 && (b.x - e.x) * s < b.w / 2 + 56 && e.y > b.y - b.h + 8 && e.y < b.y + 20) jump(); for (const m2 of st.C.muds) if (!e.p && s > 0 && m2.x > e.x && m2.x - e.x < 26 && m2.w < 140) jump(0.36); } return s; };
       // things that come at them
       for (const r of st.C.rolls) if (r.on === 1 && r.x > e.x - 10 && r.x - e.x < 118 && r.v < -40) jump(0.34); for (const q of st.C.geese) if (Math.abs(q.x - e.x) < 74 && Math.abs(f(q.x) - e.y) < 40) jump(0.34);
       if (goal === 'slide') { const s = st.sl; for (const r of st.C.rocks) if (!r.hit && r.x > e.x && r.x - e.x < e.vx * 0.2 + 26) jump(0.2); const L = st.pigs.filter(q => q.mind === 'slide' && !q.caught && q.x > e.x - 60).sort((a, b) => a.x - b.x), q = L[Math.min(L.length - 1, p.id)]; if (q) { if (q.x > e.x + 12) out.right = true; else if (q.x < e.x - 16) out.left = true; if (q.y < f(q.x) - 50 && q.x - e.x < 50) jump(0.1); } else if (e.x > s.x + 160) out.left = true; const a = st.apples.find(k => !k.got && k.x > e.x + 20 && k.x - e.x < e.vx * 0.34); if (a && e.on && a.y < e.y - 44 && a.y > e.y - 150) jump(0.1); return out; }
       if (goal === 'tank') { go(e.x + 400); if (st.apples.some(k => !k.got && k.x > e.x + 16 && k.x - e.x < 92 && k.y < e.y - 40 && k.y > e.y - 125)) jump(0.36); if (S.stuck > 0.25) jump(); S.stuck = Math.abs(e.x - S.lx) < 20 * dt && e.on ? S.stuck + dt : 0; S.lx = e.x; return out; }
+      // the partner is far off, almost out of the picture: go and fetch them instead of pulling at the edge
+      const apart = Math.abs(n.x - e.x), reach = goal === 'balloon' ? 860 : 620; S.back = apart > reach || (S.back && apart > 380); if (S.back) { if (human) cpuSay(p, n.x < e.x ? 'Come on!' : 'Wait for me!', 3); go(n.x, 60); return out; }
       const w = F.wall(st), A = st.apples.find(a => !a.got && !a.free && a.x > e.x - 30 && a.x - e.x < 230 && a.x < w - 20 && a.y > e.y - 122 && a.y < e.y - 34);
       const travel = tx => { if (n.x < e.x - 330) { if (human) cpuSay(p, 'Come on!', 3); return go(n.x + 250, 30); } const s = go(tx); if (A && s > 0 && A.x - e.x < 92 && A.x - e.x > 16) jump(0.36); return s; };
       if (!g) { travel(st.caught === 8 ? K.stage + 60 + p.id * 60 : e.x + 300); return out; }
@@ -27,6 +29,7 @@
       }
       if (g.st === 'dizzy') { const side = p.id === (st.e[0].x <= st.e[1].x ? 0 : 1) ? -1 : 1, tx = g.x + side * (g.s * 0.5 + 16); if (Math.sign(e.x - g.x) !== side && Math.abs(d) < g.s + 40) jump(0.36); go(tx, 12); return out; }
       // between them: close in; on the same side: one drives, the other waits behind
+      if (Math.abs(d) < 30 && Math.abs(nd) < 30 && !(g.y < f(g.x) - 30)) { if (p.id === 1 || human) go(g.x + (g.x - g.a < g.b - g.x ? 330 : -330), 10); return out; }   // (all three in one heap: one steps back)
       if (!same) { if (Math.abs(d) > 28) go(g.x, 6); if (human && Math.abs(d) < 200 && Math.abs(nd) > 260) cpuSay(p, 'Close in!', 2); return out; }
       const front = Math.abs(d) < Math.abs(nd) || (Math.abs(d) === Math.abs(nd) && p.id === 0), s = Math.sign(d); if (front) { go(g.x, 10); if (human) cpuSay(p, 'I chase, you wait there!', 6); } else { const back = g.x - s * 330; go(clamp(back, g.a - 40, g.b), 40); }
       return out;
