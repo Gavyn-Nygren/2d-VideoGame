@@ -5,6 +5,7 @@
 //   ahead   runs on to the right without waiting; only after 3 s without getting anywhere does it look what there is to do
 //   crowd   walks over to where the computer stands, again and again       back   turns round and walks back now and then
 //   away    puts the controller down for 20 s, twice           mash   presses random buttons a third of the time
+// (17-3 Waterfall Climb: ahead climbs on without holding tight, crowd climbs to the computer, back climbs down)
 // Usage: node tools/w17/people.js [mode,mode] [--styles=lag,slow] [--human-is=0,1] [--seeds=1] [--max=420] [--log=T0:T1:EVERY] [--expr="st.k"]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
 // minute) and every spot where it stood in the same place for more than 12 s while the person was playing.
@@ -47,21 +48,28 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       P.CPU.filter = (p, o, dt) => {
         if (p.id !== hid) return o;
         t += dt; const q = G.players[1 - hid];
-        const keys = o.left || o.right || o.jump || o.up || o.down || o.act;
+        const keys = o.left || o.right || o.jump || o.up || o.down || o.act, w = mode === 'waterfall' && G.mst.q[hid], held = w ? w.s === 'grip' || w.s === 'stand' : p.grounded;
         if (style === 'lag') {   // (once under way it goes on without a break: people see an edge coming)
           idle = keys ? idle : idle + dt; if (keys && idle > 0.3) { pause = 0.4 + R() * 0.6; idle = 0; } else if (keys) idle = 0;
-          if (pause > 0 && p.grounded) { pause -= dt; return {}; }
+          if (pause > 0 && held) { pause -= dt; return {}; }
           return o;
         }
         if (style === 'away') return (t > 20 && t < 40) || (t > 70 && t < 90) ? {} : o;
         if (style === 'slow') {
           if (pause > 0) { pause -= dt; return {}; }
           next -= dt; if (next <= 0) { pause = 2 + R() * 3; next = 6 + R() * 7; }
+          if (w) return held && Math.floor(t * 12) % 4 === 3 ? { act: o.act } : o;
           return p.grounded && !o.jump && Math.floor(t * 12) % 4 === 3 ? Object.assign({}, o, { left: false, right: false }) : o;
         }
         if (mode === 'canoe' && (style === 'ahead' || style === 'crowd')) {   // on the river: flat out, never ducks or scoops; or pulls against the computer now and then
           if (style === 'ahead') return { up: true, act: o.act, left: o.left && R() < 0.7, right: o.right && R() < 0.7 };
           next -= dt; if (next <= 0) { next = 0.5 + R(); wild = R() < 0.3 ? 1 : null; } return wild ? { left: o.right || !o.left, right: o.left } : o;
+        }
+        if (w && style === 'ahead') {   // up the falls: always up and on to the next creeper, never holds on, never looks back; after two falls it does look, for 12 s
+          if (G.mst.falls > deaths + 1) { deaths = G.mst.falls; comply = 12; } if (comply > 0) { comply -= dt; return o; }
+          const C = G.mst.C, k = w.p ? C.route.indexOf(w.p.k === 'log' ? 'logs' : w.p.k === 'pad' ? 'wheel' : w.p) : -1, n = C.route[k + 1], x = n && n.x0 !== undefined ? (n.x0 + n.x1) / 2 : null;
+          if (G.mst.blast || k < 0 || x === null) return Object.assign({}, o, { act: false });
+          return { up: true, jump: true, left: x < w.x - 10, right: x > w.x + 10 };
         }
         if (style === 'ahead') {
           if (cx(p) > best + 20) { best = cx(p); bestT = t; }
@@ -74,6 +82,8 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
         }
         next -= dt;
         if (next <= 0) { next = 0.3 + R() * 0.8; const k = R(); wild = style === 'mash' ? (k < 0.33 ? Object.fromEntries(KEYS.map(z => [z, R() < 0.35])) : null) : k < 0.22 ? (style === 'crowd' ? { to: 1 } : { left: true, jump: R() < 0.2 }) : null; }
+        if (w && wild && wild.to) return { left: q.x < p.x - 6, right: q.x > p.x + 6, up: q.y < p.y - 20, down: q.y > p.y + 20 };
+        if (w && wild && wild.left && style === 'back') return { down: true };
         if (wild && wild.to) return { left: cx(q) < cx(p) - 6, right: cx(q) > cx(p) + 6, jump: q.y < p.y - 20 && Math.floor(t * 3) % 2 === 0 };
         return wild && (keys || style === 'mash') ? wild : o;
       };
@@ -94,7 +104,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       }
       if (still > 12) spots.push(`from ${(n * DT - still).toFixed(0)} s on at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}`);
       P.CPU.filter = null; B.think = think; const res = G.results[i];
-      return { time: res ? Math.round(res.time) : 0, falls: G.falls, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), said: [...said] };
+      return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), said: [...said] };
     }, { mode, style, hid, seed, maxT, log, expr });
     console.log(`${mode.padEnd(10)}${style.padEnd(6)} person ${['Pip', 'Bo '][hid]} s${seed} ` + (r.time ? `CLEARED ${r.time} s` : `NOT DONE, at the end ${r.at}`) + `, falls ${r.falls} (person ${JSON.stringify(r.drops[hid]).replace(/"/g, '')}, computer ${JSON.stringify(r.drops[1 - hid]).replace(/"/g, '')}), jitter ${r.jitter.toFixed(1)}` + (errs.length ? '  ERR ' + errs[0].slice(0, 200) : ''));
     for (const l of [...r.spots.map(q => 'stood still ' + q), ...r.out]) console.log('   ' + l);

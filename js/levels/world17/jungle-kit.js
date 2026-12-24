@@ -257,6 +257,8 @@ JK.scene = (name, floorY, x0 = -1e5, y0 = -1e5, x1 = 1e5, y1 = 1e5) => {
   const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 - X0 < 1 || Y1 - Y0 < 1) return false;
   const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); Backdrop.draw(name); ctx.restore(); Cam.mapH = was; return true;
 };
+// a level that draws its scenes itself (its mode has a backdrop()) names them to the painters, or the page has to paint them
+JK.scout = names => { if (Quill.scouting) for (const n of names) Backdrop.get(n); };
 // for levels up in the leaves: draws with every layer's top edge kept on or over the top of the picture, however high the
 // camera climbs or however far it pulls back, so the leaf roof never shows where its painting ends
 JK.treetops = fn => { const was = Backdrop.spot; Backdrop.spot = function (par, wide) { const q = was.call(this, par, wide); q.s = Math.max(1, q.s); q.oy = Math.min(q.oy, H * q.s - H); return q; }; try { fn(); } finally { Backdrop.spot = was; } };

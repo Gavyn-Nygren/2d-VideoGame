@@ -244,7 +244,7 @@ MODES.waterfall = {
     // (inside the mountain its own rock fills the picture)
     JK.treetops(() => { if (vfallH(V.y + V.h) < 3700) JK.scene('w17gorge', fl(clamp(hM / 3500, 0, 1))); if (hM > 6350) JK.scene('w17summit', V.y + V.h - 120 + clamp((hM - 7300) / 1000, -0.4, 1) * 560, -1e4, -1e5, 1e5, vfallY(6660)); }); return true;
   },
-  draw() { Quill.bare(() => vfallDraw(G.mst)); }, drawTop() { Quill.bare(() => vfallFront(G.mst)); }, hud() { vfallHud(G.mst); },
+  draw() { JK.scout(['w17gorge', 'w17summit']); Quill.bare(() => vfallDraw(G.mst)); }, drawTop() { Quill.bare(() => vfallFront(G.mst)); }, hud() { vfallHud(G.mst); },
 };
 {
   const LV = LEVELS.find(l => l.name === 'Waterfall Climb'), rows = Math.ceil((VFALL.H + 240) / T), cols = VFALL.W / T;

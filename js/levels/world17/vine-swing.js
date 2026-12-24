@@ -30,7 +30,7 @@ const VINE_LOOKS = {
 (() => {
   const LV = LEVELS.find(l => l.name === 'Vine Swing');
   Object.assign(LV, {
-    kind: 'versus', mode: 'vine', ownStep: true, big: true, match: { bestOf: 5 }, music: 'canopy',
+    kind: 'versus', mode: 'vine', drawn: true, ownStep: true, big: true, match: { bestOf: 5 }, music: 'canopy',
     cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 100] }, act: { label: 'glide' },
     theme: { scene: 'w17canopy', stoneLook: 'none', life: '', motes: 'pollen' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> swing <kbd>W</kbd> let go <kbd>S</kbd> dive', bo: '<kbd>←</kbd><kbd>→</kbd> swing <kbd>↑</kbd> let go <kbd>↓</kbd> dive', pad: 'stick ◀ ▶ swing, <span data-glyph="a"></span> let go, down dives,' },

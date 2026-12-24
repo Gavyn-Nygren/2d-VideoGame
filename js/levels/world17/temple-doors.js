@@ -259,7 +259,7 @@ MODES.temple = {
     if (artPlain()) return false; const wx = 36.5 * T, inY = 13.5 * T;
     JK.scene('w17jungle', TD.gy, -1e5, -1e5, wx, 1e5); JK.scene('w17hall', TD.gy, wx, inY, 153 * T, 1e5); JK.scene('w17roof', TD.ry, wx, -1e5, 153 * T, inY); JK.scene('w17roof', TD.ry, 153 * T, -1e5, 1e5, 1e5); return true;
   },
-  back() { Props.draw('back'); this.live(); },
+  back() { JK.scout(['w17jungle', 'w17hall', 'w17roof']); Props.draw('back'); this.live(); },
   live() {
     // the idols: their lids roll up, and there is light in the stone behind them
     const st = G.mst; for (const [i, q] of st.idol.entries()) { const x = q.x * T, y = TD.gy - 16, w = 184, h = w * 1.12, o = q.open; if (!Cam.see(x, y - 80, 260)) continue;
