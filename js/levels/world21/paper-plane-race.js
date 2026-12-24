@@ -140,7 +140,7 @@ const PP_RACES = [
       c.rings.push([760, 700], [1500, 880], [1800, 880], [1640, 460], [2420, 780], [3120, 820], [3560, 860], [4050, 780], [4850, 660], [5450, 820], [5420, 400], [6260, 860], [6900, 860], [7560, 700], [8050, 700], [8560, 860], [9060, 860], [9820, 820], [10400, 720]);
       c.crystals.push([3080, 1030], [3300, 1040], [3560, 1056], [3860, 1024], [4180, 962], [6380, 1086], [6600, 1080], [6900, 1026], [7220, 960], [7480, 908], [7760, 884], [8060, 900], [8380, 1000], [8700, 1066], [8900, 1078]);
     } },
-  { key: 'storm', name: 'Storm Sea', len: 11400, sky: ['stormsea', 'squall'], dim: true, start: [260, 420, 540], music: 4, sea: { y: 1010, a: 26, kind: 'water' },
+  { key: 'storm', name: 'Storm Sea', len: 11400, sky: ['stormsea', 'squall'], dim: true, start: [260, 330, 450], music: 4, sea: { y: 1010, a: 26, kind: 'water' },
     legs: [[[5540, 600], [5760, 600], [5720, 800], [5752, 1000], [5790, 1300], [5480, 1300], [5540, 1000], [5570, 800]], [[6280, 600], [6500, 600], [6470, 800], [6500, 1000], [6560, 1300], [6240, 1300], [6290, 1000], [6310, 800]]],
     crag: () => ({ floors: [[[-400, 640], [120, 620], [420, 640], [520, 800], [620, 1100], [700, 1400]]], rocks: [[[2850, 1300], [2900, 1000], [2960, 860], [3040, 760], [3130, 800], [3200, 960], [3270, 1300]], [[5470, 610], [5560, 500], [5760, 440], [6020, 420], [6280, 450], [6480, 520], [6560, 620], [6440, 690], [6240, 660], [6010, 620], [5780, 660], [5600, 690]], [[9000, 1300], [9080, 1000], [9180, 800], [9290, 860], [9380, 1300]]],
       grow: ppStones(['#777c80', '#8b8c86'], [12, 26], 150) }),
@@ -297,9 +297,11 @@ MODES.paperplane = {
     this.camera(st, dt, false); this.mirror(st);
   },
   party(st) { const c = st.c, V = Cam.view(); for (let i = 0; i < 46; i++) fxAdd({ kind: 'conf', x: c.len + _fxR(-60, 420), y: V.y + _fxR(0, V.h * 0.5), vx: _fxR(-90, 260), vy: _fxR(-160, 60), life: _fxR(1.2, 2.4), col: ['#ffd447', '#ff7f48', '#639cff', '#ffffff', '#8fd06a'][i % 5], size: _fxR(3, 6), grav: 160, drag: 1, rot: _fxR(0, 6), vr: _fxR(-8, 8) }); st.won = 0; fxShake(0.12); Cam.punch(0.05); },
+  // a word flies along with the plane it belongs to: left standing in the air it would be out of the picture before it is read
+  say(P, str, x, y, col, size) { FX.word(str, x, y, col, size); const q = G.particles[G.particles.length - 1]; if (q && q.kind === 'word') { q.vx = P.vx * 0.94; q.drag = 0.25; q.vy = -44; } },
   launch(st, P, pow) {
     P.phase = 'fly'; P.fly = 0; P.held = false; const gold = pow >= PP.gold; P.sp = PP.throw0 + (PP.throw1 - PP.throw0) * pow + (gold ? 70 : 0); P.ang = -0.2; P.boost = gold ? 0.7 : 0.25; Sfx.play('ppThrow', P.k);
-    if (gold) { st.stat.gold[P.k]++; Sfx.play('ppGold', P.k); FX.word('Perfect!', P.x + 20, P.y - 46, C.gold, 24); FX.ring(P.x, P.y, 60, '#ffe08a', 5); } else if (pow < 0.35) FX.word('Oops', P.x + 10, P.y - 40, '#ffffff', 18);
+    if (gold) { st.stat.gold[P.k]++; Sfx.play('ppGold', P.k); this.say(P, 'Perfect!', P.x + 20, P.y - 46, C.gold, 24); FX.ring(P.x, P.y, 60, '#ffe08a', 5); } else if (pow < 0.35) this.say(P, 'Oops', P.x + 10, P.y - 40, '#ffffff', 18);
     FX.smoke(P.x - 20, P.y, 6); fxShake(0.08); rumble(P.k, 0.3, 0.5, 120);
   },
   roll(st, P) {
@@ -319,15 +321,15 @@ MODES.paperplane = {
     if (P.slide <= 0) P.sp += (PP.g * Math.sin(P.ang) - (P.boost > 0 && P.sp > PP.cruise ? 0 : PP.drag * (P.sp - PP.cruise))) * dt; else P.sp = Math.max(P.sp, 300);
     // skimming, slipstream, tailwind
     const near = live && P.imm <= 0 && P.slide <= 0 && P.y < PP.H - 40 && (ppSolid(c, P.x, P.y + PP.skim, t, 2) || ppSolid(c, P.x + 20, P.y + PP.skim * 0.6, t, 2)); P.skim = clamp(P.skim + (near ? dt * 3 : -dt * 4), 0, 1);
-    if (near) { if (P.sp < PP.skimMax) P.sp += PP.skimV * dt; if (P.skim > 0.9 && !P.skimSaid) { P.skimSaid = true; FX.word('Skim!', P.x, P.y - 40, '#ffffff', 20); } if (Math.random() < dt * 34) this.wake(c, P); } else if (P.skim <= 0) P.skimSaid = false;
+    if (near) { if (P.sp < PP.skimMax) P.sp += PP.skimV * dt; if (P.skim > 0.9 && !P.skimSaid) { P.skimSaid = true; this.say(P, 'Skim!', P.x, P.y - 40, '#ffffff', 20); } if (Math.random() < dt * 34) this.wake(c, P); } else if (P.skim <= 0) P.skimSaid = false;
     const dx = O.x - P.x, dy = O.y - P.y, slip = live && O.phase === 'fly' && dx > 46 && dx < 380 && Math.abs(dy) < 58; P.slip = clamp(P.slip + (slip ? dt * 3 : -dt * 3), 0, 1); if (slip && P.sp < O.sp + 150) P.sp += PP.slipV * dt;
     P.tail = live && !st.noHelp && P.phase === 'fly' ? clamp((dx - PP.tail0) / 420, 0, 1.3) : 0;
     P.sp = clamp(P.sp, PP.min, PP.max); if (P.phase === 'done') P.sp = Math.max(P.sp, 420);
-    if (live && P.stall <= 0 && P.slide <= 0 && P.sp < PP.stall && P.ang < -0.1) { P.stall = 0.55; Sfx.play('ppStall', P.k); FX.word('Too slow!', P.x, P.y - 40, '#ffe6a8', 18); }
+    if (live && P.stall <= 0 && P.slide <= 0 && P.sp < PP.stall && P.ang < -0.1) { P.stall = 0.55; Sfx.play('ppStall', P.k); this.say(P, 'Too slow!', P.x, P.y - 40, '#ffe6a8', 18); }
     // warm air, waterfalls, waterspouts
     let lift = 0; for (const [x, y, w, foot] of c.ups) if (Math.abs(P.x - x) < w && P.y > y - 330 && P.y < (foot || y + 330)) lift = 330;
-    for (const [x, w, y, y0 = -1e9] of c.falls) if (Math.abs(P.x - x) < w / 2 + 8 && P.y < y && P.y > y0) { lift = -330; if (P.wet !== x) { P.wet = x; Sfx.play('ppScrape', P.k); FX.splash(P.x, P.y, 0.8); FX.word('Splosh!', P.x, P.y - 40, '#d6f2ff', 20); } }
-    for (const s of c.spouts) if (Math.abs(P.x - s[0]) < s[1] && P.phase === 'fly') { lift = P.y > 320 ? 620 : 0; P.spin = 9; if (!s['on' + P.k]) { s['on' + P.k] = true; P.boost = 1.4; P.sp = Math.max(P.sp, 430); Sfx.play('ppBoing', P.k); FX.word('Wheee!', P.x, P.y - 40, '#d6f2ff', 26); } }
+    for (const [x, w, y, y0 = -1e9] of c.falls) if (Math.abs(P.x - x) < w / 2 + 8 && P.y < y && P.y > y0) { lift = -330; if (P.wet !== x) { P.wet = x; Sfx.play('ppScrape', P.k); FX.splash(P.x, P.y, 0.8); this.say(P, 'Splosh!', P.x, P.y - 40, '#d6f2ff', 20); } }
+    for (const s of c.spouts) if (Math.abs(P.x - s[0]) < s[1] && P.phase === 'fly') { lift = P.y > 320 ? 620 : 0; P.spin = 9; if (!s['on' + P.k]) { s['on' + P.k] = true; P.boost = 1.4; P.sp = Math.max(P.sp, 430); Sfx.play('ppBoing', P.k); this.say(P, 'Wheee!', P.x, P.y - 40, '#d6f2ff', 26); } }
     P.lift += (lift - P.lift) * Math.min(1, dt * 7); P.hv *= Math.exp(-dt * 2.9);
     const px = P.x; P.vx = P.sp * Math.cos(P.ang) + P.tail * 150; P.vy = P.sp * Math.sin(P.ang) + PP.sink - P.lift + P.hv; P.x += P.vx * dt; P.y += P.vy * dt; if (live) st.stat.top[P.k] = Math.max(st.stat.top[P.k], P.vx);
     if (P.y < PP.top + 14) { P.y = PP.top + 14; P.hv = Math.max(P.hv, 60); P.ang = Math.max(P.ang, -0.02); }
@@ -337,8 +339,8 @@ MODES.paperplane = {
     if (h) {
       let tx = -h.ny, ty = h.nx; if (tx < 0) { tx = -tx; ty = -ty; } if (Math.abs(h.ny) < 0.24) { tx = 0.2; ty = h.down ? 1 : -1; }
       const into = -(P.vx * h.nx + P.vy * h.ny); P.slideA = clamp(Math.atan2(ty, tx) + (h.sea ? -0.2 : 0), -1.4, 1.4); P.slide = 0.13;
-      if (P.soft <= 0 && into > 60 && P.phase === 'fly') { P.sp *= h.sea ? 0.86 : clamp(1 - into / 900, 0.5, 0.9); P.skimSaid = true; Sfx.play(h.sea && c.sea.kind === 'water' ? 'splash' : 'ppScrape', P.k); if (into > 190) { st.stat.bumps[P.k]++; P.wob = 0.4; FX.word(h.sea ? 'Skip!' : 'Scrape!', P.x, P.y - 40, '#fff0cc', 20); rumble(P.k, 0.3, 0.4, 120); if (!h.sea) { FX.sparks(P.x, P.y + 8, 8, '#ffd98a', -0.6, 0.6, 260); fxShake(0.06); } } }
-      if (!h.sea && Math.abs(h.ny) < 0.5 && h.nx < 0) { P.face += dt; if (P.face > 0.35 && P.phase === 'fly') { P.face = -0.9; P.hv = h.down ? 420 : -640; P.sp = Math.max(P.sp, 400); P.boost = 0.8; Sfx.play('ppUp', P.k); FX.word('Up you go!', P.x, P.y - 40, '#fff6cf', 22); FX.smoke(P.x, P.y + 20, 8, 'rgba(255,255,255,0.8)', 16); } }
+      if (P.soft <= 0 && into > 60 && P.phase === 'fly') { P.sp *= h.sea ? 0.86 : clamp(1 - into / 900, 0.5, 0.9); P.skimSaid = true; Sfx.play(h.sea && c.sea.kind === 'water' ? 'splash' : 'ppScrape', P.k); if (into > 190) { st.stat.bumps[P.k]++; P.wob = 0.4; this.say(P, h.sea ? 'Skip!' : 'Scrape!', P.x, P.y - 40, '#fff0cc', 20); rumble(P.k, 0.3, 0.4, 120); if (!h.sea) { FX.sparks(P.x, P.y + 8, 8, '#ffd98a', -0.6, 0.6, 260); fxShake(0.06); } } }
+      if (!h.sea && Math.abs(h.ny) < 0.5 && h.nx < 0) { P.face += dt; if (P.face > 0.35 && P.phase === 'fly') { P.face = -0.9; P.hv = h.down ? 420 : -640; P.sp = Math.max(P.sp, 400); P.boost = 0.8; Sfx.play('ppUp', P.k); this.say(P, 'Up you go!', P.x, P.y - 40, '#fff6cf', 22); FX.smoke(P.x, P.y + 20, 8, 'rgba(255,255,255,0.8)', 16); } }
       P.soft = 0.25; P.hv += h.ny * (h.sea ? 150 : 46); if (h.sea) { if (c.sea.kind === 'water') FX.splash(P.x, P.y + 10, 0.5); else FX.smoke(P.x, P.y + 10, 3, 'rgba(255,255,255,0.8)', 12); }
     }
     else if (P.face > 0) P.face = Math.max(0, P.face - dt * 0.5); else P.face = Math.min(0, P.face + dt);
@@ -347,7 +349,7 @@ MODES.paperplane = {
     if (!live || P.phase !== 'fly') return;
     for (const g of c.rings) if (!g.got[P.k] && px < g.x && P.x >= g.x && Math.abs(P.y - g.y) < PP.ringR + 10) {
       g.got[P.k] = true; g.t = 0; P.sp = Math.min(PP.max, P.sp + PP.ring * (P.sp > 600 ? 0.6 : 1)); P.boost = Math.max(P.boost, 0.9); st.stat.rings[P.k]++; P.ringN++; Sfx.play('ppRing', P.k); FX.sparks(g.x, g.y, 14, '#ffe08a', 0, 0.7, 420);
-      if (P.ringN % 3 === 0 && P.rolls < 4) { P.rolls++; P.pip = 0; FX.word('+1 roll', g.x, g.y - 50, C.gold, 22); }
+      if (P.ringN % 3 === 0 && P.rolls < 4) { P.rolls++; P.pip = 0; this.say(P, '+1 roll', g.x, g.y - 50, C.gold, 22); }
     }
     if (P.imm <= 0) for (const o of c.obs) {
       if (o.gone || Math.abs(o.x - P.x) > (o.wide || 420)) continue; const s = PP_SOFT[o.k];
@@ -359,12 +361,12 @@ MODES.paperplane = {
   bump(st, P, o, x, y, soft) {
     const O = st.pl[1 - P.k], w = PP_WORD[o.k]; o.hit = 0;
     if (soft && P.rollT > 0) { // smashed
-      o.gone = true; o.by = P.k; P.sp = Math.min(PP.max, P.sp + 50); st.stat.smash[P.k]++; FX.word(['Smash!', 'Pow!', 'Whoosh!'][o.id % 3], x, y - 30, C.gold, 24); hitStop(0.03); fxShake(0.08); Sfx.play(o.k === 'bird' || o.k === 'bats' ? 'ppHonk' : 'ppCloth', P.k);
+      o.gone = true; o.by = P.k; P.sp = Math.min(PP.max, P.sp + 50); st.stat.smash[P.k]++; this.say(P, ['Smash!', 'Pow!', 'Whoosh!'][o.id % 3], x, y - 30, C.gold, 24); hitStop(0.03); fxShake(0.08); Sfx.play(o.k === 'bird' || o.k === 'bats' ? 'ppHonk' : 'ppCloth', P.k);
       FX.shards(x, y, 14, o.k === 'wash' ? ['#b8493c', '#d2a548', '#6f8f9c', '#f0e6d0'] : o.k === 'lantern' ? ['#ffb04a', '#ffe08a'] : o.k === 'bird' ? ['#ffffff', '#e8ecf4', '#c9d2e6'] : ['#c9584a', '#d2a548', '#f0e2c2'], 340); st.wash.push({ o, x, y, t: 0, vx: P.vx }); return;
     }
     P.imm = PP.imm; const d = Math.sign(P.y - y) || 1, boing = o.k === 'balloon' || o.k === 'whale' || o.k === 'dragon';
     P.sp = Math.max(210, P.sp * (soft ? 0.74 : boing ? 0.85 : PP.bump)); P.hv = d * (boing ? 420 : 240); P.wob = 0.7; P.spin = soft ? 0 : d * 5; st.stat.bumps[P.k]++; P.boost = 0;
-    if (soft) { o.gone = true; st.wash.push({ o, x, y, t: 0, vx: P.vx * 0.6 }); } FX.word(w, x, y - 34, soft ? '#ffffff' : '#ffe08a', soft ? 20 : 28);
+    if (soft) { o.gone = true; st.wash.push({ o, x, y, t: 0, vx: P.vx * 0.6 }); } this.say(P, w, x, y - 34, soft ? '#ffffff' : '#ffe08a', soft ? 20 : 28);
     if (o.k === 'bell') { Sfx.play('ppBong'); FX.ring(x, y, 120, '#ffe08a', 6, 0.6); } else Sfx.play(boing ? 'ppBoing' : o.k === 'bird' || o.k === 'bats' ? 'ppHonk' : soft ? 'ppCloth' : 'ppBump', P.k);
     if (o.k === 'bolt') { P.zap = 0.7; FX.sparks(P.x, P.y, 24, '#fff2a8', null, 0, 420); } else if (!soft) FX.hit(x + (P.x - x) * 0.6, y + (P.y - y) * 0.6, { k: 0.6, col: '#ffffff' }); else FX.leaves(x, y, 8, ['#ffffff', '#e8ecf4', '#ffd447']); rumble(P.k, 0.5, 0.6, 160); void O;
   },
@@ -372,8 +374,8 @@ MODES.paperplane = {
   pair(st, A, B, dt) {
     st.bonkT = Math.max(0, (st.bonkT || 0) - dt); if (A.phase !== 'fly' || B.phase !== 'fly' || st.bonkT > 0) return; const dx = B.x - A.x, dy = B.y - A.y;
     const ra = A.rollT > 0, rb = B.rollT > 0; if (Math.abs(dx) > (ra || rb ? 84 : 52) || Math.abs(dy) > (ra || rb ? 58 : 26)) return; st.bonkT = 0.8; const s = Math.sign(dy) || 1;
-    if (ra !== rb) { const W0 = ra ? A : B, L = ra ? B : A, d = ra ? s : -s; L.hv = d * 430; L.sp = Math.max(200, L.sp * 0.62); L.wob = 0.9; L.spin = d * 8; L.imm = 0.5; L.boost = 0; W0.sp = Math.min(PP.max, W0.sp + 70); FX.hit((A.x + B.x) / 2, (A.y + B.y) / 2, { k: 0.9, col: PP_INK[W0.k].wake }); FX.word('BARGE!', L.x, L.y - 44, PP_INK[W0.k].b, 30); Sfx.play('ppBump', W0.k); rumble(L.k, 0.7, 0.7, 220); return; }
-    A.hv = -s * 230; B.hv = s * 230; A.wob = B.wob = 0.35; FX.word('Bonk!', (A.x + B.x) / 2, (A.y + B.y) / 2 - 36, '#ffffff', 20); Sfx.play('ppCloth');
+    if (ra !== rb) { const W0 = ra ? A : B, L = ra ? B : A, d = ra ? s : -s; L.hv = d * 430; L.sp = Math.max(200, L.sp * 0.62); L.wob = 0.9; L.spin = d * 8; L.imm = 0.5; L.boost = 0; W0.sp = Math.min(PP.max, W0.sp + 70); FX.hit((A.x + B.x) / 2, (A.y + B.y) / 2, { k: 0.9, col: PP_INK[W0.k].wake }); this.say(L, 'BARGE!', L.x, L.y - 44, PP_INK[W0.k].b, 30); Sfx.play('ppBump', W0.k); rumble(L.k, 0.7, 0.7, 220); return; }
+    A.hv = -s * 230; B.hv = s * 230; A.wob = B.wob = 0.35; this.say(A, 'Bonk!', (A.x + B.x) / 2, (A.y + B.y) / 2 - 36, '#ffffff', 20); Sfx.play('ppCloth');
   },
   // things that wait for the leader to come near, and their noise
   events(st, dt) {
@@ -442,7 +444,7 @@ Object.assign(MODES.paperplane, {
       if (o.k === 'kite' && see(o.x, 320)) { const [q] = PP_HITS.kite(o, st.rt), hx = o.x - 118, hy = o.foot; Quill.bare(() => { ctx.strokeStyle = 'rgba(60,44,40,0.62)'; ctx.lineWidth = 1.2; ctx.beginPath(); if (o.gone) { const f = Math.min(1, o.hit * 1.4); ctx.moveTo(hx + 12, hy - 34); ctx.quadraticCurveTo(hx + 60, hy - 60 * (1 - f), hx + 90, hy - 2); } else { ctx.moveTo(hx + 12, hy - 34); ctx.quadraticCurveTo(hx + 60, (q[1] + hy) / 2 + 60, q[0] - 3, q[1] + 2); } ctx.stroke(); }); this.at(hx, hy, () => SkyFolk.folk(ctx, t + o.id, { k: o.id, look: 1, up: o.gone ? 1 : 0.7 }), 0, 1.1); }
     }
     for (const q of c.rects) if (see(q.x + q.w / 2, q.w / 2 + 70)) this.behind(c, q, V, t);
-    for (const [x, y, w, h, k, sd] of c.lofts) if (see(x, w)) this.at(x, y, () => { put('ppLoft' + sd, w + 80, h + 80, w / 2 + 40, h + 74, q => KTart.loft(q, w, h, k, sd), 1.1); ctx.globalAlpha *= 0.72; put('ppLoftL' + sd, w + 80, h + 6, w / 2 + 40, h, q => KTart.loft(q, w, h, k, sd, true), 1.1); });
+    for (const [x, y, w, h, k, sd] of c.lofts) if (see(x, w)) this.at(x, y, () => { put('ppLoft' + sd, w + 80, h + 80, w / 2 + 40, h + 74, q => KTart.loft(q, w, h, k, sd), 1.1); ctx.globalAlpha *= 0.72; put('ppLoftL' + sd, w + 80, h + 80, w / 2 + 40, h + 74, q => KTart.loft(q, w, h, k, sd, true), 1.1); });
     // what warms the air: chimneys on the roofs, hearths on the land, springs in the sea
     for (const [x, y, w, foot] of c.ups) if (see(x, 80)) { if (c.key === 'town') { if (foot) this.at(x - 15, foot, () => put('ppChim' + c.roof(x), 50, 90, 10, 84, q => KTart.chimney(q, 62, c.roof(x)), 1.2)); else this.at(x, 1004, () => put('ppKiln', 100, 116, 50, 8, q => KTart.kiln(q, 100), 1.2)); } else if (c.key !== 'storm' && c.key !== 'castle') { const f = c.crag.y(x); this.at(x, f + 3, () => { put('ppHearth', 90, 50, 45, 40, q => A.hearth(q), 1.3); for (const [dx, s] of [[-12, 0.5], [9, 0.62], [0, 0.78]]) this.at(dx, -20, () => KTart.flame(t + dx, s)); }); Lumen.lamp(x, f - 30, 120, '#f0a050', 0.6); } }
     for (const [x, w, y, y0] of c.falls) if (see(x, w * 2)) { if (y0) SkyLand.fall(x, y0, w * 0.8, Math.min(330, y - y0), t); else { QWater.fall(x, -40, c.crag.y(x) - 4, w, t); QWater.splash(x, c.crag.y(x) - 6, w, t); } }
@@ -482,7 +484,7 @@ Object.assign(MODES.paperplane, {
     const L = PP_HITS[o.k](o, st.rt), q = L[0], sh = o.hit < 0.5 ? Math.sin(o.hit * 50) * (0.5 - o.hit) * 14 : 0, A = PPart, put = (...a) => KTart.put(...a);
     if (o.k === 'mill') { for (let k = 0; k < 4; k++) this.at(o.x + sh, o.y, () => put('ppSail' + o.r, o.r + 22, 58, 12, 12, c => KTart.sail(c, o.r), 1.15), o.a + st.rt * o.v + k * 1.5708); this.at(o.x + sh, o.y, () => put('ktHub', 36, 36, 18, 18, c => KTart.hub(c), 1.3)); return; }
     if (o.k === 'balloon') { const z = 1 + sh * 0.006; this.at(q[0], q[1], () => put('ppBln' + o.pal, 140, 196, 70, 66, c => A.balloon(c, o.pal), 1.2), Math.sin(t * 0.6 + o.ph) * 0.03, z, 2 - z); return; }
-    if (o.k === 'bell') { if (o.y < 400 && G.mst.c.key === 'castle') { const h = o.post - o.y; this.at(o.x, o.y, () => put('ppBellPost', 200, h + 50, 50, 40, c => A.bellPost(c, h), 1.1)); } const a = Math.atan2(q[0] - o.x, q[1] - o.y); this.at(o.x, o.y, () => put('ppBell', 120, 122, 60, 6, c => { QB.beam(c, -22, 4, 22, 4, 9, '#5d4030', 3); Quill.lines(c, [[-9, 6, -7, 22], [9, 6, 7, 22]], 4, '#4a4042', { a: 0, b: 0 }); c.translate(0, 110); CBart.bell(c); }, 1.2), -a); return; }
+    if (o.k === 'bell') { if (o.y < 400 && G.mst.c.key === 'castle') { const h = o.post - o.y; this.at(o.x, o.y, () => put('ppBellPost', 200, h + 50, 50, 40, c => A.bellPost(c, h), 1.1)); } const a = Math.atan2(q[0] - o.x, q[1] - o.y); this.at(o.x, o.y, () => put('ppBell', 120, 154, 60, 6, c => { QB.beam(c, -22, 4, 22, 4, 9, '#5d4030', 3); Quill.lines(c, [[-9, 6, -7, 22], [9, 6, 7, 22]], 4, '#4a4042', { a: 0, b: 0 }); c.translate(0, 110); CBart.bell(c); }, 1.2), -a); return; }
     if (o.k === 'mast') { if (!o.second) { const h2 = o.ship === 1 ? 330 : 0, w = h2 ? 790 : 560; this.at(o.x + sh, o.y + 6 + Math.sin(t * 1.1 + o.ph) * 5, () => put('ppShip' + o.ship, w, o.h + 74, 224, o.h + 28, c => A.ship(c, o.ship, o.h, h2), 1.1), Math.sin(t * 0.9 + o.ph) * 0.018); for (let i = 0; i < 4; i++) Lumen.lamp(o.x - 84 + i * 50, o.y - 26, 56, '#f0b45c', 0.4); Lumen.lamp(o.x - 204, o.y - 104, 120, '#f0c878', 0.6); } return; }
     if (o.k === 'wash') {
       const [a, b] = o.ends, L1 = b[0] - a[0], n = Math.round(o.w / 30); for (const [x, pole] of o.ends) { if (pole) this.at(x, o.y + pole, () => put('ppPole' + Math.round(pole), 30, pole + 18, 15, pole + 12, c => KTart.post(c, pole), 1.15)); else Quill.bare(() => { ctx.strokeStyle = '#2e2426'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, o.y, 4, 0, 6.3); ctx.stroke(); }); }
@@ -600,7 +602,9 @@ Object.assign(MODES.paperplane, {
     ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(x0 - 14, y - 7, w + 28, 14, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.28)'; rr(x0, y - 1.5, w, 3, 1.5); ctx.fill(); for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#ffffff' : '#1a1c26'; ctx.fillRect(x0 + w - 3 + (i % 2) * 3, y - 6 + Math.floor(i / 2) * 4, 3, 4); }
     for (const P of A.x > B.x ? [B, A] : [A, B]) this.dart(x0 + clamp((P.x - c.start[0]) / (c.len - c.start[0]), 0, 1) * w, y - 1, 1.15, P.k);
     for (const P of st.pl) for (let i = 0; i < P.rolls; i++) this.dart(P.k ? x0 + w + 32 + i * 21 : x0 - 32 - i * 21, y, 0.95, P.k);
-    // what to do: the throw, then the nose
-    if (isLive() && m) for (const P of st.pl) { const p = G.players[P.k]; if (P.phase === 'hold') HUD.prompt(P.k, 'act', P.held ? 'Let go in the gold!' : 'Hold'); else if (m.round === 1 && P.phase === 'fly') { if (P.fly > 0.6 && P.fly < 4.4) HUD.prompt(P.k, ['jump', 'down'], 'Climb, dive'); else if (P.fly > 7 && P.fly < 10 && P.rolls >= PP.rolls) HUD.prompt(P.k, 'act', 'Roll!'); } void p; }
+    // (words and tags at the top keep clear of this line too)
+    const b = G.matchHudBox; if (b) { b.y1 = y - 4; b.x0 = Math.min(b.x0, x0 - 44 - 21 * A.rolls); b.x1 = Math.max(b.x1, x0 + w + 44 + 21 * B.rolls); }
+    // what to do: the throw, then the nose. Up there the tag hangs under the plane
+    if (isLive() && m) for (const P of st.pl) { const o = { flip: 78 }; if (P.phase === 'hold') HUD.prompt(P.k, 'act', P.held ? 'Let go in the gold!' : 'Hold', { at: [P.x + (P.held ? 192 : 150), P.y + 34] }); /* (beside the gauge) */ else if (m.round === 1 && P.phase === 'fly') { if (P.fly > 0.6 && P.fly < 4.4) HUD.prompt(P.k, ['jump', 'down'], 'Climb, dive', o); else if (P.fly > 7 && P.fly < 10 && P.rolls >= PP.rolls) HUD.prompt(P.k, 'act', 'Roll!', o); } }
   },
 });
