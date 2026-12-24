@@ -76,7 +76,7 @@ const RAILdraw = {
   // towers of toys hold the track up: each grows from the ground when the layer has gone by
   pillars(st, V, behind) {
     for (const p of st.pil) {
-      if (p.b !== behind) continue;
+      if (!!p.b !== !!behind) continue;
       if (p.x < V.x - 40 || p.x > V.x + V.w + 40 || p.y > V.y + V.h || p.g < V.y) continue; const H2 = p.g - p.y, u = clamp((st.t - p.t) / 0.4, 0, 1), k = u >= 1 ? 1 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2), kind = H2 > 330 ? 4 + p.c % 2 : p.c % 4, sg = 48, n = Math.max(1, Math.round(H2 / sg)), s = H2 / n;
       ctx.save(); ctx.translate(p.x, p.g); ctx.scale(1, Math.max(0.02, k)); ctx.fillStyle = 'rgba(24,14,20,0.26)'; ctx.beginPath(); ctx.ellipse(-3, 0, 24, 4, 0, 0, 6.3); ctx.fill(); for (let i = 0; i < n; i++) { const y = -i * s; if (p.g + y < V.y - 50 || p.g + y - s > V.y + V.h + 50) continue; ctx.save(); ctx.translate(0, y); ctx.scale(1, s / sg); const v = kind < 4 ? (p.c * 3 + i) % 8 : i % 2; this.pic('pl' + kind + v, 64, 56, 32, 52, 0, 0, c => this.post(c, kind, v)); ctx.restore(); } this.pic('plcap', 50, 16, 25, 6, 0, -H2 + 2, c => TOY.wood(c, -20, -3, 40, 10, '#a87c4a', 4)); ctx.restore();
     }
