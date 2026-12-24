@@ -31,6 +31,20 @@ const TOURNEY = (() => {
     Sfx.play('tourneyHelp');
   };
 
+  // For a level's pictures() (js/painters.js): the painters in the background only see how a level starts, so this goes through the
+  // rest of it without anything being painted. tell(see) calls see({ what is different in G.mst then }) for each moment; look() draws
+  // it. Afterwards everything is as it was: without painters it is the page itself that runs this.
+  K.scout = (st, look, tell) => {
+    const was = Object.assign({}, st), lens = Object.assign({}, Lens), bits = G.particles, play = Sfx.play; G.particles = []; Sfx.play = () => {};
+    const back = () => { for (const k in st) if (!(k in was)) delete st[k]; Object.assign(st, was); };
+    try { tell((o, z = 1) => { back(); Object.assign(st, o); Lens.free = true; Lens.cut(z, 480, 270); ctx.save(); try { look(); } finally { ctx.restore(); } }); } finally { back(); G.particles = bits; Sfx.play = play; for (const k of ['z', 'x', 'y', '_p', 'kx', 'ky', 'free', '_was', '_v']) Lens[k] = lens[k]; }
+  };
+  // every pose of the four bandits and of a horse, at each step of its legs
+  K.poses = (Q, kinds, poses, horses = []) => {
+    for (const kind of kinds) for (const pose of poses) for (const mood of ['', 'scared', 'dizzy']) for (const held of [0, 1]) Q.rogue(0, 0, { kind, pose, mood, held, t: 0.3, seed: 0 });
+    for (const h of horses) for (const pose of ['gallop', 'stand', 'jump', 'rear']) for (const mood of ['', 'wild']) for (let i = 0; i < 16; i++) Q.horse(0, 0, Object.assign({ pose, mood, ph: i / 16 * 6.2832, air: pose === 'jump' ? (i & 3) / 3 : 0, t: 0 }, h));
+  };
+
   /* ---------- sounds ---------- */
   Sfx.extra.tourneyFanfare = function () { [392, 523, 659, 784, 659, 784, 1047].forEach((f, i) => { this.tone(f, 0.16, 'sawtooth', 0.022, null, i * 0.11); this.tone(f / 2, 0.16, 'triangle', 0.03, null, i * 0.11); }); };
   Sfx.extra.tourneyGallop = function (sp) { sp = sp || 1; [0, 0.06 / sp, 0.13 / sp].forEach((d, k) => this.tone(110 + k * 14, 0.05, 'square', 0.022, 70, d)); };

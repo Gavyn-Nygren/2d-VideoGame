@@ -510,6 +510,21 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K.hide(st); },
+    // for the painters in the background: the whole ride once, stretch by stretch (a part of the list for every 2800 px of road), then
+    // what only comes when something goes wrong
+    pictureRoom() { const st = G.mst; return st && st.x > 0 ? Math.floor((st.x + 500) / 2800) : 0; },
+    pictures() {
+      const st = G.mst; if (!st.items) return; 
+      K.scout(st, () => { st.camX = st.x - 430; st.camY = -h(st.x + 80); backdrop(st); draw(st); }, see => {
+        const all = COATS.map(([coat, mane], i) => ({ coat, mane, tack: '#96393a', plume: '#c39a48', sock: i % 2 ? null : '#efe6d4' })), rogue = { coat: '#2c2428', mane: '#0e0a0c', tack: '#5a5a68', rein: '#5a5a68' };
+        K.poses(Q(), ['nick', 'slim', 'moll', 'fox'], ['stand', 'run', 'grab', 'hang', 'fly', 'ride', 'stun', 'wave', 'block', 'slam', 'swing', 'dash', 'crouch'], [...all, rogue]);
+        const go = { state: 'go', sT: 0, v: 300, items: st.items.map(it => Object.assign({}, it, it.fall ? { fallT: 1 } : it.kind === 'cart' ? { on: true } : {})), bad: [] };
+        for (const k of [0, 1, 2]) for (const x of [300, 9900, 20200, 30100, 38000]) see(Object.assign({}, go, { x, clock: k * 0.13, bits: [...'0123456789'].flatMap(i => ['beam', 'stone', 'cab'].map(q => ({ k: q, seed: +i, x: x + 200, y: gyAt(x) - 90, a: 0, s: 12, t: 0 }))) }));
+        for (let x = 0; x < CAKE + 900; x += 480) for (const wag of [{ on: true }, { on: false }]) see(Object.assign({}, go, { x, clock: x / 480 * 0.13, wag, fuse: x > LIP ? null : st.fuse }));
+        for (const q of [it => it.w === 'pane', it => it.kind === 'geese', it => it.kind === 'cart']) for (let i = 0; i < 6; i++) see(Object.assign({}, go, { x: st.items.find(q).x - 200, clock: i * 0.07, items: go.items.map(it => Object.assign({}, it, { phew: 1, off: it.kind === 'geese' ? 0.4 : 0, away: it.kind === 'cart' ? 0.4 : 0 })), bad: [{ k: 'fox', st: ['crouch', 'dash', 'dizzy'][i % 3], x: 0, y: ROOF, face: 1, t: 0.4, hp: 3, seed: 0 }] }));
+        for (const sT of [0.2, 1, 3]) for (const state of ['haul', 'tip', 'end']) see(Object.assign({}, go, { state, sT, x: CAKE - 200, splat: sT > 0.5 ? 1 : 0, foxIn: sT > 0.5 ? sT * 0.5 : 0, pull: [1, 1] }));
+      });
+    },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {

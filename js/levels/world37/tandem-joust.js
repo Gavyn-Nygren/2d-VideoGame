@@ -466,6 +466,23 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K.hide(st); },
+    // for the painters in the background: the whole ride once, stretch by stretch (a part of the list for every 2800 px of road), with
+    // everybody they meet and everything that can break
+    pictureRoom() { const st = G.mst; return st && st.x > 0 ? Math.floor((st.x + 500) / 2800) : 0; },
+    pictures() {
+      const st = G.mst; if (!st.items) return;
+      K.scout(st, () => { st.camX = st.x - 330; st.camY = -h(st.x + 90); if (st.state === 'fly') st.camY = -(st.alt - 70); backdrop(st); draw(st); }, see => {
+        const go = { state: 'go', sT: 0, v: 300, items: st.items.map(it => Object.assign({}, it, it.fall ? { fallT: 1 } : {})), ch: null, bk: null, bits: [], balls: [], white: 0, strung: 11 }, some = (n, f) => Array.from({ length: n }, (_, i) => f(i)), at = (x, o, z = 0.84) => see(Object.assign({}, go, { x, alt: h(x), on: true, ph: x * 0.013, clock: x * 0.0011 }, o), z), D = o => Object.assign({ n: 0, st: 'come', t: 0.5, rel: 420, hit: false, ko: 0, sh: 0, hop: [0, 0] }, o);
+        for (let i = 0; i < 16; i++) { const o = { ph: i / 16 * TAU, clock: 1 + i * 0.083 }; at(700 + i, Object.assign({ duck: i & 1, mud: 1, bits: some(64, n => ({ k: ['beam', 'stone', 'mud', 'shoe', 'ring', 'plate', 'splint0', 'splint1'][n >> 3 & 7], seed: n % 6, x: 760, y: gyAt(760) - 90, a: 0, s: 12, t: 0 })) }, o)); for (const d of [{ sh: 0 }, { sh: 1 }, { sh: 0, hit: true, ko: 1 }, { st: 'flail', c: 1, ball: [340, 220] }, { st: 'last' }, { st: 'pass', hit: true }]) at(ARENA + 700, Object.assign({ k: 4, du: D(d), items: [{ kind: 'low', w: 'fire', x: ARENA + 900, id: 9000 }] }, o)); }
+        for (const T of [0.2, 1, 1.6]) for (const s of ['start', 'fall']) at(200, { state: s, sT: T, off: { x: 240, y: 60, vx: 0 } });
+        for (let x = 200; x < X4 + 5000; x += 480) at(x, { k: x > X4 ? 4 : st.k }); for (const it of st.items) if (it.fall) at(it.x - 300, { items: go.items.map(q => Object.assign({}, q, q.fall ? { fallT: 0.2 } : {})) });
+        for (const k of ['boar', 'bull', 'wolf', 'bk', ...new Set(st.items.filter(it => it.k && it.hp).map(it => it.k))]) for (let i = 0; i < 10; i++) for (const s of ['run', 'aim', 'out']) try { at(22000 + i * 8, { ch: { k, hp: 2, rel: -180, st: s, t: 0.5, x: 21900, slide: i & 1 }, clock: i * 0.11 }); } catch (e) { /* (not one of its beasts) */ }
+        for (const it of st.items) if (['quin', 'straw', 'melon', 'lamp', 'gate', 'sling'].includes(it.kind)) for (const off of [0.1, 0.5]) at(it.x - 260, { items: go.items.map(q => (q.x === it.x ? Object.assign({}, q, { done: true, hit: 1, off, spin: off < 0.3 ? 1 : -1, arm: 1 }) : q)), balls: it.kind === 'sling' ? [{ rel: 300, y: 120, T: 1, r0: 500, t: 0 }] : [] });
+        for (const s of ['lead', 'leap']) for (let i = 0; i < 4; i++) at(33000 + i * 9, { k: 3, bk: { rel: 300, st: s, t: 0.4 + i * 0.2, hurt: i & 1 ? 0.5 : 0, hits: 0, said: 1, y: i * 20 }, clock: i * 0.13 });
+        at(MILL, { state: 'mill', mill: { a: 1, w: 0.35, hop: [false, false], from: [MILL, h(MILL)] }, on: false }); for (const T of [1, 3, 4.6]) at(LANDX - 300, { state: 'fly', fly: { t: T, from: [MILL, 400] }, alt: 500, white: 1, on: false });
+        for (const T of [1, 3, 4.8, 6]) for (const down of [0, 1]) at(ARENA + 700, { k: 4, state: 'end', sT: T, du: D({ st: 'pass', rel: 300 }), win: { x: ARENA + 1100, y: 200, vx: 0, vy: 0, a: 1, down }, fw: [] });
+      });
+    },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {

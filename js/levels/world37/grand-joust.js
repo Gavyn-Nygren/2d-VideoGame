@@ -267,6 +267,20 @@
     music() { const st = G.mst; return st && st.r ? { song: st.k > 2 ? 'joustnight' : 'jousttilt' } : null; },
     step(dt) { tick(G.mst, dt, true); }, idle(dt) { const st = G.mst; if (st.r) tick(st, dt, false); }, timeUp() { return -1; },
     tiebreak() { const s = G.mst.stat; return s.hits[0] !== s.hits[1] ? { winner: s.hits[0] > s.hits[1] ? 0 : 1, reason: 'More hits landed wins the tiebreak!' } : -1; },
+    // for the painters in the background: the five places one after the other (the next one is painted during the round before it), with
+    // every blow and every fall that can happen there
+    pictureRoom() { const st = G.mst; return st && st.r ? st.k : 0; },
+    pictures() {
+      const st = G.mst; if (!st.r) return; const some = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+      K.scout(st, () => { this.backdrop(); this.draw(); Quill.bare(() => banner(st)); this.drawTop(); }, see => {
+        for (let k = 0; k < 5; k++) {
+          see({}); newRound(st, k + 1, {}); const base = Object.assign({}, st), R = base.r, at = (o, a = {}, b = {}, z = 0.78) => see(Object.assign({}, base, { split: 0, cams: [st.camX, st.camX] }, o, { r: [Object.assign({}, R[0], a), Object.assign({}, R[1], b)] }), z);
+          for (let x = -1600; x < S.lanes + 1600; x += 420) for (const camY of k === 1 ? [0, 470] : [0]) at({ camX: x, camY, cams: [x, x], phase: 'charge', clock: x * 0.0017, near: 0 }); const M = S.lanes / 2, X = { camX: M - 480, cams: [M - 480, M - 480] }, A1 = { x: M - 130 }, B1 = { x: M + 130 };
+          for (const phase of ['ready', 'charge', 'over', 'lock']) for (let i = 0; i < 12; i++) { const q = { ph: i / 12 * TAU, val: i % 4, hp: i & 1 ? 1 : 3, shHp: i & 2 ? 1 : 9, helmOff: !!(i & 4), hurtT: phase === 'over' ? 0.7 : 0, broke: phase === 'over' ? 1 : 0, gold: i > 9, noSh: i === 11 ? 1 : 0 }; at(Object.assign({}, X, { phase, clock: 1 + i * 0.083, wipeT: phase === 'over' ? 0.3 : 0, split: i & 1, flash: 0.2, m: 0, t: 0.3, gust: { at: 0, dir: 1, t: 0.5, on: true, done: false }, bits: some(24, n => ({ k: n < 16 ? 'splint' + (n & 1) + (n >> 1 & 1) : n < 20 ? 'helm' + (n & 1) : 'shard' + (n & 1), x: M, y: 300, s: 12, a: 0, va: n - 20, t: 0 })) }), Object.assign({}, A1, q), Object.assign({}, B1, q)); }
+          for (const who of [0, 1]) for (const down of [0, 0.02, 0.5, 1.4]) for (const helmOff of [false, true]) { const L = who ? B1.x + 235 : A1.x - 235, off = { x: L, y: down ? 300 : 200, vx: 0, vy: 0, a: 0.4, t: down ? 1.4 : 0.6, T: 1.4, floor: 300, lx: L, down }, fell = { off, empty: true, helmOff }, won = { home: down > 0, back: 0 }; at(Object.assign({}, X, { phase: 'ko', clock: 2 + down, ko: { t: 1 + down }, win: 1 - who }), Object.assign({}, A1, who ? won : fell), Object.assign({}, B1, who ? fell : won)); }
+        }
+      });
+    },
     backdrop() { const st = G.mst; if (!st.r) return false; Quill.bare(() => backdrop(st)); return true; }, draw() { const st = G.mst; if (!st.r) return; Quill.bare(() => draw(st)); K.hide(st); }, drawTop() { K.unhide(G.mst); }, hud() { const st = G.mst; if (st.r && G.match) hud(st); },
     stats() {
       const st = G.mst, s = st.stat; if (!s) return []; const out = [{ label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() }, { label: 'Hits landed', values: s.hits.slice() }, { label: 'On the helm', values: s.helms.slice() }, { label: 'Shield blocks', values: s.blocks.slice() }, { label: 'Rings', values: s.rings.slice() }]; if (s.shoves[0] + s.shoves[1]) out.push({ label: 'Pushes won', values: s.shoves.slice() }); const hl = K.helpLine(st.stats ? st.stats.helps : 0); if (hl) out.push(hl); return out;

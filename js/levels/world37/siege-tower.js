@@ -605,6 +605,24 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K.hide(st); },
+    // for the painters in the background: the whole way to the gate once, a part of the list for every 1500 px, with all that can burn,
+    // break or be shot at
+    pictureRoom() { const st = G.mst; return st && st.tx > 0 ? Math.floor((st.tx + 400) / 1500) : 0; },
+    pictures() {
+      const st = G.mst; if (!st.items) return;
+      K.scout(st, () => { const X = st.dash ? st.dash.r[0].x : st.tx; st.camX = X - 430; st.camY = -(st.dash ? h(GATE) + WALK - 86 : h(X)); backdrop(st); draw(st); }, see => {
+        const kOf = x => PART.reduce((k, p, i) => (x >= p ? i : k), 0), go = { state: 'go', sT: 0, clock: 1 }, at = (x, o, z = 0.75) => see(Object.assign({}, go, { tx: x, k: kOf(x), clock: x * 0.0013, bits: [], fires: [], arrows: [], stones: [], rollers: [], boards: [], bolts: [] }, o), z), some = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+        const man = (state, i) => ({ side: i & 1 ? 1 : -1, x: 40, st: state, t: 0.3, on: true, sx: 1000, laugh: i > 1, vx: 90, y: 0 });
+        for (const k of [0, 1]) put('mark' + k, 0, 0, [-34, -34, 34, 34], c => J().props.mark(c, k), 1.7); A().guard(0, 0, { t: 1, seed: 3, pose: 'bow', draw: 0.5, aim: -0.2 }); for (const mood of ['scared', '']) A().baron(0, 0, { t: 1, mood }); for (const hat of ['kettle', 'hood']) for (const mood of ['happy', 'grim', 'scared', 'dizzy']) for (let seed = 0; seed < 8; seed++) A().guard(0, 0, { t: 1, seed, hat, mood, beard: seed === 2 ? '#b0803a' : null });
+        for (const st1 of ['in', 'on', 'work', 'out', 'off']) for (const i of [0, 1, 2, 3]) at(1000 + i * 3, { boards: [man(st1, i)], he: Object.assign({}, st.he, { act: 0.1, face: i & 1 ? 1 : -1 }), bits: some(40, n => ({ k: ['beam', 'stone', 'iron', 'hide', 'guard'][n >> 3], seed: n % 8, x: 1100, y: gyAt(1100) - 90, a: 0, s: 12, t: 0 })), fires: [{ lvl: 1, x: 0, t: 1, taps: 1 }], stones: [{ x: 1040, t: 0.4, x0: 1300, y0: gyAt(1300) - 260 }], volley: { t: 0.6, n: 2, x: 1000 },
+          arrows: [0, 1].flatMap(u => [0, 1].map(l => ({ x0: 1300, y0: gyAt(1000) - 400, x1: 1000, y1: gyAt(1000), t: 0.1, T: 0.42, up: u, lit: l, fire: l, lvl: 1, fx: 0 }))), rollers: [{ k: 'barrel', x: 1300, r: 17, a: 0, t: 0 }, { k: 'hay', x: 1360, r: 36, a: 0, t: 0 }] });
+        at(10490, {}); for (let x = 200; x < GATE + 200; x += 400) for (const z of [0.75, 1]) at(x, {}, z);
+        for (const it of st.items) if (it.kind === 'target') for (const fall of [0.2, 3]) at(it.x - 420, { items: st.items.map(q => (q.kind === 'target' || q.kind === 'boom' ? Object.assign({}, q, { hp: 0, fall, wind: 1, on: true, done: true }) : q)) });
+        for (const it of st.items) if (it.kind === 'target') for (const d of [560, 420, 300]) at(it.x - d, { he: Object.assign({}, st.he, { lvl: 3, x: 0, climb: null }), items: st.items.map(q => (q.kind === 'target' ? Object.assign({}, q, { wind: 0.6, on: true, seen: true }) : q)) });
+        for (const T of [0.2, 1]) at(LIP - 600, { state: 'roll', sT: T, giant: { x: LIP - 1000, a: 0 } }); at(LIP + 60, { state: 'fly', fly: { x0: LIP - 80, y0: h(LIP - 80), both: 1, up: 250, t: 0.7, T: 1.5 } }); at(BANK + 200, { state: 'ditch', ditch: { goal: BANK + 220, oil: BANK + 20, last: -1, lt: -9, cd: [0, 0], n: 0 } });
+        for (const s of ['drop', 'dash', 'end']) for (let x = GATE - 60; x < GATE + 1500; x += 300) for (const win of [0, 1]) for (const T of [1.2, 3, 5]) at(GATE - T.half, { state: s, sT: T, dash: { r: [{ x, y: 0, g: true, vx: 0, inv: 0 }, { x: x - 40, y: 0, g: true, vx: 0, inv: 0 }], b: { x: x + 230, y: 0, jump: 0, vy: 0 }, rol: [{ x: x + 200, r: 17, a: 0, k: 'barrel' }], next: 0.9, y: 0 }, fin: win });
+      });
+    },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {
