@@ -11,7 +11,8 @@
 //   reader   knows nothing and does only what the button prompts on the screen say (13-1, 13-3)
 // A run is good when the level ends, no script error is logged, nobody stands still for longer than --quiet seconds (25) while
 // the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s,
-// and the person's hero is never out of the picture for longer than 1.2 s.
+// and the person's hero is never out of the picture for longer than 1.2 s (13-2: 2.5 s,
+// because the giant picks up whoever wanders off while he gets up).
 // With --shots the light and the drawing run too, and pictures are kept every --every seconds of play.
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
@@ -68,7 +69,7 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
           const w = R.where(), busy = G.introT > 0 || matchFrozen() || G.mst && (G.mst.waiting || ['splat', 'moon', 'end', 'start', 'boss'].includes(G.mst.state)); if (w > R.best + 30 || w < R.best - 4000) { R.best = w; R.quiet = 0; } else if (!busy && R.pause <= 0) { R.quiet += P.DT; if (R.quiet > R.worst) { R.worst = R.quiet; R.worstAt = w + ' at ' + Math.round(R.t) + ' s'; } }
           { // the person's own hero stays in the picture (13-1: both ride one pumpkin)
             const st = G.mst, h = G.players[H]; let q = null; if (code === '13-3' && st.h) q = [Lens.sx(st.h[H].x), Lens.sy(st.h[H].y - 30)]; else if (code === '13-4' && st.R && st.R[H]) q = [Cam.sx(st.R[H].x), Cam.sy(st.R[H].y)]; else if (code === '13-2' && h.alive && h.grounded) q = [Cam.sx(h.x + h.w / 2), Cam.sy(h.y + h.h / 2)];
-            R.off = q && !busy && (q[0] < 0 || q[0] > 960 || q[1] < 0 || q[1] > 540) ? (R.off || 0) + P.DT : 0; if (R.off > 1.2 && R.off - P.DT <= 1.2) R.notes.push('the person was out of the picture at ' + w + ', ' + Math.round(R.t) + ' s: ' + q.map(Math.round) + (st.h ? ' of ' + st.h.map(k => [k.x | 0, k.y | 0, k.boo > 0 ? 'Boo' : '']).join(' / ') + ', the picture at ' + [Lens.x | 0, Lens.y | 0, Lens.zz.toFixed(2)] : ''));
+            R.off = q && !busy && (q[0] < 0 || q[0] > 960 || q[1] < 0 || q[1] > 540) ? (R.off || 0) + P.DT : 0; const far = code === '13-2' ? 2.5 : 1.2; if (R.off > far && R.off - P.DT <= far) R.notes.push('the person was out of the picture at ' + w + ', ' + Math.round(R.t) + ' s: ' + q.map(Math.round) + (st.h ? ' of ' + st.h.map(k => [k.x | 0, k.y | 0, k.boo > 0 ? 'Boo' : '']).join(' / ') + ', the picture at ' + [Lens.x | 0, Lens.y | 0, Lens.zz.toFixed(2)] : ''));
           }
           const l = c.input, dir = (l.right ? 1 : 0) - (l.left ? 1 : 0); if (dir && dir !== R.dir) { R.turns.push([R.t, c.x]); R.dir = dir; } while (R.turns.length && R.turns[0][0] < R.t - 2) R.turns.shift(); if (R.turns.length > 10 && !(R.noteT > R.t)) { R.noteT = R.t + 5; R.notes.push('turned ' + R.turns.length + ' times in 2 s at ' + w + ', ' + Math.round(R.t) + ' s: ' + R.turns.map(q => (q[0] % 100).toFixed(2) + '@' + Math.round(q[1])).join(' ')); }
           if (code === '13-2') { if (dir && Math.abs(c.vx) < 8 && c.alive && !busy) R.wall += P.DT; else R.wall = 0; if (R.wall > 4 && R.wall - P.DT <= 4) R.notes.push('ran against something for 4 s at ' + Math.round(c.x) + ',' + Math.round(c.y) + ', ' + Math.round(R.t) + ' s'); }

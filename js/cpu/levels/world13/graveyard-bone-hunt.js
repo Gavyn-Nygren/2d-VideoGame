@@ -51,14 +51,14 @@
   }
 
   function stride(st, p, o, M, info) {
-    const g = M.g, K = GBH.giant, out = {}, x = cpuCx(p), y = feet(p), want = info.partnerCpu ? p.id === 0 : cpuCx(o) < g.x + 50; if (st.front === undefined || cpuFor(st, 'swap', want !== st.front && o.alive, DT) > 0.9) st.front = want; const front = st.front;   // (it takes the other place, and keeps it when the person only passes by)
+    const g = M.g, K = GBH.giant, out = {}, x = cpuCx(p), y = feet(p), want = info.partnerCpu ? p.id === 0 : cpuCx(o) < g.x + 50; if (st.front === undefined || cpuFor(st, 'swap', want !== st.front && o.alive, DT) > (st.think || 0.9)) { st.front = want; st.think = 0.7 + Math.random(); } const front = st.front;   // (it takes the other place, and keeps it when the person only passes by)
     if (M.s[p.id].m !== 'free') return out;
     if (g.nap > 0) { cpuSteer(out, p, g.x + (p.id ? 22 : -22), 12); if (p.grounded && y > g.y + 30) { out.jump = tap(p); cpuSteer(out, p, g.x, 5); } else if (g.head.on[p.id]) out.act = !CPU.last[p.id].act; else out.jump = p.vy < 0; return out; }
     const mine = g.zs.filter(z => (front ? z.k === 0 : z.k !== 0)).sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0], low = front ? 1 : mine && mine.k === 2 && Math.abs(mine.x - g.x) < 330 ? -1 : 0;
     const hx = low ? g.x + low * 100 : g.x + 30; if (Math.abs(hx - x) > 26) st.mv = true; else if (Math.abs(hx - x) < 9) st.mv = false; if (st.mv) { cpuSteer(out, p, hx, 8); if (p.grounded && !low && y > g.y + 30) out.jump = tap(p); else if (!p.grounded) out.jump = p.vy < 0; }
     const z = g.zs.find(z => Math.abs(z.y - y + 13) < 36 && Math.abs(z.x - x) < 54), c = g.crows.find(c => Math.abs(c.y - y + 13) < 30 && c.x - x < 62 && c.x > x - 10); const q = z || c;
     if (!q && !st.mv && mine && Math.abs(mine.x - x) < 150 && p.face !== Math.sign(mine.x - x)) out[mine.x > x ? 'right' : 'left'] = true;   // (looks at the moth that comes)
-    if (q) { if ((q.x - x) * p.face < -14) { out.left = q.x < x; out.right = !out.left; } else out.act = !CPU.last[p.id].act; }
+    if (q) { out.left = out.right = false; if ((q.x - x) * p.face < -14) { out.left = q.x < x; out.right = !out.left; } else out.act = !CPU.last[p.id].act; }
     return out;
   }
 
@@ -77,14 +77,14 @@
       if (M.ph === 'rise') { cpuSteer(out, p, M.g.x + (p.id ? 24 : -24), 10); return out; }
       if (M.ph === 'stride') return stride(st, p, o, M, info);
       if (M.ph === 'tower' || M.ph === 'midnight') {
-        const b = M.bell, has = D.tower.rope.findIndex(x => Math.abs(cpuCx(o) - x) < 30), want = pair ? p.id : has >= 0 ? 1 - has : st.rope === undefined ? p.id : st.rope, g = M.g; if (st.rope === undefined || cpuFor(st, 'rope', want !== st.rope && Math.abs(o.vx) < 60, dt) > 0.5) st.rope = want; const k = st.rope, to = D.tower.rope[k];   // (the rope the person leaves)
+        const b = M.bell, has = D.tower.rope.findIndex(x => Math.abs(cpuCx(o) - x) < 30), want = pair ? p.id : has >= 0 ? 1 - has : st.rope === undefined ? p.id : st.rope, g = M.g; if (st.rope === undefined || cpuFor(st, 'rope', want !== st.rope && Math.abs(o.vx) < 60, dt) > (st.think || 0.5)) { st.rope = want; st.think = 0.4 + Math.random(); } const k = st.rope, to = D.tower.rope[k];   // (the rope the person leaves)
         if (cpuCx(p) < D.tower.x || (feet(p) > D.tower.y + 2 && cpuCx(p) < D.tower.x + 90)) { if (!p.grounded) return air(out, p, D.tower.x + 40, 6); if (p.grounded && g.y > 232) return out; if (feet(p) > g.y + 30) { cpuSteer(out, p, g.x, 6); out.jump = tap(p); return out; } out.right = true; if (cpuCx(p) > g.x + 44) out.jump = tap(p); return out; }
         cpuSteer(out, p, to, 8); if (Math.abs(cpuCx(p) - to) < 24 && M.ph === 'tower' && b.side === k && !b.pulled && Math.abs(b.th) < 0.9 * (0.12 + b.hits * 0.12)) out.act = !CPU.last[p.id].act; return out;
       }
       if (M.ph === 'board') { if (M.cars[0].on[p.id]) { cpuSteer(out, p, M.cars[0].x + 110 + p.id * 40, 8); return out; } if (!p.grounded) return air(out, p, M.cars[0].x + 60, 6); out.right = true; if (cpuCx(p) > D.tower.x + D.tower.w - 18) out.jump = tap(p); return out; }
       if (M.ph === 'depart' || M.ph === 'train') { if (M.ph === 'depart' && M.cars[0].on[p.id] && M.dep < 0.8) return out; return train(st, p, o, M, info); }
-      if (M.ph === 'show') { const q = M.show, has = D.spot.findIndex(x => Math.abs(cpuCx(o) - x) < 30), want = pair ? p.id : has >= 0 ? 1 - has : st.seat === undefined ? p.id : st.seat;   // (wherever the person stands, also on this one's own plate: it takes the other)
-        if (st.seat === undefined || cpuFor(st, 'seat', want !== st.seat && Math.abs(o.vx) < 60, dt) > 0.5) st.seat = want; const k = st.seat; cpuSteer(out, p, D.spot[k], 9); const n = q.q.find(n => n.i === k && !n.out); if (n && !n.aim) n.aim = (Math.random() - 0.5) * 0.12; if (n && n.t < n.aim + 0.01 && Math.abs(cpuCx(p) - D.spot[k]) < 26) out.act = !CPU.last[p.id].act; return out; }
+      if (M.ph === 'show') { const q = M.show, has = D.spot.findIndex(x => Math.abs(cpuCx(o) - x) < 30), want = pair ? p.id : has >= 0 ? 1 - has : st.seat === undefined ? p.id : st.seat;   // (wherever the person stands, also on this one's own plate: it takes the other, and never after the same time, or two polite ones would dance to and fro)
+        if (st.seat === undefined || cpuFor(st, 'seat', want !== st.seat && Math.abs(o.vx) < 60, dt) > (st.think || 0.5)) { st.seat = want; st.think = 0.4 + Math.random(); } const k = st.seat; cpuSteer(out, p, D.spot[k], 9); const n = q.q.find(n => n.i === k && !n.out); if (n && !n.aim) n.aim = (Math.random() - 0.5) * 0.12; if (n && n.t < n.aim + 0.01 && Math.abs(cpuCx(p) - D.spot[k]) < 26) out.act = !CPU.last[p.id].act; return out; }
       if (M.ph !== 'walk') return out;
 
       // a person who is far behind: stay near them, and after a while walk back to them (the picture holds only so much, and
