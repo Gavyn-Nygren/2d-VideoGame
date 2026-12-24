@@ -1,8 +1,9 @@
-/* Pip & Bo - 15-4 Planet Hop Race (mode 'planethop', versus, best of 5; rebuilt Dec 2026). Paintings: planet-hop-art.js.
+/* Pip & Bo - 15-4 Planet Hop Race (mode 'planethop', versus, best of 5; rebuilt and redrawn by hand Dec 2026).
+   The pictures: planet-hop-art.js (the drawing hooks), planet-worlds.js, planet-things.js, planet-sky.js.
 
    A race over tiny living worlds, each with its own gravity. On a world ◀ ▶ run round it (your own left and right), ▲ jumps
-   straight out, in the air ◀ ▶ nudge you across the screen, ▼ dives, the action fires a jet (one a jump, fuel stars hold more).
-   Every round is another star system with its own rules (PHOP_SYS): sprouts, embers, frost, candy, clockwork. In each there is
+   straight out, in the air ◀ ▶ nudge you across the screen, ▼ dives, the action fires a jet (one a jump, flasks of fuel hold more).
+   Every round is another star system with its own rules (PHOP_SYS): sprouts, embers, frost, reefs, clockwork. In each there is
    a black hole that slings you ahead and, two thirds in, a comet to land on and ride. First to the rocket.
 
    phopBuild lays a course, phopAir is the one flight rule (used by the race, the course builder and the computer alike). */
@@ -22,10 +23,10 @@ const PHOP = {
   skip: 2, ang: 72,                                  // (planning) seconds a skipped world saves; launch angles tried
 };
 const PHOP_SYS = [null,
-  { name: 'Sprout Cluster', hint: 'Run round, jump across. Mushrooms throw you far', n: 22 },
+  { name: 'Sprout Cluster', hint: 'Run round, jump across. Toadstools throw you far', n: 22 },
   { name: 'Ember Belt', hint: 'Hop over the lava. Volcanoes throw you high', n: 22 },
   { name: 'Frost Drift', hint: 'Slippery! Snowballs crumble under your feet', n: 24 },
-  { name: 'Candy Cluster', hint: 'Jelly bounces, caramel sticks. Hold down to stay put', n: 22 },
+  { name: 'Coral Cluster', hint: 'Water worlds bounce, weed holds you. Hold down to stay put', n: 22 },
   { name: 'Clockwork Orrery', hint: 'The worlds turn, moons go round. Time your jump', n: 22 },
   { name: 'Comet Dash', hint: 'Two ties! A short dash to the rocket decides it', n: 9 },
 ];
@@ -34,9 +35,9 @@ const PHOP_TAU = Math.PI * 2, phopWrap = a => { a %= PHOP_TAU; return a > Math.P
 (() => {
   const LV = LEVELS.find(l => l.name === 'Planet Hop Race'); for (const k of ['legend', 'switches', 'signs', 'map', 'tip', 'medals', 'ownHUD', 'cam']) delete LV[k];
   Object.assign(LV, Land.make(290, 62, m => { m.put(24, 30, '1'); m.put(25, 30, '2'); }), {
-    big: true, ownStep: true, noFalls: true, noTiles: true, match: { bestOf: 5 }, act: { label: 'jet' }, scenes: ['phsprout', 'phember', 'phfrost', 'phcandy', 'phclock', 'phdash'],
+    big: true, drawn: true, ownStep: true, noFalls: true, noTiles: true, match: { bestOf: 5 }, act: { label: 'jet' }, scenes: ['phsprout', 'phember', 'phfrost', 'phreef', 'phclock', 'phdash'],
     cam: { zoom: 1, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
-    theme: { scene: 'phsprout', terrain: 'metal', skyTop: '#07141c', skyBot: '#1c4a4a', sun: 'rgba(0,0,0,0)', look: { day: 1, dayCol: '#f4faff', sun: [760, 60], sunCol: '#fff0cc', sunOff: false, rays: 0, haze: 0, shadow: 0.2, soft: 0.2, rim: 0.6, bloom: 0.24, vignette: 0.3, shadowTint: '#0c1c30', lightTint: '#fff6e0', sat: 1.12, contrast: 1.08 } },
+    theme: { scene: 'phsprout', terrain: 'metal', skyTop: '#0b1a1c', skyBot: '#4a6a4c', sun: 'rgba(0,0,0,0)', look: { day: 1, dayCol: '#fffaf0', sun: [760, 60], sunCol: '#fff0cc', sunOff: true, rays: 0, haze: 0, shadow: 0.2, soft: 0.2, rim: 0.4, bevel: 0.16, deep: 0.16, bloom: 0.18, vignette: 0.28, shadowTint: '#12262a', lightTint: '#fff6e0', sat: 1.02, contrast: 1.05 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run round <kbd>W</kbd> jump <kbd>S</kbd> dive <kbd>F</kbd> jet', bo: '<kbd>←</kbd><kbd>→</kbd> run round <kbd>↑</kbd> jump <kbd>↓</kbd> dive <kbd>/</kbd> jet', pad: 'stick run round, <span data-glyph="a"></span> jump, down dives,' },
     tip: 'The jet pushes the way you hold. Jump into a black hole and it slings you ahead.',
     signs: [], switches: {},
@@ -116,7 +117,7 @@ function phopBuild(k0, R) {
   for (const q of c.pl) c.byCi[q.ci] = q; lists(); const at = k => c.byCi[k], clear = (x, y, pad, skip) => c.pl.every(q => q === skip || Math.hypot(q.x - x, q.y - y) > q.r + pad); c.cum = [0]; for (let k = 1; k <= n; k++) c.cum[k] = c.cum[k - 1] + Math.hypot(at(k).x - at(k - 1).x, at(k).y - at(k - 1).y); c.x1 = at(n).x;
   // what stands on a world keeps its distance from the rest of what stands there
   const room = (q, a, w) => q.pads.every(p => Math.abs(phopWrap(p.a - a)) * q.r > w + 26) && q.goo.every(p => Math.abs(phopWrap(p.a - a)) > p.w + w / q.r) && q.vents.every(p => Math.abs(phopWrap(p.a - a)) * q.r > w + 26);
-  // springs (mushrooms, geysers, lollipops, pistons): each throws the same way every time, two or three worlds on
+  // springs (toadstools, coils, geysers, clams, pistons): each throws the same way every time, two or three worlds on
   const want = [0, 6, 3, 4, 4, 3, 1][k0]; let got = 0; for (let tr = 0; tr < 90 && got < want; tr++) {
     const k = 1 + Math.floor(R() * (n - 4)), q = at(k); if (!q || q.spin || q.kind === 'crumb' || q.kind === 'jelly' || q.pads.length || [1, -1].some(d => at(k + d) && at(k + d).pads.length)) continue;
     for (let j = 0; j < 14; j++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.4, lean = 0.12 + R() * 0.5, dx = Math.cos(a + lean), dy = Math.sin(a + lean), res = phopFly(c, { x: q.x + Math.cos(a) * (q.r + P.R + 4), y: q.y + Math.sin(a) * (q.r + P.R + 4), vx: dx * P.pad, vy: dy * P.pad, from: q.i }, null, c.near[q.i]); if (!res.hole && res.ci >= k + 2 && res.ci <= k + 3 && res.ci < n && c.pl[res.land].kind !== 'crumb' && res.T < 2.1) { q.pads.push({ a, dx, dy, lean, res, t: 9 }); got++; break; } }
@@ -137,7 +138,7 @@ function phopBuild(k0, R) {
     for (let it = 0; it < 8; it++) { for (const p of D) for (const q of c.pl) if (!q.mov) { const dx = p[0] - q.x, dy = p[1] - q.y, d = Math.hypot(dx, dy) || 1, m = q.r + P.comet.r + 46; if (d < m) p[1] -= (m - d) * 1.1; } for (let i = 1; i < D.length - 1; i++) { D[i][1] = (D[i - 1][1] + D[i][1] * 2 + D[i + 1][1]) / 4; } }
     let L = 0; const step = 14, p = [D[0].slice()]; for (let i = 1; i < D.length; i++) { const A = D[i - 1], B = D[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]); let u = p.length * step - L; while (u <= l) { p.push([A[0] + (B[0] - A[0]) * u / l, A[1] + (B[1] - A[1]) * u / l]); u += step; } L += l; }
     const q = add({ ci: k, kind: 'comet', r: P.comet.r, g: 1300, well: 104, mov: true, gone: true, path: { p, d: step, L: (p.length - 1) * step, t0: -99 } }); c.comet = { i: q.i, k, e, wait: 0 }; }
-  // fuel stars, a little off the straight line
+  // flasks of fuel, a little off the straight line
   for (let k = 1; k < n - 1; k += 2) { const A = at(k), B = at(k + 1), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), s = dx > 0 ? 1 : -1, m = (A.r + (L - A.r - B.r) / 2) / L, o = rnd(46, 92), x = A.x + dx * m + dy / L * s * o, y = A.y + dy * m - dx / L * s * o; if (clear(x, y, 32) && (!c.hole || Math.hypot(c.hole.x - x, c.hole.y - y) > 90)) c.stars.push({ x, y, by: -1, t: 0, ph: R() * 6 }); }
   lists(); phopMove(c, 0); return c;
 }
@@ -154,10 +155,12 @@ MODES.planethop = {
   runner(c, i, n) { const q = c.byCi[0], r = { id: i, mode: 'ground', pi: q.i, a: -Math.PI / 2 + (i === n % 2 ? -0.17 : 0.17), s: 0, x: 0, y: 0, vx: 0, vy: 0, from: q.i, well: -1, face: 1, jets: 1, jetMax: 1, jetT: 0, jetA: 0, air: 0, drift: 0, buf: 0, dizzy: 0, bumpT: 0, hot: 0, last: q.i, reach: 0, prog: 0, farT: 0, tow: null, hole: null, sling: null, fin: null, up: -Math.PI / 2, sq: 0, gold: 0, riding: 0, critT: 0, roll: 0 }; this.stand(c, r); return r; },
   stand(c, r) { const q = c.pl[r.pi], d = q.r + PHOP.R; r.x = q.cx + Math.cos(r.a) * d; r.y = q.cy + Math.sin(r.a) * d; },
   resetRound(n, info) {
-    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = phopBuild(k, () => this.rand());
+    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = st.next && st.next.k === k ? st.next.c : phopBuild(k, () => this.rand()); st.next = null;
     st.R = [0, 1].map(i => this.runner(c, i, n)); for (const r of st.R) { r.gold = Math.max(0, m.wins[1 - r.id] - m.wins[r.id]); if (r.gold) r.jets = r.jetMax = 2; }
     Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
   },
+  // while the winner takes off, the next course is laid out and its first worlds are painted (planet-hop-art.js), so that nothing waits at the start of a round
+  ahead(st) { const m = G.match, k = this.testCourse || st.order[Math.min(5, m.round + 1) - 1]; if (Math.max(...m.wins) >= m.need) return; if (!st.next) st.next = { k, c: phopBuild(k, () => this.rand()) }; else if (!st.next.c.plan) phopPlan(st.next.c); },
   roundLines() { const st = G.mst, w = PHOP_SYS[st.k], r = st.R && st.R.find(q => q.gold); return w ? [w.name, w.hint, r ? NAMES[r.id] + ' gets a second jet' : '', r ? r.id : -1] : null; },
   put(st) { for (const r of st.R) { const p = G.players[r.id]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.mode === 'ground' ? r.s : 0, vy: r.mode === 'ground' ? 0 : -60, grounded: r.mode === 'ground', alive: true, face: r.face, stun: 0 }); } },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('phGo'); fxShake(0.12); for (const r of st.R) if (r.gold) this.word(r, 'TWO JETS!', '#ffd36a', 22); },
@@ -166,7 +169,7 @@ MODES.planethop = {
   tick(st, dt, live) {
     const c = st.c; st.t += dt; phopMove(c, st.t); this.worlds(st, dt, live); const order = G.tickN & 1 ? [st.R[1], st.R[0]] : st.R; for (const r of order) this.run(st, r, live ? G.players[r.id].input : null, dt, live); for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     this.meet(st, live); for (const r of st.R) r.prog = r.mode === 'fin' ? c.cum[c.n] + 200 : phopProg(c, r.x, r.y); const [A, B] = st.R, lead = A.prog > B.prog + 30 ? 0 : B.prog > A.prog + 30 ? 1 : st.lead; if (live && lead !== st.lead && st.t - st.t0 > 3) { if (st.R[lead].prog - st.R[1 - lead].prog > 60) { st.lead = lead; Sfx.play('phLead', lead); } } else if (!live) st.lead = lead;
-    if (live) this.behind(st, dt); this.camera(st, dt); this.put(st); if (st.over) st.cele += dt; if (live) this.finish(st, dt);
+    if (live) this.behind(st, dt); this.camera(st, dt); this.put(st); if (st.over) { const was = st.cele; st.cele += dt; for (const T of [0.6, 0.9]) if (was < T && st.cele >= T) this.ahead(st); } if (live) this.finish(st, dt);
   },
   // the worlds' own lives: snowballs that crumble, volcanoes, little beasts, the comet, falling stones
   worlds(st, dt, live) {
@@ -227,7 +230,7 @@ MODES.planethop = {
     if (u >= 1 || h.press === 1 && u >= P.w1 - 0.04) { const k = c.pl[H.exit].ci, e = h.press === 1 ? c.byCi[Math.min(c.n - 2, k + 1)] : c.pl[H.exit], ex = e.x - 8, ey = e.y - e.r - 96; r.mode = 'sling'; r.sling = { t: 0, T: clamp(Math.hypot(ex - r.x, ey - r.y) / 1250, 0.4, 0.85), x0: r.x, y0: r.y, x1: ex, y1: ey, mx: (r.x + ex) / 2, my: Math.min(r.y, ey) - 130, e: e.i }; r.hole = null; if (live) st.stat.slings[r.id]++; Sfx.play('phSling', r.id); fxShake(0.2); rumble(r.id, 0.5, 0.7, 260); FX.ring(H.x, H.y, 90, '#ffd9a0', 6, 0.4); }
   },
   fling(st, r, dt) { const s = r.sling, x = r.x, y = r.y; s.t += dt; const u = Math.min(1, s.t / s.T), v = 1 - u; r.x = v * v * s.x0 + 2 * v * u * s.mx + u * u * s.x1; r.y = v * v * s.y0 + 2 * v * u * s.my + u * u * s.y1; r.vx = (r.x - x) / dt; r.vy = (r.y - y) / dt; r.up = Math.atan2(r.vy, r.vx); r.face = 1; if (u >= 1) { const q = st.c.pl[s.e]; r.mode = 'air'; r.sling = null; r.vx = 90; r.vy = 130; r.from = q.i; r.last = q.mov ? r.last : q.i; r.air = r.drift = 0; r.jets = Math.max(r.jets, r.jetMax); r.up = -Math.PI / 2; } },
-  // the space taxi: back to the last world you stood on, or (far behind) on to near the front
+  // the space tug: back to the last world you stood on, or (far behind) on to near the front
   call(st, r, to, live) { const c = st.c, i = to === null ? r.last : to, q = c.pl[i], d = Math.hypot(q.x - r.x, q.y - q.r - r.y); r.mode = 'tow'; r.tow = { t: 0, T: clamp(0.75 + d / 1500, 0.85, 1.7), x0: r.x, y0: r.y, i, on: to !== null }; r.vx = r.vy = r.s = 0; r.dizzy = 0; r.farT = 0; if (live) st.stat.taxi[r.id]++; Sfx.play(to === null ? 'phOops' : 'phTaxi', r.id); this.word(r, to === null ? 'WHOOPS!' : 'TAXI!', '#ffe08a'); },
   taxi(st, r, dt) { const c = st.c, w = r.tow, q = c.pl[w.i], x1 = q.cx, y1 = q.cy - q.r - PHOP.R; w.t += dt; const u = clamp(w.t / w.T, 0, 1), e = u * u * (3 - 2 * u); r.x = w.x0 + (x1 - w.x0) * e; r.y = w.y0 + (y1 - w.y0) * e - Math.sin(u * Math.PI) * 80; r.up += phopWrap(-Math.PI / 2 - r.up) * Math.min(1, dt * 9); if (u >= 1) { if (q.gone) { q.gone = false; q.back = 0; } q.crack = 0; r.mode = 'ground'; r.pi = w.i; r.a = -Math.PI / 2; r.s = 0; r.last = w.i; r.tow = null; r.jets = Math.max(r.jets, r.jetMax); r.reach = Math.max(r.reach, q.ci); this.stand(c, r); Sfx.play('phLand', r.id); } },
   behind(st, dt) { const c = st.c; if (st.sd) return; for (const r of st.R) { const o = st.R[1 - r.id], far = !['fin', 'tow', 'hole', 'sling'].includes(r.mode) && o.mode !== 'fin' && o.prog - r.prog > PHOP.lift; r.farT = far ? r.farT + dt : 0; if (r.farT < PHOP.liftT) continue; r.farT = 0; let k = Math.min(c.n - 2, o.reach - 2); while (k > r.reach && c.byCi[k].kind === 'crumb') k--; if (k > r.reach) this.call(st, r, c.byCi[k].i, true); } },
@@ -244,7 +247,7 @@ MODES.planethop = {
     matchRoundEnd(w, left <= 0 ? 'By a whisker!' : left === 1 ? 'One world ahead!' : left + ' worlds ahead!');
   },
   idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; if (m.phase === 'end') { this.tick(st, dt, false); return; } st.t += dt; st.pre += dt; phopMove(st.c, st.t); for (const r of st.R) this.stand(st.c, r); for (const q of st.c.pl) for (const v of q.vents) v.on = (st.t + v.ph) % PHOP.vent < PHOP.ventOn; this.camera(st, dt, false); this.put(st); },
-  tiebreak() { const s = G.mst.stat.stars; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'Most fuel stars this match!' }; },
+  tiebreak() { const s = G.mst.stat.stars; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'Most fuel this match!' }; },
   stats() { const s = G.mst.stat, f = t => (t === null ? '–' : t.toFixed(1)), o = [{ label: 'Worlds', values: s.hops.slice() }, { label: 'Jets', values: s.jets.slice() }, { label: 'Slingshots', values: s.slings.slice() }, { label: 'Comet rides', values: s.rides.slice() }, { label: 'Best round', values: [f(s.best[0]), f(s.best[1])] }]; if (s.closest) o.push('Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.'); return o; },
   // one picture for both: the two of them and the leader's next world; too far apart, it stays with the leader
   camera(st, dt, cut) {
