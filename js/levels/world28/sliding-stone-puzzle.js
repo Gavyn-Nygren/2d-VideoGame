@@ -138,7 +138,10 @@ MODES.stonepuzzle = {
     for (const s of st.S) {
       s.strain = Math.max(0, s.strain - dt * 4); s.lit = approach(s.lit, s.home || s.glow ? 1 : 0, dt * 2);
       if (s.mode === 'sink') { const k = s.sink; s.sink = Math.min(1, s.sink + dt * 1.5); if (k < 1 && Math.random() < 0.5) FX.dust(s.X + Math.random() * s.w * T, (s.ty + s.w) * T, 0, 1, 'rgba(240,206,150,0.8)'); if (k < 1 && s.sink >= 1) { fxShake(0.24); Sfx.play('sspHome'); FX.ring(s.X + s.w * 15, (s.ty + s.w) * T, 90, '#ffe08a', 7, 0.6); Cam.kick(0, 6); this.landed(st, s); } continue; }
-      if (s.mode === 'gone') { s.wait -= dt; if (s.wait <= 0) { Object.assign(s, { mode: 'rest', tx: s.x, ty: s.y, X: s.x * T, Y: s.y * T, vy: 0, dir: 0 }); if (G.players.some(p => p.alive && rectHit(p, s.X, s.Y, s.w * T, s.w * T))) { s.mode = 'gone'; s.wait = 0.5; continue; } this.put(s, '%'); s.m.off = false; Movers.to(s.m, s.X, s.Y); FX.dust(s.X + s.w * 15, s.Y + s.w * T, 0, 14); Sfx.play('sspThud', 0.5); } continue; }
+      if (s.mode === 'gone') { s.wait -= dt; if (s.wait <= 0) { Object.assign(s, { mode: 'rest', tx: s.x, ty: s.y, X: s.x * T, Y: s.y * T, vy: 0, dir: 0 }); 
+        // somebody stands there: it waits a little, then it comes up under their feet
+        const on = G.players.filter(p => p.alive && rectHit(p, s.X, s.Y, s.w * T, s.w * T)); s.late = on.length ? (s.late || 0) + 1 : 0; if (on.length && s.late < 4) { s.mode = 'gone'; s.wait = 0.5; continue; } s.late = 0; for (const p of on) { p.y = s.Y - p.h - 0.5; p.vy = -140; }
+        this.put(s, '%'); s.m.off = false; Movers.to(s.m, s.X, s.Y); FX.dust(s.X + s.w * 15, s.Y + s.w * T, 0, 14); Sfx.play('sspThud', 0.5); } continue; }
       if (s.mode === 'fall') {
         s.vy = Math.min(1100, s.vy + 1900 * dt); let ny = s.Y + s.vy * dt; const row = Math.floor((ny + s.w * T) / T); let hit = false;
         for (let x = s.tx; x < s.tx + s.w; x++) { const c = tile(x, row); if ((c === '=' && s.Y + s.w * T <= row * T + 1) || solidFor(c, G.players[0])) hit = true; }
@@ -148,19 +151,35 @@ MODES.stonepuzzle = {
         continue;
       }
       if (s.home && !s.free) continue;
-      const M = this.movers(s), can = M.n >= s.need;
+      // a stone right in front of it goes along, if there are hands enough for the heavier of the two
+      const M = this.movers(s), next = s.mode === 'rest' && M.n ? this.ahead(st, s, M.dir) : null, need = Math.max(s.need, next ? next.need : 0), can = M.n >= need; s.heavy = need > 1; this.wedged(st, s, dt);
       if (s.mode === 'slide') {
-        const v = s.w > 2 ? 118 : 138, to = s.tx * T, d = s.dir * v * dt; s.X += d; const done = s.dir > 0 ? s.X >= to : s.X <= to; if (done) s.X = to; Movers.to(s.m, s.X, s.Y);
+        const v = s.v || (s.w > 2 ? 118 : 138), to = s.tx * T, d = s.dir * v * dt; s.X += d; const done = s.dir > 0 ? s.X >= to : s.X <= to; if (done) s.X = to; Movers.to(s.m, s.X, s.Y);
         s.gr = (s.gr || 0) - dt; if (s.gr <= 0) { s.gr = 0.2; Sfx.play('sspGrind'); FX.dust(s.dir > 0 ? s.X : s.X + s.w * T, s.Y + s.w * T, -s.dir, 2, 'rgba(240,206,150,0.7)'); if (s.w > 2) fxShake(0.05); }
-        if (done) { s.mode = 'rest'; if (!this.held(s)) { this.put(s, '.'); s.mode = 'fall'; s.vy = 0; } else this.rest(st, s); }
+        if (done) { s.mode = 'rest'; s.v = 0; if (!this.held(s)) { this.put(s, '.'); s.mode = 'fall'; s.vy = 0; } else this.rest(st, s); }
         else { this.escort(s, M); continue; }
       }
       if (s.mode === 'rest') {
         if (!this.held(s)) { this.put(s, '.'); s.mode = 'fall'; s.vy = 0; continue; }
-        if (M.n && !can) { s.strain = 1; s.want = M.dir; if (Math.random() < dt * 6) FX.dust(M.dir > 0 ? s.X : s.X + s.w * T, s.Y + s.w * T, -M.dir, 1); }
+        if (M.n && !can) { s.strain = 1; s.want = M.dir; s.by = M.who[0][0].id; if (Math.random() < dt * 6) FX.dust(M.dir > 0 ? s.X : s.X + s.w * T, s.Y + s.w * T, -M.dir, 1); }
+        if (can && next && this.free(next, next.tx + M.dir, next.ty) && !G.players.some(p => p.alive && rectHit(p, next.X + M.dir * T + 1, next.Y + 2, next.w * T - 2, next.w * T - 3))) { this.put(next, '.'); next.tx += M.dir; this.put(next, '%'); next.dir = M.dir; next.mode = 'slide'; next.v = s.v = 118; }
         if (can && !(s.home && !s.free) && this.free(s, s.tx + M.dir, s.ty) && !G.players.some(p => p.alive && !M.who.some(w => w[0] === p) && rectHit(p, s.X + M.dir * T + 1, s.Y + 2, s.w * T - 2, s.w * T - 3))) { this.put(s, '.'); s.tx += M.dir; this.put(s, '%'); s.dir = M.dir; s.mode = 'slide'; this.escort(s, M); }
       }
     }
+  },
+  // the loose stone that stands right in front of this one on the same floor
+  ahead(st, s, dir) { return st.S.find(q => q !== s && q.mode === 'rest' && !q.home && q.ty + q.w === s.ty + s.w && (dir > 0 ? q.tx === s.tx + s.w : q.tx + q.w === s.tx)) || null; },
+  // which way it has to go: 1, -1, or 0 when it is there
+  way(s) { return Math.sign((s.id === 'sphinx' ? 28 : s.id === 'ram' ? 145 : SSP.homes.find(h => h.id === s.id).x) - s.tx); },
+  // Nobody can get behind it to push it the way it has to go: they can pull it out, and if they don't, it crumbles and starts again.
+  // When another loose stone takes up the room (and doesn't touch it, or the two would move together), that one does.
+  wedged(st, s, dt) {
+    const d = this.way(s), row = s.ty + s.w; let by = null; s.shut = false;
+    if (s.mode === 'rest' && d && !s.home) for (let i = 1; i <= s.need && !s.shut; i++) {
+      const x = d > 0 ? s.tx - i : s.tx + s.w - 1 + i, q = st.S.find(q => q !== s && q.mode === 'rest' && !q.home && x >= q.tx && x < q.tx + q.w && row - 1 >= q.ty && row - 1 < q.ty + q.w);
+      if (q) { if (i === 1) break; s.shut = true; by = q; } else if (solidFor(tile(x, row - 1), G.players[0]) || !(tile(x, row) === '=' || solidFor(tile(x, row), G.players[0]))) s.shut = true;
+    }
+    s.shutT = s.shut ? (s.shutT || 0) + dt : 0; if (s.shutT > 8) { s.shutT = 0; this.crumble(by || s); }
   },
   // pushers walk right behind the moving stone, pullers right in front of it
   escort(s, M) {
@@ -272,9 +291,14 @@ MODES.stonepuzzle = {
     if (Math.abs(st.upV) > 0.1 && st.up < 1) { st.gr = (st.gr || 0) - dt; if (st.gr <= 0) { st.gr = 0.4; Sfx.play('sspGrind'); fxShake(0.08); } }
     // the roof bursts before their heads touch it
     if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 149; x < 156; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } FX.boom(SSP.face.x, (ROOF + 4) * T, 1.1); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }
-    for (const p of ps) if (p.onMover === H2 && st.up < 1 && st.up > 0) { const l = H2.x + 8, r = H2.x + H2.w - 8 - p.w; p.x = clamp(p.x, l, r); }
+    // (his fingers keep whoever rides, or hops about up there, from falling out)
+    for (const p of ps) if (st.up < 1 && st.up > 0 && (p.onMover === H2 || (p.alive && p.y + p.h < H2.y + 24 && p.y + p.h > H2.y - 170 && Math.abs(p.x + p.w / 2 - H2.x - H2.w / 2) < H2.w / 2 + 6))) { const l = H2.x + 8, r = H2.x + H2.w - 8 - p.w; p.x = clamp(p.x, l, r); }
   },
-  onKill(p) { const st = G.mst; if (st.sand && !st.geyser && p.x > 129 * T) { st.level = Math.min(SSP.F2 * T + 20, st.level + 75); this.safeAbove(st, p); } },
+  onKill(p) {
+    // the third fall into the spikes under the sunbeam: out on the other side
+    const st = G.mst; if (p.x > 91 * T && p.x < 98 * T && p.y > SSP.F2 * T) { const at = G.safe[p.id], left = !at || at.x < 95 * T; p.pits = p.pits && p.pits.left === left ? { left, n: p.pits.n + 1 } : { left, n: 1 }; if (p.pits.n > 2) { p.pits = null; G.safe[p.id] = null; G.spawnPts[p.id] = { x: (left ? 99 : 89) * T, y: SSP.F2 * T - PH }; } }
+    if (st.sand && !st.geyser && p.x > 129 * T) { st.level = Math.min(SSP.F2 * T + 20, st.level + 75); this.safeAbove(st, p); }
+  },
   safeAbove(st, p) {
     // back on the highest place they reached that is still clear of the sand
     const F = SSP.F2, o = other(p), spots = [[134, F - 5], [142, F - 5], [156, F - 7], [152, F - 10], [134, F - 12], [132, F - 15], [137, F - 17], [142.5, F - 20]]; let b = null; const goal = o.alive && o.x > 131 * T ? o.y + o.h : st.level - 100;
@@ -308,8 +332,10 @@ MODES.stonepuzzle = {
   hud() {
     const st = G.mst, ps = G.players, L = G.level; HUD.count(0, () => PICKUP_ART.scarab(), Pickups.got, Pickups.total); if (G.mode !== 'play') return;
     // a heavy stone and only one at it: call the other
-    for (const s of st.S) if (s.strain > 0.6 && s.need > 1) { const near = ps.filter(p => p.alive).sort((a, b) => Math.abs(a.x - s.X - s.w * 15) - Math.abs(b.x - s.X - s.w * 15)); if (near[1]) HUD.prompt(near[1].id, s.want > 0 ? 'right' : 'left', 'Push too!'); HUD.point(s.X + s.w * 15, s.Y, { id: near[1] ? near[1].id : 0 }); }
-    if (st.hands > 1.6 && st.up < 0.02) ps.forEach(p => { if (p.alive && !st.hand.on[p.id]) HUD.point(SSP.face.x, st.hand.y - 6, { id: p.id }); });
+    for (const s of st.S) if (s.strain > 0.6 && (s.need > 1 || s.heavy)) { const a = ps[s.by], b = other(a); if (b.alive) { const D = a.x - b.x, away = Math.abs(D) > 95 || Math.abs(a.y + a.h - b.y - b.h) > 40 || (b.x + 11 - s.X - s.w * 15) * (a.x + 11 - s.X - s.w * 15) < 0; HUD.prompt(b.id, (!away ? s.want : Math.abs(D) < 70 ? -s.want : D) > 0 ? 'right' : 'left', away ? 'Go to ' + (a.id ? 'Bo' : 'Pip') : 'Push too!'); } HUD.point(s.X + s.w * 15, s.Y, { id: b.id }); }
+    // nobody gets behind it any more: pull
+    for (const s of st.S) if (s.shutT > 0.6 && s.need === 1 && !s.strain) { const d = this.way(s), p = ps.find(p => p.alive && Math.abs(p.y + p.h - s.Y - s.w * T) < 8 && Math.abs((d > 0 ? p.x - s.X - s.w * T : s.X - p.x - p.w)) < 90); if (p) HUD.prompt(p.id, [d > 0 ? 'right' : 'left', 'act'], 'Hold: pull it'); }
+    if (st.hands > 1.6 && st.up < 0.02) ps.forEach(p => { if (p.alive && !st.hand.on[p.id]) { HUD.point(SSP.face.x, st.hand.y - 6, { id: p.id }); if (p.grounded && Math.abs(p.x + 11 - SSP.face.x) < 80) HUD.prompt(p.id, 'jump', 'Hop on'); } });
     if (G.time < 14 && st.S[0].tx === 9 && ps[0].alive) HUD.point(10 * T, 44 * T, {});
   },
   test: { SSP },

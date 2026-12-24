@@ -90,8 +90,8 @@ function people() {
       }
       const o = {}, keys = this.seen.filter(h => h[0] !== '>'), goal = this.seen.filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - this.x0) - Math.abs(b[1] - this.x0))[0], d = goal && goal[1] - this.x0;
       for (const [key, text] of keys) { const n = [].concat(key).pop(); o[n] = n === 'act' || n === 'jump' ? /hold|pull|wind/i.test(text) || this.beat : true; }
-      if (keys.some(h => /^go to/i.test(h[1]))) { const D = this.x(this.pal) - this.x0; o.left = D < -40; o.right = D > 40; return o; } if (keys.some(h => /wait/i.test(h[1]))) return o;
-      if (!o.left && !o.right) { if (d !== undefined && Math.abs(d) > 22) o[d > 0 ? 'right' : 'left'] = true; else if (!keys.length || this.still > 1.5) { const way = onward[this.mode](G.mst, this.me) || Math.sign(Math.sin(G.time * 0.4)); if (Math.sin(G.time * 0.9) > -0.6) o[way > 0 ? 'right' : 'left'] = true; } }
+      if (keys.some(h => /^go to/i.test(h[1]))) { const D = this.x(this.pal) - this.x0; if (Math.abs(D) > 40) { o.left = D < 0; o.right = D > 0; } } else if (keys.some(h => /wait/i.test(h[1]))) return o;
+      else if (!o.left && !o.right) { if (d !== undefined && Math.abs(d) > 22) o[d > 0 ? 'right' : 'left'] = true; else if (!keys.length || this.still > 1.5) { const way = onward[this.mode](G.mst, this.me) || Math.sign(Math.sin(G.time * 0.4)); if (Math.sin(G.time * 0.9) > -0.6) o[way > 0 ? 'right' : 'left'] = true; } }
       if ((o.left || o.right) && this.still > 0.5) { o.jump = this.beat || this.me.vy < 0; if (this.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = this.beat; } return o;
     }
     // the camel race as somebody plays it who has read the card: down on the way down, let go on the way up, hop over things
@@ -109,7 +109,7 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
   G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
   const me = G.players[as], pal = G.players[1 - as], st = G.mst, person = new W28Person(style, me, pal, seed), mode = G.level.def.mode, said = new Set(), shown = new Set(), spots = {};
   if (from) new Function('G', 'P', 'st', from)(G, P, st);
-  const extra = show && new Function('G', 'P', 'st', 'me', 'pal', 'return JSON.stringify(' + show + ')');
+  const extra = show && new Function('G', 'P', 'st', 'me', 'pal', 'person', 'return JSON.stringify(' + show + ')');
   // what stands on the screen, for the reader and for --words
   const prompt = HUD.prompt, point = HUD.point; HUD.prompt = function (id, key, text) { shown.add((id ? 'Bo: ' : 'Pip: ') + [].concat(key).join('+') + ' ' + text); if (id === as) person.hints.push([key, text]); return prompt.apply(this, arguments); }; HUD.point = function (x, y, o = {}) { if (o.id === undefined || o.id === as) person.hints.push(['>', x, y]); return point.apply(this, arguments); };
   // how far they are: when this doesn't change to anything new for long, nobody gets anywhere
@@ -131,7 +131,7 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
       const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) still = 0; else if ((still += DT) > stillMax) { stillMax = still; stillAt = t; }
       const X = place(pal), d = Math.abs(X - turnX) < 5 ? 0 : Math.sign(X - turnX); if (d) turnX = X; if (d && d !== dir) { if (dir) { turns.push(t); while (turns[0] < t - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = t; } } dir = d; }
       for (const p of G.players) { const q = place(p); if (!isFinite(q + p.x + p.y) || Math.abs(q) > 2e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${q} after ${t.toFixed(1)}s`; const s = spot(p); if (s[0] && !down[p.id]) { const at = `${p === me ? 'person  ' : 'computer'} ${s[3].padEnd(4)} ${Math.round(s[1] / 120) * 120},${Math.round(s[2] / 120) * 120}`; spots[at] = (spots[at] || 0) + 1; } down[p.id] = s[0]; }
-      if (trace && t >= begin && n % Math.round(trace / DT) === 0) lines.push(`${t.toFixed(1)} ${key} | ${G.players.map(p => Math.round(place(p)) + ',' + Math.round(p.y)).join('  ')} | ${Object.keys(l).filter(z => l[z])}${extra ? ' | ' + extra(G, P, st, me, pal) : ''}`);
+      if (trace && t >= begin && n % Math.round(trace / DT) === 0) lines.push(`${t.toFixed(1)} ${key} | ${G.players.map(p => Math.round(place(p)) + ',' + Math.round(p.y)).join('  ')} | ${Object.keys(l).filter(z => l[z])}${extra ? ' | ' + extra(G, P, st, me, pal, person) : ''}`);
       if (draw && n % draw === 0) { window.__step = false; P.render(draw * DT); window.__step = true; }
       if (shots && n % Math.round(shots / DT) === 0 && pic < 60) { sheet.getContext('2d').drawImage(canvas, (pic % 6) * 320, Math.floor(pic / 6) * 180, 320, 180); pic++; }
     }
