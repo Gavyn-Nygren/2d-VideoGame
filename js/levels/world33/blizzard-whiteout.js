@@ -150,7 +150,7 @@ MODES.whiteout = {
     }
     return false;
   },
-  melt(st, q) { q.hp = 0; q.gone = 1; this.block(q, '.'); const x = (q.x + q.w / 2) * T; Sfx.play('bzMelt'); Sfx.play('bzBreak'); for (let i = 0; i < q.h; i++) { FX.splash(x, (q.y + i) * T + 10, 0.4, '#cfeaff'); FX.smoke(x, (q.y + i) * T + 14, 3); } FX.shards(x, (q.y + q.h / 2) * T, 14, ['#e8f7ff', '#a9d8f5'], 220); },
+  melt(st, q) { q.hp = 0; q.gone = 1; this.block(q, '.'); const x = (q.x + q.w / 2) * T; Sfx.play('bzMelt'); Sfx.play('bzBreak'); for (let i = 0; i < q.h; i++) { GALE.splash(x, (q.y + i) * T + 10, 0.4); FX.smoke(x, (q.y + i) * T + 14, 3); } FX.shards(x, (q.y + q.h / 2) * T, 14, ['#e8f7ff', '#a9d8f5'], 220); },
   lightUp(st, l) { l.on = true; l.t = 0; Sfx.play('coin'); Sfx.play('bzStick'); FX.sparks(l.x + (l.kind === 'pole' ? 23 : 0), l.y, 16, '#ffc06a'); FX.flash(l.x, l.y, 60, '#ffe0a0', 0.2); },
   smash(st, q, x, y) {
     q.hp--; q.hit = 0.14; hitStop(q.hp > 0 ? 0.035 : 0.08); fxShake(q.hp > 0 ? 0.08 : 0.22); Sfx.play('bzPick', 0.8 + Math.random() * 0.4); FX.shards(x, y, q.hp > 0 ? 7 : 20, ['#dff3ff', '#8fcaf4', '#ffffff'], q.hp > 0 ? 240 : 380);
@@ -347,11 +347,11 @@ MODES.whiteout = {
     st.fog += (st.fogWant - st.fog) * Math.min(1, dt * (st.lit ? 0.9 : 1.6)); st.clear = approach(st.clear, st.lit ? 1 : 0, dt * 0.45);
   },
   // the narwhals of the lower lake leap over the sled
-  leap(st, dt) { const q = st.sled; if (q.d < BZ.pond[0] - 500 || q.d > BZ.pond[1] + 300) return; st.pod = st.pod || [0, 1, 2, 3].map(i => ({ d: BZ.pond[0] + 190 + i * 290, t: -1 })); for (const w of st.pod) { if (w.t < 0 && w.d - q.d < 420) { w.t = 0; Sfx.play('bzWhale'); FX.splash(BZ.x0 + w.d - 90, BZ.at(w.d), 1.6); FX.shards(BZ.x0 + w.d - 90, BZ.at(w.d), 10, ['#ffffff', '#8fcaf4'], 380); } else if (w.t >= 0) { const was = w.t; w.t += dt; if (was < 1.35 && w.t >= 1.35) FX.splash(BZ.x0 + w.d + 190, BZ.at(w.d + 190), 1.6); } } },
+  leap(st, dt) { const q = st.sled; if (q.d < BZ.pond[0] - 500 || q.d > BZ.pond[1] + 300) return; st.pod = st.pod || [0, 1, 2, 3].map(i => ({ d: BZ.pond[0] + 190 + i * 290, t: -1 })); for (const w of st.pod) { if (w.t < 0 && w.d - q.d < 420) { w.t = 0; Sfx.play('bzWhale'); GALE.splash(BZ.x0 + w.d - 90, BZ.at(w.d), 1.6); FX.shards(BZ.x0 + w.d - 90, BZ.at(w.d), 10, ['#ffffff', '#8fcaf4'], 380); } else if (w.t >= 0) { const was = w.t; w.t += dt; if (was < 1.35 && w.t >= 1.35) GALE.splash(BZ.x0 + w.d + 190, BZ.at(w.d + 190), 1.6); } } },
   runFlares(st, dt) {
     for (const f of st.flares) {
       f.t -= dt; f.a += dt * 12;
-      if (f.run !== undefined) { f.run += f.v * dt; f.x = BZ.x0 + f.run; f.y = BZ.at(f.run) - f.h; if (Math.random() < dt * 60) FX.sparks(f.x, f.y, 1, '#ffb057', 3.1, 0.5, 180); for (const d of BZ.curts) if (!st.broke[d] && Math.abs(d - f.run) < 34) { st.broke[d] = 1; f.t = 0; Sfx.play('bzMelt'); Sfx.play('bzBreak'); hitStop(0.03); for (let i = 0; i < 6; i++) { FX.splash(BZ.x0 + d, BZ.at(d) - i * 26, 0.6, '#cfeaff'); FX.smoke(BZ.x0 + d, BZ.at(d) - i * 26, 3); } FX.shards(BZ.x0 + d, BZ.at(d) - 70, 26, ['#e8f7ff', '#a9d8f5', '#ffffff'], 420); FX.word('Melted!', BZ.x0 + d, BZ.at(d) - 150, '#ffe08a', 24); } continue; }
+      if (f.run !== undefined) { f.run += f.v * dt; f.x = BZ.x0 + f.run; f.y = BZ.at(f.run) - f.h; if (Math.random() < dt * 60) FX.sparks(f.x, f.y, 1, '#ffb057', 3.1, 0.5, 180); for (const d of BZ.curts) if (!st.broke[d] && Math.abs(d - f.run) < 34) { st.broke[d] = 1; f.t = 0; Sfx.play('bzMelt'); Sfx.play('bzBreak'); hitStop(0.03); for (let i = 0; i < 6; i++) { GALE.splash(BZ.x0 + d, BZ.at(d) - i * 26, 0.6); FX.smoke(BZ.x0 + d, BZ.at(d) - i * 26, 3); } FX.shards(BZ.x0 + d, BZ.at(d) - 70, 26, ['#e8f7ff', '#a9d8f5', '#ffffff'], 420); FX.word('Melted!', BZ.x0 + d, BZ.at(d) - 150, '#ffe08a', 24); } continue; }
       if (f.stuck) { if (Math.random() < dt * 22) FX.sparks(f.x, f.y - 4, 1, '#ffc06a', -1.57, 0.7, 130); if (Math.random() < dt * 5) FX.smoke(f.x, f.y - 8, 1, 'rgba(255,190,170,0.5)', 7); if (f.on && tile(f.on[0], f.on[1]) === '.') { f.stuck = false; f.vx = 0; f.vy = 40; } continue; }
       const steps = 2; for (let i = 0; i < steps && f.t > 0 && !f.stuck; i++) {
         f.vy += f.g * dt / steps; f.x += f.vx * dt / steps; f.y += f.vy * dt / steps; if (this.touch(st, f)) { f.t = 0; break; }

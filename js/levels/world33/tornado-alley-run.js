@@ -135,7 +135,7 @@ MODES.tornadorun = {
       const hole = g && b.x < g[1] - 62 && b.x > g[0] + 10; if (!hole && b.vy > 0 && b.y >= r && b.y < r + (g ? 60 : 150)) { const k = clamp(b.vy / 760, 0.4, 1.6); b.y = r; b.on = true; b.hopped = false; b.sv = 10 * k; b.air = 0; b.twirl = 0; Sfx.play('trLand', k); FX.dust(b.x - 90, r, -1, 7); FX.dust(b.x + 80, r, 1, 7); Cam.kick(0, 7 * k); if (k > 1.1) fxShake(0.3); }
       else if (b.y > r + 60) { // (its nose against the far bank: down between the two sides)
         const q = g || AL.gap(b.x - 120) || AL.gap(b.x + 60); if (q) { const m = (q[0] + q[1]) / 2 + 14; if (!b.hit) { b.hit = 1; Sfx.play('stormThud'); Cam.kick(8, 0); FX.dust(q[1], b.y - 40, -1, 8); } b.vx *= Math.exp(-dt * 9); b.x += (Math.min(b.x, m) - b.x) * Math.min(1, dt * 14); }
-        if (b.y > r + 170 && !st.lost) { FX.splash ? FX.splash(b.x, r + 118, 1.6) : 0; this.lose(st, true); }
+        if (b.y > r + 170 && !st.lost) { FX.splash ? GALE.splash(b.x, r + 118, 1.6) : 0; this.lose(st, true); }
       }
     }
     // it leans with the road, noses down in the air, and rocks on its springs

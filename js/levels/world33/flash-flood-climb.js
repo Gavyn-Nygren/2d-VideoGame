@@ -28,7 +28,7 @@ const FF_LAND = Land.make(FF.cols, FF.rows, m => {
   // the arch over the wash and the shelf that sticks out of it
   f(36, 57, 9, 50); f(58, 71, 19, 23); f(58, 65, 18, 19); f(58, 61, 17, 18); back(36, 57, 0, 9, 'c');
   // the mountain, with the red alcove, the chimney's other wall, the mine, the great cave and the geyser's shaft cut into it
-  f(82, 176, 0, 124); f(69, 83, 33, 44); f(70, 75, 32, 33); f(71, 73, 31, 32); cut(82, 130, 8, 33); cut(109, 115, 0, 8); f(110, 114, 3, 5); f(116, 130, 8, 10); f(84, 99, 20, 23); f(85, 97, 19, 20); f(86, 91, 18, 19); cut(99, 99, 20, 21);
+  f(82, 176, 0, 124); f(69, 83, 33, 44); f(70, 75, 32, 33); f(71, 73, 31, 32); cut(82, 130, 8, 33); cut(109, 115, 0, 8); f(110, 114, 0, 5); f(116, 130, 8, 10); f(84, 99, 20, 23); f(85, 97, 19, 20); f(86, 91, 18, 19); cut(99, 99, 20, 21);
   back(82, 130, 8, 33, 'c'); back(109, 115, 0, 8, 'c');
   cut(82, 96, 44, 50); cut(97, 105, 41, 80); cut(106, 153, 66, 86); cut(116, 144, 86, 89); back(82, 96, 44, 50, 'k'); back(97, 105, 41, 80, 'k'); back(106, 153, 66, 89, 'k');
   f(106, 149, 71, 72, '%'); for (const [a, b] of FF.trGaps) cut(a, b, 71, 72); f(150, 155, 66, 72);
@@ -186,8 +186,8 @@ MODES.floodclimb = {
     // the tub on the geyser: it goes where the two of them lean
     const t = st.tub, g = st.gey; if (!g.on && !g.done && both(t) && live.every(p => p.grounded)) { g.on = true; g.t = 0; Sfx.play('ffRumble'); HUD.chapter('The Geyser', 'Lean together to steer'); st.part = Math.max(st.part, 6); }
     if (g.on) {
-      g.t += dt; const was = g.t - dt; if (g.t < 1.15) { fxShake(0.08); if (Math.random() < dt * 30) FX.splash(t.x + Math.random() * t.w, t.y + 16, 0.4); } else {
-        if (was < 1.15) { this.stage('.'); FX.shards(162.5 * T, FF.y(70), 26, ['#a8703f', '#6b4630', '#d9a46a'], 420); Sfx.play('ffBreak'); Sfx.play('ffGeyser'); fxShake(0.7); Cam.punch(0.08); FX.splash(t.x + 20, t.y + 16, 2.6); FX.splash(t.x + t.w - 20, t.y + 16, 2.6); }
+      g.t += dt; const was = g.t - dt; if (g.t < 1.15) { fxShake(0.08); if (Math.random() < dt * 30) GALE.splash(t.x + Math.random() * t.w, t.y + 16, 0.4); } else {
+        if (was < 1.15) { this.stage('.'); FX.shards(162.5 * T, FF.y(70), 26, ['#a8703f', '#6b4630', '#d9a46a'], 420); Sfx.play('ffBreak'); Sfx.play('ffGeyser'); fxShake(0.7); Cam.punch(0.08); GALE.splash(t.x + 20, t.y + 16, 2.6); GALE.splash(t.x + t.w - 20, t.y + 16, 2.6); }
         g.v = Math.min(150, g.v + 320 * dt); let lean = 0, n = 0; for (const p of live) if (t.on[p.id]) { lean += (p.x + p.w / 2 - t.x - t.w / 2) / 56; n++; } lean = n ? clamp(lean / n, -1.15, 1.15) : 0; if (Math.abs(lean) < 0.12) lean = 0; g.tilt += (lean - g.tilt) * Math.min(1, dt * 5); g.vx = (g.vx || 0) + (lean * 175 - (g.vx || 0)) * Math.min(1, dt * 3.4); g.bump = Math.max(0, g.bump - dt);
         const hit = (x, y) => { for (let X = x + 3; X < x + t.w; X += 14) for (let Y = y - 44; Y < y + 16; Y += 14) if (tile(Math.floor(X / T), Math.floor(Y / T)) === '#') return X; return 0; };
         let ny = t.y - g.v * dt, nx = clamp(t.x + g.vx * dt, 154 * T + 4, 171 * T - t.w - 4); const h = hit(t.x, ny); if (h) { ny = t.y; if (g.bump <= 0) { g.bump = 0.6; fxShake(0.35); Sfx.play('ffKick'); FX.sparks(h, t.y - 44, 16, '#ffe08a'); FX.shards(h, t.y - 40, 10, ['#dd8f5e', '#8d4230'], 260); } g.v = 20; const free = h < 162 * T ? 1 : -1; nx = t.x + free * 64 * dt; } if (hit(nx, ny)) { nx = t.x; g.vx = 0; }
@@ -199,7 +199,7 @@ MODES.floodclimb = {
   stage(ch) { const L = G.level; for (let c = FF.stage[0]; c <= FF.stage[1]; c++) L.grid[FF.row(70)][c] = ch; G.mst.stageOff = ch === '.'; },
   // out of the top of the mountain, in slow motion, and down on the dam
   burst(st) {
-    const g = st.gey, t = st.tub; g.on = false; g.done = true; g.out = 0; t.off = true; g.fx = t.x; g.fy = t.y; g.fvx = -120; g.fvy = -560; Sfx.play('ffGeyser'); Sfx.play('ffBreak'); fxShake(0.8); Cam.punch(0.1); Lumen.flash('#eafcff', 0.45); for (let i = 0; i < 6; i++) FX.splash((157 + Math.random() * 10) * T, FF.y(123.5 + Math.random() * 3), 1.4 + Math.random());
+    const g = st.gey, t = st.tub; g.on = false; g.done = true; g.out = 0; t.off = true; g.fx = t.x; g.fy = t.y; g.fvx = -120; g.fvy = -560; Sfx.play('ffGeyser'); Sfx.play('ffBreak'); fxShake(0.8); Cam.punch(0.1); Lumen.flash('#eafcff', 0.45); for (let i = 0; i < 6; i++) GALE.splash((157 + Math.random() * 10) * T, FF.y(123.5 + Math.random() * 3), 1.4 + Math.random());
     st.fly = 0.01; G.players.forEach((p, k) => { if (!p.alive) return; p.vx = (174 * T + k * 40 - p.x) / 1.02; p.vy = -1010; p.jumping = false; p.knockT = 0; p.stun = 1.12; p.carryVx = p.vx; p.grounded = false; p.onMover = null; p.offT = 0.1; p.coyote = 0; }); st.cp = 8; st.part = 7; st.W.y = FF.y(100); st.W.mode = 'valley';
   },
 
@@ -208,7 +208,7 @@ MODES.floodclimb = {
     const W = st.W, ps = G.players, live = ps.filter(p => p.alive), low = live.length ? Math.max(...live.map(p => p.y + p.h)) : FF.y(FF.cps[st.cp][1]), tail = live.length ? Math.min(...live.map(p => p.x)) : FF.cps[st.cp][0] * T; W.t += dt; W.roar -= dt;
     if (W.mode === 'wait') { if (W.t > 2.6 || ps.some(p => p.x > 15 * T)) { W.mode = 'front'; W.front = Math.min(-60, tail - 640); W.t = 0; Sfx.play('ffWave'); fxShake(0.35); HUD.chapter('Flash Flood!', 'Run!'); st.part = 1; } return; }
     if (W.roar <= 0) { W.roar = 1; const d = W.mode === 'front' ? tail - W.front : W.y - low; Sfx.play('ffRoar', clamp(1.3 - d / 520, 0.35, 1.3)); }
-    if (W.mode === 'front') { const d = tail - W.front; W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * dt; if (Math.random() < dt * 26) FX.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8, '#e9f4ee'); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); FX.splash(81 * T, FF.y(4), 3.4, '#e9f4ee'); FX.splash(78 * T, FF.y(3), 2.6, '#e9f4ee'); } return; }
+    if (W.mode === 'front') { const d = tail - W.front; W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * dt; if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
     if (W.mode === 'valley') return;
     // rising: quick while it is far below the lower one of them, slow when it is close
     let cap = -1e9; if (!st.roofGo && st.cp >= 3) cap = FF.y(23) + 8; if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
@@ -248,7 +248,7 @@ MODES.floodclimb = {
     if (st.shot) { const s = st.shot; s.t += dt; if (s.t >= s.d && !s.done) { s.done = true; if (s.q) { if (s.q.k !== 'beam' || s.q.b.hp > 0) this.hooked(st, s.q); } else Sfx.play('stomp'); } if (s.t > s.d + (s.q ? 0.05 : 0.22)) st.shot = null; }
     this.flood(st, dt); this.cpNow(st); Pickups.step();
     // swept away
-    for (const p of ps) { if (!p.alive || (st.sw[p.id] && st.sw[p.id].i === 9)) continue; const y = st.part >= 7 && !st.fly && p.x < 171 * T ? FF.y(123) : this.surf(st, p.x + p.w / 2); if (p.y + p.h > y + 15) { FX.splash(p.x + p.w / 2, Math.min(y, p.y + p.h) + 6, 1.8, '#e9f4ee'); Sfx.play('splash'); kill(p); } }
+    for (const p of ps) { if (!p.alive || (st.sw[p.id] && st.sw[p.id].i === 9)) continue; const y = st.part >= 7 && !st.fly && p.x < 171 * T ? FF.y(123) : this.surf(st, p.x + p.w / 2); if (p.y + p.h > y + 15) { GALE.splash(p.x + p.w / 2, Math.min(y, p.y + p.h) + 6, 1.8); Sfx.play('splash'); kill(p); } }
     for (const p of ps) if (!p.alive) G.spawnPts[p.id] = this.spot(st, p);
     this.rollStep(st, dt); this.rockStep(st, dt); this.jets(st, dt); this.trestle(st, dt); this.damStep(st, dt); this.heliStep(st, dt); this.mood(st, dt); void L; void W;
   },
@@ -257,7 +257,7 @@ MODES.floodclimb = {
       if (b.done) continue; b.x += b.vx * dt; b.a += b.vx * dt / b.r;
       if (b.kind === 'boulder') { if (b.x > 109 * T) { b.vy += 1500 * dt; b.y += b.vy * dt; b.vx = Math.max(60, b.vx - 60 * dt); } if (Math.random() < dt * 20) FX.dust(b.x, b.y + b.r, -1, 1); if (b.y > b.land) { b.done = true; b.y = b.land; b.x = b.stop; for (let c = 111; c <= 113; c++) for (let r = FF.row(8); r < FF.row(5); r++) G.level.grid[r][c] = '%'; Sfx.play('ffRumble'); Sfx.play('stomp'); fxShake(0.5); Cam.kick(0, 10); FX.dust(b.x, FF.y(8), 0, 20); FX.word('A stepping stone!', b.x, FF.y(12), '#ffe08a', 22); } }
       else if (b.kind === 'cart') { const c = Math.floor(b.x / T); if (b.y > FF.y(72) - 27 && c < 156 && !b.fall) { b.y = FF.y(72) - 26 - (FF.trGaps.some(g => c >= g[0] && c <= g[1]) ? 8 : 0); if (Math.random() < dt * 30) FX.sparks(b.x, FF.y(72), 2, '#ffd76a', 3.4, 0.5, 200); } if (b.x > 156.5 * T) { b.fall = true; b.vy += 1500 * dt; b.y += b.vy * dt; b.vx = 90; if (b.y > FF.y(70) - 26) { b.done = true; b.gone = true; FX.shards(b.x, FF.y(70) - 20, 22, ['#8d8f98', '#6b4630', '#e0a83c'], 360); FX.dust(b.x, FF.y(70), 0, 10); fxShake(0.24); Sfx.play('ffBreak'); Sfx.play('stomp'); } } }
-      else { b.vy += 1100 * dt; b.y += b.vy * dt; if (b.y > st.W.y) { b.done = true; b.gone = true; FX.splash(b.x, st.W.y, 3); Sfx.play('splash'); } }
+      else { b.vy += 1100 * dt; b.y += b.vy * dt; if (b.y > st.W.y) { b.done = true; b.gone = true; GALE.splash(b.x, st.W.y, 3); Sfx.play('splash'); } }
     }
   },
   // stones that come down the chimney while they float up it: dust first, then the stone
@@ -267,7 +267,7 @@ MODES.floodclimb = {
   },
   // water bursting through the walls of the lift shaft pushes whoever is in it
   jets(st, dt) {
-    const l = st.lift; FF.jets.forEach(([h, d], i) => { const y = FF.y(h); if (!st.jetOn[i] && l.y < y + 120 && l.on.some(Boolean)) { st.jetOn[i] = 0.01; Sfx.play('ffJet'); Sfx.play('ffBreak'); fxShake(0.2); FX.shards((d > 0 ? 97 : 106) * T, y, 14, ['#6a4b55', '#4b3542'], 300); } if (!st.jetOn[i]) return; st.jetOn[i] += dt; if (st.jetOn[i] > 2.6) return; for (const p of G.players) if (p.alive && p.x > 96 * T && p.x < 106 * T && Math.abs(p.y + 13 - y - 6) < 24) { p.vx += d * 1500 * dt; if (Math.random() < dt * 20) FX.splash(p.x + 11, p.y + 13, 0.3); } });
+    const l = st.lift; FF.jets.forEach(([h, d], i) => { const y = FF.y(h); if (!st.jetOn[i] && l.y < y + 120 && l.on.some(Boolean)) { st.jetOn[i] = 0.01; Sfx.play('ffJet'); Sfx.play('ffBreak'); fxShake(0.2); FX.shards((d > 0 ? 97 : 106) * T, y, 14, ['#6a4b55', '#4b3542'], 300); } if (!st.jetOn[i]) return; st.jetOn[i] += dt; if (st.jetOn[i] > 2.6) return; for (const p of G.players) if (p.alive && p.x > 96 * T && p.x < 106 * T && Math.abs(p.y + 13 - y - 6) < 24) { p.vx += d * 1500 * dt; if (Math.random() < dt * 20) GALE.splash(p.x + 11, p.y + 13, 0.3); } });
   },
   trestle(st, dt) {
     const t = st.tr, ps = G.players, live = ps.filter(p => p.alive), L = G.level, r = FF.row(72); if (st.cp < 6 || st.cp > 7) return;
@@ -276,7 +276,7 @@ MODES.floodclimb = {
   },
   // the dam goes: a crack runs along it behind them and every stretch it reaches slides away
   damStep(st, dt) {
-    const d = st.dam, ps = G.players, live = ps.filter(p => p.alive); for (const c of st.chunks) { c.t += dt; c.vy += (c.kind === 'seg' ? 520 : 900) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (!c.wet && c.y > (st.part >= 7 ? st.W.y : FF.y(69))) { c.wet = true; FX.splash(c.x, st.part >= 7 ? st.W.y : FF.y(69), c.kind === 'seg' ? 4 : 0.8, '#e9f4ee'); } } st.chunks = st.chunks.filter(c => c.t < (c.kind === 'seg' ? 3 : 1.7));
+    const d = st.dam, ps = G.players, live = ps.filter(p => p.alive); for (const c of st.chunks) { c.t += dt; c.vy += (c.kind === 'seg' ? 520 : 900) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (!c.wet && c.y > (st.part >= 7 ? st.W.y : FF.y(69))) { c.wet = true; GALE.splash(c.x, st.part >= 7 ? st.W.y : FF.y(69), c.kind === 'seg' ? 4 : 0.8); } } st.chunks = st.chunks.filter(c => c.t < (c.kind === 'seg' ? 3 : 1.7));
     if (st.part < 7) return; if (!d.on) { if (live.some(p => p.x > 176 * T && p.grounded)) { d.on = true; d.x = 172 * T; d.t = -0.9; Sfx.play('ffDam'); fxShake(0.6); HUD.chapter('The dam is going!'); } return; }
     d.t += dt; if (d.t < 0) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : d.x, end = st.win > 0 ? 9e9 : 216 * T; d.x = Math.min(end, d.x + (st.win > 0 ? 900 : clamp(120 + (tail - d.x - 210) * 0.65, 84, 330)) * dt);
     const s = Math.floor((d.x / T - FF.dam[0]) / 4); for (let i = 0; i <= Math.min(s, 11); i++) if (!d.down[i]) { d.down[i] = G.time || 0.01; this.seg(i, '.'); const x = (FF.dam[0] + i * 4 + 2) * T; if (!(FF.dam[0] + i * 4 >= 201 && FF.dam[0] + i * 4 <= 210)) st.chunks.push({ kind: 'seg', x, y: FF.y(124), vx: 14, vy: 30, a: 0, va: i & 1 ? 0.16 : -0.14, t: 0, n: i }); Sfx.play('ffRumble'); Sfx.play('ffBreak'); fxShake(0.38); FX.dust(x, FF.y(124), 0, 14, 'rgba(214,214,206,0.8)'); FX.shards(x, FF.y(124), 14, ['#c9c6ba', '#8f8d88', '#e9e6da'], 300); }
@@ -315,13 +315,13 @@ Object.assign(MODES.floodclimb, {
     for (const [x, k] of [[10.4, 262], [14.8, 203], [23.8, 284], [29.2, 225], [35.4, 246], [59.4, 267], [65, 228], [71.8, 289], [76.2, 2210]]) agave(x, 0, k); for (const [x, k] of [[2.4, 2], [12.2, 3], [16.4, 4], [27.8, 5], [32, 6], [48.6, 7], [58.4, 8], [63.2, 9], [69, 10], [75, 11]]) shrub(x, 0, k);
     P('mid', 15.8, 0, 'signWASH'); P('mid', 28.6, 0, 'signSLOW'); P('mid', 72.6, 0, 'signWET?'); P('mid', 46, 0, 'barrel'); P('back', 46.8, 3, 'glyphs'); P('mid', 68.4, 0, 'wagon');
     for (const [x, l, k] of [[38.4, 34, 3], [44, 50, 4], [49.4, 38, 5], [55.4, 46, 6], [66.4, 40, 8]]) stal(x, x > 57 ? 19 : 9, l, 20, k); for (const x of [40.8, 52.8]) { P('back', x, 9, 'hang'); lamp(x, 7.7, 190, '#ffbe6a', 0.75, 1); }
-    P('back', 36.3, 0, 'pierA'); P('back', 57.8, 0, 'pierB'); P('back', 82.5, 20.4, 'pierC'); P('back', 82.3, 8, 'pierD');
+    P('back', 36.3, 0, 'pierA'); P('back', 57.8, 0, 'pierB'); P('back', 82.5, 20.4, 'pierC'); P('back', 82.3, 8, 'pierD'); P('back', 154, 72, 'pierE');
     // 2 Red Rock: a village in the shade, the pit with the stepping stones, the shelf with the old barn
     P('back', 97.4, 8, 'ruin'); P('back', 125, 10, 'ruin'); P('back', 91.6, 23, 'ruin'); for (const [x, h] of [[96.6, 11.6], [98.8, 9.6], [124.2, 13.6], [90.8, 26.6], [93, 24.6]]) lamp(x, h, 90, '#ffb454', 0.5, 0.7);
-    agave(86.4, 8, 2421); agave(103, 8, 2022); shrub(89.6, 8, 23); agave(117.6, 10, 2424); shrub(129.4, 10, 25); agave(98.4, 23, 2226); shrub(85, 23, 27); rock(119.4, 10, 3028); rock(87.4, 23, 2429);
+    agave(86.4, 8, 2421); agave(103, 8, 2022); shrub(89.6, 8, 23); agave(128.2, 10, 2424); shrub(129.6, 10, 25); agave(98.4, 23, 2226); shrub(85, 23, 27); rock(119.4, 10, 3028); rock(87.4, 23, 2429);
     for (const [x, h, l, k] of [[84.8, 20, 40, 11], [93.4, 19, 56, 12], [96.6, 19, 36, 13], [101.4, 33, 70, 14], [107.6, 33, 54, 15], [113, 33, 84, 16], [121, 33, 60, 17], [128, 33, 76, 18], [94, 33, 44, 19]]) stal(x, h, l, 24, k);
-    // what holds the shelf the village stands on, the one with the barn, and the stepping stone in the pit
-    P('back', 91.9, 19.4, 'corbelA'); P('back', 58, 18.4, 'corbelB'); P('back', 112.5, 3, 'corbelC');
+    // what holds the shelf the village stands on, and the one with the barn
+    P('back', 91.9, 19.4, 'corbelA'); P('back', 58, 18.4, 'corbelB');
     P('back', 64.6, 23, 'barn'); lamp(60.6, 24.6, 80, '#ffbe6a', 0.5); lamp(68.4, 24.6, 80, '#ffbe6a', 0.5); shrub(58.9, 23, 31);
     // 3 up the chimney: ferns in the cracks; 4 the Lucky Goat mine
     for (const [h, k] of [[27, 1], [33.4, 2], [39, 3]]) P('mid', 58, h, 'nest' + k);
@@ -345,12 +345,13 @@ Object.assign(MODES.floodclimb, {
     for (const [x, h, s, k, d] of [[154, 80, 40, 21, 1], [154, 99, 52, 23, 1], [154, 114, 40, 27, 1], [171, 91, 48, 22, 3], [171, 111, 40, 24, 3]]) cry(x, h, s, k, d); for (const [x, h, k] of [[156.4, 84, 1], [165, 95, 2], [156.2, 106, 3], [165, 116, 4]]) stal(x, h, 40, 24, 40 + k); for (const [x, h, k] of [[156.6, 86, 1], [168.2, 97, 2], [156.2, 108, 3], [168.4, 118, 4]]) P('mid', x, h, 'fern' + k); for (const [x, h, k] of [[158.2, 86, 24], [167, 97, 25], [158.4, 108, 26], [166.6, 118, 27]]) cry(x, h, 28, k);
     P('back', 162, 78, 'glyphs'); P('back', 162.5, 122, 'farrim');
     // 7 the dam
-    cactus(172.6, 124, 7051); cactus(175.4, 124, 7052); agave(174.2, 124, 2453); shrub(171.6, 124, 54); P('mid', 176.4, 124, 'signDAM'); P('mid', 220, 124, 'crate', { seg: 10 }); P('mid', 218.4, 124, 'cones', { seg: 10 });
+    cactus(172.8, 124, 7051); agave(174.2, 124, 2453); shrub(171.6, 124, 54); P('mid', 176.4, 124, 'signDAM'); P('mid', 220, 124, 'crate', { seg: 10 }); P('mid', 218.4, 124, 'cones', { seg: 10 });
   },
 
+  softOf(q, u) { GALE.soft(q, u); },
   // for the background painters: what comes up later
   pictures() {
-    FLOOD.ready(); for (let i = 0; i < 4; i++) { FLOOD.wall(i); GALE.put(ALLEY.bolt(i), 0, 0); } for (const K of [FLOOD.K, FLOOD.SPILL, FLOOD.LAKE]) { GALE.sea(K); for (const w of [32, 80]) { QWater.sheet(w, K); QWater.veil(w, K); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 12, i, K); }
+    FLOOD.ready(); GALE.softs(['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.8)']); for (let i = 0; i < 4; i++) { FLOOD.wall(i); GALE.put(ALLEY.bolt(i), 0, 0); } for (const K of [FLOOD.K, FLOOD.SPILL, FLOOD.LAKE]) { GALE.sea(K); for (const w of [32, 80]) { QWater.sheet(w, K); QWater.veil(w, K); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 12, i, K); }
     const W = (mode, h, front) => ({ mode, y: FF.y(h), front, v: 0, t: 1, roar: 1, waves: [] }), seg = n => { const d = {}; for (let i = 0; i < n; i++) d[i] = 0.01; return d; }; GALE.scout(this, ['w33canyon', 'w33dam'], see => {
       see({ W: W('front', 2.2, 30 * T) }, 28 * T, FF.y(5)); see({ W: W('front', 2.2, 60 * T) }, 54 * T, FF.y(5)); see({ W: W('rise', 20) }, 92 * T, FF.y(22)); see({ W: W('rise', 36), roofGo: true }, 64 * T, FF.y(38));
       const top = { part: 7, W: W('valley', 100), gey: { on: false, done: true, t: 9, fx: 0, fy: 1e5 }, stageOff: true, damK: 1 }; for (const [n, x] of [[1, 180], [4, 194], [7, 208], [11, 224]]) see(Object.assign({ dam: { on: true, x: (FF.dam[0] + n * 4) * T, t: 1, down: seg(n) } }, top), x * T, FF.y(124), 1);
@@ -395,7 +396,7 @@ Object.assign(MODES.floodclimb, {
   // cracks that run ahead of the fall, with water already squirting out of them
   cracks(st, i, x, y, cut) {
     const d = clamp(1.25 - (x - st.dam.x) / 420, 0, 1); if (d <= 0) return; const R = Brush.rng(i * 7 + 3), L = [], S = [], x0 = x - (cut === 'R' ? 18 : 60), x1 = x + (cut === 'L' ? -8 : 60); for (let k = 0; k < 5; k++) { let X = clamp(x + R(-50, 50), x0, x1), Y = y + 6 + k * 34; const q = [X, Y]; for (let j = 0; j < 8 * d; j++) q.push(X = clamp(X + R(-22, 22), x0, x1), Y += R(8, 30)); L.push(q); if (d > 0.5) S.push([X, Y]); }
-    FLOOD.lines(L, k => (k % 2 ? 2 : 3.4) * d, '#241f2c', { a: 0.5, b: 0.8, wob: 0 }); FLOOD.lines(L.map(q => q.map((v, j) => v + (j & 1 ? 1 : 1.7))), 0.9 * d, 'rgba(240,232,210,0.7)', { b: 0.6, wob: 0 }); S.forEach(([X, Y], k) => { if (!(k & 1)) GALE.jet(X, Y, 0.9 + k * 0.3, 40 * d, 9, G.clock + k, FLOOD.LAKE, { fall: 1.2 }); }); if (d > 0.5 && !Quill.scouting && Math.random() < 0.12) FX.splash(S[1][0], S[1][1], 0.3, '#f8f3e2');
+    FLOOD.lines(L, k => (k % 2 ? 2 : 3.4) * d, '#241f2c', { a: 0.5, b: 0.8, wob: 0 }); FLOOD.lines(L.map(q => q.map((v, j) => v + (j & 1 ? 1 : 1.7))), 0.9 * d, 'rgba(240,232,210,0.7)', { b: 0.6, wob: 0 }); S.forEach(([X, Y], k) => { if (!(k & 1)) GALE.jet(X, Y, 0.9 + k * 0.3, 40 * d, 9, G.clock + k, FLOOD.LAKE, { fall: 1.2 }); }); if (d > 0.5 && !Quill.scouting && Math.random() < 0.12) GALE.splash(S[1][0], S[1][1], 0.3);
   },
 
   draw() {

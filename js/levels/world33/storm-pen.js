@@ -135,9 +135,17 @@ const GALE = {
       });
     } finally { [G.clock, G.mst] = was; Object.assign(Cam, cam); }
   },
+  // water thrown up: drops with a tail, and heads of spray that fan out. k: 0.3 a drip .. 1 a jump into it .. 4 a wall that falls in
+  splash(x, y, k = 1) {
+    const z = Math.sqrt(k), n = Math.round(12 * k), m = Math.round(3 + 3 * k); for (let i = 0; i < n; i++) { const a = -1.5708 + _fxR(-0.9, 0.9), s = _fxR(130, 370) * z; fxAdd({ kind: 'soft', tail: _fxR(1.3, 2.9), x: x + _fxR(-11, 11) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.85), col: '#ffffff', size: 3, grav: 1100 }); }
+    if (k > 0.35) for (let i = 0; i < m; i++) { const u = (i + 0.5) / m * 2 - 1; fxAdd({ kind: 'soft', x: x + u * 20 * k + _fxR(-5, 5), y: y - (1 - u * u) * 10 * z, vx: u * _fxR(50, 110) * z, vy: -(1.2 - Math.abs(u)) * _fxR(50, 130) * z, life: _fxR(0.4, 0.8), col: 'rgba(235,250,255,0.6)', size: _fxR(11, 15) * (0.7 + 0.3 * z), grow: 12, grav: 160, drag: 2.2, rot: 0, vr: 0 }); }
+  },
+  drop(q, u) {
+    const v = Math.hypot(q.vx, q.vy) || 1, r = q.tail, l = r + Math.min(13, v * 0.03), a = q.vx / v, b = q.vy / v; ctx.globalAlpha *= Math.min(1, u * 2.4); ctx.beginPath(); ctx.moveTo(q.x - a * l, q.y - b * l); ctx.quadraticCurveTo(q.x - b * r * 1.1, q.y + a * r * 1.1, q.x + a * r, q.y + b * r); ctx.quadraticCurveTo(q.x + b * r * 1.1, q.y - a * r * 1.1, q.x - a * l, q.y - b * l); ctx.fillStyle = '#eef6ee'; ctx.fill(); ctx.strokeStyle = 'rgba(28,50,62,0.55)'; ctx.lineWidth = 0.6; ctx.stroke();
+  },
   // how the smoke and dust of js/fx.js look in this world (every level's softOf)
   soft(q, u) {
-    const r = q.size; if (q.grow < 0 || r < 11) { const k = q.grow < 0 ? 1 : 1.25; ctx.drawImage(softPuff(q.col), q.x - r * k, q.y - r * k, r * 2 * k, r * 2 * k); return; } const i = q.nth || (q.nth = this._nth = (this._nth || 0) % 997 + 1), K = this.dust(q.col), s = Math.min(r, 24 + r * 0.24) / 17;
+    if (q.tail) return this.drop(q, u); const r = q.size; if (q.grow < 0 || r < 11) { const k = q.grow < 0 ? 1 : 1.25; ctx.drawImage(softPuff(q.col), q.x - r * k, q.y - r * k, r * 2 * k, r * 2 * k); return; } const i = q.nth || (q.nth = this._nth = (this._nth || 0) % 997 + 1), K = this.dust(q.col), s = Math.min(r, 24 + r * 0.24) / 17;
     const sp = this.sp('soft' + i % 4 + K.mid, [22, 20, 22, 20], c => { const R = Brush.rng(i % 4 + 3), n = 5 + (i & 1), q = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(-0.25, 0.25), b = a + 3.1416 / n; q.push([Math.cos(a) * 9.5, Math.sin(a) * 8, Math.cos(b) * R(14.5, 17.5), Math.sin(b) * R(12, 15)]); } const S = Quill.path(g => { g.moveTo(q[0][0], q[0][1]); q.forEach((p, k) => { const e = q[(k + 1) % n]; g.quadraticCurveTo(p[2], p[3], e[0], e[1]); }); g.closePath(); }); Quill.fill(c, S, K.lite); const H = Quill.cut(c, S); H.fillStyle = rgbaOf(K.deep, 0.34); H.beginPath(); H.ellipse(-4, 7, 17, 10, 0.3, 0, 6.3); H.fill(); Quill.glue(H); Quill.ink(c, S, 1.1, rgbaOf(K.line, 0.7), { seed: i % 4 + 1 }); Quill.lines(c, [[-5, 2, 0, -3, 5, 1], [3, 6, 8, 5, 9, 1]], 1, rgbaOf(K.line, 0.5), { smooth: true }); }, 1);
     const g = ctx.globalAlpha; ctx.globalAlpha = g * 0.85; this.put(sp, q.x, q.y, s, i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); ctx.globalAlpha = g;
   },

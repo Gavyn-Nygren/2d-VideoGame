@@ -74,11 +74,11 @@ TAG.sc = y => 0.82 + 0.28 * clamp((y - TAG.Y0) / (TAG.Y1 - TAG.Y0), 0, 1);
       tick(st, dt, live) {
         if (!live) return; const z = st.zap; z.t -= dt;
         if (z.t <= 0) { z.t = rnd(2.3, 3.1); const T = st.tw[z.n = 1 - (z.n || 0)], B = st.bounds(); if (!T.eaten) { z.list.push({ x: clamp(T.x + T.vx * 0.55 + rnd(-30, 30), B.x0, B.x1), y: clamp(T.y + T.vy * 0.55 + rnd(-20, 20), B.y0, B.y1), t: 1.15 }); Sfx.play('ttHum'); } }
-        for (const q of z.list) { q.t -= dt; if (q.t <= 0 && !q.done) { q.done = true; q.flash = 0.45; Lumen.flash('#e4f4ff', 0.5); fxShake(0.3); Sfx.play('ttBolt'); FX.splash(q.x, q.y, 1.6, '#e0f6ff'); FX.ring(q.x, q.y, 90, '#fff6b0', 6, 0.35); for (const T of st.tw) if (!T.eaten && near(T, q.x, q.y) < 58 + T.r * 0.5) { st.hit(T, 0.15, 'zap', T.vx * -0.4, T.vy * -0.4); T.stun = 0.55; } } if (q.done) q.flash -= dt; }
+        for (const q of z.list) { q.t -= dt; if (q.t <= 0 && !q.done) { q.done = true; q.flash = 0.45; Lumen.flash('#e4f4ff', 0.5); fxShake(0.3); Sfx.play('ttBolt'); GALE.splash(q.x, q.y, 1.6); FX.ring(q.x, q.y, 90, '#fff6b0', 6, 0.35); for (const T of st.tw) if (!T.eaten && near(T, q.x, q.y) < 58 + T.r * 0.5) { st.hit(T, 0.15, 'zap', T.vx * -0.4, T.vy * -0.4); T.stun = 0.55; } } if (q.done) q.flash -= dt; }
         z.list = z.list.filter(q => !q.done || q.flash > 0);
         // old Whiskers circles, then jumps
         const w = st.whisk; w.t -= dt; if (w.t <= 0 && !w.on) { w.on = 2.2; w.x = 960 + rnd(-300, 300); w.y = rnd(460, 540); if (Math.random() < 0.5) w.y = rnd(780, 840); HUD.say('Something big is down there...', 2); }
-        if (w.on > 0) { w.on -= dt; w.x += Math.cos(st.t * 3) * 130 * dt; w.y += Math.sin(st.t * 3) * 60 * dt; if (Math.random() < dt * 12) FX.bubbles(w.x, w.y, 2); if (w.on <= 0) { w.on = 0; w.t = 15; const o = st.put('catfish', w.x, w.y); o.st = 'fly'; o.vz = 640; o.vx = rnd(-120, 120); o.vy = 0; o.vr = 2.2; Sfx.play('ttSplosh'); FX.splash(w.x, w.y, 3, '#e0f6ff'); fxShake(0.3); } }
+        if (w.on > 0) { w.on -= dt; w.x += Math.cos(st.t * 3) * 130 * dt; w.y += Math.sin(st.t * 3) * 60 * dt; if (Math.random() < dt * 12) FX.bubbles(w.x, w.y, 2); if (w.on <= 0) { w.on = 0; w.t = 15; const o = st.put('catfish', w.x, w.y); o.st = 'fly'; o.vz = 640; o.vx = rnd(-120, 120); o.vy = 0; o.vr = 2.2; Sfx.play('ttSplosh'); GALE.splash(w.x, w.y, 3); fxShake(0.3); } }
       },
       late: [['catfish', 0, 0]], earth: () => 'sand', earths: ['sand'], pics() { for (let k = 0; k < 3; k++) { TAG.pic.ripple(k); TAG.pic.flash(k); } TAG.pic.shade(); },
       under(st) {

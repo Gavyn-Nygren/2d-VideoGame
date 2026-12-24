@@ -52,7 +52,7 @@
     if (T.held.length > 26) { const s = T.held.reduce((a, b) => (b.m < a.m ? b : a)); T.held.splice(T.held.indexOf(s), 1); T.base += s.m; s.st = 'gone'; }
     const big = q.need >= 3; if (G.time - (T.snd || 0) > 0.07) { T.snd = G.time; Sfx.play('ttSuck', 1.5 - q.need * 0.16); } if (q.say && Math.random() < (big ? 1 : 0.6)) Sfx.play(q.say);
     if (big) { fxShake(0.16 + 0.05 * q.need); FX.dust(o.x, o.y, 0, 12, st.place.dust); if (st.t - (T.bigT || -9) > 1.6 || q.need > 3) { T.bigT = st.t; FX.word(['', '', '', 'BIG ONE!', 'HUGE!', 'WHAAAT?!'][q.need], T.x, T.y - T.h * 0.6, PCOL[T.id], 22 + q.need * 3); } rumble(T.id, 0.3, 0.5, 180); } else if (q.need === 2) fxShake(0.05);
-    if (q.wash) { FX.splash(o.x, o.y - 60, 3, '#cfeeff'); }
+    if (q.wash) { GALE.splash(o.x, o.y - 60, 3); }
     if (q.fuel) { T.fire = 7; st.fires.push({ x: o.x, y: o.y, t: 6 }); FX.boom(o.x, o.y - 20, 1.2); Sfx.play('ttFire'); if (!st.said.fire) { st.said.fire = 1; HUD.say('Fire twister! One grade bigger is enough now', 3); } }
     weigh(T);
   }
@@ -129,7 +129,7 @@
       if (o.st === 'held' || o.st === 'shot' || o.st === 'gone') continue; const q = KIND[o.k]; if (o.safe > 0) o.safe -= dt;
       if (o.st === 'fly') {
         o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= 1000 * dt; o.z += o.vz * dt; o.rot += o.vr * dt;
-        if (o.z <= 0 && o.vz < 0) { o.z = 0; const wet = st.place.water && st.place.water(o.x, o.y); if (wet) FX.splash(o.x, o.y, 0.6, '#e0f6ff'); else FX.dust(o.x, o.y, 0, 3, st.place.dust); if (o.hard && q.need >= 2 || q.need >= 3 && q.into && o.vz < -300) { smash(st, o); continue; } if (Math.abs(o.vz) > 220 && !wet) { o.vz *= -0.35; o.vx *= 0.5; o.vy *= 0.5; } else { o.st = 'stand'; o.vx = o.vy = 0; o.rot = 0; o.hard = false; } o.x = clamp(o.x, TAG.X0, TAG.X1); o.y = clamp(o.y, TAG.Y0 + 10, TAG.Y1); }
+        if (o.z <= 0 && o.vz < 0) { o.z = 0; const wet = st.place.water && st.place.water(o.x, o.y); if (wet) GALE.splash(o.x, o.y, 0.6); else FX.dust(o.x, o.y, 0, 3, st.place.dust); if (o.hard && q.need >= 2 || q.need >= 3 && q.into && o.vz < -300) { smash(st, o); continue; } if (Math.abs(o.vz) > 220 && !wet) { o.vz *= -0.35; o.vx *= 0.5; o.vy *= 0.5; } else { o.st = 'stand'; o.vx = o.vy = 0; o.rot = 0; o.hard = false; } o.x = clamp(o.x, TAG.X0, TAG.X1); o.y = clamp(o.y, TAG.Y0 + 10, TAG.Y1); }
         if (o.safe > 0 || o.z > 90) continue;
       }
       if (!on) continue; o.wob = Math.max(0, o.wob - dt * 3);
