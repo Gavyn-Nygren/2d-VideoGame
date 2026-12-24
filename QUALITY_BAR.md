@@ -50,8 +50,9 @@ hand-ups over walls (1-2 is the exception): use lifts, ladders, see-saws, winche
 Everything is original: no real brands, characters or songs. Worlds 32 (comic) and 40 (ink) keep their own drawing styles.
 World 1 is drawn by hand (`drawn: true`, the `js/quill*.js` kit; "The hand-drawn look" in `GAME_NOTES.md`).
 
-**Speed**: a picture is painted once and copied; say `Pictures.still(cv)` when it is finished; a store never drops what is on the
-screen. The loading screen plays a level unseen before it opens ("Speed and loading" in `GAME_NOTES.md`): keep all state in `G.mst`.
+**Speed**: a picture is painted once, for the real size of the screen (`Pictures.finest`, not a fixed 2 or 3), and copied; say
+`Pictures.still(cv)` when it is finished; a store never drops what is on the screen. Run `tools/speed/loose.js` and `again.js` on a
+new level. The loading screen plays a level unseen before it opens ("Speed and loading" in `GAME_NOTES.md`): keep all state in `G.mst`.
 
 ## The tools you build with
 
