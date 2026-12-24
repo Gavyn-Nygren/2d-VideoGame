@@ -91,13 +91,14 @@
     // in the air, or standing where the partner will come down on the other end: keep to your own end
     if (M.fly[p.id] && !p.grounded) { const s = st.side || Math.sign(x - b.x); return air(p, col(s), 5); }
     if (b.on[p.id]) st.side = Math.sign(x - b.x) || 1;
-    const flying = !!M.fly[o.id] || (o.alive && !o.grounded && Math.abs(seesawCx(o) - b.x) < b.half + 60 && feet(o) < b.fl - 40);
+    const flying = !!M.fly[o.id] || !(Math.abs(o.x - p.x) < 26 && feet(o) > p.y - 70) && // (hopping about on the computer's head is not flying)
+      (o.alive && !o.grounded && Math.abs(seesawCx(o) - b.x) < b.half + 60 && feet(o) < b.fl - 40);
     if (b.slam && b.on[p.id]) { out.jump = tap(p); return out; }
     // (whichever end the person has chosen, the other one is the computer's; as long as they are up in the air nothing changes)
     const theirs = !o.alive || M.fly[o.id] ? null : onB(b, o, 1) || N(o) > 49 ? false : N(o) < 47 ? true : null;
     const right = info.partnerCpu ? p.id === 0 : settle(st, 'rt', theirs, dt, 0.6, true); st.right = right;
     // the partner's weight has swung this end up: hop onto it from below, then hop on it to throw them
-    if (right && (b.t < -0.5 || cpuFor(st, 'even', b.on[p.id] && onB(b, o, -1) && Math.abs(b.t) < 0.3, dt) > 2.5) && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
+    if (right && (b.t < -0.5 || cpuFor(st, 'even', b.on[p.id] && onB(b, o, -1) && b.t < 0.34, dt) > 2.5) && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
       cpuSteer(out, p, col(1), 5); const hop = b.on[p.id] ? cpuFor(st, 'hop', onB(b, o, -1), dt) > 0.3 : p.grounded; out.jump = p.grounded ? hop && tap(p) : p.vy < 0; return out;
     }
     if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) {
@@ -107,7 +108,7 @@
     if (b.on[p.id] && flying) { cpuSteer(out, p, col(st.side), 5); return out; }
     // fell off the ledge onto the hall floor: no way back up on this side, so hop on the high end instead
     if (x > 40 * T + 8 && feet(p) > 37 * T) {
-      const c = col(-1), ready = onB(b, o, 1) && b.t > -0.3 && Math.abs(x - c) < 12; // (both on it and level: a hop is enough to throw them)
+      const c = col(-1), ready = onB(b, o, 1) && b.t > -0.34 && Math.abs(x - c) < 12; // (both on it and level: a hop is enough to throw them)
       cpuSteer(out, p, c, 5);
       if (!p.grounded) out.jump = p.vy < 0; else if (b.on[p.id] ? cpuFor(st, 'hop', ready, dt) > 0.3 : Math.abs(x - c) < 30) out.jump = tap(p); return out;
     }

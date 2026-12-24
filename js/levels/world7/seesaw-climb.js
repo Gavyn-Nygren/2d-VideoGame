@@ -168,7 +168,8 @@ MODES.seesaw = {
     if (b.dead) { for (const m of b.m) m.off = true; b.fv += 1300 * dt; b.fy += b.fv * dt; b.fa += b.fr * dt; return; }
     const any = b.on[0] || b.on[1]; b.idle = any ? 0 : b.idle + dt; b.wob = Math.max(0, b.wob - dt * 2.4);
     if (b.slam) { b.t = approach(b.t, b.slam.s, dt / 0.036); if (b.t === b.slam.s) { const q = b.slam; b.slam = null; this.move(b, ps); this.fire(st, b, q); return; } }
-    else if (any) { let load = 0; ps.forEach((p, k) => { if (b.on[k]) load += clamp((seesawCx(p) - b.x) / b.half, -1, 1); }); if (Math.abs(load) > 0.06) b.t = approach(b.t, clamp(load * 2.2, -1, 1), dt * (b.plank ? 4.2 : 2.8)); }
+    else if (any) { let load = 0; ps.forEach((p, k) => { if (b.on[k]) load += clamp((seesawCx(p) - b.x) / b.half, -1, 1); }); if (Math.abs(load) > 0.06) b.t = approach(b.t, clamp(load * 2.2, -1, 1), dt * (b.plank ? 4.2 : 2.8)); else if (!b.plank && b.on[0] && b.on[1]) b.t = approach(b.t, 0, dt * 0.8); } // (two of the same weight: it comes level)
+   
     else if (b.idle > 0.9) b.t = approach(b.t, b.home, dt * 1.7);
     this.move(b, ps);
   },
@@ -199,7 +200,7 @@ MODES.seesaw = {
     ps.forEach((p, k) => {
       st.vyWas[k] = p.grounded ? 0 : p.vy; st.jp[k] = p.pendingJump ? 0 : st.jp[k] + dt; const q = st.late[k];
       if (q) { q.t -= dt; if (p.pendingJump) { p.pendingJump = false; p.vy = -Math.sqrt(p.vy * p.vy + 2 * PHYS.g * q.H * (SEESAW.big - 1)); this.sup(st, p); st.late[k] = null; } else if (q.t <= 0) st.late[k] = null; }
-      if (st.kick[k]) { if (p.grounded || !p.alive || p.vy > 650) st.kick[k] = 0; else p.vx = st.kick[k]; }
+      if (st.kick[k]) { if (p.grounded || !p.alive || p.vy > 650) st.kick[k] = 0; else if (st.gb.state === 'done' && !st.chase && p.y < 12 * T) { st.kick[k] = 0; p.vx *= 0.2; } else p.vx = st.kick[k]; }
       const f = st.fly[k]; if (f) { f.t += dt; if (p.vy < -320 && f.t < 0.9 && Math.floor(f.t * 40) !== Math.floor((f.t - dt) * 40)) FX.trail(p); }
     });
     this.works(st, dt); for (const w of st.wts) this.wtStep(st, w, dt); if (st.sl.state === 'go') this.slide(st, dt);
@@ -246,12 +247,22 @@ MODES.seesaw = {
       if (g.both > 0.45 && g.t > 1.2) { g.state = 'fall'; g.side = -s; g.v = 0; g.t = 0; g.x0 = g.x; Sfx.play('seesawCrack'); FX.shards(g.x, g.y, 18, ['#8a5a35', '#c98b4e', '#d9c39a'], 260); fxShake(0.3); Cam.show(36 * T, 13 * T, 24 * T, 28 * T, 0.75); }
     } else if (g.state === 'fall') {
       g.v += 1700 * dt; g.y += g.v * dt; g.x = g.x0 + g.side * (b.half - 26) * Math.min(1, g.t / 0.7); g.a = approach(g.a, 0, dt); ps.forEach(p => { p.vx = 0; p.gaze = [0, -1]; });
-      if (g.y + 186 >= b.fl - 52) { g.state = 'done'; g.t = 0; b.t = g.side; b.slam = null; this.move(b, ps); FX.boom(g.x, b.fl - 20, 1.3); FX.shards(g.x, b.fl, 30, ['#a79fae', '#756b83', '#c98b4e'], 520); hitStop(0.12); Sfx.play('seesawGong'); Sfx.play('seesawBoing', 0.6); fxShake(0.6); G.level.key = null; ps.forEach((p, k) => { this.launch(st, p, 7.6 * T + k * 14, 0); }); st.shot = 0.001; }
+      if (g.y + 186 >= b.fl - 52) { g.state = 'done'; g.t = 0; b.t = g.side; b.slam = null; this.move(b, ps); FX.boom(g.x, b.fl - 20, 1.3); FX.shards(g.x, b.fl, 30, ['#a79fae', '#756b83', '#c98b4e'], 520); hitStop(0.12); Sfx.play('seesawGong'); Sfx.play('seesawBoing', 0.6); fxShake(0.6); G.level.key = null; this.shoot(st, b, ps); st.shot = 0.001; }
     } else if (g.state === 'done') {
+      // (whoever is still down here: the bell rocks on the plank and throws once more)
+      const left = ps.filter(p => p.alive && p.grounded && p.y > 14 * T && seesawFeet(p) < 42 * T && p.x > 32 * T && p.x < 62 * T); g.miss = left.length && g.t > 1 ? (g.miss || 0) + dt : 0;
+      if (g.miss > 0.7) { g.miss = 0; b.wob = 1; fxShake(0.4); Sfx.play('seesawGong'); Sfx.play('seesawBoing', 0.6); FX.dust(g.x, b.fl, 0, 12); this.shoot(st, b, left); }
       g.y = Math.min(b.fl - 176, g.y + 200 * dt); g.rot = approach(g.rot, g.side * 0.2, dt * 2);
       if (!st.glass && ps.some(p => p.y < 13 * T)) { st.glass = true; Sfx.play('seesawGlass'); FX.flash(43 * T, 12 * T, 160, '#fff6d8', 0.2); FX.shards(42 * T, 12 * T, 34, ['#ff9d8a', '#ffe08a', '#9fd0ff', '#c9f0b0', '#ffffff'], 620); FX.shards(45 * T, 12 * T, 30, ['#ff9d8a', '#ffe08a', '#9fd0ff', '#ffffff'], 520); fxShake(0.35); hitStop(0.05); }
       if (st.glass && !st.chase && g.t > 1.5) { st.chase = 'run'; st.front = 24 * T; HUD.chapter('Run!', 'The tower is coming down'); Sfx.play('seesawRumble'); }
     }
+  },
+
+  // the great bell shoots them out through the roof: side by side, so nobody bumps their head on the other one's feet
+  shoot(st, b, who) {
+    const [p, q] = who; if (q && Math.abs(p.x - q.x) < 26) { const m = clamp((p.x + q.x) / 2, b.x - b.half + 4, b.x + b.half - 26), l = p.x <= q.x ? p : q, r = l === p ? q : p; l.x = m - 13; r.x = m + 13; l.y = r.y = Math.max(l.y, r.y) - 1; }
+    // (from the right end the way out through the glass is up and to the left)
+    who.forEach(p => { this.launch(st, p, 7.6 * T + p.id * 14, seesawCx(p) > 47.6 * T ? (46 * T - seesawCx(p)) / 0.58 : 0); });
   },
 
   // ---------- the chase over the roofs
