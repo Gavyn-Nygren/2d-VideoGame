@@ -160,9 +160,16 @@ Object.assign(SIEGEA, {
   back(st) { // the castle in the sky is behind everything while it is far off
   },
   roads(st) {
-    const up = st.keep && st.keep.up; if (st._roads && st._up === up) return st._roads; st._up = up; const f = x => (x > CANNON_MOAT[0] - 2 && x < CANNON_MOAT[1] + 2 ? 776 : Math.min(cannonGround(x, st), 760 + 20)), F = cols => (c, x, y, h) => { if (h % 3 === 0) Brush.flowers(c, x - 12, x + 12, () => y + 1, cols, h, 12, 0.9); else if (h % 7 === 1) Brush.rock(c, x, y + 4, 15, { mid: '#9a8f86' }, h); else if (h % 5 === 2) Brush.grass(c, x - 14, x + 14, () => y + 2, 12, ['#6b8440', '#a5ad58'], h); };
+    const up = st.keep && st.keep.up ? 1 : 0, L = st._lanes || (st._lanes = []);
+    // (while the castle is being shot at: the ground without it, a piece a frame, so that it is there when the castle goes up)
+    if (!up && st.stop === 3) { const q = L[1] || (L[1] = this.lanes(st, 1)), V = Cam.view(), a = Math.floor((V.x - 20) / Slope.CW), n = Math.ceil(V.w / Slope.CW) + 2, i = a + (st._ahead = ((st._ahead || 0) + 1) % n); if ((i + 1) * Slope.CW > 3320 && i * Slope.CW < 5010) Slope.piece(q[2], i, Math.min(Pictures.finest, Math.max(1, canvas.width / W * Math.max(1, Cam.art()))), true); }
+    return L[up] || (L[up] = this.lanes(st, up));
+  },
+  // (up: the castle has been pulled out of the ground. Its hole has to be in the pictures the painters make long before)
+  lanes(st, up) {
+    const at = { bridge: st.bridge, keep: { up } }, f = x => (x > CANNON_MOAT[0] - 2 && x < CANNON_MOAT[1] + 2 ? 776 : Math.min(cannonGround(x, at), 760 + 20)), F = cols => (c, x, y, h) => { if (h % 3 === 0) Brush.flowers(c, x - 12, x + 12, () => y + 1, cols, h, 12, 0.9); else if (h % 7 === 1) Brush.rock(c, x, y + 4, 15, { mid: '#9a8f86' }, h); else if (h % 5 === 2) Brush.grass(c, x - 14, x + 14, () => y + 2, 12, ['#6b8440', '#a5ad58'], h); };
     const R = (o, look, id, cols) => Slope.make(Object.assign({ f, look, depth: 190, id: 'siege' + id, deco: F(cols) }, o)), gold = { base: 'meadow', grass: '#b3a34a', grass2: '#7d7838' }, court = { base: 'meadow', grass: '#8a9f4e', grass2: '#5d7c40' };
-    st._roads = [R({ x1: CANNON_MOAT[0] + 4 }, 'meadow', 'a', ['#d9ab48', '#f3ead2', '#b85a4a']), R({ x0: CANNON_MOAT[1] - 4, to: 3320 }, court, 'b', ['#f3ead2', '#d9ab48', '#8d7fa6']), R({ from: 3320, to: 5010 }, gold, up ? 'c2' : 'c1', ['#f4e4ba', '#d99b3b', '#b9563a']), R({ from: 5010, x1: CANNON_CLIFF }, { base: 'meadow', grass: '#a08a4e', grass2: '#6d633c' }, 'd', ['#f4e4ba', '#c9885a', '#9a86a6'])]; return st._roads;
+    return [R({ x1: CANNON_MOAT[0] + 4 }, 'meadow', 'a', ['#d9ab48', '#f3ead2', '#b85a4a']), R({ x0: CANNON_MOAT[1] - 4, to: 3320 }, court, 'b', ['#f3ead2', '#d9ab48', '#8d7fa6']), R({ from: 3320, to: 5010 }, gold, up ? 'c2' : 'c1', ['#f4e4ba', '#d99b3b', '#b9563a']), R({ from: 5010, x1: CANNON_CLIFF }, { base: 'meadow', grass: '#a08a4e', grass2: '#6d633c' }, 'd', ['#f4e4ba', '#c9885a', '#9a86a6'])];
   },
   /* ---------- rubble ---------- */
   tile(i) { let q = this.tiles.get(i); if (!q) { const cv = document.createElement('canvas'); cv.width = 512 * this.K; cv.height = 220 * this.K; const c = cv.getContext('2d'); c.scale(this.K, this.K); q = { cv, c, x: i * 512, y: Math.min(...[0, 128, 256, 384, 511].map(d => Math.min(780, cannonGround(i * 512 + d, G.mst)))) - 130 }; this.tiles.set(i, q); if (this.tiles.size > 16) this.tiles.delete(this.tiles.keys().next().value); } return q; },
@@ -228,20 +235,30 @@ Object.assign(SIEGEA, {
     ctx.save(); ctx.translate(B.hinge[0], B.hinge[1]); ctx.rotate(a); blitSprite(CPEN.sp('bridge', 160, 30, 6, 15, c => { const ink = CPEN.INK; QB.boards(c, -2, -8, 150, 16, '#83603f', 6, { row: 8 }); Quill.ink(c, CPEN.box(-2, -8, 150, 16), 1.9, ink, { seed: 3, wob: 0.3 }); for (const x of [8, 42, 76, 110, 140]) { const B = CPEN.box(x - 3.4, -9.4, 6.8, 18.8); Quill.fill(c, B, '#5a5654'); c.fillStyle = 'rgba(255,240,210,0.35)'; c.fillRect(x + 0.8, -9, 1.6, 18); Quill.ink(c, B, 1.1, ink, { seed: x, wob: 0.08 }); for (const y of [-5, 5]) CPEN.ball(c, x, y, 1.4, '#a39c93', { w: 0.5 }); } CPEN.ball(c, 144, 0, 4, '#6b6763', { w: 1.2 }); }), 0, 0); ctx.restore();
   },
   bell(st) { const L = st.bell; if (L.off) return; Quill.bare(() => { ctx.save(); ctx.translate(L.x, L.y - 6); blitSprite(CPEN.sp('yoke', 70, 24, 35, 12, c => { QB.beam(c, -33, 0, 33, 0, 7, '#6b4a30', 3); for (const x of [-30, 30]) CPEN.ball(c, x, 0, 3.4, '#6b6763', { w: 1 }); const B = CPEN.box(-6, -5, 12, 10); Quill.fill(c, B, '#5a5654'); Quill.ink(c, B, 1.1, CPEN.INK, {}); }), 0, 0); ctx.rotate(L.a); this.bellAt(0, 3); ctx.restore(); }); },
-  bellAt(x, y) { blitSprite(CPEN.sp('bell', 60, 62, 30, 6, c => CPEN.bell(c, 44), 1.4), x, y); },
+  bellAt(x, y) { blitSprite(this.bellS(), x, y); },
+  bellS() { return CPEN.sp('bell', 60, 62, 30, 6, c => CPEN.bell(c, 44), 1.4); },
   // the castle's own door, carried by three geese; it splits a little more with every hit
   doorP(c, hp) { const ink = CPEN.INK, P = CPEN.path([[-15, 54], [-15, -40], [-15, -56, 0, -56], [15, -56, 15, -40], [15, 54]]); c.save(); P.on(c); c.clip(); QB.boards(c, -16, -57, 32, 112, '#7d5638', 7, { row: 8, up: true, nails: 0 }); c.restore(); Quill.ink(c, P, 2, ink, { seed: 3, wob: 0.3 }); for (const y of [-36, 0, 38]) { const B = CPEN.box(-16, y - 4, 32, 8); Quill.fill(c, B, '#55514f'); c.fillStyle = 'rgba(255,240,210,0.32)'; c.fillRect(-16, y - 4, 32, 2); Quill.ink(c, B, 1.1, ink, { wob: 0.1 }); for (const x of [-11, 0, 11]) CPEN.ball(c, x, y, 1.9, '#a39c93', { w: 0.6 }); } c.strokeStyle = ink; c.lineWidth = 4; c.beginPath(); c.arc(7, 18, 4.8, 0, 6.3); c.stroke(); c.strokeStyle = '#b98d3e'; c.lineWidth = 2; c.stroke(); CPEN.ball(c, 7, 12.6, 2.4, '#b98d3e', { w: 0.8 }); for (let i = hp; i < 3; i++) { const y = i * 30 - 50; Quill.line(c, [-13, y, -3, y + 12, 3, y + 6, 12, y + 24], 4.2, '#1d1416', { a: 0.1, b: 0.1, wob: 0.6 }); Quill.lines(c, [[-9, y + 8, -12, y + 15], [2, y + 8, 5, y - 2]], 1.2, ink, {}); } },
+  doorS(hp) { return CPEN.sp('door' + hp, 50, 128, 25, 64, c => this.doorP(c, hp), 1.3); },
   door(st, t) {
-    const D = st.door; if (!D || !Cam.see(D.x, D.y, 260)) return; const gone = D.hp <= 0, u = D.fall || 0; if (!gone) { for (const [dx, dy] of [[-15, -96], [13, -104], [0, -122]]) CPEN.rope(D.x, D.y - 52, D.x + dx, D.y + dy + 8, 0, 1.6); ctx.save(); ctx.translate(D.x, D.y); ctx.rotate(Math.sin(t * 2) * 0.05 + Math.sin(D.hit * 20) * D.hit * 0.14); blitSprite(CPEN.sp('door' + D.hp, 50, 128, 25, 64, c => this.doorP(c, D.hp), 1.3), 0, 0); ctx.restore(); }
+    const D = st.door; if (!D || !Cam.see(D.x, D.y, 260)) return; const gone = D.hp <= 0, u = D.fall || 0; if (!gone) { for (const [dx, dy] of [[-15, -96], [13, -104], [0, -122]]) CPEN.rope(D.x, D.y - 52, D.x + dx, D.y + dy + 8, 0, 1.6); ctx.save(); ctx.translate(D.x, D.y); ctx.rotate(Math.sin(t * 2) * 0.05 + Math.sin(D.hit * 20) * D.hit * 0.14); blitSprite(this.doorS(D.hp), 0, 0); ctx.restore(); }
     for (const [i, dx, dy] of [[0, -15, -96], [1, 13, -104], [2, 0, -122]]) GEESE.draw(D.x + dx + (gone ? (i - 1) * u * 190 + u * 60 : 0), D.y + dy + 16 - (gone ? u * u * 90 + u * 100 : 0), { fly: true, s: 0.9, seed: i + 2, shock: gone ? 1 : 0, face: gone ? 1 : -1 });
   },
   /* ---------- the castle in the sky ---------- */
   keep(st, t) {
     const K = st.keep, b = K.b; if (!b.full && !K.gone && Cam.see(b.x + 138, b.y - 120, 1600)) this.build(b, 'soon'); if (K.gone || !K.up && !Cam.see(b.x + 138, b.y - 120, 330) || K.up && !Cam.see(b.x + 138, b.y - 120, 460)) { return; }
     if (K.up) { // its lump of earth, with roots
-      for (const r of st.ropes) this.team(st, r, t); ctx.save(); ctx.translate(b.x + 138, b.y - 110); ctx.rotate(K.rot); blitSprite(CPEN.sp('earth', 340, 160, 170, -92, c => this.earth(c), 1.2), 0, 0); ctx.restore(); }
+      for (const r of st.ropes) this.team(st, r, t); ctx.save(); ctx.translate(b.x + 138, b.y - 110); ctx.rotate(K.rot); blitSprite(this.earthS(), 0, 0); ctx.restore(); }
     this.drawBuilding(b, st);
-    if (st.cat || !K.up) { const u = st.cat ? st.cat.t : 0, a = u < 0.7 ? -0.5 - u * 1.1 : u < 0.86 ? -1.27 + (u - 0.7) * 12 : Math.max(-0.5, 0.65 - (u - 0.86) * 1.1); if (st.stop === 3 && !K.up) { ctx.save(); ctx.translate(b.x + 30, b.y - 180); blitSprite(CPEN.sp('catfoot', 50, 34, 25, 28, c => { QB.beam(c, -16, 0, 1, -21, 6, '#7a5638', 3); QB.beam(c, 16, 0, -1, -21, 6, '#7a5638', 4); QB.beam(c, -18, 1, 18, 1, 6, '#6b4a30', 5); CPEN.ball(c, 0, -18, 3.6, '#6b6763', { w: 1 }); }), 0, 0); ctx.translate(0, -18); ctx.rotate(-a); blitSprite(CPEN.sp('catarm', 80, 50, 60, 32, c => { QB.beam(c, 15, 7, -40, -16, 5.4, '#8a6a45', 6); for (const u of [0.2, 0.5, 0.8]) Quill.line(c, [15 - 55 * u - 1.5, 7 - 23 * u - 4, 15 - 55 * u + 1.5, 7 - 23 * u + 4], 2, '#d8c190', { a: 0, b: 0 }); CPEN.form(c, CPEN.path([[-52, -20], [-51, -8, -42, -8], [-33, -8, -32, -20]]), '#6b4a30', { w: 1.4, size: [4, 10] }); CPEN.form(c, CPEN.box(8, 3, 14, 13), '#7d7f7a', { w: 1.3, size: [4, 10] }); }), 0, 0); if (st.cat && st.cat.kind) THINGS.draw(st.cat.kind, -42, -25, 0.8, t); ctx.restore(); } }
+    if (st.cat || !K.up) { const u = st.cat ? st.cat.t : 0, a = u < 0.7 ? -0.5 - u * 1.1 : u < 0.86 ? -1.27 + (u - 0.7) * 12 : Math.max(-0.5, 0.65 - (u - 0.86) * 1.1); if (st.stop === 3 && !K.up) { ctx.save(); ctx.translate(b.x + 30, b.y - 180); blitSprite(CPEN.sp('catfoot', 50, 34, 25, 28, c => { QB.beam(c, -16, 0, 1, -21, 6, '#7a5638', 3); QB.beam(c, 16, 0, -1, -21, 6, '#7a5638', 4); QB.beam(c, -18, 1, 18, 1, 6, '#6b4a30', 5); CPEN.ball(c, 0, -18, 3.6, '#6b6763', { w: 1 }); }), 0, 0); ctx.translate(0, -18); ctx.rotate(-a); blitSprite(this.catarmS(), 0, 0); if (st.cat && st.cat.kind) THINGS.draw(st.cat.kind, -42, -25, 0.8, t); ctx.restore(); } }
+  },
+  catarmS() { return CPEN.sp('catarm', 80, 50, 60, 32, c => { QB.beam(c, 15, 7, -40, -16, 5.4, '#8a6a45', 6); for (const u of [0.2, 0.5, 0.8]) Quill.line(c, [15 - 55 * u - 1.5, 7 - 23 * u - 4, 15 - 55 * u + 1.5, 7 - 23 * u + 4], 2, '#d8c190', { a: 0, b: 0 }); CPEN.form(c, CPEN.path([[-52, -20], [-51, -8, -42, -8], [-33, -8, -32, -20]]), '#6b4a30', { w: 1.4, size: [4, 10] }); CPEN.form(c, CPEN.box(8, 3, 14, 13), '#7d7f7a', { w: 1.3, size: [4, 10] }); }); },
+  earthS() { return CPEN.sp('earth', 340, 160, 170, -92, c => this.earth(c), 1.2); },
+  honkballS() { return CPEN.sp('honkball', 108, 110, 54, 94, c => this.honkball(c), 1.3); },
+  // what only comes up later, for the painters (js/painters.js)
+  pictures() {
+    this.bellS(); this.catarmS(); this.earthS(); this.honkballS(); for (const hp of [3, 2, 1]) this.doorS(hp); SHELLY.pictures(); const st = G.mst; if (st.keep) this.lanes(st, true)[2].draw({ x: 3320, y: 0, w: 1690, h: 1000 });
+    for (const o of [{ fly: true, s: 0.9 }, { shock: 1 }]) GEESE.draw(0, 0, o); for (const o of [{ fly: true, call: true }, { fly: true, scared: true }, { scared: true }, { call: true }, { shake: true }]) GEESE.honk(0, 0, o);
   },
   // the lump of ground the castle tore out: turf over soil, stones, roots hanging out of it
   earth(c) {
@@ -267,7 +284,7 @@ Object.assign(SIEGEA, {
   poses(st) {
     const F = st.fire, tr = st.tor; G.players.forEach((p, k) => { const h = st.hero[k], me = F && F.id === k; p.pose = null; p.hands = null; p.mood = null; p.gaze = null; p.rot = 0; p.noShade = false; p.tilt = 0;
       if (me && F.s === 'in') { p.pose = 'none'; p.rot = (90 - st.gun.a) * Math.PI / 180 * 0.6; p.mood = 'wow'; p.noShade = true; return; } if (me && F.s === 'fly') { p.pose = 'none'; p.hands = [[-5, -34], [5, -36]]; p.rot = Math.PI / 2 + F.rot; p.mood = 'wow'; p.noShade = true; return; } if (me && F.s === 'back') { p.pose = 'hang'; p.mood = 'sad'; p.noShade = true; return; }
-      if (F && (F.s === 'grab' || F.s === 'end')) { p.pose = 'cheer'; p.mood = 'happy'; if (me) p.noShade = F.s === 'grab'; else if (st.seat === k) { p.pose = 'sit'; p.hands = [[-10, -34], [10, -34 - Math.abs(Math.sin(st.clock * 9)) * 5]]; } return; }
+      if (F && (F.s === 'grab' || F.s === 'end')) { p.pose = 'cheer'; p.mood = 'happy'; if (me) p.noShade = true; /* (up in the air, then on the round barrel) */ else if (st.seat === k) { p.pose = 'sit'; p.hands = [[-10, -34], [10, -34 - Math.abs(Math.sin(st.clock * 9)) * 5]]; } return; }
       if (st.seat === k) { const a = st.gun.a * Math.PI / 180; p.pose = 'sit'; p.face = 1; p.hands = [[9, -10 + a * 5], [12, -14 + a * 5]]; p.gaze = [1, clamp(-a * 1.2, -1, 1)]; p.tilt = -st.gun.kick * 0.18; p.mood = p.stun > 0 ? 'wow' : st.gun.kick > 0.2 ? 'happy' : st.raid && st.raid.s === 'sit' ? 'sad' : 'fierce'; return; }
       if (h.carry) { p.pose = 'carry'; p.mood = h.carry === 'bomb' ? h.fuse < 1.8 ? 'scared' : 'wow' : null; } else if (h.swing > 0) { p.hands = [[(p.face || 1) * 12, -16], [(p.face || 1) * 9, -10]]; p.mood = 'fierce'; } if (st.phase === 'won' && !h.carry) { p.pose = 'cheer'; p.mood = 'happy'; } });
   },
@@ -283,7 +300,7 @@ Object.assign(SIEGEA, {
     for (const f of st.air) { THINGS.draw(f.kind, f.x, f.y, 1, t, f.rot); }
   },
   honkHere(st, H, q, t) {
-    const F = st.fire; if (H.s === 'float') { for (const d of [-12, 0, 12]) CPEN.rope(q.x + d * 0.6, q.y - 58, q.x + d * 1.3, q.y - 30, 0, 1.4, '#c9ac78'); blitSprite(CPEN.sp('honkball', 108, 110, 54, 94, c => this.honkball(c), 1.3), q.x, q.y - 66); GEESE.honk(q.x, q.y + 10, { fly: true, call: Math.sin(t * 2) > 0.3 }); }
+    const F = st.fire; if (H.s === 'float') { for (const d of [-12, 0, 12]) CPEN.rope(q.x + d * 0.6, q.y - 58, q.x + d * 1.3, q.y - 30, 0, 1.4, '#c9ac78'); blitSprite(this.honkballS(), q.x, q.y - 66); GEESE.honk(q.x, q.y + 10, { fly: true, call: Math.sin(t * 2) > 0.3 }); }
     else if (H.s === 'spin') GEESE.honk(q.x, q.y, { fly: true, scared: true, crown: false, rot: t * 5, face: 1 }); else if (H.s === 'flee') GEESE.honk(q.x, q.y, { fly: true, scared: true, face: 1 }); else GEESE.honk(q.x, q.y, { call: Math.sin(t * 1.7) > 0.72, shake: Math.sin(t * 0.8) > 0.4, scared: st.phase === 'won' || H.jump > 0 });
   },
   // the dots along the way of the next shot

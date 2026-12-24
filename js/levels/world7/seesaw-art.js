@@ -14,6 +14,11 @@
 const SEESAW_COL = { stone: '#ab9b83', trim: '#c9b894', dark: '#7b6c5d', oak: '#7a5538', oak2: '#64452f', brass: '#b48a3e', iron: '#565352', red: '#a3492f', slate: '#4c5a72', green: '#4d6f5c', brick: '#a5654c' };
 
 const SEESAWart = {
+  // what looks different later on: here by name, so that the painters (js/painters.js) can be told of it before it happens
+  curbS(broken) { return CPEN.sp('sawcurb' + (broken ? 1 : 0), 282, 54, 6, 30, this.curb(broken)); },
+  leverS(on) { return CPEN.sp('sawlever' + (on ? 1 : 0), 26, 56, 13, 48, c => { QB.beam(c, 0, 0, 0, -34, 5, SEESAW_COL.oak, 3); CPEN.ball(c, 0, -37, 7.4, on ? '#8c9a48' : '#b04a36', { w: 1.2 }); }); },
+  bellS(rung) { return CPEN.sp('sawbell' + (rung ? 1 : 0), 66, 68, 33, 8, c => CPEN.bell(c, 50, rung ? '#c2933f' : '#6f7268')); },
+  pictures() { this.curbS(true); this.leverS(true); this.bellS(true); for (let i = 0; i < SEESAWfolk.who.length; i++) for (const pose of [0, 1, 2]) SEESAWfolk.pic(i, pose); },
   // ---------- the seesaw
   plank(half) { return c => {
     const w = half * 2 + 8, ink = CPEN.INK, B = CPEN.path([[-w / 2, 0], [w / 2, 0], [w / 2, 4], [half * 0.72, 11], [-half * 0.72, 11], [-w / 2, 4]]); // (planed thinner towards its ends, so that the low end lies flat on the floor)
@@ -340,13 +345,15 @@ const SEESAWfolk = {
     if (pose === 2) { arm(7, -37, 17, -45, 18, -61); if (o.hat) { c.save(); c.translate(21, -60); c.rotate(0.5); this.hat(c, o.hat, '#5d4a3c'); c.restore(); } else if (o.prop) { c.save(); c.translate(19, -66); c.scale(0.86, 0.86); this.prop(c, o.prop); c.restore(); } }
     else if (pose === 1) { arm(7, -37, 18, -40, 27, -50); } else { if (o.prop) { c.save(); c.translate(15, o.prop === 'basket' ? -17 : o.prop === 'lute' ? -26 : -24); this.prop(c, o.prop); c.restore(); } arm(7, -37, 9, -28, o.prop === 'lute' ? 12 : 13, o.prop === 'basket' ? -29 : -24); }
   },
+  pic(i, pose) { return CPEN.sp('sawfolk' + i + pose, 92, 108, 44, 100, c => this.paint(c, i, pose)); },
   draw(st) {
-    const t = reduceMotion ? 0 : G.clock, up = st.leap[0] || st.leap[1], x0 = SEESAW.hay.x, gy = SEESAW.gy; this.who.forEach((o, i) => { const pose = st.done ? 2 : up ? 1 : 0, j = st.done ? Math.abs(Math.sin(t * 6.4 + i * 1.3)) * 13 : 0, sw = Math.sin(t * 1.5 + i * 1.7) * (pose ? 0.03 : 0.016), x = x0 + o.dx, y = gy - (o.up || 0) - j, f = x < x0 + 100 ? 1 : -1; if (!Cam.see(x, y - 40, 60)) return; if (!o.up) CPEN.put(CPEN.sp('sawfolkshade', 60, 16, 32, 8, c => QB.shadow(c, 0, 1, 21, 0.42)), x, gy); CPEN.put(CPEN.sp('sawfolk' + i + pose, 92, 108, 44, 100, c => this.paint(c, i, pose)), x, y + 1, sw, f * o.s, o.s); });
+    const t = reduceMotion ? 0 : G.clock, up = st.leap[0] || st.leap[1], x0 = SEESAW.hay.x, gy = SEESAW.gy; this.who.forEach((o, i) => { const pose = st.done ? 2 : up ? 1 : 0, j = st.done ? Math.abs(Math.sin(t * 6.4 + i * 1.3)) * 13 : 0, sw = Math.sin(t * 1.5 + i * 1.7) * (pose ? 0.03 : 0.016), x = x0 + o.dx, y = gy - (o.up || 0) - j, f = x < x0 + 100 ? 1 : -1; if (!Cam.see(x, y - 40, 60)) return; if (!o.up) CPEN.put(CPEN.sp('sawfolkshade', 60, 16, 32, 8, c => QB.shadow(c, 0, 1, 21, 0.42)), x, gy); CPEN.put(this.pic(i, pose), x, y + 1, sw, f * o.s, o.s); });
   },
 };
 
 /* ---------- what stands in the level, and the hooks that draw it ---------- */
 Object.assign(MODES.seesaw, {
+  pictures() { SEESAWart.pictures(); },
   dress(gy) {
     const art = SEESAWart, K = SEESAW_COL, pen = paint => c => { c = Quill.raw(c); c.lineJoin = c.lineCap = 'round'; const u = Quill.pure; Quill.pure = true; try { paint(c); } finally { Quill.pure = u; } };
     const P = (l, x, y, box, key, paint, o) => Props.add(l, x, y, box, 'saw' + key, pen(paint), o), win = (x, y, w, h, l = 'back') => P(l, x * T, y * T, [-w * 0.86, -h * 1.14, w * 0.86, 14], 'win' + w + h, c => CPEN.window(c, w, h)), ban = (x, y, w, h, col, who, l = 'back') => P(l, x * T, y * T, [-w / 2 - 16, -14, w / 2 + 16, h + 6], 'ban' + w + h + col + who, c => CPEN.banner(c, w, h, col, who), { sway: 1.2 });
@@ -435,12 +442,12 @@ Object.assign(MODES.seesaw, {
     if (Cam.see(276.6 * T, 42 * T, 160) && st.sl.state !== 'end') blitSprite(sp('parap', 74, 48, 6, 36, c => art.parapet(c)), 275.9 * T, 42 * T);
     Props.draw('mid');
     // the skylight, or what is left of it
-    if (Cam.see(43.5 * T, 12 * T, 260) && !st.sky.off) { blitSprite(st.glass ? sp('curb1', 282, 54, 6, 30, art.curb(true)) : sp('curb0', 282, 54, 6, 30, art.curb(false)), 39 * T, 12 * T); if (!st.glass) blitSprite(sp('glass', 274, 66, 2, 62, c => art.glass(c)), 39 * T, 12 * T); }
+    if (Cam.see(43.5 * T, 12 * T, 260) && !st.sky.off) { blitSprite(art.curbS(st.glass), 39 * T, 12 * T); if (!st.glass) blitSprite(sp('glass', 274, 66, 2, 62, c => art.glass(c)), 39 * T, 12 * T); }
     // seesaws and what hits them
     const w1 = st.wts[0], w2 = st.wts[1];
     if (Cam.see(w1.x, w1.y, 400)) { if (w1.state !== 'fall' && w1.state !== 'down') CPEN.rope(w1.x, 80 * T - 98, w1.x, w1.y + 2, 0, 2.6); put(sp('sack', 90, 88, 45, 18, c => art.sack(c)), w1.x, w1.y, w1.state === 'up' && !reduceMotion ? Math.sin(G.clock * 1.4) * 0.05 : 0); }
     if (Cam.see(w2.x, w2.y, 400)) { if (w2.state !== 'fall' && w2.state !== 'down') CPEN.chain(w2.x, 42.4 * T, w2.x, w2.y + 4, 1); put(sp('hanger', 60, 34, 30, 6, c => art.hanger(c)), w2.x, 42 * T); put(sp('wt', 60, 98, 30, 6, c => art.weight(c)), w2.x, w2.y); }
-    for (const w of st.wts) { const L = w.lever; if (!Cam.see(L.x, L.y, 60)) continue; put(sp('lever' + (L.on ? 1 : 0), 26, 56, 13, 48, c => { QB.beam(c, 0, 0, 0, -34, 5, SEESAW_COL.oak, 3); CPEN.ball(c, 0, -37, 7.4, L.on ? '#8c9a48' : '#b04a36', { w: 1.2 }); }), L.x, L.y - 5, -0.6 + L.a * 1.2); blitSprite(sp('levbox', 44, 20, 22, 15, c => { CPEN.form(c, CPEN.path([[-17, 1], [-15, -9], [-10, -12, 0, -12], [10, -12, 15, -9], [17, 1]]), CPEN.IRON, { w: 1.4, size: [3, 9] }); for (const x of [-11, 11]) CPEN.ball(c, x, -4, 1.8, '#8f8a84', { w: 0.6 }); }), L.x, L.y); }
+    for (const w of st.wts) { const L = w.lever; if (!Cam.see(L.x, L.y, 60)) continue; put(art.leverS(L.on), L.x, L.y - 5, -0.6 + L.a * 1.2); blitSprite(sp('levbox', 44, 20, 22, 15, c => { CPEN.form(c, CPEN.path([[-17, 1], [-15, -9], [-10, -12, 0, -12], [10, -12, 15, -9], [17, 1]]), CPEN.IRON, { w: 1.4, size: [3, 9] }); for (const x of [-11, 11]) CPEN.ball(c, x, -4, 1.8, '#8f8a84', { w: 0.6 }); }), L.x, L.y); }
     for (const b of st.beams) this.beam(b);
     // the clock's hammer, the pendulum, the pans
     if (Cam.see(33 * T, 74 * T, 420)) put(sp('ham', 84, 160, 42, 26, c => art.hammer(c)), st.b2.x - 80, 80 * T - 184, st.ham.a);
@@ -448,7 +455,7 @@ Object.assign(MODES.seesaw, {
     for (const m of st.pans) if (!m.off && Cam.see(m.x + 54, m.y, 90)) blitSprite(sp('panc', 118, 78, 59, 52, c => { for (const s of [-1, 1]) { const L = [s * 47, 0, 0, -44]; Quill.line(c, L, 3.4, CPEN.INK, { a: 0, b: 0 }); Quill.line(c, L, 1.5, '#a5803f', { a: 0, b: 0 }); } CPEN.ball(c, 0, -45, 4, SEESAW_COL.brass, { w: 1 }); art.pan(c); }), m.x + 54, m.y);
     // bells
     if (Cam.see(48 * T, 27 * T, 760)) {
-      const next = st.bells.find(q => !q.rung); for (const b of st.bells) { put(sp('bell' + (b.rung ? 1 : 0), 66, 68, 33, 8, c => CPEN.bell(c, 50, b.rung ? '#c2933f' : '#6f7268')), b.x, b.y - 26, b.a * 0.5); if (b.rung) Lumen.lamp(b.x, b.y, 90, '#ffd06a', 0.5); else if (next === b) { ctx.strokeStyle = `rgba(255,224,138,${0.5 + 0.4 * Math.sin(G.clock * 5)})`; ctx.lineWidth = 2.5; circle(b.x, b.y, 38 + Math.sin(G.clock * 5) * 3); ctx.stroke(); } }
+      const next = st.bells.find(q => !q.rung); for (const b of st.bells) { put(art.bellS(b.rung), b.x, b.y - 26, b.a * 0.5); if (b.rung) Lumen.lamp(b.x, b.y, 90, '#ffd06a', 0.5); else if (next === b) { ctx.strokeStyle = `rgba(255,224,138,${0.5 + 0.4 * Math.sin(G.clock * 5)})`; ctx.lineWidth = 2.5; circle(b.x, b.y, 38 + Math.sin(G.clock * 5) * 3); ctx.stroke(); } }
       const g = st.gb; if (g.state === 'hang' || g.state === 'sway') CPEN.chain(48 * T, 14.4 * T + 8, g.x, g.y + 10, 1.6, '#77706a'); put(sp('great', 224, 230, 112, 16, c => CPEN.bell(c, 190, '#a97c36')), g.x, g.y, g.a + g.rot);
     }
     // the gargoyle

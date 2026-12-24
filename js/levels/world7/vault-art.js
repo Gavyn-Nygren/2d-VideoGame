@@ -28,6 +28,7 @@ const VLTA = {
     st.part = 'vault'; st.ball = null; const cam = Object.assign({}, Cam); for (let x = 0; x < 244 * T; x += 800) { Object.assign(Cam, { x, y: 640, z: 1 }); this.back(st); this.draw(st); this.top(st); } Object.assign(Cam, cam);
     for (const k of ['off', 'aim', 'fire', 'hit']) VLTC.owl({ x: 9000, y: 900, s: k, t: 0.5, a: 0 }, 0);
     for (const cap of [0, 1]) for (const s of ['walk', 'sleep', 'blind', 'proud', 'grab']) for (const see of [0, 1]) VLTC.watchman({ x: 3000, y: 960, dir: 1, s, t: 1, seed: 1, see: [see, 0], ph: 0, cap }, 0);
+    VLTC.mouse({ x: 0, dir: 1, wait: 0, on: true }, 0); for (const g of st.gems) VLTC.crystal(Object.assign({}, g, { c: 1 }), 0, false); // (what lights up or runs only later)
     for (const k in st) if (!(k in was)) delete st[k]; Object.assign(st, was);
   },
 

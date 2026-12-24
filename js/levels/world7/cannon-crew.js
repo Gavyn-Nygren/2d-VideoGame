@@ -37,8 +37,8 @@ const cannonMix = (a, b, u) => a + (b - a) * u, cannonSS = u => { u = clamp(u, 0
 function cannonGround(x, st) {
   if (x < 1230) return 760; if (x < 1480) return cannonMix(760, 776, cannonSS((x - 1230) / 250)); if (x > CANNON_MOAT[0] && x < CANNON_MOAT[1]) return st && st.bridge.a >= 1 ? 774 : 850;
   if (x < 3180) return 776; if (x < 3580) return cannonMix(776, 750, cannonSS((x - 3180) / 400));
-  if (x < 4996) { const u = (x - CANNON_KEEP.x + 14) / (CANNON_KEEP.w + 28); return 750 + (st && st.keep && st.keep.up ? 40 * Math.sin(Math.PI * clamp(u, 0, 1)) : 0); }
-  if (x < 5330) return cannonMix(750, 660, cannonSS((x - 4930) / 400)); return x < CANNON_CLIFF ? 660 : 1700;
+  if (x < 4940) { const u = (x - CANNON_KEEP.x + 14) / (CANNON_KEEP.w + 28); return 750 + (st && st.keep && st.keep.up ? 40 * Math.sin(Math.PI * clamp(u, 0, 1)) : 0); }
+  if (x < 5340) return cannonMix(750, 660, cannonSS((x - 4940) / 400)); return x < CANNON_CLIFF ? 660 : 1700;
 }
 // where a throw from (x0, y0) must start to land at (x1, y1) t seconds later
 const cannonLob = (x0, y0, x1, y1, t, g) => [(x1 - x0) / t, (y1 - y0) / t - g * t / 2];
@@ -322,7 +322,7 @@ MODES.cannon = {
   },
 
   onKill(p) { const st = G.mst; st.hero[p.id].carry = null; G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tor.x + 120 + p.id * 40, y: st.tor.y - 176 - PH - 20 }; },
-  pictures() { for (const b of RUIN.list) for (const q of SIEGEA.holes(b)) SIEGEA.lit(q); castleSkies(G.level.def.scenes); },
+  pictures() { for (const b of RUIN.list) for (const q of SIEGEA.holes(b)) SIEGEA.lit(q); SIEGEA.pictures(); castleSkies(G.level.def.scenes); },
   backdrop() { return SIEGEA.backdrop(G.mst); }, back() { SIEGEA.back(G.mst); }, draw() { SIEGEA.draw(G.mst); }, drawTop() { SIEGEA.top(G.mst); }, hud() { SIEGEA.hud(G.mst); },
 };
 // how far (x, y) is from the line (x0, y0) - (x1, y1)

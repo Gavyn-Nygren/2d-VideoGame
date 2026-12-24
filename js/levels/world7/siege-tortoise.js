@@ -202,9 +202,13 @@ const SHELLY = {
   },
   // the lids lie over the eye, which looks about under them
   lidP(c, mood) { const ink = CPEN.INK, SK = qMix(this.SKIN, '#d8cc98', 0.25), X = 25, Y = -12, e = 9.6; if (mood === 'happy') { const L = CPEN.path([[X - e - 1, Y + 5], [X, Y + 0.6, X + e + 1, Y + 5], [X + e, Y + e + 1.4, X, Y + e + 1.4], [X - e, Y + e + 1.4, X - e - 1, Y + 5]]); CPEN.form(c, L, SK, { w: 1.3, size: [4, 10], cross: false }); } const h = mood === 'happy' ? 2 : 0, U = CPEN.path([[X - e - 1, Y - 1.4 - h], [X - e, Y - e - 1.6, X, Y - e - 1.6], [X + e, Y - e - 1.6, X + e + 1.2, Y - 2 - h], [X + 2, Y - 6.6 - h * 1.6, X - e - 1, Y - 1.4 - h]]); CPEN.form(c, U, SK, { w: 1.5, size: [4, 10], cross: false, mark: () => Quill.line(c, [X - 7, Y - 5.6, X, Y - 9, X + 7, Y - 6], 0.8, rgbaOf(ink, 0.6), { smooth: true }) }); },
+  headS(k, shut) { return this.sp('head' + k + (shut ? 1 : 0), 112, 90, 46, 46, q => this.headP(q, k, shut)); },
+  lidS(k) { return this.sp('lid' + (k === 'happy' ? 1 : 0), 30, 30, -10, 27, q => this.lidP(q, k)); },
+  // (all her faces, for the painters: js/painters.js)
+  pictures() { for (const k of ['calm', 'happy', 'wow', 'ouch']) { this.headS(k, true); if (k !== 'ouch') this.headS(k, false); } this.lidS('calm'); this.lidS('happy'); },
   head(tr, t) {
-    const c = ctx, m = tr.mood || 'calm', shut = m === 'ouch' || Math.sin(t * 0.9) > 0.985 || (t % 4.1) < 0.12, wow = m === 'wow', k = m === 'happy' || wow || m === 'ouch' ? m : 'calm'; blitSprite(this.sp('head' + k + (shut ? 1 : 0), 112, 90, 46, 46, q => this.headP(q, k, shut)), 0, 0); if (shut) return;
-    const dx = wow ? 2 : 2.4 + Math.sin(t * 0.7) * 1.8, r = wow ? 4.2 : 5.6, X = 25 + dx, Y = -11.4; c.fillStyle = CPEN.INK; circle(X, Y, r + 0.9); c.fill(); c.fillStyle = '#8a5a24'; circle(X, Y, r); c.fill(); c.fillStyle = '#c98f3c'; c.beginPath(); c.arc(X, Y, r * 0.86, 0.4, 2.9); c.fill(); c.fillStyle = '#17100d'; circle(X, Y, r * 0.55); c.fill(); c.fillStyle = '#fff'; circle(X + r * 0.36, Y - r * 0.42, r * 0.28); c.fill(); if (!wow) blitSprite(this.sp('lid' + (k === 'happy' ? 1 : 0), 30, 30, -10, 27, q => this.lidP(q, k)), 0, 0);
+    const c = ctx, m = tr.mood || 'calm', shut = m === 'ouch' || Math.sin(t * 0.9) > 0.985 || (t % 4.1) < 0.12, wow = m === 'wow', k = m === 'happy' || wow || m === 'ouch' ? m : 'calm'; blitSprite(this.headS(k, shut), 0, 0); if (shut) return;
+    const dx = wow ? 2 : 2.4 + Math.sin(t * 0.7) * 1.8, r = wow ? 4.2 : 5.6, X = 25 + dx, Y = -11.4; c.fillStyle = CPEN.INK; circle(X, Y, r + 0.9); c.fill(); c.fillStyle = '#8a5a24'; circle(X, Y, r); c.fill(); c.fillStyle = '#c98f3c'; c.beginPath(); c.arc(X, Y, r * 0.86, 0.4, 2.9); c.fill(); c.fillStyle = '#17100d'; circle(X, Y, r * 0.55); c.fill(); c.fillStyle = '#fff'; circle(X + r * 0.36, Y - r * 0.42, r * 0.28); c.fill(); if (!wow) blitSprite(this.lidS(k), 0, 0);
   },
   draw(st) { Quill.bare(() => this.make(st)); },
   make(st) {
