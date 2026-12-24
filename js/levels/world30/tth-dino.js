@@ -404,12 +404,12 @@ function tthDinoHit(st, p) {
   } else if (o.hits >= o.need) {
     o.gone = true; o.cleared = true; tthDinoCells(ph.c, o.x0, o.x1, null);
     const col = o.kind === 'log' ? '#a8703c' : o.kind === 'rock' ? '#5a4650' : '#9aa0a8';
-    FX.hit(mid, (o.top + o.base) / 2, { k: 1.1, col: '#ffe9b0' }); FX.shards(mid, (o.top + o.base) / 2, 16, [col, '#ffffff', o.kind === 'log' ? '#6a4428' : '#5c626a'], 340); FX.smoke(mid, o.base - 10, 8, 'rgba(230,220,200,0.8)', 14);
+    FX.hit(mid, (o.top + o.base) / 2, { k: 1.1, col: '#ffe9b0' }); FX.shards(mid, (o.top + o.base) / 2, 16, [col, o.kind === 'log' ? '#b98a58' : '#8b8372', o.kind === 'log' ? '#6a4428' : '#5c5a50'], 340); FX.smoke(mid, o.base - 10, 8, 'rgba(230,220,200,0.8)', 14);
     tthPop(st, mid, o.top - 22, 'Smash!', C.gold, 24); Sfx.play('tthDinoSmash');
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.16);
     S.smashed = (S.smashed || 0) + 1;
   } else {
-    FX.hit(hx, hy, { k: 0.4, col: '#fff0c0', dir: o.x0 > tthDinoCx(p) ? 0 : Math.PI }); FX.shards(hx, hy, 4, o.kind === 'log' ? ['#c98b5a', '#7a4e2c'] : ['#c9ced6', '#7a808a'], 220); Sfx.play('tthDinoCrack', p.id);
+    FX.hit(hx, hy, { k: 0.4, col: '#fff0c0', dir: o.x0 > tthDinoCx(p) ? 0 : Math.PI }); FX.shards(hx, hy, 4, o.kind === 'log' ? ['#c98b5a', '#7a4e2c'] : ['#a59c86', '#6f6a5e'], 220); Sfx.play('tthDinoCrack', p.id);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.06);
   }
   return true;
@@ -525,7 +525,7 @@ function tthDinoNest(st, dt) {
       E.step = 2; E.roarT = 0;
       Sfx.play('tthDinoRoar'); rumble(0, 1, 0.8, 500); rumble(1, 1, 0.8, 500);
       if (!reduceMotion) G.shake = Math.max(G.shake, 0.5);
-      tthPop(st, n.x + 96, n.y - 250, 'ROOOAR!', '#ffffff', 40);
+      tthPop(st, n.x - 40, n.y - 176, 'ROOOAR!', '#ffffff', 40);
       c.pose = 'shock'; c.mood = 'shocked'; c.moodT = 3; c.hitT = 0.8; st.say = null;
       for (let k = 0; k < 14; k++) G.particles.push({ x: n.x + 60, y: n.y - 190 + (tthRand() - 0.5) * 50, vx: -260 - tthRand() * 260, vy: (tthRand() - 0.5) * 160, life: 0.6, max: 0.6, col: '#ffffff', size: 3 + tthRand() * 3, grav: 0, kind: 'dot' });
     }
@@ -554,7 +554,7 @@ function tthDinoNest(st, dt) {
 /* ---------- the Time Thief: hovers at the top right, taunts, and dives for the egg ---------- */
 function tthDinoThief(st, dt) {
   const ph = st.ph, c = st.thief, th = ph.th, K = TTHDINO.dive, cam = st.cam, e = ph.egg, ps = G.players;
-  const hx = cam.x + 742 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 262 + Math.sin(st.phT * 1.3) * 8;
+  const hx = cam.x + 742 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 284 + Math.sin(st.phT * 1.3) * 8;
   const glide = (x, y, k) => { c.x += (x - c.x) * Math.min(1, dt * k); c.y += (y - c.y) * Math.min(1, dt * k); };
   const hid = tthDinoHolder(ph), hp = hid >= 0 ? ps[hid] : null;
   c.face = -1; c.jet = true;
