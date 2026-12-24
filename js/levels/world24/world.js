@@ -9,10 +9,10 @@
    (Nov 2026); he skipped RC Car Chase, Teddy Zipline, Lights Out Tidy-Up, Marble Run Maker, Toy Soldier March and
    Slot Car Grand Prix.
    Each level's def sits between its own BEGIN/END lines. */
-// a kid's bedroom by day: soft blue wallpaper fading to a warm lamp glow; a cosy carpet floor, wooden shelves, toy-block colours
+// an old nursery by day: faded wallpaper, warm wood, a worn carpet
 WORLDS[23] = { name: 'Toy Box Town', blurb: 'Ride a wind-up train, pop out of a jack-in-the-box, flop down the slinky stairs and win the pillow fort battle!',
-  theme: { skyTop: '#9fc4f0', skyBot: '#fff0d8', hillFar: '#e8c6e0', hillNear: '#d6a9cf', sun: 'rgba(255, 240, 200, 0.95)', sunGlow: 'rgba(255, 220, 160, 0.4)',
-    stone: '#c98a52', stoneLight: '#dca06a', stoneEdge: '#8e5a2e', grass: '#7cc4e8', grassDark: '#4f93c0', plank: '#e8574a', plankDark: '#a33328', rope: '#f6d65a', ropeDark: '#a8862a' } };
+  theme: { skyTop: '#a9b8bb', skyBot: '#efe0c4', hillFar: '#cbb59c', hillNear: '#b59c82', sun: 'rgba(255, 240, 204, 0.95)', sunGlow: 'rgba(244, 212, 156, 0.4)',
+    stone: '#a9784a', stoneLight: '#c29462', stoneEdge: '#6f4a2c', grass: '#7f9a90', grassDark: '#56706a', plank: '#a8503c', plankDark: '#6f2f26', rope: '#cfae62', ropeDark: '#866a2c' } };
 
 const W24_STUB_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(

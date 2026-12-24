@@ -89,7 +89,7 @@ const RAIL = {
       q.diz -= dt; q.v = 0; return;
     }
     const far = st.fin === 'build', want = st.zone === 5 ? 305 : 325; let u = far ? 290 : clamp(st.tr.v + (want - gap) * 2.2, gap > 540 ? 0 : 135, 470); if (st.t < 0.9) u = 0; q.v = u; const ds = u * dt; if (ds <= 0) return;
-    if (press && !q.loop) { if (q.cd > 0) Sfx.play('wtNo'); else if (this.room(st, q)) { q.loop = { x: q.x, y: q.y, a: q.a, g: 0, s0: T }; Sfx.play('wtLoop'); } else { Sfx.play('wtNo'); FX.word('No room!', q.x, q.y - 60, '#ffffff', 18); q.cd = 0.4; } }
+    if (press && !q.loop) { if (q.cd > 0) Sfx.play('wtNo'); else if (this.room(st, q)) { q.loop = { x: q.x, y: q.y, a: q.a, g: 0, s0: T }; Sfx.play('wtLoop'); } else { Sfx.play('wtNo'); FX.word('No room!', q.x, q.y - 60, '#f4ecd8', 18); q.cd = 0.4; } }
     if (q.loop) {
       const l = q.loop; l.g = Math.min(1, l.g + ds / (6.2832 * this.LR + 30)); const [x, y] = this.loopAt(l.x, l.y, l.g), a = l.a, c = Math.cos(a), s = Math.sin(a), X = x - l.x, Y = y - l.y; q.x = l.x + X * c - Y * s; q.y = l.y + X * s + Y * c; q.a = a - l.g * 6.2832;
       if (l.g >= 1) { q.a = a; st.loops.push({ s0: l.s0, s1: T, sm: (l.s0 + T) / 2, x: l.x + 28, y: l.y - 92, done: 0 }); q.loop = null; q.cd = 0.9; st.ring.forEach(r => { if (Math.abs(r.x - l.x) < 190) r.done = 1; }); }
@@ -102,6 +102,8 @@ const RAIL = {
       q.a += clamp(tgt - q.a, -ds / R, ds / R); q.x += Math.cos(q.a) * ds; q.y += Math.sin(q.a) * ds;
       const g2 = this.floor(st, q.x) - H; if (q.y > g2 && g2 > q.y - 70) { q.y = g2; } if (q.y < c && hc > -30) { q.y = Math.max(q.y, c); q.a = Math.max(q.a, -0.02); }
       if (this.walls(st, q)) return;
+      // (whatever wedges the layer, it must not stand there laying track on one spot)
+      q.jam = Math.hypot(q.x - (q.ox || 0), q.y - (q.oy || 0)) < ds * 0.3 ? (q.jam || 0) + dt : 0; q.ox = q.x; q.oy = q.y; if (q.jam > 0.3) { q.jam = 0; this.bonk(st, q.hit); return; }
     }
     q.f += ds; while (q.f >= this.DS) { q.f -= this.DS; this.point(st, q.x - Math.cos(q.a) * q.f, q.y - Math.sin(q.a) * q.f, q.a); st.lay += this.DS; if (st.lay >= 32) { st.lay = 0; Sfx.play('wtClack', 0.92 + (st.tk.x.length / 4 % 3) * 0.07); } }
   },
@@ -110,7 +112,7 @@ const RAIL = {
   walls(st, q) {
     for (const s of st.solid) {
       if (s.off) continue; const L = q.x - (s.x0 - 24), T = q.y - (s.y0 - 11), B = s.y1 + 46 - q.y, E = s.x1 + 8 - q.x; if (L <= 0 || T <= 0 || B <= 0 || E <= 0) continue; const m = Math.min(L, T, B, E);
-      if (m === L) { if (Math.abs(q.a) > 0.86) { q.x = s.x0 - 24; q.a += clamp(Math.sign(q.a) * 1.52 - q.a, -0.05, 0.05); } else return this.bonk(st, s); } else if (m === T) { q.y = s.y0 - 11; q.a = Math.min(q.a, 0.02); } else if (m === B) { q.y = s.y1 + 46; q.a = Math.max(q.a, -0.02); } else q.x = s.x1 + 8;
+      if (m === L) { if (Math.abs(q.a) > 0.86 && !(q.a > 0 && q.y > this.floor(st, q.x) - this.TOP - 12)) { /* (down along its side, but not into the corner on the ground: that is a bonk too) */ q.x = s.x0 - 24; q.a += clamp(Math.sign(q.a) * 1.52 - q.a, -0.05, 0.05); } else return this.bonk(st, s); } else if (m === T) { q.y = s.y0 - 11; q.a = Math.min(q.a, 0.02); } else if (m === B) { q.y = s.y1 + 46; q.a = Math.max(q.a, -0.02); } else q.x = s.x1 + 8;
     }
     if (st.castle > 0.5) { const d = st.drag, e = Math.hypot(q.x - d.x, q.y - 16 - d.y); if (e < d.r + 22 && q.x < d.x + 10) { d.snap = 0.5; return this.bonk(st, d); } }
     return false;
@@ -138,11 +140,11 @@ const RAIL = {
       if (r.s > T - 84) { r.s = T - 84; if (r.v > 60 && !st.stopS) { r.v = Math.min(r.v, Math.max(40, st.truck.v)); } }
     }
     // round a loop: a fast one winds the key by itself
-    for (const l of st.loops) if (!l.done && r.s > l.sm) { l.done = 1; if (r.v > 118) { st.loopN++; r.spring = Math.min(1, r.spring + 0.3); FX.word('LOOP-DE-LOOP!', l.x, l.y - 130, '#f2cf6a', 26); FX.ring(l.x, l.y, 60, '#f2cf6a', 5, 0.4); Sfx.play('wtWhee'); } else FX.word('Phew...', l.x, l.y - 120, '#ffffff', 18); }
+    for (const l of st.loops) if (!l.done && r.s > l.sm) { l.done = 1; if (r.v > 118) { st.loopN++; r.spring = Math.min(1, r.spring + 0.3); FX.word('LOOP-DE-LOOP!', l.x, l.y - 130, '#f2cf6a', 26); FX.ring(l.x, l.y, 60, '#f2cf6a', 5, 0.4); Sfx.play('wtWhee'); } else FX.word('Phew...', l.x, l.y - 120, '#f4ecd8', 18); }
     r.puff = (r.puff || 0) + Math.abs(r.v) * dt; if (r.puff > 74) { r.puff = 0; Sfx.play('wtChug', 0.9 + r.v / 900); const [x, y] = this.onTrain(st, 10, 16); if (st.zone !== 4 || !d.bite) FX.smoke(x, y, 1, 'rgba(255,255,255,0.55)', 7); }
     for (const c of st.cars) { c.in = Math.min(1, c.in + dt / 0.75); c.hop = Math.max(0, (c.hop || 0) - dt * 3); c.jig = (c.jig || 0) * Math.exp(-dt * 6); }
     // whoever stands by the line comes along when the last wagon goes past
-    const tail = st.tr.s - this.trainLen(st), [tx, ty] = this.at(st, tail); for (const y of st.toys) { y.t += dt; if (y.st === 'wait' && tx > y.x - 30) { const near = Math.hypot(tx - y.x, ty - y.y) < 190; y.st = near ? 'on' : 'late'; y.t = 0; if (near) this.join(st, y, 1); else FX.word('Wait for me!', y.x, y.y - 110, '#ffffff', 20); } else if (y.st === 'late' && y.t > 2.6) { y.st = 'on'; this.join(st, y, 0); } }
+    const tail = st.tr.s - this.trainLen(st), [tx, ty] = this.at(st, tail); for (const y of st.toys) { y.t += dt; if (y.st === 'wait' && tx > y.x - 30) { const near = Math.hypot(tx - y.x, ty - y.y) < 190; y.st = near ? 'on' : 'late'; y.t = 0; if (near) this.join(st, y, 1); else FX.word('Wait for me!', y.x, y.y - 110, '#f4ecd8', 20); } else if (y.st === 'late' && y.t > 2.6) { y.st = 'on'; this.join(st, y, 0); } }
   },
   join(st, y, near) {
     const i = st.cars.length, [x0, y0] = near ? [y.x, y.y] : [this.at(st, this.carS(st, i))[0] - 200, this.at(st, this.carS(st, i))[1] - 460]; st.cars.push({ k: y.k, in: 0, x0, y0 }); Sfx.play('wtJoin'); if (near) { st.got += 5; for (let j = 0; j < 5; j++) FX.sparks(y.x, y.y - 40, 4, ['#ff7a6a', '#f2cf6a', '#7dd89f', '#5fb8ff'][j % 4]); }
@@ -170,16 +172,16 @@ const RAIL = {
   company(st, dt) {
     const ex = this.at(st, st.tr.s)[0], p = st.pip, q = st.truck, n = st.cars.length;
     while (st.bi < this.BUN.length && ex > this.BUN[st.bi][0]) { const c = Math.min(n - 1, this.BUN[st.bi++][1]); if (st.bun.length < 3) { st.bun.push({ u: 32 + c * this.CAR + (Math.random() - 0.5) * 24, st: 'in', t: 0, sd: Math.random() * 9 }); Sfx.play('wtBunny'); } }
-    for (const b of st.bun) { b.t += dt; if (b.st === 'in' && b.t > 0.55) { b.st = 'on'; b.t = 0; } if (b.st === 'on' && p.diz <= 0 && Math.abs(b.u - p.u) < 26 && p.h < 34) { b.st = 'out'; b.t = 0; b.d = -p.face; st.got += 0; p.kick = 0.2; const [x, y] = this.onTrain(st, b.u, 14); Object.assign(b, { x, y, vx: 160 + p.face * 160, vy: -520 }); FX.word('Boop!', x, y - 40, '#ffffff', 20); FX.dust(x, y, 0, 6, 'rgba(200,190,215,0.8)'); Sfx.play('wtBoop'); } if (b.st === 'out') { b.vy += 1300 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } } st.bun = st.bun.filter(b => b.st !== 'out' || b.t < 1.5);
+    for (const b of st.bun) { b.t += dt; if (b.st === 'in' && b.t > 0.55) { b.st = 'on'; b.t = 0; } if (b.st === 'on' && p.diz <= 0 && Math.abs(b.u - p.u) < 26 && p.h < 34) { b.st = 'out'; b.t = 0; b.d = -p.face; st.got += 0; p.kick = 0.2; const [x, y] = this.onTrain(st, b.u, 14); Object.assign(b, { x, y, vx: 160 + p.face * 160, vy: -520 }); FX.word('Boop!', x, y - 40, '#f4ecd8', 20); FX.dust(x, y, 0, 6, 'rgba(200,190,215,0.8)'); Sfx.play('wtBoop'); } if (b.st === 'out') { b.vy += 1300 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } } st.bun = st.bun.filter(b => b.st !== 'out' || b.t < 1.5);
     while (st.fi < this.FLY.length && ex > this.FLY[st.fi][0]) { const c = Math.min(n - 1, this.FLY[st.fi++][1]); st.fly.push({ u: 32 + c * this.CAR, h: 200, t: 0, got: 0, c: st.fi }); }
     for (const f of st.fly) { f.t += dt; f.h += ((f.t > 8 ? 420 : 66 + Math.sin(f.t * 2.6) * 9) - f.h) * dt * 2.2; f.w = f.u + Math.sin(f.t * 1.1 + f.c) * 34; if (!f.got && Math.abs(f.w - p.u) < 28 && Math.abs(f.h - p.h - 18) < 32) { f.got = 1; st.got += 3; const [x, y] = this.onTrain(st, f.w, f.h); FX.sparks(x, y, 14, '#ffd0f0'); FX.word('+3', x, y - 24, '#f2cf6a', 20); Sfx.play('wtMarble', 1.5); st.flyN = (st.flyN || 0) + 1; } } st.fly = st.fly.filter(f => !f.got && f.t < 10);
-    const [x1, y1] = this.at(st, st.tr.s); for (const m of st.marb) if (m.got) m.got += dt; else if (Math.abs(m.x - q.x) < 60 && Math.hypot(m.x - q.x, m.y - q.y + 18) < 40 || Math.abs(m.x - x1) < 60 && Math.hypot(m.x - x1, m.y - y1 + 18) < 40 || Math.abs(m.x - p.x) < 40 && Math.hypot(m.x - p.x, m.y - p.y + 16) < 30) { m.got = 0.001; st.got++; st.mc = st.mt > st.t - 0.7 ? (st.mc || 0) + 1 : 0; st.mt = st.t; Sfx.play('wtMarble', Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(5, st.mc % 6)] / 12)); FX.glint(m.x, m.y, '#ffffff', 12); }
+    const [x1, y1] = this.at(st, st.tr.s); for (const m of st.marb) if (m.got) m.got += dt; else if (Math.abs(m.x - q.x) < 60 && Math.hypot(m.x - q.x, m.y - q.y + 18) < 40 || Math.abs(m.x - x1) < 60 && Math.hypot(m.x - x1, m.y - y1 + 18) < 40 || Math.abs(m.x - p.x) < 40 && Math.hypot(m.x - p.x, m.y - p.y + 16) < 30) { m.got = 0.001; st.got++; st.mc = st.mt > st.t - 0.7 ? (st.mc || 0) + 1 : 0; st.mt = st.t; Sfx.play('wtMarble', Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(5, st.mc % 6)] / 12)); FX.glint(m.x, m.y, '#f4ecd8', 12); }
     for (const s of st.soft) { if (s.hit) { s.hit += dt; continue; } if (q.x + 24 > s.x - s.w / 2 && q.x < s.x + s.w / 2 && q.y > s.y - s.h - 6 && q.y - 34 < s.y) this.smash(st, s); }
     for (let i = st.bits.length - 1; i >= 0; i--) { const b = st.bits[i]; b.t += dt; b.vy += (b.k === 'feather' ? 90 : 1100) * dt; if (b.k === 'feather') { b.vx *= Math.exp(-dt * 1.6); b.vy = Math.min(b.vy, 60); } b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.va * dt; const f = this.floor(st, b.x); if (b.y > f - 5 && b.vy > 0 && f < 3000) { b.y = f - 5; b.vy *= -0.4; b.vx *= 0.6; b.va *= 0.5; } if (b.t > (b.k === 'feather' ? 5 : 2.6)) st.bits.splice(i, 1); }
   },
   smash(st, s) {
     s.hit = 0.001; const n = { cards: 14, cups: 10, domino: 9, popcorn: 18, wool: 2, balloon: 3, feather: 16 }[s.k]; for (let i = 0; i < n; i++) this.bit(st, s.k, s.x + (Math.random() - 0.5) * s.w, s.y - Math.random() * s.h, st.truck.v * 0.8 + (Math.random() - 0.4) * 260, -120 - Math.random() * 420); Sfx.play({ balloon: 'wtPop', feather: 'wtPoof', popcorn: 'wtPop' }[s.k] || 'wtCrash');
-    if (s.k === 'balloon') { FX.ring(s.x, s.y - 26, 26, '#ffffff', 3, 0.2); FX.word('POP!', s.x + 20, s.y - 50, '#ffffff', 20); } else if (s.k !== 'wool') { FX.word({ cards: 'WHOOSH!', cups: 'CLATTER!', domino: 'CLACK CLACK!', popcorn: 'CRUNCH!', feather: 'POOF!' }[s.k], s.x, s.y - s.h - 24, '#f2cf6a', 24); Cam.kick(6, 3); }
+    if (s.k === 'balloon') { FX.ring(s.x, s.y - 26, 26, '#f4ecd8', 3, 0.2); FX.word('POP!', s.x + 20, s.y - 50, '#f4ecd8', 20); } else if (s.k !== 'wool') { FX.word({ cards: 'WHOOSH!', cups: 'CLATTER!', domino: 'CLACK CLACK!', popcorn: 'CRUNCH!', feather: 'POOF!' }[s.k], s.x, s.y - s.h - 24, '#f2cf6a', 24); Cam.kick(6, 3); }
   },
 
   // ---------- the room wakes up as they come
@@ -200,10 +202,10 @@ const RAIL = {
     // he runs behind the last wagon; the slower the train, the closer he gets
     if (d.st === 'chase') {
       const vx = st.tr.v, near = ex > 13050 && !d.bites ? 330 : 236 + (d.d > 420 ? (d.d - 420) * 1.2 : 0); d.d = clamp(d.d + (vx - near) * dt, 0, 900); if (st.fin) d.d = 900; d.y += (Math.min(2600, this.floor(st, tx - d.d - 160)) - d.y) * dt * 6; d.v = near; d.x = tx - d.d; if (d.t > 3.1 && !d.bite) { d.t = 0; if (d.d < 700) this.woof(st, d.x - 40, d.y - 330); }
-      if (d.d <= 4 && !d.cd && !d.bite) { d.bite = 1; d.bites++; Sfx.play('wtChomp'); FX.word('CHOMP!', tx, ty - 90, '#ffffff', 30); Cam.kick(-10, 0); d.mouth = 1; }
-      if (d.bite) { d.d = 0; d.mouth = 1; if (p.diz <= 0 && p.u > L - 46 && (p.kick > 0 || p.u > L - 14)) { d.bite = 0; d.cd = 4; d.d = 60; d.push = 1; Sfx.play('wtBoop', 0.6); Sfx.play('wtYip'); FX.word('BOOP!', tx, ty - 80, '#f2cf6a', 30); FX.ring(tx, ty - 40, 40, '#ffffff', 4, 0.25); } }
+      if (d.d <= 4 && !d.cd && !d.bite) { d.bite = 1; d.bites++; Sfx.play('wtChomp'); FX.word('CHOMP!', tx, ty - 90, '#f4ecd8', 30); Cam.kick(-10, 0); d.mouth = 1; }
+      if (d.bite) { d.d = 0; d.mouth = 1; if (p.diz <= 0 && p.u > L - 46 && (p.kick > 0 || p.u > L - 14)) { d.bite = 0; d.cd = 4; d.d = 60; d.push = 1; Sfx.play('wtBoop', 0.6); Sfx.play('wtYip'); FX.word('BOOP!', tx, ty - 80, '#f2cf6a', 30); FX.ring(tx, ty - 40, 40, '#f4ecd8', 4, 0.25); } }
       if (d.push) { d.d += 340 * dt; if (d.d > 380) d.push = 0; }
-      if (q.x > 14080 && !d.leapt && !d.bite) { d.leapt = 1; d.st = 'crouch'; d.t = 0; Sfx.play('wtWiggle'); FX.word('Wiggle wiggle...', d.x - 60, d.y - 360, '#ffffff', 20); }
+      if (q.x > 14080 && !d.leapt && !d.bite) { d.leapt = 1; d.st = 'crouch'; d.t = 0; Sfx.play('wtWiggle'); FX.word('Wiggle wiggle...', d.x - 60, d.y - 360, '#f4ecd8', 20); }
       if (ex > 15480 && d.back && !d.ball) { d.ball = 1; d.t = 0; } if (d.ball && !d.bite) { d.d = Math.max(10, d.d - 200 * dt); d.push = 0; }
       if (d.ball && Math.abs(p.u - 32 - this.CAR) < 36 && p.kick > 0) { const [x, y] = this.onTrain(st, 32 + this.CAR, 10); d.st = 'fetch'; d.t = 0; d.bite = 0; d.x = tx; st.ballOut = { x, y, vx: -260, vy: -900, t: 0 }; st.cars[1].empty = 1; Sfx.play('wtKickBall'); FX.word('FETCH!', x, y - 110, '#c8d88a', 40); FX.hit(x, y - 10, {}); fxShake(0.14); }
       return;
@@ -213,7 +215,7 @@ const RAIL = {
     if (d.st === 'bow') { const o = st.humps[1]; o.h = Math.min(225, o.h + 700 * dt); if (d.t > 1.7 && d.t < 1.72) this.woof(st, d.x - 190, 2400); if (q.x > d.x - 560 && q.x < d.x - 300 && q.y > 2470 && !d.told) { d.told = 1; } if (tx > d.x + 330) { d.st = 'chase'; d.back = 1; d.t = 0; d.d = 330; st.humps.pop(); d.cd = 0; } return; }
     if (d.st === 'fetch') { const b = st.ballOut; if (b) { b.t += dt; b.vy += 1300 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > 2582 && b.vy > 0) { b.y = 2582; b.vy *= -0.62; b.vx *= 0.93; Sfx.play('wtBounce', 1 - b.t * 0.05); } } d.face = d.t > 0.7 ? -1 : 1; d.v = d.t > 0.7 ? 330 : 40; if (d.t < 0.7) d.x += 60 * dt; else d.x += (b.x + 170 - d.x > 0 ? 1 : -1) * Math.min(Math.abs(b.x + 170 - d.x), 380 * dt); d.y += (2600 - d.y) * dt * 5; if (d.t > 5) { d.st = 'gone'; st.ballOut = null; } }
   },
-  woof(st, x, y) { const d = st.dog; d.mouth = 1; Sfx.play('wtWoof'); if (!(G.clock - st.woofT < 1.1)) { st.woofT = G.clock; FX.word('WOOF!', x, y, '#ffffff', 40); } fxShake(0.14); FX.ring(x + 40, y + 60, 90, 'rgba(255,255,255,0.6)', 4, 0.35); },
+  woof(st, x, y) { const d = st.dog; d.mouth = 1; Sfx.play('wtWoof'); if (!(G.clock - st.woofT < 1.1)) { st.woofT = G.clock; FX.word('WOOF!', x, y, '#f4ecd8', 40); } fxShake(0.14); FX.ring(x + 40, y + 60, 90, 'rgba(255,255,255,0.6)', 4, 0.35); },
 
   // ---------- the last jump
   ending(st, dt, ex) {
