@@ -351,12 +351,18 @@
   function skiffs(st, V, t) { for (const q of st.c.hooks) { if (q.k !== 'kite' || q.id || q.hx === undefined) continue; const u = st.c.hooks[q.i + 1], x = (q.ph === 'back' ? q.hx + q.tow + 260 * q.t : q.x) - 90; if (x < V.x - 260 || x > V.x + V.w + 260) continue; const y = Y0 + 186 + Math.sin(t * 1.7) * 3; for (const k of [q, u]) NJA.cord(k.x, k.y - 14, x + 14, y - 120, q.ph === 'go' ? 4 : 34, 1.4); put(ROOF.skiff(), x, y, 1.1, Math.sin(t * 1.3) * 0.03 + (q.ph === 'go' ? 0.05 : 0)); } }
   const obsArt = q => (q.k === 'wash' ? ROOF.washing(q.i) : q.k === 'fish' ? ROOF.fish() : q.k === 'keg' ? ROOF.keg() : ROOF.beam());
   function obsPic(q, t) { if (q.r.gone) return; const y = top(q.r, q.x) + 3, s = q.hit === undefined ? 9 : t - q.hit, sh = Math.max(0, 1 - s * 2); if (q.k === 'cat') NJA.cat(q.x, y, 0.95, { sit: s > 0.8, face: -1, walk: s < 0.8 ? t * 20 : 0, paw: s < 0.8 ? 1 : 0 }); else put(obsArt(q), q.x, y, 1, Math.sin(t * 40) * 0.1 * sh); }
+  // what the pagoda's foot stands in: cloud as long as it is whole, then the dust of the floors that went. Without it the rest hung in the air
+  function billows(V, t, x, y, w, kind, a = 1) {
+    if (a <= 0.01) return; const n = Math.round(w / 105), end = V.y + V.h + 40; ctx.save(); ctx.globalAlpha = a;
+    for (let j = 5; j >= 0; j--) { const Y = y + 34 + j * 78; if (Y > end) continue; const m = n + (j & 1), W2 = w * (1 + 0.1 * j); for (let i = 0; i < m; i++) { const q = j * 7 + i * 3, u = m > 1 ? i / (m - 1) - 0.5 : 0; put(NJA.puff(q, kind), x + u * W2 + Math.sin(t * 0.7 + q) * 9, Y + Math.sin(t * 0.9 + q * 1.7) * 7 + Math.abs(u) * 30, 1.12 + 0.12 * Math.sin(q * 2.3), Math.sin(t * 0.5 + q) * 0.05, q & 1 ? 1 : -1); } }
+    ctx.restore();
+  }
   function pagoda(st, V, t) {
     const c = st.c, F = S.floors, topF = F - 1; if (V.x > c.px + 1100 && V.x < 1e8 && st.part < 4) return; if (Math.abs(V.x + V.w / 2 - c.px) > 2400) return; const tip = st.state === 'topple' || st.crash ? st.tip : null, sh = st.state === 'tower' ? (st.shake || 0) * Math.sin(t * 46) * 3.4 : 0;
     // rubble of the fallen floors
     for (const d of st.drops) { const u = st.clock - d.t; if (u < 2.4) { const s = d.i & 1 ? 1 : -1; ctx.save(); ctx.globalAlpha = clamp(2.4 - u, 0, 1); ctx.translate(c.px + s * u * 60, fy(d.i) + 540 * u * u * 0.6); ctx.rotate(s * u * 0.3); blitSprite(ROOF.tier(d.i, fw(d.i)), 0, 0); ctx.restore(); } }
     const from = st.gone || 0, paint = base => { for (let i = topF; i >= from; i--) { if (i === topF) blitSprite(ROOF.spire(), 0, base - (i - from) * TH - 112); blitSprite(ROOF.tier(i, fw(i)), (i - from) * sh * 0.4, base - (i - from) * TH); } };
-    if (tip) { if (st.crash && st.clock - st.crash > 3) return; ctx.save(); ctx.translate(c.px + PV.x, tip.base); ctx.rotate(tip.a); ctx.translate(-PV.x, 0); if (st.crash) ctx.globalAlpha = clamp(3 - (st.clock - st.crash), 0, 1); paint(0); ctx.restore(); } else { ctx.save(); ctx.translate(c.px + sh, 0); paint(fy(from)); ctx.restore(); }
+    if (tip) { if (st.crash && st.clock - st.crash > 3) return; ctx.save(); ctx.translate(c.px + PV.x, tip.base); ctx.rotate(tip.a); ctx.translate(-PV.x, 0); if (st.crash) ctx.globalAlpha = clamp(3 - (st.clock - st.crash), 0, 1); paint(0); ctx.restore(); billows(V, t, c.px + PV.x * tip.u, tip.base, fw(from) + 60 + 200 * tip.u, 'dust', st.crash ? clamp(3 - (st.clock - st.crash), 0, 1) : 1); } else { ctx.save(); ctx.translate(c.px + sh, 0); paint(fy(from)); ctx.restore(); billows(V, t, c.px, fy(0), fw(0) + 40, 'steam'); if (from) { const u = clamp((st.clock - st.drops[st.drops.length - 1].t - 0.3) / 0.8, 0, 1); billows(V, t, c.px, fy(from) + (1 - u * u * (3 - 2 * u)) * (from > 1 ? TH : 60), fw(from) + 50, 'dust', from > 1 ? 1 : u); } }
     if (!tip) for (let i = from; i < topF; i++) { const s = side(i), X = c.px + s * fw(i) * 0.5, y = fy(i + 1) + 26, on = st.h.filter(h => h.fl === i && !h.zip); NJA.lamp(X, y, 24, '#e0a04a', 1, Math.sin(t * 2 + i) * 0.1); if (st.state === 'tower') on.forEach((h, k) => ring(X, y - 2, 24 + k * 9 + Math.sin(t * 8) * 2, h.id, t * (k ? -1 : 1))); }
   }
   function belfry(st, V, t) {
@@ -397,7 +403,7 @@
     { const lg = hudBig(), fs = lg ? 20 : 14, s = fmtTime(G.time); ctx.font = K.FONT(fs); const w = ctx.measureText(s).width + 28, h = lg ? 40 : 28; pill(W - HUD.right, 12, w, h, 'right'); text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, st.waiting ? '#aab' : C.paper, 'right', 'body'); }
     HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); c.scale(0.62, 0.62); blitSprite(ROOF.lamp(true, 0), 0, 0); c.restore(); }, st.lit, st.total);
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150);
-    if (st.state === 'topple' && st.tip && st.tip.u > S.jumpA - 0.02 && st.tip.u < 1) bigText('JUMP!', W / 2, 150, 60 + Math.sin(G.clock * 20) * 5, '#ffe07a');
+    if (st.state === 'topple' && st.tip && st.tip.u > S.jumpA - 0.02 && st.tip.u < 1 && st.h.some(h => !h.off)) bigText('JUMP!', W / 2, 150, 60 + Math.sin(G.clock * 20) * 5, '#ffe07a');
     if (G.introT > 0 || st.waiting) return; for (const id of [0, 1]) { const pl = plan(st, id), h = st.h[id]; if (!pl.say) continue; const [w, s, key] = pl.say; if (st.state === 'tower' && h.fl > 2 && st.clock - (h.land || 0) < 2.5) continue; const o = st.h[1 - id], close = Math.abs(o.x - h.x) < 130 && Math.abs(o.y - h.y) < 90, side = close ? (h.x < o.x || (h.x === o.x && !id) ? -50 : 50) : 0; HUD.prompt(id, w, s, { at: [h.x + side, h.y - 52] }); }
   }
 
