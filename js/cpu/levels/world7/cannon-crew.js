@@ -72,5 +72,13 @@
     go(st, p, CANNON.pile, 118, out, 5); return out;
   }
 
-  cpuBrain('cannon', { think(M, p, o, dt, info) { const st = G.mst; if (!st.tor) return {}; const r = st.seat === p.id ? gun(st, M, p, dt, info) : deck(st, M, p, o, dt, info); return r; } });
+  // the partner stands in the way on the deck: over them in one jump
+  function past(M, p, o, out, dt) {
+    const tr = G.mst.tor, d = out.right ? 1 : out.left ? -1 : 0, q = M.over, X = cx(p) - tr.x;
+    if (q) { q.t += dt; if (p.grounded && q.t > 0.12 || q.t > 1) M.over = null; else { const more = (cx(p) - cx(o)) * q.d < 40; return { left: q.d < 0 && more, right: q.d > 0 && more, jump: p.grounded ? tapJump(p) : p.vy < 0, act: out.act }; } }
+    const by = (cx(o) - cx(p)) * d, went = Math.abs(X - (M.was === undefined ? X + 9 : M.was)); M.was = X;
+    if (cpuFor(M, 'block', d && p.grounded && !out.jump && o.alive && by > 0 && by < 32 && Math.abs(cannonFt(o) - cannonFt(p)) < 30 && went < 0.3, dt) > 0.25) { M._for_block = 0; M.over = { d, t: 0 }; out.jump = tapJump(p); } return out;
+  }
+
+  cpuBrain('cannon', { think(M, p, o, dt, info) { const st = G.mst; if (!st.tor) return {}; const r = st.seat === p.id ? gun(st, M, p, dt, info) : past(M, p, o, deck(st, M, p, o, dt, info), dt); return r; } });
 })();
