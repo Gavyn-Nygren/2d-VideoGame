@@ -18,7 +18,7 @@ cpuBrain('javelin', {
     if (b.next <= 0) {
       b.next = [0.5, 0.38, 0.3][sk]; const T = [0.95, 1.15, 1.3][sk], D = 0.045, near = st.items.filter(q => q.x > f.x - 80 && q.x < f.x + 1500 && (q.w || !(q.got && q.got[p.id]))), best = [];
       for (const a1 of [0, 1, -1]) for (const t1 of [0.18, 0.5, 0.95]) for (const a2 of [0, 1, -1]) {
-        if (a1 === a2 && t1 > 0.2) continue; const s = { x: f.x, y: f.y, v: f.v, a: f.a, spin: 0 }; let sc = 0, dead = false; const hit = new Set();
+        if (a1 === a2 && t1 > 0.2) continue; const s = { x: f.x, y: f.y, v: f.v, a: f.a, rest: f.rest, spin: 0 }; let sc = 0, dead = false; const hit = new Set();
         for (let t = 0; t < T; t += D) {
           const a = t < t1 ? a1 : a2, px = s.x; jvAir(s, a > 0, a < 0, st, D, st.T + t);
           if (s.y > JV.G - 6) { const lim = st.P.skip || JV.skip; if (s.v > lim && s.a > -0.68) { s.a = 0.24 + Math.abs(s.a) * 0.55; s.v *= st.P.water ? 0.82 : 0.78; s.y = JV.G - 8; sc -= 60; } else { sc -= 900 - t * 200; dead = true; break; } }

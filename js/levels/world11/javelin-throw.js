@@ -1,6 +1,6 @@
 /* Pip & Bo - 11-4 Javelin Throw (rebuilt Dec 2026, versus, best of 5): throw it, hang on, and fly it further than the other.
    Run-up: ▶ runs, ▲ on the gold strip throws; the run and the timing make the launch speed. Then each rides their own
-   javelin: ▲ noses up (height for speed), ▼ noses down (speed for height), like a glider. Gold rings and balloons give
+   javelin: ▲ noses up (height for speed), ▼ noses down (speed for height), like a glider; left alone its tip sinks. Gold rings and balloons give
    speed, warm air and twisters lift, wind streams push, tucking in behind the other pulls you along. Feathers (up to three)
    are gusts: the action button spends one to shoot ahead and blow the other back. Shallow and fast touches skip off the
    ground, a steep or slow one sticks. Into a wall it climbs over the top if that is near, else it sticks there. The longer flight wins; the golden target at the far end stops everybody.
@@ -20,7 +20,7 @@ const JV = {
     big: true, drawn: true, cam: { zoom: 1.2, min: 0.5, leash: false }, map: GAMES.field(400, 60), noTiles: true, loadScene: 'summergames', recordName: 'Javelin Throw 2', match: { bestOf: 5, roundTime: 48 }, act: { label: 'gust' },
     theme: { look: { rays: 0.2, vignette: 0.28 } },
     tip: 'Throw it, hang on, and fly your javelin further than the other one!',
-    howTo: ['Diving makes speed, speed makes height.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],
+    howTo: ['Diving makes speed, speed makes height. Left alone, the tip sinks.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],
     legend: { pip: '<kbd>D</kbd> run <kbd>W</kbd> throw, nose up <kbd>S</kbd> nose down', bo: '<kbd>→</kbd> run <kbd>↑</kbd> throw, nose up <kbd>↓</kbd> nose down' },
   });
 })();
@@ -78,7 +78,9 @@ const jvButt = (y, r) => { const h = JV.G - y, b = JV.butts.reduce((a, q) => (Ma
 
 // one step of a javelin in the air. The same numbers for the game and for the computer's look ahead (dry: nothing happens)
 function jvAir(f, up, down, st, dt, t) {
-  const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.19 - f.a) * 0.6) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
+  // (nobody steers: it glides for a moment, then its heavy tip sinks, so who only hangs on comes down early)
+  const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.rest = s ? 0 : (f.rest || 0) + dt; const tip = clamp((f.rest - 1.2) / 1.2, 0, 1);
+  f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.19 - 0.8 * tip - f.a) * (0.6 + 0.6 * tip)) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
   f.a = clamp(f.a, -1.45, 1.35); f.v += (-JV.g * Math.sin(f.a) - JV.drag * f.v * f.v - (s ? 26 : 0)) * dt;
   for (const q of st.zones) {
     if (f.x < q.x - 120 || f.x > q.x + q.w + 40) continue;
