@@ -7,7 +7,7 @@
      { kind: 'earth' | 'cliff' | 'masonry' | 'boards' | a painter(c, mass, x0, y0, x1, y1), cut: {...} for js/quill-rock.js,
        col, col2, deep, stone: colours, layers: how deep each layer of the soil goes (QRock.LAYERS), sink: how dark it gets, 0..1,
        inside(c, mass, x0, y0, S): what lies in it (pipes, bones), painted before the turf,
-       hang: 'roots' | 'stalactites' | 'icicles' below an island or a roof, wall: false for no weeds on its walls,
+       hang: 'roots' | 'stalactites' | 'icicles' (hangCol: their colour) below an island or a roof, wall: false for no weeds on its walls,
        tops: { fair, rough, green, tee, sand, wood, stone ... } }, what grows or lies on it, for each kind of ground (LK_SURF):
          { as: 'grass', leaf, dark, h: how tall, stripe: 0..1 how clearly it is mown in stripes, flowers: [...] }
          { as: 'sand' | 'drift', col, lite, dark, hem }    sand in a bunker or on a beach; snow, icing, moon dust
@@ -77,7 +77,7 @@ const LKD = {
   hang(c, m, p, t, q, x0, S) {
     if (!p.hang) return; const ink = hexOf(QLand.ink(t)); for (let i = 0; i < q.length; i += 2) { const X = Math.round(q[i] / 9) * 9, h = hash(X, m.id * 7 + 5), R = Brush.rng(h & 0xffff); if (h % 4) continue; const Y = m.un(X) - 3, x = X + R(-3, 3);
       if (p.hang === 'roots') { const l = R(12, h % 16 === 0 ? 58 : 30), z = Quill.curve([x, Y - 5, x + R(-4, 4), Y + l * 0.35, x + R(-7, 7), Y + l * 0.7, x + R(-9, 9), Y + l]), w = R(1.3, 2.8); Quill.line(c, z, w + 1.1, ink, { a: 0, b: 0.9, seed: h & 63, wob: 0 }); Quill.line(c, z, w * 0.75, qMix(t.col, '#cfa877', 0.3), { a: 0, b: 0.9, seed: h & 63, wob: 0 }); if (l > 17) Quill.line(c, [z[8], z[9], z[8] + R(-9, 9), z[9] + l * 0.4], 0.9, ink, { a: 0, b: 0.8, wob: 0 }); continue; }
-      const ice = p.hang === 'icicles', l = R(14, h % 12 === 0 ? 64 : 34), w = l * 0.17 + 3, P = Quill.path(g => { g.moveTo(x - w, Y - 4); g.quadraticCurveTo(x - w * 0.35, Y + l * 0.3, x + R(-1, 1), Y + l); g.quadraticCurveTo(x + w * 0.4, Y + l * 0.3, x + w, Y - 4); g.closePath(); }), col = ice ? '#cfe0e4' : hexOf(qMix(t.col, t.stone, 0.4)); Quill.fill(c, P, col); c.fillStyle = rgbaOf(hexOf(qMix(col, '#fff4da', 0.6)), 0.7); c.beginPath(); c.moveTo(x + w * 0.2, Y - 3); c.lineTo(x + w * 0.86, Y - 3); c.quadraticCurveTo(x + w * 0.3, Y + l * 0.3, x + 0.6, Y + l * 0.86); c.closePath(); c.fill(); if (!ice) Quill.shade(c, P, ink, { gap: 2.4, a: 0.55 }); Quill.ink(c, P, 1.4, ink, { seed: h & 63, wob: 0.3 }); }
+      const ice = p.hang === 'icicles', l = R(14, h % 12 === 0 ? 64 : 34), w = l * 0.17 + 3, P = Quill.path(g => { g.moveTo(x - w, Y - 4); g.quadraticCurveTo(x - w * 0.35, Y + l * 0.3, x + R(-1, 1), Y + l); g.quadraticCurveTo(x + w * 0.4, Y + l * 0.3, x + w, Y - 4); g.closePath(); }), col = p.hangCol || (ice ? '#cfe0e4' : hexOf(qMix(t.col, t.stone, 0.4))); Quill.fill(c, P, col); c.fillStyle = rgbaOf(hexOf(qMix(col, '#fff4da', 0.6)), 0.7); c.beginPath(); c.moveTo(x + w * 0.2, Y - 3); c.lineTo(x + w * 0.86, Y - 3); c.quadraticCurveTo(x + w * 0.3, Y + l * 0.3, x + 0.6, Y + l * 0.86); c.closePath(); c.fill(); if (!ice) Quill.shade(c, P, ink, { gap: 2.4, a: 0.55 }); Quill.ink(c, P, 1.4, ink, { seed: h & 63, wob: 0.3 }); }
   },
   // here and there a tuft has found a hold in a wall
   weeds(c, m, M, w, s) {
