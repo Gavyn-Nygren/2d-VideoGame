@@ -269,9 +269,41 @@ Object.assign(SkyLand, {
   mixLight(a, b, e) { const p = this.light[a], q = this.light[b], o = {}; for (const n of new Set([...Object.keys(p), ...Object.keys(q)])) { const u = p[n] === undefined ? q[n] : p[n], v = q[n] === undefined ? p[n] : q[n]; o[n] = typeof v === 'number' ? u + (v - u) * e : Array.isArray(v) ? v.map((w, i) => u[i] + (w - u[i]) * e) : tMix(u, v, Math.round(e * 30) / 30); } return o; },
 });
 
+// ---------- the hill town of the kite festival (21-2): houses piled up a hillside. The same list gives the houses and, at night, their lights
+SkyInk.HOUSES = (w, o) => {
+  const R = Brush.rng(o.seed), f = Brush.ridge(o.seed + 2, w, o.base, o.amp, o.n || 2), L = []; for (let row = 0; row < o.rows; row++) for (let x = R(0, o.s); x < w - o.s * 0.3; x += o.s * (R() < 0.12 ? R(1.7, 2.6) : R(0.84, 1.4))) {
+    const s = o.s * (0.8 + row * 0.13), ww = s * R(0.8, 1.2), hh = s * R(0.7, 1.7), y = f(x) + 10 + row * o.s * 0.98 + R(-0.12, 0.12) * o.s, z = R(), kind = z < 0.05 ? 'spire' : z < 0.09 ? 'dome' : z < 0.31 ? 'tree' : z < 0.48 ? 'flat' : z < 0.72 ? 'gable' : 'hip', win = [];
+    for (let j = 0; j < Math.floor(hh / (s * 0.44)); j++) for (const u of [-0.24, 0.2]) win.push([ww * u, -hh + s * 0.26 + j * s * 0.44, R() < 0.6]); L.push({ x, y, s, ww, hh, kind, wall: o.walls[R.int(0, o.walls.length - 1)], roof: o.roofs[R.int(0, o.roofs.length - 1)], win, k: R.int(1, 60) });
+  }
+  // (a window that a house in front hides must not shine through it)
+  L.forEach((q, i) => { q.win = q.win.map(([dx, dy, on]) => { if (on) for (let j = i + 1; j < L.length && on; j++) { const b = L[j], d = Math.abs(((q.x + dx - b.x) % w + w * 1.5) % w - w / 2), t = b.kind === 'spire' ? b.y - b.s * 2.2 : b.y - b.hh; if (b.kind !== 'tree' && q.y + dy > t - b.s * 0.5 && d < b.ww * (q.y + dy > t - b.s * 0.1 ? 0.62 : 0.3)) on = false; } return [dx, dy, on]; }); }); return { L, f };
+};
+SkyInk.town = (c, w, h, p, o) => {
+  const { L, f } = SkyInk.HOUSES(w, o), D = '#4a3a3c'; QB.hill(c, w, h, f, { top: o.top, bot: o.bot, rim: o.rim, seed: o.seed });
+  for (const q of L) p(q.x, q.s * 1.7, X => {
+    const { y, s, ww, hh } = q, lw = clamp(s * 0.022, 0.45, 1.1); if (q.kind === 'tree') { QB.tree(c, X, y + s * 0.5, s * (1 + q.k % 5 * 0.12), { leaf: q.k & 1 ? '#66803f' : '#7a8f4c', trunk: '#6b523e' }, q.k, q.k % 3 ? 'poplar' : 'oak'); return; } if (q.kind === 'spire') { c.save(); c.translate(X, y + s * 0.6); SkyInk.spire(c, s * 3.1, s * 0.62, { col: q.wall, roof: q.roof, seed: q.k, flag: q.k & 1 ? '#b8604c' : null }); c.restore(); return; }
+    const x0 = X - ww / 2, top = y - hh, W0 = WPen.box(x0, top, ww, hh + s * 0.9), rh = s * 0.44; Quill.fill(c, W0, q.wall); c.fillStyle = 'rgba(58,38,52,0.26)'; c.fillRect(x0, top, ww * 0.3, hh + s * 0.9); c.fillStyle = 'rgba(255,240,206,0.3)'; c.fillRect(x0 + ww * 0.72, top, ww * 0.28, hh + s * 0.9); const S = []; for (let i = 0; i < 5; i++) S.push([x0 + ww * 0.03 + i * ww * 0.055, top + hh * (0.1 + i * 0.13), x0 + ww * 0.12 + i * ww * 0.05, top + hh * (0.24 + i * 0.14)]); Quill.lines(c, S, lw * 0.7, 'rgba(60,40,46,0.45)', {}); Quill.ink(c, W0, lw, D, { seed: q.k });
+    for (const [dx, dy] of q.win) { c.fillStyle = '#4d5560'; c.fillRect(X + dx - ww * 0.08, y + dy, ww * 0.17, s * 0.21); c.fillStyle = 'rgba(255,240,206,0.7)'; c.fillRect(X + dx - ww * 0.1, y + dy + s * 0.21, ww * 0.21, s * 0.03); }
+    if (q.kind === 'dome') { const P = Quill.path(g => { g.moveTo(X - ww * 0.5, top + 1); g.bezierCurveTo(X - ww * 0.5, top - s * 0.4, X - ww * 0.16, top - s * 0.56, X, top - s * 0.6); g.bezierCurveTo(X + ww * 0.16, top - s * 0.56, X + ww * 0.5, top - s * 0.4, X + ww * 0.5, top + 1); g.closePath(); }); Quill.form(c, P, '#6f8c84', { w: lw * 1.2, ang: 1.2 }); Quill.line(c, [X, top - s * 0.58, X, top - s * 0.86], lw * 1.4, '#a8843e', { a: 0, b: 0.5 }); }
+    else if (q.kind === 'flat') { const P = WPen.box(x0 - s * 0.05, top - s * 0.09, ww + s * 0.1, s * 0.12); Quill.form(c, P, hexOf(qMix(q.wall, '#fff2d0', 0.25)), { w: lw, ang: 0 }); if (q.k % 3 === 0) QB.bush(c, X + ww * 0.2, top - s * 0.06, s * 0.3, { leaf: '#728a4a' }, q.k); else if (q.k % 3 === 1) QB.stones(c, X - ww * 0.28, top - s * 0.4, s * 0.16, s * 0.34, '#a08470', q.k, { row: s * 0.07, moss: 0 }); }
+    else { const u = q.kind === 'hip' ? 0.26 : 0, P = WPen.poly(x0 - s * 0.08, top + s * 0.03, X - ww * u, top - rh, X + ww * u, top - rh, x0 + ww + s * 0.08, top + s * 0.03); if (s > 30) { QB.tiles(c, P, top - rh, top + s * 0.04, x0 - s * 0.1, x0 + ww + s * 0.1, Math.max(3, s * 0.1), q.roof, q.k); Quill.shade(c, P, '#33222a', { a: 0.4 }); } else { Quill.form(c, P, q.roof, { w: lw * 0.6, ang: 1.2, shade: 0.4 }); Quill.lines(c, [0.35, 0.68].map(v => [X - ww * (u + (0.54 - u) * v), top - rh * (1 - v), X + ww * (u + (0.54 - u) * v), top - rh * (1 - v)]), lw * 0.7, 'rgba(50,30,34,0.5)', {}); } Quill.ink(c, P, lw * 1.2, D, { seed: q.k + 1 }); }
+  });
+};
+SkyInk.townLights = (c, w, p, o) => { const { L } = SkyInk.HOUSES(w, o); for (const q of L) { if (q.kind === 'tree' || q.kind === 'spire') continue; p(q.x, q.s * 1.7, X => { for (const [dx, dy, on] of q.win) if (on) { c.fillStyle = 'rgba(255,184,92,0.24)'; c.fillRect(X + dx - q.ww * 0.15, q.y + dy - q.s * 0.06, q.ww * 0.31, q.s * 0.33); c.fillStyle = 'rgba(255,212,126,0.96)'; c.fillRect(X + dx - q.ww * 0.08, q.y + dy, q.ww * 0.17, q.s * 0.21); } }); } };
+Quill.pens(SkyInk, ['town', 'townLights']);
+{
+  const WL = ['#dfcba4', '#d2ab88', '#c79a82', '#bcc4b0', '#d3bcb0', '#e6d8b8'], RF = ['#9c5440', '#8a4a3c', '#a8703f', '#5f7884', '#74525a'], T1 = { seed: 11, base: 322, amp: 70, rows: 6, s: 25, top: '#8f9f68', bot: '#a3a878', rim: '#cfd29a', walls: WL, roofs: RF }, T2 = { seed: 23, base: 416, amp: 46, rows: 4, s: 46, n: 3, top: '#82934e', bot: '#6d7f44', rim: '#c4c67c', walls: WL, roofs: RF };
+  SkyLand.TOWN = T2;   // (the festival's kites are tied to its roofs: MODES.kite.backdrop)
+  SkyLand.sets.town = [
+    { par: 0.03, up: 0.03, w: 1.6, air: 0.44, res: 0.85, fog: 0.62, paint(c, w, h, R, p, K) { QB.range(c, w, h, { base: 352, amp: 170, n: 6, col: '#8b9ca6', lite: '#c3c8bc', dark: '#6c8292', haze: '#cdd4c8', snow: '#f7f1e2', seed: 31 }); SkyInk.seaTop(c, w, h, 346, 190, SkyLand.pal(K, 0.12), 8, p, { gap: 0.6 }); } },
+    { par: 0.11, up: 0.06, w: 1.6, air: 0.3, paint(c, w, h, R, p) { SkyInk.town(c, w, h, p, T1); }, lit(c, w, h, R, p, k) { c.save(); c.globalAlpha = k; SkyInk.townLights(c, w, p, T1); c.restore(); } },
+    { par: 0.24, up: 0.11, w: 1.8, air: 0.1, fog: 0.8, paint(c, w, h, R, p) { SkyInk.town(c, w, h, p, T2); }, lit(c, w, h, R, p, k) { c.save(); c.globalAlpha = k; SkyInk.townLights(c, w, p, T2); c.restore(); } },
+  ];
+}
+
 // the same lands for the loading screen (loadScene in a level's definition)
 SkyLand.scene = (name, set, look) => {
   const K = SkyLand.LOOK[look], S = SkyLand.sets[set], as = (air, fn) => { const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = air; try { fn(); } finally { Quill.air = a; Quill.pure = u; } };
   Backdrop.scene(name, { sky: c => as(0, () => SkyLand.sky(c, K)), clouds: { n: 6, y: [90, 240], w: [170, 330], pal: K.cloud, speed: 5 }, layers: S.map((L, i) => ({ par: L.par, w: L.w, paint: (c, w, h) => as(L.air || 0, () => SkyLand.land(c, [w, h], L, K, i, S.length)) })) });
 };
-SkyLand.scene('w21morning', 'valley', 'morning');
+SkyLand.scene('w21morning', 'valley', 'morning'); SkyLand.scene('w21town', 'town', 'midday');
