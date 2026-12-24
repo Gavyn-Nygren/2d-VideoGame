@@ -9,6 +9,29 @@ if (typeof definePreview === 'function') {
   const pw24own = (v, k, x, y, X, Y, fn) => { const c = v.ctx; c.save(); c.translate(X, Y); c.scale(k, k); c.translate(-x, -y); try { v.game(() => Quill.bare(fn)); } finally { c.restore(); } };
   const pw24pure = paint => c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } };
   const pw24star = (v, x, y, r, a) => v.pic('star', [-20, -20, 20, 20], pw24pure(c => TOY.star(c, 14, '#d6a848')), x, y, r / 14, { rot: a });
+  // While pictures of a card are still being painted (a slow computer, the first time a page is opened) the card stands
+  // still, with a turning star or its last whole picture, so that nobody sees a cat of eyes and whiskers or a room without
+  // beds. From World 27's cards.
+  const pw24Whole = (name, spec) => {
+    const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+    definePreview(name, Object.assign(spec, { draw(v, t) {
+      const c = v.ctx, cv = c.canvas, now = performance.now();
+      if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+      const h = v.pw24 && v.pw24.name === name ? v.pw24 : (v.pw24 = { name, lag: 0, at: -1, last: null, from: now });
+      if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5); // (every waiting card has its turn in each frame, else the first ones use up the time)
+      const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      if (!missing) {
+        h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+        if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+        const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+      }
+      h.at = u; h.from = now; c.save(); c.globalAlpha = 1;
+      if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+      else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#59605d'); g.addColorStop(1, '#343836'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; pw24star(v, v.W / 2, v.H / 2, 17, now / 900); PV.paced = true; }
+      c.restore();
+    } }));
+  };
   // ----- BEGIN 24-1 Wind-Up Train Ride preview -----
   // Bo's track layer runs ahead over the rug hills, planks fly out and the rails grow behind it, Pip rides on the roof of
   // the train; round the loop everybody goes. Then it is night and a very big puppy wants to play. The way repeats after
@@ -21,7 +44,7 @@ if (typeof definePreview === 'function') {
     while (x < pw24wP) { if (!looped && x >= L) { looped = true; const n = Math.round(6.2832 * pw24wR / 6); for (let i = 0; i < n; i++) { const a = a0 - i / n * 6.2832; T.push([L + pw24wR * (Math.sin(a0) - Math.sin(a)) + i / n * 10, y0 - pw24wR * (Math.cos(a0) - Math.cos(a)), a]); } x = L + 10; } const y = pw24wY(x), a = Math.atan2(pw24wY(x + 2) - y, 2); T.push([x, y, a]); x += 6 * Math.cos(a); } return pw24wT = T;
   };
   const pw24wAt = s => { const T = pw24wWay(), n = T.length, q = s / 6, i = Math.floor(q), u = q - i, g = k => { const m = ((k % n) + n) % n; return [T[m][0] + Math.floor(k / n) * pw24wP, T[m][1], T[m][2]]; }, a = g(i), b = g(i + 1); let d = b[2] - a[2]; d -= Math.round(d / 6.2832) * 6.2832; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + d * u]; };
-  definePreview('Wind-Up Train Ride', {
+  pw24Whole('Wind-Up Train Ride', {
     blurb: 'Bo builds the railway right in front of the train while Pip winds the key: over the rug, round the loops and away from a very big puppy.',
     loop: 6, still: 1.75,
     draw(v, t) {
@@ -57,7 +80,7 @@ if (typeof definePreview === 'function') {
 
   // ----- BEGIN 24-2 Jack-in-the-Box Launch preview -----
   // the box winds up and pops Pip at the dominoes: a glove knocks the first one down. Then it is night, and a cat opens its eyes
-  definePreview('Jack-in-the-Box Launch', {
+  pw24Whole('Jack-in-the-Box Launch', {
     blurb: 'Bo pops the spring, Pip flies and punches: over the toy shelves, past the cat, up to the lost teddy.',
     loop: 6, still: 2.36,
     draw(v, t) {
@@ -80,11 +103,11 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 24-3 Slinky Stairs preview -----
   // Pip and Bo, the two ends of one slinky, flip over each other down the stairs of the house; halfway the vacuum cleaner joins in
   const pw24sW = 116, pw24sH = 47;
-  definePreview('Slinky Stairs', {
+  pw24Whole('Slinky Stairs', {
     blurb: 'You are the two ends of one slinky! Flip over each other down the whole house, from the attic to the pool.',
     loop: 6, still: 1.18,
     draw(v, t) {
-      const SX = pw24sW, SY = pw24sH, n = t / 0.75, i = Math.floor(n), u = v.clamp((n - i) / 0.82, 0, 1), sc = i + v.ease.inOut(n - i); v.scene('house-landing', 90 + sc * 16, { y: -10 });
+      const SX = pw24sW, SY = pw24sH, n = t / 0.75, i = Math.floor(n), u = v.clamp((n - i) / 0.82, 0, 1), sc = i + v.ease.inOut(n - i); v.scene('house-landing', 90 + sc * 16, { y: 0 });
       pw24own(v, 0.55, sc * SX, sc * SY, 84, 104, () => {
         const at = k => [k * SX, k * SY]; for (let k = i + 5; k >= i - 3; k--) { const [x, y] = at(k), m = ((k % 4) + 4) % 4; SLKDraw.pic('pvst' + m, SX + 22, 330, 8, 14, x - SX / 2, y, z => { z.beginPath(); z.rect(-8, -14, SX + 22, 330); z.clip(); SLKDraw.col(z, { kind: 'carpet', n: m }, SX); }); }
         const vk = v.ease.inOut(v.seg(t, 2.6, 3.3)) * (1 - v.ease.inOut(v.seg(t, 5.2, 5.9))); if (vk > 0) { const x = sc * SX - 300 + vk * 175, y = Math.round((x - 10) / SX) * SY; SLKDraw.vacuum({ vac: { x, y: v.lerp(y, (x + 20) / SX * SY, 0.6) - Math.abs(Math.sin(t * 9)) * 7, spin: t * 9, nap: 0, full: 0, bonk: 0, on: 1 }, e: [{ x: sc * SX }, { x: sc * SX }] }, t); }
@@ -104,12 +127,12 @@ if (typeof definePreview === 'function') {
   const pw24fK = 0.36, pw24fX = 298, pw24fTower = ['bed', 'cushion', 'keep', 'brick', 'roll'];
   const pw24fArc = (a, b, h, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * h * u * (1 - u)];
   const pw24fFluff = (D, x, y, n, u, seed) => { if (u <= 0 || u >= 1) return; const R = Brush.rng(seed); for (let i = 0; i < n; i++) { const a = R(-3.1, 0), q = R(0.4, 1) * 150, w = 1 - (1 - u) * (1 - u); D.feather({ x: x + Math.cos(a) * q * w + Math.sin(u * 9 + i) * 8, y: y + Math.sin(a) * q * w * 0.8 + u * u * 150, a: i + u * 6, s: R(0.9, 1.5), col: i % 5 ? 0 : 1 + i % 2 }, Math.min(1, (1 - u) * 3)); } };
-  definePreview('Pillow Fort Battle', {
+  pw24Whole('Pillow Fort Battle', {
     blurb: 'Stack a soft fort for your teddy king, then throw pillows, socks and one plush whale until the other king falls off his.',
     loop: 6.4, still: 4.78,
     draw(v, t) {
       const c = v.ctx, D = FORTDraw, S = v.seg, FY = PFORT.FY, CX = PFORT.CX, st = { R: { k: 'castle' }, midJ: 0 };
-      v.scene('fort-castle', 4, { y: -8 });
+      v.scene('fort-castle', 4, { y: 0 });
       v.game(() => Quill.bare(() => {
         c.save(); c.translate(160, 180); c.scale(pw24fK, pw24fK); c.translate(-CX, -(FY + 62));
         D.pic('floor0', 704, 190, 2, 32, CX - 350, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); D.pic('floor0', 704, 190, 2, 32, CX - 1050, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); D.pic('floor0', 704, 190, 2, 32, CX + 350, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); for (const s of [0, 1]) D.pic('rug' + s, 690, 130, s ? 10 : 680, 44, CX, FY, z => D.rug(z, s)); D.box0(st);
