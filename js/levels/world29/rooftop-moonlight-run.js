@@ -415,7 +415,7 @@
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
-    pictures() { for (const q of album(build())) q.fn(); for (let i = 0; i < 6; i++) { ROOF.lamp(true, i); ROOF.lamp(false, i); } },
+    pictures() { NJA.flakes('#e0b0b2', '#eccac4'); for (const q of album(build())) q.fn(); for (let i = 0; i < 6; i++) { ROOF.lamp(true, i); ROOF.lamp(false, i); } },
     draw() { const st = G.mst; if (!st.h) return; const p = Math.max(0, st.part); Lumen.look({ day: [0.9, 0.86, 0.94, 0.88, 0.94, 0.96][p] + 0.06 * ROOF.lit, dayCol: ['#e0e4ff', '#d8fff0', '#ffe8f0', '#ffe4d4', '#e4e8ff', '#e8eaff'][p], sun: p < 4 ? ROOF.MOONAT : [480, 220], sunCol: '#fff4dc', rays: 0.12, haze: 0.05, mist: p === 1 ? 0.12 : 0, mistCol: '#a8dcc0', shadowTint: '#141040', deep: 0.25 }); draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); K.words(st); },
     hud() { const st = G.mst; if (st.h) hud(st); },

@@ -384,9 +384,10 @@
   }
 
   /* ---------- the HUD: lanterns, pouch, one line of help ---------- */
+  const life = (k, on, z) => artSprite('duel:life' + k + (on ? 1 : 0) + z, 34 * z, 40 * z, 17 * z, 8 * z, c => NJA.chochin(c, 0, 0, 22 * z, on ? (k ? '#3f78c0' : '#d9713e') : '#6a6258', on));
   function hudBox(st, P) {
     const z = hudBig() ? 1.35 : 1, left = !P.k, w = 172 * z, h = 34 * z, x = left ? 14 : W - HUD.right - w, y = 44, dir = left ? 1 : -1; pill(x, y, w, h, 'left'); let q = left ? x + 20 * z : x + w - 20 * z;
-    for (let n = 0; n < st.need; n++) { const on = n < st.need - P.bonks, sp = artSprite('duel:life' + P.k + (on ? 1 : 0) + z, 34 * z, 40 * z, 17 * z, 8 * z, c => NJA.chochin(c, 0, 0, 22 * z, on ? (P.k ? '#3f78c0' : '#d9713e') : '#6a6258', on)); blitSprite(sp, q, y + 4.5 * z); q += dir * 23 * z; } q += dir * 8 * z;
+    for (let n = 0; n < st.need; n++) { const on = n < st.need - P.bonks, sp = life(P.k, on, z); blitSprite(sp, q, y + 4.5 * z); q += dir * 23 * z; } q += dir * 8 * z;
     for (let n = 0; n < P.cap; n++) { const on = n < P.pouch; ctx.globalAlpha = on ? 1 : 0.28; NJA.star(q, y + h / 2, 8 * z, on ? 0.4 : 0, P.k, P.gold >= 2 ? 1 : 0); ctx.globalAlpha = 1; if (n === P.pouch && P.refT > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(q, y + h / 2, 9 * z, -1.57, -1.57 + TAU * P.refT / P.refill); ctx.stroke(); } q += dir * 21 * z; }
   }
   function hud(st) {
@@ -401,7 +402,7 @@
   }
 
   MODES.starduel = {
-    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { NJA.puffs(); DUA.album(); NJA.ahead(...G.level.def.scenes.slice(1)); }, act: { label: 'throw' },
+    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { NJA.puffs(); NJA.bags(); NJA.flakes('#b9b768', '#8fa858', '#cfc67e', '#d8a8ac', '#e6c8c0', '#e2b0a8', '#f0d4c4', '#d8989a'); for (const k of [0, 1]) for (const on of [true, false]) for (const z of [1, 1.35]) life(k, on, z); DUA.album(); NJA.ahead(...G.level.def.scenes.slice(1)); }, act: { label: 'throw' },
     setup(st) { st.t = 0; st.inT = [0, 0]; st.personT = 0; st.stat = { wins: [0, 0], bonks: [0, 0], throws: [0, 0], deflects: [0, 0], perfects: [0, 0], dodges: [0, 0], whiffs: [0, 0], blazes: [0, 0], splash: [0, 0], cuts: [0, 0], gongs: 0, rally: 0 }; st.stats = { helps: 0 }; K.fx(st); newRound(st, 1, { wins: [0, 0] }); },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); HUD.chapter(st.course.name, info.suddenDeath ? 'The first bonk wins' : st.course.sub); },
     go() { const st = G.mst, g = st.pl.filter(P => P.gold); if (g.length) K.goldHelp(st, (g[0].gold >= 2 ? 'Gold sword and pouch for ' : 'Gold sword for ') + NAMES[g[0].k] + ': easier deflects!'); },
