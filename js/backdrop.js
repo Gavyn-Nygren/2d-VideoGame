@@ -26,7 +26,7 @@
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
+  cache: new Map(), open: new Map() /* scenes the painters are still at */, keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
@@ -43,9 +43,14 @@ const Backdrop = {
     while (!n.steps.next().done);
     return this.finish(n);
   },
-  begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, parts: null, steps: this.build(b, S, b.sc) }; },
+  begin(name, k) {
+    // (two scenes at a time, one fading into the other: what the painters have handed over of either is not thrown away)
+    const had = this.open.get(k); if (had && Painters.on && had.parts && had.parts.some(p => p.there)) return had;
+    const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }, n = { k, name, b, parts: null, steps: this.build(b, S, b.sc) };
+    this.open.delete(k); this.open.set(k, n); if (this.open.size > 6) this.open.delete(this.open.keys().next().value); return n;
+  },
   finish(n) {
-    if (this.job === n) this.job = null;
+    if (this.job === n) this.job = null; this.open.delete(n.k);
     if (!Pictures.more(this.cache.size, this.keepN)) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(n.k, n.b); return n.b;
   },
@@ -73,8 +78,9 @@ const Backdrop = {
   // A level that goes from scene to scene lists them in the order they come (def.scenes: ['reef', 'kelp', 'trench']): while
   // one is up, the one after it and the one before it are painted, a layer every few frames, so walking into it never hitches
   warm() {
-    const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title') return;
-    if (this.job) { const J = this.job; if (J.warm && Painters.on) { if (this.sent(J, true)) return; this.job = this.begin(J.warm, J.k); } if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
+    const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title' || Painters.on && Loading.on) return; // (the loading screen doesn't wait for the second scene)
+    if (this.job && !L.includes(this.job.name) && !up.includes(this.job.name)) this.job = null; // (left over from another level)
+    if (this.job) { const J = this.job; if ((J.warm || J.parts) && Painters.on) { if (this.sent(J, true)) return; this.job = this.begin(J.name, J.k); } if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
@@ -203,3 +209,4 @@ Backdrop.scene('hills', {
   ],
   live(t, k) { if (k === 1 && colLum(C.skyTop) >= 0.28) BackLife.birds(t, 6, 145, 12); },
 });
+KEPT.push(Backdrop.open);

@@ -10,7 +10,7 @@
 //   away     puts the pad down for 5 to 14 s now and then       kid      misses every fifth press and presses the wrong thing
 //   chaos    presses anything for some seconds, then plays again     lost   runs about, a long way in either direction
 //   tail     goes and stands where the computer is                   lead   runs ahead, then stands there and waits
-//   mash     plays, but hammers on both buttons all the time
+//   mash     plays, but hammers on both buttons all the time    hold     plays, but keeps one more key down for 11 s at a time
 //   reader   knows nothing and does only what the button prompts on the screen say (13-1, 13-3)
 // A run is good when the level ends, no script error is logged, nobody stands still for longer than --quiet seconds (25) while
 // the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s,
@@ -21,7 +21,7 @@
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '13-1', runs = +opt('runs', 10), seed0 = +opt('seed', 1), who = opt('who', 'both'), shots = opt('shots', ''), every = +opt('every', 6);
-const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'reader'] : ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash'], styles = opt('styles', ALL.join()).split(',');
+const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'reader'] : ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold'], styles = opt('styles', ALL.join()).split(',');
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }), errs = []; let bad = 0;
@@ -70,6 +70,7 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
             else { if ((R.dice -= dt) <= 0) { const q = () => Math.random(), one = q() < 0.5; R.dice = style === 'lost' ? d(0.8, 3.5) : d(0.12, 1.1); R.throw = style === 'lost' ? { left: one, right: !one } : { left: q() < 0.35, right: q() < 0.45, up: q() < 0.2, down: q() < 0.2, jump: q() < 0.4, act: q() < 0.4 }; } out = Object.assign({}, R.throw); if (style === 'lost') out.jump = y < dt * 2 || !!p.input.jump && y < 0.94; }
           }
         }
+        if (style === 'hold' && !calm && R.t % 14 > 3) out[['jump', 'act', 'right', 'down'][Math.floor(R.t / 14 + seed) % 4]] = true;
         if (style === 'mash' && !calm) { const u = (R.t * 4.3) % 2; if (u < 0.5) out.jump = true; else if (u > 1 && u < 1.5) out.act = true; }
         // a person presses a button at most four or five times a second, and misses now and then
         // the game takes a break when nobody touches anything for a while: press something. And twelve seconds without anything to do is a fault
