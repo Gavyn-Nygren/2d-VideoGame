@@ -152,7 +152,7 @@ Object.assign(SIEGEA, {
   // country a on the left, country b on the right, u = how far b has come (0 .. 1). Only the strip where they meet is drawn twice
   sweep(a, b, u) {
     const S = 340, m = ctx.getTransform(), k = m.a, snap = x => Math.round(x * k) / k, x0 = snap(W - u * (W + S)), x1 = snap(x0 + S), side = (from, to, name) => { if (to <= from) return; ctx.save(); ctx.beginPath(); ctx.rect(from, -20, to - from, H + 40); ctx.clip(); Backdrop.draw(name); ctx.restore(); };
-    side(-20, Math.max(-20, x0), a); side(Math.max(-20, x0), W + 20, b);
+    if (x0 > -26) side(-20, x0 + 6, a); side(Math.max(-20, x0 + 3), W + 20, b); // (a little over each other, under the veil's full left edge: no hairline where they meet)
     const w = Math.round((x1 - x0) * k), h = Math.ceil(H * k), cv = this.veil || (this.veil = document.createElement('canvas')); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; this.veilC = Pictures.tend(cv.getContext('2d')); }
     const g = this.veilC, was = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, 0); g.imageSmoothingQuality = was.imageSmoothingQuality; ctx = g; try { Backdrop.draw(a); } finally { ctx = was; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const G2 = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 8; i++) G2.addColorStop(i / 8, `rgba(0,0,0,${1 - cannonSS(i / 8)})`); g.fillStyle = G2; g.fillRect(0, 0, w, h); ctx.drawImage(cv, x0, 0, w / k, h / k);
