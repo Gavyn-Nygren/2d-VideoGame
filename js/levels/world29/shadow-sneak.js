@@ -46,12 +46,12 @@
   const PLACES = { garden: { title: 'The Moonlit Garden', sub: 'Quiet as a shadow', scene: 'njaGarden' }, moat: { title: 'The Moat', sub: 'Breathe through a reed', scene: 'njaMoat' }, hall: { title: 'The Paper Hall', sub: 'You are only shadows', scene: 'njaCorridor' }, tower: { title: 'The Treasure Tower', sub: 'Do not ring the bells', scene: 'njaVault' } };
 
   function start(st) {
-    st.clock = 0; st.state = 'go'; st.endT = 0; st.cp = FLAGS[0]; st.since = 0; st.gold = 0; st.zone = ''; st.view = null; st.alarm = 0; st.gate = 0; st.koi = null; st.mon = null; st.lift = 0; st.cat = null; st.pack = null; st.fly = null; st.peb = []; st.pouch = S.pouch; st.refill = 0; st.aim = -1; st.meow = 0; st.ring = []; st.guards = []; st.slow = 0;
+    st.clock = 0; st.state = 'go'; st.endT = 0; st.cp = FLAGS[0]; st.since = 0; st.gold = 0; st.zone = ''; st.view = null; st.alarm = 0; st.gate = 0; st.koi = null; st.mon = null; st.lift = 0; st.cat = null; st.pack = null; st.fly = null; st.peb = []; st.pouch = S.pouch; st.refill = 0; st.aim = -1; st.meow = 0; st.ring = []; st.guards = []; st.slow = 0; st.farX = 0; st.farT = 0;
     st.h = [0, 1].map(id => ({ id, x: id ? 930 : 985, y: G0(id ? 930 : 985), vx: 0, vy: 0, air: false, face: 1, hid: null, sus: 0, bask: 0, duck: false, breath: S.air, kick: 0, kickCd: 0, trip: 0, inv: 0, jumpT: -9, bopT: -9, throwT: -9, meowT: -9, swim: false, safe: 0, hits: {} }));
     const gd = (kind, x, o) => st.guards.push(Object.assign({ kind, x, home: x, a: x, b: x, face: -1, face0: -1, state: 'stand', t: 0, sus: 0, tx: x, w: 0, fool: 0, basket: false, n: st.guards.length }, o));
     gd('patrol', 1700, { a: 1570, b: 1960, state: 'patrol', face: 1 }); gd('sentry', 2430); gd('patrol', 2800, { a: 2690, b: 2900, state: 'patrol', face: 1 }); gd('sentry', 3040);
     st.boats = [{ a: 3560, b: 3990, v: 80, x: 3900, face: -1, sus: 0, t: 0 }, { a: 4060, b: 4500, v: 92, x: 4100, face: 1, sus: 0, t: 0 }];
-    st.party = PARTIES.map(([x, per, ph], i) => ({ x, per, ph, i, sus: 0, away: 0, force: 0, fool: 0, said: false }));
+    st.party = PARTIES.map(([x, per, ph], i) => ({ x, per, ph, i, sus: 0, away: 0, force: 0, fool: 0, nap: 0, said: false }));
     st.strings = STRINGS.map(([x, kind, ph], i) => ({ x, kind, ph, i, ring: -9 })); st.back = BACK.map(([k, x, x1], i) => ({ k, x, x1: x1 || x, i, off: 0, dizzy: 0 }));
     st.doors = [{ x: 7530, t: 0 }, { x: 7590, t: 0 }];
     st.coins = []; const c = (x, y, back) => st.coins.push({ x, y, back: !!back, got: 0 }), fl = (x, up = 26) => c(x, G0(x) - up);
@@ -89,7 +89,7 @@
     if (st.gold > 0) st.gold -= dt; st.meow = Math.max(0, st.meow - dt); if (st.alarm) st.alarm += dt; if (st.pouch < S.pouch && (st.refill += dt) >= S.refill) { st.refill = 0; st.pouch++; } for (const r of st.ring) r.t += dt; st.ring = st.ring.filter(r => r.t < 0.8);
     if (st.fly) flying(st, dt); else for (const h of st.h) hero(st, h, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (!st.waiting) { pebbles(st, dt); if (st.state === 'go') { watch(st, dt, live); boats(st, dt, live); parties(st, dt, live); story(st, dt, live); } else if (st.state === 'cat') theCat(st, dt); else if (st.state === 'run') { chase(st, dt, live); basketeers(st, dt); } }
+    if (!st.waiting) { pebbles(st, dt); if (st.state === 'go') { watch(st, dt, live); boats(st, dt, live); parties(st, dt, live); if (live) longNight(st, dt); story(st, dt, live); } else if (st.state === 'cat') theCat(st, dt); else if (st.state === 'run') { chase(st, dt, live); basketeers(st, dt); } }
     if (live) take(st);
     if (st.state === 'go') { for (const h of st.h) if (h.bask <= 0) for (const x of FLAGS) if (h.x > x + 20 && x > (h.cp || 0)) h.cp = x; const lo = Math.min(st.h[0].x, st.h[1].x); for (const x of FLAGS) if (lo > x && x > st.cp) { st.cp = x; st.since = 0; Sfx.play('sneakFlag'); FX.ring(x, floorAt(x) - 60, 34, '#ffe08a', 3, 0.35); } }
     Cam.lead = st.fly ? null : st.state === 'run' && st.pack ? { x: Math.max(20, Math.min(st.h[0].x, st.h[1].x) - 330), y: st.h[0].y } : st.state === 'cat' ? { x: GONG + 40, y: HY - 90 } : st.koi && !st.koi.off && st.koi.t > 0 ? { x: st.koi.x, y: st.koi.y } : null;
@@ -171,7 +171,15 @@
     if (g.lost <= 0) { g.face = d > 0 ? 1 : -1; g.x = clamp(g.x + g.face * S.chase * dt, 1000, GATE - 56); } if (Math.abs(d) < 30 && Math.abs(h.y - G0(g.x)) < 54) { g.state = 'back'; const n = st.stats.caught; gotcha(st, h, 'GOTCHA!', g); if (st.stats.caught > n) tire(st, g); }
   }
   // all that running makes a guard sleepy: after the fourth catch he nods off for a while, so nobody can be stuck at him for ever
-  function tire(st, g) { g.got = (g.got || 0) + 1; if (g.got < 4) return; g.got = 2; g.state = 'dizzy'; g.nap = true; g.t = 9; g.sus = 0; K.pop(st, g.x, G0(g.x) - 150, 'So... much... running...', '#d9ffd0', 22); Sfx.play('sneakSnore'); }
+  function tire(st, g) { g.got = (g.got || 0) + 1; if (g.got < 4) return; g.got = 2; nod(st, g, 'So... much... running...'); }
+  function nod(st, g, word) { g.state = 'dizzy'; g.nap = true; g.t = 9; g.sus = 0; K.pop(st, g.x, G0(g.x) - 150, word, '#d9ffd0', 22); Sfx.play('sneakSnore'); }
+  // it is a long night for guards, too: when the hero at the back gets no further for half a minute, the next one ahead nods off
+  function longNight(st, dt) {
+    const x = Math.min(st.h[0].x, st.h[1].x); if (x > st.farX + 90) { st.farX = x; st.farT = 0; return; } st.farT += dt; if (st.farT < 28) return;
+    const near = (L, R) => L.filter(q => q.x > x - R && q.x < x + 640).sort((a, b) => a.x - b.x)[0];
+    if (x < GATE) { const g = near(st.guards.filter(q => awake(q) && q.state !== 'chase'), 0); if (g) { st.farT = 12; nod(st, g, 'Yaaawn...'); } }
+    else if (x > HX && !st.mon) { const p = near(st.party.filter(q => q.nap <= 0), PR); if (p) { st.farT = 12; sleepy(st, p); } }
+  }
   // whoever is caught comes back close by, or the other one is out of the picture: in the garden in the last hiding place before
   // that guard, in the moat under the last lily pad, in the hall a few steps back
   const homeOf = (h, g) => { const x = g ? Math.min(h.x, g.home) : h.x; return h.x > HX ? Math.min(h.x, Math.max(HX + 80, h.x - 260)) : Math.max(0, ...SPOTS.filter(q => (q[1] === 'pad') === h.x > MA && q[0] < x - 40).map(q => q[0])); };
@@ -186,11 +194,14 @@
       let on = null; if (live) for (const h of st.h) if (h.swim && h.bask <= 0 && h.inv <= 0 && !(h.hid === 'pad') && beamHit(b, h.x, h.y, softer(st))) on = h; if (on) { if (b.sus < 0.06) Sfx.play('sneakHm'); b.sus += dt / 0.55; if (b.sus >= 1) { b.sus = 0; gotcha(st, on, 'That is no fish!'); } } else b.sus = Math.max(0, b.sus - dt); }
   }
   // the tea guards: 0 talking, 1 "Hm?", 2 the lamp is up
-  function lookOf(st, p, ahead = 0) { if (p.fool > ahead || p.away > ahead) return 0; if (p.force > ahead) return p.force - ahead > 1.4 ? 1 : 2; const u = (st.clock + ahead + p.ph) % p.per; return u > p.per - 1.5 ? 2 : u > p.per - (st.gold > ahead ? 2.7 : 2.25) ? 1 : 0; }
+  function lookOf(st, p, ahead = 0) { if (p.fool > ahead || p.away > ahead || p.nap > ahead) return 0; if (p.force > ahead) return p.force - ahead > 1.4 ? 1 : 2; const u = (st.clock + ahead + p.ph) % p.per; return u > p.per - 1.5 ? 2 : u > p.per - (st.gold > ahead ? 2.7 : 2.25) ? 1 : 0; }
+  // after the third catch at one table the tea has made its two guards sleepy: they nod off, and look up again only a whole round later
+  function drowsy(st, p) { p.got = (p.got || 0) + 1; if (p.got < 3) return; p.got = 1; sleepy(st, p); }
+  function sleepy(st, p) { p.nap = 15; p.ph = p.per - (st.clock + p.nap) % p.per; K.pop(st, p.x, HY - 172, 'This tea... so... cosy...', '#d9ffd0', 22); Sfx.play('sneakSnore'); }
   function parties(st, dt, live) {
-    for (const p of st.party) { p.away = Math.max(0, p.away - dt); p.fool = Math.max(0, p.fool - dt); p.force = Math.max(0, p.force - dt); const l = lookOf(st, p), near = st.h.filter(h => h.x > P0 && h.x < P1 + 20 && Math.abs(h.x - p.x) < PR && h.bask <= 0 && h.inv <= 0);
+    for (const p of st.party) { p.away = Math.max(0, p.away - dt); p.fool = Math.max(0, p.fool - dt); p.nap = Math.max(0, p.nap - dt); p.force = Math.max(0, p.force - dt); const l = lookOf(st, p), near = st.h.filter(h => h.x > P0 && h.x < P1 + 20 && Math.abs(h.x - p.x) < PR && h.bask <= 0 && h.inv <= 0);
       if (l === 1 && p.was !== 1 && near.length) { Sfx.play('sneakHm'); K.pop(st, p.x + 30, HY - 140, 'Hm?', '#ffe0a0', 24); } if (p.was === 2 && l !== 2 && p.held && near.length) { p.n = (p.n || 0) + 1; st.stats.posed++; K.pop(st, p.x, HY - 146, ['Nice vase.', 'Funny statue.', 'Just the plants.', 'Hm. New lamp?'][(p.n + p.i) % 4], '#d9ffd0', 20); } if (l !== 2) p.held = false; p.was = l; let on = null;
-      if (l === 2 && live) for (const h of near) { p.held = true; if (Math.abs(h.vx) > 22 || h.air) on = h; } if (on) { p.sus += dt / (st.gold > 0 ? 0.8 + 0.25 * Math.max(0, st.since - 2) : 0.42); if (p.sus >= 1) { p.sus = 0; p.away = 1; gotcha(st, on, 'VASES DON\'T WALK!'); } } else p.sus = Math.max(0, p.sus - dt * 1.3); }
+      if (l === 2 && live) for (const h of near) { p.held = true; if (Math.abs(h.vx) > 22 || h.air) on = h; } if (on) { p.sus += dt / (st.gold > 0 ? 0.8 + 0.25 * Math.max(0, st.since - 2) : 0.42); if (p.sus >= 1) { p.sus = 0; p.away = 1; p.held = false; const n = st.stats.caught; gotcha(st, on, 'VASES DON\'T WALK!'); if (st.stats.caught > n) drowsy(st, p); } } else p.sus = Math.max(0, p.sus - dt * 1.3); }
   }
   /* ---------- what happens on the way ---------- */
   function story(st, dt, live) {
@@ -336,13 +347,15 @@
     Lumen.lamp(h.x, y - 26, 80, '#bfe0ff', 0.28);
   }
   const shade = (x, y, k = 1) => bare(() => { ctx.fillStyle = 'rgba(6,10,24,' + 0.36 * k + ')'; ctx.beginPath(); ctx.ellipse(x, y, 24 * k, 5 * k, 0, 0, 6.3); ctx.fill(); });
+  // little z's over somebody who nods
+  function snooze(x, y, f, t, col = '#d9ffd0') { for (let i = 0; i < 3; i++) { const u = (t * 0.45 + i / 3 + 3) % 1; ctx.globalAlpha = Math.sin(u * Math.PI); text('z', x + f * 14 + 22 * u + Math.sin(t * 2 + i * 2) * 4, y - 100 - 46 * u, 15 + 10 * u, col, 'center'); ctx.globalAlpha = 1; } }
   // the hall's paper walls with everybody's shadows on them
   function sils(st) { if (st.zone !== 'hall' || st.state !== 'go' || st.fly) return; for (const h of st.h) if (h.x > P0 - 60 && h.x < P1 + 60 && h.bask <= 0) { const lit = st.party.some(p => lookOf(st, p) === 2 && Math.abs(h.x - p.x) < PR), still = Math.abs(h.vx) < 22 && !h.air, o = look(st, h), t = st.clock; delete o.alpha; if (lit && still) Object.assign(o, h.id ? { hands: [[-h.face * 14, -10], [h.face * 12, -44]], pose: null, rot: -0.06, tails: 0 } : { hands: [[-15, -24], [15, -24]], pose: 'crouch', squash: 0.86, tails: 0, face: 1 }); h.sil = NJA.sil('snk' + h.id, '#3d261c', (x, y) => NJA.hero(h.id, x, y, o)); } else h.sil = null; }
   function walls(st) {
     const n = 7, w = (P1 - P0) / n, y = HY + 8, t = st.clock, on = [0, 1, 2, 3, 4, 5, 6]; for (const i of on) { const x = P0 + i * w; if (!Cam.see(x + w / 2, HY - 100, 520)) continue; blitSprite(SNK.shoji(i), x, y); }
     bare(() => shadows(st, y, w, on, t));
     // the tea parties in front of them
-    for (const p of st.party) if (Cam.see(p.x, HY, 300)) { const l = lookOf(st, p), away = p.away > 0, y1 = HY + 18; NJA.guard(p.x - 56, y1 - 2, { s: GS, face: away ? -1 : 1, arms: l || p.scared ? null : 'cup', mood: p.scared ? 'scared' : p.sus > 0.4 ? 'angry' : l || away ? 'hmm' : 'happy' }); NJA.guard(p.x + 58, y1 - 2, { s: GS, face: away ? 1 : -1, arms: l === 2 ? 'none' : p.scared ? null : 'cup', lamp: l === 2 ? 'up' : l === 1 ? true : false, mood: p.scared ? 'scared' : p.sus > 0.4 ? 'angry' : l || away ? 'hmm' : 'happy' }); blitSprite(SNK.party(), p.x, y1 + 12); if (!l && !away && !reduceMotion) bare(() => { for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3 + p.i * 0.2) % 1, X = p.x - 6 + i * 3, Y = HY - 46 - u * 40; ctx.strokeStyle = 'rgba(246,240,220,' + 0.55 * Math.sin(u * Math.PI) + ')'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X, Y + 12); ctx.bezierCurveTo(X + 6, Y + 6, X - 6, Y, X + Math.sin(t * 2 + i) * 4, Y - 8); ctx.stroke(); } }); mark(p.x, HY - 98, p.sus); Lumen.lamp(p.x, HY - 50, l === 2 ? 300 : 160, '#ffdf9a', l === 2 ? 0.8 : 0.4); }
+    for (const p of st.party) if (Cam.see(p.x, HY, 300)) { const l = lookOf(st, p), nap = p.nap > 0 && !p.scared, away = p.away > 0 && !nap, y1 = HY + 18; NJA.guard(p.x - 56, y1 - 2, { s: GS, face: away ? -1 : 1, arms: l || p.scared ? null : 'cup', mood: nap ? 'sleep' : p.scared ? 'scared' : p.sus > 0.4 ? 'angry' : l || away ? 'hmm' : 'happy' }); NJA.guard(p.x + 58, y1 - 2, { s: GS, face: away ? 1 : -1, arms: l === 2 ? 'none' : p.scared ? null : 'cup', lamp: l === 2 ? 'up' : l === 1 ? true : false, mood: nap ? 'sleep' : p.scared ? 'scared' : p.sus > 0.4 ? 'angry' : l || away ? 'hmm' : 'happy' }); blitSprite(SNK.party(), p.x, y1 + 12); if (nap) for (const e of [-1, 1]) snooze(p.x + e * 57, y1 - 2, -e, t + e, '#4a2a1c'); if (!l && !away && !reduceMotion) bare(() => { for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3 + p.i * 0.2) % 1, X = p.x - 6 + i * 3, Y = HY - 46 - u * 40; ctx.strokeStyle = 'rgba(246,240,220,' + 0.55 * Math.sin(u * Math.PI) + ')'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X, Y + 12); ctx.bezierCurveTo(X + 6, Y + 6, X - 6, Y, X + Math.sin(t * 2 + i) * 4, Y - 8); ctx.stroke(); } }); mark(p.x, HY - 98, p.sus); Lumen.lamp(p.x, HY - 50, l === 2 ? 300 : 160, '#ffdf9a', l === 2 ? 0.8 : 0.4); }
     for (const x of [P0, P1]) Brush.beam(ctx, x, HY + 12, x, HY - 372, 18, '#5a3c2e', 3); Lumen.lamp(LAMP, HY - 40, 240, '#ffe2a0', 0.6);
   }
   // whoever stands behind the paper, and the light the tea guards throw on it
@@ -404,7 +417,7 @@
     if (run) for (const q of st.back) if (see(q.x, 420)) thing(st, q, t);
     if (!run) for (const s of st.strings) if (see(s.x)) string(st, s, t);
     for (const q of st.coins) { if (q.got || (q.back && !run) || !see(q.x, 20)) continue; const y = q.y + (reduceMotion ? 0 : Math.sin(t * 3 + q.x * 0.03) * 3); NJA.koban(q.x, y, 11, t * 2.4 + q.x * 0.01); }
-    for (const g of st.guards) if (see(g.x, 300)) { const y = G0(g.x) + 5; if (g.trip) { const u = clamp((t - g.trip) / 0.5, 0, 1); NJA.guard(g.x, y - Math.sin(u * 3.1) * 30, { s: GS, basket: true, rot: u * 1.4, face: g.face }); continue; } if (!g.basket && g.state !== 'dizzy') { ctx.globalAlpha = g.fool > 0 ? 0.35 : 1; cone(st, g, y - 5); ctx.globalAlpha = 1; } NJA.guard(g.x, y, gb(st, g)); mark(g.x, y - 112, g.sus); if (g.nap) for (let i = 0; i < 3; i++) { const u = (t * 0.45 + i / 3) % 1; ctx.globalAlpha *= Math.sin(u * Math.PI); text('z', g.x + g.face * 14 + 22 * u + Math.sin(t * 2 + i * 2) * 4, y - 100 - 46 * u, 15 + 10 * u, '#d9ffd0', 'center'); ctx.globalAlpha = 1; } if (g.fool > 0) text('la la la', g.x, y - 112 + Math.sin(t * 5) * 3, 16, '#d9ffd0', 'center'); if (g.basket && !run) { const u = (t * 0.6 + g.n * 0.3) % 5; if (u < 1.4 && !talk.some(q => Math.abs(q[1] - g.x) < 190)) { talk.push([['Who put out the moon?', 'Hello?', 'Is it bedtime?', 'So dark...'][(Math.floor((t * 0.6 + g.n * 0.3) / 5) + g.n) % 4], g.x, y - 118, Math.min(1, u * 4, (1.4 - u) * 4)]); } } }
+    for (const g of st.guards) if (see(g.x, 300)) { const y = G0(g.x) + 5; if (g.trip) { const u = clamp((t - g.trip) / 0.5, 0, 1); NJA.guard(g.x, y - Math.sin(u * 3.1) * 30, { s: GS, basket: true, rot: u * 1.4, face: g.face }); continue; } if (!g.basket && g.state !== 'dizzy') { ctx.globalAlpha = g.fool > 0 ? 0.35 : 1; cone(st, g, y - 5); ctx.globalAlpha = 1; } NJA.guard(g.x, y, gb(st, g)); mark(g.x, y - 112, g.sus); if (g.nap) snooze(g.x, y, g.face, t); if (g.fool > 0) text('la la la', g.x, y - 112 + Math.sin(t * 5) * 3, 16, '#d9ffd0', 'center'); if (g.basket && !run) { const u = (t * 0.6 + g.n * 0.3) % 5; if (u < 1.4 && !talk.some(q => Math.abs(q[1] - g.x) < 190)) { talk.push([['Who put out the moon?', 'Hello?', 'Is it bedtime?', 'So dark...'][(Math.floor((t * 0.6 + g.n * 0.3) / 5) + g.n) % 4], g.x, y - 118, Math.min(1, u * 4, (1.4 - u) * 4)]); } } }
     if (run) for (const [x, k] of SPOTS) if (see(x) && k !== 'pad') { if (k === 'bamboo') blitSprite(SNK.bambooF(x % 3), x, G0(x) + 9); else blitSprite(k === 'hay' ? SNK.hay() : SNK.barrel(), x, G0(x) + 2); }
     if (see(LAMP)) blitSprite(SNK.lampF(), LAMP, HY - 2);
     const hallN = st.zone === 'hall' && st.state === 'go'; if (st.koi) koiDraw(st); if (st.pack) pack(st, t);
