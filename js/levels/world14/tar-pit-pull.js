@@ -246,9 +246,13 @@ MODES.tarpit = {
   },
 
   raftStep(st, dt) { const m = st.raft; m.duo = m.on[0] && m.on[1] ? (m.duo || 0) + dt : 0; const both = m.duo && (m.x > TARPIT.raft.x0 + 16 || st.vines[1].torn || st.vines[2].torn || m.duo > 7); // (two who only stand there and wait get across too)
+    // two far apart: the picture doesn't look ahead of the one who runs on, or its edge would push the other off the raft into the tar
+    Cam.cfg.look = G.players[0].alive && G.players[1].alive && Math.abs(G.players[0].x - G.players[1].x) > 900 ? 0 : 90;
     // an empty raft comes back to whoever stands on the near bank: without it there is no way over
     m.lone = !m.on[0] && !m.on[1] && G.players.some(p => p.alive && this.raftTo(st, p) === TARPIT.raft.x0) ? (m.lone || 0) + dt : 0;
-    m.v = approach(m.v || 0, (m.pull || (both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
+    // one alone on it whose friend has run on, or stands over there and doesn't think of reeling: it drifts over by itself after a while
+    const i = !!m.on[0] !== !!m.on[1] ? (m.on[0] ? 0 : 1) : -1, q = i < 0 ? null : G.players[1 - i]; if (!q || m.pull) m.solo = 0; else if (q.alive) m.solo = q.x > 55 * T ? (m.solo || 0) + dt * (q.x > 63 * T ? 1 : 0.45) : 0;
+    m.v = approach(m.v || 0, (m.pull || (m.solo > 4 ? 1 : both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
   logsStep(st, dt) {
     for (const m of st.logs) {
       if (m.late) { m.wait = st.phase === 'mount' && G.players.some(p => p.alive && p.x < 93 * T) ? (m.wait || 0) + dt : 0; if (st.phase !== 'mount' || (m.wait < 4 && Math.max(...st.sunk) < 2)) continue; m.late = false; m.down = 0.02; Sfx.play('tpBubble'); FX.bubbles(m.hx, TARPIT.py, 6); Pools.wave(m.hx, 300); }

@@ -5,6 +5,7 @@
 //   good     quick and careful                    slow     thinks long, looks away for 1.5-4 s now and then
 //   wander   strolls the wrong way, hops about    rush     always runs on, never waits, helps only when asked
 //   late     does nothing for 9 s, then reacts late and misses every third press
+//   alone    runs on alone in 14-3 and never comes back to help the computer over
 //   masher   presses everything                   away     plays, puts the keys down for 40 s, comes back
 //   lost     runs about, stops, runs about        tail     goes and stands where the computer is, now and then
 //   chaos    any keys at all for 6 to 14 s, plays on for a while, any keys again
@@ -34,6 +35,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     late: { react: 0.45, jit: 0.12, miss: 0.33, start: 9 },
     masher: { react: 0.15, jit: 0.06, mash: 1.3, hop: 0.8, stroll: [0.2, 0.7], severy: [2, 5] },
     away: { react: 0.2, jit: 0.05, gone: [25, 40] },
+    alone: { react: 0.2, jit: 0.05, alone: true },
     lost: { react: 0.25, jit: 0.06, stroll: [1, 4], severy: [2, 6], hop: 0.4, pause: [0.5, 2], pevery: [5, 12] },
     tail: { react: 0.2, jit: 0.05, tail: [6, 14], tevery: [4, 12] },
     chaos: { react: 0.15, jit: 0.05, chaos: [6, 14], tevery: [5, 12] },
@@ -81,7 +83,8 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     const info = cpuInfo(H);
     info.partnerCpu = style !== 'late'; // (the late person also lets the computer go first)
     info.skill = 0.7;
-    const raw = brain.think(mem, H, A, 1 / 60, info) || {}, lastRaw = CPU.last[human] || {}, want = {};
+    const gone = S.alone && code === '14-3' && G.mst.phase === 'calf' && H.x > 55 * 30, friend = gone ? Object.assign(Object.create(A), { x: H.x + 20, y: H.y, alive: true, grounded: true, onMover: null }) : A; // (as if the computer were always beside them)
+    const raw = brain.think(mem, H, friend, 1 / 60, info) || {}, lastRaw = CPU.last[human] || {}, want = {};
     for (const k in KEYS) want[k] = raw[k] === 'tap' ? !lastRaw[k] : !!raw[k];
     CPU.last[human] = want;
     return Object.assign({}, want);
@@ -198,13 +201,13 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
       off[p.id] = out && !(code === '14-4') ? off[p.id] + 1 / 60 : 0;
       if (off[p.id] > 6 && off[p.id] < 6.02) bug(`${p.id === human ? 'the person' : 'the computer'} is off the screen at ${t.toFixed(0)} s`);
     }
-    if (on || idle || G.introT > 0) {
+    if (on || G.introT > 0) {
       if (still > longest) {
         longest = still;
         at = `${t.toFixed(0)} s, ${Math.round(best[human])}`;
       }
       still = 0;
-    } else if ((still += 1 / 60) > 45) {
+    } else if (!idle && !(st.stroll > 0) && !(st.spell > 0) && (still += 1 / 60) > 45) { // (a pause or a stroll doesn't count, but it doesn't start the count again either: that hid a trap)
       bug(`stuck at ${t.toFixed(0)} s, x ${Math.round(best[human])}, "${word}"`);
       break;
     }
@@ -221,9 +224,10 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
       render(1 / 60);
       pics.push(canvas.toDataURL('image/jpeg', 0.8));
     }
-    if (trace && n % Math.round(trace * 60) === 0) {
+    if (n % Math.round((trace || 1) * 60) === 0) { // (without --trace: the last 60 s, printed after a bug)
       const a = where(H) || {}, b = where(A) || {}, ks = p => ['left', 'right', 'jump', 'down', 'act'].map(k => (p.input[k] ? k[0] : '.')).join('');
       log.push(`${t.toFixed(1)} ${G.mst.phase || ''} person ${Math.round(a.x)},${Math.round(a.y)} ${ks(H)}  computer ${Math.round(b.x)},${Math.round(b.y)} ${ks(A)} ${word}`);
+      if (!trace && log.length > 60) log.shift();
     }
   }
   for (const k in KEYS) keys.delete(KEYS[k]);
@@ -272,7 +276,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     const bugs = r.bugs.concat([...new Set(errs)].slice(0, 4));
     n++;
     if (bugs.length) bad++;
-    if (r.log.length) console.log(r.log.join('\n'));
+    if (+opt('trace', 0) || bugs.length) console.log(r.log.join('\n'));
     console.log(`${bugs.length ? 'BUG  ' : 'clean'} ${code} person is ${who.padEnd(3)} ${style.padEnd(6)} s${seed}  ${r.end}  longest wait ${r.longest}, turns ${r.twitch}, says ${r.said.join(' | ')}  [${((Date.now() - w) / 1000).toFixed(0)} s]${bugs.map(x => '\n      ! ' + x).join('')}`);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });

@@ -99,7 +99,7 @@
       // 2 the raft
       const R = M.raft;
       if (x < 55) {
-        const over = ox > 55 && o.alive;
+        const over = ox > 55; // (also while the friend is on the way back from a gulp)
         if (!p.grounded && over && R.x > 50.6 * T && x > 50.2) return air(out, p, 56.2 * T, 6);
         // both of them on the raft, or this one alone while the friend stays on the bank, and nobody on the other side to reel it in:
         // step off again and swing over
