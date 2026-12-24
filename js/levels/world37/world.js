@@ -14,6 +14,7 @@
 WORLDS[36] = { name: 'Medieval Tournament', blurb: 'The King\'s Grand Tournament! Stop a runaway royal carriage, ride one horse together, push a siege tower and win the Grand Joust!',
   theme: { skyTop: '#5ab4ee', skyBot: '#e8f6f0', hillFar: '#8ccf86', hillNear: '#5cb056', sun: 'rgba(255,246,200,0.95)', sunGlow: 'rgba(255,240,190,0.35)',
     stone: '#a8a69c', stoneLight: '#d2d0c6', stoneEdge: '#6e6c64', grass: '#d8323a', grassDark: '#8a1a22', plank: '#a0683a', plankDark: '#5e3a1c', rope: '#f6ecd0', ropeDark: '#b8a070' } };
+WORLDS[36].kits = ['world7/castle-pen.js'];   // (its roofs, for the painters in the background: js/painters.js)
 
 // 37-1 Runaway Royal Carriage, 37-2 Tandem Joust Run, 37-3 Siege Tower Push, 37-4 Grand Joust (Gavyn's order)
 LEVELS.push(...['royalcarriage', 'tandemjoust', 'siegetower', 'grandjoust'].map(k => TOURNEY.defs[k]).filter(Boolean));
