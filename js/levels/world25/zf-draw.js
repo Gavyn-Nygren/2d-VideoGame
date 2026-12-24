@@ -161,20 +161,22 @@ const ZFD = (() => {
     if (st.phase === 'over' || st.idle) return; const card = st.phase === 'wave' && st.card && st.card.t < 3.9;
     for (const p of G.players) {
       if (!p.alive || cpuOn(p.id)) continue; if (card && Cam.sy(p.y) > 120 && Cam.sy(p.y) < 320) continue;   // (the wave's card is up there: hints wait)
-      const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
-      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && (!d.out || ZFG.room(p).length < 14) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
+      const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34], flip: T + 34 },
+        // (a tag never lies on the bars at the top: up on a tower it goes under the hero)
+        top = Math.abs(Cam.sx(cx) - W / 2) > 300 ? 44 : st.bonus ? 190 : st.phase === 'build' ? 126 : 86, tip = (what, s, o) => HUD.prompt(k, what, s, Object.assign({ flip: p.h, top }, o));
+      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && (!d.out || ZFG.room(p).length < 14) && ZFG.wayOut(p)) { tip(['down', 'act'], 'hold to break out'); continue; }
       // a while under the earth, with nothing but ground overhead: there is a way up
-      { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { HUD.prompt(k, ['jump', 'act'], 'hold to dig up'); continue; } }
-      if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { HUD.prompt(k, 'act', 'tap to shoot'); continue; }
-      if (st.carry[k]) { if (!d.setT) HUD.prompt(k, 'act', 'hold to set it up'); continue; }
-      if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; } }
-      if (pad && col === ZF.pads.turret && !(h && h.done)) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; }
-      if (pad && Math.abs(cx - HX) < 44) { if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st)) { HUD.prompt(k, ['down', 'act'], 'heart blast!'); continue; } if (st.heart < ZF.heartMax - 15 && st.coins >= ZF.repairCost) { HUD.prompt(k, ['down', 'act'], 'heal ' + ZF.repairCost); continue; } }
+      { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { tip(['jump', 'act'], 'hold to dig up'); continue; } }
+      if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { tip('act', 'tap to shoot'); continue; }
+      if (st.carry[k]) { if (!d.setT) tip('act', 'hold to set it up'); continue; }
+      if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { tip(['down', 'act'], 'buy', over); continue; } }
+      if (pad && col === ZF.pads.turret && !(h && h.done)) { tip(['down', 'act'], 'buy', over); continue; }
+      if (pad && Math.abs(cx - HX) < 44) { if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st)) { tip(['down', 'act'], 'heart blast!'); continue; } if (st.heart < ZF.heartMax - 15 && st.coins >= ZF.repairCost) { tip(['down', 'act'], 'heal ' + ZF.repairCost); continue; } }
       const tg = ZFG.target(p, h && h.op); if (!tg) continue;
-      if (tg.op === 'chop' && (d.n_chop || 0) < 1 && st.phase === 'build') HUD.prompt(k, 'act', 'hold to chop');
-      else if (st.phase === 'build' && d.chop && !d.place && tg.op === 'place') HUD.prompt(k, 'act', 'hold to build');
-      else if (st.phase === 'build' && d.place && !d.fix && tg.op === 'fix' && h === null) HUD.prompt(k, 'act', 'hold to upgrade');
-      else if (st.phase === 'build' && d.place && !d.dig && st.playT > 20 && Math.abs(p.vx) < 30 && p.grounded && !h && !pad) HUD.prompt(k, ['down', 'act'], 'hold to dig');
+      if (tg.op === 'chop' && (d.n_chop || 0) < 1 && st.phase === 'build') tip('act', 'hold to chop');
+      else if (st.phase === 'build' && d.chop && !d.place && tg.op === 'place') tip('act', 'hold to build');
+      else if (st.phase === 'build' && d.place && !d.fix && tg.op === 'fix' && h === null) tip('act', 'hold to upgrade');
+      else if (st.phase === 'build' && d.place && !d.dig && st.playT > 20 && Math.abs(p.vx) < 30 && p.grounded && !h && !pad) tip(['down', 'act'], 'hold to dig');
       if (d.chop) d.n_chop = 1;
     }
     if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st) && !(st.card && st.card.t < 4) && !G.players.some(p => p.alive && Math.abs(p.x + 11 - HX) < 60)) HUD.point(HX, HY - 84, { col: '#ffe08a', text: 'blast ready' });
