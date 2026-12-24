@@ -11,22 +11,23 @@ if (typeof definePreview === 'function') {
   const pw24star = (v, x, y, r, a) => v.pic('star', [-20, -20, 20, 20], pw24pure(c => TOY.star(c, 14, '#d6a848')), x, y, r / 14, { rot: a });
   // While pictures of a card are still being painted (a slow computer, the first time a page is opened) the card stands
   // still, with a turning star or its last whole picture, so that nobody sees a cat of eyes and whiskers or a room without
-  // beds. From World 27's cards.
+  // beds. From World 27's cards, with World 37's cure for
+  // cards that waited for good.
   const pw24Whole = (name, spec) => {
     const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
     definePreview(name, Object.assign(spec, { draw(v, t) {
       const c = v.ctx, cv = c.canvas, now = performance.now();
       if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
-      const h = v.pw24 && v.pw24.name === name ? v.pw24 : (v.pw24 = { name, lag: 0, at: -1, last: null, from: now });
+      const h = v.pw24 && v.pw24.name === name ? v.pw24 : (v.pw24 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
       if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
-      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5); // (every waiting card has its turn in each frame, else the first ones use up the time)
+      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries)); // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes 5 ms, nothing would ever be painted)
       const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
       if (!missing) {
-        h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+        h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
         if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
         const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
       }
-      h.at = u; h.from = now; c.save(); c.globalAlpha = 1;
+      h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
       if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
       else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#59605d'); g.addColorStop(1, '#343836'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; pw24star(v, v.W / 2, v.H / 2, 17, now / 900); PV.paced = true; }
       c.restore();
