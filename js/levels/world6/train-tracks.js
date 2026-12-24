@@ -77,7 +77,7 @@ const rlyPut = (p, x, y) => { p.x = x - p.w / 2; p.y = y - p.h; };
 const rlyWet = (x, y) => { if (y > 660) return false; const r = RLY_WATER.river(y); if (Math.abs(x - r[0]) < r[1]) return true; const g = RLY_WATER.gorge(y); if (Math.abs(x - g[0]) < g[1]) return true; return RLY_WATER.lake(x, y); };
 // the river (from the waterfall to the front of the table), the stream in the gorge: middle and half width at y; the harbour
 const RLY_WATER = {
-  river: y => [2010 + 235 * Math.sin(clamp((y - 130) / 330, 0, 1.36) * 1.5708) + Math.sin(y * 0.021) * 10, 46 + clamp((y - 170) / 160, 0, 1) * 22 + Math.sin(y * 0.03) * 5],
+  river: y => { const u = clamp((y - 130) / 330, 0, 1.36); return [2010 + 235 * Math.sin(u * (1 + 0.5 * Math.max(0, 1 - u)) * 1.5708) + Math.sin(y * 0.021) * 10, 46 + clamp((y - 170) / 160, 0, 1) * 22 + Math.sin(y * 0.03) * 5]; },
   gorge: y => [4576 + Math.sin(y * 0.013) * 22, 40 + Math.sin(y * 0.024 + 1) * 6],
   lake: (x, y) => { const u = (x - 2800) / 268, v = (y - 668) / 118; return u * u + v * v < 1 && y > 560; },
 };
