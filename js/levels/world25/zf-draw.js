@@ -5,7 +5,7 @@
 'use strict';
 
 const ZFD = (() => {
-  const { CO, RO, idx, cellAt, HX, HY } = ZFK, R = (a, b) => a + (b - a) * Math.random(), art = ZFW.art;
+  const { CO, cellAt, HX, HY } = ZFK, R = (a, b) => a + (b - a) * Math.random(), art = ZFW.art;
   const SMOKE = { dirt: 'dust', wood: 'dust', stone: 'stone', metal: 'smoke', crystal: 'white', turret: 'smoke' }, GLEAM = { wood: '#f0d9a8', stone: '#dcdcd2', metal: '#dbe4e4', crystal: '#f3c6d2', turret: '#f0cf86' };
   const seen = () => ({ bits: [], marks: [], drops: null, heart: ZF.heartMax, charge: 0, boss: 0, php: [ZF.playerHp, ZF.playerHp], coins: 0, coinPop: 0, last: G.clock, dt: 0, bolt: 6, tall: [], tallT: -9 });
 

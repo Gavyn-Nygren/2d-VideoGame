@@ -153,7 +153,7 @@ Object.assign(AP, {
   /* ---------- the graveyard ---------- */
   // the old family vault: columns, a pediment with a carved skull, an iron door that stands ajar and something green behind it
   crypt(c) {
-    const col = '#8d8f8c', ink = this.ink(col), R = Brush.rng(12); QB.shadow(c, 0, 3, 72, 0.42); for (const [w, y] of [[66, 2], [59, -5]]) { const P = this.box(-w, y - 7, w * 2, 9); QB.stones(c, -w, y - 7, w * 2, 9, '#7f817e', w, { row: 9, moss: 2 }); Quill.ink(c, P, 1.4, ink, { seed: w }); }
+    const col = '#8d8f8c', ink = this.ink(col); QB.shadow(c, 0, 3, 72, 0.42); for (const [w, y] of [[66, 2], [59, -5]]) { const P = this.box(-w, y - 7, w * 2, 9); QB.stones(c, -w, y - 7, w * 2, 9, '#7f817e', w, { row: 9, moss: 2 }); Quill.ink(c, P, 1.4, ink, { seed: w }); }
     const W0 = this.box(-50, -92, 100, 82); QB.stones(c, -50, -92, 100, 82, '#7b7e80', 7, { row: 11, moss: 1.6 }); Quill.ink(c, W0, 1.5, ink);
     const D = Quill.path(g => { g.moveTo(-19, -10); g.lineTo(-19, -54); g.quadraticCurveTo(-19, -74, 0, -76); g.quadraticCurveTo(19, -74, 19, -54); g.lineTo(19, -10); g.closePath(); }); Quill.form(c, Quill.path(g => { g.moveTo(-26, -10); g.lineTo(-26, -56); g.quadraticCurveTo(-25, -82, 0, -84); g.quadraticCurveTo(25, -82, 26, -56); g.lineTo(26, -10); g.closePath(); }), '#a3a49c', { w: 1.4, seed: 4 });
     Quill.fill(c, D, '#141418'); this.inside(c, D, d => { this.lit(d, 2, -20, 44, '#7fc98a', 0.55); Quill.lines(d, [[-16, -10, -4, -20, 16, -22], [-12, -16, 14, -28]], 1.4, 'rgba(190,226,190,0.28)'); for (const [x, y] of [[-6, -48], [0.4, -48.4], [9, -38], [13.6, -38.3]]) { d.fillStyle = 'rgba(228,240,160,0.95)'; d.beginPath(); d.arc(x, y, 1.3, 0, 6.3); d.fill(); } }); Quill.ink(c, D, 1.6, ink);
@@ -196,7 +196,7 @@ Object.assign(AP, {
   /* ---------- the field ---------- */
   // corn from last summer, h high
   corn(c, h, seed = 1) {
-    const R = Brush.rng(seed * 7 + 1), col = R.pick(['#a98a48', '#96793e', '#9c9150', '#b39655']), ln = R(-7, 7), st = QB.limb(c, [0, 1, ln * 0.2, -h * 0.4, ln, -h], 4, 2, col, seed, { gnarl: 0.6 });
+    const R = Brush.rng(seed * 7 + 1), col = R.pick(['#a98a48', '#96793e', '#9c9150', '#b39655']), ln = R(-7, 7); QB.limb(c, [0, 1, ln * 0.2, -h * 0.4, ln, -h], 4, 2, col, seed, { gnarl: 0.6 });
     for (let i = 0; i < 7; i++) { const u = 0.1 + i * 0.125, s = i & 1 ? 1 : -1, x = ln * u * u, y = -h * u, l = h * R(0.26, 0.4), dr = R(0.3, 1), m = qMix(col, R() < 0.4 ? '#7a8148' : '#d6bb74', R(0.1, 0.6)), P = Quill.path(g => { g.moveTo(x, y); g.bezierCurveTo(x + s * l * 0.35, y - l * 0.42, x + s * l * 0.7, y - l * 0.3, x + s * l, y + l * 0.3 * dr); g.bezierCurveTo(x + s * l * 0.66, y - l * 0.12, x + s * l * 0.3, y - l * 0.2, x, y + h * 0.035); g.closePath(); }); Quill.fill(c, P, m); Quill.line(c, [x, y + 1, x + s * l * 0.4, y - l * 0.27, x + s * l * 0.96, y + l * 0.26 * dr], 0.7, 'rgba(70,48,28,0.6)', { smooth: true }); Quill.ink(c, P, 0.9, this.ink(m), { seed: i, wob: 0.2 }); }
     if (seed % 3) { const y = -h * 0.52, P = this.soft(3, y + 5, 2, y - 5, 6, y - 13, 10, -h * 0.5 - 6, 9, y + 3); Quill.form(c, P, '#d7a53c', { w: 1, shade: 0.35 }); Quill.lines(c, [[4, y + 2, 7, y - 10], [6.4, y + 3, 9, y - 8]], 0.7, 'rgba(100,60,20,0.6)'); const H = this.soft(1, y + 8, 0, y - 2, 4, y - 3, 7, y + 6); Quill.form(c, H, '#b9a766', { w: 0.9, shade: 0.3 }); }
     const T0 = []; for (let i = -3; i <= 3; i++) T0.push([ln, -h + 2, ln + i * 2.4, -h - 7, ln + i * 5, -h - 13 + Math.abs(i) * 2.6]); Quill.lines(c, T0, 1.3, '#c8a75c', { smooth: true, a: 0, b: 0.5, seed });

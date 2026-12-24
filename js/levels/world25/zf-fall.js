@@ -6,7 +6,7 @@
 'use strict';
 
 const ZFL = (() => {
-  const { CO, RO, idx, cellAt, setCell, inHeart, isPad } = ZFK, N = CO * RO, seen = new Uint8Array(N), Q = [];
+  const { CO, RO, cellAt, setCell, inHeart, isPad } = ZFK, N = CO * RO, seen = new Uint8Array(N), Q = [];
   // does a cell have something to hold on to? (all that stands is held, so one neighbour will do)
   const held = (x, y) => !!(cellAt(x, y + 1) || cellAt(x - 1, y) || cellAt(x + 1, y) || cellAt(x, y - 1));
   // everything that hangs together with cell i, among the cells for which ok(cell)
@@ -36,12 +36,12 @@ const ZFL = (() => {
   }
   const over = (r, x, y) => r.x < x + T - 2 && r.x + r.w > x + 2 && r.y < y + T - 2 && r.y + r.h > y + 2;
   function land(st, f) {
-    const n = f.n, trunk = (x, y) => st.trees.some(t => t.col === x && t.row === y && ZFG.treeUp(t)); let wide = 0, x0 = 0;
+    const n = f.n, trunk = (x, y) => st.trees.some(t => t.col === x && t.row === y && ZFG.treeUp(t)); let wide = 0;
     for (const q of f.L.slice()) {
       const [x, y, c] = q, Y = (y + n) * T, X = x * T; let bad = isPad(x, y + n) || inHeart(x, y + n) || trunk(x, y + n) || !!cellAt(x, y + n) || st.zs.some(z => z.hp > 0 && !z.hid && over(ZFZ.rect(z), X, Y));
       for (const p of G.players) if (!bad && p.alive && rectHit(p, X + 0.01, Y + 0.01, T - 0.02, T - 0.02)) { if (p.y + p.h < Y + 16) { p.y = Y - p.h; if (p.vy > 0) p.vy = 0; } else bad = true; }
       if (bad) { smash(st, f, q, n); continue; }
-      setCell(x, y + n, c); wide++; x0 += X + 15; if (!f.L.some(([a, b]) => a === x && b === y + 1)) st.fx.push({ k: 'land', x, y: y + n, kind: c.k });
+      setCell(x, y + n, c); wide++; if (!f.L.some(([a, b]) => a === x && b === y + 1)) st.fx.push({ k: 'land', x, y: y + n, kind: c.k });
     }
     if (wide) { Sfx.play('zombiefortThud'); if (wide > 3) fxShake(0.12); }
   }

@@ -5,7 +5,7 @@
 'use strict';
 
 const ZFZ = (() => {
-  const K = ZFK, { CO, idx, cellAt, zSolid, tunOK, setCell, supported, inHeart, HX, HY } = K, S = () => G.mst;
+  const K = ZFK, { CO, idx, cellAt, zSolid, tunOK, setCell, supported, inHeart, HX, HY } = K;
   const R = (a, b) => a + (b - a) * Math.random();
   const SIZE = { walker: [22, 32], bucket: [22, 34], digger: [22, 32], leaper: [20, 27], crow: [24, 18], bomber: [24, 32], brute: [32, 44], spitter: [26, 30], tusk: [62, 40], worm: [46, 150], behemoth: [46, 74], queen: [70, 44] };
   const rect = z => { const b = SIZE[z.kind]; return { x: z.px - b[0] / 2, y: z.py - b[1], w: b[0], h: b[1] }; };
