@@ -370,7 +370,7 @@ Object.assign(MODES.tidedig, {
     // how much water there is in the boat
     const F = st.flood, m = st.boat; if (F && st.at === 6 && F.leak > 0.02) { const h = F.leak * 17, K = SeaPen.P.kraken, q = []; for (let i = 0; i <= 14; i++) q.push(m.x + 9 + i * 9.43, m.y + 2 - h + Math.sin(t * 5 + i * 0.9) * 1.3); ctx.fillStyle = rgbaOf(K.mid, 0.72); ctx.beginPath(); ctx.moveTo(m.x + 9, m.y + 2); for (let i = 0; i < q.length; i += 2) ctx.lineTo(q[i], q[i + 1]); ctx.lineTo(m.x + 141, m.y + 2); ctx.fill(); Quill.lines(ctx, [q], 1.8, K.foam, { smooth: true, a: 0, b: 0, wob: 0 }); }
     // Polly, who has the map
-    const at = st.at === 0 ? [12.35, 20 * T - 65] : st.at < 3 ? [38.25, 16 * T - 90] : st.at === 3 ? [87.75, 20 * T - 99] : st.at === 4 ? [95.06, 20 * T - 58] : st.done ? [202, 20 * T - 40] : null; if (at && Cam.see(at[0] * T, at[1], 80)) SeaPen.polly(at[0] * T, at[1], t, t % 5 < 1.2);
+    const at = st.at === 0 ? [12.4, 20 * T - 82] : st.at < 3 ? [38.05, 16 * T - 99] : st.at === 3 ? [87.53, 20 * T - 96.5] : st.at === 4 ? [95.06, 20 * T - 58] : st.done ? [202, 20 * T - 57] : null; if (at && Cam.see(at[0] * T, at[1], 80)) SeaPen.polly(at[0] * T, at[1], t, t % 5 < 1.2);
     SeaPen.fx(); this.later();
   },
   // what the dig brings later, for the painters in the background (SeaPen.later)

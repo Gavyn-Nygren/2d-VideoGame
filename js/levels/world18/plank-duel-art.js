@@ -260,12 +260,12 @@ function pduelArrive(st, q) {
 }
 /* ---------- Captain Polly, sharks, weather ---------- */
 function pduelPerch(st) { // where she sits: the longboat's masthead, the cargo boom, the spreader, the mizzen yard, the crow's nest
-  const P = st.P, k = P.key; if (k === 'plank') return pduelPos(st, 0, 174); if (k === 'deck') return [1800, 1423]; if (k === 'swing') { const m = P.a * 0.5; return [P.x + Math.sin(P.a) * 176 + Math.cos(m) * 50, P.y - Math.cos(P.a) * 176 + Math.sin(m) * 50 - 9]; } if (k === 'kegs') return [2640, 1130]; return [P.x + Math.sin(P.a) * 162 - 28, P.y - Math.cos(P.a) * 162, -1];
+  const P = st.P, k = P.key; if (k === 'plank') return pduelPos(st, 0, 174); if (k === 'deck') return [1800, 1426.5]; if (k === 'swing') { const m = P.a * 0.5; return [P.x + Math.sin(P.a) * 176 + Math.cos(m) * 50, P.y - Math.cos(P.a) * 176 + Math.sin(m) * 50 - 9]; } if (k === 'kegs') return [2640, 1130]; return [P.x + Math.sin(P.a) * 162 - 28, P.y - Math.cos(P.a) * 164, -1];
 }
 const pduelGrip = k => pduelSp('grip' + k, 34, 34, 17, 18, c => PDART.grip(c, k ? '#6b94b8' : '#d9743f'), 2);
 const pduelScroll = w => pduelSp('scroll' + w, w + 16, 56, w / 2 + 8, 28, c => PDART.scroll(c, w), 2);
 function pduelPolly(st) {
-  const s = st.polly, [x, y, f = 1] = pduelPerch(st), talk = s.t < 1.5 && s.say; ctx.save(); ctx.translate(x, y); ctx.scale(1.25 * f, 1.25); SeaPen.polly(0, -14, st.t, !!talk); ctx.restore(); if (!talk) return;
+  const s = st.polly, [x, y, f = 1] = pduelPerch(st), talk = s.t < 1.5 && s.say; ctx.save(); ctx.translate(x, y); ctx.scale(1.25 * f, 1.25); SeaPen.polly(0, -17, st.t, !!talk); ctx.restore(); if (!talk) return;
   const k = Math.min(1, s.t * 9, (1.5 - s.t) * 6); ctx.save(); ctx.font = '700 21px Almendra, serif'; const w = Math.ceil((ctx.measureText(s.say).width + 34) / 12) * 12, V = Cam.view(), X = clamp(x + 34 + w / 2, V.x + w / 2 + 8, V.x + V.w - w / 2 - 8), Y = Math.max(y - 52, V.y + 74); ctx.translate(X, Y); ctx.scale(k, k); ctx.fillStyle = '#eadbb4'; ctx.strokeStyle = PDART.INK; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-w / 2 + 14, 15); ctx.lineTo(-w / 2 - 6, 30); ctx.lineTo(-w / 2 + 32, 17); ctx.fill(); ctx.stroke(); blitSprite(pduelScroll(w), 0, 0); ctx.fillStyle = '#3a241c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.say, 0, 1); ctx.restore();
 }
 const pduelShark = o => SeaPen.sp('dshark' + (o ? 1 : 0), 210, 130, 105, 62, c => SeaPen.shark(c, o), 1.7);
