@@ -3,7 +3,8 @@
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('pipbo:' + k)); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('pipbo:' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  deaf: false, // (a level that is played unseen on the loading screen keeps nothing: js/loading.js)
+  set(k, v) { if (this.deaf) return; try { localStorage.setItem('pipbo:' + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
 };
 // best times and golf scores are kept by level name. Builds up to v5 kept them by level number, in this order,
 // so an old record is read only where that number held the same level.

@@ -99,7 +99,7 @@ const TUGart = {
   // a big still picture of a place: 1440 wide, from y0 to y1 round the ground line, kept for the last two places
   pic(place, part, y0, y1) {
     const key = place + part + canvas.width; let q = this.cache.get(key); if (q) return q; for (const k of this.cache.keys()) if (this.cache.size > 4 && !k.startsWith(place)) this.cache.delete(k);
-    q = Backdrop.pic(1440, y1 - y0, Math.min(2.2, Math.max(1, canvas.width / W) * 1.45), c => { c.translate(720, -y0); this[part](c, place); }); this.cache.set(key, q); return q;
+    q = Backdrop.pic(1440, y1 - y0, Math.min(Pictures.room > 1 ? 4.6 : 2.2, Math.max(1, canvas.width / W) * 1.5), c => { c.translate(720, -y0); this[part](c, place); }); this.cache.set(key, q); return q;
   },
   drum(c) { // its foot at 0, 0; the skin at y = -46
     const g = c.createLinearGradient(-44, 0, 44, 0); g.addColorStop(0, '#6e1f28'); g.addColorStop(0.35, '#c23c3c'); g.addColorStop(0.68, '#f2705a'); g.addColorStop(1, '#a83238'); c.fillStyle = '#3d1420'; c.beginPath(); c.moveTo(-43, -46); c.bezierCurveTo(-52, -20, -44, 2, -36, 5); c.quadraticCurveTo(0, 13, 36, 5); c.bezierCurveTo(44, 2, 52, -20, 43, -46); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(-41, -45); c.bezierCurveTo(-49, -20, -42, 0, -35, 3); c.quadraticCurveTo(0, 10, 35, 3); c.bezierCurveTo(42, 0, 49, -20, 41, -45); c.fill();

@@ -16,14 +16,14 @@
 'use strict';
 
 const Slope = {
-  CW: 360, PAD: 24, map: new Map(), max: 26, n: 0,
+  CW: 360, PAD: 24, map: new Map(), max: 26, n: 0, none: { cv: Pictures.blank, x: 0, y: 0, sharp: 1 },
   slope(f, x, d = 6) { return Math.atan2(f(x + d) - f(x - d), d * 2); },
   make(o) {
     const q = Object.assign({ x0: -Infinity, x1: Infinity, look: 'meadow', depth: 420, from: -Infinity, to: Infinity, id: 's' + ++this.n }, o); q.t = Terra.look(typeof q.look === 'string' ? { base: q.look } : q.look);
     q.draw = (view, k) => this.draw(q, view, k); return q;
   },
   draw(q, view, k) {
-    const V = view || Cam.view(), z = k || (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1), sharp = Math.min(3, Math.max(1, canvas.width / W * z)), a = Math.floor(Math.max(V.x - 20, q.x0 - 30, q.from) / this.CW), b = Math.floor(Math.min(V.x + V.w + 20, q.x1 + 30, q.to) / this.CW);
+    const V = view || Cam.view(), z = k || (Cam.on ? Math.max(1, Cam.art()) : 1), sharp = Math.min(Pictures.finest, Math.max(1, canvas.width / W * z)), a = Math.floor(Math.max(V.x - 20, q.x0 - 30, q.from) / this.CW), b = Math.floor(Math.min(V.x + V.w + 20, q.x1 + 30, q.to) / this.CW);
     for (let i = a; i <= b; i++) { const p = this.piece(q, i, sharp); if (p) this.put(p); }
     if (V.x + V.w > q.x0 - 900 && V.x < q.x1 + 900 && (b + 1) * this.CW < q.x1 && b >= a) this.piece(q, b + 1, sharp, true);   // (the next one, before it is needed)
   },
@@ -31,13 +31,14 @@ const Slope = {
   piece(q, i, sharp, later) {
     const id = (G.level ? G.level.def.name : '') + '|' + q.id + '|' + i; let p = this.map.get(id);
     if (p && p.sharp === sharp && p.q === q) { this.map.delete(id); this.map.set(id, p); return p; }
+    const full = !p && !Pictures.more(this.map.size, this.max); if (full && Loading.unseen) return this.none; // (the first ones stay: they are needed first)
     const P = this.PAD, X0 = i * this.CW, X1 = X0 + this.CW, f = q.f; let lo = Infinity, hi = -Infinity;
     for (let x = X0 - P; x <= X1 + P; x += 8) { const y = f(clamp(x, q.x0, q.x1)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     lo = Math.floor(lo - 46); hi = Math.ceil(hi + q.depth);
     const make = cv => { cv.width = Math.ceil((this.CW + 2) * sharp); cv.height = Math.ceil((hi - lo) * sharp); const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -X0 * sharp, -lo * sharp); this.paint(c, q, X0 - P, X1 + P, lo, hi); return cv; };
     const far = Quill.on() && !Quill._whole && Painters.ask('L|' + id + '|' + sharp, () => make(document.createElement('canvas')), null, later); if (far === true) return null;   // (a painter in the background has it: js/painters.js)
-    if (!p && this.map.size >= this.max) this.map.delete(this.map.keys().next().value);
-    p = { cv: far || make(p ? p.cv : document.createElement('canvas')), q, sharp, x: X0, y: lo }; this.map.set(id, p); return p;
+    if (full) this.map.delete(this.map.keys().next().value);
+    p = { cv: Pictures.still(far || make(p ? p.cv : document.createElement('canvas'))), q, sharp, x: X0, y: lo }; this.map.set(id, p); return p;
   },
   paint(c, q, a, b, lo, hi) {
     if (q.paint) { q.paint(c, a, b, lo, hi); return; }   // (a level's own painter: WINTER.land in js/levels/world12/winter-land.js)
@@ -72,4 +73,5 @@ const Slope = {
     if (kind === 'grass' && t.flowers.length) for (let k = Math.floor(L / 23); k * 23 < R; k++) { const h = hash(k * 5 + 2, 31), X = k * 23 + h % 17; if (X < L + 7 || X > R - 7 || (h >>> 6) % 9 > 2) continue; const Y = f(X), s = 4 + (h >>> 13) % 5, col = t.flowers[(h >>> 10) % t.flowers.length]; c.strokeStyle = dk; c.lineWidth = 1.1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 0.4, Y - s); c.stroke(); c.fillStyle = col; for (let i = 0; i < 5; i++) { circleOn(c, X + 0.4 + Math.cos(i * 1.2566 + h) * 1.9, Y - s + Math.sin(i * 1.2566 + h) * 1.9, 1.35); c.fill(); } c.fillStyle = '#ffc53d'; circleOn(c, X + 0.4, Y - s, 1.15); c.fill(); }
   },
 };
-KEPT.push(Slope.map);
+Pictures.stores.push(() => { let n = 0; for (const p of Slope.map.values()) n += p.cv.width * p.cv.height; return n; });
+KEPT.push(() => { for (const p of Slope.map.values()) Pictures.free(p.cv); Slope.map.clear(); });
