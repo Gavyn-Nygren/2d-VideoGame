@@ -23,6 +23,12 @@ const SHEETS = {
     c.fillStyle = '#26211f'; c.fillRect(0, 0, 1500, 1000); const G2 = Object.values(A.GEM); G2.forEach((g, i) => { A.crystal(c, 60 + i * 95, 250, 190, (i - 3) * 0.04, g, i + 1); A.bunch(c, 110 + i * 200, 480, 150, g, i + 3, { n: 7, alt: G2[(i + 3) % 7] }); A.bunch(c, 60 + i * 95, 570, 48, g, i + 13, { n: 5 }); });
     ['#3f8f86', '#b8586a', '#c98a3c', '#5f8a58', '#7f8fb0', '#b0603c'].forEach((cap, i) => A.shroom(c, 120 + i * 235, 950, 330 - i * 34, { cap, kind: i % 3 }, i + 2)); for (let i = 0; i < 8; i++) A.shroom(c, 780 + i * 80, 240, 60 + i * 12, { cap: ['#3f8f86', '#b8586a', '#c98a3c', '#5f8a58'][i % 4], kind: i % 3 }, i + 22);
   },
+  giants() { // (live things: they are drawn on the game's own canvas, then copied)
+    c.fillStyle = '#5d5148'; c.fillRect(0, 0, 1500, 1000); const keep = ctx, z = c.getTransform().a; ctx = c; try { const r = 110;
+      const p = A.wormAlong(d => [d, 200 + Math.sin(d * 0.006) * 40], 600, 11, r); A.wormBody(p, r, 1, {}); A.wormHead(650, 210, r, 1, { open: 0.9 }); A.wormHead(1000, 210, 90, 1, { open: 0.3, mood: 'dazed' }); A.wormHead(1300, 210, 90, 1, { open: 0.6, mood: 'glad' });
+      A.golemHead(200, 700, 1.3, 1, { calm: 1, look: [0.5, 0] }); A.golemHead(480, 700, 0.8, 1, { calm: 0, open: 0.8 }); A.golemHead(680, 700, 0.8, 1, { calm: 1, mood: 'happy' }); A.golemHead(880, 700, 0.8, 1, { calm: 1, sleep: 1 }); A.golemHand(1100, 700, 0.9, 1, { calm: 0.5 }); A.golemHand(1360, 700, 0.9, 1, { calm: 0, open: 0.1, flip: true }); void z;
+    } finally { ctx = keep; }
+  },
   wood() {
     c.fillStyle = '#4a4038'; c.fillRect(0, 0, 1500, 1000); A.trestle(c, 160, 470, 230, 400, 3); A.wheel(c, 480, 230, 150, 4); A.lantern(c, 700, 60, 60, true); A.lantern(c, 800, 60, 34, true); A.lantern(c, 870, 60, 22, true); A.cart(c, 760, 470, 200, { load: [A.GEM.gold, A.GEM.teal] }); A.cart(c, 1010, 470, 160, {}); A.rails(c, 40, 1460, x => 560 + Math.sin(x * 0.006) * 24, 1.6); A.cartWheel(c, 1200, 160, 60, 0.3); A.cartWheel(c, 1330, 160, 26, 0.3);
     A.shroom(c, 1330, 480, 120, { cap: '#3f8f86' }, 3); if (A.sign) { A.sign(c, 200, 800, 'chevron', 60); A.sign(c, 330, 800, 'cross', 60); A.sign(c, 460, 800, 'drip', 60); } if (A.pick) { A.pick(c, 640, 860, 160, 0.3); } if (A.chainOn) A.chainOn(c, 800, 620, 830, 960, 14); if (A.ropeOn) A.ropeOn(c, 900, 620, 940, 960, 10);
