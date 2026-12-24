@@ -92,7 +92,7 @@ const canoeSeat = (st, k) => st.c.x + (k ? 0.52 : -0.52);
 (() => {
   const rows = 18, cols = 32;
   Object.assign(LEVELS.find(l => l.name === 'River Rapids Canoe'), {
-    kind: 'team', drawn: true, mode: 'canoe', ownStep: true, noFalls: true, recordName: 'River Rapids Canoe 2', music: 'rapids', theme: { scene: '', stoneLook: 'none', life: '', motes: '' },
+    kind: 'team', drawn: true, loadScene: 'w17jungle', mode: 'canoe', ownStep: true, noFalls: true, recordName: 'River Rapids Canoe 2', music: 'rapids', theme: { scene: '', stoneLook: 'none', life: '', motes: '' },
     act: { label: 'whack' }, jobs: {
       pip: { title: 'Left paddle', act: 'swing the paddle', legend: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck, scoop water out', howTo: ['Your strokes turn the canoe right. Bo\'s turn it left.'] },
       bo: { title: 'Right paddle', act: 'swing the paddle', legend: '<kbd>A</kbd><kbd>D</kbd> paddle and steer <kbd>W</kbd> forward <kbd>S</kbd> duck, scoop water out', howTo: ['Your strokes turn the canoe left. Pip\'s turn it right.'] },

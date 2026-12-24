@@ -48,7 +48,7 @@ const TD_LAND = Land.make(240, 48, m => {
   const LV = LEVELS.find(l => l.name === 'Temple Doors');
   for (const k of ['map', 'signs', 'medals', 'rooms', 'noFalls', 'ownHUD', 'act', 'legend']) delete LV[k];
   Object.assign(LV, TD_LAND, {
-    drawn: true, mode: 'temple', big: true, respawn: 'safe', recordName: 'Temple Doors 2', ownArt: 'ABCSIKW=', music: 'temple',
+    drawn: true, loadScene: 'w17jungle', mode: 'temple', big: true, respawn: 'safe', recordName: 'Temple Doors 2', ownArt: 'ABCSIKW=', music: 'temple',
     cam: { zoom: 1.45, min: 0.78, look: 100, pad: [170, 110], y: 0.68 },
     theme: { scene: 'w17jungle', terrain: { base: 'w17temple', top: 'slab', grass: '#a9a184', grass2: '#7d7862', flowers: [], by: [[0, { base: 'w17earth', body: 'earth', col: '#7d5f42', col2: '#5b432f', deep: '#261d1b', stone: '#969078', top: 'grass', grass: '#82974a', grass2: '#46602f', flowers: ['#d9713f', '#e2b64c', '#f1e6cb', '#b85a4a'] }], [32, {}], [160, { top: 'grass', grass: '#8f964a', grass2: '#5f6a34', flowers: ['#efe2c0'] }]] } }, scenes: ['w17jungle', 'w17hall', 'w17roof'],
     tip: 'One of you holds the stone, the other goes. The temple is awake: keep moving, except when it looks at you!',

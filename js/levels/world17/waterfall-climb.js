@@ -249,7 +249,7 @@ MODES.waterfall = {
 {
   const LV = LEVELS.find(l => l.name === 'Waterfall Climb'), rows = Math.ceil((VFALL.H + 240) / T), cols = VFALL.W / T;
   Object.assign(LV, {
-    kind: 'team', mode: 'waterfall', drawn: true, ownStep: true, big: true, recordName: 'Waterfall Climb 2', noFalls: true, music: 'bigfalls',
+    kind: 'team', mode: 'waterfall', drawn: true, loadScene: 'w17gorge', ownStep: true, big: true, recordName: 'Waterfall Climb 2', noFalls: true, music: 'bigfalls',
     cam: { zoom: 1.12, min: 0.6, look: 0, pad: [100, 100], leash: false }, scenes: ['w17gorge', 'w17summit'], theme: { scene: 'w17gorge', stoneLook: 'none', life: '', motes: '' }, act: { label: 'hold tight' },
     legend: MODES.waterfall.legend, tip: 'One rope, two climbers. Keep pushing at the edge of a creeper to leap. Hold on tight when it roars!',
     switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === rows - 12 ? '.......1.2'.padEnd(cols, '.') : '.'.repeat(cols))),
