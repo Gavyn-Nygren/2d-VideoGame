@@ -542,7 +542,7 @@ MODES.potato = {
     for (const q of st.mash) { q.t += dt; if (q.wet) continue; q.vy += 1100 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.x < POT.left - 60 || q.x > POT.right + 60) q.vx = 0; if (q.y > POT.floorY + q.a * 1.6 - 4 && q.vy > 0) { q.wet = true; q.y = POT.floorY + q.a * 1.6 - 4; } }
   },
   idle(dt) {
-    const st = G.mst, m = G.match;
+    const st = G.mst, m = G.match; W4.hold(dt);
     if (!st.pots) return;
     potLead(st, dt); potClampPlayers(dt);
     // the round is over: a wind-up in progress is dropped (no ring or raised mitts through the banner and the results)

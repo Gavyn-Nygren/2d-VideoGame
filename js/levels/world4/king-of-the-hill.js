@@ -483,7 +483,7 @@ MODES.koth = {
     }
   },
   idle(dt) {
-    const st = G.mst;
+    const st = G.mst; W4.hold(dt);
     if (!st.pl) return;
     // the round is over: gloves deflate (no punch)
     if (G.match.phase === 'end' && !st.endDone) { st.endDone = true; for (const p of G.players) kothDrop(p, false); }

@@ -85,8 +85,8 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
     paintfloor(st) { if (st.own && st.own.some(v => v !== -1 && v !== 0 && v !== 1)) bug('a cell of the floor belongs to nobody known'); },
   };
   const watch = dt => {
-    const m = G.match, p = cpu(), st = G.mst; if (!m || G.mode !== 'play') return; if (W0.phase !== m.phase + m.round) { W0.phase = m.phase + m.round; W0.pt = 0; W0.flips = []; W0.push = W0.still = 0; W0.from = null; } W0.pt += dt;
-    if (W0.pt > (m.phase === 'live' ? (m.roundTime || 90) + 60 : 8)) { bug(`phase ${m.phase} never ends`); return 'stuck'; }
+    const m = G.match, p = cpu(), st = G.mst; if (!m || G.mode !== 'play') return; if (W0.phase !== m.phase + m.round) { if (m.phase === 'live' && Painters.on && Painters.wait > 2) bug(`play begins with ${Painters.wait} pictures missing`); W0.phase = m.phase + m.round; W0.pt = 0; W0.flips = []; W0.push = W0.still = 0; W0.from = null; } W0.pt += dt;
+    if (W0.pt > (m.phase === 'live' ? (m.roundTime || 90) + 60 : m.phase === 'ready' ? 16 : 8)) { bug(`phase ${m.phase} never ends`); return 'stuck'; }
     for (const q of G.players) { const k = q.id, L = G.level; if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('a player is nowhere (NaN)'); return 'stuck'; }
       W0.out[k] = q.alive && (q.x < -40 || q.x > L.w * T + 20 || q.y > L.h * T + 60 || q.y < -500) ? W0.out[k] + dt : 0; if (W0.out[k] > 0.6) { W0.out[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is outside the map`, `${q.x | 0},${q.y | 0}`); }
       W0.wall[k] = q.alive && solidAt(q.x + q.w / 2, q.y + q.h / 2) ? W0.wall[k] + dt : 0; if (W0.wall[k] > 0.4) { W0.wall[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is inside a wall`, `${q.x | 0},${q.y | 0}`); }
@@ -96,7 +96,9 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
     // (what one sees of trembling: its face turns left and right)
     W0.film = (W0.film || []).slice(-90); if (window.__film) { const B = CPU.st[p.id], q = B.run || B.spot, t = q ? `[${q.kind || 'spot'} ${q.phase || ''} x ${Math.round(q.x0 || q.cx)}${q.x1 ? ' to ' + Math.round(q.x1) : ''} feet ${q.feet} worth ${(q.rate || q.sc || 0).toFixed(1)}]` : '[no plan]'; if (t !== W0.plan) W0.film.push(W0.plan = t); } W0.film.push(`${G.time.toFixed(2)}:${(p.x).toFixed(0)}/${Math.round(p.vx)}${I.left ? 'L' : ''}${I.right ? 'R' : ''}${I.act ? 'a' : ''}${I.jump ? 'j' : ''}${I.down ? 'd' : ''}${p.grounded ? '' : '^'}${p.face < 0 ? '<' : '>'}`);
     if (p.face !== W0.dir) { W0.flips.push(G.time); W0.dir = p.face; } while (W0.flips.length && W0.flips[0] < G.time - 1.5) W0.flips.shift(); if (W0.flips.length > 6) { W0.flips = []; const o = me(); bug('the computer trembles: turns 7 times in 1.5 s', `at ${p.x | 0},${p.y | 0}, the person at ${o.x | 0},${o.y | 0}` + (window.__film ? ' ' + W0.film.join(' ') : '')); }
-    if (!W0.from || Math.hypot(p.x - W0.from[0], p.y - W0.from[1]) > 8 || I.act || I.down || busy || gone) { W0.from = [p.x, p.y]; W0.still = 0; } else W0.still += dt; if (W0.still > 7) { W0.still = -60; const o = me(); bug('the computer stands about for 7 s', `at ${p.x | 0},${p.y | 0}, the person at ${o.x | 0},${o.y | 0}` + (st.pots ? ', potatoes ' + st.pots.map(q => [q.x, q.y, q.vx, q.vy].map(Math.round).join(',') + (q.rest ? ' at rest' : '') + ' ' + q.fuse.toFixed(1) + ' s').join(' / ') : '')); }
+    // (a tap lasts one step, so a throw in 4-2 is seen by its count)
+    const threw = st.throws && st.throws[p.id] !== W0.threw; if (threw) W0.threw = st.throws[p.id];
+    if (!W0.from || Math.hypot(p.x - W0.from[0], p.y - W0.from[1]) > 8 || I.act || threw || I.down || busy || gone) { W0.from = [p.x, p.y]; W0.still = 0; } else W0.still += dt; if (W0.still > 7) { W0.still = -60; const o = me(); bug('the computer stands about for 7 s', `at ${p.x | 0},${p.y | 0}, the person at ${o.x | 0},${o.y | 0}` + (st.pots ? ', potatoes ' + st.pots.map(q => [q.x, q.y, q.vx, q.vy].map(Math.round).join(',') + (q.rest ? ' at rest' : '') + ' ' + q.fuse.toFixed(1) + ' s').join(' / ') : '')); }
     if (RULES[def.mode]) RULES[def.mode](st, m, dt); for (const e of CPU.errs) bug('the computer brain threw: ' + e); if (hookErrs.size) bug('a level hook threw: ' + [...hookErrs].join(' '));
   };
   const rounds = [];

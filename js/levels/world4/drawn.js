@@ -10,6 +10,7 @@
      W4.look(dt)                which way the players look: no flicker when they brake or step back a little
      W4.midX(x, str, size), W4.word(str, x, y, col, size)   words beside a player, never cut off at the edge of the screen
      W4.scout(mode, later) shows the background painters all five places of a level and what comes later in a round
+     W4.hold(dt)                keeps the round card up until the new place is painted (call it first in idle)
      W4.slab(c, x, y, w, h, col, seed, o)        one dressed stone or board end with worn corners, light on its top
    All painters take the plain context and colours as they are (Quill.pens). */
 'use strict';
@@ -35,6 +36,18 @@ const W4 = {
       for (let i = 0; i < 40; i++) { const t = i * 0.37; st.fans = st.look = i & 1 ? [1, 1] : [0, 0]; if (S.liveSky) S.liveSky(t); if (S.live) S.layers.forEach((L, k) => Quill.live(() => S.live(t, k, at))); }
     }
     [Cam.x, Cam.y, Cam.z, G.clock, M.phase, M.end] = was; mode.resetRound(1, { first: true, wins: [0, 0] });
+  },
+  // The round card stays up until everything on the screen is painted: on a slow computer, or after a round won in seconds,
+  // the painters may not have got to the new place yet, and play would begin on a hill without its stones. After HOLD
+  // seconds the page paints what is missing itself, a few pictures a frame, still behind the card.
+  HOLD: 3.5, _held: 0, _frame: 0,
+  hold(dt) {
+    const m = G.match; if (!m || m.phase !== 'ready') { this._held = 0; return; }
+    if (!Painters.on || !Painters.busy() || this._held > 12) return;
+    const at = MATCH.place - 0.3; if (m.t > at) { m.t = at; this._held += dt; }
+    if (this._held < this.HOLD || this._frame === Painters._idle) return; this._frame = Painters._idle;   // (once a drawn frame)
+    const Q = Painters.first.filter(t => t.state === 'new').slice(0, 8); if (!Q.length) for (const h of Painters.hands) Q.push(...h.jobs);
+    for (const t of Q) t.state = 'no';
   },
   // which way the players look, where it is only for the eye (4-3, 4-4; call it in step). In the air you look where you fly:
   // pressing the other way to land short is no turn. The computer also takes a short step back (to stand right for a jump

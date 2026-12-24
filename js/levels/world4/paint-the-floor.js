@@ -505,7 +505,7 @@ MODES.paint = {
   // time is up: everybody stands still, a big gong, and the paint is counted from left to right
   bell() { const st = G.mst; st.sweep = 0; st.night = 0; st.dkWas = false; st.jets = []; st.rings = []; if (st.bell) st.bell.v = 9; Sfx.play('paintGong'); FX.word('TIME!', st.cols * T / 2, 250, C.gold, 64); fxShake(0.2); Cam.show(0, 0, st.cols * T, st.rows * T, 30); return st.K.count; },
   idle(dt) {
-    const st = G.mst, m = G.match;
+    const st = G.mst, m = G.match; W4.hold(dt);
     if (!st.own) return;
     for (const p of G.players) if (p.grounded) st.dive[p.id] = 0; // the bell rang mid-dive: no dive left over in the banner
     if (st.blobs.length) this.stepBlobs(dt);
