@@ -44,7 +44,7 @@ const LAVA_INK = {
     const h = this.h3, s = o.seed || 1, K = [], K2 = [], HI = [], HA = [], CR = [], CL = [], B = [], G = [], D = [], g = o.gap || 1.3;
     for (const [a, y, b, z, i, r] of L) {
       const w = b - a, H1 = z - y, q = h(i, r, s + 11), u = h(i, r, s + 12), e = k => (h(i * 9 + k, r * 5, s + 13) - 0.5), m0 = qMix(p.col, q < 0.3 ? p.col2 : q > 0.78 ? p.stone : p.warm[(u * p.warm.length) | 0], 0.24 + 0.5 * u), m = q < 0.1 ? qMix(m0, p.deep, 0.3) : m0;
-      const A = a + g + e(1) * 1.6, E = b - g + e(2) * 1.6, Y = y + g + e(3) * 1.2, Z = z - g + e(4) * 1.2, k = 1.6 + 2.6 * h(i, r, s + 14), chip = u < 0.16 ? 5 + 9 * q : 0;
+      const A = a + g + e(1) * 1.6, E = b - g + e(2) * 1.6, Y = y + g + e(3) * 1.2, Z = z - g + e(4) * 1.2, k = 1.6 + 2.6 * h(i, r, s + 14), chip = u < 0.16 && H1 > 18 ? 5 + 9 * q : 0;
       const P = [A + k, Y, (A + E) / 2, Y + e(5) * 1.8, E - k, Y + e(6), E, Y + k, E + e(7) * 1.6, (Y + Z) / 2, E - 0.4, Z - k, E - k, Z, (A + E) / 2, Z + e(8) * 1.6, A + k + chip, Z, A + (chip ? 1 + chip * 0.2 : 0), Z - k - chip * 0.7, A + e(9) * 1.6, (Y + Z) / 2, A, Y + k];
       const poly = () => { c.beginPath(); for (let n = 0; n < P.length; n += 2) c.lineTo(P[n], P[n + 1]); c.closePath(); }; poly(); c.fillStyle = m; c.fill();
       c.fillStyle = Brush.a(qMix(m, p.deep, 0.6), 0.5); c.beginPath(); c.moveTo(P[0], P[1]); c.lineTo(A, Y + k); c.lineTo(P[18], P[19]); c.lineTo(P[16], P[17]); c.lineTo(E - k, Z); c.lineTo(E - k - 3, Z - 4 - q * 2); c.lineTo(A + 5 + chip, Z - 4.4); c.lineTo(A + 4.4, Z - 8 - chip); c.lineTo(A + 4, Y + k + 3); c.closePath(); c.fill();

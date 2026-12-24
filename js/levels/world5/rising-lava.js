@@ -258,7 +258,7 @@ MODES.lava = {
     const x = p.x + p.w / 2, ly = st.lavaY;
     Sfx.play('die'); Sfx.play('lavaSizzle');
     rumble(0, 0.6, 0.5, 220); rumble(1, 0.6, 0.5, 220);
-    FX.splash(x, ly, 1.6, '#ffb347'); burst(x, p.y + p.h / 2, PCOL[k], 14); FX.smoke(x, ly - 8, 7, 'rgba(70,58,66,0.75)', 12);
+    lavaPlop(x, ly, 1.3); burst(x, p.y + p.h / 2, PCOL[k], 14);
     p.alive = false; p.respawnT = 99;
     st.beatT = cfg.hotBeat; st.flashT = 0.35; st.beatWho = k;
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
@@ -411,7 +411,7 @@ MODES.lava = {
       for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - q.x) < cfg.rockR && Math.abs(p.y + p.h / 2 - q.y) < cfg.rockR + 6) { M.knock(p, Math.sign(p.x + p.w / 2 - q.x) || 1, false); q.hit = true; }
       const ch = tile(Math.floor(q.x / T), Math.floor((q.y + q.r * 0.6) / T));
       if (q.hit || ch !== '.' || q.y > st.lavaY) {
-        q.done = true; if (q.y > st.lavaY) FX.splash(q.x, st.lavaY, 1, '#ffb347'); else { FX.shards(q.x, q.y, 10, ['#4a3a44', '#6a5460', '#ff8a3d'], 260); FX.dust(q.x, q.y + 6, 0, 8, 'rgba(120,100,104,0.7)'); FX.sparks(q.x, q.y, 6, '#ff9a4a'); }
+        q.done = true; if (q.y > st.lavaY) lavaPlop(q.x, st.lavaY, 0.8); else { FX.shards(q.x, q.y, 10, ['#4a3a44', '#6a5460', '#ff8a3d'], 260); FX.dust(q.x, q.y + 6, 0, 8, 'rgba(120,100,104,0.7)'); FX.sparks(q.x, q.y, 6, '#ff9a4a'); }
         Sfx.play('crumble'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08);
       }
     }
@@ -431,7 +431,7 @@ MODES.lava = {
   },
   // things that only fall and splash
   bitsTick(st, dt) {
-    for (const b of st.bits) { b.vy += 1300 * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y > st.lavaY + 10) { b.done = true; FX.splash(b.x + b.w / 2, st.lavaY, 1.8, '#ffb347'); Sfx.play('lavaSizzle'); } }
+    for (const b of st.bits) { b.vy += 1300 * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y > st.lavaY + 10) { b.done = true; lavaPlop(b.x + b.w / 2, st.lavaY, 1.4); Sfx.play('lavaSizzle'); } }
     st.bits = st.bits.filter(b => !b.done);
   },
   tick(st, dt) {

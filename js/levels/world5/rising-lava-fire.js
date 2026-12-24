@@ -53,14 +53,14 @@ const LAVA_FIRE = {
   // a gob of lava, r big: a lump with a torn rim, cooling where it is far from the light
   gob(x, y, r, i, a = 1, turn = 0) { QWater.foam(x, y, r, i, LAVA_K, a, turn); },
   // a bubble that rises in it
-  bubble(x, y, r) { const s = r / 10; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); blitSprite(artSprite('lavabubble', 28, 28, 14, 14, c0 => { const c = Quill.raw(c0), P = Quill.path(g => g.ellipse(0, 0, 10, 9.4, 0, 0, 6.3)); Quill.fill(c, P, '#f08a30'); c.fillStyle = 'rgba(170,48,24,0.55)'; c.beginPath(); c.ellipse(-1.6, 2.4, 8, 6.6, 0.3, 0.6, 3.6); c.fill(); Quill.ink(c, P, 1.7, '#5a1b12', { seed: 4, wob: 0.2 }); Quill.line(c, [1.5, -6, 5, -4.4, 6.6, -1], 2, '#fff2c0', { smooth: true, wob: 0 }); c.fillStyle = '#fff2c0'; c.beginPath(); c.arc(3, -2.4, 1.1, 0, 6.3); c.fill(); }, 2), 0, 0); ctx.restore(); },
+  bubble(x, y, r) { const s = r / 10; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); blitSprite(artSprite('lavabubble', 28, 28, 14, 14, c0 => { const c = Quill.raw(c0), P = Quill.path(g => g.ellipse(0, 0, 10, 9.4, 0, 0, 6.3)); Quill.fill(c, P, '#c9441f'); const e = Quill.cut(c, P); for (const [x, y, r, col] of [[1.2, -1.2, 8.6, '#e4682a'], [2, -2, 6.8, '#f0892f'], [2.6, -2.8, 4.6, '#f9ae45']]) { e.fillStyle = col; e.beginPath(); e.ellipse(x, y, r, r * 0.92, 0, 0, 6.3); e.fill(); } Quill.lines(e, [[-8, 1, -5.6, 5], [-6.4, 3.4, -3.4, 7], [-4, 5.4, -1, 8.2]], 0.9, 'rgba(90,27,18,0.6)', { wob: 0.1 }); Quill.glue(e); Quill.ink(c, P, 1.7, '#5a1b12', { seed: 4, wob: 0.2 }); Quill.line(c, [1.5, -6, 5, -4.4, 6.6, -1], 2, '#fff2c0', { smooth: true, wob: 0 }); c.fillStyle = '#fff2c0'; c.beginPath(); c.arc(3, -2.4, 1.1, 0, 6.3); c.fill(); }, 2), 0, 0); ctx.restore(); },
 
   /* ---------- lava that shoots up ---------- */
   // from (x, yb) up to y; half(u) = half its width there, u = 0 at the foot .. 1 at the top; bend(u): how far it leans
   jet(x, y, yb, half, bend, t, spd = 430, ta = 0) {
     if (yb - y < 12) return; const c = this.c(), n1 = Quill.n1, W2 = 80, sp = QWater.sheet(W2, LAVA_K), ky = sp.height / 288, len = yb - y, V = Cam.view(), up = Math.abs(ta) * half(1) * 1.1, a = Math.max(y - up, V.y - 20), b = Math.min(yb, V.y + V.h + 20), u = Y => clamp((yb - Y) / len, 0, 1), run = Y => Y + t * spd, side = (Y, s) => { const k = u(Y); return x + bend(k) + s * half(k) * (1 + 0.07 * n1(s + 5, run(Y) * 0.021) + 0.045 * n1(s + 9, run(Y) * 0.06)); };
     // slices of running lava, each as wide as the jet is there
-    const st = 2; for (let Y = Math.floor(a / st) * st; Y < b; Y += st) { let l = side(Y, -1) + 1, r = side(Y, 1) - 1; if (Y < y) { const e = x + (Y - y) / ta; if (ta > 0) r = Math.min(r, e); else l = Math.max(l, e); if (r - l < 1) continue; } const src = ((run(Y) % 256) + 256) % 256; c.drawImage(sp, 0, src * ky, sp.width, st * ky, l, Y, r - l, st + 0.7); }
+    const st = 1; for (let Y = Math.floor(a / st) * st; Y < b; Y += st) { let l = side(Y, -1) + 1, r = side(Y, 1) - 1; if (Y < y) { const e = x + (Y - y) / ta; if (ta > 0) r = Math.min(r, e); else l = Math.max(l, e); if (r - l < 1) continue; } const src = ((run(Y) % 256) + 256) % 256; c.drawImage(sp, 0, src * ky, sp.width, st * ky, l, Y, r - l, st + 0.7); }
     // a cooler skin at both sides, streaks that overtake it, and the pen
     const E = [], S = []; for (const s of [-1, 1]) { const a = Math.max(ta * s > 0 ? y : y - up, V.y - 20); for (const [col, k] of [['rgba(207,69,36,0.92)', 1], ['rgba(243,141,50,0.8)', 0.45]]) { const L = [], M = []; for (let Y = a; Y <= b; Y += 12) { const X = side(Y, s), w = (k === 1 ? 5 : 11) + (k === 1 ? 9 : 5) * Math.max(0, n1(s + 15, run(Y) * 0.03) + 0.3); L.push([X, Y]); M.push([X - s * w * 1, Y]); } c.fillStyle = col; if (k < 1) { c.globalAlpha *= 0.55; } c.beginPath(); for (const [X, Y] of L) c.lineTo(X, Y); for (const [X, Y] of M.reverse()) c.lineTo(X, Y); c.fill(); if (k < 1) c.globalAlpha /= 0.55; } const q = []; for (let Y = a; Y <= b; Y += 10) q.push(side(Y, s), Y); E.push(q); }
     for (let i = 0; i < 26; i++) { const h = this.h(i, 31), off = (h * 2 - 1) * 0.8, l = 40 + 90 * this.h(i, 37), Y = yb + 60 - ((this.h(i, 41) * (len + 160) + t * spd * (1.3 + h * 0.4)) % (len + 160)), q = []; for (let k = 0; k <= 4; k++) { const z = Y + l * k / 4; if (z < y || z > yb) continue; q.push(x + bend(u(z)) + off * half(u(z)), z); } if (q.length > 5) S.push(q); }
@@ -76,6 +76,19 @@ const LAVA_FIRE = {
   },
   // where it breaks: gobs that boil along a line from (x0, y0) to (x1, y1), r big, dy = up or down they go
   crown(x0, y0, x1, y1, r, n, t, dy = 1, seed = 0) { for (let i = 0; i < n; i++) { const q = this.h(i + seed, 91), u = (t * (0.9 + q * 0.5) + i / n) % 1, v = (i + 0.5) / n, k = Math.sin(Math.min(1, u * 1.6) * 1.57); this.gob(x0 + (x1 - x0) * v + (q - 0.5) * r * 0.8, y0 + (y1 - y0) * v + dy * (u * r * 0.9 - r * 0.2), r * (0.5 + 0.5 * k) * (0.8 + 0.4 * q) * (1 - u * u * 0.5), i + seed, Math.min(1, (1 - u) * 4), Math.sin(i * 2 + u * 2) * 0.7); } },
+
+  // it heaves up on this side: a gust is coming. k: how far along it is, 0..1
+  swell(x, y, k, t) {
+    const n = 7; for (let i = 0; i < n; i++) { const v = i / (n - 1) * 2 - 1, q = this.h(i, 53); this.gob(x + v * (34 + 10 * k), y + 20 - (12 + 26 * k) * (1 - v * v) + Math.sin(t * 9 + i * 2) * 2, (15 + 9 * k) * (0.9 + 0.3 * q), i, 1, Math.sin(i * 3 + t) * 0.5); }
+    for (let i = 0; i < 6; i++) { const q = this.h(i, 57), u = (t * (1.1 + q) + i / 6) % 1, v = (i + 0.5) / 3 - 1; this.bubble(x + v * (30 + 8 * k), y + 14 - (10 + 24 * k) * (1 - v * v) - u * 9, (4 + 6 * q) * (0.4 + 0.6 * k) * Math.sin(Math.min(1, u * 1.2) * 1.5708) * (u > 0.92 ? 0.5 : 1)); }
+  },
+
+  // something fell in: a crown of drops, the lava that closes over it, smoke. s: seconds since, k: how big
+  plop(x, y, s, k, seed) {
+    if (s < 0.75) { const D = [], n = 8 + Math.round(5 * k); for (let i = 0; i < n; i++) { const q = this.h(i + seed, 61), v = (i + 0.5) / n * 2 - 1, vx = v * (90 + 70 * q) * k, vy = -(250 + 190 * this.h(i + seed, 67)) * Math.sqrt(k) * (1 - 0.35 * v * v), Y = vy * s + 560 * s * s; if (Y < 6) D.push([x + v * 9 * k + vx * s, y + Y, vx, vy + 1120 * s, (2.6 + 4.2 * q) * k * Math.min(1, (0.75 - s) * 4)]); }
+      const u = s / 0.75, r = 12 * k * (0.5 + 0.7 * Math.sin(Math.min(1, u * 2.4) * 1.57)); for (let i = 0; i < 4; i++) this.gob(x + (i - 1.5) * 13 * k * (0.6 + u), y + 1 - 7 * k * Math.sin(u * 3.14) * (i % 3 ? 1 : 0.5), r * (i % 3 ? 1 : 0.75), i + seed, Math.min(1, (1 - u) * 3), i); this.drops(D); }
+    for (let i = 0; i < 4; i++) { const u = (s - 0.1 - i * 0.09) / 1.1; if (u > 0 && u < 1) lavaPuff(x + (this.h(i + seed, 71) - 0.5) * 34 * k * (0.5 + u), y - 12 * k - 58 * u * (0.7 + 0.5 * this.h(i + seed, 73)), (7 + 11 * u) * k, 0, 0.7 * Math.min(1, u * 6) * (1 - u), i + seed); }
+  },
 
   /* ---------- fire ---------- */
   // tongues of flame as one mass: L = [[x, y, length, width, angle], ...], heat: how many of the colours, from the dark rim up
@@ -119,6 +132,9 @@ const LAVA_FIRE = {
     }, 1);
   },
 };
+
+function lavaPlop(x, y, k) { const L = G.mst.plops || (G.mst.plops = []); L.push({ x, y, k, at: G.clock, n: Math.round(x) % 50 }); if (L.length > 10) L.shift(); }
+function lavaPlops() { for (const q of G.mst.plops || []) { const s = G.clock - q.at; if (s >= 0 && s < 1.6 && Cam.see(q.x, q.y, 120)) LAVA_FIRE.plop(q.x, q.y, s, q.k, q.n); } }
 
 /* ---------- fire and smoke that move ---------- */
 function lavaFlame(x, y, s, t) {
