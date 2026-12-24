@@ -595,7 +595,7 @@ Sfx.extra.potBoom = function () { this.tone(160, 0.6, 'sawtooth', 0.09, 40); thi
 (() => {
   const rows = []; for (let y = 0; y < 22; y++) rows.push(y < 18 ? '......%' + '.'.repeat(30) + '%......' : '%'.repeat(44)); const put = (x, ch) => { rows[17] = rows[17].slice(0, x) + ch + rows[17].slice(x + 1); }; put(13, '1'); put(30, '2');
   Object.assign(LEVELS.find(l => l.name === 'Hot Potato Volleyball'), {
-    mode: 'potato', match: { bestOf: 5 }, act: { label: 'hit' }, legend: { down: '+ hit = set', padDown: 'down + hit = set' }, // (there is nothing to drop through here: ▼ + hit sets)
+    drawn: true, mode: 'potato', match: { bestOf: 5 }, act: { label: 'hit' }, legend: { down: '+ hit = set', padDown: 'down + hit = set' }, // (there is nothing to drop through here: ▼ + hit sets)
     stomp: false, big: true, // the two players never meet (the net keeps them apart)
     cam: { zoom: 1.4, min: 0.84, look: 16, pad: [130, 96], leash: false, y: 0.6 }, scenes: ['pot1', 'pot2', 'pot3', 'pot4', 'pot5'], theme: { terrain: { base: 'beach', under: '' }, grass: '#f3d68f', grassDark: '#d9ae5c' },
     tip: 'Hit the potato over the net! If it goes BOOM on your side, you lose. Red-hot? Don’t let it land!',
