@@ -121,8 +121,10 @@ function ironLegCtl(p, dt) {
   const pl = p.grounded && g && g.kind === 'plate' ? ph.plateList[g.plate] : null;
   if (pl && p.x + p.w / 2 > pl.x1 - K.lip && (steep || p.input.left && !p.input.right)) { p.x = pl.x1 + 1; p.y = pl.yt - p.h; p.vy = 0; p.vx = 0; p.grounded = false; p.sliding = false; return; }
   // dropping through a ledge takes a deliberate hold of down (a crouch for the pistons never drops you by mistake)
+  // (one ledge a hold: nobody rains down the whole leg on one key. And there is nothing under the ankle)
   p.downHeld = p.input.down ? (p.downHeld || 0) + dt : 0;
-  if (!steep && p.input.down && p.grounded && g && g.kind === 'ledge' && p.downHeld < K.dropHold) {
+  if (!p.input.down) p.dropped = false; else if (p.dropT > 0) p.dropped = true;
+  if (!steep && p.input.down && p.grounded && g && g.kind === 'ledge' && (p.downHeld < K.dropHold || p.dropped || !g.ledge)) {
     const real = p.input; p.input = Object.assign({}, real, { down: false });
     try { control(p, dt); } finally { p.input = real; }
     p.sliding = false; return;
@@ -160,6 +162,7 @@ function ironLegStep(st, dt) {
       if (l1 === l0 + 1 && ph.plateList.some(q => q.from === l0)) ironStats(st).ramps++;
       ph.ledgeOf[p.id] = l1;
     }
+    if (p.grounded && p.ground && p.ground.kind === 'block') ph.ledgeOf[p.id] = p.ground.block.from;   // (dropped onto it from above)
     // fell out under the ankle (should not happen): back onto the cuff
     if (p.y > 300) { p.x = -200; p.y = -p.h - 2; p.vy = 0; }
   }
@@ -260,7 +263,8 @@ function ironLegPistons(st, dt) {
     const ly = ironLegLedge(q.from + 1)[0];
     if (!q.locked) for (const p of G.players) {
       if (!p.alive || !p.grounded || Math.abs(p.y + p.h - ly) > 3 || !(p.input.act || p.pendingAct)) continue;
-      if (Math.abs(p.x + p.w / 2 - q.lever) < 30) { q.locked = true; p.pendingAct = false; Sfx.play('ironlegLeverClunk'); ironPop(st, q.lever, ly - 50, 'CLUNK!', { size: 15 }); ironStats(st).lifts++; ironNews(st, 'Locked! Ride the far piston up.'); }
+      // (locked high, only its head holds: whoever comes up from below later walks past the shaft to the lift)
+      if (Math.abs(p.x + p.w / 2 - q.lever) < 30) { q.locked = q.sa.one = true; p.pendingAct = false; Sfx.play('ironlegLeverClunk'); ironPop(st, q.lever, ly - 50, 'CLUNK!', { size: 15 }); ironStats(st).lifts++; ironNews(st, 'Locked! Ride the far piston up.'); }
     }
     if (!q.done && G.players.every(p => (p.y + p.h) <= ly + 2 && p.x + p.w / 2 < q.a + 4)) { q.done = true; ironCelebrate(st, 0.5); ironNext(st); }
   }
@@ -430,9 +434,9 @@ function ironLegAsks(st) {
     if (w === 'hop') return ['jump', 'Up!'];
     if (w === 'climb') { const b = ph.blocks.find(z => z.from === ph.ledgeOf[id]); return b.braced >= 0 || b.clamped ? pt(b.x + b.w / 2, y - 112, 'Climb the block') : null; }
     if (w === 'lever') return Math.abs(cx - q.x) < 30 ? ['act', 'Pull'] : pt(q.x, y - 74, 'Lever');
-    if (w === 'ride') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return z && p.ground === z.sa ? null : pt(q.x, y - 78, 'Stand on A'); }
+    if (w === 'ride') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return !z || p.ground !== z.sa ? pt(q.x, y - 78, 'Stand on A') : z.ha >= K.storey - 3 ? ['left', 'Step off'] : learn || z.ha <= z.h0 ? pt(q.x, y - 84, 'Stay on it') : null; }
     if (w === 'press') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); if (z && p.ground !== z.sb) return pt(q.x, y - 78, 'Stand on B'); return G.players[1 - id].ground === z.sa ? ['down', 'Hold: push it down'] : null; }
-    if (w === 'lift') return p.y + p.h <= y - 140 ? ['left', 'Step off'] : pt(q.x, y - 78, 'Lift');
+    if (w === 'lift') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return p.ground !== z.sb && p.ground !== z.sa ? pt(q.x, y - 78, 'Lift') : p.ground === z.sa || z.hb >= K.storey - 3 ? ['left', 'Step off'] : null; }
     if (w === 'knee') return ph.gateSolid.off ? ['left', 'Through!'] : pt(K.knee.gate + 8, y - 128, 'Opens as it swings');
     if (w === 'gate') return Math.abs(cx - q.x) < 24 ? ['act', 'Hold it open'] : pt(q.x, y - 74, 'Hold the lever');
     if (w === 'through') return ph.gateSolid.off ? ['left', 'Through!'] : null;
