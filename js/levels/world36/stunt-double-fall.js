@@ -624,7 +624,7 @@ Object.assign(MODES.stuntfall, {
 });
 
 STUDIO.defs.stuntfall = {
-  name: 'Stunt Double Fall', drawn: true, recordName: 'Stunt Double Fall 2', world: 35, kind: 'team', mode: 'stuntfall', big: true, ownStep: true, noFalls: true, outfit: 'w36fall',
+  name: 'Stunt Double Fall', drawn: true, noTiles: true, recordName: 'Stunt Double Fall 2', world: 35, kind: 'team', mode: 'stuntfall', big: true, ownStep: true, noFalls: true, outfit: 'w36fall',
   scenes: ['w36high', 'w36gold', 'w36blaze', 'w36night'],
   cam: { zoom: 0.92, min: 0.92, look: 0, pad: [60, 60], y: 0.5, leash: false },
   act: { label: 'hold hands' },

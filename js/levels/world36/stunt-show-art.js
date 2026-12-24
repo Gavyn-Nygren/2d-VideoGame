@@ -133,6 +133,6 @@
   F.show = {
     GY: 1900, RUN, DOWN, ground, lamps, pit, post, tower, board, water, gantry, blaze, deck: (x, h, up) => F.put(deck(h, up), x, SSY()),
     // every picture of the show. heights = those of its ramps
-    pictures(heights, pits = []) { const all = []; for (const w of pits) pit(0, w); for (const [h, up] of heights) all.push(deck(h, up)); for (let k = 0; k < 16; k++) all.push(floorPic(k % 2 ? (k + 1) * 3 : 0)); for (const k in F.P) if (/^(g-|flame|jet\d|bulb|burner|post|gate|checks|bales|front|char|ball\d|penn|cloth|tier|standtop|crowd|target|potpalm|quay|wave|sock|hay|roofer|barnpic|gan|rig|spot|search|mat$|clap|card|judge|jarm|bike|plane|wheel$|copter|hoop|halo|balloon|star$|tramp|perch|taxi|bus|lorry|limo|airliner|op$|boom$|slate|lamp$|boss|sparky|camera|mast)/.test(k)) all.push(k); for (const k of new Set(all)) F.sprite(k); void pits; },
+    pictures(heights, pits = []) { const all = []; for (const w of pits) pit(0, w); for (const [h, up] of heights) all.push(deck(h, up)); for (let k = 0; k < 16; k++) all.push(floorPic(k % 2 ? (k + 1) * 3 : 0)); for (const k in F.P) if (/^(g-|flame|jet\d|bulb|burner|post|gate|checks|bales|front|char|ball\d|penn|cloth|tier|standtop|crowd|target|potpalm|quay|wave|sock|hay|roofer|barnpic|gan|rig|spot|search|mat$|clap|card|judge|jarm|bike|plane|wheel$|copter|hoop|halo|balloon|star$|tramp|perch|taxi|bus|lorry|limo|airliner|op$|boom$|slate|lamp$|boss|sparky|camera|mast)/.test(k)) all.push(k); for (const k of new Set(all)) F.sprite(k); },
   };
 })();

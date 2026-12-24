@@ -318,6 +318,8 @@ Object.assign(MODES.tramrun, {
   },
   HEM: { deep: '#5f97a0', mid: '#a9cfca', lite: '#dcebe0', foam: '#f7f6ea', line: '#2b5560' },   // (the colours of that edge)
   opening(st) { st.cam = null; this.film(st, 0); this.places(st); },
+  // where the name tags go (js/render.js): over their heads, or under the tram if the card is in the way
+  tagSpot(id) { const st = G.mst, [x, y] = this.at(st, st.S), b = this.roof(st, st.b.d, st.b.h); return id ? { x: b[0] - PW / 2, y: b[1] - 66, h: y - b[1] + 74 } : { x: x + 20 - PW / 2, y: y - 76, h: 84 }; },
   key(o) { return o.bal ? 'pballoon' : o.t === 'face' ? 'stoneface' : o.t === 'zilla' ? 'zilla0' : o.t; },
 
   backdrop() {
@@ -520,7 +522,7 @@ Object.assign(MODES.tramrun, {
 });
 
 STUDIO.defs.tramrun = {
-  name: 'Backlot Tram Runaway', drawn: true, recordName: 'Backlot Tram Runaway 2', world: 35, kind: 'team', mode: 'tramrun', big: true, ownStep: true, noFalls: true, outfit: 'w36tram',
+  name: 'Backlot Tram Runaway', drawn: true, noTiles: true, recordName: 'Backlot Tram Runaway 2', world: 35, kind: 'team', mode: 'tramrun', big: true, ownStep: true, noFalls: true, outfit: 'w36tram',
   scenes: ['w36west', 'w36moon', 'w36jung', 'w36mini', 'w36sea', 'w36day'],
   cam: { zoom: 0.7, min: 0.7, look: 0, pad: [60, 60], y: 0.5, leash: false },
   act: { label: 'act', labels: ['fly', 'throw'] },

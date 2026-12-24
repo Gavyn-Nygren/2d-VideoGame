@@ -299,6 +299,8 @@ Object.assign(MODES.takeone, {
     n('dept', 6); for (const k of ['gal', 'escB', 'escR', 'escF', 'shop0', 'shop1', 'shop2', 'bigcol']) S(k); n('counter', 4); n('rooft', 6); n('roofL', 3); for (const k of ['lip', 'stairhut', 'pigeonry', 'wtank0', 'rampS', 'rampL', 'grand', 'heli', 'magnet', 'hall', 'chfilm', 'rip', 'balcony']) S(k); n('neon', 4); n('aud', 6); n('pigeon', 2); for (const i of '01') for (const m of 'ab') if (FILM.P['porter' + i + m]) S('porter' + i + m);
   },
   opening(st) { st.cam = null; this.film(st, 0); this.places(st); },
+  // where the name tags go (js/render.js): over their heads, or under the cars if the card is in the way
+  tagSpot(id) { const h = G.mst.P[id], [X, Y] = CH.at(h.x, h.z, h.y); return { x: X - 4 - PW / 2, y: Y - 104, h: 108 }; },
   backdrop() {
     const st = G.mst; if (st.flow === 'show') { const c = Quill.raw(ctx); c.fillStyle = '#1a0c1c'; c.fillRect(Cam.x - 40, Cam.y - 40, W / Cam.z + 80, H / Cam.z + 80); return true; }
     const was = Cam.y, X = st.X, k = X < 24500 ? 'w36hill' : X < 48000 ? 'w36dock' : 'w36roof', y = CH.road(X); Cam.y = Cam.mapH() - H / Cam.z - (k === 'w36hill' ? clamp((2400 - y) * 0.16 + 26, 0, 240) : k === 'w36dock' ? 40 : 110 + (st.flow === 'leap' ? 60 : 0)); Backdrop.draw(k); Cam.y = was; return true;
@@ -488,7 +490,7 @@ Object.assign(MODES.takeone, {
 });
 
 STUDIO.defs.takeone = {
-  name: 'Car Chase, Take One', drawn: true, recordName: 'Car Chase, Take One 2', world: 35, kind: 'team', mode: 'takeone', big: true, ownStep: true, noFalls: true, outfit: 'w36chase',
+  name: 'Car Chase, Take One', drawn: true, noTiles: true, recordName: 'Car Chase, Take One 2', world: 35, kind: 'team', mode: 'takeone', big: true, ownStep: true, noFalls: true, outfit: 'w36chase',
   scenes: ['w36hill', 'w36dock', 'w36roof'],
   cam: { zoom: 0.72, min: 0.72, look: 0, pad: [60, 60], y: 0.5, leash: false },
   act: { label: 'hop' },
