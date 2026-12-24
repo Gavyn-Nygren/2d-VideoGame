@@ -8,7 +8,7 @@
 //                                       [--runs=1] [--seed=1] [--draw=2] [--max=500] [--trace=S]
 //   --runs   runs for each style and side, each with other random numbers    --draw  paint the picture every that many seconds
 //   --one=N  the run with this number (#N in the list) again
-//   --shots=12,30 --out=folder   pictures at these seconds
+//   --shots=12,30 --out=folder   pictures at these seconds (--width=1920 for big ones)
 //   --where  when somebody was out of the picture
 //   --ten    ten runs a level: every style once and good, okay, slow again, sides and skills by turns
 // A run is BAD when it does not end, stands still, logs an error, loses a runner to NaN or shows the person off the picture
@@ -28,6 +28,7 @@ const ten = args.includes('--ten'),
   max = +opt('max', 500),
   trace = +opt('trace', 0),
   seed0 = +opt('seed', 1),
+  width = +opt('width', 960),
   shots = opt('shots', '').split(',').filter(Boolean).map(Number);
 
 const plan = [];
@@ -397,7 +398,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
 
 (async () => {
   const b = await chromium.launch(),
-    p = await b.newPage({ viewport: { width: 960, height: 540 } }),
+    p = await b.newPage({ viewport: { width, height: Math.round((width * 9) / 16) } }),
     errs = [];
   p.on('pageerror', e => errs.push(e.message.slice(0, 200)));
   p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 260)));
