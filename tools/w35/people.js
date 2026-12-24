@@ -61,6 +61,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at }) {
   P.CPU.filter = (p, o, dt) => (p.id === me ? person(p, o, dt) : o); P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear(); G.manual = true; G.cpuOn = [true, true];
   // the computer must take the other one for a person; the school counts as in 1-player mode (Thimblewick waits when this person is away)
   const B = P.CPU.brains.wizschool, O = window.__orig || (window.__orig = { think: B.think, say: window.cpuSay }), think = O.think; B.think = function (s, p, o, dt, info) { if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; return think.call(this, s, p, o, dt, p.id === me ? info : Object.assign({}, info, { partnerCpu: false })); }; window.wizHumanIds = () => [me];
+  if (window.wizDuEase) { const ease = O.ease || (O.ease = window.wizDuEase); window.wizDuEase = (sk, ph, id) => (id === me ? Object.assign({ pause: 0 }, sk) : ease(sk, ph, id)); }   // (a person doesn't ease off when he leads)
   const said = new Set(), say = O.say; window.cpuSay = (p, text, ...a) => { const on = G.cpuOn; G.cpuOn = [me !== 0, me !== 1]; if (p && p.id !== me) say(p, text, ...a); G.cpuOn = on; };
   T.jump(whole ? 0 : what, { seed, intro: whole }); if (at && what === 'exam') T.examAt(at); G.cpuOn = [true, true];
   const L = window.__log = { bugs: [], notes: [], out: [], cls: [], said }, C = () => G.players[1 - me]; let was = null, W, n = 0; const now = () => n * DT;
