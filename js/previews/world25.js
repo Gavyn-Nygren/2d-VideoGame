@@ -5,7 +5,39 @@
    (ZFW), posed here by the clock. Game px (x, y) lie on the card at (160 + (x - 720) k, 150 + (y - 420) k). */
 'use strict';
 
-definePreview('Defend the Heart', {
+// On the menu a card's pictures are painted a few in each frame. Until all of a moment are there the card stands still and shows
+// its last whole picture (first of all the wind pump's wheel turning in the dusk), never a farm without its ground or heart.
+// (The same as pw39Whole of World 39.)
+const pw25Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw25 || (v.pw25 = { lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    // (a waiting card gets a longer turn each time: where drawing alone takes these 5 ms, nothing would ever be painted)
+    const waits = h.at >= 0 || (!h.last && !h.done), u = mod(t - h.lag), full = waits && now > PV.until + 60;
+    if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const was = PV.busy; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#3b4468'); g.addColorStop(0.62, '#b5654a'); g.addColorStop(1, '#2a1f1e'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      c.translate(v.W / 2, v.H * 0.46); c.fillStyle = c.strokeStyle = '#1f1a1f'; c.lineWidth = 3; c.lineCap = 'round';
+      for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * 3, 0); c.lineTo(d * 20, v.H); c.stroke(); } c.rotate(now / 900);
+      for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); c.beginPath(); c.moveTo(-2, 9); c.lineTo(2, 9); c.lineTo(6.5, 33); c.lineTo(-6.5, 33); c.closePath(); c.fill(); } c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill();
+    }
+    c.restore();
+  } }));
+};
+
+pw25Whole('Defend the Heart', {
   blurb: 'Chop, dig and build a fort before dark. Then hold off the zombies, wave after wave!',
   loop: 8, still: 4.55,
   draw(v, t) {

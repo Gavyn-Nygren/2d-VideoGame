@@ -33,7 +33,8 @@ const ZFD = (() => {
     }
     st.fx.length = 0; if (v.flash) { for (const f of v.flash) f.t += v.dt; v.flash = v.flash.filter(f => f.t < 0.07); }
   }
-  function mark(x, y, r) { const v = G.mst.v; v.marks.push({ x, y, r, t: 0, life: 22, a: Math.random() * 6 }); if (v.marks.length > 26) v.marks.shift(); }
+  // (a second blast on the same spot renews its patch: one over the other they grew into a pitch-black hole)
+  function mark(x, y, r) { const v = G.mst.v, old = v.marks.find(m => !m.slime && Math.hypot(m.x - x, m.y - y) < 36); if (old) { old.t = 0; old.r = Math.min(54, Math.max(old.r, r) + 2); return; } v.marks.push({ x, y, r, t: 0, life: 22, a: Math.random() * 6 }); if (v.marks.length > 26) v.marks.shift(); }
   // burnt patches on whatever is solid there, slime on the floor
   function drawMarks(st) {
     for (const m of st.v.marks) {
@@ -148,7 +149,7 @@ const ZFD = (() => {
     if (st.bonus) { const b = st.bonus, e = Math.min(1, b.t * 4, (5 - b.t) * 2); ctx.save(); ctx.globalAlpha = Math.max(0, e); ctx.translate(0, (1 - Math.min(1, b.t * 4)) * -16); pill(W / 2, 128, 330, 58, 'center'); text('You held wave ' + (st.wave - 1) + '!', W / 2, 146, 20, '#d6f5b0', 'center'); const s = `Fort ${b.f.wide} wide, ${b.f.tall} tall`; ctx.font = '14px "Lilita One", sans-serif'; const w = ctx.measureText(s).width; text(s, W / 2 - 30, 169, 14, C.paper, 'center'); coin(ctx, W / 2 - 30 + w / 2 + 20, 169, 7); text('+' + b.bonus, W / 2 - 30 + w / 2 + 31, 169.5, 16, '#ffd98a'); ctx.restore(); }
     if (st.news) { const n = st.news, e = Math.min(1, n.t * 6, (ZF.newsLife - n.t) * 3); ctx.save(); ctx.globalAlpha = Math.max(0, e); ctx.font = '15px "Lilita One", sans-serif'; const w = ctx.measureText(n.s).width + 34, y = H - 84; pill(W / 2, y, w, 26, 'center'); text(n.s, W / 2, y + 13.6, 15, C.paper, 'center'); ctx.restore(); }
     if (st.phase === 'build' && !st.idle) { const near = G.players.filter(p => p.alive && Math.abs(p.x + 11 - HX) < 100 && p.y > HY - 90).length; if (st.readyT > 0 || (near && (st.wave > 1 || st.playT > 25))) { const k = st.readyT / ZF.readyHold, y = 100; ctx.save(); ctx.font = '13px "Lilita One", sans-serif'; const s = 'Both hold        here to start now', w = ctx.measureText(s).width + 30; pill(W / 2, y, w, 24, 'center'); if (k > 0) { ctx.save(); rr(W / 2 - w / 2, y, w, 24, 12); ctx.clip(); ctx.fillStyle = 'rgba(255,197,61,0.55)'; ctx.fillRect(W / 2 - w / 2, y, w * k, 24); ctx.restore(); } text(s, W / 2, y + 12.6, 13, C.paper, 'center'); const x = W / 2 - w / 2 + 15 + ctx.measureText('Both hold ').width + 8; ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.moveTo(x - 6, y + 8); ctx.lineTo(x + 6, y + 8); ctx.lineTo(x, y + 17); ctx.fill(); ctx.restore(); } }
-    if (st.idle) { pill(W / 2, 210, 330, 40, 'center'); text('The zombies wait. Press any key', W / 2, 231, 18, '#ffd98a', 'center'); }
+    if (st.idle) { const y = st.phase === 'wave' && st.card ? 262 : 210; pill(W / 2, y, 330, 40, 'center'); text('The zombies wait. Press any key', W / 2, y + 21, 18, '#ffd98a', 'center'); }
     if (st.phase === 'over' && st.overT > 2.8) { const e = Math.min(1, (st.overT - 2.8) * 2), n = st.stats.waves; ctx.save(); ctx.globalAlpha = e; const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(20,16,34,0)'); g.addColorStop(0.3, 'rgba(20,16,34,0.7)'); g.addColorStop(0.7, 'rgba(20,16,34,0.7)'); g.addColorStop(1, 'rgba(20,16,34,0)'); ctx.fillStyle = g; ctx.fillRect(0, 170, W, 96); text('You held ' + n + ' wave' + (n === 1 ? '' : 's'), W / 2, 206, 38, '#fff4dc', 'center'); text(st.newBest ? 'New best!' : 'Best ' + st.best, W / 2, 242, 18, '#ffd98a', 'center'); ctx.restore(); }
   }
   function edges(st) { // trouble outside the picture
@@ -180,7 +181,7 @@ const ZFD = (() => {
       if (d.chop) d.n_chop = 1;
     }
     if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st) && !(st.card && st.card.t < 4) && !G.players.some(p => p.alive && Math.abs(p.x + 11 - HX) < 60)) HUD.point(HX, HY - 84, { col: '#ffe08a', text: 'blast ready' });
-    for (const c of st.crates) if (!c.air) { HUD.point(c.x, c.y - 40, { col: '#ffd36b', foot: 66 }); break; }
+    for (const c of st.crates) if (!c.air) { HUD.point(c.x, c.y - 40, { col: '#ffd36b', foot: 66, top: Math.abs(Cam.sx(c.x) - W / 2) > 190 ? 0 : st.bonus ? 180 : st.phase === 'build' ? 126 : 86 }); break; }
   }
 
   /* ---------- the picture ---------- */
