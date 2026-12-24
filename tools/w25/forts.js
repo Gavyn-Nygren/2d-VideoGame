@@ -27,7 +27,7 @@ async function run({ fort, wave, max }) {
   let t = 0, lost = 0, first = -1, h0 = st.heart; const seen = new Set();
   for (; t < max && G.mode === 'play'; t += 1 / 60) {
     // nobody is at home: the two sit high up, out of the way
-    G.players.forEach((p, k) => { p.x = k ? 900 : 520; p.y = 20; p.vx = p.vy = 0; p.hp = 9; CPU.idle[p.id] = 0; }); step(1 / 60);
+    G.players.forEach((p, k) => { p.x = k ? 900 : 520; p.y = 20; p.vx = p.vy = 0; p.hp = 9; CPU.idle[p.id] = 0; }); step(DT); step(DT);
     for (const z of st.zs) { seen.add(z.kind); if (z.act && z.act.type === 'wait' && !ZF.zombies[z.kind].boss && st.fields.w[K.idx(z.cx, z.cy)] === Infinity) lost += 1 / 60; }
     if (st.phase !== 'wave' && t > 5) st.buildT = Math.min(st.buildT, 0.1); if (first < 0 && st.heart < h0) first = t; if (st.heart <= 0) break;
   }

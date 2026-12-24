@@ -202,6 +202,13 @@
         for (let y = r; y <= a.ty; y++) if (wallAt(a.tx, y)) hang = true;
         const b = !hang && g.at.get(r * ZF.cols + x); if (b && (a.ty - r > 2 || !a.edges.some(e => e.to === b.i))) a.edges.push({ to: b.i, kind: 'climb', t: 0.7 + (a.ty - r) * TT / ZF.climbV });
       }
+      // a jump up the wall beside it past a hole in that wall (a plain jump slips into the hole and starts again, for ever):
+      // straight up first, and in at the foot of the block above the hole
+      for (const a of g.cells) for (const e of a.edges) {
+        const b = g.cells[e.to], x = b.tx; if (e.kind === 'climb' || e.kind === 'run' || Math.abs(x - a.tx) !== 1 || b.ty >= a.ty) continue;
+        let foot = b.ty + 1, hole = false, hang = false; while (foot < a.ty && wallAt(x, foot + 1)) foot++; for (let y = foot + 1; y <= a.ty; y++) hole = hole || !wallAt(x, y); for (let y = b.ty; y <= a.ty; y++) hang = hang || !!wallAt(a.tx, y);
+        if (hole && !hang && a.ty - foot <= 3) { e.kind = 'climb'; e.foot = foot; e.t = 0.9; }
+      }
     }
     if (S.g !== g) {
       S.g = g;
@@ -294,6 +301,25 @@
   }
   const turretCount = st => st.cell.reduce((n, c) => n + (c && c.k === 'turret' ? 1 : 0), 0);
 
+  // every cell round the wall where a turret does some good, the best first (own frame)
+  const ANY = []; for (let y = 7; y <= 13; y++) for (const x of [15, 14, 18, 19, 13, 12, 16, 11, 20]) ANY.push([x, y]);
+  // a crate from the supply plane has landed: fetch it while there is time to come back with it, out of a pit too (from there
+  // it finds or digs its way home). A person beside it may have it, for a while; one on their side is theirs first as well.
+  function crateJob(S, st, p, o, info, g, from) {
+    if (st.phase === 'wave' || st.buildT < 7 || !st.crates.length) return null;
+    const dist = distFrom(g, from), on = S.job && S.job.key; let best = null;
+    for (const c of st.crates) {
+      const cx = Math.floor(c.x / TT), key = 'crate' + cx; if (c.air || blocked(S, key)) continue;
+      if (info.partnerCpu ? !mine(S, cx) : on !== key && ((o.alive && c.t < 30 && Math.abs(cpuCx(o) - c.x) < 150) || (c.t < 18 && !mine(S, cx)))) continue;
+      let hit = null; for (const q of g.cells) if (Math.abs(q.tx - cx) <= 1 && Math.abs((q.ty + 1) * TT - c.y) < 31 && dist[q.i] < (hit ? hit.d : Infinity)) hit = { q, d: dist[q.i] };
+      if (!hit) { if (!far[p.id] && !(S.look > G.time) && st.buildT > 14) { S.look = G.time + 11; wide[p.id] = G.time + 3; } continue; } // (off its map: a look at the whole farm, now and then)
+      if (st.buildT > hit.d + (S.back[hit.q.i] ? 6 : 18) && (!best || hit.d < best.d)) best = { d: hit.d, q: hit.q, c, key };
+    }
+    if (!best) return null;
+    if (far[p.id]) wide[p.id] = G.time + 3;
+    say(S, p, "I'll get the crate!", 1.8); return { kind: 'fetch', tx: best.q.tx, ty: best.q.ty, f: 0, key: best.key, x: clamp(best.c.x, best.q.tx * TT + 9, best.q.tx * TT + 21) };
+  }
+
   function buildJob(S, st, p, o, info, g, from) {
     const list = stands(S, p, g, from), help = !!S.helper;
     const any = (cells, ok, air, key) => {
@@ -314,7 +340,9 @@
       // no bracket to be had: on top of the wall, or on the ground inside (it still shoots)
       const k = any(PLAN.spare.filter(c => c[1] === 13 || isPl(cellAt(...RC(S, [c[0], c[1] + 1])))), pr => pr.op === 'place', false, 'turret');
       if (k) return k;
-      return null;
+      // not there either: anywhere outside the inner wall, or beside it (in its hands it helps nobody, and there is no building with full hands)
+      const l = any(ANY.filter(c => placeable(st, ...RC(S, c))), pr => pr.op === 'place', false, 'turret');
+      if (l) return l;
     }
     if (help) {
       // helping a person: only the wall (no trees, pits, coins or turrets on their half)
@@ -330,11 +358,7 @@
       const j = padJob(S, list, RX(S, PLAN.heal), 'heal');
       if (j) return j;
     }
-    // a crate from the supply plane has landed where we can get to it
-    if (st.buildT > 7) for (const c of st.crates) {
-      const cx = Math.floor(c.x / TT), s = !c.air && !blocked(S, 'crate' + cx) && list.find(q => Math.abs(q.c.tx - cx) <= 1 && Math.abs((q.c.ty + 1) * TT - c.y) < 30);
-      if (s && (info.partnerCpu ? mine(S, cx) : true) && s.d < st.buildT - 6 && !(!info.partnerCpu && o.alive && Math.abs(cpuCx(o) - c.x) < 150)) { say(S, p, "I'll get the crate!", 1.8); return { kind: 'fetch', tx: s.c.tx, ty: s.c.ty, f: 0, key: 'crate' + cx, x: clamp(c.x, s.c.tx * TT + 9, s.c.tx * TT + 21) }; }
-    }
+    { const j = crateJob(S, st, p, o, info, g, from); if (j) return j; }
     // the tree at the fix spot grew back: chop it (a hold there chops instead of fixing)
     {
       const x = RX(S, PLAN.fixSpot[0]), t = st.trees.find(q => q.col === x);
@@ -514,7 +538,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a), wayHome: (...a) => wayHome(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.air = null; S.rel = 0; S.look = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -524,7 +548,11 @@
       const st = G.mst, x = cpuCx(p), y = Cam.sy(p.y); if (!st || !st.cell) return null;
       if (st.phase === 'wave' && st.card && st.card.t < 3.9 && y > 120 && y < 320) return null;
       const bars = Math.abs(Cam.sx(x) - W / 2) > 300 ? 46 : st.bonus ? 192 : st.phase === 'build' ? 128 : 86, under = Cam.sy(p.y - 46) < bars;
-      return { x, y: under ? p.y + Math.max(0, bars + 6 - Cam.sy(p.y + p.h + 12)) / Cam.z : p.y, under };
+      if (under) return { x, y: p.y + Math.max(0, bars + 6 - Cam.sy(p.y + p.h + 12)) / Cam.z, under };
+      // (clear of the person's button hint too: above it)
+      const b = CPU.bubbles[p.id], w = b ? 10 + b.text.length * 3.6 : 60; let top = p.y;
+      for (const t of HUD.tags || []) if (Cam.sx(x - w) < t.x1 + 4 && Cam.sx(x + w) > t.x0 - 4 && Cam.sy(top - 46) < t.y1 + 4 && Cam.sy(top - 14) > t.y0 - 4) top -= (Cam.sy(top - 14) - t.y0 + 4) / Cam.z;
+      return { x, y: top };
     },
     think(S, p, o, dt, info) {
       const out = {};
@@ -581,7 +609,7 @@
       if (!j) return idle(S, st, p, out);
       // it gets no further (somebody stands in the way), or turns to and fro on one spot: something else, somewhere else
       if ((S.stT > 1.4 && S.jobT > 1.4 && !j.holding && j.kind !== 'ready' && j.kind !== 'guard') || S.turns.length > 5) { giveUp(S, j); return out; }
-      if (S.jobT > 9 && !j.holding) { S.block[j.key] = G.time + 12; S.job = null; return out; }
+      if (S.jobT > (j.kind === 'fetch' ? 16 : 9) && !j.holding) { S.block[j.key] = G.time + 12; S.job = null; return out; }
       return doJob(S, st, p, o, info, g, j, out);
     },
   });
@@ -599,6 +627,8 @@
     if (L.length > 4) { S.block[j.key] = G.time + 20; S.again[k] = []; }
   }
   function giveUp(S, j) {
+    // (the step it was at costs more from now on, so that it looks for another way)
+    const c = S.g && S.nav && S.nav.cur, e = c && S.g.cells[c.from] && S.g.cells[c.from].edges.find(q => q.to === c.to); if (e) { e.t += 5; S.g.firstK = null; }
     S.block[j.key] = G.time + 8; S.bad = { tx: j.tx, ty: j.ty, until: G.time + 5 }; S.job = null; S.planT = 0; S.nav = null; S.turns = []; S.stT = 0;
     const again = G.time - S.restAt < 12; S.rests = again ? Math.min(4, S.rests * 1.6) : 0.4; S.restAt = G.time; S.rest = S.rests;
     S.fails = again ? S.fails + 1 : 1; if (S.fails >= 3) S.escape = G.time + 25;
@@ -677,6 +707,7 @@
     return job && Object.assign({ tx: at % W, ty: (at / W) | 0, f: 0, cost: cost[end] }, job);
   }
   function choose(S, st, p, o, info, g, from) {
+    if (S.job && S.job.kind === 'fetch' && S.job.key !== 'chest') { const j = crateJob(S, st, p, o, info, g, from); if (j) return j; }
     if (!S.back[from.i]) { const j = wayHome(S, st, p, g, from) || homeJob(S, st, p, g, from); if (j) return j; if (!far[p.id]) { wide[p.id] = G.time + 12; S.planT = 0; return null; } S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
     // in a tunnel with the way out blocked by somebody who won't move: straight up from here
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
@@ -762,14 +793,14 @@
   // up a wall: into it, with the jump held, until it stands on top. Where the foot of the wall is open (a hole, or a turret
   // out on its bracket) it jumps on the spot first, and goes in once its feet are over the gap
   function climbStep(S, p, out) {
-    const c = S.climb, gap = !wallAt(c.tx, c.fy), x = c.fx * TT + TT / 2; c.t += DT; out.down = out.act = false;
+    const c = S.climb, gap = c.foot != null || !wallAt(c.tx, c.fy), x = c.fx * TT + TT / 2; c.t += DT; out.down = out.act = false;
     if (c.t > 5) { S.climb = null; return; }
     if (!c.t1) {
       if (!p.grounded || Math.floor(cpuCx(p) / TT) !== c.fx || feetRow(p) !== c.fy) { S.climb = null; return; }
       if (CPU.last[p.id].jump || (gap && !navStopOn(out, p, x, 4, { brake: 1 })) || (gap && Math.abs(p.vx) > 25)) return; // (a jump is a fresh press)
       c.t1 = c.t;
     }
-    let r = c.fy; while (r > c.fy - 4 && !wallAt(c.tx, r)) r--;
+    let r = c.foot != null ? c.foot : c.fy; while (r > c.fy - 4 && !wallAt(c.tx, r)) r--;
     const over = !gap || cpuFeet(p) <= (r + 1) * TT - 1; out.left = over && c.d < 0; out.right = over && c.d > 0; out.jump = true;
     if (cpuFeet(p) < (c.ty + 1) * TT - 1 && wallAt(c.tx, c.ty - 1)) out.jump = false; // (in under a low roof: not past the opening)
     if (p.grounded && c.t - c.t1 > 0.15) S.climb = null;
@@ -784,7 +815,7 @@
       if (j.f && p.face !== j.f) { out.left = j.f < 0; out.right = j.f > 0; return false; }
       return true;
     }
-    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, navGoal(g, x, feet)); if (e && e.kind === 'climb') { const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, fx: a.tx, fy: a.ty, t: 0, t1: 0 }; } }
+    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, navGoal(g, x, feet)); if (e && e.kind === 'climb') { if (Math.floor(cpuCx(p) / TT) !== a.tx) { cpuSteer(out, p, a.tx * TT + TT / 2, 3); return false; } /* (on the very edge of the block beside it: onto it first) */ const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, fx: a.tx, fy: a.ty, foot: e.foot, t: 0, t1: 0 }; } }
     if (S.climb) { climbStep(S, p, out); return false; }
     const nv = cpuNav(S, p, x, feet, Object.assign({ tol }, navArea(p)));
     Object.assign(out, nv);

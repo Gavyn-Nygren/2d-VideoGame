@@ -14,8 +14,8 @@ const ROOMS = [[23, 24, 11], [22, 25, 10], [21, 26, 10], [20, 27, 9], [19, 28, 8
 async function run({ who, test, room: [x0, x1, top], side }) {
   const K = ZFK, i = LEVELS.findIndex((l, k) => levelCode(k) === '25-1'), M = MODES.zombiefort, solo = test !== 'out'; Object.assign(CPU.cfg, { players: solo ? 1 : 2, human: who }); cpuApplyCfg();
   const KEYS = who ? { left: 'ArrowLeft', right: 'ArrowRight', down: 'ArrowDown', act: 'Slash' } : { left: 'KeyA', right: 'KeyD', down: 'KeyS', act: 'KeyF' };
-  G.manual = true; loadLevel(i); G.introT = 0; if (typeof readyGo === 'function') readyGo(); keys.clear(); step(1 / 60);
-  const st = G.mst, P = G.players[who], C = G.players[1 - who], put = (x, y) => { if (!K.cellAt(x, y)) K.setCell(x, y, K.mk('wood', 0)); }, tick = () => { CPU.idle[0] = CPU.idle[1] = 0; pollInput(1 / 60); step(1 / 60); };
+  G.manual = true; loadLevel(i); G.introT = 0; if (typeof readyGo === 'function') readyGo(); keys.clear(); step(DT); step(DT);
+  const st = G.mst, P = G.players[who], C = G.players[1 - who], put = (x, y) => { if (!K.cellAt(x, y)) K.setCell(x, y, K.mk('wood', 0)); }, tick = () => { CPU.idle[0] = CPU.idle[1] = 0; pollInput(1 / 60); step(DT); step(DT); };
   for (let y = top; y <= 13; y++) { put(x0 - 1, y); put(x1 + 1, y); } for (let x = x0; x <= x1; x++) put(x, top);
   const at = (p, inside) => { p.x = (inside ? 23 : side < 0 ? 10 : 37) * 30 + 4; p.y = 14 * 30 - p.h; p.vx = p.vy = 0; };
   at(P, true); at(C, test === 'free' || test === 'guard' || test === 'out'); if (test === 'free') at(P, false); if (test === 'out') { C.x = (side < 0 ? 10 : 37) * 30; }

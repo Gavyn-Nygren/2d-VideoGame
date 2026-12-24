@@ -491,8 +491,18 @@ const ZFG = (() => {
     if (what === 'medkit') { st.heart = Math.min(ZF.heartMax, st.heart + 40); st.php = [ZF.playerHp, ZF.playerHp]; st.charge = Math.min(blastNeed(st), st.charge + 10); news(st, 'Medicine: everyone feels better'); }
     ZFE.ring(x, y - 10, 54, '#f0cf86', 0.4); for (let i = 0; i < 4; i++) ZFE.gleam(x - 24 + i * 16, y - 18 - (i % 2) * 16, 11); ZFE.sparks(x, y - 14, 8, '#f0cf86', -1.57, 1.2, 240); Sfx.play('zombiefortLoot', k);
   }
-  const DROPAT = [13, 34, 10, 37, 30, 17, 7, 40];
-  function callPlane(st) { const n = st.dropN++, dir = n % 2 ? -1 : 1; st.plane = { x: dir > 0 ? -160 : ZF.W + 160, dir, at: DROPAT[n % DROPAT.length] * T + 15, loot: ZF.loot[n % ZF.loot.length], t: 0 }; Sfx.play('zombiefortPlane'); news(st, 'A supply plane!'); }
+  // the pilot aims beside the fort, left and right in turn: on level ground or on the wall, not into a deep pit or across one,
+  // where a crate lay for the rest of the game
+  const DROPAT = [13, 34, 10, 37, 30, 17, 12, 35];
+  function dropCol(n) {
+    const at = DROPAT[n % DROPAT.length], left = at < ZF.cols / 2, top = x => { let y = 2; while (y < ZF.bedRow && !K.zSolid(x, y)) y++; return y; }; let best = left ? 17 : 30;
+    for (let k = 0; k < 9; k++) {
+      const x = left ? 17 - k : 30 + k, y = top(x), c = cellAt(x, y); if (y > ZF.ground + 2) break; // (a pit: nothing beyond it)
+      if (!(c && c.k === 'turret') && y > 5 && Math.abs(x - at) < Math.abs(best - at)) best = x;
+    }
+    return best;
+  }
+  function callPlane(st) { const n = st.dropN++, dir = n % 2 ? -1 : 1; st.plane = { x: dir > 0 ? -160 : ZF.W + 160, dir, at: dropCol(n) * T + 15, loot: ZF.loot[n % ZF.loot.length], t: 0 }; Sfx.play('zombiefortPlane'); news(st, 'A supply plane!'); }
   function skyTick(st, dt) {
     const a = st.plane;
     if (a) { a.t += dt; a.x += a.dir * 250 * dt; if (!a.done && (a.x - a.at) * a.dir > 0) { a.done = true; st.crates.push({ x: a.at, y: 84, loot: a.loot, air: true, t: 0 }); } if (a.x < -260 || a.x > ZF.W + 260) st.plane = null; }

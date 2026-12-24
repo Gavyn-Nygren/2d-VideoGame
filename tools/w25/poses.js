@@ -7,7 +7,7 @@ const path = require('path'), { chromium } = require('playwright');
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 900 } }); p.on('pageerror', e => console.log('page error:', e.message));
   await p.goto('file://' + path.resolve(__dirname, '../../index.html') + '?lumen=0'); await p.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
   const out = await p.evaluate(() => {
-    window.requestAnimationFrame = () => 0; G.manual = true; loadLevel(LEVELS.findIndex((l, k) => levelCode(k) === '25-1')); G.introT = 0; if (typeof readyGo === 'function') readyGo(); step(1 / 60); render(1 / 60);
+    window.requestAnimationFrame = () => 0; G.manual = true; loadLevel(LEVELS.findIndex((l, k) => levelCode(k) === '25-1')); G.introT = 0; if (typeof readyGo === 'function') readyGo(); step(DT); step(DT); render(1 / 60);
     const T = 32, st = G.mst, move = kind => ({ type: 'move', kind, dur: 0.5, x0: 10, y0: 13, tx: 11, ty: 13 }), dig = (tx, ty) => ({ type: 'dig', tx, ty });
     const ACTS = { walk: move('walk'), jump: move('jump'), climb: move('climb'), fall: move('fall'), 'dig on': dig(11, 13), 'dig down': dig(10, 14), 'dig up': dig(10, 12), chew: { type: 'chew' }, wait: { type: 'wait', dur: 0.5 }, spit: { type: 'spit' }, air: { type: 'air', dur: 1.15, x0: 0, y0: 0, x1: 9, y1: 9, h: 150 }, throw: { type: 'throw' }, idle: null };
     const BOSS = { tusk: ['in', 'aim', 'charge', 'dazed', 'leap', 'back'], worm: ['come', 'warn', 'out', 'sink'], queen: ['glide', 'perch', 'dig'] }, bad = {}, saw = []; let n = 0;
