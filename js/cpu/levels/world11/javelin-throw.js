@@ -16,7 +16,7 @@ cpuBrain('javelin', {
     // well ahead of a person it takes it easy, on Hard only when very far ahead: a race is more fun when it stays close
     const lax = info.partnerCpu ? 0 : clamp((f.x - r.x - [60, 160, 600][sk]) / 700, 0, 1); b.next -= dt;
     if (b.next <= 0) {
-      b.next = [0.5, 0.38, 0.28][sk]; const T = [0.95, 1.15, 1.38][sk], D = 0.045, near = st.items.filter(q => q.x > f.x - 80 && q.x < f.x + 1500 && (q.w || !(q.got && q.got[p.id]))), best = [];
+      b.next = [0.5, 0.38, 0.3][sk]; const T = [0.95, 1.15, 1.3][sk], D = 0.045, near = st.items.filter(q => q.x > f.x - 80 && q.x < f.x + 1500 && (q.w || !(q.got && q.got[p.id]))), best = [];
       for (const a1 of [0, 1, -1]) for (const t1 of [0.18, 0.5, 0.95]) for (const a2 of [0, 1, -1]) {
         if (a1 === a2 && t1 > 0.2) continue; const s = { x: f.x, y: f.y, v: f.v, a: f.a, spin: 0 }; let sc = 0, dead = false; const hit = new Set();
         for (let t = 0; t < T; t += D) {
@@ -32,9 +32,9 @@ cpuBrain('javelin', {
             else if (q.k === 'gate') { if (s.x > q.x - 14 && s.x < q.x + q.w && (s.y > q.b - 14 || s.y > q.y - 12 && s.y < q.a + 14)) { hit.add(q); sc -= s.y > q.b - 14 && s.y < q.b + 30 || s.y < q.y + 30 ? 140 : 330; } }
           }
         }
-        if (!dead) sc += (JV.G - s.y) * 0.34 + s.v * s.v / 840 * 0.34 + (s.x - f.x) * 0.3 - (s.v < 330 ? (330 - s.v) * 0.8 : 0); best.push([sc + Math.random() * ([170, 120, 80][sk] + lax * 120), a1]);
+        if (!dead) sc += (JV.G - s.y) * 0.34 + s.v * s.v / 840 * 0.34 + (s.x - f.x) * 0.3 - (s.v < 330 ? (330 - s.v) * 0.8 : 0); best.push([sc + Math.random() * ([170, 120, 100][sk] + lax * 120), a1]);
       }
-      best.sort((a, c) => c[0] - a[0]); b.act = best[Math.random() < [0.34, 0.25, 0.16][sk] + lax * 0.3 ? 1 + Math.floor(Math.random() * 5) : 0][1];
+      best.sort((a, c) => c[0] - a[0]); b.act = best[Math.random() < [0.34, 0.25, 0.21][sk] + lax * 0.3 ? 1 + Math.floor(Math.random() * 5) : 0][1];
     }
     if (b.act > 0) out.up = true; else if (b.act < 0) out.down = true;
     b.hold = Math.max(0, b.hold - dt); if (f.gems > 0 && !b.hold && !lax && f.a > -0.35 && !f.climb) { const low = f.v < 300 && JV.G - f.y < 420, close = f.x > JV.X0 + 1300 && r.ph === 'fly' && Math.hypot(r.x - f.x, r.y - f.y) < 240 && r.x > f.x - 80, rich = f.gems === 3; if (low || (close && Math.random() < [0.006, 0.02, 0.05][sk]) || (rich && f.v < 520)) { out.act = true; b.hold = [2.2, 1.2, 0.7][sk]; } }

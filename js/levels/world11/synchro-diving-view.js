@@ -63,7 +63,7 @@ Object.assign(MODES.dive, {
       Brush.boards(c, 0, 48, w, 16, night ? '#5c5a62' : '#9a7a62', 3, { row: 16 }); for (let i = 0; i < 9; i++) GAMES.bunting(c, i * w / 9, 48, (i + 1) * w / 9, 48, 14, ['#ff7f48', '#ffd447', '#639cff', '#f4f1ea', '#5fb56b'], 9);
       GAMES.stand(c, 0, 70, w, { rows: 14, rh: 30, s: 1.15, dim, step: night ? '#6c6a78' : '#a08474', up, seed: 5 }); DVpen.quay(c, w, 486, 74, night);
     }); ctx.restore();
-    for (const fx of [0.17, 0.4, 0.62, 0.84]) { const x = X + fx * w * s, y = Y + 50 * s, cv = GAMES.pic('dvFlood', 90, 230, 1, c => GAMES.flood(c, 45, 228, 180)); ctx.drawImage(cv, x - 45 * s, y - 226 * s, 90 * s, 230 * s); if (night) { const g = softPuff('#fff2cc'), r = 58 * s; ctx.globalAlpha = 0.32; ctx.drawImage(g, x - r, y - 196 * s - r, r * 2, r * 2); ctx.globalAlpha = 1; GAMES.beam(x, y - 194 * s, Math.PI + (0.5 - fx) * 1.1, 520, 330, '#ffedc2', 0.1); } }
+    for (const fx of [0.17, 0.37, 0.57, 0.84]) { const x = X + fx * w * s, y = Y + 50 * s, cv = GAMES.pic('dvFlood', 90, 230, 1, c => GAMES.flood(c, 45, 228, 180)); ctx.drawImage(cv, x - 45 * s, y - 226 * s, 90 * s, 230 * s); if (night) { const g = softPuff('#fff2cc'), r = 58 * s; ctx.globalAlpha = 0.32; ctx.drawImage(g, x - r, y - 196 * s - r, r * 2, r * 2); ctx.globalAlpha = 1; GAMES.beam(x, y - 194 * s, Math.PI + (0.5 - fx) * 1.1, 520, 330, '#ffedc2', 0.1); } }
     // the pool runs on under the wall
     const b = Y + h * s - 2; if (b < H) { const g = ctx.createLinearGradient(0, b, 0, b + 160); g.addColorStop(0, night ? '#3a5560' : '#8f9a8c'); g.addColorStop(1, night ? '#22404c' : '#5f8a8c'); ctx.fillStyle = g; ctx.fillRect(0, b, W, H - b); }
   },

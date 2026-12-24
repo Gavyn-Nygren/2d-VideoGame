@@ -160,7 +160,7 @@ MODES.javelin = {
         const up = q.k === 'gate' && f.y < q.a, top = q.k === 'gate' && !up ? q.b : q.y; if (f.y <= top - 4) continue;
         if (up && !f.climb && (f.x > q.x + 34 || f.y > q.a - 74)) { this.bonk(st, f, 0.8, 0, 'Bonk!'); f.y = q.a + 6; f.a = Math.min(f.a, -0.35); continue; }
         if (f.y < top + 34 + f.v * 0.06 && f.a <= 0.12 && !f.climb) this.touch(st, f, top, true);
-        else if (!f.climb && q.k === 'solid' && f.y - top > (st.P.climb || JV.climb)) { this.bonk(st, f, 0.62, 0, 'Thunk!'); f.x = q.x - 2; f.top = [q.x + 26, top]; this.stick(st, f, f.y); break; }   // (too far below the top: it stays in the wall)
+        else if (!f.climb && q.k === 'solid' && f.y - top > (st.P.climb || JV.climb)) { const deep = clamp((f.v - 200) / 28, 0, 16) + f.y * 0.001; this.bonk(st, f, 0.62, 0, 'Thunk!'); f.x = q.x - 4 + deep; f.top = [q.x + 26, top]; this.stick(st, f, f.y); break; }   // (too far below the top: it stays in the wall, the faster the deeper)
         else { if (!f.climb) { this.bonk(st, f, 0.62, 0, 'Bonk!'); FX.shards(f.x, f.y, 10, ['#c9b8a0', '#8f7f78'], 240); } f.climb = true; f.a = 1.3; f.v = Math.max(f.v, 390); f.x = Math.min(f.x, q.x - 8); }
       }
     }
