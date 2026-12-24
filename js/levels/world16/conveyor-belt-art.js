@@ -229,12 +229,13 @@ Object.assign(CBART, {
   },
   puff(c, i) { const R = Brush.rng(i + 9), L = [[0, 0, 44]]; for (let j = 0; j < 7; j++) { const a = j * 0.898; L.push([Math.cos(a) * 38, Math.sin(a) * 34, R(22, 34)]); } QB.billow(c, L, CBELT_FLOSS, i + 2); },
 });
+const cbeltFlossSp = i => cbeltSp('floss' + i, 860, 860, 710, 150, c => CBART.floss(c, i)), cbeltPuffSp = i => cbeltSp('puff' + i, 170, 170, 85, 85, c => CBART.puff(c, i));
 function cbeltFloss(st, V, t) {
-  const f = st.floss; if (!f || f.x < V.x - 260 || st.b.x > 14200) return; const top = st.b.y - 150, L = V.x - 60, wave = i => cbeltSp('floss' + i, 860, 860, 710, 150, c => CBART.floss(c, i)), ride = (sp, x, y, k, a) => { if (x > L - 60) cbeltPut(sp, x, y, k, a); };
-  ctx.fillStyle = CBELT_FLOSS.mid; if (f.x - 620 > L) ctx.fillRect(L, top - 30, f.x - 620 - L, V.y + V.h - top + 60); for (let x = f.x - 560; x > L - 700; x -= 560) blitSprite(wave(1), x, top - 10 + Math.sin(t * 1.7 + x * 0.01) * 10); blitSprite(wave(1), f.x - 74 + Math.sin(t * 1.9 + 2) * 14, top - 34 + Math.sin(t * 2.3) * 14);
+  const f = st.floss; if (!f || f.x < V.x - 260 || st.b.x > 14200) return; const top = st.b.y - 150, L = V.x - 60, ride = (sp, x, y, k, a) => { if (x > L - 60) cbeltPut(sp, x, y, k, a); };
+  ctx.fillStyle = CBELT_FLOSS.mid; if (f.x - 620 > L) ctx.fillRect(L, top - 30, f.x - 620 - L, V.y + V.h - top + 60); for (let x = f.x - 560; x > L - 700; x -= 560) blitSprite(cbeltFlossSp(1), x, top - 10 + Math.sin(t * 1.7 + x * 0.01) * 10); blitSprite(cbeltFlossSp(1), f.x - 74 + Math.sin(t * 1.9 + 2) * 14, top - 34 + Math.sin(t * 2.3) * 14);
   // things ride along in it
   for (let i = 0; i < 5; i++) { const x = f.x - 96 - i * 120, y = top - 66 - i * 8 + Math.sin(t * 3 + i * 1.9) * 22, a = Math.sin(t * 2.2 + i) * 0.5; if (i === 1) ride(cbeltBearSp(3), x, y + 30, 1.3, a); else ride(cbeltSweetSp(['stall', 'gum', 'cone', 'lamp', 'sign'][i]), x, y + 50, 0.9, a); }
-  blitSprite(wave(0), f.x - 20 + Math.sin(t * 2.2) * 12, top + 44 + Math.sin(t * 2.6 + 1) * 12); for (let i = 0; i < 6; i++) { const u = (t * 0.7 + i / 6) % 1, x = f.x + 40 + Math.sin(i * 2.4) * 34 + u * 40, y = top + 150 + i * 88 - u * 40; if (y < V.y + V.h + 60) cbeltPut(cbeltSp('puff' + i % 3, 170, 170, 85, 85, c => CBART.puff(c, i % 3)), x, y, 0.62 - (i % 3) * 0.12, t * 1.6 + i); }
+  blitSprite(cbeltFlossSp(0), f.x - 20 + Math.sin(t * 2.2) * 12, top + 44 + Math.sin(t * 2.6 + 1) * 12); for (let i = 0; i < 6; i++) { const u = (t * 0.7 + i / 6) % 1, x = f.x + 40 + Math.sin(i * 2.4) * 34 + u * 40, y = top + 150 + i * 88 - u * 40; if (y < V.y + V.h + 60) cbeltPut(cbeltPuffSp(i % 3), x, y, 0.62 - (i % 3) * 0.12, t * 1.6 + i); }
 }
 
 /* ---------- over the roofs ---------- */
@@ -369,4 +370,4 @@ function cbeltShow(st, cam, t, scene) {
   const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
   try { cbeltBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); cbeltDraw(st); cbeltTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
 }
-Object.assign(MODES.conveyor, { backdrop() { if (artPlain()) return false; return cbeltBackdrop(G.mst); }, draw() { cbeltDraw(G.mst); }, drawTop() { cbeltTop(G.mst); }, hud() { cbeltHud(G.mst); } });
+Object.assign(MODES.conveyor, { pictures() { CQ.ahead(G.level.def.scenes); for (const i of [0, 1]) cbeltFlossSp(i); for (const i of [0, 1, 2]) { cbeltPuffSp(i); cbeltCoatSp(i + 1); } cbeltBody('coast', 1); }, backdrop() { if (artPlain()) return false; return cbeltBackdrop(G.mst); }, draw() { cbeltDraw(G.mst); }, drawTop() { cbeltTop(G.mst); }, hud() { cbeltHud(G.mst); } });

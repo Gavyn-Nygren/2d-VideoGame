@@ -268,6 +268,7 @@ MODES.gumball = {
   },
   step(dt) { gmachTick(G.mst, dt); },
   test: { GMACH, BIN: GMACH_BIN, jet: gmachJet, heap: gmachHeap, order: gmachOrder },
+  pictures() { CQ.ahead(MODES.gumball.scenes); },
   backdrop() { return gmachBack(G.mst); },
   draw() { gmachDraw(G.mst); },
   drawTop() { gmachFront(G.mst); },

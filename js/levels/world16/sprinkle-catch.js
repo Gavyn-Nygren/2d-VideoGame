@@ -780,6 +780,7 @@ MODES.sprinkle = {
     if (t[0] !== t[1]) return { winner: t[0] > t[1] ? 0 : 1, reason: 'Most candy this match!' };
     return -1;
   },
+  pictures() { sprinklePictures(); },
   backdrop() { return sprinkleBackdrop(); },
   draw() { sprinkleDrawWorld(); },
   drawTop() { sprinkleDrawTop(); },

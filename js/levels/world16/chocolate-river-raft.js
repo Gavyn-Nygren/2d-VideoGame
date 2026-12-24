@@ -230,6 +230,7 @@ MODES.raft = {
   },
   step(dt) { raftTick(G.mst, dt); },
   test: { RAFT, hooks: raftHooks, base: raftBase, surf: raftSurf, at: raftAt, zone: raftZone, bites: RAFT_BITES, ny: raftNY },
+  pictures() { CQ.ahead(MODES.raft.scenes); raftWhirl({ whirl: { x: 0, k: 1 } }, 0, () => 0); raftSp('spout', 220, 310, 110, 290, RART.spout); for (let i = 0; i < 4; i++) raftSharkArt(ctx, i / 3, 0, i === 3); raftSharkArt(ctx, 1, 0, false); },
   backdrop() { return artPlain() ? false : raftBackdrop(G.mst); },
   draw() { raftDraw(G.mst); },
   hud() { raftHud(G.mst); },

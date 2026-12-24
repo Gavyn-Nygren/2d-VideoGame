@@ -212,6 +212,11 @@ function sprinkleDrawWorld() {
   }
   if (rain) sprinkleDrawCloud(); else sprinkleDrawShaker(st);
 }
+// every round's place, for the painters in the background: its scene, its floor, tables and ironwork
+function sprinklePictures() {
+  const st = G.mst; if (!st.pl) return; CQ.ahead(Object.values(SPRINKLE_LOOKS).map(k => k.scene));
+  try { for (const twist in SPRINKLE_LOOKS) { G.mst = Object.assign({}, st, { twist, surf: sprinkleLayout(twist) }); sprinkleDrawWorld(); } } finally { G.mst = st; }
+}
 function sprinkleDrawBasket(st, k) {
   const p = G.players[k], s = st.pl[k]; if (!p.alive) return; const top = p.y + p.h - p.h * p.sy, w = s.bw * (0.9 + 0.1 * p.sx), gold = s.gold > 0 ? 1 : 0;
   ctx.save(); ctx.translate(p.x + p.w / 2, top); ctx.rotate(s.tilt + (p.stun > 0 ? Math.sin(G.clock * 20) * 0.15 : clamp(p.vx * -0.0004, -0.1, 0.1)));

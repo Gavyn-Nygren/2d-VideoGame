@@ -6,6 +6,7 @@
      w16run* w16gum*   outside: w16town* w16roofs* w16fair* w16canyon* w16grove* w16cave* w16storm* */
 'use strict';
 
+WORLDS[15].kits = ['backdrops/world1-drawn.js'];   // (DrawnKit, for the painters in the background: js/painters.js)
 const _cqSky = (stops, o) => (c, w, h) => DrawnKit.pure(() => QB.sky(c, w, h, stops, o))();
 const _cqGlow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(1, rgbaOf(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
 const _cqDim = (c, w, h, stops) => { const g = c.createLinearGradient(0, 0, 0, h); for (const [u, q] of stops) g.addColorStop(u, q); c.fillStyle = g; c.fillRect(0, 0, w, h); };
@@ -299,6 +300,8 @@ Object.assign(CQ, {
     const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 - X0 < 1 || Y1 - Y0 < 1) return false;
     const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); Backdrop.draw(name); ctx.restore(); Cam.mapH = was; return true;
   },
+  // the scenes a level goes through, for the painters in the background: they can't know what its own backdrop() shows later on
+  ahead(names) { for (const n of new Set(names)) { const S = Backdrop.get(n).S; if (S.live) for (let k = 0; k < S.layers.length; k++) { ctx.save(); S.live(0, k, (x, y) => ({ x, y, s: 1, on: true })); ctx.restore(); } } },
   // glide from one light to the next: call it every frame with the light of the place the camera is in
   light(st, to) {
     const base = Object.assign({}, LUMEN_BASE, LUMEN_DRAWN), a = st._lk || (st._lk = Object.assign({}, base, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level;
