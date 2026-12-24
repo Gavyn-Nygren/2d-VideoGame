@@ -22,7 +22,7 @@
    thrown off, flat 0.5 s); a tap off the beat starts the three over. THREE! takes the round.
    A ROUND is capped at 40 s: the fuller bar wins; equal bars go to a SLAM-OFF (the next knock or pin wins; after 20 s
    of slam-off the round is played again). The loser of a round wears the gold thimble for the first 10 s of the next.
-   First to 2 rounds is the Thumb champ: the part (and the level) ends with the ending (IRON_END.draw, below).
+   First to 2 rounds is the Thumb champ: the part (and the level) ends with the ending (IRON_END, below).
    =================================================================================================================== */
 
 const IRONTHUMB = {
@@ -41,13 +41,10 @@ function ironThumbSetup(st) {
   ironThumbRound(st, true);
   G.players.forEach((p, k) => Object.assign(p, { x: K.cab[k][0] - p.w / 2, y: K.cab[k][1] - p.h, vx: 0, vy: 0, face: k ? -1 : 1, grounded: true, alive: true }));
   const T = st.tick; T.ride = -1; T.hidden = false; T.x = K.tick[0]; T.y = K.tick[1]; T.pose = 'referee'; T.face = 1;
-  ph.prep = [() => IRON_ART.thumbClasp(), () => IRON_ART.thumb(0), () => IRON_ART.thumb(1), () => IRON_ART.thumbDaisy(), () => IRON_ART.thumbLift(0), () => IRON_ART.thumbLift(1)];
-  for (let l = 0; l < 3; l++) for (let c = 0; c < 2; c++) ph.prep.push(() => IRON_ART.meadow(l, c));
-  ph.prep.push(() => IRON_ART.fallKey());
 }
 function ironThumbRound(st, first) {
   const ph = st.ph, K = IRONTHUMB;
-  ph.th = [0, 1].map(id => ({ id, s: 'up', t: 0, lean: 0, tuckT: 0, jukeCd: 0, stam: K.stam, ang: 0, sink: 0, knocks: 0 }));
+  ph.th = [0, 1].map(id => ({ id, s: 'up', t: 0, lean: 0, tuckT: 0, jukeCd: 0, stam: K.stam, ang: 0, sink: 0, knocks: 0, lost: [] }));
   ph.mode = 'ready'; ph.mt = 0; ph.rt = 0; ph.slamOff = false; ph.sT = 0; ph.pin = null; ph.escN = 0; ph.winner = -1;
   if (!first) ironNews(st, 'Round ' + ph.round + '!' + (ph.thimble >= 0 ? ' ' + NAMES[ph.thimble] + ' wears the gold thimble: knocks count double for 10 s.' : ''), ph.thimble >= 0, 3.4);
 }
@@ -55,11 +52,10 @@ function ironThumbRound(st, first) {
 const ironThumbPivot = (ph, id) => IRONTHUMB.pivot[id] + (id ? -1 : 1) * ph.th[id].lean * 0.8;
 // the gap the slam must cross (smaller when either leans in)
 const ironThumbGap = ph => IRONTHUMB.dist - ph.th[0].lean - ph.th[1].lean;
-function ironThumbSay(st, text, x, y, size = 30, col) { ironWord(st, text, x, y, size, { life: 1.1, rise: 16, col }); }
+function ironThumbSay(st, text, x, y, size = 30, fill) { ironWord(st, text, x, y, size, { life: 1.1, rise: 16, fill }); }
 
 function ironThumbStep(st, dt) {
   const ph = st.ph, K = IRONTHUMB, ps = G.players;
-  if (ph.prep && ph.prep.length) ph.prep.shift()();
   ph.t += dt;
   const T = st.tick; T.x = K.tick[0]; T.y = K.tick[1];
   for (const p of ps) { p.x = K.cab[p.id][0] - p.w / 2; p.y = K.cab[p.id][1] - p.h; p.vx = 0; p.vy = 0; p.grounded = true; }
@@ -67,7 +63,7 @@ function ironThumbStep(st, dt) {
   if (ph.mode === 'ready') {
     ph.mt += dt;
     T.pose = ph.mt < K.ready - 0.4 ? 'referee' : 'cheer';
-    if (ph.mt >= K.ready) { ph.mode = 'fight'; ironThumbSay(st, 'WAR!', 480, 200, 40, '#c0402a'); Sfx.play('ironthumbGo'); }
+    if (ph.mt >= K.ready) { ph.mode = 'fight'; ironThumbSay(st, 'WAR!', 480, 200, 40, 'red'); Sfx.play('ironthumbGo'); }
     for (const p of ps) { p.pendingAct = false; p.pendingJump = false; }
     ironThumbAnim(st, dt);
     return;
@@ -99,7 +95,7 @@ function ironThumbStep(st, dt) {
     if (!ph.slamOff && ph.rt >= K.cap) {
       const a = ph.th[0].stam, b = ph.th[1].stam;
       if (a !== b) { ironThumbSay(st, 'TIME!', 480, 180, 34); ironThumbRoundWon(st, a > b ? 0 : 1, 'on time'); }
-      else { ph.slamOff = true; ph.sT = 0; ironNews(st, 'SLAM-OFF! The next knock wins the round.', true, 3); ironThumbSay(st, 'SLAM-OFF!', 480, 180, 34, '#c0402a'); Sfx.play('ironthumbGo'); }
+      else { ph.slamOff = true; ph.sT = 0; ironNews(st, 'SLAM-OFF! The next knock wins the round.', true, 3); ironThumbSay(st, 'SLAM-OFF!', 480, 180, 34, 'red'); Sfx.play('ironthumbGo'); }
     } else if (ph.slamOff && (ph.sT += dt) >= K.slamOff) { ironNews(st, 'Nobody landed one! Round ' + ph.round + ' again.', false, 3); ironThumbRound(st, false); }
   }
   ironThumbAnim(st, dt);
@@ -128,7 +124,7 @@ function ironThumbControl(st, p, dt) {
     case 'back': if (h.t >= K.back) go('up'); break;
     case 'tuck':
       h.tuckT += dt;
-      if (h.tuckT >= K.tuckMax) { go('cramp'); h.tuckT = 0; Sfx.play('ironthumbCramp'); ironThumbSay(st, 'CRAMP!', ironThumbPivot(ph, p.id), K.pivY - 170, 16, '#c0402a'); }
+      if (h.tuckT >= K.tuckMax) { go('cramp'); h.tuckT = 0; Sfx.play('ironthumbCramp'); ironThumbSay(st, 'CRAMP!', ironThumbPivot(ph, p.id), K.pivY - 170, 16, 'red'); }
       else if (!i.down) go('up');
       break;
     case 'cramp': if (h.t >= K.cramp) go('up'); break;
@@ -147,7 +143,7 @@ function ironThumbHit(st, a) {
   }
   if (B.s === 'flat' || B.s === 'cramp' || B.stam <= 0) { ironThumbPinStart(st, a); return; }
   const dmg = ph.thimble === a && ph.rt < K.thimble ? 2 : 1;
-  B.stam = Math.max(0, B.stam - dmg); A.knocks++;
+  const had = B.stam; B.stam = Math.max(0, B.stam - dmg); A.knocks++; for (let i = B.stam; i < had; i++) B.lost[i] = ph.t; // (the bolts that jump off their board)
   go(A, 'back'); go(B, 'back');
   ironThumbSay(st, dmg > 1 ? 'DOUBLE KNOCK!' : 'KNOCK!', bx, K.pivY - 160, 22);
   Sfx.play('ironthumbKnock');
@@ -160,13 +156,12 @@ function ironThumbPinStart(st, a) {
   ph.pin = { a, b, t: 0, T, n: 0, good: 0, hit: [false, false, false], beats: [0.5, 1.5, 2.5].map(k => k * T / 3) };
   ph.th[a].s = 'pinning'; ph.th[b].s = 'pinned'; ph.th[a].t = ph.th[b].t = 0;
   Sfx.play('ironthumbSlam'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
-  ironThumbSay(st, 'PIN!', ironThumbPivot(ph, b), K.pivY - 120, 30, '#c0402a');
-  ironHint(st, b, 'Wriggle! Tap ' + ironKey(b, 'act') + ' when the flag bounces!', { life: 2.2 });
+  ironThumbSay(st, 'PIN!', ironThumbPivot(ph, b), K.pivY - 120, 30, 'red');
 }
 // the count: ONE! TWO! THREE!, the flag bouncing between; three taps on the bounces escape
 function ironThumbPin(st, dt) {
   const ph = st.ph, K = IRONTHUMB, P = ph.pin, pb = G.players[P.b], T = st.tick;
-  P.t += dt; T.pose = 'referee'; T.face = P.a ? 1 : -1;
+  P.t += dt; T.pose = 'referee'; T.face = P.a ? 1 : -1; T.y = K.tick[1] - Math.max(0, 1 - P.beats.reduce((m, bt) => Math.min(m, Math.abs(P.t - bt)), 9) / 0.14) * 7; // (his flag bounces on the beat)
   if (pb.pendingAct) {
     const i = P.beats.findIndex((bt, k) => !P.hit[k] && Math.abs(P.t - bt) <= K.tapWin);
     if (i >= 0) { P.hit[i] = true; P.good++; Sfx.play('ironthumbWriggle', 1 + P.good * 0.15); }
@@ -180,14 +175,14 @@ function ironThumbPin(st, dt) {
     B.s = 'back'; B.t = 0; B.stam = Math.max(B.stam, 1);
     A.s = 'flat'; A.t = 0; A.flatT = K.popFlat;
     ph.escN++; ph.pin = null;
-    ironThumbSay(st, 'POP!', ironThumbPivot(ph, P.b), K.pivY - 150, 28, PCOL[P.b]);
+    ironThumbSay(st, 'POP!', ironThumbPivot(ph, P.b), K.pivY - 150, 28, P.b ? 'blue' : 'orange');
     Sfx.play('ironthumbEscape');
     ironStats(st).escapes = (ironStats(st).escapes || 0) + 1;
     return;
   }
   const words = ['ONE!', 'TWO!', 'THREE!'];
   while (P.n < 3 && P.t >= (P.n + 1) * P.T / 3) {
-    ironThumbSay(st, words[P.n], K.tick[0], K.tick[1] - 70 - P.n * 6, 30 + P.n * 6, P.n === 2 ? '#c0402a' : null);
+    ironThumbSay(st, words[P.n], K.tick[0], K.tick[1] - 70 - P.n * 6, 30 + P.n * 6, P.n === 2 ? 'red' : null);
     Sfx.play('ironthumbCount', P.n);
     P.n++;
   }
@@ -225,119 +220,47 @@ function ironThumbAnim(st, dt) {
   }
 }
 
-/* --- drawing --- */
-// the meadow behind: o.y1 / o.y2 shift the far and near hills (the ending raises the view a little)
-function ironThumbDrawSky(st, o = {}) {
-  const y1 = o.y1 != null ? o.y1 : 26, y2 = o.y2 != null ? o.y2 : 70;
-  SKETCH.paper(ctx, 'dawn');
-  SKETCH.blit(ctx, IRON_ART.meadow(0, 0), -210, -10); SKETCH.blit(ctx, IRON_ART.meadow(0, 1), 750, -10);
-  SKETCH.glow(ctx, 480, 362, 420, '255,196,120', 0.28);
-  SKETCH.blit(ctx, IRON_ART.meadow(1, 1), -120, y1); SKETCH.blit(ctx, IRON_ART.meadow(1, 0), 840, y1);
-  SKETCH.blit(ctx, IRON_ART.meadow(2, 1), -340, y2); SKETCH.blit(ctx, IRON_ART.meadow(2, 0), 620, y2);
+// the button prompts of the moment: what a thumb is open to, and what it had better do
+function ironThumbAsks(st) {
+  const ph = st.ph, K = IRONTHUMB; if (ph.mode !== 'fight') return null;
+  return [0, 1].map(id => {
+    const h = ph.th[id], o = ph.th[1 - id], P = ph.pin;
+    if (P) return P.b === id ? ['act', 'Tap as each ring closes!'] : null;
+    if (h.s !== 'up') return h.s === 'tuck' && h.tuckT > K.tuckMax - 0.5 ? ['down', 'Let go, or it cramps!'] : null;
+    if (o.s === 'rear') return ['jump', 'Juke!'];
+    if ((o.s === 'flat' || o.s === 'cramp' || o.stam <= 0) && ironThumbGap(ph) <= K.reach) return ['act', 'Pin it!'];
+    return ph.round === 1 && ph.rt < 7 ? ['act', 'Slam'] : null;
+  });
 }
-function ironThumbDrawThumb(st, id) {
-  const ph = st.ph, K = IRONTHUMB, h = ph.th[id], s = id ? -1 : 1, x = ironThumbPivot(ph, id);
-  SKETCH.blit(ctx, IRON_ART.thumb(id), x, K.pivY + h.sink, { rot: h.ang * s });
-  const gold = ph.thimble === id && ph.mode === 'fight' && ph.rt < K.thimble;
-  if (gold || h.s === 'cramp') {
-    const tx = x + Math.sin(h.ang * s) * (K.len - 14), ty = K.pivY + h.sink - Math.cos(h.ang * s) * (K.len - 14), d = SKETCH.live(ctx, 7100 + id, SKETCH.boil());
-    if (gold) {
-      ctx.save(); ctx.translate(tx, ty); ctx.rotate(h.ang * s);
-      d.shape([[-26, 14], [-22, -16], [-12, -26], [12, -26], [22, -16], [26, 14]], { fill: IRON_P.core, w: 2, corner: 30 });
-      for (let k = 0; k < 4; k++) for (let j = 0; j < 5; j++) d.ellipse(-16 + j * 8, -16 + k * 8, 1.4, 1.4, { fill: IRON_P.ochreDeep, w: 0.4 });
-      ctx.restore();
-    }
-    if (h.s === 'cramp') for (let k = 0; k < 3; k++) d.stroke([[tx - 30 + k * 30, ty - 40], [tx - 26 + k * 30, ty - 48], [tx - 32 + k * 30, ty - 54], [tx - 27 + k * 30, ty - 62]], { w: 1.6, col: '#c0402a', sh: 0 });
-  }
+function ironThumbHero(st, p) {
+  const ph = st.ph, h = ph.th[p.id], d = p.id ? -1 : 1, won = ph.mode === 'over' || ph.mode === 'done', a = h.ang;
+  if (won) return ph.winner === p.id ? { pose: 'cheer', mood: 'happy', face: d } : { mood: 'sad', face: d, tilt: d * 0.1 };
+  return { hands: [[d * (13 + a * 5), -20], [d * (17 + a * 5), -15]], face: d, tilt: d * a * 0.12, mood: h.s === 'pinned' || h.s === 'cramp' ? 'scared' : h.s === 'rear' || h.s === 'strike' || h.s === 'pinning' ? 'fierce' : undefined, gaze: [d, -0.6] };
 }
-function ironThumbDrawBack(st) {
-  const ph = st.ph;
-  // the pinned (or tucked) thumb goes under the other one
-  const order = ph.th[0].s === 'pinned' || ph.th[0].sink > 20 ? [0, 1] : ph.th[1].s === 'pinned' || ph.th[1].sink > 20 ? [1, 0] : ph.th[0].s === 'strike' || ph.th[0].s === 'flat' ? [1, 0] : [0, 1];
-  for (const id of order) ironThumbDrawThumb(st, id);
-  SKETCH.blit(ctx, IRON_ART.thumbClasp(), 0, 0);
-}
-function ironThumbDraw(st) {
-  const ph = st.ph, K = IRONTHUMB;
-  SKETCH.blit(ctx, IRON_ART.thumbDaisy(), K.tick[0], K.tick[1] + 4);
-  // Tick's flag bounces between the words of a count
-  const P = ph.pin, T = st.tick;
-  if (P) { const near = P.beats.reduce((m, bt) => Math.min(m, Math.abs(P.t - bt)), 9); T.y = K.tick[1] - Math.max(0, 1 - near / 0.14) * 7; }
-  ironTickDrawAt(st);
-  if (P) {
-    // the beat marks: three bolts over the pinned thumb, lit as each good tap lands
-    const d = SKETCH.live(ctx, 7120, SKETCH.boil()), bx = ironThumbPivot(ph, P.b) + (P.b ? 70 : -70);
-    for (let k = 0; k < 3; k++) {
-      const on = P.hit[k], due = Math.abs(P.t - P.beats[k]) <= K.tapWin;
-      d.ellipse(bx - 24 + k * 24, K.pivY - 116, due ? 10 : 8, due ? 10 : 8, { fill: on ? PCOL[P.b] : due ? IRON_P.coreHot : '#e8dcc0', w: due ? 2.4 : 1.6 });
-    }
-  }
-}
-function ironThumbDrawTop(st) {
-  const ph = st.ph, K = IRONTHUMB, d = SKETCH.live(ctx, 7130, SKETCH.boil());
-  // the cab lips in front of the heroes' laps
-  for (const id of [0, 1]) SKETCH.blit(ctx, IRON_ART.thumbCabLip(id), K.cab[id][0], K.cab[id][1] + 2);
-  // each player's bar: five bolts, and their round wins as champion bolts
-  for (const id of [0, 1]) {
-    const h = ph.th[id], x0 = id ? W - 250 : 34, y = 128;
-    d.word(NAMES[id].toUpperCase(), id ? x0 + 216 : x0, y, 16, { align: id ? 'right' : 'left', col: PCOL[id], w: 2.2 });
-    for (let k = 0; k < K.stam; k++) {
-      const x = id ? x0 + 196 - k * 30 - 64 : x0 + 64 + k * 30, on = k < h.stam;
-      d.ellipse(x, y - 6, 10, 10, { fill: on ? IRON_P.iron : '#ece2cc', w: on ? 1.8 : 1.1, alpha: on ? 1 : 0.6 });
-      if (on) d.ellipse(x - 2, y - 8, 3, 3, { fill: '#fbf3df', w: 0, ink: false });
-    }
-    for (let k = 0; k < ph.wins[id]; k++) { const x = id ? x0 + 210 - k * 26 : x0 + 6 + k * 26; d.shape([[x, y + 12], [x + 8, y + 20], [x, y + 30], [x - 8, y + 20]], { fill: IRON_P.core, w: 1.6, corner: 30 }); }
-  }
-  if (ph.mode === 'ready') d.word(ph.mt < K.ready - 0.4 ? 'ROUND ' + ph.round : 'THUMBS UP...', 480, 196, 30, { align: 'center', col: SKETCH.INK, w: 3 });
-  if (ph.mode === 'fight' && !ph.slamOff && ph.rt > K.cap - 10) d.word(String(Math.ceil(K.cap - ph.rt)), 480, 172, 26, { align: 'center', col: '#c0402a', w: 2.6 });
-}
-// the ending: the winner's hand lifts both heroes and Tick up over Sunny Meadow at sunrise; friends wave on the hill;
-// the great key turns in the grass while Tick winds his own; flecks of ink fall as confetti (the core draws those)
-IRON_END.draw = st => {
-  const c = st.cut, t = c.t, e = Math.min(1, t / 3.2), ease = e * e * (3 - 2 * e), lift = ease * 50;
-  const s = st.stats.thumbs || {}, w = s.champ != null && s.champ >= 0 ? s.champ : 0;
-  ironThumbDrawSky(st, { y1: -30 + lift * 0.4, y2: -70 + lift });
-  // friends on the near hill, small, waving
-  const d = SKETCH.live(ctx, 7140, SKETCH.boil()), gy = 452 - 70 + lift - 2;
-  const friends = [[90, 'dino'], [190, 'snow'], [300, 'robot'], [660, 'rocket'], [760, 'pumpkin'], [880, 'penguin']];
-  for (const [x, kind] of friends) ironThumbFriend(d, x, gy + Math.sin(x) * 6, kind, t);
-  // the great key in the grass, its wings turning
-  SKETCH.blit(ctx, IRON_ART.fallKey(), 830, gy + 64, { sx: 0.55 * Math.cos(t * 2.4), sy: 0.55 });
-  // the hand, rising with them on its palm
-  const hy = 640 - ease * 300;
-  SKETCH.blit(ctx, IRON_ART.thumbLift(w), 480, hy);
-  G.players.forEach((p, k) => SKETCH.hero(ctx, p, { force: true, x: 480 + (k ? 58 : -58), y: hy - 2, face: k ? -1 : 1, mood: 'joy' }));
-  ironTickDraw(ctx, 480, hy - 2, { pose: 'cheer', face: 1, s: 1.1, t, key: t * 6, mood: 'happy' });
-  if (t > 1.2) d.word('THUMB CHAMP: ' + NAMES[w].toUpperCase(), 480, 140, 26, { align: 'center', col: PCOL[w], w: 3, alpha: Math.min(1, (t - 1.2) * 2) });
-};
-// a tiny friend from an old world on the hill, one arm waving
-function ironThumbFriend(d, x, y, kind, t) {
-  const P = IRON_P, wv = Math.sin(t * 7 + x) * 4;
-  if (kind === 'dino') { d.shape([[x - 16, y], [x - 10, y - 10], [x + 4, y - 12], [x + 12, y - 22], [x + 18, y - 20], [x + 12, y - 10], [x + 14, y], [x + 8, y], [x + 4, y - 6], [x - 6, y - 6], [x - 8, y]], { fill: P.greyBlue, w: 1, corner: 40 }); d.stroke([[x + 10, y - 12], [x + 18, y - 18 + wv]], { w: 1.4 }); }
-  else if (kind === 'snow') { d.ellipse(x, y - 8, 8, 8, { fill: '#f6ecd4', w: 1 }); d.ellipse(x, y - 21, 6, 6, { fill: '#f6ecd4', w: 1 }); d.stroke([[x + 6, y - 11], [x + 15, y - 20 + wv]], { w: 1.2 }); d.line(x + 4, y - 21, x + 9, y - 20, { w: 1.4, col: P.ember, ov: 0 }); }
-  else if (kind === 'robot') { d.shape(SKETCH.box(x - 7, y - 20, 14, 14), { fill: P.greyBlue, w: 1 }); d.shape(SKETCH.box(x - 5, y - 29, 10, 8), { fill: P.greyBlue, w: 1 }); d.stroke([[x + 7, y - 16], [x + 15, y - 24 + wv]], { w: 1.4 }); d.line(x - 3, y - 6, x - 3, y, { w: 1.2, ov: 0 }); d.line(x + 3, y - 6, x + 3, y, { w: 1.2, ov: 0 }); }
-  else if (kind === 'rocket') { d.shape([[x, y - 34], [x + 6, y - 20], [x + 6, y - 4], [x - 6, y - 4], [x - 6, y - 20]], { fill: '#e8e0d0', w: 1 }); d.shape([[x - 6, y - 9], [x - 10, y], [x - 6, y - 4]], { fill: P.rustLight, w: 0.8 }); d.shape([[x + 6, y - 9], [x + 10, y], [x + 6, y - 4]], { fill: P.rustLight, w: 0.8 }); }
-  else if (kind === 'pumpkin') { d.ellipse(x, y - 8, 10, 8, { fill: P.ember, w: 1 }); d.stroke([[x, y - 16], [x + 2, y - 21]], { w: 1.4, col: P.greenDark }); d.stroke([[x + 9, y - 10], [x + 16, y - 18 + wv]], { w: 1.2 }); }
-  else { d.ellipse(x, y - 10, 7, 10, { fill: P.soot, w: 1 }); d.ellipse(x, y - 8, 4, 7, { fill: '#f6ecd4', w: 0.6 }); d.stroke([[x + 6, y - 12], [x + 13, y - 18 + wv]], { w: 1.6, col: P.soot }); }
-}
+// the ending: the winner's hand lifts both heroes and Tick up over Sunny Meadow at sunrise; old friends hop and wave in the
+// grass, and the great key turns while Tick winds his own (the core lets the confetti fall)
+Object.assign(IRON_END, {
+  sky: st => ITH.endSky(st), back: st => ITH.endBack(st), draw: st => ITH.endDraw(st), hero: (st, p) => ITH.endHero(st, p), top: st => ITH.endTop(st),
+});
 
 IRON_PHASES.thumbs = {
   setup(st) { ironThumbSetup(st); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironThumbAnim(st, dt); for (const p of G.players) { p.x = IRONTHUMB.cab[p.id][0] - p.w / 2; p.y = IRONTHUMB.cab[p.id][1] - p.h; } },
+  wait(st, dt) { ironThumbAnim(st, dt); for (const p of G.players) { p.x = IRONTHUMB.cab[p.id][0] - p.w / 2; p.y = IRONTHUMB.cab[p.id][1] - p.h; } },
   step(st, dt) { ironThumbStep(st, dt); },
   busy() { return true; },
-  plan(st) { return [{ why: 'thumb' }, { why: 'thumb' }]; },
+  plan() { return [{ why: 'thumb' }, { why: 'thumb' }]; },
   labels() { return ['slam', 'slam']; },
-  heroO(st, p) { return { face: p.id ? -1 : 1, mood: st.ph.th && st.ph.th[p.id].s === 'pinned' ? 'dizzy' : st.ph.winner === p.id && st.ph.mode === 'over' ? 'joy' : null }; },
-  hudText(st) { const ph = st.ph; return 'Thumb War  ·  Round ' + ph.round + '  ·  Pip ' + ph.wins[0] + ' - ' + ph.wins[1] + ' Bo'; },
-  drawSky(st) { ironThumbDrawSky(st); },
-  drawBack(st) { ironThumbDrawBack(st); },
-  draw(st) { ironThumbDraw(st); },
-  drawTop(st) { ironThumbDrawTop(st); },
+  asks(st) { return ironThumbAsks(st); },
+  hero(st, p) { return ironThumbHero(st, p); },
+  // the whole match on one picture, a little closer while somebody is pinned
+  eye(st) { return st.ph.pin ? { x: 480, y: 292, z: 1.1, rate: 3 } : { x: 480, y: 270, z: 1, rate: 3 }; },
+  sky() { IM.sky({ lift: 22 }); },
+  back(st) { ITH.back(st); },
+  draw(st) { ITH.draw(st); },
+  top(st) { ITH.front(st); },
   music(st) { const ph = st.ph; return { song: ph && ph.mode === 'fight' && (ph.slamOff || ph.rt > IRONTHUMB.cap - 10) ? 'ironthumbFast' : 'ironthumb', amb: 'ironMeadow' }; },
   stat() { return null; },
   statLine(st) { const s = st.stats.thumbs; return s && s.champ != null && s.champ >= 0 ? 'Thumb champ: ' + NAMES[s.champ] + ' (' + s.wins[s.champ] + '-' + s.wins[1 - s.champ] + ')' : ''; },
-  leave() { },
 };
 ironRoom('thumbs', {
   jobs: {
