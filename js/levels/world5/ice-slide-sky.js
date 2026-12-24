@@ -100,8 +100,8 @@ function iceCave(name, P, o) {
       { par: 0.26, w: 1.8, tall: 160, below: Quill.tone(P.deep), paint(c, w, h, R, p) {
         const f = Brush.ridge(32, w, 44, 30, 6), g = Brush.ridge(39, w, 488, 24, 5); for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) / 4 * w; p(x, 120, X => icePillar(c, X, -10, h + 10, R(90, 170), P, Brush.rng(i + 71))); }
         iceShore(c, w, f, { deep: qMix(P.deep, '#0a0f1e', 0.2), mid: qMix(P.deep, P.mid, 0.6), lite: P.mid }, R, { roof: true }); iceFringe(c, 0, w, f, 70, P, R);
-        for (let i = 0; i < 9; i++) { const x = R(0, w), s = R(50, 104); p(x, 80, X => iceCrystals(c, X, g(x) + 12, s, R.pick(o.gems), Brush.rng(i + 3), 4 + (i % 3))); } iceShore(c, w, g, P, R);
-        if (o.more) { const q = Quill.wrap(c), was = q.pen; q.pen = 0.7; o.more(q, w, h, R, p, g); q.pen = was; }
+        for (let i = 0; i < 9; i++) { const x = R(0, w), s = R(50, 104); p(x, 80, X => iceCrystals(c, X, g(x) + 12, s, R.pick(o.gems), Brush.rng(i + 3), 4 + (i % 3))); } const more = () => { const q = Quill.wrap(c), was = q.pen; q.pen = 0.7; o.more(q, w, h, R, p, g); q.pen = was; }; if (o.more && o.sunk) more(); iceShore(c, w, g, P, R);
+        if (o.more && !o.sunk) more();
       } },
     ],
     live(t, k, at) {
@@ -114,7 +114,7 @@ function iceCave(name, P, o) {
 iceCave('ice2', { deep: '#0f3f78', mid: '#3a8fcf', lite: '#b4ecff' }, { glow: [[0.3, 90, 330, '#d8f8ff'], [0.86, 250, 250, '#8fd8fa']], gems: ['#7fd0f5', '#5bb4ea', '#a8e8ff', '#66c4e6'], shafts: [[0.12, 90, 0.2], [0.34, 130, 0.24], [0.62, 70, 0.18], [0.84, 110, 0.2]], shaftCol: '#dff6ff' });
 iceCave('ice3', { deep: '#0c4a5e', mid: '#2f9fae', lite: '#b8f7ea' }, { glow: [[0.62, 190, 360, '#fff2c8'], [0.1, 300, 240, '#7fe8dc']], gems: ['#7fe8d8', '#58c8d0', '#c8fff0', '#ffe09a'], shafts: [[0.4, 150, 0.2], [0.7, 90, 0.16]], shaftCol: '#fff0c4' });
 iceCave('ice4', { deep: '#17285e', mid: '#3f63b4', lite: '#bcd8ff' }, { glow: [[0.24, 260, 260, '#5f9fe0'], [0.78, 180, 260, '#6fb0e8']], gems: ['#ff8fa0', '#ffc26a', '#7ff0c8', '#7fd4ff', '#ffe58a', '#ff9f7a'], shaftCol: '#ffffff',
-  more(c, w, h, R, p, g) { for (let i = 0; i < 7; i++) { const x = w * (i + 0.4) / 7; p(x, 70, X => iceCrystals(c, X, g(x) + 8, 74 + 9 * (i % 3), R.pick(['#c98a8f', '#d3ab72', '#86bfa8', '#84b4cc', '#cfc08a']), Brush.rng(i + 50), 1)); } },
+  sunk: true, more(c, w, h, R, p, g) { for (let i = 0; i < 7; i++) { const x = w * (i + 0.4) / 7; p(x, 70, X => iceCrystals(c, X, g(x) + 8, 74 + 9 * (i % 3), R.pick(['#c98a8f', '#d3ab72', '#86bfa8', '#84b4cc', '#cfc08a']), Brush.rng(i + 50), 3)); } },
   live(t, k, at) { // a glint on the tips of the biggest crystals
     if (k !== 1) return; const w = W * 1.8, f = Brush.ridge(39, w, 488, 24, 5), c = Quill.raw(ctx); for (let i = 0; i < 7; i++) { const u = w * (i + 0.4) / 7, a = Math.max(0, Math.sin(t * 0.9 + i * 1.9)), q = at(u, f(u) + 8 - (74 + 9 * (i % 3)) * 0.62); if (!q.on || a < 0.2) continue; const r = 8 * a; c.fillStyle = 'rgba(255,253,240,' + (a * 0.9).toFixed(2) + ')'; c.beginPath(); for (let j = 0; j < 8; j++) { const v = j * 0.7854, d = j & 1 ? r * 0.18 : r; c.lineTo(q.x + Math.cos(v) * d, q.y + Math.sin(v) * d); } c.closePath(); c.fill(); }
   } });

@@ -104,8 +104,8 @@ function pw5Ice(v, scene, cx, cy, k, o, over) {
   try {
     G.mst = { mode: 'ride', k: o.k, waves: [], balls: [], endT: 0, cheerT: 0 }; G.players = [0, 1].map(id => ({ id, x: o.at ? o.at[id] : cx, y: cy, alive: true })); Lumen.lamp = () => {}; Cam.view = () => ({ x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k }); Cam.z = 1; Cam.x = cx - 160 / k;
     inG(() => {
-      if (o.cave) { const D = ICE_ROOMS[o.k], q = iceCavePic(o.k); c.drawImage(q.cv, q.x, q.y, q.w, q.h); for (let b = 0; b < D.h; b++) for (let a = 0; a < D.w; a++) { const ch = D.map[b][a], x = (D.x + a) * T, y = (D.y + b) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') icePostDraw(x, y, ch === 'u' ? 1 : 0, t); } }
-      else { const R = ICE_RIDES[o.k], q = iceLand(o.k); q.bank.draw(); q.land.draw(); for (const a of R.land) if (a.x1 > cx - 400 && a.x0 < cx + 400) iceTrack(a, cx - 400, cx + 400); G.mst.ride = R; const mode = G.mst.mode; G.mst.mode = 'room'; iceThings(G.mst, o.k); G.mst.mode = mode; }
+      if (o.cave) { const D = ICE_ROOMS[o.k]; ICE_INK.cave(o.k).draw(); for (let b = 0; b < D.h; b++) for (let a = 0; a < D.w; a++) { const ch = D.map[b][a], x = (D.x + a) * T, y = (D.y + b) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') icePostDraw(x, y, ch === 'u' ? 1 : 0, t); } }
+      else { const R = ICE_RIDES[o.k], q = iceLand(o.k); q.bank.draw(); q.land.draw(); for (const a of R.land) if (a.x1 > cx - 400 && a.x0 < cx + 400) iceTrack(a, cx - 400, cx + 400, R); G.mst.ride = R; const mode = G.mst.mode; G.mst.mode = 'room'; iceSlabs(G.mst, o.k); iceThings(G.mst, o.k); G.mst.mode = mode; }
     });
     over(X, Y, inG);
   } finally { G.mst = m; G.players = gp; Lumen.lamp = lamp; Cam.view = cv; Cam.z = cz; Cam.x = camx; }
