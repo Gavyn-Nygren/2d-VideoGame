@@ -488,7 +488,7 @@ function sumoFxRun() {
       case 'jet': Sfx.play('sumoJet'); fxShake(0.12); break;
       case 'slapWarn': Sfx.play('sumoOcto'); break;
       case 'slap': Sfx.play('sumoSlam'); FX.hit(e.x, e.y, { k: 1.3, dir: 1.57 }); FX.splash(e.x, e.y, 1.6, '#ffd0c0'); FX.word('SLAP!', e.x, e.y - 60, '#ffb0c0', 30); st.cheerT = 1; for (const k of e.hits) rumble(k, 0.8, 0.6, 200); break;
-      case 'bear': Sfx.play('splash'); sumoSplash(e.x, st.waterY, 2.4); FX.word('CANNONBALL!', e.x, st.waterY - 90, '#fff1c9', 24); fxShake(0.15); st.cheerT = 1.4; break;
+      case 'bear': Sfx.play('splash'); sumoSplash(e.x, st.waterY, 2.4); FX.word('CANNONBALL!', clamp(e.x, Cam.view().x + 120, Cam.view().x + Cam.view().w - 120), st.waterY - 90, '#fff1c9', 24); fxShake(0.15); st.cheerT = 1.4; break;
       case 'beach': burst(e.x, e.y, '#fff', 5); Sfx.play('sumoBeach'); break;
       case 'beachPop': Sfx.play('sumoBeach'); puff(e.x, e.y + 20, 4, '#fff'); break;
       case 'beachIn': Sfx.play('sumoBeachIn'); break;
@@ -767,7 +767,7 @@ MODES.sumo = {
     const st = G.mst, m = G.match, P = st.P, X = st.geo && st.geo.cx; if (!st.b) return; const order = st.b.slice().sort((a, c) => (a.out ? 0 : a.ghost > 0 ? 1 : 2) - (c.out ? 0 : c.ghost > 0 ? 1 : 2));
     YP.live(() => { for (const b of order) sumoDrawBall(b); sumoPunch(st); if (P.octo) sumoSlapArm(st); if (st.place !== 'sky') POOL.water(st.place, X, st.waterY, G.clock, st.wave > 0 ? 1 : 0, true); });
     if (st.place === 'sky') sumoClouds(st, true); YP.live(() => sumoDrawVfx(true)); if (m && (m.phase === 'ready' || m.phase === 'count')) for (const b of st.b) HUD.point(b.x, b.y - b.r - 20, { col: PCOL[b.id], id: b.id });
-    if (m && m.phase === 'live' && st.b.some(b => b.glove > 0)) for (const b of st.b) if (b.glove > 0) HUD.prompt(b.id, 'act', 'Punch!', { at: [b.x, b.y - b.r - 6] });
+    if (m && m.phase === 'live' && st.b.some(b => b.glove > 0)) for (const b of st.b) if (b.glove > 0 && b.glove < sumoP().gloveT - 0.9) HUD.prompt(b.id, 'act', 'Punch!', { at: [b.x, b.y - b.r - 6] });
   },
   roundLines() { const st = G.mst, w = SUMO_TWISTS[st.twist], k = st.gold && st.gold[1] > 0 ? 1 : st.gold && st.gold[0] > 0 ? 0 : -1; return w ? [w.name, w.hint, k < 0 ? '' : NAMES[k] + (st.gold[k] > 1 ? ' gets extra gold rings' : ' gets an extra gold ring'), k] : null; },
   stats() {

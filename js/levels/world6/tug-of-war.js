@@ -144,7 +144,7 @@ MODES.tug = {
       for (const k of [0, 1]) if (st.drum[k] > 0 && st.hold[k]) st.drum[k]--;   // each BOOM held through uses one Big drum beat
       b.next += tugPer(K, b.next); b.id++; tugWin(K, b);
       const fz = Math.floor(b.u * 3);
-      if (fz > st.faster) { st.faster = fz; tugPop(st, TUG.mid, 240, 'Faster!', C.gold, 18, 1.1, 'faster'); Sfx.play('tugFaster'); }
+      if (fz > st.faster) { st.faster = fz; tugPop(st, clamp(TUG.mid, Cam.view().x + 70, Cam.view().x + Cam.view().w - 70), Math.max(240, Cam.view().y + 90), 'Faster!', C.gold, 18, 1.1, 'faster'); Sfx.play('tugFaster'); }
     }
     if (st.t >= b.next && b.drum !== b.id) { b.drum = b.id; b.hitT = 0; Sfx.play('tugDrum'); }
     const per = tugPer(K, b.next);
@@ -240,19 +240,19 @@ MODES.tug = {
     st.stats.heaves[k]++; st.fx.pull[k] = g === 'P' ? 1 : g === 'G' ? 0.7 : 0.35;
     if (g === 'P' && st.run[k] % K.whipEvery === 0 && st.hold[1 - k] && !st.whip) this.whipGo(st, k);
     if (D >= 20) st.lastBig = { k, t: st.t, why: drum ? 'drum' : st.spin[k] > 0 ? 'spin' : 'heave' };
-    const hx = tugHand(st, k), hy = TUG.floorY - 12, px = p.x + p.w / 2;
+    const hx = tugHand(st, k), hy = TUG.floorY - 12, px = p.x + p.w / 2, wy = p.y - 56; // (wy: above the button over the head)
     st.fx.mitt[k] = 0; st.fx.twang = 0; st.fx.swingV += (k === 0 ? -1 : 1) * Math.min(6, D * 0.25);
     if (drum) {
-      tugPop(st, px, p.y - 12, 'BIG DRUM!', '#ff6b6b', 20, 0.8, 'g' + k);
+      tugPop(st, px, wy, 'BIG DRUM!', '#ff6b6b', 20, 0.8, 'g' + k);
       Sfx.play('tugBigDrum', k); burst(px, p.y - 36, '#ff6b6b', 8);
       if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
     } else if (g === 'P') {
-      tugPop(st, px, p.y - 12, st.run[k] > 1 ? 'Perfect x' + st.run[k] + '!' : 'Perfect!', PCOL[k], 18, 0.7, 'g' + k); Sfx.play('tugPerfect', k);
+      tugPop(st, px, wy, st.run[k] > 1 ? 'Perfect x' + st.run[k] + '!' : 'Perfect!', PCOL[k], 18, 0.7, 'g' + k); Sfx.play('tugPerfect', k);
     } else if (g === 'G') {
-      tugPop(st, px, p.y - 12, 'Good!', gold ? C.gold : '#ffffff', 14, 0.7, 'g' + k); Sfx.play('tugGood', k);
+      tugPop(st, px, wy, 'Good!', gold ? C.gold : '#ffffff', 14, 0.7, 'g' + k); Sfx.play('tugGood', k);
     } else if (st.t - st.earlyT[k] >= K.earlyGap) {                       // no scolding of mashers: at most one pop + buzz per 2 s
       st.earlyT[k] = st.t;
-      tugPop(st, px, p.y - 12, g === 'E' ? 'Too early!' : 'Late!', '#c9c3df', 14, 0.7, 'g' + k); Sfx.play('tugEarly', k);
+      tugPop(st, px, wy, g === 'E' ? 'Too early!' : 'Late!', '#c9c3df', 14, 0.7, 'g' + k); Sfx.play('tugEarly', k);
     } else Sfx.play('tugTug', k);
     if (g === 'P') { rumble(k, 0.25, 0.5, 70); burst(hx, hy, PCOL[k], 6); p.sx = 0.92; p.sy = 1.08; st.fx.cheer[k] = Math.max(st.fx.cheer[k], 0.45); }
     else if (g === 'G') rumble(k, 0.1, 0.35, 50);
@@ -261,7 +261,7 @@ MODES.tug = {
   },
   pull(k, D) { const st = G.mst; D *= 1 - st.K.leadMul * clamp((k ? st.ro : -st.ro) / Math.max(30, tugLim(st)), 0, 1); if (st.brace[1 - k]) { st.held[1 - k] += D * (1 - st.K.braceMul); D *= st.K.braceMul; } st.rv += (k === 0 ? -1 : 1) * D * (st.hold[1 - k] ? 1 : st.K.freeMul) / st.K.tau; },
   // a whip: the wave runs along the rope from one pair of hands to the other
-  whipGo(st, k) { st.whip = { k, t: 0 }; st.stats.whips[k]++; tugPop(st, G.players[k].x + 11, G.players[k].y - 40, 'WHIP!', '#ffe08a', 24, 0.9, 'w' + k); Sfx.play('tugWhip', k); rumble(1 - k, 0.1, 0.3, 200); Cam.punch(0.03); },
+  whipGo(st, k) { st.whip = { k, t: 0 }; st.stats.whips[k]++; tugPop(st, G.players[k].x + 11, G.players[k].y - 96, 'WHIP!', '#ffe08a', 24, 0.9, 'w' + k); Sfx.play('tugWhip', k); rumble(1 - k, 0.1, 0.3, 200); Cam.punch(0.03); },
   whipStep(st, K, dt) {
     const w = st.whip; if (!w) return; w.t += dt; if (w.t < K.whipT) return; st.whip = null; const o = 1 - w.k, q = G.players[o], x = q.x + 11, d = o ? 1 : -1; if (!st.hold[o]) return;
     if (st.brace[o]) { st.stats.blocks[o]++; st.grit[o] = Math.min(1, st.grit[o] + 0.35); tugPop(st, x, q.y - 26, 'Held!', PCOL[o], 22, 0.9, 'g' + o); Sfx.play('tugHeld', o); FX.hit(tugHand(st, o), TUG.floorY - 13, { k: 0.5, col: '#fff3c0' }); FX.dust(x, TUG.floorY, d, 10); return; }
@@ -274,7 +274,7 @@ MODES.tug = {
     const st = G.mst, K = st.K;
     st.ro += st.rv * dt; st.rv *= Math.exp(-dt / K.tau);
     if (st.t > K.spreadAt) {
-      if (!st.spreading) { st.spreading = true; Sfx.play('tugSpread'); if (!K.step) for (const s of [-1, 1]) FX.word('Rising!', TUG.mid + s * (st.mud + 24), TUG.floorY - 36, '#ffe08a', 15); }
+      if (!st.spreading) { st.spreading = true; Sfx.play('tugSpread'); if (!K.step) for (const s of [-1, 1]) FX.word('Rising!', TUG.mid + s * (st.mud + 24), TUG.floorY + 34, '#ffe08a', 15); }
       if (K.step) { // the cliff edges break off lump by lump
         const m = Math.min(K.mudMax, K.mud0 + (1 + Math.floor((st.t - K.spreadAt) / K.stepT)) * K.step); if (m > st.mud) { for (const s of [-1, 1]) { const x = TUG.mid + s * (m - 4); FX.shards(x, TUG.floorY + 14, 16, ['#8a4d5e', '#c9776a', '#5f3450'], 200); FX.dust(x, TUG.floorY + 4, 0, 8, 'rgba(230,170,140,0.8)'); st.lumps.push({ x: TUG.mid + s * (m - K.step / 2), y: 0, v: 0, a: 0, r: s * 1.3, w: K.step + 6 }); } st.mud = m; Sfx.play('tugCrumble'); fxShake(0.16); }
       } else st.mud = Math.min(K.mudMax, K.mud0 + (st.t - K.spreadAt) * K.spreadV);
@@ -293,9 +293,9 @@ MODES.tug = {
       if (tugLim(st) >= 30) st.minGap[k] = Math.min(st.minGap[k], tugGap(st, k));   // the squeeze (mud closing on both) is no comeback
       if (this.digging(k)) {
         const p = G.players[k];
-        if (!st.dugPop[k]) {                                               // first Dig in of the round: a gold pop (C9)
+        if (!st.dugPop[k] && st.trip[k] <= 0) {                                               // first Dig in of the round: a gold pop (C9)
           st.dugPop[k] = true;
-          tugPop(st, p.x + p.w / 2, p.y - 42, 'Hold on!', C.gold, 18, 0.9, 'd' + k);
+          tugPop(st, p.x + p.w / 2, p.y - 88, 'Hold on!', C.gold, 18, 0.9, 'd' + k);
           Sfx.play('tugDig', k); rumble(k, 0.2, 0.4, 80);
         }
         st.dust[k] -= dt;
@@ -448,7 +448,7 @@ MODES.tug = {
   },
   // one more body in the mud, the pond, the hole or the river
   splashAt(st, x, big) {
-    const y = st.floor.y - 4, cols = { fair: '#7a5230', storm: '#5f4630', orchard: '#a9bfae', snow: '#cfe2ee', falls: '#f0d8cc' }[st.place]; FX.splash(x, y, big ? 2 : 1.2, cols); FX.ring(x, y, big ? 70 : 44, cols, 5); if (big) { FX.splash(x, y, 1.6, '#ffffff'); FX.word('SPLASH!', x, y - 50, '#fff1c9', 30); fxShake(0.35); Cam.kick(0, 10); }
+    const y = st.floor.y - 4, cols = { fair: '#7a5230', storm: '#5f4630', orchard: '#a9bfae', snow: '#cfe2ee', falls: '#f0d8cc' }[st.place]; FX.splash(x, y, big ? 2 : 1.2, cols); FX.ring(x, y, big ? 70 : 44, cols, 5); if (big) { FX.splash(x, y, 1.6, '#ffffff'); FX.word('SPLASH!', x, y + 16, '#fff1c9', 30); fxShake(0.35); Cam.kick(0, 10); }
     Sfx.play(st.place === 'fair' || st.place === 'storm' ? 'tugSplash' : 'tugWet');
   },
   idle(dt) {
