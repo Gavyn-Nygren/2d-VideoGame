@@ -63,9 +63,9 @@ Object.assign(VDP, {
   },
   CAVE: ['#140b0c', '#3a201a', '#76442c', '#b8743f', '#efb468'],
   // the caves in the cliff where he puts his head out. Origin: the middle of the opening's height at the cliff's edge
-  caveShape(k = 0) { return Quill.path(g => { g.moveTo(-6, -112 + k); g.bezierCurveTo(20, -150, 54, -168 - k, 98, -176); g.bezierCurveTo(150, -192, 214, -184 + k, 262, -158); g.bezierCurveTo(318, -132, 344, -84, 352, -30); g.bezierCurveTo(364, 30, 358, 120, 346, 176); g.quadraticCurveTo(340, 214, 300, 226); g.lineTo(-6, 228); g.closePath(); }); },
+  caveShape(k = 0, open = false) { return Quill.path(g => { g.moveTo(-6, -112 + k); g.bezierCurveTo(20, -150, 54, -168 - k, 98, -176); g.bezierCurveTo(150, -192, 214, -184 + k, 262, -158); g.bezierCurveTo(318, -132, 344, -84, 352, -30); g.bezierCurveTo(364, 30, 358, 120, 346, 176); g.quadraticCurveTo(340, 214, 300, 226); g.lineTo(-6, 228); if (!open) g.closePath(); }); }, // (open: without the side he looks out of)
   cave(c, k) { const P = this.caveShape(k ? 10 : 0); this.hollow(c, P, 208, 214, 96, 330, this.CAVE, 11 + k, () => { for (const [x, l, w] of [[60, 60, 16], [96, 34, 11], [150, 78, 20], [184, 40, 12], [236, 66, 17], [292, 48, 15]]) { const S = this.poly([x - w, -200, x - w * 0.7, -150, x - w * 0.3, -132 + l * 0.6, x, -122 + l, x + w * 0.4, -134 + l * 0.6, x + w * 0.7, -150, x + w, -200]); VDV.mass(c, S, (a, b) => 0.2 + 0.4 * (a - x) / w + 0.14 * Quill.n1(3, b * 0.2) + (b + 130) / 500, 1.57, this.CAVE, { size: 9, seed: x, ink: '#160d0c' }); Quill.ink(c, S, 1.4, '#160d0c', { seed: x }); } VDV.hoard(c, 236, 216, 210, 84, 5 + k); if (k) VDV.drawing(c, 176, 6, 56, 3, '#f0dcb8'); else VDV.drawing(c, 190, 10, 54, 1, '#f0dcb8'); QB.crate(c, 106, 216, 34, {}); this.lanternOn(c, 330, 30); }); },
-  caveLip(c, k) { const P = this.caveShape(k ? 10 : 0); Quill.ink(c, P, 3, '#1b1112', { seed: 11 + k, wob: 1.1 }); },
+  caveLip(c, k) { const P = this.caveShape(k ? 10 : 0, true); Quill.ink(c, P, 3, '#1b1112', { seed: 11 + k, wob: 1.1 }); },
   lanternOn(c, x, y) { this.iron(c, [x + 14, y - 6, x, y - 8], 2.4); VDV.glow(c, x, y + 14, 46, '#ffc878', 0.5); VDP.lantern(c, x, y - 8, 1); },
 
   /* ----- the hot tub ----- */

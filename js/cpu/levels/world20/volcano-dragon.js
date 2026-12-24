@@ -3,8 +3,8 @@
 
 (() => {
   /* Pip goes a little ahead of Bo, turns to the dragon and holds the shield up while he breathes; Bo keeps behind the shield
-     then, and hits what there is to hit the rest of the time. In the race each surfs for themselves (info.skill: how soon
-     they see a rock, how often they try a trick). */
+     then, and hits what there is to hit the rest of the time. In the race each surfs for themselves, but it stays near a
+     person (info.skill: how soon they see a rock, how often they try a trick). */
   const near = (a, b, d) => Math.abs(a - b) < d;
   cpuBrain('dragon', {
     noIdleStop: true, bubbleHidden: true,
@@ -20,10 +20,12 @@
       const walls = () => { if (!me.on) { return; } const d = out.right ? 1 : out.left ? -1 : 0; if (!d) return; if (Q.f(me.x + d * 26) < me.y - 24 && !(me.plat && me.x + d * 26 > me.plat.x0 && me.x + d * 26 < me.plat.x1)) hop(); };
       const fire = st.br || (part === 'tub' && st.tub.s === 'ah'), mx = Cinder.mouth(c).x, danger = held('fire', !!fire, 0.12), close = near(ot.x, me.x, 520), side = mx > (me.k || close ? ot.x : me.x) ? 1 : -1, stay = part === 'lift' && !st.lift.done;
       // Pip: the shield
+      const rest = info.partnerIdle > 2.5; // (Bo's player has put the controls down: stand in front of Bo)
       if (me.k === 0) {
         if (part === 'golf') return this.golfPip(S, me, ot, st, out, go, tap, walls);
         if (part === 'den' && st.den.s === 'trap') { const here = go(ot.x + 4, 22); if (here || near(ot.x, me.x, 60) || st.balls.some(b => b.t > -0.1 && near(b.x1, me.x, 46))) out.act = true; walls(); return out; }
-        const above = st.balls.find(b => b.t > -0.5 && near(b.x1, me.x, 78)), rock = part === 'slope' && st.rocks.find(r => !r.back && r.x > me.x && r.x - me.x < 105 && (r.x < ot.x - 30 || ot.x < me.x - 200)); // (only what has got past Bo: Bo's rocks are for the hammer)
+        if (part === 'lift' && st.lift.now === 'S' && st.balls.length && ot.plat) { if (go(ot.x + (ot.x > X.lift + 110 ? -34 : 34), 20) || near(ot.x, me.x, 60)) out.act = true; return out; } // (stones from above: a roof for both)
+        const above = st.balls.find(b => b.t > -0.5 && near(b.x1, me.x, 78)), rock = part === 'slope' && st.rocks.find(r => !r.back && r.x > me.x && r.x - me.x < (rest ? 150 : 105) && (rest || r.x < ot.x - 30 || ot.x < me.x - 200)); // (only what has got past Bo: Bo's rocks are for the hammer)
         if (danger) { const to = ot.x + side * 34, left = part === 'tub' && st.tub.s === 'ah' ? 1.1 - st.tub.t : st.br && st.br.s === 'aim' ? st.br.aim - st.br.t : 0; if (!stay && close && left > Math.abs(to - me.x) / VD.run + 0.14 && !go(to, 14)) { walls(); return out; } if (!out.left && !out.right) { if (me.face !== side && Math.abs(mx - me.x) > 28) { if (side > 0) out.right = true; else out.left = true; } out.act = true; } return out; }
         if (held('over', !!above, 0.1) || rock) { out.act = true; if (rock && me.face < 0) out.right = true; return out; }
       } else if (part === 'golf') return this.golfBo(S, me, ot, st, out, go, tap, walls);
@@ -34,7 +36,7 @@
       // the way on, part by part
       if (part === 'home') { go(st.home.s < 4 ? (me.k ? 420 : 500) : ot.x < me.x - 260 ? me.x : me.x + 200); }
       else if (part === 'slope') { // he throws: Pip keeps out of the way of the hammer, a little behind Bo
-        const hold = st.sl.s === 1 && st.ret < 3; if (hold && me.k === 0) { if (!go(Math.max(1500, ot.x - 150), 30)) { walls(); return out; } if (me.face < 0) out.right = true; } else if (me.x < ot.x + 260 && !(hold && me.x > X.bold - 470)) go(me.x + 200); }
+        const hold = st.sl.s === 1 && st.ret < 3; if (hold && me.k === 0) { if (!go(rest ? ot.x + 48 : Math.max(1500, ot.x - 150), rest ? 12 : 30)) { walls(); return out; } if (me.face < 0) out.right = true; } else if (me.x < ot.x + 260 && !(hold && me.x > X.bold - 470)) go(me.x + 200); }
       else if (part === 'bridge') { if (!st.bridge.on && me.x > 3650 && ot.x < 3640) return out; go(me.x > ot.x + 160 ? me.x : me.x + 200); }
       else if (part === 'lift') { const L = st.lift; if (L.done) { if (me.y > X.liftTop + 90) { go(X.lift + 96, 30); return out; } go(X.cliff + 120); } else { const ok = go(X.lift + (me.k ? 74 : 118), 12); if (me.k === 1 && ok && L.both) tap(0.46); if (!me.plat && me.x > X.lift + 10 && me.x < X.lift + X.liftW - 10 && L.y < me.y - 20 && L.y > me.y - 110) hop(); } }
       else if (part === 'tub') this.tub(S, me, ot, st, out, go, tap, hop);
@@ -69,10 +71,12 @@
       if (!top) return null; const m = Math.max(...top.map(q => q[2])), L = top.filter(q => q[2] === m); let b = L[0], bs = -1; for (const q of L) { const n = L.filter(r => Math.abs(r[0] - q[0]) < 0.07 && Math.abs(r[1] - q[1]) < 0.11).length; if (n > bs) { bs = n; b = q; } } return (this.best[k] = [b[0], b[1]]);
     },
     surf(S, me, ot, st, out, info, hop) {
-      const Q = VDW(), k = info.skill, see = 0.1 + 0.07 * k, n = Q.items.find(i => i.k !== 'geyser' && i.x > me.x + 6 && i.x < me.x + me.vx * 0.7), id = n && n.x; if (n && S.see.id !== id) S.see = { id, miss: Math.random() > 0.78 + 0.2 * k, d: _fxR(-0.03, 0.05) * (1.4 - k) }; out.right = true;
+      const Q = VDW(), k = info.skill, see = 0.1 + 0.07 * k, n = Q.items.find(i => i.k !== 'geyser' && i.x > me.x + 6 && i.x < me.x + me.vx * 0.7), id = n && n.x; if (n && S.see.id !== id) S.see = { id, miss: Math.random() > 0.72 + 0.28 * k, d: _fxR(-0.03, 0.05) * (1.4 - k) };
+      // a race for fun: it does not run away from a person. Ahead, it stops pushing and does no tricks; far ahead it brakes, but not where a jump comes up
+      const lead = info.partnerCpu ? -1 : me.x - ot.x; out.right = lead < -30; if (lead > 60 && !me.air && !Q.ramps.some(q => q[0] > me.x && q[0] - me.x < 420)) out.left = true;
       if (n && !S.see.miss) { const t = (n.x - me.x) / Math.max(200, me.vx); if (n.k === 'rock' && t < see + S.see.d + 0.02 && !me.air) hop(); if (n.k === 'spike' && t < 0.4) out.down = true; } const sp = Q.items.find(i => i.k === 'spike' && Math.abs(i.x - me.x) < 60); if (sp && !(S.see.miss && S.see.id === sp.x)) out.down = true;
       const r = Q.ramps.find(q => q[0] > me.x && q[0] - me.x < 90); if (r && !me.air && r[0] - me.x < 60) hop(); if (S.jump > 0 && out.jump !== 'tap') out.jump = true;
-      if (me.air && me.trick <= 0 && !me.tricked && me.vy < -170 && me.airT > 0.08 && S.tr !== Math.round(me.x / 900)) { S.tr = Math.round(me.x / 900); if (Math.random() < 0.45 + 0.4 * k) out.act = 'tap'; } return out;
+      if (me.air && me.trick <= 0 && !me.tricked && me.vy < -170 && me.airT > 0.08 && S.tr !== Math.round(me.x / 900)) { S.tr = Math.round(me.x / 900); if (lead < -10 && Math.random() < 0.45 + 0.4 * k) out.act = 'tap'; } return out;
     },
   });
   const dt0 = () => DT;

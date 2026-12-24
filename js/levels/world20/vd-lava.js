@@ -2,7 +2,8 @@
 
      VDF.top(x)                  where the lava's surface is on the way home: the land itself, but level in the pits behind the jumps
      VDF.river(x0, x1, V, t)     the lava they ride home on: over every jump it falls into a pool and runs on from there
-     VDF.level(x0, x1, y, d, t)  lava that stands (a pool, the flood in the den), d deep
+     VDF.level(x0, x1, y, d, t)  lava that stands (a pool), d deep
+     VDF.sheet(a, b, t)          lava that runs in over the floor of the den from a, its front at b
      VDF.fountain(x, y, h, t)    lava thrown up out of a vent, h high
      VDF.wave(w, F, h, t, V)     the big one: a hill of half cooled lava that breaks at w, h high
    Painted sheets, made once and slid along (as js/quill-water.js does it), with a few live strokes over them. */
@@ -11,6 +12,7 @@
 const VDF = {
   K: { hot: '#fff2bd', lite: '#ffd05e', mid: '#fb9330', low: '#dd5a22', deep: '#8f2c1a', crust: '#3b2022', crust2: '#6e4238', line: '#2c0f0c' },
   FALL: { deep: '#c04a20', mid: '#f5882c', lite: '#ffc956', foam: '#fff0b8', line: '#4a160e' },
+  WATER: { deep: '#7d98a6', mid: '#a9bdc6', lite: '#dfe6e4', foam: '#f4efe4', line: '#41525e' }, // the pond at the end
   LEN: 640,
   tile(x, l, f) { for (const d of [-this.LEN, 0, this.LEN]) if (x + d + l > -4 && x + d - l < this.LEN + 36) f(x + d); },
   ramp(u) { const K = this.K, S = [K.hot, K.lite, K.mid, K.low, K.deep, K.crust], v = clamp(u, 0, 0.999) * 5, i = Math.floor(v); return hexOf(qMix(S[i], S[i + 1], v - i)); },
@@ -63,9 +65,10 @@ const VDF = {
   slide(sp, x0, x1, y, off, dy, hgt) {
     const st = 32, k = sp.width / (this.LEN + 32), L = this.LEN; for (let x = Math.floor(x0 / st) * st; x < x1; x += st) { const a = Math.max(x, x0), b = Math.min(x + st, x1), w = b - a; if (w < 0.5) continue; const ya = y(a), s = (y(b) - ya) / w, src = (((a - off) % L) + L) % L; ctx.save(); ctx.transform(1, s, 0, 1, a, ya + dy); ctx.drawImage(sp, src * k, 0, (w + 0.7) * k, sp.height, 0, 0, w + 0.7, hgt); ctx.restore(); }
   },
-  // ... where it runs in over a pool: twelve thin coats, each beginning a little further on, so that no seam shows
+  // ... where it runs on out of a pool: twelve thin coats, each beginning a little further on, so that no seam shows (the pool
+  // goes on under them, see `pits`)
   into(sp, x0, x1, y, off, dy, hgt) {
-    const g = ctx.globalAlpha, n = 12, d = 5, Y = y(x0) + dy; ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, Y - 60); ctx.lineTo(x0 - 4, Y + 58); for (let i = 1; i <= 12; i++) { const x = x0 + i * 11; ctx.lineTo(x, y(x) + dy + 58 + 52 * Math.min(1, i / 4) + 2.4 * Math.sin(i * 2.3)); } ctx.lineTo(x0 + 132, 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Y - 900); ctx.lineTo(x0 - 4, Y - 900); ctx.closePath(); ctx.clip(); // (its dark underside begins as a point)
+    const g = ctx.globalAlpha, n = 12, d = 12, Y = y(x0) + dy; ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, Y - 60); ctx.lineTo(x0 - 4, Y + 58); for (let i = 1; i <= 12; i++) { const x = x0 + i * 13; ctx.lineTo(x, y(x) + dy + 58 + 52 * Math.min(1, i / 9) + 2.4 * Math.sin(i * 2.3)); } ctx.lineTo(x0 + 156, 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Y - 900); ctx.lineTo(x0 - 4, Y - 900); ctx.closePath(); ctx.clip(); // (its dark underside begins as a point)
     for (let i = 0; i < n; i++) { const a = x0 + i * d, S = k => { const u = k / n; return u * u * (3 - 2 * u); }; if (a >= x1) break; ctx.globalAlpha = g * (S(i + 1) - S(i)) / (1 - S(i)); this.slide(sp, a, i < n - 1 ? Math.min(x1, x0 + n * d) : x1, y, off, dy, hgt); }
     ctx.restore(); ctx.globalAlpha = g;
   },
@@ -83,12 +86,15 @@ const VDF = {
   },
   still: (x, y, t) => y + Math.sin(x * 0.02 + t * 1.6) * 1.8 + Math.sin(x * 0.05 - t * 1.1) * 1.2, // how it lies in a pool
   top(x) { const Q = VDW(); for (const r of Q.ramps) if (x > r[0] && x < r[1] + 8 && r[0] !== VDX.lip) return Math.min(x < r[0] + 9 ? Q.f(r[0]) : 1e9, Q.f(r[1] + 8) + 3); return Q.f(x); },
+  // where the running river's surface is; e, L: behind a pool that ends at e and lies at L
+  waves: (x, t) => Math.sin(x * 0.031 - t * 5.2) * 1.9 + Math.sin(x * 0.013 - t * 3.1) * 2.3,
+  run(x, t, e, L) { const r = VDW().f(x) + this.waves(x, t), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; },
   river(x0, x1, V, t) {
-    const Q = VDW(), a = Math.max(x0, V.x - 40), b = Math.min(x1, V.x + V.w + 40); if (b <= a) return; const w = x => Math.sin(x * 0.031 - t * 5.2) * 1.9 + Math.sin(x * 0.013 - t * 3.1) * 2.3;
+    const Q = VDW(), a = Math.max(x0, V.x - 40), b = Math.min(x1, V.x + V.w + 40); if (b <= a) return; const w = x => this.waves(x, t);
     ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; let from = a; const cuts = Q.ramps.filter(r => r[0] > a - 420 && r[0] < b), source = () => { // where it wells up out of the floor of the den: thin at first
       const P = []; for (let x = x0; x <= x0 + 200; x += 8) P.push(x, Q.f(x) + 98 * Math.pow((x - x0) / 200, 0.6)); ctx.beginPath(); ctx.moveTo(x0, Q.f(x0) - 40); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]); ctx.lineTo(P[P.length - 2], 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Q.f(x0) - 400); ctx.lineTo(x0, Q.f(x0) - 400); ctx.closePath(); return P;
     }, part = (p, q, o) => {
-      if (q - p < 1) return; const e = o.over, y = x => { const r = Q.f(x) + w(x), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, o.L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; }, lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 60) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
+      if (q - p < 1) return; const e = o.over, y = x => this.run(x, t, e, o.L), lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 60) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
       lay(this.body(), t * 190, -1, 104); if (S) { this.drift(p, q, y, t * 300, e); ctx.restore(); Quill.line(ctx, S, 6, this.K.crust, { wob: 0.6, seed: 4, a: 0.3, b: 0.2 }); Quill.line(ctx, S.map((v, i) => (i & 1 ? v - 3 : v)), 1.6, this.K.line, { wob: 0.4, seed: 5, a: 0.3, b: 0.3 }); } this.lip(p, q, y, t, 300); if (!S) this.drift(p, q, y, t * 300, e);
     }; let how = { thin: 1 };
     for (const r of cuts) {
@@ -98,12 +104,18 @@ const VDF = {
     }
     part(Math.max(from, a), b, how); this.spit(a, b, x => this.top(x), t); ctx.restore(); for (let x = Math.ceil(a / 240) * 240; x < b; x += 240) Lumen.lamp(x, this.top(x) - 10, 250, '#ff8a3c', 0.6);
   },
-  // the pools behind the jumps, before the land is drawn: they lie in it
-  pits(V, t) { const Q = VDW(); for (const r of Q.ramps) if (r[0] !== VDX.lip && r[1] > V.x - 60 && r[0] < V.x + V.w + 60) { const L = Q.f(r[1] + 8) + 3; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; this.level(r[0] - 30, r[1] + 60, L, Q.f((r[0] + r[1]) / 2) + 90 - L, t); ctx.restore(); } },
+  // the pools behind the jumps, before the land is drawn: they lie in it, and go on for a stretch under the river that leaves them
+  pits(V, t) { const Q = VDW(); for (const r of Q.ramps) if (r[0] !== VDX.lip && r[1] > V.x - 60 && r[0] < V.x + V.w + 60) { const e = r[1] + 8, L = Q.f(e) + 3, d = Q.f((r[0] + r[1]) / 2) + 90 - L; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; this.slide(this.body(), e - 2, e + 170, x => this.run(x, t, e, L), t * 34, -1, d < 230 ? Math.max(104, d + 16) : 150); this.level(r[0] - 30, e, L, d, t); ctx.restore(); } },
   level(x0, x1, y, d, t) {
     const f = x => this.still(x, y, t); if (d >= 230) { ctx.fillStyle = this.K.deep; ctx.fillRect(x0, y + 40, x1 - x0, d - 40); } this.slide(this.body(), x0, x1, f, t * 34, -1, d < 230 ? Math.max(104, d + 16) : 150); if (d >= 230) { const g = ctx.createLinearGradient(0, y + 50, 0, y + 110); g.addColorStop(0, rgbaOf(this.K.deep, 0)); g.addColorStop(1, this.K.deep); ctx.fillStyle = g; ctx.fillRect(x0, y + 50, x1 - x0, d - 50); } this.lip(x0, x1, f, t, 46); this.drift(x0, x1, f, 90 + t * 46, undefined, x1 - 20);
     // slow bubbles that swell and burst
     const V = Cam.view(); for (let k = Math.floor(x0 / 74); k * 74 < x1; k++) { const h = hash(k, 171), x = k * 74 + 12 + h % 50, u = (t * (0.35 + (h >>> 8) % 20 * 0.01) + (h >>> 13) % 100 / 100) % 1; if (x < x0 + 16 || x > x1 - 16 || x < V.x - 20 || x > V.x + V.w + 20) continue; const r = (5 + (h >>> 4) % 7) * Math.min(1, u * 1.5), yy = f(x); if (u < 0.78) { ctx.fillStyle = this.K.mid; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.fill(); ctx.fillStyle = this.K.hot; ctx.beginPath(); ctx.ellipse(x + r * 0.35, yy - r * 0.45, r * 0.3, r * 0.2, 0.6, 0, 6.3); ctx.fill(); ctx.strokeStyle = this.K.line; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.stroke(); } else { const e = (u - 0.78) / 0.22; ctx.fillStyle = this.K.lite; ctx.beginPath(); for (let i = 0; i < 5; i++) { const q = 3.6 + i * 0.52, X = x + Math.cos(q) * r * (1 + e), Y = yy + Math.sin(q) * r * (1 + e * 1.3) + e * e * 12, z = 1.8 * (1 - e * 0.6); ctx.moveTo(X + z, Y); ctx.arc(X, Y, z, 0, 6.3); } ctx.fill(); } }
+  },
+  // a thin sheet with a round front that creeps over the floor and joins the river where that wells up (the floor stays what it is)
+  sheet(a, b, t) {
+    const Q = VDW(), V = Cam.view(), end = 11712, x0 = Math.max(a, V.x - 40), x1 = Math.min(b, end, V.x + V.w + 40); if (x1 - x0 < 12) return; const K = this.K, h = x => 17 * Math.sqrt(clamp((b - x) / 46, 0, 1)) * Math.min(1, (end - x) / 90), y = x => { const H1 = h(x); return Q.f(x) + 4 - H1 + Math.sin(x * 0.045 - t * 6) * H1 * 0.09; }, T = [], B = []; for (let x = x0; ; x += 6) { const X = Math.min(x, x1); T.push(X, y(X)); B.push(X, Q.f(X) + 5); if (X >= x1) break; }
+    ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.save(); ctx.beginPath(); for (let i = 0; i < T.length; i += 2) ctx.lineTo(T[i], T[i + 1]); for (let i = B.length - 2; i >= 0; i -= 2) ctx.lineTo(B[i], B[i + 1]); ctx.closePath(); ctx.fillStyle = K.mid; ctx.fill(); ctx.clip(); this.slide(this.body(), x0, x1, x => Q.f(x) - 14, t * 190, 0, 104); this.drift(x0, x1, x => Q.f(x) - 12, t * 300, undefined, x1 - 20); ctx.restore();
+    this.lip(x0, x1, y, t, 300); Quill.line(ctx, B, 2, K.line, { wob: 0.3, seed: 5, a: 0.4, b: 0.2 }); if (b < end) Quill.line(ctx, [b - 20, y(b - 20), b - 7, y(b - 7), b - 1, y(b - 1), b, Q.f(b) + 5], 1.8, K.line, { smooth: true, wob: 0, a: 0.4, b: 0.2 }); this.spit(x0, x1 - 30, y, t); ctx.restore(); for (let x = Math.ceil(x0 / 240) * 240; x < x1; x += 240) Lumen.lamp(x, y(x) - 10, 230, '#ff9a4a', 0.8);
   },
   // drops that jump out of it here and there
   spit(a, b, y, t) {

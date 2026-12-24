@@ -26,7 +26,7 @@ Object.assign(MODES.dragon, {
   backdrop() {
     const st = G.mst, V = Cam.view(), cx = V.x + V.w / 2, cy = V.y + V.h / 2, q = this.at(cx), key = q.i + '|' + q.u;
     if (st.look !== key) { st.look = key; const o = {}; for (const n in q.l1) { const a = q.l0[n], b = q.l1[n]; o[n] = typeof b === 'number' ? a + (b - a) * q.u : Array.isArray(b) ? b.map((v, j) => a[j] + (v - a[j]) * q.u) : tMix(a, b, q.u); } Lumen.look(o); C.life = cx < 3200 ? 'birds' : ''; }
-    const ref = cx < 3260 ? 4470 : cx < 5160 ? 3790 : cx < 7566 ? 2480 : cx < 10500 ? 2440 : null, up = ref === null ? 0 : clamp((ref - cy) * 0.5, 0, 640), e = VD_EDGE.findIndex(b => b[0] > V.x - 260 && b[0] < V.x + V.w + 260), E = VD_EDGE[e], draw = (x, a, b) => { const p = this.at(x); ctx.save(); if (a > -30 || b < W + 30) { ctx.beginPath(); ctx.rect(a, -30, b - a, H + 60); ctx.clip(); } VDV.draw(p.set, cx - W / 2, up, p.K); ctx.restore(); };
+    const up = x => { const y = x < 3260 ? 4470 : x < 5250 ? 3790 : x < 7566 ? 2480 : x < 10492 ? 2440 : null; return y === null ? 0 : clamp((y - cy) * 0.5, 0, 640); }, e = VD_EDGE.findIndex(b => b[0] > V.x - 260 && b[0] < V.x + V.w + 260), E = VD_EDGE[e], draw = (x, a, b) => { const p = this.at(x); ctx.save(); if (a > -30 || b < W + 30) { ctx.beginPath(); ctx.rect(a, -30, b - a, H + 60); ctx.clip(); } VDV.draw(p.set, cx - W / 2, up(x), p.K); ctx.restore(); };
     if (E && E[0] > V.x && E[0] < V.x + V.w) { const X = Cam.sx(E[0]); draw(Math.min(cx, E[0] - 6), -40, X); draw(Math.max(cx, E[0] + 6), X, W + 40); } else draw(cx, -40, W + 40);
     if (E) { ctx.save(); ctx.translate(Cam.sx(E[0]), Cam.sy(VDW().f(E[0]) + E[2])); ctx.scale(Cam.z, Cam.z); blitSprite(VDV.pier(e), 0, 0); ctx.restore(); } this.next0(cx); this.back1(st, V); return true;
   },
@@ -80,7 +80,7 @@ Object.assign(MODES.dragon, {
     for (let y = 3870 - 160; y > top + 40; y -= 400) if (see(y - 10, y + 60)) for (const s of [-1, 1]) { const x = cx + s * 107; ctx.save(); ctx.translate(x, y); ctx.scale(s, 1); blitSprite(artSprite('vdArm', 34, 24, 4, 8, c => VDP.arm(c), 1.6), 0, 0); ctx.translate(21, 2); ctx.rotate(Math.sin(t * 1.3 + y + s) * 0.08); this.lan(); ctx.restore(); Lumen.lamp(x + s * 21, y + 22, 170, '#ffc470', 0.75); }
   },
   // the two caves in the cliff, where he puts his head out
-  cave(st, w) { const X = VDX, c = st.c, on = c.clip === w, x = X.cliff, k = VD_WIN.indexOf(w); ctx.save(); ctx.translate(x, w); blitSprite(artSprite('vdCave' + k, 400, 450, 20, 206, q => VDP.cave(q, k), 1.1), 0, 0); if (on) { ctx.save(); const P = VDP.caveShape(k ? 10 : 0); ctx.beginPath(); P.on(ctx); ctx.rect(-420, -420, 414, 700); ctx.clip(); ctx.translate(-x, -w); Cinder.draw(c); ctx.restore(); blitSprite(artSprite('vdCaveL' + k, 400, 450, 20, 206, q => VDP.caveLip(q, k), 1.1), 0, 0); } ctx.restore(); Lumen.lamp(x + 200, w + 70, 280, '#ff9a5a', on ? 1 : 0.6); Lumen.lamp(x + 330, w + 40, 120, '#ffc470', 0.6); },
+  cave(st, w) { const X = VDX, c = st.c, on = c.clip === w, x = X.cliff, k = VD_WIN.indexOf(w); ctx.save(); ctx.translate(x, w); blitSprite(artSprite('vdCave' + k, 400, 450, 20, 206, q => VDP.cave(q, k), 1.1), 0, 0); if (on) { ctx.save(); const P = VDP.caveShape(k ? 10 : 0); ctx.beginPath(); P.on(ctx); ctx.rect(-420, -420, 414, 700); ctx.rect(-8, k ? -100 : -110, 10, 336); ctx.clip(); ctx.translate(-x, -w); Cinder.draw(c); ctx.restore(); blitSprite(artSprite('vdCaveL' + k, 400, 450, 20, 206, q => VDP.caveLip(q, k), 1.1), 0, 0); } ctx.restore(); Lumen.lamp(x + 200, w + 70, 280, '#ff9a5a', on ? 1 : 0.6); Lumen.lamp(x + 330, w + 40, 120, '#ffc470', 0.6); },
   pillars(st, t) {
     const U = st.tub; for (let k = 0; k < 3; k++) { const x = VD_PIL[k] + 41, u = U.pil[k]; if (!Cam.see(x + 150, 2500, 420)) continue; const cr = u > 0 ? 1 : 1 - U.hp[k] / [4, 5, 3][k], dmg = Math.round(cr * 4) / 4, wob = k === U.k && U.wob > 0 && !u ? Math.sin(t * 50) * U.wob * 0.02 : 0; ctx.save(); ctx.translate(x, 2664 + 80 * (1 - u) ** 3 + (k === 2 ? 76 : 70) * u * u); ctx.rotate(u * u * (k === 2 ? 1.295 : 1.5708) + wob); blitSprite(this.pilPic(dmg), 0, 0); ctx.restore(); if (!u) { if (k < 2) { const d = (1 - U.hp[k] / [4, 5][k]) * 26; blitSprite(artSprite('vdWedge', 112, 70, 60, 60, c => VDP.wedge(c), 1.4), VD_PIL[k] - VD_WEDGE + d + 4, 2668); } Lumen.lamp(x - 42, 2664 - 200, 150, '#ffb870', 0.5); } } if (U.wob > 0) U.wob = Math.max(0, U.wob - 0.06);
     const B = U.barrel; if (B) { ctx.save(); ctx.translate(B.x, B.y); ctx.rotate(B.rot); blitSprite(this.pepPic(), 0, 0); ctx.restore(); if (B.s === 'sit' && U.s === 'suck') Lumen.lamp(B.x, B.y, 90, '#ffd060', 0.6 + 0.3 * Math.sin(t * 9)); }
@@ -108,7 +108,7 @@ Object.assign(MODES.dragon, {
     const [x, y] = VDX.gong, E = st.tee, g = E.gong || 0, k = g > 0 && g < 5 ? Math.sin(g * 26) * 14 * Math.exp(-g * 1.1) : Math.sin(t * 0.9) * 1.2, fy = VDW().f(x) + 8; if (!Cam.see(x, y + 100, 420)) return; blitSprite(artSprite('vdArch', 600, 620, 300, 600, c => { c.scale(1.24, 1.24); VDP.arch(c); }, 1), x, fy); for (const s of [-1, 1]) VDP.chain(x + s * 50, fy - 436, x + s * 41 + k * 0.6, y - 58); ctx.save(); ctx.translate(x + k, y); ctx.rotate(k * 0.006); blitSprite(artSprite('vdGong', 170, 170, 85, 85, c => VDP.gong(c), 1.6), 0, 0); ctx.restore(); Lumen.lamp(x, y, 230, '#ffd070', 0.8 + (g > 0 && g < 2 ? 0.6 : 0));
     for (const s of [-1, 1]) { VDP.chain(x + s * 100, fy - 452, x + s * 100, fy - 420); ctx.save(); ctx.translate(x + s * 100, fy - 422); ctx.rotate(Math.sin(t * 1.2 + s) * 0.08); ctx.scale(1.3, 1.3); this.lan(); ctx.restore(); Lumen.lamp(x + s * 100, fy - 396, 150, '#ffc470', 0.7); }
   },
-  door0(st) { const o = st.den.open; if (!Cam.see(10500, 1700, 300)) return; ctx.save(); ctx.translate(10512, 1826 - o * 226); blitSprite(artSprite('vdSlab', 90, 270, 45, 256, c => VDP.portal(c), 1.2), 0, 0); ctx.restore(); },
+  door0(st) { const o = st.den.open; if (!Cam.see(10500, 1700, 300)) return; ctx.save(); ctx.translate(10512, 1826 - o * 250); blitSprite(artSprite('vdSlab', 90, 270, 45, 256, c => VDP.portal(c), 1.2), 0, 0); ctx.restore(); },
   den0(st, t) {
     const X = VDX, Q = VDW(); if (!Cam.see(11200, 1700, 900)) return; const y = Q.f(X.table);
     // his banner, garlands, balloons
@@ -118,7 +118,7 @@ Object.assign(MODES.dragon, {
     for (const x of [10700, 10990, 11270, 11560]) { Lumen.lamp(x, 1640, 260, '#ffc878', 0.75); }
   },
   tail0(st) { const D = st.den, u = D.drop || 0; if (!u || D.hp <= 0 || st.part !== 'den') return; const x = VDX.tail, y = VDW().f(x) + 4 - (1 - u * u) * 560, d = Math.ceil((9 - D.hp) / 2) / 5; ctx.save(); ctx.translate(x + (D.hp < 9 && st.h[1].sw > 0 ? Math.sin(G.clock * 60) * 1.6 : 0), y); blitSprite(this.slabPic(d), 0, 0); ctx.restore(); },
-  flood(st, t) { const f = st.den.flood; if (!f || st.part !== 'den') return; const V = Cam.view(), top = 1850 - f * 44; VDF.level(V.x - 20, V.x + V.w + 20, top, V.y + V.h + 20 - top, t); for (let k = 0; k < 4; k++) Lumen.lamp(V.x + (k + 0.5) * V.w / 4, top, 260, '#ff9a4a', 1); },
+  flood(st, t) { if (st.den.flood && Cam.view().x < 11720) VDF.sheet(10420, st.part === 'den' ? 10440 + st.den.flood * 1190 : 1e6, t); },
 
   /* ----- the race ----- */
   // the far bank: low shelves of the rock that the river has cut into
@@ -138,7 +138,7 @@ Object.assign(MODES.dragon, {
   // the big one that comes after them
   wave0(st, t) { if (st.race.leg < 2 || !st.wave || st.part !== 'surf') return; const Q = VDW(), w = Math.min(st.wave, VDX.lip - 150), V = Cam.view(); if (w < V.x - 260) return; const F = x => Q.f(Math.min(x, VDX.lip - 10)); VDF.wave(w, x => Math.min(F(x), VDF.top(Math.min(x, VDX.lip - 10))), 336, t, V); if (Math.random() < 0.7) FX.sparks(w + 110, F(w) - 290, 1, '#ffd060', 0.4, 1.2, 260); Lumen.lamp(w, F(w) - 170, 420, '#ff9a4a', 1); Lumen.lamp(w + 90, F(w) - 60, 260, '#ffb050', 0.8); },
   // the lava ends in the village pond, in a cloud of steam
-  water(st, t, V) { const x = VDX.lip + 22, y = VDW().home + 14; if (x < V.x - 260 || x > V.x + V.w + 260) return; QWater.splash(x, y, 74, t, { deep: '#7d98a6', mid: '#a9bdc6', lite: '#dfe6e4', foam: '#f4efe4', line: '#41525e' }); if (Math.random() < 0.5) FX.smoke(x + _fxR(-30, 60), y - 8, 1, 'rgba(226,232,238,0.42)', 26); Lumen.lamp(x, y - 20, 240, '#ff9a4a', 0.6); },
+  water(st, t, V) { const x = VDX.lip + 22, y = VDW().home + 14; if (x < V.x - 260 || x > V.x + V.w + 260) return; QWater.splash(x, y, 74, t, VDF.WATER); if (Math.random() < 0.5) FX.smoke(x + _fxR(-30, 60), y - 8, 1, 'rgba(226,232,238,0.42)', 26); Lumen.lamp(x, y - 20, 240, '#ff9a4a', 0.6); },
 
   /* ----- fire ----- */
   aim(st, t) { // before he blows: where it will go
@@ -181,7 +181,7 @@ Object.assign(MODES.dragon, {
         if (u < 0.45) { const z = k * 19 * (1 - u * 0.9), a0 = R(0, 6); for (const [m, col] of [[1.24, VDI], [1, '#fff8e4'], [0.55, q.col]]) { ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = a0 + i / 16 * 6.283, r = z * m * (i & 1 ? 0.52 : 0.86 + (hash(i, q.s) % 100) / 260); ctx.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); } }
       } else if (q.kind !== 'splat') {
         const puff = q.kind === 'puff'; for (const late of puff ? [1] : [1, 0]) for (let i = 0; i < 9; i++) { const a = (i + R()) / 9 * 6.283, d = R(12, 58) * k, v = late ? clamp((u - (puff ? 0 : 0.12)) / 0.88, 0, 1) : clamp(u / 0.55, 0, 1), e = 1 - (1 - v) * (1 - v), r = k * R(15, 27) * (late ? 0.6 + 0.9 * e : Math.sin(Math.min(1, v * 1.15 + 0.12) * 3.1416) * 1.15); if (v <= 0 || v >= 1) continue; const X = q.x + Math.cos(a) * d * e, Y = q.y + Math.sin(a) * d * 0.8 * e - (late ? 46 : 14) * k * v; if (late) this.puff(X, Y, r, i + q.s, puff ? q.col : 'smoke', Math.min(1, (1 - v) * 1.7) * 0.9, (hash(i, q.s) % 100 / 100 - 0.5) * 0.8 + v * (i & 1 ? 0.35 : -0.35)); else QWater.foam(X, Y, r, i + q.s, VDF.FALL, 1, a + v * (i & 1 ? 0.8 : -0.8)); }
-      } else for (let i = 0; i < 5; i++) { const d = (i - 2) * 13 * k, h = Math.sin(Math.min(1, u * 1.2) * 3.1416), r = k * R(9, 15) * (1.1 - Math.abs(i - 2) * 0.18) * h; QWater.foam(q.x + d * (0.6 + 0.7 * u), q.y - r * 0.7 - (2 - Math.abs(i - 2)) * 7 * k * h, r, i + q.s, VDF.FALL, 1, 0); }
+      } else for (let i = 0; i < 5; i++) { const d = (i - 2) * 13 * k, h = Math.sin(Math.min(1, u * 1.2) * 3.1416), r = k * R(9, 15) * (1.1 - Math.abs(i - 2) * 0.18) * h; QWater.foam(q.x + d * (0.6 + 0.7 * u), q.y - r * 0.7 - (2 - Math.abs(i - 2)) * 7 * k * h, r, i + q.s, q.col === 'water' ? VDF.WATER : VDF.FALL, 1, 0); }
     }
   },
   bits(st, t) {
@@ -218,7 +218,7 @@ Object.assign(MODES.dragon, {
   },
   dragon0(st, t) { // Cinder, and the cake if he has it
     const c = st.c; if (c.clip !== null || !Cam.see(c.x, c.y - 120, 420)) return; const n = st.cake.at === 'back' && st.part !== 'party' ? Math.round(6 + st.got / VDW().max * 15) : st.cake.at === 'arms' ? 8 : 0; c.load = n ? () => VDP.whole(n, n === 8 ? 0 : 0.8, t, 0, 0, 0.62) : null; Cinder.draw(c);
-    if (c.y > 0 && c.fly && Math.random() < 0.08) FX.sparks(c.x + 60 * -c.face, c.y - 40, 1, '#ffb04a', 1.57, 1, 60); Lumen.lamp(c.x - 40 * -c.face * -1, c.y - 150, 230, '#ffd8b0', 0.42); if (c.cry && Math.random() < 0.3) { const p = Cinder.head(c); FX.splash(p.x + _fxR(-10, 10), p.y + 6, 0.16, '#bfe9ff'); }
+    if (c.y > 0 && c.fly && Math.random() < 0.08) FX.sparks(c.x + 60 * -c.face, c.y - 40, 1, '#ffb04a', 1.57, 1, 60); Lumen.lamp(c.x - 40 * -c.face * -1, c.y - 150, 230, '#ffd8b0', 0.42); if (c.cry && Math.random() < 0.3) { const p = Cinder.head(c); fxAdd({ kind: 'drop', x: p.x + _fxR(-14, 14), y: p.y + 6, vx: _fxR(-50, 50), vy: _fxR(-110, -30), life: _fxR(0.5, 0.8), col: Math.random() < 0.5 ? '#d6e8ec' : '#9fc3cf', size: _fxR(2, 3.4), grav: 900 }); }
   },
   // the village's fireworks: a rocket climbs from behind the roofs on a line of sparks, then opens in strokes of the brush that
   // reach out, bend down and go out from the inside (three kinds: a full flower, a ring round a small heart, a palm)
@@ -254,7 +254,7 @@ Object.assign(MODES.dragon, {
   rckPic: k => artSprite('vdRck' + k, 80, 80, 40, 40, c => VDP.roller(c, k), 1.5),
   LATER: [
     [-1e9, 1300, M => { M.stock(); for (const n in CinArt.has) CinArt.sp(n); }], [1300, 3260, M => { for (let k = 0; k < 3; k++) M.rckPic(k); }],
-    [5900, 7500, M => { M.pepPic(); for (let k = 0; k < 5; k++) M.pilPic(k / 4); }], [10480, 11900, M => { for (let k = 0; k < 5; k++) M.slabPic(k / 5); }], [27310, 36020, () => { VDF.crest(); VDF.hill(); }],
+    [5900, 7500, M => { M.pepPic(); for (let k = 0; k < 5; k++) M.pilPic(k / 4); }], [10480, 11900, M => { for (let k = 0; k < 5; k++) M.slabPic(k / 5); }], [27310, 36020, () => { VDF.crest(); VDF.hill(); for (let i = 0; i < 6; i++) QWater.lump(i, VDF.WATER); }],
   ],
   scout(st) { this.backdrop(); const V = Cam.view(); VD_EDGE.forEach((b, i) => { if (b[0] > V.x - 260 && b[0] < V.x + V.w + 260) VDV.pier(i); }); const told = st.told || (st.told = {}); this.LATER.forEach(([a, b, fn], i) => { if (told[i] || b < V.x || a > V.x + V.w) return; told[i] = true; Quill.bare(() => fn(this)); }); },
   draw() {
@@ -281,7 +281,7 @@ Object.assign(MODES.dragon, {
 
   hud() {
     const st = G.mst, Q = VDW(); Lens.time(false); HUD.count(0, a => { a.save(); a.translate(0, 9); a.scale(0.74, 0.74); VDP.stick(a, 2); a.fillStyle = '#ffb63c'; a.beginPath(); a.ellipse(0.5, -30, 3.6, 6, 0, 0, 6.3); a.fill(); a.restore(); }, st.got, Q.max); if (G.mode !== 'play') return;
-    if (st.part === 'slope' && st.sl.s === 1 && !st.goal) for (let i = 0; i < 3; i++) { const p = [Cam.sx(st.c.x) + (i - 1) * 30, Cam.sy(st.c.y - 356)]; ctx.fillStyle = 'rgba(16,18,24,0.72)'; circle(p[0], p[1], 12); ctx.fill(); ctx.fillStyle = i < st.ret ? '#ffc43d' : 'rgba(255,255,255,0.22)'; circle(p[0], p[1], 8); ctx.fill(); if (i < st.ret) { ctx.strokeStyle = VDI; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(p[0] - 4, p[1]); ctx.lineTo(p[0] - 1, p[1] + 3.4); ctx.lineTo(p[0] + 4.4, p[1] - 3.6); ctx.stroke(); } }
+    if (st.part === 'slope' && st.sl.s === 1 && !st.goal) for (let i = 0; i < 3; i++) { const x = Cam.sx(st.c.x), p = [x + (i - 1) * 30, Math.max(x > W - 210 ? 98 : 26, Cam.sy(st.c.y - 356))]; ctx.fillStyle = 'rgba(16,18,24,0.72)'; circle(p[0], p[1], 12); ctx.fill(); ctx.fillStyle = i < st.ret ? '#ffc43d' : 'rgba(255,255,255,0.22)'; circle(p[0], p[1], 8); ctx.fill(); if (i < st.ret) { ctx.strokeStyle = VDI; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(p[0] - 4, p[1]); ctx.lineTo(p[0] - 1, p[1] + 3.4); ctx.lineTo(p[0] + 4.4, p[1] - 3.6); ctx.stroke(); } }
     if (st.part === 'surf') { for (let i = 0; i < 3; i++) { const x = W / 2 + (i - 1) * 40, y = 28, w = st.race.won && st.race.won[i], z = st.race.leg === i + 1 && st.t - (st.race.pop || 0) < 0.5 ? 1.4 : 1; ctx.fillStyle = 'rgba(16,18,24,0.72)'; circle(x, y, 16 * z); ctx.fill(); ctx.fillStyle = w === undefined ? 'rgba(255,255,255,0.2)' : PCOL[w]; circle(x, y, 11.5 * z); ctx.fill(); text(w === undefined ? String(i + 1) : w ? 'B' : 'P', x, y + 0.5, 13, w === undefined ? C.paper : '#ffffff', 'center'); } }
     // where to go
     const E = st.tee, p = st.h[0], b = st.h[1]; if (st.part === 'golf' && !st.hush && (E.k === 0 && E.bridge > 0 || E.k === 1 && E.lift)) { for (const h of st.h) if (E.k ? h.y > 1900 && Math.abs(h.x - 8928) > 40 : h.x < 8560) HUD.point(E.k ? 8928 : 8620, E.k ? (E.liftY || 2436) - 30 : 2410, { id: h.k }); }

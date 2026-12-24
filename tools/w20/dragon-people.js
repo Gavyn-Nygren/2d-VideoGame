@@ -48,7 +48,7 @@ function people({ kind, seat, seed, part }) {
     // the prompt over the head
     const tip = S.tips[0], key = tip && tip[2]; if (key !== M.key || M.kt > 5) { M.key = key; M.kt = 0; M.obeys = R() < K.obey; } M.kt += DT; if (key) M.up[key] = (M.up[key] || 0) + DT; const told = tip && M.up[key] > (K.late || 0) && M.obeys; // (late: has to see it for a while, all in all)
     const br = S.br, danger = br && Math.abs(br.x - h.x) < 900;
-    if (me === 0 && told && /Shield/.test(key)) M.sh = 0.9; M.sh = (M.sh || 0) - DT; if (M.sh > 0 && S.br) M.sh = Math.max(M.sh, 0.3); // (holds it till the fire is out)
+    if (me === 0 && told && /Shield/.test(key)) M.sh = 0.9; M.sh = (M.sh || 0) - DT; if (M.sh > 0 && (S.br || st.part === 'lift' && S.balls.length)) M.sh = Math.max(M.sh, 0.3); // (holds it till the fire is out, or the last stone is down)
     if (me === 0 && danger && (M.sh > 0 || told)) { const d = br.x > h.x ? 1 : -1; if (h.face !== d && Math.abs(br.x - h.x) > 30) out[d > 0 ? 'right' : 'left'] = true; out.act = true; if (st.part !== 'lift' && K.wait < 1 && kind === 'push') out.right = true; feet(); return out; }
     if (me === 0 && M.sh > 0) { out.act = true; return out; }
     if (me === 1 && danger && K.obey > R() * 0.4 + 0.3 && M.obeys !== false) { const d = br.x > o.x ? 1 : -1; go(o.x - d * 34, 12); feet(); return out; }
