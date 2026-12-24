@@ -548,7 +548,7 @@ function tthTroyBellStep(st, dt) {
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
     const g = b.g;
     if (g && g.state === 'asleep') { g.state = 'rest'; g.t = 1.6; g.asleep = false; st.pops.push({ x: g.x, y: g.py - 78, text: 'Huh?!', col: '#ffffff', size: 18, t: -0.5 }); }
-    tthNews(st, 'The Thief woke a guard with the bell!', false, 2.8);
+    tthNews(st, 'The Thief woke a guard with the gong!', false, 2.8);
     ph.laughT = 1.4;
   }
   if (bl.t >= K.bellTele + 1.2) ph.bell = null;
