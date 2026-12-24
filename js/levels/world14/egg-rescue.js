@@ -604,7 +604,7 @@ MODES.eggrescue = {
     Object.assign(st, { phase: 'walk', part: -1, t: 0, lock: 2.5, drops: 0, falls: 0, tosses: 0, best: 0, ck: 0, words: [], reset: null, S: [], shake: 0, tilt: 0, swoops: [], sw: 0, thN: 0, slowT: 0, end: 0, told: {},
       H: [0, 1].map(i => ({ id: i, x: i ? 280 : 408, y: 800, vx: 0, vy: 0, bvx: 0, on: null, coy: 0, lift: 0, low: 0, flick: 0, jb: 0, act: false, jump: false, inX: 0, stun: 0 })),
       egg: { m: 'thief', x: 900, y: 700, vx: 0, vy: 0, s: 0, v: 0, rot: 0, t: 0, sq: 0, crack: 0 }, th: { m: 'intro', x: 1000, y: 0, vx: -300, vy: 0, t: 0, dir: -1 },
-      vents: E.vents.map(([x, ph]) => ({ x, ph, t: ph })), plates: E.plates.map(q => ({ ...q, Y: q.y })), spans: E.gaps.map(() => 0), trunks: [], bronto: E.bronto.map(b => ({ ...b, n: 0, look: 0 })), gramps: { y: E.gramps.y0, up: 0, moo: false },
+      vents: E.vents.map(([x, ph]) => ({ x, ph, t: ph })), plates: E.plates.map(q => ({ ...q, Y: q.y })), spans: E.gaps.map(() => 0), trunks: [], noses: 0, bronto: E.bronto.map(b => ({ ...b, n: 0, out: 0, look: 0 })), gramps: { y: E.gramps.y0, up: 0, moo: false },
       planks: Array.from({ length: E.bridge.n }, (_, i) => ({ x: E.bridge.x0 + 20.6 + i * 41.3, y: 640, f: 0, v: 0, t: -1 })), rex: { on: false, done: false, x: E.rex.x, y: 640, run: 0, jaw: 0, t: 0, step: 0 }, volcano: 0,
       herd: { on: false, x: E.herd.x0, v: 0, t: 0, i: 0, list: [], haz: [], stop: false }, baby: null });
     this.gather(st); const land = id => E.lands.find(l => l.id === id); this.land = x => { const l = E.lands.find(l => x >= l.x0 && x <= l.x1); return l ? l.f(x) : null; };
@@ -647,10 +647,10 @@ MODES.eggrescue = {
   },
 
   // ---------- what there is to stand on, this very moment
-  brontoPts(b) { const k = b.s / 100, n = b.n; return { k, tail: [[-242, -95, 4], [-196, -95, 9], [-150, -93, 15], [-106, -87, 23], [-66, -80, 30]], neck: [[46, -85, 24], [92, -98 + n * 0.3, 16], [142, -107 + n * 0.7, 13], [190, -109 + n, 12.5]] }; },
+  brontoPts(b) { const k = b.s / 100, n = b.n, o = b.out; return { k, tail: [[-242, -95, 4], [-196, -95, 9], [-150, -93, 15], [-106, -87, 23], [-66, -80, 30]], neck: [[46, -85, 24], [92 + o * 0.3, -98 + n * 0.3, 16], [142 + o * 0.7, -107 + n * 0.7, 13], [190 + o, -109 + n, 12.5]] }; },
   surfaces(st) {
     const L = st.S0.slice(), E = EGGR;
-    for (const b of st.bronto) { if (Math.abs(b.x - st.mid) > 1300) continue; const q = this.brontoPts(b), P = q.tail.concat([[-26, -74, 36], [14, -74, 37]], q.neck, [[196, -110 + b.n, 13], [226, -108 + b.n, 11]]).map(([x, y, r]) => [b.x + b.dir * x * q.k, b.y + (y - r) * q.k + 2]); if (b.dir < 0) P.reverse(); L.push({ k: 'bronto', b, x0: P[0][0], x1: P[P.length - 1][0], f: this.poly(P), vx: 0 }); }
+    for (const b of st.bronto) { if (Math.abs(b.x - st.mid) > 1300) continue; const q = this.brontoPts(b), P = q.tail.concat([[-26, -74, 36], [14, -74, 37]], q.neck, [[196 + b.out, -110 + b.n, 13], [226 + b.out * 1.9, -108 + b.n, 11]]).map(([x, y, r]) => [b.x + b.dir * x * q.k, b.y + (y - r) * q.k + 2]); if (b.dir < 0) P.reverse(); L.push({ k: 'bronto', b, x0: P[0][0], x1: P[P.length - 1][0], f: this.poly(P), vx: 0 }); }
     if (Math.abs(st.mid - 4540) < 1200) L.push({ k: 'gramps', x0: E.gramps.x0, x1: E.gramps.x1 + 4, f: x => st.gramps.y + Math.abs(x - 4540) * 0.03, vx: 0 });
     if (Math.abs(st.mid - 5700) < 1400) for (const q of st.plates) L.push({ k: 'plate', q, x0: q.x, x1: q.x + q.w, f: () => q.Y, vx: 0 });
     E.gaps.forEach(([a, b, y], i) => { if (st.trunks[i]) L.push({ k: 'trunk', x0: a - 24, x1: b + 24, f: x => y - 9 * Math.min(1, Math.min(x - a + 24, b + 24 - x) / 14), vx: 0 }); });
@@ -738,7 +738,8 @@ MODES.eggrescue = {
   // ---------- giants, stones, steam
   machines(st, dt) {
     const E = EGGR, [F, B] = st.H, on = k => c => c.on && c.on.k === k, t = st.t;
-    for (const b of st.bronto) { const here = st.H.some(c => c.on && c.on.b === b), n = -4 + Math.sin(t * 1.05 + b.a) * 17; b.n += (n - b.n) * Math.min(1, dt * 3); b.look = approach(b.look, here ? 1 : 0, dt * 2); if (here && !b.said) { b.said = true; Sfx.play('egMoo'); } }
+    // whoever falls in between the two long necks twice finds them nose to nose: then one walks across
+    for (const b of st.bronto) { b.out = approach(b.out, st.noses > 1 ? 10.5 : 0, dt * 8); const here = st.H.some(c => c.on && c.on.b === b), n = -4 + Math.sin(t * 1.05 + b.a) * 17; b.n += (n - b.n) * Math.min(1, dt * 3); b.look = approach(b.look, here ? 1 : 0, dt * 2); if (here && !b.said) { b.said = true; Sfx.play('egMoo'); } }
     const g = st.gramps, both = on('gramps')(F) && on('gramps')(B); if (both && g.up <= 0 && st.egg.m === 'leaf') { g.go = true; if (!g.moo) { g.moo = true; Sfx.play('egMoo'); FX.splash(4470, E.water, 1.6); this.word('Hold on!', st.mid, F.y - 100, '#ffe9b0', 22); } } if (!both && g.up < 1 && !on('gramps')(F) && !on('gramps')(B) && F.x < 4640) g.go = false;
     g.up = clamp(g.up + dt * (g.go ? 0.2 : -0.3), 0, 1); const u = g.up * g.up * (3 - 2 * g.up); g.y = E.gramps.y0 + (E.gramps.y1 - E.gramps.y0) * u + (g.up > 0 && g.up < 1 ? 0 : Math.sin(t * 1.4) * (g.up ? 1 : 3));
     if (st.mid > 5200) st.calm = Math.max(st.calm || 0, st.mid < 6190 ? Math.min(4, this.tries(st)) : 0); st.swell = approach(st.swell === undefined ? 40 : st.swell, 40 - 9.25 * (st.calm || 0), dt * 30);
@@ -831,7 +832,7 @@ MODES.eggrescue = {
   // how often they had to go back to the stone they are at now. Each time makes the place a little easier: the T. rex runs slower
   // there, the hot springs calm down until one can walk across their stones. After three falls into the same gap a log lies over it
   tries: st => (st.againAt === st.ck ? st.again : 0),
-  fail(st, why) { if (st.reset) return; st.falls++; st.again = this.tries(st) + 1; st.againAt = st.ck; const g = EGGR.gaps.findIndex(([a, b]) => st.H.some(c => c.x > a - 12 && c.x < b + 12)); if (g >= 0) st.spans[g]++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
+  fail(st, why) { if (st.reset) return; st.falls++; st.again = this.tries(st) + 1; st.againAt = st.ck; const g = EGGR.gaps.findIndex(([a, b]) => st.H.some(c => c.x > a - 12 && c.x < b + 12)); if (g >= 0) st.spans[g]++; if (st.H.some(c => c.x > 2860 && c.x < 3060)) st.noses++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
   goBack(st) {
     for (const w of G.particles) if (w.kind === 'word') w.life = 0; // (or the picture jumps back and leaves half a word at its edge)
     st.trunks = st.spans.map(n => n > 2);
