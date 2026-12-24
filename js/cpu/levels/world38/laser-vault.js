@@ -18,7 +18,7 @@
   const M = () => MODES.spyvault;
   cpuBrain('spyvault', {
     noIdleStop: true, // (while it holds the mirror or the lever, a person may have nothing to press)
-    reset(s) { s.commit = false; s.chk = 0; s.ok = false; s.tapT = 0; s.openT = 0; s.sayT = 0; },
+    reset(s) { s.commit = false; s.chk = 0; s.ok = false; s.tapT = 0; s.openT = 0; s.sayT = 0; s.stay = false; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.ag || info.intro || (st.state !== 'go' && st.state !== 'run') || st.waiting) return out;
@@ -45,6 +45,10 @@
       if (P.to == null) return out;
       const dx = P.to - a.x, dir = Math.sign(dx);
       if (Math.abs(dx) < 3) { s.commit = false; return out; }
+      // a long way ahead of a person who is busy back there (a case, a slow start): it stops where it is safe and lets them come up,
+      // so that they are never held back by how far the two may be apart
+      s.stay = !info.partnerCpu && !st.coin && dir > 0 && a.ground && !a.mirror && !a.duck && s.commit !== P.step && ['go', 'case', 'time', 'hold', 'waitOpen'].includes(P.why) && a.x - b.x > (s.stay ? 230 : 330) && (s.stay || m.safeToLower(st, a));
+      if (s.stay) return out;
       const speed = isMir ? (a.mirror ? S.slow : S.walk) : (P.pose === 'duck' ? S.crawl : S.run);
       // timed beams: wait at the safe spot until the whole crossing is clear, then commit
       if (P.why === 'time') {

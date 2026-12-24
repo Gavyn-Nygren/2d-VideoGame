@@ -379,6 +379,15 @@
     return { x: (i.right ? 1 : 0) - (i.left ? 1 : 0), y: (i.down ? 1 : 0) - ((i.jump || i.up) ? 1 : 0), act: !!i.act, k: { l: !!i.left, r: !!i.right, u: !!(i.jump || i.up), d: !!i.down } };
   }
   const partnerOf = (st, a) => st.ag[1 - a.id];
+  // the leash holds back whoever is ahead, never the one who comes after along the way: where the way first leads down and away
+  // from a partner who has run on, it used to stop the one behind for good (in the Furnace Run, with the fire at their heels)
+  function comesAfter(st, a, o, dx, dy) {
+    const c = cellOf(a.x, a.y), n = (c.c + dx) + (c.r + dy) * st.L.cols, i = c.c + c.r * st.L.cols;
+    if (st.fire && st.fire.on) return fireDist(st, a.x, a.y) < fireDist(st, o.x, o.y) && st.fire.D[n] > st.fire.D[i];
+    const P = plan(st).ag[a.id]; if (a.step > o.step || !P || !P.to) return false;
+    const D = bfs(st, P.to[0], P.to[1], a), b = cellOf(o.x, o.y), d = D[b.c + b.r * st.L.cols];
+    return D[n] >= 0 && D[n] < D[i] && (a.step < o.step || d >= 0 && d < D[i]);
+  }
   // (paint) a word, or any effect, at a spot of the ducts
   const A = () => SPY.art, word = (st, x, y, t, col, size) => A().word(st, x, y, t, col, size);
   function makeNoise(st, n, x, y, why) {
@@ -431,14 +440,14 @@
         if (Math.abs(a.y - my) > 0.5) return false;
         const nx = a.x + dx * step, beyond = (nx - mx) * dx > 0;
         if (beyond && !passable(st, cc.c + dx, cc.r, a)) { if ((a.x - mx) * dx < 0) { a.x = mx; return true; } bump(st, a, cc.c + dx, cc.r); return false; }
-        if (Math.hypot(nx - o.x, a.y - o.y) > S.leash && Math.hypot(nx - o.x, a.y - o.y) > Math.hypot(a.x - o.x, a.y - o.y)) { a.leashT = (a.leashT || 0) + dt; return false; }
+        if (Math.hypot(nx - o.x, a.y - o.y) > S.leash && Math.hypot(nx - o.x, a.y - o.y) > Math.hypot(a.x - o.x, a.y - o.y) && !comesAfter(st, a, o, dx, 0)) { a.leashT = (a.leashT || 0) + dt; return false; }
         a.x = nx; return true;
       }
       if (Math.abs(a.x - mx) > 0.5) return false;
       const ny = a.y + dy * step, beyond = (ny - my) * dy > 0;
       if (dy < 0 && chAt(st, cc.c, cc.r - 1) === 'v' && beyond) return false;
       if (beyond && !passable(st, cc.c, cc.r + dy, a)) { if ((a.y - my) * dy < 0) { a.y = my; return true; } bump(st, a, cc.c, cc.r + dy); return false; }
-      if (Math.hypot(a.x - o.x, ny - o.y) > S.leash && Math.hypot(a.x - o.x, ny - o.y) > Math.hypot(a.x - o.x, a.y - o.y)) { a.leashT = (a.leashT || 0) + dt; return false; }
+      if (Math.hypot(a.x - o.x, ny - o.y) > S.leash && Math.hypot(a.x - o.x, ny - o.y) > Math.hypot(a.x - o.x, a.y - o.y) && !comesAfter(st, a, o, 0, dy)) { a.leashT = (a.leashT || 0) + dt; return false; }
       a.y = ny; return true;
     };
     // line up for a turn a few px early, then go
@@ -452,6 +461,11 @@
     if (!moved && w.x) {
       if (Math.abs(a.y - my) <= S.turn) { a.y = my; moved = tryAxis(w.x, 0); }
       else if (Math.abs(a.y - my) <= Z / 2) { const d = Math.sign(my - a.y); if (Math.abs(a.y - my) < step) a.y = my; else a.y += d * step; moved = true; }
+    }
+    // (at a run nobody stops on the spot: whoever ran one cell past a turning, or asks for it one cell early, is brought to it)
+    if (!moved && hot && !!w.x !== !!w.y) for (const s of [-1, 1]) {
+      const [ox, oy] = w.y ? [s, 0] : [0, s]; if (passable(st, cc.c + (w.x || 0), cc.r + (w.y || 0), a) || !passable(st, cc.c + ox, cc.r + oy, a) || !passable(st, cc.c + ox + (w.x || 0), cc.r + oy + (w.y || 0), a)) continue;
+      if (w.y) a.y = my; else a.x = mx; moved = tryAxis(ox, oy); break;
     }
     if (!moved) return;
     a.leashT = 0;
@@ -490,7 +504,7 @@
       return;
     }
     // a panel
-    for (const p of st.L.panels) if (!p.done && cellOf(a.x, a.y).c === p.hc && cellOf(a.x, a.y).r === p.hr && Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) < 12) {
+    for (const p of st.L.panels) if (!p.done && cellOf(a.x, a.y).c === p.hc && cellOf(a.x, a.y).r === p.hr && Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) < 20) {
       if (p.kind === 'close' && !doorAt(st, st.L.doors[p.target].c, st.L.doors[p.target].r).open) continue;
       // (a door is never shut in the partner's face: nothing on their side opens it again)
       if (p.kind === 'close' && !bothPast(st, p)) { if (!(st.waitT > G.time)) { st.waitT = G.time + 1.5; word(st, a.x, a.y - 26, 'Wait for ' + ['Pip', 'Bo'][1 - a.id] + '!', '#ffd0c8', 20); } continue; }
@@ -525,7 +539,7 @@
       f.ang += (f.stopT > 0 ? 0.6 : 14) * dt;
     }
   }
-  function hackStep(st) { if (st.hack) { const p = st.L.panels[st.hack.p], a = st.ag[st.hack.who]; if (Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) > 14 || p.kind === 'close' && !bothPast(st, p)) st.hack = null; } }
+  function hackStep(st) { if (st.hack) { const p = st.L.panels[st.hack.p], a = st.ag[st.hack.who]; if (Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) > 24 || p.kind === 'close' && !bothPast(st, p)) st.hack = null; } }
   function lights(st, dt) {
     const lt = st.ag[st.lightId];
     for (const p of st.L.panels) if (inCone(st, p.px, p.py)) st.litT[p.id] = st.T;
@@ -863,7 +877,7 @@
         if (!a.cover && grateRisk(st, a, 0)) { say('act', 'Cover it!'); continue; }
         if (Pa.why === 'shine' && st.hack && !readable(st, st.L.panels[st.hack.p])) { const d = DIRS[st.L.panels[st.hack.p].ld]; say(d[0] > 0 ? 'right' : d[0] < 0 ? 'left' : d[1] > 0 ? 'down' : 'jump', 'Light!'); continue; }
       } else if (!st.hack) {
-        if ((Pa.why === 'hack' || Pa.why === 'close') && atCell(a, Pa.to[0], Pa.to[1], 14)) { say('act', Pa.why === 'close' ? 'Shut it' : 'Hack'); continue; }
+        if ((Pa.why === 'hack' || Pa.why === 'close') && atCell(a, Pa.to[0], Pa.to[1], 20)) { say('act', Pa.why === 'close' ? 'Shut it' : 'Hack'); continue; }
         if (Pa.why === 'push' && !Pa.wait && atCell(a, Pa.to[0], Pa.to[1], 14)) { say('act', 'Push it'); continue; }
       }
       if (chAt(st, c.c, c.r) === 'v') say('down', 'Brake'); else if ((chAt(st, c.c, c.r) === 'm' || ahead2 === 'm') && (st.stats.booms < 3 || st.k < 2)) say(a.td[0] < 0 ? 'left' : 'right', 'Tap!');

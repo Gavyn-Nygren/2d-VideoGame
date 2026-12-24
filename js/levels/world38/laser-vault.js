@@ -37,7 +37,7 @@
 (() => {
   const K = SPY, TAU = Math.PI * 2, COL = SPY.COL;
   const S = {
-    run: 175, walk: 150, slow: 75, crawl: 80, slideV: 280, slideT: 0.5, slideCD: 1.0, grav: 1500, jumpV: 500, leash: 520,
+    run: 175, walk: 150, slow: 75, crawl: 80, slideV: 280, slideT: 0.5, slideCD: 1.0, grav: 1280, jumpV: 480, early: 0.12, cue: 150, reach: 34, leash: 520,
     hStand: 46, hDuck: 24, hSlide: 16, hw: 9, mirH: 70, mirW: 12, goldMirW: 18, hop: 40, zapInv: 1.0, frizz: 2,
     alarmZap: 34, drain: 2.2, shutT: 6, shutV: 80, goldShut: 0.7, blinkOn: 1.5, blinkOff: 1.0, hum: 0.4, goldHum: 0.8,
     tileT: 0.4, trapT: 1.0, swapT: 1.2, lockT: 1.0, idleWait: 20, goldT: 215, silverT: 345, loot: 20,
@@ -65,7 +65,7 @@
     if (k === 0) {
       // The Gallery: still beams, one curtain, the first receiver door
       caseAt(300);
-      const a = flat(470, 540, 10); pose(470, 540, 'jump', [a.id]);
+      const a = flat(480, 530, 10); pose(480, 530, 'jump', [a.id]);
       const b = flat(700, 800, 30); pose(700, 800, 'duck', [b.id]);
       caseAt(900);
       const c = flat(1000, 1090, 42); pose(1000, 1090, 'duck', [c.id]);
@@ -148,7 +148,7 @@
       caseAt(250);
       const a = flat(400, 480, 30); pose(400, 480, 'duck', [a.id]);
       caseAt(545);
-      const b = flat(600, 660, 10); pose(600, 660, 'jump', [b.id]);
+      const b = flat(605, 655, 10); pose(605, 655, 'jump', [b.id]);
       caseAt(740);
       const s1 = em({ x: 900, y: CH - 2, ang: -Math.PI / 2, kind: 'sweep', len: 250, per: 4.2, ph: 0.4 }); timed(760, 1040, 720, [s1.id]);
       cp(1110);
@@ -159,7 +159,7 @@
       L.eye.em = em({ x: 1600, y: S.eyeY, ang: -Math.PI / 2, kind: 'eye', len: 3000 }).id;
       L.dia = { ped: 1600, cat: 1815, btn: 1868 };
       L.steps.push({ t: 'eye' }); L.steps.push({ t: 'swap' }); L.steps.push({ t: 'run' });
-      L.run = { x0: 1960, end: 5890, cps: [1960, 3240, 4600] };
+      L.run = { x0: 1960, end: 5890, cps: [1960, 3200, 4500] };
       L.len = 6200;
     }
     if (k < 3) L.steps.push({ t: 'end', x: L.len - 60 });
@@ -369,10 +369,12 @@
     return { x: (i.right ? 1 : 0) - (i.left ? 1 : 0), up: !!(i.jump || i.up), down: !!i.down, act: !!i.act };
   }
   const partnerOf = (st, a) => st.ag[1 - a.id];
+  const beamOver = (st, a) => st.L.em.some(e => e.post && e.y >= S.hDuck && e.y < S.hStand && a.x + S.hw > e.x - 2 && a.x - S.hw < e.x + e.len + 2 && emOn(st, e, st.T));
   function agent(st, a, dt) {
     const w = wants(a.id), o = partnerOf(st, a), isMir = a.id === st.mirId;
     const upP = w.up && !a.prevUp, downP = w.down && !a.prevDown;
     a.prevUp = w.up; a.prevDown = w.down;
+    a.jumpT = upP ? S.early : (a.jumpT || 0) - dt; // (a jump asked for just before the feet are down still counts)
     if (a.slideCD > 0) a.slideCD -= dt;
     let vx = 0;
     if (st.state === 'run' || a.flat > 0) { runAgent(st, a, w, upP, downP, dt); return; }
@@ -381,24 +383,26 @@
       a.mirror = w.act && a.ground;
       if (a.mirror && !was) { a.tilt = 2; a.face = 1; Sfx.play('spyvaultMirrorUp'); } // (the mirror always goes up facing into the vault, so the tilt names mean what they say)
       if (a.mirror) {
-        if (upP) { a.tilt = Math.min(4, a.tilt + 1); Sfx.play('spyvaultMirrorTilt'); }
+        a.jumpT = 0; if (upP) { a.tilt = Math.min(4, a.tilt + 1); Sfx.play('spyvaultMirrorTilt'); }
         if (downP) { a.tilt = Math.max(0, a.tilt - 1); Sfx.play('spyvaultMirrorTilt'); }
         vx = w.x * S.slow;
+        // (hands off the arrows next to the ring on the floor: Pip shuffles onto it, so that the beam meets the glass)
+        if (!w.x) { const q = plan(st).ag[a.id], d = q && q.spot != null && (q.why === 'hold' || q.why === 'aim') ? q.spot - a.x : 0; if (Math.abs(d) > 0.5 && Math.abs(d) < 20) vx = clamp(d * 8, -60, 60); }
       } else {
-        vx = w.x * S.walk;
+        vx = w.x * (a.ground ? S.walk : S.run); // (a leap carries as far as the runner's)
         if (w.x) a.face = w.x;
-        if (upP && a.ground) { a.vy = S.jumpV; a.ground = false; Sfx.play('spyvaultJump'); }
+        if (a.jumpT > 0 && a.ground) { a.vy = S.jumpV; a.ground = false; a.jumpT = 0; Sfx.play('spyvaultJump'); }
       }
       a.duck = false;
     } else {
       a.mirror = false;
-      if (a.slideT > 0) { a.slideT -= dt; vx = a.face * S.slideV; if (a.slideT <= 0) { a.slideCD = S.slideCD; a.duck = w.down && a.ground; } } // (a slide that ends under a beam stays low while duck is held)
+      if (a.slideT > 0) { a.slideT -= dt; vx = a.face * S.slideV; if (a.slideT <= 0) { a.slideCD = S.slideCD; a.duck = (w.down || beamOver(st, a)) && a.ground; } }
       else {
-        a.duck = w.down && a.ground;
+        a.duck = (w.down || a.duck && beamOver(st, a)) && a.ground; // (nobody stands up into a beam right over their head)
         if (w.x) a.face = w.x;
         if (downP && a.ground && w.x && a.slideCD <= 0) { a.slideT = S.slideT; a.duck = false; vx = a.face * S.slideV; Sfx.play('spyvaultSlide'); }
         else vx = w.x * (a.duck ? S.crawl : S.run);
-        if (upP && a.ground && !a.duck) { a.vy = S.jumpV; a.ground = false; Sfx.play('spyvaultJump'); }
+        if (a.jumpT > 0 && a.ground && !a.duck) { a.vy = S.jumpV; a.ground = false; a.jumpT = 0; Sfx.play('spyvaultJump'); }
       }
       // grab or press
       if (w.act && !a.prevAct) runnerAct(st, a);
@@ -420,14 +424,14 @@
   function runnerAct(st, a) {
     const L = st.L;
     // a case
-    for (let i = 0; i < L.cases.length; i++) if (!st.got[i] && Math.abs(a.x - L.cases[i].x) < 24) {
+    for (let i = 0; i < L.cases.length; i++) if (!st.got[i] && Math.abs(a.x - L.cases[i].x) < S.reach) {
       st.got[i] = true; st.loot++; st.lootGot[st.k] = (st.lootGot[st.k] || 0) + 1; st.stats.cards++;
       Sfx.play('spyIntel'); Sfx.play('spyvaultCaseOpen');
       A().fx(st, L.cases[i].x, FY - 52, (X, Y) => { FX.glint(X, Y, '#fff6c8', 16); FX.sparks(X, Y, 9, '#ffe9a0'); FX.ring(X, Y, 30, '#fff1c0', 3); });
       return;
     }
     // a button
-    for (const b of L.btns) if (Math.abs(a.x - b.x) < 22) {
+    for (const b of L.btns) if (Math.abs(a.x - b.x) < S.reach) {
       const d = b.does;
       // (a wall mirror clicks home once it is turned: a second press would send the beam away again, for good)
       if (d.turn != null) { if (b.done) return; const wm = L.wm[d.turn]; wm.n++; b.done = wm.n === wm.notch.length - 1; Sfx.play('spyvaultMirrorTurn'); A().fx(st, wm.x, FY - wm.y, (X, Y) => FX.ring(X, Y, 26, '#fff1c0', 3)); }
@@ -518,7 +522,7 @@
   function stepDone(st, a, s) {
     const isRun = a.id === st.runId, o = partnerOf(st, a);
     if (s.t === 'case') return isRun ? st.got[s.i] || a.x > s.x + 60 : a.x > s.x - 40;
-    if (s.t === 'pose' || s.t === 'time' || s.t === 'tiles') return a.x > s.x1 + 14 && !a.mirror;
+    if (s.t === 'pose' || s.t === 'time' || s.t === 'tiles') return a.x > s.x1 + 14 && (!a.mirror || a.x > s.x1 + 60);
     if (s.t === 'turn') return st.L.wm[s.wm].n === s.want;
     if (s.t === 'hold') {
       const b = s.btn != null ? st.L.btns[s.btn] : null;
@@ -537,11 +541,11 @@
       if (st.cp && st.cp.coin && st.ag.every(a => a.x > L.coin.at)) { st.shut = null; st.coin = { x: Math.min(st.ag[0].x, st.ag[1].x) - 330, rot: 0, t: 0, jam: 0 }; Sfx.play('spyvaultCoinLoose'); HUD.chapter('Run!', ''); for (const p of G.players) rumble(p.id, 0.5, 500); }
       return;
     }
-    c.t += dt; const back = Math.min(st.ag[0].x, st.ag[1].x), gap = back - c.x, v = (c.t < 0.6 ? c.t / 0.6 : 1) * clamp(S.coinV + (gap - 230) * 0.3, S.coinV * 0.86, 200) * (st.gold ? 0.9 : 1);
+    c.t += dt; const back = Math.min(st.ag[0].x, st.ag[1].x), gap = back - c.x, v = (c.t < 0.6 ? c.t / 0.6 : 1) * clamp(S.coinV + (gap - 230) * 0.3, S.coinV * 0.86, 200) * (st.gold ? 0.9 : 1) * Math.pow(0.94, Math.min(6, st.rc.flat || 0)); // (a little slower after each time it caught them)
     c.x += v * dt; c.rot += v * dt / S.coinR; c.boom = (c.boom || 0) + v * dt;
     if (c.boom > 74) { c.boom = 0; Sfx.play('spyvaultCoinRoll'); Lens.kick(0, 4); A().fx(st, c.x, FY, (X, Y) => { FX.dust(X, Y, -1, 4, 'rgba(255,214,120,0.5)'); FX.shards(X + 40, Y - 4, 3, ['#ffd860', '#d99a2a', '#fff0a8'], 220); }); }
     for (const a of st.ag) if (a.x < c.x + S.coinR * 0.55 && !a.flat) { // rolled flat: a second later they're back at the start of the chase
-      a.flat = 1; a.mirror = false; st.stats.flat++; Sfx.play('spyvaultSquash'); Lens.kick(0, 10); hitStop(0.07); A().fx(st, a.x, FY - 10, (X, Y) => { FX.word('Splat!', X, Y - 60, '#ffe9a0', 28); FX.dust(X, Y, 0, 9); }); lockdown(st);
+      a.flat = 1; a.mirror = false; st.stats.flat++; st.rc.flat = (st.rc.flat || 0) + 1; Sfx.play('spyvaultSquash'); Lens.kick(0, 10); hitStop(0.07); A().fx(st, a.x, FY - 10, (X, Y) => { FX.word('Splat!', X, Y - 60, '#ffe9a0', 28); FX.dust(X, Y, 0, 9); }); lockdown(st);
     }
   }
   function coinJam(st) { st.coin.x = Math.max(st.coin.x, st.L.len - 330); }
@@ -557,7 +561,7 @@
     const tg = st.ag[E.tgt], over = E.n >= 3 && E.tgt === 0, wantX = clamp(tg.x + (over ? 0 : (tg.x < 1555 ? 150 : -150)), 1330, 1800); if (E.ph !== 'fire' && E.ph !== 'in') E.x += clamp(wantX - E.x, -1, 1) * Math.min(Math.abs(wantX - E.x), dt * 240);
     E.y = CH + 90 - (CH + 90 - S.eyeY) * E.down + Math.sin(st.clock * 1.9) * 3 * E.down;
     // the lever: Bo holds it, the lid of the lit lens (at the end the Eye's own) goes up
-    const lx = q.lever[E.n], w = G.players[1].input; bo.lever = !!w.act && Math.abs(bo.x - lx) < 24 && bo.ground && bo.inv <= 0 && bo.slideT <= 0;
+    const lx = q.lever[E.n], w = G.players[1].input; bo.lever = !!w.act && Math.abs(bo.x - lx) < S.reach && bo.ground && bo.inv <= 0 && bo.slideT <= 0;
     if (bo.lever !== E.was) { Sfx.play(bo.lever ? 'spyvaultLever' : 'spyvaultDoorShut'); E.was = bo.lever; }
     for (const r of L.rcv) if (r.lid != null) { const open = bo.lever && r.id === E.n; r.lid = clamp(r.lid + (open ? -dt * 5 : dt * 4), 0, 1); if (r.eye) { r.x = E.x; r.y = E.y; } }
     e.x = E.x; e.y = E.y; e.on = false;
@@ -611,7 +615,8 @@
   /* ---------- the run: both of them run, jump and slide; the shutters come down behind them ---------- */
   // [x, what]: 'low' a beam at the ankles (jump) · 'mid' a beam at the waist (slide) · 'crate' (jump) · 'pipe' a fallen pipe at
   // head height (slide) · 'net' a guard with his net held high (slide under) · 'dive' a guard who dives across the floor (jump)
-  const RUN = [[2240, 'crate'], [2470, 'mid'], [2680, 'low'], [2900, 'net'], [3130, 'crate'], [3440, 'pipe'], [3640, 'low'], [3800, 'low'], [4030, 'dive'], [4270, 'mid'], [4480, 'crate'], [4760, 'dive'], [4930, 'net'], [5090, 'low'], [5250, 'pipe'], [5480, 'crate'], [5640, 'mid']];
+  // (about 0.8 s of running between two of them, and a clear stretch after every checkpoint)
+  const RUN = [[2240, 'crate'], [2470, 'mid'], [2690, 'low'], [2910, 'net'], [3130, 'crate'], [3460, 'pipe'], [3650, 'low'], [3840, 'low'], [4040, 'dive'], [4260, 'mid'], [4470, 'crate'], [4750, 'dive'], [4945, 'net'], [5140, 'low'], [5360, 'pipe'], [5600, 'crate']];
   const HAZ = { low: [-14, 14, 0, 12], mid: [-22, 22, 28, 90], crate: [-17, 17, 0, 27], pipe: [-20, 20, 29, 96], net: [-20, 20, 28, 96], dive: [-32, 26, 0, 20] };
   const needs = w => w === 'mid' || w === 'pipe' || w === 'net' ? 'slide' : 'jump';
   function startRun(st, first) {
@@ -623,11 +628,12 @@
     a.duck = false; a.mirror = false; a.prevAct = w.act;
     if (a.flat > 0) { a.vx = 0; return; }
     if (a.slideCD > 0) a.slideCD -= dt; if (a.trip > 0) a.trip -= dt;
+    if (!a.ground) a.airDown = w.down && (downP || a.airDown); else if (!w.down) a.airDown = false; // (a slide asked for in the air begins with the landing)
     if (w.x) a.face = w.x;
     let v = w.x * S.runV * (a.trip > 0 ? 0.42 : 1);
-    if (a.slideT > 0) { a.slideT -= dt; v = a.face * S.slideV * 0.94; if (a.slideT <= 0) { a.slideCD = 0.12; if (w.down && a.ground) a.duck = true; } }
-    else if (w.down && a.ground) { if (downP && w.x && a.slideCD <= 0) { a.slideT = 0.62; v = a.face * S.slideV * 0.94; Sfx.play('spyvaultSlide'); } else { a.duck = true; v = w.x * S.crawl * 1.5; } }
-    if (upP && a.ground && a.slideT <= 0) { a.vy = S.jumpV; a.ground = false; a.duck = false; Sfx.play('spyvaultJump'); }
+    if (a.slideT > 0) { a.slideT -= dt; v = a.face * S.slideV * 0.94; if (a.slideT <= 0 && st.run2.haz.some(z => needs(z.w) === 'slide' && a.x + 9 > z.x + HAZ[z.w][0] && a.x - 9 < z.x + HAZ[z.w][1])) a.slideT = 0.001; /* (nobody stands up right under something) */ if (a.slideT <= 0) { a.slideCD = 0.12; if (w.down && a.ground) a.duck = true; } }
+    else if (w.down && a.ground) { if ((downP || a.airDown) && w.x && a.slideCD <= 0) { a.slideT = 0.62; a.airDown = false; v = a.face * S.slideV * 0.94; Sfx.play('spyvaultSlide'); } else { a.duck = true; v = w.x * S.crawl * 1.5; } }
+    if (a.jumpT > 0 && a.ground && a.slideT <= 0) { a.vy = S.jumpV; a.ground = false; a.duck = false; a.jumpT = 0; Sfx.play('spyvaultJump'); }
     // the one behind catches up a little, so that nobody is left alone
     const o = partnerOf(st, a); if (o.x - a.x > 110 && v > 0) v *= 1.12; if (a.x - o.x > 300 && v > 0) v *= 0.8;
     a.vx = v; a.x = clamp(a.x + v * dt, 1240, st.L.len - 20);
@@ -725,7 +731,7 @@
       else if (s.t === 'end') P.to = s.x + (isRun ? 12 : -12);
       else if (s.t === 'pose') {
         P.to = s.x1 + 20;
-        if (s.pose === 'jump') { P.jumpAt = (s.x0 + s.x1) / 2 - (isRun ? S.run : S.walk) * (S.jumpV / S.grav); P.why = 'jump'; }
+        if (s.pose === 'jump') { P.jumpAt = (s.x0 + s.x1) / 2 - S.run * (S.jumpV / S.grav); P.why = 'jump'; }
         else if (isRun) { P.why = 'duck'; if (a.x > s.x0 - 26 && a.x < s.x1 + 14) P.pose = 'duck'; }
         else { P.why = 'shield'; if (a.x > s.x0 - 24 && a.x < s.x1 + 14) { P.mirror = true; P.tilt = 2; } else if (a.x >= s.x1 + 14 && a.mirror) P.mirror = !safeToLower(st, a); }
       } else if (s.t === 'time') {
@@ -766,7 +772,7 @@
         P.to = st.L.dia.ped + (isRun ? 24 : -24); P.why = 'swap'; if (Math.abs(a.x - P.to) < 14) { P.act = true; P.mirror = false; }
       } else if (s.t === 'run') {
         P.to = st.L.len; P.why = 'run';
-        if (st.state === 'run') for (const z of st.run2.haz) { const d = z.x - a.x; if (d < -40 || z.hit) continue; P.next = needs(z.w); P.nextD = d + HAZ[z.w][0]; break; }
+        if (st.state === 'run') for (const z of st.run2.haz) { const d = z.x - a.x; if (d < -HAZ[z.w][1] - 10 || z.hit) continue; P.next = needs(z.w); P.nextD = d + HAZ[z.w][0]; break; }
       }
       out.ag[a.id] = P;
     }
@@ -797,15 +803,18 @@
     const pl = plan(st), run = st.state === 'run';
     for (const a of st.ag) {
       const q = pl.ag[a.id], over = a.id && Math.abs(st.ag[0].x - a.x) < 105 ? 34 : 0, say = (w, s) => A().prompt(st, a.id, a.x, FY - a.y - (a.mirror ? 76 : 40) - over, w, s);
-      if (run) { if (q.next && q.nextD > 0 && q.nextD < 190 && st.run2.haz.filter(z => z.x < a.x).length < 5) say(q.next === 'jump' ? 'jump' : 'down', q.next === 'jump' ? 'Jump' : 'Slide'); else if (st.run2.t < 1.2) say('right', 'Run!'); continue; }
-      if (q.why === 'jump' && a.x > q.jumpAt - 90 && a.x < q.jumpAt + 50) { say('jump', 'Jump'); continue; }
-      if (q.why === 'swap') { if (Math.abs(a.x - st.L.dia.ped) < 46) say('act', a.id ? 'Swap' : 'Lift'); continue; }
+      if (run) { if (q.next && q.nextD > 0 && q.nextD < S.cue && st.run2.haz.filter(z => z.x < a.x).length < 5) say(q.next === 'jump' ? 'jump' : 'down', q.next === 'jump' ? 'Jump' : 'Slide'); else if (st.run2.t < 1.2) say('right', 'Run!'); continue; }
+      // (the glass is still up and nothing needs it any more: it makes Pip slow, and nobody jumps with it)
+      if (a.mirror && !q.mirror && (q.why === 'shield' ? a.x > q.to - 6 : !['hold', 'aim', 'through', 'swap'].includes(q.why))) { say('act', 'Let go'); continue; }
+      if (q.why === 'jump' && a.x > q.jumpAt - 48 && a.x < q.jumpAt + 30) { say('jump', 'Jump'); continue; }
+      if (q.why === 'swap') { const d = st.L.dia.ped - a.x; if (Math.abs(d) < 46) say('act', a.id ? 'Hold: swap' : 'Hold: lift'); else say(d > 0 ? 'right' : 'left', 'The diamond!'); continue; }
       if (a.id === 0) {
-        if (q.why === 'hold' || q.why === 'aim') { const E = st.eye; if (E && E.on && !E.dead && E.tgt === 0 && E.ph === 'wind' && !a.mirror) say('act', 'Mirror!'); else if (Math.abs(a.x - q.spot) < 16 && !a.mirror) say('act', 'Mirror'); else if (a.mirror && q.tilt != null && a.tilt !== q.tilt) say(q.tilt > a.tilt ? 'jump' : 'down', 'Tilt'); }
-        else if (q.why === 'shield' && !a.mirror && a.x > q.to - 200 && q.mirror) say('act', 'Mirror');
+        if (q.why === 'hold' || q.why === 'aim') { const E = st.eye; if (E && E.on && !E.dead && E.tgt === 0 && E.ph === 'wind' && !a.mirror) say('act', 'Mirror!'); else if (!a.mirror && (Math.abs(a.x - q.spot) < 16 || q.why === 'hold' && a.x > q.spot - 95 && a.x < q.spot)) say('act', 'Hold: mirror'); /* (up before the beam is reached) */ else if (a.mirror && q.tilt != null && a.tilt !== q.tilt) say(q.tilt > a.tilt ? 'jump' : 'down', 'Tilt'); }
+        else if (q.why === 'through' && Math.abs(a.x - q.spot) < 95) { if (a.mirror) say('right', 'Walk on'); else say('act', 'Hold: mirror'); } // (with the glass up, out from under the beam)
+        else if (q.why === 'shield' && !a.mirror && a.x > q.to - 200 && a.x < q.to - 6) say('act', 'Hold: mirror');
       } else if (q.why === 'duck' && a.x > q.to - 190 && !a.duck && a.slideT <= 0) say('down', 'Slide');
       else if (q.why === 'dodge' && st.eye.tgt === 1 && Math.abs(a.x - st.eye.tx) < 44) say(['left', 'right'], 'Dodge!');
-      else if (q.why === 'button' && Math.abs(a.x - q.to) < 60) say('act', 'Press'); else if (q.why === 'turn' && Math.abs(a.x - q.to) < 60) say('act', 'Turn it'); else if (q.why === 'lever' && Math.abs(a.x - q.to) < 60 && !a.lever) say('act', 'Hold'); else if (q.why === 'case' && Math.abs(a.x - q.to) < 44 && st.loot < 4) say('act', 'Grab');
+      else if (q.why === 'button' && Math.abs(a.x - q.to) < S.reach) say('act', 'Press'); else if (q.why === 'turn' && Math.abs(a.x - q.to) < S.reach) say('act', 'Turn it'); else if (q.why === 'lever' && Math.abs(a.x - q.to) < S.reach && !a.lever) say('act', 'Hold'); else if (q.why === 'case' && Math.abs(a.x - q.to) < S.reach && st.loot < 4) say('act', 'Grab');
     }
   }
 
