@@ -36,7 +36,7 @@
     roof: 228, ground: 412, carW: 420, gapW: 34, x0: 40, runV: 350, roofV: 260, acc: 2600, jumpV: 540, g: 1800, maxFall: 1000,
     bw: 22, bh: 26, duckH: 14, leverR: 24, beamR: 34, pullT: 1.1, goldPullT: 0.45, decay: 0.6, warnT: 0.85, fallT: 0.32,
     crateW: 44, crateH: 34, pipeW: 30, pipeBot: 20, bumpT: 0.7, bonkT: 0.8, leash: 600, tokR: 22, idleWait: 12,
-    burnT: 2.5, leapA: 2.1, leapT: 3, leapV: 620, leapH: 120, pushA: 1.9, pushD: 1300, pushV: 320, pushTok: 8, leapTok: 14, goldT: 145, silverT: 230,
+    burnT: 2.5, hurryV: 640, leapA: 2.1, leapT: 3, leapV: 620, leapH: 120, pushA: 1.9, pushD: 1300, pushV: 320, pushTok: 8, leapTok: 14, goldT: 145, silverT: 230,
   };
   const ROOF = S.roof, GY = S.ground, HS = 1.45; // (HS: how much bigger the heroes are drawn than they are)
   const pitch = S.carW + S.gapW;
@@ -319,6 +319,8 @@
   const hole = st => { const F = nose(st) + 6, a = F + (S.leapA - st.lt) * S.leapV; return [a, a + S.leapV * S.leapT * 0.62]; };
   function leapStep(st, dt) {
     const at = burnout(st, dt, S.leapV), u = clamp((st.lt - S.leapA) / S.leapT, 0, 1), F = nose(st);
+    // (whoever is still at the back comes running to the front: the train used to leap without them in the picture)
+    for (const r of st.run) if (st.lt > 0.2 && r.x < F - 520) { r.x = Math.min(F - 520, r.x + S.hurryV * dt); r.face = 1; r.vx = Math.max(r.vx, 0); }
     if (at(1.15)) { Sfx.play('cityAlarm'); K.sound(st, st.cam.x + W * 0.62, ROOF - 40, 'BRIDGE OUT!', { size: 36, life: 1.1 }); }
     if (at(S.leapA)) {
       Sfx.play('subwayLeap'); st.shake = 0.8; K.sound(st, st.cam.x + W * 0.5, ROOF + 20, 'WHOOOOSH!', { size: 44, life: 1.2 });
