@@ -110,8 +110,10 @@ MODES.boostmeup = {
     P('mid', 11 * T, 111 * T, [-14, -12, 76, 34], 'stump', c => { Brush.boards(c, 0, 0, 60, 30, '#a8703f', 3, { up: true, row: 12 }); c.fillStyle = '#5b3a24'; c.fillRect(-2, 6, 64, 4); c.fillRect(-2, 21, 64, 4); c.fillStyle = '#d9a566'; rrOn(c, -4, -3, 68, 7, 3); c.fill(); });
     P('mid', BMU.wall[0] * T, my, [-14, -22, 166, 126], 'wall', art.wall);
     // Bramble Lane: old leaning trees, hives on their boughs
-    tr(35.2, 112, 230, 8, G3); tr(41.7, 112, 290, 21, G1); tr(51.6, 112, 280, 14, G2); tr(47, 112, 210, 5, G3); tr(53.6, 112, 250, 9, G3); tr(61.6, 112, 290, 16, G1); tr(66, 112, 220, 4, G2);
-    for (const [i, h] of BMU.hives.entries()) P('back', h.x, 104.8 * T, [-90, -30, 120, 60], 'hb' + i, c => { c.save(); c.translate(i ? 64 : -46, 0); if (i) c.scale(-1, 1); BMUart.limb(c, i ? 84 : 66, 26); c.restore(); BMUart.leavesAt(c, 30, Brush.rng(i + 3)); });
+    // (the low boughs grow out of three stout old trunks: the limb first, so that the trunk stands in front of where it begins)
+    const old = pal => Object.assign({ girth: 1.75 }, pal); for (const [x, w] of BMU.low) P('back', x * T, 110 * T, [-90, -40, w * T + 90, 50], 'lowl' + x, c => art.lowLimb(c, w * T, x === 55 ? -1 : 1));
+    tr(35.2, 112, 230, 8, G3); tr(47, 112, 210, 5, G3); tr(41.7, 112, 290, 21, old(G1)); tr(51.7, 112, 280, 14, old(G2)); tr(53.3, 112, 250, 9, old(G3)); tr(61.6, 112, 290, 16, G1); tr(66, 112, 220, 4, G2);
+    for (const [i, h] of BMU.hives.entries()) { const x0 = (i ? 61.6 : 41.7) * T - h.x; P('back', h.x, 104.8 * T, [-130, -50, 130, 140], 'hb' + i, c => art.hiveArm(c, x0, 112 * T - 104.8 * T - 96)); }
     for (const [x, w] of BMU.low) P('mid', x * T, 110 * T, [-90, -50, w * T + 90, 44], 'low' + x, c => art.lowBough(c, w * T, x, x === 55 ? -1 : 1));
     P('mid', BMU.stone[0] * T, 112 * T, [-14, -40, 46, 8], 'stone', c => Brush.stones(c, 0, -30, 30, 32, '#a8988c', 4, { round: true, moss: 1.5, row: 15 }));
     for (let i = 0; i < 6; i++) { const w = (BMU.lane[1] - BMU.lane[0] + 1) * T / 6; P('mid', BMU.lane[0] * T + i * w, gy + 2, [-24, -50, w + 60, 8], 'br' + i, c => art.brambles(c, w, 11 + i, false)); P('front', BMU.lane[0] * T + i * w, gy + 5, [-24, -40, w + 60, 8], 'brf' + i, c => art.brambles(c, w, 31 + i, true)); }
@@ -178,6 +180,18 @@ MODES.boostmeup = {
       st.hiveHit[p.id] -= dt; for (const h of BMU.hives) { const [x, y, a] = BMU.hiveAt(h, G.time); if (st.hiveHit[p.id] <= 0 && Math.abs(this.mid(p) - x) < 31 && Math.abs(p.y + p.h / 2 - y) < 34) { st.hiveHit[p.id] = 1; const d = Math.sign(this.mid(p) - x) || 1; p.vx = d * 270; p.vy = -230; p.stun = Math.max(p.stun, 0.3); st.buzz = { t: 1.6, id: p.id }; Sfx.play('bonk'); FX.hit(x + d * 20, y, { k: 0.6, col: '#ffd070' }); FX.word('Bzzz!', x, y - 34, '#ffd447', 20); } }
     }
     if (st.buzz) { st.buzz.t -= dt; if (st.buzz.t <= 0) st.buzz = null; }
+    this.bootsBack(st, dt);
+  },
+  // The one in the boots walked on and left the other behind, at the start or on a low bough? After a moment on the far side
+  // they kick the boots back in a high arc, and the other wades across alone. Nobody has to walk the whole lane again
+  bootsBack(st, dt) {
+    const w = G.players[st.boots], o = w && other(w), end = (BMU.lane[1] + 1) * T, b = st.kick;
+    if (!w || st.cat.mode !== 'sleep' || !w.alive || !o.alive || o.onPartner || this.mid(w) < end + 6 || this.mid(o) > end) { st.left = 0; st.kick = null; return; }
+    if (!b) { st.left = (st.left || 0) + dt; if (st.left > 2.6 && w.grounded && o.grounded) { st.kick = { t: 0, x: this.mid(w), y: this.feet(w) }; w.vy = -240; Sfx.play('boing', 1.2); FX.dust(this.mid(w), this.feet(w), 0, 5); FX.word('Catch!', this.mid(w), w.y - 24, '#ffe08a', 19); } return; }
+    b.t += dt; if (Math.random() < dt * 30) { const [x, y] = this.kickAt(b, o); FX.glint(x, y); }
+    if (b.t >= 1.1) { st.kick = null; st.left = 0; st.boots = o.id; st.bootsT = G.time; FX.ring(this.mid(o), this.feet(o) - 8, 44, '#eef3fb', 4); FX.glint(this.mid(o), this.feet(o) - 10); Sfx.play('key'); }
+  },
+  kickAt(b, o) { const u = Math.min(1, b.t / 1.1), x = this.mid(o), y = this.feet(o); return [b.x + (x - b.x) * u, b.y + (y - b.y) * u - Math.sin(u * 3.1416) * 190, u];
   },
   onRespawn(p) {
     const st = G.mst, o = other(p); if (st.cat.mode !== 'sleep' || !o.alive) return;
@@ -303,6 +317,7 @@ MODES.boostmeup = {
     // hives on their ropes
     for (const h of BMU.hives) { const [x, y, a] = BMU.hiveAt(h, G.time); if (!Cam.see(x, y, 200)) continue; ctx.strokeStyle = '#6b4a30'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(h.x, 104.8 * T + 8); ctx.lineTo(x, y - 20); ctx.stroke(); put(sp('hive', 64, 74, 32, 28, art.hive), x, y, a * 0.8); for (let i = 0; i < 5; i++) { const e = t * (2.4 + i * 0.3) + i * 1.9; ctx.save(); ctx.translate(x + Math.cos(e) * (34 + i * 5), y + Math.sin(e * 1.4) * 24); if (Math.sin(e) > 0) ctx.scale(-1, 1); art.bee(ctx, t + i); ctx.restore(); } }
     if (st.boots === null && Cam.see(BMU.boots.x, BMU.boots.y, 60)) { ctx.fillStyle = 'rgba(255,240,190,0.35)'; circle(BMU.boots.x, BMU.gy - 14, 24 + Math.sin(t * 4) * 2); ctx.fill(); put(sp('boots', 40, 26, 20, 21, art.boots), BMU.boots.x, BMU.gy); }
+    if (st.kick) { const [x, y, u] = this.kickAt(st.kick, other(G.players[st.boots])); put(sp('boots', 40, 26, 20, 21, art.boots), x, y, -u * 12.566); }
     // the giant apple
     const a = st.apple; if (Cam.see(a.x, a.y, 90)) { if (a.on === 'hang') { ctx.strokeStyle = '#5b3a24'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x + 96, a.y - 40); ctx.quadraticCurveTo(a.x + 40, a.y - 78, a.x + 5, a.y - 36); ctx.stroke(); } const s = sp('big', 84, 96, 42, 56, c => OrchardKit.apple(c, 0, 0, 30, '#e2402c')); put(s, a.x, a.y, a.on === 'hang' ? Math.sin(t * 1.7) * 0.06 : a.a); }
     if (c.mode !== 'sleep' && !(c.mode === 'wake' && c.t < 0.9) && c.mode !== 'gone') this.drawCat(st, t);
@@ -327,7 +342,7 @@ MODES.boostmeup = {
   drawTop() {
     const st = G.mst, t = G.clock, art = BMUart; if (!this.sp) return;
     // the boots, on whoever took them, as long as they are in the orchard
-    if (st.boots !== null && st.part < 3) { const p = G.players[st.boots]; if (p.alive) { const w = p.grounded && Math.abs(p.vx) > 20 ? Math.sin(p.x * 0.12) * 2.4 : 0; for (const s of [-1, 1]) { ctx.fillStyle = '#4a4f5c'; rr(this.mid(p) + s * 6 - 5.4, p.y + p.h - 9 + s * w * 0.6, 11, 9.4 - Math.abs(w) * 0.3, 3); ctx.fill(); ctx.fillStyle = '#dfe6f2'; rr(this.mid(p) + s * 6 - 4.4, p.y + p.h - 8 + s * w * 0.6, 8, 6, 2); ctx.fill(); } } }
+    if (st.boots !== null && !st.kick && st.part < 3) { const p = G.players[st.boots]; if (p.alive) { const w = p.grounded && Math.abs(p.vx) > 20 ? Math.sin(p.x * 0.12) * 2.4 : 0; for (const s of [-1, 1]) { ctx.fillStyle = '#4a4f5c'; rr(this.mid(p) + s * 6 - 5.4, p.y + p.h - 9 + s * w * 0.6, 11, 9.4 - Math.abs(w) * 0.3, 3); ctx.fill(); ctx.fillStyle = '#dfe6f2'; rr(this.mid(p) + s * 6 - 4.4, p.y + p.h - 8 + s * w * 0.6, 8, 6, 2); ctx.fill(); } } }
     if (st.buzz && G.players[st.buzz.id].alive) { const p = G.players[st.buzz.id]; for (let i = 0; i < 6; i++) { const e = t * 9 + i * 1.05; ctx.save(); ctx.translate(this.mid(p) + Math.cos(e) * 24, p.y + 4 + Math.sin(e * 1.3) * 16); art.bee(ctx, t + i); ctx.restore(); } }
     const k = st.chick, fl = k.flap > 0.3 || k.on === null ? Math.sin(t * 30) * 0.8 : 0; if (Cam.see(k.x, k.y, 40)) { const f = k.on !== null && G.players[k.on].face < 0 ? -1 : 1; ctx.save(); ctx.translate(k.x, k.y); ctx.scale(f * 1.08, 1.08); art.chick(ctx, t, fl); ctx.restore(); }
     Props.draw('front');
