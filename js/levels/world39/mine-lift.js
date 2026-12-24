@@ -112,7 +112,7 @@
       side[h.id] = S.v0 + (n > 0 ? S.out : n < 0 ? -S.brake : 0); const [ex, ey] = endOf(st, h.id);
       // sparks off the brake, the click of the winch
       if (n < 0 && L.v > 80 && Math.random() < dt * 46) fx(ex - (h.id ? 14 : -14), ey - 34, (X, Y) => FX.sparks(X, Y, 1, '#ffd070', -1.57 + (h.id ? 0.5 : -0.5), 0.7, 260)); L.turn[h.id] += (L.v + (h.id ? 1 : -1) * L.va * 60) * dt * 0.021 * (h.id ? 1 : -1); L.rat[h.id] += Math.abs(L.v) * dt / 46; if (L.rat[h.id] > 1) { L.rat[h.id] = 0; Sfx.play('caveliftCrankRatchet', h.id, L.v / 560); }
-      if (p.pendingAct && G.introT <= 0 && h.stun <= 0 && h.cd <= 0) swing(st, h);
+      if (G.introT <= 0 && h.stun <= 0 && h.cd <= 0 && K.press(st, h.id)) swing(st, h);
       for (const q of st.it) if (q.kind === 'water' && ey > q.y && ey < q.y + q.len && ex + (h.id ? -70 : 70) > q.x0 && ex + (h.id ? -70 : 70) < q.x1) { side[h.id] += 175; h.wet = st.clock; if (Math.random() < dt * 40) K.art.fx.drops(st, ex + (Math.random() - 0.5) * 90, ey - 8, { n: 2, v: 240 }); }
     }
     const vT = (side[0] + side[1]) / 2, aT = clamp((side[1] - side[0]) / 440, -1, 1) * S.tilt; L.v = approach(L.v, vT, (vT > L.v ? S.up : S.dn) * dt); L.va += ((aT - L.a) * S.k - L.va * S.c) * dt; L.a = clamp(L.a + L.va * dt, -0.62, 0.62);

@@ -271,10 +271,10 @@
   }
 
   /* ---------- words and buttons ---------- */
-  const WHY = { still: ['down', 'Lie still!'], slide: ['down', 'Slide!'], jump: ['jump', 'Jump!'], strike: ['act', 'Break it!'], throw: ['act', 'Throw!'], cast: ['act', 'Throw it far!'], duck: ['down', 'Duck!'], hopsoon: ['jump', 'Hop!'], ring: ['act', 'Ring it!'], lure: ['act', 'Lure it!'] };
+  const WHY = { still: ['down', 'Lie still!'], slide: ['down', 'Slide!'], jump: ['jump', 'Jump!'], strike: ['act', 'Break it!'], throw: ['act', 'Throw!'], cast: ['act', 'Throw it far!'], duck: ['down', 'Duck!'], jumpsoon: ['jump', 'Jump!'], slidesoon: ['down', 'Slide!'], hopsoon: ['jump', 'Hop!'], ring: ['act', 'Ring it!'], lure: ['act', 'Lure it!'] };
   function hud(st) {
     Lens.time(st.waiting); HUD.count(0, () => A.gem(0, 0, 8, G.clock, G_.teal, { glow: 0 }), st.nGem, st.gems.length); HUD.count(1, () => A.gem(0, 0, 8, G.clock + 1, G_.gold, { glow: 0 }), st.ammo, M().S.gemMax);
-    if (G.introT <= 0 && !st.waiting && st.phase !== 'end') for (const id of [0, 1]) { const p = M().plan(st, id), w = p.why && WHY[p.why], h = st.h[id]; if (w && !((p.why === 'jump' || p.why === 'slide') && h.x > 5600 && st.stats.slips < 4 && h.x < st.c.marks.slide)) HUD.prompt(id, w[0], w[1]); else if (h.x < 900 && Math.abs(h.vx) < 40 && st.w.st !== 'wall') HUD.prompt(id, 'right', 'RUN!'); }
+    if (G.introT <= 0 && !st.waiting && st.phase !== 'end') for (const id of [0, 1]) { const p = M().plan(st, id), w = p.why && WHY[p.why], h = st.h[id]; if (w && !(/^(jump|slide)/.test(p.why) && h.x > 5600 && st.stats.slips < 4 && h.x < st.c.marks.slide)) HUD.prompt(id, w[0], w[1]); else if (h.x < 900 && Math.abs(h.vx) < 40 && st.w.st !== 'wall') HUD.prompt(id, 'right', 'RUN!'); }
     if (st.waiting) HUD.say('Taking a break. Press any key to run on.', 0.4); if (st.msg) K.drawMsg(st, st.msg); K.prompter(st);
     for (const id of [0, 1]) if (st.hints[id]) { const h = st.hints[id]; HUD.prompt(id, [], h.text); }
   }

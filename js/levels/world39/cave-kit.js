@@ -94,6 +94,8 @@ const CAVE = (() => {
 
   /* ---------- per-player outfit state (soot, a crooked hat, slime...) ---------- */
   const OFX0 = { soot: 0, crook: 0, dust: 0, slime: 0, dirt: 0, sack: 0, hatDown: 0, crown: 0, glow: 1 };
+  // the action key: a press counts at once, and whoever keeps it held down goes on hitting (or pulling) about twice a second
+  K.press = (st, id) => { const p = G.players[id], a = st.ah || (st.ah = [-9, -9]); if (!p.pendingAct && !(p.input.act && st.clock - a[id] > 0.45)) return false; a[id] = st.clock; return true; };
   K.ofx = (st, id) => { if (!st.ofx) st.ofx = [Object.assign({}, OFX0), Object.assign({}, OFX0)]; return st.ofx[id]; };
   K.tickOfx = (st, dt) => { if (!st.ofx) return; for (const o of st.ofx) { o.crook = Math.max(0, o.crook - dt); o.dust = Math.max(0, o.dust - dt); o.slime = Math.max(0, o.slime - dt); o.hatDown = Math.max(0, o.hatDown - dt); } };
   // what an outfit part reads (null in the menus and previews: clean outfits)

@@ -134,7 +134,7 @@
   function hero(st, h, dt) {
     h.t += dt; h.sw += dt; h.cd = Math.max(0, h.cd - dt); h.stun = Math.max(0, h.stun - dt); h.sq = Math.max(0, h.sq - dt * 4);
     const p = G.players[h.id], live = G.introT <= 0 && h.stun <= 0 && st.phase !== 'end', i = live ? p.input : NO_INPUT; h.buf = p.pendingJump && live ? 0.12 : Math.max(0, h.buf - dt);
-    if (p.pendingAct && live && h.st !== 'gulp') act(st, h);
+    if (live && h.st !== 'gulp' && (h.id ? p.pendingAct : K.press(st, 0))) act(st, h);
     if (h.st === 'gulp') { gulped(st, h, dt); return; } if (h.st === 'cart' || h.st === 'held') { h.duck = !!i.down; return; }
     if (h.st === 'spit' || h.st === 'bounce') { h.vy += S.g * 0.8 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vx * 0.012 * dt * 2; const g = floorAt(st, h.x, h.y); if (h.vy > 0 && g !== null && h.y >= g) { h.y = g; h.st = 'run'; h.g = true; h.rot = 0; h.sq = 1; h.vx *= 0.6; h.vy = 0; h.stun = 0; Q().dust(st, h.x, h.y, { n: 5, r: 20 }); } return; }
     const dir = (i.right ? 1 : 0) - (i.left ? 1 : 0), sl = h.g ? Math.sin(Slope.slope(way, h.x, 14)) : 0; if (dir) h.face = dir;
@@ -243,10 +243,13 @@
       else if (q.kind === 'burst') {
         if (!q.on && back(st) > q.x - 700 && F > q.x - 520) { q.on = true; q.t = 0; Sfx.play('cavewormBurstTell'); }
         if (q.on && !q.done) { if (q.t < 0.7) { Lens.kick((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3); if (Math.random() < dt * 30) Q().dust(st, q.x + (Math.random() - 0.5) * 170, q.y, { n: 1, r: 30, col: '#b8c6c2', v: 120 }); } else if (!q.up) { q.up = true; Sfx.play('cavewormBurstOut'); Sfx.play('caveWormRoarNear'); Q().boom(st, q.x, q.y - 60, 1.4, ['#86a9ab', '#4c6a73', '#c4d4cc'], '#b8c6c2'); if (F > q.x - 260) for (const h of run) if (h.x > q.x - 150) { h.vx = -320; h.vy = -260; h.g = false; h.stun = 0.4; } }
+          // nobody throws anything? After a while it finds a snack of its own up in the roof
+          if (q.up && q.t > 12) { q.done = true; q.t = 0; Sfx.play('cavewormLureChomp'); say(st, q.x + 10, q.y - 290, 'Ooh, a snack!', '#ffe9a0', 26); }
           // it stands in the way and snaps
           if (q.up) for (const h of run) if (h.x > q.x - 128) { h.x = q.x - 128; h.vx = Math.min(h.vx, 0); if (Math.sin(q.t * 3.4) > 0.86 && !(h.nip > st.clock)) { h.nip = st.clock + 1.6; h.stun = 0.35; h.vx = -260; h.vy = -230; h.g = false; slip(st, h, h.x + 30, h.y - 50, 'Snap!'); } } }
         if (q.done && !q.end && q.t > 1.6) { q.end = true; const w = st.w; w.st = 'chase'; w.t = 0; w.v = 160; w.x = q.x - 330; w.y = way(w.x) + 260; w.tr = []; for (let i = 0; i < 120; i++) w.tr.push([w.x - i * 5, w.y + i * 12]); Q().boom(st, w.x, way(w.x), 1.2, ['#86a9ab', '#4c6a73', '#c4d4cc'], '#b8c6c2'); }
       }
+      else if (q.kind === 'root' && !q.done) { q.w = run.some(h => Math.abs(h.x - q.x) < 260) ? (q.w || 0) + dt : 0; if (q.w > 12) { q.hp = 1; strike(st, st.h[0], q); } } // (it is loose already: it gives way by itself in the end)
       else if (q.kind === 'bridge' && q.done && q.t >= 0.5 && !q.land) { q.land = true; Sfx.play('caveThud'); Lens.kick(0, 12); for (const X of [q.x0, q.x1]) { Q().dust(st, X, q.y, { n: 6, r: 30, col: '#b8c6c2', v: 130, w: 30 }); Q().bits(st, X, q.y - 10, { n: 8, cols: SHARD, v: 300 }); } }
     }
     // the cart waits at the end of the cavern; both climb in
@@ -309,6 +312,8 @@
       s.t += dt; s.seen = Math.max(0, s.seen - dt); s.wait = Math.max(0, s.wait - dt);
       if (s.wait <= 0) { s.x += s.dir * (s.dir < 0 ? 330 : 570) * dt; if (s.dir < 0 ? s.x < back(st) - 280 : s.x > Math.min(F + 360, m.ledge - 190)) { s.dir *= -1; s.wait = 0.5; if (Math.abs(s.x - F) < 700) Sfx.play('caveWormRoarFar'); } }
       for (const h of st.h) if (h.st === 'run' && s.seen <= 0 && Math.abs(h.x - s.x) < 92 && !(h.duck && Math.abs(h.vx) < 90)) { s.seen = 2; h.stun = 0.7; h.vx = -240; h.vy = -260; h.g = false; Sfx.play('caveWormRoarNear'); slip(st, h, h.x, h.y - 50, 'It saw you!'); Lens.punch(0.05); }
+      // nobody throws a gem over? A stone comes down on the far side after a while, and it goes and looks
+      const cq = st.it.find(q => q.kind === 'cast'); if (!cq.done && back(st) > cq.x - 260 && (st.castT = (st.castT || 0) + dt) > 13) { cq.done = true; b.on = true; b.t = 0; st.sweep = null; const X = cq.x + 1010; Sfx.play('caveThud'); Sfx.play('cavewormBodySlide'); Q().boom(st, X, way(X) - 10, 0.8, STONE); say(st, X, way(X) - 90, 'Clack!', '#ffe9a0', 28); say(st, cq.x - 40, way(cq.x) - 150, 'It heard that!', '#ffe9a0', 24); }
       const w = st.w; w.st = 'sneak'; w.x = s.x + 40; w.y = K.lerp(w.y, way(s.x) - 236, Math.min(1, dt * 6)); w.open = 0.25; w.ang = 0;
     }
     if (b.on && !b.gone) { // it lies across the chasm with its head down the far hole
@@ -328,6 +333,8 @@
       if (tell > 0 && !F.told) { F.told = true; Sfx.play('caveWormRoarNear'); }
       if (F.next <= 0 && F.next > -0.7) { const u = Math.sin(clamp(-F.next / 0.7, 0, 1) * Math.PI); hx = K.lerp(hx, pip.x - 40, u); hy = K.lerp(hy, pip.y - 60, u); w.open = 1; if (u > 0.8 && !F.hit) { F.hit = true; if (pip.st === 'run') { pip.stun = 0.9; pip.vx = 300; pip.vy = -330; pip.g = false; slip(st, pip, pip.x, pip.y - 60, 'Chomp!'); } Q().boom(st, w.x + 60, w.y + 40, 0.8, ['#a8705a', '#6c4a43', '#cf9a78'], '#c79a80'); Lens.kick(12, 4); } }
       if (F.next <= -0.7) { F.next = 3.4; F.hit = F.told = false; } if (F.next > 1.2) F.told = false;
+      // nobody rings it for a long while? The worm bumps into it itself
+      F.dull = F.hum > 0 ? 0 : (F.dull || 0) + dt; const need = F.self ? 6 : 12; if (F.dull > need) { const k = F.dull - need, u = Math.sin(clamp(k / 0.8, 0, 1) * Math.PI); hx = K.lerp(hx, m.bell - 90, u); hy = K.lerp(hy, Y - 110, u); w.open = 0.4; F.next = Math.max(F.next, 1.6); if (k > 0.4) { F.self = true; toll(st); F.dull = 0; say(st, m.bell, Y - 250, 'It hit the crystal!', '#ffe9a0', 24); Q().bits(st, m.bell - 20, Y - 110, { n: 9, cols: SHARD, v: 260, s: 7 }); Lens.kick(8, 3); } }
       w.x = K.lerp(w.x, hx, Math.min(1, dt * 9)); w.y = K.lerp(w.y, hy, Math.min(1, dt * 9)); w.ang = K.lerp(w.ang, F.lure > 0 ? -0.5 : 0, Math.min(1, dt * 6)); trail(w); if (F.n >= S.rings) { F.ph = 'wake'; F.t = 0; st.phase = 'end'; for (const h of st.h) { h.vx = 0; h.duck = false; } Sfx.play('caveGolemGroan'); Lumen.flash('#e6f4e4', 0.25); } return;
     }
     // the wall opens its eyes, takes the worm by the jaws and throws it back where it came from
@@ -340,7 +347,11 @@
   }
   function ring(st, h) {
     const F = st.fin; if (!F || F.ph !== 'fight' || Math.abs(h.x - st.c.marks.bell) > 78) return; if (F.hum > 0) { K.hint(st, 0, 'Let it ring out first', 1); return; }
-    F.n++; F.hum = 1.35; F.at = st.clock; st.stats.rings++; Sfx.play('caveCrystalRing', 0.6 + F.n * 0.12); Sfx.play('cavewormEchoPing'); Lens.punch(0.04); for (const [r, T] of [[230, 0.8], [130, 0.5]]) Q().ring(st, st.c.marks.bell, h.y - 100, { r, T, col: '#e6f4e4' }); say(st, st.c.marks.bell, h.y - 190, ['DONG!', 'DONG!', 'DOOONG!', 'DOOOONG!'][F.n - 1], '#9ffcec', 26 + F.n * 5);
+    toll(st);
+  }
+  // (the worm itself strikes it too, when nobody else has for a while)
+  function toll(st) {
+    const F = st.fin, y = way(st.c.marks.bell); F.n = Math.min(S.rings, F.n + 1); F.hum = 1.35; F.at = st.clock; st.stats.rings++; Sfx.play('caveCrystalRing', 0.6 + F.n * 0.12); Sfx.play('cavewormEchoPing'); Lens.punch(0.04); for (const [r, T] of [[230, 0.8], [130, 0.5]]) Q().ring(st, st.c.marks.bell, y - 100, { r, T, col: '#e6f4e4' }); say(st, st.c.marks.bell, y - 190, ['DONG!', 'DONG!', 'DOOONG!', 'DOOOONG!'][F.n - 1], '#9ffcec', 26 + F.n * 5);
   }
 
   /* ---------- the camera ---------- */
@@ -377,6 +388,12 @@
     if (h.g) { const e = st.c.pits.find(p => p.x0 - h.x > -6 && p.x0 - h.x < 14 + v * 0.05 && p.x1 - p.x0 < 300); if (e) { P.jump = true; P.why = 'jump'; } const r = next('rock', -10, 30 + v * 0.17); if (r) { P.jump = true; P.why = 'jump'; } const q = st.it.find(a => a.kind === 'mound' && a.on && !a.done && a.mx - h.x > -20 && a.mx - h.x < 50 + (v + 270) * 0.15); if (q) { P.jump = true; P.why = 'jump'; } } else if (h.vy < 0) P.jump = !!(st.c.pits.find(p => p.x0 < h.x + 30 && p.x1 > h.x)) || h.vy < -200;
     // downhill: slide
     if (!P.down && h.g && !P.jump && !wall && Math.sin(Slope.slope(way, h.x + 40, 60)) > 0.2 && !st.c.pits.some(p => p.x0 - h.x > 0 && p.x0 - h.x < 90)) { P.down = true; P.why = P.why || 'slide'; }
+    // what comes in half a second: the prompt goes up in time for a person to react to it (P.d = how far off it is)
+    if (h.g) {
+      const e = st.c.pits.find(p => p.x0 - h.x > -6 && p.x0 - h.x < v * 0.56 && p.x1 - p.x0 < 300 && !st.it.some(q => q.kind === 'bridge' && q.x0 === p.x0 && q.done)), k = next('rock', -10, v * 0.56), u = st.it.find(a => a.kind === 'mound' && a.on && !a.done && a.mx - h.x > -20 && a.mx - h.x < (v + 270) * 0.5), l = next('beam', 0, v * 0.7) || next('low2', 0, v * 0.7);
+      const J = [e && e.x0 - h.x, k && k.x - 24 - h.x, u && (u.mx - 40 - h.x) * v / (v + 270)].filter(d => d !== undefined && d !== null && d !== false), d = J.length ? Math.min(...J) : 1e9, dl = l ? l.x - h.x : 1e9;
+      if (P.jump) P.d = d; else if (d < 1e9 && d < dl && (!P.why || P.why === 'slide' && !beam)) { P.why = 'jumpsoon'; P.d = d; } else if (dl < 1e9 && (!P.why || P.why === 'slide')) { P.why = beam ? 'slide' : 'slidesoon'; P.d = dl; }
+    }
     // the worm is close: Bo feeds it
     if (id && !P.act && w.st === 'chase' && back(st) - w.x < 255 && st.ammo > 0 && h.cd <= 0 && !st.fly.length) { P.act = true; P.why = 'throw'; }
     if (h.x - o.x > 230 && o.st === 'run' && gap > 330 && !P.jump) P.right = false; // wait a little
@@ -385,7 +402,7 @@
   }
   function planCart(st, id, P) {
     const c = st.cart, v = Math.max(200, c.v); if (c.v < 100) return P;
-    for (const q of st.it) { const d = q.x - c.x; if (d < -20 || d > 620) continue; if (q.kind === 'low' && d < v * 0.45 + 20) { P.down = true; P.why = 'duck'; } if (id === 0 && q.kind === 'rail' && !q.done && d < 180) { P.act = true; P.why = 'strike'; } if (q.kind === 'hop' && !c.air && d < v * 0.09 + 8 && d > -10) { P.jump = true; P.why = 'jump'; } if (q.kind === 'hop' && d < 330 && !P.why) P.why = 'hopsoon'; }
+    for (const q of st.it) { const d = q.x - c.x; if (d < -20 || d > 620) continue; if (q.kind === 'low' && d < v * 0.8 + 20) { P.down = d < v * 0.45 + 20; P.why = 'duck'; P.d = d; } if (id === 0 && q.kind === 'rail' && !q.done && d < v * 0.8) { P.act = d < 180; P.why = 'strike'; } if (q.kind === 'hop' && !c.air && d < v * 0.09 + 8 && d > -10) { P.jump = true; P.why = 'jump'; P.d = d; } if (q.kind === 'hop' && !c.air && d < v * 0.52 && !P.why) { P.why = 'hopsoon'; P.d = d; } }
     if (id && c.lunge && !c.lunge.fed && c.lunge.t > 0.5 && !c.lunge.bit && !st.fly.length) { P.act = true; P.why = 'throw'; }
     return P;
   }
