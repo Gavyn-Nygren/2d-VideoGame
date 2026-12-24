@@ -307,7 +307,7 @@ function tripPlace(st, dt) {
     if (Math.abs(c.s - b.s) < b.len / 2 && Math.abs(c.v) < 14 && b.t <= 0) { b.t = 1e-6; c.v = 0; Sfx.play('ring'); if (b.key === 'order') tripWord(st, 'Two of everything!', '#fff', 20); }
     if (b.t > 0) { b.t += dt; c.v = 0; if (b.t > 1.15) { b.done = true; st.gates.find(g => g.s === b.gate).open = true; Sfx.play('open'); if (b.key === 'pickup') { st.shakes = true; st.got += 3; st.basket += 3; st.fuel = 1; tripWord(st, 'Milkshakes!', '#ffb3d1', 26); Sfx.play('carParked'); FX.leaves(c.x, c.y - 20, 12, ['#ffb3d1', '#fff0b0', '#b8f0ff']); } } }
   }
-  if (st.brk === 'ok' && !st.fixed && c.s > tripS('snap', 60)) { st.brk = 'gone'; hitStop(0.12); Sfx.play('tripSnap'); fxShake(0.35); FX.shards(c.x, c.y, 14, ['#c9ced8', '#8b93a3', '#ffd76a'], 340); FX.word('SNAP!', c.x, c.y - 50, '#ff7f6a', 34); rumble(1, 1, 0.6, 400); }
+  if (st.brk === 'ok' && !st.fixed && c.s > tripS('snap', 60)) { st.brk = 'gone'; hitStop(0.12); Sfx.play('tripSnap'); fxShake(0.35); FX.shards(c.x, c.y, 14, ['#c9ced8', '#8b93a3', '#ffd76a'], 340); FX.word('SNAP!', c.x - 66, c.y - 56, '#ff7f6a', 34); rumble(1, 1, 0.6, 400); }
   st.sand = c.s > tripS('harbor', -40) && c.s < tripS('harbor', 230) && st.brk === 'gone' ? 1 : 0;
   if (st.brk === 'gone' && c.s > tripS('harbor', 205)) { st.brk = 'ok'; st.fixed = true; c.v = Math.min(c.v, 120); Sfx.play('carParked'); tripWord(st, 'Brakes fixed!', '#9be08a', 26); FX.sparks(c.x, c.y - 6, 26, '#ffe08a'); }
   if (F.state === 'wait' && Math.abs(c.y - F.y) < TRIP.deck.h - 48 && Math.abs(c.v) < 14) { F.hold += dt; if (F.hold > 0.35) { F.state = 'sail'; F.t = 0; F.y0 = F.y; Sfx.play('tripShip'); HUD.say('Rough sea! Keep the car on the deck', 3.4); } }
@@ -343,7 +343,11 @@ function tripWorld(st, dt) {
     if (r.t < 0) { if (st.brk === 'gone' && c.s > r.s - r.lead * (0.55 + 0.45 * Math.min(1.3, Math.abs(c.v) / 260)) && c.s < r.s) { r.t = 0; r.x = q.x + (r.s % 7 - 3) * 8; r.y = q.y - q.hw - 120; r.z = 40; r.vz = 0; r.vx = Math.cos(q.a) * 20; r.y1 = q.y; Sfx.play('tripRumble'); } continue; }
     r.t += dt; r.y += r.v * dt; r.x += r.vx * dt; r.a += r.v * dt / r.r; r.vz -= 700 * dt; r.z += r.vz * dt; if (r.z < 0) { r.z = 0; if (r.vz < -60) { FX.dust(r.x, r.y + 6, 0, 5, 'rgba(210,180,150,0.8)'); Sfx.play('carThump'); fxShake(0.08); } r.vz = 150 - Math.min(90, r.t * 40); } if (r.y > q.y + q.hw + 110) { r.gone = true; FX.dust(r.x, r.y, 0, 10, 'rgba(210,180,150,0.8)'); }
   }
-  for (const k of st.knock) if (k.vx || k.vy || k.z > 0) { k.vz -= 760 * dt; k.z += k.vz * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt; if (k.z <= 0) { k.z = 0; if (k.vz < -80) { k.vz *= -0.4; Sfx.play('carClack'); } else k.vz = 0; const f = Math.exp(-dt * 5); k.vx *= f; k.vy *= f; k.spin *= f; if (Math.abs(k.vx) + Math.abs(k.vy) < 6) { k.vx = k.vy = 0; } } }
+  for (const k of st.knock) if (k.vx || k.vy || k.z > 0) { k.vz -= 760 * dt; k.z += k.vz * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt; if (k.z <= 0) { k.z = 0; if (k.vz < -80) { k.vz *= -0.4; Sfx.play('carClack'); } else k.vz = 0; const f = Math.exp(-dt * 5); k.vx *= f; k.vy *= f; k.spin *= f; if (Math.abs(k.vx) + Math.abs(k.vy) < 6) { k.vx = k.vy = 0; }
+      // it comes to rest lying on its side, never on its tip
+      if (k.vz === 0) { const h = Math.PI / 2, to = k.kind === 'box' ? Math.round(k.rot / h) * h : (Math.round((k.rot - h) / Math.PI) + 0.5) * Math.PI; k.rot += (to - k.rot) * (k.vx || k.vy ? Math.min(1, dt * 9) : 1); } }
+    // up on the pass the rail and the tunnel's walls throw it back: beyond them there is only the cliff
+    const n = tripNear(k.x, k.y, k.i); k.i = n.i; if (n.s > tripS('tunnel') && n.s < tripS('harbor', -210)) { const m = n.hw + n.vg - 13, o = Math.sign(n.l), v = (-k.vx * Math.sin(n.a) + k.vy * Math.cos(n.a)) * o; if (Math.abs(n.l) > m) { const q = tripPos(n.s, o * m); k.x = q.x; k.y = q.y; if (v > 0) { k.vx += Math.sin(n.a) * o * v * 1.35; k.vy -= Math.cos(n.a) * o * v * 1.35; } } } }
   // red and green
   for (const L of st.lights) {
     if (Math.abs(L.s - c.s) > 900) continue; L.t += dt; const was = L.red, u = L.t % 10.4; L.red = u < 4.6; L.amber = u > 9.2; if (L.red && !was) L.n = 0;
