@@ -4,22 +4,107 @@
    pw28s = sliding stones). */
 'use strict';
 
-if (typeof definePreview === 'function') {
-  // a row of sandstone blocks (x, y, w, h), light or dark
-  const pw28Blocks = (v, x, y, w, h, dark) => {
-    const c = v.ctx;
-    c.fillStyle = dark ? '#7a5434' : '#c99a5e'; c.fillRect(x, y, w, h);
-    c.strokeStyle = dark ? 'rgba(40,22,10,0.45)' : 'rgba(110,70,30,0.35)'; c.lineWidth = 1;
-    for (let r = 0; r * 14 < h; r++) {
-      c.beginPath(); c.moveTo(x, y + r * 14); c.lineTo(x + w, y + r * 14); c.stroke();
-      for (let k = (r % 2) * 14; k < w; k += 28) { c.beginPath(); c.moveTo(x + k, y + r * 14); c.lineTo(x + k, y + Math.min(h, r * 14 + 14)); c.stroke(); }
-    }
-    // a lit top and a shaded foot on each course, and the odd paler block
-    c.fillStyle = 'rgba(255,240,200,0.12)'; for (let r = 0; r * 14 < h; r++) c.fillRect(x, y + r * 14 + 1, w, 1.5);
-    c.fillStyle = 'rgba(60,30,10,0.12)'; for (let r = 0; r * 14 < h; r++) c.fillRect(x, y + r * 14 + 11, w, 2.5);
-    for (let r = 0; r * 14 < h; r++) for (let k = (r % 2) * 14 - 28; k < w; k += 28) if ((r * 7 + k) % 5 === 0) { c.fillStyle = dark ? 'rgba(255,220,170,0.07)' : 'rgba(255,245,215,0.18)'; c.fillRect(x + Math.max(0, k) + 1, y + r * 14 + 1, 26, 12); }
+/* ---------- played clips (28-2, 28-3 and 28-4) ----------
+   These cards show the real level: a few moments of it, played by its own rules with the keys the two pressed (recorded with
+   tools/w28/cards.js) and drawn by its own painters. A round of its own is lent to the game for as long as a frame takes. The pictures are
+   painted small and kept apart, by the helpers in the background that World 3's cards have (pw3Hand and the rest in world3.js: a card R is
+   entered in their list PW3). Until everything is there the card shows three dots, then a still picture, then it plays.
+   A clip = { at (where: read by the card's `begin`), seed, n (ticks), skip (ticks played before the card shows it), keys: 'ticks.Pip.Bo ...'
+   (base 36, the bits of PW28_K) }. */
+const PW28_K = ['left', 'right', 'up', 'down', 'act', 'jump'];
+const PW28_SHOW = {
+  'Camel Race': {
+    begin(M, st, q) { // at: [stage, x, speed, how far off the great snake is]. Both on the sand, one a little behind the other
+      const [stage, x, s, worm] = q.at, c = PW28_SHOW.stages[stage] || (PW28_SHOW.stages[stage] = {}); M.setup(st); G.match = { phase: 'live', round: stage + 1, wins: [0, 0] }; M.testStage = stage; try { M.resetRound(stage + 1, { wins: [0, 0] }); } finally { delete M.testStage; }
+      if (c.land) Object.assign(st.c, c); else for (const k of ['land', 'deco', 'f']) c[k] = st.c[k]; // (the same land every time round: its pieces are painted once)
+      st.R.forEach((D, i) => { D.x = x - (i ? 0 : 120); D.y = M.test.H(st.c, D.x); D.s = D.vx = s; D.bag = 2; }); if (worm) { st.wormN = 1; st.worm = { x: x + worm, t: 1, v: 640, h: 60 }; } M.seat(st, 0); M.lens(st); Object.assign(Cam.cfg, worm ? { zoom: 0.84, min: 0.74, pad: [120, 96], low: 110 } : { zoom: 1.12, min: 0.86, pad: [120, 96], low: 96 }); Cam.settle();
+    },
+    draw(M) { M.backdrop(); Cam.apply(); M.back(); M.draw(); for (const p of G.players) drawPlayer(p); M.drawTop(); drawParticles(); },
+  },
+  'Tomb Torch Explorers': {
+    begin(M, st, q) { G.match = null; M.setup(st, G.level); M.from(st, q.at[0]); st.mark = 9; },
+    draw(M, st) { const z = Lens.z, y = Lens.y, k = st.ride ? 1.1 : 1.16; Lens.z = z * k; Lens.y = y + (1 - 1 / k) * H / z * 0.3; ctx.save(); M.backdrop(); ctx.restore(); M.draw(); M.drawTop(); drawParticles(); TOMB.show.words(st); Lens.z = z; Lens.y = y; },
+  },
+  // this one runs on the game's own engine (tiles, stones, pickups), so it gets a level of its own each time
+  'Sliding Stone Puzzle': {
+    engine: true,
+    begin(M, st, q) {
+      const [part, x] = q.at, { F2, F5, ROOF } = SSP, L = G.level = parseLevel(roomDef(LEVELS.find(l => l.name === 'Sliding Stone Puzzle'), 0)), done = (...ids) => { for (const id of ids) { const s = st.S.find(o => o.id === id), h = SSP.homes.find(o => o.id === id); M.put(s, '.'); Object.assign(s, { home: true, lit: 1, tx: h.x, ty: h.y - s.w, X: h.x * T, Y: (h.y - s.w) * T }); if (h.sink) { s.mode = 'sink'; s.sink = 1; s.m.off = true; } else { M.put(s, '%'); Movers.to(s.m, s.X, s.Y); } } }, stand = y => G.players.forEach((p, i) => Object.assign(p, { x: (x + 1.2 - i * 1.4) * T, y: y - PH, vx: 0, vy: 0, grounded: true, alive: true })); for (const l of [Movers, Pickups, Pools]) l.reset(); G.match = null; G.safe = [null, null]; G.spawnPts = L.spawns.map(o => ({ ...o })); M.setup(st, L); st.hello = true; st.crash = 9; st.part = 9;
+      if (part === 'hall') { done('sun', 'eye'); stand(F2 * T); } else if (part === 'sand') { stand(F2 * T); }
+      else { done('left', 'right', 'day', 'night'); Object.assign(st, { sand: 40, level: SSP.F4 * T + 24, shut: 1, geyser: 21, capped: true, face: [1, 1], hands: 9, said: true, tip: 1 }); Movers.to(st.hand, st.hand.x, F5 * T - 16); st.hand.off = false; stand(F5 * T - 16); }
+      Cam.reset();
+    },
+    draw(M) { M.backdrop(); Cam.apply(); M.back(); drawSigns(G.level); M.draw(); for (const p of G.players) drawPlayer(p); M.drawTop(); drawParticles(); },
+  },
+  stages: [],
+};
+const PW28_CLIPS = {
+  'Camel Race': [
+    { at: [0,4900,480], seed: 4, n: 420, keys: '1.w.w 1.0.0 1.4g.4g 15.0.0 23.0.8 13.0.0 1.28.0 4.0.0 40.0.8 1.0.4g 42.0.0 1.0.28 1.0.0 1.8.0 18.8.8 27.0.8 6.0.0 1.0.28 7.0.0 1.4g.0 26.0.0 1.8.0 1.8.4g 21.8.0 2.0.0 1.0.4g 81.0.0 1.4g.0 53.0.0 1.4g.0 27.0.0' },
+    { at: [1,3250,470], seed: 1, n: 420, keys: '22.0.8 21.8.8 1.8.0 25.0.0 21.8.0 144.0.0 1.0.4g 75.0.0 1.28.0 2.0.0 21.8.0 68.0.0 9.8.0 1.8.4g 8.8.0' },
+    { at: [4,2900,440,-200], seed: 1, n: 440, keys: '1.w.0 1.0.0 1.4g.0 40.0.0 1.0.4g 1.0.0 1.0.4g 1.0.0 1.0.4g 18.8.0 1.8.4g 5.8.0 85.0.0 16.0.8 1.4g.8 7.0.8 9.0.0 1.0.4g 14.0.0 18.0.8 17.0.0 5.8.0 1.2g.0 16.8.0 39.0.0 18.0.8 5.0.0 1.4g.0 18.0.0 1.0.4g 5.0.0 26.8.0 65.0.0' },
+  ],
+  'Sliding Stone Puzzle': [
+    { at: ["hall",40.4], seed: 1, skip: 36, n: 576, keys: '180.2.2 31.0.0 1.4h.1 19.x.1 8.x.2 1.w.2 11.w.0 3.0.0 23.2.0 8.0.0 7.2.0 19.2.2 1.2.4i 39.2.y 39.2.2 1.2.4i 39.2.y 39.2.2 1.2.4i 39.2.y 39.2.2 1.2.4i 27.2.y' },
+    { at: ["sand",139], seed: 1, skip: 1116, n: 1368, keys: '1.0.2 6.1.2 1.1.4i 16.1.y 4.0.y 13.2.y 5.0.y 1.2.y 19.2.2 1.4i.2 39.y.2 15.2.2 9.2.1 14.2.0 116.1.0 27.0.0 4.2.1 3.0.1 1.4h.1 39.x.1 16.1.1 2.0.1 3.2.1 4.2.0 2.0.2 1.4h.2 10.x.2 5.x.0 1.x.4h 23.x.x 5.1.x 3.0.x 8.2.x 16.2.1 1.0.1 2.0.0 1.0.2 13.1.2 5.0.2 1.4i.2 4.y.2 3.y.0 15.y.1 6.y.0 1.y.4h 10.y.x 27.2.x 2.2.w 5.2.2 2.0.2 3.1.2 18.2.2 4.2.0 14.2.1 6.2.0 1.2.4i 39.2.y 34.2.2 3.2.0 2.2.1 87.2.2 3.0.2 16.1.2 5.0.2 6.2.2 2.0.2 1.4i.2 34.y.2 3.w.2 2.x.2 29.1.2 3.0.2 15.2.2 2.0.2 4.0.0 1.4h.1 13.x.1 6.x.0 1.x.4i 19.x.y 1.1.y 2.0.y 11.2.y 1.1.y 3.1.w 2.1.x 29.1.1 3.1.0 15.1.2 6.1.0 1.1.4h 39.1.x 1.1.1 2.1.0 10.1.2 78.1.1 179.0.0 5.2.2 4.0.2 1.4h.2 1.x.2 3.x.0 16.x.1 5.x.0 6.x.2 2.x.0 1.x.4h 5.x.x 2.0.x 12.2.x 15.1.x' },
+    { at: ["hands",152.4], seed: 1, skip: 24, n: 672, keys: '1.x.y 565.1.2 30.2.2 1.4i.2 11.2.2 1.2.4i 36.2.2 1.2.4i 26.2.y' },
+  ],
+  'Tomb Torch Explorers': [
+    { at: ["hall"], seed: 1, skip: 504, n: 840, keys: '1.1.2 7.0.2 1.28.2 10.0.2 1.0.2a 18.0.2 1.0.4i 13.0.x 30.0.w 43.0.0 18.0.2 1.0.4i 1.0.x 1.0.y 1.0.35 12.0.x 28.0.w 39.0.0 1.0.2 7.0.0 1.0.28 92.2.2 1.2.4i 33.2.y 1.4i.y 9.y.y 29.y.2 5.y.0 9.2.0 8.2.2 1.2.2a 11.2.2 1.0.2 1.0.4i 12.0.x 1.2.x 11.2.w 1.4i.w 13.x.w 5.w.w 25.w.0 18.0.0 25.0.2 1.2.0 7.0.0 1.28.28 65.2.2 1.2.4i 13.2.x 30.2.w 2.2.0 1.4i.0 13.x.0 30.w.0 43.0.0 1.2.0 7.0.0 1.28.0 59.0.0 1.28.0 1.0.0 4.0.2 12.2.2' },
+    { at: ["king"], seed: 1, skip: 156, n: 491, keys: '20.1.2 9.1.0 462.0.0' },
+    { at: ["king"], seed: 1, skip: 2436, n: 2736, keys: '20.1.2 9.1.0 487.0.0 12.2.2 16.2.0 1.1.0 24.0.0 244.1.1 21.1.0 1.2.4g 14.0.w 1.4g.w 28.w.w 15.w.0 29.0.0 1.0.28 219.2.2 48.2.0 1.1.0 145.0.0 1.0.28 392.1.1 50.1.0 1.2.0 367.0.0 7.0.2 8.0.0 1.0.28 128.0.0 1.0.28 14.2.2 25.2.0 107.0.0 46.2.0 1.2.28 120.0.0 131.2.2' },
+    { at: ["ride"], seed: 1, skip: 528, n: 888, keys: '27.2.0 8.0.0 1.28.0 222.0.0 36.0.2 115.0.0 1.0.28 30.0.1 189.0.0 41.1.0 19.1.1 3.1.0 8.1.2 12.2.2 2.0.2 5.0.0 1.0.1 1.28.1 9.0.1 41.0.0 7.0.2 1.2.2 1.2.2a 72.2.0 6.0.0 30.0.2' },
+  ],
+};
+const pw28Keep = o => { const d = Object.getOwnPropertyDescriptors(o); return () => { for (const k of Object.keys(o)) if (!(k in d)) delete o[k]; for (const k in d) if ('value' in d[k]) o[k] = d[k].value; }; };
+const pw28Rng = q => () => { q ^= q << 13; q >>>= 0; q ^= q >> 17; q ^= q << 5; q >>>= 0; return q / 4294967296; };
+function pw28Card(name) {
+  const id = '28|' + name; if (PW3[id]) return PW3[id]; const def = LEVELS.find(l => l.name === name), L = parseLevel(roomDef(def, 0)), M = MODES[def.mode], maps = [new Map(), new Map(), new Map()]; let at = 0; // (maps: sprites, pictures of Lens, dunes)
+  const clips = PW28_CLIPS[name].map(q => { const keys = q.keys.split(' ').map(s => s.split('.').map((x, i) => parseInt(x, i ? 36 : 10))), r = Object.assign({}, q, { keys, from: at }); at += (q.n - (q.skip || 0)) * DT; return r; });
+  const R = { name, world: def.world, M, show: PW28_SHOW[name], clips, loop: at, maps, land: { clear() {} }, jobs: new Map(), wait: 0, hand: null, whole: false, done: false, off: 0, last: -1, seen: 0, tried: 0, scout: null, play: pw28Round(L, M) };
+  R.pics = { get size() { return maps[0].size + maps[1].size; }, clear() { maps.forEach(m => m.clear()); R.play.lens = null; } }; return (PW3[id] = R);
+}
+const pw28Round = (L, M) => ({ k: -1, n: 0, cam: null, lens: null, G: { level: L, lmode: M, mst: {}, match: null, mode: 'play', manual: true, cpuOn: [false, false], players: [makePlayer(0), makePlayer(1)], particles: [], spawnPts: [], shake: 0, clock: 0, tickN: 0, introT: 0, time: 0, falls: 0, slow: 1, freeze: 0, room: 0, camX: 0 } });
+// fn runs with the round P in the place of the game's own
+function pw28Lend(c, R, P, v, fn) {
+  const nil = () => {}, ask = key => { // (without helpers, and for what they don't know: a picture or two a frame)
+    if (!PV.paced) return false; if (Painters.can && !PW3_HANDS.off) { const q = pw3Ask(R, key); if (q) return q; } if (performance.now() <= PV.until && R.made++ < 3) return false; R.wait++; return true;
   };
+  const own = [[G, P.G], [Cam, Object.assign({ art: () => 1 }, P.cam)], [Lens, Object.assign({}, P.lens, { _pics: R.maps[1], _px: 0, _res: 1, most: 9e7 })], [Slope, { map: R.maps[2], max: 60 }], [Quill, { opens: false, scouting: false, later: () => false }], [Painters, { on: false, ask }], [Sfx, { muted: true }], [Loading, { unseen: true }],
+    [Lumen, { on: () => false, marked: false, mark: nil, look: nil, lamp: nil, warp: nil, flash: nil }], [HUD, { chapter: nil, say: nil, count: nil }], [Backdrop, { draw: name => { ctx.save(); ctx.scale(W / v.W, W / v.W); v.scene(name, (G.lmode === MODES.stonepuzzle ? Cam.x - 3600 : Cam.x) * v.W / W * 0.9, { y: -4 }); ctx.restore(); } }], [Movers, P.movers || {}], [Pickups, P.pickups || {}], [Pools, P.pools || {}]], back = own.map(([o]) => pw28Keep(o)), g = ctx;
+  own.forEach(([o, q]) => { const d = Object.getOwnPropertyDescriptors(o); for (const k in q) if (!d[k] || 'value' in d[k]) o[k] = q[k]; }); ctx = c; R.wait = R.made = 0;
+  try { return artSmall(R.maps[0], W, fn); } finally { ctx = g; for (const k in P.G) P.G[k] = G[k]; P.cam = Object.assign({}, Cam); P.lens = Object.assign({}, Lens); P.movers = Object.assign({}, Movers); P.pickups = Object.assign({}, Pickups); P.pools = Object.assign({}, Pools); back.forEach(f => f()); }
+}
+function pw28Play(R, P, k, n) { // the round P of clip k, n ticks in
+  const q = R.clips[k]; if (P.k !== k || n < P.n) { P.k = k; P.n = P.i = 0; P.left = q.keys[0][0]; P.rnd = pw28Rng(q.seed); G.particles = []; G.shake = G.clock = G.time = G.tickN = 0; Cam.reset(); G.mst = {}; R.show.begin(R.M, G.mst, q); }
+  const rnd = Math.random, from = P.n; while (P.n < n) {
+    while (P.left <= 0 && P.i < q.keys.length - 1) P.left = q.keys[++P.i][0]; P.left--; P.n++; const m = q.keys[P.i]; if (!R.show.engine) { G.time += DT; G.tickN++; Cam.step(DT); }
+    for (const p of G.players) { const b = m[p.id + 1]; PW28_K.forEach((k2, i) => { p.input[k2] = !!(b >> i & 1); }); p.pendingAct = !!(b & 64); p.pendingJump = !!(b & 128); }
+    Math.random = P.rnd; try { if (R.show.engine) step(DT); else R.M.step(DT); } finally { Math.random = rnd; } G.clock += DT; G.freeze = 0;
+  } if (P.n - from > 40) G.particles = []; else if (P.n > from) updateParticles((P.n - from) * DT);
+}
+function pw28Draw(c, w, h, R, P, t, v) {
+  let k = R.clips.length - 1; while (k && t < R.clips[k].from) k--; const q = R.clips[k];
+  pw28Lend(c, R, P, v, () => { pw28Play(R, P, k, Math.min(q.n, (q.skip || 0) + Math.round((t - q.from) / DT) + 1)); c.save(); c.scale(w / W, h / H); if (G.shake > 0) c.translate((Math.random() - 0.5) * G.shake * 12, (Math.random() - 0.5) * G.shake * 12); R.show.draw(R.M, G.mst); c.restore(); });
+  return [t - q.from, (q.n - (q.skip || 0)) * DT - (t - q.from)];
+}
+// goes through the whole loop ahead of time on one pixel, so that everything is there when the card starts to move: once to ask, once to collect
+function pw28Scout(R) {
+  const Q = R.scout || (R.scout = { P: pw28Round(R.play.G.level, R.M), t: 0, turn: 0 }), v = Q.v || (Q.v = pvKit(document.createElement('canvas').getContext('2d'))); if (!Q.turn && !Q.t) { v.ctx.canvas.width = v.ctx.canvas.height = 1; v.setWorld(R.world); }
+  const was = PV.busy; PV.busy = false; pw28Draw(v.ctx, v.W, v.H, R, Q.P, Q.t, v); const sky = PV.busy; PV.busy = was; if (sky || R.wait && Q.turn) return; Q.t += 0.25; if (Q.t < R.loop) return; Q.t = 0; if (Q.turn++) { R.done = true; R.scout = null; pw3Free(R); R.jobs.clear(); }
+}
+function pw28Show(v, name, t, still) {
+  const R = pw28Card(name), c = v.ctx, now = performance.now(), veil = (col, a) => { if (a > 0.01) { c.save(); c.globalAlpha = Math.min(1, a); c.fillStyle = col; c.fillRect(0, 0, v.W, v.H); c.restore(); } }; R.seen = now;
+  const at = q => { const [a, b] = pw28Draw(c, v.W, v.H, R, R.play, q, v); veil('#fff2d8', Math.max(1 - a / 0.22, 1 - b / 0.12)); }; if (!PV.paced) { at(t); return; } // (from one moment to the next: a quick flash)
+  const moves = R.last >= 0 && t !== R.last, help = Painters.can && !PW3_HANDS.off, dots = () => { veil('#241917', 1); for (let i = 0; i < 3; i++) v.fillCircle(v.W / 2 + (i - 1) * 13, v.H / 2, 3.4, Brush.a('#f3ead2', 0.14 + 0.2 * Math.max(0, Math.sin(now / 260 - i)))); }; R.last = t;
+  if (R.done) { if (R.off === null) R.off = t - still; at((((t - R.off) % R.loop) + R.loop) % R.loop); return; }
+  R.off = null; const others = help && R.whole && Object.values(PW3).some(q => !q.whole && !q.hand && now - q.seen < 500); if (R.whole && (!moves || others)) pw3Free(R); else pw3Hand(R); if (help && !R.hand && !R.whole) { dots(); PV.busy = true; return; } // (its turn will come. First a still picture for every card, then the rest)
+  if (!R.whole && now - R.tried < 160) { dots(); PV.busy = true; return; } R.tried = now; // (looking what has come in is a whole picture's work: not in every frame)
+  const was = PV.busy; PV.busy = false; at(still); const sky = PV.busy; PV.busy = was; if (R.wait || sky) { if (!R.whole) dots(); PV.busy = true; } else if (!R.whole) { R.whole = true; R.since = now; } if (R.whole) { veil('#241917', 1 - (now - R.since) / 250); if (now - R.since < 260) PV.busy = true; }
+  if (moves && R.whole && (!help || R.hand)) for (let i = 0; i < 2 && !R.done && (!i || performance.now() < PV.until); i++) pw28Scout(R);
+}
 
+if (typeof definePreview === 'function') {
   // ----- BEGIN 28-1 Rolling Boulder Run preview -----
   // Three pictures, drawn by the level itself (its halls, its egg and its boulder): Bo pulls the lever and Pip throws the
   // egg over a floor that falls away, the boulder grows legs, and the coffin ride with the beetle right behind.
@@ -66,93 +151,29 @@ if (typeof definePreview === 'function') {
   // ----- END 28-1 Rolling Boulder Run preview -----
 
   // ----- BEGIN 28-2 Tomb Torch Explorers preview -----
-  // The royal bedroom: Pip's torch finds a sleeping king in the dark, a flame lights the big bowl, the king stands up and roars, and Bo drops the stone on him.
-  // Painted by the level's own painters (TOMB in js/levels/world28/tomb-art.js).
+  // Three moments of the night in the tomb.
   definePreview('Tomb Torch Explorers', {
     blurb: 'Pip carries the fire, Bo finds the traps. And shhh: a king sleeps down here!',
-    loop: 6, still: 3.25,
-    draw(v, t) {
-      const T = TOMB, A = SPOOK.patch, TAU = Math.PI * 2, u = v.phase(t, 6) * 6, L = q => Math.min(1, Math.max(0, q)), E = q => q * q * (3 - 2 * q), mix = (a, b, q) => a + (b - a) * q, X0 = 4960, FY = 1700;
-      v.game(() => {
-        ctx.save(); ctx.scale(v.W / 1100, v.W / 1100); ctx.beginPath(); ctx.rect(0, 0, 1100, 620); ctx.clip(); const put = (k, x, y, b, fn, q) => A.put('pvt' + k, x, y, b, fn, q || 0.62), sx = x => (x - X0) * W / 1100, sy = y => (y - FY + 540) * W / 1100;
-        const lit = L((u - 1.62) / 0.25), up = E(L((u - 2.1) / 0.7)), roar = u > 2.75 && u < 3.9, drop = L((u - 4.02) / 0.16), flat = u > 4.18, shake = flat ? L(1 - (u - 4.18) / 0.4) * 9 : roar ? 2.4 : 0, night = 1 - L((u - 5.7) / 0.3), bx = 5430;
-        ctx.save(); ctx.translate(-X0 + Math.sin(t * 70) * shake, 540 - FY + Math.cos(t * 83) * shake);
-        put('wall', 0, 0, [X0 - 20, FY - 560, X0 + 1130, FY + 3], c => T.wall(c, X0 - 20, X0 + 1130, T.ZONES[3])); put('col', 5000, FY, [-90, -630, 90, 6], c => T.column(c, 620, 80, 0, 'room')); put('col2', 5700, FY, [-90, -630, 90, 6], c => T.column(c, 620, 80, 2, 'room')); put('gi', 5890, FY, [-190, -500, 190, 8], c => T.colossus(c, 430, 'bird', 'room'));
-        put('bed', bx, FY, [-264, -224, 250, 8], c => T.bed(c)); put('g1', 5170, FY, [-90, -110, 90, 8], c => T.gold(c, 150, 70, 2)); put('g2', 5670, FY, [-160, -150, 160, 8], c => T.gold(c, 270, 100, 3)); put('bowl', 5810, FY, [-42, -140, 42, 6], c => T.bowl(c)); put('fl', 0, 0, [X0 - 20, FY - 14, X0 + 1130, FY + 90], c => T.floor(c, X0 - 40, X0 + 1140, FY, 'room', 200));
-        // the king: asleep, up, roaring, flat
-        const ky = mix(FY - 172, FY, up) - Math.sin(up * Math.PI) * 60, sq = flat ? (u < 5.2 ? 1 : Math.max(0, 1 - (u - 5.2) * 6)) : 0; A.at(mix(bx + 165, bx + 30, up), ky, () => T.pharaoh(0, 0, t, { mood: up <= 0 ? 'sleep' : flat ? 'hurt' : roar ? 'roar' : 'look', arm: roar ? 0.9 : 0.04, arm2: roar ? 0.9 : 0.05, look: 1, squash: sq }), mix(-Math.PI / 2, 0, up));
-        if (up <= 0) for (let i = 0; i < 2; i++) { const q = (t / 1.5 + i / 2) % 1; ctx.save(); ctx.globalAlpha *= Math.sin(q * Math.PI); T.glyph(ctx, 9, bx - 150 + q * 50, FY - 320 - q * 90, 1.4 + q, '#ffe9b0', 3.4); ctx.restore(); }
-        if (u > 3.4) { const y = mix(FY - 470, FY - 176, drop * drop) - E(L((u - 5.3) / 0.6)) * 330; for (const w of [[12, T.INK], [6, '#a8703c']]) A.line(ctx, [[bx + 30, FY - 700], [bx + 30, y - 200]], w[1], w[0]); A.at(bx + 30, y, () => put('cr', 0, 0, [-66, -196, 66, 18], c => T.crusher(c)), 0, 1.4, 1); }
-        // Pip with the torch, Bo with the pick at the beetle
-        const px = mix(X0 - 90, 5230, E(L(u / 1.3))) , back = roar ? 1 : 0, run = u < 1.3, hop = roar ? Math.abs(Math.sin((u - 2.75) * 9)) * 26 * L((3.5 - u) * 3) : 0, joy = u > 4.4, act = L((u - 1.36) / 0.24), sw = act > 0 && act < 1, tx = px + 40, ty = FY - 86 - hop; const bo = mix(X0 - 200, 5130, E(L((u - 0.15) / 1.35))), hit = u > 3.86 && u < 4.2;
-        const seal = 5098; put('seal', seal, FY - 74, [-34, -34, 34, 34], c => T.seal(c, true), 1); A.at(bo + 34, FY - 84 - hop * 0.8 - (joy ? 0 : 0), () => { put('pk', 0, 0, [-32, -52, 32, 20], c => T.pick(c), 1.4); }, hit ? -1.6 + L((u - 3.86) / 0.2) * 0.8 : 0.4, 1.7);
-        v.hero(1, bo, FY - hop * 0.8 - (joy ? Math.abs(Math.sin(u * 8)) * 20 : 0), { s: 2.6, face: hit || u > 3.6 && !joy ? -1 : 1, vx: run ? 240 : 0, air: hop > 3 || joy, mood: joy ? 'happy' : roar ? 'scared' : hit ? 'fierce' : '', shadow: false }); v.hero(0, px, FY - hop - (joy ? Math.abs(Math.sin(u * 8 + 1)) * 20 : 0), { s: 2.6, face: 1, vx: run ? 240 : 0, air: hop > 3 || joy, mood: joy ? 'happy' : roar ? 'scared' : sw ? 'fierce' : '', hands: [[15, sw ? -44 : -34], [-9, -17]], shadow: false }); put('tor', tx - 8, ty + 6, [-8, -30, 8, 34], c => { A.rod(c, [[0, 30], [0, -14]], '#8a5a34', 7, 2.4); A.box(c, -8, -28, 16, 16, 3, '#c9a070', 2.4); }, 1); const f = u > 1.4 && u < 1.68 ? (u - 1.4) / 0.28 : -1, fx = mix(tx, 5810, f), fy = mix(ty, FY - 130, f) - Math.sin(f * Math.PI) * 130;
-        // the dark over all of it, and what shines
-        const fl = 1 + Math.sin(t * TAU * 2) * 0.03, lamps = [[sx(tx), sy(ty), 330 * fl, '#f0a860', 1], [sx(tx), sy(ty), 180, '#ffe2b4', 0.8], [sx(bo), sy(FY - 50), 120, '#8496e0', 0.7]]; if (lit > 0) lamps.push([sx(5810), sy(FY - 150), 440 * fl, '#f0a058', lit], [sx(5810), sy(FY - 150), 190, '#ffe0a8', 0.7 * lit]); if (f >= 0) lamps.push([sx(fx), sy(fy), 180, '#ffb868', 1]); if (up > 0) lamps.push([sx(bx + 30), sy(FY - 230), 300, '#b8a0d8', 0.5 * up]); T.light('#241c44', lamps); ctx.restore(); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.imageSmoothingEnabled = true; ctx.drawImage(T.map(), 0, 0, 1100, 1100 * 9 / 16); ctx.restore();
-        ctx.save(); ctx.translate(-X0, 540 - FY); A.shine(tx, ty - 20, 110, '255,180,90', 0.45); T.flame(tx - 8, ty - 14, 20, t); if (lit > 0) { A.shine(5810, FY - 150, 170, '255,170,80', 0.5 * lit); T.flame(5810, FY - 124, 32 * lit, t, 3); } if (f >= 0) T.flame(fx, fy, 20, t); if (flat) for (let i = 0; i < 5; i++) { const a = t * TAU / 2 + i * TAU / 5; A.el(ctx, bx + 30 + Math.cos(a) * 120, FY - 205 + Math.sin(a) * 20, 9, 9, 0, '#ffe07a', 2.6); } if (u > 4.18 && u < 4.7) for (let i = 0; i < 12; i++) { const q = (u - 4.18) / 0.52, a = i * TAU / 12; ctx.fillStyle = 'rgba(255,226,170,' + (0.6 * (1 - q)).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(bx + 30 + Math.cos(a) * 180 * (0.5 + q), FY - 10 - Math.abs(Math.sin(a)) * 60 * q, 22 * (0.4 + q), 0, TAU); ctx.fill(); }
-        ctx.restore(); if (night < 1 || u < 0.25) { ctx.fillStyle = 'rgba(14,8,20,' + Math.max(1 - night, 1 - u / 0.25).toFixed(3) + ')'; ctx.fillRect(0, 0, 1100, 620); } ctx.restore();
-      });
-    },
+    get loop() { return pw28Card('Tomb Torch Explorers').loop; }, still: 4.8,
+    draw(v, t) { pw28Show(v, 'Tomb Torch Explorers', t, 4.8); },
   });
   // ----- END 28-2 Tomb Torch Explorers preview -----
 
   // ----- BEGIN 28-3 Sliding Stone Puzzle preview -----
-  // The giant pharaoh's chamber: the pair pushes the big sun stone over its place in the floor, it sinks, and the stone
-  // face opens its eyes, looks at them and smiles.
+  // A stone goes home and the great picture wakes, the climb out of the sand, and the king's hands that lift the two through the roof.
   definePreview('Sliding Stone Puzzle', {
     blurb: 'Push the carved stones home, bend the sunlight, outclimb the sand and wake the pharaoh.',
-    loop: 6, still: 4.3,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, gy = 146, K = 0.42, S = 90 * K, sx = v.lerp(64, 116, e.inOut(v.seg(t, 0.5, 2.5))), sink = e.in(v.seg(t, 2.6, 3.1)), eye = e.out(v.seg(t, 3.3, 3.9)), smile = e.inOut(v.seg(t, 3.9, 4.5));
-      v.pic('wall', [0, 0, 800, 460], q => { Brush.stones(q, 0, 0, 800, 460, '#6f4630', 5, { moss: 0, row: 34 }); const g = q.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, 'rgba(24,8,24,0.75)'); g.addColorStop(1, 'rgba(24,8,24,0.1)'); q.fillStyle = g; q.fillRect(0, 0, 800, 460); }, 0, -40, K);
-      v.pic('colA', [-60, -360, 60, 8], q => P28.column(q, 0, 0, 340, 50, 3), 34, gy, K); v.pic('colB', [-60, -360, 60, 8], q => P28.column(q, 0, 0, 340, 50, 6), 300, gy, K);
-      const fx = 218, fk = 0.36, fy = gy; v.pic('face', [-200, -490, 200, 8], SSPart.face, fx, fy, fk);
-      for (const s of [-1, 1]) { const X = fx + s * 50 * fk, Y = fy - 240 * fk; c.fillStyle = '#4a2a20'; c.beginPath(); c.ellipse(X, Y, 11.5, 6.8, 0, 0, 6.3); c.fill(); if (eye > 0) { c.fillStyle = '#fff6dc'; c.beginPath(); c.ellipse(X, Y, 11.5, 6.8 * eye, 0, 0, 6.3); c.fill(); c.save(); c.clip(); c.fillStyle = s < 0 ? '#f0912c' : '#3f8fd8'; v.circle(X - 4, Y + 2, 5); c.fill(); c.fillStyle = '#1a1020'; v.circle(X - 4, Y + 2, 2.5); c.fill(); c.restore(); v.glow(X, Y, 34, '#ffc45a', 0.4 * eye); } }
-      c.strokeStyle = '#4a2418'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(fx - 13, fy - 44 - smile * 2); c.quadraticCurveTo(fx, fy - 45 + smile * 10, fx + 13, fy - 44 - smile * 2); c.stroke();
-      // the floor with the stone's place
-      v.pic('floor', [0, 0, 800, 90], q => { Brush.stones(q, 0, 0, 800, 90, '#c08a58', 9, { moss: 0, row: 30 }); q.fillStyle = '#ffe9b8'; q.fillRect(0, 0, 800, 5); }, 0, gy, K);
-      const hx = 116; if (!sink) v.pic('slot', [-8, -6, 100, 104], q => SSPart.slot(q, 3, 'sun'), hx, gy, K);
-      c.save(); if (sink > 0) { c.beginPath(); c.rect(0, 0, 320, gy + S); c.clip(); }
-      v.pic(sink > 0.9 ? 'stL' : 'st', [-2, -2, 94, 94], q => SSPart.stone(q, 3, 'sun', sink > 0.9), sx, gy - S + sink * S, K); c.restore(); if (sink > 0.9) v.glow(hx + S / 2, gy + S / 2, 40, '#ffb040', 0.35 + 0.1 * Math.sin(t * 6));
-      for (const x of [62, 138]) { c.fillStyle = '#5a3418'; c.fillRect(x - 1.5, 74, 3, 12); c.fillStyle = '#ff9a3a'; c.beginPath(); c.ellipse(x, 68, 4 + Math.sin(t * 13 + x) * 0.6, 8 + Math.sin(t * 17 + x), 0, 0, 6.3); c.fill(); c.fillStyle = '#ffe9a0'; c.beginPath(); c.ellipse(x, 70, 2, 4.6, 0, 0, 6.3); c.fill(); v.glow(x, 70, 62, '#ff9a3a', 0.42 + 0.05 * Math.sin(t * 11 + x)); }
-      const go = t > 0.5 && t < 2.5, cheer = t > 3.9, back = e.inOut(v.seg(t, 2.6, 3)) * -6, up = i => (cheer ? v.hop(v.phase(t, 0.7, i * 0.2), 10) : 0);
-      const bx = (q, d) => v.lerp(q - 40, q, e.out(v.seg(t, 0, 0.45))) + d;
-      v.hero(1, bx(sx - 9, back), gy + up(1), { s: 0.85, face: 1, mood: cheer ? 'joy' : go ? 'grit' : t > 3.1 ? 'wow' : 'happy' }); v.hero(0, bx(sx - 28, back), gy + up(0), { s: 0.85, face: 1, mood: cheer ? 'joy' : go ? 'grit' : t > 3.1 ? 'wow' : 'happy' });
-      if (go) for (let i = 0; i < 3; i++) { const u = v.phase(t, 0.5, i * 0.17); c.fillStyle = `rgba(240,206,150,${0.5 * (1 - u)})`; v.circle(sx - u * 12, gy - 2 - u * 5, 2 + u * 3); c.fill(); }
-      if (t > 1 && t < 2.3) v.bubble('Together!', sx - 8, gy - 34);
-      if (sink > 0.9) v.sparkle(hx + S / 2, gy - 6, v.seg(t, 3.1, 4.2));
-    },
+    get loop() { return pw28Card('Sliding Stone Puzzle').loop; }, still: 1.6,
+    draw(v, t) { pw28Show(v, 'Sliding Stone Puzzle', t, 1.6); },
   });
   // ----- END 28-3 Sliding Stone Puzzle preview -----
 
   // ----- BEGIN 28-4 Camel Race preview -----
-  // Two camels over the dunes at dusk: Pip dives down one side and flies off the next, spits a date at Bo's camel, and
-  // rides past while it can't see a thing.
+  // Three of the five races: a dive and a flight over the dunes, the jump off a crocodile, and the great snake at night.
   definePreview('Camel Race', {
     blurb: 'Dive down the dunes, fly off the tops and spit dates. First camel to the finish gate!',
-    loop: 6, still: 3.1,
-    draw(v, t) {
-      const c = v.ctx, e = v.ease, K = 0.47, P = 240, S = t * 120, gy = X => 140 + 17 * Math.cos(X / P * 6.2832), m = X => -17 * 6.2832 / P * Math.sin(X / P * 6.2832), wrap = (x, w) => ((x % w) + w) % w;
-      const g = c.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, '#4a3f8a'); g.addColorStop(0.42, '#b0609a'); g.addColorStop(0.7, '#f28a72'); g.addColorStop(1, '#ffc67e'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      v.fillCircle(236, 86, 19, '#ffe2a0'); v.glow(236, 86, 66, '#ffc070', 0.4);
-      for (const [x, y, k] of [[30, 28, 1], [150, 18, 0.8], [272, 36, 1.1]]) { const X = wrap(x - t * 80 / 6 * 4, 320 + 0) - 0; for (const q of [X, X - 320]) { c.fillStyle = 'rgba(255,206,170,0.75)'; c.beginPath(); c.ellipse(q, y, 24 * k, 6 * k, 0, 0, 6.3); c.ellipse(q - 8 * k, y - 5 * k, 11 * k, 8 * k, 0, 0, 6.3); c.ellipse(q + 7 * k, y - 4 * k, 9 * k, 6 * k, 0, 0, 6.3); c.fill(); } }
-      // far: pyramids and a palm grove going by slowly
-      for (let i = -1; i < 3; i++) { const x = i * P - wrap(S / 3, P); for (const [dx, w, h] of [[60, 64, 78], [142, 40, 48]]) { c.fillStyle = '#e8a06c'; c.beginPath(); c.moveTo(x + dx - w, 140); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx + w, 140); c.fill(); c.fillStyle = '#b8685c'; c.beginPath(); c.moveTo(x + dx - w, 140); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx - w * 0.2, 140); c.fill(); c.fillStyle = '#ffe9b0'; c.beginPath(); c.moveTo(x + dx - w * 0.14, 140 - h * 0.86); c.lineTo(x + dx, 140 - h); c.lineTo(x + dx + w * 0.14, 140 - h * 0.86); c.fill(); } }
-      for (let i = -1; i < 3; i++) { const x = i * P - wrap(S, P) + 30, y = gy(30) + 3; v.pic('cmPalms', [-150, -270, 150, 20], q => { for (const [dx, s, n] of [[-70, 170, 1], [10, 236, 2], [76, 140, 3]]) Brush.tree(q, dx, 12, s, { leaf: '#7f8a52', trunk: '#9a6b45' }, n, 'palm'); }, x, y, 0.3); if (i & 1) v.pic('cmStat', [-110, -220, 110, 20], q => P28.guardian(q, 0, 16, 200, { col: '#dcae72' }, 3), x + 160, gy(190) + 3, 0.3); }
-      // the dunes
-      const sand = c.createLinearGradient(0, 118, 0, 180); sand.addColorStop(0, '#ffcf8c'); sand.addColorStop(0.35, '#e89a5c'); sand.addColorStop(1, '#8a4048'); c.fillStyle = sand; c.beginPath(); c.moveTo(0, 180); for (let x = 0; x <= 320; x += 4) c.lineTo(x, gy(S + x)); c.lineTo(320, 180); c.fill();
-      for (let x = 0; x < 320; x += 4) { const q = m(S + x); if (q < 0) { c.fillStyle = `rgba(122,52,66,${-q * 0.75})`; c.fillRect(x, gy(S + x + 2), 4.3, 60); } } c.strokeStyle = '#fff0c4'; c.lineWidth = 1.6; c.beginPath(); for (let x = 0; x <= 320; x += 4) c.lineTo(x, gy(S + x) + 0.6); c.stroke();
-      for (const d of [14, 26, 40]) { c.strokeStyle = 'rgba(120,50,50,0.2)'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= 320; x += 8) c.lineTo(x, 140 + (gy(S + x) - 140) * 0.7 + d); c.stroke(); }
-      // the riders: over every second dune through the air
-      const ride = (X, fly) => { const n = Math.floor((X - P / 2) / P), u = (X - P / 2) / P - n, top = gy(P / 2), L = 0.78; if (fly(n) && u < L) { const a = u / L, Y1 = gy(P / 2 + L * P); return { y: v.lerp(top, Y1, a) - Math.sin(a * 3.1416) * 44, r: v.lerp(-0.45, 0.5, a), air: 1, u, n }; } return { y: gy(X), r: Math.atan(m(X)), air: 0, u, n }; };
-      const gain = e.inOut(v.seg(t, 3.0, 4.2)) * (1 - e.inOut(v.seg(t, 4.9, 6))), goo = t > 2.95 && t < 4.7, pX = 96 + gain * 112, bX = 198 - gain * 96, R = [ride(S + pX, n => ((n % 3) + 3) % 3 !== 2), ride(S + bX, n => ((n % 3) + 3) % 3 === 0)];
-      for (const k of [1, 0]) { const q = R[k], x = k ? bX : pX, y = q.y + (k ? -1 : 6), dive = !q.air && m(S + x) > 0.12; c.fillStyle = 'rgba(80,30,50,0.28)'; c.beginPath(); c.ellipse(x - 4, gy(S + x) + (k ? 0 : 6), q.air ? 15 : 22, 3.4, Math.atan(m(S + x)), 0, 6.3); c.fill();
-        c.save(); c.translate(x, y); c.rotate(q.r * 0.85); c.save(); c.scale(K, K); CMA.camel(c, k, { run: 1.05, air: q.air, dive, swim: false, neck: Math.sin(t * 7 + k) * 0.08, stun: false, goo: k && goo ? 1.4 : 0, spit: !k && t > 2.45 && t < 2.8, kick: false, eat: 0, squash: 0, leg: t * 6.2832 * 2 + k }); c.restore(); v.hero(k, -2, -36 + (dive ? 6 : 0), { s: 0.62, mood: k && goo ? 'wow' : !k && (q.air || gain > 0.2) ? 'joy' : 'happy' }); c.restore();
-        if (!q.air && q.u > 0.78 && q.u < 0.98) for (let i = 0; i < 4; i++) { const a = (q.u - 0.78) * 5; c.fillStyle = `rgba(255,226,170,${0.6 * (1 - a)})`; v.circle(x - 10 - i * 8 * a, y - 2 - i * 3 * a, 2 + a * 4); c.fill(); } }
-      if (t > 2.6 && t < 2.95) { const u = v.seg(t, 2.6, 2.95), x0 = pX + 32, y0 = R[0].y - 38, x = v.lerp(x0, bX + 26, u), y = v.lerp(y0, R[1].y - 36, u) - Math.sin(u * 3.14) * 12; c.fillStyle = '#5a7022'; v.circle(x, y, 5); c.fill(); c.fillStyle = '#c8e070'; v.circle(x + 1, y - 1, 3.4); c.fill(); }
-      if (t > 2.95 && t < 3.9) v.label('Ptui!', bX + 26, R[1].y - 62, 15, '#d8f0a0');
-      const land = R[0].u - 0.78; if (!R[0].air && land > 0 && land < 0.2 && t > 0.3) v.label('Perfect!', pX - 34, R[0].y - 52, 14, v.c.gold);
-    },
+    get loop() { return pw28Card('Camel Race').loop; }, still: 2,
+    draw(v, t) { pw28Show(v, 'Camel Race', t, 2); },
   });
   // ----- END 28-4 Camel Race preview -----
 }

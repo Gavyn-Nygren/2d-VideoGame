@@ -1,5 +1,5 @@
 /* Pip & Bo - 28-2 Tomb Torch Explorers: how a moment of it is drawn (Dec 2026). Loads after tomb-cast.js.
-   TOMB.show = { backdrop, draw, top, hud }(st, E): st is the level's state, E its numbers and small helpers (API in
+   TOMB.show = { backdrop, draw, top, hud, words }(st, E): st is the level's state, E its numbers and small helpers (API in
    tomb-torch-explorers.js).
    draw: walls, the shadows the torch throws on them, columns and giants, floors, things, the living. top: the dark is laid over all of it
    (TOMB.light), then whatever glows by itself is drawn once more on top.
@@ -265,12 +265,15 @@ TOMB.show = (() => {
 
   /* ---------- HUD ---------- */
   const crown = () => put('hudking', 0, 0, [-13, -15, 13, 13], c => NILE.kingHead(c, 0, -1, 10.5, { col: C.gold, gold: true, crown: 'none', lw: 0.9, paint: 1, beard: false }), 1.4);
+  function words(st) {
+    for (const w of st.words) { const u = w.t, k = u < 0.12 ? 0.5 + u * 5 : Math.max(1, 1.1 - (u - 0.12)), y = Lens.sy(w.y) - 46 * (1 - Math.exp(-u * 2.6)), m = 24 + w.s.length * w.size * 0.27, x = clamp(Lens.sx(w.x), m, W - m - (y < 150 ? 104 : 0)), q = wordAt(w, w.s, x, Math.max(76, y), w.size, PICTURE); ctx.save(); ctx.globalAlpha *= clamp((1.5 - u) * 3.4, 0, 1); ctx.translate(q[0], q[1]); ctx.scale(k, k); ctx.font = w.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = w.size * 0.24; ctx.strokeStyle = INK; ctx.strokeText(w.s, 0, 0); ctx.fillStyle = w.col; ctx.fillText(w.s, 0, 0); ctx.restore(); }
+  }
   function hud(st, E) {
     const X = x => Lens.sx(x), Y = y => Lens.sy(y), K = SHRUNK; Lens.time(st.waiting); HUD.count(0, () => gemAt(1, 0, 0, 0.72, 0.72), st.found, E.GEMS.length + E.JARS.length); const B = st.boss; if (B && B.st !== 'gone' && B.st !== 'wake') HUD.count(1, crown, B.n, 3);
-    for (const w of st.words) { const u = w.t, k = u < 0.12 ? 0.5 + u * 5 : Math.max(1, 1.1 - (u - 0.12)), y = Y(w.y) - 46 * (1 - Math.exp(-u * 2.6)), m = 24 + w.s.length * w.size * 0.27, x = clamp(X(w.x), m, W - m - (y < 150 ? 104 : 0)), q = wordAt(w, w.s, x, Math.max(76, y), w.size, PICTURE); ctx.save(); ctx.globalAlpha *= clamp((1.5 - u) * 3.4, 0, 1); ctx.translate(q[0], q[1]); ctx.scale(k, k); ctx.font = w.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = w.size * 0.24; ctx.strokeStyle = INK; ctx.strokeText(w.s, 0, 0); ctx.fillStyle = w.col; ctx.fillText(w.s, 0, 0); ctx.restore(); }
+    words(st);
     if (st.msg && st.msg.gold) K.drawMsg(st, st.msg, W); if (st.waiting) HUD.say(K.BREAK, 0.4); if (st.waiting || G.introT > 0 || st.state !== 'go') return; const P = E.plan(st), p = P.p, o = P.o, [a, b] = st.h, n = st.stats, say = (h, w, s) => HUD.prompt(h.id, w, s, { at: [X(h.x), Y(h.y - 78)] });
     if (E.alive(a)) { if (p.act && n.thrown < 9 || p.why === 'wood' && p.act) say(a, 'act', { bowl: 'Throw fire', web: 'Burn it', rope: 'Burn the rope', mum: 'Fire!', wood: 'Burn it!' }[p.why] || 'Fire!'); else if (p.why === 'shield' && n.shield < 2) say(a, p.face > 0 ? 'right' : 'left', 'Back to the wind'); else if (p.why === 'lure' && B && B.st === 'hunt') say(a, '', 'Lead him here'); else if (p.why === 'over' || p.why === 'dodge') say(a, p.why === 'over' ? 'jump' : p.dir > 0 ? 'right' : 'left', ''); else if (!st.torch.on) say(a, '', 'Go to Bo'); }
     if (E.alive(b)) { if (o.act && (o.why === 'spark' || o.why === 'trap' || o.why === 'hand' || o.why === 'gate')) say(b, 'act', { spark: 'Strike sparks', trap: 'NOW!', hand: 'Hit it!', gate: 'Hit the beetle' }[o.why]); else if (o.act && n.seals + n.jammed + n.mummies < 9) say(b, 'act', { seal: 'Hit the beetle', lion: 'Shut it up', jam: 'Jam it', bonk: 'Bonk!', bug: 'Shoo!', jar: '' }[o.why] || ''); else if (o.why === 'post' && B && B.n < 2) say(b, '', 'Wait here'); else if (o.why === 'spark') say(b, '', 'Go to Pip'); else if (o.why === 'over' || o.why === 'dodge') say(b, o.why === 'over' ? 'jump' : o.dir > 0 ? 'right' : 'left', ''); }
   }
-  return { backdrop, draw, top, hud };
+  return { backdrop, draw, top, hud, words };
 })();
