@@ -554,7 +554,7 @@
   } });
   defineOutfitPart('rideWig', { layer: 'head', lift: 4, draw(c) {
     const g = c.g, curl = (x, y, r) => { ofCircle(g, x, y, r); ofFillStroke(g, '#f4f1fa', OF_INK, 0.9); g.strokeStyle = 'rgba(130,125,165,0.7)'; g.lineWidth = 0.8; g.beginPath(); g.arc(x, y, r * 0.5, 0.4, 5); g.stroke(); }; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) curl(s * (11.4 - i * 0.2), -15.6 - i * 4, 2.9); g.beginPath(); g.moveTo(-11, -22); g.bezierCurveTo(-13, -36, 13, -36, 11, -22); g.quadraticCurveTo(6, -27, 0, -26.4); g.quadraticCurveTo(-6, -27, -11, -22); g.closePath(); ofFillStroke(g, '#f4f1fa', OF_INK, 1.1); g.strokeStyle = 'rgba(130,125,165,0.6)'; g.lineWidth = 0.8; for (const x of [-6, -2, 2, 6]) { g.beginPath(); g.moveTo(x, -32); g.quadraticCurveTo(x * 1.3, -29, x * 1.25, -26.6); g.stroke(); }
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, -33.4); g.lineTo(s * 6.4, -37); g.lineTo(s * 5.6, -30.4); g.closePath(); ofFillStroke(g, '#c2323c', OF_INK, 0.8); } ofCircle(g, 0, -33.4, 1.6); ofFillStroke(g, '#e04a50', OF_INK, 0.7);
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(0, -33.4); g.lineTo(s * 6.4, -37); g.lineTo(s * 5.6, -30.4); g.closePath(); ofFillStroke(g, '#2c4166', OF_INK, 0.8); } ofCircle(g, 0, -33.4, 1.6); ofFillStroke(g, '#d9b25a', OF_INK, 0.7);
   } });
   defineOutfit('royalride', { pip: [['rideCoat', { col: '#b8303a' }], ['rideTricorn', {}]], bo: [['rideCoat', { col: '#2f5fa8', vest: '#ffe9c0' }], ['rideWig', {}]] });
 
