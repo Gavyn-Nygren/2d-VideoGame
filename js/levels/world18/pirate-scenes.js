@@ -3,6 +3,12 @@
 'use strict';
 
 Object.assign(SeaPen, {
+  // a backdrop behind only part of the level (box: x0, y0, x1, y1 in the level's own px), as if the ground at floorY were the
+  // bottom of the map; near: what stands close to the lens in it
+  scene(name, floorY, x0 = -1e5, y0 = -1e5, x1 = 1e5, y1 = 1e5) { const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 - X0 < 1 || Y1 - Y0 < 1) return false; const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); try { Backdrop.draw(name); } finally { ctx.restore(); Cam.mapH = was; } return true; },
+  near(name, floorY) { if (!Cam.on || artPlain()) return; const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); try { for (const q of Backdrop.get(name).front) Backdrop.strip(q); } finally { ctx.restore(); Cam.mapH = was; } },
+  // glide from one light to the next (call every frame with the light of the place the camera is in)
+  light(st, to) { const a = st._lk || (st._lk = Object.assign({}, LUMEN_BASE, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level; for (const q in LUMEN_BASE) { const b = to[q] === undefined ? LUMEN_BASE[q] : to[q]; if (typeof b === 'number') a[q] += (b - a[q]) * k; else if (Array.isArray(b)) a[q] = a[q].map((v, i) => v + (b[i] - v) * k); else if (b && a[q]) a[q] = Brush.mix(a[q], b, k); else a[q] = b; } Lumen.look(a); },
   // paint with this much air in front of it, colours as they are
   at(air, fn) { return (c, w, h, R, p) => { const a = Quill.air, u = Quill.pure; Quill.air = air; Quill.pure = true; try { fn(c, w, h, R, p); } finally { Quill.air = a; Quill.pure = u; } }; },
   sky(stops, o) { return this.at(0, (c, w, h) => QB.sky(c, w, h, stops, o)); },
