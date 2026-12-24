@@ -53,7 +53,7 @@ const STREET = {
     for (let i = this.N - 2; i >= 0; i--) {
       const y1 = V.Y[i], y2 = V.Y[i + 1]; if (V.d[i + 1] < 60 || y2 >= y1 - 0.05 || y2 > H) continue; const p = o.place(V.z[i]); if (!p.road) continue;
       if (p.side) { ctx.fillStyle = p.side; ctx.fillRect(0, y2, W, Math.min(H, y1) - y2 + 1); }
-      const step = this.rough, T0 = p.road, s1 = V.s[i], s2 = V.s[i + 1], x1 = V.X[i], x2 = V.X[i + 1];
+      const step = this.rough * (Loading.on ? 9 : 1), T0 = p.road, s1 = V.s[i], s2 = V.s[i + 1], x1 = V.X[i], x2 = V.X[i + 1];
       for (let y = y2; y < Math.min(y1, H); y += step) {
         const u = clamp((y + step / 2 - y2) / (y1 - y2), 0, 1), s = s2 + (s1 - s2) * u, X = x2 + (x1 - x2) * u, z = V.cz + V.F / s, dz = this.SEG / (y1 - y2) * step; const gap = o.gap && o.gap(z); const T1 = gap || T0;
         let m = 0, k = dz * T1.mip[0].height / T1.h; while (k > 1.6 && m < T1.mip.length - 1) { m++; k /= 2; } const cv = T1.mip[m], hh = cv.height, v = hh - (z % T1.h + T1.h) % T1.h / T1.h * hh; ctx.drawImage(cv, 0, clamp(v - k / 2, 0, hh - Math.max(0.4, k)), cv.width, Math.max(0.4, k), X - HF * s, y, HF * 2 * s, step + 0.6);
@@ -62,7 +62,7 @@ const STREET = {
   },
   front(T0, side, i) {
     const V = this.V; if (V.d[i] < 62) return; const WX = this.WX * side, s1 = V.s[i], s2 = V.s[i + 1], a = V.X[i] + WX * s1, b = V.X[i + 1] + WX * s2, y1 = V.Y[i], y2 = V.Y[i + 1], clip = V.clip[i], w = a - b; if (Math.abs(w) < 0.4 || (w > 0) !== (side > 0)) return;
-    const x0 = Math.max(0, Math.min(a, b)), x1 = Math.min(W, Math.max(a, b)); if (x1 <= x0) return; const step = 2 * this.rough;
+    const x0 = Math.max(0, Math.min(a, b)), x1 = Math.min(W, Math.max(a, b)); if (x1 <= x0) return; const step = 2 * this.rough * (Loading.on ? 9 : 1);
     for (let x = x0; x < x1; x += step) {
       const u = clamp((Math.min(x + step / 2, x1) - b) / w, 0, 1), s = s2 + (s1 - s2) * u, y = y2 + (y1 - y2) * u, d = V.F / s, z = V.cz + d, dz = d * d / V.F / this.WX * step; let m = 0, k = dz * T0.mip[0].width / T0.w; while (k > 1.7 && m < T0.mip.length - 1) { m++; k /= 2; }
       const cv = T0.mip[m], ww = cv.width; let tu = (z % T0.w + T0.w) % T0.w / T0.w * ww; if (side > 0) tu = ww - tu; const h = T0.h * s, top = y - h, dh = Math.min(h, clip - top); if (dh > 0) ctx.drawImage(cv, clamp(tu - k / 2, 0, ww - Math.max(0.4, k)), 0, Math.max(0.4, k), cv.height * dh / h, x, top, step + 0.6, dh);
