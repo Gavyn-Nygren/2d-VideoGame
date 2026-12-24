@@ -17,9 +17,9 @@
 const TIDE = {
   gy: 20 * T, pit: [15, 17], raft: [42, 47], hold: [101, 107], plug: [103, 105], shaft: [134, 139], layers: [32, 26, 20, 14],
   rocks: [66, 74, 82], flat: [64, 91], arena: [157, 191], pond: { sup: [34, 36], A: [158, 159], B: [189, 190] }, gate: 193,
-  // the two rocks with a cleft full of sand and a way through at their foot, and the seam in the wall of the basin: [first
-  // column, last, first row, last]
-  dune: [25, 27, 11, 19], arch: [61, 62, 11, 19], seam: [48, 49, 14, 18],
+  // the two rocks with a cleft full of sand and a way through at their foot, and the seam in the wall of the basin (well below
+  // the raft when it is up: nobody walks into it on the way out): [first column, last, first row, last]
+  dune: [25, 27, 11, 19], arch: [61, 62, 11, 19], seam: [48, 49, 16, 18],
 };
 TIDE.loose = [TIDE.dune, TIDE.arch, TIDE.seam];
 TIDE.boards = (x, y) => y === 29 && x >= TIDE.plug[0] && x <= TIDE.plug[1] || x >= TIDE.shaft[0] && x <= TIDE.shaft[1] && TIDE.layers.includes(y - 1);
@@ -28,7 +28,7 @@ const TIDE_LAND = Land.make(218, 48, m => {
   m.ground(0, 41, 20); m.put(4, 19, '1'); m.put(6, 19, '2'); m.fill(15, 20, 3, 3, '%');
   m.wall(23, 11, 7, 9, 'r'); m.fill(23, 11, 7, 6); m.fill(25, 11, 3, 9, '%');
   // 2 the pools and the raft
-  m.fill(30, 18, 2, 2); m.fill(32, 16, 10, 4); m.clear(34, 16, 3, 1); m.clear(42, 0, 6, 27); m.ground(42, 47, 27); for (const y of [24, 21, 18]) m.put(42, y, '='); m.ground(48, 91, 20); m.fill(48, 13, 9, 7); m.fill(48, 14, 2, 5, '%'); m.fill(57, 16, 2, 4);
+  m.fill(30, 18, 2, 2); m.fill(32, 16, 10, 4); m.clear(34, 16, 3, 1); m.clear(42, 0, 6, 27); m.ground(42, 47, 27); for (const y of [24, 21, 18]) m.put(42, y, '='); m.ground(48, 91, 20); m.fill(48, 13, 9, 7); m.fill(48, 16, 2, 3, '%'); m.fill(57, 16, 2, 4);
   // 3 the flats
   m.wall(60, 11, 4, 9, 'r'); m.fill(60, 11, 4, 6); m.fill(61, 11, 2, 9, '%'); for (const x of TIDE.rocks) m.fill(x, 17, 2, 3, 'W'); m.clear(69, 20, 3, 1); m.clear(78, 20, 3, 1);
   // 4 the wreck
@@ -93,7 +93,7 @@ MODES.tidedig = {
     st.wat = [st.pit, st.sup, st.bas, st.hold, st.pa, st.pb, ...st.tide]; st.cave = Pools.add({ x: 97 * T, y: 42 * T, w: 31 * T, h: 0 }); st.cave2 = Pools.add({ x: 128 * T, y: 42 * T, w: 6 * T, h: 0 }); st.shaft = Pools.add({ x: 134 * T, y: 42 * T, w: 6 * T, h: 0 });
     st.raft = Movers.add({ kind: 'raft', x: 42 * T, y: 26 * T, w: 180, h: 14 }); st.boat = Movers.add({ kind: 'boat', x: 134.5 * T, y: 42 * T - 24, w: 150, h: 20 });
     const B = (n, x0, y0, x1, y1, up = 0) => Pickups.line('doubloon', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
-    B(3, 9, 18.8, 12, 18.8, 20); B(3, 25.5, 18.6, 27.5, 18.6); B(3, 30.6, 16.4, 35, 13.6, 24); B(4, 49, 15.5, 49, 18.5); B(4, 51, 11.8, 55.6, 11.8, 16); B(2, 61.5, 18.6, 62.5, 18.6); for (const x of TIDE.rocks) B(2, x + 0.5, 15.8, x + 1.5, 15.8); B(3, 86, 18.8, 90, 18.8); B(2, 95.4, 18.8, 97.4, 18.8); B(3, 104.5, 28, 104.5, 32); B(3, 109, 40.8, 111.6, 40.8); B(3, 115.8, 40.6, 118, 40.6); B(3, 123, 40.8, 127, 40.8); for (const y of [30, 24, 18]) B(3, 135.4, y, 138.6, y); B(4, 142, 6.4, 151, 6.4, 60);
+    B(3, 9, 18.8, 12, 18.8, 20); B(3, 25.5, 18.6, 27.5, 18.6); B(3, 30.6, 16.4, 35, 13.6, 24); B(4, 49, 16.5, 49, 18.5); B(4, 51, 11.8, 55.6, 11.8, 16); B(2, 61.5, 18.6, 62.5, 18.6); for (const x of TIDE.rocks) B(2, x + 0.5, 15.8, x + 1.5, 15.8); B(3, 86, 18.8, 90, 18.8); B(2, 95.4, 18.8, 97.4, 18.8); B(3, 104.5, 28, 104.5, 32); B(3, 109, 40.8, 111.6, 40.8); B(3, 115.8, 40.6, 118, 40.6); B(3, 123, 40.8, 127, 40.8); for (const y of [30, 24, 18]) B(3, 135.4, y, 138.6, y); B(4, 142, 6.4, 151, 6.4, 60);
     st.crabs = [[51, 55.4, 13], [68, 73, 20], [76.6, 81.6, 20], [85, 91, 20], [196, 203, 20], [198, 206, 20]].map(([a, b, y], i) => ({ a: a * T, b: b * T, x: (a + b) / 2 * T, y: y * T, d: i & 1 ? 1 : -1, s: 'walk', t: 0, friend: i > 3, coin: i > 3 ? null : (Pickups.add('doubloon', 0, 0), Pickups.list[Pickups.list.length - 1]) }));
     Pickups.total += 6; // (what the king will spill, two each time he goes over)
     this.dress(gy);
@@ -101,11 +101,16 @@ MODES.tidedig = {
   // ---------- the shovel
   sandAt: (x, y) => tile(x, y) === '%',
   dig(st, p) {
-    if (p.x > 150 * T) return false;
-    // in front (two high), then what is right over the head (on the boat: as far as the ceiling), then under the feet
+    if (p.x > 150 * T) return false; st.digT = G.time;
+    // in front (two high), then what is right over the head (on the boat: as far as the ceiling), then under the feet (whatever he
+    // stands on, be it by a hair: or he digs for ever and doesn't come down)
     const cx = p.x + p.w / 2, r = Math.floor((p.y + p.h - 4) / T), c = Math.floor(cx / T), f = p.face, front = Math.floor((cx + f * 25) / T), S = this.sandAt; let hit = null; const down = p.input.down;
     if (!down) { if (S(front, r)) hit = [[front, r], [front, r - 1]]; else if (S(front, r - 1)) hit = [[front, r - 1]]; else { for (let y = r - 1; y >= r - (p.onMover ? 5 : 3) && !hit; y--) { if (S(c, y)) hit = [[c, y]]; else if ('#W'.includes(tile(c, y))) break; } } }
-    if (!hit) for (const x of [c, Math.floor((p.x + 3) / T), Math.floor((p.x + p.w - 3) / T)]) if (!hit && S(x, r + 1)) hit = [[x, r + 1]];
+    if (!hit) for (const x of [c, Math.floor(p.x / T), Math.floor((p.x + p.w - 0.01) / T)]) if (!hit && S(x, r + 1)) hit = [[x, r + 1]];
+    // in the hole: nothing left in front or below, so he turns round
+    if (!hit && st.at < 1 && !down) for (const y of [r, r - 1]) if (!hit && S(c - f, y) && c - f >= 15 && c - f <= 17) { hit = [[c - f, y]]; p.face = -f; }
+    // the treasure first: the way on is the crab's, and he hasn't come yet
+    if (hit && st.at < 1 && hit[0][0] >= TIDE.dune[0]) { if (!(st.firstT > G.time)) { st.firstT = G.time + 2; Sfx.play('tpDig', 0.5); FX.word('First dig at the X!', p.x - 20, p.y - 26, '#fff2c8', 22); FX.dust(cx + f * 22, p.y + p.h - 12, 0, 3, 'rgba(226,200,150,0.7)'); } return true; }
     if (!hit) return false; const W0 = st.pit, inPit = hit[0][0] >= 15 && hit[0][0] <= 17 && hit[0][1] >= 20 && hit[0][1] < 23, k = inPit ? W0 : hit[0][1] >= 27 && hit[0][1] < 30 && hit[0][0] > 100 && hit[0][0] < 108 ? st.hold : null;
     if (k && (inPit ? k.pool.y < hit[0][1] * T - 24 : k.d > 26)) { if (!(st.glugT > G.time)) { st.glugT = G.time + 1.1; Sfx.play('tpGlug'); FX.word('Glug! Too deep', p.x + 11, p.y - 20, '#bfeeff', 18); FX.bubbles(cx, p.y + 20, 6); } return true; }
     let n = 0; for (const [x, y] of hit) if (S(x, y)) { n++; if (TIDE.boards(x, y)) { this.board(st, x, y); continue; } st.dug++; this.loose(x, y); }
@@ -137,7 +142,7 @@ MODES.tidedig = {
     for (const b of st.blobs) {
       b.t += dt; b.vy += 1050 * dt; if (b.x > 42 * T && b.x < 48 * T && b.y > 13 * T && b.vx > 0) b.vx *= 1 - dt * 7; b.x += b.vx * dt; b.y += b.vy * dt; if (Math.random() < dt * 60) fxAdd({ kind: 'drop', x: b.x, y: b.y, vx: b.vx * 0.4, vy: b.vy * 0.3, life: 0.4, col: '#bff0ff', size: 3, grav: 900 });
       const k = st.k, q = st.wat.find(q => b.x > q.x0 * T && b.x < (q.x1 + 1) * T && b.y > q.pool.y), hitK = ['walk', 'raise', 'stuck', 'sleep'].includes(k.s) && Math.abs(b.x - k.x) < 78 && b.y > k.y - 128 && b.y < k.y; const cr = st.crabs.find(c => c.s === 'walk' && !c.friend && Math.hypot(c.x - b.x, c.y - 12 - b.y) < 30);
-      if (hitK) { b.dead = true; this.splashKing(st); } else if (cr) { b.dead = true; this.flip(st, cr, Math.sign(b.vx)); } else if (q) { b.dead = true; Pools.splash(b.x, q.pool, 1.1); if (q.give) q.d = Math.min(q.d + q.give, 11 * T + 4); else if (!q.endless) q.d += q.take; } else if ('#%WG'.includes(tile(Math.floor(b.x / T), Math.floor(b.y / T)))) { b.dead = true; Sfx.play('splash'); }
+      if (hitK) { b.dead = true; this.splashKing(st); } else if (cr) { b.dead = true; this.flip(st, cr, Math.sign(b.vx)); } else if (q) { b.dead = true; Pools.splash(b.x, q.pool, 1.1); if (q.give) { q.d = Math.min(q.d + q.give, 11 * T + 4); st.basN = (st.basN || 0) + 1; st.basT = G.time; } else if (!q.endless) q.d += q.take; } else if ('#%WG'.includes(tile(Math.floor(b.x / T), Math.floor(b.y / T)))) { b.dead = true; Sfx.play('splash'); }
       if (b.dead) { FX.splash(b.x, b.y, 0.9); FX.ring(b.x, b.y, 34, '#d8f8ff', 4, 0.3); }
     } st.blobs = st.blobs.filter(b => !b.dead && b.t < 3);
   },
@@ -145,7 +150,7 @@ MODES.tidedig = {
   ouch(st, p, vx, vy, stun = 0.6) { if (p.stun > 0 || !p.alive || st.safe && st.safe[p.id] > G.time) return; p.vx = vx; p.carryVx = vx * 0.4; p.vy = vy; p.stun = stun; p.knockT = stun * 0.7; p.grounded = false; st.ouch++; (st.safe = st.safe || [0, 0])[p.id] = G.time + stun + 1; Sfx.play('bonk'); rumble(p.id, 0.4, 0.6, 160); FX.hit(p.x + 11, p.y + 13, { k: 0.7 }); },
 
   // ---------- King Pinch
-  splashKing(st) { const k = st.k; if (k.s === 'sleep') { st.noise = 1; return; } k.s = 'daze'; k.t = 0; k.wet = 1; k.up = [0, 0]; Sfx.play('splash'); Sfx.play('tpKing'); FX.word('PTHBBT!', k.x, k.y - 150, '#bff0ff', 28); fxShake(0.12); hitStop(0.05); FX.splash(k.x, k.y - 90, 1.6); },
+  splashKing(st) { const k = st.k; if (k.s === 'sleep') { st.noise = 1; return; } k.s = 'daze'; k.t = 0; k.wet = 1; st.kT = G.time; k.up = [0, 0]; Sfx.play('splash'); Sfx.play('tpKing'); FX.word('PTHBBT!', k.x, k.y - 150, '#bff0ff', 28); fxShake(0.12); hitStop(0.05); FX.splash(k.x, k.y - 90, 1.6); },
   kingStep(st, dt) {
     const k = st.k, ps = G.players, gy = TIDE.gy; k.t += dt; k.wet = Math.max(0, k.wet - dt * 0.3); const near = ps.filter(p => p.alive).sort((a, b) => Math.abs(a.x - k.x) - Math.abs(b.x - k.x)), tg = near.length ? near[k.pick || 0] || near[0] : ps[0], tx = tg.x + tg.w / 2;
     if (k.s === 'steal') {
@@ -168,7 +173,7 @@ MODES.tidedig = {
     else if (k.s === 'beaten') { k.sink = 0; k.tilt = 0; k.up = [0.2, k.t > 1 ? 0.6 + 0.3 * Math.sin(k.t * 6) : 0]; if (!st.done && k.t > 0.7) this.win(st); }
   },
   digKing(st, p) {
-    const k = st.k; k.dig += 0.145; k.ds = p.x + 11 > k.x ? 1 : -1; Sfx.play('tpDig', 0.8); FX.shards(k.x + k.ds * 50, TIDE.gy - 4, 9, ['#e6cd98', '#c9a468', '#f3e2b8'], 260); fxShake(0.06);
+    const k = st.k; st.kT = G.time; k.dig += 0.145; k.ds = p.x + 11 > k.x ? 1 : -1; Sfx.play('tpDig', 0.8); FX.shards(k.x + k.ds * 50, TIDE.gy - 4, 9, ['#e6cd98', '#c9a468', '#f3e2b8'], 260); fxShake(0.06);
     if (k.dig >= 1) { k.dig = 0; k.round++; k.s = 'flip'; k.t = 0; k.wet = 0; Sfx.play('tpSlam'); Sfx.play('tpKing'); hitStop(0.09); fxShake(0.45); Cam.punch(0.07); FX.word(['Timber!', 'Again!', 'KING OVERBOARD!'][k.round - 1] || 'Whoa!', k.x, TIDE.gy - 170, '#ffd447', 32); FX.dust(k.x, TIDE.gy, 0, 18, 'rgba(226,200,150,0.8)'); st.rain = (st.rain || 0) + 1; }
   },
   win(st) { st.done = 0.001; Sfx.play('tpWin'); HUD.chapter('All right, all right!', 'King Pinch would rather come to the party'); st.chest = { x: st.k.x - 130, y: TIDE.gy, open: 1, t: 0 }; G.level.sw.G.keep = Infinity; for (let y = 9; y < 20; y++) G.level.grid[y][TIDE.gate] = '.'; for (let i = 0; i < 30; i++) fxAdd({ kind: 'dot', x: st.chest.x, y: TIDE.gy - 40, vx: (Math.random() - 0.5) * 380, vy: -200 - Math.random() * 340, life: 1.3, col: i & 1 ? '#ffc53d' : '#fff0a0', size: 4, grav: 760 }); },
@@ -205,12 +210,15 @@ MODES.tidedig = {
   },
   step(dt) {
     const st = G.mst, ps = G.players, L = G.level, gy = TIDE.gy, N = p => (p.x + p.w / 2) / T; Pickups.step(); Pools.step({ onIn: (p, q) => { if (!(p.wetT > G.time)) { Pools.splash(p.x + p.w / 2, q, 0.8); } p.wetT = G.time + 0.4; } });
+    // who walks up to the gold boat steps aboard (its deck is a little higher than the floor: nobody stands in its middle)
+    if (st.at === 5) for (const p of ps) if (p.alive && p.grounded && !p.onMover && p.y + p.h > st.boat.y + 2 && p.x + p.w > st.boat.x + 6 && p.x < st.boat.x + st.boat.w - 6) { p.vy = -330; p.grounded = false; Sfx.play('tpDig', 0.5); }
     if (st.at < 6 && ps.every(p => p.alive && st.boat.on[p.id])) this.floodStart(st);
     // the tools
     ps.forEach((p, i) => {
       st.cool[i] -= dt; st.tool[i] = Math.max(0, st.tool[i] - dt * 6); const tap2 = p.pendingAct, held = p.input.act; if (tap2) p.pendingAct = false; if (!p.alive || p.stun > 0 || st.cool[i] > 0 || !(tap2 || held && !i)) return;
       if (tap2 && this.swat(st, p)) { st.tool[i] = 1; st.cool[i] = 0.2; return; }
-      if (!i) { const k = st.k, lk = st.leaks.find(q => !(q.fix > 0) && Math.abs(N(p) - q.x) < 1.3 && p.y + p.h > 17 * T && p.y + p.h < 21 * T); st.cool[i] = st.at < 1 ? 0.3 : 0.17; st.tool[i] = 1; if (k.s === 'daze' && Math.abs(p.x + 11 - k.x) < 112 && p.y + p.h > gy - 20 && st.at === 8) this.digKing(st, p); else if (lk && st.at === 4) { lk.hit++; Sfx.play('tpNail'); FX.sparks(lk.x * T, lk.y * T, 4); if (lk.hit >= 2) { lk.hit = 0; lk.fix = 9; } } else if (!this.dig(st, p) && tap2) Sfx.play('tpDig', 1.6); return; }
+      if (!i) { const k = st.k, lk = st.leaks.find(q => !(q.fix > 0) && Math.abs(N(p) - q.x) < 1.3 && p.y + p.h > 17 * T && p.y + p.h < 21 * T); st.cool[i] = st.at < 1 ? 0.3 : 0.17; st.tool[i] = 1; if (k.s === 'daze' && Math.abs(p.x + 11 - k.x) < 112 && p.y + p.h > gy - 40 && st.at === 8) this.digKing(st, p); // (also from the beached boat)
+         else if (lk && st.at === 4) { lk.hit++; Sfx.play('tpNail'); FX.sparks(lk.x * T, lk.y * T, 4); if (lk.hit >= 2) { lk.hit = 0; lk.fix = 9; } } else if (!this.dig(st, p) && tap2) Sfx.play('tpDig', 1.6); return; }
       if (st.at === 6) { if (st.flood.t > 1.2) { st.cool[i] = 0.27; st.tool[i] = 1; st.flood.leak = Math.max(0, st.flood.leak - 0.135); st.buckets++; Sfx.play('tpScoop'); const d = N(p) > 137 ? 1 : -1; for (let q = 0; q < 6; q++) fxAdd({ kind: 'drop', x: p.x + 11, y: p.y, vx: d * (90 + Math.random() * 160), vy: -160 - Math.random() * 90, life: 0.6, col: '#bff0ff', size: 4, grav: 900 }); } return; }
       st.cool[i] = 0.26; st.tool[i] = 1; if (st.bucket) this.throwIt(st, p); else if (!this.scoop(st, p)) Sfx.play('tpThrow');
     });
@@ -218,7 +226,7 @@ MODES.tidedig = {
     // where the story is
     const far = Math.max(...ps.map(p => (p.alive ? N(p) : 0))), back = Math.min(...ps.map(p => N(p))), low = ps.every(p => p.alive && p.y > 33 * T);
     // Pip dug through higher up and Bo can't follow: the rest of the sand slides down
-    for (const [x0, x1, y0, y1] of [TIDE.dune, TIDE.arch]) if (far > x1 + 3 && back < x0 && back > x0 - 9 && [0, 1].some(k => tile(x0 + k, y1) === '%')) {
+    for (const [x0, x1, y0, y1] of [TIDE.dune, TIDE.arch]) if (far > x1 + 3 && back < x0 && back > x0 - 9 && [y1 - 1, y1].some(y => L.grid[y].slice(x0, x1 + 1).includes('%'))) {
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (tile(x, y) === '%') { L.grid[y][x] = '.'; FX.shards((x + 0.5) * T, (y + 0.5) * T, 5, ['#e6cd98', '#c9a468', '#f3e2b8'], 210); }
       FX.dust((x0 + x1 + 1) / 2 * T, (y1 + 1) * T, 0, 12, 'rgba(226,200,150,0.8)'); Sfx.play('tpSlam'); fxShake(0.2);
     }
@@ -260,11 +268,14 @@ MODES.tidedig = {
 
   hud() {
     const st = G.mst, ps = G.players, k = st.k; HUD.count(0, c => PICKUP_ART.doubloon(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return; const N = p => (p.x + p.w / 2) / T, [a, b] = ps;
-    if (st.at === 0 && !st.chest) { if (st.dug < 3) { HUD.point(16.5 * T, 19 * T, { text: 'X marks the spot' }); if (Math.abs(N(a) - 16.5) < 2) HUD.prompt(0, 'act', 'Hold to dig'); } if (st.pit.d > 14 && Math.abs(N(b) - 16.5) < 4) HUD.prompt(1, 'act', st.bucket ? 'Throw it away' : 'Scoop'); }
-    if (st.at === 1 && N(a) > 22 && tile(TIDE.dune[1], 19) === '%') HUD.prompt(0, 'act', 'Dig through'); if (st.at === 2 && st.bas.d < 10 * T) { if (!st.bucket && N(b) > 32 && N(b) < 38) HUD.prompt(1, 'act', 'Scoop'); if (st.bucket && N(b) > 39) HUD.prompt(1, 'act', 'Throw it in'); if (st.buckets < 8) HUD.point(st.bucket ? 44.5 * T : 35.5 * T, st.bucket ? 18 * T : 15 * T, { col: PCOL[1] }); }
-    if (st.at === 4 && !st.whoosh) { if (st.hold.d < 24) HUD.point(104.5 * T, 26 * T, { text: 'Dig here', col: PCOL[0] }); const l = st.leaks.find(q => !q.fix && Math.abs(N(a) - q.x) < 1.3); if (l) HUD.prompt(0, 'act', 'Board it up'); if (N(b) > 98.6) HUD.prompt(1, 'act', st.bucket ? 'Throw it out' : 'Scoop'); }
+    if (st.at === 0 && !st.chest) { const by = Math.abs(N(a) - 16.5) < 2, idle = G.time - (st.digT || 0) > 2; if (st.dug < 3 || !by) HUD.point(16.5 * T, 19 * T, { text: 'X marks the spot' }); else if (idle) { let s = null; for (let y = 22; y > 19; y--) for (let x = 15; x < 18; x++) if (tile(x, y) === '%') s = [x, y]; if (s) HUD.point((s[0] + 0.5) * T, s[1] * T, { col: PCOL[0] }); } if (by && (st.dug < 3 || idle)) HUD.prompt(0, 'act', 'Hold to dig'); if (st.pit.d > 14 && Math.abs(N(b) - 16.5) < 4) HUD.prompt(1, 'act', st.bucket ? 'Throw it away' : 'Scoop'); }
+    if (st.at === 1 && N(a) > 22 && tile(TIDE.dune[1], 19) === '%') HUD.prompt(0, 'act', 'Hold to dig through'); if (st.at === 2 && st.bas.d < 10 * T) { if (!st.bucket && N(b) > 32 && N(b) < 38) HUD.prompt(1, 'act', 'Scoop'); if (st.bucket && N(b) > 39) HUD.prompt(1, 'act', 'Throw it in'); if ((st.basN || 0) < 3 || G.time - st.basT > 4 || N(b) > 41.8) HUD.point(st.bucket ? 44.5 * T : 35.5 * T, st.bucket ? 18 * T : 15 * T, { col: PCOL[1] }); }
+    if ((st.at === 2 || st.at === 3) && st.bas.vis > 10.3 * T) ps.forEach((p, i) => { if (N(p) > 32 && N(p) < 50.4 && p.y + p.h > 13 * T + 4) HUD.point((N(p) < 41 ? 44 : 49.4) * T, 12.4 * T, { col: PCOL[i], text: N(p) < 41 ? '' : 'Up and over' }); });
+    if (st.at === 4 && !st.whoosh) { if (st.hold.d < 24) HUD.point(104.5 * T, 26 * T, { text: 'Dig here', col: PCOL[0] }); if (N(a) > 102.7 && N(a) < 106.3 && a.y > 23 * T) HUD.prompt(0, 'act', st.hold.d < 27 ? 'Hold to dig' : 'Wait for Bo');  const l = st.leaks.find(q => !q.fix && Math.abs(N(a) - q.x) < 1.3); if (l) HUD.prompt(0, 'act', 'Board it up'); if (N(b) > 98.6) HUD.prompt(1, 'act', st.bucket ? 'Throw it out' : 'Scoop'); }
     if (st.at === 5) { if (st.noise > 0.03) HUD.meter(k.x, k.y - 172, 90, Math.min(1, st.noise), st.noise > 0.6 ? '#ff5f5f' : C.gold); HUD.point(137 * T, 39.6 * T, { text: 'Both aboard' }); }
-    if (st.at === 6 && st.flood.t > 1.2) { const F = st.flood; if (F.left > 3) HUD.prompt(0, 'act', 'Dig up!'); if (F.leak > 0.35) HUD.prompt(1, 'act', 'Bail!'); HUD.meter(b.x + 11, b.y - 52, 54, F.leak, F.leak > 0.7 ? '#ff5f5f' : '#7fd8f4'); if (F.stop > 2) HUD.meter(137 * T, F.by - 74, 90, 1 - F.stop / 9, '#ff8a5c'); }
+    if (st.at === 6 && st.flood.t > 1.2) { const F = st.flood; if (F.left > 3) { HUD.prompt(0, 'act', 'Hold to dig up!'); if (F.stop > 1) { const g = G.level.grid; let c = null; for (const y of [F.layer + 1, F.layer]) for (let x = 134; x < 140; x++) if (g[y][x] === '%' && (!c || Math.abs(x + 0.5 - N(a)) < Math.abs(c - N(a)) && y > F.layer)) c = x + 0.5; if (c && Math.abs(c - N(a)) > 0.8) HUD.point(c * T, (F.layer + 2) * T + 16, { col: PCOL[0] }); } } if (F.leak > 0.35) HUD.prompt(1, 'act', 'Bail!'); HUD.meter(b.x + 11, b.y - 52, 54, F.leak, F.leak > 0.7 ? '#ff5f5f' : '#7fd8f4'); if (F.stop > 2) HUD.meter(137 * T, F.by - 74, 90, 1 - F.stop / 9, '#ff8a5c'); }
+    if (st.at === 8 && k.s !== 'wait' && !st.done) { const say = k.round < 2 || G.time - (st.kT || 0) > 6; // (again when it has been a while)
+      const cb = b.x + b.w / 2, dk = Math.abs(cb - k.x), pond = [st.pa, st.pb].some(q => cb > q.x0 * T - 40 && cb < (q.x1 + 1) * T + 40); if (k.s === 'daze' && Math.abs(a.x + a.w / 2 - k.x) < 110) HUD.prompt(0, 'act', 'Hold to dig'); if (say) { if (!st.bucket && pond) HUD.prompt(1, 'act', 'Scoop'); else if (st.bucket && ['walk', 'raise', 'stuck'].includes(k.s)) { if (dk > 215) HUD.point(k.x, TIDE.gy - 170, { col: PCOL[1], text: 'Splash him' }); else HUD.prompt(1, 'act', 'Throw it at him'); } } }
     if (st.at === 8 && k.s !== 'wait' && !st.done) { if (k.s === 'daze') HUD.point(k.x, TIDE.gy - 200, { text: 'Dig under him', col: PCOL[0] }); else if (!st.bucket && k.s !== 'flip') for (const q of [158.9, 189.9]) HUD.point(q * T, TIDE.gy - 20, { col: PCOL[1], text: k.round ? '' : 'Water' }); }
     if (st.done > 1.5) HUD.point(211 * T, 17 * T, {});
   },
