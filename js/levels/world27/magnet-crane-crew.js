@@ -240,7 +240,7 @@ MODES.magcrane = {
   sp(k, w, h, ox, oy, f) { return artSprite('mc_' + k, w, h, ox, oy, f, Math.max(1.02, Cam.cfg.zoom)); },
   backdrop() { const m = G.mst.morn || 0; if (m < 1) Backdrop.draw('w27yard'); if (m > 0) { ctx.save(); ctx.globalAlpha = m; Backdrop.draw('w27morn'); ctx.restore(); } return true; },
   // everything that shows up later in the level, for the painters in the background
-  pictures() { const st = G.mst; P27.lively(G.level.def.scenes); for (const q of st.T) this.paintThing(q); for (const b of st.B) this.blockPic(b); for (let k = 0; k < 5; k++) this.debrisPic(k); this.paintThing({ kind: 'gas', w: 46, h: 58, k: 0 }); this.crusherPics(); this.crusherPics(true); },
+  pictures() { const st = G.mst; P27.lively(G.level.def.scenes); CQ.steam(0, 0, 0); for (const q of st.T) this.paintThing(q); for (const b of st.B) this.blockPic(b); for (let k = 0; k < 5; k++) this.debrisPic(k); this.paintThing({ kind: 'gas', w: 46, h: 58, k: 0 }); this.crusherPics(); this.crusherPics(true); },
   // the masts the yard's lamps hang on, and how much of their light there is
   MASTS: [340, 1040, 1860, 2700, 3480, 3860, 4300, 4920, 5480, 6160, 6700, 7180, 7780, 8380, 9040],
   back() {

@@ -247,40 +247,59 @@ const Quill = {
   // of it, lays it down and gives c back. The same picture as with save, clip and restore, but a clip makes every single stroke
   // several times as slow. For shapes with many strokes in them (a cliff, a hill, a wall); a small thing is clipped
   cut(c, P) {
-    const r = this.raw(c), [x, y, w, h] = this.frame(r, P.box()), cv = document.createElement('canvas'); cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'), m = r.getTransform();
-    g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = r.lineCap; g.lineJoin = r.lineJoin; g.save(); g._under = { c, r, P, x, y, ok: w > 0 && h > 0 }; return r === c ? g : this.wrap(g);
+    const r = this.raw(c), [x, y, w, h] = this.frame(r, P.box()), g = this.loose(Math.max(1, w), Math.max(1, h)), m = r.getTransform();
+    g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = r.lineCap; g.lineJoin = r.lineJoin; g.save(); g._under = { c, r, P, x, y, w, h, ok: w > 0 && h > 0 }; return r === c ? g : this.wrap(g);
   },
   glue(c) {
-    const g = this.raw(c), { c: back, r, P, x, y, ok } = g._under; g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
-    if (ok) { r.save(); r.setTransform(1, 0, 0, 1, 0, 0); r.drawImage(g.canvas, x, y); r.restore(); } return back;
+    const g = this.raw(c), { c: back, r, P, x, y, w, h, ok } = g._under; g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
+    if (ok) { r.save(); r.setTransform(1, 0, 0, 1, 0, 0); r.drawImage(g.canvas, 0, 0, w, h, x, y, w, h); r.restore(); } this.used(g); return back;
   },
+  // loose sheets: loose(w, h) gives the pen of a clean one, at least that big, used(g) puts it back for the next. A canvas that is
+  // new or has a new size makes a painter in the background wait for the page when it is laid down, a hundredth of a second each
+  // while the page is busy, and a big picture takes a thousand of them. So they are kept, in sizes that go up in steps
+  _pile: new Map(),
+  loose(w, h) {
+    const up = n => { let k = 64; while (k < n) k *= 2; return k > 64 && k * 0.75 >= n ? k * 0.75 : k; }, W1 = up(w), H1 = up(h), g = (this._pile.get(W1 + 'x' + H1) || []).pop();
+    if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W1, H1); g.fillStyle = g.strokeStyle = '#000'; g.lineWidth = 1; return g; }
+    const cv = document.createElement('canvas'); cv.width = W1; cv.height = H1; return cv.getContext('2d');
+  },
+  used(g) { const { width: w, height: h } = g.canvas, k = w + 'x' + h, l = this._pile.get(k) || []; g._under = null; if (l.length < (w * h > 5e5 ? 1 : 4)) l.push(g); this._pile.set(k, l); },
   // the mark of a dry brush, in one colour
   // (shades that nobody can tell apart share one: painting a new mark takes far longer than using it)
   _near: new Map(),
+  near(col) { let n = this._near.get(col); if (!n) { const q = (qRgba(col) || [128, 128, 128, 1]).slice(0, 3).map(k => Math.min(255, Math.round(k / 7) * 7)); n = `rgb(${q[0]},${q[1]},${q[2]})`; if (this._near.size > 4000) this._near.clear(); this._near.set(col, n); } return n; },
   stamp(col, v) {
-    let n = this._near.get(col); if (!n) { const q = (qRgba(col) || [128, 128, 128, 1]).slice(0, 3).map(k => Math.min(255, Math.round(k / 7) * 7)); n = `rgb(${q[0]},${q[1]},${q[2]})`; if (this._near.size > 4000) this._near.clear(); this._near.set(col, n); } col = n;
-    const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 600) this._stamps.clear();
-    // (each of the four marks is painted once, in black, and dipped in the colour)
-    s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'); c.drawImage(this.mark(v), 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, 96, 36);
-    this._stamps.set(key, s); return s;
+    col = this.near(col); const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 600) this._stamps.clear();
+    s = document.createElement('canvas'); s.width = 96; s.height = 36; this.dip(s.getContext('2d'), col, v); this._stamps.set(key, s); return s;
+  },
+  // (each of the four marks is painted once, in black, and dipped in the colour)
+  dip(c, col, v) { c.globalCompositeOperation = 'copy'; c.drawImage(this.mark(v), 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, 96, 36); },
+  // the same marks for the brush below, fifty to a sheet, { cv, x, y }: a new canvas for each would make a painter in the background
+  // wait for the page every time (see loose)
+  _inks: new Map(), _trays: [], _dip: null,
+  inked(col, v) {
+    col = this.near(col); const key = col + v; let s = this._inks.get(key); if (s) return s; if (this._inks.size >= 600) this._inks.clear();
+    const n = this._inks.size, t = Math.floor(n / 50), d = this._dip || (this._dip = this.loose(96, 36)), pen = this._trays[t] || (this._trays[t] = this.loose(512, 384));
+    this.dip(d, col, v); s = { cv: pen.canvas, x: 1 + n % 5 * 98, y: 1 + Math.floor(n % 50 / 5) * 38 }; pen.clearRect(s.x - 1, s.y - 1, 98, 38); pen.drawImage(d.canvas, 0, 0, 96, 36, s.x, s.y, 96, 36); this._inks.set(key, s); return s;
   },
   mark(v) {
     let s = this._stamps.get(v); if (s) return s; s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5);
     for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(0,0,0,${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(0,0,0,${a})`); g.addColorStop(R(0.5, 0.8), `rgba(0,0,0,${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(0,0,0,0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
     this._stamps.set(v, s); return s;
   },
+  // one mark laid down by hand: c.drawImage(Quill.stamp(col, v), x, y, w, h), only that no painter has to wait for it
+  press(c, col, v, x, y, w, h) { if (c.imageSmoothingQuality !== 'low') { c.drawImage(this.stamp(col, v), x, y, w, h); return; } const q = this.inked(col, v); c.drawImage(q.cv, q.x, q.y, 96, 36, x, y, w, h); },
   // a brush for many marks one after the other: dab(x, y, which way, how long, how high to its length, colour, which of the four
   // marks, how strong). It sets the place itself, which is far quicker than save, translate, rotate and restore for each; done()
   // puts the context back. With `box` (all the marks lie in it, [x, y, w, h]) they are painted side by side on a loose sheet
   // that is laid down once at the end: the same picture, but inside a clipped shape five times as fast
-  _sheet: null,
   brush(c, box) {
-    const m0 = c.getTransform(), V = this.sight(c), ga = c.globalAlpha, s = this; let m = m0, to = null, bx = 0, by = 0, bw = 0, bh = 0;
+    const m0 = c.getTransform(), V = this.sight(c), ga = c.globalAlpha, s = this; let m = m0, to = null, tray = c.imageSmoothingQuality === 'low', bx = 0, by = 0, bw = 0, bh = 0;
     if (box) {
       [bx, by, bw, bh] = this.frame(c, box); if (bw < 1 || bh < 1) return { dab() {}, done() {} };
-      const cv = this._sheet || (this._sheet = document.createElement('canvas')); cv.width = bw; cv.height = bh; to = c; c = cv.getContext('2d'); m = { a: m0.a, b: m0.b, c: m0.c, d: m0.d, e: m0.e - bx, f: m0.f - by };
+      to = c; c = this.loose(bw, bh); tray = true; m = { a: m0.a, b: m0.b, c: m0.c, d: m0.d, e: m0.e - bx, f: m0.f - by };
     }
-    return { dab(x, y, a, l, k, col, v, al) { const r = l * 0.55; if (x + r < V[0] || x - r > V[2] || y + r < V[1] || y - r > V[3]) return; const co = Math.cos(a), si = Math.sin(a); c.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f); c.globalAlpha = al; c.drawImage(s.stamp(col, v), -l / 2, -l * k / 2, l, l * k); }, done() { if (to) { c = to; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(s._sheet, bx, by); } c.setTransform(m0); c.globalAlpha = ga; } };
+    return { dab(x, y, a, l, k, col, v, al) { const r = l * 0.55; if (x + r < V[0] || x - r > V[2] || y + r < V[1] || y - r > V[3]) return; const co = Math.cos(a), si = Math.sin(a); c.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f); c.globalAlpha = al; if (tray) { const q = s.inked(col, v); c.drawImage(q.cv, q.x, q.y, 96, 36, -l / 2, -l * k / 2, l, l * k); } else c.drawImage(s.stamp(col, v), -l / 2, -l * k / 2, l, l * k); }, done() { if (to) { const g = c; c = to; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(g.canvas, 0, 0, bw, bh, bx, by, bw, bh); s.used(g); } c.setTransform(m0); c.globalAlpha = ga; } };
   },
   dabs(c, box, cols, n, o = {}) {
     const [x, y, w, h] = box, R = Brush.rng(o.seed || 3), sz = o.size || [18, 46], ga = c.globalAlpha, turn = o.turn === undefined ? 0.35 : o.turn;
@@ -383,7 +402,7 @@ class QuillCtx {
 for (const k of ['clearRect', 'translate', 'rotate', 'scale', 'transform', 'setTransform', 'resetTransform', 'getTransform', 'setLineDash', 'getLineDash', 'measureText', 'getImageData', 'putImageData', 'createImageData', 'createPattern', 'isPointInPath']) QuillCtx.prototype[k] = function (...a) { return this._c[k](...a); };
 QuillCtx.prototype.drawImage = function (im, ...a) { this._c.drawImage(im, ...a); };
 for (const k of ['globalAlpha', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'globalCompositeOperation', 'imageSmoothingEnabled', 'imageSmoothingQuality', 'font', 'textAlign', 'textBaseline', 'shadowBlur', 'shadowColor', 'shadowOffsetX', 'shadowOffsetY', 'filter']) Object.defineProperty(QuillCtx.prototype, k, { get() { return this._c[k]; }, set(v) { this._c[k] = v; } });
-KEPT.push(Quill._stamps);
+KEPT.push(Quill._stamps); LOST.push(() => { Quill._pile.clear(); Quill._inks.clear(); Quill._trays = []; Quill._dip = null; });
 
 // ---------- lettering
 // Where a level is drawn by hand its words are too: the game's round poster letters (Lilita One) become a pen-cut hand (Almendra),
