@@ -121,8 +121,8 @@ MODES.takeone = {
 
   seat(st) { for (const h of st.P) { const p = G.players[h.id], [X, Y] = CH.at(h.x, h.z, h.y); Object.assign(p, { x: X - PW / 2, y: Y - PH - 40, vx: st.v, vy: h.vy, grounded: true, alive: true, hide: true, stun: 0, face: 1 }); } st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
-  // a word that pops up: wholly in the picture, and it rides along with the cars instead of flying off behind them
-  cry(text, x, y, col, size) { const st = G.mst; FILM.pop(text, x, y, col, size, st.flow === 'drive' ? st.P.map(h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }) : [], st.flow === 'drive' && !st.cut ? st.v : 0); },
+  // a word that pops up: wholly in the picture, and it stays in it instead of flying off behind them
+  cry(text, x, y, col, size) { const st = G.mst; FILM.pop(text, x, y, col, size, st.flow === 'drive' ? st.P.map(h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }) : []); },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, list, x, y, vx = 0, vy = -300, w = 50) { for (const [k, n] of list) for (let i = 0; i < n; i++) st.bits.push({ k, x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * w, vx: vx + (Math.random() - 0.3) * 460, vy: vy * (0.5 + Math.random() * 0.9), r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, s: 0.75 + Math.random() * 0.5, t: 0, i: (Math.random() * 99) | 0, end: 1.5 + Math.random() * 0.5, fl: y + 90 }); if (st.bits.length > 110) st.bits.splice(0, st.bits.length - 110); },
   ground(x, z) { return CH.gap(x) ? 1e5 : CH.road(x) - CH.up(x, z); },
@@ -258,7 +258,7 @@ MODES.takeone = {
   },
   film(st, dt) {
     const f = Cam.cfg; let z, cx, cy; if (st.flow === 'show') { const e = clamp((st.end - 1.3) / 1.4, 0, 1), s = e * e * (3 - 2 * e); z = 0.68 - s * 0.02; cx = CH.SHOW; cy = 2400 - 270; } else if (st.flow === 'leap') { z = 0.8; cx = st.X + 130; cy = CH.road(CH.LEAP) - 430 - Math.min(1, st.end) * 130; } else { const hi = Math.min(st.P[0].out ? 9e9 : st.P[0].y - CH.road(st.P[0].x), st.P[1].out ? 9e9 : st.P[1].y - CH.road(st.P[1].x), 0); z = st.sq ? 0.86 : 0.78; cx = st.X + (st.sq ? 110 : 205); cy = (CH.road(st.X + 60) + CH.road(st.X + 420)) / 2 - 62 + clamp(hi + 60, -260, 0) * 0.42 - (st.mag > 1 ? 70 : 0); }
-    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z, X: st.X }; else { const dX = st.flow === 'show' ? 0 : st.X - C.X; C.x += dX + (cx - C.x - dX) * Math.min(1, dt * 3); C.y += (cy - C.y) * Math.min(1, dt * 4.4); C.z += (z - C.z) * Math.min(1, dt * 1.7); C.X = st.X; } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place();
+    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z, X: st.X }; else { const dX = st.flow === 'show' ? 0 : st.X - C.X; C.x += dX + (cx - C.x - dX) * Math.min(1, dt * 3); C.y += (cy - C.y) * Math.min(1, dt * 4.4); C.z += (z - C.z) * Math.min(1, dt * 1.7); C.X = st.X; } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place(); FILM.ride();
   },
 
   // what one of them should do now: the prompts and the computer read it

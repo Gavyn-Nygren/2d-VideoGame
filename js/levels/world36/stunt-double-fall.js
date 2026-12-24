@@ -222,7 +222,7 @@ MODES.stuntfall = {
     }
   },
   // words that pop up: clear of the edges, the title and the counters
-  cry(text, x, y, col, size) { const st = G.mst, C = st.cut ? {} : st.cam || {}, on = st.flow === 'slope' || st.flow === 'fall'; FILM.pop(text, x, y, col, size, on ? st.P.map(h => [h.x, h.y - 78]) : [], st.flow === 'slope' ? C.vx || 0 : 0, on ? (C.vy || 0) * (st.flow === 'slope' ? 1 : 0.7) : 0); },
+  cry(text, x, y, col, size) { const st = G.mst; FILM.pop(text, x, y, col, size, st.flow === 'slope' || st.flow === 'fall' ? st.P.map(h => [h.x, h.y - 78]) : []); },
   past(st, r, u, pair) { const m = pair ? 3 : 1 << u.id; if (r.done === undefined) r.done = 0; if (r.done & m || r.name === 'hatch') return; r.done |= m; if (r.k === 's' && this.holds(r, r.x0 + 5)) { if (r.done === 3 || pair) this.tick(st); FX.smoke(u.x, r.y, 2, 'rgba(214,200,178,0.35)', 6); } if (r.name === 'boiler' && r.done === 3) this.blast(st, r); },
   through(st, r, u, pair) {
     const x = u.x, y = r.y, k = r.k; if (r.hole && Math.abs(x - r.dx - r.hole[0]) < r.hole[1] + 40) { r.hole = [r.hole[0], r.hole[1] + 50]; } else r.hole = [x - r.dx, k === 'g' ? 156 : pair ? 116 : 72]; const first = !r.broke; r.broke = r.broke || 0.01; this.past(st, r, u, pair);
@@ -382,7 +382,7 @@ MODES.stuntfall = {
     else if (st.flow === 'slope') { z = 0.72; cx = x + 250; cy = y + 70 - Math.max(st.P[0].z, st.P[1].z) * 0.25; q = 12; }
     else if (st.flow === 'fly') { const far = clamp((SF.GY - y) / 900, 0, 1); z = 0.66 - far * 0.21; cx = x + 190; cy = y + (0.06 + far * 0.27) * H / z + st.P[0].vy * 0.1; q = 7; }
     else { const e = clamp((st.end - 0.7) / 1.6, 0, 1), s = e * e * (3 - 2 * e); z = 0.66 - s * 0.2; cx = st.bag.x; cy = SF.GY - 190 - s * 270; q = 4; }
-    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z }; else { const x0 = C.x, y0 = C.y; C.x += (cx - C.x) * Math.min(1, dt * (q === 11 ? 4 : q)); C.y += (cy - C.y) * Math.min(1, dt * q); if (dt > 0) { C.vx = (C.x - x0) / dt; C.vy = (C.y - y0) / dt; } C.z += (z - C.z) * Math.min(1, dt * 2.2); } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place();
+    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z }; else { C.x += (cx - C.x) * Math.min(1, dt * (q === 11 ? 4 : q)); C.y += (cy - C.y) * Math.min(1, dt * q); C.z += (z - C.z) * Math.min(1, dt * 2.2); } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place(); FILM.ride();
   },
 
   // what this hero should do now: { x, link, dive, hop, duck }. The computer steers by it, and so do the prompts
