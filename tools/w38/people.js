@@ -59,7 +59,7 @@ function setUp() {
       if (this.name === 'mix' && (this.change -= dt) <= 0) { this.style = ALL[Math.floor(R() * ALL.length)]; this.change = rnd(8, 20); this.wild = null; this.next = 1; this.free = true; this.spell = 3; }
       return this[this.style] ? this[this.style](want, st, dt) : this.good(want, st, dt);
     }
-    any(k) { return KEYS.some(z => k[z]); }
+    any(k) { return !!k.up || KEYS.some(z => k[z]); }
     // (a new wish takes a moment to reach the hands; what goes on goes on without a break)
     late(k, dt, a, b) {
       const on = this.any(k);
@@ -109,7 +109,7 @@ async function play([code, human, style, seed, c, chunk]) {
     window.__inStep = true; const st = G.mst, b = P.CPU.bubbles[A.id]; if (b && b.t > 0 && !W.said.includes(b.text)) W.said.push(b.text);
     st.mode = W.mode; cpuApply(Hu, W.p.keys(st, P.DT)); step(P.DT); W.t += P.DT; W.n++; if (st.waiting) W.waited += P.DT;
     // the computer's hands: a key down for less than 0.07 s, or let go for less than 0.07 s; and left-right-left on the spot
-    const L = P.CPU.last[A.id] || {}; for (const k of KEYS) { const now = !!L[k]; if (now !== !!W.last[k]) { if (W.t - (W.down[k] || -9) < 0.07) W.flicks.push(W.t); W.down[k] = W.t; W.last[k] = now; } }
+    const L = P.CPU.last[A.id] || {}; for (const k of KEYS.concat('up')) { const now = !!L[k]; if (now !== !!W.last[k]) { if (W.t - (W.down[k] || -9) < 0.07) W.flicks.push(W.t); W.down[k] = W.t; W.last[k] = now; } }
     const d = (L.right ? 1 : 0) - (L.left ? 1 : 0); if (d && d !== W.dir) { if (W.dir && W.t - W.dirT < 0.25) W.turns.push(W.t); W.dir = d; } if (d) W.dirT = W.t;
     if (W.until && W.until(G, P, G.mst, MODES)) W.there = W.t;
     if (W.n % 12 === 0 && G.mode === 'play' && G.mst.mode) { const st = G.mst, v = Q.prog(st); W.sum = (W.sum * 31 + Math.round(v * 7 + Q.spot(st, human).x * 3)) % 1000000007; if (!(v < 1e9)) P.CPU.errs.add('progress is ' + v); for (const q of [0, 1]) { const s = Q.spot(st, q); if (!Number.isFinite(s.x + s.y)) P.CPU.errs.add('position is ' + s.x + ',' + s.y); } if (v > W.best + 15 || v < W.best - 3000 && W.mode === 'spyboat') { const d = W.t - W.bestT; if (d >= c.slow) W.stops.push([Math.round(W.bestT), Math.round(d), Math.round(W.best)]); W.best = v; W.bestT = W.t; } }
