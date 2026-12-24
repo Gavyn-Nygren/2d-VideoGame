@@ -33,7 +33,7 @@
         for (const w of c.vents) if (Math.abs(w.x - x) < 34 && !S.miss.get(w)) { const u = (st.t + t + w.ph) % w.per > w.per - 0.9, gy = c.land.y(w.x); if (u && w.kind === 'fire' && y > gy - 154) return sc + t * 100 - 40; if (u && w.kind !== 'fire' && y > gy - 40 && vy > -300) { vy = -960; on = null; held = 0.5; jumped = true; gl = R.glideT; sc += sk.road; } }
         for (const b of st.balls) if (!S.miss.get(b)) { const bx = b.x + b.v * t, by = c.land.y(bx) - b.r; if (Math.hypot(bx - x, by - y + (low ? 18 : 34)) < b.r + 28) return sc + t * 100 - 40; }
         for (const f of c.falls) if (f.t >= 0 && !f.done && Math.abs(f.t + t - 1.15) < 0.05 && Math.abs(f.x - x) < 66 && y > f.gy - 96) return sc + t * 100 - 40;
-        for (const f of c.ices) if (f.t >= 0 && !f.done && f.t + t > 0.55 && f.t + t < 0.86 && Math.abs(f.x - x) < 34 && Math.abs(f.gy - y) < 90) return sc + t * 100 - 30;
+        for (const f of c.ices) if (f.t >= 0 && !f.done && f.t + t > 0.5 && f.t + t < 0.82 && Math.abs(f.x - x) < 34 && Math.abs(f.gy - y) < 90) return sc + t * 100 - 30;
       }
       for (const s of c.springs) if (Math.abs(s.x - x) < 24 && vy >= 0 && !low && Math.abs(y - c.land.y(s.x)) < 20 && !seen.has(s)) { seen.add(s); vy = -s.v; on = null; held = 0.9; jumped = true; gl = R.glideT; sc += sk.road; }
       for (const p of c.plats) if (p.k === 'mammoth' && on === 'g' && p.toss > 1.2 && Math.abs(x - p.x + 150 * p.s) < 20 && !low) { vy = -860; on = null; held = 0.9; jumped = true; gl = R.glideT; sc += sk.road; }

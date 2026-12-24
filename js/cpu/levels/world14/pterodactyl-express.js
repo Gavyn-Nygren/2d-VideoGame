@@ -11,10 +11,11 @@
   const UP = [[2700, 18740], [2140, 18840], [1900, 18840], [1830, 18660], [1570, 18650], [1500, 18850], [1270, 18850], [1200, 18655], [960, 18660], [780, 18740], [0, 18750]];
   const upX = y => { let i = 1; while (i < UP.length - 1 && UP[i][0] > y) i++; const [a, b] = UP[i - 1], [c, d] = UP[i], u = clamp((a - y) / (a - c), 0, 1); return b + (d - b) * u; };
   const say = (st, p, text, gap = 8) => { if (G.time - (st.saidT === undefined ? -99 : st.saidT) < gap * (1 + (st.sayN || 0) * 0.3)) return; st.saidT = G.time; st.sayN = (st.sayN || 0) + 1; cpuSay(p, text, 1.8); };
-  // a danger that sits at x: is it a good moment to pass?
-  const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return true; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return true; } return false; };
+  // a danger ahead that isn't safe to pass now: the place to wait in front of it, or null
+  const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return z.x - 124; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return j.x - 108; } return null; };
   cpuBrain('ptero', {
-    reset(st) { st.wait = 0; st.act = 0; },
+    noIdleStop: true, // (whoever hangs on the vine may just enjoy the ride for half a minute, and needs a pilot who stays awake)
+    reset(st) { st.wait = 0; st.act = 0; st.long = false; },
     think(st, p, o, dt, info) {
       const m = info.mst, out = {}; if (!m || !m.P || info.intro || m.reset || m.lock > 0 || m.phase === 'land') return out;
       const q = m.P, b = m.B, held = CPU.last[p.id] || {}, person = !info.partnerCpu, slack = (1 - info.skill) * 0.05, R = m.ring; st.wait = Math.max(0, st.wait - dt);
@@ -27,7 +28,7 @@
         if (q.x > 7880 && q.x < 8420 && q.y < 1500) { ty = 940; if (q.y < 1090) { tx = 8700; hover = false; } else { tx = 8130; hover = true; } }
         if (!R.open && q.x > 3300) { tx = R.x - 14; ty = R.y - 24 - b.L; hover = true; if (R.held) { ty = R.y - 260; hard = true; } }
         else if (cave && wall) { const near = wall.x - 47 - 27 - 24; if (q.x > near - 160) { tx = near; hover = true; ty = wall.y0 - 137 - b.L - 26; } }
-        if (closed(m, q.x)) { tx = q.x - 10; hover = true; }
+        const wait = closed(m, q.x); if (wait !== null) { tx = wait; hover = true; }
         if (K.m !== 'away' && K.m !== 'gone' && K.m !== 'flee') { tx = 12350; hover = true; ty = 900; }
         if (foe || king) { const f = foe || king; if (f.y - q.y < b.L + 24) { ty = q.y - 90; hard = true; } }
         if (q.x > E.tunnel[0] - 40 && q.x < E.lavaIn && q.y > 800 && m.phase !== 'lake' && m.phase !== 'rise') { const X = q.x + 50, f = m.land.y(X); ty = f - 150; tx = q.x + 200; dive = q.y < f - 190 && q.x > 16280; }
@@ -35,7 +36,7 @@
         if (m.phase === 'rise') { tx = upX(q.y - 40); hover = true; ty = q.y - 200; hard = true; }
         if (person && !hover && b.hold === null) { const h = m.T.find(h => h.m === 'hang' && h.k !== 'glow' && h.x - q.x > -20 && h.x - q.x < 260 && m.fed < 5); if (h) ty = Math.min(ty, h.y - 34 - b.L); }
         // steer
-        const d = tx - q.x, stop = q.vx * Math.abs(q.vx) / 900; if (hover) { const e = d - stop; if (e > 9) out.right = true; else if (e < -9) out.left = true; } else out.right = true;
+        const d = tx - q.x, stop = q.vx * Math.abs(q.vx) / 900; if (hover) { const e = d - stop, band = st.rest ? 26 : 9; st.rest = Math.abs(e) <= band; if (!st.rest) out[e > 0 ? 'right' : 'left'] = true; } else out.right = true; // (once there she stays, and doesn't fidget)
         if (R.held) out.left = out.right = false;
         // beat: when the wings are up, and she is (or will soon be) under the line
         const low = q.y + q.vy * 0.16 > ty, up = q.bt > E.beat * 0.87 + slack; if (q.on || up && (hard || low)) { if (!held.act) out.act = true; }
@@ -45,7 +46,7 @@
       }
       // ---- Bo
       const press = () => { if (!held.act && st.wait <= 0) { out.act = true; st.wait = 0.2 + slack * 3; } };
-      if (!R.open && q.x > 3300) { if (R.held) return out; const d = Math.hypot(R.x - b.x, R.y - b.y); if (d < 56) press(); else if (d < 260) { if (R.x - b.x > 14) out.right = true; else if (R.x - b.x < -14) out.left = true; if (Math.abs(R.x - b.x) < 50) { if (b.y < R.y - 20) out.down = true; else if (b.y > R.y + 24) out.jump = true; } if (person && d < 200) say(m, p, 'A little closer!', 9); } return out; }
+      if (!R.open && q.x > 3300) { if (R.held) return out; const d = Math.hypot(R.x - b.x, R.y - b.y); if (d < 56) press(); else if (d < 460) { if (R.x - b.x > 14) out.right = true; else if (R.x - b.x < -14) out.left = true; if (Math.abs(R.x - b.x) < 50) { if (b.y < R.y - 20) out.down = true; else if (b.y > R.y + 24) out.jump = true; } } if (person && d > 62 && d < 460 && Math.abs(R.x - b.x) < 200) say(m, p, m.more > 20 && !st.long && (st.long = true) ? 'I will let out more vine!' : R.y - b.y > 64 ? 'Lower, please!' : R.y - b.y < -64 ? 'A bit higher!' : 'A little closer!', 5); return out; }
       if (b.hold && b.hold.k !== 'glow') { const f = m.mouths.find(f => !f.fed && Math.abs(f.x - b.x) < 420); if (f) { const h = f.y - 22 - b.hold.y, vy = clamp(b.vy, -420, 420), T1 = h > 0 ? (-vy + Math.sqrt(vy * vy + 1800 * h)) / 900 : 0, X = b.hold.x + clamp(b.vx * 1.12, -620, 620) * T1; if (h > -30 && Math.abs(X - f.x) < 30) press(); } else if (q.x > 4000 && q.x < 13000 || m.phase !== 'fly') press(); }
       const fight = foe || king; if (fight) { if (b.hold) { press(); return out; } const d = Math.hypot(fight.x - b.x, fight.y - b.y), v = Math.hypot(fight.vx - b.vx, fight.vy); if (d - v * 0.09 < E.kickR + (king ? 34 : 16) && b.cd <= 0 && !held.act) out.act = true; if (Math.abs(b.th) > 0.3) out[b.th > 0 ? 'left' : 'right'] = true; return out; }
       const w = wall; if (w && w.x - b.x < 240) { const r = w.R.reduce((a, z) => (Math.abs(z.y - b.y) < Math.abs(a.y - b.y) ? z : a)); if (b.hold) { press(); return out; } if (Math.hypot(w.x - b.x, r.y - b.y) < E.kickR + 47 - 5) { if (b.cd <= 0) press(); } else if (w.x - b.x < 170) out[b.om > 0.1 || Math.abs(b.om) < 0.1 && b.th < 0 ? 'right' : 'left'] = true; return out; }
