@@ -117,6 +117,8 @@ const BHF = Quill.pens({
 }, ['tube', 'blob', 'star', 'turret', 'folk', 'balloon', 'stall', 'post', 'num', 'banner', 'bear', 'fan', 'candle', 'lily']);
 
 /* the pieces under their own names: everything blown up in this level is put together from them */
+// the shape of an arched window or gate (4-1 King of the Hill uses it too)
+function bhArch(c, y0, y1, x, w) { c.beginPath(); c.moveTo(x - w / 2, y1); c.lineTo(x - w / 2, y0 + w / 2); c.arc(x, y0 + w / 2, w / 2, Math.PI, 0); c.lineTo(x + w / 2, y1); c.closePath(); }
 function bhTube(c, x0, y0, x1, y1, r, col, lw) { BHF.tube(c, x0, y0, x1, y1, r, col, lw); }
 function bhBlob(c, x, y, rx, ry, col, o) { BHF.blob(c, x, y, rx, ry, col, o); }
 function bhStar(c, x, y, r, col) { BHF.star(c, x, y, r, col); }
