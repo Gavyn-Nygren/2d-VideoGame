@@ -78,7 +78,7 @@ Object.assign(MODES.dive, {
   moonSea(st, t) {
     GAMES.sky('dvMoon', [[0, '#18263c'], [0.4, '#38536c'], [0.7, '#76909a'], [0.86, '#c0c4b4']], { moon: [700, 96, 44, '#f4ecd4'], stars: 170, seed: 14 });
     const S = 900, sy = Cam.sy(S); this.puffs(st, 4, S - 900, S - 420, 0.08, 3400, 0.8, DV_CLOUD.n, 61);
-    GAMES.strip('dvHillsM', { par: 0.05, w: 1600, h: 260, y: 118, vy: 0.2, cy: 900, seed: 3 }, (c, w, h) => { const a = Quill.air; Quill.air = 0.55; Brush.range(c, w, h, { base: 170, amp: 70, n: 4, col: '#5a6c84', lite: '#8a9aa8', dark: '#3c4c66', seed: 6 }); Quill.air = a; });
+    GAMES.strip('dvHillsM', { par: 0.05, w: 1600, h: 260, y: 118, vy: 0.2, cy: 900, seed: 3 }, (c, w, h) => { const a = Quill.air; Quill.air = 0.55; GAMES.range(c, w, h, { base: 170, amp: 70, n: 4, col: '#5a6c84', lite: '#8a9aa8', dark: '#3c4c66', seed: 6 }); Quill.air = a; });
     GAMES.strip('dvCityM', { par: 0.12, w: 1700, h: 240, y: 118, vy: 0.32, cy: 900, seed: 41 }, (c, w, h, R, p) => { GAMES.city(c, w, h, R, p, { col: '#3f4c66', min: 40, max: 150, k: 0.26, haze: '#76868e', n: 30, air: 0.3 }); });
     GAMES.strip('dvBridge', { par: 0.24, w: 2100, h: 310, y: 82, vy: 0.5, cy: 900, seed: 4 }, (c, w, h) => DVpen.bridge(c, w, h));
     // the sea out to the skyline

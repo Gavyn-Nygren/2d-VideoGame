@@ -27,7 +27,7 @@ cpuBrain('javelin', {
             else if (q.k === 'gull' || q.k === 'kite' || q.k === 'globe') { if (Math.hypot(s.x - q.x, s.y - q.y) < q.r + 34) { hit.add(q); sc -= q.k === 'globe' ? 30 : 150; } }
             else if (q.k === 'bolt') { if (Math.abs(s.x - q.x) < 44 && s.y > q.y && jvBolt(q, st.T + t) === 2) { hit.add(q); sc -= 170; } }
             else if (q.k === 'solid') { if (s.x > q.x - 14 && s.x < q.x + q.w && s.y > q.y - 12) { hit.add(q); sc -= s.y > q.y + 30 ? 330 : 140; } }
-            else if (q.k === 'hang') { if (s.x > q.x - 10 && s.x < q.x + q.w && s.y < q.y + 14) { hit.add(q); sc -= 260; } }
+            else if (q.k === 'gate') { if (s.x > q.x - 14 && s.x < q.x + q.w && (s.y > q.b - 14 || s.y > q.y - 12 && s.y < q.a + 14)) { hit.add(q); sc -= s.y > q.b - 14 && s.y < q.b + 30 || s.y < q.y + 30 ? 140 : 330; } }
           }
         }
         if (!dead) sc += (JV.G - s.y) * 0.34 + s.v * s.v / 840 * 0.34 + (s.x - f.x) * 0.3 - (s.v < 330 ? (330 - s.v) * 0.8 : 0); best.push([sc + Math.random() * [100, 42, 0][sk], a1]);

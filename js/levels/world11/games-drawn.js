@@ -206,3 +206,6 @@ Quill.pens(GPen, ['star5', 'fan', 'stand', 'city', 'flood', 'bunting', 'judge', 
 // from here on GAMES.stand(...) and the rest ask, every time, which look is on
 for (const k of ['star5', 'fan', 'stand', 'city', 'hoop', 'flood', 'bunting', 'beam', 'fireworks', 'judge']) { const old = GAMES[k]; GAMES[k] = function (...a) { return Quill.on() ? GPen[k](...a) : old.apply(GAMES, a); }; }
 Object.assign(GAMES, { cord: (...a) => GPen.cord(...a), kite: (...a) => GPen.kite(...a) });
+// mountains whose feet stand in even haze, so that the strip has no seam where it repeats. The colour to go on with below it: GAMES.haze(o.haze)
+GAMES.haze = q => hexOf(Quill.tone(q));
+GAMES.range = (c, w, h, o) => { Brush.range(c, w, h, o); c = Quill.raw(c); const q = GAMES.haze(o.haze || o.col), y = o.base - o.amp * 0.16, y1 = o.base + o.amp * 0.1, g = c.createLinearGradient(0, y, 0, y1); g.addColorStop(0, rgbaOf(q, 0)); g.addColorStop(1, q); c.fillStyle = g; c.fillRect(0, y, w, y1 - y + 0.5); c.fillStyle = q; c.fillRect(0, y1, w, h - y1); };
