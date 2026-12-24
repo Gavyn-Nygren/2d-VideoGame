@@ -21,7 +21,7 @@
     reset(st) { st.round = -1; },
     think(st, p, o, dt, info) {
       // you stand in its way on a narrow plank: it hops over you instead of leaning on you
-      const out = this.plan(st, p, o, dt, info), d = o.x - p.x, block = p.grounded && o.alive && Math.abs(d) < PW + 4 && Math.abs(o.y - p.y) < 12 && Math.abs(p.vx) < 40 && (d > 0 ? out.right : out.left); st.push = block ? (st.push || 0) + dt : 0;
+      const out = this.plan(st, p, o, dt, info), d = o.x - p.x, block = p.grounded && o.alive && Math.abs(d) < PW + 4 && Math.abs(o.y - p.y) < 12 && Math.abs(p.x - st.px) < 0.3 && (d > 0 ? out.right : out.left); st.px = p.x; st.push = block ? (st.push || 0) + dt : 0;
       if (st.push > 0.3) out.jump = !CPU.last[p.id].jump; return out;
     },
     plan(st, p, o, dt, info) {
