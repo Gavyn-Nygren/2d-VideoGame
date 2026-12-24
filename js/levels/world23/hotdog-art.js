@@ -297,7 +297,12 @@ const HDSDraw = {
   },
   // sauce in the air: drops of the same bottle hang together as one jet
   jets(st) {
-    ctx.lineCap = ctx.lineJoin = 'round'; for (const k of [0, 1]) { const L = st.blobs.filter(b => b.id === k), m = FARM.T(k ? HDKit.YEL : HDKit.RED); if (!L.length) continue; for (const [w, col, d] of [[12.5, '#2a1512', 0], [8.6, m, 0], [2, 'rgba(255,240,214,0.7)', -1.8]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); let p = null; for (const b of L) { const tail = [b.x - b.vx * 0.03 + d, b.y - b.vy * 0.036]; if (p && Math.hypot(p.x - b.x, p.y - b.y) < 74) ctx.lineTo(b.x + d, b.y); else { ctx.moveTo(b.x + d, b.y); if (!p || w > 5) ctx.lineTo(tail[0], tail[1]); ctx.moveTo(b.x + d, b.y); } p = b; } const B = st.e[k].bot; if (B && p && B.sq > 0.9 && Math.hypot(B.x - p.x, B.y + 44 - p.y) < 90) { ctx.moveTo(p.x + d, p.y); ctx.lineTo(B.x - Math.sin(B.rot * 0.7) * 44 + d, B.y + Math.cos(B.rot * 0.7) * 44); } ctx.stroke(); } }
+    ctx.lineCap = ctx.lineJoin = 'round'; for (const k of [0, 1]) {
+      const L = st.blobs.filter(b => b.id === k), m = FARM.T(k ? HDKit.YEL : HDKit.RED), C = []; if (!L.length) continue; let p = null; for (const b of L) { if (p && Math.hypot(p.x - b.x, p.y - b.y) < 74) C[C.length - 1].push([b.x, b.y]); else C.push([[b.x, b.y]]); p = b; }
+      // (a drop on its own trails a little; the last one hangs from the nozzle)
+      for (const c of C) if (c.length === 1) { const b = L.find(q => q.x === c[0][0] && q.y === c[0][1]); c.push([b.x - b.vx * 0.03, b.y - b.vy * 0.036]); } const B = st.e[k].bot; if (B && B.sq > 0.9 && Math.hypot(B.x - p.x, B.y + 44 - p.y) < 90) { const c = C[C.length - 1]; if (L.length > 1 && c.length === 2 && c[0][0] === p.x) c.pop(); c.push([B.x - Math.sin(B.rot * 0.7) * 44, B.y + Math.cos(B.rot * 0.7) * 44]); }
+      for (const [w, col, d] of [[12.5, '#2a1512', 0], [8.6, m, 0], [2, 'rgba(255,240,214,0.7)', -1.8]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (const c of C) { const n = c.length; ctx.moveTo(c[0][0] + d, c[0][1]); for (let i = 1; i < n - 1; i++) ctx.quadraticCurveTo(c[i][0] + d, c[i][1], (c[i][0] + c[i + 1][0]) / 2 + d, (c[i][1] + c[i + 1][1]) / 2); ctx.lineTo(c[n - 1][0] + d, c[n - 1][1]); } ctx.stroke(); }
+    }
   },
 
   // ---------- every picture that only comes later: the guests in all their moods, the raccoons, the dark, the ride down the hill, the giant
