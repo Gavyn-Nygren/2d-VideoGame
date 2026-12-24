@@ -37,7 +37,7 @@ function tthHengeBrainGo(b, out, p, ph, x, dead = 6, care = true) {
   out.left = out.right = false;
   const wallR = !S.up && d > 0 && cx < rear && x > rear - 2, wallL = !S.up && d < 0 && cx > front && x < front + 2;
   if (ad > (care ? 80 : 70) || ((wallR || wallL) && ad > dead)) { out.right = d > 0; out.left = d < 0; b.stepT = 0; }
-  else if (!care || !p.grounded || b.jumpT > 0) cpuSeek(out, p, x - cam, dead);
+  else if (!care || !p.grounded || b.jumpT > 0) cpuSeek(out, p, x - cam, care ? Math.max(dead, 26) : dead);   // (a hop on the spot beside a rolling stone: no wriggling in the air)
   else if (ad > dead) {
     b.stepT = (b.stepT || 0) - DT;
     if (b.stepT <= -0.2) b.stepT = clamp(Math.sqrt(ad / 2300) * 0.85, 0.02, 0.1);
@@ -196,7 +196,8 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
   // (a long wait for somebody who is off exploring: it hops now and then, ready to go)
   if (!down(rear - 44) && tthHengeBrainGo(b, out, p, ph, rear - 44, 16) && p.grounded) {
     if ((b.waitT = (b.waitT || 0) + dt) > 5) { b.waitT = 1.5 + Math.random(); b.jumpT = 0.1; }
-  } else if (Math.abs(St.v) > 2) b.waitT = 0;
+  }
+  if (Math.abs(St.v) > 2) b.waitT = 0;
   return out;
 }
 TTH_BRAINS.henge = {

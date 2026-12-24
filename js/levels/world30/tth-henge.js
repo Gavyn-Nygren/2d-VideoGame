@@ -288,7 +288,9 @@ function tthHengeTopUp(st) {
   if (k) tthPop(st, S.x - S.hw - 60, tthHengeTop(S.x) - 54, 'Fresh logs!', '#ffffff', 18);
 }
 function tthHengeGrab(st, p) {
-  const ph = st.ph, P = ph.P[p.id], L = TTHHENGE.log, cx = tthHengeCx(p), feet = tthHengeFeet(p);
+  const ph = st.ph, P = ph.P[p.id], L = TTHHENGE.log, cx = tthHengeCx(p), o = G.players[1 - p.id];
+  // (standing on the friend's head counts as standing beside them: the friend may be right in front of the pile)
+  const onHead = p.grounded && o.alive && Math.abs(p.y + p.h - o.y) < 6 && Math.abs(p.x - o.x) < (p.w + o.w) / 2, feet = tthHengeFeet(onHead ? o : p);
   let best = null;
   for (const l of ph.logs) if (tthHengeFree(ph, l) && l.lock <= 0 && Math.abs(l.x - cx) < L.reach && Math.abs(tthHengeG(ph, l.x) - feet) < 34 && (!best || Math.abs(l.x - cx) < Math.abs(best.x - cx))) best = l;
   if (!best) {
