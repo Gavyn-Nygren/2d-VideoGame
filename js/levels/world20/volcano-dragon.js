@@ -125,7 +125,7 @@ MODES.dragon = {
     if (h.mode === 'walk') { h.vx = o.vx || 0; h.vy = o.vy || -260; h.on = false; h.plat = null; } if (h.mode === 'tee') { h.mode = 'walk'; st.tee.on = false; } Sfx.play(o.snd || 'vdBonk'); FX.smoke(h.x, h.y - 20, 6, 'rgba(60,50,60,0.6)', 8); return true;
   },
   hot(st, h, y) { // into the lava, and out of it again like a rocket
-    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); this.splat(h.x, y, 1.3); FX.smoke(h.x, y - 10, 8, 'rgba(90,70,70,0.6)', 10); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
+    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); this.splat(h.x, y, 1.3); this.pop('puff', h.x, y - 14, 0.5, 'smoke'); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
   },
   lavaWave(x, k) { Pools.wave(x, k); },
 
@@ -239,8 +239,8 @@ MODES.dragon = {
     for (const d of st.bits) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; } st.bits = st.bits.filter(d => d.t < d.T); for (const q of st.pops) q.t += dt; st.pops = st.pops.filter(q => q.t < this.POP[q.kind]);
   },
   rubble(st, r, k = 1) { FX.shards(r.x, r.y, Math.round(12 * k), ['#8a5a4a', '#6a3f42', '#b87a5a'], 300); FX.dust(r.x, r.y + 14, 0, Math.round(6 * k)); FX.smoke(r.x, r.y, 5, 'rgba(190,150,130,0.6)', 11 * k); Sfx.play('vdSmash'); fxShake(0.1 * k); },
-  // what one sees when something is hit (smack), goes up in flames (bang), or lands in lava (splat): drawn by pops() in vd-draw.js
-  POP: { hit: 0.32, bang: 1, splat: 0.6 },
+  // what one sees when something is hit (smack), goes up in flames (bang), lands in lava (splat) or steams (puff): drawn by pops() in vd-draw.js
+  POP: { hit: 0.32, bang: 1, splat: 0.6, puff: 1.1 },
   pop(kind, x, y, k = 1, col = '#ffd76a') { const P = G.mst.pops; P.push({ kind, x, y, k, col, t: 0, s: Math.floor(Math.random() * 997) }); if (P.length > 24) P.shift(); },
   smack(x, y, k = 1, col = '#ffe0a0') { this.pop('hit', x, y, k, col); FX.sparks(x, y, Math.round(5 + 7 * k), col, null, 0.75, 260 + 150 * k); fxShake(0.07 + 0.11 * k); hitStop(0.028 + 0.034 * k); Cam.punch(0.02 + 0.03 * k); },
   bang(x, y, k = 1) { this.pop('bang', x, y, k); FX.sparks(x, y, Math.round(22 * k), '#ffcf5a', null, 0, 520 * Math.sqrt(k)); Lumen.flash('#ffe2a8', 0.3 * k); fxShake(0.26 + 0.14 * k); hitStop(0.07); Cam.punch(0.08 * k); },

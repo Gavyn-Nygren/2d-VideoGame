@@ -165,15 +165,19 @@ Object.assign(MODES.dragon, {
     const c = Math.cos(b.a), s = Math.sin(b.a); for (const u of [0.3, 0.65, 1]) Lumen.lamp(m.x + c * L * u, m.y + s * L * u, 190 + 60 * u, '#ff9a4a', 1); Lumen.warp(Math.min(m.x, m.x + c * L) - 30, Math.min(m.y, m.y + s * L) - 60, Math.abs(c * L) + 60, Math.abs(s * L) + 100, 0.7, 'heat');
   },
   // a hit: short strokes that fly apart round a torn star of paper. A bang: lumps of fire that swell and go dark. A splat: lava that heaps up and sinks back
-  SMOKE: { deep: '#3a2f34', mid: '#63534f', lite: '#8c7a70', foam: '#b09c8c', line: '#2a2026' },
+  PUFF: { smoke: { dark: '#4a3d40', mid: '#786660', lite: '#a8948a', ink: '#2a2026' }, steam: { dark: '#a09ca6', mid: '#cbc5c6', lite: '#f1ebe4', ink: '#6a6672' }, pepper: { dark: '#7c3c24', mid: '#b8653a', lite: '#e2a068', ink: '#43201a' } },
+  puffPic(key, i) { return QThings.pic('vdPuff' + key + i % 4, 100, 92, 50, 48, c => QB.billow(c, [[-13, 8, 20], [13, 6, 21], [i % 4 - 2, -11, 21]], this.PUFF[key], i % 4 * 5 + 3), 1.4); },
+  // these come up all at once when something is hit, so they are painted while the level opens
+  stock() { for (const k in this.PUFF) for (let i = 0; i < 4; i++) this.puffPic(k, i); for (let i = 0; i < 6; i++) QWater.lump(i, VDF.FALL); for (let i = 0; i < 3; i++) VDF.clot(i); },
+  puff(x, y, r, i, key, a, turn) { const s = r / 26, sp = this.puffPic(key, i); ctx.save(); ctx.translate(x, y); ctx.rotate(turn); ctx.globalAlpha = a; ctx.drawImage(sp, -50 * s, -48 * s, 100 * s, 92 * s); ctx.restore(); },
   pops(st) {
     for (const q of st.pops) {
       const u = q.t / this.POP[q.kind], R = Brush.rng(q.s + 2), k = q.k; if (q.kind === 'hit') {
         const L = [], H = [], n = 9; for (let i = 0; i < n; i++) { const a = (i + R(0.1, 0.9)) / n * 6.283, e = 1 - (1 - u) * (1 - u), r0 = k * (15 + 26 * e), r1 = r0 + k * R(16, 30) * (1 - u * 0.8), c = Math.cos(a), s = Math.sin(a), l = [q.x + c * r0, q.y + s * r0, q.x + c * r1, q.y + s * r1]; (i % 3 ? L : H).push(l); }
         const w = (3 + 3.4 * k) * (1 - 0.6 * u), o = { a: 0.35, b: 0.65, wob: 0.4, seed: q.s, each: true }; Quill.lines(ctx, L.concat(H), w * 1.7, rgbaOf(VDI, 0.85), o); Quill.lines(ctx, L, w, q.col, o); Quill.lines(ctx, H, w, '#fffaf0', o);
         if (u < 0.45) { const z = k * 19 * (1 - u * 0.9), a0 = R(0, 6); for (const [m, col] of [[1.24, VDI], [1, '#fff8e4'], [0.55, q.col]]) { ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = a0 + i / 16 * 6.283, r = z * m * (i & 1 ? 0.52 : 0.86 + (hash(i, q.s) % 100) / 260); ctx.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r); } ctx.closePath(); ctx.fill(); } }
-      } else if (q.kind === 'bang') {
-        for (const late of [1, 0]) for (let i = 0; i < 9; i++) { const a = (i + R()) / 9 * 6.283, d = R(12, 58) * k, v = late ? clamp((u - 0.12) / 0.88, 0, 1) : clamp(u / 0.55, 0, 1), e = 1 - (1 - v) * (1 - v), r = k * R(15, 27) * (late ? 0.6 + 0.9 * e : Math.sin(Math.min(1, v * 1.15 + 0.12) * 3.1416) * 1.15); if (v <= 0 || v >= 1) continue; QWater.foam(q.x + Math.cos(a) * d * e, q.y + Math.sin(a) * d * 0.8 * e - (late ? 46 * k * v : 14 * k * v), r, i + q.s, late ? this.SMOKE : VDF.FALL, late ? Math.min(1, (1 - v) * 1.7) * 0.85 : 1, a + v * (i & 1 ? 0.8 : -0.8)); }
+      } else if (q.kind !== 'splat') {
+        const puff = q.kind === 'puff'; for (const late of puff ? [1] : [1, 0]) for (let i = 0; i < 9; i++) { const a = (i + R()) / 9 * 6.283, d = R(12, 58) * k, v = late ? clamp((u - (puff ? 0 : 0.12)) / 0.88, 0, 1) : clamp(u / 0.55, 0, 1), e = 1 - (1 - v) * (1 - v), r = k * R(15, 27) * (late ? 0.6 + 0.9 * e : Math.sin(Math.min(1, v * 1.15 + 0.12) * 3.1416) * 1.15); if (v <= 0 || v >= 1) continue; const X = q.x + Math.cos(a) * d * e, Y = q.y + Math.sin(a) * d * 0.8 * e - (late ? 46 : 14) * k * v; if (late) this.puff(X, Y, r, i + q.s, puff ? q.col : 'smoke', Math.min(1, (1 - v) * 1.7) * 0.9, (hash(i, q.s) % 100 / 100 - 0.5) * 0.8 + v * (i & 1 ? 0.35 : -0.35)); else QWater.foam(X, Y, r, i + q.s, VDF.FALL, 1, a + v * (i & 1 ? 0.8 : -0.8)); }
       } else for (let i = 0; i < 5; i++) { const d = (i - 2) * 13 * k, h = Math.sin(Math.min(1, u * 1.2) * 3.1416), r = k * R(9, 15) * (1.1 - Math.abs(i - 2) * 0.18) * h; QWater.foam(q.x + d * (0.6 + 0.7 * u), q.y - r * 0.7 - (2 - Math.abs(i - 2)) * 7 * k * h, r, i + q.s, VDF.FALL, 1, 0); }
     }
   },
@@ -241,7 +245,7 @@ Object.assign(MODES.dragon, {
   draw() {
     const st = G.mst, V = Cam.view(), t = reduceMotion ? 0 : G.clock, Q = VDW(); if (!Q.land) { Q.land = VDK.land(Q); Q.deco = vdDeco(); } const cx = V.x + V.w / 2, on = (a, b) => b > V.x - 60 && a < V.x + V.w + 60;
     if (on(11650, VDX.lip)) this.race0(st, t, V); if (on(4700, 5000)) this.lift0(st, t);
-    if (st.end.sky) Quill.bare(() => this.sky(st));
+    if (st.end.sky) Quill.bare(() => this.sky(st)); if (st.part === 'home') Quill.bare(() => this.stock());
     // the wall of the den and the tubes behind the play space is the view itself; what stands there comes first
     for (const d of Q.deco) if (d.x > V.x - 210 && d.x < V.x + V.w + 210 && d.y > V.y - 60 && d.y < V.y + V.h + 420) this.deco(d, t, st); this.sky1(st, t); if (on(10480, 11900)) this.den0(st, t);
     if (on(5900, 7500)) this.pillars(st, t); this.dragonBack = st.c.lava !== null || st.part === 'surf'; if (this.dragonBack) this.dragon0(st, t); if (on(10470, 10560)) this.door0(st);
