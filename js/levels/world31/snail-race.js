@@ -463,6 +463,7 @@
   }
 
   MODES.snailrace = {
+    softOf(q, u) { GQ.puffOf(q, u); },
     plan, SR, ROUNDS, test: { compile, slope, bugRow, spiderUp },
     setup(st, L) {
       for (const row of L.grid) row.fill('.');

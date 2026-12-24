@@ -423,6 +423,7 @@
   }
 
   MODES.birddash = {
+    softOf(q, u) { GQ.puffOf(q, u); },
     S, plan, pose, start, test: { F, COVERS, VEG, TX, RUN, WALL, NX, HOME },
     medals: { bronze: 'Get past the robin, and make her your friend', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },

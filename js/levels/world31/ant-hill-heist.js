@@ -385,6 +385,7 @@
   }
 
   MODES.antheist = {
+    softOf(q, u) { GQ.puffOf(q, u); },
     S, plan, hazards, zoneAt, paintCrumb, test: { FLAGS, F, roof, start },
     medals: { bronze: 'Carry the crumb out of the ant hill', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },

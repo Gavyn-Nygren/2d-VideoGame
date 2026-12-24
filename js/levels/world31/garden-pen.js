@@ -254,5 +254,20 @@ const GQ = {
   },
 };
 
+/* Lumps of steam, smoke, dust and fire, and how the soft puffs of js/fx.js look in this world (softOf of every level). */
+Object.assign(GQ, {
+  TONES: { steam: { lite: '#fdf9ec', mid: '#e6e7df', dark: '#b8c1c2', ink: '#5c686c' }, smoke: { lite: '#b9aea4', mid: '#8b807b', dark: '#5d5457', ink: '#2e272b' }, dust: { lite: '#ecdcb8', mid: '#ccb28a', dark: '#97805f', ink: '#4e3c2b' }, fire: { lite: '#ffeab0', mid: '#f0a048', dark: '#b8482c', ink: '#5a1e16' }, leaf: { lite: '#dfe8b0', mid: '#a8c070', dark: '#6b8c40', ink: '#33442a' }, water: { lite: '#fbf8ec', mid: '#d2e2de', dark: '#8fb4b8', ink: '#3f6068' } },
+  lump(x, y, r, i, tone = 'steam', a = 1, turn = 0) {
+    if (a <= 0.01 || r < 0.6) return; i = Math.floor(i); const n = ((i % 5) + 5) % 5, sp = artSprite('gqpuff' + tone + n, 84, 76, 42, 40, c => { const R = Brush.rng(n * 19 + 3), L = [[0, 0, 15]], m = 4 + n % 2; for (let k = 0; k < m; k++) { const b = k / m * 6.283 + R(-0.4, 0.4); L.push([Math.cos(b) * R(11, 17), Math.sin(b) * R(8, 13), R(8, 12.5)]); } QB.billow(Quill.raw(c), L, GQ.TONES[tone], n + 2); }, 1.6), s = r / 27, c = Quill.raw(ctx), g = c.globalAlpha;
+    ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); ctx.scale(n & 1 ? -s : s, s); c.globalAlpha = g * Math.min(1, a); blitSprite(sp, 0, 0); ctx.restore(); c.globalAlpha = g;
+  },
+  toneOf: Object.create(null),
+  puffOf(q, u) {
+    ctx.globalAlpha = 1;
+    const t = this.toneOf[q.col] || (this.toneOf[q.col] = (() => { const m = /^#/.test(q.col) ? [1, 3, 5].map(i => parseInt(q.col.slice(i, i + 2), 16)) : (q.col.match(/[\d.]+/g) || [255, 255, 255]).map(Number), [r, g, b] = m, l = r * 0.3 + g * 0.59 + b * 0.11; return r - b > 110 && r > 200 ? 'fire' : g > r + 12 && g > b + 24 ? 'leaf' : b > r + 14 && l > 150 ? 'water' : l < 128 ? 'smoke' : r - b > 26 ? 'dust' : 'steam'; })());
+    if (q._i === undefined) { q._i = Math.floor(Math.abs(q.x * 7.3 + q.y * 3.1)) % 97; q._r = q._i; } this.lump(q.x, q.y, Math.max(1.5, q.size * 0.92), q._i, t, Math.min(1, u * 2.6) * (t === 'smoke' ? 0.85 : 0.95), q._r + (1 - u) * (q._i % 2 ? 0.7 : -0.7));
+  },
+});
+
 /* From here on GDN.daisy(...) and the rest ask every time which look is on, as Brush does (js/quill-brush.js). */
 for (const k of Object.keys(GDN)) if (typeof GDN[k] === 'function') { const old = GDN[k]; GDN[k] = function (c, ...a) { return Quill.on() ? (GQ[k] ? GQ[k](Quill.raw(c), ...a) : old.call(GDN, Quill.wrap(c), ...a)) : old.call(GDN, c, ...a); }; }
