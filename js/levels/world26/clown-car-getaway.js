@@ -78,7 +78,7 @@ Object.assign(Sfx.extra, {
 
 MODES.clowncar = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> brake, gas <kbd>W</kbd> hop', bo: '<kbd>←</kbd><kbd>→</kbd> lean <kbd>↓</kbd> duck, then spring up' },
-  medals: { bronze: 'Bring the clowns back to the ring', goals: [{ key: 'time', gold: 150, silver: 240 }, { key: 'clowns', gold: 15, silver: 8, more: true, word: 'clown' }, { key: 'bonks', gold: 4, silver: 10, word: 'bonk' }] },
+  medals: { bronze: 'Bring the clowns back to the ring', goals: [{ key: 'time', gold: 105, silver: 150 }, { key: 'clowns', gold: 13, silver: 6, more: true, word: 'clown' }, { key: 'bonks', gold: 4, silver: 9, word: 'bonk' }] },
   medalValues() { const s = G.mst; return { clowns: s.L.length, bonks: s.n.bonk }; },
   stats() { const s = G.mst; return [['Clowns home', s.L.length + ' of ' + s.c.clowns], ['Red noses', s.n.nose + ' of ' + s.c.noses], ['Pies thrown back', s.n.hit], ['Bonks', s.n.bonk]]; },
   test: { CC, build: ccBuild, H: ccH, at: ccAt },

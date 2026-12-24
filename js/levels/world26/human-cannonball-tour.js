@@ -83,7 +83,7 @@ Object.assign(Sfx.extra, {
 });
 MODES.cannonball = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer <kbd>W</kbd> hold to glide <kbd>S</kbd> dive', bo: '<kbd>←</kbd><kbd>→</kbd> drive <kbd>↑</kbd> hop' },
-  medals: { bronze: 'Bring the golden star down', goals: [{ key: 'time', gold: 185, silver: 290 }, { key: 'hits', gold: 40, silver: 24, more: true, word: 'target' }, { key: 'flops', gold: 3, silver: 9, word: 'flop' }] },
+  medals: { bronze: 'Bring the golden star down', goals: [{ key: 'time', gold: 105, silver: 160 }, { key: 'hits', gold: 52, silver: 36, more: true, word: 'target' }, { key: 'flops', gold: 2, silver: 7, word: 'flop' }] },
   medalValues() { const s = G.mst; return { hits: s.n.hit, flops: s.n.flop }; },
   stats() { const s = G.mst; return [['Targets hit', s.n.hit + ' of ' + s.c.hits], ['Stars', s.n.star + ' of ' + s.c.stars], ['Longest chain', s.n.best], ['Big heaves', s.n.heave], ['Flops', s.n.flop]]; },
   test: { HCAN, build: hcBuild, H: hcH, at: hcAt },

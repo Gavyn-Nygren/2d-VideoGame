@@ -59,7 +59,7 @@ Object.assign(Sfx.extra, {
 
 MODES.trapeze = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> swing <kbd>W</kbd> let go <kbd>S</kbd> flip in the air', bo: '<kbd>←</kbd><kbd>→</kbd> swing <kbd>↑</kbd> let go <kbd>↓</kbd> flip in the air' },
-  medals: { bronze: 'Fly all the way to the chandelier', goals: [{ key: 'time', gold: 140, silver: 220 }, { key: 'cheers', gold: 1600, silver: 1000, more: true, word: 'cheer' }, { key: 'falls', gold: 4, silver: 10, word: 'fall' }] },
+  medals: { bronze: 'Fly all the way to the chandelier', goals: [{ key: 'time', gold: 130, silver: 210 }, { key: 'cheers', gold: 2000, silver: 1300, more: true, word: 'cheer' }, { key: 'falls', gold: 7, silver: 14, word: 'fall' }] },
   medalValues() { return { cheers: G.mst.cheers }; },
   stats() { const s = G.mst; return [['Cheers', s.cheers], ['Catches', s.n.catch], ['Flips', s.n.flip], ['Hoops', s.n.hoop], ['Stars', Pickups.got + ' of ' + Pickups.total]]; },
 
