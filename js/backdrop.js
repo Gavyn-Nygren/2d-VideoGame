@@ -26,7 +26,7 @@
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), keepN: Math.round(4 * Pictures.room), last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
+  cache: new Map(), keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
@@ -46,7 +46,7 @@ const Backdrop = {
   begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, parts: null, steps: this.build(b, S, b.sc) }; },
   finish(n) {
     if (this.job === n) this.job = null;
-    while (this.cache.size >= this.keepN) this.cache.delete(this.cache.keys().next().value);
+    if (!Pictures.more(this.cache.size, this.keepN)) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(n.k, n.b); return n.b;
   },
   *build(b, S, sc) { for (const p of this.parts(b, S, sc)) { p.set(p.make()); if (p.rest) yield; } },
@@ -113,6 +113,7 @@ const Backdrop = {
   },
 };
 KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = null; });
+Pictures.stores.push(() => { let n = 0; for (const b of Backdrop.cache.values()) for (const p of [{ cv: b.sky }, ...b.layers, ...b.front, ...b.clouds]) if (p.cv) n += p.cv.width * p.cv.height; return n; });
 
 /* ---------- little moving things for live() ---------- */
 const BackLife = {

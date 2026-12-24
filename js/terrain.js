@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: Math.round(84 * Pictures.room), painted: 0, frame: 0, job: null, rest: 0, _look: 0, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _look: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -66,7 +66,7 @@ const Terra = {
     if (artPlain() || stoneLook()) return false;
     const m = ctx.getTransform(), L = G.level;
     if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return false;
-    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1)));
+    const V = Cam.view(), sharp = Math.min(Pictures.finest, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art()) : 1)));
     const x0 = Math.floor(V.x / T / this.CW), x1 = Math.floor((V.x + V.w) / T / this.CW), y0 = Math.floor(V.y / T / this.CH), y1 = Math.floor((V.y + V.h) / T / this.CH);
     const mx = Math.ceil((L.cols || COLS) / this.CW) - 1, my = Math.ceil((L.rows || ROWS) / this.CH) - 1;
     const t = back ? null : this.look(), look = back ? '' : this.id(t);
@@ -120,7 +120,7 @@ const Terra = {
       if (ch.sig !== sig && !this.job) { const n = this.start(id, cx, cy, t, look, sharp, back, sig); if (n.steps) this.job = n; }
       return this.map.get(id);
     }
-    if (Loading.unseen && this.painted >= this.max * 0.9) return { empty: true, fresh: true };
+    if (Loading.unseen && !Pictures.more(this.painted / 0.9, this.max)) return { empty: true, fresh: true };
     const far = this.sent(id, cx, cy, look, sharp, back, sig); if (far) return far;
     const J = this.job; // (it was being painted ahead and is needed now: finish it)
     if (J && J.id === id && J.look === look && J.sharp === sharp) { while (!J.steps.next().done); return this.finish(J); }
@@ -159,7 +159,8 @@ const Terra = {
     if (ch.cv) this.painted++;
     this.map.set(ch.id, ch); ch.used = this.frame;
     // the longest unseen ones make room (never one that is on the screen)
-    if (this.painted > this.max) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (this.painted <= this.max) break; }
+    let go = Pictures.more(this.painted - 1, this.max) ? 0 : 2;
+    if (go) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (!--go || Pictures.more(this.painted - 1, this.max)) break; }
     if (this.map.size > 900 * Pictures.room) this.map.delete(this.map.keys().next().value);
   },
   drop(ch) { if (!ch.cv) return; this.painted--; if (this._spare.length < 4) this._spare.push(ch.cv); ch.cv = null; },
@@ -431,6 +432,7 @@ const Terra = {
     }
   },
 };
+Pictures.stores.push(() => { let n = 0; for (const ch of Terra.map.values()) if (ch.cv) n += ch.cv.width * ch.cv.height; return n; });
 KEPT.push(() => { for (const ch of Terra.map.values()) Pictures.free(ch.cv); Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
 // '#rrggbb' of any colour mixCol / shade / tint gave (they return 'rgb(r,g,b)')
 function hexOf(c) { if (c[0] === '#') return c; const m = /(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : '#808080'; }

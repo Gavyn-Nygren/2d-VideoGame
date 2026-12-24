@@ -15,15 +15,24 @@
                                 Backdrop, Terra and Crag do it for you.) A picture nobody vouches for is drawn as before.
    2. Letting go. A store that is full must never drop a picture that is on the screen, or it paints it again every frame.
         Pictures.frame          counts the frames drawn; note it when a picture is used, and let go only of old ones
-        Pictures.room           how many times its usual size a store may grow on this device
+        Pictures.more(n, usual) may a store that holds n pictures keep one more? (Register its pixels: Pictures.stores.push(() => px).)
+   3. Enlarging. That costs as much again: paint for the real size of the screen, with Pictures.finest as the limit.
         Pictures.free(cv)       give the memory back at once (only for a picture nobody else can still hold) */
 'use strict';
 
 const Pictures = {
   frame: 0, _small: new WeakMap(),
-  // how much more than on a small device the stores may keep: a PC with 8 GB or more (1.8 GB of pictures made no difference to
-  // the speed of a laptop's built-in graphics; painting them twice did)
+  // A PC with 8 GB or more has room for more pictures: 1.8 GB of them made no difference to the speed of a laptop's built-in
+  // graphics, painting them twice did. A store keeps its usual number (as on a phone), and up to `room` times that as long as all
+  // stores together hold less than `most` pixels (4 bytes each).
   room: (() => { try { const n = navigator, touch = matchMedia('(pointer: coarse)').matches; return (n.deviceMemory || (!touch && n.hardwareConcurrency >= 8 ? 8 : 4)) >= 8 ? 2.5 : 1; } catch (e) { return 1; } })(),
+  stores: [], most: 3.2e8,
+  held() { let n = 0; for (const f of this.stores) n += f(); return n; },
+  more(n, usual) { return n < usual || n < usual * this.room && this.held() < this.most; },
+  // How sharp the ground and the small pictures are painted at most, in pixels of the screen for one of the game's 960. If that is
+  // less than the screen has (times the camera's zoom), every copy is enlarged with the 'high' filter, which costs four times a
+  // plain one: a laptop of 3200 x 1800 (3.33, and 4.83 at a zoom of 1.45) lost 9 ms a frame in 1-1 when this was 3.
+  get finest() { return this.room > 1 ? 5 : 3; },
   blank: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), // (stands in where a store is full: js/loading.js)
   still(cv) { this._small.set(cv, [cv]); return cv; },
   free(cv) { if (cv) cv.width = cv.height = 0; },
@@ -48,7 +57,7 @@ const Pictures = {
       if (this.imageSmoothingQuality === 'low' || !this.imageSmoothingEnabled) return put(im);
       const m = this.getTransform(), kx = n === 9 ? dw / w : n === 5 ? w / im.width : 1, ky = n === 9 ? dh / h : n === 5 ? h / im.height : 1;
       const s = Math.min(Math.abs(kx) * Math.hypot(m.a, m.b), Math.abs(ky) * Math.hypot(m.c, m.d));
-      if (!(s > 0 && s < 1)) return put(im);
+      if (!(s > 0 && s < 1.02)) return put(im);
       const q = s < 0.5 ? Pictures.copy(im, s) : im; if (!q) return put(im);
       const was = this.imageSmoothingQuality; this.imageSmoothingQuality = 'low';
       if (q === im) put(im);

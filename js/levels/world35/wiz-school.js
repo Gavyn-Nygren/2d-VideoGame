@@ -136,7 +136,7 @@ const RICH = (() => {
 
   /* ---------- the picture cache ---------- */
   const pics = new Map(); let picScale = 0, picPx = 0;
-  const scaleNow = () => Math.max(1, Math.min(3, (typeof canvas !== 'undefined' ? canvas.width : W) / W));
+  const scaleNow = () => Math.max(1, Math.min(Pictures.finest, (typeof canvas !== 'undefined' ? canvas.width : W) / W));
   R.pic = (key, w, h, paint, x, y, pad = 0) => {
     w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));
     const sc = scaleNow();

@@ -81,7 +81,7 @@ const HILLS = [ // base, two sine waves (amp, freq, phase), parallax
 const hillY = (k, X) => { const h = HILLS[k]; return h.base + Math.sin(X * h.f1 + h.p1) * h.a1 + Math.sin(X * h.f2 + h.p2) * h.a2; };
 let _bg = { key: '' };
 function bgLayers() {
-  const L = G.level, sc = Math.max(1, Math.min(3, canvas.width / W));
+  const L = G.level, sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   const levelW = L ? (L.cols || COLS) * T : W, maxCam = Math.max(0, levelW - W);
   const kit = sceneKit();
   const key = [C.skyTop, C.skyBot, C.sun, C.sunGlow, C.hillFar, C.hillNear, maxCam, sc, kit].join('|');
@@ -183,7 +183,7 @@ function drawBackground() {
 // a cloud is drawn once per size into a picture and copied onto whole pixels after that
 function drawCloud(x, y, s) {
   if (artPlain()) return drawCloudPlain(x, y, s);
-  const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
+  const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - sc) > 1e-6) return paintCloud(ctx, x, y, s);
   const sp = artSprite('cloud' + s, 92 * s, 58 * s, 23 * s, 33 * s, c => paintCloud(c, 0, 0, s));
   blitSprite(sp, x, y);
@@ -228,7 +228,7 @@ let _spriteScale = 0;
 // k (optional, above 1) paints the picture k times sharper than the screen, for art that is drawn scaled up or under
 // a zooming camera; such a picture is always copied with a scaled, smoothed drawImage. Without k nothing changes.
 function artSprite(key, w, h, ox, oy, paint, k) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
+  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   if (kk !== 1) key += '|x' + kk;
   const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
@@ -292,7 +292,7 @@ const STONE_CHUNK = 16, _chunks = new Map();
 KEPT.push(_sprites, _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
-  const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
+  const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - sc) > 1e-6 || Math.abs(m.d - sc) > 1e-6) return false;
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   const look = stoneLook(), theme = look + C.stone + C.stoneLight + C.stoneEdge + C.grass + C.grassDark + '|' + sc;

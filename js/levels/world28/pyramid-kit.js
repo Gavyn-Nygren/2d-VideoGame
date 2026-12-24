@@ -140,7 +140,7 @@ const PYR_SAND = { lite: '#e9c98e', mid: '#d4a865', dark: '#a8783e', deep: '#6e4
 const pyrPat = {};
 const pyrHexMix = (a, b, t) => { const p = c => { const n = parseInt(String(c).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }; const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function pyrBlockTile(t, bw, bh, seed) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)), key = [t.lite, t.mid, t.dark, bw, bh, seed, sc].join('|');
+  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), key = [t.lite, t.mid, t.dark, bw, bh, seed, sc].join('|');
   if (pyrPat[key]) return pyrPat[key];
   const cols = 8, rows = 4, tw = bw * cols, th = bh * rows;
   const cv = document.createElement('canvas'); cv.width = Math.round(tw * sc); cv.height = Math.round(th * sc);
@@ -198,7 +198,7 @@ function pyrBlocks(x, y, w, h, tone, bw = 60, bh = 30, seed = 0) {
 // drifts of sand along the top (a repeating picture per tone, laid with a pattern on the world grid)
 const pyrFloorPats = {};
 function pyrFloorTop(x, y, w, t) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)), key = [t.lite, t.mid, t.dark, sc].join('|');
+  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), key = [t.lite, t.mid, t.dark, sc].join('|');
   let pat = pyrFloorPats[key];
   if (!pat) {
     const tw = 480, th = 16, cv = document.createElement('canvas'); cv.width = Math.round(tw * sc); cv.height = Math.round(th * sc);

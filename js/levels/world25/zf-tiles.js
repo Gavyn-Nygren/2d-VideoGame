@@ -129,7 +129,7 @@ const ZFT = (() => {
   let CK = { st: null, map: new Map(), sc: 0 };
   KEPT.push(() => { CK = { st: null, map: new Map(), sc: 0 }; });
   function draw(st, V) {
-    const sc = Math.min(3, Math.max(1, canvas.width / W) * 1.25);
+    const sc = Math.min(Pictures.finest, Math.max(1, canvas.width / W) * 1.25);
     if (CK.st !== st || CK.sc !== sc) { CK = { st, map: new Map(), sc }; st.touched.length = 0; }
     const gx1 = Math.ceil(CO / CH), gy1 = Math.ceil(RO / CH);
     for (const i of st.touched) { const x = i % CO, y = (i / CO) | 0; for (let gy = Math.floor((y - 3) / CH); gy <= Math.floor((y + 3) / CH); gy++) for (let gx = Math.floor((x - 3) / CH); gx <= Math.floor((x + 3) / CH); gx++) { const k = CK.map.get(gy * 64 + gx); if (k) k.old = Math.max(k.old, gx * CH <= x + 1 && x - 1 < gx * CH + CH && gy * CH <= y + 1 && y - 1 < gy * CH + CH ? 2 : 1); } }
