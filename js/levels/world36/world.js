@@ -17,7 +17,7 @@ WORLDS[35] = { name: 'Movie Studio', blurb: 'Lights, camera, stunts! Film a car 
     stone: '#6a7480', stoneLight: '#a8b2be', stoneEdge: '#3a424c', grass: '#c8202e', grassDark: '#8a1018', plank: '#c8a070', plankDark: '#8a6a40', rope: '#ffd23a', ropeDark: '#c89a10' } };
 
 // what its painters in the background have to load besides its own files: the skies of World 1, the houses of World 2, the rock of World 19
-WORLDS[35].kits = ['backdrops/world1-drawn.js', 'backdrops/world2-drawn.js', 'world15/space-kit.js', 'world17/jungle-kit.js', 'world17/jungle-scenes.js', 'world18/pirate-pen.js', 'world18/pirate-things.js', 'world19/west-land.js'];
+WORLDS[35].kits = ['backdrops/world1-drawn.js', 'backdrops/world2-drawn.js', 'world15/space-kit.js', 'world17/jungle-kit.js', 'world17/jungle-scenes.js', 'world18/pirate-pen.js', 'world18/pirate-scenes.js', 'world18/pirate-things.js', 'world19/west-land.js'];
 
 // 36-1 Car Chase, Take One; 36-2 Backlot Tram Runaway; 36-3 Stunt Double Fall; 36-4 Stunt Show Showdown (Gavyn's order)
 LEVELS.push(...['takeone', 'tramrun', 'stuntfall', 'stuntshow'].map(k => STUDIO.defs[k]).filter(Boolean));

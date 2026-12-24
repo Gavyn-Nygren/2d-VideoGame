@@ -313,7 +313,10 @@ Object.assign(MODES.tramrun, {
     for (let i = 0; i < 6; i++) this.floorPiece(TR.SETS[0], i); for (const i of [1, 2, 3, 5]) for (let k = 0; k < 3; k++) this.floorPiece(TR.SETS[i], Math.floor(TR.SETS[i].a / 360) + k); for (let i = 0; i < 3; i++) FILM.sea(i);
     n('tcB', 3); n('tcF', 3); for (let i = 0; i < 8; i++) for (const m of 'ab') { S('fan' + i + m); S('peep' + i + m); } for (const k of ['tboot', 'sleep', 'rail1', 'rbox', 'rcrate', 'lever', 'star', 'buffer', 'gorge', 'ball', 'wring', 'breaker', 'sboard', 'tea', 'pballoon', 'millw', 'gpan', 'stband', 'redlamp0', 'redlamp1', 'lmast', 'lbank', 'crball', 'crmast', 'crjib', 'crfoot', 'scaf', 'scafT', 'rpad', 'rexT', 'rexJ', 'rexlorry', 'rexjoint', 'tband', 'smast', 'syard', 'zilla0', 'zilla1']) S(k);
     n('leg', 6); n('legf', 6); n('hat', 4); n('tw', 5); n('tws', 5); n('jet', 8); n('hfoam', 2); for (const k of ['rac', 'ali', 'mon', 'toy']) n(k, 2); for (const [k] of this.SHIPS) S(k); for (const [k] of this.DECOR) if (!k.startsWith('peep')) S(k); for (const k in this.FRONT) for (const q of this.FRONT[k]) if (!q.startsWith('fan')) S(q); for (const [k] of this.SWEPT) S(k); for (const o of st.ob) if (FILM.P[this.key(o)]) S(this.key(o)); for (const k of FILM.bitKeys) S(k); SeaPen.armPic();
+    // what flies through the skies, the edge of the great wave, and the clapperboard
+    for (let i = 0; i < 16; i++) { for (const col of ['#b9412f', '#3c6690', '#c98a35']) JK.parrot(0, 0, i * 0.035, col, '#dba93c', 0.8); SeaPen.flock(i * 0.12, 6, 130, 24); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 14, i, this.HEM, 0); S('fclap'); S('fclapA');
   },
+  HEM: { deep: '#5f97a0', mid: '#a9cfca', lite: '#dcebe0', foam: '#f7f6ea', line: '#2b5560' },   // (the colours of that edge)
   opening(st) { st.cam = null; this.film(st, 0); this.places(st); },
   key(o) { return o.bal ? 'pballoon' : o.t === 'face' ? 'stoneface' : o.t === 'zilla' ? 'zilla0' : o.t; },
 
@@ -331,7 +334,7 @@ Object.assign(MODES.tramrun, {
   // the painted floor of one film, seen a little from above: f = its far edge
   floor(s) {
     const M = this._floor || (this._floor = {}); if (M[s.k]) return M[s.k]; const west = s.k === 'west', gy = x => (west && x > 4250 && x < 5250 ? TR.G0 : TR.gy(x)), far = x => gy(x) * 0.7 + TR.G0 * 0.3 - 62, HI = TR.G0 + 440, low = { west: '#8c4d36', moon: '#4a3830', jung: '#2c3a24', mini: '#5c4436', day: '#6c5442' }[s.k];
-    const q = M[s.k] = Slope.make({ f: far, x0: -2400, x1: 41000, depth: x => (west && x > 3500 && x < 5900 ? 1160 : 500), id: 'tr' + s.k }); q.far = far; q.low = low;
+    const q = M[s.k] = Slope.make({ f: far, x0: -2400, x1: s.b > 41000 ? 41000 : (Math.floor(s.b / 360) + 1) * 360, depth: x => (west && x > 3500 && x < 5900 ? 1160 : 500), id: 'tr' + s.k }); q.far = far; q.low = low;
     q.paint = (c, a, b, lo, hi) => { if (hi > HI) { c.fillStyle = low; c.fillRect(a, HI - 4, b - a, hi - HI + 8); for (let i = Math.floor(a / 120) - 1; i * 120 < b + 120; i++) Quill.dabs(c, [i * 120, HI, 120, hi - HI], [low, qMix(low, '#fff0cc', 0.2), qMix(low, '#241826', 0.3)], 20, { size: [50, 160], ang: 0, turn: 0.06, a: 0.3, seed: i * 3 + 7 }); } FILM.ground[s.k](c, a, b, HI, far, gy); };
     return q;
   },
@@ -339,7 +342,7 @@ Object.assign(MODES.tramrun, {
   land(st, V) {
     const c = Quill.raw(ctx), L = V.x - 6, R = V.x + V.w + 6, B = V.y + V.h + 20; for (const s of TR.SETS) {
       const a = Math.max(L, s.a), b = Math.min(R, s.b); if (a >= b || s.k === 'lagoon') continue; const q = this.floor(s), cut = a > L || b < R; if (cut) { c.save(); c.beginPath(); c.rect(a, V.y - 20, b - a, V.h + 60); c.clip(); }
-      c.fillStyle = q.low; c.beginPath(); c.moveTo(a, B); for (let x = a; x < b + 24; x += 24) c.lineTo(x, q.far(x) + 14); c.lineTo(b, B); c.closePath(); c.fill(); q.draw(V); if (cut) c.restore();
+      c.fillStyle = q.low; c.beginPath(); c.moveTo(a, B); for (let x = a; x < b + 24; x += 24) c.lineTo(x, q.far(x) + 14); c.lineTo(b, B); c.closePath(); c.fill(); { const l = a > L ? a + 20 : V.x, r = b < R ? b - 21 : V.x + V.w; q.draw({ x: l, y: V.y, w: Math.max(0, r - l), h: V.h }); } if (cut) c.restore();   // (only the pieces of this set)
     }
     if (!Quill.scouting && st.cam) { const i = Math.floor(R / 360); for (let k = 1; k < 8; k++) { const s = TR.SETS[TR.set((i + k) * 360 + 180)]; if (s.k !== 'lagoon' && i + k < 112) this.floorPiece(s, i + k); } }
     if (R > 3900 && L < 5600) { FILM.put('gorge', 4750, TR.G0 - 62); const t = G.clock, Q = []; for (let i = 0; i < 12; i++) { const u = (t * (0.06 + (i % 4) * 0.012) + i * 0.29) % 1, x = 4490 + u * 480, y = TR.G0 + 530 + (i * 47) % 150; Q.push([x, y, x + 16 + i % 3 * 8, y - 2, x + 34 + i % 3 * 16, y]); } Quill.lines(c, Q, 2.4, 'rgba(244,250,236,0.7)', { smooth: true, wob: 0 }); }
@@ -490,7 +493,7 @@ Object.assign(MODES.tramrun, {
     const strip = (i, top1, off, X1) => { const sp = FILM.sea(i), q = _spriteScale * sp.k, h = sp.height / q; for (let j = Math.floor((L + off) / 16); j * 16 - off < X1; j++) { const x = j * 16 - off, y = top1(x), src = ((j % 60) + 60) % 60 * 16 + 1, w = Math.min(17, X1 - x); c.save(); c.transform(1, (top1(x + 16) - y) / 16, 0, 1, x, y); c.drawImage(sp, src * q, 0, w * q, sp.height, 0, 0, w, h); c.restore(); } };
     // (it runs out to a torn edge in front, on the ground)
     const edge = (X1, y0) => { c.beginPath(); c.moveTo(L - 20, V.y - 40); c.lineTo(X1, V.y - 40); for (let y = y0; y < V.y + V.h + 60; y += 12) c.lineTo(X1 - (y - y0) * 0.62 - Quill.n1(7, y * 0.05 + t * 1.5) * 16, y); c.lineTo(L - 20, V.y + V.h + 60); c.closePath(); c.clip(); };
-    const hem = (X1, y0, K) => { for (let i = 0, y = y0; y < V.y + V.h + 30; y += 17, i++) QWater.foam(X1 - (y - y0) * 0.62 - 8 + Math.sin(t * 3 + i * 2.1) * 7, y, 13 + (i * 7) % 9, i, K, 0.95, i); }, K = this._foam || (this._foam = { deep: '#5f97a0', mid: '#a9cfca', lite: '#dcebe0', foam: '#f7f6ea', line: '#2b5560' });
+    const hem = (X1, y0, K) => { for (let i = 0, y = y0; y < V.y + V.h + 30; y += 17, i++) QWater.foam(X1 - (y - y0) * 0.62 - 8 + Math.sin(t * 3 + i * 2.1) * 7, y, 13 + (i * 7) % 9, i, K, 0.95, i); }, K = this.HEM;
     if (!dry) {
       const yb = u > 0.03 ? TR.G0 + 8 : top(R) + 10; c.globalAlpha = st.over ? clamp(1.9 - st.over, 0, 1) : 1; c.save(); edge(R, yb); strip(2, top, t * 90, R + 4); c.restore(); if (R < V.x + V.w + 20) hem(R, yb, K); if (u > 0.03) { const y = top(f - 130); FILM.put('breaker', f - 40, y + 8, { s: 0.3 + 0.62 * k }); }
       if (u > 0.03) for (let i = 0; i < 20; i++) { const q = (t * 1.9 + i * 0.37) % 1, low = i % 2, s = 0.3 + 0.62 * k, x = low ? f - 30 + (i * 31) % 130 * s : f - 40 + (90 + (i * 23) % 80) * s, y = low ? TR.G0 + 4 - (i * 17) % 40 * k : top(f - 130) + (-40 + (i * 29) % 90) * s; QWater.foam(x + q * 26, y - q * (low ? 36 : -20), (13 + (i * 7) % 13) * (1 - q * 0.4) * (0.5 + 0.5 * k), i, K, 1 - q * q, i); }

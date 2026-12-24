@@ -279,7 +279,7 @@
   }
 
   Object.assign(MODES.stuntshow, {
-    pictures() { F.scenes(); const hs = []; for (const k in COURSE) for (const [, h] of COURSE[k]) hs.push([h, true], [h * 0.82, false]); T0.pictures(hs); for (const k of G.level.def.scenes) Backdrop.get(k); },
+    pictures() { F.scenes(); const hs = []; for (const k in COURSE) for (const [, h] of COURSE[k]) hs.push([h, true], [h * 0.82, false]); T0.pictures(hs, COURSE.city.filter(q => q[3] === 'gap').map(q => q[2] - 8)); for (const k of G.level.def.scenes) Backdrop.get(k); },
     opening(st) { if (st.act) camera(st, 0, true); },
     backdrop() { const st = G.mst; if (st.act) Backdrop.draw('w36' + st.act.look); return true; },
     draw() { const st = G.mst; if (!st.P) return; ({ bike: drawBikes, dive: drawDive, plane: drawPlanes, bounce: drawBounce })[st.act.key](st); },

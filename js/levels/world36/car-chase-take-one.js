@@ -296,7 +296,7 @@ Object.assign(MODES.takeone, {
     n('lady', 6); for (const k of ['strut', 'tree0', 'tree1', 'hedge', 'lampp', 'wirep', 'tub', 'postbox', 'chrope']) S(k); for (let i = 0; i < 8; i++) for (const m of 'ab') { S('peep' + i + m); S('fan' + i + m); }
     { const D = []; for (const o of st.ob) this.item(st, Object.assign({}, o, { holes: [] }), 0, D); for (const [, f] of D) f(); } for (const k of FILM.bitKeys) S(k);
     for (const k of ['tunw', 'tunend', 'tunsign', 'dockwater', 'liner', 'tug', 'shed0', 'shed1', 'dcrane', 'quay0', 'quay1', 'quay2', 'quayR', 'quayRL', 'river', 'btower', 'leafL', 'leafR', 'transport', 'bollard', 'vanF1', 'vanF2', 'vanF3', 'chute0', 'chute1']) S(k); for (const [k, x] of this.QUAY) if (k === 'stack') this.stack(x);
-    n('dept', 6); for (const k of ['gal', 'escB', 'escR', 'escF', 'shop0', 'shop1', 'shop2', 'bigcol']) S(k); n('counter', 4); n('rooft', 6); n('roofL', 3); for (const k of ['lip', 'stairhut', 'pigeonry', 'wtank0', 'rampS', 'rampL', 'grand', 'heli', 'magnet', 'hall', 'chfilm', 'rip', 'balcony']) S(k); n('neon', 4); n('aud', 6);
+    n('dept', 6); for (const k of ['gal', 'escB', 'escR', 'escF', 'shop0', 'shop1', 'shop2', 'bigcol']) S(k); n('counter', 4); n('rooft', 6); n('roofL', 3); for (const k of ['lip', 'stairhut', 'pigeonry', 'wtank0', 'rampS', 'rampL', 'grand', 'heli', 'magnet', 'hall', 'chfilm', 'rip', 'balcony']) S(k); n('neon', 4); n('aud', 6); n('pigeon', 2); for (const i of '01') for (const m of 'ab') if (FILM.P['porter' + i + m]) S('porter' + i + m);
   },
   opening(st) { st.cam = null; this.film(st, 0); this.places(st); },
   backdrop() {
