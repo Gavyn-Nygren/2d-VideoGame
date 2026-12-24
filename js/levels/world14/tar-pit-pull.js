@@ -368,6 +368,12 @@ MODES.tarpit = {
   },
 
   // ---------- drawing
+  pictures() {
+    const st = G.mst, E = TARPIT, B = E.bank; DINO.scout(this, [], see => {
+      for (const mood of ['', 'happy', 'joy', 'wow', 'sad']) DINO.trike(ctx, { mood }); for (const u of [0.5, 1]) see({ mama: u, phase: 'home' }, B, E.y1 - 100);
+      const d = Object.assign({}, st.calf, { x: E.x0 + 900, y: E.f(E.x0 + 900) }), er = DINO.erupt; DINO.erupt = 1; for (const o of E.way) see({ phase: 'ride', calf: Object.assign({}, d, { x: o.x - 200, y: E.f(o.x - 200) }), ride: { x: o.x - 200, ch: 1, t: 0 }, wave: Object.assign({}, st.wave, { on: true, x: o.x - 420 }) }, o.x - 100, E.f(o.x) - 60); Backdrop.soon(); DINO.erupt = er;
+    });
+  },
   back() { const st = G.mst; Props.draw('back'); if (st.mama > 0) { const u = 1 - Math.pow(1 - st.mama, 3); ctx.save(); ctx.translate(TARPIT.bank + (24 - 8.2 * u) * T, TARPIT.y1 + 4 + Math.abs(Math.sin(u * 9)) * -5); ctx.scale(-1, 1); DINO.trikeBig(ctx, { fine: 3, col: '#8c5339', frill: '#74373b', head: 0.12 + Math.sin(G.clock * 2) * 0.03, run: u < 1 ? u * 9 : null, mood: u >= 1 ? 'joy' : '' }); ctx.restore(); } },
   draw() {
     const st = G.mst, { sp, put } = TARPITu, V = Cam.view(); if (V.x + V.w > 115 * T && V.x < TARPIT.lake + 40) for (const l of st.land) l.draw(); Props.draw('mid');

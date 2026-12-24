@@ -18,7 +18,7 @@ const RAPT = {
   jump: 640, g: 1850, cut: 0.46, coyote: 0.1, buffer: 0.14, glide: 135, glideT: 0.55, dive: 2300,
   tall: 80, low: 48, bar: 66,                                                       // how high they stand and duck; how low a branch hangs
   dash: 330, dashT: 0.62, dashMax: 3, burstMax: 300, stun: 0.55, inv: 1.2, save: 1.35, tow: 1120, photo: 0.02,
-  trike: 1.5, spring: 900,
+  trike: 1.5, spring: 900, herd: ['#c9803e', '#8f6a9c', '#6f8f5c', '#b8674a', '#5f86a8', '#a88a4a'],
 };
 
 /* ---------- building a course ---------- */
@@ -134,7 +134,7 @@ MODES.raptor = {
   setup(st) { Object.assign(st, { stat: { hops: [0, 0], eggs: [0, 0], swoops: [0, 0], trips: [0, 0], frogs: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, rex: null, balls: [], herd: [] }); },
   rider: (i, x, y) => ({ id: i, x, y, px: x, v: 0, vy: 0, base: 120, burst: 0, hill: 0, a: 0, on: null, low: false, diving: false, dash: 0, eggs: 1, stun: 0, inv: 0, coy: 0, buf: 0, held: false, glide: 0, cut: false, save: null, sq: 0, run: i * 2, fin: null, tow: 0, streak: 0, streakT: 0, jaw: 0, air: 0, act0: true, jmp0: true, spin: 0, cheer: 0, swoop: 0 }),
   resetRound(n, info) {
-    const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = raptCourse(k); st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 7950 : RAPT.x0;
+    const st = G.mst, k = info.suddenDeath ? 5 : (this.testCourse || Math.min(5, n)); st.k = k; st.c = st.next && st.next.n === k ? st.next : raptCourse(k); st.next = null; st.sd = info.suddenDeath; const c = st.c, from = st.sd ? 7950 : RAPT.x0;
     st.R = [0, 1].map(i => { const x = from + (i ? -26 : 26) * (n % 2 ? 1 : -1), r = this.rider(i, x, c.land.y(x)); r.on = 'g'; return r; });
     Object.assign(st, { t: 0, t0: 0, balls: [], herd: [], over: false, cele: 0, wait: null, from, rex: c.D.rex ? { x: from - 760, y: 0, run: 0, jaw: 0, cd: 0, roar: 0 } : null, ballT: 0.4 }); G.slow = 1;
     C.scene = c.D.scene; Lumen.look({ mist: 0, ...c.D.look }); this.put(st); Cam.reset();
@@ -234,7 +234,7 @@ MODES.raptor = {
     // giant trees: a crack, a shadow, down it comes
     for (const p of c.trees) { if (p.t < 0) { if (live && lead > p.x - p.trig) { p.t = 0; Sfx.play('rpCrack'); if (Math.abs(p.x - lead) < 900) fxShake(0.12); } continue; } const was = p.t; p.t += dt; if (was < 0.72 && p.t >= 0.72) Sfx.play('rpTimber'); if (was < RAPT.treeT && p.t >= RAPT.treeT) { Sfx.play('rpThud'); fxShake(0.5); Cam.kick(0, 12); for (let i = 0; i < 9; i++) FX.dust(p.x + p.l * (0.3 + i * 0.085), c.land.y(p.x + p.l * (0.3 + i * 0.085)), i % 2 ? 1 : -1, 3); FX.shards(p.x1, p.y1, 22, ['#5f9a4a', '#8a5a3a', '#c8d86a'], 380); for (const r of R) { if (r.save || r.fin !== null || r.x < p.x + 50 || r.x > p.x1 + 20) continue; const y = p.at(r.x); if (y !== null && r.y > y + 4 && r.y - RAPT.low < y + 56) { r.inv = r.dash > 0 ? r.inv : 0; if (r.dash > 0) { r.on = p; r.y = y; r.vy = 0; } else { this.trip(st, r, 'Timber!', 120); r.on = p; r.y = y; r.vy = 0; } } } } }
     // the herd comes from behind
-    for (const h of c.herds) if (!h.on && live && lead > h.x) { h.on = true; Sfx.play('rpHerd'); for (let i = 0; i < h.m; i++) st.herd.push({ k: 'trike', x: last - 420 - i * 250, y: 0, v: 505 + (i % 2) * 14, end: h.end - i * 130, run: i * 1.3, i, col: ['#c9803e', '#8f6a9c', '#6f8f5c', '#b8674a', '#5f86a8', '#a88a4a'][i % 6] }); HUD.chapter('Stampede!', 'Jump on and ride'); }
+    for (const h of c.herds) if (!h.on && live && lead > h.x) { h.on = true; Sfx.play('rpHerd'); for (let i = 0; i < h.m; i++) st.herd.push({ k: 'trike', x: last - 420 - i * 250, y: 0, v: 505 + (i % 2) * 14, end: h.end - i * 130, run: i * 1.3, i, col: RAPT.herd[i % 6] }); HUD.chapter('Stampede!', 'Jump on and ride'); }
     for (const q of st.herd) { const rest = q.x > q.end; q.v = approach(q.v, rest ? 0 : 505 + (q.i % 2) * 14, dt * (rest ? 420 : 200)); q.x += q.v * dt; q.y = c.land.y(q.x); q.run += q.v * dt / 26; if (q.v > 300 && Math.random() < dt * 14) FX.dust(q.x - 60, q.y, -1, 1); }
     // snowballs, icicles, burning rocks
     if (c.snow && live) { const z = c.snow.find(q => lead > q[0] && last < q[1]); if (z && (st.ballT -= dt) <= 0) { st.ballT = 2.3; const x = last - 560; if (x > 200) { st.balls.push({ x, y: c.land.y(x), r: 17, v: 560, rot: 0, z, vy: 0 }); Sfx.play('rpRoll'); } } }
@@ -279,6 +279,28 @@ MODES.raptor = {
   /* ---------- pictures ---------- */
   sp: (k, w, h, ox, oy, f, q) => artSprite('ra' + k, w, h, ox, oy, RAPTart.pen(f), q || 1.3),
   see: (V, x0, x1, m = 80) => x1 > V.x - m && x0 < V.x + V.w + m,
+  // Every course for the background painters (js/painters.js), one after the other from start to finish: they paint the pictures of the
+  // next one during the race before it
+  pictureRoom() { const st = G.mst; return st && st.k ? st.k - 1 : 0; },
+  pictures() {
+    const st = G.mst, w = W / Cam.cfg.min; DINO.scout(this, [], see => {
+      for (let k = 1; k <= 5; k++) {
+        this.resetRound(k, {}); Backdrop.get(C.scene); Backdrop.soon(); const c = st.c, R = st.R, ride = (x, o) => R.map(r => Object.assign({}, r, { x, y: c.land.y(x) - 60 }, o));
+        for (const q of [...c.ices, ...c.falls]) { q.gy = c.land.y(q.x); q.t = 0.1; } for (const q of c.vents) q.on = 1;
+        for (let x = 0; x < c.len + 900; x += w * 0.9) for (const y of [600, 200]) see({ R: ride(x + 300), over: 0 }, x + w / 2, y);
+        const some = n => Array.from({ length: n }, (_, f) => f), herds = c.herds.flatMap(h => some(h.m).flatMap(i => some(11).map(f => ({ i, col: RAPT.herd[i % 6], x: 700, y: 500, v: f < 10 ? 100 : 0, run: (f + 0.5) / 10 * 6.2832 })))); see({ herd: herds }, 700, 500);
+        for (const f of some(7)) see({ over: 0, t: Math.asin((f - 3) / 3) / 5 }, c.len + 600, 500);
+        for (const o of c.obs) if (o.k === 'compy') for (const f of some(8)) { o.v = 1; see({ t: ((f + 0.5) / 8 * 6.2832 + 62.832 - o.i) / 13 }, o.x, c.land.y(o.x)); } for (const p of c.plats) if (p.k === 'mammoth') for (const f of some(7)) { p.toss = 0.16 + 0.74 * (1 - f / 6); see({}, p.x, p.y - 100); }
+        for (const o of [{}, { run: 1, v: 300 }, { on: null, fly: true, v: 460 }, { on: null, air: 0.3 }, { stun: 1 }, { fin: 1 }, { dash: 1, eggs: 3 }, { save: { t: 1 } }]) see({ R: ride(700, o), t: 1 }, 700, 500);
+        for (let f = 0; f <= 10; f++) this.sp('ter' + f, 160, 150, 90, 78, q => DINO.ptero(q, { flap: f / 5 - 1, col: '#6f9a90' }), 2.2);
+      }
+    });
+  },
+  // the ground of the next course where it starts, while somebody nears the end of this one
+  coming(st) {
+    if (!Painters.on || Quill.scouting || st.k > 4 || st.sd || this.testCourse || Math.max(st.R[0].x, st.R[1].x) < st.c.len - 2600) return; const c = st.next || (st.next = raptCourse(st.k + 1)), CH = Crag.CH, y = c.land.y(RAPT.x0), z = DPEN.landSharp(c.land);
+    for (let j = Math.floor((y - 480) / CH); j <= Math.floor((y + 330) / CH); j++) for (let i = -1; i <= Math.floor(1500 / CH); i++) c.land.piece2(i, j, z, true);
+  },
   back() {
     const st = G.mst, c = st.c, V = Cam.view(), t = st.t; if (!c) return;
     // what holds the high roads up, the trees that will fall
@@ -301,7 +323,7 @@ MODES.raptor = {
     for (const b of c.ber) if (near(b, 20) && !(b.got[0] && b.got[1])) { ctx.globalAlpha = b.got[0] || b.got[1] ? 0.35 : 1; blitSprite(this.sp('ber' + st.k, 30, 32, 15, 17, q => RAPTart.berry(q, st.k), 1.6), b.x, b.y + Math.sin(t * 3 + b.i * 0.7) * 2.6); } ctx.globalAlpha = 1;
     for (const e of c.eggs) if (near(e, 60) && !(e.got[0] && e.got[1])) this.eggAt(e.x, e.y + Math.sin(t * 2.4 + e.i) * 4, 1, t + e.i, e.got[0] || e.got[1] ? 0.4 : 1);
     for (const q of st.herd) if (near(q, 160)) { const f = q.v > 20 ? Math.floor(q.run / 6.2832 * 10) % 10 : 10; ctx.save(); ctx.translate(q.x, q.y + 3); ctx.rotate(clamp(Math.atan2(c.land.y(q.x + 30) - c.land.y(q.x - 30), 60), -0.4, 0.4)); ctx.scale(RAPT.trike, RAPT.trike); blitSprite(this.sp('tri' + q.col + f, 150, 100, 72, 86, z => DINO.trike(z, { col: q.col, frill: ['#c95a44', '#e0a040', '#8f3f4f', '#4f8f8a', '#d9764a', '#6f5a9c'][q.i % 6], run: f === 10 ? undefined : f / 10 * 6.2832, mood: f === 10 ? 'joy' : 'happy' }), 2), 0, 0); ctx.restore(); }
-    if (st.rex) this.rexDraw(st, V, t);
+    if (st.rex) this.rexDraw(st, V, t); this.coming(st);
     for (const b of st.balls) if (near(b, 80)) { ctx.save(); ctx.translate(b.x, b.y - b.r); ctx.rotate(b.rot); ctx.scale(b.r / 40, b.r / 40); blitSprite(this.sp('ball', 100, 100, 50, 50, q => RAPTart.ball(q), 1.5), 0, 0); ctx.rotate(-b.rot); blitSprite(this.sp('ballL', 100, 100, 50, 50, q => RAPTart.ballLight(q), 1.5), 0, 0); ctx.restore(); }
     // who is ahead is painted last
     const [a, b] = st.R[0].x < st.R[1].x ? [st.R[0], st.R[1]] : [st.R[1], st.R[0]]; this.shadow(st, a); this.shadow(st, b); this.riderDraw(st, a); this.riderDraw(st, b); for (const p of G.players) p.alive = false;   // (they ride: painted above)

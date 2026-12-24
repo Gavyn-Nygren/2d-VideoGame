@@ -618,7 +618,7 @@ MODES.eggrescue = {
     this.dress(st);
   },
   gather(st) { const E = EGGR.herd; st.herd.list = Array.from({ length: E.n }, (_, i) => this.trike(st, i, i * E.gap)); },
-  trike(st, i, off) { return { i, off, to: off, x: EGGR.herd.x0 + off, y: EGGR.herd.y, ph: i * 1.7, dv: 0, tired: 0, j: -1, col: ['#c9803e', '#7f9a5c', '#b8614a', '#5f93a0', '#c99a4a', '#9a6a8a'][i % 6], frill: ['#b34a3c', '#d9a43c', '#3f7f8a', '#e08a4a', '#8f4a6a', '#5a8a4c'][i % 6] }; },
+  trike(st, i, off) { return { i, off, to: off, x: EGGR.herd.x0 + off, y: EGGR.herd.y, ph: i * 1.7, dv: 0, air: 0, tired: 0, j: -1, col: ['#c9803e', '#7f9a5c', '#b8614a', '#5f93a0', '#c99a4a', '#9a6a8a'][i % 6], frill: ['#b34a3c', '#d9a43c', '#3f7f8a', '#e08a4a', '#8f4a6a', '#5a8a4c'][i % 6] }; },
   // what grows on the land, one thing every 30 px or so
   deco(c, x, y, h, l) {
     c = Quill.raw(c); const nt = l.id === 'home', pure = Quill.pure; Quill.pure = true;
@@ -859,7 +859,7 @@ MODES.eggrescue = {
     const sw = E.swoops[st.sk || 0]; if (sw && x > sw[0]) { st.sk = (st.sk || 0) + 1; this.swoop(st); }
     if (st.rex.done && x > 11330 && !st.told.volc) { st.told.volc = true; Sfx.play('egBoom'); fxShake(0.6); st.shake = 1; Lumen.flash('#ff8a3a', 0.8); DINO.toScene('dinoplain'); Lumen.look({ sun: [300, 372], sunCol: '#ffd07a', rays: 0.08, rim: 0.75, haze: 0.03, mist: 0, sat: 1.2, contrast: 1.12, hazeCol: '#f09a5a', shadowTint: '#3a1c3c', lightTint: '#fff0d8', dayCol: '#fff6ee' }); st.phase = 'herd'; HUD.chapter('The Volcano!', 'Hop onto the herd'); }
     if (st.told.volc) DINO.erupt = approach(DINO.erupt, x > 21000 ? 0 : 1, dt * 0.8); if (st.herd.t > 24.5 && !st.told.night) { st.told.night = true; DINO.toScene('dinonight'); Lumen.look({ sun: [730, 130], sunCol: '#fff0d0', rays: 0.16, day: 0.84, dayCol: '#dfe8ff', hazeCol: '#8fa8b8', shadowTint: '#101c3c', lightTint: '#fff0d0', vignette: 0.42 }); }
-    Cam.cfg.zoom += ((st.phase === 'ride' ? 1.06 : st.phase === 'rex' ? 1.05 : st.phase === 'nest' ? (st.end < 2.6 ? 1.62 : 1.2) : x > 1950 && x < 4660 ? (st.gramps.go ? 0.86 : 1.02) : x > 5250 && x < 6250 ? 1.12 : 1.26) - Cam.cfg.zoom) * Math.min(1, dt * 1.3); Cam.lead = st.phase === 'rex' ? { x: st.H[1].x - 300, y: st.H[1].y - 150 } : st.phase === 'nest' ? { x: E.nest + (st.end < 2.6 ? 20 : 150), y: st.end < 2.6 ? 752 : 700 } : null;
+    Cam.cfg.zoom += ((st.phase === 'ride' ? 1.06 : st.phase === 'rex' ? 1.05 : st.phase === 'nest' ? (st.end < 2.6 ? 1.5 : 1.2) : x > 1950 && x < 4660 ? (st.gramps.go ? 0.86 : 1.02) : x > 5250 && x < 6250 ? 1.12 : 1.26) - Cam.cfg.zoom) * Math.min(1, dt * 1.3); Cam.lead = st.phase === 'rex' ? { x: st.H[1].x - 300, y: st.H[1].y - 150 } : st.phase === 'nest' ? { x: E.nest + (st.end < 2.6 ? 20 : 150), y: st.end < 2.6 ? 752 : 700 } : null;
     if (x > E.nest - 74 && e.m === 'leaf' && st.phase !== 'nest') { st.phase = 'nest'; st.end = 0; e.m = 'nest'; e.t = 0; st.from = [e.x, e.y]; HUD.chapter('Home', 'Your turn, little one'); Sfx.play('egScoop'); }
     if (st.phase === 'nest') {
       const t0 = st.end; st.end += dt; const t = st.end, was = s => t0 < s && t >= s; if (t < 0.7) { const u = t / 0.7; e.x = st.from[0] + (E.nest - st.from[0]) * u; e.y = st.from[1] + (752 - st.from[1]) * u - Math.sin(u * 3.14) * 40; } else { e.x = E.nest; e.y = 752; }
@@ -870,6 +870,17 @@ MODES.eggrescue = {
 
   // ---------- drawing
   sp: (key, w, h, ox, oy, paint, k) => artSprite('egg' + key, w, h, ox, oy, c => { const p = Quill.pure; Quill.pure = true; paint(c); Quill.pure = p; }, k || 1.5),
+  pictures() {
+    const E = EGGR, st = G.mst, herd = o => ({ phase: 'herd', herd: Object.assign({}, st.herd, { on: true, v: 345, haz: [{ k: 'b', x: 14300 }, { k: 's', x: 13900, t: 0 }], list: st.herd.list.map((m, i) => Object.assign({}, m, { x: 13600 + i * 178, y: E.herd.y }, o)) }) }), Y = E.herd.y - 200;
+    DINO.scout(this, G.level.def.scenes, see => {
+      for (const m of ['intro', 'run', 'crouch', 'leap', 'dizzy', 'flee']) see({ th: { m, x: 900, y: 800, vx: 0, vy: 0, t: 0.5, dir: -1 } }, 900, 700);
+      see({ swoops: [0, 1, 2].map(c => ({ x: 700 + c * 200, y: 500, t: 0, c })), terry: { x: 600, y: 500 } }, 900, 600); for (let c = 0; c < 6; c++) this.eggDraw(Object.assign({}, st.egg, { crack: c }), 1);
+      for (const o of [{ jaw: 0 }, { jaw: 1 }, { jaw: 1, v: 100 }, { sad: 0.1 }]) see({ t: 1, rex: Object.assign({}, st.rex, { on: true, v: 0, x: E.rex.x + 300 }, o) }, E.rex.x + 300, 480);
+      see(herd({}), 14000, Y); see(herd({ tired: 1 }), 14000, Y); see(Object.assign(herd({}), { rex: Object.assign({}, st.rex, { sad: 0.1 }) }), 14300, Y);
+      // home, seen from close by: everything there once more, sharper
+      Cam._art = 1.5; const e = Object.assign({}, st.egg, { m: 'nest', x: E.nest, y: 752 }); for (const [end, baby, crack] of [[0.2, null, 4], [2, null, 5], [3, 0.5, 5], [5, 1, 5]]) see({ phase: 'nest', end, baby, egg: Object.assign({}, e, { crack }) }, E.nest + 20, 700, 0.9);
+    });
+  },
   back() {
     const st = G.mst, t = G.clock, V = Cam.view(), E = EGGR; if (!st.H) return;
     // Mother, waiting at home

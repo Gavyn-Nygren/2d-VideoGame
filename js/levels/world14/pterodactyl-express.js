@@ -52,7 +52,7 @@ const PTX = {
   for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map', 'roomWord']) delete LV[k];
   Object.assign(LV, Land.make(784, 100, m => { m.put(9, 63, '1'); m.put(10, 64, '2'); }), {
     drawn: true, big: true, ownStep: true, noFalls: true, recordName: 'Pterodactyl Express 3', act: { label: 'flap', labels: ['flap', 'grab'] }, scenes: ['dinovalley', 'dinocave', 'dinostorm', 'dinoplain', 'dinocrater', 'dinodusk'],
-    cam: { zoom: 1.16, min: 0.6, look: 170, pad: [250, 150], y: 0.5, leash: false },
+    cam: { zoom: 1.18, min: 0.6, look: 170, pad: [250, 150], y: 0.5, leash: false },
     theme: { scene: 'dinovalley', terrain: { base: 'forest' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.26, haze: 0.06, hazeCol: '#dff0e0', shadowTint: '#24304a', lightTint: '#fff2d0', rim: 0.6, bloom: 0.34, vignette: 0.3, sat: 1.08 } },
     tip: 'Beat the wings when they are up. Brake, and Bo swings!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> fly <kbd>F</kbd> flap <kbd>S</kbd> dive', bo: '<kbd>←</kbd><kbd>→</kbd> swing <kbd>↑</kbd><kbd>↓</kbd> climb the vine <kbd>/</kbd> grab, let go, kick' },
@@ -356,7 +356,7 @@ Object.assign(MODES.ptero, {
     const E = PTX, q = st.P, x = q.x, C2 = Cam.cfg; for (let i = st.ck + 1; i < 11; i++) if (x > E.cks[i][0] && (st.phase === 'fly')) st.ck = i;
     const at = [[330, 'Morning Lake', 'Five chicks are lost. Fetch them home!'], [4080, 'The Glow Cave', 'Brake, and Bo swings'], [8400, 'The Storm', 'Watch the sky'], [13360, 'Smoke Mountain', 'Something is burning']]; for (let i = st.part + 1; i < 4; i++) if (x >= at[i][0] && st.lock <= 0) { st.part = i; HUD.chapter(at[i][1], at[i][2]); }
     const go = (n, s, l) => { if (!st.told[n]) { st.told[n] = 1; DINO.toScene(s); this.look(l); } }; if (x > 3960) go('cave', 'dinocave', 'cave'); if (x > 7900 && q.y < 1480) go('storm', 'dinostorm', 'storm'); if (x > 13230) { go('red', 'dinoplain', 'red'); DINO.erupt = approach(DINO.erupt, 0.7, dt * 0.2); } if (x > 16240 && q.y > 1020) go('fire', 'dinocrater', 'fire');
-    const z = st.phase === 'burst' ? 0.74 : st.phase === 'home' ? 0.92 : st.phase === 'land' ? 1.2 : st.phase === 'rise' ? 0.98 : st.phase === 'lake' ? 1.06 : st.phase === 'dive' ? 1 : st.king.m !== 'away' && st.king.m !== 'gone' && st.king.m !== 'flee' ? 0.92 : x > 8380 ? 0.98 : x > 3900 ? 1.2 : !st.ring.open && x > 3300 ? 1.08 : 1.1; C2.zoom += (z - C2.zoom) * Math.min(1, dt * 1.4);
+    const z = st.phase === 'burst' ? 0.74 : st.phase === 'home' ? 0.92 : st.phase === 'land' ? 1.18 : st.phase === 'rise' ? 0.98 : st.phase === 'lake' ? 1.06 : st.phase === 'dive' ? 1 : st.king.m !== 'away' && st.king.m !== 'gone' && st.king.m !== 'flee' ? 0.92 : x > 8380 ? 0.98 : x > 3900 ? 1.18 : !st.ring.open && x > 3300 ? 1.08 : 1.1; C2.zoom += (z - C2.zoom) * Math.min(1, dt * 1.4);
     Cam.lead = st.phase === 'land' ? { x: E.nest, y: E.nestY - 60 } : st.phase === 'rise' ? { x: 18750, y: q.y - 90 } : st.phase === 'dive' ? { x: q.x + 130, y: q.y + 170 } : st.king.m === 'come' || st.king.m === 'aim' || st.king.m === 'dash' ? { x: clamp(st.king.x, q.x - 330, q.x + 330), y: q.y } : null;
   },
 });
@@ -373,6 +373,18 @@ Object.assign(MODES.ptero, {
     // the crack the log sits in, overgrown, and the lip the river comes over
     const [lx, ly] = E.log; P('mid', lx + 16, ly, [-60, -80, 70, 90], 'crack', c => { for (const [x, y, s, k] of [[4, -30, 30, 1], [26, -40, 26, 2], [6, 46, 32, 4], [30, 56, 26, 5]]) QB.rock(c, x, y, s, { mid: '#5f7078', moss: y < 0 ? '#5f7f58' : undefined }, k); for (const [x, y, s, k] of [[-4, -30, 26, 3], [14, -46, 22, 4], [-2, 42, 20, 6], [18, 52, 24, 7]]) QB.fern(c, x, y, s, { leaf: k & 1 ? '#5f7f4c' : '#4f7050' }, k); });
     P('front', E.fall[1] - 30, 712, [-130, -50, 90, 40], 'lip', c => { for (const [x, y, s, k] of [[-104, 18, 34, 7], [58, 6, 44, 8], [30, 16, 30, 9]]) QB.rock(c, x, y, s, { mid: '#7d827d', moss: '#6d8a42' }, k); });
+  },
+  pictures() {
+    const E = PTX, st = G.mst, fly = (x, y) => ({ P: Object.assign({}, st.P, { x, y, on: false }), B: Object.assign({}, st.B, { x: x - 40, y: y + 150, on: false }) });
+    DINO.scout(this, G.level.def.scenes, see => {
+      for (const hue of [0, 1, 2, 3, 4]) for (const peep of [0, 1]) DINO.chick(ctx, { hue, peep, flap: 0 }); for (let i = 0; i < 8; i++) this.sp('bat' + i, 48, 36, 24, 19, c => DPEN.bat(c, i ? (i - 4) / 3 : -0.4));
+      see(Object.assign(fly(3700, 1900), { ring: Object.assign({}, st.ring, { open: 1 }), logT: -2 }), 3700, 1900); see(Object.assign(fly(3700, 1900), { ring: Object.assign({}, st.ring, { open: 1 }), logT: -2 }), 3700, 2300);
+      const foe = (m, o) => Object.assign(fly(12800, 700), { rascals: [{ m: m === 'aim' ? 'aim' : m === 'dizzy' ? 'out' : 'dash', x: 12600, y: 640, side: 1, t: 0.2, k: 0 }], king: Object.assign({}, st.king, { m, x: 12900, y: 700 }, o) }); for (const m of ['come', 'aim', 'dizzy']) for (const hp of [3, 1]) see(foe(m, { hp }), 12800, 760);
+      for (const mood of ['joy', 'wow', 'happy']) for (const col of ['#c9803e', '#6f8fc0']) DINO.trike(ctx, { mood, col }); for (const m of st.mouths) see(o => ({ mouths: o.mouths.map(q => Object.assign({}, q, { fed: 0.1, open: 1 })) }), m.x, m.y);
+      const told = { out: 1, fire: 1 }, fire = { jets: st.jets.map(j => Object.assign({}, j, { warn: 1, on: 1 })), bombs: [0, 1, 2].map(s => ({ x: 14900 + s * 80, y: 800, vx: 100, vy: 200, t: 1, r: 18, s })) }; for (const j of st.jets) see(fire, j.x, j.y - 120); see(Object.assign({ surge: { x: 16900 } }, fly(17200, 1900)), 17000, 1900);
+      see(Object.assign({ phase: 'rise', told }, fly(18750, 1500)), 18750, 1500); see(Object.assign({ phase: 'burst', end: 1.4, told }, fly(18900, 500)), 18750, 560); see(Object.assign({ phase: 'burst', end: 1.4, told }, fly(18900, 500)), 18750, 1000);
+      for (const x of [19400, 20300, 21300, 21900]) see(Object.assign({ phase: 'home', told }, fly(x, 700)), x, 760); see(Object.assign({ phase: 'land', told, chicks: st.chicks.map((c, i) => Object.assign({}, c, { m: 'nest', x: E.nest - 60 + i * 30, y: E.nestY - 20 })) }, fly(E.nest, E.nestY - 40)), E.nest, E.nestY - 60);
+    });
   },
   back() {
     const st = G.mst, t = G.clock, V = Cam.view(), E = PTX; if (!st.P) return;

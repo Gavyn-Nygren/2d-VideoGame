@@ -251,7 +251,7 @@ Object.assign(DPEN, {
   // a feather from its quill at (x, y)
   plume(c, x, y, len, ang, col, tip) {
     const paint = g => { const P = this.shape([[0, 0, 1], [len * 0.2, -len * 0.09], [len * 0.6, -len * 0.13], [len * 0.9, -len * 0.07], [len, 0.5, 1], [len * 0.86, len * 0.07], [len * 0.5, len * 0.1], [len * 0.16, len * 0.05]]), ink = Quill.inkOf(hexOf(col)); this.skin(g, P, hexOf(col), { scale: 0, w: clamp(len * 0.03, 0.8, 1.6), marks: tip ? [[hexOf(tip), 0.95, q => q.fillRect(len * 0.7, -len, len, len * 2), 1.5]] : [] }); const S = []; for (let i = 1; i < 9; i++) for (const d of [-1, 1]) S.push([len * i / 9, 0, len * (i / 9 + 0.12), d * len * 0.075]); Quill.lines(g, S, 0.7, rgbaOf(hexOf(ink), 0.5), { a: 0, b: 0.4 }); Quill.line(g, [0, 0, len * 0.5, -len * 0.012, len * 0.94, 0], clamp(len * 0.028, 0.8, 1.6), qMix(col, '#fff0cf', 0.6), { a: 0, b: 0.7, wob: 0 }); };
-    this.put(c, this.pic('plume' + [Math.round(len), hexOf(col), tip ? hexOf(tip) : ''], [3, len * 0.2, len + 4, len * 0.2], paint), x, y, ang);
+    this.put(c, this.pic('plume' + [Math.round(len), hexOf(col), tip ? hexOf(tip) : ''], [-3, -len * 0.2, len + 4, len * 0.2], paint), x, y, ang);
   },
   // lightning: a white crack in the sky with thinner ones running off it
   bolt(c, x0, y0, x1, y1, seed, w = 5) {
