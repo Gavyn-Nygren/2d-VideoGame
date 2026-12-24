@@ -7,6 +7,8 @@
   const onHead = (r, c) => r.alive && c.alive && r.onPartner && Math.abs(feet(r) - c.y) < 3 && near(r, cpuCx(c), c.w), still = p => p.grounded && Math.abs(p.vx) < 8;
   const go = (st, p, x, row, tol = 6, o = {}) => cpuUnjam(st, p, cpuNav(st, p, x * T, row * T, Object.assign({ tol, r0: Math.max(0, Math.floor(Math.min(row, feet(p) / T)) - 6), r1: Math.min(116, Math.ceil(Math.max(row, feet(p) / T)) + 5) }, o)));
 
+  // (they hop about right beside it: it doesn't press against them)
+  function yieldTo(out, p, o) { const d = cpuCx(o) - cpuCx(p); if (o.alive && Math.abs(feet(o) - feet(p)) < 22 && Math.abs(d) < p.w + 4) { if (d > 0) out.right = false; else out.left = false; } return out; }
   // the one below: stand at x and wait for the partner to climb on. ride: jump once they are on
   function carry(st, p, o, x, row, ride, dt, info) {
     const f = row * T, at = near(p, x, 7) && (Math.abs(feet(p) - f) < 6 || (!p.grounded && st.rideT < 0)), out = {};
@@ -16,12 +18,13 @@
       st.rideT = (st.rideT || 0) + dt;
       if (ride) { if (st.rideT > (info.partnerCpu ? 0.3 : 0.6)) { out.jump = !CPU.last[p.id].jump; st.rideT = -0.6; cpuSay(p, 'Jump at the top!', 1.6); } else if (st.rideT > 0) cpuSay(p, 'Hold on...', 1); } else if (st.rideT > 2.5) cpuSay(p, 'Jump off my head!', 2);
     } else if (!p.grounded) out.jump = p.vy < 0; else { st.rideT = 0; if (cpuFor(st, 'waitHop', true, dt) > 1.2) cpuSay(p, 'Hop on my head!', 2.2); }
-    cpuSteer(out, p, x, 6); return out;
+    cpuSteer(out, p, x, 6); return yieldTo(out, p, o);
   }
   // the one on top: climb on, then jump for (tx, up). ride: wait for the carrier's jump and jump again at its top
   function rideUp(st, p, o, tx, ride, dt, spotX, info) {
     const out = {}, spot = info.partnerCpu || !near(o, spotX, 46) ? spotX : cpuCx(o);
     if (!st.launch && p.grounded && !onHead(p, o) && near(p, spot, 26) && !near(o, spot, 9)) { const away = near(p, cpuCx(o), 40) ? Math.sign(cpuCx(p) - cpuCx(o)) || 1 : tx < spot ? 1 : -1; if (away > 0) out.right = true; else out.left = true; return out; }
+    if (!info.partnerCpu && !st.launch && p.grounded && !onHead(p, o) && !onHead(o, p) && !near(o, spotX, 46) && near(p, spotX, 60)) return out;   // (they still walk about: wait right here, beside the place)
     if (st.launch) {
       if (p.grounded && cpuFor(st, 'launchG', true, dt) > 0.3) { st.launch = false; return out; } if (!p.grounded) cpuFor(st, 'launchG', false, dt);
       st.age = (st.age || 0) + dt; out.jump = (p.vy < 0 && !p.grounded) || st.age < 0.25; cpuSteer(out, p, tx, 3); return out;
@@ -30,7 +33,7 @@
     cpuFor(st, 'stand', false, dt); return hopOn(st, p, o, still(o) && near(o, spot, 12), dt);
   }
   // in the air, down onto their head. They walk on and it is over them already: along with them, or it trembles
-  function over(out, p, o) { const x = cpuCx(o); if (Math.abs(o.vx) > 60 && near(p, x, 14) && Math.abs(p.vx - o.vx) < 80) out[o.vx > 0 ? 'right' : 'left'] = true; else cpuSeek(out, p, x, 2); }
+  function over(out, p, o) { const x = cpuCx(o), d = o.vx > 0 ? 1 : -1; if (Math.abs(o.vx) > 60 && near(p, x, 40) && Math.abs(p.vx - o.vx) < 80) out[d > 0 ? 'right' : 'left'] = (cpuCx(p) - x) * d < 14; else cpuSeek(out, p, x, 2); }
   // walk up to the partner and hop onto their head
   function hopOn(st, p, o, ok, dt) {
     const out = {}, dx = cpuCx(o) - cpuCx(p);
@@ -65,9 +68,9 @@
     const b = onLow(p);
     const gone = q => { if (cpuFor(st, 'gone', cpuCx(o) > q && !M.kick, dt) > 0.7) cpuSay(p, 'Wait! I need the boots!', 2.4); };
     // (the one below may walk on without a stop: along the bough with them, and off its end onto their head)
-    if (b) { gone(b[1] + 60); const c = cpuCx(o); if (c > b[1] - (o.vx > 60 ? 34 : -8) && c < b[1] + 44) cpuSteer(out, p, c + Math.max(0, o.vx) * 0.06, 2); else cpuSteer(out, p, c > b[1] + 60 ? b[0] + 12 : Math.min(b[1] - 14, Math.max(c, b[0] + 14)), 4); return out; }   // (they are gone: wait where the hives don't reach)
+    if (b) { gone(b[1] + 60); const c = cpuCx(o); if (c > b[1] - (o.vx > 60 ? 34 : -8) && c < b[1] + 44) cpuSteer(out, p, c + Math.max(0, o.vx) * 0.06, 2); else cpuSteer(out, p, c > b[1] + 60 ? b[0] + 12 : Math.min(b[1] - 14, Math.max(c, b[0] + 14)), 4); return yieldTo(out, p, o); }   // (they are gone: wait where the hives don't reach)
     if (onHead(p, o)) { if (N(o) > 63.2) { out.right = true; out.jump = !CPU.last[p.id].jump; return out; } const q = low.find(b => b[0] - (p.x + p.w) > -4 && b[0] - (p.x + p.w) < 26); if (q && o.vx > 20) { st.hop = q; out.jump = true; out.right = true; } else st.hop = null; return out; }
-    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop) { const x0 = st.hop[0] + 26, c = cpuCx(o); if (cpuCx(p) < x0 - 4 || (o.vx > 60 && c > cpuCx(p) + 4)) out.right = true; else cpuSeek(out, p, clamp(c, x0, Math.max(x0, st.hop[1] - 12)), 5); } else over(out, p, o); return out; }
+    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop) { const x0 = st.hop[0] + 26, c = cpuCx(o); if (cpuCx(p) < x0 - 4 || (o.vx > 60 && c > cpuCx(p) + 4)) out.right = true; else cpuSeek(out, p, clamp(c, x0, Math.max(x0, st.hop[1] - 12)), 5); return yieldTo(out, p, o); } over(out, p, o); return out; }
     st.hop = null; if (N(o) > 63 || cpuCx(o) > L0 + 30) { gone(L0 + 60); return go(st, p, 31.8, gy, 6); }
     return hopOn(st, p, o, still(o), dt);
   }
@@ -105,6 +108,7 @@
 
   cpuBrain('boostmeup', {
     noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
+    calm: true,
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, x = N(p), f = feet(p) / T, ox = o.alive ? N(o) : st.ox || x, of = o.alive ? feet(o) / T : st.of || f, out = {}; st.ox = ox; st.of = of;

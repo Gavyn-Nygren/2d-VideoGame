@@ -88,6 +88,7 @@
 
   cpuBrain('twocolors', {
     noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
+    calm: true,
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, x = N(p), out = {}; if (M.end) return out;

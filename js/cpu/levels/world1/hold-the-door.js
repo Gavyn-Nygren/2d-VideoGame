@@ -116,6 +116,7 @@
 
   cpuBrain('holdthedoor', {
     noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
+    calm: true,
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const x = N(p), ox = o.alive ? N(o) : st.ox || x, back = Math.min(x, ox); st.ox = ox;

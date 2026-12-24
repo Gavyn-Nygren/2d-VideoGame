@@ -16,6 +16,8 @@
      bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
+     calm                          optional: true to stand still for a moment instead of stepping left and right many
+                                   times a second beside a person who hops about (cpuCalm)
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
@@ -139,6 +141,7 @@ function cpuTick(dt) {
     let out = (brain && cpuCall(brain, 'think', [CPU.st[p.id], p, o, dt, cpuInfo(p)])) || {};
     // the person walked away: the computer waits too (a level can opt out with brain.noIdleStop)
     if (!cpuOn(o.id) && cpuPartnerAway(o.id, brain)) out = {};
+    if (brain && brain.calm && !cpuOn(o.id)) out = cpuCalm(CPU.st[p.id], p, out, dt);
     if (CPU.filter) out = CPU.filter(p, out, dt) || out;
     cpuApply(p, out);
   }
@@ -226,6 +229,16 @@ function cpuUnjam(st, p, out) {
   const x = cpuCx(p), stuck = (out.left || out.right) && !out.jump && Math.abs(x - st.jamX) < 0.3;
   st.jamT = stuck ? (st.jamT || 0) + DT : 0; st.jamX = x; st.unjam = st.jamT > 1;
   if (st.unjam) { st.jamT = 0; out.jump = !CPU.last[p.id].jump; }
+  return out;
+}
+// beside a person who hops about, a brain can change its mind many times a second. After a few turns on the spot: stand
+// still for a moment (brain.calm)
+function cpuCalm(st, p, out, dt) {
+  const d = !!out.left === !!out.right ? 0 : out.left ? -1 : 1;
+  st.calmT = Math.max(0, (st.calmT || 0) - dt); st.turns = Math.max(0, (st.turns || 0) - dt * 3);
+  if (d && p.grounded && st.turnD && d !== st.turnD && ++st.turns > 3) { st.turns = 0; st.calmT = 0.8; }
+  if (d) st.turnD = d;
+  if (st.calmT > 0 && p.grounded) out.left = out.right = false;
   return out;
 }
 // the partner stands on the very spot (x) this player wants to wait at: beside them is as good

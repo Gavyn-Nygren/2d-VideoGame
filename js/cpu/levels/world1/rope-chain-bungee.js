@@ -50,7 +50,8 @@
     if (x > 138 * T && feet(p) < 32 * T && p.grounded) { out.right = true; return out; }
     if (mine) {
       const th = norm(H0.th);
-      if (x > 3884 || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
+      st.past = x > 3876 || (st.past && x > 3800);   // (over the end of the ledge, or beside it: back to them, all the way)
+      if (st.past || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
       // hanging still at the cliff on a short chain: no swing will come of that, so up the rock and once more
       const mv = Math.abs(x - (st.hx || 0)) + Math.abs(feet(p) - (st.hy || 0)); st.hx = x; st.hy = feet(p); if (cpuFor(st, 'limp', mv < 0.15 && x < BC.mill.edge + 70 && (ck.st === 'hook' || S.posts[S.posts.length - 1].up >= 1), dt) > 0.7) st.upT = 1.4; if ((st.upT = (st.upT || 0) - dt) > 0) { out.jump = true; cpuSteer(out, p, ox, 4); return out; }
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
@@ -61,7 +62,7 @@
       if (st.out) { if (H0.len > BC.len.chain - 5 || th < -2.2) st.out = false; else if (th > -0.5) return push(out, th, -1); else { out[Math.cos(th) > 0 ? 'right' : 'left'] = out.jump = true; return out; } }
       if (st.under) { if (th < -0.12 && th > -1) st.down = true; else if (th > 0.25) st.down = false; return st.down ? out : push(out, th, -1); } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
     }
-    st.under = undefined; st.down = st.out = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
+    st.under = undefined; st.down = st.out = st.past = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
     if (holds) { if (x < BC.mill.edge + 20 && ck.st === 'hook') return stand(p, BC.mill.edge + 2, 3); return stand(p, K(p) >= 1 && x < 3770 ? spot(K(p)) : x, 7); }
     const iFront = Math.abs(x - ox) < 8 ? p.id === 1 : x > ox;
     if (ck.st === 'hook' || ck.st === 'fly') {
@@ -102,7 +103,8 @@
     }
     st.back = false;
     if (!over(p) || !over(o)) {
-      if (!o.grounded) return over(p) ? stand(p, D.x1 + 10, 5) : stand(p, x, 40);
+      if (!o.grounded) { if (over(p)) return stand(p, D.x1 + 10, 5); return cpuFor(st, 'theyBounce', ox > D.x0, dt) > 2.5 ? stand(p, D.x0 - 5, 3) : stand(p, x, 40); }   // (they dropped in early: up to the edge, or the rope is too short to reach the other side)
+      cpuFor(st, 'theyBounce', false, dt);
       if (over(p)) { if (cpuFor(st, 'tell', true, dt) > 2.4) cpuSay(p, 'Drop in and bounce!', 2); return stand(p, D.x1 + 8, 4); }
       const iDrop = over(o) || (info.partnerCpu ? p.id === 0 : cpuFor(st, 'theyhold', Math.abs(ox - D.x0) < 26 && Math.abs(o.vx) < 20, dt) > 1.1);
       if (iDrop) { if (!over(o) && Math.abs(ox - D.x0) > 20) { return stand(p, D.x0 - 70, 8); } if (over(o) && Math.abs(ox - D.x1) > 60) return stand(p, D.x0 - 16, 6); out.right = true; return out; }
@@ -138,5 +140,5 @@
   function fly(p) { const f = G.mst.fly, out = {}; if (f.st !== 'fly') return out; const q = Pickups.list.find(q => !q.by && q.x > f.x + 20 && q.x > BC.cliff + 50); if (q) { const d = q.y - (f.y + 26 + 86); if (d > 14) out.down = true; else if (d < -14) out.jump = true; } if (p.id) return { left: Math.sin(G.mst.t * 2) > 0.7, down: out.down, jump: out.jump }; return out; }
 
   // noIdleStop: whoever holds the rope has nothing to press, and is not away
-  cpuBrain('bigclimb', { noIdleStop: true, think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? bungee(st, p, o, dt, info) : summit(st, p, o, dt, info); } });
+  cpuBrain('bigclimb', { noIdleStop: true, think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? (info.partnerCpu ? bungee(st, p, o, dt, info) : cpuCalm(st, p, bungee(st, p, o, dt, info), dt)) : summit(st, p, o, dt, info); } });
 })();
