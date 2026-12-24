@@ -207,6 +207,18 @@
     cpuSeek(out, p, x, 4);
     if ((out.left || out.right) && navPartnerAhead(p, out.right ? 1 : -1)) out.left = out.right = false;
   }
+  // Thrown up by a bounce pad it had no plan for (knocked onto it, say), or a second time in a row: it picks one of the ways
+  // off that pad. In the air it makes no plans, so it used to come down on the pad again, and again.
+  function offPad(st, p, mst) {
+    const n = mst.stats.bounces[p.id]; if (n === st.padN) return;
+    const known = st.padN !== undefined && n > st.padN; st.padN = n; if (!known) return;
+    st.padRow = (st.padRow || 0) + 1; if (st.airNav && st.padRow < 2) return;
+    const g = navGraph(p, NO()), here = g.cells.filter(c => g.pads && g.pads.has(c.ty * navW() + c.tx)).sort((a, b) => far(p, { x: navCellX(a.tx), y: navFeet(a.ty) }) - far(p, { x: navCellX(b.tx), y: navFeet(b.ty) }))[0];
+    const ways = here ? here.edges.filter(e => e.kind === 'pad' && !busy(g.cells[e.to].tx, g.cells[e.to].ty)) : []; if (!ways.length) return;
+    const e = ways[Math.floor(Math.random() * ways.length)], b = g.cells[e.to];
+    st.run = null; st.airNav = { x: navCellX(b.tx), feet: navFeet(b.ty), tol: 8 };
+    st.nav = { plan: null, goalKey: '', airborne: true, cur: { from: here.i, to: e.to, kind: 'pad', via: e.via }, backI: -1, phase: '', stuckT: 0, lastX: 0, status: 'moving', replanT: 0 };
+  }
   // in the middle of a jump up to a higher spot (a dive now would spoil it)?
   function goingUp(st, p) {
     const e = st.nav && st.nav.cur;
@@ -233,6 +245,7 @@
 
       /* ---- in the air: dive when the splash below is worth it ---- */
       if (!p.grounded) {
+        offPad(st, p, mst);
         if (st.jumpHold > 0) { st.jumpHold -= dt; out.jump = true; }
         // a planned splat: dive at the top of the jump, or as soon as it falls through the plank
         if (st.forceDive && canSplat && p.vy > -60) { out.act = 'tap'; st.forceDive = false; return out; }
@@ -260,7 +273,7 @@
         }
         return out;
       }
-      st.airN = (st.airN || 0) + 1; st.jumpHold = 0; st.airNav = null;
+      st.airN = (st.airN || 0) + 1; st.jumpHold = 0; st.airNav = null; st.padRow = 0;
       if (st.forceDive && !CPU.last[k].jump && !CPU.last[k].down) st.forceDive = false; // landed without diving
 
       // easy and normal stop for a moment now and then
@@ -269,11 +282,12 @@
       if (cpuChance(sk.dawdle, dt)) { st.dawT = 0.2 + Math.random() * 0.4; return out; }
 
       /* ---- no way on: a second and a half on one spot though it wants to be somewhere else (you stand in the only way up,
-         say), or a second of the two of you hopping against each other. It gives that up and does something else for a
+         say), or most of a second of the two of you hopping against each other. It gives that up and does something else for a
          while, on the near side of you ---- */
-      const F0 = st.fin || st.run, waits = F0 && F0.phase === 'do' && onSpot(p, F0) && (st.fin || !canSplat), into = navPartnerAhead(p, 1) ? 1 : navPartnerAhead(p, -1) ? -1 : 0;
+      const F0 = st.fin || st.run, waits = F0 && F0.phase === 'do' && onSpot(p, F0) && (st.fin || !canSplat), ox = cpuCx(o) - cx,
+        into = o.alive && Math.abs(ox) < PW + 14 && Math.abs(cpuFeet(o) - feet) < 60 ? Math.sign(ox) : 0;
       if (!st.spot0 || waits || Math.hypot(cx - st.spot0.x, feet - st.spot0.y) > 10) st.spot0 = { x: cx, y: feet, t: G.time };
-      else if (G.time - st.spot0.t > (into ? 1 : 1.5)) {
+      else if (G.time - st.spot0.t > (into ? 0.9 : 1.5)) {
         const F = F0 || { x0: cx, feet };
         st.shun = { x: F.x0, feet: F.feet, at: cx, dir: into, until: G.time + (into ? 1.5 : 4) }; st.spot0 = st.run = st.toy = st.nav = null; st.bucketGo = st.rollGo = false; st.toyT = 4;
         if (st.fin) { st.fin = null; st.finRoll = false; }
@@ -380,6 +394,11 @@
           if (c) nr = { kind: 'wander', x0: navCellX(c.tx), feet: navFeet(c.ty), ty: c.ty, rate: 0, phase: 'go' };
         }
         if (!nr) nr = choosePlan(st, p, o, mst, sk, M.timeLeft) || choosePlan(st, p, o, mst, sk, Infinity); // (nothing lands before the bell: keep running)
+        // everything it can get at is its colour already: it strolls about and looks for you, no statue
+        if (!nr) {
+          const cs = navGraph(p, NO()).cells, c = cs[Math.floor(Math.random() * cs.length)];
+          nr = r0 && r0.kind === 'stroll' && !stuck ? r0 : c ? { kind: 'stroll', x0: navCellX(c.tx), feet: navFeet(c.ty), ty: c.ty, rate: 0, phase: 'go' } : null;
+        }
         // keep the run under way unless what is left of it is poor next to the new one
         let left = 0;
         if (r0 && r0.kind === 'run' && r0.phase === 'run' && !stuck && !done) {
@@ -394,7 +413,7 @@
         const mv = go(st, p, run.x0, run.feet, short(run) ? 3 : run.kind === 'run' ? 8 : 5, info);
         out.left = mv.left; out.right = mv.right; out.jump = mv.jump; out.down = mv.down;
         if (onSpot(p, run)) {
-          if (run.kind === 'wander') { st.run = null; return out; }
+          if (run.kind === 'wander' || run.kind === 'stroll') { st.run = null; return out; }
           run.phase = run.kind === 'run' ? 'run' : 'do';
         }
       }
