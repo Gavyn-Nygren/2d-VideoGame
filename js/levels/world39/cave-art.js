@@ -30,7 +30,7 @@
 'use strict';
 
 // the painters in the background (js/painters.js) need these pens too
-WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/dino-land.js', 'world14/dino-ground.js'];
+WORLDS[38].kits = ['world31/shrunk-kit.js', 'backdrops/world1-drawn.js', 'world14/dino-kit.js', 'world14/dino-pen.js', 'world14/dino-land.js', 'world14/dino-ground.js'];
 
 (() => {
   const K = CAVE, TAU = Math.PI * 2, B = Brush, A = (K.art = {});
@@ -245,7 +245,8 @@ WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/
   /* ---------- small live things ---------- */
   const sprite = (key, r, paint, k) => artSprite('c39' + key, r * 2, r * 2, r, r, c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } }, k);
   A.sprite = sprite;
-  A.glow = (x, y, r, col, al = 0.5) => { const sp = sprite('glow' + col, 64, c => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 64); g.addColorStop(0, a_(col, 0.8)); g.addColorStop(0.3, a_(col, 0.3)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); }), c = Quill.raw(ctx); if (sp.width < 2) return; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= al * 0.62; c.drawImage(sp, x - r, y - r, r * 2, r * 2); c.restore(); };
+  const glowPic = col => sprite('glow' + col, 64, c => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 64); g.addColorStop(0, a_(col, 0.8)); g.addColorStop(0.3, a_(col, 0.3)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); });
+  A.glow = (x, y, r, col, al = 0.5) => { const sp = glowPic(col), c = Quill.raw(ctx); if (sp.width < 2) return; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= al * 0.62; c.drawImage(sp, x - r, y - r, r * 2, r * 2); c.restore(); };
   // a four-pointed twinkle
   A.twinkle = (x, y, r, turn = 0, col = '#fffdf0') => { const c = Quill.raw(ctx); c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.fillStyle = col; c.beginPath(); for (let i = 0; i < 8; i++) { const q = i & 1 ? r * 0.17 : r; c.lineTo(Math.cos(i * TAU / 8) * q, Math.sin(i * TAU / 8) * q); } c.fill(); c.restore(); };
   // a cut gem, turned `k` (-1..1) towards the light
@@ -256,8 +257,9 @@ WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/
     Quill.lines(c, [[...a, ...p, ...q, ...e], [...b, ...p, ...g], [...d, ...q, ...g]], clamp(r * 0.06, 0.5, 1.1), a_(ink, 0.8), { wob: 0.04, a: 0.05, b: 0.05 }); Quill.lines(c, [[b[0] + r * 0.2, b[1] + r * 0.12, d[0] - r * 0.16, d[1] + r * 0.1]], clamp(r * 0.09, 0.6, 1.4), '#fffdf2', { a: 0.3, b: 0.3, wob: 0 }); Quill.ink(c, P, clamp(r * 0.12, 0.9, 2.2), ink, { seed: 2, wob: 0.06 });
   };
   A.cutGem = (c, x, y, r, k, col) => { c.save(); c.translate(x, y); cutGem(Quill.raw(c), r, k, col); c.restore(); };
+  const gemPic = (col, n, R0) => sprite('gem' + col + n + '_' + R0, R0 * 1.3, c => cutGem(c, R0, n / 3, col), R0 > 12 ? undefined : 2);
   A.gem = (x, y, r, t, col = A.GEM.gold, o = {}) => {
-    const yy = y + Math.sin(t * 2.6 + x * 0.03) * 2.5, n = Math.round(Math.cos(t * 2.2 + x * 0.02) * 3), R0 = r > 12 ? 20 : 11, sp = sprite('gem' + col + n + '_' + R0, R0 * 1.3, c => cutGem(c, R0, n / 3, col), r > 12 ? undefined : 2); if (o.glow !== 0) A.glow(x, yy, r * 2.6, col, 0.5);
+    const yy = y + Math.sin(t * 2.6 + x * 0.03) * 2.5, n = Math.round(Math.cos(t * 2.2 + x * 0.02) * 3), R0 = r > 12 ? 20 : 11, sp = gemPic(col, n, R0); if (o.glow !== 0) A.glow(x, yy, r * 2.6, col, 0.5);
     ctx.save(); ctx.translate(x, yy); ctx.scale(r / R0, r / R0); blitSprite(sp, 0, 0); ctx.restore();
     const q = (t * 0.7 + x * 0.013) % 2.4; if (q < 0.4) A.twinkle(x + r * 0.45, yy - r * 0.72, Math.sin(q / 0.4 * Math.PI) * r * 0.8, q * 2);
   };
@@ -280,6 +282,9 @@ WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/
      A.fx.tick(st, dt) in the step, A.fx.draw(st) between Lens.apply() and restore() */
   const rnd = k => (Math.random() * 2 - 1) * k, bitArt = (col, k) => sprite('bit' + col + k, 16, c => { const R = B.rng(k * 7 + 3), n = 3 + k % 3, p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU + R(-0.3, 0.3), q = i ? R(5, 9) : 13; p.push([Math.cos(a) * q, Math.sin(a) * q]); } const P = poly(p), ink = ink_(col), m = [R(-1, 1), R(-1, 1)]; Quill.fill(c, P, col); p.forEach((a, i) => { const b = p[(i + 1) % n]; c.fillStyle = i % 2 ? mix(col, '#fff6dc', 0.5) : mix(col, ink, 0.3); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(m[0], m[1]); c.fill(); }); Quill.ink(c, P, 1.5, ink, { seed: k, wob: 0.1 }); }, 1.6);
   const starArt = col => sprite('star' + col, 64, c => { const p = [], R = B.rng(11); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU + R(-0.05, 0.05), q = i & 1 ? R(17, 25) : R(38, 60); p.push([Math.cos(a) * q, Math.sin(a) * q]); } const P = poly(p), ink = ink_(mix(col, '#7a4a28', 0.4)); Quill.fill(c, P, col); const g = Quill.cut(c, P), L = []; for (let i = 0; i < 40; i++) { const a = R(0, TAU), q = R(14, 26); L.push([Math.cos(a) * q, Math.sin(a) * q, Math.cos(a) * (q + 16), Math.sin(a) * (q + 16)]); } Quill.lines(g, L, 1.2, a_(ink, 0.5), { wob: 0.2, seed: 3 }); const h = g.createRadialGradient(0, 0, 0, 0, 0, 34); h.addColorStop(0, '#fffdf2'); h.addColorStop(0.5, 'rgba(255,253,242,0.8)'); h.addColorStop(1, 'rgba(255,253,242,0)'); g.fillStyle = h; g.fillRect(-40, -40, 80, 80); Quill.glue(g); Quill.ink(c, P, 2, ink, { seed: 5, wob: 0.3 }); }, 2);
+  // for a level's pictures() (js/painters.js): the gems in every turn and what flies about, before the first one is wanted.
+  // glows, stars: the colours of a level's own; big: gems of the larger size, too
+  A.smalls = ({ glows = [], stars = [], big = false } = {}) => { for (const col of A.GEMS) { glowPic(col); for (let n = -3; n <= 3; n++) for (const R0 of big ? [11, 20] : [11]) gemPic(col, n, R0); } for (const q of glows) glowPic(q); for (const q of ['#ffe08a', ...stars]) starArt(q); };
   A.fx = {
     add(st, o) { const L = st.pfx || (st.pfx = []); if (L.length > 260) L.splice(0, 40); L.push(Object.assign({ t: 0, T: 0.6, vx: 0, vy: 0, a: 0, va: 0, g: 0 }, o)); },
     dust(st, x, y, { n = 5, r = 26, col = '#c9b594', v = 60, w = 20, T = 0.7 } = {}) { for (let i = 0; i < n; i++) this.add(st, { k: 'dust', x: x + rnd(w), y: y + rnd(w * 0.5), vx: rnd(v), vy: -Math.random() * v * 0.7, r: r * (0.6 + Math.random() * 0.6), col, n: Math.floor(Math.random() * 4), T: T * (0.7 + Math.random() * 0.6), drag: 2 }); },

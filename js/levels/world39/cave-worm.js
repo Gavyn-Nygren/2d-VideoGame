@@ -22,6 +22,9 @@
              you. Bo throws a gem over the chasm, the worm goes after it, and its back is the bridge.
            5 The Fire Deep: a long slide with the worm right behind, then a dead end. Pip rings the echo crystal 4 times, Bo's
              gems draw the worm's bite away, and the wall opens its eyes: it is the golem.
+   NOTHING WAITS FOR EVER: holding the action keeps swinging (K.press), a crystal wall or a root crumbles by itself 10 s after the
+     first of them reached it, the worm that burst out ahead has its snack after 12 s, it lies down over the chasm on its own after
+     13 s, and at the dead end it bumps the echo crystal itself when nobody rings it. From a standstill ▼ is a crawl, not a slide.
    SLIPS (counted): a fall into a pit (the mushrooms down there throw you back up), a bonk, a bite of the cart.
    GOLD HELP (after 3 gulps, both playing): the worm is a little slower. IDLE 12 s: a break, the clock stops.
    MODES.caveworm.plan(st, id) says what a hero should press now (the prompts and the computer brain read it).

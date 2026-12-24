@@ -9,7 +9,7 @@
      ▼ let rope out: your side drops faster.  ▲ brake: sparks fly and your side holds back.  Neither: it runs at its own speed.
      Different sides = the lift tilts, and a tilted lift slides towards its LOW side. That is the steering: to go right, Bo
      lets out while Pip brakes. Both ▼ = full speed, both ▲ = slow.
-     Action: swing your pickaxe at what is on your side (crystal spikes, bats on your winch, a falling rock).
+     Action: swing your pickaxe at what is on your side (crystal spikes, bats on your winch, a falling rock). Held, it swings on.
    IN THE WAY  ledge  sticks out from one wall: steer round it. Hitting it breaks it, stops the lift short and knocks you about.
                planks  boards right across the shaft: both ▼ and smash through at full speed, too slow is a crash.
                spike   a crystal reaching far out from one wall: the hero on that side chops it (gems!), or steer wide.
@@ -260,7 +260,7 @@
     ] },
     medalValues() { const st = G.mst; return { bumps: st.stats ? st.stats.bumps + st.stats.bonks : 0, gems: (st.nGem - (st.bonus || 0)) / Math.max(1, st.gems.length) }; },
     setup(st, L) { st.stats = { bumps: 0, bonks: 0, bats: 0, rocks: 0, spikes: 0, smash: 0, swings: 0, close: 0, chains: 0, bounced: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); land(); start(st, 0); },
-    opening(st) { cam(st, 9, true); }, pictures() { K.liftArt.pictures(); },
+    opening(st) { cam(st, 9, true); }, pictures() { K.liftArt.pictures(G.mst); },
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (st.h) K.liftArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },

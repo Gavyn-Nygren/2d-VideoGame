@@ -148,6 +148,7 @@
   }
   // what the painters should know of: the ground, stones and gems of every round, and what only comes later in one
   function pictures(st) {
+    A.smalls({ big: true, glows: ['#ffd76a'] });
     const k0 = st.k; try { for (let k = 0; k < 5; k++) { st.k = k; if (!E.need(k) && !Painters.on) return; const P = PLACES[k]; for (const col of [...P.gem, P.big, G_.ice]) for (const big of [0, 1]) inEarth(!!big, col); loose(k); } st.k = 0; starPic(); tub(0); tub(1); pick(0); pick(1); pic('tntlit', [-28, -34, 28, 26], c => E.crate(c, true), 2); st.k = 4; tile(); } finally { st.k = k0; }
   }
 

@@ -312,8 +312,13 @@
   }
   // a ring of four strokes round a spot
   const aim = (x, y, r, a, col) => { const c = raw(); c.save(); c.translate(x, y); c.rotate(a); c.lineCap = 'round'; for (const [w, cl] of [[8, '#2a2018'], [4.6, col]]) { c.strokeStyle = cl; c.lineWidth = w; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(0, 0, r, i * TAU / 4 + 0.24, (i + 1) * TAU / 4 - 0.24); c.stroke(); } } c.restore(); };
-  // pictures that are wanted later in the ride, for the painters: every place of the shaft, what is in it, the hall
-  function pictures() { for (let k = 0; k < 4; k++) for (let i = 0; i < 2; i++) wellPic(k, i, 0); for (const n of [-3, -2, -1, 0, 1, 2, 3]) for (const s of [20, 150]) bat(0, 0, s, Math.asin(n / 3) / 16); }
+  // pictures that are wanted later in the ride, for the painters: every place of the shaft, then the whole ride at a walk, so that
+  // each ledge, gate and fall is named in the order in which it comes, and the hall with the hand that sleeps there
+  function pictures(st) {
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 2; i++) wellPic(k, i, 0); for (const n of [-3, -2, -1, 0, 1, 2, 3]) for (const s of [20, 150]) bat(0, 0, s, Math.asin(n / 3) / 16); A.smalls({ glows: ['#ffb060'] });
+    if (!Quill.scouting) return; const m = st.c.marks, L = st.L, was = [L.y, st.k, st.phase, st.t], cam = [Lens.zz, Lens.x, Lens.y];
+    try { for (let y = 0; y < m.lake + 420; y += 420) { L.y = y; st.k = M().areaAt(y); st.phase = y > m.open ? 'swing' : 'lift'; Lens.cut(0.8, 0, y); draw(st); } st.k = 4; st.phase = 'fall'; st.t = 1; Lens.cut(0.8, 0, m.snap); draw(st); st.phase = 'end'; for (const x of [330, 700, m.land + 330, m.land + 900]) { Lens.cut(0.8, x, m.floor - 190); draw(st); } } finally { [L.y, st.k, st.phase, st.t] = was; Lens.cut(...cam); }
+  }
 
   /* ---------- words and buttons ---------- */
   const WHY = { out: ['down', 'Let out!'], brake: ['up', 'Brake!'], full: ['down', 'Full speed!'], slow: ['up', 'Brake!'], bat: ['act', 'Shoo!'], rock: ['act', 'Hit it!'], spike: ['act', 'Chop it!'], glide: [['left', 'right'], 'Glide'], grab: ['act', 'Grab the ring!'], letgo: ['act', 'Let go!'] };

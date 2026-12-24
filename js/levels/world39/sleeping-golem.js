@@ -21,7 +21,10 @@
    World coordinates: x = 0 its middle, y = 0 the floor, up is negative. The Lens is the camera.
    BOTH: left, right, jump; hold down = lie flat and HOLD ON (a stamp, a swat and a blow pass over); the action at a thorn = heave.
    A HEAVE counts when both press within S.heaveWin: the thorn comes out one notch (3, 4, 4 and 5 notches). An awake giant feels
-   each one: the thorn burns red until it has stamped, swatted or beaten once more.
+   each one: the thorn burns red until it has stamped, swatted or beaten once more. A thorn that has been pulled at for long
+   enough (q.pt, q.lone) also gives a notch to one alone, so a friend who doesn't join in can't stop the level.
+   PATIENCE for whoever is slow or lost: the time allowed for a jump on the beat grows (win(st)), after four beats missed on one
+   rib the next beat throws the hero up by itself, a mushroom does the same on the fourth bounce, and crabs give up after 3 pinches.
    TROUBLE (ride and crown), one at a time, always announced (S.tell): a stamp (whoever is not holding on or in the air is
    thrown), a swat of the right hand along the shoulders or over the head, a blow along the arm, lumps of roof (a light where
    they land: step aside), and crystal crabs that pinch (land on one: gems). Falling off is a TUMBLE: a glowing spore floats the

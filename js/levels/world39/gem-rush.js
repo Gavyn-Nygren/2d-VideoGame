@@ -25,7 +25,8 @@
    it hauls that digger back up to some, or sprinkles a few more for both.
    SABOTAGE: a boulder that lands on a digger BURIES them (1.5 s) and they drop 3 gem points as small gems nearby for
    anyone to grab. Both digging the same cell from opposite sides: CLANG, both bounce back. In a tunnel, the action
-   facing the other digger SHOVES them a cell (0.8 s cooldown).
+   facing the other digger SHOVES them a cell (0.8 s cooldown). Two diggers in one spot drift apart, but whoever is digging
+   stands firm (else the dig would jump from cell to cell and start over).
    A ROUND: GR.roundT s, or early once the star gem and 80% of the gem points are taken. Most points wins it. Level: 10 s of
    sudden death, a star gem drops in the middle and the first to touch it wins. First to 3 rounds wins the match.
    A NEW PLACE EVERY ROUND: 1 Golden Earth (veins), 2 Dynamite Quarry (crates and boulders between old bones), 3 Blue Clay

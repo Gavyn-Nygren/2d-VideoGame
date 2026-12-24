@@ -63,7 +63,7 @@
     part(T.pel, PARTS.back); if (!sit) { legs(0); legs(1); }
     part(T.pel, PARTS.pel);
     // the chest, shut or open
-    const o = K.smooth(st.chest); part(T.chest, () => { if (o > 0) { pic('cave', [-200, -260, 200, 20], c => { const P = DPEN.shape([[-176, -122], [-140, -204], [-40, -242], [60, -238], [150, -196], [178, -112], [150, -40], [40, -2], [-60, -4], [-150, -46]]); Quill.fill(c, P, '#1b1f22'); Quill.ink(c, P, 3, '#14181a', { wob: 0.6, seed: 2 }); const g = Quill.cut(c, P); Quill.hatch(g, [-180, -246, 360, 248], { gap: 5, len: 16, w: 1.2, col: '#39443f', a: 0.7, dens: 0.5, seed: 4 }); Quill.glue(g); }); heartGem(0, -118, 0.42 + o * 0.12, st, 0.9); } else A.heart(0, -124, 74, c, t); for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * o * 122, o * 6); ctx.scale(s, 1); ctx.rotate(o * 0.12); PARTS.plate(); ctx.restore(); } }); if (o > 0) { const [hx, hy] = p2(T.chest, 0, -122); Lumen.lamp(hx, hy, 260 + o * 260, A.calmCol(c), o * 0.6); }
+    const o = K.smooth(st.chest); part(T.chest, () => { if (o > 0) { chestCave(); heartGem(0, -118, 0.42 + o * 0.12, st, 0.9); } else A.heart(0, -124, 74, c, t); for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * o * 122, o * 6); ctx.scale(s, 1); ctx.rotate(o * 0.12); PARTS.plate(); ctx.restore(); } }); if (o > 0) { const [hx, hy] = p2(T.chest, 0, -122); Lumen.lamp(hx, hy, 260 + o * 260, A.calmCol(c), o * 0.6); }
     part(T.chest, PARTS.rib); heart(...p2(T.belly, 0, 18), 54); part(T.belly, PARTS.belly); if (sit) { legs(0); legs(1); }
     heart(T.collar.x, T.collar.y - 26, 70); part(T.collar, PARTS.collar);
     A.golemHead(T.head.x, T.head.y, 1.75, t, { ang: T.head.a, calm: c, look: st.look, blink: st.blink, open: st.open, sleep: 1 - st.awake, mood: st.phase === 'calm' && st.t > 4 ? 'happy' : st.phase === 'carry' ? 'wow' : c > 0.6 ? 'kind' : 'cross' });
@@ -74,6 +74,7 @@
     for (const i of [0, 1]) { if (i === 1 && !sit) continue; hand(st, i); }
   }
   const handOpts = (st, i) => { const ph = st.phase; return i ? { open: st.shield > 0.3 ? 1 : 0.86 } : { open: ph === 'climb' ? 0.8 : ph === 'carry' ? 0.9 : ph === 'ride' ? 0.94 : 0.7 }; };
+  const chestCave = () => pic('cave', [-200, -260, 200, 20], c => { const P = DPEN.shape([[-176, -122], [-140, -204], [-40, -242], [60, -238], [150, -196], [178, -112], [150, -40], [40, -2], [-60, -4], [-150, -46]]); Quill.fill(c, P, '#1b1f22'); Quill.ink(c, P, 3, '#14181a', { wob: 0.6, seed: 2 }); const g = Quill.cut(c, P); Quill.hatch(g, [-180, -246, 360, 248], { gap: 5, len: 16, w: 1.2, col: '#39443f', a: 0.7, dens: 0.5, seed: 4 }); Quill.glue(g); }); // the hollow behind the plates
   const knuckles = () => pic('knuck', [-250, -140, 130, 10], q => turf(q, [[-226, -92], [-150, -117], [60, -121], [106, -96]], 61), 1);
   function hand(st, i) {
     const h = st.T['ha' + i], w = st.T['wr' + i], c = Math.cos(h.dir), n = Math.sin(h.dir), ride = st.phase === 'ride' && !i; A.heart(w.x, w.y, 56, st.calm, st.clock);
@@ -231,6 +232,7 @@
   }
   // everything that shows up later, so that the painters have it ready: the body, its moods, the heart room, what falls
   function pictures() {
+    A.smalls({ big: true, stars: ['#f6d9a8'] }); chestCave();
     for (const k in PARTS) for (const v of [0, 1]) PARTS[k](v); knuckles(); for (let n = 0; n < 6; n++) heartPic(n); roomBack(); roomFloor(); roomSide(-1); roomSide(1); for (let i = 0; i < 6; i++) ribPic(i); for (let i = 0; i < 4; i++) rockPic(i); thornPic(0); thornPic(1); for (let i = 0; i < 5; i++) chip(i); crabBody(); claw(); seed(); slab(); camp(); pillar(0); pillar(1); plinth();
     for (let n = 0; n <= 8; n++) { A.heart(0, 0, 50, n / 8, 0); A.golemHead(0, 0, 1.75, 0, { calm: n / 8, open: 0.5, mood: n < 5 ? 'cross' : 'kind' }); } for (const mood of ['happy', 'wow', 'kind', 'cross']) for (const calm of [0, 0.55, 1]) A.golemHead(0, 0, 1.75, 0, { calm, mood, open: 0.3, blink: calm }); A.golemHand(0, 0, 1.42, 0, { arm: 0, calm: 1 });
   }
