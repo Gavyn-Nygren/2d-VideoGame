@@ -1303,14 +1303,14 @@ const LEVELS = [
   //
   // ----- BEGIN 18-1 Runaway Ship (mode 'runship', js/levels/world18/runaway-ship.js) -----
   // 18-1 Runaway Ship (team, Gavyn's pick): she tears loose with nobody at the wheel. Everything about it is in its own file.
-  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', ownStep: true, map: [] },
+  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', drawn: true, ownStep: true, map: [] },
   // ----- END 18-1 Runaway Ship -----
   //
   //
   //
   //
   // ----- BEGIN 18-2 Grapple & Zip (mode 'grapple'; the whole entry is in js/levels/world18/grapple-and-zip.js) -----
-  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', ownStep: true, map: [] },
+  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', drawn: true, ownStep: true, map: [] },
   // ----- END 18-2 Grapple & Zip -----
   //
   //
@@ -1318,14 +1318,14 @@ const LEVELS = [
   //
   // ----- BEGIN 18-3 Tide Pool Dig (mode 'tidedig', js/levels/world18/tide-pool-dig.js) -----
   // One long treasure hunt: its map and everything else is in the level's own file.
-  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig' },
+  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig', drawn: true },
   // ----- END 18-3 Tide Pool Dig -----
   //
   //
   //
   //
   // ----- BEGIN 18-4 Plank Duel (mode 'plankduel', js/levels/world18/plank-duel.js) -----
-  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', ownStep: true, map: [] },
+  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', drawn: true, ownStep: true, map: [] },
   // ----- END 18-4 Plank Duel -----
   //
   //
