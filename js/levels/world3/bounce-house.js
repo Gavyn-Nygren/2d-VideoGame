@@ -172,7 +172,7 @@ Object.assign(Sfx.extra, {
       ball: { title: 'The ball', act: 'dive', legend: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> puff: steer in the air <kbd>F</kbd> hold: dive', howTo: ['Dive onto a cushion to bounce higher.', 'Press the button just as the club hits: Perfect!'] },
     },
     job: ['ball', 'golfer'], legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer', bo: '<kbd>←</kbd><kbd>→</kbd> aim' },
-    medals: { bronze: 'Reach the top of the cake', goals: [{ key: 'strokes', gold: 18, silver: 26, word: 'hit' }, { key: 'stars', gold: 48, silver: 26, more: true, word: 'star' }] },
+    medals: { bronze: 'Reach the top of the cake', goals: [{ key: 'strokes', gold: 18, silver: 26, word: 'hit' }, { key: 'stars', gold: 36, silver: 20, more: true, word: 'star' }] },
     theme: { grass: '#6fc04c', grassDark: '#3a8a42', skyTop: '#6fb2e6', skyBot: '#ffe2b8', life: '' },
   });
 }
