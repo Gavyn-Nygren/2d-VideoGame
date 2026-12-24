@@ -239,12 +239,12 @@ MODES.seesaw = {
   // ---------- the great bell
   greatBell(st, dt) {
     const g = st.gb, ps = G.players, b = st.b4; g.t += dt;
-    if (g.state === 'hang') { if (st.bells.every(q => q.rung)) { g.state = 'sway'; g.t = 0; HUD.say('The great bell is coming loose. Both on the same end!', 4); Sfx.play('seesawCrack'); } }
+    if (g.state === 'hang') { if (st.bells.every(q => q.rung)) { g.state = 'sway'; g.t = 0; Cam.show(33 * T, 13 * T, 29 * T, 33 * T, 0.8); /* (the seesaw stays clear of the words) */ HUD.say('The great bell is coming loose. Both on the same end!', 4); Sfx.play('seesawCrack'); } }
     else if (g.state === 'sway') {
       g.a = Math.sin(g.t * 3.1) * Math.min(0.42, g.t * 0.2); if (Math.floor(g.t / 1.01) !== Math.floor((g.t - dt) / 1.01)) { Sfx.play('seesawGong'); fxShake(0.14); FX.dust(g.x + (Math.random() - 0.5) * 200, g.y, 0, 6); FX.shards(g.x, g.y, 5, ['#8a5a35', '#c98b4e'], 120); }
       const on = (p, k) => b.on[k] || (b.on[1 - k] && Math.abs(p.x - ps[1 - k].x) < 30 && seesawFeet(p) > ps[1 - k].y - 60), side = s => ps.every((p, k) => p.alive && on(p, k) && (seesawCx(p) - b.x) * s > b.half * 0.25), s = side(-1) ? -1 : side(1) ? 1 : 0; g.both = s ? (g.both || 0) + dt : Math.max(0, (g.both || 0) - dt * 1.5); // (on the other's head, or hopping there, is on this end too)
      
-      if (g.both > 0.45 && g.t > 1.2) { g.state = 'fall'; g.side = -s; g.v = 0; g.t = 0; g.x0 = g.x; Sfx.play('seesawCrack'); FX.shards(g.x, g.y, 18, ['#8a5a35', '#c98b4e', '#d9c39a'], 260); fxShake(0.3); Cam.show(36 * T, 13 * T, 24 * T, 28 * T, 0.75); }
+      if (g.both > 0.45 && g.t > 1.2) { g.state = 'fall'; g.side = -s; g.v = 0; g.t = 0; g.x0 = g.x; Sfx.play('seesawCrack'); FX.shards(g.x, g.y, 18, ['#8a5a35', '#c98b4e', '#d9c39a'], 260); fxShake(0.3); Cam.show(33 * T, 13 * T, 29 * T, 33 * T, 0.75); }
     } else if (g.state === 'fall') {
       g.v += 1700 * dt; g.y += g.v * dt; g.x = g.x0 + g.side * (b.half - 26) * Math.min(1, g.t / 0.7); g.a = approach(g.a, 0, dt); ps.forEach(p => { p.vx = 0; p.gaze = [0, -1]; });
       if (g.y + 186 >= b.fl - 52) { g.state = 'done'; g.t = 0; b.t = g.side; b.slam = null; this.move(b, ps); FX.boom(g.x, b.fl - 20, 1.3); FX.shards(g.x, b.fl, 30, ['#a79fae', '#756b83', '#c98b4e'], 520); hitStop(0.12); Sfx.play('seesawGong'); Sfx.play('seesawBoing', 0.6); fxShake(0.6); G.level.key = null; this.shoot(st, b, ps); st.shot = 0.001; }

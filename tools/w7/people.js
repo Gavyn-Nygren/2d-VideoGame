@@ -3,7 +3,7 @@
 // level's own brain what to do) but plays like people do:
 //   good    sees things a little late, rests now and then
 //   slow    late, stops to look for 1 to 4 s every few seconds
-//   wait    puts the keys down for 8 to 22 s again and again
+//   wait    puts the keys down for 8 to 40 s again and again
 //   wander  walks off the wrong way, jumps and presses the action for nothing
 //   rush    never waits: runs on and jumps whenever it should stand still
 //   crowd   likes to stand where the computer stands, or on its head
@@ -40,7 +40,7 @@ function start({ code, kind, seed, me, skill, stuck }) {
     out = Object.assign({}, out); const any = out.left || out.right || out.jump || out.act || out.down || out.up; M.quiet = any ? 0 : (M.quiet || 0) + dt; if (M.quiet > 0.5 && !(M.calm > 0)) M.calm = K.lag * (0.6 + R()); if (M.calm > 0) { if (any) M.go = 1; if (out.act) M.late = 'act'; if (out.jump) M.late = 'jump'; if (M.go) M.calm -= dt; out = {}; if (M.calm <= 0) { M.go = 0; if (M.late) out[M.late] = true; M.late = ''; } } // (after standing still: a moment until the fingers move)
     const ground = p.grounded || !p.alive || G.level.def.mode === 'bumper';
     if (M.rest > 0) { M.rest -= dt; log.rests += dt; return {}; }
-    if (ground && R() < K.rest * dt) { M.rest = 0.6 + R() * (K.len || 1.6); return {}; } if (ground && R() < K.long * dt) { M.rest = 8 + R() * 14; return {}; }
+    if (ground && R() < K.rest * dt) { M.rest = 0.6 + R() * (K.len || 1.6); return {}; } if (ground && R() < K.long * dt) { M.rest = 8 + R() ** 2 * 32; return {}; } // (more than 30 s: the computer waits too)
     if (M.odd > 0) { M.odd -= dt; return { left: M.dir < 0, right: M.dir > 0, jump: M.hop }; } if (ground && R() < K.odd * dt) { M.odd = 0.5 + R() * 1.8; M.dir = R() < 0.5 ? -1 : 1; M.hop = R() < 0.4; }
     if (R() < K.silly * dt) out.jump = true; if (R() < K.silly * 0.6 * dt) out.act = true;
     // stands about: the impatient one goes on anyway

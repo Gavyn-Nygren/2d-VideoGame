@@ -131,10 +131,49 @@ function bumperScene() { // the still world: water, land, floor, what lies on it
   if (place === 'ice') { Lumen.lamp(720, 126, 80, '#ffc878', 0.45); if (!reduceMotion) for (let i = 0; i < 4; i++) { const u = (t * 0.16 + i / 4) % 1; ctx.fillStyle = `rgba(238,238,230,${0.5 * Math.sin(u * 3.1416)})`; circle(748 + Math.sin(u * 5 + i) * 6 + u * 14, 44 - u * 44, 4 + u * 9); ctx.fill(); } }
   if (lava) for (const [i, [x, y]] of BUMP.fires.entries()) if (Cam.see(x, y - 40, 120)) { CPEN.flame(x, y - 36, 2.1, t, i); Lumen.lamp(x, y - 46, 160, '#ff9a3a', 0.7); }
   // bits of floor on their way down, under the floor that stays
-  const top = BUMP.floor(place); if (top) { const r1 = top.width / 940; for (const f of st.falling) { const u = clamp(f.t / 0.7, 0, 1), x = f.tx * T + 15, y = f.ty * T + 15 + u * u * 26, s = 1 - 0.45 * u; ctx.save(); ctx.globalAlpha = 1 - u * u; ctx.translate(x, y); ctx.rotate(u * (bumperHash(f.tx, f.ty) - 0.5) * 2.4); ctx.scale(s, s); ctx.fillStyle = CPEN.INK; ctx.fillRect(-15, -9, 30, 30); ctx.fillStyle = BUMP.face[place][1]; ctx.fillRect(-14, -8, 28, 28); ctx.drawImage(top, (f.tx * T - 250) * r1, (f.ty * T - 210) * r1, 30 * r1, 30 * r1, -14, -14, 28, 28); ctx.restore(); } }
+  const top = BUMP.floor(place); if (top && st.falling.length) {
+    const r1 = top.width / 940, v = st.vis; if (v.stuff !== top) { v.stuff = top; v.fill = ctx.createPattern(top, 'no-repeat'); }
+    for (const f of st.falling) {
+      const h = bumperHash(f.tx, f.ty), h2 = bumperHash(f.ty + 3, f.tx + 5), u = clamp((f.t - h2 * 0.2) / 0.5, 0, 1), s = 1 - 0.45 * u, P = []; if (u >= 1) continue;
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + h * 2 + (bumperHash(f.tx + i, f.ty * 3) - 0.5) * 0.6, r = 15 + bumperHash(f.tx * 3, f.ty + i) * 6; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
+      const poly = () => { ctx.beginPath(); P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+      ctx.save(); ctx.globalAlpha = 1 - u * u; ctx.translate(f.tx * T + 15 + (h - 0.5) * 16 * u, f.ty * T + 15 + u * u * (22 + h2 * 12)); ctx.rotate(u * (h - 0.5) * 2.6); ctx.scale(s, s); ctx.lineJoin = 'round';
+      ctx.translate(0, 6); poly(); ctx.fillStyle = BUMP.face[place][1]; ctx.strokeStyle = CPEN.INK; ctx.lineWidth = 2; ctx.stroke(); ctx.fill(); ctx.translate(0, -6); // (its broken side, then its top)
+      poly(); if (v.fill) { v.fill.setTransform(new DOMMatrix([1 / r1, 0, 0, 1 / r1, 250 - f.tx * T - 15, 210 - f.ty * T - 15])); ctx.fillStyle = v.fill; } ctx.fill(); ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    }
+  }
   ctx.drawImage(F.cv, 250, 210, F.cv.width / res, F.cv.height / res);
   // cracks in the ring that goes next
-  if (st.cr.warn || st.fires.some(f => f.state === 'warn')) { const q = 0.5 + 0.5 * Math.sin(t * 18), hot = new Set(); for (const f of st.fires) if (f.state === 'warn') for (const [x, y] of f.tiles) hot.add(x + ',' + y); ctx.lineCap = ctx.lineJoin = 'round'; for (let y = 0; y < st.floor.length; y++) for (let x = 0; x < st.floor[y].length; x++) if (st.floor[y][x] === 2) { const X = x * T, Y = y * T, h = bumperHash(x, y), o = hot.has(x + ',' + y); if (!o) { ctx.fillStyle = `rgba(${lava ? '226,92,34' : place === 'ice' ? '40,92,130' : '120,40,24'},${0.12 + 0.18 * q})`; ctx.fillRect(X, Y, T, T); } const crack = () => { ctx.beginPath(); ctx.moveTo(X + 3 + h * 9, Y); ctx.lineTo(X + 10 + h * 7, Y + 11); ctx.lineTo(X + 5 + h * 12, Y + 20); ctx.lineTo(X + 14 + h * 9, Y + 30); ctx.moveTo(X + 10 + h * 7, Y + 11); ctx.lineTo(X + 28, Y + 7 + h * 9); ctx.stroke(); }; ctx.strokeStyle = CPEN.INK; ctx.lineWidth = 2.6; crack(); if (o || lava) { ctx.strokeStyle = '#f0a83e'; ctx.lineWidth = 1.3; crack(); } } }
+  if (st.cr.warn || st.fires.some(f => f.state === 'warn')) {
+    const v = st.vis, hot = new Set(); for (const f of st.fires) if (f.state === 'warn') for (const [x, y] of f.tiles) hot.add(x + ',' + y); const key = st.roundVer + ':' + st.floorVer + ':' + [...hot].join(' ');
+    if (!v.net || v.net.key !== key) { const two = (x, y) => (st.floor[y] || [])[x] === 2; v.net = { key, ring: bumperCracks(st, (x, y) => two(x, y) && !hot.has(x + ',' + y)), hot: hot.size ? bumperCracks(st, (x, y) => two(x, y) && hot.has(x + ',' + y)) : null }; }
+    const q = 0.5 + 0.5 * Math.sin(t * 18), u = clamp(((G.match ? G.match.roundT : st.t) - st.cr.next + bumperP().crumbleWarn) / 0.8, 0, 1), ice = place === 'ice'; ctx.lineCap = ctx.lineJoin = 'round';
+    Quill.bare(() => { // (the live pen knows no Path2D)
+      ctx.fillStyle = `rgba(${lava ? '190,62,24' : ice ? '34,78,112' : '96,42,26'},${(0.1 + 0.2 * q) * u})`; ctx.fill(v.net.ring.slab);
+      for (const [N, glow] of [[u > 0 && v.net.ring, lava], [v.net.hot, true]]) if (N) {
+        ctx.save(); ctx.translate(0.9, 1.7); ctx.strokeStyle = ice ? 'rgba(244,250,252,0.75)' : 'rgba(255,240,206,0.4)'; ctx.lineWidth = 1.3; ctx.stroke(N.main); ctx.stroke(N.twigs); ctx.restore();
+        ctx.strokeStyle = ice ? '#1d3d55' : CPEN.INK; const w = N === v.net.hot ? 1 : u; ctx.lineWidth = 0.8 + 2.4 * w; ctx.stroke(N.main); ctx.lineWidth = 0.6 + w; ctx.stroke(N.twigs); if (glow) { ctx.strokeStyle = '#f0a83e'; ctx.lineWidth = 1.5; ctx.stroke(N.main); ctx.lineWidth = 0.9; ctx.stroke(N.twigs); }
+      }
+    });
+  }
+}
+// how the floor breaks where `has(x, y)` says that a tile goes next: slab, the piece that comes off (its inner side is torn);
+// main, the crack along that side; twigs, the thin ones that run from it out to the edge
+function bumperCracks(st, has) {
+  const fl = (x, y) => ((st.floor[y] || [])[x] || 0) > 0, stays = (x, y) => fl(x, y) && !has(x, y), J = (x, y, k) => bumperHash(x * 7 + k * 3, y * 11 + k * 5) - 0.5;
+  // a corner of the tiles: torn off its place inside the floor, pulled in where the floor has a round corner
+  const at = (x, y) => { const n = [[x - 1, y - 1], [x, y - 1], [x - 1, y], [x, y]], f = n.filter(q => fl(...q)); if (f.length === 4) return n.some(q => stays(...q)) ? [x * T + J(x, y, 1) * 17, y * T + J(x, y, 2) * 17] : [x * T, y * T]; if (f.length === 1) return [x * T + (f[0][0] < x ? -7 : 7), y * T + (f[0][1] < y ? -7 : 7)]; return [x * T, y * T]; };
+  // one side of a tile from corner to corner; torn: with teeth
+  const side = (x1, y1, x2, y2, torn) => { const a = at(x1, y1), b = at(x2, y2), k = Math.min(x1, x2) * 2 + Math.min(y1, y2) * 91 + (x1 === x2 ? 1 : 0), out = [a]; if (torn) for (const u of x1 + y1 < x2 + y2 ? [0.24, 0.5, 0.77] : [0.77, 0.5, 0.24]) { const w = x1 + y1 < x2 + y2 ? u : 1 - u, e = J(k, 40, Math.round(u * 10)) * 11, g = J(k, 70, Math.round(u * 10)) * 5; out.push([a[0] + (b[0] - a[0]) * w + (x1 === x2 ? e : g), a[1] + (b[1] - a[1]) * w + (x1 === x2 ? g : e)]); } out.push(b); return out; };
+  const slab = new Path2D(), main = new Path2D(), twigs = new Path2D(), run = (p, q, on) => q.forEach(([x, y], i) => (i || on ? p.lineTo(x, y) : p.moveTo(x, y)));
+  for (let y = 0; y < st.floor.length; y++) for (let x = 0; x < st.floor[y].length; x++) if (has(x, y)) {
+    [[x, y, x + 1, y, 0, -1], [x + 1, y, x + 1, y + 1, 1, 0], [x + 1, y + 1, x, y + 1, 0, 1], [x, y + 1, x, y, -1, 0]].forEach(([x1, y1, x2, y2, dx, dy], i) => {
+      const torn = stays(x + dx, y + dy), S = side(x1, y1, x2, y2, torn); run(slab, S, i > 0); if (!torn) return; run(main, S);
+      const h = bumperHash(x * 5 + i, y * 9 + i); if (h < 0.22) return; let [X, Y] = S[1 + Math.floor(h * 2.99)], a = Math.atan2(-dy, -dx) + (h - 0.6) * 1.9; twigs.moveTo(X, Y);
+      for (let n = 0; n < 3; n++) { const l = 6 + bumperHash(x + n * 13, y + i) * 9; a += (bumperHash(x + n, y * 3 + i) - 0.5) * 1.5; X += Math.cos(a) * l; Y += Math.sin(a) * l; if (!fl(Math.floor(X / T), Math.floor(Y / T))) break; twigs.lineTo(X, Y); if (n === 0 && h > 0.55) { twigs.lineTo(X + Math.cos(a + 0.9) * 9, Y + Math.sin(a + 0.9) * 9); twigs.moveTo(X, Y); } }
+    }); slab.closePath();
+  }
+  return { slab, main, twigs };
 }
 function bumperDrawWorld() {
   const st = G.mst; if (!st.cars) return; const v = st.vis, t = G.clock, P = bumperP(), items = [], put = (y, f) => items.push([y, f]);
