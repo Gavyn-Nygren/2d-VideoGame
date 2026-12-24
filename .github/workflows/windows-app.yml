@@ -1,0 +1,71 @@
+# Builds the Windows program (desktop/) every time the game on main changes, checks it on a real Windows machine
+# (install it, start it, play three levels with no internet allowed), and puts it on the repo's Releases page, always
+# at the same address:
+#   https://github.com/Gavyn-Nygren/2d-VideoGame/releases/latest/download/Pip-and-Bo-Setup.exe
+# Run it by hand on another branch (Actions tab > Run workflow) and the result waits in a draft release instead, which
+# only the repo's owner sees.
+name: Build the Windows app
+
+on:
+  push:
+    branches: [main, claude/project-thread-9il9ui]
+    paths: ['index.html', 'css/**', 'js/**', 'desktop/**', '.github/workflows/windows-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # main replaces the public download; any other branch only gets a draft
+      TAG: ${{ github.ref == 'refs/heads/main' && 'windows-app' || 'windows-app-draft' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Build the installer
+        working-directory: desktop
+        run: |
+          npm ci
+          npm version --no-git-tag-version "1.0.$GITHUB_RUN_NUMBER"
+          npm run installer
+      - name: Install it and let it play
+        id: check
+        shell: pwsh
+        run: |
+          Start-Process -Wait desktop/dist/Pip-and-Bo-Setup.exe /S
+          $exe = "$env:LOCALAPPDATA\Programs\pip-and-bo\Pip and Bo.exe"
+          if (-not (Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw 'the installer did not put the game where it should' }
+          if (-not (Test-Path ([Environment]::GetFolderPath('Desktop') + '\Pip and Bo.lnk'))) { throw 'no shortcut on the desktop' }
+          New-Item -ItemType Directory -Force check | Out-Null
+          $p = Start-Process -PassThru -Wait $exe "--selftest=$pwd\check", '--secs=5'
+          Get-Content check/report.json
+          if ($p.ExitCode -ne 0) { throw "the game's own check failed ($($p.ExitCode))" }
+      - name: Put it on the Releases page
+        if: always() && steps.check.outcome != 'skipped'
+        run: |
+          (cd check && 7z a -bd ../windows-check.zip . > /dev/null) || true
+          files=(windows-check.zip)
+          if [ "${{ steps.check.outcome }}" = success ]; then files+=(desktop/dist/Pip-and-Bo-Setup.exe); elif [ "$TAG" = windows-app ]; then exit 0; fi
+          notes="The whole game as a Windows program: download **Pip-and-Bo-Setup.exe** and open it. It plays without internet.
+
+          Windows may say \"Windows protected your PC\", because the program isn't signed by a registered company. Pick **More info**, then **Run anyway**.
+
+          Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d) (version 1.0.$GITHUB_RUN_NUMBER)."
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title 'Pip & Bo for Windows' --notes "$notes" $([ "$TAG" = windows-app ] || echo --draft)
+          gh release upload "$TAG" "${files[@]}" --clobber
+          gh release edit "$TAG" --notes "$notes"
