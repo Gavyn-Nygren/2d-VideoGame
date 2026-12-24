@@ -21,13 +21,15 @@
      gardener's boot (5).
    ROUNDS (best of 5, about 30 s each): 1 Garden Path (morning), 2 Mossy Hill (a rockery, the long roll), 3 Puddle Run
      (rain, ponds, the stream), 4 Ladybug Crossing (night, lanterns, spiders), 5 Grand Garden Prix (sunset, everything).
-   CATCH-UP HELP (gold, announced, off in sudden death): a round behind = a gold shell: line 240, calmer nerves.
+   CATCH-UP HELP (gold, announced, off in sudden death): a round behind = a gold shell: calmer nerves and a line of 224
+   instead of 205 between two people; against the computer a person's shell gives 230, the computer's own only 209 (with 240
+   for both, people who led 2 to 0 lost the third round every time).
    Everything the rules use comes from st.t and K.hash, never Math.random. MODES.snailrace.plan(st, id) feeds the prompts
    and the brain. Drawing: snail-pen.js. */
 (() => {
   const K = SHRUNK, COLS = 292, ROWS = 36; // (room behind the longest finish, so that the winner runs out inside the picture)
   const SR = {
-    tap: 44, vMax: 330, drag: 0.82, drag0: 10, line: 205, goldLine: 240, nerveT: 0.5, goldNerve: 0.8, calm: 0.7,
+    tap: 44, vMax: 330, drag: 0.82, drag0: 10, line: 205, goldLine: 224, goldMe: 230, goldCpu: 209, nerveT: 0.5, goldNerve: 0.8, calm: 0.7,
     hideT: 1.05, bonkT: 0.75, munchT: 0.5, leafT: 3.5, leafUp: 45, dew: 60, rowT: 0.2, startX: 190, g: 920,
     roll: 640, rollMax: 560, rollFlat: 230, swim: 96, stream: 335, slime: [52, 470], slimeUp: 34, taxi: 960, row: 27, len: 62, roundTime: 80,
   };
@@ -69,7 +71,7 @@
   const zoneAt = (c, x) => c.zones.find(z => x > z.x0 && x < z.x1);
   const bugRow = (q, t) => 1 + Math.sin(t * 1.5 + q.ph) * 1.3;            // a ladybug walks to and fro over the paths
   const spiderUp = (q, t) => { const u = (t * 0.42 + q.ph) % 1; return u < 0.42 ? 0 : u < 0.54 ? (u - 0.42) / 0.12 : u < 0.88 ? 1 : 1 - (u - 0.88) / 0.12; };   // 0 down on the path .. 1 up
-  const lineOf = P => (P.gold ? SR.goldLine : SR.line) + (P.leaf > 0 ? SR.leafUp : 0) + (P.draft ? SR.slimeUp : 0);
+  const lineOf = P => (P.gold ? (cpuOn(P.id) === cpuOn(1 - P.id) ? SR.goldLine : cpuOn(P.id) ? SR.goldCpu : SR.goldMe) : SR.line) + (P.leaf > 0 ? SR.leafUp : 0) + (P.draft ? SR.slimeUp : 0);
 
   function newRound(st, n, info) {
     const k = st.forceRound != null ? st.forceRound : (n - 1) % ROUNDS.length, R = ROUNDS[k], w = info.wins || [0, 0];
