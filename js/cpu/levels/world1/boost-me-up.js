@@ -46,7 +46,8 @@
     if (M.boots === null) { if (info.partnerCpu ? p.id === 1 : true) { if (cpuFor(st, 'boots', true, dt) > (info.partnerCpu ? 0 : 0.8)) return go(st, p, BMU.boots.x / T, gy, 4); return out; } return go(st, p, 26.8, gy, 8); }
     const low = BMU.low.map(([x, w]) => [x * T, (x + w) * T]), onLow = q => (feet(q) <= 110 * T + 3 && q.grounded && !q.onPartner ? low.find(b => cpuCx(q) > b[0] - 12 && cpuCx(q) < b[1] + 12) : null);
     if (M.boots === p.id) {
-      const cx = cpuCx(p), b = onLow(o), oIn = MODES.boostmeup.inLane(o); if (cx > L1 + 26 || (N(o) > 63 && !onHead(o, p))) return go(st, p, 65, gy, 10);
+      const cx = cpuCx(p), b = onLow(o), oIn = MODES.boostmeup.inLane(o); if (cx > L1 + 26 || (N(o) > 63 && !onHead(o, p) && cx < L0)) return go(st, p, cx < L0 ? 65 : Math.max(65, N(p)), gy, 10);
+      if (N(o) > 63 && !onHead(o, p)) { out.right = true; return stone(p, out); } // (left behind, and the boots came flying back: through on foot)
       if (b) { cpuSteer(out, p, b[1] + 18, 3); return stone(p, out); }
       if (!onHead(o, p)) { if (!o.grounded && o.alive && near(o, cx, 170)) { cpuSteer(out, p, clamp(cpuCx(o), cx - 40, cx + 60), 6); return stone(p, out); } if (oIn || cx > L0 - 6) { if (cpuFor(st, 'wait', true, dt) > 1.5) cpuSay(p, 'Hop back on!', 2); if (!o.alive || oIn) return out; } if (cpuFor(st, 'hopon', true, dt) > 1) cpuSay(p, 'Hop on, I’ll wade!', 2); return go(st, p, 32.2, gy, 5, { noHop: true }); }
       cpuFor(st, 'wait', false, dt); cpuFor(st, 'hopon', false, dt);
@@ -58,10 +59,12 @@
     if (!o.alive) return out;
     if (N(p) > 61.9 && !onHead(p, o)) return p.grounded ? go(st, p, 66, gy, 10) : { right: true, jump: p.vy < 0 };
     const b = onLow(p);
-    if (b) { if (cpuCx(o) > b[1] + 8 && cpuCx(o) < b[1] + 30 && Math.abs(o.vx) < 60) cpuSteer(out, p, cpuCx(o), 3); else cpuSteer(out, p, Math.min(b[1] - 14, Math.max(cpuCx(o), b[0] + 14)), 4); return out; }
+    const gone = q => { if (cpuFor(st, 'gone', cpuCx(o) > q && !M.kick, dt) > 0.7) cpuSay(p, 'Wait! I need the boots!', 2.4); };
+    // (the one below may walk on without a stop: along the bough with them, and off its end onto their head)
+    if (b) { gone(b[1] + 60); const c = cpuCx(o); if (c > b[1] - (o.vx > 60 ? 34 : -8) && c < b[1] + 44) cpuSteer(out, p, c + Math.max(0, o.vx) * 0.06, 2); else cpuSteer(out, p, c > b[1] + 60 ? b[0] + 12 : Math.min(b[1] - 14, Math.max(c, b[0] + 14)), 4); return out; }   // (they are gone: wait where the hives don't reach)
     if (onHead(p, o)) { if (N(o) > 63.2) { out.right = true; out.jump = !CPU.last[p.id].jump; return out; } const q = low.find(b => b[0] - (p.x + p.w) > -4 && b[0] - (p.x + p.w) < 26); if (q && o.vx > 20) { st.hop = q; out.jump = true; out.right = true; } else st.hop = null; return out; }
-    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop) cpuSteer(out, p, st.hop[0] + 26, 4); else cpuSeek(out, p, cpuCx(o), 2); return out; }
-    st.hop = null; if (N(o) > 63 || cpuCx(o) > L0 + 30) return go(st, p, 31.8, gy, 6);
+    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop && o.vx > 60) cpuSteer(out, p, cpuCx(o) + 14, 3); else if (st.hop) cpuSteer(out, p, st.hop[0] + 26, 4); else cpuSeek(out, p, cpuCx(o), 2); return out; }
+    st.hop = null; if (N(o) > 63 || cpuCx(o) > L0 + 30) { gone(L0 + 60); return go(st, p, 31.8, gy, 6); }
     return hopOn(st, p, o, still(o));
   }
   function stone(p, out) { const e = BMU.stone[0] * T - (p.x + p.w); if (p.grounded && out.right && e > -2 && e < 22) out.jump = !CPU.last[p.id].jump; if (!p.grounded) out.jump = p.vy < 0; return out; }
