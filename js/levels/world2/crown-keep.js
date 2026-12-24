@@ -31,7 +31,7 @@ const CROWN = {
     { name: 'The Slime Cellar', sub: 'The Frog Crown: it hops all by itself', scene: 'slimecellar', crown: { kind: 'frog', run: 0.95, jump: 1.08 }, at: [600, 40], spawn: [[5, 16], [34, 16]],
       map: { 5: [[17, 22]], 8: [[9, 14], [25, 30]], 11: [[3, 8], [31, 36], [17, 22]], 14: [[9, 15], [24, 30]], 17: [[3, 9], [30, 36], [16, 23]] } },
     { name: 'The Clock Tower', sub: 'The Rocket Crown: jump again in the air', scene: 'clocktower', crown: { kind: 'rocket', run: 0.86, jump: 0.96 }, at: [600, 40], spawn: [[5, 18], [34, 18]],
-      map: { 4: [[16, 23]], 7: [[7, 13], [26, 32]], 10: [[1, 7], [32, 38]], 13: [[7, 13], [26, 32]], 16: [[1, 7], [32, 38], [17, 22]] } },
+      map: { 4: [[16, 23]], 7: [[7, 13], [26, 32]], 10: [[1, 7], [32, 38]], 13: [[7, 13], [26, 32]], 16: [[1, 7], [32, 38]], 17: [[17, 22]] } },
     { name: 'The Royal Roof', sub: 'The Dragon Crown: fire at your heels', scene: 'royalroof', crown: { kind: 'dragon', run: 0.94, jump: 1 }, at: [600, 40], spawn: [[8, 18], [31, 18]], open: 4,
       map: { 7: [[15, 24]], 10: [[8, 13], [26, 31]], 13: [[2, 7], [32, 37], [16, 23]], 16: [[9, 14], [25, 30]] } },
   ],
@@ -43,7 +43,7 @@ const CROWN = {
   const m = CROWN.grid(CROWN.rooms[0]), [[ax, ay], [bx, by]] = CROWN.rooms[0].spawn; m[ay][ax] = '1'; m[by][bx] = '2';
   Object.assign(LEVELS.find(l => l.name === 'Crown Keep'), {
     mode: 'crownkeep', drawn: true, big: true, noTiles: true, map: m.map(r => r.join('')), match: { bestOf: 5, roundTime: 60 }, scenes: CROWN.rooms.map(r => r.scene),
-    cam: { zoom: 1.32, min: 0.8, look: 40, pad: [190, 130], leash: false, y: 0.54 }, theme: { scene: 'gateyard', look: { day: 1, sun: [230, 80], sunCol: '#ffe9b0', rays: 0.35, bloom: 0.3 } }, music: 'blocks',
+    cam: { zoom: 1.32, min: 0.8, look: 40, pad: [190, 130], leash: false, y: 0.54 }, theme: { scene: 'gateyard', terrain: { base: 'castle', col: '#93836c', col2: '#75695c', top: 'none' }, look: { day: 1.04, sun: [742, 92], sunCol: '#ffe9b8', rays: 0.24, bloom: 0.2 } }, music: 'blocks',
     tip: 'Wear the crown for 12 seconds. Stomp the wearer to steal it!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> in the air: slam', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> in the air: slam' },
     howTo: ['After 5 seconds the crown hops off, so be ready to catch it again', 'Every round has a new room, a new crown and a new danger', 'A slam right next to the wearer shakes the crown loose'],
