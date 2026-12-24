@@ -296,7 +296,7 @@ function tthVikScoop(st, p, fresh) {
   S.scoops++;
   Sfx.play('tthVikScoop', p.id);
   const q = tthVikPt(ph, K.bucketX + 26, -30);
-  for (let i = 0; i < 5; i++) G.particles.push({ x: q.x, y: q.y, vx: 60 + Math.random() * 90, vy: -150 - Math.random() * 90, life: 0.6, max: 0.6, col: 'rgba(120,205,245,0.95)', size: 3 + Math.random() * 3, grav: 900, kind: 'dot' });
+  for (let i = 0; i < 5; i++) G.particles.push({ x: q.x, y: q.y, vx: 60 + Math.random() * 90, vy: -150 - Math.random() * 90, life: 0.6, max: 0.6, col: '#c3dad4', size: 1.6 + Math.random() * 1.8, grav: 900, kind: 'dot' });
 }
 function tthVikLookout(st, p, dt) {
   const ph = st.ph, K = TTHVIK, L = ph.L, top = tthVikMastTop();
@@ -346,7 +346,7 @@ function tthVikGrab(st, p) {
     F.grabs++; S.grabs++; if (w) w.got = true;
     F.tease = 1.0; F.tug = 0.5;
     const s = tthVikStone(st);
-    burst(s.x, s.y, '#bfeaff', 12); FX.hit(s.x, s.y, { k: 1.3, col: '#bfeaff' }); FX.ring(s.x, s.y, 90, '#bfeaff', 6, 0.4); Sfx.play('tthVikYoink', p.id); rumble(p.id, 0.5, 0.5, 140);
+    burst(s.x, s.y, '#dfeceb', 12); FX.hit(s.x, s.y, { k: 1.3, col: '#dfeceb' }); FX.ring(s.x, s.y, 90, '#dfeceb', 6, 0.4); Sfx.play('tthVikYoink', p.id); rumble(p.id, 0.5, 0.5, 140);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.16);
     if (F.grabs >= KF.grabs) { tthVikWon(st, p); return; }
     tthPop(st, s.x, s.y - 26, 'Yoink! ' + F.grabs + '/' + KF.grabs, C.gold, 24);
@@ -459,7 +459,7 @@ function tthVikEvents(st, dt) {
       tthStats(st).splashes++;
       tthVikSpray(h.sx, ph.sy - 20, 22, 'rgba(200,240,255,0.95)', 420); Sfx.play('tthVikSplash');
       tthReact(st, 'happy', 'Splash! Ha ha!', 1.4);
-    } else if (!h.hit && !h.past && h.sx < K.sternX) { h.past = true; if (Math.abs(ph.lanePos - h.lane) >= 0.5) tthPop(st, K.sternX + 40, ph.sy - 80, 'Dodged!', '#bfeaff', 18); }
+    } else if (!h.hit && !h.past && h.sx < K.sternX) { h.past = true; if (Math.abs(ph.lanePos - h.lane) >= 0.5) tthPop(st, K.sternX + 40, ph.sy - 80, 'Dodged!', '#dfeceb', 18); }
   }
   if (ph.humps.length && ph.humps[0].kind === 'jet' && ph.humps[0].sx < -120) ph.humps.shift();
 }
@@ -492,11 +492,11 @@ function tthVikCrash(st, h) {
   S.crashes++; ph.crashN++;
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
   if (gate) {
-    Sfx.play('boing'); tthVikSpray(bow, ph.sy - 10, 12); FX.ring(bow + 10, ph.sy - 30, 70, '#9ff0b4', 6, 0.35);
-    tthPop(st, clamp(bow + 60, 80, W - 80), ph.sy - 120, 'Oopsss! Sorry!', '#9ff0b4', 18);
+    Sfx.play('boing'); tthVikSpray(bow, ph.sy - 10, 12); FX.ring(bow + 10, ph.sy - 30, 70, '#cfdca6', 6, 0.35);
+    tthPop(st, clamp(bow + 60, 80, W - 80), ph.sy - 120, 'Oopsss! Sorry!', '#cfdca6', 18);
   } else {
     Sfx.play('tthVikCrunch');
-    FX.shards(bow + 14, ph.sy - 34, 26, ['#eaf7ff', '#bcdff2', '#8fd0ee', '#ffffff'], 420); FX.hit(bow + 6, ph.sy - 30, { k: 1.5, col: '#d8f4ff' }); FX.splash(bow + 10, ph.sy, 1.5);
+    FX.shards(bow + 14, ph.sy - 34, 26, ['#eaf7ff', '#bcdff2', '#8fd0ee', '#ffffff'], 420); FX.hit(bow + 6, ph.sy - 30, { k: 1.5, col: '#e6f0ee' }); FX.splash(bow + 10, ph.sy, 1.5);
     if (S.crashes % 2 === 1) tthReact(st, 'happy', 'Crunch! Ha ha!', 1.3);
   }
   if (ph.crashN >= K.goldCrash && !ph.gold.lantern) {
@@ -537,19 +537,19 @@ function tthVikHazards(st, dt) {
       if (mine) tthVikCrash(st, h);
       else if (gate && sx + h.w < bow - 36) {
         h.thread = true; h.done = true; h.wig = 1; S.threads++;
-        tthPop(st, bow - 30, ph.sy - 150, 'Threaded!', C.gold, 20); Sfx.play('tthVikThread'); FX.ring(bow - 60, ph.sy - 80, 110, '#ffe27a', 7, 0.45); FX.sparks(bow - 60, ph.sy - 90, 18, '#ffe27a', -1.57, 6, 260);
+        tthPop(st, bow - 30, ph.sy - 150, 'Threaded!', C.gold, 20); Sfx.play('tthVikThread'); FX.ring(bow - 60, ph.sy - 80, 110, '#f2d792', 7, 0.45); FX.sparks(bow - 60, ph.sy - 90, 18, '#f2d792', -1.57, 6, 260);
       }
     } else if (sx + h.w <= K.sternX + 90) h.done = true;
   }
   // the serpent says hello
   for (const hd of ph.heads) {
     const sx = tthVikSx(ph, hd.x);
-    if (!hd.said && ph.k === 2 && sx < Math.min(ph.vis + 40, W - 70)) { hd.said = true; tthPop(st, sx + 24, 214, 'Hisss-hello!', '#9ff0b4', 18); Sfx.play('tthVikHiss'); }
+    if (!hd.said && ph.k === 2 && sx < Math.min(ph.vis + 40, W - 70)) { hd.said = true; tthPop(st, clamp(sx - 130, 90, W - 330), 262, 'Hisss-hello!', '#d3dca0', 18); Sfx.play('tthVikHiss'); }
   }
   if (spot) {
     S.spotted += spot; ph.spotT = 0.6;
     const q = tthVikPt(ph, K.mastX, K.deckY - K.mastH - 30);
-    tthPop(st, q.x + 40, q.y, 'Spotted!', '#ffe27a', 18); Sfx.play('tthVikSpot', look);
+    tthPop(st, q.x + 40, q.y, 'Spotted!', '#f2d792', 18); Sfx.play('tthVikSpot', look);
   }
   ph.spotT = Math.max(0, ph.spotT - dt);
   if (warn) tthWarn(st, ph.rower, 0.25);
@@ -624,7 +624,7 @@ function tthVikFin(st, dt) {
     if (ph.v < tthVikCruise(3) * (F.gold ? 0.2 : KF.need)) {
       w.broke = true; ph.kick = 1;
       ph.water = Math.min(0.97, ph.water + KF.breakWater);
-      tthPop(st, bow, ph.sy - 80, 'Splash! Too slow!', '#bfeaff', 20); tthVikSpray(bow, ph.sy - 20, 20, 'rgba(200,240,255,0.95)', 400); Sfx.play('tthVikSplash');
+      tthPop(st, bow, ph.sy - 80, 'Splash! Too slow!', '#dfeceb', 20); tthVikSpray(bow, ph.sy - 20, 20, 'rgba(200,240,255,0.95)', 400); Sfx.play('tthVikSplash');
       tthVikTip(st, row, 'slow', 'Row on the beat to climb the wave: ' + tthKey(row, 'act'), 'I must row harder!', 3, { force: true });
     } else { Sfx.play('tthVikWhoosh'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.14); }
   }
