@@ -40,6 +40,7 @@ const Slope = {
     p = { cv: far || make(p ? p.cv : document.createElement('canvas')), q, sharp, x: X0, y: lo }; this.map.set(id, p); return p;
   },
   paint(c, q, a, b, lo, hi) {
+    if (q.paint) { q.paint(c, a, b, lo, hi); return; }   // (a level's own painter: WINTER.land in js/levels/world12/winter-land.js)
     const t = q.t, f = q.f, L = Math.max(a, q.x0, q.from), R = Math.min(b, q.x1, q.to), openL = q.x0 > a, openR = q.x1 < b; if (R <= L) return;
     const edge = (off = 0, s = 6) => { const n = Math.max(1, Math.ceil((R - L) / s)); for (let i = 0; i <= n; i++) { const x = L + (R - L) * i / n; let y = f(x) + off; if (openL && x < q.x0 + 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (x - q.x0)) ** 2)); if (openR && x > q.x1 - 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (q.x1 - x)) ** 2)); c.lineTo(x, y); } };
     c.lineCap = 'round'; c.lineJoin = 'round'; c.save();
