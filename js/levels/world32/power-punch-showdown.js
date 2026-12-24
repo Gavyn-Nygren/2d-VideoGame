@@ -217,7 +217,7 @@
     B.vx = A.face * kb; B.vy = -(PO.up0 + B.dmg * PO.upK) * (giant ? 1.15 : 1); B.grounded = false;
     B.hurt = PO.stun0 + B.dmg * PO.stunK; B.safe = B.hurt + PO.safeT; B.jumps = 1; B.punch = -1; B.block = false; B.flash = 0.18; B.face = -A.face;
     st.stat.hits[A.id]++;
-    st.bursts.push({ x: fx, y: fy, s: giant ? 'KA-POW!' : ['POW!', 'BAM!', 'WHAM!', 'BIFF!'][st.stat.hits[A.id] % 4], t: 0, big: giant, rot: (Math.random() - 0.5) * 0.5 });
+    clearBursts(st, fx); st.bursts.push({ x: fx, y: fy, s: st.pops.some(q => q.t < 0.8 && Math.abs(q.x - fx) < 170) ? '' : giant ? 'KA-POW!' : ['POW!', 'BAM!', 'WHAM!', 'BIFF!'][st.stat.hits[A.id] % 4], t: 0, big: giant, rot: (Math.random() - 0.5) * 0.5 });
     if (st.bursts.length > 4) st.bursts.shift();
     Sfx.play(giant ? 'punchoutGiant' : 'punchoutHit');
     K.focusAt(st, fx, fy);
@@ -284,7 +284,7 @@
     if (kind === 'shield') F.shield = Math.max(F.shield, 1);
     st.stat.pows[F.id]++;
     Sfx.play('punchoutPower');
-    st.joyT = Math.max(st.joyT, 0.7); K.pop(st, F.x, F.y - 84, POWERS[kind].name + '!', POWERS[kind].col, 24);
+    st.joyT = Math.max(st.joyT, 0.7); clearBursts(st, F.x); K.pop(st, F.x, F.y - 84, POWERS[kind].name + '!', POWERS[kind].col, 24);
     K.spark(st, F.x, F.y - 14, 12, [POWERS[kind].col, '#ffffff']);
   }
   // where the lens looks: both fighters (and a landed power-up) as close as they fit; wide while something sweeps through
@@ -402,9 +402,10 @@
     if (z && z.kind === 'ball' && (z.warn > 0 || z.t < 0.3)) Art.shadow(W / 2, PO.GY, t);
     if (st.orb) drawOrb(st.orb, t);
     // comic bursts, big, above the punch and behind the fighters (so the heroes always show)
+    const V = Lens.view();                                                      // (a burst at the top of the picture goes off under the punch)
     for (const b of st.bursts) {
       const u = b.t / 0.6; if (u >= 1) continue;
-      ctx.globalAlpha = clamp((1 - u) / 0.3, 0, 1); K.comic(b.x, b.y - 62 - u * 16, b.s, (b.big ? 0.86 : 0.62) * (1 + 0.3 * Math.max(0, 1 - b.t / 0.08)), b.rot); ctx.globalAlpha = 1;
+      ctx.globalAlpha = clamp((1 - u) / 0.3, 0, 1); K.comic(clamp(b.x, V.x + 90, V.x + V.w - 90), b.y - 62 < V.y + 110 ? b.y + 74 + u * 16 : b.y - 62 - u * 16, b.s, (b.big ? 0.86 : 0.62) * (1 + 0.3 * Math.max(0, 1 - b.t / 0.08)), b.rot); ctx.globalAlpha = 1;
     }
     for (const F of st.f) drawFighter(st, F, t);
     if (low && z.warn <= 0) Art.signal(z.x, PO.sigY[0], PO.sigY[1], t);
@@ -490,9 +491,9 @@
       } else if (F.shield === 2) { ctx.font = K.body(12 * z, true); const tw = 118 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, '#efbd48', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText('★ GOLD SHIELD', tx + tw / 2, y - 14 * z); }
       // a prompt balloon over a person's head: punching and blocking until they have got the hang of it, dangers always
       if (live && !K.quiet(F.id) && !F.out) {
-        const pl = plan(st, F.id), quiet = st.bursts.some(b => b.t < 0.45);         // (not over a burst that is just going off)
+        const pl = plan(st, F.id), quiet = st.bursts.some(b => b.t < 0.45) || st.pops.some(q => q.t < 0.45 && Math.abs(q.x - F.x) < 120); // (not over a burst or a word that has just come up)
         let s = null, pulse = false;
-        if (pl.off && !F.grounded) { s = 'Jump back! ' + K.key(F.id, 'up') + ' ' + K.key(F.id, 'up'); pulse = true; }
+        if (pl.off && !F.grounded) { s = 'Jump back! ' + K.key(F.id, 'up') + ' ' + K.key(F.id, 'up'); pulse = true; for (const b of st.bursts) if (b.t > 0.2 && Math.abs(b.x - F.x) < 190) b.s = ''; }
         else if (pl.duck && F.grounded) { s = 'Duck! Hold ' + K.key(F.id, 'down'); pulse = true; }
         else if (pl.lane && F.y < PO.GY - 20) { s = 'Get down!'; pulse = true; }
         else if (quiet) s = null;

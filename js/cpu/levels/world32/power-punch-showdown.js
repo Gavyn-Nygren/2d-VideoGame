@@ -12,7 +12,7 @@
        moment for the person to come in. A step in one direction is kept up for a moment, so it never shuffles. Easy also
        swings at the air now and then. Normal and Hard wait out the moment after a hit when the other hero can't be hit (they
        flicker). It keeps away from the roof's ends unless it's chasing someone there.
-     BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 6%, Normal 22%, Hard 45% of punches).
+     BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 4%, Normal 20%, Hard 45% of punches; less on Easy and Normal while it leads).
      WHAT SWEEPS THROUGH: it ducks under the wrecking ball (plan.duck: Easy 55%, Normal 85%, Hard always) and gets down from
        the ledges when a low signal comes (plan.lane; Easy only half the time).
      POWER-UPS: it goes for a power-up that has landed when it is closer than the other hero (Hard also races for it
@@ -22,8 +22,8 @@
   // how good it is: react = seconds before it punches, block = how often it guards, rest = [how often, how long] it steps back after
   // a punch, duck = how often it minds what sweeps through, orb = how often it goes for a power
   const SKILL = {
-    easy: { react: 0.62, block: 0.06, rest: [0.95, 1.4], duck: 0.5, orb: 0.35, late: 0.3 },
-    normal: { react: 0.27, block: 0.22, rest: [0.5, 0.6], duck: 0.8, orb: 0.75, late: 0.1 },
+    easy: { react: 0.72, block: 0.04, rest: [0.95, 1.6], duck: 0.5, orb: 0.35, late: 0.3 },
+    normal: { react: 0.31, block: 0.2, rest: [0.55, 0.7], duck: 0.8, orb: 0.75, late: 0.1 },
     hard: { react: 0.14, block: 0.45, rest: [0.2, 0.4], duck: 1, orb: 1, late: 0.05 },
   };
   const R = Math.random;
@@ -32,7 +32,9 @@
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.f || info.frozen) return out;
-      const easy = info.skill < 0.5, hard = info.skill > 0.9, sk = easy ? SKILL.easy : hard ? SKILL.hard : SKILL.normal;
+      const easy = info.skill < 0.5, hard = info.skill > 0.9, base = easy ? SKILL.easy : hard ? SKILL.hard : SKILL.normal;
+      // (Easy and Normal take it a little easier while they lead, so that a slower player gets into the match, too)
+      const won = G.match && G.match.wins || [0, 0], lead = hard ? 0 : clamp(won[p.id] - won[1 - p.id], 0, 2), sk = lead ? { ...base, react: base.react * (1 + 0.3 * lead), block: base.block / (1 + lead), rest: [Math.min(0.95, base.rest[0] + 0.15 * lead), base.rest[1] + 0.35 * lead] } : base;
       const pl = M().plan(st, p.id), A = pl.me, B = pl.them, PO = pl.PO, L = PO.L, Rr = PO.R;
       if (A.out || A.hurt > 0) { S.react = 0; S.dir = 0; S.keep = 0; return out; }
       const go = d => { if (d > 0) out.right = true; else if (d < 0) out.left = true; };
