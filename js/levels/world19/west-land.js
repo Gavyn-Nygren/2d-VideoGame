@@ -141,7 +141,7 @@ const WestLand = {
         const id = this.id(cx, cy, sharp), M = Crag.cache, CH = Crag.CH, old = M.get(id); if (old) { M.delete(id); M.set(id, old); return old; }
         const make = () => { const cv = document.createElement('canvas'), n = Math.round((CH + 2) * sharp); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); cv.none = this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp) ? 0 : 1; return cv; };
         const V = Cam.view(), later = cx * CH > V.x + V.w || (cx + 1) * CH < V.x || cy * CH > V.y + V.h || (cy + 1) * CH < V.y; let cv = Quill._whole ? false : Painters.ask('L|crag|' + id, make, null, later); if (cv === true || !cv && Quill.later()) return { cv: Quill.none, empty: true }; if (!cv) { cv = make(); } const q = { cv, fresh: true, empty: !!cv.none };
-        if (M.size >= 40) M.delete(M.keys().next().value); M.set(id, q); return q;
+        Pictures.still(cv); if (!Pictures.more(M.size, 40)) M.delete(M.keys().next().value); M.set(id, q); return q;
       },
       paint(c, X, Y, S, sharp) {
         const near = (x, y, m) => x > X - m && x < X + S + m && y > Y - m && y < Y + S + m, P = this.path(), t = c.getTransform(), lines = this.lines.map(l => l.e.filter(s => near((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, 130))), any = lines.some(l => l.length), things = this.grow().filter(g => near(g.x, g.y, g.b));
@@ -193,10 +193,11 @@ const WestVista = {
   sets: {}, kept: new Map(), EX: 60,
   // one picture: the sky (i = -1), the clouds (i = -2) or a strip of the land in this light
   pic(set, look, i) {
-    const sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = ['WV', i < -1 ? '' : i < 0 ? '' : set, look, i, sc].join('|'), M = this.kept; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); return cv; }
+    const sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = ['WV', i < -1 ? '' : i < 0 ? '' : set, look, i, sc].join('|'), M = this.kept; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); cv.at = Pictures.frame; return cv; }
     const K = this.LOOK[look], L = this.sets[set][i], S = i < 0 ? [i < -1 ? W * 1.8 : W, H] : [Math.round(W * (L.w || 1.6)), H + this.EX], res = i < -1 ? sc * 0.8 : i < 0 ? Math.min(sc, 2) : sc * (L.res || 1);
     const make = () => { const q = document.createElement('canvas'); q.width = Math.ceil(S[0] * res); q.height = Math.ceil(S[1] * res); const c = q.getContext('2d'); c.scale(res, res); const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = i < 0 ? 0 : L.air || 0; try { Quill.whole(() => (i < -1 ? this.clouds(c, S[0], K) : i < 0 ? this.sky(c, K) : this.land(c, S, L, K, i, this.sets[set].length))); } finally { Quill.air = a; Quill.pure = u; } q.w = S[0]; q.h = S[1]; return q; };
-    if (!Quill._whole) { cv = Painters.ask(key, make, null, false, 2e6); if (cv === true) return null; } if (!cv) { if (Quill.later()) return null; cv = make(); } if (M.size > 11) M.delete(M.keys().next().value); M.set(key, cv); return cv;
+    if (!Quill._whole) { cv = Painters.ask(key, make, null, false, 2e6); if (cv === true) return null; } if (!cv) { if (Quill.later()) return null; cv = make(); } cv.at = Pictures.frame; Pictures.still(cv);
+    for (const [k, q] of M) { if (Pictures.more(M.size, 15)) break; if (q.at < cv.at - 90) { M.delete(k); Pictures.free(q); } } M.set(key, cv); return cv; // (let go only of what has not been on the screen for a while)
   },
   sky(c, K) { QB.sky(c, W, H, K.sky, { sun: K.sun, moon: K.moon, stars: K.stars, seed: 5 }); if (K.paintSky) K.paintSky(c); },
   clouds(c, w, K) {
@@ -224,7 +225,7 @@ const WestVista = {
     this.sets[set].forEach((L, i) => { const cv = this.pic(set, look, i), z = 1 + z0 * Math.min(1, L.par) * 0.7, dy = up * (L.up === undefined ? L.par : L.up), w = Math.round(W * (L.w || 1.6)); if (cv && H - H * z + dy < H) row(cv, camX * L.par, dy, z); if (live && al > 0.5) { ctx.save(); live(i, (X, Y) => { const ox = -(((camX * L.par) % w + w) % w); let x = W / 2 + (((X + ox) % w + w) % w - W / 2) * z; if (x > W + 200) x -= w * z; return { x, y: H + (Y - H) * z + dy, s: z, on: x > -200 && x < W + 200 }; }, look); ctx.restore(); } }); ctx.restore();
   },
 };
-KEPT.push(WestVista.kept);
+KEPT.push(WestVista.kept); Pictures.stores.push(() => { let n = 0; for (const q of WestVista.kept.values()) n += q.width * q.height; return n; });
 
 // a line of flat tops with steep, broken steps between them: the rim of a tableland. n steps over w px
 WestLand.steps = (seed, w, base, amp, n) => {
