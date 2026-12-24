@@ -27,27 +27,46 @@ const VDF = {
       const T1 = [], e = X => 82 + 7 * Quill.n1(3, X * 20 / this.LEN % 20) + 4 * Quill.n1(5, X * 60 / this.LEN % 60); c.fillStyle = K.crust; c.beginPath(); for (let X = 0; X <= L2; X += 6) c.lineTo(X, e(X)); c.lineTo(L2, 104); c.lineTo(0, 104); c.fill(); for (let X = 0; X <= L2; X += 6) T1.push(X, e(X)); Quill.line(c, T1, 1.8, K.line, { wob: 0, a: 0, b: 0 }); c.globalCompositeOperation = 'destination-out'; c.beginPath(); for (let X = 0; X <= L2; X += 5) c.lineTo(X, 94 + 5 * Quill.n1(7, X * 40 / this.LEN % 40)); c.lineTo(L2, 110); c.lineTo(0, 110); c.fill();
     }, 1.35);
   },
-  // the skin that rides on it: plates of black crust with a lit edge, hot where they are cracked
+  // the skin that rides on it: plates of black crust with a lit edge, hot where they are cracked. Two rows, and never one plate
+  // over another: `plates` says from where to where each of them lies in the picture, so that one can be laid down by itself
+  ROWS: [[0, 28], [28, 44]],
+  plates() {
+    if (this._pl) return this._pl; const R = Brush.rng(61), L = this.LEN, out = [];
+    for (const row of [0, 1]) {
+      const W = [], G = []; for (let i = 0; i < (row ? 11 : 9); i++) { W.push(row ? R(16, 46) : R(30, 88)); G.push(R(0.15, 1)); } const over = i => W[i] * 0.09 + 6, free = L - W.reduce((q, w, i) => q + w + over(i), 0), all = G.reduce((q, v) => q + v, 0); let x = 0;
+      W.forEach((w, i) => { x += free * G[i] / all; const a = x, m = w + over(i); x += m; out.push({ row, a, m, x: a + m / 2, y: row ? R(24, 48) : R(0, 3), w, h: row ? R(6, 11) : R(10, 17), s: out.length * 5 + 3 }); });
+    }
+    return (this._pl = out);
+  },
   skin() {
-    return QThings.pic('vdSkin', this.LEN + 32, 72, 0, 12, c => {
-      const R = Brush.rng(61), K = this.K; for (let i = 0; i < 21; i++) {
-        const top = i < 10, w = top ? R(30, 88) : R(16, 46), h = top ? R(10, 17) : R(6, 11), x = top ? i * 64 + R(0, 30) : R(0, this.LEN), y = top ? R(0, 3) : R(22, 48), n = Math.max(5, Math.round(w / 9)), U = [], D = []; if (i === 4) continue; for (let k = 0; k <= n; k++) { const u = k / n, e = Math.sin(u * 3.1416); U.push([(u - 0.5) * w, -h * 0.5 * Math.pow(e, 0.8) + (k % n ? R(-1.5, 1.5) : 0)]); D.push([(u - 0.5) * w * 0.94, h * 0.46 * Math.pow(e, 0.75) + (k % n ? R(-1.2, 1.2) : 0)]); }
-        const cr = [[R(-0.3, 0.1) * w, -h * 0.4], [R(-0.1, 0.2) * w, h * 0.5]], s = i * 5 + 3; this.tile(x, w, X => {
-          c.save(); c.translate(X, y); if (!top) c.globalAlpha = 0.75; const P = Quill.path(g => { U.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); D.slice().reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); });
-          c.save(); c.translate(0, 2.4); c.scale(1.07, 1.24); Quill.fill(c, P, rgbaOf(K.hot, 0.75)); c.restore(); Quill.fill(c, P, K.crust); c.save(); P.on(c); c.clip(); c.fillStyle = K.crust2; c.beginPath(); U.forEach(p => c.lineTo(p[0], p[1] - 1)); U.slice().reverse().forEach((p, k) => c.lineTo(p[0], p[1] + h * (0.24 + 0.1 * Math.sin(k * 2 + s)))); c.fill(); Quill.lines(c, [0, 1, 2, 3, 4].map(k => [(-0.4 + k * 0.17) * w, h * 0.55, (-0.34 + k * 0.17) * w, -h * 0.1]), 0.8, rgbaOf(K.line, 0.8), {}); c.restore();
-          if (w > 44) { Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 2.6, K.mid, { a: 0.1, b: 0.1 }); Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 1.1, K.hot, { a: 0.1, b: 0.1 }); } Quill.ink(c, P, top ? 1.6 : 1.1, K.line, { seed: s, wob: 0.3 }); c.restore();
-        });
+    return QThings.pic('vdSkin', this.LEN, 72, 0, 12, c => {
+      const R = Brush.rng(62), K = this.K; for (const { row, x, y, w, h, s } of this.plates()) {
+        const n = Math.max(5, Math.round(w / 9)), U = [], D = []; for (let k = 0; k <= n; k++) { const u = k / n, e = Math.sin(u * 3.1416); U.push([(u - 0.5) * w, -h * 0.5 * Math.pow(e, 0.8) + (k % n ? R(-1.5, 1.5) : 0)]); D.push([(u - 0.5) * w * 0.94, h * 0.46 * Math.pow(e, 0.75) + (k % n ? R(-1.2, 1.2) : 0)]); }
+        const cr = [[R(-0.3, 0.1) * w, -h * 0.4], [R(-0.1, 0.2) * w, h * 0.5]];
+        c.save(); c.translate(x, y); if (row) c.globalAlpha = 0.75; const P = Quill.path(g => { U.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); D.slice().reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); });
+        c.save(); c.translate(0, 2.4); c.scale(1.07, 1.24); Quill.fill(c, P, rgbaOf(K.hot, 0.75)); c.restore(); Quill.fill(c, P, K.crust); c.save(); P.on(c); c.clip(); c.fillStyle = K.crust2; c.beginPath(); U.forEach(p => c.lineTo(p[0], p[1] - 1)); U.slice().reverse().forEach((p, k) => c.lineTo(p[0], p[1] + h * (0.24 + 0.1 * Math.sin(k * 2 + s)))); c.fill(); Quill.lines(c, [0, 1, 2, 3, 4].map(k => [(-0.4 + k * 0.17) * w, h * 0.55, (-0.34 + k * 0.17) * w, -h * 0.1]), 0.8, rgbaOf(K.line, 0.8), {}); c.restore();
+        if (w > 44) { Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 2.6, K.mid, { a: 0.1, b: 0.1 }); Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 1.1, K.hot, { a: 0.1, b: 0.1 }); } Quill.ink(c, P, row ? 1.1 : 1.6, K.line, { seed: s, wob: 0.3 }); c.restore();
       }
     }, 1.35);
+  },
+  // the plates from p to q along y(x), run on by off. from = where the river leaves a pool: there each one cools into sight as a
+  // whole. to = where a pool ends: they melt before they get there
+  drift(p, q, y, off, from, to) {
+    const sp = this.skin(), L = this.LEN, k = sp.width / L, kh = sp.height / 72, g = ctx.globalAlpha;
+    for (const pl of this.plates()) for (let X = pl.a + off - Math.ceil((pl.a + off - p + pl.m) / L) * L; X < q; X += L) {
+      const al = (from === undefined ? 1 : clamp((X - from - 2) / 34, 0, 1)) * (to === undefined ? 1 : clamp((to - X - pl.m) / 34, 0, 1)), x0 = Math.max(X, p), x1 = Math.min(X + pl.m, q); if (al <= 0 || x1 - x0 < 0.5) continue; ctx.globalAlpha = g * al; const n = Math.ceil((x1 - x0) / 32), w = (x1 - x0) / n, [ry, rh] = this.ROWS[pl.row];
+      for (let i = 0; i < n; i++) { const a = x0 + i * w, ya = y(a), o = i < n - 1 ? 0.7 : 0; ctx.save(); ctx.transform(1, (y(a + w) - ya) / w, 0, 1, a, ya - 13); ctx.drawImage(sp, (pl.a + a - X) * k, ry * kh, (w + o) * k, rh * kh, 0, ry, w + o, rh); ctx.restore(); }
+    }
+    ctx.globalAlpha = g;
   },
   // lays a sheet along y(x), sheared piece by piece. off = how far it has run, dy = how far below the surface its top is
   slide(sp, x0, x1, y, off, dy, hgt) {
     const st = 32, k = sp.width / (this.LEN + 32), L = this.LEN; for (let x = Math.floor(x0 / st) * st; x < x1; x += st) { const a = Math.max(x, x0), b = Math.min(x + st, x1), w = b - a; if (w < 0.5) continue; const ya = y(a), s = (y(b) - ya) / w, src = (((a - off) % L) + L) % L; ctx.save(); ctx.transform(1, s, 0, 1, a, ya + dy); ctx.drawImage(sp, src * k, 0, (w + 0.7) * k, sp.height, 0, 0, w + 0.7, hgt); ctx.restore(); }
   },
-  // ... where it runs in over a pool: seven thin coats, each beginning a little further on, so that no seam shows
+  // ... where it runs in over a pool: twelve thin coats, each beginning a little further on, so that no seam shows
   into(sp, x0, x1, y, off, dy, hgt) {
-    const g = ctx.globalAlpha, n = 7, Y = y(x0) + dy; ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, Y - 60); ctx.lineTo(x0 - 4, Y + 58); for (let i = 1; i <= 12; i++) { const x = x0 + i * 11; ctx.lineTo(x, y(x) + dy + 58 + 52 * Math.min(1, i / 4) + 2.4 * Math.sin(i * 2.3)); } ctx.lineTo(x0 + 132, 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Y - 900); ctx.lineTo(x0 - 4, Y - 900); ctx.closePath(); ctx.clip(); // (its dark underside begins as a point)
-    for (let i = 0; i < n; i++) { const a = x0 + i * 7; if (a >= x1) break; ctx.globalAlpha = g / (n - i); this.slide(sp, a, i < n - 1 ? Math.min(x1, x0 + n * 7) : x1, y, off, dy, hgt); }
+    const g = ctx.globalAlpha, n = 12, d = 5, Y = y(x0) + dy; ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, Y - 60); ctx.lineTo(x0 - 4, Y + 58); for (let i = 1; i <= 12; i++) { const x = x0 + i * 11; ctx.lineTo(x, y(x) + dy + 58 + 52 * Math.min(1, i / 4) + 2.4 * Math.sin(i * 2.3)); } ctx.lineTo(x0 + 132, 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Y - 900); ctx.lineTo(x0 - 4, Y - 900); ctx.closePath(); ctx.clip(); // (its dark underside begins as a point)
+    for (let i = 0; i < n; i++) { const a = x0 + i * d, S = k => { const u = k / n; return u * u * (3 - 2 * u); }; if (a >= x1) break; ctx.globalAlpha = g * (S(i + 1) - S(i)) / (1 - S(i)); this.slide(sp, a, i < n - 1 ? Math.min(x1, x0 + n * d) : x1, y, off, dy, hgt); }
     ctx.restore(); ctx.globalAlpha = g;
   },
   // its upper edge: a hot lip, the pen over it, small tongues that lick up
@@ -69,8 +88,8 @@ const VDF = {
     ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; let from = a; const cuts = Q.ramps.filter(r => r[0] > a - 420 && r[0] < b), source = () => { // where it wells up out of the floor of the den: thin at first
       const P = []; for (let x = x0; x <= x0 + 200; x += 8) P.push(x, Q.f(x) + 98 * Math.pow((x - x0) / 200, 0.6)); ctx.beginPath(); ctx.moveTo(x0, Q.f(x0) - 40); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]); ctx.lineTo(P[P.length - 2], 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Q.f(x0) - 400); ctx.lineTo(x0, Q.f(x0) - 400); ctx.closePath(); return P;
     }, part = (p, q, o) => {
-      if (q - p < 1) return; const e = o.over, y = x => { const r = Q.f(x) + w(x), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, o.L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; }, lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 49) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
-      lay(this.body(), t * 190, -1, 104); if (S) { lay(this.skin(), t * 300, -13, 72); ctx.restore(); Quill.line(ctx, S, 6, this.K.crust, { wob: 0.6, seed: 4, a: 0.3, b: 0.2 }); Quill.line(ctx, S.map((v, i) => (i & 1 ? v - 3 : v)), 1.6, this.K.line, { wob: 0.4, seed: 5, a: 0.3, b: 0.3 }); } this.lip(p, q, y, t, 300); if (!S) lay(this.skin(), t * 300, -13, 72);
+      if (q - p < 1) return; const e = o.over, y = x => { const r = Q.f(x) + w(x), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, o.L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; }, lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 60) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
+      lay(this.body(), t * 190, -1, 104); if (S) { this.drift(p, q, y, t * 300, e); ctx.restore(); Quill.line(ctx, S, 6, this.K.crust, { wob: 0.6, seed: 4, a: 0.3, b: 0.2 }); Quill.line(ctx, S.map((v, i) => (i & 1 ? v - 3 : v)), 1.6, this.K.line, { wob: 0.4, seed: 5, a: 0.3, b: 0.3 }); } this.lip(p, q, y, t, 300); if (!S) this.drift(p, q, y, t * 300, e);
     }; let how = { thin: 1 };
     for (const r of cuts) {
       const last = r[0] === VDX.lip, L = last ? Q.home + 16 : Q.f(r[1] + 8) + 3, e = r[1] + 8, y0 = Q.f(r[0] - 8);
@@ -82,7 +101,7 @@ const VDF = {
   // the pools behind the jumps, before the land is drawn: they lie in it
   pits(V, t) { const Q = VDW(); for (const r of Q.ramps) if (r[0] !== VDX.lip && r[1] > V.x - 60 && r[0] < V.x + V.w + 60) { const L = Q.f(r[1] + 8) + 3; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; this.level(r[0] - 30, r[1] + 60, L, Q.f((r[0] + r[1]) / 2) + 90 - L, t); ctx.restore(); } },
   level(x0, x1, y, d, t) {
-    const f = x => this.still(x, y, t); if (d >= 230) { ctx.fillStyle = this.K.deep; ctx.fillRect(x0, y + 40, x1 - x0, d - 40); } this.slide(this.body(), x0, x1, f, t * 34, -1, d < 230 ? Math.max(104, d + 16) : 150); if (d >= 230) { const g = ctx.createLinearGradient(0, y + 50, 0, y + 110); g.addColorStop(0, rgbaOf(this.K.deep, 0)); g.addColorStop(1, this.K.deep); ctx.fillStyle = g; ctx.fillRect(x0, y + 50, x1 - x0, d - 50); } this.lip(x0, x1, f, t, 46); this.slide(this.skin(), x0, x1, f, 90 + t * 46, -13, 72);
+    const f = x => this.still(x, y, t); if (d >= 230) { ctx.fillStyle = this.K.deep; ctx.fillRect(x0, y + 40, x1 - x0, d - 40); } this.slide(this.body(), x0, x1, f, t * 34, -1, d < 230 ? Math.max(104, d + 16) : 150); if (d >= 230) { const g = ctx.createLinearGradient(0, y + 50, 0, y + 110); g.addColorStop(0, rgbaOf(this.K.deep, 0)); g.addColorStop(1, this.K.deep); ctx.fillStyle = g; ctx.fillRect(x0, y + 50, x1 - x0, d - 50); } this.lip(x0, x1, f, t, 46); this.drift(x0, x1, f, 90 + t * 46, undefined, x1 - 20);
     // slow bubbles that swell and burst
     const V = Cam.view(); for (let k = Math.floor(x0 / 74); k * 74 < x1; k++) { const h = hash(k, 171), x = k * 74 + 12 + h % 50, u = (t * (0.35 + (h >>> 8) % 20 * 0.01) + (h >>> 13) % 100 / 100) % 1; if (x < x0 + 16 || x > x1 - 16 || x < V.x - 20 || x > V.x + V.w + 20) continue; const r = (5 + (h >>> 4) % 7) * Math.min(1, u * 1.5), yy = f(x); if (u < 0.78) { ctx.fillStyle = this.K.mid; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.fill(); ctx.fillStyle = this.K.hot; ctx.beginPath(); ctx.ellipse(x + r * 0.35, yy - r * 0.45, r * 0.3, r * 0.2, 0.6, 0, 6.3); ctx.fill(); ctx.strokeStyle = this.K.line; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.stroke(); } else { const e = (u - 0.78) / 0.22; ctx.fillStyle = this.K.lite; ctx.beginPath(); for (let i = 0; i < 5; i++) { const q = 3.6 + i * 0.52, X = x + Math.cos(q) * r * (1 + e), Y = yy + Math.sin(q) * r * (1 + e * 1.3) + e * e * 12, z = 1.8 * (1 - e * 0.6); ctx.moveTo(X + z, Y); ctx.arc(X, Y, z, 0, 6.3); } ctx.fill(); } }
   },

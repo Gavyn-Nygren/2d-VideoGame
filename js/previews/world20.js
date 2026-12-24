@@ -50,7 +50,7 @@ definePreview('Volcano Dragon', {
     for (let x = -(cam % 280) - 10; x < 330; x += 280) this.ground(v, 'bank', 28000, 672, 110, () => 0, 'none', k, x, 150);
     const dx = 246 + 6 * Math.sin(w * 1.7), dy = 88 + 5 * Math.sin(w * 2.3); this.dragon(v, t, { x: dx, y: dy, s: 0.3, face: 1, hx: -98, hy: -214, hr0: 0.05, eye: w > 2 ? 'happy' : '', gx0: 0.8, hat: 1 }); v.game(() => { const p = Cinder.at(this.cin, 14, -186); VDP.whole(12, 0.8, t, p.x, p.y + 3, 0.2); });
     this.own(v, k, () => {
-      const a = -30, b = 800, off = -cam / k; ctx.lineCap = ctx.lineJoin = 'round'; VDF.slide(VDF.body(), a, b, Y, off + t * 60, -1, 104); VDF.lip(a, b, Y, t, 300 - 250 / k); VDF.slide(VDF.skin(), a, b, Y, off + t * 90, -13, 72);
+      const a = -30, b = 800, off = -cam / k; ctx.lineCap = ctx.lineJoin = 'round'; VDF.slide(VDF.body(), a, b, Y, off + t * 60, -1, 104); VDF.lip(a, b, Y, t, 300 - 250 / k); VDF.drift(a, b, Y, off + t * 90);
       VDF.wave((40 + 10 * Math.sin(w * 1.6)) / k, Y, 236, t, { x: -30, y: 0, w: 800, h: 430 }); VDF.spit(150, b, Y, t);
     });
     v.glow(40, f(40 + cam) - 40, 70, '#ff9a4a', 0.3); for (const x of [120, 230]) v.glow(x, wav(x), 50, '#ff8a3c', 0.18);
