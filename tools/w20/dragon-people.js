@@ -78,7 +78,7 @@ function people({ kind, seat, seed, part }) {
     const V = Cam.view(), off = b.x < V.x - 10 || b.x > V.x + V.w + 10 || b.y < V.y - 60 || b.y - 40 > V.y + V.h; W.apart = off && b.mode !== 'ride' ? W.apart + DT : 0; if (W.apart > 6) { bug('apart', 'partner x ' + Math.round(b.x) + ',' + Math.round(b.y) + ' ' + b.mode + ', person x ' + Math.round(a.x) + ',' + Math.round(a.y)); W.apart = 0; }
     if (b.face !== W.face) { W.face = b.face; W.turns.push([G.time, b.x]); } while (W.turns.length && G.time - W.turns[0][0] > 3) W.turns.shift(); if (W.turns.length > 9 && Math.max(...W.turns.map(q => q[1])) - Math.min(...W.turns.map(q => q[1])) < 90) { bug('jitter', 'partner x ' + Math.round(b.x) + ', person x ' + Math.round(a.x) + ', ' + W.turns.length + ' turns in 3 s'); W.turns = []; }
   };
-  window.__go = until => { for (; G.time < until && G.mode === 'play';) { press(); P.step(DT); G.clock += DT; const st = G.mst; log.t[st.part] = (log.t[st.part] || 0) + DT; if (window.__trace) window.__trace(st, M); if (G.mode === 'play') watch(); } const st = G.mst; return { mode: G.mode, t: G.time, part: st.part, x: st.h.map(h => Math.round(h.x)), bonks: st.bonks, got: st.got }; };
+  window.__go = until => { for (; G.time < until && G.mode === 'play';) { press(); P.step(DT); G.clock += DT; if (window.__pics) { for (const h of G.players) if (h.alive) P.heroAnim(h); P.updateParticles(DT); } const st = G.mst; log.t[st.part] = (log.t[st.part] || 0) + DT; if (window.__trace) window.__trace(st, M); if (G.mode === 'play') watch(); } const st = G.mst; return { mode: G.mode, t: G.time, part: st.part, x: st.h.map(h => Math.round(h.x)), bonks: st.bonks, got: st.got }; };
   window.__draw = () => { P.updateParticles(DT); for (let i = 0; i < 2; i++) P.render(DT); return canvas.toDataURL('image/jpeg', 0.9); }; window.__look = () => { P.updateParticles(DT); P.render(DT); };
 }
 
@@ -86,7 +86,7 @@ function people({ kind, seat, seed, part }) {
   const browser = await chromium.launch(), all = [];
   const run = async (kind, seat, seed) => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|failed/i.test(t)) errs.push(t.slice(0, 300)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); await page.evaluate(people, { kind, seat, seed, part });
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); await page.evaluate(people, { kind, seat, seed, part }); if (draw || shots) await page.evaluate(() => { window.__pics = true; });
     if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
     let r; const until = async t => { r = await page.evaluate(t => window.__go(t), t); };
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const s of at) { await until(s); fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${s}.jpg`), Buffer.from((await page.evaluate(() => window.__draw())).split(',')[1], 'base64')); if (r.mode !== 'play') break; } }
