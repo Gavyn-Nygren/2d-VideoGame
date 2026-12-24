@@ -137,19 +137,21 @@ function wizMorphSetup(st, L) {
   wizNews(st, WIZMORPH_NEWS[0]);
 }
 const wizMorphOb = ph => ph.obs[Math.min(ph.ob, 11)];
+// the obstacle the SHIFTER is at. On the run from the bear nothing shuts behind it: whoever turns round stands on the wrong side again
+function wizMorphAt(ph) { const p = G.players[ph.shift], cx = p.x + p.w / 2; return ph.obs.find((q, k) => k < ph.ob && q.run && cx > q.sx - 30 && cx < q.exit + 10) || wizMorphOb(ph); }
 // the water at a spot: a pool or a fountain's jet
 function wizMorphInPool(ph, x, y) { return ph.pools.find(pl => x > pl.x0 && x < pl.x1 && y > WIZMORPH.floor - 4) || null; }
 function wizMorphInJet(ph, x, y) { return (ph.jets && ph.jets.find(j => x > j.x0 - 4 && x < j.x1 + 4 && y > j.y0 && y <= WIZMORPH.floor + 6)) || null; }
 // the hole beside which a bat with its feet at y pushes against the wall (in direction d)
 function wizMorphCling(ph, x, y, d) {
-  const o = ph.obs && wizMorphOb(ph), K = WIZMORPH.bat, half = WIZMORPH.box.bat[0] / 2 + 3; if (!o || !o.holes) return null;
+  const o = ph.obs && wizMorphAt(ph), K = WIZMORPH.bat, half = WIZMORPH.box.bat[0] / 2 + 3; if (!o || !o.holes) return null;
   return o.holes.find(h => Math.abs(x + d * half - (d > 0 ? h.x0 : h.x1)) < 5 && y > h.y0 - K.cling[0] && y < h.y1 + K.cling[1]) || null;
 }
 const wizMorphHole = (o, x) => o.holes.find(h => x < h.x1 + 8) || null;
 // the shape the SHIFTER needs right now
 function wizMorphNeed(ph) {
-  const o = wizMorphOb(ph), p = G.players[ph.shift], cx = p.x + p.w / 2, feet = p.y + p.h, F = WIZMORPH.floor;
-  if (!o || o.done || ph.fl || o.kind === 'thorns') return 'plain';
+  const o = wizMorphAt(ph), p = G.players[ph.shift], cx = p.x + p.w / 2, feet = p.y + p.h, F = WIZMORPH.floor;
+  if (!o || o.done && !o.run || ph.fl || o.kind === 'thorns') return 'plain';
   if (cx > o.exit + 10 && !(o.kind === 'tower' && feet < F - 60 && ph.shape === 'bat')) return ph.shape === 'bat' && feet < F - 30 && o.pad && cx < o.pad.x0 ? 'bat' : 'plain';
   switch (o.kind) {
     case 'hedge': case 'bog': return 'frog';
@@ -166,7 +168,7 @@ function wizMorphNeed(ph) {
 }
 // the shape after this one (the CASTER can turn the dial early)
 function wizMorphNext(ph) {
-  const o = wizMorphOb(ph), need = wizMorphNeed(ph), n = ph.obs[ph.ob + 1];
+  const o = wizMorphAt(ph), need = wizMorphNeed(ph), n = ph.obs[ph.obs.indexOf(o) + 1];
   if ((o.kind === 'tower' || o.kind === 'leap') && need === 'frog') return 'bat';
   if (o.kind === 'leap' && need === 'bat') return 'fish';
   if (!n || (need !== 'plain' && !o.run)) return null;
@@ -180,7 +182,7 @@ function wizMorphStage(o) { return o.sx + ({ hedge: 110, moat: 46, belfry: 110, 
 function wizMorphPlan(st) {
   const ph = st.ph, K = WIZMORPH, out = [null, null], ps = G.players, ca = ps[ph.cast], sh = ps[ph.shift];
   if (ph.fl) return wizDragonPlan(st);
-  const o = wizMorphOb(ph), need = wizMorphNeed(ph), scx = sh.x + sh.w / 2, ccx = ca.x + ca.w / 2;
+  const o = wizMorphAt(ph), need = wizMorphNeed(ph), scx = sh.x + sh.w / 2, ccx = ca.x + ca.w / 2;
   const dist = Math.hypot(scx - ccx, sh.y - ca.y), turn = want => { const d = (K.shapes.indexOf(want) - ph.dial + 3) % 3; return d === 1 ? 'up' : d === 2 ? 'down' : null; };
   // the CASTER: dial to the needed shape, cast when it differs (in range); walk along above the SHIFTER
   let tap = null, why = 'follow';

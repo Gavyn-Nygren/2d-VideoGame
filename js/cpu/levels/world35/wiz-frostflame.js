@@ -29,7 +29,7 @@ WIZ_BRAINS.frostflame = {
     // in the air: keep going the way the jump was meant
     if (!p.grounded && bst.air) { out[bst.air] = true; if ((bst.hold = (bst.hold || 0) - DT) > 0) out.jump = true; return out; }
     bst.air = null;
-    wizFFBrainGo(out, p, P.x, P.why === 'bridge' ? 2 : 6, P.why === 'burn' || P.why === 'freeze' ? bst : null);
+    wizFFBrainGo(out, p, P.x, P.why === 'bridge' ? 2 : P.why === 'follow' ? 26 : 6, P.why === 'burn' || P.why === 'freeze' ? bst : null);
     if (p.id === ph.frost) {
       if (P.hold) out.act = true;
       else if (P.tap && wizBrainTap(bst, 'frost', 0.6)) { out.left = out.right = false; out.act = 'tap'; }

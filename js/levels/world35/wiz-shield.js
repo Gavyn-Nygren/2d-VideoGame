@@ -18,7 +18,7 @@
 
    HALLS (WIZSH_HALLS: where each begins and how wide it is; a gate at its end opens when it is won)
      1 the Suits        two suits of armor fling sparks. 3 bolts in the glowing chest gem and one falls in a heap.
-     2 the Fireplace    (ph.dragon) a stone dragon's fireplace. It breathes in for WIZSH.fire.inhale s (the gem in its throat
+     2 the Fireplace    (ph.dragon) a stone dragon's fireplace. It breathes in for WIZSH.fire.inhale s (longer when nobody hits it) (the gem in its throat
                         shows: 6 bolts), then blows a sheet of fire down the hall as far as the nearest pillar: be behind
                         one, or in the bubble (it drains faster in the fire; the thick patch forward halves that), then rests.
                         Beaten, it yawns and the way on goes through its mouth.
@@ -246,17 +246,20 @@ function wizShArmors(st, dt) {
 function wizShSpark(ph, a, g) { const K = WIZSH, d = Math.hypot(a.tx - g.x, a.ty - g.y) || 1; ph.shots.push({ kind: 'spark', x: g.x, y: g.y, vx: (a.tx - g.x) / d * K.spark, vy: (a.ty - g.y) / d * K.spark, from: a, t: 0 }); Sfx.play('wizShSpark'); }
 
 /* ---------- hall 2: the dragon's fireplace ---------- */
+// how long it breathes in: longer after every breath that let fewer than two sparks through (slow players get their chance;
+// from the third such breath on the old dragon also tires by itself, one pip a breath)
+const wizShBreath = d => WIZSH.fire.inhale + 0.35 * Math.min(4, d.deep || 0);
 function wizShDragon(st, dt) {
   const ph = st.ph, d = ph.dragon, K = WIZSH.fire, ps = G.players, c = wizShC(ph);
   d.t += dt; d.flash = Math.max(0, d.flash - dt); d.reach = d.x;
-  if (d.mode === 'rest') { if (d.t > K.rest) { d.mode = 'inhale'; d.t = 0; Sfx.play('wizShInhale'); for (const p of ps) wizWarn(st, p.id, K.inhale); } }
-  else if (d.mode === 'inhale') { if (d.t > K.inhale) { d.mode = 'blast'; d.t = 0; Sfx.play('wizShBlast'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.2); } }
+  if (d.mode === 'rest') { if (d.t > K.rest) { d.mode = 'inhale'; d.t = 0; Sfx.play('wizShInhale'); for (const p of ps) wizWarn(st, p.id, wizShBreath(d)); } }
+  else if (d.mode === 'inhale') { if (d.t > wizShBreath(d)) { d.mode = 'blast'; d.t = 0; Sfx.play('wizShBlast'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.2); } }
   else {
     // the fire runs down the hall to the first pillar in its way
     const far = d.x - Math.min(1, d.t / 0.25) * 900, stop = ph.pillars.filter(q => q.hall === 1 && q.x1 > far).pop(), end = stop ? stop.x1 : far, k = Math.min(1, d.t / 0.25), held = ph.on && c.x + WIZSH.r > end; d.reach = held ? c.x + WIZSH.r - 6 : end;   // (a bubble stops it too: whoever is behind it is safe)
     if (held) { ph.bar -= K.drain * dt / K.blast * (ph.tilt === 'fwd' ? 1 : 2.4) * (ph.gold ? 0.5 : 1); ph.hitT = 0.1; if (ph.bar <= 0) wizShPop(st); }
     if (k >= 1) for (const p of ps) if (wizShCx(p) > d.reach + 4 && wizShCx(p) < d.x && !wizShIn(ph, p)) wizShKnock(st, p, 'Hot! Back to the pillar.');
-    if (d.t > K.blast) { d.mode = 'rest'; d.t = 0; }
+    if (d.t > K.blast) { d.mode = 'rest'; d.t = 0; if (d.hits - (d.was || 0) < 2) { d.deep = (d.deep || 0) + 1; if (d.deep > 2) { wizPop(st, d.x - 90, WIZSH.floor - 250, 'It is running out of fire!', '#ffffff', 15); wizShDragonHit(st, d); } } d.was = d.hits; }
   }
 }
 function wizShDragonHit(st, d) {

@@ -8,6 +8,7 @@
 //   away    puts the controller down for 14 to 30 s, twice in every class  mash   presses random buttons a third of the time
 //   tail    stays at the computer's heels for 8 to 20 s, then plays        lost   runs about, here and there, a third of the time
 //   holder  holds one key down for 8 to 20 s, then plays for a while       chaos  nothing but random keys for 6 to 14 s, then plays
+//   far     turns round and goes back a long way, 4 to 14 s, over whatever is there
 //   mix     another one of these every 8 to 20 s
 //   idle    presses nothing at all: the class must NOT end, and nobody may be hurt (needs no --max: 60 s are enough)
 // Usage: node tools/w35/people.js [class,class | all (each class by itself) | level (from start to finish)] [--styles=lag,slow] [--as=pip,bo]
@@ -19,7 +20,7 @@
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, flag = k => args.includes('--' + k);
-const ORDER = ['broom', 'lift', 'cauldron', 'glow', 'morph', 'size', 'frostflame', 'shield', 'portal', 'beast', 'exam', 'duel'], ALL = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'away', 'mash', 'tail', 'lost', 'holder', 'chaos', 'mix'];
+const ORDER = ['broom', 'lift', 'cauldron', 'glow', 'morph', 'size', 'frostflame', 'shield', 'portal', 'beast', 'exam', 'duel'], ALL = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'away', 'mash', 'tail', 'lost', 'holder', 'chaos', 'far', 'mix'];
 const first = args.find(a => !a.startsWith('--')) || 'all', what = first === 'all' ? ORDER : first.split(','), styles = opt('styles', ALL.join(',')).split(','), seats = opt('as', 'pip,bo').split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', 400), draw = +opt('draw', 0), shots = opt('shots', ''), every = +opt('every', 8);
 const root = path.resolve(opt('root', path.join(__dirname, '..', '..'))), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0');
 
@@ -28,7 +29,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at }) {
   window.requestAnimationFrame = () => 0; for (const k of ['overlay', 'toast']) { const e = document.getElementById(k); if (e) e.style.display = 'none'; }
   const dice = s => { s = (s >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }, game = dice(seed * 7919 + 3), R = dice(seed * 104729 + seat * 77 + name.length * 13 + name.charCodeAt(0));
   Math.random = game; const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.wizschool.test, me = seat, KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'], whole = what === 'level';
-  const STY = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'mash', 'tail', 'lost', 'holder', 'chaos'], cx = p => p.x + p.w / 2;
+  const STY = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'mash', 'tail', 'lost', 'holder', 'chaos', 'far'], cx = p => p.x + p.w / 2;
   let style = name === 'mix' ? STY[Math.floor(R() * STY.length)] : name, H; const lag = name === 'good' ? 0.2 : 0.35 + R() * 0.45, patience = 2 + R() * 3;
   const fresh = () => ({ t: 0, look: R() * 2.5, change: 8 + R() * 12, spell: 2 + R() * 3, free: true, pause: 0, next: 3 + R() * 3, wild: null, q: [], best: -1e9, bestT: 0, comply: 0, off: [8 + R() * 16, 45 + R() * 30].map(a => [a, a + 14 + R() * 16]) }); H = fresh();
   const rnd = () => ({ left: R() < 0.3, right: R() < 0.35, jump: R() < 0.35, up: R() < 0.2, down: R() < 0.2, act: R() < 0.35 });
@@ -40,6 +41,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at }) {
       const keys = o.left || o.right || o.jump || o.up || o.down || o.act, tap = o.act === 'tap' || o.jump === 'tap'; if (keys && H.idle > 0.3 && !(H.pause > 0) && !H.keep) H.pause = style === 'good' ? 0.15 + R() * 0.15 : lag * (0.7 + R() * 0.8); H.idle = keys ? 0 : (H.idle || 0) + dt;
       if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
     }
+    if (style === 'far') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 8 + R() * 14 : 4 + R() * 10; } return H.free ? o : { left: true, jump: (Math.abs(p.vx) < 20 || R() < 0.02) && Math.floor(H.t * 4) % 2 === 0, act: R() < 0.01 }; }
     if (style === 'away') return H.off.some(([a, b]) => H.t > a && H.t < b) ? {} : o;
     if (style === 'slow') { if (H.pause > 0) { H.pause -= dt; return {}; } H.next -= dt; if (H.next <= 0) { H.pause = 2 + R() * 3; H.next = 6 + R() * 7; } return !o.act && !o.down && Math.floor(H.t * 10) % 3 === 2 ? Object.assign({}, o, { left: false, right: false }) : o; }
     if (style === 'ahead') {

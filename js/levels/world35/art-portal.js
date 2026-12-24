@@ -6,7 +6,7 @@
 'use strict';
 
 const WZPORTAL = (() => {
-  const { TAU, B, A, lin, rad, poly, disc, star, put, glow } = WZA, PL = WIZPO_PLACES, Z = WZK, N = Z.clockwork, { INK, BRASS, OAK, WALNUT, sp, pen, path, oval, box, form, inside, line, lines, lg, rg, lt, dk, ball, panel, rod, iron, T } = Z, inkOn = Z.ink, bare = fn => Quill.bare(fn), { DOOR, PAINT } = N;
+  const { TAU, B, A, lin, rad, poly, disc, star, put, glow } = WZA, PL = WIZPO_PLACES, Z = WZK, N = Z.clockwork, { INK, BRASS, OAK, WALNUT, IRON, sp, pen, path, oval, box, form, inside, line, lines, lg, rg, lt, dk, ball, panel, rod, iron, T } = Z, inkOn = Z.ink, bare = fn => Quill.bare(fn), { DOOR, PAINT } = N;
   const rot = f => Math.atan2(f.ny, f.nx) + Math.PI / 2, hu = (i, k) => (hash(i, k) % 1000) / 1000, ease = u => u * u * (3 - 2 * u), GOLD = '#e6bd62';
 
   /* ---------- the night outside ---------- */

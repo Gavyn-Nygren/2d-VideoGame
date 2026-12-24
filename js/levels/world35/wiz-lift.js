@@ -168,6 +168,8 @@ function wizLiftStep(st, dt) {
       vy = vx ? 0 : -K.slab.up;
     }
     if (sl.i === 1 && ph.floor < 3) vy = 0;
+    // (floor 4: the second slab comes back to the hand-over by itself, or a rider on the first could never reach it again)
+    if (sl.i === 1 && ph.floor === 3 && sl !== s && !(rd.ground && rd.ground.slab === sl)) vx = -Math.min(K.slab.side * 0.6, (sl.x - tr.x0) / dt);
     sl.lit = sl === s && lifting ? Math.min(1, sl.lit + dt * 6) : Math.max(0, sl.lit - dt * 3);
     // (a slab still under this floor's lip, from the floor below, may rise but not sink further)
     let nx = clamp(sl.x + vx * dt, tr.x0, tr.x1), ny = clamp(sl.y + vy * dt, wizLiftHi(ph, sl.i), Math.max(wizLiftLo(ph, sl.i), sl.y));

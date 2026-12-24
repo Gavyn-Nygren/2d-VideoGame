@@ -64,7 +64,7 @@
               (only they can help themselves now), walks through, and casts DOOR at the eye
      round 3  the thunderpuff gallops in: ride it, feed it a pepper pod at the gate of arms (it charges through), and
               toss the leftover Brew into the eye at the top of its leap
-   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps all freeze at one puff and stop melting, round 2's doors last 1.8x, round 3's bottle flies by itself.
+   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps all freeze at one puff and stop melting, round 2's doors last 1.8x, round 3's bottle flies by itself. After eyeLongT (55) s in round 1 the flame reaches the eye from any ice step.
    ALL TEN SPELLS (mode 'clash', ph.cl): the Blot swells up for one last wave. Side by side they take turns, one spell each,
    all ten from the school day; each pushes it back and makes it smaller, then both hold the action together. It shrinks to a
    small embarrassed puddle with big eyes, burps out the armchair, and she pops it in a jar: "It can be the school pet."
@@ -81,7 +81,7 @@ const WIZEXAM = {
   bellEvery: 6.5,
   hall: { w: 1100, front: 800, camMax: 140, circle: 200, circleR: 46 },
   eye: { x: 840, y: 330, r: 34 },
-  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20, pieEnd: 34,
+  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20, eyeLongT: 55, pieEnd: 34,
   wave: { v: 300, h: 34, w: 46, ice: 4, frost: 170 },
   bolt: { v: 330, r: 12, flinch: 1 },
   arm: { warn: 1.1, w: 96, slam: 0.4, reach: 150 },
@@ -1252,7 +1252,7 @@ function wizExSpawn(st, dark) {
 }
 function wizExEyeStart(st) {
   const ph = st.ph, K = WIZEXAM, F = K.floor, R = wizExRoles(ph);
-  Object.assign(ph, { mode: 'eye', modeT: 0, eyeGold: false, eyeOpen: false, focus: 1, tired: false, burnT: 0, castK: [null, null], toss: null, inD: null, outD: null, sel: null, shadows: [], pies: [], pieT: K.pie.first });
+  Object.assign(ph, { mode: 'eye', modeT: 0, eyeGold: false, eyeLong: false, eyeOpen: false, focus: 1, tired: false, burnT: 0, castK: [null, null], toss: null, inD: null, outD: null, sel: null, shadows: [], pies: [], pieT: K.pie.first });
   Sfx.play('wizExRoar'); ph.roar = 1.2; if (!reduceMotion) G.shake = 0.35;
   const lift = 'Stand in the lift circle and HOLD ' + wizExKey(R.a, 'act') + ': the Lift holds its eye open!';
   wizHint(st, R.a, lift, { cpu: 'I\'ll hold its eye open!', life: 3.4 });
@@ -1284,6 +1284,7 @@ function wizExEyeStep(st, dt) {
   ph.eyeOpen = lifting;
   // (a long fight at the eye: gold help, the ice steps or the doors last much longer)
   if (ph.modeT > WIZEXAM.eyeGoldT && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ['Gold frost! One puff freezes every step, and they never melt.', 'Gold chalk! Your doors last much longer.', 'Gold bottle! It flies into the open eye all by itself.'][ph.round])) ph.eyeGold = true;
+  if (ph.round === 0 && !ph.eyeLong && ph.modeT > WIZEXAM.eyeLongT) { ph.eyeLong = true; wizNews(st, 'Gold flame! It reaches the eye from any ice step.', false, 3.6); Sfx.play('wizDing'); }
   L.pendingAct = false; L.shield = !lOn && !!L.input.act && ph.down[L.id] <= 0; S.shield = false;
   wizExPies(st, dt, L, lifting);
   const sol = wizExHallSolids(ph);
@@ -1305,7 +1306,8 @@ function wizExPies(st, dt, L, lifting) {
   ph.pies = ph.pies.filter(q => !q.dead);
 }
 // round 1: FROST the ink falls into steps, climb, FLAME the eye
-const wizExFlameReach = (ph, S) => S.face > 0 && ph.eye.x > wizExCx(S) && wizExCx(S) + 6 + WIZFF.jet >= ph.eye.x - WIZEXAM.eye.r && Math.abs(ph.eye.y - (S.y + S.h / 2)) < 80;
+// (ph.eyeLong, after WIZEXAM.eyeLongT s: a gold flame that reaches the eye from every ice step)
+const wizExFlameReach = (ph, S) => S.face > 0 && ph.eyeLong && S.grounded && ph.steps.includes(S.ground) || S.face > 0 && ph.eye.x > wizExCx(S) && wizExCx(S) + 6 + WIZFF.jet >= ph.eye.x - WIZEXAM.eye.r && Math.abs(ph.eye.y - (S.y + S.h / 2)) < 80;
 function wizExR1(st, dt, S, sol) {
   const ph = st.ph, F = WIZEXAM.floor, life = ph.eyeGold ? 1e6 : WIZFF.pillar * (wizHasGold(st, 'hall0') ? 1.6 : 1);
   for (const s of ph.steps) if (s.ice > 0) { const was = s.ice; s.ice = Math.max(0, was - dt); if (was > WIZFF.crack && s.ice <= WIZFF.crack) Sfx.play('wizFFCrack'); if (s.ice <= 0) Sfx.play('wizFFMelt'); }
@@ -1494,7 +1496,7 @@ function wizExClash(st, dt) {
   c.push = Math.min(c.push, 1);
 }
 function wizExReady(ph, S) {
-  if (ph.round === 0) { const top = ph.steps[2]; return S.grounded && S.ground === top; }
+  if (ph.round === 0) { const top = ph.steps[2]; return S.grounded && (S.ground === top || ph.eyeLong && ph.steps.includes(S.ground)); }
   if (ph.round === 1) return (S.grounded && S.ground === ph.ledgeH) || wizExNearEye(ph, S);
   const u = ph.puff; return !!(u && u.rider && (u.mode === 'charge' || u.mode === 'leap'));
 }
@@ -1541,9 +1543,9 @@ function wizExHallPlan(st) {
   if (ph.round === 0) {
     const k = ph.steps.findIndex(s => S.grounded && S.ground === s);
     if (!S.grounded) P = { why: 'air', x: sx };   // (mid-jump: straight up through the step above)
-    else if (k === 2) {
-      P = { why: 'flame', x: ph.steps[2].x0 + 75, face: 1, hold: ph.eyeOpen, cast: 'flame', say: 'FLAME the eye: hold ' + wizExKey(S.id, 'act') + ' while it\'s open!' };
-      if (!ph.eyeOpen && ph.steps[2].ice < 3.5) P.tap = 'act';   // (the eye is shut: the action freezes the step again)
+    else if (k === 2 || k >= 0 && ph.eyeLong) {
+      P = { why: 'flame', x: ph.steps[k].x0 + 75, face: 1, hold: ph.eyeOpen, cast: 'flame', say: 'FLAME the eye: hold ' + wizExKey(S.id, 'act') + ' while it\'s open!' };
+      if (!ph.eyeOpen && ph.steps[k].ice < 3.5) P.tap = 'act';   // (the eye is shut: the action freezes the step again)
     }
     else {
       const nx = ph.steps[k + 1], cur = k >= 0 ? ph.steps[k] : null;

@@ -137,8 +137,15 @@ function wizFFFreezeAt(st, x) {
   if (!o) return false;
   const i = Math.floor((x - o.x0) / WIZFF.tile);
   if (i < 0 || i >= o.n) return false;
-  const was = o.ice[i] > 0; o.ice[i] = wizFFIceLife(st);
+  const was = o.ice[i] > 0; o.ice[i] = Math.max(o.firm > 0 ? o.ice[i] : 0, wizFFIceLife(st));
   return !was;
+}
+// a pool that both have crossed freezes over for good, slab by slab from the far bank, so that whoever walks back can
+// always come home (pool.firm = the time since)
+const WIZFF_FIRM = 1e6, wizFFFirmAge = (o, i) => o.firm - (o.n - 1 - i) * 0.07;
+function wizFFFirm(pc, dt) {
+  const o = pc.pool, K = WIZFF, d = pc.island; o.firm = (o.firm || 0) + dt;
+  for (let i = 0; i < o.n; i++) { const x = o.x0 + i * K.tile; if (o.ice[i] < WIZFF_FIRM && wizFFFirmAge(o, i) >= 0 && !(d && x + K.tile > d.x0 && x < d.x1)) o.ice[i] = WIZFF_FIRM; }
 }
 // FROST's press (or a held step): the tile ahead and underfoot, and whatever frost answers nearby
 function wizFFFrost(st, p, press) {
@@ -174,7 +181,7 @@ function wizFFFlame(st, p, dt) {
       if (r.burn >= K.burn) { r.off = true; wizStats(st).burns++; Sfx.play(r.kind === 'thorn' ? 'wizFFBurn' : 'wizFFMelt'); wizPop(st, (r.x0 + r.x1) / 2, r.y0 + 20, r.kind === 'thorn' ? 'Crackle!' : 'Drip drip!', '#ffb070', 16); }
     }
   }
-  for (const o of ph.pools) for (let i = 0; i < o.n; i++) {
+  for (const o of ph.pools) if (!(o.firm > 0)) for (let i = 0; i < o.n; i++) {
     const t0 = o.x0 + i * K.tile;
     if (p.x + p.w > t0 && p.x < t0 + K.tile) continue;   // (never the slab under FLAME's own feet)
     if (o.ice[i] > 0 && t0 + K.tile > a && t0 < b && F > y0 - 30 && F < y1 + 30) { o.ice[i] = 0; puff(t0 + 20, F, 5, 'rgba(220,240,255,0.8)'); Sfx.play('wizFFMelt'); }
@@ -408,7 +415,7 @@ function wizFFPlan(st) {
   const gp = wizFFGeyserPc(ph);
   if (gp) pc = gp;
   // somebody is back before a pool they had crossed (its ice is long gone): bridge that one again
-  const bk = !gp && ph.pieces.find(q => q.pool && q !== pc && q.pool.x1 < (pc.flag || 1e9) && Math.max(fcx, lcx) < q.pool.x1 + 20 && Math.min(fcx, lcx) < q.pool.x1 - 4);
+  const bk = !gp && ph.pieces.find(q => q.pool && !(q.pool.firm > 0) && q !== pc && q.pool.x1 < (pc.flag || 1e9) && Math.max(fcx, lcx) < q.pool.x1 + 20 && Math.min(fcx, lcx) < q.pool.x1 - 4);
   if (bk) pc = bk;
   let A = { why: 'walk', x: fcx + 200 }, B = { why: 'walk', x: lcx + 200 };   // A: FROST, B: FLAME
   const near = Math.abs(fcx - lcx) < 90;
@@ -499,7 +506,8 @@ function wizFFStep(st, dt) {
   if (st.idle) { wizFFCoast(st, dt); return; }
   if (ph.done) { if (ride) wizFFRunStep(st, dt); wizFFCam(st, dt); return; }
   // the ice melts, the plant thaws
-  for (const o of ph.pools) for (let i = 0; i < o.n; i++) if (o.ice[i] > 0) { const was = o.ice[i]; o.ice[i] = Math.max(0, o.ice[i] - dt); if (was > K.crack && o.ice[i] <= K.crack) Sfx.play('wizFFCrack'); }
+  for (const pc of ph.pieces.slice(0, ph.pc)) if (pc.pool && !(ph.gulp && ph.gulp.mode !== 'gone' && pc.pool.x0 >= ph.gulp.x0)) wizFFFirm(pc, dt);
+  for (const o of ph.pools) for (let i = 0; i < o.n; i++) if (o.ice[i] > 0 && !(o.firm > 0)) { const was = o.ice[i]; o.ice[i] = Math.max(0, o.ice[i] - dt); if (was > K.crack && o.ice[i] <= K.crack) Sfx.play('wizFFCrack'); }
   for (const pc of ph.pieces) {
     if (pc.geyser && pc.geyser.ice > 0) pc.geyser.ice = Math.max(0, pc.geyser.ice - dt);
     if (pc.plant) pc.plant.frozen = Math.max(0, pc.plant.frozen - dt);

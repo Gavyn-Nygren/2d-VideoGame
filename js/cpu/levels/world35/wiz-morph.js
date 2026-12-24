@@ -46,7 +46,7 @@ function wizMorphBrainShift(bst, p, out, S, P) {
   if (ph.fl) { if (P.y != null) { if (ph.fl.y < P.y - 10) out.down = true; else if (ph.fl.y > P.y + 10) out.up = true; } return out; }
   const go = tx => { if (Math.abs(tx - cx) > 5) { if (tx > cx) out.right = true; else out.left = true; } };
   const jumpPress = () => { if (!bst.jp) out.jump = true; bst.jp = !bst.jp; };
-  const o = P.ob || wizMorphOb(ph);
+  const o = P.ob || wizMorphAt(ph);
   if (P.why === 'wait') {
     if (shape === 'plain' || shape === 'fish' || p.grounded === false && shape === 'frog') bst.jp = false;
     if (shape === 'plain' && o && !o.done) go(wizMorphStage(o));
