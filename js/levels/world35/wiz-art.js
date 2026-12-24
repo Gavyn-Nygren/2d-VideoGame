@@ -35,26 +35,25 @@ const WZA = (() => {
   const SP = k => WIZ_SPELLS[k] || WIZ_SPELLS.zoom;
 
   /* ---------- backdrops ---------- */
+  // (two scenes: the first one's land sinks out of the picture while the second one's comes up; only skies and clouds fade into each other)
   function back(list, camX, fy = 0, o = {}) {
-    const t = reduceMotion ? 0 : G.clock, L = typeof list === 'string' ? [[list, 1]] : list; G.camX = 0;
-    L.forEach(([name, a], n) => {
-      if (a <= 0.003) return; const b = Backdrop.get(name); ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H);
-      if (b.S.liveSky) { ctx.save(); b.S.liveSky(t, camX, a); ctx.restore(); ctx.globalAlpha = a; }
-      for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * (b.S.clouds.speed || 4)) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9 + fy * 0.05, q.w, q.h);
-      b.layers.forEach((q, k) => {
-        const w = q.w, up = q.L.tall || 0, s = 1.04 + q.L.par * 0.14, dy = cl(fy, -200, 1600) * q.L.par, ox = -(((camX * q.L.par) % w) + w) % w * s, y0 = H - H * s + dy + 10;
-        for (let x = ox; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, y0 - up * s, w * s + 0.6, (H + up) * s);
-        if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; else if (X < -200) X += w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); ctx.globalAlpha = a; }
-      });
-      if (o.over && n === L.length - 1) o.over(t);
-    });
-    ctx.globalAlpha = 1; return true;
+    const t = reduceMotion ? 0 : G.clock, L = (typeof list === 'string' ? [[list, 1]] : list).filter(q => q[1] > 0.003).map(([name, a]) => ({ b: Backdrop.get(name), a })), f = L.length > 1 ? L[1].a : 0, none = Quill.none, ease = (x, a, b) => { const u = cl((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); }; G.camX = 0;
+    if (!L.length) return true; if (L[0].b.sky === none) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } // (still being painted)
+    for (const { b, a } of L) { ctx.globalAlpha = a; if (b.sky !== none) ctx.drawImage(b.sky, 0, 0, W, H); if (b.S.liveSky) { ctx.save(); b.S.liveSky(t, camX, a); ctx.restore(); } }
+    L.forEach(({ b, a }, n) => { ctx.globalAlpha = n ? a : 1 - f; for (const q of b.clouds) if (q.cv !== none) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * (b.S.clouds.speed || 4)) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9 + fy * 0.05, q.w, q.h); });
+    ctx.globalAlpha = 1;
+    L.forEach(({ b }, n) => { const sink = n ? (1 - ease(f, 0.3, 1)) * 430 : ease(f, 0, 0.72) * 430; if (sink > 425) return; b.layers.forEach((q, k) => {
+      if (q.cv === none) return; const w = q.w, up = q.L.tall || 0, s = 1.04 + q.L.par * 0.14, dy = cl(fy, -200, 1600) * q.L.par, ox = -(((camX * q.L.par) % w) + w) % w * s, y0 = H - H * s + dy + 10 + sink;
+      for (let x = ox; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, y0 - up * s, w * s + 0.6, (H + up) * s);
+      if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; else if (X < -200) X += w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); }
+    }); });
+    if (o.over) o.over(t); return true;
   }
   // one picture w x h that repeats sideways and up and down, sliding at `par` of the camera's speed. o: { x, y } where it starts
   function wall(key, w, h, par, cam, paint, o = {}) {
-    const sp = spr('wall' + key, w, h, 0, 0, c => { c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); paint(c, w, h); c.restore(); }, o.k || 1.01);
+    const sp = spr('wall' + key, w + 2, h + 2, 0, 0, c => paint(c, w, h), o.k || 1.01); // (a little over the edge, so that no hair-thin gap shows between two)
     const ox = -((((cam.x * par - (o.x || 0)) % w) + w) % w), oy = -((((cam.y * par - (o.y || 0)) % h) + h) % h);
-    for (let y = oy; y < H; y += h) for (let x = ox; x < W; x += w) blitSprite(sp, Math.round(x), Math.round(y));
+    for (let y = oy; y < H; y += h) for (let x = ox; x < W; x += w) blitSprite(sp, x, y);
   }
 
   /* ---------- the school: stone, towers, windows (painted with the pen: ink-kit.js) ---------- */
