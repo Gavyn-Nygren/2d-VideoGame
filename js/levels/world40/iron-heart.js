@@ -21,7 +21,7 @@
    is right; the pendulums stop; the pedal never bucks.
    Rivets: 8, two along each leg's good route.   Stats (st.stats.heart): crushes, dead ends.   Names: ironHeart*. */
 const IRONHEART = {
-  lvl: 360, levels: 4, carHW: 46, step: 110, move: 0.4, rows: [-240, -150, -60],
+  lvl: 360, levels: 4, carHW: 46, step: 110, stub: 130, move: 0.4, rows: [-240, -150, -60],
   // per leg: the good rail at junction 1 and 2 (0 top, 1 middle, 2 bottom) and which of the others is the crusher
   legs: [
     { j1: 0, c1: 1, j2: 2, c2: 0 },
@@ -67,7 +67,7 @@ function ironHeartSetup(st, L) {
   ph.safeX = [0, 0];
   st.cam = { x: 0, y: -470 };
   const bx = [ironHeartBooth(0).lever, g.xd - 40];
-  G.players.forEach((p, k) => Object.assign(p, { x: bx[k === ph.first ? 0 : 1] - p.w / 2 - st.cam.x, y: -p.h - st.cam.y, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
+  G.players.forEach((p, k) => Object.assign(p, { x: bx[k === ph.first ? 0 : 1] - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   const rv = [];
   for (let k = 0; k < 4; k++) { const g2 = ironHeartLeg(k); rv.push([g2.xd + 110 * g2.dir, g2.rows[g2.L.j1] - 26], [g2.xd + 330 * g2.dir, g2.rows[g2.L.j2] - 74]); }
   ironRivetsSetup(st, rv);
@@ -80,11 +80,6 @@ function ironHeartSetup(st, L) {
   ph.solids.push(ph.carSolid, ...ph.lifts.map(l => l.solid));
   ph.pedal = { x0: K.core.pedal - K.core.pedalW / 2, x1: K.core.pedal + K.core.pedalW / 2, y0: -K.lvl * 4 - 2, y1: -K.lvl * 4 + 6, kind: 'pedal', up: 0 };
   ph.solids.push(ph.pedal);
-  ph.prep = [];
-  for (let k = 0; k < 4; k++) ph.prep.push(() => IRON_ART.heartWall(k));
-  for (let k = 0; k < 4; k++) ph.prep.push(() => IRON_ART.heartRails(k));
-  ph.prep.push(() => IRON_ART.heartCatwalk(), () => IRON_ART.signalBooth(1), () => IRON_ART.signalBooth(-1), () => IRON_ART.carriage(), () => IRON_ART.chainLift(), () => IRON_ART.gear(70, 14), () => IRON_ART.gear(120, 22),
-    () => IRON_ART.gear(46, 10), () => IRON_ART.pendulumBob(), () => IRON_ART.gearHeart(), () => IRON_ART.escapePedal(), () => IRON_ART.crusherJaw());
 }
 
 /* --- the clock --- */
@@ -115,13 +110,12 @@ function ironHeartStep(st, dt) {
   ironHeartCore(st, dt);
   ironHeartCamera(st, dt);
   ironRivetsStep(st, dt);
-  ironHeartHints(st);
 }
 // what happens on each tick
 function ironHeartTick(st) {
   const ph = st.ph, K = IRONHEART, c = ph.car;
   Sfx.play(ph.tickN % 2 ? 'ironheartTick' : 'ironheartTock');
-  ironWord(st, ph.tickN % 2 ? 'tick' : 'tock', 480 + (ph.tickN % 2 ? -1 : 1) * 380, st.cam.y + 96, 15, { life: 0.7, rise: 6, grow: 0.2, fill: null, col: '#efe8d8', key: 'tick' });
+  { const g = ironHeartLeg(Math.min(3, ph.leg)), s = ph.tickN % 2 ? -1 : 1; if (ph.leg < 4) ironWord(st, ph.tickN % 2 ? 'tick' : 'tock', 480 - g.dir * 70 + s * 48, g.y0 - 312, 13, { life: 0.7, rise: 5, grow: 0.2, fill: 'cream', key: 'tick' }); }
   // the lifts: step 120 px a tick toward where they are going
   for (const l of ph.lifts) {
     l.fy = l.y; l.ty = l.y;
@@ -168,12 +162,12 @@ function ironHeartTick(st) {
     if (c.at.j === 1) {
       const a = { x: g.xd, y: g.rows[r] };
       if (r !== 1) ironHeartSteps({ x: c.x, y: c.y }, a, c.ahead);
-      ironHeartSteps(a, { x: fate === 'ok' ? g.j2x : g.xd + 170 * g.dir, y: g.rows[r] }, c.ahead);
+      ironHeartSteps(a, { x: fate === 'ok' ? g.j2x : g.xd + IRONHEART.stub * g.dir, y: g.rows[r] }, c.ahead);
     } else {
       const a = { x: g.j2x, y: g.rows[r] };
       if (Math.abs(a.y - c.y) > 1) ironHeartSteps({ x: c.x, y: c.y }, a, c.ahead);
       if (fate === 'ok') { ironHeartSteps(a, { x: g.xe, y: g.rows[r] }, c.ahead); ironHeartSteps({ x: g.xe, y: g.rows[r] }, { x: g.xe, y: g.y0 - IRONHEART.lvl }, c.ahead); }
-      else ironHeartSteps(a, { x: g.j2x + 170 * g.dir, y: g.rows[r] }, c.ahead);
+      else ironHeartSteps(a, { x: g.j2x + IRONHEART.stub * g.dir, y: g.rows[r] }, c.ahead);
     }
     const last = c.ahead[c.ahead.length - 1];
     if (fate !== 'ok') last.end = fate;
@@ -347,167 +341,54 @@ function ironHeartNeed(st) {
   const ph = st.ph, c = ph.car, g = ironHeartLeg(Math.min(3, ph.leg));
   return c.mode === 'run' && c.jDone >= 1 ? g.L.j2 : g.L.j1;
 }
-function ironHeartHints(st) {
-  const ph = st.ph, P = ironHeartPlan(st);
-  for (const id of [0, 1]) {
-    const s = P[id] && P[id].say;
-    if (s && ph['said' + id] !== s) { ph['said' + id] = s; ironHint(st, id, s, { life: 3, cpu: '' }); }
-    if (!s) ph['said' + id] = null;
-  }
+/* --- drawing (the pictures: IHE, ink-heart.js) --- */
+function ironHeartAsks(st) {
+  const ph = st.ph, K = IRONHEART, C = K.core, y4 = -K.lvl * 4, P = ironHeartPlan(st), c = ph.car, core = ph.core; if (core.st === 'lift') return null;
+  return G.players.map((p, id) => {
+    const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
+    if (!p.alive || !w) return null;
+    if (w === 'ctrl') { const y = ironHeartBooth(q.k).y; if (!p.inBooth) return pt(q.x, y - 128, 'Signal lever'); const need = ironHeartGold(st) ? Math.sign(q.need - ph.lever[q.k]) : 0; return !p.input.act ? ['act', 'Hold the lever'] : need ? [need < 0 ? 'up' : 'down', 'This way'] : ph.leg < 2 ? ['act', '+ up or down: pick a rail'] : null; }
+    if (w === 'board') return c.mode !== 'board' ? null : Math.abs(cx - q.x) > K.carHW ? pt(q.x, ironHeartLeg(ph.leg).y0 - 52, 'Get on') : null;
+    if (w === 'lift') { const l = ph.lifts[q.k]; return p.grounded && p.ground === l.solid ? null : pt(q.x, l.y - 132, l.st === 'down' ? 'Get on the lift' : 'Lift'); }
+    if (w === 'ride') { const g = ironHeartLeg(ph.leg), d = ironHeartPend(st, Math.max(1, ph.leg)); return ph.leg > 0 && !ironHeartGold(st) && Math.abs(c.x - d.px) < 6 && Math.abs(c.y - g.rows[g.L.j2]) < 6 && ph.tickT > 0.32 && ph.tickT < 0.66 ? ['jump', 'Jump!'] : null; }
+    if (w === 'pedal') return p.ground !== ph.pedal && p.grounded ? pt(q.x, y4 - 62, 'Stand on the pedal') : core.tell ? ['jump', 'It bucks: jump!'] : null;
+    if (w === 'nut') return Math.abs(cx - q.x) > 34 ? pt(q.x, y4 - 84, 'The nut') : ['act', core.turning ? 'Hold: unscrew it' : 'Hold while ' + NAMES[1 - id] + ' is on the pedal'];
+    if (w === 'carry') return Math.abs(cx - C.heart) > C.grab ? pt(q.x, y4 - 60, 'Grab the heart') : ['act', 'Hold together!'];
+    return null;
+  });
 }
-
-/* --- drawing (dark paper) --- */
-function ironHeartDrawBack(st) {
-  const ph = st.ph, K = IRONHEART, cy = st.cam.y;
-  ironScreen(st, () => SKETCH.paper(ctx, 'dark'));
-  for (let k = 0; k < 4; k++) { const y = 60 - 540 * (k + 1); if (y > cy + H || y + 540 < cy) continue; SKETCH.blit(ctx, IRON_ART.heartWall(k), 0, y); }
-  // the heart beats once a tick: the light behind the gears swells with it, redder the higher you are
-  const notch = ph.tickN + Math.min(1, ph.tickT / 0.25), beat = 0.6 + 0.4 * Math.exp(-ph.tickT * 4), up = clamp((-60 - cy) / 1500, 0, 1);
-  const mix = (a, b) => Math.round(a + (b - a) * up), hot = mix(120, 255) + ',' + mix(176, 128) + ',' + mix(168, 62);
-  SKETCH.glow(ctx, 480, cy + 40, 560, hot, 0.3 * beat);
-  for (const [x, y, s] of [[960, -760, -1], [0, -1400, 1], [960, -240, -1]]) if (y > cy - 420 && y < cy + H + 60) IRON_LIGHT.shaft(ctx, [[x, y - 90], [x + s * 6, y - 20], [x + s * 520, y + 330], [x + s * 330, y + 330]], '176,208,226', 0.3);
-  // far gears, dim and slow, for depth
-  for (const [x, y, r, n, s] of [[330, -520, 120, 22, -1], [900, -940, 120, 22, 1], [420, -1240, 120, 22, 1], [120, -1720, 120, 22, -1], [560, -140, 70, 14, 1], [300, -1560, 70, 14, 1]]) {
-    if (y + r * 1.4 < cy || y - r * 1.4 > cy + H) continue;
-    SKETCH.blit(ctx, IRON_ART.gear(r, n), x, y, { rot: s * G.clock * 0.05, sx: 1.4, sy: 1.4, alpha: 0.22 });
-  }
-  // the big gears behind, turning a notch each tick, each with warm light behind it
-  for (const [x, y, r, n, s] of [[120, -300, 120, 22, 1], [840, -620, 70, 14, -1], [700, -980, 120, 22, 1], [160, -1300, 70, 14, -1], [620, -1680, 120, 22, -1], [860, -1200, 46, 10, 1], [60, -820, 46, 10, -1]]) {
-    if (y + r < cy || y - r > cy + H) continue;
-    SKETCH.glow(ctx, x, y, r * 1.9, '255,190,96', 0.34 * beat);
-    SKETCH.blit(ctx, IRON_ART.gear(r, n), x, y, { rot: s * notch * (Math.PI * 2 / n), alpha: 0.9 });
-  }
-  for (let k = 0; k < 4; k++) { const g = ironHeartLeg(k); if (g.y0 - 420 > cy + H || g.y0 + 60 < cy) continue; SKETCH.blit(ctx, IRON_ART.heartRails(k), 0, g.y0 - 480); }
+function ironHeartHero(st, p) {
+  const ph = st.ph, C = IRONHEART.core, c = ph.core, cx = p.x + p.w / 2, y4 = -IRONHEART.lvl * 4, up = p.y + p.h < y4 + 4;
+  if (c.st === 'lift') return { pose: 'cheer', mood: 'wow', gaze: [cx < C.heart ? 0.7 : -0.7, -0.9], face: cx < C.heart ? 1 : -1 };
+  if (p.inBooth && p.input.act) { const b = ironHeartBooth(ironHeartLevelOf(st, p)), d = b.left ? 1 : -1, a = (ph.show || [])[b.k] || 0, x = b.lever + d * (50 - Math.cos(a) * 34) - cx, y = -18 + Math.sin(a) * 34; return { hands: [[x - 3, y], [x + 2, y + 3]], face: d, tilt: d * (a * 0.12), mood: 'fierce', gaze: [d, -0.3] }; }
+  if (ph.aboard[p.id] && ph.car.mode !== 'board') return p.grounded ? { hands: [[-14, -10], [14, -10]], mood: ph.car.mode === 'back' ? 'scared' : 'happy' } : { mood: 'wow' };
+  if (up && c.st === 'on' && p.input.act && Math.abs(cx - C.nut) < 34) { const d = cx < C.nut ? 1 : -1, x = C.nut - cx, y = -40 + c.prog / C.need * 26, w = Math.sin(c.prog * 9) * 12; return { hands: [[x - 9 + w, y + 3], [x + 9 + w, y + 3]], face: d, tilt: Math.sin(c.prog * 9) * 0.12, mood: 'fierce' }; }
+  if (up && c.st === 'carry' && p.input.act && Math.abs(cx - C.heart) < C.grab) return { pose: 'carry', mood: 'fierce', face: cx < C.heart ? 1 : -1 };
+  return null;
 }
-function ironHeartDraw(st) {
-  const ph = st.ph, K = IRONHEART, d = SKETCH.live(ctx, 6250, SKETCH.boil()), cy = st.cam.y, c = ph.car;
-  d.dark = true;
-  // catwalks, booths, lifts
-  for (let k = 0; k <= 4; k++) {
-    const y = -K.lvl * k;
-    if (y < cy - 40 || y > cy + H + 40) continue;
-    if (k > 0) SKETCH.blit(ctx, IRON_ART.heartCatwalk(), 0, y);
-    if (k < 4) ironHeartDrawBooth(st, d, k);
-  }
-  for (const l of ph.lifts) {
-    if (l.base < cy - 40 || l.base - K.lvl > cy + H) continue;
-    d.stroke([[l.x - 26, l.base - K.lvl - 60], [l.x - 26, l.y]], { w: 1.2, col: '#efe8d8', sh: 0, alpha: 0.7 });
-    d.stroke([[l.x + 26, l.base - K.lvl - 60], [l.x + 26, l.y]], { w: 1.2, col: '#efe8d8', sh: 0, alpha: 0.7 });
-    SKETCH.blit(ctx, IRON_ART.chainLift(), l.x, l.y);
-    if (ph.leg > l.k && l.st === 'down') d.word('UP', l.x, l.y - 40, 12, { align: 'center', col: IRON_P.core, w: 1.8 });
-  }
-  // the next junction's signal: an arrow to the rail the lever picks (gold: the right one glows)
-  if (ph.leg < 4) ironHeartDrawSignals(st, d);
-  // pendulums
-  for (let k = 1; k < 4; k++) {
-    const q = ironHeartPend(st, k);
-    if (q.py > cy + H || q.by < cy - 40) continue;
-    d.stroke([[q.px, q.py], [q.bx, q.by]], { w: 2.4, col: '#efe8d8', sh: 0 });
-    d.ellipse(q.px, q.py, 5, 5, { fill: IRON_P.ironLight, w: 1.4, col: '#efe8d8' });
-    SKETCH.blit(ctx, IRON_ART.pendulumBob(), q.bx, q.by, { rot: -q.a });
-  }
-  // crusher jaws on the crusher rails (slam when the carriage gets there)
-  for (let k = 0; k < 4; k++) {
-    const g = ironHeartLeg(k);
-    if (g.y0 - 420 > cy + H || g.y0 + 60 < cy) continue;
-    for (const [j, r] of [[1, g.L.c1], [2, g.L.c2]]) {
-      const x = (j === 1 ? g.xd : g.j2x) + 170 * g.dir, y = g.rows[r];
-      const A = ph.crushAnim, hit = A && Math.abs(A.x - x) < 4 && Math.abs(A.y - y) < 4 ? Math.max(0, 1 - Math.abs(A.t - 0.15) / 0.5) : 0;
-      const shut = Math.min(1, hit * 1.6), shake = hit > 0.5 ? (Math.random() - 0.5) * 2 : 0;
-      SKETCH.blit(ctx, IRON_ART.crusherJaw(), x + shake, y - 108 + shut * 26);   // a press from above
-      if (hit > 0.4) ironWordOnce(st, 'KRUNCH', x, y - 60);
-    }
-  }
-  if (ph.crushAnim) { ph.crushAnim.t += 1 / 60; if (ph.crushAnim.t > 0.8) ph.crushAnim = null; }
-  // the carriage
-  SKETCH.blit(ctx, IRON_ART.carriage(), c.x, c.y);
-  if (c.mode === 'back') d.speed(c.x, c.y - 20, 0, 0, 3, { spread: 30, w: 1, col: '#efe8d8', alpha: 0.6 });
-  // the core room
-  ironHeartDrawCore(st, d);
-}
-function ironWordOnce(st, t, x, y) { const ph = st.ph; if (ph.wordAt === ph.crushAnim) return; ph.wordAt = ph.crushAnim; ironWord(st, t + '!', x, y, 24, { life: 0.9, rise: 14 }); }
-function ironHeartDrawBooth(st, d, k) {
-  const ph = st.ph, b = ironHeartBooth(k), lv = ph.lever[k];
-  SKETCH.blit(ctx, IRON_ART.signalBooth(b.left ? 1 : -1), b.lever, b.y);
-  // the lever: a long handle in a notched quadrant, top / middle / bottom
-  const a = [-0.75, 0, 0.75][lv], sd = b.left ? 1 : -1, hx = b.lever + 18 * sd, hy = b.y - 30;
-  d.stroke([[hx, hy], [hx + sd * Math.cos(a) * 36, hy + Math.sin(a) * 36]], { w: 3.2, col: '#efe8d8', sh: 0 });
-  d.ellipse(hx + sd * Math.cos(a) * 38, hy + Math.sin(a) * 38, 5, 5, { fill: IRON_P.rust, w: 1.4, col: '#efe8d8' });
-  // three signal lamps on the booth roof: the lit one is the rail picked
-  for (let r = 0; r < 3; r++) {
-    const lx = b.lever + (b.left ? -30 : 30), ly = b.y - 168 + r * 18, on = r === lv;
-    if (on) SKETCH.glow(ctx, lx, ly, 22, '255,200,90', 0.45);
-    d.ellipse(lx, ly, 6, 6, { fill: on ? IRON_P.core : '#3a332f', w: 1.3, col: '#efe8d8' });
-  }
-  if (k === ph.leg && ph.leg < 4) d.word(String(k + 1), b.lever + (b.left ? 30 : -30), b.y - 156, 14, { align: 'center', col: '#efe8d8', w: 2 });
-}
-function ironHeartDrawSignals(st, d) {
-  const ph = st.ph, c = ph.car, g = ironHeartLeg(ph.leg), need = ironHeartNeed(st), lv = ph.lever[ph.leg];
-  const past1 = c.mode === 'run' && c.jDone >= 1;
-  const jx = past1 ? g.j2x : g.xd, jy = past1 ? g.rows[g.L.j1] : g.rows[1];
-  // the rail the lever picks out of the next junction, lit along its whole length (where it goes is for the
-  // controller to read: a crusher, an END, or on)
-  const r = lv, jx2 = g.j2x, endX = past1 ? (r === g.L.j2 ? g.xe : jx2 + 170 * g.dir) : (r === g.L.j1 ? jx2 : g.xd + 170 * g.dir);
-  const pts = [[jx, jy], [jx, g.rows[r]], [endX, g.rows[r]]];
-  if (past1 && r === g.L.j2) pts.push([g.xe, g.y0 - IRONHEART.lvl]);
-  const lift = 36, pulse = 0.55 + 0.25 * Math.sin(ph.t * 6);
-  ctx.save(); ctx.globalAlpha = pulse;
-  d.stroke(pts.map(([x, y]) => [x, y + lift]), { w: 7, col: 'rgba(244,198,60,0.55)', sh: 0, p: [1, 1, 1] });
-  ctx.restore();
-  d.stroke(pts.map(([x, y]) => [x, y + lift]), { w: 2, col: IRON_P.coreHot, sh: 0 });
-  const dir = g.dir, ty = g.rows[r] + lift;
-  d.stroke([[jx + 30 * dir, ty - 9], [jx + 44 * dir, ty], [jx + 30 * dir, ty + 9]], { w: 3, col: IRON_P.coreHot, sh: 0 });
-  if (ironHeartGold(st)) { const gy = g.rows[need]; SKETCH.glow(ctx, jx + 40 * dir, gy, 40, '255,210,80', 0.55); d.word('THIS ONE', jx + 70 * dir, gy - 10, 11, { align: dir > 0 ? 'left' : 'right', col: IRON_P.core, w: 1.6 }); }
-}
-function ironHeartDrawCore(st, d) {
-  const ph = st.ph, K = IRONHEART, C = K.core, c = ph.core, y4 = -K.lvl * 4, cy = st.cam.y;
-  if (y4 + 60 < cy || y4 - 480 > cy + H) return;
-  // the heart hangs on its spindle; when it stops it drops to the floor
-  const drop = c.st === 'carry' || c.st === 'lift' ? c.heartY : 0, lift = c.lift || 0;
-  const hy = y4 - 230 + drop * 150 - lift * 160;
-  if (!drop) d.stroke([[C.heart, y4 - 480], [C.heart, hy - 80]], { w: 6, col: '#6b7d70', sh: 0 });
-  const beat = c.st === 'on' ? 1 + 0.04 * Math.max(0, 1 - ph.tickT * 4) : 1;
-  SKETCH.glow(ctx, C.heart, hy, 140, '255,170,80', c.st === 'carry' || c.st === 'lift' ? 0.2 : 0.38);
-  // the spindle on down from the heart's tip to the nut at hero height (drawn first: the heart sits over it)
-  if (!drop) {
-    d.stroke([[C.nut, hy + 80], [C.nut, y4 - 34]], { w: 6, col: '#6b7d70', sh: 0 });
-    const ny = y4 - 52 + Math.min(1, c.prog / C.need) * 14, spin = c.prog * 4;
-    d.shape([[C.nut - 16, ny - 8], [C.nut + 16, ny - 8], [C.nut + 16, ny + 8], [C.nut - 16, ny + 8]], { fill: IRON_P.ochreDeep, w: 1.8, corner: 30, col: '#efe8d8' });
-    for (let i = 0; i < 6; i++) { const x = C.nut + Math.cos(spin + i * Math.PI / 3) * 16; if (Math.sin(spin + i * Math.PI / 3) > 0) d.line(x, ny - 8, x, ny + 8, { w: 1.2, col: '#efe8d8', ov: 0 }); }
-    const k = c.prog / C.need;
-    if (k > 0) d.stroke(SKETCH.ell(C.nut + 34, ny - 30, 13, 13, 24, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2), { w: 4, col: IRON_P.core, curve: true, sh: 0 });
-    d.word('NUT', C.nut - 40, ny + 4, 10, { align: 'center', col: '#efe8d8', w: 1.4 });
-  }
-  SKETCH.blit(ctx, IRON_ART.gearHeart(), C.heart, hy, { sx: beat, sy: beat, alpha: 1 - lift * 0.6 });
-  // the escapement pedal, and its linkage rod up to the heart's escape wheel
-  const up = ph.pedal.up > 0 ? -0.35 : 0;
-  if (!drop) { d.stroke([[C.pedal + 30, y4 - 14 + (up ? -12 : 0)], [C.pedal + 90, y4 - 120], [C.heart - 96, hy + 10]], { w: 3, col: '#8fa3ad', sh: 0, curve: true }); d.ellipse(C.pedal + 90, y4 - 120, 4, 4, { fill: IRON_P.ironLight, w: 1.2, col: '#efe8d8' }); }
-  SKETCH.blit(ctx, IRON_ART.escapePedal(), C.pedal, y4 - 4, { rot: up });
-  if (c.tell) { SKETCH.glow(ctx, C.pedal, y4 - 8, 50, '255,190,80', 0.5); d.word('HUP!', C.pedal, y4 - 70, 16, { align: 'center', col: IRON_P.core, w: 2 }); }
-}
-function ironHeartDrawTop(st) {
-  const ph = st.ph;
-  if (ph.core.st !== 'lift') ironScreen(st, () => SKETCH.gloom(ctx, 480, 300, 380, 900, '18,14,30', 0.22));
+// Tick sits on a balcony at the far wall with his hand on the master switch
+function ironHeartTickAt(st) {
+  const ph = st.ph, c = st.tick, k = Math.min(3, ph.leg), g = ironHeartLeg(k); if (ph.leg >= 4) { c.hidden = true; return; } c.hidden = false; c.x = g.dir > 0 ? 898 : 62; c.y = g.y0 - 190; c.face = -g.dir; c.s = 1; c.pose = ph.revWarn || ph.rev > 0 ? 'cheer' : ph.car.mode === 'run' ? 'stamp' : 'sulk'; if (c.shoutT > 0) c.pose = 'shout';
 }
 
 IRON_PHASES.heart = {
   setup(st, L) { ironHeartSetup(st, L); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironCoast(st, dt, ph.solids); },
-  step(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironHeartStep(st, dt); },
+  step(st, dt) { ironHeartStep(st, dt); ironHeartTickAt(st); if (st.ph.crushAnim && (st.ph.crushAnim.t += dt) > 0.8) st.ph.crushAnim = null; },
   plan(st) { return ironHeartPlan(st); },
   busy(st) { return st.ph.core.st === 'lift'; },
   labels() { return ['route', 'route']; },
-  hudText(st) {
-    const ph = st.ph;
-    if (ph.leg >= 4) return ph.core.st === 'carry' ? 'Carry the heart out together' : 'The gear heart: pedal and nut';
-    return 'Booth ' + (ph.leg + 1) + ' of 4  ·  Rail: ' + ['top', 'middle', 'bottom'][ph.lever[ph.leg]];
+  asks(st) { return ironHeartAsks(st); },
+  hero(st, p) { return ironHeartHero(st, p); },
+  // the whole leg: whoever works the lever has to see where every rail ends
+  eye(st) {
+    const ph = st.ph, L = Math.min(...G.players.map(p => (p.alive ? ironHeartLevelOf(st, p) : 9))), k = L > 4 ? Math.min(4, ph.leg) : L, y = -IRONHEART.lvl * k;
+    return k >= 4 ? { z: 1.18, min: 1, cx: 500, foot: y + 62, rate: 3 } : { z: 1, min: 1, cx: 480, foot: y + 74, rate: 3 };
   },
-  drawBack(st) { ironHeartDrawBack(st); },
-  draw(st) { ironHeartDraw(st); },
-  drawTop(st) { ironHeartDrawTop(st); },
+  sky(st) { IHE.skyAll(st); },
+  back(st) { IHE.back(st); },
+  draw(st) { IHE.draw(st); },
   music() { return { song: 'ironworks', amb: 'ironBelly' }; },
   stat(st) { const s = st.stats.heart; return s ? { label: 'Wrong rails', value: (s.crushes || 0) + (s.deads || 0) } : null; },
-  leave() { for (const k of ['iron:heart', 'iron:booth', 'iron:carriage', 'iron:lift', 'iron:gear', 'iron:pendulum', 'iron:gearheart', 'iron:pedal', 'iron:crusher']) SKETCH.forget(k); },
 };
 
 /* --- sounds --- */
