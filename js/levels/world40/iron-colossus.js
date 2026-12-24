@@ -170,11 +170,36 @@ function ironSay(st, text, life = IRON.sayLife, o = {}) {
   if (!cap) { Sfx.play('ironMegaphone'); if (st.tick && !st.tick.hidden && st.tick.pose !== 'ride') st.tick.shoutT = Math.min(1.4, life); }
 }
 function ironNews(st, text, gold = false, life = IRON.newsLife) { st.news = { text, gold, t: 0, life }; HUD.say(text, life); }
-function ironPop(st, x, y, text, o = {}) { y = wordRoom(st.words.filter(q => !q.screen).map(q => ({ s: q.text, x: q.x, y: q.y - q.t / q.life * q.rise, size: q.size, t: q.t })), text, x, y, o.size || 18); st.words.push({ text, x, y, size: o.size || 18, t: 0, life: o.life || 1.1, rot: o.rot || -0.06, rise: 30, fill: ironInkOf(text, o.fill), grow: 0, pop: true }); }
+// room for a new word: the same word again takes the place of the old one, and where another word can still be read the new
+// one goes above it, or below it when that would be outside the picture
+function ironWordRoom(st, text, x, y, size) {
+  const V = Cam.view(), plus = text === '+1';
+  if (!plus) st.words = st.words.filter(q => q.screen || q.key || q.text !== text || Math.hypot(q.x - x, q.y - y) > 110);
+  // the picture keeps a word whole at its sides (IS.word), so two far out at one side come to lie on each other
+  const half = (s, n) => Math.min(V.w / 2 - 12, n * s * 0.42), inX = (v, h) => v > V.x - 80 && v < V.x + V.w + 80 ? clamp(v, V.x + h + 12, V.x + V.w - h - 12) : v;
+  const hw = half(size, text.length), cx = inX(x, hw), top = Cam.roll ? -Infinity : V.y + 46 + size;
+  const over = () => st.words.find(q => {
+    if (q.screen || q.key || q.life - q.t < 0.2 || plus && q.text === '+1') return false;
+    const s = q.size * (1 + q.grow), h = half(s, q.text.length);
+    return Math.abs(q.y - q.rise * q.t / q.life - y) < (s + size) * 0.55 && Math.abs(inX(q.x, h) - cx) < h + hw;
+  });
+  let dir = -1;
+  for (let i = 0, q; i < 4 && (q = over()); i++) {
+    const at = q.y - q.rise * q.t / q.life, gap = (q.size * (1 + q.grow) + size) * 0.58;
+    if (dir < 0 && at - gap < top) dir = 1;
+    y = at + dir * gap;
+  }
+  return y;
+}
+function ironPop(st, x, y, text, o = {}) {
+  const size = o.size || 18; y = ironWordRoom(st, text, x, y, size);
+  st.words.push({ text, x, y, size, t: 0, life: o.life || 1.1, rot: o.rot || -0.06, rise: 30, fill: ironInkOf(text, o.fill), grow: 0, pop: true });
+}
 // a hand-lettered sound word on the page: THOOM, KLANG, SKREEE... (world coords unless o.screen)
 function ironWord(st, text, x, y, size, o = {}) {
+  const grow = o.grow == null ? 0.35 : o.grow; if (!o.key && !o.screen) y = ironWordRoom(st, text, x, y, size * (1 + grow));
   const w = { text, x, y, size, t: 0, life: o.life || 0.9, rot: o.rot != null ? o.rot : (ironRand() - 0.5) * 0.24, rise: o.rise || 0,
-    fill: ironInkOf(text, o.fill), grow: o.grow == null ? 0.35 : o.grow, screen: !!o.screen, key: o.key, pop: !o.key };
+    fill: ironInkOf(text, o.fill), grow, screen: !!o.screen, key: o.key, pop: !o.key };
   if (o.key) st.words = st.words.filter(q => q.key !== o.key);
   st.words.push(w);
   return w;
