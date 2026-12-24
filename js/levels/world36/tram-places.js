@@ -137,4 +137,37 @@
     K.body(c, 'M-34 -62 Q-42 -80 -34 -98 Q-20 -106 -6 -98 Q2 -80 -6 -62Z', '#c9a24e', { w: 2, light: 1.4 }); K.body(c, 'M-32 -100 Q-20 -116 -8 -100Z', '#b88f3e', { w: 1.6 }); K.body(c, K.ell(-20, -113, 4), '#4a3430', { w: 1.2 }); K.bars(c, [[-4, -72, 6, -70]], 4, '#a5803a'); for (const [x, q] of [[14, '#4a6485'], [30, RED]]) { K.body(c, `M${x - 7} -72 L${x + 7} -72 Q${x + 6} -60 ${x} -60 Q${x - 6} -60 ${x - 7} -72Z`, '#f4ead0', { w: 1.3 }); Quill.line(c, [x - 6, -68, x + 6, -68], 2, q, L0); Quill.line(c, [x + 6, -70, x + 11, -68, x + 5, -63], 1.4, '#6a5a4a', { smooth: true }); K.flat(c, K.ell(x, -59, 10, 2.4), '#f4ead0', 0.9); }
     K.bars(c, [[50, -60, 50, -90]], 2, BRASS); K.flat(c, K.ell(50, -64, 15, 3), '#f4ead0', 1); K.flat(c, K.ell(50, -79, 11, 2.6), '#f4ead0', 1); for (const [x, y, q] of [[42, -68, '#d98a9a'], [54, -68, '#e0b04a'], [47, -83, '#8a5236'], [54, -83, '#d98a9a']]) { K.body(c, `M${x - 4} ${y + 2} L${x - 5} ${y - 3} Q${x} ${y - 9} ${x + 5} ${y - 3} L${x + 4} ${y + 2}Z`, q, { w: 1 }); }
   }, 1.5);
+
+  /* ---------- the water of the lagoon ---------- */
+  // the ring of foam round whatever stands in it, and round what floats on it
+  pen('wring', [-64, -16, 64, 18], c => {
+    const R = Brush.rng(5), L = [], T = []; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, k = R(0.72, 1.16), l = R(0.12, 0.3), q = []; for (let j = 0; j <= 4; j++) { const b = a + l * j / 4; q.push(Math.cos(b) * 46 * k, 1 + Math.sin(b) * 10 * k); } (i % 3 ? L : T).push(q); }
+    c.fillStyle = 'rgba(236,246,232,0.5)'; c.beginPath(); c.ellipse(0, 1, 42, 9, 0, 0, TAU); c.fill(); Quill.lines(c, L, 3.2, 'rgba(250,252,240,0.92)', { smooth: true }); Quill.lines(c, T, 1.2, 'rgba(30,74,88,0.7)', { smooth: true });
+  }, 1.3);
+  // where a big ship lies in the water: its shadow on it, and the foam along its side
+  for (const [k, w] of [[0, 372], [1, 262]]) pen('hfoam' + k, [-w - 40, -16, w + 40, 40], c => {
+    const R = Brush.rng(k + 8), L = [], T = [], g = c.createLinearGradient(0, 0, 0, 34); g.addColorStop(0, 'rgba(20,44,56,0.5)'); g.addColorStop(1, 'rgba(20,44,56,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(-w, 0); c.lineTo(w * 0.94, 0); c.lineTo(w * 0.8, 36); c.lineTo(-w * 0.86, 36); c.fill();
+    for (let i = 0; i < w / 5; i++) { const x = R(-w - 20, w), l = R(14, 60), y = R(-4, 6) + (i % 3 ? 0 : R(4, 20)); (i % 4 ? L : T).push([x, y, x + l * 0.3, y - 2.4, x + l * 0.7, y + 1.6, x + l, y]); } Quill.lines(c, L, i => 2 + (i % 3) * 1.1, 'rgba(250,252,240,0.92)', { smooth: true }); Quill.lines(c, T, 1.2, 'rgba(24,60,74,0.7)', { smooth: true });
+  }, 1);
+  // a raft: a door and two barrels
+  pen('sboard', [-92, -14, 92, 26], c => { for (const x of [-52, 50]) K.body(c, K.ell(x, 8, 22, 12), '#8a5f40', { w: 2 }); K.body(c, 'M-84 -8 L82 -11 L86 1 L-82 5Z', '#a4744b', { w: 2.2, per: 60, mark: boards(12) }); K.rivets(c, [[-70, -2], [-20, -3], [24, -4], [72, -5]], 1.6); }, 1.3);
+  // a warning lamp of the studio, off and on
+  for (const on of [0, 1]) pen('redlamp' + on, [-20, -20, 20, 20], c => { K.body(c, K.ell(0, 0, 15), '#4a4446', { w: 1.8 }); K.body(c, K.ell(0, 0, 10.5), on ? '#f0543a' : '#7a2c24', { w: 1.3, light: on ? 1.6 : 0.8, shade: on ? 0.3 : 1 }); if (on) { c.fillStyle = 'rgba(255,232,196,0.9)'; c.beginPath(); c.ellipse(3, -3.4, 3.4, 2.6, 0.6, 0, TAU); c.fill(); } K.bars(c, [[-13, 0, 13, 0], [0, -13, 0, 13]], 1.6, '#4a4446'); }, 1.5);
+  // the head of the great wave that curls over: 0, 0 = where it leaves the back of the wave; its left side fades into the water behind
+  pen('breaker', [-190, -84, 210, 260], c => {
+    const S = SeaPen.P.day, R = Brush.rng(12), P = K.d('M-190 4 Q-90 -8 -30 -44 Q26 -78 88 -60 Q150 -40 176 14 Q188 44 178 74 Q160 40 126 26 Q92 14 66 40 Q40 70 46 118 Q54 176 96 222 L112 256 L-190 256Z'), g = c.createLinearGradient(0, -70, 0, 250);
+    g.addColorStop(0, hexOf(qMix(S.lite, '#ffffff', 0.25))); g.addColorStop(0.3, S.mid); g.addColorStop(0.75, S.deep); g.addColorStop(1, S.dark); Quill.fill(c, P, g);
+    K.inside(c, P, () => { const q = c;
+      Quill.dabs(q, [-190, -70, 380, 330], [S.lite, S.mid, S.deep, S.foam], 130, { size: [40, 150], ang: -0.5, turn: 0.5, a: 0.24, seed: 4 });
+      const L = [], H1 = [], D = []; for (let i = 0; i < 26; i++) { const u = i / 25, x0 = -180 + u * 90, y0 = 246 - u * 30, x3 = 150 - i * 7, y3 = -26 + i * 6.4, k = []; for (let j = 0; j <= 10; j++) { const v = j / 10; k.push(x0 + (x3 - x0) * v + Math.sin(v * 3.1) * (-26 - u * 26), y0 + (y3 - y0) * Math.pow(v, 0.72 + u * 0.3) + Math.sin(v * 9 + i) * 2); } (i % 3 === 0 ? H1 : i % 3 === 1 ? D : L).push(k); }
+      Quill.lines(q, D, 7, rgba(S.dark, 0.3), { smooth: true }); Quill.lines(q, H1, 5, rgba(S.foam, 0.42), { smooth: true }); Quill.lines(q, L, 1.5, rgba(S.line, 0.75), { smooth: true });
+      const b = q.createRadialGradient(112, 96, 8, 112, 96, 100); b.addColorStop(0, 'rgba(8,44,62,0.62)'); b.addColorStop(1, 'rgba(8,44,62,0)'); q.fillStyle = b; q.fillRect(0, 0, 210, 230);
+    });
+    Quill.ink(c, K.d('M-190 4 Q-90 -8 -30 -44 Q26 -78 88 -60 Q150 -40 176 14 Q188 44 178 74 Q160 40 126 26 Q92 14 66 40 Q40 70 46 118 Q54 176 96 222'), 2.6, S.line);
+    // white water along its edge, torn on the inside (the foam that flies off it is alive: waves() in the level)
+    const E = Quill.curve([-150, -8, -90, -20, -30, -45, 26, -66, 88, -61, 140, -34, 172, 8, 184, 44, 178, 74], false), T1 = []; for (let i = 0; i < E.length; i += 2) { const u = i / E.length, k = 5 + u * 15; T1.push([E[i], E[i + 1], k]); }
+    const A = Quill.path(g => { for (const [x, y] of T1) g.lineTo(x, y - 3); for (let i = T1.length - 1; i >= 0; i--) { const [x, y, k] = T1[i], n = Math.abs(Quill.n1(5, i * 0.42)) * k * 1.3 + k * 0.5, u = i / T1.length; g.lineTo(x - n * u * u * 0.9, y + n * (1 - u * 0.4)); } g.closePath(); }); Quill.fill(c, A, '#f4f4e6'); Quill.shade(c, A, S.line, { a: 0.35, gap: 4, cross: false }); Quill.ink(c, A, 1.5, S.line);
+    for (let i = 0; i < 26; i++) { const [x, y, k] = T1[Math.floor(T1.length * R(0.2, 0.99))], l = R(8, 26); Quill.line(c, [x - k * 0.6, y + k, x - k * 0.7 - l * 0.3, y + k + l * 0.6, x - k * 0.6 - l * 0.2, y + k + l], R(1.4, 3), 'rgba(246,247,236,0.85)', { smooth: true, b: 0.8 }); }
+    c.globalCompositeOperation = 'destination-out'; const f = c.createLinearGradient(-190, 0, -70, 0); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(-191, -90, 122, 360); c.globalCompositeOperation = 'source-over';
+  }, 1);
 })();
