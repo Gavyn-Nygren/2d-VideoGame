@@ -6,7 +6,7 @@
      on the same side, the one nearer the pig chases it to the fence, and the other stays well behind and waits where it
      will leap back. The rest is getting about: hop over boxes, rolls, geese and mud, keep up with the partner. */
   cpuBrain('pigherd', {
-    reset(S) { S.hold = 0; S.wait = 0; S.rest = 0; S.back = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; },
+    reset(S) { S.hold = 0; S.wait = 0; S.rest = 0; S.back = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; S.dry = 0; S.nb = 0; S.tent = undefined; S.low = 9; },
     // it stops for a moment before it turns round, as people do (not in the slide and beside a pig)
     think(S, p, o, dt, info) {
       const out = this.plan(S, p, o, dt, info), st = info.mst; if (!st || !st.e || st.sl) return out; const g = PIG.now(st), e = st.e[p.id], d = (out.right ? 1 : 0) - (out.left ? 1 : 0); S.tdT = (S.tdT || 0) + dt; if (d && d === -S.td && S.tdT < 0.26 && !(g && Math.abs(g.x - e.x) < 90)) { delete out.left; delete out.right; } else if (d) { S.td = d; S.tdT = 0; } return out;
@@ -27,9 +27,19 @@
       if (g.st === 'hidden') { const Q = st.C.folk.filter(q => !q.seen), mine = Q[Math.min(Q.length - 1, p.id * 2)] || Q[0], q = Q.find(k => k.pig && st.t % 7 > 3.4) || mine; if (!q) return out; if (human && q.pig) cpuSay(p, 'That one has a tail!', 3); go(q.x - 56 * (Math.sign(q.x - e.x) || 1), 10); if (Math.abs(q.x - e.x) < 78 && S.flop <= 0 && e.cd <= 0) { out[q.x > e.x ? 'right' : 'left'] = true; delete out[q.x > e.x ? 'left' : 'right']; out.act = 'tap'; S.flop = 1.1; } return out; }
       if (g.mind === 'dig' && g.st === 'under') { const lead = clamp(g.vx * 0.28, -60, 60), t2 = g.x + lead; if (p.id === (st.t % 9 < 4.5 ? 0 : 1)) { go(t2, 26); if (Math.abs(t2 - e.x) < 80 && Math.abs(e.x - g.x) < 90) jump(0.34); } else go(clamp(g.x + (e.x > g.x ? 170 : -170), g.a, g.b), 24); return out; }
       if (g.mind === 'balloon' && g.st === 'float') { // up on the bouncy tents and off the wheel, for the balloons
-        const B = st.bal.filter(b => b.on).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0], tents = st.plats.filter(q => q.kind === 'tent').sort((a, b) => Math.abs((a.x0 + a.x1) / 2 - g.x) - Math.abs((b.x0 + b.x1) / 2 - g.x)), T = tents[p.id] || tents[0], mid = (T.x0 + T.x1) / 2; if (!B) return out;
+        // each of the two takes a tent, because the pig zips across to the other side after every pop. The computer takes the one the
+        // partner is not at; when nothing has popped for a while, it goes to where the pig is
+        const left = st.bal.filter(b => b.on), B = left.sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0], W = K.wheel; if (!B) return out;
+        const mids = st.plats.filter(q => q.kind === 'tent').map(q => (q.x0 + q.x1) / 2), far = i => Math.abs(mids[i] - g.x), at = S.low < 3 ? mids.findIndex(m => Math.abs(m - n.x) < 200) : -1; // (at: the tent the partner bounces on)
+        S.low = f(n.x) - n.y > 80 ? 0 : (S.low || 0) + dt;
+        S.dry = left.length === S.nb ? (S.dry || 0) + dt : 0; S.nb = left.length; if (S.tent === undefined) S.tent = p.id;
+        if (S.dry > (at === 1 - S.tent ? 6 : 2.5) && far(S.tent) > far(1 - S.tent) + 60) { S.tent = 1 - S.tent; S.dry = 0; } else if (S.dry < 3 && human && e.on && !e.p && at === S.tent) S.tent = 1 - at;
+        const mid = mids[S.tent];
         if (!e.on) { go(Math.abs(B.x - mid) < 250 || e.y < B.y + 60 && Math.abs(B.x - e.x) < 120 ? B.x : mid, 8); if (S.hold > 0) out.jump = true; return out; }
-        if (e.p && e.p.kind === 'gondola') { if (Math.abs(B.x - e.x) < 130 && B.y > e.y - 130) { go(B.x, 6); jump(0.36); } return out; } const s = go(mid, 60); if (!s || Math.abs(mid - e.x) < 128) { go(mid, 8); jump(0.4); } return out;
+        if (e.p && e.p.kind === 'gondola') { // on the wheel: up with it while the pig is in reach from there, else off again towards the tent
+          if (Math.abs(B.x - e.x) < 130 && B.y > e.y - 130) { go(B.x, 6); jump(0.36); return out; } if (Math.abs(g.x - W.x) < 210 && e.p.vy < 4 && S.dry < 9) return out; if ((e.x - W.x) * (mid - W.x) > 0 || e.y > f(e.x) - 120 || S.dry > 9) { go(mid, 8); jump(0.36); } return out;
+        }
+        const s = go(mid, 60); if (!s || Math.abs(mid - e.x) < 128) { go(mid, 8); jump(0.4); } return out;
       }
       if (g.st === 'dizzy') { const side = p.id === (st.e[0].x <= st.e[1].x ? 0 : 1) ? -1 : 1, tx = g.x + side * (g.s * 0.5 + 16); if (Math.sign(e.x - g.x) !== side && Math.abs(d) < g.s + 40) jump(0.36); go(tx, 12); return out; }
       // between them: close in; on the same side: one drives, the other waits behind
