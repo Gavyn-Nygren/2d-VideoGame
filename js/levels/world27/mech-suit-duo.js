@@ -73,6 +73,8 @@ MODES.mechduo = {
     for (const t of st.c.T) if (t.kind === 'box' && !t.st && Math.abs(t.x - M.x) < 320 && t.y > M.y - h + 30 && t.y - t.h < M.y - 24) out.push([t.x - t.w / 2, t.x + t.w / 2, t]); else if (t.kind === 'beam' && M.duck < 0.7 && Math.abs(t.x + t.w / 2 - M.x) < 420 && Math.abs(t.y - M.y) < 40) out.push([t.x, t.x + t.w, t]); else if (t.kind === 'chimney') { }
     if (!M.leap) for (const s of st.c.S) if (!s.off && !s.gone && s.y < M.y - 26 && s.y > top && s.x1 > M.x - 200 && s.x0 < M.x + 200 && s.kind !== 'ledge') out.push([s.x0, s.x1, s]);
     const q = st.c.shaft; if (M.y > q.y0 + 60 && M.x > q.x0 - 100) { out.push([q.x1, q.x1 + 200, q]); if (M.y < q.y1 - 480) out.push([q.x0 - 200, q.x0, q]); } if (st.lock) out.push([st.lock[0] - 200, st.lock[0], q], [st.lock[1], st.lock[1] + 200, q]);
+    // a raised drawbridge stands in the way like a door
+    for (const s of st.c.S) if (s.kind === 'bridge' && s.fl < 0.8 && M.x < s.x0 && s.x0 - M.x < 320 && Math.abs(s.y - M.y) < 60) out.push([s.x0 - 8, s.x0 + 60, s]);
     // BRUTE is no ghost: they can't walk past it into the corner behind
     const B = st.B; if (st.fight && B && B.on && M.x < B.x - 90 && !['out', 'shove', 'charge'].includes(B.m)) out.push([B.x - 40, B.x + 300, B]); return out;
   },

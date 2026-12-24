@@ -25,11 +25,11 @@ cpuBrain('magcrane', {
     }
     if (S.part === 2) {
       const bat = thing('battery'); if (!bat) return { x: M.x, y: 300 }; if (h && h !== bat) return away(bat.x + bat.w / 2, 170); if (h !== bat && bat.thrown > 0) return { x: M.x, y: 400 }; if (h !== bat) { if (M.x > bat.x + 500 && M.y > 230) return { x: M.x, y: 200 }; return over(bat); }
-      const R = MC.rings[S.ring], X = R ? R[0] : MC.socket, dx = Math.abs(M.x - X), up = this.over(S, MC, M.x, X, bat.h); if (R) { const y = R[1] - 36 - MC.MH; return { x: X, y: dx > 60 ? Math.min(y, up) : y, wait: dx > 130 && M.y > up + 20, still: true, hop: S.inRing || S.warn > 0 ? X + 156 : 0 }; }
+      const R = MC.rings[S.ring], X = R ? R[0] : MC.socket, dx = Math.abs(M.x - X), up = this.over(S, MC, M.x, X, bat.h); if (R) { const y = R[1] - 36 - MC.MH; return { x: X, y: dx > 60 ? Math.min(y, up) : y, wait: dx > 130 && M.y > up + 20, still: true, hop: S.inRing || S.warn > 1 ? X + 156 : 0 }; }
       return { x: X, y: dx < 40 ? MC.F - 120 : up, wait: dx > 130 && M.y > up + 20, drop: dx < 34 && Math.abs(M.vx) < 60 && M.y > 412 };
     }
     if (S.part === 3) {
-      let y = 330; for (const [x0, x1, over, yy] of MC.runs) if (M.x > x0 - 330 && M.x < x1 + (over ? 40 : 90)) { y = yy; if (!over && M.x < x0 - 20 && M.x > x0 - 210 && M.y < yy - 34) return { x: x0 - 120, y, drop: !!h }; break; } const far = S.boss ? M.x - S.boss.x : 0;
+      let y = 330; for (const [x0, x1, over, yy] of MC.runs) if (M.x > x0 - 330 && M.x < x1 + (over ? 40 : 90)) { y = over ? yy : yy + 24; if (!over && M.x < x0 - 20 && M.x > x0 - 210 && M.y < yy - 34) return { x: x0 - 120, y, drop: !!h }; break; } const far = S.boss ? M.x - S.boss.x : 0;
       return { x: M.x + 600, y, run: 1, drop: h && far > 0 };
     }
     const gas = thing('gas'), q = S.boss; if (h && h !== gas) return away(gas && gas.rest ? gas.x + 23 : MC.pipe, 190); if (!gas) return { x: 8900, y: 260 }; if (h !== gas) { if (gas.thrown > 0 || gas.y < 380) return { x: 8900, y: 240 }; return over(gas); }
@@ -46,7 +46,7 @@ cpuBrain('magcrane', {
       if (w.hop && Math.abs(x - M.x) > 60) return Math.abs(w.hop - x) > 14 ? run(w.hop - x) : out;
       if (!p.grounded) { const t = (w.hop || M.x) - p.vx * 0.14 - (S.keepT > 0 ? S.keep * 0.3 : 0); if (Math.abs(t - x) > 8) run(t - x); out.jump = p.vy < 0; return out; }
       // no way back on for a while: whistle for the bubble
-      if (!w.hop && !(S.warn > 0) && cpuFor(st, 'foot', true, dt) > (S.part === 3 ? 1.4 : 3)) { st.foot = 0; press(); }
+      if (!w.hop && !(S.warn > 1) && cpuFor(st, 'foot', true, dt) > (S.part === 3 ? 1.4 : 3)) { st.foot = 0; press(); }
       // on foot: to the magnet if it is far, else let it come; a jump when it is close enough and not swinging away
       const dx = M.x - x, d = Math.sign(dx) || 1, high = M.y > feet - 104 && M.y < feet + 130, edge = !mode.tiles(x + d * 16 - 3, feet + 4, 6, 40), dead = M.vx * d > 60, load = S.held ? Math.max(MC.MW, S.held.w) / 2 : 0;
       if (S.held && M.y > feet - 150 && Math.abs(dx) < load + 14) { const s = dx > 0 ? -1 : 1, free = k => mode.tiles(x + k * (load + 30) - 11, feet - 24, 22, 20) === null && !!mode.tiles(x + k * (load + 30) - 3, feet + 4, 6, 40); return run(free(s) || !free(-s) ? s : -s); }

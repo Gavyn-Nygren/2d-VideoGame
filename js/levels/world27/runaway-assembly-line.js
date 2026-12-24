@@ -202,7 +202,7 @@ MODES.runbelt = {
     }
     if (P.x < Math.max(-300, st.fall + 6) && P.on) P.x = Math.max(-300, P.x); const y0 = P.y;
     if (P.on) {
-      const s = P.on; if (!this.solidNow(st, s) || P.x < Math.max(s.x0, st.fall) - 8 || P.x > s.x1 + 8) { const q = this.near(st, P.x, 20).find(q => q !== s && this.solidNow(st, q) && P.x >= Math.max(q.x0, st.fall) - 8 && P.x <= q.x1 + 8 && Math.abs(this.segY(q, P.x) - P.y) < 13); if (q) { P.on = q; P.y = this.segY(q, P.x); } else { P.on = null; P.coy = 0.1; P.vy = 0; P.low = false; } }
+      const s = P.on; if (!this.solidNow(st, s) || P.x < Math.max(s.x0, st.fall) - 8 || P.x > s.x1 + 8) { const q = this.near(st, P.x, 20).find(q => q !== s && this.solidNow(st, q) && P.x >= Math.max(q.x0, st.fall) - 8 && P.x <= q.x1 + 8 && Math.abs(this.segY(q, P.x) - P.y) < 13); if (q) { P.on = q; P.y = this.segY(q, P.x); } else { P.on = null; P.coy = 0.14; P.vy = 0; P.low = false; } }
       else P.y = this.segY(s, P.x); if (P.on) { this.stand(st, P, dt); return; }
     }
     P.y += P.vy * dt;
@@ -303,7 +303,7 @@ MODES.runbelt = {
     }
     this.gears(st, dt); for (const b of st.bits) { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; } if (st.bits.length) st.bits = st.bits.filter(b => b.t < b.life); if (st.bits.length > 260) st.bits.splice(0, st.bits.length - 260);
   },
-  opened(st, t) { const k = t.kind; if (k === 'gate') Sfx.play('alGate'); else if (k === 'press') { Sfx.play('alHiss'); FX.word('Stopped!', t.x, t.y - 130, '#cfdaa2', 24); } else if (k === 'bridge') Sfx.play('alBridge'); else if (k === 'ingot') { Sfx.play('alSteam', 0.8); FX.smoke((t.x0 + t.x1) / 2, t.y - 10, 9, 'rgba(255,255,255,0.75)', 20); } else if (k === 'pour') Sfx.play('alTip'); else if (k === 'jet') Sfx.play('alJet', 0.6); else if (k === 'cog' || k === 'arm') { t.asleep = false; Sfx.play('alWake'); } else if (k === 'fence') Sfx.play('alGate', 0.6); },
+  opened(st, t) { const k = t.kind; if (k === 'gate') Sfx.play('alGate'); else if (k === 'press') { Sfx.play('alHiss'); FX.word('Stopped!', t.x, t.y - 130, '#cfdaa2', 24); } else if (k === 'bridge') Sfx.play('alBridge'); else if (k === 'ingot') { Sfx.play('alSteam', 0.8); for (let i = 0; i < 9; i++) FX.smoke(t.x0 + (t.x1 - t.x0) * (i + 0.5) / 9, t.y - 6 - Math.random() * 14, 1, 'rgba(228,224,214,0.42)', 15); } else if (k === 'pour') Sfx.play('alTip'); else if (k === 'jet') Sfx.play('alJet', 0.6); else if (k === 'cog' || k === 'arm') { t.asleep = false; Sfx.play('alWake'); } else if (k === 'fence') Sfx.play('alGate', 0.6); },
   stumble(st, P, word) { if (P.inv > 0) return; st.n.bump++; P.inv = 0.9; P.stun = 0.4; P.u = 220; FX.word(word, P.x + 20, P.y - 60, '#f4d694', 30); Sfx.play('alSplat'); Cam.kick(6, 4); rumble(P.who, 0.5, 0.5, 160); },
   seg(st, s, dt) {
     const k = s.kind; if (k === 'bridge') { if (s.open && s.off) { s.fl = Math.min(1, (s.fl || 0) + dt * 3.4); if (s.fl >= 1) { s.off = false; Sfx.play('alClang', 0.8); FX.dust(s.x0 + 10, s.y, -1, 5); FX.dust(s.x1 - 10, s.y, 1, 5); Cam.kick(0, 4); } } }

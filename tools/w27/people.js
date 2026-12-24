@@ -44,6 +44,8 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
   // what the hints say, for the reader
   let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text) { if (k === as) hints.push([key, text]); return was.apply(this, arguments); };
   const wasP = HUD.point; HUD.point = function (x, y, o = {}) { if (o.col !== PCOL[1 - as]) hints.push(['>', x, y]); return wasP.apply(this, arguments); };
+  // how a person fights in 27-4 (the brain's own numbers, see SK there), whatever the computer's skill is made of; LAG comes on top
+  const FIGHTER = { see: 0.62, miss: 0.14, rate: 2.7, lag: 0.17, duck: 0.4, big: 0.6, idle: 0.07, part: 0.9 };
   const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
   const EVERY = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8], tail: [15, 0.8], front: [15, 0.8] }; // [seconds between two breaks, seconds of a break]
   const q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, held: 0, kind: style, knext: 0, pace: 0.6 + R() * 0.8, taps: 0.12 + R() * 0.1 };
@@ -68,12 +70,12 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
     if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, up: R() < 0.25, down: R() < 0.25, jump: R() < 0.35, act: R() < 0.5 }; } return q.out; }
     if (k === 'reader') return reader();
-    const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: versus ? 0.6 : 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
+    const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: 0.7, partnerCpu: true, sk: versus ? FIGHTER : null })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
     q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: once(L.act), down: L.down, up: L.up };
     if (out.jump && !q.jump0) q.held = 0.1 + R() * 0.28; q.jump0 = out.jump; q.held -= DT; if (q.held > 0) out.jump = true; // (nobody lets go of a key the moment it is down)
     const [every, len] = EVERY[k]; q.next -= DT; if (q.next <= 0) { q.pause = len * (0.5 + R()); q.next = q.pause + every * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; }
     if (SPELL[k]) {
-      const [a, b, c, d] = SPELL[k]; q.snext -= DT; if (q.snext <= 0) { q.stray = a + R() * b; q.dir = R() < (k === 'wander' ? 0.35 : 0.7) ? 1 : -1; q.snext = q.stray + c + R() * d; q.tap = 0; }
+      const [a, b, c, d] = SPELL[k]; q.snext -= DT; if (q.snext <= 0) { q.stray = (a + R() * b) * (code === '27-3' && !as && k === 'rusher' ? 0.5 : 1); q.dir = R() < (k === 'wander' ? 0.35 : 0.7) ? 1 : -1; q.snext = q.stray + c + R() * d; q.tap = 0; }
       if (q.stray > 0) { q.stray -= DT; q.tap -= DT; if (q.tap <= 0) { q.tap = k === 'holder' ? 99 : 0.1 + R() * 0.5; const s = R(); q.out = { left: s < 0.35, right: s > 0.55, up: R() < 0.2, down: R() < 0.2, jump: R() < 0.35, act: R() < 0.45 }; } const f = fits[k](); if (f) return f; }
     }
     return out;

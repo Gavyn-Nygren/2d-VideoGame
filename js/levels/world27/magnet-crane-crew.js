@@ -191,8 +191,10 @@ MODES.magcrane = {
     st.dark = approach(st.dark, st.part === 2 && !st.power ? 1 : 0, dt * 1.2);
     // hold the battery in the ring until lightning strikes it
     const bat = st.T.find(q => q.kind === 'battery' && !q.dead), R = MC.rings[st.ring]; st.inRing = false;
-    if (R && bat && st.part === 2) { const bx = bat.x + bat.w / 2, by = bat.y + bat.h / 2; st.inRing = st.held === bat && Math.hypot(bx - R[0], by - R[1]) < 66; if (st.inRing) { M.vx += (R[0] - bx) * 9 * dt; M.vx *= 1 - dt * 3.2; } const was = st.warn; st.warn = st.inRing ? st.warn + dt : Math.max(0, st.warn - dt * 0.7); if (st.inRing && Math.floor(was * 3) !== Math.floor(st.warn * 3)) { Sfx.play('mcCrackle'); FX.sparks(bx, by - 40, 5, '#d8e6ff'); } if (st.warn > 2.5) { st.warn = 0; st.ring++; this.strike(st, bx, by - 40); FX.word(['Charged!', 'More power!', 'Full!'][st.ring - 1], bx, by - 110, '#d8ff9a', 30); if (this.rider(st) || (Math.abs(b.x + 11 - bx) < 60 && Math.abs(b.y - M.y) < 70)) this.zapBo(st, b.x + 11, b.y - 120); } }
-    if (st.ring >= 3 && bat && !st.power && bat !== st.held && Math.abs(bat.x + bat.w / 2 - MC.socket) < 54 && bat.y + bat.h > F - 34 && bat.rest) { st.power = 0.001; bat.locked = true; bat.x = MC.socket - bat.w / 2; bat.y = F - 26 - bat.h; Movers.to(bat.m, bat.x, bat.y); Sfx.play('mcPower'); FX.ring(MC.socket, bat.y + 40, 160, '#d8ff9a', 9, 0.5); FX.sparks(MC.socket, bat.y, 40, '#d8ff9a', null, 0, 420); }
+    if (R && bat && st.part === 2) { const bx = bat.x + bat.w / 2, by = bat.y + bat.h / 2; st.inRing = st.held === bat && Math.hypot(bx - R[0], by - R[1]) < 66; if (st.inRing) { M.vx += (R[0] - bx) * 9 * dt; M.vx *= 1 - dt * 3.2; } const was = st.warn; st.warn = st.inRing ? st.warn + dt : Math.max(0, st.warn - dt * 0.25); if (st.inRing && Math.floor(was * 3) !== Math.floor(st.warn * 3)) { Sfx.play('mcCrackle'); FX.sparks(bx, by - 40, 5, '#d8e6ff'); } if (st.warn > 2.5) { st.warn = 0; st.ring++; this.strike(st, bx, by - 40); FX.word(['Charged!', 'More power!', 'Full!'][st.ring - 1], bx, by - 110, '#d8ff9a', 30); if (this.rider(st) || (Math.abs(b.x + 11 - bx) < 60 && Math.abs(b.y - M.y) < 70)) this.zapBo(st, b.x + 11, b.y - 120); } }
+    // (set down beside the socket it slides in)
+    const low = st.ring >= 3 && bat && !st.power && bat !== st.held && bat.y + bat.h > F - 34 && bat.rest, gap = low ? MC.socket - bat.x - bat.w / 2 : 0; if (low && Math.abs(gap) > 4 && Math.abs(gap) < 110) { bat.x += clamp(gap, -260 * dt, 260 * dt); Movers.to(bat.m, bat.x, bat.y); }
+    if (low && Math.abs(gap) <= 4) { st.power = 0.001; bat.locked = true; bat.x = MC.socket - bat.w / 2; bat.y = F - 26 - bat.h; Movers.to(bat.m, bat.x, bat.y); Sfx.play('mcPower'); FX.ring(MC.socket, bat.y + 40, 160, '#d8ff9a', 9, 0.5); FX.sparks(MC.socket, bat.y, 40, '#d8ff9a', null, 0, 420); }
     if (st.power && st.power < 99) { const was = st.power; st.power += dt; if (was < 1.3 && st.power >= 1.3) { to(3); st.boss = { x: Math.min(C.x, b.x) - 1050, v: 0, jaw: 0, t: 0, hurt: 0, eat: 0, open: 0.4 }; Sfx.play('mcRoar', 1.3); fxShake(0.8); this.open(st, 'g2'); Cam.show(Math.min(C.x, b.x) - 860, 90, 1060, 600, 1.7); } if (st.power > 3) st.power = 99; }
     Cam.lead = { x: clamp(M.x + 60, C.x - 200, C.x + 260), y: F + 6 }; if (st.boss) this.crusher(st, st.boss, dt);
     if (st.win) this.morning(st, dt);
@@ -329,9 +331,9 @@ MODES.magcrane = {
     const once = (k, id, f, lim = 420) => { if ((n[k] || 0) < lim || st.clock - st.newT > 9) { n[k] = (n[k] || 0) + 1; f(); } }, w = this.rider(st) ? 1 : 0, M = st.M, h = st.held;
     const say = (k, id, key, text, lim) => once(k, id, () => HUD.prompt(id, key, text), lim), at = (x, y, o = {}) => HUD.point(x, y, o);
     if (G.time < 6) say('drive', 0, ['left', 'right'], 'Drive');
-    if (!w && !st.fly && !(st.part === 2 && (st.inRing || st.warn > 0))) { this.hopOn(st, say, at); return; }
+    if (!w && !st.fly && !(st.part === 2 && (st.inRing || st.warn > 1))) { this.hopOn(st, say, at); return; }
     // to a thing: over it, down, grab; or with it to a place: down, let go
-    const fetch = z => { const q = this.topOf(st, z), x = q.x + q.w / 2, d = Math.abs(M.x - x); at(x, q.y - 20); if (this.reach(st)) say('grab', w, 'act', 'Grab', 700); else if (d < 70 && M.y < q.y - MC.MH - 20) say('low', 0, 'down', 'Lower'); else if (d < 170 && M.y > q.y - MC.MH + 6) say('high', 0, 'up', 'Higher', 200); };
+    const fetch = z => { const q = this.topOf(st, z), x = q.x + q.w / 2, d = Math.abs(M.x - x); at(x, q.y - 20); if (this.reach(st)) say('grab', w, 'act', 'Grab', 700); else if (d < 70 && M.y < q.y - MC.MH - 20) say('low', 0, 'down', 'Lower'); else if (d < 170 && d > 14 && M.y > q.y - MC.MH - 12) say('high', 0, 'up', 'Higher', 200); };
     const put = (x, low) => { at(x, MC.F - 70); if (Math.abs(M.x - x) >= 50 && M.y > low + 30) say('off', 0, 'up', 'Lift it'); else if (Math.abs(M.x - x) < 50) { if (M.y < low) say('low2', 0, 'down', 'Lower'); else say('let', w, 'act', 'Let go', 500); } };
     const find = k => st.T.find(q => q.kind === k && !q.dead && !q.locked);
     if (st.part === 0) { if (!st.g1) { if (!h) { if (!st.plate) fetch(st.T[0]); } else if (h === st.T[0]) put(960, 440); else say('no', w, 'act', 'Let go'); } }
@@ -344,7 +346,7 @@ MODES.magcrane = {
       else if (bat && R) { at(R[0], R[1] - 70); if (st.inRing) { if (w) say('hop', 1, 'jump', 'Hop off!', 500); } else if (Math.abs(M.x - R[0]) < 90) { const d = bat.y + bat.h / 2 - R[1]; if (d < -30) say('rlow', 0, 'down', 'Lower'); else if (d > 30) say('rhigh', 0, 'up', 'Higher'); } } else if (bat) put(MC.socket, 420);
     } else if (st.part === 3) {
       const run = MC.runs.find(q => M.x > q[0] - 420 && M.x < q[1]); if (h && h.food) say('feed', w, 'act', 'Drop it in its way', 500);
-      if (run && M.y > run[3] + 26 && run[2]) say('up' + run[0], 0, 'up', 'Up, over it!', 150); else if (run && !run[2] && M.y < run[3] - 26) say('dn' + run[0], 0, 'down', 'Down, under it!', 150); else say('go', 0, 'right', 'Go!', 200);
+      if (run && M.y > run[3] + 26 && run[2]) say('up' + run[0], 0, 'up', 'Up, over it!', 150); else if (run && !run[2] && M.y < run[3] - 6) say('dn' + run[0], 0, 'down', 'Down, under it!', 150); else say('go', 0, 'right', 'Go!', 200);
     } else if (st.part === 4) {
       const gas = find('gas'); if (h && h !== gas) say('no', w, 'act', 'Let go'); else if (gas && !h && gas.rest) fetch(gas); else if (gas && h) { at(MC.maw + 40, MC.F - 420); if (M.y > 440) say('lift', 0, 'up', 'Higher'); else if (M.x < MC.maw + 140) say('fling', w, 'act', 'Let go', 500); else say('mouth', 0, 'left', 'To its mouth', 300); }
     }
