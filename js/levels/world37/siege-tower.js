@@ -22,7 +22,7 @@
      4 Under the Wall  porridge spouts, boarders from the wall, a turret that comes down, the gate: Pip lets the bridge fall while Bo
                        holds the tower; a rope hoists Bo up; both chase the baron along the battlements
    THE TOWER takes 6 hits (the hides on its front; two are nailed back at every checkpoint). None left: it falls apart and starts
-     again from the last checkpoint (1.2 s, a round shutter). After three times in one part: gold wheels (it takes 10 hits, tilts less).
+     again from the last checkpoint (1.2 s, a round shutter). After two times in one part: gold wheels (it takes 10 hits, tilts less).
    MEDAL: time, hits, shields. IDLE: 12 s without a person pressing anything = a break.
    MODES.siegetower.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
 (() => {
@@ -108,13 +108,14 @@
   function pip(st, dt) {
     const c = st.he, i = G.players[0].input, e = st.edges[0], roll = st.state === 'roll'; c.vx = 0; if (st.reload > 0) st.reload -= dt; if (st.ramT > 0) st.ramT -= dt; if (c.act > 0) c.act -= dt; let hold = false;
     if (c.knock > 0) { c.knock -= dt; c.duck = false; }
-    else if (c.climb) { c.climb.t += dt; if (c.climb.t >= S.climbT) { c.lvl = c.climb.to; c.climb = null; Sfx.play('siegetowerStep'); } }
+    else if (c.climb) { c.climb.t += dt; c.x = approach(c.x, c.climb.x, 190 * dt); if (c.climb.t >= S.climbT) { c.lvl = c.climb.to; c.climb = null; Sfx.play('siegetowerStep'); } }
     else {
       const job = here(st), dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); c.duck = roll && !!i.down; if (dir) c.face = dir;
       hold = !!i.act && c.lvl === 3 && job === 'roof' && !roll && st.state === 'go'; const lo = -T.half + 14, hi = c.lvl === 0 ? T.rope : T.half - 14;
       if (!hold && !c.duck) { c.x = clamp(c.x + dir * S.walk * (roll ? 1.25 : 1) * dt, lo, hi); c.vx = dir * S.walk; }
-      if (!hold && !roll) { const s = Math.abs(c.x - T.lad[0]) < 15 ? 0 : Math.abs(c.x - T.lad[1]) < 15 ? 1 : -1; const to = e.jump && c.lvl < 3 ? c.lvl + 1 : e.down && c.lvl > (st.state === 'ditch' ? 0 : 1) ? c.lvl - 1 : -1; if (to >= 0 && s >= 0) { c.climb = { from: c.lvl, to, t: 0 }; c.x = T.lad[s]; Sfx.play('siegetowerClimb'); } }
-      if (e.act && !roll) act(st, c, job);
+      if (!hold && !roll) { const s = Math.abs(c.x - T.lad[0]) < 24 ? 0 : Math.abs(c.x - T.lad[1]) < 24 ? 1 : -1; // (a wide grip: nobody stops within a hand's breadth)
+        const to = e.jump && c.lvl < 3 ? c.lvl + 1 : e.down && c.lvl > (st.state === 'ditch' ? 0 : 1) ? c.lvl - 1 : -1; if (to >= 0 && s >= 0) { c.climb = { from: c.lvl, to, t: 0, x: T.lad[s] }; Sfx.play('siegetowerClimb'); } }
+      if (e.act && !roll) act(st, c, here(st)); // (asked again: the step just taken may have led away from the fire)
     }
     const was = st.roof; st.roof = clamp(st.roof + (hold ? dt : -dt) / S.raise, 0, 1); if (was < 1 && st.roof >= 1) { Sfx.play('siegetowerClunk'); Lens.kick(0, 3); }
     const wx = st.tx + c.x; if (c.lvl > 0 && !c.climb && c.knock <= 0 && !c.duck) for (const it of st.items) if (it.kind === 'shield' && !it.done && it.lvl === c.lvl && Math.abs(it.x - wx) < 30) got(st, it, it.x, gyAt(it.x) - T.deck[it.lvl] - 34);
@@ -127,10 +128,10 @@
     if (job === 'ram') { if (st.ramT > 0) return; st.ramT = 0.42; Sfx.play('siegetowerSwing'); const r = st.rollers.find(r => !r.out && r.x - (st.tx + T.half) < 128 && r.x > st.tx + 20); if (r) burstRoller(st, r, true); return; }
     if (job === 'shoot') { shoot(st); return; }
   }
-  const aim = st => Math.sin(st.T * S.sight), onMark = st => Math.abs(aim(st)) < 0.44;
+  const aim = st => Math.sin(st.T * S.sight), wide = g => 0.44 + 0.14 * ((g && g.miss) || 0), onMark = st => Math.abs(aim(st)) < wide(target(st)); // (every miss makes the next shot a little easier)
   function shoot(st) {
-    if (st.reload > 0) return; const g = target(st); if (!g) return; const a = aim(st), hit = Math.abs(a) < 0.44, x0 = st.tx + T.ball + 24, y0 = gyAt(st.tx) - T.deck[3] - 30, x1 = g.x, y1 = gyAt(g.x) - g.y + a * 74 * (hit ? 0.4 : 1); st.reload = S.reload; st.recoil = 1;
-    st.bolts.push({ t: 0, T: Math.hypot(x1 - x0, y1 - y0) / 1250, x0, y0, x1, y1, g, hit }); st.stats.shots++; Sfx.play('siegetowerTwang'); Lens.kick(-6, 0); rumble(0, 0.4, 70); A().fx(st, x0, y0, (X, Y) => FX.dust(X, Y, -1, 4, 'rgba(230,220,200,0.6)'));
+    if (st.reload > 0) return; const g = target(st); if (!g) return; const a = aim(st), hit = Math.abs(a) < wide(g), x0 = st.tx + T.ball + 24, y0 = gyAt(st.tx) - T.deck[3] - 30, x1 = g.x, y1 = gyAt(g.x) - g.y + a * 74 * (hit ? 0.4 : 1); st.reload = S.reload; st.recoil = 1;
+    st.bolts.push({ t: 0, T: Math.hypot(x1 - x0, y1 - y0) / 1250, x0, y0, x1, y1, g, hit }); st.stats.shots++; if (!hit) g.miss = (g.miss || 0) + 1; Sfx.play('siegetowerTwang'); Lens.kick(-6, 0); rumble(0, 0.4, 70); A().fx(st, x0, y0, (X, Y) => FX.dust(X, Y, -1, 4, 'rgba(230,220,200,0.6)'));
   }
 
   /* ---------- Bo at the bar ---------- */
@@ -182,8 +183,10 @@
     }
     // a watchtower's archers, the trebuchet, the turret: they shoot for as long as they stand
     const g = target(st); if (g) {
-      g.t2 = (g.t2 === undefined ? 1.6 : g.t2) + dt; g.wind = 0; if (g.t === 'treb') { const far = g.x - st.tx > 330, W0 = g.gap - 1.1; g.wind = far ? L01((g.t2 - W0) / 1.1) : 0; if (g.t2 >= g.gap) { g.t2 = 0; g.throwT = 0.7; if (far) { g.n++; st.stones.push({ x: st.tx + (g.n % 3 === 0 ? -10 : T.half + 62), t: 0, x0: g.x, y0: gyAt(g.x) - 260 }); Sfx.play('siegetowerThrow'); Sfx.play('tourneyCreak'); } } }
-      else { g.wind = L01((g.t2 - g.gap + 1) / 1); if (g.wind > 0 && !g.told) { g.told = true; Sfx.play('siegetowerDraw'); } if (g.t2 >= g.gap) { g.t2 = 0; g.told = false; const y0 = gyAt(g.x) - g.y - 20; for (let i = 0; i < g.n; i++) { g.q = (g.q || 0) + 1; fireArrow(st, 1 + (g.q * 2) % 3, (g.q % 2 ? 1 : -1) * 30, g.x - 30 + i * 30, y0); } } }
+      // (they tire: whoever takes long to hit them is shot at less and less)
+      const T0 = st.tired = st.tired || {}, old = T0[g.x] = (T0[g.x] || 0) + dt, gap = g.gap * (1 + clamp((old - 16) / 12, 0, 3)), n = old > 26 ? Math.min(1, g.n) : g.n;
+      g.t2 = (g.t2 === undefined ? 1.6 : g.t2) + dt; g.wind = 0; if (g.t === 'treb') { const far = g.x - st.tx > 330, W0 = gap - 1.1; g.wind = far ? L01((g.t2 - W0) / 1.1) : 0; if (g.t2 >= gap) { g.t2 = 0; g.throwT = 0.7; if (far) { g.n++; st.stones.push({ x: st.tx + (g.n % 3 === 0 ? -10 : T.half + 62), t: 0, x0: g.x, y0: gyAt(g.x) - 260 }); Sfx.play('siegetowerThrow'); Sfx.play('tourneyCreak'); } } }
+      else { g.wind = L01((g.t2 - gap + 1) / 1); if (g.wind > 0 && !g.told) { g.told = true; Sfx.play('siegetowerDraw'); } if (g.t2 >= gap) { g.t2 = 0; g.told = false; const y0 = gyAt(g.x) - g.y - 20; for (let i = 0; i < n; i++) { g.q = (g.q || 0) + 1; fireArrow(st, 1 + (g.q * 2) % 3, (g.q % 2 ? 1 : -1) * 30, g.x - 30 + i * 30, y0); } } }
       if (g.throwT > 0) g.throwT -= dt;
     }
     if (st.volley) { const q = st.volley; q.t += dt; if (q.t >= S.tell && !q.rain) { q.rain = true; Sfx.play('siegetowerVolley'); } if (q.rain) { while (q.n < 22 && q.t > S.tell + q.n * 0.045) { q.n++; const tx = st.tx + rnd(-190, 190), up = Math.abs(tx - st.tx) < 96; st.arrows.push({ x0: tx + 560, y0: gyAt(st.tx) - 620, x1: tx, y1: up ? gyAt(st.tx) - T.top - 4 : gyAt(tx), t: 0, T: 0.42, up, lit: q.n % 3 === 0 }); } if (!q.done && q.t > S.tell + 0.42) { q.done = true; rainHits(st); } if (q.t > S.tell + S.rain + 0.4) { st.volley = null; st.stats.volleys++; } } }
@@ -235,23 +238,23 @@
   }
   function smashed(st) { // it falls to pieces: again from the last checkpoint
     st.state = 'smash'; st.sT = 0; st.stats.smashes++; G.slow = 1; const y = gyAt(st.tx); Sfx.play('siegetowerFell'); Sfx.play('siegetowerOof'); hitStop(0.12); for (let i = 0; i < 26; i++) bit(st, i % 4 ? 'beam' : 'hide', st.tx + rnd(-70, 70), y - rnd(10, 300), rnd(-240, 240), rnd(-420, -40), rnd(24, 64)); A().fx(st, st.tx, y - 130, (X, Y) => { FX.boom(X, Y, 1); FX.dust(X, Y + 120, 0, 26); });
-    if (++st.rc.bad >= 3 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The tower takes more hits and tips less'); }
+    if (++st.rc.bad >= 2 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The tower takes more hits and tips less'); }
   }
   function smashStep(st, dt) { if (st.sT > 1.15) { fresh(st, CP[st.cp].x); place(st); st.irisIn = 1; frame(st, 0, true); } }
 
   /* ---------- the runaway ---------- */
   function startRoll(st, live) { st.state = 'roll'; st.sT = 0; st.v = Math.max(st.v, live ? 90 : 150); st.giant = { x: st.tx - (live ? 560 : 400), a: 0 }; st.fires = []; st.boards = []; st.volley = null; st.hop = {}; if (live) { Sfx.play('siegetowerFell'); Sfx.play('tourneyGasp'); } }
   function runaway(st, dt) {
-    const c = st.he, i = G.players[1].input, brake = atBar(st) && i.left, gold = st.gold ? 0.55 : 1, goal = brake ? S.drag : S.roll; st.v = approach(st.v, goal, (st.v > goal ? 330 : 170) * dt); st.tx += st.v * dt; turn(st, dt); st.brake = brake && st.v > 100;
+    const c = st.he, i = G.players[1].input, brake = atBar(st) && i.left, bad = st.rc.bad, gold = Math.max(-0.9, (st.gold ? 0.55 : 1) - 0.16 * bad), goal = brake ? S.drag : S.roll; st.v = approach(st.v, goal, (st.v > goal ? 330 : 170) * dt); st.tx += st.v * dt; turn(st, dt); st.brake = brake && st.v > 100;
     if (st.brake && Math.random() < dt * 26) A().fx(st, st.tx + T.bar - 6, gyAt(st.tx + T.bar), (X, Y) => { FX.dust(X, Y, -1, 2, 'rgba(190,170,150,0.7)'); FX.sparks(X, Y, 2, '#ffcf8a', 3.4, 0.4, 200); });
     // the stone behind
-    const g = st.giant, d = st.tx + T.bar - 70 - g.x; g.x += (S.giant + clamp((d - 260) * 0.9, -30, 150) + (st.sT < 1.6 ? 60 : 0)) * dt; g.a += S.giant * dt / 78; if (Math.random() < dt * 5) { Sfx.play('siegetowerRumble'); Lens.kick(rnd(-2, 2), rnd(-3, 3)); } if (d < 26) { g.x -= 170; st.v += 150; st.tv += 0.9 * gold; hurt(st, 1, st.tx - 60, gyAt(st.tx) - 60); if (st.state !== 'roll') return; }
-    // it tips: Pip's weight holds it
-    st.tv += (2.5 * st.tilt * gold + (c.knock > 0 ? 0 : c.x / 58 * 2.5) - 1.5 * st.tv) * dt; st.tilt += st.tv * dt; if (Math.abs(st.tilt) > S.tilt) { smashed(st); return; }
+    const g = st.giant, d = st.tx + T.bar - 70 - g.x; g.x += (S.giant + clamp((d - 260) * 0.9, -30, 150) + (st.sT < 1.6 ? 60 : 0)) * dt; g.a += S.giant * dt / 78; if (Math.random() < dt * 5) { Sfx.play('siegetowerRumble'); Lens.kick(rnd(-2, 2), rnd(-3, 3)); } if (d < 26) { g.x -= 170; st.v += 150; st.tv += 0.9 * Math.max(0.2, gold); hurt(st, 1, st.tx - 60, gyAt(st.tx) - 60); if (st.state !== 'roll') return; }
+    // it tips: Pip's weight holds it (every tower they lose makes the next one steadier, in the end it rights itself)
+    st.tv += (2.5 * st.tilt * gold + (c.knock > 0 ? 0 : c.x / 58 * 2.5 * Math.max(0.4, 1 - 0.07 * bad)) - 1.5 * st.tv) * dt; st.tilt += st.tv * dt; if (Math.abs(st.tilt) > S.tilt) { smashed(st); return; }
     if (Math.abs(st.tilt) > 0.3 && Math.random() < dt * 8) Sfx.play('siegetowerCreak');
     for (const it of st.items) {
       if (it.gone || it.x > st.tx + 200) continue;
-      if (it.kind === 'log' && st.tx + 46 >= it.x) { it.done = it.gone = true; const k = L01((st.v - 175) / 115); st.tv += it.dir * (0.34 + 1.02 * k) * gold; Lens.kick(0, 5 + 9 * k); rumble(0, 0.3 + k * 0.5, 120); rumble(1, 0.3 + k * 0.5, 120); Sfx.play('siegetowerBump'); if (k > 0.6) st.stats.bumps++; const y = gyAt(it.x); bit(st, 'log', it.x, y - 10, rnd(-60, 60), rnd(-240, -120), 1); A().fx(st, it.x, y - 6, (X, Y) => { FX.dust(X, Y, 0, 8 + 10 * k); if (k > 0.4) FX.sparks(X, Y, 10, '#ffcf8a'); }); }
+      if (it.kind === 'log' && st.tx + 46 >= it.x) { it.done = it.gone = true; const k = L01((st.v - 175) / 115); st.tv += it.dir * (0.34 + 1.02 * k) * Math.max(0.2, gold); Lens.kick(0, 5 + 9 * k); rumble(0, 0.3 + k * 0.5, 120); rumble(1, 0.3 + k * 0.5, 120); Sfx.play('siegetowerBump'); if (k > 0.6) st.stats.bumps++; const y = gyAt(it.x); bit(st, 'log', it.x, y - 10, rnd(-60, 60), rnd(-240, -120), 1); A().fx(st, it.x, y - 6, (X, Y) => { FX.dust(X, Y, 0, 8 + 10 * k); if (k > 0.4) FX.sparks(X, Y, 10, '#ffcf8a'); }); }
       if (it.kind === 'smash' && st.tx + T.half >= it.x - 30) { it.done = it.gone = true; const y = gyAt(it.x); st.stats.smashed++; Sfx.play('siegetowerSmash'); Lens.kick(6, 0); for (let i = 0; i < 6; i++) bit(st, 'beam', it.x + rnd(-30, 30), y - rnd(10, 60), rnd(120, 420), rnd(-420, -140), rnd(16, 38)); A().fx(st, it.x, y - 30, (X, Y) => { FX.hit(X, Y, { k: 0.8, dir: -0.4 }); if (it.w === 'rick') FX.leaves(X, Y, 26, ['#e8bf64', '#b98434', '#ffe09a']); else FX.shards(X, Y, 16, it.w === 'stall' ? ['#d1602c', '#7a9a3c', '#c23a34', '#dccfae'] : ['#8a6a4a', '#5f4c44'], 420); }); if (it.w === 'privy') bit(st, 'guard', it.x, y - 30, rnd(120, 220), -520, 1); }
       if (it.kind === 'arch' && !it.done && st.tx + c.x >= it.x - 14) { it.done = true; if (c.duck || c.lvl < 3 || c.knock > 0) { st.stats.ducks++; Sfx.play('siegetowerSwing'); } else { knock(st, 0); st.tv += 0.35; } }
     }
@@ -274,7 +277,7 @@
     for (const id of [0, 1]) { if (D.cd[id] > 0) D.cd[id] -= dt; if (!st.edges[id].act || !ready[id] || D.cd[id] > 0) continue; const turnOk = D.last !== id && st.T - D.lt < 1.2 || D.last === -1; D.goal = Math.min(OUT + 6, D.goal + (turnOk ? 46 : 12)); D.n = turnOk ? D.n + 1 : 0; D.last = id; D.lt = st.T; D.cd[id] = 0.42; st['pull' + id] = 0.34; rumble(id, 0.4, 80); Sfx.play('siegetowerHeave', 1 + D.n * 0.04); const x = st.tx + (id ? T.bar : T.rope); A().fx(st, x, gyAt(x) - 6, (X, Y) => { FX.splash(X, Y, 0.7, '#6a5a4e'); if (turnOk && D.n > 1) FX.word(id ? 'Ho!' : 'Heave!', X, Y - 50, PCOL[id], 17 + Math.min(8, D.n)); }); }
     for (const id of [0, 1]) st['pull' + id] = Math.max(0, (st['pull' + id] || 0) - dt); const was = st.tx; st.tx += (D.goal - st.tx) * Math.min(1, dt * 6); st.v = (st.tx - was) / Math.max(dt, 0.001); st.wheelA += (st.tx - was) / 23; if (st.T - D.lt > 0.9) D.goal = Math.max(MUD - 20, D.goal - 9 * dt); st.tilt = 0.05 * (1 - L01((st.tx - MUD) / 380)) + Math.sin(st.T * 5) * 0.004;
     const back = st.tx - 130; D.oil += (D.oil < back - 150 ? 30 : 13) * dt; if (D.oil > back) { D.oil -= 120; hurt(st, 1, st.tx - 60, gyAt(st.tx) - 40); if (st.state !== 'ditch') return; light(st, 1, -30); }
-    if (st.tx >= OUT - 6) { st.state = 'go'; st.v = 60; st.tilt = 0; st.ditch = null; Sfx.play('tourneyCheer'); if (c.lvl === 0) { c.x = T.lad[1]; c.climb = { from: 0, to: 1, t: 0 }; } A().fx(st, st.tx, gyAt(st.tx) - 200, (X, Y) => FX.word('Out!', X, Y, '#ffe9a0', 26)); }
+    if (st.tx >= OUT - 6) { st.state = 'go'; st.v = 60; st.tilt = 0; st.ditch = null; Sfx.play('tourneyCheer'); if (c.lvl === 0) { c.x = T.lad[1]; c.climb = { from: 0, to: 1, t: 0, x: T.lad[1] }; } A().fx(st, st.tx, gyAt(st.tx) - 200, (X, Y) => FX.word('Out!', X, Y, '#ffe9a0', 26)); }
   }
 
   /* ---------- the bridge falls, the chase along the wall ---------- */
@@ -291,7 +294,7 @@
     if (st.sT > 1.95) { const y = 0; st.state = 'dash'; st.sT = 0; st.dash = { r: [mk(st.tx + st.he.x), mk(st.tx - 26)], b: { x: GATE + 230, y: 0, jump: 0, vy: 0 }, rol: [], next: 0.9, y }; HUD.chapter('Get that trophy!', ''); }
   }
   const mk = x => ({ x, y: 0, vx: 0, vy: 0, g: true, face: 1, trip: 0, safe: x, inv: 0 });
-  const hole = x => HOLES.find(q => x > q[0] && x < q[1]);
+  const pit = x => HOLES.find(q => x > q[0] && x < q[1]), hole = x => { const q = pit(x), L = G.mst.planks; return q && !(L && L[HOLES.indexOf(q)]) ? q : undefined; }; // (whoever falls three times at one breach gets a plank laid across it)
   function dashStep(st, dt) {
     const D = st.dash, lead = Math.max(D.r[0].x, D.r[1].x), b = D.b;
     D.r.forEach((a, id) => {
@@ -301,7 +304,7 @@
       if ((e.jump || e.act) && a.g && a.trip <= 0) { a.vy = 452; a.g = false; Sfx.play('jump'); A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 4)); }
       a.x = clamp(a.x + a.vx * dt, STOP - 40, END - 46); if (!a.g) { a.vy -= 1240 * dt; a.y += a.vy * dt; }
       const o = hole(a.x); if (a.g && o) a.g = false; if (a.y <= 0 && a.vy <= 0 && !o && a.y > -26) { if (!a.g) { a.g = true; if (a.vy < -200) A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 5)); } a.y = 0; a.vy = 0; if (!hole(a.x - 30) && !hole(a.x + 30)) a.safe = a.x; }
-      if (a.y < -150) { a.back = 0.55; st.stats.falls++; const q = HOLES.find(q => a.safe < q[0] + 5) || HOLES[0]; a.safe = Math.min(a.safe, q[0] - 40); Sfx.play('tourneyBoing'); A().fx(st, a.x, gyAt(GATE) - 90, (X, Y) => { FX.leaves(X, Y, 14, ['#e8bf64', '#b98434']); }); }
+      if (a.y < -150) { a.back = 0.55; st.stats.falls++; const q = HOLES.find(q => a.safe < q[0] + 5) || HOLES[0], n = HOLES.indexOf(q); a.safe = Math.min(a.safe, q[0] - 112); D.falls = D.falls || [0, 0]; if (++D.falls[n] === 3) plank(st, n); Sfx.play('tourneyBoing'); A().fx(st, a.x, gyAt(GATE) - 90, (X, Y) => { FX.leaves(X, Y, 14, ['#e8bf64', '#b98434']); }); }
       for (const it of st.items) if (it.lvl === 8 && !it.done && Math.abs(it.x - a.x) < 28 && Math.abs(a.y - 62) < 44) got(st, it, it.x, gyAt(GATE) - WALK - 78);
       for (const r of D.rol) if (!r.out && Math.abs(r.x - a.x) < 22 && a.y < 22 && a.inv <= 0) { a.trip = 0.7; a.inv = 1.4; a.vx = -120; st.stats.knocks++; r.out = true; rumble(id, 0.6, 140); Sfx.play('siegetowerOof'); A().fx(st, a.x, gyAt(GATE) - WALK - 20, (X, Y) => { FX.hit(X, Y, { k: 0.7 }); FX.shards(X, Y, 12, ['#7ab04a', '#a8d070', '#4e7d32'], 300); }); }
     });
@@ -310,6 +313,7 @@
     D.next -= dt; if (D.next <= 0 && b.x < END - 60 && b.x > GATE + 200) { D.next = 1.15; D.rol.push({ x: b.x - 10, y: 0, a: 0 }); Sfx.play('siegetowerYell'); } for (const r of D.rol) { r.x -= 128 * dt; r.a -= dt * 9; const q = hole(r.x); if (q || r.y < 0) { r.vy = (r.vy || 0) - 1100 * dt; r.y += r.vy * dt; } if (r.x < STOP || r.y < -300) r.out = true; } D.rol = D.rol.filter(r => !r.out);
     if (b.x >= END && D.r.every(a => a.x > END - 130 && !(a.back > 0))) { st.state = 'end'; st.sT = 0; st.fin = { x: END - 22, y: 40 }; Sfx.play('tourneyFanfare'); Sfx.play('tourneyRoar'); hitStop(0.08); }
   }
+  function plank(st, n) { (st.planks = st.planks || [0, 0])[n] = st.clock || 0.01; const X = (HOLES[n][0] + HOLES[n][1]) / 2; Sfx.play('tourneyThump'); A().fx(st, X, gyAt(GATE) - WALK - 70, (x, y) => FX.word('Take this plank!', x, y, '#ffe9a0', 20)); A().fx(st, X, gyAt(GATE) - WALK, (x, y) => FX.dust(x, y, 0, 14)); }
   function endStep(st, dt) {
     const D = st.dash, t = st.sT, mid = END - 100; for (const [id, a] of D.r.entries()) { a.x += (mid + (id ? 26 : -26) - a.x) * Math.min(1, dt * 7); a.y = Math.max(0, a.y - 500 * dt); a.g = true; a.vx = 0; a.trip = 0; a.back = 0; a.face = id ? -1 : 1; }
     const u = L01(t / 0.7); st.fin = { x: END - 22 + (mid - END + 22) * u, y: 46 + Math.sin(u * 3.14) * 90 + u * 16, u }; if (t > 0.35 && !st.off) { st.off = true; Sfx.play('siegetowerYell'); D.b.vy = 330; }
@@ -348,17 +352,17 @@
   function plan(st) { if (st.memo && st.memo.n === G.tickN && st.memo.k === st.k && st.memo.s === st.state) return st.memo.p; const p = planNow(st); st.memo = { n: G.tickN, k: st.k, s: st.state, p }; return p; }
   function nav(st, c, lvl, x) {
     if (c.climb || c.knock > 0) return {}; if (c.lvl === lvl) { const dx = x - c.x; return Math.abs(dx) > 7 ? { dir: Math.sign(dx) } : { at: true }; }
-    const s = Math.abs(T.lad[0] - c.x) + Math.abs(T.lad[0] - x) * 0.5 < Math.abs(T.lad[1] - c.x) + Math.abs(T.lad[1] - x) * 0.5 ? 0 : 1, dx = T.lad[s] - c.x; if (Math.abs(dx) > 9) return { dir: Math.sign(dx) }; return lvl > c.lvl ? { up: true } : { down: true };
+    const s = Math.abs(T.lad[0] - c.x) + Math.abs(T.lad[0] - x) * 0.5 < Math.abs(T.lad[1] - c.x) + Math.abs(T.lad[1] - x) * 0.5 ? 0 : 1, dx = T.lad[s] - c.x; if (Math.abs(dx) > 17) return { dir: Math.sign(dx) }; return lvl > c.lvl ? { up: true } : { down: true };
   }
   function planNow(st) {
     const c = st.he, u = st.pu, front = st.tx + T.half, he = { lvl: 3, x: 0, why: 'ready' }, pu = { why: 'push', push: true, brake: false, duck: false, heave: false }, out = { he, pu };
     if (st.state === 'roll') {
-      const w = st.tilt + 0.5 * st.tv, ar = st.items.find(it => it.kind === 'arch' && !it.done && it.x > st.tx + c.x - 20); he.why = 'balance'; he.dir = Math.abs(w) < 0.035 ? (Math.abs(c.x) > 12 ? -Math.sign(c.x) : 0) : -Math.sign(w); he.lean = Math.abs(w) > 0.09; const d = ar ? ar.x - (st.tx + c.x) : 1e9; he.duck = c.lvl === 3 && d < st.v * 0.26 + 16; he.soon = d < st.v * 0.75;
+      const w = st.tilt + 0.5 * st.tv, ar = st.items.find(it => it.kind === 'arch' && !it.done && it.x > st.tx + c.x - 20); he.why = 'balance'; he.dir = Math.abs(w) < 0.035 ? (Math.abs(c.x) > 12 ? -Math.sign(c.x) : 0) : -Math.sign(w); he.lean = Math.abs(w) > 0.09 || Math.abs(c.x) > 26 && !!he.dir; const d = ar ? ar.x - (st.tx + c.x) : 1e9; he.duck = c.lvl === 3 && d < st.v * 0.26 + 16; he.soon = d < st.v * 0.75;
       const lg = st.items.find(it => it.kind === 'log' && !it.gone && it.x > st.tx + 40), dl = lg ? lg.x - (st.tx + 46) : 1e9, gap = st.tx + T.bar - 70 - st.giant.x; pu.brake = dl < Math.max(30, (st.v - S.drag) * 0.9 + 60) && gap > 60; pu.why = pu.brake ? 'drag' : 'run'; pu.push = false; if (st.tx > LIP - T.half - 215) { he.hop = !st.hop[0]; pu.hop = !st.hop[1]; pu.brake = false; pu.why = 'hop'; } return out;
     }
     if (st.state === 'ditch') { he.lvl = 0; he.x = T.rope - 4; he.why = 'pull'; he.nav = nav(st, c, 0, he.x); const D = st.ditch, ok = id => D.cd[id] <= 0 && (D.last !== id || st.T - D.lt > 1.25); he.act = !!he.nav.at && ok(0); pu.push = false; pu.why = 'pull'; pu.heave = ok(1) && (c.lvl === 0 && !c.climb && he.nav.at || st.T - D.lt > 1.25); return out; }
     if (st.state === 'bridge') { he.x = 30; he.why = 'bridge'; he.nav = nav(st, c, 3, 30); he.hold = !!he.nav.at || c.lvl === 3 && c.x > 8; pu.why = 'hold'; return out; }
-    if (st.state === 'dash') { const D = st.dash; [he, pu].forEach((q, id) => { const a = D.r[id]; q.why = 'dash'; q.right = a.x < END - 60; const o = HOLES.find(z => z[0] > a.x - 4), r = D.rol.find(r => r.x > a.x - 8 && r.x - a.x < 74); q.jump = a.g && (o && o[0] - a.x < 26 || r && r.x - a.x < 62); q.soon = o && o[0] - a.x < 120 || !!r; }); return out; }
+    if (st.state === 'dash') { const D = st.dash; [he, pu].forEach((q, id) => { const a = D.r[id]; q.why = 'dash'; q.right = a.x < END - 60; const o = HOLES.find((z, n) => z[0] > a.x - 4 && !(st.planks && st.planks[n])), r = D.rol.find(r => r.x > a.x - 8 && r.x - a.x < 74); q.jump = a.g && (o && o[0] - a.x < 26 || r && r.x - a.x < 62); q.soon = o && o[0] - a.x < 120 || !!r; }); return out; }
     // ---- Pip: the soonest thing first
     const g = target(st), on3 = c.lvl === 3 && !c.climb, inFlight = st.arrows.some(a => a.fire && !a.in), wind = g && g.t !== 'treb' && g.wind > 0.35, sp = st.items.find(it => it.kind === 'spout' && Math.abs(it.x - st.tx) < T.half + 26 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.5)), fs = st.fires.filter(f => !f.out).sort((a, b) => b.t - a.t), bd = st.boards.find(b => b.on || b.st === 'in'), ro = st.rollers.find(r => !r.out && r.k === 'hay' && r.x > front - 20) || st.items.find(it => it.kind === 'hay' && !it.done && it.x - front < 420), rx = ro ? ro.x : 0;
     const nextV = st.items.find(it => it.kind === 'volley' && !it.done && it.x - 170 - front < 150); let job;
@@ -547,9 +551,9 @@
     if (v.x + v.w < GATE - 60) return; const art = V(), top = art.FL - WALK, i0 = Math.floor((Math.max(v.x, GATE - 40)) / 320), i1 = Math.floor(Math.min(v.x + v.w, END + 60) / 320);
     // behind the walk: its parapet, torches on posts
     for (let i = i0; i <= i1; i++) put('gmer' + i, 0, 0, [i * 320, top - 46, i * 320 + 320.7, top + 6], c => art.parapet(c, i * 320, i * 320 + 320, GATE + 30, END + 24, HOLES));
-    for (let x = GATE + 120; x < END; x += 230) { if (hole(x)) continue; put('tpost', x, top, [-14, -94, 14, 4], c => { A().wood(c, -3, -80, 6, 82, '#6b4e3a', 4, true); TPen.iron(Quill.raw(c), TPen.poly(-9, -90, 9, -90, 5, -74, -5, -74), '#5d5c62'); TPen.strap(Quill.raw(c), -5, -60, 10, 4); }); shine(x, top - 96, 66, 0.45); A().flame(x, top - 86, 0.62, t, x); Lumen.lamp(x, top - 96, 170, '#ffa650', 0.75); }
+    for (let x = GATE + 120; x < END; x += 230) { if (pit(x)) continue; put('tpost', x, top, [-14, -94, 14, 4], c => { A().wood(c, -3, -80, 6, 82, '#6b4e3a', 4, true); TPen.iron(Quill.raw(c), TPen.poly(-9, -90, 9, -90, 5, -74, -5, -74), '#5d5c62'); TPen.strap(Quill.raw(c), -5, -60, 10, 4); }); shine(x, top - 96, 66, 0.45); A().flame(x, top - 86, 0.62, t, x); Lumen.lamp(x, top - 96, 170, '#ffa650', 0.75); }
     for (let i = i0; i <= i1; i++) put('gate' + i, 0, 0, [i * 320, top - 12, i * 320 + 320.7, top + 430], c => art.gate(c, i * 320, i * 320 + 320, GATE, END + 30, HOLES), 1.15);
-    for (const [a, b] of HOLES) thing('scaffold', (a + b) / 2, top + 176, [-80, -84, 80, 82]);
+    HOLES.forEach(([a, b], n) => { thing('scaffold', (a + b) / 2, top + 176, [-80, -84, 80, 82]); const T = st.planks && st.planks[n]; if (T) { const u = L01((t - T) / 0.3), w = b - a + 44; turned((a + b) / 2, top - 120 * (1 - u) * (1 - u), (1 - u) * 0.3, () => put('plank' + n, 0, 0, [-w / 2 - 6, -8, w / 2 + 6, 14], c => { A().wood(c, -w / 2, -3, w, 8, '#8a6442', 7); for (const q of [-1, 1]) TPen.strap(Quill.raw(c), q * (w / 2 - 14) - 3, -4, 6, 10); })); } });
     // the flagpole at the end, and the spar where the baron's cloak will catch
     turned(END + 24, top + 34, -0.42, () => put('spar', 0, 0, [-4, -8, 76, 8], c => { A().wood(c, 0, -3.4, 66, 6.8, '#6b4e3a', 3); QB.ball(Quill.raw(c), 68, 0, 5, '#c39a48', 2); })); put('pole', END - 3.5, top, [-10, -204, 10, 4], c => { A().wood(c, -3, -190, 6, 192, '#6b4e3a', 5, true); QB.ball(Quill.raw(c), 0, -194, 5.4, '#c39a48', 2); }); const fall = st.state === 'end' && st.sT > 1; A().flagCloth(END - 1, top - 188, 96, 60, ...(fall ? ['#a5443c', '#ddcfae'] : ['#3a3742', '#b98f44']), t, ctx, fall ? 'star' : 'boar');
     if (st.state !== 'dash' && st.state !== 'end' && st.state !== 'drop' || st.state === 'drop' && !st.bridge.down) for (let i = 0; i < 4; i++) A().guard(GATE + 34 + i * 38, top, { t, seed: i, face: -1, pose: st.state === 'bridge' ? (i % 2 ? 'panic' : 'wave') : 'stand', beard: i === 2 ? '#8a5a2c' : null });
@@ -583,10 +587,12 @@
     if (st.state === 'roll') { if (he.hop) say(0, 'act', 'Jump!'); else if (he.soon) say(0, 'down', 'Duck'); else if (he.lean) say(0, he.dir < 0 ? 'left' : 'right', ''); if (pu.hop) say(1, 'act', 'Jump!'); else if (pu.why === 'drag' && st.v > 190) say(1, 'left', 'Brake'); return; }
     if (st.state === 'ditch') { const n = he.nav || {}; if (he.act) say(0, 'act', 'Pull'); else if (n.dir) say(0, n.dir < 0 ? 'left' : 'right', ''); else if (n.down) say(0, 'down', 'Down'); if (pu.heave && st.ditch.last !== 1) say(1, 'act', 'Push'); return; }
     if (st.state === 'bridge') { if (he.hold) { if (!G.players[0].input.act) say(0, 'act', 'Hold'); } else if (he.nav.dir) say(0, he.nav.dir < 0 ? 'left' : 'right', ''); else if (he.nav.up) say(0, 'jump', 'Climb'); if (!G.players[1].input.right) say(1, 'right', 'Hold it there'); return; }
-    if (st.state === 'dash') { for (const [id, q] of [[0, he], [1, pu]]) if (q.soon && st.dash.r[id].g) say(id, 'jump', ''); else if (st.sT < 1.4) say(id, 'right', 'Run!'); return; }
+    if (st.state === 'dash') { for (const [id, q] of [[0, he], [1, pu]]) { const a = st.dash.r[id]; if (a.back > 0 || a.trip > 0) continue; if (q.right && a.g && !G.players[id].input.right && (a.vx < 60 || st.sT < 1.4)) say(id, 'right', 'Run!'); else if (q.soon && a.g) say(id, 'jump', ''); } return; }
     if (st.state !== 'go') return;
     if (c.knock <= 0 && he.why !== 'ready') {
       const n = he.nav || {}, w = { fire: 'Beat it', bonk: 'Bonk', ram: 'Ram', shoot: 'Shoot', roof: 'Hold: roof' }[he.why]; if (he.why === 'roof' && c.lvl === 3 && !c.climb && here(st) === 'roof') { if (!G.players[0].input.act) say(0, 'act', w); }
+      else if (w && !c.climb && { fire: c.lvl === he.lvl && he.f && Math.abs(he.f.x - c.x) < 24, bonk: here(st) === 'bonk', shoot: here(st) === 'shoot' && st.reload <= 0 }[he.why]) say(0, 'act', w); // (from here it works: no fussing about the last step)
+      else if (he.why === 'shoot' && here(st) === 'shoot') void 0;
       else if (n.up) say(0, 'jump', w ? { fire: 'Fire!', bonk: 'Boarder!', shoot: 'Ballista', roof: 'Arrows!' }[he.why] || '' : ''); else if (n.down) say(0, 'down', { fire: 'Fire!', ram: 'Ram' }[he.why] || ''); else if (n.dir && he.why !== 'shield') say(0, n.dir < 0 ? 'left' : 'right', ''); else if (w && he.why !== 'roof' && !c.climb && (he.why !== 'shoot' || st.reload <= 0) && (he.why !== 'ram' || st.rollers.some(r => r.k === 'hay' && r.x - st.tx - T.half < 200))) say(0, 'act', w);
     }
     if (pu.duck && !st.pu.duck) say(1, 'down', pu.why === 'scoop' ? 'Scoop' : 'Duck'); else if (pu.brake && st.v > 6) say(1, 'left', 'Stop'); else if (pu.heave && (pu.bar || st.stats.heaves < 3)) say(1, 'act', 'Heave'); else if (pu.push && !G.players[1].input.right && st.v < 30) say(1, 'right', st.v < -8 ? 'Hold it!' : 'Push');

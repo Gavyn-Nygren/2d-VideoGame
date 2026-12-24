@@ -21,7 +21,7 @@
      rear horses), lightning sets the wagon of royal fireworks alight (Bo whacks it off its hook), the bridge falls behind them, the last
      leap (both press), both rein in before the cake.
    THE KING'S COURAGE five crowns. A crash or a bandit's prank costs one; two come back at every checkpoint. None left: the coach tips over
-     and starts again from the last checkpoint (1.3 s, a round shutter). After three times in one part: gold wheels (9 crowns).
+     and starts again from the last checkpoint (1.3 s, a round shutter). After two times in one part: gold wheels (9 crowns).
    MEDAL: time, crowns lost, ribbons. IDLE: 12 s without a person pressing anything = a break.
    MODES.royalcarriage.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
 (() => {
@@ -154,7 +154,7 @@
   }
   function tipped(st) { // over it goes: again from the last checkpoint
     st.state = 'tip'; st.sT = 0; st.stats.tips++; G.slow = 1; Sfx.play('royalcarriageCrash'); Sfx.play('royalcarriageBoom'); hitStop(0.12); Lens.kick(0, 18); for (let i = 0; i < 16; i++) bit(st, i % 3 ? 'beam' : 'cab', st.x + rnd(-90, 90), gyAt(st.x) - rnd(20, 140), rnd(-60, 460), rnd(-480, -120), rnd(8, 15)); A().fx(st, st.x, gyAt(st.x) - 60, (X, Y) => { FX.boom(X, Y, 0.8); FX.dust(X, Y + 50, 0, 26); FX.leaves(X, Y, 30, ['#ffffff', '#ffe8e0', '#f6ead0']); });
-    if (++st.rc.bad >= 3 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The King is braver now'); }
+    if (++st.rc.bad >= 2 && !st.gold) { st.gold = true; K.goldHelp(st, 'Gold wheels! The King is braver now'); }
   }
   function tipStep(st, dt) { st.v = Math.max(0, st.v - 420 * dt); st.x += st.v * dt * 0.7; if (st.sT > 1.25) { fresh(st, CP[st.cp].x); place(st); st.irisIn = 1; frame(st, 0, true); } }
   function checkpoint(st) { st.cp++; const max = S.crowns + (st.gold ? 4 : 0); st.crowns = Math.min(max, st.crowns + 2); st.mend = 1; st.rc.bad = 0; Sfx.play('royalcarriageCheck'); A().fx(st, st.x, spotY(st, 0, ROOF) - 10, (X, Y) => { FX.glint(X, Y, '#ffe9a0', 22); FX.sparks(X, Y, 16, '#ffd76a'); }); word(st, st.x, spotY(st, 0, ROOF) - 80, 'Courage!', '#ffe9a0', 20); }
