@@ -52,7 +52,7 @@ Object.assign(MODES.lava, {
       if (on) { if (!was && p.lastVy > 200) { p.sx = 1.2; p.sy = 0.82; Sfx.play('land'); R.va += (cx - R.X) / R.half * 0.5; } p.y = gy - p.h; p.vy = 0; p.jumping = false; }
       p.grounded = p.tileGround = on; p.onOneWay = false; p.onPartner = false; p.lastVy = on ? 0 : p.vy;
       if (p.y > R.Y + 190) {
-        R.toss[k] = { t: 0, x: p.x, y: p.y }; st.tosses[k]++; G.falls++; st.soot[k] = 6; Sfx.play('lavaSizzle'); Sfx.play('lavaBoing', k); rumble(k, 0.5, 0.5, 200); FX.splash(cx, p.y, 1.5, '#ffb347'); FX.smoke(cx, p.y, 6, 'rgba(60,50,58,0.7)', 10);
+        R.toss[k] = { t: 0, x: p.x, y: p.y }; st.tosses[k]++; G.falls++; st.soot[k] = 6; Sfx.play('lavaSizzle'); Sfx.play('lavaBoing', k); rumble(k, 0.5, 0.5, 200); lavaPlop(cx, p.y, 1.1);
       }
     }
   },
@@ -74,7 +74,7 @@ Object.assign(MODES.lava, {
       let q = 0; for (const p of ps) if (p.grounded && !R.toss[p.id]) q += clamp((p.x + p.w / 2 - R.X) / R.half, -1, 1);
       for (const r of R.rocks) if (r.on) q += r.u * K.rockW;
       // the fountain swells under one side
-      R.gust = 0; R.gustW = 0; for (const [g0, side] of K.gusts) { if (t > g0 - K.gustWarn && t < g0) { R.gustW = 1 - (g0 - t) / K.gustWarn; R.side = side; if (t - dt <= g0 - K.gustWarn) Sfx.play('lavaRumble'); } else if (t >= g0 && t < g0 + K.gust) { R.gust = side; R.gustW = 1 - (t - g0) / K.gust; R.side = side; if (t - dt < g0) { Sfx.play('lavaSurge'); FX.splash(R.X + side * R.half * 0.8, R.Y + 24, 1.6, '#ffb347'); } } }
+      R.gust = 0; R.gustW = 0; for (const [g0, side] of K.gusts) { if (t > g0 - K.gustWarn && t < g0) { R.gustW = 1 - (g0 - t) / K.gustWarn; R.side = side; if (t - dt <= g0 - K.gustWarn) Sfx.play('lavaRumble'); } else if (t >= g0 && t < g0 + K.gust) { R.gust = side; R.gustW = 1 - (t - g0) / K.gust; R.side = side; if (t - dt < g0) { Sfx.play('lavaSurge'); lavaPlop(R.X + side * R.half * 0.8, R.Y + 24, 1.3); } } }
       q -= R.gust * K.gustK;
       R.va += (q * K.lever - R.a * K.spring - R.va * K.damp) * dt; R.a = clamp(R.a + R.va * dt, -K.max, K.max); if (Math.abs(R.a) >= K.max) R.va = 0;
       M.rideMove(st, dt, R);

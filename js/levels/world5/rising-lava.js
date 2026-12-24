@@ -36,7 +36,8 @@ const LAVA = {
   breatherN: 2, breatherWindow: 20, breatherWait: 4, breatherGap: 300, freeze: 5, holdGrace: 0.5, twinHold: 0.25,
   returnHold: 1.0, returnShow: 0.15, afkPause: 10, waitStill: 3, waitBack: 30, autoReturn: 8, autoRows: 3, buildStep: 0.06, holdShield: 90, shieldMin: 30, shieldSink: 60,
   surge: null, surgeStart: 10, surgeAfterOuch: 2,
-  maxSep: 13.6, waitCD: 3.5,
+  maxSep: 13.6, maxSepHold: 17, waitCD: 3.5,
+  hookAfter: 2, hookLets: 3, hookTime: 1,                     // after this many trips back to one checkpoint, or after its owner left it this often, a chain plate hooks itself in once it was held this long
   sealHold: 0.3, sealShake: 0.55, sealTime: 2.5,              // the round stones: both on it this long; it shakes; it flies up
   maskBeat: 4.8, maskGlow: 1.2, maskFire: 1.1,                // a stone mask: one round, eyes glow, fire
   rocks: 0, rockWarn: 1.15, rockV: 640, rockR: 24,            // falling rocks: seconds between two (0: none), the mark before one, how fast, how near is a hit
@@ -105,7 +106,7 @@ MODES.lava = {
       const ch = M[k][c0], c = c0 + o, r = S.r0 + k;
       if (LAVA_BTN[ch]) {
         const [owner, G0] = LAVA_BTN[ch];
-        st.buttons.push({ c, r, ch, owner, sec: S.i, group: S.i + G0, hold: P.holds.includes(ch), down: false, latched: false, odown: false, wig: 0, plank: onPlank(k, c0) });
+        st.buttons.push({ c, r, ch, owner, sec: S.i, group: S.i + G0, hold: P.holds.includes(ch), down: false, latched: false, odown: false, wig: 0, heldT: 0, hook: false, plank: onPlank(k, c0) });
       } else if (ch === '<' || ch === '>') st.twins.push({ c, r, sec: S.i, owner: ch === '<' ? 0 : 1, down: false, odown: false, wig: 0, plank: onPlank(k, c0) });
       else if (LAVA_BLUE.includes(ch) || LAVA_ORANGE.includes(ch)) {
         const blue = LAVA_BLUE.includes(ch), key = S.i + ch;
@@ -258,7 +259,7 @@ MODES.lava = {
     const x = p.x + p.w / 2, ly = st.lavaY;
     Sfx.play('die'); Sfx.play('lavaSizzle');
     rumble(0, 0.6, 0.5, 220); rumble(1, 0.6, 0.5, 220);
-    FX.splash(x, ly, 1.6, '#ffb347'); burst(x, p.y + p.h / 2, PCOL[k], 14); FX.smoke(x, ly - 8, 7, 'rgba(70,58,66,0.75)', 12);
+    lavaPlop(x, ly, 1.3); burst(x, p.y + p.h / 2, PCOL[k], 14);
     p.alive = false; p.respawnT = 99;
     st.beatT = cfg.hotBeat; st.flashT = 0.35; st.beatWho = k;
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
@@ -271,10 +272,12 @@ MODES.lava = {
   resetTo(st) {
     const cfg = st.cfg, cp = st.cps[st.cpIdx], feet = MODES.lava.cpFeet(cp), M = MODES.lava;
     st.resets++; st.resetN++;
+    st.tries = st.triesAt === st.cpIdx ? st.tries + 1 : 1; st.triesAt = st.cpIdx;
     for (const b of st.buttons) {
       if (b.sec !== st.sec) continue;
       const gr = st.groups[b.group];
       b.down = false; b.odown = false;
+      b.hook = false; b.heldT = 0;
       if (b.hold) { if (gr) M.hideGroup(gr); continue; }
       if (b.r < cp.r) { b.latched = false; if (gr) M.hideGroup(gr); }
     }
@@ -296,12 +299,15 @@ MODES.lava = {
     st.breatherNow = false;
     if (cfg.surge) { st.surgeT = Math.max(st.surgeT, cfg.surgeAfterOuch + cfg.surge.warn); st.warned = false; st.surging = 0; }
   },
-  // "Wait for me!": nobody climbs more than maxSep tiles above the partner (yb: the players' y before they moved)
-  leash(st, yb) {
+  // "Wait for me!": nobody climbs more than maxSep tiles (maxSepHold above a holder) above the partner (yb: the players' y before they moved)
+  leash(st, yb, dt) {
     const [a, b] = G.players;
     if (!a.alive || !b.alive) return;
     const up = a.y + a.h < b.y + b.h ? a : b, lo = up === a ? b : a;
-    if ((lo.y + lo.h) - (up.y + up.h) <= st.cfg.maxSep * T || up.y >= yb[up.id]) return;
+    // (somebody who holds a chain plate down there does their job: the walkway above must stay in reach of the climber)
+    const c = st.cfg, held = st.buttons.some(q => q.hold && q.down && q.owner === lo.id);
+    st.sep = held ? c.maxSepHold : Math.max(c.maxSep, (st.sep || 0) - dt * 2);   // (let go bit by bit: a jump under way isn't cut short)
+    if ((lo.y + lo.h) - (up.y + up.h) <= st.sep * T || up.y >= yb[up.id]) return;
     up.y = yb[up.id]; if (up.vy < 0) up.vy = 0; up.jumping = false;
     st.leashes++;
     if (st.waitT[up.id] <= 0) {
@@ -411,7 +417,7 @@ MODES.lava = {
       for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - q.x) < cfg.rockR && Math.abs(p.y + p.h / 2 - q.y) < cfg.rockR + 6) { M.knock(p, Math.sign(p.x + p.w / 2 - q.x) || 1, false); q.hit = true; }
       const ch = tile(Math.floor(q.x / T), Math.floor((q.y + q.r * 0.6) / T));
       if (q.hit || ch !== '.' || q.y > st.lavaY) {
-        q.done = true; if (q.y > st.lavaY) FX.splash(q.x, st.lavaY, 1, '#ffb347'); else { FX.shards(q.x, q.y, 10, ['#4a3a44', '#6a5460', '#ff8a3d'], 260); FX.dust(q.x, q.y + 6, 0, 8, 'rgba(120,100,104,0.7)'); FX.sparks(q.x, q.y, 6, '#ff9a4a'); }
+        q.done = true; if (q.y > st.lavaY) lavaPlop(q.x, st.lavaY, 0.8); else { FX.shards(q.x, q.y, 10, ['#4a3a44', '#6a5460', '#ff8a3d'], 260); FX.dust(q.x, q.y + 6, 0, 8, 'rgba(120,100,104,0.7)'); FX.sparks(q.x, q.y, 6, '#ff9a4a'); }
         Sfx.play('crumble'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.08);
       }
     }
@@ -431,7 +437,7 @@ MODES.lava = {
   },
   // things that only fall and splash
   bitsTick(st, dt) {
-    for (const b of st.bits) { b.vy += 1300 * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y > st.lavaY + 10) { b.done = true; FX.splash(b.x + b.w / 2, st.lavaY, 1.8, '#ffb347'); Sfx.play('lavaSizzle'); } }
+    for (const b of st.bits) { b.vy += 1300 * dt; b.y += b.vy * dt; b.a += b.va * dt; if (b.y > st.lavaY + 10) { b.done = true; lavaPlop(b.x + b.w / 2, st.lavaY, 1.4); Sfx.play('lavaSizzle'); } }
     st.bits = st.bits.filter(b => !b.done);
   },
   tick(st, dt) {
@@ -452,7 +458,7 @@ MODES.lava = {
     }
     const yb = ps.map(p => p.y);
     M.move(dt);
-    M.leash(st, yb);
+    M.leash(st, yb, dt);
     if (G.introT <= 0) st.towerT += dt;
     // --- buttons (owner only) ---
     for (const b of st.buttons) {
@@ -467,14 +473,24 @@ MODES.lava = {
         }
       }
       // stepping off a chain plate while the partner stands on its blocks
-      if (b.hold && b.down && !on && gr && M.onGroup(q, gr)) M.hintOnce('stay' + b.group, b.owner, 'Stay on it!');
+      if (b.hold && b.down && !on && !b.hook && gr && M.onGroup(q, gr)) M.hintOnce('stay' + b.group, b.owner, 'Stay on it!');
+      if (b.hold && b.down && !on && b.heldT > 0.5) b.lets = (b.lets || 0) + 1;
       b.down = on;
       // the partner on your button: nothing happens (a wiggle and a "nope")
       const qOn = M.standingOn(q, b.c, b.r);
       if (qOn && !b.odown) { b.wig = 0.3; Sfx.play('lavaNope', q.id); }
       b.odown = qOn;
       if (!gr) continue;
-      if (b.hold) M.setGroup(gr, on);
+      // it went wrong here a few times already (burnt toes, or the owner wandered off and the steps went): the plate hooks itself in once it was held for a moment, so nobody has to
+      // start again and again because the partner can't keep still
+      if (b.hold) {
+        b.heldT = on ? b.heldT + dt : 0;
+        if (!b.hook && b.heldT > cfg.hookTime && (b.lets >= cfg.hookLets || (st.triesAt === st.cpIdx && st.tries >= cfg.hookAfter))) {
+          b.hook = true; b.wig = 0.3; st.hooked = (st.hooked || 0) + 1; Sfx.play('lavaHook'); rumble(b.owner, 0.3, 0.5, 120); FX.dust(b.c * T + T / 2, b.r * T + 24, 0, 6, 'rgba(255,214,150,0.8)');
+          M.hintOnce('hook', b.owner, 'It holds by itself now!');
+        }
+        M.setGroup(gr, on || b.hook);
+      }
       else if (on && !b.latched) { b.latched = true; M.setGroup(gr, true); }
     }
     // standing on the partner's button for a moment: tell them whose it is (once)
@@ -715,6 +731,7 @@ Sfx.extra.lavaPress = function (pitch) { this.tone(520 * pitch, 0.05, 'square', 
 Sfx.extra.lavaBlock = function () { const n = Math.min(12, (G.mst && G.mst.popN) || 0); this.tone(392 * Math.pow(2, n / 12), 0.07, 'triangle', 0.045); };
 Sfx.extra.lavaReady = function (pitch) { [784, 988, 1175].forEach((f, i) => this.tone(f * pitch, 0.09, 'triangle', 0.05, null, i * 0.06)); };
 Sfx.extra.lavaBlink = function () { this.tone(700, 0.03, 'square', 0.02); this.tone(700, 0.03, 'square', 0.02, null, 0.12); };
+Sfx.extra.lavaHook = function () { this.tone(190, 0.16, 'square', 0.03, 120); this.tone(760, 0.1, 'triangle', 0.05, 520); };
 Sfx.extra.lavaFade = function () { this.tone(520, 0.12, 'triangle', 0.035, 260); };
 Sfx.extra.lavaSizzle = function () { this.tone(1400, 0.3, 'sawtooth', 0.018, 300); this.tone(90, 0.35, 'square', 0.03, 50, 0.03); };
 Sfx.extra.lavaHot = function () { this.tone(990, 0.04, 'square', 0.02); this.tone(990, 0.04, 'square', 0.02, null, 0.09); };

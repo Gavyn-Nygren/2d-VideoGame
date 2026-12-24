@@ -164,6 +164,7 @@ function tripHonk(st) {
   const c = st.car; st.honkT = 0.42; st.honks++; Sfx.play('carHonk'); rumble(0, 0, 0.25, 60); FX.ring(c.x + Math.cos(c.a) * 30, c.y + Math.sin(c.a) * 30 - 8, 60, '#fff2b8', 4, 0.35);
   for (const m of st.mobs) if (m.go && Math.abs(m.s - c.s) < TRIP.honkR) { if (m.run <= 0) for (const q of m.list) q.hop = 0.5 + Math.random() * 0.2; m.run = 2.6; m.say = 0.9; Sfx.play(m.kind === 'duck' ? 'carQuack' : m.kind === 'crab' ? 'carClack' : 'tripBaa'); }
   for (const v of st.cars) if (v.on && !v.cross && v.dir > 0 && v.s > c.s - 20 && v.s - c.s < TRIP.honkR) { v.pull = 4; }
+  for (const v of st.cars) if (v.on && !v.gone && !v.cross && v.dir < 0 && v.v < 40 && v.s > c.s && v.s - c.s < 170) tripAside(v, c.l, tripAt(v.s)); // (nose to nose with one that comes towards us)
   for (const g of st.gulls) if (g.t > 0 && !g.off) { g.off = 1; FX.leaves(g.x, g.y - g.z, 4, ['#ffffff', '#dfe6ee']); Sfx.play('tripGull'); }
 }
 function tripTurbo(st) {
@@ -230,7 +231,7 @@ function tripHold(st, dt) {
   // barriers
   for (const g of st.gates) if (!g.open && n.s > g.s - 34 && n.s < g.s + 30) { const back = n.s - (g.s - 34); c.x -= Math.cos(n.a) * back; c.y -= Math.sin(n.a) * back; if (c.v > 60) { Sfx.play('bonk'); c.squash = 0.4; } c.v = Math.min(c.v, 0); n = tripNear(c.x, c.y, n.i); }
   // the first and last metre of the road
-  if (n.s < 40) { c.x += Math.cos(n.a) * (40 - n.s); c.y += Math.sin(n.a) * (40 - n.s); if (c.v < 0) c.v = 0; } const e = TP.end - 60; if (n.s > e) { c.x -= Math.cos(n.a) * (n.s - e); c.y -= Math.sin(n.a) * (n.s - e); if (c.v > 0) c.v = 0; }
+  if (n.s < 40) { if (c.v < 0) { const p = tripPos(40, c.l); c.x = p.x; c.y = p.y; c.v = 0; } else { c.x += Math.cos(n.a) * (40 - n.s); c.y += Math.sin(n.a) * (40 - n.s); } n = tripNear(c.x, c.y, n.i); } const e = TP.end - 60; if (n.s > e) { c.x -= Math.cos(n.a) * (n.s - e); c.y -= Math.sin(n.a) * (n.s - e); if (c.v > 0) c.v = 0; }
   c.i = n.i; c.s = n.s; c.l = n.l; c.ra = n.a;
   if (F.state === 'sail' && Math.abs(c.y - F.y) > TRIP.deck.h + 6 || F.state === 'wait' && c.s < tripS('ferryOut') && c.y - F.y > TRIP.deck.h + 6 && c.s > tripS('pier')) tripSplash(st); // (waiting: only over its far end)
 }
@@ -268,7 +269,7 @@ function tripFx(st, dt, gas, brake, onRoad) {
   st.fxT -= dt;
   if (st.fxT <= 0) {
     st.fxT = 0.045;
-    if (c.boost > 0) { FX.sparks(rx, ry - 6, 3, '#ffb347', c.a + Math.PI, 0.25, 300); fxAdd({ kind: 'soft', x: rx, y: ry - 6, vx: -ux * 90, vy: -uy * 90, life: 0.3, col: 'rgba(255,170,70,0.9)', size: 9, grow: 12, grav: -20, drag: 2 }); }
+    if (c.boost > 0) { FX.sparks(rx, ry - 6, 3, '#ffb347', c.a + Math.PI, 0.25, 300); }
     else if (gas && sp < 120) FX.smoke(rx, ry - 5, 1, 'rgba(255,255,255,0.55)', 4);
     if (!onRoad && sp > 60) FX.dust(rx, ry + 5, -Math.sign(ux || 1), 2, st.sand > 0 || c.s > tripS('beach') ? 'rgba(250,226,170,0.8)' : 'rgba(150,190,90,0.7)');
     if (sp > 130 && (Math.abs(c.slip || 0) > 0.2 || (brake && st.brk === 'ok'))) { st.skid.push({ x: rx - uy * 11, y: ry + ux * 11, X: rx + uy * 11, Y: ry - ux * 11, t: st.t, cut: st.t - st.skidT > 0.12 }); st.skidT = st.t; if (st.skid.length > 260) st.skid.shift(); if (Math.abs(c.slip || 0) > 0.24) FX.smoke(rx, ry, 1, 'rgba(235,235,245,0.6)', 7); }
@@ -294,6 +295,10 @@ function tripPlace(st, dt) {
   // other cars
   for (const v of st.cars) if (v.on && !v.gone && Math.abs(v.x - c.x) < 110 && Math.abs(v.y - c.y) < 110) {
     const L = v.long ? [34, 10, -14, -38] : [14, -14], R = v.kind === 'bus' || v.kind === 'truck' ? 19 : v.kind === 'tractor' ? 18 : 15; let h = null; for (const o of L) { const k = touch(v.x + Math.cos(v.a) * o, v.y + Math.sin(v.a) * o, R); if (k && (!h || k.push > h.push)) h = k; } if (!h) continue;
+    // shut in between two parked cars (it happened, for good): the one in front makes room when we lean on it
+    if (v.to && v.s > v.to && v.v < 5 && v.s > c.s && st.cars.some(o => o.on && !o.gone && o.v < 5 && o.s < c.s && c.s - o.s < 90 && Math.abs(o.l - v.l) < 40) && (v.shove = (v.shove || 0) + dt) > 1.1) { v.shove = 0; v.to = Math.min(v.s + 120, tripS('bridge', -90)); v.honk = 0.8; Sfx.play('carToot'); }
+    // we are on the pavement, squeezed in between a standing car and the houses: it pulls out a little until we are gone
+    if (v.v < 5 && !(v.out > 0) && c.l * v.l > 0 && Math.abs(c.l) > Math.abs(v.l) + 8 && Math.abs(c.l) > tripAt(c.s).hw - 4 && (v.squeeze = (v.squeeze || 0) + dt) > 1.1) { v.squeeze = 0; v.out = 1.5; v.outL = v.l - Math.sign(v.l) * 36; v.honk = 0.8; Sfx.play('carToot'); }
     c.x += h.nx * h.push; c.y += h.ny * h.push; const rvx = Math.cos(c.va) * c.v - Math.cos(v.a) * v.v, rvy = Math.sin(c.va) * c.v - Math.sin(v.a) * v.v, into = -(rvx * h.nx + rvy * h.ny);
     if (into > 0) { if (into > 85) { const big = into > 210; tripDent(st, big ? 1 : 0.7, big ? 'CRASH!' : 'Oops!'); FX.hit(c.x - h.nx * 18, c.y - h.ny * 18, { k: big ? 1 : 0.6, dir: Math.atan2(h.ny, h.nx) }); FX.shards(c.x, c.y, 5, ['#ffd27a', '#c9ced8', '#e8513f'], 240); if (big) { c.spin = 0.75; c.spinDir = c.l > v.l ? 1 : -1; c.va = Math.atan2(h.ny, h.nx); c.v = 150; } else c.v *= 0.35; v.honk = 0.8; Sfx.play('carToot'); v.stop = 0.7; } else if (v.dir * Math.cos(c.a - v.a) > 0) c.v = Math.min(c.v, v.v + 10); }
   }
@@ -306,7 +311,7 @@ function tripPlace(st, dt) {
     if (Math.abs(c.s - b.s) < b.len / 2 && Math.abs(c.v) < 14 && b.t <= 0) { b.t = 1e-6; c.v = 0; Sfx.play('ring'); if (b.key === 'order') tripWord(st, 'Two of everything!', '#fff', 20); }
     if (b.t > 0) { b.t += dt; c.v = 0; if (b.t > 1.15) { b.done = true; st.gates.find(g => g.s === b.gate).open = true; Sfx.play('open'); if (b.key === 'pickup') { st.shakes = true; st.got += 3; st.basket += 3; st.fuel = 1; tripWord(st, 'Milkshakes!', '#ffb3d1', 26); Sfx.play('carParked'); FX.leaves(c.x, c.y - 20, 12, ['#ffb3d1', '#fff0b0', '#b8f0ff']); } } }
   }
-  if (st.brk === 'ok' && !st.fixed && c.s > tripS('snap', 60)) { st.brk = 'gone'; hitStop(0.12); Sfx.play('tripSnap'); fxShake(0.35); FX.shards(c.x, c.y, 14, ['#c9ced8', '#8b93a3', '#ffd76a'], 340); FX.word('SNAP!', c.x, c.y - 50, '#ff7f6a', 34); rumble(1, 1, 0.6, 400); }
+  if (st.brk === 'ok' && !st.fixed && c.s > tripS('snap', 60)) { st.brk = 'gone'; hitStop(0.12); Sfx.play('tripSnap'); fxShake(0.35); FX.shards(c.x, c.y, 14, ['#c9ced8', '#8b93a3', '#ffd76a'], 340); FX.word('SNAP!', c.x - 66, c.y - 56, '#ff7f6a', 34); rumble(1, 1, 0.6, 400); }
   st.sand = c.s > tripS('harbor', -40) && c.s < tripS('harbor', 230) && st.brk === 'gone' ? 1 : 0;
   if (st.brk === 'gone' && c.s > tripS('harbor', 205)) { st.brk = 'ok'; st.fixed = true; c.v = Math.min(c.v, 120); Sfx.play('carParked'); tripWord(st, 'Brakes fixed!', '#9be08a', 26); FX.sparks(c.x, c.y - 6, 26, '#ffe08a'); }
   if (F.state === 'wait' && Math.abs(c.y - F.y) < TRIP.deck.h - 48 && Math.abs(c.v) < 14) { F.hold += dt; if (F.hold > 0.35) { F.state = 'sail'; F.t = 0; F.y0 = F.y; Sfx.play('tripShip'); HUD.say('Rough sea! Keep the car on the deck', 3.4); } }
@@ -342,7 +347,11 @@ function tripWorld(st, dt) {
     if (r.t < 0) { if (st.brk === 'gone' && c.s > r.s - r.lead * (0.55 + 0.45 * Math.min(1.3, Math.abs(c.v) / 260)) && c.s < r.s) { r.t = 0; r.x = q.x + (r.s % 7 - 3) * 8; r.y = q.y - q.hw - 120; r.z = 40; r.vz = 0; r.vx = Math.cos(q.a) * 20; r.y1 = q.y; Sfx.play('tripRumble'); } continue; }
     r.t += dt; r.y += r.v * dt; r.x += r.vx * dt; r.a += r.v * dt / r.r; r.vz -= 700 * dt; r.z += r.vz * dt; if (r.z < 0) { r.z = 0; if (r.vz < -60) { FX.dust(r.x, r.y + 6, 0, 5, 'rgba(210,180,150,0.8)'); Sfx.play('carThump'); fxShake(0.08); } r.vz = 150 - Math.min(90, r.t * 40); } if (r.y > q.y + q.hw + 110) { r.gone = true; FX.dust(r.x, r.y, 0, 10, 'rgba(210,180,150,0.8)'); }
   }
-  for (const k of st.knock) if (k.vx || k.vy || k.z > 0) { k.vz -= 760 * dt; k.z += k.vz * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt; if (k.z <= 0) { k.z = 0; if (k.vz < -80) { k.vz *= -0.4; Sfx.play('carClack'); } else k.vz = 0; const f = Math.exp(-dt * 5); k.vx *= f; k.vy *= f; k.spin *= f; if (Math.abs(k.vx) + Math.abs(k.vy) < 6) { k.vx = k.vy = 0; } } }
+  for (const k of st.knock) if (k.vx || k.vy || k.z > 0) { k.vz -= 760 * dt; k.z += k.vz * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.rot += k.spin * dt; if (k.z <= 0) { k.z = 0; if (k.vz < -80) { k.vz *= -0.4; Sfx.play('carClack'); } else k.vz = 0; const f = Math.exp(-dt * 5); k.vx *= f; k.vy *= f; k.spin *= f; if (Math.abs(k.vx) + Math.abs(k.vy) < 6) { k.vx = k.vy = 0; }
+      // it comes to rest lying on its side, never on its tip
+      if (k.vz === 0) { const h = Math.PI / 2, to = k.kind === 'box' ? Math.round(k.rot / h) * h : (Math.round((k.rot - h) / Math.PI) + 0.5) * Math.PI; k.rot += (to - k.rot) * (k.vx || k.vy ? Math.min(1, dt * 9) : 1); } }
+    // up on the pass the rail and the tunnel's walls throw it back: beyond them there is only the cliff
+    const n = tripNear(k.x, k.y, k.i); k.i = n.i; if (n.s > tripS('tunnel') && n.s < tripS('harbor', -210)) { const m = n.hw + n.vg - 13, o = Math.sign(n.l), v = (-k.vx * Math.sin(n.a) + k.vy * Math.cos(n.a)) * o; if (Math.abs(n.l) > m) { const q = tripPos(n.s, o * m); k.x = q.x; k.y = q.y; if (v > 0) { k.vx += Math.sin(n.a) * o * v * 1.35; k.vy -= Math.cos(n.a) * o * v * 1.35; } } } }
   // red and green
   for (const L of st.lights) {
     if (Math.abs(L.s - c.s) > 900) continue; L.t += dt; const was = L.red, u = L.t % 10.4; L.red = u < 4.6; L.amber = u > 9.2; if (L.red && !was) L.n = 0;
@@ -352,8 +361,10 @@ function tripWorld(st, dt) {
   tripFerry(st, dt);
   if (st.bell) { st.bridgeT += dt; st.lift = Math.min(1, st.bridgeT / 4); if (st.lift < 1 && Math.floor(st.bridgeT * 2) !== Math.floor((st.bridgeT - dt) * 2)) Sfx.play('carBell'); }
 }
+// a car that can't get past ours picks the nearer way round it
+function tripAside(v, l, road) { const lim = road.hw + 10, L = [l - 46, l + 46].filter(q => Math.abs(q) <= lim).sort((a, b) => Math.abs(a - v.l) - Math.abs(b - v.l)); v.aside = 3; v.go = L.length ? L[0] : v.l0 + Math.sign(v.l0) * 20; }
 function tripTraffic(st, v, dt) {
-  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt);
+  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt); if (v.shove) v.shove = Math.max(0, v.shove - dt * 0.2); if (v.squeeze) v.squeeze = Math.max(0, v.squeeze - dt * 0.2); if (v.out > 0 && Math.abs(v.s - c.s) > 90) v.out -= dt;
   if (v.cross) { // over the crossroads, never through the car
     const q = tripAt(v.cross.s), x = q.x - v.dir * 28, dx = Math.abs(c.x - x), dy = (c.y - (q.y + v.dir * v.u)) * v.dir, len = v.long ? 62 : 32;
     // it waits for our car, unless it is past its nose already; the ones behind wait in a row
@@ -365,13 +376,13 @@ function tripTraffic(st, v, dt) {
   if (v.pull > 0) want = v.v0 * 0.35;
   // brake for our car, for each other, for animals, for red lights
   const gap = (c.s - v.s) * v.dir; const face = gap > 0 && gap < 150 && Math.abs(c.l - v.l) < 34 && c.sink <= 0 && c.air <= 0; if (face) want = gap < 84 ? (Math.abs(c.l - v.l) > 30 ? 30 : 0) : want * 0.4;
-  v.wait = face && v.v < 20 ? (v.wait || 0) + dt : Math.max(0, (v.wait || 0) - dt * 0.5); if (v.wait > 0.7) v.aside = 2.5; v.aside = Math.max(0, (v.aside || 0) - dt);   // nose to nose: it squeezes past along the kerb
+  v.wait = face && v.v < 20 ? (v.wait || 0) + dt : Math.max(0, (v.wait || 0) - dt * 0.5); if (v.wait > 0.7 && !(v.aside > 0)) tripAside(v, c.l, road); v.aside = Math.max(0, (v.aside || 0) - dt); if (face && v.aside > 0 && (gap > 66 || Math.abs(c.l - v.l) > 22)) want = 34;   // nose to nose: it drives round us
   for (const o of st.cars) if (o !== v && o.on && !o.gone && !o.cross && o.dir === v.dir) { const g = (o.s - v.s) * v.dir; if (g > 0 && g < 130 && Math.abs(o.l - v.l) < 34) want = Math.min(want, g < 95 ? 0 : o.v); }
   for (const m of st.mobs) if (m.go && !m.done) { const g = (m.s - v.s) * v.dir; if (g > 0 && g < 120) want = 0; }
   for (const L of st.lights) if (L.red || L.amber) { const g = (L.s - v.s) * v.dir; if (g > 110 && g < 180) want = 0; }
   if (v.stop > 0 || (v.to && v.s > v.to)) want = 0; v.v = approach(v.v, want, dt * (want < v.v ? 330 : 120)); v.s += v.v * v.dir * dt;
   // out of our way: over to the side for a honk, and to park at the end of its trip
-  const tl = v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.l0 + Math.sign(v.l0) * 20 : v.l0; v.l += clamp(tl - v.l, -60 * dt, 60 * dt);
+  const tl = v.out > 0 ? v.outL : v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.go : v.l0, side = v.out > 0 ? 34 : v.aside > 0 ? 26 + v.v : 60; v.l += clamp(tl - v.l, -side * dt, side * dt);
   const q = tripPos(v.s, v.l); v.a = tripWrap((v.dir > 0 ? q.a : q.a + Math.PI) + clamp((tl - v.l) * 0.02, -0.3, 0.3) * v.dir); v.x = q.x; v.y = q.y;
   st.dustT -= dt; if (v.kind === 'tractor' && v.v > 30 && st.dustT <= 0) { st.dustT = 0.1; FX.smoke(v.x + Math.cos(v.a) * 26, v.y + Math.sin(v.a) * 26 - 30, 1, 'rgba(90,90,100,0.6)', 5); }
 }
