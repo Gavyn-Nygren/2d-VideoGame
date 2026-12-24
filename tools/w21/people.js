@@ -41,7 +41,7 @@ const STYLES = 'good,slow,rush,wander,wait,mash,new,chaos,lead,still,hold,mute' 
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       window.__seed(seed * 7919 + human * 31 + style.length * 101); window.__in = true; G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; CPU.cfg.skill = sk; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0;
       const H = G.players[human], A = G.players[1 - human], R = Math.random, S = {}, brain = CPU.brains[G.level.def.mode], me = { t: 0, stop: 0, next: 2 + R() * 4, slip: 0, seen: {}, tap: 0, lost: 0, far: -1e9 }, duel = code === '21-4', cloud = code === '21-3', kite = code === '21-2', bal = code === '21-1';
-      const level = { easy: 0.35, normal: 0.7, hard: 1 }, info = () => Object.assign(cpuInfo(H), { partnerCpu: false, skill: duel ? level[style === 'good' || style === 'rush' ? 'normal' : 'easy'] : 1 }); if (brain.reset) brain.reset(S, H, info());
+      const info = () => Object.assign(cpuInfo(H), { partnerCpu: false, skill: duel ? (style === 'good' || style === 'rush' ? 0.7 : 0.4) : 1 }); if (brain.reset) brain.reset(S, H, info());
       // where they are: one number that grows as long as things go on
       const far = () => {
         const st = G.mst; if (duel) return (G.match ? G.match.round * 1000 : 0) + Math.min(990, st.rt || 0);
