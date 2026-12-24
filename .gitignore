@@ -1,2 +1,5 @@
 build/
 .claude/worktrees/
+desktop/node_modules/
+desktop/game/
+desktop/dist/
