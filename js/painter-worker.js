@@ -43,9 +43,15 @@
     const more = {}; for (const k in cv) if (Object.prototype.hasOwnProperty.call(cv, k) && typeof cv[k] === 'number') more[k] = cv[k];
     const out = cv.transferToImageBitmap(); postMessage({ gen: q.gen, key: q.key, cv: out, more }, [out]);
   };
-  S.onmessage = e => {
-    const m = e.data;
+  // nothing is written before the page's letters are here (or do not come)
+  let lettered, ready = new Promise(r => { lettered = r; });
+  const letters = list => Promise.all(list.map(f => { const face = new FontFace(f.family, `url(${f.url})`, { weight: f.weight, style: f.style, unicodeRange: f.range || 'U+0-10FFFF' }); S.fonts.add(face); return face.load().catch(() => 0); }));
+  const work = m => {
     if (m.load) load(m); else if (m.go) { gen = m.go.gen; postMessage({ gen, list: list(m.go) }); }
     else if (m.paint && m.paint.gen === gen) try { paint(m.paint); } catch (x) { postMessage({ gen, key: m.paint.key, why: x.message }); }
+  };
+  S.onmessage = e => {
+    const m = e.data; if (m.fonts) { letters(m.fonts).then(lettered, lettered); return; } if (m.load) setTimeout(lettered, 3000);
+    if (m.load) work(m); else ready = ready.then(() => work(m));
   };
 })();
