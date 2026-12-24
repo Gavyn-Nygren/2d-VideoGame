@@ -770,16 +770,16 @@ MODES.eggrescue = {
 
   // ---------- the chase
   chase(st, dt) {
-    const r = st.rex, E = EGGR, back = Math.min(st.H[0].x, st.H[1].x); if (r.done && !r.on) return;
+    const r = st.rex, E = EGGR, back = Math.min(st.H[0].x, st.H[1].x); if (r.done && !r.on) return; if (r.bites && r.bitAt !== st.ck) r.bites = 0;
     if (!r.on) {
       if (st.mid > 7600 && !st.told.rum) { st.told.rum = 1; st.rumT = 0; } if (st.told.rum) { st.rumT += dt; if (Math.floor(st.rumT / 0.95) > r.step && st.mid < E.rex.at) { r.step++; Sfx.play('egStep'); fxShake(0.12 + r.step * 0.03); st.shake = Math.max(st.shake, 0.4); Cam.kick(0, 5); } }
       if (st.mid > E.rex.at) { r.on = true; r.t = 0; r.x = Cam.view().x - 420; st.phase = 'rex'; Sfx.play('egRoar'); HUD.chapter('RUN!', 'Keep the egg on the leaf'); fxShake(0.4); st.shake = 1; }
       return;
     }
-    r.t += dt; const end = E.bridge.x0 - 210, nose = r.x + 235, gap = back - nose; let v = gap > 420 ? 330 : gap > 250 ? 250 : gap > 110 ? 212 : 180; if (r.t < 1.1) v = 520; if (r.x > end - 4) { v = 0; r.x = end; } r.v = approach(r.v || 0, v, dt * 900); r.x = Math.min(end, r.x + r.v * dt); const was = Math.floor(r.run / Math.PI); r.run += r.v * dt / 62;
+    r.t += dt; const end = E.bridge.x0 - 210, nose = r.x + 235, gap = back - nose; let v = gap > 420 ? 330 : gap > 250 ? 250 : gap > 110 ? 212 : 180; v *= 1 - 0.1 * Math.min(5, r.bites || 0); if (r.t < 1.1) v = 520; if (r.x > end - 4) { v = 0; r.x = end; } r.v = approach(r.v || 0, v, dt * 900); r.x = Math.min(end, r.x + r.v * dt); const was = Math.floor(r.run / Math.PI); r.run += r.v * dt / 62;
     if (Math.floor(r.run / Math.PI) !== was && r.v > 60) { Sfx.play('egStep'); fxShake(0.1); st.shake = Math.max(st.shake, 0.22); FX.dust(r.x + 20, this.rexY(r.x), 0, 6); }
     r.jaw = approach(r.jaw, r.t < 1.6 || gap < 150 || r.roar > 0 ? 1 : 0.25 + 0.2 * Math.sin(st.t * 3), dt * 4); r.roar = Math.max(0, (r.roar || 0) - dt); if (r.t > 1.6 && r.v > 60 && st.t > (r.next || 0)) { r.next = st.t + 4.4; r.roar = 0.9; Sfx.play('egRoar'); st.shake = 0.9; }
-    if (gap < 6 && !st.reset && r.v > 0) { Sfx.play('egBoom'); this.word('CHOMP!', back, st.H[0].y - 90, '#ffb0a0', 32); this.fail(st, ''); return; }
+    if (gap < 6 && !st.reset && r.v > 0) { Sfx.play('egBoom'); this.word('CHOMP!', back, st.H[0].y - 90, '#ffb0a0', 32); this.fail(st, ''); r.bites = r.bitAt === st.ck ? r.bites + 1 : 1; r.bitAt = st.ck; return; } // (each bite at the same place makes her a little slower there)
     // the bridge comes down behind the last one over
     if (back > E.bridge.x0 + 60) for (const q of st.planks) if (q.t < 0 && back > q.x + 74) { q.t = 0; Sfx.play('egPlank'); }
     if (r.x >= end - 4 && back > E.bridge.x1 + 20 && !r.sad) { r.sad = st.t; r.done = true; st.phase = 'walk'; st.quake = 0; Sfx.play('egDizzy'); this.word('Phew!', st.mid, st.H[0].y - 100, '#c8f7a0', 26); st.lands = 1; }
@@ -826,7 +826,7 @@ MODES.eggrescue = {
   goBack(st) {
     const x = EGGR.cks[st.ck]; st.H.forEach((c, i) => Object.assign(c, { x: x + (i ? -64 : 64), vx: 0, vy: 0, bvx: 0, on: null, coy: 1, fly: null, lift: 0, low: 0 })); st.H.forEach(c => { const q = st.plates.find(q => c.x > q.x && c.x < q.x + q.w); c.y = (this.land(c.x) || (q ? q.Y : this.land(x)) || 830) - 2; }); st.swoops = []; st.S = this.surfaces(st);
     Object.assign(st.egg, { m: 'leaf', s: 0, v: 0, x, vy: 0, t: 0, rot: 0 }); st.terry = null; if (st.th) st.th = null; st.mid = x;
-    if (st.phase === 'rex') { Object.assign(st.rex, { x: x - 800, v: 0, t: 0.8 }); st.planks.forEach(q => { q.t = -1; q.f = q.v = 0; }); } if (x === 4010) { st.gramps.up = 0; st.gramps.go = false; }
+    if (st.phase === 'rex') { Object.assign(st.rex, { x: x - 800 - 40 * Math.min(5, st.rex.bites || 0), v: 0, t: 0.8 }); st.planks.forEach(q => { q.t = -1; q.f = q.v = 0; }); } if (x === 4010) { st.gramps.up = 0; st.gramps.go = false; }
     G.players.forEach(p => { const c = st.H[p.id]; p.x = c.x - 11; p.y = c.y - 26; }); Cam.reset();
   },
 
