@@ -34,7 +34,7 @@
   const S = {
     run: 300, acc: 2300, air: 1300, jumpV: 640, g: 1900, hold: 1150, maxFall: 1000, hw: 13, hh: 36, duckH: 21, slideV: 520, reach: 62,
     R: 118, keep: 370, slack: 0.5, chewT: 1.7, crushT: 2.6, gemMax: 5, throwCD: 0.45, strikeCD: 0.26, idleWait: 12,
-    cartV: 470, cartHop: 560, cartG: 1500, leash: 560, rings: 4, goldT: 165, silverT: 260,
+    cartV: 470, cartHop: 560, cartG: 1500, leash: 560, leash2: 860, rings: 4, goldT: 165, silverT: 260,
   };
 
   /* ---------- the course ----------
@@ -120,9 +120,9 @@
     for (const h of st.h) hero(st, h, dt);
     if (st.phase === 'cart') cart(st, dt);
     worm(st, dt); things(st, dt); flying(st, dt); darkPart(st, dt); if (st.fin) finale(st, dt); picks(st);
-    const f = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = f === st.h[0] ? st.h[1] : st.h[0]; if (st.phase === 'run' && f.x - b.x > S.leash && f.st === 'run' && b.st === 'run') { f.x = b.x + S.leash; f.vx = Math.min(f.vx, Math.max(0, b.vx)); }
+    const f = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = f === st.h[0] ? st.h[1] : st.h[0]; if (st.phase === 'run' && f.x - b.x > S.leash && f.st === 'run' && b.st === 'run') { if (f.x - b.x > S.leash2) { f.x = b.x + S.leash2; f.vx = Math.min(f.vx, Math.max(0, b.vx)); } else if (f.vx > b.vx) { f.x -= (f.vx - Math.max(0, b.vx)) * dt; f.vx = Math.max(0, b.vx); } } // (nobody runs on further than that; and who stands still is not dragged along at once when the friend turns back)
     // side by side, not inside each other
-    const gapX = f.x - b.x; if (st.phase === 'run' && f.st === 'run' && b.st === 'run' && b.g && gapX < 46 && b.vx > 60) b.x -= (46 - gapX) * 2.4 * dt;
+    const gapX = f.x - b.x; if (st.phase === 'run' && f.st === 'run' && b.st === 'run' && b.g && gapX < (b.vx > 60 ? 46 : 36) && ground(b.x - 12) !== null) b.x -= ((b.vx > 60 ? 46 : 36) - gapX) * 2.4 * dt;
     clear(); cam(st, dt); mirror(st); K.tickFx(st, dt); K.tickOfx(st, dt);
   }
   function clear() { for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; } }
@@ -240,7 +240,7 @@
       const over = (h, a, b) => h.x + S.hw > q.x + a && h.x - S.hw < q.x + b;
       if (q.kind === 'beam' || q.kind === 'low2') { if (q.done) continue; for (const h of run) if (over(h, -9, 9) && !(h.duck && h.g) && h.y - S.hh < q.y - 27 && h.y > q.y - 74) { q.done = true; q.t = 0; h.stun = 0.5; h.vx = -170; h.vy = -160; h.g = false; K.ofx(st, h.id).crook = 3; slip(st, h, q.x, q.y - 50, 'Bonk!'); Q().bits(st, q.x, q.y - 50, { n: 12, cols: areaAt(q.x) ? STONE : ['#a8703f', '#7d5230', '#e0b07a'], v: 280 }); break; } }
       else if (q.kind === 'rock') { if (q.done) continue; for (const h of run) if (over(h, -20, 20) && h.y > q.y - 27) { q.done = true; q.t = 0; h.stun = 0.42; h.vx = -150; h.vy = -190; h.g = false; slip(st, h, q.x, q.y - 20, 'Bump!'); Q().bits(st, q.x, q.y - 16, { n: 12, cols: q.look === 'gem' ? ['#cf7d38', '#e6a860', '#8a4a2c'] : areaAt(q.x) ? ['#86a9ab', '#4c6a73', '#c4d4cc'] : ['#a8703f', '#7d5230', '#e0b07a'], v: 290 }); break; } }
-      else if (q.kind === 'pod') { if (q.done) continue; for (const h of run) if (Math.abs(h.x - q.x) < 34 && h.y > q.y - 90) { q.done = true; q.t = 0; const n = Math.min(2, S.gemMax - st.ammo); st.ammo += n; Sfx.play('caveGem', 0.8); say(st, q.x, q.y - 60, n ? '+' + n + ' glow gems' : 'Full!', '#ffd76a', 20); Q().bits(st, q.x, q.y - 40, { n: 8, cols: GOLD, v: 200, s: 6 }); break; } }
+      else if (q.kind === 'pod') { if (q.done) continue; for (const h of run) if (Math.abs(h.x - q.x) < 34 && h.y > q.y - 90) { q.done = true; q.t = 0; const n = Math.min(2, S.gemMax - st.ammo); st.ammo += n; Sfx.play('caveGem', 0.8); say(st, q.x, q.y - 60, n ? '+' + n + (n > 1 ? ' glow gems' : ' glow gem') : 'Full!', '#ffd76a', 20); Q().bits(st, q.x, q.y - 40, { n: 8, cols: GOLD, v: 200, s: 6 }); break; } }
       else if (q.kind === 'prop') { if (q.fall > 0 && (q.fall -= dt) <= 0) q.down = st.clock; if (q.down && st.w.st === 'chase' && st.w.x > q.x - 190 && !q.crush) { q.crush = true; st.w.st = 'stun'; st.w.t = 0; st.w.d = S.crushT; st.stats.crushed++; Sfx.play('cavewormCollapse'); Q().boom(st, q.x - 60, q.y - 120, 1.3, STONE); Q().dust(st, q.x - 60, q.y - 60, { n: 12, r: 54, v: 190, w: 90, T: 1.1 }); say(st, q.x - 60, q.y - 170, 'CRASH!', '#ffd76a', 34); } }
       else if (q.kind === 'arch') { if (!q.on && F > q.x - 640) { q.on = true; q.t = 0; Sfx.play('cavewormBurstOut'); Q().boom(st, q.x + q.w / 2, q.y, 0.9, ['#86a9ab', '#4c6a73', '#c4d4cc'], '#b8c6c2'); } }
       else if (q.kind === 'mound') { if (!q.on && F > q.x - 560) { q.on = true; q.t = 0; q.mx = q.x + 240; Sfx.play('cavewormBurstTell'); } if (q.on && !q.done) { q.mx -= 270 * dt; q.my = way(q.mx); if (Math.random() < dt * 26) Q().dust(st, q.mx, q.my - 20, { n: 1, r: 18, col: '#b8c6c2' }); if (q.mx < q.x - 1000 || pitAt(q.mx)) q.done = true; for (const h of run) if (Math.abs(h.x - q.mx) < 30 && h.y > way(q.mx) - 30) { q.done = true; h.stun = 0.45; h.vy = -430; h.vx = -90; h.g = false; slip(st, h, h.x, h.y - 10, 'Whoops!'); } } }
@@ -293,7 +293,7 @@
     }
     if (st.slowT > 0) { st.slowT -= dt; G.slow = G.manual ? 1 : 0.55; if (st.slowT <= 0) G.slow = 1; }
     if (c.lunge) lunge(st, dt);
-    st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 48 + (h.duck ? 30 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 40 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
+    st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 48 + (h.duck ? 30 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 74 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
     if (c.x > st.c.marks.crash - 60) crash(st);
   }
   // it comes up beside the rails and opens wide over the cart: a gem, now!
@@ -378,14 +378,14 @@
     if (h.st === 'cart') return planCart(st, id, P); if (h.st !== 'run' || st.phase === 'end') return P;
     const gap = h.x - w.x, v = Math.max(h.vx, 120), next = (kind, a, b) => st.it.find(q => q.kind === kind && !q.done && q.x - h.x > a && q.x - h.x < b); P.right = true;
     if (st.fin) return planFin(st, id, P);
-    // the dark: lie still while its light goes over
-    if (st.dark > 0.4 && st.sweep) { const s = st.sweep, d = (h.x - s.x) * s.dir; if (d > -112 && d < (s.dir < 0 ? 260 : 350)) { P.right = false; P.down = true; P.why = 'still'; return P; } }
+    // the dark: lie still while its light goes over (at the ledge Bo throws first, lying down or not: then the light is gone)
+    if (st.dark > 0.4 && st.sweep) { const s = st.sweep, d = (h.x - s.x) * s.dir, c = st.it.find(q => q.kind === 'cast'), far = id && !c.done && h.g && h.x > c.x - 20; if (d > -112 && d < (s.dir < 0 ? 260 : 350)) { P.right = false; P.down = true; P.act = !!far; P.why = far ? 'cast' : 'still'; return P; } }
     if (st.dark > 0.4) { const c = st.it.find(q => q.kind === 'cast'), b = st.it.find(q => q.kind === 'back'); if (!b.on || b.t < 1.6) { if (h.x > c.x - (id ? 20 : 60)) { P.right = false; if (id && !c.done && h.g) { P.act = true; P.why = 'cast'; } } return P; } }
     // things in the way
     const beam = next('beam', -26, 92) || next('low2', -26, 100); if (beam) { P.down = true; P.why = 'slide'; }
-    const wall = next('wall', -20, 330); if (wall) { const d = wall.x - h.x; if (id === 0 && d < S.reach - 4) { P.act = true; P.why = 'strike'; } else if (id && d < 90) P.right = d > 60; }
+    const wall = next('wall', -20, 330); if (wall) { const d = wall.x - h.x; if (id === 0 && d < S.reach - 4) { P.act = true; P.why = 'strike'; } else if (id && d < 120) P.right = d > 100; }
     const prop = id === 0 && next('prop', -20, S.reach - 10); if (prop && w.st === 'chase') { P.act = true; P.why = 'strike'; }
-    const root = next('root', -60, 160); if (root) { const d = root.x - h.x; if (id === 0) { if (d < S.reach - 12) { P.act = true; P.why = 'strike'; P.right = false; } } else P.right = d > 20; }
+    const root = next('root', -60, 160); if (root) { const d = root.x - h.x; if (id === 0) { if (d < S.reach - 12) { P.act = true; P.why = 'strike'; P.right = false; } } else P.right = d > 92; }
     const br = st.it.find(q => q.kind === 'bridge' && q.x0 - h.x > -30 && q.x0 - h.x < 90 && !(q.done && q.t > 0.55)); if (br && h.x > br.x0 - 70) P.right = false;
     const burst = st.it.find(q => q.kind === 'burst' && q.on && !q.done && q.x - h.x < 620 && q.x > h.x); if (burst) { P.right = burst.x - h.x > 250; if (burst.x - h.x < 205) P.left = true; if (id && burst.up && h.cd <= 0 && !st.fly.length) { P.act = true; P.why = 'throw'; } }
     // jumps: pits, rocks, mounds

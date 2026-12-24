@@ -18,7 +18,7 @@
      Fairness: it reads the other digger's position as it was 0.2 s ago (cpuSeen), never its inputs. */
   const M = () => MODES.gemrush;
   cpuBrain('gemrush', {
-    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; S.goal = null; S.noPlate = 0; S.shoves = 0; S.shoveC = -9; },
+    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = null; S.bad = new Map(); S.at = 0; S.free = 0; S.goal = null; S.noPlate = 0; S.shoves = 0; S.shoveC = -9; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen || st.res) return out;
@@ -26,8 +26,9 @@
       if (S.round !== st.round) { this.reset(S); S.round = st.round; } // (each round has its own clock and its own ground)
       if (P.buried > 0 || P.lift > 0) { S.plan = null; return out; }
       S.seenO = cpuLag(st, 'gemrushO' + id, { x: st.pl[1 - id].x, y: st.pl[1 - id].y }, 0.2);
-      const here = M().cellOf(P), key = here.r + ':' + here.c, dugN = st.stat.dug[id];
-      if (key === S.lastCell && dugN === S.dugN) S.stuck += dt; else { S.stuck = 0; if (Math.abs(here.c - S.shoveC) > 1 || dugN !== S.dugN) { S.shoves = 0; S.shoveC = here.c; } S.lastCell = key; S.dugN = dugN; }
+      const here = M().cellOf(P), dugN = st.stat.dug[id], L = S.lastCell;
+      // (to and fro between two cells, held up by the other digger or the stream, is stuck as well)
+      if (L && here.r === L.r && Math.abs(here.c - L.c) < 2 && dugN === S.dugN) S.stuck += dt; else { S.stuck = 0; if (Math.abs(here.c - S.shoveC) > 1 || dugN !== S.dugN) { S.shoves = 0; S.shoveC = here.c; } S.lastCell = here; S.dugN = dugN; }
       S.planT -= dt; S.pause -= dt;
       // a lit crate close by: away from it, digging if need be, and wait for the bang
       const lit = st.tnt.find(q => Math.hypot(q.r - here.r, q.c - here.c) < (S.flee === q ? 5.4 : 3.6) && q.t > (easy ? 0.45 : 0.12));

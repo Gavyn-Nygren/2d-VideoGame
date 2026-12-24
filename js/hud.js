@@ -9,7 +9,8 @@
      HUD.point(x, y, { col, id, text })  a bouncing arrow over a spot in the level; an arrow at the screen's edge while the
                                          spot is out of the picture. Use it for "go here", one at a time
      HUD.chapter(title, sub)             a title that sweeps across the top as a new part begins (once per call); called as
-                                         a versus round starts, it is the name and rule on the round card (js/versus.js)
+                                         a versus round starts, it is the name and rule on the round card (js/versus.js).
+                                         A 3rd argument { y: px } puts it elsewhere (128) where it would lie across the heroes
      HUD.say(text, secs)                 one line at the bottom, for a rule that changed. Rare
      HUD.count(slot, draw, value, total) a small counter at the top right under the clock: draw(c, x, y) paints its icon;
                                          it jumps when the value changes. slot 0, 1, 2 from the top
@@ -27,7 +28,7 @@ const HUD = {
     q.o = o; q.seen = G.clock; this.pr.set(k, q);
   },
   point(x, y, o = {}) { this.pts.push([x, y, o]); },
-  chapter(title, sub = '') { const m = G.match; if (m && (m.phase === 'intro' || m.phase === 'ready' || m.phase === 'count')) { m.place = [title, sub]; return; } this.title = { title, sub, t: 0, at: G.clock }; Sfx.play('room'); },
+  chapter(title, sub = '', o = {}) { const m = G.match; if (m && (m.phase === 'intro' || m.phase === 'ready' || m.phase === 'count')) { m.place = [title, sub]; return; } this.title = { title, sub, t: 0, at: G.clock, y: o.y || 128 }; Sfx.play('room'); },
   say(str, secs = 3.5) { this.line = { str, t: 0, secs }; },
   count(slot, draw, v, total) { const q = this.cnt[slot] || (this.cnt[slot] = { v, pop: 0 }); if (v !== q.v) { q.pop = 1; q.v = v; } Object.assign(q, { draw, total, seen: G.clock }); },
   meter(x, y, w, k, col = C.gold) { ctx.fillStyle = 'rgba(16,18,24,0.72)'; rr(x - w / 2 - 2, y - 5, w + 4, 10, 5); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x - w / 2, y - 3, w, 6, 3); ctx.fill(); if (k > 0.02) { ctx.fillStyle = col; rr(x - w / 2, y - 3, Math.max(6, w * clamp(k, 0, 1)), 6, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x - w / 2 + 3, y - 2, Math.max(0, w * clamp(k, 0, 1) - 6), 1.4); } },
@@ -65,7 +66,7 @@ const HUD = {
       const p = G.players[q.id]; if (!p.alive && !q.o.at && p.respawnT !== Infinity) continue; // (levels that draw the heroes themselves keep the real ones hidden for good, and move them along)
       const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
-      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t, over = b => b && X + w / 2 > b.x0 - 4 && X - w / 2 < b.x1 + 4, box = G.match && G.matchHudBox, top = over(box) ? box.y1 + 36 * big : this.title && over(this.title.box) ? this.title.box.y1 - 4 : 0; const lim = top + h + 8, up = Cam.sy(at[1]) - 30 - stack[q.id]; q.low = !!q.o.flip && (!!q.o.under || up < lim + (q.low ? 14 : -12)); let Y = clamp(q.low ? Cam.sy(at[1] + q.o.flip) + h + 14 : up, lim, H - 12); // (o.flip, game px from there to the feet: where there is no room above, the tag goes under the hero and not over the face)
+      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t, over = b => b && X + w / 2 > b.x0 - 4 && X - w / 2 < b.x1 + 4, box = G.match && G.matchHudBox, top = over(box) ? box.y1 + 36 * big : this.title && this.title.y < 200 && over(this.title.box) ? this.title.box.y1 - 4 : 0; const lim = top + h + 8, up = Cam.sy(at[1]) - 30 - stack[q.id]; q.low = !!q.o.flip && (!!q.o.under || up < lim + (q.low ? 14 : -12)); let Y = clamp(q.low ? Cam.sy(at[1] + q.o.flip) + h + 14 : up, lim, H - 12); // (o.flip, game px from there to the feet: where there is no room above, the tag goes under the hero and not over the face)
       for (const b of placed) if (b.id === q.id && Math.abs(b.y - Y) < h + 3) Y = b.y + h + 5; else if (b.id !== q.id && Math.abs(b.x - X) < (b.w + w) / 2 + 3 && Math.abs(b.y - Y) < h + 3) Y = b.y - h - 5 < top + h + 8 ? b.y + h + 5 : b.y - h - 5; // (two heroes close together: one tag above the other)
       placed.push({ id: q.id, x: X, y: Y, w, x0: X - w / 2, x1: X + w / 2, y0: Y - h, y1: Y }); const z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
       stack[q.id] += h + 5;
@@ -86,8 +87,8 @@ const HUD = {
       if (u > T1) this.title = null;
       else {
         const a = Math.min(1, u * 3, (T1 - u) * 2.4), e = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);
-        ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, 128); ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif'; const sw = c.sub ? ctx.measureText(c.sub).width / 2 : 0; ctx.font = '38px "Lilita One", "Arial Rounded MT Bold", sans-serif';
-        const hw = Math.max(136, sw, ctx.measureText(c.title).width / 2); c.box = { x0: W / 2 - hw, x1: W / 2 + hw, y0: 100, y1: c.sub ? 184 : 160 }; // (pop-up words keep clear of it: js/fx.js)
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, c.y); ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif'; const sw = c.sub ? ctx.measureText(c.sub).width / 2 : 0; ctx.font = '38px "Lilita One", "Arial Rounded MT Bold", sans-serif';
+        const hw = Math.max(136, sw, ctx.measureText(c.title).width / 2); c.box = { x0: W / 2 - hw, x1: W / 2 + hw, y0: c.y - 28, y1: c.y + (c.sub ? 56 : 32) }; // (pop-up words keep clear of it: js/fx.js)
         ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.4)'); g.addColorStop(0.3, 'rgba(14,16,22,0.3)'); g.addColorStop(0.65, 'rgba(14,16,22,0.11)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
         bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
         // (drawn by hand: a pen flourish instead of the straight rule)

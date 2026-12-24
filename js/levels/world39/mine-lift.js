@@ -83,7 +83,7 @@
   function start(st, at) {
     const c = course(); st.c = c; st.it = c.it.map(q => Object.assign({}, q, { on: false, done: false, t: 0 })); st.gems = c.gems.map(g => Object.assign({ got: false }, g)); st.nGem = 0;
     st.L = { x: 0, y: at || 0, vx: 0, v: 0, a: 0, va: 0, rat: [0, 0], turn: [0, 0] }; st.h = [0, 1].map(id => ({ id, u: (id ? 1 : -1) * (S.HL - 58), x: 0, y: 0, vx: 0, vy: 0, in: 0, sw: 9, cd: 0, stun: 0, mood: '', rot: 0, spark: 0, st: 'lift', t: 0 }));
-    st.phase = at ? 'lift' : 'start'; st.t = 0; st.clock = 0; st.jam = [[], []]; st.fly = []; st.rubble = []; st.ropes = [1, 1]; st.k = areaAt(st.L.y); st.dark = 0; st.hitT = -9; st.trail = 0; st.slowT = 0; if (at) st.L.v = S.v0; seat(st); K.fx(st); K.actLabels(['swing', 'swing'], 'swing'); cam(st, 9, true); mirror(st); if (!at) HUD.chapter(NAMES[0], 'The lift slides to its low side');
+    st.phase = at ? 'lift' : 'start'; st.t = 0; st.clock = 0; st.jam = [[], []]; st.fly = []; st.rubble = []; st.ropes = [1, 1]; st.k = areaAt(st.L.y); st.dark = 0; st.hitT = -9; st.trail = 0; st.slowT = 0; if (at) st.L.v = S.v0; seat(st); K.fx(st); K.actLabels(['swing', 'swing'], 'swing'); cam(st, 9, true); mirror(st); if (!at) HUD.chapter(NAMES[0], 'The lift slides to its low side', { y: 50 });
   }
   const seat = st => { const L = st.L; for (const h of st.h) if (h.st === 'lift') { h.x = L.x + Math.cos(L.a) * h.u; h.y = L.y + Math.sin(L.a) * h.u; h.rot = L.a; } };
   const endOf = (st, id) => { const L = st.L, s = id ? S.HL : -S.HL; return [L.x + Math.cos(L.a) * s, L.y + Math.sin(L.a) * s]; };
@@ -95,7 +95,7 @@
     K.track(st); st.waiting = ['lift', 'fall'].includes(st.phase) && K.idle(st, dt, S.idleWait); st.clock += dt;
     if (st.waiting) { clear(); cam(st, dt); mirror(st); K.tickFx(st, dt); return; }
     st.t += dt; for (const h of st.h) { h.sw += dt; h.cd = Math.max(0, h.cd - dt); h.stun = Math.max(0, h.stun - dt); h.t += dt; }
-    const k = areaAt(st.L.y); if (k !== st.k && k < 4 && st.phase === 'lift') { st.k = k; HUD.chapter(NAMES[k], ['', 'Something is awake in here', 'Water is heavy', 'Faster!'][k]); }
+    const k = areaAt(st.L.y); if (k !== st.k && k < 4 && st.phase === 'lift') { st.k = k; HUD.chapter(NAMES[k], ['', 'Something is awake in here', 'Water is heavy', 'Faster!'][k], { y: 50 }); } // (over the lift, not across it)
     st.dark = approach(st.dark, k === 1 && st.phase === 'lift' ? 1 : 0, dt * 0.9);
     if (st.phase === 'start') { if (G.introT > 0) st.t = 0; const u = st.t; if (u > 0.5 && !st.jerk) { st.jerk = true; Sfx.play('caveliftLurchBang'); Lens.kick(0, 10); st.L.va = 1.6; st.L.v = 90; say(st, 0, st.L.y - 150, 'CLUNK!', '#ffd76a', 30); } if (u > 0.5) lift(st, dt); if (u > 1) st.phase = 'lift'; }
     else if (st.phase === 'lift') { lift(st, dt); if (st.L.y > st.c.marks.snap) hang(st); }
@@ -180,14 +180,14 @@
     // it dangles from Pip's rope
     const want = 1.12 + Math.sin(u * 3.2) * 0.12; L.va += ((want - L.a) * 26 - L.va * 3.2) * dt; L.a += L.va * dt; L.v = approach(L.v, 60, 700 * dt); L.y += L.v * dt; L.x = K.lerp(L.x, -60, dt);
     if (u > 1.5 && !st.fray) { st.fray = true; Sfx.play('caveliftRopeFray'); HUD.say('Uh oh...', 1.6); } if (u > 1.5 && Math.floor(u * 5) !== st.fr5) { st.fr5 = Math.floor(u * 5); Sfx.play('caveliftRopeFray'); const [ex, ey] = endOf(st, 0); K.art.fx.bits(st, ex, ey - 150, { n: 3, cols: ['#c19c66', '#97714a'], v: 160, s: 6 }); }
-    if (u > 2.9) { st.phase = 'fall'; st.t = 0; st.ropes[0] = 0; Sfx.play('caveliftRopeSnap'); Sfx.play('caveliftFall'); Lens.punch(0.1); HUD.chapter(NAMES[4], 'Glide left and right!'); st.L0 = { x: L.x, y: L.y, a: L.a }; st.fallY = L.y; st.k = 4; for (const h of st.h) { h.st = 'fall'; h.vy = 40; h.vx = (h.id ? 1 : -1) * 60; h.oy = 0; h.in = 0; } burst(st, { kind: 'planks' }, L.x, L.y, 12); st.slowT = 0.9; for (const h of st.h) K.ofx(st, h.id).crook = 6; }
+    if (u > 2.9) { st.phase = 'fall'; st.t = 0; st.ropes[0] = 0; Sfx.play('caveliftRopeSnap'); Sfx.play('caveliftFall'); Lens.punch(0.1); HUD.chapter(NAMES[4], 'Glide left and right!', { y: 430 }); st.L0 = { x: L.x, y: L.y, a: L.a }; st.fallY = L.y; st.k = 4; for (const h of st.h) { h.st = 'fall'; h.vy = 40; h.vx = (h.id ? 1 : -1) * 60; h.oy = 0; h.in = 0; } burst(st, { kind: 'planks' }, L.x, L.y, 12); st.slowT = 0.9; for (const h of st.h) K.ofx(st, h.id).crook = 6; }
   }
   function falling(st, dt) {
     if (st.slowT > 0) { st.slowT -= dt; G.slow = G.manual ? 1 : 0.45; if (st.slowT <= 0) G.slow = 1; }
     const m = st.c.marks, u = st.t; st.L.v = approach(st.L.v, S.fallV, 620 * dt); st.L.y += st.L.v * dt; st.L.a += dt * 0.9; const lim = m.open - st.L.y > 0 ? 300 : 520;
     for (const h of st.h) {
       if (h.st === 'grab') { chain(st, h, dt); continue; } if (h.st === 'boing') { h.vy += 900 * dt; h.y += h.vy * dt; h.x = K.lerp(h.x, ringX(h.id), dt * 5); if (h.vy > 0 || h.y < m.ring + 6) grab(st, h, true); continue; }
-      const i = keys(st, h.id), dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); h.vx = approach(h.vx, dir * S.fallX, 1500 * dt); h.x = clamp(h.x + h.vx * dt, -lim, lim); if (dir) h.face = dir; h.oy = approach(h.oy, (i.down ? 130 : i.up || i.jump ? -130 : 0) + (h.id ? 26 : -26), 260 * dt); h.y = st.L.y + h.oy; h.vy = st.L.v; h.rot = K.lerp(h.rot > Math.PI ? h.rot - TAU : h.rot, h.vx * 0.0012 + Math.sin(st.clock * 2.2 + h.id * 2) * 0.16, Math.min(1, dt * 5)); h.mood = u < 1.2 ? 'scared' : 'happy'; h.moodT = 1;
+      const i = keys(st, h.id), dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); h.vx = approach(h.vx, dir * S.fallX, 1500 * dt); h.x = clamp(h.x + h.vx * dt, -lim, lim); if (dir) h.face = dir; h.oy = approach(h.oy, (i.down ? 130 : i.up || i.jump ? -64 : 0) + (h.id ? 26 : -26), 260 * dt); h.y = st.L.y + h.oy; h.vy = st.L.v; h.rot = K.lerp(h.rot > Math.PI ? h.rot - TAU : h.rot, h.vx * 0.0012 + Math.sin(st.clock * 2.2 + h.id * 2) * 0.16, Math.min(1, dt * 5)); h.mood = u < 1.2 ? 'scared' : 'happy'; h.moodT = 1;
       // near the end each has a chain to catch
       const near = m.ring - h.y; if (near < 700 && !h.lock) { h.x = K.lerp(h.x, clamp(h.x, ringX(h.id) - 150, ringX(h.id) + 150), dt * 4); } if (G.players[h.id].pendingAct && near < 330 && near > -70 && Math.abs(h.x - ringX(h.id)) < 175) grab(st, h, false); else if (near < -330) { h.st = 'boing'; h.vy = -900; st.stats.bounced++; Sfx.play('caveBoing'); K.art.fx.ring(st, h.x, h.y, { r: 90 }); K.art.fx.dust(st, h.x, h.y, { n: 4, r: 20, col: '#e6dcc0' }); say(st, h.x, h.y - 60, 'Boing!', '#c9fff0', 28); (st.catch = st.catch || [-9, -9])[h.id] = st.clock; }
     }
@@ -199,7 +199,7 @@
   function chain(st, h, dt) { const m = st.c.marks, k = K.smooth(clamp(h.t / 0.3, 0, 1)), x = ringX(h.id) + Math.sin(h.th) * CL, y = m.ring - CL + Math.cos(h.th) * CL + 44; h.x = K.lerp(h.gx, x, k); h.y = K.lerp(h.gy, y, k); h.rot = -h.th * 0.7; h.vx = h.vy = 0; h.mood = 'happy'; h.moodT = 1; }
   function swinging(st, dt) {
     st.t += 0; const u = st.t; for (const h of st.h) {
-      if (h.st !== 'grab') { arc(st, h, dt); continue; } const tt = u - h.id * 0.12; h.th = tt < 0 ? 0 : -Math.sin(Math.min(tt, 20) * 2.1) * (0.2 + Math.min(0.42, tt * 0.17)); const v = -Math.cos(tt * 2.1); h.fwd = v > 0; if (h.fwd !== h.was) { h.was = h.fwd; Sfx.play('caveliftSwingCreak'); } chain(st, h, dt);
+      if (h.st !== 'grab') { arc(st, h, dt); continue; } const tt = u - h.id * 0.12; const sn = -Math.sin(Math.min(tt, 20) * 2.1); h.th = tt < 0 ? 0 : sn * (0.2 + Math.min(0.42, tt * 0.17)) * (sn < 0 ? 0.75 : 1); const v = -Math.cos(tt * 2.1); h.fwd = v > 0; if (h.fwd !== h.was) { h.was = h.fwd; Sfx.play('caveliftSwingCreak'); } chain(st, h, dt);
       // let go on the way forward; nobody hangs there for ever
       if (h.th > 0.26 && h.fwd && (G.players[h.id].pendingAct || G.players[h.id].pendingJump || tt > 5.4)) { h.st = 'air'; h.hop = 0; leap(st, h, st.c.shrooms[0].x, st.c.shrooms[0].y - 8, 0.95); h.rot = 0; Sfx.play('cavewormWhoosh'); say(st, h.x, h.y - 70, 'Wheee!', '#c9fff0', 28); }
     }
@@ -220,8 +220,8 @@
     const L = st.L, m = st.c.marks; let z = 0.86, x, y, r = 6;
     if (st.phase === 'start' || st.phase === 'lift') { const f = clamp((L.v - 130) / 440, 0, 1); z = st.phase === 'start' ? 1 : K.lerp(0.88, 0.76, f); x = L.x * 0.42; y = L.y + (st.phase === 'start' ? 10 : 88 + f * 24); }
     else if (st.phase === 'hang') { z = st.cut ? 1.12 : 0.92; x = L.x * 0.6 + (st.cut ? 20 : 0); y = L.y + (st.cut ? 40 : 100); r = 4; }
-    else if (st.phase === 'fall') { const g = st.h.filter(h => h.st === 'grab').length; x = (st.h[0].x + st.h[1].x) * 0.3; y = g === 2 ? m.ring - 20 : Math.min(st.L.y + 100, m.ring + 60); z = g === 2 ? 0.84 : 1.04; r = 8; if (y < m.open + 200) x *= 0.6; }
-    else if (st.phase === 'swing') { z = 0.72; x = 330; y = m.ring + 90; r = 2; } else { const f = (st.h[0].x + st.h[1].x) / 2; z = st.phase === 'end' ? 0.84 : 0.8; x = st.phase === 'end' ? m.land + 330 : f + 170; y = m.floor - (st.phase === 'end' ? 190 : 104); r = 3.4; }
+    else if (st.phase === 'fall') { const g = st.h.filter(h => h.st === 'grab').length; x = (st.h[0].x + st.h[1].x) * 0.3; y = g === 2 ? m.ring - 20 : Math.min(st.L.y + 84, m.ring + 60); z = g === 2 ? 0.84 : 1.04; r = 8; if (y < m.open + 200) x *= 0.6; }
+    else if (st.phase === 'swing') { z = 0.66; x = 196; y = m.ring + 212; r = 2; } else { const f = (st.h[0].x + st.h[1].x) / 2; z = st.phase === 'end' ? 0.84 : 0.8; x = st.phase === 'end' ? m.land + 330 : f + 170; y = m.floor - (st.phase === 'end' ? 190 : 104); if (st.phase === 'bounce') y = Math.min(y, Math.min(st.h[0].y, st.h[1].y) - 110 + H / 2 / z); r = 3.4; } // (up there with whoever has just let go)
     if (now) { Lens.free = true; Lens.cut(z, x, y); Lens.free = true; st.cz = z; st.cx = x; st.cy = y; return; }
     const lead = st.phase === 'lift' || st.phase === 'fall' ? (L.v || 0) / r : 0; st.lag = K.lerp(st.lag || 0, lead, Math.min(1, dt * 4)); st.cx = K.lerp(st.cx, x, Math.min(1, dt * Math.min(r, 4))); st.cy = K.lerp(st.cy, y + st.lag, Math.min(1, dt * r)); st.cz = K.lerp(st.cz, z, Math.min(1, dt * 1.9)); Lens.free = true; Lens.to(dt, st.cz, st.cx, st.cy, 1e4);
   }

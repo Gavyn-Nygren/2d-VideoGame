@@ -207,6 +207,7 @@
     if (P.cough > 0) P.cough -= dt;
     if (P.knock > 0) P.knock -= dt;
     if (P.buried > 0) { P.buried -= dt; P.dig = null; return; }
+    if (P.lift <= 0) clearOf(st, P);
     if (P.lift > 0) { // in the bucket: up, over and down
       P.lift -= dt; P.dig = null; const u = clamp(1 - P.lift / GR.liftT, 0, 1), k = u * u * (3 - 2 * u);
       P.x = P.liftFrom.x + (P.liftTo.x - P.liftFrom.x) * k; P.y = P.liftFrom.y + (P.liftTo.y - P.liftFrom.y) * k;
@@ -283,6 +284,13 @@
     P.vx = P.knock > 0 ? P.vx * (1 - dt * 3) : target;
     if (P.vx) { move(st, P, P.vx * dt, 0); if (P.ground) P.ph += dt * 12; }
   }
+  // earth or a boulder came down where a digger stands half in the next cell: a step aside. (Left like that, the next fall would
+  // set it on top of that cell, in the middle of the earth above.) Right inside it: the cell crumbles
+  function clearOf(st, P) {
+    const hw = GR.w / 2, r0 = rowOf(P.y - GR.h + 1), r1 = rowOf(P.y - 1), c = colOf(P.x), shut = x => { for (let r = r0; r <= r1; r++) if (solid(cellAt(st, r, x))) return true; return false; };
+    for (let r = r0; r <= r1; r++) if (diggable(cellAt(st, r, c)) || cellAt(st, r, c) === BOUL) { st.g[r][c] = E; crumbs(st, cx_(c), cy_(r), 8); }
+    if (colOf(P.x - hw + 0.5) < c && shut(c - 1)) P.x = c * C_ + hw + 0.01; else if (colOf(P.x + hw - 0.5) > c && shut(c + 1)) P.x = (c + 1) * C_ - hw - 0.01;
+  }
   // move with collision against solid cells (box GR.w x GR.h, feet at P.y)
   function move(st, P, dx, dy) {
     const hw = GR.w / 2, hh = GR.h;
@@ -335,7 +343,7 @@
       // the dirt falls into the tunnel below it
       let y = r + 1;
       while (y < NR - 1 && cellAt(st, y + 1, x) === E) y++;
-      if (cellAt(st, y, x) === E && !st.pl.some(P => { const q = cellOf(P); return q.c === x && Math.abs(q.r - y) <= 0; })) st.g[y][x] = SOFT;
+      if (cellAt(st, y, x) === E && !st.pl.some(P => cellOf(P).r === y && Math.abs(P.x - cx_(x)) < (C_ + GR.w) / 2)) st.g[y][x] = SOFT;
       crumbs(st, cx_(x), cy_(r), 4);
     }
     for (let x = a; x <= b; x++) wake(st, r, x);
