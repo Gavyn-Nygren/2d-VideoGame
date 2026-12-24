@@ -44,7 +44,9 @@ const HDS = {
   at(st, x, y) { const W = st.W, c = Math.cos(W.a), s = Math.sin(W.a); return { x: W.x + x * c - y * s, y: W.y + x * s + y * c }; },
   pos(st, e) { return e.bot ? { x: e.bot.x, y: e.bot.y - 58 } : e.fly ? { x: e.fly.x, y: e.fly.y } : this.at(st, e.x, e.y); },
   kind: d => (d.r && d.y ? 'b' : d.r ? 'r' : 'y'),
-  say(st, x, y, s, col = '#ffffff', size = 24) { FX.word(s, x, y, col, size); },
+  // words that pop up: whole in the picture, also when what they belong to is at its edge or just outside
+  word(s, x, y, col = '#ffffff', size = 24) { const V = Cam.view(), h = String(s).length * size * 0.31 + 12; FX.word(s, x > V.x - 700 && x < V.x + V.w + 700 ? clamp(x, V.x + h, V.x + V.w - h) : x, y, col, size); },
+  say(st, x, y, s, col, size) { this.word(s, x, y, col, size); },
 
   // ---------- customers
   // (the same guest every time: their pictures are painted ahead)
@@ -125,7 +127,7 @@ const HDS = {
   bump(st, k = 1) { st.W.bv -= 260 * k; for (const e of st.e) if (e.on && !e.bot) { e.on = 0; e.p = null; e.vy = -260 * k; e.cut = 0; } fxShake(0.1 * k); },
   smash(st, j) {
     j.hit = 0.001; const y = HDS.f(j.x) - 30, C = { hay: ['#ffe08a', '#e8b04a', '#b87c2c'], pumpkins: ['#ff9a3c', '#e8702c', '#8fbf4a'], balloons: ['#ff6a8a', '#ffd23f', '#5fc0ff', '#8fe07a'], crates: ['#c98a52', '#8a5a35', '#ff5a4a'] }[j.k];
-    if (j.k === 'low') return; FX.shards(j.x, y, 26, C, 620); FX.shards(j.x, y - 40, 16, C, 460); Sfx.play(j.k === 'balloons' ? 'hdPops' : 'hdCrash'); this.bump(st, j.k === 'balloons' ? 0.5 : 1); hitStop(0.05); Cam.punch(0.05); FX.word({ hay: 'POOF!', pumpkins: 'SPLOTCH!', balloons: 'POP POP POP!', crates: 'CRASH!' }[j.k], j.x + 120, y - 190, '#ffd23f', 38);
+    if (j.k === 'low') return; FX.shards(j.x, y, 26, C, 620); FX.shards(j.x, y - 40, 16, C, 460); Sfx.play(j.k === 'balloons' ? 'hdPops' : 'hdCrash'); this.bump(st, j.k === 'balloons' ? 0.5 : 1); hitStop(0.05); Cam.punch(0.05); HDS.word({ hay: 'POOF!', pumpkins: 'SPLOTCH!', balloons: 'POP POP POP!', crates: 'CRASH!' }[j.k], j.x + 120, y - 190, '#ffd23f', 38);
   },
 
   // ---------- the biggest hot dog in the world: both on giant sauce bottles
@@ -140,7 +142,7 @@ const HDS = {
   },
   blob(st, b, dt) {
     const S = HDS, T = S.top(), k = b.id ? 'y' : 'r'; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const K = st.king; if (K && K.on > 0.6 && !K.done && Math.abs(b.x - K.x) < 96 && b.y > K.y - 236 && b.y < K.y - 100) { b.dead = 1; if (!b.c) st.e[b.id].hitT = st.t; K.f[k] = Math.min(1, K.f[k] + 0.018); K.hurt = 0.15; if (Math.random() < 0.3) burst(b.x, b.y, b.id ? '#ffd23f' : '#ff4a34', 4); return; }
-    for (const r of st.nib) if (!r.gone && Math.abs(b.x - r.x) < 34 && b.y > T - 46 && b.y < T + 20) { b.dead = 1; r.hp -= 1; r.col = k; r.hurt = 0.2; if (r.hp <= 0) { r.gone = 0.001; r.vx = (b.x < r.x ? 1 : -1) * 200; r.vy = -420; st.shooed++; Sfx.play('hdSqueak'); FX.word('SPLAT!', r.x, T - 70, b.id ? '#ffd23f' : '#ff7a5a', 28); } return; }
+    for (const r of st.nib) if (!r.gone && Math.abs(b.x - r.x) < 34 && b.y > T - 46 && b.y < T + 20) { b.dead = 1; r.hp -= 1; r.col = k; r.hurt = 0.2; if (r.hp <= 0) { r.gone = 0.001; r.vx = (b.x < r.x ? 1 : -1) * 200; r.vy = -420; st.shooed++; Sfx.play('hdSqueak'); HDS.word('SPLAT!', r.x, T - 70, b.id ? '#ffd23f' : '#ff7a5a', 28); } return; }
     if (b.y > T + 6) { b.dead = 1; const c = Math.floor((b.x - S.DOG0) / S.CELL); for (const q of [c, c + (b.x - S.DOG0 - c * S.CELL > S.CELL / 2 ? 1 : -1)]) if (q >= 0 && q < S.DOGN && st.paint[k][q] < 1) { if (!b.c && st.paint[k][q] < 0.7) st.e[b.id].hitT = st.t; st.paint[k][q] = Math.min(1, st.paint[k][q] + 0.36); } }
   },
   done(st) { const P = st.paint; let n = 0; for (let i = 0; i < HDS.DOGN; i++) n += (P.r[i] >= 0.7 ? 1 : 0) + (P.y[i] >= 0.7 ? 1 : 0); return n / HDS.DOGN / 2; },
@@ -150,8 +152,8 @@ const HDS = {
   },
   king(st, K, dt) {
     K.t += dt; K.on = Math.min(1, K.on + dt * 1.3); K.hurt = Math.max(0, K.hurt - dt); if (K.done) { K.done += dt; return; } const T = HDS.top(); K.y = T + 60 + (1 - K.on) * 300;
-    if (K.f.r >= 1 && K.f.y >= 1) { K.done = 0.001; st.phase = 'win'; st.pt = 0; st.win = 0.001; Sfx.play('hdWin'); FX.word('YUM!!', K.x, K.y - 300, '#ffd23f', 70); hitStop(0.1); fxShake(0.2); return; } K.cd -= dt; if (K.cd < 0.75 && !K.aim) { K.aim = st.e.reduce((a, b) => (Math.hypot(a.bot.x - K.x, a.bot.y - K.y + 160) < Math.hypot(b.bot.x - K.x, b.bot.y - K.y + 160) ? a : b)); Sfx.play('hdGrowl', 1.2); }
-    if (K.cd <= 0) { const e = K.aim, B = e.bot, s = Math.sign(B.x - K.x) || -1; K.swat = 0.3; K.side = s; K.cd = 2.7; K.aim = null; if (Math.abs(B.x - K.x) < 190 && B.y > K.y - 330) { e.stun = 0.7; B.vx = s * 620; B.vy = -260; Sfx.play('hdBonk'); FX.word('BONK!', B.x, B.y - 70, '#ffffff', 32); fxShake(0.2); hitStop(0.05); } else Sfx.play('hdSwish'); } K.swat = Math.max(0, (K.swat || 0) - dt);
+    if (K.f.r >= 1 && K.f.y >= 1) { K.done = 0.001; st.phase = 'win'; st.pt = 0; st.win = 0.001; Sfx.play('hdWin'); HDS.word('YUM!!', K.x, K.y - 300, '#ffd23f', 70); hitStop(0.1); fxShake(0.2); return; } K.cd -= dt; if (K.cd < 0.75 && !K.aim) { K.aim = st.e.reduce((a, b) => (Math.hypot(a.bot.x - K.x, a.bot.y - K.y + 160) < Math.hypot(b.bot.x - K.x, b.bot.y - K.y + 160) ? a : b)); Sfx.play('hdGrowl', 1.2); }
+    if (K.cd <= 0) { const e = K.aim, B = e.bot, s = Math.sign(B.x - K.x) || -1; K.swat = 0.3; K.side = s; K.cd = 2.7; K.aim = null; if (Math.abs(B.x - K.x) < 190 && B.y > K.y - 330) { e.stun = 0.7; B.vx = s * 620; B.vy = -260; Sfx.play('hdBonk'); HDS.word('BONK!', B.x, B.y - 70, '#ffffff', 32); fxShake(0.2); hitStop(0.05); } else Sfx.play('hdSwish'); } K.swat = Math.max(0, (K.swat || 0) - dt);
   },
   pose(st) { for (const e of st.e) { const p = G.players[e.id], q = this.pos(st, e); p.x = q.x - PW / 2; p.y = q.y - PH; p.vx = e.bot ? e.bot.vx : e.vx; p.vy = 0; p.grounded = true; p.facing = e.face; } },
 };
@@ -176,9 +178,9 @@ MODES.hotdog = {
     else if (st.phase === 'pump') { W.v = 0; const P = st.pump; P.hit = Math.max(0, P.hit - dt); if (st.lit) { if (st.lit > 2.2) { go('roll'); Sfx.play('hdBell'); } } }
     else if (st.phase === 'roll') { const tx = st.leg < 2 ? S.STOPS[st.leg + 1] : S.HILL + 240, d = tx - W.x; if (st.pt > 0.8) { if (Math.random() < dt * 7) Sfx.play('hdChug'); W.v += clamp((st.leg < 2 ? clamp(d * 1.5, 26, 270) : 230) - W.v, -500 * dt, 240 * dt); } if (st.leg < 2 && d < 3) { W.v = 0; W.x = tx; st.leg++; st.next = 0; go('stop'); if (st.leg === 1) HUD.chapter('The Big Wheel'); Sfx.play('hdBrake'); } else if (st.leg === 2 && d < 0) { go('run'); Sfx.play('hdSnap'); HUD.chapter('No Brakes!'); { const q = S.at(st, 262, -76); S.say(st, q.x, q.y, 'SNAP!', '#ffb08a', 40); } S.bump(st, 1.1); hitStop(0.08); } }
     else if (st.phase === 'run') { W.v += (Math.min(1, st.pt / 3) * 190 + 250 + W.a * 260 - W.v) * Math.min(1, dt * 1.6); st.rum = (st.rum || 0) - dt; if (st.rum <= 0) { st.rum = 0.22; Sfx.play('hdRumble', 0.9 + W.v / 900); }
-      for (const j of st.junk) { if (j.hit) { j.hit += dt; continue; } if (j.k === 'low') { if (j.x < W.x + S.HW + 10) for (const e of E) { const q = S.pos(st, e); if (!e.low && e.y < -150 && Math.abs(q.x - j.x) < 26) { e.stun = 0.5; e.vy = 160; e.on = 0; e.p = null; e.thru = 0.3; e.low = 1; j.bonk = st.t; e.vx = -200; Sfx.play('hdBonk'); FX.word('BONK!', q.x, q.y - 60, '#ffffff', 30); } } if (j.x < W.x - S.HW - 60) { j.hit = 0.001; for (const e of E) e.low = 0; } } else if (j.x < W.x + S.HW + 30) S.smash(st, j); }
+      for (const j of st.junk) { if (j.hit) { j.hit += dt; continue; } if (j.k === 'low') { if (j.x < W.x + S.HW + 10) for (const e of E) { const q = S.pos(st, e); if (!e.low && e.y < -150 && Math.abs(q.x - j.x) < 26) { e.stun = 0.5; e.vy = 160; e.on = 0; e.p = null; e.thru = 0.3; e.low = 1; j.bonk = st.t; e.vx = -200; Sfx.play('hdBonk'); HDS.word('BONK!', q.x, q.y - 60, '#ffffff', 30); } } if (j.x < W.x - S.HW - 60) { j.hit = 0.001; for (const e of E) e.low = 0; } } else if (j.x < W.x + S.HW + 30) S.smash(st, j); }
       if (W.x > S.FOOT - 40) { go('crash'); HUD.chapter('The Biggest Hot Dog in the World'); } }
-    else if (st.phase === 'crash') { W.v = Math.max(0, W.v - 260 * dt); const bx = S.DOG0 - 330; if (!st.bang && W.x + S.HW > bx) { st.bang = 0.001; W.v = 0; Sfx.play('hdBoom'); FX.shards(bx, W.y - 40, 34, ['#ffdc9a', '#e8a85a', '#fff4dc'], 760); FX.word('CRASH!', bx + 40, W.y - 130, '#ffd23f', 60); fxShake(0.4); hitStop(0.12); W.bv = -500; E.forEach((e, k) => { const q = S.pos(st, e); e.dog = null; e.fly = { x0: q.x, y0: q.y, x: q.x, y: q.y, t: 0, tx: S.DOG0 + 200 + k * 240, ty: S.top() - 190 }; }); st.dogs = []; }
+    else if (st.phase === 'crash') { W.v = Math.max(0, W.v - 260 * dt); const bx = S.DOG0 - 330; if (!st.bang && W.x + S.HW > bx) { st.bang = 0.001; W.v = 0; Sfx.play('hdBoom'); FX.shards(bx, W.y - 40, 34, ['#ffdc9a', '#e8a85a', '#fff4dc'], 760); HDS.word('CRASH!', bx + 40, W.y - 130, '#ffd23f', 60); fxShake(0.4); hitStop(0.12); W.bv = -500; E.forEach((e, k) => { const q = S.pos(st, e); e.dog = null; e.fly = { x0: q.x, y0: q.y, x: q.x, y: q.y, t: 0, tx: S.DOG0 + 200 + k * 240, ty: S.top() - 190 }; }); st.dogs = []; }
       if (st.bang) { st.bang += dt; for (const e of E) if (e.fly) { const F = e.fly; F.t += dt; const u = Math.min(1, F.t / 1.7); F.x = F.x0 + (F.tx - F.x0) * u; F.y = F.y0 + (F.ty - F.y0) * u - Math.sin(u * 3.1416) * 330; e.rot = u * 12.566; if (u >= 1) { e.fly = null; e.rot = 0; e.bot = { x: F.tx, y: F.ty + 40, vx: 0, vy: 240, rot: 0 }; Sfx.play('hdBoing', e.id ? 0.85 : 1); fxShake(0.1); } } if (E[0].bot && E[1].bot) { go('big'); st.big0 = st.t; st.nib = [[620, 3], [980, 7], [1360, 10], [1700, 14], [2060, 17], [1180, 20], [420, 22]].map(([x, t], i) => ({ x: S.DOG0 + x, y: 0, t: -t, i, hp: 5 })); } } }
     else { for (const e of E) S.bottle(st, e, dt); for (const b of st.blobs) S.blob(st, b, dt); st.blobs = st.blobs.filter(b => !b.dead && b.y < 4000); for (const r of st.nib) S.nibble(st, r, dt); S.helpers(st, dt);
       if (st.phase === 'big') { st.k = S.done(st); if (st.k > 0.93) { go('king'); for (const r of st.nib) if (!r.gone) { r.gone = 0.001; r.vx = 260; r.vy = -380; } st.king = { x: S.DOG0 + S.DOGN * S.CELL - 130, y: S.top() + 360, t: 0, on: 0, f: { r: 0, y: 0 }, hurt: 0, cd: 3 }; Sfx.play('hdGrowl', 0.7); fxShake(0.3); S.say(st, st.king.x, S.top() - 300, 'THE RACCOON KING!', '#ffd23f', 50); } }
