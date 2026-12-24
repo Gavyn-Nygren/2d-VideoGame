@@ -65,11 +65,13 @@
         const lane = t.bell[0] + (p.y < 17 * T ? 0 : p.id ? 46 : -46); if (p.grounded) { if (!climb(s, st, p, out)) cpuSeek(out, p, lane, 14); } else glide(out, p, lane);
         if (cpuFor(st, 'plead', p.grounded, dt) > 2.5) cpuSay(p, 'Cloud, please!'); return out;
       }
+      if (x > 70 * T && x < 82 * T && p.y < 41 * T && p.y > 0) { if (p.grounded) { out.down = true; out.act = false; } out.right = x < 80 * T; return out; } // (carried up outside the tower: down again, the door is at its foot)
       if (!p.grounded) { // in the air: toward what it jumped for
         const a = st.aim; if (a) glide(out, p, a.m && !a.m.off ? a.m.x + a.dx : a.m ? x + 30 : a.x); else out.right = x < (CB.home + 13) * T; return out;
       }
       if (st.hold <= 0.2) st.aim = null;
       // the whale
+      if (x > 169.5 * T && x < 263 * T && wh.st === 'wait' && p.onMover !== wh && p.grounded && !p.onMover && lead > 330) { halt(out, p, 169.2 * T - p.id * 40, 10); return out; } // (the friend is still building: keep near)
       if (x > 169.5 * T && x < 263 * T && wh.st !== 'there') {
         if (wh.st === 'away' || wh.st === 'rise') { halt(out, p, 169.8 * T - p.id * 40, 10); return out; }
         const spotX = wh.x + (wh.st === 'wait' ? 200 : 236) + p.id * 54;
@@ -78,6 +80,7 @@
           if (s.geese.some(g => g.on && !(g.hit > 0) && g.x > x - 6 && g.x - x < 112)) leap(st, out), st.aim = { m: wh, dx: x - wh.x + 10 };
           return out;
         }
+        if (p.onMover && wh.st === 'wait' && cpuFeet(p) < wh.y - 20) { if (over(wh, p, -26)) out.down = true; else halt(out, p, x < wh.x + 26 ? wh.x + 60 : wh.x + wh.w - 90); return out; } // (on a cloud above her: down)
         if (p.onMover && wh.st === 'ride') {
           if ((!wh.dive || (wh.dive === 'up' && wh.dip < 60)) && over(wh, p, -26)) { out.down = true; return out; }
           if (p.onMover.life > 2 && wh.dive && wh.dive !== 'up') { stand(out, p, p.onMover.x + p.onMover.w - 34); return out; }
@@ -85,7 +88,7 @@
       }
       if (x > CB.home * T) { const d = info.L.door; cpuSeek(out, p, s.done || o.x > CB.home * T ? d.x + d.w / 2 + (p.id ? 12 : -12) : (CB.home + 5) * T, 8); return out; }
       // (on the melting way it stays in sight too, as long as the sun is far enough behind)
-      const chase = s.front > 0, wait = lead > (chase ? 260 : 210) && !(p.onMover && p.onMover.life < 1.8) && (!chase || p.x - s.front > 300);
+      const chase = s.front > 0, wait = st.wt = lead > (chase ? 260 : 210) - (st.wt ? 60 : 0) && !(p.onMover && p.onMover.life < 1.8) && (!chase || p.x - s.front > 300);
       travel(s, st, p, o, out, wait);
       if (cpuFor(st, 'plead', M().need(p), dt) > 2.2) cpuSay(p, 'Cloud, please!');
       return out;

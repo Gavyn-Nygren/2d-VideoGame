@@ -29,6 +29,7 @@
     }
     if (s.phase === 'ride') { const e = s.embers.filter(e => e.t > -0.5 && e.X !== undefined).sort((a, b) => b.t - a.t)[0], tx = e ? e.X : M().body(s, 190)[0]; const dx = tx - cx; out.left = dx < -9; out.right = dx > 9; return; }
     if (!p.grounded) { // in the air
+      if (st.to && !st.to.m && !st.to.sail && cx > st.to.x1 + 40) st.to = null; // (flown over it: on to the next)
       if (!st.to && p.vy > 40 && s.phase === 'fly' && cx < 555 * T) {
         const own = s.lan.find(m => cx > m.x - 30 && cx < m.x + m.w + 20 && m.y > fy - 8), q = M().plan(s); if (own) st.to = { x0: own.x + 8, x1: own.x + own.w - 8, y: own.y, m: own };
         else if (q && (!q.on || cx > q.e + 4)) { const t = cx > 300 * T && cx < 386 * T ? stop(s, cx) : null; st.to = Object.assign({ fly: true }, t || { x0: q.x, x1: q.x + 150, y: q.y }); }
@@ -37,7 +38,8 @@
       if (!t) { out.right = true; return; }
       if (t.m) { t.x0 = t.m.x + 8; t.x1 = t.m.x + t.m.w - 8; t.y = t.m.y; }
       if (t.sail) { const x = mid(t.sail) - cx - p.vx * 0.12; out.left = x < -5; out.right = x > 5; return; }
-      const over = cx > t.x0 + 14 && fy < t.y + 4; out.act = !!t.fly && !over && s.tan <= 0 && p.vy > -260; if (over) { const x = Math.min(t.x1 - 16, Math.max(t.x0 + 26, t.m ? mid(t.m) : cx)) - cx - p.vx * 0.2; out.left = x < -8; out.right = x > 8; } else out.right = true; return;
+      const over = cx > t.x0 + 14 && fy < t.y + 4; if (cpuFor(st, 'away', s.hang && p.vx < -90 && s.fly.x < p.x - 60, dt) > 0.7) st.let = 1.2; st.let = (st.let || 0) - dt; // (the kite flies off with them the wrong way: let go)
+      out.act = !!t.fly && !over && s.tan <= 0 && p.vy > -260 && !(st.let > 0); if (over) { const x = Math.min(t.x1 - 16, Math.max(t.x0 + 26, t.m ? mid(t.m) : cx)) - cx - p.vx * 0.2; out.left = x < -8; out.right = x > 8; } else out.right = true; return;
     }
     st.to = null; const m = p.onMover;
     if (m && m.kind === 'sail') { const w = s.mills.find(q => q.boards.includes(m)); if (cx > w.x - 26 && fy < w.y - w.r * 0.62) { const q = M().plan(s); out.right = true; if (m.x + m.w - cx < 16 || fy < q.y + 50) { out.jump = 'tap'; st.hold = 0.36; st.to = { x0: q.x, x1: q.x + 150, y: q.y, fly: true }; } } else cpuSeek(out, p, mid(m), 9); return; }

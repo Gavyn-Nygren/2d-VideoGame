@@ -212,7 +212,8 @@ MODES.cloudbridge = {
     }
     for (const q of st.pads.slice()) { q.life -= dt; q.age += dt; q.dip = Math.max(0, q.dip - dt * 3); if (q.life <= 0) this.drop(st, q); }
     this.bridgeStep(st, dt); this.towerStep(st, dt); this.wayStep(st, dt);
-    if (ps.every(p => !p.alive || p.x > 100 * T) && !st.high) { st.high = true; Cam.lock({ x: 94 * T, y: 0, w: (L.cols - 94) * T, h: 32 * T }); }
+    if (!st.high && ps.every(p => p.alive && p.x > 100 * T)) { // (from here nobody comes back into the tower)
+       st.high = true; Cam.lock({ x: 94 * T, y: 0, w: (L.cols - 94) * T, h: 32 * T }); }
     // the parts
     const far = Math.max(...ps.map(p => (p.alive ? p.x : 0))) / T, names = [null, ['The Rain Tower', 'Bounce your friend up to the storm bell'], ['Frost Drift', 'Clouds freeze here, and the wind pushes'], null, ['The Old Causeway', 'The evening sun is melting it']], at = [0, 77, 99.5, 172, 262.5], looks = ['dawn', 'storm', 'frost', 'gold', 'dusk'];
     for (let i = st.part + 1; i < 5; i++) if (far > at[i] && (i !== 2 || st.rung)) { st.part = i; if (i) { st.from = st.look; st.look = looks[i]; st.lt = 0; } if (names[i]) HUD.chapter(...names[i]); }
@@ -264,11 +265,14 @@ MODES.cloudbridge = {
   },
 onRespawn(p) {
     const st = G.mst, q = st.whale, o = other(p);
+    if (st.high && p.x < 100 * T) { p.x = (100.5 + p.id * 1.6) * T; p.y = 16 * T - PH; }
     if (st.done) { p.x = (CB.home + 1.5 + p.id * 1.6) * T; p.y = 18 * T - PH; return; }
     if (q.st === 'ride' && p.x < 262 * T && p.x > 160 * T) {
       p.x = q.x + q.w / 2 - 40 + p.id * 40; p.y = Math.min(q.y, CB.whale.y) - PH - 4; p.onMover = null;
       if (q.off || q.dive) { /* she is under: a cloud of their own to wait on */ const m = Movers.add({ x: p.x - 40, y: CB.whale.y - 74, w: 96, h: 12, thin: true, only: p.id, kind: 'soft', life: 4.6, max: 4.6, age: 0, dip: 0, was: [false, false] }); st.pads.push(m); p.y = m.y - PH - 2; }
-    } else if (!st.front && p.x < 262 * T && o.alive && G.safe[o.id] && Math.abs(G.safe[o.id].x - p.x) > 240 && G.safe[o.id].x > p.x) { p.x = G.safe[o.id].x; p.y = G.safe[o.id].y; } // never left far behind: back beside the friend
+    } else if (!st.front && p.x < 262 * T && o.alive) { // never left far behind: back on the isle nearest to the friend
+      const I = CB_ISLES.filter(q => q[0] * T + 40 < o.x).pop(), x = I ? clamp(o.x - 60, (I[0] + 1.5) * T, (I[0] + Math.min(I[2], 16) - 2.5) * T) : 0; if (I && x > p.x + 240) { p.x = x; p.y = I[1] * T - PH; }
+    }
   },
 
   // ---------- drawing

@@ -156,7 +156,7 @@ MODES.kite = {
   },
   // the runner fell: the string holds, and up they come
   fell(st, wet) {
-    const p = st.run; if (st.haul || st.phase === 'won') return; G.falls++; const s = st.phase === 'ride' ? null : st.safe || { x: 4 * T, y: 18 * T };
+    const p = st.run; if (st.haul || st.phase === 'won') return; G.falls++; if ((st.dr.st === 'round' || st.dr.st === 'land') && !(st.safe && st.safe.x > 670 * T)) st.safe = { x: 677 * T, y: 17 * T - PH }; const s = st.phase === 'ride' ? null : st.safe || { x: 4 * T, y: 18 * T };
     if (s) { st.miss = Math.abs(s.x - (st.missX || 0)) < 9 * T ? (st.miss || 0) + 1 : 1; st.missX = s.x; } // (the wind helps whoever misses the same roof again and again)
     st.haul = { t: 0, x: p.x, y: p.y, s: s && s.kind ? null : s, m: s && s.kind ? s : null }; st.hang = false; st.tan = 0; st.lift = KT.lift; Sfx.play(wet ? 'splash' : 'ktGrab'); if (wet) { FX.splash(p.x + 11, p.x > KT.ride.x0 * T - 200 ? KT.harbour : KT.water, 1.4); Pools.wave(p.x + 11, 320); } FX.word(wet ? 'Splash!' : 'Got you!', p.x + 11, p.y - 40, '#ffffff', 26); fxShake(0.25); rumble(p.id, 0.6, 0.3, 180);
   },
@@ -207,10 +207,10 @@ MODES.kite = {
     const can = p.alive && st.tan <= 0 && st.phase === 'fly', up = st.inK && (st.inK.up || st.inK.jump), was = st.hang;
     if (p.grounded) { st.lift = Math.min(KT.lift * (st.miss > 2 ? 1.5 : 1), st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
     st.hang = can && inp.act && (!p.grounded || (up && st.lift > 0.2)) && !(p.vy < -220 && !was);
-    if (!st.hang) { st.hangT = 0; return; }
+    if (!st.hang) { st.hangT = 0; if (p.grounded) st.wallT = 0; return; }
     if (!was) { Sfx.play('ktGrab'); FX.ring(p.x + 11, p.y - 6, 22, '#ffe08a', 2); }
     // pulled against a wall: they walk up it while the kite pulls, with or without wind
-    st.wallT = Math.abs(p.vx) < 5 && (K.x - p.x) * p.face > 60 && st.hangT > 0.3 ? (st.wallT || 0) + dt : 0; if (st.wallT > 0.35 && st.lift < 0.12) st.lift = 0.12;
+    const wx = K.x - p.x < -40 ? p.x - 5 : p.x + p.w + 5; st.wallT = Math.abs(p.vx) < 5 && '%#'.includes(tile(Math.floor(wx / T), Math.floor((p.y + 14) / T))) ? (st.wallT || 0) + dt : 0; if (st.wallT > 0.35 && st.lift < 0.2) st.lift = 0.2;
     st.hangT += dt; st.inR = inp; p.input = KT_BLANK; p.pendingJump = false; p.pendingAct = false;
     const rise = up && st.lift > 0; if (rise) { st.lift -= dt; if (st.lift <= 0) FX.word('Out of wind!', p.x + 11, p.y - 24, '#dfe8ff', 17); }
     const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink * (st.miss > 2 ? 0.6 : 1), tx = clamp((K.x - p.x) * 2.3, -238, 238); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;
@@ -247,7 +247,7 @@ MODES.kite = {
       }
     }
     if (d.st === 'land' || d.st === 'round') {
-      if (d.st === 'land' && (R.tileGround || d.t > 1)) { d.st = 'round'; st.saddle.off = true; st.phase = 'fly'; st.lift = KT.lift; if (!st.ropes.length) { st.ropes = [0, 1, 2].map(i => ({ i, d: 110 + i * 110, x: d.x, y: d.y, held: false, tied: -1, k: 0 })); HUD.chapter('Festival Square', 'Kite: bring the ropes down. Runner: tie them!'); st.embers = []; } }
+      if (d.st === 'land' && (R.tileGround || d.t > 1)) { d.st = 'round'; st.safe = { x: 677 * T, y: 17 * T - PH }; /* (never back to before the ride) */ st.saddle.off = true; st.phase = 'fly'; st.lift = KT.lift; if (!st.ropes.length) { st.ropes = [0, 1, 2].map(i => ({ i, d: 110 + i * 110, x: d.x, y: d.y, held: false, tied: -1, k: 0 })); HUD.chapter('Festival Square', 'Kite: bring the ropes down. Runner: tie them!'); st.embers = []; } }
       const t = d.t, cx = 688 * T, cy = 6.4 * T, slow = 1 - st.tied * 0.22, sw = st.swoop; if (sw) { sw.t += dt; if (sw.t < 0.9) this.steer(st, cx - sw.s * 460, 5 * T, 300, 4, dt); else this.steer(st, cx + sw.s * 620, 15 * T, 480, 3.6, dt); if (sw.t > 2.5) { st.swoop = null; st.swT = 7; } } else this.steer(st, cx + Math.cos(t * 0.8 * slow) * 330, cy + Math.sin(t * 1.6 * slow) * 92, 250 * slow + 40, 3.4, dt);
     }
     if (d.st === 'tied') { this.steer(st, 688 * T + Math.cos(d.t * 0.5) * 190, 6 * T + Math.sin(d.t) * 40, 120, 2.6, dt); d.calm = approach(d.calm, 1, dt); }
