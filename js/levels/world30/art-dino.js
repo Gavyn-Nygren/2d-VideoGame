@@ -51,7 +51,7 @@ const TTHD = (() => {
 
   /* ---------- the three places ---------- */
   // far runners: a flock of small two-legged ones, four steps of a run, in the colour the air leaves them
-  const runner = (col, i) => sp('dRun' + col + i, 110, 90, 60, 80, c => DPEN.raptor(c, { col, belly: hexOf(qMix(col, '#efe4bc', 0.4)), feather: hexOf(qMix(col, '#8a5038', 0.35)), tip: hexOf(qMix(col, '#efe4bc', 0.5)), run: i / 4 * TAU }), 1);
+  const runner = (col, i) => sp('dRun' + col + i, 200, 118, 110, 102, c => DPEN.raptor(c, { col, belly: hexOf(qMix(col, '#efe4bc', 0.4)), feather: hexOf(qMix(col, '#8a5038', 0.35)), tip: hexOf(qMix(col, '#efe4bc', 0.5)), run: i / 4 * TAU }), 1);
   const herd = (t, col, y, n, par) => { for (let k = 0; k < n; k++) { const v = 62 + (k % 3) * 16, x = ((k * 173 + (k % 2) * 60 + t * v - S0.cx * par) % (W + 320) + W + 320) % (W + 320) - 160, s = 0.5 + (k % 3) * 0.14; put(runner(col, Math.floor(t * 9 + k * 1.3) & 3), x, y + (k % 3) * 9, s); } };
   const flyer = i => sp('dFly' + i, 150, 110, 75, 55, c => { c.scale(0.5, 0.5); DPEN.ptero(c, { flap: [-0.8, 0, 0.9, 0.2][i], col: '#6f7f7a', wing: '#b9ab86' }); }, 1);
   const flyers = (t, n, y, s) => { for (let k = 0; k < n; k++) { const x = ((k * 340 + t * (34 + k * 9) - S0.cx * 0.05) % (W + 300) + W + 300) % (W + 300) - 150, beat = Math.sin(t * 0.7 + k * 2) > 0 ? 1 : Math.floor(t * 7 + k) & 3; put(flyer(beat), x, y + k * 30 + Math.sin(t * 0.8 + k * 2) * 12, s * (0.8 + k * 0.14)); } };
@@ -237,7 +237,7 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
     const roar = o.roar || 0, nuz = o.nuzzle || 0; TTX.shade(x + 10, y, 250, 0.32); ctx.save(); ctx.translate(x + 6, y); ctx.scale(-0.8, 0.8); ctx.rotate(nuz * 0.16 - roar * 0.05); DINO.rex(ctx, { col: '#7d6a45', t, jaw: 0.05 + roar * 0.95 + Math.max(0, Math.sin(t * 2.4)) * 0.03, head: nuz * 0.34 - roar * 0.12, mood: roar > 0.3 ? '' : o.happy ? 'wow' : 'sad', gaze: [0.5, nuz > 0.1 ? 0.6 : 0.1] }); ctx.restore();
     if (roar > 0.2) bare(c => { const L = []; for (let i = 0; i < 4; i++) { const u = (t * 2.4 + i / 4) % 1, r = 24 + u * 130, q = []; for (let k = 0; k <= 8; k++) { const a = 2.6 + k / 8 * 1.4; q.push(x - 170 + Math.cos(a) * r, y - 214 + Math.sin(a) * r); } L.push(q); } L.forEach((q, i) => { const u = (t * 2.4 + i / 4) % 1; Q.line(c, q, 6 * (1 - u) + 1, rgbaOf('#fbf0cf', 0.75 * (1 - u) * roar), { smooth: true, a: 0.6, b: 0.6, wob: 1.4, seed: i }); }); });
   }
-  const nestArt = f => sp('dNest' + f, 220, 110, 110, 46, c => { DPEN.nest(c, 170, { part: f }); if (f > 0) { QB.fern(c, -84, 42, 34, { leaf: '#6f7a40' }, 4); QB.fern(c, 86, 42, 36, { leaf: '#7f8444' }, 8); } }, 1.7);
+  const nestArt = f => sp('dNest' + f, 252, 110, 126, 46, c => { DPEN.nest(c, 170, { part: f }); if (f > 0) { QB.fern(c, -84, 42, 34, { leaf: '#6f7a40' }, 4); QB.fern(c, 86, 42, 36, { leaf: '#7f8444' }, 8); } }, 1.7);
   function lootAt(x, y, s, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); tthDrawLoot('egg', 0, 0, s, 0); ctx.restore(); }
   function nest(st, t) {
     const ph = st.ph, n = ph.c.nest, E = ph.end, e = ph.egg, roar = E && E.step >= 2 ? cl(Math.min(E.roarT / 0.12, (1.3 - E.roarT) / 0.3), 0, 1) : 0, nuz = E && E.step >= 2 ? cl((E.roarT - 1.5) / 0.6, 0, 1) * (0.85 + 0.15 * Math.sin(t * 3)) : 0;

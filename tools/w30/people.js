@@ -43,8 +43,9 @@ function people({ era, kind, seat, seed, skill }) {
   const sense = () => {
     const p = G.players[me], o = G.players[1 - me], S = G.mst, B = CPU.brains.timethief; let out = {};
     if (M.room !== G.room) { M.room = G.room; M.brain = {}; M.q = []; M.t0 = M.t; M.gone = [12 + R() * 20, 60 + R() * 30]; M.said = {}; M.lostT = 25 + R() * 15; }
+    const racing = S.phase === 'race'; if (racing && M.brain.sub) M.brain.sub.sk = TTHRACE_SK[{ good: 'normal', rush: 'normal', tip: 'normal', kid: 'kid', holder: 'kid', away: 'kid' }[kind] || 'easy'];   // (what is seen coming is not pressed late, only a little wrong: the race has its own people)
     try { out = B.think(M.brain, p, o, DT, Object.assign(cpuInfo(p), { partnerCpu: true, partnerIdle: 0 })) || {}; } catch (e) { bug('error', 'the person thinks: ' + e.message); }
-    M.q.push([M.t + K.lag * (0.8 + 0.4 * Math.sin(M.t * 0.7) ** 2), Object.assign({}, out)]); let got = M.now || {}; while (M.q.length && M.q[0][0] <= M.t) got = M.q.shift()[1]; M.now = got; return Object.assign({}, got);
+    M.q.push([M.t + (racing ? 0 : K.lag) * (0.8 + 0.4 * Math.sin(M.t * 0.7) ** 2), Object.assign({}, out)]); let got = M.now || {}; while (M.q.length && M.q[0][0] <= M.t) got = M.q.shift()[1]; M.now = got; return Object.assign({}, got);
   };
   const press = () => {
     const S = G.mst, p = G.players[me], calm = !S || !S.thief || G.introT > 0 || S.cut; if (kind === 'none') { M.beat = (M.beat || 0) + DT; if (M.beat > 9) M.beat = 0; return M.beat < 0.12 ? { [['jump', 'left', 'act'][Math.floor(M.t / 9) % 3]]: true } : {}; }
@@ -78,7 +79,7 @@ function people({ era, kind, seat, seed, skill }) {
     if (W.turns.length > 9 && !calm) { const x = W.turns.map(q => q[1]); if (Math.max(...x) - Math.min(...x) < 90) { bug('jitter', `partner ${at(o)}, person ${at(p)}, ${W.turns.length} turns in 3 s, ${key}`); W.turns = []; } }
     const V = o.alive !== false && !calm && S.phase !== 'race' && (o.x + o.w < -14 || o.x > 974 || o.y + o.h < -60 || o.y > 560); W.apart = V ? W.apart + DT : 0; if (W.apart > 6) { bug('apart', `partner ${at(o)}, person ${at(p)}`); W.apart = 0; }
   };
-  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === 5 && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; };
+  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === 5 && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; if (S.phase === 'race' && S.ph.wins && Math.max(...S.ph.wins) > 1) log.race = S.ph.wins[me] + '-' + S.ph.wins[1 - me]; };
 
   G.manual = true; G.clock = 0; G.tickN = 0; CPU.clock = 0; CPU.cfg.skill = skill; CPU.cfg.human = me; CPU.cfg.players = 1; G.cpuOn = [me !== 0, me !== 1];
   T.seed(seed * 1000 + kind.length * 10 + me); if (era === 'run') { P.loadLevel(T.index()); if (G.mode === 'ready') readyGo(); } else T.jump(T.TTH_ORDER.indexOf(era), { intro: false });
@@ -108,18 +109,19 @@ async function reading(page, era, kind, seat, seed, t, seen) {
   }
 }
 (async () => {
-  const browser = await chromium.launch(), all = [];
+  const browser = await chromium.launch(), all = [], wins = {};
   const run = async (page0, era, kind, seat, seed) => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; if (words) { await page.addInitScript(require('../words-check.js').listen); if (!args.includes('--pics')) await page.addInitScript(() => { const c = CanvasRenderingContext2D.prototype; for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'putImageData', 'clip']) c[k] = () => {}; }); } page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|threw|failed/i.test(t)) errs.push(t.slice(0, 260)); });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0'), { timeout: 180000 }); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots) await page.evaluate(() => { window.__pics = true; }); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
     let r = { t: 0 }, next = every; const step = words ? 0.5 : draw || (shots ? every : 60), seen = {}, t0 = Date.now(); if (shots) fs.mkdirSync(shots, { recursive: true });
     for (let s = step; s <= max + step; s += step) { r = await page.evaluate(t => window.__go(t), Math.min(s, max)); if (words) await reading(page, era, kind, seat, seed, r.t, seen); if (draw || shots) { const pic = shots && r.t >= next - 0.01; if (pic) next += every; const d = await page.evaluate(q => window.__look(q), !!pic); if (pic) fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${String(Math.round(r.t)).padStart(4, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } if (r.over || r.t >= max) break; }
     const log = await page.evaluate(() => window.__log), bugs = [...errs.slice(0, 3).map(e => 'error ' + e), ...log.bugs]; if (!r.over && kind !== 'none') bugs.unshift('NOT DONE' + (r.want ? ' (would have pressed ' + JSON.stringify(r.want) + ')' : '')); if (r.over && kind === 'none' && era !== 'race') bugs.unshift('went on by itself');
-    all.push({ era, kind, bugs, t: r.t }); const times = whole ? ' | ' + Object.entries(log.eras).map(([k, v]) => k + ' ' + Math.round(v)).join(', ') : '';
+    all.push({ era, kind, bugs, t: r.t }); if (log.race) (wins[`${skill} ${kind}`] = wins[`${skill} ${kind}`] || []).push(log.race); const times = whole ? ' | ' + Object.entries(log.eras).map(([k, v]) => k + ' ' + Math.round(v)).join(', ') : '';
     if (bugs.length || args.includes('--log') || whole) console.log(`${bugs.length ? 'FAULT' : 'ok   '} ${era.padEnd(8)} ${kind.padEnd(6)} as ${seat.padEnd(3)} s${String(seed).padEnd(3)} ${r.over ? 'over' : 'not over'} ${r.t.toFixed(0)} s, bumps person ${log.bumps[seat === 'bo' ? 1 : 0]} partner ${log.bumps[seat === 'bo' ? 0 : 1]} team ${log.team}, partner still ${log.still.toFixed(0)} s (${log.stillAt})${times}${bugs.map(b => '\n      ! ' + b).join('')}${whole ? ` [${Math.round((Date.now() - t0) / 1000)} s]` : ''}`);
     if (log.tail) console.log('      ' + log.tail.join('\n      ')); await page.close();
   };
   const jobs = eras.flatMap(e => kinds.flatMap(k => seats.flatMap(a => seeds.map(s => [e, k, a, s])))), work = async () => { while (jobs.length) await run(null, ...jobs.shift()); }; await Promise.all(Array.from({ length: +opt('jobs', 4) }, work)); await browser.close();
   for (const e of eras) { const q = all.filter(a => a.era === e), ts = q.filter(a => a.t < max).map(a => a.t).sort((a, b) => a - b); console.log(`--- ${e}: ${q.filter(a => !a.bugs.length).length} of ${q.length} without a fault, ${ts.length ? `${Math.round(ts[0])} to ${Math.round(ts[ts.length - 1])} s, half under ${Math.round(ts[ts.length >> 1])}` : 'none over'}`); }
+  if (Object.keys(wins).length) console.log('races, person to computer: ' + Object.entries(wins).map(([k, v]) => k + ' ' + v.sort().join(' ')).join(' | '));
   process.exitCode = all.some(a => a.bugs.length) ? 1 : 0;
 })();

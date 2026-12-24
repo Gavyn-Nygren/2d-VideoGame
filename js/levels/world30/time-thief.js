@@ -859,7 +859,7 @@ function tthDrawTop(st) {
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) tthCall(ph, 'drawTop', st);
   // pop words: the whole word stays in the picture, clear of the bubbles, badges and hints over the heroes' heads and of each other
-  const taken = (st.taken || []).slice(), B = tthStripBox();
+  const B = tthStripBox(), taken = [...(st.taken || []), [B.x0, B.y0, B.w, B.h], [0, 0, 290, 74]];   // (the strip, the pills top left)
   for (const q of st.pops) {
     if (q.t < 0) continue;
     const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), cz = Cam.on ? Cam.z : 1;
@@ -869,7 +869,7 @@ function tthDrawTop(st) {
     const w = q.w * z * 1.2 * cz, h = q.size * z * 1.15 * cz, sx = Cam.sx(x - st.cam.x) - w / 2, sy = Cam.sy(y - st.cam.y) - h / 2;
     const free = (y0, up) => { for (let n = 0; n < 5; n++) { const r = taken.find(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2); if (!r) break; y0 = up ? r[1] - h - 3 : r[1] + r[3] + 3; } return y0; };
     let to = free(sy, true);
-    if (to < (sx + w > B.x0 && sx < B.x0 + B.w ? B.y0 + B.h + 2 : 4)) to = free(sy, false);
+    if (to < 4) to = free(sy, false);
     q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * (1 - Math.exp((q.offT - q.t) * 18)); q.offT = q.t;   // (it glides there)
     taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
@@ -1097,6 +1097,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     ctx.restore();
   }
   if (newsBox) placed.push([newsBox.x0, newsBox.y0, newsBox.x1 - newsBox.x0, newsBox.y1 - newsBox.y0]);
+  if (rightBox) placed.push([rightBox[0], 0, W - rightBox[0], rightBox[1]]);
   st.taken = placed;   // (the pop words keep clear of these)
 }
 // the time warp: everything outside a shrinking (or growing) ring is the time tunnel

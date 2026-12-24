@@ -86,7 +86,7 @@ const TTHV = (() => {
     Lumen.look({ day: mx(L.day, N.day) + f * 0.12, deep: 0.12, dayCol: co(L.dayCol, N.dayCol), sun: [mx(L.sun[0], N.sun[0]), mx(L.sun[1], N.sun[1])], sunCol: co(L.sunCol, N.sunCol), rays: mx(L.rays, N.rays), mist: 0, haze: 0.03, bloom: 0.16, sat: 1.04, shadowTint: co(L.shadowTint, N.shadowTint), lightTint: co(L.lightTint, N.lightTint), vignette: mx(L.vignette, N.vignette) }); return true;
   }
   // lightning: an old engraver's, forked, with its white heart
-  const boltArt = v => sp('vBolt' + v, 150, 186, 75, 6, c => {
+  const boltArt = v => sp('vBolt' + v, 166, 186, 83, 6, c => {
     const R = rng(v * 7 + 3), run = (x, y, y1, w, d) => { const q = [x, y]; while (y < y1) { x += R(-13, 13) + d * 5; y += R(9, 20); q.push(x, y); if (w > 2.4 && R() < 0.3) run(x, y, Math.min(y1, y + R(30, 70)), w * 0.45, R() < 0.5 ? -1.6 : 1.6); } Q.line(c, q, w * 2.6, 'rgba(206,218,232,0.45)', { a: 0, b: 0.6, seed: v, wob: 0 }); Q.line(c, q, w, '#fbf9ee', { a: 0, b: 0.7, seed: v, wob: 0 }); }; run(R(-20, 20), 0, 172, 3.6, R(-0.6, 0.6));
   });
 
@@ -282,7 +282,7 @@ const TTHV = (() => {
   }
 
   /* ---------- the Thief's squall ---------- */
-  const squallPic = () => sp('vSquall', 260, 150, 130, 100, c => { QB.cloud(c, 0, 26, 206, { lite: '#8b9196', mid: '#565f69', dark: '#2b313d' }, 9, { tall: 1.15 }); for (let i = 0; i < 22; i++) { const x = -86 + i * 8, h = hash(i, 3) % 20; c.save(); c.translate(x, 28 + h * 0.3); c.rotate(1.8); c.globalAlpha = 0.4; c.drawImage(Q.stamp('#3a414c', 1 + i % 4), -4, -3, 26 + h, 6); c.restore(); } }, 1.5);
+  const squallPic = () => sp('vSquall', 260, 176, 130, 100, c => { QB.cloud(c, 0, 26, 206, { lite: '#8b9196', mid: '#565f69', dark: '#2b313d' }, 9, { tall: 1.15 }); for (let i = 0; i < 22; i++) { const x = -86 + i * 8, h = hash(i, 3) % 20; c.save(); c.translate(x, 28 + h * 0.3); c.rotate(1.8); c.globalAlpha = 0.4; c.drawImage(Q.stamp('#3a414c', 1 + i % 4), -4, -3, 26 + h, 6); c.restore(); } }, 1.5);
   function rain(ph) {
     const r = ph.rain, t = ph.t, m = main(ph); if (!r) return; const a = r.state === 'out' ? cl(1 - r.t / TTHVIK.rain.out, 0, 1) : r.state === 'in' ? cl(r.t / 0.3, 0, 1) : 1, y0 = r.y + 26, y1 = ph.sy - 16; ctx.save(); ctx.globalAlpha = a;
     if (r.state === 'on') { bare(c => { for (const [n, w, col] of [[30, 2, 'rgba(222,232,232,0.75)'], [18, 1.1, 'rgba(24,36,48,0.5)']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); for (let k = 0; k < n; k++) { const h = hash(k, 11 + n), x = r.x - 78 + h % 156, u = mod(t * 2.4 + (h >>> 8) % 100 / 100, 1), y = y0 + u * (y1 - y0); c.moveTo(x - u * 8, y); c.lineTo(x - u * 8 - 4, y + 17); } c.stroke(); } }); for (let k = 0; k < 7; k++) { const u = mod(t * 2.6 + k * 0.37, 1); foam(r.x - 74 + k * 23, y1 + 3 - u * 7, 3 + u * 5, k, m, 0.9 * (1 - u)); } if (Math.sin(t * 7) > 0.92) put(boltArt(Math.floor(t * 3) % 3), r.x + 26, y0 - 6, 0, 0.34); }

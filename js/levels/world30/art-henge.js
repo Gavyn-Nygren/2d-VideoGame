@@ -155,7 +155,7 @@ const TTHE = (() => {
     for (const [x, r, s] of [[-32, 17, 1], [30, 20, 2], [-14, 13, 3]]) QB.rock(c, x, 9, r, { mid: '#b3aa98', moss: '#86944c' }, s); QB.fern(c, 40, 9, 22, { leaf: '#8a8a48' }, 3); QB.grass(c, -46, 46, () => 8, 10, TURF, 6);
   }, 1.6);
   // two trunks lashed together at the top, with a stay to a peg behind them: what the lintel is hauled up over
-  const shears = (h, d) => sp('hShear' + h + d, 250, h + 60, 125, h + 36, c => {
+  const shears = (h, d) => sp('hShear' + h + d, 250, h + 70, 125, h + 44, c => {
     c.scale(d, 1); T.rope(c, [-1, -h + 12, -52, -h * 0.5, -104, 0], 3, '#97784c'); T.wood(c, T.poly(-107, 6, -100, -13, -95, -12, -101, 7), '#6e5038', { ang: 1.4, w: 1.3 });
     for (const [x0, x1, s, col] of [[-30, 9, 3, '#6b4f39'], [32, -8, 5, '#8a6a49']]) { const y1 = -h - 20, w0 = 7.6, w1 = 5.2, L = Math.hypot(x1 - x0, y1 - 6), nx = (y1 - 6) / L, ny = -(x1 - x0) / L; T.wood(c, T.soft(x0 - nx * w0, 6 - ny * w0, (x0 + x1) / 2 - nx * 6.6, (6 + y1) / 2 - ny * 6.6, x1 - nx * w1, y1 - ny * w1, x1 + nx * w1, y1 + ny * w1, (x0 + x1) / 2 + nx * 6.8, (6 + y1) / 2 + ny * 6.8, x0 + nx * w0, 6 + ny * w0), col, { ang: Math.atan2(y1 - 6, x1 - x0), seed: s, w: 1.7, grain: 3 }); }
     for (let i = 0; i < 7; i++) { const y = -h - 8 + i * 4.4; T.rope(c, [-12 + i * 0.3, y - 2 + (i & 1) * 2, 0, y + 1.4, 12 - i * 0.3, y - 1 - (i & 1) * 2], 3.6, i & 1 ? '#a88754' : '#8f7046'); } for (const x of [-32, 32]) for (let i = 0; i < 4; i++) QB.rock(c, x - 12 + i * 8, 10, 14 + (i & 1) * 4, { mid: '#d3c8ae' }, i + (x > 0 ? 5 : 0));
