@@ -540,13 +540,15 @@
     if (st.state === 'leap') { const f = st.lt > S.leapA && st.up > 4; for (const r of st.run) P.say(r.id, f ? 'Fly! Tap ' + K.key(r.id, 'up') : st.lt > 1.1 && st.lt < S.leapA ? 'Hold on!' : null, sx(r), sy(r), C.gold, true); return; }
     if (st.state === 'push') { for (const r of st.run) P.say(r.id, st.lt > S.pushA ? 'Push! Tap ' + K.key(r.id, 'act') : null, clamp(sx(r) + (r.id ? 60 : 130), 70, W - 90), sy(r) + (r.id ? 0 : 20), C.gold, true); return; }
     if (st.state !== 'go') return;
+    const known = st.k > 0 && pl.L && pl.L.i > 0 && !K.lost(st, st.k + ' ' + pl.L.i, 8);   // (they know the way by now)
     {
       let s = null, pulse = false;
       if (pl.zoom.jump || pl.crateT < 0.5) { s = 'Jump! ' + K.key(Zn, 'up'); pulse = true; }
-      else if (Z.pulling) s = st.beam && st.beam.state !== 'held' ? 'Keep pulling!' : st.levers[0].done || st.k ? null : 'Pull! Keep holding ' + K.key(Zn, 'act');
-      else if (pl.stage === 'pull' && pl.zoom.act) { s = 'Hold ' + K.key(Zn, 'act') + (st.k ? '' : ' to pull the brake'); pulse = true; }
+      else if (Z.pulling) s = st.beam && st.beam.state !== 'held' ? 'Keep pulling!' : (st.k ? known : st.levers[0].done) ? null : 'Pull! Keep holding ' + K.key(Zn, 'act');
+      else if (pl.stage === 'pull' && pl.zoom.act) { s = 'Hold ' + K.key(Zn, 'act') + (known ? '' : ' to pull the brake'); pulse = true; }
       else if (pl.stage === 'pull' && !pl.ready) s = 'Wait for ' + NAMES[Rn] + ' above you';
-      else if (pl.L && Math.abs(Z.x - pl.L.x) > 40 && !(st.k && pl.L.i)) s = 'To the red lever ' + K.key(Zn, pl.L.x > Z.x ? 'right' : 'left');
+      else if (pl.stage === 'pull' && !known) s = 'Let the crate go by';
+      else if (pl.L && Math.abs(Z.x - pl.L.x) > S.leverR - 6 && !known) s = 'To the red lever ' + K.key(Zn, pl.L.x > Z.x ? 'right' : 'left');
       P.say(Zn, s, sx(Z), sy(Z), C.gold, pulse);
     }
     {
@@ -554,7 +556,7 @@
       if (b && b.state === 'held') s = 'Hold it up!';
       else if (b) { s = Math.abs(R.x - b.x) < S.beamR ? 'Hold ' + K.key(Rn, 'act') + ' to catch!' : 'Get under it! ' + K.key(Rn, b.x > R.x ? 'right' : 'left'); pulse = true; }
       else if (pl.lift.down || pl.pipeT < 0.55) { s = 'Duck! ' + K.key(Rn, 'down'); pulse = true; }
-      else if (pl.L && Math.abs(R.x - pl.L.x) > 40 && !(st.k && pl.L.i)) s = 'Over the next lever ' + K.key(Rn, pl.L.x > R.x ? 'right' : 'left');
+      else if (pl.L && Math.abs(R.x - pl.L.x) > 40 && !known) s = 'Over the next lever ' + K.key(Rn, pl.L.x > R.x ? 'right' : 'left');
       P.say(Rn, s, sx(R), sy(R), C.gold, pulse);
     }
   }

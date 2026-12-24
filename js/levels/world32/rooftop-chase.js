@@ -161,6 +161,7 @@
     if (r.stun <= 0) r.vx = approach(r.vx, want * S.runV, (r.grounded ? S.acc : S.acc * 0.55) * dt);
     if (jump && r.grounded) { r.vy = -S.jumpV; r.grounded = false; Sfx.play('roofchaseJump', r.id); }
     moveX(st, r, dt);
+    r.push = want && r.grounded && Math.abs(r.vx) < 8 ? (r.push || 0) + dt : Math.max(0, (r.push || 0) - dt * 2);   // (walking against a wall)
     fall(st, r, dt);
     if (r.grounded) for (const f of st.c.fans) if (Math.abs(r.x - f.x) < 32 && Math.abs(r.y - f.y) < 1) {
       r.vy = -f.v; r.grounded = false; f.t = 0; Sfx.play('roofchaseFan'); K.sound(st, f.x - 70, f.y - 90, 'FWOOOSH!', { size: 30, c1: '#ffffff', c2: '#2f8a80' }); K.dust(st, r.x, r.y, null, 6);
@@ -195,7 +196,7 @@
     if (r.y > 640) dropped(st, r);
   }
   function dropped(st, r) {
-    st.stats.slips++; st.rc.bad++;
+    st.stats.slips++; st.rc.bad++; r.fell = G.time + 12;       // (for 12 s they are told when to jump)
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); { const R = roofAt(st.c, r.safeX), m = R ? Math.min(60, (R.x1 - R.x0) / 3) : 0; r.rx1 = R ? clamp(r.safeX, R.x0 + m, R.x1 - m) : r.safeX; r.ry1 = r.safeY; if (st.box.some(b => b.bot < 1000 && Math.abs((b.x0 + b.x1) / 2 - r.rx1) < 34)) r.rx1 = r.safeX; } r.vx = 0; r.vy = 0; r.inv = false;
     Sfx.play('roofchaseThwip'); Sfx.play('shrunkSquee');
     K.pop(st, r.x, 420, 'Thwip! Caught!', K.PCOL[st.web], 24);
@@ -212,7 +213,7 @@
   // the wide gap whose near edge the web-slinger stands at
   function gapAt(st, r) {
     if (!r.grounded) return null;
-    return st.c.gaps.find(g => g.wide && r.x <= g.a && g.a - r.x <= S.edgeR && Math.abs(r.y - g.L.top) < 1) || null;
+    return st.c.gaps.find(g => g.wide && r.x <= g.a + S.bw / 2 && g.a - r.x <= S.edgeR && Math.abs(r.y - g.L.top) < 1) || null;
   }
   function webPress(st, r) {
     const sw = st.swing;
@@ -283,7 +284,9 @@
     sw.t += dt;
     if (sw.state === 'ready') {
       const Wb = st.run[st.web];
-      if (Wb.st !== 'aim' || Wb.stun > 0) { st.swing = null; if (Wb.st === 'aim') Wb.st = 'run'; }
+      if (Wb.st !== 'aim' || Wb.stun > 0) { st.swing = null; if (Wb.st === 'aim') Wb.st = 'run'; return; }
+      // ("Hold on!": a key that is down already counts, too)
+      const Gh = st.run[st.gho]; if (sw.t > 0.25 && Gh.st === 'run' && Gh.stun <= 0 && Gh.grounded && G.players[st.gho].input.act && Math.abs(Gh.x - Wb.x) < S.grabR && Math.abs(Gh.y - Wb.y) < 30) grab(st, Gh);
       return;
     }
     if (sw.state !== 'swing') return;
@@ -456,7 +459,7 @@
       const s = shipAt(st), u = K.smooth(clamp(a.t / 0.9, 0, 1)); a.x = s.x; a.y = s.y;
       if (a.ph === 'show') { Wb.x = K.lerp(a.wx0, a.ex, u); Gh.x = K.lerp(a.gx0, a.ex - 40, u); Wb.vx = Gh.vx = u < 1 ? 200 : 0; Wb.face = Gh.face = 1; if (a.t > 1.1) { a.ph = 'aim'; a.t = 0; Wb.vx = Gh.vx = 0; } return; }
       if (a.ph === 'aim' && pw.pendingAct) { a.ph = 'grab'; a.t = 0; Sfx.play('roofchaseThwip'); K.sound(st, a.x - 60, a.y - 10, 'THWIP!', { size: 38 }); return; }
-      if (a.ph === 'grab' && pg.pendingAct && a.t > 0.15) { a.ph = 'ride'; a.t = 0; a.px = a.x; a.len0 = 236; a.y0 = a.y; for (const r of st.run) { r.grounded = false; r.st = 'swing'; } Sfx.play('roofchaseSwing'); Sfx.play('cityWhoosh'); Lens.punch(0.08); K.sound(st, a.x - 40, a.y + 130, 'WHOOOOSH!', { size: 44, life: 1.2 }); K.msg(st, NAMES[st.web] + ' climbs, ' + NAMES[st.gho] + ' hides you both from the light!', '#f3d68c', 4); }
+      if (a.ph === 'grab' && (pg.pendingAct || pg.input.act) && a.t > 0.15) { a.ph = 'ride'; a.t = 0; a.px = a.x; a.len0 = 236; a.y0 = a.y; for (const r of st.run) { r.grounded = false; r.st = 'swing'; } Sfx.play('roofchaseSwing'); Sfx.play('cityWhoosh'); Lens.punch(0.08); K.sound(st, a.x - 40, a.y + 130, 'WHOOOOSH!', { size: 44, life: 1.2 }); K.msg(st, NAMES[st.web] + ' climbs, ' + NAMES[st.gho] + ' hides you both from the light!', '#f3d68c', 4); }
       return;
     }
     if (a.ph === 'ride') {
@@ -547,6 +550,10 @@
     for (const [job, r] of [[out.web, st.run[st.web]], [out.ghost, st.run[st.gho]]]) {
       const f = viaFan(st, r, job.x); if (f) { job.x = f.x; job.why = 'fan'; }
       // (over a gap: finish the jump, whatever the partner does meanwhile)
+      if (r.st === 'run' && !r.grounded && Math.abs(r.vx) > 60) {
+        const right = r.vx > 0, g = st.c.gaps.find(q => !q.wide && (right ? r.x > q.a - 60 && r.x < q.b + 4 : r.x < q.b + 60 && r.x > q.a - 4));
+        if (g) { job.x = right ? g.b + 40 : g.a - 40; job.over = true; continue; }
+      }
       if (r.st === 'run' && !r.grounded && !roofAt(st.c, r.x)) { job.x = onRoof(st.c, r.x, Math.abs(r.vx) > 20 ? r.vx > 0 : job.x > r.x); job.over = true; }
     }
     return out;
@@ -579,9 +586,10 @@
         out.web = { x: pastW ? g.b + 40 : spot, why: 'wait' }; out.ghost = { x: pastG ? g.b + 40 : spot - 28, why: 'wait' };
         return out;
       }
-      const near = Math.abs(Gh.x - spot) < 150 && Gh.grounded;
-      out.web = { x: spot, act: !sw && Math.abs(Wb.x - spot) < 12 && Wb.grounded && near ? 'tap' : false, why: 'web' };
-      out.ghost = { x: (sw ? Wb.x : spot) - 26, why: 'grab' };
+      // (anywhere near the edge will do: who stands there already needn't shuffle to the very spot)
+      const at = Wb.st === 'run' && g.a - Wb.x < S.edgeR - 8 && Wb.x <= g.a + 10, near = Math.abs(Gh.x - (at ? Wb.x : spot)) < 150 && Gh.grounded;
+      out.web = { x: at && Math.abs(Wb.vx) < 60 ? Wb.x : spot, act: !sw && at && Wb.grounded && near ? 'tap' : false, why: 'web' };
+      out.ghost = { x: (sw || at ? Wb.x : spot) - 26, why: 'grab' };
       if (sw && sw.state === 'ready') out.ghost.act = Math.abs(Gh.x - Wb.x) < S.grabR - 8 && Gh.grounded ? 'tap' : false;
       return out;
     }
@@ -691,34 +699,38 @@
     K.book.draw(st);
   }
   function prompts(st, pl) {
-    const P = K.prompter(st), cx = st.cam.x, Wn = st.web, Gn = st.gho, Wb = st.run[Wn], Gh = st.run[Gn], sw = st.swing, a = st.air, first = st.k === 0;
+    const P = K.prompter(st), cx = st.cam.x, Wn = st.web, Gn = st.gho, Wb = st.run[Wn], Gh = st.run[Gn], sw = st.swing, a = st.air, lost = K.lost(st, st.k + ' ' + Math.floor(Math.min(Wb.x, Gh.x) / 120), 5), first = st.k === 0 || lost;
     const far = pl.O && pl.O.d && pl.O.d.enter - Math.max(Wb.x, Gh.x) > 260;
     const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, 520) - 56);
     if (a) {
       if (a.ph === 'aim') { P.say(Wn, 'Web the airship! ' + K.key(Wn, 'act'), sx(Wb) + 40, sy(Wb), C.gold, true); return; }
       if (a.ph === 'grab') { P.say(Gn, 'Hold on! ' + K.key(Gn, 'act'), sx(Gh) - 40, sy(Gh), C.gold, true); return; }
-      if (a.ph === 'ride') { P.say(Wn, a.pull > 0.94 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#cfeaea', a.lw > 0 && !Gh.inv); }
+      if (a.ph === 'ride') { P.say(Wn, a.pull >= 1 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#cfeaea', a.lw > 0 && !Gh.inv); }
       return;
     }
     if (st.state !== 'go') return;
     let said = [0, 1].map(id => { const r = st.run[id], u = r.st === 'run' && r.stun <= 0 ? pipeIn(st, r, r.vx) : 99; if (u < 0.75) P.say(id, 'Jump! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); return u < 0.75; });
+    // (a small gap ahead: on the first roofs, and for whoever fell into one)
+    for (const id of [0, 1]) if (!said[id] && !sw) { const r = st.run[id], g = r.st === 'run' && r.grounded && (first || r.fell > G.time) && Math.abs(r.vx) > 40 && st.c.gaps.find(q => !q.wide && (r.vx > 0 ? q.a - r.x > -6 && q.a - r.x < 120 : r.x - q.b > -6 && r.x - q.b < 120)); if (g) { P.say(id, 'Jump! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); said[id] = true; } }
+    // (against a wall: up it, or back into the fan that blows them up)
+    for (const id of [0, 1]) if (!said[id] && st.run[id].push > 0.5 && !sw) { const r = st.run[id], f = viaFan(st, r, r.x + r.face * 400); P.say(id, f ? 'Into the fan! ' + K.key(id, f.x > r.x ? 'right' : 'left') : 'Jump up! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); said[id] = true; }
     if (!said[Wn]) {
       let s = null, col = C.gold, pulse = false;
       if (sw && sw.state === 'swing') { s = sw.good ? 'Let go! ' + K.key(Wn, 'act') : null; pulse = sw.good; }
       else if (sw) { s = 'Wait for ' + NAMES[Gn] + ' to hold on'; col = '#ffe7a8'; }
-      else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 ? 'Wait for ' + NAMES[Gn] : first || Math.abs(Wb.x - pl.web.x) < 160 ? 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null; pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
-      else if (far && !Gh.inv) s = null;
-      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? 'Stay close!' : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn]; col = Wb.inv ? '#cfeaea' : '#ffe7a8'; }
+      else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 && !sw ? 'Wait for ' + NAMES[Gn] : first || Math.abs(Wb.x - pl.web.x) < 160 ? 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null; pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
+      else if (far && !Gh.inv) s = lost && Math.abs(pl.web.x - Wb.x) > 60 ? 'This way ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null;
+      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? (Math.abs(Wb.vx) < 30 && Gh.x > Wb.x + 20 ? 'Walk on together ' + K.key(Wn, 'right') : 'Stay close!') : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn] + (Math.abs(Gh.x - Wb.x) > S.shareR ? ' ' + K.key(Wn, Gh.x > Wb.x ? 'right' : 'left') : ''); col = Wb.inv ? '#cfeaea' : '#ffe7a8'; }
       if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb) + (Wb.st === 'swing' ? 70 : 0), sy(Wb), col, pulse);
     }
     if (!said[Gn]) {
       let s = null, col = C.gold, pulse = false;
       if (sw && sw.state === 'ready') { s = Math.abs(Gh.x - Wb.x) < S.grabR ? 'Hold on! ' + K.key(Gn, 'act') : 'Get next to ' + NAMES[Wn] + ' ' + K.key(Gn, Wb.x > Gh.x ? 'right' : 'left'); pulse = Math.abs(Gh.x - Wb.x) < S.grabR; }
       else if (sw) s = null;
-      else if (far && !Gh.inv) s = null;
-      else if (pl.stage === 'sneak') { s = Gh.inv ? 'Keep holding ' + K.key(Gn, 'act') : 'Hold ' + K.key(Gn, 'act') + ' to vanish together'; col = Gh.inv ? '#cfeaea' : C.gold; pulse = !Gh.inv; }
+      else if (far && !Gh.inv) s = lost && Math.abs(pl.ghost.x - Gh.x) > 60 ? 'This way ' + K.key(Gn, pl.ghost.x > Gh.x ? 'right' : 'left') : null;
+      else if (pl.stage === 'sneak') { s = Gh.inv ? 'Keep holding ' + K.key(Gn, 'act') + (Math.abs(Gh.vx) < 30 ? ' and walk ' + K.key(Gn, 'right') : '') : 'Hold ' + K.key(Gn, 'act') + ' to vanish together'; col = Gh.inv ? '#cfeaea' : C.gold; pulse = !Gh.inv; }
       else if (pl.stage === 'charge') { s = 'Let the meter fill up'; col = '#ffe7a8'; }
-      else if (pl.stage === 'web' && Math.abs(Wb.x - pl.web.x) < 60 && Math.abs(Gh.x - Wb.x) > 60) { s = 'Stay by ' + NAMES[Wn]; col = '#ffe7a8'; }
+      else if (pl.stage === 'web' && Math.abs(Wb.x - pl.web.x) < 60 && Math.abs(Gh.x - Wb.x) > 60) { s = 'Stay by ' + NAMES[Wn] + ' ' + K.key(Gn, Wb.x > Gh.x ? 'right' : 'left'); col = '#ffe7a8'; }
       if (Gh.st === 'run') P.say(Gn, s, sx(Gh), sy(Gh), col, pulse);
     }
   }

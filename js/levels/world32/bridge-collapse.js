@@ -637,10 +637,10 @@
     K.book.draw(st);
   }
   function prompts(st, pl) {
-    const P = K.prompter(st), cx = st.cam.x, Tn = st.lift, Yn = st.str, T = st.run[Tn], Y = st.run[Yn], q = st.sl, first = st.k === 0;
+    const P = K.prompter(st), cx = st.cam.x, Tn = st.lift, Yn = st.str, T = st.run[Tn], Y = st.run[Yn], q = st.sl, first = st.k === 0 || K.lost(st, [st.k, st.state, Math.floor(st.bus.x / 60), pl.stage].join(' '), 6);
     const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, GY) - (r.job === 'lift' && st.bus.held ? 52 + B.BUS[st.k].h : 62));
     if (st.state === 'sling') {
-      if (q.ph === 'aim') { P.say(Yn, q.tight ? (q.pull >= 0.9 ? 'Let go!' : null) : 'Hold ' + K.key(Yn, 'act') + ': be the slingshot!', clamp(Lens.sx(q.px - cx), 90, W - 90), Lens.sy(GY - 150), C.gold, true); P.say(Tn, q.pull >= 0.97 ? 'Tight!' : q.tight ? 'Walk back! Hold ' + K.key(Tn, 'left') : 'Wait for ' + NAMES[Yn], sx(T), Lens.sy(GY - 150), C.gold, q.tight && q.pull < 0.97); }
+      if (q.ph === 'aim') { P.say(Yn, q.tight ? (q.pull >= 0.9 ? 'Let go!' : 'Keep holding ' + K.key(Yn, 'act')) : 'Hold ' + K.key(Yn, 'act') + ': be the slingshot!', clamp(Lens.sx(q.px - cx), 90, W - 90), Lens.sy(GY - 150), C.gold, true); P.say(Tn, q.pull >= 0.97 ? 'Tight!' : q.tight ? 'Walk back! Hold ' + K.key(Tn, 'left') : 'Wait for ' + NAMES[Yn], sx(T), Lens.sy(GY - 150), C.gold, q.tight && q.pull < 0.97); }
       else if (q.ph === 'fly' && q.t < 1.7) { P.say(Yn, 'Steer! ' + K.key(Yn, 'up') + ' ' + K.key(Yn, 'down'), sx(Y) - 60, Lens.sy(Y.y - 62), C.gold, true); P.say(Tn, 'Steer! ' + K.key(Tn, 'up') + ' ' + K.key(Tn, 'down'), sx(T) + 70, Lens.sy(T.y - 62), C.gold, true); }
       return;
     }

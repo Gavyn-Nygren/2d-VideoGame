@@ -71,7 +71,8 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
       if (st.waiting) return { act: true }; const o = {}, line = (q.seen || []).join(' '), keys = [...line.matchAll(/<(\w+)>/g)].map(m => m[1]);
       for (const n of keys) { const w = n === 'up' && !/fly|steer/i.test(line) ? 'jump' : n === 'lr' ? 'right' : n, hold = /hold|keep|walk|to the|over|under|next|steer|duck/i.test(line) && !/tap/i.test(line); if (n === 'up') { o.jump = q.beat; o.up = true; } else o[w] = w === 'act' ? hold || q.beat : w === 'jump' ? q.beat : true; }
       if (/keep|hold it|holding|hold on|hold still/i.test(line) && !keys.length) o.act = true;                      // ("Keep pulling!", "Hold it up!")
-      if (!line && (q.still < 6 || Math.sin(G.time) > 0.6)) o.right = true; if (o.right && q.still > 0.6) o.jump = q.beat; return o; // (nothing written: on to the right; at a wall one jumps)
+      if (!line && (q.still < 6 || Math.sin(G.time) > 0.6)) o.right = true; if (o.right && q.still > 0.6) o.jump = q.beat; const r = them()[as]; if (r && r.st === 'run' && (r.grounded === false || keys.length && keys.every(n => n === 'up'))) { o.left = q.airL; o.right = q.airR; } else { q.airL = o.left; q.airR = o.right; } return o; // (nobody lets go of the arrow for a jump)
+      // (nothing written: on to the right; at a wall one jumps)
     }
     const held = q.pause > 0 || q.stray > 0 && k === 'tail'; if (st.waiting && !held) return { act: true };   // ("Taking a break... press anything to go on")
     if (st.f && !['rusher', 'holder', 'chaos', 'tail'].includes(k)) { const w = { good: 1, slow: 1, wander: 1, waiter: 1 }[k] ? brawl(k) : brawl('good'), [ev, ln] = PAUSE[k] || [15, 0.8]; q.next -= DT; if (q.next <= 0) { q.pause = ln * (0.5 + R()); q.next = q.pause + ev * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; } return w; }

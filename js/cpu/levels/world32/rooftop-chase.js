@@ -47,6 +47,10 @@
       const dx = job.x - me.x;
       let dir = 0;
       if (me.st !== 'aim') { if (Math.abs(dx) > 6 && job.over) { out[dx > 0 ? 'right' : 'left'] = true; dir = Math.sign(dx); } else if (dx > 6) { out.right = true; dir = 1; } else if (dx < -6) { out.left = true; dir = -1; } }
+      // back over a gap only for a partner who stays there: one who is on the way (or just being caught) comes over by themselves
+      const mate = st.run[o.id];
+      S.still = mate.st === 'run' && mate.grounded && Math.abs(mate.vx) < 30 ? (S.still || 0) + dt : 0;
+      if (dir < 0 && me.grounded && S.still < 1.2 && st.c.gaps.some(g => g.a < me.x && g.b > job.x && g.a > mate.x)) { dir = 0; out.left = false; }
       if (job.act === 'tap') out.act = 'tap';
       else if (job.act) out.act = true;
       if (me.grounded && (dir && needJump(st, me, dir) || M().pipeIn(st, me, me.vx) < 0.13)) out.jump = 'tap';
@@ -56,7 +60,6 @@
         if (R && me.x - R.x0 > 50 && R.x1 - me.x > 50) out.jump = 'tap';
       }
       if (!info.partnerCpu) {
-        const mate = st.run[o.id];
         if (web && st.swing && st.swing.state === 'ready') cpuSay(p, 'Hold on to me!', 1.4);
         else if (!web && pl.stage === 'charge') cpuSay(p, 'Wait, my power is charging!', 1.4);
         else if (!web && pl.stage === 'sneak' && me.inv && !mate.inv) cpuSay(p, 'Hold my hand! Stay close!', 1.4);
