@@ -359,7 +359,8 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     if (draw && n % Math.round(draw / dt) === 0) {
       window.__inStep = false;
       for (const p of G.players) P.heroAnim(p);
-      P.render(1 / 60);
+      P.updateParticles(Math.min(draw, 0.25));
+      P.render(Math.min(draw, 0.25));
       window.__inStep = true;
     }
     if (shots.includes(Math.round(t * 100) / 100) && !pics.some(q => q[0] === Math.round(t * 100) / 100)) {
