@@ -94,7 +94,9 @@ function tripDrawCar(st) {
   const c = st.car, d = tripDir(c.a), a = d / TRIP_DIRS * 6.283185, V = TRIP_CAR.trip, s = Math.sin(a), k = Math.cos(a), sq = Math.sin(c.squash * Math.PI) * 0.16, sink = c.sink > 0 ? Math.min(1, c.sink * 1.6) : 0; if (sink >= 1) return;
   const rumbleY = Math.abs(c.v) > 40 && c.air <= 0 ? Math.sin(st.t * 38) * 0.5 : 0, F = st.ferry.state === 'sail' ? st.ferry : null;
   ctx.save(); ctx.translate(c.x, c.y - c.z * TRIP_UP + rumbleY + sink * 16); if (sink) { ctx.globalAlpha = 1 - sink * 0.7; ctx.rotate(0.3 * sink); } ctx.rotate((c.slip || 0) * 0.06 + (F ? F.roll * 0.0006 : 0)); ctx.scale(1 + sq, 1 - sq);
-  if (Quill.scouting) tripCarsAhead(); const pic = tripCarSprite('trip', d, V.col); if (pic !== Quill.none) TA.car = pic; blitSprite(TA.car || pic, 0, 0);
+  // the turbo: a flame out of the exhaust; behind the car, or over it where the boot is the near end
+  const jet = () => { if (c.boost <= 0 || sink) return; const a = clamp(c.boost * 4, 0, 1), t = reduceMotion ? 0.4 : st.t, x = -27, y = 5; ctx.save(); ctx.translate(x * k - y * s, x * s + y * k - 5 * TRIP_UP); ctx.rotate(Math.atan2(s, k)); ctx.scale(0.5, 0.5); LAVA_FIRE.breath(0, 0, -1, (96 + 14 * Math.sin(t * 31)) * a, t * 1.5, 1); ctx.restore(); };
+  if (s > -0.3) jet(); if (Quill.scouting) tripCarsAhead(); const pic = tripCarSprite('trip', d, V.col); if (pic !== Quill.none) TA.car = pic; blitSprite(TA.car || pic, 0, 0);
   // the picnic basket on the boot fills up as they go
   const at = (x, y, z) => [x * k - y * s, x * s + y * k - z * TRIP_UP];
   const basket = () => { const [bx, by] = at(-23, 0, 13); blitSprite(artSprite('tripBasket', 26, 22, 13, 18, q => { q.fillStyle = Brush.dark('#b9824a', 0.4); rrOn(q, -10, -11, 20, 12, 3); q.fill(); q.fillStyle = '#c9915a'; rrOn(q, -9, -11, 18, 10.5, 2.5); q.fill(); q.strokeStyle = 'rgba(90,50,20,0.55)'; q.lineWidth = 0.9; for (let i = -7; i < 9; i += 3) { q.beginPath(); q.moveTo(i, -11); q.lineTo(i, -1); q.stroke(); } for (const y of [-8, -4.6]) { q.beginPath(); q.moveTo(-9, y); q.lineTo(9, y); q.stroke(); } }, 1.4), bx, by + 3);
@@ -109,7 +111,7 @@ function tripDrawCar(st) {
     drawPlayer(Object.assign({}, h, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: false, stun: 0, face: k >= -0.05 ? 1 : -1, pose: up ? 'cheer' : 'sit', hands: up ? undefined : id ? undefined : [[k * 9 - 4, -9], [k * 9 + 4, -9]], mood: c.bump > 0 ? 'sad' : wow ? 'wow' : scared ? 'scared' : 'happy', gaze: [k, s * 0.8], respawnT: 0 }));
     ctx.restore();
   }
-  if (s >= 0.05) { wheelAt(); } near(); if (s >= 0.05) shield(); if (s <= -0.15) basket();
+  if (s >= 0.05) { wheelAt(); } near(); if (s >= 0.05) shield(); if (s <= -0.15) basket(); if (s <= -0.3) jet();
   if (st.strawT > 0) { ctx.globalAlpha = Math.min(1, st.strawT); ctx.strokeStyle = '#f1cf6b'; ctx.lineWidth = 1.4; for (let i = 0; i < 12; i++) { const x = (i * 17) % 40 - 20, y = -12 - (i * 11) % 18; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5 - (i % 3) * 4, y - 5); ctx.stroke(); } ctx.globalAlpha = 1; }
   // brake lights
   if (st.brake && st.brk === 'ok') for (const y of [-10, 10]) { const [x, yy] = at(-28, y, 8); ctx.fillStyle = 'rgba(255,60,50,0.85)'; circle(x, yy, 2.6); ctx.fill(); Lumen.lamp(x, yy, 34, '#ff4030', 0.5); }

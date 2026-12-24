@@ -269,7 +269,7 @@ function tripFx(st, dt, gas, brake, onRoad) {
   st.fxT -= dt;
   if (st.fxT <= 0) {
     st.fxT = 0.045;
-    if (c.boost > 0) { FX.sparks(rx, ry - 6, 3, '#ffb347', c.a + Math.PI, 0.25, 300); fxAdd({ kind: 'soft', x: rx, y: ry - 6, vx: -ux * 90, vy: -uy * 90, life: 0.3, col: 'rgba(255,170,70,0.9)', size: 9, grow: 12, grav: -20, drag: 2 }); }
+    if (c.boost > 0) { FX.sparks(rx, ry - 6, 3, '#ffb347', c.a + Math.PI, 0.25, 300); }
     else if (gas && sp < 120) FX.smoke(rx, ry - 5, 1, 'rgba(255,255,255,0.55)', 4);
     if (!onRoad && sp > 60) FX.dust(rx, ry + 5, -Math.sign(ux || 1), 2, st.sand > 0 || c.s > tripS('beach') ? 'rgba(250,226,170,0.8)' : 'rgba(150,190,90,0.7)');
     if (sp > 130 && (Math.abs(c.slip || 0) > 0.2 || (brake && st.brk === 'ok'))) { st.skid.push({ x: rx - uy * 11, y: ry + ux * 11, X: rx + uy * 11, Y: ry - ux * 11, t: st.t, cut: st.t - st.skidT > 0.12 }); st.skidT = st.t; if (st.skid.length > 260) st.skid.shift(); if (Math.abs(c.slip || 0) > 0.24) FX.smoke(rx, ry, 1, 'rgba(235,235,245,0.6)', 7); }
