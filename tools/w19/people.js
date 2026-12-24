@@ -6,6 +6,9 @@
 //   slow     stops and thinks between two moves              mash     presses the buttons all the time, just in case
 //   wait     stands still for 6 to 12 s now and then         new      does not know what half of the things are at first
 //   wander   walks off the wrong way, hops about             keep     (19-1) holds on to the sack as long as it can
+//   chaos    6 to 16 s of anything at all (runs back, throws the gold away, leaves the friend), then plays on: finds places
+//            nobody gets out of again                        lead     (19-1) runs ahead alone all the time and never looks back
+//   toss     (19-1) throws the sack at the oddest moments
 //
 // A run is clean when the level came to its end, nothing threw, the light stayed on, nobody left the world and nothing
 // stood still for `--stuck` seconds. The picture is drawn as well (every `--draw` s), so faults of the painting count too.
@@ -18,7 +21,7 @@ const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const code = process.argv[2], opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const runs = +opt('runs', 12), first = +opt('first', 1), draw = +opt('draw', 1), trace = +opt('trace', 0), film = opt('film', ''), stuckT = +opt('stuck', 45), from = opt('from', ''), watch = opt('watch', '');
-const all = { '19-1': 'good,slow,rush,wander,wait,keep,mash,new', '19-2': 'good,slow,mash,wait,new,rush,wander', '19-3': 'good,new,slow,wait,mash,rush,wander', '19-4': 'good,slow,mash,new,rush,wait,wander' };
+const all = { '19-1': 'good,slow,rush,wander,wait,keep,mash,new,chaos,lead,toss', '19-2': 'good,slow,mash,wait,new,rush,wander,chaos', '19-3': 'good,new,slow,wait,mash,rush,wander,chaos', '19-4': 'good,slow,mash,new,rush,wait,wander,chaos' };
 const styles = opt('styles', all[code] || '').split(','), only = opt('person', ''), skill = opt('skill', '');
 
 (async () => {
@@ -32,7 +35,7 @@ const styles = opt('styles', all[code] || '').split(','), only = opt('person', '
   if (film) fs.mkdirSync(film, { recursive: true });
   let clean = 0, best = 0;
   for (let r = first; r < first + runs; r++) {
-    const style = styles[(r - 1) % styles.length], human = only !== '' ? +only : (r + Math.floor((r - 1) / styles.length)) % 2, sk = skill || ['normal', 'easy', 'hard'][(r - 1) % 3], t0 = Date.now(); errs.length = 0;
+    const style = styles[(r - 1) % styles.length], human = only !== '' ? +only : (r + Math.floor((r - 1) / Math.max(2, styles.length))) % 2, sk = skill || ['normal', 'easy', 'hard'][(r - 1) % 3], t0 = Date.now(); errs.length = 0;
     await p.evaluate(({ code, style, human, seed, sk, from }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       window.__seed(seed * 7919 + human * 31 + style.length * 101); window.__in = true; G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; CPU.cfg.skill = sk; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0;
@@ -56,25 +59,34 @@ const styles = opt('styles', all[code] || '').split(','), only = opt('person', '
             const bm = m.beamIn(x); if (bm !== null && bm < 0.3 && bm > -0.1 && H.grounded) { const id = Math.round(st.bt * 0 + (st.nb || 0)); if (me.seen[id] === undefined) me.seen[id] = R() < (style === 'new' ? 0.4 : 0.65); if (me.seen[id]) { out = { down: true }; } }
             if (mine && g && g.x0 - x < 60 && A.alive) { me.wait += dt; if (me.wait > (style === 'rush' ? 0.8 : 2.5) && m.aim(H)) { out.act = 'tap'; me.wait = 0; } if (style === 'new' || me.wait < 0.8) out.right = out.jump = false; }
           }
+          if (style === 'lead' && !wise && !st.brake && H.alive && !(H.onMover && H.onMover.kind === 'horse') && !(st.rex && st.rex.st !== 'gone')) { // (jumps well, waits for nobody)
+            const c = Math.floor((x + 24) / T), row = Math.floor((H.y + H.h - 4) / T), wall = '%Z'.includes(tile(c, row)) && !(tile(c, row) === 'Z' && G.level.sw.Z.on); let e = null; for (let q = 0; q < 70; q += 6) if (m.top(x + q, H.y) > 700) { e = q; break; }
+            if (x < 148 * T || x > 158 * T) { out = { right: true }; if (H.grounded && (wall || (e !== null && e < 9)) && !(me.tap > 0)) { me.tap = 0.4; me.long = 0.36; out.jump = 'tap'; } me.tap -= dt; if (me.long > 0) { me.long -= dt; out.jump = out.jump || true; } if (mine && g && g.x0 - x < 40 && R() < dt) out.act = 'tap'; }
+          }
+          if (style === 'toss' && mine && R() < dt * 0.7) out.act = 'tap';
           if (style === 'keep' && mine && out.act) { me.kept = (me.kept || 0) + dt; if (me.kept < 5 && !/Toss/.test(said)) out.act = false; else if (me.kept > 7) me.kept = 0; }
           void ax;
         }
         if (heist && st.brake) return out;
+        if (style === 'chaos' && !(heist && H.onMover && H.onMover.kind === 'horse')) {
+          me.turn = (me.turn ?? 5) - dt; if (me.turn <= 0) { me.wild = !me.wild; me.turn = me.wild ? 6 + R() * 10 : 14 + R() * 12; }
+          if (me.wild) { me.tap -= dt; if (me.tap <= 0) { me.tap = 0.12 + R() * 1.1; const d = R(); me.mix = { left: d < 0.36, right: d > 0.5, jump: R() < 0.4, down: R() < 0.12, up: R() < 0.2 }; me.mix.jump = me.mix.jump && 'tap'; if (R() < 0.35) me.mix.act = 'tap'; } out = Object.assign({}, me.mix); if (me.mix.jump === 'tap') me.mix.jump = true; me.mix.act = R() < 0.5 && !!me.mix.act; return out; }
+        }
         // stop and look; stand about; walk off; press things
-        const safe = !air && !(heist && H.onMover && H.onMover.kind === 'horse') && !(heist && st.front > 0 && st.part < 6 && style !== 'wait'), odd = { good: 0, slow: 1, wait: 1, wander: 1, rush: 0, mash: 0, new: 0, keep: 0 }[style];
+        const safe = !air && !(heist && H.onMover && H.onMover.kind === 'horse') && !(heist && st.front > 0 && st.part < 6 && style !== 'wait'), odd = { good: 0, slow: 1, wait: 1, wander: 1 }[style] || 0;
         if (odd && safe) { me.next -= dt; if (me.next <= 0) { me.next = style === 'slow' ? 0.8 + R() * 1.8 : style === 'wait' ? 9 + R() * 12 : 4 + R() * 5; me.stop = style === 'slow' ? 0.6 + R() * 1.6 : style === 'wait' ? 6 + R() * 6 : 0.7 + R() * 1.6; me.dir = R() < 0.6 ? -1 : 1; me.hops = R() < 0.5; } }
         if (me.stop > 0 && safe) { me.stop -= dt; out = style === 'wander' ? { left: me.dir < 0, right: me.dir > 0, jump: me.hops && me.stop % 0.7 < 0.1, up: me.dir < 0, down: R() < 0.02 } : {}; return out; }
         if (style === 'mash') { me.tap -= dt; if (me.tap <= 0) { me.tap = 0.12 + R() * 0.3; if (R() < 0.8) out.act = 'tap'; if (R() < 0.12) out.jump = 'tap'; } }
         if (style === 'rush' && !heist) { if (R() < dt * 3) out.act = 'tap'; if (out.down && R() < 0.02) me.slip = 0.3; }
         if (style === 'new' && !heist) { for (const q of ['down', 'jump', 'right', 'left', 'up', 'act']) if (out[q]) { const id = q + Math.floor(me.t / 2.5); if (me.seen[id] === undefined) me.seen[id] = R() < Math.min(0.95, 0.35 + me.t * 0.006); if (!me.seen[id]) out[q] = false; } }
-        if (R() < dt * { good: 0.05, slow: 0.08, wait: 0.05, wander: 0.1, rush: 0.12, mash: 0.08, new: 0.14, keep: 0.05 }[style]) me.slip = 0.15 + R() * 0.3; if (me.slip > 0) { me.slip -= dt; out = me.last || {}; if (out.act === 'tap' || out.jump === 'tap') out = Object.assign({}, out, { act: false, jump: false }); }
+        if (R() < dt * ({ slow: 0.08, wander: 0.1, rush: 0.12, mash: 0.08, new: 0.14 }[style] || 0.05)) me.slip = 0.15 + R() * 0.3; if (me.slip > 0) { me.slip -= dt; out = me.last || {}; if (out.act === 'tap' || out.jump === 'tap') out = Object.assign({}, out, { act: false, jump: false }); }
         me.last = out; return out;
       };
       const run = window.__run = { n: 0, best: -1e9, at: 0, worst: 0, worstAt: '', idle: 0, turn: 0, turns: 0, bad: '', said: {}, falls: [] }; window.__in = false;
       window.__go = (steps, stuck, watch) => {
         const P = window.__pipbo; for (let q = 0; q < steps && G.mode === 'play'; q++, run.n++) {
           window.__in = true; if (!(G.introT > 0)) cpuApply(H, think(P.DT)); P.step(P.DT); G.clock += P.DT; window.__in = false; if (typeof HUD !== 'undefined') for (const w of [HUD.title, HUD.line]) if (w) w.t += P.DT;
-          if (watch && run.n % 6 === 0 && A.x / T > watch[0] && A.x / T < watch[1]) (run.log = run.log || []).push(`   ${(run.n * P.DT).toFixed(2)} ${(A.x / T).toFixed(2)},${((A.y + A.h) / T).toFixed(2)}${A.grounded ? 'g' : 'a'} v ${Math.round(A.vx)},${Math.round(A.vy)} ${Object.keys(A.input).filter(k => A.input[k]).join('+')} | person ${(H.x / T).toFixed(1)} ${G.mst.sack ? G.mst.sack.s + G.mst.sack.who : ''}`);
+          if (watch && run.n % 6 === 0 && A.x / T > watch[0] && A.x / T < watch[1]) (run.log = run.log || []).push(`   ${(run.n * P.DT).toFixed(2)} ${(A.x / T).toFixed(2)},${((A.y + A.h) / T).toFixed(2)}${A.grounded ? 'g' : 'a'} v ${Math.round(A.vx)},${Math.round(A.vy)} ${Object.keys(A.input).filter(k => A.input[k]).join('+')} | person ${(H.x / T).toFixed(1)},${((H.y + H.h) / T).toFixed(1)} ${Object.keys(H.input).filter(k => H.input[k]).join('+')} ${G.mst.sack ? `${G.mst.sack.s}${G.mst.sack.who} at ${(G.mst.sack.x / T).toFixed(1)},${(G.mst.sack.y / T).toFixed(1)}` : ''}`);
           const t = run.n * P.DT, f = far(); if (f > run.best + 8) { run.best = f; run.at = t; } else if (t - run.at > run.worst) { run.worst = t - run.at; const st = G.mst; run.worstAt = `${Math.round(run.at)}s part ${st.part ?? st.phase ?? st.ph} person ${Math.round(H.x / T)},${Math.round((H.y + H.h) / T)} computer ${Math.round(A.x / T)},${Math.round((A.y + A.h) / T)}` + (heist ? ` sack ${st.sack.s}${st.sack.who}` : ''); }
           const bub = CPU.bubbles[1 - human]; if (bub && bub.t > 0) run.said[bub.text] = (run.said[bub.text] || 0) + P.DT;
           if (heist && A.alive && A.grounded) { const d = Math.sign(A.input.right - A.input.left); if (d && d !== run.turn) { if (run.turn && t - (run.turnT || 0) < 0.25) run.turns++; run.turn = d; run.turnT = t; } }

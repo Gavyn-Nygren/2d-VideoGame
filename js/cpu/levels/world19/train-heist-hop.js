@@ -71,10 +71,13 @@
         }
         if (s.s === 'lie' || s.s === 'fly') { if (s.s === 'lie' ? (Math.abs(s.x - x) < Math.abs(s.x - ox) || !up) : s.from !== p.id) { cpuSeek(out, p, s.s === 'lie' ? s.x : x, 4); return out; } }
         if (mean && Math.abs(mean.x - x) < 70 && !carry) { leap(S, out, mean.x + 10); return out; }
+        // one of the gang has it: after them, whoever is nearer
+        const thief = st.gang.find(e => e.sack && e.st === 'run'); if (thief && (Math.abs(thief.x + 10 - x) < Math.abs(thief.x + 10 - ox) + 40 || !up || cpuFor(S, 'thief', true, dt) > 2)) { const fx = thief.x + 10 + thief.vx * 0.2; if (Math.abs(fx - x) < 62) leap(S, out, fx); else cpuSeek(out, p, clamp(fx, lo, hi), 6); return out; } if (!thief) cpuFor(S, 'thief', false, dt);
         // on his far side, a throw away from the friend
         const side = ox < rx ? 1 : -1; let t = clamp(rx + side * 165, lo, hi); if (Math.abs(t - ox) > 410) t = ox + side * 400; if ((x - rx) * side < 0 && d < 90) { leap(S, out, rx + side * 70); return out; } cpuSeek(out, p, clamp(t, lo, hi), 14); return out;
       }
       if (st.part >= 6) { // on to the brake
+        if (!st.rex && x > 334 * T) { cpuSeek(out, p, 333 * T, 14); return out; }
         if (st.rex && st.rex.st === 'gone') { const lane = 360 * T + (p.id ? 20 : -20); if (m.inCab(p)) { cpuSeek(out, p, lane, 8); if (Math.abs(x - lane) < 26) out.act = true; if (solo && cpuFor(S, 'wait', !up || !m.inCab(o), dt) > 3) cpuSay(p, 'Help me pull!'); return out; } if (s.s === 'lie' && !carry && !theirs && Math.abs(s.x - x) < Math.abs(s.x - ox)) { go(S, p, s.x, out, false); return out; } go(S, p, lane, out, carry); return out; }
       }
 
@@ -86,7 +89,7 @@
         const same = m.car(x) && m.car(foe.x + 10) === m.car(x); if (!carry && (same || foe.sack)) { if (Math.abs(d) < 66) { leap(S, out, fx); return out; } go(S, p, fx, out, false); return out; }
       }
       // ---------- a sack that nobody has
-      const high = s.s === 'lie' && s.y < feet(p) - 90 && x < 157 * T && s.x > 156 * T; // (up on the stacked cars: only the giraffe gets one there)
+      const high = s.s === 'lie' && s.y < 15 * T && x < 157 * T && s.x > 156 * T; // (up on the stacked cars: only the giraffe gets one there, and she has to be let go all the way up)
       if ((s.s === 'hang' || s.s === 'lie') && !high) { const mine = s.s === 'hang' ? p.id === (solo ? cpuHuman() === 0 ? 1 : 0 : 0) || cpuFor(S, 'hang', true, dt) > 5 : Math.abs(s.x - x) <= Math.abs(s.x - ox) || !up || cpuFor(S, 'lie', true, dt) > 2.5; if (mine) { if (s.s === 'lie' && s.y < feet(p) - 40 && Math.abs(s.x - x) < 26) leap(S, out, s.x); else go(S, p, s.x, out, false, 5); return out; } if (s.s === 'hang') { go(S, p, 27.4 * T, out, false, 8); return out; } } else { cpuFor(S, 'lie', false, dt); }
       if (s.s === 'fly' && s.from >= 0 && s.from !== p.id) { const F = 0.3; cpuSeek(out, p, clamp(s.x + s.vx * F, x - 30, x + 30), 6); return out; }
 
@@ -102,7 +105,8 @@
       const g = m.wide(x), chase = st.front > 0;
       if (g && x < g.x1) {
         if (carry) { const over = up && ox > g.x1 - 6 && o.grounded; if (g.x0 - x < 330) { if (over && x > g.x0 - 250 && m.aim(p) && !(st.beams.length && b !== null && b < 0.35)) { if (cpuFor(S, 'thr', true, dt) > 0.12) out.act = 'tap'; return out; } cpuFor(S, 'thr', false, dt); go(S, p, g.x0 - 34, out, true, 8); const lost = cpuFor(S, 'gone', over && !m.aim(p) && x > g.x0 - 60, dt); if (lost > 0.6) cpuSay(p, 'Wait for me!'); if (lost > 1.8) { S.ride = true; out.left = false; out.right = true; return out; } // (they ran on, too far for a throw: off the end, and the horse brings it up to them)
-          if (solo && cpuFor(S, 'yours', !over && x > g.x0 - 60, dt) > 2.4) cpuSay(p, 'You jump first!'); return out; } }
+          // (they don't jump: after a while the friend gets the gold and the computer goes first)
+          const yours = cpuFor(S, 'yours', !over && x > g.x0 - 60, dt); if (solo && yours > 8 && up && o.grounded && o.stun <= 0 && m.car(ox) === m.car(x) && Math.abs(ox - x) > 46 && !foe && m.aim(p)) { cpuSay(p, 'Hold it, I go first!'); cpuFor(S, 'yours', false, dt); out.act = 'tap'; return out; } if (solo && yours > 2.4) cpuSay(p, 'You jump first!'); return out; } }
         else if (s.s !== 'ret' && !theirs && g.x0 - x < 200 && s.s === 'fly' && s.from === p.id) { cpuSeek(out, p, x, 5); return out; }
       }
       if (!carry && theirs) { // free: ahead of the friend, but in reach. Past a wide gap: wait for the sack there
