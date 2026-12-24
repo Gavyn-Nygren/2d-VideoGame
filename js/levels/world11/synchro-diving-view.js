@@ -259,7 +259,7 @@ Object.assign(MODES.dive, {
   },
   // each pair of rings has a float with a mast over the water and a rope down to the sea bed
   mast(st, q, t) {
-    const S = 900, up = Math.min(q.ys[0], q.ys[1]), dn = Math.max(q.ys[0], q.ys[1]), r = q.r + 8, l = Math.max(24, Math.round((S - up - r) / 10) * 10), a = Math.sin(t * 1.2 + q.x) * 0.02; ctx.save(); ctx.translate(q.x, S); ctx.rotate(a); const cv = GAMES.pic('dvRope', 24, 440, 1.6, c => { DVpen.line(Quill.raw(c), 440); }), y0 = 8; ctx.drawImage(cv, -12, y0, 24, 440); if (dn > S) ctx.clearRect(0, 0, 0, 0); ctx.restore(); this.put('mast', q.x, S + 1 + Math.sin(t * 1.4 + q.x) * 1.4, 92, l + 40, 46, l + 14, [l], { rot: a });
+    const S = 900, up = Math.min(q.ys[0], q.ys[1]), dn = Math.max(q.ys[0], q.ys[1]), r = q.r + 8, l = Math.max(24, Math.round((S - up - r) / 10) * 10), a = Math.sin(t * 1.2 + q.x) * 0.02; ctx.save(); ctx.translate(q.x, S); ctx.rotate(a); const cv = GAMES.pic('dvRope', 24, 440, 1.6, c => { DVpen.line(Quill.raw(c), 440); }), y0 = 8; ctx.drawImage(cv, -12, y0, 24, 440); ctx.restore(); this.put('mast', q.x, S + 1 + Math.sin(t * 1.4 + q.x) * 1.4, 92, l + 40, 46, l + 14, [l], { rot: a });
   },
   rideItem(st, q, t, half) {
     const T = st.T;

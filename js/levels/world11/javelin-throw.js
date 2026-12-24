@@ -12,7 +12,7 @@
 
 const JV = {
   G: 1560, X0: 900, M: 40, goal: 10400, len: 12000, // ground line, foul line (px), px in a metre, the target (px from the line), map length
-  g: 420, drag: 0.00027, turn: 2.0, vmax: 900, skip: 300, run: [170, 345], back: 560,
+  g: 420, drag: 0.00027, turn: 2.0, vmax: 900, skip: 300, run: [170, 345], back: 560, butts: [157, 490, 823],   // (butts: how high the three targets on the tower are)
 };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Javelin Throw');
@@ -73,6 +73,9 @@ const jvBuild = P => {
 // a storm cloud: 0..1.6 s quiet, then 0.8 s of warning, then the flash
 const jvBolt = (q, t) => { const u = (t + q.ph) % 2.7; return u < 1.6 ? 0 : u < 2.4 ? (u - 1.6) / 0.8 : u < 2.62 ? 2 : 0; };
 
+// the height of the nearest straw target, not further than r from its middle
+const jvButt = (y, r) => { const h = JV.G - y, b = JV.butts.reduce((a, q) => (Math.abs(q - h) < Math.abs(a - h) ? q : a)); return JV.G - clamp(h, b - r, b + r); };
+
 // one step of a javelin in the air. The same numbers for the game and for the computer's look ahead (dry: nothing happens)
 function jvAir(f, up, down, st, dt, t) {
   const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.1 - f.a) * 0.55) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
@@ -83,6 +86,8 @@ function jvAir(f, up, down, st, dt, t) {
     else if (q.k === 'jet') { if (f.x > q.x && f.x < q.x + q.w && f.y > q.y0 && f.y < q.y1) f.v += q.f * dt; }
     else if (q.k === 'twist') { const c = q.x0 + Math.sin(t * 0.8 + q.x0) * 90; if (Math.abs(f.x - c) < q.w * 0.5) { f.y -= 330 * dt; f.a += (0.6 - f.a) * 1.6 * dt; f.v += 70 * dt; f.spin = 0.3; } }
   }
+  // the wind in front of the tower carries it to the nearest of the three straw targets
+  const near = (f.x - JV.X0 - JV.goal + 640) / 600; if (near > 0) { f.y += (jvButt(f.y, 60) - f.y) * Math.min(1, dt * 12 * near); f.a -= f.a * Math.min(1, dt * 6 * near); }
   if (f.y < JV.G - 1120) f.a -= 2.6 * dt; f.v = clamp(f.v, 90, JV.vmax); f.x += Math.cos(f.a) * f.v * dt; f.y -= Math.sin(f.a) * f.v * dt;
 }
 
@@ -105,7 +110,15 @@ MODES.javelin = {
   tiebreak() { const s = G.mst.stat; return s.best[0] === s.best[1] ? -1 : { winner: s.best[0] > s.best[1] ? 0 : 1, reason: 'Longest flight of the match!' }; },
   metres: f => (f.d || Math.max(0, (f.x - JV.X0) / JV.M)).toFixed(1) + ' m',
 
-  idle(dt) { const st = G.mst; if (!st.f) return; st.T += dt; st.cheer = G.match && G.match.phase === 'end' ? 1 : 0; for (const f of st.f) { f.wob = Math.max(0, f.wob - dt); GAMES.at(f.id, f.x, f.y); } this.cam(st, 4); },
+  idle(dt) {
+    const st = G.mst, end = G.match && G.match.phase === 'end'; if (!st.f) return; st.T += dt; st.cheer = end ? 1 : 0;
+    for (const f of st.f) {
+      // decided while one is still up there: they glide on and come down behind the card
+      if (end && f.ph === 'fly') { jvAir(f, false, false, st, dt, st.T); f.x = Math.min(f.x, JV.X0 + JV.goal - 30); const y = this.foot(st, f.x) - 4; if (f.y > y + 30) f.y -= 420 * dt; else if (f.y > y) Object.assign(f, { ph: 'stuck', y, at: st.T, wob: 1.4, a: Math.min(-0.5, f.a) }); }
+      f.wob = Math.max(0, f.wob - dt); GAMES.at(f.id, f.x, f.y);
+    }
+    this.cam(st, 4);
+  },
   step(dt) {
     const st = G.mst; st.T += dt; st.cheer = Math.max(0, st.cheer - dt * 0.6);
     for (const q of st.items) { if (q.k === 'gull') q.y = q.y0 + Math.sin(st.T * q.w + q.x) * q.a; else if (q.k === 'kite') { q.x = q.x0 + Math.sin(st.T * 1.1 + q.y0) * q.a; q.y = q.y0 + Math.sin(st.T * 2.2 + q.y0) * q.a * 0.36; } else if (q.k === 'globe') q.y = q.y0 + Math.sin(st.T * 0.7 + q.x) * 26; else if (q.k === 'bolt') { const u = jvBolt(q, st.T); if (u === 2 && !q.on) { q.on = true; if (Math.abs(q.x - Cam.x - W / Cam.z / 2) < 900) { Sfx.play('jvZap'); Lumen.flash('#dfe6ff', 0.35); fxShake(0.12); } } else if (u !== 2) q.on = false; } }
@@ -152,7 +165,7 @@ MODES.javelin = {
     }
     if (f.climb && !st.solids.some(q => q.k !== 'line' && f.x > q.x - 34 && f.x < q.x + q.w && (q.k === 'gate' ? f.y > q.b - 26 || f.y > q.y - 26 && f.y < q.a : f.y > q.y - 26))) { f.climb = false; f.a = 0.55; f.v = Math.max(f.v, 330); }
     if (f.y > JV.G - 4 && f.free <= 0) this.touch(st, f, JV.G, false);
-    if (f.ph === 'fly' && f.x > JV.X0 + JV.goal) { f.x = JV.X0 + JV.goal; f.goal = st.T; f.at = st.T; f.ph = 'stuck'; f.d = JV.goal / JV.M; f.wob = 1.4; f.wallHit = true; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, f.y, { k: 1.6, col: '#ffd76a' }); FX.word('Bullseye!', f.x - 40, f.y - 60, '#ffe08a', 34); Sfx.play('jvStick'); for (let n = 0; n < 40; n++) confetti(f.x, f.y); st.cheer = 1; }
+    if (f.ph === 'fly' && f.x > JV.X0 + JV.goal - 25) { f.x = JV.X0 + JV.goal + 45; f.a = clamp(f.a, -0.4, 0.3); f.y = jvButt(f.y, 80); if (o.goal && Math.abs(o.y - f.y) < 46) f.y = o.y + (o.y > jvButt(o.y, 0) ? -46 : 46); f.goal = st.T; f.at = st.T; f.ph = 'stuck'; f.d = JV.goal / JV.M; f.wob = 1.4; f.wallHit = true; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, f.y, { k: 1.6, col: '#ffd76a' }); FX.word('Bullseye!', f.x - 40, f.y - 60, '#ffe08a', 34); Sfx.play('jvStick'); for (let n = 0; n < 40; n++) confetti(f.x, f.y); st.cheer = 1; }
   },
   bonk(st, f, k, da, word) { if (f.bonk > 0) return; f.bonk = 0.55; f.v = Math.max(230, f.v * k); f.a += da; f.spin = 0.5; FX.hit(f.x, f.y, { k: 0.7, col: PCOL[f.id] }); FX.word(word, f.x, f.y - 40, '#ffffff', 21); Sfx.play('jvBonk'); rumble(f.id, 0.4, 0.6, 180); },
   // coming down: flat and fast skips, anything else sticks
@@ -165,8 +178,8 @@ MODES.javelin = {
 
   low: z => 74 + 44 / z,   // how much of the ground in front of the line is in the picture, px
   cam(st, k) {
-    const [a, b] = st.f; let list = st.f.filter(f => f.ph !== 'stuck'); if (!list.length) list = [a.x > b.x ? a : b]; const e = G.match && G.match.phase === 'end' && G.match.end; if (e && e.winner >= 0) list = [st.f[e.winner]]; if (list.length === 2 && Math.abs(a.x - b.x) > 1500) list = [a.x > b.x ? a : b];
+    const [a, b] = st.f; const hit = st.f.filter(f => f.goal).sort((p, q) => p.goal - q.goal)[0]; let list = hit ? st.f.filter(f => f === hit || Math.abs(f.x - hit.x) < 700) : st.f.filter(f => f.ph !== 'stuck'); if (!list.length) list = [a.x > b.x ? a : b]; const e = G.match && G.match.phase === 'end' && G.match.end; if (e && e.winner >= 0) list = [st.f[e.winner]]; if (list.length === 2 && Math.abs(a.x - b.x) > 1500) list = [a.x > b.x ? a : b];
     const x0 = Math.min(...list.map(f => f.x)), x1 = Math.max(...list.map(f => f.x)), y0 = Math.min(...list.map(f => f.y)), y1 = Math.max(...list.map(f => f.y)), fly = list.some(f => f.ph === 'fly');
-    let z = clamp(Math.min(fly ? 1.08 : 1.3, 760 / (x1 - x0 + 420), 430 / (y1 - y0 + 220)), 0.5, 1.3); const lead = fly ? 190 / z : 120; let x = (x0 + x1) / 2 + lead, y = (y0 + y1) / 2 - (fly ? 10 : 70); if (!fly && list[0].ph === 'stuck') { x = list[0].x - 60; y = list[0].y - 40; z = 1.25; } y = Math.min(y, JV.G + this.low(z) - 270 / z); GAMES.look(x, y, z, k);
+    let z = clamp(Math.min(fly ? 1.08 : 1.3, 760 / (x1 - x0 + 420), 430 / (y1 - y0 + 220)), 0.5, 1.3); const lead = fly ? 190 / z : 120; let x = (x0 + x1) / 2 + lead, y = (y0 + y1) / 2 - (fly ? 10 : 70); if (!fly && list[0].ph === 'stuck') { const two = list.length > 1; x = list[0].x - 60; if (!two) y = list[0].y - 40; z = two ? Math.min(z, 1.1) : 1.25; } y = Math.min(y, JV.G + this.low(z) - 270 / z); GAMES.look(x, y, z, k);
   },
 };
