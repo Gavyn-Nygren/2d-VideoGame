@@ -408,11 +408,11 @@ function ironLegPlan(st) {
   return out;
 }
 // where to wait on a ledge (out of the way, not on a crow)
-// where to drop from ledge l to the ledge below (over both, clear of the ramps up from below)
+// where to drop from ledge l to the ledge below (over both, clear of the ramps and pistons that come up from below)
 function ironLegDropX(l, cx) {
   const K = IRONLEG, a = ironLegLedge(l), b = ironLegLedge(l - 1), x0 = Math.max(a[1], b[1]) + 16, x1 = Math.min(a[2], b[2]) - 16;
   const no = K.plates.filter(q => q[1] === l - 1).map(q => [q[0] - 20, q[0] + K.plateDX + 20])
-    .concat(K.pistons.filter(q => q.from === l).map(q => [q.a - 16, q.b + q.w + 16]), K.blocks.filter(q => q.from === l).map(q => [q.rest - 16, q.end + q.w + 16]));
+    .concat(K.pistons.filter(q => q.from === l || q.from === l - 1).map(q => [q.a - 30, q.b + q.w + 30]), K.blocks.filter(q => q.from === l).map(q => [q.rest - 16, q.end + q.w + 16]));
   let best = (x0 + x1) / 2, bd = 1e9;
   for (let x = x0; x <= x1; x += 4) if (!no.some(([r0, r1]) => x > r0 && x < r1) && Math.abs(x - cx) < bd) { best = x; bd = Math.abs(x - cx); }
   return best;
@@ -432,7 +432,7 @@ function ironLegAsks(st) {
     if (p.ground && p.ground.kind === 'plate') return learn && !p.sliding ? ['right', 'Run!'] : null;
     const due = q.plate && ph.vents.find(v => v.plate === q.plate.i && (v.state !== 'idle' || (q.plate.vent === 1 ? ph.strides % 2 === 1 : ph.strides % 2 === 0)));
     if (w === 'ramp') {
-      if (Math.abs(cx - q.x) > 150) return pt(q.plate.x0 + 6, y - 66, 'This way up');
+      if (cx > q.plate.x0 + 6 || cx < q.x - 150) return pt(q.plate.x0 - 8, y - 66, 'This way up');   // (its foot: whoever is past it stands under the ramp)
       if (due) return pt(q.plate.x0 + 62, y - 116, 'Steam! Wait');
       if (ironLegRampOk(st, q.plate, cx)) return ['right', 'Run up!'];
       return learn ? pt(q.plate.x0 + 6, y - 66, 'Wait for the swing') : null;
@@ -443,11 +443,11 @@ function ironLegAsks(st) {
     if (w === 'lever') return Math.abs(cx - q.x) < 30 ? ['act', 'Pull'] : pt(q.x, y - 74, 'Lever');
     if (w === 'ride') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return !z || p.ground !== z.sa ? pt(q.x, y - 78, 'Stand on A') : z.ha >= K.storey - 3 ? ['left', 'Step off'] : learn || z.ha <= z.h0 ? pt(q.x, y - 84, 'Stay on it') : null; }
     if (w === 'press') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); if (z && p.ground !== z.sb) return pt(q.x, y - 78, 'Stand on B'); return G.players[1 - id].ground === z.sa ? ['down', 'Hold: push it down'] : null; }
-    if (w === 'lift') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return p.ground !== z.sb && p.ground !== z.sa ? pt(q.x, y - 78, 'Lift') : p.ground === z.sa || z.hb >= K.storey - 3 ? ['left', 'Step off'] : null; }
+    if (w === 'lift') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return p.ground !== z.sb && p.ground !== z.sa ? pt(q.x, y - 78, 'Lift') : p.ground === z.sa || z.hb >= K.storey - 3 ? ['left', 'Step off'] : pt(q.x, y - 84, 'Stay on it'); }
     if (w === 'knee') return ph.gateSolid.off ? ['left', 'Through!'] : pt(K.knee.gate + 8, y - 128, 'Opens as it swings');
     if (w === 'gate') return Math.abs(cx - q.x) < 24 ? ['act', 'Hold it open'] : pt(q.x, y - 74, 'Hold the lever');
     if (w === 'through') return ph.gateSolid.off ? ['left', 'Through!'] : null;
-    if (w === 'drop') return Math.abs(cx - q.x) < 20 ? ['down', 'Hold: climb down'] : pt(q.x, y - 40, 'Back to ' + NAMES[1 - id]);
+    if (w === 'drop') return Math.abs(cx - q.x) < 20 && p.ground && p.ground.kind === 'ledge' ? ['down', 'Hold: climb down'] : pt(q.x, y - 40, 'Back to ' + NAMES[1 - id]);
     if (w === 'ring' && ironLegStation(ph, ph.ledgeOf[id], p).kind === 'ring' && (cx < K.ring.x0 || cx > K.ring.x1)) return pt(210, y - 60, 'Both of you');
     return null;
   });

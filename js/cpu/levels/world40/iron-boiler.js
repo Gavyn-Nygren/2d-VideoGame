@@ -45,7 +45,7 @@ function ironBoilerGo(bst, out, p, S, x) {
   // mid-hop: keep going to the spot it picked
   if (bst.run != null) {
     // (there, or held up in the shelter by the picture's edge)
-    bst.heldT = Math.abs(p.vx) < 8 && ironBoilerInAlcove(cx) ? (bst.heldT || 0) + DT : 0;
+    bst.heldT = Math.abs(cx - bst.heldX) < 0.3 && ironBoilerInAlcove(cx) ? (bst.heldT || 0) + DT : 0; bst.heldX = cx;
     if (Math.abs(cx - bst.run) < 8 || bst.heldT > 0.4) bst.run = null;
     else { if (Math.abs(cx - bst.run) > 40) ironBrainSeek(out, p, bst.run, 4); else ironLegNear(bst, out, p, bst.run, 6); return ironBrainHop(bst, out, p); }
   }

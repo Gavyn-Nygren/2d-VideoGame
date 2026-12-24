@@ -43,7 +43,7 @@ IRON_BRAINS.leg = {
       if (p.grounded && b && Math.abs(cx - P.x) < 22) { out.act = true; out.right = false; out.left = cx > b.x + b.w / 2; }
       return out;
     }
-    if (w === 'drop') { ironLegNear(bst, out, p, P.x, 6); if (p.grounded && p.ground && p.ground.kind === 'ledge' && Math.abs(cx - P.x) < 12) { out.left = out.right = false; out.down = true; } return ironBrainHop(bst, out, p); }
+    if (w === 'drop') { const on = p.grounded && p.ground && p.ground.kind === 'ledge'; ironLegNear(bst, out, p, P.x, on ? 6 : 1); if (on && Math.abs(cx - P.x) < 12) { out.left = out.right = false; out.down = true; } return ironBrainHop(bst, out, p); }
     if (w === 'ride' || w === 'press' || w === 'lift') return ironLegCpuPiston(bst, p, o, P, ph, out);
     if (w === 'lever') { ironLegNear(bst, out, p, P.x, 4); if (p.grounded && Math.abs(cx - P.x) < 16 && ironBrainTap(bst, 'lever', 0.4)) out.act = 'tap'; return ironBrainHop(bst, out, p); }
     if (w === 'knee') {

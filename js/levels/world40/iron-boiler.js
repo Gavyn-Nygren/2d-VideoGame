@@ -14,6 +14,8 @@
    the jets come back for that moment, so the dasher waits in an ALCOVE (a little tin shelter with a striped roof: the steam breaks on it).
    THE LEAPFROG (ironBoilerStep): at step n the holder holds Vn; the dasher runs from V(n-1) through S(n-1) and S(n)
    to V(n+1), and holds it for the other. Step 0 starts with both at V0. After V5 the core room.
+   A dasher who jumped past V(n+1) and stays ahead for `past` s: the holder no longer waits for them, but runs to V(n+1)
+   and holds that one, so the way on is clear for the one ahead.
    THE CORE: a glowing ember in a cage with two locking wheels on opposite sides. Both turn (hold the action) for
    `core.need` s together, while the furnace's BREATH (a low flame across the floor every `core.every` s, a tell
    first) has to be jumped. Then the cage opens and they lift the ember out: core 1.
@@ -23,7 +25,7 @@ const IRONBOILER = {
   valves: [200, 880, 1560, 2240, 2920, 3600], zone: 80, grab: 30,
   red: 4, goldRed: 6.5, goldCap: 0.7, bleed: 0.7, warm: 0.9, goldWarm: 2.6, kickT: 1.2,
   alcoves: [0.33, 0.67], alcoveW: 64,
-  puff: { every: 3.4, quiet: 1.7 },
+  puff: { every: 3.4, quiet: 1.7 }, past: 4,
   core: { x: 3850, fx: 4110, wheel: 92, need: 2, every: 3.4, tell: 1.0, v: 420, h: 34, decay: 0.25 },
   rivets: [[400, -14], [700, -14], [1080, -14], [1380, -14], [1760, -14], [2060, -14], [2440, -14], [2740, -14]],
 };
@@ -43,7 +45,7 @@ const ironBoilerInAlcove = x => { const j = ironBoilerStretchAt(x); return j >= 
 function ironBoilerSetup(st, L) {
   const ph = st.ph, K = IRONBOILER;
   ph.first = L.def.first || 0;
-  ph.t = 0; ph.n = 0; ph.holder = ph.first; ph.awayT = 0;
+  ph.t = 0; ph.n = 0; ph.holder = ph.first; ph.awayT = 0; ph.pastT = 0;
   ph.valves = K.valves.map((x, i) => ({ i, x, p: 0, held: -1, kick: 0, spin: 0, heldWas: false }));
   ph.jets = [0, 1, 2, 3, 4].map(j => ({ j, on: 1, offT: 0, puffT: j * 1.3 }));   // on: 1 blowing, 0 shut; offT: how long shut / warming
   ph.core = { st: 'shut', prog: 0, t: 0, breath: { st: 'wait', t: 0, x: 0, dir: 1 }, lift: 0 };
@@ -105,7 +107,7 @@ function ironBoilerJets(st, dt) {
   for (const J of ph.jets) {
     const a = ph.valves[J.j], b = ph.valves[J.j + 1];
     const kick = a.kick > 0 || b.kick > 0, shut = !kick && (a.held >= 0 || b.held >= 0);
-    const puffs = J.j < ph.n - 1 || J.j > ph.n || ph.awayT > 2.5;
+    const puffs = J.j < ph.n - 1 || J.j > ph.n || ph.awayT > 2.5 || ph.pastT > K.past;
     if (!puffs || shut || kick) J.puffT = 0;
     if (shut) { if (J.on && J.offT <= 0) Sfx.play('ironboilerJetOff'); J.on = 0; J.offT = ironBoilerWarm(st); }
     else if (kick) { J.on = 1; J.offT = 0; }
@@ -149,10 +151,12 @@ function ironBoilerLeap(st, dt) {
   if (ph.awayT > 0.5 && ph.valves[ph.n].held === 1 - ph.holder) { ph.holder = 1 - ph.holder; ph.awayT = 0; }
   const dash = G.players[1 - ph.holder];
   if (ph.n < 5) {
+    // (once it is decided it stays so until the next valve is held: nobody turns round half-way)
+    if (ph.pastT <= K.past) ph.pastT = dash.alive && mid(dash) > K.valves[ph.n + 1] + 46 ? ph.pastT + dt : 0;
     const at = p => (p.alive && p.grounded ? K.valves.findIndex((x, k) => k > ph.n && Math.abs(mid(p) - x) < 46) : -1);
     const who = [dash, G.players[ph.holder]].find(p => at(p) > 0);
     if (who) {
-      ph.n = at(who); ph.holder = who.id; ph.awayT = 0; ironNext(st); ironCelebrate(st, 0.3);
+      ph.n = at(who); ph.holder = who.id; ph.awayT = 0; ph.pastT = 0; ironNext(st); ironCelebrate(st, 0.3);
       ironNews(st, ph.n === 5 ? 'Last valve! Hold it so ' + NAMES[1 - who.id] + ' can get through.' : 'Valve ' + (ph.n + 1) + ' of 6! ' + NAMES[who.id] + ' holds it, ' + NAMES[1 - who.id] + ' runs past.');
     }
   } else if (dash.alive && dash.x + dash.w / 2 > K.valves[5] + K.zone + 20) {
@@ -207,6 +211,8 @@ function ironBoilerPlan(st) {
   }
   const h = ph.holder, d = 1 - h, v = ph.valves[ph.n];
   out[h] = { why: 'hold', x: v.x, hold: 'act', say: v.kick > 0 ? 'KICKED! Back on the valve.' : v.p > 0.75 ? 'Nearly red! Let go to bleed it.' : 'Hold ' + ironKey(h, 'act') + ' on the valve.' };
+  // the runner is past the next valve: both to that one, whoever gets there holds it
+  if (ph.pastT > K.past && ph.n < 5) { const q = { why: 'dash', x: K.valves[ph.n + 1], say: 'Run to valve ' + (ph.n + 2) + ' while the steam rests.' }; return [q, Object.assign({}, q)]; }
   // the holder has been away from the valve for a while: the other one takes it over
   if (ph.awayT > 5) { out[d] = { why: 'hold', x: v.x, hold: 'act', say: 'Nobody is on valve ' + (ph.n + 1) + '. Hold it!' }; return out; }
   const goal = ph.n < 5 ? K.valves[ph.n + 1] : K.valves[5] + K.zone + 60;

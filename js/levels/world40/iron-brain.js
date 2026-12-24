@@ -9,7 +9,8 @@
    floor) on a pattern: a tell (sparks on the knobs), then the bolt. A rubber MAT in the middle is always safe.
    STAIRS: a step block at one end of each floor (the right on even floors, the left on odd), up to the next floor.
    RODS: earthing rod k stands on floor k (left on even floors, right on odd). Holding it (the action, standing by it)
-   switches off quarters k-1 and k; they stay dead `warm` s after letting go.
+   switches off quarters k-1 and k; they stay dead `warm` s after letting go. Quarters the pair has left behind, where no
+   rod in use reaches, rest by themselves for `rest.quiet` s in every `rest.every`: whoever is down there gets up again.
    THE LEAPFROG (ironLampLeap): at step n the holder holds rod n; the dasher runs from rod n-1 through quarters n-1
    and n to rod n+1 and takes over. Twice round the room: lap 1 is floors 0-3, lap 2 floors 4-7 (two patterns).
    TICK fights for his head: SPANNERS (from step 1, at the dasher: he runs out on the deck above, an orange cross marks the spot,
@@ -25,7 +26,7 @@
 const IRONLAMP = {
   fl: 150, top: 8, zone: [180, 780], mat: [470, 530], stepH: 75, grab: 26,
   arcsA: [250, 370, 610, 730], arcsB: [310, 420, 580, 680], perA: 2.2, perB: 1.5, tell: [0.35, 0.55], on: [0.55, 0.8],
-  warm: 1.2, goldWarm: 2.0,
+  warm: 1.2, goldWarm: 2.0, rest: { every: 6.5, quiet: 4 },
   span: { every: 5, tell: 1, goldTell: 1.5, fall: 0.35, lie: 1.2, r: 18 },
   swap: { every: 9, warn: 1, len: 2.5 },
   claw: { every: 8, reach: 1.2, goldReach: 2.0, shut: 0.35, back: 0.6 },
@@ -142,6 +143,7 @@ function ironLampRods(st, dt) {
   }
   for (const q of ph.qs) {
     if (q.held) q.deadT = warm; else q.deadT = Math.max(0, q.deadT - dt);
+    if (!q.held && q.q < ph.n - 1) q.deadT = Math.max(q.deadT, K.rest.quiet - (ph.t + q.q * 1.7) % K.rest.every);
     const live = !q.held && q.deadT <= 0;
     const old = q.arcs;
     q.arcs = live ? ironLampArcs(st, q.q) : [];

@@ -224,8 +224,13 @@ function ironHeartAboard(st) {
       if (p.vy >= 0 && p.y + p.h > c.y - 1 && p.y + p.h < c.y + 40) { p.y = c.y - p.h; p.vy = 0; p.grounded = true; p.ground = ph.carSolid; }
     }
   }
-  // after an arrival the carriage doesn't take the same rider on until they have stepped off once
-  if (ph.fresh != null && c.mode === 'board' && !ph.aboard[ph.fresh]) ph.fresh = null;
+  // after an arrival the carriage doesn't take the same rider on until they have stepped off once, or until the other one
+  // has settled at this booth's lever (then the one on board rides again)
+  if (ph.fresh != null && c.mode === 'board') {
+    const o = G.players[1 - ph.fresh];
+    ph.freshT = ph.leg < 4 && o.alive && o.inBooth && ironHeartLevelOf(st, o) === ph.leg ? (ph.freshT || 0) + DT : 0;
+    if (!ph.aboard[ph.fresh] || ph.freshT > 1.5) { ph.fresh = null; ph.freshT = 0; }
+  }
 }
 /* --- the levers: hold the action in the booth, up / down picks the rail --- */
 function ironHeartLever(st) {

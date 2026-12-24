@@ -218,8 +218,10 @@ function ironChaseStep(st, dt) {
   ironChaseWaves(st, dt);
   ironChaseRainStep(st, dt);
   ironChasePillars(st, dt);
-  for (const w of ph.walls) if (!w.done && ps.every(p => p.x > w.x + K.wallW - 4 || (p.x + p.w / 2 > w.x && p.y + p.h <= gy - K.wallH + 2))) {
-    if (ps.every(p => p.x + p.w / 2 > w.x)) { w.done = true; ironCelebrate(st, 0.6); if (ph.walls.filter(q => q.done).length < ph.walls.length) ironNext(st); }
+  for (const w of ph.walls) {
+    // (whoever climbs or drops down in front of it again needs the lift once more)
+    if (w.done) { if (ps.some(p => { const cx = p.x + p.w / 2; return p.alive && p.grounded && cx < w.x && cx > w.x - 380 && !ironChaseUp(w, p); })) w.done = false; }
+    else if (ps.every(p => p.x > w.x + K.wallW - 4 || ironChaseUp(w, p))) { w.done = true; if (!w.won) { w.won = true; ironCelebrate(st, 0.6); if (ph.walls.filter(q => q.done).length < ph.walls.length) ironNext(st); } }
   }
   for (const c of ph.cracks) c.t += dt;
   if (ph.birds) for (const b of ph.birds) b.t += dt;
@@ -229,6 +231,9 @@ function ironChaseStep(st, dt) {
   const want = Math.min(ps[0].x, ps[1].x) - K.lead;
   const was = st.cam.x;
   st.cam.x = Math.max(st.cam.x, Math.min(st.cam.x + K.v * dt, want));
+  // (it only goes back for somebody who is down in front of a wall again: the lever there has to be in the picture)
+  const again = ph.walls.find(w => w.won && !w.done && ps.some(p => p.x + p.w / 2 < w.x));
+  if (again) st.cam.x = Math.max(st.cam.x - K.v * 1.5 * dt, Math.min(st.cam.x, again.lift.low - 90));
   ph.camV = (ph.camV || 0) + ((st.cam.x - was) / dt - (ph.camV || 0)) * Math.min(1, dt * 6);   // (px a second, smoothed)
   // the chain
   ironChaseChain(st, dt);
@@ -404,6 +409,8 @@ function ironChaseReelStep(st, dt) {
   G.players.forEach((p, k) => { p.vy = 0; p.y -= (60 + r.t * 260) * dt; p.x = c.x - 30 - k * 34 - p.w / 2; p.grounded = false; });
   if (r.t > 1.6 && !st.cut) ironPhaseDone(st, { say: 'Up to its ankle. Now climb!' });
 }
+// is p up on wall w? Over it, or with one foot on its edge (the lift may have gone down again under the other)
+const ironChaseUp = (w, p) => p.y + p.h <= ironChaseGY() - IRONCHASE.wallH + 2 && (p.x + p.w / 2 > w.x - 2 || !!(p.grounded && p.ground && p.ground.wall === w));
 // the plan: what each hero should be doing (the hints, the badges and the brain read it)
 function ironChasePlan(st) {
   const ph = st.ph, K = IRONCHASE, ps = G.players, gy = ironChaseGY(), out = [{}, {}];
@@ -412,7 +419,7 @@ function ironChasePlan(st) {
   const w = ph.walls.find(q => !q.done && ps.some(p => p.x + p.w / 2 < q.x + K.wallW));
   if (w && ps.every(p => w.x - (p.x + p.w / 2) < 380)) {
     const climb = w.first, step = 1 - climb, cp = ps[climb], sp = ps[step];
-    const cOn = cp.x + cp.w / 2 > w.x - 2 && cp.y + cp.h <= gy - K.wallH + 2, sOn = sp.x + sp.w / 2 > w.x - 2 && sp.y + sp.h <= gy - K.wallH + 2;
+    const cOn = ironChaseUp(w, cp), sOn = ironChaseUp(w, sp);
     const past = q => q.x + q.w / 2 > w.x + K.wallW && q.y + q.h > gy - K.wallH + 2;
     const L = w.lift, deck = L.x0 + IRON.lift.w / 2;
     const ride = id => ironLiftOn(L, ps[id]) && L.h >= ironLiftFull(L) - 2 ? { why: 'off', x: w.x + 24, say: 'Step onto the wall!' }

@@ -261,13 +261,13 @@ function ironFallSlideHits(st) {
     }
   }
 }
-/* --- the leg's walls: done once both are on top --- */
+/* --- the leg's walls: done once both are on top, and open again when somebody climbs or falls back down in front --- */
 function ironFallWalls(st) {
   const ph = st.ph;
   for (const w of ph.walls) {
-    if (w.done) continue;
     const top = ph.plats[w.plat];
-    if (G.players.every(p => p.alive && ((p.grounded && p.ground === top) || p.x + p.w / 2 > top.x1))) { w.done = true; ironCelebrate(st, 0.3); }
+    if (w.done) { if (G.players.some(p => { const cx = p.x + p.w / 2; return p.alive && p.grounded && p.ground !== top && cx < w.x && cx > w.x - 360 && p.y + p.h > w.top + 4; })) w.done = false; continue; }
+    if (G.players.every(p => p.alive && ((p.grounded && p.ground === top) || p.x + p.w / 2 > top.x1))) { w.done = true; if (!w.won) { w.won = true; ironCelebrate(st, 0.3); } }
   }
 }
 /* --- the last jump off the knee: "ready... JUMP!", both inside the window --- */
