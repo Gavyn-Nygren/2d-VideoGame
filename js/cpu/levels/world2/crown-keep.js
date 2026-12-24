@@ -30,7 +30,7 @@
       const nav = (x, f) => { if (p.onMover && !p.tileGround) { if (f > mf + 40 && p.onMover.thin) { out.down = true; return out; } cpuSteer(out, p, x, 4); if (f < mf - 30 || Math.abs(x - me) > 40) out.jump = press(); return out; }
         // no way there just now (the dragon has burnt the planks between): as near as it gets, ready to climb when they are back
         st.lost = (st.lost || 0) - dt; if (st.lost > 0 && st.lostQ) return Object.assign(out, cpuNav(st, p, st.lostQ.x, st.lostQ.feet, opt)); const r = Object.assign(out, cpuNav(st, p, x, f, opt));
-        if (st.nav.status === 'noPath' && p.grounded) { const v = q => Math.abs(q.x - x) + Math.abs(q.feet - f) * 1.8, L = spots(st).filter((q, i) => i % 3 === 0 && !(opt.avoid && opt.avoid(0, q.feet / T - 1))).sort((a, b) => v(a) - v(b)); st.lost = 0.8; st.lostQ = L.find(q => cpuNavReach(p, q.x, q.feet, opt) < Infinity) || null; } return r; };
+        if (st.nav.status === 'noPath' && p.grounded) { const v = q => Math.abs(q.x - x) + Math.abs(q.feet - f) * 1.8, L = spots(st).filter((q, i) => i % 3 === 0 && !(opt.avoid && opt.avoid(0, q.feet / T - 1))).sort((a, b) => v(a) - v(b)); st.lost = 0.8; const ok = []; for (const q of L) if (cpuNavReach(p, q.x, q.feet, opt) < Infinity && ok.push(q) > 5) break; const far = ok.filter(q => Math.abs(q.x - me) > 40); st.lostQ = Math.abs((ok[0] || p).x - me) < 60 && far.length ? far[(Math.random() * far.length) | 0] : ok[0] || null; } return r; }; // (once there it paces up and down)
       const frog = mine && k.kind === 'frog';
 
       // trouble coming here

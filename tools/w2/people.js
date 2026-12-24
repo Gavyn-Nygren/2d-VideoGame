@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // World 2 beside a simulated person: every run is another person, who plays from start to end with the computer as partner
 // (2-4: against it). The people see late, stand a little off, rest, wander, rush or fool about; they play Pip and Bo in turn.
-//   node tools/w2/people.js <2-2|2-3|2-4> [--runs=10] [--from=1] [--kind=good,slow,kid,rush,wander] [--log] [--shots=dir] [--max=600] [--no-light]
+//   node tools/w2/people.js <2-2|2-3|2-4> [--runs=10] [--from=1] [--kind=good,slow,kid,rush,wander] [--log] [--shots=dir] [--max=600] [--no-light] [--why="js"] (prints that with every fault)
 // A run is clean when the level was finished, nothing threw or was written to the console as an error, no position went wrong,
 // the light stayed on, no picture came out blank, and the partner never left the person waiting (see `watch` of each level).
 // Prints a line for every run and at the end how many clean runs there were in a row.
@@ -15,7 +15,7 @@ function setup({ code, seed, kind, seat, file }) {
   window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; let s0 = (seed * 7919) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
   const P = window.__pipbo, G = P.G, R = Math.random, r = (a, b) => a + (b - a) * R();
   const K = { good: { lag: r(0.16, 0.24), err: 5, tol: 13, rest: 0.02, silly: 0 }, slow: { lag: r(0.34, 0.5), err: 9, tol: 15, rest: 0.16, silly: 0 }, kid: { lag: r(0.28, 0.4), err: 15, tol: 22, rest: 0.05, silly: 0.22 }, rush: { lag: r(0.16, 0.24), err: 9, tol: 34, rest: 0, silly: 0.03, rush: true }, wander: { lag: r(0.22, 0.32), err: 8, tol: 15, rest: 0.05, silly: 0.05, wander: true } }[kind];
-  const M = { seen: [], rest: 0, odd: 0, was: false }, S = window.__S = { bad: [], note: {}, words: {} }, bad = s => { if (S.bad.length < 8 && !S.bad.includes(s)) S.bad.push(s); }, L = window.__people[code]({ P, G, R, r, K, M, S, bad, seat });
+  const M = { seen: [], rest: 0, odd: 0, was: false }, S = window.__S = { bad: [], note: {}, words: {} }, bad = s => { if (S.bad.length < 8 && !S.bad.includes(s)) { S.bad.push(s); if (window.__why) S.bad.push('why: ' + JSON.stringify((0, eval)(window.__why))); } }, L = window.__people[code]({ P, G, R, r, K, M, S, bad, seat });
   G.manual = true; G.cpuOn = [seat !== 0, seat !== 1]; P.loadLevel(P.LEVELS.findIndex((l, k) => P.levelCode(k) === code)); G.introT = 0; if (G.interstitial) G.interstitial = null;
   const press = dt => {
     const p = G.players[seat], i = p.input; let o = {}; M.seen.push(L.see(p)); while (M.seen.length > K.lag * 120) M.seen.shift();
@@ -125,7 +125,7 @@ const LEVELS_OF = {
   const run = async i => {
     const seed = i * 31 + 7, kind = kinds[(i - 1) % kinds.length], seat = (i >> 1) + (i & 1) & 1 ? 0 : 1, page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = [];
     page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 260))); page.on('console', m => { const t = m.text(); if (m.type() === 'error' || /Lighting is off|is not defined|^Light of/.test(t)) errs.push(t.slice(0, 260)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (light ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(`window.__people = { '${code}': ${LEVELS_OF[code].toString()} }`); await page.evaluate(setup, { code, seed, kind, seat });
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (light ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(`window.__people = { '${code}': ${LEVELS_OF[code].toString()} }`); await page.evaluate(w => { window.__why = w; }, opt('why', '')); await page.evaluate(setup, { code, seed, kind, seat });
     let q; for (let s = 4; s <= max; s += 4) { q = await page.evaluate(s => { const q = window.__go(s); window.__draw(); return q; }, s); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${String(i).padStart(2, '0')}-${String(s).padStart(3, '0')}.jpg`), Buffer.from((await page.evaluate(() => window.__shot())).split(',')[1], 'base64')); } if (q.mode !== 'play' && q.mode !== 'round') break; if (errs.length) break; }
     const S = await page.evaluate(() => window.__S), bad = [...S.bad, ...errs]; if (q.mode === 'play' || q.mode === 'round') bad.push('not finished: ' + q.at); out[i - from] = !bad.length;
     console.log(`${code} run ${String(i).padStart(2)} ${kind.padEnd(6)} plays ${seat ? 'Bo ' : 'Pip'} ${bad.length ? 'FAULT' : 'clean'} ${q.mode} ${q.t.toFixed(0)} s, falls ${q.falls}, ${JSON.stringify(S.note)}${bad.length ? '\n    ' + bad.join('\n    ') : ''}`); await page.close();
