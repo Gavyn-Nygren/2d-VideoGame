@@ -28,7 +28,16 @@ const IHE = {
   catwalk(k) { return IW.sp('hecat' + k, 484, 70, 2, 8, c => {
     const T1 = IW.box(-4, 0, 488, 12, 1); Quill.fill(c, T1, '#2c2a36'); const g = Quill.cut(c, T1), Z = []; for (let x = -4; x < 488; x += 7) Z.push([x + 4, 0, x, 13]); IW.lines(g, Z, 1.5, '#9aa09c', { a: 0, b: 0, wob: 0.1 }); Quill.glue(g); const T0 = IW.box(-4, -1.5, 488, 4.6, 1); Quill.fill(c, T0, '#b98a48'); IW.white(c, [[4, -0.3, 230, -0.6], [250, -0.6, 476, -0.4]], 1.1, 0.7); IW.pen(c, T0, 1.4, { seed: 5 + k }); IW.pen(c, T1, 1.6, { seed: 7 });
     IR.plate(c, IW.box(-4, 12, 488, 9), '#6a5a52', { riv: 22, r: 1.4, in: 4.5, seed: k + 2, d: 3, w: 1.7 }); for (const x of [120, 360]) { const P = IW.path(q => { q.moveTo(x - 34, 21); q.lineTo(x + 34, 21); q.quadraticCurveTo(x + 8, 24, x + 5, 46); q.lineTo(x - 5, 46); q.quadraticCurveTo(x - 8, 24, x - 34, 21); q.closePath(); }); IR.plate(c, P, '#5c5a60', { riv: 0, seed: x, d: 4, w: 1.7 }); IR.boltHead(c, x, 28, 3.4, IR.col.brass); } }, 1.3); },
-  ground(k) { return IW.sp('heground' + k, 484, 110, 2, 8, c => { IR.plate(c, IW.box(-4, 0, 488, 120), '#4d5c62', { riv: 0, seed: 3 + k, d: 0, shadow: 0, w: 2.2 }); IR.plate(c, IW.box(-4, 0, 488, 14, 1), IR.col.brass, { riv: 24, r: 1.7, in: 7, seed: 5 + k, d: 4, w: 2 }); for (const [x, r, n] of k ? [[90, 44, 14], [300, 56, 16]] : [[160, 56, 16], [390, 40, 12]]) IR.gear(c, x, 74, r, n, '#7a6248', { seed: x }); IR.pipe(c, [-6, 34, 120, 34, 240, 30, 490, 34], 9, IR.col.copper, { seed: k, fl: false, at: [0.3, 0.7] }); }, 1.2); },
+  // the floor of the lowest level, painted in one go
+  ground() {
+    return IW.sp('heground', 968, 110, 4, 8, c => {
+      const I = IR.col;
+      IR.plate(c, IW.box(-6, 0, 972, 120), '#4d5c62', { riv: 0, seed: 3, d: 0, shadow: 0, w: 2.2 });
+      IR.plate(c, IW.box(-6, 0, 972, 14, 1), I.brass, { riv: 24, r: 1.7, in: 7, seed: 5, d: 4, w: 2 });
+      for (const [x, r, n] of [[160, 56, 16], [390, 40, 12], [570, 44, 14], [780, 56, 16]]) IR.gear(c, x, 74, r, n, '#7a6248', { seed: x });
+      IR.pipe(c, [-8, 34, 120, 34, 240, 30, 480, 35, 610, 34, 730, 30, 968, 34], 9, I.copper, { seed: 1, fl: false, at: [0.14, 0.36, 0.62, 0.85] });
+    }, 1.2);
+  },
 
   // ----- the racks. A length of toothed bar from (x0, y0) to (x1, y1), level or upright
   rack(c, x0, y0, x1, y1, sd = 1) {
@@ -109,7 +118,7 @@ const IHE = {
     if (IS.seenY(-1900, -1440)) IW.put(this.room(), 0, -K.lvl * 4);
     for (let k = 0; k < 4; k++) { const g = ironHeartLeg(k); if (!IS.seenY(g.y0 - 400, g.y0 + 40)) continue; this.wallClock(st, k); for (const [x, y, s, w, h, o] of this.signs(k)) IW.put(this.signSp(s, w, h, o), x, g.y0 + y); for (const [x, r] of [[g.xd, g.L.c1], [g.j2x, g.L.c2]]) IW.put(this.press(), x + K.stub * g.dir, g.rows[r]); IW.put(this.racks(k), 0, g.y0); }
     for (let k = 0; k < 4; k++) { const g = ironHeartLeg(k); if (IS.seenY(g.y0 - 280, g.y0 - 160)) IW.put(this.box(-g.dir), g.dir > 0 ? 898 : 62, g.y0 - 190); }
-    for (let k = 0; k <= 4; k++) { const y = -K.lvl * k; if (!IS.seenY(y - 130, y + 90)) continue; for (let i = 0; i < 2; i++) IW.put(k ? this.catwalk(i) : this.ground(i), i * 480, y); if (k < 4) this.boothAt(st, k); }
+    for (let k = 0; k <= 4; k++) { const y = -K.lvl * k; if (!IS.seenY(y - 130, y + 90)) continue; if (k) for (let i = 0; i < 2; i++) IW.put(this.catwalk(i), i * 480, y); else IW.put(this.ground(), 0, y); if (k < 4) this.boothAt(st, k); }
     for (const l of ph.lifts) if (IS.seenY(l.base - 480, l.base + 20)) this.lift(st, l); if (IS.seenY(-1900, -1400)) this.core(st);
   },
   wallClock(st, k) { const g = ironHeartLeg(k), x = ironHeartClockX[k], y = g.y0 - 312, ph = st.ph; IW.put(this.clock(23), x, y); const e = Math.min(1, ph.tickT / 0.12), a = (ph.tickN - 1 + e) * 0.5236; IW.put(this.hand(23), x, y, a - 1.571); IW.put(this.hand(15), x, y, 0.8 + a / 12); },

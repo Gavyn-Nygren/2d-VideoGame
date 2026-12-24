@@ -350,7 +350,7 @@ function ironHeartAsks(st) {
   return G.players.map((p, id) => {
     const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
     if (!p.alive || !w) return null;
-    if (w === 'ctrl') { const y = ironHeartBooth(q.k).y; if (!p.inBooth) return pt(q.x, y - 128, 'Signal lever'); const need = ironHeartGold(st) ? Math.sign(q.need - ph.lever[q.k]) : 0; return !p.input.act ? ['act', 'Hold the lever'] : need ? [need < 0 ? 'up' : 'down', 'This way'] : ph.leg < 2 ? ['act', '+ up or down: pick a rail'] : null; }
+    if (w === 'ctrl') { const y = ironHeartBooth(q.k).y; if (!p.inBooth) return pt(q.x, y - 128, 'Signal lever'); const need = ironHeartGold(st) ? Math.sign(q.need - ph.lever[q.k]) : 0; return need ? [['act', need < 0 ? 'up' : 'down'], 'This rail!'] : !p.input.act ? ['act', 'Hold the lever'] : ph.leg < 2 ? [['act', 'up', 'down'], 'Pick a rail'] : null; }
     if (w === 'board') return c.mode !== 'board' ? null : Math.abs(cx - q.x) > K.carHW ? pt(q.x, ironHeartLeg(ph.leg).y0 - 52, 'Get on') : null;
     if (w === 'lift') { const l = ph.lifts[q.k]; return p.grounded && p.ground === l.solid ? null : pt(q.x, l.y - 132, l.st === 'down' ? 'Get on the lift' : 'Lift'); }
     if (w === 'ride') { const g = ironHeartLeg(ph.leg), d = ironHeartPend(st, Math.max(1, ph.leg)); return ph.leg > 0 && !ironHeartGold(st) && Math.abs(c.x - d.px) < 6 && Math.abs(c.y - g.rows[g.L.j2]) < 6 && ph.tickT > 0.32 && ph.tickT < 0.66 ? ['jump', 'Jump!'] : null; }

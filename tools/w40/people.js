@@ -66,7 +66,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         if (k === 'reader') {
           q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { IS.hud(G.mst); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
           const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
-          for (const [key, text] of keys) { const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
+          for (const [key, text] of keys) { const many = Array.isArray(key); for (const x of [].concat(key)) { const n = x === 'hop' ? 'jump' : x; o[n] = many ? n === 'act' || q.beat : n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; } }
           if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (!keys.length || q.still > 1.5) o.right = Math.sin(G.time * 0.9) > -0.6; }
           if (goal && goal[2] < me.y - 40 && Math.abs(arrow) < 150) o.jump = q.beat || me.vy < 0;
           if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
