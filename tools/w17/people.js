@@ -15,7 +15,7 @@
 //        [--shots=<folder> --every=10: with the light on, a picture of the screen every 10 s of play]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
 // minute) and every spot where it stood in the same place for more than 12 s while the person was playing. --turns: where it turned round like that.
-// --unseen: when a hero was out of the picture for more than 0.8 s.
+// --unseen: when a hero was out of the picture for more than 0.8 s, or came to another spot in one step.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -119,7 +119,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           P.step(DT); G.clock += DT; if (every && P.updateParticles) P.updateParticles(DT); if (draw && n % Math.round(draw / DT) === 0) P.render(every ? draw : undefined); const now = n * DT, last = P.CPU.last[C.id] || {}, d = last.left ? -1 : last.right ? 1 : 0, b = P.CPU.bubbles[C.id];
           if (b && b.t > 0) said.add(b.text);
           G.players.forEach((p, k) => { if (up[k] && !p.alive) { const x = Math.round(cx(p) / T / 5) * 5; drops[k][x] = (drops[k][x] || 0) + 1; } up[k] = p.alive; });
-          { const V = Cam.view(); G.players.forEach((p, k) => { const gone = p.alive && !p.hide && (cx(p) < V.x || cx(p) > V.x + V.w || p.y + p.h < V.y || p.y > V.y + V.h), q = away[k]; if (gone) { if (!q.t) q.from = now; q.t += DT; } else { if (q.t > 0.8) unseen.push(`${NAMES[k]} out of the picture for ${q.t.toFixed(1)} s from ${q.from.toFixed(0)} s on, at ${Math.round(cx(p) / T)},${Math.round(p.y / T)}`); q.t = 0; } }); }
+          { const V = Cam.view(); G.players.forEach((p, k) => { const gone = p.alive && !p.hide && (cx(p) < V.x || cx(p) > V.x + V.w || p.y + p.h < V.y || p.y > V.y + V.h), q = away[k]; if (gone) { if (!q.t) q.from = now; q.t += DT; } else { if (q.x !== undefined && p.alive && q.up && Math.hypot(p.x - q.x, p.y - q.y) > 60) unseen.push(`${NAMES[k]} jumped ${Math.round(Math.hypot(p.x - q.x, p.y - q.y))} px in one step at ${now.toFixed(1)} s, to ${Math.round(cx(p) / T)},${Math.round(p.y / T)}`); if (q.t > 0.8) unseen.push(`${NAMES[k]} out of the picture for ${q.t.toFixed(1)} s from ${q.from.toFixed(0)} s on, at ${Math.round(cx(p) / T)},${Math.round(p.y / T)}`); q.t = 0; } q.x = p.x; q.y = p.y; q.up = p.alive; }); }
           if (d && C.grounded) { if (dir && d !== dir && now - dirT < 0.25) { turns++; const w = Math.round(cx(C) / T) + ',' + Math.round((C.y + C.h) / T); where[w] = (where[w] || 0) + 1; } dir = d; dirT = now; }
           if (n % 60 === 0) sum = (sum * 31 + Math.round(G.players[hid].x * 7 + G.players[hid].y * 3 + (G.mst.c ? G.mst.c.x * 900 : 0))) % 1000000007;
           if (Math.hypot(C.x - ax, C.y - ay) > 26) { if (still > 12) spots.push(`${(now - still).toFixed(0)}-${now.toFixed(0)} s at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}, person at ${at().split(' | ')[hid]}`); ax = C.x; ay = C.y; still = 0; } else still += DT;
