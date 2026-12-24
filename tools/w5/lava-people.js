@@ -2,7 +2,7 @@
 // 5-4 Rising Lava with person-like partners: the computer plays one character and believes the other one is a person,
 // who is played by the computer's own brain through a filter that makes it play like a person (as tools/w33/stuck.js).
 //   node tools/w5/lava-people.js [--human=lag,eager,slow] [--seeds=1,2,3] [--max=900] [--human-is=0,1] [--watch: draws it and reports every bug, see watch.js]
-//   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.35 s before each jump
+//   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.2-0.6 s before each jump
 //   eager  plays its role, but every 4-12 s often runs off to one side for 1-3 s, jumping now and then (an excited kid)
 //   nap    plays its role well, but puts the keys down for 7-14 s every 25 to 50 s
 //   --where  also lists those stuck spots: when, where both stand, and what the computer stands on or waits for
@@ -39,11 +39,11 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       P.CPU.filter = (p, out, dt) => {
         if (p.id !== hid) return out;
         if (hum === 'lag') {
-          // a careful person: thinks a moment before each new thing (Easy's reaction time) and stands still for 0.35 s
+          // a careful person: thinks a moment before each new thing (Easy's reaction time) and stands still for 0.2-0.6 s
           // before each jump. (Delaying every key would be wrong: in the air people steer the jump they planned.)
-          if (!out.jump || !p.grounded) { h.jt = 0; return out; }
+          if (!out.jump || !p.grounded) { h.jt = 0; h.wait = 0.2 + Math.random() * 0.4; return out; }
           h.jt = (h.jt || 0) + dt;
-          return h.jt < 0.35 ? Object.assign({}, out, { jump: false, left: false, right: false }) : out;
+          return h.jt < h.wait ? Object.assign({}, out, { jump: false, left: false, right: false }) : out;
         }
         if (hum === 'eager') {
           h.rnext -= dt;
@@ -67,7 +67,7 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       };
       // the computer under test must believe its partner is a person (as in 1-player mode)
       const B = P.CPU.brains.lava, think0 = B.think;
-      B.think = function (s, p, o, dt, info) { return think0.call(this, s, p, o, dt, p.id === hid ? info : Object.assign({}, info, { partnerCpu: false })); };
+      let mind = null; B.think = function (s, p, o, dt, info) { if (p.id !== hid) mind = s; return think0.call(this, s, p, o, dt, p.id === hid ? info : Object.assign({}, info, { partnerCpu: false })); };
       delete G.results[i];
       P.loadLevel(i);
       const cpu = G.players[1 - hid];
@@ -80,7 +80,7 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
           const t = n * P.DT, st = G.mst;
           const q = pos();
           if (Math.hypot(q.x - anchor.x, q.y - anchor.y) > 24) { anchor = Object.assign(q, { t }); flagged = false; }
-          else if (t - anchor.t > 8 && !flagged) { flagged = true; stuck++; const hp = G.players[hid], S = st.secs[st.sec], row = q2 => Math.round(S.floorR - (q2.y + q2.h) / 30), on = st.buttons.find(b => b.owner === cpu.id && Math.abs(b.c * 30 + 15 - cpu.x - cpu.w / 2) < 30 && Math.abs((b.r + 1) * 30 - cpu.y - cpu.h) < 34); spots.push(`${Math.round(t)}s part ${st.sec + 1} ${st.phase}: computer col ${Math.round(cpu.x / 30)} row ${row(cpu)}${on ? ' at button ' + on.group + (on.hold ? ' (hold)' : '') + (on.latched || on.down ? ' down' : ' up') : ''}, person col ${Math.round(hp.x / 30)} row ${row(hp)}, lava ${Math.round((st.lavaY - cpu.y - cpu.h) / 30)} rows under`); }
+          else if (t - anchor.t > 8 && !flagged) { flagged = true; stuck++; const hp = G.players[hid], S = st.secs[st.sec], row = q2 => Math.round(S.floorR - (q2.y + q2.h) / 30), on = st.buttons.find(b => b.owner === cpu.id && Math.abs(b.c * 30 + 15 - cpu.x - cpu.w / 2) < 30 && Math.abs((b.r + 1) * 30 - cpu.y - cpu.h) < 34); spots.push(`${Math.round(t)}s part ${st.sec + 1} ${st.phase}: computer (${mind && mind.job ? mind.job.kind : 'no job'}) col ${Math.round(cpu.x / 30)} row ${row(cpu)}${on ? ' at button ' + on.group + (on.hold ? ' (hold)' : '') + (on.latched || on.down ? ' down' : ' up') : ''}, person col ${Math.round(hp.x / 30)} row ${row(hp)}, lava ${Math.round((st.lavaY - cpu.y - cpu.h) / 30)} rows under`); }
           const key = cpu.input ? ['left', 'right', 'jump', 'down'].map(k2 => (cpu.input[k2] ? 1 : 0)).join('') : '';
           if (last != null && key !== last) win.push(t);
           last = key; while (win.length && win[0] < t - 1) win.shift(); if (win.length > flips) { flips = win.length; at = `part ${st.sec + 1} ${st.phase} at ${Math.round(t)} s`; }

@@ -25,7 +25,7 @@
     sayEvery: 8,       // s between speech bubbles
     nudge: 5,          // s waiting for the person before a bubble
     hopMs: 2,          // ms per step looking for a tricky hop
-    politeMax: 10,     // s at most waiting by a button for a partner who isn't climbing on to come to its new steps
+    politeMax: 6,      // s at most waiting by a button for a partner who isn't climbing on to come to its new steps
     lavaNear: 150,     // px: lava this close to either player: no polite waiting
     above: 14, below: 6, snap: 3,   // rows of the nav window over the higher player / under the lower one; moves in steps of `snap`
     leash: 9,          // tiles: a person this far below: don't climb on, wait for them
@@ -224,6 +224,8 @@
       // (two computers don't wait for each other: a computer gets past a low ceiling with a short hop, see below)
       if (info.partnerCpu || lavaNear || (st.polite[b.ch] || 0) >= LV_K.politeMax) return false;
       if (!o.alive) return true; // (an ouch: wait to see where they pop back)
+      // (standing on their hold plate: they hold my steps for me and can't come before I have pressed)
+      if (S.buttons.some(q => q.hold && q.down && q.owner === o.id && MODES.lava.standingOn(o, q.c, q.r))) return false;
       const cells = S.groups[b.group].cells, low = Math.max(...cells.map(cl => cl.r));
       // (standing still up level with them, not under them: waiting for me. Not while they still climb up to that level
       //  or stand under the new steps: those make a low ceiling over the way up)
@@ -395,8 +397,8 @@
         if (canHold) { st.back = 1.3; st.job = null; }
         return out;
       }
-      // (not while they climb on; slowly while they move about down below, so a slow starter isn't rushed)
-      if (j.kind === 'polite' && S.sinceUp[o.id] > 8) st.polite[j.ch] = (st.polite[j.ch] || 0) + dt * (info.partnerIdle > 1.5 ? 1 : 0.25);
+      // (not while they climb on; slowly while they move about down below, so a slow starter isn't rushed, but not for ever)
+      if (j.kind === 'polite' && S.sinceUp[o.id] > 8) st.polite[j.ch] = (st.polite[j.ch] || 0) + dt * (info.partnerIdle > 1.5 || S.sinceUp[o.id] > 14 ? 1 : 0.25);
       // a short think before setting off to a new job (longer on easy)
       if (st.react > 0 && p.grounded) { st.react -= dt; return out; }
       // stuck nose to nose with the partner (the criss-cross stairs): one of us stands aside for a moment and lets the
