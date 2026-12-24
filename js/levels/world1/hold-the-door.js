@@ -51,9 +51,9 @@ const HTD_LAND = Land.make(240, 34, m => {
   const LV = LEVELS.find(l => l.name === 'Hold the Door');
   for (const k of ['map', 'signs', 'medals']) delete LV[k];
   Object.assign(LV, HTD_LAND, {
-    mode: 'holdthedoor', big: true, respawn: 'safe', recordName: 'Hold the Door 2', ownArt: 'AXSBCD',
+    mode: 'holdthedoor', drawn: true, big: true, respawn: 'safe', recordName: 'Hold the Door 2', ownArt: 'AXSBCD',
     cam: { zoom: 1.45, min: 0.78, look: 100, pad: [170, 110], y: 0.7 },
-    theme: { scene: 'meadow', terrain: 'meadow' },
+    theme: { scene: 'meadow', terrain: { base: 'meadow', pure: true, col: '#825b3d', col2: '#654431', deep: '#35242a', stone: '#a3988a', grass: '#8d9d46', grass2: '#4e6633', flowers: ['#f3ead2', '#dcae4a', '#b95a4a', '#8d7fa6', '#f3ead2'] } },
     tip: 'One of you holds, the other goes. Then swap ends!',
     switches: {
       A: { plate: 'a', type: 'gate' }, X: { plate: 'b', type: 'bridge' },
@@ -95,7 +95,7 @@ const HTDart = {
     // windows, warm inside
     for (const [x, y, w, h] of [[-38, -250, 20, 40], [38, -250, 20, 40], [0, -330, 24, 34]]) {
       c.fillStyle = '#5a4b4a'; rrOn(c, x - w / 2 - 4, y - h / 2 - 5, w + 8, h + 10, 6); c.fill(); c.save(); c.beginPath(); c.moveTo(x - w / 2, y + h / 2); c.lineTo(x - w / 2, y - h * 0.2); c.quadraticCurveTo(x, y - h * 0.75, x + w / 2, y - h * 0.2); c.lineTo(x + w / 2, y + h / 2); c.closePath(); c.clip(); const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, '#4a2f3a'); g.addColorStop(1, '#f4a94c'); c.fillStyle = g; c.fillRect(x - w, y - h, w * 2, h * 2); c.strokeStyle = '#3a2a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y - h); c.lineTo(x, y + h); c.moveTo(x - w, y); c.lineTo(x + w, y); c.stroke(); c.restore();
-      c.fillStyle = '#7a6a64'; c.fillRect(x - w / 2 - 6, y + h / 2 + 3, w + 12, 5); c.fillStyle = '#6fae4c'; for (let i = 0; i < 5; i++) { circleOn(c, x - w / 2 + i * w / 4, y + h / 2 + 1, 4.4); c.fill(); } for (let i = 0; i < 4; i++) { c.fillStyle = ['#ff7f8e', '#ffd447', '#ffffff', '#ff9fd0'][i]; circleOn(c, x - w / 2 + 2 + i * w / 3.6, y + h / 2 - 2.5 + (i & 1) * 2, 2); c.fill(); }
+      c.fillStyle = '#7a6a64'; c.fillRect(x - w / 2 - 6, y + h / 2 + 3, w + 12, 5); QThings.windowBox(c, x, y + h / 2 + 5, w + 9, x + 50);
     }
     // the parapet
     c.fillStyle = Brush.dark(S, 0.4); c.fillRect(-90, -396, 180, 10); for (let i = 0; i < 9; i++) { c.fillStyle = Brush.dark(S, 0.3); c.beginPath(); c.moveTo(-86 + i * 20, -388); c.lineTo(-74 + i * 20, -388); c.lineTo(-78 + i * 20, -374); c.lineTo(-86 + i * 20, -374); c.closePath(); c.fill(); }
@@ -107,10 +107,8 @@ const HTDart = {
   },
   flag(c, t, q) { const f = reduceMotion ? 0 : t * 4 + q.x; c.fillStyle = q.col; c.beginPath(); c.moveTo(2, 0); for (let i = 0; i <= 8; i++) c.lineTo(2 + i * 5.4, Math.sin(f - i * 0.75) * i * 0.7 + i * 0.6); for (let i = 8; i >= 0; i--) c.lineTo(2 + i * 5.4 - (i === 4 ? 0 : 0), 24 - i * 0.9 + Math.sin(f - i * 0.75 + 0.3) * i * 0.7); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.25)'; c.beginPath(); c.moveTo(2, 2); for (let i = 0; i <= 8; i++) c.lineTo(2 + i * 5.4, 2 + Math.sin(f - i * 0.75) * i * 0.7 + i * 0.6); for (let i = 8; i >= 0; i--) c.lineTo(2 + i * 5.4, 7 + Math.sin(f - i * 0.75) * i * 0.7 + i * 0.5); c.fill(); },
   portcullis(c) {
-    // 22 wide, 112 high, foot at 0
-    for (const y of [-100, -74, -48, -22]) { c.fillStyle = '#3b3446'; rrOn(c, -13, y - 3.5, 26, 7, 2); c.fill(); c.fillStyle = '#8d8799'; c.fillRect(-12, y - 3, 24, 1.8); }
-    for (const x of [-9, 0, 9]) { c.fillStyle = '#4a4356'; rrOn(c, x - 2.6, -116, 5.2, 108, 1.5); c.fill(); c.fillStyle = '#a7a1b5'; c.fillRect(x + 0.4, -115, 1.4, 106); c.fillStyle = '#ffc53d'; c.beginPath(); c.moveTo(x - 4, -9); c.lineTo(x + 4, -9); c.lineTo(x, 0); c.closePath(); c.fill(); }
-    for (const y of [-100, -74, -48, -22]) for (const x of [-9, 0, 9]) { c.fillStyle = '#d7d2e0'; circleOn(c, x, y, 1.9); c.fill(); c.fillStyle = 'rgba(40,30,60,0.5)'; circleOn(c, x - 0.6, y + 0.7, 0.9); c.fill(); }
+    // 26 wide, 112 high, foot at 0
+    QThings.grille(c, 26, 112);
   },
   leaf(c) {
     // one leaf of the drawbridge: 180 long from its hinge at 0, 0, its walking side up
@@ -163,7 +161,7 @@ const HTDart = {
     Brush.beam(c, -14, -14, 14, -98, 8, '#a8623c', 5); for (const y of [-100, -12]) { Brush.boards(c, -19, y - 6, 38, 12, '#a8623c', y + 200, { row: 12 }); }
     c.strokeStyle = 'rgba(60,30,30,0.6)'; c.lineWidth = 1.2; c.strokeRect(-17, -112, 34, 112);
   },
-  log(c) { c.fillStyle = 'rgba(30,20,50,0.25)'; c.beginPath(); c.ellipse(0, 1, 27, 4, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -30, 0, 0); g.addColorStop(0, '#b07a4c'); g.addColorStop(1, '#5e3b28'); c.fillStyle = g; rrOn(c, -21, -30, 46, 30, 13); c.fill(); c.strokeStyle = 'rgba(50,26,24,0.5)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-6, -26 + i * 4.6); c.quadraticCurveTo(8, -28 + i * 4.8, 23, -24 + i * 4); c.stroke(); } c.fillStyle = '#6b4630'; c.beginPath(); c.ellipse(-9, -15, 12, 15, 0, 0, 6.3); c.fill(); c.fillStyle = '#e6bd86'; c.beginPath(); c.ellipse(-9, -15, 10, 12.8, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a8703f'; for (const k of [0.75, 0.5, 0.25]) { c.beginPath(); c.ellipse(-9, -15, 10 * k, 12.8 * k, 0, 0, 6.3); c.stroke(); } for (let i = 0; i < 9; i++) { c.fillStyle = i & 1 ? '#6fae4c' : '#8cc85e'; circleOn(c, 2 + i * 2.4, -29 + (i % 3), 3); c.fill(); } },
+  log(c) { c.fillStyle = 'rgba(30,20,50,0.25)'; c.beginPath(); c.ellipse(0, 1, 27, 4, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -30, 0, 0); g.addColorStop(0, '#b07a4c'); g.addColorStop(1, '#5e3b28'); c.fillStyle = g; rrOn(c, -21, -30, 46, 30, 13); c.fill(); c.strokeStyle = 'rgba(50,26,24,0.5)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-6, -26 + i * 4.6); c.quadraticCurveTo(8, -28 + i * 4.8, 23, -24 + i * 4); c.stroke(); } c.fillStyle = '#6b4630'; c.beginPath(); c.ellipse(-9, -15, 12, 15, 0, 0, 6.3); c.fill(); c.fillStyle = '#e6bd86'; c.beginPath(); c.ellipse(-9, -15, 10, 12.8, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a8703f'; for (const k of [0.75, 0.5, 0.25]) { c.beginPath(); c.ellipse(-9, -15, 10 * k, 12.8 * k, 0, 0, 6.3); c.stroke(); } { const R = Brush.rng(6); for (let i = 0; i < 26; i++) Brush.leaf(c, R(-2, 22), -29 + R(-1, 5), R(4, 7), R(-2.6, 2.8), R.pick(['#5c7a3a', '#7f9a48', '#a3b45c'])); } },
   posts(c, _t, q) { },
   mill(c) {
     // the windmill's body: 445 -> the hub 335 above the ground. origin on the ground
@@ -175,7 +173,7 @@ const HTDart = {
     let g = c.createLinearGradient(-100, 0, 100, 0); g.addColorStop(0, 'rgba(40,20,64,0.55)'); g.addColorStop(0.5, 'rgba(40,20,64,0.08)'); g.addColorStop(0.72, 'rgba(255,240,200,0.18)'); g.addColorStop(1, 'rgba(40,20,64,0.16)'); c.fillStyle = g; c.fillRect(-120, -h, 240, h); c.restore();
     // door and windows
     c.fillStyle = '#5b3a24'; rrOn(c, -25, -64, 50, 64, 20); c.fill(); c.save(); rrOn(c, -21, -60, 42, 62, 17); c.clip(); Brush.boards(c, -21, -60, 42, 62, '#c0623f', 5, { up: true, row: 9 }); c.restore(); c.fillStyle = '#ffc53d'; circleOn(c, 12, -28, 3); c.fill();
-    for (const [x, y, s] of [[-34, -142, 15], [34, -142, 15], [0, -236, 16]]) { c.fillStyle = '#7d5230'; rrOn(c, x - s - 4, y - s - 5, s * 2 + 8, s * 2 + 10, 5); c.fill(); const w = c.createLinearGradient(0, y - s, 0, y + s); w.addColorStop(0, '#ffe9a8'); w.addColorStop(1, '#f0a04a'); c.fillStyle = w; rrOn(c, x - s, y - s, s * 2, s * 2, 3); c.fill(); c.strokeStyle = '#7d5230'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x, y + s); c.moveTo(x - s, y); c.lineTo(x + s, y); c.stroke(); c.fillStyle = '#c0623f'; for (const d of [-1, 1]) { rrOn(c, x + d * (s + 9) - 5, y - s - 2, 10, s * 2 + 4, 2); c.fill(); } c.fillStyle = '#6fae4c'; for (let i = 0; i < 6; i++) { circleOn(c, x - s + i * s * 0.4, y + s + 5, 4.4); c.fill(); c.fillStyle = i & 1 ? '#6fae4c' : '#ff8fa0'; } }
+    for (const [x, y, s] of [[-34, -142, 15], [34, -142, 15], [0, -236, 16]]) { c.fillStyle = '#7d5230'; rrOn(c, x - s - 4, y - s - 5, s * 2 + 8, s * 2 + 10, 5); c.fill(); const w = c.createLinearGradient(0, y - s, 0, y + s); w.addColorStop(0, '#ffe9a8'); w.addColorStop(1, '#f0a04a'); c.fillStyle = w; rrOn(c, x - s, y - s, s * 2, s * 2, 3); c.fill(); c.strokeStyle = '#7d5230'; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x, y + s); c.moveTo(x - s, y); c.lineTo(x + s, y); c.stroke(); c.fillStyle = '#c0623f'; for (const d of [-1, 1]) { rrOn(c, x + d * (s + 9) - 5, y - s - 2, 10, s * 2 + 4, 2); c.fill(); } QThings.windowBox(c, x, y + s + 12, s * 2 + 8, x + 80); }
     // the cap: thatch
     c.fillStyle = '#5b3a24'; rrOn(c, -76, -h - 6, 152, 14, 6); c.fill(); g = c.createLinearGradient(-80, 0, 80, 0); g.addColorStop(0, '#8a5a35'); g.addColorStop(0.7, '#e0ac5c'); g.addColorStop(1, '#b98544'); c.fillStyle = g; c.beginPath(); c.moveTo(-84, -h); c.quadraticCurveTo(-74, -h - 96, 0, -h - 112); c.quadraticCurveTo(74, -h - 96, 84, -h); c.closePath(); c.fill(); c.save(); c.clip(); for (let i = 0; i < 170; i++) { const x = R(-84, 84), y = -h - R(-4, 110); c.strokeStyle = R.pick(['rgba(255,232,170,0.5)', 'rgba(90,52,30,0.4)']); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y); c.lineTo(x * 1.08, y + R(10, 20)); c.stroke(); } c.restore(); c.fillStyle = '#ffd873'; circleOn(c, 0, -h - 116, 7); c.fill();
   },
@@ -192,7 +190,7 @@ const HTDart = {
   },
   gondola(c) { c.fillStyle = '#4c2f20'; c.beginPath(); c.moveTo(-45, 0); c.lineTo(45, 0); c.lineTo(36, 24); c.lineTo(-36, 24); c.closePath(); c.fill(); c.save(); c.beginPath(); c.moveTo(-43, 1); c.lineTo(43, 1); c.lineTo(34.6, 22); c.lineTo(-34.6, 22); c.closePath(); c.clip(); Brush.boards(c, -45, 0, 90, 24, '#d08a4c', 4, { row: 8, nails: 0 }); c.restore(); c.fillStyle = '#ffc53d'; rrOn(c, -47, -3, 94, 5, 2.5); c.fill(); c.fillStyle = '#fff0b0'; c.fillRect(-45, -2.6, 90, 1.5); for (const x of [-40, 40]) { c.fillStyle = '#6b4a36'; c.fillRect(x - 1.6, -46, 3.2, 46); } },
   roof(c) { c.fillStyle = '#7a2436'; c.beginPath(); c.moveTo(-50, 0); c.quadraticCurveTo(0, -30, 50, 0); c.closePath(); c.fill(); for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#fff0d0' : '#e2574c'; c.beginPath(); c.moveTo(-49 + i * 16.4, -0.5); c.quadraticCurveTo(-41 + i * 16.4, 8, -32.8 + i * 16.4, -0.5); const x0 = -49 + i * 16.4, x1 = x0 + 16.4; c.lineTo(x1 * 0.4, -14.5 + Math.abs(x1) * 0.1); c.lineTo(x0 * 0.4, -14.5 + Math.abs(x0) * 0.1); c.closePath(); c.fill(); } },
-  scarecrow(c, t) { const w = reduceMotion ? 0 : Math.sin(t * 1.6) * 0.04; c.save(); c.rotate(w); Brush.beam(c, 0, 0, 0, -86, 6, '#8a5a35', 2); Brush.beam(c, -36, -58, 36, -62, 5, '#8a5a35', 3); c.fillStyle = '#4b7bb0'; c.beginPath(); c.moveTo(-15, -64); c.lineTo(15, -66); c.lineTo(19, -24); c.lineTo(-18, -22); c.closePath(); c.fill(); c.fillStyle = '#d9744f'; for (const s of [-1, 1]) { c.save(); c.translate(s * 12, -60); c.rotate(s * 0.05); c.fillRect(s > 0 ? 0 : -24, -6, 24, 13); c.restore(); } c.fillStyle = '#e8bb52'; for (const x of [-38, 38]) for (let i = 0; i < 5; i++) c.fillRect(x - 5 + i * 2.4, -60, 1.6, 12 + (i % 3) * 3); c.fillStyle = '#ffd98a'; circleOn(c, 0, -80, 14); c.fill(); c.fillStyle = '#5b3a24'; circleOn(c, -5, -82, 2); c.fill(); circleOn(c, 5, -82, 2); c.fill(); c.strokeStyle = '#5b3a24'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, -78, 6, 0.4, 2.7); c.stroke(); c.fillStyle = '#8a5a35'; c.beginPath(); c.ellipse(0, -90, 22, 4.6, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(-13, -91); c.lineTo(-7, -110); c.lineTo(9, -108); c.lineTo(13, -91); c.closePath(); c.fill(); c.fillStyle = '#e2574c'; c.fillRect(-13, -96, 26, 4); c.restore(); },
+  scarecrow(c, t, q) { const w = reduceMotion ? 0 : Math.sin(t * 1.6) * 0.04; c.save(); c.rotate(w); c.drawImage(QThings.pic('scarecrow', 104, 130, 52, 122, g => QThings.scarecrow(g)), -52, -122, 104, 130); c.restore(); },
 };
 
 MODES.holdthedoor = {
@@ -336,7 +334,7 @@ MODES.holdthedoor = {
   onKill(p) { const st = G.mst; if (st.chase === 'roll' || st.chase === 'loose') this.caught(st, other(p)); },
 
   // ---------- drawing
-  back() { Props.draw('back'); if (Cam.see(39.5 * T, 24 * T, 200)) for (const x of [37.9, 41.1]) { const f = 0.85 + 0.15 * Math.sin(G.clock * 11 + x); ctx.fillStyle = '#4c2f20'; ctx.fillRect(x * T - 2, 24.2 * T, 4, 16); ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.ellipse(x * T, 24 * T, 4.2, 8 * f, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fff3b8'; ctx.beginPath(); ctx.ellipse(x * T, 24.1 * T, 2, 4.4 * f, 0, 0, 6.3); ctx.fill(); } },
+  back() { Props.draw('back'); if (Cam.see(39.5 * T, 24 * T, 200)) for (const x of [37.9, 41.1]) QThings.torch(x * T, 24.2 * T, 1, x); },
   draw() {
     const st = G.mst, gy = HTD.gy, L = G.level, sp = (k, w, h, ox, oy, f, z = Math.max(1.01, Cam.cfg.zoom)) => artSprite('htd2' + k, w, h, ox, oy, f, z), put = (s, x, y, a = 0, sx = 1, sy = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); };
     this.sp = sp; this.put = put;
@@ -351,17 +349,19 @@ MODES.holdthedoor = {
     // farm gates: they drop into the ground
     const g = sp('gate', 34, 130, 17, 126, HTDart.fence); for (const [k, x, y, h] of [['S', 128, 20, 90], ['S', 128, 16, 118], ['B', 143, 22, 90], ['C', 156, 20, 118], ['D', 166, 25, 90]]) { if (st.broke.some(b => b[0] === x) || !Cam.see(x * T, y * T, 200)) continue; const u = st.gates[k], col = LETTER_COL[L.sw[k].plate]; ctx.save(); ctx.beginPath(); ctx.rect(x * T - 10, y * T - h - 14, 50, h + 14); ctx.clip(); ctx.translate((x + 0.5) * T, y * T + u * (h - 6)); if (h < 100) ctx.scale(1, h / 118); blitSprite(g, 0, 0); ctx.fillStyle = col; circle(0, -58, 6.5); ctx.fill(); ctx.strokeStyle = 'rgba(40,20,40,0.6)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore(); }
     // bellows
-    for (const m of st.bel) { const y = m.y, base = m.rest + 30, x = m.x + m.w / 2, H2 = base - y - 9; ctx.fillStyle = '#5b3a24'; rr(m.x + 1, base - 7, m.w - 2, 7, 2.5); ctx.fill(); for (let i = 0; i < 3; i++) { const yy = y + 8 + i * H2 / 3, hh = H2 / 3; ctx.fillStyle = i & 1 ? '#8c2f3d' : '#a83c46'; ctx.beginPath(); ctx.moveTo(m.x + 7, yy); ctx.quadraticCurveTo(m.x - 1, yy + hh / 2, m.x + 7, yy + hh); ctx.lineTo(m.x + m.w - 7, yy + hh); ctx.quadraticCurveTo(m.x + m.w + 1, yy + hh / 2, m.x + m.w - 7, yy); ctx.closePath(); ctx.fill(); ctx.fillStyle = 'rgba(255,200,170,0.28)'; ctx.fillRect(m.x + 8, yy + 0.6, m.w - 16, 1.4); } put(sp('belT', 70, 14, 35, 11, HTDart.bellowsTop), x, y + 9); }
+    for (const m of st.bel) { const y = m.y, base = m.rest + 30, x = m.x + m.w / 2, H2 = base - y - 9; ctx.fillStyle = '#5b3a24'; rr(m.x + 1, base - 7, m.w - 2, 7, 2.5); ctx.fill(); QThings.bellows(m.x, y + 8, y + 8 + H2, m.w); put(sp('belT', 70, 14, 35, 11, HTDart.bellowsTop), x, y + 9); }
     // the hose from both bellows to the burner is a wire on the cliff's face; the balloon
     if (Cam.see(95 * T, 18 * T, 560)) this.drawBalloon(st, sp, put, false);
     Pickups.draw();
     // sails: behind the heroes, baskets with a front half in drawTop
     if (Cam.see(HTD.hub.x, HTD.hub.y, 760)) {
-      const Hb = HTD.hub, arm = sp('sail', 300, 84, 6, 8, HTDart.sail); for (let i = 0; i < 4; i++) put(arm, Hb.x, Hb.y, st.ang + i * Math.PI / 2);
-      ctx.fillStyle = '#4c2f20'; circle(Hb.x, Hb.y, 21); ctx.fill(); ctx.fillStyle = '#c98b4e'; circle(Hb.x, Hb.y, 17); ctx.fill(); ctx.fillStyle = '#ffc53d'; circle(Hb.x, Hb.y, 9); ctx.fill(); ctx.fillStyle = '#fff0b0'; circle(Hb.x + 2, Hb.y - 3, 3); ctx.fill();
-      for (const m of st.gon) { const x = m.x + m.w / 2; ctx.save(); ctx.translate(x, m.y - 46); ctx.rotate(st.tilt * (Math.PI * 0.72 + Math.sin(G.clock * 9 + m.i) * 0.25)); ctx.translate(0, 46); blitSprite(sp('roof', 104, 50, 52, 38, HTDart.roof), 0, -46); blitSprite(sp('gon', 98, 78, 49, 48, HTDart.gondola), 0, 0); ctx.restore(); }
+      // (the hub sits as far above HTD.hub as a basket hangs under its pin, so every basket hangs from the tip of its sail)
+      const Hb = HTD.hub, hy = Hb.y - 46, arm = sp('sail', 300, 84, 6, 8, HTDart.sail); for (let i = 0; i < 4; i++) put(arm, Hb.x, hy, st.ang + i * Math.PI / 2);
+      ctx.fillStyle = '#4c2f20'; circle(Hb.x, hy, 21); ctx.fill(); ctx.fillStyle = '#c98b4e'; circle(Hb.x, hy, 17); ctx.fill(); ctx.fillStyle = '#ffc53d'; circle(Hb.x, hy, 9); ctx.fill(); ctx.fillStyle = '#fff0b0'; circle(Hb.x + 2, hy - 3, 3); ctx.fill();
+      for (const m of st.gon) { const x = m.x + m.w / 2; ctx.save(); ctx.translate(x, m.y - 46); // flung outwards while the sails race
+        ctx.save(); ctx.rotate(Math.atan2(-Math.cos(m.a) * st.tilt, 1 - st.tilt + Math.sin(m.a) * st.tilt) + st.tilt * Math.sin(G.clock * 9 + m.i) * 0.08); ctx.translate(0, 46); blitSprite(sp('gon', 98, 78, 49, 48, HTDart.gondola), 0, 0); blitSprite(sp('roof', 104, 50, 52, 38, HTDart.roof), 0, -46); ctx.restore(); ctx.fillStyle = '#3a2a24'; circle(0, 0, 6); ctx.fill(); ctx.fillStyle = '#c9a35c'; circle(0, 0, 3.6); ctx.fill(); ctx.restore(); }
       // the brake rope from the buttons to the hub
-      ctx.strokeStyle = 'rgba(70,40,40,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(205.5 * T, gy - 6); ctx.quadraticCurveTo(208 * T, gy - 110, Hb.x - 30, Hb.y + 60); ctx.stroke(); if (st.spin < 0.7) { ctx.fillStyle = 'rgba(255,190,90,0.8)'; for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; circle(Hb.x + Math.cos(a) * 24, Hb.y + Math.sin(a) * 24, 1.6); ctx.fill(); } }
+      ctx.strokeStyle = 'rgba(70,40,40,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(205.5 * T, gy - 6); ctx.quadraticCurveTo(208 * T, gy - 110, Hb.x - 30, hy + 60); ctx.stroke(); if (st.spin < 0.7) { ctx.fillStyle = 'rgba(255,190,90,0.8)'; for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; circle(Hb.x + Math.cos(a) * 24, hy + Math.sin(a) * 24, 1.6); ctx.fill(); } }
     }
     if (st.chase === 'float' || st.chase === 'done') this.drawBale(st);
     Pools.draw();

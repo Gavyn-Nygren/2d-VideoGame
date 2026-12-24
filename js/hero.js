@@ -21,6 +21,8 @@
 'use strict';
 
 const HERO_LIMB = 4;                    // how much the legs lift the body
+// Who paints the parts: the functions below, or in a hand-drawn level (js/quill.js) the ones of QHero in js/quill-hero.js
+const heroArt = () => (Quill.on() ? QHero : HeroArt);
 const heroState = () => ({ ph: 0, t: -1, lean: 0, sway: 0, swv: 0, vy: 0, land: 0, idle: 0, skid: 0, breath: 0, wasGround: true });
 const _hero = [0, 1].map(heroState);
 const HERO_SKIN = [
@@ -80,8 +82,43 @@ function heroBodyPath(w, h) {
   ctx.bezierCurveTo(-x + 0.2, -h * 0.9, -x * 0.72, -h, 0, -h); ctx.closePath();
 }
 
+// how each part is painted: HeroArt.part(...), drawn at the origin of the part on the game's ctx
+const HeroArt = {
+  skin: HERO_SKIN, limb: heroLimb, foot: heroFoot, cloth: c => c,
+  shade(w) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); },
+  ear(s) {
+    ctx.fillStyle = s.mid; ctx.strokeStyle = s.edge; ctx.lineWidth = 1.7; circle(0, -1.5, 5.2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,196,214,0.75)'; circle(0, -1.3, 2.7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(-1.7, -3.6, 1.2); ctx.fill();
+  },
+  body(id, w, h, fs, s) {
+    // the body: lit from above on one side, warm bounce from the ground, a soft edge of its own colour
+    heroBodyPath(w, h);
+    const g = ctx.createRadialGradient(-w * 0.2, -h * 0.82, 1, 0, -h * 0.5, h * 0.82);
+    g.addColorStop(0, s.hi); g.addColorStop(0.42, s.mid); g.addColorStop(1, s.lo);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = s.belly; ctx.beginPath(); ctx.ellipse(fs * 1.2, -h * 0.16, w * 0.32, h * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,200,0.34)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-w * 0.38, -1.5); ctx.quadraticCurveTo(0, 0.4, w * 0.38, -1.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath(); ctx.ellipse(-w * 0.26, -h * 0.83, w * 0.13, h * 0.065, -0.65, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.ellipse(-w * 0.3, -h * 0.6, w * 0.11, h * 0.2, 0.1, 0, Math.PI * 2); ctx.fill();
+    if (id === 0) { ctx.fillStyle = 'rgba(150,50,20,0.25)'; for (const [u, v2] of [[-0.3, 0.2], [0.33, 0.3], [0.24, 0.12], [-0.14, 0.08], [0.36, 0.86]]) { circle(u * w, -h * v2, 0.6); ctx.fill(); } }
+    ctx.restore();
+    heroBodyPath(w, h); ctx.strokeStyle = s.edge; ctx.lineWidth = 1.9; ctx.stroke();
+  },
+  face: (...a) => heroFace(...a),
+  sprout(a, t, still) {
+    ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-0.6, -4, 0.8, -7.2); ctx.stroke();
+    ctx.strokeStyle = '#4fae70'; ctx.lineWidth = 1.5; ctx.stroke();
+    const leaf = (rot, L2, c1, c2) => { ctx.save(); ctx.translate(0.7, -7); ctx.rotate(rot + a.sway * 0.7 + Math.sin(t * 2.2) * 0.05 * still);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(L2 * 0.4, -L2 * 0.48, L2, -0.6); ctx.quadraticCurveTo(L2 * 0.5, L2 * 0.36, 0, 0); ctx.closePath();
+      ctx.fillStyle = c1; ctx.fill(); ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.strokeStyle = c2; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(1, -0.2); ctx.lineTo(L2 * 0.78, -0.6); ctx.stroke(); ctx.restore(); };
+    leaf(-0.38, 11, '#66cf87', '#b9f0c6'); leaf(-2.55, 7, '#4fb873', '#96e0ab');
+  },
+};
+
 function heroDraw(p) {
-  const id = p.id, s = HERO_SKIN[id], a = heroAnim(p), t = G.clock, f = p.face === 0 ? 0 : p.face < 0 ? -1 : 1, fs = f || 1;
+  if (ctx._c) { const g = ctx; ctx = g._c; try { heroDraw(p); } finally { ctx = g; } return; } // (called from inside Quill.live: the heroes have their own pen)
+  const id = p.id, K = heroArt(), s = K.skin[id], a = heroAnim(p), t = G.clock, f = p.face === 0 ? 0 : p.face < 0 ? -1 : 1, fs = f || 1;
   const of = p.outfit === undefined ? outfitNow() : p.outfit, look0 = of && of.looks[id], oo = look0 && { face: p.face, t, vx: p.vx };
   const pose = p.pose && (p._poseT === undefined || t - p._poseT < 0.05) ? p.pose : '';
   const sp = Math.abs(p.vx), air = !p.grounded && !pose, run = p.grounded && sp > 14 && !pose, stun = p.stun > 0;
@@ -90,9 +127,10 @@ function heroDraw(p) {
   const crouch = pose === 'crouch' ? 5 : a.land * 3.4;
   const w = p.w * p.sx + crouch * 0.35, h = p.h * p.sy - crouch * 0.6 + breath;
   const lift = legs ? Math.max(0.5, HERO_LIMB - crouch * 0.7) : 0;
+  const oc = K.cloth(ctx); // (the outfit's own painter)
   ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h); ctx.lineJoin = 'round'; if (p.rot) { ctx.translate(0, -p.h / 2); ctx.rotate(p.rot); ctx.translate(0, p.h / 2); }
   // the ground under them
-  if ((!air || !legs) && !p.noShade && !p.rot) { ctx.fillStyle = 'rgba(20,16,40,0.10)'; ctx.beginPath(); ctx.ellipse(0, 0.6, w * 0.85, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(20,16,40,0.22)'; ctx.beginPath(); ctx.ellipse(0, 0.2, w * 0.56, 2.8, 0, 0, Math.PI * 2); ctx.fill(); }
+  if ((!air || !legs) && !p.noShade && !p.rot) K.shade(w);
   const up = -lift - bob;
   // feet: a run cycle from the distance covered, tucked in the air, planted when still
   const foot = k => {
@@ -123,48 +161,30 @@ function heroDraw(p) {
   };
   const tilt = (air || run || a.skid > 0.02 ? a.lean : 0) * still - a.skid * 0.16 * Math.sign(p.vx || 1) + (p.tilt || 0);
   const far = fs > 0 ? 0 : 1;
-  const drawHand = k => { const q = hand(k), side = k ? 1 : -1; heroLimb(side * (w / 2 - 1.2), -h * (q[1] < -h * 0.6 ? 0.4 : 0.32), q[0], q[1], s, 2.8, 2.9); };
+  const drawHand = k => { const q = hand(k), side = k ? 1 : -1; K.limb(side * (w / 2 - 1.2), -h * (q[1] < -h * 0.6 ? 0.4 : 0.32), q[0], q[1], s, 2.8, 2.9); };
   ctx.save();
-  if (legs) { const q = far ? F1 : F0; heroFoot(q[0], q[1], q[2], s, fs); }
+  if (legs) { const q = far ? F1 : F0; K.foot(q[0], q[1], q[2], s, fs); }
   ctx.translate(0, up); ctx.rotate(tilt);
-  if (look0) outfitLayer(ctx, look0, 'back', id, 0, 0, w, h, oo);
+  if (look0) outfitLayer(oc, look0, 'back', id, 0, 0, w, h, oo);
   if (pose !== 'none') drawHand(far);
   // Bo's ears (over the hat when an outfit says so), Pip's sprout: both trail on a spring
   const hatLift = outfitLift(look0) * h / PH;
   const ears = () => { for (const sd of [-1, 1]) { ctx.save(); ctx.translate(sd * (w / 2 - 4), -h + 1.5); ctx.rotate(a.sway * 0.8 + clamp(-p.vy / 2600, -0.25, 0.25) * sd);
-    ctx.fillStyle = s.mid; ctx.strokeStyle = s.edge; ctx.lineWidth = 1.7; circle(0, -1.5, 5.2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,196,214,0.75)'; circle(0, -1.3, 2.7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.4)'; circle(-1.7, -3.6, 1.2); ctx.fill(); ctx.restore(); } };
+    K.ear(s, sd); ctx.restore(); } };
   if (id === 1 && !(look0 && look0.earsOver)) ears();
-  // the body: lit from above on one side, warm bounce from the ground, a soft edge of its own colour
-  heroBodyPath(w, h);
-  const g = ctx.createRadialGradient(-w * 0.2, -h * 0.82, 1, 0, -h * 0.5, h * 0.82);
-  g.addColorStop(0, s.hi); g.addColorStop(0.42, s.mid); g.addColorStop(1, s.lo);
-  ctx.fillStyle = g; ctx.fill();
-  ctx.save(); ctx.clip();
-  ctx.fillStyle = s.belly; ctx.beginPath(); ctx.ellipse(fs * 1.2, -h * 0.16, w * 0.32, h * 0.25, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,236,200,0.34)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-w * 0.38, -1.5); ctx.quadraticCurveTo(0, 0.4, w * 0.38, -1.5); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath(); ctx.ellipse(-w * 0.26, -h * 0.83, w * 0.13, h * 0.065, -0.65, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath(); ctx.ellipse(-w * 0.3, -h * 0.6, w * 0.11, h * 0.2, 0.1, 0, Math.PI * 2); ctx.fill();
-  if (id === 0) { ctx.fillStyle = 'rgba(150,50,20,0.25)'; for (const [u, v2] of [[-0.3, 0.2], [0.33, 0.3], [0.24, 0.12], [-0.14, 0.08], [0.36, 0.86]]) { circle(u * w, -h * v2, 0.6); ctx.fill(); } }
-  ctx.restore();
-  heroBodyPath(w, h); ctx.strokeStyle = s.edge; ctx.lineWidth = 1.9; ctx.stroke();
-  if (look0) outfitLayer(ctx, look0, 'body', id, 0, 0, w, h, oo);
-  heroFace(p, a, w, h, fs, { stun, air, run, pose });
-  if (look0) outfitLayer(ctx, look0, 'head', id, 0, 0, w, h, oo);
+  K.body(id, w, h, fs, s, p);
+  if (look0) outfitLayer(oc, look0, 'body', id, 0, 0, w, h, oo);
+  K.face(p, a, w, h, fs, { stun, air, run, pose });
+  if (look0) outfitLayer(oc, look0, 'head', id, 0, 0, w, h, oo);
   if (id === 0) {
     ctx.save(); ctx.translate(0, -h - hatLift + (hatLift ? 1 : 0.6)); ctx.rotate(a.sway + clamp(p.vy / 2400, -0.3, 0.3) * 0.6);
-    ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-0.6, -4, 0.8, -7.2); ctx.stroke();
-    ctx.strokeStyle = '#4fae70'; ctx.lineWidth = 1.5; ctx.stroke();
-    const leaf = (rot, L2, c1, c2) => { ctx.save(); ctx.translate(0.7, -7); ctx.rotate(rot + a.sway * 0.7 + Math.sin(t * 2.2) * 0.05 * still);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(L2 * 0.4, -L2 * 0.48, L2, -0.6); ctx.quadraticCurveTo(L2 * 0.5, L2 * 0.36, 0, 0); ctx.closePath();
-      ctx.fillStyle = c1; ctx.fill(); ctx.strokeStyle = '#2c6b42'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.strokeStyle = c2; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(1, -0.2); ctx.lineTo(L2 * 0.78, -0.6); ctx.stroke(); ctx.restore(); };
-    leaf(-0.38, 11, '#66cf87', '#b9f0c6'); leaf(-2.55, 7, '#4fb873', '#96e0ab');
+    K.sprout(a, t, still);
     ctx.restore();
   } else if (look0 && look0.earsOver) { ctx.save(); ctx.translate(0, -hatLift); ears(); ctx.restore(); }
   if (pose !== 'none') drawHand(1 - far);
-  if (look0) outfitLayer(ctx, look0, 'front', id, 0, 0, w, h, oo);
+  if (look0) outfitLayer(oc, look0, 'front', id, 0, 0, w, h, oo);
   ctx.restore();
-  if (legs) { const q = far ? F0 : F1; heroFoot(q[0], q[1], q[2], s, fs); }
+  if (legs) { const q = far ? F0 : F1; K.foot(q[0], q[1], q[2], s, fs); }
   if (stun) { // dizzy stars, above any hat
     const sy = up - h - 9 - outfitLift(look0) * h / PH * 0.6;
     for (let i = 0; i < 3; i++) { const q = t * 7 + i * 2.1, z = Math.sin(q); ctx.globalAlpha = 0.65 + 0.35 * z; ctx.fillStyle = C.gold; flagStarPath(Math.cos(q) * 13, sy + z * 3.2, 3 + z * 0.7); ctx.fill(); ctx.strokeStyle = '#9a6a10'; ctx.lineWidth = 0.8; ctx.stroke(); }
@@ -177,14 +197,21 @@ function heroDraw(p) {
   ctx.restore();
 }
 
+// how they feel about what they do
+function heroMood(p, a, st) {
+  return p.mood || (st.stun ? 'dizzy' : st.pose === 'cheer' ? 'happy' : st.pose === 'push' || st.pose === 'pull' ? 'fierce' : st.air ? (p.vy > 380 ? 'scared' : p.vy < -120 ? 'wow' : '') : a.skid > 0.5 ? 'fierce' : st.run && Math.abs(p.vx) > 150 ? 'happy' : a.idle > 14 ? 'sleepy' : '');
+}
+// eyes look ahead; a hero with nothing to do looks at the partner now and then
+function heroGaze(p, a) {
+  if (p.gaze) return p.gaze;
+  if (a.idle > 2 && Math.sin(G.clock * 0.7 + p.id * 2) > 0.1) {
+    const o = G.players[1 - p.id]; if (o && o.alive !== false && o !== p) { const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1; return [dx / d, dy / d]; }
+  }
+  return [p.face * 0.9, clamp(p.vy / 500, -0.8, 0.8)];
+}
 function heroFace(p, a, w, h, fs, st) {
   const t = G.clock, id = p.id, s = HERO_SKIN[id];
-  const mood = p.mood || (st.stun ? 'dizzy' : st.pose === 'cheer' ? 'happy' : st.pose === 'push' || st.pose === 'pull' ? 'fierce' : st.air ? (p.vy > 380 ? 'scared' : p.vy < -120 ? 'wow' : '') : a.skid > 0.5 ? 'fierce' : st.run && Math.abs(p.vx) > 150 ? 'happy' : a.idle > 14 ? 'sleepy' : '');
-  // eyes look ahead; a hero with nothing to do looks at the partner now and then
-  let gx = p.face * 0.9, gy = clamp(p.vy / 500, -0.8, 0.8);
-  if (p.gaze) { gx = p.gaze[0]; gy = p.gaze[1]; } else if (a.idle > 2 && Math.sin(t * 0.7 + id * 2) > 0.1) {
-    const o = G.players[1 - id]; if (o && o.alive !== false && o !== p) { const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1; gx = dx / d; gy = dy / d; }
-  }
+  const mood = heroMood(p, a, st), [gx, gy] = heroGaze(p, a);
   const lx = p.face * 2.6, ey = -h * 0.6 + clamp(p.vy / 300, -1.4, 1.4), scared = mood === 'scared' || mood === 'wow';
   ctx.lineCap = 'round';
   // cheeks

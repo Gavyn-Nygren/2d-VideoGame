@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -81,7 +81,11 @@ const Terra = {
   // Nearest first: the ring just past the picture, then further out while there is room to keep it
   ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back) {
     const t0 = performance.now(), J = this.job;
-    if (J) { if (J.back !== !!back) return; do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3); return; }
+    if (J) {
+      if (J.back !== !!back || this.rest-- > 0) return;
+      do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3);
+      this.rest = Quill.on() ? Math.min(5, Math.floor((performance.now() - t0) / 5)) : 0; return; // (one step of a hand-drawn ground takes longer: a few frames of rest after it)
+    }
     if (!Cam.on) return;
     for (let r = 1; r <= 4; r++) {
       if (r > 1 && this.painted > this.max * 0.75) return;
@@ -372,6 +376,8 @@ const Terra = {
   // ----- the wall behind (def.back)
   backAt(x, y) { const b = G.level.def.back, r = b && b[clamp(y, 0, b.length - 1)]; const ch = r && r[clamp(x, 0, r.length - 1)]; return ch && ch !== '.' && ch !== ' ' ? ch : ''; },
   drawBack() { if (G.level.def.back && !artPlain()) this.draw(true); },
+  // the inside of a piece, in steps where its painter has any (js/quill-land.js)
+  *bodySteps(c, t, a, e, b, f, S) { this.body(c, t, a, e, b, f, S); },
   *paintBack(c, X0, Y0) {
     const B = (x, y) => !!this.backAt(x, y), a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1, kinds = new Set();
     for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) { const k = this.backAt(x, y); if (k) kinds.add(k); }
@@ -381,7 +387,7 @@ const Terra = {
       for (const n of ['col', 'col2', 'stone']) t[n] = hexOf(t[n]);
       c.save(); this.outline(c, a, e, b, f, (x, y) => this.backAt(x, y) === k, 8, 1.5); c.clip();
       c.fillStyle = t.col; c.fillRect(a * T, e * T, (b - a + 1) * T, (f - e + 1) * T);
-      this.body(c, t, a, e, b, f, B); c.restore();
+      yield* this.bodySteps(c, t, a, e, b, f, B); c.restore();
       // it falls into shadow just inside its rim
       const dk = hexOf(t0.deep); for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) if (this.backAt(x, y)) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!this.backAt(x + dx, y + dy)) {
         const X = x * T, Y = y * T, D = 15, x2 = dx > 0 ? X + T - D : X, y2 = dy > 0 ? Y + T - D : Y, g = c.createLinearGradient(dx > 0 ? X + T : X, dy > 0 ? Y + T : Y, dx > 0 ? X + T - D : dx < 0 ? X + D : X, dy > 0 ? Y + T - D : dy < 0 ? Y + D : Y);

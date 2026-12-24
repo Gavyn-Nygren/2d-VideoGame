@@ -70,7 +70,7 @@ const OrchardKit = {
     c.save(); c.clip(); for (let j = 0; j < 6; j++) for (let i = 0; i < 11; i++) { c.fillStyle = (i + j) & 1 ? 'rgba(70,36,20,0.4)' : 'rgba(255,226,170,0.22)'; c.fillRect(x - s * 0.52 + i * s * 0.1, y - s * 0.56 + j * s * 0.1, s * 0.09, s * 0.08); } c.restore();
     c.fillStyle = '#6b4426'; rrOn(c, x - s * 0.54, y - s * 0.61, s * 1.08, s * 0.1, s * 0.05); c.fill(); c.fillStyle = '#e3ad69'; c.fillRect(x - s * 0.5, y - s * 0.6, s, s * 0.03);
   },
-  apple(c, x, y, r, col) {
+  apple(c, x, y, r, col) { if (Quill.on()) return QThings.fruit(c, x, y, r, Quill.pure ? col : Quill.tone(col));
     c.save(); c.translate(x, y); const lobes = (k, dx, dy) => { c.beginPath(); c.moveTo(dx, dy - r * 0.72 * k); c.bezierCurveTo(dx + r * 0.5 * k, dy - r * 1.12 * k, dx + r * 1.12 * k, dy - r * 0.7 * k, dx + r * k, dy); c.bezierCurveTo(dx + r * 0.95 * k, dy + r * 0.7 * k, dx + r * 0.42 * k, dy + r * 1.05 * k, dx, dy + r * 0.86 * k); c.bezierCurveTo(dx - r * 0.42 * k, dy + r * 1.05 * k, dx - r * 0.95 * k, dy + r * 0.7 * k, dx - r * k, dy); c.bezierCurveTo(dx - r * 1.12 * k, dy - r * 0.7 * k, dx - r * 0.5 * k, dy - r * 1.12 * k, dx, dy - r * 0.72 * k); c.closePath(); };
     c.fillStyle = Brush.dark(col, 0.45); lobes(1.05, 0, 0); c.fill();
     const g = c.createRadialGradient(r * 0.3, -r * 0.42, r * 0.05, 0, 0, r * 1.15); g.addColorStop(0, Brush.lite(col, 0.5)); g.addColorStop(0.35, col); g.addColorStop(1, Brush.dark(col, 0.38)); c.fillStyle = g; lobes(0.98, 0, 0); c.fill();
@@ -88,12 +88,14 @@ const OrchardKit = {
 const RuinKit = {
   // a slender step-pyramid temple with a lit window or two
   temple(c, x, y, s, col, lit, seed = 1) {
+    if (Quill.on()) return DrawnKit.temple(Quill.raw(c), x, y, s, hexOf(QB.T(col)), lit, seed);
     const R = Brush.rng(seed + 60), n = 5; for (let i = 0; i < n; i++) { const w = s * (0.62 - i * 0.1), h = s * 0.17, yy = y - i * h; const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, Brush.dark(col, 0.3)); g.addColorStop(0.75, col); g.addColorStop(1, Brush.lite(col, 0.25)); c.fillStyle = g; c.fillRect(x - w, yy - h, w * 2, h + 1); c.fillStyle = Brush.a(Brush.lite(col, 0.5), 0.5); c.fillRect(x - w - 2, yy - h, w * 2 + 4, 2); c.fillStyle = Brush.a(Brush.dark(col, 0.5), 0.35); for (let k = 0; k < 7 - i; k++) { const q = x - w * 0.8 + k * w * 1.6 / (6 - i || 1); c.fillRect(q - s * 0.018, yy - h * 0.75, s * 0.036, h * 0.62); } }
     c.fillStyle = Brush.dark(col, 0.55); c.fillRect(x - s * 0.05, y - s * 0.17, s * 0.1, s * 0.17); for (let i = 0; i < 3; i++) { c.fillStyle = Brush.a(i & 1 ? '#8ecbff' : lit, 0.8); circleOn(c, x + (i - 1) * s * 0.11, y - s * (0.6 + (i === 1 ? 0.13 : 0)), s * 0.016); c.fill(); }
     for (let i = 0; i < 16; i++) { c.fillStyle = Brush.a(R.pick(['#4f8a6a', '#3d7460']), 0.7); circleOn(c, x + R(-0.6, 0.6) * s, y - R(0, 0.75) * s * (1 - Math.abs(R(-0.3, 0.3))), R(0.012, 0.034) * s); c.fill(); }
   },
   // a broken arch with roots over it
   arch(c, x, y, s, col, seed = 1) {
+    if (Quill.on()) return DrawnKit.arch(Quill.raw(c), x, y, s, col, seed);
     const R = Brush.rng(seed + 9); for (const d of [-1, 1]) { const h = d < 0 ? s : s * 0.86; Brush.stones(c, x + d * s * 0.36 - s * 0.1, y - h, s * 0.2, h, col, seed + d, { round: true, moss: 1.4, row: s * 0.1 }); }
     c.save(); c.beginPath(); c.arc(x, y - s * 0.84, s * 0.48, Math.PI, Math.PI * 1.78); c.arc(x, y - s * 0.84, s * 0.27, Math.PI * 1.78, Math.PI, true); c.closePath(); c.clip(); Brush.stones(c, x - s * 0.5, y - s * 1.34, s, s * 0.54, col, seed + 5, { round: true, moss: 2, row: s * 0.1 }); c.restore();
     for (let i = 0; i < 26; i++) { const a = R(3.2, 5.4), q = s * R(0.42, 0.52), px = x + Math.cos(a) * q, py = y - s * 0.84 + Math.sin(a) * q; c.strokeStyle = Brush.a('#3c6b50', 0.8); c.lineWidth = 1.6; const l = R(0.06, 0.36) * s; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + R(-4, 4), py + l / 2, px + R(-3, 3), py + l); c.stroke(); for (let k = 0; k < l; k += 7) Brush.leaf(c, px + R(-2, 2), py + k, R(5, 9), R(0.6, 2.5), R.pick(['#4f8a5c', '#6aa568', '#3d7458'])); }

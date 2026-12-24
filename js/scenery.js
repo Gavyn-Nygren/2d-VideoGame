@@ -327,7 +327,8 @@ function drawLife(kind) {
         else { ctx.strokeStyle = 'rgba(40,36,66,0.5)'; ctx.lineWidth = 1.5; wing(); }
       }
     }
-  } else if (kind === 'flies') {
+  } else if (kind === 'flies' && Quill.on()) QThings.flies(t);
+  else if (kind === 'flies') {
     // butterflies: each keeps to its own patch, wandering in slow loops with quick wing beats
     const cols = ['255,236,150', '255,190,214', '255,255,255', '190,226,255'], cam = (G.camX || 0) * 0.8;
     for (let i = 0; i < 4; i++) {

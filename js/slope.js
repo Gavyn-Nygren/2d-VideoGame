@@ -43,12 +43,12 @@ const Slope = {
     const edge = (off = 0, s = 6) => { const n = Math.max(1, Math.ceil((R - L) / s)); for (let i = 0; i <= n; i++) { const x = L + (R - L) * i / n; let y = f(x) + off; if (openL && x < q.x0 + 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (x - q.x0)) ** 2)); if (openR && x > q.x1 - 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (q.x1 - x)) ** 2)); c.lineTo(x, y); } };
     c.lineCap = 'round'; c.lineJoin = 'round'; c.save();
     c.beginPath(); edge(); for (let y = f(R) + 12, k = 0; y < hi; y += 13, k++) c.lineTo(R + (openR ? Math.sin(k * 2.3 + R) * 2.4 : 0), y); c.lineTo(R, hi + 5); c.lineTo(L, hi + 5); for (let y = hi, k = 0; y > f(L) + 12; y -= 13, k++) c.lineTo(L + (openL ? Math.sin(k * 1.9 + L) * 2.4 : 0), y); c.closePath(); c.fillStyle = t.col; c.fill(); c.clip();
-    Terra.body(c, t, Math.floor(a / T) - 1, Math.floor(lo / T), Math.ceil(b / T) + 1, Math.ceil(hi / T), () => true);
+    Terra.body(c, t, Math.floor(a / T) - 1, Math.floor(lo / T), Math.ceil(b / T) + 1, Math.ceil(hi / T), () => true, f);
     // darker the deeper it goes, whatever the ground does
-    for (let x = Math.floor(L / 6) * 6; x < R; x += 6) { const y = f(clamp(x + 3, q.x0, q.x1)), g = c.createLinearGradient(0, y, 0, y + 170); g.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); g.addColorStop(0.14, rgbaOf(hexOf(t.deep), 0.1)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0.74)); c.fillStyle = g; c.fillRect(x, y - 2, 6.3, hi - y + 4); }
+    if (Quill.on()) QLand.sink(c, f, t, L, R, hi); else for (let x = Math.floor(L / 6) * 6; x < R; x += 6) { const y = f(clamp(x + 3, q.x0, q.x1)), g = c.createLinearGradient(0, y, 0, y + 170); g.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); g.addColorStop(0.14, rgbaOf(hexOf(t.deep), 0.1)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0.74)); c.fillStyle = g; c.fillRect(x, y - 2, 6.3, hi - y + 4); }
     for (const [o, x, s] of [[openL, q.x0, 1], [openR, q.x1, -1]]) if (o) { const g = c.createLinearGradient(x, 0, x + s * 26, 0); g.addColorStop(0, rgbaOf(hexOf(s > 0 ? t.deep : tTint(t.stone, 0.4)), 0.4)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0)); c.fillStyle = g; c.fillRect(Math.min(x, x + s * 26), lo, 26, hi - lo); }
     c.restore();
-    if (t.top !== 'none') this.cover(c, q, t, L, R);
+    if (t.top === 'grass' && Quill.on()) QLand.hillGrass(c, f, t, L, R, openL, openR); else if (t.top !== 'none') this.cover(c, q, t, L, R);
     if (q.deco) for (let k = Math.floor(L / 30); k * 30 < R; k++) { const h = hash(k, 611), x = k * 30 + h % 26; if (x > q.x0 + 16 && x < q.x1 - 16) { c.save(); q.deco(c, x, f(x), h); c.restore(); } }
   },
   cover(c, q, t, L, R) {

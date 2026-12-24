@@ -38,10 +38,10 @@ const HUD = {
       if (!q || q.seen !== G.clock) return;
       low = 74 + i * 34 * big;
       q.pop = Math.max(0, q.pop - dt * 3.4);
-      const s = String(q.v) + (q.total ? ' / ' + q.total : ''); ctx.font = `${16 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
+      const s = String(q.v) + (q.total ? ' / ' + q.total : ''); const face = Quill.on() ? 'body' : 'display'; ctx.font = face === 'body' ? `700 ${17 * big}px "Atkinson Hyperlegible", system-ui, sans-serif` : `${16 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const w = ctx.measureText(s).width + 58 * big, y = 46 + i * 34 * big, h = 28 * big, x = pill(W - this.right, y, w, h, 'right'), z = 1 + 0.3 * Math.sin(q.pop * Math.PI);
       ctx.save(); ctx.translate(x + 20 * big, y + h / 2); ctx.scale(z * big, z * big); q.draw(ctx, 0, 0); ctx.restore();
-      text(s, W - this.right - 14 * big, y + h / 2 + 0.5, 16 * big, q.pop > 0 ? C.gold : C.paper, 'right');
+      text(s, W - this.right - 14 * big, y + h / 2 + 0.5, (face === 'body' ? 17 : 16) * big, q.pop > 0 ? C.gold : C.paper, 'right', face);
     });
     this.low = low;
     // arrows over places
@@ -87,7 +87,9 @@ const HUD = {
         const hw = Math.max(136, sw, ctx.measureText(c.title).width / 2); c.box = { x0: W / 2 - hw, x1: W / 2 + hw, y0: 100, y1: c.sub ? 184 : 160 }; // (pop-up words keep clear of it: js/fx.js)
         ctx.save(); ctx.translate(0, c.sub ? 10 : 4); ctx.scale(1, 0.2); const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 340); g.addColorStop(0, 'rgba(14,16,22,0.4)'); g.addColorStop(0.3, 'rgba(14,16,22,0.3)'); g.addColorStop(0.65, 'rgba(14,16,22,0.11)'); g.addColorStop(1, 'rgba(14,16,22,0)'); ctx.fillStyle = g; ctx.fillRect(-340, -340, 680, 680); ctx.restore();
         bigText(c.title, 0, 0, 38, '#fff6e2', 0.86 + 0.14 * e);
-        ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore();
+        // (drawn by hand: a pen flourish instead of the straight rule)
+        if (Quill.on()) { const L1 = [], L2 = []; for (const s of [-1, 1]) { const w = 126 * e, P = [], Q = []; for (let i = 0; i <= 12; i++) { const v = i / 12; P.push(s * (13 + w * v), 25 + Math.sin(v * 5.6) * 2.6 * (1 - v * 0.4)); if (i < 8) Q.push(s * (19 + w * v * 0.8), 25 - Math.sin(v * 5.6) * 3.4 * (1 - v)); } const c0 = [13 + w, 25 + Math.sin(5.6) * 1.6]; for (let i = 1; i <= 7; i++) P.push(s * (c0[0] + Math.sin(i * 0.8) * 5), c0[1] - 5 + Math.cos(i * 0.8) * 5 * (1 - i * 0.07)); L1.push(P); L2.push(Q); } for (const [w, col] of [[5.4, 'rgba(36,25,22,0.85)'], [2.6, '#e3b45c']]) { Quill.lines(ctx, L1, w, col, { smooth: true, wob: 0, seed: 2, a: 0.15, b: 0.6 }); Quill.lines(ctx, L2, w * 0.66, col, { smooth: true, wob: 0, seed: 3, a: 0.2, b: 0.8 }); } ctx.fillStyle = '#241916'; ctx.beginPath(); ctx.moveTo(0, 17); ctx.lineTo(8, 25); ctx.lineTo(0, 33); ctx.lineTo(-8, 25); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#e3b45c'; ctx.beginPath(); ctx.moveTo(0.4, 19.6); ctx.lineTo(5.4, 25); ctx.lineTo(-0.3, 30.2); ctx.lineTo(-5.3, 24.7); ctx.closePath(); ctx.fill(); }
+        else { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, 24); ctx.lineTo(s * (12 + 118 * e), 24); ctx.stroke(); } ctx.fillStyle = C.gold; ctx.save(); ctx.translate(0, 24); ctx.rotate(0.785 + e * 1.57); ctx.fillRect(-3.4, -3.4, 6.8, 6.8); ctx.restore(); }
         if (c.sub) { ctx.font = '700 16px "Atkinson Hyperlegible", system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(14,16,22,0.85)'; ctx.strokeText(c.sub, 0, 43); text(c.sub, 0, 43, 16, '#fff3d8', 'center', 'body'); }
         ctx.restore();
       }

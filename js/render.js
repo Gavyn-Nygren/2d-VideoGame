@@ -231,13 +231,15 @@ function artSprite(key, w, h, ox, oy, paint, k) {
   const sc = Math.max(1, Math.min(3, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   if (kk !== 1) key += '|x' + kk;
+  const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
   let sp = _sprites.get(key);
   if (!sp) {
+    if (drawn && Quill.later()) return Quill.none; // (the level is just opening, or this is not in the picture yet: painted a frame or two later)
     if (_sprites.size > 3000) _sprites.clear();
     // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
     const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2);
     sp = document.createElement('canvas'); sp.width = Math.ceil(px + (w - ox) * s2); sp.height = Math.ceil(py + (h - oy) * s2);
-    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); paint(c);
+    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
     sp.px = px; sp.py = py; sp.k = kk;
     _sprites.set(key, sp);
   }
@@ -895,6 +897,7 @@ function drawSwitchTile(ch, x, y) {
   const s = G.level.sw[ch], col = LETTER_COL[s.plate] || C.gold;
   if (s.type === 'gate') {
     const a = s.anim; // 0 closed, 1 open
+    if (Quill.on()) { QThings.gate(ch, x, y, a); return; }
     if (!artPlain()) { drawGateRich(ch, x, y, col, a); return; }
     if (a < 0.99) {
       ctx.save(); ctx.globalAlpha = 1 - a * 0.85;
@@ -1043,6 +1046,7 @@ function drawPlateRich(pl) {
   } else { ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x + 6, top - 0.2, T - 12, 0.6); }
 }
 function drawPlate(pl) {
+  if (Quill.on()) return QThings.plate(pl);
   if (!artPlain()) return drawPlateRich(pl);
   const x = pl.x * T, y = pl.y * T, col = LETTER_COL[pl.letter] || C.gold;
   const plain = artPlain();
@@ -1056,6 +1060,7 @@ function drawPlate(pl) {
   if (!plain && !pl.down) { ctx.fillStyle = 'rgba(255,255,255,' + (0.18 + 0.12 * Math.sin(G.clock * 3 + x)) + ')'; ctx.beginPath(); ctx.ellipse(x + T / 2, top - 1, 9, 3, 0, 0, Math.PI * 2); ctx.fill(); }
 }
 function drawDoor(d) {
+  if (Quill.on()) return QThings.door(d);
   if (!artPlain()) return drawDoorRich(d);
   const L = G.level, locked = L.key && !L.key.got;
   const { x, y, w, h } = d;
@@ -1201,6 +1206,7 @@ function drawKey(k) {
   ctx.restore();
 }
 function drawFlag(f) {
+  if (Quill.on()) return QThings.flag(f);
   if (!artPlain()) return drawFlagRich(f);
   const x = f.x + 15, base = f.y + T;
   const plain = artPlain();
@@ -1415,6 +1421,7 @@ function drawPlayer(p) {
 function pill(x, y, w, h, align) {
   const px = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
   if (artPlain()) { ctx.fillStyle = 'rgba(23,25,29,0.8)'; rr(px, y, w, h, h / 2); ctx.fill(); return px; }
+  if (Quill.on()) { Quill.tag(px, y, w, h); return px; }
   // dark glass: a soft drop shadow, a body that is lighter at the top, a bright hairline along its upper edge
   ctx.fillStyle = 'rgba(8,9,14,0.2)'; rr(px - 1, y + 1, w + 2, h + 2.5, h / 2 + 1); ctx.fill();
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(52,56,66,0.78)'); g.addColorStop(0.5, 'rgba(28,31,37,0.8)'); g.addColorStop(1, 'rgba(17,19,24,0.84)');
@@ -1736,7 +1743,7 @@ function bigText(str, x, y, size, col, scale = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   ctx.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  ctx.lineWidth = size * 0.16; ctx.strokeStyle = C.ink; ctx.strokeText(str, 0, 0);
+  ctx.lineWidth = size * (Quill.on() ? 0.13 : 0.16); ctx.strokeStyle = Quill.on() ? '#241916' : C.ink; ctx.strokeText(str, 0, 0);
   ctx.fillStyle = col; ctx.fillText(str, 0, 0);
   ctx.restore();
 }
@@ -1947,14 +1954,18 @@ function drawIntroJobs(a, def) {
 
 // a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
 // standing on posts with { post: true } (then y is the ground)
-function drawSigns(L) {
+// (over: the signs that a level draws itself, in front of something of its own)
+function drawSigns(L, over) {
   for (const sg of L.def.signs || []) {
+    if (!!sg.over !== !!over) continue;
     if (!isFinite(sg.x) || !isFinite(sg.y)) continue; // (24-3 keeps signs of its own here)
     if (artPlain()) { ctx.font = '17px "Lilita One", "Arial Rounded MT Bold", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(28,26,54,0.5)'; ctx.fillText(sg.text, sg.x, sg.y); continue; }
     const lines = String(sg.text).split('\n'), fs = sg.size || 15;
     ctx.font = fs + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif';
     const w = Math.ceil(Math.max(...lines.map(s => ctx.measureText(s).width)) / 8) * 8 + 30, h = lines.length * (fs + 4) + 15, wood = C.signWood || '#a8703f';
-    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : ''), w + 12, h + (sg.post ? 34 : 12), w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0 }, w), 2);
+    // (drawn by hand, each post goes down to the ground it stands on: a sign can stand on a step)
+    const feet = sg.post && Quill.on() ? [-1, 1].map(s => { const c = Math.floor((sg.x + s * w * 0.34) / T); let r = Math.floor((sg.y + 2) / T), n = 0; while (n < 4 && tile(c, r) !== '#') { r++; n++; } return n < 4 ? n * T : 0; }) : null, low = feet ? Math.max(...feet) : 0;
+    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : '') + (low ? feet : ''), w + 12, h + (sg.post ? 34 : 12) + low, w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0, feet }, w), 2);
     ctx.save(); ctx.translate(sg.x, sg.post ? sg.y - 24 - h / 2 : sg.y);
     if (!sg.post) {
       // the ropes go up to whatever is over the board
@@ -1976,6 +1987,7 @@ function render(dt) {
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
   K3D.leave(); // (does nothing unless a 3D scene was up)
   if (G.mode === 'title') { Lumen.begin(); TitleScene.render(dt || 0); return; } // the view over the worlds behind the title and menus (js/title-scene.js)
+  Quill.opening();
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
@@ -2033,6 +2045,7 @@ function render(dt) {
   if (G.mode !== 'title') drawHook('printPage');
   if (G.mode !== 'title') { drawHUD(); HUD.draw(dt || 0); drawMatchOverlay(); drawIntro(); }
   ctx.restore();
+  Quill.ahead();
 }
 // Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
 function drawParticlesPlain() {

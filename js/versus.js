@@ -41,7 +41,7 @@ function hook(name, ...args) {
   }
 }
 // drawing hooks get their own canvas state, so a hook that throws (or forgets a restore) can't spoil the rest of the frame
-function drawHook(name) { if (!G.lmode || !G.lmode[name]) return; ctx.save(); hook(name); ctx.restore(); }
+function drawHook(name) { if (!G.lmode || !G.lmode[name]) return; ctx.save(); Quill.live(() => hook(name)); ctx.restore(); } // (Quill.live: ink on what a hand-drawn level draws each frame; does nothing elsewhere)
 // A fresh act press (p.pendingAct) the mode doesn't use expires after ACT_BUFFER seconds of live play, like a
 // buffered jump, so a press made when it meant nothing can't fire seconds later.
 const ACT_BUFFER = 0.12;

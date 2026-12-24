@@ -36,24 +36,24 @@ const BC_LAND = Land.make(500, 74, m => {
   const LV = LEVELS.find(l => l.name === 'Rope, Chain & Bungee');
   for (const k of ['map', 'signs', 'medals', 'switches', 'rooms', 'title']) delete LV[k];
   Object.assign(LV, BC_LAND, {
-    mode: 'bigclimb', big: true, respawn: 'safe', recordName: 'Rope, Chain & Bungee 2', ownArt: '=', outfit: 'climbers', passPartners: true, cord: 'rope', tether: BC.len.rope,
+    mode: 'bigclimb', drawn: true, big: true, respawn: 'safe', recordName: 'Rope, Chain & Bungee 2', ownArt: '=', outfit: 'climbers', passPartners: true, cord: 'rope', tether: BC.len.rope,
     cam: { zoom: 1.34, min: 0.72, look: 110, pad: [180, 120], y: 0.6, leash: false },
     theme: {
-      scene: 'alps', look: { day: 1, dayCol: '#f4f8ff', sunCol: '#fff0c4', rays: 0.2, mist: 0.08, mistCol: '#dcebf8', shadowTint: '#22335e' },
-      terrain: { base: 'meadow', body: 'rock', col: '#8f8b96', col2: '#6c6a7c', deep: '#2b2a44', stone: '#b9b5bd', grass: '#79c456', grass2: '#357f45', by: [
-        [160, { col: '#8894a8', col2: '#66718c', deep: '#26304e', stone: '#b4c0d0', grass: '#a5c777', grass2: '#5b8a62' }],
-        [208, { col: '#7f98bd', col2: '#617ba6', deep: '#24345e', stone: '#b2c8e2', top: 'snow', grass: '#ffffff', grass2: '#bcd7f0', flowers: [], under: 'icicles' }],
-        [464, { col: '#9a6540', col2: '#7d4d31', deep: '#4a2c38', stone: '#a8917c', body: 'earth' }]] },
+      scene: 'alps', look: { day: 1, dayCol: '#f6f4ea', sunCol: '#ffeec2', rays: 0.2, mist: 0.08, mistCol: '#dfe6e2', shadowTint: '#2a3444', bloom: 0.3 }, water: { top: '#a4bfc0', mid: '#54808c', deep: '#1f3a48' },
+      terrain: { base: 'meadow', body: 'rock', cut: 'cliff', pure: true, col: '#a29d94', col2: '#7d7a76', deep: '#343539', stone: '#c4beb1', grass: '#8a9a48', grass2: '#4d6632', by: [
+        [160, { col: '#98a0a4', col2: '#747c84', deep: '#303844', stone: '#bcc2c0', grass: '#9ca468', grass2: '#5f7450' }],
+        [208, { col: '#92a1ae', col2: '#6f7f90', deep: '#2d3a4a', stone: '#bdc8ce', top: 'snow', grass: '#f6f4ea', grass2: '#b4c4d0', flowers: [], under: 'icicles' }],
+        [464, { col: '#93694a', col2: '#73503a', deep: '#3a2622', stone: '#a5937c', body: 'earth', seams: [466] }]] },
     },
     tip: 'You are tied together. Hold your friend, swing your friend, fling your friend.',
     signs: [
       { x: 12.6 * T, y: 46 * T, text: 'Old bridge.\nDon’t stop!', post: true },
       { x: 26 * T, y: 46 * T, text: 'Jump\ntogether', post: true, size: 19 },
       { x: 66.6 * T, y: 48 * T, text: 'One down,\none up', post: true },
-      { x: 88 * T, y: 39 * T, text: 'Hold your friend\nout for the crank', post: true },
+      { x: 86.6 * T, y: 39 * T, text: 'Hold your friend\nout for the crank', post: true },
       { x: 156 * T, y: 31 * T, text: 'Jump at the bottom\nof a bounce', post: true },
       { x: 180.6 * T, y: 28 * T, text: 'Walk apart, then\njump: TWANG!', post: true },
-      { x: 248 * T, y: 17 * T, text: 'Please do not\nring the bell', post: true },
+      { x: 247.4 * T, y: 17 * T, text: 'Please do not\nring the bell', post: true },
     ],
   });
 })();
@@ -79,7 +79,7 @@ Object.assign(Sfx.extra, {
   bcRumble() { this.noise(0.5, { f: 170, to: 110, vol: 0.09 }); this.tone(46, 0.5, 'sine', 0.07, 40); },
   bcPoof() { this.noise(0.3, { f: 900, to: 200, vol: 0.1 }); },
 });
-PICKUP_ART.edelweiss = (c, t) => BCart.flower(c, 0, 0, 11, Math.sin(t * 1.6) * 0.16);
+PICKUP_ART.edelweiss = (c, t) => { c.save(); c.rotate(Math.sin((t || 0) * 1.6) * 0.16); QThings.pickup('edelweiss', c, 0); c.restore(); };
 
 MODES.bigclimb = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move and swing <kbd>W</kbd> jump and climb <kbd>S</kbd> drop', bo: '<kbd>←</kbd><kbd>→</kbd> move and swing <kbd>↑</kbd> jump and climb <kbd>↓</kbd> drop' },

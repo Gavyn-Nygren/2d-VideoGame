@@ -41,11 +41,14 @@ balloon your friend pumps up, a giant hay bale chasing both of you down two lane
    Big moments get weight: shake, slow motion (`G.slow`), a roar.
 7. *Heroes act*: they carry, pull, hang, swim, cheer and get scared (`p.pose`, `p.mood`, `p.hands`, `p.gaze`). Themed outfits stay.
 8. *Clean screen*: small dark-glass HUD, words inside their boxes, nothing under the Menu button (`HUD.right`). No purple menus.
+9. *Things make sense* (Gavyn, 2026-12-23, about a floating sign and leaves with no branch): everything stands on, hangs from or grows
+   out of something one can see, and ends somewhere. Walk through the finished level at full size and check every single thing.
 
 **Gavyn's taste**: mainly a PC game, always more detail, never cut detail for speed (batch or cache it). Subtle bloom, not "too
 glowy". Lots of variety. Not a toddler game: thrills and scary moments are welcome. Scrolling levels are loved. No head boosts or
 hand-ups over walls (1-2 is the exception): use lifts, ladders, see-saws, winches. Pip is orange, Bo is blue, always easy to tell.
 Everything is original: no real brands, characters or songs. Worlds 32 (comic) and 40 (ink) keep their own drawing styles.
+World 1 is drawn by hand (`drawn: true`, the `js/quill*.js` kit; "The hand-drawn look" in `GAME_NOTES.md`).
 
 ## The tools you build with
 
