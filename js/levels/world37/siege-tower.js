@@ -201,7 +201,7 @@
   function fireArrow(st, lvl, x, x0, y0) { st.arrows.push({ x0, y0, x1: null, fx: x, lvl, t: 0, T: 0.8, lit: true, fire: true }); Sfx.play('siegetowerWhistle'); }
   function light(st, lvl, x) { if (st.fires.filter(f => !f.out).length >= 4) return; st.fires.push({ lvl, x, t: 0, taps: 0 }); Sfx.play('siegetowerFoom'); A().fx(st, st.tx + x, gyAt(st.tx) - T.deck[lvl], (X, Y) => { FX.flash(X, Y - 10, 40, '#ffb04a'); FX.sparks(X, Y - 8, 10, '#ffb04a', -1.57, 0.9, 220); }); }
   function flights(st, dt) {
-    for (const a of st.arrows) { a.t += dt; if (a.t >= a.T && !a.in) { a.in = true; a.end = 0.5; if (a.fire) { if (st.roof >= 1) { stick(st); a.end = 0; A().fx(st, st.tx + a.fx, gyAt(st.tx) - T.top - 14, (X, Y) => { FX.sparks(X, Y, 8, '#ffb04a'); FX.word('Blocked!', X, Y - 14, '#ffffff', 17); }); } else { light(st, a.lvl, a.fx); a.end = 0; if (st.he.lvl === a.lvl && !st.he.climb && Math.abs(st.he.x - a.fx) < 14) st.he.x += a.fx > 0 ? -18 : 18; } } else if (a.up) { a.end = 0; if (st.roof >= 0.8 && Math.random() < 0.5) stick(st); } } if (a.in) a.end -= dt; }
+    for (const a of st.arrows) { a.t += dt; if (a.t >= a.T && !a.in) { a.in = true; a.end = 0.5; if (a.fire) { if (st.roof >= 1) { stick(st); a.end = 0; A().fx(st, st.tx + a.fx, gyAt(st.tx) - T.top - 14, (X, Y) => { FX.sparks(X, Y, 8, '#ffb04a'); FX.word('Blocked!', X + 34, Y - 46, '#ffffff', 17); }); } else { light(st, a.lvl, a.fx); a.end = 0; if (st.he.lvl === a.lvl && !st.he.climb && Math.abs(st.he.x - a.fx) < 14) st.he.x += a.fx > 0 ? -18 : 18; } } else if (a.up) { a.end = 0; if (st.roof >= 0.8 && Math.random() < 0.5) stick(st); } } if (a.in) a.end -= dt; }
     st.arrows = st.arrows.filter(a => !a.in || a.end > 0);
     for (const b of st.bolts) { b.t += dt; if (b.t >= b.T && !b.in) { b.in = true; const g = b.g; if (b.hit && g.hp > 0) { g.hp--; g.jolt = 1; st.stats.marks++; Sfx.play('siegetowerSmash'); hitStop(0.05); Lens.kick(5, -2); A().fx(st, b.x1, b.y1, (X, Y) => { FX.hit(X, Y, { k: 1, dir: -0.2 }); FX.shards(X, Y, 14, g.t === 'turret' ? ['#8a92a8', '#5b627c'] : ['#8a5a32', '#c99c66'], 360); }); if (g.hp <= 0) fell(st, g); } else { A().fx(st, b.x1 + 40, b.y1, (X, Y) => FX.word('Miss', X, Y, '#cdd6e4', 16)); } } }
     st.bolts = st.bolts.filter(b => !b.in);
@@ -394,10 +394,12 @@
   const NP = 0.68, nearY = X => V().nearLine(X) - h((X - 430) / NP + 430), J = () => TOURNEY.joust;
   const shine = (x, y, r, k = 0.5) => { ctx.save(); ctx.globalAlpha *= k * 0.62; TPen.put('shine', [-48, -48, 48, 48], c => TPen.glow(c, 0, 0, 48, '#ffb060', 0.9), x, y, 0, r / 48, r / 48, 1); ctx.restore(); };
   const put = (key, x, y, box, paint, k) => TOURNEY.pic('sg' + key, x, y, box, paint, k || 1.3), thing = (key, x, y, box, k) => put('t_' + key, x, y, box, c => V().things[key](c), k);
+  // the next three pieces of a long band are asked for before they come into the picture (they were still blank there on a slow computer)
+  function comes(key, i, end, piece) { for (let j = i + 1; j < Math.min(end, i + 4); j++) if (!Lens._pics.has('sg' + key + j) && (Painters.on || Lens._did !== G.clock)) { if (!Painters.on) Lens._did = G.clock; Lens._soon = true; ctx.save(); ctx.globalAlpha = 0; piece(j); ctx.restore(); Lens._soon = false; } }
   const turned = (x, y, a, fn, s = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1) ctx.scale(s, s); fn(); ctx.restore(); };
   function backdropAll(st) {
     const [a, b, m] = zone(st.tx), t = st.clock, art = V(), box = [-60, -60, 1020, 600]; ctx.save(); ctx.translate(Lens.kx * 0.05, Lens.ky * 0.05);
-    if (m < 1) put('sky' + a, 0, 0, box, c => art.sky(c, a), 1); if (m > 0) { ctx.globalAlpha = m; put('sky' + b, 0, 0, box, c => art.sky(c, b), 1); ctx.globalAlpha = 1; } ctx.restore();
+    if (m < 1) put('sky' + a, 0, 0, box, c => art.sky(c, a), 1); if (!m && a < 3 && zone(st.tx + 1400)[2]) comes('sky', a, b + 1, () => put('sky' + b, 0, 0, box, c => art.sky(c, b), 1)); if (m > 0) { ctx.globalAlpha = m; put('sky' + b, 0, 0, box, c => art.sky(c, b), 1); ctx.globalAlpha = 1; } ctx.restore();
     if (st.state === 'end') { const u = L01(st.sT / 3); ctx.save(); ctx.globalAlpha = u * 0.5; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(236,178,140,0.1)'); g.addColorStop(1, '#f0bc8c'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     const p = L01(st.tx / 11600), far = p => 0.34 + 0.85 * p * p;
     Lens.layer(0.1, st.camX, st.camY, () => TOURNEY.strip('sgfar', 0, 0, 640, 2400, 480, (c, xa, xb) => art.far(c, xa, xb), { top: 170, k: 1 }), 0.05);
@@ -408,7 +410,7 @@
       if (st.k < 2) { const x = 2330, y = art.midLine(x) - 122; if (x > v.x - 100 && x < v.x + v.w + 100) { for (let i = 0; i < 4; i++) turned(x, y, t * 0.5 + i * TAU / 4, () => put('msail', 0, 0, [-20, -20, 78, 340], c => J().sail(c), 0.5), 0.24); A().flame(x + 6, y + 26, 0.9, t, 5); } } // the mill burns
     }, 0.16);
     if (st.tx < 10500) Lens.layer(NP, st.camX, st.camY, v => {
-      const w = 300, i0 = Math.max(0, Math.floor(v.x / w)), i1 = Math.floor((v.x + v.w) / w); for (let i = i0; i <= i1; i++) nearPiece(i, w);
+      const w = 300, i0 = Math.max(0, Math.floor(v.x / w)), i1 = Math.floor((v.x + v.w) / w); for (let i = i0; i <= i1; i++) nearPiece(i, w); comes('near', i1, 26, i => nearPiece(i, w));
       for (const [x, s] of art.lights.near) if (x > v.x - 60 && x < v.x + v.w + 60) { const y = nearY(x) + 4; shine(x, y - 20, 90 * s, 0.55); A().flame(x, y, s * 0.8, t, x); }
       // the camp cheers them on
       for (const [i, x] of [210, 262, 690, 742, 1100, 1160, 1300].entries()) if (x > v.x - 40 && x < v.x + v.w + 40) { const y = nearY(x) + 8; A().guard(x, y, { t, seed: i, s: 0.92, face: i % 2 ? 1 : -1, pose: 'cheer', hat: i % 3 ? 'cap' : 'kettle', a: ['#8f3438', '#3f5a74', '#b98544'][i % 3], b: '#ddcfae', hatCol: ['#7f3432', '#3f5a74', '#a5744a'][i % 3] }); }
@@ -439,8 +441,8 @@
 
   /* ---------- drawing: the road and what is on it ---------- */
   function road(st, v) {
-    const w = 320, i0 = Math.floor(v.x / w), i1 = Math.floor((v.x + v.w) / w); for (let i = i0; i <= i1; i++) {
-      const xa = i * w, xb = xa + w, f = x => gyAt(x), lo = Math.min(f(xa), f(xb), f(xa + w / 2)) - 40, hi = Math.max(f(xa), f(xb), f(xa + w / 2)) + 340; if (xa >= LIP && xb <= BANK) continue;
+    const w = 320, i1 = Math.floor((v.x + v.w) / w), piece = i => {
+      const xa = i * w, xb = xa + w, f = x => gyAt(x), lo = Math.min(f(xa), f(xb), f(xa + w / 2)) - 40, hi = Math.max(f(xa), f(xb), f(xa + w / 2)) + 340; if (xa >= LIP && xb <= BANK) return;
       put('road' + i, 0, 0, [xa, Math.floor(Math.min(lo, hi - 700)), xb + 0.7, Math.ceil(hi)], c => {
         const torn = (x, y, d) => [[-60, 21], [-17, 20], [-13, 12], [-9, 15], [-5, 6], [-1, 8], [4, 2], [9, 4], [15, 0], [2000, 0]].map(([v, u]) => [x + u * d, y + v]); // where the moat took the road: its edge is broken stone
         const cut = (x0, x1) => {
@@ -448,7 +450,7 @@
           c.save(); c.beginPath(); for (const q of L) c.lineTo(q[0], q[1]); for (const q of R.slice().reverse()) c.lineTo(q[0], q[1]); c.closePath(); c.clip(); V().road(c, x0, x1, f, zone); if (x1 > BANK + 20 && x0 < OUT) V().mud(c, x0 - 6, x1 + 6, f, BANK + 4, OUT + 60); c.restore();
           for (const [E, y] of [[L, f(BANK)], [R, f(LIP - 4)]]) if (E.length > 2) Quill.lines(c, [E.filter(q => q[1] > y - 14 && q[1] < y + 20).flat()], 1.8, '#231d22', { a: 0.4, b: 0.6 });
         }; if (xa < LIP && xb > LIP) { cut(xa, LIP - 4); if (xb > BANK) cut(BANK, xb); } else if (xa < BANK && xb > BANK) cut(BANK, xb); else cut(xa, xb); }, 1.2);
-    }
+    }; for (let i = Math.floor(v.x / w); i <= i1; i++) piece(i); comes('road', i1, 36, piece);
   }
   const WY = GY + 486;
   function moat(st, v, t) {
