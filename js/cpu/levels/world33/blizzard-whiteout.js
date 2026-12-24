@@ -57,19 +57,22 @@
     // where the ice is cracking (Bo at the ridge gets in a last blow or two first)
     const zone = up && !(p.id && ridge && w.mode === 'tell' && w.t < 0.4 && cpuCx(p) > ridge.x * T - 34) ? [[w.hx, 74]] : [];
     const free = d => { for (let i = 1; i < 4; i++) { const c = tile(Math.floor(x + d * i), 42), wall = tile(Math.floor(x + d * i), 41); if (c === '.' || solid(wall)) return false; } return true; };
+    // (a spot where the ice is broken now is no spot: wait till it has frozen again)
+    const iced = q => [-1, 0, 1].every(i => { const c = Math.floor(q) + i; return c < BZ.lake[0] || c > BZ.lake[1] || tile(c, 42) === '%'; });
     return clear(st, p, plan(), zone, free);
     function plan() {
       if (p.id === 1) {
         if (!ridge) return go(st, p, 114.5, 8);
         if (Math.abs(cpuCx(p) - (ridge.x * T - 14)) < 16) { out.right = p.face < 0 || p.x + p.w < ridge.x * T - 14; return swing(out); }
         if (!lure && x > ridge.x - 4 && Math.abs(w.x - cpuCx(p)) < 260) cpuSay(p, 'Throw a flare for it to chase!', 2);
-        return go(st, p, ridge.x - 0.46, 5);
+        return iced(ridge.x - 0.46) || x < ridge.x - 9 ? go(st, p, ridge.x - 0.46, 5) : {};
       }
       if (!ridge) return go(st, p, 113.6, 8);
       // Pip: a flare on the ice behind them keeps the narwhal busy
       st.threw = (st.threw || 0) - dt; if (!lure && st.threw <= 0 && M.shotT <= 0 && p.grounded && Math.abs(p.vx) < 90 && x > 66 && N(o) > ridge.x - 12) { if (p.face > 0) return { left: true }; cpuSay(p, 'Look, a light! Over here!', 1.6); st.threw = 2.4; return tap({}); }
       // without a light it comes for whoever stands still: from one spot to the other, a short wait at each
-      st.spotT = (st.spotT || 0) - dt; if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20 && st.spotT <= 0) { st.spot = !st.spot; st.spotT = 1; } return go(st, p, ridge.x - (st.spot ? 7.4 : 4.6), 6);
+      st.spotT = (st.spotT || 0) - dt; if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20 && st.spotT <= 0) { st.spot = !st.spot; st.spotT = 1; }
+      const a = ridge.x - (st.spot ? 7.4 : 4.6), b = ridge.x - (st.spot ? 4.6 : 7.4); if (x < ridge.x - 11) return go(st, p, a, 6); if (iced(a)) return go(st, p, a, 6); if (iced(b)) st.spot = !st.spot; return {};
     }
   }
 
@@ -97,7 +100,9 @@
 
   function sled(st, p) {
     const M = G.mst, q = M.sled, out = {}, d = q.d, lag = p.id ? 8 : 0;
-    for (const g of BZ.gaps) if (g[2] !== 2 && !q.air && g[0] - d > 6 && g[0] - d < (g[2] ? 92 : 66) - lag && (g[2] || p.id === 0)) { out.jump = !CPU.last[p.id].jump; return out; }
+    // (a leap is for two: it presses when the person does, or at the last moment)
+    if (!q.air && q.t - q.press[1 - p.id] < 0.2 && BZ.gaps.some(g => g[2] === 1 && g[0] - d > 6 && g[0] - d < 280)) { out.jump = !CPU.last[p.id].jump; return out; }
+    for (const g of BZ.gaps) if (g[2] !== 2 && !q.air && g[0] - d > 6 && g[0] - d < (g[2] ? 72 : 66) - lag && (g[2] || p.id === 0)) { out.jump = !CPU.last[p.id].jump; return out; }
     if (d > BZ.ramp[0] + 40 && d < BZ.ramp[1] && !q.armed[p.id]) out.jump = !CPU.last[p.id].jump;
     if (p.id === 1) { for (const b of BZ.bars) if (M.broke[b] === undefined && b - d < 118 && b - d > 0) swing(out); } else for (const c of BZ.curts) if (!M.broke[c] && c - d < 560 && c - d > 0 && !M.flares.length) tap(out, M.shotT <= 0);
     return out;
@@ -107,7 +112,7 @@
     const M = G.mst, S = BZ.gx, G0 = BZ.gy, out = {}, x = N(p), top = feet(p) < (G0 - 11) * T, wall = M.ice.find(q => q.x === S + 28), oTop = feet(o) < (G0 - 11) * T;
     if (!top && !M.lit && x > S + 4.5 && x < S + 27.4 && (M.gustT < 0.35 || M.gust > 0.12)) { if (p.grounded) { out.down = true; return out; } return go(st, p, x + 1, 8); }
     // (no jump over a pit that would end in the next gust)
-    if (!top && !M.lit && p.grounded && M.gustT < 1 && [S + 11, S + 19].some(c => x > c - 1.7 && x < c + 0.3)) return out;
+    if (!top && !M.lit && p.grounded && M.gustT < 1 && [S + 11, S + 19].some(c => x > c - 2.7 && x < c + 0.3)) return out;
     if (!top) {
       if (p.id === 0) {
         const q = MODES.whiteout.aim(M, p); if (q && p.grounded && M.shotT <= 0 && (q.lamp || q.gear) && q.x > cpuCx(p) - 60) return tap({});

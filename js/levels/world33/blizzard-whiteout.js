@@ -292,7 +292,8 @@ MODES.whiteout = {
     const fresh = help ? (gap[2] ? [0, 1] : [0]) : [0, 1].filter(k => q.t - q.press[k] < 0.24 + Math.min(3, q.tries || 0) * 0.05);
     if (!q.air) {
       if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = kind ? 2 : q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
-      else if (fresh.length && (!gap || help) && !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+      else if (fresh.length && (!gap || help) && !(kind && !help && BZ.gaps.some(g => g[2] !== 2 && g[0] > q.d && g[0] - q.d < 340)) && // (help: no hop so early that it ends in the gap)
+         !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
       else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; }
       else { q.y = gy; q.a += (Math.atan(sl) - q.a) * Math.min(1, dt * 16); if (Math.random() < dt * 60) { FX.dust(X0 + q.d - 58, gy, -1, 1, '#ffffff'); } }
     }
@@ -382,7 +383,7 @@ Object.assign(MODES.whiteout, {
   hud() {
     const st = G.mst, ps = G.players, [pip, bo] = ps, q = st.sled, S = BZ.gx, G0 = BZ.gy; HUD.count(0, c => { c.scale(1.1, 1.1); PICKUP_ART.mallow(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play' || st.white > 0.5) return;
     if (q.on) { // a prompt just before each thing, for whoever it is for; after the first three of a kind the signs do
-      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > 16500 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], 330, 0) && !q.air && (g[2] || g[0] < 8000)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
+      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > 16500 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], g[2] ? 250 : 210, 0) && !q.air && (g[2] || g[0] < 8000)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
       for (const x of BZ.bars) if (st.broke[x] === undefined && at(x, 330, 20)) HUD.prompt(1, 'act', 'Smash!', spot(1)); for (const x of BZ.curts) if (!st.broke[x] && at(x, 800, 60) && !st.flares.length) HUD.prompt(0, 'act', 'Melt it!', spot(0));
       return;
     }
