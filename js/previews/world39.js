@@ -6,6 +6,7 @@
 const pw39Pics = wipeable(new Map()); let pw39Res = 1;
 const pw39Get = (key, box, paint) => {
   const k = key + '|' + pw39Res.toFixed(2); let q = pw39Pics.get(k); if (q) { pw39Pics.delete(k); pw39Pics.set(k, q); return q; }
+  if (PV.paced && performance.now() > PV.until) { PV.busy = true; return { cv: Pictures.blank, n: 0 }; } // (on the menus a few paintings a frame)
   const r = pw39Res, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * r)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * r));
   const c = cv.getContext('2d'); c.scale(r, r); c.translate(-box[0], -box[1]); c.lineJoin = 'round'; paint(c); q = { cv, n: 0 }; pw39Pics.set(k, q); if (pw39Pics.size > 160) pw39Pics.delete(pw39Pics.keys().next().value); return q;
 };
@@ -23,9 +24,46 @@ const pw39Motes = (v, n = 16) => { for (let i = 0; i < n; i++) v.glow((v.rand(i)
 // the light the game would put there: a soft dark edge and a wash of colour
 const pw39Mood = (v, col, a = 0.55) => { const c = v.ctx, g = c.createRadialGradient(v.W / 2, v.H * 0.48, 50, v.W / 2, v.H * 0.5, 205); g.addColorStop(0, 'rgba(4,10,18,0)'); g.addColorStop(1, `rgba(4,10,18,${a})`); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); if (col) v.glow(v.W / 2, v.H * 0.5, 170, col, 0.16); };
 
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a turning winch wheel in the dark mine), never a cave without its walls.
+// (The same as pw37Whole of World 37.)
+const pw39Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw39 && v.pw39.name === name ? v.pw39 : (v.pw39 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would ever
+    // be painted. But when one large picture has used up the frame, the other waiting cards leave theirs for the next)
+    const waits = h.at >= 0 || !h.last && !h.done, u = mod(t - h.lag), full = waits && now > PV.until + 60;
+    if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const was = PV.busy; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createRadialGradient(v.W / 2, v.H / 2, 10, v.W / 2, v.H / 2, 190); g.addColorStop(0, '#5a4837'); g.addColorStop(1, '#1f1a18'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      PV.paced = false; v.pic('pw39wheel', [-34, -34, 34, 34], pw39Wheel, v.W / 2, v.H / 2, 0.9, { rot: now / 900 }); PV.paced = true;
+    }
+    c.restore();
+  } }));
+};
+// the wheel of the old winch: an iron rim, six wooden spokes, a brass hub
+const pw39Wheel = q => {
+  q.lineCap = 'round'; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; for (const [w, col] of [[8, '#2a1c14'], [5, '#a87b4d']]) { q.strokeStyle = col; q.lineWidth = w; q.beginPath(); q.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); q.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); q.stroke(); } }
+  for (const [w, col] of [[9, '#201a18'], [5.5, '#6d6a66']]) { q.strokeStyle = col; q.lineWidth = w; q.beginPath(); q.arc(0, 0, 26, 0, 7); q.stroke(); }
+  q.fillStyle = '#d9a441'; q.strokeStyle = '#2a1c14'; q.lineWidth = 2; q.beginPath(); q.arc(0, 0, 7.5, 0, 7); q.fill(); q.stroke();
+};
+
 // ----- BEGIN 39-1 Mine Lift Plunge -----
 // Down the old shaft on two ropes: it tips to slip past a shelf of rock, a bat gets shooed, and down it goes.
-definePreview('Mine Lift Plunge', {
+pw39Whole('Mine Lift Plunge', {
   blurb: 'Down a hundred-year-old mine shaft on two ropes. Each of you lowers one side: tip it, brake it, and hold on when it falls!',
   loop: 6, still: 1.75,
   draw(v, t) {
@@ -46,7 +84,7 @@ definePreview('Mine Lift Plunge', {
 
 // ----- BEGIN 39-2 Sleeping Golem -----
 // It sleeps like a mountain; they stand on its shoulder; its eyes open and it stands up; then its heart, with the thorn on top.
-definePreview('Sleeping Golem', {
+pw39Whole('Sleeping Golem', {
   blurb: 'Climb a sleeping giant, pull out the thorns that hurt it, and hold on tight when it wakes up and walks.',
   loop: 8, still: 3.5,
   draw(v, t) {
@@ -68,7 +106,7 @@ definePreview('Sleeping Golem', {
 
 // ----- BEGIN 39-3 Cave Worm Chase -----
 // They run for it through the Crystal Cavern, over a gap, with the worm's jaws right behind; a glow gem makes it bite the wrong way.
-definePreview('Cave Worm Chase', {
+pw39Whole('Cave Worm Chase', {
   blurb: 'Run! A giant crystal-eating worm is right behind you. Jump, slide, break through walls, and never look back.',
   loop: 5, still: 2.1,
   draw(v, t) {
@@ -79,14 +117,14 @@ definePreview('Cave Worm Chase', {
     });
     // the gaps come every 720: jump when one is near
     for (const id of [1, 0]) { const x = X + (id ? 60 : 160), g = ((x - 632 + 160) % 720 + 720) % 720, k = v.clamp(g / 330, 0, 1), y = G0 - Math.sin(k * Math.PI) * 118; pw39Hero(v, z, X, cy, id, x, y, { face: 1, vx: 300, air: y < G0 - 4, mood: bite > 0.3 && id ? 'scared' : id ? 'wow' : 'grit', rot: y < G0 - 4 ? 0.12 : 0.06 }); }
-    if (bite > 0.75) v.label('SNAP!', 96, 40, 17, '#ffd76a'); pw39Mood(v, '#6ff0de', 0.5); pw39Motes(v, 10);
+    if (bite > 0.75) v.label('SNAP!', 132, 44, 17, '#ffd76a'); pw39Mood(v, '#6ff0de', 0.5); pw39Motes(v, 10);
   },
 });
 // ----- END 39-3 Cave Worm Chase -----
 
 // ----- BEGIN 39-4 Gem Rush -----
 // Side by side they dig down through the painted earth for the star gem, a boulder comes loose, and there can be only one winner.
-definePreview('Gem Rush', {
+pw39Whole('Gem Rush', {
   blurb: 'Versus: dig down through a chamber full of gems. Grab the most, find the star, and drop a boulder on your rival.',
   loop: 6, still: 3.1,
   draw(v, t) {
