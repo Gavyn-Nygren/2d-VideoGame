@@ -14,6 +14,9 @@
      TownKit.topiary, lamp, timber, brickStack, heap, hut, pipes, barrow, trestle      what stands about in the yards */
 'use strict';
 
+// DrawnKit (skies, haze, kept clouds) is World 1's: the painters in the background have to load it for World 2 as well
+WORLDS[1].kits = ['backdrops/world1-drawn.js'];
+
 const TownKit = {
   wallCols: ['#b0654c', '#c9a878', '#d8c7a4', '#9c5548', '#b8ab96', '#c99a5a', '#a3a58a', '#8fa0a4', '#c48f7c', '#845a60'],
   ink(col) { return hexOf(Quill.inkOf(hexOf(col), Quill.air)); },
