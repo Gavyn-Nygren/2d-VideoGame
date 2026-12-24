@@ -39,9 +39,9 @@ const COMIC = (() => {
   const DISPLAY = '"Bangers", "Lilita One", "Arial Rounded MT Bold", sans-serif';
   const BODY = '"Comic Neue", "Atkinson Hyperlegible", system-ui, sans-serif';
   const P = {
-    ink: INK, paper: PAPER, yellow: '#f5cc4a', paleYellow: '#fff3a8', red: '#e8222e', pink: '#ff4f9a', pinkHi: '#ff7ac0',
-    orange: '#ff8a2a', amber: '#ffb02e', teal: '#19a89a', tealHi: '#5fe0cc', cyan: '#7af0ff', blue: '#2e7bff', blueDk: '#2647b8',
-    navy: '#0f1650', magenta: '#a01f6a', violet: '#6a4fe0', green: '#2fc45a', white: '#ffffff', cream: '#fff3d6',
+    ink: INK, paper: PAPER, yellow: '#f5cc4a', paleYellow: '#fff3a8', red: '#c8322e', pink: '#ff4f9a', pinkHi: '#e08a92',
+    orange: '#dc8238', amber: '#e0a03a', teal: '#2f8a80', tealHi: '#7cc4b4', cyan: '#9ed6da', blue: '#2e7bff', blueDk: '#2647b8',
+    navy: '#0f1650', magenta: '#a01f6a', violet: '#6a4fe0', green: '#4f9a62', white: '#ffffff', cream: '#fff3d6',
   };
   const K = { INK, PAPER, DISPLAY, BODY, P, TAU };
   K.disp = n => Math.round(n * 10) / 10 + 'px ' + DISPLAY;

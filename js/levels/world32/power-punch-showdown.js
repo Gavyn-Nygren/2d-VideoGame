@@ -65,9 +65,9 @@
   // the ledges drift along; mx = how far one moved this tick, py = where its top was before
   function drift(ar, t) { for (const q of ar.plats) { const x = q.bx + (q.dx || 0) * Math.sin(t * q.w + q.ph || 0), y = q.by + (q.dy || 0) * Math.sin(t * q.w + q.ph || 0); q.mx = x - q.x0; q.py = q.y; q.x0 = x; q.x1 = x + q.w0; q.y = y; } }
   const POWERS = {
-    speed: { name: 'SPEED', col: '#ffe14a', glow: 'rgba(255,225,74,0.45)' },
+    speed: { name: 'SPEED', col: '#f3c64c', glow: 'rgba(255,225,74,0.45)' },
     fly: { name: 'FLIGHT', col: '#8fdcff', glow: 'rgba(143,220,255,0.45)' },
-    shield: { name: 'SHIELD', col: '#7affd8', glow: 'rgba(122,255,216,0.4)' },
+    shield: { name: 'SHIELD', col: '#9ad8c2', glow: 'rgba(122,255,216,0.4)' },
     giant: { name: 'GIANT FISTS', col: '#ff6a5a', glow: 'rgba(255,106,90,0.4)' },
   };
   const PKEYS = Object.keys(POWERS);
@@ -180,7 +180,7 @@
   function ringOut(st, F) {
     F.out = true; F.vy = 200;
     Lens.kick(0, 16); K.sound(st, clamp(F.x, 200, W - 200), 380, 'RING OUT!', { size: 52, life: 1.5, rot: -0.06 });
-    for (let i = 0; i < 16; i++) K.part(st, clamp(F.x, 40, W - 40), 520, (Math.random() - 0.5) * 420, -260 - Math.random() * 320, 1.1, [PCOL[F.id], '#ffe14a', '#ffffff'][i % 3], 8, 700, 'star');
+    for (let i = 0; i < 16; i++) K.part(st, clamp(F.x, 40, W - 40), 520, (Math.random() - 0.5) * 420, -260 - Math.random() * 320, 1.1, [PCOL[F.id], '#f3c64c', '#ffffff'][i % 3], 8, 700, 'star');
     rumble(F.id, 0.5, 0.8, 300);
   }
   // a punch's fist: where it is and how far it reaches
@@ -198,8 +198,8 @@
     const giant = A.pow === 'giant', fx = A.x + A.face * (reachOf(A) - 6), fy = A.y - 21;
     if (B.shield > 0) {
       B.shield = 0; if (B.pow === 'shield') B.pow = null;
-      Sfx.play('punchoutShield'); K.pop(st, B.x, B.y - 74, 'SHIELD!', '#7affd8', 22);
-      K.spark(st, fx, fy, 10, ['#7affd8', '#ffffff']);
+      Sfx.play('punchoutShield'); K.pop(st, B.x, B.y - 74, 'SHIELD!', '#9ad8c2', 22);
+      K.spark(st, fx, fy, 10, ['#9ad8c2', '#ffffff']);
       B.vx = A.face * 140; A.vx = -A.face * 120; A.punch = Math.max(A.punch, PO.hitT);
       return;
     }
@@ -220,7 +220,7 @@
     if (st.bursts.length > 4) st.bursts.shift();
     Sfx.play(giant ? 'punchoutGiant' : 'punchoutHit');
     K.focusAt(st, fx, fy);
-    K.spark(st, fx, fy, giant ? 14 : 8, ['#ffe14a', '#ffffff', PCOL[A.id]]);
+    K.spark(st, fx, fy, giant ? 14 : 8, ['#f3c64c', '#ffffff', PCOL[A.id]]);
     const hard = giant || B.dmg > 70; st.stop = hard ? 0.13 : 0.05; Lens.punch(hard ? 0.12 : 0.05); Lens.kick(A.face * (hard ? 14 : 7), -4); st.joyT = Math.max(st.joyT, hard ? 1.4 : 0.6);
     rumble(B.id, 0.3, 0.6, 140);
   }
@@ -245,7 +245,7 @@
       if (!hit) { if (kind === 'ball' && F.block && F.grounded && !F.ducked && Math.abs(z.x - F.x) < 30 && Math.abs(z.y - F.y) < 110) { F.ducked = true; K.pop(st, F.x, F.y - 90, 'Phew!', '#ffffff', 20); } continue; }
       z.hit[F.id] = true;
       const d = kind === 'signal' ? -1 : Math.sign(z.dir);
-      if (F.shield > 0) { F.shield = 0; if (F.pow === 'shield') F.pow = null; Sfx.play('punchoutShield'); K.pop(st, F.x, F.y - 74, 'SHIELD!', '#7affd8', 22); F.vx = d * 160; continue; }
+      if (F.shield > 0) { F.shield = 0; if (F.pow === 'shield') F.pow = null; Sfx.play('punchoutShield'); K.pop(st, F.x, F.y - 74, 'SHIELD!', '#9ad8c2', 22); F.vx = d * 160; continue; }
       F.dmg += PO.hzDmg; const kb = Math.min(700, 240 + F.dmg * 2.4); F.vx = d * kb; F.vy = -(220 + F.dmg * 1.5); F.grounded = false; F.hurt = PO.stun0 + F.dmg * PO.stunK; F.safe = F.hurt + PO.safeT; F.jumps = 1; F.punch = -1; F.block = false; F.flash = 0.18;
       st.bursts.push({ x: F.x, y: F.y - 20, s: kind === 'signal' ? 'CLANG!' : 'BOOOM!', t: 0, big: true, rot: -0.15 }); if (st.bursts.length > 4) st.bursts.shift();
       st.stat.bonks[F.id]++; st.stop = 0.12; Lens.punch(0.1); Lens.kick(d * 14, 6); st.joyT = 1.4; Sfx.play('punchoutGiant'); K.focusAt(st, F.x, F.y - 20); rumble(F.id, 0.5, 0.7, 200);
@@ -374,7 +374,7 @@
   };
 
   /* ---------- drawing (the arenas are HEROCITY.punchArt's) ---------- */
-  const INK = K.INK, GLOVE = ['#2fc45a', '#ffe14a']; // gloves: Pip wears no blue, Bo no orange or red
+  const INK = K.INK, GLOVE = ['#4f9a62', '#f3c64c']; // gloves: Pip wears no blue, Bo no orange or red
   function drawWorld(st) {
     const t = st.wt, ar = st.ar, z = st.hz, joy = st.joyT > 0;
     ctx.save(); Lens.apply();
@@ -442,7 +442,7 @@
     const rot = F.hurt > 0 ? F.face * -0.35 * Math.min(1, F.hurt * 4) : lean;
     const sy = F.block ? 0.86 : F.sq > 0 ? 1 - F.sq * 0.18 : 1;
     if ((F.flash > 0 && Math.sin(t * 60) > 0) || (F.safe > 0 && F.hurt <= 0 && Math.sin(t * 40) > 0)) ctx.globalAlpha = 0.55;
-    K.suit(F.id, F.x, F.y, { face: F.face, rot, sy, kit: 'champ', capeV: clamp(Math.abs(F.vx) / 300 + (F.grounded ? 0 : 0.4), 0, 1), vy: F.vy, stun: F.hurt > 0.12, arms: won ? 'up' : null, hands: won, glow: P ? P.col : F.gold && F.shield ? '#ffc53d' : null });
+    K.suit(F.id, F.x, F.y, { face: F.face, rot, sy, kit: 'champ', capeV: clamp(Math.abs(F.vx) / 300 + (F.grounded ? 0 : 0.4), 0, 1), vy: F.vy, stun: F.hurt > 0.12, arms: won ? 'up' : null, hands: won, glow: P ? P.col : F.gold && F.shield ? '#efbd48' : null });
     ctx.globalAlpha = 1;
     // fists: the punching one shoots out
     const giant = F.pow === 'giant', fr = giant ? 11 : 6;
@@ -455,7 +455,7 @@
       if (ext >= 1) {
         // ink speed streaks behind the fist, every third one white
         for (const [k, o] of [[0, -5], [1, 0], [2, 5]]) { ctx.strokeStyle = k === 1 ? '#ffffff' : INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx - F.face * (fr + 6), fy + o); ctx.lineTo(fx - F.face * (fr + 22), fy + o); ctx.stroke(); }
-        if (giant) { K.star(fx + F.face * (fr + 6), fy, 12, 5, t * 6); K.inkFill('#ffe14a', 1.5); } // impact star
+        if (giant) { K.star(fx + F.face * (fr + 6), fy, 12, 5, t * 6); K.inkFill('#f3c64c', 1.5); } // impact star
       }
     }
     if (!won) fist(F, fx, fy, fr);
@@ -463,12 +463,12 @@
     // blocking: arms crossed and an inked guard in front
     if (F.block) {
       const guard = () => { ctx.beginPath(); ctx.arc(F.x, F.y - 14, 24, F.face > 0 ? -0.9 : Math.PI - 0.9, F.face > 0 ? 0.9 : Math.PI + 0.9); };
-      K.edge(guard, '#bff6ff', 3);
+      K.edge(guard, '#cfeaea', 3);
       fist(F, F.x + F.face * 9, F.y - 20, fr * 0.9);
     }
     // the shield bubble: an inked ring, a flat tint and a white glint
     if (F.shield > 0) {
-      const gold = F.shield === 2 && !(F.pow === 'shield'), r = 26 + Math.sin(t * 6) * 1.5, col = gold ? '#ffc53d' : '#5fe0cc';
+      const gold = F.shield === 2 && !(F.pow === 'shield'), r = 26 + Math.sin(t * 6) * 1.5, col = gold ? '#efbd48' : '#7cc4b4';
       ctx.globalAlpha = 0.2; ctx.fillStyle = col; circle(F.x, F.y - 14, r); ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = INK; ctx.lineWidth = 5; circle(F.x, F.y - 14, r); ctx.stroke();
       ctx.strokeStyle = col; ctx.lineWidth = 2.5; circle(F.x, F.y - 14, r); ctx.stroke();
@@ -512,7 +512,7 @@
       ctx.font = K.disp(nfs); while (nfs > 9 && ctx.measureText(name).width > w - q - 30 * z) { nfs -= 0.5; ctx.font = K.disp(nfs); }
       K.word(name, nx, y + 11 * z, nfs, '#ffffff', { align: 'left', lw: 3 });
       K.portrait(F.id, F.id ? x + w - q - 6 : x + 6, y - q * 0.4, q, 'champ', F.id ? 0.06 : -0.06);
-      const d = Math.round(F.dmg), col = d < 40 ? INK : d < 80 ? '#e08a00' : '#e8222e';
+      const d = Math.round(F.dmg), col = d < 40 ? INK : d < 80 ? '#e08a00' : '#c8322e';
       const shake = F.flash > 0 ? (Math.random() - 0.5) * 4 : 0;
       K.word(d + '%', (F.id ? dx - 4 : dx) + shake, y + 37 * z, 26 * z, d < 40 ? '#ffffff' : col, { align: F.id ? 'right' : 'left', lw: 4.5, shadow: 2 });
       if (F.pow) {
@@ -522,7 +522,7 @@
         powIcon(F.pow, px, py, z * 0.85, G.clock || 0);
         ctx.font = K.body(12 * z, true); const tw = ctx.measureText(Pw.name).width + 16 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, Pw.col, { sh: 2, lw: 2 });
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(Pw.name, tx + tw / 2, y - 14 * z);
-      } else if (F.shield === 2) { ctx.font = K.body(12 * z, true); const tw = 118 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, '#ffc53d', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText('★ GOLD SHIELD', tx + tw / 2, y - 14 * z); }
+      } else if (F.shield === 2) { ctx.font = K.body(12 * z, true); const tw = 118 * z, tx = F.id ? x : x + w - tw; K.box(tx, y - 25 * z, tw, 21 * z, '#efbd48', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText('★ GOLD SHIELD', tx + tw / 2, y - 14 * z); }
       // a prompt balloon over the head of a person in the first rounds
       if (live && !K.quiet(F.id) && !F.out && (st.round <= 2 || F.gold)) {
         const pl = plan(st, F.id);

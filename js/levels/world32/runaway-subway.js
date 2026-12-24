@@ -179,7 +179,7 @@
     L.done = true; L.p = 1; L.flash = 0.6; st.stats.levers++; st.joy = 1.3;
     if (st.gold > 0) st.gold--;
     Sfx.play('subwayClunk'); Sfx.play('subwayScreech'); Lens.punch(0.05);
-    K.sound(st, L.x + 190, GY + 24, 'SCREEEECH!', { size: 22, c1: '#ffffff', c2: '#6fd0ff', rot: -0.03 });
+    K.sound(st, L.x + 190, GY + 24, 'SCREEEECH!', { size: 22, c1: '#ffffff', c2: '#86bccc', rot: -0.03 });
     const done = st.levers.filter(l => l.done).length;
     st.v = st.v0 * (1 - 0.62 * done / st.n);
     st.shake = Math.max(st.shake, 0.5);
@@ -187,7 +187,7 @@
     if (st.beam && st.beam.state === 'held') heave(st);
     L.beamDone = true;
     if (done >= st.n) { st.state = st.k === 2 ? 'leap' : st.k === 3 ? 'push' : 'burn'; st.lt = 0; st.haz = []; for (const r of st.run) { r.pulling = false; r.duck = false; r.st = 'run'; } K.pop(st, L.x, GY - 110, 'All brakes on!', '#ffffff', 26); }
-    else K.pop(st, L.x, GY - 90, 'CLUNK! ' + done + ' of ' + st.n, '#ffe08a', 22);
+    else K.pop(st, L.x, GY - 90, 'CLUNK! ' + done + ' of ' + st.n, '#f3d68c', 22);
   }
   function heave(st) {
     const b = st.beam, R = st.run[st.lift];
@@ -265,7 +265,7 @@
             h.hit = true; st.stats.bonks++; st.rc.bad++;
             R.stun = S.bonkT; R.x = Math.max(24, R.x - 40); R.vx = 0; R.sq = 1;
             Sfx.play('cityClang'); K.pop(st, R.x, ROOF - 70, 'Bonk!', '#ffffff', 24);
-            K.sound(st, R.x + 110, ROOF - 110, 'BONK!', { size: 24, c1: '#ffffff', c2: '#ffb02e' });
+            K.sound(st, R.x + 110, ROOF - 110, 'BONK!', { size: 24, c1: '#ffffff', c2: '#e0a03a' });
             K.hintOnce(st, 'duck' + st.k, R.id, (st.k === 1 ? 'Duck under its arms: hold ' : st.k ? 'Duck under it: hold ' : 'Duck under the pipes: hold ') + K.key(R.id, 'down'));
             goldCheck(st);
           }
@@ -286,7 +286,7 @@
         if (q.got || q.roof !== (r.job === 'lift')) continue;
         if (Math.abs(q.x - r.x) > S.tokR || Math.abs(q.y - (r.y - 13)) > S.tokR + 6) continue;
         q.got = true; st.tok++;
-        Sfx.play('cityPop', 1 + (st.tok % 5) * 0.06); K.spark(st, q.x, q.y, 5, ['#ffe08a', '#ffffff']);
+        Sfx.play('cityPop', 1 + (st.tok % 5) * 0.06); K.spark(st, q.x, q.y, 5, ['#f3d68c', '#ffffff']);
       }
     }
   }
@@ -301,7 +301,7 @@
     if (at(0.9)) {
       Sfx.play('subwaySnap'); st.shake = 1.2; Lens.punch(0.08); K.sound(st, st.cam.x + W * 0.5, ROOF + 60, 'SNAP!', { size: 44 });
       K.pop(st, st.cam.x + W * 0.5, ROOF - 70, 'The brakes burned out!', '#ffb0a0', 26);
-      for (const l of st.levers) { l.done = false; l.burnt = true; l.p = 0.25; for (let k = 0; k < 8; k++) K.part(st, l.x, GY - 40, (Math.random() - 0.5) * 300, -100 - Math.random() * 240, 0.8, k % 2 ? '#3a3a4a' : '#ff8a2a', 5, 500, 'dust'); }
+      for (const l of st.levers) { l.done = false; l.burnt = true; l.p = 0.25; for (let k = 0; k < 8; k++) K.part(st, l.x, GY - 40, (Math.random() - 0.5) * 300, -100 - Math.random() * 240, 0.8, k % 2 ? '#3a3a4a' : '#dc8238', 5, 500, 'dust'); }
       for (const l of st.levers) l.done = true;
     }
     if (st.lt > 0.9 && (st.state !== 'push' || st.lt < S.pushA)) st.v = approach(st.v, v, 700 * dt);   // (once they push, only the heroes and the rails slow it)
@@ -323,7 +323,7 @@
     st.up = S.leapH * Math.pow(Math.sin(Math.PI * u), 0.8); if (u >= 1 || u <= 0) st.up = 0; st.tilt = u > 0 && u < 1 ? K.lerp(-0.075, 0.075, K.smooth(u)) : 0;
     if (at(S.leapA + S.leapT)) {
       st.shake = 1.8; Lens.kick(0, 26); Lens.punch(0.1); Sfx.play('cityThud'); Sfx.play('cityClang'); Sfx.play('cityCheer'); st.joy = 3; for (const q of st.toks) if (q.air) q.got = true;
-      K.sound(st, st.cam.x + W * 0.5, GY - 30, 'KRUNCH!', { size: 46 }); K.pop(st, st.cam.x + W / 2, ROOF - 70, 'What a jump!', '#ffe08a', 28);
+      K.sound(st, st.cam.x + W * 0.5, GY - 30, 'KRUNCH!', { size: 46 }); K.pop(st, st.cam.x + W / 2, ROOF - 70, 'What a jump!', '#f3d68c', 28);
       for (const r of st.run) { r.y = r.job === 'zoom' ? GY : ROOF; r.vy = 0; r.grounded = true; r.sq = 1; }
       for (let k = 0; k < 50; k++) K.part(st, st.cam.x + Math.random() * W, GY - 6, -200 - Math.random() * 300, -120 - Math.random() * 300, 0.9, k % 3 ? '#ffd27a' : '#ffffff', 4, 700, 'star');
     }
@@ -345,15 +345,15 @@
     if (at(S.pushA)) { Sfx.play('cityClang'); st.shake = 1; K.focusAt(st, F + 10, GY - 30); K.sound(st, F + 60, ROOF + 30, 'GRRRAB!', { size: 34 }); for (const r of st.run) { r.st = 'push'; r.push = 0; } K.hint(st, 0, 'Push! Tap ' + K.key(0, 'act') + ' as fast as you can!'); K.hint(st, 1, 'Push! Tap ' + K.key(1, 'act') + ' as fast as you can!'); }
     for (const r of st.run) {
       [r.x, r.y] = spots[r.id]; r.face = -1; r.vy = 0; r.grounded = true; r.push = Math.max(0, (r.push || 0) - dt * 5);
-      if (G.players[r.id].pendingAct && st.v > 0) { r.push = 1; st.v = Math.max(0, st.v - 4.2); st.shake = Math.max(st.shake, 0.25); Sfx.play('subwayPush', r.id); K.spark(st, r.x - 8, r.y - 20, 4, ['#ffe14a', '#ffffff']); }
-      if (st.v > 20) for (let k = 0; k < 2; k++) K.part(st, r.x + Math.random() * 8, GY - 2, 60 + Math.random() * 240, -30 - Math.random() * 190, 0.5, k ? '#ffb43a' : '#fff2a0', 3, 700, 'star');
+      if (G.players[r.id].pendingAct && st.v > 0) { r.push = 1; st.v = Math.max(0, st.v - 4.2); st.shake = Math.max(st.shake, 0.25); Sfx.play('subwayPush', r.id); K.spark(st, r.x - 8, r.y - 20, 4, ['#f3c64c', '#ffffff']); }
+      if (st.v > 20 && Math.random() < 0.4) for (let k = 0; k < 2; k++) K.part(st, r.x + Math.random() * 8, GY - 2, 60 + Math.random() * 240, -30 - Math.random() * 190, 0.5, k ? '#ffb43a' : '#fff2a0', 3, 700, 'star');
     }
     st.v = Math.max(0, st.v - (st.left < 0 ? 260 : 34) * dt); // (it always stops, the last bit with its nose over the edge)
     if (st.v <= 0) {
       st.state = 'end'; st.endT = 0; st.stats.left = Math.max(0, Math.round(st.left / 20)); st.joy = 99; st.stats.roomT[st.k] = G.time - st.segStart;
       const n = clamp(Math.ceil(st.left / (S.pushD * 0.62) * S.pushTok), 0, S.pushTok); st.tok += n; st.shake = 0.8;
       Sfx.play('cityCheer'); K.sound(st, F, ROOF - 10, 'STOPPED!', { size: 48, life: 1.4 });
-      K.pop(st, F + 40, ROOF - 60, st.left > 0 ? st.stats.left + ' metres to spare!' + (n ? '  +' + n : '') : 'Just in time!', '#ffe08a', 26);
+      K.pop(st, F + 40, ROOF - 60, st.left > 0 ? st.stats.left + ' metres to spare!' + (n ? '  +' + n : '') : 'Just in time!', '#f3d68c', 26);
       if (n) Sfx.play('cityPop', 1.3);
       for (const r of st.run) { r.st = 'run'; r.y0 = r.y; }
     }
@@ -472,7 +472,7 @@
     if (b) {
       if (b.state === 'held') A.load(st.k, R.x, R.y - S.bh * HS - 10 + Math.sin(t * 22) * 1.4, Math.sin(t * 9) * 0.03);
       else { const [, x, y] = loadAt(st, b), u = b.state === 'warn' ? b.t / S.warnT : 1; A.load(st.k, x + (b.state === 'warn' ? Math.sin(t * 50) * 2 * u : 0), y, b.state === 'warn' ? Math.sin(t * 40) * 0.03 + 0.12 * u * u : Math.sin(b.t * 9) * 0.07); }
-      if (b.state === 'warn') { const r = 1 + 0.2 * Math.sin(t * 18); K.put('warn', b.x, 128, [-44, -44, 44, 44], () => { ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, r2 = k % 2 ? 25 : 34 + K.hash(k) * 8; ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = '#c2352f'; ctx.fill(); INKER.letters('!', 0, 2, 42, '#ffe08a', { lw: 6 }); }, 1.6, r); }
+      if (b.state === 'warn') { const r = 1 + 0.2 * Math.sin(t * 18); K.put('warn', b.x, 128, [-44, -44, 44, 44], () => { ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, r2 = k % 2 ? 25 : 34 + K.hash(k) * 8; ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = '#c2352f'; ctx.fill(); INKER.letters('!', 0, 2, 42, '#f3d68c', { lw: 6 }); }, 1.6, r); }
     }
     if (st.flying) A.load(st.k, st.flying.x, st.flying.y, st.flying.r, clamp((1.4 - st.flying.t) * 3, 0, 1));
     if (st.state === 'end') { const u = st.gull, gx = nose(st) - 96; A.gull(K.lerp(gx + 330, gx, K.smooth(u)), K.lerp(ROOF - 170, ROOF - 23, K.smooth(u)), t * 10, 1.2, u >= 1); }
@@ -503,7 +503,7 @@
     // (the speedster keeps up with the train: on the walkway the legs always run, standing still means running just as fast)
     const o = { kit, rot, sy, sx: 2 - sy, face: r.pulling ? 1 : r.face, stun: r.stun > 0, air: air || float, vy: float && !air ? -60 : air ? r.vy : 0, capeV: float ? 1 : zoom ? clamp(0.55 + st.v / 600, 0, 1) : 0.25 + st.v / 900, vx: (zoom && !r.pulling && r.stun <= 0 ? run + Math.max(-60, r.vx * 0.5) : r.vx) / HS };
     if (r.st === 'hold' || r.flap > 0) o.arms = 'up'; else if (r.pulling) { o.hands = [[7, -20], [13, -17]]; o.mood = 'fierce'; o.tilt = -0.12; } else if (push) { o.hands = [[-17, -15], [-15, -21]]; o.mood = 'fierce'; o.vx = -(40 + r.push * 200); } else if (lift && st.beam && !r.duck && r.stun <= 0) o.arms = 'ready';
-    if (r.st === 'hold') { o.mood = 'fierce'; o.glow = '#f0b93c'; } if (push && r.push > 0.3) o.glow = '#f0b93c'; if (r.duck) { o.pose = 'crouch'; o.sy = 0.78; o.sx = 1.12; } if (st.state === 'end' && st.endT > 0.8) { o.pose = 'cheer'; o.mood = 'happy'; }
+    if (r.st === 'hold') { o.mood = 'fierce'; o.glow = '#f0b93c'; } if (r.duck) { o.pose = 'crouch'; o.sy = 0.78; o.sx = 1.12; } if (st.state === 'end' && st.endT > 0.8) { o.pose = 'cheer'; o.mood = 'happy'; }
     if (zoom && st.v > 20 && r.stun <= 0 && !float && !push) { // super speed: ghosts of a moment ago, and strokes of light
       for (let k = 3; k >= 1; k--) { ctx.globalAlpha = 0.12 * (4 - k); K.big(r.id, r.x - k * 13, r.y, HS, { face: 1, kit, capeV: 1, vx: o.vx, noCape: true }); } ctx.globalAlpha = 1;
       K.speedLines(r.x - 8, r.y - 4, 1, t, { n: 6, len: 60 + st.v * 0.09 });
@@ -521,16 +521,16 @@
     const pl = plan(st), Zn = st.zoom, Rn = st.lift, Z = st.run[Zn], R = st.run[Rn];
     K.badge(Zn, 'speedster'); K.badge(Rn, 'strong hero');
     if (st.state === 'push' && st.lt > 1) { // the track that is left
-      const w = 330 * z, x = W / 2 - w / 2, y = H - 50 * z, u = clamp(st.left / S.pushD, 0, 1); K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, 1 - u, u > 0.4 ? '#2fc45a' : u > 0.15 ? '#ffb02e' : '#e8222e'); const tx = x + 10 * z + (w - 20 * z) * (1 - u); K.inkRect(tx - 22 * z, y + 5 * z, 24 * z, 16 * z, '#35b5e8', 2); K.word('Track left: ' + Math.max(0, Math.round(st.left / 20)) + ' m', W / 2, y - 12 * z, 20 * z, '#ffe14a', { lw: 5 });
+      const w = 330 * z, x = W / 2 - w / 2, y = H - 50 * z, u = clamp(st.left / S.pushD, 0, 1); K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, 1 - u, u > 0.4 ? '#4f9a62' : u > 0.15 ? '#e0a03a' : '#c8322e'); const tx = x + 10 * z + (w - 20 * z) * (1 - u); K.inkRect(tx - 22 * z, y + 5 * z, 24 * z, 16 * z, '#35b5e8', 2); K.word('Track left: ' + Math.max(0, Math.round(st.left / 20)) + ' m', W / 2, y - 12 * z, 20 * z, '#f3c64c', { lw: 5 });
     } else if (st.state !== 'leap') { // the speed dial and the levers, on a small card
       const x = W / 2, y = H - 34 * z, r = 22 * z, mph = Math.round(st.v / 5.5), u = clamp(st.v / 560, 0, 1), cw = (92 + st.n * 17) * z;
       K.card(x - cw / 2, y - 18 * z, cw, 36 * z); const dx = x - cw / 2 + 36 * z;
       ctx.lineCap = 'butt'; ctx.strokeStyle = INK; ctx.lineWidth = 8 * z; ctx.beginPath(); ctx.arc(dx, y + 9 * z, r, Math.PI, 0); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5 * z; ctx.stroke();
-      ctx.strokeStyle = u > 0.6 ? '#e8222e' : u > 0.3 ? '#ffb02e' : '#2fc45a'; ctx.beginPath(); ctx.arc(dx, y + 9 * z, r, Math.PI, Math.PI + Math.PI * u); ctx.stroke();
+      ctx.strokeStyle = u > 0.6 ? '#c8322e' : u > 0.3 ? '#e0a03a' : '#4f9a62'; ctx.beginPath(); ctx.arc(dx, y + 9 * z, r, Math.PI, Math.PI + Math.PI * u); ctx.stroke();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.font = K.body(14 * z); ctx.fillText(mph + '', dx, y + 1 * z); ctx.font = K.body(8 * z); ctx.fillText('MPH', dx, y + 11 * z);
       const done = st.levers.filter(l => l.done).length;
-      for (let k = 0; k < st.n; k++) { const lx = dx + 42 * z + k * 17 * z; ctx.fillStyle = st.levers[k].burnt ? '#3a3a4a' : st.levers[k].done ? '#2fc45a' : k === done && Math.sin(G.clock * 8) > 0 ? '#e8222e' : '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; rr(lx - 6 * z, y - 9 * z, 12 * z, 18 * z, 3 * z); ctx.fill(); ctx.stroke(); }
-      if (st.gold > 0) { ctx.font = K.body(12 * z); const s = 'GOLD BRAKES x' + st.gold, gw = ctx.measureText(s).width + 16; K.box(x - gw / 2, y - 46 * z, gw, 20 * z, '#ffe14a', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(s, x, y - 35 * z); }
+      for (let k = 0; k < st.n; k++) { const lx = dx + 42 * z + k * 17 * z; ctx.fillStyle = st.levers[k].burnt ? '#3a3a4a' : st.levers[k].done ? '#4f9a62' : k === done && Math.sin(G.clock * 8) > 0 ? '#c8322e' : '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; rr(lx - 6 * z, y - 9 * z, 12 * z, 18 * z, 3 * z); ctx.fill(); ctx.stroke(); }
+      if (st.gold > 0) { ctx.font = K.body(12 * z); const s = 'GOLD BRAKES x' + st.gold, gw = ctx.measureText(s).width + 16; K.box(x - gw / 2, y - 46 * z, gw, 20 * z, '#f3c64c', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(s, x, y - 35 * z); }
     }
     if (!K.book.busy() && !st.waiting) prompts(st, pl, Z, R, Zn, Rn);
     K.book.draw(st);

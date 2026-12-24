@@ -90,9 +90,9 @@ const HEROCITY = (() => {
     'balloon', 'burst', 'sfx', 'focus', 'spikes']) K[k] = CK[k];
   const TAU = Math.PI * 2, H_ = K.hash, INK = CK.INK, PAPER = CK.PAPER, DISPLAY = CK.DISPLAY;
   const COL = K.COL = {
-    night: '#0f1650', nightHi: '#2647b8', dusk: '#ff7a2a', brick: '#d8472c', brickDark: '#8e2218', brickHi: '#ff8a5a',
-    concrete: '#4d8bb8', concreteDark: '#27557e', steel: '#19a89a', steelDark: '#0c5c56', steelHi: '#5fe0cc', lit: '#ffe14a',
-    litWarm: '#ffb02e', dark: '#16307a', tar: '#2a3a8a', tarHi: '#fff3a8', gold: '#ffe14a',
+    night: '#0f1650', nightHi: '#2647b8', dusk: '#d87838', brick: '#d8472c', brickDark: '#8e2218', brickHi: '#ff8a5a',
+    concrete: '#4d8bb8', concreteDark: '#27557e', steel: '#2f8a80', steelDark: '#0c5c56', steelHi: '#7cc4b4', lit: '#f3c64c',
+    litWarm: '#e0a03a', dark: '#16307a', tar: '#2a3a8a', tarHi: '#fff3a8', gold: '#f3c64c',
   };
   // the comic fonts load with the page (index.html); ask for them now so the first World 32 frame has them
   try { document.fonts.load('20px Bangers'); document.fonts.load('700 14px "Comic Neue"'); document.fonts.load('italic 700 14px "Comic Neue"'); } catch (e) { /* the stacks fall back */ }
@@ -183,9 +183,9 @@ const HEROCITY = (() => {
   };
 
   /* ---------- superheroes ---------- */
-  const CAPE = [['#e8222e', '#8e1018'], ['#ffd23a', '#c88a10']]; // Pip's red cape, Bo's gold cape
+  const CAPE = [['#c8322e', '#8e1018'], ['#efbd48', '#c88a10']]; // Pip's red cape, Bo's gold cape
   // costume colours: Pip wears no blue, Bo no orange or red (the outfit rule); capes stay the family look
-  const KITCOL = [{ a: '#ffe14a', b: '#2fc45a', lens: '#7af0e0', glove: '#2fc45a' }, { a: '#ffe14a', b: '#5fe0cc', lens: '#ffe14a', glove: '#ffe14a' }];
+  const KITCOL = [{ a: '#f3c64c', b: '#4f9a62', lens: '#7af0e0', glove: '#4f9a62' }, { a: '#f3c64c', b: '#7cc4b4', lens: '#f3c64c', glove: '#f3c64c' }];
   K.JOBKIT = { speedster: 'speed', 'strong hero': 'strong', stretchy: 'stretch', 'web-slinger': 'web', ghost: 'ghost' };
   function cape(id, x, y, face, t, v, s) {
     const [c0, c1] = CAPE[id], sh = y - 22 * s, fl = clamp(v, 0, 1);
@@ -275,11 +275,11 @@ const HEROCITY = (() => {
     // the chest emblem: a lightning bolt for the speedster, a star otherwise (Pip yellow, Bo white with yellow)
     const exm = face * 2 * s, eym = -h * 0.22;
     if (kit === 'speed') { bolt(exm, eym, 0.95 * s); inkFill(kc.a, 0.7 * s); }
-    else if (kit === 'champ') { ctx.beginPath(); ctx.ellipse(exm, -h * 0.24, 5.2 * s, 4.2 * s, 0, 0, TAU); inkFill('#ffe14a', 0.7 * s); ctx.fillStyle = INK; K.star(exm, -h * 0.24, 2.6 * s, 1.1 * s, 0); ctx.fill(); }
+    else if (kit === 'champ') { ctx.beginPath(); ctx.ellipse(exm, -h * 0.24, 5.2 * s, 4.2 * s, 0, 0, TAU); inkFill('#f3c64c', 0.7 * s); ctx.fillStyle = INK; K.star(exm, -h * 0.24, 2.6 * s, 1.1 * s, 0); ctx.fill(); }
     else if (kit !== 'strong' && kit !== 'ghost') {
       K.star(exm, eym, 5.2 * s, 2.3 * s, 0); inkFill('#ffffff', 0.6 * s);
-      ctx.fillStyle = '#ffd23a'; K.star(exm, eym, 3.8 * s, 1.6 * s, 0); ctx.fill();
-    } else if (kit === 'strong') { ctx.beginPath(); rr(exm - 3.5 * s, -h * 0.24 - 3 * s, 7 * s, 6 * s, 1.5 * s); inkFill('#ffe14a', 0.6 * s); }
+      ctx.fillStyle = '#efbd48'; K.star(exm, eym, 3.8 * s, 1.6 * s, 0); ctx.fill();
+    } else if (kit === 'strong') { ctx.beginPath(); rr(exm - 3.5 * s, -h * 0.24 - 3 * s, 7 * s, 6 * s, 1.5 * s); inkFill('#f3c64c', 0.6 * s); }
     const gauntlet = (hx, hy) => {
       // a big cuffed gauntlet
       ctx.beginPath(); rr(hx - 4.5 * s, hy - 1.5 * s, 9 * s, 6 * s, 1.5 * s); inkFill(kc.b, 0.75 * s);
@@ -324,27 +324,27 @@ const HEROCITY = (() => {
     }
     ctx.lineCap = 'butt';
   };
-  K.comic = (x, y, str, s = 1, rot = 0, col = '#ffe14a') => CK.burst(x, y, str, s, rot, col);
+  K.comic = (x, y, str, s = 1, rot = 0, col = '#f3c64c') => CK.burst(x, y, str, s, rot, col);
 
   /* ---------- the sky ---------- */
   function cloudBlob(x, y, parts) { ctx.beginPath(); for (const [dx, dy, r] of parts) { ctx.moveTo(x + dx + r, y + dy); ctx.arc(x + dx, y + dy, r, 0, TAU); } }
   function skyLife(cx, t, dusk) {
     // the blimp, drifting slowly, with "PIP & BO!" on its side
     const bx = ((t * 9 - cx * 0.05 + 260) % 1500 + 1500) % 1500 - 200, by = dusk ? 150 : 84 + Math.sin(t * 0.6) * 4;
-    ctx.beginPath(); ctx.moveTo(bx - 70, by - 4); ctx.lineTo(bx - 96, by - 24); ctx.lineTo(bx - 84, by); ctx.lineTo(bx - 96, by + 22); ctx.lineTo(bx - 70, by + 6); inkFill('#ffe14a');
-    ctx.beginPath(); ctx.ellipse(bx, by, 78, 27, 0, 0, TAU); inkFill('#e8222e', 3);
+    ctx.beginPath(); ctx.moveTo(bx - 70, by - 4); ctx.lineTo(bx - 96, by - 24); ctx.lineTo(bx - 84, by); ctx.lineTo(bx - 96, by + 22); ctx.lineTo(bx - 70, by + 6); inkFill('#f3c64c');
+    ctx.beginPath(); ctx.ellipse(bx, by, 78, 27, 0, 0, TAU); inkFill('#c8322e', 3);
     ctx.save(); ctx.beginPath(); ctx.ellipse(bx, by, 78, 27, 0, 0, TAU); ctx.clip();
     ctx.fillStyle = '#ffffff'; ctx.fillRect(bx - 80, by - 9, 160, 17); K.dotFade(bx - 80, bx + 80, by + 6, by + 30, '#8e1018', 6, 0.7);
     ctx.font = K.disp(17); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1c3fa8'; ctx.fillText('PIP & BO!', bx, by + 0.5); ctx.restore();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 77, by - 9); ctx.lineTo(bx + 77, by - 9); ctx.moveTo(bx - 77, by + 8); ctx.lineTo(bx + 77, by + 8); ctx.stroke();
-    ctx.beginPath(); ctx.rect(bx - 18, by + 27, 36, 10); inkFill('#ffe14a', 2);
+    ctx.beginPath(); ctx.rect(bx - 18, by + 27, 36, 10); inkFill('#f3c64c', 2);
     // a little helicopter with a searchlight
     const hx = ((1300 - t * 22 - cx * 0.08) % 1700 + 1700) % 1700 - 200, hy = (dusk ? 96 : 210) + Math.sin(t * 1.3) * 6;
     ctx.fillStyle = 'rgba(255,244,150,0.3)'; ctx.beginPath(); ctx.moveTo(hx - 4, hy + 10); ctx.lineTo(hx - 120, hy + 330); ctx.lineTo(hx - 30, hy + 330); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx + 12, hy); ctx.lineTo(hx + 46, hy - 4); ctx.moveTo(hx, hy - 10); ctx.lineTo(hx, hy - 16);
     ctx.moveTo(hx - 30 * Math.cos(t * 30), hy - 16); ctx.lineTo(hx + 30 * Math.cos(t * 30), hy - 16); ctx.moveTo(hx + 46, hy - 10); ctx.lineTo(hx + 46, hy + 2); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(hx, hy, 17, 11, 0, 0, TAU); inkFill('#19a89a', 2);
-    ctx.fillStyle = '#bff6ff'; ctx.beginPath(); ctx.ellipse(hx - 7, hy - 1, 7, 6, 0, 0, TAU); ctx.fill(); strokeInk(1.5);
+    ctx.beginPath(); ctx.ellipse(hx, hy, 17, 11, 0, 0, TAU); inkFill('#2f8a80', 2);
+    ctx.fillStyle = '#cfeaea'; ctx.beginPath(); ctx.ellipse(hx - 7, hy - 1, 7, 6, 0, 0, TAU); ctx.fill(); strokeInk(1.5);
     // a flock of birds
     ctx.strokeStyle = dusk ? '#ffffff' : INK; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
     for (let k = 0; k < 7; k++) {
@@ -370,14 +370,14 @@ const HEROCITY = (() => {
   };
   K.sky = (cx, t, o = {}) => {
     const dusk = o.mode === 'dusk', off = cx * 0.02;
-    const A = dusk ? '#1d2a7a' : o.deep ? '#080c34' : '#0f1650', B = dusk ? '#e8307a' : o.deep ? '#1c2f8e' : '#2647b8', Cc = dusk ? '#ff7a2a' : '#ff4f9a';
+    const A = dusk ? '#1d2a7a' : o.deep ? '#080c34' : '#0f1650', B = dusk ? '#b8405e' : o.deep ? '#1c2f8e' : '#2647b8', Cc = dusk ? '#d87838' : '#ff4f9a';
     const D = dusk ? '#fff3a0' : '#ffb03a';
     const b1 = o.deep ? 170 : 120, b2 = o.deep ? 290 : 250, b3 = o.dawn ? 340 : 380;
     ctx.fillStyle = A; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = B; ctx.fillRect(0, b1, W, H); K.dotFade(0, W, b1 - 96, b1, B, 12, 0.74, off);
     ctx.fillStyle = Cc; ctx.fillRect(0, b2, W, H); K.dotFade(0, W, b2 - 120, b2, Cc, 12, 0.74, off);
-    ctx.fillStyle = o.dawn ? '#ff8a2a' : D; ctx.fillRect(0, b3, W, H); K.dotFade(0, W, b3 - 100, b3, o.dawn ? '#ff8a2a' : D, 12, 0.74, off);
-    if (o.dawn) { ctx.fillStyle = '#ffe14a'; ctx.fillRect(0, b3 + 70, W, H); K.dotFade(0, W, b3 + 10, b3 + 70, '#ffe14a', 10, 0.74, off); }
+    ctx.fillStyle = o.dawn ? '#dc8238' : D; ctx.fillRect(0, b3, W, H); K.dotFade(0, W, b3 - 100, b3, o.dawn ? '#dc8238' : D, 12, 0.74, off);
+    if (o.dawn) { ctx.fillStyle = '#f3c64c'; ctx.fillRect(0, b3 + 70, W, H); K.dotFade(0, W, b3 + 10, b3 + 70, '#f3c64c', 10, 0.74, off); }
     // stars: four-point sparkles
     for (let i = 0; i < (dusk ? 10 : 34); i++) {
       const x = ((H_(i) * 1400 - cx * 0.02) % 1000 + 1000) % 1000 - 20, y = 14 + H_(i + 50) * (dusk ? 90 : 190), s = 2.5 + H_(i + 3) * 4 * (0.7 + 0.3 * Math.sin(t * 2 + i));
@@ -392,7 +392,7 @@ const HEROCITY = (() => {
       for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.07) * 520, Math.sin(a - 0.07) * 520); ctx.lineTo(Math.cos(a + 0.07) * 520, Math.sin(a + 0.07) * 520); }
       ctx.fill(); ctx.restore();
       circle(sx, sy, 84); inkFill('#fff3a0', 2);
-      ctx.save(); circle(sx, sy, 82); ctx.clip(); K.dotFade(sx - 90, sx + 90, sy - 10, sy + 90, '#ff9a2a', 9, 0.7); ctx.restore();
+      ctx.save(); circle(sx, sy, 82); ctx.clip(); K.dotFade(sx - 90, sx + 90, sy - 10, sy + 90, '#e08a3c', 9, 0.7); ctx.restore();
     } else {
       // an inked yellow moon: a dotted halo, a dot-fade shadow on one side, ringed craters
       circle(mx, my, 84); ctx.fillStyle = 'rgba(120,180,255,0.35)'; ctx.fill();
@@ -407,11 +407,11 @@ const HEROCITY = (() => {
         const x = ((i * 430 + 60 - cx * 0.04 + t * 3) % 1300 + 1300) % 1300 - 180, y = 150 + (i % 2) * 46;
         const parts = [[0, 0, 26], [34, -10, 32], [72, -2, 26], [104, 6, 18], [-26, 8, 16]];
         if (i === 0) { ctx.fillStyle = 'rgba(255,240,130,0.34)'; ctx.beginPath(); ctx.moveTo(x - 130, H); ctx.lineTo(x + 8, y + 6); ctx.lineTo(x + 66, y + 6); ctx.lineTo(x - 100, H); ctx.fill(); }
-        cloudBlob(x, y, parts); ctx.rect(x - 40, y + 4, 160, 20); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = '#ffd0e6'; ctx.fill();
-        ctx.save(); cloudBlob(x, y, parts); ctx.rect(x - 40, y + 4, 160, 20); ctx.clip(); K.dotFade(x - 60, x + 140, y - 12, y + 30, '#e8307a', 7, 0.72); ctx.restore();
+        cloudBlob(x, y, parts); ctx.rect(x - 40, y + 4, 160, 20); ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.stroke(); ctx.fillStyle = '#efd2cc'; ctx.fill();
+        ctx.save(); cloudBlob(x, y, parts); ctx.rect(x - 40, y + 4, 160, 20); ctx.clip(); K.dotFade(x - 60, x + 140, y - 12, y + 30, '#b8405e', 7, 0.72); ctx.restore();
         if (i === 0) {
-          ctx.beginPath(); ctx.ellipse(x + 38, y - 2, 30, 22, 0, 0, TAU); ctx.fillStyle = '#ffe14a'; ctx.fill(); strokeInk(3);
-          K.star(x + 38, y - 2, 15, 6.5, 0); ctx.fillStyle = '#ff2e3e'; ctx.fill(); strokeInk(2);
+          ctx.beginPath(); ctx.ellipse(x + 38, y - 2, 30, 22, 0, 0, TAU); ctx.fillStyle = '#f3c64c'; ctx.fill(); strokeInk(3);
+          K.star(x + 38, y - 2, 15, 6.5, 0); ctx.fillStyle = '#cc3a36'; ctx.fill(); strokeInk(2);
         }
       }
     }
@@ -445,30 +445,30 @@ const HEROCITY = (() => {
         ctx.beginPath(); ctx.rect(x - 38, by - 170, 76, 190); ctx.rect(x - 28, by - 232, 56, 63); ctx.rect(x - 17, by - 276, 34, 45); ctx.rect(x - 8, by - 300, 16, 25); ctx.moveTo(x - 3, by - 300); ctx.lineTo(x, by - 362); ctx.lineTo(x + 3, by - 300); inkFill(pale, 2);
         ctx.save(); ctx.beginPath(); ctx.rect(x + 8, by - 300, 40, 320); ctx.clip(); K.dotScreen(x + 8, by - 300, x + 40, by + 20, pdk, 6, 1.7); ctx.restore();
         ctx.fillStyle = lit; for (let k = -3; k <= 3; k++) ctx.fillRect(x + k * 10 - 1.5, by - 160, 3, 170); for (let k = -2; k <= 2; k++) ctx.fillRect(x + k * 10 - 1.5, by - 226, 3, 52);
-        ctx.fillStyle = '#ff7ac0'; ctx.fillRect(x - 17, by - 280, 34, 6); ctx.fillRect(x - 28, by - 236, 56, 6); ctx.fillRect(x - 38, by - 174, 76, 6);
-        ctx.fillStyle = Math.sin(t * 3) > 0 ? '#ff3b30' : '#8a1a14'; circle(x, by - 364, 4); ctx.fill();
+        ctx.fillStyle = '#e08a92'; ctx.fillRect(x - 17, by - 280, 34, 6); ctx.fillRect(x - 28, by - 236, 56, 6); ctx.fillRect(x - 38, by - 174, 76, 6);
+        ctx.fillStyle = Math.sin(t * 3) > 0 ? '#cf4234' : '#8a1a14'; circle(x, by - 364, 4); ctx.fill();
       } }
       { const x = ox + 650; if (vis(x) && o.clock === undefined) clockTower(x, by, 1, t, dusk); }
       { const x = ox + 1000; if (vis(x)) { // a domed hall with a flag
         ctx.beginPath(); ctx.rect(x - 70, by - 70, 140, 90); ctx.moveTo(x - 48, by - 70); ctx.arc(x, by - 70, 48, Math.PI, 0); ctx.rect(x - 8, by - 136, 16, 20); inkFill(dusk ? '#fff3c0' : '#c8f0e8', 2);
         ctx.save(); ctx.beginPath(); ctx.arc(x, by - 70, 48, Math.PI, 0); ctx.clip(); K.dotFade(x - 50, x + 50, by - 110, by - 62, dusk ? '#f0a02a' : '#16a8b8', 6, 0.7); ctx.restore();
         ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); for (let k = -5; k <= 5; k++) { ctx.moveTo(x + k * 12, by - 60); ctx.lineTo(x + k * 12, by + 10); } ctx.moveTo(x, by - 136); ctx.lineTo(x, by - 166); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x, by - 166); ctx.lineTo(x + 22, by - 160 + Math.sin(t * 5) * 2); ctx.lineTo(x, by - 152); inkFill('#e8222e', 1.5);
+        ctx.beginPath(); ctx.moveTo(x, by - 166); ctx.lineTo(x + 22, by - 160 + Math.sin(t * 5) * 2); ctx.lineTo(x, by - 152); inkFill('#c8322e', 1.5);
       } }
       { const x = ox + 1320, y = by - 78, r = 66; if (vis(x)) { // a turning ferris wheel with coloured cabins
         ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 34, by + 20); ctx.moveTo(x, y); ctx.lineTo(x + 34, by + 20); ctx.stroke();
-        ctx.lineWidth = 6; circle(x, y, r); ctx.stroke(); ctx.strokeStyle = dusk ? '#fff36a' : '#ff7ac0'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.lineWidth = 6; circle(x, y, r); ctx.stroke(); ctx.strokeStyle = dusk ? '#fff36a' : '#e08a92'; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * 0.25; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.stroke();
-        for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * 0.25; ctx.beginPath(); ctx.rect(x + Math.cos(a) * r - 6, y + Math.sin(a) * r - 2, 12, 11); inkFill(['#ffe14a', '#7af0ff', '#ff5a4a', '#5fe08a'][k % 4], 1.5); }
+        for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + t * 0.25; ctx.beginPath(); ctx.rect(x + Math.cos(a) * r - 6, y + Math.sin(a) * r - 2, 12, 11); inkFill(['#f3c64c', '#9ed6da', '#d8563f', '#5fe08a'][k % 4], 1.5); }
       } }
       { const x = ox + 1640; if (vis(x)) { // a radio mast: a red-and-white lattice with blinking lights
         ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x - 26, by + 20); ctx.lineTo(x, by - 300); ctx.lineTo(x + 26, by + 20); ctx.stroke();
-        for (let k = 0; k < 8; k++) { ctx.strokeStyle = k % 2 ? '#ffffff' : '#e8222e'; ctx.lineWidth = 3; const y0 = by + 20 - k * 40, y1 = y0 - 40, f0 = (y0 - by + 300) / 320, f1 = (y1 - by + 300) / 320; ctx.beginPath(); ctx.moveTo(x - 26 * f0, y0); ctx.lineTo(x - 26 * f1, y1); ctx.moveTo(x + 26 * f0, y0); ctx.lineTo(x + 26 * f1, y1); ctx.moveTo(x - 26 * f0, y0); ctx.lineTo(x + 26 * f1, y1); ctx.stroke(); }
-        for (const [yy, ph] of [[-300, 0], [-180, 1.5], [-60, 3]]) { ctx.fillStyle = Math.sin(t * 3 + ph) > 0 ? '#ff3b30' : '#6a1410'; circle(x, by + yy, 4.5); ctx.fill(); strokeInk(1.5); }
+        for (let k = 0; k < 8; k++) { ctx.strokeStyle = k % 2 ? '#ffffff' : '#c8322e'; ctx.lineWidth = 3; const y0 = by + 20 - k * 40, y1 = y0 - 40, f0 = (y0 - by + 300) / 320, f1 = (y1 - by + 300) / 320; ctx.beginPath(); ctx.moveTo(x - 26 * f0, y0); ctx.lineTo(x - 26 * f1, y1); ctx.moveTo(x + 26 * f0, y0); ctx.lineTo(x + 26 * f1, y1); ctx.moveTo(x - 26 * f0, y0); ctx.lineTo(x + 26 * f1, y1); ctx.stroke(); }
+        for (const [yy, ph] of [[-300, 0], [-180, 1.5], [-60, 3]]) { ctx.fillStyle = Math.sin(t * 3 + ph) > 0 ? '#cf4234' : '#6a1410'; circle(x, by + yy, 4.5); ctx.fill(); strokeInk(1.5); }
       } }
       { const x = ox + 1900; if (vis(x)) { // a stadium with floodlights
-        ctx.beginPath(); ctx.moveTo(x - 110, by + 20); ctx.lineTo(x - 100, by - 50); ctx.quadraticCurveTo(x, by - 80, x + 100, by - 50); ctx.lineTo(x + 110, by + 20); ctx.closePath(); inkFill(dusk ? '#ffb0d0' : '#ffd0e6', 2);
-        ctx.save(); ctx.clip(); K.dotFade(x - 120, x + 120, by - 50, by + 20, dusk ? '#e8307a' : '#c83a9a', 7, 0.7); ctx.restore();
+        ctx.beginPath(); ctx.moveTo(x - 110, by + 20); ctx.lineTo(x - 100, by - 50); ctx.quadraticCurveTo(x, by - 80, x + 100, by - 50); ctx.lineTo(x + 110, by + 20); ctx.closePath(); inkFill(dusk ? '#ffb0d0' : '#efd2cc', 2);
+        ctx.save(); ctx.clip(); K.dotFade(x - 120, x + 120, by - 50, by + 20, dusk ? '#b8405e' : '#a8486e', 7, 0.7); ctx.restore();
         ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); for (let k = -4; k <= 4; k++) { ctx.moveTo(x + k * 22, by - 58 + Math.abs(k) * 3); ctx.lineTo(x + k * 24, by + 20); } ctx.stroke();
         for (const fx of [-120, 120]) {
           ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + fx, by + 20); ctx.lineTo(x + fx, by - 130); ctx.stroke();
@@ -481,15 +481,15 @@ const HEROCITY = (() => {
         ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x - 50, by + 20); ctx.lineTo(x - 50, by - 120); ctx.moveTo(x + 50, by + 20); ctx.lineTo(x + 50, by - 120); ctx.moveTo(x - 50, by - 60); ctx.lineTo(x + 50, by - 30); ctx.stroke();
         ctx.beginPath(); ctx.rect(x - 80, by - 190, 160, 74); inkFill('#14121c', 2);
         const on = Math.sin(t * 4) > -0.6;
-        ctx.strokeStyle = on ? '#ff7ac0' : '#6a2a4a'; ctx.lineWidth = 2.5; ctx.strokeRect(x - 73, by - 183, 146, 60);
-        K.word('HERO', x, by - 166, 26, on ? '#7af0ff' : '#2a5a6a', { lw: 0 }); K.word('BURGERS', x, by - 138, 18, on ? '#ffe14a' : '#5a5a2a', { lw: 0 });
+        ctx.strokeStyle = on ? '#e08a92' : '#6a2a4a'; ctx.lineWidth = 2.5; ctx.strokeRect(x - 73, by - 183, 146, 60);
+        K.word('HERO', x, by - 166, 26, on ? '#9ed6da' : '#2a5a6a', { lw: 0 }); K.word('BURGERS', x, by - 138, 18, on ? '#f3c64c' : '#5a5a2a', { lw: 0 });
       } }
     }
   }
   function clockTower(x, by, sc, t, dusk) {
     ctx.save(); ctx.translate(x, by); ctx.scale(sc, sc);
     ctx.beginPath(); ctx.rect(-30, -190, 60, 210); ctx.moveTo(-38, -190); ctx.lineTo(0, -262); ctx.lineTo(38, -190); inkFill(dusk ? '#ffc0a0' : '#ffc0e0', 2);
-    ctx.save(); ctx.beginPath(); ctx.rect(6, -190, 26, 210); ctx.clip(); K.dotScreen(6, -190, 32, 20, dusk ? '#e8562a' : '#c83a9a', 6, 1.7); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(6, -190, 26, 210); ctx.clip(); K.dotScreen(6, -190, 32, 20, dusk ? '#e8562a' : '#a8486e', 6, 1.7); ctx.restore();
     circle(0, -150, 21); inkFill('#fff8d0', 2);
     ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, -150); ctx.lineTo(Math.sin(t * 0.05) * 11, -150 - Math.cos(t * 0.05) * 11); ctx.moveTo(0, -150); ctx.lineTo(Math.sin(t * 0.6) * 16, -150 - Math.cos(t * 0.6) * 16); ctx.stroke();
     ctx.fillStyle = '#fff36a'; for (let r = 0; r < 4; r++) { ctx.fillRect(-16, -112 + r * 28, 8, 14); ctx.fillRect(8, -112 + r * 28, 8, 14); }
@@ -498,15 +498,15 @@ const HEROCITY = (() => {
   function elTrain(cx, t, base, dusk) {
     const sx = cx * 0.2, y = base - 64;
     // street glow rising between the buildings
-    K.dotFade(0, W, base - 130, base + 10, dusk ? '#fff36a' : '#ffe14a', 9, 0.6, sx);
+    K.dotFade(0, W, base - 130, base + 10, dusk ? '#fff36a' : '#f3c64c', 9, 0.6, sx);
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath();
     for (let x = -((sx % 70) + 70); x < W + 70; x += 70) { ctx.moveTo(x, base + 20); ctx.lineTo(x, y + 26); ctx.arc(x + 35, y + 26, 35, Math.PI, 0); }
     ctx.stroke();
-    K.inkRect(-4, y, W + 8, 8, dusk ? '#0e7a72' : '#19a89a', 1.25);
+    K.inkRect(-4, y, W + 8, 8, dusk ? '#0e7a72' : '#2f8a80', 1.25);
     const tx = ((t * 70 - sx) % 1700 + 1700) % 1700 - 320;
     for (let k = 0; k < 4; k++) {
       const x = tx + k * 66; if (x > W + 10 || x < -80) continue;
-      ctx.beginPath(); ctx.rect(x, y - 24, 62, 24); inkFill(k === 3 ? '#e8222e' : '#ffb02e', 2);
+      ctx.beginPath(); ctx.rect(x, y - 24, 62, 24); inkFill(k === 3 ? '#c8322e' : '#e0a03a', 2);
       ctx.fillStyle = '#fff8c0'; for (let q = 0; q < 4; q++) ctx.fillRect(x + 5 + q * 14, y - 19, 10, 9);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y - 7, 62, 3);
     }
@@ -515,21 +515,21 @@ const HEROCITY = (() => {
   function crane(x, base, h, t, seed) {
     // a tower crane in the skyline (the building site stretch)
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.rect(x - 8, base - h, 16, h); ctx.stroke();
-    ctx.fillStyle = '#ffb02e'; ctx.fillRect(x - 8, base - h, 16, h);
+    ctx.fillStyle = '#e0a03a'; ctx.fillRect(x - 8, base - h, 16, h);
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); for (let y = base - h; y < base; y += 16) { ctx.moveTo(x - 8, y); ctx.lineTo(x + 8, y + 16); } ctx.stroke();
     const jib = 150 + H_(seed) * 60, sw = Math.sin(t * 0.2 + seed) * 0.05;
     ctx.save(); ctx.translate(x, base - h); ctx.rotate(sw);
-    ctx.beginPath(); ctx.rect(-50, -12, jib + 50, 12); inkFill('#ffb02e', 1.5);
+    ctx.beginPath(); ctx.rect(-50, -12, jib + 50, 12); inkFill('#e0a03a', 1.5);
     ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); for (let k = -50; k < jib; k += 14) { ctx.moveTo(k, 0); ctx.lineTo(k + 7, -12); ctx.lineTo(k + 14, 0); } ctx.stroke();
-    ctx.beginPath(); ctx.rect(-48, -4, 22, 18); inkFill('#e8222e', 1.2);
+    ctx.beginPath(); ctx.rect(-48, -4, 22, 18); inkFill('#c8322e', 1.2);
     const hx = jib * 0.7; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hx, 0); ctx.lineTo(hx, 60); ctx.stroke();
-    ctx.beginPath(); ctx.rect(hx - 26, 60, 52, 9); inkFill('#e8222e', 1.2);
+    ctx.beginPath(); ctx.rect(hx - 26, 60, 52, 9); inkFill('#c8322e', 1.2);
     ctx.restore();
   }
   function scaffold(x, top, w, base) {
     ctx.strokeStyle = INK; ctx.lineWidth = 3;
     ctx.beginPath(); for (let xx = x; xx <= x + w; xx += w / 3) { ctx.moveTo(xx, top); ctx.lineTo(xx, base); } for (let y = top; y < base; y += 30) { ctx.moveTo(x, y); ctx.lineTo(x + w, y); } ctx.stroke();
-    ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = '#e0a03a'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   // one layer of buildings: no transform. par = how fast it scrolls, base = bottom y, pal = [[col, shade, hi]...]
   function layer(cx, t, par, base, hMin, hMax, pal, win, seedK, step, edge, detail, o) {
@@ -552,7 +552,7 @@ const HEROCITY = (() => {
         const sw = w * 0.3; ctx.fillStyle = dk; ctx.fillRect(x + w - sw, top, sw, h + 40);
         K.dotFadeX(top, base + 40, x + w - sw - 30, x + w - sw, dk, 7, 0.55);
       }
-      if (kind === 2 && Math.sin(t * 3 + i) > 0.2) { ctx.fillStyle = '#ff3b30'; circle(x + w * 0.46 + 2, top - 53, 4); ctx.fill(); }
+      if (kind === 2 && Math.sin(t * 3 + i) > 0.2) { ctx.fillStyle = '#cf4234'; circle(x + w * 0.46 + 2, top - 53, 4); ctx.fill(); }
       if (win) {
         const cols = Math.max(2, Math.floor(w / 17)), rows = Math.floor(h / 21), cw = w / cols;
         const ww = Math.round(cw * 0.5);
@@ -562,7 +562,7 @@ const HEROCITY = (() => {
           const hv = H_(seed * 7 + r * 31 + c * 17), wx = Math.round(x + c * cw + cw * 0.26), wy = top + 12 + r * 21;
           if (hv < 0.3) continue;
           if (detail) frames.rect(wx - 1.5, wy - 1.5, ww + 3, 14);
-          const fc = hv < 0.52 ? dk || col : hv > 0.95 ? '#ff7ac0' : hv > 0.88 ? '#7af0ff' : hv > 0.7 ? '#fff36a' : win;
+          const fc = hv < 0.52 ? dk || col : hv > 0.95 ? '#e08a92' : hv > 0.88 ? '#9ed6da' : hv > 0.7 ? '#fff36a' : win;
           let pth = fills.get(fc); if (!pth) fills.set(fc, pth = new Path2D());
           pth.rect(wx, wy, ww, 11);
           if (detail && hv >= 0.52) { glint.moveTo(wx, wy + 6); glint.lineTo(wx + 5, wy); glint.lineTo(wx + 8, wy); glint.lineTo(wx, wy + 9); glint.closePath(); }
@@ -576,7 +576,7 @@ const HEROCITY = (() => {
           ctx.fillStyle = hi; for (let ly = top + 70; ly < base; ly += 84) ctx.fillRect(x - 2, ly, w + 4, 4);
           ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.beginPath(); for (let ly = top + 70; ly < base; ly += 84) ctx.rect(x - 2, ly, w + 4, 4); ctx.stroke();
           const dv = H_(seed + 9);
-          if (kind === 0) { const fx = x + w * 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, top - 34); ctx.lineTo(fx, top - 62); ctx.stroke(); ctx.beginPath(); ctx.moveTo(fx, top - 62); ctx.lineTo(fx + 20, top - 56 + Math.sin(t * 5 + seed) * 2); ctx.lineTo(fx, top - 50); inkFill(['#ffe14a', '#e8222e', '#7af0ff'][((seed % 3) + 3) % 3], 1.2); }
+          if (kind === 0) { const fx = x + w * 0.5; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, top - 34); ctx.lineTo(fx, top - 62); ctx.stroke(); ctx.beginPath(); ctx.moveTo(fx, top - 62); ctx.lineTo(fx + 20, top - 56 + Math.sin(t * 5 + seed) * 2); ctx.lineTo(fx, top - 50); inkFill(['#f3c64c', '#c8322e', '#9ed6da'][((seed % 3) + 3) % 3], 1.2); }
           if (kind === 3 || kind === 4) { const qx = x + w * 0.78; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(qx, top); ctx.lineTo(qx, top - 12); ctx.stroke(); ctx.beginPath(); ctx.arc(qx, top - 16, 9, 0.5, 0.5 + Math.PI); ctx.closePath(); inkFill('#f2f2f2', 1.2); }
           if (dv < 0.3 && kind > 2) { // a water tank
             const tx = x + w * 0.3; ctx.beginPath(); ctx.rect(tx, top - 30, 22, 20); inkFill('#e08a2e', 1); ctx.beginPath(); ctx.moveTo(tx - 3, top - 30); ctx.lineTo(tx + 11, top - 42); ctx.lineTo(tx + 25, top - 30); ctx.closePath(); inkFill('#d8322e', 1);
@@ -584,19 +584,19 @@ const HEROCITY = (() => {
           } else if (dv < 0.55 && kind > 2 && w > 90) { // a small billboard
             const bw = 62, bx = x + w * 0.5 - bw / 2, wd = ['POW!', 'ZAP', 'EAT', 'HERO', 'BAM!'][Math.floor(H_(seed + 12) * 5)];
             ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx + 10, top); ctx.lineTo(bx + 10, top - 12); ctx.moveTo(bx + bw - 10, top); ctx.lineTo(bx + bw - 10, top - 12); ctx.stroke();
-            K.inkRect(bx, top - 38, bw, 26, ['#ffe14a', '#7af0ff', '#ff7ac0'][Math.floor(H_(seed + 13) * 3)], 1.25);
-            ctx.font = K.disp(19); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8222e'; ctx.fillText(wd, bx + bw / 2, top - 24);
+            K.inkRect(bx, top - 38, bw, 26, ['#f3c64c', '#9ed6da', '#e08a92'][Math.floor(H_(seed + 13) * 3)], 1.25);
+            ctx.font = K.disp(19); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c8322e'; ctx.fillText(wd, bx + bw / 2, top - 24);
           }
           if (dv > neonP && h > 150) { // a vertical neon sign
             const nx = x + 5, wd = ['HOTEL', 'DINER', 'COMICS', 'JAZZ', 'NEON', 'PIZZA'][Math.floor(H_(seed + 14) * (o.neon ? 6 : 4))], on = Math.sin(t * 5 + seed) > -0.8;
-            ctx.fillStyle = INK; ctx.fillRect(nx, top + 16, 16, wd.length * 15 + 8); ctx.strokeStyle = on ? '#ff7ac0' : '#7a2a5a'; ctx.lineWidth = 1.5; ctx.strokeRect(nx + 1.5, top + 17.5, 13, wd.length * 15 + 5);
-            ctx.font = K.disp(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? '#7af0ff' : '#2a6a7a'; for (let q = 0; q < wd.length; q++) ctx.fillText(wd[q], nx + 8, top + 28 + q * 15);
+            ctx.fillStyle = INK; ctx.fillRect(nx, top + 16, 16, wd.length * 15 + 8); ctx.strokeStyle = on ? '#e08a92' : '#7a2a5a'; ctx.lineWidth = 1.5; ctx.strokeRect(nx + 1.5, top + 17.5, 13, wd.length * 15 + 5);
+            ctx.font = K.disp(14); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? '#9ed6da' : '#2a6a7a'; for (let q = 0; q < wd.length; q++) ctx.fillText(wd[q], nx + 8, top + 28 + q * 15);
           }
           if (o.neon && dv < 0.5 && w > 70) { // Neon Alley: a glowing sign board across the front
             const on = Math.sin(t * 7 + seed * 3) > -0.85, wd = ['OPEN', 'POW', 'EAT', 'NEON', 'HERO'][Math.floor(H_(seed + 15) * 5)], ny = top + 40 + Math.floor(H_(seed + 16) * 3) * 42;
             ctx.fillStyle = INK; ctx.fillRect(x + w * 0.15, ny, w * 0.6, 26);
-            ctx.strokeStyle = on ? (seed % 2 ? '#ff7ac0' : '#7af0ff') : '#3a2a4a'; ctx.lineWidth = 2; ctx.strokeRect(x + w * 0.15 + 3, ny + 3, w * 0.6 - 6, 20);
-            ctx.font = K.disp(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? (seed % 2 ? '#7af0ff' : '#ff7ac0') : '#3a3a5a'; ctx.fillText(wd, x + w * 0.45, ny + 14);
+            ctx.strokeStyle = on ? (seed % 2 ? '#e08a92' : '#9ed6da') : '#3a2a4a'; ctx.lineWidth = 2; ctx.strokeRect(x + w * 0.15 + 3, ny + 3, w * 0.6 - 6, 20);
+            ctx.font = K.disp(16); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = on ? (seed % 2 ? '#9ed6da' : '#e08a92') : '#3a3a5a'; ctx.fillText(wd, x + w * 0.45, ny + 14);
           }
         }
       }
@@ -620,11 +620,11 @@ const HEROCITY = (() => {
   K.big = (id, x, y, s, o) => { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); K.suit(id, 0, 0, o); ctx.restore(); };
   K.skyline = (cx, t, o = {}) => {
     const base = o.base === undefined ? 460 : o.base, n = o.n || 3, dusk = o.mode === 'dusk';
-    const far = dusk ? [['#ffc24a'], ['#ff9a5a']] : o.neon ? [['#ff8ac8'], ['#7af0ff'], ['#8a7aff']] : [['#7aa4ff'], ['#ff8ac8'], ['#8a7aff']];
-    const mid = dusk ? [['#f0562e', '#b8301e'], ['#e8307a', '#a81a52'], ['#ffa02a', '#d8701a'], ['#7a3ac8', '#4f1f96']]
-      : [['#2f6fe8', '#1c3fa8'], ['#16a8b8', '#0c6f86'], ['#c83a9a', '#8a1f6a'], ['#6a4fe0', '#3f2aa0']];
+    const far = dusk ? [['#ffc24a'], ['#ff9a5a']] : o.neon ? [['#d88a9c'], ['#9ed6da'], ['#7a76a8']] : [['#7aa4ff'], ['#d88a9c'], ['#7a76a8']];
+    const mid = dusk ? [['#f0562e', '#b8301e'], ['#b8405e', '#a81a52'], ['#ffa02a', '#d8701a'], ['#7a3ac8', '#4f1f96']]
+      : [['#2f6fe8', '#1c3fa8'], ['#16a8b8', '#0c6f86'], ['#a8486e', '#8a1f6a'], ['#6a4fe0', '#3f2aa0']];
     const near = dusk ? [['#8e1f4a', '#5a0f2e', '#ff7a8a'], ['#1f3f9a', '#12245e', '#6fb0ff'], ['#a8401a', '#6a240c', '#ffb04a'], ['#0e7a72', '#084a46', '#5fe0c0']]
-      : [['#a01f6a', '#5e0f40', '#ff7ac0'], ['#0e7f8a', '#084a54', '#5fe0e0'], ['#c84a1e', '#7a2a0c', '#ffb04a'], ['#3a3fb8', '#1e2270', '#8a9aff'], ['#1a5fc0', '#0e3478', '#7ac0ff']];
+      : [['#a01f6a', '#5e0f40', '#e08a92'], ['#0e7f8a', '#084a54', '#5fe0e0'], ['#c84a1e', '#7a2a0c', '#ffb04a'], ['#3a3fb8', '#1e2270', '#8a9aff'], ['#1a5fc0', '#0e3478', '#7ac0ff']];
     if (n >= 3) layer(cx, t, 0.06, base - 40, 160, 330, far, dusk ? '#fff3a0' : '#e8f4ff', 1, 90, 1, false, o);
     landmarks(cx, t, base, dusk, o);
     if (o.clock !== undefined && o.clockA !== 0) {
@@ -634,7 +634,7 @@ const HEROCITY = (() => {
       clockTower(W * 0.72 - u * 60, base - 26 + u * 30, 1.2 + u * 0.9, t, dusk);
       ctx.globalAlpha = a0;
     }
-    if (n >= 2) layer(cx, t, 0.14, base - 20, 120, 280, mid, '#ffe14a', 2, 120, 1.5, false, o);
+    if (n >= 2) layer(cx, t, 0.14, base - 20, 120, 280, mid, '#f3c64c', 2, 120, 1.5, false, o);
     if (o.site) {
       // the building site: cranes and scaffolds in among the middle towers
       const sx = cx * 0.14, P = 520;
@@ -645,7 +645,7 @@ const HEROCITY = (() => {
       }
     }
     elTrain(cx, t, base, dusk);
-    layer(cx, t, 0.26, base, 90, 240, near, '#ffe14a', 3, 150, 2.2, true, o);
+    layer(cx, t, 0.26, base, 90, 240, near, '#f3c64c', 3, 150, 2.2, true, o);
   };
 
   /* ---------- a near building and rooftop props (inside the camera transform) ---------- */
@@ -673,10 +673,10 @@ const HEROCITY = (() => {
       for (let c = 0; c < cols; c++) {
         const wx = Math.round(x + 10 + c * cw + cw / 2 - 15), hv = H_(seed + r * 11 + c * 7), lit = hv > 0.45;
         ctx.fillStyle = INK; ctx.fillRect(wx - 4, wy - 4, 38, 46);
-        ctx.fillStyle = lit ? '#ffe14a' : '#16307a'; ctx.fillRect(wx, wy, 30, 38);
+        ctx.fillStyle = lit ? '#f3c64c' : '#16307a'; ctx.fillRect(wx, wy, 30, 38);
         if (lit) {
           ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(wx, wy + 16); ctx.lineTo(wx + 16, wy); ctx.lineTo(wx + 24, wy); ctx.lineTo(wx, wy + 24); ctx.fill();
-          ctx.fillStyle = (r + c) % 2 ? '#ff5a4a' : '#2fc4b0'; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 9, wy); ctx.quadraticCurveTo(wx + 8, wy + 22, wx, wy + 30); ctx.moveTo(wx + 30, wy); ctx.lineTo(wx + 21, wy); ctx.quadraticCurveTo(wx + 22, wy + 22, wx + 30, wy + 30); ctx.fill(); strokeInk(1.4);
+          ctx.fillStyle = (r + c) % 2 ? '#d8563f' : '#2fc4b0'; ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 9, wy); ctx.quadraticCurveTo(wx + 8, wy + 22, wx, wy + 30); ctx.moveTo(wx + 30, wy); ctx.lineTo(wx + 21, wy); ctx.quadraticCurveTo(wx + 22, wy + 22, wx + 30, wy + 30); ctx.fill(); strokeInk(1.4);
           if (hv > 0.9) { ctx.fillStyle = INK; circle(wx + 15, wy + 31, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(wx + 9, wy + 27); ctx.lineTo(wx + 10, wy + 19); ctx.lineTo(wx + 14, wy + 25); ctx.moveTo(wx + 16, wy + 25); ctx.lineTo(wx + 20, wy + 19); ctx.lineTo(wx + 21, wy + 27); ctx.fill(); }
           else if (hv > 0.7) { circle(wx + 9, wy + 27, 7); ctx.fillStyle = '#2fae5a'; ctx.fill(); strokeInk(1.8); K.inkRect(wx + 4, wy + 31, 10, 7, '#e2562a', 0.9); }
         } else { ctx.strokeStyle = '#7ab4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(wx + 5, wy + 14); ctx.lineTo(wx + 14, wy + 5); ctx.moveTo(wx + 5, wy + 22); ctx.lineTo(wx + 20, wy + 7); ctx.stroke(); }
@@ -684,25 +684,25 @@ const HEROCITY = (() => {
         K.inkRect(wx - 6, wy + 42, 42, 5, hi, 0.9);
         const dv = H_(seed + r * 17 + c * 29 + 5);
         if (dv < 0.22) { // a striped awning
-          for (let q = 0; q < 6; q++) { ctx.fillStyle = q % 2 ? '#ffffff' : (brick ? '#19a89a' : '#e8222e'); ctx.beginPath(); ctx.moveTo(wx - 6 + q * 7, wy - 6); ctx.lineTo(wx + 1 + q * 7, wy - 6); ctx.lineTo(wx - 1 + q * 7.7, wy + 8); ctx.lineTo(wx - 9 + q * 7.7, wy + 8); ctx.closePath(); ctx.fill(); }
+          for (let q = 0; q < 6; q++) { ctx.fillStyle = q % 2 ? '#ffffff' : (brick ? '#2f8a80' : '#c8322e'); ctx.beginPath(); ctx.moveTo(wx - 6 + q * 7, wy - 6); ctx.lineTo(wx + 1 + q * 7, wy - 6); ctx.lineTo(wx - 1 + q * 7.7, wy + 8); ctx.lineTo(wx - 9 + q * 7.7, wy + 8); ctx.closePath(); ctx.fill(); }
           ctx.beginPath(); ctx.moveTo(wx - 6, wy - 6); ctx.lineTo(wx + 36, wy - 6); ctx.lineTo(wx + 37.5, wy + 8); ctx.lineTo(wx - 9, wy + 8); ctx.closePath(); strokeInk(2);
         } else if (dv < 0.45) { // a flower box
           ctx.fillStyle = '#2fae5a'; ctx.beginPath(); for (let q = 0; q < 5; q++) { ctx.moveTo(wx + q * 8 + 4, wy + 38); ctx.arc(wx + q * 8 - 1, wy + 38, 5, 0, TAU); } ctx.fill(); strokeInk(1.4);
-          for (let q = 0; q < 5; q++) { ctx.fillStyle = ['#ff5ab4', '#ffe14a', '#ffffff'][q % 3]; circle(wx + q * 8 - 1, wy + 35, 2.4); ctx.fill(); }
+          for (let q = 0; q < 5; q++) { ctx.fillStyle = ['#c8607e', '#f3c64c', '#ffffff'][q % 3]; circle(wx + q * 8 - 1, wy + 35, 2.4); ctx.fill(); }
           K.inkRect(wx - 5, wy + 40, 40, 7, '#e08a2e', 0.9);
         }
       }
     }
     // a drainpipe, and a poster or two on the bare wall between the windows
-    K.inkRect(x + 6, top + 13, 6, bottom - top, brick ? '#19a89a' : '#ffb02e', 0.9);
+    K.inkRect(x + 6, top + 13, 6, bottom - top, brick ? '#2f8a80' : '#e0a03a', 0.9);
     ctx.fillStyle = INK; for (let y = top + 60; y < Math.min(bottom, H + 40); y += 90) ctx.fillRect(x + 3, y, 12, 4);
     if (cw > 62) for (let c = 1; c < cols; c += 2) if (H_(seed + c * 41) < 0.6) {
       const px = Math.round(x + 10 + c * cw - 13), py = top + 52 + Math.floor(H_(seed + c * 43) * 2) * 64, kind = Math.floor(H_(seed + c * 47) * 3);
       ctx.save(); ctx.translate(px + 13, py + 17); ctx.rotate((H_(seed + c) - 0.5) * 0.16);
-      ctx.fillStyle = INK; ctx.fillRect(-11, -15, 26, 34); K.inkRect(-13, -17, 26, 34, ['#fff3a0', '#7af0ff', '#ff7ac0'][kind], 0.9);
-      ctx.font = K.disp(10); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8222e'; ctx.fillText(['WANTED', 'HEROES', 'POW!'][kind], 0, -10);
+      ctx.fillStyle = INK; ctx.fillRect(-11, -15, 26, 34); K.inkRect(-13, -17, 26, 34, ['#fff3a0', '#9ed6da', '#e08a92'][kind], 0.9);
+      ctx.font = K.disp(10); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#c8322e'; ctx.fillText(['WANTED', 'HEROES', 'POW!'][kind], 0, -10);
       if (kind === 0) { ctx.fillStyle = INK; circle(0, 3, 6); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.fillRect(-5, 1, 10, 3); ctx.fillStyle = INK; circle(-2, 2.5, 1); ctx.fill(); circle(2, 2.5, 1); ctx.fill(); }
-      else { K.star(0, 4, 8, 3.5, 0); inkFill(kind === 1 ? '#ff5a2e' : '#ffe14a', 0.6); }
+      else { K.star(0, 4, 8, 3.5, 0); inkFill(kind === 1 ? '#ff5a2e' : '#f3c64c', 0.6); }
       ctx.restore();
     }
     if (o.fire) {
@@ -719,8 +719,8 @@ const HEROCITY = (() => {
       // a yellow sign board with a red word
       const sw2 = Math.min(w - 32, 150);
       ctx.fillStyle = INK; ctx.fillRect(x + 20, top + 54, sw2, 40);
-      K.inkRect(x + 16, top + 50, sw2, 40, '#ffe14a', 1.5);
-      K.word(o.sign, x + 16 + sw2 / 2, top + 72, 26, '#e8222e', { lw: 0 });
+      K.inkRect(x + 16, top + 50, sw2, 40, '#f3c64c', 1.5);
+      K.word(o.sign, x + 16 + sw2 / 2, top + 72, 26, '#c8322e', { lw: 0 });
     }
     // the cornice: a light band, a hard black shadow under it, a thick outline (the roof you run on reads at once)
     ctx.fillStyle = INK; ctx.fillRect(x, top + 12, w, 9);
@@ -741,34 +741,34 @@ const HEROCITY = (() => {
     ctx.lineCap = 'round';
     ctx.strokeStyle = INK; ctx.lineWidth = 6 * s;
     const legs = () => { ctx.beginPath(); ctx.moveTo(x - 26 * s, y); ctx.lineTo(x - 20 * s, y - 50 * s); ctx.moveTo(x + 26 * s, y); ctx.lineTo(x + 20 * s, y - 50 * s); ctx.moveTo(x - 24 * s, y - 16 * s); ctx.lineTo(x + 22 * s, y - 40 * s); ctx.moveTo(x + 24 * s, y - 16 * s); ctx.lineTo(x - 22 * s, y - 40 * s); };
-    legs(); ctx.stroke(); ctx.strokeStyle = '#19a89a'; ctx.lineWidth = 2.5 * s; legs(); ctx.stroke(); ctx.lineCap = 'butt';
+    legs(); ctx.stroke(); ctx.strokeStyle = '#2f8a80'; ctx.lineWidth = 2.5 * s; legs(); ctx.stroke(); ctx.lineCap = 'butt';
     ctx.fillStyle = INK; ctx.fillRect(x - 26 * s, y - 116 * s, 60 * s, 72 * s);
     ctx.beginPath(); ctx.rect(x - 30 * s, y - 120 * s, 60 * s, 72 * s); inkFill('#e08a2e', 1.5 * s);
     ctx.save(); ctx.beginPath(); ctx.rect(x - 30 * s, y - 120 * s, 60 * s, 72 * s); ctx.clip(); K.dotFadeX(y - 120 * s, y - 48 * s, x + 6 * s, x + 30 * s, '#a8501a', 6, 0.66); ctx.restore();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5 * s;
     for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(x - 30 * s + k * 10 * s, y - 120 * s); ctx.lineTo(x - 30 * s + k * 10 * s, y - 48 * s); ctx.stroke(); }
-    K.inkRect(x - 32 * s, y - 100 * s, 64 * s, 4 * s, '#19a89a', 1); K.inkRect(x - 32 * s, y - 70 * s, 64 * s, 4 * s, '#19a89a', 1);
+    K.inkRect(x - 32 * s, y - 100 * s, 64 * s, 4 * s, '#2f8a80', 1); K.inkRect(x - 32 * s, y - 70 * s, 64 * s, 4 * s, '#2f8a80', 1);
     ctx.beginPath(); ctx.moveTo(x - 34 * s, y - 118 * s); ctx.lineTo(x, y - 150 * s); ctx.lineTo(x + 34 * s, y - 118 * s); ctx.closePath(); inkFill('#d8322e', 1.5 * s);
   };
   K.antenna = (x, y, h, t = 0) => {
     const path = () => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.moveTo(x - 12, y); ctx.lineTo(x, y - h * 0.6); ctx.lineTo(x + 12, y); ctx.moveTo(x - 10, y - h * 0.75); ctx.lineTo(x + 10, y - h * 0.75); ctx.moveTo(x - 7, y - h * 0.88); ctx.lineTo(x + 7, y - h * 0.88); };
-    K.edge(path, '#ff8a2a', 2.5);
+    K.edge(path, '#dc8238', 2.5);
     const on = Math.sin(t * 3 + x) > 0;
-    circle(x, y - h, 4.5); inkFill(on ? '#ff3b30' : '#6a1410', 1.2);
+    circle(x, y - h, 4.5); inkFill(on ? '#cf4234' : '#6a1410', 1.2);
     if (on) { ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; ctx.moveTo(x + Math.cos(a) * 8, y - h + Math.sin(a) * 8); ctx.lineTo(x + Math.cos(a) * 13, y - h + Math.sin(a) * 13); } ctx.stroke(); }
   };
   K.vent = (x, y, w, h) => {
     ctx.fillStyle = INK; ctx.fillRect(x + 4, y - h + 1, w, h);
-    K.inkRect(x, y - h, w, h, '#ffb02e', 1.5);
+    K.inkRect(x, y - h, w, h, '#e0a03a', 1.5);
     K.inkRect(x - 3, y - h - 6, w + 6, 7, '#d8572a', 1.5);
     ctx.fillStyle = INK; for (let k = 6; k < h - 4; k += 7) ctx.fillRect(x + 4, y - h + k, w - 8, 2);
   };
   K.billboard = (x, y, w, h, str, t = 0, o = {}) => {
     ctx.strokeStyle = INK; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x + w * 0.2, y); ctx.lineTo(x + w * 0.2, y - 40); ctx.moveTo(x + w * 0.8, y); ctx.lineTo(x + w * 0.8, y - 40); ctx.stroke();
     ctx.fillStyle = INK; ctx.fillRect(x + 5, y - 35 - h, w, h);
-    K.inkRect(x, y - 40 - h, w, h, o.bg || '#ffe14a', 2);
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y - 40 - h, w, h); ctx.clip(); K.dotFade(x, x + w, y - 40 - h * 0.5, y - 36, '#ff9a2a', 8, 0.66); ctx.restore();
-    K.word(str, x + w / 2, y - 40 - h / 2, Math.min(h * 0.5, 34), o.col || '#ff2e3e', { rot: -0.05, lw: 6, shadow: 2 });
+    K.inkRect(x, y - 40 - h, w, h, o.bg || '#f3c64c', 2);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y - 40 - h, w, h); ctx.clip(); K.dotFade(x, x + w, y - 40 - h * 0.5, y - 36, '#e08a3c', 8, 0.66); ctx.restore();
+    K.word(str, x + w / 2, y - 40 - h / 2, Math.min(h * 0.5, 34), o.col || '#cc3a36', { rot: -0.05, lw: 6, shadow: 2 });
     ctx.fillStyle = '#fff2b0'; for (let k = 0; k < 4; k++) { circle(x + w * (k + 0.5) / 4, y - 44 - h, 3); ctx.fill(); strokeInk(1.2); }
   };
 
@@ -862,8 +862,8 @@ const HEROCITY = (() => {
   K.badge = (id, job, o = {}) => {
     const z = hudBig() ? 1.35 : 1, q = 44 * z, h = 26 * z, s = (NAMES[id] + ' · ' + job).toUpperCase(); let fs = 14 * z; ctx.font = K.disp(fs);
     const w = ctx.measureText(s).width + q + 24 * z, y = H - h - 18, x = id ? W - 18 - w : 18;
-    K.box(x, y, w, h, PCOL[id], { r: 3, sh: 4 }); K.word(s, id ? x + 12 * z : x + q + 10 * z, y + h / 2 + 1, fs, '#ffffff', { align: 'left', lw: 3.5 });
-    if (o.meter !== undefined) { K.box(x + (id ? 0 : q * 0.6), y - 13 * z, w - q * 0.6, 11 * z, PAPER, { r: 3, sh: 2, lw: 2 }); K.meter(x + (id ? 3 : q * 0.6 + 3) + 1, y - 11 * z, w - q * 0.6 - 8, 7 * z, o.meter, o.col || '#19a89a'); }
+    K.box(x, y, w, h, ['#c4583a', '#40658f'][id], { r: 3, sh: 4 }); K.word(s, id ? x + 12 * z : x + q + 10 * z, y + h / 2 + 1, fs, '#ffffff', { align: 'left', lw: 3.5 });
+    if (o.meter !== undefined) { K.box(x + (id ? 0 : q * 0.6), y - 13 * z, w - q * 0.6, 11 * z, PAPER, { r: 3, sh: 2, lw: 2 }); K.meter(x + (id ? 3 : q * 0.6 + 3) + 1, y - 11 * z, w - q * 0.6 - 8, 7 * z, o.meter, o.col || '#2f8a80'); }
     K.portrait(id, id ? x + w - q + 4 : x - 4, y + h - q + 4, q, o.kit || K.JOBKIT[job] || null, id ? 0.06 : -0.06);
     return { x, y, w, h };
   };

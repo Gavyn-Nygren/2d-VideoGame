@@ -163,7 +163,7 @@
     moveX(st, r, dt);
     fall(st, r, dt);
     if (r.grounded) for (const f of st.c.fans) if (Math.abs(r.x - f.x) < 32 && Math.abs(r.y - f.y) < 1) {
-      r.vy = -f.v; r.grounded = false; f.t = 0; Sfx.play('roofchaseFan'); K.sound(st, f.x - 70, f.y - 90, 'FWOOOSH!', { size: 30, c1: '#ffffff', c2: '#19a89a' }); K.dust(st, r.x, r.y, null, 6);
+      r.vy = -f.v; r.grounded = false; f.t = 0; Sfx.play('roofchaseFan'); K.sound(st, f.x - 70, f.y - 90, 'FWOOOSH!', { size: 30, c1: '#ffffff', c2: '#2f8a80' }); K.dust(st, r.x, r.y, null, 6);
     }
   }
   function moveX(st, r, dt) {
@@ -291,7 +291,7 @@
     sw.w += -(S.g / sw.len) * Math.sin(sw.th) * dt;
     const th0 = sw.th;
     sw.th += sw.w * dt;
-    if (th0 < 0 && sw.th >= 0) K.sound(st, sw.g.ax, sw.g.ay + sw.len - 110, 'WHOOSH!', { size: 26, c1: '#ffffff', c2: '#19a89a' });
+    if (th0 < 0 && sw.th >= 0) K.sound(st, sw.g.ax, sw.g.ay + sw.len - 110, 'WHOOSH!', { size: 26, c1: '#ffffff', c2: '#2f8a80' });
     swingPos(st);
     const pr = predict(st);
     sw.good = !!(pr && pr.ok);
@@ -371,14 +371,14 @@
     st.net = { d, t: 0, x: r.x, y: r.y };
     Sfx.play('cityAlarm');
     K.pop(st, r.x, r.y - 90, 'SPOTTED!', '#ff8a7a', 28);
-    K.sound(st, d.x, d.y + 60, 'ZZT!', { size: 26, c1: '#7af0ff', c2: '#e8222e' });
+    K.sound(st, d.x, d.y + 60, 'ZZT!', { size: 26, c1: '#9ed6da', c2: '#c8322e' });
     for (const q of st.run) { q.st = 'net'; q.vx = 0; q.inv = false; }
     if (st.swing) st.swing = null;
     goldCheck(st);
   }
   function netStep(st, dt) {
     const n = st.net;
-    if (n.t < 0.3 && n.t + dt >= 0.3) K.sound(st, n.x, n.y - 70, 'SNAG!', { size: 26, c1: '#ffffff', c2: '#e8222e' });
+    if (n.t < 0.3 && n.t + dt >= 0.3) K.sound(st, n.x, n.y - 70, 'SNAG!', { size: 26, c1: '#ffffff', c2: '#c8322e' });
     n.t += dt;
     if (n.t < S.netT) return;
     st.net = null;
@@ -392,13 +392,13 @@
     const lead = Math.max(st.run[0].x, st.run[1].x);
     for (const f of st.c.fans) f.t += dt;
     for (const q of st.c.piles) {
-      if (!q.on && lead > q.x - 700) { q.on = true; q.t = 0.25; K.pop(st, q.x + 40, q.y - 120, 'Catch these!', '#ffd6f0', 22, { from: st.thief }); }
+      if (!q.on && lead > q.x - 700) { q.on = true; q.t = 0.25; K.pop(st, q.x + 40, q.y - 120, 'Catch these!', '#efd8d0', 22, { from: st.thief }); }
       if (q.on && q.n > 0 && lead < q.x - 130 && (q.t -= dt) <= 0) { q.n--; q.t = 1.95; st.pipes.push({ x: q.x - 44, y: q.y, vx: -165, vy: 0, b: q.b, a: 0, col: q.n }); Sfx.play('roofchasePipe'); K.dust(st, q.x - 40, q.y, null, 4); }
     }
     for (const q of st.pipes) {
       q.x += q.vx * dt; q.a += q.vx * dt / 17; if (q.x < q.b.x0 - 6) { q.vy += S.g * dt; q.y += q.vy * dt; }
       for (const r of st.run) if (!q.hit && r.st === 'run' && r.stun <= 0 && Math.abs(q.x - r.x) < 25 && r.y > q.y - 27 && r.y < q.y + 30) {
-        q.hit = true; r.stun = 0.5; r.vx = -240; r.vy = -260; r.grounded = false; st.stats.slips++; st.rc.bad++; Sfx.play('cityThud'); Sfx.play('shrunkSquee'); K.sound(st, r.x, r.y - 80, 'BONK!', { size: 32, c1: '#ffe14a', c2: '#e8222e' }); K.spark(st, q.x, q.y - 17, 10, ['#5fd8d0', '#ffffff', '#ffe14a']); goldCheck(st);
+        q.hit = true; r.stun = 0.5; r.vx = -240; r.vy = -260; r.grounded = false; st.stats.slips++; st.rc.bad++; Sfx.play('cityThud'); Sfx.play('shrunkSquee'); K.sound(st, r.x, r.y - 80, 'BONK!', { size: 32, c1: '#f3c64c', c2: '#c8322e' }); K.spark(st, q.x, q.y - 17, 10, ['#5fd8d0', '#ffffff', '#f3c64c']); goldCheck(st);
       }
     }
     st.pipes = st.pipes.filter(q => !q.hit && q.y < 660);
@@ -417,7 +417,7 @@
       for (const q of st.c.jewels) {
         if (q.got || Math.abs(q.x - r.x) > S.jewelR || Math.abs(q.y - (r.y - 13)) > S.jewelR + 8) continue;
         q.got = true; st.jewel++;
-        Sfx.play('cityPop', 1.1 + (st.jewel % 5) * 0.06); K.spark(st, q.x, q.y, 6, ['#9fe8ff', '#ffffff', '#ff9fd5']);
+        Sfx.play('cityPop', 1.1 + (st.jewel % 5) * 0.06); K.spark(st, q.x, q.y, 6, ['#9fe8ff', '#ffffff', '#dc9aa8']);
       }
     }
   }
@@ -433,7 +433,7 @@
     for (const r of st.run) { r.vx = 0; r.inv = false; }
     if (st.last) { startAir(st); return; }
     st.state = 'end'; st.endT = 0; st.stats.roomT[st.k] = G.time - st.segStart; Sfx.play('cityWhoosh');
-    K.pop(st, st.thief.x, st.thief.y - 90, ['To the neon lights!', 'You can\'t climb steel!', 'My airship is waiting!'][st.k] || 'Bye bye!', '#ffd6f0', 22, { from: st.thief });
+    K.pop(st, st.thief.x, st.thief.y - 90, ['To the neon lights!', 'You can\'t climb steel!', 'My airship is waiting!'][st.k] || 'Bye bye!', '#efd8d0', 22, { from: st.thief });
   }
   function endStep(st, dt) { st.endT += dt; if (st.endT > 1.5 && !st.cleared) { st.cleared = true; K.book.next(st); } }
 
@@ -442,7 +442,7 @@
   function startAir(st) {
     const s = shipAt(st), b = st.c.b[st.c.b.length - 1], Wb = st.run[st.web], Gh = st.run[st.gho];
     st.state = 'air'; st.air = { ph: 'show', t: 0, x: s.x, y: s.y, ex: b.x1 - 26, wx0: Wb.x, gx0: Gh.x, pull: 0, lw: 0, lt: 2.6, n: 0, alarm: 0, th: -0.3, got: 0, clean: true };
-    Sfx.play('cityAlarm'); K.pop(st, s.x, s.y - 40, 'Too slow, heroes! Ha ha!', '#ffd6f0', 22, { from: st.air });
+    Sfx.play('cityAlarm'); K.pop(st, s.x, s.y - 40, 'Too slow, heroes! Ha ha!', '#efd8d0', 22, { from: st.air });
   }
   function airStep(st, dt) {
     const a = st.air, Wb = st.run[st.web], Gh = st.run[st.gho], pw = G.players[st.web], pg = G.players[st.gho]; a.t += dt; if (a.alarm > 0) a.alarm -= dt;
@@ -451,19 +451,19 @@
       const s = shipAt(st), u = K.smooth(clamp(a.t / 0.9, 0, 1)); a.x = s.x; a.y = s.y;
       if (a.ph === 'show') { Wb.x = K.lerp(a.wx0, a.ex, u); Gh.x = K.lerp(a.gx0, a.ex - 40, u); Wb.vx = Gh.vx = u < 1 ? 200 : 0; Wb.face = Gh.face = 1; if (a.t > 1.1) { a.ph = 'aim'; a.t = 0; Wb.vx = Gh.vx = 0; } return; }
       if (a.ph === 'aim' && pw.pendingAct) { a.ph = 'grab'; a.t = 0; Sfx.play('roofchaseThwip'); K.sound(st, a.x - 60, a.y - 10, 'THWIP!', { size: 38 }); return; }
-      if (a.ph === 'grab' && pg.pendingAct && a.t > 0.15) { a.ph = 'ride'; a.t = 0; a.px = a.x; a.len0 = 236; a.y0 = a.y; for (const r of st.run) { r.grounded = false; r.st = 'swing'; } Sfx.play('roofchaseSwing'); Sfx.play('cityWhoosh'); Lens.punch(0.08); K.sound(st, a.x - 40, a.y + 130, 'WHOOOOSH!', { size: 44, life: 1.2 }); K.msg(st, NAMES[st.web] + ' climbs, ' + NAMES[st.gho] + ' hides you both from the light!', '#ffe08a', 4); }
+      if (a.ph === 'grab' && pg.pendingAct && a.t > 0.15) { a.ph = 'ride'; a.t = 0; a.px = a.x; a.len0 = 236; a.y0 = a.y; for (const r of st.run) { r.grounded = false; r.st = 'swing'; } Sfx.play('roofchaseSwing'); Sfx.play('cityWhoosh'); Lens.punch(0.08); K.sound(st, a.x - 40, a.y + 130, 'WHOOOOSH!', { size: 44, life: 1.2 }); K.msg(st, NAMES[st.web] + ' climbs, ' + NAMES[st.gho] + ' hides you both from the light!', '#f3d68c', 4); }
       return;
     }
     if (a.ph === 'ride') {
       a.x += S.airV * Math.min(1, a.t) * dt; a.y = K.lerp(a.y, 196 + Math.sin(st.clock * 1.2) * 9, dt * 1.6); a.len0 = K.lerp(a.len0, 172, dt * 1.2);
       // the light: a flicker of warning, then on, then off again
       a.lt -= dt; const was = a.lw;
-      if (a.lt <= 0) { if (a.lw === 0) { a.lw = 0.5; a.lt = 0.95; a.clean = true; Sfx.play('cityAlarm'); } else if (a.lw < 1) { a.lw = 1; a.lt = 1.5; Sfx.play('cityZap'); } else { a.lw = 0; a.lt = 2.1; a.n++; if (a.clean) { K.pop(st, a.x, a.y - 30, ['Where did they go?', 'Who\'s there?', 'Must be the wind...'][a.n % 3], '#ffd6f0', 20, { from: a }); st.stats.hid++; } } }
+      if (a.lt <= 0) { if (a.lw === 0) { a.lw = 0.5; a.lt = 0.95; a.clean = true; Sfx.play('cityAlarm'); } else if (a.lw < 1) { a.lw = 1; a.lt = 1.5; Sfx.play('cityZap'); } else { a.lw = 0; a.lt = 2.1; a.n++; if (a.clean) { K.pop(st, a.x, a.y - 30, ['Where did they go?', 'Who\'s there?', 'Must be the wind...'][a.n % 3], '#efd8d0', 20, { from: a }); st.stats.hid++; } } }
       const hide = !!pg.input.act; if (hide && !Gh.inv) Sfx.play('roofchaseVanish'); Gh.inv = Wb.inv = hide;
-      if (a.lw >= 1 && !hide && a.alarm <= 0 && was >= 1 && a.lt < 1.3) { a.alarm = 1.1; a.clean = false; a.pull = Math.max(0, a.pull - S.lose); st.stats.spots++; st.rc.bad++; Sfx.play('cityAlarm'); Sfx.play('roofchaseRelease'); K.sound(st, Wb.x + 60, Wb.y - 60, 'SPOTTED!', { size: 34, c1: '#ffffff', c2: '#e8222e' }); Lens.kick(8, 6); Wb.stun = Gh.stun = 0.4; }
+      if (a.lw >= 1 && !hide && a.alarm <= 0 && was >= 1 && a.lt < 1.3) { a.alarm = 1.1; a.clean = false; a.pull = Math.max(0, a.pull - S.lose); st.stats.spots++; st.rc.bad++; Sfx.play('cityAlarm'); Sfx.play('roofchaseRelease'); K.sound(st, Wb.x + 60, Wb.y - 60, 'SPOTTED!', { size: 34, c1: '#ffffff', c2: '#c8322e' }); Lens.kick(8, 6); Wb.stun = Gh.stun = 0.4; }
       a.cd = Math.max(0, (a.cd || 0) - dt); if (pw.pendingAct && a.alarm <= 0.5 && a.cd <= 0) { a.cd = 0.1; a.pull = Math.min(1, a.pull + S.reel); Wb.sq = 0.35; a.yank = 1; Sfx.play('roofchaseReel', 0.8 + a.pull * 0.7); }
       if (a.pull < 1 && a.t > 1) a.pull = Math.max(0, a.pull - S.slip * dt);
-      const n = Math.min(S.airJewels, Math.floor(a.pull * (S.airJewels + 0.5))); while (a.got < n) { a.got++; st.jewel++; Sfx.play('cityPop', 1.1 + (a.got % 5) * 0.06); K.spark(st, Wb.x, Wb.y - 40, 8, ['#9fe8ff', '#ffffff', '#ff9fd5']); }
+      const n = Math.min(S.airJewels, Math.floor(a.pull * (S.airJewels + 0.5))); while (a.got < n) { a.got++; st.jewel++; Sfx.play('cityPop', 1.1 + (a.got % 5) * 0.06); K.spark(st, Wb.x, Wb.y - 40, 8, ['#9fe8ff', '#ffffff', '#dc9aa8']); }
       a.th = K.lerp(a.th, -0.52 + Math.sin(st.clock * 1.7) * 0.13 + a.pull * 0.34, dt * 3); const L = K.lerp(a.len0, 52, a.pull);
       Wb.x = a.x + Math.sin(a.th) * L; Wb.y = a.y + 26 + Math.cos(a.th) * L + 34; Gh.x = Wb.x - 6; Gh.y = Wb.y + S.hangH + 6; Wb.face = Gh.face = 1; Wb.vx = Gh.vx = S.airV; Wb.vy = Gh.vy = 0;
       if (a.pull >= 1) { a.ph = 'end'; a.t = 0; a.lw = 0; st.stats.roomT[st.k] = G.time - st.segStart; Gh.inv = Wb.inv = false; for (const r of st.run) { r.st = 'run'; r.jx = r.x; r.jy = r.y; } Sfx.play('roofchaseThwip'); Sfx.play('cityCheer'); K.focusAt(st, a.x, a.y - 20); K.sound(st, a.x, a.y - 150, 'GOTCHA!', { size: 60, life: 1.8 }); Lens.punch(0.1); }
@@ -472,7 +472,7 @@
     // aboard: one on each side of the parcel
     a.x += S.airV * Math.max(0.25, 1 - a.t) * dt; a.y = K.lerp(a.y, 240, dt);
     const u = K.smooth(clamp(a.t / 0.45, 0, 1)); st.run.forEach((r, i) => { const tx = a.x + (r.job === 'web' ? 44 : -46), ty = a.y + 8 - (a.t > 0.5 ? Math.abs(Math.sin(a.t * 7 + i)) * 13 : 0); r.x = a.t < 0.45 ? K.lerp(r.x, tx, u) : tx; r.y = K.lerp(r.jy, ty, u); r.face = r.job === 'web' ? -1 : 1; r.vx = 0; });
-    if (a.t > 0.4 && Math.random() < 0.5) K.part(st, a.x + (Math.random() - 0.5) * 60, a.y + 26, (Math.random() - 0.3) * 160 + S.airV * 0.5, 40, 1.4, ['#7af0ff', '#ff5ab4', '#5ff07a', '#ffe14a'][Math.floor(Math.random() * 4)], 6, 500, 'star');
+    if (a.t > 0.4 && Math.random() < 0.5) K.part(st, a.x + (Math.random() - 0.5) * 60, a.y + 26, (Math.random() - 0.3) * 160 + S.airV * 0.5, 40, 1.4, ['#9ed6da', '#c8607e', '#7fbf83', '#f3c64c'][Math.floor(Math.random() * 4)], 6, 500, 'star');
     if (a.t > 0.5 && !st.party) { st.party = true; Sfx.play('roofchaseFanfare'); K.confetti(st, a.x, a.y - 120, 70); }
     if (a.t > 3.4 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; K.book.end(st); levelClear(); }
   }
@@ -493,7 +493,7 @@
       if (R && T.y >= top && T.vy > 0) { T.y = top; T.vy = 0; }
       if (T.y > 700) { T.y = top; T.vy = 0; }
     } else T.y = top;
-    if (T.t > 1 && Math.random() < dt * 0.16 && st.state === 'go') K.pop(st, T.x, T.y - 122, ['Catch me if you can!', 'Too slow, heroes!', 'Shiny! All mine!', 'Finders keepers!'][Math.floor(Math.random() * 4)], '#ffd6f0', 18, { from: T });
+    if (T.t > 1 && Math.random() < dt * 0.16 && st.state === 'go') K.pop(st, T.x, T.y - 122, ['Catch me if you can!', 'Too slow, heroes!', 'Shiny! All mine!', 'Finders keepers!'][Math.floor(Math.random() * 4)], '#efd8d0', 18, { from: T });
   }
 
   /* ---------- the camera ---------- */
@@ -611,7 +611,7 @@
     for (const q of st.c.jewels) if (!q.got && q.x > L && q.x < Q) Art.jewel(q.x, q.y, q.col, t);
     for (const q of st.pipes) Art.pipe(q.x, q.y - 17, q.a, q.col);
     if (a) { // the thief's searchlight, the ship, the web line
-      if (a.ph === 'ride' && a.lw > 0) { const lit = a.lw >= 1, half = 0.13, ang = Math.atan2(Wb.x - (a.x + 40), Wb.y - (a.y + 22)) + Math.sin(t * 2.2) * 0.05 * (lit ? 0.4 : 2.4), len = 520, col = lit ? (a.alarm > 0 ? '#ff3b4a' : '#ffe14a') : '#d6f4ff'; ctx.save(); ctx.translate(a.x + 40, a.y + 22); const cone = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ang - half) * len, Math.cos(ang - half) * len); ctx.lineTo(Math.sin(ang + half) * len, Math.cos(ang + half) * len); ctx.closePath(); }; if (lit || Math.sin(t * 26) > 0) { cone(); ctx.globalAlpha = lit ? 0.42 : 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.save(); cone(); ctx.clip(); K.dotScreen(-len, 0, len, len, col, 10, lit ? 2.4 : 1.4); ctx.restore(); } ctx.restore(); }
+      if (a.ph === 'ride' && a.lw > 0) { const lit = a.lw >= 1, half = 0.13, ang = Math.atan2(Wb.x - (a.x + 40), Wb.y - (a.y + 22)) + Math.sin(t * 2.2) * 0.05 * (lit ? 0.4 : 2.4), len = 520, col = lit ? (a.alarm > 0 ? '#ff3b4a' : '#f3c64c') : '#d6f4ff'; ctx.save(); ctx.translate(a.x + 40, a.y + 22); const cone = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ang - half) * len, Math.cos(ang - half) * len); ctx.lineTo(Math.sin(ang + half) * len, Math.cos(ang + half) * len); ctx.closePath(); }; if (lit || Math.sin(t * 26) > 0) { cone(); ctx.globalAlpha = lit ? 0.42 : 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.save(); cone(); ctx.clip(); K.dotScreen(-len, 0, len, len, col, 10, lit ? 2.4 : 1.4); ctx.restore(); } ctx.restore(); }
       if (a.ph !== 'end') Art.bird(a.x + (a.ph === 'show' ? K.lerp(T.x - a.x, -6, K.smooth(clamp(a.t / 0.9, 0, 1))) : -6), a.ph === 'show' ? K.lerp(T.y, a.y + 14, K.smooth(clamp(a.t / 0.9, 0, 1))) - Math.sin(clamp(a.t / 0.9, 0, 1) * Math.PI) * 50 : a.y + 14, 1.35, 0, a.ph === 'ride' ? -1 : 1, t, { flap: a.ph === 'show' && a.t < 0.9, laugh: Math.sin(t * 9) > 0 });
       if (a.ph === 'end') { Art.bird(a.x - 2, a.y - 2, 1.35, 0, 1, t, { webbed: true }); }
       if (a.ph === 'ride' || a.ph === 'grab') { const hx = a.ph === 'ride' ? Wb.x : Wb.x + 8, hy = Wb.y - 34; Art.web(a.x, a.y + 26, hx, hy, t, a.ph === 'grab' ? 14 : 0); Art.splat(a.x, a.y + 26); }
@@ -624,7 +624,7 @@
     // holding hands while invisible: a ring of ghost light round the two of them
     if (Gh.inv && Wb.inv && !a) { const mx = (Gh.x + Wb.x) / 2, my = (Gh.y + Wb.y) / 2 - 20; ctx.beginPath(); ctx.ellipse(mx, my, 48 + Math.sin(t * 6) * 3, 38, 0, 0, TAU); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d6f4ff'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     // a let-go marker while swinging: a flat green landing spot
-    if (sw && sw.state === 'swing' && sw.good) { const pr = predict(st); if (pr) { const y = (pr.b ? pr.b.top : 400) - 2, u = 1 + Math.sin(t * 16) * 0.15; ctx.beginPath(); ctx.ellipse(pr.x, y, 30 * u, 8 * u, 0, 0, TAU); K.inkFill('#5ff07a', 2.4); ctx.beginPath(); ctx.moveTo(pr.x - 13, y - 46); ctx.lineTo(pr.x + 13, y - 46); ctx.lineTo(pr.x, y - 22); ctx.closePath(); K.inkFill('#5ff07a', 2.4); } }
+    if (sw && sw.state === 'swing' && sw.good) { const pr = predict(st); if (pr) { const y = (pr.b ? pr.b.top : 400) - 2, u = 1 + Math.sin(t * 16) * 0.15; ctx.beginPath(); ctx.ellipse(pr.x, y, 30 * u, 8 * u, 0, 0, TAU); K.inkFill('#7fbf83', 2.4); ctx.beginPath(); ctx.moveTo(pr.x - 13, y - 46); ctx.lineTo(pr.x + 13, y - 46); ctx.lineTo(pr.x, y - 22); ctx.closePath(); K.inkFill('#7fbf83', 2.4); } }
     for (const r of [Gh, Wb]) drawRunner(st, r, t);
     for (const d of st.c.drones) if (d.x > L - 300 && d.x < Q + 300) Art.drone(d, beamA(st, d), S.cone * (st.gold ? 0.6 : 1), t, d.see[0] > 0 || d.see[1] > 0);
     if (st.net) { // the net comes down over them
@@ -633,7 +633,7 @@
     }
     K.drawParts(st, cx);
     ctx.restore();
-    if (a && a.ph === 'end') for (let i = 0; i < 5; i++) { const u = (a.t * 0.7 + i * 0.27) % 1.3; if (u < 1) K.bridgeArt.firework(W * (0.14 + K.hash(i + Math.floor(a.t * 0.7 + i * 0.27) * 7) * 0.72), 110 + K.hash(i * 3 + 1) * 130, u, ['#ff5ac8', '#ffe14a', '#5ff08a', '#3a9af0', '#ff8a3a'][i], i); }
+    if (a && a.ph === 'end') for (let i = 0; i < 5; i++) { const u = (a.t * 0.7 + i * 0.27) % 1.3; if (u < 1) K.bridgeArt.firework(W * (0.14 + K.hash(i + Math.floor(a.t * 0.7 + i * 0.27) * 7) * 0.72), 110 + K.hash(i * 3 + 1) * 130, u, ['#ff5ac8', '#f3c64c', '#5ff08a', '#5a92b8', '#ff8a3a'][i], i); }
     ctx.restore();
     K.drawPops(st, cx, 0);
     K.drawWords(st, cx, 0, st.run);
@@ -649,7 +649,7 @@
     const inv = r.inv, alpha = inv ? 0.24 + 0.08 * Math.sin(t * 9 + r.id) : 1, y = r.y + (hang && !web ? 15 : 0);
     if (hang && !web) { const Wb = st.run[st.web]; ctx.globalAlpha = alpha; ctx.lineCap = 'round'; K.edge(() => { ctx.beginPath(); ctx.moveTo(r.x, y - 30); ctx.lineTo(Wb.x, Wb.y - 4); }, PCOL[r.id], 7); ctx.lineCap = 'butt'; ctx.globalAlpha = 1; }
     K.big(r.id, r.x, y, HS, { face: r.face, rot, sy, sx: 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0 || r.st === 'net', alpha, vanish: inv, kit: web ? 'web' : 'ghost', capeV: hang ? 1 : clamp(Math.abs(r.vx) / 280 + 0.2, 0, 1), arms: hang && web || a && a.ph === 'end' ? 'up' : null, hands: hang });
-    if (r.stun > 0) for (let k = 0; k < 3; k++) { const q = t * 6 + k * 2.1; K.star(r.x + Math.cos(q) * 20, r.y - 48 + Math.sin(q) * 6, 6, 2.6, q); K.inkFill('#ffe14a', 1); }
+    if (r.stun > 0) for (let k = 0; k < 3; k++) { const q = t * 6 + k * 2.1; K.star(r.x + Math.cos(q) * 20, r.y - 48 + Math.sin(q) * 6, 6, 2.6, q); K.inkFill('#f3c64c', 1); }
   }
 
   /* ---------- HUD ---------- */
@@ -660,8 +660,8 @@
     const timeX0 = K.counter(st, fmtTime(G.time), '💎 ' + st.jewel + ' / ' + st.totalJewel);
     K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
     const pl = plan(st), Wn = st.web, Gn = st.gho;
-    K.badge(Wn, 'web-slinger'); K.badge(Gn, 'ghost', a ? {} : { meter: st.meter, col: st.lock ? '#e8222e' : st.meter < 0.35 ? '#ffb02e' : '#19a89a' });
-    if (a && a.ph === 'ride') { const w = 300 * z, x = W / 2 - w / 2, y = H - 50 * z; K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, a.pull, a.alarm > 0 ? '#e8222e' : '#2fc45a'); const lit = a.lw > 0; K.word(a.alarm > 0 ? 'Spotted! The line slips!' : lit ? 'Light! Vanish!' : 'Climb to the ship!', W / 2, y - 12 * z, 22 * z, a.alarm > 0 ? '#ffb0a0' : lit ? '#7af0ff' : '#ffe14a', { lw: 5 }); }
+    K.badge(Wn, 'web-slinger'); K.badge(Gn, 'ghost', a ? {} : { meter: st.meter, col: st.lock ? '#c8322e' : st.meter < 0.35 ? '#e0a03a' : '#2f8a80' });
+    if (a && a.ph === 'ride') { const w = 300 * z, x = W / 2 - w / 2, y = H - 50 * z; K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, a.pull, a.alarm > 0 ? '#c8322e' : '#4f9a62'); const lit = a.lw > 0; K.word(a.alarm > 0 ? 'Spotted! The line slips!' : lit ? 'Light! Vanish!' : 'Climb to the ship!', W / 2, y - 12 * z, 22 * z, a.alarm > 0 ? '#ffb0a0' : lit ? '#9ed6da' : '#f3c64c', { lw: 5 }); }
     if (!K.book.busy() && !st.waiting) prompts(st, pl);
     K.book.draw(st);
   }
@@ -672,7 +672,7 @@
     if (a) {
       if (a.ph === 'aim') { P.say(Wn, 'Web the airship! ' + K.key(Wn, 'act'), sx(Wb) + 40, sy(Wb), C.gold, true); return; }
       if (a.ph === 'grab') { P.say(Gn, 'Hold on! ' + K.key(Gn, 'act'), sx(Gh) - 40, sy(Gh), C.gold, true); return; }
-      if (a.ph === 'ride') { P.say(Wn, a.pull > 0.94 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#bff6ff', a.lw > 0 && !Gh.inv); }
+      if (a.ph === 'ride') { P.say(Wn, a.pull > 0.94 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#cfeaea', a.lw > 0 && !Gh.inv); }
       return;
     }
     if (st.state !== 'go') return;
@@ -683,7 +683,7 @@
       else if (sw) { s = 'Wait for ' + NAMES[Gn] + ' to hold on'; col = '#ffe7a8'; }
       else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 ? 'Wait for ' + NAMES[Gn] : first || Math.abs(Wb.x - pl.web.x) < 160 ? 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null; pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
       else if (far && !Gh.inv) s = null;
-      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? 'Stay close!' : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn]; col = Wb.inv ? '#bff6ff' : '#ffe7a8'; }
+      else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? 'Stay close!' : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn]; col = Wb.inv ? '#cfeaea' : '#ffe7a8'; }
       if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb) + (Wb.st === 'swing' ? 70 : 0), sy(Wb), col, pulse);
     }
     if (!said[Gn]) {
@@ -691,7 +691,7 @@
       if (sw && sw.state === 'ready') { s = Math.abs(Gh.x - Wb.x) < S.grabR ? 'Hold on! ' + K.key(Gn, 'act') : 'Get next to ' + NAMES[Wn] + ' ' + K.key(Gn, Wb.x > Gh.x ? 'right' : 'left'); pulse = Math.abs(Gh.x - Wb.x) < S.grabR; }
       else if (sw) s = null;
       else if (far && !Gh.inv) s = null;
-      else if (pl.stage === 'sneak') { s = Gh.inv ? 'Keep holding ' + K.key(Gn, 'act') : 'Hold ' + K.key(Gn, 'act') + ' to vanish together'; col = Gh.inv ? '#bff6ff' : C.gold; pulse = !Gh.inv; }
+      else if (pl.stage === 'sneak') { s = Gh.inv ? 'Keep holding ' + K.key(Gn, 'act') : 'Hold ' + K.key(Gn, 'act') + ' to vanish together'; col = Gh.inv ? '#cfeaea' : C.gold; pulse = !Gh.inv; }
       else if (pl.stage === 'charge') { s = 'Let the meter fill up'; col = '#ffe7a8'; }
       else if (pl.stage === 'web' && Math.abs(Wb.x - pl.web.x) < 60 && Math.abs(Gh.x - Wb.x) > 60) { s = 'Stay by ' + NAMES[Wn]; col = '#ffe7a8'; }
       if (Gh.st === 'run') P.say(Gn, s, sx(Gh), sy(Gh), col, pulse);
