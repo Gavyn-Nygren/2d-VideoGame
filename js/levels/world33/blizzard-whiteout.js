@@ -213,7 +213,7 @@ MODES.whiteout = {
     // the lift: up when both are on it, down again when nobody is
     // (it goes up with both, or with one whose partner is up there already: somebody may have fallen down again)
     for (const p of ps) if (p.alive && p.grounded && p.onMover !== st.plat && p.y + p.h - st.plat.y > 0 && p.y + p.h - st.plat.y < 12 && ((p.input.right && Math.abs(p.x + p.w - st.plat.x) < 4) || (p.input.left && Math.abs(st.plat.x + st.plat.w - p.x) < 4))) { p.y = st.plat.y - p.h - 0.5; p.x += p.input.right ? 3 : -3; } // (one step up, no jump needed)
-    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = ps.some((p, k) => m.on[k]) && ps.every((p, k) => m.on[k] || (p.alive && p.y + p.h < up + 40)), none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
+    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const over = (p, k) => m.on[k] || (p.alive && p.x + p.w > m.x + 4 && p.x < m.x + m.w - 4 && p.y + p.h < m.y + 8 && p.y + p.h > m.y - 140), /* (who hops about on it, or stands on the other's head, is aboard too) */ both = ps.some((p, k) => m.on[k]) && ps.every((p, k) => over(p, k) || (p.alive && p.y + p.h < up + 40)), none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
   },
 
   // ---------- 3 the narwhal
@@ -355,6 +355,8 @@ MODES.whiteout = {
     }
     // a new part begins
     const far = Math.max(...ps.map(p => (p.alive ? p.x : 0))), at = [-1, 36 * T, 62.5 * T, 116 * T, 1e9, 1e9, 1e9], names = [['Base Camp', 'Pip lights the way, Bo breaks the ice'], ['The Ice Cliff', 'Bo climbs, then Pip on the rope'], ['The Frozen Lake', 'Something is under the ice'], null, null, null];
+    // home: both at the door, or past it (one of them in the door left no room for the other)
+    if (st.lit > 3.2 && ps.every(p => p.alive && p.x + p.w > L.door.x && p.y < (BZ.gy - 11) * T)) { st.home = (st.home || 0) + dt; if (st.home > 0.7) { levelClear(); return; } } else st.home = 0;
     if (st.part < 6 && st.sled.done) { st.part = 6; HUD.chapter('Storm Station', 'Light the beacon'); st.gustT = 3; }
     else if (st.part < 4 && far > at[st.part]) { st.part++; if (names[st.part - 1]) HUD.chapter(...names[st.part - 1]); Cam.cfg.y = st.part === 3 ? 0.56 : 0.7; if (st.part === 2 && this.say(st, 'cliff')) Cam.show(33 * T, 38 * T, 32 * T, 24 * T, 1.9); }
     if (st.lit) st.lit += dt;
