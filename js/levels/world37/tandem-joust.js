@@ -186,7 +186,7 @@
     const b = st.bk; if (!b || st.k > 3) return; b.t += dt; if (b.hurt > 0) b.hurt -= dt;
     if (b.st === 'leap') { if (b.wait > 0) { b.wait -= dt; b.t = 0; b.rel = K.lerp(b.rel, -330, dt * 3); return; } if (!b.said) { b.said = true; b.r0 = b.rel; Sfx.play('tourneyWhinny'); play('Flight'); } const u = b.t / 1.05; b.rel = K.lerp(b.r0, 430, u); b.y = Math.sin(L01(u) * Math.PI) * 268; if (u >= 1) { lead(st); play('Boom'); Lens.kick(0, 10); fx(st, st.x + 430, gyAt(st.x + 430), (X, Y) => FX.dust(X, Y, 0, 18, 'rgba(150,180,200,0.5)')); } return; }
     const near = st.x > 35960 && st.x < 36260 || st.x > 36560 && st.x < 36900, to = st.x > 37300 ? 1300 : near ? 262 : 420 + Math.sin(b.t * 1.4) * 40; b.rel += clamp(to - b.rel, -300 * dt, 420 * dt); b.y = 0; if (!st.on || st.items.some(i => i.fall && !i.gone && Math.abs(i.x - st.x - b.rel) < 90)) b.y = 0;
-    if (b.rel < 330 && b.hurt <= 0 && b.hits < 2 && strikes(st, st.x + b.rel - 34, gyAt(st.x + b.rel) - 138, 62)) { b.hits++; b.hurt = 0.9; st.rings += LOOT / 2; st.strung = 11; play('Clang'); play('Growl'); clean(st, st.x + b.rel - 30, gyAt(st.x + b.rel) - 138, 'In the back plate!'); for (let i = 0; i < 5; i++) bit(st, 'ring', st.x + b.rel - 20, gyAt(st.x) - 150, rnd(-120, 260), rnd(-460, -200), 1); } if (b.rel > 1200) st.bk = null;
+    if (b.rel < 330 && b.hurt <= 0 && b.hits < 2 && strikes(st, st.x + b.rel - 34, gyAt(st.x + b.rel) - 138, 62)) { b.hits++; b.hurt = 0.9; if (!st.got.has('bk' + b.hits)) { st.got.add('bk' + b.hits); st.rings += LOOT / 2; } st.strung = 11; play('Clang'); play('Growl'); clean(st, st.x + b.rel - 30, gyAt(st.x + b.rel) - 138, 'In the back plate!'); for (let i = 0; i < 5; i++) bit(st, 'ring', st.x + b.rel - 20, gyAt(st.x) - 150, rnd(-120, 260), rnd(-460, -200), 1); } if (b.rel > 1200) st.bk = null;
   }
 
   /* ---------- the great mill, and the flight through the clouds ---------- */
@@ -473,7 +473,7 @@
 
   MODES.tandemjoust = {
     S, plan, heroAt, CP, PART, RINGS, LIST, gaps, tip,
-    medals: { bronze: 'Ride to the tournament and beat the Black Knight', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'hurt', gold: 4, silver: 12, text: n => 'Lose ' + n + ' horseshoes at most', gap: (v, n) => Math.ceil(v - n) + ' fewer horseshoes lost' }, { key: 'rings', gold: Math.round(RINGS * 0.7), silver: Math.round(RINGS * 0.45), more: true, text: n => 'At least ' + n + ' of the ' + RINGS + ' rings', gap: (v, n) => Math.ceil(n - v) + ' more rings' }] },
+    medals: { bronze: 'Ride to the tournament and beat the Black Knight', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'hurt', gold: 4, silver: 12, text: n => 'Lose ' + n + ' horseshoes at most', gap: (v, n) => Math.ceil(v - n) + ' fewer horseshoes lost' }, { key: 'rings', gold: Math.round(RINGS * 0.7), silver: 80, more: true, text: n => 'At least ' + n + ' of the ' + RINGS + ' rings', gap: (v, n) => Math.ceil(n - v) + ' more rings' }] },
     medalValues() { const st = G.mst; return { hurt: st.stats.hurt, rings: st.rings }; },
     music() { const st = G.mst; if (!st || !st.items) return null; return { song: st.state === 'start' || st.state === 'end' ? 'medieval' : st.k === 4 || st.k === 3 && (st.ch || st.bk) ? 'joustnight' : st.k === 1 ? 'joustmud' : st.k === 3 ? 'joustnight' : 'joustride' }; },
     setup(st, L) {

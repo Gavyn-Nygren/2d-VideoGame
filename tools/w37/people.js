@@ -163,7 +163,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
   HUD.prompt = was; __step = false;
   const res = G.results[i];
   return {
-    ok: !!res, t: Math.round(clock), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], values: res && res.kind !== 'versus' && res.medal && res.medal.values,
+    ok: !!res, t: Math.round(clock), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], values: res && res.kind !== 'versus' && G.lmode.medalValues && G.lmode.medalValues(),
     versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stats: JSON.stringify(st.stat || st.stats), waits: Math.round(waits),
     stall: Math.round(stall), where, shake, shakeAt: Math.round(shakeAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(place()), lines, pic: pics && pics.toDataURL('image/jpeg', 0.8),
   };
