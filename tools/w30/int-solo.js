@@ -26,6 +26,7 @@ const wait = +opt('wait', 2.5), human = +opt('human', 0), fix = args.includes('-
     ch.port1.onmessage = pump;
     window.requestAnimationFrame = cb => { if (!window.__fast) return real(cb); q.push(cb); if (!pumping) { pumping = true; ch.port2.postMessage(0); } return 0; };
   });
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   const res = await page.evaluate(async ({ wait, human, fix }) => {

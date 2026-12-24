@@ -15,6 +15,7 @@ async function open(browser, o = {}) {
   const errors = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto(URL);
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   return { ctx, page, errors };
@@ -34,6 +35,8 @@ async function pickLevel(page, o = {}) {
   await hit(`[data-act="openworld"][data-w="${w}"]`);
   await page.waitForTimeout(450);
   await hit(`[data-act="level"][data-i="${i}"]`);
+  await page.waitForFunction(() => /ready|play/.test(window.__pipbo.G.mode), null, { timeout: 60000 });   // (the loading screen, then the ready card)
+  await page.evaluate(() => { if (window.__pipbo.G.mode === 'ready') readyGo(); });
   await page.waitForFunction(() => window.__pipbo.G.mode === 'play');
   return i;
 }

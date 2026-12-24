@@ -44,6 +44,7 @@ fs.mkdirSync(out, { recursive: true });
       return 0;
     };
   }, { fps });
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
 

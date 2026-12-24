@@ -14,6 +14,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
   const errors = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto('file://' + path.join(ROOT, bundle ? 'build/pip-and-bo.html' : 'index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
   await page.waitForTimeout(600);

@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   let bad = 0;
@@ -26,7 +27,7 @@ const { chromium } = require('playwright');
       const st = G.mst, out = { era: st.phase, cpuIdleAtCardEnd: +CPU.idle[0].toFixed(1), coreIdleTAtCardEnd: +st.idleT.toFixed(1) };
       let t = 0, frozenFrom = null, waitFrom = null, bumps0 = st.stats.bumps[0] + st.stats.bumps[1] + st.stats.team, moved = 0, x0 = G.players[1].x;
       const g0 = G.time;
-      while (t < 12 && G.mst.phaseNo === k) {
+      while (t < 18 && G.mst.phaseNo === k) {
         P.step(P.DT); t += P.DT;
         if (frozenFrom == null && CPU.st[1].away) frozenFrom = +t.toFixed(1);   // (the core brain threw the era brain's output away)
         if (waitFrom == null && st.idle) waitFrom = +t.toFixed(1);
