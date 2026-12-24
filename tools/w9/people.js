@@ -12,7 +12,7 @@
 //   tail     hangs back: lets the other one go a good way ahead before it follows
 //   hold     keeps the key to the right down all the time, whatever happens (lets go only for a job)
 //   quit     puts the controller down for good when the last part begins
-//   keys     again and again leans on a single key for 6 to 35 s, or on none, and then plays on
+//   keys     again and again leans on a single key for 6 to 35 s, or on none, and then plays on (such a run may take 2.5 times as long)
 //   still    walks up to the computer now and then and stands in its way for 6 to 25 s
 //   idle     goes away for 35 to 50 s, a few times (longer than the computer waits for somebody who presses nothing)
 //   new      knows nothing: uses the action only where the screen has just told it to (a prompt), and tries the key by itself only after 3 s without one
@@ -21,15 +21,15 @@
 //   STUCK    neither came any further for a long time although the person was playing       LEFT  far apart for long
 //   JITTER   the computer turned round again and again on the spot                          ERROR anything the page threw
 //   NOT TOLD (new) the way on needs the action and nothing on the screen says so for 3 s
-// Usage: node tools/w9/people.js 9-1[,9-2...] [--styles=good,slow] [--seeds=1,2,3] [--as=0,1] [--max=400] [--draw] [--log=S] [--show="E"] [--shots=dir]
-//        --as: the person is Pip (0) or Bo (1). --draw paints a frame twice a second, with the light on (slower; finds faults in the art).
+// Usage: node tools/w9/people.js 9-1[,9-2...] [--styles=good,slow] [--seeds=1,2,3] [--as=0,1] [--max=400] [--draw [--flat] [--pace=S]] [--log=S] [--show="E"] [--shots=dir]
+//        --as: the person is Pip (0) or Bo (1). --draw paints a frame twice a second (--pace=1: once a second), with the light on (slower; finds faults in the art); --flat leaves the light out (much quicker without a graphics chip).
 //        --shots saves a picture every 9 s as well, to look through: what does the level look like when somebody plays it like this?
 //        --log prints where both are every S seconds, --show prints that expression too (st = G.mst, H the person, A the computer)
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const codes = (args.find(a => !a.startsWith('--')) || '9-1,9-2,9-3,9-4').split(','), styles = opt('styles', 'good,slow,wander,rush,away,masher,lost,chaos,tail,hold,quit').split(','), seeds = opt('seeds', '1').split(',').map(Number), as = opt('as', '0,1').split(',').map(Number);
-const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--draw') || !!shots, log = +opt('log', 0), show = opt('show', '');
+const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--draw') || !!shots, log = +opt('log', 0), show = opt('show', ''), pace = Math.round(120 * +opt('pace', 0.5));
 
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -37,8 +37,8 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
   for (const code of codes) for (const style of styles) for (const human of as) for (const seed of seeds) {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = [];
     page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { if (m.type() === 'error' || /^Light|Lighting is off/.test(m.text())) errs.push(m.text().slice(0, 300)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-    const r = await page.evaluate(async ({ code, style, human, seed, max, draw, log, show, shots }) => {
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw && !args.includes('--flat') ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+    const r = await page.evaluate(async ({ code, style, human, seed, max, draw, log, show, shots, pace }) => {
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       let s0 = (seed * 7919 + human * 101 + style.length * 13) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
       const P = window.__pipbo, G = P.G, R = (a, b) => a + (b - a) * Math.random(), lv = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); G.manual = true; P.CPU.errs.clear(); G.cpuOn = [human === 1, human === 0]; delete G.results[lv]; P.loadLevel(lv); G.introT = 0;
@@ -70,8 +70,8 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       };
       // how far they are: along, and up or down where the way goes there
       const far = p => { const q = pos(p), st = G.mst; if (st.surf) return st.surf.X + st.surf.s; if (code === '9-1') return q.x + (q.x > 40 * T && q.x < 60 * T || q.x > 172 * T && q.x < 190 * T ? Math.max(0, (code && 28 * T - q.y)) : 0); if (code === '9-2') return q.x < 3650 ? q.x : st.fall ? 5000 + q.x : 3650 + Math.max(0, 900 - q.y) * 1.2; if (code === '9-3') return st.part === 'fall' ? q.x + q.y : st.part === 'whale' ? q.x + 9000 : q.x; return q.x + Math.max(0, code === '9-4' && q.x > 5200 && q.x < 5600 ? (560 - q.y) : 0); };
-      const long = 'good,rush'.includes(style) ? 14 : 'masher,chaos,new'.includes(style) ? 45 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
-      const steps = Math.round(max / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
+      const long = 'good,rush'.includes(style) ? 14 : 'masher,chaos,new,keys'.includes(style) ? 45 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
+      const steps = Math.round(max * (style === 'keys' ? 2.5 : 1) / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
       try {
         for (let i = 0; i < steps && G.mode === 'play'; i++) {
           cpuApply(H, G.mode === 'play' ? person() : {}); P.step(dt); G.clock += dt; t += dt; if (draw) P.updateParticles(dt);
@@ -81,11 +81,11 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
           const d = (A.input.right ? 1 : 0) - (A.input.left ? 1 : 0); if (d && d !== lastD) { if (lastD) turns.push([t, a.x]); lastD = d; } while (turns.length && turns[0][0] < t - 3) turns.shift(); if (turns.length > out.jit && Math.max(...turns.map(q => q[1])) - Math.min(...turns.map(q => q[1])) < 60) { out.jit = turns.length; out.jitAt = t.toFixed(1) + 's ' + where(H) + ' / ' + where(A); }
           const b = CPU.bubbles[1 - human]; if (b && b.t > 0 && b !== bub) { bub = b; out.say[b.text] = (out.say[b.text] || 0) + 1; if (log) out.log.push(t.toFixed(1) + 's says "' + b.text + '"'); }
           if (log && t >= next) { next += log; out.log.push(t.toFixed(1) + 's  person ' + where(H) + '  computer ' + where(A) + (M.busy ? '' : ' (rests)') + (more ? '  ' + JSON.stringify(more(G.mst, H, A, M)) : '')); }
-          if (draw && i % 60 === 0) P.render(1 / 60); if (shots && i % 1080 === 540) { P.render(1 / 60); out.pics.push([Math.round(t), document.getElementById('game').toDataURL('image/jpeg', 0.8)]); }
+          if (draw && i % pace === 0) P.render(1 / 60); if (shots && i % 1080 === 540) { P.render(1 / 60); out.pics.push([Math.round(t), document.getElementById('game').toDataURL('image/jpeg', 0.8)]); }
         }
       } catch (e) { out.err = String(e.stack || e).slice(0, 400); }
       const res = G.results[lv]; Object.assign(out, { t: Math.round(t), done: !!res, medal: res && res.medal ? ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier] + ' ' + JSON.stringify(res.medal.vals) : '', cpu: [...P.CPU.errs] }); if (since > long && !res) out.stuck.push([Math.round(t), Math.round(since), out.at]); return out;
-    }, { code, style, human, seed, max, draw, log, show, shots: !!shots });
+    }, { code, style, human, seed, max, draw, log, show, pace, shots: !!shots });
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const [t, u] of r.pics) fs.writeFileSync(path.join(shots, `${code}-${style}-${human}-${seed}-${String(t).padStart(3, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')); }
     for (const l of r.log) console.log('   ' + l); const all = [...errs, ...(r.nan ? [r.nan] : []), ...(r.err ? [r.err] : []), ...r.cpu], w = []; if (!r.done) w.push('NOT FINISHED'); for (const [t, s, at] of r.stuck) w.push(`STUCK ${s}s at ${t}s (${at})`); if (r.left > 9) w.push(`LEFT ${Math.round(r.left)}s (${r.leftAt})`); if (r.jit > 11) w.push(`JITTER ${r.jit} (${r.jitAt})`); if (all.length) w.push('ERROR ' + all[0]); 
     n++; if (w.length) bad++; if (r.dark) w.push('NOT TOLD ' + r.dark.join('; ')); // (a hint for the reader, not a fault: some things are optional)
