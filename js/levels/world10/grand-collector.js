@@ -46,7 +46,7 @@ const GC = {
   const R5 = Land.make(56, 20, m => { m.fill(0, 0, 14, 20, '#'); m.ground(14, 55, 16); m.put(15, 15, '1'); m.put(17, 15, '2'); });
   const cam = o => Object.assign({ zoom: 1.3, min: 0.8, look: 90, pad: [180, 130], leash: false, y: 0.6 }, o), run = '<kbd>◀</kbd><kbd>▶</kbd> run <kbd>▲</kbd> jump';
   Object.assign(LEVELS.find(l => l.name === 'The Grand Collector'), {
-    mode: 'collector', big: true, noTiles: true, noFalls: true, flowRooms: true, stomp: false, recordName: 'The Grand Collector 2', music: 'boss', scenes: ['c10vault', 'c10dome', 'c10walk', 'c10belly', 'c10sky', 'c10sky2', 'c10dawn'],
+    mode: 'collector', drawn: true, big: true, noTiles: true, noFalls: true, flowRooms: true, stomp: false, recordName: 'The Grand Collector 2', music: 'boss', scenes: ['c10vault', 'c10dome', 'c10walk', 'c10belly', 'c10sky', 'c10sky2', 'c10dawn'],
     tip: 'He stole a piece of every world. Get all nine back, together!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> let go', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> let go' },
     howTo: ['He is far too big to fight. Trick him!', 'Nobody is ever out: a bonk only costs you a medal'],
