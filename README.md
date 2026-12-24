@@ -74,6 +74,7 @@ Design notes for anyone building new levels are in [GAME_NOTES.md](GAME_NOTES.md
 | `index.html` | The page: full-window game screen, Menu button, touch buttons, and the list of scripts in load order |
 | `css/style.css` | All styling |
 | `js/core.js` | Shared constants, colors, themes, small helpers |
+| `js/pictures.js` | Copying painted pictures onto the screen without waste |
 | `js/outfits.js`, `js/outfits-costumes.js`, `js/outfits-worlds.js` | Outfits for Pip and Bo per world, level or room (the parts library, and what Worlds 1-31 wear) |
 | `js/saving.js` | Best times and settings saved in the browser |
 | `js/audio.js` | The sound effects engine and mixer |
@@ -91,6 +92,7 @@ Design notes for anyone building new levels are in [GAME_NOTES.md](GAME_NOTES.md
 | `js/render.js` | Shared drawing: background, tiles, players, HUD, particles |
 | `js/scenery.js` | Backdrop scenery per world, drifting motes and wildlife, the soft light finish |
 | `js/previews/` | The little animated scene of each level on the world pages: `preview-core.js` (the drawing kit) and one file per world |
+| `js/loading.js` | The loading animation between two levels; the level is painted behind it |
 | `js/home.js` | The title screen, the world map and each world's page |
 | `js/main.js` | The main loop: game state, loading levels, each game tick, finishing levels, screen sizing, startup |
 | `desktop/` | The Windows program: a window for the game (`main.js`), the copy of the game that goes inside (`collect-game.js`) and its own check (`selftest.js`) |

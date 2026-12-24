@@ -258,9 +258,17 @@ MODES.twocolors = {
     for (const q of st.pops) if (q.t > 0) { const u = q.t / 0.32, id = q.ch === 'u' ? 1 : 0; put(id, 0, q.x * T, q.y * T + (1 - u) * (1 - u) * 70, u); }
   },
   river(id, t) { Quill.bare(() => this.ribbon(id, t)); },
+  // the bed of a river: at(y, off) = the spot off px beside its middle at y. (Asked for thousands of times a frame, so its
+  // course, its slope and its bend are noted once, every 3 px, and read in between)
+  bed(id) {
+    const B = this._beds || (this._beds = []); if (B[id]) return B[id];
+    const X = y => TC.river(id, y), tilt = y => Math.atan((X(y - 6) - X(y + 6)) / 12), y0 = 19.5 * T - 420, n = Math.ceil((70 * T + 420 - y0) / 3) + 2, F = new Float64Array(n * 4);
+    for (let i = 0; i < n; i++) { const y = y0 + i * 3, d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); F.set([X(y), 1 / k, d / k, (tilt(y - 10) - tilt(y + 10)) / 20 * Math.cos(tilt(y))], i * 4); }
+    return (B[id] = (y, off) => { const v = clamp((y - y0) / 3, 0, n - 1.001), i = Math.floor(v) * 4, u = v - i / 4, w = 1 - u, k = F[i + 3] * w + F[i + 7] * u; if (off * k > 0.9) off = 0.9 / k; return [F[i] * w + F[i + 4] * u + (F[i + 1] * w + F[i + 5] * u) * off, y + (F[i + 2] * w + F[i + 6] * u) * off]; });
+  },
   ribbon(id, t) {
     // a ribbon of bright water that runs up, and breaks into foam where it comes over the top
-    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], K = { deep: d, mid: m, lite: l, foam: '#fbf3df', line: dd }, X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, tilt = y => Math.atan((X(y - 6) - X(y + 6)) / 12), bend = y => { const a = tilt(y); return (tilt(y - 10) - tilt(y + 10)) / 20 * Math.cos(a); }, at = (y, off) => { const [a1, b1] = nx(y), k = bend(y); if (off * k > 0.9) off = 0.9 / k; return [X(y) + a1 * off, y + b1 * off]; }, s0 = 9 * Math.ceil(a / 9);
+    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], K = { deep: d, mid: m, lite: l, foam: '#fbf3df', line: dd }, X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, at = this.bed(id), s0 = 9 * Math.ceil(a / 9);
     QWater.stream(at, y => 45 * (1 + clamp((y - 60 * T) / 500, 0, 0.6)), Math.min(y0, s0), b, t, K);
     if (b <= y1 + 1) { const [ex, ey] = nx(y1), fx = X(y1); for (let i = 0; i < 15; i++) { const h = hash(i, 3 + id), k = (t * (0.6 + (h % 5) * 0.08) + i / 15) % 1, o = (i / 14 - 0.5) * 92; QWater.foam(fx + ex * o + k * (22 + h % 22), y1 + ey * o - Math.sin(k * 2.2) * 13 + k * k * 24, (13 + (h >>> 8) % 6) * (1 - k * 0.55), i, K, Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), Math.sin(i + k) * 0.5); } }
   },

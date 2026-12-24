@@ -42,7 +42,7 @@ const Cam = {
   reset() {
     const L = G.level, d = L.def;
     this.on = !!d.cam; this.cfg = Object.assign({}, CAM_BASE, typeof d.cam === 'object' ? d.cam : null);
-    this._art = this.cfg.zoom; this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
+    this._art = Math.max(this.cfg.zoom, this.on ? Math.max(W / this.mapW(), H / this.mapH()) : 0); this.x = 0; this.y = 0; this.z = 1; this._p = 0; this.kx = this.ky = 0; this.lx = 0;
     this.lead = null; this.auto = 0; this.shot = null; this.wide = false; this.box = null; this.roll = 0; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
