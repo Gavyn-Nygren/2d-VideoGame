@@ -26,7 +26,7 @@
     },
     plan(st, p, o, dt, info) {
       const out = {}, g = G.mst, c = g.cr; if (!c || !p.alive || info.intro) return out;
-      if (st.round !== G.match.history.length) { st.round = G.match.history.length; Object.assign(st, { spot: null, plan: 0, hes: 0, go: 0.12 + Math.random() * 0.25, fly: false, aimX: 0, nav: null, seen: new Map(), said: 0 }); cpuLagReset(st, 'o'); }
+      if (st.round !== G.match.history.length) { st.round = G.match.history.length; Object.assign(st, { spot: null, plan: 0, hes: 0, go: 0.12 + Math.random() * 0.25, fly: false, aimX: 0, nav: null, seen: new Map(), said: 0, goal: null, goalT: 0, push: 0, lost: 0, lostQ: null, ride: null, rideT: 0, calm: 0 }); cpuLagReset(st, 'o'); }
       if (info.frozen) return out; st.go -= dt; if (st.go > 0) return out;
       const sk = SK(info.skill), k = g.room.crown, mine = c.by === p.id, me = cx(p), mf = feet(p), opt = { tol: 6, c0: 0, c1: CROWN.cols - 1, r0: 0, r1: CROWN.rows - 1, run: mine ? k.run : 1, jump: mine ? k.jump : 1 };
       if (g.r === 0) opt.pads = this.pads || (this.pads = new Map(CROWN.rooms[0].pads.map(([x, y, v]) => [y * CROWN.cols + x, v])));
