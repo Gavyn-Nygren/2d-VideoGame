@@ -380,9 +380,9 @@ const LEVELS = [
   { name: 'Monster Feeding', world: 5, kind: 'team', mode: 'monster' },   // (the rest is in js/levels/world6/monster-feeding.js)
   { name: 'Tug of War', world: 5, kind: 'versus', mode: 'tug', act: { label: 'pull' }, stomp: false, switches: {} },
   { name: 'Train Tracks', world: 5, kind: 'team', mode: 'train' },   // (the rest is in js/levels/world6/train-tracks.js)
-  { name: 'Sumo Bounce', world: 5, kind: 'versus', mode: 'sumo', act: { label: 'boing' }, ownStep: true,
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> roll <kbd>W</kbd> jump <kbd>S</kbd> squat <kbd>F</kbd> boing (hold to charge)', bo: '<kbd>←</kbd><kbd>→</kbd> roll <kbd>↑</kbd> jump <kbd>↓</kbd> squat <kbd>/</kbd> boing (hold to charge)',
-      pad: 'stick or d-pad roll, <span data-glyph="a"></span> jump, down squats,' },
+  { name: 'Sumo Bounce', world: 5, kind: 'versus', mode: 'sumo', act: { label: 'boing' }, ownStep: true, drawn: true,
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> squat <kbd>F</kbd> boing (hold to charge)', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>↓</kbd> squat <kbd>/</kbd> boing (hold to charge)',
+      pad: 'stick or d-pad move, <span data-glyph="a"></span> jump, down squats,' },
     switches: {} },
   /* ===== World 7 (Castle Quest, team + versus finale): add the level defs here, in order 7-1 Cannon Crew, 7-2 Seesaw Climb, 7-3 Laser Vault, 7-4 Bumper Cars =====
      world: 6 — see API.md. */
