@@ -313,10 +313,10 @@ Object.assign(MODES.robotrumble, {
     // the eyes follow whoever hits hardest; the lids say how he feels
     const X = st.R.reduce((n, B) => n + B.x, 0) / 2, lx = clamp((X - cx) / 40, -14, 14), shut = Math.max(sneeze > 0 ? 1 : 0, itch * 0.7, st.rt < 1.4 && !st.over ? 0.8 - st.rt * 0.5 : 0, (t % 4.7) < 0.14 ? 1 : 0); for (const d of [-1, 1]) { const ex = d * 88, ey = -14; ctx.save(); ctx.beginPath(); ctx.arc(ex, ey, 42.4, 0, 6.3); ctx.clip(); blitSprite(this.pic(slap > 0 || st.hot ? 'gey1' : 'gey0'), ex + lx, ey + 10); blitSprite(this.pic('glid'), ex, ey - 26 + shut * 72); ctx.restore(); ctx.save(); ctx.translate(ex, ey - 66 - itch * 14 - sneeze * 6 + slap * 14); ctx.rotate(d * (slap * 0.34 - itch * 0.24 - 0.05)); blitSprite(this.pic('gbrow'), 0, 0); ctx.restore(); } ctx.restore(); if (shut < 0.6) for (const d of [-1, 1]) Lumen.lamp(cx + d * 88 + lx, hy, 90, '#f6d592', 0.3);
     // the tray and the hands that hold it
-    ctx.save(); ctx.translate(s.cx, s.y); ctx.rotate(Math.atan(s.slope)); for (const d of [-1, 1]) if (!this.busy(a, d)) this.put(this.pic('ghand'), d * 560, 16, 0, d, 1); if (slap > 0) { const b = { slapL: [360, 760], slapR: [1040, 1440], slapC: [700, 1100] }[a.next]; this.mark(b[0] - s.cx, b[1] - s.cx, 4, slap, t); } blitSprite(this.pic('tray'), 0, 0); for (const d of [-1, 1]) if (!this.busy(a, d)) { ctx.save(); ctx.beginPath(); ctx.rect(-700, -60, 1400, 122); ctx.clip(); this.put(this.pic('ghand'), d * 560, 16, 0, d, 1); ctx.restore(); } ctx.restore();
+    ctx.save(); ctx.translate(s.cx, s.y); ctx.rotate(Math.atan(s.slope)); for (const d of [-1, 1]) if (!this.busy(st, d)) this.put(this.pic('ghand'), d * 560, 16, 0, d, 1); if (slap > 0) { const b = { slapL: [360, 760], slapR: [1040, 1440], slapC: [700, 1100] }[a.next]; this.mark(b[0] - s.cx, b[1] - s.cx, 4, slap, t); } blitSprite(this.pic('tray'), 0, 0); for (const d of [-1, 1]) if (!this.busy(st, d)) { ctx.save(); ctx.beginPath(); ctx.rect(-700, -60, 1400, 122); ctx.clip(); this.put(this.pic('ghand'), d * 560, 16, 0, d, 1); ctx.restore(); } ctx.restore();
   },
   // is that hand (-1 left, 1 right) in the air just now, to slap or to lift somebody back?
-  busy(a, d) { const q = a.palm, up = G.mst.R.find(B => B.m === 'lift' || B.let > 0); return !!q && (q.side === 'slapL' ? d < 0 : d > 0) || !!up && (up.x < 900 ? d < 0 : d > 0); },
+  busy(st, d) { const q = st.a.palm, up = st.R.find(B => B.m === 'lift' || B.let > 0); return !!q && (q.side === 'slapL' ? d < 0 : d > 0) || !!up && (up.x < 900 ? d < 0 : d > 0); },
 });
 
 /* ---------- the robots ---------- */
