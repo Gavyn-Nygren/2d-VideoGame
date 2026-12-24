@@ -154,6 +154,8 @@ MODES.icefort = {
 
   // ---------- Bo's shield
   bash(st, p) {
+    // (what is right behind him counts too: he turns round to it)
+    const reach = f => { const x = p.x + p.w / 2 + f * 26, y = p.y + p.h / 2, h = st.hand; return st.blocks.some(b => b.hp > 0 && x > b.x * T - 12 && x < (b.x + b.w) * T + 12 && y > IFR.y(b.h + b.hh) - 6 && y < IFR.y(b.h) + 40) || (st.gi.mode === 'rest' && Math.abs(x - h.x - h.w / 2) < h.w / 2 + 34 && y > h.y - 20); }; if (!reach(p.face) && reach(-p.face)) p.face = -p.face;
     st.bashT = 0.3; Sfx.play('whoosh'); p.vx += p.face * 90; const x = p.x + p.w / 2 + p.face * 26, y = p.y + p.h / 2;
     for (const b of st.blocks) if (b.hp > 0 && x > b.x * T - 12 && x < (b.x + b.w) * T + 12 && y > IFR.y(b.h + b.hh) - 6 && y < IFR.y(b.h) + 40) {
       b.hp--; b.hit = 0.16; hitStop(b.hp ? 0.04 : 0.09); fxShake(b.hp ? 0.14 : 0.34); Sfx.play('ifBash'); FX.hit(x, y, { k: 0.8, col: '#fff0c8' }); const cx = (b.x + b.w / 2) * T, cols = b.kind === 'stakes' ? ['#a8703f', '#6b4630', '#d9a46a'] : ['#dff8ff', '#8fd8f0', '#7f93b4']; FX.shards(x, y, 9, cols, 280);
