@@ -6,6 +6,7 @@
      The plan steers by what the lift still lacks, so with a person on the other rope it does its half and takes up what that
      person leaves out. It says out loud what it needs when the person's side has a job of its own. */
   cpuBrain('cavelift', {
+    bubblePos: p => CAVE.bubble(p),   // (what it says goes over the person's button, not across it)
     reset(s) { s.act = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst, id = p.id; if (!st || !st.h || info.intro || st.waiting) return out;

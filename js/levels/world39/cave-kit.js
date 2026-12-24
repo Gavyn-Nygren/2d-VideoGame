@@ -20,6 +20,7 @@
      K.hero.
    Own helpers
      K.goldHelp(st, text, life)          the gold-help banner (plays caveHelp, counts st.stats.helps).
+     K.bubble(p)                         where the computer's speech bubble goes: never across the person's button tag.
      K.prompter(st)                      prompts over the players: P.say(id, str, x, y, col, pulse) (charcoal pills).
      K.ofx(st, id)                       the per-player outfit state the cave outfits read: { soot, crook, dust, slime,
                                          dirt, sack, hatDown, crown, glow } (all 0..1 or seconds). Levels write it.
@@ -52,6 +53,15 @@ const CAVE = (() => {
     st.msg = { text, col: C.gold, t: 0, life: life || 4.4, gold: true };
     if (st.stats) st.stats.helps = (st.stats.helps || 0) + 1;
     Sfx.play('caveHelp');
+  };
+
+  // where the computer's speech bubble goes (bubblePos of the brains): over its head, but above the button tag of a person who
+  // stands beside it, never across it. Under its feet where there is no room above. (These levels keep the heroes in screen px.)
+  const rise = [0, 0]; K.bubble = p => {
+    const b = CPU.bubbles[p.id], big = hudBig(), h = big ? 30 : 22, x = p.x + p.w / 2, w = ((b && b.text.length) || 0) * (big ? 9.6 : 6.6) + 24, X = clamp(x, w / 2 + 4, W - w / 2 - 4); let up = 0;
+    for (const t of HUD.tags) if (t.id !== p.id && Math.abs(t.x - X) < (t.w + w) / 2 + 4 && t.y1 + 9 > p.y - 24 - h - up && t.y0 < p.y - 14) up = Math.max(up, p.y - 14 - t.y0);
+    rise[p.id] = up > rise[p.id] || !b || b.up < 0.05 ? up : Math.max(up, rise[p.id] - 2.5); const y = p.y - rise[p.id]; K.said = { id: p.id, x0: X - w / 2, x1: X + w / 2, y0: y - 22 - h, y1: y - 22, at: G.clock };
+    return y - 22 - h < 6 ? { x, y: p.y, under: true } : { x, y };
   };
 
   /* ---------- HUD in charcoal ---------- */

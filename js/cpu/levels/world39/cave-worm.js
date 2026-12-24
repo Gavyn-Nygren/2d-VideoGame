@@ -7,6 +7,7 @@
      at, the last cave), so a person never loses a glow gem or a wall to it. It waits a little for a person who is behind (the
      plan does that), and it says what it needs when the person has the other job. Team brains always play at full skill. */
   cpuBrain('caveworm', {
+    bubblePos: p => CAVE.bubble(p),   // (what it says goes over the person's button, not across it)
     reset(s) { s.act = 0; s.jump = false; s.say = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst, id = p.id; if (!st || !st.h || info.intro || st.waiting) return out;

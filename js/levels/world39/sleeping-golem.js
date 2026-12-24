@@ -25,6 +25,7 @@
    enough (q.pt, q.lone) also gives a notch to one alone, so a friend who doesn't join in can't stop the level.
    PATIENCE for whoever is slow or lost: the time allowed for a jump on the beat grows (win(st)), after four beats missed on one
    rib the next beat throws the hero up by itself, a mushroom does the same on the fourth bounce, and crabs give up after 3 pinches.
+   After 40 s in one place it keeps still for longer and longer between two troubles (st.gap, up to 4.5 s).
    TROUBLE (ride and crown), one at a time, always announced (S.tell): a stamp (whoever is not holding on or in the air is
    thrown), a swat of the right hand along the shoulders or over the head, a blow along the arm, lumps of roof (a light where
    they land: step aside), and crystal crabs that pinch (land on one: gems). Falling off is a TUMBLE: a glowing spore floats the
@@ -121,7 +122,7 @@
   }
 
   /* ---------- the giant ---------- */
-  function go(st, ph) { st.phase = ph; st.t = 0; st.ev = null; st.evN = 0; }
+  function go(st, ph) { st.phase = ph; st.t = 0; st.ev = null; st.evN = 0; st.gap = 0; }
   const roar = (st, k = 1) => { Sfx.play('cavegolemRoar'); Lens.kick(0, 10 * k); Lens.punch(0.05 * k); G.shake = Math.max(G.shake || 0, 0.45 * k); };
   function giant(st, dt) {
     const T = st.clock, ph = st.phase; let want = st.want, rate = 3.2, tilt = 0, hx = 0, ha = 0, open = 0.06, look = [0, 0.3], calm = st.calm, wk = 0;
@@ -184,8 +185,9 @@
   const lump = (st, x, y, up = 0) => st.fly.push({ x, y, vx: (Math.random() - 0.5) * (up ? 900 : 160), vy: up ? -Math.random() * 420 : Math.random() * 60, a: Math.random() * 6, w: (Math.random() - 0.5) * 8, t: 0, s: 14 + Math.random() * 30, k: Math.floor(Math.random() * 4) });
 
   /* ---------- the trouble it makes ---------- */
+  const CALM = { kind: 'calm', t: 0, tell: 9 }; // (no trouble just now)
   function trouble(st, dt) {
-    const c = st.phase === 'crown', Q = thorn(st); if (!st.ev) {
+    const c = st.phase === 'crown', Q = thorn(st); if (!st.ev && st.gap > 0 && !(Q && Q.hot)) { st.gap -= dt; return CALM; } if (!st.ev) {
       const n = st.evN++, onArm = st.h.filter(h => h.x < -470 && h.st !== 'spore').length, alt = n >> 1 & 1; let kind = n % 2 === 0 ? 'stomp' : c ? (alt ? 'rocks' : 'swat') : onArm ? (alt ? 'rocks' : 'blow') : alt ? 'rocks' : 'swat'; if (n === 0 && !c) kind = 'stomp';
       st.ev = { kind, t: 0, tell: (kind === 'rocks' ? 0.2 : S.tell) + (st.gold ? S.goldTell : 0), hit: false }; if (kind === 'stomp') { st.stepN++; st.stepU = 0; Sfx.play('cavegolemStompTell'); } if (kind === 'swat') Sfx.play('cavegolemScratchTell'); if (kind === 'blow') Sfx.play('cavegolemInhale');
     }
@@ -201,7 +203,7 @@
       q.hit = true; Sfx.play('cavegolemRoofTinkle'); G.shake = Math.max(G.shake || 0, 0.15); const E = st.phase === 'crown' ? ['head'] : null;
       for (const h of st.h) if (h.st === 'run') drop(st, h.s || h.last, h.lx, 0); for (let i = 0; i < 2; i++) { const n = E ? 'head' : st.h[i].s || st.h[i].last, p = SURF[n].pts; drop(st, n, lerp(p[0][0], p[p.length - 1][0], 0.12 + Math.random() * 0.76), 0.35 + i * 0.2); }
     }
-    if (Q && Q.hot && q.hit && q.t > a + (q.kind === 'stomp' ? 0.25 : q.kind === 'rocks' ? S.rockT : 0.95)) Q.hot = 0; if (q.t > D) st.ev = null; return q;
+    if (Q && Q.hot && q.hit && q.t > a + (q.kind === 'stomp' ? 0.25 : q.kind === 'rocks' ? S.rockT : 0.95)) Q.hot = 0; if (q.t > D) { st.ev = null; st.gap = clamp((st.t - 40) / 8, 0, 4.5); } return q;
   }
   function drop(st, on, lx, wait) { if (!SURF[on].on(st)) return; const p = SURF[on].pts; st.rocks.push({ on, lx: clamp(lx, p[0][0] + 10, p[p.length - 1][0] - 10), t: -wait, v: Math.floor(Math.random() * 4) }); }
   function rocks(st, dt) {
@@ -322,6 +324,11 @@
     else if (ph === 'carry') { z = t < 1 ? 0.8 : t < 4 ? 0.88 : t < 6 ? 0.86 : 1.6; x = t < 1 ? T.ha0.x : t < 4 ? -270 : t < 6 ? -190 : T.chest.x; y = t < 1 ? T.ha0.y - 60 : t < 4 ? T.head.y + 40 : T.chest.y - (t < 6 ? 60 : 120); r = 2.6; }
     else if (ph === 'heart') { fit(0.66, 0.84, 280, [[RX, -480]]); x = lerp(x, RX, 0.6); y = Math.min(y, -330); } else if (ph === 'blast') { z = 0.8; x = RX; y = Math.max(-900, Math.min(-560, my - 60)); }
     else if (ph === 'crown') { fit(0.7, 0.92, 260, [[0, T.head.y + 40]]); y = T.head.y - 150; } else { z = t < 1.6 ? 0.8 : t < 4.4 ? 0.66 : 0.94; x = 0; y = t < 4.4 ? T.head.y - 160 : T.head.y - 110; r = 2; }
+    // whatever the picture looks at: nobody who can move is left outside it (somebody still on the ground, the friend high up at a thorn)
+    if (ph === 'climb' && t >= 2.4 || ph === 'wake' && (t > 6 || Math.hypot(a.x - b.x, a.y - b.y) > 300) || ph === 'ride' || ph === 'heart' || ph === 'crown') {
+      const y0 = Math.min(a.y, b.y) - 84, y1 = Math.max(a.y, b.y) + 42, x0 = Math.min(a.x, b.x) - 70, x1 = Math.max(a.x, b.x) + 70; z = Math.max(0.36, Math.min(z, H / (y1 - y0), W / (x1 - x0)));
+      y = clamp(y, y1 - H / 2 / z, Math.max(y1 - H / 2 / z, y0 + H / 2 / z)); x = clamp(x, x1 - W / 2 / z, Math.max(x1 - W / 2 / z, x0 + W / 2 / z));
+    }
     if (now) { Lens.free = true; Lens.cut(z, x, y); Lens.free = true; st.cz = z; st.cx = x; st.cy = y; return; }
     const k = Math.min(1, dt * r); st.cx = lerp(st.cx, x, k); st.cy = lerp(st.cy, y, k); st.cz = lerp(st.cz, z, k); Lens.free = true; Lens.to(dt, st.cz, st.cx, st.cy, 1e4);
   }
