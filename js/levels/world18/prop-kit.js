@@ -40,7 +40,7 @@ function dkPost(x, yTop, w, h, col, seed) {
 // the same, painted k times sharper (for scenes drawn under a zooming camera); always drawn with a scaled drawImage
 const dkHi = wipeable(new Map());
 function dkPicHi(key, w, h, ox, oy, paint, x, y, k) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)) * (k || 1.35);
+  const sc = Pictures.scale(k || 1.35);
   let sp = dkHi.get(key);
   if (!sp || sp.sc !== sc) {
     if (dkHi.size > 400) dkHi.clear();

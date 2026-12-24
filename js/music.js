@@ -110,14 +110,14 @@ const Music = {
   tick() {
     const ctx = Sfx.ctx;
     if (!ctx || ctx.state !== 'running' || typeof SONGS === 'undefined') return;
-    const on = !Sfx.muted, want = this.pick(), now = ctx.currentTime;
+    const on = !Sfx.muted, held = Loading.on && this._want, want = this._want = held || this.pick(), now = ctx.currentTime; // (the loading screen keeps the song that was on)
     const song = on && Sfx.vol.music ? want.song : null, amb = on && Sfx.vol.sfx ? want.amb : null;
     if (song !== this.name || (this.trk && song && (this.trk.rate !== want.rate || this.trk.tr !== (want.tr || 0)))) this.start(song, want.rate, want.tr || 0);
     if (this.trk) {
       if (this.trk.duck !== want.duck) { this.trk.duck = want.duck; this.trk.out.gain.setTargetAtTime(this.trk.vol * want.duck, now, 0.15); }
       // rAF stops in a hidden tab: pick the song up from the next bar when the tab comes back
       if (this.trk.next < now - 0.2) this.trk.next = now + 0.06;
-      while (this.trk.next < now + 0.35) this.bar(this.trk);
+      while (this.trk.next < now + (held ? 1.6 : 0.35)) this.bar(this.trk);
     }
     if (amb !== this.amb) this.ambStart(amb);
     if (this.ambOn) {

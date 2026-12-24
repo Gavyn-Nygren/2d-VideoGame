@@ -38,7 +38,7 @@ const STREET = {
 
   /* ---------- pictures ---------- */
   small(cv) { const o = document.createElement('canvas'); o.width = Math.max(1, cv.width >> 1); o.height = Math.max(1, cv.height >> 1); const c = o.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, o.width, o.height); return o; },
-  tex(w, h, k, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); const c = cv.getContext('2d'); c.scale(k, k); paint(c, w, h); const mip = [cv]; for (let i = 0; i < 4; i++) mip.push(this.small(mip[i])); return { w, h, mip }; },
+  tex(w, h, k, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); const c = cv.getContext('2d'); c.scale(k, k); paint(c, w, h); const mip = [cv]; for (let i = 0; i < 4; i++) mip.push(this.small(mip[i])); mip.forEach(m => Pictures.still(m)); return { w, h, mip }; },
   put(sp, X, Y, s, clip = 1e9, alpha = 1) {
     const q = _spriteScale * (sp.k || 1) / s, w = sp.width / q, h = sp.height / q, x = X - sp.px / q, y = Y - sp.py / q; if (x > W || x + w < 0 || y > H || y + h < 0 || w < 0.7) return; let sh = sp.height, dh = h;
     if (y + h > clip) { dh = clip - y; if (dh <= 0) return; sh = sp.height * dh / h; } const a = ctx.globalAlpha; if (alpha < 1) ctx.globalAlpha = a * alpha; ctx.drawImage(sp, 0, 0, sp.width, sh, x, y, w, dh); ctx.globalAlpha = a;

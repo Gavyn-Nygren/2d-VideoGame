@@ -92,7 +92,7 @@ overlay.addEventListener('click', e => {
 const stageWrap = document.getElementById('stageWrap');
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('game');
-let ctx = canvas.getContext('2d');   // (let: the menus' previews borrow the game's own drawing for a moment, see pvGame in js/previews/preview-core.js)
+let ctx = Pictures.tend(canvas.getContext('2d'));   // (tend: js/pictures.js. let: the menus' previews borrow the game's own drawing for a moment, see pvGame in js/previews/preview-core.js)
 
 let overlayOpenedAt = 0, overlayArmAt = 0;
 const armSwallowed = new Set();
@@ -377,18 +377,18 @@ overlay.addEventListener('click', e => {
   if (!b) return;
   Sfx.init();
   const a = b.dataset.act;
-  // (from a menu a level opens on its ready card: startLevel, js/controls.js)
-  if (a === 'start') { G.results = []; startLevel(0); }
-  else if (a === 'level') startLevel(+b.dataset.i);
+  // (from a menu a level opens on its ready card, after the loading screen: js/loading.js)
+  if (a === 'start') { G.results = []; Loading.open(0); }
+  else if (a === 'level') Loading.open(+b.dataset.i);
   else if (a === 'ready') { const k = +b.dataset.p; if (e.pointerType === 'touch') Dev.last[k] = 'touch'; readyPress(k); b.blur(); }
   else if (a === 'ready-back') readyBack();
   else if (a === 'next') {
     const i = G.levelIndex;
     if (lastInWorld(i)) showWorldDone(LEVELS[i].world); // the last world gets its card too; its button opens the final card
     else if (i + 1 >= LEVELS.length) showFinal();
-    else startLevel(i + 1);
+    else Loading.open(i + 1);
   }
-  else if (a === 'world') startLevel(worldLevels(+b.dataset.w)[0]);
+  else if (a === 'world') Loading.open(worldLevels(+b.dataset.w)[0]);
   else if (a === 'final') showFinal();
   else if (a === 'replay') loadLevel(G.levelIndex, 'play', { rematch: b.dataset.rematch === '1' });
   else if (a === 'modeact') hook('pauseAct', b.dataset.arg);
