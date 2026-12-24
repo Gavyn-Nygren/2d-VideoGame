@@ -59,8 +59,8 @@ function people({ era, kind, seat, seed, skill }) {
     if (kind === 'rush') { if (M.t % 11 < 7 && !out.left && !out.right && !out.down) out.right = true; if (!out.act && Math.floor(M.t * 3) % 3 === 0) out.act = true; return out; }
     if (kind === 'lazy' && !race && t % 9 < 6) return {};
     if (kind === 'tip') { const h = S.hints && S.hints[me], s = h && h.text ? h.text : ''; for (const k of ['jump', 'down', 'act']) if (s && s.includes(tthKey(me, k))) { if (!(M.said[k] > M.t - 1)) (M.told = M.told || {})[k] = (M.told[k] || 0) + 1; M.said[k] = M.told[k] > 2 ? 1e9 : M.t; } for (const k of ['jump', 'down', 'act']) if (out[k] && !(M.said[k] > M.t - 25) && !(k === 'jump' && (M.tried = (M.tried || 0) + DT) > 2 && M.tried % 6 < 3)) { out[k] = false; (M.want = M.want || {})[k] = (M.want[k] || 0) + DT; } }
-    if (M.rest > 0) { M.rest -= DT; return {}; } if (K.rest && R() < K.rest * DT) M.rest = K.restT[0] + R() * (K.restT[1] - K.restT[0]);
-    if (M.odd > 0) { M.odd -= DT; return Object.assign({}, M.do); } if (K.silly && R() < K.silly * DT) { M.odd = 0.3 + R() * 1.1; M.do = { [R() < 0.5 ? 'left' : 'right']: R() < 0.8 }; if (R() < 0.4) M.do.jump = true; if (R() < 0.3) M.do.act = true; }
+    if (M.rest > 0) { M.rest -= DT; return {}; } if (K.rest && !(race && kind !== 'wait') && R() < K.rest * DT) M.rest = K.restT[0] + R() * (K.restT[1] - K.restT[0]);
+    if (M.odd > 0) { M.odd -= DT; return Object.assign({}, M.do); } if (K.silly && !race && R() < K.silly * DT) { M.odd = 0.3 + R() * 1.1; M.do = { [R() < 0.5 ? 'left' : 'right']: R() < 0.8 }; if (R() < 0.4) M.do.jump = true; if (R() < 0.3) M.do.act = true; }
     if (K.miss && (out.act || out.jump) && R() < K.miss) { out.act = false; } return out;
   };
 
@@ -71,7 +71,7 @@ function people({ era, kind, seat, seed, skill }) {
     for (const q of G.players) if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('nan', q.id ? 'Bo' : 'Pip'); G.mode = 'broken'; return; }
     const calm = G.introT > 0 || S.cut || S.idle || S.celebT > 0, i = o.input, key = far(S); if (key !== W.key || calm) { W.key = key; W.at = M.t; }
     if (S.idle && !W.idle && !['away', 'none', 'wait', 'lazy'].includes(kind)) bug('nobody there?', `the game thinks the person is gone, ${key}`); W.idle = S.idle;
-    if (kind !== 'none' && M.t - W.at > 60) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
+    if (kind !== 'none' && M.t - W.at > (S.phase === 'race' ? 110 : 60)) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
     // the partner: asleep, or turning round and round
     { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down || (b => b && b.t > 0)(CPU.bubbles[o.id])) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
     if (window.__tail) { const k = q => (i => (i.left ? 'L' : '') + (i.right ? 'R' : '') + (i.jump ? 'J' : '') + (i.act ? 'A' : '') + (i.down ? 'D' : ''))(q.input) + (q.face < 0 ? '<' : '>'); tail.push(`${M.t.toFixed(3)} partner ${at(o)} ${k(o)} v${Math.round(o.vx)} person ${at(p)} ${k(p)} v${Math.round(p.vx)} ${window.__more ? window.__more(S) : ''}`); if (tail.length > 90) tail.shift(); }

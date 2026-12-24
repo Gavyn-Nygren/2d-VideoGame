@@ -3,7 +3,8 @@
 // looked at for paint that touches its edge: a shadow or a leaf that ends in a straight line there. Tiles and bands that
 // are meant to join (roads, water, walls) are listed too: those are fine.
 //
-//   node tools/lumen/cut.js <level> [--every=2] [--max=260] [--only=<text in the name>]
+//   node tools/lumen/cut.js <level> [--every=2] [--max=260] [--only=<text in the name>] [--eval=<js run after loading>]
+//   (a level in many rooms, from a later one: 30-1 --eval='MODES.timethief.test.jump(4)')
 'use strict';
 const path = require('path'), { chromium } = require('playwright');
 const args = process.argv.slice(2), code = args.find(a => !a.startsWith('--')), opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
@@ -18,6 +19,7 @@ if (!code) { console.log('usage: cut.js <level> [--every=2] [--max=260] [--only=
     window.__pics = new Map(); artSprite = function (key) { const sp = old.apply(this, arguments); if (sp && sp !== Quill.none && sp.width > 4 && !__pics.has(key)) __pics.set(key, sp); return sp; };
     document.getElementById('overlay').style.display = 'none'; G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0;
   }, code);
+  if (opt('eval', '')) await page.evaluate(js => { (0, eval)(js); __pipbo.G.introT = 0; }, opt('eval', ''));
   const every = +opt('every', 2), max = +opt('max', 260); let t = 0;
   for (; t < max; t += every) { const on = await page.evaluate(n => { const P = __pipbo, G = P.G; for (let k = 0; k < n && G.mode === 'play'; k++) { P.step(P.DT); G.clock += P.DT; } P.render(1 / 30); return G.mode === 'play'; }, Math.round(every * 120)); if (!on) break; }
   const found = await page.evaluate(only => {
