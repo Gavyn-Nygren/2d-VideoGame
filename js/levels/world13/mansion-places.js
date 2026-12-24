@@ -158,7 +158,7 @@ SPOOK.manor = (() => {
       rail(r.top, 26, r.wood); H.cells(xa, xb, 30, 4, (i, R, x0) => panel(c, x0 + 4, r.top + 27, 22, 14, qMix(BRASS, r.wood, 0.45), { w: 1.1, seed: i })); rail(r.top + 42, 7, r.wood);
     }
     for (const [x, fn, w] of LISTS[r.k] || (LISTS[r.k] = IN[r.k](r))) if (x + w > xa && x - w < xb) { c.save(); fn(c); c.restore(); }
-    if (lib) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(22,16,18,0.3)'; c.fillRect(xa - 1, r.top, xb - xa + 2, h); c.restore(); } // (the shelves one jumps on stand out)
+    if (lib) { c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(22,16,18,0.2)'; c.fillRect(xa - 1, r.top, xb - xa + 2, h); c.restore(); } // (the shelves one jumps on stand out)
     c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = lg(c, 0, r.top, 0, r.top + 300, 'rgba(14,9,12,0.72)', 'rgba(14,9,12,0)'); c.fillRect(xa - 1, r.top, xb - xa + 2, 300); for (const [x, s] of [[r.x0, 1], [r.x1, -1]]) { c.fillStyle = lg(c, x, 0, x + s * 170, 0, 'rgba(14,9,12,0.62)', 'rgba(14,9,12,0)'); c.fillRect(Math.min(x, x + s * 170), r.top, 170, h); Quill.hatch(c, [Math.min(x, x + s * 90), r.top, 90, h], { ang: -0.9, gap: 6, len: 20, w: 1, col: D, a: 0.5, dens: X => clamp(0.8 - Math.abs(X - x) / 90, 0, 0.8), seed: 3 }); } c.restore(); c.restore();
   };
 
