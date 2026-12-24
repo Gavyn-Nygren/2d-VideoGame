@@ -252,7 +252,7 @@ MODES.skytower = {
     S.all(0); for (const i of [0, 1]) { SKart.cord(0, 0, 9, 90, i, false); SKart.pad(0, 0, i, 0, 0); this.duck(i); } for (let i = 0; i < 5; i++) this.auto(i); this.tie(); floors(0, 4); S.all(1); floors(4, 6); floors(6, 10);
     this.sprite('storm', 236, 150, 118, 78, c => SKart.storm(c)); for (const i of [0, 1]) this.stormy(i); S.all(2); floors(10, 14);
     for (const m of ['grr', 'ow', 'dizzy', 'wow', 'joy', 'calm']) SKart.face(0, 0, m, 0, 3.6); SKart.bone('up', 0, 0, 9, 9); SKart.bone('fore', 0, 0, 9, 9); for (const i of [0, 1]) { this.paw(i); this.body(i); } this.grip();
-    S.all(3); floors(14); for (const id in SKart.floors) if (!O.includes(id)) for (const lit of [0, 1]) this.storey(id, 0, 0, 0, 0, lit); for (let i = 0; i < 3; i++) this.sat(i); for (const lit of [0, 1]) this.storey('star', 0, 0, 0, 0, lit);
+    SKart.roof('plain', 0, 0, 0, false, 'hats'); S.all(3); floors(14); for (const id in SKart.floors) if (!O.includes(id)) for (const lit of [0, 1]) this.storey(id, 0, 0, 0, 0, lit); for (let i = 0; i < 3; i++) this.sat(i); for (const lit of [0, 1]) this.storey('star', 0, 0, 0, 0, lit);
     for (const id of O.slice(0, 6)) this.storey(id, 0, 0, 0, 0, 1); SKart.scout();
   },
   paw(i) { return this.sprite('paw' + i, 116, 80, 58, 74, c => SKart.paw(c, i)); },
