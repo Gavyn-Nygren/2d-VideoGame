@@ -510,7 +510,7 @@ Object.assign(MODES.floodclimb, {
 });
 
 STORMCHASE.defs.floodclimb = Object.assign({
-  name: 'Flash Flood Climb', world: 32, kind: 'team', mode: 'floodclimb', recordName: 'Flash Flood Climb 2', big: true, outfit: 'w33flood', scenes: ['w33canyon', 'w33dam'],
+  name: 'Flash Flood Climb', world: 32, kind: 'team', mode: 'floodclimb', recordName: 'Flash Flood Climb 2', drawn: true, big: true, outfit: 'w33flood', scenes: ['w33canyon', 'w33dam'],
   cam: { zoom: 1.24, min: 0.74, look: 70, pad: [170, 110], y: 0.5 },
   theme: { terrain: 'canyon', look: { dayCol: '#f1dcc6', sun: [742, 300], sunCol: '#ffc27a', rays: 0.1, haze: 0.06, mist: 0.1, mistCol: '#8fa6ad', bloom: 0.34, shadowTint: '#1c2244', lightTint: '#ffe6c4', sat: 1.15, vignette: 0.32, shadow: 0.38 } },
   act: { label: 'hook', labels: ['hook', 'kick'] },

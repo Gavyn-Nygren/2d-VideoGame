@@ -450,7 +450,7 @@ Object.assign(MODES.tornadorun, {
 });
 
 STORMCHASE.defs.tornadorun = Object.assign({
-  name: 'Tornado Alley Run', world: 32, kind: 'team', mode: 'tornadorun', recordName: 'Tornado Alley Run 2', big: true, ownStep: true, noFalls: true, outfit: 'w33chase',
+  name: 'Tornado Alley Run', world: 32, kind: 'team', mode: 'tornadorun', recordName: 'Tornado Alley Run 2', drawn: true, big: true, ownStep: true, noFalls: true, outfit: 'w33chase',
   scenes: ['w33farm', 'w33corn', 'w33rail', 'w33main', 'w33above', 'w33home'],
   cam: { zoom: 0.85, min: 0.85, look: 142, pad: [60, 60], y: 0.66, leash: false },
   theme: { look: { dayCol: '#fff4d8', sun: [860, 250], sunCol: '#ffe08a', haze: 0.03, shadowTint: '#1a2434', lightTint: '#fff0c8', sat: 1.12, vignette: 0.28, shadow: 0.36 } },
