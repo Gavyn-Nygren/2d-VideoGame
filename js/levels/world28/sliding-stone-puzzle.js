@@ -241,6 +241,8 @@ MODES.stonepuzzle = {
   },
   // the boat of the sun: it comes sailing as the roof bursts, waits by its edge, and takes them away
   boatStep(st, dt) {
+    // whoever tumbles down the steep far side of the pyramid is back on the roof
+    if (st.broke) for (const p of G.players) if (p.alive && p.x > 178 * T && p.y > (SSP.ROOF + 8) * T) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: (172 + p.id * 1.2) * T, y: SSP.ROOF * T - PH }; kill(p); }
     if (!st.broke) return; const B = st.boat, D = st.deck, ps = G.players, y = SSP.ROOF * T; B.on = true; B.t += dt;
     if (!B.in) { const u = clamp(1 - B.t / 3.2, 0, 1), e = u * u * (3 - 2 * u); B.x = SSP.boat + e * 760; B.y = y - Math.sin(e * 1.5) * 130; B.v = u * 300; B.r = -0.1 * u; if (u <= 0) { B.in = B.plank = true; D.off = false; Sfx.play('sspThud', 0.5); } return; }
     if (!B.go) { B.v = 0; B.hold = ps.every(p => p.alive && p.onMover === D && p.x > SSP.boat - 100) ? (B.hold || 0) + dt : 0; if (B.hold > 0.3) { B.go = 0.001; Sfx.play('roundWin'); Cam.box = { x: 0, y: -900, w: Cam.mapW() + 900, h: Cam.mapH() + 900 }; } return; }
@@ -265,6 +267,8 @@ MODES.stonepuzzle = {
       if (was < 1.0 && t >= 1.0) { for (let y = F5; y < F4 - 4; y++) for (let x = 140; x < 146; x++) { L.grid[y][x] = '.'; FX.shards(x * T, y * T, 2, ['#c4935a', '#efcf96', '#8a5a38'], 420); } FX.boom(143 * T, 36 * T, 0.9); Sfx.play('sspThud', 1.6); HUD.chapter('Whoosh!', ''); }
       if (t >= 1.0 && t < 3.2) {
         st.spout = 1; let up = 0; for (const p of ps) { if (!p.alive) { p.respawnT = Math.min(p.respawnT, 0.05); up++; continue; } const feet = p.y + p.h, side = p.id ? 1 : -1, over = p.x + p.w > 140 * T - 4 && p.x < 146 * T + 4, cx = 143 * T + side * 27 - p.w / 2 - p.x;
+          // far down in the shaft, under ledges: the sand sweeps them up past everything first
+          if (feet > F4 * T + 6 || p.sweep) { p.sweep = (p.sweep || p.y) - 900 * dt; p.x += clamp(cx, -520 * dt, 520 * dt); p.y = p.sweep; p.vy = p.vx = 0; p.jumping = false; if (p.sweep + p.h < F4 * T - 4 && Math.abs(cx) < 8) { p.sweep = 0; p.vy = -420; } continue; }
           if (p.out && feet <= F5 * T + 4) up++;
           if (feet > F5 * T + 4 || (over && feet > F5 * T - 50)) { if (feet > F5 * T + 4) p.out = false; p.vy = Math.max(-760, Math.min(p.vy, -200) - 2600 * dt); p.jumping = false; moveX(p, clamp(cx, -420 * dt, 420 * dt), true); p.vx = 0; if (Math.abs(cx) > 40 && p.y > 36 * T) p.vy = Math.max(p.vy, -60); }
           else if (over) { p.vx = side * 270; p.vy = Math.max(p.vy, -330); if (p.vy > 60) p.vy = 60; } else if (!p.out) { p.out = true; up++; } }
