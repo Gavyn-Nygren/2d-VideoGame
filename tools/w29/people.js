@@ -20,7 +20,7 @@
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // good+slow is two people and no computer: the first is the one --as names, the other plays the second kind.
-// A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
+// A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside somebody who leaves the controls or only follows, 120 s in the duel, where whole rounds can pass without a bonk)
 // (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
 // than about 8 looks like trembling.
 'use strict';
@@ -98,7 +98,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
           const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = spot(1 - as), d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
           for (const p of st.h || G.players) if (!isFinite(p.x + p.y) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
-          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify((st.h || st.pl || G.players).map(z => [Math.round(z.x), Math.round(z.y || 0)])) + (M.plan ? ' ' + [0, 1].map(k => { const w = M.plan(st, k); return JSON.stringify(Object.assign({}, w, { g: w.g && w.g.n, m: w.m && w.m.k, s: w.s && w.s.x, star: undefined, post: undefined })); }).join(' ') : ''));
+          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify((st.h || st.pl || G.players).map(z => [Math.round(z.x), Math.round(z.y || 0)])) + (st.guards ? " " + st.guards.filter(g => !g.basket).slice(0, 2).map(g => [g.n, Math.round(g.x), g.face, g.state].join(":")).join(" ") : "") + (M.plan ? ' ' + [0, 1].map(k => { const w = M.plan(st, k); return JSON.stringify(Object.assign({}, w, { g: w.g && w.g.n, m: w.m && w.m.k, s: w.s && w.s.x, star: undefined, post: undefined })); }).join(' ') : ''));
         }
         if (shots) { __step = false; for (const h of [HUD.line, HUD.title]) if (h) h.t += 1; P.render(1 / 30); __step = true; // (what is written stays as long as in play)
           const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
@@ -109,7 +109,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
     }, { code, style: style.split('+')[0], two: style.split('+')[1] || '', as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (r.versus ? 120 : /away|tail/.test(style) ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
     console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) ${r.breaks ? '| ' + r.breaks + ' breaks ' : ''}| ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault`); await browser.close(); process.exitCode = bad ? 1 : 0;
