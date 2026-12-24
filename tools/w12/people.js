@@ -14,12 +14,14 @@
 // the light switched off, a result card with a hole in it. The picture is drawn now and then, so that art that breaks shows.
 //
 // Usage: node tools/w12/people.js 12-1 [--runs=10] [--from=1] [--style=slow] [--human=0|1] [--max=700] [--trace=5] [--draw=2]
+//        [--film=dir --every=2 --span=30,60] (pictures, to see how the two move)
+//        [--words] (how often each word came up: how many crashes, how many great jumps)
 //        [--skill=easy|normal|hard] (12-4: how good the computer is; by default the runs go through all three)
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '12-1', runs = +opt('runs', 10), from = +opt('from', 1), max = +opt('max', 700), trace = +opt('trace', 0), draw = +opt('draw', 2);
+const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '12-1', runs = +opt('runs', 10), from = +opt('from', 1), max = +opt('max', 700), trace = +opt('trace', 0), draw = +opt('draw', 2), film = opt('film', ''), words = process.argv.includes('--words'), every = +opt('every', 2), span = opt('span', '0,9999').split(',').map(Number);
 const STYLES = ['steady', 'slow', 'wander', 'rush', 'masher', 'contrary', 'away', 'novice', 'lazy', 'clumsy'];
 
 (async () => {
@@ -32,13 +34,14 @@ const STYLES = ['steady', 'slow', 'wander', 'rush', 'masher', 'contrary', 'away'
   });
   await page.goto('file://' + path.resolve(__dirname, '../..') + '/index.html');
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+  if (film) { require('fs').mkdirSync(film, { recursive: true }); await page.exposeFunction('__snap', async name => { await page.screenshot({ path: path.join(film, name + '.jpg'), type: 'jpeg', quality: 80 }); }); }
   let good = 0, row = 0;
   for (let n = from; n < from + runs; n++) {
     errors.length = 0; const style = opt('style', STYLES[(n - 1) % STYLES.length]), human = +opt('human', n + Math.floor((n - 1) / STYLES.length) & 1), skill = opt('skill', ['normal', 'easy', 'hard'][n % 3]), t0 = Date.now();
-    const r = await page.evaluate(async ({ code, n, style, human, max, trace, skill, draw }) => {
+    const r = await page.evaluate(async ({ code, n, style, human, max, trace, skill, draw, film, every, span }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), versus = P.LEVELS[i].kind === 'versus', comp = 1 - human;
       window.requestAnimationFrame = () => 0; window.__seed(n * 7919 + human * 31); window.__in = true; const R = (a, b) => a + (b - a) * Math.random(); G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) { CPU.skillOf[comp] = skill; CPU.skillOf[human] = 'hard'; } G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i];
-      document.getElementById('overlay').style.display = 'none'; P.loadLevel(i); const H = G.players[human], C = G.players[comp], mem = {};
+      document.getElementById('overlay').style.display = 'none'; P.loadLevel(i); const said = {}, word = FX.word; FX.word = function (w) { said[w] = (said[w] || 0) + 1; return word.apply(this, arguments); }; const H = G.players[human], C = G.players[comp], mem = {};
       // ----- somebody who has only read the card
       const keysTo = (out, dx, dy, dead) => { if (dx > dead) out.right = true; else if (dx < -dead) out.left = true; if (dy > dead) out.down = true; else if (dy < -dead) out.up = true; return out; }, first = (L, f) => { let b = null; for (const q of L) if (f(q) && (!b || (q.x || q.z) < (b.x || b.z))) b = q; return b; };
       const novice = { think(b, me) {
@@ -76,22 +79,22 @@ const STYLES = ['steady', 'slow', 'wander', 'rush', 'masher', 'contrary', 'away'
       const bad = o => { for (const k in o) if (typeof o[k] === 'number' && !(o[k] === o[k])) return k; return null; }; let best = -1e9, bestT = 0, t = 0, push = 0, spot = null, says = new Set(), log = [], comBusy = 0, playT = 0, k = 0, reported = {};
       const say = (k2, s) => { if (!reported[k2]) { reported[k2] = 1; errs.push(t.toFixed(1) + ' s: ' + s); } };
       while (t < max && G.mode === 'play') {
-        for (let q = 0; q < 300 && t < max && G.mode === 'play'; q++, k++) {
-          window.__in = true; const st = G.mst; for (const key in H.input) H.input[key] = typeof H.input[key] === 'number' ? 0 : false; const play = G.match ? G.match.phase === 'live' : !(G.introT > 0); cpuApply(H, play || code === '12-1' ? person(P.DT) : {}); P.step(P.DT); window.__in = false; t += P.DT; G.clock += P.DT; if (G.mode !== 'play') break;
+        for (let q = 0; q < (film ? Math.round(every / P.DT) : 300) && t < max && G.mode === 'play'; q++, k++) {
+          window.__in = true; const st = G.mst; for (const key in H.input) H.input[key] = typeof H.input[key] === 'number' ? 0 : false; const play = G.match ? G.match.phase === 'live' : !(G.introT > 0); cpuApply(H, play || code === '12-1' ? person(P.DT) : {}); P.step(P.DT); window.__in = false; if (film) P.updateParticles(P.DT); t += P.DT; G.clock += P.DT; if (G.mode !== 'play') break;
           const s = G.mst, w = way(s); if (!(w === w)) { say('nan', 'the way is not a number'); t = 1e9; break; } if (w > best + 8) { best = w; bestT = t; } if (t - bestT > 25) { say('lock', 'no way made for 25 s, at ' + Math.round(w) + ' ' + JSON.stringify({ ph: s.ph, part: s.part, phase: G.match && G.match.phase })); t = 1e9; break; }
           const L = CPU.last[comp]; playT += P.DT; if (L.left || L.right || L.up || L.down || L.act || L.jump) comBusy += P.DT; const a = at(s, comp);
           if (a) { if (!spot || Math.hypot(a[0] - spot[0], a[1] - spot[1]) > 14 || !(L.left || L.right || L.up || L.down)) { spot = a; push = 0; } else if (play && (push += P.DT) > 6) say('push', 'the computer pushes on without getting anywhere at ' + a.map(Math.round) + ' ' + JSON.stringify(L)); }
           const B = CPU.bubbles[comp]; if (B && B.t > 0) says.add(B.text); for (const o of [s.s, s.b, s.p, ...(s.h || []), ...(s.sk || []), ...(s.pucks || [])]) if (o) { const z = bad(o); if (z) say('nan2', 'not a number: ' + z); }
           if (trace && k % Math.round(trace / P.DT) === 0) log.push(t.toFixed(1) + ' ' + Math.round(w) + ' ' + JSON.stringify([a && a.map(Math.round), at(s, human) && at(s, human).map(Math.round), G.match ? G.match.phase + ' ' + (G.match.round || 0) + ' ' + (s.goals || []).join(':') : s.ph || s.part, Object.keys(L).filter(z => L[z]).join('+'), Object.keys(H.input).filter(z => H.input[z] === true).join('+')]));
         }
-        if (draw && Math.floor(t / draw) !== Math.floor((t - 300 * P.DT) / draw)) { try { P.render(1 / 30); } catch (e) { say('draw', 'drawing: ' + e.message + String(e.stack).split('\n')[1]); } } await new Promise(r => setTimeout(r, 0));
+        if (film && t >= span[0] && t <= span[1]) { P.render(every); P.render(1 / 60); await window.__snap(code + '-' + String(n) + '-' + t.toFixed(1).padStart(5, '0')); } else if (draw && Math.floor(t / draw) !== Math.floor((t - 300 * P.DT) / draw)) { try { P.render(1 / 30); } catch (e) { say('draw', 'drawing: ' + e.message + String(e.stack).split('\n')[1]); } } await new Promise(r => setTimeout(r, 0));
       }
-      const res = G.results[i] || null, out = { style, human, t: Math.min(t, max), done: !!res, errs: errs.concat([...CPU.errs].map(e => 'brain ' + e)), says: [...says], busy: Math.round(comBusy / Math.max(1, playT) * 100), log };
+      FX.word = word; const res = G.results[i] || null, out = { said, style, human, t: Math.min(t, max), done: !!res, errs: errs.concat([...CPU.errs].map(e => 'brain ' + e)), says: [...says], busy: Math.round(comBusy / Math.max(1, playT) * 100), log };
       if (res) { out.res = versus ? { winner: res.winner, rounds: res.rounds, history: res.history && res.history.map(h => h.winner + ':' + h.reason) } : { time: Math.round(res.time), medal: res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier] }; out.stats = JSON.stringify(res.stats || ''); const card = document.getElementById('overlay').textContent; if (/undefined|NaN|null|\[object/.test(card + out.stats)) out.errs.push('the result card: ' + card.slice(0, 200)); } else if (G.mode === 'play') out.errs.push('not finished in ' + Math.round(out.t) + ' s');
       return out;
-    }, { code, n, style, human, max, trace, skill, draw });
+    }, { code, n, style, human, max, trace, skill, draw, film, every, span });
     r.errs.push(...errors); const ok = r.done && !r.errs.length; good += ok; row = ok ? row + 1 : 0;
-    console.log(`${code} run ${String(n).padStart(2)}  ${r.style.padEnd(8)} person is ${['Pip', 'Bo '][r.human]}${code === '12-4' ? ' computer ' + skill.padEnd(6) : ''}  ${ok ? 'good' : 'BAD '}  ${Math.round(r.t)} s  ${JSON.stringify(r.res || {})} ${(r.stats || '').slice(0, 260)}  computer busy ${r.busy}%${r.says.length ? '  says: ' + r.says.join(' | ') : ''}  [${Math.round((Date.now() - t0) / 1000)} s]` + r.errs.map(e => '\n      ' + e).join('') + (r.log.length ? '\n   ' + r.log.join('\n   ') : ''));
+    console.log(`${code} run ${String(n).padStart(2)}  ${r.style.padEnd(8)} person is ${['Pip', 'Bo '][r.human]}${code === '12-4' ? ' computer ' + skill.padEnd(6) : ''}  ${ok ? 'good' : 'BAD '}  ${Math.round(r.t)} s  ${JSON.stringify(r.res || {})} ${(r.stats || '').slice(0, 260)}  computer busy ${r.busy}%${r.says.length ? '  says: ' + r.says.join(' | ') : ''}  [${Math.round((Date.now() - t0) / 1000)} s]` + (words ? '\n      ' + Object.entries(r.said).map(q => q.join(' ')).join(', ') : '') + r.errs.map(e => '\n      ' + e).join('') + (r.log.length ? '\n   ' + r.log.join('\n   ') : ''));
   }
   console.log(`${code}: ${good} of ${runs} runs good, the last ${row} in a row`); await b.close();
 })();

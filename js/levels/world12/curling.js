@@ -19,7 +19,7 @@ const cuDist = (ax, ay, bx, by) => Math.hypot(ax - bx, (ay - by) * CU.sq);
 (() => {
   const LV = LEVELS.find(l => l.name === 'Curling'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
   Object.assign(LV, {
-    big: true, cam: { zoom: 1.2, min: 0.6, leash: false }, map: GAMES.field(840, 70), recordName: 'Curling 2', ownHUD: false, act: { label: 'sweep' },
+    big: true, noTiles: true, cam: { zoom: 1.2, min: 0.6, leash: false }, map: GAMES.field(840, 70), recordName: 'Curling 2', ownHUD: false, act: { label: 'sweep' },
     theme: { look: { day: 0.92, dayCol: '#dfe2ff', rays: 0.12, mist: 0.12, bloom: 0.36, vignette: 0.34 } },
     tip: 'Sweep the ice in front of the giant stone. It speeds up and turns to where you sweep!', howTo: ['Penguins hop aboard. Bring as many as you can to the rings.', 'Sweeping tires your arms: take turns, or steer together.'],
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate <kbd>F</kbd> hold to sweep', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> skate <kbd>/</kbd> hold to sweep' },
@@ -60,7 +60,7 @@ const cuBall = (q, T) => { const c = 3.3, u = ((T + q.o) % c + c) % c, n = Math.
 const CU_JUMP = 20950, CU_LAND = 21850, CU_HOUSE = 22720;
 
 MODES.curling = {
-  medals: { bronze: 'Reach the rings', goals: [{ key: 'peng', gold: 60, silver: 37, more: true, word: 'penguin' }] },
+  medals: { bronze: 'Reach the rings', goals: [{ key: 'peng', gold: 80, silver: 56, more: true, word: 'penguin' }] },
   medalValues() { return { peng: G.mst.n }; },
   stats() { const st = G.mst; return [{ label: 'Penguins home', value: String(st.n) }, { label: 'Strikes', value: String(st.strikes) }, { label: 'Stop', value: st.stop || '–' }, { label: 'Swept', values: st.h.map(h => Math.round(h.sw) + ' s') }]; },
   setup(st) {
@@ -105,7 +105,7 @@ MODES.curling = {
     const ax = h.down ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0), ay = h.down ? 0 : (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0), top = want ? 0.86 : 1; h.vx += (ax * 1150 * top - (h.vx - s.vx * 0.8 * (ax ? 0.6 : 1)) * 2.7) * dt; h.vy += (ay * 900 * top - h.vy * 3.6) * dt; h.x += h.vx * dt; h.y += h.vy * dt; if (ax || Math.abs(h.vx) > 90) h.face = want ? 1 : ax || 1; if (!want) h.ph += Math.hypot(h.vx, h.vy) * dt * 0.03;
     const x0 = s.x - 300, x1 = s.x + 520; if (h.x < x0) { h.x = x0; h.vx = Math.max(h.vx, s.vx); } if (h.x > x1) { h.x = x1; h.vx = Math.min(h.vx, s.vx); } const m = cuMid(h.x), hw = cuHalf(h.x) - 12; if (Math.abs(h.y - m) > hw) { h.y = m + Math.sign(h.y - m) * hw; h.vy *= -0.3; }
     // the stone catches somebody: up they go, a short ride on top. From behind, a shove helps it along
-    if (!s.gone && s.z < 4) { const dx = h.x - s.x, dy = (h.y - s.y) * CU.sq, d = Math.hypot(dx, dy); if (d < CU.R + 14) { if (dx > 16 && s.vx > h.vx + 26) { h.on = 0.8; h.sweep = 0; FX.word('Whoa!', h.x, h.y - 60, PCOL[h.id], 22); Sfx.play('cuPeng', 5); } else { const n = Math.max(1, d), push = CU.R + 14 - d; h.x += dx / n * push; h.y += dy / n * push / CU.sq; if (dx < 0 && ax > 0) { s.vx += 130 * dt; h.push = true; } } } else h.push = false; }
+    if (!s.gone && s.z < 4) { const dx = h.x - s.x, dy = (h.y - s.y) * CU.sq, d = Math.hypot(dx, dy); if (d < CU.R + 14) { h.slow = dx > 16 && s.vx > h.vx + 26 ? (h.slow || 0) + dt : 0; if (h.slow && (ax || ay || want) && h.slow < 1.1) { /* whoever keeps going gets shoved along in front of it */ h.vx += (s.vx + 40 - h.vx) * Math.min(1, dt * 12); h.x += (CU.R + 14 - d) * 0.5; } else if (h.slow) { h.slow = 0; h.on = 0.8; h.sweep = 0; FX.word('Whoa!', h.x, h.y - 60, PCOL[h.id], 22); Sfx.play('cuPeng', 5); } else { const n = Math.max(1, d), push = CU.R + 14 - d; h.x += dx / n * push; h.y += dy / n * push / CU.sq; if (dx < 0 && ax > 0) { s.vx += 130 * dt; h.push = true; } } } else { h.push = false; h.slow = 0; } }
   },
   things(st, dt) {
     const s = st.s, near = (q, r) => cuDist(s.x, s.y, q.x, q.y) < r;

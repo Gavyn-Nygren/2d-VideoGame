@@ -27,11 +27,11 @@ const sjPipG = x => { const r = sjRamp(x); return r ? r[1] : sjG(x); };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Ski Jump'); for (const k of ['rooms', 'jobSwap', 'jobOf', 'ownHUD', 'legend']) delete LV[k];
   Object.assign(LV, {
-    big: true, cam: { zoom: 0.95, min: 0.4, leash: false }, map: GAMES.field(40, 24), recordName: 'Ski Jump 2', act: { label: 'fan', labels: ['jump', 'fan'] },
+    big: true, noTiles: true, cam: { zoom: 0.95, min: 0.4, leash: false }, map: GAMES.field(40, 24), recordName: 'Ski Jump 2', act: { label: 'fan', labels: ['jump', 'fan'] },
     theme: { look: { day: 0.9, dayCol: '#dfe4ff', rays: 0.1, mist: 0.1, bloom: 0.36, vignette: 0.34, soft: 0 } },
     tip: 'Pip flies, Bo drives the fan cart underneath and blows Pip up through the rings!', howTo: ['Stay above each other. The fan only blows straight up.', 'A hot fan stops. Blue ice cools it.'],
     jobs: {
-      skier: { title: 'Skier', act: 'jump', legend: '<kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>W</kbd> jump, flip in the air <kbd>S</kbd> dive' },
+      skier: { title: 'Skier', act: 'jump', legend: '<kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>W</kbd> jump, flip in the air <kbd>S</kbd> dive, stay down' },
       fans: { title: 'Fan cart', act: 'fan', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd> hop <kbd>F</kbd> hold to blow Pip up' },
     },
   });
@@ -52,7 +52,7 @@ const sjBuild = () => {
   // the forest: fly over the tops, under the owls
   stars(6900, 140, 60, 4); ring(8250, 300); tree(8500, 190); stars(8420, 300, 270, 3); log(8300); bear(8900); ring(8850, 250); tree(9180, 230); ring(9200, 330); ice(9100); owl(9560, 330); stars(9430, 220, 190, 4); log(9500); tree(9950, 200); ring(9980, 290); stars(10130, 260, 140, 4); bear(10300); ice(10520); ring(11650, 310); owl(11950, 300, 80); tree(12050, 130); stars(11830, 210, 190, 4); log(11800); ring(12350, 370); tree(12380, 250); bear(12250); stars(12500, 380, 300, 4); owl(12980, 280, 70); owl(13060, 360, 70); ice(12800); log(13050); tree(13300, 160); ring(13320, 230); stars(13450, 200, 110, 4);
   // the canyon: arches to thread, bells to ring
-  ring(15050, 300); bridge(15800, 15420, 270); stars(15150, 300, 270, 3); ice(15300); arch(16215, 270); stars(16130, 250, 290, 4); vent(16500); ring(16650, 420, 50); arch(16870, 330); stars(16790, 350, 290, 3); log(16760); bridge(17450, 17080, 230); stars(17500, 200, 120, 3); ring(18650, 330); arch(18900, 320, 180); ice(18800); bridge(19500, 19150, 330); stars(19000, 320, 330, 2); vent(19760); arch(20090, 390, 180); ring(20370, 390); stars(20460, 360, 250, 4); log(20440);
+  ring(15050, 300); bridge(15800, 15420, 205); stars(15150, 285, 235, 3); ice(15300); arch(16215, 270); stars(16130, 250, 290, 4); vent(16500); ring(16650, 420, 50); arch(16870, 330); stars(16790, 350, 290, 3); log(16760); bridge(17450, 17080, 230); stars(17500, 200, 120, 3); ring(18650, 330); arch(18900, 320, 180); ice(18800); bridge(19500, 19150, 330); stars(19000, 320, 330, 2); vent(19760); arch(20090, 390, 180); ring(20370, 390); stars(20460, 360, 250, 4); log(20440);
   // the avalanche: speed, low rings, cracks in the snow
   ring(22000, 280); stars(22120, 270, 240, 4); gap(22400, 120); ice(22700); ring(22650, 230); cab(23100, 240, 90); stars(22800, 330, 360, 3); log(22950); ring(23450, 340); gap(23500, 130); owl(23800, 300, 90); stars(23700, 220, 180, 4); log(24000); ring(24250, 170); ice(24200); ring(25400, 310); gap(25550, 130); stars(25520, 320, 300, 4); log(26090); ring(26400, 330); gap(26650, 140); stars(26550, 320, 230, 4); ice(26960); cab(27200, 170, 90); ring(27150, 290); log(27350); stars(27400, 220, 100, 4);
   // the big hill: a pair of rings each time, Pip's above and Bo's below
@@ -87,7 +87,7 @@ MODES.skijump = {
       if (r && p.x > r[0][1]) { const L = r[0], near = press || (p.wish > 0), v = Math.max(330, p.vx); p.x = L[1] + 1; p.y = sjG(L[1]) - L[2]; p.vx = v; const good = near; this.fly(st, p, good ? -430 : -250); if (good) { FX.word('Great jump!', p.x, p.y - 60, '#ffe08a', 28); this.give(st, 2, p.x, p.y - 20); FX.ring(p.x, p.y, 80, '#ffe08a', 6, 0.35); } Sfx.play('whoosh'); return; }
       if (st.part === 4 && x0 <= SJ.lip && p.x > SJ.lip) { this.launch(st, p, 0, press || p.wish > 0); return; }
       p.wish = press ? 0.3 : Math.max(0, (p.wish || 0) - dt); p.y = sjPipG(p.x); if (press && !r && !(st.part === 4 && SJ.lip - p.x < 500)) { this.fly(st, p, -330); Sfx.play('jump'); return; }
-      if (p.vx > 120 && Math.random() < dt * 30) FX.smoke(p.x - 18, p.y, 1, 'rgba(255,255,255,0.8)', 5); if (lift > 420) { this.fly(st, p, -150); FX.word('Up you go!', p.x, p.y - 54, PCOL[1], 20); } this.leash(st, dt); return;
+      if (p.vx > 120 && Math.random() < dt * 30) FX.smoke(p.x - 18, p.y, 1, 'rgba(255,255,255,0.8)', 5); if (lift > 420 && !i.down && !st.items.some(q => (q.k === 'tree' || q.k === 'arch') && Math.abs(q.x - p.x) < 62)) { /* (not up into a tree) */ this.fly(st, p, -150); FX.word('Up you go!', p.x, p.y - 54, PCOL[1], 20); } this.leash(st, dt); return;
     }
     if (st.part === 4 && !p.big && p.x > SJ.lip) { p.big = true; this.slow(st); }
     // in the air: a glide that sinks slowly, faster in a dive, and rises on the fan

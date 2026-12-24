@@ -69,7 +69,7 @@ const sldHopH = t => { const u = t / SLD.hop; return u > 0 && u < 1 ? 1.15 * 4 *
 const sldSlide = (b, lean, drift, T, dt) => { const tube = sldTube(b.z), G = tube ? (b.z > 2080 ? 13 : 6) : SLD.G, c = b.v * b.v * sldK(T, b.z) * (drift ? SLD.drift : 1); b.w += ((-G * Math.sin(b.a) - c * Math.cos(b.a) + lean * SLD.lean) / SLD.R * 1.25 - SLD.damp * b.w) * dt; b.a += b.w * dt; };
 
 MODES.bobsled = {
-  medals: { bronze: 'Reach the stadium', goals: [{ key: 'gems', gold: 205, silver: 128, more: true, word: 'crystal' }] },
+  medals: { bronze: 'Reach the stadium', goals: [{ key: 'gems', gold: 300, silver: 200, more: true, word: 'crystal' }] },
   medalValues() { return { gems: G.mst.gems }; },
   stats() { const st = G.mst; return [{ label: 'Crystals', value: String(st.gems) }, { label: 'Your time', value: st.time.toFixed(2) + ' s' }, { label: 'Crashes', value: String(st.crashes) }, { label: 'Snowball hits', value: String(st.bops) }]; },
   setup(st) { const T = SLD_ALL.get(); GAMES.hide(); Object.assign(st, { T: 0, tr: T, items: T.items.map(q => Object.assign({}, q)), gems: 0, crashes: 0, bops: 0, time: 0, ph: 'push', part: -1, balls: [], loose: [], fails: {}, chain: 0, chT: 0, end: 0, push: [[-9, 0], [-9, 0]], yeti: null, roll: 0, cam: 0, shake: 0 }); st.b = { z: 8, v: 2.6, a: 0, w: 0, hop: [9, 9], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: 0, ch: 0, drift: 0, air: 0, crash: 0, in: [0, 0], lean: [0, 0], safe: 0, tilt: 0, kick: 0 }; for (const b of T.bends) b.c = 0; GAMES.look(W / 2, H / 2, 1, Infinity); },
@@ -80,7 +80,7 @@ MODES.bobsled = {
     const k = sldPart(b.z); if (k !== st.part) { st.part = k; const Q = SLD.parts[k]; HUD.chapter(Q.title, Q.sub); }
     if (!st.woke && b.z > SLD.parts[3].z + 106 && b.z < SLD.parts[4].z - 200) { st.woke = 1; this.wake(st); }
     if (st.ph === 'push') this.push(st, dt); else if (st.ph === 'end') this.finish(st, dt); else if (b.crash > 0) this.crashed(st, dt); else this.ride(st, dt);
-    for (const p of P) p.pendingJump = p.pendingAct = false; this.loose(st, dt); if (!st.end) st.time += dt; sldView(st); P.forEach((p, i) => { const [x, y] = SV.at(b.z - 0.7 + (i ? 0 : 1.2), b.a, 1.4 + sldHopH(b.hop[i])); GAMES.at(i, x, y); });
+    for (const p of P) p.pendingJump = p.pendingAct = false; this.loose(st, dt); if (!st.end) st.time += dt; sldView(st); P.forEach((p, i) => { const [x, y] = SV.at(b.z - 0.7 + (i ? 0 : 1.2), b.a, 1.4 + sldHopH(b.hop[i])); GAMES.at(i, x + (st.ph === 'push' && !b.in[i] ? (i ? 78 : -78) : 0), y); }); // (beside the sled while they push)
   },
   idle() { const st = G.mst; Cam.box = { x: 0, y: 0, w: W, h: H }; GAMES.look(W / 2, H / 2, 1, Infinity); sldView(st); },
 
