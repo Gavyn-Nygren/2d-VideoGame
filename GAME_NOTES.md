@@ -699,6 +699,7 @@ Gavyn's idea (Nov 2026): "one long level of learning to become a wizard". He app
   - Hints: somebody who only presses the wand key when a hint names it gets through every class (`--styles=hints`). `wizNudge(st, id, on, T, text)` tells people again what they have left undone for T seconds; `wizHint` asked for the same words in every step keeps them up (they used to start anew each time and were never seen).
   - Runaway Cauldron: the foam rises more slowly after each boiling over on the same slope, and after four short leaps every stir makes the potion glow.
   - Shield Charm: whoever is thrown back to the pillar stays there and the picture comes along (`ph.backT`); its edge used to sweep them forward again at once. The ice lift's rail holds only who is at the lift.
+  - Broom Flying: after 70 s in one stretch a tailwind helps (`ph.flyT`, `ph.wind`). Shrink and Grow: the spider and the weights wait at the top for whoever never finds the moment (`wizSizeLazy`, 8 s), and whoever is under the plank in the web's well when that piece is over is lifted back on top.
   - The exam's plates: a press on the plate that already has the IN door wipes it (nothing happened before, and a wrong first door could not be undone).
   - The computers' hop clocks run in the air as well (`think` in the core brain). Before, every hop after a landing was a tiny one.
 - Testing (Nov 2026): every class ends for a computer pair, a noisy pair and a "kid" (0.5 s late, pauses, wanders) on either side, and never ends for an idle person.
