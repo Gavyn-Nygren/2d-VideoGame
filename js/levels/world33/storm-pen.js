@@ -123,6 +123,18 @@ const GALE = {
       const T1 = []; for (let k = 0; k < 9; k++) { const y = -3 - R(0, 30), x = R(-40, 0); T1.push([x, y, x - 20, y + R(-3, 2), x - R(28, 40), y + R(-5, 6)]); } Quill.lines(c, T1, 0.9, rgbaOf(K.line, 0.5), { smooth: true, seed: i, a: 0.2, b: 0.6 });
     }, 1.3);
   },
+  // For a level's hook pictures() (js/painters.js): the painters in the background only see how a level starts. scenes = the skies that
+  // come later; moments(see) shows them the rest: see(o, x, y, z) looks at the place round (x, y), z near, as if G.mst had in it what is
+  // in o. Opened from a file the page runs this itself, in the middle of play: nothing of the real game may be left changed
+  scout(M, scenes, moments) {
+    const st = G.mst, was = [G.clock, st], cam = Object.assign({}, Cam); try {
+      for (const n of scenes) { const S = Backdrop.get(n).S; if (S.liveSky) { ctx.save(); S.liveSky(0); ctx.restore(); } }
+      moments((o, x, y, z = Cam.cfg.zoom || 1) => {
+        const h1 = H / z, w1 = W / z; G.mst = Object.assign({}, st, typeof o === 'function' ? o(st) : o); if (Cam.on) { Cam.z = z; Cam.x = clamp(x - w1 / 2, 0, Math.max(0, Cam.mapW() - w1)); Cam.y = clamp(y - h1 / 2, 0, Math.max(0, Cam.mapH() - h1)); }
+        for (const k of ['back', 'draw', 'drawTop']) if (M[k]) { ctx.save(); try { M[k](); } catch (e) { console.warn('painter: 33 ' + k + ': ' + e.message); } ctx.restore(); } G.mst = st;
+      });
+    } finally { [G.clock, G.mst] = was; Object.assign(Cam, cam); }
+  },
   // how the smoke and dust of js/fx.js look in this world (every level's softOf)
   soft(q, u) {
     const r = q.size; if (q.grow < 0 || r < 11) { const k = q.grow < 0 ? 1 : 1.25; ctx.drawImage(softPuff(q.col), q.x - r * k, q.y - r * k, r * 2 * k, r * 2 * k); return; } const i = q.nth || (q.nth = this._nth = (this._nth || 0) % 997 + 1), K = this.dust(q.col), s = Math.min(r, 24 + r * 0.24) / 17;

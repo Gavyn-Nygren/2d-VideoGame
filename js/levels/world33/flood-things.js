@@ -8,7 +8,7 @@
 (() => {
   const TAU = Math.PI * 2, P = FLOOD.P = {}, INK = '#2a1f1a', add = (key, box, paint, k = 1.24) => { P[key] = { box, paint, k }; };
   FLOOD.bare = f => c => GALE.pure(() => Quill.with(() => { const q = Quill.raw(c); q.lineCap = q.lineJoin = 'round'; f(q); }));
-  FLOOD.sprite = key => { const q = P[key], [l, u, r, b] = q.box; return artSprite('fl-' + key, r - l, b - u, -l, -u, FLOOD.bare(q.paint), q.k); };
+  FLOOD.sprite = key => { const q = P[key], [l, u, r, b] = q.box; return artSprite('propfl' + key, r - l, b - u, -l, -u, FLOOD.bare(q.paint), Cam.on ? Math.max(1.01, Cam.art()) : 1); };   // (the same picture as Props has of it)
   FLOOD.put = (key, x, y, o) => { const sp = FLOOD.sprite(key); if (!o) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); const s = o.s || 1; if (s !== 1 || o.sx) ctx.scale(s * (o.sx || 1), s * (o.sy || 1)); blitSprite(sp, 0, 0); ctx.restore(); };
   FLOOD.ready = () => { for (const k in P) FLOOD.sprite(k); };
   const lin = (c, L, w, col, o) => Quill.lines(c, L, w, col, Object.assign({ a: 0, b: 0, wob: 0.12 }, o)), F = (c, S, col, o) => GALE.F(c, S, col, o), d = s => GALE.d(s), ell = (...q) => GALE.ell(...q), rect = (...q) => GALE.rect(...q), poly = q => GALE.poly(q), mix = (...q) => GALE.mix(...q), ink = col => GALE.ink(col), wood = (c, x0, y0, x1, y1, w, col = '#8a5f3c', seed = 1) => QB.beam(c, x0, y0, x1, y1, w, col, seed);
