@@ -661,14 +661,16 @@ function tthHengeThief(st, dt) {
       } else { pose = 'laugh'; face = 1; tx = bx; ty = gyS - 190; if (th.t > 1.5) go('hover'); }
       break; }
     case 'taunt':   // the lintel is going up: he watches from above, getting nervous
-      tx = ph.XH + 75 + Math.sin(th.t * 0.9) * 150; ty = tthHengeBase(ph.XH) - 236 + Math.sin(c.t * 1.3) * 8; face = tx > c.x ? 1 : -1; pose = ph.fin.lift > 0.66 ? 'shock' : 'idle';
+      tx = ph.XH + 75 + Math.sin(th.t * 0.9) * 150; ty = tthHengeBase(ph.XH) - 222 + Math.sin(c.t * 1.3) * 8; face = tx > c.x ? 1 : -1; pose = ph.fin.lift > 0.66 ? 'shock' : 'idle';
       break;
     case 'strain':  // he grabs the finished trilithon and pulls: far too heavy
       tx = ph.XH + 85; ty = tthHengeBase(ph.XH) - TTHHENGE.fin.upH - TTHHENGE.fin.linH - 40 - Math.abs(Math.sin(th.t * 10)) * 5; claw = 1; pose = 'grab'; flame = 1.6; k = 7; face = -1;
       break;
   }
   if (st.cut) return;
-  c.x += (tx - c.x) * Math.min(1, dt * k); c.y += (ty - c.y) * Math.min(1, dt * k);
+  if (th.mode === 'lasso') ty = Math.max(ty, cam.y + 218);   // below the era's name at the top left
+  c.x += (tx - c.x) * Math.min(1, dt * k); if (th.mode === 'lasso' && (th.sub === 'throw' || th.sub === 'tow')) c.x = Math.max(c.x, cam.x + 58);   // the picture must not leave him behind while he tows
+  c.y += (ty - c.y) * Math.min(1, dt * k);
   c.pose = pose; c.face = face; c.flame = flame; c.claw = approach(c.claw, claw, dt * 3);
   c.look = { x: S.x, y: gyS - 60 };
 }
@@ -783,7 +785,7 @@ function tthHengeHints(st, dt) {
   for (const m of ph.mud) if (!m.fed && !m.hint && front > m.x - 280) { m.hint = true; tthHengeTip(st, ro, 'mud', 'Mud ahead! It swallows a log. Spare logs wait on the pile.', 0, { life: 4.5, cpu: null }); }
   if (!B.done && !B.hint && front > B.x0 - 420) {
     B.hint = true; tthNews(st, 'A stream! Lay 3 logs in the water as a log road.', false, 4.5);
-    tthHengeTip(st, ro, 'stream', 'A stream! Carry 3 logs from the pile into the water.', 0, { life: 5, cpu: 'I\'ll build a log road!' });
+    tthHengeTip(st, ro, 'stream', 'Carry 3 logs from the pile into the water!', 0, { life: 5, cpu: 'I\'ll build a log road!' });
   }
   if (S.block === 'stream' && S.push) tthHengeTip(st, pu, 'bank', 'Wait at the bank until 3 logs lie in the stream.', 9, { cpu: null });
   // the lasso: whoever is not hauling
