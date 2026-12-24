@@ -282,7 +282,7 @@
     for (const d of L.doors) if (!cp || d.c > cp.c || (d.c === cp.c && d.r > cp.r)) { d.open = false; d.cut = 0; d.broken = false; }
     for (const p of L.panels) { const d = p.kind === 'door' || p.kind === 'close' ? L.doors[p.target] : null; if (!cp || (d ? d.c > cp.c : p.hc > cp.c)) p.done = false; }
     const back = cp ? backCell(st, cp.c, cp.r, 12) : null;
-    st.snif = L.snif.map(s => ({ x: cx(cp ? back[0] : s.c), y: cy(cp ? back[1] : s.r), at: cp ? 6 + 2 * Math.min(4, st.cpTries || 0) + (s.at - L.snif[0].at) : s.at, after: cp ? null : s.after, cpx: cp ? cx(cp.c) : 0, cpy: cp ? cy(cp.r) : 0, grace: 6 + 3 * Math.min(4, st.cpTries || 0), armT: null, on: false, cutT: 0, eye: 0 }));
+    st.snif = L.snif.map(s => ({ x: cx(cp ? back[0] : s.c), y: cy(cp ? back[1] : s.r), at: cp ? 6 + 2 * Math.min(4, st.cpTries || 0) + (s.at - L.snif[0].at) : s.at + 4 * Math.min(4, st.cpTries || 0), after: cp ? null : s.after, cpx: cp ? cx(cp.c) : 0, cpy: cp ? cy(cp.r) : 0, grace: 6 + 3 * Math.min(4, st.cpTries || 0), armT: null, on: false, cutT: 0, eye: 0 }));
     st.camX = clamp(st.ag[0].x - W / 2, 0, L.cols * Z - W); st.camY = clamp(st.ag[0].y - H / 2, 0, Math.max(0, L.rows * Z - H));
     st.litT = {};
   }

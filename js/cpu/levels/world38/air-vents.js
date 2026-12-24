@@ -17,12 +17,19 @@
        skipped while a Sniffer is within 320 px. */
   const M = () => MODES.spyvents;
   cpuBrain('spyvents', {
-    reset(s) { s.pulse = 0; s.pressT = 0; s.darkT = 0; s.coverT = 0; },
+    noIdleStop: true, // (while it holds the torch, a person may have nothing to press)
+    reset(s) { s.pulse = 0; s.pressT = 0; s.darkT = 0; s.coverT = 0; s.go = 0; s.goT = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.ag || info.intro || st.waiting) return out;
       // the laundry chute: steer to where the next row is open
-      if (st.state === 'plunge') { const a = st.pl.a[p.id], d = M().plungeAim(st, p.id) - a.x - a.vx * 0.09; if (d > 5) out.right = true; else if (d < -5) out.left = true; return out; }
+      // (calm hands: it starts for 14 px or more, goes on until it will glide there, and no key is touched for less than 0.1 s)
+      if (st.state === 'plunge') {
+        const a = st.pl.a[p.id], d = M().plungeAim(st, p.id) - a.x - a.vx * 0.09, go = Math.abs(d) > 14 ? Math.sign(d) : s.go && d * s.go > 3 ? s.go : 0;
+        s.goT = (s.goT || 0) - dt; if (go !== (s.go || 0) && s.goT <= 0) { s.go = go; s.goT = 0.1; }
+        if (s.go > 0) out.right = true; else if (s.go < 0) out.left = true;
+        return out;
+      }
       if (st.state !== 'go') return out;
       const m = M(), hot = st.fire && st.fire.on, S = m.S, pl = m.plan(st), a = st.ag[p.id], b = st.ag[1 - p.id], P = pl.ag[p.id];
       if (!P) return out;

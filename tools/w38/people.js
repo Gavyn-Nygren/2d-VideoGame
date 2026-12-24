@@ -61,7 +61,14 @@ function setUp() {
     }
     any(k) { return KEYS.some(z => k[z]); }
     // (a new wish takes a moment to reach the hands; what goes on goes on without a break)
-    late(k, dt, a, b) { const on = this.any(k); if (!on) { this.idle += dt; return {}; } if (this.idle > 0.3) this.pause = rnd(a, b); this.idle = 0; if (this.pause > 0) { this.pause -= dt; return {}; } return k; }
+    late(k, dt, a, b) {
+      const on = this.any(k);
+      if (on && this.idle > 0.3) this.pause = rnd(a, b);
+      if (on) { this.idle = 0; this.tap = this.pause > 0 ? k : null; } else this.idle += dt;
+      if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0 && this.tap && !on) this.tapT = 0.08; return {}; }
+      if (this.tapT > 0 && this.tap) { this.tapT -= dt; return this.tap; } // (a short press asked for while the hands were still slow comes a little later)
+      return on ? k : {};
+    }
     good(k, st, dt) { if ((this.next -= dt) <= 0) { this.next = rnd(2, 7); this.wrong = rnd(0.06, 0.25); this.wrongK = KEYS[Math.floor(R() * 5)]; } if (this.wrong > 0) { this.wrong -= dt; return { [this.wrongK]: true }; } return this.late(k, dt, 0.1, 0.3); }
     lag(k, st, dt) { return this.late(k, dt, 0.4, 1); }
     slow(k, st, dt) { if (this.pause2 > 0) { this.pause2 -= dt; return {}; } if ((this.next -= dt) <= 0) { this.pause2 = rnd(2, 5); this.next = rnd(6, 13); } return this.late(k, dt, 0.2, 0.6); }
