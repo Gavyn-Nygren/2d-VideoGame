@@ -164,6 +164,7 @@ function tripHonk(st) {
   const c = st.car; st.honkT = 0.42; st.honks++; Sfx.play('carHonk'); rumble(0, 0, 0.25, 60); FX.ring(c.x + Math.cos(c.a) * 30, c.y + Math.sin(c.a) * 30 - 8, 60, '#fff2b8', 4, 0.35);
   for (const m of st.mobs) if (m.go && Math.abs(m.s - c.s) < TRIP.honkR) { if (m.run <= 0) for (const q of m.list) q.hop = 0.5 + Math.random() * 0.2; m.run = 2.6; m.say = 0.9; Sfx.play(m.kind === 'duck' ? 'carQuack' : m.kind === 'crab' ? 'carClack' : 'tripBaa'); }
   for (const v of st.cars) if (v.on && !v.cross && v.dir > 0 && v.s > c.s - 20 && v.s - c.s < TRIP.honkR) { v.pull = 4; }
+  for (const v of st.cars) if (v.on && !v.gone && !v.cross && v.dir < 0 && v.v < 40 && v.s > c.s && v.s - c.s < 170) tripAside(v, c.l, tripAt(v.s)); // (nose to nose with one that comes towards us)
   for (const g of st.gulls) if (g.t > 0 && !g.off) { g.off = 1; FX.leaves(g.x, g.y - g.z, 4, ['#ffffff', '#dfe6ee']); Sfx.play('tripGull'); }
 }
 function tripTurbo(st) {
@@ -352,6 +353,8 @@ function tripWorld(st, dt) {
   tripFerry(st, dt);
   if (st.bell) { st.bridgeT += dt; st.lift = Math.min(1, st.bridgeT / 4); if (st.lift < 1 && Math.floor(st.bridgeT * 2) !== Math.floor((st.bridgeT - dt) * 2)) Sfx.play('carBell'); }
 }
+// a car that can't get past ours picks the nearer way round it
+function tripAside(v, l, road) { const lim = road.hw + 10, L = [l - 46, l + 46].filter(q => Math.abs(q) <= lim).sort((a, b) => Math.abs(a - v.l) - Math.abs(b - v.l)); v.aside = 3; v.go = L.length ? L[0] : v.l0 + Math.sign(v.l0) * 20; }
 function tripTraffic(st, v, dt) {
   const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt);
   if (v.cross) { // over the crossroads, never through the car
@@ -365,13 +368,13 @@ function tripTraffic(st, v, dt) {
   if (v.pull > 0) want = v.v0 * 0.35;
   // brake for our car, for each other, for animals, for red lights
   const gap = (c.s - v.s) * v.dir; const face = gap > 0 && gap < 150 && Math.abs(c.l - v.l) < 34 && c.sink <= 0 && c.air <= 0; if (face) want = gap < 84 ? (Math.abs(c.l - v.l) > 30 ? 30 : 0) : want * 0.4;
-  v.wait = face && v.v < 20 ? (v.wait || 0) + dt : Math.max(0, (v.wait || 0) - dt * 0.5); if (v.wait > 0.7) v.aside = 2.5; v.aside = Math.max(0, (v.aside || 0) - dt);   // nose to nose: it squeezes past along the kerb
+  v.wait = face && v.v < 20 ? (v.wait || 0) + dt : Math.max(0, (v.wait || 0) - dt * 0.5); if (v.wait > 0.7 && !(v.aside > 0)) tripAside(v, c.l, road); v.aside = Math.max(0, (v.aside || 0) - dt); if (face && v.aside > 0 && (gap > 66 || Math.abs(c.l - v.l) > 22)) want = 34;   // nose to nose: it drives round us
   for (const o of st.cars) if (o !== v && o.on && !o.gone && !o.cross && o.dir === v.dir) { const g = (o.s - v.s) * v.dir; if (g > 0 && g < 130 && Math.abs(o.l - v.l) < 34) want = Math.min(want, g < 95 ? 0 : o.v); }
   for (const m of st.mobs) if (m.go && !m.done) { const g = (m.s - v.s) * v.dir; if (g > 0 && g < 120) want = 0; }
   for (const L of st.lights) if (L.red || L.amber) { const g = (L.s - v.s) * v.dir; if (g > 110 && g < 180) want = 0; }
   if (v.stop > 0 || (v.to && v.s > v.to)) want = 0; v.v = approach(v.v, want, dt * (want < v.v ? 330 : 120)); v.s += v.v * v.dir * dt;
   // out of our way: over to the side for a honk, and to park at the end of its trip
-  const tl = v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.l0 + Math.sign(v.l0) * 20 : v.l0; v.l += clamp(tl - v.l, -60 * dt, 60 * dt);
+  const tl = v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.go : v.l0, side = v.aside > 0 ? 26 + v.v : 60; v.l += clamp(tl - v.l, -side * dt, side * dt);
   const q = tripPos(v.s, v.l); v.a = tripWrap((v.dir > 0 ? q.a : q.a + Math.PI) + clamp((tl - v.l) * 0.02, -0.3, 0.3) * v.dir); v.x = q.x; v.y = q.y;
   st.dustT -= dt; if (v.kind === 'tractor' && v.v > 30 && st.dustT <= 0) { st.dustT = 0.1; FX.smoke(v.x + Math.cos(v.a) * 26, v.y + Math.sin(v.a) * 26 - 30, 1, 'rgba(90,90,100,0.6)', 5); }
 }

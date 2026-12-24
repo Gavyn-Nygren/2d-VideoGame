@@ -41,10 +41,12 @@
     if (Math.hypot(aim.x - c.x, aim.y - c.y) < 30) return; const ta = Math.atan2(aim.y - c.y, aim.x - c.x), d = wrap(ta - c.a);
     if (Math.abs(d) > 0.035) { let b = null, bd = 9; for (const q of DIRS) { const e = wrap(q.a - c.a); if (Math.sign(e) !== Math.sign(d) || Math.abs(e) < 0.02) continue; const k = Math.abs(wrap(q.a - ta)); if (k < bd) { bd = k; b = q; } } if (b) { out.left = b.x < 0; out.right = b.x > 0; out.up = b.y < 0; out.down = b.y > 0; } }
     // the horn
-    const beasts = m.mobs.some(b => b.go && !b.done && b.run <= 0 && b.s > c.s - 20 && b.s - c.s < 240 && b.list.some(a => Math.abs(a.l || 999) < 110)), slow = m.cars.some(v => v.on && !v.gone && v.dir > 0 && !v.cross && v.pull <= 0 && v.s > c.s && v.s - c.s < 160 && Math.abs(v.l - c.l) < 40), gull = m.gulls.some(g => g.t > 0.8 && !g.off);
+    const beasts = m.mobs.some(b => b.go && !b.done && b.run <= 0 && b.s > c.s - 20 && b.s - c.s < 240 && b.list.some(a => Math.abs(a.l || 999) < 110)), slow = m.cars.some(v => v.on && !v.gone && v.dir > 0 && !v.cross && v.pull <= 0 && v.s > c.s && v.s - c.s < 160 && Math.abs(v.l - c.l) < 40) || Math.abs(c.v) < 30 && m.cars.some(v => v.on && !v.gone && v.dir < 0 && !v.cross && !(v.aside > 0) && v.s > c.s && v.s - c.s < 130 && Math.abs(v.l - c.l) < 34), gull = m.gulls.some(g => g.t > 0.8 && !g.off);
     if ((beasts || slow || gull) && cpuFor(Q, 'honk', true, info.dt) > 0.25 * (1.4 - info.skill)) { if (m.honkT <= 0) out.act = 'tap'; } else if (!(beasts || slow || gull)) cpuFor(Q, 'honk', false, info.dt);
     if (!info.partnerCpu) { if (m.t > 3 && Math.abs(c.v) < 4 && info.partnerIdle > 4 && F.state !== 'sail' && !m.parked) say(Q, p, 'go' + Math.floor(m.t / 12), 'Hit the gas!'); if (m.brk === 'gone') say(Q, p, 'pump', 'Pump the pedal!'); if (m.bell && !m.landed && m.fuel > 0.3) say(Q, p, 'turbo', 'Turbo! Now!'); if (F.state === 'wait' && c.s > S('pier')) say(Q, p, 'park', 'Stop on the ferry'); }
   }
+  // does the car leave the road if nobody turns the wheel?
+  function leaves(c) { for (const d of [50, 90, 130 + Math.abs(c.v) * 0.25]) { const x = c.x + Math.cos(c.a) * d, y = c.y + Math.sin(c.a) * d, n = tripNear(x, y, c.i); if (Math.abs(n.l) > n.hw + 14 && Math.abs(n.l) > Math.abs(c.l) + 5) return true; } return false; }
   function pedals(Q, p, m, c, info, out) {
     const F = m.ferry, H = hazards(m, c), nose = wrap(c.a - tripAt(c.s + 30).a), human = !info.partnerCpu; let vT = 236;
     // the deck: roll back to its middle
@@ -55,12 +57,12 @@
     // what is in front of the nose
     for (const h of H) { const t = h.ds / Math.max(40, Math.abs(c.v) + Math.max(0, h.vs)); if (h.ds < 8 || t > 1.5) continue; if (h.cross) { vT = Math.min(vT, Math.sqrt(Math.max(0, h.ds - 74) * 700)); continue; } if (Math.abs(h.l - (human ? c.l + Math.sin(nose) * h.ds : c.l * 0.5 + (Q.l === undefined ? c.l : c.l) * 0.5)) > h.w - 2) continue; const gap = h.ds - (h.len || 14) - 40; vT = Math.min(vT, Math.max(h.vs < 0 ? -h.vs * 0.95 : 0, Math.sqrt(Math.max(0, gap) * 620)) + (h.vs > 0 ? 40 : 0)); if (h.vs > 0 && gap < 60) vT = Math.min(vT, 60); }
     for (const L of m.lights) { const d = L.s - c.s; if ((L.red || L.amber) && d > 96 && d < 330) vT = Math.min(vT, Math.sqrt(Math.max(0, d - 104) * 560)); }
-    if (vT < 20 && Math.abs(c.v) < 5 && H.some(h => h.ds > 0 && h.ds < 110 && !h.cross && !h.mob)) { Q.jam = (Q.jam || 0) + info.dt; if (Q.jam > 1) vT = 45; } else if (vT > 60) Q.jam = 0;
+    if (vT < 20 && Math.abs(c.v) < 5 && H.some(h => h.ds > 0 && h.ds < 110 && !h.cross && !h.mob)) { Q.jam = (Q.jam || 0) + info.dt; if (Q.jam > 1) vT = 45; if (human && Q.jam > 1.4) say(Q, p, 'round' + Math.floor(m.t / 12), 'Steer round it!'); } else if (vT > 60) Q.jam = 0;
     const st = m.stops.find(q => !q.done); if (st) { const d = st.s - c.s; if (d < 320) vT = Math.min(vT, d > 6 ? Math.max(24, Math.sqrt(d * 420)) : 0); } if (F.state === 'wait' && c.s > S('pier', -200)) { const d = F.y - c.y; vT = Math.min(vT, d > 5 ? Math.max(24, Math.sqrt(d * 380)) : 0); }
     if (c.s > S('camp', -420)) { const d = Math.hypot(m.park.x - c.x, m.park.y - c.y); vT = Math.min(vT, d > 16 ? Math.max(26, Math.sqrt(d * 330)) : 0); }
     if (Math.abs(nose) > 0.7) vT = Math.min(vT, Math.abs(nose) > 1.3 ? 55 : 110); else if (human && Math.sign(nose) === Math.sign(c.l) && Math.abs(c.l) > tripAt(c.s).hw - 14 && Math.abs(nose) > 0.12) vT = Math.min(vT, 120);
-    // nobody at the wheel: wait for them
-    if (human && info.partnerIdle > 3 && (Math.abs(wrap(tripAt(c.s + 110).a - c.a)) > 0.22 || Math.abs(c.l) > tripAt(c.s).hw - 10 || c.s > S('zebra'))) { vT = 0; if (m.t > 4 && Math.abs(c.v) < 4) say(Q, p, 'st' + Math.floor(m.t / 14), 'You steer!'); }
+    // nobody at the wheel, and straight on leads off the road: wait for them (with nothing to steer round they may sit still)
+    if (human && info.partnerIdle > 2 && leaves(c)) { vT = 0; if (m.t > 4 && Math.abs(c.v) < 4) say(Q, p, 'st' + Math.floor(m.t / 14), 'You steer!'); }
     if (m.brk === 'gone') { Q.pump = (Q.pump || 0) - info.dt; const bend = [90, 150, 210, 270].some(d => Math.abs(tripAt(c.s + d).k) > 0.0036), lim = Math.min(bend ? 215 : 292, vT < 200 ? 170 : 999); if (c.v > lim && Q.pump <= 0) { out.down = 'tap'; Q.pump = 0.2 + 0.12 * (1 - info.skill); Q.hold = 0.07; } else if ((Q.hold = (Q.hold || 0) - info.dt) > 0) out.down = true; return; }
     const b0 = S('bridge'), toB = b0 - c.s; if (m.bell && !m.landed) { vT = 390; if (toB < 390 && toB > 0 && c.boost <= 0 && m.fuel >= TRIP.turboUse && Math.abs(nose) < 0.35) out.act = 'tap'; }
     else if (m.fuel > 0.72 && c.boost <= 0 && vT > 230 && c.v > 200 && c.s < S('bridge', -1500) && c.s > 500 && Math.abs(nose) < 0.12 && !H.some(h => h.ds > 0 && h.ds < 560) && [150, 300, 450].every(d => Math.abs(tripAt(c.s + d).k) < 0.0016) && !(st && st.s - c.s < 900) && c.s < S('snap', -900)) out.act = 'tap';
