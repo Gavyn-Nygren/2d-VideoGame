@@ -98,12 +98,14 @@ Object.assign(ICE_INK, {
       const S = iceSnowOf(X), Q = Quill.path(g => { g.moveTo(-48, 5); g.quadraticCurveTo(-26, -9, -8, -6); g.quadraticCurveTo(12, -13, 30, -5); g.quadraticCurveTo(42, -4, 50, 5); g.closePath(); }); Quill.fill(c, Q, S.white); Quill.shade(c, Q, S.shade, { a: 0.6, k: 0.4 }); Quill.ink(c, Q, 1.4, S.ink, { seed: 4, wob: 0.3 });
     }, 2);
   },
+  // the top of what hangs from a ceiling melts into its ice instead of ending in a line
+  melt(c, y0, y1) { const g = c.createLinearGradient(0, y0 + 6, 0, y1); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = g; c.fillRect(-300, y0 - 4, 600, y1 - y0 + 4); c.restore(); },
   /* ----- a block that hangs in the air is frozen to the end of a long icicle, `up` px long; 0 = the block's upper edge ----- */
   hang(k, up) {
     return artSprite('iceHang' + k + '|' + up, 90, up + 90, 45, up + 26, c0 => {
       const c = Quill.raw(c0), P = icePal((ICE_ROOMS[k].x + 8) * T), n1 = Quill.n1, half = y => 13 + 24 * Math.pow(clamp(-y / up, 0, 1), 3) + 6 * clamp((y + 18) / 18, 0, 1) + 2 * n1(5, y * 0.05), O = Quill.path(g => { for (let y = -up - 22; y <= 34; y += 5) (y < -up - 21 ? g.moveTo(-half(y), y) : g.lineTo(-half(y) - 1.4 * n1(9, y * 0.09), y)); g.quadraticCurveTo(0, 44, half(34), 34); for (let y = 34; y >= -up - 22; y -= 5) g.lineTo(half(y) + 1.4 * n1(7, y * 0.08), y); g.closePath(); });
       Quill.fill(c, O, P.body); const e = Quill.cut(c, O), B = Quill.brush(e), R = Brush.rng(23), F = [], L = []; for (let i = 0; i < up * 0.7; i++) { const y = R(-up - 20, 34), u = R(-1, 1), q = clamp(0.5 + u * 0.55 + R(-0.2, 0.2), 0, 1); B.dab(u * half(y), y, 1.57 + R(-0.06, 0.06), R(22, 56), 0.16, q > 0.68 ? P.lite : q > 0.36 ? P.body : P.deep, R.int(1, 4), 0.45); } B.done();
-      for (let i = 0; i < 6; i++) { const u = -0.75 + i * 0.3, q = []; for (let y = -up - 20 + R(0, 40); y < 30 - R(0, 50); y += 7) q.push(u * half(y), y); (i === 4 ? L : F).push(q); } Quill.lines(e, F, 1, Brush.a(P.ink, 0.5), { wob: 0.4, seed: 3 }); Quill.lines(e, L, 2, Brush.a(P.cap, 0.8), { wob: 0.4, seed: 4 }); Quill.glue(e); Quill.ink(c, O, 1.8, P.ink, { seed: 6, wob: 0.4 }); this.icicles(c, -17, 18, () => 35, 24, P, 71);
+      for (let i = 0; i < 6; i++) { const u = -0.75 + i * 0.3, q = []; for (let y = -up - 20 + R(0, 40); y < 30 - R(0, 50); y += 7) q.push(u * half(y), y); (i === 4 ? L : F).push(q); } Quill.lines(e, F, 1, Brush.a(P.ink, 0.5), { wob: 0.4, seed: 3 }); Quill.lines(e, L, 2, Brush.a(P.cap, 0.8), { wob: 0.4, seed: 4 }); Quill.glue(e); Quill.ink(c, O, 1.8, P.ink, { seed: 6, wob: 0.4 }); this.icicles(c, -17, 18, () => 35, 24, P, 71); this.melt(c0, -up - 27, -up + 1);
     }, 2);
   },
   /* ----- a shelf for penguins: old ice that runs down from the ceiling, `up` px above it, and broadens where they sit ----- */
@@ -113,7 +115,7 @@ Object.assign(ICE_INK, {
       const O = Quill.path(g => { for (let y = -up - 22; y <= 62; y += 5) (y < -up - 21 ? g.moveTo(-half(y, -1), y) : g.lineTo(-half(y, -1), y)); for (let y = 62; y >= -up - 22; y -= 5) g.lineTo(half(y, 1), y); g.closePath(); }); Quill.fill(c, O, P.body); const e = Quill.cut(c, O), B = Quill.brush(e), F = [], L = [], R = Brush.rng(sd * 7 + 3);
       for (let i = 0; i < 150; i++) { const y = R(-up - 20, 60), u = R(-1, 1), x = u * half(y, 1), q = clamp(0.5 + u * 0.55 + R(-0.2, 0.2), 0, 1); B.dab(x, y, 1.57 - u * clamp((y + 40) / 60, 0, 1) * 0.9 * (y < 4 ? -1 : 1), R(20, 46), 0.2, q > 0.68 ? P.lite : q > 0.36 ? P.body : P.deep, R.int(1, 4), 0.45); } B.done();
       for (let i = 0; i < 8; i++) { const u = -0.86 + i * 0.245, q = []; for (let y = -up - 20 + R(0, 24); y < 54 - R(0, 40); y += 7) q.push(u * half(y, 1), y); (i === 6 ? L : F).push(q); } Quill.lines(e, F, 1.1, Brush.a(P.ink, 0.55), { wob: 0.4, seed: 3 }); Quill.lines(e, L, 2.2, Brush.a(P.cap, 0.8), { wob: 0.4, seed: 4 }); Quill.glue(e); Quill.ink(c, O, 1.9, P.ink, { seed: sd, wob: 0.4 });
-      this.icicles(c, -H2 + 6, H2 - 6, x => { let y = 60; while (y > 0 && half(y, x) < Math.abs(x) + 1) y -= 3; return y; }, 40, P, sd + 40); InkLand.snow(c, [[-H2 - 4, 0], [H2 + 4, 0]], Object.assign({ d: 11, seed: sd }, S));
+      this.icicles(c, -H2 + 6, H2 - 6, x => { let y = 60; while (y > 0 && half(y, x) < Math.abs(x) + 1) y -= 3; return y; }, 40, P, sd + 40); InkLand.snow(c, [[-H2 - 4, 0], [H2 + 4, 0]], Object.assign({ d: 11, seed: sd }, S)); this.melt(c0, -up - 27, -up + 1);
     }, 2);
   },
   /* ----- the end of the far wall where a ride goes into the mountain or comes out of it; 0 = the ground there ----- */

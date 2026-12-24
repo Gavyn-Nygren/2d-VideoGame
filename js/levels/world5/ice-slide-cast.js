@@ -72,7 +72,7 @@ Object.assign(MODES.ice, {
   backdrop: iceBackdrop,
   draw() {
     const st = G.mst, ps = G.players, t = G.clock, V = Cam.view(); if (!st.ps) return; Lumen.mark();
-    for (let k = 0; k < 4; k++) if (iceRideIn(k)) { const R = ICE_RIDES[k], q = iceLand(k); for (const p of R.pools) if (p.x < V.x + V.w && p.x + p.w > V.x && p.y < V.y + V.h) iceWaterDraw(p.x - 30, p.y + 14, p.w + 60, 700, k === 3 ? ['#4fa8a8', '#1a5078', '#081f4a'] : k === 2 ? ['#5f9ce0', '#2a4a9c', '#101a4a'] : undefined); iceOutsideCaves(() => { iceMouth(k); q.bank.draw(); }); iceJambs(k); iceOutsideCaves(() => { if (q.roof) q.roof.draw(); iceSlabs(st, k); q.land.draw(); }); }
+    for (let k = 0; k < 4; k++) if (iceRideIn(k)) { const R = ICE_RIDES[k], q = iceLand(k); for (const p of R.pools) if (p.x - 84 < V.x + V.w && p.x + p.w + 84 > V.x && p.y < V.y + V.h) iceWaterDraw(p.x - 84, p.y + 14, p.w + 168, 700, k === 3 ? ['#4fa8a8', '#1a5078', '#081f4a'] : k === 2 ? ['#5f9ce0', '#2a4a9c', '#101a4a'] : undefined); iceOutsideCaves(() => { iceMouth(k); q.bank.draw(); }); iceJambs(k); iceOutsideCaves(() => { if (q.roof) q.roof.draw(); iceSlabs(st, k); q.land.draw(); }); }
     iceHut(); for (let k = 0; k < 4; k++) { iceCaveDraw(st, k); iceWatchers(st, k); }
     for (let k = 0; k < 4; k++) if (iceRideIn(k)) { const R = ICE_RIDES[k]; ctx.save(); const D = ICE_ROOMS[k + 1], a = (ICE_ROOMS[k].x + ICE_ROOMS[k].w) * T, b = D ? D.x * T : 1e9; for (const c of R.land) iceTrack(c, a, b, R); ctx.restore(); if (R.rails.length) iceRails(R); iceThings(st, k); }
     iceSign((ICE_ROOMS[0].x + 25) * T, (ICE_ROOMS[0].y + 6) * T, 'DOWN', 74); iceCamp(); iceYetiShow(st); Pickups.draw();
