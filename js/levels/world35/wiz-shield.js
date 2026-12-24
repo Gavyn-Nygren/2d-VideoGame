@@ -178,8 +178,8 @@ function wizShStep(st, dt) {
   ph.t += dt;
   if (st.idle) { wizShCoast(st, dt); return; }
   ph.zapT = Math.max(0, ph.zapT - dt); ph.hitT = Math.max(0, ph.hitT - dt); for (const g of ph.gates) if (g.off) g.t = Math.min(1, g.t + dt * 1.2);
-  // (more than a minute in one hall: the gold bubble comes without two falls)
-  if (!wizShWon(ph) && (ph.hallT = (ph.hallT || 0) + dt) > 70 && !ph.gold && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
+  // (48 s in one hall: the gold bubble comes without two falls)
+  if (!wizShWon(ph) && (ph.hallT = (ph.hallT || 0) + dt) > 48 && !ph.gold && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
   // --- the bubble ---
   const want = !!s.input.act && !ph.popped && !ph.done;
   if (want && !ph.on) Sfx.play('wizShUp');
