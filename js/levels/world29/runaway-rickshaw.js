@@ -476,7 +476,7 @@
       pad: 'stick steers and cuts, <span data-glyph="a"></span> hops or cuts up,',
     },
     tip: 'Pip steers, hops and rings the bell. Bo stands on the roof and cuts the stars back as the ring closes. Steer close to the golden lanterns so Bo can cut them down!',
-    theme: { life: '', motes: '' }, switches: {}, signs: [], map: K.stubMap(),
+    theme: { life: '', motes: '' }, loadScene: 'rkEve', switches: {}, signs: [], map: K.stubMap(),
   };
 
   /* ---------- sounds ---------- */

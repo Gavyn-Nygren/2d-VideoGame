@@ -112,6 +112,16 @@ const RIK = (() => {
     },
     fest(c) { heaven(c, 300, [[0, '#121a30'], [0.45, '#2c3a54'], [0.8, '#86605c'], [1, '#d29064']], { stars: 220, seed: 9 }); for (const [x, y, w] of [[300, 180, 300], [1500, 190, 320]]) wide(x, w, X => QB.cloud(c, X, y, w, { lite: '#b08a7a', mid: '#665a66', dark: '#33394c' }, x & 31)); QB.range(c, SW, 300, { base: 268, amp: 84, n: 7, col: '#4c5264', lite: '#8a7470', dark: '#343c50', haze: '#a87464', seed: 5, fill: false }); c.fillStyle = lin(c, 0, 300, 0, 460, '#94685c', '#4a3c44'); c.fillRect(0, 290, SW, SH); wide(960, 330, X => NJA.castle(c, X, 330, 290, { col: '#4d5f74', stone: '#7a7470', wall: '#e8d6ac', wood: '#5a4038' }, 3)); roofs(c, 12, 322, 480, { tiles: ['#4a5668', '#5a5460', '#6a5450'], walls: ['#d6ba8e', '#c4a67e'], wood: '#4a3230', lit: '#f0c670', haze: '#c4805c', leaf: '#4a5c4c' }); for (const x of [300, 1560]) wide(x, 140, X => NJA.pagoda(c, X, 412, 290, 5, { col: '#53607a', wall: '#e2c898', wood: '#96402e' }, 2)); },
   };
+  // the town at that hour as a backdrop, for the loading screen and the menus
+  NJA.scene('rkEve', {
+    sky(c, w, h) { QB.sky(c, w, h, [[0, '#4a5470'], [0.3, '#9a6a66'], [0.6, '#d08a58'], [0.86, '#ecc082'], [1, '#f2d6a0']], { seed: 4 }); QB.orb(c, 640, 330, 44, '#f4d694', false); },
+    clouds: { n: 5, y: [130, 260], w: [180, 360], pal: { lite: '#f0c894', mid: '#c4886a', dark: '#7a5a62' }, speed: 5, par: 0.03 },
+    layers: [
+      { par: 0.05, w: 1.6, blur: 0.8, air: 0.5, paint(c, w, h, R, p) { QB.range(c, w, h, { base: 440, amp: 130, n: 6, col: '#9a7a70', lite: '#d8a57c', dark: '#6a5660', haze: '#e6b480', seed: 5 }); p(w * 0.3, 260, X => { QB.hill(c, w, h, x => 456 - 24 * Math.exp(-Math.pow((x - w * 0.3) / 210, 2)), { top: '#a08068', bot: '#a87a62', rim: '#dcab7a', seed: 3 }); NJA.castle(c, X, 440, 290, { col: '#6a6468', stone: '#97867a', wall: '#ecd4a8', wood: '#5f4840' }, 3); }); NJA.veil(c, w, h, '#e6b480', 0.1, 0.5, 260); } },
+      { par: 0.12, w: 1.7, air: 0.25, paint(c, w, h, R, p) { p(w * 0.7, 150, X => NJA.pagoda(c, X, 476, 290, 5, { col: '#5c5a64', wall: '#e0c49a', wood: '#8f4a3a' }, 4)); NJA.town(c, w, R, p, 474, { n: 12, w: [110, 160], fh: 42, fl: 3, cols: ['#5a5a66', '#66606a', '#565e6c'], walls: ['#d8b88c', '#c8a880', '#e0c49a'], wood: '#5a4238', seed: 5, busy: 0.4 }); c.fillStyle = '#5a4238'; c.fillRect(0, 478, w, h); NJA.veil(c, w, h, '#dca070', 0.06, 0.34, 330); } },
+      { par: 0.26, w: 2, paint(c, w, h, R, p) { NJA.town(c, w, R, p, 570, { n: 8, w: [190, 270], fh: 78, fl: 2, cols: ['#54647e', '#5c6474', '#4d6678'], walls: ['#dcc096', '#cdb088', '#e2cca4'], wood: '#5a4030', seed: 11, busy: 0.6 }); for (const u of [0.12, 0.46, 0.8]) p(w * u, 70, X => NJA.nobori(c, X, 566, 230, ['#a8432f', '#c08a3c', '#3b5a72'][Math.round(u * 50) % 3], Math.round(u * 50))); NJA.strings(c, w, p, 300, 6, 24, ['#d9713e', '#e0a04a', '#c9573c'], 8, 580); NJA.veil(c, w, h, '#4a3034', 0.04, 0.5, 400); } },
+    ],
+  });
   /* ---------- the five places ---------- */
   const L0 = { deep: 0.12, bevel: 0.24, shadow: 0.2, vignette: 0.16 };
   const PLACES = [

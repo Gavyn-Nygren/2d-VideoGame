@@ -226,7 +226,7 @@
       if (!s.passed && live && !st.res) {
         if (T.swing && T.swing.ok && T.swing.star === s && dx <= SD.reach) { T.swing.star = null; deflect(st, T, s, T.swing.perfect); continue; }
         if (dx < SD.hitR) { if (T.inv > 0) s.passed = true; else if (s.lane === 0 ? T.duckA > SD.duckIn : T.h > SD.hopClear) s.under = true; else { bonk(st, T, s); continue; } }
-        else if (ahead < -SD.hitR) { s.passed = true; if (s.under) { st.stat.dodges[T.k]++; K.pop(st, T.x - DIR[T.k] * 60, feet(st, T) - 34, s.lane ? 'Hop!' : 'Whew!', '#d9ffd0', 19); } }
+        else if (ahead < -SD.hitR) { s.passed = true; if (s.under) { st.stat.dodges[T.k]++; st.pops = st.pops.filter(q => q.of !== 'dodge' + T.k); K.pop(st, T.x - DIR[T.k] * 60, feet(st, T) - 34, 'Whew!', '#dfe8c4', 19); st.pops[st.pops.length - 1].of = 'dodge' + T.k; } }
       }
       if (s.x < -60 || s.x > 2 * MID + 60) { s.dead = true; if (st.course.kind === 'hall') Sfx.play('starduelTok'); }
     }
@@ -302,7 +302,9 @@
     if (k === 'grove') {
       const CH = DUA.CH, seg = (p, y0, y1) => part(p, -150, -y1, 300, y1 - y0);   // (the stalk between two heights)
       for (const q of st.culms) { const p = DUA.culm(q.i), g = q.grow, top = q.cut === 2 ? SD.laneY[1] + 6 : q.cut === 1 ? SD.laneY[0] + 6 : CH + 24; ctx.save(); ctx.translate(q.x, FL + 6); if (g < 1) { const e = 1 - Math.pow(1 - g, 3); ctx.scale(1, e * (1 + 0.12 * Math.sin(g * 9) * (1 - g))); } ctx.rotate(q.cut ? 0 : Math.sin(t * 1.2 + q.i * 1.7) * 0.008); seg(p, -8, top); if (q.cut) blitSprite(DUA.stump(), 0, -top); ctx.restore(); }
+      if (st.bits.length) { ctx.save(); ctx.beginPath(); ctx.rect(MID - 1400, FL - 1400, 2800, 1416); ctx.clip(); }   // (its leaves lie on the grass, not in the earth below)
       for (const b of st.bits) { const u = b.t, y0 = FL - b.y + 6, y1 = b.stump ? SD.laneY[0] + 6 : CH + 24, v = Math.max(0, u - 0.08), w = Math.max(0, u - 0.06); ctx.save(); ctx.globalAlpha = clamp((1.6 - u) / 0.4, 0, 1); ctx.translate(b.x + b.dir * (Math.min(u, 0.12) * 80 + Math.max(0, u - 0.12) * 60), b.y + 4 + Math.min(FL - b.y, v * v * 420)); ctx.rotate(b.dir * Math.min(1.5, w * w * 2.6)); ctx.translate(0, y0); seg(DUA.culm(b.seed), y0, y1); ctx.restore(); }
+      if (st.bits.length) ctx.restore();
     }
     if (k === 'hall') { // the gong on its two ropes
       const h = gongH(st), y = FL - h, L = BEAM - h; ctx.save(); ctx.translate(MID, FL - BEAM); ctx.rotate(st.gongA * 0.12); for (const s of [-1, 1]) NJA.cord(s * 20, 0, s * 20, L - 46, 0, 2.6); ctx.translate(st.gongHit > 0 ? Math.sin(t * 90) * 3 * st.gongHit * still() : 0, L); blitSprite(DUA.gong(), 0, 0); ctx.restore(); Lumen.lamp(MID, y, 130 + 170 * st.gongHit, '#ecc478', 0.4 + st.gongHit * 0.6);
@@ -399,7 +401,7 @@
   }
 
   MODES.starduel = {
-    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, softOf: q => NJA.soft(q), pictures() { DUA.album(); }, act: { label: 'throw' },
+    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { DUA.album(); }, act: { label: 'throw' },
     setup(st) { st.t = 0; st.inT = [0, 0]; st.personT = 0; st.stat = { wins: [0, 0], bonks: [0, 0], throws: [0, 0], deflects: [0, 0], perfects: [0, 0], dodges: [0, 0], whiffs: [0, 0], blazes: [0, 0], splash: [0, 0], cuts: [0, 0], gongs: 0, rally: 0 }; st.stats = { helps: 0 }; K.fx(st); newRound(st, 1, { wins: [0, 0] }); },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); HUD.chapter(st.course.name, info.suddenDeath ? 'The first bonk wins' : st.course.sub); },
     go() { const st = G.mst, g = st.pl.filter(P => P.gold); if (g.length) K.goldHelp(st, (g[0].gold >= 2 ? 'Gold sword and pouch for ' : 'Gold sword for ') + NAMES[g[0].k] + ': easier deflects!'); },
@@ -447,6 +449,6 @@
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> step <kbd>W</kbd> hop <kbd>S</kbd> duck', bo: '<kbd>←</kbd><kbd>→</kbd> step <kbd>↑</kbd> hop <kbd>↓</kbd> duck', pad: 'stick steps and ducks, <span data-glyph="a"></span> hops,' },
     tip: 'Duck ▼ high stars, hop ▲ low ones, or swing at the last moment to bat one back. Hold to throw fire!',
     theme: { scene: 'njaGrove', life: '' }, loadScene: 'njaGrove', scenes: ['njaGrove', 'njaHall', 'njaPond', 'njaFest', 'njaSummit'], switches: {}, signs: [],
-    map: (() => { const r = '.'.repeat(44), m = Array(28).fill(r); m[22] = '............1...................2' + r.slice(32); return m; })(),
+    map: (() => { const r = '.'.repeat(44), m = Array(28).fill(r); m[22] = '............1...................2' + r.slice(33); return m; })(),
   };
 })();

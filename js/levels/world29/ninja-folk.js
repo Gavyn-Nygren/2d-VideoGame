@@ -8,7 +8,14 @@
                         fat, back (seen from behind), seed }
      NJA.manOf(k)       twelve townspeople, each with their own clothes and face
      NJA.face(c, r, o)  only the head, centre at 0, 0, r = half its height
-   Live, on the game's canvas: NJA.guard, cat, koban, kite, basketPic, guardPic, sword, star, lamp, firework (see ninja-art.js) */
+   Live, on the game's canvas:
+     NJA.guard(x, y, o)     a castle guard, feet at x, y, 62 px tall at s 1. o { s, face, walk (phase, 0 = standing), mood: 'calm' |
+                            'hmm' | 'angry' | 'dizzy' | 'scared' | 'happy', lamp (carries one on a pole; 'up' = held out), basket (one
+                            is over his head), captain, arms 'wide' | 'up' | 'cup', rot }
+     NJA.cat(x, y, s, o)    a calico cat; o { walk, sit, face, paw 0..1 }      NJA.kite(x, y, s, rot, t)   the giant getaway kite
+     NJA.koban(x, y, s, t)  a gold coin turning      NJA.sword(x, y, angle, len, id, hot)
+     NJA.star(x, y, r, rot, id, k)     a throwing star (k 1 = blazing)
+     NJA.lamp(x, y, s, col, lit, sway) a paper lantern on its string      NJA.firework(t, x, y, r, col, seed)   one burst, t 0..1 */
 'use strict';
 
 Object.assign(NJA, (() => {

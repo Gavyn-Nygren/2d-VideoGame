@@ -3,14 +3,16 @@
 
    DUA.grove() / hall()    the ground of the first two, one picture each: x from GX (-120) on, the floor line at y = 0
    DUA.culm(i)             a bamboo stalk of CH (640) px, foot at 0, 0 (cut stalks are parts of this picture)
-   DUA.stump()             the cut face on top of a stump          DUA.frame()   the gantry the gong hangs in
-   DUA.gong / bag          the gong, and the sandbags that pull it up
-   DUA.shoji / kuroko(f)   a paper wall on its stand, and the stagehand in black who pushes it (f: 0 rest, 1..4 steps)
-   DUA.post / pads / carp(i)     the lake         DUA.house(k)   the two festival houses (k 0 left, 1 right), roof line at 0
-   DUA.keep() / keepEdge(s)      the castle roof x 110..1210 in one piece (it breaks in parts), and a torn edge of it
-   DUA.wallK()             the castle under that roof               DUA.banner(id)
-   DUA.dragon(lid) / hoop(i)     the festival dragon: its head (lid: eyes shut), one hoop of its body
-   DUA.ink()               the paper of the last page of a round
+   DUA.stump()             the cut face on top of a stump
+   DUA.frame / wheel / gong / bag     the gantry the gong hangs in, its two wheels, the gong, the sandbags that pull it up
+   DUA.shoji / kuroko(f) / glove      a paper wall on its stand, and the stagehand in black who pushes it (f: 0 rest, 1, 2 steps)
+   DUA.post / near / pads / fish(i) / ripple     the lake
+   DUA.house(k)            the two festival houses (k 0 left, 1 right), roof line at 0
+   DUA.dragon(lid) / eye / jaw / hoop(i) / pole  the festival dragon: its head (lid: eyes shut), one hoop of its body, one pole
+   DUA.keep() / torn(s) / crack       the castle roof x 110..1210 in one piece (it breaks in parts), a torn edge, a crack
+   DUA.wallK()             the castle under that roof
+   DUA.arc(ok) / ink()     the stroke a sword leaves in the air; the paper of the last page of a round
+   DUA.album(kind)         makes all of one place's pictures (none: of all five)
    Scenes: njaGrove (first light), njaHall (the dojo, its pupils along the wall), njaPond, njaFest, njaSummit (sunrise). */
 'use strict';
 
@@ -28,9 +30,9 @@ const DUA = (() => {
   NJA.scene('njaGrove', {
     sky(c, w, h) { QB.sky(c, w, h, [[0, '#7f9c94'], [0.35, '#b4bf9c'], [0.68, '#e6d9a4'], [1, '#f2e2b0']], { seed: 4 }); QB.orb(c, 690, 190, 38, '#f6e6b2'); },
     layers: [
-      { par: 0.05, w: 1.5, blur: 0.9, air: 0.62, paint(c, w, h, R, p) { const f = Brush.ridge(4, w, 408, 14, 3); rods(c, w, R, p, f, { n: 34, h: [430, 560], w: 9, cols: ['#8aa07c', '#96aa80', '#7e9878'], gap: [[0.3, 70]], leaves: 0.4 }); p(w * 0.3, 160, X => NJA.pagoda(c, X, 424, 300, 5, { col: '#6f8a84', wall: '#c8c0a0', wood: '#94685a', lit: null }, 2)); QB.hill(c, w, h, f, { top: '#8fa57e', bot: '#7d9874', rim: '#c8cf9c', tex: 'grass', seed: 3 }); NJA.veil(c, w, h, '#dcdcae', 0.24, 0.74, 200); } },
-      { par: 0.14, w: 1.7, air: 0.34, paint(c, w, h, R, p) { const f = Brush.ridge(14, w, 434, 14, 3); rods(c, w, R, p, f, { n: 24, h: [500, 640], w: 15, cols: ['#7a9a5c', '#6c8f58', '#8aa262'], seed: 40, gap: [[0.47, 90]] }); QB.hill(c, w, h, f, { top: '#769260', bot: '#5a7a54', rim: '#bcc886', tex: 'grass', seed: 5 }); for (let i = 0; i < 14; i++) { const x = (i + R(0, 1)) / 14 * w, s = R(34, 60); p(x, 50, X => QB.fern(c, X, f(x) + 8, s, { leaf: '#6d8f56' }, i)); } NJA.veil(c, w, h, '#d6d8a2', 0.06, 0.52, 300); } },
-      { par: 0.28, w: 1.9, paint(c, w, h, R, p) {
+      { par: 0.05, w: 1.5, tall: 30, blur: 0.9, air: 0.62, paint(c, w, h, R, p) { const f = Brush.ridge(4, w, 408, 14, 3); rods(c, w, R, p, f, { n: 34, h: [430, 560], w: 9, cols: ['#8aa07c', '#96aa80', '#7e9878'], gap: [[0.3, 70]], leaves: 0.4 }); p(w * 0.3, 160, X => NJA.pagoda(c, X, 424, 300, 5, { col: '#6f8a84', wall: '#c8c0a0', wood: '#94685a', lit: null }, 2)); QB.hill(c, w, h, f, { top: '#8fa57e', bot: '#7d9874', rim: '#c8cf9c', tex: 'grass', seed: 3 }); NJA.veil(c, w, h, '#dcdcae', 0.24, 0.74, 200); } },
+      { par: 0.14, w: 1.7, tall: 50, air: 0.34, paint(c, w, h, R, p) { const f = Brush.ridge(14, w, 434, 14, 3); rods(c, w, R, p, f, { n: 24, h: [500, 640], w: 15, cols: ['#7a9a5c', '#6c8f58', '#8aa262'], seed: 40, gap: [[0.47, 90]] }); QB.hill(c, w, h, f, { top: '#769260', bot: '#5a7a54', rim: '#bcc886', tex: 'grass', seed: 5 }); for (let i = 0; i < 14; i++) { const x = (i + R(0, 1)) / 14 * w, s = R(34, 60); p(x, 50, X => QB.fern(c, X, f(x) + 8, s, { leaf: '#6d8f56' }, i)); } NJA.veil(c, w, h, '#d6d8a2', 0.06, 0.52, 300); } },
+      { par: 0.28, w: 1.9, tall: 90, paint(c, w, h, R, p) {
         const f = Brush.ridge(24, w, 466, 12, 3), M = w * 0.36; rods(c, w, R, p, f, { n: 17, h: [580, 700], w: 23, cols: ['#6c9048', '#7c9a4e', '#5c8448'], seed: 80, gap: [[0.36, 165], [0.82, 60]] });
         QB.hill(c, w, h, f, { top: '#64843f', bot: '#38542f', rim: '#b8c676', tex: 'grass', seed: 8 });
         // worn steps go up to a red gate; two stone lanterns that somebody forgot to put out
@@ -58,8 +60,8 @@ const DUA = (() => {
   NJA.scene('njaHall', {
     sky(c, w, h) { c.fillStyle = lin(c, 0, 0, 0, h, '#1d1618', '#4a2e22', '#2a1c1c'); c.fillRect(0, 0, w, h); },
     layers: [
-      { par: 0.3, w: 1.7, paint(c, w, h, R, p) {
-        const wood = '#6b3a2a', fl = 398; SNK.room(c, w, h, { wall: ['#45302a', '#6e5038'], wood }); const n = 6, pw = w / n;
+      { par: 0.3, w: 1.7, tall: 90, paint(c, w, h, R, p) {
+        const wood = '#6b3a2a', fl = 398; SNK.room(c, w, h, { wall: ['#45302a', '#6e5038'], wood }); c.fillStyle = '#1b1317'; c.fillRect(0, -100, w, 82); const n = 6, pw = w / n;
         for (let i = 0; i < n; i++) { const x = i * pw + 9, W1 = pw - 18; SNK.frieze(c, x, 74, W1, 32, wood, i); if (i === 0 || i === 3) { // the round window: the garden by moonlight
           NJA.wall(c, x, fl, W1, 330, { wall: '#b89c70', wood, bay: 500 }, i); const cx = x + W1 / 2, cy = 246, r = 94; c.save(); ell(cx, cy, r, r).on(c); c.clip(); c.translate(cx - 120, cy - 120); QB.sky(c, 240, 240, [[0, '#16243a'], [0.6, '#35566a'], [1, '#7f9a94']], { stars: 40, seed: i + 2 }); QB.orb(c, i ? 160 : 78, 78, 26, '#ece4c2', true); if (i) NJA.pagoda(c, 82, 236, 140, 5, { col: '#3f5564', wall: '#8f8f80', wood: '#5a4440' }, 3); else QB.range(c, 240, 240, { base: 210, amp: 80, n: 3, col: '#33505e', lite: '#5f7f80', dark: '#24404e', haze: '#5a7a7c', seed: 4 }); for (let k = 0; k < 5; k++) NJA.bamboo(c, 18 + k * 48 + (i ? 26 : 0), 262, 280, 9, '#4d6e58', k + i * 9, k * 6 - 10); c.restore(); Quill.ink(c, ell(cx, cy, r + 6, r + 6), 15, '#241618', { wob: 0 }); Quill.ink(c, ell(cx, cy, r + 6, r + 6), 10, '#7a4a32', { wob: 0 }); Quill.ink(c, ell(cx, cy, r + 2, r + 2), 1.4, '#d0a068', { wob: 0 }); Quill.lines(c, [[cx - r, cy + 34, cx + r, cy + 34], [cx - 36, cy - r, cx - 36, cy + r], [cx + 36, cy - r, cx + 36, cy + r]], 5, '#38241f', { a: 0, b: 0 }); }
           else fusuma(c, x, fl, W1, 326, [null, () => { NJA.pine(c, x + W1 * 0.34, fl + 4, 300, 5, '#5a6a4a'); for (const [u, y, s] of [[0.7, 196, 1], [0.84, 246, 0.8]]) at(c, x + W1 * u, y, s, () => crane(c)); }, () => { Quill.fill(c, ell(x + W1 * 0.74, 178, 27, 27), '#a8432f'); c.save(); c.globalAlpha = 0.62; QB.peak(c, x + W1 * 0.42, fl - 20, W1 * 1.1, 200, 5, { col: '#6a6a62', lite: '#a89f86', dark: '#4a4c4c', haze: '#b8a67e', snow: '#ecdfbc', snowShade: '#c8b890', line: '#2c2a2e' }); c.restore(); for (let k = 0; k < 5; k++) QB.tree(c, x + 30 + k * 44, fl - 18, 40, { leaf: '#6f6a50', trunk: '#4a4038' }, k, 'pine'); }, null, () => { for (let k = 0; k < 5; k++) NJA.bamboo(c, x + 22 + k * W1 / 4.6, fl + 8, 330, 12, '#7a7a4a', k + 40, k * 7 - 16); }, () => { const L = []; for (let k = 0; k < 5; k++) for (let j = 0; j < 6; j++) { const X = x + j * W1 / 5 + (k & 1 ? 22 : 0) - 20, y = fl - 24 - k * 26; L.push([X - 26, y, X, y - 17 + k, X + 26, y]); L.push([X - 17, y, X, y - 10, X + 17, y]); } Quill.lines(c, L, 2.6, 'rgba(56,74,86,0.75)', { smooth: true, a: 0.1, b: 0.2 }); at(c, x + W1 * 0.55, 220, 1.1, () => crane(c)); at(c, x + W1 * 0.28, 262, 0.8, () => crane(c)); }][i]); }
@@ -68,7 +70,7 @@ const DUA = (() => {
         QB.boards(c, 0, fl, w, 160, '#7a5136', 4, { row: 15 }); c.fillStyle = lin(c, 0, fl, 0, fl + 26, 'rgba(24,14,16,0.6)', 'rgba(24,14,16,0)'); c.fillRect(0, fl, w, 26); QB.beam(c, -10, fl, w + 10, fl, 7, '#4a2a22', 3);
         const spots = [0.045, 0.1, 0.155, 0.22, 0.28, 0.4, 0.455, 0.57, 0.625, 0.73, 0.785, 0.84, 0.9, 0.955]; spots.forEach((u, i) => { const x = u * w + R(-6, 6), s = R(74, 88); p(x, 50, X => { F(c, ell(X, fl + 26, 40, 7), ['#7c3c40', '#40566e', '#6e7a52'][i % 3], { ang: 0, w: 1.3 }); pupil(c, X, fl + 24, s, i); }); }); p(w * 0.5, 80, X => master(c, X, fl + 24, 92));
         c.fillStyle = lin(c, 0, 0, 0, 130, 'rgba(18,12,16,0.92)', 'rgba(18,12,16,0)'); c.fillRect(0, 0, w, 130); } },
-      { par: 0.55, w: 2, paint(c, w, h, R, p) { for (const u of [0.05, 0.3, 0.55, 0.8]) p(w * u, 40, X => { const wd = '#7a4030'; QB.beam(c, X, h, X, -10, 38, wd, Math.round(u * 40)); c.fillStyle = lin(c, X - 19, 0, X + 19, 0, 'rgba(20,12,18,0.62)', 'rgba(20,12,18,0)', 'rgba(240,206,140,0.2)'); c.fillRect(X - 19, 0, 38, h); for (const y of [128, 424]) { F(c, box(X - 22, y, 44, 10), '#b98d42', { ang: 0, w: 1.4 }); for (const s of [-1, 1]) QB.ball(c, X + s * 15, y + 5, 2.6, '#e2c078', 2); } for (const s of [-1, 1]) { QB.beam(c, X, 112, X + s * 70, 112, 7, wd, 3); Quill.line(c, [X, 150, X + s * 34, 118], 5, dk(wd, 0.3), { a: 0, b: 0 }); } });
+      { par: 0.55, w: 2, tall: 130, paint(c, w, h, R, p) { for (const u of [0.05, 0.3, 0.55, 0.8]) p(w * u, 40, X => { const wd = '#7a4030'; QB.beam(c, X, h, X, -140, 38, wd, Math.round(u * 40)); c.fillStyle = lin(c, X - 19, 0, X + 19, 0, 'rgba(20,12,18,0.62)', 'rgba(20,12,18,0)', 'rgba(240,206,140,0.2)'); c.fillRect(X - 19, -140, 38, h + 140); for (const y of [128, 424]) { F(c, box(X - 22, y, 44, 10), '#b98d42', { ang: 0, w: 1.4 }); for (const s of [-1, 1]) QB.ball(c, X + s * 15, y + 5, 2.6, '#e2c078', 2); } for (const s of [-1, 1]) { QB.beam(c, X, 112, X + s * 70, 112, 7, wd, 3); Quill.line(c, [X, 150, X + s * 34, 118], 5, dk(wd, 0.3), { a: 0, b: 0 }); } });
         p(w * 0.18, 100, X => NJA.drum(c, X, 498, 190)); p(w * 0.68, 100, X => { // the rack: four spears, and a suit of straw on its pole that has seen a lot of stars
           for (let i = 0; i < 4; i++) { const x = X - 60 + i * 40; QB.beam(c, x, 500, x, 296, 5, '#5a3a28', i); F(c, smooth([x - 6, 298, x - 7, 284, x, 246, x + 7, 284, x + 6, 298]), '#c8ccc4', { w: 1.3 }); Quill.line(c, [x, 292, x, 256], 1, '#5a6068', {}); F(c, box(x - 5.4, 299, 10.8, 12), '#a8432f', { w: 1 }); } for (const y of [396, 470]) QB.beam(c, X - 88, y, X + 88, y, 11, '#5a3426', y & 7); for (const s of [-1, 1]) QB.beam(c, X + s * 88, 506, X + s * 88, 366, 12, '#5a3426', 4); });
         p(w * 0.42, 60, X => { QB.beam(c, X, 500, X, 300, 9, '#6a4a32', 3); QB.beam(c, X - 50, 356, X + 50, 356, 8, '#6a4a32', 4); const B = smooth([X - 24, 334, X, 326, X + 24, 334, X + 27, 390, X + 19, 440, X - 19, 440, X - 27, 390]); F(c, B, '#c0a060', { ang: 1.5, shade: 0.8, size: [10, 40] }); for (const y of [352, 398, 428]) for (const d of [0, 3]) Quill.line(c, [X - 26, y + d, X, y + d + 3, X + 26, y + d], 2, d ? '#6a4c2c' : '#8f7040', { smooth: true, a: 0, b: 0 }); F(c, ell(X, 314, 17, 19), '#c8aa6c', { ang: 1.5 }); Quill.line(c, [X - 17, 310, X + 17, 312], 5, '#a8432f', { a: 0, b: 0 }); for (const [x, y] of [[X - 8, 372], [X + 13, 384], [X + 3, 412]]) NJA.star29 && at(c, x, y, 1, () => NJA.star29(c, 9, 2)); });

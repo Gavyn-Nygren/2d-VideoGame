@@ -23,7 +23,7 @@
      hill to the kite. Hit something: a stumble. The pack catches up: it boots you forward (counted). It never ends a run.
    GOLD HELP (announced, counted): caught twice since the last flag = a gold cloud, lanterns reach less far for a while.
    plan(st, id) says what each should do now, by running the guards' own rules ahead; prompts and the computer read it.
-   Rules use st.clock and K.hash only. Art: ninja-art.js (NJA). Tools: tools/w29/sneak.js. */
+   Rules use st.clock and K.hash only. Art: sneak-art.js (SNK), ninja-pen.js and ninja-folk.js (NJA). Tools: tools/w29/sneak.js. */
 (() => {
   const K = NINJA, TAU = Math.PI * 2, COLS = 300, ROWS = 46, SC = 1.7, GS = 1.16;
   const S = {
@@ -314,9 +314,11 @@
     if (h.trip > 0) Object.assign(o, { mood: 'dizzy', rot: -f * Math.sin(clamp(h.trip * 2, 0, 1) * 3.1) * 0.9, dizzy: 0.5 }); else if (h.duck) Object.assign(o, { pose: 'crouch', squash: 0.72, mood: run ? 'fierce' : null }); else if (h.x > PED - 100 && st.state === 'go' && h.x > VX && G.players[id].input.act) Object.assign(o, { hands: [[f * 8, -20 - st.lift * 8], [f * 18, -20 - st.lift * 8]], mood: 'fierce', vx: 0, face: h.x < PED ? 1 : -1 }); else if (id === 0 && st.aim >= 0) Object.assign(o, { hands: [[f * 12, -20], [-f * 13, -26 - st.aim * 6]], mood: 'fierce' }); else if (thr < 0.25) Object.assign(o, { hands: [[-f * 8, -12], [f * 19, -26 + thr * 40]], mood: 'fierce' }); else if (bop < 0.3) Object.assign(o, { hands: [[f * 18, -30 + bop * 50], [f * 22, -28 + bop * 50]], mood: 'fierce' }); else if (run) o.mood = h.x < st.pack.x - 420 ? 'fierce' : 'scared'; else if (h.push && t - h.push < 0.15 && st.gate < 1) Object.assign(o, { pose: 'push', mood: 'fierce' }); else if (v > 20 && !h.air && !h.swim) o.pose = null;
     if (h.swim) Object.assign(o, { pose: 'swim', grounded: false, rot: h.under ? clamp(h.vy / 500, -0.4, 0.5) * f : 0, tails: 0.5, vx: h.vx }); return o;
   }
+  // on the way back Bo has the golden scroll on their back
+  function sling(st, h, y, o) { if (st.state !== 'run' && !(st.fly && st.fly.t <= 1)) return; const f = h.face, q = h.air ? 0 : Math.sin(st.clock * 15) * 0.05; ctx.save(); ctx.translate(h.x - f * 21, y - 44 * (o.squash || 1)); ctx.rotate(-f * (0.86 + q)); ctx.scale(0.8, 0.8); blitSprite(SNK.scroll(), 0, 0); ctx.restore(); Lumen.lamp(h.x - f * 21, y - 44, 70, '#ecc478', 0.5); }
   function person(st, h) {
     const y = h.y + 5; if (h.bask > 0) { const o = { s: SC, face: h.face, vx: 40, mood: 'dizzy', rot: Math.sin(st.clock * 9) * 0.1, bare: true }; if (!h.swim) shade(h.x, y); NJA.hero(h.id, h.x, y, o); ctx.save(); ctx.translate(h.x, y - 14); ctx.scale(1.2, 1.2); blitSprite(NJA.basketPic(), 0, 0); ctx.restore(); return; }
-    if (!h.swim && !st.fly) shade(h.x, floorAt(h.x, st.state === 'run') + 6, h.air ? 0.6 : 1); const o = look(st, h); if (h.inv > 0 && st.state === 'go' && Math.floor(st.clock * 12) % 2) o.alpha = 0.5; if (h.hid && !h.swim) o.alpha = 0.3; NJA.hero(h.id, h.x, y, o); if (h.id === 1 && st.state === 'go' && !h.swim && st.clock - h.bopT > 0.3 && basketTarget(st, h)) blitSprite(NJA.basketPic(), h.x + h.face * 20, y - 58);
+    if (!h.swim && !st.fly) shade(h.x, floorAt(h.x, st.state === 'run') + 6, h.air ? 0.6 : 1); const o = look(st, h); if (h.inv > 0 && st.state === 'go' && Math.floor(st.clock * 12) % 2) o.alpha = 0.5; if (h.hid && !h.swim) o.alpha = 0.3; if (h.id === 1) sling(st, h, y, o); NJA.hero(h.id, h.x, y, o); if (h.id === 1 && st.state === 'go' && !h.swim && st.clock - h.bopT > 0.3 && basketTarget(st, h)) blitSprite(NJA.basketPic(), h.x + h.face * 20, y - 58);
     Lumen.lamp(h.x, y - 26, 80, '#bfe0ff', 0.28);
   }
   const shade = (x, y, k = 1) => bare(() => { ctx.fillStyle = 'rgba(6,10,24,' + 0.36 * k + ')'; ctx.beginPath(); ctx.ellipse(x, y, 24 * k, 5 * k, 0, 0, 6.3); ctx.fill(); });
@@ -478,7 +480,7 @@
   MODES.shadowsneak = {
     softOf: q => NJA.soft(q), geo: { MA, MB, WY, BED, HX, VX, HY, GATE, GRILLE, KITE, G0, BR, BOARDS },
     pictures() { SNK.album(); moonPic(); bells(); stake(); },
-    S, plan, spotAt, basketTarget: (st, id) => basketTarget(st, st.h[id]), chasedBy, aimX, lookOf, test: { FLAGS, start, floorAt },
+    S, plan, spotAt, basketTarget: (st, id) => basketTarget(st, st.h[id]), chasedBy, aimX, lookOf, test: { FLAGS, start, floorAt }, show: { start, draw, flight, moon: bigMoon, floorAt },   // (show: for the menus, js/previews/world29.js)
     medals: { bronze: 'Bring the golden scroll out of the castle', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'caught', gold: 1, silver: 5, text: n => (!n ? 'Never caught' : n === 1 ? 'Caught at most once' : `Caught at most ${n} times`), gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return `caught ${d} fewer time${d === 1 ? '' : 's'}`; } },

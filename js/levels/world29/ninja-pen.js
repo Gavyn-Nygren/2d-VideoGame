@@ -1,6 +1,6 @@
 /* Pip & Bo - World 29 Ninja Dojo: the old town, its gardens and castles, drawn by hand (Dec 2026).
 
-   These are NJA's painters (js/levels/world29/ninja-art.js has the live things and the scenes): (c, x, y, s, ..., seed),
+   These are NJA's painters (the people and what moves are in ninja-folk.js): (c, x, y, s, ..., seed),
    root at x, y, s = height in px, light from the upper right, painted once into a picture. Colours are taken as given.
      NJA.slope(c, at, w, h, col, seed, o)   tiles on any roof: at(u, v) -> [x, y], u along it, v from the ridge (0) to the
                                             eave (1). w, h: roughly how large. o { cw: from rib to rib, caps: false }

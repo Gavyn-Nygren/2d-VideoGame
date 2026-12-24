@@ -25,7 +25,7 @@
    GOLD HELP (announced, counted): two misses in one place = a golden rope for that hero until the end of the part: it
    reaches further and lets go by itself at the right moment.
    plan(st, id) says what to do now; the prompts and the computer read it. Rules use st.clock and K.hash only.
-   Art: roof-art.js (ROOF), ninja-art.js (NJA). */
+   Art: roof-art.js (ROOF), ninja-pen.js and ninja-folk.js (NJA). */
 (() => {
   const K = NINJA, TAU = Math.PI * 2, COLS = 1160, ROWS = 104, Y0 = 2600, PB = 1500, TH = 150;
   const S = {
