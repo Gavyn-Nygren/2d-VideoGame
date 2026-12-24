@@ -147,7 +147,7 @@
   /* ---------- the clock strikes twelve ---------- */
   function bong(st, dt) {
     const b = st.bg, inn = a => a.h > CLOCK.h0 && a.h < CLOCK.h1; if (!b) { if (st.ag.some(inn)) { st.bg = { n: 0, t: 1.9, k: 0 }; play('Gears'); } return; } if (b.n >= 12) return; b.t -= dt; b.k = Math.max(0, b.k - dt * 1.6);
-    if (b.t <= 0) { b.n++; b.t = S.bongT; b.k = 1; play('Bong'); Lens.kick(0, 12); Lens.punch(0.045); fx(st, 0, CLOCK.h, (X, Y) => { FX.ring(X, Y, 330, '#ffe2a0', 12, 0.6); FX.ring(X, Y, 200, '#fff6dc', 6, 0.45); }); if (b.n === 1) word(st, 0, CLOCK.h + 300, 'Midnight!', '#ffe9a0', 34); for (const a of st.ag) if (inn(a) && a.st === 'climb' && !a.clamp) slip(st, a, 'BONG!'); }
+    if (b.t <= 0) { b.n++; b.t = S.bongT; b.k = 1; play('Bong'); Lens.kick(0, 12); Lens.punch(0.045); fx(st, 0, CLOCK.h, (X, Y) => { FX.ring(X, Y, 330, '#ffe2a0', 12, 0.6); FX.ring(X, Y, 200, '#fff6dc', 6, 0.45); }); for (const a of st.ag) if (inn(a) && a.st === 'climb' && !a.clamp) slip(st, a, 'BONG!'); }
   }
 
   /* ---------- terraces ---------- */
