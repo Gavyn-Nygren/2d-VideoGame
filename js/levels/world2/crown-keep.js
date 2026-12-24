@@ -39,7 +39,7 @@ const CROWN = {
 (() => {
   const m = CROWN.grid(CROWN.rooms[0]), [[ax, ay], [bx, by]] = CROWN.rooms[0].spawn; m[ay][ax] = '1'; m[by][bx] = '2';
   Object.assign(LEVELS.find(l => l.name === 'Crown Keep'), {
-    mode: 'crownkeep', big: true, noTiles: true, map: m.map(r => r.join('')), match: { bestOf: 5, roundTime: 60 }, scenes: CROWN.rooms.map(r => r.scene),
+    mode: 'crownkeep', drawn: true, big: true, noTiles: true, map: m.map(r => r.join('')), match: { bestOf: 5, roundTime: 60 }, scenes: CROWN.rooms.map(r => r.scene),
     cam: { zoom: 1.32, min: 0.8, look: 40, pad: [190, 130], leash: false, y: 0.54 }, theme: { scene: 'gateyard', look: { day: 1, sun: [230, 80], sunCol: '#ffe9b0', rays: 0.35, bloom: 0.3 } }, music: 'blocks',
     tip: 'Wear the crown for 12 seconds. Stomp the wearer to steal it!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> in the air: slam', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> in the air: slam' },

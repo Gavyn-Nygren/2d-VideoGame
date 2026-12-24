@@ -32,7 +32,7 @@ const BY_LAND = Land.make(312, 27, m => {
   const LV = LEVELS.find(l => l.name === 'Brick by Brick');
   for (const k of ['map', 'signs', 'medals', 'switches', 'build']) delete LV[k];
   Object.assign(LV, BY_LAND, {
-    mode: 'brickyard', big: true, respawn: 'safe', recordName: 'Brick by Brick 2', ownArt: '%', outfit: 'builders', passPartners: true,
+    mode: 'brickyard', drawn: true, big: true, respawn: 'safe', recordName: 'Brick by Brick 2', ownArt: '%', outfit: 'builders', passPartners: true,
     cam: { zoom: 1.2, min: 0.7, look: 70, pad: [190, 62], y: 0.5, leash: false },
     theme: { scene: 'blocktown', terrain: { base: 'desert', col: '#c98f58', col2: '#a56d42', top: 'grass', grass: '#9acb58', grass2: '#5d9a48' }, look: { day: 1, dayCol: '#fff6e2', sunCol: '#fff0b4', rays: 0.3, mist: 0.05, bloom: 0.3 } },
     music: 'blocks',

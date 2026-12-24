@@ -32,7 +32,7 @@ const RP = {
 (() => {
   const LV = LEVELS.find(l => l.name === 'Robo Pong'); for (const k of ['pong', 'medals', 'switches', 'signs', 'rooms', 'title']) delete LV[k];
   Object.assign(LV, {
-    mode: 'robopong', ownStep: true, noTiles: true, big: true, noFalls: true, recordName: 'Robo Pong 2', outfit: 'pongers', kind: 'team', scenes: ['toyshop', 'bakery', 'testlab', 'roofnight'],
+    mode: 'robopong', drawn: true, ownStep: true, noTiles: true, big: true, noFalls: true, recordName: 'Robo Pong 2', outfit: 'pongers', kind: 'team', scenes: ['toyshop', 'bakery', 'testlab', 'roofnight'],
     map: (() => { const w = Math.ceil((RP.x0(3) + RP.cw) / T), row = '.'.repeat(w), m = Array(20).fill(row); m[10] = '.12' + '.'.repeat(w - 3); return m; })(),
     cam: { zoom: 1, min: 0.9, leash: false }, theme: { scene: 'toyshop', look: { day: 1, sun: [150, 90], sunCol: '#ffe9b0', rays: 0.3, bloom: 0.3 } },
     music: 'blocks', tip: 'Keep the ball away from your lamps, and break all of Robo’s.',
