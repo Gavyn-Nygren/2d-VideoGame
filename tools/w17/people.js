@@ -2,6 +2,7 @@
 // The computer partner beside person-like players, in World 17's team levels (any other team level works too). Both
 // are told that the other one is a person, so nobody goes first by rule. Each style changes what a good player would press:
 //   lag     takes 0.4 to 1 s to notice that it is time to go     slow   walks slowly, looks away for 2 to 5 s now and then
+//   idle    never presses a key; hold: one key all the time (by the seed: right, left, action, jump)
 //   ahead   runs on to the right without waiting; only after 3 s without getting anywhere does it look what there is to do
 //   crowd   walks over to where the computer stands, again and again       back   turns round and walks back now and then
 //   away    puts the controller down for 12 to 28 s, twice     mash   presses random buttons a third of the time
@@ -61,7 +62,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           if (pause > 0 && held) { pause -= dt; return {}; }
           return o;
         }
-        if (style === 'good') return o;
+        if (style === 'good') return o; if (style === 'idle') return {}; if (style === 'hold') return { [['right', 'left', 'act', 'jump'][seed % 4]]: true };
         if (style === 'tail' || style === 'lost') {
           spell -= dt; if (spell <= 0) { free = !free; spell = style === 'tail' ? (free ? 8 + R() * 6 : 14 + R() * 10) : free ? 6 + R() * 7 : 3 + R() * 5; } if (free) return o;
           if (style === 'lost') { next -= dt; if (next <= 0) { next = 0.4 + R() * 1.6; const d = R(); wild = { left: d < 0.45, right: d > 0.55, jump: R() < 0.3, up: R() < 0.3, down: R() < 0.15, act: R() < 0.2 }; } return wild || {}; }

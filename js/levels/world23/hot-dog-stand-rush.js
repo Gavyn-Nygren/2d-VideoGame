@@ -33,7 +33,7 @@ const HDS = {
   plats() { const w = HDS.HW; return [{ k: 'deck', x0: -w, x1: w, y: 0 }, { k: 'L', x0: -w, x1: -w + 74, y: -60 }, { k: 'R', x0: w - 74, x1: w, y: -60 }, { k: 'roof', x0: -w + 34, x1: w - 34, y: HDS.ROOF }]; },
   fresh() {
     const S = HDS, W = { x: S.STOPS[0], v: 0, a: 0, by: 0, bv: 0, spin: 0 }, st = { W, t: 0, leg: 0, phase: 'stop', pt: 0, dark: 0, lit: 0, hearts: 0, served: 0, fed: [0, 0], shooed: 0, q: [], next: 0, dogs: [], coons: [], bits: [], plats: S.plats(), spots: S.SPOTS.map((x, i) => ({ x, c: 1 - i * 0.12 })), wheel: { x: S.STOPS[1] + 30, y: S.Y0 - 400, r: 236, a: 0 }, pump: { k: 0, side: 0, hit: 0 }, coonT: 6, pass: [], junk: [], who: 3, king: null, orders: S.ORDERS.map(o => o.slice()), paint: { r: Array(S.DOGN).fill(0), y: Array(S.DOGN).fill(0) }, blobs: [], bang: 0 };
-    st.e = [0, 1].map(id => ({ id, x: id ? 110 : -110, y: 0, vx: 0, vy: 0, on: 1, p: null, face: id ? 1 : -1, dog: null, stun: 0, got: 0, idle: 0 }));
+    st.e = [0, 1].map(id => ({ id, x: id ? 110 : -110, y: 0, vx: 0, vy: 0, on: 1, p: null, face: id ? 1 : -1, last: 0, dog: null, stun: 0, got: 0, idle: 0 }));
     // everyone along the hill, and what the wagon ploughs through on its way
     const R = Brush.rng(23), L = ['r', 'y', 'r', 'y', 'b']; let x = S.HILL + 560, i = 0; while (x < S.FOOT - 500) { st.pass.push({ x, want: L[i % 5], up: i % 4 === 2 ? 1 : 0, w: 20 + i }); x += R(250, 350); i++; }
     for (const [u, k] of [[0.09, 'hay'], [0.2, 'low'], [0.31, 'pumpkins'], [0.42, 'balloons'], [0.52, 'low'], [0.62, 'hay'], [0.72, 'crates'], [0.83, 'low'], [0.92, 'pumpkins']]) st.junk.push({ x: S.HILL + u * (S.FOOT - S.HILL), k, hit: 0 });
@@ -57,6 +57,14 @@ const HDS = {
     q.t += dt; if (q.type === 'ride') { const w = st.wheel, a = w.a + q.i * 0.7854; q.x = w.x + Math.cos(a) * w.r; q.y = w.y + Math.sin(a) * w.r + 24; if (q.st === 'come') q.st = 'wait'; } else if (q.st === 'come') { const d = q.tx - q.x, v = (q.type === 'folk' ? 330 : 130) * dt; if (Math.abs(d) <= v) { q.x = q.tx; q.st = 'wait'; q.t = 0; } else q.x += Math.sign(d) * v; q.y = this.f(q.x); }
     if (q.st === 'eat' && q.t > (q.type === 'pass' ? 9 : 2.4) && q.type !== 'ride') { q.st = 'go'; q.face = q.x < st.W.x ? -1 : 1; } if (q.st === 'go') { q.x += q.face * 130 * dt; q.y = this.f(q.x); if (q.t > 6) q.st = 'gone'; }
   },
+  // nobody waits for ever: after a while they take whatever the busier of the two has got
+  settle(st, q) {
+    if (q.st !== 'wait' || !q.st0 || q.due || st.t - q.st0 < 24) return; const a = st.e[0].last > st.e[1].last ? 0 : 1, w = a ? 'y' : 'r'; if (q.want === w || !(st.e[a].last > st.t - 60)) return; q.want = w; q.t = 0; Sfx.play('hdCatch'); this.say(st, q.x, q.y - 190, a ? 'Just mustard, then!' : 'Just ketchup, then!', '#ffffff', 22);
+  },
+  // the crowd behind the table helps with a sauce that nobody squirts: from the bench over the bun
+  helpers(st, dt) {
+    const S = HDS, T = S.top(), K = st.king; st.help = (st.help || 0) - dt; if (st.help > 0 || st.phase === 'win') return; for (const e of st.e) { const k = e.id ? 'y' : 'r', x = K ? K.x + (e.id ? 150 : -150) : (i => (i < 0 ? 0 : S.DOG0 + (i + 0.5) * S.CELL))(st.paint[k].findIndex(v => v < 0.7)); if (!x || (K ? K.f[k] >= 1 || K.on < 1 : 0) || st.t - Math.max(e.hitT || 0, st.big0) < 9) continue; st.help = 0.09; if (!(st.hn = st.hn || {})[k]) { st.hn[k] = 1; this.say(st, x, T - 130, 'The crowd helps!', '#ffffff', 26); } if ((st.hc = (st.hc || 0) + 1) % 5 === 0) Sfx.play('hdSquirt', 1.2); st.blobs.push({ x: x + (K ? 0 : -46) + Math.random() * 16, y: T - 32, vx: K ? (e.id ? -190 : 190) : 46, vy: K ? -520 : -430, id: e.id, c: 1 }); return; }
+  },
   body(q) { return { x: q.x, y: q.y - (q.type === 'ride' ? 14 : 46) }; },
   // everyone this dog could go to from here
   takers(st, e, k) { const P = this.pos(st, e); return st.q.filter(q => q.st === 'wait' && q.want === k && !q.due).map(q => { const b = this.body(q); return { q, dx: b.x - P.x, d: Math.hypot(b.x - P.x, (b.y - P.y + 24) * 0.92) }; }).filter(o => o.d < this.REACH).sort((a, b) => a.d - b.d); },
@@ -68,7 +76,7 @@ const HDS = {
   },
   throwDog(st, e, plan) {
     const a = this.pos(st, e), d = { r: e.dog.r, y: e.dog.y, by: e.id, x0: a.x + e.face * 8, y0: a.y - 40, x: a.x, Y: a.y - 40, t: 0, a: 0, to: plan.to || null, pass: plan.pass || null }; if (plan.to) { plan.to.due = 1; e.face = Math.sign(plan.to.x - a.x) || e.face; }
-    if (plan.pass) e.face = Math.sign(plan.pass.x - e.x) || e.face; const b = this.aim(st, d, e), D = Math.hypot(b.x - a.x, b.y - a.y); d.T = clamp(D / 640, 0.24, 0.5); d.h = 34 + D * 0.16; d.dir = e.face; st.dogs.push(d); e.dog = null; e.toss = 0.25; e.n = (e.n || 0) + 1; Sfx.play('hdThrow', d.pass ? 1.2 : 1); st.used = (st.used || 0) + 1;
+    if (plan.pass) e.face = Math.sign(plan.pass.x - e.x) || e.face; const b = this.aim(st, d, e), D = Math.hypot(b.x - a.x, b.y - a.y); d.T = clamp(D / 640, 0.24, 0.5); d.h = 34 + D * 0.16; d.dir = e.face; st.dogs.push(d); e.dog = null; e.toss = 0.25; e.n = (e.n || 0) + 1; Sfx.play('hdThrow', d.pass ? 1.2 : 1); st.used = (st.used || 0) + 1; e.last = st.t;
   },
   aim(st, d, e) { if (d.to) return this.body(d.to); if (d.pass) { const p = this.pos(st, d.pass); return { x: p.x, y: p.y - 30 }; } return d.end || (d.end = { x: d.x0 + (e ? e.face : 1) * 420, y: d.y0 + 30 }); },
   dogStep(st, d, dt) {
@@ -91,7 +99,7 @@ const HDS = {
     else if (e.p && (e.x < e.p.x0 - 8 || e.x > e.p.x1 + 8)) { e.on = 0; e.p = null; }
     if (!SEA.pressed(p) || e.stun > 0) return; e.idle = 0;
     if (e.dog) { const k = this.plan(st, e); if (k) this.throwDog(st, e, k); else { e.no = 0.4; Sfx.play('hdNo'); } return; }
-    const s = this.spot(st, e); if (s) { s.c = 0; e.dog = { r: e.id === 0 ? 1 : 0, y: e.id ? 1 : 0, t: 0 }; e.got = 0.3; Sfx.play('hdGrab', e.id ? 0.94 : 1.06); const q = this.at(st, s.x, -52); burst(q.x, q.y, e.id ? '#ffd23f' : '#ff5a3a', 7); }
+    const s = this.spot(st, e); if (s) { s.c = 0; e.dog = { r: e.id === 0 ? 1 : 0, y: e.id ? 1 : 0, t: 0 }; e.got = 0.3; e.last = st.t; Sfx.play('hdGrab', e.id ? 0.94 : 1.06); const q = this.at(st, s.x, -52); burst(q.x, q.y, e.id ? '#ffd23f' : '#ff5a3a', 7); }
   },
   spot(st, e) { if (e.y < -70) return null; let b = null; for (const s of st.spots) if (s.c >= 1 && Math.abs(s.x - e.x) < 40 && (!b || Math.abs(s.x - e.x) < Math.abs(b.x - e.x))) b = s; return b; },
   stomp(st, e, q) {
@@ -127,9 +135,9 @@ const HDS = {
     const n = st.e[1 - e.id].bot; if (n && Math.abs(n.x - B.x) < 62 && Math.abs(n.y - B.y) < 90) { const s = Math.sign(B.x - n.x) || (e.id ? 1 : -1); B.vx += s * 900 * dt; }
   },
   blob(st, b, dt) {
-    const S = HDS, T = S.top(), k = b.id ? 'y' : 'r'; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const K = st.king; if (K && K.on > 0.6 && !K.done && Math.abs(b.x - K.x) < 96 && b.y > K.y - 236 && b.y < K.y - 100) { b.dead = 1; K.f[k] = Math.min(1, K.f[k] + 0.018); K.hurt = 0.15; if (Math.random() < 0.3) burst(b.x, b.y, b.id ? '#ffd23f' : '#ff4a34', 4); return; }
+    const S = HDS, T = S.top(), k = b.id ? 'y' : 'r'; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const K = st.king; if (K && K.on > 0.6 && !K.done && Math.abs(b.x - K.x) < 96 && b.y > K.y - 236 && b.y < K.y - 100) { b.dead = 1; if (!b.c) st.e[b.id].hitT = st.t; K.f[k] = Math.min(1, K.f[k] + 0.018); K.hurt = 0.15; if (Math.random() < 0.3) burst(b.x, b.y, b.id ? '#ffd23f' : '#ff4a34', 4); return; }
     for (const r of st.nib) if (!r.gone && Math.abs(b.x - r.x) < 34 && b.y > T - 46 && b.y < T + 20) { b.dead = 1; r.hp -= 1; r.col = k; r.hurt = 0.2; if (r.hp <= 0) { r.gone = 0.001; r.vx = (b.x < r.x ? 1 : -1) * 200; r.vy = -420; st.shooed++; Sfx.play('hdSqueak'); FX.word('SPLAT!', r.x, T - 70, b.id ? '#ffd23f' : '#ff7a5a', 28); } return; }
-    if (b.y > T + 6) { b.dead = 1; const c = Math.floor((b.x - S.DOG0) / S.CELL); for (const q of [c, c + (b.x - S.DOG0 - c * S.CELL > S.CELL / 2 ? 1 : -1)]) if (q >= 0 && q < S.DOGN && st.paint[k][q] < 1) { st.paint[k][q] = Math.min(1, st.paint[k][q] + 0.36); } }
+    if (b.y > T + 6) { b.dead = 1; const c = Math.floor((b.x - S.DOG0) / S.CELL); for (const q of [c, c + (b.x - S.DOG0 - c * S.CELL > S.CELL / 2 ? 1 : -1)]) if (q >= 0 && q < S.DOGN && st.paint[k][q] < 1) { if (!b.c && st.paint[k][q] < 0.7) st.e[b.id].hitT = st.t; st.paint[k][q] = Math.min(1, st.paint[k][q] + 0.36); } }
   },
   done(st) { const P = st.paint; let n = 0; for (let i = 0; i < HDS.DOGN; i++) n += (P.r[i] >= 0.7 ? 1 : 0) + (P.y[i] >= 0.7 ? 1 : 0); return n / HDS.DOGN / 2; },
   nibble(st, r, dt) {
@@ -155,7 +163,7 @@ MODES.hotdog = {
   step(dt) {
     const st = G.mst, S = HDS, W = st.W, E = st.e; st.t += dt; st.pt += dt; if (st.lit) st.lit += dt; st.dim = (st.dim || 0) + ((st.dark && !st.lit ? 1 : 0) - (st.dim || 0)) * Math.min(1, dt * 7); st.flick = Math.max(0, (st.flick || 0) - dt); if (!st.open && st.t > 0.35) { st.open = 0.001; Sfx.play('hdPower'); HUD.chapter('Opening Night'); } if (st.open) st.open += dt; const go = ph => { st.phase = ph; st.pt = 0; };
     const cook = st.phase === 'run' ? 1.6 : 1; for (const s of st.spots) if (s.c < 1) { const c = s.c; s.c = Math.min(1, s.c + dt / 2.1 * cook); if (c < 1 && s.c >= 1) Sfx.play('hdSizzle'); }
-    st.wheel.a += dt * 0.34; for (const q of st.q) { S.cust(st, q, dt); if (q.st === 'wait' && !q.st0) q.st0 = st.t; } if (st.q.length > 40) st.q = st.q.filter(q => q.st !== 'gone'); for (const d of st.dogs) S.dogStep(st, d, dt); st.dogs = st.dogs.filter(d => !d.dead);
+    st.wheel.a += dt * 0.34; for (const q of st.q) { S.cust(st, q, dt); if (q.st === 'wait' && !q.st0) q.st0 = st.t; S.settle(st, q); } if (st.q.length > 40) st.q = st.q.filter(q => q.st !== 'gone'); for (const d of st.dogs) S.dogStep(st, d, dt); st.dogs = st.dogs.filter(d => !d.dead);
     // people the wagon rolls past
     for (const o of st.pass) if (!o.q && o.x < W.x + 640 && o.x > W.x - 200) { o.q = { type: 'pass', want: o.want, w: o.w, x: o.x, tx: o.x, y: S.f(o.x) - (o.up ? 96 : 0), up: o.up, st: 'wait', t: 0, face: -1, leg: 9 }; st.q.push(o.q); } for (const q of st.q) if (q.type === 'pass' && q.st === 'wait' && !q.due && q.x < W.x - 620) q.st = 'gone'; if (st.phase !== 'big') for (const q of st.q) if (q.type === 'pass' && q.st === 'wait' && Math.abs(q.x - W.x) < 330) q.face = q.x > W.x ? -1 : 1;
     if (!E[0].bot) S.wagon(st, dt); for (const e of E) if (!e.fly && !e.bot) S.move(st, e, dt); for (const r of st.coons) S.coon(st, r, dt); st.coons = st.coons.filter(r => !r.dead);
@@ -167,8 +175,8 @@ MODES.hotdog = {
       for (const j of st.junk) { if (j.hit) { j.hit += dt; continue; } if (j.k === 'low') { if (j.x < W.x + S.HW + 10) for (const e of E) { const q = S.pos(st, e); if (!e.low && e.y < -150 && Math.abs(q.x - j.x) < 26) { e.stun = 0.5; e.vy = 160; e.on = 0; e.p = null; e.thru = 0.3; e.low = 1; j.bonk = st.t; e.vx = -200; Sfx.play('hdBonk'); FX.word('BONK!', q.x, q.y - 60, '#ffffff', 30); } } if (j.x < W.x - S.HW - 60) { j.hit = 0.001; for (const e of E) e.low = 0; } } else if (j.x < W.x + S.HW + 30) S.smash(st, j); }
       if (W.x > S.FOOT - 40) { go('crash'); HUD.chapter('The Biggest Hot Dog in the World'); } }
     else if (st.phase === 'crash') { W.v = Math.max(0, W.v - 260 * dt); const bx = S.DOG0 - 330; if (!st.bang && W.x + S.HW > bx) { st.bang = 0.001; W.v = 0; Sfx.play('hdBoom'); FX.shards(bx, W.y - 40, 34, ['#ffdc9a', '#e8a85a', '#fff4dc'], 760); FX.word('CRASH!', bx + 40, W.y - 130, '#ffd23f', 60); fxShake(0.4); hitStop(0.12); W.bv = -500; E.forEach((e, k) => { const q = S.pos(st, e); e.dog = null; e.fly = { x0: q.x, y0: q.y, x: q.x, y: q.y, t: 0, tx: S.DOG0 + 200 + k * 240, ty: S.top() - 190 }; }); st.dogs = []; }
-      if (st.bang) { st.bang += dt; for (const e of E) if (e.fly) { const F = e.fly; F.t += dt; const u = Math.min(1, F.t / 1.7); F.x = F.x0 + (F.tx - F.x0) * u; F.y = F.y0 + (F.ty - F.y0) * u - Math.sin(u * 3.1416) * 330; e.rot = u * 12.566; if (u >= 1) { e.fly = null; e.rot = 0; e.bot = { x: F.tx, y: F.ty + 40, vx: 0, vy: 240, rot: 0 }; Sfx.play('hdBoing', e.id ? 0.85 : 1); fxShake(0.1); } } if (E[0].bot && E[1].bot) { go('big'); st.nib = [[620, 3], [980, 7], [1360, 10], [1700, 14], [2060, 17], [1180, 20], [420, 22]].map(([x, t], i) => ({ x: S.DOG0 + x, y: 0, t: -t, i, hp: 5 })); } } }
-    else { for (const e of E) S.bottle(st, e, dt); for (const b of st.blobs) S.blob(st, b, dt); st.blobs = st.blobs.filter(b => !b.dead && b.y < 4000); for (const r of st.nib) S.nibble(st, r, dt);
+      if (st.bang) { st.bang += dt; for (const e of E) if (e.fly) { const F = e.fly; F.t += dt; const u = Math.min(1, F.t / 1.7); F.x = F.x0 + (F.tx - F.x0) * u; F.y = F.y0 + (F.ty - F.y0) * u - Math.sin(u * 3.1416) * 330; e.rot = u * 12.566; if (u >= 1) { e.fly = null; e.rot = 0; e.bot = { x: F.tx, y: F.ty + 40, vx: 0, vy: 240, rot: 0 }; Sfx.play('hdBoing', e.id ? 0.85 : 1); fxShake(0.1); } } if (E[0].bot && E[1].bot) { go('big'); st.big0 = st.t; st.nib = [[620, 3], [980, 7], [1360, 10], [1700, 14], [2060, 17], [1180, 20], [420, 22]].map(([x, t], i) => ({ x: S.DOG0 + x, y: 0, t: -t, i, hp: 5 })); } } }
+    else { for (const e of E) S.bottle(st, e, dt); for (const b of st.blobs) S.blob(st, b, dt); st.blobs = st.blobs.filter(b => !b.dead && b.y < 4000); for (const r of st.nib) S.nibble(st, r, dt); S.helpers(st, dt);
       if (st.phase === 'big') { st.k = S.done(st); if (st.k > 0.93) { go('king'); for (const r of st.nib) if (!r.gone) { r.gone = 0.001; r.vx = 260; r.vy = -380; } st.king = { x: S.DOG0 + S.DOGN * S.CELL - 130, y: S.top() + 360, t: 0, on: 0, f: { r: 0, y: 0 }, hurt: 0, cd: 3 }; Sfx.play('hdGrowl', 0.7); fxShake(0.3); S.say(st, st.king.x, S.top() - 300, 'THE RACCOON KING!', '#ffd23f', 50); } }
       if (st.king) { S.king(st, st.king, dt); }
       if (st.phase === 'win') { st.win += dt; if (Math.random() < dt * 24) confetti(st.king.x - 230 + (Math.random() - 0.5) * 900, S.top() - 330); if (st.win > 4.2 && !st.won) { st.won = 1; levelClear(); } } }
