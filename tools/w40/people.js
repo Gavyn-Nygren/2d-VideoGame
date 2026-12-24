@@ -6,8 +6,10 @@
 // Usage: node tools/w40/people.js [--part=chase|leg|fists|boiler|heart|brain|fall|thumbs[,...]] [--styles=good,slow,...] [--as=0,1]
 //                                 [--seeds=1,2] [--max=1500] [--skill=easy|normal|hard]  (the opponent in Part 8)  [--trace=2]
 //                                 [--runs=good0s1,slow1s2] [--shots=dir] [--every=8] [--words] [--peek="ph.car"]
+//                                 [--toss=20]
 // Without --part the whole adventure is played from the first page to the results; with it only that part (a run ends when its
 // page turns). --words lists what was written over the person's head, --peek shows something of the level (with --trace all the way).
+// --toss=S puts one of the two back about every S seconds to a place where they stood 3 to 20 s before, as a fall or a Clang can.
 // --shots draws the level once a simulated second (so an error in the drawing counts too) and saves a sheet of small
 // pictures per run. Without it nothing is drawn and a run takes a few seconds.
 //
@@ -49,7 +51,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
     // a new page for every run: nothing is left over from the one before, so a run repeats exactly
     errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0), { timeout: 90000 });
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-    const r = await page.evaluate(async ({ part, style, as, seed, maxT, skill, trace, shots, words, peek }) => {
+    const r = await page.evaluate(async ({ part, style, as, seed, maxT, skill, trace, shots, words, peek, toss }) => {
       const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.colossus.test, i = T.index(), R = Math.random;
       window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
       G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; CPU.cfg.skill = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; T.jump(part || 0, { intro: !part }); G.cpuOn = as ? [true, false] : [false, true];
@@ -96,9 +98,21 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
       const st = G.mst, no0 = st.phaseNo, ints = ph => Object.keys(ph).filter(k => Number.isInteger(ph[k]) && ph[k] >= 0 && ph[k] < 100).map(k => ph[k]).join('.'), cracks = ph => (ph.locks ? ph.locks.map(l => l.cracks + (l.done ? 'd' : '')).join('') : ph.wins ? ph.wins.join('-') + ph.mode : '');
       const look = () => JSON.stringify(new Function('st', 'ph', 'return ' + peek)(st, st.ph));
       const far = () => [st.phaseNo, st.cores, ints(st.ph), cracks(st.ph), ...G.players.map(p => Math.floor(p.x / 160) + ':' + Math.floor(p.y / 120)), st.cut ? st.cut.kind + Math.floor(st.cut.t) : ''].join(' ');
+      // (--toss) where the two stood, once a second, and now and then one of them is back there
+      const stood = [[], []]; let nextToss = toss * (0.5 + R()), tossed = 0, nextNote = 0;
+      function putBack() {
+        const now = n * DT, S = st.ph.solids || []; if (stood.no !== st.phaseNo) { stood[0].length = stood[1].length = 0; stood.no = st.phaseNo; }
+        if (now > nextNote) { nextNote = now + 1; for (const p of G.players) if (p.alive && p.grounded && p.ground && !p.stun && S.includes(p.ground)) { stood[p.id].push({ x: p.x, up: p.y - (p.ground.y0 || 0), g: p.ground, t: now }); if (stood[p.id].length > 20) stood[p.id].shift(); } }
+        if (now < nextToss || st.cut || st.part.versus) return;
+        const p = G.players[R() < 0.5 ? 0 : 1], old = stood[p.id].filter(z => now - z.t > 3 && now - z.t < 20 && S.includes(z.g) && !z.g.off && z.x + p.w / 2 > (z.g.x0 === undefined ? -1e9 : z.g.x0));
+        if (!old.length || !p.alive || !p.grounded || p.hide || !S.includes(p.ground)) return;
+        const z = old[Math.floor(R() * old.length)]; p.x = z.x; p.y = (z.g.y0 || 0) + z.up - 2; p.vx = p.vy = 0; p.grounded = false; p.ground = null; tossed++; nextToss = now + toss * (0.6 + R() * 0.8);
+        if (trace) lines.push(now.toFixed(1) + ' ' + (p.id ? 'Bo' : 'Pip') + ' is put back to ' + Math.round(p.x) + ',' + Math.round(p.y));
+      }
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; let wound = 0, wasIdle = false; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0)) {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0); k++, n++) {
+          if (toss) putBack();
           cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key) || st.part.versus) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
           if (st.idle && !wasIdle) wound++; wasIdle = st.idle; const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
@@ -112,7 +126,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
       }
       HUD.prompt = was; HUD.point = wasP; IS.point = wasI; window.ironClang = ironClang = wasC; __step = false; const res = G.results[i], m = MODES.colossus.medalValues(), s = st.stats;
       return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(([k, v]) => k + ' ' + v + (hits[k] ? ' (' + hits[k].join('/') + ')' : '')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && look(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
-    }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 2000), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
+    }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 2000), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), toss: +opt('toss', 0), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${part || 'all'}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/^(away|tail|rusher)$/.test(style) ? 90 : /^(front|mixed)$/.test(style) ? 65 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;

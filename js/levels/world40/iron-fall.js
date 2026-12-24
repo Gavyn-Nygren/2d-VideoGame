@@ -214,6 +214,8 @@ function ironFallLaunch(st, dt) {
       }
     } else if (l.st === 'wait') {
       const f = G.players[l.who], tb = ph.plats[l.to];
+      // back on the near side after all (fell off before throwing it): the plate is ready for another go
+      if (f.alive && f.grounded && f.ground && f.x + f.w / 2 < tb.ox0 - 60) { l.st = 'set'; continue; }
       // (whoever runs on without throwing it drags the chain off its post: nobody is left behind)
       if (f.alive && (f.x > tb.x1 - 40 || f.grounded && f.ground === tb && Math.abs(f.x + f.w / 2 - l.post) < 40 && f.input.act)) {
         l.st = 'bridge';
@@ -238,7 +240,7 @@ function ironFallFlight(st, p, dt) {
   p.x = x - p.w / 2; p.y = y - p.h; p.vx = 0; p.vy = 0; p.grounded = false; p.face = 1;
   if (k >= 1) {
     ph.fly[p.id] = null; p.vy = 0;
-    if (f.l) { f.l.st = 'wait'; ironNews(st, NAMES[p.id] + ': throw the chain back!'); }
+    if (f.l) { f.l.st = 'wait'; ph.lastPos[p.id] = { x: f.x1, plat: ph.plats[f.l.to] }; ironNews(st, NAMES[p.id] + ': throw the chain back!'); }
     Sfx.play('land');
   }
 }
