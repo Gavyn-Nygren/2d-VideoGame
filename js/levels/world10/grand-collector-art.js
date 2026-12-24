@@ -178,7 +178,7 @@ const GCart = {
   },
   // his words, on a card by his mouth (this.mouth: x, y in the level, and where the mouth is from the card: 1 left, -1 right, 0 above)
   bubble(st) {
-    const s = st.f.say; if (!s || !this.mouth) return; const c = ctx, k = Math.min(1, (s.k = (s.k || 0) + 0.09)), z = 1 + Math.sin(k * 3.14) * 0.12, d = this.mouth[2]; c.save(); c.font = '26px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const w = Math.ceil((c.measureText(s.s).width + 44) / 20) * 20, x = clamp(Cam.sx(this.mouth[0]) + d * (w / 2 + 20), w / 2 + 16, W - w / 2 - 16), y = clamp(Cam.sy(this.mouth[1]) - (d ? 26 : 46), d ? 104 : 78, H - 90);
+    const s = st.f.say; if (!s || !this.mouth) return; const c = ctx, k = Math.min(1, (s.k = (s.k || 0) + 0.09)), z = 1 + Math.sin(k * 3.14) * 0.12, d = this.mouth[2]; c.save(); c.font = '26px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const w = Math.ceil((c.measureText(s.s).width + 44) / 20) * 20, x = clamp(Cam.sx(this.mouth[0]) + d * (w / 2 + 20), w / 2 + 16, W - w / 2 - (Cam.sy(this.mouth[1]) < 160 ? 136 : 16)), y = clamp(Cam.sy(this.mouth[1]) - (d ? 26 : 46), d ? 104 : 78, H - 90);
     c.translate(x, y); c.scale(k * z, k * z); c.rotate(-0.022); blitSprite(this.sp(`say${w}|${d}`, w + 60, 120, w / 2 + 30, 60, c => { const q = w / 2, P = Quill.path(g => { g.moveTo(-q + 16, -26); g.quadraticCurveTo(0, -31, q - 16, -26); g.quadraticCurveTo(q + 3, -24, q, 0); g.quadraticCurveTo(q + 2, 24, q - 18, 24); if (d < 0) { g.lineTo(q - 26, 25); g.quadraticCurveTo(q - 14, 40, q + 14, 48); g.quadraticCurveTo(q - 40, 46, q - 58, 26); } if (d === 0) { g.lineTo(18, 26); g.quadraticCurveTo(8, 44, -6, 54); g.quadraticCurveTo(-8, 38, -16, 26); } if (d > 0) { g.lineTo(-q + 58, 26); g.quadraticCurveTo(-q + 40, 46, -q - 14, 48); g.quadraticCurveTo(-q + 14, 40, -q + 26, 25); } g.lineTo(-q + 18, 24); g.quadraticCurveTo(-q - 3, 24, -q, 0); g.quadraticCurveTo(-q - 2, -23, -q + 16, -26); g.closePath(); }); c.fillStyle = 'rgba(20,10,12,0.35)'; c.save(); c.translate(-3, 5); P.on(c); c.fill(); c.restore(); this.F(c, P, '#f1e8d2', { w: 2.8, shade: 0.22, per: 260, size: [12, 40], ang: 0, turn: 0.2 }); }), 0, 0);
     c.fillStyle = '#5e1a22'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s.s, 0, 0); c.restore();
   },
@@ -656,9 +656,18 @@ Object.assign(GCart, {
     const t = G.clock, x0 = W / 2 - 4 * 35, y = 25; Quill.bare(() => {
       const c = ctx; blitSprite(this.box9(), W / 2, y);
       for (let i = 0; i < 9; i++) { const x = x0 + i * 35, on = st.got[i], f = st.fly.find(q => q.i === i), k = f ? clamp((f.t - 1.3) / 0.2, 0, 1) : 1; if (on) { this.put(this.bed(), x, y); this.put(this.pieceSp(i), x, y, 0, 0.62 * (1 + (1 - k) * 0.8)); } else if (!f) { c.fillStyle = 'rgba(224,200,150,0.5)'; c.font = 'italic 700 14px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', x, y + 0.5); c.textBaseline = 'alphabetic'; } }
-      for (const f of st.fly) { const a = clamp(f.t / 0.45, 0, 1), b = clamp((f.t - 0.75) / 0.6, 0, 1), e = b * b * (3 - 2 * b), X = f.x + (x0 + f.i * 35 - f.x) * e, Y = f.y - 46 * Math.sin(a * 1.57) * (1 - e) + (y - f.y) * e, z = (1 + 1.7 * Math.sin(a * 1.57)) * (1 - e) + 0.62 * e; if (b < 1) { c.save(); c.translate(X, Y); c.rotate(t * 0.8); c.fillStyle = `rgba(250,232,180,${0.34 * (1 - e)})`; for (let i = 0; i < 12; i++) { c.rotate(0.5236); const l = (i & 1 ? 40 : 56) * z; c.beginPath(); c.moveTo(-3.4 * z, -14 * z); c.quadraticCurveTo(-1, -l * 0.6, 0, -l); c.quadraticCurveTo(1, -l * 0.6, 3.4 * z, -14 * z); c.fill(); } c.restore(); this.put(this.pieceSp(f.i), X, Y, Math.sin(f.t * 5) * 0.12, z); } }
     });
-    HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); PICKUP_ART.treasure(c, t); c.restore(); }, Pickups.got); this.hints(st, t); Quill.bare(() => { this.bubble(st); this.wipe(st, t); });
+    HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); PICKUP_ART.treasure(c, t); c.restore(); }, Pickups.got); this.hints(st, t); Quill.bare(() => { this.bubble(st); this.wipe(st, t); this.flying(st, t, x0, y); });
+  },
+  // the pieces on their way to their beds: over everything, the sneeze that throws the sixth one out too
+  flying(st, t, x0, y) {
+    const c = ctx;
+    for (const f of st.fly) { const a = clamp(f.t / 0.45, 0, 1), b = clamp((f.t - 0.75) / 0.6, 0, 1), e = b * b * (3 - 2 * b), X = f.x + (x0 + f.i * 35 - f.x) * e, Y = f.y - 46 * Math.sin(a * 1.57) * (1 - e) + (y - f.y) * e, z = (1 + 1.7 * Math.sin(a * 1.57)) * (1 - e) + 0.62 * e; if (b < 1) { c.save(); c.translate(X, Y); c.rotate(t * 0.8); c.fillStyle = `rgba(250,232,180,${0.34 * (1 - e)})`; for (let i = 0; i < 12; i++) { c.rotate(0.5236); const l = (i & 1 ? 40 : 56) * z; c.beginPath(); c.moveTo(-3.4 * z, -14 * z); c.quadraticCurveTo(-1, -l * 0.6, 0, -l); c.quadraticCurveTo(1, -l * 0.6, 3.4 * z, -14 * z); c.fill(); } c.restore(); this.put(this.pieceSp(f.i), X, Y, Math.sin(f.t * 5) * 0.12, z); this.named(f, X, Y + 74 * a, clamp(f.t / 0.2, 0, 1) * (1 - clamp((f.t - 0.95) / 0.2, 0, 1))); } }
+  },
+  // where a piece comes from, under the piece as it shows itself
+  named(f, x, y, a) {
+    if (a <= 0) return; const c = ctx, s = GC.pieces[f.i][2] + '!'; c.save(); c.globalAlpha *= a; c.font = '27px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 5.2; c.strokeStyle = '#241916'; c.fillStyle = GC.pieces[f.i][1];
+    const w = c.measureText(s).width / 2 + 10; x = clamp(x, w, W - w); y = Math.min(y, H - 24); c.strokeText(s, x, y); c.fillText(s, x, y); c.restore();
   },
   bellto() { return this.sp('bellto', 92, 68, 46, 34, c => { this.F(c, [[-32, -26], [18, -26], [38, 0], [18, 26], [-32, 26]], '#3a2a22', { w: 2.2, per: 60, shade: 0.3 }); Quill.ink(c, this.P([[-28, -22], [16, -22], [32, 0], [16, 22], [-28, 22]]), 1.2, 'rgba(203,163,82,0.8)', { seed: 3 }); }, 1.6); },
   hints(st, t) {
