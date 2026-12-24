@@ -178,5 +178,5 @@
   // power made visible: strokes of light that burst off the hero, inked, and a few black dots of crackle. The hero stays clear to see
   K.aura = (x, y, r, col, t) => { const j = Math.floor(t * 12), n = 15, ray = (i, q, w) => { const a = Math.PI * (0.86 + 1.28 * (i + K.hash(i + j * 3) * 0.6) / n), c = Math.cos(a), s = Math.sin(a), r0 = r * (0.98 + K.hash(i * 3 + j) * 0.12) - q, r1 = r * (1.3 + (i % 2) * 0.24 + K.hash(i + j) * 0.24) + q * 1.6; ctx.moveTo(c * r0 - s * w, s * r0 + c * w); ctx.lineTo(c * r1, s * r1); ctx.lineTo(c * r0 + s * w, s * r0 - c * w); ctx.closePath(); };
     ctx.save(); ctx.translate(x, y); for (const [q, w, c] of [[1.7, 3.9, INK], [0, 2.1, col], [-2.5, 0.7, I.lt(col, 0.65)]]) { ctx.fillStyle = c; ctx.beginPath(); for (let i = 0; i < n; i++) ray(i, q, w); ctx.fill(); } ctx.fillStyle = INK; ctx.beginPath(); for (let i = 0; i < 7; i++) { const a = Math.PI * (0.8 + 1.4 * K.hash(i * 5 + j * 2)), d = r * (1.1 + K.hash(i + j * 7) * 0.4), q = 1.3 + K.hash(i * 2 + j) * 2; ctx.moveTo(Math.cos(a) * d + q, Math.sin(a) * d); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, q, 0, TAU); } ctx.fill(); ctx.restore(); };
-  K.SUITCOL = COL;
+  K.SUITCOL = COL; K.heroArt = artOf; // (js/loading.js runs in these costumes too)
 })();

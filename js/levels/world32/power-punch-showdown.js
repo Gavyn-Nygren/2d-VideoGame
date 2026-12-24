@@ -507,7 +507,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.punchout = {
-    name: 'Power Punch Showdown', world: 31, kind: 'versus', mode: 'punchout', ownStep: true, ownPills: true, ownMatchHUD: true,
+    name: 'Power Punch Showdown', world: 31, kind: 'versus', loadScene: 'w32dusk', mode: 'punchout', ownStep: true, ownPills: true, ownMatchHUD: true,
     match: { bestOf: 5, roundTime: PO.roundTime },
     act: { label: 'punch' },
     tagLift: 30,

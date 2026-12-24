@@ -697,7 +697,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.bridge = {
-    name: 'Bridge Collapse', world: 31, kind: 'team', mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Bridge Collapse 2',
+    name: 'Bridge Collapse', world: 31, kind: 'team', loadScene: 'w32noon', mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Bridge Collapse 2',
     jobs: {
       stretchy: { title: 'Stretchy hero', act: 'stretch', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Hold stretch at a gap to become a bridge.', 'Hold stretch under a live wire to keep it aside.'] },

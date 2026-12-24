@@ -599,7 +599,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.subway = {
-    name: 'Runaway Subway', world: 31, kind: 'team', mode: 'subway', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Runaway Subway 2',
+    name: 'Runaway Subway', world: 31, kind: 'team', loadScene: 'w32dusk', mode: 'subway', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Runaway Subway 2',
     jobs: {
       speedster: { title: 'Speedster', act: 'pull', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Hold pull at each red brake lever.', 'Jump over the junk.'] },

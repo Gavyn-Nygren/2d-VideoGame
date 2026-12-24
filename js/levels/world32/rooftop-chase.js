@@ -743,7 +743,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.roofchase = {
-    name: 'Rooftop Chase', world: 31, kind: 'team', mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Rooftop Chase 2',
+    name: 'Rooftop Chase', world: 31, kind: 'team', loadScene: 'w32night', mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Rooftop Chase 2',
     jobs: {
       web: { title: 'Web-slinger', act: 'web', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['At a wide gap, web shoots a line; web again lets go.'] },
