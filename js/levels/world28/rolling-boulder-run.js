@@ -73,6 +73,7 @@ function brBuild() {
 }
 
 MODES.boulderrun = {
+  softOf(q, u) { NILE.puffOf(q, u); },
   medals: { bronze: 'Get the egg out of the pyramid', goals: [{ key: 'time', gold: 180, silver: 290 }, { key: 'jewels', gold: 150, silver: 90, more: true, word: 'jewel' }, { key: 'oops', gold: 5, silver: 14, word: 'whoops', words: 'whoops' }] },
   medalValues() { const s = G.mst; return { jewels: s.n.jewel, oops: s.n.flat + s.n.fall }; },
   stats() { const n = G.mst.n; return [['Jewels', n.jewel + ' of ' + G.mst.c.jewels], ['Throws', n.pass], ['Rolled flat', n.flat], ['Falls', n.fall], ['Big hops', n.big]]; },
@@ -403,6 +404,7 @@ Object.assign(MODES.boulderrun, {
     const walk = (part, o, f) => { for (const [hp, gone] of [[3, 0], [2, 0], [1, 0], [0, 1]]) { const st = at(Object.assign({ part }, o), (r, c) => { worn(c, hp, gone); if (f) f(r, c); }), c = st.c, [a, b] = part === 4 ? [c.foot.wall - 400, c.sc.e] : [700, c.stair.x0 - 200], d = Math.sign(b - a); for (let x = a; (b - x) * d > 0; x += 900 * d) look(st, x, this.line(st, part, x) - 200); } };
     const beetle = (o, x, y) => B => Object.assign(B, { x, y, legs: 6, eyes: 1, mood: 'mad', open: 1 }, o);
     try {
+      for (const k in NILE.PUFFS) for (let v = 0; v < 4; v++) NILE.puff(k, v);
       walk(2, {}, st => { Object.assign(st.B, { m: 'roll', x: 900, y: 860, eyes: 1, mood: 'mad' }); st.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: 900, y: 900, a: 0, s: 1, t: 0, life: 1 })); });
       { const st = at({ part: 3, marks: [] }, (r, c) => { r.marks.push({ x: c.stair.x0 + 700, y: c.stair.y0 + 420 }); r.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: c.stair.x0, y: c.stair.y0, a: 0, s: 1, t: 0, life: 1 })); }), c = st.c; for (let x = c.stair.x0 - 300; x < c.foot.wall; x += 700) look(st, x, this.line(st, 3, x) - 60);
         for (const o of [{ m: 'stuck' }, { m: 'wake', open: 0.5 }]) { beetle(o, c.foot.wall - 100, c.foot.y - 128)(st.B); look(st, c.foot.wall - 300, c.foot.y - 200, 1200); } }

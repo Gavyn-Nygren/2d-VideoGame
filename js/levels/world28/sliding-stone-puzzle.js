@@ -100,6 +100,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.stonepuzzle = {
+  softOf(q, u) { NILE.puffOf(q, u); },
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> walk, push <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> walk, push <kbd>↑</kbd> jump' },
   medals: { bronze: 'Ride the giant’s hands into the dawn', goals: [{ key: 'time', gold: 165, silver: 260 }, { key: 'scarabs', gold: 24, silver: 14, more: true, word: 'scarab' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { scarabs: Pickups.got }; },
@@ -339,7 +340,7 @@ MODES.stonepuzzle = {
   pictures() {
     if (!Painters.on) return; const was = G.mst, cam = [Cam.x, Cam.y, Cam.z], fl = G.level.flags.map(f => f.on), { F2, F5, ROOF } = SSP, z = Cam.cfg.min, look = (o, x, y) => { G.mst = Object.assign({}, was, { S: was.S.map(s => Object.assign({}, s, { home: true, lit: 0.5, mode: 'rest' })), alive: 0.8, crash: 9, eyeT: 0.5, face: [0.5, 0.5], broke: true }, o); Cam.z = z; Cam.x = x * T; Cam.y = y * T; SSPA.show.back(G.mst); SSPA.show.draw(G.mst); SSPA.show.top(G.mst); };
     try {
-      G.level.flags.forEach(f => { f.on = true; }); for (const [x, y] of [[8, 30], [34, 44], [48, 44], [86, 44], [100, 44]]) look({}, x, y);
+      for (const k in NILE.PUFFS) for (let v = 0; v < 4; v++) NILE.puff(k, v); G.level.flags.forEach(f => { f.on = true; }); for (const [x, y] of [[8, 30], [34, 44], [48, 44], [86, 44], [100, 44]]) look({}, x, y);
       const low = { sand: 5, level: (F2 - 6) * T, shut: 0.9, tip: 0.5 }; look(low, 122, 40); look(low, 122, 30); const up = { sand: 5, level: 46 * T, shut: 1, tip: 1, geyser: 2, spout: 1, capped: true, hands: 2, up: 0.5, hand: Object.assign({}, was.hand, { y: 24 * T }) }; look(up, 122, 26); look(up, 132, 14);
       look(Object.assign(up, { boat: { on: 1, x: SSP.boat, y: ROOF * T, r: 0, v: 0, plank: 1 }, hand: Object.assign({}, was.hand, { y: ROOF * T }) }), 158, 0); look(up, 130, 0);
     } finally { G.mst = was; [Cam.x, Cam.y, Cam.z] = cam; G.level.flags.forEach((f, i) => { f.on = fl[i]; }); }

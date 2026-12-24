@@ -136,6 +136,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.camelrace = {
+  softOf(q, u) { NILE.puffOf(q, u); },
   // ---------- a round
   setup(st) { st.stat = { wins: [0, 0], perfect: [0, 0], best: [0, 0], spat: [0, 0], boing: [0, 0], fast: [0, 0] }; st.noHelp = !!this.testNoHelp; st.t = 0; st.hideMarks = true; },
   resetRound(n, info) {
