@@ -148,7 +148,7 @@ MODES.pieeat = {
   roundLines() { const R = G.mst.R; return R ? [R.name, R.sub] : null; },
   go() { Sfx.play('pieCheer'); },
   round(st, R) {
-    const P = PIE, CX = P.CX; st.R = R; st.rt = 0; st.pies = []; st.shots = []; st.fl = []; st.toys = []; st.bake = []; st.goat = [0, 0]; st.fn = 0; st.ft = 0.5; st.lx = undefined; st.won = -1; st.wt = 0; st.gag = 0;
+    const P = PIE, CX = P.CX; st.R = R; st.rt = 0; st.pies = []; st.shots = []; st.fl = []; st.toys = []; st.bake = []; st.goat = [0, 0]; st.fn = 0; st.ft = 0.5; st.lx = undefined; st.won = -1; st.wt = 0; st.gag = 0; st.past = null;
     st.e = [0, 1].map(k => { const c = st.e[k].cream, E = P.eater(k), s = k ? 1 : -1; E.cream = c.slice(-6); E.lo = CX - 400; E.hi = CX + 400; E.x = CX + s * 215; E.y = P.TY;
       if (R.k === 'dunk') { E.lo = E.x - 125; E.hi = E.x + 125; E.pi = 0; st.pies.push(P.pie('cherry', E.x, 214, 50, { k })); } else if (R.k === 'tower') { E.x = CX + s * 322; E.tw = { x: CX + s * 218, n: P.TN, th: 0, om: 0, bite: 0, jolt: 0, fallY: 0, fall: 0 }; E.look = -s; } else if (R.k === 'giant') { E.x = CX + s * 230; E.y = P.TY - 148; } return E; });
     if (R.k === 'giant') { st.pies.push(P.pie('giant', CX, 860, 150)); const R1 = Brush.rng(41 + G.match.round * 7 + st.fresh++), S = (k, y, n) => { for (let i = 0; i < n; i++) for (const s of [-1, 1]) for (let j = 0; j < 40; j++) { const x = CX + s * R1(40, 380); if (st.bake.every(b => Math.abs(b.x - x) > 34)) { st.bake.push({ k, x, y: y + R1(-12, 12), got: 0, r: R1(-0.5, 0.5) }); break; } } }; S('birds', 134, 1); S('gold', 34, 2); S('air', 78, 1); S('chilli', 70, 1); S('duck', 90, 1); }
@@ -178,7 +178,7 @@ MODES.pieeat = {
   step(dt) {
     const st = G.mst, P = PIE, R = st.R, e = st.e; this.world(st, dt); if (R.k === 'ride') P.ring(st, dt);
     for (const E of e) { P.step(st, E, dt, false); if (E.tw) P.tower(st, E, dt, false); }
-    if (R.k !== 'dunk' && R.k !== 'tower') { const [a, b] = e, need = R.sc * 22, d = b.x - a.x; if (Math.abs(d) < need) { const s = d < 0 ? -1 : 1, m = need - Math.abs(d), ka = a.dk > 0.5 ? 0.25 : 1, kb = b.dk > 0.5 ? 0.25 : 1; a.x = clamp(a.x - s * m * ka / (ka + kb), a.lo, a.hi); b.x = clamp(b.x + s * m * kb / (ka + kb), b.lo, b.hi); if (!(st.shT > 0) && Math.abs(a.v - b.v) > 200) { st.shT = 0.5; Sfx.play('pieShove'); FX.dust((a.x + b.x) / 2, P.TY - 40, 0, 4); } } st.shT = Math.max(0, (st.shT || 0) - dt); }
+    if (R.k !== 'dunk' && R.k !== 'tower') this.shoulder(st, dt);
     this.shots(st, dt);
     if (R.k === 'dunk') for (const E of e) { const q = st.pies.find(z => z.k === E.k); if (q.left < 0.045 && !q.slide) { E.pts = Math.max(E.pts, ++E.pi * 100); if (E.pi < 4) { E.dk = Math.min(E.dk, 0.4); E.happy = 0.7; Sfx.play('piePlate', 1 + E.pi * 0.12); FX.word(['', 'CLEAN PLATE!', 'TWO DOWN!', 'LAST PIE!'][E.pi], E.x, P.TY - 178, E.k ? '#a8d4ff' : '#ffc890', 32); st.pies[st.pies.indexOf(q)] = P.pie(['cherry', 'blue', 'custard', 'pumpkin'][E.pi], q.x, 214, 50, { k: E.k, slide: 1 }); st.cheer = 1; } } }
     if (R.k === 'giant') { P.flow(st.pies[0], dt); P.flow(st.pies[0], dt); }
@@ -186,6 +186,15 @@ MODES.pieeat = {
     if (R.k === 'last') { const q = st.pies[0], s = st.bake[0]; P.flow(q, dt); if (P.mean(q, s.x, 10) < s.y + 14) { const E = e.filter(z => z.dk > 0.5).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x))[0]; if (E && Math.abs(E.x - s.x) < 60) { s.got = 0.001; E.pts = 1000; } } }
     // is anyone full?
     const full = e.filter(E => E.pts >= R.goal - 0.01 || (E.tw && E.tw.n <= 0)), out = R.k === 'giant' && st.pies[0].left < 0.03; if (full.length || out) { const w = full.length === 1 ? full[0].k : Math.abs(e[0].pts - e[1].pts) < 0.5 ? -1 : e[0].pts > e[1].pts ? 0 : 1; this.end(st, w, ''); } this.pose(st); this.frame(st, dt);
+  },
+  // two at one table: they bump into each other, and whoever keeps on pushing squeezes past behind the other's back after half a second.
+  // (nobody can shut the other in at the end of the table)
+  shoulder(st, dt) {
+    const [a, b] = st.e, need = st.R.sc * 22, d = b.x - a.x, s = d < 0 ? -1 : 1, touch = Math.abs(d) < need + 3; st.shT = Math.max(0, (st.shT || 0) - dt);
+    if (st.past) { st.past.t -= dt; const E = st.past.E, o = st.e[1 - E.k], n = (o.x - E.x) * st.past.s; if (E.stun > 0 || E.dk > 0.5 || st.past.t <= 0 || n <= -need || (E.dir && E.dir !== st.past.s)) st.past = null; else return; }
+    for (const E of st.e) { const w = E.k ? -s : s; E.lean = touch && E.dir === w && E.dk < 0.3 && E.stun <= 0 ? (E.lean || 0) + dt : 0; if (E.lean > 0.5) { E.lean = 0; st.past = { E, s: w, t: 0.9 }; Sfx.play('pieShove'); return; } }
+    if (Math.abs(d) >= need) return; const m = Math.min(need - Math.abs(d), 700 * dt), ka = a.dk > 0.5 ? 0.25 : 1, kb = b.dk > 0.5 ? 0.25 : 1; a.x = clamp(a.x - s * m * ka / (ka + kb), a.lo, a.hi); b.x = clamp(b.x + s * m * kb / (ka + kb), b.lo, b.hi);
+    if (!(st.shT > 0) && Math.abs(a.v - b.v) > 200) { st.shT = 0.5; Sfx.play('pieShove'); FX.dust((a.x + b.x) / 2, PIE.TY - 40, 0, 4); }
   },
   end(st, w, why) {
     const E = st.e, gap = Math.abs(E[0].pts - E[1].pts) / st.R.goal; st.won = w; st.cheer = 1.6; st.gag = 0; PIEDraw.hush(); if (w >= 0) { hitStop(0.08); Sfx.play('pieBurp', w ? 0.8 : 1); E[w].happy = 9; E[w].stun = 0; E[w].air = 1; }
