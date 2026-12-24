@@ -876,13 +876,15 @@ function tthFinHints(st, dt) {
     else tthFinTip(st, cl, 'btn', tthFinBtnTip(cl, true), 4, { cpu: null });
   }
   // a climb that takes very long (time only counts while they play): gold grip, then sleepy gears and a stuck hand
+  // (a pair that needed all of it on one climb gets it much sooner on the next ones)
+  const soon = ph.takeTime ? 0.35 : 1;
   sec.T += dt;
-  if (sec.T >= K.gold.slowT && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
-  if (sec.T >= K.gold.slowT2 && !ph.gold.sleepy) { ph.gold.sleepy = true; ph.gold.hand = 2; tthHelp(st, 'Gold help: sleepy gears! One pull of the brake keeps them slow for a long time.'); }
+  if (sec.T >= K.gold.slowT * soon && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
+  if (sec.T >= K.gold.slowT2 * soon && !ph.gold.sleepy) { ph.gold.sleepy = true; ph.gold.hand = 2; tthHelp(st, 'Gold help: sleepy gears! One pull of the brake keeps them slow for a long time.'); }
   // no new height for a long while: the clockwork slows down, and a gold hint for whoever's turn it is
   const h = sec.base.y - tthFinFeet(Cl);
   if (h > sec.best + 12) { sec.best = h; sec.stuckT = 0; ph.goldAt = null; return; }
-  if ((sec.stuckT += dt) < K.gold.stuckT) return;
+  if ((sec.stuckT += dt) < K.gold.stuckT * soon) return;
   sec.stuckT = 0; sec.stuckN++;
   let id, text;
   if (ph.P[cl].on === sec.upper.plat) { id = cl; text = tthFinBtnTip(cl, Math.abs(sec.button.x - tthFinCx(Cl)) <= K.button.reach); ph.goldAt = { x: sec.button.x, y: sec.button.y - 70 }; }
@@ -894,7 +896,7 @@ function tthFinHints(st, dt) {
   }
   if (tthFinSolo(id)) { id = 1 - id; text = id === hd ? 'Hold ' + tthFinAct(hd) + ' at the lever when ' + NAMES[cl] + ' waits at a gear!' : 'Climb on: jump ' + tthKey(cl, 'jump') + ' from shelf to shelf!'; }
   if (ph.gold.mech < 2) {
-    ph.gold.mech++; ph.mechK = ph.gold.mech === 1 ? 0.55 : 0.3;
+    ph.gold.mech++; ph.mechK = ph.gold.mech === 1 ? 0.55 : 0.3; if (ph.gold.mech > 1) ph.takeTime = true;
     tthHelp(st, ph.gold.mech === 1 ? 'Gold help: the clockwork slows down!' : 'Gold help: sleepy clockwork! Take your time.', { id, hint: text, life: 5 });
   } else tthFinTip(st, id, 'gold', text, 0, { gold: true, life: 5, cpu: null });
 }
@@ -918,7 +920,7 @@ function tthFinSetup(st, Lv) {
   ph.P = [0, 1].map(() => ({ on: null, flingCD: 0, frozenT: 0 }));
   ph.k = 0; ph.sec = ph.c.secs[0]; ph.stage = 'climb';
   ph.holder = Lv && Lv.def && Lv.def.first === 1 ? 1 : 0;
-  ph.t = 0; ph.tm = 0; ph.tt = 0; ph.mechK = 1; ph.hello = false;
+  ph.t = 0; ph.tm = 0; ph.tt = 0; ph.mechK = 1; ph.hello = false; ph.takeTime = false;
   ph.grip = 1; ph.slip = false; ph.braking = false; ph.leverK = 0; ph.brakedOnce = false;
   ph.hand = { k: K.hand.startK, spin: 0, from: 0, tick: 0 };
   ph.rw = null; ph.trail = []; ph.trailT = 0; ph.catchT = 0;

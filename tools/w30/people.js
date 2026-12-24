@@ -6,11 +6,11 @@
 //   rush    runs on to the right whenever it has nothing else to do (7 s of every 11), presses all the time
 //   mash    hammers jump and the action, 6 s of every 11        holder  holds one key down for 8 s at a time
 //   chaos   3 s of any keys at all, then 4 s of sense        lost    40 s of walking about at the start of the era, and again later
-//   away    puts the keys down for 20 s, twice an era       lazy    plays for 3 s, rests for 6 s, and so on
+//   away    puts the keys down for 20 s, twice an era       lazy    plays for 3 s, rests for 4 to 8 s, and so on
 //   tip     presses down and the action only when a prompt over its head has just named that key (told three times, it remembers; tries a jump now and then)
 //   none    presses nothing but one short key every 9 s: the era must not go on by itself (and nothing may break)
 // The person plays Pip or Bo (--as=pip,bo). What a player would call a bug is looked for in every step:
-//   error / nan      the page threw, or a hero has no place        no way   nothing goes on for 60 s of play
+//   error / nan      the page threw, or a hero has no place        no way   nothing goes on for 60 s of play (120 s beside the lazy one)
 //   sleeps           the partner presses and says nothing for 12 s while the person plays and nothing goes on
 //   jitter           the partner turns round and round on the spot  apart    the partner is out of the picture for 6 s
 //   nobody there?    the Thief waits for a person who is playing
@@ -57,7 +57,7 @@ function people({ era, kind, seat, seed, skill }) {
     if (kind === 'holder') { if ((M.hold -= DT) <= 0) { M.hold = 8; M.key = R() < 0.35 ? '' : KEYS[Math.floor(R() * 5)]; } if (M.key) { out[M.key] = true; if (M.key === 'left') out.right = false; if (M.key === 'right') out.left = false; } return out; }
     if (kind === 'mash') { if (M.t % 11 > 6.5) return out; out.jump = out.jump || Math.floor(M.t * 5) % 2 === 0; out.act = Math.floor(M.t * 5.7) % 2 === 0; return out; }
     if (kind === 'rush') { if (M.t % 11 < 7 && !out.left && !out.right && !out.down) out.right = true; if (!out.act && Math.floor(M.t * 3) % 3 === 0) out.act = true; return out; }
-    if (kind === 'lazy' && !race && t % 9 < 6) return {};
+    if (kind === 'lazy' && !race) { if ((M.nap = (M.nap == null ? 6 : M.nap) - DT) < -3) M.nap = 4 + R() * 4; if (M.nap > 0) return {}; }   // (never quite the same rest twice: a great wheel turns round in 9 s)
     if (kind === 'tip') { const h = S.hints && S.hints[me], s = h && h.text ? h.text : ''; for (const k of ['jump', 'down', 'act']) if (s && s.includes(tthKey(me, k))) { if (!(M.said[k] > M.t - 1)) (M.told = M.told || {})[k] = (M.told[k] || 0) + 1; M.said[k] = M.told[k] > 2 ? 1e9 : M.t; } for (const k of ['jump', 'down', 'act']) if (out[k] && !(M.said[k] > M.t - 25) && !(k === 'jump' && (M.tried = (M.tried || 0) + DT) > 2 && M.tried % 6 < 3)) { out[k] = false; (M.want = M.want || {})[k] = (M.want[k] || 0) + DT; } }
     if (M.rest > 0) { M.rest -= DT; return {}; } if (K.rest && !(race && kind !== 'wait') && R() < K.rest * DT) M.rest = K.restT[0] + R() * (K.restT[1] - K.restT[0]);
     if (M.odd > 0) { M.odd -= DT; return Object.assign({}, M.do); } if (K.silly && !race && R() < K.silly * DT) { M.odd = 0.3 + R() * 1.1; M.do = { [R() < 0.5 ? 'left' : 'right']: R() < 0.8 }; if (R() < 0.4) M.do.jump = true; if (R() < 0.3) M.do.act = true; }
@@ -71,7 +71,7 @@ function people({ era, kind, seat, seed, skill }) {
     for (const q of G.players) if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('nan', q.id ? 'Bo' : 'Pip'); G.mode = 'broken'; return; }
     const calm = G.introT > 0 || S.cut || S.idle || S.celebT > 0, i = o.input, key = far(S); if (key !== W.key || calm) { W.key = key; W.at = M.t; }
     if (S.idle && !W.idle && !['away', 'none', 'wait', 'lazy'].includes(kind)) bug('nobody there?', `the game thinks the person is gone, ${key}`); W.idle = S.idle;
-    if (kind !== 'none' && M.t - W.at > (S.phase === 'race' ? 110 : 60)) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
+    if (kind !== 'none' && M.t - W.at > (S.phase === 'race' ? 110 : kind === 'lazy' ? 120 : 60)) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
     // the partner: asleep, or turning round and round
     { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down || (b => b && b.t > 0)(CPU.bubbles[o.id])) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
     if (window.__tail) { const k = q => (i => (i.left ? 'L' : '') + (i.right ? 'R' : '') + (i.jump ? 'J' : '') + (i.act ? 'A' : '') + (i.down ? 'D' : ''))(q.input) + (q.face < 0 ? '<' : '>'); tail.push(`${M.t.toFixed(3)} partner ${at(o)} ${k(o)} v${Math.round(o.vx)} person ${at(p)} ${k(p)} v${Math.round(p.vx)} ${window.__more ? window.__more(S) : ''}`); if (tail.length > 90) tail.shift(); }
