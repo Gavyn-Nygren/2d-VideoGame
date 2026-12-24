@@ -52,7 +52,8 @@ function ironThumbRound(st, first) {
 const ironThumbPivot = (ph, id) => IRONTHUMB.pivot[id] + (id ? -1 : 1) * ph.th[id].lean * 0.8;
 // the gap the slam must cross (smaller when either leans in)
 const ironThumbGap = ph => IRONTHUMB.dist - ph.th[0].lean - ph.th[1].lean;
-function ironThumbSay(st, text, x, y, size = 30, fill) { ironWord(st, text, x, y, size, { life: 1.1, rise: 16, fill }); }
+// (a new word takes the place of the last one there: ONE! never lies on top of PIN!)
+function ironThumbSay(st, text, x, y, size = 30, fill) { st.words = st.words.filter(q => Math.hypot(q.x - x, q.y - y) > 60); ironWord(st, text, x, y, size, { life: 1.1, rise: 16, fill }); }
 
 function ironThumbStep(st, dt) {
   const ph = st.ph, K = IRONTHUMB, ps = G.players;

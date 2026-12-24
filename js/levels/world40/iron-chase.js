@@ -364,7 +364,7 @@ function ironChaseTowStep(st, dt) {
   // the whip: every stride (the obstacles are placed clear of the arcs)
   if ((tw.whipT -= dt) <= 0) {
     tw.whipT += K.stride;
-    tw.whips++; { Sfx.play('ironchaseChainWhip'); ironWord(st, 'WHIP!', c.x + 40, gy - 120, 22, { life: 0.8 }); for (const p of ps) { p.vy = -K.tow.whipVy; p.grounded = false; p.whipTop = false; } }
+    tw.whips++; { Sfx.play('ironchaseChainWhip'); ironWord(st, 'WHIP!', c.x - 190, gy - 150, 22, { life: 0.8 }); for (const p of ps) { p.vy = -K.tow.whipVy; p.grounded = false; p.whipTop = false; } }
   }
   ps.forEach((p, k) => {
     const lead = k === ph.towLead ? 0 : 1;
@@ -372,7 +372,7 @@ function ironChaseTowStep(st, dt) {
     // ▲ hops (and once, at the top of a whip, a higher lift), ▼ ducks
     const inp = st.idle ? NO_INPUT : p.input;
     if (p.grounded && (p.pendingJump || inp.jump)) { p.vy = -K.tow.hopVy; p.grounded = false; p.pendingJump = false; Sfx.play('jump', p.id); }
-    if (!p.grounded && !p.whipTop && Math.abs(p.vy) < 170 && (p.pendingJump || inp.jump) && p.y + p.h < gy - 90) { p.vy -= K.tow.topVy; p.whipTop = true; p.pendingJump = false; ironPop(st, p.x + p.w / 2, p.y - 6, 'UP!', { size: 12 }); }
+    if (!p.grounded && !p.whipTop && Math.abs(p.vy) < 170 && (p.pendingJump || inp.jump) && p.y + p.h < gy - 90) { p.vy -= K.tow.topVy; p.whipTop = true; p.pendingJump = false; }
     p.pendingJump = false;
     p.vy = Math.min(p.vy + PHYS.g * dt, PHYS.maxFall);
     p.y += p.vy * dt;

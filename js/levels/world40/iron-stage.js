@@ -68,7 +68,13 @@ const IS = {
     for (const q of st.stars) { const k = q.t / 0.6, L = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.3, r0 = 9 + k * 20, r1 = r0 + 11 * (1 - k); L.push([q.x + Math.cos(a) * r0, q.y + Math.sin(a) * r0, q.x + Math.cos(a) * r1, q.y + Math.sin(a) * r1]); } Quill.lines(ctx, L, 4 * (1 - k) + 0.6, 'rgba(253,247,230,0.95)', { wob: 0 }); Quill.lines(ctx, L, 2 * (1 - k) + 0.4, IW.INK, { wob: 0 }); }
     for (const q of st.words) if (!q.screen) this.word(q); if (!end) for (const p of G.players) if (p.alive && st.warn[p.id] > 0) IC.word('!', p.x + p.w / 2, p.y - 20 - Math.abs(Math.sin(G.clock * 12)) * 6 - ironHeadLift(st, p), 26, { fill: 'red' });
   },
-  word(q) { const k = q.t / q.life, s = (q.pop ? 0.55 + 0.45 * Math.min(1, q.t / 0.1) + 0.12 * Math.max(0, 1 - Math.abs(q.t - 0.12) / 0.08) : 1) + q.grow * Math.min(1, q.t / 0.25), a = Math.min(1, (q.life - q.t) / 0.25); if (a > 0) IC.word(q.text, q.x, q.y - k * q.rise, q.size * s, { rot: q.rot - (Cam.roll && !q.screen ? Cam.roll : 0), a, fill: q.fill }); },
+  // (a word near the edge of the picture moves in, clear of the counters along the top)
+  word(q) {
+    const k = q.t / q.life, s = (q.pop ? 0.55 + 0.45 * Math.min(1, q.t / 0.1) + 0.12 * Math.max(0, 1 - Math.abs(q.t - 0.12) / 0.08) : 1) + q.grow * Math.min(1, q.t / 0.25), a = Math.min(1, (q.life - q.t) / 0.25); if (a <= 0) return;
+    let x = q.x, y = q.y - k * q.rise; const vw = W / Cam.z, vh = H / Cam.z, hw = Math.min(vw / 2 - 12, q.text.length * q.size * s * 0.44 + 14), hh = q.size * s;
+    if (!q.screen && x > Cam.x - 80 && x < Cam.x + vw + 80 && y > Cam.y - 80 && y < Cam.y + vh + 80) { x = clamp(x, Cam.x + hw + 12, Cam.x + vw - hw - 12); y = clamp(y, Cam.y + hh + 46 / Cam.z, Cam.y + vh - 24); }
+    IC.word(q.text, x, y, q.size * s, { rot: q.rot - (Cam.roll && !q.screen ? Cam.roll : 0), a, fill: q.fill });
+  },
   print(st) {
     if (st.impact && !reduceMotion && !this.end(st)) { ctx.save(); ctx.globalAlpha = 0.86; IW.put(IC.impact(), W / 2, H / 2, 0, 1, 1); ctx.restore(); if (st.impact.word) IC.word(st.impact.word, W / 2, H / 2 + 14, 84, { rot: -0.06, fill: 'cream' }); }
     IW.put(IC.frame(), 0, 0);
@@ -78,11 +84,12 @@ const IS = {
   icon: {
     rivet(c) { c.save(); c.scale(0.62, 0.62); blitOn(c, IC.rivetSp()); c.restore(); },
     clang(c) { c.save(); c.scale(0.8, 0.8); c.lineJoin = 'round'; c.fillStyle = '#e9dcbc'; c.strokeStyle = '#2a1f1a'; c.lineWidth = 1.8; c.beginPath(); for (let i = 0; i < 12; i++) { const a = i * 0.5236 - 0.3, r = i % 2 ? 6 : 11.5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); c.restore(); },
-    core(c) { c.save(); c.fillStyle = '#f7c548'; c.strokeStyle = '#2a1f1a'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, 8, 0, 6.3); c.fill(); c.stroke(); c.beginPath(); c.arc(0, 0, 4, 0, 6.3); c.fillStyle = '#fff3c4'; c.fill(); c.stroke(); c.restore(); },
+    // the core they are after: the boiler's, the heart, the bulb
+    cores: [0, 1, 2].map(k => c => { c.save(); c.scale(0.4, 0.4); blitOn(c, IC.coreSp(k)); c.restore(); }),
   },
   hud(st) {
     const ph = ironPh(st), end = this.end(st), cut = st.cut && st.cut.kind === 'leave' ? st.cut : null, k = cut ? clamp((cut.t - IRON.leaveT + 1.15) / 0.95, 0, 1) : 0, busy = k > 0.2 || st.arriveT > 0.5 || end;
-    if (!busy) { Lens.time(!!st.idle || !!st.part.versus); let n = 0; const cl = ironClangN(st); if (st.phaseNo >= 3 && !st.part.versus) HUD.count(n++, this.icon.core, st.cores, 3); if (!st.part.versus) HUD.count(n++, this.icon.rivet, st.rivets[st.phaseNo] || 0, st.part.rivets); if (cl) HUD.count(n++, this.icon.clang, cl); }
+    if (!busy) { Lens.time(!!st.idle || !!st.part.versus); let n = 0; const cl = ironClangN(st); if (st.phaseNo >= 3 && !st.part.versus) HUD.count(n++, this.icon.cores[Math.min(2, st.cores)], st.cores, 3); if (!st.part.versus) HUD.count(n++, this.icon.rivet, st.rivets[st.phaseNo] || 0, st.part.rivets); if (cl) HUD.count(n++, this.icon.clang, cl); }
     if (!end) { ironCall(ph, 'hud', st); if (G.introT <= 0 && !st.cut && st.arriveT <= 0.1 && !st.idle) { const A = ironCall(ph, 'asks', st); if (A) A.forEach((q, id) => { if (!q || !q[0] || !G.players[id].alive) return; const p = G.players[id]; HUD.prompt(id, q[0], q[1] || '', Object.assign({ at: this.at(p.x + p.w / 2, p.y - ironHeadLift(st, p)), flip: p.h + 6 }, q[2])); }); } }
     if (st.say && G.introT <= 0 && st.arriveT <= 0.3) this.say(st, k);
     if (st.idle && !st.cut) this.line('The Colossus is winding down. Press anything to wind it up!', W / 2, H - 46, 15, {});
