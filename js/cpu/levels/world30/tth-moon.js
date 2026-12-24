@@ -24,7 +24,8 @@
    - It cannot burn without fuel in the ready tank: then it says "Pump, please!" and waits (it falls), so it never
      clears anything without the engineer. With nothing to grab and empty pods it asks for fuel cells.
    ENGINEER (tthMoonBrainEngineer)
-   - Pump: one press when the ready tube has room for a whole stroke (never in the red top, so it does not spill),
+   - Pump (not while the pilot only burns to hover or climb for 2.6 s: then it says "Let her sink" and keeps the fuel
+     back until the lander goes down): one press when the ready tube has room for a whole stroke (never in the red top, so it does not spill),
      at most every 0.42 s: a steady human rhythm.
    - Arm: it swings toward the nearest fuel cell coming up (seen 0.14 s late) and presses when the cell lights up
      at the claw (0.12 s after it lights). With no cell around it parks the arm out to the side.
@@ -149,17 +150,24 @@ function tthMoonBrainEngineer(bst, p, o, dt, info, S) {
   if (best) { want = clamp(Math.atan2(best.x - pv.x, -(best.y - pv.y)), -K.arm.max, K.arm.max); bst.park = want > 0 ? 1.45 : -1.45; }
   const seen = cpuLag(bst, 'aim', want, 0.14), da = seen - A.a;
   if (da > 0.08) out.right = true; else if (da < -0.08) out.left = true;
+  // a pilot who burns and burns goes nowhere: then it keeps the fuel back until the lander sinks again (never where
+  // hovering is right: at a geyser, in the beacon's ring or over the ground)
+  const L = ph.L, g = tthMoonNextGate(ph), bc = ph.beacons[ph.stretch];
+  const wait = (g && g.s === ph.stretch && g.gey && g.top - L.y < 260) || (bc && !bc.got && Math.abs(L.y - bc.y) < 130) || ph.ground - L.y < 330;
+  if (wait || L.vy > 45) bst.upT = 0; else if (L.vy < 14 && (o.input.jump || o.input.act)) bst.upT = (bst.upT || 0) + dt;
+  const save = bst.upT > 2.6;
   // one button: grab when a cell is at the claw, else pump when the tube has room for a whole stroke
   bst.cool = Math.max(0, (bst.cool || 0) - dt);
   const lit = ph.reachCell && tthMoonCanStow(ph, ph.reachCell);
   const litT = cpuFor(bst, 'lit', !!lit, dt);
   if (bst.cool <= 0) {
     if (lit) { if (litT > 0.12) { out.act = true; bst.cool = 0.3; } }
-    else if (F.ready <= K.ready.cap - K.ready.stroke && tthMoonPods(ph) > 0.05 && F.strokeT <= 0) { out.act = true; bst.cool = 0.42; }
+    else if (!save && F.ready <= K.ready.cap - K.ready.stroke && tthMoonPods(ph) > 0.05 && F.strokeT <= 0) { out.act = true; bst.cool = 0.42; }
   }
   // tell the pilot where the fuel is when it runs low
   if (tthMoonFuel(ph) < 5 && best && !best.gold && bd > 150) tthBrainSay(bst, p, 'fuel', 'Fuel on the ' + (best.x < ph.L.x ? 'left' : 'right') + '! Fly close!', 8);
   else if (tthMoonFuel(ph) < 1 && !best) tthBrainSay(bst, p, 'dry', 'We need a fuel cell!', 8);
+  else if (save) tthBrainSay(bst, p, 'save', 'Save the fuel! Let her sink a bit.', 8);
   else if (ph.L.vy > K.bumpV + 40 && F.ready > 1) tthBrainSay(bst, p, 'fast', 'Too fast! Burn!', 9);
   return out;
 }

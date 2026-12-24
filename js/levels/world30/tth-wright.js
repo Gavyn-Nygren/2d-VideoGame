@@ -62,7 +62,8 @@
      too-fast taps are just ignored, climbing is 30 % faster and heats less).
    - 2 seagull / sandbag hits in a flight (or 3 in the era): gold arrows show the safe way past, the hit zones shrink
      and the bell reaches further.
-   - TTHWRIGHT.catch.goldT s into the catch: the Thief holds still and the grab zone grows.
+   - TTHWRIGHT.catch.goldT s into the catch: the Thief holds still and the grab zone grows; after goldT2 s he floats
+     at the Flyer's own height and the ring keeps what it has.
    Fairness: 1.6 s of grace after every pop-back and take-off (no gusts, no hits); bumps have the core's safe time;
    after a pop-back the hazards behind the flag come again in the same places.
 
@@ -103,7 +104,7 @@ const TTHWRIGHT = {
   gulls: { v: 40, w: 150, hi0: 120, hi1: 306, loGap: 14, loH: 135, warn: 0.9, slack: 8 },
   bag: { hang: 0.7, vy0: 30, vy1: 150 },
   // the catch: he hangs at px + dx, his machine's bottom at y0 +- amp; the Flyer belongs dy under it (+- win), level
-  catch: { dx: 59, dy: 104, y0: 258, amp: 22, w: 0.8, win: 26, fill: 2.2, drain: 0.2, goldT: 14, goldWin: 40, goldLevel: 0.45, gustT: 3.4, gustK: 0.7 },
+  catch: { dx: 59, dy: 104, y0: 258, amp: 22, w: 0.8, win: 26, fill: 2.2, drain: 0.2, goldT: 14, goldT2: 34, goldWin: 40, goldLevel: 0.45, gustT: 3.4, gustK: 0.7 },
   // gold help: wing / wing2 scrapes since the last flag (or wingAll / wingAll2 in the whole era); sand bumps and
   // engine-outs in a flight (or sandAll in the era); floodings; gull / bag hits in a flight (or hitsAll in the era)
   gold: { wing: 2, wing2: 4, wingAll: 3, wingAll2: 5, sand: 2, sandAll: 3, flood: 2, hits: 2, hitsAll: 3, climbK: 1.3 },
@@ -419,7 +420,10 @@ function tthWrightThief(st, dt) {
   if (ph.got) { tx = 800; ty = 216; pose = c.moodT > 0 ? 'shock' : 'sulk'; flame = 0.7; rate = 1.8; }
   else if (ph.catch) {
     const CK = K.catch;
-    if (ph.mode !== 'grab') T.cy = CK.y0 + Math.sin(ph.catch.t * CK.w) * CK.amp * (ph.gold.catch ? 0.15 : 1);
+    if (ph.mode !== 'grab') {
+      if (ph.gold.catch > 1) T.cy = approach(T.cy, clamp(ph.y - CK.dy, CK.y0 - 60, CK.y0 + 34), 45 * dt);   // (out of puff: he sinks to the Flyer's height)
+      else T.cy = CK.y0 + Math.sin(ph.catch.t * CK.w) * CK.amp * (ph.gold.catch ? 0.15 : 1);
+    }
     tx = K.px + CK.dx; ty = T.cy; claw = 1; rate = 2.4; pose = 'dizzy'; flame = 0.25 + (Math.sin(ph.t * 23) > 0.3 ? 0.5 : 0);
   } else if (g) {
     if (g.kind === 'down') { ty = 192; pose = 'point'; flame = g.tel > 0 ? 1.2 : 1.6; }
@@ -689,11 +693,12 @@ function tthWrightCatch(st, dt) {
   const ph = st.ph, K = TTHWRIGHT, CK = K.catch, c = ph.catch, T = ph.th;
   c.t += dt;
   if (!ph.gold.catch && c.t > CK.goldT) { ph.gold.catch = 1; tthHelp(st, 'Gold help: the Thief holds still, and the catch ring is bigger.'); }
+  else if (ph.gold.catch === 1 && c.t > CK.goldT2) { ph.gold.catch = 2; tthHelp(st, 'Gold help: his jet is out of puff. He floats right over the Flyer, and the ring never fades!'); }
   const win = ph.gold.catch ? CK.goldWin : CK.win, lvl = ph.gold.catch ? CK.goldLevel : K.tilt.level, dy = ph.y - (T.cy + CK.dy);
   c.near = Math.abs(T.x - (K.px + CK.dx)) < 14;
   c.inY = Math.abs(dy) <= win; c.inTilt = Math.abs(ph.tilt) <= lvl;
   const ok = c.near && c.inY && c.inTilt && !ph.down, was = c.fill;
-  c.fill = clamp(c.fill + (ok ? dt / CK.fill : -CK.drain * dt), 0, 1.3);
+  c.fill = clamp(c.fill + (ok ? dt / CK.fill : ph.gold.catch > 1 ? 0 : -CK.drain * dt), 0, 1.3);
   if (ok && Math.floor(c.fill * 5) > Math.floor(was * 5) && c.fill < 1) Sfx.play('tthTick');
   if (was < 1 && c.fill >= 1) { Sfx.play('tthDing'); tthHint(st, ph.eng, 'Grab it! ' + tthKey(ph.eng, 'act'), { cpu: 'Grabbing it!', gold: true, life: 2.4 }); }
   if (!c.near || ph.down) return;

@@ -58,6 +58,7 @@
      3 times "Wings tired!"           "Gold beat!": a gold dot on the wing meter lights when to flap; quicker refill.
      7 times "Wings tired!"           "Gold wings!": the wings never tire again (a too-early press just does nothing),
                                       so a young kid who mashes the button can fly too.
+     gold.windT s in one stretch      "Gold tail wind!": the machine keeps its speed and its lift longer after a beat.
      2 pigeon bumps                   smaller flocks.
      chase.goldAfter s of chase with the meter under half   a wider gold slipstream that never drains.
      2 missed dives                   "Gold claw!": the plans case is much easier to grab; after 4 a bigger gold claw;
@@ -87,7 +88,7 @@ const TTHVINCI = {
   perch: { reach: 430, v: 200, sayAt: 0.35, ready: 0.9 },
   chase: { near: 70, far: 320, tol: 58, need: 7, drain: 0.05, v: 218, gap: 250, pull: 40, weaveA: 44, weaveT: 3.6, maxVy: 115, open: 7150,
     diveV: 150, diveSlow: 70, diveFade: 14, diveHold: 4, diveY: 345, diveGap: 330, grab: 46, goldGrab: 80, goldGrab2: 130, magnet: 56, goldAfter: 24, goldTol: 92 },
-  gold: { hits: 2, shrink: 45, ground: 3, tired: 3, tired2: 7, birds: 2, dive: 2, dive2: 4, dive3: 6 },
+  gold: { windT: 80, windK: 0.5, windLift: 1.8, hits: 2, shrink: 45, ground: 3, tired: 3, tired2: 7, birds: 2, dive: 2, dive2: 4, dive3: 6 },
   close: 20, lantern: 28, domeBase: 446,
 };
 /* The hand-made course: three stretches. x is counted from the stretch's start (the tower it took off from).
@@ -354,7 +355,7 @@ function tthVinciGroundBump(st, land) {
   g.vy = -K.groundPop; g.liftT = Math.max(g.liftT, 0.75); g.v *= K.groundSlow; g.air = 0; g.spin = 0.25;
   if (ph.chase && ph.chase.phase === 'dive') { tthVinciDiveMiss(st); return; }
   if (++ph.groundHits === K.gold.ground) {
-    ph.liftK = 1.4;
+    ph.liftK = Math.max(ph.liftK, 1.4);
     tthHelp(st, 'Gold feathers! Every wingbeat lifts for longer now.', { id: 1 - ph.flap, hint: 'Hold ' + tthKey(1 - ph.flap, 'up') + ' to climb' });
   } else tthVinciTip(st, 1 - ph.flap, 'pull', 'Nose up! Hold ' + tthKey(1 - ph.flap, 'up'), { cpu: 'Nose up!' }, 4);
 }
@@ -485,13 +486,18 @@ function tthVinciFly(st, dt) {
   if (ph.inUp && !ph.said.up) { ph.said.up = true; tthNews(st, 'Warm air rises: let it carry you up!', false, 3.5); Sfx.play('tthVinciWind'); }
   if (ph.inGust && !ph.said.gust) { ph.said.gust = true; tthVinciTip(st, S.id, 'gust', 'A storm gust! Hold ' + tthKey(S.id, 'up'), { cpu: 'A gust! Nose up!' }, 8); Sfx.play('tthVinciWind'); }
   g.vy = approach(g.vy, ty, K.accY * dt);
-  g.v -= K.drag * g.v * dt;
+  g.v -= K.drag * (ph.windGold ? K.gold.windK : 1) * g.v * dt;
   if (steer < 0) g.v -= (lift ? K.upSlow : K.flareSlow) * dt; else if (steer > 0) g.v += K.diveAcc * dt;
   if (ph.chase && ph.chase.in) g.v += K.chase.pull * dt;
   g.v = clamp(g.v, 0, K.vMax);
   g.x += g.v * dt; g.y += g.vy * dt;
   if (g.y < K.top) { g.y = K.top; if (g.vy < 0) g.vy = 0; }
   g.pitch = approach(g.pitch, clamp(g.vy / 520, -0.4, 0.45), dt * 2.6);
+  // a stretch that takes this long (most take 40 to 55 s): a gold tail wind carries the machine between the beats
+  if (!ph.windGold && !ph.chase && st.phT - ph.stageT0 > K.gold.windT) {
+    ph.windGold = true; ph.liftK = Math.max(ph.liftK, K.gold.windLift);
+    tthHelp(st, 'Gold tail wind! Every wingbeat carries you further now.', { id: F.id, hint: 'Flap! Tap ' + tthKey(F.id, 'act') });
+  }
   // no lift for a while: tell the flapper
   g.noLiftT = lift ? 0 : g.noLiftT + dt;
   if (g.noLiftT > 0.7) tthVinciTip(st, F.id, 'flap', 'Flap! Tap ' + tthKey(F.id, 'act'), { cpu: g.tired > 0 ? 'Wings tired...' : 'Flap, flap!' }, 3.5);
@@ -737,7 +743,7 @@ function tthVinciSetup(st, L) {
   ph.perch = { x: K.start.x, y: K.start.y, t: 0, rest: false, said: true, ready: false };
   ph.app = null; ph.chase = null; ph.seat = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   ph.tips = {}; ph.said = {}; ph.fx = [];
-  ph.tiredN = 0; ph.beatGold = false; ph.wingGold = false; ph.liftK = 1; ph.groundHits = 0; ph.birdHits = 0; ph.flockR = K.flock.r;
+  ph.tiredN = 0; ph.beatGold = false; ph.wingGold = false; ph.windGold = false; ph.liftK = 1; ph.groundHits = 0; ph.birdHits = 0; ph.flockR = K.flock.r;
   ph.shooCd = 0; ph.tootT = 0; ph.pointT = 0; ph.looseT = 0; ph.leoT = 0; ph.wonT = 0;
   ph.streak = 0; ph.streakT = 0; ph.pi = 0; ph.got = 0; ph.minX = 0; ph.steer = 0; ph.noSteerT = 0; ph.inUp = false; ph.inGust = false;
   Object.assign(tthStats(st), { pages: 0, of: ph.c.pages.length, flaps: 0, tired: 0, close: 0, shoos: 0, stretch: [], diveMiss: 0 });

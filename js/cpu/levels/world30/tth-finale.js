@@ -15,7 +15,8 @@
      that starts at the last moment; once the climber rides, it holds on to the end. After a slip it lets go and waits
      for gripGo. When the lever winds up a KICK (climbs 5-6) it lets go until the kick is over, then grabs again. It
      reacts TTHFINB.react (0.15 s) late, like a person. A bubble aimed at the lever: it steps to the other side of the
-     lever (still in reach) instead of jumping, because a jump would let go of the brake.
+     lever (still in reach) instead of jumping, because a jump would let go of the brake. While the climber only
+     walks about on the deck it pulls the brake for a second now and then, to show what it does.
    CLIMBER (tthFinBrainClimb): follows the clockwork in order (sec.els, then the hatch, then the button). From where it
      stands it walks to the edge nearest the next thing, looks for a moment after every landing (look) and looks
      ahead: tthFinBrainSim plays a full jump forward (with its own reaction time and the next thing moving the way it
@@ -122,11 +123,12 @@ function tthFinBrainSim(ph, p, from, q, lead) {
 const TTHFINB_REC = new Int8Array(64);                // the steering of the last simulated jump, step by step (TTHFINB_REC.n steps)
 const TTHFINB_TMP_A = { x: 0, y: 0, w: 0, solid: true, warn: false };
 // a live bubble whose ring covers p (so p would be frozen when it lands), or null
-function tthFinBrainThreat(ph, p) {
+// (x: would it cover p if p stood there?)
+function tthFinBrainThreat(ph, p, x = cpuCx(p)) {
   const K = TTHFIN.bub;
   for (const b of ph.bubs) {
     if (b.dud || b.gone) continue;
-    if (Math.abs(cpuCx(p) - b.tx) < K.rx + 5 && Math.abs(cpuCy(p) + G.mst.cam.y - b.ty) < K.ry + 6) return b;
+    if (Math.abs(x - b.tx) < K.rx + 5 && Math.abs(cpuCy(p) + G.mst.cam.y - b.ty) < K.ry + 6) return b;
   }
   return null;
 }
@@ -146,7 +148,7 @@ function tthFinBrainNeed(bst, ph, cl, dt) {
 
 // the thing after what a player stands on, in the order of the climb (or null)
 function tthFinBrainNext(ph, on) {
-  const sec = ph.sec, i = on === sec.base.plat || on.kind === 'lift' ? -1 : on.el && on.el.sec === ph.k ? sec.els.indexOf(on.el) : -2;
+  const sec = ph.sec, i = tthFinOnDeck(ph, on) || on.kind === 'lift' ? -1 : on.el && on.el.sec === ph.k ? sec.els.indexOf(on.el) : -2;
   return i >= -1 && on.kind !== 'peg' ? sec.els[i + 1] || null : null;
 }
 /* ---------- the holder ---------- */
@@ -155,7 +157,7 @@ function tthFinBrainHold(bst, p, o, dt, info, S, out) {
   // back on the deck first (a holder who wandered up the clockwork)
   let gx = lv.x;
   const th = tthFinBrainThreat(ph, p);
-  if (th) { bst.side = lv.x - th.tx >= 0 ? 1 : -1; bst.sideT = 0.5; }
+  if (th) { if (!(bst.sideT > 0)) bst.side = lv.x - th.tx >= 0 ? 1 : -1; bst.sideT = Math.max(0.3, th.fly - th.t + 0.15); }   // (one side, until it has popped)
   if (bst.sideT > 0) { bst.sideT -= dt; gx = lv.x + bst.side * (K.lever.reach - 6); }
   tthFinBrainWalk(bst, out, p, gx, bst.sideT > 0 ? 3 : 8, dt);
   const at = p.grounded && P.on === sec.base.plat && Math.abs(cpuCx(p) - lv.x) <= K.lever.reach;
@@ -181,7 +183,12 @@ function tthFinBrainHold(bst, p, o, dt, info, S, out) {
   want = tthBrainLate(bst, 'brake', want, B.react);
   if (ph.slip) want = false;
   if (at && want) out.act = true;
+  // a climber who walks about on the deck: show what the brake does for a moment, now and then, and say where to go
+  const idleUp = tthFinBrainFeet(o) > sec.base.y - 110 && !(oon && oon.el) && !need && !ph.kick;
+  bst.showT = idleUp ? (bst.showT || 0) + dt : 0;
+  if (at && !want && !ph.slip && bst.showT > 6 && bst.showT % 6 < 1 && ph.grip > B.gripGo) out.act = true;
   // talk (1-player mode only)
+  if (bst.showT > 6) tthBrainSay(bst, p, 'climb', 'Climb up the clockwork! I brake.', 9);
   if (!bst.hello) { bst.hello = true; tthBrainSay(bst, p, 'job', 'I brake! You climb!', 30); }
   else if (lockTeeth && want) tthBrainSay(bst, p, 'teeth', 'I lock the teeth for you!', 9);
   else if (need && !want && bst.rest) tthBrainSay(bst, p, 'rest', ph.slip ? 'Oops, slipped! One moment...' : 'Resting my grip... one moment!', 7);
@@ -257,7 +264,7 @@ function tthFinBrainClimb(bst, p, o, dt, info, S, out) {
     const cand = Math.abs(gx - th.tx) >= K.bub.rx + 6 ? gx : (a >= x0 && (b > x1 || Math.abs(a - cx) < Math.abs(b - cx))) ? a : b <= x1 ? b : null;
     if (cand != null) gx = cand;
     else if (rem < 0.3 && rem > 0.1) out.jump = true;
-  }
+  } else if (Math.abs(gx - cx) > 3 && tthFinBrainThreat(ph, p, gx)) gx = cx;      // out of the ring: wait there until it has popped
   tthFinBrainWalk(bst, out, p, gx, 3, dt);
   return out;
 }

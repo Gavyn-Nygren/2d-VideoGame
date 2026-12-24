@@ -66,6 +66,8 @@
    - Both tanks empty for 2.2 s: the Thief tosses a GOLD fuel cell that floats along right beside the arm until it
      is grabbed (3 s into each pod). It still needs the engineer's arm and button, so nobody is carried.
    - 4 bonks (rocks / walls) in one stretch: "Gold bumpers" (bumps only count above 150 px/s and bounce less).
+   - 80 s in one stretch: "Gold guide beam" (it draws the lander to the next gap, ring or pad; the engine brakes but
+     hardly climbs; off a rock it hops by itself). The rings and the pad still need both players.
    - 3 geyser blasts: "Sleepy geysers" (they rest 5 s).
    - 2 missed beacons: "Gold beam" (zone 150 x 110, 115 px/s). 4 misses: the "Gold tractor beam": the pop-back is
      only 150 px up, the beam lets the lander sink slowly to the ring and holds it there, and the ring fills while
@@ -101,6 +103,7 @@ const TTHMOON = {
   r: 42, foot: 46, camY: 205, xMin: 62, xMax: W - 62, startY: 205,
   bumpV: 105, bounceV: 95, softBumpV: 150, softBounceV: 55, goldBumps: 4, close: 95, streakV: 125,
   seat: [{ x: -19, y: -9 }, { x: 19, y: -9 }], seatS: 0.82,
+  guide: { t: 80, pull: 110, maxRise: 26, hop: 95 },   // gold help after t s in one stretch (they take 35 to 50 s)
   // fuel, in seconds of burn
   ready: { cap: 3.2, start: 0.9, stroke: 1, strokeT: 0.3, full: 0.45, spill: 0.6, goldSpills: 3 },
   pod: { cap: 6, start: 3, beacon: 3, cell: 3, dead: 0.5, tilt: 0.11 },
@@ -249,7 +252,7 @@ function tthMoonSetup(st, Lv) {
   ph.F = { ready: K.ready.start, pod: [K.pod.start, K.pod.start], strokeT: 0, spillT: 0 };
   ph.arm = { a: 0.7, grabT: 0 }; ph.pv = { x: 0, y: 0 }; ph.claw = { x: 0, y: 0 }; ph.reachCell = null;
   ph.cells = []; ph.cellT = K.cell.first; ph.cellN = 0; ph.missN = 0; ph.magnet = false; ph.valve = false; ph.spillN = 0;
-  ph.soft = false; ph.bumpN = 0; ph.geyN = 0; ph.sleepy = false; ph.dryT = 0; ph.dryN = 0;
+  ph.soft = false; ph.guide = false; ph.guideT = 0; ph.bumpN = 0; ph.geyN = 0; ph.sleepy = false; ph.dryT = 0; ph.dryN = 0;
   ph.nudgeT = K.nudge.first; ph.nudge = null; ph.sayT = 9; ph.sayN = 1; ph.intro = 0;
   ph.dock = null; ph.down = null; ph.land = { tries: 0, gold: 0 }; ph.sT0 = 0;
   ph.flag = { state: 'held', x: 0, y: 0, x0: 0, y0: 0, u: 0, rot: 0, plant: 0, hold: [false, false] }; ph.cflag = null; ph.pt = 0;
@@ -333,6 +336,15 @@ function tthMoonCollide(st) {
     if (side ? L.x > wx - 8 : L.x < wx + 8) { L.x = wx + (side ? -r : r); L.vx = 0; }
   }
 }
+// gold help for a pair that has been in one stretch for very long: a guide beam draws the lander over to the next gap
+// (the ring, the pad), the engine brakes but hardly climbs any more, and off a rock it hops by itself
+function tthMoonGuide(st, dt) {
+  const K = TTHMOON, ph = st.ph, L = ph.L, g = tthMoonNextGate(ph), b = ph.beacons[ph.stretch];
+  const tx = g && g.s === ph.stretch ? g.x : b && !b.got ? b.x : ph.stretch === 2 ? ph.pad.x : L.x, d = tx - L.x;
+  if (Math.abs(d) > 18) L.vx = clamp(L.vx + Math.sign(d) * K.guide.pull * dt, -K.maxVx, K.maxVx);
+  ph.guideT = L.rest ? ph.guideT + dt : 0;
+  if (ph.guideT > 0.7 && Math.abs(d) > 30) { ph.guideT = 0; L.rest = false; L.vy = -K.guide.hop; L.vx = Math.sign(d) * 80; Sfx.play('tthMoonJet'); }
+}
 function tthMoonFly(st, dt) {
   const K = TTHMOON, ph = st.ph, L = ph.L, F = ph.F, idle = !!st.idle;
   const pilot = G.players[ph.pilot], eng = G.players[1 - ph.pilot];
@@ -365,7 +377,8 @@ function tthMoonFly(st, dt) {
     L.vx += ((rt ? 1 : 0) - (lf ? 1 : 0)) * K.side * dt + (burn ? K.thrust * Math.sin(L.tilt) * dt : 0);
     if (!lf && !rt) L.vx *= Math.exp(-K.drag * dt);
     L.vx = clamp(L.vx, -K.maxVx, K.maxVx);
-    L.vy = clamp(L.vy + (K.g - (burn ? K.thrust * Math.cos(L.tilt) : 0)) * dt, -K.maxRise, K.maxFall);
+    L.vy = clamp(L.vy + (K.g - (burn ? K.thrust * Math.cos(L.tilt) : 0)) * dt, ph.guide ? -K.guide.maxRise : -K.maxRise, K.maxFall);
+    if (ph.guide) tthMoonGuide(st, dt);
   }
   L.x += L.vx * dt; L.y += L.vy * dt;
   if (L.x < K.xMin) { L.x = K.xMin; L.vx = Math.max(0, L.vx); }
@@ -375,6 +388,7 @@ function tthMoonFly(st, dt) {
   tthMoonCollide(st);
   if (L.rest && !lf && !rt && !burn) { L.vx = 0; L.vy = Math.min(0, L.vy); }   // resting on top of something: it stays put
   if (L.dizzy > 0) L.dizzy -= dt;
+  if (!ph.guide && !idle && ph.t - ph.sT0 > K.guide.t) { ph.guide = true; tthMoonGold(st, 'guide', 'Gold guide beam! It draws the lander to the next gap.', { id: ph.pilot, hint: 'Let her sink. ' + tthKey(ph.pilot, 'jump') + ' only slows her down' }); }
   tthMoonArm(ph);
   tthMoonEngineer(st, dt, eng, idle);
   tthMoonCells(st, dt);

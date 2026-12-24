@@ -64,7 +64,7 @@
    hand. 3 bubble freezes: sleepy bubbles. 3 kicks: the hand is too tired to kick. 26 s with no new height: the
    clockwork (pendulum, piston, teeth) slows down, then naps, with a gold hint for whoever's turn it is. Two drops
    through a folding tooth: a hint for the holder that the brake locks the teeth. At the top: 3 lone rams widen the
-   window (0.9 s, then 1.5 s); 3 trick hits make the tricks sleepy. (Time only counts while somebody plays.)
+   window (0.9 s, then 1.5 s); 2 trick hits make the tricks sleepy, 4 end them. (Time only counts while somebody plays.)
    FAIRNESS. Everything is telegraphed at least 0.6 s. No hazard starts in a calm moment (tthCalm: cards, cutscenes,
    celebrations, nobody playing) and the hand stops then. Bubbles are never aimed at someone on the lift, being
    rewound or already safe on the next deck. Nothing can be cleared alone: gears need the brake, the lift needs the
@@ -90,7 +90,7 @@ const TTHFIN = {
   button: { reach: 24 },
   smash: { hits: 4, window: 0.55, gold: [0.9, 1.5], charge: 3.8, dock: 2.2, cool: 0.9, hitT: 3.2, reach: 28, plX: [300, 660], every: [3.0, 3.2, 2.6, 2.3] },
   cog: { r: 15, v: 265, warn: 0.9 },
-  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, stuckT: 26, miss: 3, miss2: 6, tricks: 3 },
+  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, stuckT: 26, miss: 3, miss2: 6, tricks: 2, tricks2: 4 },
   home: { go: [0.7, 1.85], fly: 0.65, after: 2.0 },    // two stolen things fly home per hit: when each leaves (s after the hit)
 };
 // The six climbs. Every climb has the same bones: a STEP (the new thing of the ledge), gear A, the safe shelf R (a
@@ -334,6 +334,8 @@ function tthFinBtnTip(id, near) {
 const tthFinLabels = st => (st.ph.stage === 'top' || st.ph.stage === 'fin' ? ['smash', 'smash'] : st.ph.holder === 0 ? ['brake', 'press'] : ['press', 'brake']);
 
 /* ---------- the two jobs: the brake lever and its grip; the button and the lift ---------- */
+// the deck they climb from: its slab, or the lift of the ledge below, which stands level in it as a piece of the floor
+const tthFinOnDeck = (ph, on) => !!on && (on === ph.sec.base.plat || (on.kind === 'lift' && on !== ph.sec.lift && Math.abs(on.y - ph.sec.base.y) < 3));
 function tthFinAtLever(st, p) {
   const ph = st.ph, lv = ph.sec.lever;
   return p.grounded && ph.P[p.id].on === ph.sec.base.plat && Math.abs(tthFinCx(p) - lv.x) <= TTHFIN.lever.reach;
@@ -505,7 +507,7 @@ function tthFinRewinding(st, dt) {
     } else if (ph.stage === 'climb' && tthFinFeet(Cl) < sec.base.y - 8 && (ph.trailT -= dt) <= 0) { ph.trailT = K.rewind.every; ph.trail.push([Cl.x, Cl.y]); if (ph.trail.length > 140) ph.trail.splice(0, 2); }
     else if (tthFinFeet(Cl) >= sec.base.y - 8 && ph.trail.length) ph.trail.length = 0;
     // fell off after the safe shelf: whisked back up to it (a checkpoint: a fall costs a moment, not the whole climb)
-    if (ph.stage === 'climb' && sec.cp && on === sec.base.plat && Cl.grounded && Cl.stun <= 0) {
+    if (ph.stage === 'climb' && sec.cp && tthFinOnDeck(ph, on) && Cl.grounded && Cl.stun <= 0) {
       if ((ph.catchT += dt) >= K.rewind.catchT) {
         ph.catchT = 0;
         const who = [false, false]; who[Cl.id] = true;
@@ -615,7 +617,7 @@ function tthFinTopStart(st) {
   const ph = st.ph, K = TTHFIN;
   ph.stage = 'top';
   ph.top = { state: 'dock', t: 0, hits: 0, charge: 0, rams: [0, 1].map(() => ({ k: 0, live: 0, cool: 0, by: -1, down: 0 })), miss: 0, window: K.smash.window,
-    trickT: 1, trickN: 0, cogN: 0, cogs: [], rise: 0, tricksHit: 0, sleepy: false, flash: 0, push: 0, standT: [0, 0] };
+    trickT: 1, trickN: 0, cogN: 0, cogs: [], rise: 0, tricksHit: 0, sleepy: false, spent: false, flash: 0, push: 0, standT: [0, 0] };
   ph.home = { items: TTH_LOOT.map((kind, i) => ({ kind, i, s: 0, t: 0, go: 0, ft: 0, x: 480, y: 0, fx: 0, fy: 0 })), open: TTH_LOOT.map(() => 0), lit: TTH_LOOT.map(() => 0), flare: 0 };
   tthPop(st, W / 2, tthFinLY(TTHFIN_N) - 190, 'The top!', '#f2cf6a', 32);
   tthCelebrate(st, 1.6); tthShowBadges(st); tthActLabels(st); Sfx.play('tthNext');
@@ -634,6 +636,7 @@ function tthFinTrickHit(st) {
   if (!tp) return;
   tp.tricksHit++;
   if (tp.tricksHit >= TTHFIN.gold.tricks && !tp.sleepy) { tp.sleepy = true; st.ph.gold.bub = true; tthHelp(st, 'Gold help: sleepy tricks! Slower cogs and bubbles.'); }
+  else if (tp.tricksHit >= TTHFIN.gold.tricks2 && !tp.spent) { tp.spent = true; tthHelp(st, 'Gold help: he is out of tricks! Smash away.'); }
 }
 function tthFinDebris(st, x, y, n) {
   const ph = st.ph;
@@ -685,7 +688,7 @@ function tthFinTop(st, dt) {
     if (o.live > 0 && o.by !== p.id) tthFinHit(st);
   }
   // his last tricks while the rams wind up and while they wait
-  if ((tp.state === 'charge' || tp.state === 'armed') && !calm && (tp.trickT -= dt) <= 0) {
+  if ((tp.state === 'charge' || tp.state === 'armed') && !calm && !tp.spent && (tp.trickT -= dt) <= 0) {
     const kind = tp.hits === 0 ? 'bub' : tp.hits === 1 ? 'cog' : tp.trickN % 2 ? 'bub' : 'cog';
     if (kind === 'bub') {
       let t = ps[(tp.trickN + tp.hits) % 2];
@@ -846,8 +849,8 @@ function tthFinFinale(st, dt) {
 function tthFinWaitGear(st) {
   const ph = st.ph, sec = ph.sec, on = ph.P[1 - ph.holder].on;
   if (!on || on.kind === 'peg') return null;
-  const i = on === sec.base.plat ? -1 : sec.els.indexOf(on.el);
-  if (i < -1 || (i < 0 && on !== sec.base.plat)) return null;
+  const i = tthFinOnDeck(ph, on) ? -1 : sec.els.indexOf(on.el);
+  if (i < 0 && !tthFinOnDeck(ph, on)) return null;
   const nx = sec.els[i + 1];
   return nx && nx.kind === 'gear' ? nx : null;
 }
