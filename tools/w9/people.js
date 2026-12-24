@@ -12,10 +12,15 @@
 //   tail     hangs back: lets the other one go a good way ahead before it follows
 //   hold     keeps the key to the right down all the time, whatever happens (lets go only for a job)
 //   quit     puts the controller down for good when the last part begins
+//   keys     again and again leans on a single key for 6 to 35 s, or on none, and then plays on
+//   still    walks up to the computer now and then and stands in its way for 6 to 25 s
+//   idle     goes away for 35 to 50 s, a few times (longer than the computer waits for somebody who presses nothing)
+//   new      knows nothing: uses the action only where the screen has just told it to (a prompt), and stands still where it does not know what to do
 // Which of two jobs the person takes (hold or cross, high or low road) is thrown for every few seconds.
 // One line per run: time, falls of the person and of the computer, and what looked wrong:
 //   STUCK    neither came any further for a long time although the person was playing       LEFT  far apart for long
 //   JITTER   the computer turned round again and again on the spot                          ERROR anything the page threw
+//   NOT TOLD (new) the way on needs the action and nothing on the screen says so for 3 s
 // Usage: node tools/w9/people.js 9-1[,9-2...] [--styles=good,slow] [--seeds=1,2,3] [--as=0,1] [--max=400] [--draw] [--log=S] [--show="E"] [--shots=dir]
 //        --as: the person is Pip (0) or Bo (1). --draw paints a frame twice a second, with the light on (slower; finds faults in the art).
 //        --shots saves a picture every 9 s as well, to look through: what does the level look like when somebody plays it like this?
@@ -37,7 +42,8 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       let s0 = (seed * 7919 + human * 101 + style.length * 13) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
       const P = window.__pipbo, G = P.G, R = (a, b) => a + (b - a) * Math.random(), lv = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); G.manual = true; P.CPU.errs.clear(); G.cpuOn = [human === 1, human === 0]; delete G.results[lv]; P.loadLevel(lv); G.introT = 0;
-      const H = G.players[human], A = G.players[1 - human], brain = CPU.brains[cpuBrainKey(G.level.def)], dt = P.DT, mem = {}, K = { good: { lag: 0.06, rest: 0.05, len: [0.4, 1.2] }, slow: { lag: 0.12, rest: 0.2, len: [1, 4], bits: 1 }, wander: { lag: 0.08, rest: 0.08, len: [0.5, 2], odd: 0.14 }, rush: { lag: 0.05, rest: 0, len: [0, 0] }, away: { lag: 0.08, rest: 0.03, len: [8, 14] }, masher: { lag: 0.06, rest: 0.03, len: [0.5, 1.5], mash: 1 }, lost: { lag: 0.1, rest: 0.08, len: [0.5, 1.5], lost: 1 }, chaos: { lag: 0.08, rest: 0.04, len: [0.5, 2], wild: 0.16 }, tail: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] }, hold: { lag: 0.05, rest: 0, len: [0, 0] }, quit: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] } }[style];
+      const H = G.players[human], A = G.players[1 - human], brain = CPU.brains[cpuBrainKey(G.level.def)], dt = P.DT, mem = {}, K = { good: { lag: 0.06, rest: 0.05, len: [0.4, 1.2] }, slow: { lag: 0.12, rest: 0.2, len: [1, 4], bits: 1 }, wander: { lag: 0.08, rest: 0.08, len: [0.5, 2], odd: 0.14 }, rush: { lag: 0.05, rest: 0, len: [0, 0] }, away: { lag: 0.08, rest: 0.03, len: [8, 14] }, masher: { lag: 0.06, rest: 0.03, len: [0.5, 1.5], mash: 1 }, lost: { lag: 0.1, rest: 0.08, len: [0.5, 1.5], lost: 1 }, chaos: { lag: 0.08, rest: 0.04, len: [0.5, 2], wild: 0.16 }, tail: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] }, hold: { lag: 0.05, rest: 0, len: [0, 0] }, quit: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] }, keys: { lag: 0.06, rest: 0.03, len: [0.4, 1.2] }, still: { lag: 0.08, rest: 0.03, len: [0.4, 1.2] }, idle: { lag: 0.08, rest: 0.014, len: [35, 50] }, new: { lag: 0.1, rest: 0.06, len: [0.5, 1.5] } }[style];
+      const said = window.SAID = [-9, -9]; if (style === 'new') { const nil = () => {}; HUD.prompt = (id, what) => { if ([].concat(what).includes('act')) said[id] = G.time; }; HUD.count = HUD.meter = nil; }
       const M = { rest: style === 'away' ? 9 : 0.6, odd: 0, dir: 1, q: [], first: Math.random() < 0.5, flip: R(12, 30), mem, last: {}, still: 0, go: 0, told: 0 };
       const pos = p => { const h = G.mst.h && G.mst.h[p.id]; return h ? { x: h.x, y: h.y, out: !!(h.out || h.hang) } : { x: p.x + 11, y: p.y + p.h, out: !p.alive }; };
       const person = () => {
@@ -50,6 +56,9 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
         if (K.wild) { if (M.wild > 0) { M.wild -= dt; M.busy = false; M.wn = (M.wn || 0) - dt; if (M.wn < 0) { M.wn = R(0.1, 0.9); const q = Math.random; M.wo = { left: q() < 0.4, right: q() < 0.4, up: q() < 0.2, down: q() < 0.25, jump: q() < 0.45, act: q() < 0.4 }; } o = Object.assign({}, M.wo); } else if (Math.random() < K.wild * dt) M.wild = R(1, 5); }
         if (style === 'tail') { const gap = pos(A).x - pos(H).x; M.tl = gap > 60 && gap < 340 && calm && !o.act ? (M.tl || 0) + dt : 0; if (M.tl > 0 && M.tl < 3.5) { M.busy = false; o = {}; } }
         if (style === 'hold' && !o.act && !o.left) o.right = true;
+        if (style === 'keys') { M.kt = (M.kt === undefined ? R(1, 8) : M.kt) - dt; if (M.kt < 0) { M.key = M.key === undefined ? ['left', 'right', 'jump', 'act', 'down', 'none'][Math.floor(R(0, 6))] : undefined; M.kt = M.key ? R(6, 35) : R(4, 14); } if (M.key) { M.busy = false; o = { [M.key]: true }; } }
+        if (style === 'still') { M.kt = (M.kt === undefined ? R(1, 8) : M.kt) - dt; if (M.kt < 0) { M.st = !M.st; M.kt = M.st ? R(6, 25) : R(4, 14); } if (M.st) { M.busy = false; const d = pos(A).x - pos(H).x; if (Math.abs(d) < 200) o = Math.abs(d) > 14 && M.kt > 4 && calm ? { right: d > 0, left: d < 0 } : {}; else M.busy = true; } }
+        if (style === 'new') { if (Math.random() < 0.1) { MODES[G.level.def.mode].hud(); } if (o.act && G.time - said[human] > 5 && !M.last.act) { M.miss = (M.miss || 0) + dt; o.act = false; if (M.miss > 3 && !M.noted) { M.noted = 1; (out.dark = out.dark || []).push(t.toFixed(0) + 's ' + where(H)); } } else { M.miss = 0; M.noted = 0; } }
         if (style === 'quit' && (M.quit = M.quit || { '9-1': () => H.x > 415 * T && H.grounded, '9-2': () => G.mst.car.go > 1, '9-3': () => G.mst.part === 'whale', '9-4': () => G.mst.surf }[code]())) { M.busy = false; o = {}; }
         if (K.bits && calm && G.time % 3 > 2.4) { delete o.left; delete o.right; } // (walks in short bits)
         if (style === 'rush') { const q = pos(H); if (q.out) M.calm = 5; M.calm = (M.calm || 0) - dt; M.still = idle && M.calm < 0 ? M.still + dt : 0;  if (M.still > 0.5) M.go = 0.9; if (M.go > 0) { M.go -= dt; o.right = true; delete o.left; if (Math.abs(H.vx) < 20 && G.time % 0.5 < 0.25) o.jump = true; } }
@@ -61,7 +70,7 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       };
       // how far they are: along, and up or down where the way goes there
       const far = p => { const q = pos(p), st = G.mst; if (st.surf) return st.surf.X + st.surf.s; if (code === '9-1') return q.x + (q.x > 40 * T && q.x < 60 * T || q.x > 172 * T && q.x < 190 * T ? Math.max(0, (code && 28 * T - q.y)) : 0); if (code === '9-2') return q.x < 3650 ? q.x : st.fall ? 5000 + q.x : 3650 + Math.max(0, 900 - q.y) * 1.2; if (code === '9-3') return st.part === 'fall' ? q.x + q.y : st.part === 'whale' ? q.x + 9000 : q.x; return q.x + Math.max(0, code === '9-4' && q.x > 5200 && q.x < 5600 ? (560 - q.y) : 0); };
-      const long = 'good,rush'.includes(style) ? 14 : 'masher,chaos'.includes(style) ? 45 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
+      const long = 'good,rush'.includes(style) ? 14 : 'masher,chaos,new'.includes(style) ? 45 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
       const steps = Math.round(max / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
       try {
         for (let i = 0; i < steps && G.mode === 'play'; i++) {
@@ -78,7 +87,7 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       const res = G.results[lv]; Object.assign(out, { t: Math.round(t), done: !!res, medal: res && res.medal ? ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier] + ' ' + JSON.stringify(res.medal.vals) : '', cpu: [...P.CPU.errs] }); if (since > long && !res) out.stuck.push([Math.round(t), Math.round(since), out.at]); return out;
     }, { code, style, human, seed, max, draw, log, show, shots: !!shots });
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const [t, u] of r.pics) fs.writeFileSync(path.join(shots, `${code}-${style}-${human}-${seed}-${String(t).padStart(3, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')); }
-    for (const l of r.log) console.log('   ' + l); const all = [...errs, ...(r.nan ? [r.nan] : []), ...(r.err ? [r.err] : []), ...r.cpu], w = []; if (!r.done) w.push('NOT FINISHED'); for (const [t, s, at] of r.stuck) w.push(`STUCK ${s}s at ${t}s (${at})`); if (r.left > 9) w.push(`LEFT ${Math.round(r.left)}s (${r.leftAt})`); if (r.jit > 11) w.push(`JITTER ${r.jit} (${r.jitAt})`); if (all.length) w.push('ERROR ' + all[0]);
+    for (const l of r.log) console.log('   ' + l); const all = [...errs, ...(r.nan ? [r.nan] : []), ...(r.err ? [r.err] : []), ...r.cpu], w = []; if (!r.done) w.push('NOT FINISHED'); for (const [t, s, at] of r.stuck) w.push(`STUCK ${s}s at ${t}s (${at})`); if (r.left > 9) w.push(`LEFT ${Math.round(r.left)}s (${r.leftAt})`); if (r.jit > 11) w.push(`JITTER ${r.jit} (${r.jitAt})`); if (all.length) w.push('ERROR ' + all[0]); if (r.dark) w.push('NOT TOLD ' + r.dark.join('; '));
     n++; if (w.length) bad++; console.log(`${code} ${style.padEnd(7)} as ${['Pip', 'Bo '][human]} s${seed} ${r.done ? 'done' : '----'} ${String(r.t).padStart(3)}s falls ${r.falls[0]} (computer ${r.falls[1]}) ${r.medal}${w.length ? '  ! ' + w.join('  ! ') : ''}`); await page.close();
   }
   console.log(`${n} runs, ${bad} with something to look at`); await browser.close();

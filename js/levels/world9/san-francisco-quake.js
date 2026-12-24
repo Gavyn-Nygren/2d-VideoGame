@@ -107,7 +107,8 @@ Object.assign(MODES.quake, {
     if (g.kind === 'stair') { const up = g.up === R, k = g.k + (up ? 1 : 0), x = up ? st.stairs[g.k].b : st.stairs[g.k].a, f = st.fseg.find(q => q.kind !== 'stair' && q.k === k && x >= q.L[0] - 1 && x <= q.L[2] + 1); h.g = f; h.s = clamp(x - f.L[0] + (R ? 2 : -2), 1, f.L[2] - f.L[0] - 1); return; }
     if (g.kind === 'floor') { const a = g.L[0] <= 0 && !R, b = g.L[2] >= SFQ.hotel.w && R; if (g.k === 0 && a) { h.g = st.ledge; h.s = SFQ.hotel.x - SFQ.gap[1] - 2; return; } if (a || b) { h.s = clamp(h.s, 9, len - 9); h.run = 0; return; } }
     if (g.kind === 'car' && st.car.go) { h.s = clamp(h.s, 9, len - 9); h.run = 0; return; } // (the brass rail at both ends of the roof: only a jump goes over it)
-    if (g === st.ledge && R && !st.fall) { h.g = st.fseg[0]; h.s = 2; return; } // (in at the door; once the hotel has fallen over there is only the drop) if (g === st.hill && R) { h.s = len - 1; h.run = 0; return; }
+    if (g === st.ledge && R && !st.fall) { h.g = st.fseg[0]; h.s = 2; return; } // (in at the door; once the hotel has fallen over there is only the drop)
+    if (g === st.hill && R) { h.s = len - 1; h.run = 0; return; } // (the end of the street)
     if (g.kind === 'roof' && !R) { if (st.fall && st.ang > 0.45) { h.g = st.side; h.s = -SFQ.roof + h.s; return; } h.s = 6; h.run = Math.max(0, h.run); return; }
     if (g.kind === 'roof' && R && st.ang < 0.2) { h.s = len - 6; h.run = Math.min(0, h.run); return; }
     if (g.kind === 'side' && R && st.ang < 1.45) { h.g = st.fseg.find(f => f.kind === 'roof'); h.s = h.s - len; return; }
