@@ -304,7 +304,7 @@ function ironHeartCoreLift(st, dt) {
   ironCoast(st, dt, ph.solids);
   if (c.t > 1.8 && !st.cut) ironPhaseDone(st, { core: true, say: 'MY HEART! ...Everything is going all floppy.' });
 }
-// the camera: the lowest hero's level (an aboard rider counts as the leg's level)
+// the camera: the person's level beside a computer, else the lowest hero's (an aboard rider counts as the leg's level)
 function ironHeartCamera(st, dt) {
   const ph = st.ph, ps = G.players.filter(p => p.alive);
   if (!ps.length) return;
@@ -385,8 +385,10 @@ IRON_PHASES.heart = {
   hero(st, p) { return ironHeartHero(st, p); },
   // the whole leg: whoever works the lever has to see where every rail ends
   eye(st) {
-    const ph = st.ph, L = Math.min(...G.players.map(p => (p.alive ? ironHeartLevelOf(st, p) : 9))), k = L > 4 ? Math.min(4, ph.leg) : L, y = -IRONHEART.lvl * k;
-    return k >= 4 ? { z: 1.18, min: 1, cx: 500, foot: y + 62, rate: 3 } : { z: 1, min: 1, cx: 480, foot: y + 74, rate: 3 };
+    const ph = st.ph, who = cpuHuman(), all = G.players.filter(p => p.alive), ps = who != null && G.players[who].alive ? [G.players[who]] : all;
+    // (whoever rides a lift takes the picture up with them)
+    const L = p => -IRONHEART.lvl * ironHeartLevelOf(st, p), y = ps.length ? Math.max(...ps.map(p => (p.grounded && p.ground && p.ground.kind === 'lift' ? p.y + p.h : L(p)))) : -IRONHEART.lvl * Math.min(4, ph.leg);
+    return y <= -IRONHEART.lvl * 4 ? { z: 1.18, min: 1, pad: [120, 60], box: [0, y - 500, 960, y + 62], rate: 3 } : { z: 1, min: 1, cx: 480, foot: y + 74, rate: 3 };
   },
   sky(st) { IHE.skyAll(st); },
   back(st) { IHE.back(st); },

@@ -109,11 +109,20 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         const z = old[Math.floor(R() * old.length)]; p.x = z.x; p.y = (z.g.y0 || 0) + z.up - 2; p.vx = p.vy = 0; p.grounded = false; p.ground = null; tossed++; nextToss = now + toss * (0.6 + R() * 0.8);
         if (trace) lines.push(now.toFixed(1) + ' ' + (p.id ? 'Bo' : 'Pip') + ' is put back to ' + Math.round(p.x) + ',' + Math.round(p.y));
       }
+      // the longest time that each of them was outside the picture: [seconds, when it began, in which part]
+      const gone = [[0, 0, 0], [0, 0, 0]], away = [0, 0];
+      function seen() {
+        if (st.cut || st.part.versus) return;
+        for (const p of G.players) {
+          const [x, y] = IS.at(p.x + p.w / 2, p.y + p.h / 2), X = (x - Cam.x) * Cam.z, Y = (y - Cam.y) * Cam.z; if (!p.alive || X > 0 && X < W && Y > 0 && Y < H) { away[p.id] = 0; continue; }
+          away[p.id] += DT; if (away[p.id] > gone[p.id][0]) gone[p.id] = [away[p.id], n * DT - away[p.id], st.phaseNo + 1];
+        }
+      }
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; let wound = 0, wasIdle = false; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0)) {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0); k++, n++) {
           if (toss) putBack();
-          cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
+          cpuApply(me, person() || {}); P.step(DT); seen(); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key) || st.part.versus) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
           if (st.idle && !wasIdle) wound++; wasIdle = st.idle; const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = pal.x, d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
@@ -125,12 +134,12 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         await new Promise(r => setTimeout(r, 0));
       }
       HUD.prompt = was; HUD.point = wasP; IS.point = wasI; window.ironClang = ironClang = wasC; __step = false; const res = G.results[i], m = MODES.colossus.medalValues(), s = st.stats;
-      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(([k, v]) => k + ' ' + v + (hits[k] ? ' (' + hits[k].join('/') + ')' : '')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && look(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(([k, v]) => k + ' ' + v + (hits[k] ? ' (' + hits[k].join('/') + ')' : '')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), gone, odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && look(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
     }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 2000), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), toss: +opt('toss', 0), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${part || 'all'}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/^(away|tail|rusher|holder)$/.test(style) ? 90 : /^(front|mixed)$/.test(style) ? 65 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
-    console.log(`${part || 'all'} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? 'done' : 'open'} ${r.t}s ${r.medal || ''} ${r.stats} [${r.kinds}] | wound down ${r.wound}x, no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    console.log(`${part || 'all'} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? 'done' : 'open'} ${r.t}s ${r.medal || ''} ${r.stats} [${r.kinds}] | wound down ${r.wound}x, no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x (at ${r.shakeAt}s), out of the picture ${[as, 1 - as].map((id, k) => (k ? 'computer' : 'person') + ' ' + r.gone[id][0].toFixed(1) + 's (at ' + Math.round(r.gone[id][1]) + 's, part ' + r.gone[id][2] + ')').join(', ')} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     if (r.peek) console.log('   ' + r.peek);
     if (args.includes('--words')) console.log('   ' + Object.entries(r.said).map(([w, n]) => `${w} (${n})`).join(', '));
   }

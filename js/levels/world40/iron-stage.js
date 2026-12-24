@@ -25,11 +25,14 @@ const IS = {
       let kx0 = x0 - pad[0], kx1 = x1 + pad[0], ky0 = y0 - pad[1], ky1 = y1 + pad[1]; for (const k of e.keep || []) { kx0 = Math.min(kx0, k[0]); ky0 = Math.min(ky0, k[1]); kx1 = Math.max(kx1, k[2]); ky1 = Math.max(ky1, k[3]); }
       z = clamp(Math.min(W / (kx1 - kx0), H / (ky1 - ky0)), e.min || 0.8, z); x = (x0 + x1) / 2 + (e.dx || 0); y = (y0 + y1) / 2 + (e.dy || 0); const w = W / z / 2, h = H / z / 2;
       // (what must show does, as far as it fits)
-      if (kx1 - kx0 <= w * 2 + 1) x = clamp(x, kx1 - w, kx0 + w); else x = (kx0 + kx1) / 2; if (ky1 - ky0 <= h * 2 + 1) y = clamp(y, ky1 - h, ky0 + h); else y = (ky0 + ky1) / 2; if (e.cx !== undefined) x = e.cx; if (e.cy !== undefined) y = e.cy; if (e.foot !== undefined) y = e.foot - h;
+      const p = this.star(ps); if (kx1 - kx0 <= w * 2 + 1) x = clamp(x, kx1 - w, kx0 + w); else { x = (kx0 + kx1) / 2; if (p) x = clamp(x, p.x + p.w / 2 + 110 - w, p.x + p.w / 2 - 110 + w); }
+      if (ky1 - ky0 <= h * 2 + 1) y = clamp(y, ky1 - h, ky0 + h); else { y = (ky0 + ky1) / 2; if (p) y = clamp(y, p.y + p.h / 2 + 90 - h, p.y + p.h / 2 - 90 + h); } if (e.cx !== undefined) x = e.cx; if (e.cy !== undefined) y = e.cy; if (e.foot !== undefined) y = e.foot - h;
     }
     if (e.box) { const [a, b, c, d] = e.box; z = Math.max(z, W / (c - a), H / (d - b)); const w = W / z / 2, h = H / z / 2; x = clamp(x, a + w, c - w); y = clamp(y, b + h, d - h); }
     return { x, y, z, rate: e.rate };
   },
+  // who stays in the picture when the two are too far apart for it: the person beside a computer, else whoever it is with now
+  star(ps) { const own = ps.filter(p => p.id === cpuHuman()); return (own.length ? own : ps.slice()).sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))[0]; },
   look(st, dt, snap) {
     if (!Cam.on) return; const q = this.want(st); if (snap) { this.x = q.x; this.y = q.y; this.z = q.z; Cam._p = Cam.kx = Cam.ky = 0; } else { const r = q.rate || 4.4, k = v => 1 - Math.exp(-dt * v); this.z += (q.z - this.z) * k(q.z < this.z ? 2.6 : 1.3); this.x += (q.x - this.x) * k(r); this.y += (q.y - this.y) * k(r * 0.9); }
     Cam.roll = ironCall(ironPh(st), 'lean', st) || 0; if (st.cut && st.cut.kind === 'end') Cam.roll = 0; Cam.cx = this.x; Cam.cy = this.y; Cam._z = this.z; Cam.box = { x: this.x - 9000, y: this.y - 9000, w: 18000, h: 18000 }; Cam.place();

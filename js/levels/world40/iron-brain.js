@@ -380,7 +380,7 @@ IRON_PHASES.brain = {
   hero(st, p) { return ironLampHero(st, p); },
   // both heroes and the floor above them; at the top the whole chair with the bulb over it
   eye(st) {
-    const ph = st.ph, top = ph.n >= IRONLAMP.top;
+    const ph = st.ph, top = ph.n >= IRONLAMP.top && G.players.every(p => !p.alive || p.y + p.h < ironLampY(IRONLAMP.top) + 10);   // (the chair, once both are up there)
     return top ? { z: 1.2, min: 1, pad: [120, 60], foot: -1130, box: [0, -1720, 960, 90], keep: [[560, -1500, 800, -1190]], rate: 2.6 } : { z: 1.2, min: 1, pad: [130, 96], box: [0, -1720, 960, 90], rate: 2.6 };
   },
   sky(st) { ILA.skyAll(st); },
