@@ -22,7 +22,7 @@ const BY = {
   kinds: { I: [[[0, 1], [1, 1], [2, 1], [3, 1]], 4, '#6ea5a6'], O: [[[0, 0], [1, 0], [0, 1], [1, 1]], 2, '#dcae58'], T: [[[0, 1], [1, 1], [2, 1], [1, 0]], 3, '#8c5f74'], S: [[[1, 0], [2, 0], [0, 1], [1, 1]], 3, '#7ba27a'], Z: [[[0, 0], [1, 0], [1, 1], [2, 1]], 3, '#b9553f'], L: [[[0, 1], [1, 1], [2, 1], [2, 0]], 3, '#cf8346'], J: [[[0, 0], [0, 1], [1, 1], [2, 1]], 3, '#5c7397'] },
 };
 POOL_KINDS.concrete = { top: '#cfc8b6', mid: '#a39c8d', deep: '#6a645c', foam: '#e6e0cf', drop: '#b3ab9a', a: 1 };
-PICKUP_ART.bolt = c => BYart.bolt(c);
+PICKUP_ART.hexbolt = c => BYart.bolt(c); // ('bolt' is World 27's)
 
 const BY_LAND = Land.make(312, 27, m => {
   const g = BY.g; m.ground(0, 150, g); m.ground(191, 311, g); for (const [a, b] of BY.pits) { m.clear(a, g, b - a + 1, 2); }
@@ -96,9 +96,9 @@ MODES.brickyard = {
       bucket: { m: Movers.add({ kind: 'bucket', x: 0, y: 0, w: 104, h: 12, off: true }), y: 8 * T, on: false, k: 0 }, gate: 0, pressed: false,
       dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
     });
-    st.next = this.deal(st); const L = (n, x0, y0, x1, y1, up) => Pickups.line('bolt', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
+    st.next = this.deal(st); const L = (n, x0, y0, x1, y1, up) => Pickups.line('hexbolt', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
     L(3, 28, 17.4, 33.5, 17.4, 50); L(5, 48, 17.4, 58.5, 17.4, 60); L(3, 71, 14.4, 77, 11.6, 0); L(4, 84, 8.8, 92, 8.8, 0); L(2, 105, 16.6, 119, 16.6, 0); L(2, 124.6, 16.6, 138, 16.6, 0); L(4, 154, 14, 160.8, 10.4, 30); L(3, 164, 13.4, 168.4, 15.4, 0); L(4, 172, 10.4, 184, 13, 40); for (const [a, b] of BY.pits.slice(2)) L(3, a + 2, 17.2, b - 1, 17.2, 40);
-    for (const x of [30, 53, 74, 88, 112, 131, 147, 210, 236, 256]) Pickups.add('bolt', x * T, BY.cabY + 34, { only: 1, r: 26 });
+    for (const x of [30, 53, 74, 88, 112, 131, 147, 210, 236, 256]) Pickups.add('hexbolt', x * T, BY.cabY + 34, { only: 1, r: 26 });
     for (const [a, b] of BY.pits) Pools.add({ kind: 'concrete', x: a * T - 3, y: (BY.g + 1) * T + 9, w: (b - a + 1) * T + 6, h: T + 10 }); Pools.add({ x: 151 * T - 3, y: 24 * T, w: 40 * T + 6, h: 120 });
     Cam.lock({ x: 0, y: 12, w: 312 * T, h: 27 * T - 12 }); this.dress();
   },
@@ -335,12 +335,12 @@ MODES.brickyard = {
   drawTop() {
     const st = G.mst, c = st.cab, p = this.run; blitSprite(this.sprite('cabF', 144, 100, 48, 86, q => BYart.cab(q, true)), c.x, c.y); if (st.bucket.on) this.drawBucket(st, true); Props.draw('front');
     // the next brick is on the slate at the cabin's side
-    if (st.zone === 'blocks' && c.up >= 1) { const k = BY.kinds[st.next], xs = k[0].map(q => q[0]), ys = k[0].map(q => q[1]); ctx.save(); ctx.translate(c.x + 68, c.y - 45); ctx.scale(0.25, 0.25); this.pieceAt(k[0], k[2], -(Math.min(...xs) + Math.max(...xs) + 1) / 2 * T, -(Math.min(...ys) + Math.max(...ys) + 1) / 2 * T - 8); ctx.restore(); }
+    if (st.zone === 'blocks' && c.up >= 1) { const k = BY.kinds[st.next]; blitSprite(this.sprite('next' + st.next, 40, 40, 20, 20, z => BYart.chalk(z, k[0], k[2])), c.x + 68, c.y - 46); }
     // the hammer
     if (p.alive && st.ham > 0) { const a = -1.9 + (1 - st.ham) * 2.7; ctx.save(); ctx.translate(this.mid(p) + p.face * 8, p.y + 12); ctx.scale(p.face, 1); ctx.rotate(a + 1.57); blitSprite(this.sprite('ham', 30, 46, 15, 38, q => BYart.hammer(q)), 0, 0); ctx.restore(); }
   },
   hud() {
-    const st = G.mst, r = this.run, c = st.cab; HUD.count(0, q => PICKUP_ART.bolt(q, 0), Pickups.got, Pickups.total);
+    const st = G.mst, r = this.run, c = st.cab; HUD.count(0, q => PICKUP_ART.hexbolt(q, 0), Pickups.got, Pickups.total);
     if (!c.in) HUD.point(c.x, c.y - 92, { id: 1 }); if (st.zone === 'bucket') { const B = st.bucket; if (!B.m.on[0] && this.mid(r) < 151 * T && B.on) HUD.point(B.x, B.y - 50, { id: 0 }); if (!st.pressed && this.mid(r) > 151 * T) HUD.point(168.5 * T, BY.plinth[2] * T - 26, { id: 0 }); if (this.mid(r) > 176 * T && this.mid(r) < 191 * T) HUD.point(193 * T, BY.gy - 20, {}); }
     if (st.zone === 'roof' && !st.roof.done) { if (!st.roof.on) HUD.point(st.roof.m.x + 80, st.roof.m.y - 14, { id: 1 }); else HUD.point((BY.hall[0] + BY.hall[1] + 1) / 2 * T, BY.hall[2] * T - 20, {}); }
   },
