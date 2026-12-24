@@ -6,9 +6,9 @@
 //   on the pedals (Bo): floor    never lets go of the gas                 timid    short taps on the gas
 //                       stopgo   stops for a while now and then           holds    holds the brake in place of pumping it
 //                       back     reverses now and then                    noturbo  good, never uses the turbo
-// Usage: node tools/w5/car-people.js [--styles=good,late] [--seeds=1,2] [--max=900] [--trace=1]
+// Usage: node tools/w5/car-people.js [--styles=good,late] [--seeds=1,2] [--max=900] [--trace=1] [--watch: draws it and reports every bug, see watch.js]
 'use strict';
-const path = require('path'), { chromium } = require('playwright');
+const path = require('path'), { chromium } = require('playwright'), watch = process.argv.includes('--watch') && require('./watch');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const WHEEL = ['good', 'late', 'wander', 'nap', 'wide', 'honker'], PEDALS = ['floor', 'timid', 'stopgo', 'holds', 'back', 'noturbo'];
 const styles = opt('styles', [...WHEEL, ...PEDALS].join()).split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', 900), trace = +opt('trace', 0);
@@ -17,7 +17,7 @@ const styles = opt('styles', [...WHEEL, ...PEDALS].join()).split(','), seeds = o
   const b = await chromium.launch(), jobs = []; for (const s of styles) for (const k of seeds) jobs.push([s, k]);
   const run = async () => {
     const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log('E', e.message.slice(0, 200)));
-    await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html?lumen=0'); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+    await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html?lumen=0'); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G); if (watch) await watch.on(p);
     for (let j; (j = jobs.shift());) {
       const r = await p.evaluate(([style, seed, max, trace, wheel]) => {
         const P = window.__pipbo, G = P.G, DT = P.DT; window.requestAnimationFrame = () => 0; G.manual = true; let q = seed * 7919 + 13; const rnd = Math.random = () => { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -51,9 +51,11 @@ const styles = opt('styles', [...WHEEL, ...PEDALS].join()).split(','), seeds = o
           for (const w of G.players) if (w.id !== me.id && w.cpuSay && w.cpuSay.str) said[w.cpuSay.str] = 1;
           if (trace && Math.floor(t / trace) !== Math.floor((t - DT) / trace)) log.push([t.toFixed(0), 's' + Math.round(c.s), 'l' + Math.round(c.l), 'v' + Math.round(c.v), 'a' + tripWrap(c.a - c.ra).toFixed(1), F.state, st.brk, st.cars.filter(v => v.on && !v.gone && Math.abs(v.s - c.s) < 160).map(v => `${v.kind}(${Math.round(v.s - c.s)},${Math.round(v.l)},v${Math.round(v.v)})`).join('')].join(' '));
         }
+        for (let i = 0; i < 480 && st.parked; i++) P.step(DT);
         if (still > 14) hang.push(`${Math.round(still)} s at ${Math.round(last)} (end)`); clear();
         return { ok: !!st.parked, t: Math.round(t), dents: st.dents, falls: G.falls, tries: st.bridgeTries, got: st.got, split: split.map((s, i) => tags[i] + ' ' + s).join(', '), hang, errs: [...P.CPU.errs], log };
       }, [j[0], j[1], max, trace, WHEEL.includes(j[0])]);
+      const bugs = watch ? await watch.take(p) : []; if (watch) console.log(`${r.ok && !bugs.length ? 'CLEAN' : 'BUG  '} 5-1 ${bugs.long} ${bugs.join(' | ')}`);
       console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${WHEEL.includes(j[0]) ? 'Pip' : 'Bo '} ${j[0].padEnd(8)} seed ${j[1]}: ${r.t} s, ${r.dents} dents, ${r.falls} splashes, ${r.got} snacks${r.hang.length ? ' | hangs: ' + r.hang.join('; ') : ''}${r.errs.length ? ' | ' + r.errs.join() : ''}\n       ${r.split}`); if (trace) console.log(r.log.join('\n'));
     }
     await p.close();

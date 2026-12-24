@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 5-4 Rising Lava with person-like partners: the computer plays one character and believes the other one is a person,
 // who is played by the computer's own brain through a filter that makes it play like a person (as tools/w33/stuck.js).
-//   node tools/w5/lava-people.js [--human=lag,eager,slow] [--seeds=1,2,3] [--max=900] [--human-is=0,1]
+//   node tools/w5/lava-people.js [--human=lag,eager,slow] [--seeds=1,2,3] [--max=900] [--human-is=0,1] [--watch: draws it and reports every bug, see watch.js]
 //   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.35 s before each jump
 //   eager  plays its role, but every 4-12 s often runs off to one side for 1-3 s, jumping now and then (an excited kid)
 //   --where  also lists those stuck spots: when, where both stand, and what the computer stands on or waits for
@@ -12,22 +12,24 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
-const args = process.argv.slice(2);
+const args = process.argv.slice(2), watch = args.includes('--watch') && require('./watch');
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const humans = opt('human', 'lag,eager,slow').split(','), seeds = opt('seeds', '1,2,3').split(',').map(Number);
 const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(Number);
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1100, height: 640 } });
+  const jobs = humans.flatMap(hum => humanIs.flatMap(hid => seeds.map(seed => [hum, hid, seed])));
+  const run = async () => {
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
   await page.addInitScript(() => {
     const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
     let r = gen(1); window.__seed = n => { r = gen((n >>> 0) || 1); }; Math.random = () => r();
   });
-  await page.goto('file://' + path.resolve(__dirname, '../../index.html'));
-  await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  for (const hum of humans) for (const hid of humanIs) for (const seed of seeds) {
-    errs.length = 0;
+  await page.goto('file://' + path.resolve(__dirname, '../../index.html') + '?lumen=0');
+  await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); if (watch) await watch.on(page);
+  while (jobs.length) {
+    const [hum, hid, seed] = jobs.shift(); errs.length = 0;
     const r = await page.evaluate(async ({ hum, hid, seed, maxT }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.name === 'Rising Lava');
       window.__seed(seed * 104729);
@@ -83,12 +85,16 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
         }
         await new Promise(res => setTimeout(res, 0));
       }
+      for (let i = 0; i < 480 && G.mode !== 'play'; i++) P.step(P.DT);
       P.CPU.filter = null; B.think = think0;
       const res = G.results[i], st = G.mst;
       return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, towers: (st.partT || []).map(x => Math.round(x)), stuck, spots, flips, at, close: Math.round(close) };
     }, { hum, hid, seed, maxT });
+    const bugs = watch ? await watch.take(page) : []; if (watch) console.log(`${r.done && !bugs.length ? 'CLEAN' : 'BUG  '} 5-4 ${bugs.long} ${bugs.join(' | ')}`);
     console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, part ' + (r.room + 1)}  ouches ${r.ouches}  parts ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s (${r.at})${errs.length ? '  ERR ' + errs[0] : ''}`);
     if (args.includes('--where')) for (const q of r.spots) console.log('      ' + q);
   }
-  await browser.close();
+  await page.close();
+  };
+  await Promise.all([run(), run(), run()]); await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

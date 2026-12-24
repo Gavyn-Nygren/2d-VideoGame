@@ -7,16 +7,16 @@
 //   kid     sees after 0.32 s, presses often far too long, misses one in three, now and then just walks on
 // A person plays with a second person of the same kind (default) or with the computer (--cpu: the person is Pip, or Bo with --as=1).
 // Prints the time of every part, the pizzas dropped in each, tips and medal.
-// Usage: node tools/w5/pizza-people.js [good,slow,kid] [--seeds=1,2] [--cpu] [--as=1] [--max=900] [--log]
+// Usage: node tools/w5/pizza-people.js [good,slow,kid] [--seeds=1,2] [--cpu] [--as=1] [--max=900] [--log] [--watch: draws it and reports every bug, see watch.js]
 'use strict';
-const path = require('path'), { chromium } = require('playwright'), args = process.argv.slice(2);
+const path = require('path'), { chromium } = require('playwright'), args = process.argv.slice(2), watch = args.includes('--watch') && require('./watch');
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
 const kinds = (args.find(a => !a.startsWith('--')) || 'good,slow,kid').split(','), seeds = opt('seeds', '1,2').split(',').map(Number), cpu = args.includes('--cpu'), as = +opt('as', 0), max = +opt('max', 900);
 (async () => {
   const browser = await chromium.launch();
   const run = async (kind, seed) => {
     const page = await browser.newPage(), errs = []; page.on('pageerror', e => errs.push(String(e)));
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); if (watch) await watch.on(page);
     const r = await page.evaluate(({ kind, seed, cpu, max, as }) => {
       let s0 = (seed * 7919) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
       const P = window.__pipbo, G = P.G, K = { good: { lag: 0.22, err: 0.25, wait: 0.28, miss: 0.08, tol: 11 }, slow: { lag: 0.4, err: 0.35, wait: 0.5, miss: 0.2, tol: 14 }, kid: { lag: 0.32, err: 0.7, wait: 0.35, miss: 0.33, tol: 16 }, rush: { lag: 0.28, err: 0.5, wait: 0.4, miss: 0.5, tol: 18 }, dawdle: { lag: 0.36, err: 0.45, wait: 0.5, miss: 0.25, tol: 14 } }[kind], log = [];
@@ -48,9 +48,11 @@ const kinds = (args.find(a => !a.startsWith('--')) || 'good,slow,kid').split(','
       };
       P.CPU.filter = person; P.loadLevel(P.LEVELS.findIndex(l => l.name === 'Pizza Delivery')); let d = 0;
       for (let n = 0; n < max * 120 && G.mode === 'play'; n++) { P.step(P.DT); const st = G.mst; if (st.dropped > d) { d = st.dropped; log.push(G.time.toFixed(0) + 's X' + st.X.toFixed(0) + ' ' + st.R.parts[st.part].key); } }
-      const st = G.mst; return { mode: G.mode, t: G.time, parts: st.partT.map(x => Math.round(x)), drops: Array.from({ length: 6 }, (_, i) => st.partDrops[i] || 0), tips: st.tips, all: Pickups.total, dropped: st.dropped, bonks: st.bonks, soaked: st.soaked, X: st.X, log };
+      const end = G.time; for (let n = 0; n < 480 && G.mode !== 'play'; n++) P.step(P.DT);
+      const st = G.mst; return { mode: G.mode, t: end, parts: st.partT.map(x => Math.round(x)), drops: Array.from({ length: 6 }, (_, i) => st.partDrops[i] || 0), tips: st.tips, all: Pickups.total, dropped: st.dropped, bonks: st.bonks, soaked: st.soaked, X: st.X, log };
     }, { kind, seed, cpu, max, as });
-    console.log(`${kind.padEnd(5)} seed ${seed}${cpu ? ' + computer' : ''}: ${r.mode === 'clear' ? 'cleared' : 'NOT DONE (' + r.mode + ' X ' + Math.round(r.X) + ')'} ${r.t.toFixed(0)} s, parts ${r.parts.join('/')}, dropped ${r.dropped} (${r.drops.join(' ')}), tips ${r.tips} of ${r.all}, bumps ${r.bonks}, wet ${r.soaked}`);
+    const bugs = watch ? await watch.take(page) : []; if (watch) console.log(`${r.mode === 'clear' && !bugs.length ? 'CLEAN' : 'BUG  '} 5-2 ${bugs.long} ${bugs.join(' | ')}`);
+    console.log(`${kind.padEnd(5)} seed ${seed}${cpu ? ' + computer (person: ' + ['Pip', 'Bo'][as] + ')' : ''}: ${r.mode === 'clear' ? 'cleared' : 'NOT DONE (' + r.mode + ' X ' + Math.round(r.X) + ')'} ${r.t.toFixed(0)} s, parts ${r.parts.join('/')}, dropped ${r.dropped} (${r.drops.join(' ')}), tips ${r.tips} of ${r.all}, bumps ${r.bonks}, wet ${r.soaked}`);
     if (args.includes('--log')) console.log('   ' + r.log.join(' | ')); if (errs.length) console.log('   ERR ' + errs[0]); await page.close();
   };
   const jobs = kinds.flatMap(k => seeds.map(s => [k, s])); const work = async () => { while (jobs.length) await run(...jobs.shift()); };
