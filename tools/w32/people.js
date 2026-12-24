@@ -18,12 +18,12 @@
 //   away    puts the controls down for 25 to 50 s, wherever that is, and then comes back
 //   holder  keeps one or two keys down for 3 to 9 s at a time        chaos   presses anything about half of the time
 //   tail    likes to stay far behind the other one          front   keeps standing right where the other one wants to go
-//   ahead   runs on alone and never looks back
+//   ahead   runs on alone and never looks back (past the lever or the bus too: like away, tail and holder it may take 90 s without headway)
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, krj (right and jump), kra (right and button) hold theirs down
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)      hammer  (32-4) runs at the other one and never stops punching
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside a holder, or
-// somebody who is away or stays behind; the break the level takes while nobody presses anything doesn't count). "turned" is how often the
+// somebody who is away, stays behind or runs on ahead; the break the level takes while nobody presses anything doesn't count). "turned" is how often the
 // computer went the other way (5 px or more) within 4 s: more than about 8 looks like trembling. "out of the picture" is the longest time that
 // somebody couldn't be seen.
 'use strict';
@@ -193,7 +193,7 @@ const serve = () => new Promise(done => {
       if (r.lines.length) console.log(r.lines.join('\n')); for (const [s, k] of r.said) all.set(s, (all.get(s) || 0) + k); if (r.won !== null) { over++; won += r.won; }
       if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
       if (opt('events', '')) { fs.mkdirSync(opt('events', ''), { recursive: true }); r.sheets.forEach((u, k) => fs.writeFileSync(path.join(opt('events', ''), `${code}-${style}${as}s${seed}-${k + 1}.jpg`), Buffer.from(u.split(',')[1], 'base64'))); }
-      const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : style === 'holder' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
+      const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (['away', 'tail', 'holder', 'ahead'].includes(style) ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
       const T = tally[style] || (tally[style] = { n: 0, t: 0, still: 0, turned: 0, stall: 0, medals: {} }); T.n++; T.t += r.t; T.still = Math.max(T.still, r.idleMax); T.turned = Math.max(T.turned, r.shake); T.stall = Math.max(T.stall, r.stall); T.medals[r.medal || r.versus.split(' ')[0] || 'open'] = (T.medals[r.medal || r.versus.split(' ')[0] || 'open'] || 0) + 1;
       if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.away ? ', out of the picture ' + r.away : ''}${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${r.real ? r.real + ' | ' : ''}${r.tossed ? 'thrown ' + r.tossed + ' ' : ''}${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     }
