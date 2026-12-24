@@ -244,12 +244,33 @@ Object.assign(NJA, (() => {
      NJA.scene(name, def)   Backdrop.scene for this look: colours as given; `air` on a layer = how much night lies before it
      NJA.town(c, w, R, p, y, o)   a row of houses along y    NJA.strings   cords of lanterns between poles, tied at both ends
      NJA.water(c, w, y, h, o)     still water { top, mid, deep, lite, n }    NJA.sea   a sea of clouds
-     Live: NJA.petals(t, n, cols, wind), NJA.flies(t, n, y0, y1), NJA.risers(t, n, seed, k)   sky lanterns climbing */
+     Live: NJA.petals(t, n, cols, wind), NJA.flies(t, n, y0, y1), NJA.risers(t, n, seed, k)   sky lanterns climbing
+     NJA.flame(x, y, w, l, t, rot)   a jet of fire, down from (x, y)      NJA.puff(i, kind)   a small billow: 'smoke', 'fire', 'steam', 'dust'
+     NJA.canes(list, col)   thin bamboo rods [x0, y0 (foot), x1, y1 (top)]      NJA.cord(x0, y0, x1, y1, slack, w)   a cord between two points */
   const own = (fn, air = 0) => (...a) => { const u = Quill.pure, q = Quill.air; Quill.pure = true; Quill.air = air; try { return fn(Quill.raw(a[0]), ...a.slice(1)); } finally { Quill.pure = u; Quill.air = q; } };
   const flake = col => artSprite('njpetal' + col, 14, 12, 7, 6, own(c => { const S = P(g => { g.moveTo(-5, 0.4); g.quadraticCurveTo(-1, -4.6, 4.4, -2.2); g.lineTo(3, -0.4); g.lineTo(5, 0.8); g.quadraticCurveTo(0, 4, -5, 0.4); g.closePath(); }); Quill.fill(c, S, col); Quill.line(c, [-4, 0.3, 2, -0.6], 0.5, rgbaOf(inkOf(col), 0.6), { wob: 0 }); Quill.ink(c, S, 0.6, rgbaOf(inkOf(col), 0.7), { wob: 0 }); }), 2.4);
   const bag = i => artSprite('njbag' + i % 3, 40, 48, 20, 24, own(c => { const col = ['#d98a45', '#cf6f3c', '#dda552'][i % 3]; NJA.bag29(c, col, 1, 1); }), 2);
+  const BILLOW = { smoke: { lite: '#b9a79a', mid: '#7c6c68', dark: '#40363c' }, fire: { lite: '#f6cf7c', mid: '#d4683a', dark: '#6e2a20' }, steam: { lite: '#f0ead8', mid: '#b9bdba', dark: '#7c8a94' }, dust: { lite: '#d8ccb0', mid: '#a3977f', dark: '#6a6256' } };
   return Object.assign(K, {
     own,
+    puff: (i, kind = 'smoke') => artSprite('njpuff' + kind + i % 4, 210, 150, 105, 92, own(c => QB.cloud(c, 0, 34, 150, BILLOW[kind], i % 4 * 5 + 3, { foot: false })), 1.4),
+    // the game's soft smoke, dust and spray (js/fx.js) as little drawn billows: softOf in every mode of this world
+    soft(q) { if (!q.puff) { const m = /(\d+), ?(\d+), ?(\d+)/.exec(q.col), [r, g, b] = m ? m.slice(1).map(Number) : hexRgb(q.col) || [255, 255, 255], l = (r + g + b) / 3; q.puff = r - b > 90 ? 'fire' : l < 130 ? 'smoke' : r - b > 14 ? 'dust' : 'steam'; q.no = Math.abs(Math.round(q.x * 3 + q.y * 7)) % 4; } const k = q.size / 56; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((q.rot || 0) * 0.25); ctx.scale(q.no & 1 ? -k : k, k); blitSprite(NJA.puff(q.no, q.puff), 0, 0); ctx.restore(); },
+    flame(x, y, w, l, t, rot = 0, cols = ['#a8371f', '#dd7233', '#f0b34c', '#fbefc4']) {
+      const g = Quill.raw(ctx); g.save(); g.translate(x, y); g.rotate(rot); g.lineJoin = 'round';
+      cols.forEach((col, i) => {
+        const k = 1 - i * 0.23, W1 = w * k, L = l * (1 - i * 0.2) * (1 + 0.09 * Math.sin(t * 41 + i * 2)), b = Math.sin(t * 33 + i * 1.7) * w * 0.16;
+        g.beginPath(); g.moveTo(-W1, 0); g.bezierCurveTo(-W1 * 1.25, L * 0.3, -W1 * 0.5 + b, L * 0.55, b * 1.3, L); g.bezierCurveTo(W1 * 0.6 + b, L * 0.55, W1 * 1.25, L * 0.3, W1, 0); g.closePath();
+        g.fillStyle = col; g.fill(); if (!i) { g.strokeStyle = '#3c1512'; g.lineWidth = Math.max(1.4, w * 0.05); g.stroke(); }
+      });
+      g.restore();
+    },
+    canes(list, col = '#8f8a5e') {
+      if (!list.length) return; const g = Quill.raw(ctx), all = (dx, lw, q) => { g.strokeStyle = q; g.lineWidth = lw; g.beginPath(); for (const [x0, y0, x1, y1] of list) { g.moveTo(x0 + dx, y0); g.quadraticCurveTo(x0 + dx, (y0 + y1) / 2, x1 + dx, y1); } g.stroke(); };
+      g.save(); g.lineCap = 'round'; all(0, 5, '#1b1c22'); all(0, 3, col); all(0.8, 0.9, qMix(col, '#f0e4b4', 0.45));
+      g.strokeStyle = '#1b1c22'; g.lineWidth = 1.2; g.beginPath(); for (const [x0, y0, x1, y1] of list) for (let y = y0 - 30, n = 0; y > y1 + 14 && n < 14; y -= 42, n++) { const u = (y0 - y) / (y0 - y1), x = x0 + (x1 - x0) * u * u; g.moveTo(x - 2.4, y); g.lineTo(x + 2.4, y - 0.6); } g.stroke(); g.restore();
+    },
+    cord(x0, y0, x1, y1, slack = 0, w = 1.4, col = '#c9b787') { const g = Quill.raw(ctx); g.save(); g.lineCap = 'round'; for (const [lw, q] of [[w + 1.8, 'rgba(20,20,30,0.75)'], [w, col]]) { g.strokeStyle = q; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + slack, x1, y1); g.stroke(); } g.restore(); },
     scene(name, def) { const d = Object.assign({}, def, { sky: own(def.sky, 0.3) }); for (const k of ['layers', 'front']) if (def[k]) d[k] = def[k].map(L => Object.assign({}, L, { paint: own(L.paint, L.air || 0) })); Backdrop.scene(name, d); },
     town(c, w, R, p, y, o) { for (let i = 0; i < o.n; i++) { const x = (i + R(0.2, 0.8)) / o.n * w, hw = R(o.w[0], o.w[1]), hy = y + R(0, o.dy || 20), fl = R.int(1, o.fl || 2), q = Object.assign({ fh: o.fh, col: R.pick(o.cols), lit: o.lit || '#e9b765', wall: R.pick(o.walls), wood: o.wood, busy: o.busy === undefined ? 0.5 : o.busy }, o.h || {}); p(x, hw, X => NJA.house(c, X, hy, hw, fl, q, i * 3 + (o.seed || 1))); } },
     // foot: how far down the poles go; without them the cords would hang from nothing

@@ -9,6 +9,9 @@
    ROOF.tier(i, w)         one floor of the moon pagoda (floor line at 0, i = 0 the lowest)      ROOF.spire()
    ROOF.lamp(on, i)        a little sky lantern, waiting on its thread / let go        ROOF.big(on, col)   the great round ones
    ROOF.mast / cedar / kite(id) / rocket / bigRocket / bell / log / belfry / monk(awake) ...   things on the way
+   ROOF.tako(v)            a small kite that holds two lanterns up      ROOF.skiff()   the boat that pulls the paper birds
+   ROOF.cradle()   the frame of the big rocket
+   ROOF.robe(), ROOF.bank()   a robe off the line; the cloud bank between the town and the sky above it
    ROOF.moon(on)           the great moon lantern on the castle      ROOF.front(part)   the street, garden, river, yard below
    Scenes: rfTown (dusk), rfTemple, rfRiver, rfWorks, rfMoon: one night, from the last light to high above the clouds.
    ROOF.lit (0..1) says how much of the town behind is awake: its windows light up as the heroes light the lanterns. */
@@ -143,6 +146,7 @@ const ROOF = (() => {
     else if (part === 1) { const f = x => -8 + Math.sin(x / FW * TAU * 3) * 8; QB.hill(c, FW, 196, f, { top: '#54704f', bot: '#1f3434', rim: '#a8b878', tex: 'grass', seed: 5 }); for (let i = 0; i < 34; i++) { const x = R(50, FW - 50), y = f(x) + R(4, 12); if (i % 5 === 0) NJA.toro(c, x, y + 4, 74, '#efc87a', '#83857e'); else if (i % 3 === 0) QB.rock(c, x, y + 4, R(26, 50), { mid: '#74786f', moss: '#6d7d50' }, i); else QB.bush(c, x, y + 8, R(40, 66), { leaf: R.pick(['#4c6a4c', '#3c5c50', '#a8747c']) }, i); } }
     else if (part === 2) { NJA.water(c, FW, 0, 190, { top: '#4c6478', mid: '#2c4058', deep: '#141d2e', lite: '#d8b47c', seed: 6, n: 210 }); }
     else NJA.sea(c, FW, 280, R, (x, half, fn) => Brush.wrap(FW, x, half, X => { c.save(); c.translate(X - x, 0); fn(x); c.restore(); }), 60, { lite: '#b9c0c8', mid: '#76849a', dark: '#36435c' }, 8, 260);
+    if (part > 3) { c.globalCompositeOperation = 'destination-out'; c.fillStyle = lin(c, 0, 96, 0, 190, 'rgba(0,0,0,0)', '#000'); c.fillRect(0, 96, FW, 100); c.globalCompositeOperation = 'source-over'; }   // (seen from below, on the way up, it has no edge)
     if (part === 0) for (let i = 0; i < 8; i++) { const x = 100 + i * 186; if (i % 4 === 1) at(c, x, 24, 0.46, () => NJA.stall(c, i % 3)); else if (i % 4 === 3) NJA.toro(c, x, 14, 70); for (let j = 0; j < 3; j++) { const k = i * 3 + j; at(c, x + 44 + j * 42, 26 + (j & 1) * 12, 0.5, () => NJA.man(c, Object.assign(NJA.manOf(k), { l: k % 3 ? 'down' : 'up', r: k % 4 === 1 ? 'up' : k % 2 ? 'fold' : 'down', mood: k % 2 ? 'glad' : 'shout', back: k % 5 === 2, tilt: -0.12 })), j & 1 ? -1 : 1); } }
     if (part === 3) for (let i = 0; i < 9; i++) { const x = 80 + i * 164; if (i % 3 === 0) at(c, x, -76, 0.62, () => rackOn(c)); else if (i % 3 === 1) for (let j = 0; j < 3; j++) QB.crate(c, x + (j - 1) * 30 - (j === 2 ? 28 : 0), j === 2 ? -10 : 18, 30, { mid: '#8a6240' }, i + j); else for (let j = 0; j < 3; j++) { QB.barrel(c, x + j * 34 - 30, 18 + (j & 1) * 8, 38, { mid: '#8a4a34' }, j); } }
   }, 1.1);
@@ -152,14 +156,44 @@ const ROOF = (() => {
     NJA.roof(c, -9, -66, 196, 40, { col: ['#5a6274', '#6e5650'][v & 1], ridge: 0.7, lift: 12, wood: '#7a4434' }, v); for (let i = 0; i < 5; i++) NJA.chochin(c, -86 + i * 39, -58, 25, ['#d9713e', '#e0a04a', '#c9573c'][i % 3], true, i & 1 ? 'dot' : ''); };
   const boat = v => spr('boat' + v % 2, 330, 190, 165, 150, c => boatOn(c, v % 2), 1.6);
 
+  // small six-cornered kites high over the town: each holds two sky lanterns up on its cord
+  const tako = v => spr('tako' + v % 3, 100, 150, 50, 56, c => {
+    const col = ['#a8432f', '#3d5f74', '#b98d42'][v % 3], S = poly(0, -46, 34, -26, 34, 20, 0, 40, -34, 20, -34, -26), ink = inkOf(col);
+    for (const s of [-1, 1]) Quill.line(c, [s * 20, 30, s * 27, 52, s * 16, 70, s * 24, 90], 3.4, s > 0 ? col : '#e2d6b8', { smooth: true, a: 0, b: 0.6, seed: s + 2 });
+    Quill.form(c, S, '#e6dabb', { w: 1.6, ang: 1.5, shade: 0.35, mark: () => {
+      c.fillStyle = rgbaOf(col, 0.92); c.fillRect(-40, -50, 80, 27); c.fillRect(-40, 21, 80, 24);
+      c.beginPath(); c.arc(0, -1, 14, 0, TAU); c.fill(); c.fillStyle = '#e6dabb'; c.beginPath(); c.arc(5, -4, 11, 0, TAU); c.fill();
+    } });
+    Quill.lines(c, [[0, -46, 0, 40], [-34, -26, 34, 20], [34, -26, -34, 20]], 1.2, rgbaOf(ink, 0.55), { a: 0, b: 0, wob: 0.15 });
+  }, 1.6);
+  // the little sailing boat that pulls the two paper birds over the harbour, a boatman at the helm
+  const skiff = () => spr('skiff', 230, 190, 115, 150, c => {
+    QB.beam(c, 14, 0, 14, -132, 6, '#6e4c34', 2); const S = P(g => { g.moveTo(18, -126); g.quadraticCurveTo(84, -112, 82, -72); g.quadraticCurveTo(80, -38, 20, -22); g.quadraticCurveTo(44, -74, 18, -126); g.closePath(); });
+    Quill.form(c, S, '#d8c7a0', { w: 1.6, ang: 0.4, shade: 0.5, seed: 3 }); Quill.lines(c, [[30, -108, 58, -100, 78, -86], [36, -84, 60, -80, 82, -70], [34, -58, 56, -54, 74, -50], [28, -38, 44, -36, 56, -34]], 1.3, '#6a5238', { smooth: true, a: 0, b: 0 });
+    at(c, -56, -8, 0.62, () => NJA.man(c, { robe: '#3d5668', under: '#d8c7a0', sash: '#a8432f', skin: '#c08a62', hat: 1, l: 'out', r: [20, -52], mood: 'glad', seed: 5 }));
+    const H1 = P(g => { g.moveTo(-104, -26); g.quadraticCurveTo(-88, 18, -40, 22); g.lineTo(54, 22); g.quadraticCurveTo(92, 16, 110, -30); g.quadraticCurveTo(80, -14, 48, -12); g.lineTo(-62, -12); g.quadraticCurveTo(-88, -14, -104, -26); g.closePath(); });
+    Quill.form(c, H1, '#6a4a34', { w: 1.8, ang: 0, shade: 0.7, mark: () => Quill.lines(c, [[-96, -8, -58, 2, 56, 2, 98, -12], [-80, 10, -44, 13, 58, 13, 82, 6]], 1.2, '#2e1e18', { smooth: true }) });
+    QB.beam(c, -96, -20, -96, -62, 4, '#5a3e2c', 1); NJA.chochin(c, -96, -62, 22, '#e0a04a', true, 'dot');
+  }, 1.6);
+  // the frame the big rocket stands in
+  const cradle = () => spr('cradle', 220, 290, 110, 270, c => { for (const s of [-1, 1]) { QB.beam(c, s * 92, 4, s * 62, -252, 13, '#6a4a34', 2 + s); QB.beam(c, s * 92, 4, s * 40, -90, 9, '#54392a', 5 + s); QB.boards(c, s * 92 - 18, -2, 36, 10, '#54392a', 3); } for (const y of [-60, -170]) QB.beam(c, -80 - y * 0.06, y, 80 + y * 0.06, y, 11, '#7a5a3e', y & 7); for (const s of [-1, 1]) for (const y of [-60, -170]) for (let i = 0; i < 3; i++) Quill.line(c, [s * (80 + y * 0.06) - 7, y - 7 + i * 4, s * (80 + y * 0.06) + 7, y - 3 + i * 4], 2, '#c9b07a', { a: 0, b: 0 }); }, 1.4);
+  // a robe off the line, over somebody's head
+  const robe = () => spr('robe', 80, 60, 40, 30, c => { const S = smooth([-34, 4, -26, -14, -8, -22, 12, -21, 28, -10, 35, 8, 26, 16, 18, 6, 14, 20, -2, 17, -14, 22, -20, 7, -28, 14]); Quill.form(c, S, '#8c4450', { w: 1.6, ang: 1.2, shade: 0.6, mark: () => { for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(236,222,196,0.7)'; c.beginPath(); c.arc(-26 + (i % 5) * 13, -10 + (i >> 1) * 6, 2, 0, TAU); c.fill(); } } }); Quill.lines(c, [[-20, -12, -14, 2, -18, 14], [2, -18, 4, 0, 0, 12], [18, -14, 20, -2, 16, 8]], 1.2, inkOf('#8c4450'), { smooth: true, b: 0.6 }); }, 1.6);
+  // the bank of cloud the big rocket goes through on its way up
+  const bank = () => spr('bank', W + 40, 1000, 20, 0, c => {
+    const R = rng(77), q = { lite: '#cfcfc6', mid: '#8b97a4', dark: '#4c5c74' }; c.fillStyle = lin(c, 0, 130, 0, 880, rgbaOf(q.mid, 0), q.mid, qMix(q.mid, q.dark, 0.5), qMix(q.mid, q.dark, 0.5), rgbaOf(q.dark, 0)); c.fillRect(-20, 130, W + 40, 750);
+    for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) { const w = R(250, 380); QB.cloud(c, (i + R(0.1, 0.9)) / 6 * (W + 80) - 40, 200 + r * 150 + R(-24, 24), w, r > 2 ? { lite: q.mid, mid: qMix(q.mid, q.dark, 0.5), dark: q.dark } : q, r * 7 + i, { foot: false }); }
+  }, 1);
+
   /* ---------- five skies: one night, from the last light to high above the clouds ---------- */
   // windows that wake up one by one as the lanterns are lit behind the heroes
   const wake = (at2, w, n, y0, y1, seed, col) => Quill.bare(() => { const R = rng(seed), lit = API.lit * n * 1.15; for (let i = 0; i < n; i++) { const x = R(0, w), y = R(y0, y1), s = R(2.6, 4.6); if (i >= lit) continue; const q = at2(x, y); if (!q.on) continue; const a = clamp(lit - i, 0, 1), W1 = s * q.s, H1 = s * 1.25 * q.s; if (i % 3 === 0) { ctx.fillStyle = rgbaOf(col, 0.13 * a); circle(q.x, q.y, 11 * q.s); ctx.fill(); } ctx.fillStyle = 'rgba(38,26,26,' + 0.9 * a + ')'; ctx.fillRect(q.x - W1 - 1, q.y - H1 - 1, W1 * 2 + 2, H1 * 2 + 2); ctx.fillStyle = rgbaOf(col, 0.95 * a); ctx.fillRect(q.x - W1, q.y - H1, W1 * 2, H1 * 2); ctx.fillStyle = 'rgba(62,38,30,' + 0.8 * a + ')'; ctx.fillRect(q.x - 0.5, q.y - H1, 1, H1 * 2); ctx.fillRect(q.x - W1, q.y - 0.5, W1 * 2, 1); } });
   const bursts = (t, n, y0, y1, r0, r1, cols, k = 1) => { for (let i = 0; i < n; i++) { const per = (3.4 + i * 0.53) / k, u = ((t + i * 1.37) % per) / 2.3, m = Math.floor((t + i * 1.37) / per), R = rng(m * 7 + i * 31 + 2); NJA.firework(u, 60 + R(0, 1) * 840, y0 + R(0, 1) * (y1 - y0), R(r0, r1), R.pick(cols), m + i * 9); } };
   const FIRE = ['#e0603c', '#e6ac4a', '#8cc0cc', '#d98a94', '#a9c47c'];
-  const API = { lit: 0, show: 0, D, TH, FW, PAL, FIRE, rise, house, tier, spire, lamp, big, mast, cedar, kite, rocket, bigRocket, belfry, bell, log, monk, washing, fish, keg, gate, seam, parasol, beam, rack, moon, front, boat, bursts, TINT };
+  const MOONAT = [668, 152];   // (the same place in the four skies over the town: one fades into the other)
+  const API = { MOONAT, lit: 0, show: 0, D, TH, FW, PAL, FIRE, rise, house, tier, spire, lamp, big, mast, cedar, kite, rocket, bigRocket, belfry, bell, log, monk, washing, fish, keg, gate, seam, parasol, beam, rack, moon, front, boat, bursts, TINT, tako, skiff, robe, bank, cradle };
   NJA.scene('rfTown', {
-    sky(c, w, h) { QB.sky(c, w, h, [[0, '#1b2742'], [0.34, '#33496b'], [0.6, '#6a7488'], [0.8, '#c49a7c'], [1, '#e0a878']], { stars: 120, seed: 4 }); QB.orb(c, 706, 138, 46, '#e8d8a8', true); },
+    sky(c, w, h) { QB.sky(c, w, h, [[0, '#1b2742'], [0.34, '#33496b'], [0.6, '#6a7488'], [0.8, '#c49a7c'], [1, '#e0a878']], { stars: 120, seed: 4 }); QB.orb(c, ...MOONAT, 48, '#e8d8a8', true); },
     clouds: { n: 5, y: [170, 300], w: [170, 360], pal: { lite: '#d8a88c', mid: '#8d8490', dark: '#4c5a74' }, speed: 5, par: 0.03 },
     layers: [
       { par: 0.05, w: 1.6, blur: 0.8, air: 0.6, paint(c, w, h, R, p) { QB.range(c, w, h, { base: 430, amp: 150, n: 6, col: '#64728a', lite: '#b49a94', dark: '#46546e', haze: '#a48c88', seed: 5 }); p(w * 0.3, 260, X => { QB.hill(c, w, h, x => 452 - 24 * Math.exp(-Math.pow((x - w * 0.3) / 210, 2)), { top: '#5c6a74', bot: '#7a7478', rim: '#a49a8c', seed: 3 }); NJA.castle(c, X, 436, 300, { col: '#5a6a84', stone: '#7a7e84', wall: '#cfc3b0', wood: '#5a5450' }, 3); }); NJA.veil(c, w, h, '#b49684', 0.1, 0.62, 250); } },
@@ -170,7 +204,7 @@ const ROOF = (() => {
     live(t, k, at2) { if (k === 1) wake(at2, W * 1.7, 50, 400, 470, 3, '#ecc078'); if (k === 2) { wake(at2, W * 2, 44, 440, 530, 8, '#ecb868'); NJA.risers(t, 16, 1, 0.25 + 0.75 * API.lit); } },
   });
   NJA.scene('rfTemple', {
-    sky(c, w, h) { QB.sky(c, w, h, [[0, '#13232f'], [0.4, '#28454f'], [0.72, '#547673'], [1, '#a3b295']], { stars: 170, seed: 8 }); QB.orb(c, 250, 128, 50, '#e6e4bc', true); },
+    sky(c, w, h) { QB.sky(c, w, h, [[0, '#13232f'], [0.4, '#28454f'], [0.72, '#547673'], [1, '#a3b295']], { stars: 170, seed: 8 }); QB.orb(c, ...MOONAT, 50, '#e6e4bc', true); },
     clouds: { n: 4, y: [190, 300], w: [170, 340], pal: { lite: '#93aa9c', mid: '#567470', dark: '#2c4850' }, speed: 4, par: 0.02 },
     layers: [
       { par: 0.05, w: 1.5, blur: 0.8, air: 0.55, paint(c, w, h, R, p) { QB.range(c, w, h, { base: 420, amp: 190, n: 5, col: '#4c6e70', lite: '#8ea894', dark: '#36555c', haze: '#7f9c8c', seed: 9 }); for (let i = 0; i < 26; i++) { const x = (i + R(0, 1)) / 26 * w, y = R(410, 440), s = R(70, 120), q = i & 1 ? '#4a6b62' : '#3f5f5c'; p(x, 50, X => QB.tree(c, X, y, s, { leaf: q, trunk: '#3f3c38' }, i, 'pine')); } NJA.veil(c, w, h, '#a9bfa2', 0.05, 0.7, 260); } },
@@ -182,17 +216,17 @@ const ROOF = (() => {
   });
   // the wide river, the far bank full of lamps, the moon low over it
   NJA.scene('rfRiver', {
-    sky(c, w, h) { QB.sky(c, w, h, [[0, '#141d33'], [0.36, '#2a3c58'], [0.62, '#55667a'], [0.76, '#b48f70'], [1, '#c89a6c']], { stars: 200, seed: 6 }); QB.orb(c, 560, 214, 58, '#efd9a0', true); },
+    sky(c, w, h) { QB.sky(c, w, h, [[0, '#141d33'], [0.36, '#2a3c58'], [0.62, '#55667a'], [0.76, '#b48f70'], [1, '#c89a6c']], { stars: 200, seed: 6 }); QB.orb(c, ...MOONAT, 54, '#efd9a0', true); },
     clouds: { n: 5, y: [80, 190], w: [110, 230], pal: { lite: '#a8a29a', mid: '#5f6c80', dark: '#33435c' }, speed: 26, par: 0.05 },
     layers: [
       { par: 0.05, w: 1.6, blur: 0.6, air: 0.5, paint(c, w, h, R, p) { QB.range(c, w, h, { base: 396, amp: 120, n: 7, col: '#56647a', lite: '#a8948a', dark: '#3c4a62', haze: '#94847e', seed: 14 }); NJA.town(c, w, R, p, 404, { n: 15, w: [70, 110], fh: 28, fl: 2, dy: 5, cols: ['#4a5468', '#565664'], walls: ['#a08e78', '#8f8070'], wood: '#4a3830', seed: 7, busy: 0.7 }); QB.stones(c, 0, 402, w, 12, '#6e6c6a', 5, { row: 6 }); NJA.water(c, w, 412, h - 412, { top: '#a48a74', mid: '#4e6076', deep: '#22304a', lite: '#e6bc84', seed: 4 }); for (let i = 0; i < 26; i++) { const x = (i + R(0.1, 0.9)) / 26 * w; p(x, 20, X => NJA.gleam(c, X, 414, R(5, 9), R(30, 70), '#eab868', i, 0.7)); } } },
       { par: 0.15, w: 1.8, air: 0.15, paint(c, w, h, R, p) { p(w * 0.34, 330, X => { NJA.bridge(c, X - 300, X + 300, 470, 96, '#a04a3a'); for (let i = 0; i < 9; i++) { const x = X - 248 + i * 62, u = (x - X) / 300, y = 470 - 96 * (1 - u * u) - 28; NJA.chochin(c, x, y, 17, ['#d9713e', '#e0a04a'][i & 1], true); } for (let i = 0; i < 9; i++) NJA.gleam(c, X - 248 + i * 62, 480, 9, 54, '#e0a04a', i + 3, 0.6); }); for (const [u, k, v] of [[0.66, 0.62, 0], [0.86, 0.5, 1], [0.08, 0.5, 1]]) p(w * u, 120, X => { NJA.gleam(c, X, 484 + k * 30, 74 * k, 46, '#e0a04a', 5 + v, 0.6); at(c, X, 480 + k * 30, k, () => boatOn(c, v)); }); } },
     ],
     liveSky(t) { bursts(t, 2 + Math.floor(API.lit * 2.99), 50, 180, 50, 100, FIRE); },
-    live(t, k) { if (k === 0) Quill.bare(() => { for (let i = 0; i < 18; i++) { const y = 418 + i * 7, w2 = 26 + i * 3.4 + Math.sin(t * 1.7 + i * 1.3) * 13; ctx.fillStyle = 'rgba(244,226,178,' + (0.46 - i * 0.02) + ')'; ctx.beginPath(); ctx.ellipse(560 + Math.sin(t * 1.1 + i) * 8, y, w2, 1.5, 0, 0, TAU); ctx.fill(); } }); if (k === 1) { NJA.risers(t, 20, 4, 0.25 + 0.75 * API.lit); NJA.petals(t, 14, ['#e0b0b2', '#eccac4'], 120); } },
+    live(t, k) { if (k === 0) Quill.bare(() => { for (let i = 0; i < 18; i++) { const y = 418 + i * 7, w2 = 26 + i * 3.4 + Math.sin(t * 1.7 + i * 1.3) * 13; ctx.fillStyle = 'rgba(244,226,178,' + (0.46 - i * 0.02) + ')'; ctx.beginPath(); ctx.ellipse(MOONAT[0] + Math.sin(t * 1.1 + i) * 8, y, w2, 1.5, 0, 0, TAU); ctx.fill(); } }); if (k === 1) { NJA.risers(t, 20, 4, 0.25 + 0.75 * API.lit); NJA.petals(t, 14, ['#e0b0b2', '#eccac4'], 120); } },
   });
   NJA.scene('rfWorks', {
-    sky(c, w, h) { QB.sky(c, w, h, [[0, '#1b1a26'], [0.4, '#3d2c34'], [0.7, '#7f4a3a'], [0.9, '#c07a42'], [1, '#d99a54']], { stars: 80, seed: 9 }); QB.orb(c, 200, 110, 34, '#e6c896', true); },
+    sky(c, w, h) { QB.sky(c, w, h, [[0, '#1b1a26'], [0.4, '#3d2c34'], [0.7, '#7f4a3a'], [0.9, '#c07a42'], [1, '#d99a54']], { stars: 80, seed: 9 }); QB.orb(c, ...MOONAT, 46, '#e6c08c', true); },
     clouds: { n: 5, y: [120, 290], w: [130, 290], pal: { lite: '#a8705a', mid: '#6a4a48', dark: '#33282f' }, speed: 9, par: 0.05 },
     layers: [
       { par: 0.07, w: 1.6, blur: 0.7, air: 0.45, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + 0.5) / 6 * w, t = 260 + (i % 3) * 30; p(x, 60, X => { const S = poly(X - 26, 486, X - 14, t, X + 14, t, X + 26, 486); QB.stones(c, X - 28, t, 56, 226, '#6e4e44', i, { row: 12 }); void S; Quill.ink(c, P(g => g.rect(X - 28, t, 56, 226)), 1.2, '#33222a'); Quill.form(c, P(g => g.rect(X - 32, t - 8, 64, 12)), '#7a5a4c', { w: 1.1 }); for (let j = 0; j < 7; j++) QB.cloud(c, X + 14 + j * 16, t - 14 - j * 22, 60 + j * 14, { lite: '#b8866a', mid: '#7f5c50', dark: '#4a363a' }, i * 9 + j, { foot: false }); }); } NJA.town(c, w, R, p, 470, { n: 12, w: [110, 170], fh: 44, fl: 2, cols: ['#594848', '#5f4c46'], walls: ['#94705a', '#846452'], wood: '#3a2826', lit: '#e8a24c', seed: 3, busy: 0.6 }); c.fillStyle = '#332628'; c.fillRect(0, 478, w, h); NJA.veil(c, w, h, '#b87848', 0.05, 0.5, 280); } },
