@@ -10,7 +10,41 @@
    Everything is placed by where it is in the map, so the pieces the painters paint join. */
 'use strict';
 
-GALE.beds = o => { const M = GALE._beds || (GALE._beds = new Map()), k = [o.B, o.W, o.big, o.fold, o.seed].join(); let L = M.get(k); if (!L) M.set(k, L = DPEN.beds({ B: o.B || 52, W: o.W || 74, big: o.big || 240, bev: o.bev || 5, fold: o.fold === undefined ? 0.34 : o.fold, out: o.out, seed: o.seed || 5 })); return L; };
+// How the beds lie: the same answers as DPEN.beds (js/levels/world14/dino-land.js), for any spot, so pieces painted one by one
+// join. A piece of ground asks for two hundred thousand spots, so field() works out what belongs to a block once for the block and
+// noise a row at a time: a wall takes a fifth of the time, and a big map is painted before anybody gets there.
+GALE.beds = o => {
+  const all = GALE._beds || (GALE._beds = new Map()), id = [o.B, o.W, o.big, o.fold, o.seed].join(), had = all.get(id); if (had) return had;
+  const B = o.B || 52, W2 = o.W || 74, big = o.big || 240, bev = o.bev || 5, fold = o.fold === undefined ? 0.34 : o.fold, out = o.out === undefined ? 1 : o.out, s = o.seed || 5, N = (x, y) => QForm.n2(x, y) - 0.5, M = new Map();
+  const h = (a, b, m) => { const k = (a * 4099 + b) * 128 + m; let v = M.get(k); if (v === undefined) M.set(k, v = (hash(a * 13 + 5 + s * 31, b * 17 + m) % 1000) / 999); return v; };
+  const wy = (x, y) => y + N(x * 0.42 / W2 + s, y * 0.22 / B + 3) * B * 0.85 + N(x * 0.0034 + 7, s * 1.7) * B * 1.5 + N(x * 0.11 + s, y * 0.05) * 2.4, wx = (x, y) => x + N(x * 0.5 / W2 + s * 3, y * 0.7 / B + 9) * W2 * 0.8 + N(x * 0.06, y * 0.12 + s) * 3;
+  const yb = k => k * B + (h(k, 1, 0) - 0.5) * 0.7 * B, wk = k => W2 * (0.62 + 0.9 * h(k, 2, 1)), xb = (j, k) => (j + (h(j, k, 2) - 0.5) * 0.62 + h(k, 3, 3)) * wk(k);
+  const bed = Y => { let k = Math.floor(Y / B); if (Y < yb(k)) k--; else if (Y >= yb(k + 1)) k++; return k; }, col = (X, k) => { const w = wk(k); let j = Math.floor(X / w - h(k, 3, 3)); if (X < xb(j, k)) j--; else if (X >= xb(j + 1, k)) j++; return j; };
+  const joint = (j, k) => (h(j, k, 20) < 0.42 ? 0.12 : 1), seam = (k, x) => clamp(QForm.n2(x * 0.9 / W2 + k * 7.3, k * 3.1 + s) * 3.4 - 0.95 - h(k, 1, 21) * 0.6, 0.06, 1), round = d => (d >= bev ? 1 : d <= 0 ? 0 : Math.sqrt(1 - (1 - d / bev) * (1 - d / bev)));
+  // a row of noise: N(x * f + p, y) for x = x0, x0 + dx, ...
+  const row = (A, x0, dx, f, p, y) => { const T = QForm._n2, v0 = Math.floor(y), g = y - v0, v = g * g * (3 - 2 * g), r0 = (v0 & 63) * 64, r1 = (v0 + 1 & 63) * 64; let at = NaN, a = 0, b = 0; for (let i = 0; i < A.length; i++) { const x = (x0 + i * dx) * f + p, q = Math.floor(x), t = x - q; if (q !== at) { at = q; const c = q & 63, d = q + 1 & 63; a = T[r0 + c] * (1 - v) + T[r1 + c] * v; b = T[r0 + d] * (1 - v) + T[r1 + d] * v; } A[i] = a + (b - a) * t * t * (3 - 2 * t) - 0.5; } return A; };
+  const L = {
+    K: { B, W: W2, big, bev, fold, out, seed: s }, h, yb, xb, wk, wx, wy, bed, col, joint, seam,
+    // the height, the bed and the block of every spot of a picture of w x h, n spots to a px, the first one px outside x0, y0
+    field(x0, y0, n, w, H, Z, T1, J) {
+      QForm.n2(0, 0); const dx = 1 / n, X0 = x0 - dx, line = () => new Float32Array(w), A = line(), D = row(line(), X0, dx, 0.0034, 7, s * 1.7), C = line(), E = line(), F = line(), G = line(), P = line(), Q = line(), beds = new Map(), facets = new Map();
+      const bedOf = k => { let q = beds.get(k); if (!q) { const m = line(), h21 = h(k, 1, 21) * 0.6; row(m, X0, dx, 0.9 / W2, k * 7.3, k * 3.1 + s); for (let i = 0; i < w; i++) m[i] = clamp((m[i] + 0.5) * 3.4 - 0.95 - h21, 0.06, 1); beds.set(k, q = { y: yb(k), seam: m, up: (h(k, 7, 7) - 0.4) * 8 * out, blocks: new Map() }); } return q; };
+      const blockOf = (q, j, k) => { let b = q.blocks.get(j); if (!b) q.blocks.set(j, b = { x0: xb(j, k), x1: xb(j + 1, k), a: joint(j, k), b: joint(j + 1, k), up: (h(j, k, 4) - 0.5) * 5 * out, lean: W2 * (h(j, k, 8) - 0.5) * 0.7 }); return b; };
+      for (let y = 0, i = 0; y < H; y++) {
+        const Yp = y0 + (y - 1) * dx; row(A, X0, dx, 0.42 / W2, s, Yp * 0.22 / B + 3); row(C, X0, dx, 0.11, s, Yp * 0.05); row(E, X0, dx, 0.5 / W2, s * 3, Yp * 0.7 / B + 9); row(F, X0, dx, 0.06, 0, Yp * 0.12 + s); row(G, X0, dx, 0.7 / big, s, Yp * 0.0035); row(P, X0, dx, 0.09, 0, Yp * 0.09 + s); row(Q, X0, dx, 0.27, s, Yp * 0.24);
+        let k = NaN, j = 0, q = null, q1 = null, b = null, gi = NaN, r = 0, deep = 0;
+        for (let x = 0; x < w; x++, i++) {
+          const Xp = X0 + x * dx, Y = Yp + A[x] * B * 0.85 + D[x] * B * 1.5 + C[x] * 2.4, X = Xp + E[x] * W2 * 0.8 + F[x] * 3; if (!q || Y < q.y || Y >= q1.y) { k = bed(Y); q = bedOf(k); q1 = bedOf(k + 1); b = null; } if (!b || X < b.x0 || X >= b.x1) { j = col(X, k); b = blockOf(q, j, k); }
+          const h1 = q1.y - q.y, v = (Y - q.y) / h1, u = (X - b.x0) / (b.x1 - b.x0), s0 = q.seam[x], e = (1 - (1 - round(X - b.x0)) * b.a) * (1 - (1 - round(b.x1 - X)) * b.b) * (1 - (1 - round(Y - q.y)) * s0) * (1 - (1 - round(q1.y - Y)) * q1.seam[x]);
+          const gb = (Xp + G[x] * big * 1.1) / big, g0 = Math.floor(gb); if (g0 !== gi) { gi = g0; let z = facets.get(gi); if (!z) facets.set(gi, z = [0.36 + 0.3 * h(gi, 5, 5), 0.55 + 0.9 * h(gi, 6, 6)]); r = z[0]; deep = z[1]; } const g = gb - gi, tri = Math.sqrt(g < r ? g / r : (1 - g) / (1 - r));
+          T1[i] = k; J[i] = j; Z[i] = n * (e * bev * 1.15 + b.up + q.up + (u - 0.5) * b.lean + ((1 - v) * s0 * 0.24 + (v - 0.5) * 0.06) * B + tri * Math.sqrt(tri) * big * 0.42 * deep * fold + P[x] * 4 + Q[x] * 1.5);
+        }
+      }
+    },
+    yAt(k, x) { let y = yb(k); for (let i = 0; i < 4; i++) y -= wy(x, y) - yb(k); return y; }, xAt(j, k, y) { let x = xb(j, k); for (let i = 0; i < 4; i++) x -= wx(x, y) - xb(j, k); return x; },
+  };
+  all.set(id, L); return L;
+};
 
 QRock.gorge = function* (c, t, x0, y0, x1, y1, o = {}) {
   const L = GALE.beds(o), base = hexOf(t.col), n1 = Quill.n1.bind(Quill), ink = QLand.ink(t);

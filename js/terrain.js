@@ -74,7 +74,7 @@ const Terra = {
     if (!back) this.frame++;
     if (this.job && this.job.level !== L) { this._spare.push(this.job.cv); this.job = null; } // (half painted for a level that is gone)
     let made = 0;
-    for (let cy = Math.max(0, y0); cy <= Math.min(my, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(mx, x1); cx++) { const z = this.zone(t, cx); made += this.blit(this.piece(cx, cy, z, z === t ? look : this.id(z), sharp, back)) || 0; }
+    for (let cy = Math.max(0, y0); cy <= Math.min(my, y1); cy++) for (let cx = Math.max(0, x0); cx <= Math.min(mx, x1); cx++) { const z = this.zone(t, cx), q = this.piece(cx, cy, z, z === t ? look : this.id(z), sharp, back); made += this.blit(q) || 0; if (q === this.hole) this.rough(cx, cy, z || this.look(), back); }
     if (!made) this.ahead(x0, y0, x1, y1, mx, my, t, look, sharp, back);
     return true;
   },
@@ -143,6 +143,13 @@ const Terra = {
   order(q) {
     const t = this.zone(q.back ? null : this.look(), q.cx); if ((q.back ? '' : this.id(t)) !== q.look || this.sig(q.cx, q.cy, q.back) !== q.sig) return null;
     const n = this.start('order', q.cx, q.cy, t, q.look, q.sharp, q.back, q.sig); if (!n.steps) return null; while (!n.steps.next().done); return n.cv;
+  },
+  // terrain: { rough: true }     a piece a painter is still busy with shows its bare shape in the rock's own colour, so on a slow
+  // computer nothing stands in the air until the picture comes
+  rough(cx, cy, t, back) {
+    if (!t.rough) return; const c = Quill.raw(ctx), X0 = cx * this.CW, Y0 = cy * this.CH, x1 = X0 + this.CW - 1, y1 = Y0 + this.CH - 1, kinds = new Set();
+    for (let y = Y0; y <= y1; y++) for (let x = X0; x <= x1; x++) { const k = back ? this.backAt(x, y) : this.solid(x, y) && '#'; if (k) kinds.add(k); }
+    for (const k of kinds) { const q = back ? this.look(TERRAIN_BACKS[k] || undefined) : t; this.outline(c, X0, Y0, x1, y1, back ? (x, y) => this.backAt(x, y) === k : this.solid, 8, 0); c.fillStyle = tMix(q.col, q.deep, back ? 0.56 : 0.18); c.fill(); }
   },
   // begin a piece: an empty one is ready at once, any other comes with the steps that paint it
   start(id, cx, cy, t, look, sharp, back, sig) {

@@ -16,7 +16,7 @@ const BLIZ = {
 
   rock() {
     BLIZ.rock = () => {}; const S = this.STONE;
-    TERRAINS.peak = Object.assign({ body: 'rock', cut: 'gorge', rim: 'gorge', pure: true, top: 'snow', grass: '#f8f5ea', grass2: '#a8bccb', flowers: [], under: 'icicles', cutting: this.CUT }, S);
+    TERRAINS.peak = Object.assign({ body: 'rock', cut: 'gorge', rim: 'gorge', pure: true, rough: true, top: 'snow', grass: '#f8f5ea', grass2: '#a8bccb', flowers: [], under: 'icicles', cutting: this.CUT }, S);
     TERRAINS.icecave = { body: 'glacier', pure: true, col: '#2f5b74', col2: '#234a62', deep: '#0f1f30', stone: '#5f93a8', top: 'none', grass: '#6f9fb0', grass2: '#4a7a90', flowers: [], under: '' }; TERRAIN_BACKS.y = 'icecave';
     TERRAIN_BODIES.glacier = (c, t, each, [x0, y0, x1, y1]) => BLIZ.slabs(Quill.raw(c), x0, y0, x1, y1, this.ICE);
   },
