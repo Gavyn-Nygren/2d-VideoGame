@@ -41,7 +41,7 @@ const styles = opt('styles', [...WHEEL, ...PEDALS].join()).split(','), seeds = o
               else if (d < 170 && d > -60) { if (d < 26 + c.v * 0.3) inp.down = c.v > 2; else inp.up = c.v < 80; if (d < -34) { inp.up = false; inp.down = true; } }
               else if (c.s > tripS('camp', -300)) { const e = Math.hypot(st.park.x - o.x, st.park.y - o.y); if (e < 40) inp.down = c.v > 2; else inp.up = c.v < e * 0.9; }
               else if (st.brk === 'gone') { if (style === 'holds') inp.down = true; else { pumpT -= 0.14; if (c.v > 190 && pumpT <= 0) { inp.down = true; pumpT = 0.3; } } }
-              else { inp.up = style === 'floor' || (!(bend && c.v > 190) && nose < 0.9 && !car); if (car && style !== 'floor') inp.down = c.v > 60; if (style === 'timid') inp.up = inp.up && t % 0.9 < 0.4; }
+              else { inp.up = style === 'floor' || (!(bend && c.v > 190) && (nose < 0.9 || still > 3) && !car); if (car && style !== 'floor') inp.down = c.v > 60; if (style === 'timid') inp.up = inp.up && t % 0.9 < 0.4; }
               if (st.bell && !st.landed && style !== 'noturbo' && tripS('bridge') - c.s < 420 && c.s < tripS('bridge') && st.fuel > 0.3 && c.boost <= 0) me.pendingAct = true; if (st.bell && !st.landed && F.state !== 'sail' && c.s > tripS('bridge', -900)) inp.up = true;
               if (mood && style === 'stopgo' && F.state !== 'sail') { clear(); inp.down = c.v > 0; } if (mood && style === 'back' && F.state !== 'sail') { clear(); inp.down = true; }
             }

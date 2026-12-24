@@ -12,6 +12,13 @@ const PIZ_THING = {
   form(c, P, col, w = 1.2, seed = 1, per = 40) { Quill.form(c, P, this.T(col), { seed, w, ink: PIZ_PEN, per, size: [5, 18], a: 0.3 }); return P; },
   flat(c, P, col, w = 1.1, seed = 1) { Quill.fill(c, P, this.T(col)); Quill.ink(c, P, w, PIZ_PEN, { seed, wob: 0.2 }); return P; },
   // rods, legs and ropes: lines L, w px thick, with an edge of ink
+  // the rope of an iron ring in the quay (x, y = the foot of the ring): slack to a boat's bow at `to`, or hung up in a coil
+  mooring(c, x, y, to) {
+    const curve = f => { const q = []; for (let i = 0; i <= 14; i++) q.push(...f(i / 14)); return q; };
+    if (to) { this.bars(c, [curve(u => [x + (to[0] - x) * u, y + (to[1] - y) * u + 34 * u * (1 - u)])], 2.1, '#cfae78', { ink: 1.2, wob: 0 }); return; }
+    this.bars(c, [[6.6, 17], [4.4, 20], [8, 13.5]].map(([a, b], k) => curve(u => [x + (k - 1) * 0.9 + Math.sin(u * 6.283) * a, y - 3 + b * (1 - Math.cos(u * 6.283)) / 2 * 1.25])), 1.9, '#cfae78', { ink: 1.1, wob: 0 });
+    this.bars(c, [[x - 4.4, y + 3.4, x + 4.4, y + 2.6], [x - 4.4, y + 5.6, x + 4.4, y + 4.8]], 1.9, '#b8955e', { ink: 0.9 });
+  },
   bars(c, L, w, col, o = {}) { const q = Object.assign({ wob: 0.12, a: 0, b: 0, seed: 3 }, o), t = this.T(col); Quill.lines(c, L, w + (o.ink || 1.5), PIZ_PEN, q); Quill.lines(c, L, w, t, q); if (w > 2.2) Quill.lines(c, L.map(p => p.map((v, i) => (i & 1 ? v - w * 0.12 : v + w * 0.24))), w * 0.3, qMix(t, '#fff0cc', 0.4), Object.assign({}, q, { seed: 8 })); },
   // leaves in one mass on the clumps B = [[x, y, r], ...], l px long
   green(c, B, leaf, l = 3, seed = 3, o = {}) { QB.leaves(c, B.map(b => [b[0], b[1], b[2], b[3] || 0]), QB.pal({ leaf }), Object.assign({ l, seed, fat: 0.42 }, o)); },
