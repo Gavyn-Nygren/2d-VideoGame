@@ -12,20 +12,26 @@ const GRAVart = {
   // the look of each kind of room: wall, its dark side, trim, light strip
   look: { dock: ['#7c8781', '#39434a', '#cfc7b4', '#f0b878'], garden: ['#6c8874', '#2c423b', '#dcd8c6', '#d3e2a4'], stop: ['#a59d8b', '#57523f', '#e0d8c2', '#b4d6d0'], tube: ['#56636a', '#20282f', '#aba698', '#b4d6d0'], shaft: ['#6f7f83', '#2d3940', '#c4c0b2', '#c2dcdc'], lobby: ['#8d735a', '#40302a', '#d8c8aa', '#f0b878'], core: ['#80604c', '#33251f', '#d8bd98', '#f0b070'], melt: ['#70665f', '#2b2628', '#b8b0a2', '#e0604a'], float: ['#8e9088', '#3d4242', '#d9d4c4', '#e0604a'], hole: ['#70665f', '#2b2628', '#b8b0a2', '#e0604a'], bay: ['#727e80', '#2d383d', '#d0cab8', '#f0c870'] },
 
-  // ---------- cells: square pieces of the map
+  // ---------- cells: square pieces of the map. (L|: the painters only paint what is near, js/painters.js)
   cell(st, k, i, j, later) {
     const res = Pictures.scale(1.2), id = k + i + '|' + j; let q = this.cells.get(id); if (q && q.res !== res) q = undefined; if (q) { q.used = Pictures.frame; return q.cv ? q : null; } if (later && this.asked === Pictures.frame) return null;
     const S = this.S, x = i * S, y = j * S, P = st.C.P.filter(p => p.x0 - 90 < x + S && p.x1 + 90 > x && (p.gap < 0 ? p.real : p.c) - 130 < y + S && (p.gap > 0 ? p.real : p.f) + 130 > y); if (!P.length) { this.cells.set(id, { cv: null, res }); return null; }
     const make = () => { const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil((S + 2) * res); const c = cv.getContext('2d'); c.scale(res, res); c.translate(1 - x, 1 - y); Quill.whole(() => this[k](c, st, P, x - 1, y - 1, S + 2)); return cv; };
-    let cv = Painters.ask(['gv', id, res].join('|'), make, null, !!later); if (cv === true) return null; if (!cv) { if (later) this.asked = Pictures.frame; cv = make(); }
-    if (!Pictures.more(this.cells.size, 90)) { let o = null; for (const [n, c] of this.cells) if (c.cv && c.used < Pictures.frame - 120 && (!o || c.used < o[1].used)) o = [n, c]; if (o) { Pictures.free(o[1].cv); this.cells.delete(o[0]); } }
+    let cv = Painters.ask(['L|gv', id, res].join('|'), make, null, !!later); if (cv === true) return null; if (!cv) { if (later) this.asked = Pictures.frame; cv = make(); }
+    if (!Pictures.more(this.cells.size, 48)) { let o = null; for (const [n, c] of this.cells) if (c.cv && c.used < Pictures.frame - 120 && (!o || c.used < o[1].used)) o = [n, c]; if (o) { Pictures.free(o[1].cv); this.cells.delete(o[0]); } }
     q = { cv: Pictures.still(cv), x, y, res, used: Pictures.frame }; this.cells.set(id, q); return q;
+  },
+  // the painters are behind: bare walls and decks until they have caught up
+  plain(st, k, x, y, S) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); for (const p of st.C.P) if (p.x0 - 90 < x + S && p.x1 + 90 > x) { const w = p.x1 - p.x0; if (k === 'back') { ctx.fillStyle = this.look[p.style][0]; ctx.fillRect(p.x0, p.c, w, p.f - p.c); } else for (const Y of [p.c - 40, p.f]) { ctx.fillStyle = '#c9c4b6'; ctx.fillRect(p.x0, Y, w, 40); ctx.strokeStyle = this.ink; ctx.lineWidth = 2; ctx.strokeRect(p.x0 - 4, Y, w + 8, 40); } }
+    ctx.restore();
   },
   layer(st, k) {
     const V = Cam.view(), S = this.S, a = Math.floor(V.x / S), b = Math.floor((V.x + V.w) / S), c = Math.floor(V.y / S), d = Math.floor((V.y + V.h) / S), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
-    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); } ctx.imageSmoothingEnabled = sm;
+    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); else if (!Quill.scouting && !this.cells.has(k + i + '|' + j)) this.plain(st, k, i * S, j * S, S); } ctx.imageSmoothingEnabled = sm;
     // the next ones, before they are seen
-    const up = st.C.shaft && V.x > st.C.shaft.x0 - 700 && V.x < st.C.shaft.x1, L = up ? [[a, c - 1], [b, c - 1], [a + 1, c - 1], [b + 1, c], [b + 1, d]] : [[b + 1, c], [b + 1, d], [b + 1, c + 1], [b + 2, c], [b + 2, d]]; for (const [i, j] of L) this.cell(st, k, i, j, true);
+    SPACE.tidy('L|gv|', (a + b) >> 1);
+    const up = st.C.shaft && V.x > st.C.shaft.x0 - 700 && V.x < st.C.shaft.x1, L = up ? [[a, c - 1], [b, c - 1], [a + 1, c - 1], [b + 1, c], [b + 1, d], [a, c - 2], [b, c - 2], [a + 1, c - 2]] : [[b + 1, c], [b + 1, d], [b + 1, c + 1], [b + 2, c], [b + 2, d], [b + 3, c], [b + 3, d]]; for (const [i, j] of L) this.cell(st, k, i, j, true);
   },
 
   // ---------- small helpers
@@ -524,3 +530,4 @@ Backdrop.scene('giant', {
   MODES.gravflip.music = () => ({ song: G.mst && G.mst.melt ? 'gravmelt' : 'gravstation' });
 }
 KEPT.push(GRAVart.cells);
+Pictures.stores.push(() => { let n = 0; for (const q of GRAVart.cells.values()) if (q.cv) n += q.cv.width * q.cv.height; return n; });

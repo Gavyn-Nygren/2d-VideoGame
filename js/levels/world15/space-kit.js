@@ -279,17 +279,27 @@ SPACE.fade = (secs = 1.3) => {
 // A level that goes from scene to scene (def.scenes, in the order they come) calls SPACE.scenes() in its draw hook: the painters in
 // the background write down the pictures of all of them, and the next scene and the last one are fetched while this one is up.
 // Without it the page paints them itself the moment they come (js/backdrop.js, warm() and get()), and play stands still.
-SPACE.scenes = () => {
+// hold: something else is more urgent just now. (Skies are the largest pictures there are: they are only painted when it is their
+// turn, never in between the things on the screen.)
+SPACE.scenes = hold => {
   const L = G.level.def.scenes, B = Backdrop, now = C.scene;
   if (Quill.scouting) {
     if (!Painters.on || SPACE._told === G.level) return; SPACE._told = G.level;
     for (const n of L) if (SCENES[n]) { C.scene = n; B.sent(B.begin(n, B.key(n))); B.soon(); } C.scene = now; B.job = null; return;
   }
-  const P = Painters, i = L.indexOf(now), J = B.job; if (!P.on || !P.listed || i < 0 || J && J.k === B.key(now)) return;
+  const P = Painters, i = L.indexOf(now), J = B.job; if (!P.on || !P.listed) return;
+  if (SPACE._list !== P.list) { const mine = 'B|' + B.key(now); P.list = SPACE._list = P.list.filter(t => !t.key.startsWith('B|') || t.key.startsWith(mine)); P._next = 0; }
+  if (hold) { if (!J) B.job = { k: '', parts: [] }; return; }   // (a job of nothing: or warm() would paint the next sky on the page)
+  if (i < 0 || J && J.k === B.key(now)) return;
   for (const n of [L[i + 1], L[i - 1]]) {
     const k = n && SCENES[n] && B.key(n); if (!k || B.cache.has(k)) continue;
     const here = P._here, w = P.now.length; B.sent(J && J.k === k ? J : B.begin(n, k)); P._here = here; P.soon.push(...P.now.splice(w)); if (!B.cache.has(k)) return;   // (behind what is on the screen, and no loading screen waits for it)
   }
+};
+
+// Pieces of ground that were painted ahead of time and then left behind unseen (name: 'L|mbl|', in the middle of the picture: column i)
+SPACE.tidy = (name, i) => {
+  if (Pictures.frame % 60) return; for (const [k, cv] of Painters.ready) if (k.startsWith(name)) { const m = /(-?\d+)\|-?\d+\|[^|]*$/.exec(k); if (m && Math.abs(m[1] - i) > 7) { Painters.ready.delete(k); Pictures.free(cv); } }
 };
 
 /* ---------- smoke, steam, sand and fire as drawn puffs ----------

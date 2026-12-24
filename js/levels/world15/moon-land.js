@@ -23,20 +23,24 @@ const MOONland = {
   },
   kind(x, y, C) { const A = C.at; return x < A.mouth.x + 60 ? 'moon' : x < C.gey.x + 110 && (y > 1560 || x < C.gey.x) ? (y < 1540 ? 'moon' : 'cave') : x < A.pier.x + 1500 ? 'dune' : 'port'; },
 
-  // ---------- cells
+  // ---------- cells. (The names they have with the painters begin with L|: only what is near is painted. The whole road at once
+  // would be 700 pictures, 7 GB on a screen of 3200 px)
   cell(st, k, i, j, later) {
     const res = Pictures.scale(1.2), id = k + i + '|' + j; let q = this.cells.get(id); if (q && q.res !== res) q = undefined; if (q) { q.used = Pictures.frame; return q.cv ? q : null; } if (later && this.asked === Pictures.frame) return null;
     const S = this.S, x = i * S, y = j * S; if (!(k === 'far' ? this.gaps(st).some(g => g.x0 < x + S + 2 && g.x1 > x - 2 && g.y - 60 < y + S && y < g.y + 900) : this.has(st, x, y, S))) { this.cells.set(id, { cv: null, res }); return null; }
     const make = () => { const cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil((S + 2) * res); const c = cv.getContext('2d'); c.scale(res, res); c.translate(1 - x, 1 - y); Quill.whole(() => this[k](c, st, x - 1, y - 1, S + 2, res)); return cv; };
-    let cv = Painters.ask(['mbl', id, res].join('|'), make, null, !!later); if (cv === true) return null; if (!cv) { if (later) this.asked = Pictures.frame; cv = make(); }
-    if (!Pictures.more(this.cells.size, 90)) { let o = null; for (const [n, c] of this.cells) if (c.cv && c.used < Pictures.frame - 120 && (!o || c.used < o[1].used)) o = [n, c]; if (o) { Pictures.free(o[1].cv); this.cells.delete(o[0]); } }
+    let cv = Painters.ask(['L|mbl', id, res].join('|'), make, null, !!later); if (cv === true) return null; if (!cv) { if (later) this.asked = Pictures.frame; cv = make(); }
+    if (!Pictures.more(this.cells.size, 48)) { let o = null; for (const [n, c] of this.cells) if (c.cv && c.used < Pictures.frame - 120 && (!o || c.used < o[1].used)) o = [n, c]; if (o) { Pictures.free(o[1].cv); this.cells.delete(o[0]); } }
     q = { cv: Pictures.still(cv), x, y, res, used: Pictures.frame }; this.cells.set(id, q); return q;
   },
   layer(st, k) {
     const V = Cam.view(), S = this.S, a = Math.floor(V.x / S), b = Math.floor((V.x + V.w) / S), c = Math.floor(V.y / S), d = Math.floor((V.y + V.h) / S), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
-    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); } ctx.imageSmoothingEnabled = sm;
-    const v = st.b.vy > 60 ? 1 : -1; for (const [i, j] of [[b + 1, c], [b + 1, d], [b + 1, v > 0 ? d + 1 : c - 1], [a, v > 0 ? d + 1 : c - 1], [b, v > 0 ? d + 1 : c - 1], [b + 2, c], [b + 2, d]]) this.cell(st, k, i, j, true);
+    for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); else if (k === 'rock' && !Quill.scouting && !this.cells.has(k + i + '|' + j)) this.plain(st, i * S, j * S, S); } ctx.imageSmoothingEnabled = sm;
+    SPACE.tidy('L|mbl|', (a + b) >> 1); const v = st.b.vy > 60 ? d + 1 : c - 1; for (let i = b + 1; i < b + 4; i++) for (let j = c; j <= d; j++) this.cell(st, k, i, j, true); for (let i = a; i < b + 2; i++) this.cell(st, k, i, v, true);
+    if (k === 'rock' && st.b.vx > -200) for (let i = b + 1; i < b + 5; i++) { const r = Math.floor(st.C.wy(i * S + S / 2) / S); for (const j of [r, r + 1, r - 1]) this.cell(st, k, i, j, true); }   // (along the road, two seconds ahead)
   },
+  // the painters are behind: the bare rock until they have caught up
+  plain(st, x, y, S) { const Z = this.pal(x + S / 2, y + S / 2, st.C), L = st.land.path(); ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); ctx.fillStyle = Z.col; ctx.fill(L); ctx.strokeStyle = this.ink; ctx.lineWidth = 5; ctx.stroke(L); ctx.restore(); },
   // is there anything to paint? Its edge within reach (things grow on it), or solid rock
   has(st, x, y, S) { const L = st.land, m = 110; for (let X = Math.floor((x - m) / 180); X <= Math.floor((x + S + m) / 180); X++) for (let Y = Math.floor((y - m) / 180); Y <= Math.floor((y + S + m) / 180); Y++) if (L.bins.has(X + ',' + Y)) return true; const c = this._pt || (this._pt = document.createElement('canvas').getContext('2d')); return c.isPointInPath(L.path(), x + S / 2, y + S / 2); },
   // the edge near a cell, in chunks that are the same for every cell: [points, segments]
@@ -214,3 +218,4 @@ const MOONland = {
 };
 for (const k in MOONland.UNDER) { const f = MOONland.UNDER[k]; MOONland.UNDER[k] = function (...a) { const u = Quill.pure; Quill.pure = true; try { return f.apply(this, a); } finally { Quill.pure = u; } }; }
 Quill.pens(MOONland, ['rock', 'far']); KEPT.push(MOONland.cells);
+Pictures.stores.push(() => { let n = 0; for (const q of MOONland.cells.values()) if (q.cv) n += q.cv.width * q.cv.height; return n; });

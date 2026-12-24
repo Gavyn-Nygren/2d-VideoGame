@@ -167,10 +167,10 @@ MODES.planethop = {
     Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
   },
   // while the winner takes off, the next course is laid out and its first worlds are painted (planet-hop-art.js), so that nothing waits at the start of a round:
-  // a step of it each tick
+  // a little of it each tick
   ahead(st) {
     const m = G.match, k = this.testCourse || st.order[Math.min(5, m.round + 1) - 1]; if (Math.max(...m.wins) >= m.need) return; const N = st.next = st.next || { k, c: null, by: phopBuildBy(k, () => this.rand()) };
-    if (N.c) phopThink(N.c); else { const r = N.by.next(); if (r.done) N.c = r.value; }
+    if (N.c) phopThink(N.c); else for (let i = 0; i < 4 && !N.c; i++) { const r = N.by.next(); if (r.done) N.c = r.value; }
   },
   roundLines() { const st = G.mst, w = PHOP_SYS[st.k], r = st.R && st.R.find(q => q.gold); return w ? [w.name, w.hint, r ? NAMES[r.id] + ' gets a second jet' : '', r ? r.id : -1] : null; },
   put(st) { for (const r of st.R) { const p = G.players[r.id]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.mode === 'ground' ? r.s : 0, vy: r.mode === 'ground' ? 0 : -60, grounded: r.mode === 'ground', alive: true, face: r.face, stun: 0 }); } },

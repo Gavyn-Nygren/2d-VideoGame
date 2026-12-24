@@ -12,8 +12,8 @@
 //   --stuck   secs without getting on after which a run is given up and its last moments are printed (100)
 //   --who     which hero the person is (0 Pip, 1 Bo)      --from    a line of code run first (G, P, st), to start further on
 //   --shots   a picture every --every seconds of play     --http    play over http
-//   --live=3  every frame is really drawn, by the painters in the background as on the web page, 3 times as fast as real time;
-//             frames over 150 ms are counted, and pictures show exactly what a person would have seen
+//   --live=6  the game's own loop runs over http and draws every frame, with the painters in the background, as on the web page (6:
+//             twice as many steps between two pictures as a computer needs that draws 20 a second). Frames over 150 ms are listed
 // One line per run: how it ended, how long, the longest time nothing moved on and where, what the computer said, any error.
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http');
@@ -137,26 +137,33 @@ function people() {
 async function play([code, human, style, seed, max, trace, skill, from, chunk, stuck, show, live]) {
   const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), wait = ms => new Promise(r => setTimeout(r, ms));
   let W = window.__run; if (!W) {
-    window.__seed(seed * 7919 + human * 31 + style.length * 101 + style.charCodeAt(0)); window.__inStep = true; G.manual = true; P.CPU.errs.clear(); P.CPU.skillOf = [skill, skill]; P.CPU.filter = null; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0; document.getElementById('overlay').style.display = 'none'; if (from) new Function('G', 'P', 'st', from)(G, P, G.mst);
+    window.__seed(seed * 7919 + human * 31 + style.length * 101 + style.charCodeAt(0)); window.__inStep = true; G.manual = !live; P.CPU.errs.clear(); P.CPU.skillOf = [skill, skill]; P.CPU.filter = null; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0; if (!live) document.getElementById('overlay').style.display = 'none'; if (from) new Function('G', 'P', 'st', from)(G, P, G.mst);
     const JOB = { '15-1': 'walk', '15-2': 'flip', '15-3': 'buggy', '15-4': 'race' }; W = window.__run = { t: 0, n: 0, p: new window.__Person(human, style, JOB[code]), said: [], best: -1e9, bestT: 0, stall: 0, where: '', log: [], hist: [], i };
     W.prog = { '15-1': st => (st.phase === 'comet' || st.phase === 'shoot' ? 1e5 + st.comet?.x || 1e5 : (st.home ? 2e5 : 0) + st.circ.filter(c => c.done).length * 3000 + Math.min(st.H[0].x, st.H[1].x)), '15-2': st => Math.min(MODES.gravflip.prog(st, st.H[0]), MODES.gravflip.prog(st, st.H[1])) + (st.core.pair || 0) * 300 + C15doors(st) * 40, '15-3': st => st.b.x + (st.worm.fed || 0) * 60, '15-4': st => (G.match ? G.match.round * 1e5 : 0) + (st.R ? Math.max(st.R[0].prog, st.R[1].prog) : 0) }[code];
     window.C15doors = st => st.C.D.filter(d => d.done).length;
   }
-  const raf = () => new Promise(r => requestAnimationFrame(r)), draw = async dt => { G.manual = false; P.render(dt); G.manual = true; await raf(); };
-  if (live && !W.open) { W.open = true; W.slow = []; for (let k = 0; k < 900 && (k < 20 || Painters.busy(true)); k++) await draw(1 / 60); W.last = performance.now(); }   // (what the loading screen waits for)
-  const H = G.players[human], A = G.players[1 - human], inp = H.input, end = Math.min(max, W.t + chunk); let busy = performance.now();
-  while (W.t < end && G.mode === 'play' && W.t - W.bestT < stuck) {
+  const H = G.players[human], A = G.players[1 - human], inp = H.input, end = Math.min(max, W.t + chunk); let busy = performance.now(); const on = () => W.t < end && G.mode === 'play' && W.t - W.bestT < stuck;
+  const one = step => {
     window.__inStep = true; const b = P.CPU.bubbles[A.id], said = b && b.t > 0 ? b.text : ''; if (said && W.said[W.said.length - 1] !== said) W.said.push(said);
     const k = G.introT > 0 || (G.match && ['intro', 'ready', 'end', 'over'].includes(G.match.phase)) ? {} : W.p.keys(G.mst, said, P.DT); for (const z in inp) inp[z] = false;
     inp.left = !!k.left && !k.right; inp.right = !!k.right && !k.left; inp.down = !!k.down; inp.up = inp.jump = !!k.up; inp.act = !!k.act; if (inp.jump && !H.prevJump) H.pendingJump = true; H.prevJump = inp.jump; if (inp.act && !H.prevAct) H.pendingAct = true; H.prevAct = inp.act; P.CPU.idle[human] = 0;
-    P.step(P.DT); window.__inStep = false; W.t += P.DT; W.n++; if (live) { if (W.n % (2 * live) === 0) { await draw(live / 60); if (!Painters.on) W.off = true; const now = performance.now(); if (now - W.last > 150) W.slow.push([+W.t.toFixed(1), Math.round(now - W.last)]); W.last = now; } } else if (chunk < 60 && end - W.t < 2 && W.n % 8 === 0) P.render(end - W.t > 1.94 ? Math.max(0.07, chunk - 2) : 8 * P.DT); // (words and titles age as pictures are drawn, so the last secs before a picture are really drawn)
+    step(P.DT); window.__inStep = false; W.t += P.DT; W.n++; if (!live && chunk < 60 && end - W.t < 2 && W.n % 8 === 0) P.render(end - W.t > 1.94 ? Math.max(0.07, chunk - 2) : 8 * P.DT); // (words and titles age as pictures are drawn, so the last secs before a picture are really drawn)
     if (W.n % 12 === 0) { const st = G.mst, v = W.prog(st); if (v > W.best + 25) { const d = W.t - W.bestT; if (d > W.stall) { W.stall = d; W.where = Math.round(W.best); W.stallT = W.bestT; } W.best = v; W.bestT = W.t; } }
     if (W.n % Math.round((trace || 0.5) / P.DT) === 0) { if (!trace && W.log.length > 14) W.log.shift(); const st = G.mst, f = q => Math.round(q.x) + ',' + Math.round(q.y); W.log.push(W.t.toFixed(1) + ' ' + (code === '15-3' ? 'b ' + f(st.b) + ' v ' + Math.round(st.b.vx) + ' on ' + st.b.on + ' hold ' + (st.k.hold ? st.k.hold.k : '-') + (st.k.held ? '*' : '') + ' claw ' + f(st.k) + ' worm ' + st.worm.m + st.worm.fed + ' oops ' + st.oops : code === '15-4' ? st.R.map(r => r.mode + ' ' + r.pi + ' ' + Math.round(r.prog)).join(' | ') : st.H.map(h => f(h) + (h.g && h.g.x ? '#' + h.g.n : h.g !== undefined && code === '15-2' ? (h.g > 0 ? 'v' : '^') : '')).join('  ') + (code === '15-1' ? ' ' + st.phase + ' hail ' + st.hail.toFixed(1) : ' zaps ' + st.zaps + (st.H.some(h => h.out) ? ' out' : ''))) + ' keys ' + Object.keys(k).filter(z => k[z]).join('') + (said ? ' "' + said + '"' : '') + (show ? '  ' + JSON.stringify(new Function('G', 'P', 'st', 'return ' + show)(G, P, st)) : '')); }
-    if (!live && performance.now() - busy > 40) { await wait(0); busy = performance.now(); }
-  }
+  };
+  // --live: the game's own loop runs, with its own way of drawing and stepping. Its clock goes 50 ms a picture however long that took, and
+  // its step() is this one, which moves the person's hands first
+  if (live) {
+    if (!W.open) {
+      const real = window.requestAnimationFrame.bind(window), L = window.__live = window.__live || { now: performance.now(), step: window.step, on: null }; W.slow = []; W.open = true; W.last = 0;
+      window.requestAnimationFrame = cb => real(() => { L.now += 50; cb(L.now); const now = performance.now(); if (L.on && W.last && now - W.last > 150) W.slow.push([+W.t.toFixed(1), Math.round(now - W.last)]); W.last = L.on ? now : 0; if (L.on && !Painters.on) W.off = W.off || [W.t, G.mode, Painters.broken]; });
+      window.step = dt => { if (L.on) for (let k = 0; k < Math.max(1, Math.round(live / 3)); k++) L.on(); }; G.manual = false; for (let k = 0; k < 400 && (k < 10 || Painters.busy(true)); k++) await wait(50);   // (what the loading screen waits for)
+    }
+    const L = window.__live; L.on = () => { if (on()) one(L.step); else L.on = null; }; while (L.on) { await wait(20); if (!on()) L.on = null; }
+  } else while (on()) { one(P.step); if (performance.now() - busy > 40) { await wait(0); busy = performance.now(); } }
   const d = W.t - W.bestT; if (d > W.stall) { W.stall = d; W.where = Math.round(W.best); W.stallT = W.bestT; }
-  const r = G.results[i], done = G.mode !== 'play' || W.t >= max || W.t - W.bestT >= stuck; if (live) for (let k = 0; k < (done ? 60 : 1); k++) await draw(1 / 60); else P.render(1 / 30);
-  return { done, t: W.t, mode: G.mode, res: r ? { time: r.time, kind: r.kind, winner: r.winner, rounds: r.rounds, medal: r.medal && ['none', 'Bronze', 'Silver', 'Gold'][r.medal.tier], stats: r.stats } : null, stall: W.stall, where: W.where, stallT: W.stallT, said: [...new Set(W.said)], errs: [...P.CPU.errs], slow: W.slow || [], painters: !W.off, log: done && (trace || !r) ? W.log : [] };
+  const r = G.results[i], done = G.mode !== 'play' || W.t >= max || W.t - W.bestT >= stuck; if (!live) P.render(1 / 30); else if (done) { await wait(2500); if (r && !document.querySelector('#overlay')?.textContent) W.off = W.off || ['no results card']; }
+  return { done, t: W.t, mode: G.mode, res: r ? { time: r.time, kind: r.kind, winner: r.winner, rounds: r.rounds, medal: r.medal && ['none', 'Bronze', 'Silver', 'Gold'][r.medal.tier], stats: r.stats } : null, stall: W.stall, where: W.where, stallT: W.stallT, said: [...new Set(W.said)], errs: [...P.CPU.errs], slow: W.slow || [], painters: W.off ? W.off.join() : true, log: done && (trace || !r) ? W.log : [] };
 }
 
 (async () => {
@@ -167,7 +174,7 @@ async function play([code, human, style, seed, max, trace, skill, from, chunk, s
   await p.goto(url); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G); await p.evaluate(people); if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const seed of seeds) for (const style of styles) for (const human of who) {
     errors.length = 0; await p.evaluate(() => { window.__run = null; }); let r, k = 0; do { r = await p.evaluate(play, [code, human, style, seed, max, trace, skill, from, shots ? every : 60, stuck, show, live]); if (shots) await p.screenshot({ path: path.join(shots, `${code}-${style}${human}-${seed}-${String(k++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 80 }); } while (!r.done);
-    if (!r.painters) errors.push('the painters are off'); const ok = r.res && !errors.length && !r.errs.length; n++; if (!ok) bad++; if (r.log.length) console.log(r.log.join('\n'));
+    if (r.painters !== true) errors.push('the painters are off, or no card: ' + r.painters); const ok = r.res && !errors.length && !r.errs.length; n++; if (!ok) bad++; if (r.log.length) console.log(r.log.join('\n'));
     console.log(`${code} ${['Pip', 'Bo '][human]} ${style.padEnd(8)} s${seed} ${ok ? 'OK ' : 'BAD'} ${r.res ? (r.res.kind === 'versus' ? 'winner ' + ['Pip', 'Bo'][r.res.winner] + ' ' + (r.res.rounds || []).join('-') : (r.res.medal || '') + ' ' + Math.round(r.res.time) + 's') : (r.t < max ? 'STUCK' : 'NOT FINISHED') + ' at ' + Math.round(r.t) + 's'}  longest stop ${r.stall.toFixed(0)}s at ${r.where} (t ${Math.round(r.stallT)})  ${r.res && r.res.stats ? JSON.stringify(r.res.stats) : ''}${r.said.length ? '  says: ' + r.said.join(' | ') : ''}${errors.length ? '  ERRORS ' + [...new Set(errors)].slice(0, 3).join(' || ') : ''}${r.errs.length ? '  CPU ' + r.errs.join(',') : ''}${r.slow.length ? '  SLOW ' + r.slow.slice(0, 6).map(q => q[1] + ' ms at ' + q[0]).join(', ') : ''}`);
   }
   console.log(`${code}: ${n - bad} of ${n} runs finished without an error`); await b.close(); process.exit(0);

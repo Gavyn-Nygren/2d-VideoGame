@@ -22,7 +22,7 @@ const PHOPart = {
     { day: 1, dayCol: '#fff8f0', sun: [780, 80], sunCol: '#fff0dc', bloom: 0.18, vignette: 0.24, shadowTint: '#2a1c26', lightTint: '#fff4e2', sat: 1.02, contrast: 1.04 },
     { day: 0.97, dayCol: '#fff6e6', sun: [800, 80], sunCol: '#ffe4b0', bloom: 0.22, vignette: 0.34, shadowTint: '#141c22', lightTint: '#fff0d2', sat: 1.02, contrast: 1.06 },
     { day: 0.98, dayCol: '#fafaf8', sun: [820, 90], sunCol: '#fff8ea', bloom: 0.22, vignette: 0.34, shadowTint: '#141a2a', lightTint: '#fff8ea', sat: 1.02, contrast: 1.06 }],
-  enter(st) { const S = this.SYS[st.k]; C.scene = S.scene; Lumen.look(Object.assign({ rays: 0, haze: 0, shadow: 0.2, soft: 0.2, rim: 0.4, bevel: 0.16, deep: 0.16, sunOff: true }, this.LOOK[st.k])); const keep = new Set(st.c.pl.map(q => this.id(q, st.k))); for (const [id, p] of this.worlds) if (!keep.has(id)) { this.worlds.delete(id); Pictures.free(p.cv); } },
+  enter(st) { const S = this.SYS[st.k]; this.asked.clear(); C.scene = S.scene; Lumen.look(Object.assign({ rays: 0, haze: 0, shadow: 0.2, soft: 0.2, rim: 0.4, bevel: 0.16, deep: 0.16, sunOff: true }, this.LOOK[st.k])); const keep = new Set(st.c.pl.map(q => this.id(q, st.k))); for (const [id, p] of this.worlds) if (!keep.has(id)) { this.worlds.delete(id); Pictures.free(p.cv); } },
 
   // ---------- small pictures: a thing of PHOPpen by its name, what it wants to know, the box round its 0, 0
   sp(n, a, w, h, ox, oy, z = 1.3) { return artSprite('ph' + n + (a ? a.join('_') : ''), w, h, ox, oy, c => PHOPpen[n](c, ...(a || [])), z); },
@@ -42,12 +42,14 @@ const PHOPart = {
   tail(i) { return this.sp('tail', [i], 330, 120, 316, 60, 1); },
 
   // ---------- the worlds: a picture each, painted by the helpers in the background (js/painters.js) as they come near
-  worlds: new Map(), made: 0,
+  worlds: new Map(), made: 0, bare: 0, asked: new Map(), helped: 0,
   half: q => (q.kind === 'gear' ? q.r + 8 : q.kind === 'crumb' || q.kind === 'moon' ? q.r + 24 : q.r + PHOPpen.PAD),
   id: (q, sys) => ['phw', sys, q.kind, q.i, q.ci, q.seed, Math.round(q.r * 10), Math.round(Pictures.scale(0.95) * 100)].join('|'),
   order(a) { const m = a.m, cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(m * 2 * a.k); const c = cv.getContext('2d'); c.scale(a.k, a.k); c.translate(m, m); Quill.whole(() => PHOPpen.world(c, a.q, a.sys)); cv.m = m; return cv; },
   world(q, sys, later) {
-    const id = this.id(q, sys), p = this.worlds.get(id); if (p) return p.cv; if (Quill.scouting) return null; const at = L => L.map(e => ({ a: e.a, w: e.w, hot: e.hot })), args = { phop: 1, sys, k: Pictures.scale(0.95), m: this.half(q), q: { kind: q.kind, r: q.r, ci: q.ci, seed: q.seed, spin: q.spin, pads: at(q.pads), vents: at(q.vents), goo: at(q.goo) } }; let cv = Painters.ask(id, null, args, later); if (cv === true) return null;
+    const id = this.id(q, sys), p = this.worlds.get(id); if (p) return p.cv; if (Quill.scouting) return null; if (!this.worlds.has(id)) this.bare++; const at = L => L.map(e => ({ a: e.a, w: e.w, hot: e.hot })), args = { phop: 1, sys, k: Pictures.scale(0.95), m: this.half(q), q: { kind: q.kind, r: q.r, ci: q.ci, seed: q.seed, spin: q.spin, pads: at(q.pads), vents: at(q.vents), goo: at(q.goo) } }; let cv = Painters.ask(id, null, args, later); const now = performance.now();
+    // (the painters are far behind: rather a jerk than a world without a face)
+    if (cv === true) { if (later) return null; const t = this.asked.get(id); if (!t) this.asked.set(id, now); if (!t || now - t < 2500 || now - this.helped < 800) return null; this.helped = now; cv = null; }
     if (!cv) { if (this.made++ && later) return null; cv = this.order(args); } cv.m = args.m; this.worlds.set(id, { cv: Pictures.still(cv), ci: q.ci }); return cv;
   },
 
@@ -84,7 +86,7 @@ KEPT.push(PHOPart.worlds); Pictures.stores.push(() => { let n = 0; for (const p 
 Object.assign(MODES.planethop, {
   // (everything here is painted with the bare pen: the wrapped one of the hooks would go over it a second time)
   bare(fn) { const g = ctx; ctx = Quill.raw(g); try { fn(); } finally { ctx = g; } },
-  draw() { SPACE.scenes(); if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { SPACE.puffs(); for (const p of G.players) p.alive = true; },
+  draw() { const st = G.mst; SPACE.scenes(PHOPart.bare > 0 && !st.next); PHOPart.bare = 0; if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { SPACE.puffs(); for (const p of G.players) p.alive = true; },
   paintAll() {
     const A = PHOPart, st = G.mst, c = st.c, t = st.t, V = Cam.view(); if (Lumen.mark) Lumen.mark(); const see = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m; A.made = 0;
     // where each world's pull ends
@@ -94,7 +96,7 @@ Object.assign(MODES.planethop, {
     for (const q of c.pl) if (q.orb) { const h = c.pl[q.host]; if (see(h.x, h.y, 260)) { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(q.cy - h.y, q.cx - h.x)); ctx.translate(h.r - 6, 0); ctx.scale((q.orb.d - h.r + 6) / 100, 1); blitSprite(A.one('arm'), 0, 0); ctx.restore(); } }
     const K = c.pl[c.comet.i]; if (!K.gone) A.comet(c, K, t);
     for (const q of c.pl) if (!q.path) { if (see(q.cx, q.cy, q.r + 110)) this.oneWorld(st, q, t); else if (Math.abs(q.cx - V.x - V.w / 2) < 2600) A.world(q, st.k, true); }
-    if (st.next && st.next.c) for (let k = 0; k < 6; k++) A.world(st.next.c.byCi[k], st.next.k, true);
+    if (st.next && st.next.c) for (const q of st.next.c.pl) if (!q.path && q.x < 2600) A.world(q, st.next.k, true);
     for (const s of c.stars) if (s.by < 0 && see(s.x, s.y, 40)) { const y = s.y + Math.sin(t * 2.4 + s.ph) * 4; A.glow(s.x, y + 4, 40, '#f2b046', 0.4); A.put(A.one('flask'), s.x, y, Math.sin(t * 1.7 + s.ph) * 0.22, 1.25); }
     for (const m of st.mets) this.meteor(m, t);
     const [a, b] = st.R[0].prog < st.R[1].prog ? [st.R[0], st.R[1]] : [st.R[1], st.R[0]]; for (const r of [a, b]) this.runnerDraw(st, r, t); for (const p of G.players) p.alive = false;   // (painted here, turned to their own ground)
