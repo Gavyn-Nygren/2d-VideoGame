@@ -31,7 +31,7 @@ Object.assign(MODES.dragon, {
 
   /* ----- the village ----- */
   before(st) {
-    const E = st.tee, h = st.h[0]; if (st.part === 'golf' && E.k < 3 && h.mode === 'walk' && h.on) { const t = VDW().tees[E.k]; E.near = Math.abs(h.x - t.x) < 44; if (E.k === 0 && Math.abs(h.x - VDX.chain) < 50) E.near = true; if (E.k === 1 && Math.abs(h.x - VDX.winch) < 50 && h.y < 1900) E.near = true; }
+    const E = st.tee, h = st.h[0]; E.tee = false; if (st.part === 'golf' && E.k < 3 && h.mode === 'walk' && h.on) { const t = VDW().tees[E.k]; E.tee = E.near = Math.abs(h.x - t.x) < 44; if (E.k === 0 && Math.abs(h.x - VDX.chain) < 50) E.near = true; if (E.k === 1 && Math.abs(h.x - VDX.winch) < 50 && h.y < 1900) E.near = true; }
     if (st.hush > 0) st.hush = Math.max(0, st.hush - DT);
   },
   home(st, dt) {
@@ -49,8 +49,8 @@ Object.assign(MODES.dragon, {
     const Q = VDW(), X = VDX, c = st.c, S = st.sl, front = Math.max(st.h[0].x, st.h[1].x), m = this.mid(st); S.t += dt;
     if (S.s === 0) { st.goal.x = m + 390; st.goal.y = Q.f(m + 390) - 44; c.face = -1; if (!st.br && S.t > 1.5) { if (S.n >= 2 || (S.n >= 1 && front > 1760)) { S.s = 1; S.t = 0; this.fly(st, X.bold, Q.f(X.bold), true, 3); c.face = 1; } else { this.breathe(st, { aim: S.n ? 1.1 : 1.7, blow: 0.95 }); S.n++; S.t = -1.6; } } }
     else if (S.s === 1) {
-      st.lim[1] = X.bold - 250; if (!st.goal) { c.face = -1; c.pose = 0; S.rt -= dt; if (S.rt < 0.36 && S.rt > 0) { c.arms = 'up'; c.jaw = 0.4; } else if (!(c.shock > 0)) { c.arms = ''; c.jaw = 0; c.eye = 'angry'; } if (S.rt <= 0 && front > 1750) { S.rt = 1.5; const r = 27 + (S.k = (S.k || 0) + 1) % 3 * 4; st.rocks.push({ x: X.bold - 118, y: Q.f(X.bold - 118) - 60, vx: -190, vy: -200, v: 262 + S.k % 3 * 26, r, rot: 0, s: S.k }); Sfx.play('vdHop'); } }
-      if (st.ret >= 3 && !(c.shock > 0)) { S.s = 2; st.lim[1] = 1e9; c.arms = ''; c.jaw = 0; c.shock = 0; c.face = 1; this.fly(st, 4900, 3150, false, 1.8); st.goal.max = 620; Sfx.play('vdRoar'); for (const r of st.rocks) if (!r.back) r.fade = 0.01; }
+      st.lim[1] = X.bold - 420; if (!st.goal) { c.face = -1; c.pose = 0; S.rt -= dt; if (S.rt < 0.36 && S.rt > 0) { c.arms = 'up'; c.jaw = 0.4; } else if (!(c.shock > 0)) { c.arms = ''; c.jaw = 0; c.eye = 'angry'; } if (S.rt <= 0 && front > 1750) { const kind = Math.min(6, S.miss || 0); S.rt = 1.5 + kind * 0.16; const r = 27 + (S.k = (S.k || 0) + 1) % 3 * 4; st.rocks.push({ x: X.bold - 118, y: Q.f(X.bold - 118) - 60, vx: -190, vy: -200, v: 262 + S.k % 3 * 26 - kind * 16, r, rot: 0, s: S.k }); Sfx.play('vdHop'); } }
+      if (st.ret >= 3 && !(c.shock > 0)) { S.s = 2; st.lim[1] = 1e9; c.arms = ''; c.jaw = 0; c.shock = 0; c.face = 1; this.fly(st, 4900, 3150, false, 1.8); st.goal.max = 620; Sfx.play('vdRoar'); for (const r of st.rocks) if (!r.back) { r.dead = true; this.rubble(st, r, 0.8); } }
     }
     if (front > 3440) this.go(st, 'bridge');
   },
@@ -198,7 +198,7 @@ Object.assign(MODES.dragon, {
       const pit = Q.ramps.find(r => h.x > r[0] && h.x < r[1]), g = Q.f(h.x);
       if (h.x > X.lip && h.y > Q.home + 6) { h.x = Math.max(h.x, X.lip + 70); this.pond(st, h); return; }
       if (pit && h.x < X.lip) { if (h.y > Q.f(pit[1] + 8) + 12) { h.x = pit[1] + 6; h.y = Q.f(h.x); this.wipe(st, h, 'HOT FOOT!'); h.vy = -330; } }
-      else if (h.y >= g && h.vy > Math.tan(Q.slope(h.x)) * h.vx - 60) { h.y = g; h.air = false; const hard = h.vy; h.sq = Math.min(0.3, hard / 2600); Sfx.play('vdLand'); FX.splash(h.x - 10, h.y, 0.7, '#ffb648'); fxShake(clamp(hard / 6000, 0.02, 0.12)); if (h.trick > 0.05) { h.trick = 0; this.wipe(st, h, 'WIPEOUT!'); } else if (h.tricked) { h.tricked = false; h.boost = 1; this.word(['NICE!', 'SWEET!', 'WHEEE!'][(h.x | 0) % 3], h.x, h.y - 70, PCOL[h.k], 28); Sfx.play('vdPerfect'); this.mood(h, 'joy', 1); } h.trick = 0; h.hop = false; }
+      else if (h.y >= g && h.vy > Math.tan(Q.slope(h.x)) * h.vx - 60) { h.y = g; h.air = false; const hard = h.vy; h.sq = Math.min(0.3, hard / 2600); Sfx.play('vdLand'); FX.splash(h.x - 10, h.y, 0.7, '#ffb648'); fxShake(clamp(hard / 6000, 0.02, 0.12)); if (h.trick > 0.13) { h.trick = 0; this.wipe(st, h, 'WIPEOUT!'); } else if (h.tricked || h.trick > 0) { h.tricked = false; h.boost = 1; this.word(['NICE!', 'SWEET!', 'WHEEE!'][(h.x | 0) % 3], h.x, h.y - 70, PCOL[h.k], 28); Sfx.play('vdPerfect'); this.mood(h, 'joy', 1); } h.trick = 0; h.hop = false; }
     }
     h.safeT -= 0; if (h.safeT <= 0 && ok) for (const it of Q.items) { const d = h.x - it.x; if (d < -90 || d > 60) continue; const y = Q.f(it.x), hh = Q.f(h.x) - h.y; if (it.k === 'rock' && Math.abs(d) < 25 && hh < 32) { this.wipe(st, h, 'CRUNCH!'); FX.shards(it.x, y - 20, 9, ['#4a2a3c', '#7a4a4c', '#ff9a4a'], 280); break; } if (it.k === 'spike' && Math.abs(d) < 20 && hh + 40 * (1 - 0.5 * h.tuck) > 29) { this.wipe(st, h, 'BONK!'); break; } if (it.k === 'geyser' && Math.abs(d) < 30 && !h.air) { h.air = true; h.airT = 0; h.hop = false; h.vy = -760; h.boost = 0.8; it.pop = st.t; Sfx.play('vdSplash'); FX.splash(it.x, y, 2.4, '#ffb648'); this.word('WHOOSH!', h.x, h.y - 60, '#ffe27a', 30); this.mood(h, 'wow', 1.2); break; } }
   },
@@ -219,7 +219,7 @@ Object.assign(MODES.dragon, {
   /* ----- what Bo's hammer finds ----- */
   struck(st, h, x, y) {
     const hit = (X, Y, k = 1) => { Sfx.play('vdHit'); FX.hit(X, Y, { k: 0.8 * k, col: '#ffe0a0' }); fxShake(0.12 * k); hitStop(0.045); rumble(1, 0.6, 0.5, 110); };
-    for (const r of st.rocks) if (!r.back && Math.abs(r.x - h.x - h.face * 34) < 66 + r.r * 0.3 && Math.abs(r.y - y) < 84) { hit(r.x, r.y); if (st.part === 'slope' && st.sl.s === 1 && !st.goal) { Object.assign(r, { back: 0.001, T: 0.62, h: 150, x0: r.x, y0: r.y }); this.word('WHACK!', r.x, r.y - 50, '#ffffff', 30); } else { r.dead = true; this.rubble(st, r, 1); } return true; }
+    for (const r of st.rocks) if (!r.back && Math.abs(r.x - h.x - h.face * 34) < 84 + r.r * 0.3 && Math.abs(r.y - y) < 84) { hit(r.x, r.y); if (st.part === 'slope' && st.sl.s === 1 && !st.goal) { Object.assign(r, { back: 0.001, T: 0.62, h: 150, x0: r.x, y0: r.y }); this.word('WHACK!', r.x, r.y - 50, '#ffffff', 30); } else { r.dead = true; this.rubble(st, r, 1); } return true; }
     const near = (X, Y, w = 58, v = 80) => Math.abs(x - X) < w && Math.abs(y - Y) < v;
     if (st.part === 'lift' && st.lift.both && !st.lift.done) { const L = st.lift; L.want = Math.max(VDX.liftTop, Math.min(L.want, L.y + 60) - (st.br ? 46 : 84)); L.still = 0; L.hitT = 0.3; hit(x, L.y - 20, 0.6); Sfx.play('vdChain'); return true; }
     if (st.part === 'tub') { const U = st.tub, k = U.k; if (U.s === 'sit' && k < 2 && near(VD_PIL[k] - VD_WEDGE, 2640)) { U.hp[k]--; hit(VD_PIL[k] - VD_WEDGE, 2640); FX.shards(VD_PIL[k] - 40, 2640, 7, ['#8a6a6a', '#5a3f4a'], 240); this.shock(st, 0.45); Sfx.play('vdCrack'); U.wob = 1; if (U.hp[k] <= 0) this.topple(st); return true; } const B = U.barrel; if (B && B.s !== 'fly' && near(B.x, B.y, 62)) { hit(B.x, B.y, 0.8); Object.assign(B, { s: 'fly', t: 0, x0: B.x, y0: B.y, good: U.s === 'suck' }); return true; } }
