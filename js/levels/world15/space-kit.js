@@ -297,9 +297,12 @@ SPACE.scenes = hold => {
   }
 };
 
-// Pieces of ground that were painted ahead of time and then left behind unseen (name: 'L|mbl|', in the middle of the picture: column i)
+// Ground in square pieces of S px (15-2's walls, 15-3's road): how many columns ahead to ask for. As much as fits in 120 MB: on a small
+// screen that is most of a level, on one of 3200 px six columns. A loading screen only waits for the first three
+SPACE.reach = (S, res, rows) => (Loading.on ? 3 : clamp(Math.floor(3e7 / ((S * res) ** 2 * rows)), 3, 30));
+// pieces that were painted ahead of time and then left behind unseen (name: 'L|mbl|', column i is in the middle of the picture)
 SPACE.tidy = (name, i) => {
-  if (Pictures.frame % 60) return; for (const [k, cv] of Painters.ready) if (k.startsWith(name)) { const m = /(-?\d+)\|-?\d+\|[^|]*$/.exec(k); if (m && Math.abs(m[1] - i) > 7) { Painters.ready.delete(k); Pictures.free(cv); } }
+  if (Pictures.frame % 60) return; for (const [k, cv] of Painters.ready) if (k.startsWith(name)) { const m = /(-?\d+)\|-?\d+\|[^|]*$/.exec(k); if (m && (m[1] < i - 5 || m[1] > i + 34)) { Painters.ready.delete(k); Pictures.free(cv); } }
 };
 
 /* ---------- smoke, steam, sand and fire as drawn puffs ----------

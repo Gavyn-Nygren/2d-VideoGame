@@ -26,12 +26,15 @@ const GRAVart = {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); for (const p of st.C.P) if (p.x0 - 90 < x + S && p.x1 + 90 > x) { const w = p.x1 - p.x0; if (k === 'back') { ctx.fillStyle = this.look[p.style][0]; ctx.fillRect(p.x0, p.c, w, p.f - p.c); } else for (const Y of [p.c - 40, p.f]) { ctx.fillStyle = '#c9c4b6'; ctx.fillRect(p.x0, Y, w, 40); ctx.strokeStyle = this.ink; ctx.lineWidth = 2; ctx.strokeRect(p.x0 - 4, Y, w + 8, 40); } }
     ctx.restore();
   },
+  // in which rows there are rooms in column i
+  rows(C, i) { const M = C.rows = C.rows || {}, S = this.S; if (!M[i]) { const L = new Set(); for (const p of C.P) if (p.x0 - 90 < i * S + S && p.x1 + 90 > i * S) for (let j = Math.floor((p.c - 60) / S); j * S < p.f + 60; j++) L.add(j); M[i] = [...L].sort((a, b) => b - a); } return M[i]; },
   layer(st, k) {
     const V = Cam.view(), S = this.S, a = Math.floor(V.x / S), b = Math.floor((V.x + V.w) / S), c = Math.floor(V.y / S), d = Math.floor((V.y + V.h) / S), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); else if (!Quill.scouting && !this.cells.has(k + i + '|' + j)) this.plain(st, k, i * S, j * S, S); } ctx.imageSmoothingEnabled = sm;
     // the next ones, before they are seen
     SPACE.tidy('L|gv|', (a + b) >> 1);
-    const up = st.C.shaft && V.x > st.C.shaft.x0 - 700 && V.x < st.C.shaft.x1, L = up ? [[a, c - 1], [b, c - 1], [a + 1, c - 1], [b + 1, c], [b + 1, d], [a, c - 2], [b, c - 2], [a + 1, c - 2]] : [[b + 1, c], [b + 1, d], [b + 1, c + 1], [b + 2, c], [b + 2, d], [b + 3, c], [b + 3, d]]; for (const [i, j] of L) this.cell(st, k, i, j, true);
+    const up = st.C.shaft && V.x > st.C.shaft.x0 - 700 && V.x < st.C.shaft.x1, L = up ? [[a, c - 1], [b, c - 1], [a + 1, c - 1], [b + 1, c], [b + 1, d], [a, c - 2], [b, c - 2], [a + 1, c - 2]] : [[b + 1, c], [b + 1, d], [b + 1, c + 1], [b + 2, c], [b + 2, d]]; for (const [i, j] of L) this.cell(st, k, i, j, true);
+    for (let i = b + 1, n = b + SPACE.reach(S, Pictures.scale(1.2), 4); i <= n; i++) for (const j of this.rows(st.C, i)) this.cell(st, k, i, j, true); if (up) for (let j = c - 1; j > c - 6; j--) for (let i = a; i <= b; i++) this.cell(st, k, i, j, true);
   },
 
   // ---------- small helpers

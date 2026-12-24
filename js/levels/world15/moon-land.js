@@ -37,7 +37,7 @@ const MOONland = {
     const V = Cam.view(), S = this.S, a = Math.floor(V.x / S), b = Math.floor((V.x + V.w) / S), c = Math.floor(V.y / S), d = Math.floor((V.y + V.h) / S), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); else if (k === 'rock' && !Quill.scouting && !this.cells.has(k + i + '|' + j)) this.plain(st, i * S, j * S, S); } ctx.imageSmoothingEnabled = sm;
     SPACE.tidy('L|mbl|', (a + b) >> 1); const v = st.b.vy > 60 ? d + 1 : c - 1; for (let i = b + 1; i < b + 4; i++) for (let j = c; j <= d; j++) this.cell(st, k, i, j, true); for (let i = a; i < b + 2; i++) this.cell(st, k, i, v, true);
-    if (k === 'rock' && st.b.vx > -200) for (let i = b + 1; i < b + 5; i++) { const r = Math.floor(st.C.wy(i * S + S / 2) / S); for (const j of [r, r + 1, r - 1]) this.cell(st, k, i, j, true); }   // (along the road, two seconds ahead)
+    if (st.b.vx > -200) for (let i = b + 1, n = b + SPACE.reach(S, Pictures.scale(1.2), k === 'rock' ? 3 : 6); i <= n; i++) { const r = Math.floor(st.C.wy(i * S + S / 2) / S); for (const j of [r, r + 1, r - 1]) this.cell(st, k, i, j, true); }   // (along the road)
   },
   // the painters are behind: the bare rock until they have caught up
   plain(st, x, y, S) { const Z = this.pal(x + S / 2, y + S / 2, st.C), L = st.land.path(); ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); ctx.fillStyle = Z.col; ctx.fill(L); ctx.strokeStyle = this.ink; ctx.lineWidth = 5; ctx.stroke(L); ctx.restore(); },
