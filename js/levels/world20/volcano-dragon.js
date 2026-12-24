@@ -69,7 +69,7 @@ MODES.dragon = {
     VDV.scenes();
     const Q = VDW(), X = VDX, at = { home: 170, slope: 1500, bridge: 3420, lift: 4600, tub: 5480, golf: 7480, den: 10560, surf: 11700, party: X.cake - 300 }, part = this.testPart || 'home', x = at[part];
     Object.assign(st, {
-      t: 0, part, pt: 0, bonks: 0, got: 0, cs: Q.candles.map(() => 0), chain: 0, chT: 0, br: null, rocks: [], balls: [], burns: [], drops: [], bits: [], slowT: 0, seen: {}, blocks: 0, perfect: 0, win: [0, 0], look: '', wave: 0, quake: 0, hush: 0, plats: [], lim: [40, 1e9], say: null,
+      t: 0, part, pt: 0, bonks: 0, got: 0, cs: Q.candles.map(() => 0), chain: 0, chT: 0, br: null, rocks: [], balls: [], burns: [], drops: [], bits: [], pops: [], slowT: 0, seen: {}, blocks: 0, perfect: 0, win: [0, 0], look: '', wave: 0, quake: 0, hush: 0, plats: [], lim: [40, 1e9], say: null,
       h: [0, 1].map(k => this.hero0(k, x + (k ? 0 : 56))), c: Cinder.make({ x: x + 1500, y: Q.f(x) - 900, s: 1.22, face: -1, eye: 'angry' }), goal: null,
       cake: { at: 'cart', x: X.cart, y: Q.f(X.cart) - 58 }, home: { s: 0 }, ret: 0, bridge: { on: false, front: X.bridge[0], cut: 0 }, lift: { y: Q.f(X.lift + 20) - 2, want: 0, v: 0, on: false, ev: 0, still: 0 },
       tub: { k: 0, hp: [4, 5, 3], pil: [0, 0, 0], s: 'sit', t: 0, n: 0, barrel: null, bT: 0, foam: 0 }, tee: { k: 0, on: false, a: 0.6, p: 0, up: 1, ch: false, hitT: 0, bridge: 0, lift: 0, gong: 0, shots: 0, bat: 0 }, den: { hp: 9, open: 0, t: 0, s: '', drop: 0 }, race: { leg: 0, go: 0, lift: [0, 0] }, end: { t: 0, blown: 0 },
@@ -125,7 +125,7 @@ MODES.dragon = {
     if (h.mode === 'walk') { h.vx = o.vx || 0; h.vy = o.vy || -260; h.on = false; h.plat = null; } if (h.mode === 'tee') { h.mode = 'walk'; st.tee.on = false; } Sfx.play(o.snd || 'vdBonk'); FX.smoke(h.x, h.y - 20, 6, 'rgba(60,50,60,0.6)', 8); return true;
   },
   hot(st, h, y) { // into the lava, and out of it again like a rocket
-    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); FX.splash(h.x, y, 1.3, '#ffb648'); FX.smoke(h.x, y - 10, 8, 'rgba(90,70,70,0.6)', 10); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
+    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); this.splat(h.x, y, 1.3); FX.smoke(h.x, y - 10, 8, 'rgba(90,70,70,0.6)', 10); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
   },
   lavaWave(x, k) { Pools.wave(x, k); },
 
@@ -231,13 +231,19 @@ MODES.dragon = {
     for (const b of st.balls) {
       b.t += dt; if (b.t < 0) continue; if (b.T) { const u = b.t / b.T; b.x = b.x0 + (b.x1 - b.x0) * u; b.y = b.y0 + (b.y1 - b.y0) * u - b.h * 4 * u * (1 - u); if (b.k === 'fire' && Math.random() < dt * 40) FX.sparks(b.x, b.y, 1, '#ffb04a', null, 1, 60); } else { b.vy += 1500 * dt; b.y += b.vy * dt; } b.rot = (b.rot || 0) + dt * 5;
       const over = pip.mode === 'walk' && pip.sh > 0.6 && Math.abs(b.x - pip.x) < VD.dome && b.y > pip.y - 78 && b.y < pip.y, land = b.y >= b.y1 - 4 && (!b.T || b.t >= b.T);
-      if (over) { b.dead = true; st.blocks++; Sfx.play('vdBlock'); FX.hit(b.x, b.y, { k: 0.5, col: '#ffd76a' }); if (b.k === 'rock') this.rubble(st, b, 0.6); else FX.sparks(b.x, b.y, 10, '#ffb04a', -1.57, 1.2, 280); continue; }
+      if (over) { b.dead = true; st.blocks++; Sfx.play('vdBlock'); this.smack(b.x, b.y, 0.5, '#ffd76a'); if (b.k === 'rock') this.rubble(st, b, 0.6); else FX.sparks(b.x, b.y, 10, '#ffb04a', -1.57, 1.2, 280); continue; }
       const hit = r => { for (const h of st.h) if (Math.abs(h.x - b.x) < r && Math.abs(h.y - 18 - b.y) < r + 12) this.bonk(st, h, b.k === 'rock' ? 'BONK!' : 'TOASTY!', { vx: Math.sign(h.x - b.x || 1) * 220, vy: -280, soot: b.k !== 'rock', stun: 0.6 }); };
-      if (b.k === 'rock' && b.y > b.y1 - 60) hit(30); if (land) { b.dead = true; if (b.k === 'rock') { this.rubble(st, b, 0.8); fxShake(0.08); } else { FX.boom(b.x, b.y1 - 6, 0.6); st.burns.push({ x: b.x, y: b.y1, t: 0, k: 1.1, T: 1.6 }); hit(54); } }
+      if (b.k === 'rock' && b.y > b.y1 - 60) hit(30); if (land) { b.dead = true; if (b.k === 'rock') { this.rubble(st, b, 0.8); fxShake(0.08); } else { this.bang(b.x, b.y1 - 6, 0.6); st.burns.push({ x: b.x, y: b.y1, t: 0, k: 1.1, T: 1.6 }); hit(54); } }
     }
     st.balls = st.balls.filter(b => !b.dead); for (const f of st.burns) f.t += dt; st.burns = st.burns.filter(f => f.t < f.T); if (st.burns.length > 60) st.burns.splice(0, st.burns.length - 60);
-    for (const d of st.bits) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; } st.bits = st.bits.filter(d => d.t < d.T);
+    for (const d of st.bits) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; } st.bits = st.bits.filter(d => d.t < d.T); for (const q of st.pops) q.t += dt; st.pops = st.pops.filter(q => q.t < this.POP[q.kind]);
   },
   rubble(st, r, k = 1) { FX.shards(r.x, r.y, Math.round(12 * k), ['#8a5a4a', '#6a3f42', '#b87a5a'], 300); FX.dust(r.x, r.y + 14, 0, Math.round(6 * k)); FX.smoke(r.x, r.y, 5, 'rgba(190,150,130,0.6)', 11 * k); Sfx.play('vdSmash'); fxShake(0.1 * k); },
+  // what one sees when something is hit (smack), goes up in flames (bang), or lands in lava (splat): drawn by pops() in vd-draw.js
+  POP: { hit: 0.32, bang: 1, splat: 0.6 },
+  pop(kind, x, y, k = 1, col = '#ffd76a') { const P = G.mst.pops; P.push({ kind, x, y, k, col, t: 0, s: Math.floor(Math.random() * 997) }); if (P.length > 24) P.shift(); },
+  smack(x, y, k = 1, col = '#ffe0a0') { this.pop('hit', x, y, k, col); FX.sparks(x, y, Math.round(5 + 7 * k), col, null, 0.75, 260 + 150 * k); fxShake(0.07 + 0.11 * k); hitStop(0.028 + 0.034 * k); Cam.punch(0.02 + 0.03 * k); },
+  bang(x, y, k = 1) { this.pop('bang', x, y, k); FX.sparks(x, y, Math.round(22 * k), '#ffcf5a', null, 0, 520 * Math.sqrt(k)); Lumen.flash('#ffe2a8', 0.3 * k); fxShake(0.26 + 0.14 * k); hitStop(0.07); Cam.punch(0.08 * k); },
+  splat(x, y, k = 1) { this.pop('splat', x, y, k); for (let i = 0; i < 14 * k; i++) { const a = -1.571 + _fxR(-0.75, 0.75), s = _fxR(120, 360) * Math.sqrt(k); fxAdd({ kind: 'drop', x: x + _fxR(-9, 9) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.8), col: ['#ffd05e', '#fb9330', '#dd5a22'][i % 3], size: _fxR(1.8, 4.2), grav: 1100 }); } },
   bit(st, k, x, y, o = {}) { st.bits.push(Object.assign({ k, x, y, vx: _fxR(-120, 120), vy: _fxR(-260, -60), rot: _fxR(0, 6), vr: _fxR(-6, 6), t: 0, T: 2 }, o)); },
 };
