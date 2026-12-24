@@ -2,49 +2,7 @@
    slopes, the hut at the top and the camp by the lake; then the level's drawing hooks and what is on the HUD. */
 'use strict';
 
-/* ---------- the yeti ---------- */
-// a blob of fur: an ellipse with a shaggy edge
-function iceFur(c, x, y, rx, ry, a, col, sh, len = 7, seed = 1) {
-  const n = Math.round((rx + ry) / 4.2), path = (k, l, dx, dy) => { c.beginPath(); for (let i = 0; i <= n * 2; i++) { const u = i / (n * 2) * 6.2832, tip = i % 2 ? 1 + l * (0.7 + 0.5 * Math.sin(i * 2.7 + seed)) / Math.max(rx, ry) : 1, q = i % 2 ? 0.05 : 0, X = Math.cos(u + q) * rx * k * tip, Y = Math.sin(u + q) * ry * k * tip; c.lineTo(x + dx + X * Math.cos(a) - Y * Math.sin(a), y + dy + X * Math.sin(a) + Y * Math.cos(a)); } c.closePath(); };
-  c.fillStyle = sh; path(1, len, 0, 0); c.fill(); c.fillStyle = col; path(0.86, len, -rx * 0.06, -ry * 0.12); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.6; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const u = 3.4 + i / n * 2.6, r = 0.3 + (i * 37 % 50) / 100, X = Math.cos(u) * rx * r, Y = Math.sin(u) * ry * r; c.beginPath(); c.moveTo(x + X, y + Y); c.lineTo(x + X - 2.4, y + Y + 6); c.stroke(); }
-}
-function iceLimb(c, pts, w, col, sh) { for (const [k, lw, dx, dy] of [[sh, w, 0, 0], [col, w * 0.72, -1.4, -1.8]]) { c.strokeStyle = k; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(pts[0][0] + dx, pts[0][1] + dy); c.quadraticCurveTo(pts[1][0] + dx, pts[1][1] + dy, pts[2][0] + dx, pts[2][1] + dy); c.stroke(); } const [a, b] = [pts[1], pts[2]]; c.strokeStyle = sh; c.lineWidth = 2; for (let i = 0; i < 5; i++) { const u = i / 5, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 3, y + w * 0.62); c.stroke(); } }
-const YETI = { fur: '#f2f8ff', sh: '#9fbce4', far: '#7f9cd0', skin: '#5f78b0', skin2: '#8aa3d6' };
-function iceHand(c, x, y, r, far) { c.fillStyle = far ? '#4c629a' : YETI.skin; circleOn(c, x, y, r); c.fill(); for (const d of [-0.7, 0, 0.7]) { circleOn(c, x + Math.cos(d + 0.9) * r * 0.86, y + Math.sin(d + 0.9) * r * 0.86, r * 0.42); c.fill(); } if (!far) { c.fillStyle = YETI.skin2; circleOn(c, x - r * 0.24, y - r * 0.3, r * 0.42); c.fill(); } }
-function iceYetiHead(c, x, y, a, o) { // looking right; o: { mouth 0..1, eye, blink }
-  c.save(); c.translate(x, y); c.rotate(a); iceFur(c, 0, 0, 28, 27, 0, YETI.fur, YETI.sh, 7, 3); c.fillStyle = YETI.skin; c.beginPath(); c.ellipse(10, 3, 18, 18.5, 0, 0, 6.3); c.fill(); c.fillStyle = YETI.skin2; c.beginPath(); c.ellipse(11, 10, 15, 11, 0, 0, 6.3); c.fill();
-  // eyes under one heavy brow
-  const shut = o.eye === 'shut', wide = o.eye === 'wide'; for (const [ex, s] of [[4, 1], [18, 0.86]]) { if (shut) { c.strokeStyle = '#26305c'; c.lineWidth = 2.4; c.beginPath(); c.arc(ex, -4, 4.4 * s, 0.3, 2.84); c.stroke(); } else { c.fillStyle = '#fffbe0'; c.beginPath(); c.ellipse(ex, -5, 5 * s, (wide ? 7 : 5) * s, 0, 0, 6.3); c.fill(); c.fillStyle = '#26203c'; circleOn(c, ex + (wide ? 0 : 1.6), -4.4, wide ? 1.7 : 2.3); c.fill(); } }
-  c.fillStyle = YETI.fur; if (!shut) { c.beginPath(); if (wide) { c.ellipse(4, -17, 7, 3.4, -0.2, 0, 6.3); c.ellipse(18, -17, 6, 3, 0.2, 0, 6.3); } else { c.moveTo(-8, -15); c.quadraticCurveTo(6, -14, 11, -7); c.quadraticCurveTo(17, -13, 26, -12); c.lineTo(27, -17); c.quadraticCurveTo(12, -23, -9, -20); } c.fill(); }
-  c.fillStyle = '#33426f'; c.beginPath(); c.ellipse(13, 3, 4.6, 3.2, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; circleOn(c, 11.6, 2, 1.2); c.fill();
-  const m = o.mouth || 0; if (m > 0.12) { c.fillStyle = '#4a1f3c'; c.beginPath(); c.ellipse(11, 14 + m * 3, 9 + m * 2, 3 + m * 9, 0, 0, 6.3); c.fill(); c.fillStyle = '#f07f8f'; c.beginPath(); c.ellipse(11, 18 + m * 7, 6, 2 + m * 3, 0, 0, 6.3); c.fill(); c.fillStyle = '#ffffff'; for (const [tx, d] of [[4, 1], [18, 1]]) { c.beginPath(); c.moveTo(tx - 2.4, 11 + m); c.lineTo(tx + 2.4, 11 + m); c.lineTo(tx, 17 + m * 3); c.fill(); } } else { c.strokeStyle = '#33426f'; c.lineWidth = 2; c.beginPath(); if (o.smile) c.arc(11, 9, 6, 0.4, 2.7); else { c.moveTo(4, 14); c.quadraticCurveTo(12, 11, 20, 14); } c.stroke(); c.fillStyle = '#ffffff'; for (const tx of [6, 17]) { c.beginPath(); c.moveTo(tx - 2, 13.4); c.lineTo(tx + 2, 13.2); c.lineTo(tx, 8.4); c.fill(); } }
-  // a hat that somebody lost on the way down
-  c.fillStyle = '#e8a83a'; c.beginPath(); c.moveTo(-18, -20); c.quadraticCurveTo(-14, -42, 2, -42); c.quadraticCurveTo(16, -40, 17, -23); c.quadraticCurveTo(0, -30, -18, -20); c.fill(); c.fillStyle = '#3f8f8a'; c.beginPath(); c.moveTo(-15, -29); c.quadraticCurveTo(0, -38, 15, -32); c.lineTo(16, -27); c.quadraticCurveTo(0, -33, -17, -24); c.fill(); c.fillStyle = '#fff3dc'; c.beginPath(); c.moveTo(-20, -18); c.quadraticCurveTo(0, -30, 18, -21); c.lineTo(17, -26); c.quadraticCurveTo(0, -35, -20, -23); c.fill(); circleOn(c, 1, -45, 6); c.fill(); c.fillStyle = 'rgba(160,120,80,0.35)'; circleOn(c, 3, -43, 4); c.fill(); c.restore();
-}
-/* o: { t, pose: 'sleep' | 'roar' | 'run' | 'stomp' | 'throw' | 'hold' | 'leap' | 'up', u (how far into it, 0..1) } feet at 0, looking right */
-function iceYetiDraw(c, o) {
-  const t = o.t, F = YETI.fur, S = YETI.sh, far = YETI.far; c.lineJoin = 'round';
-  if (o.pose === 'sleep') {
-    const b = Math.sin(t * 1.5) * 1.6; iceFur(c, -8, -31 - b, 60, 33 + b, -0.05, F, S, 9, 1); iceLimb(c, [[-46, -16], [-34, 0], [-16, -6]], 17, F, S); iceHand(c, -13, -6, 8); iceYetiHead(c, 45, -22, 0.24, { eye: 'shut', smile: true }); iceLimb(c, [[14, -26], [30, -2], [52, -4]], 18, F, S); iceHand(c, 57, -5, 8.5);
-    c.fillStyle = 'rgba(200,240,255,0.65)'; const r = 4 + 4 * (0.5 + 0.5 * Math.sin(t * 1.5)); circleOn(c, 66 + r * 0.6, -22, r); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1; c.stroke(); for (let i = 0; i < 3; i++) { const q = (t * 0.32 + i / 3) % 1; c.globalAlpha = Math.sin(q * 3.14); c.fillStyle = '#ffffff'; c.strokeStyle = '#4a5f9c'; c.lineWidth = 2.6; c.font = Math.round(11 + q * 11) + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.strokeText('Z', 60 + q * 26, -52 - q * 38); c.fillText('Z', 60 + q * 26, -52 - q * 38); c.globalAlpha = 1; } return;
-  }
-  if (o.pose === 'run') { // a gallop on all fours
-    const g = t * 11, h = Math.sin(g), k = Math.cos(g), up = Math.max(0, h) * 11; c.save(); c.translate(0, -up); c.rotate(-0.07 + k * 0.07);
-    iceLimb(c, [[24, -58], [44 + h * 10, -34], [36 + h * 34, -5 - Math.max(0, -k) * 14]], 18, S, far); iceHand(c, 38 + h * 34, -4 - Math.max(0, -k) * 14, 9, true); iceLimb(c, [[-34, -44], [-22 - h * 12, -26], [-28 - h * 22, -4 - Math.max(0, k) * 12]], 19, S, far); c.fillStyle = '#4c629a'; c.beginPath(); c.ellipse(-22 - h * 22, -2 - Math.max(0, k) * 12, 13, 5, 0, 0, 6.3); c.fill();
-    iceFur(c, -8, -56, 50, 34, -0.16, F, S, 10, 1); iceLimb(c, [[-30, -40], [-14 + h * 10, -24], [-26 + h * 22, -4 - Math.max(0, -k) * 12]], 21, F, S); c.fillStyle = YETI.skin; c.beginPath(); c.ellipse(-20 + h * 22, -2 - Math.max(0, -k) * 12, 14, 5.4, 0, 0, 6.3); c.fill();
-    iceYetiHead(c, 46, -84 + k * 2, 0.05 - k * 0.05, { eye: 'open', mouth: 0.5 + 0.3 * h }); iceLimb(c, [[26, -62], [48 - h * 12, -36], [36 - h * 34, -5 - Math.max(0, k) * 14]], 21, F, S); iceHand(c, 38 - h * 34, -4 - Math.max(0, k) * 14, 10); c.restore(); return;
-  }
-  if (o.pose === 'up') { // out of a hole in the ice up to the waist, holding up a sign
-    const r = Math.sin(t * 2.2) * 0.03; c.save(); c.rotate(r); iceFur(c, 0, -34, 44, 46, 0, F, S, 9, 1); iceLimb(c, [[-32, -50], [-58, -44], [-52, -14]], 19, F, S); iceHand(c, -50, -10, 10); iceLimb(c, [[30, -56], [58, -66], [56, -100]], 19, F, S); iceYetiHead(c, 0, -84, -0.06, { eye: 'open', smile: true }); c.fillStyle = 'rgba(190,240,255,0.95)'; rrOn(c, -20, -139, 24, 15, 3); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(-18, -139, 20, 3);
-    c.fillStyle = '#8a5a3c'; c.fillRect(53, -134, 6, 40); c.save(); c.translate(56, -146); c.rotate(-0.08 + Math.sin(t * 5) * 0.05); c.fillStyle = '#6a4630'; rrOn(c, -31, -24, 62, 48, 6); c.fill(); c.fillStyle = '#fff6e0'; rrOn(c, -28, -21, 56, 42, 4); c.fill(); c.fillStyle = '#e0483a'; c.font = '36px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('10', 0, 2); c.restore(); iceHand(c, 56, -100, 10); c.restore(); return;
-  }
-  // on two legs
-  const leap = o.pose === 'leap', hold = o.pose === 'hold', st = o.pose === 'stomp', th = o.pose === 'throw', u = o.u || 0, sway = Math.sin(t * 8) * 2; let A, B2;
-  if (st) { const v = u < 0.45 ? u / 0.45 : Math.max(0, 1 - (u - 0.45) / 0.18), y = -40 - v * 104; A = [[-20, -82], [-44, (-82 + y) / 2 - 8], [8, y]]; B2 = [[24, -82], [58, (-82 + y) / 2 - 8], [40, y + 4]]; } else if (th) { const v = u < 0.4 ? -1 + u : (u - 0.4) * 3.4, x = clamp(v, -1, 1) * 52; A = [[-22, -82], [-50, -66], [-40, -42]]; B2 = [[24, -86], [34 + x * 0.5, -128], [30 + x, -120 + Math.abs(x) * 0.6]]; } else if (hold) { A = [[-20, -84], [-12, -116], [18, -120]]; B2 = [[24, -84], [54, -100], [42, -122]]; } else if (leap) { A = [[-22, -84], [-60, -98 + sway], [-70, -126 - sway]]; B2 = [[26, -84], [62, -100 - sway], [74, -122 + sway]]; } else { A = [[-22, -84], [-58, -92], [-60 - sway, -126]]; B2 = [[26, -84], [62, -92], [62 + sway, -126]]; }
-  const lg = leap ? [[-30, 6 + sway], [26, 2 - sway]] : [[-22, -3], [20, -3]]; iceLimb(c, [[-14, -36], [-22, -20], lg[0]], 21, S, far); c.fillStyle = '#4c629a'; c.beginPath(); c.ellipse(lg[0][0] + 6, lg[0][1] + 2, 15, 5.4, 0, 0, 6.3); c.fill(); iceLimb(c, A, 18, S, far); iceHand(c, A[2][0], A[2][1], 9.4, true);
-  iceFur(c, 0, -62, 38, 45, 0.06, F, S, 10, 1); iceLimb(c, [[14, -34], [16, -18], lg[1]], 22, F, S); c.fillStyle = YETI.skin; c.beginPath(); c.ellipse(lg[1][0] + 7, lg[1][1] + 2, 16, 5.8, 0, 0, 6.3); c.fill(); iceYetiHead(c, 10, -106, leap ? 0.12 : -0.14, { eye: leap ? 'wide' : 'open', mouth: hold ? 0.2 : leap ? 0.7 : 0.75 + 0.25 * Math.sin(t * 24) }); iceLimb(c, B2, 20, F, S); iceHand(c, B2[2][0], B2[2][1], 10.4);
-  if (th && u < 0.5) { c.fillStyle = '#ffffff'; circleOn(c, B2[2][0], B2[2][1] - 13, 13); c.fill(); c.fillStyle = 'rgba(140,175,225,0.6)'; circleOn(c, B2[2][0] + 4, B2[2][1] - 9, 8); c.fill(); }
-}
+/* ---------- the yeti (drawn in ice-slide-yeti.js) ---------- */
 function iceYetiShow(st) {
   const Y = st.yeti, t = G.clock, R = ICE_RIDES[3]; if (!Y) { if (st.k >= 2) { const [x, y] = R.yeti; if (Cam.see(x, y - 40, 120)) { ctx.save(); ctx.translate(x, y - 3); ctx.scale(0.94, 0.94); iceYetiDraw(ctx, { t, pose: 'sleep' }); ctx.restore(); } } return; }
   let pose = 'run', u = 0, x = Y.x, y = Y.y; const act = Y.act > 0;
@@ -56,14 +14,6 @@ function iceYetiShow(st) {
 }
 
 /* ---------- penguins ---------- */
-function icePenguin(c, x, y, s, look, o = {}) { // feet at x, y; o: { cheer 0..1, belly (sliding on it), a, scarf }
-  c.save(); c.translate(x, y); if (o.belly) { c.rotate(o.a || 0); c.translate(0, -5 * s); c.rotate(1.32); c.translate(0, 9 * s); } c.scale(s * (look < -0.2 ? -1 : 1), s); const ch = o.cheer || 0;
-  c.fillStyle = '#ffa23a'; for (const d of [-3.4, 3.4]) { c.beginPath(); c.ellipse(d + 0.6, -0.8, 3.4, 1.6, 0, 0, 6.3); c.fill(); } c.fillStyle = '#23305c'; c.beginPath(); c.moveTo(0, -23.5); c.bezierCurveTo(8.4, -23.5, 7.4, -15, 9, -9); c.bezierCurveTo(10, -2, 5, -0.6, 0, -0.6); c.bezierCurveTo(-5, -0.6, -10, -2, -9, -9); c.bezierCurveTo(-7.4, -15, -8.4, -23.5, 0, -23.5); c.fill();
-  c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(1.6, -8, 5.8, 7.4, 0, 0, 6.3); c.fill(); c.beginPath(); c.ellipse(2.8, -17.4, 4.6, 4, 0, 0, 6.3); c.fill(); c.fillStyle = 'rgba(120,150,205,0.35)'; c.beginPath(); c.ellipse(3, -4.4, 4.6, 3, 0, 0, 6.3); c.fill();
-  for (const d of [-1, 1]) { c.save(); c.translate(d * 7.6, -13.5); c.rotate(d * (0.35 + ch * 1.9 + (o.flap ? Math.sin(o.flap) * 0.4 : 0))); c.fillStyle = d < 0 ? '#1b264c' : '#2f3f74'; c.beginPath(); c.ellipse(0, 5, 2.4, 6.4, 0, 0, 6.3); c.fill(); c.restore(); }
-  c.fillStyle = '#1a1c34'; if (o.blink) { c.fillRect(1.2, -18.4, 2.6, 1); c.fillRect(5, -18.4, 2, 1); } else { circleOn(c, 2.4, -18, 1.25); c.fill(); circleOn(c, 5.6, -18, 1.05); c.fill(); } c.fillStyle = '#ffb03a'; c.beginPath(); c.moveTo(3, -16.8); c.lineTo(10, -15.4); c.lineTo(3, -14); c.fill(); c.fillStyle = '#e8862a'; c.beginPath(); c.moveTo(3, -15.3); c.lineTo(9.4, -15.3); c.lineTo(3, -14); c.fill();
-  if (o.scarf) { c.fillStyle = o.scarf; rrOn(c, -6.6, -14, 13.6, 3, 1.5); c.fill(); rrOn(c, -6.4, -13, 3, 7.4, 1.4); c.fill(); } c.restore();
-}
 const ICE_WATCH = [[[11.5, 2, 1], [20.5, 2, 1.05], [21.2, 2, 0.85]], [[3.6, 3.4, 1], [4.6, 3.4, 0.85], [27, 3.2, 1]], [[5.4, 4.2, 1], [26.4, 3.4, 1.05], [27.4, 3.4, 0.85]], []];
 const ICE_PERCH = [[], [[4.1, 3.4, 2.6], [27, 3.2, 1.8]], [[5.4, 4.2, 1.8], [26.9, 3.4, 2.5]], []]; // [tile x, tile y, how wide]: they hang from the ceiling
 function iceWatchers(st, k) { // on ledges high up, looking on

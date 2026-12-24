@@ -37,7 +37,7 @@ function icePts(seg, wob = 5, r = 8) { // the outline as points, px
 function icePath(loops) { const P = new Path2D(); for (const l of loops) { l.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); P.closePath(); } return P; }
 
 // what is frozen into the walls (ICE_FROZEN in ice-slide-ink.js): [what, tile x, tile y, how big]
-const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 13.4, 13.3, 1], ['cave', 17.6, 14.2, 0.98], ['bones', 27, 13, 0.7], ['junk', 3.6, 14.4, 1]], [['junk', 3.1, 10.8, 0.86], ['bones', 28, 11.4, 0.9], ['cave', 26, 11.3, 0.7]]];
+const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 11.2, 16.1, 1], ['cave', 17.6, 14.4, 0.98], ['bones', 27.6, 13.2, 0.8], ['junk', 4.6, 14.4, 0.95]], [['junk', 4, 10.8, 0.8], ['bones', 28, 11.4, 0.9], ['cave', 25.6, 11.4, 0.74]]];
 
 /* ---------- what is solid in a cave ---------- */
 function iceCaveSolid(k) { // (the walls, gate frames and way out are drawn on their own)
@@ -159,7 +159,7 @@ function iceWayIn(st, k) { // snow that slid down behind you
 function iceCaveDraw(st, k) {
   const D = ICE_ROOMS[k], V = Cam.view(), L = G.level, t = G.clock; if (D.x * T > V.x + V.w + 60 || (D.x + D.w) * T < V.x - 60) return; iceThinDraw(st, k); ICE_INK.cave(k).draw();
   iceFrames(k); iceWayIn(st, k);
-  for (let j = 0; j < D.h; j++) for (let i = 0; i < D.w; i++) { const ch = D.map[j][i], x = (D.x + i) * T, y = (D.y + j) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') icePostDraw(x, y, ch === 'u' ? 1 : 0, t); }
+  for (let j = 0; j < D.h; j++) for (let i = 0; i < D.w; i++) { const ch = D.map[j][i], x = (D.x + i) * T, y = (D.y + j) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') { if ('%n=~'.indexOf(D.map[j + 1][i]) < 0) { let r = j; while (r > 0 && D.map[r - 1][i] !== '%') r--; blitSprite(ICE_INK.hang(k, (j - r) * T), x + 15, y); } icePostDraw(x, y, ch === 'u' ? 1 : 0, t); } }
   for (const pl of L.plates) if (pl.x >= D.x && pl.x < D.x + D.w && pl.y >= D.y && pl.y < D.y + D.h) icePlateDraw(L, pl); for (const ch in L.sw) { const a = L.sw[ch].tiles[0]; if (a && a.x >= D.x && a.x < D.x + D.w && a.y >= D.y && a.y < D.y + D.h) iceGateDraw(L, ch); }
   iceWayOut(st, k); if (D.cube) { const c = st.mode === 'room' && st.k === k ? st.cube : null; if (c) iceCubeDraw(c.x, c.y, c.wet, t); else if (st.k < k) iceCubeDraw(D.cube[0] * T, D.cube[1] * T, false, t); else if (st.cubeAt) iceCubeDraw(st.cubeAt[0], st.cubeAt[1], false, t); }
 }
