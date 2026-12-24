@@ -140,9 +140,10 @@ const TAG = (() => {
     for (let i = 0; i < n; i++) { const a = rot + i / n * TAU; c.save(); c.translate(x + Math.cos(a) * R, y + Math.sin(a) * R + 30); c.scale(0.86, 0.86); K.gondola.paint(c, i); c.restore(); }
     E(c, x, y, 13, 13, '#e0453a', '#4e120f', 2); E(c, x, y, 6, 6, '#ffd86a');
   };
-  TAGO.sprite = (kind, v = 0) => { const q = K[kind]; return artSprite('tag-' + kind + v, q.w + 24, q.h + 26, q.w / 2 + 12, q.h + 14, c => { c.lineCap = 'round'; q.paint(c, v); }, TAGO.sharp || 1.1); };
+  // (air: as it flies, without the shadow at its foot)
+  TAGO.sprite = (kind, v = 0, air = false) => { const q = K[kind]; return artSprite('tag-' + kind + v + (air ? 'a' : ''), q.w + 24, q.h + 26, q.w / 2 + 12, q.h + 14, c => { c.lineCap = 'round'; GALE.aloft = air; try { q.paint(c, v); } finally { GALE.aloft = false; } }, TAGO.sharp || 1.1); };
   TAGO.draw = (kind, x, y, o = {}) => {
-    const sp = TAGO.sprite(kind, o.v || 0), q = K[kind], s = o.s || 1;
+    const sp = TAGO.sprite(kind, o.v || 0, o.air === undefined ? Math.abs(o.rot || 0) > 0.12 : o.air), q = K[kind], s = o.s || 1;
     if (!o.rot && !o.flip && s === 1 && o.a === undefined) { blitSprite(sp, x, y); return; }
     ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y - (o.rot ? q.h / 2 * s : 0)); if (o.rot) ctx.rotate(o.rot); ctx.scale(o.flip ? -s : s, s); blitSprite(sp, 0, o.rot ? q.h / 2 : 0); ctx.restore();
   };

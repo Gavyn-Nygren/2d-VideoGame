@@ -1,6 +1,6 @@
 /* Pip & Bo - World 33: twisters for 33-1 and 33-4, drawn by hand (Dec 2026).
    The tube is a set of pictures drawn with the pen (GALE.funnel, js/levels/world33/storm-pen.js), each a few degrees further
-   round. Drawing one copies about forty thin slices of the picture whose turn it is, each as wide and as far over as that
+   round. Drawing one copies thin slices, 3 px each, of the picture whose turn it is, each as wide and as far over as that
    height of the funnel is, so it bends, snakes and spins like one body.
      FUNNEL.draw(x, y, h, t, o)     a funnel standing on (x, y), h px tall. o: foot, top (widths in px), lean (px the top is
                                     ahead of the foot), snake (px it wriggles), pal ('pip' 'bo' 'water' 'fire' 'storm' 'night'),
@@ -26,7 +26,7 @@ const FUNNEL = {
     const sp = this.frame(pal, wide, t * (o.spin || 1.2) * 3 % 1); if (!sp) return;
     const q = clamp(Math.abs(ctx.getTransform().a) || 1, 0.3, 3.4) * (wide ? 0.62 : 1), top = o.top || 160, half = top * 0.72 + Math.abs(o.lean || 0) + (o.snake || 0) + 20, FW = wide ? GALE.WW : GALE.FW, FH = wide ? GALE.WH : GALE.FH, s2 = _spriteScale * sp.k, prof = wide ? GALE.profW : GALE.prof;
     const w = Math.ceil(half * 2 * q), hh = Math.ceil((h + 6) * q), cv = this._cv || (this._cv = document.createElement('canvas')); if (cv.width < w || cv.height < hh) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, hh); }
-    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, w, hh); c.imageSmoothingEnabled = true; const n = clamp(Math.round(hh / 9), 16, 96); let y0 = hh;
+    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.clearRect(0, 0, w, hh); c.imageSmoothingEnabled = true; const n = clamp(Math.round(hh / 3), 24, 300); let y0 = hh;
     for (let i = 0; i < n; i++) { const y1 = Math.round(hh * (1 - (i + 1) / n)), v = (i + 0.5) / n, p = this.at(v, 0, 0, h, t, o), k = p.r * 2 / (FW * prof(v)) * q; if (y1 === y0) continue; const sy = Math.max(0, sp.py - (i + 1) / n * FH * s2), sh = FH / n * s2; c.drawImage(sp, 0, sy, sp.width, Math.min(sh + 0.5, sp.height - sy), (half + p.x) * q - sp.px / s2 * k, y1, sp.width / s2 * k, y0 - y1); y0 = y1; }
     // the great one is painted once in grey; the light of the place gives it its colour
     if (wide && GALE.TINT[pal]) { const [mul, low] = GALE.TINT[pal]; c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.24; c.fillStyle = low; c.fillRect(0, 0, w, hh); c.globalAlpha = 1; c.globalCompositeOperation = 'multiply'; const m = c.createLinearGradient(0, 0, 0, hh); m.addColorStop(0, mul); m.addColorStop(1, '#ffffff'); c.save(); c.globalAlpha = 0.8; c.fillStyle = mul; c.fillRect(0, 0, w, hh); c.restore(); this.mask(c, cv, sp, w, hh, half, q, n, h, t, o, FW, FH, s2, prof); }

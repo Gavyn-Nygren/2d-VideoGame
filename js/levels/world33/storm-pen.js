@@ -28,7 +28,7 @@ const GALE = {
   d(s) { const t = s.match(/[MLQCZ]|-?[\d.]+(?:e-?\d+)?/g); let i = 0, op = 'M'; return Quill.path(g => { const n = () => +t[i++]; while (i < t.length) { if (/[A-Z]/.test(t[i])) op = t[i++]; if (op === 'M') { g.moveTo(n(), n()); op = 'L'; } else if (op === 'L') g.lineTo(n(), n()); else if (op === 'Q') g.quadraticCurveTo(n(), n(), n(), n()); else if (op === 'C') g.bezierCurveTo(n(), n(), n(), n(), n(), n()); else g.closePath(); } }); },
   ink: (col, a = 0) => hexOf(Quill.inkOf(hexOf(col), Math.max(a, Quill.air))),
   mix: (a, b, t) => hexOf(qMix(a, b, t)),
-  foot(c, x, y, r, a = 0.3) { c.fillStyle = `rgba(28,20,30,${a})`; c.beginPath(); c.ellipse(x, y, r, Math.max(2, r * 0.13), 0, 0, 6.3); c.fill(); },
+  foot(c, x, y, r, a = 0.3) { if (this.aloft) return; c.fillStyle = `rgba(28,20,30,${a})`; c.beginPath(); c.ellipse(x, y, r, Math.max(2, r * 0.13), 0, 0, 6.3); c.fill(); },
 
   // ---------- the underside of a storm
   // a height for every spot: how light it is there. Folds lie one behind the other, the last one lowest
@@ -122,6 +122,12 @@ const GALE = {
       const B = Quill.brush(c); for (let k = 0; k < 26; k++) B.dab(-46 + R(-22, 34), -4 - R(0, 26), R(-0.24, 0.1), R(26, 54), 0.18, R.pick([K.mid, K.lite, K.foam, K.deep]), 1 + k % 4, 0.5); B.done(); QB.billow(c, L, { lite: K.foam, mid: K.lite, dark: this.mix(K.deep, K.mid, 0.5), ink: K.line }, i + 2, { flat: 6 });
       const T1 = []; for (let k = 0; k < 9; k++) { const y = -3 - R(0, 30), x = R(-40, 0); T1.push([x, y, x - 20, y + R(-3, 2), x - R(28, 40), y + R(-5, 6)]); } Quill.lines(c, T1, 0.9, rgbaOf(K.line, 0.5), { smooth: true, seed: i, a: 0.2, b: 0.6 });
     }, 1.3);
+  },
+  // how the smoke and dust of js/fx.js look in this world (every level's softOf)
+  soft(q, u) {
+    const r = q.size; if (q.grow < 0 || r < 11) { const k = q.grow < 0 ? 1 : 1.25; ctx.drawImage(softPuff(q.col), q.x - r * k, q.y - r * k, r * 2 * k, r * 2 * k); return; } const i = q.nth || (q.nth = this._nth = (this._nth || 0) % 997 + 1), K = this.dust(q.col), s = Math.min(r, 24 + r * 0.24) / 17;
+    const sp = this.sp('soft' + i % 4 + K.mid, [22, 20, 22, 20], c => { const R = Brush.rng(i % 4 + 3), n = 5 + (i & 1), q = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(-0.25, 0.25), b = a + 3.1416 / n; q.push([Math.cos(a) * 9.5, Math.sin(a) * 8, Math.cos(b) * R(14.5, 17.5), Math.sin(b) * R(12, 15)]); } const S = Quill.path(g => { g.moveTo(q[0][0], q[0][1]); q.forEach((p, k) => { const e = q[(k + 1) % n]; g.quadraticCurveTo(p[2], p[3], e[0], e[1]); }); g.closePath(); }); Quill.fill(c, S, K.lite); const H = Quill.cut(c, S); H.fillStyle = rgbaOf(K.deep, 0.34); H.beginPath(); H.ellipse(-4, 7, 17, 10, 0.3, 0, 6.3); H.fill(); Quill.glue(H); Quill.ink(c, S, 1.1, rgbaOf(K.line, 0.7), { seed: i % 4 + 1 }); Quill.lines(c, [[-5, 2, 0, -3, 5, 1], [3, 6, 8, 5, 9, 1]], 1, rgbaOf(K.line, 0.5), { smooth: true }); }, 1);
+    const g = ctx.globalAlpha; ctx.globalAlpha = g * 0.85; this.put(sp, q.x, q.y, s, i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); ctx.globalAlpha = g;
   },
   // small stuff on the wind, about 30 px long: 0 straw, 1 leaf, 2 shingle, 3 board, 4 twig, 5 newspaper, 6 green leaf, 7 tin
   scrap(k) {
