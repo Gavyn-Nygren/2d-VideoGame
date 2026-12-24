@@ -8,6 +8,7 @@
      2. behind it the level is loaded and played UNSEEN by the computer, much faster than life, and drawn into a canvas of one
         pixel: so every picture on the way gets painted and stays in its store (KEPT, js/core.js)
      3. the level is loaded afresh, as R does it, and waits on its ready card
+   A store that is full (Terra, Slope, Crag, Lens) keeps the first pictures of the level and leaves the later ones out.
    The unseen run makes no sound, shakes no controller, saves nothing (store.deaf, js/saving.js) and ends before a result.
    A level that is still in the stores (picked again) opens at once. startLevel(i) and loadLevel(i) still work at once, too (tools).
 
@@ -56,7 +57,7 @@ const Loading = {
       this.hide(() => { G.manual = false; this.draw(1 / 60); });
       if (this.n > 6 && !this.held() || age > this.MAX) this.open3(); return;
     }
-    const end = performance.now() + 26; let go = true;
+    const end = performance.now() + 60; let go = true;
     while (go && performance.now() < end) go = this.hide(() => this.run()) && age < this.MAX - 700;
     if (!go) this.open3();
   },
@@ -67,12 +68,9 @@ const Loading = {
     for (let k = 0; k < 15 && G.mode === 'play'; k++) { G.freeze = Math.max(0, G.freeze - DT); step(DT); G.clock += DT; this.runT += DT; }
     if (G.mode !== 'play') { this.note = 'the end'; return false; }
     const m = this.made; updateParticles(0.125); this.draw(0.125); if (this.made > m) this.newAt = this.runT;
-    if (this.full()) { this.note = 'full'; return false; }
     if (this.runT - this.newAt > 40) { this.note = 'nothing new'; return false; }
     return true;
   },
-  // the stores let go of their oldest pictures when they are full: stop before the first ones of the level go again
-  full() { return Lens._px > 6e7 || Terra.painted > Terra.max * 0.72 || Slope.map.size >= Slope.max - 1 || Crag.cache.size >= Crag.max - 2; },
   // 3: the real level, on its ready card. Its first pictures are drawn under the screen before that goes away
   open3() {
     this.next(3); this._for = this.key(this.i); startLevel(this.i);

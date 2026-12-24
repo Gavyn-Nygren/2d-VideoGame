@@ -15,11 +15,16 @@
                                 Backdrop, Terra and Crag do it for you.) A picture nobody vouches for is drawn as before.
    2. Letting go. A store that is full must never drop a picture that is on the screen, or it paints it again every frame.
         Pictures.frame          counts the frames drawn; note it when a picture is used, and let go only of old ones
+        Pictures.room           how many times its usual size a store may grow on this device
         Pictures.free(cv)       give the memory back at once (only for a picture nobody else can still hold) */
 'use strict';
 
 const Pictures = {
   frame: 0, _small: new WeakMap(),
+  // how much more than on a small device the stores may keep: a PC with 8 GB or more (1.8 GB of pictures made no difference to
+  // the speed of a laptop's built-in graphics; painting them twice did)
+  room: (() => { try { const n = navigator, touch = matchMedia('(pointer: coarse)').matches; return (n.deviceMemory || (!touch && n.hardwareConcurrency >= 8 ? 8 : 4)) >= 8 ? 2.5 : 1; } catch (e) { return 1; } })(),
+  blank: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), // (stands in where a store is full: js/loading.js)
   still(cv) { this._small.set(cv, [cv]); return cv; },
   free(cv) { if (cv) cv.width = cv.height = 0; },
 

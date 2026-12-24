@@ -16,7 +16,7 @@
 'use strict';
 
 const Slope = {
-  CW: 360, PAD: 24, map: new Map(), max: 26, n: 0,
+  CW: 360, PAD: 24, map: new Map(), max: Math.round(26 * Pictures.room), n: 0, none: { cv: Pictures.blank, x: 0, y: 0, sharp: 1 },
   slope(f, x, d = 6) { return Math.atan2(f(x + d) - f(x - d), d * 2); },
   make(o) {
     const q = Object.assign({ x0: -Infinity, x1: Infinity, look: 'meadow', depth: 420, from: -Infinity, to: Infinity, id: 's' + ++this.n }, o); q.t = Terra.look(typeof q.look === 'string' ? { base: q.look } : q.look);
@@ -31,6 +31,7 @@ const Slope = {
   piece(q, i, sharp) {
     const id = (G.level ? G.level.def.name : '') + '|' + q.id + '|' + i; let p = this.map.get(id);
     if (p && p.sharp === sharp && p.q === q) { this.map.delete(id); this.map.set(id, p); return p; }
+    if (!p && Loading.unseen && this.map.size >= this.max) return this.none; // (the first ones stay: they are needed first)
     if (!p) { if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value); p = { cv: document.createElement('canvas') }; }
     const P = this.PAD, X0 = i * this.CW, X1 = X0 + this.CW, f = q.f; let lo = Infinity, hi = -Infinity;
     for (let x = X0 - P; x <= X1 + P; x += 8) { const y = f(clamp(x, q.x0, q.x1)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
@@ -70,4 +71,4 @@ const Slope = {
     if (kind === 'grass' && t.flowers.length) for (let k = Math.floor(L / 23); k * 23 < R; k++) { const h = hash(k * 5 + 2, 31), X = k * 23 + h % 17; if (X < L + 7 || X > R - 7 || (h >>> 6) % 9 > 2) continue; const Y = f(X), s = 4 + (h >>> 13) % 5, col = t.flowers[(h >>> 10) % t.flowers.length]; c.strokeStyle = dk; c.lineWidth = 1.1; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + 0.4, Y - s); c.stroke(); c.fillStyle = col; for (let i = 0; i < 5; i++) { circleOn(c, X + 0.4 + Math.cos(i * 1.2566 + h) * 1.9, Y - s + Math.sin(i * 1.2566 + h) * 1.9, 1.35); c.fill(); } c.fillStyle = '#ffc53d'; circleOn(c, X + 0.4, Y - s, 1.15); c.fill(); }
   },
 };
-KEPT.push(Slope.map);
+KEPT.push(() => { for (const p of Slope.map.values()) Pictures.free(p.cv); Slope.map.clear(); });

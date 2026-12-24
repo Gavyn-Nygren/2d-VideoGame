@@ -30,7 +30,7 @@
 'use strict';
 
 const Crag = {
-  CH: 480, max: 26, cache: new Map(),
+  CH: 480, max: Math.round(26 * Pictures.room), cache: new Map(),
   smooth(P, step, wob, R, closed) {
     const out = [], n = P.length, at = i => (closed ? P[(i + n) % n] : P[clamp(i, 0, n - 1)]);
     for (let i = 0; i < (closed ? n : n - 1); i++) {
@@ -61,7 +61,7 @@ const Crag = {
   },
   tmp(i, w, h) { const a = this._t || (this._t = []), cv = a[i] || (a[i] = document.createElement('canvas')); cv.width = w; cv.height = h; return cv; },
 };
-KEPT.push(Crag.cache);
+KEPT.push(() => { for (const q of Crag.cache.values()) Pictures.free(q.cv); Crag.cache.clear(); });
 const CRAG_PAL = { col: '#8a7466', deep: '#2a2236', stone: '#a8917c', rim: '#ffe9c0', top: '#e8cf94', top2: '#c9a566', cover: 9 };
 const CragLand = {
   hit(x, y, r) {
@@ -94,6 +94,7 @@ const CragLand = {
   id(x, y, k) { return this.key + '|' + x + ',' + y + '|' + k; },
   piece(cx, cy, sharp) {
     const id = this.id(cx, cy, sharp), M = Crag.cache; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); return q; }
+    if (Loading.unseen && M.size >= Crag.max) return { empty: true, fresh: true };
     let cv = null; if (M.size >= Crag.max) { const k = M.keys().next().value; cv = M.get(k).cv; M.delete(k); }
     q = { cv: cv || document.createElement('canvas'), fresh: true }; const CH = Crag.CH, n = Math.round((CH + 2) * sharp); q.cv.width = q.cv.height = n;
     const c = q.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); q.empty = !this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp); Pictures.still(q.cv);

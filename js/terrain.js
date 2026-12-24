@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: Math.round(84 * Pictures.room), painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -86,7 +86,7 @@ const Terra = {
       do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3);
       this.rest = Quill.on() ? Math.min(5, Math.floor((performance.now() - t0) / 5)) : 0; return; // (one step of a hand-drawn ground takes longer: a few frames of rest after it)
     }
-    if (!Cam.on) return;
+    if (!Cam.on || Loading.unseen) return;
     for (let r = 1; r <= 4; r++) {
       if (r > 1 && this.painted > this.max * 0.75) return;
       for (let cy = Math.max(0, y0 - r); cy <= Math.min(my, y1 + r); cy++) for (let cx = Math.max(0, x0 - r); cx <= Math.min(mx, x1 + r); cx++) {
@@ -119,6 +119,7 @@ const Terra = {
       if (ch.sig !== sig && !this.job) { const n = this.start(id, cx, cy, t, look, sharp, back, sig); if (n.steps) this.job = n; }
       return this.map.get(id);
     }
+    if (Loading.unseen && this.painted >= this.max * 0.9) return { empty: true, fresh: true };
     const J = this.job; // (it was being painted ahead and is needed now: finish it)
     if (J && J.id === id && J.look === look && J.sharp === sharp) { while (!J.steps.next().done); return this.finish(J); }
     const n = this.start(id, cx, cy, t, look, sharp, back, sig);
@@ -143,7 +144,7 @@ const Terra = {
     this.map.set(ch.id, ch); ch.used = this.frame;
     // the longest unseen ones make room (never one that is on the screen)
     if (this.painted > this.max) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (this.painted <= this.max) break; }
-    if (this.map.size > 900) this.map.delete(this.map.keys().next().value);
+    if (this.map.size > 900 * Pictures.room) this.map.delete(this.map.keys().next().value);
   },
   drop(ch) { if (!ch.cv) return; this.painted--; if (this._spare.length < 4) this._spare.push(ch.cv); ch.cv = null; },
   blit(ch) {
