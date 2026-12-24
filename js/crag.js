@@ -20,6 +20,8 @@
        grow: [{ every: 60, up: 0.5, from: 0, to: 9e9, y0, y1, box: 60, paint(c, s, R), s: [20, 40] }]
                                         things growing on it, one about every `every` px of edge that faces up by at least
                                         `up` (-1 = ceilings only: up: -0.5). paint at 0, 0, growing towards negative y
+                                        box = how far it reaches from there: px, or up to 4 = times its size (default 1.3). Keep it
+                                        tight: every piece of rock within reach paints the thing
                                         side: true = on steep walls instead (up is not used); stand: true = upright, not turned with the rock
      })
      land.draw({ view })                in the draw hook (level coordinates). view: { x, y, w, h } if the level has a camera of its own
@@ -83,7 +85,7 @@ const CragLand = {
   path() { if (this._p) return this._p; const P = new Path2D(); for (const l of this.lines) { l.p.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); for (const t of l.tail) P.lineTo(t[0], t[1]); P.closePath(); } return (this._p = P); },
   grow() {
     if (this.grown) return this.grown; const out = [], R = Brush.rng((this.o.seed || 5) + 77);
-    (this.o.grow || []).forEach((g, gi) => { for (const l of this.lines) { let next = R(0, g.every); for (const s of l.e) { next -= s.l; if (next > 0) continue; next = g.every * R(0.45, 1.55); const up = -s.ny; if (g.side ? Math.abs(up) > 0.6 : g.up >= 0 ? up < g.up : up > g.up) continue; const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; if (x < (g.from || -1e9) || x > (g.to || 1e9) || y < (g.y0 === undefined ? -1e9 : g.y0) || y > (g.y1 || 1e9)) continue; const S = R(g.s[0], g.s[1]); out.push({ g, x: x - s.nx * 3, y: y - s.ny * 3, a: Math.atan2(s.ny, s.nx) * (g.stand ? 0 : 1) + (g.stand ? 0 : 1.5708), s: S, b: (g.box || 1.3) * S, seed: Math.floor(R(1, 1e6)), gi }); } } });
+    (this.o.grow || []).forEach((g, gi) => { for (const l of this.lines) { let next = R(0, g.every); for (const s of l.e) { next -= s.l; if (next > 0) continue; next = g.every * R(0.45, 1.55); const up = -s.ny; if (g.side ? Math.abs(up) > 0.6 : g.up >= 0 ? up < g.up : up > g.up) continue; const x = (s.x0 + s.x1) / 2, y = (s.y0 + s.y1) / 2; if (x < (g.from || -1e9) || x > (g.to || 1e9) || y < (g.y0 === undefined ? -1e9 : g.y0) || y > (g.y1 || 1e9)) continue; const S = R(g.s[0], g.s[1]); out.push({ g, x: x - s.nx * 3, y: y - s.ny * 3, a: Math.atan2(s.ny, s.nx) * (g.stand ? 0 : 1) + (g.stand ? 0 : 1.5708), s: S, b: g.box > 4 ? g.box + 12 : (g.box || 1.3) * S, seed: Math.floor(R(1, 1e6)), gi }); } } });
     return (this.grown = out);
   },
   draw(o = {}) {
@@ -99,7 +101,8 @@ const CragLand = {
     const m = Pictures.more(Crag.cache.size + 12, Crag.max) && Pictures.room > 1 ? 2 : 1; // (two rows of them where there is room)
     for (let y = y0 - m; y <= y1 + m; y++) for (let x = x0 - m; x <= x1 + m; x++) {
       if (x >= x0 && x <= x1 && y >= y0 && y <= y1 || Crag.cache.has(this.id(x, y, sharp))) continue;
-      const t = Math.max(soon(x * CH - V.x - V.w, W0.dx), soon(V.x - x * CH - CH, -W0.dx), soon(y * CH - V.y - V.h, W0.dy), soon(V.y - y * CH - CH, -W0.dy)); if (t < first) { first = t; best = [x, y]; }
+      // (one at a corner waits for those straight ahead)
+      const t = Math.max(soon(x * CH - V.x - V.w, W0.dx), soon(V.x - x * CH - CH, -W0.dx), soon(y * CH - V.y - V.h, W0.dy), soon(V.y - y * CH - CH, -W0.dy)) + ((x < x0 || x > x1) && (y < y0 || y > y1) ? 80 : 0); if (t < first) { first = t; best = [x, y]; }
     }
     if (best) { this.piece(best[0], best[1], sharp, true); if (Crag.job) Crag.job.ms = first < 90 ? 8 : 4; }
   },
@@ -113,9 +116,9 @@ const CragLand = {
     const c = q.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); q.steps = this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp); M.set(id, q);
     const J = { land: this, id, q, at: Pictures.frame }; if (ahead) { q.fresh = false; Crag.job = J; this.step(J); } else while (!this.step(J)); return q;
   },
-  // one step of a piece, or several small ones (yield 1) until the time is up. True: it is finished
+  // one step of a piece, or more of them until the time is up (yield 1: a small one follows). True: it is finished
   step(J, until = 0) {
-    const q = J.q; let r = q.steps.next(); while (!r.done && r.value === 1 && performance.now() < until) r = q.steps.next(); if (!r.done) return false;
+    const q = J.q; let r = q.steps.next(); while (!r.done && performance.now() < until - (r.value === 1 ? 0 : J.ms * 0.6)) r = q.steps.next(); if (!r.done) return false;
     q.empty = !r.value; q.steps = null; Pictures.still(q.cv); if (Crag.job === J) Crag.job = null; return true;
   },
   // (in steps, so that a piece painted ahead of time is spread over a few frames. The first one says whether there is anything in it)
