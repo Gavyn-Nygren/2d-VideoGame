@@ -335,7 +335,7 @@ const HDSDraw = {
     HDLand.land(st, V, 'l'); this.wheel(st, t); this.gate(t, !dk); this.side(st, V, t, !dk); this.posts(st, X0, X1, t); for (const j of st.junk) this.junk(st, j, t, 0); HDLand.land(st, V, 'b'); for (const q of st.q) if (q.type !== 'ride') this.person(st, q, t);
     if (end) { this.back0(st, V); this.giant(st, V, t); this.king(st, V, t); if (st.nib) for (const r of st.nib) if (r.t > 0 && !r.gone) this.nib(st, r, t); this.jets(st); this.front0(st, V); if (st.nib) for (const r of st.nib) if (r.gone && r.gone < 1.6) this.nib(st, r, t); }
     if (!st.bang) this.wagon(st, t); for (const j of st.junk) if (j.k === 'low') this.junk(st, j, t, 1); for (const e of st.e) this.aim(st, e, t); for (const d of st.dogs) this.pic('dog' + S.kind(d), 62, 42, 31, 26, d.x, d.Y, c => HDKit.dog(c, 46, d), { rot: d.a });
-    for (const e of st.e) if (e.bot) this.bottle(st, e, t); else if (e.fly) FARM.hero(e.id, e.fly.x, e.fly.y, { scale: 1.3, rot: e.rot, grounded: false, noShade: true, mood: 'scared', hands: [[-11, -30], [11, -30]] }); if (st.king && st.king.aim) HUD.point(st.king.aim.bot.x, st.king.aim.bot.y - 258, {});
+    for (const e of st.e) if (e.bot) this.bottle(st, e, t); else if (e.fly) FARM.hero(e.id, e.fly.x, e.fly.y, { scale: 1.3, rot: e.rot, grounded: false, noShade: true, mood: 'scared', hands: [[-11, -30], [11, -30]] }); for (const e of st.e) if (HDS.reach(st, e)) HUD.point(e.bot.x, e.bot.y - 258, {});
   },
   top(st) {
     if (!st || !st.e) return; FARM.veil(false); const V = Cam.view(); if (st.phase === 'pump' && st.pump.k < 1) { const m = HDS.at(st, 0, -352); HUD.meter(m.x, m.y, 200, st.pump.k, '#9fd0dc'); }
@@ -343,7 +343,7 @@ const HDSDraw = {
   },
   hud(st) {
     if (!st || !st.e) return; const S = HDS, L = S.ORDERS[Math.min(2, st.leg)], n = st.q.filter(q => q.leg === st.leg && ['eat', 'go', 'gone'].includes(q.st)).length; FARM.chip('Hearts', st.phase === 'stop' ? `${st.hearts}   Fed ${n}/${L.length}` : st.phase === 'big' ? `${st.hearts}   Sauce ${Math.round((st.k || 0) * 100)}%` : `${st.hearts}`); if (G.mode !== 'play') return; const V = Cam.view(), up = id => (playerDevice(id).kind === 'kb' ? 'jump' : 'up'), at = (e, d = 0) => { const q = S.pos(st, e); return { at: [clamp(q.x, V.x + 110, V.x + V.w - 110), Math.max(V.y + 84, q.y - 88 + d)] }; };
-    for (const e of st.e) { if (e.fly) continue; if (e.bot) { if (st.phase === 'big' && st.pt > 1 && st.pt < 10) HUD.prompt(e.id, 'act', 'hold to squirt', at(e, -10)); else if (st.king && st.king.aim === e) HUD.prompt(e.id, up(e.id), 'fly up!', at(e, -10)); continue; }
+    for (const e of st.e) { if (e.fly) continue; if (e.bot) { if (st.phase === 'big' && st.pt > 1 && st.pt < 10) HUD.prompt(e.id, 'act', 'hold to squirt', at(e, -10)); else if (S.reach(st, e)) HUD.prompt(e.id, up(e.id), 'fly up!', at(e, -10)); continue; }
       if (st.phase === 'pump') { const s = st.pump.side; if (st.pump.k < 1 && st.pt > 0.9 && (e.x < 0 ? 0 : 1) === s && Math.abs(e.x) > 150) HUD.prompt(e.id, up(e.id), 'stomp!', at(e)); continue; } if (st.phase !== 'stop' || st.leg > 0 && (e.n || 0) > 3) continue; const k = e.dog && S.plan(st, e); if (!e.dog && (e.n || 0) < 3 && S.spot(st, e)) HUD.prompt(e.id, 'act', 'grab', at(e)); else if (k && k.pass && (st.passes || 0) < 4) HUD.prompt(e.id, 'act', 'throw to partner', at(e, -16)); else if (k && k.to && (e.n || 0) < 3) HUD.prompt(e.id, 'act', 'throw', at(e, -16)); }
     if (st.phase === 'pump' && st.pump.k < 1) { const q = S.at(st, st.pump.side ? 213 : -213, -96); HUD.point(q.x, q.y, {}); }
   },

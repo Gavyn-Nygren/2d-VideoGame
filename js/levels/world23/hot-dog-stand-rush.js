@@ -87,6 +87,8 @@ const HDS = {
     const a = this.pos(st, e), d = { r: e.dog.r, y: e.dog.y, by: e.id, x0: a.x + e.face * 8, y0: a.y - 40, x: a.x, Y: a.y - 40, t: 0, a: 0, to: plan.to || null, pass: plan.pass || null }; if (plan.to) { plan.to.due = 1; e.face = Math.sign(plan.to.x - a.x) || e.face; }
     if (plan.pass) e.face = Math.sign(plan.pass.x - e.x) || e.face; const b = this.aim(st, d, e), D = Math.hypot(b.x - a.x, b.y - a.y); d.T = clamp(D / 640, 0.24, 0.5); d.h = 34 + D * 0.16; d.dir = e.face; st.dogs.push(d); e.dog = null; e.toss = 0.25; e.n = (e.n || 0) + 1; Sfx.play('hdThrow', d.pass ? 1.2 : 1); st.used = (st.used || 0) + 1; e.last = st.t;
   },
+  // is he within reach of the Raccoon King's paw? (the arrow and "fly up!" show only then, a little before the edge)
+  reach(st, e) { const K = st.king, B = e.bot; return !!K && K.aim === e && Math.abs(B.x - K.x) < 260 && B.y > K.y - 370; },
   aim(st, d, e) { if (d.to) return this.body(d.to); if (d.pass) { const p = this.pos(st, d.pass); return { x: p.x, y: p.y - 30 }; } return d.end || (d.end = { x: d.x0 + (e ? e.face : 1) * 420, y: d.y0 + 30 }); },
   dogStep(st, d, dt) {
     d.t += dt; const u = Math.min(1, d.t / d.T), b = this.aim(st, d); d.x = d.x0 + (b.x - d.x0) * u; d.Y = d.y0 + (b.y - d.y0) * u - Math.sin(u * 3.1416) * d.h; d.a += dt * 13 * d.dir; if (u < 1) return; d.dead = 1;
@@ -166,8 +168,9 @@ const HDS = {
 MODES.hotdog = {
   setup(st) { Object.assign(st, HDS.fresh()); HDS.wagon(st, 0.001); HDS.pose(st); this.frame(st); if (Cam.shot) { Cam.cx = Cam.shot.x + Cam.shot.w / 2; Cam.cy = Cam.shot.y + Cam.shot.h / 2; } },
   // the camera frames the wagon, or the two bottles with their balloons. A new part begins with a wider view: its title has room over the wagon's sign
+  // (the view grows on the last 320 px of the way there, or the title would lie on the big hot dog for its first second)
   frame(st) {
-    const S = HDS, W = st.W, ph = st.phase, new1 = ph === 'stop' && st.leg === 0 && st.t < 3.6 || ph === 'stop' && st.leg === 2 && st.pt < 4 || ph === 'run' && st.pt < 3.6 || ph === 'crash'; let cx = W.x, cy = W.y - 134, w = 960; if (ph === 'stop' && st.leg === 1 || ph === 'roll' && st.leg === 1 && st.pt < 0.6) { w = 1240; cy = W.y - 236; } if (ph === 'roll') cx += 60; if (ph === 'run' || ph === 'crash') { cx += 130 + W.v * 0.2; w = 1080; cy -= 12; } if (new1) { w = 1200; cy = W.y - 212; cx += ph === 'crash' ? 60 : 0; }
+    const S = HDS, W = st.W, ph = st.phase, soon = ph === 'roll' && (st.leg < 2 ? S.STOPS[st.leg + 1] : S.HILL + 240) - W.x < 320 ? st.leg + 1 : 0, new1 = ph === 'stop' && st.leg === 0 && st.t < 3.6 || soon > 1 || ph === 'stop' && st.leg === 2 && st.pt < 4 || ph === 'run' && st.pt < 3.6 || ph === 'crash'; let cx = W.x, cy = W.y - 134, w = 960; if (ph === 'stop' && st.leg === 1 || soon === 1 || ph === 'roll' && st.leg === 1 && st.pt < 0.6) { w = 1240; cy = W.y - 236; } if (ph === 'roll') cx += 60; if (ph === 'run' || ph === 'crash') { cx += 130 + W.v * 0.2; w = 1080; cy -= 12; } if (new1) { w = 1200; cy = W.y - 212; cx += ph === 'crash' ? 60 : 0; }
     if (st.e[0].fly || ph === 'big' || ph === 'king' || ph === 'win') { const q = st.e.map(e => S.pos(st, e)), T = S.top(), y0 = Math.min(q[0].y, q[1].y) - (st.e[0].fly ? 110 : 214), y1 = T + 184; cx = (q[0].x + q[1].x) / 2; w = Math.max(1060, Math.abs(q[0].x - q[1].x) + 460); if (st.king) { cx = Math.min(cx + 60, st.king.x - 130); w = Math.max(w, 1120); } if (ph === 'win') { cx = st.king.x - 230; w = 1120; } w = clamp(Math.max(w, (y1 - y0 - 40) / 0.5625), 1060, 1560); cy = Math.min(y1 - w * 0.28125, y0 + w * 0.28125 - 8); }
     const h = w * 0.5625; Cam.shot = { x: cx - w / 2, y: cy - h / 2, w, h, t: 1 };
   },
