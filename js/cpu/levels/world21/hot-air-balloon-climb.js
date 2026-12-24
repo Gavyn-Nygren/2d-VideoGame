@@ -57,16 +57,21 @@
       const danger = (s.bolt && !s.bolt.hit && Math.abs(s.x - s.bolt.x) < 175); let job = null;
       // (with a person: a job once begun is kept, unless they stand there too; then it is left to them for a moment)
       const beside = j => Math.abs(or - j.x) < 34, cur = busy.find(j => j.x === st.job); if (!two) { st.skT = (st.skT || 0) - dt; if (cpuFor(st, 'share', !!cur && beside(cur) && Math.abs(o.vx) < 60, dt) > (st.shW || 0.4)) { st.skip = cur.x; st.skT = 1.2 + Math.random() * 2; st.shW = 0.25 + Math.random() * 0.8; } }
-      // (cold and nobody at the burner: that comes before geese)
-      const cold = st.cold = !two && tears.length < 3 && (st.cold ? s.heat < 0.52 && st.oa > 0.2 : s.heat < 0.25 && st.oa > 0.7); if (cold) st.burn = true;
+      // (cold and nobody at the burner: that comes before geese. How soon it goes there, and how soon it leaves the burner to
+      // the other one, is another time each time and grows: two who both see it would go there and away again in step for ever)
+      if (st.cs === undefined) { st.cs = 0.5 + Math.random() * 0.5; st.ce = 0.2 + Math.random() * 0.5; }
+      const was = st.cold, yours = cpuFor(st, 'yours', was && st.oa === 0, dt) > st.ce, cold = st.cold = !two && tears.length < 3 && (was ? s.heat < 0.52 && !yours : s.heat < 0.25 && st.oa > st.cs); if (cold) st.burn = true;
+      if (was && !cold) { st.cs = Math.min(4, 0.5 + Math.random() * 0.8 + st.cs * 0.5); if (yours) { st.ce = Math.min(5, 0.3 + Math.random() + st.ce * 0.7); st.burn = false; st.pat = 0.8 + Math.random() * 1.6; } }
       if (busy.length && !danger && !cold) { const mine = busy.filter(j => two ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : j.late || (!(j.x === st.skip && st.skT > 0) && (j === cur || !beside(j)))); job = (first && !two ? mine.filter(() => tears.length > 1 || s.heat > (st.job !== null ? 0.35 : 0.6) || (oBurn && st.oa < 0.5)) : mine).sort((a, b) => (st.job === a.x ? -60 : 0) - (st.job === b.x ? -60 : 0) + Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
       st.job = job ? job.x : null; if (job) { go(job.x, 8); if (!job.goose && at(job.x, 30)) out.act = true; return out; }
       const w = lean(s), over = roof(s, 150);
       if (first || cold) {
         const alone = cpuFor(st, 'alone', !two && oBurn && Math.abs(o.vx) < 30, dt) > 1.2; // the other one only stands there
         if (danger && Math.abs(w) > 0.5 && (two || alone) && s.heat > (st.flee ? 0.3 : 0.5)) { st.flee = true; go(w * 110); return out; } st.flee = false;
-        // nobody steers her out from under the rock: lean over a little while she is warm
-        if (!two && cpuFor(st, 'roof', Math.abs(M().laneX(s.alt + 70) - s.x) > (over ? 40 : 250), dt) > (alone ? 0.6 : 2.6)) { st.help = s.heat > (st.help ? BL.hover - 0.2 : BL.hover - 0.06); if (st.help) { go(w * 110); return out; } } else st.help = false;
+        // nobody steers her out from under the rock: lean over a little while she is warm. If the other one stands about at one
+        // end and she drifts off with their weight, that comes soon: warm her up, lean against them, warm her up again
+        const off = Math.abs(M().laneX(s.alt + 70) - s.x), drag = cpuFor(st, 'drag', !two && Math.abs(o.vx) < 30 && !o.input.act && or * w < -30 * Math.abs(w), dt) > 1.2;
+        if (!two && cpuFor(st, 'roof', off > (over ? 40 : st.help && drag ? 30 : drag ? 90 : 250), dt) > (alone || drag ? 0.6 : 2.6)) { st.help = s.heat > (st.help ? BL.hover - (drag && !over ? 0.04 : 0.2) : BL.hover + (drag && !over ? 0.3 : -0.06)); if (st.help) { go(drag ? clamp(w * 210 - or, -124, 124) : w * 110); return out; } } else st.help = false;
         go(0); if (at(0, 40)) out.act = over ? s.heat < BL.hover + (s.vy < -12 ? 0.1 : 0) : s.heat < 0.96; return out;
       }
       st.lt = (st.lt || 0) - dt; const aim = s.alt > BL.dock - 420 ? 0 : Math.round(clamp(w * 1.5, -1, 1) * 2) * 54; if (st.lx === undefined || (aim !== st.lx && (st.lt < 0 || danger) && (aim === 0 ? Math.abs(w) < 0.1 : true))) { st.lx = aim; st.lt = 0.5; }
