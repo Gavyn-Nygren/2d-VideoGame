@@ -1,0 +1,6 @@
+// one picture of the loading screen per level. node tools/speed/loading-shots.js <codes> <outdir>
+const {chromium}=require('playwright');const [codes,out]=process.argv.slice(2);
+(async()=>{require('fs').mkdirSync(out,{recursive:true});const b=await chromium.launch();const p=await b.newPage({viewport:{width:640,height:360}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(/error|warning/.test(m.type()))console.log(m.text().slice(0,200))});
+await p.goto('file://'+require('path').resolve(__dirname,'../../index.html'));await p.waitForFunction(()=>window.__pipbo);await p.evaluate(()=>{window.requestAnimationFrame=()=>0});
+for(const c of codes.split(',')){try{await p.evaluate(async c=>{const P=__pipbo,L=P.Loading,i=P.LEVELS.findIndex((l,k)=>P.levelCode(k)===c);document.querySelectorAll('.ld').forEach(e=>e.remove());document.getElementById('overlay').hidden=true;L.i=i;P.Backdrop.last=null;L.show(i);if(P.LEVELS[i].view3d){P.K3D.noRender=true;P.loadLevel(i)}else L.hide(()=>{P.loadLevel(i);L.draw(1/60)});L.dress();document.querySelector('.ld-far').classList.add('up');document.querySelectorAll('.ld *').forEach(e=>e.style.transition='none');await new Promise(r=>setTimeout(r,350))},c);await p.screenshot({path:`${out}/${c}.png`})}catch(e){console.log(c,'FAIL',e.message.slice(0,150))}}
+await b.close()})()
