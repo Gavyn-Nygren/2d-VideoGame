@@ -831,6 +831,7 @@ MODES.eggrescue = {
   tries: st => (st.againAt === st.ck ? st.again : 0),
   fail(st, why) { if (st.reset) return; st.falls++; st.again = this.tries(st) + 1; st.againAt = st.ck; const g = EGGR.gaps.findIndex(([a, b]) => st.H.some(c => c.x > a - 12 && c.x < b + 12)); if (g >= 0) st.spans[g]++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
   goBack(st) {
+    for (const w of G.particles) if (w.kind === 'word') w.life = 0; // (or the picture jumps back and leaves half a word at its edge)
     st.trunks = st.spans.map(n => n > 2);
     const x = EGGR.cks[st.ck]; st.H.forEach((c, i) => Object.assign(c, { x: x + (i ? -64 : 64), vx: 0, vy: 0, bvx: 0, on: null, coy: 1, fly: null, lift: 0, low: 0 })); st.H.forEach(c => { const q = st.plates.find(q => c.x > q.x && c.x < q.x + q.w); c.y = (this.land(c.x) || (q ? q.Y : this.land(x)) || 830) - 2; }); st.swoops = []; st.S = this.surfaces(st);
     Object.assign(st.egg, { m: 'leaf', s: 0, v: 0, x, vy: 0, t: 0, rot: 0 }); st.terry = null; if (st.th) st.th = null; st.mid = x;

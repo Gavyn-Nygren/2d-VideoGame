@@ -323,6 +323,7 @@ Object.assign(MODES.ptero, {
   },
   fail(st, why) { if (st.reset) return; st.knocks += 1; st.reset = { t: 0, done: false }; Sfx.play('ptBurn'); this.word(why, st.P.x, st.P.y - 60, '#ffb0a0', 30); FX.boom(st.P.x, st.P.y, 1); },
   goBack(st) {
+    for (const w of G.particles) if (w.kind === 'word') w.life = 0; // (or the picture jumps back and leaves half a word at its edge)
     const E = PTX, q = st.P, b = st.B, [x, y] = st.phase === 'dive' ? [16290, 900] : st.phase === 'rise' ? [18600, 2360] : E.cks[st.ck]; Object.assign(q, { x, y, vx: 60, vy: -60, on: false, stun: 0, bt: 1, face: 1 }); Object.assign(b, { x, y: y + 118, th: 0, om: 0, L: E.L0, Lt: E.L0, len: E.L0, px: x, py: y + E.pivY, pvx: 0, pvy: 0, ax: 0, ay: 0 }); st.cut = true; st.inv = 1.6; st.bombs = []; st.trail.length = 0;
     if (st.surge) st.surge.x = E.tunnel[0] - 420; if (st.phase === 'rise') { st.lava.y = E.lava + 40; st.lava.t = 0; } for (const c of st.chicks) if (c.m === 'follow') { c.x = x - 60; c.y = y - 30; } this.place(st); Cam.reset();
   },
