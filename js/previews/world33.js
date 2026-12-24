@@ -19,13 +19,41 @@ const pw33Wipe = (v, u, K, col) => { if (u <= 0) return; const c = v.ctx; c.fill
 // a star of ink where something is hit
 const pw33Hit = (x, y, u, r = 60) => { if (u <= 0 || u >= 1) return; const L = [], k = 1 - (1 - u) ** 2; for (let i = 0; i < 11; i++) { const a = i * 0.571 + 0.2, e = i & 1 ? 0.7 : 1; L.push([x + Math.cos(a) * r * k * 0.55, y + Math.sin(a) * r * k * 0.55, x + Math.cos(a) * r * (0.5 + k * 0.7) * e, y + Math.sin(a) * r * (0.5 + k * 0.7) * e]); } FLOOD.lines(L, 7 * (1 - u) + 1.5, '#3a2024', { wob: 0, a: 0.2, b: 0.8 }); FLOOD.lines(L, 4.6 * (1 - u) + 0.6, '#ffe9a8', { wob: 0, a: 0.2, b: 0.8 }); };
 
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a little twister on a dark sky), never two heroes in the air without their bus.
+// (The same as pw37Whole of World 37.)
+const pw33Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw33 && v.pw33.name === name ? v.pw33 : (v.pw33 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at);   // (the clock stood still at h.at)
+    // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would ever be painted)
+    if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; }   // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#1c2630'); g.addColorStop(1, '#46545c'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      c.strokeStyle = '#c6d0cc'; c.lineCap = 'round'; for (let i = 0; i < 7; i++) { const r = 24 - i * 3.1, a = now / 170 - i * 0.7; c.lineWidth = 3.2 - i * 0.25; c.beginPath(); c.ellipse(v.W / 2 + Math.sin(now / 420 + i * 0.7) * i * 0.8, v.H / 2 - 26 + i * 9, r, r * 0.26, 0, a, a + 4.6); c.stroke(); }
+    }
+    c.restore();
+  } }));
+};
+
 // ----- BEGIN 33-1 Tornado Alley Run -----
 // The real road past the farm, with the tornado right behind the bus: a car batted away, the hop over the broken road, a
 // cow caught in passing. Then the turbo is not enough: up they go, and out over the clouds.
 {
   const V = 430, B0 = 6010, Z = 1.12, W0 = 960 / Z, GAP = [6900, 7130], UP = 4.7;
   let lands = null, side = null; const bus = t => B0 + t * V, mid = x => (AL.land(x - 260) + AL.land(x) + AL.land(x + 260)) / 3;
-  definePreview('Tornado Alley Run', {
+  pw33Whole('Tornado Alley Run', {
     blurb: 'Drive the storm bus, bat the wreckage away and rescue everyone who falls from the sky, with a tornado on your bumper.',
     loop: 7, still: 1.5,
     draw(v, t) {
@@ -72,7 +100,7 @@ const pw33Hit = (x, y, u, r = 60) => { if (u <= 0 || u >= 1) return; const L = [
 // hop over the steps in the rock, Bo kicks the road block to pieces, and at the end the wave has the whole card.
 {
   const V = 285, Z = 1.4, W0 = 960 / Z, STEPS = [[330, 470], [1180, 1330]], GATE = 1000, F = x => 700 - STEPS.reduce((a, [p, q]) => a + 36 * clamp((x - p) / 9, 0, 1) * clamp((q - x) / 9, 0, 1), 0); let land = null;
-  definePreview('Flash Flood Climb', {
+  pw33Whole('Flash Flood Climb', {
     blurb: 'A wall of water is coming down the canyon! Hook, kick, climb and ride it all the way up to the dam.',
     loop: 6, still: 1.7,
     draw(v, t) {
@@ -101,7 +129,7 @@ const pw33Hit = (x, y, u, r = 60) => { if (u <= 0 || u >= 1) return; const L = [
 // through the frozen curtain, and the leap over a crack.
 {
   const V = 430, D0 = 5640, Z = 1.22, W0 = 960 / Z, SX = 350, BAR = 6300, CUR = 7000, GAP = [7600, 7720]; let run = null, way = null;
-  definePreview('Blizzard Whiteout', {
+  pw33Whole('Blizzard Whiteout', {
     blurb: 'Roped together through a blizzard: light the way, break the ice, outrun an avalanche on a sled.',
     loop: 6, still: 4.8,
     draw(v, t) {
@@ -133,7 +161,7 @@ const pw33Hit = (x, y, u, r = 60) => { if (u <= 0 || u >= 1) return; const L = [
 {
   const Z = 1.02, X0 = 489, Y0 = 202, W0 = 960 / Z, H0 = 540 / Z, PATCH = [X0 - 4, 296, X0 + W0 + 4, Y0 + H0 + 4];
   const thing = [['hay', 742, 560, 0.5], ['cow', 830, 600, 0.8], ['pig', 800, 650, 1], ['cow', 930, 560, 1.25, 1], ['tractor', 1010, 630, 1.6], ['barn', 1070, 470, 2.15], ['silo', 1240, 450, 2.35], ['hay', 1290, 640, 9], ['cow', 560, 660, 9, 2], ['tree', 520, 440, 9, 1], ['windmill', 640, 420, 9], ['tree', 1390, 440, 9, 3], ['fence', 1330, 710, 9], ['fence', 1396, 710, 9], ['pumpkin', 600, 712, 9], ['hen', 690, 700, 9]];
-  definePreview('Twister Tag', {
+  pw33Whole('Twister Tag', {
     blurb: 'You ARE the tornado! Pick up cows, tractors and whole barns to grow, then swallow the other twister.',
     loop: 6, still: 3.1,
     draw(v, t) {
