@@ -94,7 +94,7 @@ const JK = {
     const R = Brush.rng(seed + 31), P = QB.pal({ leaf: pal.leaf || '#5f7d40', trunk: pal.trunk || '#7a6650' }), tc = P.trunk, air = Quill.air, lean = R(-0.5, 0.5) * w, sp = w * (pal.spread || 3.2), top = y - h, l = clamp(w * 0.13, 1.4, 6.5), lw = clamp(w * 0.03, 0.6, 1.8), ink = hexOf(Quill.inkOf(tc, air)), on = u => x + lean * u + Math.sin(u * 5 + seed) * w * 0.07, wd = u => w * (1 - 0.42 * u);
     const near = [], far = [], holds = []; if (pal.crown !== 0) {
       const M = [[-0.05, 0.5, 1.05, 0], [-0.5, 0.42, 0.95, 0], [0.46, 0.46, 1, 0], [-0.92, 0.02, 0.82, 0.2], [0.94, 0.06, 0.84, 0.2], [0.16, 0.14, 1.05, 1], [-0.32, 0.02, 0.92, 1], [0.6, -0.12, 0.84, 1], [-0.72, -0.26, 0.6, 1]]; for (const [a, b, r, z] of M) { const X = on(1) + (a + R(-0.06, 0.06)) * sp, Y = top - (b + R(-0.05, 0.05)) * w * 1.5, r2 = r * w * 0.98 * clamp((pal.spread || 3.2) / 3.2, 0.7, 1.4); holds.push([X, Y, r2, z]); (z < 0.5 ? far : near).push(...QB.bough(R, X, Y, r2, z * w * 0.4, 6)); }
-      QB.leaves(c, far, P, { l, seed, back: 0.35, flat: 0.8, hang: 0.1 });
+      QB.leaves(c, far, P, { l, res: l > 8 ? 2.5 : 1, seed, back: 0.35, flat: 0.8, hang: 0.1 });
     }
     const limbs = z0 => holds.forEach(([X, Y, r, z], i) => { if ((z >= 0.5) !== z0) return; const u = clamp(0.98 - Math.abs(X - on(1)) / sp * 0.24 - (i % 3) * 0.02, 0.6, 0.98), ax = on(u), ay = y - h * u, d = X - ax; QB.limb(c, [ax, ay, ax + d * 0.35, ay + (Y - ay) * 0.22 - w * 0.06, ax + d * 0.75, ay + (Y - ay) * 0.7, X - d * 0.04, Y + r * 0.2], w * 0.34, w * 0.09, tc, seed * 3 + i, { gnarl: 1.5 }); });
     limbs(false);
@@ -105,7 +105,7 @@ const JK = {
     { const K = []; for (let u = 0.1; u < 0.96; u += R(0.05, 0.11)) { const X = on(u), Y = y - h * u, W2 = wd(u) * 0.5, a = R(-0.9, 0.2), b = a + R(0.4, 0.9); K.push([X + a * W2, Y, X + (a + b) / 2 * W2, Y + W2 * 0.14, X + Math.min(0.92, b) * W2, Y]); } Quill.lines(c, K, lw * 0.7, rgbaOf(ink, 0.5 - air * 0.3), { smooth: true, wob: 0.2, seed }); }
     if (pal.moss !== 0) for (const [cl, m, a] of [[P.dark, 170, 0.75], [P.mid, 150, 0.7], [P.lite, 60, 0.6]]) { c.fillStyle = rgbaOf(hexOf(cl), a); c.beginPath(); for (let i = 0; i < m; i++) { const u = Math.pow(R(), 1.6) * 0.85, k = -1 + Math.pow(R(), 1.8) * (0.5 + 0.35 * Quill.n1(seed, u * 9)); QB.leafTo(c, on(u) + k * wd(u) * 0.52, y - h * u + R(-3, 3), clamp(w * 0.09, 2, 5.5) * R(0.6, 1.2), R(0.9, 2.3), 0.5); } c.fill(); }
     if (pal.load !== 0 && w > 15) for (let i = 0; i < 3; i++) { const u = R(0.34, 0.86), d = R.sign(); this.bromel(c, on(u) + d * wd(u) * 0.42, y - h * u, w * R(0.34, 0.5), seed + i, P.mid); }
-    limbs(true); if (near.length) QB.leaves(c, near, P, { l, seed: seed + 9, flat: 0.8, hang: 0.1 });
+    limbs(true); if (near.length) QB.leaves(c, near, P, { l, res: l > 8 ? 2.5 : 1, seed: seed + 9, flat: 0.8, hang: 0.1 });
     // creepers hang from the limbs
     if (pal.load !== 0 && holds.length) holds.forEach(([X, Y, r], i) => { if (i % 2 || w < 12) return; const k = R(0.4, 1.4) * w * 1.6; this.vine(c, X + R(-0.4, 0.4) * r, Y + r * 0.5, X + R(-0.5, 0.5) * r, Y + r * 0.5 + k, 0, seed + i, P.mid, { w: clamp(w * 0.045, 0.8, 2.4), l: clamp(w * 0.15, 3, 8) }); });
   },

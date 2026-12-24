@@ -33,13 +33,13 @@ function vineTreeArt(K, q) {
     c = Quill.raw(c); const R = Brush.rng(q.seed * 7 + 1), P = QB.pal({ leaf: K.leaf }), W = K.trunk, cols = vineCols(K), sd = q.seed;
     const back = [], near = [], limbs = []; for (let i = 0; i < 9; i++) { const x = -430 + i * 107 + R(-22, 22), y = -352 + R(-26, 20); back.push(...QB.bough(R, x, y, R(66, 84), 0, 6)); }
     for (const [x, y, r] of [[-410, -318, 66], [-318, -286, 72], [-206, -312, 70], [-96, -330, 62], [92, -326, 64], [204, -300, 74], [312, -290, 68], [408, -316, 66]]) { const X = x + R(-18, 18), Y = y + R(-16, 16), z = r * R(0.9, 1.1); near.push(...QB.bough(R, X, Y, z, 6, 7)); limbs.push([X, Y + z * 0.1, Math.abs(X)]); }
-    QB.leaves(c, back, P, { l: 11, seed: sd, back: 0.45, flat: 0.8, hang: 0.15 });
+    QB.leaves(c, back, P, { l: 11, res: 2.5, seed: sd, back: 0.45, flat: 0.8, hang: 0.15 });
     limbs.forEach(([x, y, d], i) => { if (d < 130) return; const s = Math.sign(x), y0 = -150 - (i % 3) * 34; QB.limb(c, [s * 12, y0, x * 0.32, y0 - 46, x * 0.7, (y0 - 60 + y) / 2 - 24, x, y], 34 - d * 0.03, 8, W, sd + i, { gnarl: 1.4 }); QB.limb(c, [x * 0.62, (y0 - 52 + y) / 2 - 12, x * 0.72, y - 4, x * 0.66, y - 40], 11, 4, W, sd + i + 9, { gnarl: 1.4 }); });
     // a bough from the trunk past the place where a vine hangs, out to its leaves
     const bough = ([x, y], w, sd2, hi) => {
       const s = Math.sign(x), y0 = y + (hi ? 62 : 104), ex = x + s * (hi ? 74 : 104), e = QB.limb(c, [s * 8, y0, x * 0.42, y + (hi ? 26 : 46), x * 0.78, y + 3, x, y - 6, x + s * 46, y - (hi ? 20 : 22), ex, y - (hi ? 38 : 50)], w, hi ? 7 : 9, W, sd2, { gnarl: 1, flare: 0.4 }), f = vineOn(e), T = [];
       const L = hi ? [[70, -46, 32], [34, -62, 26]] : [[104, -62, 44], [58, -78, 36], [140, -34, 30]]; QB.limb(c, [x + s * 26, y - 15, x + s * 40, y - 40, x + s * 52, y - 66], w * 0.24, 3, W, sd2 + 1, { gnarl: 1.2 }); if (!hi) QB.limb(c, [x + s * 58, y - 30, x + s * 96, y - 26, x + s * 136, y - 34], w * 0.24, 3, W, sd2 + 2, { gnarl: 1.2 });
-      for (const [dx, dy, r] of L) T.push(...QB.bough(R, x + s * dx, y + dy, r, 2, 6)); QB.leaves(c, T, P, { l: 10, seed: sd2, flat: 0.8, hang: 0.25 });
+      for (const [dx, dy, r] of L) T.push(...QB.bough(R, x + s * dx, y + dy, r, 2, 6)); QB.leaves(c, T, P, { l: 10, res: 2.5, seed: sd2, flat: 0.8, hang: 0.25 });
       // what lives on it: moss, a fern, a bromeliad, short creepers near the trunk
       const a = s * 74, b = x - s * 26, x0 = Math.min(a, b), x1 = Math.max(a, b), th = u => w * 0.5 * (1 - 0.62 * Math.abs(u) / Math.abs(ex)); vfallMoss(c, x0, x1, u => f(u) - th(u) + 3, cols, sd2 + 5, 10);
       if (!hi) { const u = x * R(0.42, 0.5); QB.fern(c, u, f(u) - th(u) + 4, 34, { leaf: K.leaf }, sd2); const v = x * 0.66; JK.bromel(c, v, f(v) - th(v) + 4, 27, sd2, cols[1], K.bloom); const n = x * 0.34; JK.vine(c, n, f(n) + th(n) - 4, n + R(-6, 6), f(n) + 80 + R(0, 50), 0, sd2 + 7, K.leaf); JK.vine(c, x * 0.56, f(x * 0.56) + th(x * 0.56) - 3, x * 0.57, f(x * 0.56) + 56 + R(0, 24), 0, sd2 + 8, K.leaf); }
@@ -48,7 +48,7 @@ function vineTreeArt(K, q) {
     bough(q.r, q.gold ? 60 : 50, sd + 50); vineTrunk(c, K, -470, 250);
     // the trunk's own coat, and the joints
     vineCoat(c, K, sd, -200, 214); vfallMoss(c, 20, 84, x => q.r[1] + 104 - (x - 20) * 0.5 - 22, cols, sd + 3, 12); for (const [x, y] of [[-58, (q.l || q.r)[1] + 88], [54, q.r[1] + 74]]) QB.fern(c, x, y, 30, { leaf: K.leaf }, sd + y);
-    QB.leaves(c, near, P, { l: 11, seed: sd + 9, flat: 0.8, hang: 0.2 });
+    QB.leaves(c, near, P, { l: 11, res: 2.5, seed: sd + 9, flat: 0.8, hang: 0.2 });
     for (let i = 0; i < 9; i++) { const x = -410 + i * 100 + R(-30, 30); if (Math.abs(x) > 70) JK.vine(c, x, -268 + R(-14, 14), x + R(-8, 8), -268 + R(50, 120), 0, sd + i, K.leaf); }
     if (q.gold || K.flowers) { const F = q.gold ? ['#e8b23e', '#f4d678', '#fff2c4'] : K.flowers; for (let i = 0; i < 34; i++) { const [x, y, r] = near[Math.floor(R() * near.length)], X = x + R(-0.7, 0.7) * r, Y = y + R(-0.2, 0.8) * r, z = R(4, 6.4); for (let k = 0; k < 5; k++) { const a = k * 1.2566 + i; c.fillStyle = F[k % 2]; c.beginPath(); c.ellipse(X + Math.cos(a) * z, Y + Math.sin(a) * z, z * 0.8, z * 0.52, a, 0, 6.3); c.fill(); } c.fillStyle = F[2]; c.beginPath(); c.arc(X, Y, z * 0.44, 0, 6.3); c.fill(); } }
   };

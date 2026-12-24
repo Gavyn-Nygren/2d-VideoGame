@@ -295,9 +295,9 @@ function vfallTotemArt(c) {
 function vfallPerchArt(seed) {
   return c => {
     c = Quill.raw(c); const R = Brush.rng(seed + 5), wood = '#7d6248', P = QB.pal({ leaf: seed % 2 ? '#6f8f3e' : '#7d9440' }); c.fillStyle = 'rgba(12,16,16,0.7)'; c.beginPath(); c.ellipse(-62, 40, 24, 10, 0.4, 0, 6.3); c.fill();
-    const B = [...QB.bough(R, 104, -30, 40, 1, 7), ...QB.bough(R, 66, -62, 30, 2, 6), ...QB.bough(R, 138, -4, 26, 1, 5)], F = [...QB.bough(R, 88, -48, 36, 0, 6)]; QB.leaves(c, F, P, { l: 11, seed, back: 0.4, hang: 0.2 }); QB.limb(c, [60, 4, 78, -14, 72, -44], 12, 6, wood, seed + 2, { gnarl: 1 }); QB.limb(c, [70, 0, 96, 2, 126, -8], 10, 5, wood, seed + 3, { gnarl: 1 });
+    const B = [...QB.bough(R, 104, -30, 40, 1, 7), ...QB.bough(R, 66, -62, 30, 2, 6), ...QB.bough(R, 138, -4, 26, 1, 5)], F = [...QB.bough(R, 88, -48, 36, 0, 6)]; QB.leaves(c, F, P, { l: 11, res: 2.5, seed, back: 0.4, hang: 0.2 }); QB.limb(c, [60, 4, 78, -14, 72, -44], 12, 6, wood, seed + 2, { gnarl: 1 }); QB.limb(c, [70, 0, 96, 2, 126, -8], 10, 5, wood, seed + 3, { gnarl: 1 });
     for (const [x, y, w] of [[-92, 66, 9], [-84, 22, 8], [-54, 72, 8]]) QB.limb(c, [-52, 36, (x - 52) / 2, (y + 36) / 2 + 4, x, y], w, 2.4, wood, seed + w + x, { gnarl: 1.6 }); QB.limb(c, [-66, 44, -40, 26, -12, 12, 30, 8, 66, -2, 92, -24], 25, 11, wood, seed + 1, { gnarl: 1, flare: 0.3 });
-    vfallMoss(c, -50, 40, x => 14 - (x + 50) * 0.13 - 7, [P.deep, P.mid, P.lite], seed, 8); QB.leaves(c, B, P, { l: 11, seed: seed + 4, flat: 0.8, hang: 0.25 }); JK.vine(c, 40, 12, 38, 74, 0, seed, '#66803f'); JK.vine(c, 112, -4, 116, 66, 0, seed + 1, '#66803f'); QB.fern(c, -70, 34, 26, { leaf: '#6f8f3e' }, 3);
+    vfallMoss(c, -50, 40, x => 14 - (x + 50) * 0.13 - 7, [P.deep, P.mid, P.lite], seed, 8); QB.leaves(c, B, P, { l: 11, res: 2.5, seed: seed + 4, flat: 0.8, hang: 0.25 }); JK.vine(c, 40, 12, 38, 74, 0, seed, '#66803f'); JK.vine(c, 112, -4, 116, 66, 0, seed + 1, '#66803f'); QB.fern(c, -70, 34, 26, { leaf: '#6f8f3e' }, 3);
   };
 }
 /* ---------- the summit ---------- */
