@@ -149,7 +149,7 @@ MODES.temple = {
     const ps = G.players, L = G.level, W2 = st.well, feet = p => p.y + p.h, inn = p => p.x > 146 * T && p.x < 153 * T;
     if (st.trap === 'set') { if (ps.every(p => p.alive && p.grounded && p.x > 147 * T && p.x + p.w <= 153 * T + 1 && p.y < 25 * T)) { st.trap = 'grab'; st.trapT = 0; Sfx.play('tdStone'); } return; }
     if (st.trap === 'grab') { st.trapT += dt; if (st.trapT > 0.25 && st.trapT < 1) { fxShake(0.12); if (Math.random() < dt * 30) FX.dust((147 + Math.random() * 6) * T, TD.gy, 0, 2); } if (st.trapT > 0.95) { st.trap = 'fall'; st.trapT = 0; this.floor(st, 1); for (let i = 0; i < 6; i++) FX.shards((147.5 + i) * T, TD.gy + 14, 5, ['#a59c6c', '#d8cf9c', '#5d5a42'], 240); Sfx.play('tdThud'); fxShake(0.4); FX.word('Whoops!', 150 * T, TD.gy - 40, '#ffd447', 26); ps.forEach(p => { p.vx = 0; p.stun = 0.2; }); } return; }
-    if (st.trap === 'fall') { st.trapT += dt; L.sw.I.keep = L.sw.K.keep = 0.3; ps.forEach((p, i) => { if (p.alive && feet(p) > 25 * T && feet(p) < 41 * T) { p.x += clamp((148.7 + i * 1.8) * T - p.x, -120 * dt, 120 * dt); p.vy = Math.min(p.vy, 760); } }); if (st.trapT > 0.4 && ps.every(p => p.alive && feet(p) > 41.5 * T && p.grounded)) { st.trap = 'climb'; st.trapT = 0; this.floor(st, 2); L.sw.I.keep = L.sw.K.keep = 0; st.well.y = 44 * T; st.best = 0; Cam.kick(0, 10); HUD.chapter('The Flooding Well', 'Hold the hatch, climb, then the other way round'); } return; }
+    if (st.trap === 'fall') { st.trapT += dt; L.sw.I.keep = L.sw.K.keep = 0.3; ps.forEach((p, i) => { if (p.alive && feet(p) > 25 * T && feet(p) < 41 * T) { p.x += clamp((148.7 + i * 1.8) * T - p.x, -120 * dt, 120 * dt); p.vy = Math.min(p.vy, 760); } }); if (st.trapT > 0.4 && ps.every(p => p.alive && feet(p) > 40.4 * T && p.grounded)) { st.trap = 'climb'; st.trapT = 0; this.floor(st, 2); L.sw.I.keep = L.sw.K.keep = 0; st.well.y = 44 * T; st.best = 0; Cam.kick(0, 10); HUD.chapter('The Flooding Well', 'Hold the hatch, climb, then the other way round'); } return; }
     if (st.trap === 'climb') {
       st.trapT += dt; const low = Math.max(...ps.map(p => (p.alive ? feet(p) : 0))), all = r => ps.every(p => p.alive && p.grounded && feet(p) <= r * T + 2); if (st.best < 1 && all(36)) st.best = 1; if (st.best < 2 && all(30)) st.best = 2;
       const gap = W2.y - low, v = st.trapT < 1.2 ? 26 : clamp(13 + gap * 0.075, 12, 38); W2.y = Math.max(24 * T + 24, W2.y - v * dt); W2.h = 42 * T - W2.y; if (Math.random() < dt * 8) FX.bubbles((145.5 + Math.random() * 9) * T, W2.y + 20, 1); st.gurT = (st.gurT || 0) - dt; if (st.gurT <= 0) { st.gurT = 1.6; Sfx.play('tdSlither'); }
@@ -220,6 +220,14 @@ MODES.temple = {
   },
   shut(st, x) { Sfx.play('tdThud'); fxShake(0.3); FX.dust((x + 0.5) * T, TD.ry, 0, 10); FX.word('SLAM!', (x + 1) * T, 11 * T, '#fff', 24); st.chase = 'bash'; st.ct = -Math.max(0.2, ((x * T - 104) - st.snake.x) / 420); st.hits = 0; const s = st.snake; st.pull = [s.x, s.y]; if (s.x > x * T - 104) s.x = x * T - 104; },
   crumble(st, dt) {
+    // Who falls here comes back beside a friend who made it across. If nobody did, they start again in front of it, and the
+    // temple grinds its loose stones back into place. (Never back onto a stone that has just given way.)
+    if (st.k === 2 && st.chase !== 'caught') {
+      const [a, b] = TD.crumble, ps = G.players, x = p => p.x / T, over = ps.some(p => p.alive && p.grounded && x(p) > b + 0.6);
+      ps.forEach(p => { if (G.safe[p.id] && x(p) > a - 2) G.safe[p.id] = null; if (!G.safe[p.id]) G.spawnPts[p.id] = { x: (over ? b + 2 : TD.rest[2] + p.id * 1.4) * T, y: TD.ry - PH }; });
+      if (ps.every(p => !p.alive)) { st.chase = 'caught'; st.ct = 1; return; }
+      if (st.crumb.length && !over && !ps.some(p => p.alive && x(p) > a - 1.6)) { for (const q of st.crumb) G.level.grid[16][q.x] = '%'; st.crumb = []; Sfx.play('tdStone', 0.8); FX.dust((a + 2) * T, TD.ry, 0, 6); FX.dust((b - 2) * T, TD.ry, 0, 6); }
+    }
     const g = G.level.grid; if (st.k >= 2 && st.chase !== 'caught') for (const p of G.players) if (p.alive && p.grounded && Math.abs(p.y + p.h - TD.ry) < 3) for (const cx of [p.x + 3, p.x + p.w - 3]) { const x = Math.floor(cx / T); if (x >= TD.crumble[0] && x <= TD.crumble[1] && !st.crumb.some(q => q.x === x)) { st.crumb.push({ x, t: 0, y: 0, v: 0 }); Sfx.play('tdStone', 1.6); } }
     for (const q of st.crumb) { q.t += dt; if (q.t < 0.42 && Math.random() < dt * 14) FX.dust((q.x + 0.5) * T, TD.ry + 26, 0, 1); if (q.t >= 0.42) { if (g[16][q.x] === '%') { g[16][q.x] = '.'; FX.shards((q.x + 0.5) * T, TD.ry + 14, 4, ['#a8977a', '#7e5a44'], 160); } q.v += 1500 * dt; q.y += q.v * dt; } }
   },
@@ -259,7 +267,7 @@ MODES.temple = {
         JK.put(this.pic('lid' + i + s, 64, 36, 32, 12, c => TDart.lid(c, s, TD.faces[i])), ex, ey - 6, 0, 1, 1.04 - 0.8 * o); }
       if (q.on || o > 0.3) { const a = 0.13 * o; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, y - 120, 0, TD.gy); g.addColorStop(0, `rgba(222,240,170,${a})`); g.addColorStop(1, `rgba(222,240,170,${a * 0.5})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 40, y - 112); ctx.lineTo(x + 40, y - 112); ctx.lineTo(q.b * T, TD.gy); ctx.lineTo(q.a * T, TD.gy); ctx.closePath(); ctx.fill(); ctx.restore(); }
     }
-    for (const x of [40.6, 48.2, 60.4, 70, 80.4, 96.4, 101, 118.3, 139.8, 144.4]) JK.torch(x * T, 19.6 * T, 1.1); for (const [x, y] of [[145.7, 39.6], [154.3, 39.6], [145.7, 33.4], [154.3, 33.4], [145.7, 27], [154.3, 27]]) JK.torch(x * T, y * T, 0.85);
+    for (const x of [40.6, 45.2, 58.6, 70.9, 82.9, 96.4, 101, 116.2, 139.8, 144.4]) JK.torch(x * T, 19.6 * T, 1.1); for (const [x, y] of [[145.7, 39.6], [154.3, 39.6], [145.7, 33.4], [154.3, 33.4], [145.7, 27], [154.3, 27]]) JK.torch(x * T, y * T, 0.85);
   },
   // a kept picture of something that moves, painted for the size it is shown at; JK.put() puts it down turned and scaled
   pic(k, w, h, ox, oy, f) { return artSprite('td' + k, w, h, ox, oy, f, Math.max(1.01, Cam.cfg.zoom)); },
@@ -269,7 +277,7 @@ MODES.temple = {
     // the lure on the altar, until Mango takes it
     if (st.mango < 0.3) { JK.put(pic('gid', 54, 60, 27, 46, TDart.idol), 150 * T, gy - 51); Lumen.lamp(150 * T, gy - 70, 110, '#ffd873', 0.8); }
     // floors that move
-    for (const m of st.slab) { const sh = m.t > 0 && m.t < 0.5 && !st.held ? Math.sin(G.clock * 60) * 1.6 : 0; if (st.froz < 0.99) JK.put(pic('slab', 96, 36, 3, 8, c => TDart.sinker(c)), m.x + sh, m.y); if (st.froz > 0.01) { ctx.globalAlpha = st.froz; JK.put(pic('slabL', 96, 36, 3, 8, c => TDart.sinker(c, 1)), m.x, m.y); ctx.globalAlpha = 1; Lumen.lamp(m.x + 45, m.y + 11, 80, '#a8ffd8', 0.4 * st.froz); } }
+    for (const m of st.slab) { const sh = m.t > 0 && m.t < 0.5 && !st.held ? Math.sin(G.clock * 60) * 1.6 : 0; JK.put(pic('post', 64, 250, 32, 6, c => JK.column(c, 0, 0, 240, 38, '#7f8a6e', 11, { moss: 1.3, band: 1 })), m.x + 45 + sh, m.y + 18); if (st.froz < 0.99) JK.put(pic('slab', 96, 36, 3, 8, c => TDart.sinker(c)), m.x + sh, m.y); if (st.froz > 0.01) { ctx.globalAlpha = st.froz; JK.put(pic('slabL', 96, 36, 3, 8, c => TDart.sinker(c, 1)), m.x, m.y); ctx.globalAlpha = 1; Lumen.lamp(m.x + 45, m.y + 11, 80, '#a8ffd8', 0.4 * st.froz); } }
     const loose = (x, y, dy = 0) => { const k = x > 156 ? 1 : 0; JK.put(pic('loose' + k + x % 3, 38, 42, 4, 10, c => TDart.loose(c, x % 3, k)), x * T, y * T + dy); };
     if (st.trap === 'set' || st.trap === 'grab') for (let x = TD.trap[0]; x <= TD.trap[1]; x++) loose(x, 24, st.trap === 'grab' ? Math.sin(G.clock * 70 + x) * 1.6 : 0);
     // the bridge: two leaves that hang down the walls of the gap until somebody stands on the stone
