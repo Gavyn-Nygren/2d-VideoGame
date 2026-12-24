@@ -61,6 +61,8 @@ const MBUGlive = {
     for (const f of st.flying) { const u = f.t, q = MODES.buggy.pt(st.b, -46, -26); this.moonling(f.q.n, f.x + (q.x - f.x) * u, f.y + (q.y - f.y) * u - Math.sin(u * 3.14) * 60, 1.1 - 0.45 * u, 2); }
   },
   cheese(st) { for (const q of st.cheese.concat(st.stock)) if (q.on && Cam.see(q.x, q.y, 70)) { const t = G.clock, need = st.worm.fed < MBUG.FULL && !q.held && !q.fly; if (need) this.glow(q.x, q.y, 40, '#f0c870', 0.3 + 0.14 * Math.sin(t * 5 + q.n)); this.put(this.sp('cheese', null, 48, 46, 24, 23), q.x, q.y, q.a); Lumen.lamp(q.x, q.y, 80, '#f0d08a', 0.4); } },
+  // what only comes later in the drive (the painters in the background write it down)
+  later() { for (let k = 0; k < 6; k++) this.sp('stone', [k % 3, k > 2 ? 1 : 0], 78, 78, 39, 39); for (const i of [0, 1]) this.sp('spurt', [i], 80, 212, 40, 106, 1.1); for (const n of ['jaw', 'skull']) this.sp(n, null, 290, 260, 150, 150, 1.15); this.sp('seg', null, 84, 200, 42, 108, 1.15); this.sp('rocket', null, 300, 580, 150, 340, 1.2); },
   rocks(st) { for (const q of st.rocks.concat(st.barrels)) if (q.on && Cam.see(q.x, q.y, 60)) { if (q.barrel) this.put(this.sp('barrel', null, 56, 56, 28, 28), q.x, q.y, q.a); else { const d = q.x0 > st.C.gey.x; this.put(this.sp('stone', [q.n % 3, d ? 1 : 0], 78, 78, 39, 39), q.x, q.y, q.a, q.r / 28, q.r / 28); } } },
   flags(st) {
     for (const f of st.C.flags) if (Cam.see(f.x, f.y - 50, 110)) {
@@ -199,7 +201,7 @@ const MBUGart = {
     moonport: { day: 0.8, dayCol: '#e6ecec', sun: [780, 60], sunCol: '#f0f0e6', haze: 0, mist: 0.04, mistCol: '#9fb0b4', rim: 0.48, shadowTint: '#182230', lightTint: '#fff4dc', vignette: 0.36 },
   },
   want(st) { if (st.phase !== 'run' && st.upT > 1.7) return 'moonhome'; const x = st.b.x, C = st.C, y = st.b.y; return x > C.at.pier.x + 3000 ? 'moonport' : x > C.gey.x + 170 || x > C.gey.x - 120 && y < C.gey.top + 120 ? 'moondune' : x > C.at.mouth.x + 170 && x < C.gey.x + 170 ? 'mooncave' : 'mooncamp'; },
-  scene(st) { const w = this.want(st); if (st.scn !== w) { const first = !st.scn; st.scn = w; Lumen.look(this.LOOK[w]); if (first) C.scene = w; else DINO.toScene(w); } st.dark = approach(st.dark || 0, w === 'mooncave' ? 1 : w === 'moonport' ? 0.5 : 0, 1 / 60); },
+  scene(st) { const w = this.want(st); if (st.scn !== w) { const first = !st.scn; st.scn = w; Lumen.look(this.LOOK[w]); if (first) C.scene = w; else SPACE.toScene(w); } st.dark = approach(st.dark || 0, w === 'mooncave' ? 1 : w === 'moonport' ? 0.5 : 0, 1 / 60); },
   partIn() {},
 };
 QThings.mooncrystal = c => MBUGpen.crystalGem(c); PICKUP_ART.mooncrystal = (c, t) => { c.save(); c.rotate(Math.sin((t || 0) * 1.7) * 0.16); QThings.pickup('mooncrystal', c, 0); c.restore(); };
@@ -207,9 +209,9 @@ QThings.mooncrystal = c => MBUGpen.crystalGem(c); PICKUP_ART.mooncrystal = (c, t
 Object.assign(MODES.buggy, {
   // (everything here is painted with the bare pen: the wrapped one of the hooks would go over it a second time)
   bare(fn) { const g = ctx; ctx = Quill.raw(g); try { fn(); } finally { ctx = g; } },
-  draw() { this.bare(() => this.paintAll()); }, drawTop() { this.bare(() => this.paintTop()); },
+  draw() { if (Quill.scouting) MBUGlive.later(); this.bare(() => this.paintAll()); }, drawTop() { this.bare(() => this.paintTop()); },
   paintAll() {
-    const st = G.mst, L = MBUGlive, V = Cam.view(), t = G.clock, zip = st.k.hold === st.zip; if (!st.dressed) { st.dressed = true; MBUGart.dress(st); } DINO.fade(1.2); MBUGart.scene(st); Lumen.mark();
+    const st = G.mst, L = MBUGlive, V = Cam.view(), t = G.clock, zip = st.k.hold === st.zip; if (!st.dressed) { st.dressed = true; MBUGart.dress(st); } SPACE.scenes(); SPACE.fade(1.2); MBUGart.scene(st); Lumen.mark();
     if (st.phase !== 'run' && st.upT > 0.5) { const k = clamp((st.upT - 0.5) / 1.4, 0, 1), S = []; for (let i = 0; i < 46; i++) { const sp = 700 + (i * 97 % 900), l = 30 + sp * 0.12 * k, x = V.x + (i * 211 % 100) / 100 * V.w, y = V.y - 100 + (t * sp + i * 173) % (V.h + 200); S.push([x, y, x, y - l]); } Quill.lines(ctx, S, i => 1.2 + i % 3 * 0.7, 'rgba(236,236,220,' + 0.4 * k + ')', { a: 0.1, b: 0.8, wob: 0 }); }
     // behind the road
     MOONland.layer(st, 'far'); if (st.scn !== 'moonhome') Props.draw('mid'); for (const p of Props.list) if (p.lamp && Cam.see(p.x, p.y - 90, 200)) { L.glow(p.x + 18, p.y - 86, 30, '#ffd890', 0.5); Lumen.lamp(p.x + 18, p.y - 86, 240, '#ffd9a0', 0.75); } else if (p.flood && Cam.see(p.x, p.y - 240, 300)) { L.glow(p.x, p.y - 247, 44, '#fff2d0', 0.4); Lumen.lamp(p.x, p.y - 200, 330, '#fff2d8', 0.6); }

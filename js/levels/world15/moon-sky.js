@@ -85,13 +85,13 @@ const MOONsky = {
     sky(c, w, h, R) { SPACE.sky(c, w, h, R, { top: '#0b0f19', mid: '#17242f', bot: '#31474c', dust: 0, gas: ['#2c5450', '#46665a', '#6a6250', '#7a5a3c', '#2a4a58'] }); M.giant(c, 640, 176, 118, SUN); M.ball(c, 236, 92, 21, 'moon', 8, SUN); M.ball(c, 338, 196, 9, 'gas', 2, SUN, '#e8c8a8'); },
     liveSky(t) { M.twinkle(t, 26, 280); },
     layers: [
-      { par: 0.04, w: 1.7, paint: DrawnKit.at(0.42, (c, w, h, R, p) => { const q = { top: '#8f9698', bot: '#5f6a70', lite: '#e2ded0' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(280, 480); p(x, W1 * 0.6, X => M.rim(c, X, 312, W1, R(60, 112), q, i + 1)); } M.ground(c, w, h, Brush.ridge(3, w, 306, 9, 3), { ...q, n: 22, r: [9, 22], stones: 20, seed: 3 }, p); }) },
-      { par: 0.1, w: 1.9, paint: DrawnKit.at(0.26, (c, w, h, R, p) => {
+      { par: 0.04, w: 1.7, paint: SPACE.at(0.42, (c, w, h, R, p) => { const q = { top: '#8f9698', bot: '#5f6a70', lite: '#e2ded0' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(280, 480); p(x, W1 * 0.6, X => M.rim(c, X, 312, W1, R(60, 112), q, i + 1)); } M.ground(c, w, h, Brush.ridge(3, w, 306, 9, 3), { ...q, n: 22, r: [9, 22], stones: 20, seed: 3 }, p); }) },
+      { par: 0.1, w: 1.9, paint: SPACE.at(0.26, (c, w, h, R, p) => {
         const q = { top: '#86878a', bot: '#4c505a', lite: '#ddd6c6' }, f = Brush.ridge(8, w, 300, 13, 3); for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) / 4 * w, W1 = R(230, 420); p(x, W1 * 0.6, X => M.rim(c, X, f(x) + 6, W1, R(40, 80), q, i + 20)); } M.ground(c, w, h, f, { ...q, n: 18, r: [14, 34], stones: 26, seed: 11 }, p);
         p(w * 0.14, 90, X => { c.save(); c.translate(X, f(w * 0.14) + 10); c.scale(0.46, 0.46); c.rotate(0.24); SPACE.hull(c, -100, -50, 200, 62, { win: 5, wr: 7, lit: false, seed: 3, col: '#b7b0a0', stripe: '#a5532f' }); for (let k = 0; k < 3; k++) SPACE.cell(c, -80 + k * 58, -128, 50, 76, k, false); c.restore(); });
         p(w * 0.47, 90, X => { c.save(); c.translate(X, f(w * 0.47) + 14); c.scale(0.5, 0.5); MBUGpen.dishOn(c, 150, 60, -0.8); c.restore(); }); p(w * 0.8, 120, X => { const y = f(w * 0.8) + 12; M.hut(c, X - 62, y, 26, 0, 3); M.hut(c, X + 56, y + 3, 30, 0, 5); M.hut(c, X, y + 8, 42, 0, 4); });
       }) },
-      { par: 0.24, w: 2.1, paint: DrawnKit.at(0.12, (c, w, h, R, p) => { const q = { top: '#6f7076', bot: '#33353f', lite: '#cbc4b6' }, f = Brush.ridge(15, w, 196, 15, 3); for (let i = 0; i < 9; i++) { const x = R(0, w), r = R(20, 52); p(x, r * 1.4, X => { c.save(); c.translate(X, f(x) + 4); SPACE.rock(c, r, i, { mid: '#7d7c80' }); c.restore(); }); } M.ground(c, w, h, f, { ...q, n: 12, r: [24, 52], stones: 24, seed: 21 }, p); }) },
+      { par: 0.24, w: 2.1, paint: SPACE.at(0.12, (c, w, h, R, p) => { const q = { top: '#6f7076', bot: '#33353f', lite: '#cbc4b6' }, f = Brush.ridge(15, w, 196, 15, 3); for (let i = 0; i < 9; i++) { const x = R(0, w), r = R(20, 52); p(x, r * 1.4, X => { c.save(); c.translate(X, f(x) + 4); SPACE.rock(c, r, i, { mid: '#7d7c80' }); c.restore(); }); } M.ground(c, w, h, f, { ...q, n: 12, r: [24, 52], stones: 24, seed: 21 }, p); }) },
     ],
     live(t, k, at) { if (k !== 1) return; const q = at(1, 0.47 * 1824, 222); if (q.on && Math.sin(t * 3) > 0) { ctx.fillStyle = 'rgba(226,92,70,0.95)'; circle(q.x, q.y, 2.4); ctx.fill(); } },
   });
@@ -105,15 +105,15 @@ const MOONsky = {
       for (let i = 0; i < 40; i++) { const x = R(0, w), y = R(0, h), l = R(8, 24); SPACE.crystal(c, x, y, l, l * 0.28, R(-2.2, -0.9), hexOf(qMix(R.pick(['#a9d8c4', '#e0b4a8', '#e6cc92']), '#3a5654', 0.5)), i); }
     },
     layers: [
-      { par: 0.07, w: 1.8, tall: 140, paint: DrawnKit.at(0.44, (c, w, h, R, p) => {
+      { par: 0.07, w: 1.8, tall: 140, paint: SPACE.at(0.44, (c, w, h, R, p) => {
         const q = { top: '#5f7c76', bot: '#38514f', lite: '#c4dcc8' }; for (let i = 0; i < 8; i++) { const x = (i + R(0.15, 0.85)) / 8 * w, W1 = R(70, 130); p(x, 130, X => { if (i % 3 === 1) { M.column(c, X, -150, R(60, 190), W1, q, i + 3, 1); M.column(c, X + 14, R(300, 380), h + 20, W1 * 1.2, q, i + 13, 2); } else M.column(c, X, -150, h + 20, W1, q, i + 3); }); } for (let i = 0; i < 14; i++) { const x = R(0, w); p(x, 40, X => M.column(c, X, -150, R(-60, 90), R(16, 36), q, i + 40, 1)); }
         M.ground(c, w, h, Brush.ridge(4, w, 420, 20, 3), { ...q, seed: 5, stones: 26 }, p); for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w; p(x, 120, X => M.cluster(c, X, 432, R(60, 110), ['#a9d8c4', '#e0a49a', '#e6cc92', '#b4c8d8'][i % 4], q, i + 7)); }
       }) },
-      { par: 0.17, w: 2, tall: 270, paint: DrawnKit.at(0.24, (c, w, h, R, p) => {
+      { par: 0.17, w: 2, tall: 270, paint: SPACE.at(0.24, (c, w, h, R, p) => {
         const q = { top: '#48635f', bot: '#22383a', lite: '#a9c8b4' }; for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w, W1 = R(110, 190); p(x, 200, X => (i % 2 ? (M.column(c, X, -280, R(-20, 60), W1, q, i + 60, 1), M.column(c, X - 20, R(260, 330), h + 20, W1 * 1.1, q, i + 70, 2)) : M.column(c, X, -280, h + 20, W1, q, i + 60))); } for (let i = 0; i < 12; i++) { const x = R(0, w); p(x, 40, X => M.column(c, X, -280, R(-190, -40), R(22, 50), q, i + 90, 1)); }
         M.ground(c, w, h, Brush.ridge(9, w, 366, 26, 3), { ...q, seed: 15, stones: 30 }, p); for (let i = 0; i < 5; i++) { const x = (i + R(0.1, 0.9)) / 5 * w; p(x, 170, X => M.cluster(c, X, 380, R(80, 140), ['#e0a49a', '#a9d8c4', '#e6cc92'][i % 3], q, i + 27)); }
       }) },
-      { par: 0.38, w: 2.1, tall: 380, paint: DrawnKit.at(0.06, (c, w, h, R, p) => { const q = { top: '#2c4042', bot: '#131f24', lite: '#7fa294' }; for (let i = 0; i < 3; i++) { const x = (i + R(0.2, 0.8)) / 3 * w, W1 = R(150, 230); p(x, 220, X => M.column(c, X, -400, h + 20, W1, q, i + 120)); } for (let i = 0; i < 9; i++) { const x = R(0, w); p(x, 60, X => M.column(c, X, -400, R(-330, -180), R(30, 70), q, i + 130, 1)); } M.ground(c, w, h, Brush.ridge(14, w, 280, 26, 3), { ...q, seed: 25, stones: 22 }, p); }) },
+      { par: 0.38, w: 2.1, tall: 380, paint: SPACE.at(0.06, (c, w, h, R, p) => { const q = { top: '#2c4042', bot: '#131f24', lite: '#7fa294' }; for (let i = 0; i < 3; i++) { const x = (i + R(0.2, 0.8)) / 3 * w, W1 = R(150, 230); p(x, 220, X => M.column(c, X, -400, h + 20, W1, q, i + 120)); } for (let i = 0; i < 9; i++) { const x = R(0, w); p(x, 60, X => M.column(c, X, -400, R(-330, -180), R(30, 70), q, i + 130, 1)); } M.ground(c, w, h, Brush.ridge(14, w, 280, 26, 3), { ...q, seed: 25, stones: 22 }, p); }) },
     ],
     live(t, k) { if (k !== 1 || reduceMotion) return; for (let i = 0; i < 14; i++) { const a = t * 0.3 + i * 2.1, x = (i * 173 + Math.sin(a) * 50) % W, y = 80 + (i * 71) % 400 + Math.cos(a * 1.3) * 26, u = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7); ctx.fillStyle = `rgba(222,238,206,${0.7 * u})`; circle(x, y, 1.6); ctx.fill(); } },
   });
@@ -126,12 +126,12 @@ const MOONsky = {
     },
     liveSky(t) { M.twinkle(t, 14, 130); },
     layers: [
-      { par: 0.04, w: 1.8, paint: DrawnKit.at(0.4, (c, w, h, R, p) => { const q = { top: '#b8816a', bot: '#8a5a56', lite: '#f2cf9c' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(120, 280); p(x, W1 * 0.7, X => M.mesa(c, X, 316, W1, R(56, 142), q, i + 3)); } M.ground(c, w, h, Brush.ridge(5, w, 312, 10, 3), { top: '#d09c72', bot: '#a06a56', lite: '#fae2b4', seed: 3, ripples: 1, stones: 10 }, p); }) },
-      { par: 0.1, w: 1.9, paint: DrawnKit.at(0.24, (c, w, h, R, p) => {
+      { par: 0.04, w: 1.8, paint: SPACE.at(0.4, (c, w, h, R, p) => { const q = { top: '#b8816a', bot: '#8a5a56', lite: '#f2cf9c' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(120, 280); p(x, W1 * 0.7, X => M.mesa(c, X, 316, W1, R(56, 142), q, i + 3)); } M.ground(c, w, h, Brush.ridge(5, w, 312, 10, 3), { top: '#d09c72', bot: '#a06a56', lite: '#fae2b4', seed: 3, ripples: 1, stones: 10 }, p); }) },
+      { par: 0.1, w: 1.9, paint: SPACE.at(0.24, (c, w, h, R, p) => {
         const f = Brush.ridge(9, w, 304, 20, 3); for (let i = 0; i < 2; i++) { const x = w * (0.2 + i * 0.48); p(x, 260, X => { for (let j = -3; j <= 3; j++) { c.save(); c.translate(X + j * 54, f(x) + 16); const s = (0.86 - Math.abs(j) * 0.13) * (i ? 0.8 : 1); c.scale(s, s); MBUGpen.rib(c, 150); c.restore(); } }); } for (let i = 0; i < 3; i++) { const x = w * (0.02 + i * 0.36), W1 = R(150, 230); p(x, W1, X => M.mesa(c, X, f(x) + 12, W1, R(70, 120), { top: '#a86e56', bot: '#744640', lite: '#ecc08a' }, i + 33)); }
         M.ground(c, w, h, f, { top: '#c48c60', bot: '#8a5646', lite: '#f6d8a4', seed: 8, ripples: 1, stones: 14 }, p);
       }) },
-      { par: 0.24, w: 2.1, paint: DrawnKit.at(0.1, (c, w, h, R, p) => { const f = Brush.ridge(12, w, 196, 22, 3); for (let i = 0; i < 3; i++) { const x = (i + R(0.2, 0.8)) / 3 * w, W1 = R(190, 300); p(x, W1, X => M.mesa(c, X, f(x) + 14, W1, R(80, 130), { top: '#8a5646', bot: '#523036', lite: '#d8a274' }, i + 53)); } M.ground(c, w, h, f, { top: '#a66e4e', bot: '#5a3638', lite: '#eac08a', seed: 14, ripples: 1, stones: 20 }, p); }) },
+      { par: 0.24, w: 2.1, paint: SPACE.at(0.1, (c, w, h, R, p) => { const f = Brush.ridge(12, w, 196, 22, 3); for (let i = 0; i < 3; i++) { const x = (i + R(0.2, 0.8)) / 3 * w, W1 = R(190, 300); p(x, W1, X => M.mesa(c, X, f(x) + 14, W1, R(80, 130), { top: '#8a5646', bot: '#523036', lite: '#d8a274' }, i + 53)); } M.ground(c, w, h, f, { top: '#a66e4e', bot: '#5a3638', lite: '#eac08a', seed: 14, ripples: 1, stones: 20 }, p); }) },
     ],
     live(t, k, at) { if (k !== 1 || reduceMotion) return; for (let i = 0; i < 2; i++) { const x = ((t * (12 + i * 5) + i * 520) % 1200) - 120, y = 420 + i * 14, S = []; for (let j = 0; j < 12; j++) { const u = j / 12, a = t * 5 + j * 1.3 + i, r = 5 + j * 2.6; S.push([x + Math.sin(t * 2 + j * 0.5) * j - r, y - j * 11, x + Math.sin(t * 2 + j * 0.5) * j + Math.cos(a) * r, y - j * 11 + 3, x + Math.sin(t * 2 + j * 0.5) * j + r, y - j * 11 - 2]); } Quill.lines(Quill.raw(ctx), S, 2, 'rgba(250,226,180,0.34)', { smooth: true, a: 0.6, b: 0.6, wob: 0 }); } }, // dust devils
   });
@@ -140,13 +140,13 @@ const MOONsky = {
     sky(c, w, h, R) { SPACE.sky(c, w, h, R, { top: '#0a0e17', mid: '#152430', bot: '#3a4a4c', dust: 0, gas: ['#2c5450', '#46665a', '#6a6250', '#7a5a3c', '#2a4a58'] }); M.giant(c, 300, 150, 100, SUN); M.ball(c, 760, 96, 26, 'moon', 8, SUN); },
     liveSky(t) { M.twinkle(t, 28, 280); },
     layers: [
-      { par: 0.04, w: 1.7, paint: DrawnKit.at(0.42, (c, w, h, R, p) => { const q = { top: '#7f8890', bot: '#525c66', lite: '#d6d4c8' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(280, 460); p(x, W1 * 0.6, X => M.rim(c, X, 302, W1, R(50, 96), q, i + 41)); } M.ground(c, w, h, Brush.ridge(3, w, 298, 8, 3), { ...q, n: 16, r: [9, 20], stones: 14, seed: 33 }, p); }) },
-      { par: 0.1, w: 1.9, paint: DrawnKit.at(0.26, (c, w, h, R, p) => {
+      { par: 0.04, w: 1.7, paint: SPACE.at(0.42, (c, w, h, R, p) => { const q = { top: '#7f8890', bot: '#525c66', lite: '#d6d4c8' }; for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, W1 = R(280, 460); p(x, W1 * 0.6, X => M.rim(c, X, 302, W1, R(50, 96), q, i + 41)); } M.ground(c, w, h, Brush.ridge(3, w, 298, 8, 3), { ...q, n: 16, r: [9, 20], stones: 14, seed: 33 }, p); }) },
+      { par: 0.1, w: 1.9, paint: SPACE.at(0.26, (c, w, h, R, p) => {
         const q = { top: '#767a80', bot: '#40444e', lite: '#cfcabc' }, f = Brush.ridge(8, w, 282, 9, 3), at = (u, half, fn, s, d = 8) => p(w * u, half, X => { c.save(); c.translate(X, f(w * u) + d); c.scale(s, s); fn(); c.restore(); });
         at(0.1, 130, () => M.shuttle(c, 0, 0, 1), 0.62); at(0.27, 120, () => MBUGpen.hangar(c, 'BAY 1'), 0.42); at(0.4, 60, () => MBUGpen.radar(c), 0.42); at(0.55, 130, () => { M.hut(c, -130, 0, 60, 0, 3); M.hut(c, 120, 0, 76, 0, 5); M.hut(c, 0, 8, 104, 0, 4); }, 0.44); at(0.72, 60, () => MBUGpen.tank(c), 0.46); at(0.77, 60, () => MBUGpen.tank(c), 0.4); at(0.9, 130, () => M.shuttle(c, 0, 0, 1), 0.5);
         M.ground(c, w, h, x => f(x) + 6, { ...q, n: 12, r: [14, 30], stones: 18, seed: 35 }, p); const L = []; for (let i = 0; i < 26; i++) { const x = w * i / 26, y = f(x) + 18; L.push([x, y, x, y - 10]); } Quill.lines(c, L, 1.6, '#1c1a20', { a: 0, b: 0 }); for (const l of L) { c.fillStyle = 'rgba(255,214,140,0.3)'; c.beginPath(); c.arc(l[2], l[3], 6, 0, 6.3); c.fill(); c.fillStyle = '#ffe2a4'; c.beginPath(); c.arc(l[2], l[3], 1.9, 0, 6.3); c.fill(); }
       }) },
-      { par: 0.24, w: 2.1, paint: DrawnKit.at(0.12, (c, w, h, R, p) => { const q = { top: '#5f6168', bot: '#2a2c36', lite: '#bcb6a8' }, f = Brush.ridge(15, w, 168, 12, 3); for (let i = 0; i < 8; i++) { const x = R(0, w), r = R(18, 44); p(x, r * 1.4, X => { c.save(); c.translate(X, f(x) + 4); SPACE.rock(c, r, i, { mid: '#6d6d72' }); c.restore(); }); } M.ground(c, w, h, f, { ...q, n: 10, r: [24, 46], stones: 18, seed: 41 }, p); }) },
+      { par: 0.24, w: 2.1, paint: SPACE.at(0.12, (c, w, h, R, p) => { const q = { top: '#5f6168', bot: '#2a2c36', lite: '#bcb6a8' }, f = Brush.ridge(15, w, 168, 12, 3); for (let i = 0; i < 8; i++) { const x = R(0, w), r = R(18, 44); p(x, r * 1.4, X => { c.save(); c.translate(X, f(x) + 4); SPACE.rock(c, r, i, { mid: '#6d6d72' }); c.restore(); }); } M.ground(c, w, h, f, { ...q, n: 10, r: [24, 46], stones: 18, seed: 41 }, p); }) },
     ],
     live(t, k, at) { if (k !== 1) return; for (const [u, y] of [[0.4, 178], [0.1, 146]]) { const q = at(1, u * 1824, y); if (q.on && Math.sin(t * 3 + u * 9) > 0) { ctx.fillStyle = 'rgba(226,92,70,0.95)'; circle(q.x, q.y, 2.4); ctx.fill(); } } },
   });
@@ -155,7 +155,7 @@ const MOONsky = {
   Backdrop.scene('moonhome', {
     sky(c, w, h, R) { SPACE.sky(c, w, h, R, { top: '#0a0e17', mid: '#13212e', bot: '#26443f', gas: ['#2c5450', '#46665a', '#6a6250', '#7a5a3c', '#2a4a58'] }); M.giant(c, 150, 250, 104, SUN); const g = c.createRadialGradient(760, 146, 60, 760, 146, 220); g.addColorStop(0, 'rgba(150,204,216,0.34)'); g.addColorStop(1, 'rgba(150,204,216,0)'); c.fillStyle = g; c.fillRect(540, 0, 420, 370); c.drawImage(SPACE.globe({ w: 200, h: 200, cx: 100, cy: 100, r: 78, kind: 'earth', seed: 5, sun: SUN, res: 2.4 }), 660, 46, 200, 200); },
     liveSky(t) { M.twinkle(t, 34, 380); },
-    layers: [{ par: 0, w: 1, paint: DrawnKit.at(0.1, (c, w, h) => c.drawImage(SPACE.globe({ w: 960, h: 190, cx: 480, cy: 1010, r: 960, kind: 'moon', seed: 8, zoom: 3.2, sun: [0.55, -0.62, 0.5], res: 1.6, air: '#c4c8c0', airR: 0.008, pit: 60 }), 0, 350, 960, 190)) }],
+    layers: [{ par: 0, w: 1, paint: SPACE.at(0.1, (c, w, h) => c.drawImage(SPACE.globe({ w: 960, h: 190, cx: 480, cy: 1010, r: 960, kind: 'moon', seed: 8, zoom: 3.2, sun: [0.55, -0.62, 0.5], res: 1.6, air: '#c4c8c0', airR: 0.008, pit: 60 }), 0, 350, 960, 190)) }],
   });
 }
 

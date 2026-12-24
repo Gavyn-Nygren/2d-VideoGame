@@ -18,11 +18,14 @@
                                  steam, sand. A level draws them with SPACE.puffs() in its top layer
      SPACE.sun (0..1)            how far the sun has come up in the scene 'orbit'
    All painters are written with the bare pen (Quill.pens): the colours are taken as they are.
+   World 15 uses nothing of other worlds' files: the painters in the background load only its own (js/painters.js).
    Scenes: 'orbit' (15-1): the night side of a blue planet, and a sunrise. */
 'use strict';
 
 const SPACE = {
   sun: 0, INK: '#1c1a20',
+  // a layer of a backdrop with this much air in front of it, its colours taken as they are
+  at(air, fn) { return (c, w, h, R, p) => { const a = Quill.air, u = Quill.pure; Quill.air = air; Quill.pure = true; try { fn(c, w, h, R, p); } finally { Quill.air = a; Quill.pure = u; } }; },
   // ---------- noise on a ball
   n3(x, y, z, s = 0) {
     const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), h = (a, b, c) => { let q = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647 - 1013) + Math.imul(s, 1274126177) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
@@ -263,6 +266,32 @@ const SPACE = {
 };
 Quill.pens(SPACE, ['sky', 'star', 'disc', 'tubes', 'truss', 'hull', 'window', 'glass', 'foil', 'cell', 'dish', 'sat', 'rock', 'crystal', 'comet', 'plate', 'grip', 'socket', 'tow', 'pit', 'puffArt']);
 
+/* ---------- from one backdrop to the next: SPACE.toScene(name), and SPACE.fade() first thing in the draw hook ---------- */
+SPACE._fade = null; LOST.push(() => { if (SPACE._fade && SPACE._fade.cv) SPACE._fade = null; }); // (its picture is lost: the new scene just stands there)
+SPACE.toScene = name => { if (C.scene !== name && SCENES[name]) SPACE._fade = { name, cv: null }; };
+SPACE.fade = (secs = 1.3) => {
+  const f = SPACE._fade; if (!f || Quill.scouting) return; if (f.lv !== undefined && f.lv !== G.level) { SPACE._fade = null; return; } f.lv = G.level;
+  if (!f.cv) { f.cv = document.createElement('canvas'); f.cv.width = canvas.width; f.cv.height = canvas.height; f.cv.getContext('2d').drawImage(canvas, 0, 0); C.scene = f.name; f.t = G.clock; return; }
+  const a = 1 - (G.clock - f.t) / secs; if (a <= 0) { SPACE._fade = null; return; }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a * a * (3 - 2 * a); ctx.drawImage(f.cv, 0, 0); ctx.restore();
+};
+
+// A level that goes from scene to scene (def.scenes, in the order they come) calls SPACE.scenes() in its draw hook: the painters in
+// the background write down the pictures of all of them, and the next scene and the last one are fetched while this one is up.
+// Without it the page paints them itself the moment they come (js/backdrop.js, warm() and get()), and play stands still.
+SPACE.scenes = () => {
+  const L = G.level.def.scenes, B = Backdrop, now = C.scene;
+  if (Quill.scouting) {
+    if (!Painters.on || SPACE._told === G.level) return; SPACE._told = G.level;
+    for (const n of L) if (SCENES[n]) { C.scene = n; B.sent(B.begin(n, B.key(n))); B.soon(); } C.scene = now; B.job = null; return;
+  }
+  const P = Painters, i = L.indexOf(now), J = B.job; if (!P.on || !P.listed || i < 0 || J && J.k === B.key(now)) return;
+  for (const n of [L[i + 1], L[i - 1]]) {
+    const k = n && SCENES[n] && B.key(n); if (!k || B.cache.has(k)) continue;
+    const here = P._here, w = P.now.length; B.sent(J && J.k === k ? J : B.begin(n, k)); P._here = here; P.soon.push(...P.now.splice(w)); if (!B.cache.has(k)) return;   // (behind what is on the screen, and no loading screen waits for it)
+  }
+};
+
 /* ---------- smoke, steam, sand and fire as drawn puffs ----------
    They are effects like any other (G.particles: js/fx.js moves them and lets them go), but SPACE.puffs() draws them. */
 SPACE.TONE = {
@@ -297,10 +326,10 @@ Backdrop.scene('orbit', {
     const u = (t * 0.021) % 1.4; if (u < 1) { ctx.fillStyle = '#fff8e6'; circle(W * (1 - u), 70 + Math.sin(u * 3) * 40, 1.3); ctx.fill(); } const m = (t % 9) / 0.7; if (m < 1 && !reduceMotion) { const a = Math.floor(t / 9) * 331 % 700; Quill.line(c, [a + m * 190, 40 + m * 90, a + m * 190 - 54, 40 + m * 90 - 26], 2, 'rgba(255,248,228,' + (1 - m) * 0.9 + ')', { a: 0.05, b: 0.95, wob: 0 }); }
   },
   layers: [
-    { par: 0.08, w: 2.2, paint: DrawnKit.at(0.2, (c, w, h, R, p) => {
+    { par: 0.08, w: 2.2, paint: SPACE.at(0.2, (c, w, h, R, p) => {
       p(w * 0.2 + 60, 70, X => c.drawImage(SPACE.globe({ w: 128, h: 128, cx: 64, cy: 64, r: 47, kind: 'moon', seed: 4, sun: [0.8, -0.2, 0.5], res: 3, air: '#aebcc4', airR: 0.02 }), X - 64, 56, 128, 128));
       for (const [x, y, s, a] of [[0.62, 210, 0.22, -0.12], [0.9, 130, 0.16, 0.2]]) { c.save(); c.translate(w * x, y); c.rotate(a); c.scale(s, s); c.globalAlpha = 0.86; SPACE.truss(c, -300, 0, 300, 0, 26); for (const k of [-1, 1]) for (let i = 0; i < 4; i++) SPACE.cell(c, k > 0 ? 160 + i * 34 : -190 - i * 34, -110, 30, 90, i), SPACE.cell(c, k > 0 ? 160 + i * 34 : -190 - i * 34, 20, 30, 90, i + 4); SPACE.hull(c, -90, -34, 180, 68, { win: 4, lit: true, plain: true }); c.restore(); }
     }) },
-    { par: 0.26, w: 2.4, paint: DrawnKit.at(0.3, (c, w, h, R, p) => { for (let i = 0; i < 24; i++) { const x = R(0, w), y = R(40, h - 130), r = R(4, 15), a = R(0, 6), k = i; p(x, 30, X => { c.save(); c.translate(X, y); c.rotate(k % 5 ? 0 : a); c.globalAlpha = 0.8; if (k % 5 === 0) SPACE.cell(c, -r, -r * 0.6, r * 2, r * 1.2, k, false); else SPACE.rock(c, r, k, { mid: '#5f6672' }); c.restore(); }); } }) },
+    { par: 0.26, w: 2.4, paint: SPACE.at(0.3, (c, w, h, R, p) => { for (let i = 0; i < 24; i++) { const x = R(0, w), y = R(40, h - 130), r = R(4, 15), a = R(0, 6), k = i; p(x, 30, X => { c.save(); c.translate(X, y); c.rotate(k % 5 ? 0 : a); c.globalAlpha = 0.8; if (k % 5 === 0) SPACE.cell(c, -r, -r * 0.6, r * 2, r * 1.2, k, false); else SPACE.rock(c, r, k, { mid: '#5f6672' }); c.restore(); }); } }) },
   ],
 });

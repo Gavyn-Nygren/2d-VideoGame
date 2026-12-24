@@ -481,7 +481,7 @@ Object.assign(MODES.gravflip, {
   },
   paintTop() {
     const st = G.mst, L = GRAVlive, V = Cam.view(), t = G.clock; SPACE.puffs(); for (const h of st.H) if (h.out) L.bubble(h); if (!(st.big > 0.12)) for (const e of st.C.E) if (e.k === 'globe' && Cam.see(e.x, e.y, 130)) L.globeTop(e, t); L.fire(st, V); for (const p of G.players) p.alive = true;
-    for (const b of st.blasts) if (b.t < 1.1) this.blast(b); if (Quill.scouting) for (const i of [0, 1]) L.sp('call' + i, 38, 38, 19, 19, c => L.callArt(c, i));
+    for (const b of st.blasts) if (b.t < 1.1) this.blast(b); if (Quill.scouting) { for (let i = 0; i < 12; i++) L.scrap(i); L.sp('podg', 216, 140, 108, 70, c => L.podGlass(c)); for (const e of st.C.E) if (e.k === 'bulk') L.sp('slab' + e.h, 60, e.h + 10, 30, 6, c => L.slabArt(c, e.h)); } if (Quill.scouting) for (const i of [0, 1]) L.sp('call' + i, 38, 38, 19, 19, c => L.callArt(c, i));
     for (const h of st.H) { // which way they fall, and a call for help
       if (h.out || h.seat || st.phase !== 'run') continue; if (h.call > 0) L.put(L.sp('call' + h.id, 38, 38, 19, 19, c => L.callArt(c, h.id)), h.x, h.y - h.g * 36 + Math.sin(t * 16) * 2, 0, 1, h.g > 0 ? 1 : -1);
     }
@@ -508,8 +508,8 @@ Backdrop.scene('giant', {
   sky(c, w, h, R) { SPACE.sky(c, w, h, R, { top: '#0c0f18', mid: '#15242e', bot: '#26443f', gas: ['#2c5450', '#46665a', '#6a6250', '#7a5a3c', '#2a4a58'] }); GRAVart.giant(c); },
   liveSky(t) { if (reduceMotion) return; for (let i = 0; i < 30; i++) { const a = 0.5 + 0.5 * Math.sin(t * (1 + i % 5 * 0.4) + i * 2.1); ctx.fillStyle = 'rgba(255,248,228,' + a * 0.8 + ')'; circle((i * 211) % 380, (i * 83) % 520, 0.8 + i % 3 * 0.4); ctx.fill(); } const m = (t % 7) / 0.7; if (m < 1) { const a = Math.floor(t / 7) * 331 % 700; Quill.line(Quill.raw(ctx), [a + m * 190, 40 + m * 90, a + m * 190 - 50, 40 + m * 90 - 24], 2, 'rgba(255,248,228,' + (1 - m) * 0.9 + ')', { a: 0.05, b: 0.95, wob: 0 }); } },
   layers: [
-    { par: 0.035, w: 2.4, tall: 400, paint: DrawnKit.at(0.24, (c, w, h, R, p) => { for (const x of [0.16, 0.66]) p(w * x, 330, X => { c.save(); c.translate(X, 214 + x * 90); c.rotate(-0.16 + x * 0.3); c.scale(0.42, 0.42); GRAVart.arcStation(c); c.restore(); }); }) }, // the far side of the ring the station is built round
-    { par: 0.12, w: 2.6, tall: 500, paint: DrawnKit.at(0.3, (c, w, h, R, p) => { for (let i = 0; i < 34; i++) { const x = R(0, w), y = R(-440, h), r = R(4, 15); p(x, 40, X => { c.save(); c.translate(X, y); c.globalAlpha = 0.85; SPACE.rock(c, r, i, { mid: '#6f7468' }); c.restore(); }); } }) },
+    { par: 0.035, w: 2.4, tall: 400, paint: SPACE.at(0.24, (c, w, h, R, p) => { for (const x of [0.16, 0.66]) p(w * x, 330, X => { c.save(); c.translate(X, 214 + x * 90); c.rotate(-0.16 + x * 0.3); c.scale(0.42, 0.42); GRAVart.arcStation(c); c.restore(); }); }) }, // the far side of the ring the station is built round
+    { par: 0.12, w: 2.6, tall: 500, paint: SPACE.at(0.3, (c, w, h, R, p) => { for (let i = 0; i < 34; i++) { const x = R(0, w), y = R(-440, h), r = R(4, 15); p(x, 40, X => { c.save(); c.translate(X, y); c.globalAlpha = 0.85; SPACE.rock(c, r, i, { mid: '#6f7468' }); c.restore(); }); } }) },
   ],
 });
 

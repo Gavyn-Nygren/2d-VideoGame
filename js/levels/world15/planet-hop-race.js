@@ -79,22 +79,29 @@ function phopFly(c, b0, inp, list, t, maxT = 3.2) {
   for (let s = 0; s < maxT; s += h) { const hit = phopAir(c, b, inp, h, list, t === undefined ? undefined : t + s); if (hit === 'hole') { const e = c.hole.exit; return { land: e, ci: c.pl[e].ci, T: s + 1.8, la: -Math.PI / 2, hole: true }; } if (hit >= 0) { const q = c.pl[hit]; let x = q.cx, y = q.cy; if (q.mov && t !== undefined) { phopWhere(c, q, t + s + h, phopTmp); x = phopTmp.x; y = phopTmp.y; } return { land: hit, ci: q.ci, T: s, la: Math.atan2(b.y - y, b.x - x), comet: !!q.path }; } if (b.well === -1) { if ((drift += h) > P.drift) break; } else drift = 0; }
   return { land: -1, ci: -1, T: maxT, la: 0 };
 }
+// Laying out a course and planning it takes half a second. Between rounds that is done a little at a time (ahead() below), so these
+// three are written with resting places (yield); phopAll() goes through one without a rest
+const phopAll = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 // every launch angle of a still world, running either way
-function phopTable(c, i, n = PHOP.ang) {
-  const P = PHOP, q = c.pl[i], d = q.r + P.R, list = c.near[i], out = []; for (const dir of [1, -1]) for (let k = 0; k < n; k++) { const a = k / n * PHOP_TAU, v = phopLaunch(q, a, dir * P.run * (q.kind === 'ice' ? 1.2 : 1)), e = phopFly(c, { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, vx: v.vx, vy: v.vy, from: i }, null, list); e.a = a; e.dir = dir; out.push(e); } return out;
+const phopTable = (c, i, n) => phopAll(phopTableBy(c, i, n));
+function* phopTableBy(c, i, n = PHOP.ang) {
+  const P = PHOP, q = c.pl[i], d = q.r + P.R, list = c.near[i], out = []; for (const dir of [1, -1]) for (let k = 0; k < n; k++) { const a = k / n * PHOP_TAU, v = phopLaunch(q, a, dir * P.run * (q.kind === 'ice' ? 1.2 : 1)), e = phopFly(c, { x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, vx: v.vx, vy: v.vy, from: i }, null, list); e.a = a; e.dir = dir; out.push(e); if (out.length % 12 === 0) yield; } return out;
 }
 // seconds to run from angle a0 to a1 going round in dir
 function phopArc(q, a0, a1, dir) { const P = PHOP, d = ((((a1 - a0) * dir) % PHOP_TAU) + PHOP_TAU) % PHOP_TAU, w = P.run / (q.r + P.R) + dir * q.spin; return w > 0.25 ? d / w : 9; }
 // the computer's knowledge of a course, worked out once: every launch and every pad, costed to the next world's own best jump
-function phopPlan(c) {
-  if (c.plan) return c.plan; const P = PHOP, tab = [], best = [], fin = c.byCi[c.n]; for (const i of c.stat) { const q = c.pl[i]; if (q.ci >= c.n) continue; tab[i] = phopTable(c, i); for (const p of q.pads) for (const dir of [1, -1]) tab[i].push({ ...p.res, a: p.a, dir, pad: true }); }
+const phopPlan = c => c.plan || phopAll(c.planning = c.planning || phopPlanBy(c));
+const phopThink = c => { if (!c.plan) (c.planning = c.planning || phopPlanBy(c)).next(); };   // (a little of it)
+function* phopPlanBy(c) {
+  const P = PHOP, tab = [], best = [], fin = c.byCi[c.n]; for (const i of c.stat) { const q = c.pl[i]; if (q.ci >= c.n) continue; tab[i] = yield* phopTableBy(c, i); for (const p of q.pads) for (const dir of [1, -1]) tab[i].push({ ...p.res, a: p.a, dir, pad: true }); }
   for (const i of c.stat) if (tab[i]) { const ci = c.pl[i].ci; let b = null; for (const e of tab[i]) if (e.ci > ci) { e.c1 = e.T - P.skip * (e.ci - ci - 1); if (!b || e.c1 < b.c1) b = e; } best[i] = b; }
   for (const i of c.stat) if (tab[i]) { const ci = c.pl[i].ci; for (const e of tab[i]) { if (e.ci <= ci) { e.cost = null; continue; } const q = c.pl[e.land], b = best[e.land]; e.cost = e.T - P.skip * (e.ci - ci - 1) + (q === fin ? Math.abs(phopWrap(c.rocketA - e.la)) * (q.r + P.R) / P.run : b ? phopArc(q, e.la, b.a, b.dir) + b.c1 : 3); } }
   return (c.plan = { tab });
 }
 
 /* ---------- the course ---------- */
-function phopBuild(k0, R) {
+const phopBuild = (k0, R) => phopAll(phopBuildBy(k0, R));
+function* phopBuildBy(k0, R) {
   const P = PHOP, S = PHOP_SYS[k0], n = S.n, c = { k: k0, pl: [], stars: [], hole: null, comet: null, n, rocketA: -Math.PI / 2, plan: null, byCi: [] }, rnd = (a, b) => a + R() * (b - a);
   const add = o => { const q = Object.assign({ i: c.pl.length, ci: -1, x: 0, y: 0, r: 60, g: 1000, well: 128, kind: 'rock', spin: 0, pads: [], goo: [], vents: [], crit: null, orb: null, host: -1, path: null, mov: false, gone: false, crack: 0, back: 0, wob: 0, rot: 0, vx: 0, vy: 0, seed: Math.floor(R() * 9999) }, o); q.cx = q.x; q.cy = q.y; c.pl.push(q); return q; };
   const lists = () => { c.all = c.pl.map(q => q.i); c.stat = c.pl.filter(q => !q.mov).map(q => q.i); c.near = []; for (const i of c.stat) { const a = c.pl[i]; c.near[i] = c.stat.filter(j => Math.hypot(c.pl[j].x - a.x, c.pl[j].y - a.y) < 1200); } };
@@ -110,7 +117,7 @@ function phopBuild(k0, R) {
     const gap0 = kind === 'crumb' ? rnd(84, 116) : rnd(112, 168); let q = null;
     for (let at = 0; at < 16 && !q; at++) {
       const gap = Math.max(54, gap0 - Math.floor(at / 2) * 15), th = clamp((R() - 0.5) * 1.7 - (prev.y - Y0) / 520, -0.85, 0.85), d = prev.r + r + gap, x = prev.x + Math.cos(th) * d, y = prev.y + Math.sin(th) * d; if (c.pl.some(o => o !== prev && Math.hypot(o.x - x, o.y - y) < o.r + r + 130)) continue;
-      const o = add({ ci: k, x, y, r, g, well, kind, spin }); lists(); if (phopTable(c, prev.i, 30).some(e => e.ci >= k)) q = o; else c.pl.pop();
+      const o = add({ ci: k, x, y, r, g, well, kind, spin }); lists(); if ((yield* phopTableBy(c, prev.i, 30)).some(e => e.ci >= k)) q = o; else c.pl.pop();
     }
     if (!q) q = add({ ci: k, x: prev.x + prev.r + r + 60, y: prev.y, r, g, well, kind, spin }); prev = q;
   }
@@ -119,7 +126,7 @@ function phopBuild(k0, R) {
   const room = (q, a, w) => q.pads.every(p => Math.abs(phopWrap(p.a - a)) * q.r > w + 26) && q.goo.every(p => Math.abs(phopWrap(p.a - a)) > p.w + w / q.r) && q.vents.every(p => Math.abs(phopWrap(p.a - a)) * q.r > w + 26);
   // springs (toadstools, coils, geysers, clams, pistons): each throws the same way every time, two or three worlds on
   const want = [0, 6, 3, 4, 4, 3, 1][k0]; let got = 0; for (let tr = 0; tr < 90 && got < want; tr++) {
-    const k = 1 + Math.floor(R() * (n - 4)), q = at(k); if (!q || q.spin || q.kind === 'crumb' || q.kind === 'jelly' || q.pads.length || [1, -1].some(d => at(k + d) && at(k + d).pads.length)) continue;
+    if (tr % 3 === 2) yield; const k = 1 + Math.floor(R() * (n - 4)), q = at(k); if (!q || q.spin || q.kind === 'crumb' || q.kind === 'jelly' || q.pads.length || [1, -1].some(d => at(k + d) && at(k + d).pads.length)) continue;
     for (let j = 0; j < 14; j++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.4, lean = 0.12 + R() * 0.5, dx = Math.cos(a + lean), dy = Math.sin(a + lean), res = phopFly(c, { x: q.x + Math.cos(a) * (q.r + P.R + 4), y: q.y + Math.sin(a) * (q.r + P.R + 4), vx: dx * P.pad, vy: dy * P.pad, from: q.i }, null, c.near[q.i]); if (!res.hole && res.ci >= k + 2 && res.ci <= k + 3 && res.ci < n && c.pl[res.land].kind !== 'crumb' && res.T < 2.1) { q.pads.push({ a, dx, dy, lean, res, t: 9 }); got++; break; } }
   }
   // the ground itself
@@ -130,7 +137,7 @@ function phopBuild(k0, R) {
   // the black hole: off the road, over a world a third of the way; it slings you three worlds on
   if (k0 < 6) for (let k = Math.floor(n * 0.22); k < n * 0.5 && !c.hole; k++) for (let j = 0; j < 14 && !c.hole; j++) {
     let ek = Math.min(n - 3, k + 3); while (ek < n - 2 && at(ek).kind === 'crumb') ek++; const q = at(k), e = at(ek); if (q.kind === 'crumb' || q.pads.length || q.moon !== undefined || e.kind === 'crumb' || e.i <= q.i + 1) continue; const a = -Math.PI / 2 + (R() - 0.5) * 1.5 * (R() < 0.75 ? 1 : 0.4), d = q.r + rnd(138, 172), x = q.x + Math.cos(a) * d, y = q.y + Math.sin(a) * d; if (!clear(x, y, 118, q) || y < 200 || e.moon !== undefined) continue;
-    c.hole = { x, y, k, exit: e.i, t: 0, hit: 9 }; lists(); const T = phopTable(c, q.i, 36), hits = T.filter(u => u.hole).length, road = [k - 1, k, k + 1].every(z => phopTable(c, at(z).i, 36).some(u => u.ci > z && !u.hole)); if (hits < 1 || hits > 14 || !road) c.hole = null;
+    c.hole = { x, y, k, exit: e.i, t: 0, hit: 9 }; lists(); const T = yield* phopTableBy(c, q.i, 36), hits = T.filter(u => u.hole).length; let road = hits > 0 && hits < 15; for (let z = k - 1; road && z < k + 2; z++) road = (yield* phopTableBy(c, at(z).i, 36)).some(u => u.ci > z && !u.hole); if (!road) c.hole = null;
   }
   // the comet: comes from behind, skims a world two thirds in, bursts over one five further on
   { const k = k0 === 6 ? 2 : Math.round(n * 0.6), e = Math.min(n - 2, k + (k0 === 6 ? 3 : 5)), K = []; const up = (z, h) => [at(z).x, at(z).y - at(z).r - h]; const p0 = up(k, 86); K.push([p0[0] - 900, p0[1] - 420], [p0[0] - 420, p0[1] - 130], p0); for (let z = k + 1; z < e; z++) K.push(up(z, (z - k) % 2 ? 112 : 92)); K.push(up(e, 96));
@@ -150,17 +157,21 @@ MODES.planethop = {
   rand: () => Math.random(),
   setup(st) {
     const mix = [2, 3, 4, 5]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
-    Object.assign(st, { order: [1, ...mix], stat: { hops: [0, 0], jets: [0, 0], stars: [0, 0], taxi: [0, 0], rides: [0, 0], slings: [0, 0], perfect: [0, 0], bonks: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, told: [{}, {}] });
+    Object.assign(st, { order: [1, ...mix], stat: { hops: [0, 0], jets: [0, 0], stars: [0, 0], taxi: [0, 0], rides: [0, 0], slings: [0, 0], perfect: [0, 0], bonks: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, told: [{}, {}] }); G.level.def.scenes = [...st.order, 6].map(k => PHOPart.SYS[k].scene); // (the systems of this match in turn: the next one's sky is fetched while this one is raced)
   },
   runner(c, i, n) { const q = c.byCi[0], r = { id: i, mode: 'ground', pi: q.i, a: -Math.PI / 2 + (i === n % 2 ? -0.17 : 0.17), s: 0, x: 0, y: 0, vx: 0, vy: 0, from: q.i, well: -1, face: 1, jets: 1, jetMax: 1, jetT: 0, jetA: 0, air: 0, drift: 0, buf: 0, dizzy: 0, bumpT: 0, hot: 0, last: q.i, reach: 0, prog: 0, farT: 0, tow: null, hole: null, sling: null, fin: null, up: -Math.PI / 2, sq: 0, gold: 0, riding: 0, critT: 0, roll: 0 }; this.stand(c, r); return r; },
   stand(c, r) { const q = c.pl[r.pi], d = q.r + PHOP.R; r.x = q.cx + Math.cos(r.a) * d; r.y = q.cy + Math.sin(r.a) * d; },
   resetRound(n, info) {
-    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = st.next && st.next.k === k ? st.next.c : phopBuild(k, () => this.rand()); st.next = null;
+    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = st.next && st.next.k === k ? st.next.c || phopAll(st.next.by) : phopBuild(k, () => this.rand()); st.next = null;
     st.R = [0, 1].map(i => this.runner(c, i, n)); for (const r of st.R) { r.gold = Math.max(0, m.wins[1 - r.id] - m.wins[r.id]); if (r.gold) r.jets = r.jetMax = 2; }
     Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
   },
-  // while the winner takes off, the next course is laid out and its first worlds are painted (planet-hop-art.js), so that nothing waits at the start of a round
-  ahead(st) { const m = G.match, k = this.testCourse || st.order[Math.min(5, m.round + 1) - 1]; if (Math.max(...m.wins) >= m.need) return; if (!st.next) st.next = { k, c: phopBuild(k, () => this.rand()) }; else if (!st.next.c.plan) phopPlan(st.next.c); },
+  // while the winner takes off, the next course is laid out and its first worlds are painted (planet-hop-art.js), so that nothing waits at the start of a round:
+  // a step of it each tick
+  ahead(st) {
+    const m = G.match, k = this.testCourse || st.order[Math.min(5, m.round + 1) - 1]; if (Math.max(...m.wins) >= m.need) return; const N = st.next = st.next || { k, c: null, by: phopBuildBy(k, () => this.rand()) };
+    if (N.c) phopThink(N.c); else { const r = N.by.next(); if (r.done) N.c = r.value; }
+  },
   roundLines() { const st = G.mst, w = PHOP_SYS[st.k], r = st.R && st.R.find(q => q.gold); return w ? [w.name, w.hint, r ? NAMES[r.id] + ' gets a second jet' : '', r ? r.id : -1] : null; },
   put(st) { for (const r of st.R) { const p = G.players[r.id]; Object.assign(p, { x: r.x - PW / 2, y: r.y - PH / 2, vx: r.mode === 'ground' ? r.s : 0, vy: r.mode === 'ground' ? 0 : -60, grounded: r.mode === 'ground', alive: true, face: r.face, stun: 0 }); } },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('phGo'); fxShake(0.12); for (const r of st.R) if (r.gold) this.word(r, 'TWO JETS!', '#ffd36a', 22); },
@@ -169,7 +180,7 @@ MODES.planethop = {
   tick(st, dt, live) {
     const c = st.c; st.t += dt; phopMove(c, st.t); this.worlds(st, dt, live); const order = G.tickN & 1 ? [st.R[1], st.R[0]] : st.R; for (const r of order) this.run(st, r, live ? G.players[r.id].input : null, dt, live); for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     this.meet(st, live); for (const r of st.R) r.prog = r.mode === 'fin' ? c.cum[c.n] + 200 : phopProg(c, r.x, r.y); const [A, B] = st.R, lead = A.prog > B.prog + 30 ? 0 : B.prog > A.prog + 30 ? 1 : st.lead; if (live && lead !== st.lead && st.t - st.t0 > 3) { if (st.R[lead].prog - st.R[1 - lead].prog > 60) { st.lead = lead; Sfx.play('phLead', lead); } } else if (!live) st.lead = lead;
-    if (live) this.behind(st, dt); this.camera(st, dt); this.put(st); if (st.over) { const was = st.cele; st.cele += dt; for (const T of [0.6, 0.9]) if (was < T && st.cele >= T) this.ahead(st); } if (live) this.finish(st, dt);
+    if (live) this.behind(st, dt); this.camera(st, dt); this.put(st); if (st.over) { st.cele += dt; if (st.cele > 0.4) this.ahead(st); } if (live) this.finish(st, dt);
   },
   // the worlds' own lives: snowballs that crumble, volcanoes, little beasts, the comet, falling stones
   worlds(st, dt, live) {

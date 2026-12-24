@@ -84,7 +84,7 @@ KEPT.push(PHOPart.worlds); Pictures.stores.push(() => { let n = 0; for (const p 
 Object.assign(MODES.planethop, {
   // (everything here is painted with the bare pen: the wrapped one of the hooks would go over it a second time)
   bare(fn) { const g = ctx; ctx = Quill.raw(g); try { fn(); } finally { ctx = g; } },
-  draw() { if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { SPACE.puffs(); for (const p of G.players) p.alive = true; },
+  draw() { SPACE.scenes(); if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { SPACE.puffs(); for (const p of G.players) p.alive = true; },
   paintAll() {
     const A = PHOPart, st = G.mst, c = st.c, t = st.t, V = Cam.view(); if (Lumen.mark) Lumen.mark(); const see = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m; A.made = 0;
     // where each world's pull ends
@@ -94,7 +94,7 @@ Object.assign(MODES.planethop, {
     for (const q of c.pl) if (q.orb) { const h = c.pl[q.host]; if (see(h.x, h.y, 260)) { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(Math.atan2(q.cy - h.y, q.cx - h.x)); ctx.translate(h.r - 6, 0); ctx.scale((q.orb.d - h.r + 6) / 100, 1); blitSprite(A.one('arm'), 0, 0); ctx.restore(); } }
     const K = c.pl[c.comet.i]; if (!K.gone) A.comet(c, K, t);
     for (const q of c.pl) if (!q.path) { if (see(q.cx, q.cy, q.r + 110)) this.oneWorld(st, q, t); else if (Math.abs(q.cx - V.x - V.w / 2) < 2600) A.world(q, st.k, true); }
-    if (st.next) for (let k = 0; k < 6; k++) A.world(st.next.c.byCi[k], st.next.k, true);
+    if (st.next && st.next.c) for (let k = 0; k < 6; k++) A.world(st.next.c.byCi[k], st.next.k, true);
     for (const s of c.stars) if (s.by < 0 && see(s.x, s.y, 40)) { const y = s.y + Math.sin(t * 2.4 + s.ph) * 4; A.glow(s.x, y + 4, 40, '#f2b046', 0.4); A.put(A.one('flask'), s.x, y, Math.sin(t * 1.7 + s.ph) * 0.22, 1.25); }
     for (const m of st.mets) this.meteor(m, t);
     const [a, b] = st.R[0].prog < st.R[1].prog ? [st.R[0], st.R[1]] : [st.R[1], st.R[0]]; for (const r of [a, b]) this.runnerDraw(st, r, t); for (const p of G.players) p.alive = false;   // (painted here, turned to their own ground)

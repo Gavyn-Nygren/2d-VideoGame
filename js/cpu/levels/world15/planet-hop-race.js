@@ -29,7 +29,7 @@
     reset(S) { Object.assign(S, { e: null, pi: -1, thinkT: 0, hold: null, wait: 0, lazy: 0 }); },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst, m = G.match; if (!st || !st.c || !st.R.length) return out; const c = st.c, r = st.R[p.id], u = st.R[1 - p.id], sk = skOf(info.skill), P = PHOP;
-      if (info.frozen) { if (!c.plan) phopPlan(c); if (m && m.phase === 'end' && m.end && !S.said) { S.said = true; if (m.end.winner === p.id) cpuSay(p, 'Home first!'); else if (m.end.winner === o.id) cpuSay(p, 'Good race!'); } if (!S.froze) { S.froze = true; this.reset(S); } S.wait = 0.05 + (1 - info.skill) * 0.25; return out; }
+      if (info.frozen) { phopThink(c); if (m && m.phase === 'end' && m.end && !S.said) { S.said = true; if (m.end.winner === p.id) cpuSay(p, 'Home first!'); else if (m.end.winner === o.id) cpuSay(p, 'Good race!'); } if (!S.froze) { S.froze = true; this.reset(S); } S.wait = 0.05 + (1 - info.skill) * 0.25; return out; }
       if (S.froze) { S.froze = false; S.said = false; } if ((S.wait -= dt) > 0) return out; const plan = phopPlan(c); S.thinkT -= dt; const think = S.thinkT <= 0; if (think) S.thinkT = sk.react * (0.7 + Math.random() * 0.6);
       if (r.mode === 'hole') { if (S.ring === undefined) S.ring = Math.random() < sk.ring ? P.hole.w0 + 0.06 + Math.random() * 0.2 : Math.random() < 0.5 ? P.hole.w0 - 0.2 : 2; if (r.hole.t / P.hole.T > S.ring && !r.hole.press) out.jump = 'tap'; return out; } S.ring = undefined;
       if (['fin', 'tow', 'sling'].includes(r.mode) || r.dizzy > 0) { S.hold = null; S.pi = -1; return out; } if (r.prog - u.prog > 1000 && cpuChance(0.1, dt)) cpuSay(p, 'Catch me!');
