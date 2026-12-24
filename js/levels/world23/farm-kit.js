@@ -21,6 +21,29 @@ Object.assign(FARM, {
   // hides the two real players while a level paints them itself (true at the start of draw, false in drawTop)
   veil(on) { const st = G.mst; if (on) { st._al = G.players.map(p => p.alive); for (const p of G.players) p.alive = false; } else if (st._al) { G.players.forEach((p, k) => { p.alive = st._al[k]; }); st._al = null; } },
   hero(id, x, y, o = {}) { const p = G.players[id], q = Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: true, stun: 0, face: 1 }, o); ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.scale) ctx.scale(o.scale, o.scale); drawPlayer(q); ctx.restore(); },
+  // ---------- smoke, dust and spray
+  // The soft puffs of js/fx.js as lumps drawn with the pen (softOf of every mode of World 23), in the colours nearest to what the puff was
+  // to be. A trail in a hero's own colour stays soft. FARM.puffs() names them for the painters
+  PUFF: {
+    spray: { deep: '#3f7480', mid: '#7fb0b2', lite: '#cfe0d8', foam: '#f6f4e6', line: '#2a4c56' }, steam: { deep: '#9a938c', mid: '#c8c0b4', lite: '#e8e0d0', foam: '#fbf5e6', line: '#5c5450', dry: true }, dust: { deep: '#8f7050', mid: '#bd9c70', lite: '#dfc698', foam: '#efdfba', line: '#6b5038', dry: true },
+    soot: { deep: '#2f282c', mid: '#574c4c', lite: '#7d6f69', foam: '#a2948a', line: '#1c1518', dry: true }, mud: { deep: '#46301f', mid: '#6b4a30', lite: '#8c6644', foam: '#b08a62', line: '#2c1c14' },
+  }, _puff: new Map(), _nth: 0,
+  puffKind(col) {
+    let k = this._puff.get(col); if (k !== undefined) return k; const m = /rgba?\(([^)]+)\)/.exec(col), [r, g, b, a = 1] = m ? m[1].split(',').map(Number) : hexRgb(col) || [255, 255, 255], hi = Math.max(r, g, b), lo = Math.min(r, g, b), L = (r * 3 + g * 5 + b) / 2295, S = hi ? (hi - lo) / hi : 0;
+    const n = b > r + 60 || g > r + 40 ? '' : b > r + 12 && L > 0.8 ? 'spray' : L < 0.5 ? (S > 0.3 ? 'mud' : 'soot') : S < 0.13 ? 'steam' : 'dust'; k = n ? [this.PUFF[n], Math.min(1, a + 0.12)] : null; if (this._puff.size > 200) this._puff.clear(); this._puff.set(col, k); return k;
+  },
+  puffOf(q, u) {
+    const r = q.size, k = q.foam ? [this.PUFF[q.foam], 1] : this.puffKind(q.col); if (!k || q.grow < 0) { ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); return; } const i = q.nth || (q.nth = this._nth = this._nth % 997 + 1), z = q.foam ? r : Math.min(r * 0.72, 30 + r * 0.24);
+    const w = ctx; ctx = Quill.raw(ctx); try { QWater.foam(q.x, q.y, z * (0.72 + 0.28 * Math.min(1, u * 3)), i, k[0], k[1], i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); } finally { ctx = w; }
+  },
+  puffs() { for (const k in this.PUFF) for (let i = 0; i < 6; i++) QWater.foam(0, 0, 20, i, this.PUFF[k], 0); },
+  // something big falls into water or mud (k: 1 a hop, 6 a whole wagon): a crown that shoots up at the rim and falls back, rings that spread
+  splash(x, y, k = 2, kind = 'spray') {
+    const q = Math.sqrt(k), w = 17 * q, col = this.PUFF[kind].foam, R = (a, b) => a + Math.random() * (b - a), lump = (X, vx, vy, size, life) => fxAdd({ kind: 'soft', foam: kind, x: X, y, vx, vy, life, col, size, grow: size * 0.35, grav: 900 });
+    for (let i = 0; i < 15 * k; i++) { const a = R(-0.8, 0.8), v = R(130, 330) * q; fxAdd({ kind: 'drop', x: x + R(-0.8, 0.8) * w, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, life: R(0.4, 0.8), col, size: R(1.6, 3.8), grav: 1100 }); }
+    for (let i = 0, n = Math.round(3 + 3.4 * q); i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, up = R(0.75, 1.1) * (140 + 96 * q); lump(x + u * w, u * 46 * q, -up * (0.72 + 0.28 * Math.abs(u)), R(5, 9) + 3 * q, R(0.46, 0.62) + 0.05 * q); if (i % 2) lump(x + u * w * 0.7, u * 30 * q, -up * 0.5, R(7, 10) + 4 * q, R(0.4, 0.56) + 0.05 * q); }
+    for (const [r, l] of [[34, 0.55], [52, 0.85]]) fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: l, col, size: r * q * 1.3, width: 3, grav: 0, flat: 0.22 });
+  },
   // ---------- hay, fruit, plants
   STRAW: ['#7a5424', '#a87a36', '#cda052', '#e3c078', '#f3dca0'],
   // a clump of grass at the foot of something. Its blades begin at different heights, so that it never ends below in a straight line

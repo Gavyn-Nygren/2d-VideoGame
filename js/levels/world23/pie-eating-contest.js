@@ -214,7 +214,8 @@ MODES.pieeat = {
   backdrop() { return PIEDraw.back(G.mst); },
   draw() { PIEDraw.draw(G.mst); },
   drawTop() { PIEDraw.top(G.mst); },
-  pictures() { PIEDraw.scout(G.mst); },
+  pictures() { PIEDraw.scout(G.mst); FARM.puffs(); },
+  softOf(q, u) { FARM.puffOf(q, u); },
   pictureRoom() { const R = G.mst && G.mst.R; return R === PIE.LAST ? 5 : Math.max(0, PIE.ROUNDS.indexOf(R)); },
   hud() { PIEDraw.hud(G.mst); },
 };

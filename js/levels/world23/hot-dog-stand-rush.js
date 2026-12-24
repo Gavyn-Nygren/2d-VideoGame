@@ -201,7 +201,8 @@ MODES.hotdog = {
   draw() { HDSDraw.draw(G.mst); },
   drawTop() { HDSDraw.top(G.mst); },
   hud() { HDSDraw.hud(G.mst); },
-  pictures() { HDSDraw.scout(G.mst); },
+  pictures() { HDSDraw.scout(G.mst); FARM.puffs(); },
+  softOf(q, u) { FARM.puffOf(q, u); },
 };
 
 Object.assign(Sfx.extra, {
