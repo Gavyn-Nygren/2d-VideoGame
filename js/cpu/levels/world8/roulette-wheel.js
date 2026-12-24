@@ -12,11 +12,11 @@
        when that throws you off the lit plates.
      - The plates are down: it stays off the edges and tries to push you over yours; it also meets your leap with its own.
      It sees only what a person sees, a little late. The level never pauses itself, so it keeps playing when you walk away. */
-  const SK = s => ({
-    react: 0.16 + 0.62 * (1 - s) * (1.3 - 0.3 * s),   // seconds until it notices a call
-    lag: 0.12 + 0.2 * (1 - s), ball: s >= 0.9 ? 0.97 : 0.4 + 0.5 * s,   // how surely it leaps over the ball
-    rate: 0.7 + 5 * s * s, range: 88 + 24 * s, aim: 46 * (1 - s), nap: 0.5 * (1 - s), wild: 0.35 * (1 - s), brave: s,
-  });
+  const SK = s => { const e = clamp((0.6 - s) / 0.25, 0, 1); return { // (e: on Easy it notices a call later still, forgets more leaps and seldom comes for you)
+    react: 0.16 + 0.62 * (1 - s) * (1.3 - 0.3 * s) + 0.3 * e,   // seconds until it notices a call
+    lag: 0.12 + 0.2 * (1 - s), ball: s >= 0.9 ? 0.97 : 0.4 + 0.5 * s - 0.2 * e,   // how surely it leaps over the ball
+    rate: (0.7 + 5 * s * s) * (1 - 0.6 * e), range: 88 + 24 * s, aim: 46 * (1 - s), nap: 0.5 * (1 - s) + 0.35 * e, wild: 0.35 * (1 - s), brave: s,
+  }; };
   const T0 = () => MODES.roulette.test, W8 = Array.from({ length: 8 }, (_, i) => [Math.round(Math.cos(i * Math.PI / 4)), Math.round(Math.sin(i * Math.PI / 4))]).map(([x, y]) => { const l = Math.hypot(x, y); return [x / l, y / l]; });
   const keys = (out, d) => { out.right = d[0] > 0.3; out.left = d[0] < -0.3; out.down = d[1] > 0.3; out.up = d[1] < -0.3; };
   // is there floor at (x, y) in t seconds, and nothing in the way?

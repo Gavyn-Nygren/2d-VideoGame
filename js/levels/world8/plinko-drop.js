@@ -105,7 +105,7 @@ function plkChip(st, dt) {
     if ((jump || down) && b.t > 0.4 || b.t > 7) { b.state = 'fall'; b.vy = 60; b.vx = st.clawV * 0.6; b.hops = P.hops; plkFx('drop', b); } return;
   }
   if (b.state === 'pipe') { // on its way through a brass pipe
-    b.t -= dt; if (b.t <= 0) { const q = b.to; Object.assign(b, { state: 'fall', x: q.x, y: q.y, vx: q.vx || 0, vy: q.vy || 0, hops: P.hops, inv: 0.6 }); plkFx('pop', b); } return;
+    b.t -= dt; if (b.t <= 0) { const q = b.to; Object.assign(b, { state: 'fall', x: q.x, y: q.y, vx: q.vx || 0, vy: q.vy || 0, hops: P.hops, inv: 0.6, aim: q.aim || 0 }); plkFx('pop', b); } return;
   }
   if (b.state === 'flat') { b.t -= dt; if (b.t <= 0) { b.state = 'fall'; b.inv = 1.5; b.hops = P.hops; b.vy = -300; b.vx = 0; plkFx('unflat', b); } return; }
   if (b.state === 'cup') {
@@ -116,7 +116,7 @@ function plkChip(st, dt) {
   if (!free) return;
   // leaning, hopping, diving
   const acc = b.ground ? (b.ground === 'ramp' ? P.ramp.lean : P.lean) : P.lean, top = b.ground === 'ramp' ? 330 : P.leanMax;
-  if (L && b.vx * L < top) b.vx += L * acc * dt; else if (!L) b.vx *= 1 - (b.ground === 'floor' ? 4 : b.ground ? 0.25 : 0.7) * dt;
+  b.toss = Math.max(0, (b.toss || 0) - dt); if (L && b.vx * L < top) b.vx += L * acc * (b.toss > 0 ? 0.25 : 1) * dt; else if (!L) b.vx *= 1 - (b.ground === 'floor' ? 4 : b.ground ? 0.25 : 0.7) * dt;
   if (jump && b.hopCD <= 0 && (b.ground || b.hops > 0)) { if (!b.ground) b.hops--; b.vy = Math.min(b.vy, 0) * 0.3 - P.hop * (b.ground ? 1 : 0.92); b.hopCD = P.hopCD; b.ground = ''; b.heavy = false; b.sq = -0.5; st.n.hops++; plkFx('hop', b); }
   if (down && !b.ground && !b.heavy) { b.heavy = true; b.vy = Math.max(b.vy, 640); b.sq = -0.6; plkFx('dive', b); }
   b.vy = Math.min(b.vy + P.g * dt * (b.heavy ? 1.7 : 1), b.heavy ? P.vDive : P.vMax); b.gT -= dt; if (b.gT <= 0) b.ground = '';
@@ -131,16 +131,19 @@ function plkChip(st, dt) {
     if (s.kind === 'sling' && b.vx * s.nx >= -40 && v > 0.015) { b.vx = s.nx * 400; b.vy = s.ny * 760; s.t = 1; b.hops = P.hops; plkFx('sling', { x: b.x, y: b.y, s }); } else { if (s.kind === 'floor' || s.kind === 'ear') land('slope', v); if (v > 120 && s.kind !== 'floor') plkFx('wall', { x: b.x - b.nx * P.r, y: b.y - b.ny * P.r, v }); if (s.kind === 'post' && Math.abs(b.vx) < 20) b.vx += (b.x > s.x0 ? 1 : -1) * 40; }
   }
   for (const q of M.picks) if (!q.got && Math.abs(q.y - b.y) < 34 && Math.abs(q.x - b.x) < 34) { q.got = 1; st.n.picks++; plkTix(st, q.v); plkFx('pick', q); }
-  if (st.part === 1) plkCat(st, b); else if (st.part === 2) plkLamps(st, b); else if (st.part === 3) plkRamps(st, b, land); else if (st.part === 4) plkFloors(st, b, oy, land);
+  if (st.part === 1) plkCat(st, b, dt); else if (st.part === 2) plkLamps(st, b, dt); else if (st.part === 3) plkRamps(st, b, land); else if (st.part === 4) plkFloors(st, b, oy, land);
   // stuck between two things: a friendly nudge
   if (Math.hypot(b.x - b.sx, b.y - b.sy) > 26) { b.sx = b.x; b.sy = b.y; b.st = 0; } else if ((b.st += dt) > (st.part === 3 || st.part === 4 ? 9 : 1.6)) { b.st = 0; b.vx += (plkRand(st) < 0.5 ? -1 : 1) * 160; b.vy = -260; }
 }
 
 /* ---------- 2 the cat ---------- */
-function plkCat(st, b) {
+function plkCat(st, b, dt) {
   const c = PLK.cat, K = st.cat; if (b.y < 1600) return;
   const [mx, my] = c.mouth; if (K.open && Math.hypot(b.x - mx, b.y - my) < 50 && (b.vy < 60 || b.y > my - 4)) { K.fed = 1; K.t = 0; b.state = 'pipe'; b.t = 1.5; b.x = mx; b.y = my; b.to = plkOutlet(st); plkTix(st, 100, mx, my - 60, true); plkFx('gulp', { x: mx, y: my }); return; }
   const v = K.open && Math.abs(b.x - mx) < 54 && b.y > c.y ? 0 : plkHitCircle(b, c.x, c.y, c.R, 0.4); if (v > 0.015) { if (v > 160) { K.ouch = 0.5; plkFx('bonkcat', { x: b.x, y: b.y, v }); } b.ground = ''; if (Math.abs(b.vx) < 40 && b.y < c.y - 120) b.vx += (b.x >= c.x ? 1 : -1) * 60; }
+  // a chip that settles between the ears tickles: the cat shakes it off to one side
+  K.itch = b.y < c.y - 110 && b.y > c.y - 220 && Math.abs(b.x - c.x) < 100 ? (K.itch || 0) + dt : Math.max(0, (K.itch || 0) - dt * 0.5);
+  if (K.itch > 2.2) { const d = b.x === c.x ? (plkRand(st) < 0.5 ? -1 : 1) : Math.sign(b.x - c.x); K.itch = 0; K.ouch = 0.5; b.vx = d * 380; b.vy = -420; b.ground = ''; b.hops = PLK.hops; b.toss = 0.7; plkFx('bonkcat', { x: b.x, y: b.y, v: 300 }); }
   // the waving paw: a flipper
   const s = plkPaw(st), w = K.pawV, u = clamp(((b.x - s.x0) * (s.x1 - s.x0) + (b.y - s.y0) * (s.y1 - s.y0)) / (s.L * s.L), 0, 1), dx = (s.x1 - s.x0) * u, dy = (s.y1 - s.y0) * u, h = plkHitSeg(b, s, 0.5, [-dy * w, dx * w]); if (h > 60) { b.hops = PLK.hops; plkFx('paw', { x: b.x, y: b.y }); }
   // missed the tray: the tail flicks the chip back up, three times
@@ -150,10 +153,15 @@ function plkPaw(st) { const a = st.cat.paw, x0 = 282, y0 = 2150, L = 150; return
 
 /* ---------- 3 the parlour ---------- */
 // the chip comes out of the two pipes in turn, never quite the same way
-function plkOutlet(st) { const s = (st.outs = (st.outs || 0) + 1) & 1 ? 1 : -1; return { x: 480 - s * 388, y: 3466, vx: s * (230 + 130 * plkRand(st)), vy: -170 - 90 * plkRand(st) }; }
-function plkLamps(st, b) {
-  const H = st.hall, T = st.t - st.partT, R = T > 50 ? 48 : T > 28 ? 36 : 0; for (const q of st.M.lamps) { if (R && !q.on) q.r = R; // (a long wait: the last lamps swell)
-    if (Math.abs(q.y - b.y) > 70 || (q.on && b.y < q.y)) continue; const v = plkHitCircle(b, q.x, q.y, q.r, 0.55); if (!v) continue; q.t = 1; if (!q.on) { q.on = 1; q.r = 25; H.lit++; st.n.lamps++; plkTix(st, 5, q.x, q.y + 34); plkFx('lamp', q); if (H.lit % 3 === 0 && H.lit < 9) { H.rain = 7; H.rainT = 0.2; plkFx('rain', {}); } if (H.lit === 9) { H.open = 0.01; plkTix(st, 100, 480, 2980, true); plkFx('crown', {}); } } else if (v > 60) plkFx('peg', { q: { x: q.x, y: q.y, col: q.i }, v }); }
+function plkOutlet(st) {
+  const s = (st.outs = (st.outs || 0) + 1) & 1 ? 1 : -1, x = 480 - s * 388, y = 3466, out = { x, y, vx: s * (230 + 130 * plkRand(st)), vy: -170 - 90 * plkRand(st) };
+  // no new lamp for a while: the pipe blows the chip straight at the nearest one that is dark
+  if (st.part === 2 && st.hall.dry > 10) { const q = st.M.lamps.filter(q => !q.on).sort((p, q) => Math.abs(p.x - x) - Math.abs(q.x - x))[0]; if (q) { const up = Math.sqrt(2 * PLK.g * Math.max(30, y - q.y + 26)); out.aim = 1; out.vy = -up; out.vx = (q.x - x) / (up / PLK.g) * 1.06; } }
+  return out;
+}
+function plkLamps(st, b, dt) {
+  const H = st.hall, T = st.t - st.partT, R = T > 50 ? 48 : T > 28 ? 36 : 0; H.dry += dt; for (const q of st.M.lamps) { if (R && !q.on) q.r = R; // (a long wait: the last lamps swell)
+    if (Math.abs(q.y - b.y) > 70 || (q.on && (b.y < q.y || b.aim && b.vy < 0))) continue; const v = plkHitCircle(b, q.x, q.y, q.r, 0.55); if (!v) continue; q.t = 1; if (!q.on) { q.on = 1; q.r = 25; H.lit++; H.dry = 0; st.n.lamps++; plkTix(st, 5, q.x, q.y + 34); plkFx('lamp', q); if (H.lit % 3 === 0 && H.lit < 9) { H.rain = 7; H.rainT = 0.2; plkFx('rain', {}); } if (H.lit === 9) { H.open = 0.01; plkTix(st, 100, 480, 2980, true); plkFx('crown', {}); } } else if (v > 60) plkFx('peg', { q: { x: q.x, y: q.y, col: q.i }, v }); }
   if (b.y > 3862) { if (H.open) return; st.n.misses++; b.state = 'pipe'; b.t = 0.95; b.to = plkOutlet(st); plkFx('pipein', b); }
 }
 
@@ -229,7 +237,7 @@ function plkBoTick(st, dt) {
   if (press && o.cd <= 0) { o.push = P.pushT; o.cd = P.pushCD; o.kick = 0.16; if (o.since < P.late && !o.pow && b.state === 'fall') { b.vy = -post.p; o.pow = 1; st.n.power++; plkFx('power', b); } else plkFx('push', o); }
   // the chip on the tray
   const top = post.y - P.trayUp, dx = b.x - o.x; if (!(post.id === 'parlour' && st.hall.open > 0.6) && b.state === 'fall' && b.vy > 0 && b.y + P.r > top && b.y + P.r - b.vy * dt < top + 16 && Math.abs(dx) < P.tray + 12) {
-    const off = clamp(dx / P.tray, -1, 1), pow = o.push > 0; b.y = top - P.r; b.vy = -(pow ? post.p : post.v); b.vx = off * P.side + o.vx * 0.3 + b.vx * 0.15; b.hops = P.hops; b.heavy = false; b.ground = ''; b.sq = 0.5; o.since = 0; o.pow = pow ? 1 : 0; o.kick = 0.16; o.push = 0; st.n.kicks++; if (pow) st.n.power++; plkFx(pow ? 'power' : 'kick', { x: b.x, y: top, off });
+    const off = clamp(dx / P.tray, -1, 1), pow = o.push > 0; b.y = top - P.r; b.vy = -(pow ? post.p : post.v + (post.id === 'parlour' ? clamp((st.hall.dry - 6) * 24, 0, 250) : 0)); b.vx = off * P.side + o.vx * 0.3 + b.vx * 0.15; b.hops = P.hops; b.heavy = false; b.ground = ''; b.sq = 0.5; o.since = 0; o.pow = pow ? 1 : 0; o.kick = 0.16; o.push = 0; st.n.kicks++; if (pow) st.n.power++; plkFx(pow ? 'power' : 'kick', { x: b.x, y: top, off });
   }
   for (const c of st.coins) if (!c.got && Math.abs(c.x - o.x) < P.tray + 10 && Math.abs(c.y - top) < 22) { c.got = 1; plkTix(st, 5); st.n.caught++; plkFx('catch', c); }
 }
@@ -288,7 +296,7 @@ MODES.plinko = {
   CFG: PLK, testPart: 0,
   setup(st) {
     Object.assign(st, { M: plkTower(), t: 0, part: 0, partT: 0, tix: 0, tixPop: 0, rn: 7, clawX: 400, clawV: 0, said: {}, coins: [], tilt: 0, tiltV: 0, tubT: 0, wheelA: 0.2, wheelV: 0.35, post: 0, hatchK: 0, passed: -1, hits: 0, help: 0, jp: 3, jpI: 0, jpT: 0,
-      cat: { t: 0, paw: -1, pawV: 0, open: 0, ouch: 0, tail: 0, saves: PLK.cat.saves, fed: 0 }, hall: { lit: 0, open: 0, rain: 0, rainT: 0 }, gold: { x: PLK.gold.x, y: PLK.gold.y, R: PLK.gold.R, a: 0, state: 'sleep', t: 0, vx: 0, vy: 0 },
+      cat: { t: 0, paw: -1, pawV: 0, open: 0, ouch: 0, tail: 0, saves: PLK.cat.saves, fed: 0 }, hall: { lit: 0, dry: 0, open: 0, rain: 0, rainT: 0 }, gold: { x: PLK.gold.x, y: PLK.gold.y, R: PLK.gold.R, a: 0, state: 'sleep', t: 0, vx: 0, vy: 0 },
       n: { hops: 0, pegs: 0, letters: 0, picks: 0, lamps: 0, misses: 0, squash: 0, hatches: 0, glass: 0, kicks: 0, power: 0, caught: 0 },
       b: { x: 400, y: 236, vx: 0, vy: 0, a: 0, state: 'claw', t: 0, hops: 2, hopCD: 0, inv: 0, ground: '', gT: 0, sq: 0, pegT: 0, sx: 0, sy: 0, st: 0, heavy: false }, bo: { x: 480, y: PLK.posts[0].y, vx: 0, push: 0, cd: 0, kick: 0, since: 9, crank: 0, hop: null } });
     if (typeof setJobs === 'function') setJobs(['chip', 'tray']);

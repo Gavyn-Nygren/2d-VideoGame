@@ -23,7 +23,8 @@ const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
     await page.evaluate(({ code, kind, seat, seed, skill, trace, tick }) => {
       window.requestAnimationFrame = () => 0; let s0 = (seed * 7919 + seat * 31 + kind.length * 977) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
-      const P = window.__pipbo, G = P.G, R = Math.random, me = seat, pc = 1 - seat, K = { good: { lag: 0.1, skill: 0.8, flub: 0.02 }, slow: { lag: 0.28, skill: 0.35, flub: 0.05, every: 7, rest: [1, 3] }, wait: { lag: 0.15, skill: 0.6, flub: 0.04, every: 13, rest: [4, 9] }, wander: { lag: 0.15, skill: 0.5, flub: 0.08, odd: 5 }, rush: { lag: 0.08, skill: 0.7, flub: 0.08, rush: true } }[kind];
+      const P = window.__pipbo, G = P.G, R = Math.random, me = seat, pc = 1 - seat, K = { good: { lag: 0.1, skill: 0.8, flub: 0.02 }, slow: { lag: 0.28, skill: 0.35, flub: 0.05, every: 7, rest: [1, 3] }, wait: { lag: 0.15, skill: 0.6, flub: 0.04, every: 13, rest: [4, 9] }, wander: { lag: 0.15, skill: 0.5, flub: 0.08, odd: 5 }, rush: { lag: 0.08, skill: 0.7, flub: 0.08, rush: true } }[kind]; if (/8-[24]/.test(code)) K.skill = Math.max(0.6, K.skill); // (against the computer the slowness is in the late keys and the rests)
+     
       const i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), L = window.__L = { t: 0, stall: 0, stallAt: '', since: 0, letgo: 0, bad: '', notes: [], rest: 0, said: {} }; G.manual = true; G.cpuOn = [me !== 0, me !== 1]; CPU.cfg.players = 1; CPU.cfg.human = me; CPU.cfg.skill = skill;
       const own = {}, Q = [], M = { rest: 0, next: K.every ? K.every * (0.5 + R()) : 1e9, odd: 0, oddNext: K.odd ? K.odd * (0.5 + R()) : 1e9, dir: 0, jump: 0, act: 0, noBrake: 0, nbNext: 2 }, last = CPU.last;
       const person = dt => {
@@ -38,7 +39,7 @@ const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
       };
       // what counts as a step forward
       const mark = () => { const st = G.mst, ps = G.players; if (code === '8-1') { const b = st.b; return [st.part, st.n.kicks, st.n.letters, st.hall.lit, st.passed, st.hits, b.state === 'cup' ? 1 : 0, st.n.hatches, Math.floor(Math.max(L.my = Math.max(L.my || 0, b.y), 0) / 200)].join(); }
-        if (code === '8-3') { L.mx = Math.max(L.mx || 0, Math.min(...ps.map(p => p.x))); L.fx = Math.max(L.fx || 0, Math.max(...ps.map(p => p.x))); return [st.part, Math.floor(L.mx / 60), Math.floor(L.fx / 60), st.jack.state, !!st.ride].join(); } return G.match ? [G.match.round, G.match.phase, G.match.wins].join() : ''; };
+        if (code === '8-3') { L.mx = Math.max(L.mx || 0, Math.min(...ps.map(p => p.x))); L.fx = Math.max(L.fx || 0, Math.max(...ps.map(p => p.x))); return [st.part, Math.floor(L.mx / 60), Math.floor(L.fx / 60), st.jack.state, !!st.ride].join(); } return G.match ? [G.match.round, G.match.phase, G.match.wins, code === '8-2' ? st.pl.map(p => p.chips) : ''].join() : ''; };
       let was = '', held = null, tk = 0; const fn = trace ? (0, eval)(trace) : null; P.loadLevel(i);
       window.__go = until => {
         for (; L.t < until && (G.mode === 'play' || G.mode === 'ready');) {

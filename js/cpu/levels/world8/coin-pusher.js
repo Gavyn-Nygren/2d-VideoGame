@@ -5,7 +5,7 @@
 
 (() => {
   const D = [-1, 1], C = COIN;
-  const SK = s => ({ lag: 0.1 + 0.25 * (1 - s), think: 0.16 + 0.5 * (1 - s), wait: 0.05 + 0.5 * (1 - s) * (1 - s), fight: 0.25 + 1.6 * s * s, aim: 34 * (1 - s), want: 0.35 + 0.65 * s, nap: 0.5 * (1 - s) });
+  const SK = s => { const e = clamp((0.6 - s) / 0.25, 0, 1); return { lag: 0.1 + 0.25 * (1 - s), think: 0.16 + 0.5 * (1 - s) + 0.2 * e, wait: 0.05 + 0.5 * (1 - s) * (1 - s) + 0.18 * e, fight: (0.25 + 1.6 * s * s) * (1 - 0.4 * e), aim: 34 * (1 - s), want: 0.35 + 0.65 * s - 0.15 * e, nap: 0.5 * (1 - s) + 0.2 * e }; }; // (e: slower still on Easy)
   // how much a charge from x would bring
   function worth(st, x, d) { let n = 0; for (const q of st.w.b) { if (q.kind === 'hero' || q.y > C.bed + 4) continue; const u = (q.x - x) * d; if (u < 6 || u > 165) continue; const left = d < 0 ? q.x - C.L : C.R - q.x; n += (left < 130 ? 1.1 : left < 430 ? 1.5 : 1) * (q.kind === 'ball' ? 8 : 1) * (q.y > C.bed - 50 ? 1 : 0.4); } return n; }
   function plan(st, S, me, ov, d, sk) {
