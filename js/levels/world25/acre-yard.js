@@ -24,7 +24,7 @@ Object.assign(AP, {
     this.barnInside(c, ink); this.barnDoors(c); c.save(); c.translate(0, -13); this.barnLoft(c, ink); c.restore();
     // the old name; somebody has been at it with a brush
     { const P = this.poly(-88, -146, 87, -148, 88, -127, -87, -125); QB.boards(c, -88, -148, 176, 23, '#c8b592', 14, { row: 11.5, nails: 0 }); this.letters(c, 'SUNNY  ACRES', 0, -136, 16.5, 'rgba(66,42,34,0.86)'); Quill.shade(c, P, '#4a3626', { a: 0.35, k: 0.4, gap: 3 }); Quill.ink(c, P, 1.5, '#3a2820', { seed: 5 }); this.rivets(c, [[-82, -137], [82, -137]], 1.5);
-      const red = '#7c2f2c'; Quill.line(c, [-73, -133, -44, -139, -12, -134, -4, -138], 4.4, red, { smooth: true, a: 0.04, b: 0.3, wob: 0.6 }); c.save(); c.translate(-46, -157.5); c.rotate(-0.04); this.letters(c, 'ZOMBIE', 0, 0, 17, red, { under: 'rgba(40,16,16,0.5)' }); c.restore(); Quill.lines(c, [[-66, -150, -66, -140], [-43, -151, -42.6, -134], [-22, -151, -22, -143]], 1.7, red, { a: 0, b: 0.4 }); }
+      const red = '#7c2f2c'; Quill.line(c, [-73, -133, -44, -139, -12, -134, -4, -138], 4.4, red, { smooth: true, a: 0.04, b: 0.3, wob: 0.6 }); c.save(); c.translate(-45, -159); c.rotate(-0.07); { const N = this.poly(-45, -10, 41, -11, 47, -3, 43, 10, -43, 11, -47, 3); Quill.fill(c, N, 'rgba(36,18,16,0.45)'); c.translate(0.6, -1.6); QB.boards(c, -45, -10.6, 90, 21, '#a89a7c', 23, { row: 21, nails: 0 }); Quill.ink(c, N, 1.5, '#33231c', { seed: 7 }); this.rivets(c, [[-39, -5], [-38, 5], [38, -5.6], [37, 5]], 1.5, '#6f6a64'); } this.letters(c, 'ZOMBIE', 0, 0.6, 16.5, red, { under: 'rgba(40,16,16,0.35)' }); c.restore(); Quill.lines(c, [[-66, -152, -66, -143], [-43, -153, -42.6, -140], [-22, -154, -22, -146]], 1.7, red, { a: 0, b: 0.4 }); }
     // corner boards, and the roof's thick edge with its shingles
     for (const s of [-1, 1]) QB.beam(c, s * (w - 4), 0, s * (w - 4), -e, 8, '#c9b491', 3 + s);
     const roof = [[-w - 15, -e + 8], [-w * 0.68, -210], [0, -266], [w * 0.68, -210], [w + 15, -e + 8]];
@@ -76,6 +76,11 @@ Object.assign(AP, {
   },
   lantern(c, lit) { // hangs from (0, 0)
     const g = this.poly(-5, 6, 5, 6, 6, 18, -6, 18); Quill.ink(c, Quill.path(q => q.arc(0, 5, 5.4, 3.3, 6.1)), 1.3, '#2f2a2c', { even: true }); if (lit) this.lit(c, 0, 13, 26, '#ffc46a', 0.6); Quill.fill(c, g, lit ? '#ffd98a' : '#5d6a70'); if (lit) { Quill.fill(c, this.soft(-1.8, 16.5, -2, 13, 0, 8.6, 2, 13, 1.8, 16.5), '#fff6d8'); } Quill.ink(c, g, 1, '#2f2a2c'); this.iron(c, this.poly(-6.4, 6.4, 0, 1.6, 6.4, 6.4), '#5c5856', { w: 1 }); this.iron(c, this.round(-7, 17.4, 14, 3.4, 1), '#5c5856', { w: 1 }); Quill.lines(c, [[-1.8, 6, -2, 18], [2, 6, 2.2, 18]], 0.8, '#2f2a2c', { a: 0, b: 0 });
+  },
+  // the weathercock that turns on the barn's ridge: a tin rooster over an arrow, its spindle at (0, 0)
+  cock(c) {
+    this.rod(c, [0, 2, 0, -20], 1.8, 2); this.rod(c, [-18, -13, 17, -13], 1.6, 3); this.iron(c, this.poly(15, -17, 25, -13, 15, -9), '#7d6a45', { w: 1.1 }); this.iron(c, this.poly(-16, -13, -24, -18, -21, -13, -24, -8), '#7d6a45', { w: 1.1 });
+    this.iron(c, this.soft(-6, -20, -13, -27, -17, -37, -10, -36, -7, -29, 0, -30, 4, -38, 10, -39, 12, -34, 8, -25, 3, -20), '#6c5a44', { w: 1.4, rust: 0.5 }); this.iron(c, this.poly(4, -38, 5, -43, 7.4, -40, 9.4, -43.4, 11, -38), '#84392f', { w: 1 }); this.iron(c, this.poly(11.6, -36.6, 16, -35, 11.4, -33.6), '#a88b52', { w: 0.9 }); Quill.fill(c, this.disc(8.6, -35.6, 0.9), '#1f1718'); Quill.lines(c, [[-8, -30, -12, -34], [-5, -24, 2, -25, 4, -28]], 1, '#241a18', { smooth: true }); this.iron(c, this.disc(0, 0, 3.4, 2.6), '#6c6a68', { w: 1 });
   },
   // a creeper going up a wall from (x, y)
   ivy(c, x, y, h, seed = 1) {

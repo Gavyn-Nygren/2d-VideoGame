@@ -160,7 +160,7 @@ const ZFG = (() => {
       st.res[c.k]++; s.dug[k]++; st.got(k, c.k, 1, tg.x * T + 15, tg.y * T + 8);
       fx(st, { k: 'break', x: tg.x, y: tg.y, kind: c.k, dig: true });
       if (c.ore) {
-        const g = ZF.oreGives[c.ore]; FX.glint(tg.x * T + 15, tg.y * T + 12, '#fff6c8', 14);
+        const g = ZF.oreGives[c.ore]; ZFE.gleam(tg.x * T + 15, tg.y * T + 12, 14);
         if (g.coins) { st.coins += g.coins; s.coins += g.coins; st.got(k, 'coins', g.coins, tg.x * T + 15, tg.y * T - 10); }
         if (g.iron) { st.res.iron += g.iron; st.got(k, 'iron', g.iron, tg.x * T + 15, tg.y * T - 10); }
         if (g.gem) { st.charge = Math.min(blastNeed(st), st.charge + 8); news(st, 'A heart gem! It fills the heart blast'); for (let i = 0; i < 6; i++) st.sparks.push({ x: tg.x * T + 15, y: tg.y * T + 15, t: -i * 0.07, vx: 0, vy: -90 }); }
@@ -230,7 +230,7 @@ const ZFG = (() => {
       if (st.heart >= ZF.heartMax - 0.5) { say(st, p, 'The heart is full!'); return false; }
       if (st.coins < ZF.repairCost) { say(st, p, 'Healing costs ' + ZF.repairCost + ' coins'); return false; }
       st.coins -= ZF.repairCost; st.heart = Math.min(ZF.heartMax, st.heart + ZF.repairHp); st.heartWarned = st.heart < 40;
-      news(st, 'The heart is healed: +' + ZF.repairHp + ' HP'); FX.ring(HX, HY - 36, 60, '#ff9ab8', 5, 0.5);
+      news(st, 'The heart is healed: +' + ZF.repairHp + ' HP'); ZFE.ring(HX, HY - 44, 60, '#eba9b8', 0.5, 4);
     }
     s.bought[k]++;
     Sfx.play('zombiefortBuy', k);
@@ -268,7 +268,7 @@ const ZFG = (() => {
     if (st.phase !== 'wave') return;
     st.heart = Math.max(0, st.heart - dmg); st.heartBy = z || st.heartBy;
     if (st.heartFlash <= 0) st.heartFlash = 0.3; // a blink now and then while it's being hit, not solid white
-    if ((st.heartSfx -= DT) <= 0) { st.heartSfx = 0.5; Sfx.play('zombiefortHeart'); FX.shards(HX, HY - 36, 2, ['#ff7a9c', '#ffd0dc'], 160); }
+    if ((st.heartSfx -= DT) <= 0) { st.heartSfx = 0.5; Sfx.play('zombiefortHeart'); ZFE.bits(HX, HY - 44, 'crystal', 1, 120, 0, { s: 0.6, life: 4 }); }
     if (!st.heartWarned && st.heart < 40) { st.heartWarned = true; news(st, 'The heart is in danger!'); }
     if (st.heart <= 0) gameOver(st);
   }
@@ -318,7 +318,7 @@ const ZFG = (() => {
       const d = st.shots[i];
       d.life -= dt;
       if (d.homing) { const z = st.zs.find(q => q.id === d.homing && q.hp > 0 && !q.hid); if (z) { const a = Math.atan2(ZFZ.mid(z) - d.y, z.px - d.x), sp = Math.hypot(d.vx, d.vy); d.vx = Math.cos(a) * sp; d.vy = Math.sin(a) * sp; } }
-      if (d.kind === 'rocket' && Math.random() < dt * 60) FX.smoke(d.x, d.y, 1, 'rgba(190,190,200,0.7)', 6);
+      if (d.kind === 'rocket' && Math.random() < dt * 60) ZFE.puff(d.x, d.y, 1, 'smoke', 6);
       const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt, ang = Math.atan2(d.vy, d.vx);
       let gone = d.life <= 0 || nx < -20 || nx > ZF.W + 20 || ny > ZF.H || ny < -200;
       if (gone && d.splash && d.life <= 0) splash(st, d, d.x, d.y);
@@ -339,8 +339,8 @@ const ZFG = (() => {
   function splash(st, d, x, y) {
     if (d.splashed) return; d.splashed = true; let n = 0;
     for (const z of st.zs) if (z.hp > 0 && !z.hid && Math.hypot(z.px - x, ZFZ.mid(z) - y) < d.splash + (z.boss ? 30 : 12)) { ZFZ.hurt(st, z, d.dmg, d.by, Math.atan2(ZFZ.mid(z) - y - 10, z.px - x), 1.5); if (z.hp <= 0) n++; }
-    FX.boom(x, y, d.splash / 95); fx(st, { k: 'scorch', x, y }); Sfx.play('zombiefortBoom');
-    if (n > 3) FX.word(n + ' at once!', x, y - 40, '#ffd36b', 22);
+    ZFE.burst(x, y, d.splash / 95); fx(st, { k: 'scorch', x, y }); Sfx.play('zombiefortBoom');
+    if (n > 3) FX.word(n + ' at once!', x, y - 40, '#f3cf86', 22);
   }
   // the chicken cannon's chickens run along the ground at the nearest zombie, hop up blocks, and go off
   function chicksTick(st, dt) {
@@ -376,7 +376,7 @@ const ZFG = (() => {
     if (!p.alive || st.inv[i] > 0 || st.phase === 'over') return;
     st.php[i] = Math.max(0, st.php[i] - Math.round(dmg)); st.inv[i] = ZF.invuln; st.calm[i] = 0; st.hurtFlash[i] = 0.3;
     knock(p, (p.x + p.w / 2 < from ? -1 : 1) * ZF.knockV * k, -280, 0.25, 0.35);
-    rumble(i, 0.6, 0.4, 140); FX.hit(p.x + p.w / 2, p.y + p.h / 2, { k: 0.5, col: '#ff9a8a' });
+    rumble(i, 0.6, 0.4, 140); ZFE.nick(p.x + p.w / 2, p.y + p.h / 2, Math.random() * 6.3, 1.2, '#d98a72');
     Sfx.play('zombiefortOuch', i);
     st.stats.hits[i]++;
     if (st.php[i] <= 0) down(st, p);
@@ -399,7 +399,7 @@ const ZFG = (() => {
     if (what === 'coins') { coins(25); news(st, '25 coins!'); }
     if (what === 'stone') { st.res.stone += 15; st.got(k, 'stone', 15, x, y); news(st, '15 stone!'); }
     if (what === 'medkit') { st.heart = Math.min(ZF.heartMax, st.heart + 40); st.php = [ZF.playerHp, ZF.playerHp]; st.charge = Math.min(blastNeed(st), st.charge + 10); news(st, 'Medicine: everyone feels better'); }
-    FX.ring(x, y - 10, 54, '#ffe08a', 5, 0.4); burst(x, y - 14, C.gold, 14); Sfx.play('zombiefortLoot', k);
+    ZFE.ring(x, y - 10, 54, '#f0cf86', 0.4); for (let i = 0; i < 4; i++) ZFE.gleam(x - 24 + i * 16, y - 18 - (i % 2) * 16, 11); ZFE.sparks(x, y - 14, 8, '#f0cf86', -1.57, 1.2, 240); Sfx.play('zombiefortLoot', k);
   }
   const DROPAT = [13, 34, 10, 37, 30, 17, 7, 40];
   function callPlane(st) { const n = st.dropN++, dir = n % 2 ? -1 : 1; st.plane = { x: dir > 0 ? -160 : ZF.W + 160, dir, at: DROPAT[n % DROPAT.length] * T + 15, loot: ZF.loot[n % ZF.loot.length], t: 0 }; Sfx.play('zombiefortPlane'); news(st, 'A supply plane!'); }
@@ -408,7 +408,7 @@ const ZFG = (() => {
     if (a) { a.t += dt; a.x += a.dir * 250 * dt; if (!a.done && (a.x - a.at) * a.dir > 0) { a.done = true; st.crates.push({ x: a.at, y: 84, loot: a.loot, air: true, t: 0 }); } if (a.x < -260 || a.x > ZF.W + 260) st.plane = null; }
     for (let i = st.crates.length - 1; i >= 0; i--) {
       const c = st.crates[i]; c.t += dt; const col = Math.floor(c.x / T), below = K.zSolid(col, Math.floor((c.y + 1) / T));
-      if (c.air) { c.y += 78 * dt; if (below) { c.y = Math.floor((c.y + 1) / T) * T; c.air = false; FX.dust(c.x, c.y, 0, 10); Sfx.play('zombiefortThud'); } }
+      if (c.air) { c.y += 78 * dt; if (below) { c.y = Math.floor((c.y + 1) / T) * T; c.air = false; ZFE.puff(c.x, c.y - 3, 6, 'dust', 10, { wide: 20 }); Sfx.play('zombiefortThud'); } }
       else { if (!below) c.y += 300 * dt; else c.y = Math.floor((c.y + 1) / T) * T; while (cellAt(col, Math.floor((c.y - 2) / T))) c.y -= T; }
       for (const p of G.players) if (p.alive && Math.abs(p.x + p.w / 2 - c.x) < 28 && Math.abs(p.y + p.h - c.y) < 32) { st.crates.splice(i, 1); giveLoot(st, p, c.loot, c.x, c.y); fx(st, { k: 'crate', x: c.x, y: c.y }); break; }
     }
@@ -482,7 +482,7 @@ const ZFG = (() => {
   function overTick(st, dt) {
     st.overT += dt; const t = st.overT;
     for (const z of st.zs) z.t += dt;
-    if (!st.burstDone && t > 1.7) { st.burstDone = true; st.blast = { r: 0, hit: new Set(), by: 0, last: true }; FX.boom(HX, HY - 36, 2); FX.shards(HX, HY - 36, 26, ['#ff7a9c', '#ffd0dc', '#ff4d7a'], 520); Lumen.flash('#ffd0e0', 0.8); fxShake(0.5); Sfx.play('zombiefortBlast'); }
+    if (!st.burstDone && t > 1.7) { st.burstDone = true; st.blast = { r: 0, hit: new Set(), by: 0, last: true }; ZFE.burst(HX, HY - 40, 2); ZFE.bits(HX, HY - 44, 'crystal', 24, 420, 0, { life: 20 }); Lumen.flash('#ffd0e0', 0.8); fxShake(0.5); Sfx.play('zombiefortBlast'); }
     if (st.blast) { const b = st.blast; b.r += dt * 620; for (const z of st.zs) if (z.hp > 0 && Math.abs(z.px - HX) < b.r) { z.hid = false; z.hp = 0; st.ghosts.push({ x: z.px, y: z.py, face: z.face, kind: z.kind, look: z.look, id: z.id, t: 0, vx: (z.px > HX ? 1 : -1) * 260, vy: -260, rot: 0, vr: (z.px > HX ? 1 : -1) * 7, floor: 0, boss: z.boss }); } st.zs = st.zs.filter(z => z.hp > 0); if (b.r > ZF.W) st.blast = null; }
     if (t > ZF.overT && !st.ended) { st.ended = true; levelClear(); }
   }

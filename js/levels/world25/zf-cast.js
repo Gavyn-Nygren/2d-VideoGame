@@ -6,31 +6,11 @@
 'use strict';
 
 const ZFC = (() => {
-  const INK = '#17111d', TAU = 6.283, easeOut = u => 1 - (1 - u) * (1 - u);
-  /* ---------- how a part is painted ---------- */
-  const star = (x, y, r, col = '#ffe08a') => { ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.571, q = i % 2 ? r * 0.44 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill(); };
-  const mid2 = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  function trace(c, P, sharp) { c.beginPath(); if (sharp) { P.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); } else { const n = P.length, s = mid2(P[n - 1], P[0]); c.moveTo(s[0], s[1]); for (let i = 0; i < n; i++) { const m = mid2(P[i], P[(i + 1) % n]); c.quadraticCurveTo(P[i][0], P[i][1], m[0], m[1]); } } c.closePath(); }
-  // a solid shape: an ink edge, the colour, shade low on the back side, light high on the front; inner(c) paints on it
-  function solid(c, P, col, o = {}) {
-    const sh = o.sharp; c.lineJoin = c.lineCap = 'round'; trace(c, P, sh); c.strokeStyle = o.ink || INK; c.lineWidth = o.lw || 2.2; c.stroke(); c.fillStyle = col; c.fill();
-    c.save(); trace(c, P, sh); c.clip(); if (o.inner) o.inner(c);
-    const d = o.d || 1.5, inv = (dx, dy, f) => { c.save(); c.translate(dx, dy); trace(c, P, sh); c.rect(300, -300, -600, 600); c.fillStyle = f; c.fill('evenodd'); c.restore(); };
-    inv(d, -d, `rgba(16,8,34,${o.shade || 0.34})`); inv(-d * 0.7, d * 0.7, `rgba(255,250,224,${o.light === undefined ? 0.3 : o.light})`); c.restore();
-  }
-  const line = (c, col, w, ...p) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
-  const dot = (c, x, y, r, col) => { c.fillStyle = col; circleOn(c, x, y, r); c.fill(); };
-  const oval = (c, x, y, a, b, rot, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, rot, 0, TAU); c.fill(); };
-  function stitch(c, x0, y0, x1, y1, n) { line(c, '#3a1c26', 1, x0, y0, x1, y1); const a = Math.atan2(y1 - y0, x1 - x0) + 1.57; for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; line(c, '#3a1c26', 0.8, x - Math.cos(a) * 1.5, y - Math.sin(a) * 1.5, x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5); } }
-  const eye = (c, x, y, r, glow) => { oval(c, x, y, r * 1.5, r * 1.35, 0, '#1c1020'); const g = c.createRadialGradient(x, y, 0, x, y, r * 1.1); g.addColorStop(0, '#fffde8'); g.addColorStop(0.5, glow); g.addColorStop(1, Brush.a(glow, 0)); c.fillStyle = g; circleOn(c, x + 0.3, y, r * 1.1); c.fill(); dot(c, x + 0.6, y, r * 0.3, '#3a1420'); };
-  const teeth = (c, x0, x1, y, h, n, up) => { for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * i / n, w = (x1 - x0) / n * 0.78, k = h * (0.7 + ((i * 7) % 4) * 0.16); if ((i * 5 + n) % 6 === 4) continue; c.fillStyle = (i * 3) % 5 ? '#e6dcb8' : '#c3b184'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w * 0.8, y + (up ? k : -k)); c.lineTo(x + w * 0.15, y + (up ? k : -k)); c.closePath(); c.fill(); } };
-
-  function solidTri(c, P, col) { trace(c, P, true); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(16,8,24,0.45)'; c.lineWidth = 0.7; c.stroke(); }
-
+  const TAU = 6.283, easeOut = u => 1 - (1 - u) * (1 - u);
   /* ---------- the parts of a walker (acre-dead.js) ---------- */
   const LOOK = AP.dead.WHO, KIND = AP.dead.KIND, BARE = LOOK.map(L => Object.assign({}, L, { id: L.id + 'n', hat: undefined, hair: undefined })), lookOf = z => KIND[z.kind] || LOOK[(z.look || 0) % 6];
   // v: '' as painted, 'd' the far side (darker), 'w' a white hit
-  const TINT = { d: 'rgba(22,16,34,0.4)', w: 'rgba(255,248,230,0.8)' }, tint = (fn, v) => c => { fn(c); if (!v) return; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = TINT[v]; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.globalCompositeOperation = 'source-over'; };
+  const TINT = { d: 'rgba(22,16,34,0.4)', w: 'rgba(255,248,230,0.8)' };
   let tinted = new Map(); KEPT.push(() => { tinted = new Map(); });
   // the picture p, tinted; kept, for it is wanted in every frame
   function tone(p, v) { if (!v) return p.cv; const key = p.key + v; let q = tinted.get(key); if (!q || q.from !== p.cv) { const cv = document.createElement('canvas'); cv.width = p.cv.width; cv.height = p.cv.height; const c = cv.getContext('2d'); c.drawImage(p.cv, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = TINT[v]; c.fillRect(0, 0, cv.width, cv.height); q = { cv: Pictures.still(cv), from: p.cv }; tinted.set(key, q); } return q.cv; }
@@ -58,9 +38,9 @@ const ZFC = (() => {
   function leg(L, x, y, F, v) { const [p, q] = ik(F[0] - x, F[1] - 1.8 - y, TH, SH, 1), ax = x - Math.sin(p) * TH - Math.sin(q) * SH, ay = y + Math.cos(p) * TH + Math.cos(q) * SH; put('shoe', L, ax, ay, F[1] < -0.6 ? clamp(q * 0.34, -0.3, 0.34) : 0, v); put('thigh', L, x, y, p, v); put('shin', L, x - Math.sin(p) * TH, y + Math.cos(p) * TH, q, v); }
 
   const glowEye = (x, y, r, col, a) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; circle(x, y, r); ctx.fill(); ctx.restore(); };
-  const lantern = c => { const g = Quill.raw(c); g.save(); g.translate(0, 11); AP.pumpkin(g, 11, 3, { face: 1, lit: true, air: true }); g.restore(); };
-  function pumpkin(x, y, r, hot, t) { ctx.save(); ctx.translate(x, y); ctx.scale(r / 11, r / 11); blitSprite(artSprite('zfpump', 36, 36, 18, 20, lantern, 2), 0, 0); if (hot > 0) { ctx.globalAlpha = Math.min(1, hot); blitSprite(artSprite('zfpumpw', 36, 36, 18, 20, tint(lantern, 'w'), 2), 0, 0); ctx.globalAlpha = 1; } ctx.strokeStyle = '#3a2a20'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, -11); ctx.quadraticCurveTo(3, -17, 7, -16); ctx.stroke(); ctx.restore(); if (Math.random() < 0.3) FX.sparks(x + r * 0.62, y - r * 1.45, 1, '#ffe08a'); glowEye(x + r * 0.62, y - r * 1.45, r * 0.7, '#ffcf6a', 0.7 + 0.3 * Math.sin(t * 40)); }
-
+  // the bomber's pumpkin with a candle in it and a fuse; hot: how white it glows
+  const gourd = () => AV.pic('gourd', -14, -18, 16, 13, 1.6, c => { c.translate(0, 11); AP.pumpkin(c, 11, 3, { face: 1, lit: true, air: true }); Quill.line(c, [2, -21, 5, -27, 9, -27.4], 1.6, '#4a3a2a', { smooth: true, a: 0, b: 0 }); });
+  function pumpkin(x, y, r, hot, t) { const k = r / 11; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); const p = gourd(); show(p); if (hot > 0) { ctx.globalAlpha *= Math.min(1, hot); show(p, 'w'); } ctx.restore(); if (Math.random() < 0.3) ZFE.sparks(x + 9 * k, y - 16 * k, 1, '#f6c65e', -1.2, 0.9, 90); glowEye(x + 9 * k, y - 16 * k, r * 0.55, '#ffcf6a', 0.6 + 0.3 * Math.sin(t * 40)); }
   // the pose from what it is doing
   function walker(z, t) {
     const L = lookOf(z), a = z.act, f = z.face, k = z.kind, s = k === 'brute' ? 1.16 : k === 'behemoth' ? 1.92 : k === 'spitter' ? 1.04 : 1.02 + (z.id % 5) * 0.025;
@@ -81,18 +61,17 @@ const ZFC = (() => {
       if (L.big) { const h = Math.max(0, q); o.hands = [[14 + h * 5, -12 - h * 26], [12 + h * 5, -10 - h * 26]]; o.lean = 0.1 + (1 - h) * 0.24; }
     } else if (ty === 'wait') o.feet = still;
     if (k === 'bomber') { o.hands = [[12, -49], [-1, -49]]; o.lean = 0.02; const q = (z.fuse || 0) / 1.1; o.over = () => { ctx.scale(1, 1); pumpkin(5, -62 - q * 1, 11.4 + q * 2, q > 0 ? 0.5 + 0.5 * Math.sin(z.t * (18 + q * 30)) : 0, t); }; }
-    if (k === 'spitter') { const q = ty === 'spit' ? a.t : 0; o.lean = -0.04; o.hands = [[10, -14], [8, -12]]; if (ty !== 'move') o.feet = still; if (q) { const u = clamp(q / 0.75, 0, 1); o.lean = q < 0.75 ? -0.28 * u : 0.3; o.head = q < 0.75 ? -0.5 * u : 0.24; o.jaw = q < 0.75 ? 0.4 * u : 1.3; o.s *= 1 + (q < 0.75 ? u * 0.07 : 0); o.hands = [[4, -11], [3, -9]]; } if (Math.random() < 0.03) FX.splash(z.px + f * 8, z.py - 26, 0.12, '#b8e04a'); }
+    if (k === 'spitter') { const q = ty === 'spit' ? a.t : 0; o.lean = -0.04; o.hands = [[10, -14], [8, -12]]; if (ty !== 'move') o.feet = still; if (q) { const u = clamp(q / 0.75, 0, 1); o.lean = q < 0.75 ? -0.28 * u : 0.3; o.head = q < 0.75 ? -0.5 * u : 0.24; o.jaw = q < 0.75 ? 0.4 * u : 1.3; o.s *= 1 + (q < 0.75 ? u * 0.07 : 0); o.hands = [[4, -11], [3, -9]]; } if (Math.random() < 0.03) ZFE.drops(z.px + f * 8, z.py - 26, 1, '#9fb24a', 40); }
     if (k === 'behemoth') {
       if (ty === 'dig') { const q = a.t < 0.85 ? easeOut(Math.min(1, a.t / 0.6)) : 1 - Math.min(1, (a.t - 0.85) / 0.08); o.feet = still; o.hands = [[14 - q * 10, -9 - q * 36], [13 - q * 12, -8 - q * 37]]; o.lean = 0.42 - q * 0.6; o.jaw = q; o.head = -0.1; }
       if (ty === 'throw') { const q = a.t; o.feet = still; const u = clamp(q / 0.6, 0, 1); o.hands = q < 0.9 ? [[-2, -10 - u * 35], [4, -10 - u * 35]] : [[17, -30], [16, -26]]; o.lean = q < 0.9 ? -0.2 * u : 0.36; o.jaw = q > 0.8 ? 1 : 0.3; if (q < 0.9 && q > 0.12) o.behind = () => { ctx.save(); ctx.translate(2, -48 - u * 3 + 30 * (1 - u)); ctx.scale(0.55, 0.55); ctx.rotate(1.5 + Math.sin(z.t * 12) * 0.2); ctx.translate(0, 18); const L2 = LOOK[(z.id + Math.floor(z.t / 9)) % 6]; puppetAt({ L: L2, walk: z.t * 2, lean: 0, head: 0.2, jaw: 0.8, hands: [[12, -30], [-9, -28]], flash: 0 }); ctx.restore(); }; }
     }
-    if (z.stagger > 0 && ty !== 'air') { o.lean -= 0.34; o.head = -0.4; o.jaw = 0.9; o.hands = [[8, -30 + Math.sin(z.t * 30) * 2], [-8, -26]]; if (z.stagger > 0.4) { ctx.save(); for (let i = 0; i < 3; i++) { const q = t * 5 + i * 2.1; star(z.px + Math.cos(q) * 12, z.py - 46 * s + Math.sin(q) * 4, 3.4); } ctx.restore(); } }
+    if (z.stagger > 0 && ty !== 'air') { o.lean -= 0.34; o.head = -0.4; o.jaw = 0.9; o.hands = [[8, -30 + Math.sin(z.t * 30) * 2], [-8, -26]]; if (z.stagger > 0.4) { ctx.save(); for (let i = 0; i < 3; i++) { const q = t * 5 + i * 2.1; const X = z.px + Math.cos(q) * 13, Y = z.py - 46 * s + Math.sin(q) * 4; ZFE.star(X, Y, 4.6, q, ZFE.INK, 5, 0.46); ZFE.star(X, Y, 3.2, q, '#e8c878', 5, 0.46); } ctx.restore(); } }
     if (k === 'bucket' && z.arm > 0) { o.bare = BARE[(z.look || 0) % 6]; o.onHead = w => { show(AP.dead.part('bucket'), w); if (z.arm < z.max * 0.6) show(AP.dead.part('dent'), w); }; }
     if (k === 'digger') { const lx = z.px + f * 12, ly = z.py - 38; o.over = null; if (Lumen.lamp) Lumen.lamp(lx + f * 26, ly + 4, 70, '#ffeab0', 0.7); glowEye(lx, ly - 2, 13, '#fff0b8', 0.7); }
     o.x -= f * (z.rec || 0) * 0; o.lean += (z.rec || 0) * f * 0.6; o.x += (z.rec || 0) * 7;
     puppet(o);
   }
-  function puppetAt(o) { const L = o.L; ctx.save(); const save = o; save.x = 0; save.y = 0; save.f = 1; save.s = 1; puppet(save); ctx.restore(); }
 
   /* ---------- crows ---------- */
   function bird(x, y, f, s, flap, flash, rot, open) {
@@ -106,9 +85,9 @@ const ZFC = (() => {
     ctx.save(); ctx.translate(z.px, z.py); ctx.scale(z.face * 0.94, 0.94); const pitch = run ? Math.sin(ph * 2) * 0.07 : z.st === 'leap' ? -0.35 + z.s : daz ? 0.05 : aim ? 0.08 : 0; ctx.translate(0, -26 - bob); ctx.rotate(pitch); if (aim) ctx.translate(-4 - Math.sin(z.s * 20) * 0.8, 0);
     const lg = (x, k, v) => { const q = going ? Math.sin(ph * (run ? 2 : 3) + k * 1.7) * (run ? 0.85 : 0.45) : daz ? (k % 2 ? 0.3 : -0.3) : aim && k === 1 ? Math.sin(z.s * 14) * 0.6 - 0.2 : z.st === 'leap' ? (x > 0 ? -0.7 : 0.8) : 0; ctx.save(); ctx.translate(x, 3); ctx.rotate(q); S('leg', v); ctx.restore(); };
     lg(22, 0, w || 'd'); lg(-28, 2, w || 'd'); ctx.save(); ctx.scale(1, 1 + Math.sin(z.t * 3) * 0.012); S('body', w); ctx.restore(); lg(30, 1, w); lg(-36, 3, w);
-    ctx.save(); ctx.translate(34, -14); ctx.rotate(run ? 0.34 : aim ? 0.42 : daz ? 0.5 + Math.sin(z.t * 4) * 0.12 : Math.sin(z.t * 2) * 0.05); S('head', w); if (aim && Math.random() < 0.3) FX.smoke(z.px + z.face * 74, z.py - 26, 1, 'rgba(240,240,255,0.5)', 5); ctx.restore();
-    if (daz) { ctx.fillStyle = '#ffe08a'; for (let i = 0; i < 5; i++) { const q = t * 4 + i * 1.257; star(46 + Math.cos(q) * 24, -48 + Math.sin(q) * 7, 6); } }
-    ctx.restore(); glowEye(z.px + z.face * 46, z.py - 40 - bob, 16, '#ff6a4a', run ? 0.8 : 0.45);
+    ctx.save(); ctx.translate(34, -14); ctx.rotate(run ? 0.34 : aim ? 0.42 : daz ? 0.5 + Math.sin(z.t * 4) * 0.12 : Math.sin(z.t * 2) * 0.05); S('head', w); if (aim && Math.random() < 0.2) ZFE.puff(z.px + z.face * 76, z.py - 24, 1, 'white', 6, { dir: z.face }); ctx.restore();
+    if (daz) for (let i = 0; i < 4; i++) { const q = t * 4 + i * 1.571, X = 46 + Math.cos(q) * 24, Y = -46 + Math.sin(q) * 7; ZFE.star(X, Y, 6.6, q, ZFE.INK, 5, 0.46); ZFE.star(X, Y, 4.8, q, '#e8c878', 5, 0.46); }   // (he sees stars: shoot now)
+    ctx.restore(); if (run) glowEye(z.px + z.face * 46, z.py - 42 - bob, 15, '#ff6a4a', 0.5);
   }
 
   /* ---------- the Grave Worm ---------- */
@@ -120,7 +99,7 @@ const ZFC = (() => {
     for (let i = 0; i < 9; i++) { const q = i / 9.4, [a, b] = at(q), [a2, b2] = at(q + 0.05), k = 1.04 - q * 0.16 + Math.sin(t * 5 - i) * 0.03; ctx.save(); ctx.translate(a, b); ctx.rotate(Math.atan2(a2 - a, b - b2)); ctx.scale(k, k); show(AP.dead.big('worm', 'seg', i % 3), w); ctx.restore(); }
     const [a, b] = at(1); ctx.save(); ctx.translate(a, b); ctx.rotate(Math.sin(t * 2.1) * 0.16 + bite * z.face * 0.5); const m = 1 + bite * 0.2 + Math.sin(t * 6) * 0.03; ctx.scale(m, m); show(AP.dead.big('worm', 'maw'), w); ctx.restore(); ctx.restore();
     ctx.save(); ctx.translate(x, gy + 1); ctx.scale(1.05, 0.62); show(AP.dead.big('worm', 'mound')); ctx.restore();   // (the earth it has thrown up)
-    glowEye(a, b - 8, 46, '#ff5a7a', 0.3);
+    Lumen.lamp(a, b - 6, 90, '#ff9a7a', 0.4);
   }
 
   /* ---------- the Crow Queen ---------- */
@@ -130,7 +109,7 @@ const ZFC = (() => {
     const wing = (x, yy, v, far) => { ctx.save(); ctx.translate(x, yy); if (sit) { ctx.rotate(-2.0 + (far ? 0.14 : 0)); ctx.scale(0.72, 0.72); } else { ctx.rotate((fl > 0 ? 0 : 3.14) + (far ? 0.4 : -0.35) + fl * 0.35 * (fl > 0 ? 1 : -1)); ctx.scale(fl > 0 ? 1 : -1, 0.35 + 0.65 * Math.abs(fl)); } S('wing', v); ctx.restore(); };
     wing(-2, -10, w || 'd', true); for (const x of [6, -6]) { ctx.save(); ctx.translate(x, 17); S('foot', x > 0 ? w || 'd' : w); ctx.restore(); } S('body', w);
     ctx.save(); ctx.translate(28, -14); ctx.rotate((sit ? 0.36 : 0) + Math.sin(z.t * 2.4) * 0.07); ctx.save(); ctx.translate(14, 5); ctx.rotate(open * 0.55); S('jaw', w); ctx.restore(); S('head', w); ctx.restore(); wing(-4, -6, w, false); ctx.restore();
-    glowEye(z.px + z.face * 36, y - 20, 18, '#ff5a5a', 0.55); if (!sit && Math.random() < 0.05) FX.leaves(z.px, y, 1, ['#35304c', '#26223a']);
+    if (!sit && Math.random() < 0.05) ZFE.feathers(z.px, y, 1);
   }
 
   /* ---------- all of them ---------- */
@@ -142,9 +121,9 @@ const ZFC = (() => {
   // those that fell: thrown back, loose, then dust
   function ghost(g, dt) {
     g.t += dt; const life = g.boss ? 2.6 : 1.9, half = 9;
-    if (!g.rest) { g.vy += 1050 * dt; const nx = g.x + g.vx * dt; if (!ZFK.cellAt(Math.floor((nx + Math.sign(g.vx) * half) / T), Math.floor((g.y - 8) / T))) g.x = nx; else g.vx *= -0.3; g.y += g.vy * dt; g.rot += g.vr * dt; const r = Math.floor(g.y / T); if (g.vy > 0 && g.y < ZF.H && ZFK.cellAt(Math.floor(g.x / T), r)) { g.y = r * T; if (g.vy > 220) { FX.dust(g.x, g.y, 0, 5); g.vy *= -0.32; g.vx *= 0.5; g.vr *= 0.4; } else { g.rest = true; g.goal = (Math.round((g.rot - 1.57) / 3.1416) * 3.1416 + 1.57); } } }
+    if (!g.rest) { g.vy += 1050 * dt; const nx = g.x + g.vx * dt; if (!ZFK.cellAt(Math.floor((nx + Math.sign(g.vx) * half) / T), Math.floor((g.y - 8) / T))) g.x = nx; else g.vx *= -0.3; g.y += g.vy * dt; g.rot += g.vr * dt; const r = Math.floor(g.y / T); if (g.vy > 0 && g.y < ZF.H && ZFK.cellAt(Math.floor(g.x / T), r)) { g.y = r * T; if (g.vy > 220) { ZFE.puff(g.x, g.y - 3, 3, 'dust', 8, { wide: 12 }); g.vy *= -0.32; g.vx *= 0.5; g.vr *= 0.4; } else { g.rest = true; g.goal = (Math.round((g.rot - 1.57) / 3.1416) * 3.1416 + 1.57); } } }
     else { g.vx *= Math.exp(-dt * 8); g.rot += (g.goal - g.rot) * Math.min(1, dt * 12); }
-    const u = clamp((g.t - life + 0.6) / 0.6, 0, 1); if (u > 0 && Math.random() < 0.5) FX.smoke(g.x + (Math.random() - 0.5) * 24, g.y - 8, 1, g.boss ? 'rgba(150,120,130,0.6)' : 'rgba(150,160,140,0.5)', 7);
+    const u = clamp((g.t - life + 0.6) / 0.6, 0, 1); if (u > 0 && Math.random() < 0.3) ZFE.puff(g.x + (Math.random() - 0.5) * 26, g.y - 8, 1, 'rot', g.boss ? 15 : 9);
     ctx.save(); ctx.globalAlpha = 1 - u; const L = KIND[g.kind] || LOOK[(g.look || 0) % 6], w = Math.sin(g.t * 14) * (g.rest ? 0.1 : 1), z = { kind: g.kind, px: g.x, py: g.y, face: g.face, t: g.t, id: g.id, look: g.look, flash: g.t < 0.07 ? 1 : 0, rec: 0 };
     if (g.kind === 'crow') bird(g.x, g.y - 6, g.face, 1.1, Math.sin(g.t * 20) * (g.rest ? 0.1 : 1), z.flash, g.rot * g.face, true);
     else if (g.kind === 'tusk' || g.kind === 'queen') { ctx.translate(g.x, g.y - 20); ctx.rotate(g.rest ? g.goal > 0 ? 3.14 : -3.14 : g.rot * 0.5); ctx.translate(-g.x, -g.y + 20); if (g.kind === 'tusk') tusk(Object.assign(z, { st: 'dazed', s: 0 }), g.t); else queen(Object.assign(z, { st: 'glide', s: 0 }), g.t); }
@@ -154,5 +133,5 @@ const ZFC = (() => {
   }
   // every picture they are made of, for the painters
   function later() { for (const L of [...LOOK, ...Object.values(KIND)]) for (const n of ['head', 'jaw', 'chest', 'upper', 'fore', 'thigh', 'shin', 'shoe']) AP.dead.part(n, L); for (const L of BARE) AP.dead.part('head', L); for (const n of ['bucket', 'dent', 'crowBody', 'crowHead', 'crowWing']) AP.dead.part(n); for (const n of ['body', 'head', 'leg']) AP.dead.big('boar', n); for (const k of [0, 1, 2]) AP.dead.big('worm', 'seg', k); for (const n of ['maw', 'mound']) AP.dead.big('worm', n); for (const n of ['body', 'head', 'jaw', 'wing', 'foot']) AP.dead.big('queen', n); }
-  return { draw, ghost, puppet, later, LOOK, KIND, bird, pumpkin, show, tone, solid, solidTri, line, dot, oval, tint, glowEye, INK, trace };
+  return { draw, ghost, puppet, later, LOOK, KIND, bird, pumpkin, show, tone, glowEye };
 })();

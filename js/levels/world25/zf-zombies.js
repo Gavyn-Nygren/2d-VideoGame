@@ -88,7 +88,7 @@ const ZFZ = (() => {
       z.px = a.x0 + (a.x1 - a.x0) * u; z.py = a.y0 + (a.y1 - a.y0) * u - Math.sin(u * Math.PI) * a.h; z.spin = u * 9;
       if (u >= 1 || (u > 0.5 && zSolid(col(z.px), Math.floor((z.py - 2) / T)))) {
         z.spin = 0; z.cx = col(z.px); let y = Math.floor((z.py - 2) / T); while (y > 0 && zSolid(z.cx, y)) y--;
-        z.cy = y; z.py = (y + 1) * T; z.act = null; z.stagger = 0.9; FX.dust(z.px, z.py, 0, 10); fxShake(0.1); Sfx.play('zombiefortThud');
+        z.cy = y; z.py = (y + 1) * T; z.act = null; z.stagger = 0.9; ZFE.puff(z.px, z.py - 3, 6, 'dust', 9, { wide: 14 }); fxShake(0.1); Sfx.play('zombiefortThud');
       }
       return;
     } else if (a.type === 'move') {
@@ -101,7 +101,7 @@ const ZFZ = (() => {
       if (u >= 1) {
         z.cx = a.tx; z.cy = a.ty; z.px = x1; z.py = y1; z.act = null;
         if (a.kind === 'jump') puff(x1, y1, 3, 'rgba(255,255,255,0.4)');
-        if (z.kind === 'behemoth') { fxShake(0.05); if (z.boss) FX.dust(x1, y1, 0, 4); Sfx.play('zombiefortStep'); }
+        if (z.kind === 'behemoth') { fxShake(0.05); if (z.boss) ZFE.puff(x1, y1 - 3, 3, 'dust', 11, { wide: 18 }); Sfx.play('zombiefortStep'); }
       }
     }
     if (z.act === a && a.type !== 'move') { z.px = z.cx * T + T / 2 + (a.type === 'dig' ? Math.sin(z.t * 30) * 1.5 : 0); z.py = (z.cy + 1) * T; }
@@ -111,7 +111,7 @@ const ZFZ = (() => {
   function fuse(st, z, dt) { z.fuse = (z.fuse || 0) + dt; z.px = z.cx * T + T / 2 + Math.sin(z.t * 60) * 1.4; if (z.fuse > 1.1) { z.hp = 0; blow(st, z, true); } }
   function blow(st, z, own) { // the pumpkin goes off: blocks near it, zombies and players too
     const x = z.px, y = z.py - 18; z.gone = true;
-    FX.boom(x, y, 0.8); Sfx.play('zombiefortBoom'); st.fx.push({ k: 'pumpkin', x, y });
+    ZFE.burst(x, y, 0.8); Sfx.play('zombiefortBoom'); st.fx.push({ k: 'pumpkin', x, y });
     for (let cy = z.cy - 2; cy <= z.cy + 1; cy++) for (let cx = z.cx - 2; cx <= z.cx + 2; cx++) {
       const d = Math.hypot(cx * T + 15 - x, cy * T + 15 - y), c = cellAt(cx, cy);
       if (c && c.by >= 0 && d < 74) crack(st, cx, cy, (own ? 8 : 3) * z.digK * (1 - d / 130), z, true);
@@ -167,7 +167,7 @@ const ZFZ = (() => {
       if (!hit && Math.hypot(HX - g.x, HY - 36 - g.y) < 26) { ZFG.heartHit(st, 4); hit = true; }
       const cx = Math.floor(g.x / T), cy = Math.floor(g.y / T), c = !hit && cellAt(cx, cy);
       if (c) { if (c.by >= 0) crack(st, cx, cy, 2.2 * g.dps, null, true); hit = true; }
-      if (hit) { st.goo.splice(i, 1); FX.splash(g.x, g.y, 0.6, '#a8d84a'); st.fx.push({ k: 'slime', x: g.x, y: g.y }); Sfx.play('zombiefortSplat'); }
+      if (hit) { st.goo.splice(i, 1); ZFE.drops(g.x, g.y, 9); ZFE.puff(g.x, g.y, 2, 'slime', 8); st.fx.push({ k: 'slime', x: g.x, y: g.y }); Sfx.play('zombiefortSplat'); }
     }
   }
 
@@ -180,7 +180,7 @@ const ZFZ = (() => {
     z.s += dt; const w = 50, h = 38, dir = HX > z.px ? 1 : -1, near = Math.abs(HX - z.px) < 64 && z.py <= HY + 4;
     if (z.st !== 'leap') { // he has weight
       const under = [Math.floor((z.px - 16) / T), Math.floor((z.px + 16) / T)], r = Math.floor((z.py + 1) / T), on = under.some(c => zSolid(c, r)) && z.vy >= 0;
-      if (on) { if (z.vy > 300) { FX.dust(z.px, z.py, 0, 8); fxShake(0.12); Sfx.play('zombiefortThud'); if (z.st === 'charge') { to(z, 'dazed'); ZFG.news(st, 'Old Tusk fell in a hole!'); } } z.vy = 0; z.py = r * T; } else { z.vy = Math.min(760, (z.vy || 0) + 1500 * dt); z.py += z.vy * dt; }
+      if (on) { if (z.vy > 300) { ZFE.puff(z.px, z.py - 3, 5, 'dust', 9, { wide: 12 }); fxShake(0.12); Sfx.play('zombiefortThud'); if (z.st === 'charge') { to(z, 'dazed'); ZFG.news(st, 'Old Tusk fell in a hole!'); } } z.vy = 0; z.py = r * T; } else { z.vy = Math.min(760, (z.vy || 0) + 1500 * dt); z.py += z.vy * dt; }
     }
     z.vy = z.vy || 0;
     if (z.st === 'in') { // comes trotting up
@@ -193,21 +193,21 @@ const ZFZ = (() => {
         z.did = true;
         for (let y = Math.floor((z.py - h + 2) / T); y <= Math.floor((z.py - 2) / T); y++) for (let x = Math.floor((z.px - w / 2) / T); x <= Math.floor((z.px + w / 2 - 0.01) / T); x++) if (zSolid(x, y)) crack(st, x, y, 9 * z.digK, z);
       }
-      if (Math.random() < dt * 9) FX.dust(z.px - dir * 18, z.py, -dir, 2); if (z.s > 1.05) { to(z, 'charge'); z.vx = 0; Sfx.play('zombiefortBoar'); } }
+      if (Math.random() < dt * 9) ZFE.puff(z.px - dir * 18, z.py - 3, 1, 'dust', 8, { dir: -dir }); if (z.s > 1.05) { to(z, 'charge'); z.vx = 0; Sfx.play('zombiefortBoar'); } }
     else if (z.st === 'charge') {
       z.vx = Math.min(470, (z.vx || 0) + 900 * dt); const x = z.px + z.face * z.vx * dt, b = ahead(x + z.face * 4, z.py, w, h, z.face);
-      if (Math.random() < dt * 24) FX.dust(z.px - z.face * 22, z.py, -z.face, 2);
-      if (near) { ZFG.heartHit(st, 9 * z.dps / 9, z); FX.hit(z.px + z.face * 28, z.py - 20, { k: 1.2, col: '#ff9ab0', dir: z.face > 0 ? 0 : 3.14 }); to(z, 'dazed'); z.short = true; }
+      if (Math.random() < dt * 24) ZFE.puff(z.px - z.face * 22, z.py - 4, 1, 'dust', 13, { dir: -z.face });
+      if (near) { ZFG.heartHit(st, 9 * z.dps / 9, z); ZFE.nick(z.px + z.face * 28, z.py - 20, z.face > 0 ? 0 : 3.14, 2, '#eba9b8'); to(z, 'dazed'); z.short = true; }
       else if (b) {
         const cx = b[0], k = clamp(z.vx / 470, 0.3, 1), r0 = Math.floor((z.py - 2) / T);
         for (let y = r0 - 2; y <= r0; y++) { const c = cellAt(cx, y); if (c) crack(st, cx, y, (c.by >= 0 ? 9 : 14) * z.digK * k, z); }
-        FX.hit(z.px + z.face * 30, z.py - 20, { k: 0.8 + k, dir: z.face > 0 ? 0 : 3.14 }); Sfx.play('zombiefortThud'); to(z, 'dazed');
+        ZFE.nick(z.px + z.face * 30, z.py - 20, z.face > 0 ? 0 : 3.14, 1.4 + k); Sfx.play('zombiefortThud'); to(z, 'dazed');
       } else if (z.s > 3) to(z, 'back'); else z.px = clamp(x, 30, ZF.W - 30);
     } else if (z.st === 'dazed') { if (z.s > (z.short ? 1.3 : 2.5)) { z.short = false; to(z, z.py > ZF.surf[col(z.px)] * T + 8 ? 'leap' : 'back'); } }
     else if (z.st === 'back') { z.face = dir; const x = z.px - dir * 130 * dt; if (z.s > 1.25 || ahead(x - dir * 4, z.py, w, h, -dir) || x < 40 || x > ZF.W - 40) to(z, 'aim'); else z.px = x; }
     else if (z.st === 'leap') { // out of the pit he fell into
       if (!z.did) { z.did = true; z.l = [z.px, z.py, clamp(z.px + dir * 66, 30, ZF.W - 30)]; z.l[3] = surfY(col(z.l[2])); z.face = dir; Sfx.play('zombiefortBoar'); }
-      const u = Math.min(1, z.s / 0.75), l = z.l; z.px = l[0] + (l[2] - l[0]) * u; z.py = l[1] + (l[3] - l[1]) * u - Math.sin(u * Math.PI) * 70; if (u >= 1) { FX.dust(z.px, z.py, 0, 9); fxShake(0.14); z.vy = 0; to(z, 'aim'); }
+      const u = Math.min(1, z.s / 0.75), l = z.l; z.px = l[0] + (l[2] - l[0]) * u; z.py = l[1] + (l[3] - l[1]) * u - Math.sin(u * Math.PI) * 70; if (u >= 1) { ZFE.puff(z.px, z.py - 3, 6, 'dust', 12, { wide: 26 }); fxShake(0.14); z.vy = 0; to(z, 'aim'); }
     }
     at(z);
   }
@@ -223,15 +223,15 @@ const ZFZ = (() => {
       }
       const d = z.goal - z.px, v = 175 * dt; z.face = d > 0 ? 1 : -1;
       if (Math.abs(d) > v) z.px += Math.sign(d) * v; else { z.px = z.goal; to(z, 'warn'); Sfx.play('zombiefortRumble'); }
-      z.py = groundY(z.px); if (Math.random() < dt * 22) FX.dust(z.px + R(-14, 14), z.py, 0, 1); if (Math.random() < dt * 5) fxShake(0.05);
-    } else if (z.st === 'warn') { fxShake(0.06); if (Math.random() < dt * 30) FX.dust(z.px + R(-20, 20), z.py, 0, 2); if (z.s > 1.15) { to(z, 'out'); z.hid = false; FX.shards(z.px, z.py - 6, 14, ['#7a5034', '#94643f', '#5c3a24'], 420); Sfx.play('zombiefortWorm'); fxShake(0.3); } }
+      z.py = groundY(z.px); if (Math.random() < dt * 22) ZFE.puff(z.px + R(-14, 14), z.py - 2, 1, 'dust', 7); if (Math.random() < dt * 5) fxShake(0.05);
+    } else if (z.st === 'warn') { fxShake(0.06); if (Math.random() < dt * 30) FX.dust(z.px + R(-20, 20), z.py, 0, 2); if (z.s > 1.15) { to(z, 'out'); z.hid = false; ZFE.bits(z.px, z.py - 6, 'dirt', 12, 330); ZFE.puff(z.px, z.py - 8, 7, 'dust', 16, { wide: 34, up: 3 }); Sfx.play('zombiefortWorm'); fxShake(0.3); } }
     else if (z.st === 'out') {
       if (z.s > 0.4 && !z.did) {
         z.did = true; const c0 = col(z.px), r = ZF.surf[c0]; let n = 0;
         for (let c = c0 - 1; c <= c0 + 1; c++) for (let y = r - 6; y <= r; y++) { const q = cellAt(c, y); if (q && q.by >= 0) { crack(st, c, y, (c === c0 ? 11 : 6) * z.digK, z, true); n++; } }
         if (Math.abs(HX - z.px) < 112) ZFG.heartHit(st, 9 * z.dps / 9, z);
         for (const p of G.players) if (p.alive && Math.abs(p.x + p.w / 2 - z.px) < 46 && z.py - p.y < 190) ZFG.hurtPlayer(st, p, 22, z.px, 1.3);
-        FX.hit(z.px, z.py - 40, { k: n ? 1.4 : 0.8, dir: 1.57 }); Sfx.play('zombiefortThud');
+        ZFE.nick(z.px, z.py - 40, 1.57, n ? 2.4 : 1.4); Sfx.play('zombiefortThud');
       }
       if (z.s > 4.6) to(z, 'sink');
     } else if (z.st === 'sink') { if (z.s > 0.6) { if (Math.random() < 0.34) z.side = -z.side; to(z, 'dig'); } }
@@ -261,7 +261,7 @@ const ZFZ = (() => {
       const e = st.eggs[i]; e.t += dt; e.vy += 620 * dt; e.x += e.vx * dt; e.y += e.vy * dt; const cx = Math.floor(e.x / T), cy = Math.floor((e.y + 8) / T); let hit = e.y > ZF.H || !!cellAt(cx, cy) || inHeart(cx, cy);
       for (const p of G.players) if (p.alive && Math.hypot(p.x + p.w / 2 - e.x, p.y + p.h / 2 - e.y) < 22) hit = true;
       if (!hit) continue;
-      st.eggs.splice(i, 1); FX.boom(e.x, e.y, 0.45); Sfx.play('zombiefortBoom');
+      st.eggs.splice(i, 1); ZFE.burst(e.x, e.y, 0.45, 'slime'); Sfx.play('zombiefortBoom');
       for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) crack(st, x, y, (x === cx && y === cy ? 5 : 2) * e.k, null, true);
       for (const p of G.players) if (p.alive && Math.hypot(p.x + p.w / 2 - e.x, p.y + p.h / 2 - e.y) < 48) ZFG.hurtPlayer(st, p, 14, e.x, 0.9);
       if (Math.hypot(HX - e.x, HY - 34 - e.y) < 46) ZFG.heartHit(st, 5);
@@ -274,7 +274,7 @@ const ZFZ = (() => {
       for (let y = a.ty - 1; y <= a.ty + 1; y++) { const c = cellAt(a.tx, y); if (c && (y === a.ty || c.by >= 0)) crack(st, a.tx, y, (y === a.ty ? 12 : 7) * z.digK, z); }
       if (a.tx !== z.cx) crack(st, a.tx + z.face, a.ty, 5 * z.digK, z, true);
       for (const p of G.players) if (p.alive && Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - (z.py - 20)) < 74) ZFG.hurtPlayer(st, p, 20, z.px, 1.4);
-      FX.hit(x, a.ty * T + 15, { k: 1.4, dir: z.face > 0 ? 0 : 3.14 }); FX.ring(x, z.py - 8, 80, '#ffe9b0', 5, 0.4); Sfx.play('zombiefortThud');
+      ZFE.nick(x, a.ty * T + 15, z.face > 0 ? 0 : 3.14, 2.4); ZFE.ring(x, z.py - 8, 70, '#e8d2a4', 0.4); Sfx.play('zombiefortThud');
     }
     if (a.t > 1.3) z.act = null;
   }
@@ -311,7 +311,7 @@ const ZFZ = (() => {
   function hurt(st, z, dmg, by, ang = 0, push = 1) {
     if (z.hp <= 0 || z.hid) return;
     const w = weak(z); dmg *= w; z.flash = 0.12; z.lastBy = by; z.rec = clamp(Math.cos(ang) * 0.5 * push, -0.7, 0.7);
-    if (z.arm > 0) { z.arm -= dmg; FX.sparks(z.px + z.face * 6, z.py - 30, 4, '#ffe9b0'); Sfx.play('zombiefortTonk', by >= 0 ? by : 0); if (z.arm <= 0) { st.fx.push({ k: 'bucket', x: z.px, y: z.py - 34, a: ang }); z.stagger = 0.35; } return; }
+    if (z.arm > 0) { z.arm -= dmg; ZFE.sparks(z.px + z.face * 6, z.py - 30, 5, '#f3dfa8'); Sfx.play('zombiefortTonk', by >= 0 ? by : 0); if (z.arm <= 0) { st.fx.push({ k: 'bucket', x: z.px, y: z.py - 34, a: ang }); z.stagger = 0.35; } return; }
     z.hp -= dmg;
     if (!z.boss) z.stagger = Math.max(z.stagger || 0, z.kind === 'brute' ? 0.06 : 0.12);
     st.fx.push({ k: 'hit', x: z.px, y: mid(z), a: ang, w, kind: z.kind });
@@ -327,7 +327,7 @@ const ZFZ = (() => {
     if (z.kind === 'bomber' && !z.gone) blow(st, z, false);
     st.ghosts.push(ragdoll(z, ang, push)); if (st.ghosts.length > 40) st.ghosts.shift();
     Sfx.play('zombiefortDown', by >= 0 ? by : 0);
-    if (z.boss) { st.stats.bosses++; st.bossDown = 0.01; st.show = { x: z.px - 260, y: z.py - 230, w: 520, h: 300, t: 1.5 }; FX.boom(z.px, mid(z), 1.4); Sfx.play('zombiefortBossDown'); ZFG.news(st, zt.boss + ' is down! +' + zt.coins + ' coins'); }
+    if (z.boss) { st.stats.bosses++; st.bossDown = 0.01; st.show = { x: z.px - 260, y: z.py - 230, w: 520, h: 300, t: 1.5 }; ZFE.burst(z.px, mid(z), 1.4); Sfx.play('zombiefortBossDown'); ZFG.news(st, zt.boss + ' is down! +' + zt.coins + ' coins'); }
   }
   return { spawn, rect, mid, tick, hurt, crack, gooTick, eggTick, SIZE, col, weak, groundY, blow };
 })();

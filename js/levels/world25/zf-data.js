@@ -25,7 +25,7 @@ const ZF = {
   holdBuild: 0.26, buildRep: 0.2, holdBuy: 0.45, stoneHits: 3,
   start: { dirt: 10, wood: 10, stone: 0, iron: 0, coins: 10 },
   kinds: {
-    dirt: { hp: 2, next: 'wood', name: 'Dirt' }, wood: { hp: 5, next: 'stone', name: 'Wood' },
+    dirt: { hp: 2, next: 'wood', name: 'Sandbag' }, wood: { hp: 5, next: 'stone', name: 'Wood' },
     stone: { hp: 10, next: 'metal', name: 'Stone' }, metal: { hp: 20, next: 'crystal', name: 'Metal', coins: 6 },
     crystal: { hp: 40, name: 'Crystal', coins: 14 },
     turret: { hp: 10, name: 'Turret' }, bed: { hp: Infinity, name: 'Bedrock' },
