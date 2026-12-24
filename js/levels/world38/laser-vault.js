@@ -756,7 +756,7 @@
         P.target = s.target; P.spot = s.spot;
         if (isRun) {
           if (b && b.done) P.to = s.x1 + 20;
-          else if (!open) { P.to = s.wait; P.why = 'waitOpen'; P.wait = true; }
+          else if (!open && !(b && beyond(st, s, a))) { P.to = s.wait; P.why = 'waitOpen'; P.wait = true; }
           else { P.to = b ? b.x : s.x1 + 20; P.why = b ? 'button' : 'under'; if (b && Math.abs(a.x - b.x) < 12) P.act = 'tap'; }
         } else {
           const done = b ? b.done : o.x > s.x1 + 14;
@@ -787,6 +787,8 @@
     }
     return out;
   }
+  // the runner got through what the mirror holds open and it closed again behind them: on to the button, not back through the beams
+  const beyond = (st, s, a) => { const t = s.target || {}, L = st.L; return t.curt != null ? a.x > L.curt[t.curt].x1 + S.hw : t.grid != null ? a.x > s.zone[1] : t.door != null && a.x > L.doors[t.door].x + S.hw; };
   function holdOpen(st, s) {
     const L = st.L;
     if (!s.target) { const m = st.ag[st.mirId]; return m.mirror && st.tr.caught.has(s.feed) && Math.abs(m.x - s.spot) < 10 && m.tilt === s.tilt; }
@@ -821,6 +823,9 @@
       const jAt = by && by.pose === 'jump' ? (by.x0 + by.x1) / 2 - S.run * (S.jumpV / S.grav) : q.jumpAt;
       if ((q.why === 'jump' || by && by.pose === 'jump') && a.x > jAt - 48 && a.x < jAt + 30) { say('jump', 'Jump'); continue; }
       if (q.why === 'swap') { const d = st.L.dia.ped - a.x; if (Math.abs(d) < 46) say('act', a.id ? 'Hold: swap' : 'Hold: lift'); else say(d > 0 ? 'right' : 'left', 'The diamond!'); continue; }
+      // (whoever has run past the spot where they are needed is told to come back)
+      const at = a.id ? (['button', 'turn', 'lever', 'waitOpen'].includes(q.why) ? q.to + S.reach : null) : q.why === 'hold' || q.why === 'aim' ? q.spot + 18 : null; if (at == null || a.x <= at) a.pastT = null; else if (a.pastT == null) a.pastT = G.time;
+      if (a.pastT != null && G.time - a.pastT > 1.2 && !a.mirror) { say('left', q.why === 'button' ? 'To the button' : 'Go back'); continue; }
       if (a.id === 0) {
         if (q.why === 'hold' || q.why === 'aim') { const E = st.eye; if (E && E.on && !E.dead && E.tgt === 0 && E.ph === 'wind' && !a.mirror) say('act', 'Mirror!'); else if (!a.mirror && (Math.abs(a.x - q.spot) < 16 || q.why === 'hold' && a.x > q.spot - 95 && a.x < q.spot)) say('act', 'Hold: mirror'); /* (up before the beam is reached) */ else if (a.mirror && q.tilt != null && a.tilt !== q.tilt) say(q.tilt > a.tilt ? 'jump' : 'down', 'Tilt'); }
         else if (q.why === 'through' && Math.abs(a.x - q.spot) < 95) { if (a.mirror) say('right', 'Walk on'); else say('act', 'Hold: mirror'); } // (with the glass up, out from under the beam)
