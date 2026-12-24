@@ -351,16 +351,17 @@ Object.assign(VDV, {
   // the mountain as it is on the level's card (js/previews/world20.js)
   PREVIEW: { cols: ['#3a2c3e', '#5a4350', '#83645f', '#b58a6c', '#e8b984'], ink: '#231a26', hot: 1, plume: { lite: '#f0c090', mid: '#a5786c', dark: '#5f4854', ink: '#2c2230' } },
   KEEP: 16,
-  // the picture of strip i of a view (-1: its sky), painted in the background. null while it is on its way
+  // the picture of strip i of a view (-1: its sky), painted in the background. null while it is on its way. later: it is not up
+  // yet ('next': but it comes next, so the painters do it before whatever stands further on)
   pic(name, i, later) {
     const S = this.sets[name], sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = name + '|' + i + '|' + sc, q = this.kept.get(key); if (q) { q.at = Pictures.frame; return q.cv; }
     const L = i < 0 ? {} : S.strips[i], w = i < 0 ? W : Math.round(W * (L.w || 1.6)), top = L.top || 0, make = () => Backdrop.pic(w, H + top, sc, c => { c.translate(0, top); if (i < 0) this.at(0, S.sky)(c, w, H); else L.paint(c, w, H, Brush.rng(301 + i * 41), (x, half, fn) => Brush.wrap(w, x, half, fn)); });
-    const far = Quill.on() && !Quill._whole ? Painters.ask('L|vdv|' + key, make, null, !!later) : false; if (far === true) return null; if (!far && later && Pictures.frame % 8) return null; // (nobody paints it for us: one now and then)
+    const far = Quill.on() && !Quill._whole ? Painters.ask('L|vdv|' + key, make, null, later === true) : false; if (far === true) return null; if (!far && later && Pictures.frame % 8) return null; // (nobody paints it for us: one now and then)
     const cv = Pictures.still(far || make()) || far; if (!Pictures.more(this.kept.size, this.KEEP)) { let old = null; for (const [k, v] of this.kept) if (v.at < Pictures.frame - 90 && (!old || v.at < old[1].at)) old = [k, v]; if (old) { this.kept.delete(old[0]); Pictures.free(old[1].cv); } }
     this.kept.set(key, { cv, at: Pictures.frame }); return cv;
   },
   // the view that comes next: ask for it while it is still behind the pier
-  ahead(name) { const S = this.sets[name]; for (let i = -1; i < S.strips.length; i++) if (!this.pic(name, i, true) && !Painters.on) return; },
+  ahead(name) { const S = this.sets[name]; for (let i = -1; i < S.strips.length; i++) if (!this.pic(name, i, 'next') && !Painters.on) return; },
   // one view. camX: how far one has come, up: how far it sinks because one has climbed. o: { dusk, wash }
   draw(name, camX, up, o = {}) {
     const S = this.sets[name], t = reduceMotion ? 0 : G.clock, m = ctx.getTransform(), big = Math.abs(m.e) + Math.abs(m.f) > 1 ? 1.03 : 1, sky = this.pic(name, -1); ctx.save(); if (big > 1) { ctx.translate(W / 2, H / 2); ctx.scale(big, big); ctx.translate(-W / 2, -H / 2); } // (a hair larger while the picture shakes, so its edges never show)
