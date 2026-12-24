@@ -14,7 +14,7 @@ const SLKDraw = {
   },
   back(st) {
     if (!st || !st.e) return false; const N = ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'], r = Math.max(0, st.room), w = st.sc || (st.sc = N.map((q, i) => i === r ? 1 : 0)), dt = Math.max(0, G.clock - (st.scT || G.clock)), k = Math.min(1, dt * 1.6); st.scT = G.clock;
-    if (w[r] < 1) w[r] = Math.min(1, w[r] + k); let lo = r; while (lo > 0 && w[r] < 1 && w[lo] < 1) lo--; const y = Math.max(st.e[0].y, st.e[1].y) * 0.4 + (st.hy = st.hy === undefined ? st.e[0].y : st.hy + ((st.e[0].y + st.e[1].y) / 2 - st.hy) * (1 - Math.exp(-dt * 3.7))) * 0.6; TOY.horizon(Math.max(y + 190, Cam.y + H / Cam.z),  () => { for (let i = lo; i <= r; i++) if (w[i] > 0) { ctx.save(); if (i > lo) ctx.globalAlpha = w[i]; Backdrop.draw(N[i]); ctx.restore(); } }); return true;
+    if (w[r] < 1 && TOY.whole(N[r])) w[r] = Math.min(1, w[r] + k); let lo = r; while (lo > 0 && w[r] < 1 && w[lo] < 1) lo--; const y = Math.max(st.e[0].y, st.e[1].y) * 0.4 + (st.hy = st.hy === undefined ? st.e[0].y : st.hy + ((st.e[0].y + st.e[1].y) / 2 - st.hy) * (1 - Math.exp(-dt * 3.7))) * 0.6; TOY.horizon(Math.max(y + 190, Cam.y + H / Cam.z),  () => { for (let i = lo; i <= r; i++) if (w[i] > 0) { ctx.save(); if (i > lo) ctx.globalAlpha = w[i]; Backdrop.draw(N[i]); ctx.restore(); } }); return true;
   },
 
   // ---------- the coil between the two

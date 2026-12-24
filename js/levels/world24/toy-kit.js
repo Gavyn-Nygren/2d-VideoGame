@@ -306,10 +306,12 @@ const TOY = {
   // for a mode's hook pictures(): what shows up only later is painted by the painters in the background as well, so that nothing is
   // painted in the middle of play. M: the mode (its drawing hooks are used); views: [x, y, zoom, set(st)]: set changes a copy of the state
   later(M, views) {
-    if (!Quill.scouting || !Painters.on) return; const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object' || o instanceof Path2D) return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
+    if (!Quill.scouting || !Painters.on) return; for (const n of G.level.def.scenes) Backdrop.get(n); /* (the skies, one ahead: Backdrop.warm) */ const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object' || o instanceof Path2D) return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
     try { for (const [x, y, z, set] of views) { const st = G.mst = copy(was[0]); G.clock = 0.3; Object.assign(Cam, { x: x - W / z / 2, y: y - H / z / 2, z, cx: x, cy: y }); if (set) set(st); for (const k of ['back', 'draw', 'drawTop']) if (M[k]) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: later: ' + k + ': ' + e.message); } } }
     finally { [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
   },
+  // is this scene painted? If not, it is asked for now, and the level keeps the one before it up a little longer
+  whole(name) { if (!Painters.on || Backdrop.cache.has(Backdrop.key(name))) return true; Backdrop.get(name); return false; },
   // ---------- helpers for levels that move and paint their heroes themselves
   // the clock and one number at the top right
   chip(label, v) { const big = hudBig() ? 1.25 : 1, s = `${fmtTime(G.time)}   ${label} ${v}`; ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(s).width + 28 * big; pill(W - HUD.right, 12, w, 28 * big, 'right'); ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; text(s, W - HUD.right - 14 * big, 12 + 14.5 * big, 14 * big, C.paper, 'right', 'body'); },

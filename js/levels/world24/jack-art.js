@@ -17,8 +17,8 @@ const JACKDraw = {
   // ---------- the room behind
   back(st) {
     if (!st || !st.box) return false; const w = st.sc || (st.sc = [1, 0, 0, 0]), up = st.rk.st === 'fly' || st.rk.st === 'land' ? clamp((JACK.Y - 350 - st.rk.y) / 420, 0, 1) : 0, want = up > 0 ? 3 : Math.max(0, st.part - 1); const k = Math.min(1, (G.clock - (st.scT || G.clock)) * (st.part === 3 ? 4 : 0.9)); st.scT = G.clock;
-    for (let i = 0; i < 3; i++) w[i] = i <= Math.min(2, want) && i > 0 ? Math.min(1, w[i] + k) : i ? Math.max(0, w[i] - k) : 1; w[3] = up;
-    const N = ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil']; let first = 0; for (let i = 0; i < 4; i++) if (w[i] >= 1) first = i; for (let i = first; i < 4; i++) if (w[i] > 0) { ctx.save(); ctx.globalAlpha = i === first ? 1 : w[i]; Backdrop.draw(N[i]); ctx.restore(); }
+    const N = ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil']; for (let i = 0; i < 3; i++) w[i] = i <= Math.min(2, want) && i > 0 ? (w[i] < 1 && TOY.whole(N[i]) ? Math.min(1, w[i] + k) : w[i]) : i ? Math.max(0, w[i] - k) : 1; w[3] = up > 0 && TOY.whole(N[3]) ? up : 0;
+    let first = 0; for (let i = 0; i < 4; i++) if (w[i] >= 1) first = i; for (let i = first; i < 4; i++) if (w[i] > 0) { ctx.save(); ctx.globalAlpha = i === first ? 1 : w[i]; Backdrop.draw(N[i]); ctx.restore(); }
     if (st.dk > 0.02 && w[2] < 1) Quill.bare(() => { ctx.fillStyle = `rgba(18,24,48,${st.dk * 0.5})`; ctx.fillRect(-20, -20, W + 40, H + 40); }); return true;
   },
 
