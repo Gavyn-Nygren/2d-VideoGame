@@ -27,7 +27,14 @@ const DEEP = Object.assign(Object.create(DPEN), {
     const S = K.S || 46, fx = K.fx || 1.25, fy = K.fy || 0.86, sd = K.seed || 3, bev = K.bev || S * 0.24, big = K.big || S * 4.4, holes = K.holes === undefined ? 0.5 : K.holes, A = S * fx, B = S * fy, M = new Map(), n2 = (x, y) => QForm.n2(x, y) - 0.5;
     const cell = (i, j) => { const k = i * 8192 + j; let v = M.get(k); if (v === undefined) { const a = hash(i * 7 + sd * 31, j * 13 + 5), b = hash(j * 11 + sd, i * 5 + 77); M.set(k, v = { i, j, x: (i + 0.5 + (j & 1) * 0.5 + ((a % 997) / 996 - 0.5) * 0.74) * A, y: (j + 0.5 + ((b % 991) / 990 - 0.5) * 0.74) * B, w: Math.pow((a >>> 11) % 1000 / 999, 2) * S * S * 0.34, h: (b >>> 10) % 1000 / 999, q: (a >>> 21) % 1000 / 999, u: (b >>> 20) % 1000 / 999 }); } return v; };
     const wx = (x, y) => x + n2(x * 0.017 + sd, y * 0.017) * S * 0.9 + n2(x * 0.06, y * 0.06 + sd) * S * 0.2, wy = (x, y) => y + n2(x * 0.015, y * 0.015 + sd * 3) * S * 0.8 + n2(x * 0.055 + sd, y * 0.055) * S * 0.2;
-    const C = [null, null, 0], find = (X, Y) => { const j0 = Math.floor(Y / B), i0 = Math.floor(X / A); let a = null, D = 1e9; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 2; i <= i0 + 1; i++) { const q = cell(i, j), dx = X - q.x, dy = Y - q.y, d = dx * dx + dy * dy - q.w; if (d < D) { D = d; a = q; } } let e = 1e9, b = null; for (let j = a.j - 2; j <= a.j + 2; j++) for (let i = a.i - 2; i <= a.i + 2; i++) { const q = cell(i, j); if (q === a) continue; const dx = X - q.x, dy = Y - q.y, d = (dx * dx + dy * dy - q.w - D) / (2 * Math.hypot(q.x - a.x, q.y - a.y)); if (d < e) { e = d; b = q; } } C[0] = a; C[1] = b; C[2] = e; return C; };
+    // (asked for every pixel, so the cells round a place and the neighbours of a boulder are kept)
+    const C = [null, null, 0], around = new Map(); let ci = NaN, cj = NaN, near = null;
+    const ring = a => { const L = []; for (let j = a.j - 2; j <= a.j + 2; j++) for (let i = a.i - 2; i <= a.i + 2; i++) { const q = cell(i, j); if (q !== a) L.push({ q, x: q.x, y: q.y, w: q.w, l: 2 * Math.hypot(q.x - a.x, q.y - a.y) }); } return (a.ring = L); };
+    const find = (X, Y) => {
+      const j0 = Math.floor(Y / B), i0 = Math.floor(X / A); if (i0 !== ci || j0 !== cj) { const k = i0 * 8192 + j0; near = around.get(k); if (!near) { near = []; for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 2; i <= i0 + 1; i++) near.push(cell(i, j)); around.set(k, near); } ci = i0; cj = j0; }
+      let a = null, D = 1e9; for (let k = 0; k < 12; k++) { const q = near[k], dx = X - q.x, dy = Y - q.y, d = dx * dx + dy * dy - q.w; if (d < D) { D = d; a = q; } }
+      const L = a.ring || ring(a); let e = 1e9, b = null; for (let k = 0; k < 24; k++) { const q = L[k], dx = X - q.x, dy = Y - q.y, d = (dx * dx + dy * dy - q.w - D) / q.l; if (d < e) { e = d; b = q.q; } } C[0] = a; C[1] = b; C[2] = e; return C;
+    };
     return {
       K, S, sd, cell, find, wx, wy,
       // [height, which boulder, how far from its rim, how deep a hole]
@@ -51,7 +58,8 @@ const DEEP = Object.assign(Object.create(DPEN), {
   bedOf(t) { const k = t.name || JSON.stringify(t.K); let L = this._beds.get(k); if (!L) this._beds.set(k, L = this.reef(t.K || {})); return L; },
   // paint a box of it, whatever has been cut out of c before. t is a look. P = the outline when it is one loose rock: it turns away at its rim
   wall(c, box, L, t, o = {}, P) {
-    const [bx, by, bw, bh] = box, n = o.n || clamp(560 / Math.max(bw, bh), 0.6, 2), w = Math.max(3, Math.ceil(bw * n) + 2), h = Math.max(3, Math.ceil(bh * n) + 2), Z = new Float32Array(w * h), E = new Float32Array(w * h), I = new Array(w * h), q = [0, null, 0, 0], sd = L.sd;
+    const T0 = Quill.raw(c).getTransform(), sc = Math.hypot(T0.a, T0.b); // (no finer than it is shown: the little pictures in the menus)
+    const [bx, by, bw, bh] = box, n = Math.min(o.n || clamp(560 / Math.max(bw, bh), 0.6, 2), Math.max(0.5, sc * 1.3)), w = Math.max(3, Math.ceil(bw * n) + 2), h = Math.max(3, Math.ceil(bh * n) + 2), Z = new Float32Array(w * h), E = new Float32Array(w * h), I = new Array(w * h), q = [0, null, 0, 0], sd = L.sd;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { L.z(bx + (x - 1) / n, by + (y - 1) / n, q); Z[i] = q[0] * n; I[i] = q[1]; E[i] = q[3]; }
     if (P) { const A = this.mask(P, [bx - 1 / n, by - 1 / n, w / n, h / n], n).A, m = Math.min(bw, bh) * n; for (const [r, k] of [[0.05, 0.5], [0.16, 0.9]]) { const B = QForm.blur(A.slice(), w, h, Math.max(1, m * r)); for (let i = 0; i < Z.length; i++) { const v = clamp(B[i] * 2 - 1, 0, 1); Z[i] += Math.sqrt(1 - (1 - v) * (1 - v)) * m * r * k * 2.2 * (o.round || 1); } } }
     QForm.blur(Z, w, h, Math.max(1, n * 0.5)); const S = QForm.blur(Z.slice(), w, h, Math.max(2, n * 8)), ramp = q2 => this._lut(this.ramp(q2, t)), T3 = (t.tints || [qMix(t.col, '#7a6a5a', 0.4), qMix(t.col, '#5f7a80', 0.35), qMix(t.col, '#b09a76', 0.32)]).map(ramp), L0 = ramp(hexOf(t.col)), X3 = (t.crust || []).map(ramp), G = t.moss && ramp(hexOf(t.moss)), much = t.much === undefined ? 0.4 : t.much, crusty = t.crusty === undefined ? 0.5 : t.crusty;
@@ -105,7 +113,7 @@ const DEEP = Object.assign(Object.create(DPEN), {
     const id = this.key + '|' + x + ',' + y + '|' + sharp, M = DEEP.pieces, CH = Crag.CH; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); return q; }
     const mid = DEEP.lookOf(this.looks((x + 0.5) * CH, (y + 0.5) * CH)), in0 = DEEP.fills(this, x * CH, y * CH, CH), kind = in0 === 2 && mid.core === 0 ? 1 : in0; if (kind !== 1) { M.set(id, q = kind === 0 ? {} : { col: hexOf(qMix(mid.deep, '#04060f', 0.2)) }); return q; }
     const make = () => { const n = Math.round((CH + 2) * sharp), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(x * CH - 1) * sharp, -(y * CH - 1) * sharp); const p = Quill.pure, a = Quill.air; Quill.pure = true; Quill.air = 0; try { DEEP.paintLand(c, this, x * CH - 1, y * CH - 1, CH + 2); } finally { Quill.pure = p; Quill.air = a; } return cv; };
-    const far = Quill._whole ? false : Painters.ask('L|deep|' + id, make, null, later); if (far === true) return null; if (!far && later) return null;
+    const far = Quill._whole ? false : Painters.ask('L|deep|' + id, make, null, later); if (far === true) return null; if (!far && (later || PV.paced && Quill.later())) return null; // (on the menus a few a frame)
     let n = 0; for (const v of M.values()) if (v.cv) n++; if (!Pictures.more(n, 26)) { if (Loading.unseen) return null; for (const [k, v] of M) if (v.cv && v.at !== Pictures.frame) { Pictures.free(v.cv); M.delete(k); break; } }
     M.set(id, q = { cv: Pictures.still(far || make()), at: Pictures.frame }); return q;
   },

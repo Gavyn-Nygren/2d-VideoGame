@@ -95,6 +95,7 @@ const ROPDraw = {
 
   top(st) {
     const t = reduceMotion ? 0 : G.clock, D = ROPD, b = st.bell, p = st.pip, e = st.eel; SEA.specks(st.dk > 0.3 ? 46 : 30, st.dk > 0.3 ? '#ffe9c0' : '#eaffff', st.dk > 0.3 ? 0.5 : 0.4); void t;
+    DEEP.splashes();
     if (st.dk > 0.01) { const H2 = [[b.x, b.y + 90, 330, '#ffe2a0', 1.1], [b.x - 130, b.y + 60, 190, '#fff0c0', 0.8], [b.x + 130, b.y + 60, 190, '#fff0c0', 0.8], [p.x, p.y, 130, '#ffe0a0', 0.8]]; if (e.mode === 'warn') H2.push([e.wx, e.ly, 130, '#ffcf8a', 0.5]); else if (e.mode !== 'sleep' && e.mode !== 'knot') H2.push([e.x, e.y, 210, '#ff9a6a', 0.9]); if (Cam.cy > 3500) H2.push([1500, 4170, 460, '#ffc24a', 1.1], [1340, 4110, 170, '#ffd08a', 0.7], [820, 4230, 220, '#ffc24a', 0.7], [2230, 4220, 220, '#ffc24a', 0.7]); for (const o of st.idols) if (!o.got && Cam.see(o.x, o.y, 80)) H2.push([o.x, o.y - 16, 90, '#ffd76a', 0.9]); if (Cam.cx > 1500) for (const y of [3300, 2900, 2500, 2100, 1700]) if (Cam.see(2200, y, 300)) H2.push([D.wallA(y) + 20, y, 200, '#ff9fe0', 0.6], [D.wallB(y - 180) - 20, y - 180, 200, '#9fe8ff', 0.6]); for (const q of H2) q[4] *= 0.3 + st.dk * 0.75; SEA.dark(st.dk, H2.filter(q => Cam.see(q[0], q[1], q[2])).slice(0, 14)); }
     if (G.mode !== 'play' || st.phase === 'dock' || st.phase === 'drop' || st.phase === 'home') return; const pl = D.plan(st), say = (id, w, s) => HUD.prompt(id, w, s, { at: id ? [b.x, b.y - 96] : [p.x, p.y - 50] }), g = D.can(st);
     if (st.t < 11 && st.part < 2) { if (st.got < 6) { say(0, ['left', 'right'], 'Swim'); say(1, 'down', 'Lower the bell'); } }

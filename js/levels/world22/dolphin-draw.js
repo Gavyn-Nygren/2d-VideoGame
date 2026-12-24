@@ -18,7 +18,7 @@ const DOLDraw = {
     if (hy < H && hy > -140) for (const [k, par, y] of [[0, 0.3, hy], [1, 0.62, hy + 15 * z]]) { // the top of the sea, far to near, and the great waves between
       const sp = this.waves(st.i, k), w = 1200 * z, x0 = -(((Cam.x * z * par - t * (5 + k * 9)) % w) + w) % w, up = (st.amp > 30 ? 5 : 2) * Math.sin(t * (0.9 + k * 0.4) + k * 2) * z; for (let x = x0; x < W; x += w) DEEP.put(g0, sp, x, y + up, 0, z, z); if (!k) this.hills(st, hi, lo);
     }
-    ctx.save(); ctx.beginPath(); line(0); ctx.lineTo(W + 8, H + 10); ctx.lineTo(-8, H + 10); ctx.closePath(); ctx.clip(); Backdrop.draw(Q.sea); const sy = Cam.sy(DOLF.SEA), g = g0.createLinearGradient(0, sy - st.amp * z, 0, sy + 330 * z); g.addColorStop(0, rgbaOf(tTint(hi, 0.4), 0.8)); g.addColorStop(0.2, rgbaOf(hi, 0.5)); g.addColorStop(1, rgbaOf(lo, 0.06)); g0.fillStyle = g; g0.fillRect(0, 0, W, H);
+    ctx.save(); ctx.beginPath(); line(0); ctx.lineTo(W + 8, H + 10); ctx.lineTo(-8, H + 10); ctx.closePath(); ctx.clip(); Backdrop.draw(Q.sea); const sy = Cam.sy(DOLF.SEA), g = g0.createLinearGradient(0, sy - st.amp * z, 0, sy + 330 * z); g.addColorStop(0, rgbaOf(tTint(hi, 0.4), 0.8)); g.addColorStop(0.2, rgbaOf(hi, 0.5)); g.addColorStop(1, rgbaOf(lo, Q.wash || 0.06)); g0.fillStyle = g; g0.fillRect(0, 0, W, H);
     // light falling in from above
     if (sy < H) { g0.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const h = hash(i, 17), x = (((h % 1300) - Cam.x * z * 0.35 + Math.sin(t * 0.3 + i) * 20) % 1300 + 1300) % 1300 - 160, w = (24 + h % 60) * z, L = (260 + h % 160) * z, a = (st.i === 3 ? 0.07 : st.i === 2 ? 0.05 : 0.1) * (0.6 + 0.4 * Math.sin(t * 0.8 + i * 2)), q = g0.createLinearGradient(0, sy, 0, sy + L); q.addColorStop(0, `rgba(255,250,222,${a})`); q.addColorStop(1, 'rgba(255,250,222,0)'); g0.fillStyle = q; for (const k of [1, 0.62]) { g0.beginPath(); g0.moveTo(x + w * (1 - k) / 2, sy - 60); g0.lineTo(x + w * (1 + k) / 2, sy - 60); g0.lineTo(x + w * (0.55 + k * 0.95) - L * 0.3, sy + L); g0.lineTo(x + w * (0.55 - k * 0.95) - L * 0.3, sy + L); g0.fill(); } } g0.globalCompositeOperation = 'source-over'; }
     ctx.restore(); return true;
@@ -161,7 +161,7 @@ const DOLDraw = {
     g.restore();
     // where the sea beats against a rock
     for (const [, , , E] of st.C.dry) for (const [x, d] of E) if (Cam.see(x, S, 60)) for (let i = 0; i < 3; i++) { const u = (t * 0.7 + i / 3 + x * 0.013) % 1; SeaPen.foam(x + d * (4 + i * 7), sur(x + d * 8) + 2 - Math.sin(u * 3.14) * 13, 9 + 7 * Math.sin(u * 3.14), i, K, 0.85); }
-    DEEP.specks(24, '#eef2dc', 0.3);
+    DEEP.splashes(); DEEP.specks(24, '#eef2dc', 0.3);
     if (st.i === 2) { g.save(); g.lineCap = 'round'; for (const [n, w, a, len, f] of [[80, 1, 0.3, 26, 0], [46, 1.8, 0.42, 40, 1]]) { g.strokeStyle = `rgba(222,232,232,${a})`; g.lineWidth = w; g.beginPath(); for (let i = 0; i < n; i++) { const h = hash(i + f * 300, 51), v = 900 + f * 300 + h % 400, x = V.x + (((h % 2000) / 2000 * (V.w + 300) - t * v * 0.32 - V.x * (0.2 + f * 0.3)) % (V.w + 300) + V.w + 300) % (V.w + 300) - 60, y = V.y + ((h >>> 9) % 1000 / 1000 * V.h * 1.2 + t * v) % (V.h * 1.2) - 60; if (y > sur(x)) continue; g.moveTo(x, y); g.lineTo(x - len * 0.33, y + len); } g.stroke(); } g.restore(); }
     if (st.flashT > 0) { g.fillStyle = `rgba(240,246,255,${st.flashT * 0.9})`; g.fillRect(V.x, V.y, V.w, V.h); }
     // what to do, the first time it matters
