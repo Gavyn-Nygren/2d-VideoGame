@@ -241,6 +241,7 @@ MODES.waterfall = {
     for (const row of L.grid) row.fill('.'); const C0 = vfallCourse(), y = C0.ledges[0].y - VFALL.foot; Object.assign(st, { C: C0, t: 0, z: 0, q: [0, 1].map(k => ({ k, x: 210 + k * 60, y, vx: 0, vy: 0, s: 'stand', l: C0.ledges[0], p: null, face: 1, at: 1, edge: 0, no: null, noT: 0, stun: 0, safe: 0, hang: 0, last: -1, sq: 0, taut: 0, brace: false, bt: 0 })), camp: C0.ledges[0], surge: { s: 'idle', t: 2 }, toad: { s: 'sleep', x: 640, y: vfallY(3492), h: 3492, t: 0, open: 0 }, water: 0, fruit: 0, falls: 0, held: 0, saves: 0, bonk: 0, hangs: 0, bits: [], loose: 0, run: 0, runT: 0, blast: 0, land: [0, 0], gong: { hit: [0, 0], sw: 0 }, won: 0, fw: 0, tree: null });
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); vfallCam(st, true);
   },
+  opening(st) { vfallCam(st, true); },
   step(dt) { vfallTick(G.mst, dt); },
   test: { VFALL, Y: vfallY, H: vfallH, on: vfallOn, wet: vfallWet },
   backdrop() {

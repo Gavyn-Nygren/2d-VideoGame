@@ -8,6 +8,8 @@
      resetRound(n, info)   def.match levels: before every round's countdown, round 1 included (right after setup).
                            The framework has already put both players back on their spawns (see matchResetPlayers).
                            info = { first, replay, suddenDeath, wins: [pip, bo] }
+     opening(st)           once per loadLevel, after setup, round 1's reset and the camera's: a mode that steers the camera itself
+                           puts it on the first picture of play here (the ready card shows it, and the painters paint it first)
      go(n)                 the moment round n goes live ("GO!"), before that tick's pre/step
      pre(dt)               every live tick, before the players move
      step(dt)              every live tick, after the players move (or the whole tick, when def.ownStep is true)

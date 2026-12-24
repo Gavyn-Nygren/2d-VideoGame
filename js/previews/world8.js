@@ -87,7 +87,7 @@ definePreview('Roulette Wheel', {
     const a1 = 2.62 - 0.84 * v.ease.out(v.seg(t, 2.5, 3.9)); [B.X, B.Y] = at(300, a1); B.dir = [t < 2.5 ? -1 : 1, 0]; if (t > 3.9) { B.st = 'fall'; B.t = t - 3.9; B.Z = -40 * B.t - 700 * B.t * B.t; if (B.Z < -340) B.st = 'out'; } if (t > 5.95) { const u = v.seg(t, 5.95, 6.55); [B.X, B.Y] = at(300, 2.62).map(q => q * u); B.Z = 60 * (1 - u) - v.hop(u, 150); B.st = u < 1 ? 'pop' : 'run'; B.t = t - 5.95; }
     S.pl = [P, B]; const pl = pw8Cast(v, S.pl.map(s => { const [x, y] = roulPt(s.X, s.Y, s.Z); return [x, y, { grounded: s.Z <= 0 }]; })), mood = t > 4 && t < 5.1 ? 'scared' : 'joy', was = [ROULA.cheer, ROULA.mood, ROULA.toss];
     ROULA.cheer = mood === 'scared' || t > 5.1 && t < 6.6 ? v.t - 0.5 : -9; ROULA.mood = mood; ROULA.toss = t < 1 ? 0 : -9;
-    pw8Live(v, X0, Y0, k, S, pl, ROULA.S, () => { try { ROULA.scene(S); ROULA.world(S); ROULA.top(S); } finally { [ROULA.cheer, ROULA.mood, ROULA.toss] = was; } });
+    pw8Live(v, X0, Y0, k, S, pl, ROULA.S, () => { try { ROULA.scene(S); Quill.live(() => ROULA.world(S)); ROULA.top(S); } finally { [ROULA.cheer, ROULA.mood, ROULA.toss] = was; } });
     const say = (s, X, Y, Z, dy, col, z) => v.label(s, (roulPt(X, Y)[0] - X0) * k, (roulPt(X, Y)[1] - Y0) * k - dy, z, col); if (t > 1.02 && t < 1.8) say('HOP!', P.X, P.Y, 0, 34 + (t - 1) * 12, '#c8f0a0', 14); if (t > 4 && t < 4.9) say('WAAAH!', B.X, B.Y, 0, 26, '#8ab4ff', 15); if (t > 5 && t < 5.8) say('PHEW!', P.X, P.Y, 0, 32, '#ffd873', 14);
     pw8Dark(v, Math.max(v.seg(t, 6.7, 7), 1 - t / 0.3));
   },

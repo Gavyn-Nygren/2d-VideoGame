@@ -329,6 +329,7 @@ MODES.links = {
       splashes: 0, perfects: 0, skipsBest: 0, skipsAll: 0, golfer: { x: 0, y: 0, face: 1 }, camAt: null, look: null });
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity, vx: 0, vy: 0 }); G.spawnPts = []; lkStartHole(st, 0); if (C.setup) C.setup(st);
   },
+  opening(st) { lkCam(st, 1); },
   step(dt) { lkStep(G.mst, dt); },
   stats() { const s = G.mst; return s.C ? [['Strokes', lkTotal(s) + ' (par ' + s.C.holes.reduce((a, h) => a + h.par, 0) + ')'], ['Stars', s.stars + ' of ' + s.C.starsAt.length], ['Perfect hits', s.perfects], ...(s.C.sea ? [['Longest skip', s.skipsBest]] : [])] : []; },
   backdrop() { return lkHands(lkBackdrop); }, back() { lkHands(lkBack); }, draw() { lkHands(lkDraw); }, drawTop() { lkHands(lkTop); }, hud() { lkHud(G.mst); },

@@ -259,6 +259,7 @@ MODES.minecart = {
     if (st.pt > 1.2 && Math.random() < dt * 4) st.fire.push({ x: c.x + _fxR(-520, 520), y: c.y - _fxR(330, 520), t: 0, col: ['#ff7a5a', '#5fe0c8', '#ffd447', '#ff8fd0', '#8fb8ff'][Math.floor(Math.random() * 5)], s: Math.random() }); for (const f of st.fire) { f.t += dt; if (f.t - dt < 0.45 && f.t >= 0.45) Sfx.play('ktBang'); } st.fire = st.fire.filter(f => f.t < 2); if (st.pt > 5.4) levelClear();
   },
 
+  opening(st) { this.camera(st, 0, true); },
   camera(st, dt, snap) {
     const c = st.car, Q = GMW(), x = c.x, S = (a, b) => clamp((x - a) / (b - a), 0, 1), hall = (a, b, k) => Math.min(S(a - 500, a + 300), 1 - S(b - 500, b + 300)) * k; let z = 0.98 - 0.05 * S(2200, 3000) - hall(4100, 8300, 0.05) - hall(10700, 14700, 0.06) - hall(16200, 22700, 0.13) - hall(24200, 27600, 0.05), look = 250 + c.v * 0.18, up = 0.2, k = 0, rate = 3.2;
     // with other levels near, the picture settles between them

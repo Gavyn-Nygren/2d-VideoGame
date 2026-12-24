@@ -414,6 +414,7 @@ MODES.ice = {
     for (const [x, y, o] of ICE_FISH) Pickups.add('icefish', x, y, o);
     st.yeti = null; st.thin = []; st.cube = null; iceRoom(0);
   },
+  opening() { iceCam(0); Cam.settle(); },
   step(dt) {
     const st = G.mst, L = G.level, ps = G.players; if (!st.ps) return; iceCam(dt);
     if (st.mode === 'ride') { iceRideStep(dt); return; }

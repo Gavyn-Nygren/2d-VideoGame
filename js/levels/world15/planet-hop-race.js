@@ -167,7 +167,7 @@ MODES.planethop = {
   resetRound(n, info) {
     const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const F = st.first, c = st.c = F && F.k === k ? F.c : st.next && st.next.k === k ? st.next.c || phopAll(st.next.by) : phopBuild(k, () => this.rand()); st.next = st.first = null; this.first = Loading.on ? { at: Loading.t0, mix: st.order.slice(1), k, c } : null;
     st.R = [0, 1].map(i => this.runner(c, i, n)); for (const r of st.R) { r.gold = Math.max(0, m.wins[1 - r.id] - m.wins[r.id]); if (r.gold) r.jets = r.jetMax = 2; }
-    Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
+    Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); Cam.reset(); this.camera(st, 0, true); this.put(st);
   },
   // while the winner takes off, the next course is laid out and its first worlds are painted (planet-hop-art.js), so that nothing waits at the start of a round:
   // a little of it each tick
@@ -267,6 +267,7 @@ MODES.planethop = {
   tiebreak() { const s = G.mst.stat.stars; return s[0] === s[1] ? -1 : { winner: s[0] > s[1] ? 0 : 1, reason: 'Most fuel this match!' }; },
   stats() { const s = G.mst.stat, f = t => (t === null ? '–' : t.toFixed(1)), o = [{ label: 'Worlds', values: s.hops.slice() }, { label: 'Jets', values: s.jets.slice() }, { label: 'Slingshots', values: s.slings.slice() }, { label: 'Comet rides', values: s.rides.slice() }, { label: 'Best round', values: [f(s.best[0]), f(s.best[1])] }]; if (s.closest) o.push('Closest finish: ' + NAMES[s.closest.w] + ' by ' + s.closest.m.toFixed(1) + ' s.'); return o; },
   // one picture for both: the two of them and the leader's next world; too far apart, it stays with the leader
+  opening(st) { this.camera(st, 0, true); },
   camera(st, dt, cut) {
     const c = st.c, [A, B] = st.R, pre = G.match && G.match.phase !== 'live' && !st.over, lead = A.prog >= B.prog ? A : B, nq = c.byCi[Math.min(c.n, lead.reach + 1)], big = hudBig(), zMin = big ? 0.68 : 0.61, zMax = 1.06; let x0 = Math.min(A.x, B.x, nq.x - nq.r * 0.6) - 40, x1 = Math.max(A.x, B.x, nq.x + nq.r * 0.8) + 40, y0 = Math.min(A.y, B.y, nq.y - nq.r) - 50, y1 = Math.max(A.y, B.y, nq.y + nq.r) + 40;
     for (const r of [A, B]) if (r.mode === 'hole' && (r === lead || Math.abs(r.x - lead.x) < 900)) { x0 = Math.min(x0, r.x - 150); x1 = Math.max(x1, r.x + 150); y0 = Math.min(y0, r.y - 130); y1 = Math.max(y1, r.y + 130); }

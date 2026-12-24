@@ -419,6 +419,7 @@ MODES.car = {
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity, vx: 0, vy: 0, x: st.car.x, y: st.car.y }); G.spawnPts = [];
     st.camAt = null; if (typeof tripScenery === 'function') tripScenery(st);
   },
+  opening(st) { tripCam(st, 1); },
   step(dt) {
     const st = G.mst; tripStep(st, dt); if (G.mode !== 'play') return; st.pumpT = Math.max(0, st.pumpT - dt); st.strawT = Math.max(0, st.strawT - dt); st.emptyT = Math.max(0, st.emptyT - dt);
     TRIP.parts.forEach(([tag, name, sub], i) => { if (i > st.part && st.car.s > tripS(tag) - 1) { st.part = i; if (i || G.introT <= 0 || true) HUD.chapter(name, i ? sub : cpuSolo() ? 'You ' + (cpuOn(0) ? 'have the pedals' : 'steer') : sub); } });

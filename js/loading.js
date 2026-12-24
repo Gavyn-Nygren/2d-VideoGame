@@ -17,11 +17,12 @@
    Loading.hold(fn)  somebody who paints in the background: the screen stays while fn() is true (not longer than MAX)
    Loading.off       true: never show it
    A hand-drawn level (drawn: true) is not played unseen: painters in the background do its pictures (js/painters.js), its scenery
-   first, and the screen stays until the opening view is there and the scenery has been up for a second (SEEN). */
+   first, and the screen stays until the opening view is there and the scenery has been up for a second (SEEN). After MAX it only
+   waits for what is in the picture itself, not for what is just outside it, and never longer than LONG. */
 'use strict';
 
 const Loading = {
-  on: false, unseen: false, off: false, MIN: 1700, MAX: 5200, SEEN: 1100, _holds: [], _for: '',
+  on: false, unseen: false, off: false, MIN: 1700, MAX: 5200, LONG: 14000, SEEN: 1100, _holds: [], _for: '',
   hold(fn) { this._holds.push(fn); },
   key(i) { return i + '|' + canvas.width; },
 
@@ -84,6 +85,7 @@ const Loading = {
     if (wait3d) { this.n = 0; if (age > 20000) this.close(); return; }
     if (++this.n < (def.view3d ? 8 : 4)) return;
     if (age < this.MIN || (age < this.MAX && (Quill.opens || this.held() || performance.now() - this.sceneAt < this.SEEN))) return;
+    if (age < this.LONG && this.painters() && Painters.busy()) return;   // (a slow computer: rather a longer run than a hill that isn't there yet)
     this.close();
   },
   close() {

@@ -2013,6 +2013,8 @@ function render(dt) {
   // a level may paint its own backdrop on the screen (hook backdrop, return true) instead of the shared sky and hills,
   // and things that stand behind the play space in the level (hook back)
   let ownBack = false;
+  // (a hand-drawn sky the painters are still busy with: plain colours for now, or the last picture would show through and smear)
+  if (Painters.on && Painters.wait) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); }
   if (G.mode !== 'title' && G.lmode && G.lmode.backdrop) { ctx.save(); ownBack = hook('backdrop') === true; ctx.restore(); }
   if (!ownBack) drawBackground();
   if (L.def.back || (G.lmode && G.lmode.back)) { ctx.save(); Cam.apply(); Terra.drawBack(); drawHook('back'); ctx.restore(); }

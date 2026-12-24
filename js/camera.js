@@ -24,6 +24,9 @@
      Cam.shot = { x, y, w, h, t, min }  a director's camera, set every step: this box, for t more seconds (min: how far out it
                                      may go, default zoom 0.5). wide: true lets it pull back past the map's edges, for a level
                                      that paints its world well beyond them (35-1's clock tower)
+     hook opening(st)                a mode that sets the camera itself in every step (cx, cy, _z) puts it on the first picture
+                                     here: it runs right after the camera was cleared for a new level, before the ready card
+     Cam.settle()                    be where it would like to be at once
      Cam.roll = 0.2                  the whole picture leans, in radians (a ship heeling over). HUD.prompt's `at` spots don't lean
    For drawing:
      Cam.on, Cam.x, Cam.y, Cam.z     the picture's top-left corner in the level, and the zoom (0, 0, 1 with no camera)
@@ -46,8 +49,10 @@ const Cam = {
     this.lead = null; this.auto = 0; this.shot = null; this.wide = false; this.box = null; this.roll = 0; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
-    const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place();
+    this.settle();
   },
+  // go where the picture would like to be, at once
+  settle() { const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place(); },
   // how sharp to paint pictures that are kept: the closest zoom so far. (A mode may move cfg.zoom all the time; painting
   // for each value of it would paint everything again every frame.)
   art() { const z = this.cfg.zoom; if (z > this._art + 0.001) this._art = Math.ceil(z * 4) / 4; return this._art; },

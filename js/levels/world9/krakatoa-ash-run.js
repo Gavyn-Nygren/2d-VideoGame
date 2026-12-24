@@ -138,6 +138,7 @@ MODES.ash = {
   // from the wave's own numbers to the level: its foot is at ASH.ride.y, its top 330 higher
   boatAt(st) { const S = st.surf, y = ASH.ride.y - 36 - S.v * 290 + Math.sin(S.t * 3.1) * 5; return [S.X + S.s + S.u * 330, y]; }, itemAt: (st, q) => [st.surf.X + 200 + q.s, ASH.ride.y - 36 - q.y * 290],
 
+  opening(st) { this.cam(st, Infinity); },
   cam(st, k) {
     const [a, b] = st.h; Cam.box = { x: -400, y: -900, w: 40000, h: 2600 }; if (st.part === 4) { const S = st.surf; return GAMES.look(S.X + S.s + (st.end ? 390 : 60), ASH.ride.y - (st.end ? 236 : 186), st.end ? 0.92 : 0.9, S.t < 1 ? 2.4 : st.end ? 1.6 : 6); }
     const live = st.h.filter(h => !h.out), L = live.length ? live : st.h, x = L.reduce((s, h) => s + h.x, 0) / L.length; for (const h of st.h) if (h.g || h.cy === undefined || k === Infinity) h.cy = h.y; else if (h.y > h.cy) h.cy = Math.min(h.y, h.cy + 400); else if (!h.g && h.y < h.cy - 130) h.cy = h.y + 130; const y = L.reduce((s, h) => s + h.cy, 0) / L.length, d = L.length < 2 ? 0 : Math.max(Math.abs(a.x - b.x), Math.abs(a.cy - b.cy) * 1.7);
