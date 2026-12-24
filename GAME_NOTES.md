@@ -343,7 +343,7 @@ The Wild West: a sunny desert with red mesas, a train, a gold mine and a main st
   - Two shots within 18 ms (`QD.tie`): the corks clash in the air and they draw again (after two clashes the quicker one wins). Both too early: nobody loses a hat. Behind by two rounds or more: a golden lucky hat, or a point ahead in the point rounds. The slow motion after a shot is `G.slow` and never touches the reaction times.
   - `MODES.quickdraw.testRound = 'hats'` plays one kind of round over and over (tests, pictures). Hats are outfits `qd0` to `qd4`, one per number of hats. `MODES.quickdraw.music` turns the song down during the stare (`duck`, new in js/music.js).
   - Results: best and average draw (ms), hits, shots too early or at friends, and the Gulch record (fastest fair draw by a person, kept as before; not in Twelve Strokes, where you can feel the beat).
-  - Bots: a match takes 80 to 190 s, a round 14 to 30 s. Same skill: even in every kind of round. Hard and Normal beat Easy 4-0 to 4-2. Easy draws in about 0.55 s so young children can win (Gavyn).
+  - Bots: a match takes 80 to 190 s, a round 14 to 30 s. Same skill: even in every kind of round. Hard and Normal beat Easy 4-0 to 4-2. Easy draws in about 0.8 s, and in about 0.55 s only while it is behind, so that young children win often (Gavyn).
 
 ### World 20: Dragon Peak (team boss)
 The second boss world (Gavyn's rule: a boss world every 10 worlds). A volcanic sunset: dusky red and orange sky, dark basalt stone, glowing orange lava accents. One big boss level; Gavyn picked every phase himself (Nov 2026).
