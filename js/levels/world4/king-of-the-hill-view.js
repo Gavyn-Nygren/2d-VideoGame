@@ -347,8 +347,8 @@ Object.assign(MODES.koth, {
   hud() {
     const st = G.mst, m = G.match; if (!st.pl || !m) return; const big = hudBig();
     kothMeters(st, big);
-    if (m.phase === 'live' && m.round === 1) for (const p of G.players) if (!st.megas[p.id] && m.roundT > 1 && m.roundT < 9) HUD.prompt(p.id, 'act', m.roundT < 4.5 ? 'Punch' : 'Hold: MEGA punch');
-    for (const q of st.pops) { const f = q.t / q.life, a = clamp((q.life - q.t) / 0.25, 0, 1), sc = (q.big ? (q.t < 0.15 ? 0.4 + 0.6 * (q.t / 0.15) * 1.15 : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; bigText(q.txt, W4.midX(Cam.sx(q.x), q.txt, q.size * sc), clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f, q.size, q.col, sc); ctx.restore(); }
+    if (m.phase === 'live' && m.round === 1) for (const p of G.players) if (!st.megas[p.id] && p.stun <= 0 && m.roundT > 1 && m.roundT < 9) HUD.prompt(p.id, 'act', m.roundT < 4.5 ? 'Punch' : 'Hold: MEGA punch');
+    for (const q of st.pops) kothDrawPop(q, big);
   },
 });
 // two bars either side of the clock: seconds on the hill
@@ -358,4 +358,15 @@ function kothMeters(st, big) {
     const n = 10, bw = (w - 54 - 9) / n, bx = k ? x + 44 : x + 10; for (let i = 0; i < n; i++) { const j = k ? i : n - 1 - i, u = clamp(f * n - i, 0, 1), X = bx + j * (bw + 1); ctx.fillStyle = 'rgba(255,255,255,0.13)'; rr(X, y + 5, bw, h - 10, 2); ctx.fill(); if (u > 0) { ctx.fillStyle = PCOL[k]; rr(k ? X : X + bw * (1 - u), y + 5, bw * u, h - 10, 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(k ? X : X + bw * (1 - u), y + 6, bw * u, 2); } }
     text(String(Math.floor(st.meter[k] + 1e-6)), k ? x + 24 : x + w - 24, y + h / 2 + 1, big ? 22 : 18, on ? '#ffffff' : C.paper, 'center'); const rate = (st.hot ? KOTH.hotMul : 1) * (1 + (KOTH.cbRate - 1) * s.b); if (rate > 1.05 && live) text('×' + (Math.round(rate * 10) / 10), k ? x + w + 8 : x - 8, y + h / 2 + 1, big ? 19 : 15, C.gold, k ? 'left' : 'right');
   }
+}
+// a word that rises and fades. One that would lie on another (a punch into a wall: BAM! and SPLAT!) stands above it, or
+// under it where there is no room, and stays there
+function kothDrawPop(q, big) {
+  const f = q.t / q.life, sc = (q.big ? (q.t < 0.15 ? 0.4 + 4.6 * q.t : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1), size = q.size * (big ? 1.3 : 1);
+  const X = W4.midX(Cam.sx(q.x), q.txt, q.size * sc); let Y = clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f;
+  if (q.dy == null) {
+    q.dy = 0; const wide = W4.half(q.txt, size) - 14, on = y => G.mst.pops.find(o => o !== q && o.Y != null && Math.abs(o.X - X) < wide + W4.half(o.txt, o.high) - 6 && Math.abs(o.Y - y) < (size + o.high) * 0.55);
+    for (const up of [-1, 1]) { let y = Y, o; for (let n = 0; n < 4 && (o = on(y)); n++) y = o.Y + up * (size + o.high) * 0.6; if (y > 90 && !on(y)) { q.dy = y - Y; break; } }
+  }
+  Y += q.dy; q.X = X; q.Y = Y; q.high = size; ctx.save(); ctx.globalAlpha = clamp((q.life - q.t) / 0.25, 0, 1); bigText(q.txt, X, Y, q.size, q.col, sc); ctx.restore();
 }
