@@ -486,7 +486,7 @@
     let hx = Math.max(20, a.x - S.hop);
     for (const d of st.L.doors) if (!d.open && a.x >= d.x + S.hw && hx < d.x + S.hw) hx = d.x + S.hw; // (never knocked back through a shut door)
     a.x = hx; a.vy = 220; a.ground = false; a.y = Math.max(a.y, 1);
-    st.alarm = Math.min(100, st.alarm + S.alarmZap); st.stats.zaps++; st.rc.zaps++;
+    st.alarm = Math.min(100, st.alarm + S.alarmZap * eased(st)); st.stats.zaps++; st.rc.zaps++;
     Sfx.play('spyvaultZapBuzz'); Sfx.play('spyvaultShutterRumble');
     A().fx(st, a.x, FY - 26 - a.y, (X, Y) => { FX.flash(X, Y, 60, '#ffd0c8'); FX.sparks(X, Y, 16, '#ff8a7a'); FX.ring(X, Y, 44, '#ff5a4a', 4); FX.word('Zap!', X, Y - 40, '#ffd0c8', 24); }); Lens.kick(-7, 4); rumble(a.id, 0.7, 160);
     const minX = Math.min(st.ag[0].x, st.ag[1].x);
@@ -494,18 +494,20 @@
     else if (!st.shut) st.shut = { x: Math.max(0, Math.min(st.camX - 20, minX - 260)), t: 0 }; else st.shut.t = 0;
     if (!st.gold && st.rc.zaps >= 3 && K.both(st)) { st.gold = true; K.goldHelp(st, 'Gold mirror! Bigger, and the shutter is slower.'); }
   }
+  // (the bell gets hard of hearing and the shutter lazy with every lockdown in this hall)
+  const eased = st => Math.max(0.4, 1 - 0.1 * (st.rc.locks || 0));
   function shutter(st, dt) {
     const sh = st.shut;
     if (!sh || st.state !== 'go') return;
     sh.t += dt;
     if (sh.t < S.shutT) {
-      sh.x += S.shutV * (st.gold ? S.goldShut : 1) * dt;
+      sh.x += S.shutV * (st.gold ? S.goldShut : 1) * eased(st) * dt;
       if (st.ag.some(a => a.x - S.hw <= sh.x)) lockdown(st);
     } else { sh.x -= 260 * dt; if (sh.x < st.camX - 80) st.shut = null; }
   }
   function lockdown(st) {
     if (st.state !== 'go') return;
-    st.state = 'lock'; st.endT = 0; st.stats.locks++; st.shut = null;
+    st.state = 'lock'; st.endT = 0; st.stats.locks++; st.rc.locks = (st.rc.locks || 0) + 1; st.shut = null;
     Sfx.play('spyAlarm'); Sfx.play('spyvaultShutterSlam'); Lens.kick(0, 14); K.msg(st, '', '#ffffff', 0.01);
     st.slams = [0, 1, 2, 3, 4].map(i => ({ x: (i + 0.5) * W / 5 + st.camX, t: -i * 0.05 })); // steel comes down all over the hall
   }
