@@ -26,7 +26,7 @@ cpuBrain('magcrane', {
     if (S.part === 2) {
       const bat = thing('battery'); if (!bat) return { x: M.x, y: 300 }; if (h && h !== bat) return away(bat.x + bat.w / 2, 170); if (h !== bat && bat.thrown > 0) return { x: M.x, y: 400 }; if (h !== bat) { if (M.x > bat.x + 500 && M.y > 230) return { x: M.x, y: 200 }; return over(bat); }
       const R = MC.rings[S.ring], X = R ? R[0] : MC.socket, dx = Math.abs(M.x - X), up = this.over(S, MC, M.x, X, bat.h); if (R) { const y = R[1] - 36 - MC.MH; return { x: X, y: dx > 60 ? Math.min(y, up) : y, wait: dx > 130 && M.y > up + 20, still: true, hop: S.inRing || S.warn > 0 ? X + 156 : 0 }; }
-      return { x: X, y: dx < 40 ? MC.F - 120 : up, wait: dx > 130 && M.y > up + 20, drop: dx < 30 && Math.abs(M.vx) < 60 && M.y > 440 };
+      return { x: X, y: dx < 40 ? MC.F - 120 : up, wait: dx > 130 && M.y > up + 20, drop: dx < 34 && Math.abs(M.vx) < 60 && M.y > 412 };
     }
     if (S.part === 3) {
       let y = 330; for (const [x0, x1, over, yy] of MC.runs) if (M.x > x0 - 330 && M.x < x1 + (over ? 40 : 90)) { y = yy; if (!over && M.x < x0 - 20 && M.x > x0 - 210 && M.y < yy - 34) return { x: x0 - 120, y, drop: !!h }; break; } const far = S.boss ? M.x - S.boss.x : 0;
@@ -61,11 +61,14 @@ cpuBrain('magcrane', {
       const late = cpuFor(st, 'late', !!H && st.low && Math.abs(bo.vx) < 20 && Math.abs(bx - st.spot) > hw + 40, dt) > 1.6; if (late) st.late = 0;
       st.spotT = (st.spotT || 0) + dt; if (!H || st.spot === undefined || !fits(st.spot) || st.spotT > 2.5 && (under || late || Math.abs(bx - st.spot) > 330)) st.spotT = 0, st.spot = H ? (side === undefined ? bx + hw + 26 : side) : undefined; const X = H ? st.spot : bx + ([0, 38, -38, 74, -74, 108, -108].find(k => fits(bx + k)) || 0);
       const gapNow = Math.abs(M.x - bx) - hw, beside = !!H && gapNow > 6 && gapNow < 80 && fits(M.x), hung = cpuFor(st, 'hung', !!st.low && M.y < y - 14 && Math.abs(M.vy) + Math.abs(M.vx) < 12, dt) > 0.9; if (hung) st.lift = 1; st.lift = Math.max(0, (st.lift || 0) - dt); // (it came down on something: up again, and over)
-      const near = beside || (st.low = !(st.lift > 0) && Math.abs(C.x - X) < (st.low ? 60 : 24) && Math.abs(M.x - X) < (st.low ? 70 : 40)); g = bo.grounded ? { x: beside ? C.x : X, y: near ? y : Math.min(y, this.over(S, MC, M.x, X, H ? H.h : 0)), tight: true, calm: true } : { x: st.spot === undefined ? C.x : st.spot, y: M.y, still: true, calm: true }; if (cpuFor(st, 'alone', !info.partnerCpu && Math.abs(bx - M.x) < 130, dt) > 2.5) cpuSay(p, 'Hop on!', 2);
+      const near = beside || (st.low = !(st.lift > 0) && Math.abs(C.x - X) < (st.low ? 60 : 24) && Math.abs(M.x - X) < 42); g = bo.grounded ? { x: beside ? C.x : X, y: near ? y : Math.min(y, this.over(S, MC, M.x, X, H ? H.h : 0)), tight: true } : { x: st.spot === undefined ? C.x : st.spot, y: M.y, still: true }; if (cpuFor(st, 'alone', !info.partnerCpu && Math.abs(bx - M.x) < 130, dt) > 2.5) cpuSay(p, 'Hop on!', 2);
     }
     if (off && S.held && S.held.kind === 'ball' && !w.hop && cpuFor(st, 'free', true, dt) > 0.4) { st.free = 0; press(); }
     if (off && act && !w.hop && !info.partnerCpu && cpuFor(st, 'solo', true, dt) > 5) { st.solo = 3; press(); }
-    if (g.wait) { /* up first, then along */ } else if (g.run) { run(g.run); if (S.part === 3 && S.boss && M.x - S.boss.x > 560 && S.boss.eat <= 0) delete out.right; } else { const lead = C.v * Math.abs(C.v) / 1150, d = g.calm && Math.abs(M.vx - C.v) > 90 ? (g.x - C.x) * 0.35 + (M.vx - C.v) * 0.4 : g.x - C.x - lead * 0.9 - (M.x - C.x) * 0.25; if (Math.abs(d) > (g.still || g.tight ? 5 : 9)) run(d); }
+    if (g.wait) { /* up first, then along */ } else if (g.run) { run(g.run); if (S.part === 3 && S.boss && M.x - S.boss.x > 560 && S.boss.eat <= 0) delete out.right; } else {
+      // the cab goes after its goal and after the swing: that takes the swing out of the magnet (tried from everywhere, tools/w27/crane.js)
+      const d = clamp(1.6 * (g.x - C.x) + 1.5 * (M.x - C.x), -MC.vx, MC.vx) - C.v; if (Math.abs(d) > 10) run(d);
+    }
     const dy = g.y - M.y; if (dy > 7) out.down = true; else if (dy < -7) out.up = true; return out;
   },
 });
