@@ -276,15 +276,21 @@ MODES.brickyard = {
   gateStep(st, dt) { if (!st.pressed || st.gate >= 1) return; const [x, y0, y1] = BY.shutter, n0 = Math.floor(st.gate * (y1 - y0)); st.gate = Math.min(1, st.gate + dt * 0.8); for (let k = n0; k < Math.floor(st.gate * (y1 - y0) + 1e-6); k++) for (const q of [x, x + 1]) G.level.grid[y0 + k][q] = '.'; if (Math.random() < dt * 30) FX.sparks((x + Math.random() * 2) * T, y1 * T, 2, '#ffe08a', null, 0, 160); },
 
   // ---------- Chomper
+  // the crash of its jaws brings down every heap on the road ahead, column by column: whoever starts again there has a way on
+  // (a wild crane driver could close it for good: the digger only eats what it gets to, and it never gets past the builder)
+  waveStep(st, dt) {
+    const W = st.dig.wave; if (!W) return; W.t += dt; while (W.t > 0) { W.t -= 0.035; const c = W.c++; let n = 0; for (let y = BY.g - 1; y > 2; y--) { const k = this.key(c, y), q = st.cell[k]; if (!q) continue; delete st.cell[k]; G.level.grid[y][c] = '.'; if (n++ < 5) FX.shards((c + 0.5) * T, (y + 0.5) * T, 6, [q.col, Brush.lite(q.col, 0.5), Brush.dark(q.col, 0.3)], 240); for (const [dx, dy, bit] of [[1, 0, 8], [0, 1, 1], [-1, 0, 2]]) { const o = st.cell[this.key(c + dx, y + dy)]; if (o && o.id === q.id) o.m &= ~bit; } }
+      if (n) { FX.dust((c + 0.5) * T, BY.gy, 0, 2); Sfx.play('byBreak'); fxShake(0.08); this.loose(st, c); } if (c >= W.to) { st.dig.wave = null; return; } }
+  },
   digStep(st, dt) {
-    const D = st.dig, r = this.run, x = this.mid(r); D.t += dt; D.jaw = Math.max(0, D.jaw - dt * 3);
+    const D = st.dig, r = this.run, x = this.mid(r); D.t += dt; D.jaw = Math.max(0, D.jaw - dt * 3); this.waveStep(st, dt);
     if (D.mode === 'under') { if (st.part === 5) { D.mode = 'rise'; D.t = 0; Sfx.play('byRoar'); Cam.show(182 * T, 4 * T, 34 * T, 19 * T, 2.1); } return; }
     if (D.mode === 'rise') { const u = clamp(D.t / 1.5, 0, 1); D.y = 30 * T + (BY.gy - 30 * T) * (1 - Math.pow(1 - u, 3)); D.x = 187 * T; fxShake(0.12); if (Math.random() < dt * 60) FX.shards(191 * T, BY.gy, 2, ['#c98f58', '#a56d42', '#e6b872'], 260); if (D.t > 1.5 && !D.r) { D.r = true; D.jaw = 1; Sfx.play('byRoar'); fxShake(0.5); FX.ring(D.x + 110, D.y - 120, 220, '#ffffff', 6, 0.6); } if (D.t > 2.3) { D.mode = 'chase'; D.t = 0; } return; }
     if (D.mode === 'chase') {
       const [pa, pb] = BY.pits[5], front = D.x + 135, gap = x - front; D.stun = Math.max(0, D.stun - dt); const pit = BY.pits.findIndex(q => x < q[1] * T); if (pit > D.pit) { D.pit = pit; D.kind = Math.max(0, D.kind - 1); } const want = D.stun > 0 ? 0 : clamp(44 + gap * 0.19, 46, 210) * (1 - D.kind * 0.15); /* (it takes its time after every bite, less so with every pit they get over) */ D.v += (want - D.v) * Math.min(1, dt * 3); D.x += D.v * dt; st.eng = (st.eng || 0) - dt; if (st.eng <= 0) { st.eng = 0.14; Sfx.play('byEngine'); } if (Math.random() < dt * 9) FX.smoke(D.x - 92, D.y - 206, 1, 'rgba(70,70,90,0.5)', 12);
       if (D.v > 20 && Math.random() < dt * 20) FX.dust(D.x - 120 + Math.random() * 180, D.y, -1, 1); if (D.v > 20 && D.t % 0.9 < dt) D.jaw = 1;
       for (let c = Math.floor((D.x - 40) / T); c <= Math.floor((D.x + 120) / T); c++) for (let y = BY.g - 7; y < BY.g; y++) if (st.cell[this.key(c, y)]) { this.hit(st, c, y, 2); D.jaw = 1; if (Math.random() < 0.3) Sfx.play('byChomp'); }
-      if (r.alive && x < front - 8 && this.feet(r) > D.y - 190) { D.jaw = 1; Sfx.play('byChomp'); FX.word('CHOMP!', x, r.y - 40, '#ffb3a0', 30); kill(r); D.kind = Math.min(4, D.kind + 1); D.x = Math.max(187 * T, Math.min(D.x, (G.safe[0] ? G.safe[0].x : x) - 135 - (10 + D.kind * 2) * T)); D.v = 0; D.stun = Math.max(D.stun, 1.2); }
+      if (r.alive && x < front - 8 && this.feet(r) > D.y - 190) { D.jaw = 1; Sfx.play('byChomp'); FX.word('CHOMP!', x, r.y - 40, '#ffb3a0', 30); D.wave = { c: Math.floor((D.x - 40) / T), to: Math.floor(x / T) + 9, t: 0 }; kill(r); D.kind = Math.min(4, D.kind + 1); D.x = Math.max(187 * T, Math.min(D.x, (G.safe[0] ? G.safe[0].x : x) - 135 - (10 + D.kind * 2) * T)); D.v = 0; D.stun = Math.max(D.stun, 1.2); }
       if (x > (pb + 1.4) * T && r.grounded) D.go = true; if (D.go) D.v = Math.max(D.v, 230); if (D.x > (pa + 5) * T) { if (D.go) { D.mode = 'sink'; D.t = 0; Pools.list.filter(q => q.kind === 'concrete')[5].glub = true; Sfx.play('byRoar'); fxShake(0.5); FX.word('Uh oh.', D.x + 60, D.y - 240, '#ffffff', 26); for (let i = 0; i < 6; i++) Pools.splash((pa + 1 + i * 2) * T, Pools.list[5], 1.8); } else { D.x = (pa + 5) * T; } }
       return;
     }
