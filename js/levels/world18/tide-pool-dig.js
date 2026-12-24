@@ -231,8 +231,8 @@ MODES.tidedig = {
     this.slide(st, dt); this.blobs(st, dt); this.kingStep(st, dt); if (st.cross || tile(16, 20) !== '%') st.cross = Math.min(1, st.cross + dt * 1.6); this.waters(st, dt); this.crabStep(st, dt);
     // where the story is
     const far = Math.max(...ps.map(p => (p.alive ? N(p) : 0))), back = Math.min(...ps.map(p => N(p))), low = ps.every(p => p.alive && p.y > 33 * T);
-    // Pip dug through higher up and Bo can't follow: the rest of the sand slides down
-    for (const [x0, x1, y0, y1] of [TIDE.dune, TIDE.arch]) if (far > x1 + 3 && back < x0 && back > x0 - 9 && [y1 - 1, y1].some(y => L.grid[y].slice(x0, x1 + 1).includes('%'))) {
+    // Pip dug through higher up and Bo can't follow, or stands shut in between two columns of it: the rest of the sand slides down
+    for (const [x0, x1, y0, y1] of [TIDE.dune, TIDE.arch]) if (far > x1 + 3 && back < x1 + 1 && back > x0 - 9 && [y1 - 1, y1].some(y => L.grid[y].slice(x0, x1 + 1).includes('%'))) {
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (tile(x, y) === '%') { L.grid[y][x] = '.'; FX.shards((x + 0.5) * T, (y + 0.5) * T, 5, ['#e6cd98', '#c9a468', '#f3e2b8'], 210); }
       FX.dust((x0 + x1 + 1) / 2 * T, (y1 + 1) * T, 0, 12, 'rgba(226,200,150,0.8)'); Sfx.play('tpSlam'); fxShake(0.2);
     }
