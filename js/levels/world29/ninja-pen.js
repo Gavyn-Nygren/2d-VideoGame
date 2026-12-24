@@ -12,7 +12,7 @@
      NJA.wall(c, x, y, w, h, o, seed)       plaster between posts, x = left, y = foot; o { wall, wood, bay, skirt }
      NJA.house(c, x, y, w, floors, o, seed) o { wall, wood, col (tiles), lit, fh, shop, rh, ridge }
      NJA.pagoda(c, x, y, s, tiers, o, seed)   NJA.castle(c, x, y, s, o, seed)
-     NJA.bamboo(c, x, y, h, w, col, seed, lean)   NJA.spray(c, x, y, len, ang, col, n, seed)   NJA.blade(c, x, y, len, a, col)
+     NJA.bamboo(c, x, y, h, w, col, seed, lean, leaves 0..1)   NJA.spray(c, x, y, len, ang, col, n, seed)   NJA.blade(c, x, y, len, a, col)
      NJA.pine(c, x, y, s, seed, col)        a garden pine: a bent trunk, boughs, flat clouds of needles
      NJA.cherry(c, x, y, s, seed, pal)      a cherry tree in flower        NJA.blossom(c, q, w, r, seed, col)   one bough of it
      NJA.torii / toro / chochin / nobori / gong / bridge / lotus / pad / drum / screen / scroll / mist
@@ -144,13 +144,13 @@ Object.assign(NJA, (() => {
       for (let i = 0; i < n; i++) { const u = 0.2 + 0.8 * i / (n - 1), l = len * R(0.42, 0.72), t = R(); all.push([x + dx * len * u, y + dy * len * u + len * 0.12 * u * u, l, (dir > 0 ? 0 : 3.14) + dir * R(0.15, 1.15), t < 0.36 ? 0 : t < 0.78 ? 1 : 2]); } [dk, qMix(col, dk, 0.2), lt].forEach((q, k) => { c.fillStyle = q; c.beginPath(); for (const [a, b, l, r, m] of all) if (m === k) QB.leafTo(c, a, b, l, r, 0.15); c.fill(); });
       if (len > 16) Quill.lines(c, all.map(([a, b, l, r]) => [a, b, a + Math.cos(r - 0.07) * l * 0.5, b + Math.sin(r - 0.07) * l * 0.5, a + Math.cos(r) * l, b + Math.sin(r) * l]), clamp(len * 0.012, 0.4, 0.95), rgbaOf(ink, 0.7), { wob: 0.05, seed, a: 0.1, b: 0.3 });
     },
-    bamboo(c, x, y, h, w, col = '#7d9a55', seed = 1, lean = 0) {
+    bamboo(c, x, y, h, w, col = '#7d9a55', seed = 1, lean = 0, leaves = 0.5) {
       const R = rng(seed + 9), n = Math.max(3, Math.round(h / (w * R(4.6, 5.8)))), dk = qMix(col, '#1a2a26', 0.55), lt = qMix(col, '#ece2a4', 0.44), ink = inkOf(dk), X = u => x + lean * u * u, r = u => w / 2 * (1 - u * 0.35), E1 = [], E2 = [], N = [], T1 = [], far = Quill.air > 0.4;
       for (let i = 0; i < n; i++) { const u0 = i / n, u1 = (i + 1) / n, y0 = y - u0 * h, y1 = y - u1 * h, a = X(u0), b = X(u1), r0 = r(u0), r1 = r(u1), q = qMix(col, R.pick(['#b8a860', '#4a7a58', '#d8d2a0', dk]), R(0.02, 0.24)), S = P(g => { g.moveTo(a - r0, y0); g.quadraticCurveTo((a + b) / 2 - r1 * 0.88, (y0 + y1) / 2, b - r1, y1); g.lineTo(b + r1, y1); g.quadraticCurveTo((a + b) / 2 + r1 * 0.88, (y0 + y1) / 2, a + r0, y0); g.closePath(); });
         S.on(c); c.fillStyle = lin(c, a - r0, 0, a + r0, 0, qMix(q, dk, 0.72), q, qMix(q, lt, 0.7), qMix(q, dk, 0.12)); c.fill(); E1.push(a - r0, y0, (a + b) / 2 - r1 * 0.94, (y0 + y1) / 2, b - r1, y1 + 1); E2.push(a + r0, y0, (a + b) / 2 + r1 * 0.94, (y0 + y1) / 2, b + r1, y1 + 1); N.push([b - r1 * 1.2, y1 - w * 0.02, b, y1 + w * 0.1, b + r1 * 1.2, y1 - w * 0.02]);
         if (w > 6) { for (let k = 0; k < 4; k++) { const v = R(-0.8, 0), s0 = R(0.1, 0.5), s1 = s0 + R(0.2, 0.4), Yk = z => y0 + (y1 - y0) * z; T1.push([a + (b - a) * s0 + v * r0, Yk(s0), a + (b - a) * s1 + v * r1, Yk(s1)]); } c.fillStyle = rgbaOf(lt, 0.75); c.beginPath(); c.ellipse(b, y1 + w * 0.16, r1 * 0.98, Math.max(0.8, w * 0.06), 0, 0, TAU); c.fill(); } }
       if (T1.length) Quill.lines(c, T1, clamp(w * 0.05, 0.5, 1.1), rgbaOf(ink, 0.42), { wob: 0.2, seed }); const lw = clamp(w * 0.075, 0.5, 1.9) * (far ? 0.7 : 1); Quill.line(c, E1, lw * 1.15, ink, { wob: 0.2, seed, a: 0.01, b: 0.05 }); Quill.line(c, E2, lw * 0.8, ink, { wob: 0.2, seed: seed + 3, a: 0.01, b: 0.05 }); Quill.lines(c, N, clamp(w * 0.13, 0.8, 2.6), ink, { smooth: true, wob: 0.1, seed: seed + 5, a: 0.1, b: 0.1 });
-      for (let i = 0; i < n; i++) if (i > n * 0.35 && R() < 0.5) { const u1 = (i + 1) / n, s = R.sign(); this.spray(c, X(u1) + s * r(u1), y - u1 * h, w * R(3, 6), s > 0 ? R(-0.7, -0.1) : R(3.2, 3.8), col, 7, seed + i * 3); }
+      for (let i = 0; i < n; i++) if (i > n * 0.35 && R() < leaves) { const u1 = (i + 1) / n, s = R.sign(); this.spray(c, X(u1) + s * r(u1), y - u1 * h, w * R(3, 6), s > 0 ? R(-0.7, -0.1) : R(3.2, 3.8), col, 7, seed + i * 3); }
     },
     pine(c, x, y, s, seed = 1, col = '#4d6b4c') {
       const R = rng(seed + 33), d = R.sign(), bark = '#6a4c38', V = [[x, y + 1], [x + d * s * 0.13, y - s * 0.2], [x - d * s * 0.03, y - s * 0.44], [x + d * s * 0.13, y - s * 0.7], [x + d * s * 0.05, y - s * 0.9]], at = u => { const i = clamp(Math.floor(u * 4), 0, 3), f = u * 4 - i; return [V[i][0] + (V[i + 1][0] - V[i][0]) * f, V[i][1] + (V[i + 1][1] - V[i][1]) * f]; }, pads = [[-d * 0.36, 0.44, 0.23, 0.38], [d * 0.4, 0.55, 0.24, 0.5], [-d * 0.27, 0.7, 0.2, 0.68], [d * 0.36, 0.82, 0.17, 0.8], [d * 0.05, 0.97, 0.22, 0.95]], pal = QB.pal({ leaf: col, dark: qMix(col, '#152430', 0.55), lite: qMix(col, '#cfc88a', 0.42) }), l = clamp(s * 0.022, 1.7, 8);
