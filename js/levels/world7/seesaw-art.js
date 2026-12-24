@@ -121,8 +121,17 @@ const SEESAWart = {
     const R = Brush.rng(4), n = 9, X = i => 135 - Math.cos(i / n * 3.1416) * 135, Y = i => -Math.sin(i / n * 3.1416) * 58, A = []; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const a = k / 3, b = (k + 1) / 3, P = CPEN.path([[X(i), Y(i) * a], [X(i + 1), Y(i + 1) * a], [X(i + 1), Y(i + 1) * b], [X(i), Y(i) * b]]); c.globalAlpha = 0.7; Quill.fill(c, P, ['#a9584a', '#d9ab5c', '#6f93a6', '#8fa06a', '#dcc48c'][(i * 2 + k * 3) % 5]); c.globalAlpha = 0.5; const x = X(i) + (X(i + 1) - X(i)) * R(0.2, 0.5), y = (Y(i) + Y(i + 1)) / 2; Quill.line(c, [x, y * b * 0.94, x + 7, y * (a + 0.1)], R(1.4, 3), '#fff6de', { a: 0.3, b: 0.3 }); c.globalAlpha = 1; A.push([X(i), Y(i) * b, X(i + 1), Y(i + 1) * b]); }
     for (let i = 0; i <= n; i++) A.push([X(i), 0, X(i), Y(i)]); Quill.lines(c, A, 3.4, CPEN.INK, { a: 0, b: 0, wob: 0.2 }); Quill.lines(c, A, 1.1, '#8f867c', { a: 0, b: 0, wob: 0.2 }); for (let i = 1; i < n; i++) CPEN.ball(c, X(i), Y(i), 2.4, SEESAW_COL.brass, { w: 0.8 });
   },
-  // its curb: the stone and iron edge that stays when the glass is gone; shards on it
-  curb(broken) { return c => { if (broken) for (const [a, h, col] of [[4, 22, '#a9584a'], [14, 11, '#d9ab5c'], [34, 8, '#6f93a6'], [238, 13, '#dcc48c'], [254, 25, '#8fa06a'], [264, 14, '#6f93a6']]) { c.globalAlpha = 0.8; const P = CPEN.path([[a - 5, 0], [a + 1, -h], [a + 6, 0]]); Quill.fill(c, P, col); c.globalAlpha = 1; Quill.ink(c, P, 1, CPEN.INK, { seed: a }); } const L = CPEN.pile(); CPEN.course(c, 0, 0, 270, 10, SEESAW_COL.trim, 5, L); CPEN.lay(c, L, SEESAW_COL.trim); Quill.ink(c, CPEN.box(0, 0, 270, 10), 1.4, CPEN.INK, { seed: 3 }); }; },
+  // what it stands on: an iron frame with bars, let into the roof (they land on it once the glass is gone); shards in it
+  curb(broken) { return c => {
+    if (broken) for (const [a, h, col] of [[6, 22, '#a9584a'], [16, 11, '#d9ab5c'], [36, 8, '#6f93a6'], [236, 13, '#dcc48c'], [252, 25, '#8fa06a'], [263, 14, '#6f93a6']]) { c.globalAlpha = 0.8; const P = CPEN.path([[a - 5, 0], [a + 1, -h], [a + 6, 0]]); Quill.fill(c, P, col); c.globalAlpha = 1; Quill.ink(c, P, 1, CPEN.INK, { seed: a }); }
+    for (let x = 15; x < 262; x += 15) CPEN.form(c, CPEN.box(x - 1.6, 4, 3.2, 13), CPEN.IRON, { w: 0.9, size: [2, 6], cross: false }); CPEN.form(c, CPEN.box(0, 15, 270, 4.4), CPEN.IRON, { w: 1.1, size: [3, 9], cross: false }); CPEN.form(c, CPEN.box(-1, 0, 272, 6.4), '#6a6563', { w: 1.4, size: [3, 11], cross: false });
+    for (let x = 7.5; x < 268; x += 15) CPEN.ball(c, x, 3.2, 1.3, '#9a948d', { w: 0.6 }); for (const x of [-1, 257]) { CPEN.form(c, CPEN.box(x, -1.4, 14, 22), '#5d5957', { w: 1.3, size: [3, 9], cross: false }); for (const y of [4, 15]) CPEN.ball(c, x + 7, y, 1.9, '#a39c94', { w: 0.7 }); }
+  }; },
+  // the far side of the hole in the roof: without it the evening sky showed through the tower
+  shaftWall(c) {
+    QB.stones(c, 0, 8, 270, 54, '#8d7f6c', 47, { row: 18, moss: 0.05 }); const g = c.createLinearGradient(0, 8, 0, 62); g.addColorStop(0, 'rgba(255,214,150,0.34)'); g.addColorStop(0.4, 'rgba(96,62,52,0.25)'); g.addColorStop(1, 'rgba(38,24,30,0.5)'); c.fillStyle = g; c.fillRect(0, 8, 270, 54);
+    for (const [x, d] of [[0, 1], [270, -1]]) { const h = c.createLinearGradient(x, 0, x + d * 34, 0); h.addColorStop(0, 'rgba(24,14,20,0.6)'); h.addColorStop(1, 'rgba(24,14,20,0)'); c.fillStyle = h; c.fillRect(Math.min(x, x + d * 34), 8, 34, 54); }
+  },
 
   // ---------- the roofs
   // courses of cut stone that join from one picture to the next (each stone is placed by where it lies in the level)
@@ -162,10 +171,13 @@ const SEESAWart = {
   }; },
   // plaster between dark timbers
   timber(c, x, y, w, h, col, seed) { const R = Brush.rng(seed), o = SEESAW_COL.oak2; CPEN.form(c, CPEN.box(x, y, w, h), col, { size: [16, 60], a: 0.4, seed, cross: false }); const K = []; for (let i = 0; i < w * h / 900; i++) { const X = x + R(4, w - 8), Y = y + R(4, h - 8); K.push([X, Y, X + R(4, 11), Y + R(-1, 1)]); } Quill.lines(c, K, 0.6, 'rgba(60,40,30,0.4)', {}); const n = Math.max(2, Math.round(w / 78)); for (let i = 0; i < n; i++) { const a = x + i * w / n, b = a + w / n; for (let yy = y + 172, j = 0; yy < y + h; yy += 150, j++) if ((i + j) % 2) QB.beam(c, a + 4, yy + 148, b - 4, yy + 4, 7, o, i + j); else QB.beam(c, a + 4, yy + 4, b - 4, yy + 148, 7, o, i + j); QB.beam(c, a + (i ? 0 : 4), y, a + (i ? 0 : 4), y + h, 9, o, i + 3); } QB.beam(c, x + w - 4, y, x + w - 4, y + h, 9, o, 9); for (let yy = y + 172; yy < y + h; yy += 150) QB.beam(c, x, yy, x + w, yy, 9, o, yy | 0); },
+  // how far down the wall under a piece of the long roof is painted: past the bottom of the picture (it shows most of it where the
+  // roof drops away; the wall used to fade out there, with trees showing through the house)
+  runDeep(i) { const R = SEESAW.ride, x = R.x0 + i * 120 + 60; return x > 7750 ? 640 : x > 6500 ? 860 : 420; },
   // a piece of the long roof, 120 wide. 0, 0 = its left edge, at the height of the roof in its middle
   run(i) { return c => {
     const R = SEESAW.ride, f = seesawRoof, X = R.x0 + i * 120, Y = f(X + 60), g0 = R.gaps[0], g1 = R.gaps[1], sec = X + 60 < g0[1] ? 0 : X + 60 < g1[1] ? 1 : 2, K0 = SEESAW_COL, ink = CPEN.INK;
-    const from = [R.x0, g0[1], g1[1]][sec], to = [g0[0], g1[0], R.x1 + 4][sec], col = [K0.red, K0.green, K0.slate][sec], deep = sec === 2 ? 640 : 420, a = Math.max(from, X), b = Math.min(to, X + 120); c.save(); c.beginPath(); c.rect(-1, -200, 122, 1000); c.clip(); c.translate(-X, -Y); if (b <= a) { c.restore(); return; }
+    const from = [R.x0, g0[1], g1[1]][sec], to = [g0[0], g1[0], R.x1 + 4][sec], col = [K0.red, K0.green, K0.slate][sec], deep = this.runDeep(i), a = Math.max(from, X), b = Math.min(to, X + 120); c.save(); c.beginPath(); c.rect(-1, -200, 122, deep + 400); c.clip(); c.translate(-X, -Y); if (b <= a) { c.restore(); return; }
     // what stands on the ridge (nothing near the chimneys and bridges, so what is in the way stands out)
     const deco = ['dorm', '', 'stack', 'line', '', 'dorm', 'cock', '', 'dorm', 'stack', ''][i % 11], dx = X + 60, dy = f(dx) + 6; if (deco && dx > from + 50 && dx < to - 50 && !R.way.some(w => Math.abs(w[1] - dx) < 150)) {
       if (deco === 'dorm') this.dormer(c, dx, dy, 0.96, col, i); else if (deco === 'cock') this.cock(c, dx, dy); else if (deco === 'stack') this.stack(c, dx, dy + 8, 30, 46, i, 1 + i % 2);
@@ -178,9 +190,9 @@ const SEESAWart = {
     const band = (y0, y1, l, r) => Quill.path(g => { g.moveTo(l, f(l) + y0); for (let x = l; x < r; x += 10) g.lineTo(x, f(x) + y0); g.lineTo(r, f(r) + y0); g.lineTo(r, f(r) + y1); for (let x = r; x > l; x -= 10) g.lineTo(x, f(x) + y1); g.lineTo(l, f(l) + y1); g.closePath(); });
     const wa = Math.max(from + 9, X - 2), wb = Math.min(to - 9, X + 122), hang = Math.abs(f(X + 120) - f(X)) + 20; if (wb > wa) {
       c.save(); band(52, deep, wa, wb).on(c); c.clip(); const top = Math.min(f(wa), f(wb)) + 40, h = deep + hang;
-      if (sec === 1) { Quill.fill(c, CPEN.box(wa, top, wb - wa, h), '#d6c09c'); Quill.dabs(c, [X - 30, top, 180, h], ['#f0e0be', '#a98d68', '#c4aa82'], 90, { size: [18, 60], a: 0.3, seed: i }); for (let x = Math.floor(X / 60) * 60 - 60; x <= X + 120; x += 60) { QB.beam(c, x + 2, f(x) + 96, x + 58, f(x + 60) + 172, 7, K0.oak, x % 5); QB.beam(c, x, top - 6, x, top + h, 9, K0.oak2, x % 7 + 1); } for (const q of [92, 178, 268]) QB.beam(c, X - 12, f(X - 12) + q, X + 132, f(X + 132) + q, 9, K0.oak2, q); }
+      if (sec === 1) { Quill.fill(c, CPEN.box(wa, top, wb - wa, h), '#d6c09c'); Quill.dabs(c, [X - 30, top, 180, h], ['#f0e0be', '#a98d68', '#c4aa82'], 90, { size: [18, 60], a: 0.3, seed: i }); for (let x = Math.floor(X / 60) * 60 - 60; x <= X + 120; x += 60) { QB.beam(c, x + 2, f(x) + 96, x + 58, f(x + 60) + 172, 7, K0.oak, x % 5); QB.beam(c, x, top - 6, x, top + h, 9, K0.oak2, x % 7 + 1); } for (const q of deep > 420 ? [92, 178, 268, 402, 536, 670] : [92, 178, 268]) QB.beam(c, X - 12, f(X - 12) + q, X + 132, f(X + 132) + q, 9, K0.oak2, q); }
       else this.mason(c, wa, top, wb - wa, h, sec ? '#9c9386' : K0.stone);
-      if (i % 2 === 0) for (const q of sec === 2 ? [152, 292, 432] : [152, 292]) { c.save(); { const wx = X + (sec === 1 ? 30 : 60); c.translate(wx, f(wx) + q); CPEN.window(c, sec === 1 ? 24 : 27, sec === 1 ? 38 : 54); } c.restore(); } else if (sec !== 1) { c.save(); c.translate(X + 60, f(X + 60) + 86); CPEN.banner(c, 34, 96, sec ? '#3f628c' : '#9d3f2f', sec ? 1 : 0); c.restore(); }
+      if (i % 2 === 0) for (const q of [152, 292, 432, 572, 712].filter(q => q < deep - 140)) { c.save(); { const wx = X + (sec === 1 ? 30 : 60); c.translate(wx, f(wx) + q); CPEN.window(c, sec === 1 ? 24 : 27, sec === 1 ? 38 : 54); } c.restore(); } else if (sec !== 1) { c.save(); c.translate(X + 60, f(X + 60) + 86); CPEN.banner(c, 34, 96, sec ? '#3f628c' : '#9d3f2f', sec ? 1 : 0); c.restore(); }
       for (let q = 68; q < 112; q += 9) Quill.fill(c, band(40, q, wa - 2, wb + 2), 'rgba(28,16,26,0.12)'); c.restore();
       c.save(); c.globalCompositeOperation = 'destination-out'; const fd = c.createLinearGradient(0, Y + deep - 150, 0, Y + deep - 10); fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, '#000'); c.fillStyle = fd; c.fillRect(X - 2, Y + deep - 150, 124, 360); c.restore();
     }
@@ -198,8 +210,10 @@ const SEESAWart = {
   }; },
   // the head of the chimney that breaks off under the sled
   stump(c) { QB.stones(c, -16, 4, 32, 30, SEESAW_COL.brick, 17, { row: 9, moss: 0.2 }); CPEN.round(c, -16, 4, 32, 30, 0.8); for (const x of [-16, 16]) Quill.line(c, [x, 4, x, 33], 1.5, CPEN.INK, { a: 0, b: 0 }); const L = CPEN.pile(); CPEN.course(c, -21, -3, 42, 9, '#c09070', 18, L); CPEN.lay(c, L, '#c09070'); Quill.ink(c, CPEN.box(-21, -3, 42, 9), 1.4, CPEN.INK, { seed: 3 }); CPEN.form(c, CPEN.path([[-25, 31], [25, 31], [23, 39, 17, 39], [-17, 39], [-23, 39, -25, 31]]), CPEN.IRON, { w: 1.3, size: [3, 10] }); CPEN.ball(c, 0, 0, 5, '#4c4644'); },
-  // the tall chimney a plank lies on: its head at 0, 0
-  post0(c) { QB.stones(c, -13, 10, 26, 626, SEESAW_COL.brick, 17, { row: 11, moss: 0.4 }); CPEN.round(c, -13, 10, 26, 626, 0.8); for (const x of [-13, 13]) Quill.line(c, [x, 10, x, 636], 1.5, CPEN.INK, { a: 0, b: 0, wob: 0.4 }); for (const y of [2, 96, 250]) { const w = y < 9 ? 19 : 16, L = CPEN.pile(); CPEN.course(c, -w, y, w * 2, 10, '#c09070', 18 + y, L); CPEN.lay(c, L, '#c09070'); Quill.ink(c, CPEN.box(-w, y, w * 2, 10), 1.3, CPEN.INK, { seed: y + 1 }); } CPEN.form(c, CPEN.box(-10, -3, 20, 7), CPEN.IRON, { w: 1, size: [3, 6] }); CPEN.ball(c, 0, 0, 5, '#8f8a84'); c.save(); c.globalCompositeOperation = 'destination-out'; const g = c.createLinearGradient(0, 480, 0, 630); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(-24, 480, 48, 170); c.restore(); },
+  // the tall chimney a plank lies on: its head at 0, 0. It stands on the ground far below: the head, then as many lengths as it takes
+  post0(c) { const ring = (y, w) => { const L = CPEN.pile(); CPEN.course(c, -w, y, w * 2, 10, '#c09070', 18 + y, L); CPEN.lay(c, L, '#c09070'); Quill.ink(c, CPEN.box(-w, y, w * 2, 10), 1.3, CPEN.INK, { seed: y + 1 }); }; this.shaft0(c, 10, 246, 17); ring(2, 19); ring(96, 16); CPEN.form(c, CPEN.box(-10, -3, 20, 7), CPEN.IRON, { w: 1, size: [3, 6] }); CPEN.ball(c, 0, 0, 5, '#8f8a84'); },
+  shaft0(c, y, h, seed) { QB.stones(c, -13, y, 26, h, SEESAW_COL.brick, seed, { row: 11, moss: 0.4 }); CPEN.round(c, -13, y, 26, h, 0.8); for (const x of [-13, 13]) Quill.line(c, [x, y, x, y + h], 1.5, CPEN.INK, { a: 0, b: 0, wob: 0.3 }); },
+  post1(c) { this.shaft0(c, 0, 268, 23); const L = CPEN.pile(); CPEN.course(c, -16, 0, 32, 10, '#c09070', 31, L); CPEN.lay(c, L, '#c09070'); Quill.ink(c, CPEN.box(-16, 0, 32, 10), 1.3, CPEN.INK, { seed: 5 }); },
   // three chimney pots in a row, 66 high: 0, 0 = the roof under the middle one
   pots(c) { QB.stones(c, -40, -24, 80, 38, SEESAW_COL.brick, 31, { row: 10, moss: 0.3 }); CPEN.round(c, -40, -24, 80, 38, 0.8); for (const x of [-40, 40]) Quill.line(c, [x, -24, x, 14], 1.6, CPEN.INK, { a: 0, b: 0 }); for (const [x, h, i] of [[-26, 35, 0], [0, 40, 1], [26, 33, 2]]) { SEESAWart.pot(c, x, -29, 10, h, 7 + i); const B = CPEN.box(x - 9.4, -29 - h * 0.56, 18.8, 6); Quill.fill(c, B, '#e8d9b6'); CPEN.round(c, x - 9.4, -29 - h * 0.56, 18.8, 6, 0.8); Quill.ink(c, B, 0.9, CPEN.INK, { seed: i }); } const L = CPEN.pile(); CPEN.course(c, -45, -31, 90, 9, '#c09070', 32, L); CPEN.lay(c, L, '#c09070'); Quill.ink(c, CPEN.box(-45, -31, 90, 9), 1.5, CPEN.INK, { seed: 3 }); },
   // a covered footbridge from roof to roof, seen from its end: its underside at y = 0, 112 wide
@@ -364,6 +378,7 @@ Object.assign(MODES.seesaw, {
     const st = G.mst, t = reduceMotion ? 0 : st.ang, K = SEESAW_COL, IR = '#7d7873', gear = (r, n, col, sk) => CPEN.sp('sawg' + r, r * 2 + 8, r * 2 + 8, r + 4, r + 4, c => CPEN.gear(c, r, n, col, { spokes: sk }));
     Lumen.look({ day: 1 - st.inn * 0.2, dayCol: st.inn > 0.5 ? '#f3e2d6' : '#ffffff', rays: 0.3 * (1 - st.inn), haze: 0.06 * (1 - st.inn) });
     if (st.inn > 0.05) for (const p of G.players) if (p.alive) Lumen.lamp(p.x + PW / 2, p.y + PH / 2, 150, '#ffe0b4', 0.62 * st.inn); // (a little light goes with them, so they are found in the dark tower)
+    if (Cam.see(43.5 * T, 13 * T, 200) && !st.sky.off) blitSprite(CPEN.sp('sawfar', 272, 64, 1, 0, c => SEESAWart.shaftWall(c)), 39 * T, 12 * T);
     Props.draw('back');
     if (Cam.see(46 * T, 62 * T, 760)) {
       // the clock's hands, and its wheels behind and beside it
@@ -379,23 +394,26 @@ Object.assign(MODES.seesaw, {
     if (st.bats !== undefined && st.bats < 4) Quill.bare(() => { ctx.fillStyle = 'rgba(38,28,30,0.92)'; for (let i = 0; i < 9; i++) { const u = st.bats * (0.7 + i * 0.05), x = 48 * T + Math.sin(i * 2.4 + u * 2.2) * (80 + u * 130), y = 22 * T - 60 - u * 40 + Math.cos(i * 1.7 + u * 3) * 60, f = Math.sin(st.bats * 26 + i) * 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 7, y - 8 - f, x - 15, y - f); ctx.quadraticCurveTo(x - 9, y + 1 - f * 0.4, x, y + 5); ctx.quadraticCurveTo(x + 9, y + 1 - f * 0.4, x + 15, y - f); ctx.quadraticCurveTo(x + 7, y - 8 - f, x, y); ctx.fill(); } });
   },
   beam(b) {
-    if (!Cam.see(b.x, b.y, 320)) return; const pl = CPEN.sp('sawp' + b.half, b.half * 2 + 24, 32, b.half + 12, 10, SEESAWart.plank(b.half)), ang = Math.atan(b.rise * b.t / b.half) + Math.sin(G.clock * 40) * 0.012 * b.wob;
+    const V = Cam.view(), tall = b.plank && !b.sled && V.y + V.h > b.y; if (!Cam.see(b.x, tall ? Math.max(b.y, V.y) : b.y, 320)) return; const pl = CPEN.sp('sawp' + b.half, b.half * 2 + 24, 32, b.half + 12, 10, SEESAWart.plank(b.half)), ang = Math.atan(b.rise * b.t / b.half) + Math.sin(G.clock * 40) * 0.012 * b.wob;
     if (b.sled) { // on its chimney, then with the piece of it that broke off
       const sl = G.mst.sl, th = Math.atan(b.tan || 0), sh = sl.state === 'crack' ? Math.sin(G.clock * 60) * 2 : 0; CPEN.put(CPEN.sp('sawstump', 60, 60, 30, 10, c => SEESAWart.stump(c)), b.x + sh, b.y + 12 + b.fy, (sl.state === 'go' ? th : 0) - (b.dead ? b.fa * 0.6 : 0));
       const a = Math.atan(b.rise * b.t / b.half + (b.tan || 0)) + Math.sin(G.clock * 40) * 0.02 * b.wob; CPEN.put(pl, b.x + sh, b.y + b.fy, a + b.fa); return;
     }
-    if (b.plank) CPEN.put(CPEN.sp('sawpost', 44, 640, 22, 6, c => SEESAWart.post0(c)), b.x, b.y + 11 + b.fy, b.dead ? b.fa * 0.4 : 0);
+    if (b.plank) {
+      ctx.save(); ctx.translate(b.x, b.y + 11 + b.fy); if (b.dead) ctx.rotate(b.fa * 0.4); const down = b.dead ? 1100 : 3000 - b.y; blitSprite(CPEN.sp('sawpost', 44, 262, 22, 6, c => SEESAWart.post0(c)), 0, 0);
+      for (let y = 250; y < down; y += 264) if (b.dead || Cam.see(b.x, b.y + 11 + y + 132, 150)) blitSprite(CPEN.sp('sawshaft', 44, 272, 22, 2, c => SEESAWart.post1(c)), 0, y); ctx.restore();
+    }
     else if (!b.dead) blitSprite(CPEN.sp('saws' + b.stand, 64, b.stand + 22, 32, b.stand + 12, SEESAWart.stand(b.stand)), b.x, b.fl);
     CPEN.put(pl, b.x, b.y + b.fy, ang + b.fa);
   },
   // the long roof in pieces, and what is in the way
   roofRun(st) {
-    const sl = st.sl, art = SEESAWart, R = SEESAW.ride, pic = i => CPEN.sp('sawrun' + i, 122, R.x0 + i * 120 + 60 > R.gaps[1][1] ? 830 : 610, 1, 178, art.run(i));
+    const sl = st.sl, art = SEESAWart, R = SEESAW.ride, pic = i => CPEN.sp('sawrun' + i, 122, art.runDeep(i) + 190, 1, 178, art.run(i));
     // (without painters: painted ahead of time, one piece now and then, while they are still in the tower)
     if (st.part >= 1 && st.warm < sl.bits.length && ++st.tick % 14 === 0) pic(st.warm++);
     if (!Cam.see((R.x0 + R.x1) / 2, 900, 2900)) return;
     for (const w of sl.way) if (w.k === 'duck' && Cam.see(w.x, w.y - 60, 200) && st.front < w.x) blitSprite(CPEN.sp('sawlegs', 130, 150, 65, 66, c => art.bridgeLegs(c)), w.x, w.y - 58);
-    for (const c of sl.bits) { if (c.state === 'fall' && c.y > 1000) continue; const y = seesawRoof(c.x + 60); if (!Cam.see(c.x + 60, y + 120 + c.y, 420)) continue; ctx.save(); ctx.translate(c.x + 60 + (c.state === 'shake' ? Math.sin(G.clock * 70 + c.x) * 2 : 0), y + c.y); if (c.a) ctx.rotate(c.a); blitSprite(pic(c.i), -60, 0); ctx.restore(); }
+    for (const c of sl.bits) { if (c.state === 'fall' && c.y > 1000) continue; const y = seesawRoof(c.x + 60); if (!Cam.see(c.x + 60, y + 120 + c.y, 420) && !Cam.see(c.x + 60, y + 600 + c.y, 300)) continue; ctx.save(); ctx.translate(c.x + 60 + (c.state === 'shake' ? Math.sin(G.clock * 70 + c.x) * 2 : 0), y + c.y); if (c.a) ctx.rotate(c.a); blitSprite(pic(c.i), -60, 0); ctx.restore(); }
     for (const w of sl.way) {
       if (!Cam.see(w.x, w.y - 60, 200)) continue; const fall = Math.max(0, st.front - w.x), y = w.y + fall * fall * 0.02;
       if (w.k === 'pot') { const s = CPEN.sp('sawpots', 100, 100, 50, 82, c => art.pots(c)); if (w.done !== 2) CPEN.put(s, w.x, y, Slope.slope(seesawRoof, w.x) * 0.8); else { ctx.save(); ctx.translate(w.x, y); ctx.beginPath(); ctx.rect(-50, -31, 100, 60); ctx.clip(); blitSprite(s, 0, 0); ctx.restore(); } }
@@ -406,7 +424,7 @@ Object.assign(MODES.seesaw, {
     const st = G.mst, art = SEESAWart, sp = (k, w, h, ox, oy, f) => CPEN.sp('saw' + k, w, h, ox, oy, f), put = CPEN.put;
     this.roofRun(st);
     // the heroes' flags on the tower and at the end, behind the parapets
-    for (const [x, y, id, h] of [[52, 12, 0, 128], [59, 12, 1, 128], [272.4, 42, 0, 160], [275, 42, 1, 160]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) art.flag(x * T, y * T + 6, h, id); }
+    for (const [x, y, id, h] of [[52, 12, 0, 128], [59, 12, 1, 128], [271.15, 42, 0, 160], [276.7, 42, 1, 160]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) art.flag(x * T, y * T + 6, h, id); }
     // the falling roofs, in columns
     for (const c of st.cols) {
       if (c.state === 'fall' && c.y > 1100) continue; const x = c.x * T, w = c.w * T, y = c.s.y * T, W2 = (c.s.x1 - c.s.x0 + 1) * T, H2 = c.s.h * T; if (!Cam.see(x + w / 2, y + H2 / 2 + c.y, H2 * 1.5 + 200)) continue;
@@ -417,7 +435,7 @@ Object.assign(MODES.seesaw, {
     if (Cam.see(276.6 * T, 42 * T, 160) && st.sl.state !== 'end') blitSprite(sp('parap', 74, 48, 6, 36, c => art.parapet(c)), 275.9 * T, 42 * T);
     Props.draw('mid');
     // the skylight, or what is left of it
-    if (Cam.see(43.5 * T, 12 * T, 260) && !st.sky.off) { blitSprite(st.glass ? sp('curb1', 278, 44, 4, 30, art.curb(true)) : sp('curb0', 278, 44, 4, 30, art.curb(false)), 39 * T, 12 * T); if (!st.glass) blitSprite(sp('glass', 274, 66, 2, 62, c => art.glass(c)), 39 * T, 12 * T); }
+    if (Cam.see(43.5 * T, 12 * T, 260) && !st.sky.off) { blitSprite(st.glass ? sp('curb1', 282, 54, 6, 30, art.curb(true)) : sp('curb0', 282, 54, 6, 30, art.curb(false)), 39 * T, 12 * T); if (!st.glass) blitSprite(sp('glass', 274, 66, 2, 62, c => art.glass(c)), 39 * T, 12 * T); }
     // seesaws and what hits them
     const w1 = st.wts[0], w2 = st.wts[1];
     if (Cam.see(w1.x, w1.y, 400)) { if (w1.state !== 'fall' && w1.state !== 'down') CPEN.rope(w1.x, 80 * T - 98, w1.x, w1.y + 2, 0, 2.6); put(sp('sack', 90, 88, 45, 18, c => art.sack(c)), w1.x, w1.y, w1.state === 'up' && !reduceMotion ? Math.sin(G.clock * 1.4) * 0.05 : 0); }

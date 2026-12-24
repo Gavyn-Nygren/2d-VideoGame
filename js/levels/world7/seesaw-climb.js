@@ -135,7 +135,9 @@ MODES.seesaw = {
   land(st, b, p, k, v) {
     const u = (seesawCx(p) - b.x) / b.half, s = Math.sign(u), fell = st.fly[k]; if (Math.abs(u) < 0.2 || b.t * s > 0.35 || v < 230 || b.slam) return;
     const strong = v >= 580 || !!fell, now = G.time; let H = strong ? b.H : 90;
-    if (b.plank) H = 0; else if (b.chain) { H = strong ? (fell && now - b.lastT < 4 ? Math.min(620, b.last + 86) : b.H) : 90; }
+    if (b.plank) H = 0; else if (b.chain) { // (a chain that broke off goes on near the next bell: the plank has warmed up)
+      const warm = b.H + 68 * st.bells.filter(q => q.rung).length; H = strong ? Math.min(620, fell && now - b.lastT < 4 ? Math.max(b.last + 86, warm) : warm) : 90;
+    }
     b.slam = { s, H, by: p, strong }; if (!b.plank) { FX.hit(seesawCx(p), seesawFeet(p), { k: strong ? 0.7 : 0.3, col: '#ffe0a0', dir: 1.57 }); Sfx.play('seesawThud'); if (!strong) FX.word('Higher!', seesawCx(p), p.y - 26, PCOL[k], 17); }
   },
   fire(st, b, q) {
