@@ -52,16 +52,20 @@ function ironLampArcs(st, q) {
   if (q >= 4) K.arcsB.forEach((x, i) => out.push({ x, s: ironLampArcState(st, K.perB, i * 0.47 + q * 0.29 + 0.7) }));
   return out;
 }
-// will any arc of quarter q between xa and xb fire (or start its tell) in the next T s? (what a person can read off the
-// knobs: the computer uses it only to get back to its own rod across a live quarter)
-function ironLampArcSoon(st, q, xa, xb, T) {
-  const K = IRONLAMP, ph = st.ph, lo = Math.min(xa, xb) - 16, hi = Math.max(xa, xb) + 16, t0 = ph.t;
-  if (ironLampDead(st, q)) return false;
-  const lists = [[K.arcsA, K.perA, (i) => i * 0.61 + q * 0.37]];
-  if (q >= 4) lists.push([K.arcsB, K.perB, (i) => i * 0.47 + q * 0.29 + 0.7]);
-  for (const [xs, per, off] of lists) xs.forEach((x, i) => { if (x < lo || x > hi) return; for (let u = 0; u <= T; u += 0.05) { ph.t = t0 + u; if (ironLampArcState(st, per, off(i)) !== 'off') { lists.hit = true; break; } } ph.t = t0; });
-  ph.t = t0;
-  return !!lists.hit;
+// can a hero run from xa to xb through the live quarter q now, past every knob while its bolt is off? (what a person can
+// read off the knobs: the computer uses it to cross a quarter that nobody earths)
+function ironLampCanRun(st, q, xa, xb) {
+  if (ironLampDead(st, q)) return true;
+  const K = IRONLAMP, ph = st.ph, dir = Math.sign(xb - xa), far = Math.abs(xb - xa), at = d => clamp(d, 0, far) / PHYS.maxRun + 0.06;
+  const clear = (x, per, off) => {
+    const d = (x - xa) * dir;
+    if (d < -20 || d > far + 20) return true;
+    const t0 = ph.t; let ok = true;
+    for (let u = Math.max(0, at(d - 24) - 0.08); u <= at(d + 24) + 0.18 && ok; u += 0.04) { ph.t = t0 + u; ok = ironLampArcState(st, per, off) !== 'on'; }
+    ph.t = t0;
+    return ok;
+  };
+  return K.arcsA.every((x, i) => clear(x, K.perA, i * 0.61 + q * 0.37)) && (q < 4 || K.arcsB.every((x, i) => clear(x, K.perB, i * 0.47 + q * 0.29 + 0.7)));
 }
 // the quarters a held rod k kills (the SWAP lever kills the wrong two)
 const ironLampKills = (st, k) => (st.ph.swap.st === 'on' ? [k - 2, k + 1] : [k - 1, k]);
@@ -69,7 +73,7 @@ const ironLampKills = (st, k) => (st.ph.swap.st === 'on' ? [k - 2, k + 1] : [k -
 function ironLampSetup(st, L) {
   const ph = st.ph, K = IRONLAMP;
   ph.first = L.def.first || 0;
-  ph.t = 0; ph.n = 0; ph.holder = ph.first;
+  ph.t = 0; ph.n = 0; ph.holder = ph.first; ph.awayT = 0;
   ph.rods = []; for (let k = 0; k <= K.top; k++) ph.rods.push({ k, x: ironLampRodX(k), held: -1, glow: 0 });
   ph.qs = []; for (let q = 0; q <= K.top; q++) ph.qs.push({ q, held: false, deadT: 0, arcs: [] });
   ph.span = { st: 'wait', t: 0, x: 0, q: 0, y: 0 };
@@ -109,7 +113,7 @@ function ironLampStep(st, dt) {
   ironTrack(st);
   ironLampRods(st, dt);
   ironLampZaps(st);
-  ironLampLeap(st);
+  ironLampLeap(st, dt);
   ironLampTick(st, dt);
   ironLampCore(st, dt);
   ironLampTickPose(st, dt);
@@ -171,16 +175,21 @@ function ironLampZaps(st) {
     if (!ironLampInZone(cx) || ironLampOnMat(cx)) ph.safePt[p.id] = { x: cx, y: p.y + p.h };
   }
 }
-// the leapfrog: the dasher reached the next rod: it is theirs now
-function ironLampLeap(st) {
-  const ph = st.ph, K = IRONLAMP;
+// the leapfrog: whoever reaches the next rod holds it from now on (as a rule the dasher). And when the holder has walked
+// off from the rod, whoever takes hold of it is the holder
+function ironLampLeap(st, dt) {
+  const ph = st.ph, K = IRONLAMP, near = (p, k, d) => p.alive && p.grounded && ironLampFloorOf(p) === k && Math.abs(p.x + p.w / 2 - ironLampRodX(k)) < d;
+  ph.awayT = near(G.players[ph.holder], ph.n, 70) ? 0 : ph.awayT + dt;
+  if (ph.awayT > 0.5 && ph.core.st === 'shut' && ph.rods[ph.n].held === 1 - ph.holder) { ph.holder = 1 - ph.holder; ph.awayT = 0; }
   if (ph.n >= K.top) return;
-  const dash = G.players[1 - ph.holder], k = ph.n + 1;
-  if (dash.alive && dash.grounded && ironLampFloorOf(dash) === k && Math.abs(dash.x + dash.w / 2 - ironLampRodX(k)) < 34) {
-    ph.n = k; ph.holder = dash.id; ironNext(st); ironCelebrate(st, 0.3);
+  // (somebody who dashed on through the lightning counts too, however far up)
+  let k = 0; const dash = [G.players[1 - ph.holder], G.players[ph.holder]].find(p => (k = ironLampFloorOf(p)) > ph.n && near(p, k, 34));
+  if (dash) {
+    const from = ph.n;
+    ph.n = k; ph.holder = dash.id; ph.awayT = 0; ironNext(st); ironCelebrate(st, 0.3);
     ph.claw = { st: 'wait', t: 0, k: 0 };
     if (k === K.top) { ironNews(st, 'The top! Hold rod 9 so the bulb goes dead. ' + NAMES[1 - dash.id] + ': climb the chair!'); ironSay(st, 'NOT THE CHAIR. NOBODY SITS IN THE CHAIR.', 2.4, { caption: false }); }
-    else if (k === 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
+    else if (k >= 4 && from < 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
     else ironNews(st, 'Rod ' + (k + 1) + ' of 9! ' + NAMES[dash.id] + ' holds it, ' + NAMES[1 - dash.id] + ' runs up.');
   }
 }
@@ -311,7 +320,9 @@ function ironLampPlan(st) {
   const ph = st.ph, K = IRONLAMP, out = [{}, {}], h = ph.holder, d = 1 - h, n = ph.n;
   const C = ph.claw, clawNear = C.st === 'reach' || C.st === 'shut';
   out[h] = { why: 'hold', k: n, x: ironLampRodX(n), hold: 'act', say: clawNear ? 'The claw! Let go and step back.' : 'Hold ' + ironKey(h, 'act') + ' on the rod.' };
-  if (n < K.top) {
+  // the holder has been away from the rod for a while: the other one takes it over
+  if (ph.awayT > 5 && ph.core.st === 'shut' && Math.abs(ironLampFloorOf(G.players[d]) - n) < 2) out[d] = { why: 'hold', k: n, x: ironLampRodX(n), hold: 'act', say: 'Nobody is on rod ' + (n + 1) + '. Hold it!' };
+  else if (n < K.top) {
     const q = ironLampFloorOf(G.players[d]);
     const ok = ironLampSafeQ(st, Math.min(q, n));
     out[d] = { why: 'dash', k: n + 1, x: ironLampRodX(n + 1), say: ph.swap.st !== 'wait' ? 'SWAP! Wait on a mat or the stairs.' : ok ? 'Lightning off! Run up to rod ' + (n + 2) + '.' : 'Wait for the lightning to stop.' };

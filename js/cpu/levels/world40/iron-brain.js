@@ -52,18 +52,18 @@ function ironLampGo(bst, out, p, S, gq, gx, dare) {
   const cross = ironLampInZone(cx) || (cx <= K.zone[0] && tx > K.zone[0]) || (cx >= K.zone[1] && tx < K.zone[1]);
   // committed to a timed run across a live stretch: keep going
   if (bst.run != null) {
-    if (!p.alive || ironLampFloorOf(p) !== bst.runQ || Math.abs(cx - bst.run) < 6) bst.run = null;
-    else { ironBrainSeek(out, p, bst.run, 3); return out; }
+    if (!p.alive || ironLampFloorOf(p) !== bst.runQ || Math.abs(cx - bst.run) < 6 || (bst.runT -= DT) < 0) bst.run = null;
+    else { ironBrainSeek(out, p, bst.run, 3); return ironBrainJumpHold(bst, ironBrainHop(bst, out, p)); }
   }
   const safeQ = ironLampSafeQ(S, q);
   bst.waitT = cross && !safeQ ? (bst.waitT || 0) + DT : 0;
   if (cross && q < K.top && !safeQ) {
     const atSafe = !ironLampInZone(cx) || ironLampOnMat(cx);
-    // the holder going back to its own rod (or anyone stuck a long while) times the arcs: safe spot to safe spot
-    if (atSafe && (dare || bst.waitT > 8)) {
+    // the holder going back to its own rod (or anyone stuck a long while, or on a floor no rod in use can earth) times the arcs: safe spot to safe spot
+    if (atSafe && (dare || q < ph.n - 1 || bst.waitT > 6)) {
       const dir = Math.sign(tx - cx) || 1, mid = (K.mat[0] + K.mat[1]) / 2;
       const next = [K.zone[0] - 14, mid, K.zone[1] + 14].filter(x => (x - cx) * dir > 10).sort((a, b) => (a - b) * dir)[0];
-      if (next != null && !ironLampArcSoon(S, q, cx, next, Math.abs(next - cx) / 200 + 0.35)) { bst.run = next; bst.runQ = q; ironBrainSeek(out, p, next, 3); return out; }
+      if (next != null && ironLampCanRun(S, q, cx, next)) { bst.run = next; bst.runQ = q; bst.runT = 3; ironBrainSeek(out, p, next, 3); return out; }
     }
     if (ironLampInZone(cx) && !ironLampOnMat(cx)) {
       const spots = [K.zone[0] - 14, (K.mat[0] + K.mat[1]) / 2, K.zone[1] + 14];

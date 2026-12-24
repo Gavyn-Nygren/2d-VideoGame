@@ -31,7 +31,7 @@ IRON_BRAINS.fall = {
       }
       // hop onto the pump: from beside it, a full jump, steering only until over its middle
       if (!p.grounded) { if (cx < pc - 4) out.right = true; else if (cx > pc + 4) out.left = true; return ironBrainJumpHold(bst, out); }
-      if (Math.abs(cx - stand) > 6) { ironLegNear(bst, out, p, stand, 3); return out; }
+      if (Math.abs(cx - stand) > 6) { if (cx < pc) { ironBrainSeek(out, p, stand, 3); return ironBrainJumpHold(bst, ironBrainHop(bst, out, p)); } ironLegNear(bst, out, p, stand, 3); return out; }   // (from the far side: over it)
       ironBrainJump(bst, out, p, 0.25); out.left = true;
       return ironBrainJumpHold(bst, out);
     }

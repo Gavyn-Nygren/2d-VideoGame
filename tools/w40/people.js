@@ -7,7 +7,7 @@
 //                                 [--seeds=1,2] [--max=1500] [--skill=easy|normal|hard]  (the opponent in Part 8)  [--trace=2]
 //                                 [--runs=good0s1,slow1s2] [--shots=dir] [--every=8] [--words] [--peek="ph.car"]
 // Without --part the whole adventure is played from the first page to the results; with it only that part (a run ends when its
-// page turns). --words lists what was written over the person's head, --peek shows something of the level at the end.
+// page turns). --words lists what was written over the person's head, --peek shows something of the level (with --trace all the way).
 // --shots draws the level once a simulated second (so an error in the drawing counts too) and saves a sheet of small
 // pictures per run. Without it nothing is drawn and a run takes a few seconds.
 //
@@ -82,11 +82,12 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         }
         const up = st.phase === 'leg' || st.phase === 'heart' || st.phase === 'brain', place = p => (up ? -p.y : p.x + p.w / 2);
         if (k === 'tail') { q.snext -= DT; if (q.snext <= 0) { q.stray = 8 + R() * 14; q.snext = q.stray + 6 + R() * 8; } if (q.stray > 0) { q.stray -= DT; if (place(me) > place(pal) - 520) return {}; } }
-        if (k === 'front') { q.snext -= DT; if (q.snext <= 0) { q.stray = 5 + R() * 9; q.snext = q.stray + 5 + R() * 8; q.dir = R() < 0.7 ? 1 : -1; } if (q.stray > 0) { q.stray -= DT; const d = place(pal) + q.dir * 24 - place(me); return Math.abs(d) < 6 ? {} : { right: d > 0, left: d < 0, jump: Math.abs(d) > 60 && Math.sin(q.stray * 6) > 0.6 }; } }
+        if (k === 'front') { q.snext -= DT; if (q.snext <= 0) { q.stray = 5 + R() * 9; q.snext = q.stray + 5 + R() * 8; q.dir = R() < 0.7 ? 1 : -1; } if (q.stray > 0) { q.stray -= DT; const d = pal.x + q.dir * 24 - me.x; return Math.abs(d) < 6 ? {} : { right: d > 0, left: d < 0, jump: Math.abs(d) > 60 && Math.sin(q.stray * 6) > 0.6 }; } }
         return out;
       }
       // how far they are, as one string per level: when it hasn't changed for long, nobody gets anywhere
       const st = G.mst, no0 = st.phaseNo, ints = ph => Object.keys(ph).filter(k => Number.isInteger(ph[k]) && ph[k] >= 0 && ph[k] < 100).map(k => ph[k]).join('.'), cracks = ph => (ph.locks ? ph.locks.map(l => l.cracks + (l.done ? 'd' : '')).join('') : ph.wins ? ph.wins.join('-') + ph.mode : '');
+      const look = () => JSON.stringify(new Function('st', 'ph', 'return ' + peek)(st, st.ph));
       const far = () => [st.phaseNo, st.cores, ints(st.ph), cracks(st.ph), ...G.players.map(p => Math.floor(p.x / 160) + ':' + Math.floor(p.y / 120)), st.cut ? st.cut.kind + Math.floor(st.cut.t) : ''].join(' ');
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; let wound = 0, wasIdle = false; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0)) {
@@ -96,14 +97,14 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
           if (st.idle && !wasIdle) wound++; wasIdle = st.idle; const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = pal.x, d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
           for (const p of G.players) if (!isFinite(p.x + p.y) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
-          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])));
+          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])) + (peek ? ' ' + look() : ''));
         }
         if (shots) { __step = false; for (const h of [HUD.line, HUD.title]) if (h) h.t += 1; P.render(1 / 30); __step = true; // (what is written stays as long as in play)
           const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
         await new Promise(r => setTimeout(r, 0));
       }
       HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i], m = MODES.colossus.medalValues(), s = st.stats;
-      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(k => k.join(' ')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && JSON.stringify(new Function('st', 'ph', 'return ' + peek)(st, st.ph)), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(k => k.join(' ')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && look(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
     }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 1500), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${part || 'all'}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
