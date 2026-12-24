@@ -31,7 +31,7 @@
       // helps out when that is about to happen again: Bo meows, Pip throws a pebble
       if (human && h.x > 5250 && h.x < 7480 && mate.x > 5000 && !st.mon) {
         if (mate.bask > 0 && !S.was) S.lost++; S.was = mate.bask > 0;
-        const q = S.lost && mate.bask <= 0 && st.party.find(q => q.sus > 0.12 && Math.abs(q.x - mate.x) < 252), d = q ? q.x - h.x : 0;
+        const q = S.lost && mate.bask <= 0 && st.party.find(q => (q.sus > 0.12 || (!id && M().lookOf(st, q) === 1)) && Math.abs(q.x - mate.x) < 252), d = q ? q.x - h.x : 0;   // (a pebble is slow: Pip throws at the "Hm?")
         if (q && id && Math.abs(d) < 380 && st.meow <= 0) { tap(0.2); cpuSay(p, 'Meeeow!', 1); return out; }
         if (q && !id && st.pouch > 0 && !st.peb.length && Math.abs(d) > 40 && Math.abs(d) < 760) { if (d * h.face < 0) { to(q.x, 0); return out; } S.dist = Math.max(130, Math.min(470, Math.abs(d) - 200)); out.act = true; return out; }
         // the end of the room they are in: it waits there. Is it far ahead of somebody who keeps getting caught, it comes back
@@ -41,13 +41,14 @@
       }
       // once it has turned back to a hiding place it goes all the way in (or it would dither at the edge of the light)
       if (pl.act === 'hide' && !M().chasedBy(st, id)) S.back = pl.x; else if (pl.act === 'hide' || pl.act === 'save' || pl.act === 'bop' || st.state !== 'go') S.back = 0;
-      if (S.back) { if (Math.abs(h.x - S.back) < 24 || Math.abs(h.x - S.back) > 300) S.back = 0; else { to(S.back + side, 10); return out; } }
+      if (S.back) { if (Math.abs(h.x - S.back) < 24 || Math.abs(h.x - S.back) > 300 || (S.back < mate.x - M().S.leash + 14 && mate.bask <= 0)) S.back = 0; else { to(S.back + side, 10); return out; } }
       switch (pl.act) {
         case 'throw': S.dist = pl.dist; if (h.face < 0) { out.right = true; return out; } if (Math.abs(h.vx) < 40) { out.act = true; if (human) cpuSay(p, 'Watch this... now, sneak up!', 1.6); } return out;
         case 'bop': tap(0.2); return out;
+        case 'meow': tap(0.2); if (human) cpuSay(p, 'Meow...', 1); return out;
         case 'save': if (id) { to(pl.x, 30); if (pl.bop) tap(0.2); } else if (pl.hit) { const d = pl.hit.x - h.x; if (d * h.face < 0) to(pl.hit.x, 4); else if (!st.peb.length) tap(0.4); } if (human) cpuSay(p, 'Hang on, I\'ve got him!', 1.2); return out;
         case 'hide': to(pl.x + side, 10); if (human && M().chasedBy(st, id)) cpuSay(p, 'Aah! Help!', 1); return out;
-        case 'swim': to(pl.x, 12); if (pl.duck) out.down = true; if (human && Math.abs(pl.x - h.x) < 60 && Math.abs(mate.x - pl.x) > 200) cpuSay(p, 'Come to the big koi!', 1.6); return out;
+        case 'swim': to(pl.x, 12); if (pl.duck) out.down = true; if (pl.wait && human && mate.x < h.x - 260) cpuSay(p, 'I wait here for you!', 2); if (human && Math.abs(pl.x - h.x) < 60 && Math.abs(mate.x - pl.x) > 200) cpuSay(p, 'Come to the big koi!', 1.6); return out;
         case 'pose': if (human && Math.abs(mate.vx) > 40 && S.hush !== Math.floor(st.clock)) { S.hush = Math.floor(st.clock); cpuSay(p, 'Freeze!', 0.9); } return out;
         case 'lamp': to(pl.x, 10); if (human) cpuSay(p, 'Stand in the light with me!', 1.6); return out;
         case 'monster': to(pl.x, 10); if (S.hopT <= 0 && !h.air) { out.jump = 'tap'; S.hopT = 0.95; if (human) cpuSay(p, 'Jump with me! Raaawr!', 1.2); } return out;
