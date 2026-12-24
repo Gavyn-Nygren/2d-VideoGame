@@ -54,7 +54,7 @@ const play = async ({ style, human, seed, max, trace, from, shots, every, n0 }) 
       if (m === 'rushes' && st.holds && st.holds[human] && !st.holds[1 - human]) { S.hold += DT; if (S.hold > 2) { out.down = true; S.hold = 0; } }
       if (m === 'mashes') { if (S.mj > t) out.jump = true; else if (R() < 0.02) S.mj = t + 0.1 + R() * 0.2; if (R() < 0.0015) out.down = true; }
     }
-    cpuApplyTo(H, out); P.step(DT); window.__inStep = false;
+    cpuApplyTo(H, out); P.step(DT); window.__inStep = false; if (shots) { G.clock += DT; for (const q of [HUD.title, HUD.line]) if (q) q.t += DT; if (S.n & 1) { for (const p of G.players) if (p.alive) P.heroAnim(p); P.updateParticles(DT * 2); } }
     // ---------- faults
     if (G.mode !== 'play') break; const s2 = G.mst, V = Cam.view(), best = s2.r === 2 ? Math.round(Math.min(H.y, A.y) / 60) + ',' + Math.round(Math.max(H.y, A.y) / 60) : '', mark = [s2.r, s2.got.length, s2.v ? s2.v.ph + Math.round(Math.max(H.x, A.x) / 200) + (s2.v.ph === 'sneak' ? '' : Math.round(s2.v.fx / 200)) : '', s2.h ? s2.h.n + s2.h.ph[0] : '', best, s2.b ? s2.b.open : '', s2.c ? s2.c.n + s2.c.ph : '', s2.s ? s2.s.n + '/' + Math.round(s2.s.d / 900) : '', s2.e ? s2.e.ph + Math.round(s2.e.crank[0] * 9) + Math.round(s2.e.crank[1] * 9) : ''].join(' ');
     if (mark !== S.mark) { S.mark = mark; S.markT = t; } const h1 = s2.h ? s2.h.n : -1; if (h1 !== S.h1) { S.h1 = h1; S.h1T = t; } if (t - S.markT > 45) { fault(`${Math.round(t)} s: nobody gets on (${mark})`); S.markT = t; } if (s2.h && t - S.h1T > 60) { fault(`${Math.round(t)} s: his fists have not met for a minute`); S.h1T = t; }
@@ -65,7 +65,7 @@ const play = async ({ style, human, seed, max, trace, from, shots, every, n0 }) 
     if (trace && S.n % Math.round(trace / DT) === 0) { const w = q => `${Math.round(q.x + q.w / 2)},${Math.round(q.y + q.h)}${q.grounded ? 'g' : 'a'}`; const process_v = () => { const v = Cam.view(); return `[${Math.round(v.x)} ${Math.round(v.y)} ${Math.round(v.w)}] `; }, keys = q => ['left', 'right', 'jump', 'down'].map((k, i) => (q.input[k] ? 'LRJD'[i] : '')).join('').padEnd(2, '.'); S.lines.push(`${t.toFixed(2)} r${s2.r} ${process_v()}person ${w(H)} ${keys(H)} computer ${w(A)} ${keys(A)} ${s2.holds.map(h => (h ? h.i : '-')).join('')} ${mark} ${m !== style ? m : ''} ${said && '"' + said + '"'}`); }
   }
   const S2 = window.__run, over = G.mode !== 'play', res = G.results[i]; if (over) S2.rooms.push(Math.round(S2.n * DT - S2.t0)); for (const w of S2.words) fault('the words "' + w + '"'); for (const e of P.CPU.errs) fault('computer: ' + e);
-  if (shots) { draw(); } const lines = S2.lines; S2.lines = []; return { over: over || S2.n >= max / DT, clear: over && !!res, t: Math.round(S2.n * DT), room: G.room || 0, rooms: S2.rooms, faults: S2.faults, said: S2.said, bonks: G.mst && G.mst.bonks, by: S2.by || {}, medal: res && res.medal ? ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier] : '', lines };
+  if (shots && G.mode === 'play') for (const d of [1 / 15, 1 / 15, 1 / 15, 1 / 60]) P.render(d); const lines = S2.lines; S2.lines = []; return { over: over || S2.n >= max / DT, clear: over && !!res, t: Math.round(S2.n * DT), room: G.room || 0, rooms: S2.rooms, faults: S2.faults, said: S2.said, bonks: G.mst && G.mst.bonks, by: S2.by || {}, medal: res && res.medal ? ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier] : '', lines };
 };
 
 (async () => {

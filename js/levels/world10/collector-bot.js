@@ -213,6 +213,13 @@ const GCbot = {
       // (from the shoulder to the hand, so every rib lies over the length before it)
       for (let i = 0; i < n; i++) { const [a, b] = at(U(L * i / n)), [d, e] = at(U(L * (i + 1) / n)); this.put(sp, a, b, Math.atan2(e - b, d - a), Math.hypot(d - a, e - b) / 98, w / 100); } });
   },
+  // an arm bent sharply at the elbow: two straight sleeves, and a leather patch over the joint
+  bent(x0, y0, ex, ey, x1, y1, w) {
+    this.arm(x0, y0, ex, ey, w, 0); this.arm(ex, ey, x1, y1, w * 0.96, 0); Quill.bare(() => this.put(this.sp('elbow', 116, 116, 58, 58, c => {
+      this.cloth(c, this.oval(0, 0, 50), '#6b2431', { seed: 7, w: 3.2, pat: () => { const g = c.createRadialGradient(18, -22, 4, 0, 0, 52); g.addColorStop(0, 'rgba(214,126,108,0.5)'); g.addColorStop(0.5, 'rgba(120,40,48,0)'); g.addColorStop(1, 'rgba(14,4,10,0.6)'); c.fillStyle = g; c.fillRect(-52, -52, 104, 104); } });
+      this.cloth(c, this.P([[-26, -20], [-10, -32, 14, -29], [32, -20, 31, 4], [28, 27, 4, 31], [-22, 32, -31, 10], [-34, -8, -26, -20]]), '#7d5233', { seed: 3, w: 2.2 }); const S = []; for (let i = 0; i < 14; i++) { const a = i * 0.4488; S.push([Math.cos(a) * 25, Math.sin(a) * 25, Math.cos(a) * 36, Math.sin(a) * 36]); } Quill.lines(c, S, 2, '#e8d9b0', { a: 0.1, b: 0.1 });
+    }), ex, ey, Math.atan2(y1 - y0, x1 - x0) * 0.3, w / 100));
+  },
   duster(x, y, dir, t) { Quill.bare(() => this.put(this.sp('dust', 200, 140, 62, 70, c => { this.metal(c, this.box(-56, -7, 72, 14, 5), this.copper, { v: true, seed: 3, w: 2.4 }); const R = Brush.rng(8), F = (a, l, col) => { const co = Math.cos(a), si = Math.sin(a) * 0.62, B = [], x1 = 12 + co * l, y1 = si * l + 4; for (let i = 0; i < 26; i++) { const u = 0.15 + 0.85 * i / 25, px = 12 + (x1 - 12) * u, py = y1 * u, h = 13 * Math.sin(u * 2.7) + 3; for (const s of [-1, 1]) B.push([px, py, px + co * h * 0.7 - si * h * s, py + si * h * 0.7 + co * h * s]); } Quill.lines(c, B, 2.4, qMix(col, '#2a1418', 0.45), { a: 0, b: 0.4, seed: 4 }); Quill.lines(c, B.map(q => q.map((v, i) => v + (i & 1 ? -1 : 0.6))), 1.5, col, { a: 0, b: 0.5, seed: 4 }); Quill.line(c, [12, 0, x1, y1], 1.4, '#3a1c18', { b: 0.5 }); }; for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) F(-1.35 + i / 8 * 2.7 + R(-0.05, 0.05), R(80, 104) - k * 24, [['#7a2a34', '#93404a'], ['#a8683a', '#b87a44'], ['#cfa352', '#e2c483']][k][i & 1]); this.metal(c, this.box(4, -15, 17, 30, 5), this.brass, { v: true, seed: 5, w: 2.4 }); }), x, y, Math.sin(t * 30) * 0.1 * dir, dir, 1)); },
 
   // ---------- the nine pieces he stole: r = half their size

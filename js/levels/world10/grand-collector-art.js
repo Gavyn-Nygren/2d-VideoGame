@@ -38,6 +38,17 @@ const GCart = {
   soft(kind) { return kind === 'steam' ? GCbot.puff('s', '#f6eedd', '#ddd3c4', '#a59a94', 5) : kind === 'fire' ? GCbot.puff('f', '#fbe3a0', '#e8963f', '#a63c2a', 8) : kind === 'soot' ? GCbot.puff('k', '#9a8e84', '#726760', '#3d3533', 7) : this.billow(kind); },
   smokes(st) { const c = ctx, g = c.globalAlpha; for (const q of st.smoke) { const u = q.t / q.life; c.globalAlpha = g * Math.min(1, u * 8) * (1 - u * u); this.put(this.soft(q.kind), q.x, q.y, q.a + u * 0.6 * (q.a > 3 ? 1 : -1), q.size * (0.45 + 0.75 * Math.sqrt(u))); } c.globalAlpha = g; },
 
+  // the little puffs at the feet and round a blow (js/fx.js), drawn like everything else: two or three round heads and a curl of the pen
+  wisp(col) {
+    const h = hexRgb(col), m = /rgba?\(([^)]+)\)/.exec(col), p = m ? m[1].split(',').map(Number) : h || [240, 230, 214], q = '#' + p.slice(0, 3).map((v, i) => Math.round(v * 0.6 + [206, 184, 150][i] * 0.4).toString(16).padStart(2, '0')).join('');
+    return this.sp('wisp' + q, 56, 52, 28, 28, c => {
+      const lite = hexOf(qMix(q, '#fff6e2', 0.45)), dark = hexOf(qMix(q, '#4a3a36', 0.42)), B = [[-9, 4, 13], [8, 5, 14], [0, -6, 14]];
+      for (const [d, k, w, a] of [[0, 1.12, dark, 0.8], [1, 0.98, q, 0.95], [3, 0.62, lite, 0.95]]) for (const [x, y, r] of B) { const X = x + d, Y = y - d, g = c.createRadialGradient(X, Y, r * k * 0.5, X, Y, r * k); g.addColorStop(0, rgbaOf(w, a)); g.addColorStop(0.8, rgbaOf(w, a * 0.8)); g.addColorStop(1, rgbaOf(w, 0)); c.fillStyle = g; c.beginPath(); c.arc(X, Y, r * k, 0, 6.3); c.fill(); }
+      const L = B.map(([x, y, r], i) => { const l = []; for (let j = 0; j <= 7; j++) { const a = [1.9, -0.9, 3.3][i] + j * 0.27; l.push(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95); } return l; }); Quill.lines(c, L, 2.2, rgbaOf(hexOf(qMix(dark, '#21161a', 0.6)), 0.75), { smooth: true, seed: 4, a: 0.2, b: 0.5 });
+    }, 1);
+  },
+  softOf(q) { this.put(this.wisp(q.col), q.x, q.y, q.x0 === undefined ? (q.x0 = q.x % 6.28) : q.x0, q.size / 21); },
+
   // ---------- pens used in more than one place (c: the plain context)
   F(c, P, col, o) { return HoardKit.F(c, P, col, o); },
   L(c, q, w, col, o) { HoardKit.L(c, q, w, col, o); },
@@ -50,10 +61,11 @@ const GCart = {
   },
   brass(c, x, y, w, h, r = 3, o = {}) { return GCbot.metal(c, this.box(x, y, w, h, r), o.ramp || GCbot.brass, Object.assign({ v: w > h, seed: 3, w: 1.8 }, o)); },
   // dressed stone, w wide from x, courses of h between y0 and y1; it gets darker further down
-  stones(c, x, y0, w, y1, h, col, seed = 1, dark = 0.6) {
-    const R = Brush.rng(seed + 20), I = this.I, J = [], K = [], g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, col); g.addColorStop(1, qMix(col, '#141014', dark)); c.fillStyle = g; c.fillRect(x, y0, w, y1 - y0);
-    for (let j = 0, y = y0; y < y1; j++, y += h) { const n = Math.max(1, Math.round(w / (h * 1.7))), q = w / n; for (let i = -1; i <= n; i++) { const X = x + (i + (j & 1 ? 0.5 : 0)) * q; c.fillStyle = rgbaOf(hexOf(qMix(col, i * 7 + j * 3 & 1 ? '#c9b89a' : '#2a2226', 0.5)), 0.1 + R() * 0.16); c.fillRect(Math.max(x, X), y, Math.min(q, x + w - X), h); if (X > x - 1 && X < x + w - 1) { J.push([X, y + 1, X + R(-1, 1), y + h / 2, X, y + h - 1]); K.push([X + 2, y + 3, X + 2, y + h - 3]); } } J.push([x - 4, y, x + w + 4, y]); K.push([x - 4, y + 2, x + w + 4, y + 2]); }
-    Quill.dabs(c, [x, y0, w, y1 - y0], [qMix(col, '#e8d9b8', 0.35), qMix(col, '#1a1418', 0.5), qMix(col, '#6f7a56', 0.3)], Math.round(w * (y1 - y0) / 420), { size: [8, 30], turn: 0.4, a: 0.22, seed }); Quill.lines(c, K, 1.2, 'rgba(240,226,196,0.25)', { seed }); Quill.lines(c, J, 1.9, rgbaOf(I, 0.85), { smooth: true, seed }); Quill.hatch(c, [x, y0, w, y1 - y0], { ang: -0.95, gap: 5.5, len: 16, w: 0.9, col: I, a: 0.4, dens: (X, Y) => clamp((Y - y0) / (y1 - y0) * 0.9, 0.05, 0.8), seed });
+  // per: the wall is laid from pieces of this width side by side. A stone that lies across the joint is then the same in every piece
+  stones(c, x, y0, w, y1, h, col, seed = 1, dark = 0.6, per = 0) {
+    const R0 = Brush.rng(seed + 20), I = this.I, x0 = per ? 0 : x, w0 = per || w, set = (i, j, n) => { if (!per) return R0; const k = (i + n) % n; return Brush.rng(k * 31 + j * 7 + (k === n - 1 || !k ? 5 : seed * 97)); }, J = [], K = [], g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, col); g.addColorStop(1, qMix(col, '#141014', dark)); c.fillStyle = g; c.fillRect(x, y0, w, y1 - y0);
+    for (let j = 0, y = y0; y < y1; j++, y += h) { const n = Math.max(1, Math.round(w0 / (h * 1.7))), q = w0 / n; for (let i = -1; i <= n; i++) { const X = x0 + (i + (j & 1 ? 0.5 : 0)) * q, R = set(i, j, n); c.fillStyle = rgbaOf(hexOf(qMix(col, (per ? R() > 0.5 : i * 7 + j * 3 & 1) ? '#c9b89a' : '#2a2226', 0.5)), 0.1 + R() * 0.16); c.fillRect(Math.max(x, X), y, Math.min(q, x + w - X, X + q - x), h); if (X > x - 1 && X < x + w - 1) { J.push([X, y + 1, X + R(-1, 1), y + h / 2, X, y + h - 1]); K.push([X + 2, y + 3, X + 2, y + h - 3]); } } J.push([x - 4, y, x + w + 4, y]); K.push([x - 4, y + 2, x + w + 4, y + 2]); }
+    for (const d of per ? [-per, 0, per] : [0]) { c.save(); c.translate(d, 0); Quill.dabs(c, [x0, y0, w0, y1 - y0], [qMix(col, '#e8d9b8', 0.35), qMix(col, '#1a1418', 0.5), qMix(col, '#6f7a56', 0.3)], Math.round(w0 * (y1 - y0) / 420), { size: [8, 30], turn: 0.4, a: 0.22, seed: per ? 3 : seed }); c.restore(); } Quill.lines(c, K, 1.2, 'rgba(240,226,196,0.25)', { seed }); Quill.lines(c, J, 1.9, rgbaOf(I, 0.85), { smooth: true, seed }); Quill.hatch(c, [x, y0, w, y1 - y0], { ang: -0.95, gap: 5.5, len: 16, w: 0.9, col: I, a: 0.4, dens: (X, Y) => clamp((Y - y0) / (y1 - y0) * 0.9, 0.05, 0.8), seed });
   },
   // the ground, whole columns from x0 to x1 (tiles): pieces 240 wide, painted from o.up above y to o.h below. n different ones
   ground(key, x0, x1, y, paint, o = {}) {
@@ -177,7 +189,7 @@ Object.assign(GCart, {
   DK: ['#1b2426', 0.34],   // the dark that things by the wall stand in
   // the floor: a worn carpet on boards, a stone moulding, and the wall of the cellar under it
   vfloor(c, v) {
-    const I = this.I, X0 = -4, X1 = 246; this.stones(c, X0, 40, 250, 162, 30, '#857a68', v + 2, 0.66);
+    const I = this.I, X0 = -4, X1 = 246; this.stones(c, X0, 40, 250, 162, 30, '#857a68', v + 2, 0.66, 240);
     if (v === 1) { const A = Quill.path(g => { g.moveTo(74, 162); g.lineTo(74, 96); g.bezierCurveTo(78, 58, 166, 58, 170, 96); g.lineTo(170, 162); g.closePath(); }); this.F(c, Quill.path(g => { g.moveTo(62, 162); g.lineTo(62, 94); g.bezierCurveTo(66, 44, 178, 44, 182, 94); g.lineTo(182, 162); g.closePath(); }), '#8d8472', { w: 2 }); Quill.fill(c, A, '#171113'); c.save(); A.on(c); c.clip(); const g = c.createRadialGradient(122, 150, 6, 122, 150, 74); g.addColorStop(0, 'rgba(226,160,70,0.5)'); g.addColorStop(1, 'rgba(180,110,50,0)'); c.fillStyle = g; c.fillRect(60, 60, 124, 104); this.coins(c, 70, 174, x => 130 - 16 * Math.sin((x - 70) / 104 * 3.1) + Math.sin(x) * 2); c.restore(); for (const x of [90, 106, 122, 138, 154]) { this.L(c, [x, 66, x, 164], 5, I, { a: 0, b: 0 }); this.L(c, [x + 0.8, 68, x + 0.8, 164], 2, '#5f5b5e', { a: 0, b: 0 }); } this.L(c, [74, 100, 170, 100], 5, I, { a: 0, b: 0 }); this.L(c, [74, 99.4, 170, 99.4], 2, '#5f5b5e', { a: 0, b: 0 }); Quill.ink(c, A, 2, I, { seed: 4 }); }
     if (v === 2) { GCbot.cog(c, 120, 100, 34, 14, ['#3a3532', '#6d675d', '#8d8472', '#a89e8a', '#cbc0aa'], { a: 0.1, spokes: 0, hole: 0.3 }); }
     // boards, moulding, carpet
@@ -314,7 +326,7 @@ Object.assign(GCart, {
 // ==================== 1 The Rotunda: a round marble hall. He kneels in it, and each of his hands has picked one of them
 Object.assign(GCart, {
   rfloor(c, v) {
-    const I = this.I, X0 = -4, X1 = 246; this.stones(c, X0, 58, 250, 140, 28, '#6f7a70', v + 4, 0.7); for (let i = 0; i < 4; i++) { const x = i * 60, q = (i + v) & 1 ? '#3f5f58' : '#cbbfa6'; this.F(c, this.box(x, 12, 60, 36), q, { w: 1.5, size: [14, 40], turn: 0.7, per: 90, seed: i + v * 4 }); const L = [], R = Brush.rng(i * 5 + v); for (let k = 0; k < 3; k++) { let X = x + R(4, 56), Y = 13; const l = [X, Y]; while (Y < 46) { X = clamp(X + R(-11, 11), x + 2, x + 58); Y += R(6, 12); l.push(X, Y); } L.push(l); } Quill.lines(c, L, 0.9, i + v & 1 ? 'rgba(222,226,206,0.5)' : 'rgba(90,76,62,0.55)', { seed: i }); this.F(c, [[x + 30, 18], [x + 42, 30], [x + 30, 42], [x + 18, 30]], (i + v) & 1 ? '#cbbfa6' : '#8b3a40', { w: 1.2 }); }
+    const I = this.I, X0 = -4, X1 = 246; this.stones(c, X0, 58, 250, 140, 28, '#6f7a70', v + 4, 0.7, 240); for (let i = 0; i < 4; i++) { const x = i * 60, q = i & 1 ? '#3f5f58' : '#cbbfa6'; this.F(c, this.box(x, 12, 60, 36), q, { w: 1.5, size: [14, 40], turn: 0.7, per: 90, seed: i + v * 4 }); const L = [], R = Brush.rng(i * 5 + v); for (let k = 0; k < 3; k++) { let X = x + R(4, 56), Y = 13; const l = [X, Y]; while (Y < 46) { X = clamp(X + R(-11, 11), x + 2, x + 58); Y += R(6, 12); l.push(X, Y); } L.push(l); } Quill.lines(c, L, 0.9, i & 1 ? 'rgba(222,226,206,0.5)' : 'rgba(90,76,62,0.55)', { seed: i }); this.F(c, [[x + 30, 18], [x + 42, 30], [x + 30, 42], [x + 18, 30]], i & 1 ? '#cbbfa6' : '#8b3a40', { w: 1.2 }); }
     HoardKit.rail(c, X0, X1, 48, 9, '#b98f45', 4); HoardKit.rail(c, X0, X1, 0, 12, '#e4dcc8', v + 2); this.brass(c, -8, 9, 262, 4, 0, { w: 1.2 }); Quill.line(c, [X0, 1, X1, 1], 1.4, 'rgba(255,252,236,0.8)', { a: 0, b: 0 }); if (v === 1) { this.F(c, this.oval(120, 96, 24), '#a89e8a', { w: 2 }); GCbot.cog(c, 120, 96, 19, 12, ['#4b4640', '#7d7768', '#a89e8a', '#c4baa4', '#e4dcc8'], { spokes: 0 }); } Quill.line(c, [X0, -0.6, X1, -0.6], 1.9, I, { a: 0, b: 0, seed: v });
   },
   // his knees on the floor under the hem
@@ -568,8 +580,8 @@ Object.assign(GCart, {
     const s = st.s, q = s.slap, c = ctx, V = Cam.view(), K = GC.sky;
     // his near hand comes back over his shoulder, feels about above them, and slaps
     if (q) {
-      const ez = v => v * v * (3 - 2 * v), a = Math.atan(s.tilt), k = q.t < 0.95 ? 0 : Math.min(1, (q.t - 0.95) / 0.07), go = ez(clamp(q.t / 0.32, 0, 1)) * (1 - ez(clamp((q.t - 1.18) / 0.4, 0, 1))), up = clamp((q.t - 1.05) / 0.3, 0, 1), y1 = (q.y || s.y) - 66 - (1 - k) * (110 + 30 * Math.min(1, q.t * 3)) - up * 110, x0 = K.cx + 424, y0 = s.y + s.tilt * 424 + 92, x = x0 + (q.x - x0) * go, y = y0 + (y1 - y0) * go - Math.sin(go * 3.14) * 90, sx = K.cx + 214, sy = s.y + s.tilt * 214 + 56, w = go * 1.5708, wx = x - Math.cos(w) * 72, wy = y - Math.sin(w) * 72;
-      GCbot.arm(sx, sy, wx, wy, 54, 0, [wx - Math.cos(w) * 130 + (1 - go) * 20, wy - Math.sin(w) * 220 + (1 - go) * 20]); this.put(this.fep(), K.cx + 226, s.y + s.tilt * 226 + 40, 0.5 + a); GCbot.glove('open', x, y, w + 0.1 * Math.sin(t * 20) * (1 - k) * go, 0.62);
+      const ez = v => v * v * (3 - 2 * v), a = Math.atan(s.tilt), k = q.t < 0.95 ? 0 : Math.min(1, (q.t - 0.95) / 0.07), go = ez(clamp(q.t / 0.32, 0, 1)) * (1 - ez(clamp((q.t - 1.18) / 0.4, 0, 1))), up = clamp((q.t - 1.05) / 0.3, 0, 1), y1 = (q.y || s.y) - 66 - (1 - k) * (110 + 30 * Math.min(1, q.t * 3)) - up * 110, x0 = K.cx + 424, y0 = s.y + s.tilt * 424 + 92, x = x0 + (q.x - x0) * go, y = y0 + (y1 - y0) * go - Math.sin(go * 3.14) * 90, sx = K.cx + 214, sy = s.y + s.tilt * 214 + 56, w = go * 1.5708, wx = x - Math.cos(w) * 60, wy = y - Math.sin(w) * 60;
+      if (go < 0.12) GCbot.arm(sx, sy, wx, wy, 54, 20); else GCbot.bent(sx, sy, wx - Math.cos(w) * 90, wy - Math.sin(w) * 128 + (1 - go) * 14, wx, wy, 54); this.put(this.fep(), K.cx + 226, s.y + s.tilt * 226 + 40, 0.5 + a); GCbot.glove('open', x, y, w + 0.1 * Math.sin(t * 20) * (1 - k) * go, 0.62);
     }
     // the wind: long brush strokes; in the storm rain, and gusts that curl
     const streak = (x, y, l, w, a) => { c.fillStyle = `rgba(246,242,228,${a})`; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l * 0.3, y - w, x + l, y + 1); c.quadraticCurveTo(x + l * 0.3, y + w * 0.6, x, y); c.fill(); };
