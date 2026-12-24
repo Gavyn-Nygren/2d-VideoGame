@@ -25,7 +25,7 @@
     if (!c) return {}; const out = mv(st, p, c[0] + 0.5, 6); if (Math.abs(N(p) - c[0] - 0.5) < 0.45 && feet(p) < c[1] * T + 6) { out.down = true; out.act = true; } else if (S(tile(c[0], c[1])) && feet(p) > c[1] * T + 6) { const d = c[0] + 0.5 > N(p) ? 1 : -1; out.left = d < 0; out.right = d > 0; out.act = true; }
     return out;
   }
-  function dune(st, p) { const out = mv(st, p, 33); if (p.id === 0 && N(p) > 24.6 && N(p) < 29) { out.right = true; out.jump = false; out.act = true; } else if (p.id && tile(28, 19) === '%') return mv(st, p, 23.6, 10); return out; }
+  function dune(st, p) { const out = mv(st, p, 33); const [a, b] = TIDE.dune, shut = [0, 1, 2].some(i => tile(a + i, 19) === '%' || tile(a + i, 18) === '%'); if (p.id === 0 && N(p) > a - 1.4 && N(p) < b + 1) { out.right = true; out.jump = false; out.act = true; } else if (p.id && shut && N(p) < b + 1) return mv(st, p, a - 2.6, 10); return out; }
   function pools(st, p, o, M) {
     const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (x > 47.6 && feet(p) < 13.4 * T) return crab(st, p, mv(st, p, 63));
     if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
@@ -35,7 +35,7 @@
     if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
   }
   function flats(st, p, M) {
-    const x = N(p), W0 = M.wave, R = TIDE.rocks; if (x < 63 && feet(p) > 15 * T && (tile(61, 19) === '%' || tile(62, 19) === '%') && x < 62.4) return p.id ? mv(st, p, 59.6, 10) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
+    const x = N(p), W0 = M.wave, R = TIDE.rocks; if (x < 63 && feet(p) > 15 * T && [61, 62].some(c => tile(c, 19) === '%' || tile(c, 18) === '%') && x < 62.4) return p.id ? mv(st, p, 59, 8) : { right: true, act: true }; if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) return mv(st, p, p.id ? 98 : 96);
     const calm = W0.x !== null ? W0.x < p.x - 30 : (W0.next === undefined || W0.next > 2.1), next = R.find(r => r - 0.8 > x + 0.3), here = R.find(r => x > r - 2.2 && x < r);
     if (p.pendingAct) return {}; if (calm) return crab(st, p, mv(st, p, next ? next - 0.9 : 96)); if (here) return mv(st, p, here - 0.9, 8); if (R.some(r => x > r - 0.4 && x < r + 2.4 && feet(p) < 17.4 * T)) return {};
     const back = R.filter(r => r < x).pop(), t = W0.x !== null ? (W0.x - p.x) / 430 : Math.max(0, W0.next) + (92 * T - p.x) / 430; if (next && (next - x) * T / 200 < t) return mv(st, p, next - 0.9, 8); if (back) return mv(st, p, back + 1, 8); return mv(st, p, next ? next - 0.9 : 94);
