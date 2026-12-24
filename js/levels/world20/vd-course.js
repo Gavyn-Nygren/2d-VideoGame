@@ -26,8 +26,10 @@ function vdCourse() {
   ];
   Q.ramps = []; Q.items = []; const down = []; let y0 = 1830;
   for (const L of legs) {
-    for (let x = L.a; x < L.b; x += 40) {
-      const d = x - L.a; let y = y0 + d * L.m * Math.min(1, 0.25 + d / 700); if (L !== legs[0]) y = y0 + d * L.m;
+    // (every 40 px, and right at the edges of each jump: its lip is a lip)
+    const D = L.ramps.flatMap(([c, g]) => [c, c + 7, c + g - 7, c + g]), xs = [...Array(Math.ceil((L.b - L.a) / 40)).keys()].map(i => i * 40).filter(d => !D.some(e => Math.abs(e - d) < 14)).concat(D).sort((p, q) => p - q);
+    for (const d of xs) {
+      const x = L.a + d; let y = y0 + d * L.m * Math.min(1, 0.25 + d / 700); if (L !== legs[0]) y = y0 + d * L.m;
       for (const [c, w, h] of L.hills) if (Math.abs(d - c) < w) y -= h * (0.5 + 0.5 * Math.cos((d - c) / w * Math.PI));
       for (const [c, g, dr] of L.ramps) { if (d > c - 210 && d <= c) { const u = (d - c + 210) / 210; y -= 58 * u * u; } else if (d > c && d < c + g) y += 120 + dr * 0.5; if (d >= c + g) y += dr; }
       if (!(L === legs[2] && x > X.lip)) down.push([x, y]);

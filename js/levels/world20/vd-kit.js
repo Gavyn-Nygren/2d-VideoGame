@@ -4,9 +4,7 @@
    the pair is (VD_SKY): the valley at the end of a golden afternoon, the crags over the clouds, the crater, Gong Gorge by
    moonlight, Cinder's den, the burning side of the mountain, the glass tubes, and the valley again by night.
      VDK.peak(c, x, y, s, o)   Dragon Peak itself: two horns and a smoking crater, the landmark of every view
-     VDK.land(Q)               the ground (Crag) for vdCourse(): outline, colours by place, what grows on it, what is in it
-     VDK.pal(x, y)             the rock's colours there
-     VDK.river(x0, x1, V, t)   the lava he bathes in, running down the mountain: live
+     VDK.land(Q)               the ground (Crag) for vdCourse(): its outline and what grows on it. vd-land.js paints it
    The things that stand in them are painted in vd-props.js, and vd-draw.js puts it all together. */
 'use strict';
 
@@ -50,65 +48,22 @@ const VDK = {
   },
 
   /* ---------- the ground ---------- */
-  // [from x, colours]: the rock and what lies on it, place by place
-  rock: [
-    [-900, { col: '#8a6650', deep: '#4a3350', stone: '#c49a78', rim: '#fff0c0', top: '#8fce5c', top2: '#4f9a4c', cover: 12 }],
-    [1650, { col: '#7e5550', deep: '#432c4c', stone: '#b88470', rim: '#ffd9a0', top: '#b8a05a', top2: '#7e6a48', cover: 10 }],
-    [2700, { col: '#6e4c58', deep: '#3a274a', stone: '#a87c80', rim: '#ffc89a', top: '#a08c8c', top2: '#6a5668', cover: 8 }],
-    [3700, { col: '#5f5078', deep: '#2f2750', stone: '#9484ac', rim: '#e0d4ff', top: '#a8a0c8', top2: '#6c6294', cover: 7 }],
-    [5000, { col: '#5a4468', deep: '#30234a', stone: '#927694', rim: '#ffd0b0', top: '#a88ca0', top2: '#6e5270', cover: 7 }],
-    [5700, { col: '#6a3844', deep: '#3a1a34', stone: '#a85e54', rim: '#ffb070', top: '#c07a5a', top2: '#7e4246', cover: 7 }],
-    [7550, { col: '#3f6070', deep: '#1c3350', stone: '#7ba2a4', rim: '#d8fff0', top: '#86c4a0', top2: '#3f8078', cover: 10 }],
-    [10380, { col: '#456070', deep: '#22304e', stone: '#8aa6a8', rim: '#ffe8c0', top: '#9ac0a0', top2: '#4c7a78', cover: 8 }],
-    [10560, { col: '#8a5444', deep: '#4a2638', stone: '#c48a5c', rim: '#ffe2a0', top: '#e8b050', top2: '#a8683a', cover: 8 }],
-    [11700, { col: '#8a5040', deep: '#4a2036', stone: '#c07a54', rim: '#ffd090', top: '', top2: '', cover: 0 }],
-    [12300, { col: '#5a3040', deep: '#341530', stone: '#96524c', rim: '#ff9a5c', top: '', top2: '', cover: 0 }],
-    [19500, { col: '#5a3040', deep: '#341530', stone: '#96524c', rim: '#ff9a5c', top: '', top2: '', cover: 0 }],
-    [19900, { col: '#2c4a78', deep: '#141f4c', stone: '#5f94b8', rim: '#c8f4ff', top: '', top2: '', cover: 0 }],
-    [23600, { col: '#4a3f86', deep: '#1c1a50', stone: '#9484d0', rim: '#f0d8ff', top: '', top2: '', cover: 0 }],
-    [27100, { col: '#3a5a80', deep: '#182650', stone: '#7ab0c0', rim: '#d8fff4', top: '', top2: '', cover: 0 }],
-    [27600, { col: '#4c4468', deep: '#251e46', stone: '#857ca4', rim: '#ffcf9a', top: '', top2: '', cover: 0 }],
-    [33800, { col: '#54505f', deep: '#2a2644', stone: '#8f8a94', rim: '#ffd8a0', top: '', top2: '', cover: 0 }],
-    [35900, { col: '#6a5a5c', deep: '#352a48', stone: '#a08c82', rim: '#ffe8b0', top: '#6fae5e', top2: '#377254', cover: 12 }],
-    [39000, { col: '#6a5a5c', deep: '#352a48', stone: '#a08c82', rim: '#ffe8b0', top: '#6fae5e', top2: '#377254', cover: 12 }],
-  ],
-  pal(x) { const k = Math.round(x / 40), M = this._pm || (this._pm = new Map()); let q = M.get(k); if (q) return q; const L = this.rock; let i = 0; while (i < L.length - 2 && x > L[i + 1][0]) i++; const [a, p] = L[i], [b, r] = L[i + 1], u = clamp((x - (b - Math.min(260, b - a))) / Math.min(260, b - a), 0, 1); q = {}; for (const n in p) q[n] = typeof p[n] === 'number' ? p[n] + (r[n] - p[n]) * u : p[n] && r[n] ? hexOf(tMix(p[n], r[n], Math.round(u * 10) / 10)) : u < 0.5 ? p[n] : r[n]; M.set(k, q); return q; },
-  // what is in the rock: seams of ember, old bones, crystals
-  under(c, X, Y, S) {
-    const g = 330; for (let j = Math.floor(Y / g) - 1; j <= (Y + S) / g + 1; j++) for (let i = Math.floor(X / g) - 1; i <= (X + S) / g + 1; i++) {
-      const h = hash(i * 5 + 3, j * 11 + 7), x = (i + (h % 100) / 100) * g, y = (j + ((h >>> 7) % 100) / 100) * g, P = this.pal(x), k = (h >>> 14) % 10, hot = (x > 2600 && x < 7450) || (x > 10500 && x < 19700) || x > 27600 && x < 34500, glass = x > 19800 && x < 27300, R = Brush.rng(h % 9999 + 1); c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
-      if (glass) { for (let q = 0; q < 5; q++) { const a = R(-2.4, -0.7), s = R(26, 74); SkyArt.crystal(c, R(-60, 60), R(-20, 40), s, a + 1.57, R() < 0.5 ? '#8fe4ff' : '#c8a0ff'); } }
-      else if (hot && k < 6) { const pts = [[0, 0]]; let a = R(0, 6.28); for (let q = 0; q < 7; q++) { a += R(-0.8, 0.8); const l = pts[pts.length - 1]; pts.push([l[0] + Math.cos(a) * 26, l[1] + Math.sin(a) * 20]); } for (const [w, col] of [[15, 'rgba(255,90,40,0.16)'], [7, 'rgba(255,110,50,0.5)'], [2.6, '#ffc860']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach((p, q) => (q ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.moveTo(...pts[3]); c.lineTo(pts[3][0] + R(-30, 30), pts[3][1] + R(14, 34)); c.stroke(); } }
-      else if (k === 7) { c.rotate(R(-0.6, 0.6)); const col = Brush.lite(P.stone, 0.4); c.globalAlpha = 0.8; c.fillStyle = col; c.beginPath(); c.moveTo(-34, 4); c.quadraticCurveTo(-30, -22, 0, -22); c.quadraticCurveTo(16, -22, 22, -10); c.lineTo(46, -4); c.quadraticCurveTo(48, 6, 36, 8); c.lineTo(-10, 12); c.quadraticCurveTo(-30, 14, -34, 4); c.fill(); c.beginPath(); c.moveTo(-26, -14); c.quadraticCurveTo(-44, -20, -54, -38); c.quadraticCurveTo(-34, -34, -14, -20); c.fill(); c.fillStyle = P.deep; c.beginPath(); c.ellipse(6, -8, 7, 6, 0, 0, 6.3); c.fill(); for (let q = 0; q < 4; q++) c.fillRect(8 + q * 8, 6, 3, 5); }
-      else if (k === 8) { c.globalAlpha = 0.75; c.strokeStyle = Brush.lite(P.stone, 0.36); c.lineWidth = 5; c.beginPath(); c.moveTo(-70, 0); c.quadraticCurveTo(0, -26, 70, 4); c.stroke(); c.lineWidth = 3.4; for (let q = 0; q < 8; q++) { const u = q / 7, xx = -62 + u * 124, yy = -22 * Math.sin(u * 3.14); c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 12, yy + 22, xx - 2, yy + 38); c.stroke(); } }
-      else if (k === 9 && x < 11600) for (let q = 0; q < 4; q++) SkyArt.crystal(c, R(-26, 26), R(-6, 12), R(20, 40), R(-0.8, 0.8), hot ? '#ffb070' : '#a8e8e0');
-      c.restore();
-    }
-  },
+  pal(x) { const t = VDL.place(x).t; return { col: t.col, deep: t.deep, stone: t.stone, rim: hexOf(qMix(t.stone, '#ffe9c4', 0.6)) }; },
   land(Q) {
     const X = VDX, F = Q.f, fl = (a, b, d = 0, s = 26) => { const L = []; let y = F(a); L.push([a, y + d]); for (let x = a; x < b;) { let n = Math.min(b, x + s); if (Math.abs(F(n) - F(x)) > s * 1.6) n = Math.min(b, x + 6); x = n; L.push([x, F(x) + d]); } return L; };
-    const mt = { P: this.pal.bind(this) }, dead = (c, z, R) => Brush.tree(c, 0, 4, z, { trunk: '#4a3040' }, R.int(1, 9), 'dead'), stone = (c, z, R, q) => Brush.rock(c, 0, 4, z, { col: mt.P(q.x).stone }, R.int(1, 30)), tuft = cols => (c, z, R) => Brush.grass(c, -z, z, () => 2, z * 0.8, cols, R.int(1, 99)), icicle = (c, z, R) => { const q = R() < 0.5 ? '#9fe8ff' : '#d0b0ff'; SkyArt.crystal(c, 0, 5, z, R(-0.3, 0.3), q); }, cone = (c, z, R, q) => { const P = mt.P(q.x), g = c.createLinearGradient(-z * 0.3, 0, z * 0.3, 0); g.addColorStop(0, P.deep); g.addColorStop(0.6, P.col); g.addColorStop(1, P.stone); c.fillStyle = g; c.beginPath(); c.moveTo(-z * 0.3, 5); c.quadraticCurveTo(-z * 0.08, -z * 0.4, R(-3, 3), -z); c.quadraticCurveTo(z * 0.1, -z * 0.4, z * 0.32, 5); c.closePath(); c.fill(); };
+    const t = q => VDL.place(q.x).t, grass = cols => (c, z, R) => Brush.grass(c, -z, z, () => 2, z * 0.8, cols, R.int(1, 99)), stone = (c, z, R, q) => Brush.rock(c, 0, 4, z, { col: t(q).stone }, R.int(1, 30)), bloom = cols => (c, z, R) => Brush.flowers(c, -26, 26, () => 2, cols, R.int(1, 99), 11), fern = (c, z, R) => Brush.fern(c, 0, 3, z, { leaf: '#5f7f52' }, R.int(1, 60)), bush = leaf => (c, z, R) => Brush.bush(c, 0, 5, z, { leaf }, R.int(1, 60)), shard = (c, z, R) => { const col = R.pick(['#8fc4d8', '#a596cc', '#8fd0bd']); for (let i = R.int(1, 3); i >= 0; i--) VDL.crystal(c, R(-0.24, 0.24) * z, 5, z * (i ? R(0.45, 0.75) : 1), R(-0.45, 0.45), col, R.int(1, 99)); }, drip = (c, z, R, q) => VDL.drip(c, z, R, t(q));
     const bank = (a, b) => fl(a, b, 54, 40), roof = []; for (let x = 10476; x <= 11930; x += 60) roof.push([x, x < 10560 ? 1590 - (x - 10476) * 0.4 : 1412 - 36 * Math.sin((x - 10560) / 1370 * 3.14) + 20 * Math.sin(x * 0.019) + (x > 11640 ? (x - 11640) * 0.5 : 0)]);
     const tube = []; for (let x = X.g1 - 40; x <= X.g2 + 40; x += 90) { const sm = (F(x - 170) + F(x) + F(x + 170)) / 3; tube.push([x, sm - 262 + 24 * Math.sin(x * 0.006) - (Math.abs(x - X.g1) < 100 || Math.abs(x - X.g2) < 100 ? 30 : 0)]); }
-    return Crag.make({
-      key: 'vdLand', floors: [fl(-800, 11630), bank(11650, X.lip), fl(35940, 38150)], roofs: [roof, tube], seed: 4, wob: 2.4, zoom: 1.05, step: 20, dark: 0.3, pal: x => this.pal(x), under: (c, a, b, s) => this.under(c, a, b, s),
+    return VDL.dress(Crag.make({
+      key: 'vdLand', floors: [fl(-800, 11656), bank(11650, X.lip), fl(35940, 38150)], roofs: [roof, tube], seed: 4, wob: 2.4, zoom: 1.05, step: 20,
       grow: [
-        { every: 60, up: 0.7, box: 40, s: [9, 18], to: 1800, paint: tuft(['#4f9a4c', '#8fce5c', '#c8ec8a']) }, { every: 150, up: 0.6, box: 40, s: [10, 18], from: -700, to: 1500, paint: (c, z, R) => Brush.flowers(c, -30, 30, () => 2, ['#ffffff', '#ffd447', '#ff9fb8', '#c0a8ff'], R.int(1, 99), 14) }, { every: 120, up: 0.6, box: 60, s: [12, 30], from: 1500, to: 5500, paint: stone }, { every: 130, up: 0.6, box: 40, s: [9, 15], from: 1650, to: 3300, paint: tuft(['#7e6a48', '#c0a860', '#e0cc88']) },
-        { every: 80, up: 0.3, box: 60, s: [14, 34], from: 4990, to: 5000, paint: stone }, { every: 130, up: 0.6, box: 60, s: [10, 24], from: 5620, to: 7420, paint: stone }, { every: 56, up: 0.7, box: 40, s: [9, 17], from: 7430, to: 10450, paint: tuft(['#3f8078', '#86c4a0', '#c8f0c8']) }, { every: 210, up: 0.7, box: 60, s: [24, 46], from: 7430, to: 10300, paint: (c, z, R) => Brush.fern(c, 0, 3, z, { leaf: '#5aa890' }, R.int(1, 60)) },
-        { every: 70, up: -0.6, box: 110, s: [26, 82], from: 10500, to: 11900, paint: cone }, { every: 74, up: -0.7, box: 100, s: [22, 74], from: 19700, to: 27300, paint: (c, z, R, q) => (R() < 0.75 ? icicle(c, z, R) : cone(c, z, R, q)) }, { every: 90, up: 0.6, box: 60, s: [16, 38], from: 11800, to: 19600, paint: stone }, { every: 90, up: 0.6, box: 60, s: [20, 46], from: 19800, to: 27200, paint: icicle }, { every: 90, up: 0.6, box: 60, s: [16, 38], from: 27400, to: 34900, paint: stone },
-        { every: 52, up: 0.7, box: 40, s: [9, 18], from: 35950, paint: tuft(['#2f6a50', '#6fae5e', '#a8d880']) }, { every: 160, up: 0.7, box: 40, s: [10, 18], from: 35950, paint: (c, z, R) => Brush.flowers(c, -30, 30, () => 2, ['#ffffff', '#ffd447', '#ff9fb8'], R.int(1, 99), 14) }, { every: 1e9, up: 2, box: 1, s: [1, 2], paint: dead },
+        { every: 90, up: 0.7, box: 2, s: [9, 17], to: 1600, paint: grass(['#4c6b32', '#86a04c', '#b9c47c']) }, { every: 170, up: 0.6, box: 4, s: [10, 18], from: -700, to: 1500, paint: bloom(['#f0e6cc', '#d8a83e', '#c8705c', '#8d86b8']) },
+        { every: 170, up: 0.6, box: 1.6, s: [12, 30], from: 1500, to: 5500, paint: stone }, { every: 320, up: 0.6, box: 1.8, s: [22, 38], from: 1660, to: 2700, paint: bush('#8a7c48') }, { every: 150, up: 0.6, box: 1.6, s: [10, 24], from: 5620, to: 7420, paint: stone },
+        { every: 120, up: 0.7, box: 2, s: [9, 17], from: 7430, to: 10450, paint: grass(['#41603f', '#7f9a58', '#b4c08a']) }, { every: 230, up: 0.7, box: 1.6, s: [24, 46], from: 7430, to: 10300, paint: fern }, { every: 340, up: 0.7, box: 1.8, s: [20, 34], from: 7430, to: 10300, paint: bush('#5f7f52') },
+        { every: 74, up: -0.6, box: 1.4, s: [26, 82], from: 10520, to: 11900, paint: drip }, { every: 78, up: -0.7, box: 1.4, s: [22, 74], from: 19730, to: 27270, paint: (c, z, R, q) => (R() < 0.75 ? shard(c, z, R) : drip(c, z, R, q)) },
+        { every: 100, up: 0.7, box: 2, s: [9, 17], from: 35960, paint: grass(['#3f6040', '#76935a', '#a9b67e']) }, { every: 180, up: 0.7, box: 4, s: [10, 18], from: 35960, paint: bloom(['#f0e6cc', '#d8a83e', '#c8705c']) },
       ],
-    });
-  },
-
-  /* ---------- the lava river ---------- */
-  river(x0, x1, V, t) {
-    const F = VDW().f, a = Math.max(x0, V.x - 60), b = Math.min(x1, V.x + V.w + 60); if (b <= a) return; const st = 14, X = []; for (let x = Math.floor(a / st) * st; x <= b + st; x += st) X.push(clamp(x, x0, x1)); const w = x => Math.sin(x * 0.031 - t * 5.2) * 2.1 + Math.sin(x * 0.013 - t * 3.1) * 2.4, Y = X.map(x => F(x) + w(x)), line = d => { ctx.beginPath(); X.forEach((x, i) => (i ? ctx.lineTo(x, Y[i] + d) : ctx.moveTo(x, Y[i] + d))); };
-    line(0); for (let i = X.length - 1; i >= 0; i--) ctx.lineTo(X[i], F(X[i]) + 78); ctx.closePath(); ctx.fillStyle = '#c43a22'; ctx.fill(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-    for (const [d, lw, col] of [[56, 30, '#9c2a26'], [36, 26, '#d8481f'], [21, 20, '#f0702a'], [10, 14, '#ff9a3c'], [4, 8, '#ffc452'], [0.6, 3.2, '#fff2b0']]) { ctx.strokeStyle = col; ctx.lineWidth = lw; line(d); ctx.stroke(); }
-    // streaks and plates of crust that run along with it
-    ctx.lineCap = 'round'; const n0 = Math.floor(a / 60), n1 = Math.ceil(b / 60); for (let i = n0; i <= n1; i++) for (let k = 0; k < 3; k++) { const h = hash(i, k + 61), sp = 330 + (h % 130), T0 = 60 * 24, x = i * 60 + ((h % 1440 + t * sp) % T0) - T0 / 2; if (x < a || x > b - 40) continue; const d = 6 + (h >>> 9) % 48, L = 16 + (h >>> 15) % 40, dark = k === 2; ctx.strokeStyle = dark ? 'rgba(96,26,40,0.7)' : d < 20 ? 'rgba(255,240,170,0.8)' : 'rgba(255,180,80,0.6)'; ctx.lineWidth = dark ? 7 : 2.6; ctx.beginPath(); ctx.moveTo(x, F(x) + d + w(x)); ctx.lineTo(x + L / 2, F(x + L / 2) + d + w(x)); ctx.lineTo(x + L, F(x + L) + d + w(x)); ctx.stroke(); }
-    for (let x = Math.ceil(a / 240) * 240; x < b; x += 240) Lumen.lamp(x, F(x) - 12, 250, '#ff8a3c', 0.62);
+    }), F);
   },
 };
 

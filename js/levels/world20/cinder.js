@@ -11,13 +11,14 @@
      jaw  0..1   glow 0..1 (fire in the belly)      puff 0..1 (cheeks)      eye  '' | 'angry' | 'wide' | 'happy' | 'sad' | 'dizzy' |
      'sleep' | 'shut'      gx, gy  where he looks (-1..1)      arms  '' | 'up' | 'hold' | 'cling' | 'shy'      rot  the whole body
      lava        a height: everything under it is out of sight (he sits in the lava)      foam  a beard and a crown of bubbles
+     load        draws what he holds in his arms, at 0, 0 (null = nothing)
      hat         a paper crown      sq  squash after a landing      tail  0 lazy .. 1 lashing */
 'use strict';
 
 const CIN = { out: '#34102c', main: '#e2492c', lite: '#ff8b45', dark: '#a3243c', deep: '#661636', belly: '#ffdca6', belly2: '#e79a5c', spike: '#ffc24c', spike2: '#c87a24', horn: '#fff0d0', horn2: '#c79a74', skin: '#ffb35c', skin2: '#d63e3c' };
 
 const Cinder = {
-  make(o) { return Object.assign({ x: 0, y: 0, s: 1, face: -1, rot: 0, hx: -95, hy: -232, tx: -95, ty: -232, hr: 0, hr0: 0, jaw: 0, jaw0: 0, wing: 0, wing0: 0, flap: 0, fp: 0, fly: false, fl: 0, glow: 0, glow0: 0, puff: 0, puff0: 0, eye: '', gx: -0.5, gy: 0.2, gx0: 0, gy0: 0, arms: '', ar: 0, lava: null, foam: 0, hat: 0, sq: 0, tail: 0.3, tp: 0, t: 0, blink: 2, f: -1, cry: 0, up: 0 }, o); },
+  make(o) { return Object.assign({ x: 0, y: 0, s: 1, face: -1, rot: 0, hx: -95, hy: -232, tx: -95, ty: -232, hr: 0, hr0: 0, jaw: 0, jaw0: 0, wing: 0, wing0: 0, flap: 0, fp: 0, fly: false, fl: 0, glow: 0, glow0: 0, puff: 0, puff0: 0, eye: '', gx: -0.5, gy: 0.2, gx0: 0, gy0: 0, arms: '', ar: 0, lava: null, foam: 0, hat: 0, sq: 0, load: null, tail: 0.3, tp: 0, t: 0, blink: 2, f: -1, cry: 0, up: 0 }, o); },
   step(c, dt) {
     const e = (k, r) => (k) * Math.min(1, dt * r); c.t += dt; c.fp += dt * c.flap * 6.283; c.tp += dt * (1.4 + c.tail * 5);
     c.hx += e(c.tx - c.hx, 7); c.hy += e(c.ty - c.hy, 7); c.hr0 += e(c.hr - c.hr0, 9); c.jaw0 += e(c.jaw - c.jaw0, 16); c.wing0 += e(c.wing - c.wing0, 7); c.glow0 += e(c.glow - c.glow0, 7); c.puff0 += e(c.puff - c.puff0, 9); c.gx0 += e(c.gx - c.gx0, 12); c.gy0 += e(c.gy - c.gy0, 12); c.fl += e((c.fly ? 1 : 0) - c.fl, 7); c.f += e(c.face - c.f, 13); c.up += e((c.arms === 'up' ? 1 : 0) - c.up, 12);
@@ -88,7 +89,7 @@ const Cinder = {
     blitSprite(A.sp('body'), 0, 0);
     if (c.glow0 > 0.03) { ctx.globalAlpha = Math.min(1, c.glow0 * 1.1); blitSprite(A.sp('glow'), 0, 0); ctx.globalAlpha = 1; }
     const M = []; for (let i = 0; i < nk.length; i += 2) M.push(i); this.rings(nk, M, 1, '0', i => { const q = nk[i], fx = q[0] + q[3] * -q[2] / 2, fy = q[1] + q[4] * -q[2] / 2; return i < 5 || fx > -74 && fy > -174; }, i => (i > 6 && i % 4 === 0 && i < nk.length - 3 ? 25 - 7 * i / nk.length : 0));
-    this.leg(c, false); this.wing(c, false); this.skull(c); this.arm(c, false); ctx.restore();
+    this.leg(c, false); this.wing(c, false); this.skull(c); if (c.load) { ctx.save(); ctx.translate(-74, -86); c.load(); ctx.restore(); } this.arm(c, false); ctx.restore();
     if (c.glow0 > 0.05) { const b = this.belly(c), m = this.mouth(c); Lumen.lamp(b.x, b.y, 210 * c.s, '#ff9a3c', 0.6 * c.glow0); Lumen.lamp(m.x, m.y, 150 * c.s, '#ffb050', 0.7 * c.glow0); }
   },
 };

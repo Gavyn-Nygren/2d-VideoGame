@@ -1,0 +1,117 @@
+/* Pip & Bo - 20-1 Volcano Dragon: everything that glows and flows, drawn with the pen (Dec 2026).
+
+     VDF.top(x)                  where the lava's surface is on the way home: the land itself, but level in the pits behind the jumps
+     VDF.river(x0, x1, V, t)     the lava they ride home on: over every jump it falls into a pool and runs on from there
+     VDF.level(x0, x1, y, d, t)  lava that stands (a pool, the flood in the den), d deep
+     VDF.fountain(x, y, h, t)    lava thrown up out of a vent, h high
+     VDF.wave(w, F, h, t, V)     the big one: a hill of half cooled lava that breaks at w, h high
+   Painted sheets, made once and slid along (as js/quill-water.js does it), with a few live strokes over them. */
+'use strict';
+
+const VDF = {
+  K: { hot: '#fff2bd', lite: '#ffd05e', mid: '#fb9330', low: '#dd5a22', deep: '#8f2c1a', crust: '#3b2022', crust2: '#6e4238', line: '#2c0f0c' },
+  FALL: { deep: '#c04a20', mid: '#f5882c', lite: '#ffc956', foam: '#fff0b8', line: '#4a160e' },
+  LEN: 640,
+  tile(x, l, f) { for (const d of [-this.LEN, 0, this.LEN]) if (x + d + l > -4 && x + d - l < this.LEN + 36) f(x + d); },
+  ramp(u) { const K = this.K, S = [K.hot, K.lite, K.mid, K.low, K.deep, K.crust], v = clamp(u, 0, 0.999) * 5, i = Math.floor(v); return hexOf(qMix(S[i], S[i + 1], v - i)); },
+  // the running body, 640 long and 100 deep; 32 px of it twice, so that a slice never meets the seam
+  body() {
+    return QThings.pic('vdLava', this.LEN + 32, 104, 0, 0, c => {
+      const R = Brush.rng(23), K = this.K, L2 = this.LEN + 32; const g = c.createLinearGradient(0, 0, 0, 100); for (const [u, k] of [[0, 0.06], [0.14, 0.2], [0.36, 0.38], [0.62, 0.58], [0.86, 0.8], [1, 0.92]]) g.addColorStop(u, this.ramp(k)); c.fillStyle = g; c.fillRect(0, 0, L2, 100);
+      for (let i = 0; i < 560; i++) { const u = Math.pow(R(), 1.25), y = 3 + u * 94, l = R(34, 130) * (1 - u * 0.3), x = R(0, this.LEN), q = this.ramp(clamp(0.02 + u * 0.8 + R(-0.18, 0.18), 0, 0.86)), v = R.int(1, 4), a = R(0.3, 0.75), k = R(0.07, 0.13), r = R(-0.03, 0.03); this.tile(x, l / 2, X => { c.save(); c.translate(X, y); c.rotate(r); c.globalAlpha = a; c.drawImage(Quill.stamp(q, v), -l / 2, -l * k / 2, l, l * k); c.restore(); }); }
+      // the pen: long threads that swing a little, closer and darker the deeper it runs; pale ones near the top
+      const D = [], H1 = [], M = [], thr = (y, l, x, f) => { const p = R(0, 6), z = R(0.8, 2.6); this.tile(x, l / 2, X => { const q = []; for (let i = 0; i <= 6; i++) q.push(X + (i / 6 - 0.5) * l, y + Math.sin(i * 1.1 + p) * z); f.push(q); }); };
+      for (let i = 0; i < 64; i++) { const u = Math.pow(R(), 0.55); thr(20 + u * 74, R(30, 120), R(0, this.LEN), i % 3 ? D : M); } for (let i = 0; i < 46; i++) thr(4 + 40 * Math.pow(R(), 1.5), R(30, 110), R(0, this.LEN), H1);
+      Quill.lines(c, D, 1.1, rgbaOf(K.deep, 0.75), { smooth: true, wob: 0.2, seed: 3, a: 0.5, b: 0.5 }); Quill.lines(c, M, 2.6, rgbaOf(K.low, 0.5), { smooth: true, wob: 0.3, seed: 5, a: 0.5, b: 0.5 }); Quill.lines(c, H1, i => 1 + i % 4 * 0.5, rgbaOf(K.hot, 0.8), { smooth: true, wob: 0.2, seed: 7, a: 0.4, b: 0.6 });
+      // at the bottom it has gone stiff: a torn dark crust, and under it nothing
+      const T1 = [], e = X => 82 + 7 * Quill.n1(3, X * 20 / this.LEN % 20) + 4 * Quill.n1(5, X * 60 / this.LEN % 60); c.fillStyle = K.crust; c.beginPath(); for (let X = 0; X <= L2; X += 6) c.lineTo(X, e(X)); c.lineTo(L2, 104); c.lineTo(0, 104); c.fill(); for (let X = 0; X <= L2; X += 6) T1.push(X, e(X)); Quill.line(c, T1, 1.8, K.line, { wob: 0, a: 0, b: 0 }); c.globalCompositeOperation = 'destination-out'; c.beginPath(); for (let X = 0; X <= L2; X += 5) c.lineTo(X, 94 + 5 * Quill.n1(7, X * 40 / this.LEN % 40)); c.lineTo(L2, 110); c.lineTo(0, 110); c.fill();
+    }, 1.35);
+  },
+  // the skin that rides on it: plates of black crust with a lit edge, hot where they are cracked
+  skin() {
+    return QThings.pic('vdSkin', this.LEN + 32, 72, 0, 12, c => {
+      const R = Brush.rng(61), K = this.K; for (let i = 0; i < 21; i++) {
+        const top = i < 10, w = top ? R(38, 104) : R(16, 46), h = top ? R(12, 22) : R(6, 11), x = top ? i * 64 + R(0, 30) : R(0, this.LEN), y = top ? R(1, 5) : R(22, 48), n = Math.max(5, Math.round(w / 9)), U = [], D = []; if (i === 4) continue; for (let k = 0; k <= n; k++) { const u = k / n, e = Math.sin(u * 3.1416); U.push([(u - 0.5) * w, -h * 0.42 * Math.pow(e, 0.5) + R(-1.2, 1.2)]); D.push([(u - 0.5) * w * 0.94, h * 0.6 * Math.pow(e, 0.6) + R(-1.4, 1.4)]); }
+        const cr = [[R(-0.3, 0.1) * w, -h * 0.4], [R(-0.1, 0.2) * w, h * 0.5]], s = i * 5 + 3; this.tile(x, w, X => {
+          c.save(); c.translate(X, y); if (!top) c.globalAlpha = 0.75; const P = Quill.path(g => { U.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); D.slice().reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); });
+          c.save(); c.translate(0, 2.4); c.scale(1.07, 1.24); Quill.fill(c, P, rgbaOf(K.hot, 0.75)); c.restore(); Quill.fill(c, P, K.crust); c.save(); P.on(c); c.clip(); c.fillStyle = K.crust2; c.beginPath(); U.forEach(p => c.lineTo(p[0], p[1] - 1)); U.slice().reverse().forEach((p, k) => c.lineTo(p[0], p[1] + h * (0.24 + 0.1 * Math.sin(k * 2 + s)))); c.fill(); Quill.lines(c, [0, 1, 2, 3, 4].map(k => [(-0.4 + k * 0.17) * w, h * 0.55, (-0.34 + k * 0.17) * w, -h * 0.1]), 0.8, rgbaOf(K.line, 0.8), {}); c.restore();
+          if (w > 44) { Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 2.6, K.mid, { a: 0.1, b: 0.1 }); Quill.lines(c, [[cr[0][0], cr[0][1], (cr[0][0] + cr[1][0]) / 2 + 4, 0, cr[1][0], cr[1][1]]], 1.1, K.hot, { a: 0.1, b: 0.1 }); } Quill.ink(c, P, top ? 1.6 : 1.1, K.line, { seed: s, wob: 0.3 }); c.restore();
+        });
+      }
+    }, 1.35);
+  },
+  // lays a sheet along y(x), sheared piece by piece. off = how far it has run, dy = how far below the surface its top is
+  slide(sp, x0, x1, y, off, dy, hgt) {
+    const st = 32, k = sp.width / (this.LEN + 32), L = this.LEN; for (let x = Math.floor(x0 / st) * st; x < x1; x += st) { const a = Math.max(x, x0), b = Math.min(x + st, x1), w = b - a; if (w < 0.5) continue; const ya = y(a), s = (y(b) - ya) / w, src = (((a - off) % L) + L) % L; ctx.save(); ctx.transform(1, s, 0, 1, a, ya + dy); ctx.drawImage(sp, src * k, 0, (w + 0.7) * k, sp.height, 0, 0, w + 0.7, hgt); ctx.restore(); }
+  },
+  // its upper edge: a hot lip, the pen over it, small tongues that lick up
+  lip(x0, x1, y, t, spd) {
+    const n1 = Quill.n1, P = [], K = this.K; for (let x = x0; ; x += 10) { const X = Math.min(x, x1); P.push(X, y(X)); if (X >= x1) break; } if (P.length < 4) return; ctx.fillStyle = K.lite; ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1] - 1.4); for (let i = P.length - 2; i >= 0; i -= 2) ctx.lineTo(P[i], P[i + 1] + 4.4 + 3 * n1(7, (P[i] - t * spd) * 0.03)); ctx.fill();
+    ctx.fillStyle = K.hot; ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1] - 1.6); for (let i = P.length - 2; i >= 0; i -= 2) ctx.lineTo(P[i], P[i + 1] + 1.2 + 1.6 * n1(9, (P[i] - t * spd) * 0.05)); ctx.fill();
+    const E = []; let L = []; for (let i = 0; i < P.length; i += 2) { const k = Math.floor((P[i] - t * spd) / 60); if (hash(k + 9000, 7) % 5) L.push(P[i], P[i + 1] - 2); else { if (L.length > 3) E.push(L); L = []; } } if (L.length > 3) E.push(L); Quill.lines(ctx, E, 1.7, K.line, { wob: 0, seed: 3, a: 0.1, b: 0.1 });
+  },
+  top(x) { const Q = VDW(); for (const r of Q.ramps) if (x > r[0] && x < r[1] + 8 && r[0] !== VDX.lip) return Math.min(x < r[0] + 9 ? Q.f(r[0]) : 1e9, Q.f(r[1] + 8) + 3); return Q.f(x); },
+  river(x0, x1, V, t) {
+    const Q = VDW(), a = Math.max(x0, V.x - 40), b = Math.min(x1, V.x + V.w + 40); if (b <= a) return; const w = x => Math.sin(x * 0.031 - t * 5.2) * 1.9 + Math.sin(x * 0.013 - t * 3.1) * 2.3;
+    ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; let from = a; const cuts = Q.ramps.filter(r => r[0] > a - 420 && r[0] < b), part = (p, q) => { if (q - p < 1) return; const y = x => Q.f(x) + w(x); this.slide(this.body(), p, q, y, t * 190, -1, 104); this.slide(this.skin(), p, q, y, t * 300, -10, 72); this.lip(p, q, y, t, 300); };
+    for (const r of cuts) {
+      part(Math.max(from, a), Math.min(r[0], b)); if (r[0] === VDX.lip) { from = b; break; } const L = Q.f(r[1] + 8) + 3, e = r[1] + 8;
+      QWater.fall(r[0] + 20, Q.f(r[0]) + 3, L + 4, 62, t, this.FALL, { rings: false }); if (r[0] + 40 > a && r[0] < b) Lumen.lamp(r[0] + 30, L - 40, 230, '#ff9a4a', 0.8); from = e;
+    }
+    part(Math.max(from, a), b); this.spit(a, b, x => this.top(x), t); ctx.restore(); for (let x = Math.ceil(a / 240) * 240; x < b; x += 240) Lumen.lamp(x, this.top(x) - 10, 250, '#ff8a3c', 0.6);
+  },
+  // the pools behind the jumps, before the land is drawn: they lie in it
+  pits(V, t) { const Q = VDW(); for (const r of Q.ramps) if (r[0] !== VDX.lip && r[1] > V.x - 60 && r[0] < V.x + V.w + 60) { const L = Q.f(r[1] + 8) + 3; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; this.level(r[0] - 30, r[1] + 60, L, Q.f((r[0] + r[1]) / 2) + 90 - L, t); ctx.restore(); } },
+  level(x0, x1, y, d, t) {
+    const f = x => y + Math.sin(x * 0.02 + t * 1.6) * 1.8 + Math.sin(x * 0.05 - t * 1.1) * 1.2; ctx.fillStyle = this.K.deep; ctx.fillRect(x0, y + 40, x1 - x0, Math.max(0, d - 40)); this.slide(this.body(), x0, x1, f, t * 34, -1, Math.max(104, Math.min(d, 150))); if (d > 100) { const g = ctx.createLinearGradient(0, y + 50, 0, y + 110); g.addColorStop(0, rgbaOf(this.K.deep, 0)); g.addColorStop(1, this.K.deep); ctx.fillStyle = g; ctx.fillRect(x0, y + 50, x1 - x0, d - 50); } this.slide(this.skin(), x0, x1, f, 90 + t * 46, -10, 72); this.lip(x0, x1, f, t, 46);
+    // slow bubbles that swell and burst
+    const V = Cam.view(); for (let k = Math.floor(x0 / 74); k * 74 < x1; k++) { const h = hash(k, 171), x = k * 74 + 12 + h % 50, u = (t * (0.35 + (h >>> 8) % 20 * 0.01) + (h >>> 13) % 100 / 100) % 1; if (x < x0 + 16 || x > x1 - 16 || x < V.x - 20 || x > V.x + V.w + 20) continue; const r = (5 + (h >>> 4) % 7) * Math.min(1, u * 1.5), yy = f(x); if (u < 0.78) { ctx.fillStyle = this.K.mid; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.fill(); ctx.fillStyle = this.K.hot; ctx.beginPath(); ctx.ellipse(x + r * 0.35, yy - r * 0.45, r * 0.3, r * 0.2, 0.6, 0, 6.3); ctx.fill(); ctx.strokeStyle = this.K.line; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(x, yy + 1, r, Math.PI, 0); ctx.stroke(); } else { const e = (u - 0.78) / 0.22; ctx.fillStyle = this.K.lite; ctx.beginPath(); for (let i = 0; i < 5; i++) { const q = 3.6 + i * 0.52, X = x + Math.cos(q) * r * (1 + e), Y = yy + Math.sin(q) * r * (1 + e * 1.3) + e * e * 12, z = 1.8 * (1 - e * 0.6); ctx.moveTo(X + z, Y); ctx.arc(X, Y, z, 0, 6.3); } ctx.fill(); } }
+  },
+  // drops that jump out of it here and there
+  spit(a, b, y, t) { const K = this.K, L = []; for (let k = Math.floor(a / 86); k * 86 < b; k++) { const h = hash(k, 91), u = (t * (0.8 + (h % 40) / 100) + (h >>> 6) % 100 / 100) % 1, x = k * 86 + (h >>> 12) % 80 + u * 46, up = (24 + (h >>> 18) % 30) * Math.sin(u * 3.1416); if (x < a || x > b || (h >>> 24) % 3 === 0) continue; L.push([x, y(x) - up, (2.2 + h % 3) * (1 - u * 0.4), u]); } for (const [m, col] of [[1.5, K.line], [1.12, K.mid], [0.6, K.hot]]) { ctx.fillStyle = col; ctx.beginPath(); for (const [x, Y, r, u] of L) { const z = r * m; ctx.moveTo(x + z, Y); ctx.ellipse(x, Y, z, z * 1.35, (u - 0.5) * 2, 0, 6.3); } ctx.fill(); } },
+
+  // a clot of lava in the air, three of them, 60 px big
+  clot(i) { return QThings.pic('vdClot' + i, 64, 64, 32, 32, c => { const R = Brush.rng(i * 7 + 3), K = this.K, q = []; for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283, r = 22 * R(0.78, 1.16); q.push(Math.cos(a) * r, Math.sin(a) * r); } const e = Quill.curve(q, true), P = Quill.path(g => { for (let k = 0; k < e.length; k += 2) k ? g.lineTo(e[k], e[k + 1]) : g.moveTo(e[0], e[1]); g.closePath(); }); Quill.fill(c, P, K.low); c.save(); P.on(c); c.clip(); for (const [r, col, d] of [[19, K.mid, 2], [14, K.lite, 4], [8, K.hot, 6]]) { c.fillStyle = col; c.beginPath(); c.ellipse(d, -d, r, r * 0.86, 0.6, 0, 6.3); c.fill(); } c.fillStyle = K.crust; for (let k = 0; k < 3; k++) { const a = 1.9 + k * 0.9, x = Math.cos(a) * 16, y = Math.sin(a) * 16; c.beginPath(); c.moveTo(x - 8, y - 3); c.lineTo(x + 2, y - 7); c.lineTo(x + 8, y + 1); c.lineTo(x, y + 7); c.fill(); } c.restore(); Quill.ink(c, P, 2.6, K.line, { seed: i, wob: 0.6 }); }, 1.6); },
+  fountain(x, y, h, t) {
+    if (h < 6) return; const K = this.K, n1 = Quill.n1, w = 9 + h * 0.05, V = Cam.view(); if (x < V.x - 200 || x > V.x + V.w + 200) return; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+    // the jet: torn sides that run up it
+    const N = Math.max(5, Math.round(h / 14)), side = (u, s, k) => x + s * w * k * (0.75 + 0.7 * u) + (n1(s + 5, u * h * 0.03 - t * 9) * 5 + n1(s + 9, u * h * 0.09 - t * 15) * 3) * (0.3 + u) * k; for (const [k, col, e] of [[1.24, K.line, 1.015], [1, K.low, 1], [0.78, K.mid, 0.96], [0.5, K.lite, 0.9], [0.22, K.hot, 0.8]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(side(0, -1, k), y + 4); for (let i = 1; i <= N; i++) ctx.lineTo(side(i / N, -1, k), y - h * e * i / N + (i === N ? 10 * k : 0)); ctx.lineTo(x + n1(3, t * 8) * 6, y - h * e - 8 * k); for (let i = N; i >= 0; i--) ctx.lineTo(side(i / N, 1, k), y - h * e * i / N + (i === N ? 6 * k : 0)); ctx.closePath(); ctx.fill(); }
+    // clots that go up with it and fall to both sides
+    const n = Math.round(clamp(h / 12, 6, 22)); for (let i = 0; i < n; i++) { const q = hash(i, 57), T0 = 0.7 + h / 420, u = (t / T0 + (q % 100) / 100) % 1, d = ((q >>> 7) % 200 / 100 - 1), X = x + d * u * (24 + h * 0.36), Y = y - (h * (1.02 + (q >>> 15) % 20 / 100)) * 4 * u * (1 - u), s = (7 + (q >>> 20) % 9) * (0.5 + 0.5 * Math.min(1, h / 160)) * (1 - 0.35 * u); if (Y > y + 2) continue; ctx.save(); ctx.translate(X, Y); ctx.rotate(u * 7 * d); ctx.drawImage(this.clot(i % 3), -s, -s, s * 2, s * 2); ctx.restore(); }
+    ctx.restore(); Lumen.lamp(x, y - h * 0.5, 120 + h * 0.6, '#ffa04a', 0.9);
+  },
+
+  // the side of the hill of lava that follows them: plates of crust as broad as houses, heat in every gap. 640 long, 460 high
+  hill() {
+    return QThings.pic('vdHill', this.LEN + 32, 460, 0, 0, c => {
+      const K = this.K, L = this.LEN, R = Brush.rng(9); const g = c.createLinearGradient(0, 0, 0, 460); g.addColorStop(0, K.lite); g.addColorStop(0.2, K.mid); g.addColorStop(0.7, K.low); g.addColorStop(1, K.deep); c.fillStyle = g; c.fillRect(0, 0, L + 32, 460); for (let i = 0; i < 500; i++) { const y = R(0, 460), l = R(40, 130), x = R(0, L), q = this.ramp(clamp(0.16 + y / 640 + R(-0.18, 0.18), 0, 1)), v = R.int(1, 4), a = R(0.25, 0.6); this.tile(x, l / 2, X => { c.save(); c.translate(X, y); c.rotate(R(0.1, 0.3) * 0 + 0.16); c.globalAlpha = a; c.drawImage(Quill.stamp(q, v), -l / 2, -l * 0.08, l, l * 0.16); c.restore(); }); }
+      const cx = 80, cy = 54, pt = (i, j) => { const h = hash(((i % 8) + 8) % 8 + 3, j + 9); return [(i + 0.5 * (j & 1)) * cx + (h % 100 / 100 - 0.5) * cx * 0.5, j * cy + ((h >>> 8) % 100 / 100 - 0.5) * cy * 0.5]; }, Lines = [], Hot = [];
+      for (let j = -1; j < 9; j++) for (let i = -2; i < 10; i++) { const h = hash(((i % 8) + 8) % 8, j + 31), o = j & 1 ? 1 : 0, q = [pt(i, j), pt(i + 1, j), pt(i + 1 - (o ? 0 : 0), j + 1), pt(i + (o ? 1 : 0) - (o ? 0 : 0), j + 1)]; if (o) q[2] = pt(i + 2, j + 1); if (h % 7 === 0) continue; const mx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, my = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4, sh = 0.84 - (h >>> 5) % 12 / 100 - (j < 1 ? 0.2 : 0), Z = []; q.forEach((p, k) => { const r = q[(k + 1) % 4]; for (let m = 0; m < 3; m++) { const u = m / 3, e = 1 + ((hash(h, k * 3 + m) % 100) / 100 - 0.5) * 0.16; Z.push([mx + (p[0] + (r[0] - p[0]) * u - mx) * sh * e, my + (p[1] + (r[1] - p[1]) * u - my) * sh * e]); } }); const P = Quill.path(g2 => { Z.forEach((p, k) => (k ? g2.lineTo(p[0], p[1]) : g2.moveTo(p[0], p[1]))); g2.closePath(); }), col = qMix(K.crust, K.crust2, (h >>> 11) % 60 / 100);
+        c.save(); c.translate(-2, 6); Quill.fill(c, P, rgbaOf(K.line, 0.5)); c.restore(); Quill.fill(c, P, hexOf(col)); c.fillStyle = rgbaOf('#9a6a58', 0.5); c.beginPath(); [0, 1, 2, 3, 4, 5].forEach(k => c.lineTo(Z[k][0], Z[k][1])); [5, 4, 3, 2, 1, 0].forEach(k => c.lineTo(Z[k][0] + (mx - Z[k][0]) * 0.2, Z[k][1] + (my - Z[k][1]) * 0.26)); c.fill(); for (let k = 0; k < 7; k++) Lines.push([mx + (k - 4.4) * 6, my + 13, mx + (k - 3.6) * 6, my + 2 - k % 3 * 3]); Quill.ink(c, P, 1.9, K.line, { seed: h & 63, wob: 0.5 }); Hot.push([Z[7][0], Z[7][1] + 5, Z[8][0], Z[8][1] + 6, Z[9][0], Z[9][1] + 5]); if ((h >>> 9) % 3 === 0) { const a = Z[(h >>> 13) % 12]; Lines.push([a[0], a[1], (a[0] + mx) / 2 + 4, (a[1] + my) / 2 - 3, mx, my]); } }
+      Quill.lines(c, Lines, 1.1, rgbaOf(K.line, 0.75), { wob: 0.3, seed: 4 }); Quill.lines(c, Hot, 2.4, rgbaOf(K.hot, 0.85), { smooth: true, wob: 0.3, seed: 6 });
+    }, 1.1);
+  },
+  // the breaker itself: how it runs, from its foot up the hollow face and over (inner), and over its back (outer)
+  FLOW: [[[170, 34], [96, -2], [34, -54], [4, -124], [18, -196], [62, -246], [116, -252], [150, -214]], [[-330, 40], [-300, -120], [-230, -236], [-130, -306], [-20, -344], [84, -336], [146, -290], [158, -212]]],
+  flow(v, u) { const at = P => { const z = clamp(u, 0, 0.9999) * 7, i = Math.floor(z), f = z - i, p = k => P[clamp(k, 0, 7)], h = k => 0.5 * (2 * p(i)[k] + (p(i + 1)[k] - p(i - 1)[k]) * f + (2 * p(i - 1)[k] - 5 * p(i)[k] + 4 * p(i + 1)[k] - p(i + 2)[k]) * f * f + (3 * p(i)[k] - p(i - 1)[k] - 3 * p(i + 1)[k] + p(i + 2)[k]) * f * f * f); return [h(0), h(1)]; }, a = at(this.FLOW[0]), b = at(this.FLOW[1]); return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v]; },
+  crest() {
+    return QThings.pic('vdCrest', 640, 480, 390, 420, c => {
+      const K = this.K, R = Brush.rng(41), run = (v, a = 0, b = 1, n = 40) => { const q = []; for (let i = 0; i <= n; i++) q.push(...this.flow(v, a + (b - a) * i / n)); return q; }, inn = run(0), out = run(1), P = Quill.path(g => { g.moveTo(inn[0], inn[1]); for (let i = 2; i < inn.length; i += 2) g.lineTo(inn[i], inn[i + 1]); for (let i = out.length - 2; i >= 0; i -= 2) g.lineTo(out[i], out[i + 1]); g.closePath(); });
+      let d = Quill.cut(c, P); d.fillStyle = K.mid; d.fillRect(-400, -420, 640, 480); const B = Quill.brush(d); for (let i = 0; i < 900; i++) { const v = R(), u = R(), [x, y] = this.flow(v, u), [x2, y2] = this.flow(v, Math.min(1, u + 0.02)), l = R(30, 90); B.dab(x, y, Math.atan2(y2 - y, x2 - x), l, 0.17, this.ramp(clamp(0.06 + v * 0.62 + (1 - u) * 0.2 + R(-0.16, 0.16), 0, 1)), R.int(1, 4), R(0.4, 0.8)); } B.done();
+      const D = [], H1 = [], M = []; for (let i = 0; i < 110; i++) { const v = R(0.02, 0.98), u = R(-0.1, 0.8), l = R(0.12, 0.42); (i % 3 === 0 ? H1 : i % 3 === 1 ? D : M).push(run(v, Math.max(0, u), Math.min(1, u + l), 14)); } Quill.lines(d, M, 4.6, rgbaOf(K.low, 0.5), { wob: 0.4, seed: 2, a: 0.5, b: 0.5 }); Quill.lines(d, D, 1.6, rgbaOf(K.line, 0.7), { wob: 0.4, seed: 3, a: 0.4, b: 0.6 }); Quill.lines(d, H1, i => 1.6 + i % 4 * 0.9, rgbaOf(K.hot, 0.85), { wob: 0.4, seed: 5, a: 0.4, b: 0.6 });
+      // crust breaks up on its back and is carried over
+      for (let i = 0; i < 34; i++) { const v = R(0.52, 1), u = R(0.04, 0.84), [x, y] = this.flow(v, u), [x2, y2] = this.flow(v, u + 0.02), s = R(9, 26) * (1.15 - u * 0.7), q = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, r = s * R(0.7, 1.15); q.push([Math.cos(a) * r * 1.5, Math.sin(a) * r * 0.62]); } d.save(); d.translate(x, y); d.rotate(Math.atan2(y2 - y, x2 - x)); const Z = Quill.path(g => { q.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }); Quill.fill(d, Z, R() < 0.5 ? K.crust : K.crust2); Quill.shade(d, Z, K.line, { gap: 3, a: 0.6 }); Quill.ink(d, Z, 1.7, K.line, { seed: i, wob: 0.4 }); d.restore(); }
+      c = Quill.glue(d); Quill.lines(c, [run(0, 0.06, 1)], 5, K.hot, { wob: 0.6, seed: 2, a: 0.2, b: 0.2 }); Quill.lines(c, [run(0, 0.04, 1)], 2.2, K.line, { wob: 0.6, seed: 4, a: 0.2, b: 0.1 }); Quill.lines(c, [run(1, 0.12, 1)], 3.4, K.line, { wob: 0.7, seed: 7, a: 0.1, b: 0.1 });
+      // fingers that let go of its edge
+      for (let i = 0; i < 13; i++) { const u = 0.62 + i * 0.031, [x, y] = this.flow(1, u), a = -1.2 + (u - 0.62) * 4.6 + R(-0.3, 0.3), l = R(12, 34), ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l, F = Quill.path(g => { const nx = -Math.sin(a) * 7, ny = Math.cos(a) * 7; g.moveTo(x - nx - Math.cos(a) * 5, y - ny - Math.sin(a) * 5); g.quadraticCurveTo(x - nx * 0.2 + Math.cos(a) * l * 0.6, y - ny * 0.2 + Math.sin(a) * l * 0.6, ex - nx * 0.6, ey - ny * 0.6); g.quadraticCurveTo(ex + Math.cos(a) * 9, ey + Math.sin(a) * 9, ex + nx * 0.6, ey + ny * 0.6); g.quadraticCurveTo(x + nx * 0.2 + Math.cos(a) * l * 0.6, y + ny * 0.2 + Math.sin(a) * l * 0.6, x + nx - Math.cos(a) * 5, y + ny - Math.sin(a) * 5); g.closePath(); }); Quill.fill(c, F, K.lite); c.fillStyle = K.hot; c.beginPath(); c.arc(ex + 1.5, ey - 1.5, 3, 0, 6.3); c.fill(); Quill.ink(c, F, 1.7, K.line, { seed: i, wob: 0.3 }); }
+    }, 1.2);
+  },
+  wave(w, F, h, t, V) {
+    const k = h / 344, y0 = F(w), up = x => { const d = w - x; return F(x) - h * (0.78 + 0.05 * Math.sin(x * 0.011 + t * 2.1) + 0.03 * Math.sin(x * 0.027 - t * 3)) + Math.max(0, d - 260) * 0.05; }, x1 = w - 150 * k, x0 = V.x - 30; if (x1 > x0) { this.slide(this.hill(), x0, x1, up, w * 0.86 + t * 60, 0, 460 * k); this.lip(x0, x1, up, t, 200); }
+    ctx.save(); ctx.translate(w, y0 + 6); ctx.scale(k, k * (1 + 0.012 * Math.sin(t * 3))); ctx.rotate(0.012 * Math.sin(t * 2.3)); ctx.drawImage(this.crest(), -390, -420, 640, 480);
+    // strokes that run up its face and over
+    ctx.lineCap = ctx.lineJoin = 'round'; const L = [], D = []; for (let i = 0; i < 16; i++) { const q = hash(i, 23), v = 0.03 + (q % 100) / 100 * 0.6, u = (t * (0.5 + (q >>> 8) % 30 / 100) + i * 0.173) % 1.2 - 0.2, z = []; for (let m = 0; m <= 8; m++) { const s = u + 0.2 * m / 8; if (s > 0 && s < 1) z.push(...this.flow(v, s)); } if (z.length > 5) (i % 4 ? L : D).push(z); } Quill.lines(ctx, L, 3, rgbaOf(this.K.hot, 0.9), { wob: 0, seed: 2, a: 0.5, b: 0.5 }); Quill.lines(ctx, D, 2, rgbaOf(this.K.line, 0.6), { wob: 0, seed: 2, a: 0.5, b: 0.5 }); ctx.restore();
+    // what drips from its lip, and the spray where it comes down
+    for (let i = 0; i < 9; i++) { const q = hash(i, 67), u = (t * (0.9 + (q % 30) / 100) + i * 0.29) % 1, s = (6 + (q >>> 9) % 8) * k * (1 - 0.3 * u), x = w + (134 + ((q >>> 5) % 40)) * k + u * 40, y = y0 + (-226 + u * u * 236) * k; ctx.drawImage(this.clot(i % 3), x - s, y - s, s * 2, s * 2); } QWater.splash(w + 120 * k, F(w + 120 * k) + 2, 90 * k, t, this.FALL, { rings: false });
+  },
+};
