@@ -353,7 +353,7 @@ const LEVELS = [
   /* ===== World 5 (Road Trip, teamwork): add the level defs here, in order 5-1 Two-Seat Car, 5-2 Pizza Delivery, 5-3 Ice Slide, 5-4 Rising Lava =====
      { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ... } — see API.md. */
   // 5-1: one steers, one has the pedals, on one long road trip. The rest of the def (map size, camera, jobs, legend) is in world5/two-seat-car.js.
-  { name: 'Two-Seat Car', drawn: true, world: 4, kind: 'team', mode: 'car', ownStep: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
+  { name: 'Two-Seat Car', drawn: true, world: 4, kind: 'team', mode: 'car', ownStep: true, noFalls: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
   // 5-2: carry one tray through a hill town, one evening without a cut. The route is in world5/pizza-delivery-map.js, the rules in pizza-delivery.js.
   { name: 'Pizza Delivery', drawn: true, world: 4, kind: 'team', mode: 'pizza', noFalls: true,
     legend: {

@@ -16,7 +16,7 @@ function tripNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i
 // kind, x0, y0, x1, y1, how soft its edge is, two colours it wanders between
 const TRIP_LAND = [
   ['lawn', -300, -300, 9400, 4500, 1, '#99a85a', '#7e9449'], ['meadow', 2230, -300, 4120, 2600, 150, '#b3ae62', '#96994e'], ['lawn', 4150, 200, 5230, 1300, 120, '#9ba95c', '#83964c'], ['hill', 5200, -300, 6120, 1300, 220, '#ada35f', '#8c8a4a'],
-  ['rock', 6120, -300, 9400, 1900, 90, '#cda277', '#b1835f'], ['hill', 6700, 1760, 7700, 2120, 110, '#b2a566', '#96904f'], ['quay', 7560, 1850, 9400, 2175, 26, '#b3a48c', '#9c8d79'],
+  ['rock', 6120, -300, 9400, 1900, 90, '#cda277', '#b1835f'], ['hill', 6700, 1760, 7700, 2120, 110, '#b2a566', '#96904f'], ['quay', 7600, 1744, 9400, 2175, 26, '#b3a48c', '#9c8d79'],
   ['night', 4950, 3180, 9400, 4500, 90, '#8d8a8c', '#7b777c'], ['sand', -300, 3120, 5010, 4500, 130, '#e2cc9c', '#cfb482'], ['dune', -300, 2900, 5000, 3420, 90, '#bcb274', '#a19c5c'],
 ];
 // the brush's colours on each, and the three greens of its grass
@@ -262,7 +262,7 @@ function tripGround(st) {
   // tyre marks
   ctx.lineCap = 'butt'; ctx.lineWidth = 4; let was = null; for (const s of st.skid) { const a = 1 - (st.t - s.t) / 9; if (was && !s.cut && a > 0) { ctx.strokeStyle = 'rgba(34,24,24,' + 0.36 * a + ')'; ctx.beginPath(); ctx.moveTo(was.x, was.y); ctx.lineTo(s.x, s.y); ctx.moveTo(was.X, was.Y); ctx.lineTo(s.X, s.Y); ctx.stroke(); } was = s; }
   // headlights on the road
-  if (N.dark > 0.12 && !st.parked) { const c = st.car, beam = artSprite('tripBeam', 300, 200, 10, 100, q0 => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const q = cv.getContext('2d'); q.translate(10, 100); for (const s of [-1, 1]) { const g = q.createRadialGradient(0, s * 10, 4, 0, s * 10, 270); g.addColorStop(0, 'rgba(255,240,190,0.6)'); g.addColorStop(0.5, 'rgba(255,236,180,0.24)'); g.addColorStop(1, 'rgba(255,236,180,0)'); q.fillStyle = g; q.beginPath(); q.moveTo(0, s * 10 - 5); q.lineTo(280, s * 10 - 66); q.lineTo(280, s * 10 + 66); q.lineTo(0, s * 10 + 5); q.fill(); } q0.drawImage(Brush.blur(cv, 7), -10, -100, 300, 200); }); ctx.save(); ctx.globalAlpha = N.dark; ctx.globalCompositeOperation = 'lighter'; ctx.translate(c.x + Math.cos(c.a) * 26, c.y + Math.sin(c.a) * 26); ctx.rotate(c.a); ctx.drawImage(beam, -10, -100, 300, 200); ctx.restore(); }
+  if (N.dark > 0.12 && !st.parked) { const c = st.car, beam = artSprite('tripBeam', 300, 200, 10, 100, q0 => { const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; const q = cv.getContext('2d'); q.translate(10, 100); for (const s of [-1, 1]) { const g = q.createRadialGradient(0, s * 10, 4, 0, s * 10, 270); g.addColorStop(0, 'rgba(255,236,186,0.42)'); g.addColorStop(0.5, 'rgba(255,230,170,0.18)'); g.addColorStop(1, 'rgba(255,236,180,0)'); q.fillStyle = g; q.beginPath(); q.moveTo(0, s * 10 - 5); q.lineTo(280, s * 10 - 66); q.lineTo(280, s * 10 + 66); q.lineTo(0, s * 10 + 5); q.fill(); } q0.drawImage(Brush.blur(cv, 7), -10, -100, 300, 200); }); ctx.save(); ctx.globalAlpha = N.dark; ctx.globalCompositeOperation = 'lighter'; ctx.translate(c.x + Math.cos(c.a) * 26, c.y + Math.sin(c.a) * 26); ctx.rotate(c.a); ctx.drawImage(beam, -10, -100, 300, 200); ctx.restore(); }
 }
 // the moving sea: two sheets of wavelets sliding over each other, foam at the shore, light on the water
 function tripWaves(st, v) {

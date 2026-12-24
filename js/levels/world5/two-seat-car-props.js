@@ -7,7 +7,7 @@
 
 const TA = { props: null, rows: null, decals: [], now: { dark: 0, sunny: 1, glit: ['#ffffff', 0.6] }, flock: [] };
 const tripBox3 = (c, x, y, w, h, col, k = 0.3) => { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, Brush.dark(col, k)); g.addColorStop(0.65, col); g.addColorStop(1, Brush.lite(col, 0.16)); c.fillStyle = g; c.fillRect(x, y, w, h); };
-const tripText = (c, s, x, y, size, col, edge) => { c.font = size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; if (edge) { c.lineJoin = 'round'; c.lineWidth = size * 0.24; c.strokeStyle = edge; c.strokeText(s, x, y); } c.fillStyle = col; c.fillText(s, x, y); };
+const tripText = (c, s, x, y, size, col, edge) => { c.font = Quill.face(size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'); c.textAlign = 'center'; c.textBaseline = 'middle'; if (edge) { c.lineJoin = 'round'; c.lineWidth = size * 0.24; c.strokeStyle = edge; c.strokeText(s, x, y); } c.fillStyle = col; c.fillText(s, x, y); };
 // a roof seen from in front and above: rows of tiles between the ridge and the eave
 function tripRoof(c, x, y, w, h, top, col, R, row = 6.5) {
   const B = Brush; c.fillStyle = 'rgba(30,18,50,0.3)'; c.fillRect(x - w / 2 + 6, y - 1, w - 12, 6); c.save(); c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x - top / 2, y - h); c.lineTo(x + top / 2, y - h); c.lineTo(x + w / 2, y); c.closePath(); c.fillStyle = B.dark(col, 0.4); c.fill(); c.clip();
@@ -17,6 +17,9 @@ function tripRoof(c, x, y, w, h, top, col, R, row = 6.5) {
 }
 function tripWindow(c, x, y, w, h, o = {}) { const B = Brush, f = o.frame || '#ffffff'; c.fillStyle = 'rgba(30,18,50,0.35)'; c.fillRect(x - w / 2 - 2.4, y - 1, w + 4.8, h + 4.4); if (o.shut) { for (const s of [-1, 1]) { c.fillStyle = B.dark(o.shut, 0.2); c.fillRect(x + s * (w / 2 + 4.6) - 3, y - 1, 6, h + 2); c.fillStyle = o.shut; c.fillRect(x + s * (w / 2 + 4.6) - 2.3, y, 5, h); c.strokeStyle = 'rgba(30,18,50,0.25)'; c.lineWidth = 0.7; for (let i = 3; i < h; i += 3) { c.beginPath(); c.moveTo(x + s * (w / 2 + 4.6) - 2, y + i); c.lineTo(x + s * (w / 2 + 4.6) + 2.4, y + i); c.stroke(); } } } c.fillStyle = f; c.fillRect(x - w / 2 - 1.8, y - 1.8, w + 3.6, h + 3.6);
   const g = c.createLinearGradient(x, y, x, y + h); if (o.lit) { g.addColorStop(0, '#ffe6a0'); g.addColorStop(1, '#ffb95e'); } else { g.addColorStop(0, '#5f86a8'); g.addColorStop(1, '#a9d3e4'); } c.fillStyle = g; c.fillRect(x - w / 2, y, w, h); if (!o.lit) { c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.moveTo(x - w * 0.1, y); c.lineTo(x + w * 0.25, y); c.lineTo(x - w * 0.15, y + h); c.lineTo(x - w * 0.45, y + h); c.fill(); } if (o.curtain) { c.fillStyle = o.curtain; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * w / 2, y); c.lineTo(x + s * w * 0.12, y); c.quadraticCurveTo(x + s * w * 0.42, y + h * 0.5, x + s * w * 0.5, y + h); c.fill(); } } c.fillStyle = f; c.fillRect(x - 0.7, y, 1.4, h); c.fillRect(x - w / 2, y + h * 0.48, w, 1.4); if (o.box) { c.fillStyle = B.dark('#a8683a', 0.1); c.fillRect(x - w / 2 - 3, y + h + 1, w + 6, 4); for (let i = 0; i < w / 2.6; i++) { c.fillStyle = ['#ff6f8f', '#ffd447', '#ffffff', '#6fb94f', '#6fb94f'][i % 5]; circleOn(c, x - w / 2 + i * 2.8, y + h - (i % 3), 1.9); c.fill(); } } }
+
+// things with words on them: the page paints these itself, the painters in the background have no letters
+const TP_WORDS = new Set(['burger', 'pole', 'shed', 'guard', 'block']);
 
 const TP_ART = {
   /* Maple Street */

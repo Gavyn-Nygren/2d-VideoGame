@@ -58,12 +58,35 @@ function tripSlice(c, z, V, col, a) {
 const tripDir = a => ((Math.round(a / 6.283185 * TRIP_DIRS) % TRIP_DIRS) + TRIP_DIRS) % TRIP_DIRS;
 // a stack of slices from z0 to z1 at heading a, on canvas c with its foot at 0,0
 function tripLayers(c, a, z0, z1, fn, step = 0.5) { for (let z = z0; z <= z1 + 0.001; z += step) { c.save(); c.translate(0, -z * TRIP_UP); c.rotate(a); fn(c, z); c.restore(); } }
-function tripCarSprite(kind, d, col) {
-  const V = TRIP_CAR[kind], a = d / TRIP_DIRS * 6.283185, r = V.L / 2 + 8; return artSprite('trip' + kind + d + col, r * 2, r * 2 + 44, r, r + 42, c => { tripLayers(c, a, 0, V.box ? V.box[2] : V.top, (q, z) => tripSlice(q, z, V, col, a)); tripGleam(c, r); }, 1.35);
+// where the pen follows a car: the edge of the body, the foot of the windows, the roof. Each line is drawn with its own slice, so
+// whatever stands in front of it covers it
+function tripEdge(c, z, V, col) {
+  const at = v => z >= v && z - 0.5 < v, r = Quill.raw(c), L = V.L / 2, hw = V.W / 2, ink = Quill.inkOf(Quill.tone(col)), box = (x, y, w, h, rad, wd, a = 1) => Quill.ink(r, Quill.path(g => g.roundRect(x, y, w, h, rad)), wd, Brush.a(hexOf(ink), a), { even: true, wob: 0.12, seed: 3 });
+  if (V.tractor) { if (at(16.5)) box(18, -8, 36, 16, 3, 0.9); if (at(33)) box(0, -12.5, 26, 25, 3, 1); if (at(13.5)) box(-57, -15.5, 45, 31, 1, 0.9); if (at(23.5)) box(-55, -14, 41, 28, 3, 0.7, 0.8); if (at(33.5)) box(-50, -10, 31, 20, 3, 0.9); return; }
+  if (at(V.body)) { box(-L, -hw, V.L, V.W, V.bus || V.box ? 4 : 9, 1); if (V.open) box(-17, -hw + 3.4, 27, V.W - 6.8, 4, 1); else if (!V.bus && !V.box) Quill.lines(r, [[13, -hw + 3, L - 4, -hw + 6], [13, hw - 3, L - 4, hw - 6], [L - 9, -hw + 5, L - 9, hw - 5]], 0.7, Brush.a(hexOf(ink), 0.7), { wob: 0.1 }); }
+  if (V.box && at(V.box[2])) box(V.box[0], -hw - 0.5, V.box[1] - V.box[0], V.W + 1, 1.5, 1.1); if (V.open) return;
+  const u = (z - V.body) / (V.top - V.body), tp = V.bus || V.panel ? 1.2 * u : 5 * u, tf = V.bus ? 0 : V.panel || V.box ? 4 * u : 8 * u, h2 = hw - 1.6 - 2.2 * u, X0 = V.cab[0] + tp * 0.7, X1 = V.cab[1] - tf; if (at(V.body + 1)) box(X0, -h2, X1 - X0, h2 * 2, 5, 0.8, 0.8); if (at(V.top - 2)) box(X0, -h2, X1 - X0, h2 * 2, 5, 0.6, 0.7); if (at(V.top)) box(X0, -h2, X1 - X0, h2 * 2, 5, 1.05);
 }
-// the whole picture, a touch lighter to the upper right
-function tripGleam(c, r) { c.save(); c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(-r * 0.6, r * 0.3, r * 0.6, -r * 0.8); g.addColorStop(0, 'rgba(40,20,70,0.2)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,248,220,0.2)'); c.fillStyle = g; c.fillRect(-r, -r - 44, r * 2, r * 2 + 60); c.restore(); }
-function tripShade(x, y, a, L, W, k = 1) { ctx.save(); ctx.translate(x - 3, y + 4); ctx.rotate(a); ctx.fillStyle = 'rgba(24,18,48,' + 0.3 * k + ')'; rr(-L / 2 - 2, -W / 2 - 2, L + 4, W + 4, 9); ctx.fill(); ctx.restore(); }
+// the pen round a finished picture, heavier on the side away from the light
+function tripOutline(c, w = 1.2, ink = '#241a18') {
+  const r = Quill.raw(c), cv = r.canvas, m = document.createElement('canvas'), k = r.getTransform().a; m.width = cv.width; m.height = cv.height; const q = m.getContext('2d'); q.drawImage(cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = ink; q.fillRect(0, 0, m.width, m.height);
+  r.save(); r.setTransform(1, 0, 0, 1, 0, 0); r.globalAlpha = 1; r.globalCompositeOperation = 'destination-over'; for (let i = 0; i < 16; i++) { const a = i * 0.3927, d = w * k * (0.62 + 0.5 * Math.max(0, -(Math.cos(a) * 0.53 - Math.sin(a) * 0.85))); r.drawImage(m, Math.cos(a) * d, Math.sin(a) * d); } r.restore();
+}
+function tripCarSprite(kind, d, col) {
+  const V = TRIP_CAR[kind], a = d / TRIP_DIRS * 6.283185, r = V.L / 2 + 8; return artSprite('trip' + kind + d + col, r * 2, r * 2 + 44, r, r + 42, c => { c.pen = 0; tripLayers(c, a, 0, V.box ? V.box[2] : V.top, (q, z) => { tripSlice(q, z, V, col, a); tripEdge(q, z, V, col); }); tripGleam(c, r, a, col); tripOutline(c); }, 1.35);
+}
+// all headings of a car, for the painters in the background, so that none has to be painted while it turns
+function tripCarsAhead() { for (let d = 0; d < TRIP_DIRS; d++) { tripCarSprite('trip', d, TRIP_CAR.trip.col); tripRim(d); tripGlass(d); } }
+// the marks of the brush on it, hatching to the lower left, a touch of light to the upper right
+function tripGleam(c0, r, a, col) {
+  const c = Quill.raw(c0); c.save(); c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(-r * 0.6, r * 0.3, r * 0.6, -r * 0.8); g.addColorStop(0, 'rgba(52,28,34,0.2)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,244,212,0.2)'); c.fillStyle = g; c.fillRect(-r, -r - 44, r * 2, r * 2 + 60);
+  const t = Quill.tone(hexOf(col)); Quill.dabs(c, [-r, -r - 10, r * 2, r * 2], [qMix(t, '#fff0d2', 0.5), qMix(t, '#2a1c28', 0.5)], Math.round(r * 0.9), { size: [12, 30], ang: a, turn: 0.2, a: 0.2, seed: 5 });
+  Quill.hatch(c, [-r, -r - 20, r * 2, r * 2 + 20], { ang: -0.95, gap: 2.6, len: 8, w: 0.75, col: '#2a1c1c', a: 0.4, dens: (x, y) => clamp((y * 0.85 - x * 0.35 + 4) / r - 0.12, 0, 0.8), seed: 4 }); c.restore();
+}
+// the windscreen, and the near side of the shell that the two sit behind
+const tripGlass = d => artSprite('tripGlass' + d, 60, 60, 30, 44, q => { q.pen = 0; tripLayers(q, d / TRIP_DIRS * 6.283185, 12, 21.5, (w, z) => { const x = 12 - (z - 12) * 0.42; w.fillStyle = 'rgba(214,236,240,0.12)'; w.fillRect(x, -12.6, 1.4, 25.2); w.fillStyle = '#efe0bc'; w.fillRect(x - 0.4, -13.8, 2, 2); w.fillRect(x - 0.4, 11.8, 2, 2); if (z > 20.6) w.fillRect(x - 0.4, -13.8, 2, 27.6); }); tripOutline(q, 0.8); }, 1.35);
+const tripRim = d => { const a = d / TRIP_DIRS * 6.283185, V = TRIP_CAR.trip; return artSprite('tripRim' + d, 72, 76, 36, 50, q => { q.pen = 0; tripLayers(q, a, 8, V.body, (w, z) => { w.beginPath(); w.save(); w.rotate(-a); w.rect(-40, 2, 80, 40); w.restore(); w.clip(); tripSlice(w, z, V, V.col, a); }); const sp = tripCarSprite('trip', d, V.col), r = Quill.raw(q), k = r.getTransform().a; r.globalCompositeOperation = 'source-in'; r.drawImage(sp, -sp.px / k, -sp.py / k, sp.width / k, sp.height / k); }, 1.35); };
+function tripShade(x, y, a, L, W, k = 1) { ctx.save(); ctx.translate(x - 3, y + 4); ctx.rotate(a); ctx.fillStyle = 'rgba(34,24,28,' + 0.36 * k + ')'; rr(-L / 2 - 2, -W / 2 - 2, L + 4, W + 4, 9); ctx.fill(); ctx.restore(); }
 function tripVehicle(kind, x, y, a, col) { const V = TRIP_CAR[kind]; blitSprite(tripCarSprite(kind, tripDir(a), V.col || TRIP_PAINT[((col % 8) + 8) % 8]), x, y); }
 
 /* ---------- the car with the two of them in it ---------- */
@@ -71,13 +94,12 @@ function tripDrawCar(st) {
   const c = st.car, d = tripDir(c.a), a = d / TRIP_DIRS * 6.283185, V = TRIP_CAR.trip, s = Math.sin(a), k = Math.cos(a), sq = Math.sin(c.squash * Math.PI) * 0.16, sink = c.sink > 0 ? Math.min(1, c.sink * 1.6) : 0; if (sink >= 1) return;
   const rumbleY = Math.abs(c.v) > 40 && c.air <= 0 ? Math.sin(st.t * 38) * 0.5 : 0, F = st.ferry.state === 'sail' ? st.ferry : null;
   ctx.save(); ctx.translate(c.x, c.y - c.z * TRIP_UP + rumbleY + sink * 16); if (sink) { ctx.globalAlpha = 1 - sink * 0.7; ctx.rotate(0.3 * sink); } ctx.rotate((c.slip || 0) * 0.06 + (F ? F.roll * 0.0006 : 0)); ctx.scale(1 + sq, 1 - sq);
-  blitSprite(tripCarSprite('trip', d, V.col), 0, 0);
+  if (Quill.scouting) tripCarsAhead(); const pic = tripCarSprite('trip', d, V.col); if (pic !== Quill.none) TA.car = pic; blitSprite(TA.car || pic, 0, 0);
   // the picnic basket on the boot fills up as they go
   const at = (x, y, z) => [x * k - y * s, x * s + y * k - z * TRIP_UP];
   const basket = () => { const [bx, by] = at(-23, 0, 13); blitSprite(artSprite('tripBasket', 26, 22, 13, 18, q => { q.fillStyle = Brush.dark('#b9824a', 0.4); rrOn(q, -10, -11, 20, 12, 3); q.fill(); q.fillStyle = '#c9915a'; rrOn(q, -9, -11, 18, 10.5, 2.5); q.fill(); q.strokeStyle = 'rgba(90,50,20,0.55)'; q.lineWidth = 0.9; for (let i = -7; i < 9; i += 3) { q.beginPath(); q.moveTo(i, -11); q.lineTo(i, -1); q.stroke(); } for (const y of [-8, -4.6]) { q.beginPath(); q.moveTo(-9, y); q.lineTo(9, y); q.stroke(); } }, 1.4), bx, by + 3);
     const n = Math.min(9, Math.ceil(st.basket / 5)); for (let i = 0; i < n; i++) { const X = bx + (i % 4 - 1.5) * 4.3 + (i > 3 ? 1.6 : 0), Y = by - 9 - Math.floor(i / 4) * 4; ctx.fillStyle = ['#e4574c', '#ffcf4a', '#7dbb57', '#f29ac0', '#e8a05a'][i % 5]; circle(X, Y, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; circle(X + 0.8, Y - 0.9, 0.9); ctx.fill(); } if (st.shakes) for (const sx of [-6, 5]) { ctx.fillStyle = sx < 0 ? '#ffd0e0' : '#cfeaff'; rr(bx + sx - 2.4, by - 17, 5, 8, 1.5); ctx.fill(); ctx.strokeStyle = '#e4574c'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(bx + sx, by - 16); ctx.lineTo(bx + sx + 2, by - 23); ctx.stroke(); } };
-  const shield = () => blitSprite(artSprite('tripGlass' + d, 60, 60, 30, 44, q => tripLayers(q, a, 12, 21.5, (w, z) => { const x = 12 - (z - 12) * 0.42; w.fillStyle = 'rgba(190,232,255,0.14)'; w.fillRect(x, -12.6, 1.4, 25.2); w.fillStyle = '#fff3cf'; w.fillRect(x - 0.4, -13.8, 2, 2); w.fillRect(x - 0.4, 11.8, 2, 2); if (z > 20.6) w.fillRect(x - 0.4, -13.8, 2, 27.6); }), 1.35), 0, 0);
-  const near = () => blitSprite(artSprite('tripRim' + d, 72, 76, 36, 50, q => { tripLayers(q, a, 8, V.body, (w, z) => { w.beginPath(); w.save(); w.rotate(-a); w.rect(-40, 2, 80, 40); w.restore(); w.clip(); tripSlice(w, z, V, V.col, a); }); }, 1.35), 0, 0);
+  const shield = () => blitSprite(tripGlass(d), 0, 0), near = () => blitSprite(tripRim(d), 0, 0);
   const wheelAt = () => { const [x, y] = at(5.5, -7.2, 15); ctx.strokeStyle = '#2f2b3c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(x, y, 4.6, 3.4, 0, 0, 6.3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 4 * Math.cos(c.wheel * 2), y - 3 * Math.sin(c.wheel * 2)); ctx.lineTo(x + 4 * Math.cos(c.wheel * 2), y + 3 * Math.sin(c.wheel * 2)); ctx.stroke(); };
   if (s > -0.15) { basket(); } if (s < 0.05) { shield(); wheelAt(); }
   const seats = [[-3.4, -7.4, 0], [-8, 7.4, 1]].map(([x, y, id]) => ({ id, p: at(x, y, 8.5) })).sort((p, q) => p.p[1] - q.p[1]), sp = Math.abs(c.v);
@@ -156,6 +178,7 @@ function tripSnackPaint(c, k) {
 }
 function tripSnackDraw(st, q, i) {
   const p = q.p || (q.p = tripPos(q.s, q.l)), b = Math.sin(st.t * 3.4 + i) * 2.6, y = p.y - 13 - q.z * TRIP_UP + b; ctx.fillStyle = 'rgba(24,18,48,0.26)'; ctx.beginPath(); ctx.ellipse(p.x - 1, p.y + 3, 9 - b * 0.5, 3.4, 0, 0, 6.3); ctx.fill();
+  if (q.z > 0) { const by = y - 52; Quill.lines(ctx, [[p.x, y - 10, p.x + 1.4 * b, y - 24, p.x + b, by + 14]], 1, '#3a2c22', { smooth: true, wob: 0 }); blitSprite(artSprite('tripBalloon' + i % 3, 34, 44, 17, 22, c0 => { const c = Quill.raw(c0), P = Quill.path(g => { g.moveTo(0, 16); g.bezierCurveTo(-19, 4, -15, -19, 0, -19); g.bezierCurveTo(15, -19, 19, 4, 0, 16); g.closePath(); }); Quill.form(c, P, ['#b5493c', '#d9a944', '#5f8a86'][i % 3], { seed: 4 }); Quill.fill(c, Quill.path(g => g.ellipse(6, -10, 2.6, 5, 0.5, 0, 6.3)), 'rgba(255,248,226,0.6)'); }, 1.4), p.x + b, by); }   // over the open bridge they hang from balloons
   const w = q.kind === 9 ? 1.15 : 1.1; ctx.save(); ctx.translate(p.x, y); ctx.scale(w, w); blitSprite(artSprite('tripS' + q.kind, 34, 38, 17, 19, c => { c.save(); c.translate(-0, 0); c.shadowColor = 'rgba(255,255,255,0.9)'; c.shadowBlur = 3; tripSnackPaint(c, q.kind); c.restore(); tripSnackPaint(c, q.kind); }, 1.5), 0, 0); ctx.restore();
   if ((st.t * 0.5 + i * 0.37) % 1 < 0.08) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.6; const r = 5; ctx.beginPath(); ctx.moveTo(p.x + 7 - r, y - 8); ctx.lineTo(p.x + 7 + r, y - 8); ctx.moveTo(p.x + 7, y - 8 - r); ctx.lineTo(p.x + 7, y - 8 + r); ctx.stroke(); }
 }
