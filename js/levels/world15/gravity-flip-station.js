@@ -295,7 +295,8 @@ MODES.gravflip = {
     for (const h of st.H) { h.x = q.x + 14 - h.id * 34; h.y = q.y + 2; h.vx = q.v; h.vy = 0; h.g = 1; h.gr = true; }
     const E = st.C.end; if (q.t > 1 && q.t < 3.3 && Math.floor(q.t * 6) !== Math.floor(t0 * 6)) { const x = E - 1300 + (q.t - 1) * 520 + Math.random() * 160; st.blasts.push({ x, y: 690 + (Math.random() - 0.5) * 340, t: 0, r: 70 + Math.random() * 90 }); if (Math.random() < 0.6) Sfx.play('gvBoom'); fxShake(0.22); }
     if (at(3.3)) { st.big = 0.001; Sfx.play('gvBoom'); Sfx.play('gvSlam'); fxShake(1); Lumen.flash('#fff0cc', 1); hitStop(0.12); } if (st.big) st.big += dt; for (const b of st.blasts) b.t += dt;
-    if (at(4.7)) { confetti(q.x, q.y - 40, 40); Sfx.play('gvDing'); FX.word('We made it!', q.x, q.y - 90, '#ffe27a', 36); } if (q.t > 6.3 && st.phase === 'launch') { st.phase = 'end'; levelClear(); }
+    if (at(4.7)) { confetti(q.x, q.y - 40, 40); Sfx.play('gvDing'); FX.word('We made it!', q.x, q.y - 90, '#ffe27a', 36); } const w = G.particles.find(e => e.str === 'We made it!'); if (w) w.x = q.x; // (it flies along)
+    if (q.t > 6.3 && st.phase === 'launch') { st.phase = 'end'; levelClear(); }
   },
 
   // ---------- the camera: my own frame each step (rooms are of very different heights, and "up" keeps changing)
