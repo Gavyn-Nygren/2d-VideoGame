@@ -152,7 +152,7 @@ const w27Yard = (P, o) => ({
   sky: DrawnKit.pure((c, w, h, R) => {
     QB.sky(c, w, h, P.sky, o.sun ? { sun: [610, 372, 30, '#f7d79a'], seed: 4 } : { moon: [700, 92, 25, '#e9e2c8'], seed: 6 });
     // banks of cloud, piled up in the storm, torn open in the morning
-    const L = o.sun ? [[130, 150, 300], [470, 96, 250], [860, 170, 280], [300, 268, 200], [900, 300, 190]] : [[80, 96, 360], [420, 60, 400], [930, 84, 380], [250, 178, 420], [640, 206, 380], [900, 250, 400], [40, 270, 380], [480, 306, 360]]; L.forEach(([x, y, s], i) => QB.cloud(c, x + R(-20, 20), y, s, P.clouds[i % P.clouds.length], i * 5 + 3, { foot: !!o.sun, tall: o.sun ? 1 : 0.8 }));
+    const L = o.sun ? [[130, 150, 300], [470, 96, 250], [860, 170, 280], [300, 268, 200], [900, 300, 190]] : [[80, 96, 360], [420, 60, 400], [930, 84, 380], [250, 178, 420], [640, 206, 380], [900, 250, 400], [40, 270, 380], [480, 306, 360]]; L.forEach(([x, y, s], i) => QB.cloud(c, x + R(-20, 20), y, s, P.clouds[i % P.clouds.length], i * 5 + 3, { foot: false, tall: 0.8 }));
   }),
   layers: [
     { par: 0.05, w: 1.5, blur: 0, paint: CQ.at(0.5, P.haze, P.far, (c, w, h, R, p) => {
@@ -177,7 +177,7 @@ const w27Yard = (P, o) => ({
       if (!o.sun) { const n = Math.floor(t / 2.7), u = t / 2.7 - n, h = hash(n, 31); if (u < 0.11 && !reduceMotion) { const x0 = 80 + h % 800; P27.zap(ctx, x0, 60, x0 + (h >>> 9) % 160 - 80, 400, h, 1.6, 1 - u * 8); c.fillStyle = `rgba(214,222,214,${0.14 * (1 - u * 8)})`; c.fillRect(0, 0, W, H); } // lightning far inside the clouds: a patch of them glows from within, flickers and dies
         for (let i = 0; i < 3; i++) { const T0 = t / (1.7 + i * 0.9) + i * 0.4, N = Math.floor(T0), v = (T0 - N) * (1.7 + i * 0.9), q = hash(N, 7 + i); if (v > 0.7) continue; const b = (reduceMotion ? 0.3 : 0.5) * Math.exp(-v * 5) * (reduceMotion ? 1 : 0.7 + 0.3 * Math.cos(v * 46)), x = 60 + q % 860, y = 60 + (q >>> 9) % 190, r = 150 + (q >>> 17) % 130, g = c.createRadialGradient(x, y, 4, x, y, r); g.addColorStop(0, `rgba(238,236,214,${b})`); g.addColorStop(0.35, `rgba(178,196,200,${b * 0.62})`); g.addColorStop(1, 'rgba(120,140,160,0)'); c.save(); c.globalCompositeOperation = 'soft-light'; c.fillStyle = g; c.translate(x, y); c.scale(1.5, 0.75); c.translate(-x, -y); c.fillRect(x - r, y - r, r * 2, r * 2); c.fillRect(x - r, y - r, r * 2, r * 2); c.restore(); }
         if (fl > 0) { c.fillStyle = `rgba(214,224,222,${0.26 * fl})`; c.fillRect(0, 0, W, H); } } }
-    if (k === 1) for (const [x, y] of [[245, 142], [1012, 92], [640, 100]]) { const q = at(x, y); if (q.on && Math.sin(t * 3 + x) > 0) { c.fillStyle = 'rgba(210,80,56,0.25)'; c.beginPath(); c.arc(q.x, q.y, 7, 0, 6.3); c.fill(); c.fillStyle = '#d9583e'; c.beginPath(); c.arc(q.x, q.y, 2.4, 0, 6.3); c.fill(); } }
+    if (k === 1) for (const [x, y] of [[228, 102], [1012, 46]]) { const q = at(x, y); if (q.on && Math.sin(t * 3 + x) > 0) { c.fillStyle = 'rgba(210,80,56,0.25)'; c.beginPath(); c.arc(q.x, q.y, 7, 0, 6.3); c.fill(); c.fillStyle = '#d9583e'; c.beginPath(); c.arc(q.x, q.y, 2.4, 0, 6.3); c.fill(); } }
     if (k === 2 && !o.sun) for (const u of [0.18, 0.44, 0.7, 0.93]) { const q = at(u * 1824, 285); if (!q.on) continue; const g = c.createLinearGradient(q.x, q.y, q.x, q.y + 220); g.addColorStop(0, 'rgba(246,214,150,0.3)'); g.addColorStop(1, 'rgba(246,206,140,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(q.x - 28, q.y); c.lineTo(q.x - 120, q.y + 220); c.lineTo(q.x + 120, q.y + 220); c.lineTo(q.x + 28, q.y); c.closePath(); c.fill(); }
   },
 });

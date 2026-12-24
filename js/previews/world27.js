@@ -18,16 +18,18 @@ if (typeof definePreview === 'function') {
     definePreview(name, Object.assign(spec, { draw(v, t) {
       const c = v.ctx, cv = c.canvas, now = performance.now();
       if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
-      const h = v.pw27 && v.pw27.name === name ? v.pw27 : (v.pw27 = { name, lag: 0, at: -1, last: null, from: now });
+      const h = v.pw27 && v.pw27.name === name ? v.pw27 : (v.pw27 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
       if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
-      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5); // (every waiting card has its turn in each frame, else the first ones use up the time)
-      const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would
+      // ever be painted. But when one large picture has used up the frame, the other waiting cards leave theirs for the next)
+      const waits = h.at >= 0 || !h.last && !h.done, u = mod(t - h.lag), full = waits && now > PV.until + 60; if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+      const was = PV.busy; v.t = u; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
       if (!missing) {
-        h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+        h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; } // (once round without a gap: no copies any more)
         if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
         const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
       }
-      h.at = u; h.from = now; c.save(); c.globalAlpha = 1;
+      h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
       if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
       else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#59605d'); g.addColorStop(1, '#343836'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; v.pic('gear', [-13, -13, 13, 13], q => MODES.runbelt.icon(q), v.W / 2, v.H / 2, 1.5, { rot: now / 900 }); PV.paced = true; }
       c.restore();

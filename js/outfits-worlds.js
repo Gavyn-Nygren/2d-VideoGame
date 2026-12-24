@@ -371,21 +371,21 @@ defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier
 
 /* ---------- World 27 Robot Factory ---------- */
 defineOutfit('factory', {
-  pip: [['hardhat', { col: '#ffc53d' }], ['goggles', { up: false, frame: '#2b2840', lens: 'rgba(125,255,176,0.35)' }], ['overalls', { col: '#5a6a7a', button: '#ffc53d' }]],
+  pip: [['hardhat', { col: '#ffc53d' }], ['goggles', { up: false, frame: '#2b2840', lens: 'rgba(125,255,176,0.35)' }], ['overalls', { col: '#6e5f48', button: '#ffc53d' }]],
   bo: [['antenna', { col: '#7dffb0' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a6a7a', buckle: '#c9d0da', pouch: '#5a6a7a' }]],
 });
 
 defineOutfit('mechpilots', { // Mech Suit Duo
-  pip: [['helmet', { col: '#f4f7fb', stripe: 'own', visor: '#ffc53d' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#ffc53d', emblem: '#ffc53d' }]],
+  pip: [['helmet', { col: '#f4f7fb', stripe: 'own', visor: '#ffc53d' }], ['shirt', { col: '#4c4036', top: -8, side: 'own', belt: '#ffc53d', emblem: '#ffc53d' }]],
   bo: [['headset', { col: '#39405a', cup: '#ffd23f' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#7dffb0', emblem: '#7dffb0' }]],
 });
 defineOutfit('scrappers', { // Magnet Crane Crew: the crane driver and the loader
   pip: [['cap', { col: '#ffc53d', peak: '#2b2840', letter: '★', letterCol: '#2b2840' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a4a3a', buckle: '#c9d0da', pouch: '#8a5a32' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
-  bo: [['hardhat', { col: '#fff', lamp: true }], ['goggles', { up: true, frame: '#2b2840', lens: '#7dffb0' }], ['apron', { col: '#8a6a4a', pocket: '#5a3a24', trim: '#5a3a24' }]],
+  bo: [['goggles', { up: true, frame: '#2b2840', lens: '#7dffb0' }], ['apron', { col: '#8a6a4a', pocket: '#5a3a24', trim: '#5a3a24' }]],
 });
 defineOutfit('boxrobots', { // Robot Rumble: home-made robot suits
-  pip: [['botbox', { col: '#f0b070', bolt: '#b8763c' }], ['botpanel', { col: '#f0b070' }]],
-  bo: [['botbox', { col: '#c9d6e6', bolt: '#8a94a4' }], ['botpanel', { col: '#c9d6e6' }]],
+  pip: [['boilercap', {}], ['botpanel', { col: '#d2a548' }]],
+  bo: [['botbox', { col: '#c9d6e6', bolt: '#8a94a4', size: 0.74 }], ['botpanel', { col: '#c9d6e6' }]],
 });
 
 /* ---------- World 28 Pyramid Sands ---------- */
