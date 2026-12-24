@@ -217,9 +217,10 @@ Object.assign(MODES.curling, {
     if (f <= 0) { this.scene(k, t, 1); return; } const q = WINTER.turn(f, 190); this.scene(k, t, 1, 1); ctx.globalAlpha = q.sky; this.scene(k + 1, t, q.sky, 1); ctx.globalAlpha = 1; if (k === 0) { this.scene(1, t, 1, 2); return; } // (the village stays, only its evening comes)
     this.scene(k, t, 1, 2, q.out); this.scene(k + 1, t, 1, 2, q.in);
   },
-  // (only a painter in the background calls this, js/painter-worker.js: once down the whole river, so nothing is left to paint during play)
-  pictures() {
-    const st = G.mst; for (let k = 0; k < 8; k++) this.scene(k, 0, 1); for (let x = 0; x < CU.end; x += 800) { Cam.x = x; Cam.y = cuMid(x) - 300; G.clock = x / 800 * 0.4; this.draw(); }
+  // (what later parts need: once down the whole river, so nothing is left to paint during play)
+  pictures() { this.ground(G.mst); WINTER.unseen(st => this.travel(st)); },
+  travel(st) {
+    for (let k = 0; k < 8; k++) this.scene(k, 0, 1); for (let x = 0; x < CU.end; x += 800) { Cam.x = x; Cam.y = cuMid(x) - 300; G.clock = x / 800 * 0.4; this.draw(); }
     st.crack = CU.parts[4].x + 900; Cam.x = CU.parts[4].x; Cam.y = cuMid(Cam.x) - 300; this.draw(); GAMES.pic('cuWater', 360, 470, 1, (c, w, h) => CUD.water(c, w, h)); GAMES.pic('cuValley', 860, 700, 1, (c, w, h) => CUD.valley(c, w, h));
   },
   // on the falls the whole picture leans downhill, about the stone

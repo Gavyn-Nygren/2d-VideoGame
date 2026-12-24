@@ -212,6 +212,19 @@ const WINTER = {
   },
   fan(x, y, s, o = {}) { const k = (o.kind || 0) % 6, col = (o.col || 0) % 6, up = o.up ? 1 : 0, back = o.back ? 1 : 0, sp = GAMES.art('wFan' + k + up + back + col, 56, 72, c => { c = Quill.raw(c); c.translate(28, 67); this._fan(c, k, up, back, col); }, 2.2); ctx.save(); ctx.translate(x, y); ctx.scale(o.face < 0 ? -s : s, s); if (o.rot) ctx.rotate(o.rot); GAMES.put(sp, -28, -67); ctx.restore(); },
 
+  // For a level's pictures(): fn draws the later parts on a copy of the level's state. Painters in the background have a level of their
+  // own to play with, but without them (the game opened from a file, or painters that gave up) the page calls pictures() itself, on the
+  // ready card and in the middle of play: nothing of the real game may be left changed
+  unseen(fn) {
+    const seen = new Map(), copy = v => {
+      if (!v || typeof v !== 'object') return v; if (seen.has(v)) return seen.get(v); const list = Array.isArray(v);
+      if (!list && (Object.getPrototypeOf(v) !== Object.prototype || Object.values(v).some(q => typeof q === 'function'))) return v;   // (canvases, and things that paint themselves)
+      const o = list ? [] : {}; seen.set(v, o); for (const k in v) o[k] = k === 'ground' ? v[k] : copy(v[k]); return o;   // (the ground keeps its pictures: one for both)
+    };
+    const was = [G.mst, G.match, G.clock], cam = Object.assign({}, Cam), folk = G.players.map(p => Object.assign({}, p));
+    try { G.mst = copy(was[0]); G.match = copy(was[1]); fn(G.mst); } finally { [G.mst, G.match, G.clock] = was; Object.assign(Cam, cam); G.players.forEach((p, i) => Object.assign(p, folk[i])); }
+  },
+
   // ----- the air
   // curtains of light: each a painted ribbon with rays that stand on its bright lower hem, drawn wide and slid slowly along
   _aur(k) {

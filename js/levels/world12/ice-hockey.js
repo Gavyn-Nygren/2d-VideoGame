@@ -598,11 +598,11 @@ const HK_FAR = [[30, -1], [62, 3], [94, -1], [226, 0], [330, -1], [362, 2], [394
 
 Object.assign(MODES.hockey, {
   looks: HK_AIR.map(q => q.look),
-  // (only a painter in the background calls this, js/painter-worker.js: a look at all five rinks, at rest and after a goal, so
-  // nothing is left to paint when one of them opens)
-  pictures() {
+  // (what the other rinks need: a look at all five, at rest and after a goal, so nothing is left to paint when one of them opens)
+  pictures() { const cr = HOCKEY_RINK.cr; try { WINTER.unseen(st => this.travel(st)); } finally { HOCKEY_RINK.cr = cr; if (G.mst) G.mst.lit = -1; } },   // (lit: backdrop() gives the light of the real rink back)
+  travel(st) {
     for (let k = 0; k < 5; k++) { for (const w of ['land', 'iceAndWall', 'near']) hkBig(k, w); this.scene(k, 0); }
-    G.match = G.match || { wins: [0, 0], phase: 'live' }; for (const n of [1, 2, 3, 4, 5, 1]) { this.resetRound(n); const st = G.mst; for (const hop of [0, 1]) { st.hop = hop; for (const b of st.bots) b.happy = hop; if (n === 4) st.whale = { up: 1, side: 1 }; for (let i = 0; i < 4; i++) { G.clock = i * 0.7; this.draw(); } } st.hop = 0; }
+    G.match = G.match || { wins: [0, 0], phase: 'live' }; for (const n of [1, 2, 3, 4, 5, 1]) { this.resetRound(n); for (const hop of [0, 1]) { st.hop = hop; for (const b of st.bots) b.happy = hop; if (n === 4) st.whale = { up: 1, side: 1 }; for (let i = 0; i < 4; i++) { G.clock = i * 0.7; this.draw(); } } st.hop = 0; }
   },
   backdrop() {
     const st = G.mst; if (!st.sk) return false; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const k = st.ai;

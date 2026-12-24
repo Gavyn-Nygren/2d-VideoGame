@@ -185,12 +185,13 @@ const SJ_BANK = [[['chalet', 4.4], ['pine', 4], ['lamp', 2.2], ['snowman', 1], [
 
 Object.assign(MODES.skijump, {
   backdrop() {
-    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n && SJ_AIR[k + 1] ? clamp((x - n.x) / 1000 + 1, 0, 1) : 0; WINTER.light(SJ_AIR[k].look, f && SJ_AIR[k + 1].look, f);
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T && st.p) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n && SJ_AIR[k + 1] ? clamp((x - n.x) / 1000 + 1, 0, 1) : 0; WINTER.light(SJ_AIR[k].look, f && SJ_AIR[k + 1].look, f);
     ctx.save(); if (f <= 0) this.scene(k, t, 1); else { const q = WINTER.turn(f, 460); this.scene(k, t, 1, false, 1); ctx.globalAlpha = q.sky; this.scene(k + 1, t, q.sky, false, 1); ctx.globalAlpha = 1; this.scene(k, t, 1, false, 2, q.out); this.scene(k + 1, t, 1, false, 2, q.in); } ctx.restore(); return true;
   },
-  // (only a painter in the background calls this, js/painter-worker.js: once down the whole run, so nothing is left to paint during play)
-  pictures() {
-    for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); const st = G.mst; for (let x = 0; x < SJ.end; x += 800) { Cam.x = x; Cam.y = sjBase(x) - 340; G.clock = x / 800 * 0.4; this.paint(); }
+  // (what later parts need: once down the whole run, so nothing is left to paint during play)
+  pictures() { this.ground(G.mst); WINTER.unseen(st => this.travel(st)); },
+  travel(st) {
+    for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); for (let x = 0; x < SJ.end; x += 800) { Cam.x = x; Cam.y = sjBase(x) - 340; G.clock = x / 800 * 0.4; this.paint(); }
     for (let k = 0; k < 3; k++) { this.steam(k); WINTER.puffs(k); } this.heap(0, 0); st.jx = SJ.flat + 200; st.end = 1; st.met = 0.1; for (const c of [0, 0.5]) { G.clock = c; Cam.x = SJ.flat - 100; this.paint(); }
   },
   // which: 1 only the sky, 2 only the land, dy px lower than it should be. Else both
