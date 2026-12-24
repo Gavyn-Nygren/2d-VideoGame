@@ -43,10 +43,10 @@
     go(lead > 330 && close > 220 ? 0 : 1);
   }
   const BRR_R = () => M().test.BRR.r;
-  function scales(S, st, P, o, out, dt) {
+  function scales(S, st, P, o, out, dt, info) {
     const m = M(), c = st.c, s = c.sc, has = m.holds(st, P), to = (X, r = 10) => { const D = X - P.x; if (Math.abs(D) > r) out[D > 0 ? 'right' : 'left'] = true; return Math.abs(D) <= r; }, hop = X => { out[X > P.x ? 'right' : 'left'] = true; if (P.on) out.jump = true; else if (P.vy < 0) out.jump = true; }, on = P.on;
     if (st.tip === 3) return; const steps = [[s.e + 40, s.y], [s.near, 0], [s.mid, 0], [s.far, 0]];
-    if (st.tip === 0) { const pan = s.pan; const want = S.pan === undefined ? (S.pan = P.x < o.x - 4 || P.x === o.x && P.who ? 1 : 0) : S.pan, other = o.on === pan[want] && P.on !== pan[want]; if (other) S.pan = 1 - want; const X = S.pan ? s.far : s.near; if (!on) { out[(S.aim || X) > P.x ? 'right' : 'left'] = true; if (P.vy < 0) out.jump = true; if (Math.abs((S.aim || X) - P.x) < 24) { out.right = out.left = false; } return; }
+    if (st.tip === 0) { const pan = s.pan; const want = S.pan === undefined ? (S.pan = P.x < o.x - 4 || P.x === o.x && P.who ? 1 : 0) : S.pan, other = o.on === pan[want] && P.on !== pan[want]; if (other) S.pan = 1 - want; S.both = P.on === o.on && P.on === pan[S.pan] && !(info.partnerCpu && P.who) ? (S.both || 0) + dt : 0; if (S.both > 1) { S.both = 0; S.pan = 1 - S.pan; } /* (both in one pan: this one makes way) */ const X = S.pan ? s.far : s.near; if (!on) { out[(S.aim || X) > P.x ? 'right' : 'left'] = true; if (P.vy < 0) out.jump = true; if (Math.abs((S.aim || X) - P.x) < 24) { out.right = out.left = false; } return; }
       if (on === pan[S.pan]) { to(X, 20); return; } const L = on.x0, R = on.x1; if (X < P.x) { if (P.x < L + 18) { const next = [s.near, s.mid, s.far].filter(q => q < L)[0]; S.aim = next; hop(next); } else out.left = true; } else { if (P.x > R - 18) { const next = [s.far, s.mid, s.near].filter(q => q > R)[0]; S.aim = next; hop(next); } else out.right = true; } return; }
     const mine = s.pan[(st.pans || [])[P.who] ? 0 : 1], dir = mine === s.pan[0] ? -1 : 1; if (P.y < s.top + 30 && Math.abs(P.x - s.mid) < 105 && on === s.lap) { if (st.tip === 2 && !P.other) { const lo = s.pan[st.lowPan]; if (lo.y0 > s.top + 3 || o.on !== s.lap && lo.y0 > s.top + 3) { if (has) { if (Math.abs(P.x - (s.winch.x)) > 0) { if (!(S.tap > 0)) { out.act = 'tap'; S.tap = 0.6; } } } else if (to(s.winch.x, 10)) out.act = true; return; } } to(s.mid + (dir > 0 ? -34 : 34), 14); return; }
     // on my pan: when it is up, step off
@@ -64,7 +64,7 @@
       const st = G.mst, out = {}; if (!st.H || st.done) return out; const P = st.H[p.id], o = st.H[1 - p.id], m = M(); S.tap = Math.max(0, (S.tap || 0) - dt); if (P.m === 'flat' || P.m === 'lost' || P.m === 'show') return out;
       if (P.m === 'sled') { ride(S, st, P, o, out, dt, info); return out; }
       if (st.part === 1) { S.w1 = (S.w1 || 0) + dt; const E = st.c.egg0; if (st.E.m === 'stand') { if (info.partnerCpu ? P.who === 0 : S.w1 > 3) { if (P.x < E.x - 8) out.right = true; } else if (P.x < 640) out.right = true; } return out; }
-      if (st.part === 5 || st.part === 4 && P.x < st.c.sc.e + 150 && !st.c.O.some(q => q.part === 4 && P.x > q.far - 4 && !m.solved(q))) { scales(S, st, P, o, out, dt); return out; }
+      if (st.part === 5 || st.part === 4 && P.x < st.c.sc.e + 150 && !st.c.O.some(q => q.part === 4 && P.x > q.far - 4 && !m.solved(q))) { scales(S, st, P, o, out, dt, info); return out; }
       if (st.part === 7) { if (!st.show) return out; if (Math.abs(P.x - o.x) > 70) out[P.x < o.x ? 'right' : 'left'] = true; else out.act = m.holds(st, P) || true; return out; }
       if (st.part === 3 && P.x > st.c.foot.x0 - 90 && P.on) { if (P.x < st.c.foot.x0 + 190 - P.who * 60) out.right = true; return out; }
       chase(S, st, P, o, out, dt, info); return out;
