@@ -6,8 +6,10 @@
 //   wander   strolls the wrong way, hops about    rush     always runs on, never waits, helps only when asked
 //   late     does nothing for 9 s, then reacts late and misses every third press
 //   masher   presses everything                   away     plays, puts the keys down for 40 s, comes back
+//   lost     runs about, stops, runs about        tail     goes and stands where the computer is, now and then
+//   chaos    any keys at all for 6 to 14 s, plays on for a while, any keys again
 // Usage: node tools/w14/people.js [14-1,14-2] [--who=pip,bo] [--styles=good,slow] [--seeds=1,2] [--skill=normal]
-//        [--max=420] [--trace=1] [--shots=folder --every=5] [--course=2 (14-4)]
+//        [--max=420] [--trace=1] [--shots=folder --every=5] [--course=2 (14-4)] [--blind=1 (hardly draws: twice as fast, to hunt for traps)]
 // A run counts as clean when the level ends, nothing threw, nobody was stuck for 45 s, lost, or off the screen for 6 s.
 'use strict';
 const fs = require('fs');
@@ -22,7 +24,7 @@ const codes = (process.argv.slice(2).find(a => !a.startsWith('--')) || '14-1,14-
 const shots = opt('shots', '');
 
 /* runs in the page */
-async function run({ code, human, style, seed, skill, max, trace, every, course }) {
+async function run({ code, human, style, seed, skill, max, trace, every, course, blind }) {
   const P = window.__pipbo;
   const S = {
     good: { react: 0.12, jit: 0.03 },
@@ -32,6 +34,9 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
     late: { react: 0.45, jit: 0.12, miss: 0.33, start: 9 },
     masher: { react: 0.15, jit: 0.06, mash: 1.3, hop: 0.8, stroll: [0.2, 0.7], severy: [2, 5] },
     away: { react: 0.2, jit: 0.05, gone: [25, 40] },
+    lost: { react: 0.25, jit: 0.06, stroll: [1, 4], severy: [2, 6], hop: 0.4, pause: [0.5, 2], pevery: [5, 12] },
+    tail: { react: 0.2, jit: 0.05, tail: [6, 14], tevery: [4, 12] },
+    chaos: { react: 0.15, jit: 0.05, chaos: [6, 14], tevery: [5, 12] },
   }[style];
   window.__seed(seed * 7919 + human * 101 + style.length * 13);
   const R = Math.random, pick = ([a, b]) => a + R() * (b - a);
@@ -67,7 +72,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
     if (code === '14-3') return m.phase + (m.heave ? m.heave.k : '') + (m.ride ? Math.round(m.ride.x / 200) : '');
     return G.match.round + G.match.phase;
   };
-  const key = {}, st = { pause: 0, pn: S.pevery ? pick(S.pevery) : 1e9, stroll: 0, sn: S.severy ? pick(S.severy) : 1e9, dir: 1, asked: 0 };
+  const key = {}, st = { pause: 0, pn: S.pevery ? pick(S.pevery) : 1e9, stroll: 0, sn: S.severy ? pick(S.severy) : 1e9, dir: 1, asked: 0, spell: 0, tn: S.tevery ? pick(S.tevery) : 1e9, wild: {}, wn: 0 };
   for (const k in KEYS) key[k] = { on: false, t: 9, want: false, wt: 0, delay: 0 };
   const bugs = [], said = [], log = [], pics = [], off = [0, 0], best = [-1e9, -1e9];
   let now = performance.now() + 1e6, t = 0, still = 0, longest = 0, at = '', m0 = '', flips = [], lastDir = 0, twitch = 0, last = 0, play = 0;
@@ -94,7 +99,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
     }
     // a wall in front of the nose: everybody hops
     st.wall = code === '14-3' && H.grounded && Math.abs(H.vx) < 5 && (key.left.on || key.right.on) ? (st.wall || 0) + 1 / 60 : 0;
-    if (st.wall > 0.35) want.jump = st.wall < 0.6;
+    if (st.wall > 0.35) want.jump = st.wall % 0.7 > 0.35 && st.wall % 0.7 < 0.6; // (and once more, if that press went wrong)
     if (S.mash && R() < S.mash / 60) want.act = true;
     if (S.hop && R() < S.hop / 60) want.jump = true;
     if ((st.sn -= 1 / 60) <= 0) {
@@ -106,6 +111,25 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
       st.stroll -= 1 / 60;
       want.left = st.dir < 0;
       want.right = st.dir > 0;
+    }
+    // a spell of running after the computer, or of any keys at all
+    if ((st.spell -= 1 / 60) <= 0 && (st.tn -= 1 / 60) <= 0) {
+      st.tn = pick(S.tevery);
+      st.spell = pick(S.tail || S.chaos);
+    }
+    if (st.spell > 0 && S.tail) {
+      const a = where(A), h = where(H), d = a && h ? a.x - h.x : 0;
+      want.left = d < -14;
+      want.right = d > 14;
+      if (!(st.wall > 0.35) && code !== '14-2') want.jump = !!a && !!h && Math.abs(d) < 60 && a.y < h.y - 40;
+    }
+    if (st.spell > 0 && S.chaos) {
+      if ((st.wn -= 1 / 60) <= 0) {
+        st.wn = 0.15 + R();
+        const side = R();
+        st.wild = { left: side < 0.35, right: side > 0.5, jump: R() < 0.35, down: R() < 0.2, act: R() < 0.35 };
+      }
+      Object.assign(want, st.wild);
     }
     if ((st.pn -= 1 / 60) <= 0) {
       st.pn = pick(S.pevery);
@@ -143,7 +167,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
       }
     }
     const n = Math.round(t * 60);
-    window.__draw = n % (code === '14-4' ? 60 : 24) === 0;
+    window.__draw = n % (blind ? 600 : code === '14-4' ? 60 : 24) === 0;
     now += 1000 / 60;
     window.__tick(now);
     t += 1 / 60;
@@ -243,7 +267,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
   for (const code of codes) for (const seed of list('seeds', '1').map(Number)) for (const style of list('styles', 'good,slow,wander,rush,late,masher')) for (const who of list('who', 'pip,bo')) {
     errs = [];
     const w = Date.now();
-    const r = await page.evaluate(run, { code, human: who === 'pip' ? 0 : 1, style, seed, skill: opt('skill', 'normal'), max: +opt('max', 420), trace: +opt('trace', 0), every: shots ? +opt('every', 5) : 0, course: opt('course', '') });
+    const r = await page.evaluate(run, { code, human: who === 'pip' ? 0 : 1, style, seed, skill: opt('skill', 'normal'), max: +opt('max', 420), trace: +opt('trace', 0), every: shots ? +opt('every', 5) : 0, course: opt('course', ''), blind: !!+opt('blind', 0) });
     const bugs = r.bugs.concat([...new Set(errs)].slice(0, 4));
     n++;
     if (bugs.length) bad++;

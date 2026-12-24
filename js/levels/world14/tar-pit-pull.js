@@ -241,7 +241,10 @@ MODES.tarpit = {
     if (atBank || Math.abs(d) < 42) { st.pulls[p.id]++; const land = atBank ? (dir > 0 ? Math.max(q.x + q.w + 6, Math.min(p.x - 6, q.x + q.w + 34)) : Math.min(q.x - 30, Math.max(p.x + 6, q.x - 54))) : p.x - dir * 8; FX.word('Shlorp!', so.x + 11, q.y - 40, '#d8f59a', 22); this.out(st, o, land, p.y + p.h, 58); end(); }
   },
 
-  raftStep(st, dt) { const m = st.raft; const both = m.on[0] && m.on[1] && (m.x > TARPIT.raft.x0 + 16 || st.vines[1].torn || st.vines[2].torn); m.v = approach(m.v || 0, (m.pull || (both ? 0.5 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
+  raftStep(st, dt) { const m = st.raft; m.duo = m.on[0] && m.on[1] ? (m.duo || 0) + dt : 0; const both = m.duo && (m.x > TARPIT.raft.x0 + 16 || st.vines[1].torn || st.vines[2].torn || m.duo > 7); // (two who only stand there and wait get across too)
+    // an empty raft comes back to whoever stands on the near bank: without it there is no way over
+    m.lone = !m.on[0] && !m.on[1] && G.players.some(p => p.alive && this.raftTo(st, p) === TARPIT.raft.x0) ? (m.lone || 0) + dt : 0;
+    m.v = approach(m.v || 0, (m.pull || (both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
   logsStep(st, dt) {
     for (const m of st.logs) {
       m.t += dt; const n = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0);
@@ -415,7 +418,7 @@ MODES.tarpit = {
     const st = G.mst, ps = G.players, h = st.heave; HUD.count(0, c => PICKUP_ART.amber(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return;
     for (const p of ps) {
       if (!p.alive) continue; const o = other(p), s = st.s[p.id], so = st.s[o.id];
-      if (s.m === 'free' && this.canPull(st, p) === 'p') HUD.prompt(p.id, 'act', 'Hold: pull!'); else if (s.m === 'free' && this.canPull(st, p) === 'raft' && st.raft.on[o.id]) HUD.prompt(p.id, 'act', 'Hold: reel in');
+      if (s.m === 'free' && this.canPull(st, p) === 'p') HUD.prompt(p.id, 'act', 'Hold: pull!'); else if (s.m === 'free' && this.canPull(st, p) === 'raft' && (st.raft.on[o.id] || this.raftTo(st, p) === TARPIT.raft.x0 && !st.raft.on[p.id])) HUD.prompt(p.id, 'act', 'Hold: reel in');
       if (s.m === 'vine') { if (s.v.th > 0.5 && s.v.om > -0.4) HUD.prompt(p.id, 'jump', 'Let go!'); else HUD.prompt(p.id, ['left', 'right'], 'Swing'); }
       if (s.m === 'tar' && !(st.rope && st.rope.to === p)) { const mv = TARPITu.cx(o) > TARPITu.cx(p) ? 'right' : 'left'; HUD.prompt(p.id, mv, 'Wade'); }
       if (s.m === 'ride' && so.m === 'drag') HUD.prompt(p.id, 'act', 'Hold: pull ' + (o.id ? 'Bo' : 'Pip') + ' in!');

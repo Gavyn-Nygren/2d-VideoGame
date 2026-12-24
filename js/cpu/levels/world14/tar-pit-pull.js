@@ -41,9 +41,10 @@
     return out;
   }
 
-  function heave(st, p, o, info, left0) {
+  function heave(st, p, o, info, left0, dt) {
     const M = G.mst, h = M.heave, out = {}, two = M.phase === 'cling', oi = h.at.indexOf(o.id); let i = info.partnerCpu ? (left0 ? p.id : 1 - p.id) : oi >= 0 ? 1 - oi : st.hi !== undefined ? st.hi : p.id; st.hi = i;
-    if (!info.partnerCpu && oi < 0 && o.alive) i = Math.abs(cpuCx(o) - h.hand[0]) < Math.abs(cpuCx(o) - h.hand[1]) ? 1 : 0; st.hi = i;
+    // (it takes the vine the person is not at, and then stays there: it only goes to the other one when the person stops at this one)
+    if (!info.partnerCpu && oi < 0 && o.alive) { const n = Math.abs(cpuCx(o) - h.hand[0]) < Math.abs(cpuCx(o) - h.hand[1]) ? 0 : 1, at = Math.abs(cpuCx(p) - h.hand[i]) < 24; if (!at || cpuFor(st, 'mine', n === i && o.grounded && Math.abs(cpuCx(o) - h.hand[i]) < 26, dt) > 1.2) i = 1 - n; } st.hi = i;
     const x = h.hand[i], cx = cpuCx(p), c = M.calf;
     if (!two && (cx - c.x) * (x - c.x) < 0) { // over her back to the other side
       const d = Math.sign(x - cx), key = d > 0 ? 'right' : 'left', L = 99 * T, R = 107 * T; if (p.onMover === M.back) { out[key] = true; if ((d > 0 && p.x + p.w > M.back.x + M.back.w - 8) || (d < 0 && p.x < M.back.x + 8)) out.jump = !CPU.last[p.id].jump; return out; }
@@ -80,9 +81,9 @@
       // somebody is stuck: pull
       if (o.alive && so.m === 'tar' && p.grounded) {
         if (MODES.tarpit.canPull(M, p) === 'p' && (!p.onMover || (p.onMover.sink || 0) < 0.45 || Math.abs(ox - x) < 4)) { out.act = act(p); return out; }
-        if (solid && Math.abs(ox - x) > 3) { const pit = TARPIT.pits.find(q => ox * T > q[0] && ox * T < q[1]), e = pit && (x * T < pit[0] ? pit[0] / T - 0.8 : pit[1] / T + 0.8); if (pit && Math.abs(e - x) < 14 && Math.abs(e - x) > 0.4 && !TARPIT.pits.some(q => q !== pit && (q[0] / T - x) * (q[0] / T - e) < 0)) return go(st, p, e, 8); }
+        if (solid && Math.abs(ox - x) > 3) { const pit = TARPIT.pits.find(q => ox * T > q[0] && ox * T < q[1]), e = pit && (x * T < pit[0] ? pit[0] / T - 0.8 : pit[1] / T + 0.8); if (pit && Math.abs(e - x) < 14 && !TARPIT.pits.some(q => q !== pit && (q[0] / T - x) * (q[0] / T - e) < 0)) return Math.abs(e - x) > 0.4 ? go(st, p, e, 8) : out; }
       }
-      if (M.phase === 'cling' || M.phase === 'home') return M.phase === 'cling' ? heave(st, p, o, info, true) : out;
+      if (M.phase === 'cling' || M.phase === 'home') return M.phase === 'cling' ? heave(st, p, o, info, true, dt) : out;
       if (so.m === 'vine' && cpuFor(st, 'hang', so.m === 'vine' && !info.partnerCpu, dt) > 3.5) cpuSay(p, so.v.th > 0.5 || Math.abs(so.v.om) > 1.1 ? 'Jump off at the far side!' : 'Swing! Left, right, left...', 2.2); else if (so.m !== 'vine') cpuFor(st, 'hang', false, dt);
       const lead = info.partnerCpu ? p.id === 0 : true, wait = k => { const busy = M.vines.some(v => v.by === o) || !o.grounded || so.m !== 'free'; return !info.partnerCpu && ox > k - 5 && cpuFor(st, 'polite', !busy, dt) < 2.5; };
       if (s.m === 'vine') return s.v.i ? swing(st, p, [1, 2], 37 * T, 55 * T) : swing(st, p, [0], 18 * T, 27 * T);
@@ -94,6 +95,10 @@
       if (x < 55) {
         const over = ox > 55 && o.alive;
         if (!p.grounded && over && R.x > 50.6 * T && x > 50.2) return air(out, p, 56.2 * T, 6);
+        // both of them on the raft, or this one alone while the friend stays on the bank, and nobody on the other side to reel it in:
+        // step off again and swing over
+        if (solid || x > 39) st.leave = false; else if (st.leave && !p.grounded) { out.left = true; out.jump = p.vy < 0; return out; }
+        if (p.onMover === R && cpuFor(st, 'idle', lead && !over && R.x < TARPIT.raft.x0 + 16 && so.m !== 'vine' && !M.vines[1].torn && !M.vines[2].torn, dt) > 2) { st.leave = out.left = true; if (R.on[o.id]) cpuSay(p, 'Stay here, I’ll swing over!', 2.4); if (p.x < R.x + 12) out.jump = !CPU.last[p.id].jump; return out; }
         if (p.onMover === R) { const snag = TARPIT.snags.find(c => c * T > p.x + p.w - 4 && c * T - p.x - p.w < 200); if (snag !== undefined) { if (cpuCx(p) > R.x + 26) out.left = true; if (snag * T - (p.x + p.w) < 30) { out.left = false; out.right = true; out.jump = !CPU.last[p.id].jump; } return out; } if (R.x > 50.6 * T) { out.right = true; if (p.x + p.w > R.x + R.w - 6) out.jump = !CPU.last[p.id].jump; return out; } cpuSteer(out, p, R.x + 40, 8); if (cpuFor(st, 'reel', Math.abs(R.v || 0) < 10, dt) > 1) cpuSay(p, 'Reel me in!', 2); return out; }
         if (s.m === 'vine' || (!p.grounded && x > 37 && !(over && x > R.x / T - 2 && x < (R.x + 160) / T))) { if (s.m !== 'vine' && over && feet(p) > TARPIT.gy - 120 && Math.abs(cpuCx(p) - R.x - 48) < 110) return air(out, p, R.x + 48, 6); return swing(st, p, [1, 2], 37 * T, 55 * T); }
         if (!p.grounded) { const past = TARPIT.snags.find(c => p.x < (c + 1) * T && p.x + p.w > c * T - 60); return air(out, p, past !== undefined ? Math.max((past + 1) * T + 14, R.x + 20) : R.x + 44, 6); }
@@ -102,10 +107,13 @@
         return swing(st, p, [1, 2], 37 * T, 55 * T);
       }
       if (ox < 55 && x < 62.9) { if (R.on[o.id]) { if (x < 55.6 || x > 60.5) return go(st, p, 58.6); if (MODES.tarpit.canPull(M, p) === 'raft') out.act = act(p); return out; } if (cpuFor(st, 'call2', o.alive && so.m === 'free', dt) > 1) cpuSay(p, 'Get on the raft!', 2.4); return go(st, p, 57.4); }
-      // 3 the logs
+      // 3 the logs. It never runs on alone: it waits on the island, and again behind the second pit, until a person is over too
+      const behind = !info.partnerCpu && solid && M.phase === 'calf' && (x > 77 && x < 80 ? ox < 76.8 : x > 93 && x < 99 && ox < 92.8);
+      if (cpuFor(st, 'behind', behind && so.m === 'free', dt) > 2.5) cpuSay(p, 'Hop from log to log!', 2.4);
+      if (behind) return go(st, p, x < 80 ? 78 : 94);
       if (x < 93.2) { if (solid && ((x < 63 && ox < 55) || (x > 77 && ox < 76.8 && so.m === 'tar'))) return go(st, p, x < 63 ? 60 : 77.8); if (x < 61.5 && p.grounded) return go(st, p, 62.2, 8); return logs(st, p, dt); }
       // 4 Little Horn
-      if (M.phase === 'calf') { if (!p.grounded && x < 98) return air(out, p, 95.5 * T); return heave(st, p, o, info, true); }
+      if (M.phase === 'calf') { if (!p.grounded && x < 98) return air(out, p, 95.5 * T); return heave(st, p, o, info, true, dt); }
       if (M.phase === 'mount') {
         if (x < 107) { if (!o.alive || ox < 107) { if (x < 99) return wade(st, p, 99 * T); } return wade(st, p, 99 * T); }
         if (ox < 107 && o.alive) { cpuSay(p, 'Jump in! I’ll pull you.', 2); return go(st, p, 108.2); }
