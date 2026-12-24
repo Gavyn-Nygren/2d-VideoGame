@@ -143,7 +143,7 @@ MODES.raptor = {
   roundLines() { const st = G.mst; return st.c ? st.sd ? ['Photo Finish', 'One last stretch decides it'] : [st.c.name, st.c.hint] : null; },
   put(st) { st.R.forEach((r, i) => Object.assign(G.players[i], { x: r.x - PW / 2, y: r.y - 62, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 })); },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('rpGo'); st.R.forEach(r => { r.burst = 60; FX.dust(r.x - 20, r.y, -1, 9); }); if (st.rex) { Sfx.play('rpRoar'); fxShake(0.3); st.rex.roar = 1; } },
-  word(r, s, col, size = 20) { if (G.match && G.match.goT > 0) return; if (r.w && r.w.life > 0.1) r.w.life = 0.1; const V = Cam.view(), h = 10 + s.length * size * 0.3; r.w = fxAdd({ kind: 'word', str: s, x: clamp(r.x + 24, V.x + h + r.v * 0.24, V.x + V.w - h), y: r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
+  word(r, s, col, size = 20) { if (G.match && G.match.goT > 0) return; if (r.w && r.w.life > 0.1) r.w.life = 0.1; const V = Cam.view(), h = 10 + s.length * size * 0.3, x = clamp(r.x + 24, V.x + h + r.v * 0.24, V.x + V.w - h), o = G.mst.R.find(q => q !== r && q.w && q.w.life > 0.1 && Math.abs(q.w.x - x) < h + q.w.str.length * q.w.size * 0.3 && Math.abs(q.w.y - r.y + 112) < 28); /* (side by side: one word over the other, never in it) */ r.w = fxAdd({ kind: 'word', str: s, x, y: o ? o.w.y - 28 : r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
   step(dt) { this.tick(G.mst, dt, true); },
   tick(st, dt, live) {
     const c = st.c, R = st.R; st.t += dt; this.events(st, dt, live);
@@ -163,7 +163,7 @@ MODES.raptor = {
   jump(st, r, v, held) { r.vy = -v; r.on = null; r.coy = 0; r.buf = 0; r.glide = RAPT.glideT; r.cut = !held; r.air = 0; r.sq = -0.22; },
   trip(st, r, word, up = 250) {
     if (r.inv > 0 || r.save || r.fin !== null) return false; r.stun = RAPT.stun; r.inv = RAPT.inv; r.burst = 0; r.hill = 0; r.base = 120; r.dash = 0; r.vy = -up; r.on = null; r.streak = 0; r.glide = 0; r.cut = false; st.stat.trips[r.id]++;
-    this.word(r, word, '#ffffff', 22); Sfx.play('rpOof', r.id); FX.hit(r.x + 26, r.y - 30, { k: 0.8, dir: 0 }); FX.dust(r.x, r.y, 1, 6); rumble(r.id, 0.4, 0.6, 140); return true;
+    this.word(r, word, '#ffffff', 22); Sfx.play('rpOof', r.id); FX.hit(r.x + 26, r.y - 30, { k: 0.4, dir: 0 }); FX.dust(r.x, r.y, 1, 6); rumble(r.id, 0.4, 0.6, 140); return true;
   },
   smash(st, r, o) { o.dead = st.t + 0.001; const [x, y] = [o.x === undefined ? (o.x0 + o.x1) / 2 : o.x, r.y - 26]; const col = { log: ['#a8713f', '#d9a86a', '#5f9a4a'], stump: ['#8a5a3a', '#d9b080', '#5f9a4a'], rock: ['#9a9488', '#c9c0ae', '#6f6a62'], bones: ['#fff4d8', '#d8c49a', '#ffffff'], ice: ['#dff6ff', '#8fd8f4', '#ffffff'], compy: ['#8fd07a', '#ffe27a', '#ffffff'] }[o.k] || ['#fff', '#dfe8ff', '#ffd76a']; FX.shards(x, y, 18, col, 420); FX.ring(x, y, 60, '#fff3c0', 5, 0.25); Sfx.play('rpSmash', r.id); Cam.kick(7, 2); r.burst = Math.min(RAPT.burstMax, r.burst + 26); this.word(r, o.k === 'compy' ? 'Peep!' : 'Smash!', '#ffd76a', 20); },
   run(st, r, i, dt, live) {
@@ -261,7 +261,7 @@ MODES.raptor = {
       if (r.dash > 0 && o.dash <= 0 && Math.abs(dx + 10) < 58 && Math.abs(dy) < 56 && o.inv <= 0 && st.t - st.t0 > 2) { this.trip(st, o, 'Bowled over!', 380); Sfx.play('rpPow'); hitStop(0.05); Cam.punch(0.05); r.burst = Math.min(RAPT.burstMax, r.burst + 40); }
       else if (r.vy > 90 && !r.on && dy > 40 && dy < 92 && Math.abs(dx) < 42 && !(r.frog > st.t)) { r.frog = st.t + 0.6; this.jump(st, r, 610, r.held); r.burst = Math.min(RAPT.burstMax, r.burst + 80); o.sq = 0.5; o.base *= 0.72; o.burst *= 0.5; st.stat.frogs[r.id]++; this.word(r, 'Leapfrog!', '#c8f7a0', 24); Sfx.play('rpFrog', r.id); FX.ring(o.x, o.y - 74, 40, '#eaffc0', 5, 0.25); }
     }
-    if (A.dash > 0 && B.dash > 0 && Math.abs(A.x - B.x) < 50 && Math.abs(A.y - B.y) < 50 && !(st.clash > st.t)) { st.clash = st.t + 0.8; Sfx.play('rpPow'); FX.hit((A.x + B.x) / 2, A.y - 40, { k: 1 }); const f = A.x > B.x ? A : B, l = f === A ? B : A; f.burst += 60; l.dash = 0; }
+    if (A.dash > 0 && B.dash > 0 && Math.abs(A.x - B.x) < 50 && Math.abs(A.y - B.y) < 50 && !(st.clash > st.t)) { st.clash = st.t + 0.8; Sfx.play('rpPow'); FX.hit((A.x + B.x) / 2, A.y - 40, { k: 0.4 }); const f = A.x > B.x ? A : B, l = f === A ? B : A; f.burst += 60; l.dash = 0; }
     if (A.on && A.on === B.on && Math.abs(A.x - B.x) < 40 && A.dash <= 0 && B.dash <= 0) { const n = A.x === B.x ? 1 : Math.sign(B.x - A.x), p = (40 - Math.abs(B.x - A.x)) * dt * 3; A.x -= n * p; B.x += n * p; }
     // nobody is left out of the picture: Terry brings the last one closer
     const [f, l] = A.x > B.x ? [A, B] : [B, A]; if (f.x - l.x > RAPT.tow && !l.save && !f.save) { let x = Math.min(f.x + f.v * RAPT.save - 420, st.c.len - 900); for (const q of st.c.gaps) if (x > q.x0 - 60 && x < q.x1 + 60) x = q.x0 - 200; if (x > l.x + 60) { l.save = { t: 0, x0: l.x, y0: l.y, x1: x }; l.stun = l.spin = l.dash = 0; l.on = null; this.word(l, 'Terry taxi!', '#dff4ff', 20); Sfx.play('rpTaxi'); } }
@@ -352,14 +352,22 @@ MODES.raptor = {
     if (w.on) { if (fire) { DPEN.flame(w.x, top, 58, 158 * (0.94 + 0.06 * Math.sin(t * 31)), t * 1.5, { seed: w.x % 7 }); Lumen.lamp(w.x, y - 80, 260, '#ff8a3a', 1); } else { DPEN.jet(w.x, y - 196, top, 40, t); DPEN.steam(w.x, y - 178, 62, 74, t * 1.6, { n: 9, a: 0.92, K: DPEN.HOT }); DPEN.steam(w.x, top + 4, 74, 34, t * 1.4, { n: 6, a: 0.7 }); } }
     else if (w.warn) { if (fire) DPEN.flame(w.x, top, 26, 34 + 10 * Math.sin(t * 23), t * 1.6, { seed: 2 }); else DPEN.steam(w.x, top, 26, 54, t * 3, { n: 5, a: 0.8 }); } else if (!fire) DPEN.steam(w.x, top, 18, 40, t, { n: 4, a: 0.45 }); if (fire && !w.on) Lumen.lamp(w.x, top, 90, '#ff8a3a', 0.5);
   },
+  // the open space of a gap, along the land's own outline
+  walls(c, q) {
+    if (q.walls) return q.walls; const P = q.walls = new Path2D(), top = RAPT.B - 700, L = []; for (const r of DPEN.outline(c.land).runs) for (const p of r.q) if (p[0] > q.x0 - 20 && p[0] < q.x1 + 20 && p[1] > Math.min(c.land.y(q.x0 - 22), c.land.y(q.x1 + 22)) - 30) L.push(p);
+    P.moveTo(L[0][0], top); for (const p of L) P.lineTo(p[0], p[1]); P.lineTo(L[L.length - 1][0], top); P.closePath(); return P;
+  },
   // what lies in the gaps: water, lava, icy water with floes, or mist far below. part 1 is the mist before whoever falls
   pit(st, q, part, V) {
     const k = q.kind, B = RAPT.B, t = st.t, x0 = q.x0 - 4, x1 = q.x1 + 4, w = x1 - x0, y = { lake: B + 96, water: B + 50, lava: B + 74, cold: B + 150, mist: B + 210 }[k];
     if (k === 'mist') { const K = this.MIST[st.k] || this.MIST[1]; for (let i = 0; i < w / 58 + 3; i++) { if ((i % 3 === 2) !== !!part) continue; const v = 7 + i % 4 * 5, X = x0 - 40 + (i * 83 + t * v) % (w + 80), e = Math.min(1, (X - x0 + 40) / 90, (x1 + 40 - X) / 90); if (e > 0) QWater.foam(X, y + 34 + (i % 4) * 24 - part * 10 + Math.sin(t * 0.7 + i) * 5, 62 + (i * 37) % 34, i, K, (part ? 0.62 : 0.8) * e, Math.sin(t * 0.3 + i) * 0.14); } return; }
+    // (it ends where the walls of the gap are, which slope into it)
+    ctx.save(); ctx.clip(this.walls(st.c, q));
     if (k === 'water' || k === 'lake') blitSprite(this.sp('shore' + st.k + '|' + q.x0, w + 60, 150, w / 2 + 30, 100, z => DPEN.farShore(z, w, q.x0 % 97), 1.2), x0 + w / 2, y);
     DPEN.pond(x0, x1, y, 330, k === 'lava' ? 'magma' : k === 'cold' ? 'cold' : 'lake');
     if (k === 'cold') for (let i = 0; i < w / 120; i++) { const X = x0 + 64 + i * 112; blitSprite(this.sp('pan' + i % 3, 110, 50, 55, 24, z => { const P = DPEN.shape([[-44, 0], [-30, -5], [8, -6], [38, -4], [46, 1], [34, 12], [4, 17], [-30, 12]]); DPEN.rock(z, P, '#94bccb', { seed: i + 2, B: 9, W: 20, big: 60, bev: 1.6, round: 0.8, cool: '#21476a', warm: '#fffaf0' }); RAPTart.snow(z, u => [-42 + 84 * u, 0], 7, i + 4); }, 1.4), X, y + 3 + Math.sin(t * 1.3 + i * 2) * 2.4); }
-    if (k === 'lava') { for (let i = 0; i < w / 74; i++) { const s = 1 + (i * 5 + q.x0) % 3, u = ((i * 74 + 30 + t * 9) % (w + 20)) - 10, r = 34 + s * 9; if (u > r && u < w - r) blitSprite(this.sp('crust' + s, 150, 50, 75, 24, z => RAPTart.crust(z, s), 1.4), x0 + u, y + 5 + (i % 3) * 13 + Math.sin(t + i * 2) * 1.6); else if (u > 0 && u < w) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y - 20, w, 80); ctx.clip(); blitSprite(this.sp('crust' + s, 150, 50, 75, 24, z => RAPTart.crust(z, s), 1.4), x0 + u, y + 5 + (i % 3) * 13 + Math.sin(t + i * 2) * 1.6); ctx.restore(); } } if (Math.random() < 0.12) fxAdd({ kind: 'spark', x: x0 + Math.random() * w, y: y - 4, vx: (Math.random() - 0.5) * 60, vy: -160 - Math.random() * 120, life: 0.9, col: '#ffc060', size: 3.2, grav: 260 }); }
+    if (k === 'lava') for (let i = 0; i < (w + 120) / 74; i++) { const s = 1 + (i * 5 + q.x0) % 3, u = ((i * 74 + 30 + t * 9) % (w + 140)) - 70; blitSprite(this.sp('crust' + s, 150, 50, 75, 24, z => RAPTart.crust(z, s), 1.4), x0 + u, y + 5 + (i % 3) * 13 + Math.sin(t + i * 2) * 1.6); } ctx.restore();
+    if (k === 'lava' && Math.random() < 0.12) fxAdd({ kind: 'spark', x: x0 + Math.random() * w, y: y - 4, vx: (Math.random() - 0.5) * 60, vy: -160 - Math.random() * 120, life: 0.9, col: '#ffc060', size: 3.2, grav: 260 });
   },
   MIST: { 1: { deep: '#9fb9b4', mid: '#c4d6cc', lite: '#e2eadb', foam: '#f6f4e4', line: '#6f8a86' }, 2: { deep: '#8da287', mid: '#b3c39a', lite: '#d6ddb4', foam: '#f0efd0', line: '#61755c' }, 3: { deep: '#c08f74', mid: '#dcb292', lite: '#efd3b2', foam: '#fbeed2', line: '#8f624e' } },
   // a burning stone out of the volcano: its shadow grows where it will land

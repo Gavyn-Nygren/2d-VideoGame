@@ -87,11 +87,13 @@ MODES.tarpit = {
 
   setup(st, L) {
     const gy = TARPIT.gy;
-    Object.assign(st, { part: 0, pulls: [0, 0], s: [0, 1].map(() => ({ m: 'free', t: 0, sink: 0, cd: 0 })), rope: null, red: 0, news: 0, phase: 'calf', ride: null, ck: 0, wave: { x: 0, on: false, up: 0 }, smashed: new Set(), hits: 0, mama: 0 });
+    Object.assign(st, { part: 0, pulls: [0, 0], sunk: [0, 0], s: [0, 1].map(() => ({ m: 'free', t: 0, sink: 0, cd: 0 })), rope: null, red: 0, news: 0, phase: 'calf', ride: null, ck: 0, wave: { x: 0, on: false, up: 0 }, smashed: new Set(), hits: 0, mama: 0 });
     DINO.erupt = DINO.shade = 0; st.light = '';
     st.vines = TARPIT.vines.map((v, i) => ({ ...v, i, th: 0.12, om: 0, by: null, used: -1, torn: 0 }));
     st.raft = Movers.add({ kind: 'raft', x: TARPIT.raft.x0, y: TARPIT.py - 9, w: TARPIT.raft.w, h: 14 });
     st.logs = TARPIT.logs.map(([c, k], i) => Movers.add({ kind: 'log', i, k, hx: c * T, x: c * T - 38, y: TARPIT.py - 9, w: 76, h: 14, sink: 0, down: 0, t: i * 0.9, hop: 0, vh: 0 }));
+    // the log she lay on: it comes up when the one behind the empty hole keeps sinking in it, or is left far behind (`late`)
+    st.logs.push(Movers.add({ kind: 'log', i: 6, k: 0, hx: TARPIT.calf.x, x: TARPIT.calf.x - 38, y: TARPIT.py + 60, w: 76, h: 14, sink: 1, down: 0, t: 1, hop: 0, vh: 0, off: true, late: true }));
     st.calf = { x: TARPIT.calf.x, y: TARPIT.py + 26, k: 0, show: 0, t: 0, a: 0, head: 0, mood: 'sad', run: null };
     st.back = Movers.add({ kind: 'back', x: TARPIT.calf.x - 38, y: TARPIT.py + 26 - 44, w: 66, h: 10 });
     this.heaveNew(st, 5, [TARPIT.calf.hand[0][0] * T, TARPIT.calf.hand[1][0] * T], gy);
@@ -163,7 +165,7 @@ MODES.tarpit = {
   // where a shout about the calf goes: over the ring that counts the pulls; at the bank the chapter's name is up there, so left of it
   beside(st) { const c = st.calf, k = st.phase === 'cling'; return [c.x - (k ? 126 : 0), c.y - (k ? 142 : 168)]; },
   shout(...a) { if (this._word) this._word.life = Math.min(this._word.life, 0.06); this._word = fxAdd({ kind: 'word', str: String(a[0]), x: a[1], y: a[2], vx: 0, vy: -46, life: 0.95, col: a[3], size: a[4], grav: 40, drag: 1.4 }); },
-  gulp(st, p) { const s = st.s[p.id]; FX.splash(TARPITu.cx(p), s.pool.y, 0.8, POOL_KINDS.tar.drop); FX.word('Bloop!', TARPITu.cx(p), s.pool.y - 24, '#e9d6ff', 20); Sfx.play('tpGulp'); if (st.rope && st.rope.to === p) st.rope = null; this.set(st, p, 'free'); kill(p); },
+  gulp(st, p) { const s = st.s[p.id]; FX.splash(TARPITu.cx(p), s.pool.y, 0.8, POOL_KINDS.tar.drop); FX.word('Bloop!', TARPITu.cx(p), s.pool.y - 24, '#e9d6ff', 20); Sfx.play('tpGulp'); if (st.rope && st.rope.to === p) st.rope = null; st.sunk[p.id]++; this.set(st, p, 'free'); kill(p); },
 
   pre(dt) {
     const st = G.mst, ps = G.players; st.news -= dt; st.jumped = [false, false]; st.acted = [false, false];
@@ -219,9 +221,11 @@ MODES.tarpit = {
 
   // ---------- the vine you throw
   raftTo(st, p) { const r = TARPIT.raft, x = TARPITu.cx(p); return p.y + p.h < TARPIT.gy + 4 && p.grounded ? (x > 54.9 * T && x < 62 * T ? r.x1 : x < 37.1 * T && x > 27 * T ? r.x0 : null) : null; },
+  // how far a vine flies: farther for a friend who went under again and again since the last time somebody pulled them out
+  reach(st, o) { return TARPIT.reach + Math.min(2, st.sunk[o.id]) * 120; },
   canPull(st, p) {
     const o = other(p), so = st.s[o.id]; if (!p.alive || !p.grounded || st.s[p.id].m !== 'free') return null;
-    if (o.alive && so.m === 'tar' && Math.abs(TARPITu.cx(o) - TARPITu.cx(p)) < TARPIT.reach) return 'p';
+    if (o.alive && so.m === 'tar' && Math.abs(TARPITu.cx(o) - TARPITu.cx(p)) < this.reach(st, o)) return 'p';
     const t = this.raftTo(st, p); if (t !== null && Math.abs(st.raft.x - t) > 4 && !(o.alive && st.vines.some(v => v.by === o))) return 'raft';
     return null;
   },
@@ -238,7 +242,7 @@ MODES.tarpit = {
     const o = r.to, so = st.s[o.id]; if (!o.alive || so.m !== 'tar') return end();
     const d = TARPITu.cx(p) - (so.x + o.w / 2), dir = Math.sign(d); p.face = -dir; r.dir = dir; const help = (dir > 0 && o.input.right) || (dir < 0 && o.input.left); so.x += dir * (86 + (help ? 52 : 0)) * dt; Pools.wave(so.x, 14); if (Math.random() < dt * 14) FX.bubbles(so.x + 11, so.pool.y, 1);
     so.sink = Math.max(0, so.sink - dt * 0.12); const q = so.pool, atBank = dir > 0 ? so.x + o.w > q.x + q.w - 10 : so.x < q.x + 10;
-    if (atBank || Math.abs(d) < 42) { st.pulls[p.id]++; const land = atBank ? (dir > 0 ? Math.max(q.x + q.w + 6, Math.min(p.x - 6, q.x + q.w + 34)) : Math.min(q.x - 30, Math.max(p.x + 6, q.x - 54))) : p.x - dir * 8; FX.word('Shlorp!', so.x + 11, q.y - 40, '#d8f59a', 22); this.out(st, o, land, p.y + p.h, 58); end(); }
+    if (atBank || Math.abs(d) < 42) { st.pulls[p.id]++; st.sunk[o.id] = 0; const land = atBank ? (dir > 0 ? Math.max(q.x + q.w + 6, Math.min(p.x - 6, q.x + q.w + 34)) : Math.min(q.x - 30, Math.max(p.x + 6, q.x - 54))) : p.x - dir * 8; FX.word('Shlorp!', so.x + 11, q.y - 40, '#d8f59a', 22); this.out(st, o, land, p.y + p.h, 58); end(); }
   },
 
   raftStep(st, dt) { const m = st.raft; m.duo = m.on[0] && m.on[1] ? (m.duo || 0) + dt : 0; const both = m.duo && (m.x > TARPIT.raft.x0 + 16 || st.vines[1].torn || st.vines[2].torn || m.duo > 7); // (two who only stand there and wait get across too)
@@ -247,6 +251,7 @@ MODES.tarpit = {
     m.v = approach(m.v || 0, (m.pull || (both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
   logsStep(st, dt) {
     for (const m of st.logs) {
+      if (m.late) { m.wait = st.phase === 'mount' && G.players.some(p => p.alive && p.x < 93 * T) ? (m.wait || 0) + dt : 0; if (st.phase !== 'mount' || (m.wait < 4 && Math.max(...st.sunk) < 2)) continue; m.late = false; m.down = 0.02; Sfx.play('tpBubble'); FX.bubbles(m.hx, TARPIT.py, 6); Pools.wave(m.hx, 300); }
       m.t += dt; const n = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0);
       if (m.down > 0) { m.down -= dt; if (m.down <= 0) { m.sink = 0.98; m.off = false; } }
       else { m.sink = clamp(m.sink + (n ? (n > 1 ? 0.6 : 0.36) : -0.55) * dt, 0, 1); if (n && Math.random() < dt * 9 * m.sink) FX.bubbles(m.x + Math.random() * m.w, TARPIT.py, 1); if (m.sink >= 1 && n) { m.off = true; m.down = 1.1; Sfx.play('tpGulp'); FX.splash(m.x + 38, TARPIT.py, 1.2, POOL_KINDS.tar.drop); Pools.wave(m.x + 38, 320); } }
@@ -289,7 +294,7 @@ MODES.tarpit = {
       for (const p of G.players) if (p.alive && st.s[p.id].m === 'free' && st.back.on[p.id]) this.mount(st, p); if (G.players.every(p => st.s[p.id].m === 'ride')) this.start(st, 0); return; }
     if (st.phase === 'cling') { const y0 = TARPIT.y1 + 46; c.show += (h.k / h.need + h.pull * 0.08 - c.show) * Math.min(1, dt * 9); c.x = TARPIT.bank - 26 + c.show * 20; c.y = y0 - c.show * 36; c.a = -0.72 + c.show * 0.3; c.head = Math.sin(c.t * 8) * 0.08; c.run = c.t * 9; c.mood = 'sad'; const lim = TARPIT.bank - 190 + Math.sin(c.t) * 14; st.wave.x += clamp(lim - st.wave.x, -200 * dt, 150 * dt); return; }
     if (st.phase === 'home') { const u = Math.min(1, c.t / 0.7), tx = TARPIT.bank + 6.6 * T; c.run = null; c.x = c.hx + (tx - c.hx) * u; c.y = c.hy + (TARPIT.y1 - c.hy) * u - Math.sin(u * Math.PI) * 100; c.a = -0.45 * (1 - u); if (u >= 1 && !c.home) { c.home = true; FX.dust(c.x, TARPIT.y1, 0, 16); Sfx.play('stomp'); fxShake(0.25); HUD.chapter('Home safe!', 'Mama has been looking everywhere'); }
-      st.mama = clamp((c.t - 0.8) / 1.3, 0, 1); if (c.t > 1.9 && !c.love) { c.love = true; Sfx.play('tpRoar'); fxShake(0.2); for (let i = 0; i < 3; i++) FX.glint(c.x + 40 + i * 24, TARPIT.y1 - 80 - i * 16, '#ffb7c8', 14); FX.word('Mama!', c.x + 24, TARPIT.y1 - 104, '#ffcf5a', 28); } st.wave.x = Math.min(st.wave.x + 60 * dt, TARPIT.bank - 130); DINO.erupt = Math.max(0.25, DINO.erupt - dt * 0.4);
+      st.mama = clamp((c.t - 0.8) / 1.3, 0, 1); if (c.t > 1.9 && !c.love) { c.love = true; Sfx.play('tpRoar'); fxShake(0.2); for (let i = 0; i < 3; i++) FX.glint(c.x + 40 + i * 24, TARPIT.y1 - 80 - i * 16, '#ffb7c8', 14); FX.word('Mama!', c.x + 24, TARPIT.y1 - 104, '#ffcf5a', 28); } st.wave.x = Math.min(st.wave.x + 60 * dt, TARPIT.bank - 130); if (c.t > 0.9 && !st.wave.low) Sfx.play('tpGulp'); st.wave.low = clamp((c.t - 0.9) / 2, 0, 1); DINO.erupt = Math.max(0.25, DINO.erupt - dt * 0.4);
       if (c.t > 3.5) levelClear(); return; }
     // running, leaping
     if (st.ride && st.phase !== 'swallow') { const r = st.ride; c.x = r.x; c.y = r.y; c.run = r.air ? 0.8 : r.x / 21; c.a += ((r.air ? clamp(r.vy / 900, -0.4, 0.4) : Slope.slope(TARPIT.f, r.x, 24)) - c.a) * Math.min(1, dt * 12); c.head = r.ch > 0 ? 0.42 : r.stun > 0 ? Math.sin(c.t * 40) * 0.2 : 0; c.mood = r.stun > 0 ? 'sad' : 'wow'; Movers.to(st.back, r.x - 36, r.y - TARPIT.back + 4000); }
@@ -300,8 +305,11 @@ MODES.tarpit = {
   start(st, u) {
     st.phase = 'ride'; const x = TARPIT.x0 + u; st.ride = { x: u ? x : TARPIT.calf.out, y: u ? TARPIT.f(x) : TARPIT.gy, v: u ? 200 : 60, vy: 0, air: false, ch: 0, cool: 0, stun: 0, t: 0, tick: 0 }; st.wave.on = true; st.wave.x = st.ride.x - 330; st.wave.t = 0; Cam.cfg.pad = [330, 120]; if (!u) { Sfx.play('tpCry'); }
   },
+  canGetOff(st, p) { const o = other(p); return st.phase === 'mount' && st.s[p.id].m === 'ride' && st.s[p.id].t > 0.5 && st.s[o.id].m !== 'ride' && (!o.alive || TARPITu.cx(o) < 107.4 * T); },
   riding(st, p, s, dt, mv, jump) {
     const r = st.ride, c = st.calf;
+    // still waiting for the friend: whoever got on too early can get off again and pull
+    if (this.canGetOff(st, p) && st.acted[p.id]) { Sfx.play('jump'); this.fly(st, p, 108.4 * T, TARPIT.gy - p.h, 40, 0.5, q => FX.dust(TARPITu.cx(q), q.y + q.h, 0, 5)); return; }
     if (s.m === 'ride') { s.rx = clamp(s.rx + mv * 70 * dt, -34, 12); if (jump && s.ry <= 0) { s.rv = 500; s.ry = 0.1; Sfx.play('jump'); p.sx = 0.75; p.sy = 1.28; } if (s.ry > 0 || s.rv > 0) { if (!p.input.jump && s.rv > 170) s.rv = 170; s.ry += s.rv * dt; s.rv -= 1500 * dt; if (s.ry <= 0) { s.ry = 0; s.rv = 0; p.sx = 1.2; p.sy = 0.8; } } const a = c.a; s.x = c.x + Math.cos(a) * s.rx + Math.sin(a) * TARPIT.back - 0; s.y = c.y - Math.cos(a) * TARPIT.back + Math.sin(a) * (s.rx + 11) - s.ry - p.h + 2; s.imm = (s.imm || 0) - dt; }
     else { // sliding along behind on the end of a vine
       const o = other(p), so = st.s[o.id]; let k = mv > 0 ? 24 : 0; if (o.alive && so.m === 'ride' && o.input.act) { k += 104; s.tug = (s.tug || 0) - dt; if (s.tug <= 0) { s.tug = 0.22; Sfx.play('tpHaul'); } } s.back = Math.max(0, s.back - k * dt); const x = r.x - 44 - s.back; s.x += (x - s.x) * Math.min(1, dt * 14); const g = TARPIT.gaps.find(g => s.x > g[0] - 14 && s.x < g[0] + g[1] + 6), y = g ? TARPIT.f(g[0]) - 40 : TARPIT.f(s.x + 11) - p.h + 5; s.y += (y - s.y) * Math.min(1, dt * 16); if (!g && Math.random() < dt * 40) FX.splash(s.x + 4, s.y + p.h, 0.12, '#7a5238');
@@ -380,9 +388,12 @@ MODES.tarpit = {
       const d = Object.assign({}, st.calf, { x: E.x0 + 900, y: E.f(E.x0 + 900) }), er = DINO.erupt; DINO.erupt = 1; for (const o of E.way) see({ phase: 'ride', calf: Object.assign({}, d, { x: o.x - 200, y: E.f(o.x - 200) }), ride: { x: o.x - 200, ch: 1, t: 0 }, wave: Object.assign({}, st.wave, { on: true, x: o.x - 420 }) }, o.x - 100, E.f(o.x) - 60); Backdrop.soon(); DINO.erupt = er;
     });
   },
-  back() { const st = G.mst; Props.draw('back'); if (st.mama > 0) { const u = 1 - Math.pow(1 - st.mama, 3); ctx.save(); ctx.translate(TARPIT.bank + (24 - 8.2 * u) * T, TARPIT.y1 + 4 + Math.abs(Math.sin(u * 9)) * -5); ctx.scale(-1, 1); DINO.trikeBig(ctx, { fine: 3, col: '#8c5339', frill: '#74373b', head: 0.12 + Math.sin(G.clock * 2) * 0.03, run: u < 1 ? u * 9 : null, mood: u >= 1 ? 'joy' : '' }); ctx.restore(); } },
+  back() { Props.draw('back'); },
   draw() {
-    const st = G.mst, { sp, put } = TARPITu, V = Cam.view(); if (V.x + V.w > 115 * T && V.x < TARPIT.lake + 40) for (const l of st.land) l.draw(); Props.draw('mid');
+    const st = G.mst, { sp, put } = TARPITu, V = Cam.view(); if (V.x + V.w > 115 * T && V.x < TARPIT.lake + 40) for (const l of st.land) l.draw();
+    // Mama comes over the hill: from behind it (painted here and not in back(), or the haze of the far country lies on her)
+    if (st.mama > 0) { const u = 1 - Math.pow(1 - st.mama, 3), hx = Math.round(TARPIT.bank / T + 17) * T, hy = 22 * T; ctx.save(); ctx.beginPath(); ctx.moveTo(hx - 900, hy - 600); ctx.lineTo(hx + 900, hy - 600); ctx.lineTo(hx + 900, hy); ctx.lineTo(hx, hy); ctx.lineTo(hx, TARPIT.y1 + 30); ctx.lineTo(hx - 900, TARPIT.y1 + 30); ctx.closePath(); ctx.clip(); ctx.translate(TARPIT.bank + (24 - 8.2 * u) * T, TARPIT.y1 + 4 + Math.abs(Math.sin(u * 9)) * -5); ctx.scale(-1, 1); DINO.trikeBig(ctx, { fine: 3, col: '#8c5339', frill: '#74373b', head: 0.12 + Math.sin(G.clock * 2) * 0.03, run: u < 1 ? u * 9 : null, mood: u >= 1 ? 'joy' : '' }); ctx.restore(); }
+    Props.draw('mid');
     for (const v of st.vines) if (!v.torn && Cam.see(v.x, v.y + 150, 420)) { TARPITu.vine(v.x, v.y + 2, v.hx, v.hy, 0, 4.4); put(sp('hand', 48, 48, 24, 18, c => DPEN.knot(c)), v.hx, v.hy, -v.th); } else if (v.torn && v.torn < 1.4) { const y = v.y + 40 + v.torn * v.torn * 520; TARPITu.vine(v.hx - 10, y, v.hx + 24, y + 170, 12, 4); } else if (v.torn && Cam.see(v.x, v.y, 200)) TARPITu.vine(v.x, v.y - 8, v.x + Math.sin(G.clock * 1.3) * 4, v.y + 46, 0, 4);
     for (const m of st.logs) if (Cam.see(m.x + 38, m.y, 80) && !(m.off && m.down < 0.9)) { if (m.swell > 0) this.bubble(m.x + 38, TARPIT.py + 4, 16 + m.swell * 40, m.swell); put(sp('log' + m.i % 3, 100, 54, 50, 24, c => DPEN.tarLog(c, 1 + m.i % 3)), m.x + 38, m.y, Math.sin(m.t * 1.8) * 0.02 + ((m.on[0] || m.on[1]) ? Math.sin(m.t * 6) * 0.02 : 0)); }
     if (Cam.see(st.raft.x + 48, TARPIT.py, 120)) put(sp('raft', 120, 62, 60, 28, c => DPEN.raft(c)), st.raft.x + 48, st.raft.y, Math.sin(G.clock * 1.7) * 0.012);
@@ -412,7 +423,11 @@ MODES.tarpit = {
   },
   waveDraw(st) { // (DPEN.flood paints it)
     const w = st.wave, V = Cam.view(), t = G.clock, g = x => (x > TARPIT.lake ? TARPIT.y1 + 30 : TARPIT.f(x)); if (w.x < V.x - 110) return;
-    DPEN.flood({ X: w.x, foot: g(w.x) + 8, H: 176 + Math.sin(t * 2.6) * 10, L: V.x - 20, g, t, gaps: TARPIT.gaps.map(([x, w]) => [x, w, g(x) + 74]) }); if (st.phase !== 'cling' && st.phase !== 'home' && !reduceMotion && Math.random() < 0.5) FX.splash(w.x + 24, g(w.x), 0.3, '#61412f');
+    // home: the lake swallows it. It goes down behind the surface of the tar
+    const down = (w.low || 0) * 250, Y = TARPIT.y1 + 32; if (w.low >= 1) return; ctx.save(); if (down) { ctx.beginPath(); ctx.rect(V.x - 30, V.y - 30, V.w + 60, Y - V.y + 30); ctx.clip(); ctx.translate(0, down); }
+    DPEN.flood({ X: w.x, foot: g(w.x) + 8, H: 176 + Math.sin(t * 2.6) * 10, L: V.x - 20, g, t, gaps: TARPIT.gaps.map(([x, w]) => [x, w, g(x) + 74]) }); ctx.restore();
+    if (down) for (let x = Math.floor(V.x / 46) * 46, i = 0; x < Math.min(V.x + V.w, w.x + 50); x += 46, i++) { const u = (t * 1.1 + i * 0.37) % 1; QWater.foam(x + i % 3 * 9, Y - Math.sin(u * 3.14) * 9, (16 + i % 4 * 5) * Math.sin(u * 3.14) * Math.min(1, (1 - w.low) * 3), i, DPEN.MUD, Math.min(1, (1 - u) * 3), u * 2 + i); }
+    if (st.phase !== 'cling' && st.phase !== 'home' && !reduceMotion && Math.random() < 0.5) FX.splash(w.x + 24, g(w.x), 0.3, '#61412f');
   },
   hud() {
     const st = G.mst, ps = G.players, h = st.heave; HUD.count(0, c => PICKUP_ART.amber(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return;
@@ -422,6 +437,7 @@ MODES.tarpit = {
       if (s.m === 'vine') { if (s.v.th > 0.5 && s.v.om > -0.4) HUD.prompt(p.id, 'jump', 'Let go!'); else HUD.prompt(p.id, ['left', 'right'], 'Swing'); }
       if (s.m === 'tar' && !(st.rope && st.rope.to === p)) { const mv = TARPITu.cx(o) > TARPITu.cx(p) ? 'right' : 'left'; HUD.prompt(p.id, mv, 'Wade'); }
       if (s.m === 'ride' && so.m === 'drag') HUD.prompt(p.id, 'act', 'Hold: pull ' + (o.id ? 'Bo' : 'Pip') + ' in!');
+      if (this.canGetOff(st, p) && s.t > 1.5) HUD.prompt(p.id, 'act', 'Hop down and help');
       if (st.phase === 'mount' && s.m === 'free') HUD.point(st.calf.x, st.calf.y - 74, { text: 'Hop on!' });
     }
     if (st.phase === 'ride') { const n = TARPIT.way.find(o => !st.smashed.has(o) && o.x > st.ride.x + 30 && o.x < st.ride.x + (o.k === 'r' ? 400 : 330)); if (n && st.ride.x < TARPIT.x0 + 3700) for (const p of ps) if (st.s[p.id].m === 'ride') { if (n.k === 'r') { if (st.ride.ch <= 0 && st.s[1 - p.id].m === 'ride') HUD.prompt(p.id, 'act', 'Charge!'); } else if (n.x < st.ride.x + 210) HUD.prompt(p.id, 'jump', 'Jump!'); } }

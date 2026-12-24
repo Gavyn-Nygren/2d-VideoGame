@@ -29,6 +29,21 @@ const DVAL = {
   haze(c, w, y0, y1, col, a = 0.6) { DrawnKit.mist(c, w, y0, y1, col, a); },
 };
 
+// a great cloud for dark skies: it hangs in heavy bags instead of standing on a flat foot, and its edge is soft (big clouds are
+// painted coarsely, and a dark one shows every step of that against the sky)
+DPEN.cumulus = (c, x, y, w, pal, seed) => {
+  const r = Math.max(0.5, Math.hypot(c.getTransform().a, c.getTransform().b)), pw = w * 1.44, ph = w * 0.76, cv = document.createElement('canvas'); cv.width = Math.ceil(pw * r); cv.height = Math.ceil(ph * r);
+  const g = cv.getContext('2d'); g.scale(r, r); QB.cloud(g, pw / 2, ph * 0.8, w, pal, seed, { foot: false }); const soft = Brush.blur(cv, 2.2 * r); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(soft, 0, 0, cv.width, cv.height); c.drawImage(cv, x - pw / 2, y - ph * 0.8, pw, ph);
+};
+// such clouds drifting by, for a scene's liveSky. The same settings as a scene's `clouds`
+DPEN.drift = (key, q) => {
+  const wide = W + q.w[1], L = Array.from({ length: q.n }, (_, i) => { const R = Brush.rng(i * 17 + 21), w = R(q.w[0], q.w[1]), u = w / q.w[1]; return { w, x: (i + R(0.1, 0.9)) / q.n * wide, y: R(q.y[0], q.y[1]), v: q.speed * R(0.6, 1.4) * u, par: q.par * (0.5 + u) }; });
+  return t => L.forEach((o, i) => {
+    const x = ((o.x + t * o.v - (G.camX || 0) * o.par) % wide + wide) % wide - q.w[1] / 2, w = o.w;
+    blitSprite(DPEN.pic(key + i, [-w * 0.72, -w * 0.61, w * 0.72, w * 0.16], c => DPEN.cumulus(c, 0, 0, w, q.pal, i * 7 + 3), Math.min(2, Pictures.scale(1))), x, o.y + Backdrop.spot(o.par, 1e6).oy);
+  });
+};
+
 /* ---------- 14-1 and the first of the others: a clear early morning. Table mountains with the forest on top, a lake with its herd ---------- */
 Backdrop.scene('dinovalley*', {
   sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#5b8ea6'], [0.32, '#8fb8bd'], [0.58, '#c8d8c4'], [0.8, '#f1e2b8'], [1, '#efc98e']], { sun: [180, 120, 32, '#f8d68c'], seed: 14 }))(); },
@@ -97,7 +112,7 @@ Backdrop.scene('dinocanyon*', {
 /* ---------- 14-1, 14-2: the sun goes down over tall grass, the mountain is awake. DINO.erupt 0..1 lets it burst ---------- */
 Backdrop.scene('dinoplain*', {
   sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#454662'], [0.26, '#805f6c'], [0.5, '#c9805c'], [0.72, '#eab069'], [1, '#f3d795']], { sun: [300, 372, 52, '#fbdf9c'], seed: 41 }))(); },
-  clouds: { n: 7, y: [80, 240], w: [180, 450], pal: { lite: '#f6cf98', mid: '#c48d7e', dark: '#6d5a70' }, speed: 7, par: 0.03 },
+  liveSky: DPEN.drift('plain', { n: 7, y: [80, 240], w: [180, 450], pal: { lite: '#f6cf98', mid: '#c48d7e', dark: '#6d5a70' }, speed: 7, par: 0.03 }),
   layers: [
     { par: 0.05, w: 1.6, tall: 60, paint(c, w, h, R, p) {
       DrawnKit.at(0.42, () => QB.range(c, w, h, { base: 420, amp: 84, n: 10, col: '#a87468', lite: '#d69a76', dark: '#84606a', haze: '#e6ac76', seed: 42 }))();
@@ -210,8 +225,8 @@ Backdrop.scene('dinocave*', {
 
 /* ---------- 14-2: the storm. Needles of wet rock, a slate sky with the light inside it, waterspouts ---------- */
 Backdrop.scene('dinostorm*', {
-  sky(c, w, h) { DrawnKit.pure(() => { QB.sky(c, w, h, [[0, '#2b3542'], [0.35, '#4f5d6a'], [0.62, '#87908f'], [0.8, '#c8b88e'], [1, '#928b7c']], { seed: 5 }); const pal = { lite: '#98a0a4', mid: '#667079', dark: '#37424e' }; for (const [x, y, s, q] of [[120, 60, 520, 3], [560, 20, 640, 8], [900, 110, 480, 5], [340, 150, 420, 11]]) QB.cloud(c, x, y, s, pal, q); })(); },
-  clouds: { n: 7, y: [40, 230], w: [260, 520], pal: { lite: '#a3a9ab', mid: '#6b757d', dark: '#38434f' }, speed: 26, par: 0.05 },
+  sky(c, w, h) { DrawnKit.pure(() => { QB.sky(c, w, h, [[0, '#2b3542'], [0.35, '#4f5d6a'], [0.62, '#87908f'], [0.8, '#c8b88e'], [1, '#928b7c']], { seed: 5 }); const pal = { lite: '#98a0a4', mid: '#667079', dark: '#37424e' }; for (const [x, y, s, q] of [[120, 60, 520, 3], [560, 20, 640, 8], [900, 110, 480, 5], [340, 150, 420, 11]]) DPEN.cumulus(c, x, y, s, pal, q); })(); },
+  liveSky: DPEN.drift('storm', { n: 7, y: [60, 236], w: [260, 520], pal: { lite: '#a3a9ab', mid: '#6b757d', dark: '#38434f' }, speed: 26, par: 0.05 }),
   layers: [
     { par: 0.07, w: 1.6, tall: 120, paint: DrawnKit.at(0.44, (c, w, h, R, p) => { for (let i = 0; i < 9; i++) p((i + R()) / 9 * w, 110, X => DPEN.pillar(c, X, h + 20, R(170, 350), R(44, 84), '#8a8f8d', i + 2, { green: '#87917c', haze: ['#a3a498', 320, 470, 0.85] })); QB.hill(c, w, h, Brush.ridge(4, w, 440, 20, 3), { top: '#8f9490', bot: '#9a9b92', rim: '#c4c1aa', seed: 3 }); }) },
     { par: 0.17, w: 1.8, tall: 200, paint: DrawnKit.at(0.22, (c, w, h, R, p) => {
@@ -232,8 +247,10 @@ Backdrop.scene('dinostorm*', {
 });
 // a waterspout: a funnel painted once with the turn of the water in it, bent by the wind slice by slice, spray at its foot
 DPEN.spout = (t, x, y, s) => {
-  const hh = 380, sp = [0, 1, 2].map(v => DPEN.pic('spout' + v, [-100, -hh, 100, 8], c => { const half = u => 7 + 60 * u * u * u + 15 * u, P = Quill.path(g => { for (let i = 0; i <= 20; i++) g.lineTo(-half(i / 20), -hh * i / 20); for (let i = 20; i >= 0; i--) g.lineTo(half(i / 20), -hh * i / 20); g.closePath(); }), c2 = Quill.cut(c, P), g = c2.createLinearGradient(-60, 0, 60, 0); g.addColorStop(0, '#3e4a54'); g.addColorStop(0.55, '#6d7a80'); g.addColorStop(0.8, '#9aa3a2'); g.addColorStop(1, '#5c686e'); c2.fillStyle = g; c2.fillRect(-100, -hh, 200, hh + 8); const A = [], B = []; for (let i = 0; i < 74; i++) { const u = (i + v / 3) / 74, w = half(u), a = i * 2.4 + v * 2.1, q = []; for (let j = 0; j <= 6; j++) { const b = a + j * 0.32; q.push(Math.sin(b) * w, -hh * u - Math.cos(b) * w * 0.16 - j * 1.6); } (i % 3 ? A : B).push(q); } Quill.lines(c2, A, 1.5, 'rgba(34,42,50,0.6)', { smooth: true, a: 0.3, b: 0.4 }); Quill.lines(c2, B, 2.4, 'rgba(222,226,220,0.6)', { smooth: true, a: 0.3, b: 0.4 }); Quill.glue(c2); c.globalCompositeOperation = 'destination-out'; const f = c.createLinearGradient(0, -hh, 0, -hh * 0.74); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(-100, -hh, 200, hh * 0.26); c.globalCompositeOperation = 'source-over'; }, 1.4))[Math.floor(t * 9) % 3]; if (sp.width < 9) return;
+  const hh = 380, sp = [0, 1, 2].map(v => DPEN.pic('spout' + v, [-100, -hh, 100, 8], c => { const half = u => 7 + 60 * u * u * u + 15 * u, P = Quill.path(g => { for (let i = 0; i <= 20; i++) g.lineTo(-half(i / 20), -hh * i / 20); for (let i = 20; i >= 0; i--) g.lineTo(half(i / 20), -hh * i / 20); g.closePath(); }), c2 = Quill.cut(c, P), g = c2.createLinearGradient(-60, 0, 60, 0); g.addColorStop(0, '#3e4a54'); g.addColorStop(0.55, '#6d7a80'); g.addColorStop(0.8, '#9aa3a2'); g.addColorStop(1, '#5c686e'); c2.fillStyle = g; c2.fillRect(-100, -hh, 200, hh + 8); const A = [], B = []; for (let i = 0; i < 74; i++) { const u = (i + v / 3) / 74, w = half(u), a = i * 2.4 + v * 2.1, q = []; for (let j = 0; j <= 6; j++) { const b = a + j * 0.32; q.push(Math.sin(b) * w, -hh * u - Math.cos(b) * w * 0.16 - j * 1.6); } (i % 3 ? A : B).push(q); } Quill.lines(c2, A, 1.5, 'rgba(34,42,50,0.6)', { smooth: true, a: 0.3, b: 0.4 }); Quill.lines(c2, B, 2.4, 'rgba(222,226,220,0.6)', { smooth: true, a: 0.3, b: 0.4 }); Quill.glue(c2); for (const d of [-1, 1]) { const q = []; for (let i = 0; i <= 20; i++) q.push(d * half(i / 20), -hh * i / 20); Quill.line(c, q, 1.6, 'rgba(30,38,48,0.75)', { wob: 1.6, seed: v * 3 + d, a: 0.2, b: 0.2 }); } c.globalCompositeOperation = 'destination-out'; const f = c.createLinearGradient(0, -hh, 0, -hh * 0.74); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = f; c.fillRect(-100, -hh, 200, hh * 0.26); c.globalCompositeOperation = 'source-over'; }, 1.4))[Math.floor(t * 9) % 3]; if (sp.width < 9) return;
   const m = 96, sh = hh / m, k = sp.height / (hh + 8), sx = sp.width / 200; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); for (let i = 0; i < m; i++) { const v = i / m, dx = Math.sin(v * 3.4 + t * 0.9) * 34 * v + Math.sin(v * 9 - t * 3) * 4; ctx.drawImage(sp, 0, (hh - sh * (i + 1)) * k, sp.width, sh * k + 1, -100 + dx, -sh * (i + 1), 200, sh + 0.8); }
+  // it grows out of a cloud of its own, which hides its upper end
+  { const v = 0.84, dx = Math.sin(v * 3.4 + t * 0.9) * 34 * v + Math.sin(v * 9 - t * 3) * 4; blitSprite(DPEN.pic('spoutcap', [-172, -146, 172, 40], c => DPEN.cumulus(c, 0, 0, 236, { lite: '#8b9399', mid: '#59646d', dark: '#323d49' }, 24), 1.6), dx, -hh * v + 14); }
   for (let i = 0; i < 14; i++) { const a = t * (2.6 + (i % 4) * 0.5) + i * 1.7, w = 30 + (i * 13) % 46, l = 22 + i % 3 * 12; ctx.globalAlpha = 0.6; ctx.save(); ctx.translate(Math.cos(a) * w, -8 - ((i * 23) % 40) + Math.sin(a) * 8); ctx.rotate(Math.sin(a) * 0.4); ctx.drawImage(Quill.stamp(i % 3 ? '#c9cfc9' : '#7f8a8e', 1 + i % 4), -l / 2, -l * 0.2, l, l * 0.4); ctx.restore(); } ctx.globalAlpha = 1; ctx.restore();
 };
 
@@ -262,7 +279,7 @@ DPEN.lavaFall = (c, x, y0, y1, w, seed = 1) => {
 /* ---------- 14-2's end: above the clouds at dusk, the last peaks like islands ---------- */
 Backdrop.scene('dinodusk*', {
   sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#46567c'], [0.28, '#7d7a94'], [0.52, '#c9948c'], [0.72, '#ecb884'], [0.86, '#f6dba0'], [1, '#efc48e']], { sun: [660, 372, 38, '#fbe6ae'], stars: 60, seed: 4 }))(); },
-  clouds: { n: 6, y: [70, 250], w: [160, 380], pal: { lite: '#fadfc0', mid: '#d3a59c', dark: '#8f7c92' }, speed: 9, par: 0.03 },
+  liveSky: DPEN.drift('dusk', { n: 6, y: [70, 250], w: [160, 380], pal: { lite: '#fadfc0', mid: '#d3a59c', dark: '#8f7c92' }, speed: 9, par: 0.03 }),
   layers: [
     { par: 0.06, w: 1.6, tall: 60, paint: DrawnKit.at(0.34, (c, w, h, R, p) => {
       for (const [u, s, q] of [[0.18, 300, 4], [0.52, 190, 7], [0.82, 250, 2]]) p(w * u, 240, X => (q === 4 ? DPEN.volcano(c, X, h + 10, s * 1.5, s + 10, '#85727c', 3, { rim: 24, lava: [[0.1, 0.3, 0.6]], warm: '#f8cf9c' }) : DrawnKit.alp(c, X, h + 10, s * 1.7, s + 10, q, { col: '#94818c', dark: '#6d6278', lite: '#d3aa98', snow: '#f8e6cc', haze: '#d9a99c', spurs: 9, crags: 18, snowTo: 0.4 })));
@@ -330,7 +347,7 @@ Backdrop.scene('dinofrost*', {
 /* ---------- 14-4's last race: the volcano at night. Rivers of fire, black trees, sparks ---------- */
 Backdrop.scene('dinoember*', {
   sky(c, w, h) { DrawnKit.pure(() => QB.sky(c, w, h, [[0, '#191a2a'], [0.3, '#3a2a3a'], [0.56, '#7a4040'], [0.78, '#c46c42'], [1, '#e6a860']], { stars: 80, seed: 81 }))(); },
-  clouds: { n: 8, y: [60, 200], w: [220, 480], pal: { lite: '#b06a5c', mid: '#5c3f48', dark: '#292232' }, speed: 9, par: 0.03 },
+  liveSky: DPEN.drift('ember', { n: 8, y: [60, 200], w: [220, 480], pal: { lite: '#b06a5c', mid: '#5c3f48', dark: '#292232' }, speed: 9, par: 0.03 }),
   layers: [
     { par: 0.05, w: 1.6, tall: 80, paint(c, w, h, R, p) { DrawnKit.at(0.3, () => QB.range(c, w, h, { base: 440, amp: 110, n: 10, col: '#6b444c', lite: '#a3625a', dark: '#45303e', haze: '#c4744c', seed: 82 }))(); DrawnKit.at(0.14, () => p(w * 0.62, 440, X => DPEN.volcano(c, X, 474, 830, 366, '#4c3238', 7, { rim: 74, lava: [[-0.36, 0.95, 1.1], [0.06, 1, 1.3], [0.46, 0.96, 1], [-0.62, 0.5, 0.7]], haze: '#a8583c', warm: '#e89a5c' })))(); DVAL.haze(c, w, 410, 490, '#c06e46', 0.75); } },
     { par: 0.14, w: 1.8, paint: DrawnKit.at(0.16, (c, w, h, R, p) => {

@@ -121,7 +121,7 @@ MODES.ptero = {
   },
   thing(st, k, x, y) { const q = { k, m: 'hang', x, y, x0: x, y0: y, vx: 0, vy: 0, r: k === 'glow' ? 15 : 17, rot: 0, t: 0, len: 60 }; st.T.push(q); return q; },
   place(st) { const q = st.P, b = st.B, [p, o] = G.players; Object.assign(p, { x: q.x - 11, y: q.y - 40, vx: q.vx, vy: q.vy, grounded: true, face: q.face }); Object.assign(o, { x: b.x - 11, y: b.y - 13, vx: q.vx, vy: q.vy, grounded: true }); },
-  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; const V = Cam.view(), h = 12 + s.length * (size || 20) * 0.3; FX.word(s, clamp(x, V.x + h, V.x + V.w - h), y, col, size); },
+  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; const V = Cam.view(), h = 12 + s.length * (size || 20) * 0.3, P = G.mst.P, v = P ? P.vx * 0.8 : 0; FX.word(s, clamp(x, V.x + h + Math.max(0, v) * 0.5, V.x + V.w - h + Math.min(0, v) * 0.5), y, col, size); const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word') w.vx = v; }, // (it flies along, or the picture leaves it behind)
 
   // ---------- Petra
   fly(st, dt) {
@@ -359,7 +359,8 @@ Object.assign(MODES.ptero, {
   },
   story(st, dt) {
     const E = PTX, q = st.P, x = q.x, C2 = Cam.cfg; for (let i = st.ck + 1; i < 11; i++) if (x > E.cks[i][0] && (st.phase === 'fly')) st.ck = i;
-    const at = [[330, 'Morning Lake', 'Five chicks are lost. Fetch them home!'], [4080, 'The Glow Cave', 'Brake, and Bo swings'], [8400, 'The Storm', 'Watch the sky'], [13360, 'Smoke Mountain', 'Something is burning']]; for (let i = st.part + 1; i < 4; i++) if (x >= at[i][0] && st.lock <= 0) { st.part = i; HUD.chapter(at[i][1], at[i][2]); }
+    // (the first title waits until she is out over the lake: over the nest it would lie on her and on the first hint)
+    const at = [[860, 'Morning Lake', 'Five chicks are lost. Fetch them home!'], [4080, 'The Glow Cave', 'Brake, and Bo swings'], [8400, 'The Storm', 'Watch the sky'], [13360, 'Smoke Mountain', 'Something is burning']]; for (let i = st.part + 1; i < 4; i++) if (x >= at[i][0] && st.lock <= 0) { st.part = i; HUD.chapter(at[i][1], at[i][2]); }
     const go = (n, s, l) => { if (!st.told[n]) { st.told[n] = 1; DINO.toScene(s); this.look(l); } }; if (x > 3960) go('cave', 'dinocave', 'cave'); if (x > 7900 && q.y < 1480) go('storm', 'dinostorm', 'storm'); if (x > 13230) { go('red', 'dinoplain', 'red'); DINO.erupt = approach(DINO.erupt, 0.7, dt * 0.2); } if (x > 16240 && q.y > 1020) go('fire', 'dinocrater', 'fire');
     const z = st.phase === 'burst' ? 0.74 : st.phase === 'home' ? 0.92 : st.phase === 'land' ? 1.18 : st.phase === 'rise' ? 0.98 : st.phase === 'lake' ? 1.06 : st.phase === 'dive' ? 1 : st.king.m !== 'away' && st.king.m !== 'gone' && st.king.m !== 'flee' ? 0.92 : x > 8380 ? 0.98 : x > 3900 ? 1.18 : !st.ring.open && x > 3300 ? 1.08 : 1.1; C2.zoom += (z - C2.zoom) * Math.min(1, dt * 1.4);
     Cam.lead = st.phase === 'land' ? { x: E.nest, y: E.nestY - 60 } : st.phase === 'rise' ? { x: 18750, y: q.y - 90 } : st.phase === 'dive' ? { x: q.x + 130, y: q.y + 170 } : st.king.m === 'come' || st.king.m === 'aim' || st.king.m === 'dash' ? { x: clamp(st.king.x, q.x - 330, q.x + 330), y: q.y } : null;

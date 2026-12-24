@@ -638,7 +638,7 @@ MODES.eggrescue = {
     for (const [x, s, k] of [[150, 330, 1], [560, 250, 2], [840, 360, 3], [1180, 280, 4], [1610, 320, 5], [1960, 260, 6], [4000, 300, 7], [4330, 230, 8], [4760, 260, 9], [5120, 330, 10], [21560, 300, 11], [21760, 250, 12]]) P('back', x, g(x) + 8, [-s * 0.8, -s * 1.4, s * 0.8, 20], 'palm' + k, c => tree(c, k, s, x > 9000));
     for (const [x, s, k] of [[6420, 90, 1], [6980, 70, 2], [7420, 100, 3], [8300, 80, 4], [8700, 100, 5], [9250, 70, 6], [9560, 100, 7], [10280, 90, 8], [11360, 110, 9]]) P('back', x, g(x) + 6, [-s * 1.1, -s * 1.8, s * 1.1, 20], 'red' + k, c => (k % 3 === 1 ? DPEN.cycad(c, 0, 0, s * 1.1, { leaf: '#8d8f4a' }, k) : k % 3 ? DPEN.pillar(c, 0, 4, -s * 1.3, s * 0.8, '#a4603f', k + 3) : DPEN.snag(c, 0, 2, s * 1.5, '#7d6250', k)));
     P('back', 7250, 540, [-170, -170, 190, 30], 'bones', c => DPEN.bones(c, 0, 0, 130)); P('back', 8980, 648, [-170, -170, 190, 30], 'bones', c => DPEN.bones(c, 0, 0, 130));
-    for (const x of [EGGR.bridge.x0 - 14, EGGR.bridge.x1 + 14]) P('mid', x, 640, [-26, -90, 28, 56], 'post' + (x > 11000), c => DPEN.stake(c, x > 11000 ? 2 : 1));
+    for (const x of [EGGR.bridge.x0 - 26, EGGR.bridge.x1 + 26]) P('mid', x, this.land(x) + 2, [-40, -90, 40, 20], 'post' + (x > 11000), c => DPEN.stake(c, x > 11000 ? 2 : 1));
     for (const [x, k] of [[1240, 1], [4160, 2]]) P('front', x, 850, [-100, -90, 100, 30], 'ff' + k, c => { for (let i = 0; i < 7; i++) QB.frond(c, (i - 3) * 9, 20, 78, -1.57 + (i - 3) * 0.32, ['#4a6636', '#58753c'][i & 1], i + k); });
     P('back', EGGR.nest, 770, [-160, -70, 160, 80], 'nest0', c => DPEN.nest(c, 240, { part: -1 })); P('front', EGGR.nest, 770, [-160, -50, 160, 100], 'nest1', c => DPEN.nest(c, 240, { part: 1 }));
     // safe spots, and the ravine's far wall with the fire at its foot
@@ -891,18 +891,17 @@ MODES.eggrescue = {
     });
   },
   back() {
-    const st = G.mst, t = G.clock, V = Cam.view(), E = EGGR; if (!st.H) return;
-    // Mother, waiting at home
-    if (V.x + V.w > 21700) { const k = 3.1, dn = st.phase === 'nest' ? clamp(st.end - 2.9, 0, 1) : 0, u = dn * dn * (3 - 2 * dn), sw = Math.sin(t * 0.8) * 5; ctx.save(); ctx.translate(E.nest + 512, 806); ctx.scale(-1, 1); DINO.bronto(ctx, k * 100, { col: '#5f9a8c', belly: '#cfe3b4', t, fine: 3, mood: 'happy', shut: u > 0.95 && st.end > 4.4, gaze: [0.7, 0.6], headA: 0.3 + u * 0.42, neck: [[44, -88, 23], [84, -126 + u * 10, 15.5], [106 + u * 6, -168 + u * 44 + sw * 0.3, 12], [114 + u * 14, -204 + u * 108 + sw, 10.5]] }); ctx.restore(); }
-    // Grandpa: his neck comes up behind the bank
-    if (V.x < 5000 && V.x + V.w > 4100) { const g = st.gramps, x = 4478, y = g.y + 58; DINO.tube(ctx, [[4210, 1330, 118], [4290, 1130 + (y - 880) * 0.2, 92], [4372, 960 + (y - 880) * 0.55, 74], [4424, y + 70, 62], [x, y, 56]], '#6f8f9c', { belly: '#d3dcc0', n: 44, fine: 3, spot: '#4b6675' }); }
-    Props.draw('back');
+    if (G.mst.H) Props.draw('back');
   },
   draw() {
     const st = G.mst; if (!st.H) return; DINO.fade(); const t = G.clock, V = Cam.view(), E = EGGR, W1 = V.x + V.w, e = st.egg; ctx.save();
+    // Mother, waiting at home
+    if (W1 > 21700) { const k = 3.1, dn = st.phase === 'nest' ? clamp(st.end - 2.9, 0, 1) : 0, u = dn * dn * (3 - 2 * dn), sw = Math.sin(t * 0.8) * 5; ctx.save(); ctx.translate(E.nest + 512, 806); ctx.scale(-1, 1); DINO.bronto(ctx, k * 100, { col: '#5f9a8c', belly: '#cfe3b4', t, fine: 3, mood: 'happy', shut: u > 0.95 && st.end > 4.4, gaze: [0.7, 0.6], headA: 0.3 + u * 0.42, neck: [[44, -88, 23], [84, -126 + u * 10, 15.5], [106 + u * 6, -168 + u * 44 + sw * 0.3, 12], [114 + u * 14, -204 + u * 108 + sw, 10.5]] }); ctx.restore(); }
     // the lake, and the two who drink there
     const lake = far => { if (V.x > 4700 || W1 < 1650) return; for (const [a, b] of [[1690, 1780], [2040, 3920], [4400, 4680]]) { const x0 = Math.max(a, V.x - 24), x1 = Math.min(b, W1 + 24); if (x1 - x0 < 12) continue; if (far) DPEN.bare(c => { const y = E.water - 7, K = DPEN.LAKE, q = []; for (let x = x0; x <= x1 + 13; x += 14) q.push(Math.min(x, x1), y + Math.sin(x * 0.03 - t * 1.2) * 2.4); c.fillStyle = K.mid; c.beginPath(); for (let k = 0; k < q.length; k += 2) c.lineTo(q[k], q[k + 1]); c.lineTo(x1, y + 60); c.lineTo(x0, y + 60); c.fill(); Quill.line(c, q, 1.6, K.foam, { a: 0, b: 0, wob: 0, smooth: true }); Quill.line(c, q.map((v, k) => (k & 1 ? v - 1.4 : v)), 1, K.line, { a: 0, b: 0, wob: 0, smooth: true }); }); else DPEN.pond(Math.floor(x0 / 256) * 256 < a ? a : Math.floor(x0 / 256) * 256, x1, E.water + 6, V.y + V.h + 20 - E.water); } };
     lake(true);
+    // Grandpa: his neck comes up behind the bank (painted here and not in back(), or the haze of the far country lies on it)
+    if (V.x < 5000 && W1 > 4100) { const g = st.gramps, x = 4478, y = g.y + 58; DINO.tube(ctx, [[4210, 1330, 118], [4290, 1130 + (y - 880) * 0.2, 92], [4372, 960 + (y - 880) * 0.55, 74], [4424, y + 70, 62], [x, y, 56]], '#6f8f9c', { belly: '#d3dcc0', n: 44, fine: 3, spot: '#4b6675' }); }
     for (const b of st.bronto) if (b.x + 520 > V.x && b.x - 520 < W1) { const q = this.brontoPts(b); ctx.save(); ctx.translate(b.x, b.y); if (b.dir < 0) ctx.scale(-1, 1); DINO.bronto(ctx, b.s, { col: b.dir > 0 ? '#5fa88a' : '#c98a5a', belly: b.dir > 0 ? '#cfe3b4' : '#f1ddb0', t: t + b.a, tail: q.tail, neck: q.neck, headA: -b.n * 0.004, gaze: b.look > 0.5 ? [-0.7, -0.8] : [0.5, 0.2], chew: b.look < 0.5 }); ctx.restore(); }
     lake(false);
     // the plain and its ravine

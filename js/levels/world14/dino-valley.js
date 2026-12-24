@@ -90,7 +90,7 @@ Object.assign(DINO, {
   // The background painters (js/painters.js) only see how a level starts. In its hook pictures() a level names the rest: the skies
   // that come later, and moments: see(what is different in G.mst then, x, y, zoom) looks at the place round x, y as it is then
   scout(M, scenes, moments) {
-    const st = G.mst, was = this.erupt; for (const n of scenes) { const S = Backdrop.get(n).S; if (S.live) for (this.erupt of [0, 1]) (S.layers || []).forEach((L, k) => { ctx.save(); S.live(0, k, (x, y) => ({ x, y, s: 1, on: true })); ctx.restore(); }); }
+    const st = G.mst, was = this.erupt; for (const n of scenes) { const S = Backdrop.get(n).S; if (S.liveSky) { ctx.save(); S.liveSky(0); ctx.restore(); } if (S.live) for (this.erupt of [0, 1]) (S.layers || []).forEach((L, k) => { ctx.save(); S.live(0, k, (x, y) => ({ x, y, s: 1, on: true })); ctx.restore(); }); }
     this.erupt = was; for (const k of DPEN.PUFFS) for (let i = 0; i < 6; i++) QWater.foam(0, 0, 9, i, DPEN[k], 1);
     moments((o, x, y, z = Cam.cfg.min) => {
       const was = Object.assign({}, st), w = W / z, h = H / z; Object.assign(st, typeof o === 'function' ? o(st) : o); Cam.z = z; Cam.x = clamp(x - w / 2, 0, Math.max(0, Cam.mapW() - w)); Cam.y = clamp(y - h / 2, 0, Math.max(0, Cam.mapH() - h));

@@ -14,6 +14,15 @@
     return cpuNav(st, p, Math.abs(x - at) <= 10 ? x * T : (c + 0.5) * T, (r + 1) * T, { tol });
   }
   const air = (out, p, x, dead = 5) => { out.jump = p.vy < 0; cpuSteer(out, p, x, dead); return out; };
+  // from one bank of Little Horn's pit to the other over what floats in the middle (her back, or the log she left behind)
+  function cross(st, p, x, m) {
+    const out = {}, cx = cpuCx(p), mid = m.x + m.w / 2, d = Math.sign(x - cx), key = d > 0 ? 'right' : 'left', e = d > 0 ? 99 * T : 107 * T;
+    if (p.onMover === m) { out[key] = true; if ((d > 0 && p.x + p.w > m.x + m.w - 8) || (d < 0 && p.x < m.x + 8)) out.jump = !CPU.last[p.id].jump; return out; }
+    if (!p.grounded) return air(out, p, (cx - mid) * d > 14 ? x : mid, 5);
+    if (m.off || (m.sink || 0) > 0.5) return Math.abs(cx - e) > 60 ? go(st, p, (e - d * 40) / T, 10) : out;
+    if (Math.abs(cx - e) > 70) return go(st, p, (e - d * 40) / T, 10);
+    out[key] = true; if ((d > 0 && p.x + p.w > e - 5) || (d < 0 && p.x < e + 5)) out.jump = !CPU.last[p.id].jump; return out;
+  }
   const act = p => (S(p).m === 'pull' ? true : !CPU.last[p.id].act);
 
   // swing over a pit on the vines `list` (from left to right), landing past `far`
@@ -46,11 +55,7 @@
     // (it takes the vine the person is not at, and then stays there: it only goes to the other one when the person stops at this one)
     if (!info.partnerCpu && oi < 0 && o.alive) { const n = Math.abs(cpuCx(o) - h.hand[0]) < Math.abs(cpuCx(o) - h.hand[1]) ? 0 : 1, at = Math.abs(cpuCx(p) - h.hand[i]) < 24; if (!at || cpuFor(st, 'mine', n === i && o.grounded && Math.abs(cpuCx(o) - h.hand[i]) < 26, dt) > 1.2) i = 1 - n; } st.hi = i;
     const x = h.hand[i], cx = cpuCx(p), c = M.calf;
-    if (!two && (cx - c.x) * (x - c.x) < 0) { // over her back to the other side
-      const d = Math.sign(x - cx), key = d > 0 ? 'right' : 'left', L = 99 * T, R = 107 * T; if (p.onMover === M.back) { out[key] = true; if ((d > 0 && p.x + p.w > M.back.x + M.back.w - 8) || (d < 0 && p.x < M.back.x + 8)) out.jump = !CPU.last[p.id].jump; return out; }
-      if (!p.grounded) { const past = (cx - c.x) * d > 14; return air(out, p, past ? x : c.x, 5); }
-      const e = d > 0 ? L : R; if (Math.abs(cx - e) > 70) return go(st, p, (e - d * 40) / T, 10); out[key] = true; if ((d > 0 && p.x + p.w > e - 5) || (d < 0 && p.x < e + 5)) out.jump = !CPU.last[p.id].jump; return out;
-    }
+    if (!two && (cx - c.x) * (x - c.x) < 0) return cross(st, p, x, M.back); // over her back to the other side
     if (Math.abs(cx - x) > 14) { if (!p.grounded) return air(out, p, x, 6); return go(st, p, x / T, 8); }
     if (oi < 0) cpuSay(p, 'Grab the other vine!', 2); else if (h.t > 1.12 && !h.hit[h.at.indexOf(p.id)]) out.act = !CPU.last[p.id].act;
     return out;
@@ -77,7 +82,8 @@
       if (st.pit !== pit) { st.pit = pit; st.dips = 0; } if (so.m === 'tar' && st.som !== 'tar') st.dips++; st.som = so.m;
       const mine = pit !== undefined && !info.partnerCpu && st.dips > 2, clear = mine && !(pit ? [1, 2] : [0]).some(i => M.vines[i].torn || M.vines[i].by);
       if (clear && p.grounded && !p.onMover && (so.m === 'tar' || so.m === 'free')) { cpuSay(p, 'I’ll go first!', 2); return pit ? swing(st, p, [1, 2], 37 * T, 55 * T) : swing(st, p, [0], 18 * T, 27 * T); }
-      if (s.m === 'ride') { cpuSay(p, 'Hop on!', 2); return out; }
+      // (sitting on Little Horn while the friend is still behind the empty hole: down again, only from the ground can it pull)
+      if (s.m === 'ride') { if (ox < 107 && M.phase === 'mount') out.act = act(p); else cpuSay(p, 'Hop on!', 2); return out; }
       // somebody is stuck: pull
       if (o.alive && so.m === 'tar' && p.grounded) {
         if (MODES.tarpit.canPull(M, p) === 'p' && (!p.onMover || (p.onMover.sink || 0) < 0.45 || Math.abs(ox - x) < 4)) { out.act = act(p); return out; }
@@ -108,15 +114,19 @@
       }
       if (ox < 55 && x < 62.9) { if (R.on[o.id]) { if (x < 55.6 || x > 60.5) return go(st, p, 58.6); if (MODES.tarpit.canPull(M, p) === 'raft') out.act = act(p); return out; } if (cpuFor(st, 'call2', o.alive && so.m === 'free', dt) > 1) cpuSay(p, 'Get on the raft!', 2.4); return go(st, p, 57.4); }
       // 3 the logs. It never runs on alone: it waits on the island, and again behind the second pit, until a person is over too
-      const behind = !info.partnerCpu && solid && M.phase === 'calf' && (x > 77 && x < 80 ? ox < 76.8 : x > 93 && x < 99 && ox < 92.8);
+      const hole = M.phase === 'mount' ? M.logs[M.logs.length - 1] : M.back, late = hole.late;
+      const behind = !info.partnerCpu && solid && (M.phase === 'calf' || M.phase === 'mount') && (x > 77 && x < 80 ? ox < 76.8 : x > 93 && x < 99 && ox < 92.8);
       if (cpuFor(st, 'behind', behind && so.m === 'free', dt) > 2.5) cpuSay(p, 'Hop from log to log!', 2.4);
       if (behind) return go(st, p, x < 80 ? 78 : 94);
+      // the friend fell back to the logs while it is already past Little Horn's pit: it comes back over, to where it can pull
+      const back = !info.partnerCpu && x > 99 && (M.phase === 'calf' || (M.phase === 'mount' && !late)); st.far = back ? (ox < 92.8 ? (st.far || 0) + dt : solid ? 0 : st.far) : 0;
+      if (back && st.far > 2.5) { if (solid) cpuSay(p, 'Wait, I’ll come back!', 2.4); return cross(st, p, 97.6 * T, hole); }
       if (x < 93.2) { if (solid && ((x < 63 && ox < 55) || (x > 77 && ox < 76.8 && so.m === 'tar'))) return go(st, p, x < 63 ? 60 : 77.8); if (x < 61.5 && p.grounded) return go(st, p, 62.2, 8); return logs(st, p, dt); }
       // 4 Little Horn
       if (M.phase === 'calf') { if (!p.grounded && x < 98) return air(out, p, 95.5 * T); return heave(st, p, o, info, true, dt); }
       if (M.phase === 'mount') {
-        if (x < 107) { if (!o.alive || ox < 107) { if (x < 99) return wade(st, p, 99 * T); } return wade(st, p, 99 * T); }
-        if (ox < 107 && o.alive) { cpuSay(p, 'Jump in! I’ll pull you.', 2); return go(st, p, 108.2); }
+        if (x < 107) return late || (hole.off && x > 99) ? wade(st, p, 99 * T) : cross(st, p, 109 * T, hole);
+        if (ox < 107) { cpuSay(p, late ? 'Jump in! I’ll pull you.' : 'Hop over the log!', 2); return p.grounded ? go(st, p, 108.2) : air(out, p, 109 * T); }
         const tx = M.calf.x + (p.id ? 10 : -14); if (!p.grounded) return air(out, p, tx, 4); if (Math.abs(cpuCx(p) - M.calf.x) > 64) return go(st, p, (M.calf.x - 52) / T, 10); cpuSteer(out, p, tx, 4); out.jump = !CPU.last[p.id].jump; return out;
       }
       return x > 107 ? go(st, p, 109.6 + p.id) : out;
