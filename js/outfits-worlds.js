@@ -352,9 +352,9 @@ defineOutfit('zombiefort', {
 });
 
 /* ---------- World 26 Circus Big Top ---------- */
-defineOutfit('acrobats', { // Trapeze Catch: spangled leotards in their own colours
+defineOutfit('acrobats', { // Trapeze Catch: spangled leotards in their own colours, gold for Pip and silver for Bo
   pip: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
-  bo: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
+  bo: [['headband', { col: '#eef3f6', stripe: '#9fb4bf' }], ['shirt', { col: 'own', top: -9, emblem: '#eef3f6', side: '#eef3f6' }]],
 });
 defineOutfit('clowns', { // Clown Car Getaway
   pip: [['clownwig', { col: '#7dd89f', hat: '#2b2840' }], ['clownnose', {}], ['ruff', { cols: ['#ffd23f', '#7dd89f'] }]],
@@ -364,9 +364,9 @@ defineOutfit('harlequins', { // Stilt Race: fools with bells
   pip: [['jester', { cols: ['#e8483a', '#ffd23f'] }], ['diamonds', { cols: ['own', '#ffe9a8'] }], ['ruff', { cols: ['#fff', '#ffd23f'] }]],
   bo: [['jester', { cols: ['#3fbf9f', '#b28dff'], two: true }], ['diamonds', { cols: ['own', '#dff3ff'] }], ['ruff', { cols: ['#fff', '#3fbf9f'] }]],
 });
-defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier a helmet, so capes and belts
+defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier a helmet; the driver of the net truck wears motoring goggles
   pip: [['cape', { col: '#c8202a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#c8202a' }]],
-  bo: [['cape', { col: '#2b3a8a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#2b3a8a' }]],
+  bo: [['goggles', { up: true, frame: '#6a4a34', lens: '#bfe6e0' }], ['neckerchief', { col: '#f4ead0', dots: '#3f8f84' }], ['cape', { col: '#2b3a8a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#2b3a8a' }]],
 });
 
 /* ---------- World 27 Robot Factory ---------- */

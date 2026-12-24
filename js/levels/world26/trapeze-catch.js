@@ -36,9 +36,9 @@ const TZ_DEF = Object.assign({
   act: { label: 'catch' },
   tip: 'Swing, let go at the top, and catch each other. Hold down in the air to flip!',
   signs: [
-    { x: 15.6 * T, y: 44 * T, text: 'Jump to the bar', post: true },
-    { x: 56.4 * T, y: 44 * T, text: 'One reaches,\none flies', post: true, size: 16 },
-    { x: 248 * T, y: 62 * T, text: 'Both on here!', post: true },
+    { x: 15.6 * T, y: 44 * T, text: 'Jump to the bar', post: true, bare: true },
+    { x: 56.4 * T, y: 44 * T, text: 'One reaches,\none flies', post: true, bare: true, size: 16 },
+    { x: 248 * T, y: 62 * T, text: 'Both on here!', post: true, bare: true },
   ],
 }, TZ_LAND);
 
@@ -82,7 +82,7 @@ MODES.trapeze = {
   amp(b) { return Math.sqrt(b.th * b.th + b.w * b.w / TZ.w2); },
   // speed of someone who lets go now, their middle `d` under the bar
   fling(b, d, thrown) { const v = b.w * (TZ.L + d) * TZ.boost, s = Math.sign(b.w); return [v * Math.cos(b.th) + s * TZ.kick, -v * Math.sin(b.th) - TZ.hop - (thrown ? 40 : 0)]; },
-  // where does a flight end? { d: how far it misses, t, ok }. r = the flyer, b = the bar they leave, d = as above
+  // where does a flight end? { d: how far it misses (tx, ty: which way), t, ok }. r = the flyer, b = the bar they leave, d = as above
   aim(st, r, b, d, thrown) {
     let [x, y] = this.hands(b, d), [vx, vy] = this.fling(b, d, thrown); return this.fly(st, r, b, x, y, vx, vy);
   },
@@ -91,7 +91,7 @@ MODES.trapeze = {
     const near = n && n.up === b.up && n.lift < 0.1, mate = near && n.by === o.id && !n.held, free = near && n.by === null;
     if (near && (mate || free)) {
       let th = n.th, w = n.w; const hold = mate && this.reaching(st, n), q0 = G.players[o.id].input, mv = (q0.right ? 1 : 0) - (q0.left ? 1 : 0), D = mate ? TZ.HK : 0, R = mate ? TZ.catchR - 16 : TZ.grabR - 4;
-      for (let t = 0; t < 1.9; t += h) { w += (hold ? this.lean(n, th, w, mv) : -TZ.w2 * Math.sin(th)) * h; th += w * h; x += vx * h; vy += TZ.gF * h; y += vy * h; const tx = n.x + (TZ.L + D) * Math.sin(th), ty = n.y + (TZ.L + D) * Math.cos(th), q = Math.hypot(tx - x, ty - (y - 24)); if (q < best.d) { best.d = q; best.t = t; best.tx = tx - x; } }
+      for (let t = 0; t < 1.9; t += h) { w += (hold ? this.lean(n, th, w, mv) : -TZ.w2 * Math.sin(th)) * h; th += w * h; x += vx * h; vy += TZ.gF * h; y += vy * h; const tx = n.x + (TZ.L + D) * Math.sin(th), ty = n.y + (TZ.L + D) * Math.cos(th), q = Math.hypot(tx - x, ty - (y - 24)); if (q < best.d) { best.d = q; best.t = t; best.tx = tx - x; best.ty = ty - (y - 24); } }
       best.ok = best.d < R; best.mate = mate; return best;
     }
     const dk = near ? null : this.deckAfter(st, b); if (!dk) return best;
@@ -132,7 +132,7 @@ MODES.trapeze = {
         if (r.want > 0 && live) this.letGo(st, o || r, b, r, !!o, dt);
       } else if (r.s === 'held' && live) { if (r.t > 0.3 && k.jump) r.want = 0.9; if (r.want > 0) this.letGo(st, r, r.b, r, true, dt); } else { r.want = 0; if (r.s === 'foot' && !p.grounded && !(r.cd > 0)) this.leap(st, p, r, dt); }
       if (r.s === 'air') {
-        const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), S = r.up ? 230 : TZ.steer; r.vx = approach(r.vx, r.vx0 + f * S, 420 * dt); if (r.hot > 0.7) r.vx *= 1 - dt * 0.9;
+        const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), S = r.up ? 230 : TZ.steer; r.vx = approach(r.vx, r.vx0 + (r.past ? 0 : f * S), 420 * dt); if (r.hot > 0.7) r.vx *= 1 - dt * 0.9;
         p.vx = r.vx; p.carryVx = r.vx; p.vy = r.vy - (PHYS.g - TZ.gF) * dt; p.jumping = false; p.coyote = 0; p.grounded = false; p.dropT = p.input.down && r.vy < 0 ? 0.05 : p.dropT;
         const tuck = p.input.down && !r.up; if (tuck) r.spin += dt * 13.4; else { const u = r.spin % 6.2832; if (u > 0.01) r.spin = u < 1 ? Math.max(r.spin - u, r.spin - dt * 13) : Math.min(r.spin - u + 6.2832, r.spin + dt * 16); }
         r.tuck = (r.spin % 6.2832) > 0.5 && (r.spin % 6.2832) < 5.8; const n = Math.floor((r.spin + 0.2) / 6.2832); if (n > r.flips) { r.flips = n; st.n.flip++; Sfx.play('tzFlip', n); FX.word(n === 1 ? 'Flip!' : n + ' flips!', p.x + 11, p.y - 18, '#fff3c4', 18); }
@@ -160,8 +160,8 @@ MODES.trapeze = {
   // 0 .. 1: grows with every fall at the same place, over when one gets on
   help(r) { return Math.min(1, (r.fails || 0) / 4); },
   release(st, r, b, d, thrown) {
-    const p = G.players[r.id], a = this.aim(st, r, b, d, thrown), [vx, vy] = this.fling(b, d, thrown); if (thrown) { b.held = null; const c = st.R[b.by]; c.holdOn = false; c.t = 0; } else { b.by = null; b.held = null; }
-    Object.assign(r, { s: 'air', b: null, from: b, t: 0, vx, vx0: vx, vy, spin: 0, flips: 0, cd: 0.45, cdBar: b, up: false, thrown, aimed: a, hoops: 0, want: 0, mag: 0 }); p.vx = vx; p.vy = vy; p.face = Math.sign(vx) || p.face; b.cd = 0.5;
+    const p = G.players[r.id], q = G.players[b.by], a = this.aim(st, r, b, d, thrown), [vx, vy] = this.fling(b, d, thrown); if (thrown) { b.held = null; const c = st.R[b.by]; c.holdOn = false; c.t = 0; c.ox = q.x; c.oy = q.y; } else { b.by = null; b.held = null; }
+    Object.assign(r, { s: 'air', b: null, from: b, t: 0, vx, vx0: vx, vy, spin: 0, flips: 0, cd: 0.45, cdBar: b, up: false, thrown, aimed: a, hoops: 0, want: 0, mag: 0, past: false }); p.vx = vx; p.vy = vy; p.face = Math.sign(vx) || p.face; b.cd = 0.5;
     Sfx.play('tzGo'); FX.dust(p.x + 11, p.y + 13, -Math.sign(vx), 4, 'rgba(255,250,230,0.8)'); if (a.ok) FX.ring(p.x + 11, p.y + 6, 34, '#ffe08a', 4, 0.3);
   },
   grab(st, r, b) { const p = G.players[r.id]; if (b !== r.last) r.fails = 0; Object.assign(r, { s: 'bar', want: 0, b, t: 0, last: b, up: false, holdOn: false, ox: p.x, oy: p.y }); b.by = r.id; b.w = clamp(b.w + (r.vxIn || 0) / (TZ.L + 26) * 0.62, -2.3, 2.3); p.vx = p.vy = 0; Sfx.play('tzGrab'); FX.sparks(...this.hands(b), 6, '#ffe08a', null, 0, 160); if (r.flips) this.clap(st, r.flips * 40, p.x + 11, p.y - 30); r.flips = 0; rumble(r.id, 0.1, 0.25, 70); },
@@ -209,10 +209,11 @@ MODES.trapeze = {
     } else r.missed = false;
     if (r.up && r.vy < -200) return; this.tryGrab(st, p, r); if (r.s === 'air') this.fallCheck(st, p, r);
   },
-  // a flight that would just miss is bent towards the bar, the hands or the platform it was meant for: a little at first, more after falls
+  // a flight that would just miss is bent towards the bar, the hands or the platform it was meant for: a little at first, more after falls.
+  // Whoever simply holds the key of the way they fly wants to get there, not past it (r.past)
   bend(st, p, r, dt) {
-    const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), a = this.fly(st, r, r.from, p.x + 11, p.y + 13, r.vx, r.vy), k = this.help(r), M = 70 + 230 * k; let m = 0; if (a.t > 0.03 && a.d < 170 + 260 * k && Math.abs(a.tx) > 5 && (f * a.tx >= 0 || k >= 1)) m = clamp(a.tx / Math.max(0.16, a.t), -M, M); r.mag = m; r.vx = approach(r.vx, r.vx + m, (260 + 900 * k) * dt);
-    if (a.d > 30 && k > 0.4 && r.vy > 0 && a.t > 0.1) r.vy -= 420 * k * dt;
+    const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), a = this.fly(st, r, r.from, p.x + 11, p.y + 13, r.vx, r.vy), k = this.help(r), M = 70 + 230 * k; let m = 0; r.past = !r.thrown && f * r.vx0 > 0 && f * a.tx < -5 && a.d < 1e8; if (a.t > 0.03 && a.d < 170 + 260 * k && Math.abs(a.tx) > 5 && (r.past || f * a.tx >= 0 || k >= 1)) m = clamp(a.tx / Math.max(0.16, a.t), -M, M); r.mag = m; r.vx = approach(r.vx, r.vx + m, (260 + 900 * k) * dt);
+    if (a.d > 30 && k > 0.4 && a.t > 0.1) { if (a.ty > 30) r.vy += 420 * k * dt; else if (r.vy > 0) r.vy -= 420 * k * dt; } // (too high over the hands: down a little; too low: it falls more slowly)
   },
   tryGrab(st, p, r) { if (p.grounded || r.tuck || (r.s === 'foot' && p.input.down)) return; for (const b of st.bars) if (b.by === null && b.cd <= 0 && b.lift < 0.1 && !(r.cd > 0 && r.cdBar === b) && Math.abs(b.x - p.x) < 260) { const [x, y] = this.hands(b), R = (r.s === 'foot' ? 42 : TZ.grabR) + 34 * this.help(r); if (Math.hypot(x - p.x - 11, y - p.y + 8) < R) { this.grab(st, r, b); return; } } },
   // too low: the net throws you back, or (no net) an emergency bunch of balloons carries you up

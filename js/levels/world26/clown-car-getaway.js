@@ -176,7 +176,7 @@ MODES.clowncar = {
 Object.assign(MODES.clowncar, {
   /* ---------- what stands along the road ---------- */
   things(st, dt) {
-    const c = st.c, D = st.D, W0 = st.W, [bx, by] = W0.at, F = this.frame(st), n = W0.n, seat = F.x, was = this.seatWas === undefined ? seat : this.seatWas; this.seatWas = seat; if (st.fall) return;
+    const c = st.c, D = st.D, W0 = st.W, [bx, by] = W0.at, F = this.frame(st), n = W0.n, seat = F.x, was = st.seatWas === undefined ? seat : st.seatWas; st.seatWas = seat; if (st.fall) return;
     for (const t of c.T) {
       if (t.x < D.x - 1100) continue; if (t.x > D.x + 1300) break; const dx = t.x - D.x, K = t.kind; if (t.st) t.t += dt; if (t.bump) t.bump = Math.max(0, t.bump - dt); if (st.R) continue;
       if (K === 'nose') { if (!t.st && Math.abs(dx) < 170) { let hit = Math.abs(dx) < 68 && t.y > D.y - 84 && t.y < D.y + 8 || Math.hypot(t.x - bx, t.y - by + 14) < 42; for (let i = 0; i < n && !hit; i++) hit = Math.abs(t.x - st.P[i][0]) < 28 && Math.abs(t.y - st.P[i][1] + 12) < 20; if (hit) { t.st = 1; st.n.nose++; Sfx.play('coin'); FX.glint(t.x, t.y, '#ffb0a0', 10); } } }

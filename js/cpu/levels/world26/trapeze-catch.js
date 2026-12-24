@@ -33,7 +33,7 @@ cpuBrain('trapeze', {
     // on foot
     const feet = cpuFeet(p), F = TZ.floor;
     if (S.crown) return out;
-    if (feet > F - 40 || (x > 7050 && feet > 40 * T)) return feet < F - 40 && p.grounded ? run(1) : S.saw ? out : to(p.id ? 7612 : 7562, 5);
+    if (feet > F - 40 || (x > TZ.decks[3][0] - 30 && feet > 40 * T)) return feet < F - 40 && p.grounded ? run(1) : S.saw ? out : to(p.id ? 7612 : 7562, 5);
     if (feet < 30 * T && x < 4100) return to(S.deck.x + (p.id ? 190 : 110), 6);
     const up = feet < 30 * T, b = S.bars.find(k => k.up === (up ? 1 : 0) && (up ? k.x0 < x + 60 : k.x0 > x - 60)); if (!b || Math.abs(b.x - x) > 800) return out;
     const d = b.dir, edge = up ? TZ.top.x + 4 : (TZ.decks.find(([x0, x1]) => x > x0 - 30 && x < x1 + 30) || [0, 690])[1] - 4, back = edge - d * 78; if (!p.grounded) { const [hx] = M.hands(b); out.jump = p.vy < 0; return Math.abs(hx - x) > 5 ? run(hx - x) : out; }

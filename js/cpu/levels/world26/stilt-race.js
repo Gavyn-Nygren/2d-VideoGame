@@ -7,7 +7,7 @@
 'use strict';
 
 (() => {
-  const SK = { easy: { see: 430, k: 0.62, lag: 0.3, miss: 0.26, tall: 0.55, save: 0.28, whack: 0.3, hoop: 0.3, ease: 0.6 }, normal: { see: 550, k: 0.7, lag: 0.23, miss: 0.18, tall: 0.69, save: 0.5, whack: 0.6, hoop: 0.5, ease: 0.45 }, hard: { see: 820, k: 0.85, lag: 0.13, miss: 0.08, tall: 0.8, save: 0.75, whack: 1.3, hoop: 0.8, ease: 0.7 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
+  const SK = { easy: { see: 430, k: 0.62, lag: 0.3, miss: 0.26, tall: 0.55, save: 0.28, whack: 0.3, hoop: 0.3, ease: 0.6 }, normal: { see: 550, k: 0.7, lag: 0.23, miss: 0.18, tall: 0.69, save: 0.5, whack: 0.6, hoop: 0.5, ease: 0.45 }, hard: { see: 760, k: 0.82, lag: 0.15, miss: 0.1, tall: 0.78, save: 0.7, whack: 1, hoop: 0.72, ease: 0.58 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   cpuBrain('stiltrace', {
     think(S, p, o, dt, info) {
       const st = G.mst, out = {}, M = MODES.stiltrace.test; if (!st.R || st.over || !G.match || G.match.phase !== 'live') return out; const D = st.R[p.id], O = st.R[1 - p.id], c = st.c, sk = info.as || skOf(info.skill); // (a test can hand over numbers of its own)
