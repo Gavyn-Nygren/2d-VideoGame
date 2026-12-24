@@ -353,16 +353,16 @@ const LEVELS = [
   /* ===== World 5 (Road Trip, teamwork): add the level defs here, in order 5-1 Two-Seat Car, 5-2 Pizza Delivery, 5-3 Ice Slide, 5-4 Rising Lava =====
      { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ... } — see API.md. */
   // 5-1: one steers, one has the pedals, on one long road trip. The rest of the def (map size, camera, jobs, legend) is in world5/two-seat-car.js.
-  { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ownStep: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
+  { name: 'Two-Seat Car', drawn: true, world: 4, kind: 'team', mode: 'car', ownStep: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
   // 5-2: carry one tray through a hill town, one evening without a cut. The route is in world5/pizza-delivery-map.js, the rules in pizza-delivery.js.
-  { name: 'Pizza Delivery', world: 4, kind: 'team', mode: 'pizza', noFalls: true,
+  { name: 'Pizza Delivery', drawn: true, world: 4, kind: 'team', mode: 'pizza', noFalls: true,
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> raise your end <kbd>S</kbd> lower it',
       bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> raise your end <kbd>↓</kbd> lower it',
     },
     theme: { scene: 'pizza1', skyTop: '#f6b36c', skyBot: '#ffe3b0', stone: '#b98a63', stoneLight: '#cfa27a', stoneEdge: '#7d5638', grass: '#e2d3b4', grassDark: '#b39c78', rope: '#e4572e' }, switches: {}, signs: [], map: ['12'] },
   // 5-3: sliding puzzles in ice caves with fast rides between them. The map is made in world5/ice-slide-map.js, the rules are in ice-slide.js.
-  { name: 'Ice Slide', world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
+  { name: 'Ice Slide', drawn: true, world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
     cam: { zoom: 1.1, min: 0.78, look: 0, pad: [190, 130], leash: false, y: 0.56 },
     legend: { down: 'duck, drop, hold to go back', padDown: 'down ducks, drops, hold to go back' }, // no act button: "go back" is hold ▼ for 1 s
     howTo: [
@@ -372,7 +372,7 @@ const LEVELS = [
     ],
     tip: 'Ice is slippery: you slide until you bump into something. Park so your friend stops in just the right spot! Stuck? Hold ▼ to go back.',
     theme: { scene: 'ice1', terrain: { base: 'ice', under: '' }, grass: '#ffffff', grassDark: '#c5e6fa' }, switches: {}, signs: [], map: ['12'] },
-  { name: 'Rising Lava', world: 4, kind: 'team', mode: 'lava',
+  { name: 'Rising Lava', drawn: true, world: 4, kind: 'team', mode: 'lava',
     // 5-4's four tall towers, its rules and tips are filled in by js/levels/world5/rising-lava-map.js (made by tools/w5/lava-towers.js)
   },
   /* ===== World 6 (Backyard Bash, team + versus): add the level defs here, in order 6-1 Monster Feeding, 6-2 Tug of War, 6-3 Train Tracks, 6-4 Sumo Bounce =====
