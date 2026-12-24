@@ -46,12 +46,12 @@ const wizBrainSeek = (out, p, x, dead = 4) => cpuSeek(out, p, x, dead);
 function wizBrainHop(bst, out, p) {
   const was = bst._hopX;
   bst._hopX = p.x;
-  if ((bst._hopHold = (bst._hopHold || 0) - DT) > 0) { out.jump = true; return out; }   // (held: a full jump)
-  if ((bst._hopRest = (bst._hopRest || 0) - DT) > 0) return out;
+  if (bst._hopHold > 0) { out.jump = true; return out; }   // (held: a full jump; think() below runs both clocks, also in the air)
+  if (bst._hopRest > 0) return out;
   if ((out.left || out.right) && p.grounded && was != null && Math.abs(p.x - was) < 0.2) {
     bst._hopT = (bst._hopT || 0) + DT;
     if (bst._hopT > 0.1) {
-      out.jump = true; bst._hopHold = 0.3; bst._hopT = 0;
+      out.jump = true; bst._hopHold = 0.3; bst._hopDir = out.right ? 1 : -1; bst._hopT = 0;
       if (Math.abs(p.x - (bst._hopAt == null ? 1e9 : bst._hopAt)) < 8) { if (++bst._hopN >= 3) { bst._hopRest = 2; bst._hopN = 0; } } else { bst._hopAt = p.x; bst._hopN = 1; }
     }
   } else bst._hopT = 0;
@@ -132,6 +132,9 @@ cpuBrain('wizschool', {
       if (bst.sub.nav) bst.sub.nav = null;
       return {};
     }
+    // (a hop out of wizBrainHop: held long enough and over the thing in the way, also when the class's brain leaves the air to itself)
+    const s = bst.sub; s._hopRest = (s._hopRest || 0) - dt;
+    if ((s._hopHold = (s._hopHold || 0) - dt) > 0 && !p.grounded) { out.jump = true; if (!out.left && !out.right) { if (s._hopDir > 0) out.right = true; else out.left = true; } }
     // no dithering on the ground: turning round again takes a moment (a plan's spot can hop from one side to the other between two steps)
     const dir = out.right ? 1 : out.left ? -1 : 0;
     bst.turnT = (bst.turnT || 0) - dt;

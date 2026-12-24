@@ -64,7 +64,7 @@
               (only they can help themselves now), walks through, and casts DOOR at the eye
      round 3  the thunderpuff gallops in: ride it, feed it a pepper pod at the gate of arms (it charges through), and
               toss the leftover Brew into the eye at the top of its leap
-   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps stop melting, round 2's doors last 1.8x, round 3's bottle flies by itself.
+   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps all freeze at one puff and stop melting, round 2's doors last 1.8x, round 3's bottle flies by itself.
    ALL TEN SPELLS (mode 'clash', ph.cl): the Blot swells up for one last wave. Side by side they take turns, one spell each,
    all ten from the school day; each pushes it back and makes it smaller, then both hold the action together. It shrinks to a
    small embarrassed puddle with big eyes, burps out the armchair, and she pops it in a jar: "It can be the school pet."
@@ -1283,7 +1283,7 @@ function wizExEyeStep(st, dt) {
   if (lifting && !ph.eyeOpen) Sfx.play('wizSpell_lift');
   ph.eyeOpen = lifting;
   // (a long fight at the eye: gold help, the ice steps or the doors last much longer)
-  if (ph.modeT > WIZEXAM.eyeGoldT && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ['Gold frost! New ice steps never melt now.', 'Gold chalk! Your doors last much longer.', 'Gold bottle! It flies into the open eye all by itself.'][ph.round])) ph.eyeGold = true;
+  if (ph.modeT > WIZEXAM.eyeGoldT && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ['Gold frost! One puff freezes every step, and they never melt.', 'Gold chalk! Your doors last much longer.', 'Gold bottle! It flies into the open eye all by itself.'][ph.round])) ph.eyeGold = true;
   L.pendingAct = false; L.shield = !lOn && !!L.input.act && ph.down[L.id] <= 0; S.shield = false;
   wizExPies(st, dt, L, lifting);
   const sol = wizExHallSolids(ph);
@@ -1320,7 +1320,7 @@ function wizExR1(st, dt, S, sol) {
       const f = S.face || 1, near = ph.steps.filter(s => Math.abs(s.cx - cx) <= 150 && (s.cx - cx) * f >= -50);
       const liquid = near.filter(s => s.ice <= 0).sort((a, b) => Math.abs(a.cx - cx) - Math.abs(b.cx - cx));
       const s = liquid[0] || near.sort((a, b) => a.ice - b.ice)[0];
-      if (s) { s.ice = life; Sfx.play('wizFFIce'); wizSparks(s.cx, s.y0 + 10, 'frost', 12); wizStats(st).frosts++; } else Sfx.play('wizFFFizz');
+      if (s) { for (const q of ph.eyeGold ? ph.steps : [s]) { q.ice = life; wizSparks(q.cx, q.y0 + 10, 'frost', 12); } Sfx.play('wizFFIce'); wizStats(st).frosts++; } else Sfx.play('wizFFFizz');
       ph.castK[S.id] = 'frost';
     }
   }
@@ -1329,7 +1329,7 @@ function wizExR1(st, dt, S, sol) {
   ph.jet = ph.castK[S.id] === 'flame' && !!S.input.act;
   if (ph.jet && ph.eyeOpen && wizExFlameReach(ph, S)) {
     ph.burnT += dt; if (Math.random() < 0.4) puff(ph.eye.x - 20 + Math.random() * 40, ph.eye.y - 10 + Math.random() * 20, 5, 'rgba(255,140,60,0.9)');
-    if (ph.burnT >= WIZFF.burn) wizExStrike(st, S);
+    if (ph.burnT >= WIZFF.burn * (ph.eyeGold ? 0.4 : 1)) wizExStrike(st, S);   // (gold: a short puff is enough)
   }
   // (the liquid ink falls only splash: being knocked down under them again and again was too much for a slow climber)
 }
