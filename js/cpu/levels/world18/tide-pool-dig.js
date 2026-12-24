@@ -10,6 +10,8 @@
     if (!p.grounded && !(p.coyote > 0)) { out.jump = p.vy < 0 && was(p).jump; return out; }
     const a = Math.floor((d > 0 ? p.x + p.w + 14 : p.x - 14) / T), r = Math.floor((feet(p) - 3) / T); if (S(tile(a, r)) && (Math.abs(x * T - cx) > 16 || !S(tile(a, r - 1))) || cpuFor(st, 'stk', Math.abs(p.vx) < 12, DT) > 0.35) { out.jump = !was(p).jump; if (out.jump) st._for_stk = 0; } return out;
   }
+  // jump again and again, every time as high as it goes
+  function hop(st, p) { if (!p.grounded && !(p.coyote > 0)) { st.hopT = 0; return p.vy < 0; } st.hopT = (st.hopT || 0) + DT; return st.hopT % 0.4 < 0.3; }
   const tap = (p, out) => { out.act = !was(p).act; return out; };
   // a crab in the way: knock it over
   function crab(st, p, out) { const c = G.mst.crabs.find(c => c.s === 'walk' && !c.friend && Math.abs(c.y - feet(p)) < 24 && Math.abs(c.x - cpuCx(p)) < 52); if (!c || !p.grounded) return out; const d = Math.sign(c.x - cpuCx(p)) || 1; if (p.face !== d) return { [d > 0 ? 'right' : 'left']: true }; if (Math.abs(c.x - cpuCx(p)) < 48) return tap(p, {}); return {}; }
@@ -28,8 +30,9 @@
   function dune(st, p) { const out = mv(st, p, 33); const [a, b] = TIDE.dune, shut = [0, 1, 2].some(i => tile(a + i, 19) === '%' || tile(a + i, 18) === '%'); if (p.id === 0 && N(p) > a - 1.4 && N(p) < b + 1) { out.right = true; out.jump = false; out.act = true; } else if (p.id && shut && N(p) < b + 1) return mv(st, p, a - 2.6, 10); return out; }
   function pools(st, p, o, M, dt) {
     const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (p.id && !full && x > 47.6 && (feet(p) < 13.4 * T || x > 50.5) && N(o) < 47.6) return mv(st, p, 44); /* (up too soon: the other one still needs water) */ if (x > 47.6 && feet(p) < 13.4 * T) { const wait = x > 53 && N(o) < 47.6; if (wait) cpuSay(p, 'Up here!', 7); return crab(st, p, mv(st, p, wait ? 54 : 63)); }
+    if (full && x > 45.4 && x < 47.75 && (on || feet(p) < 15.8 * T)) return { right: true, jump: hop(st, p) }; // (off the raft and up, along the wall)
     if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
-    if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0; else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
+    if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = hop(st, p); else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
     if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } if (on && !full && cpuFor(st, 'dry', M.bas.d === st.basD, dt) > 5) cpuSay(p, 'More water, please!', 7); st.basD = M.bas.d; const more = on && [16, 17, 18].some(y => y * T < feet(p) && (tile(48, y) === '%' || tile(49, y) === '%')); return mv(st, p, more ? 47.2 : 45.6, 8); } // (there is more to dig as the raft goes up: stay beside it)
     if (x > 41.8) return { left: true, jump: p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0 }; // (got in too soon: out again on the left, up the ledges or off the raft)
     if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
