@@ -121,6 +121,13 @@ MODES.tarpit = {
     // every hollow: a bank behind it, mud down its sides, and what lies in the tar
     const hollow = (a, b, ya, yb, tar, i) => { const m = (a + b) / 2, w = b - a; P('back', m, tar - 17, [-w / 2 - 14, -56, w / 2 + 14, 32], 'shore' + Math.round(w) + i, q => D.farShore(q, w, i + 2)); P('bank', a, ya, [-70, -40, 250, 345], 'bankL' + i % 3, q => D.tarBank(q, 1, 1 + i % 3)); P('bank', b, yb, [-250, -40, 70, 345], 'bankR' + i % 3, q => D.tarBank(q, -1, 4 + i % 3)); for (let k = 0; k * 170 < w - 200; k++) { const z = (i * 2 + k) % 4; P('sunk', a + 130 + k * 170 + (i * 37 + k * 23) % 40, tar + 62 + (k * 53 + i * 31) % 70, [-90, -50, 110, 70], 'sunk' + z, q => D.sunk(q, z, z)); } };
     TARPIT.pits.forEach(([a, b], i) => hollow(a, b, i ? gy : 23 * T, i ? gy : 23 * T, TARPIT.py, i)); TARPIT.gaps.forEach(([x, w], i) => hollow(x, x + w, f(x), f(x + w), f(x) + 74, 5 + i)); hollow(TARPIT.lake, TARPIT.bank, f(TARPIT.lake), TARPIT.y1, TARPIT.y1 + 30, 7);
+    // the forest floor turns into the bare mud of the slide little by little, and the first tongue of it lies on the grass
+    const X = 116 * T; P('bank', X, gy, [-216, -8, 5, 420], 'seam', q => {
+      const mud = Terra.look(D.lookOf('mudslide')), sl = o => Object.assign({ f: x => (x < X ? gy : f(x)), x0: -Infinity, x1: Infinity, from: X - 214, to: X + 4 }, o), n1 = Quill.n1; q.translate(-X, -gy); Slope.paint(q, sl({ t: Object.assign({}, mud, { top: 'none' }) }), X - 214, X + 4, gy, gy + 418);
+      q.globalCompositeOperation = 'destination-out'; for (let y = -8; y < 424; y += 6) { const e = X - 30 + n1(3, y * 0.02) * 46 + n1(5, y * 0.09) * 16, g = q.createLinearGradient(e - 130, 0, e, 0); g.addColorStop(0, '#000'); g.addColorStop(0.5, 'rgba(0,0,0,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = g; q.fillRect(X - 220, gy + y, 230, 6); } q.globalCompositeOperation = 'source-over';
+      const tongue = Quill.path(g => { g.moveTo(X + 4, gy - 3); g.lineTo(X - 30, gy - 3); g.bezierCurveTo(X - 58, gy - 3, X - 78, gy, X - 75, gy + 5); g.bezierCurveTo(X - 70, gy + 11, X - 52, gy + 8, X - 40, gy + 12); g.lineTo(X - 30, gy + 40); g.lineTo(X + 4, gy + 40); g.closePath(); });
+      q.save(); tongue.on(q); q.clip(); Slope.paint(q, sl({ t: mud }), X - 214, X + 4, gy - 6, gy + 60); q.restore(); Quill.line(q, [X - 38, gy + 13, X - 52, gy + 9, X - 68, gy + 9, X - 75, gy + 5, X - 66, gy - 1, X - 40, gy - 3], 1.5, '#241512', { smooth: true, wob: 0.2 });
+    });
     // the trees that hold the vines
     TARPIT.vines.forEach((v, i) => { const [c, y, d] = [[16.3, 23, 1], [35.1, 24, 1], [56.3, 24, -1]][i], reach = Math.abs(c * T - v.x), g = y * T + 8 - v.y; P('back', v.x, v.y, d > 0 ? [-reach - 110, -360, 190, g + 20] : [-190, -360, reach + 110, g + 20], 'swing' + i, q => D.swingTree(q, { reach, ground: g, dir: d, seed: i + 2 })); });
     for (const c of TARPIT.snags) P('mid', (c + 0.5) * T, 23 * T, [-46, -8, 46, 104], 'snag' + c % 2, q => D.tarStump(q, 1 + c % 2));
@@ -393,7 +400,7 @@ MODES.tarpit = {
   },
   waveDraw(st) { // (DPEN.flood paints it)
     const w = st.wave, V = Cam.view(), t = G.clock, g = x => (x > TARPIT.lake ? TARPIT.y1 + 30 : TARPIT.f(x)); if (w.x < V.x - 110) return;
-    DPEN.flood({ X: w.x, foot: g(w.x) + 8, H: 176 + Math.sin(t * 2.6) * 10, L: V.x - 20, g, t }); if (st.phase !== 'cling' && st.phase !== 'home' && !reduceMotion && Math.random() < 0.5) FX.splash(w.x + 24, g(w.x), 0.3, '#61412f');
+    DPEN.flood({ X: w.x, foot: g(w.x) + 8, H: 176 + Math.sin(t * 2.6) * 10, L: V.x - 20, g, t, gaps: TARPIT.gaps.map(([x, w]) => [x, w, g(x) + 74]) }); if (st.phase !== 'cling' && st.phase !== 'home' && !reduceMotion && Math.random() < 0.5) FX.splash(w.x + 24, g(w.x), 0.3, '#61412f');
   },
   hud() {
     const st = G.mst, ps = G.players, h = st.heave; HUD.count(0, c => PICKUP_ART.amber(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return;

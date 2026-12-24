@@ -28,18 +28,17 @@ const PTX = {
   water: 2400, lava: 2648, fall: [3872, 3992], ring: [3806, 1996], log: [3990, 1790],
   walls: [5060, 6320, 7540], chimney: [7925, 8335, 1010, 2215], thermals: [[9180, 9390, 700, 1235], [10750, 10965, 560, 1290]],
   bolts: [8930, 9900, 10260, 10560, 11520], rascals: [[9700, 1], [10380, 2]], king: [11560, 12420, 13180], jets: [14080, 14760, 15420], bombs: [13650, 15950],
-  tunnel: [16150, 17500], lavaIn: 17560, chicks: [[17800, 2536], [18090, 2470], [18380, 2546]], shaft: [18500, 19000], top: 500, clouds: 1190, nest: 22420, nestY: 905,
+  tunnel: [16150, 17500], lavaIn: 17560, chicks: [[17800, 2536], [18090, 2470], [18380, 2546]], shaft: [18500, 19000], top: 500, brim: 636, clouds: 1190, nest: 22420, nestY: 905,
   cks: [[300, 1930], [2050, 2160], [3600, 2060], [4560, 2060], [5850, 2060], [7000, 2060], [8620, 1000], [10120, 1000], [11600, 950], [13500, 980], [15850, 860], [17560, 2360]],
   mouths: [[1870, 2352, 'bronto'], [3330, 2352, 'bronto'], [5730, 2226, 'trike'], [13420, 1168, 'trike'], [14960, 1240, 'bronto2']],
   melons: [[1180, 2235], [2820, 2205], [5420, 1985], [13040, 1120], [14430, 1080]],
   floor: [[-900, 1958], [200, 1962], [392, 1960], [440, 1990], [462, 2110], [470, 2420], [540, 2560], [900, 2590], [1010, 2480], [1085, 2384], [1200, 2372], [1280, 2470], [1390, 2590], [2560, 2600], [2690, 2480], [2770, 2362], [2900, 2350], [3000, 2470], [3090, 2590],
     [3760, 2600], [3870, 2450], [3925, 2260], [4010, 2206], [4240, 2204], [4700, 2244], [5060, 2214], [5420, 2262], [5720, 2232], [5960, 2222], [6320, 2170], [6700, 2214], [7100, 2262], [7540, 2232], [7900, 2262], [8130, 2282], [8290, 2210], [8332, 2000], [8344, 1500], [8372, 1250], [8450, 1186], [8700, 1174], [9000, 1236], [9280, 1240], [9420, 1080], [9500, 930], [9620, 896], [9740, 980], [9850, 1180],
     [10200, 1302], [10640, 1300], [10900, 1290], [11000, 960], [11070, 780], [11200, 742], [11320, 840], [11420, 1100], [11700, 1290], [12300, 1316], [12900, 1300], [13220, 1212], [13500, 1164], [13800, 1172], [14200, 1262], [14700, 1244], [15300, 1300], [15640, 1200], [15880, 1040], [16060, 980], [16200, 1010], [16420, 1140],
-    [16700, 1420], [16960, 1760], [17190, 2110], [17350, 2440], [17470, 2690], [17640, 2760], [18900, 2760], [19010, 2600], [19020, 2000], [19000, 1300], [19010, 760], [19040, 560], [19130, 512], [19300, 580], [19600, 860], [19900, 1300], [20100, 1700], [21760, 1700], [21880, 1300], [21960, 1010], [22060, 920], [22300, 902], [23500, 905]],
+    [16700, 1420], [16960, 1760], [17190, 2110], [17350, 2440], [17470, 2690], [17640, 2760], [18900, 2760], [19010, 2600], [19020, 2000], [19016, 1790], [18930, 1752], [18832, 1726], [18810, 1690], [18900, 1666], [19008, 1636], [19000, 1300], [19004, 1190], [18936, 1154], [18832, 1132], [18800, 1094], [18890, 1072], [19004, 1040], [19010, 760], [19040, 560], [19130, 512], [19300, 580], [19600, 860], [19900, 1300], [20100, 1700], [21760, 1700], [21880, 1300], [21960, 1010], [22060, 920], [22300, 902], [23500, 905]],
   roof: [[3986, 700], [3990, 1500], [4004, 1800], [4060, 1880], [4300, 1868], [4700, 1846], [5060, 1862], [5300, 1896], [5700, 1874], [6000, 1812], [6320, 1770], [6700, 1838], [7000, 1890], [7300, 1882], [7540, 1866], [7800, 1846], [7900, 1770], [7930, 1500], [7918, 1200], [7892, 1010], [7840, 960]],
-  cone: [[16330, 806], [16420, 830], [16620, 1000], [16860, 1280], [17110, 1620], [17330, 1980], [17480, 2170], [17680, 2220], [18220, 2214], [18420, 2130], [18492, 1960], [18504, 1500], [18480, 1000], [18486, 700], [18450, 560], [18300, 516], [17800, 560], [17300, 624], [16800, 690], [16440, 742]],
-  lumps: [[[17728, 2760], [17752, 2590], [17786, 2552], [17826, 2556], [17850, 2610], [17874, 2760]], [[18010, 2760], [18040, 2540], [18072, 2486], [18112, 2490], [18140, 2560], [18170, 2760]], [[18310, 2760], [18334, 2600], [18364, 2562], [18404, 2568], [18424, 2620], [18446, 2760]],
-    [[18470, 2010], [18560, 1980], [18660, 1996], [18690, 2030], [18600, 2060], [18480, 2070]], [[19040, 1690], [18900, 1664], [18810, 1690], [18830, 1726], [18930, 1752], [19040, 1760]], [[18460, 1390], [18600, 1364], [18690, 1392], [18664, 1430], [18560, 1456], [18460, 1460]], [[19040, 1090], [18890, 1070], [18800, 1096], [18830, 1134], [18940, 1156], [19040, 1160]]],
+  cone: [[16330, 806], [16420, 830], [16620, 1000], [16860, 1280], [17110, 1620], [17330, 1980], [17480, 2170], [17680, 2220], [18220, 2214], [18420, 2130], [18482, 2098], [18600, 2060], [18690, 2028], [18664, 1994], [18560, 1980], [18496, 1950], [18504, 1700], [18498, 1486], [18570, 1454], [18664, 1426], [18690, 1390], [18600, 1366], [18492, 1342], [18480, 1000], [18486, 700], [18450, 560], [18300, 516], [17800, 560], [17300, 624], [16800, 690], [16440, 742]],
+  lumps: [[[17728, 2760], [17752, 2590], [17786, 2552], [17826, 2556], [17850, 2610], [17874, 2760]], [[18010, 2760], [18040, 2540], [18072, 2486], [18112, 2490], [18140, 2560], [18170, 2760]], [[18310, 2760], [18334, 2600], [18364, 2562], [18404, 2568], [18424, 2620], [18446, 2760]]],
   // the ground's colours, from place to place
   zone(x, y) { return x < 3900 ? 'lake' : x < 8360 && y > 1300 ? 'cave' : x < 13300 ? 'storm' : x < 16150 || y < 860 && x < 18200 ? 'red' : x < 19400 ? 'fire' : 'home'; },
   pals: {
@@ -106,7 +105,7 @@ MODES.ptero = {
   },
   land() {
     if (this._land) return this._land; const E = PTX, z = (x, y) => E.pals[E.zone(x, y)], green = (leaf, trunk) => ({ leaf, trunk });
-    return (this._land = DPEN.ground(Crag.make({
+    this._land = DPEN.ground(Crag.make({
       key: 'ptero', floor: E.floor, roof: E.roof, rocks: [E.cone, ...E.lumps], wob: 7, zoom: 1.2, seed: 14, pal: z,
       // (what grows is World 14's own: js/levels/world14/dino-ground.js)
       get grow() {
@@ -115,7 +114,9 @@ MODES.ptero = {
           { every: 74, up: 0.7, from: 1040, to: 2960, y0: 2300, y1: 2398, box: 220, stand: true, behind: true, s: [120, 190], paint: (c, s, R) => (R() < 0.5 ? QB.tree(c, 0, 8, s, { leaf: '#6d8a42', trunk: '#7a6048' }, R.int(1, 99), 'palm') : R() < 0.5 ? DPEN.cycad(c, 0, 6, s * 0.55, { leaf: '#66803e' }, R.int(1, 99)) : DPEN.horsetail(c, 0, 5, s * 0.7, {}, R.int(1, 99))) },
           ...on('cave', { from: 4000, to: 8300, y0: 1600 }), ...on('drips', { from: 4000, to: 7880, y0: 1300 }), ...on('storm', { from: 8380, to: 13400, y1: 1400 }), ...on('red', { from: 13400, to: 18300, y1: 1330 }), ...on('teeth', { from: 16300, to: 18500, y0: 900 }), ...on('home', { from: 21980, to: 23500, y1: 960 })];
       },
-    }), (x, y) => E.zone(x, y)));
+    }), (x, y) => E.zone(x, y));
+    // (the height of the ground at a place: that of the ground, not of a ledge above it)
+    this._land.floor = this._land.floor.filter(p => !(p[0] > 18780 && p[0] < 18990 && p[1] < 1900 && p[1] > 1000)); return this._land;
   },
   thing(st, k, x, y) { const q = { k, m: 'hang', x, y, x0: x, y0: y, vx: 0, vy: 0, r: k === 'glow' ? 15 : 17, rot: 0, t: 0, len: 60 }; st.T.push(q); return q; },
   place(st) { const q = st.P, b = st.B, [p, o] = G.players; Object.assign(p, { x: q.x - 11, y: q.y - 40, vx: q.vx, vy: q.vy, grounded: true, face: q.face }); Object.assign(o, { x: b.x - 11, y: b.y - 13, vx: q.vx, vy: q.vy, grounded: true }); },
@@ -310,6 +311,7 @@ Object.assign(MODES.ptero, {
       if (q.y + 24 > v.y) this.fail(st, 'Too hot!'); else if (b.y + 12 > v.y) { if (this.hurt(st, 'Hot feet!', 0, -300)) { b.Lt = PTX.Lmin; Sfx.play('ptBurn'); } q.vy = Math.min(q.vy, -60); }
     }
     if (st.phase === 'rise' && q.y < E.top + 60) { st.phase = 'burst'; st.end = 0; st.inv = 4; Object.assign(q, { vx: 560, vy: -640, stun: 0 }); Sfx.play('ptBlast'); Sfx.play('roundWin'); Lumen.flash('#ffd08a', 0.9); fxShake(1); st.shake = 1; FX.boom(q.x, q.y + 60, 3); this.word('WHOOOSH!', q.x, q.y - 90, '#ffe27a', 44); st.surge = null; st.bombs = []; this.slow(st, 0.9); st.told.out = 1; DINO.toScene('dinodusk'); this.look('home'); }
+    if (st.phase === 'burst' || st.phase === 'home') st.lava.y += (E.brim - st.lava.y) * Math.min(1, dt * 5);
     if (st.phase === 'burst') { st.end += dt; st.fx += 260; q.vy = Math.max(q.vy, -640); if (st.end > 1.5 && q.x > 19100) { st.phase = 'home'; HUD.chapter('Homeward', 'Over the clouds'); } }
     // the clouds are soft
     if (q.x > 19080 && q.x < 21950 && q.y > E.clouds - 26) { q.y = E.clouds - 26; if (q.vy > 0) { q.vy = -390; Sfx.play('egBoing'); FX.smoke(q.x, E.clouds, 9, 'rgba(255,236,214,0.85)', 20); } } if (b.x > 19080 && b.x < 21950 && b.y > E.clouds - 4 && Math.random() < dt * 30) FX.smoke(b.x, E.clouds, 1, 'rgba(255,236,214,0.7)', 12);
@@ -367,7 +369,7 @@ Object.assign(MODES.ptero, {
     P('back', 30, 1966, [-90, -120, 90, 30], 'stone', c => DPEN.petro(c));
     P('back', E.nest, E.nestY - 10, [-190, -70, 190, 90], 'nest0', c => DPEN.nest(c, 300, { part: -1 })); P('front', E.nest, E.nestY - 10, [-190, -50, 190, 110], 'nest1', c => DPEN.nest(c, 300, { part: 1 }));
     // the palms the fruit hangs from
-    for (const [x, y] of E.melons) { const g = st.land.y(x + 40), red = x > 13000; P('back', x + 40, g + 8, [-210, y - g - 220, 170, 40], 'palm' + x, c => DPEN.fruitPalm(c, -34, y - g - 84, 116, red ? '#948f46' : '#6d8a42', x)); }
+    for (const [x, y] of E.melons) if (E.zone(x, y) !== 'cave') { const g = st.land.y(x + 40), red = x > 13000; P('back', x + 40, g + 8, [-210, y - g - 220, 170, 40], 'palm' + x, c => DPEN.fruitPalm(c, -34, y - g - 84, 116, red ? '#948f46' : '#6d8a42', x)); }
     // the crack the log sits in, overgrown, and the lip the river comes over
     const [lx, ly] = E.log; P('mid', lx + 16, ly, [-60, -80, 70, 90], 'crack', c => { for (const [x, y, s, k] of [[4, -30, 30, 1], [26, -40, 26, 2], [6, 46, 32, 4], [30, 56, 26, 5]]) QB.rock(c, x, y, s, { mid: '#5f7078', moss: y < 0 ? '#5f7f58' : undefined }, k); for (const [x, y, s, k] of [[-4, -30, 26, 3], [14, -46, 22, 4], [-2, 42, 20, 6], [18, 52, 24, 7]]) QB.fern(c, x, y, s, { leaf: k & 1 ? '#5f7f4c' : '#4f7050' }, k); });
     P('front', E.fall[1] - 30, 712, [-130, -50, 90, 40], 'lip', c => { for (const [x, y, s, k] of [[-104, 18, 34, 7], [58, 6, 44, 8], [30, 16, 30, 9]]) QB.rock(c, x, y, s, { mid: '#7d827d', moss: '#6d8a42' }, k); });
@@ -383,6 +385,8 @@ Object.assign(MODES.ptero, {
   },
   draw() {
     const st = G.mst; if (!st.P) return; DINO.fade(); const E = PTX, t = G.clock, V = Cam.view(), X0 = V.x, X1 = V.x + V.w, Y0 = V.y, Y1 = V.y + V.h, q = st.P, b = st.B, L = st.land; ctx.save();
+    // the far wall of the crater: once they are out, the sky is behind it (painted ahead, while they still climb)
+    if (st.phase === 'rise' || st.told.out && X0 < 19060 && X1 > 18460) { const cr = this.sp('crater', 640, 620, 320, 80, c => DPEN.crater(c, 620, 530, 6)); if (st.told.out) { ctx.fillStyle = '#4a1c16'; ctx.fillRect(18470, E.brim + 380, 570, 1700); blitSprite(cr, 18752, E.brim - 30); } }
     // the lava, behind the rock
     if (X1 > 17100 && X0 < 19100 && Y1 > st.lava.y - 40) { const y = st.lava.y, a = Math.max(X0 - 10, 17300), z = Math.min(X1 + 10, 19060); DPEN.pond(17300, 19060, y, 900, 'lava'); for (let i = 0; i < 9; i++) { const u = (t * 0.42 + i * 0.37) % 1, x = 17480 + (i * 397) % 1540; if (x < X0 - 60 || x > X1 + 60) continue; if (u < 0.3) DPEN.flame(x, y + 6, 22, 60 * Math.sin(u / 0.3 * 3.14), t, { seed: i }); QWater.foam(x + Math.sin(i + t) * 10, y - 8 - u * 150, 7 + u * 20, i, DPEN.ASH, 0.5 * (1 - u), u * 2 + i); } for (let x = Math.ceil(a / 230) * 230; x < z; x += 230) Lumen.lamp(x, y - 10, 300, '#ff8a3c', 0.85); Lumen.warp(a, y - 260, z - a, 260, 0.6, 'heat'); }
     // the fire that chases them down the tunnel: rolling smoke with flames in front of it
@@ -392,7 +396,7 @@ Object.assign(MODES.ptero, {
     if (X1 > 7880 && X0 < 8380 && Y1 > 950) { const [a0, a1, a2, a3] = E.chimney, S = []; for (let i = 0; i < 26; i++) { const u = (t * 0.55 + i / 26) % 1, y = a3 + 30 - u * (a3 - a2 + 160); if (y < Y0 - 90 || y > Y1 + 90) continue; QWater.foam((a0 + a1) / 2 + Math.sin(i * 2.4 + u * 7) * 120, y, 24 + u * 40, i, DPEN.STEAM, 0.5 * Math.sin(u * 3.14), u * 1.4 + i); } for (let i = 0; i < 12; i++) { const u = (t * 1.3 + i * 0.29) % 1, y = a3 - u * (a3 - a2), x = a0 + 30 + (i * 61) % 350; if (y > Y0 - 90 && y < Y1 + 90) S.push([x, y + 74, x + 5, y + 36, x - 2, y]); } DPEN.gust(S, '#fbf8ea', 0.75, 2.6); }
     for (const [a, z, y0, y1] of E.thermals) if (z > X0 && a < X1) { const S = []; for (let i = 0; i < 12; i++) { const u = (t * 0.3 + i / 12) % 1, y = y1 - u * (y1 - y0), x = a + 16 + (i * 73) % (z - a - 32), w = Math.sin(u * 5 + i) * 12; S.push([x, y + 86, x + w, y + 44, x - w * 0.6, y]); } DPEN.gust(S, '#f7ecc4', 0.5, 2); DPEN.bare(c => { for (let i = 0; i < 16; i++) { const u = (t * 0.42 + i / 16) % 1, y = y1 - u * (y1 - y0), x = (a + z) / 2 + Math.sin(u * 9 + i * 2) * (z - a) * 0.4, sp = this.sp('blow' + i % 3, 34, 24, 4, 12, q => QB.leaf(q, 0, 0, 22, 0, ['#c9a24a', '#8f9a4e', '#b8743f'][i % 3])); c.save(); c.translate(x, y); c.rotate(t * 3 + i); blitSprite(sp, 0, 0); c.restore(); } }); }
     // crystals
-    for (const g of st.gems) if (Cam.see(g.x, g.y, 140)) { ctx.save(); ctx.translate(g.x, g.y); if (g.up) ctx.scale(1, -1); ctx.globalAlpha = 0.62 + 0.38 * g.lit; const k = 1 + 0.12 * Math.sin(Math.min(1, g.lit) * 3.14); ctx.scale(k, k); blitSprite(this.sp('gem' + g.i, 130, 110, 65, 92, c => DPEN.crystal(c, 0, 0, g.s * 1.2, g.col, g.i + 4)), 0, 0); ctx.restore(); if (g.lit > 0) Lumen.lamp(g.x, g.y + (g.up ? 1 : -1) * g.s * 0.6, 210, g.col, 0.95 * g.lit * (0.9 + 0.1 * Math.sin(t * 2 + g.i))); }
+    for (const g of st.gems) if (Cam.see(g.x, g.y, 140)) { ctx.save(); ctx.translate(g.x, g.y - (g.up ? 9 : 0)); if (g.up) ctx.scale(1, -1); ctx.globalAlpha = 0.62 + 0.38 * g.lit; const k = 1 + 0.12 * Math.sin(Math.min(1, g.lit) * 3.14); ctx.scale(k, k); blitSprite(this.sp('gem' + g.i, 130, 110, 65, 92, c => DPEN.crystal(c, 0, 0, g.s * 1.2, g.col, g.i + 4, g.up ? { stone: 0 } : {})), 0, 0); ctx.restore(); if (g.lit > 0) Lumen.lamp(g.x, g.y + (g.up ? 1 : -1) * g.s * 0.6, 210, g.col, 0.95 * g.lit * (0.9 + 0.1 * Math.sin(t * 2 + g.i))); }
     for (const a of st.bats) if (Math.abs(a.x - q.x) < 1100 && a.t < 4) for (let i = 0; i < 9; i++) { const u = Math.max(0, a.t - i * 0.06), x = a.x + (i - 4) * 17 + (a.t < 0 ? 0 : -u * (120 + i * 26)), y = a.y + (i % 3) * 7 + (a.t < 0 ? 6 : 60 * Math.sin(u * 3 + i) * Math.min(1, u * 2) + u * 36); ctx.save(); ctx.translate(x, y); if (a.t < 0) ctx.scale(0.5, -1); blitSprite(this.sp('bat' + (a.t < 0 ? 0 : Math.round(Math.sin(t * 22 + i) * 3) + 4), 48, 36, 24, 19, c => DPEN.bat(c, a.t < 0 ? -0.4 : Math.round(Math.sin(t * 22 + i) * 3) / 3)), 0, 0); ctx.restore(); }
     for (const w of st.walls) if (w.x + 60 > X0 && w.x - 60 < X1) for (const r of w.R) blitSprite(this.sp('rock' + r.s, 170, 150, 85, 75, c => DPEN.keystone(c, 53, r.s)), w.x + (r.s % 5 - 2) * 4, r.y);
     this.friends(st, t);
@@ -431,7 +435,7 @@ Object.assign(MODES.ptero, {
       if (!m.fed) { const y = m.y - 116 + Math.sin(t * 2.4 + m.x) * 4, k = 0.86 + 0.14 * m.open; ctx.save(); ctx.translate(m.x + 46, y); ctx.scale(k, k); blitSprite(this.sp('bub', 90, 100, 40, 38, c => DPEN.thought(c, q => DPEN.fruit(q, 'melon'))), 0, 0); ctx.restore(); } }
   },
   fruit(st, h, t) {
-    if (h.m === 'hang') { const sw = Math.sin(t * 1.6 + h.x) * 5; if (h.k === 'glow') { const y0 = st.land.top(h.x) - 8; DPEN.rope([h.x - 3, y0, h.x + 7, y0 + (h.y - y0) * 0.35, h.x - 5, y0 + (h.y - y0) * 0.7, h.x + sw, h.y - 20], 3, { leaf: 20, t, col: '#5f8f6a' }); } else DPEN.rope([h.x + 2, h.y - 72, h.x + 1, h.y - 44, h.x + sw, h.y - 20], 2.6, {}); ctx.save(); ctx.translate(h.x + sw, h.y); } else { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); }
+    if (h.m === 'hang') { const sw = Math.sin(t * 1.6 + h.x) * 5; if (h.k === 'glow' || PTX.zone(h.x, h.y) === 'cave') { const y0 = st.land.top(h.x) - 8; DPEN.rope([h.x - 3, y0, h.x + 7, y0 + (h.y - y0) * 0.35, h.x - 5, y0 + (h.y - y0) * 0.7, h.x + sw, h.y - 20], 3, { leaf: 20, t, col: '#5f8f6a' }); } else DPEN.rope([h.x + 2, h.y - 72, h.x + 1, h.y - 44, h.x + sw, h.y - 20], 2.6, {}); ctx.save(); ctx.translate(h.x + sw, h.y); } else { ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); }
     blitSprite(this.sp('fr' + h.k, 64, 66, 32, 38, c => DPEN.fruit(c, h.k)), 0, 0); ctx.restore(); if (h.k === 'glow') Lumen.lamp(h.x, h.y, h.m === 'held' ? 330 : 220, '#a8ffd8', h.m === 'held' ? 1.25 : 0.8);
   },
   chick(st, c, t) {
@@ -479,8 +483,8 @@ Object.assign(MODES.ptero, {
       const a = Math.atan2(m.vy, m.vx), k = m.r / 18; DPEN.flame(m.x + Math.cos(a) * 12, m.y + Math.sin(a) * 12, 46 * k, 104 * k, t * 1.4, { turn: a - 1.5708, seed: m.s }); ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(t * 6 + m.s); ctx.scale(k, k); blitSprite(this.sp('fire' + m.s % 3, 60, 60, 30, 30, c => DPEN.fireRock(c, 19, m.s % 3)), 0, 0); ctx.restore(); Lumen.lamp(m.x, m.y, 210, '#ff9a4a', 0.95); }
     // the mountain goes up
     if ((st.phase === 'burst' || st.phase === 'home') && V.x < 19300) {
-      const u = st.phase === 'burst' ? Math.min(1, st.end * 3) : 1, X = 18752, y = 640, h = 760 * u; for (let i = 0; i < 14; i++) { const v = (t * 0.2 + i / 14) % 1; QWater.foam(X + Math.sin(i * 2.3) * (90 + 240 * v), y - h * (0.35 + v * 0.95), 70 + v * 120, i, DPEN.ASH, Math.min(1, v * 5) * (1 - v) * 1.2 * u, i + t * 0.2); }
-      DPEN.jet(X, y - h, y + 60, 250 * u + 20, t, DPEN.FIRE); for (let i = 0; i < 22; i++) { const v = (t * 0.55 + i * 0.077) % 1, a = -1.57 + (((i * 37) % 41) / 41 - 0.5) * 2, r = 300 + (i * 53) % 460, bx = X + Math.cos(a) * r * v * 1.6, by = y - h * 0.8 + Math.sin(a) * r * v + 900 * v * v; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - v) * 3); ctx.translate(bx, by); ctx.rotate(t * 3 + i); ctx.scale(0.4 + (i % 4) * 0.14, 0.4 + (i % 4) * 0.14); blitSprite(this.sp('fire' + i % 3, 60, 60, 30, 30, c => DPEN.fireRock(c, 19, i % 3)), 0, 0); ctx.restore(); }
+      const u = st.phase === 'burst' ? Math.min(1, st.end * 3) : 1, X = 18752, y = Math.min(st.lava.y, PTX.brim + 30), h = 760 * u; for (let i = 0; i < 14; i++) { const v = (t * 0.2 + i / 14) % 1; QWater.foam(X + Math.sin(i * 2.3) * (90 + 240 * v), y - h * (0.35 + v * 0.95), 70 + v * 120, i, DPEN.ASH, Math.min(1, v * 5) * (1 - v) * 1.2 * u, i + t * 0.2); }
+      DPEN.eruption(X, y + 16, h, 300, t); for (let i = 0; i < 22; i++) { const v = (t * 0.55 + i * 0.077) % 1, a = -1.57 + (((i * 37) % 41) / 41 - 0.5) * 2, r = 300 + (i * 53) % 460, bx = X + Math.cos(a) * r * v * 1.6, by = y - h * 0.8 + Math.sin(a) * r * v + 900 * v * v; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - v) * 3); ctx.translate(bx, by); ctx.rotate(t * 3 + i); ctx.scale(0.4 + (i % 4) * 0.14, 0.4 + (i % 4) * 0.14); blitSprite(this.sp('fire' + i % 3, 60, 60, 30, 30, c => DPEN.fireRock(c, 19, i % 3)), 0, 0); ctx.restore(); }
       for (let i = 0; i < 4; i++) Lumen.lamp(X, y - 60 - i * 170, 460, '#ffa04a', 1.2 * u);
     }
   },

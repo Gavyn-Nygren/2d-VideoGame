@@ -85,5 +85,22 @@ Object.assign(DPEN, {
     // licks that tear off
     for (let i = 0; i < 3; i++) { const u = (t * 1.7 + i / 3 + sd * 0.13) % 1, X = Math.sin(i * 4 + sd + t * 3) * w * 0.34, Y = -h * (0.72 + u * 0.5), s = w * 0.13 * (1 - u); c.fillStyle = i & 1 ? K[2] : K[1]; c.beginPath(); c.moveTo(X, Y + s * 2); c.quadraticCurveTo(X - s * 1.4, Y, X + s * 0.3, Y - s * 2.6); c.quadraticCurveTo(X + s * 1.5, Y, X, Y + s * 2); c.fill(); } c.restore();
   },
+  /* A mountain that goes up: a bundle of flames h high out of a crater w wide, that fans out as it climbs, with drops of
+     lava on their way up and down again. x, y = the middle of the lava it comes out of. */
+  eruption(x, y, h, w, t) {
+    if (h < 8) return; const c = Quill.raw(ctx), k = h / 760;
+    for (const [dx, turn, fw, u, s] of [[-0.3, -0.42, 0.42, 0.56, 3], [0.31, 0.45, 0.42, 0.52, 5], [-0.21, -0.25, 0.52, 0.74, 7], [0.22, 0.24, 0.52, 0.7, 9], [-0.08, -0.1, 0.66, 0.92, 1], [0.09, 0.07, 0.7, 1, 2], [-0.02, 0, 0.5, 0.66, 4]]) this.flame(x + dx * w, y + 12, w * fw, h * u * (0.93 + 0.07 * Math.sin(t * 6 + s * 2)), t * 0.62 + s, { turn: turn + 0.03 * Math.sin(t * 3 + s), seed: s });
+    // drops with a tail behind them, thrown up and falling back
+    const A = [], B = []; for (let i = 0; i < 26; i++) { const v = (t * 0.62 + i / 26 + (i * 13) % 7 * 0.05) % 1, sd = ((i * 29) % 17) / 8.5 - 1, vx = sd * 1.5 * w, vy = -h * (1.7 + 0.12 * (i % 5)), g = h * 3.4, X = x + sd * w * 0.2 + vx * v, Y = y + vy * v + 0.5 * g * v * v; if (Y > y + 6) continue; const sx = vx, sy = vy + g * v, l = Math.hypot(sx, sy) || 1, d = (16 + (i % 4) * 7) * (0.6 + 0.4 * k); (i & 1 ? A : B).push([X - sx / l * d, Y - sy / l * d, X - sx / l * d * 0.5, Y - sy / l * d * 0.5, X, Y]); }
+    const o = { wob: 0, a: 0.05, b: 1, each: true }; Quill.lines(c, A.concat(B), 11, 'rgba(78,20,14,0.85)', o); Quill.lines(c, A, 8, '#d9541f', o); Quill.lines(c, B, 8, '#ee8430', o); Quill.lines(c, A.concat(B), 3.4, '#ffd98a', o);
+    // it boils where it comes out
+    for (let i = 0; i < 9; i++) { const u = (t * 1.1 + i / 9) % 1, q = i / 4 - 1; QWater.foam(x + q * w * 0.42 + Math.sin(i * 5 + t * 2) * 8, y + 4 - Math.sin(u * 3.14) * 26, w * (0.1 + 0.05 * (i % 3)), i, this.FIRE, 1, (i & 1 ? 1 : -1) * u + i); }
+  },
+  // the far wall inside a crater, w wide: a broken rim at 0 with the sky above it, lit by what boils below
+  crater(c, w, h, seed = 1) {
+    const R = Brush.rng(seed), T = [], n = 11; for (let i = 0; i <= n; i++) { const u = i / n, up = 16 + 34 * Math.pow(Math.abs(u - 0.5) * 2, 1.5); T.push([(u - 0.5) * w, -up - R(-9, 13), 1], [(u - 0.5) * w + w / n * R(0.4, 0.6), -up - R(-4, 9), 1]); } T.pop();
+    const P = this.shape([...T, [w / 2, h, 1], [-w / 2, h, 1]]); this.rock(c, P, '#7a4636', { seed, B: 34, W: 60, big: 150, bev: 5, round: 0.2, warm: '#f3b078', cool: '#2a141a', tints: ['#8a5240', '#653a30', '#94604a'] });
+    const q = Quill.cut(c, P), g = q.createLinearGradient(0, -50, 0, h * 0.5); g.addColorStop(0, 'rgba(255,206,150,0.22)'); g.addColorStop(0.12, 'rgba(60,20,22,0.1)'); g.addColorStop(0.3, 'rgba(70,20,16,0.5)'); g.addColorStop(1, 'rgba(120,34,14,0.75)'); q.fillStyle = g; q.fillRect(-w / 2, -60, w, h + 60); for (const e of [-1, 1]) { const g2 = q.createLinearGradient(e * w / 2, 0, e * w * 0.24, 0); g2.addColorStop(0, 'rgba(24,8,14,0.6)'); g2.addColorStop(1, 'rgba(24,8,14,0)'); q.fillStyle = g2; q.fillRect(e < 0 ? -w / 2 : w * 0.24, -60, w * 0.26, h + 60); } Quill.glue(q);
+  },
   gust(L, col, a = 0.7, w = 2) { const c = Quill.raw(ctx); Quill.lines(c, L, w * 1.9, rgbaOf('#26324a', a * 0.28), { smooth: true, wob: 0, a: 0.5, b: 0.5, each: true }); Quill.lines(c, L, w, rgbaOf(col, a), { smooth: true, wob: 0, a: 0.5, b: 0.5, each: true }); },
 });

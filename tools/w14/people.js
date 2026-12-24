@@ -143,7 +143,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
       }
     }
     const n = Math.round(t * 60);
-    window.__draw = n % 20 === 0;
+    window.__draw = n % (code === '14-4' ? 60 : 24) === 0;
     now += 1000 / 60;
     window.__tick(now);
     t += 1 / 60;
@@ -238,7 +238,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course 
   });
   await page.goto('file://' + path.resolve(__dirname, '../..') + '/index.html');
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G, null, { polling: 100 });
-  await page.evaluate(() => { const r = render; render = dt => { if (window.__draw) r(dt); }; Music.tick = () => {}; }); // (the music's clock would make every run different)
+  await page.evaluate(() => { const r = render; let owed = 0; render = dt => { owed += dt; if (window.__draw) { r(owed); owed = 0; } }; Music.tick = () => {}; }); // (the music's clock would make every run different)
   let bad = 0, n = 0;
   for (const code of codes) for (const seed of list('seeds', '1').map(Number)) for (const style of list('styles', 'good,slow,wander,rush,late,masher')) for (const who of list('who', 'pip,bo')) {
     errs = [];
