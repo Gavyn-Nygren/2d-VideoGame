@@ -78,6 +78,7 @@ const Backdrop = {
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
+      if (Painters.on && Painters.tasks.has('B|' + k + '|sky')) continue; // (the painters in the background have it on their list)
       this._warmed[k] = performance.now(); this.job = this.begin(n, k); return;
     }
   },

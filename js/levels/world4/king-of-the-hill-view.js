@@ -336,7 +336,7 @@ Object.assign(MODES.koth, {
     for (const p of G.players) { const s = st.pl[p.id]; if (G.match && G.match.end && G.match.end.winner === p.id) { p.pose = 'cheer'; p.mood = 'happy'; } else { p.pose = null; p.mood = s.hot > 0 || s.hurt < 0.6 ? 'scared' : s.hold >= KOTH.tapT ? 'fierce' : null; } }
   },
   drawTop() {
-    const st = G.mst; if (!st.pl) return; for (const p of G.players) if (p.alive) kothDrawFighter(p, st.pl[p.id], st);
+    const st = G.mst; if (!st.pl) return; W4.scout(this, st2 => KothArt.later(st2)); for (const p of G.players) if (p.alive) kothDrawFighter(p, st.pl[p.id], st);
     for (const q of st.stars) { ctx.save(); ctx.globalAlpha = clamp((q.life - q.t) / 0.3, 0, 1); ctx.translate(q.x, q.y); ctx.rotate(q.rot); kothStarPath(0, 0, 7.4, 3.2); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); }
     Pools.draw(); if (Quill.on()) KothArt.lava(); const t = G.clock, v = Cam.view(); for (const q of st.bombs) { if (Quill.on()) { KothArt.bombLive(q); continue; } const k = q.t / KOTH_EV.bomb.warn, x = q.x + 150 * k, y = q.y - 560 * k; Lumen.lamp(x, y, 130, '#ff8a3c', 0.8); for (let i = 5; i >= 0; i--) { ctx.fillStyle = ['#fff0a8', '#ffc45a', '#ff8a3c', '#e8503a', '#8a3040', '#4a2434'][i]; ctx.globalAlpha = 1 - i * 0.15; circle(x + i * 7, y - i * 24, 13 - i * 1.6); ctx.fill(); } ctx.globalAlpha = 1; ctx.fillStyle = '#4a2030'; circle(x, y, 12); ctx.fill(); ctx.fillStyle = '#ff9a4a'; circle(x - 2, y - 2, 6); ctx.fill(); }
     // what the air carries: petals, seeds, sparks, fireflies, ash

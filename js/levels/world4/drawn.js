@@ -8,6 +8,7 @@
      W4.loop(q), W4.tube(c, q, w0, w1, col, o)   a closed smooth shape through points; a limb, rope or trunk along a curve, shaded
      W4.rope(c, q, w, col)      a twisted rope along points
      W4.look(dt)                which way the players look: no flicker when they brake or step back a little
+     W4.scout(mode, later) shows the background painters all five places of a level and what comes later in a round
      W4.slab(c, x, y, w, h, col, seed, o)        one dressed stone or board end with worn corners, light on its top
    All painters take the plain context and colours as they are (Quill.pens). */
 'use strict';
@@ -16,11 +17,29 @@ WORLDS[3].kits = ['backdrops/world1-drawn.js'];   // its skies and hills are dra
 const W4_TEAM = [['#cf5a34', '#eeb079', '#8c3420', '#3f1814'], ['#3f70ae', '#a9c6de', '#274a80', '#14264a']];   // [mid, light, dark, deep]
 const W4 = {
   ink: '#2a1f1a',
+  // The background painters (js/painters.js) list what the level's hooks draw at the start: round 1's place. Here they see
+  // the other rounds as well, the crowd as it walks, sits and cheers, and what comes later: `later(st, n)` sets up, or draws, what
+  // only shows in the course of round n.
+  // Without this the page painted every new place itself: play stood still for up to a second.
+  // (drawTop calls it; only a painter gets past the first line)
+  scout(mode, later) {
+    if (!Quill.scouting || !Painters.on || this._seen === G.level) return; this._seen = G.level;
+    const st = G.mst, M = G.match, was = [Cam.x, Cam.y, Cam.z, G.clock, M.phase, M.end], wide = W / Cam.cfg.min, at = (x, y) => ({ x, y, s: 1, on: true });
+    for (let n = 1; n <= 5; n++) {
+      mode.resetRound(n, { first: n === 1, wins: [0, 0] }); M.phase = 'live'; M.end = null; Cam.y = 0; Cam.z = Cam.cfg.min;
+      if (!mode.backdrop) Backdrop.draw(G.level.def.scenes[n - 1]);
+      for (const won of [[0, 0], [1, 1]]) { st.fans = st.look = won; if (won[0]) { later(st, n); st.fans = st.look = won; } for (let x = 0; x < Cam.mapW(); x += wide) { Cam.x = x; for (const h of ['backdrop', 'back', 'draw', 'drawTop']) drawHook(h); } }
+      // what lives in the backdrop is only drawn once its layer is there: here as it walks and sits (even i) and cheers (odd i)
+      const S = Backdrop.def(G.level.def.scenes[n - 1]);
+      for (let i = 0; i < 40; i++) { const t = i * 0.37; st.fans = st.look = i & 1 ? [1, 1] : [0, 0]; if (S.liveSky) S.liveSky(t); if (S.live) S.layers.forEach((L, k) => Quill.live(() => S.live(t, k, at))); }
+    }
+    [Cam.x, Cam.y, Cam.z, G.clock, M.phase, M.end] = was; mode.resetRound(1, { first: true, wins: [0, 0] });
+  },
   // which way the players look, where it is only for the eye (4-3, 4-4; call it in step). In the air you look where you fly:
   // pressing the other way to land short is no turn. The computer also takes a short step back (to stand right for a jump
   // or a hit) without turning round for it
   look(dt) {
-    const L = G.mst.look || (G.mst.look = { dir: [0, 0], t: [0, 0] });
+    const L = G.mst.eyes || (G.mst.eyes = { dir: [0, 0], t: [0, 0] });
     for (const p of G.players) {
       const k = p.id, fly = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : p.face;
       if (!cpuOn(k)) { if (!p.grounded) p.face = fly; continue; }

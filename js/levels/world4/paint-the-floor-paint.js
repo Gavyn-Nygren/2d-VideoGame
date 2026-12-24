@@ -47,6 +47,12 @@ const ptfArt = (st, fi, what) => { const w = st.cols * T, h = st.rows * T; retur
 function ptfSharp() { const k = clamp(Math.round(canvas.width / W * 4) / 4, 1.5, 2.25); if (k !== PTF_K) { PTF_K = k; ptfTmp.width = ptfTmp.height = Math.ceil(560 * k); } }
 // a painter looks through the level (js/painter-worker.js): these are the pictures it will need
 function ptfScout(st) { ptfSharp(); const n = st.floors.length, one = i => { ptfArt(st, i, 'wall'); ptfArt(st, i, 'solid'); }; one(st.floorI); for (const kind in PTF_KINDS) for (let v = 0; v < PTF_KINDS[kind]; v++) for (let k = 0; k < 4; k++) ptfShape(kind, v, k); for (let i = 1; i < n; i++) one((st.floorI + i) % n); }
+// (and W4.scout shows them the small things of every place, and those that only show in the course of a round)
+function ptfLater(st) {
+  const P = st.floor.paint, c = G.clock; for (let i = 0; i < 6; i++) { if (P.behind) P.behind(st, c + i * 0.7); if (i) ptfDigitArt(i); ptfCatArt(i & 1, i % 3); }
+  ptfTubeArt(1); for (const k of [-1, 0, 1]) ptfRollerArt(k); if (st.bell) { st.bell.cool = 1; ptfBell(st.bell, c); st.bell.cool = 0; ptfBell(st.bell, c); }
+  const s = G.level.spawns[0]; st.bucket = { x: s.x, y: s.y, t: 0 }; ptfBucketShow(st, c); st.bucket = null;
+}
 // the round's place, all white again. false: it is still being painted
 function ptfOpen(st) {
   ptfSharp(); const fi = st.floorI, w = st.cols * T, h = st.rows * T; if (st.inkN !== lostN || st.inkK !== PTF_K) { st.arts = {}; st.nightOf = -1; }
@@ -75,7 +81,8 @@ function ptfStamp(st, S, m) { // false: its shape is still being painted
 }
 function ptfWork(st, dt) { // once a drawn frame: new marks, running drips
   if (st.log && (st.inkN !== lostN || st.inkK !== PTF_K)) { st.again = st.log.concat(st.marks); if (!ptfOpen(st)) return; } // (js/core.js: the pictures were wiped, so the round's paint goes on again)
-  for (let n = st.marks.length > 300 ? -100 : 0; st.marks.length && n < 26; n++) { const m = st.marks[0], S = st.S[m.s]; if (m.kind !== 'wash' && !ptfStamp(st, S, m)) break; st.marks.shift(); if (st.log) st.log.push(m); if (m.kind === 'wash') { ptfWipe(S, m); continue; } if (m.kind !== 'smear' && m.r > 12) for (let i = 0, q = m.r > 40 ? 4 : m.r > 20 ? 2 : 1; i < q; i++) if (Math.random() < 0.8) { const x = m.x + (Math.random() - 0.5) * m.r * 1.3; ptfDrip(st, m.s, x, m.y + m.r * (0.2 + Math.random() * 0.3), m.r * (0.7 + Math.random() * 1.6), 2.4 + Math.random() * Math.min(4.5, m.r * 0.09), m.k); } }
+  // (a big splash is spread over a few frames where drawing is slow)
+  const t0 = performance.now(), all = st.marks.length > 300; for (let n = all ? -100 : 0; st.marks.length && n < 26 && (all || n < 3 || performance.now() - t0 < 7); n++) { const m = st.marks[0], S = st.S[m.s]; if (m.kind !== 'wash' && !ptfStamp(st, S, m)) break; st.marks.shift(); if (st.log) st.log.push(m); if (m.kind === 'wash') { ptfWipe(S, m); continue; } if (m.kind !== 'smear' && m.r > 12) for (let i = 0, q = m.r > 40 ? 4 : m.r > 20 ? 2 : 1; i < q; i++) if (Math.random() < 0.8) { const x = m.x + (Math.random() - 0.5) * m.r * 1.3; ptfDrip(st, m.s, x, m.y + m.r * (0.2 + Math.random() * 0.3), m.r * (0.7 + Math.random() * 1.6), 2.4 + Math.random() * Math.min(4.5, m.r * 0.09), m.k); } }
   for (let i = st.drips.length - 1; i >= 0; i--) {
     const q = st.drips[i], S = st.S[q.s]; if (!ptfAt(S, q.x, q.y)) { st.drips.splice(i, 1); continue; } const left = q.y1 - q.y, ny = q.y + Math.min(left, q.v * dt * clamp(left / 26, 0.16, 1)), lum = ptfAt(S, q.x, ny + q.w * 0.5), end = !lum || left < 0.4, ki = q.k + (q.s === 0 && !S.glow ? 2 : 0);
     for (const c of [S.c, S.glow ? S.g : null]) { // (the ink on both edges, the paint between them; a drop hangs at the end)

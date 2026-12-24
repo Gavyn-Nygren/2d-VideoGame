@@ -281,5 +281,10 @@ Object.assign(KothArt, {
       Quill.bare(() => { for (let i = 0; i < n; i++) { const h = hash(i, 77 + Math.round(q.x)), u = dpModK(t * (0.3 + h % 5 * 0.05) + (h >>> 6) % 10 / 10, 1), X = q.x + 14 + (h >>> 3) % Math.max(1, Math.round(q.w - 28)), r = 3 + (h >>> 9) % 5; if (u < 0.7) { ctx.fillStyle = '#e8803a'; ctx.strokeStyle = '#4a1a12'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(X, q.y + 3, r * u / 0.7, 3.1416, 0); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ffe6ac'; ctx.beginPath(); ctx.arc(X + r * 0.25, q.y + 3 - r * u * 0.8, r * 0.18, 0, 6.3); ctx.fill(); } else for (const s of [-1, 0, 1]) { const v = (u - 0.7) / 0.3; ctx.fillStyle = '#f2a04a'; ctx.globalAlpha = 1 - v; ctx.beginPath(); ctx.arc(X + s * v * 9, q.y - Math.sin(v * 3.1) * (9 + s * s * -3), 1.5, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1; } } }); ctx.restore(); }
   },
   bombLive(q) { const k = q.t / KOTH_EV.bomb.warn, x = q.x + 150 * k, y = q.y - 560 * k; Lumen.lamp(x, y, 130, '#ff8a3c', 0.7); for (let i = 7; i > 0; i--) W4.puff(x + i * 7, y - i * 25, 9 + i * 1.5, i, i < 4 ? 'fire' : 'ash', 1 - i * 0.11, i + G.clock * 2); ctx.save(); ctx.translate(x, y); ctx.rotate(G.clock * 5); blitSprite(this.pic('bomb', 36, 36, 18, 18, c => this.bomb(c), 1.7), 0, 0); ctx.restore(); },
+  // for the background painters (W4.scout): all stones lit, the birds in the air, the golden glove, a fire bomb
+  later(st) {
+    st.meter = [st.target, st.target]; this.gloveLive({ gold: true }, 0); this.bombLive({ x: 0, y: 0, t: 0.1 }); st.sunFly = KOTH_EV.sun.fly / 2; st.sunAt = [0, 0, 1, 1]; const c = G.clock;
+    for (let i = 0; i < 9; i++) { G.clock = c + i / 9; if (st.sites.length > 1) this.wheelLive(st); } G.clock = c; st.sunFly = 0;
+  },
   gloveLive(o, id) { blitSprite(this.pic('glove' + (o.gold ? 2 : id), 40, 34, 22, 17, c => this.glove(c, o.gold ? 2 : id), 3), 0, 0); },
 });

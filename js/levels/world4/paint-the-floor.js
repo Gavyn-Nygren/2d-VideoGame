@@ -130,7 +130,7 @@ MODES.paint = {
     st.peak = G.players.map(p => p.y); st.safeT = [0, 0]; st.lead = [0, 0]; st.lastLead = -1; st.leadT = -99;
     st.bucket = null; st.bucketDone = false; st.bucketGot = -1;
     st.K = Object.assign({}, PAINT, st.floor.own ? { ownSpeed: st.floor.own } : {});
-    st.portLock = [null, null]; st.look = null; st.rolls = []; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
+    st.portLock = [null, null]; st.eyes = null; st.rolls = []; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
     st.rollHeld = [0, 0]; st.rollLast = -1; st.roundT = 0; st.cover = [0, 0]; st.flick = [0, 0];
     st.blobs = []; st.jets = []; st.rings = []; st.marks = []; st.sweep = -1; st.counted = [0, 0];
     st.wash = st.floor.wash ? { t: PAINT.wash.first, phase: 'wait', x: 0, xa: 0, dir: 1, hit: [false, false], n: 0 } : null;
@@ -547,7 +547,7 @@ MODES.paint = {
   },
   back() { ptfBack(G.mst); },
   draw() { ptfDraw(G.mst); },
-  drawTop() { ptfTop(G.mst); },
+  drawTop() { W4.scout(this, ptfLater); ptfTop(G.mst); },
   hud() { ptfHud(G.mst); },
 };
 Object.assign(Sfx.extra, {

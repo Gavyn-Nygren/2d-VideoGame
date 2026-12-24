@@ -287,6 +287,17 @@ const SnowLive = {
   },
   frozen(p, s) { const k = p.id, f = p.face < 0 ? -1 : 1, t = Math.min(1, s.frozenT / 0.32), sq = 1 + 0.34 * Math.sin(t * 9) * (1 - t), bl = Math.sin(G.clock * 2.6 + k) > 0.94 ? 1 : 0; ctx.save(); ctx.translate(p.x + p.w / 2 + (reduceMotion ? 0 : Math.sin(G.clock * 34) * 0.5), p.y + p.h); ctx.scale(sq * 1.1 * f, (2 - sq) * 1.1); ctx.rotate(reduceMotion ? 0 : Math.sin(G.clock * 7) * 0.025); blitSprite(this.pic('Man' + k + bl, 64, 76, 32, 70, c => this.snowman(c, k, bl), 1.9), 0, 0); ctx.restore(); },
 
+  // for the background painters (W4.scout): forts with cracks, Mega, players packed in snow, the plough on its way, the seal
+  later(st) {
+    const c = G.clock, Q = st.plough, S = st.seal; for (let i = 0; i < 5; i++) W4.puff(0, 0, 9, i, 'snow'); this.mega(0, 0, 20, 1);
+    for (const hp of [1, 2]) { for (const f of st.forts) st.brickHP[f.ty * 100 + f.tx] = hp; this.forts(st); }
+    for (let i = 0; i < 12; i++) {
+      G.clock = c + i * 0.21; for (const p of G.players) this.frozen(p, { frozenT: 1 });
+      if (Q) { Q.on = i % 3 > 0; Q.warn = 1; Q.x = 690; this.street(st); } if (S) { S.k = i % 3 ? 1 : 0; st.mega = i % 3 > 1 ? st.megaC : null; this.lake(st); }
+    }
+    G.clock = c; st.mega = null; if (Q) Q.on = false;
+  },
+
   // ----- the wind: a sock on a pole behind each camp's rail
   sock(x, w, t) {
     blitSprite(this.pic('SockPole', 24, 92, 12, 84, c => { QB.beam(c, 0, 3, 0, -74, 4.4, '#7a583e', 3); QB.ball(c, 0, -77, 3, '#c79a45', 1); }, 1.6), x, 570); const s = w < 0 ? -1 : 1, a0 = 1.15 * (1 - Math.abs(w)), n = 5, L = 46, U = [], D = []; let X = x + s * 2, Y = 501, a = a0 * 0.4; for (let i = 0; i <= n; i++) { const r = 7.4 - i * 0.8, q = a + Math.sin(t * 9 - i * 0.9 + x) * 0.05 * i; U.push([X + s * Math.sin(q) * r * 0.5, Y - Math.cos(q) * r]); D.push([X - s * Math.sin(q) * r * 0.5, Y + Math.cos(q) * r]); X += s * Math.cos(q) * L / n; Y += Math.sin(q) * L / n; a += a0 * 0.16; }

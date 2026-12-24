@@ -218,7 +218,7 @@ Object.assign(MODES.snow, {
     if (st.mega) { const m = st.mega, bob = st.seal && m.x === st.megaC.x ? Math.sin(G.clock * 5) * 1.4 : Math.sin(m.t * 5) * 3; for (let i = 0; i < 8; i++) { const a = i * 0.785 + m.t * 0.6; ctx.fillStyle = 'rgba(255,222,120,0.26)'; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a - 0.12) * 14, m.y + bob + Math.sin(a - 0.12) * 14); ctx.lineTo(m.x + Math.cos(a) * 34, m.y + bob + Math.sin(a) * 34); ctx.lineTo(m.x + Math.cos(a + 0.12) * 14, m.y + bob + Math.sin(a + 0.12) * 14); ctx.fill(); } snowDrawMega(m.x, m.y + bob, SNOW.rMega, m.t); }
     for (const p of G.players) { const s = st.pl[p.id]; p.hide = s.frozen; if (s.frozen || !p.alive) continue; snowPose(p, s, st); if (s.duck) { p.sx = 1.15; p.sy = 0.62; } else if (s.safe > 0 && !reduceMotion) p.sx = 1 + 0.05 * Math.sin(st.vt * 70); }
   },
-  drawTop() { const st = G.mst; if (!st.pl) return; for (const p of G.players) snowDrawPlayer(p, st); snowDrawDeep(st, SNOW_LOOK[st.field], true); for (const b of st.balls) snowDrawBall(b); for (const p of G.players) snowDrawAim(p, st); snowDrawAir(st); },
+  drawTop() { const st = G.mst; if (!st.pl) return; W4.scout(this, st2 => SnowLive.later(st2)); for (const p of G.players) snowDrawPlayer(p, st); snowDrawDeep(st, SNOW_LOOK[st.field], true); for (const b of st.balls) snowDrawBall(b); for (const p of G.players) snowDrawAim(p, st); snowDrawAir(st); },
   hud() {
     const st = G.mst, m = G.match, F = st.F; if (!st.pl || !m) return; const big = hudBig(), S = big ? 1.4 : 1, t = st.t, live = m.phase === 'live' || m.phase === 'end', sunIn = SNOW.meltAt - t; snowMeters(st, big);
     // top right: one live alert at a time
