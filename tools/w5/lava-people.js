@@ -4,6 +4,7 @@
 //   node tools/w5/lava-people.js [--human=lag,eager,slow] [--seeds=1,2,3] [--max=900] [--human-is=0,1] [--watch: draws it and reports every bug, see watch.js]
 //   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.35 s before each jump
 //   eager  plays its role, but every 4-12 s often runs off to one side for 1-3 s, jumping now and then (an excited kid)
+//   nap    plays its role well, but puts the keys down for 7-14 s every 25 to 50 s
 //   --where  also lists those stuck spots: when, where both stand, and what the computer stands on or waits for
 //   slow   plays its role, but holds still for 2-5 s every 8-15 s and walks at about half speed (a younger player)
 // Prints per run: cleared or not, the time, the ouches, each part's time, the closest the lava came, how many
@@ -48,6 +49,11 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
           h.rnext -= dt;
           if (h.rnext <= 0) { h.rnext = 4 + Math.random() * 8; if (Math.random() < 0.6) { h.run = 1 + Math.random() * 2; h.rdir = Math.random() < 0.5 ? -1 : 1; } }
           if (h.run > 0) { h.run -= dt; return { left: h.rdir < 0, right: h.rdir > 0, jump: Math.random() < 0.6 * dt }; }
+          return out;
+        }
+        if (hum === 'nap') { // puts the keys down for a while: what does the computer do meanwhile?
+          h.next -= dt; if (h.next < 0) { h.hold = 7 + Math.random() * 7; h.next = h.hold + 25 + Math.random() * 25; }
+          if (h.hold > 0) { h.hold -= dt; return {}; }
           return out;
         }
         if (hum === 'slow') {
