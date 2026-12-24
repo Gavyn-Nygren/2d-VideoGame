@@ -15,7 +15,7 @@
 
 const TH = {
   R: 18, F: 22, rail: 728, v: 460, cols: 410, rows: 32,          // roof row, floor row, the rails' y, the land's speed
-  run: 0.8, jump: 0.61, g: 1500, reach: 440, catchR: 24, duckH: 15, wide: 4,
+  run: 0.8, jump: 0.61, g: 1500, reach: 440, catchR: 24, duckH: 15, wide: 4, room: 74, // (room: what the raccoons leave free at both ends of a car, to land on)
   // kind, first column, length. A gap of 2 anyone hops; one of 4 only with empty hands
   cars: [['caboose', 22, 12], ['box', 36, 11], ['stock', 49, 10], ['hay', 63, 11], ['coach', 76, 12], ['mail', 92, 11], ['cows', 105, 12], ['tank', 121, 10], ['box', 133, 12], ['zoo', 149, 8], ['stack', 157, 12], ['coach', 171, 11],
     ['diner', 182, 26], ['baggage', 208, 20], ['mail', 228, 8], ['flat', 238, 12], ['box', 252, 12], ['cows', 266, 11], ['coach', 281, 11], ['tank', 294, 10], ['box', 308, 12], ['timber', 322, 26], ['tender', 349, 8], ['engine', 357, 15]],
@@ -100,6 +100,8 @@ MODES.heist = {
   },
   kindAt(X) { let k = 'plain'; for (const s of G.mst.segs) if (s.x <= X) k = s.k; return k; },
   indoors: x => x > 186 * T && x < 225 * T,
+  // is the tunnel over the roof at x?
+  roofed(x) { const st = G.mst; if (this.indoors(x)) return false; const i = st.segs.findIndex(q => q.k === 'tunnel'); if (i < 0) return false; const X = x + st.roll, n = st.segs[i + 1]; return X > st.segs[i].x && (!n || X < n.x); },
   // seconds until a low beam is over x (negative: over it now), or null
   beamIn(x) { const st = G.mst; let b = null; for (const q of st.beams) { const d = q.X - st.roll - x; if (d < -34) continue; const s = d / st.v; if (b === null || s < b) b = s; } return b; },
   held() { const s = G.mst.sack; return s.s === 'held' ? s.who : -1; },
@@ -126,11 +128,12 @@ MODES.heist = {
     const s = G.safe && G.safe[p.id], o = other(p), solid = x => this.top(x) < 700, chase = st.front > 0 && st.part < 6, min = chase ? st.front + 220 : st.gone;
     let x = s ? s.x + 11 : 26 * T, c = this.car(x); if (chase || !c || x < min || !solid(x)) { c = st.cars.find(q => !q.off && q.x1 > min + 60 && q.x0 > min - 200) || st.cars[21]; x = Math.max(c.x0 + 34, min); if (c.x1 - x < 60 && st.cars[c.i + 1]) { c = st.cars[c.i + 1]; x = c.x0 + 34; } if (c.k === 'flat') x = clamp(x, st.flat.x + 40, st.flat.x + st.flat.w - 60); }
     if (c && c.k !== 'flat') x = clamp(x, c.x0 + 34, c.x1 - 34);
-    if (!chase && o.alive && !st.down[o.id] && o.grounded && thMid(o) > x + 420) { const q = this.car(thMid(o)); if (q) x = clamp(thMid(o) - 60, q.x0 + 34, q.x1 - 34); }
+    const ox = o.grounded || !G.safe || !G.safe[o.id] ? thMid(o) : G.safe[o.id].x + 11; if (!chase && o.alive && !st.down[o.id] && ox > x + 420) { const q = this.car(ox); if (q) x = clamp(ox - 60, q.x0 + 34, q.x1 - 34); }
     return { x, y: this.top(x, this.indoors(x) ? 19 * T : 0) };
   },
   fall(st, p, str = 'Whoops!') {
-    if (st.down[p.id]) return; const cx = thMid(p), to = this.spot(st, p), k = this.kindAt(cx + st.roll); G.falls++; if (p.h < PH) { p.y -= PH - p.h; p.h = PH; } st.duck[p.id] = false;
+    if (st.down[p.id]) return; const cx = thMid(p), to = this.spot(st, p), k = this.kindAt(cx + st.roll), up = to.x > cx + 420; if (!up) G.falls++; else str = 'Giddy-up!'; // (a friend far ahead: that is a ride, not a fall)
+    if (p.h < PH) { p.y -= PH - p.h; p.h = PH; } st.duck[p.id] = false;
     st.down[p.id] = { t: 0, x0: cx, y0: p.y + p.h, x: cx, y: p.y, to, bird: k === 'gulch' || st.front > 0 }; p.alive = false; p.respawnT = Infinity; FX.word(str, cx, st.top + 6, '#fff1c4', 22); Sfx.play('die'); Sfx.play(st.down[p.id].bird ? 'thCoon' : 'thNeigh'); rumble(p.id, 0.6, 0.5, 200); if (st.front > 0) st.hold = Math.max(st.hold, 1.1);
   },
   fallStep(st, p, dt) {
@@ -191,7 +194,7 @@ MODES.heist = {
       if (e.st === 'run' && e.t > 0) {
         let want = 0, sp = 104;
         if (e.sack) { const near = ps.filter(p => p.alive).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]; want = near && thMid(near) < e.x + 10 ? 1 : -1; if (e.x < e.x0 + 14 && want < 0 || e.x > e.x1 - 34 && want > 0) want = 0; sp = 142; e.keep = (e.keep || 0) + dt; if (e.keep > 5) { e.sack = false; e.keep = 0; this.popSack(st, e.x + 10, e.y - 8, 0, -300); e.t = -1.2; } }
-        else if (foe) { const d = foe.x + foe.w / 2 - e.x - 10; want = Math.abs(d) > 5 ? Math.sign(d) : 0; if ((want < 0 && e.x < e.x0 + 8) || (want > 0 && e.x > e.x1 - 28)) want = 0; e.face = Math.sign(d) || e.face; }
+        else if (foe) { const d = foe.x + foe.w / 2 - e.x - 10; want = Math.abs(d) > 5 ? Math.sign(d) : 0; const room = Math.min(TH.room, (e.x1 - e.x0) * 0.24), lo = e.x0 + room, hi = e.x1 - 20 - room; if ((want < 0 && e.x < lo) || (want > 0 && e.x > hi)) want = e.x < lo - 12 ? 1 : e.x > hi + 12 ? -1 : 0; e.face = Math.sign(d) || e.face; }
         e.vx = approach(e.vx, want * sp, 700 * dt); if (want) e.face = want; const c = Math.floor((e.x + 10 + want * 22) / T), r = Math.floor((e.y + e.h - 4) / T); if (want && e.vy >= 0 && this.top(e.x + 10, e.y) <= e.y + e.h + 3 && '%'.includes(tile(c, r))) { if ('%'.includes(tile(c, r - 3))) e.vx = 0; else e.vy = -520; }
         if (!want && e.t > 1 && this.top(e.x + 10, e.y) <= e.y + e.h + 3 && Math.random() < dt * 1.4) e.vy = -260;
       } else if (e.st === 'run') e.vx = 0;
@@ -213,9 +216,10 @@ MODES.heist = {
   pre(dt) {
     const st = G.mst, ps = G.players, s = st.sack; st.t += dt; st.roll += st.v * dt;
     for (const p of ps) {
-      const id = p.id, on = p.onMover && p.onMover.kind === 'horse', b = this.beamIn(thMid(p)), low = b !== null && b < 0.06 && b > -0.09 && st.duck[id];
+      const id = p.id, on = p.onMover && p.onMover.kind === 'horse', b = this.beamIn(thMid(p)), tun = this.roofed(thMid(p)) && !!(st.ducker && st.ducker[id] || p.input.down), low = (b !== null && b < 0.06 && b > -0.09 && st.duck[id]) || (tun && p.alive && p.grounded); // (in the tunnel: once the rock has hit you, you keep your head down by yourself)
+     
       const want = p.alive && ((p.input.down && p.grounded && p.stun <= 0 && !p.onOneWay && !on && !st.brake) || low); if (want && !st.duck[id]) { st.duck[id] = true; p.y += p.h - TH.duckH; p.h = TH.duckH; } else if (!want && st.duck[id]) { st.duck[id] = false; p.y -= PH - p.h; p.h = PH; }
-      const c = this.held() === id; p.runK = on ? 0.001 : st.duck[id] ? 0.45 : c ? TH.run : 1; p.jumpK = c ? TH.jump : 1; if (low) { p.pendingJump = false; p.jumpBuf = 0; } if (p.alive && !c && p.grounded) st.coy = 1;
+      const c = this.held() === id; p.runK = on ? 0.001 : st.duck[id] ? (tun ? 0.72 : 0.45) : c ? TH.run : 1; p.jumpK = c ? TH.jump : 1; if (low) { p.pendingJump = false; p.jumpBuf = 0; } if (p.alive && !c && p.grounded) st.coy = 1;
     }
     // the horses keep under their riders, as far as the porch
     st.horse.forEach((m, k) => { const p = ps[k], on = p.alive && p.onMover === m, ground = st.part === 0 || (p.x < 23 * T && p.alive); m.gone = !ground; if (m.off) return; const V = Cam.view(), max = 20.3 * T; let v; if (st.part === 0 || p.x < 23 * T) { v = on ? ((p.input.right ? 1 : 0) - (p.input.left ? 1 : 0)) * 200 + (st.t < 2.4 && !p.input.left && !p.input.right ? 26 : 0) : clamp((thMid(p) - 27 - m.x) * 9, -300, 300); } else v = -260; m.v = approach(m.v, v, 1500 * dt); const nx = clamp(m.x + m.v * dt, st.part === 0 ? 1.2 * T : -900, max); m.ph += dt * (2.5 + m.v / 420); if (m.x < V.x - 200 && st.part > 1) m.off = true; Movers.to(m, nx, 666 + Math.sin(m.ph * 6.283) * 5); });
@@ -233,7 +237,7 @@ MODES.heist = {
     for (const p of ps) {
       if (p.pendingAct) { p.pendingAct = false; if (p.alive && p.stun <= 0) { if (this.held() === p.id) this.toss(st, p); else if (st.sack.s !== 'fly' && !st.brake && st.part && !(st.farT > G.time)) { st.farT = G.time + 0.9; FX.word(this.held() >= 0 ? 'Over here!' : 'Yee-haw!', thMid(p), p.y - 18, PCOL[p.id], 16); } } }
       if (!p.alive) continue;
-      if (p.y + p.h > 22 * T + 40 && !(p.onMover && p.onMover.kind === 'horse')) this.fall(st, p); else if (p.x < st.gone - 4 && st.gone) this.fall(st, p);
+      if (p.y + p.h > 22 * T + 40 && !(p.onMover && p.onMover.kind === 'horse')) this.fall(st, p); else if (st.gone && p.x < st.gone - 4 && (p.y + p.h > st.top + 40 || p.x < st.gone - 9 * T)) this.fall(st, p); // (whoever is in the middle of the jump gets to finish it)
       // hay is bouncy
       const c = Math.floor(thMid(p) / T); if (p.grounded && st.hay !== undefined && st.hay[p.id] > 330 && Math.abs(p.y + p.h - 17 * T) < 2 && TH.bales.some(([a, b]) => c >= a - 0.4 && c < b + 0.4)) { p.vy = this.held() === p.id ? -520 : -790; p.grounded = false; p.tileGround = false; p.jumping = false; p.coyote = 0; p.offT = 0.05; p.sx = 0.7; p.sy = 1.35; Sfx.play('thBoing'); FX.leaves(thMid(p), 17 * T, 9, ['#ffe08a', '#e8b84a', '#c8923a']); }
       p.mood = st.front > 0 && st.part === 5 && p.x < st.front + 300 ? 'scared' : st.brake ? 'fierce' : null;
@@ -253,7 +257,7 @@ MODES.heist = {
     const zone = far > 104 * T && near < 146 * T && this.kindAt(far + st.roll) === 'gulch'; if (zone) { st.bt -= dt; if (st.bt <= 0) { const k = far > 119 * T && far < 134 * T ? 'spout' : 'truss'; st.bt = 3.7 + (st.beams.length + st.t * 7) % 1.3; st.nb = (st.nb || 0) + 1; st.beams.push({ X: st.roll + Math.max(far + TH.v * 1.75, V.x + V.w + 70), k, hit: [0, 0] }); st.whistle = 1.3; Sfx.play('thWhistle'); } }
     for (let i = st.beams.length - 1; i >= 0; i--) { const b = st.beams[i], x = b.X - st.roll; if (x < V.x - 220) { st.beams.splice(i, 1); continue; } for (const p of live) if (!b.hit[p.id] && x - 20 < p.x + p.w && x + 20 > p.x && p.y < st.top - 17 && p.y > st.top - 260) { b.hit[p.id] = 1; if (st.safe[p.id] <= 0) { this.bonk(st, p, b.k === 'spout' ? 'Splash!' : 'Bonk!'); if (b.k === 'spout') FX.splash(x, st.top - 20, 1.6); } } }
     // the tunnel's mouth, and its roof over whoever is still up there
-    const tn = st.segs.find(q => q.k === 'tunnel'); if (tn) { const a = tn.x - st.roll, nx = st.segs[st.segs.indexOf(tn) + 1], b = nx ? nx.x - st.roll : Infinity; for (const p of live) { const x = thMid(p); if (x > a && x < b && p.y < st.top - 17 && !(p.h < PH) && st.safe[p.id] <= 0 && !this.indoors(x)) this.bonk(st, p, 'Too low!'); } }
+    for (const p of live) if (p.y < st.top - 17 && p.h >= PH && st.safe[p.id] <= 0 && this.roofed(thMid(p))) { this.bonk(st, p, 'Too low!'); (st.ducker = st.ducker || [0, 0])[p.id] = 1; HUD.say('Heads down!', 1.6); }
     // tumbleweeds over the roofs
     const wz = (far > 64 * T && far < 101 * T) || (far > 172 * T && far < 181 * T && false) || (far > 324 * T && st.rex && st.rex.n === 2 && st.rex.st !== 'gone' && st.rex.st !== 'fly'); st.wt -= dt; if (wz && st.wt <= 0) { st.wt = 3.4 + (st.t * 3) % 1.6; st.weeds.push({ x: V.x + V.w + 40, y: st.top - 60, vy: 0, vx: -178, t: 0, hit: [0, 0] }); }
     for (let i = st.weeds.length - 1; i >= 0; i--) { const w = st.weeds[i]; w.t += dt; w.vy += 900 * dt; w.x += w.vx * dt; w.y += w.vy * dt; const f = this.top(w.x, w.y - 30) - 15; if (w.vy > 0 && w.y > f && w.y < f + 40) { w.y = f; w.vy = -170; } if (w.x < V.x - 80 || w.y > 900) { st.weeds.splice(i, 1); continue; } for (const p of live) if (!w.hit[p.id] && st.safe[p.id] <= 0 && Math.abs(w.x - thMid(p)) < 21 && w.y + 12 > p.y && w.y - 12 < p.y + p.h) { w.hit[p.id] = 1; this.bonk(st, p, 'Oof!'); FX.leaves(w.x, w.y, 8, ['#a87c3c', '#e8cc88', '#7a5630']); } }
@@ -271,9 +275,11 @@ MODES.heist = {
     for (let i = st.part + 1; i < 8; i++) if (far > TH.parts[i] && (i !== 7 || (st.rex && st.rex.st === 'gone'))) {
       st.part = i;
       if (i === 2) { HUD.chapter('Coyote Canyon', 'Duck when she whistles'); this.land(st, 'gulch', 60); this.sky(st, 'gold', 'gulch'); st.bt = 2.2; this.eye(1.12, 0.42); }
-      if (i === 3) { this.land(st, 'tunnel', 420); st.whistle = 1.5; Sfx.play('thWhistle'); HUD.say('A tunnel! Get inside!', 2.6); }
+      if (i === 3) st.tun = true;
       if (i === 4) HUD.chapter('Old Rattlebones Bridge', 'Long way down');
     }
+    // the tunnel comes when both are close to the door (or one has gone in)
+    if (st.tun && (near > 170.6 || far > 188)) { st.tun = false; this.land(st, 'tunnel', near > 170.6 ? 420 : 1500); st.whistle = 1.5; Sfx.play('thWhistle'); HUD.say('A tunnel! Get inside!', 2.6); }
     // the gang comes aboard
     if (far > 65 && this.once(st, 'c1')) this.climb(st, 72 * T, 2); if (far > 78 && this.once(st, 'c2')) { this.climb(st, 82 * T, 0); } if (far > 81 && this.once(st, 'c3')) this.climb(st, 86 * T, 3); if (far > 108 && this.once(st, 'c4')) this.climb(st, 115 * T, 1); if (far > 134.5 && this.once(st, 'c5')) this.climb(st, 140 * T, 2); if (far > 136 && this.once(st, 'c6')) this.climb(st, 143 * T, 0);
     if (far > 157 && this.once(st, 'plain')) { this.land(st, 'plain', 60); this.sky(st, 'gold', 'west'); this.eye(1.28, 0.55); }
@@ -287,8 +293,8 @@ MODES.heist = {
     if (c.s === 'wait' && c.t > 0.95) { c.s = 'drift'; c.t = 0; st.gone = 236 * T; for (let y = 0; y < TH.rows; y++) for (let x = 0; x < 238; x++) G.level.grid[y][x] = '.'; for (const q of st.cars) if (q.x1 <= 237 * T) q.off = true; Sfx.play('thPin'); FX.hit(251 * T, 21 * T, { k: 1, col: '#ffd98a' }); FX.word('CUT LOOSE!', 250.5 * T, 15.4 * T, '#ff9a50', 34); fxShake(0.25); const e = st.gang.find(q => q.st === 'pin'); if (e) { e.st = 'flee'; e.t = 0; } }
     if (c.s === 'drift' || c.s === 'lit') st.rear = Math.min(1400, st.rear + (30 + st.rear * 1.1) * dt);
     if (c.s === 'drift' && !c.lit && c.t > 2.6) { c.lit = 0.001; Sfx.play('thSteam'); HUD.say('The fireworks are lit!', 2.4); } if (c.lit) { c.lit += dt; if (Math.random() < dt * (c.boom ? 0 : 2.4)) this.rocket(st, f.x + 40 + Math.random() * 230, st.top - 20); }
-    if (c.s === 'drift' && ps.every(p => !st.down[p.id] && p.x > 252 * T - 30) && (this.held() >= 0 || st.sack.x > 251 * T) || c.s === 'drift' && c.t > 26) {
-      c.s = 'boom'; c.t = 0; c.boom = true; f.off = true; st.cars[15].off = true; st.gone = 252 * T; const x = f.x + 180; for (let i = 0; i < 9; i++) this.rocket(st, f.x + 30 + i * 38, st.top); FX.boom(x, st.top + 30, 2); FX.boom(x - 110, st.top + 50, 1.3); FX.shards(x, st.top, 34, ['#8a5a3c', '#c88a54', '#d8483f', '#ffd447'], 620); Lumen.flash('#ffd890', 0.8); Sfx.play('thCrash'); if (!G.manual) G.slow = 0.35; st.slow = 0.5; fxShake(0.8); for (const p of ps) if (p.x < 252 * T) this.fall(st, p);
+    if (c.s === 'drift' && ps.every(p => !st.down[p.id] && p.x > 252 * T - 12 && p.grounded) && (this.held() >= 0 || st.sack.x > 251 * T) || c.s === 'drift' && c.t > 26) {
+      c.s = 'boom'; c.t = 0; c.boom = true; f.off = true; st.cars[15].off = true; st.gone = 252 * T; const x = f.x + 180; for (let i = 0; i < 9; i++) this.rocket(st, f.x + 30 + i * 38, st.top); FX.boom(x, st.top + 30, 2); FX.boom(x - 110, st.top + 50, 1.3); FX.shards(x, st.top, 34, ['#8a5a3c', '#c88a54', '#d8483f', '#ffd447'], 620); Lumen.flash('#ffd890', 0.8); Sfx.play('thCrash'); if (!G.manual) G.slow = 0.35; st.slow = 0.5; fxShake(0.8); for (const p of ps) if (p.x + p.w < 252 * T) this.fall(st, p);
       if (st.sack.s !== 'held' && st.sack.x < 252 * T) Object.assign(st.sack, { s: 'ret', to: 0, t: 0, x0: st.sack.x, y0: st.sack.y });
     }
     if (c.s === 'boom' && c.t > 0.9) { c.s = 'done'; st.front = 246 * T; HUD.chapter('The Bridge Is Falling!', 'Run!'); this.eye(1, 0.4, 20); }

@@ -181,7 +181,7 @@ MODES.quickdraw = {
       if ((c.x - B.x) * A.face >= -8) { st.corks.splice(st.corks.indexOf(c), 1); this.struckHat(st, 1 - w, A.face, B.raw === null ? 'Drew in ' + qdMs(A.raw) + '!' : 'Quicker by ' + qdMs(B.raw - A.raw) + '!'); st.stat.hits[w]++; }
       return;
     }
-    if (st.ph === 'clash') { const [a, b] = st.corks.filter(q => q.main); if (a && b) { a.x += a.vx * dt; b.x += b.vx * dt; if (!G.manual) G.slow = 0.35; if (a.x >= b.x) { FX.hit((a.x + b.x) / 2, a.y, { k: 1.3, col: '#ffe08a' }); FX.word('CLASH!', D.CX, a.y - 60, C.gold, 44); Sfx.play('qdClash'); for (const [q, s] of [[a, -1], [b, 1]]) Object.assign(q, { main: false, loose: true, vx: s * 180, vy: -330, t: 0, life: 2 }); st.T = 0; } } else { G.slow = 1; if (st.T > 0.7) this.again(st, 0.9); } return; }
+    if (st.ph === 'clash') { const [a, b] = st.corks.filter(q => q.main); if (a && b) { a.x += a.vx * dt; b.x += b.vx * dt; if (!G.manual) G.slow = 0.35; if (a.x >= b.x) { FX.hit((a.x + b.x) / 2, a.y, { k: 1.3, col: '#ffe08a' }); FX.word('CLASH!', D.CX, a.y - 60, C.gold, 44); st.banner = Math.max(st.banner, 0.88); Sfx.play('qdClash'); for (const [q, s] of [[a, -1], [b, 1]]) Object.assign(q, { main: false, loose: true, vx: s * 180, vy: -330, t: 0, life: 2 }); st.T = 0; } } else { G.slow = 1; if (st.T > 0.7) this.again(st, 0.9); } return; }
     if (st.ph === 'hit' || st.ph === 'foul') { if (!G.manual) G.slow = st.T < 0.22 ? 0.4 : 1; if (st.T > 1.15) { G.slow = 1; const lost = st.pl.findIndex(P => P.hats <= 0); if (lost >= 0) this.over(st, 1 - lost); else this.again(st, 0.75); } return; }
     if (st.ph === 'again') { for (const P of st.pl) { P.out = false; P.raw = null; } if (st.T > st.pause) this.wait(st, false); return; }
     if (st.ph === 'over' && st.T > 0.9) matchRoundEnd(st.winner, st.reason);
@@ -192,7 +192,8 @@ MODES.quickdraw = {
   struckHat(st, k, dir, why) { const P = st.pl[k]; this.hatOff(st, k, dir); st.stat.hats[1 - k]++; P.stun = 0.9; P.kickBack = dir; st.ph = 'hit'; st.T = 0; st.reason = why; this.mood(st.pl[1 - k], 'happy', 1.4); hitStop(0.07); },
   // a shot in time: note how quick it was
   quick(st, k, late) {
-    const P = st.pl[k], D = QD; P.raw = st.T + (late ? st.shotAt : 0); P.aim = late ? 0.5 : 0; const m = this.fire(st, P); P.ms = qdMs(P.raw); P.msT = 0; st.stat.react[k].push(P.raw); st.stat.best[k] = Math.min(st.stat.best[k], P.raw);
+    const P = st.pl[k], D = QD; P.raw = st.T + (st.ph === 'shot' ? st.shotAt : 0); // (in 'shot' the clock started again at the first shot)
+    P.aim = late ? 0.5 : 0; const m = this.fire(st, P); P.ms = qdMs(P.raw); P.msT = 0; st.stat.react[k].push(P.raw); st.stat.best[k] = Math.min(st.stat.best[k], P.raw);
     const ms = Math.round(P.raw * 1000); if (st.def.k !== 'midnight' && !(G.cpuOn && G.cpuOn[k]) && ms > 60 && (!st.record || ms < st.record.ms)) { st.record = { ms, who: k }; st.newRecord = { k, ms }; try { store.set('quickdrawbest:' + LEVELS[G.levelIndex].name, st.record); } catch (e) { /* storage off */ } }
     if (!late) { st.shotAt = P.raw; st.corks.push({ k, x: m.x, y: m.y, vx: P.face * D.corkV, vy: 0, t: 0, main: true }); this.mood(P, 'fierce', 1); } else { st.corks.push({ k, x: m.x, y: m.y, vx: P.face * 760, vy: -420, t: 0, loose: true, life: 2 }); st.vis.ding = st.t; Sfx.play('qdDing'); }
   },
