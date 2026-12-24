@@ -31,7 +31,7 @@
 
 const Crag = {
   // is a piece being painted ahead? Then it goes one step on, once a frame, whichever land it belongs to
-  busy() { const J = Crag.job; if (!J) return false; if (Crag.cache.get(J.id) !== J.q) { Crag.job = null; return false; } if (J.at !== Pictures.frame) { J.at = Pictures.frame; J.land.step(J); } return true; },
+  busy() { const J = Crag.job; if (!J) return false; if (Crag.cache.get(J.id) !== J.q) { Crag.job = null; return false; } if (J.at !== Pictures.frame) { J.at = Pictures.frame; J.land.step(J, performance.now() + J.ms); } return true; },
   CH: 480, max: 26, cache: new Map(), job: null,
   smooth(P, step, wob, R, closed) {
     const out = [], n = P.length, at = i => (closed ? P[(i + n) % n] : P[clamp(i, 0, n - 1)]);
@@ -92,9 +92,16 @@ const CragLand = {
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const q = this.piece(x, y, sharp); if (q.fresh) { q.fresh = false; made++; } if (!q.empty) ctx.drawImage(q.cv, x * CH - 1, y * CH - 1, CH + 2, CH + 2); }
     ctx.imageSmoothingEnabled = sm;
-    // a quiet frame: the pieces next to the picture, a step at a time (the painter before this one may be another land's)
+    // a quiet frame: the pieces round the picture, a step at a time, and first the one that will come into it first
+    const W0 = this.was || (this.was = { x: V.x, y: V.y, dx: 0, dy: 0 }); W0.dx += (clamp(V.x - W0.x, -40, 40) - W0.dx) * 0.2; W0.dy += (clamp(V.y - W0.y, -40, 40) - W0.dy) * 0.2; W0.x = V.x; W0.y = V.y;
     if (made || Crag.busy()) return;
-    for (const [x, y] of [[x1 + 1, y0], [x1 + 1, y1], [x0, y1 + 1], [x1, y1 + 1], [x0, y0 - 1], [x1, y0 - 1], [x0 - 1, y0]]) if (!Crag.cache.has(this.id(x, y, sharp))) { this.piece(x, y, sharp, true); break; }
+    const soon = (gap, v) => (gap <= 0 ? 0 : gap / Math.max(0.4, v)); let best = null, first = 1e9;
+    const m = Pictures.more(Crag.cache.size + 12, Crag.max) && Pictures.room > 1 ? 2 : 1; // (two rows of them where there is room)
+    for (let y = y0 - m; y <= y1 + m; y++) for (let x = x0 - m; x <= x1 + m; x++) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1 || Crag.cache.has(this.id(x, y, sharp))) continue;
+      const t = Math.max(soon(x * CH - V.x - V.w, W0.dx), soon(V.x - x * CH - CH, -W0.dx), soon(y * CH - V.y - V.h, W0.dy), soon(V.y - y * CH - CH, -W0.dy)); if (t < first) { first = t; best = [x, y]; }
+    }
+    if (best) { this.piece(best[0], best[1], sharp, true); if (Crag.job) Crag.job.ms = first < 90 ? 8 : 4; }
   },
   id(x, y, k) { return this.key + '|' + x + ',' + y + '|' + k; },
   // ahead: it is not in the picture yet, so it may take its time
@@ -106,9 +113,9 @@ const CragLand = {
     const c = q.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); q.steps = this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp); M.set(id, q);
     const J = { land: this, id, q, at: Pictures.frame }; if (ahead) { q.fresh = false; Crag.job = J; this.step(J); } else while (!this.step(J)); return q;
   },
-  // one step of a piece. True: it is finished
-  step(J) {
-    const q = J.q, r = q.steps.next(); if (!r.done) return false;
+  // one step of a piece, or several small ones (yield 1) until the time is up. True: it is finished
+  step(J, until = 0) {
+    const q = J.q; let r = q.steps.next(); while (!r.done && r.value === 1 && performance.now() < until) r = q.steps.next(); if (!r.done) return false;
     q.empty = !r.value; q.steps = null; Pictures.still(q.cv); if (Crag.job === J) Crag.job = null; return true;
   },
   // (in steps, so that a piece painted ahead of time is spread over a few frames. The first one says whether there is anything in it)
@@ -144,7 +151,7 @@ const CragLand = {
     c.restore();
     // sand, moss or grass on what faces up
     yield; for (const l of lines) { let run = []; const flush = () => { if (run.length > 1) this.cover(c, run); run = []; }; for (const s of l) { if (-s.ny > 0.42) { if (run.length && (run[run.length - 1].x1 !== s.x0 || run[run.length - 1].y1 !== s.y0)) flush(); run.push(s); } else flush(); } flush(); }
-    let n = 0; for (const q of things) { if (n++ % 6 === 0) yield; c.save(); c.translate(q.x, q.y); c.rotate(q.a); q.g.paint(c, q.s, Brush.rng(q.seed), q); c.restore(); }
+    for (const q of things) { yield 1; c.save(); c.translate(q.x, q.y); c.rotate(q.a); q.g.paint(c, q.s, Brush.rng(q.seed), q); c.restore(); }
     c.setTransform(t); return true;
   },
   cover(c, run) {
