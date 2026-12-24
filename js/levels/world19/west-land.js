@@ -300,3 +300,7 @@ Object.assign(WestLand, {
     });
   },
 });
+
+// the same land for the loading screen (loadScene in a level's definition), in the light of that level
+for (const look of ['dawn', 'noon', 'gold']) { const K = WestVista.LOOK[look], S = WestVista.sets.west, as = (air, fn) => { const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = air; try { fn(); } finally { Quill.air = a; Quill.pure = u; } };
+  Backdrop.scene('w19' + look, { sky: c => as(0, () => WestVista.sky(c, K)), clouds: { n: 6, y: [90, 240], w: [170, 330], pal: K.cloud, speed: 5 }, layers: S.map((L, i) => ({ par: L.par, w: L.w, paint: (c, w, h) => as(L.air || 0, () => WestVista.land(c, [w, h], L, K, i, S.length)) })) }); }

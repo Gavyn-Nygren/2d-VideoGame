@@ -76,7 +76,7 @@ const HCW = () => _hcw || (_hcw = hcCourse());
   const LV = LEVELS.find(l => l.name === 'Handcar Hustle');
   for (const k of ['map', 'rooms', 'legend', 'tip', 'roomWord']) delete LV[k];
   Object.assign(LV, {
-    mode: 'handcar', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Handcar Hustle 2', cam: { zoom: 1.3, min: 0.62, leash: false }, act: { label: 'pump' },
+    mode: 'handcar', drawn: true, loadScene: 'w19dawn', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Handcar Hustle 2', cam: { zoom: 1.3, min: 0.62, leash: false }, act: { label: 'pump' },
     get map() { const r = '.'.repeat(1660), L = Array(74).fill(r); L[39] = '.12' + '.'.repeat(1657); return L; },
     legend: { pip: '<kbd>F</kbd> pump <kbd>W</kbd> hop <kbd>S</kbd> brake, duck <kbd>A</kbd><kbd>D</kbd> lean in the air', bo: '<kbd>/</kbd> pump <kbd>↑</kbd> hop <kbd>↓</kbd> brake, duck <kbd>←</kbd><kbd>→</kbd> lean in the air' },
     howTo: ['Take turns: push your end down the moment it comes up.', 'Hop for the mail. You both have a brake.', 'Lean in the air to land on your wheels.'],

@@ -81,7 +81,7 @@ const GMW = () => _gmw || (_gmw = gmCourse());
   const LV = LEVELS.find(l => l.name === 'Gold Mine Cart');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'legend', 'tip', 'roomWord', 'howTo']) delete LV[k];
   Object.assign(LV, {
-    mode: 'minecart', outfit: 'goldminers', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, drawn: true, recordName: 'Gold Mine Cart 2', cam: { zoom: 0.98, min: 0.6, leash: false }, act: { label: 'pick', labels: ['pick', 'brake'] },
+    mode: 'minecart', outfit: 'goldminers', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, drawn: true, loadScene: 'w19gold', recordName: 'Gold Mine Cart 2', cam: { zoom: 0.98, min: 0.6, leash: false }, act: { label: 'pick', labels: ['pick', 'brake'] },
     get map() { const r = '.'.repeat(1600), L = Array(176).fill(r); L[39] = '..12' + '.'.repeat(1596); return L; },
     legend: { pip: '<kbd>W</kbd> hop <kbd>S</kbd> duck <kbd>F</kbd> swing the pick', bo: '<kbd>↑</kbd> take the upper track <kbd>↓</kbd> take the lower track <kbd>/</kbd> hold to brake' },
     howTo: ['Bo picks the track: gold up there? Go up!', 'Pip hops gaps, ducks beams and smashes rocks.', 'Brake for the big hammers.'],

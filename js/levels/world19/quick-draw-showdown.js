@@ -50,7 +50,7 @@ const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [1
   const LV = LEVELS.find(l => l.name === 'Quick-Draw Showdown');
   for (const k of ['map', 'rooms', 'signs', 'howTo', 'legend', 'switches', 'tip']) delete LV[k];
   Object.assign(LV, {
-    mode: 'quickdraw', drawn: true, ownStep: true, noTiles: true, big: true, noFalls: true, outfit: 'qd1', recordName: 'Quick-Draw Showdown 2', tagLift: 34,
+    mode: 'quickdraw', drawn: true, loadScene: 'w19noon', ownStep: true, noTiles: true, big: true, noFalls: true, outfit: 'qd1', recordName: 'Quick-Draw Showdown 2', tagLift: 34,
     cam: { zoom: 1.5, min: 0.56, leash: false }, match: { bestOf: 7 }, act: { label: 'fire' },
     map: Array.from({ length: 30 }, (_, y) => (y === 19 ? '.'.repeat(25) + '1..2' + '.'.repeat(25) : '.'.repeat(54))),
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> hop, duck, aim <kbd>A</kbd><kbd>D</kbd> aim', bo: '<kbd>↑</kbd><kbd>↓</kbd> hop, duck, aim <kbd>←</kbd><kbd>→</kbd> aim', pad: 'stick hop, duck, aim,' },

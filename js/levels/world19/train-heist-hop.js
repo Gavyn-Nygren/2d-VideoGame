@@ -42,7 +42,7 @@ const TH_LAND = Land.make(TH.cols, TH.rows, m => {
   const LV = LEVELS.find(l => l.name === 'Train Heist Hop');
   for (const k of ['map', 'rooms', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'legend', 'tip', 'act', 'jobs', 'signs', 'howTo']) delete LV[k];
   Object.assign(LV, TH_LAND, {
-    mode: 'heist', drawn: true, big: true, respawn: 'safe', passPartners: true, recordName: 'Train Heist Hop 2', ownArt: 'Z',
+    mode: 'heist', drawn: true, loadScene: 'w19noon', big: true, respawn: 'safe', passPartners: true, recordName: 'Train Heist Hop 2', ownArt: 'Z',
     cam: { zoom: 1.34, min: 0.84, look: 120, pad: [170, 118], y: 0.55 },
     act: { label: 'toss' },
     legend: { act: 'toss the gold', down: 'duck', padDown: 'down ducks' },
