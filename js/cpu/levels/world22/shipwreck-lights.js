@@ -18,6 +18,7 @@
     return [tx, ty];
   };
   cpuBrain('shipwreck', {
+    noIdleStop: true, // (now and then a person can only wait for the computer, and presses nothing)
     reset(S) { S.stuck = 0; S.jig = 0; S.jd = [0, 0]; S.w = 0; S.say = 0; S.ld = 1e9; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.h || info.intro || st.stage === 'finale') return out; const K = WRECK, k = p.id, h = st.h[k], q = st.h[1 - k], pl = K.plan(st), me = k ? pl.bo : pl.pip, human = !info.partnerCpu; let tx = me.x, ty = me.y; if (tx === undefined) return out;

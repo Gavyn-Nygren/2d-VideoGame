@@ -12,6 +12,7 @@
      rope, or has gone off for an idol. It yoinks when the plan says so (a ring held, jaws closing, an idol in hand, the
      eel about to bite), after a moment that a person would need too. */
   cpuBrain('diverope', {
+    noIdleStop: true, // (now and then a person can only wait for the computer, and presses nothing)
     reset(S) { S.wait = 0; S.yt = 0; S.stuck = 0; S.jig = 0; S.jd = [0, 0]; S.it = 0; S.idle = 0; S.want = null; S.wt = 0; S.skip = new Set(); },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.bell || info.intro || st.phase === 'dock' || st.phase === 'drop' || st.phase === 'home') return out;

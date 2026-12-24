@@ -115,11 +115,23 @@ const DOLF = {
     }
     return ev;
   },
-  zoom(D) { if (D.star < 1 || D.tw || D.stun > 0 || (D.air && D.hop)) return false; D.star -= 1; D.zoomT = 0.6; D.hot = 1; if (D.air) { D.hop = 1; D.vx = Math.min(this.MAX, D.vx + 170); D.vy = Math.min(D.vy - 160, -330); } else D.sp = Math.min(this.MAX, D.sp + 230); return true; },
+  // what the one behind gains, by how far it is behind. A person behind the computer gets more of it on Easy and Normal
+  help(k, gap) { const sk = cpuOn(1 - k) && !cpuOn(k) ? cpuSkill(1 - k) : 1, [from, to, most] = sk <= 0.4 ? [20, 380, 0.68] : sk < 0.9 ? [60, 640, 0.6] : [180, 1180, 0.55]; return clamp((gap - from) / (to - from), 0, 1) * most; },
+  // a bubble picks a dolphin up and sets it down in the next open water from x on
+  carry(st, D, x) {
+    const L = st.C.crag, Q = this.rounds[st.i]; x = Math.max(x, D.x + 120); let y = 0;
+    for (let k = 0; !y && k < 60; k++, x += 40) for (const d of [100, 60, 150, 210, 280, 350]) if (this.SEA + d < this.SEA + Q.bedLine(x) - 70 && !L.hit(x, this.SEA + d, this.R + 20) && !L.hit(x + 60, this.SEA + d, this.R + 10)) { y = this.SEA + d; break; }
+    x -= 40; D.bub = { x0: D.x, y0: D.y, x, y: y || this.SEA + 100, t: 0, T: clamp((x - D.x) / 900, 0.45, 1.4) }; D.air = false; D.stun = 0; D.spin = 0; Sfx.play('dolSpout', 0.6); FX.bubbles(D.x, D.y, 20);
+  },
+  carried(D, dt) {
+    const q = D.bub, u = Math.min(1, (q.t += dt) / q.T), e = u * u * (3 - 2 * u), x = D.x; D.x = q.x0 + (q.x - q.x0) * e; D.y = q.y0 + (q.y - q.y0) * e; D.vx = (D.x - x) / dt; D.vy = 0; D.a += (0 - D.a) * Math.min(1, dt * 8);
+    if (u >= 1) { D.bub = null; D.sp = 400; D.vx = 400; D.stuck = 0; D.sx = D.x; FX.bubbles(D.x, D.y, 24); } return '';
+  },
+  zoom(D) { if (D.star < 1 || D.tw || D.bub || D.stun > 0 || (D.air && D.hop)) return false; D.star -= 1; D.zoomT = 0.6; D.hot = 1; if (D.air) { D.hop = 1; D.vx = Math.min(this.MAX, D.vx + 170); D.vy = Math.min(D.vy - 160, -330); } else D.sp = Math.min(this.MAX, D.sp + 230); return true; },
 
   // ---------- the other things out there, for real (sounds and all)
   touch(D, dt, st) {
-    const S = this.SEA, C = st.C, s = this.surf(st, D.x), deep = D.y - s; D.cool = Math.max(0, D.cool - dt); if (D.tw) return;
+    const S = this.SEA, C = st.C, s = this.surf(st, D.x), deep = D.y - s; D.cool = Math.max(0, D.cool - dt); if (D.tw || D.bub) return;
     const up = (v, w) => { D.air = true; D.airT = 0; D.spin = 0; D.hop = 0; D.vy = -v; D.vx = Math.max(D.vx, w || 340); D.a = -0.9; D.cool = 0.5; };
     for (const q of C.things) {
       const dx = D.x - q.x; if (Math.abs(dx) > 260) continue; const y = this.surf(st, q.x);
@@ -177,8 +189,10 @@ MODES.dolphinrace = {
       const o = P[1 - k], pl = G.players[k], s = SEA.stick(pl), gap = o.x - D.x; let dir = free ? 0 : s[1] < -0.3 ? -1 : s[1] > 0.3 ? 1 : 0;
       if (free) { D.auto = (D.auto || 0) + dt; if (k === st.won) dir = D.air ? (D.airT < 0.85 && D.vy < 300 ? -1 : 0) : Math.sin(D.auto * 4.2) < 0 ? -1 : 1; } else if (SEA.pressed(pl)) { if (F.zoom(D)) { Sfx.play('dolZoom'); FX.ring(D.x - 40, D.y, 54, k ? '#a8d8ff' : '#ffd0a0', 6, 0.35); FX.bubbles(D.x - 50, D.y, 12); Cam.kick(-5, 0); rumble(k, 0.2, 0.4, 120); } else if (D.star < 1) { D.noStar = 0.4; Sfx.play('dolNo'); } }
       // someone left far behind swims a little faster, and swimming in the other's wake is easier
-      D.draft = !D.air && !o.air && gap > 40 && gap < 330 && Math.abs(o.y - D.y) < 70 ? Math.min(1, D.draft + dt * 3) : Math.max(0, D.draft - dt * 3); D.pull = 1 + clamp((gap - 180) / 1000, 0, 1) * 0.55 + D.draft * 0.14; if (gap > 300) D.star = Math.min(3, D.star + dt * 0.12);
-      const was = D.air, vy = D.vy, ev = F.phys(D, dir, dt, st); if (!free) F.touch(D, dt, st); if (gap > 1240 && !free) D.x += (gap - 1240) * Math.min(1, dt * 6);
+      D.draft = !D.air && !o.air && gap > 40 && gap < 330 && Math.abs(o.y - D.y) < 70 ? Math.min(1, D.draft + dt * 3) : Math.max(0, D.draft - dt * 3); D.pull = 1 + F.help(k, gap) + D.draft * 0.14; if (gap > 300) D.star = Math.min(3, D.star + dt * 0.12);
+      const was = D.air, vy = D.vy, ev = D.bub ? F.carried(D, dt) : F.phys(D, dir, dt, st); if (!free) F.touch(D, dt, st);
+      // far behind: a current takes it along, and where rock is in the way a bubble carries it past
+      if (gap > 1240 && !free && !D.bub && !D.tw) { if (st.C.crag.hit(D.x + 30, D.y, F.R + 8)) F.carry(st, D, o.x - 1100); else D.x += (gap - 1240) * Math.min(1, dt * 6); }
       if (ev === 'out' || (!was && D.air && ev !== 'fling')) { const v = -D.vy; F.spl(st, D.x, F.surf(st, D.x), clamp(v / 380, 0.4, 1.8)); Sfx.play('dolOut', clamp(v / 420, 0.7, 1.3)); D.pa = D.a; }
       else if (ev === 'in' || ev === 'flop') {
         const v = Math.min(1.9, Math.hypot(D.vx, vy) / 420); F.spl(st, D.x, F.surf(st, D.x), v * (ev === 'flop' ? 1.7 : 1)); FX.bubbles(D.x, D.y + 20, 10);
@@ -186,15 +200,15 @@ MODES.dolphinrace = {
         else { Sfx.play('dolIn', clamp(v, 0.7, 1.4)); if (D.flips) { D.nflips += D.flips; D.best = Math.max(D.best, D.flips); D.star = Math.min(3, D.star + 0.5 * D.flips); D.happy = 1; F.word(D, ['', 'FLIP!', 'DOUBLE FLIP!', 'TRIPLE FLIP!!', 'QUADRUPLE!!!'][Math.min(4, D.flips)], k ? '#a8d4ff' : '#ffc890', 20 + D.flips * 4); Sfx.play('dolFlip', 1 + D.flips * 0.14); FX.ring(D.x, F.surf(st, D.x), 60 + D.flips * 26, '#ffffff', 6, 0.4); if (D.flips > 1) { hitStop(0.04); Cam.punch(0.03); } } else if (D.landOff < 0.3 && D.airT > 0.75) F.word(D, 'CLEAN!', '#ffffff', 15); }
         if (!free && Math.abs(o.x - D.x) < 120 && !o.air && o.y - F.surf(st, o.x) < 90 && v > 0.9 && o.cool <= 0) { o.sp *= 0.8; o.cool = 0.6; o.dizzy = 0.35; F.word(o, 'SPLASHED!', '#dff6ff', 15); }
       } else if (ev === 'bonk' && D.cool <= 0) { D.cool = 0.4; Sfx.play('dolBonk'); FX.dust(D.x, D.y, 0, 5, 'rgba(230,240,240,0.7)'); D.dizzy = 0.35; Cam.kick(4, 0); } else if (ev === 'hop' && D.cool <= 0) { D.cool = 0.2; Sfx.play('dolSlap'); FX.dust(D.x, D.y + 16, 0, 5); } else if (ev === 'fling') { Sfx.play('dolOut', 1.4); FX.ring(D.x, D.y, 80, '#ffffff', 7, 0.4); Cam.punch(0.03); }
-      // still for two seconds and a half? a bubble lifts it past whatever is in the way
-      D.stuck += dt; if (D.stuck > 1.6) { if (D.x - D.sx < 60 && !free) { D.y += (F.SEA + 90 - D.y) * 0.5; D.x += 90; D.sp = 380; FX.bubbles(D.x, D.y, 20); } D.sx = D.x; D.stuck = 0; }
+      // getting nowhere for a second and a half? the same bubble helps
+      D.stuck += dt; if (D.stuck > 1.6) { if (D.x - D.sx < 60 && !free && !D.bub) F.carry(st, D, D.x + 160); D.sx = D.x; D.stuck = 0; }
       if (!isFinite(D.x + D.y + D.a)) { D.x = o.x; D.y = F.SEA + 60; D.a = 0; D.sp = 300; D.vx = D.vy = 0; } D.y = clamp(D.y, 30, F.SEA + 640);
       D.top = Math.max(D.top, D.air ? D.vx : D.sp); D.beat += dt * (D.air ? 9 : 6 + D.sp * 0.022); const turn = clamp(wrapA(D.a - D.pa) / Math.max(dt, 1e-4) / 6, -1, 1); D.pa = D.a; D.bend += ((D.air ? turn : turn * 0.7) - D.bend) * Math.min(1, dt * 9);
       for (const f of ['zoomT', 'dizzy', 'zapT', 'comboT', 'happy', 'gulp', 'noStar']) D[f] = Math.max(0, (D[f] || 0) - dt); if (!free) D.star = Math.min(3, D.star + dt * 0.05);
       const tail = [D.x - Math.cos(D.a) * 52, D.y - Math.sin(D.a) * 52]; D.trT = (D.trT || 0) - dt; if (D.trT <= 0) { D.trT = 0.033; D.trail.push(tail); if (D.trail.length > 26) D.trail.shift(); if (!D.air && (D.zoomT > 0 || D.sp > 520) && Math.random() < 0.7) FX.bubbles(tail[0], tail[1], 1); }
     });
     // shoulder to shoulder: a friendly shove
-    const [a, b] = P, d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 44 && !a.tw && !b.tw) { const n = d > 1 ? [(a.x - b.x) / d, (a.y - b.y) / d] : [0, 1]; for (const [D, s] of [[a, 1], [b, -1]]) { D.y += s * n[1] * (44 - d) * 0.5; if (!D.air) D.a = clamp(D.a + s * Math.sign(n[1] || 1) * dt * 2.6, -1.2, 1.2); } if (!(st.shove > 0)) { st.shove = 0.6; const f = a.sp > b.sp ? b : a; f.sp *= 0.9; Sfx.play('dolSlap'); FX.ring((a.x + b.x) / 2, (a.y + b.y) / 2, 34, '#ffffff', 4, 0.22); } } st.shove = Math.max(0, (st.shove || 0) - dt);
+    const [a, b] = P, d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 44 && !a.tw && !b.tw && !a.bub && !b.bub) { const n = d > 1 ? [(a.x - b.x) / d, (a.y - b.y) / d] : [0, 1]; for (const [D, s] of [[a, 1], [b, -1]]) { D.y += s * n[1] * (44 - d) * 0.5; if (!D.air) D.a = clamp(D.a + s * Math.sign(n[1] || 1) * dt * 2.6, -1.2, 1.2); } if (!(st.shove > 0)) { st.shove = 0.6; const f = a.sp > b.sp ? b : a; f.sp *= 0.9; Sfx.play('dolSlap'); FX.ring((a.x + b.x) / 2, (a.y + b.y) / 2, 34, '#ffffff', 4, 0.22); } } st.shove = Math.max(0, (st.shove || 0) - dt);
     this.pose(st);
   },
   idle(dt) { const st = G.mst, m = G.match; if (!st.pl) return; this.sea(st, dt); if (m && (m.phase === 'end' || m.phase === 'over') && st.live) { this.race(st, dt, true); return; } st.pl.forEach((D, k) => { D.beat += dt * 5; D.y = DOLF.surf(st, D.x) + 24 + k * 78 + Math.sin(st.wt * 2 + k * 2) * 5; D.a = Math.sin(st.wt * 1.7 + k) * 0.06; }); this.pose(st); },

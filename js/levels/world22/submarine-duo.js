@@ -144,13 +144,17 @@ Object.assign(SUBD, {
     if (st.sq.arm.st === 'hold') q.push(near(st.sq.arm, st.sq.arm.x, st.sq.arm.y, 50));
     for (const o of st.things) if (o.live) q.push(near(o, o.x, o.y, 46));
     if (st.sq.mode === 'stuck' && st.sq.t > 0.4 && !st.anchor.done) q.push(near(st.anchor, st.anchor.x, st.anchor.y, 48));
-    for (const b of st.bags) if (b.on < 0) q.push(near(b, b.x, b.y + 16, 50));
+    for (const b of st.bags) if (b.on < 0) q.push(near(b, b.x, b.y, 62));
     return q.filter(Boolean).sort((a, b) => (a[1] === st.sq.arm ? -99 : a[0]) - (b[1] === st.sq.arm ? -99 : b[0])).map(a => a[1])[0] || null;
   },
   ringAt(st, i) { const w = st.wreck, r = st.rings[i], c = Math.cos(w.tilt), s = Math.sin(w.tilt); return [w.x + r[0] * c - r[1] * s, w.y + r[0] * s + r[1] * c]; },
 
   // what to do next: { sx, sy (where the sub should be), tx, ty (where the claw should be), act: 'grab' | 'drop', turbo, why }
   plan(st) {
+    const out = this.next(st), c = st.claw.hold; // (hands full, and a job to do: away with the barrel first)
+    if (c && (c.kind === 'barrel' || c.kind === 'puffer') && ['plug', 'knot', 'anchor', 'bag'].includes(out.why)) Object.assign(out, { why: 'throw', act: 'drop', tx: st.sub.x - 120, ty: st.sub.y }); return out;
+  },
+  next(st) {
     const s = st.sub, S = SUBD, way = S.way, out = { why: 'go' };
     if (st.phase !== 'go') return { why: 'wait' };
     if (!st.plug.done && s.x > 2700) { const h = st.claw.hold === st.plug; return { why: h ? 'pull' : 'plug', sx: h ? 2700 : 2975, sy: h ? 650 : 632, tx: 3104, ty: 655, act: h ? '' : 'grab', turbo: h && st.plug.strain > 0.2 }; }
@@ -226,6 +230,7 @@ Object.assign(SUBD, {
     // the wreck: a big box with a soft edge (the hold is at the bottom, the masts are only paint)
     { const dx = s.x - w.x, top = w.y - 176 - (Math.abs(dx) > 250 ? 60 : 0); if (Math.abs(dx) < 420 && s.y > top - 40) { if (Math.abs(dx) > 380 && !w.lift) { s.x = w.x + Math.sign(dx) * 420; nx += Math.sign(dx); } else { s.y = top - 40; ny -= 1; } hit = [s.x, s.y + 30]; } }
     if (s.x < 90) { s.x = 90; s.vx = Math.max(0, s.vx); }
+    if (st.anchor.done && !w.lift && s.x > 11300 && s.y < 2340) s.vy += Math.min(900, (2340 - s.y) * 5) * dt; // (at the wreck a gentle current keeps them from getting lost in the open water above)
     if (!hit) return; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const v = s.vx * nx + s.vy * ny; if (v < 0) { const hard = -v; s.vx -= v * nx * 1.35; s.vy -= v * ny * 1.35; if (hard > 255) this.bonk(st, hit[0], hit[1], Math.min(1.4, hard / 300)); else if (hard > 90) { FX.bubbles(hit[0], hit[1], 3); if (hard > 140) Sfx.play('subClaw', 0.5); } }
   },
   smash(st, q) { const s = st.sub; q.broken = true; q.t = 0; Sfx.play('subSmash'); FX.hit(q.up ? s.x : q.x, q.up ? q.y : s.y, { k: 1.5, col: '#ffe0a8', dir: q.up ? 1.57 : 0 }); FX.shards(q.up ? s.x : q.x, q.up ? q.y : s.y, 26, ['#8f86b8', '#b8a8c8', '#5f5a90', '#e8d8c0'], 420); FX.bubbles(s.x, s.y, 26); s.vx *= 0.75; s.vy *= 0.75; },
@@ -242,7 +247,9 @@ Object.assign(SUBD, {
       c.shut += (1 - c.shut) * Math.min(1, dt * 20);
     } else {
       if (c.stuck <= 0) { c.ox += B[0] * 440 * dt; c.oy += B[1] * 440 * dt; }
-      let d = Math.hypot(c.ox, c.oy) || 1; if (d > R) { c.ox *= R / d; c.oy *= R / d; } else if (d < 34) { c.ox *= 34 / d; c.oy *= 34 / d; }
+      let d = Math.hypot(c.ox, c.oy) || 1; if (d > R) { c.ox *= R / d; c.oy *= R / d; } else if (d < 34) { // (too close to reach past itself: it swings round the shoulder, underneath when in doubt)
+        let q = Math.atan2(c.oy, c.ox); if ((B[0] || B[1]) && c.stuck <= 0) { let e = Math.atan2(B[1], B[0]) - q; e = Math.atan2(Math.sin(e), Math.cos(e)); if (Math.abs(e) > 2.9) e = c.ox > 0 ? 1 : -1; q += clamp(e, -9 * dt, 9 * dt); } c.ox = Math.cos(q) * 34; c.oy = Math.sin(q) * 34;
+      }
       const tx = ax + c.ox, ty = ay + c.oy, k = Math.min(1, dt * 15), px = c.x, py = c.y; c.x += (tx - c.x) * k + s.vx * dt * 0.7; c.y += (ty - c.y) * k + s.vy * dt * 0.7; d = Math.hypot(c.x - ax, c.y - ay); if (d > R + 22) { c.x = ax + (c.x - ax) / d * (R + 22); c.y = ay + (c.y - ay) / d * (R + 22); }
       const o = { x: c.x, y: c.y }; if (SUBD.land.push(o, 9)) { c.x = o.x; c.y = o.y; const e = Math.hypot(c.x - ax, c.y - ay); if (e <= R) { c.ox += (c.x - ax - c.ox) * Math.min(1, dt * 9); c.oy += (c.y - ay - c.oy) * Math.min(1, dt * 9); } }
       c.vx += ((c.x - px) / dt - c.vx) * Math.min(1, dt * 12); c.vy += ((c.y - py) / dt - c.vy) * Math.min(1, dt * 12); c.shut += ((h ? 1 : c.snap > 0 ? 1 : 0) - c.shut) * Math.min(1, dt * 16);
