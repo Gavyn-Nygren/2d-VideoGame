@@ -621,6 +621,8 @@ Object.assign(MODES.hockey, {
   draw() { if (!G.mst.sk) return; Quill.bare(() => { ctx.save(); ctx.translate(0, hkDown); const o = hkDown; hkDown = 0; try { this.paint(); } finally { hkDown = o; ctx.restore(); } }); },
   // everything on the ice leans with it when the whale lifts one end
   leaning(fn) { const s = hkLean(); ctx.save(); if (s) ctx.transform(1, s, 0, 1, 0, -s * HOCKEY_RINK.cx); fn(); ctx.restore(); },
+  // (a mirror image ends where the ice does)
+  onIce() { const s = hkLean(), q = hkRing(0); ctx.beginPath(); for (const p of q) ctx.lineTo(p[0], p[1] + s * (p[0] - HOCKEY_RINK.cx)); ctx.clip(); },
   big(k, what, plain) { const b = HKL[{ land: 'LAND', iceAndWall: 'ICE', near: 'NEAR' }[what]], cv = hkBig(k, what); if (cv.wait) { if (plain) plain(); return; } ctx.drawImage(cv, HKL.X, b.y, HKL.W, b.h); },
   paint() {
     const st = G.mst, t = reduceMotion ? 2 : G.clock, k = st.ai, R = HOCKEY_RINK, T = HKL.tones[k], party = st.hop > 0 || (G.match && G.match.phase === 'end') ? 1 : 0; ctx.globalAlpha = 1; if (k === 3) this.whale(st, t);
@@ -698,7 +700,7 @@ Object.assign(MODES.hockey, {
     const win = G.match && G.match.phase === 'end' && G.match.end && G.match.end.winner === id, lost = G.match && G.match.phase === 'end' && G.match.end && G.match.end.winner === 1 - id, cheer = sk.cheer > 0 || win, y = y0 - sk.z - (cheer && !reduceMotion ? Math.abs(Math.sin(t * 8)) * 12 : 0);
     const glide = Math.sin(sk.stride * 0.9), lean = clamp(sk.vx * 0.0011, -0.3, 0.3) + (sk.push ? glide * 0.06 : 0), rot = sk.z > 0 ? sk.spin * (1 - sk.z / 70) * 0.5 : sk.wob > 0 ? Math.sin(t * 24) * 0.2 : lean, o = { s: S, face, rot, shade: false, stun: sk.wob > 0 && sk.z > 0, vx: sk.push ? face * 120 * (0.6 + 0.4 * glide) : 0, sx: 1 + sk.sq * 0.12, sy: 1 - sk.sq * 0.14, mood: cheer ? 'joy' : lost ? 'sad' : sk.wob > 0 ? 'scared' : sk.ice > 0 ? 'scared' : sk.charge > 0.2 || sk.pokeT > 0 ? 'fierce' : sk.puck >= 0 ? 'grit' : null, gaze: null };
     // the mirror image in the ice
-    if (!sk.z && !reduceMotion) { ctx.save(); ctx.globalAlpha = st.ai === 0 ? 0.1 : 0.15; ctx.translate(x, y0 + 5); ctx.scale(1, -0.55); GAMES.hero(id, 0, 0, Object.assign({}, o, { rot: -rot })); ctx.restore(); }
+    if (!sk.z && !reduceMotion) { ctx.save(); this.onIce(); ctx.globalAlpha = st.ai === 0 ? 0.1 : 0.15; ctx.translate(x, y0 + 5); ctx.scale(1, -0.55); GAMES.hero(id, 0, 0, Object.assign({}, o, { rot: -rot })); ctx.restore(); }
     // the stick: at the puck, back for a slapshot, up for a cheer
     const bl = hockeyBlade(sk), c = Math.min(1, Math.max(0, sk.charge) / 0.9); let bx = bl.x, by = hkY(bl.y, bl.x) - sk.z; if (sk.charge > 0.12) { const e = Math.min(1, (sk.charge - 0.12) * 5) * (0.55 + 0.45 * c); bx = x + (bl.x - x) * (1 - e) - Math.cos(sk.a) * 40 * e; by = by + (y - 40 - by) * e; if (sk.charge > 0.8) { bx += Math.sin(t * 60) * 1.6; } } else if (sk.swing > 0) { const e = Math.sin(sk.swing * 3.14); bx += Math.cos(sk.a) * 18 * e; by += Math.sin(sk.a) * 10 * e - 24 * e; } if (cheer) { bx = x + face * 26; by = y - 78; } else if (sk.wob > 0) { bx = x + Math.sin(t * 15) * 34; by = y - 34 + Math.cos(t * 15) * 26; }
     const hx = x + face * 10 + rot * 16, hy = y - 15, dx = bx - hx, dy = by - hy, l = Math.hypot(dx, dy) || 1, top = [hx - dx / l * 11, hy - dy / l * 11], up = by < y - 12, h1 = [(hx - x) / S, (hy - y) / S], h2 = [(hx + dx * 0.42 - x) / S, (hy + dy * 0.42 - y) / S]; o.hands = face > 0 ? [h1, h2] : [h2, h1]; if (cheer) o.hands = [[-14, -34], [14, -36]];
