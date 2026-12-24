@@ -45,6 +45,8 @@ const RIDE = {
   // rolling back stops at a gap they have come over, and at the end of the fallen bridge (x: the wagon's rear wheel)
   behind(st, x) { const on = b => x < b + 24 && x > b - 30; return st.C.gaps.some(g => on(g.x1)) || (st.C.bridge.fall >= 0 && on(st.C.bridge.x1)); },
   gapAt(C, x) { for (const g of C.gaps) if (x > g.x0 && x < g.x1) return g; return null; },
+  // after three falls into the same gap there are planks across it: how high they lie at x
+  laid(st, g, x) { const a = st.f(g.x0 - 2), b = st.f(g.x1 + 2); return a + (b - a) * clamp((x - g.x0) / (g.x1 - g.x0), 0, 1); },
 
   fresh() {
     const C = this.course(), f = this.mk(C), st = { C, f, v: 0, t: 0, ph: 'drive', room: 0, horn: 0, fly: [], crow: [], hen: 0, gust: 0, gx: 0, air: null, fail: null, got: 0, lost: 0, best: 0, shakeT: 0, dust: 0, tw: null, king: 0, cp: 0, putt: 0, told: {}, done: 0, sky: 0, rain: 0, para: 0, balT: 0 };
@@ -67,9 +69,9 @@ const RIDE = {
   // ---------- a place to come back to
   save(st, i) { if (i !== st.cp) st.help = 0; st.cp = i; st.keep = st.load.b.filter(b => b.im).map(b => [b.kind, b.x, b.y, b.a, b.c]); st.keepN = [st.got, st.lost]; },
   // A second try is a little kinder: st.help counts the tries since the last checkpoint (the twister and the falling bridge
-  // take it slower, and from the third on they stay behind the wagon), and a gap somebody fell into gets gold boost boards on its ramp.
+  // take it slower, and from the third on they stay behind the wagon), and a gap somebody fell into gets gold boost boards on its ramp, after the third fall planks across.
   oops(st, why) {
-    if (st.fail || st.ph === 'win') return; st.fail = { t: 0, why }; st.help = (st.help || 0) + 1; st.falls = (st.falls || 0) + 1; if (why === 'splash' || why === 'fall') { const g = st.C.gaps.find(q => q.kind !== 'void' && q.x0 < st.T.x + 260 && q.x1 > st.W.x - 260); if (g) g.bo = 1; } hitStop(0.08); fxShake(0.24); Sfx.play('rdOops'); const [x, y] = [st.T.x, st.T.y - 120]; this.say({ king: 'NOT THE KING!', splash: 'SPLASH!', fall: 'WHOOOPS!', twist: 'IT\'S GOT US!' }[why] || 'OOPS!', x, y - 60, '#ffffff', 46);
+    if (st.fail || st.ph === 'win') return; st.fail = { t: 0, why }; st.help = (st.help || 0) + 1; st.falls = (st.falls || 0) + 1; if (why === 'splash' || why === 'fall') { const g = st.C.gaps.find(q => q.kind !== 'void' && q.x0 < st.T.x + 260 && q.x1 > st.W.x - 260); if (g) { g.bo = 1; g.n = (g.n || 0) + 1; } } hitStop(0.08); fxShake(0.24); Sfx.play('rdOops'); const [x, y] = [st.T.x, st.T.y - 120]; this.say({ king: 'NOT THE KING!', splash: 'SPLASH!', fall: 'WHOOOPS!', twist: 'IT\'S GOT US!' }[why] || 'OOPS!', x, y - 60, '#ffffff', 46);
   },
   back(st) {
     const C = st.C, x = Math.max(420, C.cps[st.cp] + 60); st.fail = null; st.v = st.cp ? 230 : 0; st.T = this.rig(st, x, [-52, 58]); st.W = this.rig(st, x - this.HITCH, [-112, 112]); st.load = this.deck(); for (const [k, a, b, r, c] of st.keep) st.load.b.push(this.piece(k, a, b, r, c)); [st.got, st.lost] = st.keepN; st.fly = []; st.crow = []; st.gust = 0; st.bo.x = 40; st.bo.y = -90; st.bo.vy = 0; st.para = 0; st.wx = 0;
@@ -78,7 +80,7 @@ const RIDE = {
 
   // ---------- driving
   wheel(st, q, X, dt) { // one wheel on the road or in the air; tells how hard it came down
-    const g = this.gapAt(st.C, X), y = g ? 1e5 : st.f(X), sl = (st.f(X) - st.f(X - 8)) / 8, vy = Math.abs(sl) > 1.2 ? 0 : sl * st.v; let hit = 0;
+    const G = this.gapAt(st.C, X), over = G && G.n > 2, g = over ? null : G, f = over ? k => this.laid(st, G, k) : st.f, y = g ? 1e5 : f(X), sl = (f(X) - f(X - 8)) / 8, vy = Math.abs(sl) > 1.2 ? 0 : sl * st.v; let hit = 0;
     if (q.gr) { if (y - q.y > 5 + Math.max(0, q.vy) * dt * 2.2 || y - (q.y + q.vy * dt + 0.5 * this.GV * dt * dt) > 0.7) { q.gr = 0; q.vy -= 0; q.y += q.vy * dt; } else { q.y = y; q.vy = vy; } }
     else { q.vy += this.GV * (st.para ? 0.26 : 1) * dt; if (st.para) q.vy = Math.min(q.vy, 190); q.y += q.vy * dt; if (q.y >= y) { if (q.y - y > (st.help ? 120 : 56)) return -1; hit = Math.max(0, q.vy - vy); q.y = y; q.vy = vy; q.gr = 1; } }
     return q.y > (g ? g.y + 200 : 1e9) ? -1 : hit;
@@ -130,7 +132,7 @@ const RIDE = {
   // Bo on top of it all
   boStep(st, dt) {
     const B = st.bo, p = G.players[1], I = p.input, ok = !st.fail && st.ph !== 'win', d = ok ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, up = ok && (I.up || I.jump); B.sw = Math.max(0, B.sw - dt); B.cd = Math.max(0, B.cd - dt); B.wob = Math.max(0, B.wob - dt); B.hold = ok && I.down && B.on ? B.hold + dt : 0; B.vx += clamp((B.hold ? 0 : d * 290) - B.vx, -2400 * dt, 2400 * dt); if (d && !B.hold) B.face = d; B.x = clamp(B.x + B.vx * dt, -164, 160); const y = this.pileY(st, B.x);
-    if (up && !B.upW && B.on && !B.hold) { B.vy = -640; B.on = 0; Sfx.play('rdJump'); } B.upW = up; if (B.on) { if (y > B.y + 40) B.on = 0, B.vy = 0; else B.y += (y - B.y) * Math.min(1, dt * 18); } else { B.vy += (st.ph === 'top' ? 700 : 1500) * dt; B.y += B.vy * dt; if (B.y >= y && B.vy > 0) { B.y = y; B.vy = 0; B.on = 1; } } B.y = Math.max(B.y, -330);
+    if (up && !B.upW && B.on && !B.hold) { B.vy = -640; B.on = 0; Sfx.play('rdJump'); } B.upW = up; if (B.on) { if (y > B.y + 40) B.on = 0, B.vy = 0; else B.y += Math.max((y - B.y) * Math.min(1, dt * 18), -1000 * dt); } else { B.vy += (st.ph === 'top' ? 700 : 1500) * dt; B.y += B.vy * dt; if (B.y >= y && B.vy > 0) { if (B.y - y < 14 + B.vy * dt) B.y = y; B.vy = 0; B.on = 1; }   /* (a pile that is suddenly higher: up onto it, quickly but not in one step) */ } B.y = Math.max(B.y, -330);
     if (ok && FARM.pressed(p) && B.cd <= 0) { p.pendingAct = false; B.sw = 0.26; B.cd = 0.3; Sfx.play('rdFork'); st.forks = (st.forks || 0) + 1; B.done = 0; } if (B.sw > 0.06) this.fork(st);
   },
   // the fork: what flies past is pulled in, what is about to fall is pushed back, birds are batted off
@@ -176,7 +178,7 @@ const RIDE = {
 
   // ---------- inside the twister: Pip flies the tractor, everything they own goes round and round
   suck(st) {
-    const C = st.C, A = st.air = { t: 0, x: C.eye - 380, y: 900, vx: 420, vy: -300, h: 0, o: [], tilt: 0, got: 0 }; st.ph = 'air'; st.tw = null; st.told.tw = 1; Sfx.play('rdRoar', 0.7); this.say('WHOOOOAAA!', st.T.x, st.T.y - 160, '#ffffff', 64); fxShake(0.3); hitStop(0.1); A.x = st.T.x - this.HITCH / 2; A.y = st.T.y - 60;
+    const C = st.C, A = st.air = { t: 0, x: C.eye - 380, y: 900, vx: 420, vy: -300, h: 0, o: [], tilt: 0, got: 0 }; st.ph = 'air'; st.tw = null; st.told.tw = 1; Sfx.play('rdRoar', 0.7); this.say('WHOOOOAAA!', st.T.x, st.T.y - 160, '#ffffff', 64); fxShake(0.3); hitStop(0.1); A.x = (st.T.x + st.W.x) / 2; A.y = (st.T.y + st.W.y) / 2; A.tilt = Math.atan2(st.T.y - st.W.y, st.T.x - st.W.x);
     // the king and most of the load are torn off, with cows and farm things for company
     const L = st.load.b.filter(b => b.im), off = L.filter((b, i) => b.kind === 'king' || i % 5 !== 0).slice(-14); if (!off.some(b => b.kind === 'king')) { const K = L.find(b => b.kind === 'king'); if (K) off.push(K); } st.load.b = st.load.b.filter(b => !off.includes(b)); off.forEach((b, i) => A.o.push({ kind: b.kind, c: b.c, load: 1, r: b.kind === 'king' ? 470 : 380 + (i * 97) % 260, ph: Math.PI + i * 0.62, v: b.kind === 'king' ? 0.8 : 0.7 + (i % 4) * 0.12, y0: b.kind === 'king' ? 330 : 470 + (i * 191) % 460, a: i, w: 1 + i % 3 })); if (!off.some(b => b.kind === 'king')) A.o.push({ kind: 'king', c: 0, load: 1, r: 470, ph: 1, v: 0.8, y0: 330, a: 0, w: 1 });
     ['cow', 'loo', 'cow', 'tub', 'door', 'cow', 'tyre', 'hen'].forEach((k, i) => A.o.push({ kind: k, r: 360 + (i * 71) % 240, ph: i * 1.7 + 0.6, v: 0.8 + (i % 3) * 0.13, y0: 490 + (i * 173) % 400, a: i, w: 0.7 + i % 2 })); for (let i = 0; i < 4; i++) A.o.push({ kind: 'corn', c: i, load: 1, r: 420 + i * 50, ph: Math.PI + i * 1.5, v: 1, y0: 500 + i * 120, a: i, w: 2 }); for (const o of A.o) { o.x = C.eye + Math.cos(o.ph) * o.r; o.z = Math.sin(o.ph); o.y = o.y0; }
@@ -196,7 +198,7 @@ const RIDE = {
   // the rig hangs in the air at X, Y (the middle between tractor and wagon)
   hang(st, X, Y, a, v, dt) { const h = this.HITCH / 2, c = Math.cos(a), s = Math.sin(a); for (const [R, d] of [[st.T, h], [st.W, -h]]) { R.x = X + d * c; R.y = Y + d * s; R.a = a + (d > 0 ? 0.05 : -0.03) * Math.sin(G.clock * 3 + d); for (const q of R.w) { q.y = R.y + Math.sin(R.a) * q.o; q.vy = 0; q.gr = 0; } } st.T.spin += 200 * dt; },
   topStep(st, dt) { // out at the top: it is quiet up there; then down under a bed sheet
-    const A = st.air, C = st.C; A.t += dt; const u = Math.min(1, A.t / 3.4), y = A.yy - 1000 * Math.sin(Math.min(1, u * 1.25) * 1.571) + 200 * u * u; A.x += (C.eye - A.x) * dt; this.hang(st, A.x, y, -0.18 + 0.4 * u, 0, dt); st.fr = [0, 0, 0]; st.gas = 0; if (u > 0.55 && !A.moon) { A.moon = 1; this.say('ooooh...', A.x, y - 200, '#fff6d0', 34); }
+    const A = st.air, C = st.C; A.t += dt; const u = Math.min(1, A.t / 3.4), y = A.yy - 1000 * Math.sin(Math.min(1, u * 1.25) * 1.571) + 200 * u * u; A.x += (C.eye - A.x) * dt; A.tilt += (-0.18 + 0.4 * u - A.tilt) * Math.min(1, dt * 4); this.hang(st, A.x, y, A.tilt, 0, dt); st.fr = [0, 0, 0]; st.gas = 0; if (u > 0.55 && !A.moon) { A.moon = 1; this.say('ooooh...', A.x, y - 200, '#fff6d0', 34); }
     if (A.t > 3.4) { st.ph = 'drive'; st.air = null; const x = C.land - 500, X = x; st.T = this.rig(st, X, [-52, 58]); st.W = this.rig(st, X - this.HITCH, [-112, 112]); for (const R of [st.T, st.W]) for (const q of R.w) { q.y = st.f(X) - 1500; q.gr = 0; q.vy = 60; } for (const R of [st.T, st.W]) R.y = st.f(X) - 1500; st.v = 210; st.para = 1; st.cam = null; for (let i = 0; i < 6; i++) st.fly.push({ kind: 'corn', c: i, x: X + 240 + i * 190, y: st.f(X) - 1290 + i * 175, vx: 0, vy: 0, a: 0.4, w: 0.8, t: 0, g: 0.001, hang: 1 }); st.wipe = 1; }
   },
 };
@@ -212,7 +214,7 @@ MODES.haytractor = {
   },
   step(dt) {
     const st = G.mst, S = RIDE, C = st.C; st.t += dt; st.wipe = Math.max(0, (st.wipe || 0) - dt * 2.2); const x = st.T.x;
-    if (st.fail) { st.fail.t += dt; const u = Math.exp(-dt * 2.4); st.v *= u; for (const R of [st.T, st.W]) { for (const q of R.w) { const g = S.gapAt(C, R.x + q.o) || (C.bridge.fall >= 0 && R.x > C.bridge.x0 - 200 && R.x < C.bridge.x1 && st.fail.why === 'fall' ? { y: 0 } : null); q.vy += S.GV * dt; q.y += q.vy * dt; if (!g && q.y > st.f(R.x + q.o)) { q.y = st.f(R.x + q.o); q.vy = 0; } } R.x += st.v * dt; if (R === st.W) R.x = st.T.x - S.HITCH; R.y = (R.w[0].y + R.w[1].y) / 2; if (st.fail.why === 'twist') { R.y -= 400 * st.fail.t * st.fail.t; R.a += dt * 3; } } S.loadStep(st, dt); S.flyStep(st, dt); if (st.fail && st.fail.t > 1.25) S.back(st); this.pose(st); this.frame(st, dt); return; }
+    if (st.fail) { st.fail.t += dt; const u = Math.exp(-dt * 2.4); st.v *= u; for (const R of [st.T, st.W]) { for (const q of R.w) { const g = S.gapAt(C, R.x + q.o) || (C.bridge.fall >= 0 && R.x > C.bridge.x0 - 200 && R.x < C.bridge.x1 && st.fail.why === 'fall' ? { y: 0 } : null); q.vy += S.GV * dt; q.y += q.vy * dt; const y = st.f(R.x + q.o); if (!g && q.y > y) { if (q.y - y > 40) st.v = 0; else { q.y = y; q.vy = 0; } } } R.x += st.v * dt; if (R === st.W) R.x = st.T.x - S.HITCH; R.y = (R.w[0].y + R.w[1].y) / 2; if (st.fail.why === 'twist') { R.y -= 400 * st.fail.t * st.fail.t; R.a += dt * 3; } } S.loadStep(st, dt); S.flyStep(st, dt); if (st.fail && (st.fail.t > 1.25 || st.fail.t > 0.7 && st.T.y > Cam.view().y + Cam.view().h + 260)) S.back(st); this.pose(st); this.frame(st, dt); return; }
     if (st.ph === 'air') S.airStep(st, dt); else if (st.ph === 'top') S.topStep(st, dt); else S.drive(st, dt); if (st.fail) return;
     if (st.para && (st.T.w[0].gr || st.W.w[0].gr)) { st.para = 0; st.v = Math.max(st.v, 260); S.jolt(st, 90); fxShake(0.18); Sfx.play('rdLand', 0.7); S.say('YEEHAW!', x, st.T.y - 190, '#ffd23f', 52); FX.dust(x, st.T.y, 0, 14); S.save(st, C.cps.indexOf(C.land - 500)); }
     S.boStep(st, dt); S.loadStep(st, dt); if (st.fail) return; S.flyStep(st, dt); if (st.fail) return; if (st.ph === 'drive') S.along(st, dt); if (st.fail) return;
