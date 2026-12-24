@@ -168,6 +168,12 @@ const WZGLOW = (() => {
     const V = Cam.view(), cx = st.cam.x + V.x, cam = { x: cx, y: 0 };
     for (let i = 0; i < 3; i++) { const x0 = i ? i * K.len - 120 - st.cam.x : -9999, x1 = i < 2 ? (i + 1) * K.len - 120 - st.cam.x : 9999; if (x1 < V.x || x0 > V.x + V.w) continue; ctx.save(); ctx.beginPath(); ctx.rect(Math.max(x0, -50), -200, Math.min(x1, W + 200) - Math.max(x0, -50), H + 400); ctx.clip(); WZA.wall('glfar' + i, 1200, 560, 0.5, cam, FAR[i]); ctx.restore(); } return true;
   }
+  // the flash: strokes of light, long and short, that shoot out to the edge of what it reaches (u: 0..1)
+  function rays(x, y, R, u, col, k) {
+    const e = 1 - (1 - u) * (1 - u); ctx.fillStyle = col; ctx.beginPath();
+    for (let i = 0; i < 52; i++) { if (i % 3 === 0 ? k : !k) continue; const h = hash(i, 21), a = (i + (h % 7) * 0.09) * TAU / 52, r1 = R * (0.42 + 0.68 * e) * (0.9 + (h >>> 4) % 9 * 0.018), l = (R * (0.14 + (h >>> 8) % 8 * 0.035)) * (1 - u * 0.8), w = (k ? 3.4 : 2.4) * (1 - u) + 0.5, C = Math.cos(a), S = Math.sin(a), m = r1 - l * 0.3; ctx.moveTo(x + C * r1, y + S * r1); ctx.lineTo(x + C * m - S * w, y + S * m + C * w); ctx.lineTo(x + C * (r1 - l), y + S * (r1 - l)); ctx.lineTo(x + C * m + S * w, y + S * m - C * w); ctx.closePath(); }
+    ctx.fill();
+  }
   function back(st) {
     const ph = st.ph, V = Cam.view(), cx = st.cam.x, t = G.clock; if (!ph._cand) dress(ph); const x0 = cx + V.x, x1 = x0 + V.w;
     for (let i = Math.max(0, Math.floor(x0 / 430)); i * 430 < x1; i++) { const x = i * 430, k = partAt(x + 215); if (x > K.parts[2].x1) break; blitSprite(bay(k), x, F + 1); }
@@ -238,7 +244,7 @@ const WZGLOW = (() => {
     Quill.bare(() => {
     const pw = ph.snuff > 0 ? 0.25 : 1, r = (ph.flashT > 0 ? 30 : 17) * pw; glow(w.x, w.y, r * 2.4, '#ffd88a', 0.24); ctx.fillStyle = '#fffdf0'; star(ctx, w.x, w.y, r * 0.8, 0.4, 4, t * 1.4); ctx.fill(); star(ctx, w.x, w.y, r * 0.55, 0.4, 4, -t * 2 + 0.6); ctx.fillStyle = '#ffd86a'; ctx.fill(); disc(ctx, w.x, w.y, r * 0.22); ctx.fillStyle = '#ffffff'; ctx.fill();
     ctx.save(); ctx.globalAlpha = (ph.gold > 0 ? 0.42 : 0.2) * (1 - k); ctx.strokeStyle = ph.gold > 0 ? '#ffd23f' : '#fff0c0'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 9]); ctx.lineDashOffset = -t * 9; ctx.beginPath(); ctx.arc(o.x, o.y, R * 0.95, 0, TAU); ctx.stroke(); ctx.restore(); WZA.motes(o.x, o.y, R * 0.8, 'glow', t * 0.5, 9, 0.6); Lumen.lamp(o.x, o.y - 46, R * 2.6, ph.gold > 0 ? '#ffc860' : '#ffd898', ph.flashT > 0 ? 1.1 : 0.5 * pw);
-    if (ph.flashT > 0) { const u = 1 - ph.flashT / K.flash.t; ctx.save(); ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#fff6d0'; ctx.lineWidth = 9 * (1 - u) + 1; ctx.beginPath(); ctx.arc(o.x, o.y, R * (0.4 + 0.75 * Math.sqrt(u)), 0, TAU); ctx.stroke(); for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + 0.2, q = R * (0.35 + 0.7 * Math.sqrt(u)); star(ctx, o.x + Math.cos(a) * q, o.y + Math.sin(a) * q, 8 * (1 - u) + 1, 0.3, 4, a + t * 3); ctx.fillStyle = i % 2 ? '#fffbe8' : '#ffd86a'; ctx.fill(); } ctx.restore(); }
+    if (ph.flashT > 0) { const u = 1 - ph.flashT / K.flash.t; ctx.save(); ctx.globalAlpha = 1 - u; rays(o.x, o.y, R, u, '#ffd86a', 1); rays(o.x, o.y, R, u, '#fffbe8', 0); for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + 0.2, q = R * (0.35 + 0.7 * Math.sqrt(u)); star(ctx, o.x + Math.cos(a) * q, o.y + Math.sin(a) * q, 8 * (1 - u) + 1, 0.3, 4, a + t * 3); ctx.fillStyle = i % 2 ? '#fffbe8' : '#ffd86a'; ctx.fill(); } ctx.restore(); }
     });
     for (const d of ph.drips) if (d.state === 'drop' && near(d.x, V, cx, 30)) { const u = (ph.t * 1100 + d.x) % 300; Quill.bare(() => { ctx.fillStyle = '#d8ecec'; ctx.beginPath(); ctx.ellipse(d.x, V.y + 130 + u, 3, 7, 0, 0, TAU); ctx.fill(); }); glow(d.x, V.y + 130 + u, 16, '#a8d8e0', 0.4); }
     // levers wait with a glint

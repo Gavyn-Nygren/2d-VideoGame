@@ -87,22 +87,32 @@ const WZSIZE = (() => {
     { day: 0.88, dayCol: '#ffeccc', sun: [520, -30], sunCol: '#ffcf8a', rays: 0.1, haze: 0.05, hazeCol: '#4a7a6a', shadowTint: '#122c30', lightTint: '#ffe8c4', bloom: 0.18, vignette: 0.34, sat: 1.1 },
     { day: 1, dayCol: '#fff4e0', sun: [690, 172], sunCol: '#fff0b8', rays: 0.16, haze: 0.06, hazeCol: '#d8a878', shadowTint: '#42201e', lightTint: '#fff2d4', bloom: 0.16, vignette: 0.28 },
     { day: 0.94, dayCol: '#fff0dc', sun: [540, 214], sunCol: '#ffd070', rays: 0.12, haze: 0.05, hazeCol: '#6a8090', shadowTint: '#1a2436', lightTint: '#ffe8b8', bloom: 0.18, vignette: 0.36, sat: 1.1 }];
+  // the walls between the three halls: each hall's own scene ends behind the oak post that stands there
+  const POSTS = [1720, 4110], partOf = x => (x < POSTS[0] ? 0 : x < POSTS[1] ? 1 : 2), HALL = ['mwStore', 'mwMaze', 'mwAttic'];
   function backdrop(st) {
-    const ph = st.ph; if (!ph.pieces) return false; const x = st.cam.x + 520, a = clamp((x - 1500) / 380, 0, 1), b = clamp((x - 3980) / 380, 0, 1), s = b > 0.5 ? 2 : a > 0.5 ? 1 : 0;
+    const ph = st.ph, c = st.cam; if (!ph.pieces) return false; const s = partOf(c.x + W / 2), X = x => clamp(Cam.on ? Cam.sx(x - c.x) : x - c.x, 0, W), E = [0, X(POSTS[0]), X(POSTS[1]), W];
     if (ph._look !== s) { ph._look = s; Lumen.look(LOOK[s]); }
-    return WZA.back(b > 0 ? (b < 1 ? [['mwMaze', 1], ['mwAttic', b]] : 'mwAttic') : a > 0 ? (a < 1 ? [['mwStore', 1], ['mwMaze', a]] : 'mwMaze') : 'mwStore', st.cam.x, (430 - G.players[0].y) * 0.2);
+    for (let i = 0; i < 3; i++) { if (E[i + 1] - E[i] < 1) continue; ctx.save(); ctx.beginPath(); ctx.rect(E[i], 0, E[i + 1] - E[i], H); ctx.clip(); WZA.back(HALL[i], c.x, (430 - G.players[0].y) * 0.2); ctx.restore(); }
+    return true;
   }
 
   /* ---------- floors, walls and shelves you walk on ---------- */
   const PAL = [{ top: '#9a6c44', rug: '#7f3832' }, { top: '#a87a50', rug: '#3f625e' }, { top: '#7d644e', rug: '#40506a' }], TW = 480;
-  const partOf = x => (x < 1720 ? 0 : x < 4110 ? 1 : 2);
   // the edge of the floor, the ends of its joists, and what is on the storey below
   const floorArt = k => sp('sfloor' + k, TW + 4, 156, 0, 12, c => {
     const P = PAL[k], R = B.rng(k + 3); if (k === 0) Z.shelf(c, 0, 150, TW + 4, 106, 77, { wood: '#5a3f2e', rows: 2, bare: true }); else if (k === 1) { QB.boards(c, 0, 40, TW + 4, 110, '#6f4a36', 9, { up: true, row: 30 }); for (let i = 0; i < 4; i++) panel(c, i * 120 + 14, 78, 92, 80, '#64422f', { w: 1.8 }); } else Z.stones(c, 0, 40, TW + 4, 110, '#6a645c', 11, { row: 27 });
     c.fillStyle = lin(c, 0, 40, 0, 144, 'rgba(16,10,16,0.35)', 'rgba(16,10,16,0.86)'); c.fillRect(0, 36, TW + 4, 112); QB.beam(c, -6, 25, TW + 10, 25, 25, '#7a5a40', k + 4); QB.beam(c, -6, 42, TW + 10, 42, 9, '#8a6748', k + 9); lines(c, [[0, 18, TW + 4, 18], [0, 33, TW + 4, 33]], 1.2, rgbaOf(INK, 0.6), { a: 0, b: 0 }); for (let i = 0; i < 4; i++) { const x = i * 120 + 60; form(c, path([[x - 13, 13], [x + 13, 13], [x + 12, 30, x + 6, 40], [x + 5, 58, x, 66], [x - 5, 58, x - 6, 40], [x - 12, 30, x - 13, 13]]), '#8a6748', { w: 1.6, size: [5, 16], ang: 1.4 }); line(c, [x - 6, 22, x - 1, 30, x + 5, 25, x + 1, 20, x - 2, 24], 1.3, rgbaOf(INK, 0.7), { smooth: true, a: 0, b: 0.2 }); } K_dusk(c, 0, 12, TW + 4, 14, 'up', 0.6);
     for (let i = 0; i < 4; i++) { const col = qMix(P.top, R() < 0.5 ? '#fff0cf' : '#231a20', R(0, 0.12)); panel(c, i * 120, -1, 121, 14, col, { w: 1.4 }); for (const d of [6, 114]) ball(c, i * 120 + d, 6, 1.5, '#4b4a50', { w: 0.5 }); } line(c, [0, 0.4, TW + 4, 0.4], 1.6, rgbaOf(lt(P.top, 0.5), 0.8), { a: 0, b: 0 }); }, 1.4);
-  function planks(x0, x1) { for (const [k, a, b] of [[0, -1e9, 1720], [1, 1720, 4110], [2, 4110, 1e9]]) { const p = Math.max(a, x0), q = Math.min(b, x1); if (q <= p) continue; ctx.save(); ctx.beginPath(); ctx.rect(p, F - 14, q - p, 170); ctx.clip(); for (let x = Math.floor(p / TW) * TW; x < q; x += TW) blitSprite(floorArt(k), x, F); ctx.restore(); } }
+  function planks(x0, x1) { for (const [k, a, b] of [[0, -1e9, POSTS[0]], [1, POSTS[0], POSTS[1]], [2, POSTS[1], 1e9]]) { const p = Math.max(a, x0), q = Math.min(b, x1); if (q <= p) continue; ctx.save(); ctx.beginPath(); ctx.rect(p, F - 14, q - p, 170); ctx.clip(); for (let x = Math.floor(p / TW) * TW; x < q; x += TW) blitSprite(floorArt(k), x, F); ctx.restore(); } }
   const rugArt = (w, k) => sp('srug' + w + '_' + k, w + 44, 20, w / 2 + 22, 6, c => { const col = PAL[k].rug, P = path([[-w / 2, -2.4], [w / 2, -2.4], [w / 2 + 5, 6], [-w / 2 - 5, 6]]); form(c, P, col, { w: 1.3, size: [10, 30], ang: 0, cross: false }); inside(c, P, () => { for (let x = -w / 2 + 14; x < w / 2 - 6; x += 22) { Quill.fill(c, path([[x - 7, 1.8], [x, -1], [x + 7, 1.8], [x, 4.6]]), '#c79d52'); Quill.fill(c, path([[x - 3, 1.8], [x, 0.4], [x + 3, 1.8], [x, 3.2]]), dk(col, 0.4)); } lines(c, [[-w / 2 - 6, -0.6, w / 2 + 6, -0.6], [-w / 2 - 6, 4.8, w / 2 + 6, 4.8]], 0.8, 'rgba(222,190,120,0.8)', { a: 0, b: 0 }); }); const L = []; for (const d of [-1, 1]) for (let i = 0; i < 7; i++) L.push([d * (w / 2 + 1 + i * 0.6), -1.6 + i * 1.2, d * (w / 2 + 12 + i * 0.4), -0.6 + i * 1.3]); lines(c, L, 1.2, '#d8c8a0', { a: 0, b: 0.4 }); }, 1.7);
+  // the post between two halls, from the floor to somewhere up in the dark: panelled oak on a stone foot, the school's moon carved into it
+  const postArt = () => sp('spost', 124, 700, 62, 684, c => {
+    const wood = '#76513a', K2 = 676; form(c, box(-34, -K2, 68, K2), wood, { w: 2.2, size: [12, 40], ang: 1.57 }); for (const d of [-1, 1]) { QB.beam(c, d * 39, 4, d * 39, -K2, 15, '#855c40', 5 + d); QB.beam(c, d * 25, 4, d * 25, -K2, 5, '#5b3d2d', 9 + d); }
+    for (const [y, h] of [[-128, 88], [-318, 160], [-524, 176], [-676, 122]]) { panel(c, -18, y, 36, h, '#684531', { w: 1.6 }); lines(c, [[-13, y + 6, -13, y + h - 6], [13, y + 6, 13, y + h - 6], [-13, y + h - 6, 13, y + h - 6]], 1.1, 'rgba(255,226,180,0.28)', { a: 0, b: 0 }); lines(c, [[-15, y + 4, 15, y + 4], [-15, y + 4, -15, y + h - 5]], 1.6, rgbaOf(INK, 0.6), { a: 0, b: 0 }); }
+    form(c, oval(0, -238, 15), '#8f6a48', { w: 1.5, size: [4, 12] }); Quill.fill(c, path([[4, -249], [-10, -247, -10, -229, 4, -227], [-3, -233, -3, -243, 4, -249]]), '#d0a45c'); ball(c, 6, -238, 1.8, '#d0a45c', { w: 0.6 });
+    for (const y of [-146, -340]) { panel(c, -49, y, 98, 9, '#5a5550', { w: 1.5 }); for (const x of [-42, -14, 14, 42]) ball(c, x, y + 4.5, 2.2, '#98928a', { w: 0.7 }); }
+    form(c, path([[-54, 4], [-54, -24], [-47, -34], [47, -34], [54, -24], [54, 4]]), '#7d766c', { w: 2, size: [8, 22] }); lines(c, [[-50, -21, 50, -21], [-18, -20, -18, 3], [22, -20, 22, 3]], 1.3, rgbaOf(INK, 0.6), { a: 0, b: 0 }); K_dusk(c, -54, -14, 108, 18, 'up', 0.5);
+    c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = lin(c, 0, -690, 0, -250, 'rgba(24,16,22,0.62)', 'rgba(24,16,22,0.1)'); c.fillRect(-62, -690, 124, 440); c.fillStyle = 'rgba(30,20,24,0.16)'; c.fillRect(-62, -690, 124, 700); c.restore(); }, 1.4);
   // the wall of little drawers that lifts; a mouse family lives in it
   const drawersArt = () => sp('sdrawers', 64, 652, 32, 640, c => S.drawers(c, 640), 1.5);
   const holeArt = () => sp('shole', 60, 44, 30, 36, c => { Quill.fill(c, path([[-20, 0], [-20, -28], [20, -28], [20, 0]]), '#17100f'); }, 1.6);
@@ -168,6 +178,7 @@ const WZSIZE = (() => {
   const drop = (t, d, h) => { const u = clamp(t / d, 0, 1); return h * u * u * (3 - 2 * u); };
   function back(st) {
     const ph = st.ph; if (!ph.solids) return; const t = G.clock, V = Cam.view(), L = st.cam.x + V.x, R = L + V.w, see = (a, b) => b > L - 60 && a < R + 60, P = k => ph.pieces.find(q => q.kind === k); Lumen.mark();
+    for (const x of POSTS) if (see(x - 62, x + 62)) blitSprite(postArt(), x, F);
     const jk = P('junk'); if (see(jk.pit.x0, jk.pit.x1)) { bare(() => { ctx.fillStyle = '#1c1418'; ctx.fillRect(jk.pit.x0, F, jk.pit.x1 - jk.pit.x0, 200); }); // a gallery along the back for the cat
       ctx.save(); ctx.beginPath(); ctx.rect(jk.pit.x0, F - 90, jk.pit.x1 - jk.pit.x0, 220); ctx.clip(); for (let x = jk.pit.x0; x < jk.pit.x1; x += 212) blitSprite(galleryArt(), x, F - 28); ctx.restore(); }
     // the cat trots along behind it all
