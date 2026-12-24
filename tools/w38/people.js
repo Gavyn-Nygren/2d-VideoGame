@@ -19,6 +19,7 @@
 //     --from="js"      run first (G, P, st), to start further on: --from="MODES.spyvault.at(st,2,0)"
 //     --until="js"     the run is over as soon as this is true
 //     --stuck=90       secs without getting on after which a run is given up; its last moments are printed
+//     --two=lag        two people and no computer: the other one is of this kind
 //     --sharp          jumps and ducks on the very spot in 38-2 (else 0.18 to 0.42 s after the hint)
 //     --where          38-2: at the end, where people and the computer were zapped or tripped, the worst places first
 //     --slow=30        stops of at least this many secs are listed           --trace=1 --show="js"  a line every so many secs
@@ -34,7 +35,7 @@ const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); 
 const root = path.resolve(opt('root', path.join(__dirname, '../..'))), codes = (args.find(a => !a.startsWith('--')) || '38-1,38-2,38-3,38-4').split(',');
 const styles = opt('styles', 'good,lag,slow,ahead,crowd,back,away,mash,lost,hold,tail,fickle,noact,early,signs,mix').split(','), who = opt('who', '0,1').split(',').map(Number), seeds = opt('seeds', '1').split(',').map(Number);
 const sharp = args.includes('--sharp'), shots = opt('shots', ''), every = +opt('every', 8), live = +opt('live', 0), quiet = args.includes('--quiet');
-const cfg = { max: +opt('max', 700), skill: opt('skill', 'normal'), from: opt('from', ''), until: opt('until', ''), stuck: +opt('stuck', 90), slow: +opt('slow', 30), trace: +opt('trace', 0), show: opt('show', ''), live };
+const cfg = { max: +opt('max', 700), skill: opt('skill', 'normal'), from: opt('from', ''), until: opt('until', ''), two: opt('two', ''), stuck: +opt('stuck', 90), slow: +opt('slow', 30), trace: +opt('trace', 0), show: opt('show', ''), live };
 
 // ---------- everything below runs in the page
 function setUp() {
@@ -114,8 +115,9 @@ function setUp() {
       if (this.sign && this.sign[1] === 'Let go') { this.gripT = 0; return { right: true }; }
       if (m === 'spyvault' && this.gripM && this.gripT > 0) { const w = MODES[m].plan(st).ag[this.id].why; if (this.sign && this.sign[1] === 'Walk on') return { act: true, right: true }; if (!['hold', 'aim', 'shield', 'through', 'swap'].includes(w)) this.gripT = 0; }
       if (this.gripT > 0 && !(this.sign && this.seenT > 0 && this.sign[1] === 'Tilt')) { this.gripT -= dt; const q = m === 'spyvault' && this.gripM ? MODES[m].plan(st).ag[this.id] : null, d = q ? (q.spot != null ? q.spot - st.ag[this.id].x : 99) : 0; return { act: true, right: d > 8, left: d < -8 }; }
-      if (this.sign && this.seenT > 0) { const go = m === 'spyvault' && this.sign[0] !== 'left' && this.sign[0] !== 'act', hold = this.sign[0] !== 'act' && !/tap|jump|tilt/i.test(this.sign[1]), tilt = this.sign[1] === 'Tilt'; if (tilt) { this.gripT = 5; this.gripM = true; } if (tilt) return { act: true, [this.sign[0]]: this.seenT % 0.5 < 0.25 }; return hold || this.seenT % 0.5 < 0.25 ? { [this.sign[0]]: true, ...(this.sign[2] ? { [this.sign[2]]: true } : {}), ...(go ? { right: true } : {}) } : go ? { right: true } : {}; }
+      if (this.sign && this.seenT > 0) { const go = m === 'spyvault' && this.sign[0] !== 'left' && this.sign[0] !== 'act', hold = this.sign[0] !== 'act' && !/tap|jump|tilt/i.test(this.sign[1]), tilt = this.sign[1] === 'Tilt'; if (tilt) { this.gripT = 5; this.gripM = true; } if (tilt) return { act: true, [this.sign[0]]: this.seenT % 0.5 < 0.25 }; return hold || (this.sign[1] === 'Tap!' ? this.seenT % 0.32 < 0.11 : this.seenT % 0.5 < 0.25) ? { [this.sign[0]]: true, ...(this.sign[2] ? { [this.sign[2]]: true } : {}), ...(go ? { right: true } : {}) } : go ? { right: true } : {}; }
       if (this.sign && !/jump|slide|run/i.test(this.sign[1])) return {}; // (a new hint: it stops and reads)
+      if (m === 'spyvault' && !st.ag[this.id].ground) return { right: true }; // (nobody lets go in the middle of a jump)
       if (this.shy > 0) return {};
       if (m === 'spyclimb') { const a = st.ag[this.id], q = st.pl[this.id]; if (st.state !== 'go') return {}; this.upT = a.h > (this.upH || -1e9) + 4 ? 0 : (this.upT || 0) + dt; if (!this.upT) this.upH = a.h; if (a.h < this.upH - 90) this.upH = a.h; return this.upT > 0.6 && !q.why ? Object.assign({}, k, { act: false }) : { jump: true }; } // (stone overhead: it sees the way round)
       if (m === 'spyvault') { const q = MODES[m].plan(st).ag[this.id], d = q && q.spot != null && ['hold', 'aim', 'lever', 'dodge'].includes(q.why) ? q.spot - st.ag[this.id].x : 99; return Math.abs(d) < 8 ? {} : d < 0 ? { left: true } : { right: true }; } // (the ring on the floor is a sign too)
@@ -142,15 +144,15 @@ async function play([code, human, style, seed, c, chunk]) {
   const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), wait = ms => new Promise(r => setTimeout(r, ms)), Q = window.__people, name = ['Pip', 'Bo'][1 - human]; void name;
   let W = window.__run;
   if (!W) {
-    window.__seed(seed, human, style); window.__inStep = true; P.CPU.errs.clear(); P.CPU.skillOf = [c.skill, c.skill]; P.CPU.filter = null; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; const mode = P.LEVELS[i].mode;
+    window.__seed(seed, human, style); window.__inStep = true; P.CPU.errs.clear(); P.CPU.skillOf = [c.skill, c.skill]; P.CPU.filter = null; G.cpuOn = c.two ? [false, false] : human ? [true, false] : [false, true]; delete G.results[i]; const mode = P.LEVELS[i].mode;
     if (c.live) { document.getElementById('overlay').style.display = 'none'; P.Loading.open(i); for (let k = 0; k < 1200 && (P.Loading.on || k < 4); k++) await wait(50); document.getElementById('stage').classList.remove('dim'); G.mode = 'play'; } else { G.manual = true; P.loadLevel(i); G.introT = 0; }
     const F = s => s && new Function('G', 'P', 'st', 'MODES', s); if (c.from) F(c.from)(G, P, G.mst, MODES);
-    W = window.__run = { t: 0, n: 0, mode, p: new Q.Person(human, style, mode), best: -1e9, bestT: 0, stops: [], log: [], said: [], flicks: [], turns: [], last: {}, down: {}, dir: 0, until: F(c.until && 'return ' + c.until), show: F(c.show && 'return ' + c.show), waited: 0, halts: [], sum: 0 }; window.__inStep = false;
+    W = window.__run = { t: 0, n: 0, mode, p: new Q.Person(human, style, mode), p2: c.two ? new Q.Person(1 - human, c.two, mode) : null, best: -1e9, bestT: 0, stops: [], log: [], said: [], flicks: [], turns: [], last: {}, down: {}, dir: 0, until: F(c.until && 'return ' + c.until), show: F(c.show && 'return ' + c.show), waited: 0, halts: [], sum: 0 }; window.__inStep = false;
   }
   const Hu = G.players[human], A = G.players[1 - human], end = Math.min(c.max, W.t + chunk), on = () => W.t < end && G.mode === 'play' && !W.there && W.t - W.bestT < c.stuck, f = v => (typeof v === 'number' ? Math.round(v * 100) / 100 : v), KEYS = ['left', 'right', 'jump', 'down', 'act'];
   const one = step => {
     window.__inStep = true; const st = G.mst, b = P.CPU.bubbles[A.id]; if (b && b.t > 0 && !W.said.includes(b.text)) W.said.push(b.text);
-    st.mode = W.mode; cpuApply(Hu, W.p.keys(st, P.DT)); step(P.DT); W.t += P.DT; W.n++; if (st.waiting) W.waited += P.DT;
+    st.mode = W.mode; cpuApply(Hu, W.p.keys(st, P.DT)); if (W.p2) cpuApply(A, W.p2.keys(st, P.DT)); step(P.DT); W.t += P.DT; W.n++; if (st.waiting) W.waited += P.DT;
     // the computer's hands: a key down for less than 0.07 s, or let go for less than 0.07 s; and left-right-left on the spot
     const L = P.CPU.last[A.id] || {}; for (const k of KEYS.concat('up')) { const now = !!L[k]; if (now !== !!W.last[k]) { if (W.t - (W.down[k] || -9) < 0.07) W.flicks.push(W.t); W.down[k] = W.t; W.last[k] = now; } }
     const d = (L.right ? 1 : 0) - (L.left ? 1 : 0); if (d && d !== W.dir) { if (W.dir && W.t - W.dirT < 0.25) W.turns.push(W.t); W.dir = d; } if (d) W.dirT = W.t;

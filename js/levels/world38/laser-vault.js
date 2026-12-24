@@ -147,7 +147,7 @@
       // The Diamond Room
       caseAt(250);
       const a = flat(400, 480, 30); pose(400, 480, 'duck', [a.id]);
-      caseAt(545);
+      caseAt(525);
       const b = flat(605, 655, 10); pose(605, 655, 'jump', [b.id]);
       caseAt(740);
       const s1 = em({ x: 900, y: CH - 2, ang: -Math.PI / 2, kind: 'sweep', len: 250, per: 4.2, ph: 0.4 }); timed(760, 1040, 720, [s1.id]);
@@ -620,7 +620,7 @@
   const HAZ = { low: [-14, 14, 0, 12], mid: [-22, 22, 28, 90], crate: [-17, 17, 0, 27], pipe: [-20, 20, 29, 96], net: [-20, 20, 28, 96], dive: [-32, 26, 0, 20] };
   const needs = w => w === 'mid' || w === 'pipe' || w === 'net' ? 'slide' : 'jump';
   function startRun(st, first) {
-    const x0 = first ? null : st.L.run.cps[st.runCp]; st.run2 = { t: 0, haz: RUN.map(([x, w]) => ({ x, w, hit: 0, by: [0, 0] })), gates: [] };
+    const x0 = first ? null : st.L.run.cps[st.runCp]; st.run2 = { t: 0, again: !first, haz: RUN.map(([x, w]) => ({ x, w, hit: 0, by: [0, 0] })), gates: [] };
     if (!first) st.ag.forEach((a, i) => { Object.assign(a, { x: x0 + 40 + i * 34, y: 0, vy: 0, ground: true, slideT: 0, slideCD: 0, trip: 0, duck: false, mirror: false, face: 1, flat: 0 }); st.camX = clamp(x0 - 300, 0, st.L.len - W); });
     st.wave = Math.min(st.ag[0].x, st.ag[1].x) - (first ? 420 : 330); if (!first) frame(st, 0, true);
   }
@@ -803,10 +803,14 @@
     const pl = plan(st), run = st.state === 'run';
     for (const a of st.ag) {
       const q = pl.ag[a.id], over = a.id && Math.abs(st.ag[0].x - a.x) < 105 ? 34 : 0, say = (w, s) => A().prompt(st, a.id, a.x, FY - a.y - (a.mirror ? 76 : 40) - over, w, s);
-      if (run) { if (q.next && q.nextD > 0 && q.nextD < S.cue && st.run2.haz.filter(z => z.x < a.x).length < 5) say(q.next === 'jump' ? 'jump' : 'down', q.next === 'jump' ? 'Jump' : 'Slide'); else if (st.run2.t < 1.2) say('right', 'Run!'); continue; }
+      if (run) { if (q.next && q.nextD > 0 && q.nextD < S.cue && (st.run2.again || st.run2.haz.filter(z => z.x < a.x).length < 5 || st.run2.haz.some(z => z.by[a.id]))) say(q.next === 'jump' ? 'jump' : 'down', q.next === 'jump' ? 'Jump' : 'Slide'); else if (st.run2.t < 1.2) say('right', 'Run!'); continue; }
       // (the glass is still up and nothing needs it any more: it makes Pip slow, and nobody jumps with it)
       if (a.mirror && !q.mirror && (q.why === 'shield' ? a.x > q.to - 6 : !['hold', 'aim', 'through', 'swap'].includes(q.why))) { say('act', 'Let go'); continue; }
-      if (q.why === 'jump' && a.x > q.jumpAt - 48 && a.x < q.jumpAt + 30) { say('jump', 'Jump'); continue; }
+      // (somebody who runs past a glass case is told about the beam behind it, not about the case)
+      const nx = q.why === 'case' && a.vx > 60 && a.x > q.to ? pl.steps[q.step + 1] : null, by = nx && nx.t === 'pose' && !st.got[pl.steps[q.step].i] ? nx : null;
+      if (by && by.pose === 'duck' && a.x > by.x1 - 170 && !a.duck && a.slideT <= 0) { say('down', 'Slide'); continue; }
+      const jAt = by && by.pose === 'jump' ? (by.x0 + by.x1) / 2 - S.run * (S.jumpV / S.grav) : q.jumpAt;
+      if ((q.why === 'jump' || by && by.pose === 'jump') && a.x > jAt - 48 && a.x < jAt + 30) { say('jump', 'Jump'); continue; }
       if (q.why === 'swap') { const d = st.L.dia.ped - a.x; if (Math.abs(d) < 46) say('act', a.id ? 'Hold: swap' : 'Hold: lift'); else say(d > 0 ? 'right' : 'left', 'The diamond!'); continue; }
       if (a.id === 0) {
         if (q.why === 'hold' || q.why === 'aim') { const E = st.eye; if (E && E.on && !E.dead && E.tgt === 0 && E.ph === 'wind' && !a.mirror) say('act', 'Mirror!'); else if (!a.mirror && (Math.abs(a.x - q.spot) < 16 || q.why === 'hold' && a.x > q.spot - 95 && a.x < q.spot)) say('act', 'Hold: mirror'); /* (up before the beam is reached) */ else if (a.mirror && q.tilt != null && a.tilt !== q.tilt) say(q.tilt > a.tilt ? 'jump' : 'down', 'Tilt'); }

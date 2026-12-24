@@ -708,7 +708,8 @@
   const plFx = (st, a, fn) => Lens.fx(W / 2 + a.x, S.pl.eye + a.up, fn);
   function bump2(st, a, txt, dir, kind) {
     if (a.safe > 0) return;
-    a.push += S.pl.lift; a.hurt = 0.55; a.safe = 0.75; a.vx = dir * 250; st.stats.bumps++; Lens.kick(dir * 5, -13); Lens.punch(0.05); hitStop(0.05);
+    a.push += S.pl.lift * Math.max(0.5, 1 - 0.12 * (st.cpTries || 0)); a.bumps = (a.bumps || 0) + 1; a.hurt = 0.55; // (thrown up less far after every try)
+    a.safe = 0.75; a.vx = dir * 250; st.stats.bumps++; Lens.kick(dir * 5, -13); Lens.punch(0.05); hitStop(0.05);
     Sfx.play(kind === 'plank' || kind === 'gap' ? 'spyventsPlank' : 'spyventsMetalBoom');
     plFx(st, a, (X, Y) => { FX.hit(X, Y + 14, { k: 0.9, col: '#ffe0a0', dir: -Math.PI / 2 }); if (kind === 'plank' || kind === 'gap') FX.shards(X, Y + 12, 12, ['#a8743e', '#7a5028', '#d8a868'], 260); FX.word(txt, X, Y - 30, '#ffffff', 24); });
   }
@@ -842,7 +843,7 @@
           if (st.caseOn === a.id) {
             P.to = [q.bc, q.r]; P.why = 'push';
             const lt = st.ag[st.lightId];
-            if (atCell(a, q.bc, q.r, 8) && catches(q, lt)) P.act = 'tap'; else if (atCell(a, q.bc, q.r, 8)) P.wait = true;
+            if (atCell(a, q.bc, q.r, 8) && catches(q, lt)) P.act = 'tap'; else if (!catches(q, lt)) P.wait = true; // (no "Push it" while nobody stands there to catch it)
           } else if (st.caseOn == null && st.caseAt) { P.to = [Math.floor(st.caseAt.x / Z), Math.floor(st.caseAt.y / Z)]; P.why = 'fetch'; }
           // (through, and over to whoever caught the case, however far they crawled on with it)
           else { const lt = st.ag[st.lightId], c = cellOf(lt.x, lt.y); P.to = st.caseOn === lt.id && cellOf(a.x, a.y).c >= q.ac ? [c.c, c.r] : [q.ac, q.r]; P.why = 'go'; }
@@ -867,7 +868,11 @@
     const mid = st.pl && st.state !== 'splash' ? [W / 2, S.pl.eye] : [(st.ag[0].x + st.ag[1].x) / 2 - st.camX, (st.ag[0].y + st.ag[1].y) / 2 - st.camY], k = Math.max(st.shut, st.open);
     if (st.hack && st.state === 'go') drawScreen(st, G.clock);
     if (k > 0 && !(st.state === 'splash')) Lens.iris(k, Lens.sx(mid[0]), Lens.sy(mid[1]));
-    if (st.state === 'plunge' && st.pl.t < 2.6 && st.open <= 0.2) for (const id of [0, 1]) HUD.prompt(id, ['left', 'right'], 'Steer!', { at: [Lens.sx(W / 2 + st.pl.a[id].x), Lens.sy(S.pl.eye + st.pl.a[id].up - 24)] });
+    if (st.state === 'plunge' && st.open <= 0.2 && !st.pl.caught) for (const id of [0, 1]) {
+      // (both ways at first; whoever keeps bumping into things, or was netted before, is told which way is free)
+      const a = st.pl.a[id], d = plungeAim(st, id) - a.x, at = { at: [Lens.sx(W / 2 + a.x), Lens.sy(S.pl.eye + a.up - 24)] };
+      if (st.pl.t < 2.6 && !st.cpTries) HUD.prompt(id, ['left', 'right'], 'Steer!', at); else if ((st.cpTries || a.bumps > 1) && Math.abs(d) > 26) HUD.prompt(id, d > 0 ? 'right' : 'left', 'This way!', at);
+    }
     if (st.state !== 'go') return;
     const pl = plan(st);
     for (const a of st.ag) {
@@ -880,7 +885,7 @@
         if ((Pa.why === 'hack' || Pa.why === 'close') && atCell(a, Pa.to[0], Pa.to[1], 20)) { say('act', Pa.why === 'close' ? 'Shut it' : 'Hack'); continue; }
         if (Pa.why === 'push' && !Pa.wait && atCell(a, Pa.to[0], Pa.to[1], 14)) { say('act', 'Push it'); continue; }
       }
-      if (chAt(st, c.c, c.r) === 'v') say('down', 'Brake'); else if ((chAt(st, c.c, c.r) === 'm' || ahead2 === 'm') && (st.stats.booms < 3 || st.k < 2)) say(a.td[0] < 0 ? 'left' : 'right', 'Tap!');
+      if (chAt(st, c.c, c.r) === 'v') say('down', 'Brake'); else if ((chAt(st, c.c, c.r) === 'm' || ahead2 === 'm') && (st.stats.booms > 0 || st.k < 2)) say(a.td[0] < 0 ? 'left' : 'right', 'Tap!');
     }
   }
   // the wrist screen: what the panel wants, in green light over Bo
