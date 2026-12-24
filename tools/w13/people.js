@@ -18,17 +18,19 @@
 // the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s,
 // and the person's hero is never out of the picture for longer than 1.2 s (13-2: 2.5 s,
 // because the giant picks up whoever wanders off while he gets up).
-// With --shots the light and the drawing run too, and pictures are kept every --every seconds of play.
+// With --shots the light and the drawing run too, and pictures are kept every --every seconds of play. --words=<folder> reads
+// along instead, twice a second, and calls words that nobody can read a fault (see tools/words-check.js).
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '13-1', runs = +opt('runs', 10), seed0 = +opt('seed', 1), who = opt('who', 'both'), shots = opt('shots', ''), every = +opt('every', 6);
+const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '13-1', runs = +opt('runs', 10), seed0 = +opt('seed', 1), who = opt('who', 'both'), shots = opt('shots', ''), every = +opt('every', 6), words = opt('words', '');
 const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'post', 'late', 'key', 'reader'] : ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'post', 'late', 'key'], styles = opt('styles', ALL.join()).split(',');
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }), errs = []; let bad = 0;
   p.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' ').replace(/file:\S*\/js\//g, ''))); p.on('console', m => { const t = m.text(); if (m.type() === 'error' || /Lighting is off|painter:/.test(t)) errs.push(t.slice(0, 260)); });
   await p.addInitScript(() => { let s = 1; const other = Math.random; window.__seed = n => { s = (n >>> 0) || 1; }; window.__in = false; Math.random = () => { if (!window.__in) return other(); s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; });
+  if (words) await p.addInitScript(require('../words-check.js').listen);
   await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html?lumen=' + (shots ? 1 : 0)); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
   for (let n = 0; n < runs; n++) {
     const seed = seed0 + n, H = who === 'pip' ? 0 : who === 'bo' ? 1 : seed % 2 ? 0 : 1, style = styles[(seed - 1) % styles.length], dir = shots && path.join(shots, code + '-s' + seed + '-' + style); if (dir) fs.mkdirSync(dir, { recursive: true }); errs.length = 0;
@@ -103,10 +105,11 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
       };
       window.__in = false;
     }, { code, seed, H, style, skill: opt('skill', 'normal'), from: opt('from', '') });
-    let t = 0, mode = 'play'; const max = +opt('max', 900), step = shots ? every : +opt('trace', 20), t0 = Date.now();
-    while (t < max && mode === 'play' && await p.evaluate(() => R.worst) < +opt('giveup', 120)) { mode = await p.evaluate(([s, d]) => R.go(s, d), [step, !!shots]); t += step; if (dir) await p.screenshot({ path: path.join(dir, String(t).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 80 }); if (process.argv.some(a => a.startsWith('--trace'))) console.log(await p.evaluate(show => Math.round(R.t) + ' s  where ' + R.where() + (show ? '  ' + JSON.stringify(new Function('st', 'G', 'return ' + show)(G.mst, G)) : '') + '  ' + CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(''), opt('show', ''))); }
+    let t = 0, mode = 'play'; const max = +opt('max', 900), step = words ? 0.5 : shots ? every : +opt('trace', 20), t0 = Date.now(), seen = {};
+    while (t < max && mode === 'play' && await p.evaluate(() => R.worst) < +opt('giveup', 120)) { mode = await p.evaluate(([s, d]) => R.go(s, d), [step, !!shots || !!words]); t += step; if (words) for (const f of new Set(await p.evaluate(() => { __words.length = 0; __pipbo.render(0.5); return G.mode === 'play' ? __faults() : []; }))) { if (/><\s+\+\d/.test(f)) continue; const k = f.replace(/\d+/g, '#'), q = seen[k] || (seen[k] = { n: 0, t, f }); if (++q.n === 3) { fs.mkdirSync(words, { recursive: true }); await p.screenshot({ path: path.join(words, code + '-s' + seed + '-' + Math.round(t) + '.jpg'), type: 'jpeg', quality: 80 }); } }
+      if (dir) await p.screenshot({ path: path.join(dir, String(t).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 80 }); if (process.argv.some(a => a.startsWith('--trace'))) console.log(await p.evaluate(show => Math.round(R.t) + ' s  where ' + R.where() + (show ? '  ' + JSON.stringify(new Function('st', 'G', 'return ' + show)(G.mst, G)) : '') + '  ' + CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(''), opt('show', ''))); }
     const r = await p.evaluate(() => { const q = G.results[R.i], m = G.match; return { mode: G.mode, t: Math.round(R.t), late: R.late.toFixed(2), worst: Math.round(R.worst), worstAt: R.worstAt, notes: R.notes, fell: Object.entries(R.fell).map(e => e.join(' x')).join(', '), said: Object.entries(R.said).map(([k, v]) => k + ' ' + v.toFixed(0) + 's'), cpu: [...CPU.errs], end: q ? (q.kind === 'versus' ? 'match ' + (q.rounds || []).join('-') + (q.winner === R.H ? ', the person wins' : q.winner < 0 ? ', a draw' : ', the computer wins') : 'cleared, falls ' + q.falls + (q.medal ? ', ' + ['no medal', 'Bronze', 'Silver', 'Gold'][q.medal.tier] + ' ' + JSON.stringify(q.medal.vals) : '')) : 'NOT FINISHED at ' + R.where() + (m ? ' round ' + m.round : '') }; });
-    const why = [r.end.startsWith('NOT') && 'not finished', errs.length && errs[0], r.cpu.length && 'brain error ' + r.cpu, r.worst > +opt('quiet', style === 'reader' ? 40 : 25) && 'nothing happened for ' + r.worst + ' s (' + r.worstAt + ')', ...r.notes].filter(Boolean); if (why.length) bad++;
+    const why = [r.end.startsWith('NOT') && 'not finished', errs.length && errs[0], r.cpu.length && 'brain error ' + r.cpu, r.worst > +opt('quiet', style === 'reader' ? 40 : 25) && 'nothing happened for ' + r.worst + ' s (' + r.worstAt + ')', ...r.notes].filter(Boolean); for (const q of Object.values(seen)) if (q.n > 2) why.push('words ' + q.f.slice(0, 170) + ', ' + q.n + ' pictures from ' + q.t.toFixed(1) + ' s'); if (why.length) bad++;
     console.log(`${why.length ? 'BAD ' : 'ok  '} ${code} s${seed} person ${['Pip', 'Bo '][H]} ${style.padEnd(6)} late ${r.late}  ${r.end}  ${r.t} s, longest quiet ${r.worst} s  [${((Date.now() - t0) / 1000).toFixed(0)} s]${why.length ? '\n     ' + why.join('\n     ') : ''}${process.argv.includes('--fell') && r.fell ? '\n     fell at tile: ' + r.fell : ''}${process.argv.includes('--said') ? '\n     says: ' + r.said.join(' | ') : ''}`);
   }
   console.log(bad ? bad + ' of ' + runs + ' runs with a fault' : 'all ' + runs + ' runs without a fault'); await b.close(); process.exit(bad ? 1 : 0);

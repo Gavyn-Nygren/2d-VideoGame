@@ -320,13 +320,14 @@ Object.assign(MODES.bonehunt, {
   hud() {
     const st = G.mst, D = GBH, ps = G.players, H = HUD; H.count(0, c => { c.save(); c.scale(0.86, 0.86); PICKUP_ART.gbbone(c, 0); c.restore(); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return; const g = st.g, b = st.bell, sh = st.show;
     for (const p of ps) {
-      if (!p.alive) continue; const s = st.s[p.id], x = GBHu.cx(p), y = GBHu.feet(p); if (s.m !== 'free') continue; const d = st.digs.find(d => !d.done && Math.abs(x - d.x) < 44 && Math.abs(y - d.y) < 8), q = st.drums.find(q => Math.abs(x - q.x) < 34 && Math.abs(y - q.y) < 8);
+      if (!p.alive) continue; const s = st.s[p.id], x = GBHu.cx(p), y = GBHu.feet(p); if (s.m !== 'free') continue; const d = st.digs.find(d => !d.done && Math.abs(x - d.x) < 44 && Math.abs(y - d.y) < 8), f = st.s[1 - p.id].m === 'drum' ? GBHu.cx(ps[1 - p.id]) : -999, q = st.drums.find(q => Math.abs(x - q.x) < 34 && Math.abs(y - q.y) < 8 && Math.abs(f - q.x) > 44);   // (not where the friend is drumming: one is enough)
       const quiet = st.hush.on && st.hush.n < 3 && st.hush.ph !== 'away' && x > D.hush[0] && x < D.hush[1];
       if (quiet) H.prompt(p.id, [], 'Stand still!'); else if (q && !(d && Math.abs(x - d.x) < Math.abs(x - q.x))) H.prompt(p.id, 'act', 'Hold: drum'); else if (d) H.prompt(p.id, 'act', 'Hold: dig');
       if (st.ph === 'stride') { if (g.nap > 0 && g.head.on[p.id]) H.prompt(p.id, 'act', 'Wake him!'); else if ((st.swats || 0) < 6 && g.zs.some(z => Math.abs(z.x - x) < 120 && Math.abs(z.y - p.y - 13) < 44)) H.prompt(p.id, 'act', 'Swat!'); }
       if (st.ph === 'tower' && b.at && b.at[b.side] === p.id && !b.pulled && b.hits < 5) H.prompt(p.id, 'act', 'Pull!');
     }
-    if (st.ph === 'walk') { const nx = st.barsM.find(m => !m.played && m.i < st.bars); if (nx && nx.i < 4) H.point(nx.x + nx.w / 2, nx.y - 8, { id: nx.i % 2 }); if (st.lead > 262 * T && !ps.every(p => g.head.on[p.id])) H.point(g.x, g.y - 34, { text: 'Hop on' }); if (st.dog.ph === 'yard') H.point(st.dog.x, st.dog.y - 62); }
+    // (the arrow over the giant never covers the counters at the top right)
+    if (st.ph === 'walk') { const nx = st.barsM.find(m => !m.played && m.i < st.bars); if (nx && nx.i < 4) H.point(nx.x + nx.w / 2, nx.y - 8, { id: nx.i % 2 }); if (st.lead > 262 * T && !ps.every(p => g.head.on[p.id])) { const V = Cam.view(), low = Cam.sy(g.y) > 240, px = low ? g.x : clamp(V.x + (W - 215) / W * V.w, g.x - 90, g.x); if (low || Cam.sx(px) < W - 200) H.point(px, g.y - 34, { text: 'Hop on' }); } if (st.dog.ph === 'yard') H.point(st.dog.x, st.dog.y - 62); }
     if (st.ph === 'tower' && b.at) b.at.forEach((i, k) => { if (i < 0) H.point(D.tower.rope[k] + st.floor.x - D.tower.x, D.tower.y - 70, { text: HUD.title ? '' : 'Rope' }); }); if (st.ph === 'board' && !ps.every(p => p.alive && st.cars[0].on[p.id])) H.point(D.car[0].x + 100, D.car[0].y - 10, { text: 'All aboard' });
     if (st.ph === 'show') { H.count(1, c => { c.save(); c.scale(0.7, 0.7); GBHset.note(0, 0, 1, 0, 0); c.restore(); }, sh.hits, D.notes); if (!sh.both) D.spot.forEach((x, k) => { if ((sh.at || [-1, -1])[k] < 0) H.point(x, D.stage.y - 34, { text: 'One each' }); }); else for (const q of sh.q) if (sh.hits < 4 && q.t < 0.3 && q.t > -0.2) H.prompt(sh.at[q.i], 'act', 'Play!'); }
   },
