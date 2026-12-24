@@ -18,7 +18,7 @@ const GMP = {
 Object.assign(MODES.minecart, {
   /* ----- what lies behind ----- */
   hall(x) { const H0 = GMW().halls; let i = 0; while (i < H0.length - 1 && x > H0[i + 1][0]) i++; return i; },
-  back() { const st = G.mst, H0 = GMW().halls, i = this.hall(st.phase === 'shaft' ? GM_X.shaft - 100 : st.car.x); WestVista.soon(H0.slice(i, i + 2).map(h => [h[1], h[2]])); },
+  back() { const st = G.mst, H0 = GMW().halls, i = this.hall(st.phase === 'shaft' ? GM_X.shaft - 100 : st.car.x); WestVista.soon((WestVista.listing() ? H0 : H0.slice(i, i + 2)).map(h => [h[1], h[2]])); },
   backdrop() {
     const st = G.mst, Q = GMW(), V = Cam.view(), cx = V.x + V.w / 2, i = this.hall(st.phase === 'shaft' ? GM_X.shaft - 100 : cx), h = Q.halls[i], mine = q => q[1].startsWith('gm');
     // the light changes over a stretch around each border

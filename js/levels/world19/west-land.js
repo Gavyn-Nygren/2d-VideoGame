@@ -7,7 +7,7 @@
         sets           'west' the desert with its mesas, 'gulch' a deep canyon, 'silver' Silver Town up its hill
         looks          dawn, noon, gold, dusk, dust, night (WEST_LIGHT: the same names for Lumen.look)
      WestVista.soon(list)     the painters in the background should get these ready too: [[set, look], ...]. Call it from a
-                       level's back() hook
+                       level's back() hook: the next one or two, and all of the level's while WestVista.listing()
      WestLand.*        painters, all with the bare pen and with colours taken as they are:
         butte, arch, wall (a canyon's side that repeats), plain, strata (the layers of the ground, a generator, placed by the hash
         of its spot in the level, so pieces of it join), rock (a hewn wall, the same)
@@ -193,11 +193,12 @@ const WestVista = {
   },
   sets: {}, kept: new Map(), EX: 60,
   // one picture: the sky (i = -1), the clouds (i = -2), the sun or the moon (i = -3) or a strip of the land in this light
-  pic(set, look, i) {
-    const sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = ['WV', i < -1 ? '' : i < 0 ? '' : set, look, i, sc].join('|'), M = this.kept; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); cv.at = Pictures.frame; return cv; }
+  // (its key starts with 'L|': the painters know it, but paint it only when somebody asks, js/painters.js)
+  pic(set, look, i, later = false) {
+    const sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = ['L|WV', i < -1 ? '' : i < 0 ? '' : set, look, i, sc].join('|'), M = this.kept; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); cv.at = Pictures.frame; return cv; }
     const K = this.LOOK[look], L = this.sets[set][i], O = i === -3 && 16 * (K.sun || K.moon)[2], S = O ? [O, O] : i < 0 ? [i < -1 ? W * 1.8 : W, H] : [Math.round(W * (L.w || 1.6)), H + this.EX], res = O ? Math.min(sc, 1.6) : i < -1 ? sc * 0.8 : i < 0 ? Math.min(sc, 2) : sc * (L.res || 1);
     const make = () => { const q = document.createElement('canvas'); q.width = Math.ceil(S[0] * res); q.height = Math.ceil(S[1] * res); const c = q.getContext('2d'); c.scale(res, res); const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = i < 0 ? 0 : L.air || 0; try { Quill.whole(() => (O ? this.orb(c, K, O / 2) : i < -1 ? this.clouds(c, S[0], K) : i < 0 ? this.sky(c, K, true) : this.land(c, S, L, K, i, this.sets[set].length))); } finally { Quill.air = a; Quill.pure = u; } q.w = S[0]; q.h = S[1]; return q; };
-    if (!Quill._whole) { cv = Painters.ask(key, make, null, false, 2e6); if (cv === true) return null; } if (!cv) { if (Quill.later()) return null; cv = make(); } cv.at = Pictures.frame; Pictures.still(cv);
+    if (!Quill._whole) { cv = Painters.ask(key, make, null, later, 2e6); if (cv === true) return null; } if (!cv) { if (Quill.later() || later && !Quill.scouting) return null; cv = make(); } cv.at = Pictures.frame; Pictures.still(cv);
     for (const [k, q] of M) { if (Pictures.more(M.size, 18)) break; if (q.at < cv.at - 90) { M.delete(k); Pictures.free(q); } } M.set(key, cv); return cv; // (let go only of what has not been on the screen for a while)
   },
   // bare: without its sun or moon, which is a picture of its own (it travels while one light turns into the next)
@@ -215,7 +216,11 @@ const WestVista = {
     r.globalCompositeOperation = 'source-atop'; const g = r.createLinearGradient(0, py * 0.3, 0, py); g.addColorStop(0, rgbaOf(K.haze, f * 0.7 + (K.tint || 0))); g.addColorStop(1, rgbaOf(K.haze, Math.min(1, f * 1.15 + (K.tint || 0)))); r.fillStyle = g; r.fillRect(0, 0, px, py); r.restore();
     if (L.lit && K.lit) L.lit(c, w, h, Brush.rng(301 + i * 41), (x, half, fn) => Brush.wrap(w, x, half, fn), K.lit);
   },
-  soon(list) { if (!Quill.scouting && !Painters.on) return; for (const [set, look] of list) { this.pic(set, look, -1); if (this.LOOK[look].sun || this.LOOK[look].moon) this.pic(set, look, -3); if (this.LOOK[look].cloud) this.pic(set, look, -2); this.sets[set].forEach((L, i) => this.pic(set, look, i)); } },
+  soon(list) { if (!Quill.scouting && !Painters.on) return; for (const [set, look] of list) { this.pic(set, look, -1, true); if (this.LOOK[look].sun || this.LOOK[look].moon) this.pic(set, look, -3, true); if (this.LOOK[look].cloud) this.pic(set, look, -2, true); this.sets[set].forEach((L, i) => this.pic(set, look, i, true)); } },
+  // A painter in the background is making its list of the level's pictures. It sees the level as it stands at the start, so
+  // whatever comes only later (the other skies, a tunnel, the town at the end) a level has to ask for once while this is true;
+  // what is not on the list the page has to paint itself, and that stops the game for up to a second.
+  listing: () => Quill.scouting && Painters.on,
   // From one light to the next the sky, the clouds and the land melt into each other and the sun travels; between sun and moon
   // one goes down behind the land and the other comes up. One land follows another by rising in front of it; then what still looks over its rim sinks away.
   draw(a, b, e, camX, up = 0, live) {

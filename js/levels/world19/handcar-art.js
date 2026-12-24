@@ -93,7 +93,7 @@ Object.assign(MODES.handcar, {
     const cx = V.x + V.w / 2, up = clamp((1330 + 560 * clamp((x - 39200) / 5000, 0, 1) - (V.y + V.h / 2)) * 0.8, 0, 700), day = !['night', 'dust'].includes(k1) && !inn; WestVista.draw(S.a, S.b, e, cx, up, i => { if (i === 1 && day) BackLife.birds(reduceMotion ? 0 : G.clock, 5, 130, 7, 'rgba(60,40,40,0.6)'); }); return true;
   },
   // the far land of the next stretch is painted while this one goes by
-  back() { const L = HCW().look, i = this.sky(G.mst).i; WestVista.soon(L.slice(i, i + (Quill.scouting ? 2 : 3)).map(q => [q[1], q[2]])); },
+  back() { const L = HCW().look, i = this.sky(G.mst).i, d = G.mst.duke; if (WestVista.listing()) { const x = d.x; d.x = Cam.view().x + 900; this.train(G.mst, 0); d.x = x; } /* (the Iron Duke comes later) */ WestVista.soon((WestVista.listing() ? L : L.slice(i, i + (Quill.scouting ? 2 : 3))).map(q => [q[1], q[2]])); },
   dark(st) { const [a, b] = HCW().tunnel, x = Cam.x + W / Cam.z / 2; return Math.round(clamp(Math.min(x - a, b - x) / 500, 0, 1) * 20) / 20; },
 
   // ---------- the handcar and its crew

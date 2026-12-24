@@ -199,8 +199,13 @@ function qdNear(V, list) {
 
 /* ---------- drawing ---------- */
 Object.assign(MODES.quickdraw, {
-  // the painters get the next place ready while this one is fought in
-  back() { const st = G.mst; if (!st.P) return; const n = QD_ROUNDS.indexOf(st.def), list = [st.P.far, n >= 0 && n + 1 < QD_ROUNDS.length && QDP[QD_ROUNDS[n + 1].place].far].filter(Boolean); WestVista.soon(list.map(f => [f[0], f[1]])); },
+  // the painters get the next place ready while this one is fought in. (toCome: all seven, for their list)
+  toCome(st) {
+    if (this._list === G.level) return; this._list = G.level; const was = [st.def, st.P, st.vis, st.t], V = Cam.view(); st.t = 1;
+    for (const r of QD_ROUNDS) { st.def = r; st.P = QDP[r.place]; st.vis = { tun: 0.5 }; for (const k of ['back', 'mid', 'fore']) try { st.P[k](st, 1, V); } catch (e) { console.warn('painter: ' + r.place + ' ' + k + ': ' + e.message); } if (st.P.far) WestVista.soon([st.P.far.slice(0, 2)]); }
+    [st.def, st.P, st.vis, st.t] = was;
+  },
+  back() { const st = G.mst; if (!st.P) return; if (WestVista.listing()) this.toCome(st); const n = QD_ROUNDS.indexOf(st.def), list = [st.P.far, n >= 0 && n + 1 < QD_ROUNDS.length && QDP[QD_ROUNDS[n + 1].place].far].filter(Boolean); WestVista.soon(list.map(f => [f[0], f[1]])); },
   backdrop() {
     const st = G.mst; if (!st.P) return true; const f = st.P.far, up = clamp((500 - Cam.cy) * 0.6, -40, 260); if (!f) { ctx.fillStyle = '#2a1512'; ctx.fillRect(-20, -20, W + 40, H + 40); return true; }
     ctx.save(); ctx.translate(0, -f[3]); WestVista.draw([f[0], f[1]], null, 0, st.P.key === 'train' ? st.scroll * 1.2 : Cam.cx * 0.6 + f[2], st.P.key === 'train' ? up * 0.5 : up); ctx.restore(); return true;
