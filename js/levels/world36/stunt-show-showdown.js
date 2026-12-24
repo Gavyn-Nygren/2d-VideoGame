@@ -118,11 +118,11 @@
       }
       if (A.ph === 'go') { for (const P of st.P) diver(st, P, dt, on); if (st.P.every(P => P.s === 'wet' && P.wet > 0.9)) { A.t = 0; if (A.k === LAST) { A.ph = 'done'; finish(st); } else { A.ph = 'up'; A.k++; for (const P of st.P) P.from = [P.x, P.y]; stars(st); if (A.k === LAST) HUD.say('The last one, from the very top!', 1.3); } } } else for (const P of st.P) diver(st, P, dt, on);
     },
-    // both divers in the picture, however late the second one jumps; if even that is too far apart, the one nearest the water in the air
+    // both divers in the picture and below the scoreboard, however late the second one jumps; if even that is too far apart, the one nearest the water in the air
     aim(st) {
-      const [a, b] = st.P, A = st.a, lo = Math.max(a.y, b.y), hi = Math.min(a.y, b.y), z = clamp(H / (A.ph === 'up' ? 700 : lo - hi + Math.abs(a.vy - b.vy) * 0.17 + 440), 0.33, 1), now = st.cam ? st.cam.z : z, h = H / now, deep = st.P.every(P => P.s === 'wet'), e = st.end && st.end.t > 0.4;
+      const [a, b] = st.P, A = st.a, lo = Math.max(a.y, b.y), hi = Math.min(a.y, b.y), z = clamp(H / (A.ph === 'up' ? 700 : lo - hi + Math.abs(a.vy - b.vy) * 0.17 + 440), 0.3, 1), now = st.cam ? st.cam.z : z, h = H / now, deep = st.P.every(P => P.s === 'wet'), e = st.end && st.end.t > 0.4;
       const T = st.P.filter(P => P.s === 'air').sort((p, q) => q.y - p.y)[0] || st.P.find(P => P.s === 'board') || a, v = T.s === 'air' ? T.vy * 0.13 : 0;
-      const y = deep ? SS.WY - (e ? 10 : 150) : clamp((lo + hi) / 2 + (a.vy + b.vy) * 0.09 - (A.lift ? 120 : 30), T.y + v + 90 - h / 2, T.y + v - 126 - 64 / now + h / 2);
+      const y = deep ? SS.WY - (e ? 10 : 150) : clamp((lo + hi) / 2 + (a.vy + b.vy) * 0.09 - (A.lift ? 120 : 48 / now - 18), T.y + v + 90 - h / 2, T.y + v - 126 - 64 / now + h / 2);
       return { x: SS.CX, y: Math.min(y, SS.WY + (e ? 250 : 104) - h / 2), z, k: A.ph === 'up' ? 12 : 7 };
     },
   };
@@ -151,7 +151,7 @@
       const A = st.a; if (on) { A.goldT -= dt; A.next -= dt; if (A.next <= 0 && A.bal.length < 11) { A.next = 0.7; balloon(st); } } for (const b of A.bal) { b.y -= b.v * dt; b.x += Math.sin(st.clock * 0.9 + b.w) * 14 * dt; if (b.y < SS.AT - 60) b.gone = 1; } A.smash = Math.max(0, A.smash - dt); A.bonk = Math.max(0, (A.bonk || 0) - dt); for (const P of st.P) pilot(st, P, dt, on); A.bal = A.bal.filter(b => !b.gone);
       const [a, b] = st.P; if (on && !st.end && Math.hypot(a.x - b.x, a.y - b.y) < 54 && a.dizzy <= 0 && b.dizzy <= 0 && !(A.bonk > 0)) { const q = Math.atan2(b.y - a.y, b.x - a.x); A.bonk = 1.6; a.dizzy = b.dizzy = 0.7; a.a = q + Math.PI; b.a = q; a.v = b.v = 330; a.kx = -Math.cos(q) * 620; a.ky = -Math.sin(q) * 620; b.kx = -a.kx; b.ky = -a.ky; Sfx.play('shClonk'); FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2, { k: 1.1, col: '#ffe2b0' }); word('BONK!', (a.x + b.x) / 2, (a.y + b.y) / 2 - 60, '#ffffff', 34); fxShake(0.2); }
     },
-    aim(st) { const [a, b] = st.P, top = Math.min(a.y, b.y) - 64, lo = Math.max(a.y, b.y) + 60, z = clamp((H - 80) / (lo - top), 0.46, 0.655), z1 = st.cam ? st.cam.z : z, vw = Math.min(W / z1, SS.AW + 140), vh = H / z1; return { x: clamp((a.x + b.x) / 2, SS.AX + vw / 2 - 70, SS.AX + SS.AW - vw / 2 + 70), y: Math.min(clamp((a.y + b.y) / 2, SS.GY - vh / 2, SS.GY + 60 - vh / 2), top - 80 / z1 + vh / 2), z }; },
+    aim(st) { const [a, b] = st.P, top = Math.min(a.y, b.y) - 64, lo = Math.max(a.y, b.y) + 60, z = clamp((H - 130) / (lo - top), 0.44, 0.655), z1 = st.cam ? st.cam.z : z, vw = Math.min(W / z1, SS.AW + 140), vh = H / z1; return { x: clamp((a.x + b.x) / 2, SS.AX + vw / 2 - 70, SS.AX + SS.AW - vw / 2 + 70), y: Math.min(clamp((a.y + b.y) / 2, SS.GY - vh / 2, SS.GY + 60 - vh / 2), top - 130 / z1 + vh / 2), z }; }, // (130: below the scoreboard)
   };
   function pilot(st, P, dt, on) {
     const A = st.a, p = G.players[P.id], ok = on && !st.end && P.dizzy <= 0, i = ok ? p.input : NOIN, O = st.P[1 - P.id]; P.pop = Math.max(0, P.pop - dt * 3); P.dizzy = Math.max(0, P.dizzy - dt); P.barnT = Math.max(0, P.barnT - dt); P.prop += dt * (P.turbo ? 60 : 36); if (P.cut > 0 && (P.cut -= dt) <= 0) P.rib = [];
