@@ -65,7 +65,7 @@
   function room(st, def, k) {
     const on = st.items && Math.abs(st.x - PART[k]) < 300 && k > 0; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); words(st);
     if (!on) { st.got = new Set(); st.ribs = st.ribs || 0; st.cp = CP.findIndex(c => c.k === k); fresh(st, CP[st.cp].x); place(st); frame(st, 0, true); if (k === 0) { st.state = 'start'; Lens.cut(1.34, 690, 316); } }
-    st.irisIn = on ? 0 : 1;
+    st.irisIn = 0;
   }
   function fresh(st, from) { st.items = script(); for (const it of st.items) { it.x0 = it.x; if (it.x < from + (it.kind === 'who' ? 0 : 420)) it.done = it.gone = true; if (it.kind === 'rib' && st.got.has(it.x + ',' + it.y)) it.done = it.gone = true; } }
   function place(st) {
@@ -523,7 +523,7 @@
         for (let x = 0; x < CAKE + 900; x += 480) for (const wag of [{ on: true }, { on: false }]) see(Object.assign({}, go, { x, clock: x / 480 * 0.13, wag, fuse: x > LIP ? null : st.fuse }));
         for (const q of [it => it.w === 'pane', it => it.kind === 'geese', it => it.kind === 'cart']) for (let i = 0; i < 6; i++) see(Object.assign({}, go, { x: st.items.find(q).x - 200, clock: i * 0.07, items: go.items.map(it => Object.assign({}, it, { phew: 1, off: it.kind === 'geese' ? 0.4 : 0, away: it.kind === 'cart' ? 0.4 : 0 })), bad: [{ k: 'fox', st: ['crouch', 'dash', 'dizzy'][i % 3], x: 0, y: ROOF, face: 1, t: 0.4, hp: 3, seed: 0 }] }));
         for (const sT of [0.2, 1, 3]) for (const state of ['haul', 'tip', 'end']) see(Object.assign({}, go, { state, sT, x: CAKE - 200, splat: sT > 0.5 ? 1 : 0, foxIn: sT > 0.5 ? sT * 0.5 : 0, pull: [1, 1] }));
-      });
+      }, 'x');
     },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
@@ -536,7 +536,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.royalcarriage = {
-    drawn: true, name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'royalride', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Runaway Royal Carriage 2',
+    drawn: true, loadScene: 'w37town', name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'royalride', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Runaway Royal Carriage 2',
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.17, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     jobs: {
       driver: { title: 'Driver', act: 'whip', legend: '<kbd>D</kbd> gallop <kbd>A</kbd> rein in <kbd>W</kbd> the horses jump',

@@ -64,7 +64,7 @@
     const on = st.items && st.flow && k > 0; st.flow = false; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); st.lastW = ''; words(st);
     if (!on) { st.got = new Set(); st.rings = st.rings || 0; st.cp = CP.findIndex(c => c.k === k); fresh(st, CP[st.cp].x); place(st); frame(st, 0, true); if (k === 0) { st.state = 'start'; st.x = 120; Lens.cut(1.36, 330, 330); } }
     if (on && k === 4) st.du = { n: 0, st: 'rest', t: 0, T: 1.6, spawned: true };
-    st.irisIn = on ? 0 : 1;
+    st.irisIn = 0;
   }
   function fresh(st, from) { st.items = script(); st.items.forEach((it, i) => { it.id = i; it.x0 = it.x; if (it.x < from + (it.kind === 'who' ? -10 : 430) || st.got.has(i)) it.done = it.gone = true; }); }
   function place(st) {
@@ -476,12 +476,12 @@
         for (let i = 0; i < 16; i++) { const o = { ph: i / 16 * TAU, clock: 1 + i * 0.083 }; at(700 + i, Object.assign({ duck: i & 1, mud: 1, bits: some(64, n => ({ k: ['beam', 'stone', 'mud', 'shoe', 'ring', 'plate', 'splint0', 'splint1'][n >> 3 & 7], seed: n % 6, x: 760, y: gyAt(760) - 90, a: 0, s: 12, t: 0 })) }, o)); for (const d of [{ sh: 0 }, { sh: 1 }, { sh: 0, hit: true, ko: 1 }, { st: 'flail', c: 1, ball: [340, 220] }, { st: 'last' }, { st: 'pass', hit: true }]) at(ARENA + 700, Object.assign({ k: 4, du: D(d), items: [{ kind: 'low', w: 'fire', x: ARENA + 900, id: 9000 }] }, o)); }
         for (const T of [0.2, 1, 1.6]) for (const s of ['start', 'fall']) at(200, { state: s, sT: T, off: { x: 240, y: 60, vx: 0 } });
         for (let x = 200; x < X4 + 5000; x += 480) at(x, { k: x > X4 ? 4 : st.k }); for (const it of st.items) if (it.fall) at(it.x - 300, { items: go.items.map(q => Object.assign({}, q, q.fall ? { fallT: 0.2 } : {})) });
-        for (const k of ['boar', 'bull', 'wolf', 'bk', ...new Set(st.items.filter(it => it.k && it.hp).map(it => it.k))]) for (let i = 0; i < 10; i++) for (const s of ['run', 'aim', 'out']) try { at(22000 + i * 8, { ch: { k, hp: 2, rel: -180, st: s, t: 0.5, x: 21900, slide: i & 1 }, clock: i * 0.11 }); } catch (e) { /* (not one of its beasts) */ }
+        for (const it of st.items) if (it.k && it.hp) for (let i = 0; i < 10; i++) for (const s of ['run', 'aim', 'out']) at(it.x + i * 8, { ch: { k: it.k, hp: 2, rel: -180, st: s, t: 0.5, x: it.x - 100, slide: i & 1 }, clock: i * 0.11 });
         for (const it of st.items) if (['quin', 'straw', 'melon', 'lamp', 'gate', 'sling'].includes(it.kind)) for (const off of [0.1, 0.5]) at(it.x - 260, { items: go.items.map(q => (q.x === it.x ? Object.assign({}, q, { done: true, hit: 1, off, spin: off < 0.3 ? 1 : -1, arm: 1 }) : q)), balls: it.kind === 'sling' ? [{ rel: 300, y: 120, T: 1, r0: 500, t: 0 }] : [] });
         for (const s of ['lead', 'leap']) for (let i = 0; i < 4; i++) at(33000 + i * 9, { k: 3, bk: { rel: 300, st: s, t: 0.4 + i * 0.2, hurt: i & 1 ? 0.5 : 0, hits: 0, said: 1, y: i * 20 }, clock: i * 0.13 });
         at(MILL, { state: 'mill', mill: { a: 1, w: 0.35, hop: [false, false], from: [MILL, h(MILL)] }, on: false }); for (const T of [1, 3, 4.6]) at(LANDX - 300, { state: 'fly', fly: { t: T, from: [MILL, 400] }, alt: 500, white: 1, on: false });
         for (const T of [1, 3, 4.8, 6]) for (const down of [0, 1]) at(ARENA + 700, { k: 4, state: 'end', sT: T, du: D({ st: 'pass', rel: 300 }), win: { x: ARENA + 1100, y: 200, vx: 0, vy: 0, a: 1, down }, fw: [] });
-      });
+      }, 'x');
     },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
@@ -494,7 +494,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.tandemjoust = {
-    drawn: true, name: 'Tandem Joust Run', world: 36, kind: 'team', mode: 'tandemjoust', outfit: 'squires', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Tandem Joust Run 2',
+    drawn: true, loadScene: 'w37camp', name: 'Tandem Joust Run', world: 36, kind: 'team', mode: 'tandemjoust', outfit: 'squires', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Tandem Joust Run 2',
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.32, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.16, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     jobs: {
       rider: { title: 'Rider', act: 'kick', legend: '<kbd>D</kbd> gallop <kbd>A</kbd> rein in <kbd>W</kbd> jump, hold to go far <kbd>S</kbd> duck',

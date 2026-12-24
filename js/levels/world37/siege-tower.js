@@ -68,7 +68,7 @@
   function room(st, def, k) {
     const on = st.items && Math.abs(st.tx - PART[k]) < 260 && k > 0; st.k = k; st.rc = { bad: 0 }; st.gold = false; st.goldUsed = false; K.fx(st); words(st);
     if (!on) { st.sh = new Set(); st.shields = st.shields || 0; fresh(st, PART[k]); st.cp = CP.findIndex(c => c.k === k); place(st); frame(st, 0, true); if (k === 0) Lens.cut(1.8, 400, 330); }
-    st.irisIn = on ? 0 : 1;
+    st.irisIn = 0;
   }
   function fresh(st, from) { // the road ahead as it was; behind us it stays as we left it
     st.items = script(); for (const it of st.items) { if (it.x < from - 30 || it.kind === 'shield' && st.sh.has(it.x)) it.done = it.gone = true; if (it.kind === 'target' && it.x < from + 30) { it.hp = 0; it.fall = 9; } if (it.kind === 'boom' && it.x < from) it.gone = true; }
@@ -621,7 +621,7 @@
         for (const it of st.items) if (it.kind === 'target') for (const d of [560, 420, 300]) at(it.x - d, { he: Object.assign({}, st.he, { lvl: 3, x: 0, climb: null }), items: st.items.map(q => (q.kind === 'target' ? Object.assign({}, q, { wind: 0.6, on: true, seen: true }) : q)) });
         for (const T of [0.2, 1]) at(LIP - 600, { state: 'roll', sT: T, giant: { x: LIP - 1000, a: 0 } }); at(LIP + 60, { state: 'fly', fly: { x0: LIP - 80, y0: h(LIP - 80), both: 1, up: 250, t: 0.7, T: 1.5 } }); at(BANK + 200, { state: 'ditch', ditch: { goal: BANK + 220, oil: BANK + 20, last: -1, lt: -9, cd: [0, 0], n: 0 } });
         for (const s of ['drop', 'dash', 'end']) for (let x = GATE - 60; x < GATE + 1500; x += 300) for (const win of [0, 1]) for (const T of [1.2, 3, 5]) at(GATE - T.half, { state: s, sT: T, dash: { r: [{ x, y: 0, g: true, vx: 0, inv: 0 }, { x: x - 40, y: 0, g: true, vx: 0, inv: 0 }], b: { x: x + 230, y: 0, jump: 0, vy: 0 }, rol: [{ x: x + 200, r: 17, a: 0, k: 'barrel' }], next: 0.9, y: 0 }, fin: win });
-      });
+      }, 'tx');
     },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
@@ -634,7 +634,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.siegetower = {
-    drawn: true, name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
+    drawn: true, loadScene: 'w37siege', name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
     theme: { look: { day: 0.94, dayCol: '#ffeede', rays: 0, haze: 0, soft: 0.14, shadow: 0.45, rim: 0.3, bevel: 0.2, deep: 0.1, bloom: 0.36, vignette: 0.36, shadowTint: '#161634', lightTint: '#ffe6c8', sat: 1.12, contrast: 1.07 } },
     jobs: {
       tower: { title: 'Tower hero', act: 'fight', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb the ladders <kbd>F</kbd> hold up the roof on top',

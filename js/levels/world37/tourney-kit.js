@@ -33,11 +33,13 @@ const TOURNEY = (() => {
 
   // For a level's pictures() (js/painters.js): the painters in the background only see how a level starts, so this goes through the
   // rest of it without anything being painted. tell(see) calls see({ what is different in G.mst then }) for each moment; look() draws
-  // it. Afterwards everything is as it was: without painters it is the page itself that runs this.
-  K.scout = (st, look, tell) => {
+  // it, the ones furthest on (where: what counts, st.x or st.tx) last: the painters work the list off from the start.
+  // Afterwards everything is as it was: without painters it is the page itself that runs this.
+  K.scout = (st, look, tell, where = null) => {
     const was = Object.assign({}, st), lens = Object.assign({}, Lens), bits = G.particles, play = Sfx.play; G.particles = []; Sfx.play = () => {};
     const back = () => { for (const k in st) if (!(k in was)) delete st[k]; Object.assign(st, was); };
-    try { tell((o, z = 1) => { back(); Object.assign(st, o); Lens.free = true; Lens.cut(z, 480, 270); ctx.save(); try { look(); } finally { ctx.restore(); } }); } finally { back(); G.particles = bits; Sfx.play = play; for (const k of ['z', 'x', 'y', '_p', 'kx', 'ky', 'free', '_was', '_v']) Lens[k] = lens[k]; }
+const one = (o, z = 1) => { back(); Object.assign(st, o); Lens.free = true; Lens.cut(z, 480, 270); ctx.save(); try { look(); } finally { ctx.restore(); } }, all = [];
+    try { tell(where ? (o, z) => { all.push([o, z]); } : one); all.sort((a, b) => (a[0][where] || 0) - (b[0][where] || 0)); for (const q of all) one(...q); } finally { back(); G.particles = bits; Sfx.play = play; for (const k of ['z', 'x', 'y', '_p', 'kx', 'ky', 'free', '_was', '_v']) Lens[k] = lens[k]; }
   };
   // every pose of the four bandits and of a horse, at each step of its legs
   K.poses = (Q, kinds, poses, horses = []) => {

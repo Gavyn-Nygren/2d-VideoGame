@@ -250,7 +250,7 @@
   function hud(st) {
     Quill.bare(() => banner(st));
     const w = 236, y = 62, gapX = 30; for (const r of st.r) {
-      const id = r.id, x0 = id ? 480 + gapX : 480 - gapX - w, n = r.max, k = Math.max(0, r.shown), real = Math.max(0, r.hp) / r.max, sh = r.hurtT > 0.5 ? Math.sin(st.clock * 60) * 3 : 0; ctx.save(); ctx.translate(sh, 0); ctx.fillStyle = 'rgba(16,18,24,0.76)'; rr(x0 - 5, y - 11, w + 10, 22, 11); ctx.fill(); ctx.save(); rr(x0, y - 6.5, w, 13, 6.5); ctx.clip(); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x0, y - 7, w, 14); const bar = (q, col) => { ctx.fillStyle = col; ctx.fillRect(id ? x0 : x0 + w * (1 - q), y - 7, w * q, 14); }; bar(k, '#fff4dc'); bar(Math.min(k, real), real < 0.34 && Math.sin(st.clock * 10) > 0 ? '#ff5a4a' : PCOL[id]); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x0, y - 6, w, 3.6); if (!st.sd) { ctx.fillStyle = 'rgba(16,18,24,0.7)'; for (let i = 1; i < n; i++) ctx.fillRect(x0 + w * i / n - 1, y - 7, 2, 14); } ctx.restore();
+      const id = r.id, x0 = id ? 480 + gapX : 480 - gapX - w, n = r.max, k = Math.max(0, r.shown), real = Math.max(0, r.hp) / r.max, sh = r.hurtT > 0.5 ? Math.sin(st.clock * 60) * 3 : 0; ctx.save(); ctx.translate(sh, 0); ctx.fillStyle = 'rgba(16,18,24,0.76)'; rr(x0 - 5, y - 11, w + 10, 22, 11); ctx.fill(); ctx.save(); rr(x0, y - 6.5, w, 13, 6.5); ctx.clip(); Quill.bare(() => { ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x0, y - 7, w, 14); const bar = (q, col) => { ctx.fillStyle = col; ctx.fillRect(id ? x0 : x0 + w * (1 - q), y - 7, w * q, 14); }; bar(k, '#fff4dc'); bar(Math.min(k, real), real < 0.34 && Math.sin(st.clock * 10) > 0 ? '#ff5a4a' : PCOL[id]); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(x0, y - 6, w, 3.6); if (!st.sd) { ctx.fillStyle = 'rgba(16,18,24,0.7)'; for (let i = 1; i < n; i++) ctx.fillRect(x0 + w * i / n - 1, y - 7, 2, 14); } }); ctx.restore();
       at(id ? x0 + w + 16 : x0 - 16, y + 1, () => { if (r.noSh) ctx.globalAlpha = 0.35; shieldPic(st, r); }, 0, 0.42); for (let i = 0; i < 3; i++) { const X = id ? x0 + 10 + i * 19 : x0 + w - 10 - i * 19; ctx.globalAlpha = i < r.val ? 1 : 0.32; J().ringAt(X, y + 21, 0.38, 0.9); } ctx.globalAlpha = 1; ctx.restore();
     }
     if (!G.match || G.match.phase !== 'live') return; const cap = !G.sawJoust && st.pass < 3, say = (r, what, s, up = 200) => { st.camX = st.cams[r.id]; A().prompt(st, r.id, r.x, r.gy - up, what, s); };
@@ -289,7 +289,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.grandjoust = {
-    drawn: true, name: 'Grand Joust', world: 36, kind: 'versus', mode: 'grandjoust', outfit: 'champions', ownStep: true, noTiles: true, noFalls: true,
+    drawn: true, loadScene: 'w37lists', name: 'Grand Joust', world: 36, kind: 'versus', mode: 'grandjoust', outfit: 'champions', ownStep: true, noTiles: true, noFalls: true,
     match: { bestOf: 5 }, act: { label: 'shield' }, tagLift: 40,
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.32, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.16, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     legend: {
