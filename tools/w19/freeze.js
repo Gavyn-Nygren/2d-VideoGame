@@ -5,7 +5,7 @@
 // page paints everything. What is printed here is missing on the painters' list: ask for it once while they make that list
 // (Quill.scouting && Painters.on, see WestVista.listing in js/levels/world19/west-land.js).
 //
-//   node tools/speed/freeze.js <level> [seconds=120] [--do="MODES.heist.test('rex')"] [--over=60]
+//   node tools/w19/freeze.js <level> [seconds=120] [--do="MODES.heist.test('rex')"] [--over=60]
 //
 // The first two or three lines, at 0.0 s, come from opening the level and don't count. Nothing is drawn on the screen's own
 // canvas, so only the painting is measured, not the graphics chip.
