@@ -89,7 +89,7 @@ function setUp() {
       if (m === 'spyclimb') { if (st.state !== 'go') return this.late(k, dt, 0.1, 0.4); return { jump: true, left: k.left, right: k.right }; }
       if (m === 'spyvault') { const z = Math.floor(this.t * 3) % 3; return { right: true, jump: k.jump || !this.id && z === 0, down: this.id && z === 1 }; }
       if (m === 'spyvents') { if (st.state !== 'go' || !st.ag) return k; const P = MODES.spyvents.plan(st).ag[this.id], c = MODES.spyvents.cellOf(a.x, a.y); if (!P || !P.to || st.hack || P.act || P.hack != null && c.c === P.to[0] && c.r === P.to[1]) return this.late(k, dt, 0.1, 0.4); const D = MODES.spyvents.bfs(st, P.to[0], P.to[1], st.ag[this.id]), C = st.L.cols, at = D[c.c + c.r * C]; for (const [z, x, y] of [['right', 1, 0], ['left', -1, 0], ['down', 0, 1], ['jump', 0, -1]]) { const d = D[c.c + x + (c.r + y) * C]; if (d >= 0 && d < at) return { [z]: true }; } return k; }
-      return this.id ? { act: true, left: k.left, right: k.right, jump: k.jump, down: k.down } : { act: true };
+      return this.id ? { act: true, left: k.left, right: k.right, up: k.up, jump: k.jump, down: k.down } : { act: true };
     }
   }
   window.__people = { Person, prog, fails, spot };
