@@ -401,7 +401,7 @@
   }
 
   MODES.starduel = {
-    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { DUA.album(); }, act: { label: 'throw' },
+    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { NJA.puffs(); DUA.album(); NJA.ahead(...G.level.def.scenes.slice(1)); }, act: { label: 'throw' },
     setup(st) { st.t = 0; st.inT = [0, 0]; st.personT = 0; st.stat = { wins: [0, 0], bonks: [0, 0], throws: [0, 0], deflects: [0, 0], perfects: [0, 0], dodges: [0, 0], whiffs: [0, 0], blazes: [0, 0], splash: [0, 0], cuts: [0, 0], gongs: 0, rally: 0 }; st.stats = { helps: 0 }; K.fx(st); newRound(st, 1, { wins: [0, 0] }); },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); HUD.chapter(st.course.name, info.suddenDeath ? 'The first bonk wins' : st.course.sub); },
     go() { const st = G.mst, g = st.pl.filter(P => P.gold); if (g.length) K.goldHelp(st, (g[0].gold >= 2 ? 'Gold sword and pouch for ' : 'Gold sword for ') + NAMES[g[0].k] + ': easier deflects!'); },

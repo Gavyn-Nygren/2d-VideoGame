@@ -395,10 +395,10 @@
   function debris(st, front) { for (const q of st.debris) { if ((q.z < st.z) !== front) continue; const p = STREET.at(q.z, q.x, q.y); if (!p || p.d < 40) continue; const a = clamp((1.6 - q.t) / 0.4, 0, 1) * clamp((p.d - 40) / 80, 0, 1); ctx.save(); ctx.translate(p.X, p.Y); ctx.rotate(q.r); if (q.col === 'basket') STREET.put(P.steamer(), 0, 10 * p.s, p.s * 1.1, 1e9, a); else if (q.col === 'bao') STREET.put(P.bao(), 0, 0, p.s * 0.9, 1e9, a); else bare(() => { const s = p.s; ctx.globalAlpha = a; ctx.fillStyle = q.col; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(0.7, 1.4 * s); ctx.beginPath(); ctx.moveTo(-10 * s, -3 * s); ctx.lineTo(-2 * s, -5 * s); ctx.lineTo(10 * s, -2 * s); ctx.lineTo(7 * s, 4 * s); ctx.lineTo(-8 * s, 4 * s); ctx.closePath(); ctx.fill(); ctx.stroke(); }); ctx.restore(); } }
   function draw(st) {
     if (st.state === 'fly' && st.fly.feast) { feast(st); return; } const k = Math.max(0, st.place), b = Math.min(1, st.boost * 1.5), fl = st.fly; st.pull = (st.pull || 0) + (b - (st.pull || 0)) * 0.08; const see = [140, 134, 150, 180, 150][k]; st.eye = st.eye === undefined ? see : st.eye + (see - st.eye) * 0.03; // (how low the camera hangs: the bridge shows the moon)
-    const cz = fl ? END - 6 : st.z; STREET.view(st.road, cz, fl ? st.camX * 0.6 : st.camX, { back: 440 + st.pull * 46, f: 520 - st.pull * 62, camH: 330 - (st.eye - 128) * 0.9 + st.y * 0.42 + st.pull * 10, hor: st.eye - st.bump * 5 }); const V = STREET.V; { const z = st.z, d = z - (st.tz === undefined ? z : st.tz); if (Math.abs(d) < 400) st.turn = (st.turn || 0) + STREET.num(st.road.cv, z) * d; st.tz = z; }
+    const cz = fl ? END - 6 : st.z; STREET.view(st.road, cz, fl ? st.camX * 0.6 : st.camX, { back: 440 + st.pull * 46, f: 520 - st.pull * 62, camH: 330 - (st.eye - 128) * 0.9 + st.y * 0.42 + st.pull * 10, hor: st.eye - st.bump * 5, roll: -st.tilt * 0.16 }); const V = STREET.V; { const z = st.z, d = z - (st.tz === undefined ? z : st.tz); if (Math.abs(d) < 400) st.turn = (st.turn || 0) + STREET.num(st.road.cv, z) * d; st.tz = z; }
     const places = PL.map((q, i) => (i === k || i === placeAt(st.z + 4400) || i === placeAt(st.z - 500) ? { road: RIK.road(i), wall: RIK.wall(i), side: PL[i].side, fog: PL[k].fog, veil: PL[k].veil } : null)), open = places.map(q => q && { ...q, wall: null }), place = z => { const i = placeAt(z), j = places[i] ? i : k; return inCanal(z) ? open[j] : places[j]; };
     if (fl) { leapDraw(st); air(st); return; }
-    ctx.save(); ctx.translate(W / 2, H * 0.6); ctx.rotate(-st.tilt * 0.12); ctx.scale(1.035, 1.035); ctx.translate(-W / 2, -H * 0.6);
+    ctx.save(); ctx.translate(W / 2, H * 0.6); ctx.scale(1.035, 1.035); ctx.translate(-W / 2, -H * 0.6);
     const items = st.items;
     STREET.draw({ items, place, thick: k === 1 ? 2500 : 3300, sky() { bare(() => skyPic(st)); if (k === 4) works(st); if (!demoing) Lumen.mark(); }, wet: () => wet(st), each: (q, p) => { each(st, q, p); },
       rider: { z: st.z, draw() { for (const c of st.throwers) if (c.z > st.z) crow(st, c); if (st.boss && st.boss.dz >= 0) bossDraw(st); debris(st, false); drawStars(st); rickshaw(st); } } });
@@ -446,7 +446,7 @@
   }
 
   MODES.rickshaw = {
-    S, plan, demo, KIND, START, END, test: { build, spot, placeAt }, softOf: q => NJA.soft(q), pictures() { RIK.all(); RIK.things(); },
+    S, plan, demo, KIND, START, END, test: { build, spot, placeAt }, softOf: q => NJA.soft(q), pictures() { NJA.puffs(); RIK.all(); RIK.things(); },
     medals: { bronze: 'Ride the rickshaw down to the feast', goals: [
       { key: 'time', gold: S.tGold, silver: S.tSilver }, { key: 'bao', gold: S.baoGold, silver: S.baoSilver, more: true, pct: true, word: 'the dumplings' },
       { key: 'spills', gold: S.spGold, silver: S.spSilver, text: n => `At most ${n} baskets lost`, gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return `lose ${d} fewer basket${d === 1 ? '' : 's'}`; } } ] },

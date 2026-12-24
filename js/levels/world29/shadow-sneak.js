@@ -480,7 +480,7 @@
 
   MODES.shadowsneak = {
     softOf: q => NJA.soft(q), geo: { MA, MB, WY, BED, HX, VX, HY, GATE, GRILLE, KITE, G0, BR, BOARDS },
-    pictures() { SNK.album(); moonPic(); bells(); stake(); },
+    pictures() { NJA.puffs(); NJA.guards(); NJA.lamps([['#e0a04a', 22], ['#e0a04a', 24], ['#8d9a98', 26, true], ['#e9b765', 26], ['#d9553a', 24], ['#d9553a', 40]]); SNK.album(); NJA.ahead(...G.level.def.scenes.slice(1)); moonPic(); bells(); stake(); },
     S, plan, spotAt, basketTarget: (st, id) => basketTarget(st, st.h[id]), chasedBy, aimX, lookOf, test: { FLAGS, start, floorAt }, show: { start, draw, flight, moon: bigMoon, floorAt },   // (show: for the menus, js/previews/world29.js)
     medals: { bronze: 'Bring the golden scroll out of the castle', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },

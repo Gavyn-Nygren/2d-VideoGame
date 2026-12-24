@@ -276,7 +276,7 @@
     for (const q of c.hooks) add(q.k + q.id + q.v % 4, () => (q.k === 'mast' ? [ROOF.mast(q.v), ROOF.big(false), ROOF.big(true)] : q.k === 'cedar' ? [ROOF.cedar(), ROOF.big(false), ROOF.big(true)] : q.k === 'kite' ? [ROOF.kite(q.id), ROOF.skiff()] : ROOF.rocket(q.v)), q.x);
     for (const q of c.obs) add(q.k + q.i, () => (q.k === 'cat' ? NJA.cat(0, 0, 1, { sit: true, face: -1 }) : [obsArt(q), q.k === 'wash' && ROOF.robe()]), q.x);
     add('belf', () => { ROOF.belfry(true); ROOF.belfry(false); }, c.bell.x); add('bell', () => { ROOF.bell(); ROOF.log(); ROOF.monk(false); ROOF.monk(true); }, c.bell.x);
-    add('puff', () => { for (let i = 0; i < 4; i++) for (const k of ['smoke', 'fire', 'dust', 'steam']) NJA.puff(i, k); }, 0); add('big', () => { ROOF.bigRocket(); ROOF.cradle(); ROOF.bank(); for (let i = 0; i < 3; i++) ROOF.tako(i); }, c.rocket.x);
+    add('puff', () => { NJA.puffs(); NJA.lamps([['#e0a04a', 34], ['#e0a04a', 24]]); for (const k of ['#c9573c', '#e0a04a', '#d9713e']) ROOF.big(true, k); }, 0); G.level.def.scenes.forEach((n, i) => i && add('sky' + i, () => NJA.ahead(n), (i < 4 ? c.x[i] : c.rocket.x) - 3600)); add('big', () => { ROOF.bigRocket(); ROOF.cradle(); ROOF.bank(); for (let i = 0; i < 3; i++) ROOF.tako(i); }, c.rocket.x);
     add('front4', () => ROOF.front(4), c.rocket.x); for (let i = 0; i < S.floors; i++) add('tier' + i, () => ROOF.tier(i, fw(i)), c.rocket.x + i); add('spire', () => ROOF.spire(), c.rocket.x + 20); for (const id of [0, 1]) add('para' + id, () => ROOF.parasol(id), c.rocket.x); add('moon', () => { ROOF.moon(false); ROOF.moon(true); }, c.moon.x);
     return out.sort((a, b) => a.x - b.x);
   }

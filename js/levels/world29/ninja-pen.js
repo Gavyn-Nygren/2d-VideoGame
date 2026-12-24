@@ -241,6 +241,7 @@ Object.assign(NJA, (() => {
   };
   Quill.pens(K, Object.keys(K));
   /* ---------- scenes ----------
+     NJA.ahead(...names), NJA.puffs()     in pictures(): later scenes and all the small billows, for the painters in the background
      NJA.scene(name, def)   Backdrop.scene for this look: colours as given; `air` on a layer = how much night lies before it
      NJA.town(c, w, R, p, y, o)   a row of houses along y    NJA.strings   cords of lanterns between poles, tied at both ends
      NJA.water(c, w, y, h, o)     still water { top, mid, deep, lite, n }    NJA.sea   a sea of clouds
@@ -253,6 +254,9 @@ Object.assign(NJA, (() => {
   const BILLOW = { smoke: { lite: '#b9a79a', mid: '#7c6c68', dark: '#40363c' }, fire: { lite: '#f6cf7c', mid: '#d4683a', dark: '#6e2a20' }, steam: { lite: '#f0ead8', mid: '#b9bdba', dark: '#7c8a94' }, dust: { lite: '#d8ccb0', mid: '#a3977f', dark: '#6a6256' } };
   return Object.assign(K, {
     own,
+    // for a level's pictures(): the scenes that come later. The painters in the background only know the one it starts with
+    ahead(...names) { if (Painters.on && Quill.scouting) for (const n of names) Backdrop.get(n); },
+    puffs() { for (const k of ['steam', 'dust', 'smoke', 'fire']) for (let i = 0; i < 4; i++) this.puff(i, k); },
     puff: (i, kind = 'smoke') => artSprite('njpuff' + kind + i % 4, 210, 150, 105, 92, own(c => QB.cloud(c, 0, 34, 150, BILLOW[kind], i % 4 * 5 + 3, { foot: false })), 1.4),
     // the game's soft smoke, dust and spray (js/fx.js) as little drawn billows: softOf in every mode of this world
     soft(q) { if (!q.puff) { const m = /(\d+), ?(\d+), ?(\d+)/.exec(q.col), [r, g, b] = m ? m.slice(1).map(Number) : hexRgb(q.col) || [255, 255, 255], l = (r + g + b) / 3; q.puff = r - b > 90 ? 'fire' : l < 130 ? 'smoke' : r - b > 14 ? 'dust' : 'steam'; q.no = Math.abs(Math.round(q.x * 3 + q.y * 7)) % 4; } const k = q.size / 56; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((q.rot || 0) * 0.25); ctx.scale(q.no & 1 ? -k : k, k); blitSprite(NJA.puff(q.no, q.puff), 0, 0); ctx.restore(); },

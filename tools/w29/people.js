@@ -19,6 +19,7 @@
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, krj (right and jump), kra (right and button) hold theirs down
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
+// good+slow is two people and no computer: the first is the one --as names, the other plays the second kind.
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
 // (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
 // than about 8 looks like trembling.
@@ -29,7 +30,7 @@ const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x
 const code = args.find(a => !a.startsWith('--')), shots = opt('shots', '');
 if (!code) { console.log('usage: people.js <level code> [--styles=] [--as=] [--seeds=] [--max=] [--skill=] [--trace=] [--shots=]'); process.exit(1); }
 const runs = opt('runs', ''), list = []; // --runs=good0s1,slow1s2 picks runs one by one
-if (runs) for (const r of runs.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
+if (runs) for (const r of runs.split(',')) { const m = /^([a-z+]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
 else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) for (const s of opt('seeds', '1').split(',')) list.push([st, +as, +s]);
 
 (async () => {
@@ -46,24 +47,24 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
     // a new page for every run: nothing is left over from the one before, so a run repeats exactly
     errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-    const r = await page.evaluate(async ({ code, style, as, seed, maxT, skill, trace, shots }) => {
+    const r = await page.evaluate(async ({ code, style, two, as, seed, maxT, skill, trace, shots }) => {
       const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random;
       window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
-      G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
-      const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode; cpuCall(brain, 'reset', [mine, me, pal]);
+      G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = two ? 2 : 1; CPU.cfg.human = as; G.cpuOn = two ? [false, false] : as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
+      const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), M = G.lmode;
       // what the hints say, for the reader
-      let hints = [], breaks = 0; const was = HUD.prompt; HUD.prompt = function (k, key, text, o) { if (k === as) hints.push([key, text]); return was.apply(this, arguments); };
-      const wasP = HUD.point, spot = k => (code === '29-3' ? (k ? st.camX : st.x) || 0 : st.h ? st.h[k].x : st.pl ? st.pl[k].x : G.players[k].x), mineX = () => spot(as); HUD.point = function (x, y, o = {}) { if (o.col !== PCOL[1 - as]) hints.push(['>', x, y]); return wasP.apply(this, arguments); };
-      const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, lead: 0.12 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' }, q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, kind: style, knext: 0 };
+      const hints = [[], []]; let breaks = 0; const was = HUD.prompt; HUD.prompt = function (k, key, text, o) { if (hints[k]) hints[k].push([key, text]); return was.apply(this, arguments); };
+      const wasP = HUD.point, spot = k => (code === '29-3' ? (k ? st.camX : st.x) || 0 : st.h ? st.h[k].x : st.pl ? st.pl[k].x : G.players[k].x); HUD.point = function (x, y, o = {}) { for (const k of [0, 1]) if (o.col !== PCOL[1 - k]) hints[k].push(['>', x, y]); return wasP.apply(this, arguments); };
+      const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, lead: 0.12 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
       const st = G.mst;
-      function person() {
+      const makePerson = (as, style) => { const me = G.players[as], pal = G.players[1 - as], mine = {}, mineX = () => spot(as), q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, kind: style, knext: 0 }; cpuCall(brain, 'reset', [mine, me, pal]); return function person() {
         if (st.waiting && style === 'away' && (q.pause -= DT) > 0) return {};
         if (st.waiting && HOLD[style] === undefined) { q.brk = (q.brk || 0) + DT; if (q.brk > 1.5) { q.brk = 0; breaks++; return { left: true }; } return {}; } // ("press anything to go on")
         if (style === 'mixed') { q.knext -= DT; if (q.knext <= 0) { q.knext = 10 + R() * 15; q.kind = ['good', 'slow', 'waiter', 'wander', 'rusher'][Math.floor(R() * 5)]; } } const k = q.kind;
         if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
         if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, up: R() < 0.25, down: R() < 0.25, jump: R() < 0.35, act: R() < 0.5 }; } return q.out; }
         if (k === 'reader') {
-          q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
+          q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; hints[0].length = hints[1].length = 0; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints[as].slice(); const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
           const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
           for (const [key, text] of keys) { const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
           if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (code !== '29-3' && code !== '29-4' && (!keys.length || q.still > 1.5)) o[st.state === 'run' ? 'left' : 'right'] = Math.sin(G.time * 0.9) > -0.6; }
@@ -83,7 +84,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
         if (k === 'tail') { q.snext -= DT; if (q.snext <= 0) { q.stray = 8 + R() * 14; q.snext = q.stray + 6 + R() * 8; } if (q.stray > 0) { q.stray -= DT; if (place(me) > place(pal) - 520) return {}; } }
         if (k === 'front') { q.snext -= DT; if (q.snext <= 0) { q.stray = 5 + R() * 9; q.snext = q.stray + 5 + R() * 8; q.dir = R() < 0.7 ? 1 : -1; } if (q.stray > 0) { q.stray -= DT; const d = place(pal) + q.dir * 24 - place(me); return Math.abs(d) < 6 ? {} : { right: d > 0, left: d < 0, jump: Math.abs(d) > 60 && Math.sin(q.stray * 6) > 0.6 }; } }
         return out;
-      }
+      }; }, person = makePerson(as, style), second = two ? makePerson(1 - as, two) : null;
       // how far they are, as one string per level: when it hasn't changed for long, nobody gets anywhere
       const xs = () => [Math.floor(Math.max(st.h[0].x, st.h[1].x) / 60), Math.floor(Math.min(st.h[0].x, st.h[1].x) / 60)], far = {
         roofrun: () => [st.part, st.state, ...xs(), st.state === 'tower' ? Math.floor(Math.min(st.h[0].y, st.h[1].y) / 60) + ',' + Math.floor(Math.max(st.h[0].y, st.h[1].y) / 60) : '', st.state === 'bell' ? Math.floor((st.t || 0) / 3) : ''].join(),
@@ -92,7 +93,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
-          cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
+          cpuApply(me, person() || {}); if (second) cpuApply(pal, second() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
           const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = spot(1 - as), d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
@@ -105,7 +106,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
       }
       if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i];
       return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && res.kind !== 'versus' && res.medal && res.medal.values, versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), breaks, odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify((st.h || st.pl || G.players).map(z => [Math.round(z.x), Math.round(z.y || 0)])), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
-    }, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
+    }, { code, style: style.split('+')[0], two: style.split('+')[1] || '', as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;

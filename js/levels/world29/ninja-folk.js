@@ -142,6 +142,7 @@ Object.assign(NJA, (() => {
     body: cap => put('gb' + cap, 90, 66, 52, 54, c => NJA.guardBody29(c, cap)), head: (cap, m) => put('gh' + cap + m, 60, 56, 28, 38, c => NJA.guardHead29(c, cap, m)),
     thigh: cap => put('gt' + cap, 20, 22, 10, 6, c => NJA.guardThigh29(c, cap)), shin: cap => put('gs' + cap, 22, 24, 8, 5, c => NJA.guardShin29(c, cap)), arm: cap => put('ga' + cap, 28, 16, 8, 8, c => NJA.guardArm29(c, cap)), fore: cap => put('gf' + cap, 28, 14, 6, 7, c => NJA.guardFore29(c, cap)),
   };
+  const lampPic = (col, s, lit) => { const q = Math.round(s); return put('lamp' + col + (lit ? 1 : 0) + '|' + q, q * 3, q * 3, q * 1.5, q * 0.8, c => NJA.chochin(c, 0, 0, q, col, lit, 'moon'), clamp(130 / q, 1.4, 3)); };
   const basketPic = () => put('basket', 60, 56, 30, 48, c => NJA.basket29(c));
   // two bones from a to b, both l long; bend = which way the elbow goes
   const reach = (ax, ay, bx, by, l, bend) => { const dx = bx - ax, dy = by - ay, d = clamp(Math.hypot(dx, dy), 2, l * 2 - 0.2), a = Math.atan2(dy, dx), q = Math.acos(clamp(d / (2 * l), -1, 1)) * bend; return [a + q, a - q]; };
@@ -161,6 +162,9 @@ Object.assign(NJA, (() => {
     }),
     // the whole guard as one picture, for small previews
     guardPic: cap => put('gall' + (cap ? 1 : 0), 110, 120, 55, 104, c => { for (const k of [-1, 1]) { c.save(); c.translate(k * 5.4, -25); NJA.guardThigh29(c, cap); c.translate(0, 11); NJA.guardShin29(c, cap); c.restore(); } NJA.guardBody29(c, cap); for (const k of [-1, 1]) { c.save(); c.translate(k * 12.4, -42.6); c.rotate(1.57 - k * 0.3); NJA.guardArm29(c, cap); c.translate(12.6, 0); c.rotate(k * 0.3); NJA.guardFore29(c, cap); c.restore(); } c.save(); c.translate(1.2, -57); NJA.guardHead29(c, cap, 'calm'); c.restore(); }),
+    // for a level's pictures(): the guards with every face, the basket, and lamps [[colour, size, unlit], ...]
+    guards(caps = [0, 1]) { for (const c of caps) { for (const k of ['body', 'thigh', 'shin', 'arm', 'fore']) part[k](c); for (const m of ['calm', 'hmm', 'angry', 'dizzy', 'scared', 'happy']) part.head(c, m); } basketPic(); },
+    lamps(list) { for (const [col, s, off] of list) lampPic(col, s, !off); },
     basketPic,
     cat: on((x, y, s, o = {}) => {
       const t = G.clock, w = o.walk || 0, f = o.face || 1, ink = '#2e2020'; ctx.save(); ctx.translate(x, y); ctx.scale(s * f, s); ctx.lineCap = ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(14,12,22,0.32)'; ctx.beginPath(); ctx.ellipse(-2, 0.6, 16, 2.6, 0, 0, TAU); ctx.fill();
@@ -174,7 +178,7 @@ Object.assign(NJA, (() => {
     kite: on((x, y, s, rot, t) => { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.lineCap = ctx.lineJoin = 'round'; for (const k of [-1, 1]) for (const [q, lw] of [['#2e1a1c', 7.4], [k > 0 ? '#c99a3e' : '#a8483a', 5.2], [k > 0 ? '#e6c884' : '#c9705a', 1.6]]) { ctx.strokeStyle = q; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(k * s * 0.3, s * 0.42); for (let i = 1; i <= 10; i++) ctx.lineTo(k * s * (0.3 + i * 0.04) + Math.sin(t * 5 - i * 0.65 + k) * 9 * (i / 10), s * (0.42 + i * 0.08)); ctx.stroke(); } blit(live.kitePic(s)); ctx.restore(); }),
     sword: on((x, y, a, len, id, hot = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); if (hot > 0) { ctx.strokeStyle = 'rgba(244,208,130,' + 0.42 * hot + ')'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.quadraticCurveTo(len * 0.6, -1.5, len, -3.5); ctx.stroke(); } blit(put('sw' + Math.round(len) + id + (hot > 0 ? 1 : 0), len + 18, 22, 10, 11, c => NJA.blade29(c, len, id, hot > 0), 3)); ctx.restore(); }),
     star: on((x, y, r, rot, id, k = 0) => { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); const q = Math.max(1, Math.round(r)); ctx.scale(r / q, r / q); blit(put('st' + q + '_' + id + (k ? 1 : 0), q * 2.6, q * 2.6, q * 1.3, q * 1.3, c => NJA.star29(c, q, id, k), 3)); ctx.restore(); }),
-    lamp: on((x, y, s, col = '#d9713e', lit = 1, sway = 0) => { const q = Math.round(s), cv = put('lamp' + col + (lit > 0.5 ? 1 : 0) + '|' + q, q * 3, q * 3, q * 1.5, q * 0.8, c => NJA.chochin(c, 0, 0, q, col, lit > 0.5, 'moon'), clamp(130 / q, 1.4, 3)); ctx.save(); ctx.translate(x, y); ctx.rotate(sway); blit(cv); ctx.restore(); if (lit > 0.5) Lumen.lamp(x - Math.sin(sway) * s * 0.5, y + s * 0.5, s * 3.6, col, 0.42 * lit); }),
+    lamp: on((x, y, s, col = '#d9713e', lit = 1, sway = 0) => { const cv = lampPic(col, s, lit > 0.5); ctx.save(); ctx.translate(x, y); ctx.rotate(sway); blit(cv); ctx.restore(); if (lit > 0.5) Lumen.lamp(x - Math.sin(sway) * s * 0.5, y + s * 0.5, s * 3.6, col, 0.42 * lit); }),
     // fireworks as they are printed: thin gold strokes that open, droop and go out one by one. t: 0..0.25 climbs, then bursts
     firework: on((t, x, y, r, col, seed = 1) => {
       if (t <= 0 || t >= 1) return; const c2 = qMix(col, '#fff2cc', 0.55); ctx.save(); ctx.lineCap = 'round';
