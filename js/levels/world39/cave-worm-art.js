@@ -201,7 +201,7 @@
   /* ---------- Pip, Bo, the cart ---------- */
   function hero(st, h) {
     if (h.st === 'gulp') return; const T = st.clock, air = !h.g && h.st !== 'cart', sw = h.sw < 0.26 ? h.sw / 0.26 : -1, f = h.face, duck = h.duck && (h.g || h.st === 'cart'), o = { s: HS, face: f, vx: h.st === 'cart' || h.st === 'held' ? 0 : h.vx, vy: h.vy, air, rot: h.st === 'cart' ? h.rot : h.st === 'run' && h.g && !duck ? Slope.slope(M().way, h.x, 12) * 0.35 : h.rot, stun: h.stun > 0.05, mood: h.mood || (st.w.st === 'chase' && h.x - st.w.x < 260 ? 'scared' : ''), pose: h.st === 'held' && st.fin && st.fin.t > 5.8 ? 'cheer' : '' };
-    if (duck && h.st !== 'cart') { const fast = Math.abs(h.vx) > 90; o.sy = 0.72; o.sx = 1.16; if (fast) { o.rot = -0.42 * f + Slope.slope(M().way, h.x, 12); o.vx = 0; o.air = true; } else { o.pose = 'crouch'; o.gaze = [0, -0.4]; } }
+    if (duck && h.st !== 'cart') { const fast = Math.abs(h.vx) > 140; o.sy = 0.72; o.sx = 1.16; if (fast) { o.rot = -0.42 * f + Slope.slope(M().way, h.x, 12); o.vx = 0; o.air = true; } else { o.pose = 'crouch'; o.gaze = [0, -0.4]; } }
     if (h.st === 'cart') { o.sy = h.duck ? 0.8 : 1; o.mood = o.mood || (st.cart.air ? 'wow' : 'happy'); if (st.cart.air && !h.duck) o.pose = 'cheer'; }
     if (h.sq > 0) { o.sy = (o.sy || 1) * (1 - h.sq * 0.18); o.sx = (o.sx || 1) * (1 + h.sq * 0.14); }
     if (h.id === 0 && o.pose !== 'cheer') { // the pickaxe, over the shoulder or coming down

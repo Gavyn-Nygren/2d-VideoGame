@@ -141,7 +141,8 @@
     // a slide: quick on the flat, faster and faster downhill
     const was = h.duck; h.duck = !!i.down && live; if (h.duck && !was && h.g && Math.abs(h.vx) > 120) { h.vx = Math.max(h.vx, S.run + 50); Sfx.play('cavewormSlide'); }
     const want = dir * S.run * (1 + clamp(sl * dir, -0.3, 0.55) * 0.62);
-    if (h.duck && h.g) { if (sl > 0.09) h.vx = approach(h.vx, S.slideV, 620 * sl * 3 * dt); else h.vx = approach(h.vx, 0, (st.dark > 0.5 ? 950 : sl < -0.05 ? 500 : 210) * dt); if (Math.abs(h.vx) > 150 && Math.random() < dt * 34) Q().bits(st, h.x - 12, h.y - 2, { n: 1, cols: STONE, v: 170, s: 5, w: 5, a: -0.9, sp: 0.8 }); }
+    if (h.duck && h.g) { if (sl > 0.09) h.vx = approach(h.vx, S.slideV, 620 * sl * 3 * dt); else { const crawl = st.dark > 0.5 ? 0 : dir * 110; h.vx = approach(h.vx, crawl, (st.dark > 0.5 ? 950 : Math.abs(h.vx) < Math.abs(crawl) ? 900 : sl < -0.05 ? 500 : 210) * dt); } // (from a standstill one crawls)
+      if (Math.abs(h.vx) > 150 && Math.random() < dt * 34) Q().bits(st, h.x - 12, h.y - 2, { n: 1, cols: STONE, v: 170, s: 5, w: 5, a: -0.9, sp: 0.8 }); }
     else if (Math.abs(h.vx) > Math.abs(want) + 4 && Math.sign(h.vx) === dir) h.vx = approach(h.vx, want, 260 * dt); else h.vx = approach(h.vx, want, (h.g ? S.acc : S.air) * dt);
     if (h.g) h.coy = 0.09; else h.coy = Math.max(0, h.coy - dt);
     if (h.buf > 0 && h.coy > 0) { h.vy = -S.jumpV; h.g = false; h.buf = h.coy = 0; Sfx.play('jump', h.id); Q().dust(st, h.x, h.y, { n: 3, r: 15 }); }
@@ -249,7 +250,7 @@
           if (q.up) for (const h of run) if (h.x > q.x - 128) { h.x = q.x - 128; h.vx = Math.min(h.vx, 0); if (Math.sin(q.t * 3.4) > 0.86 && !(h.nip > st.clock)) { h.nip = st.clock + 1.6; h.stun = 0.35; h.vx = -260; h.vy = -230; h.g = false; slip(st, h, h.x + 30, h.y - 50, 'Snap!'); } } }
         if (q.done && !q.end && q.t > 1.6) { q.end = true; const w = st.w; w.st = 'chase'; w.t = 0; w.v = 160; w.x = q.x - 330; w.y = way(w.x) + 260; w.tr = []; for (let i = 0; i < 120; i++) w.tr.push([w.x - i * 5, w.y + i * 12]); Q().boom(st, w.x, way(w.x), 1.2, ['#86a9ab', '#4c6a73', '#c4d4cc'], '#b8c6c2'); }
       }
-      else if (q.kind === 'root' && !q.done) { q.w = run.some(h => Math.abs(h.x - q.x) < 260) ? (q.w || 0) + dt : 0; if (q.w > 12) { q.hp = 1; strike(st, st.h[0], q); } } // (it is loose already: it gives way by itself in the end)
+      else if ((q.kind === 'root' || q.kind === 'wall') && !q.done) { q.w = run.some(h => q.x - h.x > -30 && q.x - h.x < 200) ? (q.w || 0) + dt : 0; if (q.w > 10) { q.hp = 1; strike(st, { y: way(q.x) }, q); } } // (cracked and loose already: they give way by themselves in the end)
       else if (q.kind === 'bridge' && q.done && q.t >= 0.5 && !q.land) { q.land = true; Sfx.play('caveThud'); Lens.kick(0, 12); for (const X of [q.x0, q.x1]) { Q().dust(st, X, q.y, { n: 6, r: 30, col: '#b8c6c2', v: 130, w: 30 }); Q().bits(st, X, q.y - 10, { n: 8, cols: SHARD, v: 300 }); } }
     }
     // the cart waits at the end of the cavern; both climb in

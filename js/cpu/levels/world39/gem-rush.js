@@ -18,34 +18,38 @@
      Fairness: it reads the other digger's position as it was 0.2 s ago (cpuSeen), never its inputs. */
   const M = () => MODES.gemrush;
   cpuBrain('gemrush', {
-    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; },
+    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen || st.res) return out;
       const id = p.id, P = st.pl[id], sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, GR = M().GR, C_ = GR.cell;
       if (P.buried > 0 || P.lift > 0) { S.plan = null; return out; }
       S.seenO = cpuLag(st, 'gemrushO' + id, { x: st.pl[1 - id].x, y: st.pl[1 - id].y }, 0.2);
-      const here = M().cellOf(P), key = here.r + ':' + here.c;
-      if (key === S.lastCell) S.stuck += dt; else { S.stuck = 0; S.lastCell = key; }
+      const here = M().cellOf(P), key = here.r + ':' + here.c, dugN = st.stat.dug[id];
+      if (key === S.lastCell && dugN === S.dugN) S.stuck += dt; else { S.stuck = 0; S.lastCell = key; S.dugN = dugN; }
       S.planT -= dt; S.pause -= dt;
       // a lit crate close by: away from it, digging if need be, and wait for the bang
-      const lit = st.tnt.find(q => Math.abs(q.r - here.r) <= 3 && Math.abs(q.c - here.c) <= 3 && Math.hypot(q.r - here.r, q.c - here.c) < 3.6 && q.t > (easy ? 0.45 : 0.12));
+      const lit = st.tnt.find(q => Math.hypot(q.r - here.r, q.c - here.c) < (S.flee === q ? 5.4 : 3.6) && q.t > (easy ? 0.45 : 0.12));
       if (lit) {
-        S.plan = null; let d = here.c === lit.c ? S.runD || (here.c > GR.cols / 2 ? -1 : 1) : Math.sign(here.c - lit.c); const near = c => M().cellAt(st, here.r, c);
-        const shut = dd => { const k = near(here.c + dd); return M().solid(k) && !M().diggable(k); }; if (shut(d) && !shut(-d) && Math.abs(here.c - lit.c) < 2) d = -d; S.runD = d;
-        if (shut(d)) { if (M().diggable(M().cellAt(st, here.r + 1, here.c)) && here.r >= lit.r) { out.act = true; out.down = true; } return out; }
+        S.plan = null; S.flee = lit; if (Math.hypot(lit.r - here.r, lit.c - here.c) > 3.7) return out; // (far enough: it waits for the bang)
+        let d = here.c === lit.c ? S.runD || (here.c > GR.cols / 2 ? -1 : 1) : Math.sign(here.c - lit.c); const near = c => M().cellAt(st, here.r, c);
+        const shut = dd => { const k = near(here.c + dd); return M().solid(k) && !M().diggable(k); }; if (shut(d) && !shut(-d) && here.c === lit.c) d = -d; S.runD = d;
+        if (shut(d)) { if (M().diggable(M().cellAt(st, here.r + 1, here.c)) && here.c !== lit.c) { out.act = true; out.down = true; } return out; }
         out[d > 0 ? 'right' : 'left'] = true; if (M().solid(near(here.c + d))) out.act = true; return out;
       }
-      S.runD = 0;
+      S.runD = 0; S.flee = null;
       // re-plan
-      if (!S.plan || S.planT <= 0 || !S.plan.path.length || S.plan.goal.got || S.stuck > 2.5) {
+      // no way on for a while? Any earth beside it will do: out of the spot first, then think again
+      if (S.free > 0) { S.free -= dt; S.plan = null; const k = d => M().cellAt(st, here.r, here.c + d), ok = d => !M().solid(k(d)) || M().diggable(k(d)) && k(d) !== M().kinds.TNT; if (!S.freeK) { const w = [S.freeD, -S.freeD].filter(ok); if (M().diggable(M().cellAt(st, here.r + 1, here.c))) w.push(9); S.tries = (S.tries || 0) + 1; S.freeK = w.length ? w[S.tries % w.length] : 5; } if (S.freeK === 5) return out; // (each time another way)
+        if (S.freeK === 9) { out.act = out.down = true; return out; } out[S.freeK > 0 ? 'right' : 'left'] = true; if (M().solid(k(S.freeK))) out.act = true; return out; }
+      if (S.stuck > 2.2) { S.stuck = 0; if (S.plan) S.bad.set(S.plan.goal, st.clock); S.plan = null; S.free = 0.7; S.freeK = 0; S.freeD = here.c > GR.cols / 2 ? -1 : 1; return out; }
+      if (!S.plan || S.planT <= 0 || !S.plan.path.length || S.plan.goal.got) {
         const ex = extras(st, id, easy, hard, S);
         S.plan = M().plan(st, id, {
-          star: easy ? (st.t > 26 ? 1 : 0.2) : hard ? 1.25 : 1, avoid: !easy, near: easy, look: hard, route: hard, seen: st.k === 3,
-          pause: easy ? 0.3 : 0, extra: ex, shaft: easy ? 0 : 0.5, fall: easy ? 0 : 0.25,
+          star: easy ? (st.t > 26 ? 0.8 : 0.2) : hard ? 1.25 : st.t > 14 ? 0.8 : 0.3, avoid: !easy, near: !hard, look: hard, route: hard, seen: st.k === 3, skip: q => st.clock - (S.bad.has(q) ? S.bad.get(q) : -99) < 5,
+          pause: easy ? 0.8 : hard ? 0.1 : 0.42, extra: ex, shaft: easy ? 0 : 0.5, fall: easy ? 0 : 0.25,
         });
         S.planT = (easy ? 0.65 : hard ? 0.35 : 0.5) * (0.8 + Math.random() * 0.4);
-        if (S.stuck > 2.5) S.stuck = 0;
       }
       // digging into rock (pushed off the planned spot): think again
       if (P.dig && P.dig.blocked) { S.plan = null; S.planT = 0; }
@@ -56,28 +60,30 @@
       const step = pl.path[0];
       const cx = (here.c + 0.5) * C_, off = P.x - cx;
       const center = () => { if (off > 3) out.left = true; else if (off < -3) out.right = true; };
+      // standing on the lip of a hole (the plan has us down in it): over it and drop first. (Or on up the step it is half on already)
+      const lip = P.ground && !M().solid(M().cellAt(st, here.r + 1, here.c)) && Math.abs(off) > 2;
+      if (lip) { const up = step && step.how && step.how.k === 'jump' && step.r === here.r; if (up ? step.how.dc < 0 : off > 0) out.left = true; else out.right = true; return out; }
       if (!step) {
         // at the goal: a sabotage dig, or wait on a plate
         const g = pl.goal;
         if (g && g.sab) { if (M().solid(M().cellAt(st, here.r, here.c + g.sab))) { out.act = true; if (g.sab > 0) out.right = true; else out.left = true; } else S.plan = null; }
         else if (g && g.plate) { center(); S.wait += dt; if (S.wait > 6 || (st.vault && st.vault.open)) { S.plan = null; S.wait = 0; } }
-        else center();
+        else { center(); S.at += dt; if (S.at > 0.6) { S.at = 0; S.bad.set(g, st.clock); S.plan = null; } } // (there, but it isn't to be had from here)
         return out;
       }
+      S.at = 0;
       const h = step.how || { k: 'side', dc: Math.sign(step.c - here.c) || 1 };
       const dirKey = d => (d > 0 ? 'right' : 'left');
       const kAt = (r, c) => M().cellAt(st, r, c), solid = M().solid;
       if (easy && S.pause > 0) return out;
       // a person's tiny hesitation after each dig (also keeps two computers from moving as exact mirror images)
-      if (S.wasDig && !P.dig) S.hes = easy ? 0.3 + Math.random() * 0.2 : Math.random() * (hard ? 0.03 : 0.16);
+      if (S.wasDig && !P.dig) S.hes = easy ? 0.7 + Math.random() * 0.4 : hard ? 0.05 + Math.random() * 0.13 : 0.32 + Math.random() * 0.3;
       S.wasDig = !!P.dig; S.hes = (S.hes || 0) - dt;
       if (S.hes > 0) return out;
       // commit to a dig in progress until the cell is open (no flutter)
       if (P.dig && !P.dig.blocked && S.digOut && S.digKey === P.dig.r + ':' + P.dig.c) return Object.assign(out, S.digOut);
       // in the air: drift to the middle of the cell (or keep going for a jump up a step)
-      if (!P.ground && !(h.k === 'jump' && P.vy < 120)) { center(); return out; }
-      // standing on the lip of a hole (the plan has us down in it): step over it and drop first
-      if (P.ground && !solid(kAt(here.r + 1, here.c)) && Math.abs(off) > 2) { if (off > 0) out.left = true; else out.right = true; return out; }
+      if (!P.ground && !(h.k === 'jump' && (P.vy < 120 || P.y < (step.r + 1) * C_ + 2))) { const O = st.pl[1 - id]; if (Math.abs(O.x - P.x) > 26 || Math.abs(O.y - P.y) > 50) center(); return out; } // (not while both tumble down one shaft)
       const dig = () => { out.act = true; S.lastDig = st.t; };
       if (h.k === 'down') {
         if (Math.abs(off) > 3) center();
@@ -122,7 +128,7 @@
       let open = true; for (let y = r + 2; y <= oc.r; y++) if (M_.cellAt(st, y, c) !== k.E) { open = false; break; }
       if (!open) continue;
       const key = st.round + ':' + r + ':' + c;
-      if (S.sab[key] === undefined) S.sab[key] = hard || Math.random() < 0.5;
+      if (S.sab[key] === undefined) S.sab[key] = hard || Math.random() < 0.35;
       if (!S.sab[key]) continue;
       for (const dc of [-1, 1]) {
         const sc = c + dc;

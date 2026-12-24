@@ -259,7 +259,7 @@
     // pillars ring when touched
     for (const dc of [-1, 1]) if (cellAt(st, cc.r, cc.c + dc) === PIL && Math.abs(P.x - (cc.c + dc + 0.5) * C_) < C_ * 0.5 + GR.w / 2 + 2) ring(st, cc.r, cc.c + dc);
     // the bucket: a digger left above the top of the screen
-    if ((P.y - GR.h < st.cam - 6 || (st.lava > 0 && P.y - GR.h * 0.6 < st.lava)) && st.res === null) lift(st, P);
+    if ((P.y - GR.h < st.cam - 6 || (st.lava > 0 && P.y - GR.h * 0.6 < st.lava)) && st.res === null) lift(st, P); else rescue(st, P, dt);
     // plates (Motherlode)
     P.plate = !!(st.vault && !st.vault.open && st.vault.plates.some(([r, c]) => cc.r + 1 === r && cc.c === c && P.ground));
     // sealed in by rock (no way to dig, walk or jump out): after 1.5 s the golem taps the rock beside you and it cracks to soft earth
@@ -509,9 +509,22 @@
       K.msg(st, 'The vault door is open! Race for the star gems!', C.gold, 2.4);
     }
   }
+  // Nothing left to dig for from down here (you can't dig up)? Then the golem hauls that digger back up to gems that still show.
+  function rescue(st, P, dt) {
+    if (st.res || st.sd >= 0 || !P.ground || st.t > GR.roundT - 4) { P.none = 0; return; }
+    P.noneT = (P.noneT || P.id * 0.25) - dt; if (P.noneT > 0) return; P.noneT = 0.5; P.none = plan(st, P.id, {}) ? 0 : (P.none || 0) + 0.5; if (P.none < 1.5) return; P.none = 0;
+    const lo = Math.max(st.cam + 80, st.lava > 0 ? st.lava + 150 : 0); let best = null;
+    for (const q of st.gems) {
+      if (q.got || q.star || q.drop > 0 || q.y < lo || q.y > P.y + 40) continue;
+      for (const d of [2, -2, 3, -3, 1, -1]) { const c = q.c + d, k = cellAt(st, q.r, c); if (c < 1 || c > NC - 2 || !(k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS) || !solid(cellAt(st, q.r + 1, c)) || cellAt(st, q.r - 1, c) === BOUL || !diggable(cellAt(st, q.r, q.c + Math.sign(d))) && cellAt(st, q.r, q.c + Math.sign(d)) !== E) continue;
+        const near = st.gems.reduce((a, z) => a + (!z.got && z.r >= q.r && z.r < q.r + 7 && Math.abs(z.c - q.c) < 7 ? z.v : 0), 0), O = st.pl[1 - P.id], v = near + Math.min(4, Math.hypot(O.x - cx_(c), O.y - cy_(q.r)) / 90) - Math.abs(d) * 0.1; if (!best || v > best.v) best = { v, r: q.r, c }; }
+    }
+    if (best) { if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Up you go!', '#bff8ef'); }
+  }
+  function haul(st, P, best, word, col) { P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 }; Sfx.play('gemrushGolemLift'); say(st, P.x, P.y - 40, word, col, 22); }
   function lift(st, P) {
     // let down in a miner's bucket to an open spot on the screen
-    P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; const hot = st.lava > 0 && P.y - GR.h * 0.6 < st.lava + 4;
+    const hot = st.lava > 0 && P.y - GR.h * 0.6 < st.lava + 4;
     let best = null; const floor = Math.max(st.cam + 60, st.lava > 0 ? st.lava + 130 : 0), want = Math.max(st.cam + 200, floor + 60);
     for (let r = rowOf(floor) + 1; r < NR - 1; r++) for (let c = 1; c < NC - 1; c++) {
       if (cellAt(st, r, c) !== E || !solid(cellAt(st, r + 1, c)) || (st.vault && !st.vault.open && r >= st.vault.r)) continue;
@@ -519,9 +532,7 @@
       if (!best || d < best.d) best = { d, r, c };
     }
     if (!best) { const r = Math.min(NR - 3, rowOf(want)), c = clamp(colOf(P.x), 1, NC - 2); st.g[r][c] = E; best = { r, c }; }
-    P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 };
-    Sfx.play('gemrushGolemLift');
-    say(st, P.x, P.y - 40, hot ? 'Hot! Hot!' : 'Down you go!', hot ? '#ffb070' : '#bff8ef', 22);
+    haul(st, P, best, hot ? 'Hot! Hot!' : 'Down you go!', hot ? '#ffb070' : '#bff8ef');
   }
   function shoves(st) {
     for (const P of st.pl) {
@@ -548,7 +559,7 @@
       if (q.drop > 0) { q.drop -= 1 / 120; continue; }
       if (st.g[q.r] && solid(cellAt(st, q.r, q.c)) && !q.star) continue;
       // a loose gem (its cell dug open) tumbles down to the next floor
-      if (!q.star && !q.sd && q.r < NR - 1 && cellAt(st, q.r + 1, q.c) === E) { q.vy = Math.min(500, (q.vy || 0) + GR.grav / 120); q.y += q.vy / 120; if (q.y > (q.r + 1.5) * C_) q.r++; }
+      if (!q.sd && q.r < NR - 1 && (q.cs || [q.c]).every(c => cellAt(st, q.r + 1, c) === E)) { q.vy = Math.min(500, (q.vy || 0) + GR.grav / 120); q.y += q.vy / 120; if (q.y > (q.r + 1.5) * C_) q.r++; }
       else if (q.vy) { q.vy = 0; q.y = (q.r + 0.5) * C_; }
       for (const P of order) {
         if (P.buried > 0 || P.lift > 0) continue;
@@ -682,7 +693,7 @@
     }
     // the best gem per second
     let best = null;
-    const targets = st.gems.filter(q => !q.got && (q.drop || 0) <= 0.3 && q.y > (st.lava ? st.lava + 40 : 0));
+    const targets = st.gems.filter(q => !q.got && !(o.skip && o.skip(q)) && (q.drop || 0) <= 0.3 && q.y > (st.lava ? st.lava + 40 : 0));
     if (o.extra) for (const x of o.extra) targets.push(x);
     const gemAt = new Map();
     if (o.route) for (const z of st.gems) if (!z.got && !z.star) { gemAt.set(idx(z.r, z.c), z); gemAt.set(idx(fallTo(z.r, z.c), z.c), z); }
@@ -692,7 +703,7 @@
     for (const q of targets) {
       // the spot to stand on to grab it: its own cell (or the one under it)
       let r = q.r, c = q.c;
-      if (q.star && q.cs) { const a = dist[idx(fallTo(q.r, q.cs[0]), q.cs[0])], b = dist[idx(fallTo(q.r, q.cs[1]), q.cs[1])]; c = a <= b ? q.cs[0] : q.cs[1]; }
+      if (q.star && q.cs) { const [a, b] = q.cs.map(c => (fallTo(q.r, c) === q.r ? dist[idx(q.r, c)] : Infinity)); c = a <= b ? q.cs[0] : q.cs[1]; if (a === Infinity && b === Infinity) continue; } // (from a side that still has its floor)
       if (q.sd) c = (P.x < NC * C_ / 2) ? q.c - 1 : q.c;
       const fr = fallTo(r, c);
       let t = dist[idx(fr, c)], end = idx(fr, c), last = null;
