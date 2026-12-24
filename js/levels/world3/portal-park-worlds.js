@@ -57,7 +57,7 @@ const DP_PIC = {
   roofs0: [4, 1160, 390, 0, 210, c => { DPF.footing(c, 1160, 180, '#93808a', '#54445e', '#a88a98', 3); dpRow(c, 1160, 3, 0.62, ['#b98a90', '#a87c94', '#c49a8c', '#8f8aa4'], '#7a5f86'); }],
   roofs1: [4, 1240, 480, 0, 280, c => { DPF.footing(c, 1240, 200, '#a08c78', '#4a3a48', '#b0909a', 5); dpRow(c, 1240, 7, 0.95, ['#f0d2a4', '#e8a88a', '#a8cfc4', '#f7e2bc', '#d98f7c', '#9fc0d4'], '#a8504a'); }],
   lant0: [4, 34, 50, 17, 8, c => dpLantern(c, '#ffb84a'), 1.4], lant1: [4, 34, 50, 17, 8, c => dpLantern(c, '#ff7f6a'), 1.4], lant2: [4, 34, 50, 17, 8, c => dpLantern(c, '#7fe0c0'), 1.4],
-  tcl: [4, 420, 150, 210, 100, c => Brush.cloud(c, 0, 0, 330, { lite: '#ffe4cc', mid: '#f2ac94', dark: '#a87a94' }, 6)],
+  tcl: [4, 420, 170, 210, 150, c => Brush.cloud(c, 0, 0, 330, { lite: '#ffe4cc', mid: '#f2ac94', dark: '#a87a94' }, 6)],
   /* 6: the stars */
   sky5: [5, W, H, 0, 0, c => { Brush.sky(c, W, H, DP_SKY[5], { seed: 21, stars: 330, streaks: 0 }); const R = Brush.rng(9); for (const [col, x, y, s] of [['#2fa8a0', 640, 190, 1], ['#e87f8c', 470, 260, 0.9], ['#ffcf7a', 760, 300, 0.7], ['#3f7fc4', 250, 340, 1]]) for (let i = 0; i < 26; i++) { const u = R(0, 6.28), q = R(0, 170) * s, X = x + Math.cos(u) * q * 1.7, Y = y + Math.sin(u) * q * 0.6 + (X - x) * -0.28, r = R(30, 90) * s, g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, Brush.a(col, 0.1)); g.addColorStop(1, Brush.a(col, 0)); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2); } for (let i = 0; i < 240; i++) { const u = R(-1, 1), X = 500 + u * 470, Y = 250 - u * 150 + R(-1, 1) * R(0, 70); c.fillStyle = 'rgba(255,246,226,' + R(0.2, 0.85) + ')'; c.fillRect(X, Y, R(0.6, 1.8), R(0.6, 1.8)); } }],
   ringp: [5, 380, 260, 190, 130, c => { // a planet with rings

@@ -6,6 +6,9 @@
 //   slow     looks for 5 to 12 s before every swing or lean, reacts after 0.6 s
 //   fidget   keeps leaning, turning, starting swings and stopping them, presses for nothing
 //   idle     as the ball: never touches anything (as the golfer nobody could go on, so it swings like `new`)
+//   steer    as the ball: holds the key towards the flag until it is over it, and the button whenever the ball falls (what most people do first); swings like `good`
+//   away     flies and swings away from the flag; chaos: any keys, a new handful a few times a second; mash: hammers the button, in the air too
+//   hold-left, hold-right, hold-up, hold-down, hold-act: that key is down all the time (the golfer also presses the button now and then)
 // Prints for every run: how it ended, the seconds, hits and falls on each hole, holes that were picked up, and
 //   wait     the longest the computer kept the person waiting for a swing (seconds between "the ball lies still" and the hit)
 //   flips    how often the computer ball turned round from one puff to the opposite one, a flight (it should look calm)
@@ -25,15 +28,24 @@ const draw = args.some(a => a.startsWith('--draw')) ? +opt('draw', 1.5) : 0, pic
     await page.evaluate(({ code, kind, me, seed }) => {
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       const rng = q => () => { q ^= q << 13; q >>>= 0; q ^= q >> 17; q ^= q << 5; q >>>= 0; return q / 4294967296; }; Math.random = rng((seed * 7919) >>> 0 || 1); const R = rng((seed * 104729 + 17) >>> 0), U = (a, b) => a + R() * (b - a);
-      const P = window.__pipbo, G = P.G, K = { good: { think: [1.5, 3], lag: 0.3, err: 3, pow: 0.05 }, new: { think: [0.6, 4], lag: 0.5, err: 14, pow: 0.3 }, slow: { think: [5, 12], lag: 0.6, err: 5, pow: 0.09 }, fidget: { think: [1, 5], lag: 0.4, err: 10, pow: 0.2 }, idle: { think: [2, 5], lag: 0.5, err: 14, pow: 0.3 } }[kind];
+      const P = window.__pipbo, G = P.G, K = { good: { think: [1.5, 3], lag: 0.3, err: 3, pow: 0.05 }, new: { think: [0.6, 4], lag: 0.5, err: 14, pow: 0.3 }, slow: { think: [5, 12], lag: 0.6, err: 5, pow: 0.09 }, fidget: { think: [1, 5], lag: 0.4, err: 10, pow: 0.2 }, idle: { think: [2, 5], lag: 0.5, err: 14, pow: 0.3 } }[kind === 'steer' ? 'good' : kind] || { think: [1, 3], lag: 0.4, err: 10, pow: 0.2 };
       G.manual = true; G.cpuOn = me ? [true, false] : [false, true]; P.loadLevel(P.LEVELS.findIndex((l, k) => P.levelCode(k) === code)); G.introT = 0;
       const M = { key: '', t: 0, seen: [] }, L = window.__log = { holes: [], wait: 0, waits: [], flips: 0, flights: 0, talk: {}, picks: [] };
+      // people who play badly on purpose or don't know what they do
+      const every = (dt, a, b, f) => { M.e = (M.e || 0) - dt; if (M.e <= 0) { M.e = U(a, b); f(); } }, taps = (o, dt) => { every(dt, 0.2, 1.3, () => { M.on = !M.on; }); o.act = !!M.on; };
+      const WILD = {
+        steer(st, o, dt, g) { if (g || st.phase !== 'fly') return false; const b = M.seen[0] || st.b, d = st.H.cup - b.x; if (Math.abs(d) > 40) o[d > 0 ? 'right' : 'left'] = true; o.act = b.vy > 60; },
+        away(st, o, dt, g) { const s = st.H.cup >= st.b.x; if (!g) { o[s ? 'left' : 'right'] = true; o.act = st.phase === 'swing'; return; } if (st.phase !== 'aim') return; const d = (s ? 120 : 60) - st.aim; if (!st.charging && Math.abs(d) > 4) o[d > 0 ? 'left' : 'right'] = true; else taps(o, dt); },
+        chaos(st, o, dt) { every(dt, 0.08, 0.7, () => { M.o = {}; for (const k of ['left', 'right', 'up', 'down', 'act']) if (R() < (k === 'act' ? 0.5 : 0.28)) M.o[k] = true; }); Object.assign(o, M.o); },
+        mash(st, o, dt) { every(dt, 0.05, 0.16, () => { M.on = !M.on; }); o.act = !!M.on; },
+        hold(st, o, dt, g) { const k = kind.slice(5); if (g && k !== 'act') taps(o, dt); if (g && k === 'act') { every(dt, 1, 9, () => { M.up = 0.05; }); M.up -= dt; o.act = M.up < 0; return; } o[k] = true; },
+      }, wild = WILD[kind.split('-')[0]];
       const golfer = (st, o, dt) => {
         if (st.phase !== 'aim') { M.key = ''; if (st.phase === 'fly' && kind !== 'idle') { const b = M.seen[0] || st.b, C = st.C, c = { ax: 0, ay: 0, trick: false, mach: false }; if (kind === 'fidget') { if (R() < 0.02) M.hold = !M.hold; o.act = M.hold; } else if (kind === 'new') o.act = R() < 0.004 ? (M.hold = !M.hold) : M.hold; else { if (C.auto) C.auto(c, b, st.w, st.H, 0); o.act = c.mach; } } return; }
         const k = st.hole + '|' + st.strokes[st.hole] + '|' + st.miss; if (M.key !== k) {
           M.key = k; M.t = U(...K.think); M.no = kind === 'fidget' ? 1 + Math.floor(R() * 3) : 0; M.hold = false; const right = st.H.cup >= st.b.x; let best = null;
           // what a person finds out by turning the shot and looking at the dotted line: a rough search, then their own mistakes
-          if (kind === 'good' || kind === 'slow') for (let a = 15; a <= 80; a += 13) for (let p = 0.2; p <= 1; p += 0.16) { const r = lkSim(st.C, st.w, lkLaunch(st, right ? a : 180 - a, p, st.lean), { dt: 1 / 60, plan: st.C.auto ? (b, w) => { const c = { ax: 0, ay: 0, trick: false, mach: false }; st.C.auto(c, b, w, st.H, 0); return c; } : null }), v = r.k === 'cup' ? 0 : Math.abs(r.x - st.H.cup) + Math.max(0, r.y - st.H.cy) * 2 + (r.k === 'rest' ? 0 : 900); if (!best || v < best.v) best = { v, a: right ? a : 180 - a, p }; }
+          if (kind === 'good' || kind === 'slow' || kind === 'steer') for (let a = 15; a <= 80; a += 13) for (let p = 0.2; p <= 1; p += 0.16) { const r = lkSim(st.C, st.w, lkLaunch(st, right ? a : 180 - a, p, st.lean), { dt: 1 / 60, plan: st.C.auto ? (b, w) => { const c = { ax: 0, ay: 0, trick: false, mach: false }; st.C.auto(c, b, w, st.H, 0); return c; } : null }), v = r.k === 'cup' ? 0 : Math.abs(r.x - st.H.cup) + Math.max(0, r.y - st.H.cy) * 2 + (r.k === 'rest' ? 0 : 900); if (!best || v < best.v) best = { v, a: right ? a : 180 - a, p }; }
           else best = { a: right ? 45 : 135, p: U(0.35, 1) }; if (st.putt) best = { a: st.aim, p: clamp(Math.sqrt(Math.abs(st.H.cup - st.b.x)) / 26, 0.1, 0.9) }; M.a = clamp(best.a + (st.putt ? 0 : U(-K.err, K.err)), 4, 176); M.p = clamp(best.p + U(-K.pow, K.pow) * (st.putt ? 0.4 : 1), 0.06, 0.99);
         }
         M.t -= dt; const d = M.a - st.aim; if (!st.charging && Math.abs(d) > 2) { o[d > 0 ? 'left' : 'right'] = true; return; } if (M.t > 0) { if (kind === 'fidget' && R() < 0.3) o[R() < 0.5 ? 'left' : 'right'] = true; return; }
@@ -53,7 +65,7 @@ const draw = args.some(a => a.startsWith('--draw')) ? +opt('draw', 1.5) : 0, pic
       window.__go = until => {
         for (; G.time < until && G.mode === 'play';) {
           const st = G.mst, p = G.players[me], o = {}; M.seen.push(Object.assign({}, st.b)); while (M.seen.length > K.lag * 120) M.seen.shift(); if (st.phase !== 'fly') M.seen.length = 0;
-          (p.id === st.C.golfer ? golfer : ball)(st, o, P.DT); for (const k of ['left', 'right', 'up', 'down', 'act']) p.input[k] = !!o[k]; p.input.jump = false;
+          const isG = p.id === st.C.golfer; if (!wild || wild(st, o, P.DT, isG) === false) (isG ? golfer : ball)(st, o, P.DT); for (const k of ['left', 'right', 'up', 'down', 'act']) p.input[k] = !!o[k]; p.input.jump = false;
           P.step(P.DT); G.clock += P.DT; if (st.phase === 'aim') since += P.DT; if (st.phase !== ph) { if (ph === 'fly') { const q = L.shot; q.push(st.phase, Math.round(st.b.x), Math.round(st.b.y)); (L.shots = L.shots || []).push(q.join(' ')); } if (st.phase === 'fly') { L.shot = ['h' + (st.hole + 1), Math.round(st.from.x) + ',' + Math.round(st.from.y), 'aim ' + Math.round(st.lastAim), 'pow ' + st.lastPow.toFixed(2), 'lean ' + st.lean, 'mode ' + st.cpuMode]; if (me !== st.C.golfer) { L.waits.push(+since.toFixed(1)); L.wait = Math.max(L.wait, since); } L.flights++; since = 0; lastD = 0; } if (st.phase === 'sunk' && st.verdict === 'On we go!') L.picks.push(st.hole + 1); if (st.phase === 'sunk') { L.holes[st.hole] = st.strokes[st.hole] + '/' + (G.falls - falls0) + ':' + Math.round(G.time - t0); t0 = G.time; falls0 = G.falls; } ph = st.phase; }
           if (st.phase === 'fly' && me === st.C.golfer) { const q = G.players[1 - me].input, d = (q.right ? 1 : 0) - (q.left ? 1 : 0); if (d && lastD && d !== lastD) L.flips++; if (d) lastD = d; }
           for (const w of P.CPU.bubbles || []) if (w && w.t > 0) L.talk[w.text] = 1;

@@ -47,7 +47,7 @@ linksCourse('Windmill Way', {
   build(C) {
     C.wheels = WM_WHEELS; const kerb = 'stone';
     C.land({ mat: 'polder', pts: [[0, 1120], [120, 1170], [330, 1180], [620, 1198], [820, 1204], [1010, 1194], [1200, 1182], [1760, 1182], [1900, 1184]], surf: [[195, 335, 'tee'], [560, 700, 'rough'], [1080, 1170, 'sand'], [1220, 1500, 'green'], [1600, 1660, 'rough'], [1730, 1860, 'tee']] });
-    C.land({ mat: 'polder', pts: [[2050, 1230], [2090, 1204], [2190, 1204], [2235, 1232]] });
+    C.land({ mat: 'polder', pts: [[2014, 1230], [2054, 1204], [2226, 1204], [2268, 1232]] });
     C.land({ mat: 'dyke', side: kerb, pts: [[2282, 1264], [2300, 1242], [2370, 1238]] });   // (the dyke's foot: what slides down its face lies here)
     C.land({ mat: 'dyke', side: kerb, pts: [[2370, 696], [2440, 690], [2560, 694], [2700, 780], [2880, 980], [3040, 1130], [3160, 1182], [3700, 1182]], surf: [[2370, 2450, 'rough'], [2720, 2800, 'rough'], [3190, 3460, 'green'], [3530, 3670, 'tee']] });
     C.land({ mat: 'brick', side: kerb, base: 'stone', rough: 0, pts: [[4606, 1186], [5121, 1184]], surf: [[4770, 5080, 'green']] });
