@@ -295,6 +295,8 @@ function tripPlace(st, dt) {
   // other cars
   for (const v of st.cars) if (v.on && !v.gone && Math.abs(v.x - c.x) < 110 && Math.abs(v.y - c.y) < 110) {
     const L = v.long ? [34, 10, -14, -38] : [14, -14], R = v.kind === 'bus' || v.kind === 'truck' ? 19 : v.kind === 'tractor' ? 18 : 15; let h = null; for (const o of L) { const k = touch(v.x + Math.cos(v.a) * o, v.y + Math.sin(v.a) * o, R); if (k && (!h || k.push > h.push)) h = k; } if (!h) continue;
+    // shut in between two parked cars (it happened, for good): the one in front makes room when we lean on it
+    if (v.to && v.s > v.to && v.v < 5 && v.s > c.s && st.cars.some(o => o.on && !o.gone && o.v < 5 && o.s < c.s && c.s - o.s < 90 && Math.abs(o.l - v.l) < 40) && (v.shove = (v.shove || 0) + dt) > 1.1) { v.shove = 0; v.to = Math.min(v.s + 120, tripS('bridge', -90)); v.honk = 0.8; Sfx.play('carToot'); }
     c.x += h.nx * h.push; c.y += h.ny * h.push; const rvx = Math.cos(c.va) * c.v - Math.cos(v.a) * v.v, rvy = Math.sin(c.va) * c.v - Math.sin(v.a) * v.v, into = -(rvx * h.nx + rvy * h.ny);
     if (into > 0) { if (into > 85) { const big = into > 210; tripDent(st, big ? 1 : 0.7, big ? 'CRASH!' : 'Oops!'); FX.hit(c.x - h.nx * 18, c.y - h.ny * 18, { k: big ? 1 : 0.6, dir: Math.atan2(h.ny, h.nx) }); FX.shards(c.x, c.y, 5, ['#ffd27a', '#c9ced8', '#e8513f'], 240); if (big) { c.spin = 0.75; c.spinDir = c.l > v.l ? 1 : -1; c.va = Math.atan2(h.ny, h.nx); c.v = 150; } else c.v *= 0.35; v.honk = 0.8; Sfx.play('carToot'); v.stop = 0.7; } else if (v.dir * Math.cos(c.a - v.a) > 0) c.v = Math.min(c.v, v.v + 10); }
   }
@@ -360,7 +362,7 @@ function tripWorld(st, dt) {
 // a car that can't get past ours picks the nearer way round it
 function tripAside(v, l, road) { const lim = road.hw + 10, L = [l - 46, l + 46].filter(q => Math.abs(q) <= lim).sort((a, b) => Math.abs(a - v.l) - Math.abs(b - v.l)); v.aside = 3; v.go = L.length ? L[0] : v.l0 + Math.sign(v.l0) * 20; }
 function tripTraffic(st, v, dt) {
-  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt);
+  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt); if (v.shove) v.shove = Math.max(0, v.shove - dt * 0.2);
   if (v.cross) { // over the crossroads, never through the car
     const q = tripAt(v.cross.s), x = q.x - v.dir * 28, dx = Math.abs(c.x - x), dy = (c.y - (q.y + v.dir * v.u)) * v.dir, len = v.long ? 62 : 32;
     // it waits for our car, unless it is past its nose already; the ones behind wait in a row
