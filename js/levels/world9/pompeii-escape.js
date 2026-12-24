@@ -136,7 +136,8 @@ MODES.pompeii = {
     // both ropes, and away
     if (!st.away) { ps.forEach(p => { if (p.alive && p.onMover === st.ship) for (const j of [0, 1]) if (st.cut[j] < 1 && p.input.act && Math.abs(p.x + 11 - this.ropeX(st, j)) < 34) { st.cut[j] = Math.min(1, st.cut[j] + dt / 0.9); if (st.T % 0.18 < dt) { Sfx.play('pmpCut'); FX.shards(this.ropeX(st, j), st.ship.y - 26, 3, ['#e8d0a0', '#b08a54'], 160); } if (st.cut[j] >= 1) { FX.word('Snip!', this.ropeX(st, j), st.ship.y - 70, '#ffe08a', 28); Sfx.play('pmpBounce'); } } });
       if (st.cut[0] >= 1 && st.cut[1] >= 1 && ps.every(p => p.onMover === st.ship || !p.grounded && p.x > st.ship.x)) { st.away = 0.001; Sfx.play('pmpHorn'); this.blastNow(st, 1.4); HUD.chapter('Away!', 'All aboard'); for (let i = 0; i < 3; i++) confetti(st.ship.x + 120 + i * 140, st.ship.y - 160); } }
-    else { for (const p of ps) p.mood = 'happy'; if (st.away > 1 && st.away % 0.9 < dt) confetti(st.ship.x + 80 + Math.random() * 360, st.ship.y - 200); if (st.away > 4.6 && G.mode === 'play') levelClear(); }
+    else { ps.forEach((p, i) => { p.mood = 'happy'; const S = st.ship; G.safe[i] = { x: S.x + S.w * (0.4 + i * 0.16), y: S.y - PH - 30 }; if (p.alive) { const x = clamp(p.x, S.x + 26, S.x + S.w - 50); if (x !== p.x) { p.x = x; p.vx = 0; } } }); // (nobody goes overboard any more, and nobody stays behind)
+      if (st.away > 1 && st.away % 0.9 < dt) confetti(st.ship.x + 80 + Math.random() * 360, st.ship.y - 200); if (st.away > 4.6 && G.mode === 'play') levelClear(); }
     if (!st.away) ps.forEach((p, i) => { p.mood = !p.alive ? null : st.fly[i] > 0 ? 'wow' : st.boom && st.boom < 2.4 ? 'wow' : st.boom && p.x - st.cloud < 300 || st.run && p.x < 240 * T && p.x > 188 * T ? 'scared' : null; });
   },
   ropeX: (st, j) => st.ship.x + (j ? 13.6 : 3) * T,
@@ -158,6 +159,7 @@ MODES.pompeii = {
   },
   // back on something that is still there, ahead of the cloud, beside the other one if they are further on
   onKill(p) {
+    if (G.mst.away) return;
     if (p.x > 268 * T && p.x < PMP.flood.x1 * T) return; const st = G.mst, o = other(p), firm = (x, y) => { const c = Math.floor((x + 11) / T), r = Math.round((y + PH) / T); return '#%='.includes(tile(c, r)) && !'#%'.includes(tile(c, r - 1)); }; let s = G.safe[p.id]; const bad = s => !s || !firm(s.x, s.y) || s.x < st.cloud + 190 || s.x > 102.6 * T && s.x < 113 * T || st.spans.some(q => q.ph !== 'up' && s.x + 11 > q.x0 && s.x + 11 < q.x1);
     if (bad(s)) { s = null; const t = o.alive && G.safe[o.id]; if (t && !bad(t)) s = { x: t.x, y: t.y }; else for (let c = Math.ceil(Math.max(st.cloud + 230, p.x - 60) / T); c < 269 && !s; c++) { if (c > 142 && c < 172 || c > 102 && c < 113) continue; const y = this.floorAt(c * T + 15, (c > 182 && c < 241 ? 9 : 10) * T); if (y !== null && !Pools.at(c * T + 15, y - 6)) { const q = { x: c * T + 4, y: y - PH }; if (!bad(q)) s = q; } } if (!s) s = { x: 258 * T, y: 18 * T - PH }; G.safe[p.id] = s; }
     if (s.x < st.cloud + 330) st.cloud = s.x - 330; if (st.run && p.x > 188 * T && p.x < 241 * T) st.run -= 1.4;
