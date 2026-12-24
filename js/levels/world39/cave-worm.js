@@ -139,7 +139,7 @@
     const p = G.players[h.id], live = G.introT <= 0 && h.stun <= 0 && st.phase !== 'end', i = live ? p.input : NO_INPUT; h.buf = p.pendingJump && live ? 0.12 : Math.max(0, h.buf - dt);
     if (live && h.st !== 'gulp' && (h.id ? p.pendingAct : K.press(st, 0))) act(st, h);
     if (h.st === 'gulp') { gulped(st, h, dt); return; } if (h.st === 'cart' || h.st === 'held') { h.duck = !!i.down; return; }
-    if (h.st === 'spit' || h.st === 'bounce') { h.vy += S.g * 0.8 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vx * 0.012 * dt * 2; const g = floorAt(st, h.x, h.y); if (h.vy > 0 && g !== null && h.y >= g) { h.y = g; h.st = 'run'; h.g = true; h.rot = 0; h.sq = 1; h.vx *= 0.6; h.vy = 0; h.stun = 0; Q().dust(st, h.x, h.y, { n: 5, r: 20 }); } return; }
+    if (h.st === 'spit' || h.st === 'bounce') { h.vy += S.g * 0.8 * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.rot += h.vx * 0.012 * dt * 2; const cw = st.it.find(q => q.kind === 'wall' && !q.done && Math.abs(q.x - h.x) < 34); if (cw) { cw.done = true; cw.t = 0; smash(st, cw); Lens.kick(8, 4); } const g = floorAt(st, h.x, h.y); if (h.vy > 0 && g !== null && h.y >= g) { h.y = g; h.st = 'run'; h.g = true; h.rot = 0; h.sq = 1; h.vx *= 0.6; h.vy = 0; h.stun = 0; Q().dust(st, h.x, h.y, { n: 5, r: 20 }); } return; }
     const dir = (i.right ? 1 : 0) - (i.left ? 1 : 0), sl = h.g ? Math.sin(Slope.slope(way, h.x, 14)) : 0; if (dir) h.face = dir;
     // a slide: quick on the flat, faster and faster downhill
     const was = h.duck; h.duck = !!i.down && live; if (h.duck && !was && h.g && Math.abs(h.vx) > 120) { h.vx = Math.max(h.vx, S.run + 50); Sfx.play('cavewormSlide'); }
@@ -215,7 +215,7 @@
   }
   function gulp(st, h) { h.st = 'gulp'; h.t = 0; h.g = false; h.stun = 0; st.stats.gulps++; st.w.st = 'chew'; st.w.t = 0; st.w.d = 1.0; Sfx.play('cavewormLureChomp'); say(st, h.x + 20, h.y - 110, 'GULP!', '#ffb0a0', 34); Lens.punch(0.05); if (st.stats.gulps >= 3 && !st.gold && K.both(st)) { st.gold = true; K.goldHelp(st, 'Gold help: the worm has a full tummy and is a little slower'); } }
   function gulped(st, h, dt) { const w = st.w; h.x = w.x - 26; h.y = w.y + 20; if (h.t < 0.85) return; // back out it comes, glittering, and lands ahead of everybody
-    const o = st.h[1 - h.id], X = Math.max(w.x + 430, o.st === 'gulp' ? 0 : Math.min(o.x + 30, w.x + 700)); let x1 = X; while (ground(x1) === null || pitAt(x1 - 60) || pitAt(x1 + 60)) x1 += 40; for (const q of st.it) if (q.kind === 'wall' && !q.done && q.x > h.x && x1 > q.x - 60) x1 = q.x - 70; const T = 0.95, G0 = S.g * 0.8; h.x = w.x + 60; h.y = w.y; h.vx = (x1 - h.x) / T; h.vy = (way(x1) - h.y) / T - G0 * T / 2; h.st = 'spit'; h.t = 0; h.rot = 0; h.face = 1; w.st = 'cough'; w.t = 0; w.d = 1.15; Sfx.play('cavewormCough'); K.ofx(st, h.id).slime = 5; say(st, w.x + 90, w.y - 90, 'PTOO!', '#c9ffb0', 30); Q().drops(st, h.x, h.y, { n: 12, v: 320, col: '#b9d48a' }); }
+    const o = st.h[1 - h.id], X = Math.max(w.x + 430, o.st === 'gulp' ? 0 : Math.min(o.x + 30, w.x + 700)); let x1 = X; while (ground(x1) === null || pitAt(x1 - 60) || pitAt(x1 + 60)) x1 += 40; for (const q of st.it) if (q.kind === 'wall' && !q.done && q.x > w.x + 370 && x1 > q.x - 60) x1 = q.x - 70; /* (a wall nearer than that is no place to land before: the hero goes right through it) */ const T = 0.95, G0 = S.g * 0.8; h.x = w.x + 60; h.y = w.y; h.vx = (x1 - h.x) / T; h.vy = (way(x1) - h.y) / T - G0 * T / 2; h.st = 'spit'; h.t = 0; h.rot = 0; h.face = 1; w.st = 'cough'; w.t = 0; w.d = 1.15; Sfx.play('cavewormCough'); K.ofx(st, h.id).slime = 5; say(st, w.x + 90, w.y - 90, 'PTOO!', '#c9ffb0', 30); Q().drops(st, h.x, h.y, { n: 12, v: 320, col: '#b9d48a' }); }
   function feed(st, sec = S.chewT) { const w = st.w; if (w.st !== 'chase' && w.st !== 'chew') return; w.st = 'chew'; w.t = 0; w.d = sec; st.stats.fed++; Sfx.play('cavewormLureChomp'); Q().ring(st, w.x + 20, w.y, { r: 70, col: '#f0cf86' }); Q().bits(st, w.x + 40, w.y, { n: 9, cols: GOLD, v: 260, s: 8 }); say(st, w.x + 40, w.y - 150, ['Crunch!', 'Yum!', 'Munch!'][st.stats.fed % 3], '#ffe9a0', 26); }
 
   /* ---------- gems in the air ---------- */
@@ -272,7 +272,7 @@
     const c = st.cart, w = st.w; c.t += dt; c.hurt = Math.max(0, c.hurt - dt); c.sq = Math.max(0, c.sq - dt * 4);
     if (w.st === 'ram') { w.x = Math.min(c.x - 70, w.x + 620 * dt); w.y = way(w.x) - w.r * 0.9; w.open = 0.9; w.mood = 'roar'; trail(w); if (w.x >= c.x - 72 || c.t > 1.6) { w.st = 'off'; w.t = 0; c.v = 420; Lens.kick(16, 4); Lens.punch(0.07); Sfx.play('caveWormRoarNear'); Sfx.play('cavewormCart'); say(st, c.x, c.y - 120, 'BUMP!', '#ffd76a', 34); Q().hit(st, c.x - 50, c.y - 40, { r: 70 }); Q().dust(st, c.x - 40, c.y, { n: 7, r: 30, v: 160 }); } }
     if (w.st === 'off') { w.x += (260 - w.t * 120) * dt; w.y += w.t * 160 * dt; w.open = 0.6; trail(w); if (w.t > 2.4) w.st = 'gone'; }
-    if (c.v <= 0 && w.st === 'ram') return;
+    if (c.v <= 0 && w.st === 'ram') { seats(st); return; } // (they hop in while the worm is still coming)
     // rolling: downhill faster, uphill slower
     if (!c.air) { const s = Math.sin(Slope.slope(x => bed(x) === null ? c.y : bed(x), c.x, 20)); c.v = approach(c.v, S.cartV * (1 + clamp(s, -0.25, 0.45) * 0.7), 260 * dt); c.a = K.lerp(c.a, Slope.slope(x => bed(x) === null ? c.y : bed(x), c.x, 26), Math.min(1, dt * 16)); }
     const hop = st.h.some(h => h.buf > 0); if (hop && !c.air) { c.air = true; c.vy = -S.cartHop; for (const h of st.h) h.buf = 0; Sfx.play('cavewormHop'); Q().bits(st, c.x, c.y, { n: 7, cols: SPARK, v: 230, s: 5, w: 30 }); }
@@ -293,8 +293,12 @@
     }
     if (st.slowT > 0) { st.slowT -= dt; G.slow = G.manual ? 1 : 0.55; if (st.slowT <= 0) G.slow = 1; }
     if (c.lunge) lunge(st, dt);
-    st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 48 + (h.duck ? 30 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 74 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
+    seats(st);
     if (c.x > st.c.marks.crash - 60) crash(st);
+  }
+  // the two of them in the cart; at first they hop in over its rim
+  function seats(st) {
+    const c = st.cart; st.h.forEach((h, i) => { const sx = i ? -17 : 17, u = K.smooth(clamp(c.t / 0.35, 0, 1)), x = c.x + Math.cos(c.a) * sx, y = c.y + Math.sin(c.a) * sx - 48 + (h.duck ? 30 : 0); h.x = K.lerp(h.jx, x, u); h.y = K.lerp(h.jy, y, u) - Math.sin(u * Math.PI) * (c.t < 0.35 ? 74 : 0); h.vx = 0; h.vy = c.air ? c.vy : 0; h.rot = c.a; h.g = true; });
   }
   // it comes up beside the rails and opens wide over the cart: a gem, now!
   function lunge(st, dt) {

@@ -549,7 +549,7 @@
     if (best) { if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Up you go!', '#bff8ef'); }
     else if (st.clock - st.more > 5) { st.more = st.clock; for (const q of st.pl) if (q.lift <= 0 && q.buried <= 0 && !handful(st, q) && q === P) over(st, P); st.sprinkle.push({ t: 0 }); Sfx.play('gemrushSprinkle'); K.msg(st, 'The golem sprinkles more gems!', '#bff8ef', 2); } // (nothing left up there either: a few for both)
   }
-  function haul(st, P, best, word, col) { P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 }; Sfx.play('gemrushGolemLift'); say(st, P.x, P.y - 40, word, col, 22); }
+  function haul(st, P, best, word, col) { P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 }; Sfx.play('gemrushGolemLift'); say(st, P.x, P.y - 40 < Lens.view().y + 92 ? P.y + 40 : P.y - 40, word, col, 22); } // (the word below the digger where the points would cover it)
   function lift(st, P) {
     // let down in a miner's bucket to an open spot on the screen
     const hot = st.lava > 0 && P.y - GR.h * 0.6 < st.lava + 4;
