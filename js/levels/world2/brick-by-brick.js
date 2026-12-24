@@ -92,7 +92,7 @@ MODES.brickyard = {
     Object.assign(st, {
       part: 0, t: 0, eve: 0, cell: {}, fall: [], dropped: 0, zone: 'blocks',
       cab: { x: 9 * T, y: BY.gy - 8, v: 0, in: false, up: 0, sw: 0, sv: 0 }, piece: null, next: 'O', bag: [], wait: 0.6, prev: {},
-      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, jam: 0, jamT: 0, far: 0, ham: 0, hamCd: 0,
+      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, jam: 0, jamT: 0, far: 0, box: 0, out: null, ham: 0, hamCd: 0,
       bucket: { m: Movers.add({ kind: 'bucket', x: 0, y: 0, w: 104, h: 12, off: true }), y: 8 * T, on: false, k: 0 }, gate: 0, pressed: false,
       dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0, kind: 0, pit: 2 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
     });
@@ -229,18 +229,22 @@ MODES.brickyard = {
   },
   // ----- a heap that shuts the way. Bricks can't be taken back, so a crane driver who misses now and then could pile them up until
   // nobody gets any further. After a while a swarm of nibblers eats the heap: down to steps at the wall, down to two bricks at the first pits.
-  stepsAt: x => (x > 79 ? 9 : x < 62 ? 2 : x < 72 ? 1 : 7 - 2 * Math.floor((79 - x) / 2)), // how high each column may stay
+  stepsAt(x) { const o = G.mst.out; return o && o.x === x ? o.h : x > 79 ? 9 : x < 62 ? 2 : x < 72 ? 1 : 7 - 2 * Math.floor((79 - x) / 2); }, // how high each column may stay
   highAt(x) { let y = 2; while (y < 27 && !this.solid(x, y)) y++; return BY.g - y; },
   tooHigh(st) { const L = []; for (let x = st.part === 1 ? 16 : 62; x < (st.part === 1 ? 62 : 84); x++) if (this.highAt(x) > this.stepsAt(x)) L.push(x); return L; },
-  // is there a way up the wall for a person: 3 bricks up at a time, less over a gap
-  wayUp() {
-    const a = 61, H = [], r = this.run; for (let x = a; x <= 80; x++) H.push(this.highAt(x)); const c = Math.floor(this.mid(r) / T) - a, on = H[c] !== undefined && Math.abs((BY.g - H[c]) * T - this.feet(r)) < 8, q = [on ? c : 0], seen = { [q[0]]: true };
-    while (q.length) { const i = q.shift(); if (i === 80 - a) return true; for (const d of [1, -1]) for (let k = 1; k < 4; k++) { const j = i + d * k; if (H[j] === undefined) break; if (!seen[j] && H[j] - H[i] <= 4 - k) { seen[j] = true; q.push(j); } if (H[j] >= H[i]) break; } } return false;
+  // the columns (from 61 on) a person can get to from column c: 3 bricks up at a time, less over a gap
+  reach(c) {
+    const a = 61, H = [], q = [c - a], seen = {}; for (let x = a; x <= 80; x++) H.push(this.highAt(x)); seen[q[0]] = true;
+    while (q.length) { const i = q.shift(); for (const d of [1, -1]) for (let k = 1; k < 4; k++) { const j = i + d * k; if (H[j] === undefined) break; if (!seen[j] && H[j] - H[i] <= 4 - k) { seen[j] = true; q.push(j); } if (H[j] >= H[i]) break; } } return seen;
   },
+  // is there a way up the wall from where the builder stands (or, when they are in a hole under the bricks, from the ground in front)?
+  wayUp() { const r = this.run, c = Math.floor(this.mid(r) / T); return !!this.reach(c > 60 && c < 81 && Math.abs((BY.g - this.highAt(c)) * T - this.feet(r)) < 8 ? c : 61)[19]; },
   jamStep(st, dt) {
     const r = this.run, x = this.mid(r), one = st.part === 1; if (!one && st.part !== 2 || !one && r.grounded && x > 80 * T) { st.jam = 0; return; } if ((st.jamT -= dt) > 0) return; st.jamT = 0.5; if (st.nibs.some(n => n.feast)) return;
-    if (one && r.grounded && x > st.far + 2 * T) { st.far = x; st.jam = 0; } if (!one && st.far) st.far = st.jam = 0; st.jam += !one && this.wayUp() ? 0.2 : 0.5;
-    if (st.jam > 45 && this.tooHigh(st).reduce((n, x) => n + this.highAt(x) - this.stepsAt(x), 0) > 4) { st.jam = 15; const x0 = one ? Math.max(8 * T, Math.min(Cam.view().x - 30, x - 8 * T)) : 62.2 * T; for (let i = 0; i < 6; i++) st.nibs.push({ x: x0 - i * 1.1 * T, y: BY.gy, v: 1, bite: 0, t: 0, a: 0, d: 1, feast: true, full: i % 3 === 0 }); Sfx.play('bySqueak'); HUD.say('Too many bricks! Here come the hungry nibblers', 4); }
+    if (one && r.grounded && x > st.far + 2 * T) { st.far = x; st.jam = 0; } if (!one && st.far) st.far = st.jam = 0; st.jam += !one && this.wayUp() ? 0.2 : 0.5; st.out = null;
+    // in a hole between high bricks for long, and no hammer: the brick beside them goes down to a step
+    const c = Math.floor(x / T), h = this.highAt(c); st.box = !one && r.alive && c > 61 && c < 80 && this.feet(r) < (BY.g - h) * T + 8 && Object.keys(this.reach(c)).length < 4 ? st.box + 0.5 : 0; if (st.box > 14) { st.box = 0; st.out = { x: c - 1, h: h + 2 }; st.jam = 99; }
+    if (st.jam > 45 && (st.out || this.tooHigh(st).reduce((n, x) => n + this.highAt(x) - this.stepsAt(x), 0) > 4)) { st.jam = 15; const x0 = one ? Math.max(8 * T, Math.min(Cam.view().x - 30, x - 8 * T)) : 62.2 * T; for (let i = 0; i < (st.out ? 3 : 6); i++) st.nibs.push({ x: x0 - i * 1.1 * T, y: BY.gy, v: 1, bite: 0, t: 0, a: 0, d: 1, feast: true, full: i % 3 === 0 }); Sfx.play('bySqueak'); HUD.say(st.out ? 'Walled in! The nibblers eat a way out' : 'Too many bricks! Here come the hungry nibblers', 4); }
   },
   // one of the swarm (light enough for wet concrete): up and over the bricks to a column that is too high, and brick by brick down with it
   eatStep(st, n, dt) {
