@@ -27,7 +27,7 @@
   }
   function dune(st, p) { const out = mv(st, p, 33); const [a, b] = TIDE.dune, shut = [0, 1, 2].some(i => tile(a + i, 19) === '%' || tile(a + i, 18) === '%'); if (p.id === 0 && N(p) > a - 1.4 && N(p) < b + 1) { out.right = true; out.jump = false; out.act = true; } else if (p.id && shut && N(p) < b + 1) return mv(st, p, a - 2.6, 10); return out; }
   function pools(st, p, o, M, dt) {
-    const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (x > 47.6 && feet(p) < 13.4 * T) { const wait = x > 53 && N(o) < 47.6; if (wait) cpuSay(p, 'Up here!', 7); return crab(st, p, mv(st, p, wait ? 54 : 63)); }
+    const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (p.id && !full && x > 47.6 && (feet(p) < 13.4 * T || x > 50.5) && N(o) < 47.6) return mv(st, p, 44); /* (up too soon: the other one still needs water) */ if (x > 47.6 && feet(p) < 13.4 * T) { const wait = x > 53 && N(o) < 47.6; if (wait) cpuSay(p, 'Up here!', 7); return crab(st, p, mv(st, p, wait ? 54 : 63)); }
     if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
     if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0; else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
     if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } if (on && !full && cpuFor(st, 'dry', M.bas.d === st.basD, dt) > 5) cpuSay(p, 'More water, please!', 7); st.basD = M.bas.d; return mv(st, p, 45.6, 8); }
@@ -36,6 +36,7 @@
   }
   function flats(st, p, o, M) {
     const x = N(p), W0 = M.wave, R = TIDE.rocks, wait = x > N(o) + 9; // (not without the other: wait behind a rock till they come)
+    if (x < 57 && x < N(o) + 9) return pools(st, p, o, M, DT); // (fell back into the basin: up again as before)
     if (wait && cpuFor(st, 'alone', true, DT) > 2) cpuSay(p, N(o) < 60 ? 'Over here!' : 'Come on, I’ll wait!', 7); if (!wait) st._for_alone = 0; if (wait && x > 57 && x < 65.4 && feet(p) < 21 * T) return mv(st, p, x < 60 ? 59 : 64.6, 8);
     if (x < 63.2 && feet(p) > (x > 60 ? 11.2 : 15) * T && [61, 62].some(c => tile(c, 19) === '%' || tile(c, 18) === '%')) return p.id ? mv(st, p, 59, 8) : { right: true, act: true }; // (also from on top of the sand in the cleft)
     if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) { if (N(o) < 84 && (W0.x !== null ? W0.x < o.x : W0.next > 3)) cpuSay(p, 'It’s calm: run!', 5); return mv(st, p, p.id ? 98 : 96); }
@@ -44,7 +45,8 @@
     const back = R.filter(r => r < x).pop(), t = W0.x !== null ? (W0.x - p.x) / 430 : Math.max(0, W0.next) + (92 * T - p.x) / 430; if (next && (next - x) * T / 200 < t) return mv(st, p, next - 0.9, 8); if (back) return mv(st, p, back + 1, 8); return mv(st, p, next ? next - 0.9 : 94);
   }
   function wreck(st, p, o, M) {
-    const x = N(p), H0 = M.hold; if (feet(p) > 30 * T) return mv(st, p, 107); if (M.whoosh) return mv(st, p, 104.5, 12);
+    const x = N(p), H0 = M.hold; if (feet(p) > 30 * T) return mv(st, p, 107); if (x < 57) return pools(st, p, o, M, DT); if (x < 94) return crab(st, p, mv(st, p, 98)); // (gone back to the flats: come again, the waves are over)
+    if (M.whoosh) return mv(st, p, 104.5, 12);
     if (!p.id) {
       if (H0.d < 23) { if (x < 101) return { right: true }; if (feet(p) < 26 * T && !(p.coyote > 0)) return mv(st, p, 104.5, 10); const out = mv(st, p, 104.5, 5); if (Math.abs(x - 104.5) < 0.5) { out.down = true; out.act = true; } return out; }
       if (feet(p) > 20.4 * T) { const out = { left: true }; out.jump = p.vy < 0 && was(p).jump || !was(p).jump; return out; }

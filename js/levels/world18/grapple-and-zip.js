@@ -281,7 +281,7 @@ function gzipQueen(st, dt) {
   else if (n.s === 'away') { tx = lead + 1500; ty = n.y - 300; k = 0.7; }
   else if (n.s === 'pass') { tx = lead + 470; ty = st.q[0].y - 225; n.open = 0.8; if (t > 3.4) { n.s = 'away'; n.t = 0; } }
   else if (n.s === 'peck') { tx = Math.max(19000, lead + 430); ty = 860 + Math.sin(st.t * 9) * 20; if (lead > 18760) { ty = st.q[0].y - 190; if (Math.floor(t * 1.4) !== Math.floor((t - dt) * 1.4) && Math.random() < 0.6) { n.open = 1; Sfx.play('gzipLaugh'); } } if (lead > 21900) { n.s = 'away'; n.t = 0; } }
-  else if (n.s === 'ride') { const r = st.ride; if (r) { tx = r.x; ty = r.y; n.x += (tx - n.x) * Math.min(1, dt * 10); n.y += (ty - n.y) * Math.min(1, dt * 10); n.a += ((r.tug > 0 ? 0.35 : Math.cos((n.x - GZIP.r0) / 520) * 0.2) - n.a) * Math.min(1, dt * 4); } return; }
+  else if (n.s === 'ride') { const r = st.ride; if (r) { tx = r.x; ty = r.y; if (n.rx != null) { n.x += tx - n.rx; n.y += ty - n.ry; } n.rx = tx; n.ry = ty; n.x += (tx - n.x) * Math.min(1, dt * 10); n.y += (ty - n.y) * Math.min(1, dt * 10); /* (goes along with the ride and never trails it, or the ropes hang beside her) */ n.a += ((r.tug > 0 ? 0.35 : Math.cos((n.x - GZIP.r0) / 520) * 0.2) - n.a) * Math.min(1, dt * 4); } return; }
   else if (n.s === 'drop') { n.vy += 700 * dt; n.vx *= 1 - dt * 0.6; n.x += n.vx * dt; n.y += n.vy * dt; n.a += dt * 7; if (t > 1.6) { n.s = 'sulk'; n.t = 0; n.a = 0; } return; }
   else if (n.s === 'sulk') { tx = 42330; ty = st.done ? 1260 : 500; if (!st.done) { n.x = 42900; n.y = 700; return; } k = 1.5; n.sad = 1; }
   n.vx += ((tx - n.x) * k - n.vx) * Math.min(1, dt * 3); n.vy += ((ty - n.y) * k - n.vy) * Math.min(1, dt * 3); n.x += n.vx * dt; n.y += n.vy * dt; n.a += (clamp(n.vy / 900, -0.4, 0.5) - n.a) * Math.min(1, dt * 4);
