@@ -212,6 +212,12 @@ function raftCam(st, snap) {
   Cam.show(Math.max(0, cx - W1 / 2), st.cy - H1 / 2, W1, H1, 0.4); if (snap) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
 }
 
+// the raft at its jetty, nothing happened yet
+function raftFresh() {
+  const C0 = raftCourse(); C0.total = C0.N.length + C0.O.filter(o => o.k === 'bag').length * 5;
+  const st = { C: C0, t: 0, off: 0, burst: 0, msg: 0, b: { x: 330, y: 540, v: 0, vy: 0, a: 0, w: 0, ay: 0, air: 0, fall: 0 }, q: [0, 1].map(k => ({ k, lx: k ? 40 : -50, h: 0, vx: 0, vh: 0, on: true, face: 1, t: 0, stun: 0, safe: 0, wet: 0, pull: 0, sq: 0, x: 0, y: 0 })), hook: { s: 'idle', x: 0, y: 0, t: 0, tg: null }, cool: 0, oar: 0, sweets: 0, lost: 0, bags: 0, strokes: 0, hits: 0, dunks: 0, bonks: 0, over: 0, saves: 0, helped: 0, bits: [], jar: 0, run: 0, runT: 0, shark: null, whirl: null, zone: C0.Z[0], won: 0, done: 0, fw: 0, wake: null }; st.b.y = raftSurf(st, st.b.x, 0) - 14; raftDress(st); return st;
+}
+
 MODES.raft = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> paddle', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> candy cane' },
   scenes: ['w16grove', 'w16canyon', 'w16cave', 'w16storm', 'w16town'],
@@ -219,17 +225,12 @@ MODES.raft = {
   medalValues() { const s = G.mst; return { sweets: s.sweets, ouch: s.dunks + s.bonks }; },
   stats() { const s = G.mst; return [['Sweets in the jar', String(s.sweets)], ['Treat bags', s.bags + ' of ' + s.C.O.filter(o => o.k === 'bag').length], ['Paddle strokes', String(s.strokes)], ['Swims in chocolate', String(s.dunks)]]; },
   setup(st, L) {
-    for (const row of L.grid) row.fill('.'); const C0 = raftCourse(); C0.total = C0.N.length + C0.O.filter(o => o.k === 'bag').length * 5;
-    Object.assign(st, { C: C0, t: 0, off: 0, burst: 0, msg: 0, b: { x: 330, y: 540, v: 0, vy: 0, a: 0, w: 0, ay: 0, air: 0, fall: 0 }, q: [0, 1].map(k => ({ k, lx: k ? 40 : -50, h: 0, vx: 0, vh: 0, on: true, face: 1, t: 0, stun: 0, safe: 0, wet: 0, pull: 0, sq: 0, x: 0, y: 0 })), hook: { s: 'idle', x: 0, y: 0, t: 0, tg: null }, cool: 0, oar: 0, sweets: 0, lost: 0, bags: 0, strokes: 0, hits: 0, dunks: 0, bonks: 0, over: 0, saves: 0, helped: 0, bits: [], jar: 0, run: 0, runT: 0, shark: null, whirl: null, zone: C0.Z[0], won: 0, done: 0, fw: 0, wake: null });
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); st.b.y = raftSurf(st, st.b.x, 0) - 14; raftDress(st); raftCam(st, true);
+    for (const row of L.grid) row.fill('.'); Object.assign(st, raftFresh());
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); raftCam(st, true);
   },
   step(dt) { raftTick(G.mst, dt); },
   test: { RAFT, hooks: raftHooks, base: raftBase, surf: raftSurf, at: raftAt, zone: raftZone, bites: RAFT_BITES, ny: raftNY },
-  backdrop() {
-    if (artPlain()) return false; const st = G.mst, C0 = st.C; if (!C0) return false; const V = Cam.view(), mx = V.x + V.w / 2, y = st.b.fall || st.won ? raftBase(C0, C0.dock) + 60 : raftBase(C0, st.b.x + 60) + 60, cave = C0.S[0], i = C0.Z.findIndex(z => mx < z.x1), z = C0.Z[i], prev = C0.Z[i - 1], out = s => s !== 'w16cave';
-    const fade = prev && prev.scene !== z.scene && out(z.scene) && out(prev.scene) ? clamp((mx - z.x0) / 500, 0, 1) : 1, base = out(z.scene) ? z.scene : mx < (cave.x0 + cave.x1) / 2 ? 'w16canyon' : 'w16storm', far = V.x + V.w > cave.x0 && V.x < cave.x1, all = V.x > cave.x0 && V.x + V.w < cave.x1;
-    if (!all) { if (fade < 1) { CQ.scene(prev.scene, y); ctx.globalAlpha = fade; CQ.scene(z.scene, y); ctx.globalAlpha = 1; } else CQ.scene(base, y); } if (far) CQ.scene('w16cave', y, cave.x0, -1e4, cave.x1, 1e5); return true;
-  },
+  backdrop() { return artPlain() ? false : raftBackdrop(G.mst); },
   draw() { raftDraw(G.mst); },
   hud() { raftHud(G.mst); },
 };

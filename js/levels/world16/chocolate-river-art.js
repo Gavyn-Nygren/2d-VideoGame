@@ -215,8 +215,18 @@ function raftRiver(st, t, V, x0, x1, SF, S0, z) {
 }
 
 /* ---------- the whole picture ---------- */
+function raftBackdrop(st) {
+  const C0 = st.C, scene = st.demo || CQ.scene; if (!C0) return false; const V = Cam.view(), mx = V.x + V.w / 2, y = st.b.fall || st.won ? raftBase(C0, C0.dock) + 60 : raftBase(C0, st.b.x + 60) + 60, cave = C0.S[0], i = C0.Z.findIndex(z => mx < z.x1), z = C0.Z[i], prev = C0.Z[i - 1], out = s => s !== 'w16cave';
+  const fade = prev && prev.scene !== z.scene && out(z.scene) && out(prev.scene) ? clamp((mx - z.x0) / 500, 0, 1) : 1, base = out(z.scene) ? z.scene : mx < (cave.x0 + cave.x1) / 2 ? 'w16canyon' : 'w16storm', far = V.x + V.w > cave.x0 && V.x < cave.x1, all = V.x > cave.x0 && V.x + V.w < cave.x1;
+  if (!all) { if (fade < 1) { scene(prev.scene, y); ctx.globalAlpha = fade; scene(z.scene, y); ctx.globalAlpha = 1; } else scene(base, y); } if (far) scene('w16cave', y, cave.x0, -1e4, cave.x1, 1e5); return true;
+}
+// a posed moment of the ride, for the preview card: cam = { x, y: the middle, z }, scene: what paints the backdrop there
+function raftShow(st, cam, t, scene) {
+  const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
+  try { raftBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); raftDraw(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
+}
 function raftDraw(st) {
-  const C0 = st.C, b = st.b, t = st.t, V = Cam.view(), x0 = V.x - 30, x1 = V.x + V.w + 30, see = (x, r = 200) => x > x0 - r && x < x1 + r + 420, on = (x, r = 200) => x > x0 - r && x < x1 + r, z = raftZone(C0, V.x + V.w * 0.5), sp = raftSp, yF = raftFar(C0), yN = raftNear(C0), S0 = x => raftSurf(st, x, t), cv = C0.S[0], inCave = x => x > cv.x0 && x < cv.x1; CQ.light(st, RAFT_LOOKS[z.scene].light); Lumen.mark();
+  const C0 = st.C, b = st.b, t = st.t, V = Cam.view(), x0 = V.x - 30, x1 = V.x + V.w + 30, see = (x, r = 200) => x > x0 - r && x < x1 + r + 420, on = (x, r = 200) => x > x0 - r && x < x1 + r, z = raftZone(C0, V.x + V.w * 0.5), sp = raftSp, yF = raftFar(C0), yN = raftNear(C0), S0 = x => raftSurf(st, x, t), cv = C0.S[0], inCave = x => x > cv.x0 && x < cv.x1; if (!st.demo) { CQ.light(st, RAFT_LOOKS[z.scene].light); Lumen.mark(); }
   st.fl = (st.fl || 0) + (90 + z.cur * 0.75) * clamp(t - (st._ft === undefined ? t : st._ft), 0, 0.05); st._ft = t;
   // where the hill of the cave begins and ends
   for (const [x, d] of [[cv.x0, 1], [cv.x1, -1]]) if (see(x, 460)) raftPut(sp('mouth' + d, 560, 760, 280, 700, RART.mouth(d)), x, raftBase(C0, x) - 34);
@@ -255,7 +265,7 @@ function raftDraw(st) {
   // foam: at the raft, at the rocks, where the river drops
   if (!b.fall && Math.abs(b.v) > 12) { const k = clamp(Math.abs(b.v) / 300, 0.3, 1.1), d = b.v < 0 ? -1 : 1; for (let i = 0; i < 6; i++) { const u = (t * (1.1 + b.v / 500) + i / 6) % 1, [X] = raftAt(b, d * (156 - u * 70), 0); QWater.foam(X, SF(X) + 1 - Math.sin(u * 3.1) * 7 * k, (5 + 7 * Math.sin(Math.min(1, u * 1.6) * 1.57)) * k, i, RAFT_K, 1 - u * u); } }
   for (const o of C0.O) if (o.k === 'rock' && !o.s && on(o.x, 90)) for (let i = 0; i < 7; i++) { const X = o.x - 66 + i * 21 + Math.sin(t * 1.6 + i) * 3; QWater.foam(X, S0(X) + 3, 8 + 3 * Math.sin(t * 2.2 + i * 1.7), i, RAFT_K, 0.95); }
-  for (let i = 1; i < C0.P.length; i++) { const [ax, ay] = C0.P[i - 1], [bx, by] = C0.P[i]; if (by - ay < 50 || (by - ay) / (bx - ax) < 0.45 || !on(bx, 200)) continue; const k = clamp((by - ay) / 170, 0.5, 1.6); QWater.splash(bx + 10, by + 4, 90 * k, t, RAFT_K, { rings: false }); if (Math.random() < 0.12) fxAdd({ kind: 'soft', x: bx + Math.random() * 60, y: by - 20, vx: 40, vy: -70, life: 0.8, col: 'rgba(234,208,168,0.3)', size: 12, grow: 24, grav: 0 }); }
+  for (let i = 1; i < C0.P.length; i++) { const [ax, ay] = C0.P[i - 1], [bx, by] = C0.P[i]; if (by - ay < 50 || (by - ay) / (bx - ax) < 0.45 || !on(bx, 200)) continue; const k = clamp((by - ay) / 170, 0.5, 1.6); QWater.splash(bx + 10, by + 4, 90 * k, t, RAFT_K, { rings: false }); if (!st.demo && Math.random() < 0.12) fxAdd({ kind: 'soft', x: bx + Math.random() * 60, y: by - 20, vx: 40, vy: -70, life: 0.8, col: 'rgba(234,208,168,0.3)', size: 12, grow: 24, grav: 0 }); }
   // the near bank
   for (const q of st.N2) if (see(q.x, 90)) raftPut(sp('nb' + q.k + q.v, 170, 190, 85, 164, RART.nb(q.k, q.v)), q.x, yN(q.x) + 8, q.s); for (const L of st.land) if (L.x1 > x0 - 40 && L.x0 < x1 + 40) { // (what is deeper than its picture is dark)
     const a = Math.max(x0, L.x0 - 20), e = Math.min(x1, L.x1 + 20); ctx.fillStyle = L.deep; ctx.beginPath(); ctx.moveTo(a, V.y + V.h + 20); for (let x = a; x < e; x += 20) ctx.lineTo(x, yN(x) + 170); ctx.lineTo(e, yN(e) + 170); ctx.lineTo(e, V.y + V.h + 20); ctx.closePath(); ctx.fill(); L.near.draw();
