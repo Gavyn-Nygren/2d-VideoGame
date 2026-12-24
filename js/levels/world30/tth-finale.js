@@ -351,7 +351,7 @@ function tthFinJobs(st, dt) {
   ph.braking = want && !ph.slip && ph.grip > 0;
   if (ph.braking) {
     ph.grip = Math.max(0, ph.grip - dt / Gp.hold * gk);
-    if (!was) { Sfx.play('tthFinBrake'); tthFinDone(st, H.id, ['job', 'brake', 'regrab', 'lever', 'near12', 'gold']); tthFinDone(st, Cl.id, ['gearwait']); if (!ph.brakedOnce) { ph.brakedOnce = true; tthPop(st, sec.lever.x, sec.lever.y - 96, 'Braked!', '#cfe4e4', 22); } }
+    if (!was) { Sfx.play('tthFinBrake'); tthFinDone(st, H.id, ['job', 'brake', 'regrab', 'lever', 'near12', 'gold']); tthFinDone(st, Cl.id, ['gearwait']); if (!ph.brakedOnce) { ph.brakedOnce = true; tthPop(st, sec.lever.x, sec.lever.y - 138, 'Braked!', '#cfe4e4', 22); } }
     if (ph.grip <= 0) {
       ph.slip = true; ph.braking = false; tthStats(st).slips = (tthStats(st).slips || 0) + 1;
       tthPop(st, sec.lever.x, sec.lever.y - 70, 'Slipped!', '#f0a084', 22); Sfx.play('tthFinSlip'); rumble(H.id, 0.4, 0.3, 140);
@@ -412,7 +412,7 @@ function tthFinKicks(st, dt, H) {
   for (let n = 0; n < 8; n++) G.particles.push({ x: lv.x, y: lv.y - 50, vx: (tthRand() - 0.5) * 320, vy: -60 - tthRand() * 200, life: 0.4, max: 0.4, col: n % 2 ? '#c0523c' : '#e6bd5c', size: 2.6, grav: 500, kind: 'dot' });
   if (!ph.braking) {   // dodged
     ph.kickGrace = K.grace;
-    tthPop(st, lv.x, lv.y - 96, 'Dodged!', TTHFINC.green, 22); Sfx.play('tthDing');
+    tthPop(st, lv.x, lv.y - 138, 'Dodged!', TTHFINC.green, 22); Sfx.play('tthDing');
     if (ph.slip) return;
     tthFinTip(st, H.id, 'regrab', 'Now grab the brake again!', 0, { life: 2, cpu: null });
     return;

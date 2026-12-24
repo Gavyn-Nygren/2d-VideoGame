@@ -555,7 +555,8 @@ function tthVikHazards(st, dt) {
   if (spot) {
     S.spotted += spot; ph.spotT = 0.6;
     const q = tthVikPt(ph, K.mastX, K.deckY - K.mastH - 30);
-    tthPop(st, q.x + 40, q.y, 'Spotted!', '#f2d792', 18); Sfx.play('tthVikSpot', look);
+    if (!st.pops.some(w => w.text === 'Spotted!' && w.t < 0.7)) tthPop(st, q.x + 40, q.y, 'Spotted!', '#f2d792', 18);
+    Sfx.play('tthVikSpot', look);
   }
   ph.spotT = Math.max(0, ph.spotT - dt);
   if (warn) tthWarn(st, ph.rower, 0.25);

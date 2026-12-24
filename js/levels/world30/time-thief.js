@@ -870,7 +870,7 @@ function tthDrawTop(st) {
     const free = (y0, up) => { for (let n = 0; n < 5; n++) { const r = taken.find(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2); if (!r) break; y0 = up ? r[1] - h - 3 : r[1] + r[3] + 3; } return y0; };
     let to = free(sy, true);
     if (to < (sx + w > B.x0 && sx < B.x0 + B.w ? B.y0 + B.h + 2 : 4)) to = free(sy, false);
-    q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * 0.25;
+    q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * (1 - Math.exp((q.offT - q.t) * 18)); q.offT = q.t;   // (it glides there)
     taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
     bigText(q.text, x, y + q.off / cz, q.size * z, q.col, s2);
@@ -916,6 +916,13 @@ function tthSayBox(st) {
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = tthTopBox(st);
   if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
+  // the computer partner's bubble (under the HUD) keeps its place: his goes over it, or under it where there is no room
+  for (const p of G.players) {
+    const r = tthCpuSayBox(p);
+    if (!r || bx + tw / 2 < r[0] - 2 || bx - tw / 2 > r[0] + r[2] + 2 || by + th / 2 < r[1] - 2 || by - th / 2 > r[1] + r[3] + 2) continue;
+    const up = r[1] - th / 2 - 4, top = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4;
+    by = up >= top ? up : Math.min(H - th / 2 - 10, r[1] + r[3] + th / 2 + 4);
+  }
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
 function tthNewsBox(st) {
@@ -960,24 +967,35 @@ function tthTopBox(st) {
   const nb = tthNewsBox(st), cb = G.introT > 0 ? null : tthCpNoteBox(st);
   return nb && cb ? { x0: Math.min(nb.x0, cb.x0), x1: Math.max(nb.x1, cb.x1), y0: nb.y0, y1: cb.y1 } : nb || cb;
 }
-// 1-player: where cpu-core's cpuDraw() will put the computer's own speech bubble over p (it draws after this HUD and
-// knows nothing of the badges and hints here, so they make room for it): [x, y, w, h] or null. Same sums as cpuDraw.
-function tthCpuSayBox(p) {
+// 1-player: where cpu-core's cpuDraw() will put the computer's own speech bubble over p (it draws under this HUD and
+// knows nothing of the badges and hints here, so they make room for it): [x, y, w, h] on the screen, or null. Same sums
+// as cpuDraw. `at.under`: no room between his head and the strip or the news line, so the bubble hangs under him.
+function tthCpuSayBox(p, spot) {
   try {
     if (typeof cpuSolo !== 'function' || !cpuSolo() || G.mode === 'title') return null;
     const b = CPU.bubbles[p.id];
     if (!b || b.t <= 0) return null;
     const br = cpuBrainFor(G.level.def);
     if (!p.alive && !(br && br.bubbleHidden)) return null;
-    const at = br && br.bubblePos ? br.bubblePos(p) : { x: p.x + p.w / 2, y: p.y };
+    const at = spot || (br && br.bubblePos ? br.bubblePos(p) : { x: p.x + p.w / 2, y: p.y });
     if (!at) return null;
     const big = hudBig();
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     // (the bubble is drawn in the level, under the camera: the badges and hints are on the screen, so say it in their terms)
     const V = Cam.view(), z = Cam.on ? Cam.z : 1, w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
-    const x = clamp(at.x - w / 2, V.x + 4, V.x + V.w - w - 4), y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
-    return [Cam.sx(x), Cam.sy(y), w * z, (h + 6) * z];
+    const x = clamp(at.x - w / 2, V.x + 4, V.x + V.w - w - 4), y = clamp(at.under ? at.y + p.h + 12 : at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
+    return [Cam.sx(x), Cam.sy(at.under ? y - 6 : y), w * z, (h + 6) * z];
   } catch (e) { return null; }
+}
+// the spot for that bubble: over his head, or under him where the strip, the news line or the pills would cover it
+function tthCpuSaySpot(st, p, at) {
+  const r = at && !st.cut && tthCpuSayBox(p, at);
+  if (!r) return at;
+  const B = tthStripBox(), nb = tthTopBox(st);
+  let top = r[0] < 290 ? 76 : 0;
+  if (r[0] + r[2] > B.x0 && r[0] < B.x0 + B.w) top = Math.max(top, B.y0 + B.h);
+  if (nb && r[0] + r[2] > nb.x0 && r[0] < nb.x1) top = Math.max(top, nb.y1);
+  return r[1] < top + 2 ? Object.assign({}, at, { y: p.y, under: true }) : at;
 }
 const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 

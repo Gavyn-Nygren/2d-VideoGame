@@ -101,8 +101,9 @@ cpuBrain('timethief', {
   get bubbleHidden() { const S = G.mst, ph = S && TTH_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
   bubblePos(p) {
     const S = G.mst, ph = S && TTH_PHASES[S.phase];
-    if (ph && typeof ph.bubblePos === 'function' && !(S.cut && S.cut.kind === 'end')) return ph.bubblePos(S, p);
-    return { x: cpuCx(p), y: p.y - ((S && S.thief && tthHeadLift(S, p)) || 0) };
+    if (ph && typeof ph.bubblePos === 'function' && !(S.cut && S.cut.kind === 'end')) return tthCpuSaySpot(S, p, ph.bubblePos(S, p));
+    const at = { x: cpuCx(p), y: p.y - ((S && S.thief && tthHeadLift(S, p)) || 0) };
+    return S && S.thief ? tthCpuSaySpot(S, p, at) : at;
   },
   think(bst, p, o, dt, info) {
     const S = info.mst;

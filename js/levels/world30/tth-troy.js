@@ -79,8 +79,8 @@
    the plain, and the computer roller waits for the lookout's first peek).
    DRAWING: art-troy.js (one night: the shore at dusk, the lit streets, a full moon over the temple square).
    The Thief (on screen all era, hovering top right): taunts, tips off the patrol, rings bells, hooks the horse.
-   History (news line and taunts): the story of the wooden horse comes from ancient Greek poems, about 3,200 years
-   ago; nobody knows if it really happened.
+   History (news line and taunts): the story of the wooden horse is set about 3,200 years ago; Greek poets told it
+   about 2,700 years ago; nobody knows if it really happened.
    Stats (st.stats.troy): stretchT [s], caught, moved, seen, scrapes, clonks, quiet (silent planks), rollbacks,
    unhooks, peeks. Every top-level name starts with tthTroy / TTHTROY (Sfx.extra.tthTroy*). State: st.ph. */
 const TTHTROY = {
@@ -122,7 +122,7 @@ const TTHTROY_STRETCHES = [
 ];
 const TTHTROY_LINES = ['I\'m taking the WHOLE horse!', 'Nobody knows if this horse was real...', '...so nobody will miss it! Ha!', 'Tick, tock, slowpokes!',
   'A horse on wheels? MINE!', 'Shhh! Hee hee hee.'];
-const TTHTROY_FACTS = ['The story of the wooden horse comes from Greek poems about 3,200 years old.', 'Nobody knows if the wooden horse really happened. What a prank, though!'];
+const TTHTROY_FACTS = ['Greek poets told the story of the wooden horse about 2,700 years ago.', 'Nobody knows if the wooden horse really happened. What a prank, though!'];
 
 /* ---------- the course: stretches -> guards, ramps, planks, gates, patrols, claws, bells, safe spots ---------- */
 function tthTroyCompile() {

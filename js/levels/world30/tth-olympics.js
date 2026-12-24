@@ -90,7 +90,7 @@ const TTHOLY = {
   disc: { v: 170, warn: 0.8 }, rowWarn: 0.55,
   rival: { v: 215, tell: 0.75, move: 0.35, every: [1.5, 2.3], shove: 0.8 },
   gear: { fall: 1.1, every: 0.75 },
-  gold: { hook: 3, lane: 3, crash: 3, skid: 2, whiff: 3, whiff2: 6, taps: 6, teaseT: 16, teaseT2: 30, chaseT: 60, chaseEvery: 8, clearK: 0.45 },
+  gold: { hook: 3, lane: 3, crash: 3, skid: 2, whiff: 3, whiff2: 6, taps: 6, teaseT: 16, teaseT2: 30, teaseT3: 45, chaseT: 60, chaseEvery: 8, clearK: 0.45 },
   wonT: 2.1,
 };
 const TTHOLY_TAUNTS = ['Too slow, slowpokes!', 'My horse has a JET! Ha ha!', 'Chariots, 96 years early. You\'re welcome!', 'One foot race? Boring! I added chariots!',
@@ -497,9 +497,12 @@ function tthOlyFlow(st, dt) {
     const period = LK.swing * (ph.gold.swing ? TK.goldSlow : 1);
     t.phi = (t.phi + dt * 2 * Math.PI / period) % (2 * Math.PI);
     // he drifts ahead of a slow chariot, and comes back to a fast one
-    t.lag = clamp(t.lag + (TK.keepV - ph.v) * dt * (ph.v < TK.keepV ? 0.9 : 1.6), 0, TK.lagMax);
+    // (gold help for somebody who drives in fits and starts: his jets tire, and he hangs over the horses however slow they are)
+    if (t.live && !t.tired && t.T >= K.gold.teaseT3) { t.tired = true; t.tell = 0; tthHelp(st, 'Gold help: his jets are tired! Now he can\'t get away.'); }
+    if (t.tired) { t.lag = approach(t.lag, 0, 160 * dt); if (Math.abs(t.ly - t.lane) < 0.01) t.lane = ph.lane; }
+    else t.lag = clamp(t.lag + (TK.keepV - ph.v) * dt * (ph.v < TK.keepV ? 0.9 : 1.6), 0, TK.lagMax);
     // from lap 2: he weaves to another lane (an arrow first)
-    if (LK.weave && t.live && !tthCalm(st)) {
+    if (LK.weave && t.live && !t.tired && !tthCalm(st)) {
       if (t.tell > 0) { if ((t.tell -= dt) <= 0) { t.lane += t.dir; t.dir = 0; Sfx.play('tthOlyLane'); } }
       else if (t.ly === t.lane && (t.wT -= dt) <= 0) {
         t.wT = LK.weave + tthRand() * 1.2;
@@ -547,7 +550,7 @@ function tthOlyThief(st, dt) {
   const near = clamp(ph.got / Math.max(1, ph.need), 0, 1);
   if (ph.mode === 'tease' && t) {
     const TK = K.tease, tip = tthOlyTip({ x: ph.x, ly: t.ly });
-    s = TK.s; claw = 1; face = -1; flame = 0.6;
+    s = TK.s; claw = 1; face = -1; flame = t.tired ? 0.15 + 0.35 * (Math.sin(ph.t * 23) > 0.2 ? 1 : 0) : 0.6;
     tx = tip.x + Math.sin(TK.amp) * TK.rope + 16 * s + t.lag;
     ty = tip.y - Math.cos(TK.amp) * TK.rope - 52 * s;
     if (!t.live && Math.abs(c.x - tx) < 14 && Math.abs(c.y - ty) < 10 && t.out >= 1) t.live = true;
@@ -607,7 +610,7 @@ function tthOlyHints(st, dt) {
   if (ph.mode === 'tease' && ph.tease) {
     const t = ph.tease;
     if (t.live) tthOlyTipOnce(st, g, 'wreath', ph.gold.hook ? 'Just hold ' + tthOlyAct(st, g) + '!' : 'Hold ' + tthOlyAct(st, g) + ', let go at NOW!', 9, { life: 3.6, cpu: 'I\'ll snatch it!' });
-    if (t.lag > 70) tthOlyTipOnce(st, d, 'keep', 'Faster! Hold ' + R + '!', 5, { cpu: null });
+    if (t.lag > 70 && !t.tired) tthOlyTipOnce(st, d, 'keep', 'Faster! Hold ' + R + '!', 5, { cpu: null });
     else if (Math.abs(t.lane - ph.lane) >= 1 && t.tell <= 0 && (t.hintT += dt) > 1) tthOlyTipOnce(st, d, 'follow', 'Follow him! ' + (t.lane < ph.lane ? U : Dn), 4, { cpu: null });
     else if (t.live) { tthOlyTipOnce(st, d, 'under', 'Gallop: stay under him!', 12, { cpu: 'I\'ll stay under him!' }); }
     if (Math.abs(t.lane - ph.lane) < 1) t.hintT = 0;
