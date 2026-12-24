@@ -29,6 +29,7 @@
   const gap = (st, T) => (T.fire > 0 || st.t > TT.roundTime - TT.lastT ? 1 : 2);   // how many grades bigger it must be to swallow
 
   /* ---------- a round ---------- */
+  const BOX = { x: 0, y: -270, w: W0, h: 1350 };   // the camera keeps inside it: some storm above the land, for the rider of a tall twister
   function newRound(st, n, info) {
     const w = info.wins || [0, 0], pl = TAG.places[(n - 1) % TAG.places.length];
     Object.assign(st, { round: n, t: 0, end: null, place: pl, items: [], shots: [], marks: [], crops: [], said: {}, scarOf: null, trail: [null, null], pumpT: undefined, blow: 4 });
@@ -40,7 +41,7 @@
     for (const [k, x0, y0, x1, y1] of pl.crops) for (const mir of [0, 1]) { const cols = Math.round((x1 - x0) / TAG.CELL), rows = Math.floor((y1 - y0) / TAG.ROW) + 1; st.crops.push({ k, x0: mir ? W0 - x1 : x0, y0, cols, rows, cut: new Uint8Array(cols * rows) }); }
     for (const [k, x, y, v] of pl.stuff) { st.put(k, x, y, v); const o = st.put(k, W0 - x, y, v); o.flip = !!(KIND[k].walk || KIND[k].turns); }
     for (const [k, x, y, v] of pl.mid) st.put(k, x, y, v);
-    pl.start(st); Cam.lock({ x: 0, y: -170, w: W0, h: 1250 }); Lumen.look(pl.look); HUD.chapter(pl.name, pl.sub); mirror(st);
+    pl.start(st); Cam.lock(BOX); Lumen.look(pl.look); HUD.chapter(pl.name, pl.sub); mirror(st);
   }
   const put = st => (k, x, y, v = 0) => { const o = { k, v: v % KIND[k].v, m: KIND[k].m * (st.place.rich || 1), x, y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vr: 0, st: 'stand', wob: 0, face: 1, flip: false, run: 0, wt: Math.random() * 3, a: 0, rr: 0, hv: 0 }; st.items.push(o); return o; };
 
@@ -205,6 +206,7 @@
       Object.assign(st, { t: 0, clock: 0, noHelp: !!this.testNoHelp, stat: { wins: [0, 0], top: [0, 0], cows: [0, 0], swallows: [0, 0], got: [0, 0], hits: [0, 0], dashes: [0, 0] }, stats: { helps: 0 }, put: put(st), take: (T, o) => take(st, T, o), hit: hit(st), bounds: () => bounds(st), hideMarks: true, fires: [] });
       st.drop = (k, x, y, v) => { const o = st.put(k, x, y, v); Object.assign(o, { st: 'fly', z: 420, vz: -120, vx: rnd(-60, 60), vr: rnd(-6, 6) }); return o; };
     },
+    opening() { Cam.lock(BOX); Cam.settle(); }, // (loading a level lets the camera's box go, after the first round was set up)
     resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
     go() { const st = G.mst, g = st.tw.find(T => T.gold); Sfx.play('stormSiren'); if (g) { st.stats.helps++; Sfx.play('stormHelp'); HUD.say(NAMES[g.id] + ' is a round behind and starts as an F1', 3); } else if (st.round === 1) HUD.say('Pick things up to grow. Two grades bigger? Swallow the other one!', 4.5); },
     step(dt) { tick(G.mst, dt, true); },
@@ -260,7 +262,7 @@
   defineOutfit('w33twist', { pip: [['pilotcap', { col: '#8a5a32', lens: '#ffe9a0', scarf: '#f6f0dc' }], ['belt', { col: '#5b3a24' }]], bo: [['swimcap', { col: '#7fd0b4' }], ['scarf', { col: '#fff4dc' }]] });
   STORMCHASE.defs.twistertag = {
     name: 'Twister Tag', recordName: 'Twister Tag 2', drawn: true, loadScene: 'w33farm', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true, outfit: 'w33twist',
-    big: true, noTiles: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 120], leash: false, y: 0.5 },
+    big: true, noTiles: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 135], leash: false, y: 0.56 },
     match: { bestOf: 5, roundTime: TT.roundTime },
     act: { label: 'dash' }, tagLift: 10,
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin around', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> spin around', pad: 'stick spins around,' },

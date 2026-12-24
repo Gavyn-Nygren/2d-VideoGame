@@ -131,7 +131,8 @@
       if (p.id === 0) { const q = MODES.whiteout.aim(M, p); if (q && q.beacon && M.shotT <= 0) { cpuSay(p, 'Here goes!', 1.4); return tap({ right: true }); } return go(st, p, S + 43, 8, G0 - 13); }
       if (cpuFor(st, 'lamp', true, dt) > 2) cpuSay(p, 'Light the beacon!', 2); return go(st, p, S + 48, 8, G0 - 13);
     }
-    void oTop; const d = G.level.door; return M.lit > 3.2 ? go(st, p, (d.x + d.w / 2 + (p.id ? 9 : -9)) / T, 4, G0 - 13) : {};
+    // the far half of the door for itself: in the middle of it nobody could get in beside it
+    void oTop; const d = G.level.door, mid = d.x + d.w / 2, e = cpuCx(o) - mid; if (!st.side || Math.abs(e) > 40) st.side = e > 0 ? -1 : 1; return M.lit > 3.2 ? go(st, p, (mid + st.side * 15) / T, 4, G0 - 13) : {};
   }
 
   cpuBrain('whiteout', {

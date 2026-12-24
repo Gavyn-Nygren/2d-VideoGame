@@ -156,7 +156,7 @@
   function storm(st, V) {
     const t = st.clock, k = wallK(st); if (k <= 0) return; const i = TAG.places.indexOf(st.place), [, dark, mid] = TAG.skyPal(i), B = bounds(st), D = hexOf(mix(dark, mid, 0.4)), fade = Math.min(1, k * 8), e = 60;
     const g = (x0, y0, x1, y1, x, y, w, h) => { if (w <= 0 || h <= 0) return; const q = ctx.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, D); q.addColorStop(0.62, rgbaOf(D, 0.9)); q.addColorStop(1, rgbaOf(D, 0)); ctx.fillStyle = q; ctx.fillRect(x, y, w, h); };
-    ctx.save(); ctx.globalAlpha = fade; g(B.x0 - 260, 0, B.x0 + e, 0, 0, -170, B.x0 + e, 1250); g(B.x1 + 260, 0, B.x1 - e, 0, B.x1 - e, -170, W0 - B.x1 + e, 1250); g(0, B.y1 + 170, 0, B.y1 + 10, B.x0 - 50, B.y1 + 10, B.x1 - B.x0 + 100, 1070 - B.y1);
+    ctx.save(); ctx.globalAlpha = fade; g(B.x0 - 260, 0, B.x0 + e, 0, 0, -270, B.x0 + e, 1350); g(B.x1 + 260, 0, B.x1 - e, 0, B.x1 - e, -270, W0 - B.x1 + e, 1350); g(0, B.y1 + 170, 0, B.y1 + 10, B.x0 - 50, B.y1 + 10, B.x1 - B.x0 + 100, 1070 - B.y1);
     if (!reduceMotion) for (const s2 of [0, 1]) { const q = Math.sin(t * 2.3 + s2 * 4) * Math.sin(t * 7.1 + s2); if (q > 0.72) Lumen.lamp(s2 ? B.x1 + 120 : B.x0 - 120, 420 + 420 * (0.5 + 0.5 * Math.sin(t * 0.9 + s2 * 2)), 330, '#cfe0ff', (q - 0.72) * 5); }
     const lump = (x, y, r, n) => { if (x < V.x - 230 || x > V.x + V.w + 230 || y > V.y + V.h + 160) return; GALE.put(TAG.wall(i, n % 4), x, y, r / 112, 0.12 * Math.sin(t * 1.3 + n * 2.1), r / 112 * (n & 1 ? -1 : 1)); };
     for (const deep of [1, 0]) for (const s of [0, 1]) for (let j = 0; j < 8; j++) { const n = j + deep * 8 + s * 16, y = -160 + (((j + deep * 0.5) * 160 + t * (deep ? 60 : 96) * (s ? 1 : -1)) % 1280 + 1280) % 1280, r = 112 + 30 * Math.sin(n * 3.1 + t * 0.6); lump((s ? B.x1 + 96 : B.x0 - 96) + (s ? 1 : -1) * (deep * 118 + (n * 53) % 54) + Math.sin(t * 2 + n) * 12, y, r * (1 + deep * 0.24), n); }
@@ -206,8 +206,8 @@
         text('F' + T.g, x + 28 * z, y + h / 2 + 1, (22 + 8 * Math.sin(T.pop * Math.PI)) * z, PCOL[T.id], 'center'); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x + 52 * z, y + 12 * z, 108 * z, 9 * z, 4.5 * z); ctx.fill(); ctx.fillStyle = T.g > 4 ? C.gold : PCOL[T.id]; if (k > 0.04) { rr(x + 52 * z, y + 12 * z, 108 * z * k, 9 * z, 4.5 * z); ctx.fill(); }
         const c = clamp(1 - T.cd / TT.dashCd, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(x + 52 * z, y + 26 * z, 108 * z, 4 * z, 2 * z); ctx.fill(); ctx.fillStyle = c >= 1 ? '#ffffff' : 'rgba(255,255,255,0.5)'; rr(x + 52 * z, y + 26 * z, Math.max(4, 108 * z * c), 4 * z, 2 * z); ctx.fill();
         if (!on || STORMCHASE.quiet(T.id) || T.eaten || st.end) continue; const A = plan(st, T.id), q = seat(st, T), at = [q.x, q.y - 60 * q.s];
-        if (A.drag > 0 && A.ready) HUD.prompt(T.id, 'act', 'Get out!', { at }); else if (A.aimed && A.ready && (st.round <= 2 || T.held.some(o => o.m > 6))) HUD.prompt(T.id, 'act', 'Throw', { at }); else if (st.round === 1 && st.t < 6 && st.t > 1.5) HUD.prompt(T.id, ['left', 'right'], 'Go', { at });
-        if (A.prey && A.dist < 700) HUD.point(st.tw[1 - T.id].x, st.tw[1 - T.id].y - st.tw[1 - T.id].h - 90, { id: T.id, text: 'Swallow!' });
+        if (A.drag > 0 && A.ready) HUD.prompt(T.id, 'act', 'Get out!', { at, flip: 96 * q.s }); else if (A.aimed && A.ready && (st.round <= 2 || T.held.some(o => o.m > 6))) HUD.prompt(T.id, 'act', 'Throw', { at, flip: 96 * q.s }); else if (st.round === 1 && st.t < 6 && st.t > 1.5) HUD.prompt(T.id, ['left', 'right'], 'Go', { at, flip: 96 * q.s });
+        if (A.prey && A.dist < 700) { const B = st.tw[1 - T.id], q = seat(st, B), y = q.y - 66 * q.s; HUD.point(B.x, Cam.sy(y) < 132 * z ? B.y - (B.y - q.y) * 0.42 : y, { id: T.id, text: 'Swallow!' }); } // (near the top of the picture it hangs in front of the funnel, clear of the clock)
       }
     },
   });

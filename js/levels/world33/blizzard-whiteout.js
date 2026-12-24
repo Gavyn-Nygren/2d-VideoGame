@@ -55,7 +55,7 @@ const BZ_LAND = Land.make(BZ.gx + 62, BZ.gy + 9, m => {
   for (const [x, y, w, h] of [[130, 15, 26, 3], [133, 11, 20, 4], [137, 7, 11, 4], [140, 5, 5, 2]]) m.fill(x, y, w, h);
   m.fill(118, 41, 4, 1);
   // 6 the station
-  m.ground(S - 3, S + 61, G0); m.clear(S + 11, G0, 3, 9); m.clear(S + 19, G0, 3, 9);
+  m.ground(S - 3, S + 61, G0); m.clear(S + 11, G0, 2, 9); m.clear(S + 19, G0, 2, 9);
   m.fill(S + 28, G0 - 12, 2, 8, '%'); m.fill(S + 35, G0 - 12, 27, 12, '%');
   m.put(S + 53, G0 - 13, 'E');
 });
@@ -110,7 +110,7 @@ MODES.whiteout = {
     A(3, 15, 59, 18.6, 59, 44); A(3, 25, 59, 28, 59, 40); A(3, 39.5, 53, 43.5, 53); A(3, 49.5, 47, 53, 47); A(2, 57, 41, 58, 41); A(3, 67, 41, 72, 41, 40); A(3, 84, 41, 92, 41, 60); A(3, 102, 41, 108, 41, 40); A(3, 127, 41, 131, 41); A(2, 137, 39.2, 140, 39.2);
     const R = (n, d0, d1, up) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5, d = d0 + (d1 - d0) * u; Pickups.add('mallow', BZ.x0 + d, BZ.at(d) - 34 - Math.sin(u * Math.PI) * up, { r: 24 }); } };
     R(3, 700, 860, 0); R(3, 1270, 1450, 56); R(3, 3070, 3260, 56); R(4, 5260, 5600, 150); R(3, 7570, 7760, 56); R(3, 8900, 9060, 0); R(4, 11560, 11920, 150); R(3, 13250, 13440, 56); R(4, 15060, 15400, 150); R(5, 17240, 17680, 200);
-    A(1, S + 12.5, G0 - 3.2, S + 12.5, G0 - 3.2); A(1, S + 20.5, G0 - 3.2, S + 20.5, G0 - 3.2); A(3, S + 38, G0 - 13, S + 41, G0 - 13);
+    A(1, S + 12, G0 - 3.2, S + 12, G0 - 3.2); A(1, S + 20, G0 - 3.2, S + 20, G0 - 3.2); A(3, S + 38, G0 - 13, S + 41, G0 - 13);
     this.dress(st, S, G0);
   },
   // the ice blocks are tiles while they stand
@@ -131,7 +131,7 @@ MODES.whiteout = {
     return out.filter(q => !q.need || q.need());
   },
   aim(st, p, reach = 470) {
-    const [x, y] = this.mid(p); let b = null, bd = reach; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y) + ((q.x - x) * p.face > -50 ? 0 : 170); if (d < bd) { bd = d; b = q; } } return b;
+    const [x, y] = this.mid(p); let b = null, bd = reach; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y) + (q.yeti || (q.x - x) * p.face > -50 ? 0 : 170); if (d < bd) { bd = d; b = q; } } return b;
   },
   throwFlare(st, p) {
     const [x, y] = this.mid(p), q = this.aim(st, p); let vx = p.face * 440, vy = -270; const g = 760;
@@ -273,7 +273,7 @@ MODES.whiteout = {
   board(st) { const q = st.sled; q.on = true; q.v = 60; q.t = 0; q.d = BZ.sledX - BZ.x0; q.air = false; q.lead = 520; q.cp = 0; Object.assign(Cam.cfg, { zoom: 0.98, min: 0.8, look: 0, y: 0.56, leash: false }); Cam.lock(null); HUD.chapter('The Sled Run', 'Jump alone to hop, together to leap'); Sfx.play('go'); FX.dust(BZ.sledX, BZ.y0, -1, 14, '#ffffff'); },
   ride(st, dt) {
     const q = st.sled, ps = G.players; st.press = st.press || [0, 0];
-    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] && q.d < BZ.ramp[1]) q.armed[k] = true; } });
+    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1] && !q.armed[k]) { q.armed[k] = true; Sfx.play('tick'); FX.word('Ready!', p.x + p.w / 2, p.y - 26, PCOL[k], 17); } } }); // (it counts from the moment the picture asks for it)
     if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, a: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
     if (ps[1].pendingAct) { ps[1].pendingAct = false; if (st.pickT <= 0) { st.pickT = 0.36; st.swing = 0.34; q.pick = 0.3; Sfx.play('whoosh'); } }
     // (they sit: the usual running and jumping is switched off, their places come in step)
@@ -296,7 +296,7 @@ MODES.whiteout = {
     if (!q.air) {
       if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = kind ? 2 : q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
       else if (fresh.length && (!gap || help) && !(kind && !help && BZ.gaps.some(g => g[2] !== 2 && g[0] > q.d && g[0] - q.d < 340)) && // (help: no hop so early that it ends in the gap)
-         !(q.d > BZ.ramp[0] - 40 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+         !(q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
       else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; }
       else { q.y = gy; q.a += (Math.atan(sl) - q.a) * Math.min(1, dt * 16); if (Math.random() < dt * 60) { FX.dust(X0 + q.d - 58, gy, -1, 1, '#ffffff'); } }
     }
@@ -383,7 +383,7 @@ MODES.whiteout = {
     }
     st.flares = st.flares.filter(f => f.t > 0);
   },
-  onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) { st.blown = (st.blown || 0) + 1; st.pit = st.pit || [0, 0]; st.pit[p.id]++; } for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
+  onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) { st.blown = (st.blown || 0) + 1; st.pit = st.pit || [0, 0]; st.pit[p.id]++; const s = G.safe[p.id], c = p.x > (BZ.gx + 16) * T ? BZ.gx + 19 : BZ.gx + 11; s.x = s.x < c * T ? Math.min(s.x, (c - 4.4) * T) : Math.max(s.x, (c + 3) * T); } /* (back on their feet a few steps from the edge, not right at it) */ for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
 };
 
 /* ---------- what the picture tells them ---------- */
@@ -391,7 +391,7 @@ Object.assign(MODES.whiteout, {
   hud() {
     const st = G.mst, ps = G.players, [pip, bo] = ps, q = st.sled, S = BZ.gx, G0 = BZ.gy; HUD.count(0, c => { c.scale(1.1, 1.1); PICKUP_ART.mallow(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play' || st.white > 0.5) return;
     if (q.on) { // a prompt just before each thing, for whoever it is for; after the first three of a kind the signs do
-      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > 16500 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], g[2] ? 250 : 210, 0) && !q.air && (g[2] || g[0] < 8000)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
+      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > BZ.ramp[0] - 290 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], g[2] ? 250 : 210, 0) && !q.air && (g[2] || g[0] < 8000 || q.tries > 0)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
       for (const x of BZ.bars) if (st.broke[x] === undefined && at(x, 330, 20)) HUD.prompt(1, 'act', 'Smash!', spot(1)); for (const x of BZ.curts) if (!st.broke[x] && at(x, 800, 60) && !st.flares.length) HUD.prompt(0, 'act', 'Melt it!', spot(0));
       return;
     }
@@ -399,20 +399,20 @@ Object.assign(MODES.whiteout, {
     for (const b of st.ice) if (b.hp > 0) { const x = (b.x + b.w / 2) * T, y = (b.y + b.h - 1) * T; if (b.kind === 'pick' && near(bo, x, y, 230)) { const c = bo.x + bo.w / 2; if (c > b.x * T - 34 && c < (b.x + b.w) * T + 34) HUD.prompt(1, 'act', 'Smash'); else HUD.point(b.x * T - 4, b.y * T - 14, { id: 1 }); } if (b.kind === 'melt' && near(pip, x, y, 330)) HUD.prompt(0, 'act', 'Melt'); }
     if (st.part <= 1 && !st.lamps[0].on && near(pip, st.lamps[0].x, st.lamps[0].y, 260)) HUD.prompt(0, 'act', 'Light it');
     BZ.faces.forEach(([c, foot, top]) => { const x = c * T, y = foot * T; if (bo.alive && Math.abs(bo.x + bo.w - x) < 60 && bo.y + bo.h > y - 20 && bo.y + bo.h < y + 4) HUD.prompt(1, 'jump', 'Hold to climb'); if (pip.alive && bo.alive && bo.y + bo.h <= top * T + 4 && bo.x > x - 10 && pip.x < x && pip.y + pip.h > top * T + 40 && pip.y + pip.h < y + 4) { if (Math.abs(pip.x + pip.w - x) < 70) HUD.prompt(0, 'jump', 'Hold: up the rope'); else HUD.point(x - 14, y - 30, { id: 0 }); } });
-    if (st.lumps.length && st.lumps[0].t < 1.2) HUD.prompt(0, 'act', 'Shoot it');
+    const goal = pip.alive ? this.aim(st, pip) : null; if (goal && goal.lump && goal.lump.t < 1.2) HUD.prompt(0, 'act', 'Shoot it');
     const w = st.whale; if (st.part === 3 && !st.lureOK) { if (st.flares.some(f => f.stuck && f.x > 63 * T)) st.lureOK = G.time > 1; for (const x of BZ.ridges) if (near(bo, x * T, 41 * T, 120)) HUD.prompt(0, 'act', 'Lure it away'); } void w;
-    const y = st.yeti; if (st.part === 4 && !st.av.on) { if (y.mode === 'throw' || y.mode === 'stomp' || y.mode === 'idle') HUD.prompt(0, 'act', 'In its eyes!'); for (const z of st.pill) if (z.hp > 0 && (y.mode === 'dazzle' || z.i === 0)) { if (near(bo, z.x, 41 * T, 70)) HUD.prompt(1, 'act', 'Break it'); else HUD.point(z.x, 38.6 * T, { id: 1 }); break; } }
+    const y = st.yeti; if (st.part === 4 && !st.av.on) { if (y.mode === 'throw' || y.mode === 'stomp' || y.mode === 'idle') { if (goal && goal.yeti) HUD.prompt(0, 'act', 'In its eyes!'); else HUD.point(y.x - 360, 40 * T, { id: 0 }); } /* (too far off, the flare would fall short) */ for (const z of st.pill) if (z.hp > 0 && (y.mode === 'dazzle' || z.i === 0)) { if (near(bo, z.x, 41 * T, 70)) HUD.prompt(1, 'act', 'Break it'); else HUD.point(z.x, 38.6 * T, { id: 1 }); break; } }
     if (st.av.on && !q.done) ps.forEach((p, k) => { if (!(st.aboard && st.aboard[k])) HUD.point(BZ.sledX, 40.4 * T, { id: k }); });
     if (st.part === 6) {
       if (st.gustT < 0.8 && !st.lit) ps.forEach((p, k) => { if (p.alive && p.x > (S + 5) * T && p.x < (S + 27) * T && p.y > (G0 - 5) * T) HUD.prompt(k, 'down', 'Duck!'); });
-      if (st.gustT > 0.8 && st.pit) ps.forEach((p, k) => { if (st.pit[k] && p.alive && p.grounded) for (const c of [S + 11, S + 19]) if (c * T - p.x - p.w < 84 && c * T - p.x > 6) HUD.prompt(k, 'jump', 'Jump over!'); }); // (for whoever has been down there)
-      const l = st.lamps.find(z => !z.on && near(pip, z.x, z.y, 400) && z.x > S * T); if (l && st.gustT > 0.8) HUD.prompt(0, 'act', 'Light the lamp');
+      if (st.gustT > 0.8 && st.pit) ps.forEach((p, k) => { if (st.pit[k] && p.alive && p.grounded) for (const c of [S + 11, S + 19]) if (c * T - p.x - p.w < 72 && c * T - p.x > 6) HUD.prompt(k, ['right', 'jump'], 'Run and jump!'); }); // (for whoever has been down there)
+      const l = st.lamps.find(z => !z.on && near(pip, z.x, z.y, 400) && z.x > S * T); if (l && goal && goal.lamp && st.gustT > 0.8) HUD.prompt(0, 'act', 'Light the lamp');
       if (!st.gear && pip.x > (S + 26) * T && !st.ice.find(z => z.x === S + 28).hp) HUD.prompt(0, 'act', 'Thaw the winch');
       if (st.gear && !st.lit) ps.forEach((p, k) => { if (!st.plat.on[k] && p.alive && p.y > (G0 - 6) * T && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });
       if (st.bIce > 0 && bo.y < (G0 - 11) * T) { if (near(bo, (S + 46) * T, (G0 - 12.5) * T, 90)) HUD.prompt(1, 'act', 'Free the beacon'); else HUD.point((S + 46) * T, (G0 - 17) * T, { id: 1 }); }
       if (st.bIce > 0 && st.iceT > 16 && near(pip, (S + 46) * T, (G0 - 12) * T - 76, 440)) HUD.prompt(0, 'act', 'Melt the ice');
       if (st.bIce <= 0 && !st.lit) { if (near(pip, (S + 46) * T, (G0 - 12) * T - 76, 440)) HUD.prompt(0, 'act', 'Light it!'); else if (pip.y < (G0 - 11) * T) HUD.point((S + 43) * T, (G0 - 15) * T, { id: 0 }); }
-      const d = G.level.door; if (st.lit > 3 && d) ps.forEach((p, k) => { if (p.alive && Math.abs(p.x + p.w / 2 - d.x - d.w / 2) > 40) HUD.point(d.x + d.w / 2, d.y - 26, { id: k }); });
+      const d = G.level.door; if (st.lit > 3 && d) ps.forEach((p, k) => { if (p.alive && !(G.doorIn && G.doorIn[k])) HUD.point(d.x + d.w / 2, d.y - 26, { id: k }); });
     }
   },
 });
