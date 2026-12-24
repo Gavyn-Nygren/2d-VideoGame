@@ -65,7 +65,7 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       const steps = Math.round(max / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
       try {
         for (let i = 0; i < steps && G.mode === 'play'; i++) {
-          cpuApply(H, G.mode === 'play' ? person() : {}); P.step(dt); G.clock += dt; t += dt;
+          cpuApply(H, G.mode === 'play' ? person() : {}); P.step(dt); G.clock += dt; t += dt; if (draw) P.updateParticles(dt);
           const a = pos(A), h = pos(H), m = Math.min(far(H), far(A)); if (m > best + 12) { if (since > long) out.stuck.push([Math.round(t), Math.round(since), out.at]); best = m; since = 0; } else if (M.busy && !G.mst.end && !G.mst.away) { since += dt; if (since < 0.1) out.at = where(H) + ' / ' + where(A); if (since > 60) { out.stuck.push([Math.round(t), 60, out.at + ' now ' + where(H) + ' / ' + where(A)]); break; } }
           const gap = Math.hypot(a.x - h.x, a.y - h.y); if (M.busy) apart = gap > 760 && !a.out && !h.out ? apart + dt : 0; if (apart > out.left) { out.left = apart; out.leftAt = where(H) + ' / ' + where(A); }
           [H, A].forEach((p, k) => { const q = pos(p); if (q.out && !wasOut[k]) { out.falls[k]++; if (log) out.log.push(t.toFixed(1) + 's ' + ['person', 'COMPUTER'][k] + ' falls at ' + where(p)); } wasOut[k] = q.out; if (!Number.isFinite(q.x + q.y + p.vx + p.vy) && !out.nan) out.nan = 'position is not a number at ' + t.toFixed(1) + 's, ' + ['person', 'computer'][k]; });
