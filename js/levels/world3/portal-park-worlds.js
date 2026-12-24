@@ -54,8 +54,8 @@ const DP_PIC = {
   hoodoo: [3, 130, 280, 65, 262, c => DPF.hoodoo(c, '#e0a070', 0.1), 1.2],
   /* 5: the town, twice */
   sky4: [4, W, H, 0, 0, c => Brush.sky(c, W, H, DP_SKY[4], { seed: 14, streaks: 0 })],
-  roofs0: [4, 1160, 390, 0, 210, c => { DPF.footing(c, 1160, 180, '#93808a', '#54445e', 3); dpRow(c, 1160, 3, 0.62, ['#b98a90', '#a87c94', '#c49a8c', '#8f8aa4'], '#7a5f86'); }],
-  roofs1: [4, 1240, 480, 0, 280, c => { DPF.footing(c, 1240, 200, '#a08c78', '#3f3038', 5); dpRow(c, 1240, 7, 0.95, ['#f0d2a4', '#e8a88a', '#a8cfc4', '#f7e2bc', '#d98f7c', '#9fc0d4'], '#a8504a'); }],
+  roofs0: [4, 1160, 390, 0, 210, c => { DPF.footing(c, 1160, 180, '#93808a', '#54445e', '#a88a98', 3); dpRow(c, 1160, 3, 0.62, ['#b98a90', '#a87c94', '#c49a8c', '#8f8aa4'], '#7a5f86'); }],
+  roofs1: [4, 1240, 480, 0, 280, c => { DPF.footing(c, 1240, 200, '#a08c78', '#4a3a48', '#b0909a', 5); dpRow(c, 1240, 7, 0.95, ['#f0d2a4', '#e8a88a', '#a8cfc4', '#f7e2bc', '#d98f7c', '#9fc0d4'], '#a8504a'); }],
   lant0: [4, 34, 50, 17, 8, c => dpLantern(c, '#ffb84a'), 1.4], lant1: [4, 34, 50, 17, 8, c => dpLantern(c, '#ff7f6a'), 1.4], lant2: [4, 34, 50, 17, 8, c => dpLantern(c, '#7fe0c0'), 1.4],
   tcl: [4, 420, 150, 210, 100, c => Brush.cloud(c, 0, 0, 330, { lite: '#ffe4cc', mid: '#f2ac94', dark: '#a87a94' }, 6)],
   /* 6: the stars */
@@ -123,7 +123,7 @@ const DP_LIVE = [
   },
   (t, cam, up) => { // the aurora ice
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let q = 0; q < 3; q++) for (let i = -1; i < 82; i++) { const u = i * 12 + dpMod(-cam * 0.03, 12), X = u + cam * 0.03, w = Math.sin(X * 0.006 + t * 0.12 + q * 2) + 0.5 * Math.sin(X * 0.017 - t * 0.2 + q), y = 190 + q * 34 + w * 34, a = 0.5 + 0.5 * Math.sin(X * 0.03 + t * 0.5 + q * 3 + w * 2), h = 0.62 + 0.4 * Math.sin(X * 0.011 + t * 0.16 + q); ctx.globalAlpha = Math.max(0, a * [0.62, 0.42, 0.3][q] * clamp(1.2 - Math.abs(u - 480 + q * 160) / 620, 0, 1)); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H * h, u * canvas.width / W, y * canvas.height / H); blitSprite(dpPic('aur'), 0, 0); } ctx.restore();
-    dpStrip('mt0', cam * 0.07, 400 + up(0.06)); dpStrip('mt1', cam * 0.2, 452 + up(0.18));
+    const lift = 104 * clamp((cam - 1500) / 500, 0, 1) * clamp((3000 - cam) / 500, 0, 1); dpStrip('mt0', cam * 0.07, 400 - lift + up(0.06)); dpStrip('mt1', cam * 0.2, 452 - lift + up(0.18)); // (lift: over the fjord one looks across to its far shore)
     for (const [n, p, s, sp] of [[60, 0.25, 1.4, 26], [40, 0.6, 2.3, 44]]) for (let i = 0; i < n; i++) { const h = lkHash(i, n), x = dpMod(h * 1300 + Math.sin(t * 0.8 + i) * 16 - t * 12 * p - cam * p, W + 20) - 10, y = dpMod(lkHash(i, 4) * 700 + t * sp * (0.7 + h * 0.6), H + 20) - 10; ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.45 * h) + ')'; circle(x, y, s * (0.6 + 0.6 * h)); ctx.fill(); }
   },
   (t, cam, up) => { // the canyon
