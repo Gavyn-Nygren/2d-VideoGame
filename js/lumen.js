@@ -107,14 +107,14 @@ const Lumen = {
   // never marks it would count as "all in front": the first frames check, and then its auto mark is dropped)
   mark(auto) {
     if (!this._live || (auto && this._ownBack === G.level)) return;
-    this._auto = !!auto;
-    const gl = this.gl, b = this.bcv, w = canvas.width, h = canvas.height;
+    this._auto = !!auto; if (this.dry) { this.marked = true; return; }
+    const b = this.bcv, w = canvas.width, h = canvas.height;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
-    if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(b, 0, 0); }
-    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
-    this.bctx.globalCompositeOperation = 'copy'; this.bctx.drawImage(canvas, 0, 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tB);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    // (the first backdrop comes back from the graphics chip, where it was sent; a copy of it on this side is only kept until
+    // the shaders have proved that they run here: it would cost another whole picture every frame)
+    if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; if (this.proved) { this.size(); this.run('copy', null, { S: this.tB }, {}); } ctx.drawImage(this.proved ? this.cv : b, 0, 0); }
+    if (!this.proved) { if (b.width !== w || b.height !== h) { b.width = w; b.height = h; } this.bctx.globalCompositeOperation = 'copy'; this.bctx.drawImage(canvas, 0, 0); }
+    this.send(this.tB);
     ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h);
     ctx.restore();
     this.marked = true;
@@ -137,13 +137,13 @@ const Lumen = {
   begin() { this._live = this.on(); this.marked = false; this.lamps.length = 0; this.warps.length = 0; },
   finish(dt) {
     if (!this._live) return false;
-    this._live = false;
+    this._live = false; if (this.dry) return true; // (a level played unseen on the loading screen: its painters see a lit level, but nothing is lit)
     // (by the game's clock when more of it went by than one picture: a run in the tools draws only now and then)
     const gone = G.clock - this._flashT, f = Math.max(0, this._flash - (gone > (dt || 0) * 1.5 ? (gone - (dt || 0)) * 3.2 : 0)); this._flash = Math.max(0, f - (dt || 0) * 3.2); this._flashT = G.clock;
     let ok = true;
-    try { this.pass(this.now(), f); } catch (e) { this.dead = true; ok = false; console.warn('Lighting is off:', e); }
+    try { this.pass(this.now(), f); if (!this.proved) { this.proved = true; this.bcv.width = this.bcv.height = 1; } } catch (e) { this.dead = true; ok = false; console.warn('Lighting is off:', e); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-    if (!ok) { if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(this.bcv, 0, 0); } ctx.restore(); return false; }
+    if (!ok) { if (this.marked && !this.proved) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(this.bcv, 0, 0); } ctx.restore(); return false; }
     ctx.globalCompositeOperation = 'copy';
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cv, 0, 0); ctx.imageSmoothingEnabled = sm; ctx.restore();
@@ -162,7 +162,7 @@ const Lumen = {
     this.soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cv !== cv) return; this.gl = null; this.cv = null; this.P = null; this._live = false; });
-    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.size = '';
+    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.size = ''; this.proved = false; this.up = new Map();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.bcv = document.createElement('canvas'); this.bctx = this.bcv.getContext('2d');
     gl.bindVertexArray(gl.createVertexArray());
@@ -170,6 +170,13 @@ const Lumen = {
     this.tS = tex(); this.tB = tex();
     return true;
   },
+  // the game's picture -> a texture (its memory is asked for once, not every frame)
+  send(t) {
+    const gl = this.gl, k = canvas.width + 'x' + canvas.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (this.up.get(t) === k) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); this.up.set(t, k); }
+  },
+  size() { const cv = this.cv; if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; } },
   par() { const gl = this.gl; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); },
   target(name, div) {
     const gl = this.gl, w = Math.max(2, Math.round(this.cv.width / div)), h = Math.max(2, Math.round(this.cv.height / div));
@@ -177,7 +184,9 @@ const Lumen = {
     if (!t || t.w !== w || t.h !== h) {
       if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
       const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tx); this.par();
-      if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      // (cover, thickness and sun shafts are one number per spot: a quarter of the memory to write and read)
+      if (this.hdr && /^(mask|near|mid|far|rays2?)x?$/.test(name)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.HALF_FLOAT, null);
+      else if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
@@ -228,25 +237,23 @@ const Lumen = {
     this.run('blur', a, { t: from }, { dir: [r / a.w, 0] }); this.run('blur', b, { t: a }, { dir: [0, r / b.h] });
     return b;
   },
-  pass(L, flash) {
-    const gl = this.gl, cv = this.cv;
-    if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; }
-    gl.disable(gl.BLEND);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tS);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  pass(L, flash, again) {
+    const gl = this.gl;
+    if (!again) { this.size(); gl.disable(gl.BLEND); this.send(this.tS); }
     const S = this.tS, B = this.marked ? this.tB : this.tS, rgb = c => hexRgb(c).map(v => v / 255), on = this.marked ? 1 : 0;
     const sun = [L.sun[0] / W, 1 - L.sun[1] / H], lit = L.sunOff ? 0 : 1;
     // what stands in front, and how thick it is
     const mask = this.target('mask', canvas.width > 2600 ? 2 : 1);
     this.run('mask', mask, { S }, { on });
     const near = this.blur(mask, 'near', 4, 1.6), far = this.blur(this.blur(near, 'mid', 8, 2.2), 'far', 16, 2.6);
-    if (on && this._auto && (this._seenFor !== G.level || this._seen < 3) && !this.covered(mask)) return this.pass(L, flash);
+    if (on && this._auto && (this._seenFor !== G.level || this._seen < 3) && !this.covered(mask)) return this.pass(L, flash, true);
     // the backdrop, a little out of focus
     const back = on ? this.blur(B, 'back', 2, 1.1) : B;
     // light that spills
     const br = this.target('br', 4);
     this.run('bright', br, { S, B }, { at: L.bloomAt });
-    const b1 = this.blur(br, 'b1', 4, 1.4), b2 = this.blur(b1, 'b2', 8, 1.8), b3 = this.blur(b2, 'b3', 16, 2.2);
+    const b1 = this.blur(br, 'b1', 4, 1.4), b2 = this.blur(b1, 'b2', 8, 1.8), b3 = this.blur(b2, 'b3', 16, 2.2), glow = this.target('glow', 4);
+    this.run('glow', glow, { b1, b2, b3 }, {});
     // sun shafts
     const rays = this.target('rays', 4);
     this.run('rays', rays, { S, B, M: mask }, { sun, on, k: L.rays * lit });
@@ -264,7 +271,7 @@ const Lumen = {
     const wr = new Float32Array(16), wk = new Float32Array(16);
     this.warps.forEach((w, i) => { wr.set([w[0] / W, 1 - (w[1] + w[3]) / H, (w[0] + w[2]) / W, 1 - w[1] / H], i * 4); wk.set([w[4], w[5], 1, 0], i * 4); });
     const P = this.prog('final'); gl.useProgram(P.p); gl.uniform4fv(P.u.wr, wr); gl.uniform4fv(P.u.wk, wk);
-    this.run('final', null, { S, B0: B, B: back, M: mask, N: near, F: far, R: rays2, L: lampT, D: dirT, b1, b2, b3 }, {
+    this.run('final', null, { S, B0: B, B: back, M: mask, N: near, F: far, R: rays2, L: lampT, D: dirT, G: glow }, {
       on, sun, lit, clock: reduceMotion ? 0 : G.clock % 1000, cam: (G.camX || 0) / W,
       day: rgb(L.dayCol).map(v => v * L.day), sunCol: rgb(L.sunCol), k1: [L.shadow, L.rim, L.bevel, L.deep], k2: [L.soft, L.haze, L.mist, L.caustics],
       k3: [L.bloom, L.sat, L.contrast, L.split], k4: [L.vignette, L.grain, 1 - L.mistY / H, L.rays * lit],
@@ -284,8 +291,10 @@ const LUMEN_HEAD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform vec2 px;
 float lum(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
 `;
-const LUMEN_SCN = `vec3 scn(vec2 p){ vec4 s=texture(S,p); return s.rgb+texture(B,p).rgb*(1.-s.a); }`;
+const LUMEN_SCN = `vec3 scn(vec2 p){ vec4 s=textureLod(S,p,0.); return s.rgb+textureLod(B,p,0.).rgb*(1.-s.a); }`;
 const LUMEN_FRAG = {
+  copy: `uniform sampler2D S;
+void main(){ o=texture(S,v); }`,
   blur: `uniform sampler2D t; uniform vec2 dir;
 void main(){ vec4 c=texture(t,v)*.227; c+=(texture(t,v+dir*1.385)+texture(t,v-dir*1.385))*.316; c+=(texture(t,v+dir*3.231)+texture(t,v-dir*3.231))*.0703; o=c; }`,
   // r: how much of the backdrop is covered (1 = in front). S is premultiplied; SCN is the two together
@@ -297,54 +306,64 @@ void main(){ float n=0.; for(int i=0;i<16;i++) n+=texture(M,v+px*(vec2(float(i%4
 SCN
 void main(){ vec3 c=(scn(v+px*.5)+scn(v-px*.5)+scn(v+vec2(px.x,-px.y)*.5)+scn(v+vec2(-px.x,px.y)*.5))*.25;
  float m=max(c.r,max(c.g,c.b)), s=m-min(c.r,min(c.g,c.b)); float k=smoothstep(at,1.02,m*(.82+.26*s)); o=vec4(c*k,1.); }`,
+  // the three sizes of spilled light in one picture
+  glow: `uniform sampler2D b1,b2,b3;
+void main(){ o=vec4(texture(b1,v).rgb*.42+texture(b2,v).rgb*.36+texture(b3,v).rgb*.34,1.); }`,
   // light marches from each spot towards the sun; anything in front blocks it
   rays: `uniform sampler2D S,B,M; uniform vec2 sun; uniform float on,k;
 SCN
 void main(){ if(k<=0.){ o=vec4(0.); return; } vec2 d=(sun-v)/28.; float a=0.,w=1.; vec2 p=v; vec2 asp=vec2(1.778,1.);
  float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); p+=d*j;
- for(int i=0;i<28;i++){ float open=mix(smoothstep(.72,.98,lum(scn(p))),1.-texture(M,p).r,on); float near=exp(-dot((p-sun)*asp,(p-sun)*asp)*5.); a+=open*w*near; w*=.968; p+=d; }
+ for(int i=0;i<28;i++){ float open=on>.5?1.-textureLod(M,p,0.).r:smoothstep(.72,.98,lum(scn(p))); float near=exp(-dot((p-sun)*asp,(p-sun)*asp)*5.); a+=open*w*near; w*=.968; p+=d; }
  o=vec4(vec3(a/17.),1.); }`,
   lamps: `uniform vec3 pos[28]; uniform vec3 col[28]; uniform int n;
 void main(){ vec2 p=v*vec2(960.,540.); vec3 c=vec3(0.); for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float f=clamp(1.-length(d)/pos[i].z,0.,1.); f=f*f*(.45+.55*f); c+=col[i]*f; } o=vec4(c,1.); }`,
   dirs: `uniform vec3 pos[28]; uniform vec3 col[28]; uniform int n;
 void main(){ vec2 p=v*vec2(960.,540.); vec2 a=vec2(0.); float t=.0001; for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float l=length(d); float f=clamp(1.-l/pos[i].z,0.,1.); f=f*f*dot(col[i],vec3(.33)); a+=d/(l+18.)*f; t+=f; } o=vec4(a/t*.5+.5,t,1.); }`,
-  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,b1,b2,b3; uniform vec2 sun; uniform float on,lit,clock,cam;
+  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,G; uniform vec2 sun; uniform float on,lit,clock,cam;
 uniform vec3 day,sunCol,hazeCol,mistCol,lift,sTint,lTint; uniform vec4 k1,k2,k3,k4,flash; uniform vec4 wr[4]; uniform vec4 wk[4];
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 SCN
+// which way the thickness of what stands in front falls off
+vec2 slope(vec2 p){ vec2 e=vec2(3./960.,3./540.); return vec2(textureLod(N,p+vec2(e.x,0.),0.).r-textureLod(N,p-vec2(e.x,0.),0.).r,textureLod(N,p+vec2(0.,e.y),0.).r-textureLod(N,p-vec2(0.,e.y),0.).r); }
 float fbm(vec2 p){ return ns(p)*.55+ns(p*2.1+7.)*.28+ns(p*4.3+3.)*.17; }
 void main(){
  vec2 uv=v;
  for(int i=0;i<4;i++) if(wk[i].z>.5){ vec4 r=wr[i]; vec2 e=smoothstep(vec2(0.),vec2(.03),uv-r.xy)*smoothstep(vec2(0.),vec2(.03),r.zw-uv); float k=e.x*e.y*wk[i].x;
    if(wk[i].y<.5) uv+=vec2(sin(uv.y*95.-clock*7.)+sin(uv.y*41.-clock*4.3+uv.x*30.),0.)*.0011*k; else uv+=vec2(sin(uv.y*34.+clock*1.7)+sin(uv.y*61.-clock*2.3),sin(uv.x*28.+clock*1.3)*1.2)*.0012*k; }
- vec4 S0=texture(S,uv); float m=on>.5?S0.a:1.; vec3 s=S0.rgb/max(S0.a,.004);
+ // (T: plain reads, so that they may stand behind an if: where nothing stands in front, what it would look like is not worked
+ // out, and the backdrop is not where it is covered. That is half of the work, and the same picture)
+ #define T(t,p) textureLod(t,p,0.)
+ vec4 S0=T(S,uv); float m=on>.5?S0.a:1.; vec3 s=S0.rgb/max(S0.a,.004);
  vec2 e=vec2(1./960.,1./540.);
- // the backdrop: softer, hazier, with the shadow of what stands in front of it
  vec2 toSun=mix(vec2(-.25,1.),normalize((sun-uv)*vec2(1.778,1.)+vec2(0.,.35)),lit);
- vec3 bg=mix(texture(B0,uv).rgb,texture(B,uv).rgb,k2.x);
- float sh=texture(N,uv+toSun*e*vec2(9.,9.)).r*.62+texture(N,uv+toSun*e*4.).r*.38, wide=texture(F,uv+toSun*e*14.).r;
- bg=mix(bg,hazeCol,k2.y*on*(1.-.5*uv.y));
- bg*=1.-k1.x*on*(sh*.78+wide*.34)*vec3(.92,.96,.84);
+ vec3 c=s, bg=vec3(0.);
+ // the backdrop: softer, hazier, with the shadow of what stands in front of it
+ if(on>.5&&m<1.){ bg=mix(T(B0,uv).rgb,T(B,uv).rgb,k2.x);
+  float sh=T(N,uv+toSun*e*vec2(9.,9.)).r*.62+T(N,uv+toSun*e*4.).r*.38, wide=T(F,uv+toSun*e*14.).r;
+  bg=mix(bg,hazeCol,k2.y*(1.-.5*uv.y));
+  bg*=1.-k1.x*(sh*.78+wide*.34)*vec3(.92,.96,.84); c=bg; }
  // what stands in front: rounded, lit from the sun's side, darker deep inside
- vec2 g=vec2(texture(N,uv+vec2(e.x*3.,0.)).r-texture(N,uv-vec2(e.x*3.,0.)).r,texture(N,uv+vec2(0.,e.y*3.)).r-texture(N,uv-vec2(0.,e.y*3.)).r);
- vec2 n=-g; float side=dot(n,normalize(toSun));
- float edge=clamp(m-texture(M,uv+toSun*e*1.7).r*.5-texture(M,uv+toSun*e*2.9).r*.5,0.,1.);
- float deep=smoothstep(.55,1.,texture(F,uv).r)*smoothstep(.9,1.,texture(N,uv).r);
- vec3 fg=s; fg*=1.+k1.z*clamp(side*2.2,-.62,.55); fg*=1.-k1.w*deep; fg+=sunCol*edge*k1.y*(.35+.65*lum(s))*(.5+.5*lit);
- vec3 c=on>.5?mix(bg,fg,m):s;
+ if(on>.5&&m>0.){ float side=dot(-slope(uv),normalize(toSun));
+  float edge=clamp(m-T(M,uv+toSun*e*1.7).r*.5-T(M,uv+toSun*e*2.9).r*.5,0.,1.);
+  float deep=smoothstep(.55,1.,T(F,uv).r)*smoothstep(.9,1.,T(N,uv).r);
+  vec3 fg=s; fg*=1.+k1.z*clamp(side*2.2,-.62,.55); fg*=1.-k1.w*deep; fg+=sunCol*edge*k1.y*(.35+.65*lum(s))*(.5+.5*lit);
+  c=mix(bg,fg,m); }
  // daylight and lamps (a lamp catches the edges and the grain of whatever it falls on)
- vec3 la=texture(L,uv).rgb; vec4 dd=texture(D,uv); vec2 ld=dd.xy*2.-1.;
+ vec3 la=T(L,uv).rgb, mul=day, add=vec3(0.);
+ if(la.r+la.g+la.b>0.){ vec2 ld=T(D,uv).xy*2.-1., n=-slope(uv);   // (only where lamplight falls: this is the dearest part of the picture)
  vec2 gl=vec2(lum(scn(uv+vec2(e.x,0.)))-lum(scn(uv-vec2(e.x,0.))),lum(scn(uv+vec2(0.,e.y)))-lum(scn(uv-vec2(0.,e.y))));
  float relief=1.+clamp(dot(n*2.4-gl*.9,ld),-.55,.9);
  float shade=mix(1.,.72,(1.-m)*on);
- c=c*(day+la*1.35*relief*shade)+la*.05*relief;
+ mul+=la*1.35*relief*shade; add=la*.05*relief; }
+ c=c*mul+add;
  // caustics under water
  if(k2.w>0.){ vec2 q=uv*vec2(15.,8.5)+vec2(cam*15.,0.); float t=clock*.55; float a=ns(q+vec2(t,t*.7)),b=ns(q*1.31-vec2(t*.8,t*.5)+4.); float w=pow(1.-abs(a-b),14.); c+=w*k2.w*sunCol*(.35+.65*uv.y)*(.5+.5*m); }
  // sun shafts, mist, spilled light
- float ry=texture(R,uv).r; c+=sunCol*ry*k4.w*mix(.62,.34,m*on)*(1.-min(c,vec3(1.))*.86);
+ float ry=T(R,uv).r; c+=sunCol*ry*k4.w*mix(.62,.34,m*on)*(1.-min(c,vec3(1.))*.86);
  if(k2.z>0.){ float f=fbm(vec2(uv.x*3.4+cam*2.2+clock*.022,uv.y*5.-clock*.01)); float y=smoothstep(k4.z+.22,k4.z-.3,uv.y); c=mix(c,mistCol,clamp(f*1.3-.22,0.,1.)*y*k2.z*mix(1.,.38,m*on)); }
- c+=(texture(b1,uv).rgb*.42+texture(b2,uv).rgb*.36+texture(b3,uv).rgb*.34)*k3.x;
+ c+=T(G,uv).rgb*k3.x;
  c=mix(c,flash.rgb,flash.a*(.35+.65*lum(c)));
  // the grade
  float l=lum(c); c=mix(vec3(l),c,k3.y); c=(c-.5)*k3.z+.5+lift*.25;

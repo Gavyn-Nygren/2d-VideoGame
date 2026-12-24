@@ -97,7 +97,7 @@ const Quill = {
   waits() { this._wait++; },
   later() { if (!(this.opens || this.scouting) || this._whole || !this.over() || this._made++ < (this.scouting ? 1 : 2)) return false; this._wait++; return true; },
   opening() {   // render() calls this at the start of every frame
-    const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
+    Painters.tick(); const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
     if (this.opens && (!this._wait || now - this._from > 6000)) this.opens = false; this._wait = this._made = 0; this._until = now + 26;
   },
   // ----- and then the rest of it, before anybody gets there. The level's own drawing hooks run for a stretch that is not in the
@@ -107,7 +107,7 @@ const Quill = {
   scouting: false, _spots: null, _sky: false, _n: 0,
   coming(k) { return this.scouting ? 1 : k; },   // how far something has come that fades in later (a dawn): all the way, for a scout
   ahead() {
-    if (this.opens || G.manual || !Cam.on || !G.lmode || (G.mode !== 'ready' && G.mode !== 'play') || !this.on()) return;
+    Painters.end(); if (Painters.on || this.opens || G.manual || !Cam.on || !G.lmode || (G.mode !== 'ready' && G.mode !== 'play') || !this.on()) return;
     const card = G.mode === 'ready', V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min; if (!card && ++this._n % 8) return;
     if (!this._spots) { this._spots = []; for (let y = 0; y < Cam.mapH(); y += h) for (let x = 0; x < Cam.mapW(); x += w) this._spots.push([x, y]); this._sky = true; }
     let best = this._sky ? 0 : -1, near = this._sky ? 0 : card ? Infinity : 1500; this._spots.forEach(([x, y], i) => { const d = Math.hypot(x + w / 2 - V.x - V.w / 2, y + h / 2 - V.y - V.h / 2); if (d < near) { near = d; best = i; } });
@@ -144,31 +144,68 @@ const Quill = {
   // ----- the pen
   path(fn) { const g = new QuillPath(); fn(g); return g; },
   fill(c, P, col) { P.on(c); c.fillStyle = col; c.fill(); },
-  // adds a stroke's outline to the current path. pts: [x, y, ...] close together; side(nx, ny) scales the weight
-  ribbon(c, pts, w, o = {}) {
-    const n = pts.length / 2; if (n < 2) return; const seed = o.seed || 1, wob = o.wob === undefined ? 0.35 : o.wob; let len = 0; const S = new Float32Array(n);
-    for (let i = 1; i < n; i++) { len += Math.hypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]); S[i] = len; } if (len < 0.2) return;
-    const ta = (o.a === undefined ? 0.22 : o.a) * len, tb = (o.b === undefined ? 0.3 : o.b) * len, fq = 1 / Math.max(7, w * 9), L = new Float32Array(n * 2), Rr = new Float32Array(n * 2);
+  // what of the painter's own space can be seen on the canvas of c: [left, top, right, bottom]. What lies outside is not painted:
+  // ground and backdrops are painted in pieces, and most of a pattern falls beside the piece
+  sight(c) {
+    const m = c.getTransform(), W1 = c.canvas.width, H1 = c.canvas.height, d = m.a * m.d - m.b * m.c; if (Math.abs(d) < 1e-9) return [-1e9, -1e9, 1e9, 1e9]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < 4; i++) { const X = (i & 1 ? W1 : 0) - m.e, Y = (i & 2 ? H1 : 0) - m.f, x = (m.d * X - m.c * Y) / d, y = (m.a * Y - m.b * X) / d; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return [x0 - 2, y0 - 2, x1 + 2, y1 + 2];
+  },
+  // does a stroke along q, w wide, come into view? (V = sight(c); a smooth one may swing out a little past its points)
+  seen(V, q, w, smooth) {
+    let x0 = q[0], x1 = x0, y0 = q[1], y1 = y0; for (let i = 2; i < q.length; i += 2) { const x = q[i], y = q[i + 1]; if (x < x0) x0 = x; else if (x > x1) x1 = x; if (y < y0) y0 = y; else if (y > y1) y1 = y; }
+    const m = w + 1 + (smooth ? (x1 - x0 + y1 - y0) * 0.2 : 0); return x1 + m > V[0] && x0 - m < V[2] && y1 + m > V[1] && y0 - m < V[3];
+  },
+  _P: new Float64Array(512), _S: new Float32Array(256), _E: new Float32Array(1024),
+  _room(n) { if (this._S.length < n) { const k = n * 2; const P = new Float64Array(k * 2); P.set(this._P); this._P = P; this._S = new Float32Array(k); this._E = new Float32Array(k * 4); } },
+  // adds a stroke's outline to the current path. pts: [x, y, ...] close together, n of them; side(nx, ny) scales the weight.
+  // (it is drawn many thousand times for one level. The noise is n1's, its two neighbours kept from point to point; points that
+  // the outline does not need, because it runs straight there to a twentieth of a pixel, are left out)
+  ribbon(c, pts, w, o = {}, n = pts.length >> 1) {
+    if (n < 2) return; this._room(n); const S = this._S, E = this._E, seed = o.seed || 1, wob = o.wob === undefined ? 0.35 : o.wob, side = o.side; let len = 0; S[0] = 0;
+    for (let i = 1; i < n; i++) { const dx = pts[i * 2] - pts[i * 2 - 2], dy = pts[i * 2 + 1] - pts[i * 2 - 1]; len += Math.sqrt(dx * dx + dy * dy); S[i] = len; } if (len < 0.2) return;
+    const ta = (o.a === undefined ? 0.22 : o.a) * len, tb = (o.b === undefined ? 0.3 : o.b) * len, fq = 1 / Math.max(7, w * 9), s1 = seed, s2 = seed + 9, s3 = seed + 5, k1 = s1 * 131, k2 = s2 * 131, k3 = s3 * 131, m1 = (s1 ^ 0x55) * 57 + 11, m2 = (s2 ^ 0x55) * 57 + 11, m3 = (s3 ^ 0x55) * 57 + 11;
+    let i1 = -1, i2 = -1, i3 = -1, a1 = 0, b1 = 0, a2 = 0, b2 = 0, a3 = 0, b3 = 0; const last = n * 4 - 2;
     for (let i = 0; i < n; i++) {
-      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let tx = pts[b * 2] - pts[a * 2], ty = pts[b * 2 + 1] - pts[a * 2 + 1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
-      const s = S[i], e = Math.min(ta ? Math.min(1, 0.14 + s / ta) : 1, tb ? Math.min(1, 0.1 + (len - s) / tb) : 1);
-      let k = w * 0.5 * e * (0.84 + 0.34 * this.n1(seed, s * fq)); if (o.side) k *= o.side(-ty, tx);
-      const d = wob ? this.n1(seed + 9, s * 0.085) * wob + this.n1(seed + 5, s * 0.31) * wob * 0.4 : 0, x = pts[i * 2] - ty * d, y = pts[i * 2 + 1] + tx * d;
-      L[i * 2] = x - ty * k; L[i * 2 + 1] = y + tx * k; Rr[i * 2] = x + ty * k; Rr[i * 2 + 1] = y - tx * k;
+      const a = i ? i - 1 : 0, b = i < n - 1 ? i + 1 : i; let tx = pts[b * 2] - pts[a * 2], ty = pts[b * 2 + 1] - pts[a * 2 + 1]; const l = Math.sqrt(tx * tx + ty * ty) || 1; tx /= l; ty /= l; const s = S[i];
+      let q = s * fq, j = Math.floor(q), f = q - j, u = f * f * (3 - 2 * f); if (j !== i1) { a1 = j === i1 + 1 && i1 >= 0 ? b1 : hash(j + k1, m1) % 2001 / 1000 - 1; b1 = hash(j + 1 + k1, m1) % 2001 / 1000 - 1; i1 = j; }
+      const e = Math.min(ta ? Math.min(1, 0.14 + s / ta) : 1, tb ? Math.min(1, 0.1 + (len - s) / tb) : 1); let k = w * 0.5 * e * (0.84 + 0.34 * (a1 * (1 - u) + b1 * u)), d = 0; if (side) k *= side(-ty, tx);
+      if (wob) {
+        q = s * 0.085; j = Math.floor(q); f = q - j; u = f * f * (3 - 2 * f); if (j !== i2) { a2 = j === i2 + 1 && i2 >= 0 ? b2 : hash(j + k2, m2) % 2001 / 1000 - 1; b2 = hash(j + 1 + k2, m2) % 2001 / 1000 - 1; i2 = j; } d = (a2 * (1 - u) + b2 * u) * wob;
+        q = s * 0.31; j = Math.floor(q); f = q - j; u = f * f * (3 - 2 * f); if (j !== i3) { a3 = j === i3 + 1 && i3 >= 0 ? b3 : hash(j + k3, m3) % 2001 / 1000 - 1; b3 = hash(j + 1 + k3, m3) % 2001 / 1000 - 1; i3 = j; } d += (a3 * (1 - u) + b3 * u) * wob * 0.4;
+      }
+      const x = pts[i * 2] - ty * d, y = pts[i * 2 + 1] + tx * d; E[i * 2] = x - ty * k; E[i * 2 + 1] = y + tx * k; E[last - i * 2] = x + ty * k; E[last - i * 2 + 1] = y - tx * k;
     }
-    c.moveTo(L[0], L[1]); for (let i = 1; i < n; i++) c.lineTo(L[i * 2], L[i * 2 + 1]); for (let i = n - 1; i >= 0; i--) c.lineTo(Rr[i * 2], Rr[i * 2 + 1]);   // (no closePath: filling closes it, and closePath gets slower with every stroke that is in the path)
+    // out along one side and back along the other. From the last point kept (X, Y) a sleeve reaches out: as long as the next ones
+    // stay inside it, a straight line does for them. (No closePath: filling closes it, and closePath gets slower with every
+    // stroke that is in the path)
+    let X = E[0], Y = E[1], px = X, py = Y, ux = 0, uy = 0, vx = 0, vy = 0, far = -1; c.moveTo(X, Y);
+    for (let i = 2; i <= last; i += 2) {
+      const x = E[i], y = E[i + 1]; let dx = x - X, dy = y - Y, r = Math.sqrt(dx * dx + dy * dy);
+      if (far >= 0 && (r < far || ux * dy - uy * dx < 0 || dx * vy - dy * vx < 0 || dx * (ux + vx) + dy * (uy + vy) < 0)) { c.lineTo(px, py); X = px; Y = py; dx = x - X; dy = y - Y; r = Math.sqrt(dx * dx + dy * dy); far = -1; }
+      if (r > 0.05) { const h = 0.05 / r, lx = dx + dy * h, ly = dy - dx * h, hx = dx - dy * h, hy = dy + dx * h; if (far < 0) { ux = lx; uy = ly; vx = hx; vy = hy; } else { if (ux * ly - uy * lx > 0) { ux = lx; uy = ly; } if (hx * vy - hy * vx > 0) { vx = hx; vy = hy; } } far = r; }
+      px = x; py = y;
+    }
+    c.lineTo(px, py);
   },
   // points close enough together for the weight to change along a straight line
   dense(q, step) { const o = [q[0], q[1]]; for (let i = 2; i < q.length; i += 2) { const x0 = q[i - 2], y0 = q[i - 1], x1 = q[i], y1 = q[i + 1], l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.min(60, Math.ceil(l / step))); for (let k = 1; k <= n; k++) o.push(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); } return o; },
+  // the same, laid out in _P; gives how many
+  lay(q, step) {
+    let n = 1; for (let i = 2; i < q.length; i += 2) { const dx = q[i] - q[i - 2], dy = q[i + 1] - q[i - 1]; n += Math.max(1, Math.min(60, Math.ceil(Math.sqrt(dx * dx + dy * dy) / step))); } this._room(n + 1); const P = this._P; let z = 2; P[0] = q[0]; P[1] = q[1];
+    for (let i = 2; i < q.length; i += 2) { const x0 = q[i - 2], y0 = q[i - 1], x1 = q[i], y1 = q[i + 1], dx = x1 - x0, dy = y1 - y0, m = Math.max(1, Math.min(60, Math.ceil(Math.sqrt(dx * dx + dy * dy) / step))); for (let k = 1; k <= m; k++) { P[z++] = x0 + dx * k / m; P[z++] = y0 + dy * k / m; } } return z >> 1;
+  },
   // a smooth curve through the points
   curve(q, closed) {
     const n = q.length / 2; if (n < 3) return q; const at = i => { i = closed ? (i + n) % n : clamp(i, 0, n - 1); return [q[i * 2], q[i * 2 + 1]]; }, o = [q[0], q[1]];
     for (let i = 0; i < (closed ? n : n - 1); i++) { const [ax, ay] = at(i - 1), [bx, by] = at(i), [cx, cy] = at(i + 1), [dx, dy] = at(i + 2), m = clamp(Math.ceil(Math.hypot(cx - bx, cy - by) / 4), 2, 14); for (let k = 1; k <= m; k++) { const t = k / m, t2 = t * t, t3 = t2 * t; o.push(0.5 * (2 * bx + (cx - ax) * t + (2 * ax - 5 * bx + 4 * cx - dx) * t2 + (3 * bx - ax - 3 * cx + dx) * t3), 0.5 * (2 * by + (cy - ay) * t + (2 * ay - 5 * by + 4 * cy - dy) * t2 + (3 * by - ay - 3 * cy + dy) * t3)); } }
     return o;
   },
-  line(c, q, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); this.ribbon(c, this.dense(o.smooth ? this.curve(q) : q, Math.max(2.5, w * 2)), w, o); c.fill(); },
-  // many strokes of one colour at once: list of point lists
-  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); list.forEach((q, i) => { const W0 = typeof w === 'function' ? w(i) : w; this.ribbon(c, this.dense(o.smooth ? this.curve(q) : q, Math.max(2.5, W0 * 2)), W0, Object.assign({}, o, { seed: (o.seed || 1) + i * 7 })); }); c.fill(); },
+  line(c, q, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); const n = this.lay(o.smooth ? this.curve(q) : q, Math.max(2.5, w * 2)); this.ribbon(c, this._P, w, o, n); c.fill(); },
+  // many strokes of one colour at once: list of point lists. o.each: filled one by one, which is far cheaper for a few strokes
+  // that lie far apart (one path is filled as a mask as large as all of them together); where two cross, a colour that lets
+  // light through shows twice
+  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); const V = this.sight(c), O = Object.assign({}, o), fn = typeof w === 'function', sd = o.seed || 1; for (let i = 0; i < list.length; i++) { const W0 = fn ? w(i) : w; let q = list[i]; if (!this.seen(V, q, W0, o.smooth)) continue; if (o.smooth) q = this.curve(q); O.seed = sd + i * 7; const n = this.lay(q, Math.max(2.5, W0 * 2)); this.ribbon(c, this._P, W0, O, n); if (o.each) { c.fill(); c.beginPath(); } } if (!o.each) c.fill(); },
   ink(c, P, w, col, o = {}) {
     const [lx, ly] = this.LIGHT, seed = o.seed || 1; c.fillStyle = col || this.INK; c.beginPath(); let n = 0;
     for (const { q, k, z } of P.s) {
@@ -183,36 +220,70 @@ const Quill = {
       for (const [r, round] of runs) {
         const v = r.length, ov = round ? 0 : o.over === undefined ? Math.min(1.1, w * 0.7) : o.over;
         if (ov && v >= 4) { let dx = r[0] - r[2], dy = r[1] - r[3], l = Math.hypot(dx, dy) || 1; r[0] += dx / l * ov; r[1] += dy / l * ov; dx = r[v - 2] - r[v - 4]; dy = r[v - 1] - r[v - 3]; l = Math.hypot(dx, dy) || 1; r[v - 2] += dx / l * ov; r[v - 1] += dy / l * ov; }
-        this.ribbon(c, this.dense(r, Math.max(2.5, w * 2.2)), w, { seed: seed + n++ * 13, wob: o.wob, side, a: round ? 0.06 : 0.12, b: round ? 0.06 : 0.16 });
+        const m2 = this.lay(r, Math.max(2.5, w * 2.2)); this.ribbon(c, this._P, w, { seed: seed + n++ * 13, wob: o.wob, side, a: round ? 0.06 : 0.12, b: round ? 0.06 : 0.16 }, m2);
       }
     }
     c.fill();
   },
   hatch(c, box, o = {}) {
     const [x, y, w, h] = box, R = Brush.rng(o.seed || 7), ang = o.ang === undefined ? 0.9 : o.ang, gap = o.gap || 4, len = o.len || 14, wd = o.w || 0.8, dens = o.dens === undefined ? 1 : o.dens, fn = typeof dens === 'function', bow = o.bow === undefined ? 0.06 : o.bow;
-    const cx = x + w / 2, cy = y + h / 2, r = Math.hypot(w, h) / 2, co = Math.cos(ang), si = Math.sin(ang), ga = c.globalAlpha; c.fillStyle = o.col || this.INK; c.globalAlpha = ga * (o.a === undefined ? 0.6 : o.a); c.beginPath();
+    const cx = x + w / 2, cy = y + h / 2, r = Math.hypot(w, h) / 2, co = Math.cos(ang), si = Math.sin(ang), ga = c.globalAlpha; c.fillStyle = o.col || this.INK; c.globalAlpha = ga * (o.a === undefined ? 0.6 : o.a); c.beginPath(); const V = this.sight(c);
     for (let v = -r; v < r; v += gap * R(0.8, 1.2)) for (let u = -r + R(-len, 0); u < r; ) {
       const l = len * R(0.6, 1.35), um = u + l / 2, vv = v + R(-0.2, 0.2) * gap, mx = cx + um * co - vv * si, my = cy + um * si + vv * co; u += l * R(0.8, 1.15);
       if (mx < x - l || mx > x + w + l || my < y - l || my > y + h + l) continue; const d = fn ? dens(mx, my) : dens; if (d <= 0.02 || R() > d * 1.5) continue;
-      const k = l / 2 * (0.55 + 0.45 * Math.min(1, d * 1.2)), t = wd * (0.35 + 0.65 * d) * R(0.75, 1.2) * 0.5, b = l * bow * R(0.4, 1.4), x0 = mx - co * k, y0 = my - si * k, x1 = mx + co * k, y1 = my + si * k, nx = -si, ny = co;
+      const k = l / 2 * (0.55 + 0.45 * Math.min(1, d * 1.2)), t = wd * (0.35 + 0.65 * d) * R(0.75, 1.2) * 0.5, b = l * bow * R(0.4, 1.4), x0 = mx - co * k, y0 = my - si * k, x1 = mx + co * k, y1 = my + si * k, nx = -si, ny = co; if (mx + l < V[0] || mx - l > V[2] || my + l < V[1] || my - l > V[3]) continue;
       c.moveTo(x0, y0); c.quadraticCurveTo(mx + nx * (b + t * 2), my + ny * (b + t * 2), x1, y1); c.quadraticCurveTo(mx + nx * (b - t * 2), my + ny * (b - t * 2), x0, y0);
     }
     c.fill(); c.globalAlpha = ga;
   },
   // ----- the brush
+  // the pixels of c's canvas that a box of the painter's own space covers: [left, top, wide, high]
+  frame(c, [x, y, w, h]) {
+    const m = c.getTransform(), X = [m.a * x + m.c * y, m.a * (x + w) + m.c * y, m.a * x + m.c * (y + h), m.a * (x + w) + m.c * (y + h)], Y = [m.b * x + m.d * y, m.b * (x + w) + m.d * y, m.b * x + m.d * (y + h), m.b * (x + w) + m.d * (y + h)], l = Math.max(0, Math.floor(Math.min(...X) + m.e)), t = Math.max(0, Math.floor(Math.min(...Y) + m.f));
+    return [l, t, Math.min(c.canvas.width, Math.ceil(Math.max(...X) + m.e)) - l, Math.min(c.canvas.height, Math.ceil(Math.max(...Y) + m.f)) - t];
+  },
+  // Paint inside a shape: c = Quill.cut(c, P) gives a loose sheet that lies exactly over c; c = Quill.glue(c) cuts the shape out
+  // of it, lays it down and gives c back. The same picture as with save, clip and restore, but a clip makes every single stroke
+  // several times as slow. For shapes with many strokes in them (a cliff, a hill, a wall); a small thing is clipped
+  cut(c, P) {
+    const r = this.raw(c), [x, y, w, h] = this.frame(r, P.box()), cv = document.createElement('canvas'); cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'), m = r.getTransform();
+    g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = r.lineCap; g.lineJoin = r.lineJoin; g.save(); g._under = { c, r, P, x, y, ok: w > 0 && h > 0 }; return r === c ? g : this.wrap(g);
+  },
+  glue(c) {
+    const g = this.raw(c), { c: back, r, P, x, y, ok } = g._under; g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
+    if (ok) { r.save(); r.setTransform(1, 0, 0, 1, 0, 0); r.drawImage(g.canvas, x, y); r.restore(); } return back;
+  },
   // the mark of a dry brush, in one colour
   // (shades that nobody can tell apart share one: painting a new mark takes far longer than using it)
   _near: new Map(),
   stamp(col, v) {
     let n = this._near.get(col); if (!n) { const q = (qRgba(col) || [128, 128, 128, 1]).slice(0, 3).map(k => Math.min(255, Math.round(k / 7) * 7)); n = `rgb(${q[0]},${q[1]},${q[2]})`; if (this._near.size > 4000) this._near.clear(); this._near.set(col, n); } col = n;
     const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 600) this._stamps.clear();
-    s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5), q = qRgba(col) || [128, 128, 128, 1], rgb = q[0] + ',' + q[1] + ',' + q[2];
-    for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(${rgb},${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(${rgb},${a})`); g.addColorStop(R(0.5, 0.8), `rgba(${rgb},${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(${rgb},0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
+    // (each of the four marks is painted once, in black, and dipped in the colour)
+    s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'); c.drawImage(this.mark(v), 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, 96, 36);
     this._stamps.set(key, s); return s;
+  },
+  mark(v) {
+    let s = this._stamps.get(v); if (s) return s; s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5);
+    for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(0,0,0,${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(0,0,0,${a})`); g.addColorStop(R(0.5, 0.8), `rgba(0,0,0,${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(0,0,0,0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
+    this._stamps.set(v, s); return s;
+  },
+  // a brush for many marks one after the other: dab(x, y, which way, how long, how high to its length, colour, which of the four
+  // marks, how strong). It sets the place itself, which is far quicker than save, translate, rotate and restore for each; done()
+  // puts the context back. With `box` (all the marks lie in it, [x, y, w, h]) they are painted side by side on a loose sheet
+  // that is laid down once at the end: the same picture, but inside a clipped shape five times as fast
+  _sheet: null,
+  brush(c, box) {
+    const m0 = c.getTransform(), V = this.sight(c), ga = c.globalAlpha, s = this; let m = m0, to = null, bx = 0, by = 0, bw = 0, bh = 0;
+    if (box) {
+      [bx, by, bw, bh] = this.frame(c, box); if (bw < 1 || bh < 1) return { dab() {}, done() {} };
+      const cv = this._sheet || (this._sheet = document.createElement('canvas')); cv.width = bw; cv.height = bh; to = c; c = cv.getContext('2d'); m = { a: m0.a, b: m0.b, c: m0.c, d: m0.d, e: m0.e - bx, f: m0.f - by };
+    }
+    return { dab(x, y, a, l, k, col, v, al) { const r = l * 0.55; if (x + r < V[0] || x - r > V[2] || y + r < V[1] || y - r > V[3]) return; const co = Math.cos(a), si = Math.sin(a); c.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f); c.globalAlpha = al; c.drawImage(s.stamp(col, v), -l / 2, -l * k / 2, l, l * k); }, done() { if (to) { c = to; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(s._sheet, bx, by); } c.setTransform(m0); c.globalAlpha = ga; } };
   },
   dabs(c, box, cols, n, o = {}) {
     const [x, y, w, h] = box, R = Brush.rng(o.seed || 3), sz = o.size || [18, 46], ga = c.globalAlpha, turn = o.turn === undefined ? 0.35 : o.turn;
-    for (let i = 0; i < n; i++) { const s = R(sz[0], sz[1]), X = x + R() * w, Y = y + R() * h, col = R.pick(cols), a = (typeof o.ang === 'function' ? o.ang(X, Y) : o.ang || 0) + R(-turn, turn); if (o.keep && !o.keep(X, Y)) continue; c.save(); c.translate(X, Y); c.rotate(a); c.globalAlpha = ga * (o.a === undefined ? 0.4 : o.a) * R(0.6, 1.2); c.drawImage(this.stamp(col, R.int(1, 4)), -s / 2, -s * 0.19, s, s * 0.38); c.restore(); }
+    if (n < 1) return; const e = sz[1] * 0.56, B = this.brush(c, n > 7 ? [x - e, y - e, w + e * 2, h + e * 2] : null); for (let i = 0; i < n; i++) { const s = R(sz[0], sz[1]), X = x + R() * w, Y = y + R() * h, col = R.pick(cols), a = (typeof o.ang === 'function' ? o.ang(X, Y) : o.ang || 0) + R(-turn, turn); if (o.keep && !o.keep(X, Y)) continue; const al = R(0.6, 1.2); B.dab(X, Y, a, s, 0.38, col, R.int(1, 4), ga * (o.a === undefined ? 0.4 : o.a) * al); } B.done();
   },
   // hatching that fills a shape's shadow side (lower left) and thins out towards the light
   shade(c, P, col, o = {}) {
@@ -297,7 +368,7 @@ class QuillCtx {
     // a wide band (a rope, a beam drawn as a line) keeps its body and gets pen lines along both sides
     if (w > 5 && col[3] * c.globalAlpha > 0.6) { const f = c.strokeStyle, tn = Quill.toneRgb(col[0], col[1], col[2]); c.strokeStyle = Quill.inkOf(`rgb(${tn[0]},${tn[1]},${tn[2]})`); c.lineWidth = w + 1.6; c.stroke(); c.strokeStyle = f; c.lineWidth = w; c.stroke(); return; }
     const f0 = c.fillStyle, seed = this._o.quick ? 7 : (this._n = (this._n + 1) % 997) + 1; c.fillStyle = c.strokeStyle; c.beginPath();
-    this._q.s.forEach((s, i) => { let q = s.q; if (q.length < 4) return; if (s.z) q = q.concat(q[0], q[1]); Quill.ribbon(c, Quill.dense(q, Math.max(2.5, w * 2)), w * 1.12, { seed: seed + i, wob: Math.min(0.35, w * 0.16), a: s.z ? 0.04 : 0.12, b: s.z ? 0.04 : 0.18 }); });
+    this._q.s.forEach((s, i) => { let q = s.q; if (q.length < 4) return; if (s.z) q = q.concat(q[0], q[1]); const n = Quill.lay(q, Math.max(2.5, w * 2)); Quill.ribbon(c, Quill._P, w * 1.12, { seed: seed + i, wob: Math.min(0.35, w * 0.16), a: s.z ? 0.04 : 0.12, b: s.z ? 0.04 : 0.18 }, n); });
     c.fill(); c.fillStyle = f0; this._q.on(c);
   }
   fillRect(x, y, w, h) { const c = this._c, col = this.colOf(this._fs); c.fillStyle = this.paintOf(this._fs); c.fillRect(x, y, w, h); if (!this.pen || !col || col[3] * c.globalAlpha < 0.62 || Math.min(Math.abs(w), Math.abs(h)) < 2.4 || c.globalCompositeOperation !== 'source-over') return; const P = new QuillPath(); P.rect(x, y, w, h); this._mark(P, col, P.box()); }

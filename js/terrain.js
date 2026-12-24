@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: 84, painted: 0, frame: 0, job: null, rest: 0, _look: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -66,7 +66,7 @@ const Terra = {
     if (artPlain() || stoneLook()) return false;
     const m = ctx.getTransform(), L = G.level;
     if (Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6) return false;
-    const V = Cam.view(), sharp = Math.min(3, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art() * 0.94) : 1)));
+    const V = Cam.view(), sharp = Math.min(Pictures.finest, Math.max(1, canvas.width / W * (Cam.on ? Math.max(1, Cam.art()) : 1)));
     const x0 = Math.floor(V.x / T / this.CW), x1 = Math.floor((V.x + V.w) / T / this.CW), y0 = Math.floor(V.y / T / this.CH), y1 = Math.floor((V.y + V.h) / T / this.CH);
     const mx = Math.ceil((L.cols || COLS) / this.CW) - 1, my = Math.ceil((L.rows || ROWS) / this.CH) - 1;
     const t = back ? null : this.look(), look = back ? '' : this.id(t);
@@ -86,14 +86,15 @@ const Terra = {
       do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3);
       this.rest = Quill.on() ? Math.min(5, Math.floor((performance.now() - t0) / 5)) : 0; return; // (one step of a hand-drawn ground takes longer: a few frames of rest after it)
     }
-    if (!Cam.on) return;
-    for (let r = 1; r <= 4; r++) {
+    const helped = Painters.on && Quill.on(); if (!Cam.on || Loading.unseen && !helped) return; if (helped && ++this._look % 6) return;
+    for (let r = 1; r <= (helped ? 2 : 4); r++) {
       if (r > 1 && this.painted > this.max * 0.75) return;
       for (let cy = Math.max(0, y0 - r); cy <= Math.min(my, y1 + r); cy++) for (let cx = Math.max(0, x0 - r); cx <= Math.min(mx, x1 + r); cx++) {
         if (cx > x0 - r && cx < x1 + r && cy > y0 - r && cy < y1 + r) continue;
         const id = this.key(cx, cy, back), ch = this.map.get(id), z = this.zone(t, cx), lk = z === t ? look : this.id(z);
-        if (ch && ch.look === lk && ch.sharp === sharp) continue;
-        const n = this.start(id, cx, cy, z, lk, sharp, back, this.sig(cx, cy, back));
+        if (ch && ch.look === lk && ch.sharp === sharp) continue; const sig = this.sig(cx, cy, back);
+        if (helped && this.sent(id, cx, cy, lk, sharp, back, sig, true)) continue;
+        const n = this.start(id, cx, cy, z, lk, sharp, back, sig);
         if (n.steps) { this.job = n; return; }
       }
     }
@@ -119,12 +120,28 @@ const Terra = {
       if (ch.sig !== sig && !this.job) { const n = this.start(id, cx, cy, t, look, sharp, back, sig); if (n.steps) this.job = n; }
       return this.map.get(id);
     }
+    if (Loading.unseen && !Pictures.more(this.painted / 0.9, this.max)) return { empty: true, fresh: true };
+    const far = this.sent(id, cx, cy, look, sharp, back, sig); if (far) return far;
     const J = this.job; // (it was being painted ahead and is needed now: finish it)
     if (J && J.id === id && J.look === look && J.sharp === sharp) { while (!J.steps.next().done); return this.finish(J); }
     const n = this.start(id, cx, cy, t, look, sharp, back, sig);
     if (!n.steps) return n;
     while (!n.steps.next().done);
     return this.finish(n);
+  },
+  // A hand-drawn level: the painters in the background (js/painters.js) paint its ground. The piece if it has come, one with
+  // nothing on it while it is on its way, null if the page has to paint it. later: it is not in the picture yet
+  hole: { empty: true, fresh: false },
+  sent(id, cx, cy, look, sharp, back, sig, later) {
+    if (!Painters.on || !Quill.on() || !this.any(cx, cy, back)) return null;
+    const cv = Painters.ask(['T', id, sig, look, sharp].join('|'), null, { cx, cy, look, sharp, back: !!back, sig }, later); if (!cv) return null; if (cv === true) return this.hole;
+    const ch = { id, sig, look, sharp, back: !!back, x: (cx * this.CW) * T - this.PAD, y: (cy * this.CH) * T - this.PAD, fresh: true, used: this.frame, level: null, cv: Pictures.still(cv), empty: false, steps: null };
+    this.keep(ch); return ch;
+  },
+  // (what a painter does with an order: the picture of the piece, or nothing if the land is not the same any more)
+  order(q) {
+    const t = this.zone(q.back ? null : this.look(), q.cx); if ((q.back ? '' : this.id(t)) !== q.look || this.sig(q.cx, q.cy, q.back) !== q.sig) return null;
+    const n = this.start('order', q.cx, q.cy, t, q.look, q.sharp, q.back, q.sig); if (!n.steps) return null; while (!n.steps.next().done); return n.cv;
   },
   // begin a piece: an empty one is ready at once, any other comes with the steps that paint it
   start(id, cx, cy, t, look, sharp, back, sig) {
@@ -136,14 +153,15 @@ const Terra = {
     ch.empty = false; ch.steps = back ? this.paintBack(c, X0, Y0, sharp) : this.paint(c, X0, Y0, t, sharp);
     return ch;
   },
-  finish(ch) { ch.steps = ch.level = null; if (this.job === ch) this.job = null; this.keep(ch); return ch; },
+  finish(ch) { Pictures.still(ch.cv); ch.steps = ch.level = null; if (this.job === ch) this.job = null; this.keep(ch); return ch; },
   keep(ch) {
     const old = this.map.get(ch.id); if (old) { this.map.delete(ch.id); this.drop(old); }
     if (ch.cv) this.painted++;
     this.map.set(ch.id, ch); ch.used = this.frame;
     // the longest unseen ones make room (never one that is on the screen)
-    if (this.painted > this.max) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (this.painted <= this.max) break; }
-    if (this.map.size > 900) this.map.delete(this.map.keys().next().value);
+    let go = Pictures.more(this.painted - 1, this.max) ? 0 : 2;
+    if (go) for (const [k, o] of this.map) if (o.cv && o !== ch && o.used < this.frame - 1) { this.map.delete(k); this.drop(o); if (!--go || Pictures.more(this.painted - 1, this.max)) break; }
+    if (this.map.size > 900 * Pictures.room) this.map.delete(this.map.keys().next().value);
   },
   drop(ch) { if (!ch.cv) return; this.painted--; if (this._spare.length < 4) this._spare.push(ch.cv); ch.cv = null; },
   blit(ch) {
@@ -152,6 +170,7 @@ const Terra = {
       const m = ctx.getTransform(), k = m.a / ch.sharp, P = this.PAD * ch.sharp, sm = ctx.imageSmoothingEnabled;
       // (neighbours overlap by the same pixels, clipped to 3 px past the piece except where grass or roots stick out)
       if (Math.abs(k - 1) < 1e-4) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(ch.cv, Math.round(m.a * ch.x + m.e), Math.round(m.d * ch.y + m.f)); ctx.setTransform(m); }
+      // ('high' stays on for whatever is drawn after the ground this frame: finer small pictures, and js/pictures.js keeps it cheap)
       else { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ch.cv, ch.x, ch.y, ch.cv.width / ch.sharp, ch.cv.height / ch.sharp); }
       ctx.imageSmoothingEnabled = sm;
     }
@@ -268,11 +287,12 @@ const Terra = {
       for (let y = Math.floor(e / 1) * T; y < y1; y += 15) { const k = y / 15; for (let x = Math.floor(x0 / 90) * 90 - 90 + (k & 1) * 45; x < x1; x += 90) { const h = hash(x / 45, k); c.fillStyle = tMix(t.col, h & 1 ? t.stone : t.col2, 0.12 + (h >>> 3) % 4 * 0.09); c.fillRect(x + 0.6, y + 0.6, 88.8, 13.8); c.strokeStyle = rgbaOf(hexOf(dk), 0.5); c.lineWidth = 0.9; c.beginPath(); for (let i = 0; i < 2; i++) { const yy = y + 4 + i * 5; c.moveTo(x + 4, yy); c.quadraticCurveTo(x + 40, yy + ((h >>> i) % 5) - 2, x + 86, yy); } c.stroke(); c.fillStyle = rgbaOf(hexOf(t.deep), 0.6); circleOn(c, x + 4.5, y + 7.5, 1.1); c.fill(); circleOn(c, x + 85.5, y + 7.5, 1.1); c.fill(); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + 1, y + 1, 88, 1.4); } }
     } else if (kind === 'blocks') {
       // hewn stone laid in courses, each block bevelled, some cracked, now and then a carved one (t.carve = its colour)
+      c.fillStyle = rgbaOf(hexOf(t.deep), 0.8); c.fillRect(x0 - 60, y0 - T, x1 - x0 + 120, y1 - y0 + 2 * T); // (the joints, all in one: block by block leaves thin lines between them)
       for (let ty = e - 1; ty <= f + 1; ty++) for (let k = Math.floor(a / 2) - 1; k <= Math.ceil(b / 2) + 1; k++) {
         const h = hash(k * 11 + 3, ty * 29 + 5), X0 = k * 60 + (ty & 1) * 30, Y = ty * T, parts = h % 5 === 0 ? [[0, 30], [30, 30]] : h % 5 === 1 ? [[0, 22], [22, 38]] : [[0, 60]];
         parts.forEach(([dx, w], i) => {
           const q = hash(h & 0xffff, i + 2), X = X0 + dx + 0.8, A = w - 1.6, B = T - 1.6, col = q % 7 === 0 ? tMix(t.col, t.stone, 0.42) : tMix(t.col, q & 8 ? t.stone : t.col2, (q >>> 4) % 4 * 0.13);
-          c.fillStyle = rgbaOf(hexOf(t.deep), 0.8); c.fillRect(X - 0.8, Y, w, T); c.fillStyle = col; rrOn(c, X, Y + 0.8, A, B, 3); c.fill();
+          c.fillStyle = col; rrOn(c, X, Y + 0.8, A, B, 3); c.fill();
           c.fillStyle = rgbaOf(hexOf(tTint(t.stone, 0.35)), 0.5); rrOn(c, X + 1.5, Y + 1.4, A - 3, 2, 1); c.fill(); c.fillRect(X + A - 2.2, Y + 4, 1.2, B - 8); c.fillStyle = rgbaOf(hexOf(t.deep), 0.34); rrOn(c, X + 1, Y + B - 2.6, A - 2, 3, 1.4); c.fill(); c.fillRect(X + 0.6, Y + 3, 1.8, B - 6);
           for (let j = 0; j < 4; j++) { c.fillStyle = (q >>> j) & 1 ? 'rgba(255,255,255,0.1)' : rgbaOf(hexOf(t.deep), 0.2); circleOn(c, X + 3 + (q >>> (j * 3)) % Math.max(1, Math.floor(A - 6)), Y + 6 + (q >>> (j * 4)) % 18, 0.8 + (q >>> j) % 3 * 0.5); c.fill(); }
           if (q % 9 === 2) { c.strokeStyle = rgbaOf(hexOf(t.deep), 0.55); c.lineWidth = 1.1; c.beginPath(); c.moveTo(X + A * 0.3, Y + 1); c.lineTo(X + A * 0.42, Y + 11); c.lineTo(X + A * 0.34, Y + 18); c.lineTo(X + A * 0.46, Y + 28); c.stroke(); }
@@ -413,7 +433,8 @@ const Terra = {
     }
   },
 };
-KEPT.push(() => { Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
+Pictures.stores.push(() => { let n = 0; for (const ch of Terra.map.values()) if (ch.cv) n += ch.cv.width * ch.cv.height; return n; });
+KEPT.push(() => { for (const ch of Terra.map.values()) Pictures.free(ch.cv); Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
 // '#rrggbb' of any colour mixCol / shade / tint gave (they return 'rgb(r,g,b)')
 function hexOf(c) { if (c[0] === '#') return c; const m = /(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : '#808080'; }
 // mixes that give '#rrggbb' back, so they can be mixed again

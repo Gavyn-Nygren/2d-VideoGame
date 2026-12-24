@@ -90,7 +90,7 @@ MODES.twocolors = {
     Object.assign(st, {
       part: 0, t: 0, dawn: 0, bridge: 'whole', bt: 0, crumb: new Map(), back: [], pops: [], bellSw: [0, 0], bellCd: [0, 0], swapT: 0, great: { a: 0, v: 0, t: 0, on: false, next: TC.beat }, ringA: 0,
       rocks: [0, 1, 2].map(i => ({ y: (24 + i * 15) * T, hit: [0, 0], a: 0 })), flow: 0,
-      g: { mode: 'sleep', t: 0, lit: [0, 0], eye: 0, jaw: 0, lx: 0, ly: 0, shake: 0, y: 0, soft: 0, crownOff: 0, waves: [],
+      g: { mode: 'sleep', t: 0, lit: [0, 0], litAt: [[0, 0], [0, 0]], eye: 0, jaw: 0, lx: 0, ly: 0, shake: 0, y: 0, soft: 0, crownOff: 0, waves: [],
         hands: [0, 1].map(id => ({ id, s: id ? 1 : -1, st: 'under', t: 0, vy: 0, open: 0, m: Movers.add({ kind: 'hand', only: id, x: G0 + (id ? 190 : -190) - 54, y: 27 * T, w: 108, h: 14, off: true }) })),
         crown: Movers.add({ kind: 'crown', x: G0 - 160, y: TC.top - 288, w: 320, h: 14, off: true }) },
       bow: 0, sl: [null, null], landed: [false, false], end: null,
@@ -190,7 +190,7 @@ MODES.twocolors = {
       for (const h of g.hands) this.handStep(st, g, h, dt);
       if (g.crownOff > 0) { g.crownOff -= dt; g.crown.off = g.crownOff > 0; }
       // each hero lights the stones of their own colour on the crown
-      for (const p of live) { const n = g.lit[p.id]; if (n > 1 || g.crownOff > 0) continue; const [x, y] = this.gem(p.id, n); if (Math.hypot(this.mid(p) - x, p.y + 13 - y) < 32) { g.lit[p.id]++; g.jaw = 1; g.shake = 1.1; g.crownOff = 1.3; const c = TC_COL[p.id]; FX.boom(x, y, 0.5); FX.sparks(x, y, 26, c[1], null, 0, 420); FX.ring(x, y, 150, c[0], 7, 0.6); Lumen.flash(c[0], 0.35); Sfx.play('tcLight', p.id ? 1.19 : 1); Sfx.play('tcRoar'); fxShake(0.4); hitStop(0.08); FX.word(g.lit[p.id] > 1 ? 'Both lit!' : 'One more!', x, y - 40, c[1], 24); for (const q of live) if (this.feet(q) < 14 * T) { q.vy = -430; q.vx = (q.id ? 1 : -1) * 260; q.stun = Math.max(q.stun, 0.3); q.onMover = null; q.offT = 0.2; } } }
+      for (const p of live) { const n = g.lit[p.id]; if (n > 1 || g.crownOff > 0) continue; const [x, y] = this.gem(p.id, n); if (Math.hypot(this.mid(p) - x, p.y + 13 - y) < 32) { g.litAt[p.id][n] = G.clock; g.lit[p.id]++; g.jaw = 1; g.shake = 1.1; g.crownOff = 1.3; const c = TC_COL[p.id]; FX.boom(x, y, 0.5); FX.sparks(x, y, 26, c[1], null, 0, 420); FX.ring(x, y, 150, c[0], 7, 0.6); Lumen.flash(c[0], 0.35); Sfx.play('tcLight', p.id ? 1.19 : 1); Sfx.play('tcRoar'); fxShake(0.4); hitStop(0.08); FX.word(g.lit[p.id] > 1 ? 'Both lit!' : 'One more!', x, y - 40, c[1], 24); for (const q of live) if (this.feet(q) < 14 * T) { q.vy = -430; q.vx = (q.id ? 1 : -1) * 260; q.stun = Math.max(q.stun, 0.3); q.onMover = null; q.offT = 0.2; } } }
       if (g.lit[0] > 1 && g.lit[1] > 1) { g.mode = 'calm'; g.t = 0; g.crown.off = true; g.waves = []; st.dawning = true; Sfx.play('roundWin'); HUD.chapter('Good morning!', 'Step onto its hands'); Lumen.look({ day: 1, dayCol: '#fff4dc', sunCol: '#fff0b8', rays: 0.55, mist: 0.06, lightTint: '#fff2cc', shadowTint: '#2a4a5a' }); for (const h of g.hands) { h.st = 'calm'; h.t = 0; } }
     }
     // shock waves along the floor
@@ -258,9 +258,17 @@ MODES.twocolors = {
     for (const q of st.pops) if (q.t > 0) { const u = q.t / 0.32, id = q.ch === 'u' ? 1 : 0; put(id, 0, q.x * T, q.y * T + (1 - u) * (1 - u) * 70, u); }
   },
   river(id, t) { Quill.bare(() => this.ribbon(id, t)); },
+  // the bed of a river: at(y, off) = the spot off px beside its middle at y. (Asked for thousands of times a frame, so its
+  // course, its slope and its bend are noted once, every 3 px, and read in between)
+  bed(id) {
+    const B = this._beds || (this._beds = []); if (B[id]) return B[id];
+    const X = y => TC.river(id, y), tilt = y => Math.atan((X(y - 6) - X(y + 6)) / 12), y0 = 19.5 * T - 420, n = Math.ceil((70 * T + 420 - y0) / 3) + 2, F = new Float64Array(n * 4);
+    for (let i = 0; i < n; i++) { const y = y0 + i * 3, d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); F.set([X(y), 1 / k, d / k, (tilt(y - 10) - tilt(y + 10)) / 20 * Math.cos(tilt(y))], i * 4); }
+    return (B[id] = (y, off) => { const v = clamp((y - y0) / 3, 0, n - 1.001), i = Math.floor(v) * 4, u = v - i / 4, w = 1 - u, k = F[i + 3] * w + F[i + 7] * u; if (off * k > 0.9) off = 0.9 / k; return [F[i] * w + F[i + 4] * u + (F[i + 1] * w + F[i + 5] * u) * off, y + (F[i + 2] * w + F[i + 6] * u) * off]; });
+  },
   ribbon(id, t) {
     // a ribbon of bright water that runs up, and breaks into foam where it comes over the top
-    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], K = { deep: d, mid: m, lite: l, foam: '#fbf3df', line: dd }, X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, tilt = y => Math.atan((X(y - 6) - X(y + 6)) / 12), bend = y => { const a = tilt(y); return (tilt(y - 10) - tilt(y + 10)) / 20 * Math.cos(a); }, at = (y, off) => { const [a1, b1] = nx(y), k = bend(y); if (off * k > 0.9) off = 0.9 / k; return [X(y) + a1 * off, y + b1 * off]; }, s0 = 9 * Math.ceil(a / 9);
+    const y0 = 70 * T, y1 = 19.5 * T, V = Cam.view(), a = Math.min(y0, V.y + V.h + 30), b = Math.max(y1, V.y - 30); if (a < b || V.x > 92 * T || V.x + V.w < 66 * T) return; const [m, l, d, dd] = TC_COL[id], K = { deep: d, mid: m, lite: l, foam: '#fbf3df', line: dd }, X = y => TC.river(id, y), nx = y => { const d = (X(y - 6) - X(y + 6)) / 12, k = Math.hypot(1, d); return [1 / k, d / k]; }, at = this.bed(id), s0 = 9 * Math.ceil(a / 9);
     QWater.stream(at, y => 45 * (1 + clamp((y - 60 * T) / 500, 0, 0.6)), Math.min(y0, s0), b, t, K);
     if (b <= y1 + 1) { const [ex, ey] = nx(y1), fx = X(y1); for (let i = 0; i < 15; i++) { const h = hash(i, 3 + id), k = (t * (0.6 + (h % 5) * 0.08) + i / 15) % 1, o = (i / 14 - 0.5) * 92; QWater.foam(fx + ex * o + k * (22 + h % 22), y1 + ey * o - Math.sin(k * 2.2) * 13 + k * k * 24, (13 + (h >>> 8) % 6) * (1 - k * 0.55), i, K, Math.min(1, k * 6) * Math.min(1, (1 - k) * 3), Math.sin(i + k) * 0.5); } }
   },
@@ -276,7 +284,7 @@ MODES.twocolors = {
     const G2 = TC.great; if (Cam.see(G2.x, G2.y, 220)) { const gr = st.great, sw = gr.on ? Math.sin((gr.t / gr.next) * Math.PI * 2 - 1.57) * 0.16 : Math.sin(t) * 0.03; const c0 = sp('corbel', 44, 50, 22, 4, c => art.corbel(c)); for (const x of [118.1, 130.6]) put(c0, x * T, G2.y - 108); put(sp('gbeam', 420, 60, 176, 20, c => { Brush.beam(c, -172, 0, 230, 0, 18, '#6f523c', 3); for (const x of [-12, 12]) { c.fillStyle = '#4b4743'; c.fillRect(x - 4, -10, 8, 20); } }), G2.x, G2.y - 118); ctx.save(); ctx.translate(G2.x, G2.y - 112); ctx.rotate(sw); blitSprite(sp('great', 190, 200, 95, 10, c => { c.translate(0, 108); art.bell(c, 3.5); }), 0, 0); ctx.restore(); if (gr.on) HUD.meter(G2.x, G2.y + 74, 84, gr.t / gr.next, '#ffe49a'); }
     Pickups.draw();
     // the rainbow
-    if (st.bow > 0) this.drawBow(st, t);
+    if (st.bow > 0 || Quill.scouting) this.drawBow(st, t);
     Pools.draw();
   },
   drawGiant(st, t) {
@@ -302,30 +310,50 @@ MODES.twocolors = {
     // the jaw: two rows of stone teeth
     const j = g.soft > 0 ? 0.24 * g.soft : g.jaw, my = y - 104; ctx.fillStyle = ink; if (g.soft > 0.3) { ctx.beginPath(); ctx.arc(X, my - 16, 62, 0.42, 2.72); ctx.arc(X, my - 40, 78, 2.3, 0.84, true); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,240,208,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, my - 14, 63, 0.5, 2.64); ctx.stroke(); }
     else { const gap = 34 * Math.min(1, j); rr(X - 66, my - 4, 132, 9 + gap, 6); ctx.fill(); if (j > 0.2) { const gr = ctx.createLinearGradient(0, my, 0, my + 9 + gap); gr.addColorStop(0, 'rgba(200,96,40,0.15)'); gr.addColorStop(1, 'rgba(230,140,62,0.75)'); ctx.fillStyle = gr; rr(X - 62, my, 124, 3 + gap, 4); ctx.fill(); } ctx.strokeStyle = ink; ctx.lineWidth = 1.6; for (let i = 0; i < 6; i++) { const x = X - 60 + i * 20.4, tooth = (yy, h) => { ctx.fillStyle = '#c3bfac'; rr(x, yy, 17, h, 2.5); ctx.fill(); ctx.fillStyle = 'rgba(60,48,50,0.35)'; ctx.fillRect(x + 1, yy + 1, 5, h - 2); rr(x, yy, 17, h, 2.5); ctx.stroke(); }; tooth(my - 4, 9 + (i % 2) * 2); if (j > 0.2) tooth(my - 4 + gap, 9); } if (j > 0.4) Lumen.lamp(X, my + 16, 150, '#f0c08a', 0.5 * j); }
-    // the stones on its crown
-    for (const id of [0, 1]) for (const n of [0, 1]) { const [gx, gy2] = this.gem(id, n), lit = g.lit[id] > n, now = g.lit[id] === n && g.mode === 'fight', m = TC_COL[id][0], x = gx + X - TC.giant, yy = gy2 + Math.sin(t * 2.4 + n + id) * 4; if (g.mode === 'sleep') continue; ctx.globalAlpha = clamp(g.eye, 0, 1) * (g.mode === 'lift' ? clamp(1 - g.t, 0, 1) : 1); if (!ctx.globalAlpha) { ctx.globalAlpha = 1; continue; } if (lit || now) { ctx.strokeStyle = Brush.a(TC_COL[id][1], lit ? 0.75 : 0.45 + 0.3 * Math.sin(t * 6)); ctx.lineWidth = 2.4; ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = i * 0.5236 + t * 0.25, r = 32 + (i & 1) * 4 + Math.sin(t * 5 + i) * 1.5; ctx.moveTo(x + Math.cos(a) * r, yy + Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * (r + (i & 1 ? 5 : 9)), yy + Math.sin(a) * (r + (i & 1 ? 5 : 9))); } ctx.stroke(); } blitSprite(this.sp('gem' + id + (lit ? 2 : now ? 1 : 0), 44, 58, 22, 29, c => TCart.gem(c, id, lit ? 2 : now ? 1 : 0)), x, yy); ctx.globalAlpha = 1; if (lit || now) Lumen.lamp(x, yy, lit ? 150 : 100, m, lit ? 0.7 : 0.4); }
+    // the crystals over its crown. One that has been hit is gone from the air: it drops into the band of stones round the head and
+    // glows there, out of everybody's way
+    for (const id of [0, 1]) for (const n of [0, 1]) {
+      if (g.mode === 'sleep') continue; const [gx, gy2] = this.gem(id, n), lit = g.lit[id] > n, now = g.lit[id] === n && g.mode === 'fight', m = TC_COL[id][0], x = gx + X - TC.giant, u = lit ? clamp((t - g.litAt[id][n]) / 0.42, 0, 1) : 0, slot = y - 283, yy = (gy2 + Math.sin(t * 2.4 + n + id) * 4) * (1 - u * u) + slot * u * u, k = 1 - 0.42 * u;
+      ctx.globalAlpha = lit ? 1 : clamp(g.eye, 0, 1); if (!ctx.globalAlpha) { ctx.globalAlpha = 1; continue; }
+      if (now) { ctx.strokeStyle = Brush.a(TC_COL[id][1], 0.45 + 0.3 * Math.sin(t * 6)); ctx.lineWidth = 2.4; ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = i * 0.5236 + t * 0.25, r = 32 + (i & 1) * 4 + Math.sin(t * 5 + i) * 1.5; ctx.moveTo(x + Math.cos(a) * r, yy + Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * (r + (i & 1 ? 5 : 9)), yy + Math.sin(a) * (r + (i & 1 ? 5 : 9))); } ctx.stroke(); }
+      ctx.save(); ctx.translate(x, yy); ctx.scale(k, k); blitSprite(this.sp('gem' + id + (lit ? 2 : now ? 1 : 0), 44, 58, 22, 29, c => TCart.gem(c, id, lit ? 2 : now ? 1 : 0)), 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+      if (lit || now) Lumen.lamp(x, yy, lit ? 90 : 100, m, lit ? 0.55 + 0.12 * Math.sin(t * 3 + n) : 0.4);
+    }
   },
   // a little rain cloud, fast asleep on the rainbow: jump over it or get wet
   nap(st, t) {
-    for (const q of st.naps) { const u = (q.x - TC.bow.x0) / (TC.bow.x1 - TC.bow.x0); if (st.bow < u + 0.03 || !Cam.see(q.x, TC.bowY(q.x), 80)) continue; q.sq = Math.max(0, q.sq - 0.02); const y = TC.bowY(q.x) + 4, a = Math.atan((TC.bowY(q.x + 8) - TC.bowY(q.x - 8)) / 16), br = 1 + 0.04 * Math.sin(t * 2.2 + q.i), wake = q.sq > 0;
+    for (const q of st.naps) { const u = (q.x - TC.bow.x0) / (TC.bow.x1 - TC.bow.x0); if (!Quill.scouting && st.bow < u + 0.03 || !Cam.see(q.x, TC.bowY(q.x), 80)) continue; q.sq = Math.max(0, q.sq - 0.02); const y = TC.bowY(q.x) + 4, a = Math.atan((TC.bowY(q.x + 8) - TC.bowY(q.x - 8)) / 16), br = 1 + 0.04 * Math.sin(t * 2.2 + q.i), wake = q.sq > 0;
       ctx.save(); ctx.translate(q.x, y); ctx.rotate(a * 0.75); ctx.scale((1 / br) * (1 + q.sq * 0.25), br * (1 - q.sq * 0.3)); blitSprite(this.sp('nap', 100, 70, 50, 58, c => { c.translate(0, -4); TCart.puff(c, 0, ['#c6ccd0', '#8f9ba6', '#5f6c78']); const r = Quill.raw(c); for (const x of [-15, 15]) { r.fillStyle = 'rgba(196,120,112,0.6)'; r.beginPath(); r.ellipse(x, -9, 5, 3.4, 0, 0, 6.3); r.fill(); } }), 0, 0);
       ctx.strokeStyle = ctx.fillStyle = '#231c24'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; for (const s of [-1, 1]) { ctx.beginPath(); if (wake) { ctx.arc(s * 9, -20, 4, 0, 6.3); ctx.fill(); } else { ctx.arc(s * 9, -21, 4.6, 0.3, 2.84); ctx.stroke(); } } ctx.beginPath(); ctx.arc(0, -11, wake ? 4 : 2.6 + Math.sin(t * 2.2 + q.i) * 0.9, 0, 6.3); ctx.fill(); ctx.restore();
       if (!wake) for (let i = 0; i < 2; i++) { const k = (t * 0.45 + i * 0.5 + q.i * 0.3) % 1; ctx.globalAlpha = Math.sin(k * 3.14) * 0.9; ctx.fillStyle = '#ffffff'; ctx.font = `800 ${11 + k * 9}px Rubik, sans-serif`; ctx.fillText('z', q.x + 22 + k * 20, y - 40 - k * 34); ctx.globalAlpha = 1; } }
   },
   puffs(x, y, w, seed) { blitSprite(this.sp('bank' + seed, w + 130, 200, w / 2 + 65, 140, c => TCart.bank(c, w, seed)), x, y + Math.sin(G.clock * 1.1) * 2); },
-  drawBow(st, t) {
-    const B = TC.bow, V = Cam.view(), end = B.x0 + (B.x1 - B.x0 - 54) * Math.min(1, st.bow * 1.02), n = 26, a = Math.floor(Math.max(B.x0 - 40, V.x - 40) / n) * n, b = Math.min(end, V.x + V.w + 40); if (b <= a) return; const cols = ['#c8503e', '#dc8a42', '#e4c263', '#8ba55c', '#5f9fa6', '#47699b', '#7a5f8c'];
-    if (!this.bowLen) { this.bowLen = {}; let s = 0; for (let x = Math.floor((B.x0 - 40) / n) * n; x < B.x1 + 60; x += n) { this.bowLen[x] = s; s += Math.hypot(n, TC.bowY(x + n) - TC.bowY(x)); } } const s0 = this.bowLen[a] || 0;
-    Quill.bare(() => {
-      ctx.save(); ctx.beginPath(); ctx.rect(a - 200, -2000, b - a + 400, TC.gy + 2004); ctx.clip();   // (it ends on the grass)
-      ctx.lineCap = 'butt'; const line = (o, wob = 0) => { ctx.beginPath(); for (let x = a; ; x += n) { const q = Math.min(b, x), d = (TC.bowY(q + 6) - TC.bowY(q)) / 6, k = Math.hypot(1, d), off = o + (wob ? Quill.n1(wob, q * 0.021) * 1.7 : 0); ctx.lineTo(q - d / k * off, TC.bowY(q) + off / k); if (x >= b) break; } };
-      ctx.globalAlpha = 0.2; line(34); ctx.strokeStyle = '#fdf4de'; ctx.lineWidth = 82; ctx.stroke(); ctx.globalAlpha = 0.93; cols.forEach((c, i) => { line(5 + i * 9, i + 2); ctx.strokeStyle = c; ctx.lineWidth = 10.4; ctx.stroke(); });
+  // The rainbow is a slide half a mile long. It is painted once, in pieces of `BW` px that are kept like the ground is (its broad
+  // brush strokes are far too many to paint in every frame), and only cut off where it still grows
+  BW: 312,
+  bowPiece(k) {
+    const B = TC.bow, n = 26, A = Math.floor((B.x0 - 40) / n) * n, x0 = A + k * this.BW, x1 = x0 + this.BW, last = B.x1 - 54, a = Math.max(A, x0 - 2 * n), b = Math.min(last, x1 + 2 * n), top = Math.floor(TC.bowY(x0 - 10)) - 34, h = Math.min(TC.gy + 4, Math.ceil(TC.bowY(x1 + 10)) + 130) - top;
+    if (!this.bowLen) { this.bowLen = {}; let s = 0; for (let x = A; x < B.x1 + 60; x += n) { this.bowLen[x] = s; s += Math.hypot(n, TC.bowY(x + n) - TC.bowY(x)); } } const s0 = this.bowLen[a] || 0;
+    const sp = this.sp('bow' + k, this.BW + 12, h, 6, 0, c => { c = Quill.raw(c); c.translate(-x0, -top); const cols = ['#c8503e', '#dc8a42', '#e4c263', '#8ba55c', '#5f9fa6', '#47699b', '#7a5f8c'];
+      c.lineCap = 'butt'; const line = (o, wob = 0) => { c.beginPath(); for (let x = a; ; x += n) { const q = Math.min(b, x), d = (TC.bowY(q + 6) - TC.bowY(q)) / 6, k = Math.hypot(1, d), off = o + (wob ? Quill.n1(wob, q * 0.021) * 1.7 : 0); c.lineTo(q - d / k * off, TC.bowY(q) + off / k); if (x >= b) break; } };
+      c.globalAlpha = 0.2; line(34); c.strokeStyle = '#fdf4de'; c.lineWidth = 82; c.stroke(); c.globalAlpha = 0.93; cols.forEach((col, i) => { line(5 + i * 9, i + 2); c.strokeStyle = col; c.lineWidth = 10.4; c.stroke(); });
       // dry brush: broken strokes of a lighter and a darker tone lie along every band
-      cols.forEach((c, i) => { for (const [o, col, w, al, dash] of [[-2, qMix(c, '#fff0cf', 0.5), 2.2, 0.75, [70, 34, 26, 58, 120, 40]], [2.4, qMix(c, '#2a1c28', 0.34), 2.6, 0.55, [44, 60, 96, 30, 18, 70]], [0.6, qMix(c, '#fff0cf', 0.28), 1.2, 0.8, [16, 22, 52, 44]]]) { line(5 + i * 9 + o, i + 2); ctx.setLineDash(dash); ctx.lineDashOffset = s0 + i * 71 + o * 13; ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } }); ctx.setLineDash([]);
-      ctx.globalAlpha = 0.85; line(64.6, 9); ctx.strokeStyle = '#33232e'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; line(0, 2); ctx.strokeStyle = '#33232e'; ctx.lineWidth = 4.4; ctx.stroke(); line(1.4, 2); ctx.strokeStyle = '#fdf4de'; ctx.lineWidth = 2.4; ctx.stroke();
-      for (let i = 0; i < 26; i++) { const h = hash(i, 77), x = a + ((h % 1000) / 1000 * (b - a)), y = TC.bowY(x) + 8 + (h >>> 10) % 54; ctx.fillStyle = `rgba(255,248,226,${0.3 + 0.5 * Math.max(0, Math.sin(t * 3 + i))})`; circle(x, y, 1.2 + (h >>> 18) % 3 * 0.7); ctx.fill(); } ctx.restore();
+      cols.forEach((col, i) => { for (const [o, ink, w, al, dash] of [[-2, qMix(col, '#fff0cf', 0.5), 2.2, 0.75, [70, 34, 26, 58, 120, 40]], [2.4, qMix(col, '#2a1c28', 0.34), 2.6, 0.55, [44, 60, 96, 30, 18, 70]], [0.6, qMix(col, '#fff0cf', 0.28), 1.2, 0.8, [16, 22, 52, 44]]]) { line(5 + i * 9 + o, i + 2); c.setLineDash(dash); c.lineDashOffset = s0 + i * 71 + o * 13; c.globalAlpha = al; c.strokeStyle = ink; c.lineWidth = w; c.stroke(); } }); c.setLineDash([]);
+      c.globalAlpha = 0.85; line(64.6, 9); c.strokeStyle = '#33232e'; c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; line(0, 2); c.strokeStyle = '#33232e'; c.lineWidth = 4.4; c.stroke(); line(1.4, 2); c.strokeStyle = '#fdf4de'; c.lineWidth = 2.4; c.stroke();
+    }); return { sp, x0, x1, top };
+  },
+  drawBow(st, t) {
+    const B = TC.bow, V = Cam.view(), grown = Quill.scouting ? 1 : st.bow, end = B.x0 + (B.x1 - B.x0 - 54) * Math.min(1, grown * 1.02), A = Math.floor((B.x0 - 40) / 26) * 26, a = Math.max(A, V.x - 40), b = Math.min(end, V.x + V.w + 40); if (b <= a) return;
+    // the pieces meet on whole pixels of the screen, so no seam shows
+    Quill.bare(() => { const m = ctx.getTransform(), sm = ctx.imageSmoothingEnabled; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
+    for (let k = Math.floor((a - A) / this.BW); k <= Math.floor((b - A) / this.BW); k++) {
+      const { sp, x0, x1, top } = this.bowPiece(k); if (sp === Quill.none) continue; const s2 = _spriteScale * sp.k, l = Math.round(m.a * x0 + m.e), r = Math.round(m.a * Math.min(x1, b) + m.e); if (r <= l) continue;
+      ctx.drawImage(sp, sp.px + ((l - m.e) / m.a - x0) * s2, 0, (r - l) / m.a * s2, sp.height, l, m.d * top + m.f, r - l, sp.height / s2 * m.d);
+    }
+    ctx.setTransform(m); ctx.imageSmoothingEnabled = sm;
+    for (let i = 0; i < 26; i++) { const h = hash(i, 77), x = a + ((h % 1000) / 1000 * (b - a)), y = TC.bowY(x) + 8 + (h >>> 10) % 54; ctx.fillStyle = `rgba(255,248,226,${0.3 + 0.5 * Math.max(0, Math.sin(t * 3 + i))})`; circle(x, y, 1.2 + (h >>> 18) % 3 * 0.7); ctx.fill(); }
     });
-    this.puffs(B.x0 + 4, TC.bowY(B.x0) + 112, 130, 5); if (st.bow >= 1) this.puffs(B.x1 - 34, TC.gy - 19, 200, 9); this.nap(st, t);
+    this.puffs(B.x0 + 4, TC.bowY(B.x0) + 112, 130, 5); if (grown >= 1) this.puffs(B.x1 - 34, TC.gy - 19, 200, 9); this.nap(st, t);
     if (st.bow < 1 && !Quill.scouting) { FX.sparks(end, TC.bowY(end), 3, '#ffffff', null, 0, 240); Lumen.lamp(end, TC.bowY(end), 220, '#fff0c8', 0.8); }
   },
   drawTop() {

@@ -26,44 +26,55 @@
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), keepN: 4, job: null, _t: 0, _warmed: {}, _up: new Set(),
+  cache: new Map(), keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
   def(name) { return Quill.on() && SCENES[name + '*'] || SCENES[name]; },
   key(name) { return name + '|' + (Quill.on() ? 'Q' : '') + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
   pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); Quill.whole(() => paint(c)); return cv; },
-  // the painted scene, ready to draw (the four used last are kept)
+  // the painted scene, ready to draw (the ones used last are kept: four, or ten on a PC with memory for them)
   get(name) {
-    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name);
+    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name); this.last = name;
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
+    if (Painters.on && Quill.on() && this.sent(n)) return n.b;
     if (Quill.opens) { this.job = n; let done = false; do done = n.steps.next().done; while (!done && !Quill.over()); if (done) return this.finish(n); Quill.waits(); return n.b; } // (a drawn level that opens: a layer or two a frame)
     while (!n.steps.next().done);
     return this.finish(n);
   },
-  begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, steps: this.build(b, S, b.sc) }; },
+  begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, parts: null, steps: this.build(b, S, b.sc) }; },
   finish(n) {
     if (this.job === n) this.job = null;
-    while (this.cache.size >= this.keepN) this.cache.delete(this.cache.keys().next().value);
+    if (!Pictures.more(this.cache.size, this.keepN)) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(n.k, n.b); return n.b;
   },
-  *build(b, S, sc) {
-    b.sky = this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11)));
-    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21); yield; for (let i = 0; i < (q.n || 6); i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62; b.clouds.push({ x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)) }); } }
-    const mk = (L, i) => {
-      const w = Math.round(W * (L.w || 1.5)), up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
+  *build(b, S, sc) { for (const p of this.parts(b, S, sc)) { p.set(p.make()); if (p.rest) yield; } },
+  // the pictures a scene is made of, from far to near: make() paints one, set(cv) puts it in its place. b gets all its places at once
+  parts(b, S, sc) {
+    const parts = [{ id: 'sky', make: () => this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), set: cv => { b.sky = cv; }, rest: true }], none = b.sky = Quill.none;
+    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21), n = q.n || 6; for (let i = 0; i < n; i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62, o = { x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: none }; b.clouds.push(o); parts.push({ id: 'cloud' + i, make: () => this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)), set: cv => { o.cv = cv; }, rest: i === n - 1 }); } }
+    const mk = (L, i, w) => {
+      const up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
       let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); const R = Brush.rng(101 + i * 37); L.paint(c, w, H, R, (x, half, fn) => Brush.wrap(w, x, half, fn, R)); });
       if (L.blur) cv = Brush.blur(cv, L.blur * res);
-      return { L, w, cv };
+      return cv;
     };
-    for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { yield; out.push(mk(list[i], i + n)); }
+    for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { const L = list[i], o = { L, w: Math.round(W * (L.w || 1.5)), cv: none }; out.push(o); parts.push({ id: (n ? 'front' : 'layer') + i, make: () => mk(L, i + n, o.w), set: cv => { o.cv = Pictures.still(cv); }, rest: true }); }
+    return parts;
+  },
+  // A hand-drawn level: the painters in the background (js/painters.js) paint its scenes. True while they are at it (what is
+  // there already shows), false if the page has to do it
+  sent(n) {
+    if (!n.parts) { n.parts = this.parts(n.b = Object.assign(n.b, { clouds: [], layers: [], front: [] }), n.b.S, n.b.sc); }
+    for (const p of n.parts) if (!p.there) { const cv = Painters.ask('B|' + n.k + '|' + p.id, p.make); if (cv === false) { this.job = null; return false; } if (cv !== true) { p.set(cv); p.there = true; } }
+    if (n.parts.every(p => p.there)) this.finish(n); else this.job = n; return true;
   },
   // A level that goes from scene to scene lists them in the order they come (def.scenes: ['reef', 'kelp', 'trench']): while
   // one is up, the one after it and the one before it are painted, a layer every few frames, so walking into it never hitches
   warm() {
     const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title') return;
-    if (this.job) { if (++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
+    if (this.job) { if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
@@ -78,18 +89,19 @@ const Backdrop = {
   },
   strip(q) {
     const { s, ox, oy } = this.spot(q.L.par, q.w), y = H - H * s + oy, x0 = W / 2 + (ox - W / 2) * s, up = q.L.tall || 0;
-    const m = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    const m = ctx.imageSmoothingEnabled, was = ctx.imageSmoothingQuality; ctx.imageSmoothingEnabled = true; if (q.L.blur) ctx.imageSmoothingQuality = 'low'; // (nothing to sharpen in a blurred one)
     for (let x = x0; x < W; x += q.w * s) if (x + q.w * s > 0) ctx.drawImage(q.cv, x, y - up * s, q.w * s + 0.6, (H + up) * s);
     if (oy < 0 && q.L.below) { ctx.fillStyle = q.L.below; ctx.fillRect(0, y + H * s - 1, W, -oy + 2); }
-    ctx.imageSmoothingEnabled = m;
+    ctx.imageSmoothingEnabled = m; ctx.imageSmoothingQuality = was;
   },
   draw(name) {
     const b = this.get(name), t = reduceMotion ? 0 : G.clock, S = b.S;
+    if (b.sky === Quill.none) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } // (still being painted)
     ctx.drawImage(b.sky, 0, 0, W, H);
     for (const q of b.clouds) { const span = W + 400, x = ((q.x + t * q.v - (G.camX || 0) * q.par) % span + span) % span - 200, up = this.spot(q.par, 1e6).oy; ctx.drawImage(q.cv, x - q.w / 2, q.y - q.h * 0.94 + up, q.w, q.h); }
     if (S.liveSky) { ctx.save(); S.liveSky(t); ctx.restore(); }
     const at = k => (x, y) => { const q = b.layers[k], { s, ox, oy } = this.spot(q.L.par, q.w); let X = W / 2 + (((x + ox) % q.w + q.w) % q.w - W / 2) * s; if (X > W + 160) X -= q.w * s; return { x: X, y: H + (y - H) * s + oy, s, on: X > -160 && X < W + 160 }; };
-    b.layers.forEach((q, k) => { this.strip(q); if (S.live) { ctx.save(); S.live(t, k, at(k)); ctx.restore(); } });
+    b.layers.forEach((q, k) => { if (q.cv === Quill.none) return; this.strip(q); if (S.live) { ctx.save(); S.live(t, k, at(k)); ctx.restore(); } });
   },
   // what a drawn scene paints only later in the level, such as the sky of another hour (Quill.ahead asks for it early)
   soon() { const n = this.pick(), S = n && this.def(n); if (!S || G.lmode && G.lmode.backdrop) return; if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); },
@@ -100,7 +112,9 @@ const Backdrop = {
     const b = this.get(n); for (const q of b.front) this.strip(q);
   },
 };
-LOST.push(() => { Backdrop.cache.clear(); Backdrop.job = null; Backdrop._warmed = {}; });
+KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = null; });
+LOST.push(() => { Backdrop._warmed = {}; });
+Pictures.stores.push(() => { let n = 0; for (const b of Backdrop.cache.values()) for (const p of [{ cv: b.sky }, ...b.layers, ...b.front, ...b.clouds]) if (p.cv) n += p.cv.width * p.cv.height; return n; });
 
 /* ---------- little moving things for live() ---------- */
 const BackLife = {
