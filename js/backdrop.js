@@ -20,7 +20,8 @@
    (skyTop, skyBot, hillFar, hillNear) as rolling, wooded land. theme.scene: 'old' keeps the backdrop from before.
    A level whose mode has a backdrop() hook paints its own: it may call Backdrop.draw('name') inside it.
    A level that goes from scene to scene lists them in order in def.scenes: ['a', 'b', 'c'], and the next one is then
-   painted ahead of time. */
+   painted ahead of time. With def.scenesInTurn: true (5-3, 5-4: six or seven of them) the painters in the background leave the
+   later scenes until then too, so that they don't all lie ready at once. */
 'use strict';
 
 const SCENES = {};
@@ -84,7 +85,6 @@ const Backdrop = {
     if (this.job) { const J = this.job; if ((J.warm || J.parts) && Painters.on) { if (this.sent(J, true)) return; this.job = this.begin(J.name, J.k); } if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
-      if (k && Painters.on && Quill.on() && (!Painters.listed || Painters.tasks.has('B|' + k + '|sky'))) continue; // (the painters in the background have it on their list)
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
       this._warmed[k] = performance.now(); this.job = Object.assign(this.begin(n, k), { warm: n }); return;   // (by the painters in the background, or here if they don't know it)
     }
