@@ -28,7 +28,9 @@ const SIEGEA = {
     const far = Painters.ask('L|siege' + id, make, null, how === 'soon'); if (far === true ? how !== 'now' : !far && how === 'soon') return null;
     cv = Pictures.still(far && far !== true ? far : make()); this.fulls.set(id, cv); return cv;
   },
-  build(b, how) { if (!b.full && (b.full = this.full(b, how))) { b.box = this.box(b); if (b.redo) { b.redo = false; const late = new Set(b.ops.flatMap(o => (o.c ? o.c.stones : [o.s]))), d = this.own(b); for (const s of b.stones) { s.ck = false; if (!s.on && !late.has(s)) this.cut(d, b, s); } } } return b.full; },
+  build(b, how) { if (!b.full && (b.full = this.full(b, how))) { b.box = this.box(b); if (b.redo) { b.redo = false; const late = new Set(b.ops.flatMap(o => (o.c ? o.c.stones : [o.s]))), d = this.own(b); for (const s of b.stones) { s.ck = false; if (!s.on && !late.has(s)) this.cut(d, b, s); } for (const C of RUIN.chunks) if (C.b === b && C.cut) { const c = this.piece(b, C, b.full); for (const s of C.cut.gone) this.cut(c, b, s); } } } return b.full; },
+  // the picture of a part that breaks off in one piece, taken out of the building's
+  piece(b, C, from) { const k = this.K, { x, y, w, h } = C.cut, B = b.box, cv = C.pic = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * k)); cv.height = Math.max(1, Math.ceil(h * k)); const c = cv.getContext('2d'); c.drawImage(from, -(x - B.x) * k, -(y - B.y) * k); c.scale(k, k); c.translate(-x, -y); return c; },
   // the picture of its own that a building gets with the first stone it loses
   own(b) { if (!b.cur) { b.cur = this.mk(b); const c = b.cur.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b.full, 0, 0); c.restore(); } b.dark = true; return b.cur.getContext('2d'); },
   // each stone lies in its own rectangle (js/levels/world7/siege-stone.js), so that it can be knocked out by itself
@@ -98,8 +100,8 @@ const SIEGEA = {
   // brings a building's picture up to date with what was knocked out
   sync(b) {
     if (!this.build(b, b.ops.length ? 'now' : '')) return; if (b.ops.length) {
-      const c = this.own(b), k = this.K, B = b.box; for (const o of b.ops) {
-        if (o.c) { const C = o.c, x0 = C.x0 + C.ox - b.x - 14, y0 = C.y0 + C.oy - b.y - 26, w = C.x1 - C.x0 + 28, h = C.y1 - C.y0 + 26; const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * k)); cv.height = Math.max(1, Math.ceil(h * k)); cv.getContext('2d').drawImage(b.cur, -(x0 - B.x) * k, -(y0 - B.y) * k); C.pic = cv; C.px = x0 + b.x - C.ox; C.py = y0 + b.y - C.oy; for (const s of C.stones) this.cut(c, b, s, true); }
+      const c = this.own(b); for (const o of b.ops) {
+        if (o.c) { const C = o.c, x0 = C.x0 + C.ox - b.x - 14, y0 = C.y0 + C.oy - b.y - 26, w = C.x1 - C.x0 + 28, h = C.y1 - C.y0 + 26; C.cut = { x: x0, y: y0, w, h, gone: b.stones.filter(s => !s.on && !C.stones.includes(s)) }; this.piece(b, C, b.cur); C.px = x0 + b.x - C.ox; C.py = y0 + b.y - C.oy; for (const s of C.stones) this.cut(c, b, s, true); }
         else this.cut(c, b, o.s);
       } b.ops.length = 0;
     }
