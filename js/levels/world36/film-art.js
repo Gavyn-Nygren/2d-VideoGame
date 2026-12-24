@@ -22,10 +22,14 @@ const FILM = (() => {
   A.add = (key, box, paint, k = 1.2) => { P0[key] = { box, paint, k }; };
   const pen = A.pen = (key, box, paint, k = 1.2) => { P0[key] = { box, paint, k, pen: true }; };
   A.pure = (c, fn) => { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } };
+  // Pictures with words on them. Put down the other way round (flip) their words would read backwards, so each has a second picture
+  // with a '<' behind its name, whose words are in mirror writing. FILM.face(key, flip) says which of the two; FILM.put sees to it itself
+  const WORDS = new Set(['boss', 'op', 'camera', 'slate', 'copter', 'strut', 'wtank', 'cact0', 'cact1', 'cact2', 'carF0', 'carF1']);
+  A.face = (key, flip) => { if (!flip || !WORDS.has(key)) return key; const q = P0[key], to = key + '<'; if (!P0[to]) P0[to] = Object.assign({}, q, { paint(c, t) { FPEN.turned = true; try { q.paint(c, t); } finally { FPEN.turned = false; } } }); return to; };
   // (A.small: painted at that part of its size, for the cards on the World 36 page)
   const picture = (key, m) => { const q = P0[key], [l, u, r, b] = q.box; return artSprite((m === 1 ? 'fi-' : 'fs-') + key, (r - l) * m, (b - u) * m, -l * m, -u * m, c => { if (m !== 1) c.scale(m, m); if (q.pen) return A.pure(c, g => { g.lineCap = g.lineJoin = 'round'; q.paint(g); }); c.lineCap = c.lineJoin = 'round'; q.paint(c, TAG); }, m === 1 ? q.k : 1); };
   A.small = 0; A.sprite = key => picture(key, 1);
-  A.put = (key, x, y, o = {}) => { const m = A.small || 1, sp = picture(key, m); if (m === 1 && !o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1) / m, (o.s || 1) * (o.sy || 1) / m); blitSprite(sp, 0, 0); ctx.restore(); };
+  A.put = (key, x, y, o = {}) => { const m = A.small || 1, sp = picture(o.flip ? A.face(key, true) : key, m); if (m === 1 && !o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1) / m, (o.s || 1) * (o.sy || 1) / m); blitSprite(sp, 0, 0); ctx.restore(); };
 
   // A word that pops up in a level whose picture moves fast (pop). It is wholly in the picture and stands still in it (ride, called
   // after every move of the camera), or it would fly off behind the cars. It keeps off the button tags of the two heroes (tips: the

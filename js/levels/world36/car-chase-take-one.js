@@ -143,8 +143,10 @@ MODES.takeone = {
     const gate = st.ob.some(o => o.t === 'gate' && !o.by[h.id] && o.x0 - h.x > -190 && o.x0 - h.x < 560); if (gate) h.buf = 0;
     if (h.on) {
       if (h.buf > 0) { h.buf = 0; h.on = false; h.vy = Math.min(h.vy, 40) * 0.5 - CH.hop; h.tilt = 0; Sfx.play('chHop'); FX.dust(...CH.at(h.x - 50, h.z, h.y), -1, 5, 'rgba(255,244,220,0.8)'); }
-      else { const by = h.y + h.vy * dt + CH.g * dt * dt; if (G1 > by + 0.6) { h.on = false; h.vy += CH.g * dt; } else { h.vy = g0 < 9e4 ? clamp((G1 - h.y) / dt, -420, 420) : h.vy; h.y = G1; } }
+      else { const by = h.y + h.vy * dt + CH.g * dt * dt; if (G1 > by + 0.6) { h.on = false; h.vy += CH.g * dt; h.late = CH.gap(h.x) ? 0.09 + Math.min(4, st.tries) * 0.05 : 0; } else { h.vy = g0 < 9e4 ? clamp((G1 - h.y) / dt, -420, 420) : h.vy; h.y = G1; } }
     }
+    // a moment too late over the edge of a roof still counts, and more so after every retake: two late people came no further here
+    if (!h.on && h.late > 0) { h.late -= dt; if (h.buf > 0) { h.buf = h.late = 0; h.vy = -CH.hop * 1.06; Sfx.play('chHop'); } }
     if (!h.on) {
       h.vy += CH.g * dt; h.y += h.vy * dt; if (!gate) h.tilt = Math.max(0, h.tilt - dt * 7);
       if (h.y >= G1 && (h.y - G1 < 46 || h.vy * dt + 46 > h.y - G1)) { const v = h.vy; h.y = G1; h.on = true; h.vy = 0; h.land = clamp(v / 700, 0.25, 1); Sfx.play('chLand', h.land); const [X, Y] = CH.at(h.x, h.z, h.y); FX.dust(X, Y, 1, 4 + (v / 160 | 0), 'rgba(255,240,214,0.8)'); if (v > 640) { FX.sparks(X - 40, Y - 6, 7, '#ffd890', Math.PI, 0.5, 320); Cam.kick(0, 5); } }
@@ -294,7 +296,7 @@ Object.assign(MODES.takeone, {
   // every picture of the chase, so that the painters in the background have them ready before they are needed
   pictures() {
     const st = G.mst, S = k => FILM.sprite(k), n = (k, m) => { for (let i = 0; i < m; i++) S(k + i); }; for (const k of G.level.def.scenes) Backdrop.get(k); for (let i = 19; i < 27; i++) this.hillPiece(i);
-    for (const k of ['swall', 'sfloor', 'chcloth', 'belt0', 'belt1', 'bframe', 'broller', 'drum', 'gridlamps', 'wall0', 'op', 'boss', 'slate', 'sparky', 'lamp', 'boom', 'carB0', 'carF0', 'carB1', 'carF1', 'cwheel', 'belly', 'vanS', 'vanB', 'vanF0', 'idol', 'mag0', 'mag1a', 'mag1b', 'star', 'wall9']) S(k);
+    for (const k of ['swall', 'sfloor', 'chcloth', 'belt0', 'belt1', 'bframe', 'broller', 'drum', 'gridlamps', 'wall0', 'op', 'boss', 'slate', 'sparky', 'lamp', 'boom', 'carB0', 'carF0', 'carB1', 'carF1', 'cwheel', 'belly', 'vanS', 'vanB', 'vanF0', 'idol', 'mag0', 'mag1a', 'mag1b', 'star', 'wall9', 'plinth']) S(k); for (const k of ['op', 'strut', 'carF0', 'carF1']) S(FILM.face(k, true));
     n('lady', 6); for (const k of ['strut', 'tree0', 'tree1', 'hedge', 'lampp', 'wirep', 'tub', 'postbox', 'chrope']) S(k); for (let i = 0; i < 8; i++) for (const m of 'ab') { S('peep' + i + m); S('fan' + i + m); }
     { const D = []; for (const o of st.ob) this.item(st, Object.assign({}, o, { holes: [] }), 0, D); for (const [, f] of D) f(); } for (const k of FILM.bitKeys) S(k);
     for (const k of ['tunw', 'tunend', 'tunsign', 'dockwater', 'liner', 'tug', 'shed0', 'shed1', 'dcrane', 'quay0', 'quay1', 'quay2', 'quayR', 'quayRL', 'river', 'btower', 'leafL', 'leafR', 'transport', 'bollard', 'vanF1', 'vanF2', 'vanF3', 'chute0', 'chute1']) S(k); for (const [k, x] of this.QUAY) if (k === 'stack') this.stack(x);
@@ -383,7 +385,7 @@ Object.assign(MODES.takeone, {
   /* ----- everything that stands or drives on it, far things first ----- */
   things(st, t, V) {
     const L = V.x - 360, R = V.x + V.w + 360, D = []; for (const o of st.ob) { if (o.x < L - 400 || o.x > R + 400) continue; if (o.hit && o.f && o.t !== 'glass') continue; if (o.th && !o.air) continue; this.item(st, o, t, D); }
-    for (const s of st.so) if (s.x > L && s.x < R && !(s.got > 0.24)) D.push([s.z, () => this.star(st, s, t)]); if (st.van.x < R + 100 && st.flow !== 'show') D.push([st.mag > 1.3 || st.flow === 'leap' ? 1.05 : st.van.z, () => this.van(st, t)]); for (const h of st.P) if (!(h.out && h.out < 1.15 && h.y > CH.road(h.x) + 400)) D.push([h.z + 0.001, () => this.paintCar(st, h, t)]);
+    for (const s of st.so) if (s.x > L && s.x < R && !(s.got > 0.24)) D.push([s.z, () => this.star(st, s, t)]); if (st.van.x < R + 100 && st.flow !== 'show') D.push([st.mag > 1.3 || st.flow === 'leap' ? 1.05 : st.van.z, () => this.van(st, t)]); for (const h of st.P) if (!(h.out && h.out < 1.15 && h.y > CH.road(h.x) + 400)) { D.push([h.z + 0.001, () => this.paintCar(st, h, t)]); const q = this.behindWhat(st, h); if (q) D.push([q[0], () => this.paintCar(st, h, t, q[1])]); }
     D.sort((a, b) => a[0] - b[0]); for (const [, f] of D) f();
   },
   star(st, s, t) { const c = Quill.raw(ctx), [x, y] = CH.at(s.x, s.z, CH.road(s.x) - s.up - s.h), q = s.got ? (s.got += 0.016) / 0.24 : 0; c.save(); c.translate(x, y - q * 26 + Math.sin(t * 3 + s.x) * 4); c.scale((1 + q * 0.5) * (0.62 + 0.38 * Math.abs(Math.cos(t * 2.4 + s.x * 0.01))), 1 + q * 0.5); c.globalAlpha = Math.max(0, 1 - q); FILM.put('star', 0, 0); c.restore(); void st; },
@@ -423,15 +425,21 @@ Object.assign(MODES.takeone, {
   },
 
   /* ----- the cars ----- */
-  paintCar(st, h, t) {
-    const c = Quill.raw(ctx), put = FILM.put, show = st.flow === 'show', [x0, y0] = show ? [h.px, h.py] : CH.at(h.x, h.z, h.y), s = show ? h.sc : 0.94 + h.z * 0.16, g = show || st.flow === 'leap' ? 0 : CH.gap(h.x) ? 0 : CH.road(h.x) - CH.up(h.x, h.z) - h.y; if (!show && st.flow === 'drive' && !CH.gap(h.x) && !h.out) this.shadow(x0 + 6, y0 + g, 112 * s * (1 - clamp(g / 700, 0, 0.5)), 15 * s, 0.42 - clamp(g / 900, 0, 0.24));
-    if (h.safe > 0 && h.stun <= 0 && !h.out && Math.sin(t * 34) > 0.5) c.globalAlpha = 0.72; c.save(); c.translate(x0, y0); if (h.chute) { c.rotate(Math.sin(t * 2.4) * 0.09); put('chute' + h.id, 0, 0); }
+  // Whoever is behind the van or a cable car still shows through it, faintly, or that player would lose sight of the own car.
+  // [how far in front it stands, how much of it shows] of the thing that hides h, eased in and out
+  behindWhat(st, h) {
+    let z = -1; const v = st.van, [X] = CH.at(h.x, h.z, h.y), hid = (x, z0, y) => { const [q] = CH.at(x, z0, y); return z0 > h.z && Math.abs(q - X + 6) < 138; }; if (!h.out && st.flow === 'drive') { if (st.mag <= 1.3 && v.k < 3 && hid(v.x, v.z, v.y)) z = v.z; for (const o of st.ob) if ((o.t === 'cable' || o.t === 'mixer') && !o.hit && Math.abs(o.x - h.x) < 300 && hid(o.x, o.z, CH.road(o.x))) z = Math.max(z, o.z); }
+    if (z >= 0) h.cz = z; h.cov = clamp((h.cov || 0) + (z >= 0 ? 0.09 : -0.12), 0, 1); return h.cov > 0 ? [h.cz + 0.0005, h.cov * 0.62] : null;
+  },
+  paintCar(st, h, t, faint = 0) {
+    const c = Quill.raw(ctx), put = FILM.put, show = st.flow === 'show', [x0, y0] = show ? [h.px, h.py] : CH.at(h.x, h.z, h.y), s = show ? h.sc : 0.94 + h.z * 0.16, g = show || st.flow === 'leap' ? 0 : CH.gap(h.x) ? 0 : CH.road(h.x) - CH.up(h.x, h.z) - h.y; if (!faint && !show && st.flow === 'drive' && !CH.gap(h.x) && !h.out) this.shadow(x0 + 6, y0 + g, 112 * s * (1 - clamp(g / 700, 0, 0.5)), 15 * s, 0.42 - clamp(g / 900, 0, 0.24));
+    if (faint) c.globalAlpha = faint; else if (h.safe > 0 && h.stun <= 0 && !h.out && Math.sin(t * 34) > 0.5) c.globalAlpha = 0.72; c.save(); c.translate(x0, y0); if (h.chute) { c.rotate(Math.sin(t * 2.4) * 0.09); put('chute' + h.id, 0, 0); }
     c.scale(s, s); const sq = h.land * 0.12, sp = h.spin > 0 ? Math.cos(h.spin * 6.283) : 1; c.rotate(h.slope + (h.stun > 0 ? Math.sin(t * 30) * 0.05 : 0)); c.scale((sp >= 0 ? Math.max(0.24, sp) : Math.min(-0.24, sp)) * (show && h.id ? -1 : 1), 1); const T = h.tilt, lift = T * 30, bob = h.on ? Math.sin(t * 31 + h.id * 2) * 1.1 : -5, W2 = (x, y, q) => put('cwheel', x, y, { rot: h.wh % 6.283, s: q });
     // the far wheels stay down; the near ones come up when it leans
     if (T > 0.05) { for (const x of [-52, 64]) W2(x, -20, 0.92); c.save(); c.translate(0, -lift * 0.5); put('belly', 2, 0, { sy: 0.4 + T * 0.7 }); c.restore(); } else for (const x of [-50, 66]) { c.fillStyle = '#1d171c'; c.beginPath(); c.ellipse(x, -22, 17, 17, 0, 0, 6.3); c.fill(); }
     c.save(); c.translate(0, -lift + bob + sq * 40); c.scale(1 + sq, (1 - sq) * (1 - T * 0.1)); put('carB' + h.id, 0, 0); h.pals.forEach((k, i) => this.pal(k, -82 + i * 15, -64 - (i & 1) * 9 + Math.sin(t * 17 + i * 2) * 2, t));
-    { const p = G.players[h.id], w = Math.sin(t * 19 + h.id) * 1.4, won = show && st.end > 2.7, air = !h.on, y = won ? -78 - Math.abs(Math.sin(st.end * 5 + h.id)) * 14 : -41; p.hide = false; Lens.hero(h.id, won ? 0 : -8, y, { s: 2, face: 1, vx: 0, vy: 0, air: won, hands: won ? [[-13, -30], [14, -31]] : h.stun > 0 ? [[-13, -28], [14, -28]] : [[13, -14 + w], [21, -17 - w]], mood: won ? 'happy' : h.chute ? 'scared' : h.stun > 0 ? '' : air ? 'wow' : h.smash > 0.3 ? 'happy' : T > 0.3 ? 'scared' : 'fierce', stun: h.stun > 0.05, rot: won ? 0 : clamp(-h.vz * 0.05, -0.1, 0.1) }); p.hide = true; }
-    put('carF' + h.id, 0, 0); c.restore(); for (const x of [-58, 58]) W2(x, -19 - lift * 1.15, 1);
+    { const p = G.players[h.id], w = Math.sin(t * 19 + h.id) * 1.4, won = show && st.end > 2.7, air = !h.on, y = won ? -50 - Math.abs(Math.sin(st.end * 5 + h.id)) * 40 : -41; p.hide = false; Lens.hero(h.id, won ? 0 : -8, y, { s: 2, face: 1, vx: 0, vy: 0, air: won, hands: won ? [[-13, -30], [14, -31]] : h.stun > 0 ? [[-13, -28], [14, -28]] : [[13, -14 + w], [21, -17 - w]], mood: won ? 'happy' : h.chute ? 'scared' : h.stun > 0 ? '' : air ? 'wow' : h.smash > 0.3 ? 'happy' : T > 0.3 ? 'scared' : 'fierce', stun: h.stun > 0.05, rot: won ? 0 : clamp(-h.vz * 0.05, -0.1, 0.1) }); p.hide = true; }
+    put(FILM.face('carF' + h.id, (sp < 0) !== !!(show && h.id)), 0, 0); c.restore(); for (const x of [-58, 58]) W2(x, -19 - lift * 1.15, 1); if (faint) { c.restore(); c.globalAlpha = 1; return; }
     if (h.on && !show && st.v > 300) for (let i = 0; i < 3; i++) { const q = (t * 4 + i * 0.33) % 1; c.globalAlpha = 0.34 * (1 - q); c.drawImage(softPuff('rgba(196,180,162,0.9)'), -128 - q * 80, -34 - q * 22 - i * 4, 34 + q * 34, 26 + q * 26); } c.restore(); c.globalAlpha = 1; if (st.part === 4 || st.part === 1 && st.X > CH.TUN[0] - 300 || st.part === 2 && st.X < CH.TUN[1]) { FILM.beam(x0 + 104 * s, y0 - 40 * s, h.slope + 0.05, 420, '#fff0b8', 0.2, 0.22); Lumen.lamp(x0 + 170, y0 - 20, 210, '#ffe9b0', 0.55); }
   },
   // who came along for the ride
@@ -469,7 +477,7 @@ Object.assign(MODES.takeone, {
     for (const a of [-1, 1]) FILM.beam(X + a * 740, Y - 900, 1.571 + a * (0.56 + Math.sin(t * 0.9 + a) * 0.1), 1250, '#fff2d0', 0.13, 0.18); Lumen.mark(); if (e > 1.45) { for (const h of [...st.P].sort((a, b) => b.id - a.id)) this.paintCar(st, h, t); }
     // the reel comes down between them, and the magpies hang from the cords of the curtain
     if (e > 2) {
-      const u = clamp((e - 2) / 0.9, 0, 1), y = Y - 780 + u * u * 640 - (u >= 1 ? Math.abs(Math.sin((e - 2.9) * 5)) * 26 * Math.exp(-(e - 2.9)) : 0); c.lineCap = 'round'; for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * 0.7; c.strokeStyle = 'rgba(255,236,170,0.32)'; c.lineWidth = 8; c.beginPath(); c.moveTo(X + Math.cos(a) * 84, y - 80 + Math.sin(a) * 84); c.lineTo(X + Math.cos(a) * 126, y - 80 + Math.sin(a) * 126); c.stroke(); } put('idol', X, y + 20, { s: 1.75, rot: (1 - u) * 5 }); Lumen.lamp(X, y - 90, 330, '#ffe27a', 0.8);
+      const u = clamp((e - 2) / 0.9, 0, 1), y = Y - 780 + u * u * 640 - (u >= 1 ? Math.abs(Math.sin((e - 2.9) * 5)) * 26 * Math.exp(-(e - 2.9)) : 0); { const d = 150 * (1 - Math.min(1, u * 1.5)) ** 2; c.save(); c.beginPath(); c.rect(X - 120, Y - 200, 240, 212); c.clip(); put('plinth', X, Y + 2 + d); c.restore(); } /* (its stand comes up through the stage) */ c.lineCap = 'round'; for (let i = 0; i < 10; i++) { const a = i * 0.628 + t * 0.7; c.strokeStyle = 'rgba(255,236,170,0.32)'; c.lineWidth = 8; c.beginPath(); c.moveTo(X + Math.cos(a) * 84, y - 80 + Math.sin(a) * 84); c.lineTo(X + Math.cos(a) * 126, y - 80 + Math.sin(a) * 126); c.stroke(); } put('idol', X, y + 14, { s: 1.75, rot: (1 - u) * 5 }); Lumen.lamp(X, y - 90, 330, '#ffe27a', 0.8);
       for (const [k, x, q] of [['mag0', -560, 0.1], ['mag1b', 575, -0.1]]) { for (const [w, col] of [[7, '#5a3410'], [4.4, '#d9a441']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(X + x, sy - 90); c.lineTo(X + x, sy + 70); c.stroke(); } put(k, X + x, sy + 130 + Math.sin(t * 2 + x) * 5, { rot: 3.14 + q + Math.sin(t * 2 + x) * 0.1, s: 1.3 }); }
     }
     for (const q of st.bits) this.bit(q); // the audience, from behind
@@ -484,7 +492,7 @@ Object.assign(MODES.takeone, {
   hud() {
     const st = G.mst; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.all); if (G.mode !== 'play' || st.cut || st.flow !== 'drive') return; const at = h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - (G.introT > 0 ? 180 : 150)]; /* (over the name tags) */ }, P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1;
     for (const h of st.P) {
-      if (h.out) continue; const p = this.plan(st, h.id); if (st.sq) { const s = h.z < st.van.z ? 1 : -1; P(h, s > 0 ? 'down' : 'up', h.push ? 'Push!' : 'Squeeze!'); continue; } if (st.X > 72640) { if (h.x > 72900) P(h, 'act', 'Jump together!'); continue; }
+      if (h.out) continue; const p = this.plan(st, h.id); if (st.sq) { const s = h.z < st.van.z ? 1 : -1; HUD.prompt(h.id, s > 0 ? 'down' : 'up', h.push ? 'Push!' : 'Squeeze!', { at: at(h), flip: 162, under: s < 0 }); continue; } /* (the near one's under the car: above it, it would lie on the other's face) */ if (st.X > 72640) { if (h.x > 72900) P(h, 'act', 'Jump together!'); continue; }
       if (st.X > 800 && st.X < 1500) { P(h, h.id ? 'up' : 'down', 'Steer'); continue; } const o = p.near; if (o && o.t === 'gate' && (st.X < 34000 || help) && h.tilt < 0.5) { P(h, 'act', 'Hold: two wheels!'); continue; } if (o && o.h < 80 && o.t !== 'oil' && (st.X < 20000 || help) && o.x - h.x < 420 && h.on) { P(h, 'act', 'Hop!'); continue; } if (h.on) for (const [a] of CH.GAPS) if (a - h.x > 0 && a - h.x < 330 && (st.X < 61000 || help)) P(h, 'act', 'Hop!');
     }
     if (st.far > 0.72 && !st.sq) HUD.point(...(([x, y]) => [Math.min(x, Cam.view().x + Cam.view().w - 60), y - 230])(CH.at(st.van.x, st.van.z, st.van.y)), { text: 'Getting away!' });

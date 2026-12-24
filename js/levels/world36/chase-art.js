@@ -56,6 +56,12 @@
   };
   pen('mag0', [-62, -62, 62, 50], c => magpie(c, { drive: true, cap: '#4a5358' }), 1.8); pen('mag1a', [-62, -80, 62, 60], c => magpie(c, { wing: 1, laugh: true }), 1.8); pen('mag1b', [-62, -80, 62, 60], c => magpie(c, { laugh: true }), 1.8);
   // the Golden Reel: the studio's own prize, a film reel with wings on a marble foot
+  // what it stands on in the cinema: a fluted stump of a column on the stage
+  pen('plinth', [-84, -136, 84, 12], c => {
+    K.shadow(c, 0, 4, 76, 7, 0.5); K.body(c, 'M-52 -104 L52 -104 L55 -18 L-55 -18Z', '#d9c7a2', { w: 2, per: 70, mark: (g, b, ink) => { for (let i = -4; i < 5; i++) { const x = i * 11.4; Quill.fill(g, K.P(`M${x - 3.4} -98 Q${x} -103 ${x + 3.4} -98 L${x * 1.05 + 3.6} -24 L${x * 1.05 - 3.6} -24Z`), rgbaOf(hexOf('#6a4a3a'), 0.36)); Quill.lines(g, [[x - 3.4, -98, x * 1.05 - 3.6, -24]], 1, rgbaOf(ink, 0.6), {}); } } });
+    K.body(c, K.rr(-62, -116, 124, 13, 3), '#e6d6b2', { w: 1.8 }); K.body(c, K.rr(-70, -128, 140, 13, 2.4), '#d9a441', { w: 1.9 }); K.rivets(c, K.row(-60, 60, -121.5, 20), 1.8, '#f4dc98'); K.body(c, K.rr(-64, -20, 128, 11, 4), '#e6d6b2', { w: 1.8 }); K.body(c, K.rr(-74, -10, 148, 16, 2.4), '#c9b28a', { w: 2 }); K.scuffs(c, [-70, -100, 140, 100], 18, 6);
+    for (const s of [-1, 1]) { const L = []; for (let i = 0; i < 7; i++) { const a = i * 0.42 - 0.5, x = s * (12 + i * 3.4), y = -58 + i * i * 0.7 - 8 * Math.sin(a); L.push([x, y]); } for (const [x, y] of L) K.body(c, K.ell(x, y, 5.4, 2.8, s * -0.7), '#8a9a52', { w: 0.9 }); } K.body(c, K.ell(0, -56, 8), '#d9a441', { w: 1.4 }); K.flat(c, K.ell(0, -56, 4), '#a8402f', 0.9);
+  }, 1.4);
   pen('idol', [-52, -118, 52, 8], c => {
     for (const s of [-1, 1]) { c.save(); c.scale(s, 1); K.body(c, 'M18 -66 Q40 -84 47 -111 Q30 -106 12 -90Z', '#d9a441', { w: 1.7, mark: (g, b, I) => Quill.lines(g, [[16, -72, 38, -98], [22, -68, 42, -88], [14, -80, 32, -104]], 1.1, rgba(I, 0.8), {}) }); c.restore(); }
     K.body(c, 'M-24 0 L-20 -13 L20 -13 L24 0Z', '#4a4f55', { w: 1.6, mark: g => Quill.lines(g, [[-18, -10, -4, -5, 10, -9]], 0.9, '#a8a59a', { smooth: true }) }); K.body(c, 'M-9 -13 Q-4 -26 -7 -36 L7 -36 Q4 -26 9 -13Z', '#c98f36', { w: 1.5 }); K.body(c, K.ell(0, -66, 31), '#e0b04a', { w: 2.2, per: 40, light: 1.4 }); K.body(c, K.ell(0, -66, 25), '#cf9836', { w: 1.1, per: 40 });

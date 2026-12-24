@@ -150,6 +150,12 @@ MODES.tramrun = {
     Q.x.push(H.x); Q.y.push(H.y); Q.a.push(H.a); Q.k.push(k); Q.v.push(v); st.HS += ds;
   },
   // Bo's end of it: the last piece of track behind the tram that is still lying there
+  // rails that nothing holds any more, neither a trestle nor the track the tram is on, fall down
+  loose(st) {
+    const Q = st.Q, K = Q.k, tail = Math.floor((st.S - TR.LEN) / TR.DS); for (let i = Math.max(1, tail - 420), a = -1, held = true; i <= tail; i++) {
+      if (!K[i]) { if (a < 0) { a = i; held = i === Math.max(1, tail - 420); } if (i % 18 === 0 && Math.abs(Q.a[i]) <= 1.05) held = true; continue; } if (a < 0) continue; const n = i - a; if (!held && (n < 12 || tail - i > 90)) for (let j = a; j < i; j++) { K[j] = 9; if ((j - a) % 14 === 6 || n < 7 && j === a) st.bits.push({ k: 'rail', x: Q.x[j], y: Q.y[j], vx: (j & 1 ? 30 : -30), vy: 0, r: Q.a[j], vr: j & 2 ? 1.6 : -1.6, s: 1, t: 0, i: 0, end: 1.2, fl: 1e6 }); } a = -1;
+    }
+  },
   last(st, take) { const K = st.Q.k; let i = Math.floor((st.S - TR.LEN - 20) / TR.DS); for (let n = 0; n < 460 && i > 20; n++, i--) if (K[i] === 0 && K[i - 10] === 0) { if (take) for (let j = 0; j < 20; j++) if (K[i - j] === 0) K[i - j] = 9; return i; } return -1; },
   input(st, id) { const i = G.players[id].input, live = !st.cut && (id === 0 || st.b.stun <= 0) && st.flow !== 'start'; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, z: live ? (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0) : 0, act: live && i.act }; },
 
@@ -265,6 +271,7 @@ MODES.tramrun = {
     const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; if (st.veil > 0 && !st.cut) st.veil = Math.max(0, st.veil - dt * 2.6); if (st.mix > 0) { st.mix = Math.max(0, st.mix - dt * 2.4); st.wx += st.v * dt * 0.8; if (!st.mix) st.whirl = null; }
     for (const q of st.bits) { q.t += dt; q.vy += (q.g === undefined ? 1250 : q.g) * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; } st.bits = st.bits.filter(q => q.t < q.end);
     if (st.cut) { st.cut += dt; st.veilCol = '#120e18'; if (st.cut > 0.5) st.veil = Math.min(1, st.veil + dt * 5); if (st.cut > 0.95) this.rewind(st); this.film(st, dt); this.seat(st); return; }
+    if ((st.lose = (st.lose || 0) - dt) <= 0) { st.lose = 0.25; this.loose(st); }
     if (st.flow === 'start') { st.end += dt; if (st.end > 1.1 && this.say(st, 'ping')) { Sfx.play('trPing'); const [x, y] = this.roof(st, 60, 70); this.cry('PING!', x, y - 60, '#ffffff', 34); st.bits.push({ k: 'lever', x, y, vx: 90, vy: -520, r: 0, vr: 8, s: 1, t: 0, i: 0, end: 1.6, fl: 1e6 }); } if (st.end > 1.7) { st.v += (300 - st.v) * dt * 1.1; st.S += st.v * dt; if (st.S > st.HS - TR.LEAD) { st.flow = 'drive'; st.end = 0; this.cry('No more rails?!', this.at(st, st.S)[0] + 60, TR.G0 - 330, '#ffffff', 34); } } this.roofer(st, dt); }
     else if (st.flow === 'whirl') { this.whirl(st, dt); this.roofer(st, dt); } else if (st.flow === 'surf') { this.surf(st, dt); if (G.mode !== 'play') return; this.roofer(st, dt); this.things(st, dt); }
     else { this.ride(st, dt); if (!st.cut) { this.roofer(st, dt); this.lend(st, dt); this.guests(st, dt); this.dino(st, dt); if (st.flow === 'drive') this.things(st, dt); const nx = this.at(st, st.S)[0]; TR.CPS.forEach((x, i) => { if (i > st.cp && nx > x) { st.cp = i; st.tries = 0; } }); if (st.v > 100 && (st.eng -= dt) < 0) { st.eng = 0.3; Sfx.play('chEngine', 0.7 + st.v / 1500); } } }
@@ -273,7 +280,7 @@ MODES.tramrun = {
   places(st) { const L = TR.SETS[TR.set(this.at(st, st.S)[0] + 60)].k; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0 }, FILM.LIGHT[L] || {})); } },
   film(st, dt) {
     const f = Cam.cfg, [nx, ny] = this.at(st, st.S); const [, ty] = this.at(st, st.S - TR.LEN), my = st.flow === 'drive' ? clamp(ny * 0.62 + ty * 0.38, ny - 150, ny + 150) : ny; let z = 0.7, x = nx - 40, y = my - 96; if (st.flow === 'whirl') { z = 0.58; x = st.whirl.x + 130; y = st.whirl.y + 10; } else if (st.mix > 0) z = 0.6; else if (st.flow === 'surf') { z = st.over ? 0.86 : 0.7; x = st.over ? TR.STOP - 90 : nx; y = st.over ? TR.G0 - 190 : ny - 90; } else if (st.flow === 'start') { x = nx + 60; z = 0.78; }
-    const C = st.cam || (st.cam = { x, y, z, p: nx }), q = st.flow === 'whirl' || st.over ? 2.4 : 3.2, lead = st.flow === 'drive' || st.flow === 'surf' ? 210 : 40; C.x += (x + lead - C.x) * Math.min(1, dt * q); if (st.flow === 'drive' && C.x < nx + 40) C.x += (nx + 40 - C.x) * Math.min(1, dt * 7); C.y += (y - C.y) * Math.min(1, dt * 3.4); C.z += (z - C.z) * Math.min(1, dt * 1.8); const low = TR.gy(C.x) + 230 - H / C.z / 2; C.yy = Math.min(C.y, low); f.zoom = f.min = C.z; f.leash = false; Cam.cx = C.x; Cam.cy = C.yy; Cam._z = C.z; Cam.lx = 0; Cam.place(); FILM.ride(FILM.tags(this.tips(st)));
+    const C = st.cam || (st.cam = { x, y, z, p: nx }), q = st.flow === 'whirl' || st.over ? 2.4 : 3.2, lead = st.flow === 'drive' || st.flow === 'surf' ? 210 : 40; C.x += (x + lead - C.x) * Math.min(1, dt * q); if (st.flow === 'drive' && C.x < nx + 40) C.x += (nx + 40 - C.x) * Math.min(1, dt * 7); C.y += (y - C.y) * Math.min(1, dt * 3.4); C.z += (z - C.z) * Math.min(1, dt * 1.8); const low = Math.max(TR.gy(C.x) + 230, st.flow === 'drive' && ny < ty ? ty + 170 : 0) - H / C.z / 2; /* (never above a tram that slowly climbs out of the canyon) */ C.yy = Math.min(C.y, low); f.zoom = f.min = C.z; f.leash = false; Cam.cx = C.x; Cam.cy = C.yy; Cam._z = C.z; Cam.lx = 0; Cam.place(); FILM.ride(FILM.tags(this.tips(st)));
   },
 
   // what each of them should do now: the prompts and the computer read it
@@ -314,7 +321,7 @@ Object.assign(MODES.tramrun, {
     const st = G.mst, S = k => FILM.sprite(k), n = (k, m) => { for (let i = 0; i < m; i++) S(k + i); }; for (const k of G.level.def.scenes) Backdrop.get(k);
     for (let i = 0; i < 6; i++) this.floorPiece(TR.SETS[0], i); for (const i of [1, 2, 3, 5]) for (let k = 0; k < 3; k++) this.floorPiece(TR.SETS[i], Math.floor(TR.SETS[i].a / 360) + k); for (let i = 0; i < 3; i++) FILM.sea(i);
     n('tcB', 3); n('tcF', 3); for (let i = 0; i < 8; i++) for (const m of 'ab') { S('fan' + i + m); S('peep' + i + m); } for (const k of ['tboot', 'sleep', 'rail1', 'rbox', 'rcrate', 'lever', 'star', 'buffer', 'gorge', 'ball', 'wring', 'breaker', 'sboard', 'tea', 'pballoon', 'millw', 'gpan', 'stband', 'redlamp0', 'redlamp1', 'lmast', 'lbank', 'crball', 'crmast', 'crjib', 'crfoot', 'scaf', 'scafT', 'rpad', 'rexT', 'rexJ', 'rexlorry', 'rexjoint', 'tband', 'smast', 'syard', 'zilla0', 'zilla1']) S(k);
-    n('leg', 6); n('legf', 6); n('hat', 4); n('tw', 5); n('tws', 5); n('jet', 8); n('hfoam', 2); for (const k of ['rac', 'ali', 'mon', 'toy']) n(k, 2); for (const [k] of this.SHIPS) S(k); for (const [k] of this.DECOR) if (!k.startsWith('peep')) S(k); for (const k in this.FRONT) for (const q of this.FRONT[k]) if (!q.startsWith('fan')) S(q); for (const [k] of this.SWEPT) S(k); for (const o of st.ob) if (FILM.P[this.key(o)]) S(this.key(o)); for (const k of FILM.bitKeys) S(k); SeaPen.armPic();
+    n('leg', 6); n('legf', 6); n('hat', 4); n('tw', 5); n('tws', 5); S('sill'); n('jet', 8); n('hfoam', 2); for (const k of ['rac', 'ali', 'mon', 'toy']) n(k, 2); for (const [k] of this.SHIPS) S(k); for (const [k, , , , f] of this.DECOR) if (!k.startsWith('peep')) S(FILM.face(k, f)); for (const k in this.FRONT) for (const q of this.FRONT[k]) if (!q.startsWith('fan')) { S(q); S(FILM.face(q, true)); } for (const [k] of this.SWEPT) S(k); for (const o of st.ob) if (FILM.P[this.key(o)]) S(this.key(o)); for (const k of FILM.bitKeys) S(k); SeaPen.armPic();
     // what flies through the skies, the edge of the great wave, and the clapperboard
     for (let i = 0; i < 16; i++) { for (const col of ['#b9412f', '#3c6690', '#c98a35']) JK.parrot(0, 0, i * 0.035, col, '#dba93c', 0.8); SeaPen.flock(i * 0.12, 6, 130, 24); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 14, i, this.HEM, 0); S('fclap'); S('fclapA');
   },
@@ -378,6 +385,7 @@ Object.assign(MODES.tramrun, {
   walls(st, t, V) {
     const c = Quill.raw(ctx); TR.WALLS.forEach((x, i) => {
       if (x < V.x - 260 || x > V.x + V.w + 260) return; const g = TR.gy(x) + (i === 3 ? 30 : 8), top = V.y - 40, h = st.holes[i], cut = h && h[0], col = (y0, y1) => { for (let k = Math.ceil((g - y0) / 240); k > 0; k--) if (g - k * 240 < y1) FILM.put('tw' + i, x, g - k * 240); };
+      for (let y = g - 6; y < V.y + V.h + 20; y += 160) FILM.put('sill', x, y); // (their floors meet at a sill)
       if (!cut) { col(top, g); FILM.put('tws' + i, x, g - 640); return; }
       // (the torn ends: splinters of the boards, and a flap of the paper that covered them)
       const J = (y, s) => { const z = []; for (let k = 0; k <= 9; k++) z.push([x - 50 + k * 12, y + s * (((k * 7) % 5) * 9 + (k & 1 ? 12 : 0))]); return z; };
@@ -505,7 +513,7 @@ Object.assign(MODES.tramrun, {
     }
     if (st.wave > 0.8) for (const [n, dx, dy, s, how] of this.SWEPT) {
       const x = nx + dx + Math.sin((dry ? 0 : t) * 1.3 + dx) * 24, leap = how === 1; if (x < X0 + 60) continue; const y = Math.min(top(x) + dy + Math.sin((dry ? 0 : t) * 2.4 + dx) * 9, TR.G0 + 120) + (1 - u) * 20, h = leap ? Math.max(0, Math.sin(t * 2.6 + dx)) * 190 * u : 0; if (leap && h < 4 && !dry) continue; const rot = dry ? (leap || n === 'shark' ? Math.sin(t * 13 + dx) * 0.2 : 0) : leap ? -Math.cos(t * 2.6 + dx) * 0.9 : Math.sin(t * 2 + dx) * 0.1;
-      if (how === 2) { FILM.put('sboard', x, y + 4, { rot, s: 1 }); if (!dry) FILM.put('wring', x, y + 24, { s: 1.7 }); } else if (!leap && !dry) FILM.put('wring', x, y + 2, { s: n === 'pirate' ? 2.6 : 1.4 }); FILM.put(n, x, y - h - (how === 2 ? 3 : 6), { s, rot: leap ? rot : rot * 0.8 });
+      if (how === 2) { FILM.put('sboard', x, y + 4, { rot, s: 1 }); if (!dry) FILM.put('wring', x, y + 24, { s: 1.7 }); } else if (!leap && !dry) FILM.put('wring', x, y + 2, { s: n === 'pirate' ? 2.6 : 1.4 }); const flop = dry && leap ? Math.abs(Math.sin(t * 6 + dx)) * 16 : 0; if (dry && (leap || n === 'shark')) FPEN.shadow(c, x, y + (leap ? 22 : 40) * s, (leap ? 34 : 130) * s - flop, leap ? 6 : 12, 0.6); /* (left on the street: they flop about) */ FILM.put(n, x, y - h - flop - (how === 2 ? 3 : 6), { s, rot: leap ? rot : rot * 0.8 });
     }
     if (!st.over) { const y0 = Math.max(TR.G0 + 112, V.y + V.h - 74), low = x => y0 + Math.sin(x / 150 + t * 4) * 9 + (1 - k) * 90 + 170 * TR.smooth(clamp((x - f + 330) / 340, 0, 1)); strip(1, low, t * 170, R + 10); }
   },

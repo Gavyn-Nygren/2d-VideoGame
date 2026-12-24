@@ -1836,7 +1836,7 @@ function drawMatchOverlay() {
     for (const [t, , sz] of lines) { ctx.font = '700 ' + sz + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; bw = Math.max(bw, ctx.measureText(t).width); }
     bw = Math.min(W - 40, Math.max(380, bw + 64));
     const bh = 78 + lines.length * 24 + 34;
-    ctx.save(); ctx.translate(W / 2, 212); ctx.scale(sc, sc);
+    ctx.save(); ctx.translate(W / 2, G.level.def.match && G.level.def.match.endY || 212); ctx.scale(sc, sc); // (endY: a level says where it hides nobody)
     ctx.fillStyle = 'rgba(23,25,29,0.9)'; rr(-bw / 2, -bh / 2, bw, bh, 20); ctx.fill();
     ctx.strokeStyle = final ? C.gold : (e.winner >= 0 ? PCOL[e.winner] : 'rgba(246,239,223,0.4)'); ctx.lineWidth = 3; rr(-bw / 2, -bh / 2, bw, bh, 20); ctx.stroke();
     let y = -bh / 2 + 40;

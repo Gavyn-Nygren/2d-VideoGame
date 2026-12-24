@@ -11,6 +11,7 @@
      FPEN.lit(c, shape, k)           light from the upper right, dusk to the lower left, laid over it
      FPEN.glass(c, shape, o)         a pane with the sky in it. o.lit = a lamp is on behind it
      FPEN.text(c, str, x, y, size, col, o)   painted lettering. o: { rot, out: outline colour, lw, max, shade }
+                                     (FPEN.turned: in mirror writing, for a picture that is put down the other way round)
      FPEN.tag(c, x, y, rot, s)       the yellow PROP label on a string: whatever carries one is only made of paper and paste
      FPEN.stripes(c, shape, o)       red and white slants: that one is real        FPEN.hazard(...)            black and yellow
      FPEN.wheel(c, x, y, r, o)       a tyre with its rim. o: { white: white wall, spokes }
@@ -61,7 +62,7 @@ const FPEN = {
     this.inside(c, P, () => { c.fillStyle = 'rgba(248,244,226,0.42)'; for (const [u, d] of [[0.58, 0.16], [0.82, 0.05]]) { c.beginPath(); c.moveTo(x + w * u, y); c.lineTo(x + w * (u + d), y); c.lineTo(x + w * (u + d) - h * 0.5, y + h); c.lineTo(x + w * u - h * 0.5, y + h); c.fill(); } }); Quill.ink(c, P, o.w || clamp(0.7 + Math.sqrt(Math.min(w, h)) * 0.1, 0.8, 1.6), o.ink || '#26201f', { seed: 5, wob: 0.1 }); return P;
   },
   text(c, s, x, y, size, col, o = {}) {
-    c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); if (o.sx) c.scale(o.sx, 1); c.font = `700 ${size}px "${o.face || 'Lilita One'}", sans-serif`; c.textAlign = o.align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; if (o.shade !== 0) { c.fillStyle = 'rgba(30,18,20,0.45)'; c.fillText(s, size * 0.05, size * 0.09, o.max); } if (o.out) { c.strokeStyle = o.out; c.lineWidth = o.lw || size * 0.18; c.strokeText(s, 0, 0, o.max); } c.fillStyle = col; c.fillText(s, 0, 0, o.max);
+    c.save(); c.translate(x, y); if (o.rot) c.rotate(o.rot); if (o.sx || FPEN.turned) c.scale((o.sx || 1) * (FPEN.turned ? -1 : 1), 1); c.font = `700 ${size}px "${o.face || 'Lilita One'}", sans-serif`; c.textAlign = FPEN.turned && o.align && o.align !== 'center' ? (o.align === 'left' ? 'right' : 'left') : o.align || 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; if (o.shade !== 0) { c.fillStyle = 'rgba(30,18,20,0.45)'; c.fillText(s, size * 0.05, size * 0.09, o.max); } if (o.out) { c.strokeStyle = o.out; c.lineWidth = o.lw || size * 0.18; c.strokeText(s, 0, 0, o.max); } c.fillStyle = col; c.fillText(s, 0, 0, o.max);
     // (the paint has worn off a little)
     if (o.worn) { const w = Math.min(o.max || 1e9, c.measureText(s).width), R = Brush.rng(s.length * 7 + 3), L = []; for (let i = 0; i < w / 5; i++) { const X = R(-0.5, 0.5) * w, Y = R(-0.42, 0.42) * size; L.push([X, Y, X + R(2, 7), Y + R(-1, 1)]); } Quill.lines(c, L, 0.7, o.worn, { seed: 5 }); } c.restore();
   },
