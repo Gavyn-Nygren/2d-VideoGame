@@ -6,6 +6,8 @@
 // Usage: node tools/w27/people.js <27-1|27-2|27-3|27-4> [--styles=good,slow,...] [--as=0,1] [--seeds=1,2] [--max=420] [--jobs=4]
 //                                 [--skill=easy|normal|hard]  (the opponent in 27-4)  [--trace=2] [--shots=dir] [--quiet]
 //        node tools/w27/people.js 27-3 --runs=good0s1,slow1s2      picks runs one by one
+//        node tools/w27/people.js 27-3 --heap --styles=reader,slow [--step=30] [--only=ball:bale:-30]   each run begins at one job of the crane, with
+//            something else lying on the thing it needs (or on the scale, or on the socket) or right beside it, in every way; it ends as that job is done (90 s at most)
 // --shots draws the level (light and all) four times a simulated second, so that an error in the drawing counts too, and
 // saves a sheet of small pictures per run. Without it nothing is drawn and a run takes a second or two.
 //
@@ -28,18 +30,31 @@ const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const code = args.find(a => !a.startsWith('--')), shots = opt('shots', ''), quiet = args.includes('--quiet');
-if (!/^27-[1-4]$/.test(code || '')) { console.log('usage: people.js <27-1|27-2|27-3|27-4> [--styles=] [--as=] [--seeds=] [--runs=] [--max=] [--skill=] [--jobs=] [--trace=] [--shots=]'); process.exit(1); }
+if (!/^27-[1-4]$/.test(code || '')) { console.log('usage: people.js <27-1|27-2|27-3|27-4> [--styles=] [--as=] [--seeds=] [--runs=] [--max=] [--skill=] [--jobs=] [--trace=] [--shots=] [--heap]'); process.exit(1); }
 const list = [], picked = opt('runs', '');
 if (picked) for (const r of picked.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
 else for (const s of opt('seeds', '1').split(',')) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, +s]);
 
+const heaped = args.includes('--heap'); if (heaped) for (const r of list.splice(0)) for (const [need, other] of [['car', 'bale'], ['car', 'ball'], ['ball', 'bale'], ['ball', 'car'], ['battery', 'bale'], ['battery', 'ball'], ['battery', 'car'], ['gas', 'bale'], ['scale', 'bale'], ['scale', 'ball'], ['socket', 'bale'], ['socket', 'ball'], ['socket', 'car']]) for (let dx = -120; dx <= 120; dx += +opt('step', 30)) if (!opt('only', '') || opt('only', '').split(',').includes([need, other, dx].join(':'))) list.push([...r, [need, other, dx]]);
+
 // runs in the page: one game from beginning to end
-async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
+async function play({ code, style, as, seed, maxT, skill, trace, shots, heap }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, versus = P.LEVELS[i].kind === 'versus';
   window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
   G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
   const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode, st = () => G.mst;
   // where somebody is: at 27-1 both sit in the suit, at 27-3 Pip in the crane's cab
+  const job = heap && lay(heap);
+  // the crane at one of its jobs, with `other` let down dx beside the middle of what it needs; says when that job is done
+  function lay([to, other, dx]) {
+    const S = G.mst, MC = M.test.MC, need = { scale: 'car', socket: 'battery' }[to] || to, spot = MC[to], open = { car: [], ball: ['g1'], battery: ['g1', 'w0', 'w1', 'w2'], gas: ['g1', 'w0', 'w1', 'w2', 'l0', 'l1', 'l2', 'g2', 's0', 's1', 's2', 's3'] }[need]; for (let k = 0; k < 60; k++) { P.step(DT); G.clock += DT; }
+    if (S.held) M.drop(S, true); S.fly = null; if (open.length) S.g1 = true; for (const b of S.B) if (open.includes(b.id)) M.clearBlock(S, b);
+    if (need === 'gas') { S.power = 99; S.ring = 3; S.part = 4; S.boss = { x: MC.maw, v: 0, jaw: 0, t: 9, hurt: 0, eat: 0, open: 1, cyc: 0 }; for (const z of S.T) if (z.kind !== 'bale') { z.dead = true; z.m.off = true; } M.thing(S, 'gas', 8800, MC.F, {}); }
+    const thing = S.T.find(z => z.kind === need && !z.dead && !z.food), mid = spot ? (to === 'scale' ? 960 : spot) : thing.x + thing.w / 2, z = S.T.find(b => b.kind === other && !b.dead && !b.food && b !== thing) || M.thing(S, other, mid, MC.F, { col: '#4a7472' });
+    const put = () => { Object.assign(z, { x: mid + dx - z.w / 2, y: spot ? MC.F - z.h : thing.y - z.h - 2, vx: 0, vy: 0, rest: false }); }; put(); if (other === 'car') z.food = false; if (M.tiles(z.x, z.y, z.w, z.h)) return () => true; // (no room for it there)
+    const x = to === 'scale' ? 400 : mid + (need === 'gas' ? 260 : -260), y = to === 'socket' ? 180 : 300; Object.assign(S.C, { x, v: 0, L: y - MC.RY }); Object.assign(S.M, { x, y, vx: 0, vy: 0 }); Object.assign(G.players[1], { x: x - 11, y: y - 27, vx: 0, vy: 0 }); CPU.st = [{}, {}]; if (to === 'socket') { S.ring = 3; Object.assign(thing, { x: x - thing.w / 2, y: y + MC.MH }); M.hold(S, thing); }
+    return { car: () => S.g1, ball: () => S.B.find(b => b.id === 'w0').gone, battery: () => (to === 'socket' ? S.power : S.ring) > 0, gas: () => S.fed > 0 }[need];
+  }
   const place = p => ({ '27-1': () => st().M.x, '27-2': () => st().H[p.id].x, '27-3': () => (p.id ? p.x + p.w / 2 : st().C.x), '27-4': () => st().R[p.id].x })[code]();
   // what the hints say, for the reader
   let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text) { if (k === as) hints.push([key, text]); return was.apply(this, arguments); };
@@ -93,7 +108,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     for (const p of G.players) if (!isFinite(p.x + p.y + place(p)) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
     if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + where() + ' ' + [0, 1].map(k => Object.keys(G.players[k].input).filter(x => G.players[k].input[x]).join('+') || '-').join(' | '));
   };
-  while (n < steps && G.mode === 'play') {
+  while (n < steps && G.mode === 'play' && !(job && job())) {
     for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
       cpuApply(me, person() || {}); P.step(DT); G.clock += DT; watch();
       if (shots && n % 4 === 3) { __step = false; P.updateParticles(DT * 4); for (const h of [HUD.line, HUD.title]) if (h) h.t += DT * 4; if (n % 32 === 31) P.render(DT * 32); if (n * DT > next && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; next += shots; } __step = true; }
@@ -101,27 +116,27 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     await new Promise(r => setTimeout(r, 0));
   }
   if (shots) { __step = false; for (let k = 0; k < 3; k++) P.render(1 / 30); } HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i];
-  return { ok: !!res, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && !versus && res.medal && res.medal.values, versus: res && versus ? (res.winner === as ? 'person' : res.winner < 0 ? 'nobody' : 'computer') + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), stuck, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, falls, errs: [...CPU.errs], end: far(st()) + ' ' + where(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+  return { ok: !!res || !!(job && job()), t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && !versus && res.medal && res.medal.values, versus: res && versus ? (res.winner === as ? 'person' : res.winner < 0 ? 'nobody' : 'computer') + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), stuck, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, falls, errs: [...CPU.errs], end: far(st()) + ' ' + where(), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
 }
 
 (async () => {
   const browser = await chromium.launch(shots ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}), sum = {}, places = {}; let bad = 0, done = 0; const total = list.length;
-  // a new page for every run: nothing is left over from the one before, so a run repeats exactly
-  const one = async ([style, as, seed]) => {
-    const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errors = [], t0 = Date.now();
+  // a new page for every run: nothing is left over from the one before, so a run repeats exactly (the many short ones of --heap share a page)
+  const one = async ([style, as, seed, heap], worker) => {
+    const errors = [], t0 = Date.now(), old = heap && worker.page, page = old || await browser.newPage({ viewport: { width: 960, height: 540 } }); if (heap) { worker.page = page; page.removeAllListeners('console'); page.removeAllListeners('pageerror'); }
     page.on('console', m => { if (m.type() === 'error' || /Lighting is off|painter: /.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e.stack || e).split('\n').slice(0, 3).join(' ')));
-    await page.addInitScript(() => { // a repeatable Math.random for the game's steps, another one for whatever is drawn
+    if (!old) await page.addInitScript(() => { // a repeatable Math.random for the game's steps, another one for whatever is drawn
       const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
       let a = gen(1); const b = gen(12345); window.__step = false; window.__seed = n => { a = gen((n >>> 0) || 1); }; Math.random = () => (window.__step ? a() : b());
     });
-    await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0)); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? +opt('every', 5) : 0 }); await page.close();
+    if (!old) await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0)); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
+    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', heap ? 90 : 420), heap, skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? +opt('every', 5) : 0 }); if (!heap) await page.close();
     if (r.lines.length) console.log(r.lines.join('\n')); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/away|tail/.test(style) ? 90 : code === '27-3' && !as && /rusher|holder|chaos/.test(style) ? 150 : style === 'holder' ? 60 : 40) && !free ? 'STALL at ' + r.stuck : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; done++;
     for (const k in r.falls) places[k] = (places[k] || 0) + r.falls[k]; const key = style + (r.versus ? '' : as); (sum[key] = sum[key] || []).push(r.versus ? r.versus.split(' ')[0] : r.t);
-    if (!quiet || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over: ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} falls ${JSON.stringify(r.falls)} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    if (!quiet || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${heap ? `${heap[1]} at the ${heap[0]} ${heap[2]}: ` : ''}${r.ok ? (r.versus ? 'over: ' + r.versus : heap ? 'done' : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} falls ${JSON.stringify(r.falls)} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   };
-  await Promise.all(Array.from({ length: +opt('jobs', shots ? 2 : 4) }, async () => { while (list.length) await one(list.shift()); }));
+  await Promise.all(Array.from({ length: +opt('jobs', shots ? 2 : 4) }, async () => { const worker = {}; while (list.length) await one(list.shift(), worker); }));
   for (const k in sum) console.log(' ', k.padEnd(9), typeof sum[k][0] === 'string' ? ['person', 'computer', 'nobody', ''].map(w => [w || 'open', sum[k].filter(x => x === w).length]).filter(x => x[1]).map(x => x.join(' ')).join(', ') : sum[k].join(' ') + ' s');
   if (Object.keys(places).length) console.log('  falls by place:', Object.entries(places).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, n]) => `${k}: ${n}`).join(', '));
   console.log(`${code}: ${done - bad} of ${total} runs without a fault`); await browser.close(); process.exitCode = bad ? 1 : 0;
