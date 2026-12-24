@@ -8,7 +8,7 @@ const HC_DAY = {
   fair: { day: 1, dayCol: '#fff2de', rays: 0.3, sun: [214, 260], sunCol: '#ffe0a0', haze: 0.05, hazeCol: '#ffdcae', bloom: 0.26, mist: 0, mistCol: '#ffe8c8', shadowTint: '#3a2a58', lightTint: '#ffeccc', vignette: 0.24 },
   camp: { day: 0.94, dayCol: '#ffe2d0', rays: 0.26, sun: [664, 312], sunCol: '#ffb878', haze: 0.06, hazeCol: '#e8a088', bloom: 0.28, mist: 0, mistCol: '#ffc8a0', shadowTint: '#38285c', lightTint: '#ffe6c8', vignette: 0.28 },
   sky: { day: 1, dayCol: '#fffaf2', rays: 0.12, sun: [470, 326], sunCol: '#ffe6b0', haze: 0, hazeCol: '#ffd8b0', bloom: 0.22, mist: 0, mistCol: '#fff0e0', shadowTint: '#3a3a6a', lightTint: '#fff2d6', vignette: 0.18 },
-  night: { day: 0.84, dayCol: '#ccd6fa', rays: 0, sun: [142, 96], sunCol: '#dfe6ff', haze: 0.04, hazeCol: '#2c4a80', bloom: 0.32, mist: 0, mistCol: '#6a8ac8', shadowTint: '#0e1a48', lightTint: '#fff0cc', vignette: 0.34 },
+  night: { day: 0.84, dayCol: '#ccd6fa', rays: 0, sun: [142, 96], sunCol: '#dfe6ff', haze: 0.04, hazeCol: '#2c4a80', bloom: 0.22, mist: 0, mistCol: '#6a8ac8', shadowTint: '#0e1a48', lightTint: '#fff0cc', vignette: 0.34 },
 };
 const HC_SCENE = { fair: 'w26gold', camp: 'w26camp', sky: 'w26clouds', night: 'w26show' };
 
