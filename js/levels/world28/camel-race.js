@@ -316,7 +316,7 @@ Object.assign(MODES.camelrace, {
       else if (K === 'awning') this.stall(q, y);
       else if (K === 'devil') CARA.whirl(q.x, y + 6, 420, 15, 84, t, 1, look);
     }
-    for (const q of c.carpets) if (!(q.gone > 1) && Cam.see(q.x, q.y, 160)) { const f = ((Math.floor(t * 11) % 8) + 8) % 8; TOMB.at(q.x, q.y + 3, () => cmPic('rug' + f, 0, 0, [[-74, -12, 74, 26], g => CARA.carpet(g, f)]), q.gone ? -0.2 : 0); if (Math.random() < 0.12) FX.glint(q.x + Math.random() * q.w - q.w / 2, q.y + 10, '#ffe9a8', 5); }
+    for (const q of c.carpets) if (!(q.gone > 1) && Cam.see(q.x, q.y, 160)) { const f = q.frame !== undefined ? q.frame : ((Math.floor(t * 11) % 8) + 8) % 8; TOMB.at(q.x, q.y + 3, () => cmPic('rug' + f, 0, 0, [[-74, -12, 74, 26], g => CARA.carpet(g, f)]), q.gone ? -0.2 : 0); if (Math.random() < 0.12) FX.glint(q.x + Math.random() * q.w - q.w / 2, q.y + 10, '#ffe9a8', 5); }
     for (const q of st.puffs) for (let i = 0; i < 6; i++) CARA.puffs(look, q.x + Math.sin(i * 2.1 + q.t * 2) * 26, q.y - 12 - i * 13, i % 4, 0.9 + q.t * 0.4 - i * 0.05, 0.85 * (1 - q.t / 2.2));
     for (const D of order) this.shade(c, D, L); for (const D of order) this.mount(st, D, t, L);
     for (const q of st.dust) { const u = q.t / q.life; CARA.puffs(look, q.x, q.y, q.v, q.k * (0.6 + u * 0.9), 0.9 * Math.min(1, (1 - u) * 1.8)); }
@@ -371,6 +371,7 @@ Object.assign(MODES.camelrace, {
         this.resetRound(n, { wins: [0, 0] }); st.n = n; Backdrop.get(st.c.S.scene); const c = st.c, look = (x, y) => { Cam.z = z; Cam.x = clamp(x - w / 2, 0, Math.max(0, Cam.mapW() - w)); Cam.y = clamp(y - h / 2, 0, Math.max(0, Cam.mapH() - h)); for (const k of ['back', 'draw', 'drawTop']) { ctx.save(); this[k](); ctx.restore(); } }, ride = (x, o) => { for (const D of st.R) Object.assign(D, { x, y: c.f(x) }, o); };
         for (let x = 0; x < c.end + 300; x += w * 0.9) { ride(x, {}); look(x, c.f(x)); ride(x + 3000, {}); look(x, c.f(x)); }
         const X = CM.x0 + 200, moods = [{ on: null, vx: 400, vy: 0 }, { dive: true, on: 'sand' }, { on: 'sand', dive: false, stun: 1 }, { stun: 0, spitT: 1, goo: 1.5 }, { spitT: 0, goo: 0, kickT: 1 }, { kickT: 0, whirl: 0.5 }]; for (const o of moods) { ride(X, o); look(X, c.f(X)); }
+        for (const q of c.carpets) for (q.frame = 0; q.frame < 8; q.frame++) look(q.x, q.g);
         for (const q of c.falls) { q.down = 1; look(q.x, q.g); } for (const q of c.T) { if (q.kind === 'palm' || q.kind === 'croc') q.snap = 0.2; if (q.kind === 'date') q.got = 1; if (q.kind === 'awning') for (let k = 0; k < 14; k++) { q.boing = 0.02 + k * 0.035; look(q.x, q.g); } } st.gobs = [{ x: X, y: c.f(X), vx: 1, vy: 0 }]; st.puffs = [{ x: X, y: c.f(X), t: 0.2 }]; look(X, c.f(X)); if (c.S.worm) { for (const o of [{ x: X, h: 90 }, { leap: 0.6, lx: X, ly: c.f(X) }]) { st.worm = o; look(X, c.f(X)); } }
       }
     } finally { G.mst = was; [Cam.x, Cam.y, Cam.z] = cam; }
@@ -379,14 +380,14 @@ Object.assign(MODES.camelrace, {
   hud() {
     const st = G.mst, c = st.c; if (!c) return; const w = 330, x0 = W / 2 - w / 2, y = H - 22; ctx.fillStyle = 'rgba(28,24,32,0.62)'; rrOn(ctx, x0 - 14, y - 11, w + 28, 22, 11); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.28)'; rrOn(ctx, x0, y - 2, w, 4, 2); ctx.fill(); ctx.fillStyle = '#ffd86e'; ctx.beginPath(); ctx.moveTo(x0 + w - 2, y - 9); ctx.lineTo(x0 + w + 9, y - 5); ctx.lineTo(x0 + w - 2, y - 1); ctx.lineTo(x0 + w - 2, y + 8); ctx.lineTo(x0 + w - 4, y + 8); ctx.lineTo(x0 + w - 4, y - 9); ctx.fill();
     for (const D of [st.R[1 - st.front], st.R[st.front]]) { const u = clamp((D.x - CM.x0) / (c.len - CM.x0), 0, 1), X = x0 + u * w; ctx.fillStyle = '#1c1820'; circle(X, y, 8.6); ctx.fill(); ctx.fillStyle = PCOL[D.k]; circle(X, y, 6.8); ctx.fill(); }
-    for (const D of st.R) { const X = D.k ? W - 96 : 14, n = CM.bags; ctx.fillStyle = 'rgba(28,24,32,0.62)'; rrOn(ctx, X, H - 35, 82, 26, 13); ctx.fill(); ctx.fillStyle = PCOL[D.k]; circle(X + (D.k ? 69 : 13), H - 22, 6.6); ctx.fill(); for (let i = 0; i < n; i++) { const x = X + (D.k ? 13 : 32) + i * 17; ctx.globalAlpha = i < D.bag ? 1 : 0.25; ctx.save(); ctx.translate(x, H - 20); const pop = i === D.bag - 1 && D.eatT > 0 ? 1.3 : 1; ctx.scale(0.72 * pop, 0.72 * pop); ctx.fillStyle = '#4a1c18'; ctx.beginPath(); ctx.ellipse(0, 0, 7.4, 10, 0.3, 0, 6.3); ctx.fill(); ctx.fillStyle = i < D.bag ? '#c85a30' : '#8a7a78'; ctx.beginPath(); ctx.ellipse(0, 0, 5.8, 8.4, 0.3, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,225,180,0.75)'; ctx.beginPath(); ctx.ellipse(-1.6, -3, 1.6, 3, 0.3, 0, 6.3); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1; } }
+    for (const D of st.R) { const X = D.k ? W - 96 : 14, n = CM.bags; ctx.fillStyle = 'rgba(28,24,32,0.62)'; rrOn(ctx, X, H - 35, 82, 26, 13); ctx.fill(); ctx.fillStyle = PCOL[D.k]; circle(X + (D.k ? 69 : 13), H - 22, 6.6); ctx.fill(); for (let i = 0; i < n; i++) { const x = X + (D.k ? 13 : 32) + i * 17; const pop = i === D.bag - 1 && D.eatT > 0 ? 1.3 : 1; ctx.globalAlpha = i < D.bag ? 1 : 0.22; TOMB.at(x, H - 22, () => cmPic('date', 0, 0, [[-16, -24, 16, 20], CARA.date]), 0, 0.68 * pop); ctx.globalAlpha = 1; } }
   },
   stats() { const s = G.mst.stat, f = s.fast, out = [{ label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() }, { label: 'Perfect landings', values: s.perfect.slice() }, { label: 'Best chain', values: s.best.map(n => (n ? 'x' + n : '–')) }, { label: 'Spat at', values: [s.spat[1], s.spat[0]] }, { label: 'Hump hops', values: s.boing.slice() }]; if (f[0] || f[1]) { const w = !f[1] || (f[0] && f[0] <= f[1]) ? 0 : 1; out.push('Fastest ride: ' + NAMES[w] + ', ' + f[w].toFixed(1) + ' s'); } return out; },
   test: { CM, stages: CM_STAGES, stage: cmStage, H: cmH, at: cmAt, move: cmMove, rider: cmRider },
 });
 const CM_DEF = Object.assign({ drawn: true,
   name: 'Camel Race', world: 27, kind: 'versus', mode: 'camelrace', ownStep: true, big: true, recordName: 'Camel Race 2',
-  cam: { zoom: 0.96, min: 0.56, look: 0, pad: [190, 150], y: 0.56, leash: false }, theme: { terrain: 'desert', scene: 'cmdusk' }, loadScene: 'cmdusk', noTiles: true, scenes: CM_STAGES.map(S => S.scene),
+  cam: { zoom: 0.96, min: 0.56, look: 0, pad: [190, 150], y: 0.56, low: 165, leash: false }, theme: { terrain: 'desert', scene: 'cmdusk' }, loadScene: 'cmdusk', noTiles: true, scenes: CM_STAGES.map(S => S.scene),
   match: { bestOf: 5, roundTime: CM.roundTime }, act: { label: 'spit' },
   legend: { pip: '<kbd>S</kbd> dive downhill, <kbd>W</kbd> jump', bo: '<kbd>↓</kbd> dive downhill, <kbd>↑</kbd> jump', pad: '▼ dives downhill, Ⓐ or ▲ jumps,' },
   tip: 'Hold down on the way down a dune, let go to fly off the next one. The action spits a date at the other rider!', switches: {}, signs: [],
