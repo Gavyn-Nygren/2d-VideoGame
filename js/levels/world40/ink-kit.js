@@ -26,7 +26,6 @@ const IW = {
   blob(q) { const r = Quill.curve(q, true), P = Quill.path(g => { g.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]); g.closePath(); }); for (const s of P.s) s.k.fill(0); return P; },
   ell(x, y, rx, ry = rx, rot = 0) { return Quill.path(g => g.ellipse(x, y, rx, ry, rot, 0, 6.2832)); },
   box(x, y, w, h, r = 0) { return Quill.path(g => (r ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h))); },
-  mix: (a, b, t) => qMix(a, b, t),
   a: (col, a) => rgbaOf(col, a),
 
   // ----- the paper's tooth, as a tile: black where the pigment settles, clear where the paper stands up

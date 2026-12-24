@@ -6,11 +6,6 @@
 'use strict';
 
 const GT = {
-  // the lames over the instep: overlapping plates that slide over each other as the foot bends
-  lame(c, x0, y0, x1, y1, h, col, sd) { // from its foot (x0, y0) over to (x1, y1)
-    const P = IW.path(g => { g.moveTo(x0, y0); g.bezierCurveTo(x0 + 4, y0 - h * 0.7, x1 - 26, y1 - 8, x1, y1); g.lineTo(x1 + 24, y1 + 16); g.bezierCurveTo(x1 + 6, y1 + 26, x0 + 62, y0 - h * 0.5, x0 + 62, y0); g.closePath(); });
-    IR.plate(c, P, col, { riv: 15, r: 2, in: 7, seed: sd, d: 10, k: 0.4, rust: 0.5 }); return P;
-  },
   foot(k) { return IW.sp('foot' + k, 700, 330, 56, 300, c => this.paintFoot(c, k), 1.35); },
   paintFoot(c, k) {
       const I = IR.col, warm = '#8d8579', R = Brush.rng(5 + k);

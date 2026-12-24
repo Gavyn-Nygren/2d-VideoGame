@@ -251,7 +251,7 @@ function ironTeamClang(st, o = {}) {
 const ironClangN = st => st.stats.clangs[0] + st.stats.clangs[1] + st.stats.team;
 
 /* --- bodies: a hero on a list of rectangles (world coords) --- */
-const ironUp = p => !!(p.input.jump || p.input.up);
+
 // solids: [{ x0, y0, x1, y1, one (one-way top), dx, dy (moved this tick: riders go with it), off, src }].
 // o.still: no input; o.ctl(p, dt) runs instead of control(); o.partner: heroes stand on each other's heads.
 // a stage wider than the picture, x0 .. x1: the picture goes toward the middle of the two. It never pushes a hero (that could
