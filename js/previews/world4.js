@@ -62,10 +62,12 @@ function pw4Hill(v, n, arena, cx, cy, k, o, over) {
     v.game(() => { kothFans(v.t, (x, y) => { let u = x / 3 - off; if (u < -40) u += 480; return { x: u, y: y / 3 + vy, s: 1 / 3, on: u < 360 }; }, KOTH_SKIES[n - 1]); c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); kothWheel(st); kothDrawHill(st); kothDrawZone(st); c.restore(); });
   } finally { G.mst = m; G.match = gm; G.players = gp; Lumen.lamp = lamp; }
   over(X, Y, k);
-  for (const [a, b] of arena === 'shrink' ? [[-200, 1700]] : arena === 'mitts' ? [[40, 212], [598, 782], [1168, 1340]] : [[40, 212], [1168, 1340]]) {
-    const l = X(a), r = X(b), y = Y(lavaY); if (r < 0 || l > v.W || y > v.H) continue; const g = c.createLinearGradient(0, y, 0, y + 60); g.addColorStop(0, '#ffb63c'); g.addColorStop(0.4, '#f2761f'); g.addColorStop(1, '#a8301c');
-    c.fillStyle = g; c.beginPath(); c.moveTo(l, v.H + 2); for (let x = l; x < r; x += 5) c.lineTo(x, y + Math.sin(x * 0.09 + v.t * 3) * 1.4); c.lineTo(r, y + Math.sin(r * 0.09 + v.t * 3) * 1.4); c.lineTo(r, v.H + 2); c.fill(); c.strokeStyle = '#ffe58a'; c.lineWidth = 1.6; c.beginPath(); for (let x = l; x < r; x += 5) c.lineTo(x, y + Math.sin(x * 0.09 + v.t * 3) * 1.4); c.stroke();
-  }
+  // the melt itself, the level's own: its pools, crusts and bubbles, over the feet of whoever is in it
+  const pools = Pools.list, view = Cam.view; Lumen.lamp = () => {}; Cam.view = () => ({ x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k });
+  try {
+    Pools.list = (arena === 'shrink' ? [[20, 1340]] : arena === 'mitts' ? [[20, 194], [597, 188], [1166, 194]] : [[20, 194], [1166, 194]]).map(([x, w]) => { const n = Math.ceil(w / 12) + 1; return { kind: 'lava', x, w, y: lavaY, h: 240, H: new Float32Array(n), V: new Float32Array(n), n }; });
+    v.game(() => { c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); Pools.draw(); KothArt.lava(); c.restore(); });
+  } finally { Pools.list = pools; Cam.view = view; Lumen.lamp = lamp; }
 }
 // a boxer: the hero and the level's glove. o: charge 0..1 (wound up behind the back), punch 0..1 (reach px), gold
 function pw4Boxer(v, id, x, y, o = {}) {
