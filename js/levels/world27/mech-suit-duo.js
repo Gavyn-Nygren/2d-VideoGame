@@ -580,7 +580,7 @@ Object.assign(Sfx.extra, {
 
 
 const MECH_DEF = Object.assign({
-  name: 'Mech Suit Duo', world: 26, kind: 'team', mode: 'mechduo', ownStep: true, big: true, recordName: 'Mech Suit Duo 2',
+  name: 'Mech Suit Duo', world: 26, drawn: true, kind: 'team', mode: 'mechduo', ownStep: true, big: true, recordName: 'Mech Suit Duo 2',
   cam: { zoom: 1, min: 0.5, look: 0, pad: [190, 70], y: 0.5, leash: false }, scenes: ['mkhangar', 'mkyard', 'mkroof', 'mkreactor'], theme: { terrain: 'w27plate', scene: 'mkhangar', sun: 'rgba(255,240,200,0)' },
   jobs: { legs: { title: 'Legs', act: 'kick', legend: '<kbd>A</kbd><kbd>D</kbd> stride <kbd>W</kbd> jump <kbd>S</kbd> crouch' }, arms: { title: 'Arms', act: 'punch', legend: '<kbd>↑</kbd> aim high <kbd>↓</kbd> low <kbd>←</kbd> behind', howTo: ['Hold the button and let go: a rocket fist!'] } }, job: ['legs', 'arms'],
   act: { label: 'punch', labels: ['kick', 'punch'] },

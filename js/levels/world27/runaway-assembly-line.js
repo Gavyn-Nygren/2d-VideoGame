@@ -727,7 +727,7 @@ Object.assign(Sfx.extra, {
 });
 
 const ALINE_DEF = Object.assign({
-  name: 'Runaway Assembly Line', world: 26, kind: 'team', mode: 'runbelt', ownStep: true, big: true, recordName: 'Runaway Assembly Line 2',
+  name: 'Runaway Assembly Line', world: 26, drawn: true, kind: 'team', mode: 'runbelt', ownStep: true, big: true, recordName: 'Runaway Assembly Line 2',
   cam: { zoom: 1.15, min: 0.6, look: 0, pad: [190, 70], y: 0.5, leash: false }, scenes: ['w27press', 'w27foundry', 'w27clock', 'w27paint', 'w27falls', 'w27dock', 'w27high'], theme: { terrain: 'w27plate', scene: 'w27press', sun: 'rgba(255,240,200,0)' },
   act: { label: 'wrench', labels: ['wrench', 'wrench'] },
   tip: 'Two lines, one way out. Hit the buttons for each other and keep running!', switches: {}, signs: [],

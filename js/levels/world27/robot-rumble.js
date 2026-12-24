@@ -462,7 +462,7 @@ Object.assign(Sfx.extra, {
 });
 
 const RUM_DEF = Object.assign({
-  name: 'Robot Rumble', world: 26, kind: 'versus', mode: 'robotrumble', ownStep: true, big: true, tagLift: 26, recordName: 'Robot Rumble 2',
+  name: 'Robot Rumble', world: 26, drawn: true, kind: 'versus', mode: 'robotrumble', ownStep: true, big: true, tagLift: 26, recordName: 'Robot Rumble 2',
   cam: { zoom: 1.05, min: 0.5, look: 0, pad: [190, 120], y: 0.5, leash: false }, scenes: RUM_ARENAS.map(A => A.scene), theme: { terrain: 'w27plate', scene: 'rbpit', sun: 'rgba(255,240,200,0)' },
   match: { bestOf: 5 }, act: { label: 'strike, hold for big one' },
   legend: { down: 'duck behind the shield', padDown: 'down ducks behind the shield' },

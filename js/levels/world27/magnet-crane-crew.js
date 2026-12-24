@@ -29,7 +29,7 @@ const MC_LAND = Land.make(MC.cols, 24, m => {
   for (const [x, y, w, h] of Object.values(MC.blocks)) m.fill(x, y, w, h, '%'); m.put(4, 19, '1'); m.put(6, 19, '2');
 });
 const MC_DEF = Object.assign({
-  name: 'Magnet Crane Crew', world: 26, kind: 'team', mode: 'magcrane', big: true, passPartners: true, noFalls: false, recordName: 'Magnet Crane Crew 2',
+  name: 'Magnet Crane Crew', world: 26, drawn: true, kind: 'team', mode: 'magcrane', big: true, passPartners: true, noFalls: false, recordName: 'Magnet Crane Crew 2',
   cam: { zoom: 0.92, min: 0.66, look: 50, pad: [240, 34], y: 0.5, leash: false },
   theme: { terrain: 'w27mud', scene: 'w27yard', sun: 'rgba(200, 220, 255, 0)' }, scenes: ['w27yard', 'w27morn'],
   act: { label: 'magnet' },
