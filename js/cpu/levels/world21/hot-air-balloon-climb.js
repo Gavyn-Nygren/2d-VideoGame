@@ -25,7 +25,7 @@
     if (v === null) v = clamp((tx - s.x) * 0.9, -165, 165) - s.gust * 40; return clamp((v - s.vx) * 0.014, -1, 1);
   }
   function walk(out, st, s, p, x, follow = 24) {
-    if (st.tx === undefined || Math.abs(x - st.tx) > follow || (x === 0 && st.tx !== 0)) { st.tx = x; st.mv = 0; } const d = st.tx - rel(s, p); if (!st.mv && Math.abs(d) > 13) st.mv = Math.sign(d);
+    if (st.tx === undefined || ((Math.abs(x - st.tx) > follow || (x === 0 && st.tx !== 0)) && !(s.t - st.txT < 0.3))) { st.tx = x; st.mv = 0; st.txT = s.t; } const d = st.tx - rel(s, p); if (!st.mv && Math.abs(d) > 13) st.mv = Math.sign(d);
     if (st.mv && (d - p.vx * 0.11) * st.mv < 3) st.mv = 0; if (st.mv < 0) out.left = true; else if (st.mv > 0) out.right = true;
   }
   cpuBrain('balloon', {
@@ -53,14 +53,16 @@
         const t = tears.find(q => q.side === st.side) || tears.find(free); if (t) { go(t.side * BL.basket); if (at(t.side * BL.basket)) out.act = true; } else if (!tears.length && (two ? first : !oBurn || st.oa > 0.8)) { go(0); if (at(0, 38)) out.act = true; } else go(70 * st.side); return out;
       }
       // jobs: geese first, then tears, then steering and burning. The burner only leaves the flame for the far side of two jobs
-      const busy = [...s.geese.filter(g => g.st === 'sit' || (g.st === 'in' && g.t > 0.4)).map(g => ({ x: g.s * (g.r > 0.9 ? 112 : 58), goose: 1, side: g.s, late: g.peck > 1.8 })), ...tears.map(t => ({ x: t.side * BL.basket, side: t.side, late: lazy }))];
+      const busy = [...s.geese.filter(g => g.st === 'sit' || (g.st === 'in' && g.t > 0.4 && Math.abs(g.X - s.x) < 150 && Math.abs(g.Y - d.y) < 110)).map(g => ({ x: g.s * (g.r > 0.9 ? 112 : 58), goose: 1, side: g.s, late: g.peck > 1.8 })), ...tears.map(t => ({ x: t.side * BL.basket, side: t.side, late: lazy }))];
       const danger = (s.bolt && !s.bolt.hit && Math.abs(s.x - s.bolt.x) < 175); let job = null;
       // (with a person: a job once begun is kept, unless they stand there too; then it is left to them for a moment)
       const beside = j => Math.abs(or - j.x) < 34, cur = busy.find(j => j.x === st.job); if (!two) { st.skT = (st.skT || 0) - dt; if (cpuFor(st, 'share', !!cur && beside(cur) && Math.abs(o.vx) < 60, dt) > (st.shW || 0.4)) { st.skip = cur.x; st.skT = 1.2 + Math.random() * 2; st.shW = 0.25 + Math.random() * 0.8; } }
-      if (busy.length && !danger) { const mine = busy.filter(j => two ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : j.late || (!(j.x === st.skip && st.skT > 0) && (j === cur || !beside(j)))); job = (first && !two ? mine.filter(() => tears.length > 1 || s.heat > (st.job !== null ? 0.35 : 0.6) || oBurn) : mine).sort((a, b) => (st.job === a.x ? -60 : 0) - (st.job === b.x ? -60 : 0) + Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
+      // (cold and nobody at the burner: that comes before geese)
+      const cold = st.cold = !two && tears.length < 3 && (st.cold ? s.heat < 0.52 && st.oa > 0.2 : s.heat < 0.25 && st.oa > 0.7); if (cold) st.burn = true;
+      if (busy.length && !danger && !cold) { const mine = busy.filter(j => two ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : j.late || (!(j.x === st.skip && st.skT > 0) && (j === cur || !beside(j)))); job = (first && !two ? mine.filter(() => tears.length > 1 || s.heat > (st.job !== null ? 0.35 : 0.6) || (oBurn && st.oa < 0.5)) : mine).sort((a, b) => (st.job === a.x ? -60 : 0) - (st.job === b.x ? -60 : 0) + Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
       st.job = job ? job.x : null; if (job) { go(job.x, 8); if (!job.goose && at(job.x, 30)) out.act = true; return out; }
       const w = lean(s), over = roof(s, 150);
-      if (first) {
+      if (first || cold) {
         const alone = cpuFor(st, 'alone', !two && oBurn && Math.abs(o.vx) < 30, dt) > 1.2; // the other one only stands there
         if (danger && Math.abs(w) > 0.5 && (two || alone) && s.heat > (st.flee ? 0.3 : 0.5)) { st.flee = true; go(w * 110); return out; } st.flee = false;
         // nobody steers her out from under the rock: lean over a little while she is warm

@@ -209,6 +209,8 @@ MODES.kite = {
     st.hang = can && inp.act && (!p.grounded || (up && st.lift > 0.2)) && !(p.vy < -220 && !was);
     if (!st.hang) { st.hangT = 0; return; }
     if (!was) { Sfx.play('ktGrab'); FX.ring(p.x + 11, p.y - 6, 22, '#ffe08a', 2); }
+    // pulled against a wall: they walk up it while the kite pulls, with or without wind
+    st.wallT = Math.abs(p.vx) < 5 && (K.x - p.x) * p.face > 60 && st.hangT > 0.3 ? (st.wallT || 0) + dt : 0; if (st.wallT > 0.35 && st.lift < 0.12) st.lift = 0.12;
     st.hangT += dt; st.inR = inp; p.input = KT_BLANK; p.pendingJump = false; p.pendingAct = false;
     const rise = up && st.lift > 0; if (rise) { st.lift -= dt; if (st.lift <= 0) FX.word('Out of wind!', p.x + 11, p.y - 24, '#dfe8ff', 17); }
     const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink * (st.miss > 2 ? 0.6 : 1), tx = clamp((K.x - p.x) * 2.3, -238, 238); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;

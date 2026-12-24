@@ -29,6 +29,10 @@
     }
     if (s.phase === 'ride') { const e = s.embers.filter(e => e.t > -0.5 && e.X !== undefined).sort((a, b) => b.t - a.t)[0], tx = e ? e.X : M().body(s, 190)[0]; const dx = tx - cx; out.left = dx < -9; out.right = dx > 9; return; }
     if (!p.grounded) { // in the air
+      if (!st.to && p.vy > 40 && s.phase === 'fly' && cx < 555 * T) {
+        const own = s.lan.find(m => cx > m.x - 30 && cx < m.x + m.w + 20 && m.y > fy - 8), q = M().plan(s); if (own) st.to = { x0: own.x + 8, x1: own.x + own.w - 8, y: own.y, m: own };
+        else if (q && (!q.on || cx > q.e + 4)) { const t = cx > 300 * T && cx < 386 * T ? stop(s, cx) : null; st.to = Object.assign({ fly: true }, t || { x0: q.x, x1: q.x + 150, y: q.y }); }
+      } // (thrown off a roof without a plan: hold on)
       const t = st.to; if (st.hold > 0) { st.hold -= dt; if (p.vy < 0) out.jump = true; }
       if (!t) { out.right = true; return; }
       if (t.m) { t.x0 = t.m.x + 8; t.x1 = t.m.x + t.m.w - 8; t.y = t.m.y; }

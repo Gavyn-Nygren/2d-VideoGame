@@ -182,7 +182,7 @@ MODES.balloon = {
     // geese
     const F = [2110, 4010, 8960, 11520]; if (F[st.flock] && A > F[st.flock]) { const n = st.flock++ ? 3 : 2; for (let i = 0; i < n; i++) st.geese.push({ s: i % 2 ? 1 : -1, r: i < 2 ? 1 : 0.56, X: Cam.view().x + (i % 2 ? Cam.view().w + 60 : -60) , Y: d.y - 380, t: -i * 0.5, peck: 0, st: 'in' }); Sfx.play('blHonk'); if (n === 2) HUD.say('Geese! Run at them.', 2.6); }
     for (const g of st.geese) {
-      const tx = st.x + g.s * (g.r > 0.9 ? BL.half + 1 : 58), ty = d.y - (g.r > 0.9 ? 28 : 0); g.t += dt; if (g.st === 'in') { if (g.t < 0) continue; const u = Math.min(1, dt * 3); g.X += (tx - g.X) * u; g.Y += (ty - 6 - g.Y) * u; if (Math.hypot(tx - g.X, ty - g.Y) < 14) { g.st = 'sit'; g.peck = 0; Sfx.play('blHonk'); } }
+      const tx = st.x + g.s * (g.r > 0.9 ? BL.half + 1 : 58), ty = d.y - (g.r > 0.9 ? 28 : 0); g.t += dt; if (g.st === 'in') { if (g.t < 0) continue; const u = Math.min(1, dt * 3); if (Math.hypot(tx - g.X, ty - g.Y) < 170) { g.X += st.vx * dt; g.Y -= st.vy * dt; } g.X += (tx - g.X) * u; g.Y += (ty - 6 - g.Y) * u; if (Math.hypot(tx - g.X, ty - g.Y) < 14) { g.st = 'sit'; g.peck = 0; Sfx.play('blHonk'); } }
       else if (g.st === 'sit') { g.X = tx; g.Y = ty; g.peck += dt; if (g.peck > 4) { g.peck = 0; this.tear(st, g.s); } for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - g.X) < 33 && p.y + p.h > d.y - 60) { g.st = 'off'; g.t = 0; Sfx.play('blHonk'); FX.leaves(g.X, g.Y - 14, 7, ['#e6dcc6', '#9a8f7e']); FX.word('Shoo!', g.X, g.Y - 40, C.gold, 22); } }
       else { g.X += g.s * 330 * dt; g.Y -= 210 * dt; }
     }
