@@ -303,12 +303,12 @@ defineOutfit('beachpirates', { // Tide Pool Dig: pirates with their sleeves roll
 });
 
 /* ---------- World 19 Tumbleweed Gulch ---------- */
-defineOutfit('cowboys', {
-  pip: [['cowboy', { col: '#b07a44', band: '#5a2e16' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }], ['vest', { col: '#8a5a32', star: true }]],
+defineOutfit('cowboys', { // Train Heist Hop: a white hat and a black hat
+  pip: [['cowboy', { col: '#e6d6b2', band: '#a8362c' }], ['neckerchief', { col: '#c8402f', dots: '#fff' }], ['vest', { col: '#35685f', star: true }]],
   bo: [['cowboy', { col: '#4a3a3a', band: '#c8a050' }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
 });
 defineOutfit('railroaders', { // Handcar Hustle
-  pip: [['captain', { col: '#3a3a4a', band: '#c8202a', peak: '#1c1a36', badge: '#ffd23f' }], ['overalls', { col: '#6a4a2a' }], ['neckerchief', { col: '#e8483a' }]],
+  pip: [['captain', { col: '#2f4f55', band: '#c8402f', peak: '#1c2a30', badge: '#ffd23f' }], ['overalls', { col: '#3f7a78' }], ['neckerchief', { col: '#f0e2c0' }]],
   bo: [['flatcap', { col: '#dfe6f0' }], ['overalls', { col: '#dfe6f0' }], ['neckerchief', { col: '#ffd23f' }]],
 });
 
