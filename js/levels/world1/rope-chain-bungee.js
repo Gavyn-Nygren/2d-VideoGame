@@ -192,6 +192,13 @@ MODES.bigclimb = {
     else k.t += dt;
     st.mill = approach(st.mill, k.st === 'in' ? 1 : 0, dt * 0.6); st.cogA += dt * 1.1 * st.mill;
     for (const q of st.posts) { const was = q.up; q.up = approach(q.up, k.st === 'in' && k.t > 0.35 + q.i * 0.24 ? 1 : 0, dt * 2.2); if (was < 1 && q.up >= 1) { Sfx.play('bcClack'); } if (was === 0 && q.up > 0) Pools.splash(q.m.x + 30, Pools.list[0], 1.2); const e = 1 - Math.pow(1 - q.up, 3), back = q.up > 0 && q.up < 1 ? Math.sin(q.up * Math.PI) * -8 : 0; q.m.off = q.up < 0.98; Movers.to(q.m, q.m.x, M0.water + 20 + (M0.y - M0.water - 20) * e + back); }
+    // climbed all the way up under your friend's feet: they pull you up beside them (a post and a paddle have no wall to climb)
+    { const o = H0 && G.players[1 - H0.hanger], m = o && o.onMover, p = H0 && G.players[H0.hanger], ok = m && (m.kind === 'post' || m.kind === 'pad') && !st.hops[p.id] && H0.len < CHAIN.minLen + 4 && this.feet(p) > this.feet(o) + 6 && (p.input.jump || p.input.up); st.pullT = ok ? (st.pullT || 0) + dt : 0;
+      if (st.pullT > 0.12) { st.pullT = 0; const c = m.x + m.w / 2, X = this.mid(o), R0 = m.w / 2 + 8, s = this.mid(p) >= X ? 1 : -1, d = Math.abs(X + s * 24 - c) <= R0 ? s : -s; this.hop(p.id, clamp(X + d * 24, c - R0, c + R0), m.y, 10, 0.24); }
+      // against the cliff they left from the chain is too long to swing up: hold up and you climb the rock, back onto the ledge
+      if (p && m && m.kind === 'post' && !st.hops[p.id] && this.mid(p) < 93 * T + 15 && this.feet(p) > M0.y + 4 && (p.input.jump || p.input.up) && !p.input.right) { p.y -= 130 * dt; const dx = this.mid(p) - this.mid(o), dy = this.cy(p) - this.cy(o); H0.len = Math.min(BC.len.chain, Math.hypot(dx, dy)); H0.th = Math.atan2(dy, dx); H0.w = 0; if (this.feet(p) < M0.y + 34) this.hop(p.id, 93 * T - 18, M0.y, 14, 0.3); } }
+    // just over a post and no longer going up: you sink onto it, also with a sideways key still held (it would keep you floating there)
+    if (H0) { const p = G.players[H0.hanger], q = st.posts.find(q => !q.m.off && Math.abs(this.mid(p) - q.m.x - 30) < 34), up = p.input.jump || p.input.up; st.sinkT = q && !up && this.feet(p) < q.m.y + 2 && this.feet(p) > q.m.y - 64 ? (st.sinkT || 0) + dt : 0; if (st.sinkT > 0.12) H0.w += Math.sign(Math.cos(H0.th) || 1) * 22 * dt; }
     // a cog in the way
     st.cogHit -= dt; if (H0 && st.mill > 0.2) { const p = G.players[H0.hanger]; for (const c of M0.cogs) if (Math.hypot(this.mid(p) - c.x, this.cy(p) - c.y) < c.r + 15 && st.cogHit <= 0) { st.cogHit = 0.5; H0.w = -H0.w * 0.9 || -1; p.stun = Math.max(p.stun, 0.3); Sfx.play('clank'); FX.hit(this.mid(p), this.cy(p), { k: 0.7, col: '#ffd98a' }); FX.word('CLONK!', this.mid(p), p.y - 14, '#ffd98a', 20); } }
   },
