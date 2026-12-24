@@ -276,6 +276,10 @@ Object.assign(MODES.clowncar, {
     const st = G.mst, c = st.c, V = Cam.view(), t = G.clock; if (!c) return; const D = st.D, R = st.R;
     this.river(st, t); if (st.K.sunk) this.van(st, t);
     if (!R) { for (const r of c.roofs) if (r.x1 > V.x - 60 && r.x0 < V.x + V.w + 60) this.roofArt(c, r); for (const L of this.lands(c)) if (V.x < L.to && V.x + V.w > L.from && V.x < L.x1 + 60 && V.x + V.w > L.x0 - 60) L.draw();
+      if (Cam.see(c.sec[2].x, D.y, 1200)) blitSprite(this.sp('quoin', 60, 380, 30, 14, q => { // where the town's pavement begins: its last stones are dressed
+        for (let i = 0, y = -4; y < 350; i++) { const h = 27 + (i * 7) % 6, w = i & 1 ? 38 : 26, P = RING.box(-13 - (i & 1 ? 2 : 0), y, w, h, 3); Quill.form(q, P, ['#8f8690', '#a0958f', '#857c8c', '#978c92'][i % 4], { w: 1.7, shade: 0.4, seed: i }); Quill.line(q, [-9, y + 3, w - 18, y + 2.6], 1.3, 'rgba(244,228,204,0.5)', { a: 0.2, b: 0.4 }); y += h; }
+        const g = q.createLinearGradient(0, 40, 0, 350); g.addColorStop(0, 'rgba(40,28,48,0)'); g.addColorStop(1, 'rgba(40,28,48,0.6)'); q.globalCompositeOperation = 'source-atop'; q.fillStyle = g; q.fillRect(-30, -14, 60, 380); q.globalCompositeOperation = 'source-over';
+      }), c.sec[2].x - 10, ccH(c, c.sec[2].x - 10));
       this.strip(c, c.ramp[0], c.ramp[1], { cols: ['#a87a4c', '#94683f', '#b88a5c'], leg: '#7a5236', foot: ccH(c, c.ramp[0]) + 6 }); this.strip(c, c.chute - 6, c.chute + 388, { cols: ['#9c352e', '#9c352e', '#dccba2', '#dccba2'], leg: '#6d5a5e', legs: 300, legs0: 30, foot: ccH(c, c.chute + 380) + 10 }); this.strip(c, c.river[0] - 344, c.river[0] - 3, { cols: ['#7a6254', '#6b5448', '#87705f'], leg: '#54464a', legs: 60, foot: c.water + 40, legs0: 900, rail: '#8d6a50' }); this.strip(c, c.wall2 + 4, c.wall2 + 118, { cols: ['#a87a4c', '#94683f', '#b88a5c'], leg: '#7a5236', foot: CC.base + 84, legs0: 20 }); }
     this.wall(st, c.wall, st.flags.wall, t); this.wall(st, c.wall2, st.flags.wall2, t);
     for (const q of c.T) if (q.x > V.x - 420 && q.x < V.x + V.w + 420) this.item(st, q, t); if (!st.K.sunk) this.van(st, t);

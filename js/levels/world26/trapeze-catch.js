@@ -195,7 +195,7 @@ MODES.trapeze = {
   },
   airStep(st, p, r, o, dt) {
     const oq = G.players[o.id]; r.vy += TZ.gF * dt;
-    if (p.grounded) { r.s = 'foot'; p.rot = 0; p.pose = null; p.gaze = null; p.vx = clamp(r.vx, -220, 220); if (r.flips) this.clap(st, r.flips * 40, p.x + 11, p.y - 30); if (r.thrown) this.clap(st, 60, p.x + 11, p.y - 40, 'Landed!'); r.flips = 0; return; }
+    if (p.grounded) { r.s = 'foot'; p.rot = 0; p.pose = null; p.gaze = null; p.vx = clamp(r.vx, -220, 220); if (r.flips) this.clap(st, r.flips * 40, p.x + 11, p.y - 30); if (r.thrown) this.clap(st, 60, p.x + 11, p.y + (p.y < TZ.topY ? 84 : -40), 'Landed!'); r.flips = 0; return; }
     if (Math.abs(p.vy - r.vy) > 260 && r.vy < 0) r.vy = 0; else p.vy = r.vy; if (Math.abs(r.vx) > 40 && Math.abs(p.x + 11 - r.px) < 0.01) r.vx = r.vx0 = 0;
     p.pose = r.tuck ? 'crouch' : 'carry'; p.gaze = null; p.rot = r.spin * Math.sign(r.vx || 1) + clamp(r.vx * 0.0006, -0.3, 0.3) + 0.0001; r.vxIn = r.vx;
     if (!r.up && r.from) this.bend(st, p, r, dt); if (Math.random() < dt * 40) FX.trail(p); if (r.hot > 0 && Math.random() < dt * 60) FX.smoke(p.x + 11, p.y + 13, 1, 'rgba(255,150,60,0.8)', 7);
