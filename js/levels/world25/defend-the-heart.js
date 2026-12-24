@@ -101,16 +101,17 @@ const ZFG = (() => {
     return rooms[k].r;
   }
   const room = p => roomOf(p.id, Math.floor((p.y + p.h - 1) / T) * CO + Math.floor((p.x + p.w / 2) / T)), heartRoom = () => roomOf(2, heartCell);
-  // walled in: in a hole of a few cells, or in a bigger room built above the ground (under it, jump and the action lead up)
-  const shutIn = p => { const r = room(p); return !!r && (r.length < 14 || r[0] < ZF.ground * CO); };
+  // walled in
+  const shutIn = p => !!room(p);
   // is this hero shut in together with the heart?
   const withHeart = p => { const r = heartRoom() && room(p); return !!r && r.includes(heartCell); };
+  // (earth only in a small hole; in a wide cave jump and the action lead up through it)
   // ... and the block to take away then: the one in front, or the one overhead
   function wayOut(p) {
     const cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), fx = p.face > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1;
     // (on a stall or at the heart, where the same hold buys: only right up against the wall)
     if (feet === ZF.pads.row && (isPad(col, feet) || inHeart(col, feet)) && (p.face > 0 ? fx * T - p.x - p.w : p.x - (fx + 1) * T) > 3) return null;
-    for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y, out: true }; if (natural(c) && !isLane(x)) return { op: 'dig', x, y, out: true }; }
+    for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = wallAt(x, y); if (playerBlock(c)) return { op: 'take', x, y, out: true }; if (natural(c) && !isLane(x) && (room(p).length < 14 || room(p)[0] < ZF.ground * CO)) return { op: 'dig', x, y, out: true }; }
     return null;
   }
   // what a hold of the action would do right now: { op: 'place'|'dig'|'take'|'fix'|'buy'|'chop'|null, x, y, ... }

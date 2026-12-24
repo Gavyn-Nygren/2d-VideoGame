@@ -1,7 +1,7 @@
 // 25-1 Defend the Heart: the computer on every spot of farms as people leave them (farms.txt: what simulated builders, diggers,
 // takers and wild players had made of the place, walls anywhere, shafts and holes). From each one it has to find its way back to
 // the heart, or, where somebody has closed the heart in, to the open ground outside.
-//   node tools/w25/everywhere.js [--farm=3] [--who=pip,bo (the computer)] [--jobs=4] [--secs=30] [--spot=21,13 (one spot, with a log)]
+//   node tools/w25/everywhere.js [--farm=3,5] [--who=pip,bo (the computer)] [--jobs=4] [--secs=30] [--spot=21,13 (one spot, with a log)]
 'use strict';
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(v => v.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d; };
@@ -24,6 +24,11 @@ async function run({ who, rows, secs, spot }) {
       if (spot && Math.round(t * 60) % (spot[2] || 15) === 0) log.push(`${t.toFixed(2)} ${((C.x + 11) / 30).toFixed(1)},${((C.y + 25) / 30).toFixed(1)} v ${Math.round(C.vx)},${Math.round(C.vy)}${C.grounded ? '' : ' air'} ${['left', 'right', 'jump', 'down', 'act'].map(k => (C.input[k] ? k[0] : '.')).join('')} ${s.job ? s.job.key + '@' + s.job.tx + ',' + s.job.ty : '-'}${s.climb ? ' climb' : ''}${s.air ? ' air' : ''} ${JSON.stringify(M.target(C)).slice(0, 50)} ${st.res.dirt}/${st.res.wood}`);
       if (C.grounded && s.g) { const c = navFrom(s.g, C); ok = !!c && !!((s.heart && s.heart.back[c.i]) || (s.open && s.open.back[c.i])); }
     }
+    if (spot) { // (the room it stands in, and what it makes of it)
+const s = S(), room = M.room(C), from = s.g && navFrom(s.g, C), was = s.back, block = s.block; s.back = (s.open && !s.stay ? s.open : s.heart).back; s.block = {};
+      log.push(`closed room: ${room ? room.length + ' cells' : 'no'}; first step home: ${from ? JSON.stringify(CPU.brains.zombiefort.dbg.wayHome(s, st, C, s.g, from)) : '-'}; given up for now: ${Object.keys(block).filter(k => block[k] > G.time).join(' ')}`); s.back = was; s.block = block;
+      for (let b = 3; b < 24; b++) log.push(String(b).padStart(2) + ' ' + Array.from({ length: 48 }, (_, a) => { const c = K.cellAt(a, b), q = s.g && s.g.at.get(b * 48 + a), C0 = Math.floor((C.x + 11) / 30) === a && Math.floor((C.y + 25) / 30) === b; return C0 ? 'C' : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : q ? (s.heart.back[q.i] ? '#' : s.open && s.open.back[q.i] ? 'o' : '?') : ' '; }).join(''));
+    }
     if (ok) { if (t < 0.1) home++; else most = Math.max(most, t); continue; }
     const cx = Math.floor((C.x + 11) / 30), cy = Math.floor((C.y + 25) / 30), pic = []; for (let b = cy - 6; b <= cy + 4; b++) { let r = ''; for (let a = cx - 9; a <= cx + 9; a++) { const c = K.cellAt(a, b); r += a === cx && b === cy ? 'C' : a === x && b === y ? '*' : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : ' '; } pic.push('          ' + String(b).padStart(2) + ' ' + r); }
     bad.push({ at: `${x},${y}`, end: `${cx},${cy} ${S().job ? S().job.key : '-'}`, pic });
@@ -31,7 +36,7 @@ async function run({ who, rows, secs, spot }) {
   return { n, home, most, bad, log };
 }
 (async () => {
-  const jobs = []; FARMS.forEach((f, k) => { if (opt('farm', '') === '' || +opt('farm', '') === k) for (const w of opt('who', 'pip,bo').split(',')) jobs.push({ f, k, w }); });
+  const jobs = []; FARMS.forEach((f, k) => { if (!opt('farm', '') || opt('farm', '').split(',').includes(String(k))) for (const w of opt('who', 'pip,bo').split(',')) jobs.push({ f, k, w }); });
   const b = await chromium.launch(); let bad = 0, n = 0, away = 0;
   await Promise.all(Array.from({ length: +opt('jobs', 4) }, async () => {
     const p = await b.newPage(); p.on('pageerror', e => { bad++; console.log('page error:', e.message); }); await p.goto('file://' + path.resolve(__dirname, '../../index.html') + '?lumen=0'); await p.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded'); await p.evaluate(() => { window.requestAnimationFrame = () => 0; });
