@@ -153,7 +153,8 @@ const ZFD = (() => {
   }
   function edges(st) { // trouble outside the picture
     if (st.phase !== 'wave') return; const V = Cam.view(), n = [0, 0]; for (const z of st.zs) if (z.hp > 0 && !z.hid) { if (z.px < V.x - 8) n[0]++; else if (z.px > V.x + V.w + 8) n[1]++; }
-    for (const s of [0, 1]) if (n[s]) { const x = s ? W - 28 : 28, y = 250, q = Math.sin(G.clock * 6) * 2 * (s ? 1 : -1); ctx.save(); ctx.fillStyle = 'rgba(20,10,16,0.8)'; circle(x, y, 17); ctx.fill(); ctx.strokeStyle = '#ff7a5a'; ctx.lineWidth = 2.4; circle(x, y, 17); ctx.stroke(); ctx.fillStyle = '#ff7a5a'; ctx.beginPath(); const e = s ? 1 : -1; ctx.moveTo(x + e * 25 + q, y); ctx.lineTo(x + e * 19 + q, y - 6); ctx.lineTo(x + e * 19 + q, y + 6); ctx.fill(); text(String(n[s]), x, y + 1, 16, '#ffe2cc', 'center'); ctx.restore(); }
+    const c = st.crates.find(q => !q.air), cy = c ? clamp(Cam.sy(c.y - 40), 80, H - 66) : -99, cs = c ? Cam.sx(c.x) < 24 ? 0 : Cam.sx(c.x) > W - 24 ? 1 : -1 : -1;   // (the arrow to a crate may stand at the same edge)
+    for (const s of [0, 1]) if (n[s]) { const x = s ? W - 28 : 28, y = cs === s && Math.abs(cy - 250) < 40 ? cy - 42 : 250, q = Math.sin(G.clock * 6) * 2 * (s ? 1 : -1); ctx.save(); ctx.fillStyle = 'rgba(20,10,16,0.8)'; circle(x, y, 17); ctx.fill(); ctx.strokeStyle = '#ff7a5a'; ctx.lineWidth = 2.4; circle(x, y, 17); ctx.stroke(); ctx.fillStyle = '#ff7a5a'; ctx.beginPath(); const e = s ? 1 : -1; ctx.moveTo(x + e * 25 + q, y); ctx.lineTo(x + e * 19 + q, y - 6); ctx.lineTo(x + e * 19 + q, y + 6); ctx.fill(); text(String(n[s]), x, y + 1, 16, '#ffe2cc', 'center'); ctx.restore(); }
   }
   // what to press, over a hero's head, until each has done it once
   function prompts(st) {
@@ -170,7 +171,7 @@ const ZFD = (() => {
       if (pad && col === ZF.pads.turret && !(h && h.done)) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; }
       if (pad && Math.abs(cx - HX) < 44) { if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st)) { HUD.prompt(k, ['down', 'act'], 'heart blast!'); continue; } if (st.heart < ZF.heartMax - 15 && st.coins >= ZF.repairCost) { HUD.prompt(k, ['down', 'act'], 'heal ' + ZF.repairCost); continue; } }
       const tg = ZFG.target(p, h && h.op); if (!tg) continue;
-      if (tg.op === 'chop' && (d.n_chop || 0) < 1) HUD.prompt(k, 'act', 'hold to chop');
+      if (tg.op === 'chop' && (d.n_chop || 0) < 1 && st.phase === 'build') HUD.prompt(k, 'act', 'hold to chop');
       else if (st.phase === 'build' && d.chop && !d.place && tg.op === 'place') HUD.prompt(k, 'act', 'hold to build');
       else if (st.phase === 'build' && d.place && !d.fix && tg.op === 'fix' && h === null) HUD.prompt(k, 'act', 'hold to upgrade');
       else if (st.phase === 'build' && d.place && !d.dig && st.playT > 20 && Math.abs(p.vx) < 30 && p.grounded && !h && !pad) HUD.prompt(k, ['down', 'act'], 'hold to dig');
