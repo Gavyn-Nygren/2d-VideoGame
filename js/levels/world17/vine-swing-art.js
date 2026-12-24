@@ -287,7 +287,9 @@ function vineDraw(st) {
   }
   for (const n of C0.N) if (!n.off && see(n.x, 30)) { ctx.save(); ctx.translate(n.x, n.y + Math.sin(t * 3 + n.x) * 3); ctx.rotate(Math.sin(t * 2 + n.x) * 0.2); ctx.scale(1.35, 1.35); PICKUP_ART.banana(ctx, t); ctx.restore(); }
   // the monkeys, by the tail from their liana
-  for (const m of C0.M) if (see(m.x, 110)) { const top = m.y - 126, py = m.y - 50, f = m.who >= 0 ? m.f || 0 : Math.sin(t * 1.7 + m.sd) * 0.12; vineStrand([[m.x, top], [m.x, (top + py) / 2], [m.x, py]], K, 0, 0); ctx.save(); ctx.translate(m.x, py - 4); ctx.rotate(-f); JK.monkey(0, 0, 1.9, t + m.sd, { hang: 1, arm: m.who >= 0 ? 1 : 0.4 + 0.3 * Math.sin(t * 2.2 + m.sd) }); ctx.restore(); }
+  for (const m of C0.M) if (see(m.x, 110)) { const top = m.y - 126, py = m.y - 88, f = m.who >= 0 ? m.f || 0 : Math.sin(t * 1.7 + m.sd) * 0.12; vineStrand([[m.x, top], [m.x, (top + py) / 2], [m.x, py + 12]], K, 0, 0); blitSprite(P.tip(K, 0), m.x, py + 12); ctx.save(); ctx.translate(m.x, py); ctx.rotate(-f); JK.monkey(0, 0, 1.9, t + m.sd, { hang: 1, arm: m.who >= 0 ? 1 : 0.4 + 0.3 * Math.sin(t * 2.2 + m.sd) }); ctx.restore(); }
+  // where somebody went in
+  for (const q of st.sp) { const u = (st.t - q.t) / 0.8; if (u < 1) QWater.splash(q.x, wy + 12, 44 * q.k * (0.7 + u * 0.9), t, Object.assign({ foam: K.water.line }, K.water), { k: 1.3 * (1 - u) }); }
   // the riders, the one in front last
   for (const q of st.q.slice().sort((a, b) => a.z - b.z)) if (q.mode !== 'wet') vineRider(st, q, K, t);
   // gusts: long strokes, and leaves that go with them

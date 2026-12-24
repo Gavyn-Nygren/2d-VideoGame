@@ -128,15 +128,17 @@ function vineSim(C, b0, skip, hold, wind, max = 2.4, dots) {
 /* ---------- playing ---------- */
 const vineP = k => (k ? 1.12 : 1);
 function vineNew(k, C, front) { const v = C.V[0]; return { k, mode: 'swing', v, last: null, a: -0.42, w: 0, r: vineRest(v), rv: 0, amp: 0.42, x: 0, y: 0, vx: 0, vy: 0, leaf: 1, nana: 0, gold: false, load: 0, t: 0, idx: 0, best: 0, z: front, spin: 0, pop: 0, cd: 0, trail: [], sq: 0, from: 0 }; }
+const vineBits = st => [st.look.leaf, hexOf(qMix(st.look.leaf, '#f0dc8c', 0.42)), hexOf(qMix(st.look.leaf, '#1f3340', 0.3))]; // the colours of leaves that come loose
 function vineGrab(st, q, v) {
   const s = Math.sin(v.a), c = Math.cos(v.a), jump = v.x > q.from + 560 && !q.toss; q.r = clamp((q.x - v.x) * s + (q.y - 6 - v.y) * c, 90, v.len); q.a = v.a; q.w = (q.vx * c - q.vy * s) / q.r * 0.8; { const m = v.gold ? 1.1 : Math.sqrt(2 * VINE.g * (1 - Math.cos(1.45)) / q.r); q.w = clamp(q.w, -m, m); } q.rv = clamp(q.vx * s + q.vy * c, -320, 320) * 0.5; q.v = v; q.mode = 'swing'; q.load = 0; q.t = 0; q.leaf = 1; q.toss = null; q.sq = 1; v.a = 0; v.w = 0;
-  if (q.w < 0.8 && q.w > -0.8) q.w = 0.8; Sfx.play('vineGrab', vineP(q.k)); FX.leaves && FX.leaves(q.x, q.y - 40, 5); if (jump && st.live) { st.stat.skips[q.k]++; Sfx.play('vineSkip', vineP(q.k)); FX.word('SKIP!', q.x, q.y - 60, '#ffd447', 28); FX.ring(q.x, q.y, 60, '#fff0a0', 5, 0.35); }
+  if (q.w < 0.8 && q.w > -0.8) q.w = 0.8; Sfx.play('vineGrab', vineP(q.k)); FX.leaves(q.x, q.y - 40, 5, vineBits(st)); if (jump && st.live) { st.stat.skips[q.k]++; Sfx.play('vineSkip', vineP(q.k)); FX.word('SKIP!', q.x, q.y - 60, '#ffd447', 28); FX.ring(q.x, q.y, 60, '#fff0a0', 5, 0.35); }
 }
 function vineLet(st, q, o = {}) {
   const v = q.v, g = q.gold, u = vineOff(q, g); q.from = q.x; q.vx = u.vx; q.vy = u.vy; q.mode = 'fly'; q.t = 0; q.last = v; q.v = null; q.skipT = 0.45; q.leaf = 1; v.a = q.a; v.w = q.w * 0.5; if (o.quiet) return;
   const sp = Math.hypot(q.vx, q.vy); st.stat.lets[q.k]++; Sfx.play('vineLet', vineP(q.k)); if (g) { q.gold = false; q.nana = 0; Sfx.play('vineCrack', 1); hitStop(0.04); fxShake(0.14); FX.word('GOLD WHIP!', q.x, q.y - 60, '#ffd447', 26); FX.ring(q.x, q.y, 90, '#ffd447', 7, 0.4); q.shine = 0.8; } else if (sp > 860) { Sfx.play('vineCrack', vineP(q.k)); FX.ring(q.x, q.y, 50, '#ffffff', 5, 0.3); FX.sparks(q.x, q.y, 7); } rumble(q.k, 0.2, 0.4, 90);
 }
-function vineWet(st, q) { q.mode = 'wet'; q.t = 0; q.wx = q.x; st.stat.wet[q.k]++; Sfx.play('vineSplash'); FX.splash(q.x, VINE.RY, 2); FX.ring(q.x, VINE.RY + 4, 70, '#ffffff', 5, 0.5); fxShake(0.1); }
+function vineSplash(st, x, k) { st.sp = st.sp.filter(q => st.t - q.t < 0.8); st.sp.push({ x, t: st.t, k }); for (let i = 0; i < 16 * k; i++) { const a = -1.57 + (Math.random() - 0.5) * 1.5, s = 140 + Math.random() * 300; fxAdd({ kind: 'drop', x: x + (Math.random() - 0.5) * 30, y: VINE.RY + 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.4, col: st.look.water.line, size: 2 + Math.random() * 2.4, grav: 1100 }); } }
+function vineWet(st, q) { q.mode = 'wet'; q.t = 0; q.wx = q.x; st.stat.wet[q.k]++; Sfx.play('vineSplash'); vineSplash(st, q.x, 1.5); fxShake(0.1); }
 function vineTick(st, dt, live) {
   const C = st.C, tw = st.tw, ps = G.players; st.live = live; st.t += dt;
   // the wind: a gust every four seconds, mostly from behind
@@ -150,7 +152,7 @@ function vineTick(st, dt, live) {
     if (q.mode === 'swing') {
       const was = q.w; vineSwing(q, q.v, inp, dt, tw, wind); if (Math.sign(was) !== Math.sign(q.w) && Math.abs(q.a) > 0.6 && live) Sfx.play('vinePump', vineP(k)); q.vx = Math.cos(q.a) * q.w * q.r; q.vy = -Math.sin(q.a) * q.w * q.r;
       if (hop) { if (q.w > 0.25 || (q.w > -0.25 && q.a > 0.3)) vineLet(st, q); else { Sfx.play('vineNope', vineP(k)); q.nope = 0.9; } }
-      else if (tw.snap && !q.v.gold && q.v.i && live) { const L0 = q.load; q.load += dt; if (L0 < tw.snap * 0.45 && q.load >= tw.snap * 0.45) Sfx.play('vineCreak'); if (q.load > tw.snap) { const v = q.v; q.gold = false; vineLet(st, q, { quiet: 1 }); v.cut = 1.4; q.vx *= 0.75; q.vy = Math.min(q.vy, 0) * 0.5; Sfx.play('vineSnap'); FX.word('SNAP!', v.x, v.y + 60, '#ff8a5c', 28); FX.shards(v.x, v.y + 14, 9, ['#8a5a34', '#c98a4e', '#e8c080'], 260); FX.leaves && FX.leaves(v.x, v.y + 60, 10); } }
+      else if (tw.snap && !q.v.gold && q.v.i && live) { const L0 = q.load; q.load += dt; if (L0 < tw.snap * 0.45 && q.load >= tw.snap * 0.45) Sfx.play('vineCreak'); if (q.load > tw.snap) { const v = q.v; q.gold = false; vineLet(st, q, { quiet: 1 }); v.cut = 1.4; q.vx *= 0.75; q.vy = Math.min(q.vy, 0) * 0.5; Sfx.play('vineSnap'); FX.word('SNAP!', v.x, v.y + 60, '#ff8a5c', 28); FX.shards(v.x, v.y + 14, 9, ['#8a5a34', '#c98a4e', '#e8c080'], 260); FX.leaves(v.x, v.y + 60, 10, vineBits(st)); } }
     } else if (q.mode === 'fly') {
       if (!q.toss) vineFly(q, inp, dt, wind); else { q.vy += VINE.G * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.gl = false; }
       if (inp.act && q.gl && !q.glSnd) { q.glSnd = 1; Sfx.play('vineGlide', vineP(k)); } if (!q.gl) q.glSnd = 0; q.skipT -= dt; q.spin += dt * (Math.hypot(q.vx, q.vy) > 700 ? 11 : 0); if (Math.hypot(q.vx, q.vy) <= 700) q.spin = 0;
@@ -163,8 +165,8 @@ function vineTick(st, dt, live) {
       }
     } else if (q.mode === 'wet') {
       // Coco the capybara comes up under you and throws you to the next vine
-      q.y = VINE.RY + 26 - Math.sin(Math.min(1, q.t / 0.75) * 3.14) * -26; if (q.t > 0.72) { const past = q.x + 40, v = (C.V.find(v => !v.high && v.x > past && v.cut <= 0.8) || C.gold), T1 = clamp((v.x - q.x) / 420, 0.8, 1.25), tx = v.x, ty = v.y + v.len * 0.8; q.y = VINE.RY - 20; q.toss = { v: past > C.gold.x ? C.gold : v, T: T1 }; const V2 = q.toss.v, X = V2.x, Y = V2.y + V2.len * 0.8, T2 = past > C.gold.x ? 1.35 : T1; q.toss.T = T2; q.vx = (X - q.x) / T2; q.vy = (Y - q.y - 0.5 * VINE.G * T2 * T2) / T2; q.mode = 'fly'; q.t = 0; q.last = null; q.skipT = 0; q.from = q.x; Sfx.play('vineBoing', 0.8); FX.splash(q.x, VINE.RY, 1.6); FX.word('Hup!', q.x, VINE.RY - 70, '#bff0ff', 22); }
-    } else if (q.mode === 'monkey') { const m = q.m, u = Math.min(1, q.t / 0.5); m.f = u < 0.55 ? -Math.sin(u / 0.55 * 1.57) * 1.1 : -1.1 + 2.1 * Math.pow((u - 0.55) / 0.45, 2); q.x = m.x + Math.sin(m.f) * 78; q.y = m.y - 50 + Math.cos(m.f) * 78; if (q.t > 0.5) { m.f = 0; m.who = -1; m.t = 0; q.mode = 'fly'; q.t = 0; q.vx = 760; q.vy = -520; q.from = q.x; q.last = null; q.skipT = 0; q.leaf = 1; Sfx.play('vineMonkey'); Sfx.play('vineCrack', 0.8); FX.word('Special delivery!', q.x, q.y - 60, '#ffd447', 22); FX.ring(q.x, q.y, 60, '#ffd447', 6, 0.35); } }
+      q.y = VINE.RY + 26 - Math.sin(Math.min(1, q.t / 0.75) * 3.14) * -26; if (q.t > 0.72) { const past = q.x + 40, v = (C.V.find(v => !v.high && v.x > past && v.cut <= 0.8) || C.gold), T1 = clamp((v.x - q.x) / 420, 0.8, 1.25), tx = v.x, ty = v.y + v.len * 0.8; q.y = VINE.RY - 20; q.toss = { v: past > C.gold.x ? C.gold : v, T: T1 }; const V2 = q.toss.v, X = V2.x, Y = V2.y + V2.len * 0.8, T2 = past > C.gold.x ? 1.35 : T1; q.toss.T = T2; q.vx = (X - q.x) / T2; q.vy = (Y - q.y - 0.5 * VINE.G * T2 * T2) / T2; q.mode = 'fly'; q.t = 0; q.last = null; q.skipT = 0; q.from = q.x; Sfx.play('vineBoing', 0.8); vineSplash(st, q.x, 1.1); FX.word('Hup!', q.x, VINE.RY - 70, '#bff0ff', 22); }
+    } else if (q.mode === 'monkey') { const m = q.m, u = Math.min(1, q.t / 0.5); m.f = u < 0.55 ? -Math.sin(u / 0.55 * 1.57) * 1.1 : -1.1 + 2.1 * Math.pow((u - 0.55) / 0.45, 2); const e = Math.min(1, q.t / 0.12); q.x += (m.x + Math.sin(m.f) * 144 - q.x) * e; q.y += (m.y - 88 + Math.cos(m.f) * 144 - q.y) * e; if (q.t > 0.5) { m.f = 0; m.who = -1; m.t = 0; q.mode = 'fly'; q.t = 0; q.vx = 760; q.vy = -520; q.from = q.x; q.last = null; q.skipT = 0; q.leaf = 1; Sfx.play('vineMonkey'); Sfx.play('vineCrack', 0.8); FX.word('Special delivery!', q.x, q.y - 60, '#ffd447', 22); FX.ring(q.x, q.y, 60, '#ffd447', 6, 0.35); } }
     else if (q.mode === 'taxi') { const u = Math.min(1, q.t / 1.15), e = u * u * (3 - 2 * u); q.x = q.tx0 + (q.tx1 - q.tx0) * e; q.y = q.ty0 + (q.ty1 - q.ty0) * e - Math.sin(u * 3.14) * 150; if (u >= 1) { q.mode = 'fly'; q.t = 0; q.vx = 360; q.vy = -60; q.last = null; q.skipT = 0; q.from = q.x; } }
     else if (q.mode === 'land') { q.vx = q.vx > 260 ? q.vx * (1 - dt * 3) : 260; if (q.x < C.goal.drum - 44) q.x += q.vx * dt; else if (!q.drum) { q.drum = 1; st.drumT = 1; Sfx.play('vineDrum'); fxShake(0.35); FX.ring(C.goal.drum, C.goal.y - 50, 150, '#ffd447', 9, 0.6); for (let i = 0; i < 24; i++) fxAdd({ kind: 'leaf', x: C.goal.drum + (Math.random() - 0.5) * 500, y: C.goal.y - 330 - Math.random() * 80, vx: (Math.random() - 0.5) * 80, vy: 30, life: 2.4, col: ['#ffd447', '#7fd45a', '#ff8a6b'][i % 3], size: 7, grav: 60, vr: 3 }); } }
     // bananas: five make a gold whip
@@ -181,7 +183,7 @@ function vineTick(st, dt, live) {
   st.drumT = Math.max(0, (st.drumT || 0) - dt); vineCam(st);
 }
 function vineCam(st, snap) {
-  const [a, b] = st.q, C = st.C, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(X1 - X0, 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 340, 860), y = clamp(cy - h * 0.5, 40, VINE.rows * T - h);
+  const [a, b] = st.q, C = st.C, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(Math.max(X1 - X0, (Math.abs(a.y - b.y) + 260) / 0.5625), 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 280, 860), y = clamp(Math.min(cy - h * 0.5, Math.max(0, Math.min(a.y, b.y) - 90)), 0, VINE.rows * T - h);
   Cam.show(clamp((X0 + X1) / 2 - w / 2, 60, VINE.cols * T - w), y, w, h, 0.4); if (snap) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
 }
 
@@ -192,7 +194,7 @@ MODES.vine = {
     const z = () => [0, 0]; st.stat = { skips: z(), nana: z(), wet: z(), boing: z(), lets: z(), mail: z(), taxi: z(), bonk: z() }; st.fly = [0, 0];
   },
   resetRound(n, info) {
-    const st = G.mst; st.twist = this.testTwist || st.order[Math.min(n, 5) - 1]; st.tw = VINE_TWISTS[st.twist]; st.look = VINE_LOOKS[st.tw.look]; G.level.def.scenes = [st.look.scene, VINE_LOOKS[VINE_TWISTS[st.order[Math.min(n, 4)]].look].scene]; st.C = vineCourse(st.tw, () => this.rand()); st.q = [0, 1].map(k => vineNew(k, st.C, (n + k) % 2)); st.t = 0; st.won = 0; st.drumT = 0; st.wind = 0; st.n = n;
+    const st = G.mst; st.twist = this.testTwist || st.order[Math.min(n, 5) - 1]; st.tw = VINE_TWISTS[st.twist]; st.look = VINE_LOOKS[st.tw.look]; G.level.def.scenes = [st.look.scene, VINE_LOOKS[VINE_TWISTS[st.order[Math.min(n, 4)]].look].scene]; st.C = vineCourse(st.tw, () => this.rand()); st.q = [0, 1].map(k => vineNew(k, st.C, (n + k) % 2)); st.t = 0; st.won = 0; st.drumT = 0; st.wind = 0; st.n = n; st.sp = [];
     for (const q of st.q) { q.x = q.v.x + Math.sin(q.a) * q.r; q.y = q.v.y + Math.cos(q.a) * q.r; } for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); C.scene = st.look.scene; C.motes = st.tw.look === 'night' ? '' : 'pollen'; vineCam(st, true);
   },
   roundLines() { const w = G.mst.tw; return w ? [w.name, w.sub] : null; },
