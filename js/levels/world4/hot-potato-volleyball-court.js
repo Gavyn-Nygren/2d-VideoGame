@@ -200,7 +200,10 @@ function potBlob(q, wet) { if (q.wet !== wet) return; const s = q.s / 9; ctx.sav
 // a pop: rises over its life and fades at the end ("Big mitts!" follows its player and stays through the countdown)
 function potDrawPop(q, big) {
   let x, y, a; if (q.mitts) { const p = G.players[q.k]; if (!p.alive) return; x = p.x + p.w / 2; y = p.y - 52; a = clamp(q.t / 0.15, 0, 1) * (1 - clamp((q.gone || 0) / 0.4, 0, 1)); } else { x = q.x; y = q.y; a = clamp((q.life - q.t) / 0.25, 0, 1); }
-  const f = Math.min(1, q.t / (q.mitts ? 0.9 : q.life)), sc = (q.t < 0.14 ? 0.4 + 5.2 * q.t : 1.13 - 0.13 * Math.min(1, (q.t - 0.14) / 0.1)) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; bigText(q.txt, clamp(Cam.sx(x), 80, W - 80), clamp(Cam.sy(y), 112, H - 30) - q.rise * f, q.size * 1.4, q.col, sc); ctx.restore();
+  const f = Math.min(1, q.t / (q.mitts ? 0.9 : q.life)), sc = (q.t < 0.14 ? 0.4 + 5.2 * q.t : 1.13 - 0.13 * Math.min(1, (q.t - 0.14) / 0.1)) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; const X = clamp(Cam.sx(x), 80, W - 80); let Y = clamp(Cam.sy(y), 112, H - 30) - q.rise * f;
+  // a new one that would lie on another stands under it, and stays there
+  if (q.dy == null) { q.dy = 0; if (!q.mitts) for (const o of G.mst.pops) if (o !== q && !o.mitts && o.Y != null && Math.abs(o.X - X) < 50 + 6 * (o.txt.length + q.txt.length) && Math.abs(o.Y - Y - q.dy) < 38) q.dy = o.Y + 40 - Y; }
+  Y += q.dy; q.X = X; q.Y = Y; bigText(q.txt, X, Y, q.size * 1.4, q.col, sc); ctx.restore();
 }
 // the row in front of us: the backs of heads, close to the lens
 function potFrontRow(st) {
