@@ -5,6 +5,7 @@
 'use strict';
 
 cpuBrain('takeone', {
+  noIdleStop: true, // (the film rolls on by itself: somebody who only watches for a while is not left alone)
   reset(S) { S.wait = 0; S.near = null; S.z = null; },
   think(S, p, o, dt, info) {
     const st = info.mst, out = {}; if (!st || !st.P || st.cut || info.frozen || st.flow !== 'drive') return out; const h = st.P[p.id], plan = MODES.takeone.plan(st, p.id); if (h.out || h.stun > 0) return out;

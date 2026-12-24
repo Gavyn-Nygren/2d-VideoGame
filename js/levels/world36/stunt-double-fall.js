@@ -157,15 +157,21 @@ MODES.stuntfall = {
   /* ---------- falling ---------- */
   input(st, h) { const i = G.players[h.id].input, live = !st.cut; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, up: live && i.up, down: live && i.down, act: live && i.act, jump: live && (i.jump || i.up) }; },
   fall(st, dt) {
-    const [a, b] = st.P; for (const h of st.P) { h.in = this.input(st, h); const was = h.reach; h.reach = h.in.act && h.stun <= 0 && !h.pole; if (h.reach && !was && !st.link) Sfx.play('sfReach'); h.stun = Math.max(0, h.stun - dt); h.hang = Math.max(0, h.hang - dt * 4); h.cream = Math.max(0, h.cream - dt * 0.4); h.wet = Math.max(0, h.wet - dt * 0.5); h.land = Math.max(0, h.land - dt * 5); }
+    const [a, b] = st.P; for (const h of st.P) { h.in = this.input(st, h); const was = h.reach; h.led = Math.max(0, (h.led || 0) - dt); h.reach = (h.in.act || h.led > 0) && h.stun <= 0 && !h.pole; if (h.reach && !was && !st.link) Sfx.play('sfReach'); h.stun = Math.max(0, h.stun - dt); h.hang = Math.max(0, h.hang - dt * 4); h.cream = Math.max(0, h.cream - dt * 0.4); h.wet = Math.max(0, h.wet - dt * 0.5); h.land = Math.max(0, h.land - dt * 5); }
     for (const r of st.rows) if (r.name) this.move(st, r, dt);
-    const L = st.link; if (L && !(a.reach && b.reach)) this.part2(st, 90); else if (L) this.pair(st, L, dt);
+    this.lead(st, dt); const L = st.link; if (L && !(a.reach && b.reach) && !this.grip(st, L)) this.part2(st, 90); else if (L) this.pair(st, L, dt);
     if (!st.link) { this.pull(st); for (const h of st.P) this.one(st, h, dt); this.wire(st, dt); if (st.near) this.join(st); }
+    // nobody leaves the airship but through its floor
+    if (!st.act) { const w = st.link ? 96 : 40; for (const u of st.link ? [st.link, ...st.P] : st.P) { const x = clamp(u.x, SF.C - 172 + (u === st.link ? w : 30), SF.C + 172 - (u === st.link ? w : 30)); if (x !== u.x) { u.x = x; u.vx = 0; } } if (this.mid(st)[1] > 1160) st.act = 1; }
     this.things(st, dt);
   },
   move(st, r, dt) {
     const y = this.mid(st)[1], q = r.y - y; if (r.name === 'banner') r.dx = clamp(q * 0.42, -900, 900); if (r.name === 'pane') r.dx = Math.sin(st.t * 0.9) * 60; if (r.name === 'cradle') r.dx = Math.sin(st.t * 0.8 + r.i) * 210; r.shake = Math.max(0, r.shake - dt * 3); if (r.broke) r.broke += dt;
   },
+  // right over sugar glass they hold on by themselves until they are through: a short press is enough
+  grip(st, L) { return st.rows.some(r => r.k === 'g' && !r.hole && r.y > L.y && r.y - L.y < 150 && this.holds(r, L.x)); },
+  // one of them has held out a hand on the glass for a long time, and nobody takes it: then that one takes the other's
+  lead(st, dt) { for (const h of st.P) { const o = st.P[1 - h.id]; h.ask = !st.link && h.on && h.on === o.on && h.on.k === 'g' && h.in.act && !o.in.act ? (h.ask || 0) + dt : 0; if (h.ask > 6) { h.ask = 0; o.led = 1.6; } } },
   // both reach out: they fly to each other
   pull(st) {
     const [a, b] = st.P, dx = b.x - a.x, dy = b.y - a.y, far = r => r && 'sw'.includes(r.k); a.mag = b.mag = 0; st.near = false;
@@ -190,7 +196,7 @@ MODES.stuntfall = {
   wetness(st, u, y0, w) { for (const [i, a] of SF.WATER) if (y0 < a + 26 && u.y >= a + 26 && !st.pour[i]) { FX.splash(u.x, a + 8, 2.4, '#dff8ff'); Sfx.play('sfSplash'); u.vy *= 0.6; } if (w >= 0) for (const h of st.P) h.wet = 1; if (w >= 0 && Math.random() < 0.12) FX.bubbles(u.x, u.y - 40, 1); },
   one(st, h, dt) {
     if (h.pole) return this.swing(st, h, dt);
-    const d = h.stun > 0 ? 0 : clamp(h.in.x * (h.mag ? 0.35 : 1) + h.mag, -1, 1); if (d) h.face = d > 0 ? 1 : -1;
+    const d = h.stun > 0 ? 0 : h.tow || clamp(h.in.x * (h.mag ? 0.35 : 1) + h.mag, -1, 1); if (d) h.face = d > 0 ? 1 : -1;
     if (h.on) {
       const r = h.on; h.wide = h.dive = 0; h.vx += (d * 350 - h.vx) * Math.min(1, dt * 13); h.x += h.vx * dt; h.y = r.y; h.vy = 0; h.run += Math.abs(h.vx) * dt; if (r.dx) h.x += (r.dx - (h.rdx === undefined ? r.dx : h.rdx)); h.rdx = r.dx; if (r.k === 'g') { r.crack[h.id] = Math.min(1, r.crack[h.id] + dt * 0.5); r.cx = r.cx || [0, 0]; r.cx[h.id] = h.x - r.dx; h.x = clamp(h.x, Math.max(r.x0 + r.dx + 14, SF.x0(r.y) + 26), Math.min(r.x1 + r.dx - 14, SF.x1(r.y) - 26)); }
       if (r.k === 'w' && h.in.down && h.stun <= 0) { this.through(st, r, h, false); h.on = null; h.vy = 260; return; }
@@ -231,6 +237,13 @@ MODES.stuntfall = {
   // never far apart: the wire between their belts
   wire(st, dt) {
     const [a, b] = st.P, up = a.y < b.y ? a : b, lo = up === a ? b : a, D = lo.y - up.y; if (D > 170 && !lo.pole) { const f = D - 170; if (!up.on && !up.pole) up.vy += f * 9 * dt; if (!lo.on) { lo.vy -= f * (up.on ? 16 : 9) * dt; if (up.on || D > 240) lo.hang = 1; } }
+    // one of them stays up on a floor while the other one hangs below: after a while the one on the wire pulls them to the way down
+    if (up.on && up.on.k !== 'g' && !lo.on && !lo.pole && D > 200) {
+      const r = up.on; up.wait = (up.wait || 0) + dt; if (up.wait > (st.lift && st.lift.on ? (st.tries > 1 ? 0.4 : 1.5) : 4.5)) {
+        if (this.say(st, 'tow', 6)) { this.cry('This way!', up.x, up.y - 110, '#ffffff', 24); Sfx.play('sfLink'); } if (r.k === 'w') { up.wait = 0; this.through(st, r, up, false); up.on = null; up.vy = 260; }
+        else { const to = (r.gaps ? r.gaps.map(q => q[0]) : [r.x0 - 40, r.x1 + 40]).map(x => x + r.dx).sort((p, q) => Math.abs(p - up.x) - Math.abs(q - up.x))[0]; up.tow = Math.sign(to - up.x) * (st.lift && st.lift.on ? 1.1 : 0.55); }
+      }
+    } else { up.wait = 0; a.tow = b.tow = 0; } if (!up.wait) up.tow = 0; lo.tow = 0;
     // one of them got round a sheet of glass: the one below tugs at the wire until it gives way
     if (up.on && up.on.k === 'g' && lo.y > up.on.y + 60 && !lo.on) { if ((up.tug = (up.tug || 0) + dt) > 1.6) { const r = up.on; up.tug = 0; up.on = null; this.through(st, r, up, false); up.y = r.y + 4; } } else up.tug = 0; if (D > 330 && !lo.on) { lo.y = up.y + 330; lo.vy = Math.min(lo.vy, Math.max(0, up.vy)); lo.hang = 1; }
     const dx = b.x - a.x; if (Math.abs(dx) > 640) { const f = (Math.abs(dx) - 640) * Math.sign(dx) * 6; a.vx += f * dt; b.vx -= f * dt; }
@@ -602,6 +615,7 @@ Object.assign(MODES.stuntfall, {
       const p = this.plan(st, h.id), r = p.r; if (!r || h.pole || h.hole) continue;
       if (st.flow === 'slope') { if (r.t === 'b' && !L && p.d < 700 && !h.reach) P(h, 'act', 'Hold hands!'); if ((r.u < 3000 || help) && p.d < 330 && p.d > 0 && 'hc'.includes(r.t)) P(h, 'jump', 'Hop!'); if (r.t === 'l' && p.d < 420 && (r.u < 6000 || help)) P(h, 'down', 'Duck!'); continue; }
       if (r.k === 'g' && !r.hole && !L && !h.reach && p.link && (h.on || p.d < 620 && (st.joins || 0) < 6 || help)) P(h, 'act', 'Hold hands!'); if (r.k === 's' && L && p.d < 460 && r.gaps && ((st.lets = st.lets || 0) < 900 || help)) { st.lets++; P(h, 'act', 'Let go!'); } if (r.k === 'w' && !L && p.d < 420 && !r.hole) P(h, 'down', 'Dive!');
+      if (r.k === 's' && !L && (help || (st.steer = st.steer || 0) < 500) && p.d < 560 && p.d > 0 && Math.abs(p.x - h.x) > 44) { if (!help) st.steer++; P(h, p.x < h.x ? 'left' : 'right', 'Steer'); }
       if (st.lift && st.lift.on && !st.lift.stop && !h.on && h.y - st.lift.y < 420 && r.k !== 'g' && r.k !== 'w') P(h, 'down', 'Faster!');
     }
     if (st.flow === 'fly' && !L && st.crash > 0.8) for (const h of st.P) if (!h.reach && !h.down) P(h, 'act', 'Hold hands!'); if (st.flow === 'fly' && L && st.crash > 1.4 && st.crash < 3) for (const h of st.P) P(h, h.id === L.left ? 'left' : 'right', 'Spin!'); void a; void b;
