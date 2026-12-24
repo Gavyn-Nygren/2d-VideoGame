@@ -46,7 +46,7 @@
       const st = G.mst, V = Cam.view(), up = 411 - (MH.FY - V.y) * Cam.z; HALL.scenes(); ctx.save(); ctx.translate(0, -up); if (st.cold < 0.99) Backdrop.draw('w34hall'); if (st.cold > 0.01) { ctx.globalAlpha = st.cold; Backdrop.draw('w34cold'); } ctx.restore(); return true;
     },
     // everything that comes later, for the painters in the background
-    pictures() { HALL.scenes(); for (const k in HALL.P) HALL.sprite(k); for (let i = 0; i < 4; i++) NORSE.sprite('shield' + i); },
+    pictures() { HALL.scenes(); if (Quill.scouting) for (const n of ['w34hall', 'w34cold']) Backdrop.get(n); for (const k in HALL.P) HALL.sprite(k); for (let i = 0; i < 4; i++) NORSE.sprite('shield' + i); },
     draw() {
       const st = G.mst, t = G.clock, V = Cam.view(), on = (x, r) => x > V.x - r && x < V.x + V.w + r; ctx.lineCap = ctx.lineJoin = 'round'; this.behind(st, t, V, on); this.floor(st, t, V); this.marks(st, t); Lumen.mark(); const L = [], add = (z, f) => L.push([z, f]);
       for (const v of st.vk) if (v.z >= -0.02 && on(v.x, 260)) add(v.z, () => this.vik(st, v, t)); st.pl.forEach((p, id) => add(p.z + 0.001, () => this.cookPic(st, id, t))); for (const f of st.fl) add(f.z, () => { this.shade(f.x, f.z, 15, f.h); HALL.put('fd' + f.k, f.x, MH.Y(f.z) - f.h - 12, { s: 0.8 * MH.S(f.z), a: f.t > 13 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 9)) : 1 }); });

@@ -6,7 +6,9 @@
   const MF = () => MODES.icefort, N = q => cpuCx(q) / T, H_ = q => MF().hOf(q), solid = c => c === '#' || c === '%';
   const standRow = (c, near) => { let b = null; for (let r = Math.max(1, near - 9); r < Math.min(G.level.rows - 1, near + 9); r++) if (solid(tile(c, r + 1)) && !solid(tile(c, r)) && (b === null || Math.abs(r - near) < Math.abs(b - near))) b = r; return b; };
   // walk to column x, far away by way of spots in between
-  function go(st, p, x, tol = 5) {
+  // (every jump is a full one, also a hop over the partner where there is no way on yet)
+  function go(st, p, x, tol = 5) { const out = walk(st, p, x, tol); if (p.grounded) st.leap = !!out.jump; else if (st.leap && p.vy < 0) out.jump = true; return out; }
+  function walk(st, p, x, tol) {
     const at = N(p), near = Math.round(cpuFeet(p) / T) - 1, d = Math.sign(x - at); let w = st.way; if (Math.abs(x - at) <= 11) { st.way = null; const r = standRow(Math.floor(x), near); return cpuNav(st, p, x * T, ((r === null ? near : r) + 1) * T, { tol }); }
     if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 12) { w = null; for (let k = 10; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = standRow(q, near); if (r !== null && Math.abs(r - near) < 5) w = { x: q + 0.5, r, d }; } st.way = w || (w = { x, r: near, d }); }
     return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol });
@@ -58,16 +60,18 @@
         const f = M.foes.find(q => !q.dead && q.x > cx - 30), br = f && f.k === 'brute', coming = M.arrows.some(a => !a.rain && Math.abs(a.x - cx) < 210 && (a.x - cx) * a.vx < 0) || M.foes.some(q => !q.dead && q.k === 'bow' && q.a > 0.45 && Math.abs(q.x - cx) < 420);
         if (k === 0) { if (throwAt(M, p, ['bow', 'brute'])) return tap(); if (br && f.x - cx < 230) return go(st, p, f.x / T - 5.6, 10); if (coming && p.grounded && Math.abs(p.x - o.x) < 200 && !near) { cpuSteer(out, p, cpuCx(bo) - 20, 8); if (tile(Math.floor((cx + (out.right ? 24 : -24)) / T), L.row(43)) === '.') return {}; return out; } if (N(o) < x - 5 && x < 118) return {}; return go(st, p, 123, 8); }
         if (br && h > f.h + 3.4 && Math.abs(cx - f.x) < 52) { cpuSteer(out, p, f.b.x * T - 15, 3); return out; }   // (on his helmet: down again in front of him)
+        const past = M.foes.find(q => !q.dead && q.k === 'brute' && q.x < cx && cpuCx(o) < q.x && cx - q.x < 460); if (past && o.alive) { const X = (past.b.x + past.b.w) * T + 15; if (Math.abs(cx - X) > 9) return Math.abs(cx - X) < 40 ? (cpuSteer(out, p, X, 6), out) : go(st, p, X / T, 6); return M.bashT <= 0 ? tap(face(p, -1)) : {}; }   // (it got past one, but Pip didn't)
         if (br && f.x - cx < 150) { if (f.a > 0.25 || f.swing > 0) return hold(face(p, 1)); const X = f.b.x * T - 15; if (Math.abs(cx - X) > 9) { cpuSteer(out, p, X, 6); return out; } return M.bashT <= 0 ? tap(face(p, 1)) : {}; }
-        if (N(o) < x - 6 && x < 118 && p.grounded) return coming ? hold({}) : {}; const w = go(st, p, 123, 8); return coming && p.grounded && !w.jump ? hold(w) : w;
+        if (N(o) < x - 6 && x < 118 && p.grounded) return coming ? hold({}) : {}; const w = go(st, p, br ? Math.min(123, f.b.x - 1) : 123, 8); return coming && p.grounded && !w.jump ? hold(w) : w;
       }
       // ----- the wall
       if (x > 54.4 && M.part >= 2) {
         const S = M.steps, c0 = p.onMover, on = S.indexOf(c0), lift = M.lift, drop = X => M.drops.some(d => Math.abs(d.x - X) < 30 && (d.fall || d.t < 0.95)), wantStep = i => { const s = S[i]; if (!s.off || k) return null; const q = throwAt(M, p, ['step']); return q ? tap() : null; };
         // (with both of them on one step Pip goes first, but nobody waits for long)
-        const busy = i => o.alive && !(c0 && o.onMover === c0 && (!k || cpuFor(st, 'two', true, dt) > 0.8)) && Math.abs(cpuCx(o) - S[i].x - 36) < 58 && Math.abs(cpuFeet(o) - S[i].y) < 96;
+        const even = o.alive && o.grounded && (p.onPartner || (c0 ? o.onMover === c0 : !o.onMover && Math.abs(cpuFeet(o) - cpuFeet(p)) < 12)); if (!p.grounded) st._for_two = 0;
+        const busy = i => o.alive && Math.abs(cpuCx(o) - S[i].x - 36) < 58 && Math.abs(cpuFeet(o) - S[i].y) < 96 && !(even && (!k || p.onPartner || cpuFor(st, 'two', true, dt) > 0.8));
         const to = i => { const s = S[i], X = s.x + 36, c = p.onMover, edge = c ? (X > cx ? c.x + c.w - 4 : c.x + 4) : X; if (s.off) { const t = wantStep(i); if (t) return t; if (k && cpuFor(st, 's' + i, true, dt) > 2.2) cpuSay(p, 'Axe, please!', 2); return {}; } if (busy(i) && p.grounded) return {}; if (i > 2 && drop(X) && p.grounded) return {}; return hop(p, edge, X, s.y, c ? 140 : 76); };
-        if (h > 29.4 && x > 64 && x < 78) { const X = k ? 71.6 : 68.6; if (!p.grounded) { cpuSteer(out, p, X * T, 8); return out; } if (Math.abs(x - X) > 0.4) { cpuSteer(out, p, X * T, 8); return out; } if (throwAt(M, p, ['nose'])) { cpuSay(p, 'Coochie coo!', 2); return tap(); } if (k && cpuFor(st, 'n', true, dt) > 2.6) cpuSay(p, 'Tickle its nose!', 2); return {}; }
+        if (h > 29.4 && x > 64 && x < 78) { const X = (o.alive && H_(o) > 29 ? cx > cpuCx(o) : k) ? 71.6 : 68.6; if (!p.grounded) { cpuSteer(out, p, X * T, 8); return out; } if (Math.abs(x - X) > 0.4) { cpuSteer(out, p, X * T, 8); return out; } if (throwAt(M, p, ['nose'])) { cpuSay(p, 'Coochie coo!', 2); return tap(); } if (k && cpuFor(st, 'n', true, dt) > 2.6) cpuSay(p, 'Tickle its nose!', 2); return {}; }
         if (!k && throwAt(M, p, ['step'])) return tap();
         // which way up from here: steps 3 to 5 from the second ledge, 0 to 2 from the snow
         if (h > 20.6) {
@@ -86,7 +90,8 @@
         st.last = -1; if (h < 2 && Math.abs(x - 59.6) > 1.9 && p.grounded) return go(st, p, 59.4 - (k ? 1 : 0), 8); return to(0);
       }
       // ----- the beach
-      const f = M.blocks.find(b => b.kind === 'stakes' && b.hp > 0); if (danger && M.part === 1 && x > 13.4) { if (k === 1 && f && x > 24 && v.on <= 0 && v.horn < 0.75) { /* one more */ } else return underFire(f ? Math.min(57, 25.5) : 57); }
+      const f = M.blocks.find(b => b.kind === 'stakes' && b.hp > 0); if (f && k === 1 && x > f.x + f.w && N(o) < f.x) { const X = (f.x + f.w) * T + 15; if (Math.abs(cx - X) < 10 && p.grounded) return M.bashT <= 0 ? tap(face(p, -1)) : {}; return danger ? hold(go(st, p, X / T, 5)) : go(st, p, X / T, 5); }   // (Pip is still behind the stakes)
+      if (danger && M.part === 1 && x > 13.4) { if (k === 1 && f && x > 24 && v.on <= 0 && v.horn < 0.75) { /* one more */ } else return underFire(f ? Math.min(57, 25.5) : 57); }
       if (f && x < 27) { if (k === 1) { const X = f.x * T - 15; if (Math.abs(cx - X) < 10 && p.grounded) return M.bashT <= 0 ? tap(face(p, 1)) : {}; return go(st, p, X / T, 5); } if (N(o) > 24 && cpuFor(st, 'f', true, dt) > 2) cpuSay(p, 'Bash it!', 2); return go(st, p, 24, 8); }
       if (x > N(o) + 3.4 && x < 54 && o.alive) return {}; return go(st, p, 57.4 - k, 8);
     },

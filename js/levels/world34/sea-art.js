@@ -300,7 +300,7 @@ const NORSE = (() => {
   });
 
   // every picture there is, and these seas: for a level's pictures() (js/painters.js)
-  A.pictures = seas => { for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k); for (const n of seas) for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.SMOKE, SeaPen.FIRE); SeaPen.flash(0, 0, 40); };
+  A.pictures = seas => { for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k); for (const n of seas) for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.SMOKE, SeaPen.FIRE); SeaPen.flash(0, 0, 40); for (let i = 0; i < 5; i++) SeaPen.coinPic(i); if (Quill.scouting) for (const n of seas) if (SCENES['w34' + n]) Backdrop.get('w34' + n); };
 
   /* ---------- sailing: how a ship runs over the waves (34-1, 34-4) ----------
      b { x, y, vx, vy, on, air }: the spot where the keel meets the water. held = the sail is dropped: it plunges, races down

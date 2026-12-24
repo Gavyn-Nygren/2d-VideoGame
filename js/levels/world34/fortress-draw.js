@@ -112,6 +112,7 @@
       ctx.save(); ctx.translate(X, Y); ctx.rotate(a); for (const x of [40, 156]) put('wheel', x, 22, { rot: r.d / 19 }); put('ram', 0, 0); for (const x of [34, 150]) put('wheel', x, 25, { rot: r.d / 19 }); if (!r.on && !r.done) put('brake', 184, 10, { rot: st.bashT > 0 ? 0.3 : 0 }); ctx.restore(); Lumen.lamp(X + 214, Y + 14, 90, '#ffb057', 0.4); void t;
     },
     drawHall(st, see, t) {
+      if (Quill.scouting) Props.draw('hall');   // (his tables are drawn only once they are in there)
       if (!see(280 * T, IFR.y(26), 900) || st.part < 5) return; const g = st.gi, h = st.hand, X = IFR.seat * T, Y0 = IFR.y(12), p = G.players.filter(p => p.alive).sort((a, b) => b.x - a.x)[0], hd = st.hd || [X - 170, Y0 - 246, 0], cut = st.chT || 0, k = st.ket, calm = g.mode === 'sleep' || g.mode === 'idle' || g.mode === 'wake', scared = g.mode === 'hurt' || g.mode === 'beaten';
       // somebody is always eating at his tables
       for (const [x, i] of [[264.4, 0], [266.6, 1], [273.2, 2], [275.6, 3]]) F.frostling(x * T, Y0 - 30 + (calm || scared ? 0 : 20), { dir: i & 1 ? -1 : 1, a: 0, t: t * 1.3 + i, eek: scared, eat: calm }); Props.draw('hall');
@@ -151,6 +152,6 @@
       Props.draw('front'); if (!(st.part >= 6 && !st.win)) NORSE.snow(V, G.clock * (st.ram.on ? 1.8 : 1) + 7);
     },
     // everything that shows only later: the painters get to it in good time
-    pictures() { F.scenes(); for (const k in F.P) F.sp(k); },
+    pictures() { F.scenes(); if (Quill.scouting) for (const n of ['w34shore', 'w34keep']) Backdrop.get(n); for (const k in F.P) F.sp(k); },
   });
 })();

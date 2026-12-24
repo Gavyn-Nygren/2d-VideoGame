@@ -130,7 +130,7 @@ MODES.icefort = {
     void x; return out;
   },
   // a brute whom Bo has got past looks round after him, and Pip can reach his back
-  turned(st, f) { const bo = G.players[1]; return f.k === 'brute' && !f.dead && bo.alive && bo.x > f.x + 34 && !(bo.y + bo.h < f.y - 100 && bo.x < f.x + 60); },
+  turned(st, f) { const bo = G.players[1]; return f.k === 'brute' && !f.dead && bo.alive && bo.x > (f.b.x + f.b.w) * T - 8 && !(bo.y + bo.h < f.y - 100 && bo.x < f.x + 60); },
   aim(st, p) { const [x, y] = this.mid(p); let b = null, bd = 1e9; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r && d + (q.w || 0) < bd) { bd = d + (q.w || 0); b = q; } } return b; },
   throwAxe(st, p) {
     const [x, y] = this.mid(p), q = this.aim(st, p); st.axeT = 0.42; st.throwT = 0.24; Sfx.play('ifThrow'); if (q && Math.abs(q.x - x) > 8) p.face = q.x < x ? -1 : 1; const tx = q ? q.x : x + p.face * 210, ty = q ? q.y : y - 26;
