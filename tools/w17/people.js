@@ -4,11 +4,13 @@
 //   lag     takes 0.4 to 1 s to notice that it is time to go     slow   walks slowly, looks away for 2 to 5 s now and then
 //   ahead   runs on to the right without waiting; only after 3 s without getting anywhere does it look what there is to do
 //   crowd   walks over to where the computer stands, again and again       back   turns round and walks back now and then
-//   away    puts the controller down for 20 s, twice           mash   presses random buttons a third of the time
+//   away    puts the controller down for 12 to 28 s, twice     mash   presses random buttons a third of the time
+// Everybody looks at the picture for up to 3 s first, and every length of time depends on the seed, so no two runs are the same (the last
+// line says how many different ones there were: runs that repeat each other prove nothing).
 // (17-3 Waterfall Climb: ahead climbs on without holding tight, crowd climbs to the computer, back climbs down)
 // Usage: node tools/w17/people.js [mode,mode] [--styles=lag,slow] [--human-is=0,1] [--seeds=1] [--max=420] [--log=T0:T1:EVERY] [--expr="st.k"]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
-// minute) and every spot where it stood in the same place for more than 12 s while the person was playing.
+// minute) and every spot where it stood in the same place for more than 12 s while the person was playing. --turns: where it turned round like that.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -25,7 +27,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1100, height: 640 } });
-  const errs = [];
+  const errs = [], ways = new Set(); let runs = 0, cleared = 0;
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => m.type() === 'error' && errs.push(m.text()));
   await page.addInitScript(() => {
@@ -44,17 +46,18 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       window.__seed(seed * 104729 + hid * 77);
       G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear();
       let t = 0, pause = 0, next = 4, wild = null, idle = 1, deaths = 0, up1 = true, best = -1e9, bestT = 0, comply = 0;
+      const look = R() * 3, off = [12 + R() * 22, 58 + R() * 40].map(a => [a, a + 12 + R() * 16]), patience = 2 + R() * 3, tries = 3 + R() * 5;   // (this person's own ways)
       const out = [], cx = p => p.x + p.w / 2, at = () => G.players.map(p => (cx(p) / T).toFixed(1) + ',' + ((p.y + p.h) / T).toFixed(1) + (p.alive ? '' : ' out')).join(' | ');
       P.CPU.filter = (p, o, dt) => {
         if (p.id !== hid) return o;
-        t += dt; const q = G.players[1 - hid];
+        t += dt; const q = G.players[1 - hid]; if (t < look) return {};
         const keys = o.left || o.right || o.jump || o.up || o.down || o.act, w = mode === 'waterfall' && G.mst.q[hid], held = w ? w.s === 'grip' || w.s === 'stand' : p.grounded;
         if (style === 'lag') {   // (once under way it goes on without a break: people see an edge coming)
           idle = keys ? idle : idle + dt; if (keys && idle > 0.3) { pause = 0.4 + R() * 0.6; idle = 0; } else if (keys) idle = 0;
           if (pause > 0 && held) { pause -= dt; return {}; }
           return o;
         }
-        if (style === 'away') return (t > 20 && t < 40) || (t > 70 && t < 90) ? {} : o;
+        if (style === 'away') return off.some(([a, b]) => t > a && t < b) ? {} : o;
         if (style === 'slow') {
           if (pause > 0) { pause -= dt; return {}; }
           next -= dt; if (next <= 0) { pause = 2 + R() * 3; next = 6 + R() * 7; }
@@ -66,7 +69,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           next -= dt; if (next <= 0) { next = 0.5 + R(); wild = R() < 0.3 ? 1 : null; } return wild ? { left: o.right || !o.left, right: o.left } : o;
         }
         if (w && style === 'ahead') {   // up the falls: always up and on to the next creeper, never holds on, never looks back; after two falls it does look, for 12 s
-          if (G.mst.falls > deaths + 1) { deaths = G.mst.falls; comply = 12; } if (comply > 0) { comply -= dt; return o; }
+          if (G.mst.falls > deaths + 1) { deaths = G.mst.falls; comply = 8 + tries; } if (comply > 0) { comply -= dt; return o; }
           const C = G.mst.C, k = w.p ? C.route.indexOf(w.p.k === 'log' ? 'logs' : w.p.k === 'pad' ? 'wheel' : w.p) : -1, n = C.route[k + 1], x = n && n.x0 !== undefined ? (n.x0 + n.x1) / 2 : null;
           if (G.mst.blast || k < 0 || x === null) return Object.assign({}, o, { act: false });
           return { up: true, jump: true, left: x < w.x - 10, right: x > w.x + 10 };
@@ -74,9 +77,9 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
         if (style === 'ahead') {
           if (cx(p) > best + 20) { best = cx(p); bestT = t; }
           if (!p.alive && up1) deaths++; up1 = p.alive;
-          if (deaths > 1) { deaths = 0; comply = 12; }   // (twice in a row: now it looks how to do it)
+          if (deaths > 1) { deaths = 0; comply = 7 + tries; }   // (twice in a row: now it looks how to do it)
           if (comply > 0) { comply -= dt; if (comply <= 0) { best = cx(p); bestT = t; } return o; }
-          if (t - bestT > 3) comply = 5;
+          if (t - bestT > patience) comply = tries;
           const wall = p.grounded && Math.abs(p.vx) < 20;
           return { right: true, jump: p.vy < 0 || (wall && Math.floor(t * 4) % 2 === 0) || (p.grounded && p.onMover && p.x + p.w > p.onMover.x + p.onMover.w - 8) || (p.grounded && '. ^'.includes(tile(Math.floor((p.x + p.w + 6) / T), Math.floor((p.y + p.h + 4) / T))) && !p.onMover) };
         }
@@ -90,13 +93,14 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       const B = P.CPU.brains[mode], think = B.think;
       B.think = function (s, p, o, dt, info) { return think.call(this, s, p, o, dt, Object.assign({}, info, { partnerCpu: false })); };
       delete G.results[i]; P.loadLevel(i); G.introT = 0;
-      let turns = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
+      const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 480 && G.mode === 'play'; k++, n++) {
           P.step(DT); const now = n * DT, last = P.CPU.last[C.id] || {}, d = last.left ? -1 : last.right ? 1 : 0, b = P.CPU.bubbles[C.id];
           if (b && b.t > 0) said.add(b.text);
           G.players.forEach((p, k) => { if (up[k] && !p.alive) { const x = Math.round(cx(p) / T / 5) * 5; drops[k][x] = (drops[k][x] || 0) + 1; } up[k] = p.alive; });
-          if (d && C.grounded) { if (dir && d !== dir && now - dirT < 0.25) turns++; dir = d; dirT = now; }
+          if (d && C.grounded) { if (dir && d !== dir && now - dirT < 0.25) { turns++; const w = Math.round(cx(C) / T) + ',' + Math.round((C.y + C.h) / T); where[w] = (where[w] || 0) + 1; } dir = d; dirT = now; }
+          if (n % 60 === 0) sum = (sum * 31 + Math.round(G.players[hid].x * 7 + G.players[hid].y * 3 + (G.mst.c ? G.mst.c.x * 900 : 0))) % 1000000007;
           if (Math.hypot(C.x - ax, C.y - ay) > 26) { if (still > 12) spots.push(`${(now - still).toFixed(0)}-${now.toFixed(0)} s at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}, person at ${at().split(' | ')[hid]}`); ax = C.x; ay = C.y; still = 0; } else still += DT;
           if (now >= log[0] && now <= log[1] && n % Math.round(log[2] / DT) === 0) { const st = G.mst; void st; out.push(now.toFixed(2) + ' ' + at() + ' ' + JSON.stringify(eval(expr))); }
         }
@@ -104,11 +108,14 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       }
       if (still > 12) spots.push(`from ${(n * DT - still).toFixed(0)} s on at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}`);
       P.CPU.filter = null; B.think = think; const res = G.results[i];
-      return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), said: [...said] };
+      return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), where, sum, said: [...said] };
     }, { mode, style, hid, seed, maxT, log, expr });
     console.log(`${mode.padEnd(10)}${style.padEnd(6)} person ${['Pip', 'Bo '][hid]} s${seed} ` + (r.time ? `CLEARED ${r.time} s` : `NOT DONE, at the end ${r.at}`) + `, falls ${r.falls} (person ${JSON.stringify(r.drops[hid]).replace(/"/g, '')}, computer ${JSON.stringify(r.drops[1 - hid]).replace(/"/g, '')}), jitter ${r.jitter.toFixed(1)}` + (errs.length ? '  ERR ' + errs[0].slice(0, 200) : ''));
+    runs++; if (r.time && !errs.length) cleared++; ways.add(mode + style + hid + r.sum);
+    if (args.includes('--turns')) console.log('   turns: ' + Object.entries(r.where).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => v + ' at ' + k).join(', '));
     for (const l of [...r.spots.map(q => 'stood still ' + q), ...r.out]) console.log('   ' + l);
     if (args.includes('--said')) console.log('   says: ' + r.said.join(' / '));
   }
+  console.log(`${cleared} of ${runs} runs cleared without an error, ${ways.size} different ones`);
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -112,12 +112,20 @@ const TDart = (() => {
     // its hand of bronze, pointing up
     hand(c) { form(c, poly([-3.4, 12, 3.4, 12, 2.4, -56, 8, -56, 0, -76, -8, -56, -2.4, -56]), GOLD, { seed: 3, w: 1.4, cross: false, gap: 2.2 }); form(c, path(g => g.arc(0, 0, 9, 0, 6.3)), lt(GOLD, 0.2), { seed: 4, w: 1.5, gap: 2.2 }); },
     dialfoot(c) { QB.shadow(c, 0, 1, 90, 0.34); block(c, -84, -16, 168, 18, dk('#a8977a', 0.06), 4); QB.stones(c, -66, -62, 132, 48, '#a8977a', 6, { row: 16, moss: 0.6 }); both(s => block(c, s * 58 - 14, -82, 28, 68, lt('#a8977a', 0.08), 8 + s)); for (const i of [-1, 0, 1]) panel(c, i * 30, -32, 26, 28, [1, 0, 4][i + 1], 9, i ? JADE : GOLD, '#a8977a'); },
-    // a broken arch of the roof's gallery, 300 wide, 260 high: the stones that still hold lean on the left column. half: only that one
+    // an arch of the roof's gallery, 300 wide, 275 high, from column to column. half: only its left column still stands, with the
+    // two stones of the arch that rest on it
     arch(c, half) {
-      const B = '#a8977a'; JK.column(c, -118, -190, 2, 42, B, 3, { glow: JADE, at: 0.45, vine: 0.6 }); if (!half) JK.column(c, 118, -150, 2, 42, B, 5, { glow: JADE, at: 0.5, vine: 0.4, band: 0 });
-      const at = (a, r) => [-118 + 118 - Math.cos(a) * r, -192 - Math.sin(a) * r * 0.62]; for (let i = 0; i < 6; i++) { const a = i * 0.2, b = a + 0.2, q = [...at(a, 134), ...at(b, 134), ...at(b, 98), ...at(a, 98)]; form(c, poly(q), i & 1 ? B : lt(B, 0.12), { seed: i + 3, w: 1.8, gap: 3.4 }); } block(c, -146, -204, 60, 14, lt(B, 0.1), 8);
-      // what fell lies at its foot
-      if (!half) for (const [x, w, h, a, s] of [[26, 38, 26, -0.16, 2], [62, 30, 22, 0.24, 3], [44, 26, 18, 0.05, 4]]) { c.save(); c.translate(x, s === 4 ? -26 : 0); c.rotate(a); block(c, -w / 2, -h + 2, w, h, dk(B, s * 0.03), s + 20); c.restore(); } if (!half) growth(c, 10, 80, -4, 34, 5, 7); growth(c, -148, -88, -208, 24, 6, 7); const e = at(1.1, 100); JK.vine(c, e[0], e[1], e[0] + 5, e[1] + 78, 0, 5, '#7d8f3f', { l: 8 });
+      const B = '#a8977a'; JK.column(c, -118, -190, 2, 42, B, 3, { glow: JADE, at: 0.45, vine: 0.6 }); if (!half) JK.column(c, 118, -190, 2, 42, B, 5, { glow: JADE, at: 0.5, vine: 0.4 });
+      const n = 15, at = (a, r) => [-Math.cos(a) * r, -192 - Math.sin(a) * r * 0.62], stone = (i, r = 134) => { const a = i / n * Math.PI, b = (i + 1) / n * Math.PI, q = [...at(a, r), ...at(b, r), ...at(b, 98), ...at(a, 98)]; form(c, poly(q), i & 1 ? B : lt(B, 0.12), { seed: i + 3, w: 1.8, gap: 3.4 }); };
+      for (let i = 0; i < (half ? 2 : n); i++) if (i !== n >> 1) stone(i); if (!half) { stone(n >> 1, 142); JK.glyph(c, 0, 0, -266, 8, OCHRE); }   // (its keystone last, a little higher, with the sun on it)
+      for (const x of half ? [-118] : [-118, 118]) block(c, x - 28, -204, 56, 14, lt(B, 0.1), 8 + x);
+      if (!half) growth(c, -96, 96, -262, 16, 5, 7); growth(c, -148, -96, -208, 20, 6, 7); for (const [a, l] of half ? [[0.36, 44]] : [[0.9, 84], [1.9, 50], [2.5, 66]]) { const e = at(a, 99); JK.vine(c, e[0], e[1], e[0] + 5, e[1] + l, 0, 5 + l, '#7d8f3f', { l: 8 }); }
+    },
+    // what the roof's doors slide up into: the block between the posts of a gateway, over its doorway, a stone face in the middle
+    house(c) {
+      const G0 = '#a8977a'; QB.stones(c, -45, -300, 90, 172, dk(G0, 0.08), 11, { row: 21, moss: 0.5 }); block(c, -50, -306, 100, 13, lt(G0, 0.14), 4); block(c, -50, -136, 100, 17, lt(G0, 0.12), 6);
+      fill(c, poly([-37, -284, 37, -284, 37, -146, -37, -146]), rgbaOf(INK, 0.5)); line(c, [-37, -146, 37, -146, 37, -284], 1.8, rgbaOf(lt(G0, 0.5), 0.8), { a: 0, b: 0, seed: 3, wob: 0.2 }); c.save(); c.translate(0, -147); c.scale(0.58, 0.58); JK.idolHead(c, 150, dk(G0, 0.02), { jade: OCHRE, seed: 3 }); c.restore();
+      growth(c, -46, 46, -308, 14, 5, 6); JK.vine(c, 43, -300, 46, -196, 0, 6, '#7d8f3f', { l: 8 });
     },
     pot(c, s) {
       const h = [30, 38, 26, 34, 40, 30, 36, 28][s % 8], w = h * 0.42, col = ['#a8683f', '#8f5a48', '#b58550'][s % 3]; QB.shadow(c, 0, 1, w * 1.3, 0.36); const P = path(g => { g.moveTo(-w * 0.5, 0); g.quadraticCurveTo(-w * 1.34, -h * 0.5, -w * 0.5, -h * 0.84); g.lineTo(-w * 0.62, -h); g.lineTo(w * 0.62, -h); g.lineTo(w * 0.5, -h * 0.84); g.quadraticCurveTo(w * 1.34, -h * 0.5, w * 0.5, 0); g.closePath(); });
@@ -178,6 +186,6 @@ const TDart = (() => {
     },
   });
   A.stone = S; A.wall = WALL;
-  Quill.pens(A, ['jaguar', 'frame', 'gateway', 'brow', 'slab', 'stage', 'shelf', 'sinker', 'blade', 'pin', 'lily', 'altar', 'idol', 'shrine', 'dial', 'hand', 'dialfoot', 'arch', 'pot', 'loose', 'leaf', 'hatch', 'disc', 'lid', 'stud', 'spout', 'relief', 'head', 'jaw', 'drum']);
+  Quill.pens(A, ['jaguar', 'frame', 'gateway', 'brow', 'slab', 'stage', 'shelf', 'sinker', 'blade', 'pin', 'lily', 'altar', 'idol', 'shrine', 'dial', 'hand', 'dialfoot', 'arch', 'house', 'pot', 'loose', 'leaf', 'hatch', 'disc', 'lid', 'stud', 'spout', 'relief', 'head', 'jaw', 'drum']);
   return A;
 })();

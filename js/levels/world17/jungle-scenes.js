@@ -27,11 +27,12 @@ const JScene = {
   haze(c, w, y0, y1, col, a = 0.8) { DrawnKit.mist(c, w, y0, y1, col, a); },
   // a wall of rock, w wide, from its rim at y0 down to y1, built in steps: ledges with green on them, faces that turn to the
   // light and away from it, cracks that stop where a layer ends. p: { col, dark, lite, haze, wood }. o: { step: about how high
-  // a step is, round: how far its shoulders fall away, wood: 0 for bare rock, notch: [x, half width] where water comes over }
+  // a step is, round: how far its shoulders fall away, flare: how much wider it gets towards its foot (1 as a rule), wood: 0 for
+  // bare rock, notch: [x, half width] where water comes over }
   // gives back { rim(x), steps: [y, ...] }
   cliff(c, x, y0, y1, w, p, seed = 1, o = {}) {
-    const R = Brush.rng(seed * 13 + 5), n1 = Quill.n1, Hh = y1 - y0, st = o.step || clamp(w * 0.34, 46, 104), ink = hexOf(Quill.inkOf(p.dark, Quill.air)), air = Quill.air, l = x - w / 2, r = x + w / 2, rd = o.round || 0, rim = X => y0 + n1(seed, X * 0.045) * w * 0.018 + n1(seed + 4, X * 0.16) * 2 + Math.pow(Math.abs(X - x) / (w / 2), 2.4) * (w * 0.03 + rd) + (o.notch && Math.abs(X - o.notch[0]) < o.notch[1] ? 5 : 0);
-    const steps = []; for (let y = y0 + st * R(0.7, 1); y < y1 - st * 0.4; y += st * R(0.75, 1.3)) steps.push(y); const E = [y0 + rd * 0.8 + 4, ...steps, y1], out = E.map((y, i) => [i * w * 0.018 + R(0, 0.022) * w, i * w * 0.018 + R(0, 0.022) * w]);
+    const R = Brush.rng(seed * 13 + 5), n1 = Quill.n1, Hh = y1 - y0, st = o.step || clamp(w * 0.34, 46, 104), ink = hexOf(Quill.inkOf(p.dark, Quill.air)), air = Quill.air, l = x - w / 2, r = x + w / 2, rd = o.round || 0, fl = o.flare === undefined ? 1 : o.flare, rim = X => y0 + n1(seed, X * 0.045) * w * 0.018 + n1(seed + 4, X * 0.16) * 2 + Math.pow(Math.abs(X - x) / (w / 2), 2.4) * (w * 0.03 + rd) + (o.notch && Math.abs(X - o.notch[0]) < o.notch[1] ? 5 : 0);
+    const steps = []; for (let y = y0 + st * R(0.7, 1); y < y1 - st * 0.4; y += st * R(0.75, 1.3)) steps.push(y); const E = [y0 + rd * 0.8 + 4, ...steps, y1], out = E.map((y, i) => [(i * w * 0.018 + R(0, 0.022) * w) * fl, (i * w * 0.018 + R(0, 0.022) * w) * fl]);
     // the outline: down one side, a notch under each ledge
     const side = d => { const q = []; E.forEach((y, i) => { if (!i) { q.push([d < 0 ? l : r, rim(d < 0 ? l : r)]); return; } const X = (d < 0 ? l : r) + d * out[i - 1][d < 0 ? 0 : 1], X2 = (d < 0 ? l : r) + d * out[i][d < 0 ? 0 : 1], ya = E[i - 1]; q.push([X + d * R(-1, 2), ya + (y - ya) * 0.4], [X - d * R(1, 4), y - 5], [X2 + d * 2, y + 1]); }); return q; }, A = side(-1), B = side(1), top = []; for (let X = l; X <= r + 0.1; X += w / 26) top.push([X, rim(X)]);
     const P = Quill.path(g => { top.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); B.forEach(q => g.lineTo(q[0], q[1])); [...A].reverse().forEach(q => g.lineTo(q[0], q[1])); g.closePath(); }); Quill.fill(c, P, p.col); const k = Quill.cut(c, P), HA = [], CR = [], RI = [], ST = [], fw = clamp(w * 0.13, 18, 52);

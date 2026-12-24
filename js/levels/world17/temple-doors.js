@@ -37,9 +37,9 @@ const TD_LAND = Land.make(240, 48, m => {
   m.put(145, 41, 'h'); m.put(154, 35, 'h'); m.put(145, 35, 'i'); m.put(154, 29, 'i');
   // 5 the roof
   m.fill(153, 16, 87, 8); m.ground(157, 239, 16); m.put(159, 15, 'F'); m.fill(164, 15, 2, 1); m.fill(168, 14, 2, 2);
-  m.put(177, 15, 'e'); m.fill(173, 13, 4, 1, '='); m.put(174, 12, 'e'); m.fill(178, 6, 3, 6); m.fill(179, 12, 1, 4, 'S');
+  m.put(177, 15, 'e'); m.fill(173, 13, 4, 1, '='); m.put(174, 12, 'e'); m.fill(178, 6, 3, 6, '%'); m.fill(179, 12, 1, 4, 'S');
   m.clear(186, 16, 8, 6); m.fill(186, 21, 8, 1, '^'); m.fill(186, 16, 8, 1, 'W'); m.put(183, 15, 'f'); m.put(196, 15, 'f');
-  m.fill(198, 6, 3, 6); m.clear(204, 16, 11, 6); m.fill(204, 21, 11, 1, '^'); m.fill(204, 16, 11, 1, '%');
+  m.fill(198, 6, 3, 6, '%'); m.clear(204, 16, 11, 6); m.fill(204, 21, 11, 1, '^'); m.fill(204, 16, 11, 1, '%');
   // 6 the sun door
   m.put(218, 15, 'F'); m.put(222, 15, 'g'); m.put(229, 15, 'g'); m.fill(233, 4, 3, 8); m.fill(234, 12, 1, 4, '%'); m.wall(235, 6, 5, 10, 'g'); m.fill(239, 0, 1, 16); m.fill(236, 4, 4, 2); m.put(235, 15, 'E');
 });
@@ -89,7 +89,7 @@ MODES.temple = {
     st.slab = TD.slabs.map(x => Movers.add({ kind: 'slab', x: x * T, y: gy, w: 90, h: 22, t: 0, d: 0 }));
     st.disc = Movers.add({ kind: 'disc', x: 147 * T, y: 44 * T, w: 6 * T, h: 18, off: true });
     Pools.add({ x: 9 * T - 2, y: gy + 20, w: 7 * T + 4, h: 170 }); Pools.add({ x: 102 * T - 2, y: gy + 66, w: 15 * T + 4, h: 150 }); Pools.add({ x: 122 * T - 2, y: gy + 66, w: 16 * T + 4, h: 150 });
-    st.well = Pools.add({ x: 145 * T, y: 44 * T, w: 10 * T, h: 2 * T });
+    st.well = Pools.add({ x: 145 * T, y: 44 * T, w: 10 * T, h: 0 });   // (it stays away until it stands over the floor)
     st.snake = { x: 151 * T, y: 26 * T, a: -1.2, jaw: 0, v: 0, trail: [] };
     const B = (n, x0, y0, x1, y1, up = 0) => Pickups.line('banana', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
     B(3, 10.8, 22.4, 14.6, 22.4, 26); B(3, 18.6, 21, 20.4, 21); B(2, 51, 22.8, 53, 22.8); B(2, 77.6, 19.6, 80, 19.6); B(3, 89, 22.8, 95.6, 22.8, 60); B(3, 104.6, 21.8, 113.8, 21.8); B(3, 124.7, 21.8, 134.3, 21.8); B(2, 147, 37.6, 152.8, 37.6); B(2, 147, 31.6, 152.8, 31.6); B(2, 147, 26, 152.8, 26); B(2, 164.7, 13.6, 169, 12.2); B(2, 174.6, 11.2, 176.4, 11.2); B(4, 187, 14.8, 193, 14.8); B(4, 205, 14.6, 213.6, 14.6, 14); B(3, 224, 14.8, 227, 14.8, 30);
@@ -115,7 +115,7 @@ MODES.temple = {
     // 4 the well: its altar and the room over it
     P('back', 150, gy, [-56, -64, 56, 8], 'altar', TDart.altar); for (const [x, y] of [[145.6, 42], [154.2, 42], [145.5, 36], [154.4, 30]]) fe(x, y * T, 22, 4);
     // 5, 6 the roof
-    P('back', 163, ry + 2, [-170, -320, 160, 10], 'arch', c => TDart.arch(c)); for (const x of [201.9, 217.2]) P('back', x + 3.9, ry + 2, [-170, -320, 160, 10], 'arch1', c => TDart.arch(c, 1)); for (const x of [179.5, 199.5]) P('back', x, ry, [-110, -430, 110, 10], 'gateway', TDart.gateway); P('back', 234.5, ry, [-70, -132, 70, 10], 'frameG', c => TDart.frame(c, 120, '#b48d55'));
+    P('back', 163, ry + 2, [-170, -320, 160, 10], 'arch', c => TDart.arch(c)); for (const x of [201.9, 217.2]) P('back', x + 3.9, ry + 2, [-170, -320, 160, 10], 'arch1', c => TDart.arch(c, 1)); for (const x of [179.5, 199.5]) { P('back', x, ry, [-110, -430, 110, 10], 'gateway', TDart.gateway); P('mid', x, ry, [-76, -326, 76, -112], 'house', TDart.house); } P('back', 234.5, ry, [-70, -132, 70, 10], 'frameG', c => TDart.frame(c, 120, '#b48d55'));
     for (const [x, h, sd] of [[172, 150, 3], [185.2, 96, 5], [196.4, 190, 7], [231.4, 230, 6], [220.2, 80, 8]]) col(x, ry, h, 40, sd, { vine: 0.5, glow: '#5f9480', band: h > 100 ? 1 : 0 }, 'back', '#a8977a'); for (const [x, h, sd] of [[190, 300, 4], [207, 320, 2], [212.2, 390, 9]]) col(x, 22.4 * T, h, 42, sd, { vine: 0.6, band: 0, moss: 1 }, 'back', '#9a8d74');   // (these stand down in the gaps)
     for (const x of [158.2, 166.8, 181.8, 194.6, 203, 216.4, 220, 231]) fe(x, ry, 26 + x % 9, x % 5 | 0); for (const x of [161.4, 177.4, 185, 202, 217.4, 232]) bu(x, ry, 28, x % 6 | 0, 'back', { leaf: '#8a9a45' });
     P('back', 225.5, ry, [-110, -90, 110, 10], 'dialfoot', TDart.dialfoot); P('back', 225.5, ry - 150, [-114, -114, 114, 114], 'dial', TDart.dial);
