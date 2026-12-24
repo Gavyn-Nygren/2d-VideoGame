@@ -1,13 +1,42 @@
 /* Pip & Bo - Level previews for World 37 Medieval Tournament. Each level's preview sits between its own
-   BEGIN/END lines and is painted with that level's own art (TOURNEY.realm, joust, siege, lists). Pip and Bo wear each level's outfit, drawn by TOURNEY_OUTFITS (the same drawing the
-   levels use), so the world page shows what they wear in that level. */
+   BEGIN/END lines and is painted with that level's own art (TOURNEY.realm, joust, siege, lists). Pip and Bo wear each
+   level's outfit. */
 'use strict';
+
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a turning horseshoe on dark oak), never two riders without a horse.
+// (The same as pw27Whole of World 27.)
+const pw37Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw37 && v.pw37.name === name ? v.pw37 : (v.pw37 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would ever be painted)
+    if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#5a4636'); g.addColorStop(1, '#33271f'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      PV.paced = false; v.pic('tjshoe', [-20, -20, 20, 20], q => TOURNEY.joust.props.shoe(q), v.W / 2, v.H / 2, 1.3, { rot: now / 900 }); PV.paced = true;
+    }
+    c.restore();
+  } }));
+};
 
 // ----- BEGIN 37-1 Runaway Royal Carriage -----
 // Sunset over the gorge: the golden coach gallops along the bridge, Bo's pillow sends a bandit flying, the bridge ends, and the whole train sails across.
 {
-  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
-  definePreview('Runaway Royal Carriage', {
+  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q && PV.paced && performance.now() > PV.until) { PV.busy = true; return; } if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
+  pw37Whole('Runaway Royal Carriage', {
     blurb: 'The King\'s golden coach has bolted! One drives the wild horses, one fights bandits on the roof, from the market to a bridge that falls apart.',
     loop: 4.6, still: 2.75,
     draw(v, t) {
@@ -36,7 +65,7 @@
 // ----- BEGIN 37-2 Tandem Joust Run -----
 // The night lists: two horses at full gallop, the long lance finds the black shield, and out of the armour fly two small bandits.
 {
-  definePreview('Tandem Joust Run', {
+  pw37Whole('Tandem Joust Run', {
     blurb: 'The knight overslept, so two squires ride for him! One drives the horse, one aims the lance, all the way to a joust with the Black Knight.',
     loop: 4.6, still: 1.5,
     draw(v, t) {
@@ -66,8 +95,8 @@
 // ----- BEGIN 37-3 Siege Tower Push -----
 // The runaway tower takes the broken bridge at full speed, sails over the moat in the moonlight, and thumps down in the mud.
 {
-  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
-  definePreview('Siege Tower Push', {
+  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q && PV.paced && performance.now() > PV.until) { PV.busy = true; return; } if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
+  pw37Whole('Siege Tower Push', {
     blurb: 'Roll a siege tower to the castle through one wild night. One fights on its decks, one pushes, and downhill it goes by itself!',
     loop: 4.4, still: 1.75,
     draw(v, t) {
@@ -100,7 +129,7 @@
 // ----- BEGIN 37-4 Grand Joust -----
 // The final in the summer yard: the picture is split, the halves become one, the lances splinter, and Bo flies into the hay.
 {
-  definePreview('Grand Joust', {
+  pw37Whole('Grand Joust', {
     blurb: 'The final: Pip against Bo! Aim your lance where the shield is not, and send the other one flying. Every round is in a new place.',
     loop: 5, still: 1.86,
     draw(v, t) {
