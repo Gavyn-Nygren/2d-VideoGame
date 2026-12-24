@@ -130,13 +130,14 @@
   });
 
   /* ---------- the backdrops ---------- */
+  // a longship a long way off, s long
+  N.boat = (c, x, y, s, cloth = 'red', flip) => { c.save(); c.translate(x, y); c.scale((flip ? -1 : 1) * s / 420, s / 420); N.P['ship-back'].paint(c, D); N.P.rig.paint(c, D); c.save(); c.translate(0, -243); N.P['sail-' + cloth].paint(c, D); c.restore(); N.P['ship-hull'].paint(c, D); for (let i = 0; i < 8; i++) { const X = -126 + i * 36; c.save(); c.translate(X, N.rail(X) + 10); D.shield(c, 20, i); c.restore(); } c.restore(); };
   let made = false;
   N.scenes = () => {
     if (made) return; made = true; const P = D.P, at = SeaPen.at.bind(SeaPen);
     // a wall of a fjord w wide and h high at x, y: green on its shoulders, water that falls, pines below
     const wall = (c, x, y, w, h, o) => { const T1 = SeaPen.stack(c, x, y, w, h, Object.assign({ over: 0.02, bed: 26 }, o)); if (o.pine) for (const [i, [X, Y]] of T1.slice(1, -1).entries()) QB.tree(c, X, Y + 4, o.pine * (0.8 + (i * 7 % 5) * 0.12), { leaf: o.tree || '#5b7355', trunk: '#54443a' }, i + o.seed, 'pine'); for (let i = 0; i < (o.fall || 0); i++) { const X = x + w * [0.1, -0.2, 0.28][i], k = T1.findIndex(q => q[0] > X), a = T1[Math.max(0, k - 1)], b = T1[Math.max(0, k)], Y = a[1] + (b[1] - a[1]) * clamp((X - a[0]) / Math.max(1, b[0] - a[0]), 0, 1) + 3; SeaPen.falls(c, X, Y, w * (0.055 - i * 0.012), y - Y, o.water || P.gold, i + 3); } };
-    // a longship a long way off, s long
-    const boat = (c, x, y, s, cloth = 'red', flip) => { c.save(); c.translate(x, y); c.scale((flip ? -1 : 1) * s / 420, s / 420); N.P['ship-back'].paint(c, D); N.P.rig.paint(c, D); c.save(); c.translate(0, -243); N.P['sail-' + cloth].paint(c, D); c.restore(); N.P['ship-hull'].paint(c, D); for (let i = 0; i < 8; i++) { const X = -126 + i * 36; c.save(); c.translate(X, N.rail(X) + 10); D.shield(c, 20, i); c.restore(); } c.restore(); };
+    const boat = N.boat;
     const wood = (c, w, R, p, n, f, a, b, leaf) => { for (let i = 0; i < n; i++) { const x = R(0, w), s = R(a, b); p(x, s * 0.5, X => QB.tree(c, X, f(x) + 6, s, { leaf, trunk: '#54443a' }, i, 'pine')); } };
     const village = (c, x, y, s, lit, snow) => { D.hall(c, x - 168 * s, y + 2, s * 0.84, { lit, snow, seed: 4 }); D.hall(c, x + 176 * s, y + 3, s * 0.9, { lit, snow, seed: 6 }); D.hall(c, x + 4 * s, y, s, { stave: 1, lit, snow }); if (lit) for (let i = 0; i < 6; i++) { const X = x + (i - 2.5) * 74 * s; Quill.lines(c, [[X, y + 4, X, y - 34 * s]], clamp(3 * s, 0.8, 3), INK, { a: 0, b: 0 }); const g = c.createRadialGradient(X, y - 38 * s, 0, X, y - 38 * s, 26 * s); g.addColorStop(0, 'rgba(255,216,130,0.8)'); g.addColorStop(1, 'rgba(255,170,70,0)'); c.fillStyle = g; c.fillRect(X - 30 * s, y - 70 * s, 60 * s, 60 * s); Quill.fill(c, D.ell(X, y - 38 * s, 4 * s, 7 * s), '#ffdf96'); } };
 
