@@ -20,7 +20,7 @@ const JACKDraw = {
   back(st) {
     if (!st || !st.box) return false; const V = Cam.view(), k = canvas.width / W, y = Math.min(H, Math.round((this.WALL - V.y) * Cam.z * k) / k), up = y > 0 && V.x + V.w > 8296; TOY.rooms(st, this.ROOMS);
     if (st.dk > 0.02) { const x = (8296 - V.x) * Cam.z; if (x > 0) Quill.bare(() => { ctx.fillStyle = `rgba(18,24,48,${st.dk * 0.5})`; ctx.fillRect(-20, -20, Math.min(x, W + 20) + 20, H + 40); }); }
-    if (up && TOY.whole('toy-ceil')) { ctx.save(); ctx.beginPath(); ctx.rect((8296 - V.x) * Cam.z, -20, W * 4, y + 20); ctx.clip(); Backdrop.draw('toy-ceil'); ctx.restore(); } return true;
+    if (up && TOY.whole('toy-ceil')) { ctx.save(); ctx.beginPath(); const x0 = Math.max(-20, (8296 - V.x) * Cam.z); ctx.rect(x0, -20, W + 20 - x0, y + 20); ctx.clip(); Backdrop.draw('toy-ceil'); ctx.restore(); } return true;
   },
   walls(st) {
     TOY.post(5476, JACK.Y + 900, '#7a4a34'); TOY.post(8296, JACK.Y + 900, '#4a4a5e'); const V = Cam.view(), y = this.WALL; if (V.y > y + 60 || V.y + V.h < y - 40) return;
