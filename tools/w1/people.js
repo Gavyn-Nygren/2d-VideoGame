@@ -131,7 +131,7 @@ function serve() {
       CPU.cfg.human = o.human;
       Loading.open(o.i);
     }, { o });
-    await page.waitForFunction(() => G.mode === 'ready' && !Loading.on, null, { timeout: 60000 });
+    await page.waitForFunction(() => G.mode === 'ready' && !Loading.on, null, { timeout: 180000 });
     await page.waitForTimeout(o.kind === 'rush' ? 600 : 2500); // (the card with the controls)
     await page.evaluate(({ o }) => {
       const step0 = step;
