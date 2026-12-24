@@ -8,8 +8,8 @@ const WZBROOM = (() => {
   const { TAU, B, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, tower, castle, islet, topiary, stones } = WZA, K = WIZBROOM, Z = WZK, { INK, BRASS, path, oval, box, form, inside, line, lines, iron, rod, ball, panel, gilt, lg, rg, lt, dk, sp, pen } = Z, inkOn = Z.ink, rng = Brush.rng;
 
   /* ---------- the three skies ---------- */
-  // the top of a sea of clouds: heaps of cloud with their feet out of the picture
-  const sea = (c, w, h, y, pal, seed, p, n = 12, wide = 260) => { const R = B.rng(seed); c.fillStyle = lin(c, 0, y - 10, 0, h, pal.mid, pal.dark); c.fillRect(0, y + 14, w, h); for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.9)) * w / n, q = wide * R(0.7, 1.2) * (1 + r * 0.3), z = R.int(1, 90), Y = y + 26 + r * 32 + R(-6, 8); p(x, q * 0.6, X => B.cloud(c, X, Y, q, r ? { lite: mix(pal.lite, pal.mid, r * 0.3), mid: mix(pal.mid, pal.dark, r * 0.25), dark: pal.dark } : pal, z)); } };
+  // the top of a sea of clouds: heaps of cloud with their feet out of the picture (on the small card of the menu one row will do, two close by)
+  const sea = (c, w, h, y, pal, seed, p, n = 12, wide = 260) => { const R = B.rng(seed); c.fillStyle = lin(c, 0, y - 10, 0, h, pal.mid, pal.dark); c.fillRect(0, y + 14, w, h); const rows = typeof PV !== 'undefined' && PV.paced === true ? (y > 440 ? 2 : 1) : 3; for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.9)) * w / n, q = wide * R(0.7, 1.2) * (1 + r * 0.3), z = R.int(1, 90), Y = y + 26 + r * 32 + R(-6, 8); p(x, q * 0.6, X => B.cloud(c, X, Y, q, r ? { lite: mix(pal.lite, pal.mid, r * 0.3), mid: mix(pal.mid, pal.dark, r * 0.25), dark: pal.dark } : pal, z)); } };
   // the palm house: iron ribs, curved panes, ferns and a palm or two behind the glass. s high, its foot at (x, y)
   const greenhouse = pen((c, x, y, s, gl, fr) => { const k = s / 100; c.save(); c.translate(x, y); c.scale(k, k); gl = Z.T(gl); fr = Z.T(fr);
     const wing = d => path([[d * 20, 0], [d * 20, -44], [d * 56, -46, d * 62, -20], [d * 62, 0]]), dome = path([[-26, 0], [-26, -52], [-26, -88, 0, -92], [26, -88, 26, -52], [26, 0]]);
