@@ -115,12 +115,13 @@ function fxInside(q, V) {
   const l = Math.max(0, V.x - q.x - w) * 2, r = Math.max(0, q.x - V.x - V.w - w) * 2; return clamp(q.x, V.x + w - l, V.x + V.w - w + r);
 }
 // ... below the picture's top edge (also a word made just above it), the match pill (js/render.js), a part's title and the
-// counters (js/hud.js), and above the heroes' button tags, which are all drawn over it
+// counters (js/hud.js), and above the heroes' button tags, which are all drawn over it. A level with bars of its own at the top
+// names them in G.mst.wordsUnder: [{ x0, x1, y0, y1 }] in picture px
 function fxBelow(q, V, x) {
   const z = V.w / W; if (Math.abs(Cam.roll) > 0.2 || q.y < V.y - 150 * z || q.y > V.y + V.h) return q.y;
   const w = ctx.measureText(q.str).width / 2, half = q.size * 0.62, top = V.y + half + 4 * z, meets = (b, y) => x + w > V.x + (b.x0 - 6) * z && x - w < V.x + (b.x1 + 6) * z && y - half < V.y + (b.y1 + 4) * z && y + half > V.y + b.y0 * z;
   let y = Math.max(q.y, top); const box = G.match && G.matchHudBox;
-  const fixed = [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, box && box.clock, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }].filter(Boolean);
+  const fixed = [box && { x0: box.x0, x1: box.x1, y0: 0, y1: box.y1 }, box && box.clock, HUD.title && HUD.title.box, { x0: W - 170, x1: W, y0: 0, y1: Math.max(40, HUD.low) }, ...(G.mst && G.mst.wordsUnder || [])].filter(Boolean);
   for (const b of fixed) if (meets(b, y)) y = V.y + (b.y1 + 4) * z + half;
   const free = up => up > top && !fixed.some(b => meets(b, up)); // (never back up into a title it has just made room for)
   for (const b of HUD.tags) if (meets(b, y)) { const up = V.y + (b.y0 - 3) * z - half; if (free(up)) y = up; }

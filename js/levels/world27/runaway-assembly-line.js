@@ -209,7 +209,7 @@ MODES.runbelt = {
     // landing on the line, or on top of crates
     if (P.vy >= 0) {
       let best = null, by = 1e9; for (const s of this.near(st, P.x, 20)) if (this.solidNow(st, s) && P.x >= Math.max(s.x0, st.fall) - 8 && P.x <= s.x1 + 8) { const y = this.segY(s, P.x); if (y0 <= y + (s.kind === 'pad' ? 18 : 7) + (s.vy > 0 ? 0 : -(s.vy || 0) * dt * 2) && P.y >= y && y < by) { by = y; best = s; } }
-      if (best) return this.land(st, P, best, by); for (const b of this.boxes(st, P)) if (b.t.kind === 'crates' && P.x + 8 > b.x0 && P.x - 8 < b.x1 && y0 <= b.y0 + 6 && P.y >= b.y0) { P.y = b.y0; P.vy = -300; P.free = true; Sfx.play('alTin', 0.6); P.crate = (P.crate || 0) + 1; if (P.crate > (b.t.who === P.who || b.t.who === 2 ? 7 : 1)) { P.crate = 0; P27.say('Wrong line!', P.x, P.y - 50, '#fbecc8', 26); this.lost(st, P, 'wrong'); } return; }
+      if (best) return this.land(st, P, best, by); for (const b of this.boxes(st, P)) if (b.t.kind === 'crates' && P.x + 8 > b.x0 && P.x - 8 < b.x1 && y0 <= b.y0 + 6 && P.y >= b.y0) { P.y = b.y0; P.vy = -300; P.free = true; Sfx.play('alTin', 0.6); P.crate = (P.crate || 0) + 1; if (P.crate > (b.t.who === P.who || b.t.who === 2 ? 7 : 1)) { P.crate = 0; FX.word('Wrong line!', P.x, P.y - 50, '#fbecc8', 26); this.lost(st, P, 'wrong'); } return; }
     }
     if (P.y > this.deep(st, P.x)) this.lost(st, P, 'fall');
   },
@@ -224,7 +224,7 @@ MODES.runbelt = {
   },
   // standing on a piece: remember the last safe spot, get off the line of the other one
   stand(st, P, dt) {
-    const s = P.on; if (s.who !== 2 && s.who !== P.who && s.kind !== 'pad') { P.wrong += dt; if (P.wrong > 0.35) { P.wrong = 0; P27.say('Wrong line!', P.x, P.y - 50, '#fbecc8', 26); this.lost(st, P, 'wrong'); } return; } P.wrong = 0;
+    const s = P.on; if (s.who !== 2 && s.who !== P.who && s.kind !== 'pad') { P.wrong += dt; if (P.wrong > 0.35) { P.wrong = 0; FX.word('Wrong line!', P.x, P.y - 50, '#fbecc8', 26); this.lost(st, P, 'wrong'); } return; } P.wrong = 0;
     if (s.kind === 'pad' || s.kind === 'crumb' || s.kind === 'bridge' || s.kind === 'lift' || s.kind === 'ingot' && s.sink > 16) return; if (P.x > s.x0 + 26 && P.x < s.x1 - 26 && P.stun <= 0 && P.inv <= 0) P.safe = { x: P.x, y: s.y, s };
   },
   bonk(st, P, b, d) {
@@ -238,11 +238,11 @@ MODES.runbelt = {
     for (const t of this.around(st, P.x, 90)) {
       if (P.did.has(t.id) || Math.abs(t.y - P.y) > 90 && t.kind !== 'bot') continue; const dx = Math.abs(t.x - x), hit = () => P.did.add(t.id);
       if (t.kind === 'btn') { if (t.st || dx > R || t.who !== P.who && t.who !== 2) continue; hit(); this.press(st, P, t); }
-      else if (t.kind === 'crates') { if (t.st || dx > R + (t.n > 2 ? 14 : 0)) continue; hit(); t.st = 1; t.t = 0; Sfx.play('alCrash'); FX.smoke(t.x, t.y - 30, 7, 'rgba(240,230,210,0.7)', 14); this.burst(st, t.x, t.y - 40, t.n * 5, 'wood', P.face); P27.say('Crash!', t.x, t.y - 90, '#f4d694', 30); Cam.kick(6 * P.face, 0); rumble(P.who, 0.4, 0.5, 120); for (let i = 0; i < 2; i++) st.c.G.push({ x: t.x - 14 + i * 28, y: t.y - 30, id: 90000 + t.id * 4 + i, vy: -260, vx: 60 + i * 60, g: t.y - 14, born: 1 }); }
+      else if (t.kind === 'crates') { if (t.st || dx > R + (t.n > 2 ? 14 : 0)) continue; hit(); t.st = 1; t.t = 0; Sfx.play('alCrash'); FX.smoke(t.x, t.y - 30, 7, 'rgba(240,230,210,0.7)', 14); this.burst(st, t.x, t.y - 40, t.n * 5, 'wood', P.face); FX.word('Crash!', t.x, t.y - 90, '#f4d694', 30); Cam.kick(6 * P.face, 0); rumble(P.who, 0.4, 0.5, 120); for (let i = 0; i < 2; i++) st.c.G.push({ x: t.x - 14 + i * 28, y: t.y - 30, id: 90000 + t.id * 4 + i, vy: -260, vx: 60 + i * 60, g: t.y - 14, born: 1 }); }
       else if (t.kind === 'bot') { if (t.st || Math.abs(t.px - x) > R || Math.abs(t.y - t.h - P.y) > 60) continue; hit(); this.kickBot(st, t, P); }
       else if (t.kind === 'drums') { for (const d of st.drums) if (d.t0 === t && !d.st && Math.abs(d.x - x) < R + 10 && Math.abs(d.y - P.y) < 50) { hit(); d.st = 1; d.vx = 420; d.vy = -380; Sfx.play('alTin'); FX.hit(d.x, d.y - 16, '#f6d890'); } }
     }
-    for (const s of st.c.st) if (s.st === 0 && Math.abs(s.mid - P.x) < 360) { const b = s.bolts[P.who]; if (b.n < b.need && Math.abs(b.x - x) < R + 6 && !P.did.has('b')) { P.did.add('b'); b.n++; b.hit = 1; Sfx.play('alClang', 0.7 + b.n * 0.1); FX.sparks(b.x, s.y - 34, 12, '#f3c678'); FX.hit(b.x, s.y - 34, '#fdf0cc'); Cam.kick(4 * P.face, 2); rumble(P.who, 0.4, 0.4, 90); if (b.n >= b.need) { P27.say('Tight!', b.x, s.y - 80, '#f4d694', 30); Sfx.play('alDing'); } } }
+    for (const s of st.c.st) if (s.st === 0 && Math.abs(s.mid - P.x) < 360) { const b = s.bolts[P.who]; if (b.n < b.need && Math.abs(b.x - x) < R + 6 && !P.did.has('b')) { P.did.add('b'); b.n++; b.hit = 1; Sfx.play('alClang', 0.7 + b.n * 0.1); FX.sparks(b.x, s.y - 34, 12, '#f3c678'); FX.hit(b.x, s.y - 34, '#fdf0cc'); Cam.kick(4 * P.face, 2); rumble(P.who, 0.4, 0.4, 90); if (b.n >= b.need) { FX.word('Tight!', b.x, s.y - 80, '#f4d694', 30); Sfx.play('alDing'); } } }
   },
   press(st, P, t) {
     const L = st.c.links[t.key]; t.st = 1; t.t = 0; L.on = true; L.t = 0; st.n.help++; Sfx.play(t.skin === 'bell' ? 'alBell' : 'alButton'); FX.hit(t.x, t.y - 22, '#fdf0cc'); FX.ring(t.x, t.y - 22, 34, '#f4d694', 4, 0.25); rumble(P.who, 0.3, 0.4, 90);
@@ -252,7 +252,7 @@ MODES.runbelt = {
   /* ---------- hits, falls and the little crane robot ---------- */
   hurt(st, P, how) {
     if (P.inv > 0 || P.m !== 'run') return false; st.n.bump++; P.inv = 1.5; P.stun = how === 'flat' ? 0.75 : 0.45; P.low = false; Cam.kick(5, 5); rumble(P.who, 0.6, 0.6, 200); if (!st.slow1) hitStop(0.04);
-    if (how === 'flat') { P.flat = 0.75; P.u = 0; Sfx.play('alStomp'); P27.say('Squish!', P.x, P.y - 60, '#f4d694', 30); } else if (how === 'hot' || how === 'steam') { P.soot = 2.4; Sfx.play('alHot'); P27.say('Hot!', P.x, P.y - 60, '#f0a868', 30); FX.smoke(P.x, P.y - 16, 5, 'rgba(60,50,60,0.6)', 9); if (P.on) { P.on = null; P.vy = -330; P.free = true; } if (how === 'steam') P.u = -P.face * 170; } else { Sfx.play('alBonk'); P27.say('Bonk!', P.x, P.y - 60, '#f4d694', 30); FX.hit(P.x, P.y - 16, '#f6d890'); P.u = -P.face * 240; if (P.on) { P.on = null; P.vy = -230; P.free = true; } }
+    if (how === 'flat') { P.flat = 0.75; P.u = 0; Sfx.play('alStomp'); FX.word('Squish!', P.x, P.y - 60, '#f4d694', 30); } else if (how === 'hot' || how === 'steam') { P.soot = 2.4; Sfx.play('alHot'); FX.word('Hot!', P.x, P.y - 60, '#f0a868', 30); FX.smoke(P.x, P.y - 16, 5, 'rgba(60,50,60,0.6)', 9); if (P.on) { P.on = null; P.vy = -330; P.free = true; } if (how === 'steam') P.u = -P.face * 170; } else { Sfx.play('alBonk'); FX.word('Bonk!', P.x, P.y - 60, '#f4d694', 30); FX.hit(P.x, P.y - 16, '#f6d890'); P.u = -P.face * 240; if (P.on) { P.on = null; P.vy = -230; P.free = true; } }
     return true;
   },
   lost(st, P, how) {
@@ -271,7 +271,7 @@ MODES.runbelt = {
 
   /* ---------- the robot arm that throws ---------- */
   inArm(st, P, dt) {
-    const a = P.arm; const u = a.u; P.x = a.gx; P.y = a.gy + 20; P.vx = 0; P.vy = 0; P.rot = Math.sin(P.t * 7) * 0.12; if (u >= 1) { P.m = 'run'; P.t = 0; P.arm = null; a.held = null; P.rot = 0.01; P.on = null; P.u = 330; P.carry = 0; P.vx = 330; P.vy = -430; P.free = true; P.face = 1; Sfx.play('alThrow'); P27.say('Hup!', P.x, P.y - 40, '#f4d694', 28); }
+    const a = P.arm; const u = a.u; P.x = a.gx; P.y = a.gy + 20; P.vx = 0; P.vy = 0; P.rot = Math.sin(P.t * 7) * 0.12; if (u >= 1) { P.m = 'run'; P.t = 0; P.arm = null; a.held = null; P.rot = 0.01; P.on = null; P.u = 330; P.carry = 0; P.vx = 330; P.vy = -430; P.free = true; P.face = 1; Sfx.play('alThrow'); FX.word('Hup!', P.x, P.y - 40, '#f4d694', 28); }
   },
 
   /* ---------- down the paint slide ---------- */
@@ -282,12 +282,12 @@ MODES.runbelt = {
     if (P.x > s.x1) { const q = this.near(st, P.x, 20).find(q => q !== s && this.solidNow(st, q) && P.x >= q.x0 && P.x <= q.x1 && Math.abs(this.segY(q, P.x) - P.y) < 24); if (q) { P.on = q; P.y = this.segY(q, P.x); } else { P.on = null; P.vy = m * P.vx; P.low = false; P.coy = 0.12; P.free = true; P.fast = true; if (P.x > sl.x1 - 4 && P.x < sl.x1 + 60) this.leap(st, P); } return; } P.y = this.segY(s, P.x);
   },
   // (whoever hopped just before the end gets the same great leap)
-  leap(st, P) { const D = st.c.land - P.y; P.vy = -810; const T = 810 / ALINE.g + Math.sqrt(2 * (D + 810 * 810 / 2 / ALINE.g) / ALINE.g / 1.1); P.lv = (st.c.halls[4].x + 110 + P.who * 40 - P.x) / T; P.u = P.vx = P.lv; P.free = true; P.leap = true; P.coy = 0; st.slow = Math.min(st.slow, 0.45); Sfx.play('alLeap'); if (!st.told.leap) { st.told.leap = 1; P27.say('Whoooa!', P.x + 60, P.y - 90, '#fbecc8', 44); } this.paintSplash(st, P.x, P.y, P.who * 3); },
+  leap(st, P) { const D = st.c.land - P.y; P.vy = -810; const T = 810 / ALINE.g + Math.sqrt(2 * (D + 810 * 810 / 2 / ALINE.g) / ALINE.g / 1.1); P.lv = (st.c.halls[4].x + 110 + P.who * 40 - P.x) / T; P.u = P.vx = P.lv; P.free = true; P.leap = true; P.coy = 0; st.slow = Math.min(st.slow, 0.45); Sfx.play('alLeap'); if (!st.told.leap) { st.told.leap = 1; FX.word('Whoooa!', P.x + 60, P.y - 90, '#fbecc8', 44); } this.paintSplash(st, P.x, P.y, P.who * 3); },
 
   /* ---------- the machines ---------- */
   things(st, dt) {
     const c = st.c, t0 = st.t, V = [Math.min(st.H[0].x, st.H[1].x) - 1500, Math.max(st.H[0].x, st.H[1].x) + 1500], lit = (x, y) => { for (const P of st.H) if (Math.abs(P.x - x) < 700) return true; return false; };
-    for (const k in c.links) { const L = c.links[k]; if (!L.on) { const b = L.btn, P = st.H[b.who]; if (!L.to[0].soft && P.x > b.x + 330 && P.on && P.m === 'run') { L.on = true; L.t = -0.25; b.st = 1; b.t = 0; b.late = true; Sfx.play('alButton'); P27.say('Missed it!', b.x, b.y - 70, '#fbecc8', 24); } continue; } const was = L.t; L.t += dt; if (was < 0.3 && L.t >= 0.3) for (const t of L.to) { t.open = true; t.ot = 0; this.opened(st, t); } }
+    for (const k in c.links) { const L = c.links[k]; if (!L.on) { const b = L.btn, P = st.H[b.who]; if (!L.to[0].soft && P.x > b.x + 330 && P.on && P.m === 'run') { L.on = true; L.t = -0.25; b.st = 1; b.t = 0; b.late = true; Sfx.play('alButton'); FX.word('Missed it!', b.x, b.y - 70, '#fbecc8', 24); } continue; } const was = L.t; L.t += dt; if (was < 0.3 && L.t >= 0.3) for (const t of L.to) { t.open = true; t.ot = 0; this.opened(st, t); } }
     for (const s of c.S) { if (s.x1 < V[0] || s.x0 > V[1]) continue; this.seg(st, s, dt); }
     for (const t of c.T) {
       if (t.x < V[0] || t.x > V[1]) continue; t.t += dt; if (t.open) t.ot += dt; if (t.st && t.kind !== 'bot') continue; const k = t.kind;
@@ -300,12 +300,12 @@ MODES.runbelt = {
       else if (k === 'jet') { if (t.open) for (const P of st.H) if (P.who === t.who && P.m === 'run' && !(t.used && t.used[P.who] > t0 - 0.6) && Math.abs(P.x - t.x) < (t.slope ? 60 : t.w / 2 + 4) && P.y > t.y - (t.slope ? 170 : 26) && P.y < t.y + 90) { (t.used = t.used || {})[P.who] = t0; Object.assign(P, { on: null, vy: -t.vy, free: true, low: false, stun: 0, rot: 0.01 }); if (t.slope) { P.fast = true; P.u = Math.max(P.u, 470); } t.kick = 1; Sfx.play('alJet'); this.colour(P, t.id); this.paintSplash(st, t.x, t.y - 10, t.id); rumble(P.who, 0.4, 0.4, 140); } t.kick = Math.max(0, (t.kick || 0) - dt * 1.6); }
       else if (k === 'cog') this.cog(st, t, dt); else if (k === 'arm') this.arm(st, t, dt);
       else if (k === 'tub') { for (const P of st.H) if (P.m === 'run' && (t.who === 2 || t.who === P.who) && Math.abs(P.x - t.x) < 24 && P.y > t.y - 24 && P.y < t.y + 30 && P.inv <= 0) { t.st = 1; t.t = 0; this.stumble(st, P, 'Splat!'); this.paintSplash(st, t.x, t.y - 10, t.id); this.colour(P, t.id); } }
-      else if (k === 'fence') { if (t.open) t.up = Math.min(1, (t.up || 0) + dt * 5); for (const P of st.H) if (P.who === t.who && P.m === 'run' && !t.passed && P.x > t.x - 8 && P.x < t.x + 90) { t.passed = true; if (!t.open) { t.st = 1; t.t = 0; P.y = Math.min(P.y, this.segY(P.on || { y: P.y }, P.x)); this.stumble(st, P, 'Crash!'); Sfx.play('alCrash'); this.burst(st, t.x, t.y - 40, 14, 'plank', 1); } else { Sfx.play('alSwish'); P27.say('Thanks!', P.x + 30, P.y - 60, '#cfdaa2', 24); } } }
+      else if (k === 'fence') { if (t.open) t.up = Math.min(1, (t.up || 0) + dt * 5); for (const P of st.H) if (P.who === t.who && P.m === 'run' && !t.passed && P.x > t.x - 8 && P.x < t.x + 90) { t.passed = true; if (!t.open) { t.st = 1; t.t = 0; P.y = Math.min(P.y, this.segY(P.on || { y: P.y }, P.x)); this.stumble(st, P, 'Crash!'); Sfx.play('alCrash'); this.burst(st, t.x, t.y - 40, 14, 'plank', 1); } else { Sfx.play('alSwish'); FX.word('Thanks!', P.x + 30, P.y - 60, '#cfdaa2', 24); } } }
     }
     this.gears(st, dt); for (const b of st.bits) { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; } if (st.bits.length) st.bits = st.bits.filter(b => b.t < b.life); if (st.bits.length > 260) st.bits.splice(0, st.bits.length - 260);
   },
-  opened(st, t) { const k = t.kind; if (k === 'gate') Sfx.play('alGate'); else if (k === 'press') { Sfx.play('alHiss'); P27.say('Stopped!', t.x, t.y - 130, '#cfdaa2', 24); } else if (k === 'bridge') Sfx.play('alBridge'); else if (k === 'ingot') { Sfx.play('alSteam', 0.8); for (let i = 0; i < 9; i++) FX.smoke(t.x0 + (t.x1 - t.x0) * (i + 0.5) / 9, t.y - 6 - Math.random() * 14, 1, 'rgba(228,224,214,0.42)', 15); } else if (k === 'pour') Sfx.play('alTip'); else if (k === 'jet') Sfx.play('alJet', 0.6); else if (k === 'cog' || k === 'arm') { t.asleep = false; Sfx.play('alWake'); } else if (k === 'fence') Sfx.play('alGate', 0.6); },
-  stumble(st, P, word) { if (P.inv > 0) return; st.n.bump++; P.inv = 0.9; P.stun = 0.4; P.u = 220; P27.say(word, P.x + 20, P.y - 60, '#f4d694', 30); Sfx.play('alSplat'); Cam.kick(6, 4); rumble(P.who, 0.5, 0.5, 160); },
+  opened(st, t) { const k = t.kind; if (k === 'gate') Sfx.play('alGate'); else if (k === 'press') { Sfx.play('alHiss'); FX.word('Stopped!', t.x, t.y - 130, '#cfdaa2', 24); } else if (k === 'bridge') Sfx.play('alBridge'); else if (k === 'ingot') { Sfx.play('alSteam', 0.8); for (let i = 0; i < 9; i++) FX.smoke(t.x0 + (t.x1 - t.x0) * (i + 0.5) / 9, t.y - 6 - Math.random() * 14, 1, 'rgba(228,224,214,0.42)', 15); } else if (k === 'pour') Sfx.play('alTip'); else if (k === 'jet') Sfx.play('alJet', 0.6); else if (k === 'cog' || k === 'arm') { t.asleep = false; Sfx.play('alWake'); } else if (k === 'fence') Sfx.play('alGate', 0.6); },
+  stumble(st, P, word) { if (P.inv > 0) return; st.n.bump++; P.inv = 0.9; P.stun = 0.4; P.u = 220; FX.word(word, P.x + 20, P.y - 60, '#f4d694', 30); Sfx.play('alSplat'); Cam.kick(6, 4); rumble(P.who, 0.5, 0.5, 160); },
   seg(st, s, dt) {
     const k = s.kind; if (k === 'bridge') { if (s.open && s.off) { s.fl = Math.min(1, (s.fl || 0) + dt * 3.4); if (s.fl >= 1) { s.off = false; Sfx.play('alClang', 0.8); FX.dust(s.x0 + 10, s.y, -1, 5); FX.dust(s.x1 - 10, s.y, 1, 5); Cam.kick(0, 4); } } }
     else if (k === 'ingot') { const on = st.H.some(P => P.on === s); if (s.y0 === undefined) s.y0 = s.y; s.sink = clamp(s.sink + (on ? 30 : -42) * dt, 0, 60); s.dy += ((on ? 5 : 0) - s.dy) * Math.min(1, dt * 10); const y = s.y0 + Math.sin(st.t * 1.7 + s.bob) * 4 + s.dy + s.sink; s.vy = (y - s.y) / dt; s.y = y; s.sunk = s.sink > 52; if (s.open && !s.cool && (s.ot = (s.ot || 0) + dt) > 0.35) s.cool = true; if (s.cool) s.dark = Math.min(1, (s.dark || 0) + dt * 2.4); }
@@ -324,7 +324,7 @@ MODES.runbelt = {
     if (t.st) { if (t.st === 1) { t.fx += t.d * 420 * dt; t.vy = (t.vy || -420) + 1200 * dt; t.fy += t.vy * dt; } return; }
     t.px += t.dir * 44 * dt; if (t.px < t.x0 || t.px > t.x1) { t.dir = t.px < t.x0 ? 1 : -1; t.px = clamp(t.px, t.x0, t.x1); } if (t.px < st.fall + 10) { t.st = 1; t.t = 0; t.fx = t.px; t.fy = t.y; t.d = 0; return; }
     for (const P of st.H) if (P.m === 'run' && Math.abs(P.x - t.px) < 24 && P.y > t.y - 46 && P.y < t.y + 12) {
-      if (!P.on && P.vy > 40 && P.y < t.y - 12) { t.st = 2; t.t = 0; t.fx = t.px; t.fy = t.y; P.vy = -(P.buf > 0 ? 640 : 470); P.buf = 0; P.free = true; st.n.bot++; Sfx.play('alBoing', 1.3); Sfx.play('alWhee', 0.7); P27.say('Boing!', t.px, t.y - 60, '#f4d694', 28); FX.ring(t.px, t.y - 24, 36, '#f4d694', 4, 0.25); st.c.G.push({ x: t.px, y: t.y - 40, id: 95000 + t.id, vy: -240, vx: 50, g: t.y - 14, born: 1 }); }
+      if (!P.on && P.vy > 40 && P.y < t.y - 12) { t.st = 2; t.t = 0; t.fx = t.px; t.fy = t.y; P.vy = -(P.buf > 0 ? 640 : 470); P.buf = 0; P.free = true; st.n.bot++; Sfx.play('alBoing', 1.3); Sfx.play('alWhee', 0.7); FX.word('Boing!', t.px, t.y - 60, '#f4d694', 28); FX.ring(t.px, t.y - 24, 36, '#f4d694', 4, 0.25); st.c.G.push({ x: t.px, y: t.y - 40, id: 95000 + t.id, vy: -240, vx: 50, g: t.y - 14, born: 1 }); }
       else if (P.low && P.on && Math.abs(P.u) > 150) this.kickBot(st, t, P); else if (P.inv <= 0 && P.wk <= 0) { t.dir = Math.sign(t.px - P.x) || 1; this.hurt(st, P, 'bot'); }
     }
   },
@@ -364,7 +364,7 @@ MODES.runbelt = {
 
   /* ---------- the robot that gets built ---------- */
   robot(st, dt) {
-    const R = st.R, c = st.c, a = st.H[0], b = st.H[1], mx = (a.x + b.x) / 2; R.t = (R.t || 0) + dt; R.fit = Math.max(0, R.fit - dt * 0.6); if (!R.col && R.x > c.slide.x0 - 260) { R.col = true; R.fit = 1; this.paintSplash(st, R.x, R.y - 90, 1); this.paintSplash(st, R.x, R.y - 60, 4); P27.say('Fresh paint!', R.x, R.y - 220, '#f4d694', 34); Sfx.play('alHappy', 3); } if ((R.blink -= dt) < -0.14) R.blink = 1.4 + Math.random() * 2.6; if (st.scene && st.scene.k === 'launch') return;
+    const R = st.R, c = st.c, a = st.H[0], b = st.H[1], mx = (a.x + b.x) / 2; R.t = (R.t || 0) + dt; R.fit = Math.max(0, R.fit - dt * 0.6); if (!R.col && R.x > c.slide.x0 - 260) { R.col = true; R.fit = 1; this.paintSplash(st, R.x, R.y - 90, 1); this.paintSplash(st, R.x, R.y - 60, 4); FX.word('Fresh paint!', R.x, R.y - 220, '#f4d694', 34); Sfx.play('alHappy', 3); } if ((R.blink -= dt) < -0.14) R.blink = 1.4 + Math.random() * 2.6; if (st.scene && st.scene.k === 'launch') return;
     const s = c.st.find(q => q.st < 2 || q.lifts && !q.left), sl = c.slide, ri = clamp((R.x + 500) / 60, 0, c.rail.length - 1.01), rk = Math.floor(ri); let x = mx + 150, y = c.rail[rk] + (c.rail[rk + 1] - c.rail[rk]) * (ri - rk) - 8; if (s && x > s.mid - 260) { x = s.mid; y = s.y; } if (R.x > sl.x0 - 100 && R.x < c.leap.x) { x = mx - 40; y = sl.f(R.x) + 30; } else if (R.x >= c.leap.x && R.x < c.leap.x + 740) { const u = clamp((R.x - c.leap.x) / 740, 0, 1); y = c.leap.y + 250 * u - Math.sin(u * 3.14) * 300; }
     const vx = clamp((x - R.x) * 3, -300, 720); R.vx += clamp(vx - R.vx, -1500 * dt, 1500 * dt); if (Math.abs(x - R.x) < 6 && Math.abs(R.vx) < 60) R.vx = (x - R.x) * 4; R.x += R.vx * dt; R.y += (y - R.y) * Math.min(1, dt * (R.x > sl.x0 && R.x < c.leap.x + 740 ? 14 : 5)); R.stn = s && Math.abs(R.x - s.mid) < 30 ? s : null;
     // with legs it runs, and hops where the line has a hole
@@ -380,17 +380,17 @@ MODES.runbelt = {
     for (const s of c.st) {
       if (Math.abs(s.mid - lead) > 1400) continue; s.t += s.st ? dt : 0; for (const q of s.bolts) q.hit = Math.max(0, q.hit - dt * 4); s.near = s.near || lead > s.x0 + 40;
       if (s.st === 0 && s.bolts.every(q => q.n >= q.need)) { s.st = 1; s.t = 0; Sfx.play('alCrank'); }
-      if (s.st === 1) { const at = k => s.t >= k && s.t - dt < k; if (at(0.5)) { st.R.parts++; st.R.fit = 1; Sfx.play('alBigClang'); Cam.kick(0, 14); hitStop(0.06); FX.ring(s.mid, s.y - 90, 130, '#f4d694', 7, 0.4); FX.sparks(s.mid - 60, s.y - 90, 18, '#f3c678'); FX.sparks(s.mid + 60, s.y - 90, 18, '#f3c678'); P27.say({ body: 'A body!', arms: 'Arms!', legs: 'Legs!', rocket: 'Rocket on!' }[s.part], s.mid, s.y - 250, '#f4d694', 44); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); } if (at(0.9)) Sfx.play('alHappy', st.R.parts); if (at(1.15)) { s.st = 2; if (s.lifts) { Sfx.play('alGate'); s.gate.open = true; s.gate.ot = 0; } } }
+      if (s.st === 1) { const at = k => s.t >= k && s.t - dt < k; if (at(0.5)) { st.R.parts++; st.R.fit = 1; Sfx.play('alBigClang'); Cam.kick(0, 14); hitStop(0.06); FX.ring(s.mid, s.y - 90, 130, '#f4d694', 7, 0.4); FX.sparks(s.mid - 60, s.y - 90, 18, '#f3c678'); FX.sparks(s.mid + 60, s.y - 90, 18, '#f3c678'); FX.word({ body: 'A body!', arms: 'Arms!', legs: 'Legs!', rocket: 'Rocket on!' }[s.part], s.mid, s.y - 250, '#f4d694', 44); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); } if (at(0.9)) Sfx.play('alHappy', st.R.parts); if (at(1.15)) { s.st = 2; if (s.lifts) { Sfx.play('alGate'); s.gate.open = true; s.gate.ot = 0; } } }
       if (s.st === 2 && s.part === 'rocket') this.board(st, s);
     }
     // the paint shop tips over once both are on the last floor of it
-    if (!st.tip && hind > c.tip.x - 250) { st.tip = st.t; Sfx.play('alCreak'); Cam.kick(10, 6); P27.say('It tips over!', hind + 160, c.tip.y - 130, '#fbecc8', 40); } for (const P of st.H) if (P.leap && P.on) { P.leap = false; P.fast = false; Sfx.play('alThump', 0.7); Cam.kick(0, 8); FX.dust(P.x - 14, P.y, -1, 6); FX.dust(P.x + 14, P.y, 1, 6); }
+    if (!st.tip && hind > c.tip.x - 250) { st.tip = st.t; Sfx.play('alCreak'); Cam.kick(10, 6); FX.word('It tips over!', hind + 160, c.tip.y - 130, '#fbecc8', 40); } for (const P of st.H) if (P.leap && P.on) { P.leap = false; P.fast = false; Sfx.play('alThump', 0.7); Cam.kick(0, 8); FX.dust(P.x - 14, P.y, -1, 6); FX.dust(P.x + 14, P.y, 1, 6); }
   },
   palm(s, k) { return { x: s.mid + (k ? 108 : -108), y: s.y - 16 }; },
-  board(st, s) { let n = 0; for (const P of st.H) { const q = this.palm(s, P.who); if (P.m === 'run' && Math.abs(P.x - q.x) < 34 && P.y > s.y - 60) { P.m = 'palm'; P.t = 0; P.on = null; P.low = false; P.rot = 0; P.vx = P.u = 0; Sfx.play('alGrab'); P27.say('All aboard!', q.x, q.y - 60, '#f4d694', 26); } if (P.m === 'palm') { P.x += (q.x - P.x) * 0.15; P.y += (q.y - P.y) * 0.15; n++; } } if (n === 2 && !st.scene) { st.scene = { k: 'launch', t: 0, s, y: 0, h: 0, vy: 0, x0: s.mid }; Sfx.play('alCountdown'); } },
+  board(st, s) { let n = 0; for (const P of st.H) { const q = this.palm(s, P.who); if (P.m === 'run' && Math.abs(P.x - q.x) < 34 && P.y > s.y - 60) { P.m = 'palm'; P.t = 0; P.on = null; P.low = false; P.rot = 0; P.vx = P.u = 0; Sfx.play('alGrab'); FX.word('All aboard!', q.x, q.y - 60, '#f4d694', 26); } if (P.m === 'palm') { P.x += (q.x - P.x) * 0.15; P.y += (q.y - P.y) * 0.15; n++; } } if (n === 2 && !st.scene) { st.scene = { k: 'launch', t: 0, s, y: 0, h: 0, vy: 0, x0: s.mid }; Sfx.play('alCountdown'); } },
   show(st, dt) {
     const q = st.scene, s = q.s, R = st.R, was = q.t; q.t += dt; const at = k => was < k && q.t >= k, t = q.t; if (at(0.05)) Sfx.play('alIgnite'); if (t > 0.9) { q.vy = Math.min(1150, q.vy + (t < 2.4 ? 620 : 300) * dt); if (t > 4.6) q.vy = Math.max(60, q.vy - 1500 * dt); q.h += q.vy * dt; q.y = Math.min(q.h, 1650); } if (t < 2.4) Cam.shake ? fxShake && Cam.kick((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3) : 0; if (at(0.9)) { Sfx.play('alBoom'); Cam.punch(0.04); rumble(0, 0.8, 0.8, 500); rumble(1, 0.8, 0.8, 500); }
-    if (!q.roof && q.y > 560) { q.roof = q.t; Sfx.play('alCrash'); Sfx.play('alBoom', 0.7); hitStop(0.05); Cam.kick(0, -16); this.burst(st, s.mid, s.y - 700, 34, 'roof', 0); P27.say('Free!', s.mid, s.y - 830, '#f4d694', 60); st.slow = 0.5; }
+    if (!q.roof && q.y > 560) { q.roof = q.t; Sfx.play('alCrash'); Sfx.play('alBoom', 0.7); hitStop(0.05); Cam.kick(0, -16); this.burst(st, s.mid, s.y - 700, 34, 'roof', 0); FX.word('Free!', s.mid, s.y - 830, '#f4d694', 60); st.slow = 0.5; }
     R.m = 'fly'; R.x = q.x0 + Math.sin(Math.max(0, t - 2.6) * 1.3) * 60; R.y = s.y - q.y; R.vx = 0; R.rot = Math.sin(Math.max(0, t - 2.6) * 1.3 + 1.2) * 0.1 * clamp(t - 2.6, 0, 1); R.look[0] *= 0.95; R.look[1] = -0.6; R.mood = 'happy';
     for (const P of st.H) { const k = P.who ? 1 : -1, up = clamp((t - 0.2) / 0.7, 0, 1); P.m = 'palm'; P.x = R.x + k * (108 + up * 8); P.y = R.y - 16 - up * 96; P.face = -k; P.rot = 0; } if (t > 3 && Math.random() < dt * 26) confetti(R.x - 400 + Math.random() * 800, R.y - 420); if (at(3.2) || at(4.6)) Sfx.play('alCheer'); if (t > 6.4 && !st.done) { st.done = true; G.level.goal = { x: R.x, y: R.y - 120 }; levelClear(); }
   },
