@@ -7,6 +7,8 @@
 (() => {
   const tap = p => !CPU.last[p.id].jump, M = () => MODES.ash, SIDE = { '-1': 'left', 1: 'right' };
   const to = (out, d, tol) => { if (Math.abs(d) > tol) out[SIDE[Math.sign(d)]] = true; return Math.abs(d) <= tol; };
+  // in the basket, or hopping up and down in it: wind on, else it drops again under every hop
+  const inBasket = (S, h) => h.g === 'lift' || !h.g && !h.out && Math.abs(h.x - ASH.lift.x) < 52 && h.y < S.lift.y + 8;
   // is there something to stand on at x (near these feet)?
   const ground = (S, h, x, up = 90) => M().top(S, x, h.y - up)[0] < h.y + 170;
   const wide = (S, h) => S.bridges.find(b => b.k < 1 && h.x > b.x0 - 460 && h.x < b.x0 + 6) || null; // a gap that needs the wind
@@ -34,7 +36,7 @@
     const out = {}, L = ASH.lift, m = S.mounds.find(m => m.hp > 0 && m.x > h.x && m.x - h.x < 120), rain = S.rains && S.rains.some(r => h.x > r.x0 - 70 && h.x < r.x1 + 40), g = wide(S, h), wind = !oh.out && oh.tool > 0.5 && (h.x - oh.x) * oh.face > -50, ask = !info.partnerCpu; // (a person: Pip jumps once they blow)
     if (h.g) grounded(st); else if (st.land !== undefined) { fly(st, h, out); if (h.vy > 0 && (Math.abs(st.land - h.x) > 70 || rain)) out.act = true; return out; } // (the leaf, if it gets too far)
     if (oh.out && S.part < 3 && h.g) return { act: rain };
-    if (S.winch === 1 || h.x > 5562 && h.x < 5990 && oh.x < 5600 && oh.y > 260) { if (!h.g) { out.right = h.x < 5600; out.act = h.x < 5590; return out; } if (to(out, ASH.winch - h.x, 22)) out.act = oh.g === 'lift'; return out; }
+    if (S.winch === 1 || h.x > 5562 && h.x < 5990 && oh.x < 5600 && (oh.y > 260 || inBasket(S, oh))) { if (!h.g) { out.right = h.x < 5600; out.act = h.x < 5590; return out; } if (to(out, ASH.winch - h.x, 22)) out.act = inBasket(S, oh); return out; }
     if (h.x > 5250 && h.x < 5566 && h.y > 224 && oh.x > 5562 && oh.x < 6000) { walk(st, S, p, h, out, L.x, 10); return out; }
     if (h.x > 5250 && h.x < 5566 && h.y > 224) { // up the cliff, on Bo's wind: a person gets time to start blowing
       const X = L.x - 44; if (h.g) { if (to(out, X - h.x, 12) && Math.abs(oh.x - X) < 190 && !oh.out && (wind && oh.aim > 0.5 || cpuFor(st, 'w', true, dt) > 0.4 && !ask)) out.jump = tap(p); else if (ask && st._for_w > 1.2) cpuSay(p, wind ? 'Upwards, please!' : 'Blow me up there!', 2.4); return out; } st._for_w = 0; out.jump = h.vy < 0; out.act = h.vy > -120; out.right = h.y < 236; return out;
@@ -43,6 +45,8 @@
     if (!h.g && S.bridges.some(b => b.k < 1 && h.x > b.x0 - 70 && h.x < b.x1 + 30)) { st._for_w = 0; out.right = true; out.jump = h.vy < 0; out.act = h.vy > -90; return out; }
     if (rain) out.act = true; const l = S.lava.find(l => h.x > l.x0 - 260 && h.x < l.x1 + 20), lava = l && oh.x > l.x0 - 130, fan = !oh.out && oh.g && oh.tool < 0.4; if (m) { to(out, m.x - 105 - h.x, 12); tell(st, p, info, 'ash', fan && oh.x > m.x - 260, 'Blow the ash away!', dt); return out; }
     tell(st, p, info, 'hot', lava && fan && oh.x < l.x1 - 60 && !l.c.some((c, i) => l.x0 + i * ASH.cell > oh.x && l.x0 + i * ASH.cell < oh.x + 90 && c > 0.4), 'Cool it with your fan!', dt);
+    // the friend is across the hot river already and Pip isn't: a word, and if nobody comes, a hop on hot feet (that ends beside the friend)
+    const alone = S.lava.find(l => h.x < l.x0 + 4 && h.x > l.x0 - 700 && oh.x > l.x1 - 4); if (alone && h.g && !oh.out) { const t = cpuFor(st, 'alone', true, dt); if (t > 1.4 && ask) cpuSay(p, 'Come and get me!', 2.4); if (t > 9) { out.right = true; if (h.x > alone.x0 - 30) out.jump = tap(p); return out; } } else if (h.g) st._for_alone = 0;
     // Pip goes first with the light: on while the other one keeps up, waits when they fall behind, comes back when they stay there
     const gap = h.x - oh.x, back = cpuFor(st, 'far', gap > 420, dt) > 2.5, run = S.part === 3 && S.blast;
     let X = run ? oh.x + 900 : lava || rain ? oh.x - 6 : back ? oh.x + 200 : gap < 190 ? h.x + 200 : h.x; if (S.part === 3) X = Math.min(X, ASH.boat + 20); if (l && !lava) X = Math.min(X, l.x0 - 62); // (by the lava it waits for the fan)
@@ -60,7 +64,7 @@
       const ready = oh.g && oh.x > 5400 && oh.y > 400; tell(st, p, info, 'leaf', oh.x > 5400 && oh.y > 300 && oh.tool < 0.5, 'Jump and hold up your leaf!', dt); if ((up && oh.y < h.y - 30 && oh.x < 5580) || ready && Math.abs(h.x - 5380) < 14) { face(1); out.act = true; if (oh.y > 196) out.up = out.jump = true; return out; } if (to(out, 5380 - h.x, 12)) face(1); return bugs(S, h, out) || out;
     }
     if (h.x > 5250 && h.x < 5560 && h.y > 224) { to(out, ASH.lift.x - h.x, 10); return out; }
-    if (h.x > 5562 && h.x < 6000 && oh.x < 5562 && oh.x > 5000 && h.y < 300) { if (to(out, ASH.winch - h.x, 22)) out.act = oh.g === 'lift'; return out; }
+    if (h.x > 5562 && h.x < 6000 && oh.x < 5562 && oh.x > 5000 && h.y < 300) { if (to(out, ASH.winch - h.x, 22)) out.act = inBasket(S, oh); return out; }
     if (g) { // the gorge: Pip hangs on the leaf and the wind carries them over
       const ready = oh.g && oh.x > g.x0 - 150 && oh.x < g.x0; tell(st, p, info, 'leaf', oh.x > g.x0 - 150 && oh.x < g.x0 + 300 && oh.tool < 0.5, 'Jump and hold up your leaf!', dt); if (up && oh.x > g.x0 - 60) { face(1); out.act = true; const N = ASH.needle, need = oh.x < N[0] + 40 && g.x1 > N[0] && oh.x > N[0] - 330 ? N[1] - 34 : g.y1 - 60; if (oh.y > need) out.up = out.jump = true; return out; }
       if (to(out, g.x0 - (ready ? Math.max(70, g.x0 - oh.x + 40) : 70) - h.x, 12)) { face(1); if (ready) { out.act = h.face > 0; return out; } return bugs(S, h, out) || out; } return out;
@@ -71,6 +75,8 @@
       if (h.x > l.x0 && oh.x < h.x - 150 && !oh.out) { delete out.right; out.act = !cold(h.x - 240, h.x, 0.8); if (h.face > 0 || cold(h.x - 80, h.x, 0.45)) out.left = true; return out; } // back for Pip
       const near = Math.abs(oh.x - h.x) < (rain ? 62 : 120) && !oh.out; if (edge ? near && cold(h.x, h.x + 170, 0.7) || h.x < l.x0 - 40 : cold(h.x, h.x + 80, 0.45) && (near || !cold(h.x - 20, h.x + 20, 0.62))) { out.right = true; delete out.left; } return out;
     }
+    // Pip stayed on the other side of the hot river, or went back there: Bo cools a way back and fetches them
+    const left = S.lava.find(l => h.y > 300 && h.x >= l.x1 - 4 && h.x < l.x1 + 420 && oh.x > l.x0 - 700 && oh.x < l.x1 - 60 && h.x - oh.x > 320); if (cpuFor(st, 'fetch', left && !oh.out, dt) > 1.5) { const c = left.c, n = c.length; if (st._for_fetch < 3) cpuSay(p, 'Wait, I’ll get you!', 2.4); if (h.x > left.x1 + 40) { out.left = true; return out; } out.act = h.face < 0; if (h.face > 0 || Math.min(c[n - 1], c[n - 2], c[n - 3]) > 0.7) out.left = true; return out; }
     const past = S.lava.find(l => h.x >= l.x1 - 4 && h.x < l.x1 + 120 && oh.x < l.x1 + 26 && oh.x > l.x0 - 60); if (past) { if (h.x < past.x1 + 62) { out.right = true; return out; } const i = Math.floor((oh.x - past.x0) / ASH.cell); if (!oh.out && past.c[Math.max(0, i)] < 0.75) { face(-1); out.act = h.face < 0; } return out; }
     const X = Math.min(oh.x + (S.part === 3 ? (S.blast ? 900 : -40) : -56), S.part === 3 ? ASH.boat - 30 : 1e9); if (S.rains && S.rains.some(r => h.x > r.x0 - 60 && h.x < r.x1 + 20) && Math.abs(oh.x - h.x) < 60) return out;
     const on = walk(st, S, p, h, out, X, 14); if (!on && !info.partnerCpu && X > h.x + 200 && cpuFor(st, 'dark', true, dt) > 3) { st._for_dark = -9; cpuSay(p, 'The flower is shut. Bring the light!', 2.6); } if (S.part === 3 && h.g === 'boat') delete out.jump; return out;

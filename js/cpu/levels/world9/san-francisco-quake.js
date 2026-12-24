@@ -13,11 +13,11 @@
     const out = {}, [x] = spot(M, q, h), [ox, oy] = spot(M, q, oh), past = x > q.x1 && h.g !== q.seg, them = oh.out ? st.them : ox > q.x1 && oh.g !== q.seg || !!q.hotel && oy < q.y - 60, go = X => { const d = X - x; if (Math.abs(d) > 7) out[d < 0 ? 'left' : 'right'] = true; return Math.abs(d) <= 20; }; st.them = them;
     if (past && them) return null;
     if (h.g === q.seg) { out.right = true; return out; }
-    if (past) { if (Math.abs(x - q.ropes[1]) < 26 || go(q.ropes[1] + (q.hotel && x > q.ropes[1] ? 24 : 0))) { // (in the hotel the stairs start right beside the rope)
+    if (past) { if (Math.abs(x - q.ropes[1]) < (q.hotel && h.g && h.g.kind === 'floor' ? 70 : 26) || go(q.ropes[1] + (q.hotel && x > q.ropes[1] ? 24 : 0))) { // (in the hotel the stairs start right beside the rope)
       out.act = true; if (cpuFor(st, 'come', true, dt) > 0.6) cpuSay(p, 'Come over, I’ve got it!', 2); } return out; }
     const cross = () => { if (q.up > 0.93) { out.right = true; return out; } go(q.x0 - 14); if (cpuFor(st, 'ask', oh.g && !q.was, dt) > 2.2) cpuSay(p, 'Hold the rope!', 2); return out; };
     if (them) return cross(); cpuFor(st, 'come', false, dt);
-    if (q.hold === 1 - p.id || G.players[1 - p.id].input.act && oh.g && Math.abs(ox - q.ropes[0]) < 34) st.goT = 1.2; else st.goT = (st.goT || 0) - dt; if (h.g && (info.partnerCpu ? info.first : st.goT > 0)) return cross();
+    if (q.hold === 1 - p.id || G.players[1 - p.id].input.act && oh.g && Math.abs(ox - q.ropes[0]) < (q.near ? q.near[0] : 34)) st.goT = 1.2; else st.goT = (st.goT || 0) - dt; if (h.g && (info.partnerCpu ? info.first : st.goT > 0)) return cross();
     if (!near) return null; if (go(q.ropes[0])) { out.act = true; if (cpuFor(st, 'go', true, dt) > 0.5) cpuSay(p, 'Go, I’ll hold it!', 2.2); } return out;
   }
 
