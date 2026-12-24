@@ -61,6 +61,9 @@
       if (P.dig && P.dig.blocked) { S.plan = null; S.planT = 0; }
       const pl = S.plan;
       if (!pl) return out;
+      // the other digger stands in its way and won't budge: a shove of its own
+      const O = S.seenO, od = O.x - P.x;
+      if (S.stuck > (easy ? 1.1 : hard ? 0.4 : 0.7) && P.shoveCD <= 0 && P.ground && Math.abs(od) < C_ && Math.abs(O.y - P.y) < 12 && pl.path.length && Math.sign(pl.path[0].c - here.c || od) === Math.sign(od)) { out[od > 0 ? 'right' : 'left'] = true; if (P.face === Math.sign(od)) { out.act = 'tap'; S.stuck = 0; } return out; }
       // drop steps already done
       while (pl.path.length && pl.path[0].r === here.r && pl.path[0].c === here.c) pl.path.shift();
       const step = pl.path[0];
@@ -92,7 +95,7 @@
       // commit to a dig in progress until the cell is open (no flutter)
       if (P.dig && !P.dig.blocked && S.digOut && S.digKey === P.dig.r + ':' + P.dig.c) return Object.assign(out, S.digOut);
       // in the air: drift to the middle of the cell (or keep going for a jump up a step)
-      if (!P.ground && !(h.k === 'jump' && (P.vy < 120 || P.y < (step.r + 1) * C_ + 2))) { const O = st.pl[1 - id]; if (Math.abs(O.x - P.x) > 26 || Math.abs(O.y - P.y) > 50) center(); return out; } // (not while both tumble down one shaft)
+      if (!P.ground && !(h.k === 'jump' && (P.vy < 120 || P.y < (step.r + 1) * C_ + 2))) { const q = st.pl[1 - id]; if (Math.abs(q.x - P.x) > 26 || Math.abs(q.y - P.y) > 50) center(); return out; } // (not while both tumble down one shaft)
       const dig = () => { out.act = true; S.lastDig = st.t; };
       if (h.k === 'down') {
         if (Math.abs(off) > 3) center();
