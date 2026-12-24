@@ -43,8 +43,8 @@ const max = +opt('max', 400), draw = args.includes('--draw'), log = +opt('log', 
         else if (M.odd > 0) { M.odd -= dt; M.busy = false; o = { left: M.dir < 0, right: M.dir > 0, jump: M.oj && M.odd % 0.8 < 0.3 }; } else if (K.odd && calm && Math.random() < K.odd * dt) { M.odd = R(0.4, 2.2); M.dir = Math.random() < 0.7 ? -1 : 1; M.oj = Math.random() < 0.5; }
         if (K.bits && calm && G.time % 3 > 2.4) { delete o.left; delete o.right; } // (walks in short bits)
         if (style === 'rush') { M.still = idle ? M.still + dt : 0; if (M.still > 0.5) M.go = 0.9; if (M.go > 0) { M.go -= dt; o.right = true; delete o.left; if (Math.abs(H.vx) < 20 && G.time % 0.5 < 0.25) o.jump = true; } }
-        if (K.mash) { if (G.time % 1.1 < 0.12) o.jump = !o.jump; if (G.time % 0.7 < 0.15) o.act = true; }
-        if (K.lost && o.act && !M.told) { const b = CPU.bubbles[1 - human]; M.wait = (M.wait || 0) + dt; if (b && b.t > 0 && b.up > 0.9 || M.wait > 12) { M.told = 4; M.wait = 0; } else { o.act = false; M.busy = false; } } M.told = Math.max(0, M.told - dt);
+        if (K.mash) { M.mj = (M.mj || 0) - dt; if (M.mj < -0.12) M.mj = R(0.4, 1.8); if (M.mj < 0 && H.grounded) o.jump = !o.jump; M.ma = (M.ma || 0) - dt; if (M.ma < -0.15) M.ma = R(0.3, 1.1); if (M.ma < 0) o.act = true; }
+        if (K.lost && o.act && !M.told) { const b = CPU.bubbles[1 - human]; M.wait = (M.wait || 0) + dt; if (b && b.t > 0 && b.up > 0.9 || M.wait > 12) { M.told = 4; M.wait = 0; } else { o.act = o.jump = o.up = false; M.busy = false; } } M.told = o.act && M.told ? 4 : Math.max(0, M.told - dt);
         if (o.jump && !M.last.jump && H.grounded) M.hold = R(0.24, 0.36); if (M.hold > 0) { M.hold -= dt; o.jump = true; } // (a finger stays on the key for a moment)
         M.last = { left: !!o.left, right: !!o.right, jump: !!o.jump, act: !!o.act, down: !!o.down, up: !!o.up };
         M.q.push(o); return M.q.length > K.lag * 120 ? M.q.shift() : {};
