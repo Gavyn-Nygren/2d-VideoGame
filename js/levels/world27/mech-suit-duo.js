@@ -51,7 +51,7 @@ MODES.mechduo = {
   arm() { return { m: 'idle', t: 0, x: 0, y: 0, dx: 1, dy: 0, hit: null, ch: 0, fx: 0, fy: 0, back: false }; },
   setup(st) {
     const c = mechBuild(); this.course = c; const M = this.rig(420, MECH.F); M.on = c.S[0]; M.m = 'wake'; M.safe = { x: 420, y: MECH.F }; M.cd = 0; M.aim = [1, 0]; M.buf = 0; M.coy = 0; M.near = 0; M.blink = 2; M.mood = 'sleep'; M.puff = 0;
-    Object.assign(st, { c, M, B: null, t: 0, part: -1, look: 'hangar', n: { bolt: 0, dent: 0, smash: 0, bat: 0, fall: 0 }, P: [], bits: [], told: {}, slow: 1, box: null, waves: [], crowd: 0, dark: 0, duel: 0, fin: null, flash: 0, throws: 0, sun: 0 }); this.seat(st);
+    Object.assign(st, { c, M, B: null, t: 0, part: -1, look: 'hangar', n: { bolt: 0, dent: 0, smash: 0, bat: 0, fall: 0 }, P: [], bits: [], told: {}, slow: 1, box: null, waves: [], crowd: 0, dark: 0, duel: 0, fin: null, flash: 0, throws: 0, tossed: 0, sun: 0, far: 0, newT: 0 }); this.seat(st);
   },
   seat(st) { const M = st.M; for (const p of G.players) { p.alive = true; p.hide = true; p.noShade = true; const q = this.seatAt(M, p.id); p.x = q[0] - 11; p.y = q[1] - 26; p.vx = M.vx; p.vy = 0; p.grounded = true; p.face = 1; } },
   // where each of them sits: Pip in the belly, Bo under the glass dome
@@ -72,7 +72,9 @@ MODES.mechduo = {
     const h = M.duck > 0.5 ? MECH.HD : MECH.H, top = M.y - h, out = []; for (const w of st.c.W) if (!w.done && w.look !== 'hatch' && !w.open && Math.abs(w.x - M.x) < 320 && w.y > top + 20 && w.y - w.h < M.y - 8) out.push([w.x - w.w / 2, w.x + w.w / 2, w]);
     for (const t of st.c.T) if (t.kind === 'box' && !t.st && Math.abs(t.x - M.x) < 320 && t.y > M.y - h + 30 && t.y - t.h < M.y - 24) out.push([t.x - t.w / 2, t.x + t.w / 2, t]); else if (t.kind === 'beam' && M.duck < 0.7 && Math.abs(t.x + t.w / 2 - M.x) < 420 && Math.abs(t.y - M.y) < 40) out.push([t.x, t.x + t.w, t]); else if (t.kind === 'chimney') { }
     if (!M.leap) for (const s of st.c.S) if (!s.off && !s.gone && s.y < M.y - 26 && s.y > top && s.x1 > M.x - 200 && s.x0 < M.x + 200 && s.kind !== 'ledge') out.push([s.x0, s.x1, s]);
-    const q = st.c.shaft; if (M.y > q.y0 + 60 && M.x > q.x0 - 100) { out.push([q.x1, q.x1 + 200, q]); if (M.y < q.y1 - 480) out.push([q.x0 - 200, q.x0, q]); } if (st.lock) out.push([st.lock[0] - 200, st.lock[0], q], [st.lock[1], st.lock[1] + 200, q]); return out;
+    const q = st.c.shaft; if (M.y > q.y0 + 60 && M.x > q.x0 - 100) { out.push([q.x1, q.x1 + 200, q]); if (M.y < q.y1 - 480) out.push([q.x0 - 200, q.x0, q]); } if (st.lock) out.push([st.lock[0] - 200, st.lock[0], q], [st.lock[1], st.lock[1] + 200, q]);
+    // BRUTE is no ghost: they can't walk past it into the corner behind
+    const B = st.B; if (st.fight && B && B.on && M.x < B.x - 90 && !['out', 'shove', 'charge'].includes(B.m)) out.push([B.x - 40, B.x + 300, B]); return out;
   },
 
   /* ---------- Pip: the legs ---------- */
@@ -89,7 +91,7 @@ MODES.mechduo = {
     // sideways, up to what stands in the way
     let nx = M.x + M.vx * dt; M.wall = null; for (const [a, b, o] of this.front(st, M)) { if (M.x < (a + b) / 2 && nx + K.hw > a && M.x + K.hw <= a + 26) { nx = Math.min(nx, a - K.hw); M.wall = o; if (M.vx > 0) M.vx = 0; } else if (M.x > (a + b) / 2 && nx - K.hw < b && M.x - K.hw >= b - 26) { nx = Math.max(nx, b + K.hw); if (M.vx < 0) M.vx = 0; } } M.x = Math.max(nx, 90);
     const y0 = M.y; M.y += M.on ? 0 : M.vy * dt;
-    if (M.on) { const s = this.floorAt(st, M.x, M.y - 4, M.y + 10); if (!s) { M.on = null; M.vy = 0; } else { M.on = s; M.y = s.y; if (s.kind === 'crack' && !s.sk) { s.sk = 0.01; Sfx.play('mkCrack'); } if (s.kind !== 'crack' && s.kind !== 'bridge' && !this.edge(st, M, s)) M.safe = { x: clamp(M.x, s.x0 + 90, s.x1 - 90), y: s.y }; } }
+    if (M.on) { const s = this.floorAt(st, M.x, M.y - 20, M.y + 10); if (!s) { M.on = null; M.vy = 0; } else { M.on = s; M.y = s.y; if (s.kind === 'crack' && !s.sk) { s.sk = 0.01; Sfx.play('mkCrack'); } if (s.kind !== 'crack' && s.kind !== 'bridge' && !this.edge(st, M, s)) M.safe = { x: clamp(M.x, s.x0 + 90, s.x1 - 90), y: s.y }; } }
     else if (M.vy > 0) { for (const t of st.c.T) if (t.kind === 'box' && !t.st && Math.abs(t.x - M.x) < t.w / 2 + 40 && y0 <= t.y - t.h + 8 && M.y >= t.y - t.h) this.squash(st, t); const s = this.floorAt(st, M.x, y0, M.y, 34); if (s) { M.y = s.y; const v = M.vy; M.on = s; M.vy = 0; M.leap = false; M.last = null; this.stomp(st, M, clamp(v / 700, 0.6, 1.8)); } }
     if (M.vy > 0 && M.y > (M.x > 12800 ? K.A : st.sun ? K.R : K.F) + 420) this.fall(st);
     if (!st.sun && M.hold0 && !M.on && M.m === 'go' && M.vy > 0 && M.y > M.hold0.y + 700) this.fall(st); this.feet(st, M, dt); this.touch(st, M);
@@ -110,7 +112,13 @@ MODES.mechduo = {
   stomp(st, M, k) { M.sv += 420 * k; const own = M === st.M; FX.dust(M.x - 40, M.y, 0, 12); FX.dust(M.x + 40, M.y, 0, 12); FX.smoke(M.x - 70, M.y - 6, 4, 'rgba(236,226,206,0.7)', 20 * k); FX.smoke(M.x + 70, M.y - 6, 4, 'rgba(236,226,206,0.7)', 20 * k); Cam.kick(0, 9 * k); Cam.punch(0.012 * k); Sfx.play('mkLand', k); if (own) rumble(0, 0.5 * k, 0.6 * k, 180); this.hop(st, M.x, M.y, 420, 330 * k); for (const f of M.f) f.t = -1; if (k > 0.8) st.waves.push({ x: M.x, y: M.y, t: 0, own: true }); },
   puffs(st, M, n) { for (let i = 0; i < n; i++) FX.smoke(M.x - 74 + Math.random() * 14, M.y - this.legH(M) - 150, 1, M === st.B ? 'rgba(60,50,60,0.6)' : 'rgba(236,236,240,0.6)', 16); },
   hurt(st, how, dir = -1) { const M = st.M; if (M.inv > 0 || M.m === 'lift' || st.fin) return false; st.n.dent++; M.stun = 0.5; M.inv = 1.4; M.sv += 200; M.mood = 'ow'; M.moodT = 0.9; if (M.m === 'go') M.vx = dir * 230; Sfx.play('mkClonk'); FX.hit(M.x + 40, M.y - 200, { col: '#f3cf8e' }); FX.word(how || 'Clonk!', M.x, M.y - MECH.H - 40, '#e8a85c', 44); Cam.kick(dir * 8, 5); hitStop(0.05); this.burst(st, M.x + 30, M.y - 200, 7, 'metal'); rumble(0, 0.6, 0.6, 200); rumble(1, 0.6, 0.6, 200); return true; },
-  fall(st) { const M = st.M; if (M.m === 'lift') return; st.n.fall++; st.n.dent++; G.falls++; Sfx.play('mkWhoops'); M.m = 'lift'; M.lt = 0; M.lx = M.x; M.ly = M.y; M.vx = M.vy = 0; M.on = null; M.leap = false; },
+  fall(st) { const M = st.M; if (M.m === 'lift') return; st.n.fall++; st.n.dent++; G.falls++; Sfx.play('mkWhoops'); M.m = 'lift'; M.lt = 0; M.lx = M.x; M.ly = M.y; M.vx = M.vy = 0; M.on = null; M.leap = false; this.carryOver(st, M); },
+  // the fourth fall at the same hole: the drones set the suit down on its far side
+  carryOver(st, M) {
+    if (!st.sun && M.hold0) return; const a = M.safe; M.fn = M.fx !== undefined && Math.abs(M.fx - a.x) < 260 ? M.fn + 1 : 1; M.fx = a.x; if (M.fn < 4) return;
+    const far = st.c.S.filter(s => s.x0 > a.x + 60 && s.x0 < a.x + 1900 && !['crack', 'bridge', 'ledge'].includes(s.kind) && Math.abs(s.y - a.y) < 200).sort((p, q) => p.x0 - q.x0)[0];
+    if (!far || st.c.S.some(s => s.kind === 'bridge' && s.off && s.x0 > a.x && s.x0 < far.x0)) return; M.safe = { x: far.x0 + 100, y: far.y }; M.fn = 0; M.fx = undefined; FX.word('Over you go!', M.x, a.y - 330, '#f3cf86', 44);
+  },
   // two crane drones bring it back up
   lifted(st, dt) { const M = st.M, h = !st.sun && M.hold0, s = h ? { x: h.x - 28, y: h.y + 420 } : M.safe; M.lt += dt; const u = clamp(M.lt / 1.35, 0, 1), e = u * u * (3 - 2 * u); M.x = M.lx + (s.x - M.lx) * e; M.y = M.ly + (s.y - 60 - M.ly) * e; M.duck = 0; this.feet(st, M, dt); if (u >= 1 && h) { M.m = 'hang'; M.held = M.arms[1]; M.held.m = 'idle'; M.hx = h.x; M.hy = h.y; M.swing = M.sw = 0; M.ht = 0; M.leap = false; M.inv = 1; Sfx.play('mkGrab'); return; } if (u >= 1) { M.m = 'go'; M.vy = 200; M.inv = 1; for (const s of st.c.S) if (s.kind === 'crack') { s.sk = 0; s.gone = false; } } },
   // bolts, drums and drones that reach the suit
@@ -157,7 +165,7 @@ MODES.mechduo = {
       else if (t.kind === 'toy' && near(t.x, t.y - 14, 12)) this.shove(st, t, M); else if (t.kind === 'drone' && near(t.x, t.y, 38) && once(t)) this.drone(st, t, dx, dy); else if (t.kind === 'crate' && near(t.x, t.y + 30, 50) && once(t)) this.crate(st, t);
       else if (t.kind === 'far' && near(t.x, t.y, 40) && once(t)) { t.st = 1; t.t = 0; t.to.off = false; this.impact(st, t.x, t.y, 1); Sfx.play('mkBridge'); FX.word('Bridge!', t.x - 60, t.y - 80, '#c8d8a0', 44); } else if (t.kind === 'ball' && near(t.x, t.y, t.r) && once(t)) { t.va = 3.1 * pow; t.hot = 1; this.impact(st, x + 30, y, 1); Sfx.play('mkGong'); FX.word('Bong!', t.x, t.y - 110, '#f3cf86', 46); }
     }
-    for (const q of st.P) if (!q.back && near(q.x, q.y, 58) && once(q)) { q.back = true; q.t = 0; const B = st.B, tx = B ? B.x : q.x + 600, ty = B ? B.y - 180 : q.y - 200, T1 = 0.5; q.vx = (tx - q.x) / T1; q.vy = (ty - q.y) / T1 - 0.5 * 500 * T1; q.g = 500; q.va = 12; st.n.bat++; this.impact(st, q.x, q.y, 1); Sfx.play('mkBat'); FX.word('Return to sender!', q.x, q.y - 90, '#f3cf86', 42); st.slow = 0.45; hitStop(0.07); }
+    for (const q of st.P) if (!q.back && near(q.x, q.y, 58 + (q.ease || 0) * 9) && once(q)) { q.back = true; q.t = 0; const B = st.B, tx = B ? B.x : q.x + 600, ty = B ? B.y - 180 : q.y - 200, T1 = 0.5; q.vx = (tx - q.x) / T1; q.vy = (ty - q.y) / T1 - 0.5 * 500 * T1; q.g = 500; q.va = 12; st.n.bat++; this.impact(st, q.x, q.y, 1); Sfx.play('mkBat'); FX.word('Return to sender!', q.x, q.y - 90, '#f3cf86', 42); st.slow = 0.45; hitStop(0.07); }
     const B = st.B; if (B && B.ring && (B.ring.k === 'kick') === (how === 'kick')) { const [a, b] = this.spotAt(B, B.ring.k); if (near(a, b, 52) && once(B)) this.wound(st, B, a, b); } else if (B && B.m === 'charge' && how === 'fist' && dx > 0.5 && Math.abs(B.x - 90 - x) < r + 60 && once(B)) this.clash(st, B, x, y);
     return any;
   },
@@ -244,7 +252,9 @@ MODES.mechduo = {
     // 4: BRUTE on the next roof
     if (!st.duel && M.x > c.throwAt - 420 && M.on) { st.duel = 1; this.meet(st, 12620, MECH.R, 'throw'); } if (st.duel === 1 && st.B && !st.fight) this.pelt(st, dt);
     // 5: the arena
-    if (!st.fight && M.x > c.arena.x0 + 60 && M.on && M.y > MECH.A - 10) { st.fight = 1; st.lock = [c.arena.x0 - 40, c.arena.x1 + 40]; this.meet(st, c.arena.x1 - 170, MECH.A - 900, 'enter'); st.B.vy = 300; M.safe = { x: c.arena.x0 + 220, y: MECH.A }; }
+    if (!st.fight && M.x > c.arena.x0 + 60 && M.on && M.y > MECH.A - 10) { st.fight = 1; st.lock = [c.arena.x0 - 40, c.arena.x1 - 270]; this.meet(st, c.arena.x1 - 170, MECH.A - 900, 'enter'); st.B.vy = 300; M.safe = { x: c.arena.x0 + 220, y: MECH.A }; }
+    // how long since they last got any further
+    const far = M.x + (st.sun ? 0 : MECH.F - M.y) + (st.sun ? 9000 : 0) + st.throws * 500 + (st.fight && st.B ? (10 - st.B.hp) * 500 : 0); if (far > st.far + 60) { st.far = far; st.newT = st.t; }
     if (st.fin) this.finale(st, dt); st.crowd = Math.max(0, st.crowd - dt * 0.5);
   },
   theft(st, dt) {
@@ -254,10 +264,13 @@ MODES.mechduo = {
     if (at(5)) { st.B = null; st.s1 = 99; }
   },
   meet(st, x, y, m) { const B = this.rig(x, y); Object.assign(B, { m, tx: x, hp: 10, mt: 0, ring: null, mood: 'mean', wind: 0, atk: null, hurtT: 0, ph: 1, core: st.dark > 0, off: 0, face: -1, arm: [[-60, 60], [40, 66]] }); st.B = B; return B; },
-  toss(st, kind, T1 = 1.15) { const M = st.M, B = st.B, x = B.x - 60, y = B.y - 300, g = 700, tx = M.x + 40 + M.vx * T1 * 0.5, ty = M.y - 170; st.P.push({ kind, x, y, vx: (tx - x) / T1, vy: (ty - y) / T1 - 0.5 * g * T1, g, a: 0, va: -5, t: 0, r: 54, k: Math.floor(Math.random() * 5) }); Sfx.play('mkThrow'); B.wind = 0; B.swing = 0.4; },
-  pelt(st, dt) { const B = st.B, M = st.M; B.mt += dt; if (B.gone) { B.tx = 13400; B.fast = true; if (B.x > 13000) { st.B = null; } return; } const busy = st.P.some(q => !q.back); if (!busy && M.on && M.m === 'go') { B.wind = Math.min(1, B.wind + dt * 1.1); if (B.wind >= 1) this.toss(st, st.throws % 2 ? 'tank' : 'box', 1.2); } },
+  toss(st, kind, T1 = 1.15) { const M = st.M, B = st.B, x = B.x - 60, y = B.y - 300, g = 700 * Math.min(1, 1.2 / T1) ** 2, tx = M.x + 40 + M.vx * T1 * 0.5, ty = M.y - 170; st.P.push({ kind, x, y, vx: (tx - x) / T1, vy: (ty - y) / T1 - 0.5 * g * T1, g, a: 0, va: -5, t: 0, r: 54, ease: st.fight ? 0 : this.missed(st), k: Math.floor(Math.random() * 5) }); Sfx.play('mkThrow'); B.wind = 0; B.swing = 0.4; },
+  // every throw they miss makes the next one slower and easier to hit; after eight BRUTE has nothing left on its roof
+  missed(st) { return Math.max(0, (st.tossed || 0) - st.throws); },
+  runs(st, B) { B.gone = true; st.c.br2.off = false; Sfx.play('mkBridge'); FX.word('It runs!', B.x, B.y - 440, '#f3cf86', 54); },
+  pelt(st, dt) { const B = st.B, M = st.M; B.mt += dt; if (B.gone) { B.tx = 13400; B.fast = true; if (B.x > 13000) { st.B = null; } return; } const busy = st.P.some(q => !q.back); if (!busy && M.on && M.m === 'go') { B.wind = Math.min(1, B.wind + dt * 1.1); if (B.wind >= 1) { const n = this.missed(st); if (n >= 8) { this.runs(st, B); return; } this.toss(st, st.throws % 2 ? 'tank' : 'box', 1.2 + Math.min(n, 5) * 0.22); st.tossed = (st.tossed || 0) + 1; } } },
   // one of its own throws comes back at it
-  returned(st, B) { Sfx.play('mkSmash'); hitStop(0.06); Cam.kick(10, 4); B.hurtT = 0.7; B.sv += 400; FX.word(['Ouch!', 'Oof!', 'Hey!'][st.throws % 3], B.x, B.y - 360, '#e8966e', 50); if (st.duel === 1 && !st.fight) { st.throws++; if (st.throws >= 3) { B.gone = true; st.c.br2.off = false; Sfx.play('mkBridge'); FX.word('It runs!', B.x, B.y - 440, '#f3cf86', 54); } } else if (st.fight) this.wound(st, B, B.x, B.y - 180, true); },
+  returned(st, B) { Sfx.play('mkSmash'); hitStop(0.06); Cam.kick(10, 4); B.hurtT = 0.7; B.sv += 400; FX.word(['Ouch!', 'Oof!', 'Hey!'][st.throws % 3], B.x, B.y - 360, '#e8966e', 50); if (st.duel === 1 && !st.fight) { st.throws++; if (st.throws >= 3) this.runs(st, B); } else if (st.fight) this.wound(st, B, B.x, B.y - 180, true); },
 
   /* ---------- BRUTE ---------- */
   spotAt(B, k) { const p = B.y - this.legH(B) + B.sq; return k === 'kick' ? [B.x - 44, B.y - 60] : k === 'mid' ? [B.x - 66, p - 74] : [B.x - 34, p - 178]; },
@@ -574,15 +587,17 @@ MODES.mechduo = {
   },
 
   hud() {
-    const st = G.mst, M = st.M, ask = (id, what, say) => HUD.prompt(id, what, say, { at: id ? [M.x + 6, M.y - (M.duck > 0.5 ? MECH.HD : MECH.H) - 14] : [M.x - 150, M.y - 36] }), c = st.c, told = st.told, B = st.B, once = (k, f, n = 260) => { if ((told[k] || 0) < n) { told[k] = (told[k] || 0) + 1; f(); } };
+    const st = G.mst, M = st.M, ask = (id, what, say) => HUD.prompt(id, what, say, { at: id ? [M.x + 6, M.y - (M.duck > 0.5 ? MECH.HD : MECH.H) - 14] : [M.x - 150, M.y - 36] }), c = st.c, told = st.told, B = st.B, once = (k, f, n = 260) => { if ((told[k] || 0) < n || st.t - st.newT > 7) { told[k] = (told[k] || 0) + 1; f(); } }; // (hints come back when they get no further)
     HUD.count(0, () => blitSprite(IW.sp('mkhudBolt', 22, 22, 11, 11, q => P27.mkBolt(q, 8.4), 3), 0, 0), st.n.bolt, c.bolts); if (st.fight && B && B.hp > 0 && !st.fin) this.lifeBar(B);
     if (G.mode !== 'play' || st.fin) return; if (B && B.m === 'shove' && B.told) { ask(0, 'right', 'Push!'); ask(1, 'act', 'Again and again!'); return; } if (B && B.m === 'out') { ask(0, 'act', 'Together!'); ask(1, 'act', 'Together!'); return; }
     if (M.m === 'hang') { if (M.ht > 0.4 && !M.hold0.top) once('leap', () => ask(0, 'jump', 'Leap!')); if (M.hold0.top) once('hatch', () => ask(1, 'act', 'Punch it open!')); return; } if (M.m === 'zip') { once('tuck', () => ask(0, 'jump', 'Tuck up!'), 400); return; } if (M.m !== 'go') return;
     if (!M.on && this.reachable(st, M) && !st.sun) { once('grab', () => ask(1, 'act', 'Grab!'), 240); return; } if (M.on && !st.sun && M.x > c.shaft.x0 + 200 && M.x < c.shaft.x1) once('up', () => ask(0, 'jump', 'Jump up!'), 300); if (M.x > 9360 && M.x < 9560 && !c.zip.used && c.zip.x) { once('zip0', () => ask(0, 'jump', 'Jump up!'), 500); once('zip1', () => ask(1, 'act', 'Grab it!'), 500); }
     for (const w of c.W) if (!w.done && !w.open && !w.shut && w.x > M.x && w.x - M.x < 330) for (const r of w.rings) if (r.n < r.hp) { if (r.k === 'kick') once('kick', () => ask(0, 'act', 'Kick!')); else if (r.k !== 'ball' && r.k !== 'sky') once('punch', () => ask(1, 'act', 'Punch!')); if (r.k === 'high') once('high', () => ask(1, 'jump', 'Aim high!'), 200); }
-    for (const t of c.T) if (Math.abs(t.x - M.x) < 420) { if (t.kind === 'box' && !t.st && t.x > M.x && t.x - M.x < 260) once('box', () => { ask(0, 'act', 'Kick!'); ask(1, 'act', 'Punch!'); }, 160); if (t.kind === 'beam' && M.x > t.x - 330 && M.x < t.x + t.w) once('low', () => ask(0, 'down', 'Crouch!'), 300); if (t.kind === 'ball' && !t.to.done) once('ball', () => ask(1, 'act', 'Punch the ball!'), 400); } if (c.T.some(t => t.kind === 'far' && !t.st && t.x > M.x && t.x - M.x < 800)) once('far', () => ask(1, 'act', 'Hold, then let go!'), 700); if (st.P.some(q => q.roll && q.x > M.x && q.x - M.x < 420)) once('drum', () => ask(0, 'act', 'Kick it!'), 200); if (st.P.some(q => !q.roll && !q.drop && !q.back && Math.abs(q.x - M.x) < 520)) once('bat', () => ask(1, 'act', 'Punch it back!'), 260);
+    for (const t of c.T) if (Math.abs(t.x - M.x) < 420) { if (t.kind === 'box' && !t.st && t.x > M.x && t.x - M.x < 260) once('box', () => { ask(0, 'act', 'Kick!'); ask(1, 'act', 'Punch!'); }, 160); if (t.kind === 'beam' && M.x > t.x - 330 && M.x < t.x + t.w) once('low', () => ask(0, 'down', 'Crouch!'), 300); if (t.kind === 'ball' && !t.to.done) once('ball', () => ask(1, 'act', 'Punch the ball!'), 400); } if (c.T.some(t => t.kind === 'far' && !t.st && t.x > M.x && t.x - M.x < 800)) { if (M.chA && M.chA.ch > 0.7) ask(1, 'act', 'Let go!'); else once('far', () => ask(1, 'act', 'Hold, then let go!'), 700); } if (M.on && !st.fight && M.duck < 0.5 && this.gapAhead(st, M)) once('gap', () => ask(0, 'jump', 'Jump!'), 200 + st.n.fall * 60); if (st.P.some(q => q.roll && q.x > M.x && q.x - M.x < 420)) once('drum', () => ask(0, 'act', 'Kick it!'), 200); if (st.P.some(q => !q.roll && !q.drop && !q.back && Math.abs(q.x - M.x) < 520)) once('bat', () => ask(1, 'act', 'Punch it back!'), 260);
     if (st.fight && B) { if (B.m === 'wind' && B.atk === 'hook') once('duck', () => ask(0, 'down', 'Duck!'), 220); if (B.m === 'wind' && B.atk === 'sweep' && B.wind > 0.4) once('hopp', () => ask(0, 'jump', 'Jump!'), 160); if (B.m === 'charge' || B.m === 'wind' && B.atk === 'charge') once('stop', () => ask(1, 'act', 'Punch to stop it!'), 300); if (B.ring) { if (B.ring.k === 'kick') once('rk', () => ask(0, 'act', 'Kick the ring!')); else once('rp', () => ask(1, 'act', 'Punch the ring!')); } }
   },
+  // a hole to jump over just ahead, not one that waits for a bridge
+  gapAhead(st, M) { const e = M.on.x1, d = e - M.x; if (d > 170 || M.on.kind === 'crack' && d > 120) return false; const next = st.c.S.find(s => s.x0 > e + 30 && s.x0 < e + 330 && Math.abs(s.y - M.y) < 160 && s.kind !== 'bridge' && s.kind !== 'ledge'); return !!next && !this.floorAt(st, e + 24, M.y - 130, M.y + 60, 4); },
   // BRUTE's armour: ten plates under its face
   lifeBar(B) {
     const x = W / 2, y = 34; blitSprite(IW.sp('mkbar', 320, 46, 160, 23, c => { IW.skin(c, IW.box(-152, -18, 304, 36, 5), '#3f3a3c', { seed: 4, wear: 0.5 }); IW.rivets(c, -145, -12, -145, 12, 2, IW.BRASS, 1.8); IW.rivets(c, 145, -12, 145, 12, 2, IW.BRASS, 1.8); c.save(); c.translate(-126, 12); c.scale(0.62, 0.62); P27.mkPilot(c); c.restore(); }, 2), x, y);

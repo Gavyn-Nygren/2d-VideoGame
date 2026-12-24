@@ -53,7 +53,7 @@
         }
       }
     }
-    if (go > 0) out.right = true; else if (go < 0) out.left = true; else if (on && on.v && P.u > -on.v * 0.9) out.left = Math.random() < 0.5;
+    if (go > 0) out.right = true; else if (go < 0) { out.left = true; S.back = Math.abs(P.vx) < 30 ? (S.back || 0) + dt : 0; if (S.back > 0.25) { out.jump = true; if (S.back > 0.6) S.back = 0; } } else if (on && on.v && P.u > -on.v * 0.9) out.left = Math.random() < 0.5;
   }
   // in the air: come down on the next piece
   function air(S, st, P, out, segs, stop) {

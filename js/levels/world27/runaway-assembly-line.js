@@ -43,7 +43,7 @@ function alBuild() {
   const station = (part, gy, py, by, w = 700) => {
     const x = Math.max(P.x, B.x); for (const q of [P, B]) if (x - q.x > 1) q.belt(x - q.x); const f = new Pen(2, x, gy); f.seg(w, { v: 0, kind: 'floor', look: 'station', h: 60 });
     const s = { i: c.st.length, x0: x, x1: x + w, y: gy, part, mid: x + w * 0.48, st: 0, t: 0, bolts: [0, 1].map(k => ({ who: k, x: x + w * 0.48 + (k ? 172 : -172), n: 0, need: 4, hit: 0 })) }; c.st.push(s);
-    if (py !== null) { s.lifts = [0, 1].map(k => { const X = x + w + k * 92, q = { id: id++, who: 2, own: k, x0: X, x1: X + 84, y: gy, y0: gy, y1: k ? by : py, v: 0, kind: 'lift', look: 'station', h: 14, stn: s, u: 0 }; c.S.push(q); return q; }); const lo = Math.max(py, by), up = Math.min(py, by); thing('wall', x + w + 184, gy, { x0: x + w + 180, x1: x + w + 200, y0: up + 16, y1: lo - 52, look }); for (const q of [P, B]) { q.y = q === P ? py : by; q.x = x + w + (q.y === lo ? 0 : q === P ? 88 : 180); } }
+    if (py !== null) { s.lifts = [0, 1].map(k => { const X = x + w + k * 92, q = { id: id++, who: 2, own: k, x0: X, x1: X + 84, y: gy, y0: gy, y1: k ? by : py, v: 0, kind: 'lift', look: 'station', h: 14, stn: s, u: 0 }; c.S.push(q); return q; }); const lo = Math.max(py, by), up = Math.min(py, by); thing('wall', x + w + 184, gy, { x0: x + w + 180, x1: x + w + 200, y0: up + 16, y1: lo - 52, look, stn: s }); s.gate = thing('gate', x + w - 16, gy, { who: 2, look, tall: 1 }); for (const q of [P, B]) { q.y = q === P ? py : by; q.x = x + w + (q.y === lo ? 0 : q === P ? 88 : 180); } }
     return f;
   };
   const jump2 = () => { const x = Math.max(P.x, B.x); for (const q of [P, B]) if (x > q.x) q.belt(x - q.x); };
@@ -159,12 +159,14 @@ MODES.runbelt = {
   segY(s, x) { return s.f ? s.f(x) : s.y; },
   // the pieces of line near x
   near(st, x, r = 260) { const S = st.c.S, out = []; let a = 0, b = S.length; while (a < b) { const m = (a + b) >> 1; if (S[m].sx < x - 1400) a = m + 1; else b = m; } for (let i = a; i < S.length && S[i].sx < x + r + 240; i++) if (S[i].x1 > x - r && S[i].x0 < x + r) out.push(S[i]); for (const s of st.c.F) if (s.x1 > x - r && s.x0 < x - 1400) out.push(s); return out; },
+  // the doors in the wall behind a station go up with the lifts: 0 shut, 1 open
+  doorUp(s) { return s && s.lifts ? clamp(s.lifts[0].u * 1.5 - 0.1, 0, 1) : 1; },
   solidNow(st, s) { return !(s.off || s.gone || s.x1 <= st.fall || s.kind === 'ingot' && s.sunk); },
   // boxes that stop a hero: {x0, x1, y0, y1, t}
   boxes(st, P) {
     const out = [], add = (t, x0, x1, y0, y1) => { if (x1 > P.x - 120 && x0 < P.x + 120 && y1 > P.y - 160 && y0 < P.y + 60) out.push({ t, x0, x1, y0, y1 }); };
     for (const t of this.around(st, P.x, 200)) {
-      if (t.kind === 'gate') { if (t.up < 118) add(t, t.x - 11, t.x + 11, t.y - 150, t.y - t.up); } else if (t.kind === 'wall') add(t, t.x0, t.x1, t.y0, t.y1); else if (t.kind === 'crates' && !t.st) add(t, t.x - 20 - (t.n > 2 ? 20 : 0), t.x + 20 + (t.n > 2 ? 20 : 0), t.y - (t.n > 1 ? 118 : 40), t.y);
+      if (t.kind === 'gate') { if (t.up < 118) add(t, t.x - 11, t.x + 11, t.y - (t.tall ? 340 : 150), t.y - t.up); } else if (t.kind === 'wall') add(t, t.x0, t.x1, t.y0 - (this.doorUp(t.stn) < 0.5 ? 200 : 0), t.y1); else if (t.kind === 'crates' && !t.st) add(t, t.x - 20 - (t.n > 2 ? 20 : 0), t.x + 20 + (t.n > 2 ? 20 : 0), t.y - (t.n > 1 ? 118 : 40), t.y);
       else if (t.kind === 'bar') add(t, t.x, t.x + t.w, t.y - 64, t.y - 17); else if (t.kind === 'press' && t.gap < 60) add(t, t.x - t.w / 2, t.x + t.w / 2, t.y - 118, t.y - t.gap);
     }
     // the sides of the line where it goes up a step
@@ -207,7 +209,7 @@ MODES.runbelt = {
     // landing on the line, or on top of crates
     if (P.vy >= 0) {
       let best = null, by = 1e9; for (const s of this.near(st, P.x, 20)) if (this.solidNow(st, s) && P.x >= Math.max(s.x0, st.fall) - 8 && P.x <= s.x1 + 8) { const y = this.segY(s, P.x); if (y0 <= y + (s.kind === 'pad' ? 18 : 7) + (s.vy > 0 ? 0 : -(s.vy || 0) * dt * 2) && P.y >= y && y < by) { by = y; best = s; } }
-      if (best) return this.land(st, P, best, by); for (const b of this.boxes(st, P)) if (b.t.kind === 'crates' && P.x + 8 > b.x0 && P.x - 8 < b.x1 && y0 <= b.y0 + 6 && P.y >= b.y0) { P.y = b.y0; P.vy = -300; P.free = true; Sfx.play('alTin', 0.6); return; }
+      if (best) return this.land(st, P, best, by); for (const b of this.boxes(st, P)) if (b.t.kind === 'crates' && P.x + 8 > b.x0 && P.x - 8 < b.x1 && y0 <= b.y0 + 6 && P.y >= b.y0) { P.y = b.y0; P.vy = -300; P.free = true; Sfx.play('alTin', 0.6); P.crate = (P.crate || 0) + 1; if (P.crate > (b.t.who === P.who || b.t.who === 2 ? 7 : 1)) { P.crate = 0; FX.word('Wrong line!', P.x, P.y - 50, '#fbecc8', 26); this.lost(st, P, 'wrong'); } return; }
     }
     if (P.y > this.deep(st, P.x)) this.lost(st, P, 'fall');
   },
@@ -216,7 +218,7 @@ MODES.runbelt = {
   // below this a hero is lost
   deep(st, x) { const N = st.c.N, i = clamp(Math.round((x + 500) / 60), 0, N.length - 1), pool = this.pool(st.c, x); if (pool) return pool + 64; return N[i][2] + (x > st.c.slide.x0 && x < st.c.leap.x + 740 ? (x > st.c.leap.x - 40 ? 1500 : 330) : 190); },
   land(st, P, s, y) {
-    const v = P.vy; P.y = y; P.on = s; P.vy = 0; P.free = false; P.fast = false; P.rot = 0; P.squash = Math.min(0.4, v / 1500); if (v > 200) { Sfx.play('land'); FX.dust(P.x - 6, y, -1, 2); FX.dust(P.x + 6, y, 1, 2); } P.u = clamp(P.vx - (s.v || 0), -420, 520);
+    const v = P.vy; P.y = y; P.on = s; P.vy = 0; P.free = false; P.crate = 0; P.fast = false; P.rot = 0; P.squash = Math.min(0.4, v / 1500); if (v > 200) { Sfx.play('land'); FX.dust(P.x - 6, y, -1, 2); FX.dust(P.x + 6, y, 1, 2); } P.u = clamp(P.vx - (s.v || 0), -420, 520);
     if (s.kind === 'drum') { s.sv = 260; P.on = null; P.vy = -(P.buf > 0 ? 940 : 760); P.buf = 0; P.free = true; P.rot = 0.01; Sfx.play('alBoing'); FX.splash && this.paintSplash(st, P.x, y, s.id); this.colour(P, s.id); rumble(P.who, 0.3, 0.3, 90); return; }
     if (s.kind === 'ingot') { s.sink += 0.02; if (s.hot && !s.cool) { P.on = null; P.vy = -480; P.free = true; P.u = -P.face * 200; this.hurt(st, P, 'hot'); return; } } if (s.kind === 'crumb' && !s.sk) { s.sk = 0.01; Sfx.play('alCrack', 0.6); } if (s.kind === 'slope') { Sfx.play('alSlide'); P.low = false; }
   },
@@ -377,7 +379,7 @@ MODES.runbelt = {
     for (const s of c.st) {
       if (Math.abs(s.mid - lead) > 1400) continue; s.t += s.st ? dt : 0; for (const q of s.bolts) q.hit = Math.max(0, q.hit - dt * 4); s.near = s.near || lead > s.x0 + 40;
       if (s.st === 0 && s.bolts.every(q => q.n >= q.need)) { s.st = 1; s.t = 0; Sfx.play('alCrank'); }
-      if (s.st === 1) { const at = k => s.t >= k && s.t - dt < k; if (at(0.5)) { st.R.parts++; st.R.fit = 1; Sfx.play('alBigClang'); Cam.kick(0, 14); hitStop(0.06); FX.ring(s.mid, s.y - 90, 130, '#f4d694', 7, 0.4); FX.sparks(s.mid - 60, s.y - 90, 18, '#f3c678'); FX.sparks(s.mid + 60, s.y - 90, 18, '#f3c678'); FX.word({ body: 'A body!', arms: 'Arms!', legs: 'Legs!', rocket: 'Rocket on!' }[s.part], s.mid, s.y - 250, '#f4d694', 44); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); } if (at(0.9)) Sfx.play('alHappy', st.R.parts); if (at(1.15)) { s.st = 2; if (s.lifts) Sfx.play('alGate'); } }
+      if (s.st === 1) { const at = k => s.t >= k && s.t - dt < k; if (at(0.5)) { st.R.parts++; st.R.fit = 1; Sfx.play('alBigClang'); Cam.kick(0, 14); hitStop(0.06); FX.ring(s.mid, s.y - 90, 130, '#f4d694', 7, 0.4); FX.sparks(s.mid - 60, s.y - 90, 18, '#f3c678'); FX.sparks(s.mid + 60, s.y - 90, 18, '#f3c678'); FX.word({ body: 'A body!', arms: 'Arms!', legs: 'Legs!', rocket: 'Rocket on!' }[s.part], s.mid, s.y - 250, '#f4d694', 44); rumble(0, 0.6, 0.6, 220); rumble(1, 0.6, 0.6, 220); } if (at(0.9)) Sfx.play('alHappy', st.R.parts); if (at(1.15)) { s.st = 2; if (s.lifts) { Sfx.play('alGate'); s.gate.open = true; s.gate.ot = 0; } } }
       if (s.st === 2 && s.part === 'rocket') this.board(st, s);
     }
     // the paint shop tips over once both are on the last floor of it
@@ -469,7 +471,7 @@ MODES.runbelt = {
   // the walls between the halls, with a door for each line
   walls(st, V) {
     const c = st.c; for (const s of c.st) { if (!s.lifts) continue; const x = s.x1 + 190; if (x < V.x - 80 || x > V.x + V.w + 80) continue; const t = c.T.find(q => q.kind === 'wall' && Math.abs(q.x0 - (s.x1 + 180)) < 2), up = t.y0 - 16, lo = t.y1 + 52, i = s.i;
-      for (const y of [up, lo]) { ctx.fillStyle = 'rgba(28,20,26,0.55)'; ctx.fillRect(x - 25, y - 64, 50, 74); Lumen.lamp(x, y - 40, 90, '#ffe0b0', 0.5); } blitSprite(this.wallPic(i, 'a', 698), x, up - 760); blitSprite(this.wallPic(i, 'b', lo - up - 68), x, up + 6); blitSprite(this.wallPic(i, 'c', 620), x, lo + 20); }
+      for (const y of [up, lo]) { ctx.fillStyle = 'rgba(28,20,26,0.55)'; ctx.fillRect(x - 25, y - 64, 50, 74); Lumen.lamp(x, y - 40, 90, '#ffe0b0', 0.5); const up2 = this.doorUp(s); if (up2 < 1) { ctx.save(); ctx.beginPath(); ctx.rect(x - 24, y - 64, 48, 66); ctx.clip(); blitSprite(this.sp('shutter', 40, 146, 20, 4, q => P27.shutter(q, 134)), x, y - 132 - up2 * 66); ctx.restore(); } } blitSprite(this.wallPic(i, 'a', 698), x, up - 760); blitSprite(this.wallPic(i, 'b', lo - up - 68), x, up + 6); blitSprite(this.wallPic(i, 'c', 620), x, lo + 20); }
     const e = c.slide.x0 + 260; if (e > V.x - 200 && e < V.x + V.w + 200) blitSprite(this.tornPic(), e, c.slide.f(e)); const w = c.leap.x + 330, y = c.leap.y; if (w > V.x - 260 && w < V.x + V.w + 260) blitSprite(this.ripPic(), w, y);
   },
   // the edge of the paint shop, torn off where it tipped over: glazed tiles on brick
@@ -761,7 +763,7 @@ MODES.runbelt = {
   },
   hud() {
     const st = G.mst, told = st.told, once = (k, f, n = 300) => { if ((told[k] || 0) < n) { told[k] = (told[k] || 0) + 1; f(); } }; HUD.count(0, g => this.icon(g), st.n.gear, st.c.gears); if (G.mode !== 'play' || st.scene) return;
-    for (const P of st.H) { const id = P.who; if (P.m !== 'run') continue; const T = this.around(st, P.x, 160), on = P.on; if (T.some(q => q.kind === 'btn' && !q.st && q.who === id && Math.abs(q.x - P.x) < 60 && Math.abs(q.y - P.y) < 80)) once('hit' + id, () => HUD.prompt(id, 'act', 'Hit it!'), 500); const s = st.c.st.find(q => q.st === 0 && P.x > q.x0 && P.x < q.x1); if (s && s.bolts[id].n < 4 && Math.abs(s.bolts[id].x - P.x) < 70) { HUD.prompt(id, 'act', 'Hit the bolt!'); continue; }
+    for (const P of st.H) { const id = P.who; if (P.m !== 'run') continue; const T = this.around(st, P.x, 160), on = P.on; if (T.some(q => q.kind === 'btn' && !q.st && q.who === id && Math.abs(q.x - P.x) < 60 && Math.abs(q.y - P.y) < 80)) once('hit' + id, () => HUD.prompt(id, 'act', 'Hit it!'), 500); const s = st.c.st.find(q => q.st === 0 && P.x > q.x0 && P.x < q.x1); if (s && s.bolts[id].n < 4) { const b = s.bolts[id]; if (Math.abs(b.x - P.x) < 70) { HUD.prompt(id, 'act', 'Hit the bolt!'); continue; } if (s.bolts[1 - id].n >= 4 || (s.lag = (s.lag || 0) + 1) > 700) HUD.point(b.x, s.y - 74, { col: PCOL[id] }); }
       if (on && T.some(q => q.kind === 'bar' && (q.who === id) && q.x > P.x - 10 && q.x - P.x < 190 && Math.abs(q.y - P.y) < 30)) once('low' + id, () => HUD.prompt(id, 'down', 'Slide!'), 420); if (T.some(q => q.kind === 'crates' && !q.st && Math.abs(q.x - P.x) < 110 && Math.abs(q.y - P.y) < 40)) once('box' + id, () => HUD.prompt(id, 'act', 'Smash!'), 260); const r = st.c.st[3]; if (r.st === 2 && P.x > r.x0) HUD.prompt(id, P.x < this.palm(r, id).x ? 'right' : 'left', 'Hop on!'); }
   },
 };
