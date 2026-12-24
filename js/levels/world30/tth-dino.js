@@ -504,6 +504,7 @@ function tthDinoFlags(st) {
   for (let n = 0; n < 16; n++) confetti(f.x + (tthRand() - 0.5) * 80, f.y - 100);
   tthPop(st, f.x, f.y - 130, 'Flag ' + (ph.k + 1) + '!', C.gold, 28);
   ph.mets = []; if (ph.th.mode === 'aim' || ph.th.mode === 'dive') { ph.th.mode = 'rise'; ph.th.t = 0; }
+  for (const k of [0, 1]) tthDinoDone(st, k, ['flagwait', 'dive', 'meteor']);
   ph.k++; ph.kT0 = st.phT;
   ph.hot = 0; ph.bonks = 0; ph.fireSlow = false; ph.sleepy = false; ph.atkN = 0; ph.progT = 0; ph.factT = 7;
   ph.atkT = TTHDINO_STRETCHES[ph.k].first + 1.8;

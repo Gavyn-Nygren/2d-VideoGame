@@ -27,7 +27,7 @@ const { chromium } = require('playwright');
       const st = G.mst, out = { era: st.phase, cpuIdleAtCardEnd: +CPU.idle[0].toFixed(1), coreIdleTAtCardEnd: +st.idleT.toFixed(1) };
       let t = 0, frozenFrom = null, waitFrom = null, bumps0 = st.stats.bumps[0] + st.stats.bumps[1] + st.stats.team, moved = 0, x0 = G.players[1].x;
       const g0 = G.time;
-      while (t < 18 && G.mst.phaseNo === k) {
+      while (t < 48 && G.mst.phaseNo === k) {   // (at Olympia the one with the hook may watch for 30 s: present())
         P.step(P.DT); t += P.DT;
         if (frozenFrom == null && CPU.st[1].away) frozenFrom = +t.toFixed(1);   // (the core brain threw the era brain's output away)
         if (waitFrom == null && st.idle) waitFrom = +t.toFixed(1);

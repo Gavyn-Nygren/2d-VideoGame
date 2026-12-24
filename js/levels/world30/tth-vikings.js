@@ -346,7 +346,7 @@ function tthVikGrab(st, p) {
   if (ph.state !== 'finale' || !F) return;
   const w = F.wave, c = st.thief;
   if (tthVikInReach(st)) {
-    F.grabs++; S.grabs++; if (w) w.got = true;
+    F.grabs++; S.grabs++; if (w) w.got = true; st.hints[p.id] = null;   // ("Now! Grab" is done)
     F.tease = 1.0; F.tug = 0.5;
     const s = tthVikStone(st);
     burst(s.x, s.y, '#dfeceb', 12); FX.hit(s.x, s.y, { k: 1.3, col: '#dfeceb' }); FX.ring(s.x, s.y, 90, '#dfeceb', 6, 0.4); Sfx.play('tthVikYoink', p.id); rumble(p.id, 0.5, 0.5, 140);

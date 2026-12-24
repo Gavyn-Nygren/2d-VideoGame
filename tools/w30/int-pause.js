@@ -159,9 +159,10 @@ const tests = {
       await page.evaluate(() => window.__pipbo.showTitle());
       await page.waitForTimeout(400); await page.click('[data-act="worlds"]'); await page.waitForTimeout(400);
       const w = await page.evaluate(i => window.__pipbo.LEVELS[i].world, i);
-      for (let n = 0; n < 6 && !(await page.locator(`[data-act="openworld"][data-w="${w}"]`).count()); n++) { await page.click('[data-act="wpage"].prev'); await page.waitForTimeout(400); }
+      for (let n = 0; n < 6 && !(await page.locator(`[data-act="openworld"][data-w="${w}"]`).count()); n++) { const to = await page.evaluate(w => +(document.querySelector('[data-act="openworld"]') || { dataset: { w: 0 } }).dataset.w > w ? 'prev' : 'next', w); await page.click(`[data-act="wpage"].${to}`); await page.waitForTimeout(400); }
       await page.click(`[data-act="openworld"][data-w="${w}"]`); await page.waitForTimeout(400);
       await page.click(`[data-act="level"][data-i="${i}"]`);
+      await page.waitForFunction(() => /ready|play/.test(window.__pipbo.G.mode), null, { timeout: 90000 }); await page.evaluate(() => { if (window.__pipbo.G.mode === 'ready') readyGo(); });   // (the loading screen, then the ready card)
       await page.waitForFunction(() => window.__pipbo.G.mode === 'play'); await play(page, 3200);
       await page.keyboard.press('Escape'); await play(page, 500);
       const b = await btns(page);

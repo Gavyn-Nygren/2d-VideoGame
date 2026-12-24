@@ -151,6 +151,8 @@ const tthWrightTip = (st, key, id, text, o, again = 4) => {
   if (h[key] != null && st.ph.t - h[key] < again) return false;
   h[key] = st.ph.t; tthHint(st, id, text, o); return true;
 };
+// what a hint asked for is over (off the rail, down on the sand, a wing in it): take the hints down
+const tthWrightHush = (st, what = '') => { for (const k of [0, 1]) if (st.hints[k] && st.hints[k].text.includes(what)) st.hints[k] = null; };
 // a point of the Flyer (local x forward, y down) in world coords
 function tthWrightAt(ph, lx, ly) {
   const a = ph.tilt * TTHWRIGHT.tilt.rad, ca = Math.cos(a), sa = Math.sin(a);
@@ -478,7 +480,7 @@ function tthWrightRail(st, dt) {
   if (ready && !both && ph.modeT > 0.7) for (const p of ps) if (!p.input.right) tthWrightTip(st, 'rail' + p.id, p.id, 'Hold ' + tthKey(p.id, 'right') + ' together to take off!', { cpu: 'Ready for take-off!' }, 4.5);
   if (ph.v > 30 && (ph.dustT -= dt) <= 0) { ph.dustT = 0.07; tthWrightSand(ph.x - 70, K.ground - 4, 1); }
   if (ph.x >= ph.railX + R.len) {
-    tthWrightMode(ph, 'climb'); ph.y0 = ph.y; ph.spin = Math.max(ph.spin, 0.9); ph.free = 2.3; ph.since = 0.2;
+    tthWrightMode(ph, 'climb'); tthWrightHush(st, 'take off'); ph.y0 = ph.y; ph.spin = Math.max(ph.spin, 0.9); ph.free = 2.3; ph.since = 0.2;
     Sfx.play('tthWrightLift'); tthPop(st, ph.x + 20, ph.y - 70, ph.flight ? 'Up we go!' : 'Lift-off!', '#f6ecd2', 24);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
     if (ph.flight > 0) tthNews(st, TTHWRIGHT_NEWS[ph.flight], false, 4.2);
@@ -605,7 +607,7 @@ function tthWrightFly(st, dt) {
     s.flights = Math.max(s.flights, ph.flight + (ph.flight < K.flights.length - 1 ? 1 : 0)); s.flightT[ph.flight] = Math.round(ph.flightT * 10) / 10;
     ph.gust = null;
     for (const o of ph.obs) if (o.kind === 'gulls' && !o.scat) tthWrightScatter(st, o, '');
-    if (ph.flight < K.flights.length - 1) { tthWrightMode(ph, 'land'); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = ph.down; ph.down = false; Sfx.play('tthWrightFlag'); }
+    if (ph.flight < K.flights.length - 1) { tthWrightMode(ph, 'land'); tthWrightHush(st); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = ph.down; ph.down = false; Sfx.play('tthWrightFlag'); }
     else {
       ph.catch = { t: 0, fill: 0, gustT: K.catch.gustT, inY: false, inTilt: false, near: false }; ph.grace = 1.2;
       tthSay(st, 'Uh-oh... my jet is out of puff!', 2.6);
@@ -624,7 +626,7 @@ function tthWrightHop(st, dt) {
 // the low wing dips into the sand: "Scrape!", then the wind blows the Flyer back to the last flag
 function tthWrightSlipStart(st) {
   const ph = st.ph;
-  tthWrightMode(ph, 'slip'); ph.slipDir = ph.tilt >= 0 ? 1 : -1; ph.y0 = ph.y; ph.overT = 0; ph.gust = null;
+  tthWrightMode(ph, 'slip'); tthWrightHush(st); ph.slipDir = ph.tilt >= 0 ? 1 : -1; ph.y0 = ph.y; ph.overT = 0; ph.gust = null;
   Sfx.play('tthWrightSlip');
 }
 function tthWrightSlip(st, dt) {
@@ -731,7 +733,7 @@ function tthWrightGrab(st, dt) {
   }
   if (u < 1) return;
   ph.jumper = -1; ph.jumpY = 0; ph.cheer = 6;
-  tthWrightMode(ph, 'land'); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = false;
+  tthWrightMode(ph, 'land'); tthWrightHush(st); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = false;
 }
 
 /* ---------- one tick ---------- */

@@ -323,7 +323,7 @@ function tthHengeDrop(st, p) {
     ph.logs.splice(ph.logs.indexOf(l), 1); P.log = null; tthStats(st).carried[p.id]++;
     Sfx.play('tthHengeSplash'); FX.splash(B.at[i].x, tthHengeBase(B.at[i].x) + 2, 1.1);
     tthPop(st, B.at[i].x, tthHengeBase(B.x0) - 46, B.n + ' / 3', '#ffffff', 20);
-    if (B.n >= 3) { B.done = true; tthHengeTopUp(st); tthNews(st, 'The log road is ready. Roll the stone across!', false, 3); Sfx.play('tthDing'); tthHengeDone(st, 0, ['stream', 'bridge', 'bank']); tthHengeDone(st, 1, ['stream', 'bridge', 'bank']); }
+    if (B.n >= 3) { B.done = true; tthHengeTopUp(st); tthNews(st, 'The log road is ready. Roll the stone across!', false, 3); Sfx.play('tthDing'); tthHengeDone(st, 0, ['carry', 'stream', 'bridge', 'bank']); tthHengeDone(st, 1, ['carry', 'stream', 'bridge', 'bank']); }
     return;
   }
   if (onFront || inFront) { land(tthHengeSpot(ph)); return; }
@@ -682,7 +682,7 @@ function tthHengeThief(st, dt) {
 function tthHengeTipIn(st) {
   const ph = st.ph, F = ph.fin, S = ph.stone, s = tthStats(st);
   if (F.stage) return;
-  F.stage = 1; F.t = 0; S.v = 0; S.run = false;
+  F.stage = 1; F.t = 0; S.v = 0; S.run = false; st.hints = [null, null];   // (no more logs)
   s.legT.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.leg = 3; ph.progT = 0;
   for (const p of G.players) { const P = ph.P[p.id]; if (P.log) { tthHengeLetFall(st, P.log, tthHengeCx(p), p.y - 12); P.log.by = -1; P.log = null; } }
   for (const sh of ph.sheep) if (sh.s !== 'flee') { sh.s = 'flee'; sh.t = 0; sh.face = 1; }
