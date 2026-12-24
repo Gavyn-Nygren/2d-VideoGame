@@ -178,11 +178,11 @@ const SJ_CLOUD = [null, null, null, { id: 'sjc3', lite: '#d9bfae', mid: '#a5949c
 const sjArt = (key, w, h, ox, oy, paint, k = 1.5) => artSprite('sj' + key, w, h, ox, oy, paint, k), sjPut = (sp, x, y, r = 0, sx = 1, sy = sx) => { ctx.save(); ctx.translate(x, y); if (r) ctx.rotate(r); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(sp, 0, 0); ctx.restore(); };
 const sjBank = x => sjLand(x) - 22 - 15 * (1 + Quill.n1(77, x * 0.0043)) - 6 * Quill.n1(78, x * 0.017);
 // what stands on the bank behind the run in each part: [what, how often]
-const SJ_BANK = [[['chalet', 4.4], ['pine', 4], ['lamp', 2.2], ['snowman', 1], ['folk', 3], ['bush', 1.4]], [['pine', 12], ['bush', 2.4], ['deer', 1], ['rock', 1.6]], [['berg', 5], ['crystal', 2.4], ['rock', 1.4], ['peng', 1.6]], [['pine', 6], ['rock', 4], ['bush', 2]], [['folk', 6], ['lamp', 1.6], ['pine', 3], ['snowman', 1], ['flag', 2]]];
+const SJ_BANK = [[['chalet', 4.4], ['pine', 4], ['lamp', 2.2], ['snowman', 1], ['folk', 3], ['bush', 1.4]], [['pine', 12], ['bush', 2.4], ['deer', 1], ['rock', 1.6]], [['berg', 5], ['crystal', 2.4], ['rock', 1.4], ['peng', 1.6]], [['pine', 6], ['rock', 4], ['bush', 2]], [['folk', 6], ['lamp', 1.6], ['pine', 3], ['snowman', 1], ['flag', 0.7]]];
 
 Object.assign(MODES.skijump, {
   backdrop() {
-    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n ? clamp((x - n.x + 700) / 700, 0, 1) : 0;
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n ? clamp((x - n.x + 420) / 420, 0, 1) : 0;
     if (st.look !== k) { st.look = k; Lumen.look(SJ_AIR[k].look); } ctx.save(); this.scene(k, t, 1); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
   },
   pictures() { for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); },
@@ -213,7 +213,7 @@ Object.assign(MODES.skijump, {
       const dive = clamp((Cam.cy - SJ_LIP - 250) / 700, 0, 1), rise = Math.pow(1 - dive, 1.4) * 520;
       S('M4', { par: 0.04, y: 40, vy: 0.05 }, (c, w, h) => WINTER.fells(c, w, h, { base: 340, amp: 170, n: 5, col: '#b3989c', lite: '#e8c4a8', dark: '#8d7f92', haze: '#efc7a4', snow: '#fbe7cf', seed: 15, air: 0.5 }));
       S('S4', { par: 0.14, y: 130, vy: 0.34, h: 700, below: '#eec1a2' }, (c, w, h) => WINTER.sea(c, w, h, 210, { lite: '#fdeccf', mid: '#eec1a2', dark: '#b98c92' }, 3));
-      if (dive > 0 || all) S('V4', { par: 0.3, y: 30 + rise, vy: 0, h: 460 }, (c, w, h, R, p) => { const f = Brush.ridge(8, w, 200, 80, 3); WINTER.slope(c, w, h, f, { top: '#e6cfc8', bot: '#c9a3a0', rim: '#fdf0dc', line: '#7d6272' }); WINTER.woods(c, w, f, R, p, { n: 70, s: [44, 90], leaf: ['#7c7a72', '#6e7470', '#87806f'], snow: '#f7e4d2', d: [4, 120], seed: 90, clear: x => Math.abs(x - w * 0.55) < 190 }); WINTER.village(c, w, f, R, p, { leaf: '#7c7a72', snow: '#f7e4d2', church: 0.55, n: 13, trees: 0, d: 130 }); });
+      if (dive > 0 || all) S('V4', { par: 0.3, y: 30 + rise, vy: 0, h: 460 }, (c, w, h, R, p) => { const f = Brush.ridge(8, w, 200, 80, 3); WINTER.slope(c, w, h, f, { top: '#e6cfc8', bot: '#c9a3a0', rim: '#fdf0dc', line: '#7d6272' }); WINTER.woods(c, w, f, R, p, { n: 120, s: [44, 96], leaf: ['#7c7a72', '#6e7470', '#87806f'], snow: '#f7e4d2', d: [4, 190], seed: 90, clear: x => Math.abs(x - w * 0.55) < 190 }); WINTER.village(c, w, f, R, p, { leaf: '#7c7a72', snow: '#f7e4d2', church: 0.55, n: 13, trees: 0, d: 130 }); });
     }
   },
   // what stays the same all along: the ground and the bank, made once
@@ -274,10 +274,10 @@ Object.assign(MODES.skijump, {
   ramp(r) { const [a, b, h] = r, w = b - a, i = SJ.ramps.indexOf(r), base = u => sjG(a + u * w), top = u => base(u) - h * u * u * (1.25 - 0.25 * u), y0 = Math.min(top(1), top(0), top(0.8)) - 90; sjPut(sjArt('Rmp' + i, w + 60, 430, 20, 0, c => SJD.ramp(c, w, u => base(u) - y0, u => top(u) - y0, i + 3)), a, y0); for (let j = 4; j < 10; j += 2) { const u = j / Math.round(w / 82); if (u < 1) Lumen.lamp(a + u * w, top(u) - 48, 130, '#ffcf80', 0.6); } },
   item(q, st, t, half) {
     const x = q.x, g = sjG(x);
-    if (q.k === 'ring') { // it hangs from paper balloons, tied to a peg in the snow
-      const pop = q.got ? st.T - q.got : -1, col = q.id ? '#4f86b4' : '#d99a3c', up = pop > 0 ? pop * pop * 300 : 0, a = pop > 0 ? clamp(1.5 - pop, 0, 1) : q.miss ? 0.5 : 1; if (a <= 0) return; const sway = Math.sin(t * 1.1 + x) * 0.03, y = q.y - up;
-      if (half < 0) { ctx.save(); ctx.globalAlpha = a; if (pop < 0) { GAMES.cord(ctx, x, y + q.r + 4, x + 16, sjBank(x + 16) + 8, 5, 1, '#6a5444'); sjPut(sjArt('Lif' + q.id, 110, 130, 55, 120, c => SJD.lift(c, q.id)), x, y - q.r - 3, sway, q.r / 50); } else sjPut(sjArt('Lif' + q.id, 110, 130, 55, 120, c => SJD.lift(c, q.id)), x, y - q.r - 3, sway * 3, q.r / 50); ctx.restore(); }
-      GAMES.hoop(x, y, q.r * (pop > 0 ? 1 + Math.min(0.3, pop) * 0.5 : 1), q.miss ? '#8f8a86' : col, half, t, { tall: true, a }); if (half < 0 && pop < 0 && !q.miss) Lumen.lamp(x, q.y, 110, q.id ? '#a9ccec' : '#ffdca0', 0.4); return;
+    if (q.k === 'ring') { // it hangs from paper balloons, tied to a peg in the snow. Over the big hill Bo's hangs under Pip's, and both stay
+      const pop = q.got ? st.T - q.got : -1, duo = q.duo !== undefined, up = pop > 0 && !duo ? pop * pop * 300 : 0, a = pop > 0 && !duo ? clamp(1.5 - pop, 0, 1) : q.miss ? 0.55 : 1; if (a <= 0) return; const sway = Math.sin(t * 1.1 + x) * 0.03, y = q.y - up, col = q.miss ? '#8f8a86' : pop > 0 && duo ? '#e6d6a4' : q.id ? '#4f86b4' : '#d99a3c';
+      if (half < 0) { ctx.save(); ctx.globalAlpha = a; if (pop < 0 || duo) { if (!duo || q.id) GAMES.cord(ctx, x, y + q.r + 4, x + 16, sjBank(x + 16) + 8, 5, 1, '#6a5444'); if (duo && q.id) for (const d of [-9, 9]) GAMES.cord(ctx, x - 20 + d, y - 170 + q.r + 4, x + d * 0.6, y - q.r - 4, 1, 1, '#6a5444'); } if (!duo || !q.id) sjPut(sjArt('Lif' + q.id, 110, 130, 55, 120, c => SJD.lift(c, q.id)), x, y - q.r - 3, sway, q.r / 50); ctx.restore(); }
+      GAMES.hoop(x, y, q.r * (pop > 0 ? 1 + (duo ? Math.max(0, 0.2 - pop) : Math.min(0.3, pop) * 0.5) : 1), col, half, t, { tall: true, a }); if (half < 0 && pop < 0 && !q.miss) Lumen.lamp(x, q.y, 110, q.id ? '#a9ccec' : '#ffdca0', 0.4); return;
     }
     if (q.k === 'arch') { const a = g - (q.y + q.g), b = g - (q.y - q.g), n = Math.ceil(b + 150); sjPut(sjArt('Gat' + q.x, 520, n + 30, 260, n, c => SJD.gate(c, a, b)), x, g + 2); Lumen.lamp(x, q.y, 120, '#a5dcee', 0.35); return; }
     if (q.k === 'star') { if (q.got) return; const w = Math.cos(t * 2.4 + x * 0.02), y = q.y + Math.sin(t * 2.4 + x * 0.013) * 4; sjPut(sjArt('Str' + (q.id || 0), 40, 40, 20, 20, c => SJD.star(c, q.id), 2.4), x, y, Math.sin(t * 1.7 + x) * 0.12, 0.45 + 0.55 * Math.abs(w), 1); }
