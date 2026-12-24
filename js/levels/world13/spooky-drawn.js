@@ -10,6 +10,7 @@
                                      reach). L: the strip repeats every L, so its cells do too (a thing that stands on the seam is whole)
      HOLLOW.land(c, xa, xb, f, col, o)   a piece of an endless hill: paint laid along its slope, tufts, hatching, a pen line on top
      HOLLOW.trunk(...)               a big old tree trunk that goes up out of the picture
+     HOLLOW.moon(c, x, y, r, col)    a moon with its seas and craters
    The second half gives SPOOK's painters (pumpkins, houses, trees, stones, ghosts, ...) their hand-drawn versions. */
 'use strict';
 
@@ -28,6 +29,13 @@ const HOLLOW = (() => {
   H.rope = (c, q, w, col = '#a98f62', seed = 1) => { const e = Quill.dense(q.length > 4 ? Quill.curve(q) : q, w * 1.5), S = []; Quill.line(c, q, w + 1, '#2a1f1a', { a: 0, b: 0, wob: 0.2, seed, smooth: q.length > 4 }); Quill.line(c, q, w, col, { a: 0, b: 0, wob: 0.2, seed, smooth: q.length > 4 }); for (let i = 2; i < e.length - 2; i += 2) { const a = Math.atan2(e[i + 1] - e[i - 1], e[i] - e[i - 2]) + 0.9; S.push([e[i] - Math.cos(a) * w * 0.5, e[i + 1] - Math.sin(a) * w * 0.5, e[i] + Math.cos(a) * w * 0.5, e[i + 1] + Math.sin(a) * w * 0.5]); } Quill.lines(c, S, Math.max(0.5, w * 0.2), 'rgba(50,32,22,0.75)', { a: 0, b: 0, wob: 0, seed }); };
   // cloth in folds: P filled, hatched along ang
   H.cloth = (c, P, col, o = {}) => Quill.form(c, P, col, Object.assign({ ang: 1.5, turn: 0.2, a: 0.3, shade: 0.45 }, o));
+  // the moon: grey seas, a few craters, shaded with the pen on its dark side, and a soft light round it
+  H.moon = (c, x, y, r, col = '#f0dfb4', seed = 3) => {
+    const R = rng(seed), G = H.oval(x, y, r, r); for (const [k, a] of [[7, 0.2], [3.4, 0.24], [1.7, 0.34]]) { const g = c.createRadialGradient(x, y, r * 0.7, x, y, r * k); g.addColorStop(0, rgbaOf(col, a)); g.addColorStop(0.45, rgbaOf(col, a * 0.32)); g.addColorStop(1, rgbaOf(col, 0)); c.fillStyle = g; c.fillRect(x - r * k, y - r * k, r * k * 2, r * k * 2); }
+    Quill.fill(c, G, qMix(col, '#fffbea', 0.3)); c.save(); G.on(c); c.clip(); Quill.dabs(c, [x - r, y - r, r * 2, r * 2], [qMix(col, '#fffdf2', 0.6), qMix(col, '#a89a84', 0.35)], 30, { size: [r * 0.5, r * 1.4], a: 0.34, turn: 0.9, seed });
+    for (const [a, b, u, v, t] of [[-0.34, -0.3, 0.34, 0.24, 0.3], [0.18, -0.42, 0.26, 0.17, -0.2], [0.02, -0.02, 0.3, 0.18, 0.5], [-0.46, 0.22, 0.2, 0.28, 0.2], [0.44, 0.12, 0.2, 0.26, -0.3], [0.1, 0.5, 0.26, 0.12, 0.1]]) for (let k = 0; k < 5; k++) { c.fillStyle = rgbaOf(qMix(col, '#6f6a68', 0.6), 0.15); H.oval(x + (a + R(-0.08, 0.08)) * r, y + (b + R(-0.08, 0.08)) * r, u * r * R(0.7, 1.05), v * r * R(0.7, 1.05), t + R(-0.3, 0.3)).on(c); c.fill(); }
+    for (let i = 0; i < 15; i++) { const a = R(0, TAU), d = Math.sqrt(R()) * 0.86 * r, q = r * R(0.025, 0.085), K = H.oval(x + Math.cos(a) * d, y + Math.sin(a) * d, q, q * 0.86, 0); Quill.fill(c, K, rgbaOf(qMix(col, '#6f6a68', 0.4), 0.4)); Quill.ink(c, K, clamp(r * 0.01, 0.6, 1.4), rgbaOf('#6b625c', 0.6), { seed: i }); } Quill.hatch(c, [x - r, y - r, r * 2, r * 2], { ang: -0.7, gap: clamp(r * 0.034, 2.6, 5), len: clamp(r * 0.12, 7, 18), w: 0.9, col: '#6b625c', a: 0.5, dens: (X, Y) => clamp((-(X - x) * 0.7 + (Y - y) * 0.6) / r - 0.05, 0, 0.9), seed }); c.restore(); Quill.ink(c, G, 1.1, 'rgba(84,74,70,0.65)', { seed, wob: 0.7 });
+  };
   // letters painted by hand on a board
   H.word = (c, s, x, y, size, col = '#33211a', w) => { c.save(); c.font = '700 ' + size + 'px Almendra, "Lilita One", serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = 'rgba(255,236,200,0.35)'; c.fillText(s, x + size * 0.03, y + size * 0.05, w); c.fillStyle = col; c.fillText(s, x, y, w); c.restore(); };
   // soft light painted into a picture
