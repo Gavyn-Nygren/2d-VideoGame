@@ -26,6 +26,7 @@
     const look = () => { for (const k in all) try { ctx.save(); all[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } };
     const V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min, spots = [], was = ctx, far = q => Math.hypot(q[0] + w / 2 - V.x - V.w / 2, q[1] + h / 2 - V.y - V.h / 2);
     if (!(G.lmode && G.lmode.backdrop)) { const n = Backdrop.pick(); if (n) Backdrop.get(n); }
+    else for (const n of L.def.scenes || []) Backdrop.get(n);   // (a level that paints its own backdrop, out of the scenes it lists)
     if (Cam.on) { for (let y = 0; y < Cam.mapH(); y += h) for (let x = 0; x < Cam.mapW(); x += w) spots.push([x, y]); spots.sort((a, b) => far(a) - far(b)); spots.unshift([Cam.x, Cam.y]); } else spots.push([0, 0]);
     ctx = Quill.none.getContext('2d');
     spots.forEach(([x, y], i) => { if (Cam.on) { Cam.x = x; Cam.y = y; Cam.z = i ? Cam.cfg.min : Cam.z; } look(); if (!i) Backdrop.soon(); });
