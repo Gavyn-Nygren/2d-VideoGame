@@ -525,7 +525,7 @@
   }
   const inFort = z => z.cx > PLAN.innerX && z.cx < ZF.cols - 1 - PLAN.innerX && z.cy <= ZF.ground;
   function shootJob(S, st, p, g, from, z) {
-    const list = stands(S, p, g, from), gun = gunOf(st, p), range = M().rangeOf(gun);
+    const list = stands(S, p, g, from), gun = gunOf(st, p), range = M().rangeOf(gun), was = S.job && S.job.kind === 'shoot' ? S.job : null; // (where it was heading anyway counts a little more)
     let best = null;
     for (const { c, d } of list) {
       if (Math.abs(c.tx * TT + TT / 2 - z.px) > range) continue;
@@ -533,7 +533,7 @@
       for (const f of [-1, 1]) for (const low of [false, true]) {
         if (!shotHits(st, cx, feet, f, low, z, range) || (S.miss[c.tx + ',' + c.ty + ',' + f + low] || 0) > G.time) continue;
         const near = Math.abs(cx - z.px) < 55 && Math.abs(feet - z.py) < 45;
-        const cost = d + (near ? 4 : 0) + (low ? 0.1 : 0) + (shotHits(st, cx - 5, feet, f, low, z, range) && shotHits(st, cx + 5, feet, f, low, z, range) ? 0 : 0.8) + Math.abs(cx - z.px) / 2000; // (rather where a step more or less makes no difference)
+        const cost = d + (near ? 4 : 0) + (low ? 0.1 : 0) + (shotHits(st, cx - 5, feet, f, low, z, range) && shotHits(st, cx + 5, feet, f, low, z, range) ? 0 : 0.8) + Math.abs(cx - z.px) / 2000 - (was && was.tx === c.tx && was.ty === c.ty && was.f === f ? 0.6 : 0); // (rather where a step more or less makes no difference)
         if (!best || cost < best.cost) best = { kind: 'shoot', tx: c.tx, ty: c.ty, f, down: low, cost, z: z.id, key: 'shoot' };
       }
     }
@@ -592,6 +592,8 @@
         if (!M().wayOut(p)) { if (S.stT > 0.7) { S.outDir = -(S.outDir || p.face); S.stT = 0; } out[(S.outDir || p.face) < 0 ? 'left' : 'right'] = true; return out; } // (to the nearest wall first)
         out.down = true; const tg = M().target(p); const h = st.hold[p.id]; out.act = p.input.down && (tg.op === 'take' || tg.op === 'dig') && !(h && (h.done || (h.op && h.op !== tg.op && h.op !== 'dig'))); return out;
       }
+      // (in a wave, turned round four times on one spot in two seconds, for zombies come from all sides: it stands still for a moment and shoots at what comes)
+      if (st.phase === 'wave' && S.turns.length > 3 && p.grounded && !S.climb && !(S.rest > 0)) { S.turns = []; S.rest = 0.6; }
       if (S.rest > 0) { S.rest -= dt; return idle(S, st, p, out); }
       const hold = st.hold[p.id];
       const busy = S.job && S.job.holding && hold && !(st.phase === 'wave' && hold.t > 1.2); // (in a wave it looks up from its work now and then)
@@ -836,7 +838,7 @@
     // keep watch: on top of the wall; over there when nothing comes on this side and the other has its hands full
     const load = m => st.zs.filter(z => z.hp > 0 && !z.hid && (z.px - M().HX) * m < 0).length, F = !load(S.m) && load(-S.m) > 2 && S.help ? S.help : S;
     // (a shot only just now from a step beside it: stay there a moment, for crows fly in and out again)
-    const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 1.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
+    const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 2.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
     if (st.inv[p.id] > 0) S.hitAt = G.time;
     if (G.time - S.hitAt > 4) for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x };
       const t = tops(W, list.map(q => q.c)).find(q => !blocked(S, 'watch' + q.tx)); if (t) return { kind: 'guard', tx: t.tx, ty: t.ty, f: -W.m, key: 'watch' + t.tx }; }
