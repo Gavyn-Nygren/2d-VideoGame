@@ -548,7 +548,8 @@ const EGGR = (() => {
     lands: [L('fern', fern, -Infinity, 1700, green), L('bank', bank, 1768, 2060, green), L('isle', isle, 3884, 4430, green), L('cliff', cliff, 4650, 5300, 'fernhigh', 760), L('high', high, 6190, 8480, red, 800), L('c2', c2, 8566, 9660, red), L('c3', c3, 9742, 10620, red), L('edge', edge, 11240, 11760, red), L('home', home, 21450, Infinity, 'nightvalley')],
     // solid lumps to hop over, and things only the egg bumps into: [x, w, clear height under it, its thickness]
     logs: [[985, 46, 25, 0], [8160, 44, 26, 1], [9380, 48, 28, 1], [10180, 44, 26, 1]], bars: [[1420, 44, 48, 28, 0], [7730, 44, 50, 28, 1], [8860, 48, 50, 28, 1], [10420, 48, 50, 28, 1]],
-    vents: [[4850, 0], [5030, 1.5], [5180, 0.6]], plates: [0, 1, 2, 3, 4, 5].map(i => ({ x: 5310 + i * 147, w: 134, y: 412 - i * 11, ph: i * 1.05 })),
+    vents: [[4850, 0], [5030, 1.5], [5180, 0.6]], plates: [0, 1, 2, 3, 4, 5].map(i => ({ x: 5310 + i * 147, w: 134, y: 412 - i * 13, ph: i * 1.05 })),
+    gaps: [[1700, 1768, 830], [8480, 8566, 640], [9660, 9742, 650]], // where one hops over nothing: [from, to, height]
     bronto: [{ x: 2500, y: 1035, s: 190, dir: 1, a: 0 }, { x: 3428, y: 1035, s: 190, dir: -1, a: 1.3 }], gramps: { x0: 4438, x1: 4644, y0: 830, y1: 432 },
     bridge: { x0: 10620, x1: 11240, n: 15, y: 640 }, rex: { at: 7980, x: 7480, end: 11300 }, cks: [330, 1290, 1570, 1880, 4010, 4700, 5818, 6300, 7560, 8640, 9820, 11330],
     herd: { x0: 11830, y: 960, gap: 178, n: 6, back: 92, end: 21330, v: 345 }, nest: 22060,
@@ -603,7 +604,7 @@ MODES.eggrescue = {
     Object.assign(st, { phase: 'walk', part: -1, t: 0, lock: 2.5, drops: 0, falls: 0, tosses: 0, best: 0, ck: 0, words: [], reset: null, S: [], shake: 0, tilt: 0, swoops: [], sw: 0, thN: 0, slowT: 0, end: 0, told: {},
       H: [0, 1].map(i => ({ id: i, x: i ? 280 : 408, y: 800, vx: 0, vy: 0, bvx: 0, on: null, coy: 0, lift: 0, low: 0, flick: 0, jb: 0, act: false, jump: false, inX: 0, stun: 0 })),
       egg: { m: 'thief', x: 900, y: 700, vx: 0, vy: 0, s: 0, v: 0, rot: 0, t: 0, sq: 0, crack: 0 }, th: { m: 'intro', x: 1000, y: 0, vx: -300, vy: 0, t: 0, dir: -1 },
-      vents: E.vents.map(([x, ph]) => ({ x, ph, t: ph })), plates: E.plates.map(q => ({ ...q, Y: q.y })), bronto: E.bronto.map(b => ({ ...b, n: 0, look: 0 })), gramps: { y: E.gramps.y0, up: 0, moo: false },
+      vents: E.vents.map(([x, ph]) => ({ x, ph, t: ph })), plates: E.plates.map(q => ({ ...q, Y: q.y })), spans: E.gaps.map(() => 0), trunks: [], bronto: E.bronto.map(b => ({ ...b, n: 0, look: 0 })), gramps: { y: E.gramps.y0, up: 0, moo: false },
       planks: Array.from({ length: E.bridge.n }, (_, i) => ({ x: E.bridge.x0 + 20.6 + i * 41.3, y: 640, f: 0, v: 0, t: -1 })), rex: { on: false, done: false, x: E.rex.x, y: 640, run: 0, jaw: 0, t: 0, step: 0 }, volcano: 0,
       herd: { on: false, x: E.herd.x0, v: 0, t: 0, i: 0, list: [], haz: [], stop: false }, baby: null });
     this.gather(st); const land = id => E.lands.find(l => l.id === id); this.land = x => { const l = E.lands.find(l => x >= l.x0 && x <= l.x1); return l ? l.f(x) : null; };
@@ -652,6 +653,7 @@ MODES.eggrescue = {
     for (const b of st.bronto) { if (Math.abs(b.x - st.mid) > 1300) continue; const q = this.brontoPts(b), P = q.tail.concat([[-26, -74, 36], [14, -74, 37]], q.neck, [[196, -110 + b.n, 13], [226, -108 + b.n, 11]]).map(([x, y, r]) => [b.x + b.dir * x * q.k, b.y + (y - r) * q.k + 2]); if (b.dir < 0) P.reverse(); L.push({ k: 'bronto', b, x0: P[0][0], x1: P[P.length - 1][0], f: this.poly(P), vx: 0 }); }
     if (Math.abs(st.mid - 4540) < 1200) L.push({ k: 'gramps', x0: E.gramps.x0, x1: E.gramps.x1 + 4, f: x => st.gramps.y + Math.abs(x - 4540) * 0.03, vx: 0 });
     if (Math.abs(st.mid - 5700) < 1400) for (const q of st.plates) L.push({ k: 'plate', q, x0: q.x, x1: q.x + q.w, f: () => q.Y, vx: 0 });
+    E.gaps.forEach(([a, b, y], i) => { if (st.trunks[i]) L.push({ k: 'trunk', x0: a - 24, x1: b + 24, f: x => y - 9 * Math.min(1, Math.min(x - a + 24, b + 24 - x) / 14), vx: 0 }); });
     if (Math.abs(st.mid - 10900) < 1400) for (const q of st.planks) if (q.f < 12) L.push({ k: 'plank', q, x0: q.x - 21, x1: q.x + 21, f: () => q.y + q.f, vx: 0 });
     if (st.phase === 'herd' || st.phase === 'ride' || st.phase === 'home') for (const m of st.herd.list) L.push({ k: 'trike', m, x0: m.x - 74, x1: m.x + 58, f: x => m.y - EGGR.herd.back + Math.abs(x - m.x + 8) * 0.04, vx: m.vx || 0 });
     return L;
@@ -677,7 +679,7 @@ MODES.eggrescue = {
       else { c.on = null; c.coy = 0; c.vy = 0; c.hopT = -9; }
     } else {
       c.coy += dt; if (c.coy < 0.075 && c.vy === 0) return; if (!c.jump && c.vy < -260 && c.hopT > 0) c.vy += 2600 * dt; c.vy = Math.min(900, c.vy + E.g * dt); const ny = c.y + c.vy * dt;
-      if (c.vy > -60) { const q = this.at(st, c.x, c.y - 9, ny + 2); if (q) { if (c.vy > 380) FX.dust(c.x, q.y, 0, 4); c.on = q.s; c.y = q.y; c.bvx = q.s.vx; c.coy = 0; c.svy = 0; if (q.s.k === 'trike') q.s.m.dip = Math.min(9, c.vy / 60); if (q.s.k === 'plate') q.s.q.dip = 5; c.vy = 0; return; } }
+      if (c.vy > -60) { const q = this.at(st, c.x, c.y - 17, ny + 2); if (q) { if (c.vy > 380) FX.dust(c.x, q.y, 0, 4); c.on = q.s; c.y = q.y; c.bvx = q.s.vx; c.coy = 0; c.svy = 0; if (q.s.k === 'trike') q.s.m.dip = Math.min(9, c.vy / 60); if (q.s.k === 'plate') q.s.q.dip = 5; c.vy = 0; return; } }
       c.y = ny;
     }
   },
@@ -737,7 +739,8 @@ MODES.eggrescue = {
     for (const b of st.bronto) { const here = st.H.some(c => c.on && c.on.b === b), n = -4 + Math.sin(t * 1.05 + b.a) * 17; b.n += (n - b.n) * Math.min(1, dt * 3); b.look = approach(b.look, here ? 1 : 0, dt * 2); if (here && !b.said) { b.said = true; Sfx.play('egMoo'); } }
     const g = st.gramps, both = on('gramps')(F) && on('gramps')(B); if (both && g.up <= 0 && st.egg.m === 'leaf') { g.go = true; if (!g.moo) { g.moo = true; Sfx.play('egMoo'); FX.splash(4470, E.water, 1.6); this.word('Hold on!', st.mid, F.y - 100, '#ffe9b0', 22); } } if (!both && g.up < 1 && !on('gramps')(F) && !on('gramps')(B) && F.x < 4640) g.go = false;
     g.up = clamp(g.up + dt * (g.go ? 0.2 : -0.3), 0, 1); const u = g.up * g.up * (3 - 2 * g.up); g.y = E.gramps.y0 + (E.gramps.y1 - E.gramps.y0) * u + (g.up > 0 && g.up < 1 ? 0 : Math.sin(t * 1.4) * (g.up ? 1 : 3));
-    for (const q of st.plates) { q.dip = (q.dip || 0) * Math.exp(-dt * 6); q.Y = q.y + Math.sin(t * 1.25 + q.ph) * 40 + q.dip; }
+    if (st.mid > 5200) st.calm = Math.max(st.calm || 0, st.mid < 6190 ? Math.min(4, this.tries(st)) : 0); st.swell = approach(st.swell === undefined ? 40 : st.swell, 40 - 9.25 * (st.calm || 0), dt * 30);
+    for (const q of st.plates) { q.dip = (q.dip || 0) * Math.exp(-dt * 6); q.Y = q.y + Math.sin(t * 1.25 + q.ph) * st.swell + q.dip; }
     for (const v of st.vents) {
       const was = v.k; v.t = (v.t + dt) % 3.5; v.k = v.t < 1.9 ? 'q' : v.t < 2.8 ? 'w' : 'p'; if (Math.abs(v.x - st.mid) > 700) continue; const y = this.land(v.x); if (v.k !== was) { if (v.k === 'w') Sfx.play('egWarn'); if (v.k === 'p') { Sfx.play('egVent'); FX.smoke(v.x, y - 20, 8, 'rgba(255,255,255,0.8)', 16); } }
       if (v.k === 'p') { const e = st.egg; if ((e.m === 'leaf' || e.m === 'air' && e.y > y - 100) && Math.abs(e.x - v.x) < 30 && v.t < 3.2 && !(v.hit > st.t)) { v.hit = st.t + 1; e.m = 'air'; e.vy = -780; e.vx = st.mvx + st.bvx; e.toss = true; this.word('Wheee!', e.x, e.y - 30, '#ffffff', 22); } for (const c of st.H) if (c.on && Math.abs(c.x - v.x) < 22 && v.t < 3) { c.on = null; c.vy = -470; c.hopT = -9; c.coy = 1; } }
@@ -771,16 +774,16 @@ MODES.eggrescue = {
 
   // ---------- the chase
   chase(st, dt) {
-    const r = st.rex, E = EGGR, back = Math.min(st.H[0].x, st.H[1].x); if (r.done && !r.on) return; if (r.bites && r.bitAt !== st.ck) r.bites = 0;
+    const r = st.rex, E = EGGR, back = Math.min(st.H[0].x, st.H[1].x); if (r.done && !r.on) return;
     if (!r.on) {
       if (st.mid > 7600 && !st.told.rum) { st.told.rum = 1; st.rumT = 0; } if (st.told.rum) { st.rumT += dt; if (Math.floor(st.rumT / 0.95) > r.step && st.mid < E.rex.at) { r.step++; Sfx.play('egStep'); fxShake(0.12 + r.step * 0.03); st.shake = Math.max(st.shake, 0.4); Cam.kick(0, 5); } }
       if (st.mid > E.rex.at) { r.on = true; r.t = 0; r.x = Cam.view().x - 420; st.phase = 'rex'; Sfx.play('egRoar'); HUD.chapter('RUN!', 'Keep the egg on the leaf'); fxShake(0.4); st.shake = 1; }
       return;
     }
-    r.t += dt; const end = E.bridge.x0 - 210, nose = r.x + 235, gap = back - nose; let v = gap > 420 ? 330 : gap > 250 ? 250 : gap > 110 ? 212 : 180; v *= 1 - 0.1 * Math.min(5, r.bites || 0); if (r.t < 1.1) v = 520; if (r.x > end - 4) { v = 0; r.x = end; } r.v = approach(r.v || 0, v, dt * 900); r.x = Math.min(end, r.x + r.v * dt); const was = Math.floor(r.run / Math.PI); r.run += r.v * dt / 62;
+    r.t += dt; const end = E.bridge.x0 - 210, nose = r.x + 235, gap = back - nose; let v = gap > 420 ? 330 : gap > 250 ? 250 : gap > 110 ? 212 : 180; v *= 1 - 0.1 * Math.min(5, this.tries(st)); if (r.t < 1.1) v = 520; if (r.x > end - 4) { v = 0; r.x = end; } r.v = approach(r.v || 0, v, dt * 900); r.x = Math.min(end, r.x + r.v * dt); const was = Math.floor(r.run / Math.PI); r.run += r.v * dt / 62;
     if (Math.floor(r.run / Math.PI) !== was && r.v > 60) { Sfx.play('egStep'); fxShake(0.1); st.shake = Math.max(st.shake, 0.22); FX.dust(r.x + 20, this.rexY(r.x), 0, 6); }
     r.jaw = approach(r.jaw, r.t < 1.6 || gap < 150 || r.roar > 0 ? 1 : 0.25 + 0.2 * Math.sin(st.t * 3), dt * 4); r.roar = Math.max(0, (r.roar || 0) - dt); if (r.t > 1.6 && r.v > 60 && st.t > (r.next || 0)) { r.next = st.t + 4.4; r.roar = 0.9; Sfx.play('egRoar'); st.shake = 0.9; }
-    if (gap < 6 && !st.reset && r.v > 0) { Sfx.play('egBoom'); this.word('CHOMP!', back, st.H[0].y - 90, '#ffb0a0', 32); this.fail(st, ''); r.bites = r.bitAt === st.ck ? r.bites + 1 : 1; r.bitAt = st.ck; return; } // (each bite at the same place makes her a little slower there)
+    if (gap < 6 && !st.reset && r.v > 0) { Sfx.play('egBoom'); this.word('CHOMP!', back, st.H[0].y - 90, '#ffb0a0', 32); this.fail(st, ''); return; }
     // the bridge comes down behind the last one over
     if (back > E.bridge.x0 + 60) for (const q of st.planks) if (q.t < 0 && back > q.x + 74) { q.t = 0; Sfx.play('egPlank'); }
     if (r.x >= end - 4 && back > E.bridge.x1 + 20 && !r.sad) { r.sad = st.t; r.done = true; st.phase = 'walk'; st.quake = 0; Sfx.play('egDizzy'); this.word('Phew!', st.mid, st.H[0].y - 100, '#c8f7a0', 26); st.lands = 1; }
@@ -823,11 +826,15 @@ MODES.eggrescue = {
     for (const c of st.H) if (!c.fly && c.y > E.y - 14 && c.x > 11700 && c.x < 21440) { const m = h.list.filter(m => !m.tired).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0]; if (!m) continue; const o = st.H[1 - c.id]; let T2 = m; if (o.on && o.on.m && !o.on.m.tired) T2 = h.list.find(q => Math.abs(q.off - o.on.m.off - (c.id ? -E.gap : E.gap)) < 60 && !q.tired) || o.on.m; c.fly = { x: c.x, y: c.y, t: 0, d: 0.7, m: T2 }; c.on = null; Sfx.play('egBoing'); FX.hit(c.x, c.y - 10, { k: 0.5 }); this.word('Up you go!', c.x, c.y - 50, '#ffe27a', 20); }
   },
 
-  fail(st, why) { if (st.reset) return; st.falls++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
+  // how often they had to go back to the stone they are at now. Each time makes the place a little easier: the T. rex runs slower
+  // there, the hot springs calm down until one can walk across their stones. After three falls into the same gap a log lies over it
+  tries: st => (st.againAt === st.ck ? st.again : 0),
+  fail(st, why) { if (st.reset) return; st.falls++; st.again = this.tries(st) + 1; st.againAt = st.ck; const g = EGGR.gaps.findIndex(([a, b]) => st.H.some(c => c.x > a - 12 && c.x < b + 12)); if (g >= 0) st.spans[g]++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
   goBack(st) {
+    st.trunks = st.spans.map(n => n > 2);
     const x = EGGR.cks[st.ck]; st.H.forEach((c, i) => Object.assign(c, { x: x + (i ? -64 : 64), vx: 0, vy: 0, bvx: 0, on: null, coy: 1, fly: null, lift: 0, low: 0 })); st.H.forEach(c => { const q = st.plates.find(q => c.x > q.x && c.x < q.x + q.w); c.y = (this.land(c.x) || (q ? q.Y : this.land(x)) || 830) - 2; }); st.swoops = []; st.S = this.surfaces(st);
     Object.assign(st.egg, { m: 'leaf', s: 0, v: 0, x, vy: 0, t: 0, rot: 0 }); st.terry = null; if (st.th) st.th = null; st.mid = x;
-    if (st.phase === 'rex') { Object.assign(st.rex, { x: x - 800 - 40 * Math.min(5, st.rex.bites || 0), v: 0, t: 0.8 }); st.planks.forEach(q => { q.t = -1; q.f = q.v = 0; }); } if (x === 4010) { st.gramps.up = 0; st.gramps.go = false; }
+    if (st.phase === 'rex') { Object.assign(st.rex, { x: x - 800 - 40 * Math.min(5, this.tries(st)), v: 0, t: 0.8 }); st.planks.forEach(q => { q.t = -1; q.f = q.v = 0; }); } if (x === 4010) { st.gramps.up = 0; st.gramps.go = false; }
     G.players.forEach(p => { const c = st.H[p.id]; p.x = c.x - 11; p.y = c.y - 26; }); Cam.reset();
   },
 
@@ -875,6 +882,7 @@ MODES.eggrescue = {
     const E = EGGR, st = G.mst, herd = o => ({ phase: 'herd', herd: Object.assign({}, st.herd, { on: true, v: 345, haz: [{ k: 'b', x: 14300 }, { k: 's', x: 13900, t: 0 }], list: st.herd.list.map((m, i) => Object.assign({}, m, { x: 13600 + i * 178, y: E.herd.y }, o)) }) }), Y = E.herd.y - 200;
     DINO.scout(this, G.level.def.scenes, see => {
       for (const m of ['intro', 'run', 'crouch', 'leap', 'dizzy', 'flee']) see({ th: { m, x: 900, y: 800, vx: 0, vy: 0, t: 0.5, dir: -1 } }, 900, 700);
+      E.gaps.forEach(([a, , y]) => see({ trunks: [1, 1, 1] }, a, y - 100));
       see({ swoops: [0, 1, 2].map(c => ({ x: 700 + c * 200, y: 500, t: 0, c })), terry: { x: 600, y: 500 } }, 900, 600); for (let c = 0; c < 6; c++) this.eggDraw(Object.assign({}, st.egg, { crack: c }), 1);
       for (const o of [{ jaw: 0 }, { jaw: 1 }, { jaw: 1, v: 100 }, { sad: 0.1 }]) see({ t: 1, rex: Object.assign({}, st.rex, { on: true, v: 0, x: E.rex.x + 300 }, o) }, E.rex.x + 300, 480);
       see(herd({}), 14000, Y); see(herd({ tired: 1 }), 14000, Y); see(Object.assign(herd({}), { rex: Object.assign({}, st.rex, { sad: 0.1 }) }), 14300, Y);
@@ -906,6 +914,8 @@ MODES.eggrescue = {
       DPEN.bare(c => { const vine = (q, w) => { Quill.line(c, q, w + 2, '#2a331f', { a: 0, b: 0, wob: 0, smooth: true }); Quill.line(c, q, w, '#7f8f4e', { a: 0, b: 0, wob: 0, smooth: true }); }; if (whole) { const H = []; for (const q of st.planks) if (q.f < 5) { const u = (q.x - x0) / l; H.push([q.x - 13, f(u), q.x - 14, 640]); H.push([q.x + 12, f(u + 0.02), q.x + 13, 640]); } Quill.lines(c, H, 2.6, '#2a331f', { wob: 0.2, seed: 1 }); Quill.lines(c, H, 1.3, '#8a9a58', { wob: 0.2, seed: 1 }); vine(rail, 3.4); vine([x0 - 14, 646, x0 + l / 2, 648, x0 + l + 14, 646], 2.4); for (let i = 1; i < 14; i++) { const u = i / 14 + 0.01 * Math.sin(i * 5), X = x0 + l * u, Y = f(u); c.fillStyle = i & 1 ? '#6f8444' : '#5a6b3a'; c.beginPath(); for (let k = 0; k < 3; k++) QB.leafTo(c, X + k * 3, Y, 9, 1.2 + k * 0.5 + Math.sin(t * 1.4 + i) * 0.1, 0.4); c.fill(); } } });
       for (const [i, q] of st.planks.entries()) if (q.f < 700) { ctx.save(); ctx.translate(q.x, 646 + q.f); ctx.rotate(q.f * 0.004 * (i % 2 ? 1 : -1)); blitSprite(step[i % 3], 0, 0); ctx.restore(); }
     }
+    // the logs that came to lie over the gaps
+    E.gaps.forEach(([a, b, y], i) => { const w = (b - a) / 2 + 26, x = (a + b) / 2; if (st.trunks[i] && x > V.x - 160 && x < W1 + 160) blitSprite(this.sp('trunk' + i, w * 2 + 30, 70, w + 15, 50, c => DPEN.log(Quill.raw(c), w, 21, i + 11, i ? { air: 1, col: '#8a5a44', moss: '#9a9a4c', ferns: 1 } : { air: 1 })), x, y + 12); });
     // geysers and their stones
     if (V.x < 6300 && W1 > 5200) {
       for (const q of st.plates) { const x = q.x + q.w / 2; if (x < V.x - 160 || x > W1 + 160) continue; DPEN.jet(x, q.Y + 22, V.y + V.h + 40, 46, t + q.ph); ctx.save(); ctx.translate(x, q.Y); ctx.rotate(Math.cos(st.t * 1.25 + q.ph) * 0.02); blitSprite(this.sp('slab' + q.x, q.w + 16, 52, q.w / 2 + 8, 10, c => DPEN.slab(Quill.raw(c), q.w, q.x)), 0, 0); ctx.restore(); }
