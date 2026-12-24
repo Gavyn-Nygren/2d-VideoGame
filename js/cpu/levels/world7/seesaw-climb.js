@@ -23,7 +23,9 @@
     if (q) { q.t += dt; if (p.grounded && q.t > 0.12 || q.t > 1) st.hopover = null; else return { left: q.d < 0 && (cpuCx(p) - cpuCx(o)) * q.d < 44, right: q.d > 0 && (cpuCx(p) - cpuCx(o)) * q.d < 44, jump: p.grounded ? tap(p) : p.vy < 0 }; }
     if (G.mst.gb.state === 'sway' && G.mst.b4.on[p.id]) return out; // (both belong on this end)
     const by = (cpuCx(o) - cpuCx(p)) * d, went = Math.abs(p.x - st.was); st.was = p.x; const block = d && p.grounded && !out.jump && o.alive && by > 0 && by < 30 && Math.abs(feet(o) - feet(p)) < 30 && went < 0.3;
-    if (cpuFor(st, 'block', block, dt) > 0.25) { st._for_block = 0; st.hopover = { d, t: 0 }; out.jump = tap(p); } return out;
+    // (two who want past each other and hop at the same moment only bump: the next try waits a different while)
+    if (Math.abs(p.x - (st.hopX === undefined ? 1e9 : st.hopX)) > 70) st.hops = 0;
+    if (cpuFor(st, 'block', block, dt) > 0.25 + ((st.hops || 0) * (0.23 + p.id * 0.18)) % 0.8) { st._for_block = 0; st.hops = (st.hops || 0) + 1; st.hopX = p.x; st.hopover = { d, t: 0 }; out.jump = tap(p); } return out;
   }
   // stand on this end of a seesaw; jump along with the launch for a SUPER
   function sit(st, p, b, s, row, dt, line) {

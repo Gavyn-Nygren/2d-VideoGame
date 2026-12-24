@@ -239,5 +239,7 @@ const BUMP = {
     dragon: [[226, 420, -1, 0, 4], [1214, 440, -1, 1, 4], [430, 672, -1, 0, 4], [1000, 670, -1, 1, 4], [300, 232, -1, 0, 4]],
   },
 };
+// (Lumen.look keeps what the place before said: every place names all of it, or the Night Fair darkens the garden after it)
+for (const k in BUMP.look) BUMP.look[k] = Object.assign({ day: 1, dayCol: '#ffffff', sunCol: '#fff0c4', lightTint: '#fff0d4', bloom: 0.2 }, BUMP.look[k]);
 KEPT.push(() => { for (const p of BUMP.map.values()) Pictures.free(p.cv); BUMP.map.clear(); BUMP.px = 0; });
 Pictures.stores.push(() => BUMP.px);

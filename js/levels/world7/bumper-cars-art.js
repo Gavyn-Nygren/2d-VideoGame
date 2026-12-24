@@ -80,7 +80,7 @@ function bumperStar(x, y, r, col) { ctx.fillStyle = col; ctx.strokeStyle = CPEN.
 
 /* ---------- things on the floor ---------- */
 function bumperDrawProp(q) {
-  const t = G.clock; let s = 1, dy = 0; if (q.gone > 0) { if (q.kind === 'snow') blitSprite(BKIT.thing('melt'), q.x, q.y); return; }
+  const t = G.clock; let s = 1, dy = 0; if (q.gone > 0) { if (q.kind === 'snow' && !q.sunk) blitSprite(BKIT.thing('melt'), q.x, q.y); return; } // (a puddle lies on ice, not on the water)
   if (q.sunk) { const k = clamp(q.sunk / 0.8, 0, 1); if (k >= 1) return; dy = k * 50; ctx.save(); ctx.beginPath(); ctx.rect(q.x - 90, q.y - 160, 180, 176); ctx.clip(); } else ctx.save();
   if (q.grow < 1) s = 0.2 + 0.8 * Math.sin(q.grow * 1.9) / Math.sin(1.9); const hit = q.t < 0.4 ? Math.sin(q.t * 40) * (0.4 - q.t) * 0.3 : 0; ctx.translate(q.x, q.y + dy); ctx.scale(s * (1 + hit), s * (1 - hit)); blitSprite(BKIT.thing(q.kind, q.kind === 'post' ? (q.t < 0.35 ? 1 : 0) : q.kind === 'snow' ? q.i % 4 : 0), 0, 0);
   if (q.kind === 'well') { // the goose spouts, and the basins run over

@@ -9,7 +9,7 @@ PICKUP_ART.crown = (c, t) => { c.save(); c.rotate(Math.sin(t * 1.8) * 0.1); blit
 const VLT_LOOK = {
   roof: { sun: [650, 120], sunCol: '#cfeeff', day: 0.98, dayCol: '#cfe6f0', rays: 0.1 }, hall: { sunOff: true, day: 0.9, dayCol: '#dff2ea', rays: 0 }, owl: { sunOff: true, day: 0.86, dayCol: '#dcecf4', rays: 0 }, wax: { sunOff: true, day: 0.88, dayCol: '#ffe8d4', rays: 0 }, watch: { sunOff: true, day: 0.84, dayCol: '#eae6f0', rays: 0 }, door: { sunOff: true, day: 0.92, dayCol: '#e2f4ec', rays: 0 }, gold: { sunOff: true, day: 0.94, dayCol: '#fff0d0', rays: 0 }, ride: { sunOff: true, day: 0.92, dayCol: '#e8f0ea', rays: 0 }, out: { sun: [576, 194], sunCol: '#e4fff4', day: 1.02, dayCol: '#d8f0ee', rays: 0.16 },
 };
-for (const k in VLT_LOOK) VLT_LOOK[k] = Object.assign({ mist: 0, haze: 0, bloom: 0.4, deep: 0.12, bevel: 0.3, shadow: 0.3, rim: 0.35, soft: 0, vignette: 0.2, grain: 0.01, contrast: 1.03, sat: 1.05 }, VLT_LOOK[k]);
+for (const k in VLT_LOOK) VLT_LOOK[k] = Object.assign({ sunOff: false, sunCol: '#fff0c4', mist: 0, haze: 0, bloom: 0.4, deep: 0.12, bevel: 0.3, shadow: 0.3, rim: 0.35, soft: 0, vignette: 0.2, grain: 0.01, contrast: 1.03, sat: 1.05 }, VLT_LOOK[k]);
 
 const VLTA = {
   place: '',
