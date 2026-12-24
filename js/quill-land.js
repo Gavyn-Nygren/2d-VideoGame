@@ -12,11 +12,12 @@ const QLand = {
     if (t.pure) return t; const o = Object.assign({}, t); for (const k of ['col', 'col2', 'deep', 'stone', 'grass', 'grass2']) if (o[k]) o[k] = Quill.tone(hexOf(o[k])); o.flowers = (t.flowers || []).map(q => Quill.tone(q)); return o;
   },
   *paint(c, X0, Y0, t, sharp) {
-    const S = this.solid, a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1, r = t.body === 'metal' || t.body === 'wood' ? 3 : 8;
+    // (a seam: a slope runs on into the ground there, so the ground is not open on that side)
+    const S = this.solid, S2 = t.seams ? (x, y) => S(x, y) || t.seams.some(q => (x < q && x > q - 8 && S(q, y)) || (x >= q && x < q + 8 && S(q - 1, y))) : S, a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1, r = t.body === 'metal' || t.body === 'wood' ? 3 : 8;
     c.lineCap = 'round'; c.lineJoin = 'round'; this.outline(c, a, e, b, f, S, r, 0); c.fillStyle = t.col; c.fill(); c.globalCompositeOperation = 'source-atop'; yield;
-    const D = this.depth(X0, Y0, S, 4.6), at = (x, y) => { const i = Math.floor((x / T - X0 + D.m) * D.n), j = Math.floor((y / T - Y0 + D.m) * D.n); return i < 0 || j < 0 || i >= D.w || j >= D.h ? 0 : D.D[j * D.w + i]; };
+    const D = this.depth(X0, Y0, S2, 4.6), at = (x, y) => { const i = Math.floor((x / T - X0 + D.m) * D.n), j = Math.floor((y / T - Y0 + D.m) * D.n); return i < 0 || j < 0 || i >= D.w || j >= D.h ? 0 : D.D[j * D.w + i]; };
     yield* QLand.body(c, t, a, e, b, f, S, at);
-    this.depthPic(X0, Y0, S, t.deep, 0.62, 0.7, 4.8)(c); yield; QLand.dark(c, t, a, e, b, f, at); yield;
+    this.depthPic(X0, Y0, S2, t.deep, 0.62, 0.7, 4.8)(c); yield; QLand.dark(c, t, a, e, b, f, at); yield;
     QLand.edges(c, t, a, e, b, f, S); yield; c.globalCompositeOperation = 'source-over';
     QLand.contour(c, t, a, e, b, f, S); this.under(c, t, a, e, b, f, S); yield; this.cover(c, t, a, e, b, f, S);
   },
@@ -30,10 +31,11 @@ const QLand = {
     if (r > 6) { const L = [[q[5][0], q[5][1], x - r * 0.05, y + r * 0.02, x - r * 0.1, y + r * 0.4], [x + r * 0.05, y, q[0][0], q[0][1]]]; for (let i = 0; i < 4; i++) L.push([x - r * (0.75 - i * 0.16), y + r * 0.02 + i * 1.2, x - r * (0.6 - i * 0.16), y + r * 0.34 + i * 0.5]); Quill.lines(c, L, 0.8, ink, { seed: h & 255, wob: 0.2 }); }
     Quill.ink(c, P, clamp(r * 0.15, 0.7, 1.7), ink, { seed: h & 255, wob: 0.2 });
   },
-  *body(c, t, a, e, b, f, S, at) {
+  // (top: how high a slope's ground lies at x, where js/slope.js asks)
+  *body(c, t, a, e, b, f, S, at, top) {
     const x0 = a * T, x1 = (b + 1) * T, y0 = e * T, y1 = (f + 1) * T, kind = t.body, each = (nx, ny, fn) => QLand.each(a, e, b, f, nx, ny, fn), ink = QLand.ink(t), lt = qMix(t.col, '#f6dfb4', 0.26), lt2 = qMix(t.col, t.stone || t.col, 0.45), dk = t.col2, inkA = k => rgbaOf(hexOf(ink), k);
     if (TERRAIN_BODIES[kind]) { TERRAIN_BODIES[kind](Quill.wrap(c), t, (nx, ny, fn) => each(nx, ny, fn), [x0, y0, x1, y1]); return; }
-    if (kind === 'earth') { yield* QRock.earth(c, t, a, e, b, f, S); return; }
+    if (kind === 'earth') { yield* QRock.earth(c, t, a, e, b, f, S, top); return; }
     if (kind === 'rock' && t.cut) { yield* QRock[t.cut](c, t, x0, y0, x1, y1, QLand.cutOf(t)); return; }
     // laid on with the brush: strokes along the ground, each cell of land its own
     const cols = [lt, dk, lt2, qMix(t.col, t.deep, 0.4)], brush = (n, l0, l1, al, turn) => each(2, 1, (x, y, h) => { const R = Brush.rng(h & 0xfffff); for (let i = 0; i < n; i++) { const l = R(l0, l1); c.save(); c.translate(x + R(0, 60), y + R(0, 30)); c.rotate(R(-turn, turn)); c.globalAlpha = R(al * 0.6, al * 1.3); c.drawImage(Quill.stamp(R.pick(cols), R.int(1, 4)), -l / 2, -l * 0.16, l, l * 0.32); c.restore(); } });
@@ -106,6 +108,15 @@ const QLand = {
     c.fill();
     if (t.body === 'rock' && t.cut === 'cliff') for (const [s, k, p, q] of QLand.runs(a, e, b, f, S, t.seams)) if (s === 'l' || s === 'r') QRock.lips(c, t, k * T, QLand.up(k - (s === 'r' ? 1 : 0), p, S, s === 'r' ? 1 : -1) * T, QLand.down(k - (s === 'r' ? 1 : 0), q - 1, S, s === 'r' ? 1 : -1) * T, s === 'r' ? 1 : -1, QLand.cutOf(t));
   },
+  // a slope's ground (js/slope.js): it gets as dark with depth as the level ground beside it, in soft steps along the hill
+  sink(c, f, t, L, R, hi) { const n = 16; for (let k = 0; k < n; k++) { const d = (0.7 + 4.1 * (k + 0.5) / n) * T; c.beginPath(); for (let x = L - 6; x <= R + 6; x += 6) c.lineTo(x, f(x) + d + Quill.n1(k, x * 0.02) * 3); c.lineTo(R + 6, hi + 6); c.lineTo(L - 6, hi + 6); c.closePath(); c.fillStyle = rgbaOf(hexOf(t.deep), 1 - Math.pow(1 - 0.62, 1 / n)); c.fill(); } const G = []; for (let i = Math.floor(L / 9) - 1; i * 9 < R + 9; i++) for (let j = 0; j < 40; j++) { const h = hash(i, j * 7 + 3), x = i * 9 + h % 8, y = f(x) + 24 + j * 12 + (h >>> 4) % 9; if (y < hi && (h >>> 9) % 100 < clamp((y - f(x)) / 130 - 0.2, 0, 0.8) * 100) G.push([x - 5, y + 6.5, x + 1, y + 0.4, x + 6, y - 6.5]); } Quill.lines(c, G, 0.95, rgbaOf(hexOf(QLand.ink(t)), 0.36), { wob: 0.3, seed: 3, a: 0.4, b: 0.5 }); },
+  // and its turf: a dark hem, blades that hang over it and blades that stand up, all placed by where they grow, so pieces join
+  hillGrass(c, f, t, L, R, openL, openR) {
+    const G = QB.pal({ leaf: t.grass, dark: t.grass2 }), hem = x => 7 + Quill.n1(7, x * 0.07) * 3 + Quill.n1(9, x * 0.23) * 1.6, x0 = L - (openL ? 5 : 0), x1 = R + (openR ? 5 : 0); for (const [k, col] of [[1, G.deep], [0.72, G.dark]]) { c.fillStyle = hexOf(col); c.beginPath(); for (let x = x0; x <= x1 + 3; x += 4) c.lineTo(x, f(x) - 1.2); for (let x = x1 + 3; x >= x0; x -= 4) c.lineTo(x, f(x) + hem(x) * k); c.closePath(); c.fill(); }
+    const rows = [[G.deep, 2.6, 0.95, 8, 1], [G.dark, 2.8, 0.55, 8, 1], [G.mid, 3, 0.25, 7, 1], [G.lite, 5, 0, 5.5, 1], [G.dark, 2.8, 0, 9, -1], [G.mid, 3.2, 0, 8.5, -1], [G.lite, 6, 0, 6.5, -1]]; rows.forEach(([col, st, at, l, up], r) => { c.fillStyle = hexOf(col); c.beginPath(); for (let i = Math.ceil(x0 / st); i * st < x1; i++) { const h = hash(i, r * 31 + 11), x = i * st + h % 10 * 0.14; if (h % 9 === 0) continue; QB.leafTo(c, x, f(x) + hem(x) * at + (up > 0 ? 0 : 1.6), l * (0.6 + (h >>> 5) % 60 / 80) * (0.8 + 0.35 * Quill.n1(r, x * 0.06)), up * 1.57 + ((h >>> 11) % 100 / 100 - 0.5) * 1.3, up > 0 ? 0.24 : 0.18); } c.fill(); });
+    const S = []; for (let i = Math.ceil(x0 / 9); i * 9 < x1; i++) { const h = hash(i, 71), x = i * 9 + h % 7; if (h % 3) S.push([x, f(x) + hem(x) + 1, x + 1.4, f(x) + hem(x) + 4 + (h >>> 4) % 3, x + 3.4, f(x + 3) + hem(x + 3) + 1]); } Quill.lines(c, S, 0.9, 'rgba(35,24,21,0.7)', { smooth: true, wob: 0, seed: 2 });
+    if (t.flowers && t.flowers.length) for (let i = Math.ceil(x0 / 27); i * 27 < x1; i++) { const h = hash(i, 97), x = i * 27 + h % 22; if (x < x0 + 6 || x > x1 - 6 || (h >>> 6) % 10 > 4) continue; QB.bloom(c, x, f(x), 7 + (h >>> 9) % 6, (h >>> 12) % 6 - 3, t.flowers[(h >>> 15) % t.flowers.length], (h >>> 18) % 3, h & 255); }
+  },
   // the whole height of an open side, beyond the piece that is being painted
   up(x, y, S, d) { while (y > 0 && S(x, y - 1) && !S(x + d, y - 1)) y--; return y; }, down(x, y, S, d) { const m = G.level.grid.length + 2; while (y < m && S(x, y + 1) && !S(x + d, y + 1)) y++; return y + 1; },
   buried(c, x, y, h, t) {
@@ -172,5 +183,5 @@ const QLand = {
   const swap = (k, fn) => { const old = Terra[k]; Terra[k] = function (...a) { if (!Quill.on()) return old.apply(this, a); const u = Quill.pure; Quill.pure = true; try { return fn.apply(this, a); } finally { Quill.pure = u; } }; };
   QLand._body = Terra.body; for (const k of ['paint', 'under', 'strip', 'live']) swap(k, QLand[k]);
   const look = Terra.look, id = Terra.id, zone = Terra.zone; Terra.look = function (n) { const w = n !== undefined && Quill.on() && C.terrain && C.terrain.walls && C.terrain.walls[n], t = look.call(this, w ? Object.assign({ base: n }, w) : n); return Quill.on() ? QLand.look(t) : t; }; Terra.id = function (t) { return id.call(this, t) + (Quill.on() ? '|Q' : ''); };
-  Terra.body = function (c, t, a, e, b, f, S) { if (!Quill.on()) return QLand._body.call(this, c, t, a, e, b, f, S); for (const _ of QLand.body(c, t, a, e, b, f, S)); }; // (the wall behind)
+  Terra.body = function (c, t, a, e, b, f, S, top) { if (!Quill.on()) return QLand._body.call(this, c, t, a, e, b, f, S); for (const _ of QLand.body(c, t, a, e, b, f, S, null, top)); }; // (the wall behind)
 }
