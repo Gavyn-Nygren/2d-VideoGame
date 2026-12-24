@@ -86,7 +86,7 @@ const TEE_HOUR = [ // course x, sky (0 morning, 1 noon, 2 sunset), day, its colo
 ];
 function teeHour(st) {
   const x = Cam.x + Cam.view().w * 0.45; let i = 0; while (i < TEE_HOUR.length - 2 && TEE_HOUR[i + 1][0] < x) i++; const A = TEE_HOUR[i], B = TEE_HOUR[i + 1], u = clamp((x - A[0]) / (B[0] - A[0]), 0, 1), n = k => A[k] + (B[k] - A[k]) * u, c = k => Brush.mix(A[k], B[k], u);
-  const cv = teeInCave(Cam.x + Cam.view().w / 2), o = { sky: n(1), day: n(2), dayCol: c(3), sunCol: c(4), dusk: n(5), far: c(6), near: c(7), sx: n(8), sy: n(9) }; st.dusk = o.dusk; st.hour = o.sky;
+  const cv = teeInCave(Cam.x + Cam.view().w / 2, Cam.cy), o = { sky: n(1), day: n(2), dayCol: c(3), sunCol: c(4), dusk: n(5), far: c(6), near: c(7), sx: n(8), sy: n(9) }; st.dusk = o.dusk; st.hour = o.sky;
   Lumen.look({ day: o.day * (1 - 0.3 * cv), dayCol: Brush.mix(o.dayCol, '#c2d6dc', cv), sunCol: o.sunCol, sun: [o.sx, o.sy], rays: 0.1 + 0.14 * o.dusk, soft: 0.35, haze: 0.06, mist: 0, shadow: 0.4, rim: 0.34 + 0.2 * o.dusk, bevel: 0.3, deep: 0.16, bloom: 0.22, bloomAt: 0.88, sat: 1.1, contrast: 1.05, vignette: 0.14, shadowTint: Brush.mix('#2f3a78', '#1f3a4a', cv), lightTint: '#ffe2b0' }); return o;
 }
 const TEE_SKY = [[[0, '#3b8fdc'], [0.3, '#7cc0ee'], [0.52, '#fbe3bd'], [0.6, '#ffe9c8'], [1, '#ffe9c8']], [[0, '#2c86d8'], [0.32, '#69b6ec'], [0.55, '#c4e8f6'], [1, '#d4eef6']], [[0, '#3f4f9e'], [0.2, '#8a6fb2'], [0.38, '#f0936e'], [0.52, '#ffc978'], [0.6, '#ffdf9a'], [1, '#ffdf9a']]];
@@ -146,7 +146,7 @@ function teeRemote(st, d) { if (!st.w.on) return; ctx.save(); ctx.translate(d * 
 function flagStarOn(c, x, y, r) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i & 1 ? r * 0.5 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); }
 
 /* ---------- the glow-worm cave (hole 3) ---------- */
-const teeInCave = x => clamp((x - 3780) / 150, 0, 1) * clamp((5440 - x) / 150, 0, 1);
+const teeInCave = (x, y) => clamp((x - 3780) / 150, 0, 1) * clamp((5440 - x) / 150, 0, 1) * clamp((y - 930) / 150, 0, 1); // (on the hill above it the sun shines)
 Object.assign(LK_ART, {
   teeStal: { b: [40, 110, 40, 6], paint(c, n) { TEE_BAY.stal(c, n); } },
   teeShroom: { b: [40, 60, 40, 6], paint(c, n) { TEE_BAY.shroom(c, n); }, live(p) { Lumen.lamp(6, -30, 130, ['#7fe0c4', '#9fc4e0', '#e0c48a'][p.n % 3], 0.62 + 0.1 * Math.sin(G.clock * 2 + p.x)); } },
