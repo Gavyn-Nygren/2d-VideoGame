@@ -12,9 +12,9 @@ if (typeof definePreview === 'function') {
   const pw14Hill = (L, a) => x => (Math.sin(x / L * 18.85) + 0.5 * Math.sin(x / L * 43.98 + 1) - 0.42) * a;
   function pw14Land(v, look, L, cam, y, f, h = 46) {
     const k = 0.5, W1 = L / k, x0 = -((cam % L + L) % L); for (const x of [x0, x0 + L]) if (x < 324 && x + L > -4) v.pic('land', [-4, -60, W1 + 4, h / k + 20], RAPTart.pen(c => {
-      const t = DPEN.lookOf(look), g = q => f(q * k) / k, R = Brush.rng(5), soil = t.body === 'earth', P = Quill.path(q => { for (let X = -160; X <= W1 + 160; X += 8) q.lineTo(X, g(X) + (soil ? 0 : R(-1.4, 1.4))); q.lineTo(W1 + 160, h / k + 90); q.lineTo(-160, h / k + 90); q.closePath(); }), G = c.createLinearGradient(0, 0, 0, h / k + 10); G.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); G.addColorStop(1, rgbaOf(hexOf(t.deep), 0.85));
-      if (soil) { DPEN.skin(c, P, t.col, { seed: 4, scale: 0, w: 1.4, hatch: 0.4 }); for (let i = 0; i < W1 / 26; i++) QB.rock(c, R(0, W1), 26 + R(6, h * 1.3), R(8, 22), { mid: t.stone }, i); } else DPEN.rock(c, P, t.col, { seed: 4, B: 22, W: 46, big: 110, bev: 3, round: 0.8, tints: t.tints });
-      c.fillStyle = G; c.fillRect(-6, 4, W1 + 12, h / k + 20); if (t.top) QLand[t.top === 'grass' ? 'hillGrass' : t.top](c, g, t, -3, W1 + 3, false, false);
+      const t = DPEN.lookOf(look), g = q => f(q * k) / k, R = Brush.rng(5), soil = t.body === 'earth', P = Quill.path(q => { for (let X = -160; X <= W1 + 160; X += 8) q.lineTo(X, g(X) + (soil ? 0 : R(-1.4, 1.4))); q.lineTo(W1 + 160, h / k + 90); q.lineTo(-160, h / k + 90); q.closePath(); }), y0 = g(0), G = c.createLinearGradient(0, y0, 0, y0 + 90); G.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); G.addColorStop(1, rgbaOf(hexOf(t.deep), 0.85));
+      if (soil) { DPEN.skin(c, P, t.col, { seed: 4, scale: 0, w: 1.4, hatch: 0.4 }); for (let i = 0; i < W1 / 26; i++) { const X = R(16, W1 - 16); QB.rock(c, X, g(X) + R(34, 90), R(8, 22), { mid: t.stone }, i); } } else DPEN.rock(c, P, t.col, { seed: 4, B: 22, W: 46, big: 110, bev: 3, round: 0.8, tints: t.tints });
+      c.save(); P.on(c); c.clip(); c.fillStyle = G; c.fillRect(-6, y0 - 60, W1 + 12, h / k + 80); c.restore(); if (t.top) QLand[t.top === 'grass' ? 'hillGrass' : t.top](c, g, t, -3, W1 + 3, false, false);
     }), x, y, k);
   }
   // where a thing of the way is on the card: X = its place along it
