@@ -310,7 +310,7 @@ const NORSE = (() => {
   A.pictures = (seas, soon = []) => {
     for (const k of soon) A.sprite(k); SeaPen.lumps(SeaPen.spray(N.P[seas[0]]), SeaPen.SMOKE); SeaPen.flash(0, 0, 40);
     const own = /^(cap|curl.)-|^bank/, of = k => (/^bank/.test(k) ? 'fog' : k.split('-')[1]);
-    for (const n of seas) { for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); if (Quill.scouting && SCENES['w34' + n]) Backdrop.get('w34' + n); for (const k in P) if (own.test(k) && of(k) === n) A.sprite(k); }
+    for (const n of seas) { for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); for (const k in P) if (own.test(k) && of(k) === n) A.sprite(k); if (Quill.scouting && SCENES['w34' + n]) Backdrop.get('w34' + n); }
     for (const k in P) if (!own.test(k)) A.sprite(k);
     for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.FIRE); for (let i = 0; i < 5; i++) SeaPen.coinPic(i);
   };

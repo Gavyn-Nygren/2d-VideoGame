@@ -62,7 +62,7 @@
     name(st) { return SS.PARTS[Math.max(0, st.part)][1]; },
     // everything that shows only later, for the painters in the background
     pictures() {
-      N.pictures(['gold', 'open', 'fog', 'storm', 'belly', 'moon'], ['jaw', 'skull', 'eye', 'eye+', 'brow', ...[0, 1, 2, 3, 4].map(i => `crew${i}fear`), 'puffin!', 'fluke', 'crab0', 'crab1']);
+      N.pictures(['gold', 'open', 'fog', 'storm', 'belly', 'moon'], ['warn-hop', 'curl0-open', 'curl1-open', 'jaw', 'skull', 'eye', 'eye+', 'brow', ...[0, 1, 2, 3, 4].map(i => `crew${i}fear`), 'puffin!', 'fluke', 'crab0', 'crab1']);
     },
     backdrop() {
       const st = G.mst, t = G.clock, n = this.name(st), V = Cam.view(), was = Cam.y; if (n === 'belly') { N.belly(t, V.x); return true; }
