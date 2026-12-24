@@ -134,6 +134,13 @@ MODES.stonepuzzle = {
     }
     return best;
   },
+  // it has come down on a hero's toes: they stand beside it, or are squashed where there is no room
+  beside(s) {
+    for (const p of G.players) if (p.alive && rectHit(p, s.X, s.Y + 2, s.w * T, s.w * T - 3)) {
+      const l = p.x + p.w / 2 < s.X + s.w * 15, x = l ? s.X - p.w : s.X + s.w * T, room = !solidFor(tile(Math.floor((l ? x : x + p.w - 1) / T), Math.floor((p.y + p.h - 4) / T)), p);
+      if (room && Math.abs(x - p.x) < 20) { p.x = x; p.vx = 0; } else { FX.word('Squash!', p.x, p.y - 20, '#ffe08a', 20); kill(p); }
+    }
+  },
   stoneStep(st, dt) {
     const L = G.level;
     for (const s of st.S) {
@@ -146,7 +153,7 @@ MODES.stonepuzzle = {
       if (s.mode === 'fall') {
         s.vy = Math.min(1100, s.vy + 1900 * dt); let ny = s.Y + s.vy * dt; const row = Math.floor((ny + s.w * T) / T); let hit = false;
         for (let x = s.tx; x < s.tx + s.w; x++) { const c = tile(x, row); if ((c === '=' && s.Y + s.w * T <= row * T + 1) || solidFor(c, G.players[0])) hit = true; }
-        if (hit) { ny = (row - s.w) * T; s.ty = row - s.w; const v = s.vy; s.vy = 0; s.mode = 'rest'; s.Y = ny; this.put(s, '%'); Movers.to(s.m, s.X, s.Y); if (v > 200) { Sfx.play('sspThud', s.w > 2 ? 1.3 : 0.9); fxShake(Math.min(0.5, v / 1500)); Cam.kick(0, 8); FX.dust(s.X + s.w * 15, s.Y + s.w * T, 0, 18, 'rgba(240,206,150,0.8)'); FX.shards(s.X + s.w * 15, s.Y + s.w * T - 4, 9, ['#c4935a', '#efcf96', '#8a5a38'], 260); } this.rest(st, s); }
+        if (hit) { ny = (row - s.w) * T; s.ty = row - s.w; const v = s.vy; s.vy = 0; s.mode = 'rest'; s.Y = ny; this.put(s, '%'); Movers.to(s.m, s.X, s.Y); this.beside(s); if (v > 200) { Sfx.play('sspThud', s.w > 2 ? 1.3 : 0.9); fxShake(Math.min(0.5, v / 1500)); Cam.kick(0, 8); FX.dust(s.X + s.w * 15, s.Y + s.w * T, 0, 18, 'rgba(240,206,150,0.8)'); FX.shards(s.X + s.w * 15, s.Y + s.w * T - 4, 9, ['#c4935a', '#efcf96', '#8a5a38'], 260); } this.rest(st, s); }
         else { s.Y = ny; Movers.to(s.m, s.X, s.Y); }
         // the sphinx takes the floor and the heroes along: beside it or on top, never in it
         if (s.id === 'sphinx') for (const p of G.players) if (p.alive && rectHit(p, s.X + 2, s.Y + 2, s.w * T - 4, s.w * T - 4)) { if (p.y + p.h < s.Y + 34) { p.y = s.Y - p.h; p.vy = Math.min(p.vy, s.vy); } else { const l = p.x + p.w / 2 < s.X + s.w * 15; p.x += clamp((l ? s.X - p.w : s.X + s.w * T) - p.x, -700 * dt, 700 * dt); } }
@@ -278,9 +285,9 @@ MODES.stonepuzzle = {
       if (was < 1.0) { fxShake(0.16 + was * 0.2); if (Math.random() < dt * 26) FX.shards((140 + Math.random() * 6) * T, (F5 + 2) * T, 2, ['#c4935a', '#efcf96'], 120); }
       if (was < 1.0 && t >= 1.0) { for (let y = F5; y < F4 - 4; y++) for (let x = 140; x < 146; x++) { L.grid[y][x] = '.'; FX.shards(x * T, y * T, 2, ['#c4935a', '#efcf96', '#8a5a38'], 420); } this.bang(143 * T, 36 * T, 0.9, 190); Sfx.play('sspThud', 1.6); HUD.chapter('Whoosh!', ''); }
       if (t >= 1.0 && t < 3.2) {
-        st.spout = 1; let up = 0; for (const p of ps) { if (!p.alive) { p.respawnT = Math.min(p.respawnT, 0.05); up++; continue; } const feet = p.y + p.h, side = p.id ? 1 : -1, over = p.x + p.w > 140 * T - 4 && p.x < 146 * T + 4, cx = 143 * T + side * 27 - p.w / 2 - p.x;
+        st.spout = 1; let up = 0; for (const p of ps) { if (!p.alive) { p.respawnT = Math.min(p.respawnT, 0.05); up++; continue; } const feet = p.y + p.h, o = ps[1 - p.id], side = (o.x === p.x ? p.id : p.x > o.x) ? 1 : -1 /* (out on the side where they are: they can't get past each other in the shaft) */, over = p.x + p.w > 140 * T - 4 && p.x < 146 * T + 4, cx = 143 * T + side * 27 - p.w / 2 - p.x;
           // far down in the shaft, under ledges: the sand sweeps them up past everything first
-          if (feet > F4 * T + 6 || p.sweep) { p.sweep = (p.sweep || p.y) - 900 * dt; p.x += clamp(cx, -520 * dt, 520 * dt); p.y = p.sweep; p.vy = p.vx = 0; p.jumping = false; if (p.sweep + p.h < F4 * T - 4 && Math.abs(cx) < 8) { p.sweep = 0; p.vy = -420; } continue; }
+          if (feet > F4 * T + 6 || p.sweep) { p.sweep = (p.sweep || p.y) - 900 * dt; p.x += clamp(cx, -520 * dt, 520 * dt); p.y = p.sweep; p.vy = p.vx = 0; p.jumping = false; if (p.sweep + p.h < F4 * T - 4 && (Math.abs(cx) < 8 || p.sweep < (F5 + 5) * T)) { p.sweep = 0; p.vy = -420; } continue; }
           if (p.out && feet <= F5 * T + 4) up++;
           if (feet > F5 * T + 4 || (over && feet > F5 * T - 50)) { if (feet > F5 * T + 4) p.out = false; p.vy = Math.max(-760, Math.min(p.vy, -200) - 2600 * dt); p.jumping = false; moveX(p, clamp(cx, -420 * dt, 420 * dt), true); p.vx = 0; if (Math.abs(cx) > 40 && p.y > 36 * T) p.vy = Math.max(p.vy, -60); }
           else if (over) { p.vx = side * 270; p.vy = Math.max(p.vy, -330); if (p.vy > 60) p.vy = 60; } else if (!p.out) { p.out = true; up++; } }
