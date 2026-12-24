@@ -80,6 +80,7 @@
   }
 
   cpuBrain('kite', {
+    noIdleStop: true,   // (whoever leans, holds on or waits has nothing to press: they are not away)
     think(st, p, o, dt, info) {
       const s = info.mst, out = {}; if (!s || !p.alive || info.intro) return out;
       if (s.phase === 'won') { const D = info.L.door; if (D) cpuSeek(out, p, D.x + D.w / 2 + (p.id ? 12 : -12), 8); return out; }

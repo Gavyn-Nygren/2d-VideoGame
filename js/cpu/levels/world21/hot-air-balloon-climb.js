@@ -29,6 +29,7 @@
     if (st.mv && (d - p.vx * 0.11) * st.mv < 3) st.mv = 0; if (st.mv < 0) out.left = true; else if (st.mv > 0) out.right = true;
   }
   cpuBrain('balloon', {
+    noIdleStop: true,   // (whoever leans, holds on or waits has nothing to press: they are not away)
     think(st, p, o, dt, info) {
       const s = info.mst, out = {}; if (!s || !p.alive || info.intro) return out; const d = s.deck, ph = s.phase, go = (x, f) => walk(out, st, s, p, x, f), at = (x, m = 26) => Math.abs(rel(s, p) - x) < m, me = p.id ? 1 : -1, two = info.partnerCpu;
       if (ph === 'moored') { const E = info.L.door; cpuSeek(out, p, E.x + E.w / 2 + (p.id ? 12 : -12), 8); if (p.grounded && Math.abs(p.vx) < 5 && cpuFor(st, 'stuck', Math.abs(E.x - p.x) > 60, dt) > 0.5) out.jump = 'tap'; return out; }
@@ -54,7 +55,9 @@
       // jobs: geese first, then tears, then steering and burning. The burner only leaves the flame for the far side of two jobs
       const busy = [...s.geese.filter(g => g.st === 'sit' || (g.st === 'in' && g.t > 0.4)).map(g => ({ x: g.s * (g.r > 0.9 ? 112 : 58), goose: 1, side: g.s, late: g.peck > 1.8 })), ...tears.map(t => ({ x: t.side * BL.basket, side: t.side, late: lazy }))];
       const danger = (s.bolt && !s.bolt.hit && Math.abs(s.x - s.bolt.x) < 175); let job = null;
-      if (busy.length && !danger) { const mine = busy.filter(j => two ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : j.late || Math.abs(or - j.x) > 34); job = (first && !two ? mine.filter(() => tears.length > 1 || s.heat > (st.job !== null ? 0.35 : 0.6) || oBurn) : mine).sort((a, b) => (st.job === a.x ? -60 : 0) - (st.job === b.x ? -60 : 0) + Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
+      // (with a person: a job once begun is kept, unless they stand there too; then it is left to them for a moment)
+      const beside = j => Math.abs(or - j.x) < 34, cur = busy.find(j => j.x === st.job); if (!two) { st.skT = (st.skT || 0) - dt; if (cpuFor(st, 'share', !!cur && beside(cur) && Math.abs(o.vx) < 60, dt) > (st.shW || 0.4)) { st.skip = cur.x; st.skT = 1.2 + Math.random() * 2; st.shW = 0.25 + Math.random() * 0.8; } }
+      if (busy.length && !danger) { const mine = busy.filter(j => two ? (first ? busy.length > 1 && j.side < 0 && busy.some(k => k.side > 0) : !(busy.some(k => k.side > 0) && busy.some(k => k.side < 0)) || j.side > 0) : j.late || (!(j.x === st.skip && st.skT > 0) && (j === cur || !beside(j)))); job = (first && !two ? mine.filter(() => tears.length > 1 || s.heat > (st.job !== null ? 0.35 : 0.6) || oBurn) : mine).sort((a, b) => (st.job === a.x ? -60 : 0) - (st.job === b.x ? -60 : 0) + Math.abs(a.x - rel(s, p)) - Math.abs(b.x - rel(s, p)))[0]; }
       st.job = job ? job.x : null; if (job) { go(job.x, 8); if (!job.goose && at(job.x, 30)) out.act = true; return out; }
       const w = lean(s), over = roof(s, 150);
       if (first) {

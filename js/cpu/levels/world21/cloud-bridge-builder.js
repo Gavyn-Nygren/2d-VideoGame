@@ -31,18 +31,21 @@
   // steer in the air: what a moving lift gave it (carryVx) counts too
   const glide = (out, p, x) => { const d = x - cpuCx(p) - (p.vx + (p.carryVx || 0)) * 0.16; out.left = d < -5; out.right = d > 5; };
   // stop at x, looking right (a cloud lands where you look)
-  const stand = (out, p, x, dead = 9) => { if (Math.abs(x - cpuCx(p)) < dead + 5 && Math.abs(p.vx) < 30) { if (p.face < 0) out.right = true; } else cpuSeek(out, p, x, dead); };
-  const aimAt = (st, r) => { st.aim = r.m ? { m: r.m, dx: clamp(40, 14, r.m.w - 14) } : { x: r.x0 + (r.x1 - r.x0 > 60 ? 34 : (r.x1 - r.x0) / 2) }; };
+  // It lets go of the keys in time instead of braking with the other one, or it would shake its head at every end
+  const halt = (out, p, x, dead = 9) => { const d = x - cpuCx(p), v = p.vx; if (p.onMover && p.onMover.kind === 'ice') { cpuSeek(out, p, x, dead); return; } if (d - Math.max(0, v) * 0.055 > dead) out.right = true; else if (d - Math.min(0, v) * 0.055 < -dead - (v > 20 ? 12 : 0)) out.left = true; };
+  const stand = (out, p, x, dead = 9) => { if (Math.abs(x - cpuCx(p)) < dead + 5 && Math.abs(p.vx) < 30) { if (p.face < 0) out.right = true; } else halt(out, p, x, dead); };
+  const aimAt = (st, r) => { st.aim = r.m ? { m: r.m, dx: clamp(r.m.kind === 'ice' ? 40 : r.m.w - 38, 14, r.m.w - 14) } : { x: r.x0 + (r.x1 - r.x0 > 60 ? 34 : (r.x1 - r.x0) / 2) }; };
   const leap = (st, out) => { out.jump = 'tap'; st.hold = 0.34; };
   function climb(s, st, p, out) {
     const up = s.pads.filter(q => q.only === p.id && !q.off && q.y < cpuFeet(p) - 30 && q.y > cpuFeet(p) - 104 && Math.abs(q.x + q.w / 2 - cpuCx(p)) < 140).sort((a, b) => b.y - a.y)[0]; if (!up) return false;
     const c = up.x + up.w / 2; cpuSeek(out, p, c, Math.max(8, up.w / 2 - 22)); if (over(up, p, -6) && Math.abs(cpuCx(p) + (p.vx + (p.onMover ? p.onMover.vx : 0)) * 0.3 - c) < up.w / 2 - 4) { leap(st, out); st.aim = { m: up, dx: up.w / 2 }; } return true;
   }
   function travel(s, st, p, o, out, wait) {
+    if (p.grounded && M().low(p)) { if (!climb(s, st, p, out)) stand(out, p, cpuCx(p)); return; }
     const e = M().edge(p, 1), row = Math.floor((cpuFeet(p) - 3) / T), wc = Math.floor((p.x + p.w + 20) / T), m = p.onMover, soft = m && m.life !== undefined;
     if (!e || ('%#'.includes(tile(wc, row)) && '%#'.includes(tile(wc, row - 3)))) { if ('%#'.includes(tile(wc, row))) { if (!climb(s, st, p, out)) { stand(out, p, wc * T - 24); } } else out.right = !wait; return; }
     const r = M().reach(p, 1), run = e.x - (p.x + p.w);
-    if (wait && !(soft && m.life < 1.6)) { cpuSeek(out, p, Math.min(cpuCx(p), e.x - 40), 8); return; }
+    if (wait && !(soft && m.life < 1.6)) { halt(out, p, Math.min(cpuCx(p) + Math.max(0, p.vx) * 0.055, e.x - 40), 8); return; }
     if (!r) { stand(out, p, e.x - (m && m.kind === 'ice' ? 46 : 30)); return; }
     const dy = r.y - cpuFeet(p);
     if ((r.a <= 16 && dy > -6) || (dy >= 30 && r.a < 34)) { out.right = true; aimAt(st, r); return; }
@@ -50,6 +53,7 @@
   }
 
   cpuBrain('cloudbridge', {
+    noIdleStop: true,   // (whoever leans, holds on or waits has nothing to press: they are not away)
     think(st, p, o, dt, info) {
       const s = info.mst, out = {}; if (!s || !p.alive || info.intro) return out;
       help(s, st, p, o, dt, out);
@@ -67,10 +71,10 @@
       if (st.hold <= 0.2) st.aim = null;
       // the whale
       if (x > 169.5 * T && x < 263 * T && wh.st !== 'there') {
-        if (wh.st === 'away' || wh.st === 'rise') { cpuSeek(out, p, 169.8 * T - p.id * 40, 8); return out; }
+        if (wh.st === 'away' || wh.st === 'rise') { halt(out, p, 169.8 * T - p.id * 40, 10); return out; }
         const spotX = wh.x + (wh.st === 'wait' ? 200 : 236) + p.id * 54;
         if (p.onMover === wh) {
-          if (wh.dive === 'warn' && climb(s, st, p, out)) return out; cpuSeek(out, p, spotX, 10);
+          if (wh.dive === 'warn' && climb(s, st, p, out)) return out; halt(out, p, spotX, 14);
           if (s.geese.some(g => g.on && !(g.hit > 0) && g.x > x - 6 && g.x - x < 112)) leap(st, out), st.aim = { m: wh, dx: x - wh.x + 10 };
           return out;
         }
@@ -80,7 +84,8 @@
         }
       }
       if (x > CB.home * T) { const d = info.L.door; cpuSeek(out, p, s.done || o.x > CB.home * T ? d.x + d.w / 2 + (p.id ? 12 : -12) : (CB.home + 5) * T, 8); return out; }
-      const chase = s.front > 0, wait = !chase && lead > 210 && !(p.onMover && p.onMover.life < 1.8);
+      // (on the melting way it stays in sight too, as long as the sun is far enough behind)
+      const chase = s.front > 0, wait = lead > (chase ? 260 : 210) && !(p.onMover && p.onMover.life < 1.8) && (!chase || p.x - s.front > 300);
       travel(s, st, p, o, out, wait);
       if (cpuFor(st, 'plead', M().need(p), dt) > 2.2) cpuSay(p, 'Cloud, please!');
       return out;
