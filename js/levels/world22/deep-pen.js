@@ -137,6 +137,8 @@ const DEEP = Object.assign(Object.create(DPEN), {
   },
   // an outline of a lying rock, 2s wide, its foot at 0
   lump(x, y, s, seed, hi = 0.8) { const R = Brush.rng(seed * 7 + 1), q = [[x - s, y + s * 0.12], [x - s * R(0.92, 1.05), y - s * hi * 0.35], [x - s * R(0.5, 0.7), y - s * hi * R(0.75, 0.95)], [x - s * R(-0.1, 0.2), y - s * hi * R(0.95, 1.1)], [x + s * R(0.45, 0.65), y - s * hi * R(0.7, 0.9)], [x + s * R(0.9, 1.04), y - s * hi * 0.3], [x + s * 0.94, y + s * 0.12]]; return this.shape(q); },
+  // an outline of a loose stone, about r all round
+  stone(r, seed) { const R = Brush.rng(seed * 11 + 5), q = []; for (let i = 0; i < 8; i++) { const a = (i + R(-0.22, 0.22)) * Math.PI / 4, k = r * R(0.84, 1.06); q.push([Math.cos(a) * k, Math.sin(a) * k * 0.92]); } return this.shape(q); },
   boulder(c, x, y, s, look, seed = 1, o) { this.slab(c, this.lump(x, y, s, seed, (o && o.hi) || 0.8), look, seed, o); },
 
   /* ---------- corals ---------- */
