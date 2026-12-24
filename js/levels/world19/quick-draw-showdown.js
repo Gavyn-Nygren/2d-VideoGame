@@ -61,7 +61,10 @@ const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [1
 // the hats, from the lowest up: [felt, band]. The last one is the golden lucky hat. Painted by QDA.hat (quick-draw-art.js)
 const QD_HATS = [[['#d8b67c', '#a8453a'], ['#ece0c4', '#c07a3c'], ['#8a9a74', '#f0dca8'], ['#f0bc3c', '#a8453a']], [['#4f4c58', '#e0b23c'], ['#d2d9de', '#3f62a8'], ['#467a80', '#ece2cc'], ['#f0bc3c', '#3f62a8']]];
 // what is worn is a picture, copied: `key` names it (the previews paint on a canvas of their own)
-const qdWear = (g, key, w, h, ox, oy, paint) => { if (g === ctx) blitSprite(artSprite('qdW' + key, w, h, ox, oy, paint, 3), 0, 0); else paint(g); };
+const qdWear = (g, key, w, h, ox, oy, paint) => {
+  const sp = G.mode === 'play' && G.level && G.level.def && G.level.def.mode === 'quickdraw' ? artSprite('qdW' + key, w, h, ox, oy, paint, 3) : Quill.none; if (sp === Quill.none) { paint(g); return; } // (on a card, or not painted yet)
+  const s2 = _spriteScale * sp.k, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(sp, -sp.px / s2, -sp.py / s2, sp.width / s2, sp.height / s2); g.imageSmoothingEnabled = sm;
+};
 defineOutfitPart('duelhat', { layer: 'head', lift: 9, draw(c, o) { const g = c.g, j = o.lucky ? 3 : o.i; g.translate(0, -25.4 - 8.4 * o.i); g.rotate((o.i ? (o.i % 2 ? 0.05 : -0.05) : 0) + Math.sin(c.t * 2 + o.i) * 0.008 * o.i); qdWear(g, 'Hat' + c.id + j, 40, 24, 20, 17, q => QDA.hat(q, ...QD_HATS[c.id][j])); } });
 // a striped blanket with a hole for the head
 defineOutfitPart('poncho', { draw(c) { const g = c.g; g.transform(1, Math.sin(c.t * 2.4) * 0.02, -clamp(c.vx / 900, -0.1, 0.1), 1, 0, 0); qdWear(g, 'Poncho', 34, 20, 17, 14, q => QDA.poncho(q)); } });
