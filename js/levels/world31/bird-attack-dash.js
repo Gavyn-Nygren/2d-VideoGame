@@ -64,8 +64,14 @@
   const to = (st, s) => { st.state = s; st.t = 0; }, bto = (st, ph, o) => { Object.assign(st.bird, o); st.bird.ph = ph; st.bird.t = 0; };
   const lead = st => Math.max(st.h[0].x, st.h[1].x), rear = st => Math.min(st.h[0].x, st.h[1].x), roofR = st => (st.gold ? S.roofGold : S.roof);
   const leafUp = st => st.h[1].up > 0.07, under = (st, h) => leafUp(st) && !h.air && h.snatch <= 0 && Math.abs(h.x - st.h[1].x) < roofR(st), safe = (st, h) => !!h.hid || under(st, h);
+  // who keeps still because that is the right thing to do (hidden while she looks, or carried along) is not away yet:
+  // their time runs at half speed, and it starts again in the nest
+  function patient(st, dt) {
+    const hides = st.state === 'go' && st.bird.ph !== 'away' && [0, 1].some(q => !cpuOn(q) && safe(st, st.h[q]));
+    if (hides || st.state === 'carry') st.personT += dt * 0.5; if (st.state === 'thanks' || (st.state === 'nest' && st.t < 0.5)) st.personT = Math.max(st.personT, G.time - 4);
+  }
   function tick(st, dt) {
-    if (!st.h) return; K.track(st); st.waiting = st.state !== 'end' && K.idle(st, dt, S.idleWait); const live = G.introT <= 0 && !st.waiting;
+    if (!st.h) return; K.track(st); patient(st, dt); st.waiting = st.state !== 'end' && K.idle(st, dt, S.idleWait); const live = G.introT <= 0 && !st.waiting;
     if (!st.waiting) { st.clock += dt; st.t += dt; }
     for (let i = st.fly ? PARTS.length - 1 : 2; i >= 0; i--) if (lead(st) >= PARTS[i].x) { if (i > st.part) { st.was = st.part < 0 ? null : PARTS[st.part].scene; st.part = i; st.mix = st.was === PARTS[i].scene ? 1 : 0; st.since = 0; st.gold = false; if (i !== 3 || st.state === 'carry') HUD.chapter(PARTS[i].title, PARTS[i].sub); } break; }
     st.mix = Math.min(1, st.mix + dt * 0.6);

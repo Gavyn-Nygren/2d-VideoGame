@@ -116,7 +116,8 @@
     if (h.id === 0 && act) slash(st, h, q); if (h.id === 1 && act && q && q.k === 'rock' && h.y < L(ROCK) - 118 && !st.kite) knot(st);
     h.vx = approach(h.vx, h.hold ? 0 : dir * (h.duck ? 70 : S.run), dt * (h.air ? 1100 : 1900)); if (dir && !h.hold) h.face = dir;
     if (press && !h.air && !h.duck && !h.hold) { h.air = true; h.vy = -S.jump; Sfx.play('mowJump', h.id); FX.dust(h.x, h.y, 0, 3); }
-    let nx = h.x + h.vx * dt; nx = clamp(nx, 470, Math.max(h.x, o.x + S.leash)); if (free(o)) nx = Math.max(nx, Math.min(h.x, o.x - S.leash));
+    let nx = h.x + h.vx * dt; nx = clamp(nx, 470, Math.max(h.x, o.x + S.leash)); if (free(o) && !(h.x < W0 && h.y > WT + 30)) nx = Math.max(nx, Math.min(h.x, o.x - S.leash));
+    if (h.x >= W0 + 10) nx = Math.max(nx, W0 + 10); // (up on the wall nobody jumps down again: the grass is far below, and the hose would have to lift them once more)
     for (const g of st.c.gates) { if (g.done || g.k === 'rock') continue; const at = g.x + (g.k === 'string' ? 46 : -32); if (h.x < g.x + 50 && nx > at) { nx = Math.max(at, Math.min(h.x, at + 8)); h.vx = 0; } }
     if (!st.rockOff && h.y > rockTop(clamp(nx, ROCK - 130, ROCK + 130)) + 16 && Math.abs(nx - ROCK) < 150) { nx = h.x < ROCK ? Math.min(h.x, ROCK - 150) : Math.max(h.x, ROCK + 150); h.vx = 0; }
     for (const g of st.c.hops) if (!g.off && Math.abs(g.x - h.x) < 70 && h.y > F(g.x) - 25 && Math.abs(nx - g.x) < 27 && Math.abs(nx - g.x) < Math.abs(h.x - g.x)) { nx = g.x - Math.sign(g.x - h.x) * 27; h.vx = 0; h.block = st.clock; }
@@ -127,9 +128,10 @@
     if (gateOf(st, 'hose').done && Math.abs(h.x - JET) < 50 && h.y > WT) { h.jet = true; Sfx.play('mowWhee', h.id); FX.splash(h.x, h.y, 1.2); }
     if (st.part >= 3 && !st.sk && Math.abs(h.x - SKATE) < 46) { h.in = true; Sfx.play('mowHopIn', h.id); FX.dust(h.x, h.y, 0, 6); if (st.h[0].in && st.h[1].in) ride0(st); }
   }
-  // floating on a seed: ▲ rises, let go sinks, ◀ ▶ a little faster or slower
+  // floating on a seed: ▲ rises, let go sinks, ◀ ▶ a little faster or slower. Over the far bank it comes down whatever is pressed
+  // (who kept ▲ down flew on over the sprinklers and the hose, onto the wall, and nobody was left to cut the hose)
   function glide(st, h, dt, dir, up, down) {
-    const t = st.clock - h.flT, o = st.h[1 - h.id], mid = (h.x + o.x) / 2, air = AIR.some(x => Math.abs(h.x - x) < 95); h.spin = Math.max(0, (h.spin || 0) - dt);
+    const t = st.clock - h.flT, o = st.h[1 - h.id], mid = (h.x + o.x) / 2, air = AIR.some(x => Math.abs(h.x - x) < 95); if (h.x > LAND - 60) { up = false; down = true; } h.spin = Math.max(0, (h.spin || 0) - dt);
     h.vy += (t < 0.8 ? -760 : air && !down ? -640 : down ? S.sink * 2 : up && !h.spin ? -S.lift : S.sink) * dt; h.vy = clamp(h.vy, air ? -270 : -205, down ? 250 : 175); const v = t < 0.5 ? 40 : S.flyV + dir * 74 + clamp((mid + (h.id ? -34 : 34) - h.x) * 0.8, -60, 60); h.vx = approach(h.vx, v, dt * 420); h.x += h.vx * dt; h.y += h.vy * dt; h.air = true; h.face = 1; if (h.y < 420) { h.y = 420; h.vy = Math.max(0, h.vy); }
     if (air && st.clock - (h.puff || -9) > 0.6) { h.puff = st.clock; Sfx.play('mowGust'); }
     for (const b of st.c.bees) if (Math.abs(b.x - h.x) < 36 && Math.abs(b.y - h.y + 20) < 38 && h.inv <= 0) { h.inv = 1; h.spin = 0.7; h.vy = 150; b.hit = st.clock; st.stats.bees++; Sfx.play('mowBee'); FX.hit(b.x, b.y, { k: 0.4, col: '#ffe07a' }); K.pop(st, h.x, h.y - 90, 'Bzzt!', '#ffe07a', 26); }

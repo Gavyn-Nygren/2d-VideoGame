@@ -48,7 +48,7 @@
     ['R', 12180], ['G', 12500, 12600], ['R', 12900], ['R', 13240],
     ['H', 13860], ['R', 14180], ['G', 14520, 14710], ['H', 15020], ['R', 15300], ['H', 15540], ['G', 15860, 16050], ['R', 16380], ['H', 16690],
     ['B', 17480], ['H', 17800], ['B', 18120], ['H', 18420]];
-  const FLAGS = [240, 1330, 2360, 3180, 3960, 4600, 6080, 6820, 8060], BABY = 3420;
+  const FLAGS = [240, 1330, 2360, 3180, 3960, 4600, 6010, 6820, 8060], BABY = 3420;
   function build() {
     const c = { things: THINGS.map(([k, x, x1], i) => ({ k, x, x1, i })), sugar: [], ants: [], guards: [], insp: [], shafts: [] };
     for (const [a, b, v, f] of [[960, 1400, 78, 1], [1760, 2240, 84, -1], [2960, 3380, 82, 1], [4010, 4330, 88, -1]]) c.ants.push({ kind: 'ant', a, b, v, x: f > 0 ? a : b, face: f, pause: 0, sus: 0, fool: 0, t: K.hash(a) * 5 });
@@ -137,14 +137,14 @@
   /* ---------- who is looking ---------- */
   function antAt(q, ahead) { let x = q.x, f = q.face, p = q.pause, t = ahead; while (t > 0) { if (p > 0) { const u = Math.min(p, t); p -= u; t -= u; if (p <= 0) f = -f; continue; } const end = f > 0 ? q.b : q.a, d = Math.abs(end - x), u = Math.min(t, d / q.v); x += f * q.v * u; t -= u; if (t > 0) p = S.turn; } return { x, face: f }; }
   const eye = (st, g, ahead = 0) => { const u = (st.clock + ahead + g.ph) % S.eyePer, a = S.eyePer - S.eyeOn; return u > a ? 2 : u > a - S.eyeWarn ? 1 : 0; };                      // 2 open, 1 snorting
-  const marching = (st, s, ahead = 0) => (st.clock + ahead + s.ph) % s.per < s.dur, marchSoon = (st, s) => !marching(st, s) && marching(st, s, 1.4);
+  const marching = (st, s, ahead = 0) => (st.clock + ahead + s.ph) % s.per < s.dur * (st.gold ? 0.7 : 1), marchSoon = (st, s) => !marching(st, s) && marching(st, s, 1.4);
   const queenAt = (st, ahead = 0) => S.queenX + Math.sin((st.clock + ahead) * 0.62) * S.queenW;
   // every light that would see a crumb, `t` s from now: [from, to, whose]
   function hazards(st, t = 0) {
     const out = [], k = st.gold ? 0.62 : 1, c = st.c, x = st.cr.x;
     for (const q of c.ants) if (Math.abs(q.x - x) < 700 && q.fool <= t) { const a = antAt(q, t), m = a.x + a.face * S.ahead; out.push([m - S.light * k, m + S.light * k, q]); }
     for (const g of c.guards) if (Math.abs(g.x - x) < 500) { if (g.awake > t) out.push([g.x - S.eyeR * 1.15 * k, g.x + S.eyeR * 1.15 * k, g]); else if (eye(st, g, t) === 2) out.push([g.x - S.eyeR * k, g.x + S.eyeR * 0.6 * k, g]); }
-    for (const s of c.shafts) if (Math.abs(s.x - x) < 500 && marching(st, s, t)) out.push([s.x - S.shaftR, s.x + S.shaftR, s]);
+    for (const s of c.shafts) if (Math.abs(s.x - x) < 500 && marching(st, s, t)) out.push([s.x - S.shaftR * k, s.x + S.shaftR * k, s]);
     if (x > 6800 && x < 8060 && !st.roar) { const m = queenAt(st, t); out.push([m - S.queenR * k, m + S.queenR * k, st.queen || (st.queen = { kind: 'queen', sus: 0 })]); }
     return out;
   }
@@ -271,8 +271,8 @@
     for (const q of c.insp) if (see(q.x, 260)) { const y = F(q.x) - 14, sw = Math.sin(t * 1.4 + q.x) * 16; shade(q.x, y + 13, 50, 6); blitSprite(P().seat(), q.x, y); beam(q.x + 56, y - 84, q.x + sw, S.inspR * 0.86, F(q.x), q.sus, 0.75); antLive('soldier', q.x - 6, y - 30, 1.1, 1, 0, false); lampAt(q.x + 56, y - 84, t); mark(q.x, y - 156, q.sus); }
     for (const s of c.shafts) if (see(s.x, 160)) {
       const top = roof(s.x), y = F(s.x), on = marching(st, s), warn = marchSoon(st, s), k = raw();
-      if (warn || on) { k.lineCap = 'round'; for (const [d, w, al] of [[0, 3, 0.95], [5, 1.4, 0.6]]) { k.strokeStyle = 'rgba(244,120,72,' + al * (0.55 + 0.4 * Math.sin(t * 14)) + ')'; k.lineWidth = w; k.beginPath(); k.ellipse(s.x, y + 4, S.shaftR - d, 13 - d * 0.5, 0, 0, 6.3); k.stroke(); } if (warn) { if (st.tromp !== s || t - (st.trompT || 0) > 1.6) { st.tromp = s; st.trompT = t; Sfx.play('antheistDrum'); } text('TROMP TROMP', s.x, Math.max(top + 50, V.y + 92 * V.h / H) + Math.abs(Math.sin(t * 12)) * -6, 24, '#ffcf8a', 'center'); FX.dust(s.x + Math.sin(t * 40) * 40, top + 14, 0, 1); } }
-      if (on) { const u = ((t + s.ph) % s.per) / s.dur; for (let i = 0; i < 6; i++) { const v = u * 6.4 - i * 0.8; if (v < 0 || v > 2) continue; const yy = v < 1 ? top - 90 + (y - top + 82) * v * v : y - 8, xx = v < 1 ? s.x + (i & 1 ? 16 : -16) : s.x + (i & 1 ? 1 : -1) * (v - 1) * 54; ctx.globalAlpha = clamp(Math.min((2 - v) * 3, v * 5), 0, 1); ctx.save(); ctx.translate(xx, yy); if (v < 1) ctx.rotate(Math.PI / 2); antLive('soldier', 0, 0, 0.72, i & 1 || v < 1 ? 1 : -1, t * 18 + i, true); ctx.restore(); ctx.globalAlpha = 1; } } mark(s.x, Math.max(top + 96, V.y + 138 * V.h / H), s.sus);
+      if (warn || on) { k.lineCap = 'round'; for (const [d, w, al] of [[0, 3, 0.95], [5, 1.4, 0.6]]) { k.strokeStyle = 'rgba(244,120,72,' + al * (0.55 + 0.4 * Math.sin(t * 14)) + ')'; k.lineWidth = w; k.beginPath(); k.ellipse(s.x, y + 4, S.shaftR * (st.gold ? 0.62 : 1) - d, 13 - d * 0.5, 0, 0, 6.3); k.stroke(); } if (warn) { if (st.tromp !== s || t - (st.trompT || 0) > 1.6) { st.tromp = s; st.trompT = t; Sfx.play('antheistDrum'); } text('TROMP TROMP', s.x, Math.max(top + 50, V.y + 92 * V.h / H) + Math.abs(Math.sin(t * 12)) * -6, 24, '#ffcf8a', 'center'); FX.dust(s.x + Math.sin(t * 40) * 40, top + 14, 0, 1); } }
+      if (on) { const u = ((t + s.ph) % s.per) / (s.dur * (st.gold ? 0.7 : 1)); for (let i = 0; i < 6; i++) { const v = u * 6.4 - i * 0.8; if (v < 0 || v > 2) continue; const yy = v < 1 ? top - 90 + (y - top + 82) * v * v : y - 8, xx = v < 1 ? s.x + (i & 1 ? 16 : -16) : s.x + (i & 1 ? 1 : -1) * (v - 1) * 54; ctx.globalAlpha = clamp(Math.min((2 - v) * 3, v * 5), 0, 1); ctx.save(); ctx.translate(xx, yy); if (v < 1) ctx.rotate(Math.PI / 2); antLive('soldier', 0, 0, 0.72, i & 1 || v < 1 ? 1 : -1, t * 18 + i, true); ctx.restore(); ctx.globalAlpha = 1; } } mark(s.x, Math.max(top + 96, V.y + 138 * V.h / H), s.sus);
     }
     // lantern guards on the roof
     for (const q of c.ants) if (see(q.x, 240)) { const y = roof(q.x) + 5, lx = q.x + q.face * 56, ly = y + 66, sw = Math.sin(q.t * 4) * 3, f = q.fool > 0; if (!f) beam(lx + sw, ly + 4, q.x + q.face * S.ahead, S.light * (st.gold ? 0.62 : 1), F(q.x + q.face * S.ahead), q.sus); thread([q.x + q.face * 54, y + 32, lx + sw, ly - 18], 1.6, '#c8a878'); lampAt(lx + sw, ly, t, f); antLive('soldier', q.x, y, 1.08, q.face, q.t * 9, q.pause <= 0 && !(q.sus > 0.05), true); if (f && q.fool < S.foolT - 1.3) { ctx.globalAlpha = clamp(Math.min(q.fool, S.foolT - 1.3 - q.fool) * 3, 0, 1); text('la la la', q.x, y + 112 + Math.sin(t * 5) * 3, 22, '#e4f4cc', 'center'); ctx.globalAlpha = 1; } mark(q.x + q.face * 6, y + 114, q.sus); }

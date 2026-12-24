@@ -90,7 +90,7 @@
     for (const P of st.pl) slimeOf(st, P);
     for (const P of st.pl) snail(st, P, dt, live);
     meet(st, A, B, dt);
-    if (live) { if (c.R.rain) rain(st, dt); for (const b of st.boots) boot(st, b, dt); taxi(st, dt); }
+    if (live) { if (c.R.rain) rain(st, dt); for (const b of st.boots) boot(st, b, dt, true); taxi(st, dt); } else for (const b of st.boots) if (b.t > 0.9) boot(st, b, dt, false); // (over the line: a boot on its way comes down and goes)
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     if (live && !st.res) {
       const lead = A.x > B.x ? 0 : 1, gap = Math.abs(A.x - B.x), top = Math.max(A.x, B.x);
@@ -245,13 +245,13 @@
   }
   // ---------- the gardener's boot: a shadow, then the whole garden jumps. It lies and lands as the ground lies there
   const tilt = b => Math.atan((Y(b.x + 110) - Y(b.x - 110)) / 220);
-  function boot(st, b, dt) {
+  function boot(st, b, dt, live) {
     const top = Math.max(st.pl[0].x, st.pl[1].x);
     if (b.t < 0) { if (top > b.x - 300) { b.t = 0; K.msg(st, 'The gardener! Stay out of the shadow!', '#ffd84a', 2.2); Sfx.play('snailraceBootUp'); } return; }
     const was = b.t; b.t += dt;
     if (was < 1.7 && b.t >= 1.7) {
       Sfx.play('snailraceStomp'); fxShake(0.6); Cam.kick(0, 16); for (let k = -2; k <= 2; k++) FX.dust(b.x + k * 60, Y(b.x + k * 60) + 14, Math.sign(k), 9); rumble(0, 0.6, 0.8, 260); rumble(1, 0.6, 0.8, 260);
-      for (const P of st.pl) { if (P.taxi) continue; const d = Math.abs(P.x - b.x), h = Y(P.x) - P.y; if (d < 118) { P.flat = 1; hide(st, P, 1.15, 'SQUISH!'); P.bonk = true; P.v = 0; P.air = false; P.y = Y(P.x); st.stat.bonks[P.id]++; } else if (d < 900 && h < 40) { P.air = true; P.airT = 0; P.vy = -330 * (1 - d / 1500); } }
+      if (live) for (const P of st.pl) { if (P.taxi) continue; const d = Math.abs(P.x - b.x), h = Y(P.x) - P.y; if (d < 118) { P.flat = 1; hide(st, P, 1.15, 'SQUISH!'); P.bonk = true; P.v = 0; P.air = false; P.y = Y(P.x); st.stat.bonks[P.id]++; } else if (d < 900 && h < 40) { P.air = true; P.airT = 0; P.vy = -330 * (1 - d / 1500); } }
     }
   }
   // ---------- the bumblebee brings back a snail that has dropped out of the picture

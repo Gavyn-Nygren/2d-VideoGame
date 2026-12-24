@@ -4,7 +4,7 @@
 (() => {
   /* 31-4 Snail Race (MODES.snailrace): both players read MODES.snailrace.plan(st, id): speed, the line, nerves, what stands
      on each of the 3 paths and how far off, how much of the next stretch goes downhill, the boot.
-     SPEED: it taps toward a target under the line: Easy 64%, Normal 86%, Hard 90% of it, with a reaction lag (Easy 0.3 s,
+     SPEED: it taps toward a target under the line: Easy 60%, Normal 86%, Hard 90% of it, with a reaction lag (Easy 0.3 s,
        Normal 0.18 s, Hard 0.1 s). In a leaf boat it just paddles (Easy lazily).
      THE ROLL: at the top of a long downhill with a clear path Normal (mostly) and Hard (always) mash on purpose until the
        snail goes into its shell and rolls. Easy only does it by accident, when it gets excited and mashes a burst.
@@ -27,7 +27,7 @@
         S.think = (easy ? 0.3 : hard ? 0.1 : 0.18) * (0.7 + Math.random() * 0.6);
         // far in front it takes it easy: Easy from 40 px on (down to 40% of its speed), Normal from 200 px on (down to 82%). Hard never does
         const lead = P.x - O.x, ease = hard ? 0 : easy ? Math.min(0.6, Math.max(0, lead - 40) / 450) : Math.min(0.18, Math.max(0, lead - 200) / 1800);
-        S.want = pl.line * (easy ? 0.64 : hard ? 0.895 : 0.86) * (1 - ease);
+        S.want = pl.line * (easy ? 0.6 : hard ? 0.895 : 0.86) * (1 - ease);
         const notice = q => { if (!q) return false; const id = q.q.i === undefined ? 'd' + Math.round(q.q.x) : q.q.i; if (S.seen[id] === undefined) S.seen[id] = Math.random() > (easy ? 0.4 : hard ? 0.07 : 0.13); return S.seen[id]; };
         const reach = look + P.v * 0.35, cost = r => {
           const a = pl.near[r], g = pl.good[r]; let c = Math.abs(r - P.row) * 14;
