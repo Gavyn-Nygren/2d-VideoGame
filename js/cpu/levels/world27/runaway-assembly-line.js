@@ -67,7 +67,9 @@
   function slide(S, st, P, out, info) {
     const m = M(), s = P.on, T = m.around(st, P.x, 300), e = s.x1 - P.x, dt = info.dt; out.right = true; for (const t of T) { if (t.kind === 'btn' && !t.st && t.who === P.who && t.x - P.x < 66 && t.x - P.x > -20) { if (!(S.tap > 0)) { out.act = 'tap'; S.tap = 0.3; } } if (t.kind === 'tub' && !t.st && (t.who === 2 || t.who === P.who) && t.x - P.x > 0 && t.x - P.x < 92) out.jump = true; } if (e < 62 && s.x1 < st.c.slide.x1 - 60 && !m.near(st, P.x + 60, 20).some(q => q !== s && q.f && (q.who === 2 || q.who === P.who) && Math.abs(q.f(P.x) - P.y) < 30 && q.x0 <= s.x1 + 2)) out.jump = true;
   }
+  // (it never stops for somebody who presses nothing: the other one may only be waiting for it)
   cpuBrain('runbelt', {
+    noIdleStop: true,
     think(S, p, o, dt, info) {
       if (G.mst.H && G.mst.H[p.id].on && S.goal && G.mst.H[p.id].on === S.goal) S.goal = null;
       const out = {}, st = G.mst; if (!st.H || st.scene) return out; info.dt = dt; S.tap = (S.tap || 0) - dt; const P = st.H[p.id]; if (P.m !== 'run' || P.stun > 0) return out; if (P.on && P.on.kind === 'slope') slide(S, st, P, out, info); else run(S, st, P, out, info);

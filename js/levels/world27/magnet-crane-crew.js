@@ -35,7 +35,7 @@ const MC_DEF = Object.assign({
   act: { label: 'magnet' },
   jobs: {
     crane: { title: 'Crane', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> chain up, down', howTo: ['The magnet swings: slow down in time, or use the swing.'] },
-    magnet: { title: 'Magnet', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump', howTo: ['Ride on the magnet. The action grabs, and again lets go.'] },
+    magnet: { title: 'Magnet', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump', howTo: ['Ride on the magnet. The action grabs, and again lets go. On foot it takes you back to the magnet.'] },
   },
   tip: 'Pip drives the crane, Bo rides the magnet. Grab it, swing it, smash it!',
   signs: [{ x: 14 * T, y: 20 * T, text: 'Car on the scale,\ngate goes up', post: true, size: 15 }, { x: 62 * T, y: 20 * T, text: 'Take a run-up!', post: true }, { x: 105 * T, y: 20 * T, text: 'Hold it in the ring', post: true, size: 16 }],
@@ -54,6 +54,7 @@ Object.assign(Sfx.extra, {
   mcRoar(k = 1) { this.tone(82, 1.1, 'sawtooth', 0.1 * k, 46); this.tone(61, 1.2, 'square', 0.05 * k, 40); this.noise(1.1, { f: 340, to: 120, vol: 0.12 * k }); this.tone(330, 0.7, 'sawtooth', 0.016 * k, 150, 0.1); },
   mcNom() { for (let i = 0; i < 5; i++) { this.noise(0.09, { f: 500, to: 160, vol: 0.13 }, i * 0.2); this.tone(90, 0.1, 'square', 0.06, 56, i * 0.2); } },
   mcSpit() { this.tone(110, 0.2, 'sine', 0.12, 520); this.noise(0.16, { f: 900, to: 2200, vol: 0.1 }); },
+  mcWhistle() { this.tone(1250, 0.13, 'sine', 0.06, 2100); this.tone(1500, 0.2, 'sine', 0.06, 2500, 0.15); },
   mcHorn() { for (const f of [311, 392]) this.tone(f, 0.35, 'sawtooth', 0.03); },
   mcPower() { this.tone(55, 1.3, 'sawtooth', 0.06, 220); this.tone(110, 1.4, 'square', 0.02, 440); this.noise(0.12, { f: 2400, vol: 0.1 }, 1.2); this.tone(880, 0.6, 'triangle', 0.05, null, 1.25); },
 });
@@ -66,7 +67,7 @@ MODES.magcrane = {
 
   setup(st, L) {
     Pools.add({ x: 44 * T, y: MC.F + 14, w: 9 * T, h: 100, kind: 'goo' });
-    Object.assign(st, { part: -1, C: { x: 300, v: 0, L: 440 }, M: { x: 300, y: 500, vx: 0, vy: 0, a: 0 }, held: null, on: 0, hum: 0, B: [], T: [], n: { crash: 0, snack: 0, zap: 0 }, ring: 0, warn: 0, zaps: [], flash: 0, dark: 0, morn: 0, power: 0, plate: 0, fly: null, zapT: 0, told: {}, debris: [], boss: null, fed: 0, win: 0, side: [0, 0], blink: 0, rumbleT: 3 });
+    Object.assign(st, { part: -1, C: { x: 300, v: 0, L: 440 }, M: { x: 300, y: 500, vx: 0, vy: 0, a: 0 }, held: null, on: 0, hum: 0, B: [], T: [], n: { crash: 0, snack: 0, zap: 0 }, ring: 0, warn: 0, zaps: [], flash: 0, dark: 0, morn: 0, power: 0, plate: 0, fly: null, zapT: 0, told: {}, debris: [], boss: null, fed: 0, win: 0, side: [0, 0], blink: 0, rumbleT: 3, clock: 0, newT: 0, far: '', letGo: -9, called: -9, back: false });
     for (const [id, [x, y, w, h, kind]] of Object.entries(MC.blocks)) st.B.push({ id, x: x * T, y: y * T, w: w * T, h: h * T, c: [x, y, w, h], kind, hp: id === 'w0' ? 1 : id === 'w1' ? 2 : 3, open: 0, gone: false, shake: 0, seed: x });
     st.mm = Movers.add({ x: 252, y: 500, w: MC.MW, h: MC.MH });
     this.thing(st, 'car', 560, MC.F, { col: '#a34434', k: 0 }); this.thing(st, 'bale', 140, MC.F, { col: '#4a7472' }); this.thing(st, 'ball', 1714, MC.F); this.thing(st, 'battery', 3025, MC.F);
@@ -107,14 +108,16 @@ MODES.magcrane = {
 
   // ---------- the crane
   rider(st) { return !st.fly && st.mm.on[1]; },
-  hold(st, q) { st.held = q; q.rest = false; q.off = q.x + q.w / 2 - st.M.x; st.on = 1; st.M.vx *= 0.6; Sfx.play('mcClunk'); FX.sparks(st.M.x, st.M.y + MC.MH, 14, '#a8d8ff', null, 0, 240); hitStop(0.03); Cam.kick(0, 5); rumble(1, 0.2, 0.5, 90); rumble(0, 0.1, 0.4, 90); if (q.food) q.food = 2; },
-  drop(st, quiet) { const q = st.held; if (!q) return; st.held = null; st.on = 0; q.vx = st.M.vx * 1.08; q.vy = Math.min(st.M.vy, 60); q.thrown = 1.6; q.r = 0; if (!quiet) { Sfx.play('mcDrop'); FX.ring(q.x + q.w / 2, q.y, 40, '#a8d8ff', 4, 0.25); } },
-  reach(st) { const M = st.M; return st.T.find(q => !q.dead && !q.locked && q !== st.held && q.y - (M.y + MC.MH) < 24 && q.y - (M.y + MC.MH) > -10 && Math.abs(q.x + q.w / 2 - M.x) < (q.w + MC.MW) / 2 - 14); },
+  hold(st, q) { st.held = q; st.hum = 0; /* (or the magnet would snatch it back as it is let go) */ q.rest = false; q.off = q.x + q.w / 2 - st.M.x; st.on = 1; st.M.vx *= 0.6; Sfx.play('mcClunk'); FX.sparks(st.M.x, st.M.y + MC.MH, 14, '#a8d8ff', null, 0, 240); hitStop(0.03); Cam.kick(0, 5); rumble(1, 0.2, 0.5, 90); rumble(0, 0.1, 0.4, 90); if (q.food) q.food = 2; },
+  drop(st, quiet) { const q = st.held; if (!q) return; st.held = null; st.on = 0; st.hum = 0; q.vx = st.M.vx * 1.08; q.vy = Math.min(st.M.vy, 60); q.thrown = 1.6; q.r = 0; if (!quiet) { Sfx.play('mcDrop'); FX.ring(q.x + q.w / 2, q.y, 40, '#a8d8ff', 4, 0.25); } },
+  // what lies on top of a thing (it has to go first)
+  topOf(st, q) { let o = q; for (let i = 0; i < 6 && o; i++) { q = o; o = st.T.find(z => z !== q && !z.dead && !z.locked && z !== st.held && Math.abs(z.y + z.h - q.y) < 8 && Math.min(z.x + z.w, q.x + q.w) - Math.max(z.x, q.x) > 12); } return q; },
+  reach(st) { const M = st.M, weighed = q => !st.g1 && q.kind === 'car' && Math.abs(q.x + q.w / 2 - 960) < 60 && q.y + q.h > MC.F - 20; return st.T.find(q => !q.dead && !q.locked && q !== st.held && !weighed(q) && q.y - (M.y + MC.MH) < 24 && q.y - (M.y + MC.MH) > -10 && Math.abs(q.x + q.w / 2 - M.x) < (q.w + MC.MW) / 2 - 14); },
   crane(st, dt) {
     const p = G.players[0], b = G.players[1], C = st.C, M = st.M, i = p.input, live = !st.win && !st.fling, mv = live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, ud = live ? (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0) : 0, F = MC.F, x00 = C.x; p.pendingJump = false;
     // who works the magnet: Bo on board, else Pip
-    const act = b.pendingAct && this.rider(st) || p.pendingAct && !this.rider(st); if (p.pendingAct && this.rider(st) && live) { Sfx.play('mcHorn'); FX.ring(C.x, 80, 40, '#ffd86e', 3, 0.3); } p.pendingAct = b.pendingAct = false;
-    if (act && live) { if (st.held) this.drop(st); else { st.on = 1; st.hum = 0.7; Sfx.play('mcHum'); } } if (st.hum > 0 && !st.held) { st.hum -= dt; const q = this.reach(st); if (q) this.hold(st, q); else if (st.hum <= 0) st.on = 0; }
+    const act = b.pendingAct && this.rider(st) || p.pendingAct && !this.rider(st); if (p.pendingAct && this.rider(st) && live) { Sfx.play('mcHorn'); FX.ring(C.x, 80, 40, '#ffd86e', 3, 0.3); } if (b.pendingAct && live && !this.rider(st)) this.callBack(st); p.pendingAct = b.pendingAct = false;
+    if (act && live) { if (st.held) { this.drop(st); st.letGo = st.clock; } else if (st.clock - st.letGo > 0.5) { st.on = 1; st.hum = 0.7; Sfx.play('mcHum'); } } if (st.hum > 0 && !st.held) { st.hum -= dt; const q = this.reach(st); if (q) this.hold(st, q); else if (st.hum <= 0) st.on = 0; }
     // the cab on its rail: stops at shut gates
     C.v = approach(C.v, mv * MC.vx, (mv ? 640 : 560) * dt); let lo = 80, hi = MC.cols * T - 60; for (const q of st.B) if (!q.gone && q.kind !== 'stack') { if (q.x > C.x) hi = Math.min(hi, q.x - 40); else if (q.kind !== 'wall') lo = Math.max(lo, q.x + q.w + 40); } if (st.part >= 4) lo = Math.max(lo, MC.maw - 60); C.x += C.v * dt; if (C.x < lo || C.x > hi) { C.x = clamp(C.x, lo, hi); C.v = 0; }
     const dL = ud * MC.winch * dt; C.L = clamp(C.L + dL, 44, F - MC.RY); if (ud) st.wind = (st.wind || 0) + ud * dt * 8;
@@ -157,6 +160,8 @@ MODES.magcrane = {
     if (this.rider(st)) { st.keep = st.M.vx; st.keepT = 1; } else if (st.keepT > 0 && !b.grounded && !st.fly) { st.keepT -= dt; moveX(b, st.keep * dt * 0.92, true); } else st.keepT = 0;
     if (st.fly) { b.vx = b.vy = 0; b.pendingJump = false; }
   },
+  // Bo on foot whistles, and a bubble takes them back to the magnet: nobody is left behind a stack
+  callBack(st) { const b = G.players[1]; if (st.fly || st.zapT > 0 || st.clock - st.called < 1.2) return; st.called = st.clock; Sfx.play('mcWhistle'); st.fly = { t: 0, x: b.x, y: b.y }; b.grounded = false; b.onMover = null; },
   // Bo comes back to the magnet in a bubble
   bring(st, word, x = null, y = null) { const b = G.players[1]; if (st.fly) return; G.falls++; if (word) FX.word(word, b.x + 11, b.y - 26, '#ffe7a8', 26); st.fly = { t: 0, x: x === null ? b.x : x, y: y === null ? b.y : y }; Sfx.play('respawn'); },
   step(dt) {
@@ -170,6 +175,8 @@ MODES.magcrane = {
     st.flash = Math.max(0, st.flash - dt * 2.6); P27.flash = st.flash; st.zaps = st.zaps.filter(z => (z.t += dt) < 0.32); for (const q of st.B) { q.shake = Math.max(0, q.shake - dt); if (q.opening && q.open < 1) { q.open = Math.min(1, q.open + dt * 1.1); if (q.open > 0.75 && !q.gone) this.clearBlock(st, q); } }
     for (const d of st.debris) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.va * dt; const half = Math.abs(Math.sin(d.a)) * 50 + Math.abs(Math.cos(d.a)) * 24; if (d.y > MC.F - half) { d.y = MC.F - half; d.a += (Math.round(d.a / 3.1416) * 3.1416 - d.a) * Math.min(1, dt * 7); if (d.vy > 0) { d.vy *= -0.34; d.vx *= 0.6; d.va *= 0.5; if (d.vy < -60) FX.dust(d.x, MC.F, 0, 3, 'rgba(160,166,186,0.6)'); } } } st.debris = st.debris.filter(d => d.t < 3.4);
     st.rumbleT -= dt; if (st.rumbleT < 0 && !st.win) { st.rumbleT = 5 + (G.tickN % 5); Sfx.play('mcThunder', 0.25); }
+    // how long since the crew last got any further
+    st.clock += dt; const far = [st.part, st.B.filter(q => q.gone).length, st.ring, st.fed, st.g1 ? 1 : 0, st.power ? 1 : 0].join(); if (far !== st.far) { st.far = far; st.newT = st.clock; }
     this.story(st, dt);
   },
   zapBo(st, x, y0) { const b = G.players[1]; st.zapT = 0.9; st.n.zap++; G.falls++; st.zaps.push({ x0: x, y0, x1: b.x + 11, y1: b.y + 8, t: 0, s: G.tickN }); Sfx.play('mcZapped'); FX.sparks(b.x + 11, b.y + 10, 26, '#cfe2ff', null, 0, 380); FX.word('Bzzzt!', b.x + 11, b.y - 30, '#cfe2ff', 26); b.vy = -330; b.grounded = false; b.onMover = null; b.offT = 0.2; hitStop(0.06); rumble(1, 0.9, 0.9, 300); },
@@ -318,10 +325,34 @@ MODES.magcrane = {
   },
   hud() {
     const st = G.mst, n = st.told; HUD.count(0, c => PICKUP_ART.bolt(c, 0), Pickups.got, Pickups.total); if (st.part === 2) HUD.count(1, () => blitSprite(IW.sp('hudBat', 20, 24, 10, 12, c => { c.scale(0.22, 0.22); c.translate(-36, -36); P27.battery(c, 72, 72); }, 3), 0, 0), st.ring, 3); else if (st.part === 4) HUD.count(1, () => blitSprite(IW.sp('hudGas', 20, 24, 10, 12, c => { c.scale(0.33, 0.33); c.translate(-23, -29); P27.gas(c, 46, 58); }, 3), 0, 0), st.fed, 3); if (G.mode !== 'play' || st.win) return;
-    const once = (k, id, f, lim = 420) => { if ((n[k] || 0) < lim) { n[k] = (n[k] || 0) + 1; f(); } }, w = this.rider(st) ? 1 : 0, q = this.reach(st), M = st.M; if (G.time < 6) { once('drive', 0, () => HUD.prompt(0, ['left', 'right'], 'Drive')); }
-    if (!st.held && q) once('grab', w, () => HUD.prompt(w, 'act', 'Grab'), 700); else if (!st.held && st.part === 0 && Math.abs(M.x - st.T[0].x - 66) < 70 && M.y < 500) once('low', 0, () => HUD.prompt(0, 'down', 'Lower'));
-    if (st.held && st.part === 0 && Math.abs(M.x - 960) < 60) once('let', w, () => HUD.prompt(w, 'act', 'Let go'), 500); if (st.inRing && w) once('hop', 1, () => HUD.prompt(1, 'jump', 'Hop off!'), 500); if (st.part === 4 && st.held && st.held.kind === 'gas' && M.x < MC.maw + 160) once('fling', w, () => HUD.prompt(w, 'act', 'Let go'), 500);
-    if (st.part === 0 && !st.held && !st.plate) HUD.point(st.T[0].x + 66, st.T[0].y - 20, {}); if (st.ring >= 3 && !st.power) HUD.point(MC.socket, MC.F - 60, {}); if (st.part === 3 && st.held && st.held.food) once('feed', w, () => HUD.prompt(w, 'act', 'Drop it in its way'), 500);
+    // the hints of a job stop after a while, and come back when the crew gets no further
+    const once = (k, id, f, lim = 420) => { if ((n[k] || 0) < lim || st.clock - st.newT > 9) { n[k] = (n[k] || 0) + 1; f(); } }, w = this.rider(st) ? 1 : 0, M = st.M, h = st.held;
+    const say = (k, id, key, text, lim) => once(k, id, () => HUD.prompt(id, key, text), lim), at = (x, y, o = {}) => HUD.point(x, y, o);
+    if (G.time < 6) say('drive', 0, ['left', 'right'], 'Drive');
+    if (!w && !st.fly && !(st.part === 2 && (st.inRing || st.warn > 0))) { this.hopOn(st, say, at); return; }
+    // to a thing: over it, down, grab; or with it to a place: down, let go
+    const fetch = z => { const q = this.topOf(st, z), x = q.x + q.w / 2, d = Math.abs(M.x - x); at(x, q.y - 20); if (this.reach(st)) say('grab', w, 'act', 'Grab', 700); else if (d < 70 && M.y < q.y - MC.MH - 20) say('low', 0, 'down', 'Lower'); else if (d < 170 && M.y > q.y - MC.MH + 6) say('high', 0, 'up', 'Higher', 200); };
+    const put = (x, low) => { at(x, MC.F - 70); if (Math.abs(M.x - x) >= 50 && M.y > low + 30) say('off', 0, 'up', 'Lift it'); else if (Math.abs(M.x - x) < 50) { if (M.y < low) say('low2', 0, 'down', 'Lower'); else say('let', w, 'act', 'Let go', 500); } };
+    const find = k => st.T.find(q => q.kind === k && !q.dead && !q.locked);
+    if (st.part === 0) { if (!st.g1) { if (!h) { if (!st.plate) fetch(st.T[0]); } else if (h === st.T[0]) put(960, 440); else say('no', w, 'act', 'Let go'); } }
+    else if (st.part === 1) {
+      const ball = find('ball'), wall = st.B.find(b => b.kind !== 'gate' && b.kind !== 'stack' && !b.gone);
+      if (h && h !== ball) say('no', w, 'act', 'Let go'); else if (ball && !h) fetch(ball);
+      else if (ball && wall) { if (st.C.x > wall.x - 170 && Math.abs(M.vx) < 120) st.back = true; else if (st.C.x < wall.x - 330) st.back = false; at(wall.x + wall.w / 2, 300); if (st.back) say('back', 0, 'left', 'Back for a run-up', 600); else say('run', 0, 'right', 'Full speed!', 600); }
+    } else if (st.part === 2 && !st.power) {
+      const bat = find('battery'), R = MC.rings[st.ring]; if (h && h !== bat) say('no', w, 'act', 'Let go'); else if (bat && !h) fetch(bat);
+      else if (bat && R) { at(R[0], R[1] - 70); if (st.inRing) { if (w) say('hop', 1, 'jump', 'Hop off!', 500); } else if (Math.abs(M.x - R[0]) < 90) { const d = bat.y + bat.h / 2 - R[1]; if (d < -30) say('rlow', 0, 'down', 'Lower'); else if (d > 30) say('rhigh', 0, 'up', 'Higher'); } } else if (bat) put(MC.socket, 420);
+    } else if (st.part === 3) {
+      const run = MC.runs.find(q => M.x > q[0] - 420 && M.x < q[1]); if (h && h.food) say('feed', w, 'act', 'Drop it in its way', 500);
+      if (run && M.y > run[3] + 26 && run[2]) say('up' + run[0], 0, 'up', 'Up, over it!', 150); else if (run && !run[2] && M.y < run[3] - 26) say('dn' + run[0], 0, 'down', 'Down, under it!', 150); else say('go', 0, 'right', 'Go!', 200);
+    } else if (st.part === 4) {
+      const gas = find('gas'); if (h && h !== gas) say('no', w, 'act', 'Let go'); else if (gas && !h && gas.rest) fetch(gas); else if (gas && h) { at(MC.maw + 40, MC.F - 420); if (M.y > 440) say('lift', 0, 'up', 'Higher'); else if (M.x < MC.maw + 140) say('fling', w, 'act', 'Let go', 500); else say('mouth', 0, 'left', 'To its mouth', 300); }
+    }
+  },
+  // Bo is on foot: up onto the magnet if it is near, or a whistle for the bubble
+  hopOn(st, say, at) {
+    const M = st.M, b = G.players[1], x = b.x + 11, feet = b.y + PH; at(Math.abs(M.vx) > 140 ? st.C.x : M.x, M.y - 14, { col: PCOL[1] });
+    if (Math.abs(M.x - x) < 115 && M.y > feet - 100 && M.y < feet + 60) say('hopon', 1, 'jump', 'Hop on!', 500); else if (b.grounded) say('call', 1, 'act', 'Back to the magnet', 500);
   },
   test: { MC },
 };

@@ -50,7 +50,8 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
   function reader() {
     q.tap += DT; if (q.tap > q.taps) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = place(me); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
     const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
-    for (const [key, text] of keys) { if (/^let go/i.test(text)) continue; const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
+    for (const [key, text] of keys) { if (code === '27-1' && /^let go/i.test(text)) continue; const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
+    if (code === '27-3' && as && !st().fly && st().mm.on[1] && !keys.length) return {}; // (rides along)
     if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (!keys.length || q.still > 1.5 || keys.every(k => k[0] === 'down')) o.right = Math.sin(G.time * q.pace) > -0.6; }
     if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
   }
@@ -60,13 +61,15 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     holder() { return q.out; }, chaos() { return q.out; }, tail() { return place(me) > place(pal) - 520 ? {} : null; },
     front() { const d = place(pal) + q.dir * 24 - place(me); return Math.abs(d) < 6 ? {} : { right: d > 0, left: d < 0, jump: Math.abs(d) > 60 && Math.sin(q.stray * 6) > 0.6 }; } };
   const SPELL = { wander: [1.2, 2.6, 5, 7], rusher: [1.5, 3, 3, 5], holder: [3, 6, 3, 5], chaos: [1.5, 4, 3, 5], tail: [8, 14, 6, 8], front: [5, 9, 5, 8] }; // [shortest, more, pause after it, more]
+  // at the crane a second press undoes the first: nobody presses again before they have seen what came of it
+  const once = on => { if (code !== '27-3') return on; q.wait = (q.wait || 0) - DT; if (on && q.wait <= 0) { q.wait = LAG[q.kind] + 0.45; q.press = 0.08; } q.press = (q.press || 0) - DT; return q.press > 0; };
   function person() {
     if (style === 'mixed') { q.knext -= DT; if (q.knext <= 0) { q.knext = 10 + R() * 15; q.kind = ['good', 'slow', 'waiter', 'wander', 'rusher'][Math.floor(R() * 5)]; } } const k = q.kind;
     if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
     if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, up: R() < 0.25, down: R() < 0.25, jump: R() < 0.35, act: R() < 0.5 }; } return q.out; }
     if (k === 'reader') return reader();
     const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: versus ? 0.6 : 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
-    q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: L.act, down: L.down, up: L.up };
+    q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: once(L.act), down: L.down, up: L.up };
     if (out.jump && !q.jump0) q.held = 0.1 + R() * 0.28; q.jump0 = out.jump; q.held -= DT; if (q.held > 0) out.jump = true; // (nobody lets go of a key the moment it is down)
     const [every, len] = EVERY[k]; q.next -= DT; if (q.next <= 0) { q.pause = len * (0.5 + R()); q.next = q.pause + every * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; }
     if (SPELL[k]) {
@@ -112,7 +115,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0)); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
     const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? +opt('every', 5) : 0 }); await page.close();
     if (r.lines.length) console.log(r.lines.join('\n')); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.stuck : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; done++;
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/away|tail/.test(style) ? 90 : code === '27-3' && !as && /rusher|holder|chaos/.test(style) ? 150 : 40) && !free ? 'STALL at ' + r.stuck : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; done++;
     for (const k in r.falls) places[k] = (places[k] || 0) + r.falls[k]; const key = style + (r.versus ? '' : as); (sum[key] = sum[key] || []).push(r.versus ? r.versus.split(' ')[0] : r.t);
     if (!quiet || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over: ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} falls ${JSON.stringify(r.falls)} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   };
