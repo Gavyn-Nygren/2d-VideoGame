@@ -38,9 +38,11 @@ const FF_LAND = Land.make(FF.cols, FF.rows, m => {
 });
 // red rock, and the walls behind it (js/terrain.js loads after the levels, so this waits for the first setup)
 FF.rock = () => {
-  TERRAINS.canyon = { body: 'rock', col: '#b8603f', col2: '#8d4230', deep: '#35171f', stone: '#dd8f5e', top: 'sand', grass: '#eeb27a', grass2: '#c87a4c', flowers: [], under: 'roots' };
-  TERRAINS.canyonback = { body: 'rock', col: '#7c3f35', col2: '#5f2c2b', deep: '#2a1420', stone: '#9a5744', top: 'none', grass: '#8a4a3a', grass2: '#6a3430', flowers: [], under: '' };
-  TERRAINS.mineback = { body: 'rock', col: '#4b3542', col2: '#382634', deep: '#171020', stone: '#6a4b55', top: 'none', grass: '#5a4048', grass2: '#46303a', flowers: [], under: '' };
+  // one pile of beds through the whole mountain: rust, cream, plum and orange, with thin bands of chalk and iron between them
+  const bands = [['#f0cf9c', 9, 118, 0.62], ['#6e2f30', 5, 40, 0.5], ['#e8a868', 14, 150, 0.4], ['#f4dcb0', 5, 34, 0.6], ['#59262c', 11, 170, 0.42], ['#d98a52', 20, 128, 0.34]];
+  TERRAINS.canyon = { body: 'rock', cut: 'gorge', rim: 'gorge', pure: true, col: '#ab5a3c', col2: '#83402f', deep: '#331720', stone: '#d9935f', top: 'sand', grass: '#e9b57c', grass2: '#b8744a', flowers: [], under: '', cutting: { B: 52, W: 78, big: 250, fold: 0.34, seed: 5, tints: ['#cf8450', '#8c3f35', '#d9a26c'], bands } };
+  TERRAINS.canyonback = { body: 'rock', cut: 'gorge', pure: true, col: '#8f5146', col2: '#6d3a37', deep: '#3a1d29', stone: '#b0705a', top: 'none', grass: '#8a4a3a', grass2: '#6a3430', flowers: [], under: '', cutting: { B: 52, W: 78, big: 300, fold: 0.6, seed: 5, contrast: 0.92, tints: ['#7b4138', '#5a2c31', '#8a5444'], bands: bands.map(([c, h, s, a]) => [hexOf(qMix(c, '#4a2430', 0.42)), h, s, a * 0.62]) } };
+  TERRAINS.mineback = { body: 'rock', cut: 'gorge', pure: true, col: '#5d4452', col2: '#44303e', deep: '#1b1322', stone: '#7d5f68', top: 'none', grass: '#5a4048', grass2: '#46303a', flowers: [], under: '', cutting: { B: 60, W: 62, big: 210, fold: 0.8, seed: 9, contrast: 1, tints: ['#4c3645', '#3a2937', '#5e4549'], bands: [['#8a6470', 7, 210, 0.3], ['#241828', 9, 160, 0.4]] } };
   TERRAIN_BACKS.c = 'canyonback'; TERRAIN_BACKS.k = 'mineback';
 };
 
