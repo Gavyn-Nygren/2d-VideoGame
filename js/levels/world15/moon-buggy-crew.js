@@ -123,7 +123,7 @@ MODES.buggy = {
   // ---------- the course as things in the world
   land(C) {
     if (this._land) return this._land;
-    return (this._land = Crag.make({ key: 'mbug', floors: C.F, rocks: C.Q, step: 18, wob: 0, zoom: 1.12, seed: 31, soft: 11, pal: (x, y) => MBUGart.pal(x, y, C), grow: MBUGart.grow(C) }));
+    return (this._land = Crag.make({ key: 'mbug', floors: C.F, rocks: C.Q, step: 18, wob: 0, zoom: 1.12, seed: 31, soft: 11, pal: (x, y) => MOONland.pal(x, y, C), grow: MOONland.grows(C) }));
   },
   course() { return this._C || (this._C = mbugCourse()); },
   setup(st) {
