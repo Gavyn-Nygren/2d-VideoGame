@@ -304,12 +304,14 @@
     r.rx1 = r.safeX;
     // the strong hero comes out on the bus's side of the gap, so nobody is ever cut off from it
     if (r.job === 'lift' && !st.bus.held) { const g = apart(st, r.x), back = g && segAt(st, st.bus.x < g.a ? g.a - 24 : g.b + 24); if (back) r.rx1 = st.bus.x < g.a ? Math.max(back.x0 + 20, g.a - 40) : Math.min(back.x1 - 20, g.b + 40); }
+    // and the stretchy one on the side where they are needed next (a slab that fell behind them could shut them off for good)
+    if (r.job === 'str') { const g = gaps(st).find(q => r.rx0 > q.a - 12 && r.rx0 < q.b + 12), to = g && plan(st).str, left = to && to.x <= g.a, back = to && (left || to.x >= g.b) && segAt(st, left ? g.a - 24 : g.b + 24); if (back) r.rx1 = left ? Math.max(back.x0 + 20, g.a - 40) : Math.min(back.x1 - 20, g.b + 40); }
     Sfx.play('shrunkSquee'); Sfx.play('cityBoing', 0.8);
     K.pop(st, r.x, GY + 40, 'Gotcha!', K.PCOL[st.str], 26);
     goldCheck(st);
   }
   // the gap nearest to x that lies between x and the bus (x may be right over it)
-  function apart(st, x) { const b = st.bus.x, gs = gaps(st).filter(g => (b < x ? g.a > b && g.a < x : g.b < b && g.b > x)); return gs.length ? (b < x ? gs[gs.length - 1] : gs[0]) : null; }
+  function apart(st, x) { const b = st.bus.x, gs = gaps(st).filter(g => { const m = (g.a + g.b) / 2; return b < x ? m > b && g.a < x : m < b && g.b > x; }); return gs.length ? (b < x ? gs[gs.length - 1] : gs[0]) : null; }
   function rescueStep(st, r, dt) {
     r.rt += dt;
     const u = clamp(r.rt / S.rescueT, 0, 1);
@@ -348,6 +350,9 @@
     else {
       // a bus left on a slab that crumbles falls: the rubber arm drags it back
       if (!segAt(st, b.x)) { b.x = T.safeX; st.stats.slips++; K.pop(st, b.x, GY - 90, 'Saved the bus!', K.PCOL[st.str], 22); }
+      // (and one that is left with a wheel over the edge rolls back until it stands on the road)
+      const road = x => st.c.segs.find(q => !q.gone && x >= q.x0 && x <= q.x1), w = S.busW / 2 - 16, on = segAt(st, b.x);
+      if (on && !(road(b.x - w) && road(b.x + w)) && on.x1 - on.x0 > 2 * w + 8) b.x = approach(b.x, clamp(b.x, on.x0 + w + 4, on.x1 - w - 4), 160 * dt);
     }
   }
   function badges(st) {
