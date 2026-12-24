@@ -78,6 +78,8 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
   for (const k in KEYS) key[k] = { on: false, t: 9, want: false, wt: 0, delay: 0 };
   const bugs = [], said = [], log = [], pics = [], off = [0, 0], best = [-1e9, -1e9];
   let now = performance.now() + 1e6, t = 0, still = 0, longest = 0, at = '', m0 = '', flips = [], lastDir = 0, twitch = 0, last = 0, play = 0;
+  const falls = {};
+  let fell = 0;
   const bug = s => { if (!bugs.includes(s)) bugs.push(s); };
   const think = () => {
     const info = cpuInfo(H);
@@ -178,6 +180,12 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     if (!(G.introT > 0)) play += 1 / 60;
     if (G.mode !== 'play') break;
     if (n % 1200 === 0) await new Promise(r => setTimeout(r, 0));
+    // where they fell again and again (14-1 starts them at the last flag each time)
+    if (code === '14-1' && G.mst.falls > fell) {
+      fell = G.mst.falls;
+      const x = Math.round(Math.min(G.mst.H[0].x, G.mst.H[1].x) / 200) * 200;
+      falls[x] = (falls[x] || 0) + 1;
+    }
     // ---- is anything wrong?
     let on = false;
     const m1 = mark(), V = Cam.view();
@@ -245,7 +253,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
   for (const e of CPU.errs) bug('brain error ' + e);
   const r = G.results[i] || {};
   return {
-    bugs, said: [...new Set(said)], log, pics, twitch, time: t, longest: longest.toFixed(0) + ' s (' + at + ')',
+    falls: Object.entries(falls).filter(([, n]) => n > 2).map(([x, n]) => `${n} falls near ${x}`).join(', '), bugs, said: [...new Set(said)], log, pics, twitch, time: t, longest: longest.toFixed(0) + ' s (' + at + ')',
     end: r.kind === 'versus' ? `${['Pip', 'Bo'][r.winner] || 'nobody'} wins ${r.rounds.join('-')}` : r.time ? `cleared in ${r.time.toFixed(0)} s, ${r.medal ? ['no medal', 'Bronze', 'Silver', 'Gold'][r.medal.tier] : ''} ${JSON.stringify(r.stats)}` : 'did not end',
   };
 }
@@ -278,7 +286,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     n++;
     if (bugs.length) bad++;
     if (+opt('trace', 0) || bugs.length) console.log(r.log.join('\n'));
-    console.log(`${bugs.length ? 'BUG  ' : 'clean'} ${code} person is ${who.padEnd(3)} ${style.padEnd(6)} s${seed}  ${r.end}  longest wait ${r.longest}, turns ${r.twitch}, says ${r.said.join(' | ')}  [${((Date.now() - w) / 1000).toFixed(0)} s]${bugs.map(x => '\n      ! ' + x).join('')}`);
+    console.log(`${bugs.length ? 'BUG  ' : 'clean'} ${code} person is ${who.padEnd(3)} ${style.padEnd(6)} s${seed}  ${r.end}  longest wait ${r.longest}, turns ${r.twitch}, says ${r.said.join(' | ')}${r.falls ? ', ' + r.falls : ''}  [${((Date.now() - w) / 1000).toFixed(0)} s]${bugs.map(x => '\n      ! ' + x).join('')}`);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
       r.pics.forEach((d, k) => fs.writeFileSync(path.join(shots, `${code}-${who}-${style}-${seed}-${String(k).padStart(2, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')));
