@@ -96,7 +96,7 @@ const CragLand = {
     const id = this.id(cx, cy, sharp), M = Crag.cache; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); return q; }
     let cv = null; if (M.size >= Crag.max) { const k = M.keys().next().value; cv = M.get(k).cv; M.delete(k); }
     q = { cv: cv || document.createElement('canvas'), fresh: true }; const CH = Crag.CH, n = Math.round((CH + 2) * sharp); q.cv.width = q.cv.height = n;
-    const c = q.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); q.empty = !this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp);
+    const c = q.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); q.empty = !this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp); Pictures.still(q.cv);
     M.set(id, q); return q;
   },
   paint(c, X, Y, S, sharp) {

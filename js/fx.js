@@ -104,7 +104,7 @@ function softPuff(col) {
   if (_softs.size > 60) _softs.clear();
   s = document.createElement('canvas'); s.width = s.height = 48; const c = s.getContext('2d'), rgba = a => { const m = /rgba?\(([^)]+)\)/.exec(col), p = m ? m[1].split(',').map(Number) : [...(hexRgb(col) || [255, 255, 255]), 1]; return `rgba(${p[0]},${p[1]},${p[2]},${(p[3] === undefined ? 1 : p[3]) * a})`; };
   const g = c.createRadialGradient(21, 19, 2, 24, 24, 23); g.addColorStop(0, rgba(1)); g.addColorStop(0.55, rgba(0.72)); g.addColorStop(0.85, rgba(0.2)); g.addColorStop(1, rgba(0)); c.fillStyle = g; c.fillRect(0, 0, 48, 48);
-  _softs.set(col, s); return s;
+  _softs.set(col, Pictures.still(s)); return s;
 }
 // a word whose place is in the picture, or just outside it, stays in the picture as a whole (ctx.font is set); once its place is
 // more than half a word outside, it slides out

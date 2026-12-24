@@ -36,7 +36,7 @@ const Slope = {
     for (let x = X0 - P; x <= X1 + P; x += 8) { const y = f(clamp(x, q.x0, q.x1)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
     lo = Math.floor(lo - 46); hi = Math.ceil(hi + q.depth);
     p.cv.width = Math.ceil((this.CW + 2) * sharp); p.cv.height = Math.ceil((hi - lo) * sharp); Object.assign(p, { q, sharp, x: X0, y: lo });
-    const c = p.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -X0 * sharp, -lo * sharp); this.paint(c, q, X0 - P, X1 + P, lo, hi); this.map.set(id, p); return p;
+    const c = p.cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -X0 * sharp, -lo * sharp); this.paint(c, q, X0 - P, X1 + P, lo, hi); Pictures.still(p.cv); this.map.set(id, p); return p;
   },
   paint(c, q, a, b, lo, hi) {
     const t = q.t, f = q.f, L = Math.max(a, q.x0, q.from), R = Math.min(b, q.x1, q.to), openL = q.x0 > a, openR = q.x1 < b; if (R <= L) return;

@@ -55,7 +55,7 @@ const Backdrop = {
       const w = Math.round(W * (L.w || 1.5)), up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
       let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); const R = Brush.rng(101 + i * 37); L.paint(c, w, H, R, (x, half, fn) => Brush.wrap(w, x, half, fn, R)); });
       if (L.blur) cv = Brush.blur(cv, L.blur * res);
-      return { L, w, cv };
+      return { L, w, cv: Pictures.still(cv) };
     };
     for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { yield; out.push(mk(list[i], i + n)); }
   },

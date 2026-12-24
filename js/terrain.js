@@ -136,7 +136,7 @@ const Terra = {
     ch.empty = false; ch.steps = back ? this.paintBack(c, X0, Y0, sharp) : this.paint(c, X0, Y0, t, sharp);
     return ch;
   },
-  finish(ch) { ch.steps = ch.level = null; if (this.job === ch) this.job = null; this.keep(ch); return ch; },
+  finish(ch) { Pictures.still(ch.cv); ch.steps = ch.level = null; if (this.job === ch) this.job = null; this.keep(ch); return ch; },
   keep(ch) {
     const old = this.map.get(ch.id); if (old) { this.map.delete(ch.id); this.drop(old); }
     if (ch.cv) this.painted++;
@@ -152,6 +152,7 @@ const Terra = {
       const m = ctx.getTransform(), k = m.a / ch.sharp, P = this.PAD * ch.sharp, sm = ctx.imageSmoothingEnabled;
       // (neighbours overlap by the same pixels, clipped to 3 px past the piece except where grass or roots stick out)
       if (Math.abs(k - 1) < 1e-4) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(ch.cv, Math.round(m.a * ch.x + m.e), Math.round(m.d * ch.y + m.f)); ctx.setTransform(m); }
+      // ('high' stays on for whatever is drawn after the ground this frame: finer small pictures, and js/pictures.js keeps it cheap)
       else { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(ch.cv, ch.x, ch.y, ch.cv.width / ch.sharp, ch.cv.height / ch.sharp); }
       ctx.imageSmoothingEnabled = sm;
     }
@@ -413,7 +414,7 @@ const Terra = {
     }
   },
 };
-KEPT.push(() => { Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
+KEPT.push(() => { for (const ch of Terra.map.values()) Pictures.free(ch.cv); Terra.map.clear(); Terra.painted = 0; Terra.job = null; Terra._spare = []; });
 // '#rrggbb' of any colour mixCol / shade / tint gave (they return 'rgb(r,g,b)')
 function hexOf(c) { if (c[0] === '#') return c; const m = /(\d+)[^\d]+(\d+)[^\d]+(\d+)/.exec(c); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : '#808080'; }
 // mixes that give '#rrggbb' back, so they can be mixed again

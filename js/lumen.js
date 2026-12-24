@@ -108,13 +108,13 @@ const Lumen = {
   mark(auto) {
     if (!this._live || (auto && this._ownBack === G.level)) return;
     this._auto = !!auto;
-    const gl = this.gl, b = this.bcv, w = canvas.width, h = canvas.height;
+    const b = this.bcv, w = canvas.width, h = canvas.height;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
-    if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(b, 0, 0); }
-    if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
-    this.bctx.globalCompositeOperation = 'copy'; this.bctx.drawImage(canvas, 0, 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tB);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    // (the first backdrop comes back from the graphics chip, where it was sent; a copy of it on this side is only kept until
+    // the shaders have proved that they run here: it would cost another whole picture every frame)
+    if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; if (this.proved) { this.size(); this.run('copy', null, { S: this.tB }, {}); } ctx.drawImage(this.proved ? this.cv : b, 0, 0); }
+    if (!this.proved) { if (b.width !== w || b.height !== h) { b.width = w; b.height = h; } this.bctx.globalCompositeOperation = 'copy'; this.bctx.drawImage(canvas, 0, 0); }
+    this.send(this.tB);
     ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h);
     ctx.restore();
     this.marked = true;
@@ -141,9 +141,9 @@ const Lumen = {
     // (by the game's clock when more of it went by than one picture: a run in the tools draws only now and then)
     const gone = G.clock - this._flashT, f = Math.max(0, this._flash - (gone > (dt || 0) * 1.5 ? (gone - (dt || 0)) * 3.2 : 0)); this._flash = Math.max(0, f - (dt || 0) * 3.2); this._flashT = G.clock;
     let ok = true;
-    try { this.pass(this.now(), f); } catch (e) { this.dead = true; ok = false; console.warn('Lighting is off:', e); }
+    try { this.pass(this.now(), f); if (!this.proved) { this.proved = true; this.bcv.width = this.bcv.height = 1; } } catch (e) { this.dead = true; ok = false; console.warn('Lighting is off:', e); }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
-    if (!ok) { if (this.marked) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(this.bcv, 0, 0); } ctx.restore(); return false; }
+    if (!ok) { if (this.marked && !this.proved) { ctx.globalCompositeOperation = 'destination-over'; ctx.drawImage(this.bcv, 0, 0); } ctx.restore(); return false; }
     ctx.globalCompositeOperation = 'copy';
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.cv, 0, 0); ctx.imageSmoothingEnabled = sm; ctx.restore();
@@ -162,7 +162,7 @@ const Lumen = {
     this.soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; this.cv = null; this.P = null; this._live = false; });
-    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.size = '';
+    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.proved = false; this.up = new Map();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.bcv = document.createElement('canvas'); this.bctx = this.bcv.getContext('2d');
     gl.bindVertexArray(gl.createVertexArray());
@@ -170,6 +170,13 @@ const Lumen = {
     this.tS = tex(); this.tB = tex();
     return true;
   },
+  // the game's picture -> a texture (its memory is asked for once, not every frame)
+  send(t) {
+    const gl = this.gl, k = canvas.width + 'x' + canvas.height; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    if (this.up.get(t) === k) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); this.up.set(t, k); }
+  },
+  size() { const cv = this.cv; if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; } },
   par() { const gl = this.gl; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); },
   target(name, div) {
     const gl = this.gl, w = Math.max(2, Math.round(this.cv.width / div)), h = Math.max(2, Math.round(this.cv.height / div));
@@ -177,7 +184,9 @@ const Lumen = {
     if (!t || t.w !== w || t.h !== h) {
       if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
       const tx = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tx); this.par();
-      if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      // (cover, thickness and sun shafts are one number per spot: a quarter of the memory to write and read)
+      if (this.hdr && /^(mask|near|mid|far|rays2?)x?$/.test(name)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.HALF_FLOAT, null);
+      else if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
@@ -228,19 +237,16 @@ const Lumen = {
     this.run('blur', a, { t: from }, { dir: [r / a.w, 0] }); this.run('blur', b, { t: a }, { dir: [0, r / b.h] });
     return b;
   },
-  pass(L, flash) {
-    const gl = this.gl, cv = this.cv;
-    if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; }
-    gl.disable(gl.BLEND);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tS);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  pass(L, flash, again) {
+    const gl = this.gl;
+    if (!again) { this.size(); gl.disable(gl.BLEND); this.send(this.tS); }
     const S = this.tS, B = this.marked ? this.tB : this.tS, rgb = c => hexRgb(c).map(v => v / 255), on = this.marked ? 1 : 0;
     const sun = [L.sun[0] / W, 1 - L.sun[1] / H], lit = L.sunOff ? 0 : 1;
     // what stands in front, and how thick it is
     const mask = this.target('mask', canvas.width > 2600 ? 2 : 1);
     this.run('mask', mask, { S }, { on });
     const near = this.blur(mask, 'near', 4, 1.6), far = this.blur(this.blur(near, 'mid', 8, 2.2), 'far', 16, 2.6);
-    if (on && this._auto && (this._seenFor !== G.level || this._seen < 3) && !this.covered(mask)) return this.pass(L, flash);
+    if (on && this._auto && (this._seenFor !== G.level || this._seen < 3) && !this.covered(mask)) return this.pass(L, flash, true);
     // the backdrop, a little out of focus
     const back = on ? this.blur(B, 'back', 2, 1.1) : B;
     // light that spills
@@ -281,8 +287,10 @@ const LUMEN_HEAD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform vec2 px;
 float lum(vec3 c){ return dot(c,vec3(.299,.587,.114)); }
 `;
-const LUMEN_SCN = `vec3 scn(vec2 p){ vec4 s=texture(S,p); return s.rgb+texture(B,p).rgb*(1.-s.a); }`;
+const LUMEN_SCN = `vec3 scn(vec2 p){ vec4 s=textureLod(S,p,0.); return s.rgb+textureLod(B,p,0.).rgb*(1.-s.a); }`;
 const LUMEN_FRAG = {
+  copy: `uniform sampler2D S;
+void main(){ o=texture(S,v); }`,
   blur: `uniform sampler2D t; uniform vec2 dir;
 void main(){ vec4 c=texture(t,v)*.227; c+=(texture(t,v+dir*1.385)+texture(t,v-dir*1.385))*.316; c+=(texture(t,v+dir*3.231)+texture(t,v-dir*3.231))*.0703; o=c; }`,
   // r: how much of the backdrop is covered (1 = in front). S is premultiplied; SCN is the two together
@@ -299,7 +307,7 @@ void main(){ vec3 c=(scn(v+px*.5)+scn(v-px*.5)+scn(v+vec2(px.x,-px.y)*.5)+scn(v+
 SCN
 void main(){ if(k<=0.){ o=vec4(0.); return; } vec2 d=(sun-v)/28.; float a=0.,w=1.; vec2 p=v; vec2 asp=vec2(1.778,1.);
  float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); p+=d*j;
- for(int i=0;i<28;i++){ float open=mix(smoothstep(.72,.98,lum(scn(p))),1.-texture(M,p).r,on); float near=exp(-dot((p-sun)*asp,(p-sun)*asp)*5.); a+=open*w*near; w*=.968; p+=d; }
+ for(int i=0;i<28;i++){ float open=on>.5?1.-textureLod(M,p,0.).r:smoothstep(.72,.98,lum(scn(p))); float near=exp(-dot((p-sun)*asp,(p-sun)*asp)*5.); a+=open*w*near; w*=.968; p+=d; }
  o=vec4(vec3(a/17.),1.); }`,
   lamps: `uniform vec3 pos[28]; uniform vec3 col[28]; uniform int n;
 void main(){ vec2 p=v*vec2(960.,540.); vec3 c=vec3(0.); for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float f=clamp(1.-length(d)/pos[i].z,0.,1.); f=f*f*(.45+.55*f); c+=col[i]*f; } o=vec4(c,1.); }`,
@@ -331,11 +339,13 @@ void main(){
  vec3 fg=s; fg*=1.+k1.z*clamp(side*2.2,-.62,.55); fg*=1.-k1.w*deep; fg+=sunCol*edge*k1.y*(.35+.65*lum(s))*(.5+.5*lit);
  vec3 c=on>.5?mix(bg,fg,m):s;
  // daylight and lamps (a lamp catches the edges and the grain of whatever it falls on)
- vec3 la=texture(L,uv).rgb; vec4 dd=texture(D,uv); vec2 ld=dd.xy*2.-1.;
+ vec3 la=texture(L,uv).rgb, mul=day, add=vec3(0.);
+ if(la.r+la.g+la.b>0.){ vec2 ld=textureLod(D,uv,0.).xy*2.-1.;   // (only where lamplight falls: this is the dearest part of the picture)
  vec2 gl=vec2(lum(scn(uv+vec2(e.x,0.)))-lum(scn(uv-vec2(e.x,0.))),lum(scn(uv+vec2(0.,e.y)))-lum(scn(uv-vec2(0.,e.y))));
  float relief=1.+clamp(dot(n*2.4-gl*.9,ld),-.55,.9);
  float shade=mix(1.,.72,(1.-m)*on);
- c=c*(day+la*1.35*relief*shade)+la*.05*relief;
+ mul+=la*1.35*relief*shade; add=la*.05*relief; }
+ c=c*mul+add;
  // caustics under water
  if(k2.w>0.){ vec2 q=uv*vec2(15.,8.5)+vec2(cam*15.,0.); float t=clock*.55; float a=ns(q+vec2(t,t*.7)),b=ns(q*1.31-vec2(t*.8,t*.5)+4.); float w=pow(1.-abs(a-b),14.); c+=w*k2.w*sunCol*(.35+.65*uv.y)*(.5+.5*m); }
  // sun shafts, mist, spilled light

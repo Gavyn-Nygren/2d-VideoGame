@@ -92,7 +92,7 @@ overlay.addEventListener('click', e => {
 const stageWrap = document.getElementById('stageWrap');
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('game');
-let ctx = canvas.getContext('2d');   // (let: the menus' previews borrow the game's own drawing for a moment, see pvGame in js/previews/preview-core.js)
+let ctx = Pictures.tend(canvas.getContext('2d'));   // (tend: js/pictures.js. let: the menus' previews borrow the game's own drawing for a moment, see pvGame in js/previews/preview-core.js)
 
 let overlayOpenedAt = 0, overlayArmAt = 0;
 const armSwallowed = new Set();

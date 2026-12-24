@@ -241,7 +241,7 @@ function artSprite(key, w, h, ox, oy, paint, k) {
     sp = document.createElement('canvas'); sp.width = Math.ceil(px + (w - ox) * s2); sp.height = Math.ceil(py + (h - oy) * s2);
     const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
     sp.px = px; sp.py = py; sp.k = kk;
-    _sprites.set(key, sp);
+    _sprites.set(key, Pictures.still(sp));
   }
   return sp;
 }
@@ -1982,6 +1982,7 @@ function drawSigns(L, over) {
 }
 
 function render(dt) {
+  Pictures.frame++;
   if (K3D.proofOn) { K3D.proofFrame(dt); return; } // the 3D look-proof page (?k3dproof)
   const L = G.level;
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)
