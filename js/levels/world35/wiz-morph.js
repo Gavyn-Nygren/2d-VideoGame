@@ -224,6 +224,18 @@ function wizMorphSet(st, shape) {
   const cx = sh.x + sh.w / 2, feet = sh.y + sh.h, under = (ph.shSolids || []).filter(q => !q.off && q.kind !== 'plug' && cx > q.x0 && cx < q.x1 && q.y0 >= feet - 4).map(q => q.y0);
   ph.batY = under.length ? Math.min(...under) : null; ph.batTop = shape === 'bat' && !sh.grounded ? feet : null;
   if (shape === 'plain') { ph.float = 0; Sfx.play('wizMorphPlain'); }
+  wizMorphRoom(ph, sh);
+}
+// a larger animal than before: out of whatever its box now reaches into, the shortest way (a frog made of a bat right under the
+// wall used to be pushed along it, over the next garden's gate)
+function wizMorphRoom(ph, p) {
+  const [bw, bh] = WIZMORPH.box[ph.shape];
+  for (let n = 0; n < 3; n++) {
+    const x0 = p.x + (p.w - bw) / 2, x1 = x0 + bw, y1 = p.y + p.h, y0 = y1 - bh;
+    const r = (ph.shSolids || []).find(q => !q.off && !q.one && !(q.bat && ph.shape === 'bat') && x1 > q.x0 + 0.01 && x0 < q.x1 - 0.01 && y1 > q.y0 + 4 && y0 < q.y1 - 0.01); if (!r) return;
+    const L = x1 - r.x0, R = r.x1 - x0, up = y1 - r.y0, dn = r.y1 - y0, m = Math.min(L, R, up, dn);
+    if (m === dn) { p.y += dn; p.vy = Math.max(0, p.vy); } else if (m === up) { p.y -= up; p.vy = Math.min(0, p.vy); } else { p.x += m === L ? -L : R; p.vx = 0; }
+  }
 }
 function wizMorphWrong(st, word) {
   const ph = st.ph, o = wizMorphOb(ph), sh = G.players[ph.shift], back = o.safe || { x: o.sx + 24, y: WIZMORPH.floor };
