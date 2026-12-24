@@ -272,7 +272,7 @@
   }
 
   /* ---------- drawing: the land ---------- */
-  const put = (key, x, y, box, paint, k) => Lens.pic('tj' + key, x, y, box, paint, k || 1.2), st0 = { did: -1 };
+  const put = (key, x, y, box, paint, k) => TOURNEY.pic('tj' + key, x, y, box, paint, k || 1.2), st0 = { did: -1 };
   const at = (x, y, fn, a = 0, s = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1) ctx.scale(s, s); fn(); ctx.restore(); };
   let glowPic = null; LOST.push(() => { glowPic = null; }); function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
   function pieces(key, v, w, up, down, a, b, paint, k = 1) { // a long painted band that follows the road, one piece ahead of the ride
@@ -284,7 +284,7 @@
   function scene(st, k, part) {
     const s = J().scenes[k], t = st.clock; if (part === 0) { put('sky' + k, 0, 0, [-60, -60, 1020, 600], c => s.sky(c), 1); return; } const q = part === 1 ? s.far : s.mid;
     Lens.layer(q.p, st.camX, st.camY, v => {
-      for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) Lens.strip('tj' + (part === 1 ? 'far' : 'mid') + k, n * q.len, 0, 860, q.len, q.len / 5, q.paint, { top: -130, k: 0.9 });
+      for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) TOURNEY.strip('tj' + (part === 1 ? 'far' : 'mid') + k, n * q.len, 0, 860, q.len, q.len / 5, q.paint, { top: -130, k: 0.9 });
       if (part === 2 && k === 2) for (let n = Math.floor((v.x - 200) / q.len); n * q.len < v.x + v.w + 200; n++) for (const [x, sc] of J().mills) { const X = n * q.len + x; if (X < v.x - 110 || X > v.x + v.w + 110) continue; for (let i = 0; i < 4; i++) at(X, J().midHill(x) + 14 - 112 * sc, () => put('sl', 0, 0, [-20, -20, 74, 340], c => J().sail(c), 0.6), -(t * 0.7 + x + i * TAU / 4), sc * 0.3); }
       if (part === 2 && k === 4) { const wild = st.state === 'end' || st.du && (st.du.ko > 0 || st.du.st === 'last'); for (let i = Math.floor(v.x / 300); i * 300 < v.x + v.w; i++) for (const e of [0, 1]) { const j = ((i % 3) + 3) % 3, dy = Math.abs(Math.sin(t * (wild ? 8 : 3.4) + e * 1.6 + i)) * (wild ? 11 : 4); put('cw' + j + e, i * 300, 462 - dy, [0, -160, 304, 24], c => J().crowd(c, 304, 4, j + 3, e), 0.9); } }
     }, part === 1 ? 0.03 : 0.12);
@@ -461,7 +461,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.tandemjoust = {
-    name: 'Tandem Joust Run', world: 36, kind: 'team', mode: 'tandemjoust', outfit: 'squires', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Tandem Joust Run 2',
+    drawn: true, name: 'Tandem Joust Run', world: 36, kind: 'team', mode: 'tandemjoust', outfit: 'squires', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Tandem Joust Run 2',
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.32, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.16, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     jobs: {
       rider: { title: 'Rider', act: 'kick', legend: '<kbd>D</kbd> gallop <kbd>A</kbd> rein in <kbd>W</kbd> jump, hold to go far <kbd>S</kbd> duck',

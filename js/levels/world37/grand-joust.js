@@ -139,7 +139,7 @@
   const ringY = q => GYS[1 - q.id] - q.h;
 
   /* ---------- drawing: the place ---------- */
-  const put = (key, x, y, box, paint, k) => Lens.pic('gj' + key, x, y, box, paint, k || 1.25), PC = 320, NP = 6;
+  const put = (key, x, y, box, paint, k) => TOURNEY.pic('gj' + key, x, y, box, paint, k || 1.25), PC = 320, NP = 6;
   const at = (x, y, fn, a = 0, s = 1, sy = s) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1 || sy !== 1) ctx.scale(s, sy); fn(); ctx.restore(); };
   let glowPic = null; LOST.push(() => { glowPic = null; }); function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
   const PARTS = { back: [-190, 440], ground: [418, 640], rail: [360, 470] }, partBox = (k, n, j) => [j * PC, PARTS[n][0], j * PC + PC + 0.8, k === 1 && n === 'ground' ? 1060 : PARTS[n][1]], partPic = (k, n, j) => put(n + k + '|' + j, 0, 0, partBox(k, n, j), c => K.lists.places[k][n](c, j * PC, j * PC + PC), 1.15);
@@ -153,7 +153,7 @@
   function backdrop(st) {
     const P = K.lists.places[st.k], t = st.clock, k = st.k; Lens.layer(0.008, st.camX, st.camY, () => put('sky' + k, 0, 0, [-90, -60, 1050, 620], c => P.sky(c), 1), 0.1); if (k === 4 && st.flash > 0) bolt(st);
     if (k < 3) { ctx.strokeStyle = ['#5a7a9a', '#4a6a6a', '#6a7aa0'][k]; ctx.lineCap = 'round'; for (let i = 0; i < 7; i++) { const x = ((i * 47 + t * 26) % 1300) - 170 - Math.abs(i - 3) * 20, y = 96 + Math.abs(i - 3) * 13 + Math.sin(t * 0.8) * 10, f = Math.sin(t * 6 + i) * 4; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 9, y - f); ctx.quadraticCurveTo(x - 4, y - 4, x, y); ctx.quadraticCurveTo(x + 4, y - 4, x + 9, y - f); ctx.stroke(); } }
-    halves(st, cam => { for (const [n, q] of [['far', P.far], ['mid', P.mid]]) Lens.layer(q.p, cam + 9000, st.camY, v => { for (let i = Math.floor(v.x / q.len); i * q.len < v.x + v.w; i++) Lens.strip('gj' + n + k, i * q.len, 0, k === 1 ? 1100 : 760, q.len, q.len / 5, q.paint, { top: -160, k: 0.95 }); if (n === 'mid') midLife(st, v, t); }, n === 'far' ? 0.05 : 0.2); }); return true;
+    halves(st, cam => { for (const [n, q] of [['far', P.far], ['mid', P.mid]]) Lens.layer(q.p, cam + 9000, st.camY, v => { for (let i = Math.floor(v.x / q.len); i * q.len < v.x + v.w; i++) TOURNEY.strip('gj' + n + k, i * q.len, 0, k === 1 ? 1100 : 760, q.len, q.len / 5, q.paint, { top: -160, k: 0.95 }); if (n === 'mid') midLife(st, v, t); }, n === 'far' ? 0.05 : 0.2); }); return true;
   }
   function midLife(st, v, t) {
     if (st.k === 0) { const wild = st.phase === 'over' || st.phase === 'ko' || st.phase === 'lock'; for (let i = Math.floor(v.x / 320); i * 320 < v.x + v.w; i++) for (const e of [0, 1]) { const j = ((i % 3) + 3) % 3, dy = Math.abs(Math.sin(t * (wild ? 9 : 3.2) + e * 1.6 + i)) * (wild ? 12 : 4); put('cw' + j + e, i * 320, 452 - dy, [0, -160, 322, 24], c => J().crowd(c, 320, 4, j + 5, e), 0.95); } }
@@ -263,7 +263,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.grandjoust = {
-    name: 'Grand Joust', world: 36, kind: 'versus', mode: 'grandjoust', outfit: 'champions', ownStep: true, noTiles: true, noFalls: true,
+    drawn: true, name: 'Grand Joust', world: 36, kind: 'versus', mode: 'grandjoust', outfit: 'champions', ownStep: true, noTiles: true, noFalls: true,
     match: { bestOf: 5 }, act: { label: 'shield' }, tagLift: 40,
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.32, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.16, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     legend: {

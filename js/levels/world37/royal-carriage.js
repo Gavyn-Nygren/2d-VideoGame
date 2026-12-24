@@ -323,7 +323,7 @@
   }
 
   /* ---------- drawing: the land ---------- */
-  const put = (key, x, y, box, paint, k) => Lens.pic('rc' + key, x, y, box, paint, k || 1.15), st0 = { did: -1 };
+  const put = (key, x, y, box, paint, k) => TOURNEY.pic('rc' + key, x, y, box, paint, k || 1.15), st0 = { did: -1 };
   const at = (x, y, fn, a = 0, s = 1) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1) ctx.scale(s, s); fn(); ctx.restore(); };
   let glowPic = null; LOST.push(() => { glowPic = null; }); function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
   const zone = x => { const q = [[8950, 9380], [19180, 19700], [29060, 29620]]; for (let i = 2; i >= 0; i--) if (x > q[i][0]) return [i, i + 1, L01((x - q[i][0]) / (q[i][1] - q[i][0]))]; return [0, 1, 0]; };
@@ -333,7 +333,7 @@
   }
   function scene(st, k, part) {
     const s = M().scenes[k]; if (part === 0) { put('sky' + k, 0, 0, [-60, -60, 1020, 600], c => s.sky(c), 1); return; } const q = part === 1 ? s.far : s.mid;
-    Lens.layer(q.p, st.camX, st.camY, v => { for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) Lens.strip('rc' + (part === 1 ? 'far' : 'mid') + k, n * q.len, 0, 860, q.len, q.len / 5, q.paint, { top: -130, k: 0.9 }); }, part === 1 ? 0.03 : 0.12);
+    Lens.layer(q.p, st.camX, st.camY, v => { for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) TOURNEY.strip('rc' + (part === 1 ? 'far' : 'mid') + k, n * q.len, 0, 860, q.len, q.len / 5, q.paint, { top: -130, k: 0.9 }); }, part === 1 ? 0.03 : 0.12);
   }
   function backdrop(st) {
     const c = st.x + 215, [a, b, m] = zone(c), t = st.clock, wi = WAY.findIndex(q => q[0] < c + 900 && q[1] > c - 900), cut = wi < 0 ? 0 : Lens.sx((WAY[wi][0] + WAY[wi][1]) / 2 - st.camX), side = (k, x0, x1, fn) => { ctx.save(); ctx.beginPath(); ctx.rect(x0, -80, x1 - x0, H + 160); ctx.clip(); fn(k); ctx.restore(); };
@@ -523,7 +523,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.royalcarriage = {
-    name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'royalride', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Runaway Royal Carriage 2',
+    drawn: true, name: 'Runaway Royal Carriage', world: 36, kind: 'team', mode: 'royalcarriage', outfit: 'royalride', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Runaway Royal Carriage 2',
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.3, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.17, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     jobs: {
       driver: { title: 'Driver', act: 'whip', legend: '<kbd>D</kbd> gallop <kbd>A</kbd> rein in <kbd>W</kbd> the horses jump',

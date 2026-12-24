@@ -387,16 +387,16 @@
   let glowPic = null; // one soft light, stretched where it is wanted
   LOST.push(() => { glowPic = null; });
   function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ff9a3c', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
-  const put = (key, x, y, box, paint, k) => Lens.pic('sg' + key, x, y, box, paint, k || 1.3);
+  const put = (key, x, y, box, paint, k) => TOURNEY.pic('sg' + key, x, y, box, paint, k || 1.3);
   function backdrop(st) {
     const [a, b, m] = zone(st.tx), t = st.clock, art = V(), box = [-60, -60, 1020, 600]; ctx.save(); ctx.translate(Lens.kx * 0.05, Lens.ky * 0.05);
     if (m < 1) put('sky' + a, 0, 0, box, c => art.sky(c, a), 1); if (m > 0) { ctx.globalAlpha = m; put('sky' + b, 0, 0, box, c => art.sky(c, b), 1); ctx.globalAlpha = 1; } ctx.restore();
     if (st.state === 'end') { const u = L01(st.sT / 3); ctx.save(); ctx.globalAlpha = u * 0.5; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,140,90,0.1)'); g.addColorStop(1, '#ffb070'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     const p = L01(st.tx / 11600), far = p => 0.34 + 0.85 * p * p;
-    Lens.layer(0.1, st.camX, st.camY, () => Lens.strip('sgfar', 0, 0, 640, 2400, 480, (c, xa, xb) => art.far(c, xa, xb), { top: 170, k: 1 }), 0.05);
-    { const s = far(p) * (st.k === 3 ? 1.35 : 1), x = K.lerp(770, 640, p), y = 398 - st.camY * 0.05 - (st.k === 3 ? 24 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); Lens.pic('sgkeep', 0, 0, [-210, -300, 210, 12], c => A().keep(c, 0, 0, 1, { col: '#343c5e', seed: 9 }), Math.max(1, s) * 1.1); ctx.restore(); }
+    Lens.layer(0.1, st.camX, st.camY, () => TOURNEY.strip('sgfar', 0, 0, 640, 2400, 480, (c, xa, xb) => art.far(c, xa, xb), { top: 170, k: 1 }), 0.05);
+    { const s = far(p) * (st.k === 3 ? 1.35 : 1), x = K.lerp(770, 640, p), y = 398 - st.camY * 0.05 - (st.k === 3 ? 24 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); TOURNEY.pic('sgkeep', 0, 0, [-210, -300, 210, 12], c => A().keep(c, 0, 0, 1, { col: '#343c5e', seed: 9 }), Math.max(1, s) * 1.1); ctx.restore(); }
     if (st.tx < 10600) Lens.layer(0.34, st.camX, st.camY, v => {
-      Lens.strip('sgmid', 0, 0, 800, 5200, 420, (c, xa, xb) => art.mid(c, xa, xb), { top: 190, k: 1 });
+      TOURNEY.strip('sgmid', 0, 0, 800, 5200, 420, (c, xa, xb) => art.mid(c, xa, xb), { top: 190, k: 1 });
       for (const [x, dy, s] of art.lights.mid) if (x > v.x - 60 && x < v.x + v.w + 60) { const y = art.midLine(x) + dy; shine(x, y - 12 * s, 58 * s + 16, 0.55 + Math.sin(t * 9 + x) * 0.07); A().flame(x, y, s * 0.56, t, x); }
       if (st.k === 1 || st.k === 0) { const x = 2330, y = art.midLine(x) - 130; if (x > v.x - 100 && x < v.x + v.w + 100) { ctx.save(); ctx.translate(x, y); ctx.rotate(t * 0.5); ctx.fillStyle = '#2a1c24'; for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.fillRect(-2, 0, 4, 70); ctx.fillStyle = i % 2 ? '#8a5a48' : '#a86a4c'; ctx.fillRect(2, 18, 15, 50); ctx.fillStyle = '#2a1c24'; } ctx.restore(); A().flame(x + 6, y + 26, 0.9, t, 5); } }
     }, 0.16);
@@ -416,10 +416,10 @@
   function wallBack(st, t) {
     const art = V(), top = art.FL - 262; Lens.layer(1, st.camX, st.camY, v => {
       // guards on the wall, each busy with his own thing
-      Lens.strip('sgwall', 0, 0, art.FL + 40, GATE + 20, 360, (c, xa, xb) => { art.wall(c, xa, xb, WALL); }, { top: top - 40, k: 1.15 });
+      TOURNEY.strip('sgwall', 0, 0, art.FL + 40, GATE + 20, 360, (c, xa, xb) => { art.wall(c, xa, xb, WALL); }, { top: top - 40, k: 1.15 });
       { const x = WALL - 6; put('corner', x, art.FL, [-62, -400, 64, 40], c => { c.save(); A().stone(c, -52, -330, 104, 370, '#565d78', 8, { row: 25, moss: '#4a6a4a' }); c.fillStyle = A().lg(c, -52, 0, 52, 0, ['rgba(6,8,24,0.62)', 'rgba(6,8,24,0)', 'rgba(170,190,255,0.12)', 'rgba(6,8,24,0.4)']); c.fillRect(-52, -330, 104, 370); A().stone(c, -60, -342, 120, 16, '#666e8a', 4, { row: 15, stain: 0 }); for (let i = 0; i < 4; i++) A().stone(c, -60 + i * 32, -368, 24, 28, '#5a627c', i, { row: 14, stain: 0 }); c.restore(); }); }
       const boo = st.volley, n = Math.floor((GATE - WALL) / 126); for (let i = 0; i < n; i++) { const x = WALL + 110 + i * 126; if (x < v.x - 40 || x > v.x + v.w + 40 || Math.abs(x - 11310) < 60) continue; const near = Math.abs(x - st.tx) < 260, fallen = st.items.some(q => q.t === 'turret' && q.hp <= 0 && q.fall < 3), pose = fallen ? 'panic' : boo ? 'bow' : near ? ['wave', 'panic', 'wave', 'throw'][i % 4] : ['stand', 'wave', 'stand'][i % 3]; A().guard(x, top + 6 - (near && i % 2 ? Math.abs(Math.sin(t * 7 + i)) * 5 : 0), { t, seed: i, s: 0.95, face: x > st.tx ? -1 : 1, pose, lit: true, draw: boo ? L01(boo.t) : 0.5, aim: -0.7, hat: i % 4 === 2 ? 'hood' : 'kettle', beard: i % 5 === 1 ? '#8a5a2c' : i % 5 === 3 ? '#d8d2c8' : null }); if (pose === 'throw') { ctx.fillStyle = '#7ab04a'; circle(x, top - 50, 7); ctx.fill(); } }
-      Lens.strip('sgmer', 0, 0, art.FL, GATE + 20, 360, (c, xa, xb) => art.merlons(c, xa, xb, WALL + 50, GATE), { top: top - 40, k: 1.15 });
+      TOURNEY.strip('sgmer', 0, 0, art.FL, GATE + 20, 360, (c, xa, xb) => art.merlons(c, xa, xb, WALL + 50, GATE), { top: top - 40, k: 1.15 });
       for (let x = WALL + 150; x < GATE - 40; x += 210) if (x > v.x - 60 && x < v.x + v.w + 60) { shine(x, top + 66, 74, 0.5); A().torch(x, top + 70, 1, t, x); Lumen.lamp(x, top + 62, 130, '#ffa650', 0.55 + 0.06 * Math.sin(t * 11 + x)); }
       for (const g of st.items) if (g.t === 'turret') drawTurret(st, g, t, top);
       for (const it of st.items) if (it.kind === 'spout' && it.x > v.x - 60 && it.x < v.x + v.w + 60) put('spout', it.x, top + 30, [-24, -34, 24, 18], c => art.things.spout(c), 1.5);
@@ -609,7 +609,7 @@
 
   /* ---------- the level ---------- */
   TOURNEY.defs.siegetower = {
-    name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
+    drawn: true, name: 'Siege Tower Push', world: 36, kind: 'team', mode: 'siegetower', outfit: 'siege', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Siege Tower Push 2',
     theme: { look: { day: 0.94, dayCol: '#ffeede', rays: 0, haze: 0, soft: 0.14, shadow: 0.45, rim: 0.3, bevel: 0.2, deep: 0.1, bloom: 0.36, vignette: 0.36, shadowTint: '#161634', lightTint: '#ffe6c8', sat: 1.12, contrast: 1.07 } },
     jobs: {
       tower: { title: 'Tower hero', act: 'fight', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd><kbd>S</kbd> climb the ladders <kbd>F</kbd> hold up the roof on top',
