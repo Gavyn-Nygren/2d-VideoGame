@@ -10,7 +10,7 @@ const HCart = {
   deck(c) {
     const F = WPen.box(-72, -21, 144, 8); WPen.iron(c, F, '#4a413d', { w: 1.3 }); for (const s of [-1, 1]) { const B = WPen.poly(s * 47 - 13, -23, s * 47 + 13, -23, s * 47 + 8, -8, s * 47 - 8, -8); WPen.iron(c, B, '#5a514b', { w: 1.3 }); QB.ball(c, s * 47, -13.4, 2.6, '#a89a86', 2); }
     for (let i = 0; i < 11; i++) { const x = -88 + i * 16, P = WPen.box(x, -30.4, 15.4, 10); QB.boards(c, x, -30.4, 15.4, 10, ['#a87a50', '#966a44', '#b58a5c'][i % 3], i + 3, { row: 20, nails: 0 }); Quill.ink(c, P, 1.1, HCart.ink, { seed: i + 1 }); c.fillStyle = 'rgba(255,240,206,0.6)'; c.fillRect(x + 1, -30, 13.4, 1.4); WPen.rivets(c, [[x + 7.7, -26]], 0.9, '#8f877c'); }
-    const P = WPen.box(-34, -21, 68, 12); QB.boards(c, -34, -21, 68, 12, '#47626c', 5, { row: 12, nails: 0 }); Quill.ink(c, WPen.box(-32, -19.4, 64, 9), 0.8, '#d8b468', { even: true, wob: 0.1 }); Quill.ink(c, P, 1.2, HCart.ink); WPen.letters(c, 'U.S. MAIL', 0, -14.6, 10, '#ecd29a', 58);
+    const P = WPen.box(-34, -21, 68, 12); QB.boards(c, -34, -21, 68, 12, '#47626c', 5, { row: 12, nails: 0 }); Quill.ink(c, WPen.box(-32, -19.4, 64, 9), 0.8, '#d8b468', { even: true, wob: 0.1 }); Quill.ink(c, P, 1.2, HCart.ink); WPen.letters(c, 'GULCH MAIL', 0, -14.6, 10, '#ecd29a', 58);
     for (const s of [-1, 1]) { const Q = WPen.box(s * 89 - 4, -32, 8, 15); Quill.form(c, Q, '#8f4038', { w: 1.2, ang: 1.5 }); const E = WPen.box(s < 0 ? -100 : 93, -28, 7, 8); WPen.iron(c, E, '#4a413d', { w: 1.1 }); }
     QB.beam(c, 88, -31, 88, -56, 3.4, '#5a514b', 3); QB.beam(c, 87, -55, 98, -52, 3, '#5a514b', 4); // (the lamp hangs from it)
     // the mail in its net is drawn live; this is the rail that keeps it in, and the brakes' footboards

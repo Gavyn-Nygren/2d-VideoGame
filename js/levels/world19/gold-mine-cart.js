@@ -28,7 +28,8 @@ function gmCourse() {
   const raw = x => { const i = at(x), A = N[i], B = N[i + 1], u = clamp((x - A[0]) / (B[0] - A[0]), 0, 1), d = B[1] - A[1]; if (B[2] === 'lip') return A[1] + d * u * u; if (B[2] === 'land') return A[1] + d * u; if (A[2] === 'land') return A[1] + d * (1 - (1 - u) * (1 - u)); return A[1] + d * (1 - Math.cos(u * Math.PI)) / 2; };
   const D = GM.D, R = GM.R, T = [], Q = { N, raw, T, gold: [], things: [], stamps: [], bats: [], folk: [] }, S = u => u * u * (3 - 2 * u);
   Q.y = (t, x) => raw(x) + D * (t.link ? t.f + (t.t - t.f) * S(clamp((x - t.a) / (t.b - t.a), 0, 1)) : t.k);
-  Q.slope = (t, x) => Math.atan2(Q.y(t, x + 5) - Q.y(t, x - 5), 10);
+  // (at the lift shaft the way drops 1780 px within two: there only the side away from the drop counts, or the cart stands on its nose)
+  Q.slope = (t, x) => { const y = Q.y(t, x), a = Q.y(t, x + 5) - y, b = y - Q.y(t, x - 5); return Math.atan2(Math.abs(a) > 60 ? b * 2 : Math.abs(b) > 60 ? a * 2 : a + b, 10); };
   const lane = (k, a, b, end = '') => T.push({ k, a, b, end, i: T.length }), link = (x, f, t, r = R) => T.push({ link: true, f, t, a: x, b: x + r, i: T.length });
   Q.on = (k, x) => T.find(t => !t.link && t.k === k && x >= t.a - 1 && x <= t.b + 1);
   // level 0, then the ways up and down from it
