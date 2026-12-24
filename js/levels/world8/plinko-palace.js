@@ -11,10 +11,10 @@ const PLKA = {
   room(id, y0, y1, z, paint, x0 = 0, x1 = 960) { this.rooms.push({ id, x0, x1, y0, y1, z, paint }); },
   // a room's picture, or null while it is still being painted. here: it is in the picture now
   get(p, here) {
-    const k = canvas.width / W * p.z, key = 'plkroom|' + p.id + '|' + k.toFixed(4), had = this.kept.get(p.id); if (had && had.key === key) return had;
+    const k = Pictures.scale(p.z), key = 'plkroom|' + p.id + '|' + k.toFixed(4), had = this.kept.get(p.id); if (had && had.key === key) return had;
     const make = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil((p.x1 - p.x0) * k); cv.height = Math.ceil((p.y1 - p.y0) * k); const c = cv.getContext('2d'), u = Quill.pure; c.scale(k, k); c.translate(-p.x0, -p.y0); c.lineJoin = 'round'; Quill.pure = true; try { Quill.whole(() => LUCKD.inside(() => p.paint(c))); } finally { Quill.pure = u; } return cv; };
     let cv = Painters.ask(key, make, null, !here, (p.x1 - p.x0) * (p.y1 - p.y0) * k * k); if (cv === true) return null; if (!cv) { if (!here && ++this.at % 12) return null; if (Quill.later()) return null; cv = make(); }
-    const q = { key, cv, k }; this.kept.set(p.id, q); return q;
+    const q = { key, cv: Pictures.still(cv), k }; this.kept.set(p.id, q); return q;
   },
   draw() {
     const V = Cam.view(), y1 = V.y + V.h;
@@ -24,7 +24,7 @@ const PLKA = {
     }
   },
 };
-KEPT.push(PLKA.kept);
+KEPT.push(PLKA.kept); Pictures.stores.push(() => { let n = 0; for (const q of PLKA.kept.values()) n += q.cv.width * q.cv.height; return n; });
 
 {
   const L = LUCKD, pa = fn => Quill.path(fn), { rr, el, poly, dk, lt } = L, F = (c, P, col, o) => Quill.form(c, P, col, o || {}), INK = '#2a1c1a';

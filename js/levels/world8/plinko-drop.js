@@ -188,7 +188,7 @@ function plkGold(st, dt) {
   if (g.state === 'wake') { g.x = P.gold.x + Math.sin(g.t * 46) * Math.min(5, g.t * 6); if (g.t > 1.5) { g.state = 'chase'; g.vx = 210; g.vy = -260; plkFx('goldgo', g); } return; }
   if (g.state === 'chase') {
     if (g.vy < 0 || g.hop) { g.vy += 1500 * dt; g.y += g.vy * dt; if (g.vy > 120) g.hop = 0; }
-    else { const gap = b.y - (g.y + g.R), want = clamp(56 + gap * 0.56, 56, 620); g.v = approach(g.v || 0, want, 900 * dt); if (g.stall > 0) g.stall -= dt; g.y += g.v * dt * (g.stall > 0 ? 0.35 : 1); }
+    else { const gap = b.y - (g.y + g.R), want = clamp(56 + gap * 0.56 + Math.max(0, gap - 170) * 3, 56, 1100); g.v = approach(g.v || 0, want, 900 * dt); if (g.stall > 0) g.stall -= dt; g.y += g.v * dt * (g.stall > 0 ? 0.35 : 1); }
     g.x += g.vx * dt; if (g.x < 150 + g.R || g.x > 810 - g.R) { g.x = clamp(g.x, 150 + g.R, 810 - g.R); g.vx *= -1; plkFx('goldwall', g); } g.a += g.vx / g.R * dt;
     for (const f of st.M.floors) if (!f.gone && g.y + g.R * 0.72 > f.y) { f.broken = f.gone = 1; g.stall = 0.16; plkFx('goldfloor', { f, g }); }
     if (g.y > 9636) { const k = clamp((g.y - 9636) / 90, 0, 1); g.x += (480 - g.x) * Math.min(1, dt * 8) * k; if (g.y > 9741) { g.y = 9741; g.x = 480; g.state = 'jam'; g.t = 0; plkFx('jam', g); } }
