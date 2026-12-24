@@ -11,7 +11,8 @@
        x0, x1, y0, y1                   paint nothing beyond these
        next: () => [[shape, x0, x1]]    land that carries on from this one: its edges between x0 and x1 count for how dark
                                         it is inside, so there is no line where one picture ends and the other begins
-       paint(c, P)                      paint a piece: P = { X, Y, W, shape, runs, next } (runs: the edges near it)
+       own: [x0, x1]                    only its edges in here count for that (where it reaches in under its neighbour)
+       paint(c, P)                      paint a piece: P = { X, Y, W, shape, runs, next } (runs: its edges near by; next: all edges that count inside)
      })
      land.draw()                        in the draw hook, level coordinates
 
@@ -58,7 +59,7 @@ const InkLand = {
   },
   paint(L, i, j, k) {
     const S = this.CH + 2, X = i * this.CH - 1, Y = j * this.CH - 1, cv = document.createElement('canvas'); cv.width = cv.height = Math.round(S * k); const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -X * k, -Y * k); c.lineCap = 'round'; c.lineJoin = 'round';
-    const pure = Quill.pure; Quill.pure = true; try { const next = []; for (const [shape, a, b] of L.next ? L.next() : []) for (const r of this.near(shape, X, Y, S, 150)) next.push(r.filter(s => (s.x0 + s.x1) / 2 > a && (s.x0 + s.x1) / 2 < b)); const own = this.near(L.shape, X, Y, S, 150); L.paint(c, { X, Y, W: S, k, shape: L.shape, runs: own, next }); } finally { Quill.pure = pure; }
+    const pure = Quill.pure; Quill.pure = true; try { const next = [], cut = (R, a, b) => R.map(r => r.filter(s => (s.x0 + s.x1) / 2 > a && (s.x0 + s.x1) / 2 < b)), runs = this.near(L.shape, X, Y, S, 150); for (const [shape, a, b] of L.next ? L.next() : []) next.push(...cut(this.near(shape, X, Y, S, 150), a, b)); next.push(...(L.own ? cut(runs, L.own[0], L.own[1]) : runs)); L.paint(c, { X, Y, W: S, k, shape: L.shape, runs, next }); } finally { Quill.pure = pure; }
     c.setTransform(k, 0, 0, k, -X * k, -Y * k); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; if (L.x0 > X) c.clearRect(X, Y, L.x0 - X, S); if (L.x1 < X + S) c.clearRect(L.x1, Y, X + S - L.x1, S); if (L.y0 > Y) c.clearRect(X, Y, S, L.y0 - Y); if (L.y1 < Y + S) c.clearRect(X, L.y1, S, Y + S - L.y1); return cv;
   },
 
@@ -67,7 +68,7 @@ const InkLand = {
   over(c) { c.globalCompositeOperation = 'source-over'; },
   stroke(c, runs, w, col, keep) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const r of runs) { let on = false; for (const s of r) { if (keep && !keep(s)) { on = false; continue; } if (!on) c.moveTo(s.x0, s.y0); on = true; c.lineTo(s.x1, s.y1); } } c.stroke(); },
   // the inside gets darker away from the edge. cols: its colour at the left and at the right end of the piece
-  dark(c, P, cols, a = 0.86, wide = 1, runs = P.runs.concat(P.next)) {
+  dark(c, P, cols, a = 0.86, wide = 1, runs = P.next) {
     const d = 5, m = Math.ceil((P.W + 80) / d), cv = document.createElement('canvas'); cv.width = cv.height = m; const e = cv.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, -(P.X - 40) / d, -(P.Y - 40) / d); const g = e.createLinearGradient(P.X, 0, P.X + P.W, 0); g.addColorStop(0, Brush.a(cols[0], a)); g.addColorStop(1, Brush.a(cols[1], a)); e.fillStyle = g; e.fillRect(P.X - 40, P.Y - 40, P.W + 80, P.W + 80); e.globalCompositeOperation = 'destination-out'; e.lineCap = e.lineJoin = 'round';
     for (const [w, al] of [[290, 0.14], [240, 0.18], [195, 0.2], [150, 0.24], [110, 0.3], [74, 0.4], [44, 0.5], [20, 0.5]]) this.stroke(e, runs, w * wide, `rgba(0,0,0,${al})`); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(cv, P.X - 40, P.Y - 40, m * d, m * d);
   },

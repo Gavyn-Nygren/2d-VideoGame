@@ -56,12 +56,6 @@ function iceShore(c0, w, f, P, R, o = {}) {
   Quill.lines(e, L, 1, Brush.a(ink, 0.42), { wob: 0.4, seed: 4 }); Quill.lines(e, HA, 0.9, Brush.a(ink, 0.36), { wob: 0.2, seed: 6, a: 0, b: 0.7 }); Quill.glue(e); if (!roof) { const S = []; for (let x = -4; x <= w + 8; x += 7) S.push([x, f(x)]); const cap = T2(o.cap || qMix(P.lite, '#ffffff', 0.5)); c.fillStyle = cap; c.beginPath(); S.forEach(p => c.lineTo(p[0], p[1] - 1.5)); S.slice().reverse().forEach(p => c.lineTo(p[0], p[1] + 4.5 + 3 * Quill.n1(8, p[0] * 0.05))); c.fill(); }
   const q = []; for (let x = -4; x <= w + 8; x += 7) q.push(x, f(x) - (roof ? 0 : 1.5)); Quill.line(c, q, 1.6, Brush.a(ink, 0.85), { a: 0, b: 0, seed: 5, wob: 0.5 });
 }
-// a cleft in the roof of a far cave with the sky in it: this is where a shaft of light comes from
-function iceCleft(c0, x, y, w, h, P, col, R) {
-  const c = Quill.raw(c0), T2 = v => Quill.tone(v), n = 7, A = [], B = [], ink = iceFarInk(P); for (let i = 0; i <= n; i++) { const u = i / n, k = Math.pow(1 - u, 0.7); A.push([x - w * 0.5 * k + u * 14 + R(-3, 3), y + h * u]); B.push([x + w * 0.5 * k + u * 14 + R(-3, 3), y + h * u]); } const Q = Quill.path(g => { A.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); B.slice(0, -1).reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); });
-  const g = c.createRadialGradient(x, y, 0, x, y + h * 0.3, h * 1.5); g.addColorStop(0, Brush.a(T2(col), 0.6)); g.addColorStop(1, Brush.a(T2(col), 0)); c.fillStyle = g; c.fillRect(x - h * 2, y, h * 4, h * 2.2); Quill.fill(c, Q, T2(qMix(col, '#ffffff', 0.45))); const L = []; for (let i = 1; i < n; i++) L.push([A[i][0], A[i][1], A[i][0] - 10 - R(0, 16), A[i][1] + R(2, 12)], [B[i][0], B[i][1], B[i][0] + 8 + R(0, 18), B[i][1] + R(0, 12)]); Quill.lines(c, L, 1, Brush.a(ink, 0.5), { wob: 0.3, seed: 4, a: 0, b: 0.7 }); Quill.lines(c, [A.flat(), B.flat()], 1.6, Brush.a(ink, 0.8), { wob: 0.4, seed: 5 });
-}
-
 /* ---------- 1. the top of the mountain at dawn ---------- */
 Backdrop.scene('ice1', {
   sky(c, w, h) { Brush.sky(c, w, h, [[0, '#3c6fbe'], [0.3, '#7fa6dc'], [0.52, '#d9c3dc'], [0.68, '#ffcfa8'], [0.84, '#ffe2b0'], [1, '#fff0cc']], { sun: [716, 268, 30, '#ffc46a'], streaks: 9, seed: 4 }); },
@@ -101,7 +95,7 @@ function iceCave(name, P, o) {
       { par: 0.1, w: 1.5, tall: 160, below: Quill.tone(P.deep), paint(c, w, h, R, p) { // galleries going deeper into the ice
         const m = { deep: qMix(P.deep, P.mid, 0.34), mid: qMix(P.mid, P.lite, 0.2), lite: P.lite }, f = Brush.ridge(12, w, 74, 34, 5), g = Brush.ridge(19, w, 440, 26, 4);
         for (let i = 0; i < 7; i++) { const x = (i + R(0.2, 0.8)) / 7 * w; p(x, 80, X => icePillar(c, X, -10, h + 10, R(46, 116), m, Brush.rng(i + 31), { plain: true, lw: 1.2, a: 0.6 })); }
-        iceShore(c, w, f, m, R, { roof: true }); for (const [u, wd] of o.shafts || []) iceCleft(c, u * w, 0, wd * 0.42, f(u * w) + 26, m, o.shaftCol, R); iceFringe(c, 0, w, f, 44, m, R); for (let i = 0; i < 12; i++) { const x = R(0, w), s = R(20, 56); p(x, 40, X => iceCrystals(c, X, g(x) + 5, s, qMix(R.pick(o.gems), P.mid, 0.3), Brush.rng(i + 7), 3 + (i % 3))); } iceShore(c, w, g, m, R);
+        iceShore(c, w, f, m, R, { roof: true }); iceFringe(c, 0, w, f, 44, m, R); for (let i = 0; i < 12; i++) { const x = R(0, w), s = R(20, 56); p(x, 40, X => iceCrystals(c, X, g(x) + 5, s, qMix(R.pick(o.gems), P.mid, 0.3), Brush.rng(i + 7), 3 + (i % 3))); } iceShore(c, w, g, m, R);
       } },
       { par: 0.26, w: 1.8, tall: 160, below: Quill.tone(P.deep), paint(c, w, h, R, p) {
         const f = Brush.ridge(32, w, 44, 30, 6), g = Brush.ridge(39, w, 488, 24, 5); for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) / 4 * w; p(x, 120, X => icePillar(c, X, -10, h + 10, R(90, 170), P, Brush.rng(i + 71))); }

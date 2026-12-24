@@ -57,7 +57,7 @@ function iceLand(k) {
   const L = iceLand.keep || (iceLand.keep = []); if (L[k]) return L[k]; const R = ICE_RIDES[k], G0 = ICE_GROUND[k], line = (c, d) => { const P = [], n = Math.max(2, Math.round((c.x1 - c.x0) / 24)); for (let i = 0; i <= n; i++) { const x = c.x0 + (c.x1 - c.x0) * i / n; P.push([x, iceCurve(c, x) + (d ? d(x) : 0)]); } if (R.lake && c.x1 > R.x1 - 1) for (let x = 24; x <= 900; x += 24) P.push([c.x1 + x, iceCurve(c, c.x1) + (d ? d(c.x1 + x) : 0)]); return P; }; // (the lake goes on past the camp)
  
   // (where a bridge of ice crosses a crevasse there is no land)
-  const cut = (P, m = 8) => { const out = []; let run = []; for (const p of P) { if (R.slabs.some(s => p[0] > s.x0 - m && p[0] < s.x1 + m)) { if (run.length > 1) out.push(run); run = []; } else run.push(p); } if (run.length > 1) out.push(run); return out; };
+  const cut = (P, m = 3, at = null) => { const out = []; let run = []; if (at) P = P.concat(R.slabs.flatMap(s => [s.x0 - m, s.x1 + m]).filter(x => x > P[0][0] && x < P[P.length - 1][0]).map(x => [x, at(x)])).sort((p, q) => p[0] - q[0]); for (const p of P) { if (R.slabs.some(s => p[0] > s.x0 - m && p[0] < s.x1 + m)) { if (run.length > 1) out.push(run); run = []; } else run.push(p); } if (run.length > 1) out.push(run); return out; };
   // where the land ends over a gap: a broken cliff, not a straight cut
   const cliff = P => { const F = P[0], E = P[P.length - 1], n = 13, side = (x, y, s) => { const Q = []; for (let i = 1; i <= n; i++) { const h = (hash(Math.round(x) + i * 7, k * 5 + i) >>> 0) % 100 / 100; Q.push([x - s * (i % 2 ? 2 + 10 * h + i * 2.2 : 13 + 17 * h + i * 2.2), y + 16 + i * 46 + 16 * h]); } return Q; };
     return [...(F[0] > R.land[0].x0 + 2 ? side(F[0], F[1], -1).reverse() : []), ...P, ...(E[0] < R.x1 - 2 ? side(E[0], E[1], 1) : [])]; };
@@ -65,7 +65,7 @@ function iceLand(k) {
   const bank = c => line(c, x => -24 - 20 * Math.sin(x * 0.0072 + k) - 11 * Math.sin(x * 0.019)), trim = c => { const a = c.x0 + (c === R.land[0] ? 0 : 26), b = c.x1 - (c === R.land[R.land.length - 1] ? 0 : 26); return bank(c).filter(p => p[0] >= a && (p[0] <= b || b >= R.x1 - 1)); };
   const inside = x => (k === 0 ? x > R.mouth - 80 : k === 3 ? x < R.mouth + 80 : true), pines = { leaf: k === 3 ? '#23506a' : '#3a7180', snow: k === 3 ? '#d8ecf8' : '#ffffff', shade: k === 3 ? '#86acd0' : '#a6c0e6', trunk: '#4a3c4c' }, gems = ['#8fe0ff', '#7fc8f4', '#ff9aa8', '#ffcb7a', '#8ff0cc', '#ffe48f'];
   const grow = [{ every: out ? 74 : 9e9, up: 0.55, box: 190, s: [80, 178], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 4, s * 0.45, gems[0], r, 4); else { c.rotate(-q.a); icePine(c, 0, 8, s, Math.round(q.x), pines); } } }, { every: out ? 210 : 96, up: 0.55, box: 90, s: [26, 74], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 5, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 3 + r.int(0, 2)); else { Brush.rock(c, 0, 5, s * 0.6, { mid: '#7f8fb6' }, Math.round(q.x)); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -s * 0.34, s * 0.24, s * 0.08, 0, 0, 6.3); c.fill(); } } }];
-  const q = L[k] = { land: ICE_INK.slope('land', k, Crag.make({ key: 'iceL' + k, floors: R.land.flatMap(c => cut(line(c))).map(cliff), wob: 0, step: 16, zoom: 1.05, pal: (x, y) => (R.lake && x > R.x1 - 1600 ? { col: '#3f8fc0', deep: '#0e2f66', stone: '#7cc8e4', rim: '#eafff8', top: '#e4fbff', top2: '#8fd8ee', cover: 7 } : G0), seed: 5 + k })), bank: ICE_INK.slope('bank', k, Crag.make({ key: 'iceB' + k, floors: R.land.flatMap(c => cut(trim(c), 64)).filter(p => p.length > 2).map(cliff), wob: 4, step: 20, zoom: 1, pal: () => bankCol, grow, seed: 9 + k })) };
+  const q = L[k] = { land: ICE_INK.slope('land', k, Crag.make({ key: 'iceL' + k, floors: R.land.flatMap(c => cut(line(c), 3, x => iceCurve(c, x))).map(cliff), wob: 0, step: 16, zoom: 1.05, pal: (x, y) => (R.lake && x > R.x1 - 1600 ? { col: '#3f8fc0', deep: '#0e2f66', stone: '#7cc8e4', rim: '#eafff8', top: '#e4fbff', top2: '#8fd8ee', cover: 7 } : G0), seed: 5 + k })), bank: ICE_INK.slope('bank', k, Crag.make({ key: 'iceB' + k, floors: R.land.flatMap(c => cut(trim(c), 64)).filter(p => p.length > 2).map(cliff), wob: 4, step: 20, zoom: 1, pal: () => bankCol, grow, seed: 9 + k })) };
   if (R.roof) q.roof = ICE_INK.slope('roof', k, Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 330, up: -0.4, box: 90, s: [34, 66], paint() {} }] }));
   return q;
 }
@@ -149,7 +149,11 @@ function iceWayOut(st, k) { // the thin wall at the end of a cave: it breaks whe
 }
 function iceWayIn(st, k) { // snow that slid down behind you
   const D = ICE_ROOMS[k]; if (!k || st.k < k || (st.k === k && st.mode !== 'room' && st.mode !== 'ride')) return; const [x0, y0] = D.shut[0], y1 = D.shut[D.shut.length - 1][1] + 1, u = st.k > k ? 1 : clamp((G.clock - (st.shutT || 0)) * 3.2, 0, 1), x = x0 * T, y = y0 * T, h = (y1 - y0) * T, dy = (1 - u * u) * -h;
-  ctx.save(); ctx.beginPath(); ctx.rect(x - 130, y - 2, 230, h + 10); ctx.clip(); blitSprite(ICE_INK.plug(k, h), x, y + h + dy); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 130, y - 2, 230, h + 10); ctx.clip(); blitSprite(ICE_INK.plug(k, h), x, y + h + dy); ctx.restore(); blitSprite(ICE_INK.lip(k), x, y);
+}
+function iceJambs(k) { // the pillars at both ends of ride k, where it leaves one cave and comes into the next
+  const one = (q, L, out) => { const D = ICE_ROOMS[q], x = (D.x + (out ? D.w : 0)) * T, y = (L[L.length - 1][1] + 1) * T; if (Cam.see(x, y - 60, 160)) blitSprite(ICE_INK.jamb(q, y - L[0][1] * T, out), x, y); };
+  if (k) one(k, ICE_ROOMS[k].open, true); if (ICE_ROOMS[k + 1]) one(k + 1, ICE_ROOMS[k + 1].shut, false);
 }
 function iceCaveDraw(st, k) {
   const D = ICE_ROOMS[k], V = Cam.view(), L = G.level, t = G.clock; if (D.x * T > V.x + V.w + 60 || (D.x + D.w) * T < V.x - 60) return; iceThinDraw(st, k); ICE_INK.cave(k).draw();
