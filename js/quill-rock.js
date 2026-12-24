@@ -21,7 +21,7 @@ const QRock = {
     c.fillStyle = hexOf(qMix(t.deep, t.col2, 0.35)); c.fillRect(x0, y0, x1 - x0, y1 - y0); const k0 = Math.floor(y0 / B) - 2, k1 = Math.ceil(y1 / B) + 1, poly = P => { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); c.closePath(); }, V = Quill.sight(c);
     for (let k = k0; k <= k1; k++) {
       // a slaty bed: thin layers lying on each other, set back under the bed above
-      const thin = h(k, s, 7) < 0.3, th = B * (0.16 + 0.14 * h(k, s, 9)), top = X => this.bedY(k, X, B, s), bot = X => this.bedY(k + 1, X, B, s), tone = qMix(base, warm[Math.floor(h(k, s, 21) * 5)], 0.16 + 0.22 * h(k, s, 23));
+      const thin = h(k, s, 7) < 0.3, th = B * (0.16 + 0.14 * h(k, s, 9)), top = X => this.bedY(k, X, B, s), bot = X => this.bedY(k + 1, X, B, s), tone = qMix(base, warm[Math.min(4, Math.floor(h(k, s, 21) * 5))], 0.16 + 0.22 * h(k, s, 23));
       if (thin) { const m = qMix(tone, t.col2, 0.45); c.beginPath(); for (let X = x0 - 20; X <= x1 + 20; X += 12) c.lineTo(X, top(X) - 1); for (let X = x1 + 20; X >= x0 - 20; X -= 12) c.lineTo(X, top(X) + th + 1); c.closePath(); c.fillStyle = m; c.fill(); for (let i = 0; i < 4; i++) for (let X = Math.floor(x0 / 34) * 34 - 34; X < x1 + 34; X += 34) { const q = h(X, k * 9 + i, 3); if (q < 0.3) continue; const l = 16 + q * 30, y = v => top(v) + th * (i + 0.6) / 4.4 + n1(k + i, v * 0.05) * 1.6; (i & 1 ? LA : LL).push([X, y(X), X + l * 0.5, y(X + l * 0.5), X + l, y(X + l)]); } }
       const up = X => top(X) + (thin ? th : 0), jx = j => (j + (h(j, k, s + 40) - 0.5) * 0.72) * W2 + (k & 1) * W2 * 0.5;
       for (let j = Math.floor(x0 / W2) - 3; j * W2 < x1 + W2 * 2; j++) {
