@@ -29,9 +29,10 @@ function pw29Card(name, spec) {
     const h = v.pw29 && v.pw29.name === name ? v.pw29 : (v.pw29 = { name, lag: 0, at: 0.25, last: null, from: now }), until = PV.until, was = PV.busy;
     if (Q.frame !== PV.last) { Q.frame = PV.last; for (let k = 1; k <= Q.n; k++) if (Q.want[(Q.who + k) % Q.n]) { Q.who = (Q.who + k) % Q.n; break; } }
     if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at; it starts just after the dark moment, and no dark picture is kept)
-    PV.until = Q.who === me ? now + 7 : 0; PV.busy = false; const u = v.t = mod(t - h.lag); let missing; try { draw(v, u); } finally { missing = Q.want[me] = PV.busy; PV.busy = was || missing; PV.until = until; }
+    PV.until = Q.who === me ? now + (h.ms = Math.min(60, (h.ms || 6) * 1.15)) : 0; // (longer with each try: on a slow computer the drawing alone takes the first milliseconds)
+    PV.busy = false; const u = v.t = mod(t - h.lag); let missing; try { draw(v, u); } finally { missing = Q.want[me] = PV.busy; PV.busy = was || missing; PV.until = until; }
     if (!missing) {
-      h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+      h.at = -1; h.ms = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
       if (h.last && v.pw29f > 0.04) return; if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
       const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
     }

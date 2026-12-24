@@ -106,7 +106,8 @@
     if (!run && h.x > MA + 4 && h.x < MB - 6) { swim(st, h, i, dir, act, dt); return; } if (h.swim) { h.swim = false; h.air = false; FX.splash(h.x, WY, 0.8); }
     const gy = floorAt(h.x, run), hunted = chasedBy(st, h.id); h.duck = !!i.down && !h.air;
     let want = run ? -(i.left ? S.run : i.right ? 150 : S.runMin) * (h.duck ? 0.96 : 1) : dir * (h.duck ? S.duckV : hunted ? S.sprint : S.walk); if (run && !can) want = h.trip > 0 ? -90 : 0;
-    if (run && h.x > o.x + 170) want *= 1.13; h.vx = approach(h.vx, want, dt * (h.air ? 900 : 1500)); if (dir && !run) h.face = dir; if (run) h.face = -1;
+    if (run && h.x > o.x + 170) want *= 1.13; if (run && can) want = Math.max(want, want + (Math.max(want, -S.runMin) - want) * clamp((o.x - h.x - 360) / 220, 0, 1));   // (both stay in the picture: far ahead one runs no faster than somebody who has let go)
+    h.vx = approach(h.vx, want, dt * (h.air ? 900 : 1500)); if (dir && !run) h.face = dir; if (run) h.face = -1;
     if (press && !h.air && !h.duck) { h.air = true; h.vy = -S.jump; h.jumpT = st.clock; st.stats.hops++; Sfx.play('sneakHop', h.id); FX.dust(h.x, h.y, 0, 3); }
     let nx = h.x + h.vx * dt;
     // what stops them
