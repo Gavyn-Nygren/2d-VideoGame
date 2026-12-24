@@ -123,8 +123,8 @@
        
         if (n.ok && fresh) { out.right = true; if (cpuCx(p) > e - 14) { out.jump = tap(p); st.hop = i + 1; } } else if (i === 0) cpuSteer(out, p, e - 8, 4); else cpuSteer(out, p, Math.min(e - 4, S[i].x + S[i].w / 2 + 12), 5); return out;
       }
-      // the drums: whoever is over drums for the other
-      for (const [g, far, a, b, l0, l1, floor] of [[0, 149.5, D.drums[0][0], D.drums[1][0], 0, 2, 24], [1, 171.7, D.drums[2][0], D.drums[3][0], 2, 6, 18]]) {
+      // the drums: whoever is over drums for the other (over: with both feet on the far ledge, also right at its edge, where a fall ends)
+      for (const [g, far, a, b, l0, l1, floor] of [[0, 149.2, D.drums[0][0], D.drums[1][0], 0, 2, 24], [1, 171.2, D.drums[2][0], D.drums[3][0], 2, 6, 18]]) {
         const over = q => q.alive && (N(q) > 177.5 || (N(q) > far && feet(q) < 19 * T)); if (over(p) && (over(o) || M.kept[g])) continue;
         if (over(p)) { if (g === 0 || x > far) { const b0 = small(M, p, o, info, far, far + 6); if (!o.alive && b0) return digAt(st, p, b0, 1); if (p.grounded && Math.abs(cpuCx(p) - M.drums[g * 2 + 1].x) < 30) { cpuSay(p, 'Your turn! Up you come', 2.4); return { act: true }; } return go(st, p, b - 0.6, 7); } }
         if (g) { const b1 = small(M, p, o, info, 149, 157); if (b1) return digAt(st, p, b1, -1); }
@@ -153,7 +153,7 @@
       if (feet(p) > 24 * T + 4 || (!p.grounded && x < 262.6)) return shaft(st, p, M);
       // 6 the hill that is a skull
       const b = small(M, p, o, info, 262, 268); if (b) return digAt(st, p, b, 1);
-      const g = M.g, to = g.x + (p.id ? 22 : -22); if (g.head.on[p.id]) { cpuSay(p, 'Hop on!', 2); cpuSteer(out, p, to, 8); return out; } if (!p.grounded) return air(out, p, to, 6); if (cpuCx(p) < g.x - 118) return go(st, p, (g.x - 100) / T, 8); out.right = true; out.jump = tap(p); return out;
+      const g = M.g, to = g.x + (p.id ? 22 : -22); if (g.head.on[p.id]) { cpuSay(p, 'Hop on!', 2); cpuSteer(out, p, to, 8); return out; } if (!p.grounded) return air(out, p, to, 6); if (cpuCx(p) < g.x - 118) return go(st, p, (g.x - 100) / T, 8); if (cpuCx(p) > g.x + 118) return go(st, p, (g.x + 100) / T, 8); out[cpuCx(p) > g.x ? 'left' : 'right'] = true; out.jump = tap(p); return out;   // (also from the far side, for whoever ran past)
     },
   });
 })();

@@ -170,7 +170,7 @@
     if (boss) { if (['hide', 'swoop'].includes(B.st)) { st.ht = 6; st.bolt = 1; snd('Thunder'); K().goldHelp(st, 'The lightning shows him!'); daze(st, B); B.t = 8; } return; } st.ht = (st.tries || 0) > 3 ? 0 : 10; const lo = a.i < b.i ? a : b, hi = lo === a ? b : a;
     const carry = (h, x, p, s) => { K().goldHelp(st, s); h.safe = { x, y: p.y, i: p.i }; h.boo = S.boo; h.from = [h.x, h.y]; h.on = null; h.glide = 0; snd('Suck'); };
     const to = firm(st, hi.i); if (hi.i > lo.i + 1 && hi.on && to.i > lo.i) { carry(lo, to === hi.on ? hi.x - 18 : mid(to), to, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); return; }
-    if (!B && b.i >= BO - 1 && b.i < FAR && a.i === BO - 1) { carry(b, 7480, st.way[FAR], 'A friendly ghost carries Bo over'); return; }
+    if (!B && b.i >= BO - 1 && b.i < FAR && (a.i === BO - 1 || a.i >= FAR)) { carry(b, 7480, st.way[FAR], 'A friendly ghost carries Bo over'); return; }
     const nx = st.way.find(p => p.i > lo.i && ['floor', 'ledge'].includes(p.k)); // four Boos at the same spot: over to the next firm place
     if ((st.tries || 0) > 3 && !cpuOn(lo.id) && nx && !(nx.i >= LIB && !st.gates[0]) && !(lo.i < FAR && nx.i >= BO)) { carry(lo, mid(nx), nx, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); st.tries = 1; return; }
     K().goldHelp(st, 'The sleepy ghosts wake up for you'); for (const p of st.way) if (p.k === 'ghost' && p.i > lo.i && p.i <= hi.i + 4) { p.awake = 12; p.was = true; } for (const s of st.bad) if (s.key) { s.st = 'in'; s.t = 0; s.x0 = s.x; s.y0 = s.y; st.bag++; st.key = 1; snd('Key'); }
@@ -223,7 +223,10 @@
     if (st.boss && st.boss.st !== 'gone') { const f = Lens.fit(pts, 0.8, 0.86, 260, 200); return keep(st, { z: f.z, x: clamp(f.x * 0.75 + CX * 0.25, ARENA[0] + 480 / f.z - 60, ARENA[1] - 480 / f.z + 60), y: FY - 184 / f.z }); }
     const f = Lens.fit(pts, 0.74, 1.12, 235, 180), near = H.map(h => h.y); let y = f.y - 34 / f.z; const lib = H.some(h => h.x > 3500 && h.x < 4560 && h.y < -360); if (lib) { f.z = Math.min(f.z, 0.92); y -= 40; f.x = f.x * 0.55 + 4030 * 0.45; } else if (Math.max(...near) - Math.min(...near) < 200) y = Math.max(...near) - 130 / f.z; return keep(st, { z: f.z, x: f.x + (lib ? 0 : (H[0].face + H[1].face) * 26), y });
   }
-  function camera(st, dt) { const c = camGoal(st); Lens.free = true; Lens.to(dt, c.z, c.x, c.y, st.boss && st.boss.st !== 'gone' ? 1.7 : 2.5); }
+  function camera(st, dt) {
+    const c = camGoal(st), h = G.cpuOn && G.cpuOn[0] !== G.cpuOn[1] ? st.h[G.cpuOn[0] ? 1 : 0] : null, y = h ? Lens.sy(h.y - 30) : 270, x = h ? Lens.sx(h.x) : 480;
+    Lens.free = true; Lens.to(dt, c.z, c.x, c.y, x < 0 || x > W || y < 0 || y > H ? 6 : st.boss && st.boss.st !== 'gone' ? 1.7 : 2.5);   // (quicker after a person who falls out of the picture)
+  }
   function mirror(st) { st.h.forEach((h, id) => { const p = G.players[id]; p.x = Lens.sx(h.x) - PW / 2; p.y = Lens.sy(h.y) - PH; p.alive = true; p.grounded = true; p.vy = 0; p.stun = 0; }); }
 
   /* ---------- what to do now ---------- */
@@ -240,7 +243,8 @@
   }
   const axe = (st, h, dir) => { const q = st.kn.find(k => Math.abs(k.y - h.y) < 60 && h.x < k.x && h.x > k.x - 240); if (!q || dir <= 0 || q.off > 0.5) return false; const d = q.x - 160 - h.x, t = q.t; if (d < -8) return false; if (d > 46) return false; return !(t > 1.74 && t < 2.3); };
   function plan(st) {
-    const p = { dir: 0, jump: false, hold: false, light: false, aim: null, why: '' }, o = { dir: 0, jump: false, hold: false, act: false, why: '' }, out = { p, o }; if (!st.h || st.state !== 'go') return out; const [a, b] = st.h, [lx, ly] = lamp(a), B = st.boss, inR = (x, y, m = 0) => Math.hypot(x - lx, y - ly) < S.range - 20 + m; const shine = (x, y, why) => { p.light = true; p.aim = Math.atan2(y - ly, x - lx); p.why = why; p.dir = 0; p.jump = false; };
+    const p = { dir: 0, jump: false, hold: false, light: false, aim: null, why: '' }, o = { dir: 0, jump: false, hold: false, act: false, why: '' }, out = { p, o }; if (!st.h || st.state !== 'go') return out; const [a, b] = st.h, [lx, ly] = lamp(a), B = st.boss, inR = (x, y, m = 0) => Math.hypot(x - lx, y - ly) < S.range - 20 + m; const shine = (x, y, why) => { p.light = true; p.aim = Math.atan2(y - ly, Math.abs(x - a.x) < 16 && Math.abs(y - ly) > 20 ? 0 : x - lx);   // (right under the feet: straight down, or the lamp swings to and fro for ever)
+      p.why = why; p.dir = 0; p.jump = false; };
     const swing = [...st.bad.filter(q => q.st !== 'in'), ...st.bk.filter(q => q.on && !q.off && !q.gone), ...st.shots.filter(q => !q.back)].find(q => Math.hypot(q.x - b.x, q.y - b.y + 34) < 96);
     if (B && B.st !== 'gone') {
       const s = SIZE[B.n] || 100, danger = h => { if (B.st === 'swoop') { const X = B.x1; if (Math.abs(h.x - X) < s * 0.5 + 70 || Math.abs(h.x - B.x) < s * 0.5 + 60) return h.x > X ? 1 : -1; } return 0; }, near = h => (B.pairs || []).find(q => (h.x - q.x) * q.d > 0 && Math.abs(h.x - q.x) < 108), plate = h => st.shots.find(q => !q.back && Math.abs(q.tx - h.x) < 54 && q.y > FY - 330);

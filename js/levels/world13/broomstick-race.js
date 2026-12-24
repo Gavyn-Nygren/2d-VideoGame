@@ -102,7 +102,7 @@ function broomCourse(n) {
   c.items.sort((a, b) => a.x0 - b.x0); c.rings.sort((a, b) => a.x - b.x); c.pots.sort((a, b) => a.x - b.x); return c;
 }
 const BROOM_COURSES = [null,
-  { name: 'Lantern Village', hint: 'Rings and dives make speed. Potions hold a spell', scene: 'spooktown', len: 9000,
+  { name: 'Lantern Village', hint: 'Dive for speed, grab rings and potions', scene: 'spooktown', len: 9000,
     town: [['#c2a07a', '#b08a68', '#cfb48c', '#a8927c'], ['#6e4c3e', '#585452', '#7c523f', '#4f5048']], stone: '#8f857a', tree: ['#54443a', '#b0682e'],
     land: { base: 'forest', col: '#6a563f', col2: '#4e3f31', deep: '#1d1613', grass: '#98803e', grass2: '#5c5030', flowers: ['#e0a45a', '#e8cc90'] }, look: { day: 0.96, dayCol: '#ffeed8', sunCol: '#ffdca8', sun: [740, 120], rays: 0.14, haze: 0.05, hazeCol: '#d0945e', shadowTint: '#2a2026', rim: 0.7, vignette: 0.3 },
     path: [330, 350, 400, 380, 300, 260, 420, 540, 440, 300, 380, 520, 430, 330, 360, 420, 300, 238, 238], build(K) {
@@ -111,7 +111,7 @@ const BROOM_COURSES = [null,
       K.house(3900, 150, 290, 11); K.house(4120, 160, 350, 4); K.string(4330, 4960, 470); K.rings(4430, 3, 180, 0); K.house(4680, 180, 230, 6); K.bats(5160, 330, 5); K.house(5320, 140, 210, 8); K.tree(5640, 230, 6);
       K.belfry(5900, 130, 300, 490, 720, 66, 1, -1.7, 1); K.ring(5900, 390); K.house(6220, 170, 340, 10); K.pots(6420, 440, 560); K.mill(6880, 400, -0.8, 1, 164); K.ring(6760, 610); K.ring(6990, 270); K.house(7280, 160, 300, 12); K.house(7480, 130, 230, 13); K.rings(7240, 3, 180, 34);
       K.string(7700, 8300, 520, 50); K.jacks = 0; K.house(7900, 150, 250, 14); K.house(8120, 190, 300, 15); K.pots(8250, 330, 420); K.bats(8420, 400, 4); } },
-  { name: 'Whispering Wood', hint: 'Through the logs, round the owls. Webs hold you back', scene: 'spookwood', len: 9000, hills: 1.3, roof: 356,
+  { name: 'Whispering Wood', hint: 'Fly through the logs. Webs hold you back', scene: 'spookwood', len: 9000, hills: 1.3, roof: 356,
     town: [['#8a7a60'], ['#4e4a3e']], stone: '#7c7c6a', tree: ['#40382e', null], bark: ['#5e4a39', '#74803f'],
     land: { base: 'forest', col: '#54503a', col2: '#3e3a2b', deep: '#15150f', grass: '#76863e', grass2: '#414c28', flowers: ['#e6dcb0', '#c89a5a'] }, look: { day: 0.92, dayCol: '#fafae4', sunCol: '#f4f0c8', sun: [700, 150], rays: 0.3, haze: 0.07, hazeCol: '#8c966a', shadowTint: '#1a2018', rim: 0.8, mist: 0.25, mistCol: '#c4cca0', mistY: 400, vignette: 0.46 },
     path: [330, 340, 380, 420, 300, 300, 420, 500, 380, 280, 300, 440, 540, 420, 320, 380, 300, 238, 238], build(K) {
@@ -119,7 +119,7 @@ const BROOM_COURSES = [null,
       K.log(2480, 460, 300); K.rings(2600, 3, 120, 0); K.bough(3120, 70, 400, 6); K.stump(3330, 76, 250, 7); K.pots(3360, 330, 440); K.stump(3620, 90, 390, 8); K.bough(3640, 64, 590, 9); K.ring(3630, 490); K.flier('owl', 3930, 500, 40, 80, 1.7, 1, 26); K.web(4180, 560, 48); K.stump(4210, 72, 420, 10); K.web(4400, 420, 50);
       K.bough(4660, 80, 420, 11); K.ring(4660, 320); K.log(4980, 560, 270); K.rings(5100, 4, 120, 0); K.pots(5760, 270, 380); K.bough(5900, 60, 390, 12); K.stump(6120, 74, 290, 13); K.ring(6130, 400); K.bough(6370, 70, 560, 14); K.stump(6560, 90, 400, 15); K.flier('owl', 6820, 540, 50, 90, 1.8, 2, 28); K.ring(6980, 560); K.stump(7180, 80, 460, 16); K.bough(7200, 66, 660, 17); K.web(7420, 520, 54); K.pots(7560, 380, 500);
       K.bough(7760, 76, 440, 18); K.ring(7780, 340); K.stump(8020, 70, 250, 19); K.flier('owl', 8240, 400, 40, 90, 1.9, 0.6, 26); K.rings(8380, 2, 170, 20); } },
-  { name: 'Castle Ruins', hint: 'Pick a window, and watch the gates and the bells', scene: 'spookcastle', len: 9200, hills: 0.6,
+  { name: 'Castle Ruins', hint: 'Pick a window, mind the gates and bells', scene: 'spookcastle', len: 9200, hills: 0.6,
     town: [['#98917f'], ['#4e565a']], stone: '#8c8a82', tree: ['#403c38', null],
     land: { base: 'forest', col: '#5b5a50', col2: '#44443d', deep: '#171819', grass: '#74814f', grass2: '#434e34', flowers: ['#ece6d0', '#c8b48a'] }, look: { day: 0.94, dayCol: '#f4f4ec', sunCol: '#f6f2de', sun: [240, 120], rays: 0.22, haze: 0.06, hazeCol: '#93a0a2', shadowTint: '#1a2029', rim: 0.8, mist: 0.18, mistCol: '#c8cec4', mistY: 420, vignette: 0.42 },
     path: [330, 340, 360, 420, 480, 380, 300, 360, 500, 560, 420, 320, 400, 520, 440, 380, 300, 238, 238], build(K) {
@@ -127,7 +127,7 @@ const BROOM_COURSES = [null,
       K.wall(2420, 70, 660, [[380, 560]], { gate: 0 }); K.ring(2300, 470); K.flier('ghost', 2760, 430, 40, 80, 1.5, 0, 26); K.pots(2920, 330, 440); K.wall(3260, 60, 560, [[210, 380]]); K.wall(3480, 60, 640, [[270, 430]]); K.rings(3260, 2, 220, 0); K.bell(3840, 570, 110, 1.05, -1.9, 1, 34); K.bell(4060, 570, 110, 1.05, 1.9, 0, 34); K.pots(4200, 300);
       K.wall(4560, 70, 760, [[300, 420], [540, 680]], { gate: 1.4 }); K.ring(4560, 610); K.flier('ghost', 4880, 560, 50, 90, 1.7, 1, 26); K.wall(5220, 60, 780, [[500, 670]]); K.ring(5220, 585); K.pots(5460, 440, 560); K.wall(5780, 74, 700, [[330, 510]], { gate: 2.4 }); K.ring(5660, 420); K.belfry(6260, 140, 210, 420, 690, 70, 1, 1.8); K.ring(6260, 310);
       K.flier('ghost', 6580, 380, 60, 70, 1.6, 2, 26); K.pots(6720, 340, 460); K.wall(7060, 60, 620, [[230, 350], [430, 560]]); K.ring(7060, 495); K.bell(7360, 680, 130, 1, 2, 0.6, 36); K.wall(7680, 70, 760, [[430, 610]], { gate: 0.6 }); K.ring(7560, 520); K.pots(7880, 420, 520); K.wall(8160, 60, 620, [[300, 460]]); K.wall(8330, 60, 660, [[330, 490]]); K.rings(8160, 2, 170, 0); K.bats(8520, 400, 3); } },
-  { name: 'Thunderhead', hint: 'A crackle means lightning. Ride the winds', scene: 'spookstorm', len: 9200, hills: 0, storm: true,
+  { name: 'Thunderhead', hint: 'A crackle is lightning! Ride the winds', scene: 'spookstorm', len: 9200, hills: 0, storm: true,
     town: [['#8a8478'], ['#4a4a4c']], stone: '#807c78', tree: ['#3a3634', null],
     land: null, look: { day: 0.86, dayCol: '#fff0e0', sunCol: '#ffcf7a', sun: [480, 520], rays: 0, haze: 0.06, hazeCol: '#c88e60', shadowTint: '#16141a', rim: 0.9, vignette: 0.46 },
     path: [330, 360, 460, 560, 420, 340, 480, 640, 700, 560, 420, 360, 500, 620, 500, 420, 300, 238, 238], build(K) {
@@ -135,7 +135,7 @@ const BROOM_COURSES = [null,
       K.vent(2940, 280, 170); K.cloud(3060, 620, 320, 4); K.rings(3150, 2, 170, 0); K.bats(3420, 420, 5); K.pots(3860, 420, 540); K.bolt(4040, 200, 800, 0.4, 2.7); K.vent(4180, 300, -200); K.cloud(4300, 420, 280, 5); K.rings(4460, 3, 160, 24); K.bolt(4960, 380, 960, 0, 2.7); K.bolt(5120, 380, 960, 0.9, 2.7); K.bolt(5280, 380, 960, 1.8, 2.7); K.pots(5420, 560, 680);
       K.vent(5560, 320, 200); K.cloud(5700, 700, 340, 6); K.ring(5820, 460); K.flier('bat', 6060, 420, 40, 90, 1.8, 0, 26); K.flier('bat', 6180, 380, 40, 90, 1.8, 2, 26); K.rings(6320, 2, 180, 0); K.cloud(6660, 300, 300, 7); K.bolt(6820, 200, 760, 0.6); K.vent(7000, 280, -180); K.pots(7240, 500, 620); K.ring(7420, 640); K.bolt(7600, 300, 860, 1.4, 2.6); K.bolt(7780, 300, 860, 0.2, 2.6);
       K.vent(7950, 280, 180); K.cloud(8080, 600, 300, 8); K.rings(8280, 3, 150, 0); K.bats(8480, 330, 3); } },
-  { name: 'The Witching Hour', hint: 'Midnight! Past the great clock and home to the giant pumpkin', scene: 'spookmoon', len: 9800,
+  { name: 'The Witching Hour', hint: 'Midnight! Home to the giant pumpkin', scene: 'spookmoon', len: 9800,
     town: [['#b09c7c', '#98907e', '#a8926e', '#8c8678'], ['#4c4e52', '#64483c', '#424c50', '#5a4c40']], stone: '#8a8278', tree: ['#463c34', '#a85e2e'],
     land: { base: 'forest', col: '#5c5040', col2: '#443b31', deep: '#191514', grass: '#94803f', grass2: '#544c2e', flowers: ['#ecd49a', '#dca45a'] }, look: { day: 0.94, dayCol: '#fff4e0', sunCol: '#ffecc0', sun: [560, 235], rays: 0.24, haze: 0.05, hazeCol: '#c0a67c', shadowTint: '#1c202a', rim: 0.9, vignette: 0.4 },
     path: [620, 640, 560, 400, 300, 380, 520, 560, 420, 340, 460, 560, 420, 300, 360, 460, 420, 300, 238, 238], build(K) {

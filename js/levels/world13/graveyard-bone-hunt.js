@@ -52,7 +52,7 @@ const GBH_LAND = Land.make(440, 48, m => {
   m.ground(141, 148, 24); m.ground(149, 157, 18); m.ground(171, 177, 18); m.ground(178, 179, 20); m.ground(180, 181, 22); m.ground(182, 253, 24); for (const c of [189, 197, 205]) m.fill(c, 23, 1, 1, '%');
   m.fill(214, 24, 8, 5, '%'); m.fill(222, 12, 2, 12, '%');
   // the catacombs under it, and the shaft
-  m.clear(206, 29, 48, 10); m.clear(228, 39, 21, 9); m.fill(252, 29, 2, 6); m.fill(252, 20, 1, 4, '%'); m.ground(254, 261, 39); m.fill(254, 34, 3, 2, '%'); m.fill(259, 29, 3, 2, '%'); m.ground(262, 330, 24); m.wall(253, 24, 9, 15, 'g'); m.wall(214, 24, 8, 5, 'g');
+  m.clear(206, 29, 48, 10); m.clear(228, 39, 21, 9); m.fill(252, 29, 2, 6); m.fill(252, 20, 1, 4, '%'); m.ground(254, 261, 39); m.fill(254, 34, 3, 2, '%'); m.fill(259, 29, 3, 2, '%'); m.ground(262, 330, 24); m.fill(284, 17, 2, 7, '%'); m.wall(253, 24, 9, 15, 'g'); m.wall(214, 24, 8, 5, 'g');
 });
 
 (() => {
@@ -101,6 +101,8 @@ MODES.bonehunt = {
     const g = st.g; g.head = M({ kind: 'skull', x: g.x - 56, y: g.y, w: 112, h: 12 }); g.sh = [M({ kind: 'sh', x: g.x - 132, y: g.y + D.giant.sh, w: 74, h: 10, off: true }), M({ kind: 'sh', x: g.x + 58, y: g.y + D.giant.sh, w: 74, h: 10, off: true })];
     // what helps somebody who keeps falling: a coffin lid over an open grave, and a drummer who holds his beat
     st.oops = D.pits.map(() => 0); st.planks = [0, 1].map(i => M({ kind: 'plank', i, x: D.pits[i][0], y: D.pits[i][2], w: D.pits[i][1] - D.pits[i][0], h: 10, k: 0, off: true }));
+    // his other lids: a bridge from stone to stone for whoever keeps falling between them
+    st.laid = {}; st.boards = [[2, 121, 3, 7], [3, 156.6, 3.1, 5]].flatMap(([i, c, w, n]) => Array.from({ length: n }, (_, k) => M({ kind: 'board', i, x: (c + k * w) * T, y: D.pits[i][2], w: w * T, h: 10, k: 0, wait: k * 0.16, off: true })));
     st.floor = M({ kind: 'floor', x: D.tower.x, y: D.tower.y, w: D.tower.w, h: 14 });
     st.cars = D.car.map(q => M({ kind: 'car', i: q.i, q, x: q.x, y: q.y, w: q.w, h: 14, off: true, fall: 0, vy: 0 }));
     st.lids = [2, 4.7, 7.4].map((c, i) => ({ x: D.car[1].x + c * T, t: i * 0.7, pop: 0 }));
@@ -177,7 +179,7 @@ MODES.bonehunt = {
       if ((L && R) || (tired && near && Math.abs(GBHu.cx(near) - d.x) < 40)) { d.ph = 'give'; d.t = 0; Sfx.play('gbWhine'); Sfx.play('roundWin'); FX.word('Good dog!', d.x, d.y - 66, '#ffe08a', 28); for (let i = 0; i < 4; i++) FX.glint(d.x - 24 + i * 16, d.y - 40 - (i & 1) * 14, '#ffb7c8', 12); return; }
       if (tired || !near) { d.vx = approach(d.vx, 0, 900 * dt); d.x += d.vx * dt; return; }
       const nx = GBHu.cx(near), a = Math.sign(d.x - nx) || 1, gap = Math.abs(d.x - nx); d.dir = a;
-      if ((d.x + a * 46 > D.yard[1] || d.x + a * 46 < D.yard[0]) && gap < 128 && Math.abs(nx - d.x) > 20) { d.ph = 'leap'; d.t = 0; d.x0 = d.x; d.x1 = clamp(nx - a * 170, D.yard[0] + 20, D.yard[1] - 20); Sfx.play('gbBark'); FX.dust(d.x, d.y, -a, 6); return; }
+      if ((d.x + a * 46 > D.yard[1] || d.x + a * 46 < D.yard[0]) && gap < 128 && (gap > 20 || d.t > 0.6)) { d.ph = 'leap'; d.t = 0; d.x0 = d.x; d.x1 = clamp(nx - a * 170, D.yard[0] + 20, D.yard[1] - 20); Sfx.play('gbBark'); FX.dust(d.x, d.y, -a, 6); return; }
       d.vx = approach(d.vx, gap < 210 ? a * 236 : 0, 1500 * dt); d.x = clamp(d.x + d.vx * dt, D.yard[0], D.yard[1]); return;
     }
     if (d.ph === 'leap') { const u = Math.min(1, d.t / 0.62); d.x = d.x0 + (d.x1 - d.x0) * u; d.y = D.gy - Math.sin(u * Math.PI) * 112; d.dir = Math.sign(d.x1 - d.x0); if (u >= 1) { d.ph = 'yard'; d.vx = 0; FX.dust(d.x, D.gy, 0, 6); } return; }
@@ -199,21 +201,25 @@ MODES.bonehunt = {
     const D = GBH, on = st.dog.ph === 'pal' && st.lead > 113 * T; if (on && !st.drummer && st.lead > 116.5 * T) { st.drummer = 1; this.join(st, 'drum', 118 * T, D.gy, 'Rattles!'); Sfx.play('gbBark'); st.beat0 = st.t + 0.6; }
     const b = st.drummer ? (st.t - st.beat0) / D.beat : -9; st.beatN = b;
     const U = 3 + Math.min(2.2, st.oops[2] * 0.5);   // (how many beats a stone stays up: longer for those who fall in)
-    for (const m of st.stones) { let k = 0; if (b > 0 && st.oops[2] > 5 && (m.stay || (b - m.i) % 6 < 0.4 && b > m.i)) { m.stay = true; m.shake = false; k = approach(m.k, 1, dt * 5); } else if (b > 0) { const c = ((b - m.i) % 6 + 6) % 6; k = c < U ? clamp(c / 0.35, 0, 1) : c < U + 0.7 ? 1 - (c - U) / 0.7 : 0; m.shake = c > U - 0.8 && c < U; if (c < 0.12 && !m.was) { m.was = true; if (Cam.see(m.hx, D.gy, 60)) { Sfx.play('gbStone' + (m.i % 3)); FX.dust(m.hx, D.gy + 14, 0, 4, 'rgba(190,230,214,0.8)'); } } if (c > 1) m.was = false; } m.k = k; m.off = k < 0.5; Movers.to(m, m.hx - m.w / 2, D.gy + (1 - k) * (1 - k) * 95); }
+    for (const m of st.stones) { let k = 0; if (b > 0 && st.oops[2] > 3 && (m.stay || (b - m.i) % 6 < 0.4 && b > m.i)) { m.stay = true; m.shake = false; k = approach(m.k, 1, dt * 5); } else if (b > 0) { const c = ((b - m.i) % 6 + 6) % 6; k = c < U ? clamp(c / 0.35, 0, 1) : c < U + 0.7 ? 1 - (c - U) / 0.7 : 0; m.shake = c > U - 0.8 && c < U; if (c < 0.12 && !m.was) { m.was = true; if (Cam.see(m.hx, D.gy, 60)) { Sfx.play('gbStone' + (m.i % 3)); FX.dust(m.hx, D.gy + 14, 0, 4, 'rgba(190,230,214,0.8)'); } } if (c > 1) m.was = false; } m.k = k; m.off = k < 0.5; Movers.to(m, m.hx - m.w / 2, D.gy + (1 - k) * (1 - k) * 95 + (st.laid[2] ? 8 : 0)); }
   },
   // fell into a pit again: the band lends a hand
   oops(st, i) {
     const n = ++st.oops[i]; if (i < 2 && n === 3) { const m = st.planks[i]; m.k = 0.001; Sfx.play('gbLid'); HUD.say('Mr. Bones has a coffin lid to spare. Walk over it!', 3.4); }
-    if (i === 2 && (n === 2 || n === 6)) HUD.say(n === 2 ? 'Rattles holds the stones up longer: go when the first one rises!' : 'One long drum roll: now the stones stay up. Take your time!', 4);
+    if ((i === 2 && n === 6) || (i === 3 && n === 4)) { st.laid[i] = 1; if (i === 3) st.kept[1] = 1; HUD.say('Mr. Bones lays his coffin lids from stone to stone. Walk over them!', 4); }
+    if (i === 2 && (n === 2 || n === 4)) HUD.say(n === 2 ? 'Rattles holds the stones up longer: go when the first one rises!' : 'One long drum roll: now the stones stay up. Take your time!', 4);
   },
-  plankStep(st, dt) { for (const m of st.planks) if (m.k > 0 && m.k < 1) { m.k = Math.min(1, m.k + dt * 1.5); if (m.k === 1) { m.off = false; Sfx.play('gbCrash'); fxShake(0.2); FX.dust(m.x, m.y, -1, 5); FX.dust(m.x + m.w, m.y, 1, 5); } } },
+  plankStep(st, dt) {
+    for (const m of st.boards) if (st.laid[m.i] && m.k < 1 && (m.wait -= dt) <= 0) { m.k = Math.min(1, m.k + dt * 3); if (m.k === 1) { m.off = false; Sfx.play('gbLid'); FX.dust(m.x + 4, m.y, -1, 3); } }
+    for (const m of st.planks) if (m.k > 0 && m.k < 1) { m.k = Math.min(1, m.k + dt * 1.5); if (m.k === 1) { m.off = false; Sfx.play('gbCrash'); fxShake(0.2); FX.dust(m.x, m.y, -1, 5); FX.dust(m.x + m.w, m.y, 1, 5); } }
+  },
   drumStep(st, dt) {
     const by = [false, false]; for (const p of G.players) if (p.alive && st.s[p.id].m === 'drum') by[st.s[p.id].q.g] = true;
     for (const q of st.drums) { const n = G.players.some(p => p.alive && st.s[p.id].m === 'drum' && st.s[p.id].q === q); q.hit = Math.max(0, q.hit - dt * 5); q.on = n; if (n) { q.tick = (q.tick || 0) - dt; if (q.tick <= 0) { q.tick = 0.25; q.hit = 1; Sfx.play('gbDrum'); FX.ring(q.x, q.y - 26, 26, '#ffe9b0', 2.4, 0.25); } } }
     // once both are up there the stones stay: whoever slips back down climbs up alone
     [149, 171].forEach((c, g) => { if (G.players.every(p => p.alive && p.grounded && GBHu.cx(p) > c * T && GBHu.feet(p) < 19 * T)) st.kept[g] = 1; });
     by.forEach((on, g) => { st.drumK[g] = on || st.kept[g] ? 1.1 : Math.max(0, st.drumK[g] - dt); });
-    for (const m of st.lifts) { const n = m.g ? m.i - 2 : m.i, want = st.drumK[m.g] > 0; m.d = want ? Math.min(1, (m.d || 0) + dt) : 0; m.k = want ? (m.d > n * 0.1 ? approach(m.k, 1, dt * 3.4) : m.k) : approach(m.k, 0, dt * 1.7); const e = m.k * m.k * (3 - 2 * m.k); m.off = m.k < 0.06; Movers.to(m, m.x, m.y0 + (m.y1 - m.y0) * e + (m.k > 0.9 ? Math.sin(st.t * 25 + m.i) * 0.6 : 0)); }
+    for (const m of st.lifts) { const n = m.g ? m.i - 2 : m.i, want = st.drumK[m.g] > 0; m.d = want ? Math.min(1, (m.d || 0) + dt) : 0; m.k = want ? (m.d > n * 0.1 ? approach(m.k, 1, dt * 3.4) : m.k) : approach(m.k, 0, dt * 1.7); const e = m.k * m.k * (3 - 2 * m.k); m.off = m.k < 0.06; Movers.to(m, m.x, m.y0 + (m.y1 - m.y0) * e + (m.g && st.laid[3] ? 8 : m.k > 0.9 ? Math.sin(st.t * 25 + m.i) * 0.6 : 0)); }
   },
 
   // ---------- Old Hush looks: nobody moves
@@ -275,12 +281,12 @@ MODES.bonehunt = {
         w.t += dt; w.x -= 235 * dt; w.y = g.y + w.dy + Math.sin(w.t * 5) * 3; if (w.x < g.x - 460) w.out = true;
         for (const p of ps) if (!w.out && p.alive && Math.abs(GBHu.cx(p) - w.x) < 22 + (st.swing[p.id] > 0 ? 18 : 0) && Math.abs(p.y + p.h / 2 - w.y) < 21) { w.out = true; FX.leaves(w.x, w.y, 8, ['#2a2c3c', '#4a4e66', '#1c1d2a']); if (st.swing[p.id] > 0) { Sfx.play('gbSwat'); FX.word('Shoo!', w.x, w.y - 26, '#ffe08a', 22); } else { knock(p, -200, -150, 0.4, 0.3); FX.hit(w.x, w.y, { k: 0.6, dir: Math.PI }); FX.word('Bonk!', w.x, w.y - 26, '#ffffff', 22); Sfx.play('bonk'); } }
       } g.crows = g.crows.filter(w => !w.out);
-      for (const p of ps) if (p.alive && GBHu.feet(p) > D.gy - 60) { FX.word('Whoops!', GBHu.cx(p), p.y - 24, '#ffffff', 22); kill(p); }
+      for (const p of ps) if (p.alive && (GBHu.feet(p) > D.gy - 60 || GBHu.cx(p) < g.x - 260)) { FX.word('Whoops!', GBHu.cx(p), p.y - 24, '#ffffff', 22); kill(p); }
       if (g.x >= K.to) { g.x = K.to; st.ph = 'tower'; g.zs.length = 0; g.crows.length = 0; HUD.chapter('The Bell Tower', 'One rope each: pull as the bell swings to you'); Sfx.play('gbStomp'); } return;
     }
     if (st.ph === 'depart' || st.ph === 'train') { g.x -= st.sv * dt; if (g.x < D.giant.to - 1500) { g.gone = true; g.head.off = true; g.sh.forEach(m => { m.off = true; }); return; } }
     g.y = approach(g.y, K.high - 32 + Math.sin(st.t * 1.4) * 2, 70 * dt); put();   // (on tiptoe, so both can step across)
-    if (st.ph === 'tower') for (const p of ps) if (p.alive && GBHu.feet(p) > D.gy - 60) kill(p);
+    if (['tower', 'midnight', 'board'].includes(st.ph)) for (const p of ps) if (p.alive && GBHu.feet(p) > D.gy - 60) kill(p);   // (down on the grass nobody could see them)
   },
   // sleepy moths: they flutter to the light of his eyes, from the front, over his head, from behind
   stars(st, g, dt, nap) {
@@ -325,7 +331,7 @@ MODES.bonehunt = {
     }
     if (st.ph === 'show' || st.ph === 'bow') for (const p of ps) if (p.alive && GBHu.feet(p) < D.stage.y + 4) { const x = clamp(p.x, D.stage.x + 14, D.stage.x + D.stage.w - 14 - p.w); if (x !== p.x) { p.x = x; p.vx = 0; } }   // (the arch's posts)
     for (const p of ps) if (p.alive && GBHu.feet(p) > 520) { FX.word('Poof!', GBHu.cx(p), p.y - 30, '#dcdcc4', 26); kill(p); }
-    if (st.ph === 'board') { if (ps.every(p => p.alive && st.cars[0].on[p.id])) { st.ph = 'depart'; Sfx.play('gbWhistle'); HUD.chapter('The Ghost Train', 'Run for the engine, car by car!'); st.dep = 0; } return; }
+    if (st.ph === 'board') { if (ps.every(p => p.alive && st.cars.some(m => m.on[p.id]))) { st.ph = 'depart'; Sfx.play('gbWhistle'); HUD.chapter('The Ghost Train', 'Run for the engine, car by car!'); st.dep = 0; } return; }
     if (st.ph === 'depart' || st.ph === 'train' || st.ph === 'show' || st.ph === 'bow') { st.sv = approach(st.sv, 560, dt * 190); st.scroll += st.sv * dt; if (!floor.off) { Movers.to(floor, floor.x - st.sv * dt, floor.y); if (floor.x < D.tower.x - 900) floor.off = true; } st.chug = (st.chug || 0) - dt * st.sv / 560; if (st.chug <= 0) { st.chug = 0.27; if (st.ph !== 'bow') Sfx.play('gbChug'); } }
     if (st.ph === 'depart') { st.dep += dt; if (st.dep > 1.6) { st.ph = 'train'; c.on = true; c.x = D.car[0].x - 330; Sfx.play('gbHush'); HUD.say('Old Hush is behind you. Run!', 3); } }
     if (st.ph !== 'train') return;
@@ -376,8 +382,9 @@ MODES.bonehunt = {
     if (st.ph === 'rise' || st.ph === 'stride') { p.x = g.x - 11; p.y = g.y - p.h - 40; }
     else if (st.ph === 'tower' || st.ph === 'midnight') { p.x = GBH.tower.x + 40 + p.id * 30; p.y = GBH.tower.y - p.h; }
     else if (st.ph === 'board' || st.ph === 'depart') { p.x = GBH.car[0].x + 60 + p.id * 40; p.y = GBH.car[0].y - p.h - 20; }
-    else if (st.ph === 'train' || st.ph === 'show') { const q = GBH.car.find(q => o.alive && GBHu.cx(o) > q.x - 20 && GBHu.cx(o) < q.x + q.w + 20 && st.cloud.x < q.x + q.w - 130 && !st.cars[q.i].fall) || GBH.car.find(q => q.x + q.w > st.cloud.x + 190 && !st.cars[q.i].fall) || GBH.stage; p.x = clamp(o.alive ? GBHu.cx(o) - 30 : q.x + 30, Math.max(q.x + 16, st.cloud.x + 130), q.x + q.w - 50); p.y = q.y - p.h - 26; }
-    else return; p.vy = 0;
+    else if (st.ph === 'train' || st.ph === 'show' || st.ph === 'bow') { const q = GBH.car.find(q => o.alive && GBHu.cx(o) > q.x - 20 && GBHu.cx(o) < q.x + q.w + 20 && st.cloud.x < q.x + q.w - 130 && !st.cars[q.i].fall) || GBH.car.find(q => q.x + q.w > st.cloud.x + 190 && !st.cars[q.i].fall) || GBH.stage; p.x = clamp(o.alive ? GBHu.cx(o) - 30 : q.x + 30, Math.max(q.x + 16, st.cloud.x + 130), q.x + q.w - 50); p.y = q.y - p.h - 26; }
+    else { for (const q of GBH.pits) if (Math.abs(GBHu.feet(p) - q[2]) < 12 && p.x < q[0] && p.x > q[0] - 46 - p.w) p.x = q[0] - 46 - p.w; return; }   // (a few steps back from the edge, not on it)
+    p.vy = 0;
   },
 
   // ---------- after the players moved
@@ -406,7 +413,7 @@ MODES.bonehunt = {
     if (st.ph === 'rise') Cam.shot = { x: g.x - 380, y: Math.min(g.y - 170, D.gy - 330), w: 760, h: 428, t: 9 };
     else if (st.ph === 'stride') Cam.shot = { x: g.x - 350, y: g.y - 178, w: 800, h: 450, t: 9 };
     else if (st.ph === 'tower' || st.ph === 'midnight') Cam.shot = { x: D.tower.x - 235, y: 10, w: 760, h: 428, t: 9 };
-    else if (st.ph === 'board') Cam.shot = { x: D.tower.x + 20, y: 10, w: 760, h: 428, t: 9 };
+    else if (st.ph === 'board') Cam.shot = { x: Math.min(D.tower.x + 20, Math.max(D.tower.x - 235, Math.min(...ps.map(p => p.alive ? GBHu.cx(p) - 90 : D.tower.x + 20)))), y: 10, w: 760, h: 428, t: 9 };   // (whoever is still on the giant's head stays in the picture)
     else if (st.ph === 'show' || st.ph === 'bow') Cam.shot = { x: D.stage.x - 130, y: -8, w: 720, h: 405, t: 9 };
   },
 };
