@@ -647,7 +647,7 @@ function tthHengeThief(st, dt) {
     case 'dizzy': pose = 'dizzy'; ty -= 16; if (th.t > 1.6) go('hover'); break;
     case 'miss': pose = 'shock'; if (th.t > 1.1) go('hover'); break;
     case 'lasso': {
-      const Z = ph.lasso, bx = Math.max(S.x - 350, cam.x + 66);
+      const Z = ph.lasso, bx = Math.max(S.x - 350, cam.x + Cam.view().x + 74);
       if (th.sub === 'wind') { tx = bx; ty = gyS - 176; pose = 'wave'; face = 1; k = 3.6; if (th.t > TTHHENGE.lasso.windT) { go('lasso', 'throw'); Sfx.play('tthHengeSwoop'); } }
       else if (th.sub === 'throw') {
         tx = bx; ty = gyS - 176; pose = 'point'; face = 1;
@@ -668,8 +668,8 @@ function tthHengeThief(st, dt) {
       break;
   }
   if (st.cut) return;
-  if (th.mode === 'lasso') ty = Math.max(ty, cam.y + 218);   // below the era's name at the top left
-  c.x += (tx - c.x) * Math.min(1, dt * k); if (th.mode === 'lasso' && (th.sub === 'throw' || th.sub === 'tow')) c.x = Math.max(c.x, cam.x + 58);   // the picture must not leave him behind while he tows
+  if (th.mode === 'lasso') ty = Math.max(ty, cam.y + Cam.view().y + 218);   // below the era's name at the top left
+  c.x += (tx - c.x) * Math.min(1, dt * k); if (th.mode === 'lasso' && (th.sub === 'throw' || th.sub === 'tow')) c.x = Math.max(c.x, cam.x + Cam.view().x + 66);   // the picture must not leave him behind while he tows
   c.y += (ty - c.y) * Math.min(1, dt * k);
   c.pose = pose; c.face = face; c.flame = flame; c.claw = approach(c.claw, claw, dt * 3);
   c.look = { x: S.x, y: gyS - 60 };
