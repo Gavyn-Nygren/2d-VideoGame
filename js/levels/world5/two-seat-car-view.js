@@ -147,7 +147,6 @@ function tripBridgeTowers(st, near) { // four towers, their lamps blinking
 
 /* ---------- back to front ---------- */
 function tripPropDraw(q) {
-  if (Quill.scouting && TP_WORDS.has(q.key)) return;
   const A = TP_ART[q.key], b = A.r || A.b, n = q.v % A.n, sp = artSprite('TP' + q.key + n, b[0] + b[2], b[1] + b[3], b[0], b[1], c => A.paint(c, n), q.k > 1.05 ? 1.45 : 1.3); let y = q.y; if (A.bob) y += Math.sin(G.clock * 1.5 + q.i) * 2 * A.bob;
   const sway = A.sway && !reduceMotion ? Math.sin(G.clock * 1.2 + q.x * 0.01) * A.sway + Math.sin(G.clock * 2.9 + q.x * 0.03) * A.sway * 0.35 : 0;
   if (sway || q.k !== 1 || q.flip || A.bob) { ctx.save(); ctx.translate(q.x, y); if (sway) ctx.transform(1, 0, -sway, 1, 0, 0); if (A.bob) ctx.rotate(Math.sin(G.clock * 1.1 + q.i) * 0.02); ctx.scale(q.flip ? -q.k : q.k, q.k); blitSprite(sp, 0, 0); ctx.restore(); } else blitSprite(sp, q.x, y);
@@ -217,3 +216,11 @@ function tripHud(st) {
   if (st.brk === 'gone' && c.s < tripS('harbor')) on(1, ['down'], 'Pump!'); if (st.ferry.state === 'wait' && c.s > tripS('pier')) { HUD.point(8430, st.ferry.y - 14, { text: 'Park on the ferry' }); if (Math.abs(c.y - st.ferry.y) < 120 && c.v > 14) on(1, ['down'], 'Brake'); }
   if (st.bell && !st.landed && c.s < tripS('bridge') && c.boost <= 0) on(1, 'act', 'Turbo!'); if (c.s > tripS('beach', 500) && !st.parked) HUD.point(st.park.x, st.park.y - 20, { text: 'Park here' }); if (Math.abs(c.s - tripS('camp', 60)) < 90 && Math.abs(c.v) > 13 && !st.parked) on(1, ['down'], 'Brake');
 }
+
+// What the background painters (js/painters.js) can't see from the start of the trip: animals, snacks, gulls and all that turns
+// up on the way. They ask for it here once
+MODES.car.pictures = () => {
+  const st = G.mst; for (const m of st.mobs) for (const view of [0, 1, 2]) for (const leg of [0, 1]) for (const kind of m.kind === 'duck' ? ['duck', 'chick'] : [m.kind]) tripAnimal(kind, view, leg);
+  st.snacks.forEach((q, i) => tripSnackDraw(st, Object.assign({}, q, { p: { x: 0, y: 0 } }), i)); for (const k of st.knock) tripKnockDraw(k); for (const r of st.rocks) tripRockDraw(r); tripBaleDraw({ x: 0, y: 0, z: 0, a: 0 });
+  for (let i = 0; i < 40; i++) tripGullDraw(0, 0, i * 0.05, false, true); tripWhaleLeap({ ferry: { whale: 2, y: 0 } }); tripBeam();
+};

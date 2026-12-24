@@ -110,4 +110,18 @@ Object.assign(MODES.ice, {
     const next = p => st.ride.things.find(o => !o.gone && !o.rung && N[o.t] && (o.lane === undefined || o.lane === p.id) && o.x > st.rd[p.id].x && o.x < st.rd[p.id].x + 440), lean = st.k === 0 && st.rideT < 3 && st.rideT > 0.8 && !ps.some(next);
     for (const p of ps) { const r = st.rd[p.id]; if (!p.alive || r.done || r.tum > 0) continue; if (lean) HUD.prompt(p.id, 'right', 'Lean in'); const q = next(p); if (!q) continue; const n = N[q.t]; if (H2[n][p.id] < 2 && q !== H2['q' + p.id]) { HUD.prompt(p.id, n === 'duck' ? 'down' : 'jump', n === 'duck' ? 'Duck!' : n === 'bell' ? 'Ring it!' : 'Jump!'); if (q.x < r.x + 60) { H2[n][p.id]++; H2['q' + p.id] = q; } } }
   },
+  // What the background painters (js/painters.js) can't see from the start of the level: the scenery further up, and all that
+  // shows only when something happens. They ask for it here once, while the first ride is played
+  pictures() {
+    const both = f => { f(0); f(1); }; for (const [, scene] of iceZones()) Backdrop.get(scene);
+    ICE_ROOMS.forEach((D, k) => {
+      ICE_INK.cave(k).draw({ x: D.x * T - 500, y: D.y * T - 500, w: D.w * T + 1000, h: D.h * T + 1000 }); if (k) { const S = D.shut; ICE_INK.plug(k, (S[S.length - 1][1] + 1 - S[0][1]) * T); ICE_INK.lip(k); }
+      for (const scarf of ['#e0584a', '#54b08a', '#e8b04a']) for (const blink of [false, true]) icePenguin(ctx, 0, 0, 1, 1, { scarf, blink }); icePenguin(ctx, 0, 0, 1, 1, { scarf: '#ffffff' });
+    });
+    const L = G.level.grid, water = () => L.forEach((row, y) => { for (let x = row.indexOf('w'); x >= 0; x = row.indexOf('w', x + 1)) drawWater(x * T, y * T, x, y); }), thin = ICE_ROOMS.flatMap(D => D.thin);
+    water(); for (const [x, y] of thin) L[y][x] = 'w'; water(); for (const [x, y] of thin) L[y][x] = '%';   // (where thin ice breaks there is water)
+    for (const R of ICE_RIDES) for (const q of R.things) if (q.t === 'ice') both(solid => ICE_THING.ice(Object.assign({}, q, { solid: !!solid })));
+    both(who => { iceSled({ id: who }, { x: 0, y: 0, rot: 0 }); ICE_PROP.eye(who, true); }); ICE_PROP.wave(); iceBall(); ICE_THING.lump({}); iceYetiDraw(ctx, { t: 0, pose: 'sleep' });
+    for (const pose of ['roar', 'run', 'stomp', 'throw', 'hold', 'leap', 'up']) for (let i = 0; i < 12; i++) iceYetiDraw(ctx, { t: i * 0.05, pose, u: i / 11 });
+  },
 });

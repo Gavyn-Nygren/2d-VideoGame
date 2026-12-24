@@ -366,3 +366,13 @@ function lavaCone(R, t) {
   const cr = lavaCrater(R), s = (1 + (1 - cr.k) * 0.8), dx = R.mode === 'fly' ? -R.t * 460 : 0, a = R.mode === 'fly' ? clamp(1 - R.t, 0, 1) : clamp(cr.k * 1.6 - 0.3, 0, 1); if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a; for (const d of [-1, 1]) for (let i = 0; i < 5; i++) { const u = (t * 0.12 + i / 5) % 1; lavaPuff(cr.x + dx + d * (128 + u * 230), cr.y - 4 - u * 80, 30 + u * 58, u < 0.3 ? 1 : 0, 0.8 * Math.sin(u * 3.14), i); } ctx.translate(cr.x + dx, cr.y); ctx.scale(s, s); blitSprite(LAVA_FIRE.cone(), 0, 0); ctx.restore(); Lumen.lamp(cr.x + dx, cr.y, 240, '#ff8a3c', 0.8 * a);
 }
+
+// What the background painters (js/painters.js) can't see from the foot of the mountain: the skies further up, what the lava
+// throws about, cooled crust, the ride on the stone and the beach. They ask for it here once, while the first part is played
+MODES.lava.pictures = () => {
+  const st = G.mst, all = { x: -9, y: -9, w: Cam.mapW() + 18, h: Cam.mapH() + 18 }, L = LAVA_VIEW.lands(st), F = LAVA_FIRE, B = LAVA_COAST, up = n => [...Array(n).keys()]; for (const n of G.level.def.scenes) Backdrop.get(n);
+  L.back.draw(all); L.front.draw(all); F.bed(); F.bed(true); F.bubble(0, 0, 10); F.cone(); for (const w of [32, 80]) QWater.sheet(w, LAVA_K); for (const i of up(6)) { QWater.lump(i, LAVA_K); QWater.lump(i, B.SPRAY); }
+  for (const kind of up(3)) for (const v of up(3)) lavaPuff(0, 0, 20, kind, 1, v / 10); LAVA_CAST.rock(0, 0, 14, 0); LAVA_CAST.disc(LAVA_RIDE.half * 2 - 4, 2);
+  for (const own of up(2)) for (const k of up(4)) for (const v of up(2)) LAVA_CAST.step(own, k, v); for (const n of up(6)) for (const big of up(3)) { LAVA_CAST.plate(n, big); LAVA_CAST.plate(n, big, true); }
+  B.sea(); B.sand(); B.palm(0); B.palm(1); B.car(); B.camp();
+};

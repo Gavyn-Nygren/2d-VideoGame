@@ -57,7 +57,7 @@ const LAVA_FRONT = {
   make(st) {
     const loops = iceOutline((c, r) => LAVA_VIEW.rockAt(r, c), -3, -2, LAVA.cols + 3, st.N + 12).map(s => this.points(s)), bandY = i => (i ? (st.secs[i].floorR + (st.secs[i - 1].part.join === 'lift' ? 5 : 0)) * T : (st.N + 14) * T);
     const bands = st.secs.map((S, i) => ({ i, y0: i < st.secs.length - 1 ? bandY(i + 1) : -900, y1: bandY(i) }));
-    return InkLand.make({ id: 'lava-front', shape: InkLand.loops(loops), reach: 60, flat: (x, y) => LAVA_PAL[LAVA_VIEW.partAt(Math.floor(y / T))].col, busy: (X, Y, S) => st.decks.some(D => D.r * T > Y - 60 && D.r * T < Y + S + 20) || st.rafts.some(D => D.r * T > Y - 60 && D.r * T < Y + S + 20), paint: (c, P) => this.paint(c, P, st, bands) });
+    return InkLand.make({ id: 'lava-front', x0: -40, x1: Cam.mapW() + 40, shape: InkLand.loops(loops), reach: 60, flat: (x, y) => LAVA_PAL[LAVA_VIEW.partAt(Math.floor(y / T))].col, busy: (X, Y, S) => st.decks.some(D => D.r * T > Y - 60 && D.r * T < Y + S + 20) || st.rafts.some(D => D.r * T > Y - 60 && D.r * T < Y + S + 20), paint: (c, P) => this.paint(c, P, st, bands) });
   },
   // the stuff of each part, in the piece P. pal(i): its colours
   stuff(c, P, bands, pal, seed) {
@@ -129,7 +129,7 @@ const LAVA_BACK = {
     // the crater: its walls lean outwards as they rise and end in a rim
     const edge = (y, s) => { const u = clamp((Y(4, 0) - y) / (34 * T), 0, 1.2); return 318 - u * 150 + N(11 + s, y * 0.011) * 30 + N(13 + s, y * 0.05) * 9; }, yr = Y(4, 32.6); for (const s of [0, 1]) { const m = x => (s ? 1200 - x : x), P = [[m(130), y3 + 1]]; for (let x = 130; x < edge(yr, s); x += 14) P.push([m(x), yr - 20 + N(21 + s, x * 0.06) * 22]); for (let y = yr; y < y3; y += 14) P.push([m(edge(y, s)), y]); P.push([m(edge(y3, s)), y3 + 1]); L.push(s ? P.reverse() : P); }
     const bandY = i => (i ? (st.secs[i].floorR + (st.secs[i - 1].part.join === 'lift' ? 5 : 0)) * T : (st.N + 14) * T), bands = st.secs.map((S, i) => ({ i, y0: i < last ? bandY(i + 1) : -900, y1: bandY(i) })), B = { st, X, Y, arches, holes, beams, bands };
-    return InkLand.make({ id: 'lava-back', shape: InkLand.loops(L), reach: 40, flat: (x, y) => LAVA_PAL[LAVA_VIEW.partAt(Math.floor(y / T))].wall.col, busy: (X0, Y0, S) => st.posts.some(q => q.y1 > Y0 && q.y0 - 20 < Y0 + S && q.x > X0 - 60 && q.x < X0 + S + 60) || Y0 < Y(4, 33) && Y0 + S > Y(4, 45), paint: (c, P) => this.paint(c, P, B) });
+    return InkLand.make({ id: 'lava-back', x0: -40, x1: Cam.mapW() + 40, shape: InkLand.loops(L), reach: 40, flat: (x, y) => LAVA_PAL[LAVA_VIEW.partAt(Math.floor(y / T))].wall.col, busy: (X0, Y0, S) => st.posts.some(q => q.y1 > Y0 && q.y0 - 20 < Y0 + S && q.x > X0 - 60 && q.x < X0 + S + 60) || Y0 < Y(4, 33) && Y0 + S > Y(4, 45), paint: (c, P) => this.paint(c, P, B) });
   },
   paint(c, P, B) {
     const { st, X, Y } = B, I = LAVA_INK, y0 = P.Y, y1 = P.Y + P.W, at = y => LAVA_PAL[LAVA_VIEW.partAt(Math.floor(y / T))].wall, p = at(y0 + P.W / 2), near = (a, b = a, m = 70) => b > y0 - m && a < y1 + m;

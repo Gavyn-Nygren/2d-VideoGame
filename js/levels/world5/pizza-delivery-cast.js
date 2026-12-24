@@ -187,3 +187,7 @@ Object.assign(MODES.pizza, {
 });
 const R0all = () => PIZ_ROUND.R.stops.reduce((a, q) => a + q.take, 0);
 function pizBall(x, y, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); blitSprite(artSprite('pzball', 22, 22, 11, 11, c => { c.fillStyle = '#4a4458'; circleOn(c, 0, 0, 9.6); c.fill(); const g = c.createRadialGradient(3, -3, 1, 0, 0, 9); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d8ccc0'); c.fillStyle = g; circleOn(c, 0, 0, 8.8); c.fill(); c.fillStyle = '#4a4458'; for (let i = 0; i < 5; i++) { const a = i * 1.257; circleOn(c, Math.cos(a) * 6.6, Math.sin(a) * 6.6, 2); c.fill(); } circleOn(c, 0, 0, 2.6); c.fill(); }, 2), 0, 0); ctx.restore(); }
+
+// What the background painters (js/painters.js) can't see from the start of the round: the later hours of the day and the water
+// that falls from the gargoyles
+MODES.pizza.pictures = () => { for (const n of G.level.def.scenes) Backdrop.get(n); QWater.sheet(32, QWater.FALL); QWater.veil(32, QWater.FALL); for (let i = 0; i < 6; i++) QWater.lump(i, QWater.FALL); };
