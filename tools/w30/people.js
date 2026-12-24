@@ -18,6 +18,7 @@
 // Usage: node tools/w30/people.js <era[,era]|all> [kinds|all] [--as=pip,bo] [--seeds=1,2] [--max=480] [--skill=normal] [--log] [--jobs=4]
 //        node tools/w30/people.js run [kinds] ...   the whole chase from the first era to the results card, with everything between;
 //        TRACE='(S, M) => { if (M.t > 33) console.log("T " + M.t) }' looks into it at every step (lines that begin with "T " are printed)
+//        --toss=12 puts one of the two back about every 12 s to a place where they stood 3 to 20 s before (dinosaurs, Stonehenge, clock tower)
 //        --tail=jitter prints the last 90 steps before the first fault of that kind (MORE='S => ...' adds to each line)
 //        --words=dir reads along twice a second and names words that nobody can read (see tools/words-check.js); nothing is
 //        painted for it, which is far quicker: --pics paints and keeps a picture of each find in dir
@@ -83,12 +84,20 @@ function people({ era, kind, seat, seed, skill }) {
 
   G.manual = true; G.clock = 0; G.tickN = 0; CPU.clock = 0; CPU.cfg.skill = skill; CPU.cfg.human = me; CPU.cfg.players = 1; G.cpuOn = [me !== 0, me !== 1];
   T.seed(seed * 1000 + kind.length * 10 + me); if (era === 'run') { P.loadLevel(T.index()); if (G.mode === 'ready') readyGo(); } else T.jump(T.TTH_ORDER.indexOf(era), { intro: false });
+  // (--toss) where the two stood, once a second, and now and then one of them is back there
+  const back = { old: [[], []], note: 0, next: 12, n: 0 }, putBack = S => {
+    if (!['dino', 'henge', 'finale'].includes(S.phase) || S.ph.stage === 'top' || G.introT > 0 || S.cut || S.idle || S.celebT > 0) { back.next = Math.max(back.next, M.t + 3); if (S.cut) back.old = [[], []]; return; }
+    if (M.t > back.note) { back.note = M.t + 1; for (const p of G.players) if (p.grounded) back.old[p.id].push([M.t, p.x + S.cam.x, p.y + S.cam.y]); }
+    if (M.t < back.next) return; const id = R() < 0.5 ? 0 : 1, L = back.old[id].filter(q => M.t - q[0] > 3 && M.t - q[0] < 20), p = G.players[id], q = L[Math.floor(R() * L.length)]; back.next = M.t + window.__toss * (0.6 + R() * 0.8);
+    if (!q || !p.grounded || p.hide || !p.alive || S.phase === 'finale' && (q[2] - S.cam.y > 480 || q[2] < S.cam.y)) return; p.x = q[1] - S.cam.x; p.y = q[2] - S.cam.y - 2; p.vx = p.vy = 0; p.grounded = false; back.n++;
+  };
   window.__go = until => {
     const n0 = G.room;
     for (; M.t < until;) {
       if (G.mode === 'ready') readyGo(); if (G.mode !== 'play') break; const S0 = G.mst;
       inStep = true; cpuApply(G.players[me], press()); P.step(DT); inStep = false; G.clock += DT; M.t += DT;
       if (window.__trace) window.__trace(S0, M);
+      if (window.__toss && G.mode === 'play' && G.mst && G.mst.thief) putBack(G.mst);
       if (window.__pics) { for (const h of G.players) if (h.alive) P.heroAnim(h); P.updateParticles(DT); }
       if (G.mode === 'play' && G.mst === S0) { count(); watch(); } const S = G.mst; if (S && S.phase) log.eras[S.phase] = (log.eras[S.phase] || 0) + DT;
       if (era !== 'run' && (S.cut || S.phase !== era || G.room !== n0)) return { over: true, t: M.t, mode: G.mode };
@@ -112,7 +121,7 @@ async function reading(page, era, kind, seat, seed, t, seen) {
   const browser = await chromium.launch(), all = [], wins = {};
   const run = async (page0, era, kind, seat, seed) => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; if (words) { await page.addInitScript(require('../words-check.js').listen); if (!args.includes('--pics')) await page.addInitScript(() => { const c = CanvasRenderingContext2D.prototype; for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'putImageData', 'clip']) c[k] = () => {}; }); } page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|threw|failed/i.test(t)) errs.push(t.slice(0, 260)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0'), { timeout: 180000 }); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots) await page.evaluate(() => { window.__pics = true; }); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0'), { timeout: 180000 }); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots) await page.evaluate(() => { window.__pics = true; }); if (+opt('toss', 0)) await page.evaluate(t => { window.__toss = t; }, +opt('toss', 0)); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
     let r = { t: 0 }, next = every; const step = words ? 0.5 : draw || (shots ? every : 60), seen = {}, t0 = Date.now(); if (shots) fs.mkdirSync(shots, { recursive: true });
     for (let s = step; s <= max + step; s += step) { r = await page.evaluate(t => window.__go(t), Math.min(s, max)); if (words) await reading(page, era, kind, seat, seed, r.t, seen); if (draw || shots) { const pic = shots && r.t >= next - 0.01; if (pic) next += every; const d = await page.evaluate(q => window.__look(q), !!pic); if (pic) fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${String(Math.round(r.t)).padStart(4, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } if (r.over || r.t >= max) break; }
     const log = await page.evaluate(() => window.__log), bugs = [...errs.slice(0, 3).map(e => 'error ' + e), ...log.bugs]; if (!r.over && kind !== 'none') bugs.unshift('NOT DONE' + (r.want ? ' (would have pressed ' + JSON.stringify(r.want) + ')' : '')); if (r.over && kind === 'none' && era !== 'race') bugs.unshift('went on by itself');

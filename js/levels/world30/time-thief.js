@@ -884,7 +884,11 @@ function tthDrawTalk(st) {
   // screen coords: the "!" warnings
   for (const p of G.players) {
     if (!p.alive || end) continue;
-    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', Cam.sx(p.x + p.w / 2), Cam.sy(p.y - tthHeadLift(st, p)) - 24 - bob, 30 * z, '#ff5f6d', 1); }
+    if (st.warn[p.id] > 0) {
+      let x = Cam.sx(p.x + p.w / 2); const y = Cam.sy(p.y - tthHeadLift(st, p)) - 24, hw = 10 * z, bob = Math.abs(Math.sin(G.clock * 12)) * 5, r = tthCpuSayBox(G.players[1 - p.id]);
+      if (r && x > r[0] - hw && x < r[0] + r[2] + hw && y + 16 * z > r[1] && y - 16 * z - 5 < r[1] + r[3]) x = x < r[0] + r[2] / 2 ? r[0] - hw : r[0] + r[2] + hw;   // (beside the friend's speech bubble, never on its letters)
+      bigText('!', x, y - bob, 30 * z, '#ff5f6d', 1);
+    }
   }
   // his speech bubble
   const sb = tthSayBox(st);

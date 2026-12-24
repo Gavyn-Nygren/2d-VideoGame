@@ -71,7 +71,41 @@ function pw30Moon(v, m, t) {
   if (m > 1.8 && m < 2.35) v.bubble('Hmph!', tx - 6, ty - 72, { size: 9 });
 }
 
-definePreview('The Time Thief', {
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a clock that turns), never heroes that fly without their machine.
+// (The same as pw39Whole of World 39.)
+const pw30Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw30 && v.pw30.name === name ? v.pw30 : (v.pw30 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    const waits = h.at >= 0 || !h.last && !h.done, u = mod(t - h.lag), full = waits && now > PV.until + 60;
+    if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries)); // (a longer turn each time: on a slow computer drawing alone takes these 5 ms)
+    const was = PV.busy; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else pw30Dial(c, v.W, v.H, now / 1000);
+    c.restore();
+  } }));
+};
+// a brass clock in the dark whose hands run, drawn with the plain pen: nothing has to be painted for it first
+function pw30Dial(c, w, h, t) {
+  const x = w / 2, y = h / 2, ring = (r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, PW30_P); c.fill(); }, g = c.createRadialGradient(x, y, 10, x, y, w * 0.6); g.addColorStop(0, '#3b4650'); g.addColorStop(1, '#171b22'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  ring(35, '#201812'); ring(33, '#9a6b33'); ring(28.5, '#201812'); ring(27, '#efe4c6'); c.lineCap = 'round';
+  const hand = (a, r0, r1, wd, col) => { c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); c.moveTo(x + Math.sin(a) * r0, y - Math.cos(a) * r0); c.lineTo(x + Math.sin(a) * r1, y - Math.cos(a) * r1); c.stroke(); };
+  for (let i = 0; i < 12; i++) hand(i * PW30_P / 12, i % 3 ? 22.5 : 20, 24, i % 3 ? 1.3 : 2.4, '#3a2c20');
+  hand(t * 0.5, -4, 12.5, 3.4, '#2a2019'); hand(t * 6, -5, 19, 2.2, '#2a2019'); ring(2.8, '#a8402c');
+}
+
+pw30Whole('The Time Thief', {
   blurb: 'Chase the Time Thief through history and win back everything he stole!',
   loop: 8.8, still: 0.7,
   draw(v, t) {
