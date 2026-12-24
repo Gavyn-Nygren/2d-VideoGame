@@ -74,7 +74,7 @@ const QB = {
     const R = Brush.rng(o.seed || 5), n = o.n || 7, pk = [], col = this.T(o.col), haze = this.T(o.haze || o.col), lite = this.T(o.lite || qMix(o.col, '#ffffff', 0.22)), dark = this.T(o.dark || qMix(o.col, '#1a1636', 0.2)), snow = o.snow && qMix(this.T(o.snow), '#fff6e4', 0.4), line = qMix(dark, '#2c3440', 0.5);
     for (let i = 0; i < n; i++) pk.push([(i + R(0.15, 0.85)) * w / n, o.base - o.amp * R(0.45, 1), w / n * R(0.75, 1.2)]); pk.sort((a, b) => a[1] - b[1]);
     for (const [px, py, hw] of pk) Brush.wrap(w, px, hw * 1.7, X => this.peak(c, X, o.base + o.amp * 0.12, hw * 2.1, o.base + o.amp * 0.12 - py, Math.round(px * 7 + py), { col, dark, lite, snow, haze, line, snowTo: o.snowTo }));
-    if (o.fill !== false) { c.fillStyle = haze; c.fillRect(0, o.base + o.amp * 0.11, w, h); Quill.dabs(c, [0, o.base + o.amp * 0.05, w, o.amp * 0.3], [haze, qMix(haze, '#ffffff', 0.2)], Math.round(w / 24), { size: [120, 300], a: 0.5, turn: 0.04 }); }
+    if (o.fill !== false) { c.fillStyle = haze; c.fillRect(0, o.base + o.amp * 0.11, w, h); for (const X of [-w, 0, w]) { c.save(); c.translate(X, 0); Quill.dabs(c, [0, o.base + o.amp * 0.05, w, o.amp * 0.3], [haze, qMix(haze, '#ffffff', 0.2)], Math.round(w / 24), { size: [120, 300], a: 0.5, turn: 0.04 }); c.restore(); } }
   },
   // one mountain: a broken ridge, a shaded side, ribs and gullies drawn with the pen the way the rock falls
   peak(c, x, base, w, hh, seed, q) {

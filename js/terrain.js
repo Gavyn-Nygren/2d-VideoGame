@@ -24,6 +24,7 @@ const TERRAINS = {
   links: { body: 'earth', col: '#a87c50', col2: '#8a603e', deep: '#46302f', stone: '#c0a98c', top: 'grass', grass: '#8ad65c', grass2: '#4a9f45', mown: true, flowers: ['#ffffff', '#fff2a8'], under: 'roots' },
   cave: { body: 'rock', col: '#6d6a86', col2: '#514e6e', deep: '#17152c', stone: '#8c89a8', top: 'moss', grass: '#7fae62', grass2: '#456f4c', flowers: [], under: 'drips' },
   castle: { body: 'rock', col: '#8b8794', col2: '#6b6779', deep: '#272438', stone: '#a5a1ad', top: 'slab', grass: '#b3adb8', grass2: '#7c7789', flowers: [], under: 'moss' },
+  crypt: { body: 'rock', col: '#8b7d6d', col2: '#6d6054', deep: '#231a18', stone: '#a8977f', top: 'slab', grass: '#a8977f', grass2: '#74675a', flowers: [], under: 'moss' },
   snow: { body: 'rock', col: '#7c96bd', col2: '#5f7aa6', deep: '#24345e', stone: '#a9c0dd', top: 'snow', grass: '#ffffff', grass2: '#bcd7f0', flowers: [], under: 'icicles' },
   ice: { body: 'ice', col: '#8fc7ee', col2: '#6aa9da', deep: '#2c5c9c', stone: '#d8f2ff', top: 'snow', grass: '#ffffff', grass2: '#c5e6fa', flowers: [], under: 'icicles' },
   desert: { body: 'sand', col: '#d9974f', col2: '#bd7639', deep: '#6a342c', stone: '#efc07a', top: 'sand', grass: '#f6d28a', grass2: '#dba357', flowers: [], under: '' },
@@ -38,7 +39,7 @@ const TERRAIN_OF = { 0: 'meadow', 2: 'links' };
 // bodies painted by a world's own file: TERRAIN_BODIES.name = (c, t, each, box) => ...; each(nx, ny, fn(x, y, hash, tx, ty)) walks the
 // piece in steps of nx x ny tiles, box = [x0, y0, x1, y1] in px. Paint the same thing for the same spot, whatever the piece
 const TERRAIN_BODIES = {};
-const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'forest', i: 'ice', m: 'metal' };
+const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'forest', i: 'ice', m: 'metal', g: 'crypt' };
 
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
