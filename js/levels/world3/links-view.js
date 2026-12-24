@@ -66,17 +66,26 @@ function lkTurf(c, C, L, M, a, b) {
   }
 }
 function lkPiece(C, i, j) {
-  const S = LK_CH, k = Math.min(2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
+  const S = LK_CH, k = Quill.on() ? Math.min(3, Math.max(1, canvas.width / W * 1.13)) : Math.min(2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
+  if (Quill.on()) { LKD.piece(c, C, x0, y0, S); return cv; }   // (drawn by hand: links-drawn.js)
   for (const L of C.lands) if (L.x1 > x0 - 40 && L.x0 < x0 + S + 40) { any = true; lkPaintLand(c, C, L, x0, y0, S); } if (!any) return { none: true };
   for (const h of C.holes) if (h.cup > x0 - 40 && h.cup < x0 + S + 40) { c.fillStyle = 'rgba(20,40,20,0.35)'; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup + 5, 7.5, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, h.cy - 8, 0, h.cy + 26); g.addColorStop(0, '#1b2b22'); g.addColorStop(1, '#0d1512'); c.fillStyle = g; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.quadraticCurveTo(h.cup, h.cy + 30, h.cup - LK.cup, h.cy + 24); c.closePath(); c.fill(); c.strokeStyle = '#f7f3e4'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(h.cup - LK.cup, h.cy + 24); c.lineTo(h.cup - LK.cup, h.cy - 2); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.stroke(); }
   return cv;
 }
-function lkGet(C, i, j) { const id = i * 1000 + j; let p = LKV.map.get(id); if (!p) { p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > 30) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); } } p.used = ++LKV.n; return p; }
+// later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
+function lkGet(C, i, j, later) {
+  const id = i * 1000 + j, S = LK_CH, pen = Quill.on(); let p = LKV.map.get(id);
+  if (!p) {
+    if (pen && !LKD.any(C, i * S, j * S, S)) p = { none: true };
+    if (!p && pen && !Quill._whole) { p = Painters.ask(['lk', i, j, canvas.width].join('|'), () => lkPiece(C, i, j), null, later); if (p === true || !p && Quill.later()) return null; }
+    if (!p) p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > 30) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); }
+  } p.used = ++LKV.n; return p;
+}
 function lkLands(st) {
   const C = st.C, v = Cam.view(), S = LK_CH; if (LKV.scale !== canvas.width || LKV.lv !== G.level) { LKV.map.clear(); LKV.scale = canvas.width; LKV.lv = G.level; }
-  const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (!p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
+  const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (p && !p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
   // while nobody is looking there yet: the next pieces of this hole, one a frame
-  if (!made && LKV.map.size < 28) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d); return; } }
+  if (!made && LKV.map.size < 28) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d, true); return; } }
 }
 
 /* ---------- props: painted once, set along the course ---------- */
