@@ -202,8 +202,10 @@ const Quill = {
     return o;
   },
   line(c, q, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); const n = this.lay(o.smooth ? this.curve(q) : q, Math.max(2.5, w * 2)); this.ribbon(c, this._P, w, o, n); c.fill(); },
-  // many strokes of one colour at once: list of point lists
-  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); const V = this.sight(c), O = Object.assign({}, o), fn = typeof w === 'function', sd = o.seed || 1; for (let i = 0; i < list.length; i++) { const W0 = fn ? w(i) : w; let q = list[i]; if (!this.seen(V, q, W0, o.smooth)) continue; if (o.smooth) q = this.curve(q); O.seed = sd + i * 7; const n = this.lay(q, Math.max(2.5, W0 * 2)); this.ribbon(c, this._P, W0, O, n); } c.fill(); },
+  // many strokes of one colour at once: list of point lists. o.each: filled one by one, which is far cheaper for a few strokes
+  // that lie far apart (one path is filled as a mask as large as all of them together); where two cross, a colour that lets
+  // light through shows twice
+  lines(c, list, w, col, o = {}) { c.fillStyle = col || this.INK; c.beginPath(); const V = this.sight(c), O = Object.assign({}, o), fn = typeof w === 'function', sd = o.seed || 1; for (let i = 0; i < list.length; i++) { const W0 = fn ? w(i) : w; let q = list[i]; if (!this.seen(V, q, W0, o.smooth)) continue; if (o.smooth) q = this.curve(q); O.seed = sd + i * 7; const n = this.lay(q, Math.max(2.5, W0 * 2)); this.ribbon(c, this._P, W0, O, n); if (o.each) { c.fill(); c.beginPath(); } } if (!o.each) c.fill(); },
   ink(c, P, w, col, o = {}) {
     const [lx, ly] = this.LIGHT, seed = o.seed || 1; c.fillStyle = col || this.INK; c.beginPath(); let n = 0;
     for (const { q, k, z } of P.s) {
