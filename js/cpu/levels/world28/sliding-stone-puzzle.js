@@ -54,7 +54,7 @@
         return cpuGo(st, p, 80 + p.id, F - 1, { tol: 10 });
       }
       // 3 the sunbeam
-      if (x < 128 && !L.sw.V.on) {
+      if (x < 128 && !L.sw.Y.on) {
         if (x < 86) return cpuGo(st, p, 88.5, F - 1);
         const j = pick(st, p, o, ['m1', 'm2'], info); if (j) return push(st, p, o, j, dt, info);
         if (!S('m3').home) return push(st, p, o, 'm3', dt, info);

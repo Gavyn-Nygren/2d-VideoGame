@@ -63,7 +63,7 @@ const SSP_LAND = Land.make(192, 74, m => {
   m.clear(86, F2 - 18, 39, 18); m.put(87, F2 - 1, 'F');
   m.text(87, F2 - 3, '=='); m.fill(90, F2 - 6, 12, 1); m.clear(92, F2, 6, 5); m.fill(92, F2 + 4, 6, 1, '^');
   m.text(103, F2 - 4, '=='); m.fill(108, F2 - 6, 10, 1); m.text(111, F2 - 6, '=='); m.clear(93, F2 - 19, 2, 1); m.text(119, F2 - 3, '==');
-  m.fill(125, F2 - 10, 2, 10, 'V');
+  m.fill(125, F2 - 10, 2, 10, 'Y');
   // 4 the sand shaft
   m.clear(127, F2 - 10, 4, 10); m.clear(131, F4, 27, F2 - F4); m.clear(130, F4 - 4, 28, 4); m.put(128, F2 - 1, 'F');
   m.fill(131, F2 - 5, 7, 2); m.fill(140, F2 - 5, 15, 1, '='); m.fill(155, F2 - 7, 3, 1); m.fill(143, F2 - 10, 11, 2); m.fill(143, F2 - 22, 2, 12, '%');
@@ -73,12 +73,12 @@ const SSP_LAND = Land.make(192, 74, m => {
   m.clear(124, F5 - 17, 51, 17); 
 });
 const SSP_DEF = Object.assign({ drawn: true,
-  name: 'Sliding Stone Puzzle', world: 27, kind: 'team', mode: 'stonepuzzle', big: true, respawn: 'safe', recordName: 'Sliding Stone Puzzle 2', passPartners: false, ownArt: 'WV=^F', noTiles: true,
+  name: 'Sliding Stone Puzzle', world: 27, kind: 'team', mode: 'stonepuzzle', big: true, respawn: 'safe', recordName: 'Sliding Stone Puzzle 2', passPartners: false, ownArt: 'WY=^F', noTiles: true,
   cam: { zoom: 1.45, min: 0.74, look: 90, pad: [170, 110], y: 0.66 },
   theme: { scene: 'ssdig', skyTop: '#7f93a8', skyBot: '#efc79c', sun: 'rgba(255, 244, 200, 0)', shadowTint: '#241812' }, scenes: ['ssdig', 'ssdawn'], loadScene: 'ssdig',
   tip: 'Push the stones to match the pictures. Big ones need you both!',
   act: { label: 'pull' },
-  switches: { W: { plate: 'y', type: 'gate' }, V: { plate: 'z', type: 'gate' } },
+  switches: { W: { plate: 'y', type: 'gate' }, Y: { plate: 'z', type: 'gate' } },
   signs: [
     { x: 6.6 * T, y: SSP.O * T, text: 'Push!', post: true },
     { x: 19 * T, y: SSP.L * T, text: 'Heavy: push\ntogether', post: true, size: 16 },
@@ -106,7 +106,7 @@ MODES.stonepuzzle = {
   stats() { return [['Scarabs', Pickups.got + ' of ' + Pickups.total]]; },
 
   setup(st, L) {
-    Object.assign(st, { part: 0, S: [], open: { W: 0, V: 0 }, crash: 0, sand: 0, alive: 0, beam: [], lit: {}, eyeT: 0, geyser: 0, face: [0, 0], hands: 0, up: 0, broke: false, tip: 0, tipOn: false, drops: [], shut: 0 });
+    Object.assign(st, { part: 0, S: [], open: { W: 0, Y: 0 }, crash: 0, sand: 0, alive: 0, beam: [], lit: {}, eyeT: 0, geyser: 0, face: [0, 0], hands: 0, up: 0, broke: false, tip: 0, tipOn: false, drops: [], shut: 0 });
     for (const q of SSP.stones) { const s = Object.assign({}, q, { X: q.x * T, Y: q.y * T, tx: q.x, ty: q.y, vy: 0, dir: 0, mode: 'rest', sink: 0, lit: 0, strain: 0, m: Movers.add({ x: q.x * T, y: q.y * T, w: q.w * T, h: q.w * T, stone: true }) }); st.S.push(s); this.put(s, '%'); }
     st.hand = Movers.add({ x: SSP.face.x - 75, y: SSP.F5 * T + 60, w: 150, h: 20, off: true });
     st.deck = Movers.add({ x: 177 * T, y: SSP.ROOF * T, w: SSP.boat + 106 - 177 * T, h: 14, off: true }); st.boat = { on: false, x: SSP.boat, y: SSP.ROOF * T, t: 0, v: 0, r: 0, go: 0 };
@@ -196,7 +196,7 @@ MODES.stonepuzzle = {
       const s = st.S.find(s => s.g === 'mirror' && s.mode !== 'gone' && !lit[s.id] && x > s.X + 1 && x < s.X + s.w * T - 1 && y > s.Y && y < s.Y + s.w * T);
       if (s) { const w = s.w * T, k = dy ? (x - s.X) : (y - s.Y); if (dy) y = s.Y + k; else x = s.X + k; lit[s.id] = 1; pts.push([x, y]); [dx, dy] = [dy, dx]; hop++; x += dx * 2; y += dy * 2; continue; }
       if (dx > 0 && x >= E.x - 2 && y > E.y0 && y < E.y1) { lit.eye = 1; break; }
-      const c = tile(Math.floor(x / T), Math.floor(y / T)); if (c === '#' || c === 'V' && !G.level.sw.V.on) break;
+      const c = tile(Math.floor(x / T), Math.floor(y / T)); if (c === '#' || c === 'Y' && !G.level.sw.Y.on) break;
       x += dx * 6; y += dy * 6; if (x > 126 * T || y > (SSP.F2 + 4) * T) break;
     }
     pts.push([x, y]); st.beam = pts; return lit;
@@ -214,10 +214,10 @@ MODES.stonepuzzle = {
     }
     // the wall behind the picture
     if (st.alive) { st.alive += dt; if (st.alive > 1.5 && !L.sw.W.keep) { L.sw.W.keep = Infinity; Sfx.play('sspRumble'); fxShake(0.3); } }
-    st.open.W = approach(st.open.W, L.sw.W.on ? 1 : 0, dt * 0.9); st.open.V = approach(st.open.V, L.sw.V.on ? 1 : 0, dt * 0.9);
+    st.open.W = approach(st.open.W, L.sw.W.on ? 1 : 0, dt * 0.9); st.open.Y = approach(st.open.Y, L.sw.Y.on ? 1 : 0, dt * 0.9);
     // light
     const lit = this.trace(st); for (const s of st.S) if (s.g === 'mirror') { if (lit[s.id] && !s.glow) { Sfx.play('sspBeam'); FX.glint(s.X + s.w * 15, s.Y + s.w * 15, '#fff6c8', 26); } s.glow = !!lit[s.id]; }
-    st.eyeT = approach(st.eyeT, lit.eye ? 1 : 0, dt * 1.1); if (st.eyeT >= 1 && !L.sw.V.keep) { L.sw.V.keep = Infinity; Sfx.play('sspRumble'); Sfx.play('roundWin'); fxShake(0.35); Cam.show(104 * T, 50 * T, 28 * T, 15.6 * T, 1.8); }
+    st.eyeT = approach(st.eyeT, lit.eye ? 1 : 0, dt * 1.1); if (st.eyeT >= 1 && !L.sw.Y.keep) { L.sw.Y.keep = Infinity; Sfx.play('sspRumble'); Sfx.play('roundWin'); fxShake(0.35); Cam.show(104 * T, 50 * T, 28 * T, 15.6 * T, 1.8); }
     this.sandStep(st, dt); this.chamber(st, dt); this.boatStep(st, dt);
   },
   // the boat of the sun: it comes sailing as the roof bursts, waits by its edge, and takes them away
@@ -267,9 +267,11 @@ MODES.stonepuzzle = {
     if (st.up <= 0) { if (on === 2 || (on === 1 && ps.some(p => !H2.on[p.id] && high(p)))) st.ride = 1; else if (st.ride < 0) st.ride = 0; }
     st.miss = st.up >= 1 && low ? (st.miss || 0) + dt : 0; if (st.miss > 1.2) st.ride = -1;
     st.upV = approach(st.upV || 0, st.ride || 0, dt * 1.2); const span = rest - ROOF * T; st.up = clamp(st.up + st.upV * dt * 150 / span, 0, 1); if (st.up <= 0 || st.up >= 1) st.upV = st.ride > 0 && st.up <= 0 ? st.upV : 0; Movers.to(H2, H2.x, rest - span * st.up);
+    // at the top his hands rest against both edges of the hole, so that one can walk off them
+    H2.w = st.up >= 1 ? 212 : 150; H2.x = SSP.face.x - H2.w / 2;
     if (Math.abs(st.upV) > 0.1 && st.up < 1) { st.gr = (st.gr || 0) - dt; if (st.gr <= 0) { st.gr = 0.4; Sfx.play('sspGrind'); fxShake(0.08); } }
     // the roof bursts before their heads touch it
-    if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 148; x < 157; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } FX.boom(SSP.face.x, (ROOF + 4) * T, 1.1); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }
+    if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 149; x < 156; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } FX.boom(SSP.face.x, (ROOF + 4) * T, 1.1); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }
     for (const p of ps) if (p.onMover === H2 && st.up < 1 && st.up > 0) { const l = H2.x + 8, r = H2.x + H2.w - 8 - p.w; p.x = clamp(p.x, l, r); }
   },
   onKill(p) { const st = G.mst; if (st.sand && !st.geyser && p.x > 129 * T) { st.level = Math.min(SSP.F2 * T + 20, st.level + 75); this.safeAbove(st, p); } },

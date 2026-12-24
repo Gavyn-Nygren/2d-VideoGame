@@ -22,7 +22,7 @@
    MODES.tombtorch.plan(st) says what each should do now; the prompts and the computer's brain read it. */
 (() => {
   const TAU = Math.PI * 2, M = () => TOMB, K = () => SHRUNK, HS = 1.34;
-  const S = { run: 270, acc: 2300, jump: 650, g: 1780, fall: 880, coy: 0.1, buf: 0.13, light: 330, see: 268, bowl: 330, fire: 0.42, fly: 660, aim: 450, swing: 0.26, cd: 0.34, reach: 88, ouch: 1.15, inv: 1.4, dark: 1.3, bug: 205, walk: 64, lift: 62, ride: 400, idleWait: 12, goldT: 250, silverT: 420 };
+  const S = { run: 270, acc: 2300, jump: 650, g: 1780, fall: 880, coy: 0.1, buf: 0.13, light: 330, see: 268, bowl: 330, fire: 0.42, fly: 660, aim: 450, swing: 0.26, cd: 0.34, reach: 88, ouch: 1.15, inv: 1.4, dark: 1.3, bug: 205, walk: 64, lift: 62, ride: 400, idleWait: 45, goldT: 250, silverT: 420 };
   const L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
 
   /* ---------- the tomb ---------- */
@@ -70,7 +70,7 @@
 
   /* ---------- the tick ---------- */
   function tick(st, dt) {
-    if (!st.h) return; K().track(st); st.waiting = st.state === 'go' && K().idle(st, dt, S.idleWait); st.clock += dt; const P = G.players;
+    if (!st.h) return; K().track(st); if (st.lift.st === 'down' || st.ride) st.personT = G.time; /* (a ride needs no keys) */ st.waiting = st.state === 'go' && K().idle(st, dt, S.idleWait); st.clock += dt; const P = G.players;
     st.in = [0, 1].map(id => { const i = P[id].input, up = !!(i.jump || i.up), act = !!i.act, was = st.prev[id], o = { left: !!i.left, right: !!i.right, up, down: !!i.down, act, jumpHit: P[id].pendingJump || up && !was.up, actHit: P[id].pendingAct || act && !was.act }; st.prev[id] = { up, act }; return o; });
     if (G.introT <= 0 && !st.waiting) {
       st.T += dt; if (st.state === 'go') { platforms(st, dt); for (const h of st.h) hero(st, h, dt); torchStep(st, dt); fires(st, dt); seen(st, dt); traps(st, dt); mummies(st, dt); bugs(st, dt); picks(st, dt); doors(st, dt); if (st.boss) bossStep(st, dt); if (st.ride) rideStep(st, dt); catStep(st, dt); help(st, dt); } else endStep(st, dt);
@@ -101,7 +101,10 @@
     if (h.x > 2484 && h.x < 2530 && h.y > -40) { h.x = 2484; h.vx = 0; }
     if (h.on) { h.drop = 0; if (i.down && h.on.k === 'ledge') { h.drop = 0.2; h.on = null; h.y += 8; h.vy = 60; } else if (h.on.k === 'lift' || h.on.k === 'boat') h.safe = { p: h.on, r: clamp(h.x - mid(h.on), -120, 120) }; else if (!st.spk.some(q => Math.abs(q.x - h.x) < 90) && !st.cr.some(q => Math.abs(q.x - h.x) < 110) && !(st.lions[0].off === 0 && h.x > 1760 && h.x < 2260 && h.id === 9)) h.safe = { p: h.on, x: clamp(h.x, h.on.x0 + 28, h.on.x1 - 28), y: h.on.y }; } else if (h.drop > 0) h.drop -= dt;
     if (h.on && Math.abs(h.vx) > 120) { h.stepT = (h.stepT || 0) + Math.abs(h.vx) * dt; if (h.stepT > 62) { h.stepT = 0; snd('Step', 0.8 + Math.random() * 0.2); } }
-    if (h.y > pitY(h.x) && !st.ride) { h.inv = 0; ouch(st, h, 'Itchy!'); snd('Bugs'); }
+    if (h.y > pitY(h.x) && !st.ride) { // into the pit of beetles; whoever falls into the same one a third time comes out on the other side of it
+      const n = st.way.find(p => p.k === 'floor' && p.x0 === (h.x < 2300 ? 1640 : 3200)), f = h.pit = h.pit && h.pit.to === n.i ? { to: n.i, k: h.pit.k + 1 } : { to: n.i, k: 1 };
+      h.inv = 0; if (f.k > 2) { h.pit = null; h.safe = { p: n, x: n.x0 + 44, y: n.y }; } ouch(st, h, 'Itchy!'); snd('Bugs');
+    }
     if (me === 0 && i.actHit && h.cd <= 0) fire(st, h); if (me === 1 && i.actHit && h.cd <= 0) swing(st, h);
     // the camera can't hold them both: the last one is carried after the other
     if (!st.ride && !st.boss && (h.x < o.x - 1080 || h.y < o.y - 560 && o.on && h.x < o.x)) { h.far = (h.far || 0) + dt; if (h.far > 1.6 && o.on && alive(o)) { h.far = 0; h.safe = o.on.k === 'lift' ? { p: o.on, r: -60 } : { p: o.on, x: clamp(o.x - 24, o.on.x0 + 20, o.on.x1 - 20), y: o.on.y }; h.ou = S.ouch; h.from = [h.x, h.y]; h.on = null; } } else h.far = 0;
@@ -267,6 +270,7 @@
   // from where h stands to the platform `to` (or the next one of the main way): { dir, jump, hold, goal }
   function go(st, h, to) {
     const o = { dir: 0, jump: false, hold: false }, W2 = st.way, c = h.on || W2[h.i]; if (!alive(h)) return o; let n = to === undefined ? W2.find(p => p.i > c.i && !p.br) : W2[to]; if (!n) return o; if (to !== undefined && n.br && !c.br && c.i === GI) n = W2[GI + 1]; else if (to !== undefined && n.br && c.br && n.i > c.i) n = W2[c.i + 1]; o.next = n;
+    if (!h.on && h.over && h.goal === c.i) { o.dir = h.over; o.hold = h.vy < 0; return o; }
     if (!h.on) { const g = h.goal === undefined ? n : W2[h.goal], x = clamp(h.x, g.x0 + 24, g.x1 - 24), d = x - h.x - h.vx * 0.06; o.dir = Math.abs(d) < 6 ? 0 : Math.sign(d); o.hold = h.vy < 0; return o; } if (c.i === n.i) return o; const over = n.x0 < c.x1 - 10 && n.x1 > c.x0 + 10, flat = Math.abs(n.y - c.y) < 9 && n.x0 <= c.x1 + 9 && n.x1 >= c.x0 - 9; if (flat) { o.dir = Math.sign(mid(n) - h.x) || 1; return o; }
     if (c.br && !n.br) { o.drop = true; o.dir = 1; return o; } if (over) { const x = clamp(h.x, n.x0 + 18, n.x1 - 18), d = x - h.x; o.dir = Math.abs(d) < 9 ? 0 : Math.sign(d); if (Math.abs(d) < 14) { o.jump = true; o.goal = n.i; o.hold = true; } return o; } const dir = n.x0 >= c.x1 - 12 ? 1 : -1, x = dir > 0 ? c.x1 - 9 : c.x0 + 9, d = x - h.x, lip = Math.abs(n.x0 - c.x1) < 12 && n.y < c.y ? 60 : 13; o.dir = dir; if (d * dir < lip) { o.jump = true; o.goal = n.i; o.hold = true; } return o;
   }
@@ -292,7 +296,7 @@
     // the way
     set(p, go(st, a)); set(o, go(st, b)); const edge = (h, q, x) => { if (q.dir > 0 && h.x > x && h.x < x + 60) { q.dir = 0; q.jump = false; } }, gem = (h, q, m) => { const g = st.gems.find(r => !r.got && Math.abs(r.x - h.x) < m && r.y < h.y - 60 && r.y > h.y - 170 && h.on && !h.on.br); if (g && Math.abs(g.x - h.x) < 40 && !(h.on.k === 'floor' && (h.x > h.on.x1 - 90 || h.x < h.on.x0 + 40))) { q.jump = true; q.hold = true; q.goal = h.on.i; } }; gem(a, p, 60); gem(b, o, 60);
     for (const [h, q] of [[a, p], [b, o]]) { st.gates.forEach((g, i) => { if (g < 0.75) edge(h, q, GATES[i][0] - 70 - (h.id ? 40 : 0)); }); for (const w of st.webs) if (!w.b) edge(h, q, w.x - 130); if (lift.st === 'wait' && h.on && h.on.k === 'lift') to(h, q, h.id ? 4260 : 4360, 16); if (h.on && h.on.i === RO && !st.wokeUp) edge(h, q, h.id ? 5850 : 5760);
-      const sp = st.spk.find(r => !r.off && r.seen && r.x > h.x && r.x - h.x < (h.id ? 92 : 150) && Math.abs(r.y - h.y) < 20 && h.on); if (sp && q.dir > 0) { const wait = h.id === 0 && alive(b) && b.x < sp.x + 60 && st.ht < 5 && lightAt(st, b.x, b.y - 30) > 0.1; if (wait || h.id === 1 && sp.x - h.x < 90 && st.ht < 5) q.dir = 0; else if (sp.x - h.x < 96) { q.jump = true; q.hold = true; q.goal = h.on.i; } } const dt2 = st.darts.find(r => !r.show && r.x > h.x && r.x - h.x < 128 && Math.abs(r.y - h.y + 34) < 50); if (dt2 && h.on) { q.jump = true; q.hold = true; q.goal = h.on.i; q.why = 'over'; }
+      const sp = st.spk.find(r => !r.off && r.seen && r.x > h.x && r.x - h.x < (h.id ? 92 : 150) && Math.abs(r.y - h.y) < 20 && h.on); if (sp && q.dir > 0) { const wait = h.id === 0 && alive(b) && b.x < sp.x + 60 && st.ht < 5 && lightAt(st, b.x, b.y - 30) > 0.1; if (wait || h.id === 1 && sp.x - h.x < 90 && st.ht < 5) q.dir = 0; else if (sp.x - h.x < 96) { q.jump = true; q.hold = true; q.goal = h.on.i; q.over = 1; } } const dt2 = st.darts.find(r => !r.show && r.x > h.x && r.x - h.x < 128 && Math.abs(r.y - h.y + 34) < 50); if (dt2 && h.on) { q.jump = true; q.hold = true; q.goal = h.on.i; q.over = q.dir; q.why = 'over'; }
       const cr = st.cr.find(r => !r.off && r.x - h.x > 60 && r.x - h.x < 130 && h.y > -60 && h.x > 2500); if (cr && q.dir > 0 && !(cr.t > 2.5 || cr.t < 0.75)) q.dir = 0; if (cr && !seal(st, 'crush').hit && st.ht < 8) q.dir = 0; const mm = st.mum.find(r => r.st === 'walk' && Math.abs(r.x - h.x) < 100 && Math.abs(r.y - h.y) < 40); if (mm && h.on && Math.abs(mm.x - h.x) < 58 && h.cd > 0.05) q.dir = -Math.sign(mm.x - h.x); }
     // stay together: Pip goes ahead with the light, but never far
     if (alive(b) && a.x > b.x + 210 && a.on) { p.dir = 0; p.jump = false; p.why = 'wait'; } if (alive(a) && b.x > a.x + 150 && b.on && !b.on.br && !(n && n.why === 'seal')) { o.dir = Math.min(0, o.dir); o.jump = false; o.why = 'wait'; } if (!T.on) { o.dir = Math.abs(a.x - b.x) > 60 ? Math.sign(a.x - b.x) : 0; o.why = 'spark'; p.dir = Math.abs(a.x - b.x) > 200 ? Math.sign(b.x - a.x) : 0; p.jump = false; }

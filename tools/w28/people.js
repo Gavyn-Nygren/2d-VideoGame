@@ -46,7 +46,7 @@ function people() {
   window.W28Person = class {
     constructor(style, me, pal, seed) {
       Object.assign(this, { style, kind: style, me, pal, brain: cpuBrainFor(G.level.def), mind: {}, hands: {}, late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, strayNext: 4 + R() * 6, tap: 0, change: 0, hints: [], seen: [], still: 0, wait: R() * 2, mate: seed % 2 === 0 });
-      this.mode = G.level.def.mode; if (this.brain.reset) cpuCall(this.brain, 'reset', [this.mind, me, cpuInfo(me)]); this.lag = (LAG[style] || 0.15) * (0.7 + R() * 0.7);
+      this.mode = G.level.def.mode; if (this.brain.reset) cpuCall(this.brain, 'reset', [this.mind, me, cpuInfo(me)]); this.lag = (LAG[style] || 0.15) * (0.7 + R() * 0.7) * (this.mode === 'stonepuzzle' ? 0.35 : 1); // (28-3: the jumps are worked out to the tile, a late one would be nothing but a miss)
     }
     x(p) { return place[this.mode](G.mst, p); }
     any(some) { const d = R(); return { left: d < 0.35, right: d > 0.55, up: R() < 0.2, down: R() < 0.2, jump: R() < 0.35, act: R() < some }; }
@@ -54,6 +54,9 @@ function people() {
     knows(dt) {
       const o = cpuCall(this.brain, 'think', [this.mind, this.me, this.pal, dt, Object.assign(cpuInfo(this.me), { skill: 0.6, partnerCpu: this.mate })]) || {}, want = {}, last = CPU.last[this.me.id];
       for (const k of ['left', 'right', 'jump', 'act', 'down', 'up']) want[k] = o[k] === 'tap' ? !last[k] : !!o[k];
+      if (this.mode === 'tombtorch') { // (28-2 keeps in the hero where a jump should end; the late jump still goes there)
+        const h = G.mst.h[this.me.id]; if (h.goal !== undefined) this.goal = { to: h.goal, over: h.over, t: 0.6 }; else if (!h.on && this.goal && (this.goal.t -= dt) > 0) { h.goal = this.goal.to; h.over = this.goal.over; }
+      }
       // (the feet go where they should at once; jump, duck and the button come late, never by the same time)
       const q = { left: want.left, right: want.right }; for (const k of ['jump', 'act', 'down', 'up']) q[k] = this.hand(k, want[k], dt); return q;
     }
@@ -70,23 +73,24 @@ function people() {
       const k = this.kind; if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
       if (k === 'reader') return this.reads(dt); if (k === 'simple') return this.simple(dt);
       const o = this.knows(dt), [every, len] = PAUSE[k] || [15, 0.8]; this.next -= dt; if (this.next <= 0) { this.pause = len * (0.5 + R()); this.next = this.pause + every * (0.6 + R() * 0.8); }
-      if (this.pause > 0) { this.pause -= dt; return {}; }
+      if (this.pause > 0) { this.pause -= dt; return {}; } if (G.mst.waiting) return { right: true }; // ("press anything to go on")
       if (k === 'wander' && this.turn(dt, [5, 7], [1.2, 2.6], () => { this.dir = R() < 0.65 ? -1 : 1; })) return { left: this.dir < 0, right: this.dir > 0, jump: Math.sin(this.stray * 5) > 0.8 };
       if (k === 'rusher' && this.turn(dt, [3, 5], [1.5, 3])) { const d = onward[this.mode](G.mst, this.me) || 1; return { left: d < 0, right: d > 0, jump: Math.sin(this.stray * 9) > 0.2, act: Math.sin(this.stray * 13) > 0.5 }; }
       if ((k === 'holder' || k === 'chaos') && this.turn(dt, [3, 5], k === 'holder' ? [3, 6] : [1.5, 4])) { this.tap -= dt; if (this.tap <= 0) { this.tap = k === 'holder' ? 99 : 0.1 + R() * 0.5; this.out = this.any(0.45); } return this.out; }
       if (k === 'tail' && this.turn(dt, [6, 8], [8, 14]) && (this.x(this.me) - this.x(this.pal)) * (onward[this.mode](G.mst, this.me) || 1) > -420) return {};
       if (k === 'front' && this.turn(dt, [5, 8], [5, 9], () => { this.dir = R() < 0.7 ? 1 : -1; })) { const d = this.x(this.pal) + this.dir * 24 - this.x(this.me); return Math.abs(d) < 6 ? {} : { right: d > 0, left: d < 0, jump: Math.abs(d) > 60 && Math.sin(this.stray * 6) > 0.6 }; }
-      if (k === 'alone' && !o.left && !o.right && !o.act && !o.down && !o.jump) { const d = onward[this.mode](G.mst, this.me); return { left: d < 0, right: d > 0 }; }
+      this.none = o.left || o.right || o.act || o.down || o.jump ? 0 : (this.none || 0) + dt; if (k === 'alone' && this.none > 0.5) { const d = onward[this.mode](G.mst, this.me); return { left: d < 0, right: d > 0 }; }
       return o;
     }
     // only the prompts and the arrows; without any it walks on, hops at walls, and tries the button when nothing helps
     reads(dt) {
       this.tap += dt; if (this.tap > 0.16) {
-        this.tap = 0; this.beat = !this.beat; this.hints.length = 0; const n = HUD.pts.length, m = G.lmode; for (const f of ['drawTop', 'hud']) { if (f === 'drawTop' && this.mode !== 'tombtorch') continue; try { if (m[f]) m[f](G.mst, ctx); } catch (e) { console.error('prompts: ' + (e.stack || e)); } } HUD.pts.length = n; this.seen = this.hints.slice();
+        this.tap = 0; this.beat = !this.beat; this.hints.length = 0; const n = HUD.pts.length, m = G.lmode; try { if (m.hud) m.hud(); } catch (e) { console.error('prompts: ' + (e.stack || e)); } HUD.pts.length = n; this.seen = this.hints.slice();
         const x = this.x(this.me); this.still = Math.abs(x - this.x0) < 4 ? this.still + 0.16 : 0; this.x0 = x;
       }
       const o = {}, keys = this.seen.filter(h => h[0] !== '>'), goal = this.seen.filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - this.x0) - Math.abs(b[1] - this.x0))[0], d = goal && goal[1] - this.x0;
       for (const [key, text] of keys) { const n = [].concat(key).pop(); o[n] = n === 'act' || n === 'jump' ? /hold|pull|wind/i.test(text) || this.beat : true; }
+      if (keys.some(h => /^go to/i.test(h[1]))) { const D = this.x(this.pal) - this.x0; o.left = D < -40; o.right = D > 40; return o; } if (keys.some(h => /wait/i.test(h[1]))) return o;
       if (!o.left && !o.right) { if (d !== undefined && Math.abs(d) > 22) o[d > 0 ? 'right' : 'left'] = true; else if (!keys.length || this.still > 1.5) { const way = onward[this.mode](G.mst, this.me) || Math.sign(Math.sin(G.time * 0.4)); if (Math.sin(G.time * 0.9) > -0.6) o[way > 0 ? 'right' : 'left'] = true; } }
       if ((o.left || o.right) && this.still > 0.5) { o.jump = this.beat || this.me.vy < 0; if (this.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = this.beat; } return o;
     }
@@ -112,7 +116,7 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
   const f = v => Math.floor((v || 0) / 60), far = {
     boulderrun: () => [st.part, f(st.H[0].x), f(st.H[1].x), st.tip, st.sl && f(st.sl.x), st.c.T.filter(t => t.gone || t.st).length, st.E.open ? 1 : 0].join(),
     tombtorch: () => [f(st.h[0].x), f(st.h[1].x), st.bowls.filter(b => b.lit).length, st.seals.filter(b => b.hit).length, f(st.lift.y), st.boss && st.boss.hp, st.traps.map(t => t.st).join('')].join(),
-    stonepuzzle: () => [Math.floor(me.x / 180), Math.floor(me.y / 180), Math.floor(pal.x / 180), Math.floor(pal.y / 180), st.S.map(s => s.tx + '.' + s.ty).join('|'), G.level.sw.W.on, G.level.sw.V.on, st.sand, Math.floor(st.up * 9), f(st.boat.x)].join(),
+    stonepuzzle: () => [Math.floor(me.x / 180), Math.floor(me.y / 180), Math.floor(pal.x / 180), Math.floor(pal.y / 180), st.S.map(s => s.tx + '.' + s.ty).join('|'), G.level.sw.W.on, G.level.sw.Y.on, st.sand, Math.floor(st.up * 9), f(st.boat.x)].join(),
     camelrace: () => [G.match.round, st.R ? Math.floor(Math.max(st.R[0].x, st.R[1].x) / 300) : ''].join(),
   }[mode];
   const spot = { boulderrun: p => [st.H[p.id].m === 'lost' || st.H[p.id].m === 'flat' || st.H[p.id].stun > 0, st.H[p.id].x, st.H[p.id].y, st.H[p.id].m], tombtorch: p => [st.h[p.id].ou > 0, st.h[p.id].x, st.h[p.id].y, ''], stonepuzzle: p => [!p.alive, p.x, p.y, ''], camelrace: p => [false, 0, 0, ''] }[mode], down = [false, false];

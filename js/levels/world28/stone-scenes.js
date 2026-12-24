@@ -138,7 +138,7 @@ SSPA.show = (() => {
   const REST = FAR.filter(q => q[0] !== 'mural' && q[0] !== 'giant');
   function draw(st) {
     W3.view(v => {
-      const g = G.clock; door('W', 84, F2 - 14, 14, st.open.W, 0, st); door('V', 125, F2 - 10, 10, st.open.V, 1, st); if (st.shut) door('S', 129, F2 - 10, 10, 1 - st.shut, 0, st); hands(st); stand(REST, v); W3.sand(v); W3.rock(v); if (!(st.geyser > 1)) W3.plug('spout'); if (st.capped) put('cap', 140 * T, F5 * T, [-3, -18, 183, 93], W3.sandplug); if (!st.broke) W3.plug('roof'); else put('rimR', 152.5 * T, ROOF * T, [-216, -44, 220, 14], c => W3.rim(c, 1.42));
+      const g = G.clock; door('W', 84, F2 - 14, 14, st.open.W, 0, st); door('Y', 125, F2 - 10, 10, st.open.Y, 1, st); if (st.shut) door('S', 129, F2 - 10, 10, 1 - st.shut, 0, st); hands(st); stand(REST, v); W3.sand(v); W3.rock(v); if (!(st.geyser > 1)) W3.plug('spout'); if (st.capped) put('cap', 140 * T, F5 * T, [-3, -18, 183, 93], W3.sandplug); if (!st.broke) W3.plug('roof'); else put('rimR', 152.5 * T, ROOF * T, [-216, -44, 220, 14], c => W3.rim(c, 1.42));
       if (st.crash < 0.7 && near(26 * T, L * T, 300)) { const j = st.crash ? Math.sin(g * 60) * 3 * st.crash : 0; put('crack', 21 * T + j, L * T + Math.abs(j), [-3, -14, 303, 64], W3.cracked); }
       places(st); stand(NEAR, v); for (const f of G.level.flags) if (near(f.x, f.y, 120)) { put('braz', f.x + 15, f.y + T, [-34, -64, 34, 10], c => N.brazier(c, 0, 0, 58)); if (f.on) { N.flame(f.x + 15, f.y + T - 45, 0.95, f.x, 210, 0.8); glow(f.x + 15, f.y - 24, 70, 0.3); } }
       for (const [x, y] of FIRES) if (near(x * T, y * T - 130, 230)) { N.flame(x * T, y * T - 122, 1.15, x, 260, 0.85); glow(x * T, y * T - 136, 96, 0.3); }
