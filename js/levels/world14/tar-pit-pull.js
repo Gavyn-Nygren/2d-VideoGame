@@ -41,7 +41,7 @@ const TARPIT_LAND = Land.make(430, 40, m => {
   const LV = LEVELS.find(l => l.name === 'Tar Pit Pull');
   for (const k of ['rooms', 'ownStep', 'ownHUD', 'noFalls', 'signs', 'switches', 'legend', 'medals']) delete LV[k];
   Object.assign(LV, TARPIT_LAND, {
-    big: true, respawn: 'safe', recordName: 'Tar Pit Pull 2', passPartners: true, act: { label: 'pull' },
+    drawn: true, big: true, respawn: 'safe', recordName: 'Tar Pit Pull 2', passPartners: true, act: { label: 'pull' },
     cam: { zoom: 1.42, min: 0.74, look: 90, pad: [170, 110], y: 0.68 },
     theme: { scene: 'tarjungle', terrain: { base: 'forest', col: '#7d5a42', col2: '#5e4130', deep: '#1f1622', grass: '#7db24c', grass2: '#35693a', flowers: ['#ffd98a', '#ff9f6b', '#fff6cf'] }, skyTop: '#1f5a68', skyBot: '#f6cf86', look: { sun: [770, 210], sunCol: '#ffdf9a', rays: 0.42, haze: 0.08, hazeCol: '#e8c98a', shadowTint: '#2a2438', lightTint: '#ffeac2', mist: 0.12, mistCol: '#d9cf9a', bloom: 0.36, vignette: 0.34 } },
     tip: 'Stuck in the tar? Your partner throws a vine and pulls you out. Trust each other and jump in!',

@@ -52,7 +52,7 @@ const PTX = {
   const LV = LEVELS.find(l => l.name === 'Pterodactyl Express');
   for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map', 'roomWord']) delete LV[k];
   Object.assign(LV, Land.make(784, 100, m => { m.put(9, 63, '1'); m.put(10, 64, '2'); }), {
-    big: true, ownStep: true, noFalls: true, recordName: 'Pterodactyl Express 2', act: { label: 'flap', labels: ['flap', 'grab'] }, scenes: ['dinovalley', 'dinocave', 'dinostorm', 'dinoplain', 'dinocrater', 'dinodusk'],
+    drawn: true, big: true, ownStep: true, noFalls: true, recordName: 'Pterodactyl Express 2', act: { label: 'flap', labels: ['flap', 'grab'] }, scenes: ['dinovalley', 'dinocave', 'dinostorm', 'dinoplain', 'dinocrater', 'dinodusk'],
     cam: { zoom: 1.16, min: 0.6, look: 170, pad: [250, 150], y: 0.5, leash: false },
     theme: { scene: 'dinovalley', terrain: { base: 'forest' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.26, haze: 0.06, hazeCol: '#dff0e0', shadowTint: '#24304a', lightTint: '#fff2d0', rim: 0.6, bloom: 0.34, vignette: 0.3, sat: 1.08 } },
     tip: 'Beat the wings when they are up. Brake, and Bo swings!',

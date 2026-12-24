@@ -124,7 +124,7 @@ const RAPT_COURSES = [null,
 (() => {
   const LV = LEVELS.find(l => l.name === 'Raptor Race'); for (const k of ['legend', 'switches', 'signs', 'map', 'tip', 'medals', 'ownHUD']) delete LV[k];
   Object.assign(LV, Land.make(450, 60, m => { m.put(8, 28, '1'); m.put(9, 28, '2'); }), {
-    big: true, ownStep: true, noFalls: true, match: { bestOf: 5 }, act: { label: 'dash' }, scenes: ['dinovalley', 'dinowood', 'dinocanyon', 'dinofrost', 'dinoember'],
+    drawn: true, big: true, ownStep: true, noFalls: true, match: { bestOf: 5 }, act: { label: 'dash' }, scenes: ['dinovalley', 'dinowood', 'dinocanyon', 'dinofrost', 'dinoember'],
     cam: { zoom: 1.3, min: 0.62, look: 170, pad: [210, 165], y: 0.58, leash: false },
     theme: { scene: 'dinovalley', terrain: { base: 'forest' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.16, haze: 0.05, rim: 0.6, vignette: 0.28, bloom: 0.34, sat: 1.1 } },
     legend: { pip: '<kbd>W</kbd> jump, hold to glide <kbd>S</kbd> duck, slide, dive <kbd>A</kbd><kbd>D</kbd> slower, faster <kbd>F</kbd> dash', bo: '<kbd>↑</kbd> jump, hold to glide <kbd>↓</kbd> duck, slide, dive <kbd>←</kbd><kbd>→</kbd> slower, faster <kbd>/</kbd> dash', pad: 'stick ◀ ▶ slower, faster, ▼ duck, slide, dive, <span data-glyph="a"></span> jump, hold to glide,' },

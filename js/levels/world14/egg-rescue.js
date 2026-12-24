@@ -559,7 +559,7 @@ const EGGR = (() => {
   const LV = LEVELS.find(l => l.name === 'Egg Rescue');
   for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map']) delete LV[k];
   Object.assign(LV, Land.make(766, 46, m => { m.put(9, 25, '2'); m.put(13, 25, '1'); }), {
-    big: true, ownStep: true, noFalls: true, recordName: 'Egg Rescue 2', act: { label: 'lift' }, scenes: ['dinovalley', 'dinocanyon', 'dinoplain', 'dinonight'],
+    drawn: true, big: true, ownStep: true, noFalls: true, recordName: 'Egg Rescue 2', act: { label: 'lift' }, scenes: ['dinovalley', 'dinocanyon', 'dinoplain', 'dinonight'],
     cam: { zoom: 1.3, min: 0.7, look: 110, pad: [220, 130], y: 0.72, leash: false },
     theme: { scene: 'dinovalley', terrain: { base: 'forest', grass: '#86c04c', grass2: '#3c7a3c' }, skyTop: '#2f8fd0', skyBot: '#fdf1cc', look: { day: 1, sun: [180, 120], sunCol: '#ffe6a8', rays: 0.24, haze: 0.06, hazeCol: '#dff0e0', shadowTint: '#24304a', lightTint: '#fff2d0', rim: 0.6, bloom: 0.34, vignette: 0.3, sat: 1.08 } },
     tip: 'Keep the leaf level. Lift BOTH ends at once and the egg flies!',
