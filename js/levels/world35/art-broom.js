@@ -209,5 +209,7 @@ const WZBROOM = (() => {
   }
   // the broom waiting for its riders
   const bare = (x, y) => { ctx.save(); ctx.translate(x, y); blitSprite(stick(), 0, 0); put(bristles(), -58, 1); put(lamps(0), 74, -2, 0.95); ctx.restore(); };
-  return { backdrop, things, ride, bare, hud, stick, bristles, lamps, sea, greenhouse, roofs, slates, chimney };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const K of [SMOKE]) for (let i = 0; i < 6; i++) QWater.lump(i, K); hoop(1); lamps(1); }
+  return { all, backdrop, things, ride, bare, hud, stick, bristles, lamps, sea, greenhouse, roofs, slates, chimney };
 })();

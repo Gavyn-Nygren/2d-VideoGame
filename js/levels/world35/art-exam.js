@@ -17,7 +17,7 @@ const WZEXAM = (() => {
   // where the school changes: the gallery, the cloister, the library, outside in the storm, the Great Hall
   const X1 = wizExGateX(3), X2 = wizExGateX(6), X3 = wizExGateX(7), X4 = wizExHallX();
   const seen = (st, x0, x1) => { const V = Cam.view(), a = st.cam.x + V.x - 30; return x1 > a && x0 < a + V.w + 60; };
-  const pic = (key, w, h, ox, oy, fn, k = 1.6) => () => sp('ex' + key, w, h, ox, oy, fn, k), pics = (n, key, w, h, ox, oy, fn, k = 1.6) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
+  const ALL = [], pic = (key, w, h, ox, oy, fn, k = 1.6) => { const f = () => sp('ex' + key, w, h, ox, oy, fn, k); ALL.push([key, f]); return f; }, pics = (n, key, w, h, ox, oy, fn, k = 1.6) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
 
   /* ---------- the storm outside ---------- */
   const CLOUD = { lite: '#6f8c98', mid: '#334a58', dark: '#131e29' }, far = { wall: '#46596a', glass: '#f0c070', fog: '#6f8f96', fogK: 0.4 };
@@ -127,7 +127,7 @@ const WZEXAM = (() => {
 
   /* ---------- the walls and the floors ---------- */
   const bays = ['lancet0', 'lancet1', 'faces', 'weave', 'clock', 'arms'], galArt = pics(6, 'gal', 244, 450, 2, 6, (c, i) => RM.bay[bays[i]](c), 1.3), clo = ['arch0', 'arch1', 'ivy', 'moon'], cloArt = pics(4, 'clo', 291, 450, 2, 6, (c, i) => RM.bay[clo[i]](c), 1.3);
-  const parts = (n, key, w, h, oy, fn, k = 1.3) => { const L = Array.from({ length: n }, (_, i) => () => sp('ex' + key + i, w + 2, h, 1 - i * w, oy, fn, k)); return i => L[i](); };
+  const parts = (n, key, w, h, oy, fn, k = 1.3) => { const L = Array.from({ length: n }, (_, i) => () => sp('ex' + key + i, w + 2, h, 1 - i * w, oy, fn, k)); L.forEach((f, i) => ALL.push([key + i, f])); return i => L[i](); };
   const libPart = parts(3, 'libr', 337, 450, 6, c => RM.library(c)), hallPart = parts(3, 'hall', 480, 450, 6, c => RM.hall(c)), lidPart = parts(3, 'hlid', 480, 172, 24, c => RM.hallLid(c));
   const CLO = [0, 2, 1, 0, 3, 1, 0, 1, 0, 2]; // which bay of the cloister is what: a blank wall stands behind the big door and the sealed one
   const lampArt = pic('lamp', 70, 120, 35, 8, c => { iron(c, [0, -4, 0, 44], 3, 4, '#5d5b62'); for (let y = 6; y < 42; y += 9) ball(c, 0, y, 2.4, '#5d5b62', { w: 0.7 }); Z.lamp(c, 0, 42, 46, '#f0c070'); }, 1.7);
@@ -527,5 +527,8 @@ const WZEXAM = (() => {
     const t = G.clock; for (let i = 0; i < 3; i++) blitSprite(hallPart(i), -230, 0); [150, 438, 726, 1014].forEach((q, i) => candles(q - 230, 148 + (i % 2) * 14, 62, 1, t, Math.sin(t * 0.8 + i * 2) * 0.02)); for (let i = 0; i < 3; i++) blitSprite(lidPart(i), -230, 0); for (const x of [-240, 240, 720, 1200]) blitSprite(floorArt('hall'), x, F);
     boss({ hm: null, ph: Object.assign({ hx: 0, mode: 'hall', round: 0, strikeT: 0, roar: 0, flinch: 0, eye: { x: K.eye.x, y: F - K.eye.y } }, ph) });
   }
-  return { backdrop, back, things, top, hud, look, rope10, bubble, pot };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  const pick = re => { for (const [key, f] of ALL) if (re.test(key)) f(); };   // (for the Final Exam and the duel, which borrow some)
+  function all() { for (const [, f] of ALL) f(); for (const n of [0, 1, 2]) for (const on of [0, 1]) ringArt(n, on); for (const r of [62, 70]) hoopArt(r); for (const [w, h] of [[150, 90], [145, 180], [140, 270]]) for (const bad of [0, 1]) iceArt(w, h, bad); lipArt(16, 58); }
+  return { all, pick, backdrop, back, things, top, hud, look, rope10, bubble, pot };
 })();

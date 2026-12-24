@@ -367,5 +367,7 @@ const WZSHIELD = (() => {
     const ph = st.ph, t = G.clock; if (!ph.all) return; const { L, R0, V } = view(st), d = ph.dragon; if (d.x > L - 260 && d.x < R0 + 60) blitSprite(cheek(), d.x, F); ball0(st, t); shots(st, t); bubble(st, t); turns(st, t);
     const y = V.y + V.h + 40, cx = V.x + V.w / 2; for (let i = Math.floor(L / 560) - 1; i * 560 < R0 + 400; i++) { const X = i * 560 + hu(i, 5) * 160 + 200, x = cx + (X - cx) * 1.35, z = zoneAt(X); if (x < L - 160 || x > R0 + 160 || X < 0) continue; blitSprite(nearArt(z), x, y); }
   }
-  return { backdrop, back, things, top, hud() {}, suit, bubble, badge, gem, patchArt, crestArt, mark };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const K of [SMOKE]) for (let i = 0; i < 6; i++) QWater.lump(i, K); for (let v = 0; v < 3; v++) for (let f = 0; f < 4; f++) sparkArt(v, f); patchArt(); crestArt(); for (const k of ['shield', 'zap', 'up']) badgeArt(k); for (let k = 0; k < 4; k++) { for (const s of [false, true]) lickArt(k, s); for (const s of [0, 1, 2]) knightArt(k, s); } lid(0); lid(1); keyArt(); ballArt(); lanceArt(); mouseArt(); potArt(); for (const v of [1, 2]) { for (const n of ['boot', 'arm', 'plume', 'body', 'visor', 'fist', 'sleeve']) capSp(n, v); swordArt(v); } }
+  return { all, backdrop, back, things, top, hud() {}, suit, bubble, badge, gem, patchArt, crestArt, mark };
 })();

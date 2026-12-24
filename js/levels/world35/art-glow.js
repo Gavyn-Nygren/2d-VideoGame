@@ -289,5 +289,7 @@ const WZGLOW = (() => {
     for (const p of G.players) { const n = ph.grabs[p.id].filter(t0 => ph.t - t0 < K.grab.win).length; if (n) WZA.pips(Cam.sx(p.x + p.w / 2), Cam.sy(p.y + p.h) + 12, 3, n, '#a8b0ff'); }
     if (ph.gold > 0) text('Gold candle ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body');
   }
-  return { backdrop, back, things, top, hud, bay, slabs, prop, ledge, big, blob, eye, keeper, bars, deck, lantern };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const K of MURK) for (let i = 0; i < 6; i++) QWater.lump(i, K); for (let f = 0; f < 4; f++) shade4(f); for (const k of [0, 1, 2]) { capArt(k, 0); capArt(k, 1); face(k); } mothArt(0); mothArt(1); hand(); }
+  return { all, shade4, backdrop, back, things, top, hud, bay, slabs, prop, ledge, big, blob, eye, keeper, bars, deck, lantern };
 })();

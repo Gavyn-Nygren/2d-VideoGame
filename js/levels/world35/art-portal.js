@@ -336,5 +336,7 @@ const WZPORTAL = (() => {
   function wake(c) { FX.ring(c.x, c.y, 92, '#f0d492', 5, 0.42); FX.sparks(c.x, c.y, 26, '#ecc468'); }
   function smash(k, x, y) { const C = [['#94643e', '#c39a66', '#573c2c'], ['#4f7f72', '#8ab09c', '#8a8d84'], ['#d8906a', '#ecd48a', '#8abfa4', '#86a8c4', '#f4f0e2'], ['#6f8478', '#b98a3e', '#c8dccc']][k]; FX.shards(x, y, 46, C, 620); FX.smoke(x, y, 14, 'rgba(232,220,192,0.7)', 18); FX.ring(x, y, 170, '#f4e8c8', 7, 0.45); FX.sparks(x, y, 26, '#ecc468', null, 0, 480); Lumen.flash('#fff2cc', 0.3); }
   function dong(x, y, n) { for (let i = 0; i <= n; i++) FX.ring(x, y, 170 + i * 90, '#f0d492', 8 - i * 1.5, 0.5 + i * 0.16); FX.sparks(x - 90, y, 30 + n * 12, '#ecc468', Math.PI, 1.2, 560); FX.dust(x, y + 250, 0, 12); Lumen.flash('#ffe8b0', 0.26 + n * 0.1); }
-  return { backdrop, back, things, top, hud, drawn, gulp, spit, wake, smash, dong, DOOR, leafArt, openDoor };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const k of [0, 1]) { facade(k); leafArt(k); chimeArt(k); wingArt(k); } for (let i = 0; i < 8; i++) kidArt(i); for (const h of [34, 62]) frameArt(h); roofArt(); flagArt(0); flagArt(1); faceArt(); }
+  return { all, backdrop, back, things, top, hud, drawn, gulp, spit, wake, smash, dong, DOOR, leafArt, openDoor };
 })();

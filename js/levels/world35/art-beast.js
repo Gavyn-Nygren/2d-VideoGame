@@ -13,7 +13,7 @@
 const WZBEAST = (() => {
   const { TAU, B, A, mix, lin, rad, disc, put, glow, tower, castle, islet } = WZA, K = WIZBEAST, F = WIZBEAST.g, sea = WZBROOM.sea, Z = WZK, Y = Z.wool;
   const { INK, sp, path, oval, box, inside, line, lines, lt, dk } = Z, bare = fn => Quill.bare(fn);
-  const pic = (key, w, h, ox, oy, fn, k = 1.8) => () => sp('be' + key, w, h, ox, oy, fn, k), pics = (n, key, w, h, ox, oy, fn, k = 1.8) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
+  const ALL = [], pic = (key, w, h, ox, oy, fn, k = 1.8) => { const f = () => sp('be' + key, w, h, ox, oy, fn, k); ALL.push([key, f]); return f; }, pics = (n, key, w, h, ox, oy, fn, k = 1.8) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
 
   /* ---------- the thunderpuff ---------- */
   const P = { body: pics(2, 'body', 170, 110, 85, 96, Y.body), head: pics(2, 'head', 72, 52, 18, 28, Y.head), jaw: pics(2, 'jaw', 46, 22, 8, 9, Y.jaw), maw: pic('maw', 42, 26, 4, 11, Y.maw), ear: pics(2, 'ear', 38, 32, 30, 10, Y.ear), horn: pics(2, 'horn', 44, 42, 33, 28, Y.horn), tuft: pics(2, 'tuft', 44, 34, 20, 22, Y.tuft), thigh: pics(2, 'thigh', 24, 34, 12, 11, Y.thigh), shank: pics(2, 'shank', 22, 30, 10, 8, Y.shank), tail: pics(2, 'tail', 80, 62, 70, 52, Y.tail), cloth: pic('cloth', 106, 48, 53, 78, Y.cloth), bridle: pic('bridle', 42, 48, 6, 26, Y.bridle), eye: pics(5, 'eye', 24, 22, 12, 11, (c, k) => Y.eye(c, k, 5.7), 2.4),
@@ -192,5 +192,8 @@ const WZBEAST = (() => {
     HUD.count(0, c => { c.save(); c.translate(-5, 9); pup(0, 0, 0.42, 0); c.restore(); }, ph.herd.length, ph.herdN);
     if (ph.gold > 0) text('Gold bridle ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body'); else if (ph.shoes === ph.run) text('Golden horseshoes', W / 2, H - 22, 14 * z, C.gold, 'center', 'body');
   }
-  return { backdrop, back, things, ride, hud, puff, pup, snack, mother, bolt, arcs };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  const pick = re => { for (const [key, f] of ALL) if (re.test(key)) f(); };   // (for the Final Exam and the duel, which borrow some)
+  function all() { for (const [, f] of ALL) f(); }
+  return { all, pick, backdrop, back, things, ride, hud, puff, pup, snack, mother, bolt, arcs };
 })();

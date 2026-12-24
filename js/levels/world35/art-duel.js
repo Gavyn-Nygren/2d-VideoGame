@@ -9,7 +9,7 @@
 
 const WZDUEL = (() => {
   const { TAU, B, A, lin, rad, star, put, glow } = WZA, K = WIZDUEL, F = K.floor, TOP = F - 150, Z = WZK, X = Z.court, { INK, sp, lt, dk } = Z, bare = fn => Quill.bare(fn), GOLD = '#e6bd62', WARN = '#d8583c';
-  const pic = (key, w, h, ox, oy, fn, k = 1.6) => () => sp('du' + key, w, h, ox, oy, fn, k), pics = (n, key, w, h, ox, oy, fn, k) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
+  const ALL = [], pic = (key, w, h, ox, oy, fn, k = 1.6) => { const f = () => sp('du' + key, w, h, ox, oy, fn, k); ALL.push([key, f]); return f; }, pics = (n, key, w, h, ox, oy, fn, k) => { const L = Array.from({ length: n }, (_, i) => pic(key + i, w, h, ox, oy, c => fn(c, i), k)); return i => L[i](); };
 
   /* ---------- the sky and the great hall ---------- */
   const SKY = [300, 210, 360, 250], court = (id, S, seed, stars, cloud, moon) => {
@@ -129,5 +129,7 @@ const WZDUEL = (() => {
     if (c.hats) c.hats.forEach((h, id) => { h.x = G.players[id].x + 13; ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.rot); WZA.hat(id, 0, 0, 0.72, wizHatStars(st), wizChampOf(st) === id); ctx.restore(); if (h.vy) WZA.motes(h.x, h.y, 26, 'glow', t, 6); });
   }
   WZA.endScene = endScene;
-  return { backdrop, back, things, hide, top, hud };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const [, f] of ALL) f(); for (const k in WIZDUEL.tricks || {}) tokenArt(k); for (let v = 0; v < 7; v++) for (const up of [0, 1]) for (const side of [0, 1]) pupilArt(v, up, side); }
+  return { all, backdrop, back, things, hide, top, hud };
 })();

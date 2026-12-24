@@ -466,5 +466,8 @@ const WZCAULDRON = (() => {
   function smash(k, x, y) { FX.shards(x, y - 40, 14, [['#d89048', '#a8b0bc', '#c8743c'], ['#3a7a5a', '#7a2f44', '#e8d8b0'], ['#c8963f', '#7a8a90', '#5af0a0']][k], 340); FX.dust(x, y, 1, 7); if (k === 1) FX.splash(x, y - 30, 0.8, '#ff9ab0'); }
   function burst(k, x, y) { FX.shards(x, y - 90, 34, [['#9a5c34', '#c8854a', '#6a3c20', '#3a3a46'], ['#6a8288', '#33454a', '#e8644a'], ['#8a969c', '#2c383e', '#5af0a4']][k], 520); FX.smoke(x, y - 60, 16, ['rgba(255,236,200,0.75)', 'rgba(214,236,255,0.75)', 'rgba(190,255,214,0.75)'][k], 20); FX.dust(x, y, 0, 14); FX.ring(x, y - 90, 150, BREW[k].lite, 9, 0.45); FX.sparks(x, y - 90, 22, BREW[k].mid, 0, 1.1, 460); }
   function glass(x, y) { FX.shards(x, y, 46, ['#ffd24a', '#ff8a4a', '#4ad0a8', '#5ab0ff', '#ff7a9a', '#ffffff'], 560); FX.ring(x, y, 170, '#ffffff', 9, 0.5); FX.sparks(x, y, 26, '#fff2c0', 0, 1.2, 480); }
-  return { brew, backdrop, back, things, top, hud, smash, burst, glass, itemArt, BREW };
+  // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
+  function all() { for (const K of [...STEAM, WINE, ...BREW.map(foamOf)]) for (let i = 0; i < 6; i++) QWater.lump(i, K); grumble(1); eye(34); cowl(34, 0); for (const b of BREW) { bead(b.mid); bubble(b.mid); bubble(T(b.mid)); } bubble('#8fb46a'); roseWall(); rose(); WZW(); for (let i = 0; i < 3; i++) mouse(i);
+    for (const s of ['#ff8ad0', '#7ac0ff', '#ffa24a']) bubble(T(s)); }
+  return { all, brew, backdrop, back, things, top, hud, smash, burst, glass, itemArt, BREW };
 })();

@@ -1051,6 +1051,7 @@ function wizEndStep(st, dt) {
 
 MODES.wizschool = {
   rand: Math.random,   // gameplay randomness (wizRand); tests may swap in a seeded one (MODES.wizschool.test.seed)
+  allRooms: true,      // pictures() in pictures.js names those of all twelve classes (js/painters.js)
   cpOn: false,         // tests: true makes checkpoints work under G.manual too
   medals: { bronze: 'Graduate from Moonwick Academy', goals: [
     { key: 'time', gold: WIZ.medal.gold.t, silver: WIZ.medal.silver.t },
