@@ -105,6 +105,11 @@ function wizSizeDip(t, q, off = 0) {
   const u = (((t + off) % q.every) + q.every) % q.every, a = q.every - q.down - q.move * 2;
   return u < a ? { k: 0, left: a - u } : u < a + q.move ? { k: (u - a) / q.move, left: 0 } : u < a + q.move + q.down ? { k: 1, left: 0 } : { k: 1 - (u - a - q.move - q.down) / q.move, left: 0 };
 }
+// (whoever has stood before it for 8 s never finds the right moment: it stays up until they are past)
+function wizSizeLazy(o, d, was, near, past, dt) {
+  o.wait = past ? 0 : (o.wait || 0) + (near ? dt : 0);
+  return o.wait > 8 ? { k: Math.max(0, (was || 0) - dt * 3), left: 9 } : d;
+}
 const wizSizeWeightY = k => { const q = WIZSIZE.weight; return WIZSIZE.floor - q.r - q.up + k * (q.up - q.low); };   // (its middle)
 // the box a size would have, bottom-centred on the player
 function wizSizeBox(p, size) {
@@ -352,7 +357,9 @@ function wizSizeStep(st, dt) {
   for (const p of ps) {
     const cx = p.x + p.w / 2, feet = p.y + p.h, size = p.id === ph.siz ? ph.size : 'normal';
     if (pc.kind === 'web' && cx > pc.pit.x0 && cx < pc.pit.x1 && feet > pc.H + 60) { wizStats(st).sinks++; wizSizePop(st, p, size === 'normal' && p.id === ph.siz ? 'Rip! Too heavy for a cobweb.' : 'Oops!'); break; }
-    const pit = ph.pieces.find(q => q.kind === 'junk').pit;
+    const web = ph.pieces.find(q => q.kind === 'web'), pit = ph.pieces.find(q => q.kind === 'junk').pit;
+    // (still falling when the plank came down over the well: back up on top of it)
+    if (pc.kind !== 'web' && cx > web.pit.x0 && cx < web.pit.x1 && feet > web.H + 30) { Object.assign(p, { y: web.H - p.h - 2, vx: 0, vy: -160, grounded: false }); wizPop(st, cx, web.H - 60, 'Hup!', '#ffffff', 16); Sfx.play('wizSizeBoing'); continue; }
     if (cx > pit.x0 && cx < pit.x1 && feet > F + 6 && size !== 'giant' && !(ph.carry && p.id === ph.zap)) {
       if (p.id === ph.zap || !ph.carry) { wizStats(st).sinks++; wizSizePop(st, p, 'Lost in the junk!'); break; }
       if (ph.carry && size !== 'giant') { wizStats(st).sinks++; wizSizePop(st, p, 'Lost in the junk!'); break; }
@@ -411,7 +418,7 @@ function wizSizePat(st, pc) {
 /* --- the spider over the cobweb --- */
 function wizSizeSpider(st, pc, s, dt) {
   const ph = st.ph, q = pc.spider; if (pc.plank && !pc.plank.off) { q.down = Math.max(0, q.down - dt * 2); return; }
-  const d = wizSizeDip(ph.t, WIZSIZE.spider); q.down = d.k; q.left = d.left; q.boing = Math.max(0, (q.boing || 0) - dt);
+  const cx = s.x + s.w / 2, d = wizSizeLazy(q, wizSizeDip(ph.t, WIZSIZE.spider), q.down, ph.size === 'tiny' && cx > pc.pit.x0 - 60 && cx < q.x - 20, cx > q.x + 24, dt); q.down = d.k; q.left = d.left; q.boing = Math.max(0, (q.boing || 0) - dt);
   if (q.down > 0.6 && ph.size === 'tiny' && Math.abs(s.x + s.w / 2 - q.x) < 22 && s.y + s.h > pc.H - 30 && s.y + s.h < pc.H + 10 && !(s.stun > 0)) {
     q.boing = 0.5; Sfx.play('wizSizeBoing'); wizPop(st, q.x, pc.H - 60, 'Boing!', '#ffffff', 18); knock(s, -300, -340, 0.35, 0);
   }
@@ -445,7 +452,7 @@ function wizSizeYarn(st, pc, s, dt) {
 function wizSizeWeights(st, pc, s, dt) {
   const ph = st.ph, K = WIZSIZE, F = K.floor, scx = s.x + s.w / 2;
   for (const w of pc.weights) {
-    const was = w.k || 0, d = wizSizeDip(ph.t, K.weight, w.ph); w.k = d.k; w.left = d.left; w.hitT += dt;
+    const was = w.k || 0, d = wizSizeLazy(w, wizSizeDip(ph.t, K.weight, w.ph), was, ph.carry && scx > w.x - 130 && scx < w.x - 30, scx > w.x + 60, dt); w.k = d.k; w.left = d.left; w.hitT += dt;
     if (w.k >= 1 && was < 1 && Math.abs(scx - w.x) < 700) { Sfx.play('wizSizeTock'); FX.dust(w.x, F + 20, 0, 5); }
     if (w.k > 0.35 && ph.carry && Math.abs(scx - w.x) < K.weight.r + 25 && w.hitT > 0.8) {
       w.hitT = 0; const d2 = scx < w.x ? -1 : 1; Sfx.play('wizSizeSwat'); Cam.kick(0, 7); FX.hit(w.x - 20 * d2 * -1, F - 60, { k: 1, col: '#ffe08a' }); wizPop(st, scx, s.y - 76, 'Bonk!', '#ffffff', 22); s.x += d2 * 46; s.vx = d2 * 160; ph.bonkT = 0.5; ph.sizeT = Math.max(1.5, ph.sizeT - 1);

@@ -161,7 +161,7 @@ function wizBroomKick(st, p) {
     return;
   }
   // (a slower beat kicks harder: one kick a second flies nearly as fast as two)
-  ph.v = Math.min(K.vMax, ph.v + K.dv * clamp(ph.sinceKick / 0.5, 1, K.slow)); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
+  ph.v = Math.min(K.vMax, ph.v + K.dv * (ph.wind ? 1.5 : 1) * clamp(ph.sinceKick / 0.5, 1, K.slow)); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
   if (ph.grounded) { ph.grounded = false; ph.vy = -K.lift; }
   Sfx.play('wizBroomKick', p.id);
 }
@@ -234,7 +234,7 @@ function wizBroomStep(st, dt) {
       ph.y = ty; ph.v = 0; ph.grounded = true; Sfx.play('wizBroomLand');
       if (ph.stretch >= 2) { ph.mode = 'done'; wizStats(st).flown = true; wizPhaseDone(st, { say: 'Lovely landing. Zoom is yours!' }); }
       else {
-        ph.stretch++; ph.mode = 'rest'; ph.modeT = 0;
+        ph.stretch++; ph.mode = 'rest'; ph.modeT = 0; ph.flyT = 0; ph.wind = false;
         FX.dust(ph.x - st.cam.x, K.padTop, 0, 8); ph.safe = { x: ph.x, y: 300 }; ph.hot = 0; ph.kicks = [];
       }
     }
@@ -244,7 +244,9 @@ function wizBroomStep(st, dt) {
   if (ph.tow) { if (ph.x < ph.tow) ph.grace = Math.max(ph.grace, 0.3); else ph.tow = 0; }
   // flying: speed from kicks
   const KK = K.kick;
-  if (ph.live > 0) { ph.live -= dt; ph.v -= ph.v * KK.dragLive * dt; } else ph.v = Math.max(0, ph.v - KK.dragDead * dt);
+  // (over a minute in one stretch: a tailwind, every kick carries further and the broom slows down later)
+  ph.flyT = (ph.flyT || 0) + dt; ph.wind = ph.flyT > 70; if (ph.wind) wizGoldOnce(st, 'wind' + ph.stretch, 'A tailwind! Every kick carries you further now.');
+  if (ph.live > 0) { ph.live -= dt; ph.v -= ph.v * KK.dragLive * dt; } else ph.v = Math.max(0, ph.v - KK.dragDead * (ph.wind ? 0.5 : 1) * dt);
   // steering: up climbs, down dives, nothing levels out (or, with the gold bristle, eases toward the next ring)
   const up = wizUp(steer), down = !!steer.input.down && !up;
   let want = up ? K.steer.up : down ? K.steer.down : 0;
