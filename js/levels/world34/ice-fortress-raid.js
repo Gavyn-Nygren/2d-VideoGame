@@ -72,6 +72,7 @@ MODES.icefort = {
   stats() { return [['Rune stones', Pickups.got + ' of ' + Pickups.total], ['Knocks', G.falls + (G.mst.hits || 0)]]; },
 
   setup(st) {
+    for (const p of G.players) p.safeT = 0; // (else a restart leaves them safe until the clock of the last try)
     Object.assign(st, {
       part: 1, cp: 0, hits: 0, told: {}, axeT: 0, throwT: 0, axes: [], up: 0, bashT: 0, holdT: 0, shA: 0, spikes: [[], []], air: [null, null], ice: [0, 0],
       vol: { t: 4.2, on: 0, horn: 0, zone: null }, arrows: [], stuck: [], blocks: [], balls: [], ballT: 2.5, drops: IFR.icicles.map(([x, h], i) => ({ i, x: x * T, y: IFR.y(h), h, t: 1.2 + i * 0.9, vy: 0, fall: 0 })),
