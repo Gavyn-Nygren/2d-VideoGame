@@ -229,27 +229,7 @@ defineOutfit('stationcrew', { // Gravity Flip Station: indoors, so a cap and a h
 });
 defineOutfit('space-nohat', { from: 'space', noHats: true }); // Moon Buggy Crew draws its own bubble helmets
 
-/* ---------- World 16 Sugar Rush Factory ---------- */
-defineOutfit('candy', {
-  pip: [['chef', { band: '#ff8fc7' }], ['apron', { col: '#fff', trim: '#ff8fc7', pocket: '#ff8fc7' }]],
-  bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['apron', { col: '#ffe0f0', trim: '#b28dff', stain: '#8a5a32' }]],
-});
-defineOutfitPart('paperhat', { layer: 'head', lift: 6, draw(c, o, k) { // a sweet maker's folded paper hat: flat, so sweets can ride on it
-  const g = c.g, ink = o.ink || OF_INK; g.beginPath(); g.moveTo(-12.4, -22.6); g.lineTo(-10.2, -31.4); g.quadraticCurveTo(0, -29, 10.2, -31.4); g.lineTo(12.4, -22.6); g.quadraticCurveTo(0, -20.4, -12.4, -22.6); g.closePath(); ofFillStroke(g, k(o.col || '#fff8ee', c), ink, 1.4);
-  g.save(); g.clip(); g.fillStyle = k(o.stripe || '#ff8fc7', c); for (let x = -13; x < 13; x += 5.2) g.fillRect(x, -33, 2.4, 13); g.fillStyle = 'rgba(40,10,40,0.16)'; g.fillRect(-13, -24.4, 26, 5); g.restore();
-} });
-defineOutfit('sweetworks', { // Conveyor Belt Chaos
-  pip: [['paperhat', { stripe: '#ff8fc7' }], ['overalls', { col: '#ffe6a0', button: '#d8405f', pocket: true }], ['bowtie', { col: '#d8405f' }]],
-  bo: [['paperhat', { stripe: '#8a5ad0' }], ['overalls', { col: '#fff1dc', button: '#8a5ad0' }], ['bowtie', { col: '#8a5ad0' }]],
-});
-defineOutfit('candyraft', { // Chocolate River Raft
-  from: 'candy', pip: [['chef', { band: '#ff8fc7' }], ['lifevest', { col: '#ff8fc7' }]],
-  bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['lifevest', { col: '#ffd23f' }]],
-});
-defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so shop aprons and bow ties only
-  pip: [['apron', { col: '#fff1dc', trim: '#3fae5a', pocket: '#3fae5a' }], ['bowtie', { col: '#3fae5a' }]],
-  bo: [['apron', { col: '#fff1dc', trim: '#c9428a', pocket: '#c9428a' }], ['bowtie', { col: '#c9428a' }]],
-});
+/* ---------- World 16 Sugar Rush Factory: js/levels/world16/candy-outfits.js ---------- */
 
 /* ---------- World 17 Jungle Jamboree ---------- */
 defineOutfit('jungle', {

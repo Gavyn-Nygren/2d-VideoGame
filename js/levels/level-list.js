@@ -1252,7 +1252,7 @@ const LEVELS = [
   { name: 'Sprinkle Catch', world: 15, kind: 'versus', mode: 'sprinkle', ownStep: true,
     // a different corner of candy land each round (MODES.sprinkle runs its own little platformer): the map is only the two spawns
     match: { bestOf: 5 },
-    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' },   // (paints all its own ground)
+    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' }, drawn: true,   // (paints all its own ground)
     tagLift: 18,   // name tags clear the basket on each head
     tip: 'Catch falling candy in your basket! Burst the piñata, dodge the gobstoppers, and be ready when the giant jars tip over.',
     switches: {}, signs: [],
