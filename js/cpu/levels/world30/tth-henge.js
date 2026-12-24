@@ -173,10 +173,11 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
     if (!want || Math.abs(l.x - cx) < Math.abs(want.x - cx)) want = l;
   }
   // a pile: logs for the stream, or a spare after the mud ate one
+  const open = q => q.x < rear + 10 || q.x > front - 10;   // (not while the stone stands in front of it)
   let pile = null;
-  if (nearBrook && tthHengeLive(ph) < tthHengeMaxLogs(ph) + 1 && !(hungry && want)) pile = ph.piles.find(q => q.bridge);
+  if (nearBrook && tthHengeLive(ph) < tthHengeMaxLogs(ph) + 1 && !(hungry && want)) pile = ph.piles.find(q => q.bridge && open(q));
   else if (tthHengeLive(ph) < tthHengeMaxLogs(ph) && !(hungry && want)) {
-    for (const q of ph.piles) if (!q.bridge && q.x > S.cam.x + 20 && q.x < S.cam.x + W - 20 && (!pile || Math.abs(q.x - cx) < Math.abs(pile.x - cx))) pile = q;
+    for (const q of ph.piles) if (!q.bridge && open(q) && q.x > S.cam.x + 20 && q.x < S.cam.x + W - 20 && (!pile || Math.abs(q.x - cx) < Math.abs(pile.x - cx))) pile = q;
   }
   // (things on the ground: first down from the stone, at the end nearer to them)
   const down = x => { if (!P.on) return false; out.left = x < St.x; out.right = !out.left; return true; };
@@ -192,7 +193,10 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
     return out;
   }
   // nothing to carry: wait where the next log rolls out, just behind the stone
-  if (!down(rear - 44)) tthHengeBrainGo(b, out, p, ph, rear - 44, 16);
+  // (a long wait for somebody who is off exploring: it hops now and then, ready to go)
+  if (!down(rear - 44) && tthHengeBrainGo(b, out, p, ph, rear - 44, 16) && p.grounded) {
+    if ((b.waitT = (b.waitT || 0) + dt) > 5) { b.waitT = 1.5 + Math.random(); b.jumpT = 0.1; }
+  } else if (Math.abs(St.v) > 2) b.waitT = 0;
   return out;
 }
 TTH_BRAINS.henge = {

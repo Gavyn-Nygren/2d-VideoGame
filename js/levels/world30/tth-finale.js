@@ -4,7 +4,7 @@
 /* ===== 30-1 era 9: The End of Time (TTH_PHASES.finale) — Gavyn's plan: "a swirling clock world. One holds back the
    clock hands while the other climbs the gears to his machine", then smash the machine together and everything flies
    home. The big showdown, on foot. About 2 minutes for a good pair (the computer pair: about 2:00).
-   THE PLACE. A brass clockwork tower in a swirling violet clock-sky, climbed UP (the camera scrolls up after the lower
+   THE PLACE. A brass clockwork tower in a swirling clock-sky, climbed UP (the camera scrolls up after the lower
    player). The tower is one screen wide (x 150-810) and has 7 decks 380 px apart: the start deck, ledges 1-5 and the
    top deck (ledge 6 = deck TTHFIN_N) where the Thief's time machine sits. Behind it hangs a giant clock with ONE hand.
    The era runs its own collision (tthFinBody): every platform is a one-way top (jump up through it, land on it), the

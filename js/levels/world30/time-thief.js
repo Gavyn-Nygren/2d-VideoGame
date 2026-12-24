@@ -858,12 +858,22 @@ function tthDrawTop(st) {
   tthUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) tthCall(ph, 'drawTop', st);
-  // pop words
+  // pop words: the whole word stays in the picture, clear of the bubbles, badges and hints over the heroes' heads and of each other
+  const taken = (st.taken || []).slice(), B = tthStripBox();
   for (const q of st.pops) {
     if (q.t < 0) continue;
-    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12);
+    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), cz = Cam.on ? Cam.z : 1;
+    if (q.w == null) { ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; q.w = ctx.measureText(q.text).width; }
+    const m = Math.min(V.w / 2, q.w * z * 0.6 + 10), x = clamp(q.x, st.cam.x + V.x + m, st.cam.x + V.x + V.w - m);
+    const y = Math.max(q.y - k * 30, st.cam.y + V.y + q.size * z * 0.6 + 4);
+    const w = q.w * z * 1.2 * cz, h = q.size * z * 1.15 * cz, sx = Cam.sx(x - st.cam.x) - w / 2, sy = Cam.sy(y - st.cam.y) - h / 2;
+    const free = (y0, up) => { for (let n = 0; n < 5; n++) { const r = taken.find(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2); if (!r) break; y0 = up ? r[1] - h - 3 : r[1] + r[3] + 3; } return y0; };
+    let to = free(sy, true);
+    if (to < (sx + w > B.x0 && sx < B.x0 + B.w ? B.y0 + B.h + 2 : 4)) to = free(sy, false);
+    q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * 0.25;
+    taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, clamp(q.x, st.cam.x + V.x + 60, st.cam.x + V.x + V.w - 60), q.y - k * 30, q.size * z, q.col, s2);
+    bigText(q.text, x, y + q.off / cz, q.size * z, q.col, s2);
     ctx.restore();
   }
   ctx.restore();
@@ -963,8 +973,10 @@ function tthCpuSayBox(p) {
     if (!at) return null;
     const big = hudBig();
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
-    const w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
-    return [clamp(at.x - w / 2, 4, W - w - 4), clamp(at.y - 22 - h, 4, H - h - 4), w, h + 6];
+    // (the bubble is drawn in the level, under the camera: the badges and hints are on the screen, so say it in their terms)
+    const V = Cam.view(), z = Cam.on ? Cam.z : 1, w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
+    const x = clamp(at.x - w / 2, V.x + 4, V.x + V.w - w - 4), y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
+    return [Cam.sx(x), Cam.sy(y), w * z, (h + 6) * z];
   } catch (e) { return null; }
 }
 const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
@@ -1010,6 +1022,7 @@ function tthDrawStrip(st) {
 }
 // what draws over (or under) each player's head: role badges, then hint bubbles (from 20-1)
 function tthDrawHeads(st, rightBox, newsBox) {
+  st.taken = null;
   if (G.introT > 0) return;
   const big = tthBig(), B = tthStripBox();
   const clearTop = (x0, x1) => {
@@ -1065,6 +1078,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
+  st.taken = placed;   // (the pop words keep clear of these)
 }
 // the time warp: everything outside a shrinking (or growing) ring is the time tunnel
 function tthDrawWarp(x, y, R, t) { TTX.warp(x, y, R, t); }

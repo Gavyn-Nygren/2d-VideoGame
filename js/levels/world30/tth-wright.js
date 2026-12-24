@@ -120,7 +120,7 @@ const TTHWRIGHT_NEWS = [
 ];
 const TTHWRIGHT_FACTS = [
   'Flight 1: 37 m in 12 seconds. Shorter than a jumbo jet\'s wing span!',
-  'Flight 2: 53 m! Orville and Wilbur Wright took turns, just like you.',
+  'Flight 2: 53 m! Wilbur flew this one, his brother Orville the first.',
   'Flight 3: 61 m! The brothers were bicycle makers.',
 ];
 const TTHWRIGHT_TAUNTS = ['Bicycle makers can\'t fly!', 'Twelve seconds? My jet does that in a blink!', 'Wobble, wobble! Ha ha!', 'You call THAT an aeroplane?', 'Mind the sand! Hee hee!'];

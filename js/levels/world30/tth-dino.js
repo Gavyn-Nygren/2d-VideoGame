@@ -449,7 +449,7 @@ function tthDinoActs(st, dt) {
     for (const v of ph.pits) if (v.kind === 'vine' && !v.tied && Math.abs(cx - (v.x0 - K.postX)) <= K.postR && Math.abs(feet - v.base) < 14) vine = v;
     const diving = (th.mode === 'aim' || th.mode === 'dive') && Math.abs(cx - st.thief.x) < 330;
     P.word = diving ? 'whack' : vine ? 'pull' : tg && tg.kind === 'nap' ? 'shoo' : 'smash';
-    P.gripT = p.input.act ? 0.4 : Math.max(0, (P.gripT || 0) - dt);   // (a hand that taps instead of holding doesn't lose the vine at once)
+    P.gripT = p.input.act ? (vine && vine.gold ? 5 : 0.4) : Math.max(0, (P.gripT || 0) - dt);   // (a hand that taps instead of holding doesn't lose the vine at once; with the gold help it holds by itself for 5 s)
     if (vine && P.gripT > 0) { P.post = vine; p.face = 1; tthDinoDone(st, p.id, ['vine', 'gold']); }
     if (press) {
       P.swing = 0.24;
@@ -469,7 +469,9 @@ function tthDinoActs(st, dt) {
     v.pull = approach(v.pull, want, dt * (want ? K.pullUp : on ? K.creak : K.pullDown));
     if (!v.taut && v.pull >= 0.9) { v.taut = true; tthDinoCells(ph.c, v.x0, v.x1, v.base); }
     else if (v.taut && v.pull < 0.45) { v.taut = false; tthDinoCells(ph.c, v.x0, v.x1, null); }
-    if (v.taut && !v.tied && ps.some(p => ph.P[p.id].onVine === v && tthDinoCx(p) > v.x1 + 6)) {
+    // (whoever stands on the far side ties it, also after a last hop off a bridge that was letting go: nobody could hold
+    // the post for the one who is still over here)
+    if (!v.tied && ps.some(p => tthDinoCx(p) > v.x1 + 6 && p.grounded)) {
       v.tied = true; ph.progT = 0;
       tthPop(st, v.x1 + 20, v.base - 70, 'Tied!', C.gold, 22); Sfx.play('tthDing');
       const S = tthStats(st); S.bridges = (S.bridges || 0) + 1;
