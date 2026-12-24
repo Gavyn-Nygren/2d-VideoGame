@@ -226,7 +226,8 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     }
     if (n % Math.round((trace || 1) * 60) === 0) { // (without --trace: the last 60 s, printed after a bug)
       const a = where(H) || {}, b = where(A) || {}, ks = p => ['left', 'right', 'jump', 'down', 'act'].map(k => (p.input[k] ? k[0] : '.')).join('');
-      log.push(`${t.toFixed(1)} ${G.mst.phase || ''} person ${Math.round(a.x)},${Math.round(a.y)} ${ks(H)}  computer ${Math.round(b.x)},${Math.round(b.y)} ${ks(A)} ${word}`);
+      const M = G.mst, more = M.raft ? `raft ${Math.round(M.raft.x)} vines ${M.vines.map(v => (v.torn ? 'torn' : Math.round(v.hx))).join(',')} ` : '';
+      log.push(`${t.toFixed(1)} ${G.mst.phase || ''} person ${Math.round(a.x)},${Math.round(a.y)} ${ks(H)}  computer ${Math.round(b.x)},${Math.round(b.y)} ${ks(A)} ${more}${word}`);
       if (!trace && log.length > 60) log.shift();
     }
   }

@@ -26,7 +26,7 @@
   const act = p => (S(p).m === 'pull' ? true : !CPU.last[p.id].act);
 
   // where a vine that nobody holds will hang in `t` seconds (somebody who just let go leaves it swinging wildly)
-  const willBe = (v, t) => { let th = v.th, om = v.om; if (v.by) return 1e9; for (; t > 0; t -= 0.03) { om = (om - 1500 / v.L * Math.sin(th) * 0.03) * 0.979; th = clamp(th + om * 0.03, -1.2, 1.2); } return v.x + Math.sin(th) * v.L; };
+  const willBe = (v, t) => { let th = v.th, om = v.om; const w2 = 1500 / v.L; if (v.by) return 1e9; for (let q = 0; q < t; q += 0.03) { om = (om + ((Math.sin((G.time + q) * Math.sqrt(w2) + v.i) * 0.26 - th) * 1.2 - w2 * Math.sin(th)) * 0.03) * 0.979; th = clamp(th + om * 0.03, -1.2, 1.2); } return v.x + Math.sin(th) * v.L; };
   // swing over a pit on the vines `list` (from left to right), landing past `far`
   function swing(st, p, list, edge, far) {
     const M = G.mst, s = S(p), out = {}, cx = cpuCx(p);
@@ -34,7 +34,7 @@
     const next = list.map(i => M.vines[i]).find(v => !v.torn && v.hx > cx - 14 && !(s.last === v && s.cd > 0));
     if (!p.grounded) { if (cx > far - 150 || !next) { out.right = true; out.jump = p.vy < 0; return out; } return air(out, p, next.hx, 4); }
     if (cx < edge - 95) return go(st, p, (edge - 80) / T, 12);
-    if (st.run || (next && Math.abs(willBe(next, (edge - cx) / 235 + 0.42) - edge - 112) < 44)) { st.run = true; out.right = true; if (p.x + p.w > edge - 5) { out.jump = !CPU.last[p.id].jump; st.run = false; } } else if (cx > edge - 60) out.left = true;
+    if (st.run || (next && Math.abs(willBe(next, (edge - cx) / 235 + 0.6) - edge - 106) < 30)) { st.run = true; out.right = true; if (p.x + p.w > edge - 5) { out.jump = !CPU.last[p.id].jump; st.run = false; } } else if (cx > edge - 60) out.left = true;
     return out;
   }
   const wade = (st, p, edge) => { const out = { right: true }; if (p.grounded && p.x + p.w > edge - 5) out.jump = !CPU.last[p.id].jump; else if (!p.grounded) out.jump = p.vy < 0; return out; };
@@ -118,7 +118,7 @@
       // 3 the logs. It never runs on alone: it waits on the island, and again behind the second pit, until a person is over too
       const hole = M.phase === 'mount' ? M.logs[M.logs.length - 1] : M.back, late = hole.late;
       const behind = !info.partnerCpu && solid && (M.phase === 'calf' || M.phase === 'mount') && (x > 77 && x < 80 ? ox < 76.8 : x > 93 && x < 99 && ox < 92.8);
-      if (cpuFor(st, 'behind', behind && so.m === 'free', dt) > 2.5) cpuSay(p, 'Hop from log to log!', 2.4);
+      if (cpuFor(st, 'behind', behind && so.m === 'free', dt) > 2.5) cpuSay(p, ox < 55 ? 'Wait for the raft!' : 'Hop from log to log!', 2.4);
       if (behind) return go(st, p, x < 80 ? 78 : 94);
       // the friend fell back to the logs while it is already past Little Horn's pit: it comes back over, to where it can pull
       const back = !info.partnerCpu && x > 99 && (M.phase === 'calf' || (M.phase === 'mount' && !late)); st.far = back ? (ox < 92.8 ? (st.far || 0) + dt : solid ? 0 : st.far) : 0;

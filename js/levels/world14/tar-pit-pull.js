@@ -87,7 +87,7 @@ MODES.tarpit = {
 
   setup(st, L) {
     const gy = TARPIT.gy;
-    Object.assign(st, { part: 0, pulls: [0, 0], sunk: [0, 0], s: [0, 1].map(() => ({ m: 'free', t: 0, sink: 0, cd: 0 })), rope: null, red: 0, news: 0, phase: 'calf', ride: null, ck: 0, wave: { x: 0, on: false, up: 0 }, smashed: new Set(), hits: 0, mama: 0 });
+    Object.assign(st, { part: 0, pulls: [0, 0], sunk: [0, 0], bank: [null, null], s: [0, 1].map(() => ({ m: 'free', t: 0, sink: 0, cd: 0 })), rope: null, red: 0, news: 0, phase: 'calf', ride: null, ck: 0, wave: { x: 0, on: false, up: 0 }, smashed: new Set(), hits: 0, mama: 0 });
     DINO.erupt = DINO.shade = 0; st.light = '';
     st.vines = TARPIT.vines.map((v, i) => ({ ...v, i, th: 0.12, om: 0, by: null, used: -1, torn: 0 }));
     st.raft = Movers.add({ kind: 'raft', x: TARPIT.raft.x0, y: TARPIT.py - 9, w: TARPIT.raft.w, h: 14 });
@@ -169,6 +169,8 @@ MODES.tarpit = {
 
   pre(dt) {
     const st = G.mst, ps = G.players; st.news -= dt; st.jumped = [false, false]; st.acted = [false, false];
+    // a dead snag in the middle of the tar is no place to come back to: the last bank is
+    for (const p of ps) if (G.safe[p.id]) { if (this.snagged(G.safe[p.id])) G.safe[p.id] = st.bank[p.id]; else st.bank[p.id] = G.safe[p.id]; }
     this.vines(st, dt); this.raftStep(st, dt); this.logsStep(st, dt); this.calfStep(st, dt);
     for (const p of ps) {
       const s = st.s[p.id]; s.t += dt; s.cd -= dt; if (!p.alive) { if (s.m !== 'free') this.set(st, p, 'free'); p.pose = null; continue; }
@@ -220,6 +222,7 @@ MODES.tarpit = {
   out(st, p, x, feet, up) { const s = st.s[p.id]; Sfx.play('tpShlorp'); FX.splash(TARPITu.cx(p), s.pool ? s.pool.y : p.y + p.h, 1.3, POOL_KINDS.tar.drop); Pools.wave(TARPITu.cx(p), 300); fxShake(0.1); this.fly(st, p, x, feet - p.h, up, 0.42, q => { FX.dust(TARPITu.cx(q), q.y + q.h, 0, 6); q.sx = 1.3; q.sy = 0.7; Sfx.play('land'); }); },
 
   // ---------- the vine you throw
+  snagged(q) { return TARPIT.snags.some(c => q.x > (c - 1) * T && q.x < (c + 1) * T); },
   raftTo(st, p) { const r = TARPIT.raft, x = TARPITu.cx(p); return p.y + p.h < TARPIT.gy + 4 && p.grounded ? (x > 54.9 * T && x < 62 * T ? r.x1 : x < 37.1 * T && x > 27 * T ? r.x0 : null) : null; },
   // how far a vine flies: farther for a friend who went under again and again since the last time somebody pulled them out
   reach(st, o) { return TARPIT.reach + Math.min(2, st.sunk[o.id]) * 120; },
@@ -248,8 +251,8 @@ MODES.tarpit = {
   raftStep(st, dt) { const m = st.raft; m.duo = m.on[0] && m.on[1] ? (m.duo || 0) + dt : 0; const both = m.duo && (m.x > TARPIT.raft.x0 + 16 || st.vines[1].torn || st.vines[2].torn || m.duo > 7); // (two who only stand there and wait get across too)
     // two far apart: the picture doesn't look ahead of the one who runs on, or its edge would push the other off the raft into the tar
     Cam.cfg.look = G.players[0].alive && G.players[1].alive && Math.abs(G.players[0].x - G.players[1].x) > 900 ? 0 : 90;
-    // an empty raft comes back to whoever stands on the near bank: without it there is no way over
-    m.lone = !m.on[0] && !m.on[1] && G.players.some(p => p.alive && this.raftTo(st, p) === TARPIT.raft.x0) ? (m.lone || 0) + dt : 0;
+    // an empty raft comes back to whoever stands on the near bank or on a snag: without it there is no way over
+    m.lone = !m.on[0] && !m.on[1] && G.players.some(p => p.alive && (this.raftTo(st, p) === TARPIT.raft.x0 || (p.grounded && this.snagged(p) && m.x > p.x))) ? (m.lone || 0) + dt : 0;
     // one alone on it whose friend has run on, or stands over there and doesn't think of reeling: it drifts over by itself after a while
     const i = !!m.on[0] !== !!m.on[1] ? (m.on[0] ? 0 : 1) : -1, q = i < 0 ? null : G.players[1 - i]; if (m.pull) m.solo = 0; else if (!q) m.solo = Math.max(0, (m.solo || 0) - dt * 3); /* (a hop over a snag doesn't stop it) */ else if (q.alive) m.solo = q.x > 55 * T ? Math.min(8, (m.solo || 0) + dt * (q.x > 63 * T ? 1 : 0.45)) : 0;
     m.v = approach(m.v || 0, (m.pull || (m.solo > 4 ? 1 : both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
