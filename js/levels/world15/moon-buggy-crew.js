@@ -216,9 +216,9 @@ MODES.buggy = {
   // ---------- Bo's claw
   things(st) { const L = [...st.near.hook]; if (st.zip && Math.abs(st.zip.x - st.b.x) < 400) L.push(st.zip); if (!st.plug.done) L.push(st.plug); if (st.rocket && st.rocket.ring) L.push(st.rocket.ring); for (const q of st.cheese) if (q.on && !q.fly && Math.abs(q.x - st.b.x) < 420) L.push(q); for (const q of st.stock) if (q.on && !q.fly && Math.abs(q.x - st.b.x) < 420) L.push(q); for (const q of st.moons) if (q.on && Math.abs(q.x - st.b.x) < 420) L.push(q); for (const q of st.near.rock) L.push(q); return L; },
   claw(st, dt, inp) {
-    const M = MBUG, b = st.b, k = st.k, P = this.pivot(b), H = k.hold, tied = H && this.fixed(H), dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0), act = !!inp.act && !b.inv; if (act && !k.held) { k.hungry = 0.65; k.snap = 1; Sfx.play('mbClaw'); } if (!act) k.hungry = 0; k.held = act; if (k.hungry > 0) k.hungry -= dt; k.snap = Math.max(0, k.snap - dt * 5);
+    const M = MBUG, b = st.b, k = st.k, P = this.pivot(b), H = k.hold, tied = H && this.fixed(H), dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0), act = !!inp.act && !b.inv; if (act && !k.held) { k.hungry = 0.65; k.snap = 1; Sfx.play('mbClaw'); } if (!act) k.hungry = 0; k.held = act; if (k.hungry > 0) k.hungry -= dt; k.snap = Math.max(0, k.snap - dt * 5); k.offT = Math.max(0, (k.offT || 0) - dt);
     if (tied) {
-      if (!act) { this.letGo(st); } else {
+      if (H.k === 'hook' ? this.drops(st, H, act, dt) : !act) { this.letGo(st); } else {
         k.L = clamp(k.L + dy * M.REEL * dt, 58, M.LMAX + 4); k.ox = H.x - P.x; k.oy = H.y - P.y; k.vx = k.vy = 0;
       }
     } else {
@@ -226,7 +226,7 @@ MODES.buggy = {
       const l = Math.hypot(dx, dy) || 1, by = !H && this.things(st).some(q => q.k !== 'rock' && Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) < 74), sp = M.CLAW * (H ? 0.8 : by ? 0.55 : 1), e = Math.min(1, dt * (dx || dy ? 13 : 10)); k.vx += (dx / l * sp - k.vx) * e; k.vy += (dy / l * sp - k.vy) * e; k.ox += k.vx * dt; k.oy += k.vy * dt; let d = Math.hypot(k.ox, k.oy) || 1; if (d > M.LMAX) { k.ox *= M.LMAX / d; k.oy *= M.LMAX / d; } else if (d < M.LMIN) { k.ox *= M.LMIN / d; k.oy *= M.LMIN / d; }
       const h = st.land.hit(P.x + k.ox, P.y + k.oy, 10); if (h) { k.ox += h.nx * h.d; k.oy += h.ny * h.d; }
       // a claw wide open finds what is near it
-      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'ring' ? 84 * this.kind(st) : q.k === 'hook' || q.k === 'zip' ? 62 * this.kind(st) : q.k === 'plug' ? 54 : q.k === 'moon' || q.k === 'cheese' ? 52 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (dd < bd && dd < (k.hungry > 0 || q.k === 'ring' ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
+      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'ring' ? 84 * Math.min(1.6, this.kind(st)) : q.k === 'hook' || q.k === 'zip' ? 62 * this.kind(st) : q.k === 'plug' ? 54 : q.k === 'moon' || q.k === 'cheese' ? 52 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (q === k.off && q.k === 'hook' && k.offT > 0 || q.k === 'hook' && dd * w > 62 && Math.hypot(q.x - P.x, q.y - P.y) > M.LMAX + 60) continue; if (dd < bd && dd < (k.hungry > 0 || q.k === 'ring' ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
       else if (H && !act) this.letGo(st);
     }
     k.x = P.x + k.ox; k.y = P.y + k.oy; if (k.hold && !this.fixed(k.hold)) { const q = k.hold; q.x = k.x; q.y = k.y + q.r * 0.7; q.vx = b.vx + k.vx; q.vy = b.vy + k.vy; q.a += b.w * dt; }
@@ -234,15 +234,20 @@ MODES.buggy = {
     for (const q of st.near.gem) if (!q.by && (Math.hypot(q.x - k.x, q.y - k.y) < 33 || Math.abs(q.x - b.x) < 58 && q.y > b.y - 58 && q.y < b.y + 34)) this.gem(st, q);
   },
   // a crew that keeps falling at the same place finds it a little easier each time
-  kind: st => 1 + 0.12 * Math.min(5, st.ck.fell || 0),
+  kind: st => 1 + 0.25 * Math.min(6, st.ck.fell || 0),
+  // let go of a hook on the way back or down, and the claw hangs on until the swing goes forward again: or everybody falls into the canyon
+  drops(st, H, act, dt) {
+    const k = st.k, b = st.b; if (act && !(k.cling > 0)) return false; if (b.on || !(k.cling > 0) && b.vx > 90 && b.x > H.x - 40 && b.vy < 160) return true;
+    k.cling = (k.cling || 0) + dt; return k.cling > 3.2 || b.vx > (k.cling > 1.6 ? 50 : 110) && b.x > H.x + 15 && b.vy < 40;
+  },
   fixed: q => q.k === 'hook' || q.k === 'zip' || q.k === 'plug' || q.k === 'ring',
   gem(st, q) { q.by = G.players[1]; Pickups.got++; FX.glint(q.x, q.y, '#d6fff6'); FX.sparks(q.x, q.y, 7, '#8ff7e6', null, 0, 190); Pickups._c = Pickups._t && G.time - Pickups._t < 1.2 ? Math.min(8, Pickups._c + 1) : 0; Pickups._t = G.time; Sfx.play('coin'); const b = st.b, was = Math.floor(b.tank); b.tank = Math.min(MBUG.TANK, b.tank + 0.17); if (Math.floor(b.tank) > was) { st.full = 1; } },
   grab(st, q) {
     const k = st.k, P = this.pivot(st.b); Sfx.play('mbGrab'); rumble && rumble(1, 0.4, 80); if (q.k === 'moon') { q.on = false; st.flying.push({ q, x: q.x, y: q.y, t: 0 }); k.hungry = 0; return; }
-    k.hold = q; k.hungry = 0; FX.sparks(q.x, q.y, 8, '#ffe08a', null, 0, 160); if (this.fixed(q)) { k.L = clamp(Math.hypot(q.x - P.x, q.y - P.y), 90, MBUG.LMAX); if (q.k === 'zip') q.on = true; if (q.k === 'ring') this.caught(st); } else { q.live = true; q.held = true; }
+    k.hold = q; k.hungry = k.cling = 0; FX.sparks(q.x, q.y, 8, '#ffe08a', null, 0, 160); if (this.fixed(q)) { k.L = clamp(Math.hypot(q.x - P.x, q.y - P.y), 90, MBUG.LMAX); if (q.k === 'zip') q.on = true; if (q.k === 'ring') this.caught(st); } else { q.live = true; q.held = true; }
   },
   letGo(st) {
-    const k = st.k, q = k.hold, b = st.b, W = st.worm; k.hold = null; if (!q) return; Sfx.play('mbLet'); if (q.k === 'zip') { q.on = false; return; } if (this.fixed(q)) { if (q.k === 'hook') { q.sw = 1; this.fling(b, q.x); } return; }
+    const k = st.k, q = k.hold, b = st.b, W = st.worm; k.hold = null; if (!q) return; Sfx.play('mbLet'); k.off = q; k.offT = 0.8; if (q.k === 'zip') { q.on = false; return; } if (this.fixed(q)) { if (q.k === 'hook') { q.sw = 1; this.fling(b, q.x); } return; }
     q.held = false; q.vx = b.vx + k.vx * 1.15 + k.ox * 0.9; q.vy = b.vy + k.vy * 1.1 - 90; const side = Math.sign(W.x - b.x);
     if (q.k === 'cheese') { const open = (W.m === 'chase' || W.m === 'pier' && W.up > 0.5) && Math.abs(W.x - b.x) < 1000, to = side > 0 ? k.vx > 60 || k.ox > -20 : k.vx < -60 || k.ox < 70; if (open && to) q.fly = { t: 0, x: q.x, y: q.y, d: clamp(Math.abs(W.x - q.x) / 900, 0.4, 0.85) }; q.live = true; }
   },
