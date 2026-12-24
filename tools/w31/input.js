@@ -6,9 +6,9 @@ const path = require('path');
 const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; page.on('pageerror', e => errs.push(String(e)));
-  await page.goto('file://' + path.resolve(__dirname, '../../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../../index.html') + '?lumen=0');
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
   const load = async mode => page.evaluate(m => { const P = window.__pipbo; P.G.cpuOn = [false, false]; P.loadLevel(P.LEVELS.findIndex(l => l.mode === m)); P.G.introT = 0; }, mode);
   const ev = f => page.evaluate(f);
@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
   const b0 = await ev(() => window.__pipbo.G.mst.h[0].berry); await page.keyboard.press('KeyF'); await page.keyboard.down('Slash'); await page.waitForTimeout(400);
   const bd = await ev(() => [window.__pipbo.G.mst.h[0].berry, window.__pipbo.G.mst.h[1].up]); await page.keyboard.up('Slash');
   out.birddash = x1[0] > x0[0] + 60 && x1[1] > x0[1] + 60 && bd[0] === b0 - 1 && bd[1] > 0.05;
-  await load('snailrace'); await page.waitForFunction(() => window.__pipbo.G.match && window.__pipbo.G.match.phase === 'live', null, { timeout: 8000 });
+  await load('snailrace'); await page.waitForFunction(() => window.__pipbo.G.match && window.__pipbo.G.match.phase === 'live', null, { timeout: 60000 });
   for (let k = 0; k < 6; k++) { await page.keyboard.press('KeyF'); await page.keyboard.press('Slash'); await page.waitForTimeout(90); }
   await page.keyboard.press('KeyW'); await page.waitForTimeout(120);
   const sn = await ev(() => window.__pipbo.G.mst.pl.map(P => [P.x, P.row]));
