@@ -207,7 +207,7 @@ const WestVista = {
   clouds(c, w, K) {
     const R = Brush.rng(19); // long thin ones high up, then the great white ones with their flat feet
     for (let i = 0; i < 9; i++) { const x = R(0, w), y = R(24, 210), l = R(120, 330); Brush.wrap(w, x, l * 0.8, X => { const Q = Brush.rng(i + 5); for (let k = 0; k < 15; k++) { const u = Q(-0.5, 0.5); c.save(); c.translate(X + u * l, y + Q(-9, 9) * (1 - Math.abs(u))); c.rotate(-0.05 + Q(-0.05, 0.05)); c.globalAlpha = Q(0.14, 0.4); const z = l * Q(0.2, 0.5); c.drawImage(Quill.stamp(hexOf(k % 3 ? K.cloud.lite : K.cloud.mid), 1 + k % 4), -z / 2, -z * 0.05, z, z * 0.1); c.restore(); } }); } c.globalAlpha = 1;
-    for (const [u, y, s, k] of [[0.06, 210, 210, 3], [0.2, 118, 300, 8], [0.36, 236, 170, 12], [0.5, 160, 340, 5], [0.68, 96, 190, 7], [0.8, 222, 260, 14], [0.94, 140, 150, 9]]) Brush.wrap(w, u * w, s * 0.7, X => QB.cloud(c, X, y, s, K.cloud, k));
+    for (const [u, y, s, k] of [[0.06, 210, 210, 3], [0.2, 136, 300, 8], [0.36, 236, 170, 12], [0.5, 160, 340, 5], [0.68, 96, 190, 7], [0.8, 222, 260, 14], [0.94, 140, 150, 9]]) Brush.wrap(w, u * w, s * 0.7, X => QB.cloud(c, X, y, s, K.cloud, k));
   },
   land(c, [w, h], L, K, i, n) {
     const R = Brush.rng(301 + i * 41), p = (x, half, fn) => Brush.wrap(w, x, half, fn, R); L.paint(c, w, h, R, p, K); if (L.raw) return;
