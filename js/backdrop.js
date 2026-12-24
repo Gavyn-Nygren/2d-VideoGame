@@ -26,16 +26,16 @@
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), keepN: 4, job: null, _t: 0, _warmed: {}, _up: new Set(),
+  cache: new Map(), keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
   def(name) { return Quill.on() && SCENES[name + '*'] || SCENES[name]; },
   key(name) { return name + '|' + (Quill.on() ? 'Q' : '') + canvas.width + '|' + (name === 'hills' ? [C.skyTop, C.skyBot, C.hillFar, C.hillNear, C.sun, sceneKit()].join() : C.sceneKey || ''); },
   pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); Quill.whole(() => paint(c)); return cv; },
-  // the painted scene, ready to draw (the four used last are kept)
+  // the painted scene, ready to draw (the ones used last are kept: four, or ten on a PC with memory for them)
   get(name) {
-    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name);
+    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name); this.last = name;
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
     if (Painters.on && Quill.on() && this.sent(n)) return n.b;
@@ -46,7 +46,7 @@ const Backdrop = {
   begin(name, k) { const S = this.def(name), b = { S, sc: Math.max(1, Math.min(2.5, canvas.width / W)), sky: null, layers: [], front: [], clouds: [] }; return { k, b, parts: null, steps: this.build(b, S, b.sc) }; },
   finish(n) {
     if (this.job === n) this.job = null;
-    while (this.cache.size >= this.keepN) this.cache.delete(this.cache.keys().next().value);
+    if (!Pictures.more(this.cache.size, this.keepN)) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(n.k, n.b); return n.b;
   },
   *build(b, S, sc) { for (const p of this.parts(b, S, sc)) { p.set(p.make()); if (p.rest) yield; } },
@@ -60,7 +60,7 @@ const Backdrop = {
       if (L.blur) cv = Brush.blur(cv, L.blur * res);
       return cv;
     };
-    for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { const L = list[i], o = { L, w: Math.round(W * (L.w || 1.5)), cv: none }; out.push(o); parts.push({ id: (n ? 'front' : 'layer') + i, make: () => mk(L, i + n, o.w), set: cv => { o.cv = cv; }, rest: true }); }
+    for (const [list, out, n] of [[S.layers || [], b.layers, 0], [S.front || [], b.front, 40]]) for (let i = 0; i < list.length; i++) { const L = list[i], o = { L, w: Math.round(W * (L.w || 1.5)), cv: none }; out.push(o); parts.push({ id: (n ? 'front' : 'layer') + i, make: () => mk(L, i + n, o.w), set: cv => { o.cv = Pictures.still(cv); }, rest: true }); }
     return parts;
   },
   // A hand-drawn level: the painters in the background (js/painters.js) paint its scenes. True while they are at it (what is
@@ -89,10 +89,10 @@ const Backdrop = {
   },
   strip(q) {
     const { s, ox, oy } = this.spot(q.L.par, q.w), y = H - H * s + oy, x0 = W / 2 + (ox - W / 2) * s, up = q.L.tall || 0;
-    const m = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    const m = ctx.imageSmoothingEnabled, was = ctx.imageSmoothingQuality; ctx.imageSmoothingEnabled = true; if (q.L.blur) ctx.imageSmoothingQuality = 'low'; // (nothing to sharpen in a blurred one)
     for (let x = x0; x < W; x += q.w * s) if (x + q.w * s > 0) ctx.drawImage(q.cv, x, y - up * s, q.w * s + 0.6, (H + up) * s);
     if (oy < 0 && q.L.below) { ctx.fillStyle = q.L.below; ctx.fillRect(0, y + H * s - 1, W, -oy + 2); }
-    ctx.imageSmoothingEnabled = m;
+    ctx.imageSmoothingEnabled = m; ctx.imageSmoothingQuality = was;
   },
   draw(name) {
     const b = this.get(name), t = reduceMotion ? 0 : G.clock, S = b.S;
@@ -112,7 +112,9 @@ const Backdrop = {
     const b = this.get(n); for (const q of b.front) this.strip(q);
   },
 };
-LOST.push(() => { Backdrop.cache.clear(); Backdrop.job = null; Backdrop._warmed = {}; });
+KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = null; });
+LOST.push(() => { Backdrop._warmed = {}; });
+Pictures.stores.push(() => { let n = 0; for (const b of Backdrop.cache.values()) for (const p of [{ cv: b.sky }, ...b.layers, ...b.front, ...b.clouds]) if (p.cv) n += p.cv.width * p.cv.height; return n; });
 
 /* ---------- little moving things for live() ---------- */
 const BackLife = {

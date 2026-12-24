@@ -1,0 +1,13 @@
+// does the unseen run leave a trace? Fresh page A: seeded play. Page B: the loading screen first, then the same seeded play. node trace.js <codes> <secs>
+const {chromium}=require('playwright');const [codes,secs='30']=process.argv.slice(2);
+(async()=>{const b=await chromium.launch();const errs=[];
+const open=async()=>{const p=await b.newPage({viewport:{width:640,height:360}});p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200))});await p.addInitScript(()=>{let s=1;Math.random=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296};window.__seed=n=>{s=n}});await p.goto('file://'+require('path').resolve(__dirname,'../../index.html'));await p.waitForFunction(()=>window.__pipbo);await p.evaluate(()=>{window.requestAnimationFrame=()=>0});return p};
+const play=(p,code,secs,clock,load)=>p.evaluate(async({code,secs,clock,load})=>{const P=__pipbo,G=P.G,i=P.LEVELS.findIndex((l,k)=>P.levelCode(k)===code);const o={};localStorage.removeItem('pipbo:x');
+ if(load){const ls=JSON.stringify(localStorage),L=P.Loading,res=JSON.stringify(G.results);L.MAX=9000;G.manual=false;G.cpuOn=[false,false];const t0=performance.now();L.open(i);let n=0;while(L.on&&n++<4000){G.clock+=1/60;L.tick(1/60);await new Promise(r=>setTimeout(r,0))}o.ms=Math.round(performance.now()-t0);o.sim=Math.round(L.runT);o.note=L.note;o.mode=G.mode;o.ls=JSON.stringify(localStorage)===ls;o.res=JSON.stringify(G.results)===res;o.left=L.unseen||P.Lumen.dry||P.Sfx.muted}
+ o.clock=clock==null?G.clock:clock;G.clock=o.clock;G.manual=true;G.cpuOn=[true,true];__seed(77);P.loadLevel(i);G.introT=0;const D=[];let next=1;for(let k=0;k<secs*120&&G.mode==='play';k++){P.step(P.DT);G.clock+=P.DT;if(G.time>=next){next=Math.max(next+1,G.time+0.5);D.push(G.players.map(q=>[q.x,q.y,q.vx,q.vy].map(v=>Math.round(v*100)/100).join()).join('|')+'|'+Math.round((P.Cam.x||0)*10))}}
+ o.end=G.mode+' '+G.time.toFixed(2);o.D=D;return o},{code,secs:+secs,clock,load});
+let pb=await open(),k=0;
+for(const code of codes.split(',')){try{errs.length=0;if(k++%8===7){await pb.close();pb=await open()}const B=await play(pb,code,secs,null,true),e1=errs.splice(0);const pa=await open();const A=await play(pa,code,secs,B.clock,false);await pa.close();
+ let d=-1;for(let q=0;q<Math.max(A.D.length,B.D.length);q++)if(A.D[q]!==B.D[q]){d=q;break}
+ const ok=d<0&&A.end===B.end&&B.ls&&B.res&&!B.left&&B.mode==='ready'&&!e1.length;console.log((ok?'same ':'DIFF ')+code,'load',B.ms+'ms sim',B.sim+'s',B.note,ok?'':JSON.stringify({d,a:A.D[d],b:B.D[d],ea:A.end,eb:B.end,ls:B.ls,res:B.res,left:B.left,mode:B.mode,e:e1.slice(0,3)}))}catch(e){console.log('FAIL '+code,e.message.slice(0,200));try{await pb.close()}catch(_){}pb=await open()}}
+await b.close()})()
