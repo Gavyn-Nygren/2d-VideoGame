@@ -83,7 +83,7 @@ const BHF = Quill.pens({
     Quill.dabs(c, [-90, -160, 180, 60], ['#fff3d2', '#2c1620', col, '#d8c8a0'], 60, { size: [14, 40], ang: 1.4, turn: 0.3, a: 0.2, seed: n + 2 }); { const g = c.createLinearGradient(-80, -150, 80, -110); g.addColorStop(0, 'rgba(34,14,26,0.4)'); g.addColorStop(0.45, 'rgba(34,14,26,0.04)'); g.addColorStop(0.8, 'rgba(255,242,208,0.26)'); g.addColorStop(1, 'rgba(255,242,208,0.06)'); c.fillStyle = g; c.fillRect(-92, -160, 184, 64); } c.fillStyle = 'rgba(34,14,26,0.22)'; c.fillRect(-92, Y(1) - 1, 184, 20); c.restore();
     const Rb = [], Fo = []; for (let i = 1; i < m; i++) { const u = -1 + i * 2 / m; Rb.push([X(u, 0), Y(0), X(u, 0.5) , Y(0.52), X(u, 1), Y(1) + 1]); } for (let i = 0; i < 26; i++) { const u = R(-0.98, 0.98), v = R(0.1, 0.7); Fo.push([X(u, v), Y(v), X(u, v + 0.12) + R(-1, 1), Y(v + 0.12), X(u, v + 0.26), Y(v + 0.26)]); } Quill.lines(c, Rb, 1, rgbaOf(ink, 0.8), { smooth: true, a: 0, b: 0 }); Quill.lines(c, Fo, 0.75, rgbaOf(ink, 0.4), { smooth: true, seed: 5 }); Quill.lines(c, [[X(-1, 1), Y(1), 0, Y(1) + 1.6, X(1, 1), Y(1)]], 1, rgbaOf(ink, 0.7), { smooth: true }); Quill.shade(c, S, ink, { gap: 3.2, a: 0.36, k: 0.5, cross: false }); Quill.ink(c, S, 1.8, ink, { seed: n + 4, wob: 0.3 }); QB.beam(c, -78, -159, 78, -159, 6, wood, 9);
     // the cord the lamps hang on
-    Quill.line(c, Array.from({ length: 17 }, (_, i) => (i & 1 ? -103 - 0.02 * Math.pow((i >> 1) * 21 - 73, 2) * 0.02 : -78 + (i >> 1) * 19.5)), 1, ink, { smooth: true });
+    Quill.line(c, [0, 1, 2, 3, 4, 5, 6, 7].flatMap(i => [i * 21 - 73.5, -103 - 0.0004 * Math.pow(i * 21 - 73.5, 2)]), 1, ink, { smooth: true });
   },
   /* ---------- small things ---------- */
   // a wooden post, a painted number, a cloth banner with a word on it
