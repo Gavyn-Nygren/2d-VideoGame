@@ -96,7 +96,7 @@ const KOTH_EV = {
   }
   const put = (y, x, ch) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); }; put(18, KOTH_X + 1, '1'); put(18, KOTH_X + 30, '2');
   Object.assign(LEVELS.find(l => l.name === 'King of the Hill'), {
-    mode: 'koth', match: { bestOf: 5, roundTime: 70 }, act: { label: 'punch' }, big: true, recordName: 'King of the Hill 2',
+    drawn: true, mode: 'koth', match: { bestOf: 5, roundTime: 70 }, act: { label: 'punch' }, big: true, recordName: 'King of the Hill 2',
     cam: { zoom: 1.34, min: 0.75, look: 24, pad: [190, 118], leash: false, y: 0.54 }, scenes: ['koth1', 'koth2', 'koth3', 'koth4', 'koth5'],
     tip: 'Stand alone on top of the hill to score. Tap punch to jab, hold it for a MEGA punch!',
     theme: { terrain: { base: 'volcano', col: '#6a4a48', col2: '#4f3540', deep: '#20121f', stone: '#8a655c', top: 'moss', grass: '#7fae58', grass2: '#4a7a44', under: '' }, stone: '#6d5643', stoneLight: '#806650', stoneEdge: '#4e3d30' },
@@ -118,7 +118,7 @@ function kothArena(st, name) {
   // the middle of Twin Peaks comes first, the two tops after it
   if (st.sites.length > 1) st.sites.sort((a, b) => Math.abs(a.x0 + a.x1 - 1380) - Math.abs(b.x0 + b.x1 - 1380)); kothSite(st, 0);
   Pools.reset(); const lava = (x, w) => Pools.add({ kind: 'lava', x, w, y: KOTH_LAVA, h: 240 });
-  if (name === 'shrink') lava(20, 1340); else { lava(20, 194); lava(1166, 194); if (name === 'mitts') lava((KOTH_X + 13) * T - 4, 188); }
+  if (name === 'shrink') lava(0, 1380); else { lava(0, 214); lava(1166, 214); if (name === 'mitts') lava((KOTH_X + 13) * T - 4, 188); }
   st.sunT = 0; st.sunFly = 0; st.sunAt = null; st.vent = { t: KOTH_EV.vent.first, on: 0, hit: [false, false] }; st.bombs = []; st.bombT = KOTH_EV.bomb.first; st.falls = []; st.fallN = 0; st.lavaY = KOTH_LAVA;
 }
 function kothSite(st, i) { const q = st.sites[i]; st.site = i; st.zoneX0 = q.x0; st.zoneX1 = q.x1; st.sumTop = q.top; st.hx = (q.x0 + q.x1) / 2; }
@@ -141,7 +141,7 @@ function kothHillStep(st, dt) {
   for (const p of ps) { const s = st.pl[p.id]; s.hot = Math.max(0, s.hot - dt); }
   if (st.arena === 'springs') { // the old geyser in the middle of the top
     const v = st.vent, V = E.vent, was = v.t; v.t -= dt; v.on = Math.max(0, v.on - dt); if (was > V.warn && v.t <= V.warn) Sfx.play('kothRumble');
-    if (v.t <= 0) { v.t = V.every; v.on = V.blow; v.hit = [false, false]; Sfx.play('kothBlow'); FX.smoke(st.hx, st.sumTop - 10, 10, 'rgba(240,250,255,0.8)', 14); fxShake(0.12); }
+    if (v.t <= 0) { v.t = V.every; v.on = V.blow; v.hit = [false, false]; Sfx.play('kothBlow'); fxShake(0.12); }
     if (v.on > 0) for (const p of ps) if (p.alive && !v.hit[p.id] && Math.abs(p.x + p.w / 2 - st.hx) < V.r && p.y + p.h > st.sumTop - 90 && p.y + p.h < st.sumTop + 4) { v.hit[p.id] = true; p.vy = -V.vy; p.vx += (p.x + p.w / 2 < st.hx ? -1 : 1) * 130; p.grounded = false; p.jumping = false; p.offT = 0.05; p.sx = 0.7; p.sy = 1.35; kothDrop(p, false); Sfx.play('boing', p.id); rumble(p.id, 0.2, 0.5, 100); }
   }
   if (st.sites.length > 1) { // the sun moves on

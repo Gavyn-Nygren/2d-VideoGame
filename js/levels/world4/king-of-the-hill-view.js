@@ -93,6 +93,7 @@ function kothFans(t, at, q) {
 }
 // a flame in a stone bowl, its foot at (x, y)
 function kothFlame(x, y, s, seed, col = '#ff9a3c', bowl = true) {
+  if (Quill.on()) return KothArt.fire(x, y, s, seed, PCOL.indexOf(col));
   const t = reduceMotion ? 0 : G.clock; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (bowl) blitSprite(artSprite('kothBowl', 40, 30, 20, 24, c => { c.fillStyle = '#3f2a34'; c.beginPath(); c.moveTo(-15, -16); c.quadraticCurveTo(-12, -4, -6, -2); c.lineTo(-8, 2); c.lineTo(8, 2); c.lineTo(6, -2); c.quadraticCurveTo(12, -4, 15, -16); c.fill(); c.fillStyle = '#b08468'; c.beginPath(); c.moveTo(-13, -15); c.quadraticCurveTo(-10, -5, -5, -3.4); c.lineTo(5, -3.4); c.quadraticCurveTo(10, -5, 13, -15); c.fill(); c.fillStyle = '#ffcf5a'; c.fillRect(-13, -15.6, 26, 2.6); c.fillStyle = '#3fb49c'; for (const X of [-6, 0, 6]) { circleOn(c, X, -9, 1.7); c.fill(); } }, 1.6), 0, 0);
   for (const [k, h, cl] of [[1, 26, Brush.dark(col, 0.12)], [0.7, 19, col], [0.4, 12, '#ffe27a'], [0.2, 7, '#fffbe0']]) { const a = Math.sin(t * 9 + seed * 2 + k * 3) * 3, b = Math.sin(t * 13 + seed) * 2; ctx.fillStyle = cl; ctx.beginPath(); ctx.moveTo(-11 * k, -14); ctx.quadraticCurveTo(-13 * k, -20 - h * 0.3, a * 0.6 - 2 * k, -15 - h - b); ctx.quadraticCurveTo(12 * k + a * 0.4, -21 - h * 0.35, 11 * k, -14); ctx.fill(); } ctx.restore();
   Lumen.lamp(x, y - 22 * s, 120 * s, col, 0.42 + 0.06 * Math.sin(t * 11 + seed * 3));
@@ -111,6 +112,7 @@ function kothWheelArt() {
   }, 1.35);
 }
 function kothWheel(st) {
+  if (Quill.on()) return KothArt.wheelLive(st);
   const E = KOTH_EV.sun, t = G.clock, sites = st.sites.length > 1; let x = st.hx, y = st.sumTop - 96, s = 0.92, wob = 0; if (sites) s = 0.8;
   if (st.sunFly > 0 && st.sunAt) { const u = 1 - st.sunFly / E.fly, k = u * u * (3 - 2 * u), a = st.sunAt; x = a[0] + (a[2] - a[0]) * k; y = a[1] + (a[3] - a[1]) * k - 96 - Math.sin(u * Math.PI) * 110; wob = u * 6.283 * Math.sign(a[2] - a[0] || 1); s = 0.8 + 0.14 * Math.sin(u * Math.PI); } else if (sites && st.sunT > E.stay - E.warn && !reduceMotion) { x += Math.sin(t * 50) * 2.4; y += Math.cos(t * 43) * 2; }
   if (st.arena === 'shrink') wob = 0.1 * st.fallN + Math.sin(t * 1.3) * 0.02; if (sites) y += Math.sin(t * 1.4) * 4;
@@ -137,6 +139,7 @@ function kothMask(c, x, y, s) {
 const KOTH_MASKS = { classic: [[16, 9.4, 0.92]], springs: [[16, 8.6, 0.8]], mitts: [[7.6, 10.2, 0.62], [24.4, 10.2, 0.62]], gold: [[7, 8.6, 0.72], [25, 8.6, 0.72]], shrink: [[16, 8.4, 1]] };
 const KOTH_FIRES = { classic: [[8, 9], [24, 9], [11.4, 7], [20.6, 7]], springs: [[5.5, 6], [26.5, 6]], mitts: [[4, 10], [28, 10], [9.5, 6], [22.5, 6]], gold: [[3.5, 9], [28.5, 9], [12.5, 10], [19.5, 10]], shrink: [[11.5, 5], [20.5, 5], [7.5, 7], [24.5, 7]] };
 function kothHillArt(name) {
+  if (Quill.on()) return KothArt.pic('Hill' + name, 1010, 560, 25, 40, c => KothArt.hill(c, name), 1.35);
   return artSprite('kothHill' + name, 1010, 560, 25, 40, c => {
     const B = Brush, rows = KOTH_HILLS[name], [col, moss] = KOTH_STONE[name], sol = (x, y) => (y > 11 ? y < 16 && rows[11][x] === '#' : y >= 0 && x >= 0 && x < 32 && rows[y][x] === '#') && !(name === 'shrink' && y === 4 && (x < 15 || x > 16)), R = B.rng(name.length * 7);
     const runs = []; for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) if (sol(x, y)) { let e = x; while (sol(e, y)) e++; runs.push([x, e, y]); x = e; }
@@ -159,6 +162,7 @@ function kothHillArt(name) {
 }
 // planks: a rope bridge over the lava, or slabs of stone on carved heads
 function kothPlanks(st) {
+  if (Quill.on()) return KothArt.planks(st);
   const rows = KOTH_HILLS[st.arena], t = G.clock; for (let y = 0; y < 12; y++) for (let x = 0; x < 32; x++) {
     if (rows[y][x] !== '=') continue; let e = x; while (rows[y][e] === '=') e++; const X = (KOTH_X + x) * T, Y = (KOTH_Y + y) * T, w = (e - x) * T;
     if (st.arena === 'mitts') { const n = Math.round(w / 14), on = G.players.filter(p => p.alive && p.grounded && Math.abs(p.y + p.h - Y) < 3 && p.x + p.w > X && p.x < X + w), sag = i => { let d = 5 * Math.sin(i / n * Math.PI); for (const p of on) d += 5 * Math.max(0, 1 - Math.abs(X + (i + 0.5) * w / n - p.x - 11) / 70); return Math.min(d, 9) + Math.sin(t * 2 + i * 0.5) * 0.7; };
@@ -181,12 +185,12 @@ function kothDrawZone(st) {
 }
 function kothDrawHill(st) {
   const X = KOTH_X * T, Y = KOTH_Y * T, t = G.clock, E = KOTH_EV; kothPlanks(st); blitSprite(kothHillArt(st.arena), X, Y);
-  if (st.arena === 'shrink') { const c0 = Math.round(st.zoneX0 / T), blk = artSprite('kothBlk', 44, 44, 7, 7, c => { Brush.stones(c, 0, 0, T, T, '#a8746a', 4, { row: T }); c.fillStyle = '#f0d0a8'; rrOn(c, -2, 0, T + 4, 9, 3); c.fill(); c.fillStyle = '#e8b03a'; c.fillRect(0, 6, T, 2); c.strokeStyle = '#4a2030'; c.lineWidth = 2; c.beginPath(); c.moveTo(8, 9); c.lineTo(14, 18); c.lineTo(10, 30); c.moveTo(14, 18); c.lineTo(24, 24); c.stroke(); }, 1.5);
+  if (st.arena === 'shrink') { const c0 = Math.round(st.zoneX0 / T), blk = Quill.on() ? KothArt.pic('Blk', 44, 44, 7, 7, c => KothArt.loose(c), 1.5) : artSprite('kothBlk', 44, 44, 7, 7, c => { Brush.stones(c, 0, 0, T, T, '#a8746a', 4, { row: T }); c.fillStyle = '#f0d0a8'; rrOn(c, -2, 0, T + 4, 9, 3); c.fill(); c.fillStyle = '#e8b03a'; c.fillRect(0, 6, T, 2); c.strokeStyle = '#4a2030'; c.lineWidth = 2; c.beginPath(); c.moveTo(8, 9); c.lineTo(14, 18); c.lineTo(10, 30); c.moveTo(14, 18); c.lineTo(24, 24); c.stroke(); }, 1.5);
     for (let i = st.fallN; i < 2; i++) { const w = E.crumble[i] - G.match.roundT, sh = w < E.crumbleWarn && !reduceMotion ? Math.sin(t * 60) * 2 : 0; for (const x of [c0 + i, Math.round(st.zoneX1 / T) - 1 - i]) { blitSprite(blk, x * T + sh, st.sumTop); if (sh && G.tickN % 8 === 0) FX.dust(x * T + 15, st.sumTop + 28, 0, 1); } }
     for (const q of st.falls) { if (q.y > st.lavaY + 40) continue; ctx.save(); ctx.translate(q.x + 15, q.y + 15); ctx.rotate(q.r); ctx.translate(-15, -15); blitSprite(blk, 0, 0); ctx.restore(); } }
   // eyes in the stone that follow the fight, and lava from the mouths
   const cc = st.state === 0 || st.state === 1 ? PCOL[st.state] : '#ffb04a', px = (G.players[0].x + G.players[1].x) / 2 + 11, py = (G.players[0].y + G.players[1].y) / 2;
-  for (const [mx, my, s] of KOTH_MASKS[st.arena]) { const x = X + mx * T, y = Y + my * T, dx = clamp((px - x) / 200, -1, 1), dy = clamp((py - y) / 200, -1, 1); for (const q of [-1, 1]) { ctx.fillStyle = Brush.a(cc, 0.9); rr(x + (q * 25 - 12) * s, y - 17 * s, 24 * s, 13 * s, 5 * s); ctx.fill(); ctx.fillStyle = '#fffbe8'; circle(x + (q * 25 + dx * 6) * s, y + (-10.5 + dy * 2.4) * s, 4 * s); ctx.fill(); } Lumen.lamp(x, y - 8 * s, 90 * s, cc, 0.3);
+  for (const [mx, my, s] of KOTH_MASKS[st.arena]) { if (Quill.on()) { KothArt.eyes(st, mx, my, s, cc, px, py); continue; } const x = X + mx * T, y = Y + my * T, dx = clamp((px - x) / 200, -1, 1), dy = clamp((py - y) / 200, -1, 1); for (const q of [-1, 1]) { ctx.fillStyle = Brush.a(cc, 0.9); rr(x + (q * 25 - 12) * s, y - 17 * s, 24 * s, 13 * s, 5 * s); ctx.fill(); ctx.fillStyle = '#fffbe8'; circle(x + (q * 25 + dx * 6) * s, y + (-10.5 + dy * 2.4) * s, 4 * s); ctx.fill(); } Lumen.lamp(x, y - 8 * s, 90 * s, cc, 0.3);
     const m = Math.max(st.fans[0], st.fans[1]), g = ctx.createLinearGradient(0, y + 27 * s, 0, y + 46 * s); g.addColorStop(0, '#7a2430'); g.addColorStop(1, '#ffb347'); ctx.fillStyle = g; rr(x - 31 * s, y + 28 * s, 62 * s, 17 * s, 6 * s); ctx.fill(); if (m > 0.7) FX.smoke(x, y + 30 * s, 1, 'rgba(255,170,90,0.35)', 10); Lumen.lamp(x, y + 38 * s, 110 * s, '#ff8a3c', 0.4); }
   for (const [fx, fy] of KOTH_FIRES[st.arena]) { const y = Y + fy * T; if (y < st.lavaY - 6) kothFlame(X + fx * T, y + 1, 0.8, fx); }
   for (const sp of st.springs) kothVent(sp.x, sp.y, clamp(sp.t / 0.5, 0, 1), 1, sp.x); if (st.arena === 'springs') { const v = st.vent; kothVent(st.hx, st.sumTop, v.on > 0 ? 1 : 0, 1.5, 3, v.t < E.vent.warn ? 1 - v.t / E.vent.warn : 0); }
@@ -194,6 +198,7 @@ function kothDrawHill(st) {
 }
 // a hole that steams: k how hard it blows, warn it is about to
 function kothVent(x, y, k, s, seed, warn = 0) {
+  if (Quill.on()) return KothArt.ventLive(x, y, k, s, seed, warn);
   const t = G.clock; blitSprite(artSprite('kothVent', 70, 30, 35, 18, c => { c.fillStyle = '#4a3a34'; c.beginPath(); c.moveTo(-28, 4); c.quadraticCurveTo(-20, -11, -12, -12); c.lineTo(12, -12); c.quadraticCurveTo(20, -11, 28, 4); c.fill(); c.fillStyle = '#c8b090'; c.beginPath(); c.moveTo(-25, 3); c.quadraticCurveTo(-18, -9, -11, -10); c.lineTo(11, -10); c.quadraticCurveTo(18, -9, 25, 3); c.fill(); c.fillStyle = '#7fd8c8'; for (const q of [-17, 17]) { circleOn(c, q, -3, 2.4); c.fill(); } c.fillStyle = '#3a2430'; c.beginPath(); c.ellipse(0, -10, 11, 3.6, 0, 0, 6.3); c.fill(); c.fillStyle = '#ff8a3c'; c.beginPath(); c.ellipse(0, -9.4, 7.4, 2, 0, 0, 6.3); c.fill(); }, 1.6), x, y);
   const n = 7; for (let i = 0; i < n; i++) { const u = dpModK(t * (0.5 + 1.6 * k + warn) + i / n + seed * 0.13, 1), h = (30 + 190 * k + 30 * warn) * s; ctx.fillStyle = 'rgba(238,250,255,' + (0.34 + 0.4 * k) * (1 - u) + ')'; circle(x + Math.sin(u * 7 + i * 2 + t) * (3 + 8 * u), y - 10 - u * h, (4 + u * (12 + 14 * k)) * s * 0.9); ctx.fill(); }
   if (warn > 0) { ctx.strokeStyle = 'rgba(255,90,60,' + (0.5 + 0.5 * Math.sin(t * 24)) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, 30, 6, 0, 0, 6.3); ctx.stroke(); }
@@ -212,6 +217,11 @@ function kothDrawGlove(x, y, sc, face, id, o = {}) {
   const lw = 2 / sc;
   const base = o.gold ? C.gold : PDARK[id], light = o.gold ? '#fff0b0' : PCOL[id], line = o.gold ? C.goldDark : 'rgba(28,26,54,0.65)';
   if (o.glow > 0) { ctx.fillStyle = 'rgba(255,197,61,' + o.glow + ')'; circle(0, 0, 16); ctx.fill(); }
+  if (Quill.on()) {
+    KothArt.gloveLive(o, id); if (o.star) { kothStarPath(-11, 0, 4.6, 2); ctx.fillStyle = C.gold; ctx.fill(); }
+    if (o.white > 0) { ctx.globalAlpha *= o.white; ctx.fillStyle = '#fffaf0'; ctx.beginPath(); ctx.ellipse(0, -0.5, 10.5, 9.5, 0, 0, 6.3); ctx.fill(); }
+    ctx.restore(); return;
+  }
   // cuff behind the fist: cream with a stripe in the player's colour
   ctx.fillStyle = '#fff3e0'; rr(-16, -6.5, 10, 13, 3); ctx.fill();
   ctx.fillStyle = o.gold ? C.goldDark : PCOL[id]; ctx.fillRect(-12.5, -6.5, 2.6, 13);
@@ -320,32 +330,43 @@ function kothDrawPickup(g) {
 /* ---------- the hooks ---------- */
 Object.assign(MODES.koth, {
   backdrop() { const st = G.mst, n = clamp(st.round || 1, 1, 5) - 1; Backdrop.draw('koth' + (n + 1)); Lumen.look(KOTH_SKIES[n].look); if (G.slow < 1 && G.clock > (st.slowEnd || 0)) G.slow = 1; return true; },
-  back() { if (G.mst.pl) kothWheel(G.mst); },
+  back() { if (!G.mst.pl) return; if (Quill.on()) KothArt.rim(G.mst); kothWheel(G.mst); },
   draw() {
     const st = G.mst; if (!st.pl) return; if (G.mode === 'paused') st.sawPause = true; Cam.lead = { x: st.hx, y: st.sumTop + 6 }; kothDrawHill(st); kothDrawZone(st); if (st.gold) kothDrawPickup(st.gold);
     for (const p of G.players) { const s = st.pl[p.id]; if (G.match && G.match.end && G.match.end.winner === p.id) { p.pose = 'cheer'; p.mood = 'happy'; } else { p.pose = null; p.mood = s.hot > 0 || s.hurt < 0.6 ? 'scared' : s.hold >= KOTH.tapT ? 'fierce' : null; } }
   },
   drawTop() {
-    const st = G.mst; if (!st.pl) return; for (const p of G.players) if (p.alive) kothDrawFighter(p, st.pl[p.id], st);
+    const st = G.mst; if (!st.pl) return; W4.scout(this, st2 => KothArt.later(st2)); for (const p of G.players) if (p.alive) kothDrawFighter(p, st.pl[p.id], st);
     for (const q of st.stars) { ctx.save(); ctx.globalAlpha = clamp((q.life - q.t) / 0.3, 0, 1); ctx.translate(q.x, q.y); ctx.rotate(q.rot); kothStarPath(0, 0, 7.4, 3.2); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.goldDark; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); }
-    Pools.draw(); const t = G.clock, v = Cam.view(); for (const q of st.bombs) { const k = q.t / KOTH_EV.bomb.warn, x = q.x + 150 * k, y = q.y - 560 * k; Lumen.lamp(x, y, 130, '#ff8a3c', 0.8); for (let i = 5; i >= 0; i--) { ctx.fillStyle = ['#fff0a8', '#ffc45a', '#ff8a3c', '#e8503a', '#8a3040', '#4a2434'][i]; ctx.globalAlpha = 1 - i * 0.15; circle(x + i * 7, y - i * 24, 13 - i * 1.6); ctx.fill(); } ctx.globalAlpha = 1; ctx.fillStyle = '#4a2030'; circle(x, y, 12); ctx.fill(); ctx.fillStyle = '#ff9a4a'; circle(x - 2, y - 2, 6); ctx.fill(); }
+    Pools.draw(); if (Quill.on()) KothArt.lava(); const t = G.clock, v = Cam.view(); for (const q of st.bombs) { if (Quill.on()) { KothArt.bombLive(q); continue; } const k = q.t / KOTH_EV.bomb.warn, x = q.x + 150 * k, y = q.y - 560 * k; Lumen.lamp(x, y, 130, '#ff8a3c', 0.8); for (let i = 5; i >= 0; i--) { ctx.fillStyle = ['#fff0a8', '#ffc45a', '#ff8a3c', '#e8503a', '#8a3040', '#4a2434'][i]; ctx.globalAlpha = 1 - i * 0.15; circle(x + i * 7, y - i * 24, 13 - i * 1.6); ctx.fill(); } ctx.globalAlpha = 1; ctx.fillStyle = '#4a2030'; circle(x, y, 12); ctx.fill(); ctx.fillStyle = '#ff9a4a'; circle(x - 2, y - 2, 6); ctx.fill(); }
     // what the air carries: petals, seeds, sparks, fireflies, ash
     const n = clamp(st.round || 1, 1, 5) - 1; for (let i = 0; i < (n === 4 ? 46 : 20); i++) { const h = hash(i, 90) % 997 / 997, h2 = hash(i, 91) % 991 / 991, up = n === 4 || n === 3, x = v.x + dpModK(h * 1700 + t * (up ? 14 : 26) * (0.5 + h2) - v.x * 0.5, v.w + 60) - 30, y = v.y + dpModK(h2 * 1100 + t * (up ? -34 : 20) * (0.5 + h) - v.y * 0.5, v.h + 60) - 30, k = 0.5 + 0.5 * Math.sin(t * (2 + h * 3) + i); ctx.fillStyle = n === 4 ? (i % 3 ? 'rgba(255,170,80,' + (0.5 + 0.4 * k) + ')' : 'rgba(40,20,30,0.6)') : n === 3 ? 'rgba(220,255,150,' + 0.85 * k * k + ')' : i % 2 ? 'rgba(255,190,205,0.8)' : 'rgba(255,240,190,0.8)'; ctx.save(); ctx.translate(x, y); ctx.rotate(t + i); ctx.beginPath(); ctx.ellipse(0, 0, n < 3 ? 4 : 2, n < 3 ? 2 : 2, 0, 0, 6.3); ctx.fill(); ctx.restore(); }
   },
+  // the hill's name and what it does, on the round card
+  roundLines() { const st = G.mst, tw = KOTH_TWISTS[st.twist]; if (!st.pl || !tw) return null; return !st.sd ? [tw.name, tw.hint] : [KOTH_TWISTS.sd.name, st.twist !== 'classic' ? 'First to ' + KOTH.sdTarget + ' seconds · ' + tw.name : KOTH_TWISTS.sd.hint]; },
   hud() {
-    const st = G.mst, m = G.match; if (!st.pl || !m) return; const big = hudBig(), tw0 = KOTH_TWISTS[st.twist], twist = st.twist !== 'classic', tw = !st.sd ? tw0 : { name: KOTH_TWISTS.sd.name, hint: twist ? 'First to ' + KOTH.sdTarget + ' seconds · ' + tw0.name : KOTH_TWISTS.sd.hint };
+    const st = G.mst, m = G.match; if (!st.pl || !m) return; const big = hudBig();
     kothMeters(st, big);
-    // the hill's name under "Round N" / the 3-2-1
-    if (m.phase === 'ready' || m.phase === 'count') { const fn = big ? 34 : 27, fh = big ? 19 : 15, ph = big ? 78 : 64; ctx.font = '700 ' + fh + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; const w = Math.min(W - 40, Math.max(320, ctx.measureText(tw.hint).width + 48)); ctx.save(); ctx.globalAlpha = m.phase === 'ready' ? clamp(m.t / 0.25, 0, 1) : 1; ctx.fillStyle = 'rgba(23,25,29,0.86)'; rr(W / 2 - w / 2, 284, w, ph, 16); ctx.fill(); text(tw.name, W / 2, 284 + ph * 0.35, fn, C.gold, 'center'); text(tw.hint, W / 2, 284 + ph * 0.77, fh, C.paper, 'center', 'body'); ctx.restore(); }
-    if (m.phase === 'live' && m.round === 1) for (const p of G.players) if (!st.megas[p.id] && m.roundT > 1 && m.roundT < 9) HUD.prompt(p.id, 'act', m.roundT < 4.5 ? 'Punch' : 'Hold: MEGA punch');
-    for (const q of st.pops) { const f = q.t / q.life, a = clamp((q.life - q.t) / 0.25, 0, 1), sc = (q.big ? (q.t < 0.15 ? 0.4 + 0.6 * (q.t / 0.15) * 1.15 : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; bigText(q.txt, clamp(Cam.sx(q.x), 80, W - 80), clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f, q.size, q.col, sc); ctx.restore(); }
+    if (m.phase === 'live' && m.round === 1) for (const p of G.players) if (!st.megas[p.id] && p.stun <= 0 && m.roundT > 1 && m.roundT < 9) HUD.prompt(p.id, 'act', m.roundT < 4.5 ? 'Punch' : 'Hold: MEGA punch');
+    for (const q of st.pops) kothDrawPop(q, big);
   },
 });
 // two bars either side of the clock: seconds on the hill
 function kothMeters(st, big) {
   const y = big ? 60 : 49, h = big ? 28 : 22, w = big ? 190 : 170, gap = big ? 52 : 40, live = G.match.phase === 'live'; for (const k of [0, 1]) {
-    const s = st.pl[k], f = clamp(st.meter[k] / st.target, 0, 1), on = st.state === k && live, x = k ? W / 2 + gap : W / 2 - gap - w, cb = s.drawB > 0.05; ctx.fillStyle = 'rgba(23,25,29,0.82)'; rr(x, y, w, h, h / 2); ctx.fill(); if (on || f > 0.7) { ctx.strokeStyle = Brush.a(on ? '#ffffff' : PCOL[k], on ? 0.9 : 0.5 + 0.4 * Math.sin(G.clock * 12)); ctx.lineWidth = 2; rr(x, y, w, h, h / 2); ctx.stroke(); }
+    const s = st.pl[k], f = clamp(st.meter[k] / st.target, 0, 1), on = st.state === k && live, x = k ? W / 2 + gap : W / 2 - gap - w, cb = s.drawB > 0.05; const rd = Quill.on() ? 5 : h / 2; if (Quill.on()) Quill.tag(x, y, w, h); else { ctx.fillStyle = 'rgba(23,25,29,0.82)'; rr(x, y, w, h, rd); ctx.fill(); } if (on || f > 0.7) { ctx.strokeStyle = Brush.a(on ? '#ffffff' : PCOL[k], on ? 0.9 : 0.5 + 0.4 * Math.sin(G.clock * 12)); ctx.lineWidth = 2; rr(x, y, w, h, rd); ctx.stroke(); }
     const n = 10, bw = (w - 54 - 9) / n, bx = k ? x + 44 : x + 10; for (let i = 0; i < n; i++) { const j = k ? i : n - 1 - i, u = clamp(f * n - i, 0, 1), X = bx + j * (bw + 1); ctx.fillStyle = 'rgba(255,255,255,0.13)'; rr(X, y + 5, bw, h - 10, 2); ctx.fill(); if (u > 0) { ctx.fillStyle = PCOL[k]; rr(k ? X : X + bw * (1 - u), y + 5, bw * u, h - 10, 2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(k ? X : X + bw * (1 - u), y + 6, bw * u, 2); } }
     text(String(Math.floor(st.meter[k] + 1e-6)), k ? x + 24 : x + w - 24, y + h / 2 + 1, big ? 22 : 18, on ? '#ffffff' : C.paper, 'center'); const rate = (st.hot ? KOTH.hotMul : 1) * (1 + (KOTH.cbRate - 1) * s.b); if (rate > 1.05 && live) text('×' + (Math.round(rate * 10) / 10), k ? x + w + 8 : x - 8, y + h / 2 + 1, big ? 19 : 15, C.gold, k ? 'left' : 'right');
   }
+}
+// a word that rises and fades. One that would lie on another (a punch into a wall: BAM! and SPLAT!) stands above it, or
+// under it where there is no room, and stays there
+function kothDrawPop(q, big) {
+  const f = q.t / q.life, sc = (q.big ? (q.t < 0.15 ? 0.4 + 4.6 * q.t : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1), size = q.size * (big ? 1.3 : 1);
+  const X = W4.midX(Cam.sx(q.x), q.txt, q.size * sc); let Y = clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f;
+  if (q.dy == null) {
+    q.dy = 0; const wide = W4.half(q.txt, size) - 14, on = y => G.mst.pops.find(o => o !== q && o.Y != null && Math.abs(o.X - X) < wide + W4.half(o.txt, o.high) - 6 && Math.abs(o.Y - y) < (size + o.high) * 0.55);
+    for (const up of [-1, 1]) { let y = Y, o; for (let n = 0; n < 4 && (o = on(y)); n++) y = o.Y + up * (size + o.high) * 0.6; if (y > 90 && !on(y)) { q.dy = y - Y; break; } }
+  }
+  Y += q.dy; q.X = X; q.Y = Y; q.high = size; ctx.save(); ctx.globalAlpha = clamp((q.life - q.t) / 0.25, 0, 1); bigText(q.txt, X, Y, q.size, q.col, sc); ctx.restore();
 }

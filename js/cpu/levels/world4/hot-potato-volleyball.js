@@ -293,8 +293,18 @@
       } else {
         // nothing coming: back to the middle of its half (a little toward the net)
         const mid = k === 0 ? (KK.left + KK.netX) / 2 + 20 : (KK.netX + KK.right) / 2 - 20;
-        tx = mid;
-        if (st.dawT > 0) { st.dawT -= dt; tx = cpuCx(p); }
+        // the potato stays over there: on its toes, a hop or a few steps now and then (Hard keeps close to the middle)
+        const loose = clamp(1.3 - info.skill, 0.3, 1);
+        st.show = (st.show === undefined ? 1.6 : st.show) - dt;
+        if (st.show <= 0) { st.show = 0.9 + Math.random() * 1.8; if (Math.random() < 0.6 * loose && p.grounded && mst.pots.every(q => !q.alive || (potSide(q.x) !== k && (q.hover || q.vx * fwd > 0)))) st.toes = 0.06; else st.shift = (Math.random() - 0.5) * 90 * loose; }
+        if (st.toes > 0) { st.toes -= dt; out.jump = true; }
+        // (never a statue: after 2.5 s on one spot it walks a few steps whatever else it had in mind)
+        if (st.spot === undefined || Math.hypot(p.x - st.spot, p.y - st.spotY) > 8) { st.spot = p.x; st.spotY = p.y; st.still = 0; } else st.still += dt;
+        if (st.still > 2.5 && !st.fidget) { st.fidget = true; st.dawT = 0; st.show = 1.2 + Math.random(); st.shift = (cpuCx(p) > mid ? -1 : 1) * (12 + 40 * Math.random() * loose); }
+        if (st.still < 0.5) st.fidget = false;
+        tx = mid + (st.shift || 0);
+        if (st.fidget) { /* on its way */ }
+        else if (st.dawT > 0) { st.dawT -= dt; tx = cpuCx(p); }
         else if (cpuChance(sk.dawdle, dt)) st.dawT = 0.2 + Math.random() * 0.5;
       }
       const lim0 = k === 0 ? KK.left + PW / 2 + 1 : KK.netX + KK.netHalf + PW / 2 + 1;
@@ -334,7 +344,7 @@
       // aim and ▼ while the swing can connect
       if ((swinging || out.act === 'tap' || (out.act === false && st.hold === 0 && sw.s === 'wind')) && shot) {
         if (shot.mode === 'set') { out.down = true; out.left = out.right = false; }
-        else if (shot.aim) { out.left = shot.aim * fwd < 0; out.right = shot.aim * fwd > 0; }
+        else if (shot.aim) { out.left = shot.aim * fwd < 0; out.right = shot.aim * fwd > 0; out.aim = true; } // (aim: js/cpu/levels/world4/steady.js lets it through)
         else if (inReach) { out.left = out.right = false; }
       }
       if (shot && shot.mode === 'set' && swinging) st.forceSpike = true;

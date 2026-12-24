@@ -415,6 +415,7 @@ MODES.snow = {
     }
   },
   step(dt) {
+    W4.look(dt, true);
     const st = G.mst;
     for (const p of G.players) {
       const s = st.pl[p.id];
@@ -462,7 +463,7 @@ MODES.snow = {
     matchRoundEnd(1 - v, s.lastBy === 'mega' ? 'MEGA snowball! ' + name + ' is a snowman!' : name + ' is a snowman!');
   },
   idle(dt) {
-    const st = G.mst;
+    const st = G.mst; W4.hold(dt);
     if (!st.pl) return;
     snowAnim(dt);
     if (G.match && G.match.phase === 'end') { // the round is over: whatever is still flying bursts, hands relax

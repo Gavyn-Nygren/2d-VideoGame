@@ -1771,9 +1771,11 @@ function drawPlaceCard(m, own, subs, ease) {
   const lines = []; if (own.what) lines.push([own.what, 17, C.paper]); if (own.gift) lines.push([own.gift, 15, gc]); for (const [t, c] of subs) lines.push([t, 15, c]);
   const nm = Math.min(38, 38 * (W - 160) / Math.max(1, width(own.name, 38, true))), w = Math.min(W - 40, Math.max(340, width(own.name, nm, true) + 76, ...lines.map(l => width(l[0], l[1]) + 60))), h = 98 + lines.length * 25;
   const sc = ease(m.t / 0.25) * Math.min(big, (W - 20) / w); ctx.save(); ctx.translate(W / 2, 214); ctx.scale(sc, sc);
-  ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
-  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  if (Quill.on()) Quill.tag(-w / 2, -h / 2, w, h); else {
+    ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  }
   // "Round 2" between two short rules, the place under it, and a gold line that draws itself out
   const lab = 'Round ' + m.round, lw = width(lab, 18, true); text(lab, 0, -h / 2 + 25, 18, '#cfd4de', 'center'); ctx.fillStyle = 'rgba(207,212,222,0.4)'; for (const d of [-1, 1]) ctx.fillRect(d * (lw / 2 + 12) - (d < 0 ? 34 : 0), -h / 2 + 24, 34, 1.6);
   text(own.name, 0, -h / 2 + 57, nm, C.gold, 'center'); const u = clamp((m.t - 0.12) / 0.4, 0, 1), rule = (w - 90) * u; ctx.fillStyle = 'rgba(255,197,61,0.55)'; ctx.fillRect(-rule / 2, -h / 2 + 81, rule, 1.8);

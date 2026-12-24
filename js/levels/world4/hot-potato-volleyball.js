@@ -399,7 +399,7 @@ MODES.potato = {
   },
   step(dt) {
     const st = G.mst, rt = potNow(); potCourtStep(st, dt); potLead(st, dt); const nt = potNetTop();
-    potClampPlayers();
+    potClampPlayers(); W4.look(dt);
     const booms = [], ticker = potNext(st);
     for (const pt of st.pots) {
       if (!pt.alive) continue;
@@ -542,7 +542,7 @@ MODES.potato = {
     for (const q of st.mash) { q.t += dt; if (q.wet) continue; q.vy += 1100 * dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.x < POT.left - 60 || q.x > POT.right + 60) q.vx = 0; if (q.y > POT.floorY + q.a * 1.6 - 4 && q.vy > 0) { q.wet = true; q.y = POT.floorY + q.a * 1.6 - 4; } }
   },
   idle(dt) {
-    const st = G.mst, m = G.match;
+    const st = G.mst, m = G.match; W4.hold(dt);
     if (!st.pots) return;
     potLead(st, dt); potClampPlayers(dt);
     // the round is over: a wind-up in progress is dropped (no ring or raised mitts through the banner and the results)
@@ -595,7 +595,7 @@ Sfx.extra.potBoom = function () { this.tone(160, 0.6, 'sawtooth', 0.09, 40); thi
 (() => {
   const rows = []; for (let y = 0; y < 22; y++) rows.push(y < 18 ? '......%' + '.'.repeat(30) + '%......' : '%'.repeat(44)); const put = (x, ch) => { rows[17] = rows[17].slice(0, x) + ch + rows[17].slice(x + 1); }; put(13, '1'); put(30, '2');
   Object.assign(LEVELS.find(l => l.name === 'Hot Potato Volleyball'), {
-    mode: 'potato', match: { bestOf: 5 }, act: { label: 'hit' }, legend: { down: '+ hit = set', padDown: 'down + hit = set' }, // (there is nothing to drop through here: ▼ + hit sets)
+    drawn: true, mode: 'potato', match: { bestOf: 5 }, act: { label: 'hit' }, legend: { down: '+ hit = set', padDown: 'down + hit = set' }, // (there is nothing to drop through here: ▼ + hit sets)
     stomp: false, big: true, // the two players never meet (the net keeps them apart)
     cam: { zoom: 1.4, min: 0.84, look: 16, pad: [130, 96], leash: false, y: 0.6 }, scenes: ['pot1', 'pot2', 'pot3', 'pot4', 'pot5'], theme: { terrain: { base: 'beach', under: '' }, grass: '#f3d68f', grassDark: '#d9ae5c' },
     tip: 'Hit the potato over the net! If it goes BOOM on your side, you lose. Red-hot? Don’t let it land!',
