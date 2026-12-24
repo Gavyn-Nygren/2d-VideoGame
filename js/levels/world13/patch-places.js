@@ -1,5 +1,5 @@
 /* Pip & Bo - 13-1 Pumpkin Patch Roll: the places, drawn with the pen (Dec 2026). Loads after patch-art.js and adds to SPOOK.patch (A):
-     A.sky(c, k), A.cloud(c, k)      a big harvest moon over five kinds of dusk. k = 0 patch, 1 corn, 2 wood, 3 hill, 4 roofs and square
+     A.sky(c, k), A.cloud(c, k)      one harvest moon (always at the same spot: places sweep in side by side) over five kinds of dusk. k = 0 patch, 1 corn, 2 wood, 3 hill, 4 roofs and square
      A.far[k], A.mid[k], A.near[k]   painted strips { p, len, paint(c, xa, xb) }. They repeat every len, so all that stands in them comes
                                      from HOLLOW.cells(..., len), and they are painted in pieces: paint() only draws what reaches into xa..xb
      A.back(c, a, b, f, k)           what stands right behind the way, along the ground f
@@ -22,11 +22,11 @@
   /* ---------- the sky ---------- */
   A.sky = (c, k) => {
     const S = [
-      [[[0, '#1f2738'], [0.3, '#46415a'], [0.58, '#8a5a58'], [0.78, '#c98a56'], [1, '#e3b878']], { stars: 80, moon: [760, 170, 74, '#f0dfb4'], seed: 4 }],
-      [[[0, '#151d2e'], [0.36, '#2f3a4e'], [0.66, '#6b6157'], [0.86, '#b38a55'], [1, '#d6b070']], { stars: 130, moon: [500, 236, 128, '#ecc985'], seed: 9 }],
-      [[[0, '#101c20'], [0.4, '#24403e'], [0.72, '#52705a'], [1, '#a0ae80']], { stars: 36, moon: [660, 160, 62, '#e4e8c4'], seed: 6 }],
-      [[[0, '#11182a'], [0.4, '#2a3552'], [0.7, '#545e7a'], [0.88, '#8a8090'], [1, '#b89c8c']], { stars: 190, moon: [250, 150, 70, '#e6e4d2'], seed: 12 }],
-      [[[0, '#161a30'], [0.4, '#383350'], [0.68, '#6c4b58'], [0.86, '#a8674c'], [1, '#d39a5e']], { stars: 140, moon: [560, 214, 150, '#f1ddb0'], seed: 15 }]][k];
+      [[[0, '#1f2738'], [0.3, '#46415a'], [0.58, '#8a5a58'], [0.78, '#c98a56'], [1, '#e3b878']], { stars: 80, moon: [600, 214, 132, '#f0dfb4'], seed: 4 }],
+      [[[0, '#151d2e'], [0.36, '#2f3a4e'], [0.66, '#6b6157'], [0.86, '#b38a55'], [1, '#d6b070']], { stars: 130, moon: [600, 214, 132, '#ecc985'], seed: 9 }],
+      [[[0, '#101c20'], [0.4, '#24403e'], [0.72, '#52705a'], [1, '#a0ae80']], { stars: 36, moon: [600, 214, 132, '#e4e8c4'], seed: 6 }],
+      [[[0, '#11182a'], [0.4, '#2a3552'], [0.7, '#545e7a'], [0.88, '#8a8090'], [1, '#b89c8c']], { stars: 190, moon: [600, 214, 132, '#e6e4d2'], seed: 12 }],
+      [[[0, '#161a30'], [0.4, '#383350'], [0.68, '#6c4b58'], [0.86, '#a8674c'], [1, '#d39a5e']], { stars: 140, moon: [600, 214, 132, '#f1ddb0'], seed: 15 }]][k];
     c.save(); c.translate(-60, -60); const m = S[1].moon; QB.sky(c, 1080, 660, S[0], { stars: S[1].stars, seed: S[1].seed }); H.moon(c, ...m, k + 3); c.restore();
   };
   A.cloud = (c, k) => QB.cloud(c, 0, 0, 300, [{ lite: '#e0ac84', mid: '#8f6a6c', dark: '#3f3a50' }, { lite: '#dcc08c', mid: '#7b7168', dark: '#343c4c' }, { lite: '#a8c0a0', mid: '#4f7468', dark: '#1f3838' }, { lite: '#b9bccc', mid: '#626a86', dark: '#2b3450' }, { lite: '#e0b088', mid: '#80606a', dark: '#383450' }][k], 5 + k * 3);

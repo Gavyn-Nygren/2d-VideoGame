@@ -60,7 +60,7 @@ const GBHset = {
     // 6 the valley
     const far = { col: '#8d9088' }; for (const [c, s, k] of [[263.6, 60, 51], [266.8, 48, 52], [277.4, 66, 53], [279, 44, 54], [288.4, 70, 56], [293, 52, 57], [300.8, 62, 58], [306.6, 50, 59], [312, 66, 60]]) stone(c, s, k, far); post(263, 110, gy); quiet(266.3, 'HE SLEEPS'); tree('back', 281, 420, 61, { col: '#453e3a', leaf: '#8a5a34' }); tree('back', 295.4, 480, 62, { col: '#453e3a', face: 2 }); tree('back', 307.4, 440, 63, { col: '#453e3a', leaf: '#8a5a34' }); fence(262.4, 267.4); fence(277, 284); at('mid', 284, 17 * T, [-14, -36, 74, 220], 'endw', q => A.endwall(q)); fence(286, 292);
     for (const c of [278, 291, 303]) at('front', c, gy + 26, [-70, -88, 70, 10], 'fs' + c, q => { SPOOK.stone(q, -20, 0, 68, c, { col: '#5a5b58' }); SPOOK.stone(q, 24, 0, 50, c + 3, { col: '#5a5b58' }); });
-    for (const w of GBH.way) if (w.k === 's') for (const e of [-1, 1]) at('back', (w.x + e * 100) / T, gy, [-14, -440, 14, 12], 'pole', q => A.pole(q)); else at('back', (w.x + 286) / T, gy + 6, [-120, -720, 120, 16], 'trunk', q => A.trunk(q));
+    for (const w of GBH.way) if (w.k === 's') for (const e of [-1, 1]) at('back', (w.x + e * 100) / T, gy, [-14, -440, 14, 12], 'pole', q => A.pole(q)); else at('back', (w.x + 286) / T, gy + 6, [-120, -806, 120, 16], 'trunk', q => A.trunk(q));
     st.v = { t: G.clock, hx: 0, hy: 0, hk: 0, flip: 0, bk: 1, was: 'gbgate', now: 'gbgate' };
   },
 };
@@ -68,12 +68,12 @@ const GBHset = {
 /* ---------- the light of each place: how much is left of the day, where it comes from, what colour the air is ---------- */
 const GBHlight = {
   gbgate: { day: 0.98, sun: [250, 420], sunCol: '#ffc890', rays: 0.16, haze: 0.04, hazeCol: '#c98a5a', shadowTint: '#2a2030', lightTint: '#ffe8c8', mist: 0.08, mistCol: '#d0ac90' },
-  gblane: { day: 0.98, sun: [770, 130], sunCol: '#ffe2b0', rays: 0.1, haze: 0.04, hazeCol: '#a89a78', shadowTint: '#26242c', lightTint: '#fff0d0', mist: 0.08, mistCol: '#c0b898' },
-  gbmarsh: { day: 0.95, sun: [300, 262], sunCol: '#f4f0c8', rays: 0.16, haze: 0.05, hazeCol: '#8a9a78', shadowTint: '#1c2a28', lightTint: '#faf8e0', mist: 0.18, mistCol: '#b8c4a0' },
-  gbgarden: { day: 1, sun: [700, 116], sunCol: '#fff2d8', rays: 0.14, haze: 0.04, hazeCol: '#a8a898', shadowTint: '#24262e', lightTint: '#fff6e4', mist: 0.1, mistCol: '#c4c6b8' },
+  gblane: { day: 0.98, sun: [634, 252], sunCol: '#ffe2b0', rays: 0.1, haze: 0.04, hazeCol: '#a89a78', shadowTint: '#26242c', lightTint: '#fff0d0', mist: 0.08, mistCol: '#c0b898' },
+  gbmarsh: { day: 0.95, sun: [634, 252], sunCol: '#f4f0c8', rays: 0.16, haze: 0.05, hazeCol: '#8a9a78', shadowTint: '#1c2a28', lightTint: '#faf8e0', mist: 0.18, mistCol: '#b8c4a0' },
+  gbgarden: { day: 1, sun: [634, 252], sunCol: '#fff2d8', rays: 0.14, haze: 0.04, hazeCol: '#a8a898', shadowTint: '#24262e', lightTint: '#fff6e4', mist: 0.1, mistCol: '#c4c6b8' },
   gbcrypt: { day: 0.76, sun: [480, 200], sunCol: '#ffd8a0', rays: 0, haze: 0.02, hazeCol: '#8a7a5a', shadowTint: '#201414', lightTint: '#ffe8c8', mist: 0.05, mistCol: '#a09a7a' },
-  gbvalley: { day: 0.98, sun: [610, 214], sunCol: '#fff0d0', rays: 0.16, haze: 0.04, hazeCol: '#98a4a4', shadowTint: '#1e2632', lightTint: '#f8f4e8', mist: 0.14, mistCol: '#c0c8c4' },
-  gbsky: { day: 0.98, sun: [690, 170], sunCol: '#fff4d8', rays: 0.14, haze: 0.03, hazeCol: '#a0b0b0', shadowTint: '#1c2632', lightTint: '#faf8ec', mist: 0.06, mistCol: '#c0ccc8' },
+  gbvalley: { day: 0.98, sun: [634, 214], sunCol: '#fff0d0', rays: 0.16, haze: 0.04, hazeCol: '#98a4a4', shadowTint: '#1e2632', lightTint: '#f8f4e8', mist: 0.14, mistCol: '#c0c8c4' },
+  gbsky: { day: 0.98, sun: [634, 214], sunCol: '#fff4d8', rays: 0.14, haze: 0.03, hazeCol: '#a0b0b0', shadowTint: '#1c2632', lightTint: '#faf8ec', mist: 0.06, mistCol: '#c0ccc8' },
   mix(a, b, k) { const o = {}; for (const q in b) o[q] = typeof b[q] === 'number' ? a[q] + (b[q] - a[q]) * k : Array.isArray(b[q]) ? b[q].map((v, i) => a[q][i] + (v - a[q][i]) * k) : Brush.mix(a[q], b[q], k); return o; },
 };
 
@@ -96,7 +96,9 @@ Object.assign(GBHset, {
   rows: { gbgate: 28, gblane: 28, gbmarsh: 28, gbgarden: 28, gbcrypt: 43, gbvalley: 28, gbsky: 14 },
   // which open air is behind (the crypt is a room of its own: it shows only through the hall, see backdrop)
   hall: [206 * T, 29 * T, 253 * T, 48 * T],
-  place(st) { if (st.sv > 60) return 'gbsky'; if (st.ph !== 'walk') return 'gbvalley'; const V = Cam.view(), c = (V.x + V.w / 2) / T; return c < 51.8 ? 'gbgate' : c < 113.6 ? 'gblane' : c < 180.6 ? 'gbmarsh' : c < 238 ? 'gbgarden' : 'gbvalley'; },
+  place(st, more = 0) { if (st.sv > 60) return 'gbsky'; if (st.ph !== 'walk') return 'gbvalley'; const V = Cam.view(), c = (V.x + V.w / 2) / T + more; return c < 51.8 ? 'gbgate' : c < 113.6 ? 'gblane' : c < 180.6 ? 'gbmarsh' : c < 238 ? 'gbgarden' : 'gbvalley'; },
+  // the open country behind; at the border of two places the next one sweeps in (G.camX as backdrop() sets it)
+  openAir(st) { const v = st.v, rows = G.level.rows, draw = n => () => { G.level.rows = this.rows[n]; Backdrop.draw(n); }; if (v.bk < 1) HOLLOW.sweep(draw(v.was), draw(v.now), v.bk, v.back); else draw(v.now)(); G.level.rows = rows; },
   glow(x, y, r, col, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, Brush.a(col, a * 0.8)); g.addColorStop(0.5, Brush.a(col, a * 0.24)); g.addColorStop(1, Brush.a(col, 0)); ctx.fillStyle = g; circle(x, y, r); ctx.fill(); },
   put(k, x, y, n, a = 0, sx = 1, sy = 1) { GBHart.at(this.pic(k, n), x, y, a, sx, sy); },
   // a rope or a chain between points, drawn live: a pen line under a lighter one
@@ -106,7 +108,7 @@ Object.assign(GBHset, {
     const t = G.clock; for (const d of st.digs) {
       if (!this.see(d.x, d.y, 90)) continue; const lid = d.kind === 'xylo' || d.kind === 'horn', k = d.k, on = d.on && !d.done, sh = on ? Math.sin(t * 46) * 1.6 : 0;
       if (lid) { // a stone box that knocks from inside
-        const kn = d.done ? 0 : Math.max(0, Math.sin(t * 9)) * (Math.sin(t * 1.7) > 0.1 ? 3 : 0); if (d.done) { this.glow(d.x, d.y - 34, 60, this.GHOST, 0.45); Lumen.lamp(d.x, d.y - 40, 160, this.GHOST, 0.8); } this.put('sarco', d.x, d.y); const u = d.done ? Math.min(1, d.done * 2.4) : 0; this.put('lid', d.x + k * 26 + u * 66 + sh, d.y - 33 - kn - k * 3 + u * u * 34 - Math.sin(u * 3.14) * 40, 0, k * 0.05 + (kn ? Math.sin(t * 37) * 0.016 : 0) + u * 1.15); continue;
+        const kn = d.done ? 0 : Math.max(0, Math.sin(t * 9)) * (Math.sin(t * 1.7) > 0.1 ? 3 : 0); if (d.done) { this.glow(d.x, d.y - 34, 60, this.GHOST, 0.45); Lumen.lamp(d.x, d.y - 40, 160, this.GHOST, 0.8); } this.put('sarco', d.x, d.y); const u = d.done ? Math.min(1, d.done * 2.4) : 0; this.put('lid', d.x + k * 26 * (1 - u) + u * 52 + sh, d.y - 33 - kn - k * 3 * (1 - u) - u * 25 - Math.sin(u * 3.14) * 40, 0, k * 0.05 * (1 - u) + (kn ? Math.sin(t * 37) * 0.016 : 0) + u * 1.02); continue; // (it ends up leaning on the box)
       }
       if (d.done) { this.put('hole', d.x, d.y); continue; }
       const h = 1 - k * 0.72, wig = on ? 0 : Math.max(0, Math.sin(t * 2.3 + d.x)) * Math.sin(t * 21) * 0.08, A = GBHart; ctx.save(); ctx.translate(d.x + sh, d.y); // what sticks out
@@ -291,9 +293,11 @@ Object.assign(GBHset, {
 Object.assign(MODES.bonehunt, {
   dress(st) { GBHset.dress(st); },
   backdrop() {
-    const st = G.mst, S = GBHset, v = st.v, t = G.clock, was = G.camX, rows = G.level.rows; v.dt = clamp(t - v.t, 0, 0.1); v.t = t; const want = S.place(st); if (want !== v.now) { if (v.fresh === undefined) { v.was = v.now = want; } else { v.was = v.now; v.now = want; v.bk = 0; } } v.fresh = false; v.bk = Math.min(1, v.bk + v.dt / 0.9);
-    const V = Cam.view(), h = S.hall, q = [h[0], h[1], h[2], h[3]].map((n, i) => (i % 2 ? Cam.sy(n) : Cam.sx(n))), inside = q[0] < W && q[2] > 0 && q[1] < H, open = !inside || V.y < 28 * T || V.x + V.w > 253 * T || V.x < 206 * T, draw = (n, a) => { ctx.globalAlpha = a; G.level.rows = S.rows[n]; Backdrop.draw(n); ctx.globalAlpha = 1; };
-    G.camX = (was || 0) + st.scroll; if (open) { if (v.bk < 1) draw(v.was, 1); draw(v.now, v.bk * v.bk * (3 - 2 * v.bk)); } if (inside) { ctx.save(); ctx.beginPath(); ctx.rect(q[0], q[1], q[2] - q[0], H + 10 - q[1]); ctx.clip(); draw('gbcrypt', 1); ctx.restore(); }
+    const st = G.mst, S = GBHset, v = st.v, t = G.clock, was = G.camX, rows = G.level.rows; v.dt = clamp(t - v.t, 0, 0.1); v.t = t; let want = S.place(st); const L = G.level.def.scenes, from = L.indexOf(v.now);
+    if (v.fresh === undefined) v.was = v.now = want; else if (want !== v.now && v.bk >= 1 && (L.indexOf(want) > from || S.place(st, 4) !== v.now)) { v.back = L.indexOf(want) < from; v.was = v.now; v.now = want; v.bk = 0; } // (going back: four columns later, so that it never flutters)
+    v.fresh = false; v.bk = Math.min(1, v.bk + v.dt / 1.3);
+    const V = Cam.view(), h = S.hall, q = [h[0], h[1], h[2], h[3]].map((n, i) => (i % 2 ? Cam.sy(n) : Cam.sx(n))), inside = q[0] < W && q[2] > 0 && q[1] < H, open = !inside || V.y < 28 * T || V.x + V.w > 253 * T || V.x < 206 * T, draw = n => { G.level.rows = S.rows[n]; Backdrop.draw(n); };
+    G.camX = (was || 0) + st.scroll; if (open) S.openAir(st); if (inside) { ctx.save(); ctx.beginPath(); ctx.rect(q[0], q[1], q[2] - q[0], H + 10 - q[1]); ctx.clip(); draw('gbcrypt'); ctx.restore(); }
     G.level.rows = rows; G.camX = was; const deep = Math.max(...G.players.map(p => (p.x > 205 * T && p.x < 262 * T ? (p.y / T - 26) / 5 : 0))); v.deep = approach(v.deep || 0, clamp(deep, 0, 1), v.dt * 1.6); Lumen.look(GBHlight.mix(GBHlight.mix(GBHlight[v.was], GBHlight[v.now], v.bk), GBHlight.gbcrypt, v.deep)); return true;
   },
   back() { Props.draw('back'); const st = G.mst, t = G.clock; for (const [x, y, k] of st.straws) if (Cam.see(x, y - 60, 90)) SPOOK.patch.straw(x, y, { seed: k, s: 1.06 }); for (const [x, y, s] of st.flames) if (Cam.see(x, y, 20)) SPOOK.flame(ctx, x, y, s, t + x); },
@@ -303,14 +307,15 @@ Object.assign(MODES.bonehunt, {
     for (let t = 0; t < 1; t += 0.05) SPOOK.patch.bat(0, 0, 16, t); ctx.globalAlpha = was;
   },
   draw() {
-    const st = G.mst, S = GBHset, V = Cam.view(); if (V.y < 24 && V.x > 300 * T) { const rows = G.level.rows, was = G.camX; ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ctx.beginPath(); ctx.rect(0, 0, W, Cam.sy(26)); ctx.clip(); G.level.rows = S.rows[st.v.now]; G.camX = (was || 0) + st.scroll; Backdrop.draw(st.v.now); G.level.rows = rows; G.camX = was; ctx.restore(); }
+    const st = G.mst, S = GBHset, V = Cam.view(); // (the pen line along the world's upper edge: sky over it, down to a whole pixel or a hairline shows)
+    if (V.y < 4 && V.x > 300 * T) { const was = G.camX, px = canvas.height / H; ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ctx.beginPath(); ctx.rect(0, 0, W, Math.ceil(Cam.sy(5) * px) / px); ctx.clip(); G.camX = (was || 0) + st.scroll; S.openAir(st); G.camX = was; ctx.restore(); }
     S.mute(st); for (const [x, y, r, col, k] of st.lamps) if (Cam.see(x, y, r + 40)) Lumen.lamp(x, y, r, col, k);
     S.train(st); S.concert(st); S.tower(st); S.way(st); S.giant(st); S.hush(st); S.fan(st); S.stones(st); S.lifts(st); S.gates(st); S.planks(st); S.bars(st); S.slab(st); Props.draw('mid'); S.horns(st); S.mounds(st); S.drums(st); S.band(st); S.dog(st); S.rolls(st); S.bats(st); Pickups.draw();
   },
   drawTop() {
     const st = G.mst, S = GBHset, v = st.v; S.deeps(st); S.below(st); S.silence(st); S.notes(st); S.tools(st); Props.draw('front');
     ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); const look = st.hush.on ? st.sh.look : 0; if (look > 0.3) { ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = 'rgba(128,128,128,' + (look - 0.3) * 1.1 + ')'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
-    if (v.bk > 0.5 && !(v.deep > 0.3) && v.now !== 'gbsky') { const rows = G.level.rows, was = G.camX; G.level.rows = S.rows[v.now]; G.camX = (was || 0) + st.scroll; ctx.globalAlpha = (v.bk - 0.5) * 2; for (const q of Backdrop.get(v.now).front) Backdrop.strip(q); G.level.rows = rows; G.camX = was; } ctx.restore();
+    const near = v.bk < 0.5 ? v.was : v.now; if (!(v.deep > 0.3) && near !== 'gbsky') { const rows = G.level.rows, was = G.camX; G.level.rows = S.rows[near]; G.camX = (was || 0) + st.scroll; ctx.globalAlpha = Math.abs(v.bk - 0.5) * 2; for (const q of Backdrop.get(near).front) Backdrop.strip(q); G.level.rows = rows; G.camX = was; } ctx.restore();
   },
   hud() {
     const st = G.mst, D = GBH, ps = G.players, H = HUD; H.count(0, c => { c.save(); c.scale(0.86, 0.86); PICKUP_ART.gbbone(c, 0); c.restore(); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return; const g = st.g, b = st.bell, sh = st.show;

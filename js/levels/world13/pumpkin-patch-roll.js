@@ -294,13 +294,20 @@
     for (const n of [i1 + 1, i1 + 2]) if (i1 >= i0 && n * w < b && !Lens._pics.has('pp' + key + n) && didAt !== G.clock) { didAt = G.clock; ctx.save(); ctx.globalAlpha = 0; one(n); ctx.restore(); }
   }
   function layer(q, key, qy) { Lens.layer(q.p, 0, 0, v => { for (let n = Math.floor(v.x / q.len); n * q.len < v.x + v.w; n++) Lens.strip('pp' + key, n * q.len, 0, 900, q.len, q.len / 5, q.paint, { top: -160, k: 0.9 }); }, qy); }
-  function backdrop(st) {
-    const [a, b, m] = zone(st.state === 'moon' || st.state === 'end' ? 33000 : st.x), t = st.clock, two = fn => { fn(a); if (m > 0) { ctx.save(); ctx.globalAlpha *= ease(m); fn(b); ctx.restore(); } }; let dx = 0, dy = 0; if (st.state === 'moon' || st.state === 'end') { dx = 0; dy = st.state === 'end' ? 40 * ease(L01(st.sT)) : 0; }
-    two(k => put('sky' + k, dx, dy - 20, [-60, -60, 1020, 640], c => A().sky(c, k), 1)); for (let i = 0; i < 5; i++) { const s = 0.5 + (i * 37 % 10) / 14, x = ((i * 290 + t * (5 + i) - st.x * 0.018) % 1400 + 1400) % 1400 - 220; two(k => { if (k !== 2) { ctx.save(); ctx.globalAlpha *= 0.85; at(x, 110 + (i * 67) % 160, () => put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1), 0, s); ctx.restore(); } }); }
+  // one place's sky, clouds and hills. Where two meet, the next one sweeps in from the right
+  function country(st, k, dy) {
+    const t = st.clock; put('sky' + k, 0, dy - 20, [-60, -60, 1020, 640], c => A().sky(c, k), 1);
+    if (k !== 2) for (let i = 0; i < 5; i++) { const s = 0.5 + (i * 37 % 10) / 14, x = ((i * 290 + t * (5 + i) - st.x * 0.018) % 1400 + 1400) % 1400 - 220; ctx.save(); ctx.globalAlpha *= 0.85; at(x, 110 + (i * 67) % 160, () => put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1), 0, s); ctx.restore(); }
     if (st.fw) for (const f of st.fw) firework(f);
+    if (st.x > WEDGE + 700 && st.x < LOG - 700) return;
+    layer(A().far[k], 'far' + k, 0.02); layer(A().mid[k], 'mid' + k, 0.05); layer(A().near[k], 'near' + k, 0.1);
+  }
+  const MIST = [[176, 128, 98], [190, 164, 116], [120, 142, 112], [120, 124, 148], [170, 122, 92]];
+  function backdrop(st) {
+    const end = st.state === 'moon' || st.state === 'end', [a, b, m] = zone(end ? 33000 : st.x), dy = st.state === 'end' ? 40 * ease(L01(st.sT)) : 0;
+    if (m > 0) HOLLOW.sweep(() => country(st, a, dy), () => country(st, b, dy), m); else country(st, a, dy);
     if (st.x > WEDGE + 700 && st.x < LOG - 700) return true;
-    two(k => layer(A().far[k], 'far' + k, 0.02)); two(k => layer(A().mid[k], 'mid' + k, 0.05)); two(k => layer(A().near[k], 'near' + k, 0.1));
-    const mist = [[176, 128, 98], [190, 164, 116], [120, 142, 112], [120, 124, 148], [170, 122, 92]][m > 0.5 ? b : a]; const g = ctx.createLinearGradient(0, 250, 0, H); g.addColorStop(0, 'rgba(' + mist + ',0)'); g.addColorStop(1, 'rgba(' + mist + ',0.34)'); ctx.fillStyle = g; ctx.fillRect(0, 250, W, H - 250); return true;
+    const mist = MIST[a].map((v, i) => Math.round(mix(v, MIST[b][i], m))), g = ctx.createLinearGradient(0, 250, 0, H); g.addColorStop(0, 'rgba(' + mist + ',0)'); g.addColorStop(1, 'rgba(' + mist + ',0.34)'); ctx.fillStyle = g; ctx.fillRect(0, 250, W, H - 250); return true;
   }
   function firework(f) {
     const u = f.t / 1.6, r = 118 * f.s * (1 - Math.pow(1 - Math.min(1, u * 1.25), 3)), al = u < 0.55 ? 1 : 1 - (u - 0.55) / 0.45, n = 30; ctx.save(); ctx.globalAlpha *= al; if (u < 0.3) { ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 190 * f.s); g.addColorStop(0, 'rgba(255,220,170,' + (0.4 * (1 - u / 0.3)).toFixed(2) + ')'); g.addColorStop(1, 'rgba(255,200,140,0)'); ctx.fillStyle = g; ctx.fillRect(f.x - 200, f.y - 200, 400, 400); ctx.globalCompositeOperation = 'source-over'; }

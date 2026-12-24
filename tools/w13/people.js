@@ -11,6 +11,8 @@
 //   chaos    presses anything for some seconds, then plays again     lost   runs about, a long way in either direction
 //   tail     goes and stands where the computer is                   lead   runs ahead, then stands there and waits
 //   mash     plays, but hammers on both buttons all the time    hold     plays, but keeps one more key down for 11 s at a time
+//   post     walks up to the computer and stands there like a post for 10 to 25 s        late   sees everything 0.5 to 0.75 s late
+//   key      leans on one single key for 6 to 16 s and does nothing else
 //   reader   knows nothing and does only what the button prompts on the screen say (13-1, 13-3)
 // A run is good when the level ends, no script error is logged, nobody stands still for longer than --quiet seconds (25) while
 // the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s,
@@ -21,7 +23,7 @@
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const code = process.argv.slice(2).find(a => !a.startsWith('--')) || '13-1', runs = +opt('runs', 10), seed0 = +opt('seed', 1), who = opt('who', 'both'), shots = opt('shots', ''), every = +opt('every', 6);
-const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'reader'] : ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold'], styles = opt('styles', ALL.join()).split(',');
+const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'post', 'late', 'key', 'reader'] : ['good', 'slow', 'wander', 'rush', 'away', 'kid', 'chaos', 'lost', 'tail', 'lead', 'mash', 'hold', 'post', 'late', 'key'], styles = opt('styles', ALL.join()).split(',');
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 960, height: 540 } }), errs = []; let bad = 0;
@@ -33,7 +35,7 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
     await p.evaluate(({ code, seed, H, style, skill, from }) => {
       const P = window.__pipbo, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = window.R = { i, H, style, t: 0, quiet: 0, worst: 0, worstAt: '', wall: 0, turns: [], said: {}, fell: {}, prompts: [], lag: [], notes: [], log: [], S: {}, best: -1e9 };
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; window.__seed(seed * 7919 + 13); window.__in = true; G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.cfg.skill = skill; CPU.skillOf = [null, null]; G.cpuOn = [H === 1, H === 0]; delete G.results[i]; P.loadLevel(i); if (from) new Function('st', 'G', from)(G.mst, G);
-      const d = (a, b) => a + (b - a) * Math.random(), sets = { good: [0.05, 0.12, 0.04], slow: [0.24, 0.4, 0.12], wander: [0.1, 0.22, 0.1], rush: [0.04, 0.1, 0.06], away: [0.1, 0.2, 0.06], kid: [0.12, 0.3, 0.22], reader: [0.2, 0.36, 0.04] }[style] || [0.08, 0.2, 0.06];
+      const d = (a, b) => a + (b - a) * Math.random(), sets = { good: [0.05, 0.12, 0.04], slow: [0.24, 0.4, 0.12], wander: [0.1, 0.22, 0.1], rush: [0.04, 0.1, 0.06], away: [0.1, 0.2, 0.06], kid: [0.12, 0.3, 0.22], late: [0.5, 0.75, 0.08], reader: [0.2, 0.36, 0.04] }[style] || [0.08, 0.2, 0.06];
       R.late = d(sets[0], sets[1]); R.miss = sets[2]; R.pauseIn = d(4, 12); R.pause = 0; R.strollIn = d(3, 9); R.stroll = 0; R.pair = Math.random() < 0.5; R.press = { jump: 0, act: 0 }; R.drop = {}; R.want = {}; R.foolIn = d(2, 8); R.fool = 0;
       const brain = cpuBrainFor(G.level.def); if (brain.reset) brain.reset(R.S, G.players[H], cpuInfo(G.players[H]));
       // the prompts on the screen, for the one who reads them
@@ -61,15 +63,17 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
         if (style === 'rush' && !calm && !out.left && R.pause <= 0 && !th.down) { out.right = true; if (Math.random() < dt * 0.5) out.jump = true; }
         if (style === 'kid' && !calm && Math.random() < dt * 1.2) out[Math.random() < 0.5 ? 'jump' : 'act'] = true;
         // the ones who fool about: some seconds of it, then they play again
-        if (['chaos', 'lost', 'tail', 'lead'].includes(style) && !calm) {
-          if ((R.foolIn -= dt) <= 0) { R.fool = R.foolT = d(3, 9); R.foolIn = R.fool + d(3, 8); R.dice = 0; }
+        if (['chaos', 'lost', 'tail', 'lead', 'post', 'key'].includes(style) && (!calm || R.fool > 0 && style === 'key')) {
+          if ((R.foolIn -= dt) <= 0) { R.fool = R.foolT = style === 'key' ? d(6, 16) : style === 'post' ? d(1, 2.5) : d(3, 9); R.foolIn = R.fool + d(3, 8); R.dice = 0; R.only = ['right', 'left', 'jump', 'act', 'down', 'right'][Math.floor(Math.random() * 6)]; if (style === 'post') R.postIn = R.fool; }
           if (R.fool > 0) {
             R.fool -= dt; const at = q => { const st = G.mst; return code === '13-3' && st.h ? st.h[q.id] : code === '13-4' && st.R && st.R[q.id] ? st.R[q.id] : q; }, me = at(p), it = at(o), y = Math.random();
-            if (style === 'tail') out = { left: it.x < me.x - 5, right: it.x > me.x + 5, up: it.y < me.y - 8, down: it.y > me.y + 8, jump: it.y < me.y - 26 && y < dt * 30 || !!p.input.jump && y < 0.96, act: y > 1 - dt };
+            if (style === 'key') out = { [R.only]: true };
+            else if (style === 'tail' || style === 'post') out = { left: it.x < me.x - 5, right: it.x > me.x + 5, up: it.y < me.y - 8, down: it.y > me.y + 8, jump: it.y < me.y - 26 && y < dt * 30 || !!p.input.jump && y < 0.96, act: y > 1 - dt };
             else if (style === 'lead') out = R.fool > R.foolT * 0.45 ? { right: true, jump: y < dt * 2 || !!p.input.jump && y < 0.94 } : {};
             else { if ((R.dice -= dt) <= 0) { const q = () => Math.random(), one = q() < 0.5; R.dice = style === 'lost' ? d(0.8, 3.5) : d(0.12, 1.1); R.throw = style === 'lost' ? { left: one, right: !one } : { left: q() < 0.35, right: q() < 0.45, up: q() < 0.2, down: q() < 0.2, jump: q() < 0.4, act: q() < 0.4 }; } out = Object.assign({}, R.throw); if (style === 'lost') out.jump = y < dt * 2 || !!p.input.jump && y < 0.94; }
           }
         }
+        if (R.postIn > 0 && (R.postIn -= dt) <= 0) { R.pause = d(10, 25); R.pauseIn = 999; R.foolIn = R.pause + d(3, 8); }
         if (style === 'hold' && !calm && R.t % 14 > 3) out[['jump', 'act', 'right', 'down'][Math.floor(R.t / 14 + seed) % 4]] = true;
         if (style === 'mash' && !calm) { const u = (R.t * 4.3) % 2; if (u < 0.5) out.jump = true; else if (u > 1 && u < 1.5) out.act = true; }
         // a person presses a button at most four or five times a second, and misses now and then
@@ -87,7 +91,8 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
             const st = G.mst, h = G.players[H]; let q = null; if (code === '13-3' && st.h) q = [Lens.sx(st.h[H].x), Lens.sy(st.h[H].y - 30)]; else if (code === '13-4' && st.R && st.R[H]) q = [Cam.sx(st.R[H].x), Cam.sy(st.R[H].y)]; else if (code === '13-2' && h.alive && h.grounded) q = [Cam.sx(h.x + h.w / 2), Cam.sy(h.y + h.h / 2)];
             R.off = q && !busy && (q[0] < 0 || q[0] > 960 || q[1] < 0 || q[1] > 540) ? (R.off || 0) + P.DT : 0; const far = code === '13-2' ? 2.5 : 1.2; if (R.off > far && R.off - P.DT <= far) R.notes.push('the person was out of the picture at ' + w + ', ' + Math.round(R.t) + ' s: ' + q.map(Math.round) + (st.h ? ' of ' + st.h.map(k => [k.x | 0, k.y | 0, k.boo > 0 ? 'Boo' : '']).join(' / ') + ', the picture at ' + [Lens.x | 0, Lens.y | 0, Lens.zz.toFixed(2)] : ''));
           }
-          const l = c.input, dir = (l.right ? 1 : 0) - (l.left ? 1 : 0); if (dir && dir !== R.dir) { const g = code === '13-2' ? c.grounded : true; R.dir = dir; if (g || (R.airT = (R.airT || 0) + 1) % 2) R.turns.push([R.t, c.x]); }   // (steering in the air to land on something small counts half) while (R.turns.length && R.turns[0][0] < R.t - 2) R.turns.shift(); if (R.turns.length > 10 && !(R.noteT > R.t)) { R.noteT = R.t + 5; R.notes.push('turned ' + R.turns.length + ' times in 2 s at ' + w + ', ' + Math.round(R.t) + ' s: ' + R.turns.map(q => (q[0] % 100).toFixed(2) + '@' + Math.round(q[1])).join(' ')); }
+          const l = c.input, dir = (l.right ? 1 : 0) - (l.left ? 1 : 0); if (dir && dir !== R.dir) { const g = code === '13-2' ? c.grounded : true; R.dir = dir; if (g || (R.airT = (R.airT || 0) + 1) % 2) R.turns.push([R.t, c.x]); }   // (steering in the air to land on something small counts half)
+          while (R.turns.length && R.turns[0][0] < R.t - 2) R.turns.shift(); if (R.turns.length > 10 && !(R.noteT > R.t)) { R.noteT = R.t + 5; R.notes.push('turned ' + R.turns.length + ' times in 2 s at ' + w + ', ' + Math.round(R.t) + ' s: ' + R.turns.map(q => (q[0] % 100).toFixed(2) + '@' + Math.round(q[1])).join(' ')); }
           if (code === '13-2') { if (dir && Math.abs(c.vx) < 8 && c.alive && !busy) R.wall += P.DT; else R.wall = 0; if (R.wall > 4 && R.wall - P.DT <= 4) R.notes.push('ran against something for 4 s at ' + Math.round(c.x) + ',' + Math.round(c.y) + ', ' + Math.round(R.t) + ' s'); }
           G.players.forEach((q, k) => { const up = code === '13-3' && G.mst.h ? !(G.mst.h[k].boo > 0) : q.alive; if (!up && R['up' + k] !== false) { const key = (k === H ? 'person ' : 'computer ') + (code === '13-3' && G.mst.h ? 'way ' + G.mst.h[k].i : Math.round(q.x / P.T / 5) * 5); R.fell[key] = (R.fell[key] || 0) + 1; } R['up' + k] = up; });
           if (draw && n % 2) { const d2 = P.DT * 2; updateParticles(d2); G.shake = Math.max(0, G.shake - d2); for (const q of G.players) { q.sx += (1 - q.sx) * d2 * 12; q.sy += (1 - q.sy) * d2 * 12; } }   // (what the game's own frame does beside the steps)

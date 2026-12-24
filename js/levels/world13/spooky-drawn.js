@@ -12,6 +12,8 @@
      HOLLOW.trunk(...)               a big old tree trunk that goes up out of the picture
      HOLLOW.moon(c, x, y, r, col)    a moon with its seas and craters
      HOLLOW.masonry, HOLLOW.planks   a wall, floorboards: painted in pieces that fit together
+     HOLLOW.sweep(from, to, u, back)   one far country in the place of another: the new one comes in from the right (back: from the
+                                     left), never both on top of each other. from, to: functions that draw them, u = how far (0 .. 1)
    The second half gives SPOOK's painters (pumpkins, houses, trees, stones, ghosts, ...) their hand-drawn versions. */
 'use strict';
 
@@ -227,6 +229,17 @@ const HOLLOW = (() => {
       for (let i = 0; i < o.n; i++) { const x = (i + R(0.1, 0.9)) / o.n * w, hh = R(o.h[0], o.h[1]), ww = hh * R(0.5, 0.8), col = T(R.pick(o.cols)), q = R(), lean = R(-6, 6), sd = R.int(1, 999); p(x, ww + 20, X => { const y = f(x) + 14; H.far(c, X, y, ww, hh, lean, col, sd, { tower: q < 0.24, lit: (o.lit || 50) / 100, win: o.win && T(o.win) }); }); }
     },
   });
+  // only the strip where the two countries meet is drawn twice: there the old one, on a sheet of its own, thins out sideways
+  let veil = null, veilPen = null; KEPT.push(() => { if (veil) { Pictures.free(veil); veil = null; } });
+  H.sweep = (from, to, u, back) => {
+    const S = 340, HH = canvas.height / canvas.width * W, k = canvas.width / W, snap = x => Math.round(x * k) / k, x0 = snap(back ? u * (W + S) - S : W - u * (W + S)), x1 = snap(x0 + S);
+    const side = (a, b, fn) => { a = Math.max(-20, a); b = Math.min(W + 20, b); if (b <= a) return; ctx.save(); ctx.beginPath(); ctx.rect(a, -20, b - a, HH + 40); ctx.clip(); fn(); ctx.restore(); };
+    if (back) { side(x1 - 6, W + 20, from); side(-20, x1 - 3, to); } else { side(-20, x0 + 6, from); side(x0 + 3, W + 20, to); } // (a little over each other: no hairline where they meet)
+    const w = Math.round((x1 - x0) * k), h = Math.ceil(HH * k); if (!veil || veil.width !== w || veil.height !== h) { veil = veil || document.createElement('canvas'); veil.width = w; veil.height = h; veilPen = Pictures.tend(veil.getContext('2d')); }
+    const g = veilPen, was = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = was.imageSmoothingQuality; g.save(); ctx = g; try { from(); } finally { ctx = was; g.restore(); }
+    const l = g.createLinearGradient(back ? w : 0, 0, back ? 0 : w, 0); for (let i = 0; i <= 8; i++) { const v = i / 8; l.addColorStop(v, 'rgba(0,0,0,' + (1 - v * v * (3 - 2 * v)) + ')'); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.fillStyle = l; g.fillRect(0, 0, w, h); ctx.drawImage(veil, x0, 0, w / k, h / k);
+  };
   const i0 = dx => Math.round(dx * 50) + 60;
   // one far-off house: a wall, a hat of a roof, a chimney, some windows. Quick, for skylines
   H.far = (c, x, y, w, h, lean, col, seed = 1, o = {}) => {

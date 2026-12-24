@@ -412,7 +412,7 @@ MODES.bonehunt = {
     const g = st.g; Cam.shot = null;
     if (st.ph === 'rise') Cam.shot = { x: g.x - 380, y: Math.min(g.y - 170, D.gy - 330), w: 760, h: 428, t: 9 };
     else if (st.ph === 'stride') Cam.shot = { x: g.x - 350, y: g.y - 178, w: 800, h: 450, t: 9 };
-    else if (st.ph === 'tower' || st.ph === 'midnight') Cam.shot = { x: D.tower.x - 235, y: 10, w: 760, h: 428, t: 9 };
+    else if (st.ph === 'tower' || st.ph === 'midnight') Cam.shot = { x: Math.min(D.tower.x - 235, ...ps.filter(p => p.alive).map(p => Math.max(D.tower.x - 330, GBHu.cx(p) - 70))), y: 10, w: 760, h: 428, t: 9 };   // (and so does whoever stays on his shoulder)
     else if (st.ph === 'board') Cam.shot = { x: Math.min(D.tower.x + 20, Math.max(D.tower.x - 235, Math.min(...ps.map(p => p.alive ? GBHu.cx(p) - 90 : D.tower.x + 20)))), y: 10, w: 760, h: 428, t: 9 };   // (whoever is still on the giant's head stays in the picture)
     else if (st.ph === 'show' || st.ph === 'bow') Cam.shot = { x: D.stage.x - 130, y: -8, w: 720, h: 405, t: 9 };
   },

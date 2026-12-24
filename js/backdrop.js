@@ -59,9 +59,10 @@ const Backdrop = {
   parts(b, S, sc) {
     const parts = [{ id: 'sky', make: () => this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), set: cv => { b.sky = cv; }, rest: true }], none = b.sky = Quill.none;
     if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21), n = q.n || 6; for (let i = 0; i < n; i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62, o = { x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: none }; b.clouds.push(o); parts.push({ id: 'cloud' + i, make: () => this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)), set: cv => { o.cv = cv; }, rest: i === n - 1 }); } }
+    // (a copy past the strip's end is the same drawing moved over: clouds and leaves get their ragged shape from where they are)
     const mk = (L, i, w) => {
       const up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;
-      let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); const R = Brush.rng(101 + i * 37); L.paint(c, w, H, R, (x, half, fn) => Brush.wrap(w, x, half, fn, R)); });
+      let cv = this.pic(w, H + up, res, c => { if (up) c.translate(0, up); const R = Brush.rng(101 + i * 37); L.paint(c, w, H, R, (x, half, fn) => Brush.wrap(w, x, half, X => { if (X === x) return fn(x); c.save(); c.translate(X - x, 0); fn(x); c.restore(); }, R)); });
       if (L.blur) cv = Brush.blur(cv, L.blur * res);
       return cv;
     };

@@ -85,7 +85,7 @@ Backdrop.scene('gbgate', {
 
 /* ---------- 2 corn, scarecrows and a windmill at dusk ---------- */
 Backdrop.scene('gblane', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#1b2834'], [0.34, '#3c545c'], [0.62, '#8a9484'], [0.82, '#d8c898'], [1, '#f0c888']], { stars: 150, seed: 37, streaks: 6 }); c.save(); c.beginPath(); c.rect(0, 0, w, h); c.arc(758, 122, 25, 0, 6.3); c.clip('evenodd'); c.fillStyle = '#fff2cc'; c.beginPath(); c.arc(770, 130, 27, 0, 6.3); c.fill(); c.restore(); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#1b2834'], [0.34, '#3c545c'], [0.62, '#8a9484'], [0.82, '#d8c898'], [1, '#f0c888']], { stars: 150, moon: [634, 252, 60, '#ffe9bc'], seed: 37, streaks: 6 }); },
   clouds: { n: 5, y: [110, 290], w: [90, 230], pal: { lite: '#dcd0ac', mid: '#8f9488', dark: '#4e5a5c' }, speed: 6, par: 0.03, seed: 9 },
   layers: [
     { par: 0.06, w: 1.6, blur: 0.7, tall: 40, paint(c, w, h, R, p) { Brush.range(c, w, h, { base: 408, amp: 58, n: 9, col: '#69767a', lite: '#97a090', dark: '#4e5c60', haze: '#cfc8a0', seed: 41 }); const f = Brush.ridge(8, w, 416, 14, 3); for (let i = 0; i < 40; i++) { const x = R(0, w); p(x, 30, X => Brush.tree(c, X, f(x) + 8, R(22, 40), { leaf: '#667058', trunk: '#4a4a42' }, i, i % 3 ? 'poplar' : 'oak')); } Brush.hill(c, w, h, f, { top: '#7c8260', bot: '#96905f', rim: '#dcd4a0', tex: 'field', seed: 3 }); } },
@@ -104,7 +104,7 @@ Backdrop.scene('gblane', {
 
 /* ---------- 3 willows and wisps under a low moon ---------- */
 Backdrop.scene('gbmarsh', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#152228'], [0.32, '#2e4444'], [0.62, '#64806e'], [0.84, '#aab488'], [1, '#dcd6a4']], { stars: 80, moon: [300, 262, 62, '#f2e8c0'], seed: 43, streaks: 3 }); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#152228'], [0.32, '#2e4444'], [0.62, '#64806e'], [0.84, '#aab488'], [1, '#dcd6a4']], { stars: 80, moon: [634, 252, 60, '#f2e8c0'], seed: 43, streaks: 3 }); },
   clouds: { n: 4, y: [90, 200], w: [110, 260], pal: { lite: '#b4b898', mid: '#6c7a6a', dark: '#38463f' }, speed: 4, par: 0.03, seed: 13 },
   layers: [
     { par: 0.07, w: 1.6, blur: 1, tall: 60, paint(c, w, h, R, p) { const f = Brush.ridge(12, w, 410, 12, 3); for (let i = 0; i < 26; i++) { const x = (i + R(0, 0.9)) / 26 * w; p(x, 60, X => (i % 4 ? Brush.tree(c, X, f(x) + 8, R(46, 100), { leaf: '#667e68', trunk: '#525e50' }, i, 'pine') : SPOOK.tree(c, X, f(x) + 8, R(90, 130), i, { col: '#5c6a5c' }))); } Brush.hill(c, w, h, f, { top: '#7a8c6a', bot: '#a0a87c', rim: '#d8dcac', seed: 2 }); const g = c.createLinearGradient(0, 440, 0, 540); g.addColorStop(0, '#a8b088'); g.addColorStop(1, '#6a7c66'); c.fillStyle = g; c.fillRect(0, 436, w, 110); for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(240,255,210,' + R(0.15, 0.5) + ')'; c.fillRect(R(0, w), R(438, 536), R(20, 90), 1.6); } } },
@@ -122,7 +122,7 @@ Backdrop.scene('gbmarsh', {
 
 /* ---------- 4 clipped hedges, marble angels, roses ---------- */
 Backdrop.scene('gbgarden', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#18222e'], [0.32, '#3c4e5c'], [0.62, '#80908f'], [0.84, '#c4bca4'], [1, '#ecd8b0']], { stars: 170, moon: [700, 116, 50, '#fff6e2'], seed: 47, streaks: 5 }); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#18222e'], [0.32, '#3c4e5c'], [0.62, '#80908f'], [0.84, '#c4bca4'], [1, '#ecd8b0']], { stars: 170, moon: [634, 252, 60, '#fff6e2'], seed: 47, streaks: 5 }); },
   clouds: { n: 5, y: [170, 330], w: [100, 250], pal: { lite: '#dcd6c4', mid: '#949c9a', dark: '#566268' }, speed: 5, par: 0.03, seed: 17 },
   layers: [
     { par: 0.06, w: 1.6, blur: 0.8, tall: 80, paint(c, w, h, R, p) { const f = Brush.ridge(14, w, 408, 16, 3); p(w * 0.5, 240, X => { for (const e of [-1, 1]) { GBHsky.church(c, X + e * 130, f(w * 0.5) + 10, 92, '#8a8c84', '#ffe6b0'); } GBHsky.tomb(c, X, f(w * 0.5) + 10, 190, '#98988c', 3, { lit: '#ffe6b0' }); }); for (let i = 0; i < 34; i++) { const x = R(0, w); if (Math.abs(x - w * 0.5) < 190) continue; p(x, 30, X => Brush.tree(c, X, f(x) + 8, R(50, 96), { leaf: '#75866e', trunk: '#5a6256' }, i, 'poplar')); } Brush.hill(c, w, h, f, { top: '#8a9678', bot: '#aeb094', rim: '#ece4c8', seed: 4 }); } },
@@ -173,7 +173,7 @@ Backdrop.scene('gbcrypt', {
 
 /* ---------- 6 the valley of a thousand crosses ---------- */
 Backdrop.scene('gbvalley', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#121b28'], [0.36, '#2e4252'], [0.68, '#6a8088'], [1, '#c8ccb8']], { stars: 170, moon: [610, 214, 142, '#fff0cc'], seed: 53, streaks: 7 }); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#121b28'], [0.36, '#2e4252'], [0.68, '#6a8088'], [1, '#c8ccb8']], { stars: 170, moon: [634, 214, 142, '#fff0cc'], seed: 53, streaks: 7 }); },
   clouds: { n: 5, y: [120, 350], w: [130, 300], pal: { lite: '#c4c6b8', mid: '#7c8a90', dark: '#465560' }, speed: 7, par: 0.03, seed: 23 },
   layers: [
     { par: 0.06, w: 1.6, blur: 0.8, tall: 60, paint(c, w, h, R, p) { Brush.range(c, w, h, { base: 420, amp: 130, n: 7, col: '#667884', lite: '#9aa8a8', dark: '#4a5c68', haze: '#b8c0b4', snow: '#eceada', seed: 57 }); const f = Brush.ridge(4, w, 430, 16, 3); p(w * 0.22, 200, X => GBHsky.keep(c, X, f(w * 0.22) - 62, 150, '#5f6c74', '#ffe6a0', 3, 80)); Brush.hill(c, w, h, f, { top: '#71828a', bot: '#a0aca4', rim: '#e0e2d0', seed: 5 }); } },
@@ -186,7 +186,7 @@ Backdrop.scene('gbvalley', {
 
 /* ---------- 7 the sea of clouds ---------- */
 Backdrop.scene('gbsky', {
-  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#0e1624'], [0.4, '#2a3e52'], [0.72, '#6a8088'], [1, '#ccd0b8']], { stars: 300, moon: [690, 170, 112, '#f4ffe8'], seed: 61, streaks: 10 }); },
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#0e1624'], [0.4, '#2a3e52'], [0.72, '#6a8088'], [1, '#ccd0b8']], { stars: 300, moon: [634, 214, 142, '#f4ffe8'], seed: 61, streaks: 10 }); },
   layers: [
     { par: 0.05, w: 1.6, blur: 1, tall: 120, paint(c, w, h, R, p) { for (let i = 0; i < 9; i++) { const x = (i + R(0, 0.9)) / 9 * w; p(x, 300, X => Brush.cloud(c, X, R(440, 480), R(260, 460), { lite: '#bcc4bc', mid: '#8a9aa0', dark: '#5c707c' }, i + 3)); } c.fillStyle = '#80929a'; c.fillRect(0, 470, w, 80); } },
     { par: 0.12, w: 1.7, blur: 0.4, tall: 160, paint(c, w, h, R, p) { for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) / 4 * w; p(x, 170, X => { if (i % 2) GBHsky.church(c, X, 480, 150, '#6a7a82', '#ffeaa8'); else GBHsky.keep(c, X, 484, 200, '#647680', '#ffeaa8', i + 5); }); } for (let i = 0; i < 10; i++) { const x = (i + R(0, 0.9)) / 10 * w; p(x, 300, X => Brush.cloud(c, X, R(486, 520), R(260, 440), { lite: '#ced2c4', mid: '#8a9a9e', dark: '#54687a' }, i + 13)); } c.fillStyle = '#75888f'; c.fillRect(0, 508, w, 40); } },
