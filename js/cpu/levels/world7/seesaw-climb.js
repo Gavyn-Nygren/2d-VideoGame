@@ -87,7 +87,9 @@
   function hall(st, p, o, dt, info, them) {
     const M = G.mst, b = M.b4, x = cpuCx(p), out = {}, col = s => b.x + s * (b.half - 22), all = M.bells.every(q => q.rung);
     if (M.gb.state === 'fall' || M.gb.state === 'done') return M.glass || p.y < 14 * T ? air(p, (45.4 + p.id * 1.2) * T, 8) : {};
-    if (all) { const s = info.partnerCpu ? -1 : b.on[o.id] ? Math.sign(seesawCx(o) - b.x) || -1 : -1; if (M.gb.state === 'sway') cpuSay(p, 'Both on this end, quick!', 2.5); if (M.fly[p.id]) { cpuSteer(out, p, col(s), 6); return out; } if (b.on[p.id] || over(b, p) || o.alive && b.on[o.id] && Math.abs(cpuCx(o) - x) < 30) { if (!st.ord || Math.abs(cpuCx(o) - x) > 12 && Math.abs(feet(o) - feet(p)) < 20) st.ord = b.on[o.id] ? (cpuCx(o) < x ? 14 : -14) : p.id ? 14 : -14; cpuSteer(out, p, col(s) + st.ord, 5); return out; } return go(st, p, col(s) / T, 39, 6); }
+    if (all) { const s = info.partnerCpu ? -1 : b.on[o.id] ? Math.sign(seesawCx(o) - b.x) || -1 : -1; if (M.gb.state === 'sway') cpuSay(p, 'Both on this end, quick!', 2.5); if (M.fly[p.id]) { cpuSteer(out, p, col(s), 6); return out; } if (b.on[p.id] || over(b, p) || o.alive && b.on[o.id] && Math.abs(cpuCx(o) - x) < 30) { if (!st.ord || Math.abs(cpuCx(o) - x) > 12 && Math.abs(feet(o) - feet(p)) < 20) st.ord = b.on[o.id] ? (cpuCx(o) < x ? 14 : -14) : p.id ? 14 : -14; cpuSteer(out, p, col(s) + st.ord, 5);
+      // (on the floor under the end that is up: onto it from below)
+      if (!b.on[p.id] && !onHead(b, p) && b.t * s < 0.4) out.jump = p.grounded ? Math.abs(x - col(s)) < 40 && tap(p) : p.vy < 0; return out; } return go(st, p, col(s) / T, 39, 6); }
     // in the air, or standing where the partner will come down on the other end: keep to your own end
     if (M.fly[p.id] && !p.grounded) { const s = st.side || Math.sign(x - b.x); return air(p, col(s), 5); }
     if (b.on[p.id]) st.side = Math.sign(x - b.x) || 1;
