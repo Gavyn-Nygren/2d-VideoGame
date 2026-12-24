@@ -11,6 +11,28 @@ if (typeof definePreview === 'function') {
   // No. 27's head as the level draws it: feet of the neck at x, y
   const pw27Head = (v, x, y, K, mood, col, look) => { const lamp = Lumen.lamp; Lumen.lamp = () => {}; try { v.game(() => { ctx.save(); ctx.translate(x, y); ctx.scale(K, K); ctx.translate(0, -6); MODES.runbelt.headArt(null, { mood, look, blink: 1, x: 0, y: 0 }, 5, col, v.t); ctx.restore(); }); } finally { Lumen.lamp = lamp; } };
   // chips of something that broke: painted once, thrown about
+  // On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands
+  // still and shows its last whole picture (first of all a turning cog on an iron plate), never half a robot.
+  const pw27Whole = (name, spec) => {
+    const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+    definePreview(name, Object.assign(spec, { draw(v, t) {
+      const c = v.ctx, cv = c.canvas, now = performance.now();
+      if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+      const h = v.pw27 && v.pw27.name === name ? v.pw27 : (v.pw27 = { name, lag: 0, at: -1, last: null, from: now });
+      if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5); // (every waiting card has its turn in each frame, else the first ones use up the time)
+      const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      if (!missing) {
+        h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+        if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+        const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+      }
+      h.at = u; h.from = now; c.save(); c.globalAlpha = 1;
+      if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+      else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#59605d'); g.addColorStop(1, '#343836'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; v.pic('gear', [-13, -13, 13, 13], q => MODES.runbelt.icon(q), v.W / 2, v.H / 2, 1.5, { rot: now / 900 }); PV.paced = true; }
+      c.restore();
+    } }));
+  };
   const pw27Chip = (v, i, cols, x, y, rot, k = 0.34) => v.pic('chip' + cols.join('') + i % 6, [-20, -20, 20, 20], q => P27.mkBit(q, i % 4, cols[i % 3]), x, y, k, { rot });
   // ----- BEGIN 27-1 Mech Suit Duo preview -----
   // Two pictures. The yard at sunrise: the giant suit strides up to a blast door, Pip kicks the orange ring, Bo punches the
@@ -27,7 +49,7 @@ if (typeof definePreview === 'function') {
       v.fillCircle(2 * K, -30 * K, 31 * K, '#5c4030'); c.save(); v.circle(2 * K, -30 * K, 30 * K); c.clip(); v.hero(0, 0, -6 * K, { s: 1.42 * K, face: 1, mood: o.mood || 'happy' }); c.restore(); P('tor', [-92, -132, 92, 18], q => P27.mkTorso(q, 0), 0, 0); P('gl0', [-32, -32, 32, 32], q => P27.mkGlass(q, 0), 2, -30); for (const [X, r] of [[30, 11.5], [62, 9]]) { P('eye' + r, [-r - 4, -r - 4, r + 4, r + 4], q => P27.mkEye(q, r, 1), X, -86); const raw = Quill.raw(c); for (const [q, col] of [[0.44, '#6a3a1c'], [0.28, '#231a1c']]) { raw.fillStyle = col; raw.beginPath(); raw.arc((X + 2.6) * K, -86 * K, r * q * K, 0, 6.3); raw.fill(); } }
       v.hero(1, 6 * K, -114 * K, { s: 1.62 * K, face: 1, mood: o.mood || 'happy' }); P('col', [-58, -12, 58, 14], q => P27.mkCollar(q), 4, -120); P('gl1', [-50, -72, 50, 4], q => P27.mkGlass(q, 1), 4, -124); } c.restore(); arm((f ? -44 : -30) + lean * 90, hy - (f ? 108 : 96), H1[0], H1[1], true); c.restore();
   };
-  definePreview('Mech Suit Duo', {
+  pw27Whole('Mech Suit Duo', {
     blurb: 'One giant robot, two pilots! Pip is the legs, Bo is the arms. Kick, punch, climb and catch BRUTE.',
     loop: 8.4, still: 6.72,
     draw(v, t) {
@@ -57,7 +79,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 27-2 Runaway Assembly Line preview -----
   // The press hall: the line falls apart behind them. Pip smacks the button, the press above lifts for Bo, and both dash on
   // with No. 27 between them. Then the finished robot lifts them out through the roof.
-  definePreview('Runaway Assembly Line', {
+  pw27Whole('Runaway Assembly Line', {
     blurb: 'Two lines, one way out! Hit the buttons for each other and build No. 27 on the run.',
     loop: 7, still: 1.75,
     draw(v, t) {
@@ -96,7 +118,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 27-3 Magnet Crane Crew preview -----
   // A stormy scrapyard: Pip drives the crane, Bo rides the magnet with a wrecking ball on it and smashes a wall of cars.
   // Then the crusher comes: it opens its jaws, a gas drum swings in, and boom.
-  definePreview('Magnet Crane Crew', {
+  pw27Whole('Magnet Crane Crew', {
     blurb: 'One drives the crane, one rides the magnet. Swing it, smash it, and feed the crusher.',
     loop: 7, still: 1.62,
     draw(v, t) {
@@ -138,7 +160,7 @@ if (typeof definePreview === 'function') {
   // against a shield and then against a robot, and the Giant's tray.
   const pw27rRun = (v, st, x, y, K, fn) => { const lamp = Lumen.lamp; Lumen.lamp = () => {}; try { v.game(() => { ctx.save(); ctx.scale(K, K); ctx.translate(-x, -y); fn(MODES.robotrumble, { x, y, w: v.W / K, h: v.H / K }); ctx.restore(); }); } finally { Lumen.lamp = lamp; } };
   const pw27rBot = (v, k, o) => Object.assign({ k, x: 900, y: RUM.F, vx: 0, vy: 0, face: k ? -1 : 1, leg: '', arm: '', hp: 18, max: 18, m: 'go', on: { slope: 0 }, atk: null, ch: 0, duck: 0, dT: 1, gs: 1, stun: 0, inv: 0, flash: 0, burn: 0, zap: 0, flat: 0, mega: 0, jet: 0, roll: 0, walk: 0, lean: 0, sq: 0, bolt: {}, moodT: 1, mood: 'happy', head: m => v.hero(k, 0, -1, { s: 1.12, face: 1, vx: 0, air: false, mood: m, shadow: false }) }, o);
-  definePreview('Robot Rumble', {
+  pw27Whole('Robot Rumble', {
     blurb: 'Grab wheels, springs, hammers and fire, bolt them on and knock the other robot to bits!',
     loop: 10.4, still: 5.32,
     draw(v, t) {
