@@ -26,7 +26,7 @@
 const SCENES = {};
 const SCENE_OF = { 0: 'meadow' };
 const Backdrop = {
-  cache: new Map(), keepN: 4, job: null, _t: 0, _warmed: {}, _up: new Set(),
+  cache: new Map(), keepN: 4, last: null /* the scene drawn last */, job: null, _t: 0, _warmed: {}, _up: new Set(),
   scene(name, def) { SCENES[name] = def; },
   pick() { const n = C.scene || SCENE_OF[THEME_W] || 'hills'; return n === 'old' || artPlain() ? null : SCENES[n] ? n : 'hills'; },
   // a hand-drawn level (def.drawn, js/quill.js) gets the scene 'name*' where there is one: the same place as a pen would draw it
@@ -35,7 +35,7 @@ const Backdrop = {
   pic(w, h, res, paint) { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * res); cv.height = Math.ceil(h * res); const c = cv.getContext('2d'); c.scale(res, res); Quill.whole(() => paint(c)); return cv; },
   // the painted scene, ready to draw (the four used last are kept)
   get(name) {
-    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name);
+    const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name); this.last = name;
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
     if (Quill.opens) { this.job = n; let done = false; do done = n.steps.next().done; while (!done && !Quill.over()); if (done) return this.finish(n); Quill.waits(); return n.b; } // (a drawn level that opens: a layer or two a frame)

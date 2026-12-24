@@ -338,6 +338,7 @@ function frame(now) {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   G.clock += dt;
+  if (Loading.on) { Loading.tick(dt); return; } // (between two levels, js/loading.js)
   if (G.freeze > 0) G.freeze = Math.max(0, G.freeze - dt); // (hitStop(), js/fx.js: the game holds its breath, the picture doesn't)
   if (!G.manual) pollInput(dt);
   if (G.mode === 'play' && !G.manual) {
@@ -467,7 +468,7 @@ window.__pipbo = { G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, pa
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, Lens, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, Lens, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra, Loading };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();

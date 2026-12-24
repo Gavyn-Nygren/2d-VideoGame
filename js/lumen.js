@@ -107,7 +107,7 @@ const Lumen = {
   // never marks it would count as "all in front": the first frames check, and then its auto mark is dropped)
   mark(auto) {
     if (!this._live || (auto && this._ownBack === G.level)) return;
-    this._auto = !!auto;
+    this._auto = !!auto; if (this.dry) { this.marked = true; return; }
     const b = this.bcv, w = canvas.width, h = canvas.height;
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
     // (the first backdrop comes back from the graphics chip, where it was sent; a copy of it on this side is only kept until
@@ -137,7 +137,7 @@ const Lumen = {
   begin() { this._live = this.on(); this.marked = false; this.lamps.length = 0; this.warps.length = 0; },
   finish(dt) {
     if (!this._live) return false;
-    this._live = false;
+    this._live = false; if (this.dry) return true; // (a level played unseen on the loading screen: its painters see a lit level, but nothing is lit)
     // (by the game's clock when more of it went by than one picture: a run in the tools draws only now and then)
     const gone = G.clock - this._flashT, f = Math.max(0, this._flash - (gone > (dt || 0) * 1.5 ? (gone - (dt || 0)) * 3.2 : 0)); this._flash = Math.max(0, f - (dt || 0) * 3.2); this._flashT = G.clock;
     let ok = true;

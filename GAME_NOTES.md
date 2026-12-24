@@ -817,6 +817,7 @@ The code is split into `css/` and `js/` files (the README has the same table). `
 | `index.html` | Markup: `#stage` with `canvas#game`, touch pads `#padPip` and `#padBo`, `#overlay` cards, `#toast`; script tags in load order |
 | `css/style.css` | All styles |
 | `js/core.js` | Constants (`T`, `DT`, `PHYS`), colours `C`, themes and `applyTheme`, helpers |
+| `js/pictures.js` | `Pictures`: painted pictures are copied onto the screen without waste (see "Speed and loading") |
 | `js/outfits.js` | Outfits: `defineOutfit`, `defineOutfitPart`, the parts library (hats, clothes, capes, goggles...), `setOutfit`, `outfitNow`, `drawOutfit` / `outfitLayer` (drawPlayer and the previews' `v.hero` call it) |
 | `js/outfits-costumes.js` | More costume parts (winged cap, jester, robot box, double crown, fedora, festival coat, kite tail...) for the levels of Worlds 2-31 |
 | `js/outfits-worlds.js` | The outfits of Worlds 1-31 and which level wears which (`OUTFIT_BY_LEVEL`, `OUTFIT_BY_WORLD`, `TTH_OUTFITS`) |
@@ -840,6 +841,7 @@ The code is split into `css/` and `js/` files (the README has the same table). `
 | `js/previews/worldN.js` | One file per world: a `definePreview('<level name>', ...)` per level |
 | `js/title-scene.js` | `TitleScene`: the living view over the worlds behind the title and the menus |
 | `js/cast.js` | `Cast`: Pip and Bo big beside the ready, pause, results and world-complete cards, in the level's outfit (`showOverlay(html, true)`). They hop when their player is ready, doze off on pause, jump for joy or clap at the end. A world whose levels paint their own costumes gives `WORLDS[w].cast = (id, o) => ...` (see World 32) |
+| `js/loading.js` | `Loading`: the animation between two levels, and the unseen run that paints the level behind it (see "Speed and loading") |
 | `js/home.js` | Home screens: `showTitle`, `showWorlds` (world map), `showWorld` (a world's page) |
 | `js/main.js` | `G`, `parseLevel`, `roomDef`, `loadLevel`, `step`, `nextRoom`, `levelClear`, `frame`, `fit`, `window.__pipbo`, startup (loads last) |
 
@@ -972,6 +974,15 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - Speech bubbles: short, only in 1-player mode, never while the intro card is up or while the person is away, and a bubble that has been up 4 s rests for 5 s. Bigger on phones. Levels whose players are hidden (golf ball, plinko, car) set `bubbleHidden`. Hints, tips and pills that would tell the person to press keys for the computer say what the computer does instead (`cpuSolo() && cpuOn(id)` checks in the level files); intro and pause tips that name the computer's character get "You play Pip. The computer does Bo's part."
 - Versus balance (computer vs computer, many seeds): no side bias, Hard beats Easy clearly, Easy is beatable by a kid-like scripted player. Hard reacts in about 0.12-0.15 s. Luck-heavy levels (8-2 Roulette) give Hard a smaller edge. Real playtests may still show tuning is needed.
 - On phones the computer's touch pad is hidden and only one side gutter is kept, so the game screen is centred. A controller's View button swaps which character the person plays.
+
+### Speed and loading (Dec 2026)
+Gavyn (2026-12-23): "see if there is anyway to optimize the games performance without sacrificing quality", then "the loading is the biggest issue ... Maybe giving like a few second load animation between levels would be better". Gavyn plays at full screen on a laptop with an Intel Arc graphics chip: a picture of 3200 x 1800. The rule stays: the picture never gets poorer for speed.
+- **The loading screen** (`js/loading.js`): the menus open a level with `Loading.open(i)`. Pip and Bo, dressed for the level, run through its own scenery (CSS animations, so they never stutter) while the level is loaded and played unseen by the computer, faster than life, so that its pictures are painted before anybody sees them. Then it is loaded afresh and waits on its ready card. The unseen run is silent, saves nothing and stops after `Loading.MAX`. A level that restarts cleanly with R needs nothing for this; a level must not write outside `G.mst`, `store` and its own picture stores while it plays.
+- A level whose first drawn backdrop is a `Backdrop.scene` shows that one on the loading screen; other worlds have theirs in `Loading.SCENE`, or hills in their colours.
+- **Pictures drawn smaller than they are** used to cost 1 to 14 ms each, because `imageSmoothingQuality = 'high'` makes a set of small copies for every single draw. `js/pictures.js` now looks after that on the game's own `ctx`. New art code: call `Pictures.still(cv)` on a picture that is finished (`artSprite`, `Lens`, `Backdrop`, `Terra`, `Slope`, `Crag` do it for you), and again after painting something new on it.
+- **A store with a limit must never let go of a picture that is on the screen**: it is painted again every frame then (38-1 painted 23 pictures a frame, 98 ms). Note `Pictures.frame` when a picture is used and let go only of old ones, as `Lens` does.
+- The light pass (`js/lumen.js`) keeps the backdrop on the graphics chip instead of copying it, and skips work where no lamp shines. Its picture is the same to the pixel.
+- Tools: `node tools/speed/same.js <old copy> <new copy> <codes>` compares the pictures of two copies of the game; `tools/speed/trace.js <codes>` checks that a level plays the same after its unseen run; `tools/speed/hitch.js <copy> <codes> <secs> <0|1>` lists the long frames of a level without and with the loading screen; `tools/speed/loading-shots.js <codes> <folder>` photographs the loading screen. The container has no graphics chip: real frame times have to be measured on a real PC.
 
 ### Testing
 - `window.__pipbo` exposes the game state and functions (`G`, `LEVELS`, `MODES`, `loadLevel`, `step`, `matchRoundEnd`, `pause`, and more) for bot tests.
