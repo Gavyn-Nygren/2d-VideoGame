@@ -13,8 +13,9 @@
      key       the level's def.mode ('koth', 'pizza'...), or for the older levels without a mode: 'level:<name>' for each
                World 1 level, 'build' (2-1, 2-2), 'golf' (World 3).
      reset(st, p, info)            optional: a level loaded or a new room started (st is a fresh {} for this player)
-     bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
-                                   that draw players somewhere other than p.x / p.y (cars, a floe...)
+     bubblePos(p)                  optional: { x, y, k } of the top centre of where the level draws this player, for levels
+                                   that draw players somewhere other than p.x / p.y (cars, a floe...). In level px. k: how much bigger
+                                   to draw it, for pictures that zoom out (Cam.view().w / W)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
      calm                          optional: true to stand still for a moment instead of stepping left and right many
                                    times a second beside a person who hops about (cpuCalm)
@@ -362,7 +363,8 @@ function cpuDraw() {
     const big = typeof hudBig === 'function' && hudBig(); // (phones: bigger, like the HUD)
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     const tw = ctx.measureText(b.text).width, w = tw + (big ? 22 : 16), h = big ? 30 : 22;
-    const V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
+    let V = Cam.view(); const px = at.x, k = at.k || 1; if (k !== 1) { ctx.translate(at.x, at.y); ctx.scale(k, k); ctx.translate(-at.x, -at.y); V = { x: at.x + (V.x - at.x) / k, y: at.y + (V.y - at.y) / k, w: V.w / k, h: V.h / k }; }
+    const x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
       und = !!at.under, y = clamp(und ? at.y + p.h + 12 : at.y - 22 - h, V.y + 4, V.y + V.h - h - 4); // (under: no room above, so it hangs under the hero, its tail up)
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
     rr(x, y, w, h, 10); ctx.fill(); ctx.stroke();
