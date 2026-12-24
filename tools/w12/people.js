@@ -41,7 +41,8 @@ const STYLES = ['steady', 'slow', 'wander', 'rush', 'masher', 'contrary', 'away'
     const r = await page.evaluate(async ({ code, n, style, human, max, trace, skill, draw, film, every, span }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), versus = P.LEVELS[i].kind === 'versus', comp = 1 - human;
       window.requestAnimationFrame = () => 0; window.__seed(n * 7919 + human * 31); window.__in = true; const R = (a, b) => a + (b - a) * Math.random(); G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) { CPU.skillOf[comp] = skill; CPU.skillOf[human] = 'hard'; } G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i];
-      document.getElementById('overlay').style.display = 'none'; P.loadLevel(i); const said = {}, word = FX.word; FX.word = function (w) { said[w] = (said[w] || 0) + 1; return word.apply(this, arguments); }; const H = G.players[human], C = G.players[comp], mem = {};
+      document.getElementById('overlay').style.display = 'none'; P.loadLevel(i); const said = {}, word = FX.word; FX.word = function (w) { said[w] = (said[w] || 0) + 1; return word.apply(this, arguments); }; const H = G.players[human], C = G.players[comp], mem = { own: { lag: 0.3, margin: 5, poke: 0.5, slap: 0.35, hesitate: 0.15, lead: 0.8, chase: 0.8, seeBot: 0.6, range: 360, back: 0.7 } }; // (12-4: how good the person is, whatever the computer is set to)
+     
       // ----- somebody who has only read the card
       const keysTo = (out, dx, dy, dead) => { if (dx > dead) out.right = true; else if (dx < -dead) out.left = true; if (dy > dead) out.down = true; else if (dy < -dead) out.up = true; return out; }, first = (L, f) => { let b = null; for (const q of L) if (f(q) && (!b || (q.x || q.z) < (b.x || b.z))) b = q; return b; };
       const novice = { think(b, me) {

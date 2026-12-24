@@ -18,8 +18,9 @@
    Getting about: each net (crease in front, frame box behind) is an obstacle; it takes the shortest way through a few
    corner points round it (route). If its keys are down but it hardly moves for 0.4 s, it sidesteps for a moment.
    It sees the puck and the other skater a little late (cpuLag): easy reacts slowly, sometimes hesitates, misjudges
-   its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts in
-   about 0.3 s and mostly shoots at clear chances. It never reads hidden state: only what is on the ice. Speech bubbles
+   its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts
+   sooner, skates faster and picks its chances better. How hard it is comes above all from `chase` (0.53 to 0.62 is a big step).
+   Tuned with tools/w12/people.js --skill= (Dec 2026). It never reads hidden state: only what is on the ice. Speech bubbles
    (1-player mode only) after goals, never while the person is away (noIdleStop turns off the core's own check). The level has no idle pause, so it keeps playing when the person walks away
    (noIdleStop): rounds end at the bell and a match against nobody plays out (the computer wins). */
 (() => {
@@ -28,8 +29,8 @@
     // seeBot: the chance it shoots round the goalie this time (otherwise it just shoots at the net, like a beginner)
     // range: the farthest it shoots from (px); back: the chance it gets goal-side when it has to defend (easy just goes for the puck)
     easy: { lag: 0.9, margin: 0, poke: 0.07, slap: 0.06, hesitate: 1.6, lead: 0.25, chase: 0.33, seeBot: 0.05, range: 470, back: 0 },
-    normal: { lag: 0.55, margin: 2.5, poke: 0.27, slap: 0.2, hesitate: 0.5, lead: 0.5, chase: 0.62, seeBot: 0.3, range: 410, back: 0.4 },
-    hard: { lag: 0.3, margin: 5, poke: 0.5, slap: 0.35, hesitate: 0.15, lead: 0.8, chase: 0.8, seeBot: 0.6, range: 360, back: 0.7 },
+    normal: { lag: 0.78, margin: 1, poke: 0.14, slap: 0.12, hesitate: 1.1, lead: 0.36, chase: 0.44, seeBot: 0.15, range: 440, back: 0.15 },
+    hard: { lag: 0.62, margin: 2, poke: 0.2, slap: 0.18, hesitate: 0.7, lead: 0.45, chase: 0.53, seeBot: 0.25, range: 420, back: 0.3 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   const A = () => MODES.hockey.test, Rk = () => A().HOCKEY_RINK;
@@ -351,7 +352,7 @@
       const out = {}, st = info.mst;
       if (!st || !st.sk || !st.P || !st.pucks) return out;
       info.dt = dt;
-      const sk = skOf(info.skill), P = st.P, me = st.sk[p.id], op = st.sk[o.id];
+      const sk = S.own || skOf(info.skill), P = st.P, me = st.sk[p.id], op = st.sk[o.id]; // (own: the test person of tools/w12/people.js)
       // bubbles after goals (1-player mode only)
       // (only when a goal count went up: a new round puts both back to 0; and never while the person is away)
       if (S.goals && (st.goals[0] > S.goals[0] || st.goals[1] > S.goals[1]) && !(info.partnerIdle > CPU.idleStop)) {
