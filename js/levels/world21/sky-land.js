@@ -180,6 +180,12 @@ SkyLand.light = {
     ],
     // the same with nothing in the way, for a level that has islands of its own
     open: [peaks(438, 130, 9, 230), sea(0.1, 498, 250, 14)],
+    // the high frozen isles: the great peaks are near
+    snows: [
+      peaks(436, 270, 23, 220),
+      isles(0.07, [[0.12, 268, 'grove', 116, 88, 'frost', 4], [0.36, 344, 'ruin', 92, 66, 'frost', 9], [0.6, 224, 'falls', 128, 98, 'frost', 6], [0.86, 312, 'light', 98, 74, 'frost', 12]], 1, 0.26, 0.2),
+      sea(0.13, 490, 250, 27),
+    ],
     // a storm piles up: towers of cloud behind each other
     tempest: [
       { par: 0.03, up: 0.05, w: 1.6, air: 0.2, res: 0.8, fog: 0.6, paint(c, w, h, R, p, K) { const C = SkyLand.pal(K, 0.35); for (const [x, y, s, t] of [[0.12, 380, 420, 1.9], [0.44, 400, 340, 2.2], [0.74, 372, 460, 1.7]]) p(x * w, s * 0.8, X => QB.cloud(c, X, y, s, C, Math.round(x * 50), { foot: false, tall: t })); I.seaTop(c, w, h, 410, 230, C, 4, p); } },
@@ -306,4 +312,4 @@ SkyLand.scene = (name, set, look) => {
   const K = SkyLand.LOOK[look], S = SkyLand.sets[set], as = (air, fn) => { const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = air; try { fn(); } finally { Quill.air = a; Quill.pure = u; } };
   Backdrop.scene(name, { sky: c => as(0, () => SkyLand.sky(c, K)), clouds: { n: 6, y: [90, 240], w: [170, 330], pal: K.cloud, speed: 5 }, layers: S.map((L, i) => ({ par: L.par, w: L.w, paint: (c, w, h) => as(L.air || 0, () => SkyLand.land(c, [w, h], L, K, i, S.length)) })) });
 };
-SkyLand.scene('w21morning', 'valley', 'morning'); SkyLand.scene('w21town', 'town', 'midday');
+SkyLand.scene('w21morning', 'valley', 'morning'); SkyLand.scene('w21town', 'town', 'midday'); SkyLand.scene('w21seas', 'seas', 'morning');
