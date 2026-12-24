@@ -10,10 +10,44 @@ if (typeof definePreview === 'function') {
   const pw23line = (c, f, y, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (let x = -4; x <= 324; x += 6) c.lineTo(x, f(x) + y + Math.sin(x * 0.7) * 0.3); c.stroke(); };
   //
   //
+  // On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+  // and shows its last whole picture (first of all a turning cart wheel), never a wagon without its tractor. (As pw39Whole of World 39.)
+  const pw23Wheel = q => {
+    q.lineCap = 'round'; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; for (const [w, col] of [[7, '#2e1c10'], [4, '#b98a55']]) { q.strokeStyle = col; q.lineWidth = w; q.beginPath(); q.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); q.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); q.stroke(); } }
+    for (const [r, w, col] of [[26, 10, '#2e1c10'], [25, 5, '#a8703e'], [29, 2, '#8b8780']]) { q.strokeStyle = col; q.lineWidth = w; q.beginPath(); q.arc(0, 0, r, 0, 7); q.stroke(); }
+    q.fillStyle = '#c24a34'; q.strokeStyle = '#2e1c10'; q.lineWidth = 2; q.beginPath(); q.arc(0, 0, 7, 0, 7); q.fill(); q.stroke();
+  };
+  const pw23Whole = (name, spec) => {
+    const draw = spec.draw.bind(spec), loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+    definePreview(name, Object.assign(spec, { draw(v, t) {
+      const c = v.ctx, cv = c.canvas, now = performance.now();
+      if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+      const h = v.pw23 && v.pw23.name === name ? v.pw23 : (v.pw23 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+      if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+      // (every waiting card has its turn in each frame, a longer one each time, or nothing would ever be painted where drawing alone
+      // takes all the time. But when one large picture has used up the frame, the other waiting cards leave theirs for the next)
+      const waits = h.at >= 0 || !h.last && !h.done, u = mod(t - h.lag), full = waits && now > PV.until + 60;
+      if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+      const was = PV.busy; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      if (!missing) {
+        h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; } // (once round without a gap: no copies any more)
+        if (!h.last) h.last = document.createElement('canvas');
+        if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+        const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+      }
+      h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+      if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+      else {
+        const g = c.createRadialGradient(v.W / 2, v.H / 2, 10, v.W / 2, v.H / 2, 190); g.addColorStop(0, '#6a5136'); g.addColorStop(1, '#241c16'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+        PV.paced = false; v.pic('pw23wheel', [-36, -36, 36, 36], pw23Wheel, v.W / 2, v.H / 2, 0.9, { rot: now / 900 }); PV.paced = true;
+      }
+      c.restore();
+    } }));
+  };
   // ----- BEGIN 23-1 Tractor & Trailer preview -----
   // Pip drives, Bo rides the load. A goose throws a bale (0-3), the twister is behind them (3-5.4), over the clouds past the
   // moon (5.4-7.2), and into the barn at the fair: first prize for the King (7.2-9.4). Painted with the level's own RIDEKit.
-  definePreview('Tractor & Trailer', {
+  pw23Whole('Tractor & Trailer', {
     blurb: 'One tractor, one wobbly mountain of hay, one very proud pumpkin. Pip drives, Bo keeps it all on board!',
     loop: 9.4, still: 4.55,
     draw(v, t) {
@@ -62,7 +96,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 23-2 Runaway Pigs preview -----
   // Pip chases a greased pig across the farm at dawn, Bo cuts it off by the hay: squeezed from both sides it pops up
   // like soap, a balloon pig drifts by, and it lands in a hug. Loop 5.4 s; still at 2.9 s (the pop).
-  definePreview('Runaway Pigs', {
+  pw23Whole('Runaway Pigs', {
     blurb: 'Eight greased pigs, one getaway! Come at each pig from both sides and squeeze till it pops up for a hug.',
     loop: 5.4, still: 2.86,
     draw(v, t) {
@@ -95,7 +129,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 23-3 Hot Dog Stand Rush preview -----
   // The wagon at the night fair: Pip grabs a sausage (ketchup on), throws it to Bo, who adds the mustard and throws it on
   // to a hungry bear at the right; a second one with ketchup only goes left. Loop 5.6 s; still at 1.5 s (the pass).
-  definePreview('Hot Dog Stand Rush', {
+  pw23Whole('Hot Dog Stand Rush', {
     blurb: 'Pip is ketchup, Bo is mustard! Feed the whole fair at night from a rolling wagon, then dress the biggest hot dog in the world.',
     loop: 5.6, still: 1.46,
     draw(v, t) {
@@ -122,7 +156,7 @@ if (typeof definePreview === 'function') {
   // ----- BEGIN 23-4 Pie-Eating Contest preview -----
   // the first round in small: both dive into their pies. Pip comes up just in time and spits a stone; Bo, who was up for a
   // moment, gets it on the nose. Pip finishes, Bo gets a cream pie in the face
-  definePreview('Pie-Eating Contest', {
+  pw23Whole('Pie-Eating Contest', {
     blurb: 'Hold your breath and dive face first into the pie! Five silly rounds, from flying pies to towers of them.',
     loop: 6, still: 1.7,
     draw(v, t) {
