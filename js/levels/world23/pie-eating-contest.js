@@ -208,7 +208,7 @@ MODES.pieeat = {
     if (end && st.won >= 0) { st.gag += dt; const L = st.e[1 - st.won]; if (st.gag - dt < 0.34 && st.gag >= 0.34) Sfx.play('pieFling'); if (st.gag - dt < 0.86 && st.gag >= 0.86) { L.stun = 0; PIE.smear(L, '#f3e9d4', 16); PIE.bonk(st, L, 'splat', 4); Sfx.play('pieSplat'); FX.shards(L.x, PIE.mouthY(st, L), 26, ['#f3e9d4', '#e0b84e', '#c58d4a'], 520); fxShake(0.08); } }
     this.shots(st, dt); this.pose(st); this.frame(st, dt);
   },
-  stats() { const s = G.mst.stat; return [{ label: 'Pies eaten', values: s.pie.map(v => (v / 100).toFixed(1)) }, { label: 'Stone hits', values: s.stones }, { label: 'Longest dive', values: s.long.map((v, k) => v.toFixed(1) + (k ? ' s' : '')) }, { label: 'Oops', values: s.oops }]; },
+  stats() { const s = G.mst.stat; return [{ label: 'Pies eaten', values: s.pie.map(v => (v / 100).toFixed(Math.min(...s.pie) < 1000 ? 1 : 0)) }, { label: 'Stone hits', values: s.stones }, { label: 'Longest dive', values: s.long.map((v, k) => v.toFixed(1) + (k ? ' s' : '')) }, { label: 'Oops', values: s.oops }]; },
   backdrop() { return PIEDraw.back(G.mst); },
   draw() { PIEDraw.draw(G.mst); },
   drawTop() { PIEDraw.top(G.mst); },
