@@ -86,7 +86,7 @@ const ZFD = (() => {
     if (tg.op === 'fix' && c) { const up = ZFG.payCost(st, c); label = c.hp < c.max - 0.01 ? 'fix' : up ? words(up) : 'best'; if (h) { const k = c.hp / c.max; HUD.meter(X + 15, Y - 5, 26, k, k > 0.6 ? '#8fb05a' : k > 0.3 ? '#dba53d' : '#c5543f'); } }
     ctx.lineCap = 'round'; for (const [w, q] of [[4.6, 'rgba(16,14,26,0.8)'], [2.4, tg.op === 'dig' || tg.op === 'take' ? '#f3e8cf' : col]]) { ctx.strokeStyle = q; ctx.lineWidth = w; const s = 1 + Math.sin(G.clock * 6) * 1; for (const [x, y, dx, dy] of [[X - s, Y - s, 1, 1], [X + T + s, Y - s, -1, 1], [X + T + s, Y + T + s, -1, -1], [X - s, Y + T + s, 1, -1]]) { ctx.beginPath(); ctx.moveTo(x + dx * 8, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * 8); ctx.stroke(); } }
     if (h && h.t < ZF.holdBuild && h.t > 0.06) { ctx.strokeStyle = '#f3e8cf'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X + 15, Y + 15, 9, -1.571, -1.571 + 6.283 * h.t / ZF.holdBuild); ctx.stroke(); }
-    ctx.restore(); if (label && h) { ctx.font = '11px "Lilita One", sans-serif'; const w = ctx.measureText(label).width + 12; pill(X + 15, Y + T + 4, w + 4, 17, 'center'); text(label, X + 15, Y + T + 13, 11, '#fff6e0', 'center'); }
+    ctx.restore(); if (label && h) st.v.tags.push([label, X + 15, Y + T + 4]);   // (written by drawTop, over the heroes)
   }
 
   /* ---------- weather ---------- */
@@ -157,9 +157,10 @@ const ZFD = (() => {
   }
   // what to press, over a hero's head, until each has done it once
   function prompts(st) {
-    if (st.phase === 'over' || st.idle) return;
+    if (st.phase === 'over' || st.idle) return; const card = st.phase === 'wave' && st.card && st.card.t < 3.9;
     for (const p of G.players) {
-      if (!p.alive || cpuOn(p.id)) continue; const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
+      if (!p.alive || cpuOn(p.id)) continue; if (card && Cam.sy(p.y) > 120 && Cam.sy(p.y) < 320) continue;   // (the wave's card is up there: hints wait)
+      const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
       if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
       // a while under the earth, with nothing but ground overhead: there is a way up
       { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { HUD.prompt(k, ['jump', 'act'], 'hold to dig up'); continue; } }
@@ -186,7 +187,7 @@ const ZFD = (() => {
     for (const b of st.chests) { ZFT.put(b.open ? 'chest1' : 'chest0', b.x * T + 15, (b.y + 1) * T); if (!b.open && Math.random() < 0.02) ZFE.gleam(b.x * T + 15 + R(-12, 12), b.y * T + R(6, 24), 8); if (!b.open) Lumen.lamp(b.x * T + 15, b.y * T + 14, 70, '#ffd98a', 0.5); }
     pads(st); ZFT.heart(st, t); ZFS.lights(st); if (D > 0.12 && !(st.phase === 'over' && st.burstDone)) Lumen.lamp(HX, HY - 40, 210 + 14 * Math.sin(t * 3), '#ff9fae', 0.7 * D);
     ZFE.drawBits(st); ZFW.sky(st, t); for (const z of st.zs) if (z.hp > 0 && Cam.see(z.px, z.py - 30, 130)) { if (!z.hid && z.kind !== 'worm') { ctx.fillStyle = 'rgba(24,14,16,0.28)'; const gy = z.kind === 'crow' || z.kind === 'queen' ? ZFK.topRow(ZFZ.col(z.px)) * T : z.py; if (gy - z.py < 160) { ctx.beginPath(); ctx.ellipse(z.px, gy + 1, ZFZ.SIZE[z.kind][0] * 0.62, 3, 0, 0, 6.3); ctx.fill(); } } ZFC.draw(z, t); }
-    st.ghosts = st.ghosts.filter(g => ZFC.ghost(g, v.dt)); for (const p of G.players) { cursor(st, p); ZFW.hands(st, p); if (p.alive && D > 0.12) Lumen.lamp(p.x + 11, p.y + 8, 135, '#ffe2b8', 0.62 * D); }
+    st.ghosts = st.ghosts.filter(g => ZFC.ghost(g, v.dt)); v.tags = []; for (const p of G.players) { cursor(st, p); ZFW.hands(st, p); if (p.alive && D > 0.12) Lumen.lamp(p.x + 11, p.y + 8, 135, '#ffe2b8', 0.62 * D); }
     prompts(st);
   }
   // the heart strikes back: a wave of rose light, laid down in strokes
@@ -203,9 +204,10 @@ const ZFD = (() => {
     for (const s of st.sparks) { s.t += v.dt; if (s.t < 0) continue; const u = Math.min(1, s.t / 0.95), e = u * u, x = (s.x + s.vx * s.t) * (1 - e) + HX * e, y = (s.y + s.vy * s.t * (1 - u)) * (1 - e) + (HY - ZFT.HR) * e; if (s.X !== undefined) ZFE.streak(x, y, x - s.X, y - s.Y, 16, 3, 'rgba(226,140,160,0.6)'); s.X = x; s.Y = y; ctx.save(); ctx.translate(x, y); ctx.rotate(s.t * 5 + s.vx); ctx.scale(0.62, 0.62); art('shard'); ctx.restore(); if (u >= 1) { s.done = true; ZFE.ring(HX, HY - ZFT.HR, 30, '#eba9b8', 0.22, 2.4); } } st.sparks = st.sparks.filter(s => !s.done);
     if (st.blast) blastRing(st.blast);
     for (const q of st.pops) { const u = q.t; if (!Cam.see(q.x, q.y, 40)) continue; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - u) * 3); const y = q.y - 26 * (1 - Math.pow(1 - u, 2)); if (q.what && q.what !== 'coins') { ctx.save(); ctx.translate(q.x - 20, y - 8); ctx.scale(0.5, 0.5); blitSprite(ZFT.icon(q.what === 'iron' ? 'metal' : q.what), 0, 0); ctx.restore(); } else coin(ctx, q.x - 12, y, 6); ctx.lineJoin = 'round'; ctx.font = '15px "Lilita One", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(28,20,18,0.88)'; ctx.strokeText(q.s, q.x - 2, y); text(q.s, q.x - 2, y, 15, '#f3e0b0'); ctx.restore(); }
+    for (const [s, x, y] of v.tags) { ctx.save(); ctx.font = '11px "Lilita One", sans-serif'; pill(x, y, ctx.measureText(s).width + 16, 17, 'center'); text(s, x, y + 9, 11, '#fff6e0', 'center'); ctx.restore(); }
     for (const p of G.players) { const b = st.say[p.id]; if (!b || !p.alive) continue; ctx.save(); ctx.font = '12.5px "Lilita One", sans-serif'; const w = ctx.measureText(b.s).width + 18, y = p.y - 40 - (st.carry[p.id] ? 22 : 0); ctx.globalAlpha = Math.min(1, (1.6 - b.t) * 4, b.t * 12); pill(p.x + 11, y, w, 21, 'center'); text(b.s, p.x + 11, y + 11, 12.5, '#ffe2cc', 'center'); ctx.restore(); }
   }
-  function hud(st) { const v = st.v; if (!v) return; bolt(); rain(st, v.dt); if (st.hurtFlash[0] > 0 || st.hurtFlash[1] > 0) {} edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
+  function hud(st) { const v = st.v; if (!v) return; bolt(); rain(st, v.dt); edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
   const later = () => { lampPic(0); lampPic(1); arm(); tagPic(0); tagPic(1); orb(0); orb(1); heartPic(); };
   return { draw, drawTop, hud, coin, seen, later };
 })();

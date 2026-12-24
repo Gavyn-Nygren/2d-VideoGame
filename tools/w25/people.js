@@ -15,7 +15,7 @@
 //   chaos    any keys at all
 // Usage: node tools/w25/people.js [--styles=good,slow] [--who=pip,bo] [--seeds=1,2] [--max=2700] [--jobs=1]
 //        [--trace=5] [--shots=folder --every=20] [--from=6 (start with this wave due and coins for it)] [--window=700,720,6 (log every 6th step)]
-// Without --shots nothing is drawn. A run is clean when the game ends by itself, nothing threw, nothing hung in the air, nobody
+// Without --shots nothing is drawn; with it one step in 30 is (--pace=60: one a second). A run is clean when the game ends by itself, nothing threw, nothing hung in the air, nobody
 // stood inside a block, no wave went on for ever, and the computer was never lost, stuck or trembling.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -24,7 +24,7 @@ const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k +
 const ALL = 'good,slow,late,mash,away,gunner,outside,builder,digger,taker,shadow,rush,chaos', shots = opt('shots', ''), trace = +opt('trace', 0);
 
 /* runs in the page */
-async function run({ human, style, seed, max, trace, every, from, win }) {
+async function run({ human, style, seed, max, trace, every, pace, from, win }) {
   const F = {
     good: { react: 0.14, jit: 0.03 }, slow: { react: 0.34, jit: 0.07, pause: [1.5, 4], pevery: [4, 9] }, late: { react: 0.5, jit: 0.12, miss: 0.33, start: 40 },
     mash: { react: 0.16, jit: 0.06, mash: 1.2, hop: 0.7 }, away: { react: 0.2, jit: 0.05, pause: [40, 50], pevery: [60, 160] },
@@ -85,7 +85,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
       if (fast && want[k] && !q.on && !q.skip) q.queued = true; const g = fast ? (want[k] || q.queued) && !q.skip : want[k];
       if (!q.on && g && q.wt >= q.delay && q.t > 0.07) { q.on = true; q.t = 0; q.queued = false; keys.add(KEYS[k]); } else if (q.on && !want[k] && q.t > 0.06 && (fast || q.wt >= q.delay * 0.6)) { q.on = false; q.t = 0; keys.delete(KEYS[k]); }
     }
-    const n = Math.round(t * 60); window.__draw = !!every && n % 30 === 0; now += 1000 / 60; const c0 = performance.now(); window.__tick(now); if (!window.__draw) slowest = Math.max(slowest, performance.now() - c0); t += 1 / 60;
+    const n = Math.round(t * 60); window.__draw = !!every && n % pace === 0; now += 1000 / 60; const c0 = performance.now(); window.__tick(now); if (!window.__draw) slowest = Math.max(slowest, performance.now() - c0); t += 1 / 60;
     if (G.mode !== 'play') break; if (n % 1200 === 0) await new Promise(r => setTimeout(r, 0));
     /* ---------- is anything wrong? ---------- */
     const m = G.mst, cell = (x, y) => M.cellAt(x, y);
@@ -137,7 +137,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
     if (opt('set', '')) await page.evaluate(js => (0, eval)(js), opt('set', '')); // (try other numbers: --set="ZF.breakT = 20")
     await page.evaluate(() => { const r = render; let owed = 0; render = dt => { owed += dt; if (window.__draw) { r(owed); owed = 0; } }; Music.tick = () => {}; });
     for (let j; (j = jobs.shift());) {
-      errs = []; const r = await page.evaluate(run, { human: j.who === 'pip' ? 0 : 1, style: j.style, seed: j.seed, max: +opt('max', 2700), trace, every: shots ? +opt('every', 20) : 0, from: +opt('from', 0), win: opt('window', '') ? opt('window', '').split(',').map(Number) : null });
+      errs = []; const r = await page.evaluate(run, { human: j.who === 'pip' ? 0 : 1, style: j.style, seed: j.seed, max: +opt('max', 2700), trace, every: shots ? +opt('every', 20) : 0, pace: +opt('pace', 30), from: +opt('from', 0), win: opt('window', '') ? opt('window', '').split(',').map(Number) : null });
       const bugs = r.bugs.concat([...new Set(errs)].slice(0, 4)); done++; if (bugs.length) bad++; (W[j.style] = W[j.style] || []).push(r.waves);
       if (trace || (bugs.length && opt('log', '1') === '1')) console.log(r.log.join('\n') + '\n' + r.map.join('\n'));
       console.log(`${bugs.length ? 'BUG  ' : 'clean'} person is ${j.who.padEnd(3)} ${j.style.padEnd(7)} s${j.seed}  ${r.waves} waves in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}, heart ${r.heart.join(' ')}, lost ${r.hurt.join(' ')}, blocks lost ${r.broke.join(' ')}, seconds ${r.lasts.join(' ')}, person/computer: built ${r.built[r.human]}/${r.built[1 - r.human]} beat ${r.downed[r.human]}/${r.downed[1 - r.human]} down ${r.downs[r.human]}/${r.downs[1 - r.human]}, turns ${r.twitch}, slowest step ${r.slowest} ms, took ${r.wall} s, says ${r.said.join(' | ')}${bugs.length ? '\n      ' + bugs.join('\n      ') : ''}`);

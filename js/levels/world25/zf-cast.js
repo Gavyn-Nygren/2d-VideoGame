@@ -10,7 +10,7 @@ const ZFC = (() => {
   /* ---------- the parts of a walker (acre-dead.js) ---------- */
   const LOOK = AP.dead.WHO, KIND = AP.dead.KIND, BARE = LOOK.map(L => Object.assign({}, L, { id: L.id + 'n', hat: undefined, hair: undefined })), lookOf = z => KIND[z.kind] || LOOK[(z.look || 0) % 6];
   // v: '' as painted, 'd' the far side (darker), 'w' a white hit
-  const TINT = { d: 'rgba(22,16,34,0.4)', w: 'rgba(255,248,230,0.8)' };
+  const TINT = { d: 'rgba(22,16,34,0.4)', w: 'rgba(255,238,208,0.44)', h: 'rgba(255,248,230,0.8)' };   // the far side, a hit (the drawing still shows: many guns hit all the time), a pumpkin about to go off
   let tinted = new Map(); KEPT.push(() => { tinted = new Map(); });
   // the picture p, tinted; kept, for it is wanted in every frame
   function tone(p, v) { if (!v) return p.cv; const key = p.key + v; let q = tinted.get(key); if (!q || q.from !== p.cv) { const cv = document.createElement('canvas'); cv.width = p.cv.width; cv.height = p.cv.height; const c = cv.getContext('2d'); c.drawImage(p.cv, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = TINT[v]; c.fillRect(0, 0, cv.width, cv.height); q = { cv: Pictures.still(cv), from: p.cv }; tinted.set(key, q); } return q.cv; }
@@ -40,7 +40,7 @@ const ZFC = (() => {
   const glowEye = (x, y, r, col, a) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = a; ctx.fillStyle = g; circle(x, y, r); ctx.fill(); ctx.restore(); };
   // the bomber's pumpkin with a candle in it and a fuse; hot: how white it glows
   const gourd = () => AV.pic('gourd', -14, -18, 16, 13, 1.6, c => { c.translate(0, 11); AP.pumpkin(c, 11, 3, { face: 1, lit: true, air: true }); Quill.line(c, [2, -21, 5, -27, 9, -27.4], 1.6, '#4a3a2a', { smooth: true, a: 0, b: 0 }); });
-  function pumpkin(x, y, r, hot, t) { const k = r / 11; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); const p = gourd(); show(p); if (hot > 0) { ctx.globalAlpha *= Math.min(1, hot); show(p, 'w'); } ctx.restore(); if (Math.random() < 0.3) ZFE.sparks(x + 9 * k, y - 16 * k, 1, '#f6c65e', -1.2, 0.9, 90); glowEye(x + 9 * k, y - 16 * k, r * 0.55, '#ffcf6a', 0.6 + 0.3 * Math.sin(t * 40)); }
+  function pumpkin(x, y, r, hot, t) { const k = r / 11; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); const p = gourd(); show(p); if (hot > 0) { ctx.globalAlpha *= Math.min(1, hot); show(p, 'h'); } ctx.restore(); if (Math.random() < 0.3) ZFE.sparks(x + 9 * k, y - 16 * k, 1, '#f6c65e', -1.2, 0.9, 90); glowEye(x + 9 * k, y - 16 * k, r * 0.55, '#ffcf6a', 0.6 + 0.3 * Math.sin(t * 40)); }
   // the pose from what it is doing
   function walker(z, t) {
     const L = lookOf(z), a = z.act, f = z.face, k = z.kind, s = k === 'brute' ? 1.16 : k === 'behemoth' ? 1.92 : k === 'spitter' ? 1.04 : 1.02 + (z.id % 5) * 0.025;
