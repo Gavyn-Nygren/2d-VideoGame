@@ -19,7 +19,7 @@
   const tap = (out, on = true) => { if (on) out.act = 'tap'; return out; }, face = (p, d) => (p.face === d ? {} : { [d > 0 ? 'right' : 'left']: true });
   // Bo in front of something to kick at column x; Pip a little behind him
   function kickAt(st, p, b, dt) {
-    const x = b.x * T; if (p.id === 1) { if (Math.abs(cpuCx(p) - (x - 15)) < 10 && p.grounded) return tap(face(p, 1)); return go(st, p, b.x - 0.5, 5); }
+    const x = b.x * T; if (p.id === 1) { if (Math.abs(cpuCx(p) - (x - 15)) < 10 && p.grounded) return tap(face(p, 1), G.mst.kickT <= 0); return go(st, p, b.x - 0.5, 5); }
     if (cpuFor(st, 'k' + b.n, Math.abs(cpuCx(p) - x) < 200, dt) > 1.6) cpuSay(p, b.kind === 'boulder' ? 'Give it a kick!' : 'Kick it down!', 2); return go(st, p, b.x - 2.6, 8);
   }
   const hook = (M, p, k) => { const q = MODES.floodclimb.aim(M, p); return q && q.k === k && M.hookT <= 0 && !M.shot && (p.grounded || p.onMover) ? tap({}) : null; };

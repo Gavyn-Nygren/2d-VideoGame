@@ -73,6 +73,14 @@ Object.assign(MODES.whiteout, {
     for (const f of st.flares) { const low = f.stuck && f.t < 1.4 ? 0.55 + 0.45 * Math.sin(f.t * 26) : 1, a = f.stuck ? 0.9 : f.a, x = f.x + Math.sin(a) * 11, y = f.y - Math.cos(a) * 11; put('flare', f.x, f.y, { rot: a }); BLIZ.flame(f.stuck ? x : f.x, f.stuck ? y + 3 : f.y, f.stuck ? 0.8 * low : 0.6, t); Lumen.lamp(f.x, f.y - 6, f.stuck ? 260 : 190, '#ff9a4a', 0.95 * low); }
   },
 
+  // the beacon's beam, to the right from the lamp: brightest along the middle, nothing at its edges and its far end
+  beam() {
+    return artSprite('bzbeam', 860, 300, 4, 150, c0 => {
+      const c = Quill.raw(c0), w = 0.17, g = c.createConicGradient(-w, 0, 0); for (let i = 0; i <= 12; i++) g.addColorStop(i / 12 * w / 3.1416, `rgba(255,226,160,${(0.6 * Math.sin(i / 12 * 3.1416) ** 2).toFixed(3)})`); g.addColorStop(w / 3.1416 + 0.001, 'rgba(255,226,160,0)');
+      c.fillStyle = g; c.fillRect(0, -150, 856, 300); const f = c.createRadialGradient(0, 0, 0, 0, 0, 850); [[0, 1], [0.12, 0.9], [0.4, 0.48], [0.7, 0.16], [1, 0]].forEach(([q, v]) => f.addColorStop(q, `rgba(0,0,0,${v})`)); c.globalCompositeOperation = 'destination-in'; c.fillStyle = f; c.fillRect(-4, -150, 860, 300);
+    });
+  },
+
   drawStation(st, S, G0, t) {
     const put = BLIZ.put, m = st.plat, mx = m.x + m.w / 2, wy = (G0 - 13.6) * T, gx = (S + 32.5) * T, gy = (G0 - 5) * T;
     // a frame over the shaft with a wheel; the car hangs on two ropes from it
@@ -81,7 +89,8 @@ Object.assign(MODES.whiteout, {
     // the beacon in its lamp house, the ice round it, and its beam
     const bx = (S + 46) * T, by = (G0 - 12) * T; put('beacon' + (st.lit ? 1 : 0), bx, by); if (st.bIce > 0) put('bice' + st.bIce, bx, by); put('cups', (S + 58.6) * T, by - 88, { sx: st.gust > 0.1 || !st.lit ? Math.cos(t * (5 + st.gust * 9)) : Math.cos(t) });
     if (st.lit) {
-      const k = clamp(st.lit * 2, 0, 1), y = by - 76; ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const s of [0, Math.PI]) { const a = Math.sin(t * 0.55) * 0.5 + s, g = ctx.createRadialGradient(bx, y, 10, bx, y, 820); g.addColorStop(0, `rgba(255,232,170,${0.26 * k})`); g.addColorStop(0.4, `rgba(255,214,140,${0.13 * k})`); g.addColorStop(1, 'rgba(255,200,120,0)'); const c = Quill.raw(ctx); c.fillStyle = g; for (const w of [0.11, 0.06]) { c.beginPath(); c.moveTo(bx, y); c.lineTo(bx + Math.cos(a - w) * 820, y + Math.sin(a - w) * 820); c.lineTo(bx + Math.cos(a + w) * 820, y + Math.sin(a + w) * 820); c.closePath(); c.fill(); } } ctx.restore(); Lumen.lamp(bx, y, 330, '#ffd08a', 0.62);
+      const k = clamp(st.lit * 2, 0, 1), y = by - 76, a = Math.sin(t * 0.55) * 0.5;
+      const B = this.beam(); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k; for (const s of [0, Math.PI]) GALE.put(B, bx, y, 1, a + s); ctx.restore(); Lumen.lamp(bx, y, 330, '#ffd08a', 0.62);
       // the crew comes out on the roof
       if (st.lit > 1.1) [[S + 36.4, 0], [S + 38.2, 1], [S + 54.4, 0]].forEach(([x, i], n) => { const v = clamp((st.lit - 1.1 - n * 0.25) * 2.4, 0, 1), j = Math.max(0, Math.sin(t * 6 + n * 2)) * 9; if (v > 0) { ctx.save(); ctx.beginPath(); ctx.rect(x * T - 40, by - 120, 80, 121); ctx.clip(); put('crew' + i + (Math.sin(t * 3 + n * 2) > -0.3 ? 1 : 0), x * T, by + (1 - v) * 80 - j * v); ctx.restore(); } });
     }
@@ -178,7 +187,7 @@ Object.assign(MODES.whiteout, {
 
   // ---------- pictures that only come up later: the painters get them while the first screen is still up
   pictures() {
-    GALE.softs([]); BLIZ.ready(); BLIZ.noise(); for (const q of G.mst.ice) if (q.kind !== 'melt') for (let n = 0; n < (q.kind === 'pick' ? 4 : 1); n++) BLIZ.sprite(BLIZ.serac(q.w * T, q.h * T, 3 + q.x % 5, n)); for (let i = 0; i < 4; i++) { BLIZ.sheet(i); BLIZ.floe(i); } for (const s of [1, -1]) for (const i of [0, 1]) BLIZ.lip(s, i);
+    GALE.softs([]); this.beam(); BLIZ.ready(); BLIZ.noise(); for (const q of G.mst.ice) if (q.kind !== 'melt') for (let n = 0; n < (q.kind === 'pick' ? 4 : 1); n++) BLIZ.sprite(BLIZ.serac(q.w * T, q.h * T, 3 + q.x % 5, n)); for (let i = 0; i < 4; i++) { BLIZ.sheet(i); BLIZ.floe(i); } for (const s of [1, -1]) for (const i of [0, 1]) BLIZ.lip(s, i);
     GALE.scout(this, ['w33peaks', 'w33night'], see => { const X0 = BZ.x0, S = BZ.gx, G0 = BZ.gy; for (const [x, y] of [[24, 56], [46, 48], [70, 38], [90, 38], [112, 38], [140, 34], [164, 38]]) see({}, x * T, y * T); for (let d = 0; d < BZ.len; d += 900) see(st => ({ sled: Object.assign({}, st.sled, { on: true, d }) }), X0 + d, BZ.at(d) - 60, 0.98); for (const x of [6, 22, 40, 54]) see({ part: 6 }, (S + x) * T, (G0 - 8) * T); });
   },
 });

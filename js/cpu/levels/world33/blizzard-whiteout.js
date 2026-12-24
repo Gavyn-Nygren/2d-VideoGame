@@ -14,6 +14,7 @@
     return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol });
   }
   const tap = (out, on = true) => { if (on) out.act = 'tap'; return out; };
+  const swing = out => tap(out, G.mst.pickT <= 0);   // Bo's pick, once it is ready again
   const blockAhead = (x, kinds) => G.mst.ice.filter(q => q.hp > 0 && kinds.includes(q.kind) && q.x + q.w > x - 0.5).sort((a, b) => a.x - b.x)[0];
 
   // the cliff: Bo up the ice, Pip up the rope
@@ -43,7 +44,7 @@
     if (p.id === 1) {
       if (!ridge) return go(st, p, 114.5, 8);
       const near = Math.abs(cpuCx(p) - (ridge.x * T - 14)) < 16;
-      if (near) { out.right = p.face < 0 || p.x + p.w < ridge.x * T - 14; if (!(w.mode === 'swim' && !lure && M.still[1] > 0.8 && ridge.hp > 2)) tap(out); else { out.left = true; out.right = false; } return out; }
+      if (near) { out.right = p.face < 0 || p.x + p.w < ridge.x * T - 14; if (!(w.mode === 'swim' && !lure && M.still[1] > 0.8 && ridge.hp > 2)) swing(out); else { out.left = true; out.right = false; } return out; }
       if (!lure && x > ridge.x - 4 && Math.abs(w.x - cpuCx(p)) < 260) cpuSay(p, 'Throw a flare for it to chase!', 2);
       return go(st, p, ridge.x - 0.46, 5);
     }
@@ -68,7 +69,7 @@
     }
     const safe = y.mode === 'dazzle' || pil.i === 0;
     if (!safe) { if (y.mode !== 'sleep' && cpuFor(st, 'eyes', true, dt) > 2) cpuSay(p, 'A flare in its eyes!', 2); return go(st, p, 138.6, 8); }
-    if (Math.abs(x - pil.x + 22) < 14) { out.right = p.face < 0; return tap(out); }
+    if (Math.abs(x - pil.x + 22) < 14) { out.right = p.face < 0; return swing(out); }
     return go(st, p, pil.x / T - 0.75, 5);
   }
 
@@ -76,7 +77,7 @@
     const M = G.mst, q = M.sled, out = {}, d = q.d, lag = p.id ? 8 : 0;
     for (const g of BZ.gaps) if (g[2] !== 2 && !q.air && g[0] - d > 6 && g[0] - d < (g[2] ? 92 : 66) - lag && (g[2] || p.id === 0)) { out.jump = !CPU.last[p.id].jump; return out; }
     if (d > BZ.ramp[0] + 40 && d < BZ.ramp[1] && !q.armed[p.id]) out.jump = !CPU.last[p.id].jump;
-    if (p.id === 1) { for (const b of BZ.bars) if (M.broke[b] === undefined && b - d < 118 && b - d > 0) tap(out); } else for (const c of BZ.curts) if (!M.broke[c] && c - d < 560 && c - d > 0 && !M.flares.length) tap(out);
+    if (p.id === 1) { for (const b of BZ.bars) if (M.broke[b] === undefined && b - d < 118 && b - d > 0) swing(out); } else for (const c of BZ.curts) if (!M.broke[c] && c - d < 560 && c - d > 0 && !M.flares.length) tap(out, M.shotT <= 0);
     return out;
   }
 
@@ -88,7 +89,7 @@
         const q = MODES.whiteout.aim(M, p); if (q && p.grounded && M.shotT <= 0 && (q.lamp || q.gear) && q.x > cpuCx(p) - 60) return tap(q.x > cpuCx(p) ? { right: true } : { left: true });
         if (wall.hp > 0) { const l = M.lamps.find(z => !z.on && z.x > S * T); return go(st, p, l ? Math.min(l.x / T - 1.5, S + 26) : S + 26.2, 8); }
         if (!M.gear) return go(st, p, S + 30.6, 6);
-      } else if (wall.hp > 0) { if (Math.abs(cpuCx(p) - (wall.x * T - 14)) < 15) { out.right = p.face < 0; return tap(out); } const l = M.lamps.find(z => !z.on && z.x > S * T && z.x < (S + 26) * T); if (l && l.x / T < x + 4 && x > l.x / T - 1) return go(st, p, x, 8); return go(st, p, S + 27.55, 5); }
+      } else if (wall.hp > 0) { if (Math.abs(cpuCx(p) - (wall.x * T - 14)) < 15) { out.right = p.face < 0; return swing(out); } const l = M.lamps.find(z => !z.on && z.x > S * T && z.x < (S + 26) * T); if (l && l.x / T < x + 4 && x > l.x / T - 1) return go(st, p, x, 8); return go(st, p, S + 27.55, 5); }
       if (!M.gear) return go(st, p, S + 29.2, 8);
       const m = M.plat, c = (m.x + m.w / 2) / T + (p.id ? 1.1 : -1.1);
       if (p.onMover === m) { cpuSteer(out, p, c * T, 6); if (!m.on[o.id] && cpuFor(st, 'lift', true, dt) > 2) cpuSay(p, 'Hop on the lift!', 2); return out; }
@@ -97,7 +98,7 @@
     }
     if (p.onMover === M.plat) { if (M.plat.y > (G0 - 12) * T + 1) { cpuSteer(out, p, M.plat.x + M.plat.w / 2 + (p.id ? 32 : -32), 6); return out; } out.right = true; return out; }
     if (!M.lit) {
-      if (M.bIce > 0) { if (p.id === 1) { const bx = (S + 46) * T; if (Math.abs(cpuCx(p) - bx + 24) < 14) { out.right = p.face < 0; return tap(out); } return go(st, p, S + 45.1, 5, G0 - 13); } return go(st, p, S + 42.5, 8, G0 - 13); }
+      if (M.bIce > 0) { if (p.id === 1) { const bx = (S + 46) * T; if (Math.abs(cpuCx(p) - bx + 24) < 14) { out.right = p.face < 0; return swing(out); } return go(st, p, S + 45.1, 5, G0 - 13); } return go(st, p, S + 42.5, 8, G0 - 13); }
       if (p.id === 0) { const q = MODES.whiteout.aim(M, p); if (q && q.beacon && M.shotT <= 0) { cpuSay(p, 'Here goes!', 1.4); return tap({ right: true }); } return go(st, p, S + 43, 8, G0 - 13); }
       if (cpuFor(st, 'lamp', true, dt) > 2) cpuSay(p, 'Light the beacon!', 2); return go(st, p, S + 48, 8, G0 - 13);
     }
@@ -112,7 +113,7 @@
       if (p.id === 0 && x < 121 && p.grounded && M.shotT <= 0) { const q = MODES.whiteout.aim(M, p, 330); if (q && (q.lamp || (q.ice && x < 34)) && q.x > cpuCx(p) - 40) return tap(q.x > cpuCx(p) ? { right: true } : { left: true }); }
       if (x < 36.9 && feet(p) > 56 * T) {
         const b = blockAhead(x, ['pick', 'melt']); if (b && b.x < 35) {
-          if (p.id === 1 && b.kind === 'pick') { if (Math.abs(cpuCx(p) - (b.x * T - 14)) < 15) { out.right = p.face < 0; return tap(out); } return go(st, p, b.x - 0.46, 5); }
+          if (p.id === 1 && b.kind === 'pick') { if (Math.abs(cpuCx(p) - (b.x * T - 14)) < 15) { out.right = p.face < 0; return swing(out); } return go(st, p, b.x - 0.46, 5); }
           if (cpuFor(st, 'b' + b.x, Math.abs(x - b.x) < 5, dt) > 2.5) cpuSay(p, b.kind === 'pick' ? 'Smash the ice!' : 'A flare will melt that!', 2); return go(st, p, b.x - (b.kind === 'pick' ? 3 : 2.2) - p.id, 8);
         }
       }
