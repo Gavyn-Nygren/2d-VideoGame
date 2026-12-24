@@ -7,7 +7,7 @@
   const to = (out, d, tol) => { if (Math.abs(d) > tol) out[d < 0 ? 'left' : 'right'] = true; return Math.abs(d) <= tol; };
 
   function slide(M, p, h, oh, st, info, dt) {
-    const out = {}, K = ICE.track, up = info.partnerCpu ? p.id === 0 : oh.g !== null && oh.g !== 'high'; if (!M.crack) { out.right = p.id === 0 || !info.partnerCpu; return out; }
+    const out = {}, K = ICE.track, up = info.partnerCpu ? info.first : oh.g !== null && oh.g !== 'high'; if (!M.crack) { out.right = p.id === 0 || !info.partnerCpu; return out; }
     if (!h.g) { out.jump = h.vy < 0; const r = K.ici.find(q => h.x > q[0] - 90 && h.x < q[1]); if (r && h.vy > 0) out.down = true; return out; }
     const ahead = (x, a, b) => x - h.x > a && x - h.x < b, v = h.run / 330; if (K.ici.some(q => h.x > q[0] - 90 && h.x < q[1] + 12)) { out.down = true; return out; }
     if (K.gaps.some(g => ahead(g[0], -4, 34 * v + 12))) { out.jump = tap(p); return out; } if (M.rocks.some(r => !r.hit && ahead(r.x, 20, 105 * v))) { out.jump = tap(p); return out; }
@@ -26,11 +26,12 @@
   }
 
   function fall(M, p, h, oh, info) {
-    const out = {}, F = ICE.fall, x = h.x - F.x, y = h.y - F.y, r = F.rows.find(r => r[0] > y - 20), left = info.partnerCpu ? p.id === 0 : h.x < oh.x; let X = r ? (left ? r[1] + 6 : r[2] - 6) : 0; if (r && r[2] - r[1] > 280) X = left ? r[1] + 14 : r[2] - 14;
-    const t = F.iced.find(q => y > q[1] - 420 && y < q[1] + q[3] && Math.abs((Math.abs(X - x) > 60 ? x : X) - q[0]) < q[2] + 36); if (t) X = x < t[0] ? t[0] - t[2] - 44 : t[0] + t[2] + 44; if (Math.abs(X) > F.w - 20) X = t ? (t[0] > 0 ? t[0] - t[2] - 44 : t[0] + t[2] + 44) : clamp(X, 20 - F.w, F.w - 20); to(out, X - x, 12); return out;
+    const out = {}, F = ICE.fall, x = h.x - F.x, y = h.y - F.y, r = F.rows.find(r => r[0] > y - 20), left = info.partnerCpu ? info.first : h.x < oh.x; let X = r ? (left ? r[1] + 6 : r[2] - 6) : 0; if (r && r[2] - r[1] > 280) X = left ? r[1] + 14 : r[2] - 14;
+    const t = F.iced.find(q => { const ty = MODES.glacier.towerY(M, q) - F.y; return y > ty - 420 && y < ty + q[3] && Math.abs((Math.abs(X - x) > 60 ? x : X) - q[0]) < q[2] + 36; }); if (t) X = x < t[0] ? t[0] - t[2] - 44 : t[0] + t[2] + 44; if (Math.abs(X) > F.w - 20) X = t ? (t[0] > 0 ? t[0] - t[2] - 44 : t[0] + t[2] + 44) : clamp(X, 20 - F.w, F.w - 20); to(out, X - x, 12); return out;
   }
 
   cpuBrain('glacier', {
+    noIdleStop: true, // (it goes on helping when the person only waits)
     think(st, p, o, dt, info) {
       const M = G.mst, h = M.h && M.h[p.id], oh = M.h && M.h[1 - p.id]; if (!h || h.hang) return {}; if (oh.hang) { cpuSay(p, 'I’ve got you!', 3); return { act: true }; }
       if (M.part === 'fall') return fall(M, p, h, oh, info); if (M.part === 'herd') return herd(M, p, h, oh, st, info, dt); if (M.part === 'slide') return slide(M, p, h, oh, st, info, dt);

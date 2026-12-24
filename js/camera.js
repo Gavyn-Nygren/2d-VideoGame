@@ -60,7 +60,7 @@ const Cam = {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
     for (const p of G.players) {
       if (!p.alive && !(p.respawnT > 0 && p.respawnT < 0.45)) continue;   // (just before someone comes back, make room for them)
-      const s = p.alive ? p : G.spawnPts[p.id] || p, fy = p.alive ? this.foot[p.id] : s.y + PH;
+      const s = p.alive ? p : G.level.def.respawn === 'safe' && G.safe && G.safe[p.id] || G.spawnPts[p.id] || p, fy = p.alive ? this.foot[p.id] : s.y + PH;
       x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x + PW); y0 = Math.min(y0, fy - PH); y1 = Math.max(y1, fy); n++;
     }
     if (!n) return { cx: this.cx, cy: this.cy, z: this._z };

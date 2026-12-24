@@ -78,6 +78,7 @@ const cpuBrainFor = def => CPU.brains[cpuBrainKey(def)] || CPU.brains.follow;
                  they react); versus brains should be beatable on easy and a real fight on hard.
      partnerCpu  true when the partner is also the computer (bot tests). Use it only to break ties ("who goes first")
                  the same way every time, so two computers never wait for each other forever.
+     first       true for the one who goes first when a tie has to be broken (Pip; the bot tests may turn it round)
      partnerIdle seconds since the partner (a person) pressed anything; 0 when the partner is the computer
      frozen      true during a match's intro, countdown and round-end banner (presses are ignored)
      intro       true while the level or room intro card shows
@@ -86,7 +87,7 @@ function cpuInfo(p) {
   const o = G.players[1 - p.id];
   return {
     L: G.level, def: G.level.def, mst: G.mst, room: G.room || 0, skill: cpuSkill(p.id),
-    partnerCpu: cpuOn(o.id), partnerIdle: cpuOn(o.id) ? 0 : CPU.idle[o.id],
+    partnerCpu: cpuOn(o.id), first: p.id === 0, partnerIdle: cpuOn(o.id) ? 0 : CPU.idle[o.id],
     frozen: matchFrozen(), intro: G.introT > 0, time: G.time,
   };
 }

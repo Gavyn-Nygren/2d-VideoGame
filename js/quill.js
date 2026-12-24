@@ -95,7 +95,8 @@ const Quill = {
   whole(fn) { this._whole++; try { return fn(); } finally { this._whole--; } },
   over() { return performance.now() > this._until; },
   waits() { this._wait++; },
-  later() { if (!(this.opens || this.scouting) || this._whole || !this.over() || this._made++ < (this.scouting ? 1 : 2)) return false; this._wait++; return true; },
+  // (On the menus a preview may show the level itself, v.game: a few pictures a frame there too, like the rest of js/previews/preview-core.js.)
+  later() { if (PV.paced && !this._whole) { if (performance.now() <= PV.until) return false; return PV.busy = true; } if (!(this.opens || this.scouting) || this._whole || !this.over() || this._made++ < (this.scouting ? 1 : 2)) return false; this._wait++; return true; },
   opening() {   // render() calls this at the start of every frame
     Painters.tick(); const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
     if (this.opens && (!this._wait || now - this._from > 6000)) this.opens = false; this._wait = this._made = 0; this._until = now + 26;
