@@ -70,7 +70,7 @@ const pw28Round = (L, M) => ({ k: -1, n: 0, cam: null, lens: null, G: { level: L
 // fn runs with the round P in the place of the game's own
 function pw28Lend(c, R, P, v, fn) {
   const nil = () => {}, ask = key => { // (without helpers, and for what they don't know: a picture or two a frame)
-    if (!PV.paced) return false; if (Painters.can && !PW3_HANDS.off) { const q = pw3Ask(R, key); if (q) return q; } if (performance.now() <= PV.until && R.made++ < 3) return false; R.wait++; return true;
+    if (!PV.paced) return false; if (Painters.can && !PW3_HANDS.off) { const q = pw3Ask(R, key); if (q) return q; } const now = performance.now(); if (now <= PV.until && R.made++ < 3 || now - (R.madeAt || 0) > 200) { R.madeAt = now; return false; } R.wait++; return true; // (five a second even where no frame has time to spare, or the card would wait for ever)
   };
   const own = [[G, P.G], [Cam, Object.assign({ art: () => 1 }, P.cam)], [Lens, Object.assign({}, P.lens, { _pics: R.maps[1], _px: 0, _res: 1, most: 9e7 })], [Slope, { map: R.maps[2], max: 60 }], [Quill, { opens: false, scouting: false, later: () => false }], [Painters, { on: false, ask }], [Sfx, { muted: true }], [Loading, { unseen: true }],
     [Lumen, { on: () => false, marked: false, mark: nil, look: nil, lamp: nil, warp: nil, flash: nil }], [HUD, { chapter: nil, say: nil, count: nil }], [Backdrop, { draw: name => { ctx.save(); ctx.scale(W / v.W, W / v.W); v.scene(name, (G.lmode === MODES.stonepuzzle ? Cam.x - 3600 : Cam.x) * v.W / W * 0.9, { y: -4 }); ctx.restore(); } }], [Movers, P.movers || {}], [Pickups, P.pickups || {}], [Pools, P.pools || {}]], back = own.map(([o]) => pw28Keep(o)), g = ctx;
