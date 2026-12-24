@@ -562,9 +562,9 @@
     e.x = E.x; e.y = E.y; e.on = false;
     if (E.ph === 'in') return;
     const k = (st.gold ? 1.25 : 1) * (E.n >= 3 ? 1.1 : 1 - E.n * 0.07), kind = clamp((E.miss || 0) - 2, 0, 4) / 4; E.t += dt; E.wT = S.eyeWind * k * (1 + kind * 0.5);
-    // (after three shots at Pip that lit nothing the Eye gets slower, and waits a while for the mirror under its lens)
-    const wait = kind > 0 && E.tgt === 1 && E.t < 5 && !(pl.mirror && Math.abs(pl.x - (E.n < 3 ? q.lens[E.n][0] : 1600)) < 24);
-    if (E.ph === 'rest') { if (E.t > S.eyeRest && !wait) { E.ph = 'wind'; E.t = 0; E.tgt = 1 - E.tgt; Sfx.play('spyvaultEyeWind'); } }
+    // (after three shots at Pip that lit nothing the Eye gets slower, waits a while for the mirror under its lens, and takes it at once when it is there)
+    const under = pl.mirror && Math.abs(pl.x - (E.n < 3 ? q.lens[E.n][0] : 1600)) < 24, wait = kind > 0 && E.tgt === 1 && E.t < 5 && !under;
+    if (E.ph === 'rest') { if (E.t > S.eyeRest && !wait) { E.ph = 'wind'; E.t = 0; E.tgt = kind > 0 && under ? 0 : 1 - E.tgt; Sfx.play('spyvaultEyeWind'); } }
     else if (E.ph === 'wind') {
       if (E.t < E.wT - S.eyeLock) { E.tx = tg.x; E.ty = 34; } else if (!E.locked) { E.locked = true; Sfx.play('spyvaultEyeLock'); }
       if (E.t > E.wT) { E.ph = 'fire'; E.lit = false; E.t = 0; E.locked = false; Sfx.play('spyvaultEyeFire'); Lens.kick(0, 6); Lens.punch(0.03); }
