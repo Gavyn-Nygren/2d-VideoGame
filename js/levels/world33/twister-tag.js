@@ -208,7 +208,8 @@
     resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
     go() { const st = G.mst, g = st.tw.find(T => T.gold); Sfx.play('stormSiren'); if (g) { st.stats.helps++; Sfx.play('stormHelp'); HUD.say(NAMES[g.id] + ' is a round behind and starts as an F1', 3); } else if (st.round === 1) HUD.say('Pick things up to grow. Two grades bigger? Swallow the other one!', 4.5); },
     step(dt) { tick(G.mst, dt, true); },
-    idle(dt) { tick(G.mst, dt, false); },
+    // (the round card waits until the new place is painted)
+    idle(dt) { W4.hold(dt); tick(G.mst, dt, false); },
     timeUp() { const [A, B] = G.mst.tw; return Math.abs(A.m - B.m) < 1 ? -1 : A.m > B.m ? 0 : 1; }, // (the tick ends a round itself, just before this)
     tiebreak() { const s = G.mst.stat; return s.got[0] !== s.got[1] ? { winner: s.got[0] > s.got[1] ? 0 : 1, reason: 'Most things picked up this match wins the tiebreak!' } : -1; },
     stats() { const s = G.mst.stat; return s ? [{ label: 'Things picked up', values: s.got }, { label: 'Biggest twister', values: s.top.map(g => 'F' + g) }, { label: 'Cows', values: s.cows }, { label: 'Hits', values: s.hits }] : []; },
