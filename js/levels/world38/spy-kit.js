@@ -25,7 +25,7 @@
    K.goldHelp(st, text, life)           the gold-help banner (plays spyHelp, counts st.stats.helps).
    Mission story
      K.control(st, text)                Control (the agency) says one line on the radio: a typed bubble, top left.
-     K.drawControl(st)                  draws it (call from the HUD); it types in, holds and fades by itself.
+     K.drawControl(st, top)             draws it (call from the HUD; top: how far down); it types in, holds and fades by itself.
      K.STORY                            the four mission lines and the world's last line.
    Shared alert meter (every level has one under its own name: Spotted, Alarm, Noise, Chase)
      K.alertBar(x, y, w, frac, o)       a HUD bar with an icon (o.icon 'eye' | 'bell' | 'ear' | 'hat'), o.label, o.flash.
@@ -133,13 +133,13 @@ const SPY = (() => {
     }
     ctx.restore();
   };
-  K.drawControl = st => {
+  K.drawControl = (st, top) => {
     const r = st.radio;
     if (!r) return;
     const big = hudBig(), z = big ? 1.25 : 1, fs = 14 * z;
     const n = Math.min(r.text.length, Math.floor(r.t * 34)), shown = r.text.slice(0, n);
     ctx.font = FONT(fs);
-    const w = Math.min(W - 40, ctx.measureText(r.text).width + 74 * z), h = 40 * z, x = W / 2 - w / 2, y = big ? 98 : 84;
+    const w = Math.min(W - 40, ctx.measureText(r.text).width + 74 * z), h = 40 * z, x = W / 2 - w / 2, y = top || (big ? 98 : 84);
     ctx.globalAlpha = clamp((r.life - r.t) / 0.4, 0, 1) * clamp(r.t / 0.2, 0, 1);
     ctx.fillStyle = PANEL; rr(x, y, w, h, 12 * z); ctx.fill();
     ctx.strokeStyle = COL.green; ctx.lineWidth = 2; rr(x, y, w, h, 12 * z); ctx.stroke();
