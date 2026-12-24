@@ -319,13 +319,14 @@
     step(dt) { tick(G.mst, dt); },
     opening(st) { const c = camGoal(st); Lens.cut(c.z, c.x, c.y); },
     pictures() { // the background painters (js/painters.js) walk through the whole night once and write down what is to be seen there
-      if (!Painters.on) return; const was = G.mst, cam = [Lens.z, Lens.x, Lens.y], look = (st, x, y, z = 0.8) => { Lens.cut(z, x, y); ctx.save(); TOMB.show.backdrop(st, API); ctx.restore(); TOMB.show.draw(st, API); TOMB.show.top(st, API); };
+      if (!Painters.on) return; const was = G.mst, cam = [Lens.z, Lens.x, Lens.y], look = (st, x, y, z = 0.8) => { Lens.cut(z, x, y); ctx.save(); TOMB.show.backdrop(st, API); ctx.restore(); TOMB.show.draw(st, API); TOMB.show.top(st, API); TOMB.show.hud(st, API); };
       const walk = (k, x0, x1, y, more) => { const st = G.mst = {}; this.setup(st, G.level); this.from(st, k); if (more) more(st); for (let x = x0; x <= x1; x += 800) look(st, x, y); return st; };
       try {
         for (const t of [0, 0.05]) for (const hot of [0, 1]) TOMB.scarab(0, 0, t, { hot }); for (const o of [{ sit: 1, purr: 1 }, { sit: 1 }, { run: 1 }]) TOMB.cat(0, 0, 0, o); TOMB.shine(0, 0, 90, '255,170,80');
-        walk('hall', 500, 4400, -260, r => { r.h.forEach(h => { h.ou = 1; }); r.spk.forEach(q => { q.seen = q.up = 1; }); }); walk('giants', 3000, 4400, -420); for (let y = -200; y < FY; y += 480) { const st = walk('lift', 4300, 4300, y); st.lift.y = st.way[LI].y = y + 200; look(st, 4300, y); }
-        walk('room', 4500, 6400, FY - 280); const st = walk('king', 4500, 6400, FY - 280); for (const q of ['wake', 'walk', 'hurt', 'rage', 'fall']) for (const face of [1, -1]) { Object.assign(st.boss, { st: q, face, t: 0.6, x: 5400 }); look(st, 5400, FY - 280); }
-        for (let s = 0; s < END - BX; s += 700) { const r = walk('ride', BX, BX, FY); r.ride.s = s; platforms(r, 0.001); look(r, BX + s, riv(BX + s) - 200); } walk('end', END - 700, END + 1500, riv(END) - 200, r => { r.end = { t: 3 }; });
+        walk('hall', 500, 4400, -260, r => { r.h.forEach(h => { h.ou = 1; }); r.spk.forEach(q => { q.seen = q.up = 1; }); r.darts.push({ x: 1000, y: -60, vx: -300 }, { x: 1800, y: -60, vx: 300 }); });
+        walk('hall', 500, 4400, -260, r => { for (const q of [...r.spk, ...r.lions]) { q.off = q.seen = 1; } }); for (let t = 0; t < 1; t += 0.12) for (const o of [{ walk: 1 }, {}]) TOMB.mummy(0, 0, t, o); for (const mood of ['sleep', 'look', 'hurt', 'roar', 'grump', 'blow']) TOMB.pharaoh(0, 0, 0, { mood }); for (const hurt of [0, 1]) TOMB.hand(0, 0, 0, { hurt }); walk('giants', 3000, 4400, -420); for (let y = -200; y < FY; y += 480) { const st = walk('lift', 4300, 4300, y); st.lift.y = st.way[LI].y = y + 200; look(st, 4300, y); }
+        walk('room', 4500, 6400, FY - 280); const st = walk('king', 4500, 6400, FY - 280); for (const q of ['wake', 'walk', 'hurt', 'rage', 'fall']) for (const face of [1, -1]) { Object.assign(st.boss, { st: q, face, t: 0.6, x: 5400 }); st.waves = [{ x: 5400, d: 1, s: 0 }]; st.traps.forEach(r => { r.st = 'go'; r.t = 0.45; }); look(st, 5400, FY - 280); }
+        walk('ride', 5500, 6300, FY - 280); for (let s = 0; s < END; s += 700) { const r = walk('ride', BX, BX, FY); r.ride.s = s; platforms(r, 0.001); r.ride.k = { x: BX + s - 200, y: riv(BX + s - 200) }; look(r, BX + s, riv(BX + s) - 200); } walk('end', CLIFF - 700, CLIFF + 2500, riv(CLIFF) - 200, r => { r.end = { t: 3, x: CLIFF + 300, y: riv(CLIFF), vx: 0, vy: 0, k: 0, e: {} }; });
       } finally { G.mst = was; Lens.cut(...cam); }
     },
     backdrop() { const st = G.mst; return st.h ? TOMB.show.backdrop(st, API) : false; },
