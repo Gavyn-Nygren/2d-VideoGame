@@ -39,7 +39,7 @@ TOMB.show = (() => {
   // the cavern of the river: a drowned city far behind; halls that fell in on this side, and after the great drop the king's gold
   const caveClip = fn => { const x0 = Math.max(-20, Lens.sx(6196)); if (x0 > W) return; ctx.save(); ctx.beginPath(); ctx.rect(x0, -20, W + 40 - x0, H + 40); ctx.clip(); fn(); ctx.restore(); }, deep = st => L01(((st.ride ? st.ride.s : 0) - 4500) / 900);
   function caveLayers(glow) {
-    const g = glow ? 'g' : ''; Lens.layer(0.16, 0, 0, () => T2.strip('ct' + g, -60, 0, glow ? 500 : 840, 3400, 340, (c, a, b) => T2.city(c, a, b, glow), { top: glow ? 200 : 40, k: 0.95 }), 0.1);
+    const g = glow ? 'g' : ''; Lens.layer(0.16, 0, 0, () => T2.strip('ct' + g, -60, 0, glow ? 500 : 840, 3400, 340, (c, a, b) => T2.city(c, a, b, glow), { top: glow ? 200 : 40, k: 0.95, ahead: false }), 0.1);
     if (!glow) Lens.layer(0.3, 0, 0, q => { for (let i = Math.floor(q.x / 1400); i * 1400 < q.x + q.w; i++) T2.strip('tt' + (i & 1), i * 1400, 440, 240, 1400, 350, (c, a, b) => { c.save(); c.translate((i & 1) * -1400, 0); T2.roof(c, a + (i & 1) * 1400, b + (i & 1) * 1400, 1); c.restore(); }, { top: -480, k: 0.7 }); }, 0.3);
     Lens.layer(0.5, 0, 0, q => { for (let i = Math.floor(q.x / 1400); i * 1400 < q.x + q.w; i++) { const x = i * 1400, k = x < 5500 ? i & 1 : 2 + (i & 1); T2.strip('bk' + g + k, x, k < 2 ? 1200 : 1330, glow ? 60 : 330, 1400, 350, (c, a, b) => T2.bank(c, a, b, k, glow), { top: glow ? -90 : -440, k: 0.85 }); } }, 0.5);
   }

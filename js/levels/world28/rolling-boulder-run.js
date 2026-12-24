@@ -392,6 +392,29 @@ Object.assign(MODES.boulderrun, {
     const st = G.mst, V = Cam.view(); if (!st.c) return; const at = this.place(st); if (at !== 'sunset' && !(st.sl && st.sl.m === 'wait')) this.nearArt(at, V);
     if (st.fade > 0) { ctx.fillStyle = `rgba(20,8,24,${st.fade})`; ctx.fillRect(V.x - 5, V.y - 5, V.w + 10, V.h + 10); }
   },
+  // The painters in the background (js/painters.js) only see how a level begins. This walks the whole way once, place by place, and
+  // looks at everything that shows up later: stones that are half kicked away, open doors, the beetle, the cat, the caves, the evening.
+  pictures() {
+    if (!Painters.on) return; const was = G.mst, cam = [Cam.x, Cam.y, Cam.z, Cam.shot];
+    const at = (o, f) => { const st = G.mst = {}; this.setup(st); Object.assign(st, { took: 0.01, t: 9 }, o); Object.assign(st.E, { m: 'held', who: 0 }); if (f) f(st, st.c); return st; };
+    const look = (st, x, y, w = 1500) => { const h = w * BRR.hw; G.mst = st; Cam.shot = { x: Math.max(0, x - w / 2), y: y - h / 2, w, h, t: 1 }; Cam.x = Cam.shot.x; Cam.y = Cam.shot.y; Cam.z = W / w; this.backdrop(); this.draw(); this.drawTop(); };
+    // hp: how often the rubble has been kicked. gone: what the ball or the beetle has run over
+    const worn = (c, hp, gone) => { for (const q of c.T) { if (q.kind === 'rubble') { q.hp = Math.max(1, hp); q.gone = hp < 1; } else if (['door', 'gate'].includes(q.kind)) { q.up = 1 - hp / 3; q.gone = gone; } else if (q.kind === 'spikes') q.up = 1; else if (q.kind === 'coffin') q.st = gone ? 1 : 0; else if (q.kind === 'pillar') { q.hp = Math.max(1, hp); q.st = gone ? 2 : 0; } } };
+    const walk = (part, o, f) => { for (const [hp, gone] of [[3, 0], [2, 0], [1, 0], [0, 1]]) { const st = at(Object.assign({ part }, o), (r, c) => { worn(c, hp, gone); if (f) f(r, c); }), c = st.c, [a, b] = part === 4 ? [c.foot.wall - 400, c.sc.e] : [700, c.stair.x0 - 200], d = Math.sign(b - a); for (let x = a; (b - x) * d > 0; x += 900 * d) look(st, x, this.line(st, part, x) - 200); } };
+    const beetle = (o, x, y) => B => Object.assign(B, { x, y, legs: 6, eyes: 1, mood: 'mad', open: 1 }, o);
+    try {
+      walk(2, {}, st => { Object.assign(st.B, { m: 'roll', x: 900, y: 860, eyes: 1, mood: 'mad' }); st.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: 900, y: 900, a: 0, s: 1, t: 0, life: 1 })); });
+      { const st = at({ part: 3, marks: [] }, (r, c) => { r.marks.push({ x: c.stair.x0 + 700, y: c.stair.y0 + 420 }); r.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: c.stair.x0, y: c.stair.y0, a: 0, s: 1, t: 0, life: 1 })); }), c = st.c; for (let x = c.stair.x0 - 300; x < c.foot.wall; x += 700) look(st, x, this.line(st, 3, x) - 60);
+        for (const o of [{ m: 'stuck' }, { m: 'wake', open: 0.5 }]) { beetle(o, c.foot.wall - 100, c.foot.y - 128)(st.B); look(st, c.foot.wall - 300, c.foot.y - 200, 1200); } }
+      { const st = at({ part: 4 }, (r, c) => { beetle({ m: 'drop', a: 0 }, c.foot.wall - 400, c.foot.y + 500)(r.B); }), c = st.c; for (const y of [c.foot.y, c.foot.y + 260, c.tomb.y - 200]) { look(st, c.foot.wall - 400, y, 1000); } st.B.m = 'back'; look(st, c.foot.wall - 400, c.tomb.y - 200, 1000); }
+      walk(4, {}, (st, c) => { beetle({ m: 'crawl', d: -1 }, c.foot.wall - 600, c.tomb.y - 90)(st.B); st.mum = [{ id: 1, x: c.foot.wall - 700, y: c.tomb.y, d: -1, s: 1, vy: 0, t: 1 }]; st.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: c.foot.wall - 700, y: c.tomb.y, a: 0, s: 1, t: 0, life: 1 })); });
+      for (const tip of [0, 1, 2, 3]) { const st = at({ part: 5, tip, mouth: tip > 2 ? 1 : 0 }, (r, c) => { beetle({ m: 'ledge', d: -1, jaw: 1 }, c.sc.e + 60, c.sc.y - 90)(r.B); if (tip > 2) r.sl = { m: 'wait', t: 0, x: c.sc.mid - 10, y: c.sc.top, vx: 0, vy: 0, rot: 0 }; }), s = st.c.sc; look(st, s.mid, s.top + 80); look(st, s.near, s.y - 120, 1120); }
+      { const st = at({ part: 6 }, (r, c) => { beetle({ m: 'low', d: 1, jaw: 1 }, c.sc.mid, c.sc.low)(r.B); r.sl = { m: 'go', t: 1, x: c.sc.mid + 120, y: c.sc.top + 100, vx: 600, vy: 0, rot: 0, on: true }; r.H.forEach(P => { P.m = 'sled'; }); }), c = st.c, S = st.sl;
+        for (let x = c.sc.mid + 120; x < c.end; x += 800) { S.x = x; S.y = c.track(x); for (const q of c.T) if (q.part === 6) q.st = 0; look(st, x + 200, S.y - 120); } }
+      { const st = at({ part: 7, outT: 1, show: true }, (r, c) => { r.sl = { m: 'stop', t: 1, x: c.out.edge - 60, y: c.out.flat, vx: 0, vy: 0, rot: 0 }; }), D = st.c.out; look(st, D.x, D.y, 1600); for (let x = D.x + 500; x < D.edge + 300; x += 800) look(st, x, st.c.dune(x) - 260, 1600);
+        Object.assign(st, { hatched: true, q: 1, hatch: 1 }); for (const o of [{ m: 'loom', mood: 'mad' }, { m: 'soft', mood: 'love' }, { m: 'fly', wing: 1, mood: 'love' }]) { beetle(o, D.edge - 500, D.flat - 90)(st.B); Object.assign(st.E, { m: 'hatch', open: 1, crack: 1, x: D.edge - 300, y: D.flat - 40 }); st.bits = [{ heart: 1, k: 0, x: D.edge - 400, y: D.flat - 200, a: 0, s: 1, t: 0, life: 1 }]; look(st, D.edge - 500, D.flat - 200, 1300); } }
+    } catch (e) { console.warn('28-1 pictures: ' + e.message + ' ' + (e.stack || '').split('\n')[1]); } finally { G.mst = was; [Cam.x, Cam.y, Cam.z, Cam.shot] = cam; if (was && was.H) this.seat(was); }
+  },
   // the scales: an arrow on the pan that is still empty, on the tray in the cat's mouth, and on the winch
   hints5(st, P, o, has) {
     const sc = st.c.sc, id = P.who, own = sc.pan[(st.pans || [])[id] ? 0 : 1], at = (x, y) => HUD.point(x, y, { id });
