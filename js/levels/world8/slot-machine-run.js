@@ -25,25 +25,25 @@ const SLOT = {
   gates: [[277, 0], [291, 1], [305, 0], [317, 1], [331, 0], [335, 1], [349, 1], [414, 0], [417, 1], [440, 1], [443, 0], [462, 0], [465, 1], [483, 1]],
 };
 const SLOT_PICS = ['seven', 'cherry', 'bar', 'bell', 'lemon'];
-const SLOT_LAND = Land.make(522, 40, m => {
+const SLOT_LAND = Land.make(522, 40, m => {   // ('%': solid, and drawn by slot-rooms.js)
   // the hall
-  m.ground(0, 27, 30); m.put(2, 29, '1'); m.put(4, 29, '2'); m.fill(12, 28, 3, 2, '%'); m.fill(16, 26, 3, 4, '%'); m.fill(20, 28, 3, 2, '%'); m.fill(20, 23, 6, 1, '='); m.fill(26, 0, 2, 30);
+  m.fill(0, 30, 28, 10, '%'); m.put(2, 29, '1'); m.put(4, 29, '2'); m.fill(12, 28, 3, 2, '%'); m.fill(16, 26, 3, 4, '%'); m.fill(20, 28, 3, 2, '%'); m.fill(20, 23, 6, 1, '='); m.fill(26, 0, 2, 30, '%');
   // 2 reel alley
-  m.fill(28, 0, 70, 1); m.fill(28, 22, 9, 18); m.fill(43, 22, 6, 18); m.fill(55, 19, 6, 21); m.fill(72, 19, 9, 21); m.fill(92, 6, 6, 34); m.fill(97, 0, 1, 2); m.fill(75, 9, 5, 1, '=');
+  m.fill(28, 0, 70, 1, '%'); m.fill(28, 22, 9, 18, '%'); m.fill(43, 22, 6, 18, '%'); m.fill(55, 19, 6, 21, '%'); m.fill(72, 19, 9, 21, '%'); m.fill(92, 6, 6, 34, '%'); m.fill(97, 0, 1, 2, '%'); m.fill(75, 9, 5, 1, '=');
   // 3 the works
-  m.fill(98, 0, 74, 1); m.fill(98, 6, 5, 34); m.fill(113, 9, 14, 31); m.fill(127, 9, 16, 31, '%'); m.fill(143, 9, 3, 31); m.fill(166, 5, 6, 35);
+  m.fill(98, 0, 74, 1, '%'); m.fill(98, 6, 5, 34, '%'); m.fill(113, 9, 14, 31, '%'); m.fill(127, 9, 16, 31, '%'); m.fill(143, 9, 3, 31, '%'); m.fill(166, 5, 6, 35, '%');
   // 4 the sevens
-  m.fill(172, 0, 28, 2); m.fill(172, 8, 3, 32); m.fill(175, 11, 3, 29); m.fill(178, 14, 3, 26); m.ground(181, 207, 17); m.fill(200, 0, 1, 13); m.fill(200, 13, 1, 4, '%'); m.fill(171, 0, 1, 1);
+  m.fill(172, 0, 28, 2, '%'); m.fill(172, 8, 3, 32, '%'); m.fill(175, 11, 3, 29, '%'); m.fill(178, 14, 3, 26, '%'); m.fill(181, 17, 27, 23, '%'); m.fill(200, 0, 1, 13, '%'); m.fill(200, 13, 1, 4, '%'); m.fill(171, 0, 1, 1, '%');
   // 5 the run
-  m.fill(201, 0, 293, 1); m.fill(214, 17, 6, 23); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23); m.fill(246, 15, 7, 25);
-  m.ground(494, 521, 34);
+  m.fill(201, 0, 293, 1, '%'); m.fill(214, 17, 6, 23, '%'); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23, '%'); m.fill(246, 15, 7, 25, '%');
+  m.fill(494, 34, 28, 6, '%');
 });
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Slot Machine Run'), SLOT_LAND, {
     mode: 'slots', drawn: true, big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'luckycharms',
-    cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.55 }, act: { label: 'brake' }, scenes: ['slothall', 'slotalley', 'slotworks', 'slotchute', 'slothall'],
-    theme: { scene: 'slothall', stoneLook: '', terrain: { base: 'metal', body: 'slotbox', col: '#6a3a34', col2: '#54292b', deep: '#1c0c16', stone: '#c98a5a', top: 'slab', grass: '#f0c268', grass2: '#a86f2c' }, look: { rays: 0.2, bloom: 0.42, lightTint: '#ffeed8' } },
+    cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.63 }, act: { label: 'brake' }, scenes: ['slotalley', 'slotworks', 'slotchute'], ownArt: ['='],
+    theme: { scene: 'slotalley', look: { rays: 0.2, bloom: 0.42, lightTint: '#ffeed8' } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
     tip: 'Pip\'s brake stops everything orange, Bo\'s stops everything blue. Hold it for each other!',
     howTo: ['Hold the button to brake. A hot brake has to cool, so take turns.', 'Hop over the giant reels, then hold two sevens and run from the jackpot.'],
