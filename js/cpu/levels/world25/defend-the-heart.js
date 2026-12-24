@@ -72,7 +72,7 @@
      for the quickest way over the whole farm: walking and climbing where the map says so, and besides that a step dug to
      the side or down, a shaft up through the earth, a pillar of blocks underfoot and, shut in, a block of the fort taken
      back. It does the first piece of work on that way and looks again. The zombies' lane is a way round, never a place to
-     work. tools/w25/everywhere.js puts it on every spot of 42 messy farms.
+     work. tools/w25/everywhere.js puts it on every spot of 43 messy farms.
      It talks in short bubbles in 1-player mode only, each line now and then at most ("I'll build the wall on this
      side!", "I'll help build your wall too!", "Ready! Stand by the heart and hold down", "One got in!", "Turret up!").
      Team brains always play at full skill. It never changes level state: it only presses buttons. */
@@ -514,7 +514,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a), wayHome: (...a) => wayHome(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -550,7 +550,7 @@
         S.planT = 0.3;
         const nj = from ? choose(S, st, p, o, info, g, from) : S.job;
         if (nj && S.job && nj.key === S.job.key && nj.tx === S.job.tx && nj.ty === S.job.ty && nj.f === S.job.f) { S.job.cost = nj.cost; S.job.cell = nj.cell; S.job.z = nj.z; S.job.down = nj.down; }
-        else if (nj !== S.job) { S.job = nj; S.jobT = 0; if (hold) { S.rel = 1; return out; } }
+        else if (nj !== S.job) { S.job = nj; S.jobT = 0; again(S, nj); if (hold) { S.rel = 1; return out; } }
       }
       // standing somewhere off the walking map (on the partner's head, a block corner): step off toward the fort
       if (p.grounded && !from && (!S.job || p.onPartner)) {
@@ -583,6 +583,12 @@
     if (Math.abs(p.x - S.stX) > 3 || Math.abs(p.y - S.stY) > 3) { S.stX = p.x; S.stY = p.y; S.stT = 0; } else S.stT += dt;
     const d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0); if (d && d !== S.dir) { if (S.dir) S.turns.push([G.time, p.x]); S.dir = d; }
     S.turns = S.turns.filter(q => G.time - q[0] < 2 && Math.abs(q[1] - p.x) < 30);
+  }
+  // the same piece of work on the way home for the fifth time in 15 s (put in, taken out, put in...): another way for a while
+  function again(S, j) {
+    if (!j || !/^(out|home|rise)/.test(j.key)) return;
+    const k = j.key + '@' + j.cell, L = S.again[k] = (S.again[k] || []).filter(t => G.time - t < 15); L.push(G.time);
+    if (L.length > 4) { S.block[j.key] = G.time + 20; S.again[k] = []; }
   }
   function giveUp(S, j) {
     S.block[j.key] = G.time + 8; S.bad = { tx: j.tx, ty: j.ty, until: G.time + 5 }; S.job = null; S.planT = 0; S.nav = null; S.turns = []; S.stT = 0;
@@ -651,9 +657,11 @@
         }
       }
       // ... or room there, and something to build with
-      if (open(x, y - 1) && !blocked(S, 'home:' + x) && placeable(st, x, y)) {
-        const job = { kind: 'air', cell: [x, y], op: 'place', key: 'home:' + x };
-        for (let h = 1; h <= mats && h < 14 && open(x, y - h); h++) to(u, x, y - h, 0.9 * h + 0.4, job);
+      // (a tree on that spot goes first)
+      const tree = st.trees.some(t => t.col === x && t.row === y && M().treeUp(t)), hkey = (tree ? 'chop:' : 'home:') + x;
+      if (open(x, y - 1) && !blocked(S, hkey) && (tree ? !lane : placeable(st, x, y))) {
+        const job = tree ? { kind: 'chop', f: S.m, key: hkey } : { kind: 'air', cell: [x, y], op: 'place', key: hkey };
+        for (let h = 1; h <= mats + (tree ? 1 : 0) && h < 14 && open(x, y - h); h++) to(u, x, y - h, 0.9 * h + (tree ? 2.4 : 0.4), job);
       }
     }
     if (end < 0) return null;

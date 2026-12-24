@@ -72,12 +72,17 @@ const ZFG = (() => {
   const costWords = c => Object.entries(c).map(([k, n]) => n + ' ' + k).join(', ');
 
   /* ---------- trees ---------- */
-  // a tree stands only while the ground under it is still there and the trunk cell is open
+  // a tree stands only while the ground under it is still there and the trunk cell is open; dig that ground away and it falls
   const treeUp = t => t.wood > 0 && !cellAt(t.col, t.row) && !!cellAt(t.col, t.row + 1);
+  function topple(st, t) {
+    const x = t.col * T + 15, near = G.players.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    st.res.wood += t.wood; st.stats.wood[near.id] += t.wood; st.got(near.id, 'wood', t.wood, x, t.row * T);
+    t.wood = 0; t.regrowT = ZF.regrow; t.fall = 0.9; t.fallDir = t.col < H0.c0 ? -1 : 1; fx(st, { k: 'chop', x, y: t.row * T + 20, f: t.fallDir, tree: t }); Sfx.play('zombiefortTimber');
+  }
   function treesTick(st, dt) {
     for (const t of st.trees) {
       t.shake = Math.max(0, t.shake - dt); if (t.fall > 0) t.fall = Math.max(0, t.fall - dt); if (t.grow < 1) t.grow = Math.min(1, t.grow + dt / 1.5);
-      if (t.wood > 0) continue;
+      if (t.wood > 0) { if (!cellAt(t.col, t.row + 1) && !cellAt(t.col, t.row)) topple(st, t); continue; }
       t.regrowT -= dt;
       if (t.regrowT <= 0 && !cellAt(t.col, t.row) && cellAt(t.col, t.row + 1)) { t.wood = ZF.treeWood; t.grow = 0; }
     }
