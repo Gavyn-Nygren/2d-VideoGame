@@ -147,6 +147,8 @@ MODES.stonepuzzle = {
         for (let x = s.tx; x < s.tx + s.w; x++) { const c = tile(x, row); if ((c === '=' && s.Y + s.w * T <= row * T + 1) || solidFor(c, G.players[0])) hit = true; }
         if (hit) { ny = (row - s.w) * T; s.ty = row - s.w; const v = s.vy; s.vy = 0; s.mode = 'rest'; s.Y = ny; this.put(s, '%'); Movers.to(s.m, s.X, s.Y); if (v > 200) { Sfx.play('sspThud', s.w > 2 ? 1.3 : 0.9); fxShake(Math.min(0.5, v / 1500)); Cam.kick(0, 8); FX.dust(s.X + s.w * 15, s.Y + s.w * T, 0, 18, 'rgba(240,206,150,0.8)'); FX.shards(s.X + s.w * 15, s.Y + s.w * T - 4, 9, ['#c4935a', '#efcf96', '#8a5a38'], 260); } this.rest(st, s); }
         else { s.Y = ny; Movers.to(s.m, s.X, s.Y); }
+        // the sphinx takes the floor and the heroes along: beside it or on top, never in it
+        if (s.id === 'sphinx') for (const p of G.players) if (p.alive && rectHit(p, s.X + 2, s.Y + 2, s.w * T - 4, s.w * T - 4)) { if (p.y + p.h < s.Y + 34) { p.y = s.Y - p.h; p.vy = Math.min(p.vy, s.vy); } else { const l = p.x + p.w / 2 < s.X + s.w * 15; p.x += clamp((l ? s.X - p.w : s.X + s.w * T) - p.x, -700 * dt, 700 * dt); } }
         for (const p of G.players) if (p.alive && s.vy > 160 && s.id !== 'sphinx' && rectHit(p, s.X + 5, s.Y + 6, s.w * T - 10, s.w * T - 4)) { FX.word('Squash!', p.x, p.y - 20, '#ffe08a', 20); kill(p); }
         continue;
       }
@@ -241,9 +243,11 @@ MODES.stonepuzzle = {
   },
   // the boat of the sun: it comes sailing as the roof bursts, waits by its edge, and takes them away
   boatStep(st, dt) {
-    // whoever tumbles down the steep far side of the pyramid is back on the roof
-    if (st.broke) for (const p of G.players) if (p.alive && p.x > 178 * T && p.y > (SSP.ROOF + 8) * T) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: (172 + p.id * 1.2) * T, y: SSP.ROOF * T - PH }; kill(p); }
     if (!st.broke) return; const B = st.boat, D = st.deck, ps = G.players, y = SSP.ROOF * T; B.on = true; B.t += dt;
+    // nobody runs over the edge while the boat is still on its way, or out over its bow
+    const end = B.in ? B.x + 102 - 22 : 176.2 * T; for (const p of ps) if (p.alive && p.y < (SSP.ROOF + 1) * T && p.x > end) { p.x = end; p.vx = Math.min(p.vx, 0); }
+    // whoever tumbles down the steep far side of the pyramid is back on the roof
+    for (const p of ps) if (p.alive && p.x > 178 * T && p.y > (SSP.ROOF + 8) * T) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: (172 + p.id * 1.2) * T, y: SSP.ROOF * T - PH }; kill(p); }
     if (!B.in) { const u = clamp(1 - B.t / 3.2, 0, 1), e = u * u * (3 - 2 * u); B.x = SSP.boat + e * 760; B.y = y - Math.sin(e * 1.5) * 130; B.v = u * 300; B.r = -0.1 * u; if (u <= 0) { B.in = B.plank = true; D.off = false; Sfx.play('sspThud', 0.5); } return; }
     if (!B.go) { B.v = 0; B.hold = ps.every(p => p.alive && p.onMover === D && p.x > SSP.boat - 100) ? (B.hold || 0) + dt : 0; if (B.hold > 0.3) { B.go = 0.001; Sfx.play('roundWin'); Cam.box = { x: 0, y: -900, w: Cam.mapW() + 900, h: Cam.mapH() + 900 }; } return; }
     B.go += dt; B.v = Math.min(120, B.v + 90 * dt); B.x += B.v * dt; B.y -= B.v * 0.3 * dt; B.r = -0.05 * Math.min(1, B.go) + Math.sin(B.go * 2) * 0.012; Movers.to(D, D.x + B.v * dt, B.y);
