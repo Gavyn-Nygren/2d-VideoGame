@@ -27,13 +27,14 @@
       const c = M.circ.find(z => !z.done), human = !info.partnerCpu;
       if (h.g) {
         cpuFor(st, 'sk', false, dt); out.act = !h.auto; const stay = () => out;
-        if (!q.g) { // swing the friend on
+        if (!q.g) { if (st._for_both > 0) st.hold = 0; cpuFor(st, 'both', false, dt); // swing the friend on. (They went again before me: next time I go at once)
           const t = goal(M, h.g) || back(M, h.g, q), op = o.input, moved = human && (op.left || op.right || op.jump || op.down); if (human && cpuFor(st, 'hint', true, dt) > 9) { cpuFor(st, 'hint', false, dt); if (t) cpuSay(p, t.sock ? 'Plug in over there!' : 'Hold on over there!', 2); }
           const kx = (op.right ? 1 : 0) - (op.left ? 1 : 0), ky = (op.down ? 1 : 0) - (op.jump ? 1 : 0); // (a person who means to go somewhere else is let go there; else the swing carries and steadies them)
           if (t && !(moved && at(q, t) > 90 && kx * (t.x - q.x) + ky * (t.y - q.y) < 0)) { const w = round(q, t), sp = M.sats.some(s => at(s, q) < 90) ? 200 : 290; steer(out, q, w.x, w === t ? t.y + 10 : w.y, sp); }
           return out;
         }
-        // both hold on: the one further back goes
+        // both hold on: the one further back goes. (Not at once if the friend's hand slipped off the last time and left both adrift)
+        if (cpuFor(st, 'both', true, dt) < (human && st.hold || 0)) return stay();
         if (c && MODES.spacewalk.closed(c, h.g, q.g)) return stay();
         if (M.crane.dir || (h.g.host === 'crane' && q.g.host === 'crane' && M.crane.u < 1)) return stay();
         if (M.wing.on && M.wing.u < 1 && h.g.host === 'wing') return stay();
@@ -44,6 +45,7 @@
       }
       if (h.stun > 0) return out;
       // floating
+      if (st._for_both > 0) st.went = G.time; cpuFor(st, 'both', false, dt); if (!q.g && G.time - st.went < 1) st.hold = 0.4;
       const t = (q.g && goal(M, q.g)) || back(M, q.g, h); if (!t) { if (human) cpuSay(p, 'Hold on to something!', 2); return steer(out, h, h.x + 80, 540); }
       // a detour for star sparks the tether reaches
       if (q.g && !(c && c.b.s) && !(M.hail > 1) && cpuFor(st, 'sk', true, dt) < 3.4 && !(M.wing.on && M.wing.u < 1)) { const k = Pickups.list.filter(z => !z.by && at(z, q.g) < SPWALK.TL + 14).sort((a, b) => at(a, h) - at(b, h))[0]; if (k) { const w = round(h, k); return steer(out, h, w.x, w.y, 300); } }

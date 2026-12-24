@@ -69,7 +69,7 @@ function people() {
       if (h.g) {
         o.act = !h.auto; if (pairOK) { m.w = undefined; return o; } const mates = h.g.host && q.g && h.g.host === q.g.host && (h.g.host === 'crane' || h.g.host === 'sat' && h.g.s === q.g.s); if (mates && (st.crane.dir || st.crane.u < 1 && h.g.host === 'crane' || st.tug && st.tug.t < 1 && h.g.s === st.sats[2])) return o;
         if (!q.g) { m.w = undefined; if (m.help === undefined || R() < 0.02) m.help = R() < this.s.help; if (m.help) { const dx = 1; o.right = true; if (q.y > h.y + 60) o.up = true; else if (q.y < h.y - 90) o.down = true; } return o; }
-        m.help = undefined; const asked = /let go|swing you/i.test(said) || h.mark && h.mark.g && h.mark.k > 0.7 && !this.s.rush, behind = h.x < q.x - 12, plugged = c && c.a.live && (S(h.g, c.a) || S(h.g, c.b)); if (m.w === undefined) { m.w = this.pat(); m.push = R() < 0.8; } m.w -= 0.08; const ready = m.w <= 0;
+        m.help = undefined; const asked = /let go|swing you/i.test(said) || h.mark && h.mark.g && h.mark.g !== h.g && h.mark.k > 0.7 && !this.s.rush, behind = h.x < q.x - 12, plugged = c && c.a.live && (S(h.g, c.a) || S(h.g, c.b)); if (m.w === undefined) { m.w = this.pat(); m.push = R() < 0.8; } m.w -= 0.08; const ready = m.w <= 0;
         if (plugged && !asked && !this.s.rush) return o; const me = this.s.rush ? true : this.s.asked ? asked || behind && ready : behind && ready || asked; const hail = st.hail > (this.s.asked ? 3 : 4.2) && h.x > 4880 && h.x < 6420; if (!me || (this.s.rush && !ready) || (hail && !this.s.rush)) return o;
         const g = goal(); o.act = h.auto ? !this.last.act : false; if (g && Math.abs(g.x - h.x) > 20) o[g.x > h.x ? 'right' : 'left'] = true; m.w = undefined; return o;
       }
