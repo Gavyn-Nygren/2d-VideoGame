@@ -75,7 +75,7 @@
     if (q.up !== undefined || q.kite) return; let r = null; for (const o of c.roofs) if (q.x > o.x0 + 4 && q.x < o.x1 - 4 && o.y > q.y - 200) r = o;
     q.r = r; q.ft = r ? top(r, q.x) + 5 : (q.part === 5 ? PB + 330 : Y0 + 300);
   }
-  const top = (r, x) => r.y - ROOF.rise(r.k === 'gate' || r.k === 'boat' ? 'flat' : r.k, clamp((x - r.x0) / r.w, 0, 1), r.h), slopeOf = (r, x) => (top(r, Math.min(r.x1, x + 5)) - top(r, Math.max(r.x0, x - 5))) / (Math.min(r.x1, x + 5) - Math.max(r.x0, x - 5));
+  const top = (r, x) => r.y - ROOF.rise(r.k === 'gate' || r.k === 'boat' ? 'flat' : r.k, clamp((x - r.x0) / r.w, 0, 1), r.h), slopeOf = (r, x) => { const X = clamp(x, r.x0 + 5, r.x1 - 5); return (top(r, X + 5) - top(r, X - 5)) / 10; };   // (never 0 / 0: a hero may stand up to 7 px past the eaves)
   const side = i => (i & 1 ? -1 : 1), fw = i => 640 - i * 48, fy = i => PB - i * TH; // the pagoda's floors: the corner to climb by, width, height
   const rideX = (c, t) => c.rocket.x + Math.max(0, t - 1) * 60, rideY = t => Y0 - 200 - S.ride * Math.max(0, t);
 
