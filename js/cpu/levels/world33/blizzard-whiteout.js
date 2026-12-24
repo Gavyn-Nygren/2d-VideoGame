@@ -101,8 +101,8 @@
   function sled(st, p) {
     const M = G.mst, q = M.sled, out = {}, d = q.d, lag = p.id ? 8 : 0;
     // (a leap is for two: it presses when the person does, or at the last moment)
-    if (!q.air && q.t - q.press[1 - p.id] < 0.2 && BZ.gaps.some(g => g[2] === 1 && g[0] - d > 6 && g[0] - d < 280)) { out.jump = !CPU.last[p.id].jump; return out; }
-    for (const g of BZ.gaps) if (g[2] !== 2 && !q.air && g[0] - d > 6 && g[0] - d < (g[2] ? 72 : 66) - lag && (g[2] || p.id === 0)) { out.jump = !CPU.last[p.id].jump; return out; }
+    if (q.duo.on[1 - p.id] && !q.duo.on[p.id]) { out.jump = !CPU.last[p.id].jump; return out; }
+    for (const g of BZ.gaps) if (g[2] !== 2 && !q.air && !(g[2] && q.duo.on[p.id]) && g[0] - d > 6 && g[0] - d < (g[2] ? 72 : 66) - lag && (g[2] || p.id === 0)) { out.jump = !CPU.last[p.id].jump; return out; }
     if (d > BZ.ramp[0] + 40 && d < BZ.ramp[1] && !q.armed[p.id]) out.jump = !CPU.last[p.id].jump;
     if (p.id === 1) { for (const b of BZ.bars) if (M.broke[b] === undefined && b - d < 118 && b - d > 0) swing(out); } else for (const c of BZ.curts) if (!M.broke[c] && c - d < 560 && c - d > 0 && !M.flares.length) tap(out, M.shotT <= 0);
     return out;

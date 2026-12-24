@@ -92,7 +92,7 @@ MODES.whiteout = {
       part: 0, fog: 0.4, fogWant: 0.4, flares: [], shotT: 0, pickT: 0, swing: 0, hits: [], ice: [], lumps: [], lumpT: 1.5, rope: [false, false], up: [null, null], white: 0, clear: 0,
       whale: { x: 90 * T, dir: -1, mode: 'swim', t: 0, d: 74 }, holes: [], still: [0, 0], was: [0, 0],
       yeti: { x: BZ.yeti, mode: 'sleep', t: 0, arm: [0, 0], look: 0, head: 0, jaw: 0, balls: [], ices: [], n: 0 }, pill: BZ.pillars.map((x, i) => ({ x, hp: 5, i, fall: 0 })),
-      sled: { on: false, d: BZ.sledX - BZ.x0, v: 0, y: BZ.y0, vy: 0, a: 0, air: false, lead: 460, spin: 0, stop: 0, press: [-9, -9], armed: [false, false], t: 0 }, av: { x: 0, on: false },
+      sled: { on: false, d: BZ.sledX - BZ.x0, v: 0, y: BZ.y0, vy: 0, a: 0, air: false, lead: 460, spin: 0, stop: 0, press: [-9, -9], armed: [false, false], duo: { g: null, on: [false, false] }, t: 0 }, av: { x: 0, on: false },
       broke: {}, gust: 0, gustT: 2.4, lift: 0, gear: false, bIce: 5, lit: 0, thawed: 0, lamps: [], shake: 0,
     });
     // ice that has to be broken ('pick') or melted ('melt'): x, y, w, h in tiles
@@ -273,7 +273,9 @@ MODES.whiteout = {
   board(st) { const q = st.sled; q.on = true; q.v = 60; q.t = 0; q.d = BZ.sledX - BZ.x0; q.air = false; q.lead = 520; q.cp = 0; Object.assign(Cam.cfg, { zoom: 0.98, min: 0.8, look: 0, y: 0.56, leash: false }); Cam.lock(null); HUD.chapter('The Sled Run', 'Jump alone to hop, together to leap'); Sfx.play('go'); FX.dust(BZ.sledX, BZ.y0, -1, 14, '#ffffff'); },
   ride(st, dt) {
     const q = st.sled, ps = G.players; st.press = st.press || [0, 0];
-    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1] && !q.armed[k]) { q.armed[k] = true; Sfx.play('tick'); FX.word('Ready!', p.x + p.w / 2, p.y - 26, PCOL[k], 17); } } }); // (it counts from the moment the picture asks for it)
+    // (in front of a wide hole and on the ramp a press counts from the moment the picture asks for it: the first one waits for the second)
+    const ready = (p, k) => { Sfx.play('tick'); FX.word('Ready!', p.x + p.w / 2, p.y - 26, PCOL[k], 17); }, wide = BZ.gaps.find(g => g[2] === 1 && g[1] > q.d && g[0] - q.d < 310); if (!wide || q.duo.g !== wide) q.duo = { g: wide || null, on: [false, false] };
+    ps.forEach((p, k) => { if (p.pendingJump) { q.press[k] = q.seen = q.t; p.pendingJump = false; if (wide && !q.duo.on[k]) { q.duo.on[k] = true; if (!q.duo.on[1 - k]) ready(p, k); } if (q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1] && !q.armed[k]) { q.armed[k] = true; ready(p, k); } } });
     if (ps[0].pendingAct) { ps[0].pendingAct = false; if (st.shotT <= 0 && q.stop <= 0) { st.shotT = 0.5; st.kickT = 0.18; st.flares.push({ run: q.d + 40, x: 0, y: 0, a: 0, t: 1.0, v: q.v + 760, h: 30 + Math.max(0, BZ.at(q.d) - q.y) * 0.5 }); Sfx.play('bzFlare'); } }
     if (ps[1].pendingAct) { ps[1].pendingAct = false; if (st.pickT <= 0) { st.pickT = 0.36; st.swing = 0.34; q.pick = 0.3; Sfx.play('whoosh'); } }
     // (they sit: the usual running and jumping is switched off, their places come in step)
@@ -292,16 +294,18 @@ MODES.whiteout = {
     // hops: one press is a small one, a second within a blink makes it a leap
     // (whoever has missed three times since the last flag is helped: it hops by itself, but not for a sled where nobody plays)
     const kind = (q.tries || 0) > 2 && q.t - (q.seen === undefined ? -99 : q.seen) < 14, help = kind && gap && !q.air && gap[2] !== 2;
-    const fresh = help ? (gap[2] ? [0, 1] : [0]) : [0, 1].filter(k => q.t - q.press[k] < 0.24 + Math.min(3, q.tries || 0) * 0.05);
+    const wide = q.duo.g, fresh = help ? (gap[2] ? [0, 1] : [0]) : wide ? (q.duo.on[0] && q.duo.on[1] && wide[0] - q.d < 200 ? [0, 1] : []) : [0, 1].filter(k => q.t - q.press[k] < 0.24 + Math.min(3, q.tries || 0) * 0.05);
     if (!q.air) {
       if (q.d >= BZ.ramp[1] && d0 < BZ.ramp[1]) { const n = kind ? 2 : q.armed.filter(Boolean).length; q.air = true; q.vy = n === 2 ? -860 : n ? -500 : -220; q.v = n === 2 ? 640 : 520; q.big = n === 2; if (n === 2) { G.slow = reduceMotion ? 1 : 0.55; q.slowT = 0.9; Sfx.play('jump'); FX.word('GERONIMO!', X0 + q.d, q.y - 120, '#ffe08a', 34); Cam.punch(-0.05); } }
       else if (fresh.length && (!gap || help) && !(kind && !help && BZ.gaps.some(g => g[2] !== 2 && g[0] > q.d && g[0] - q.d < 340)) && // (help: no hop so early that it ends in the gap)
-         !(q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1])) { q.air = true; q.big = fresh.length === 2; q.vy = (q.big ? -690 : -440) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
-      else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; }
+         !(q.d > BZ.ramp[0] - 300 && q.d < BZ.ramp[1])) { q.air = true; q.fell = 0; q.big = fresh.length === 2; q.vy = this.hop(q, q.big) + Math.min(0, sl * q.v); q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+      else if (gap) { q.air = true; q.vy = sl * q.v * 0.5; q.fell = q.t; }
       else { q.y = gy; q.a += (Math.atan(sl) - q.a) * Math.min(1, dt * 16); if (Math.random() < dt * 60) { FX.dust(X0 + q.d - 58, gy, -1, 1, '#ffffff'); } }
     }
     if (q.air) {
-      if (!q.big && q.t - q.hopT < 0.24 && fresh.length === 2) { q.big = true; q.vy = Math.min(q.vy - 250, -640); FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); q.press = [-9, -9]; }
+      // (a press a blink after the edge still counts)
+      if (q.fell && gap && gap[2] !== 2 && fresh.length && q.t - q.fell < 0.14 + Math.min(3, q.tries || 0) * 0.03) { q.fell = 0; q.big = fresh.length === 2; q.vy = q.big ? -690 : -440; q.hopT = q.t; Sfx.play('jump'); FX.dust(X0 + q.d - 40, gy, -1, 8, '#ffffff'); if (q.big) { q.press = [-9, -9]; FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); } }
+      if (!q.big && q.t - q.hopT < 0.24 && fresh.length === 2) { q.big = true; q.vy = Math.min(q.vy - 250, this.hop(q, true), -640); FX.word('Together!', X0 + q.d, q.y - 70, '#ffe08a', 20); q.press = [-9, -9]; }
       q.vy += 1400 * dt; q.y += q.vy * dt; q.a += (clamp(q.vy / q.v, -0.5, 0.7) * 0.7 - q.a) * Math.min(1, dt * 5);
       if (q.slowT > 0) { q.slowT -= dt; if (q.slowT <= 0) G.slow = 1; }
       if (q.y >= gy && !gap) {
@@ -385,6 +389,8 @@ MODES.whiteout = {
     }
     st.flares = st.flares.filter(f => f.t > 0);
   },
+  // how high the sled hops: a little higher from further away, so that it still gets over the hole ahead
+  hop(q, big) { const g = BZ.gaps.find(g => g[2] !== 2 && g[0] > q.d && g[0] - q.d < 310), v0 = big ? 690 : 440; if (!g || (g[2] && !big)) return -v0; return -clamp((g[1] + 34 - q.d) / q.v * 700, v0, big ? 840 : 610); },
   onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) { st.blown = (st.blown || 0) + 1; st.pit = st.pit || [0, 0]; st.pit[p.id]++; const s = G.safe[p.id], c = p.x > (BZ.gx + 16) * T ? BZ.gx + 19 : BZ.gx + 11; s.x = s.x < c * T ? Math.min(s.x, (c - 4.4) * T) : Math.max(s.x, (c + 3) * T); } /* (back on their feet a few steps from the edge, not right at it) */ for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
 };
 
@@ -393,7 +399,7 @@ Object.assign(MODES.whiteout, {
   hud() {
     const st = G.mst, ps = G.players, [pip, bo] = ps, q = st.sled, S = BZ.gx, G0 = BZ.gy; HUD.count(0, c => { c.scale(1.1, 1.1); PICKUP_ART.mallow(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play' || st.white > 0.5) return;
     if (q.on) { // a prompt just before each thing, for whoever it is for; after the first three of a kind the signs do
-      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > BZ.ramp[0] - 290 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], g[2] ? 250 : 210, 0) && !q.air && (g[2] || g[0] < 8000 || q.tries > 0)) ps.forEach((p, k) => HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k))); }
+      const d = q.d, spot = k => ({ at: [BZ.x0 + d + (k ? 78 : -78), q.y - 58] }), at = (x, from, to) => x - d > to && x - d < from; for (const g of BZ.gaps) { if (g[2] === 2) { if (d > BZ.ramp[0] - 290 && d < BZ.ramp[1]) ps.forEach((p, k) => { if (!q.armed[k]) HUD.prompt(k, 'jump', 'Both!', spot(k)); }); } else if (at(g[0], g[2] ? 300 : 280, 0) && !q.air && (g[2] || g[0] < 8000 || q.tries > 0)) ps.forEach((p, k) => { if (!g[2] || !q.duo.on[k]) HUD.prompt(k, 'jump', g[2] ? 'Both!' : 'Hop', spot(k)); }); }
       for (const x of BZ.bars) if (st.broke[x] === undefined && at(x, 330, 20)) HUD.prompt(1, 'act', 'Smash!', spot(1)); for (const x of BZ.curts) if (!st.broke[x] && at(x, 800, 60) && !st.flares.length) HUD.prompt(0, 'act', 'Melt it!', spot(0));
       return;
     }
