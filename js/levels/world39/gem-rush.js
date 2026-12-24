@@ -260,7 +260,8 @@
     // pillars ring when touched
     for (const dc of [-1, 1]) if (cellAt(st, cc.r, cc.c + dc) === PIL && Math.abs(P.x - (cc.c + dc + 0.5) * C_) < C_ * 0.5 + GR.w / 2 + 2) ring(st, cc.r, cc.c + dc);
     // the bucket: a digger left above the top of the screen
-    if ((P.y - GR.h < st.cam - 6 || (st.lava > 0 && P.y - GR.h * 0.6 < st.lava)) && st.res === null) lift(st, P); else rescue(st, P, dt);
+    // (a hop near the top edge doesn't count, only standing up there or flying right out)
+    if ((P.y - GR.h < st.cam - (P.ground ? 6 : 52) || (st.lava > 0 && P.y - GR.h * 0.6 < st.lava)) && st.res === null) lift(st, P); else rescue(st, P, dt);
     // plates (Motherlode)
     P.plate = !!(st.vault && !st.vault.open && st.vault.plates.some(([r, c]) => cc.r + 1 === r && cc.c === c && P.ground));
     // sealed in by rock (no way to dig, walk or jump out): after 1.5 s the golem taps the rock beside you and it cracks to soft earth
@@ -686,7 +687,8 @@
     const s0 = fallTo(start.r, start.c);
     dist[idx(s0, start.c)] = 0;
     const open = [[0, s0, start.c]];
-    const push = (d, r, c, from, h) => { const i = idx(r, c); if (d < dist[i]) { dist[i] = d; prev[i] = from; how[i] = h; open.push([d, r, c]); } };
+    const top = st.cam - 6 + (st.cam < NR * C_ - viewH() ? 12 : 0) + GR.h; // (no way leads over the top of the picture: up there the bucket comes)
+    const push = (d, r, c, from, h) => { if ((r + 1) * C_ < top) return; const i = idx(r, c); if (d < dist[i]) { dist[i] = d; prev[i] = from; how[i] = h; open.push([d, r, c]); } };
     const step = C_ / GR.walk, DCS = id === 0 ? [-1, 1] : [1, -1];   // mirrored, so ties break the same way for both
     let guard = 0;
     while (open.length && guard++ < 20000) {

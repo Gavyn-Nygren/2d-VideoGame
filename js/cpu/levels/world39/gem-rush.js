@@ -86,7 +86,7 @@
       const wet = st.stream >= 0 && here.r === st.stream && P.ground; // (the stream of Wet Dig carries off whoever dawdles in it)
       if (easy && S.pause > 0 && !up && !wet) return out;
       // a person's tiny hesitation after each dig (also keeps two computers from moving as exact mirror images)
-      if (S.wasDig && !P.dig) S.hes = easy ? 0.7 + Math.random() * 0.4 : hard ? 0.05 + Math.random() * 0.13 : 0.24 + Math.random() * 0.24;
+      if (S.wasDig && !P.dig) S.hes = easy ? 0.7 + Math.random() * 0.4 : hard ? 0.08 + Math.random() * 0.16 : 0.24 + Math.random() * 0.24;
       S.wasDig = !!P.dig; S.hes = (S.hes || 0) - dt;
       if (S.hes > 0 && !up && !wet) return out;
       // commit to a dig in progress until the cell is open (no flutter)
