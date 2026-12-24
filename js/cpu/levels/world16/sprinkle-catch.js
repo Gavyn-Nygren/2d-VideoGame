@@ -16,14 +16,15 @@
      Bumps: when the other player has candy, isn't shielded and is right beside it on the same level, it bumps. A bump
      dashing at it is on screen, so it hops over it sometimes (Easy seldom, Hard mostly). It leaves candy its own bump
      knocked out until the bumped one's turn to scoop it is over.
-     Skill: Easy reacts slowly (about 0.5 s), aims its basket sloppily, sometimes goes for the wrong candy, dawdles,
-     often forgets to dodge and seldom bumps. Normal reacts in about 0.25 s. Hard reacts in about 0.12 s, aims well,
+     Skill: Easy reacts slowly (about 1 s), aims its basket sloppily, goes for the wrong candy half of the time, dawdles,
+     often forgets to dodge and hardly ever bumps. Normal reacts in about 0.4 s. (Set in Dec 2026 against person-like
+     players, tools/w16/people.js: a slow one now wins some matches against Easy, a good one gets close ones on Normal.) Hard reacts in about 0.12 s, aims well,
      dodges every time and bumps when it can.
      What it reads: the candy, gobstoppers, shaker and surfaces in G.mst, and the other player's position and shield
      (all on screen). It never reads the other player's keys or the shaker's next pick before it shows. */
   const SK = {
-    easy: { hop: 0.1, react: 0.6, aim: 16, miss: 0.3, dodge: 0.35, bump: 0.25, bumpGap: 7, chase: 0, lazy: 0.45, look: 0, jelly: false, wobble: 0.3, slack: 0.15 },
-    normal: { hop: 0.4, react: 0.25, aim: 7, miss: 0.08, dodge: 0.75, bump: 0.45, bumpGap: 4.5, chase: 0.25, lazy: 0.06, look: 0.5, jelly: true, wobble: 0.08, slack: 0.05 },
+    easy: { hop: 0.1, react: 1.05, aim: 38, miss: 0.5, dodge: 0.35, bump: 0.06, bumpGap: 16, chase: 0, lazy: 1.1, look: 0, jelly: false, wobble: 0.55, slack: 0.3 },
+    normal: { hop: 0.4, react: 0.42, aim: 14, miss: 0.2, dodge: 0.75, bump: 0.3, bumpGap: 6, chase: 0.25, lazy: 0.28, look: 0.5, jelly: true, wobble: 0.18, slack: 0.1 },
     hard: { hop: 0.75, react: 0.12, aim: 2.5, miss: 0, dodge: 1, bump: 0.8, bumpGap: 3, chase: 0.55, lazy: 0, look: 1, jelly: true, wobble: 0, slack: 0 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
