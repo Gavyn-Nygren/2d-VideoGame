@@ -202,6 +202,8 @@ function bhBack(st) { const v = Cam.view(); bhWaterAt(st, 0, true); bhWaterAt(st
 }
 function bhBehind(st) { bhPalace(st); for (const q of BH_GUNS) if (Cam.see(q.x, (q.y + q.foot) / 2, 460)) { blitSprite(bhPole(q), q.x, q.foot); bhGun(st, q, false); } }
 function bhMid(st) {
+  // the light of the fair falls on the cake
+  if (st.night > 0.1) for (const [x0, x1, y] of BH_CAKE) for (const u of [0.2, 0.5, 0.8]) { const x = x0 + (x1 - x0) * u; if (Cam.see(x, y + 90, 260)) Lumen.lamp(x, y + 90, 250, '#ffe0c0', 0.42 * st.night); }
   const v = Cam.view(); for (const q of BH_PADS) if (q.x + 90 > v.x && q.x - 90 < v.x + v.w && q.y > v.y - 20 && q.y - 120 < v.y + v.h) bhPad(st, q);
   for (const q of BH_DUCKS) if (Cam.see(q.x, BHW.sea - 40, 200)) { const o = bhDuck(q, st.w), wob = bhWob(st, 'duck', q.i, 0.2), dip = clamp(wob * 40, -6, 10); ctx.save(); ctx.translate(o.x, o.y + 4 + dip); ctx.rotate(Math.sin(st.w.t * 1.4 + q.p) * 0.035); ctx.scale(o.k * o.face * (1 + wob * 0.4), o.k * (1 - wob)); ctx.imageSmoothingEnabled = true; blitSprite(bhDuckArt(q.croc), 0, 0); ctx.restore(); }
   if (Cam.see(BHP.cx, 860, 560)) { for (const q of BH_BUMPS) bhBump(st, q); for (const q of BH_FLIPS) bhFlip(st, q); }
