@@ -387,8 +387,8 @@ function sumoTick(dt, live) {
       const loser = outs[0], ww = 1 - loser.id, hit = loser.lastHitBy === ww && loser.lastHitT < P.creditT;
       const beach = loser.beachT < P.creditT && (!hit || loser.beachT < loser.lastHitT);
       // the results list prints the round winner first, so the reason names the loser
-      const ln = NAMES[loser.id];
-      if (matchRoundEnd(ww, beach ? 'Beach-balled ' + ln + ' into the pool!' : hit ? { bump: 'Bounced ' + ln + ' into the pool!', super: 'Super boing! ' + ln + ' splashed!', glove: 'Boxed ' + ln + ' into the pool!', jet: 'The jets tipped ' + ln + ' in!', slap: 'Octopus slap! ' + ln + ' splashed!', slam: 'Slammed ' + ln + ' into the pool!' }[loser.lastHitKind]
+      const ln = NAMES[loser.id], into = { sky: ' into the clouds!', sea: ' into the sea!', night: ' into the lagoon!' }[st.place] || ' into the pool!', fell = st.place === 'sky' ? ' fell through the clouds!' : ' splashed!';
+      if (matchRoundEnd(ww, beach ? 'Beach-balled ' + ln + into : hit ? { bump: 'Bounced ' + ln + into, super: 'Super boing! ' + ln + fell, glove: 'Boxed ' + ln + into, jet: 'The jets tipped ' + ln + ' in!', slap: 'Octopus slap! ' + ln + fell, slam: 'Slammed ' + ln + into }[loser.lastHitKind]
         : st.squeeze > 0 ? 'Squeezed ' + ln + ' off the mat!' : beachNone(loser) || ln + ' rolled off the edge!')) w = ww;
     }
     if (w !== null) sumoRoundOver(w);
