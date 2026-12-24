@@ -154,10 +154,13 @@ MODES.kite = {
     const k = st.fly; if (st.tan > 0 || st.safeT > 0 || st.haul) return; st.tan = 1.5; st.tangles++; st.dash = 0; st.fire = 0; st.hang = false;
     Sfx.play('ktTangle'); FX.word(word, k.x + 11, k.y - 26, '#ff9a7a', 26); FX.shards(k.x + 11, k.y + 13, 10, ['#ffd447', '#ffffff', '#5aa6e8']); FX.hit(x === undefined ? k.x + 11 : x, y === undefined ? k.y + 13 : y, { k: 0.6 }); rumble(k.id, 0.6, 0.4, 200);
   },
+  // a fair wind for whoever misses the same roof three times (later in the level, if that happens often, after the first miss): the lift
+  // lasts longer, the runner sinks slower, and the wind pulls up and across by itself when the kite doesn't. It ends behind the next roof
+  fair: st => st.gust !== undefined && Math.abs(st.gust - st.missX) < 9 * T && Math.abs(st.run.x - st.gust) < 34 * T,
   // the runner fell: the string holds, and up they come
   fell(st, wet) {
     const p = st.run; if (st.haul || st.phase === 'won') return; G.falls++; if ((st.dr.st === 'round' || st.dr.st === 'land') && !(st.safe && st.safe.x > 670 * T)) st.safe = { x: 677 * T, y: 17 * T - PH }; const s = st.phase === 'ride' ? null : st.safe || { x: 4 * T, y: 18 * T };
-    if (s) { st.miss = Math.abs(s.x - (st.missX || 0)) < 9 * T ? (st.miss || 0) + 1 : 1; st.missX = s.x; } // (the wind helps whoever misses the same roof again and again)
+    if (s) { st.miss = Math.abs(s.x - (st.missX || 0)) < 9 * T ? (st.miss || 0) + 1 : 1; st.missX = s.x; if (st.miss === ((st.gusts || 0) > 2 ? 1 : 3)) { st.gusts = (st.gusts || 0) + 1; st.gust = s.x; HUD.say('A fair wind! Jump and hold on.', 2.4); } }
     st.haul = { t: 0, x: p.x, y: p.y, s: s && s.kind ? null : s, m: s && s.kind ? s : null }; st.hang = false; st.tan = 0; st.lift = KT.lift; Sfx.play(wet ? 'splash' : 'ktGrab'); if (wet) { FX.splash(p.x + 11, p.x > KT.ride.x0 * T - 200 ? KT.harbour : KT.water, 1.4); Pools.wave(p.x + 11, 320); } FX.word(wet ? 'Splash!' : 'Got you!', p.x + 11, p.y - 40, '#ffffff', 26); fxShake(0.25); rumble(p.id, 0.6, 0.3, 180);
   },
   bang(st, x, y, k = 1, quiet) { st.fw.push({ x, y, t: 0, r: 110 * k, col: ['#e58a56', '#e6c25c', '#7fc0b4', '#d99aa6', '#a9b6e0'][st.fw.length * 3 % 5], s: Math.floor(x) % 7 }); if (!quiet) Sfx.play('ktBang'); },
@@ -204,8 +207,8 @@ MODES.kite = {
       p.x = h.x + (s.x - h.x) * e; p.y = y0 + (s.y - 26 - y0) * Math.min(1, e * 1.25) - Math.sin(u * 3.14) * 46; p.vx = 0; p.vy = -PHYS.g * dt; p.carryVx = 0; p.grounded = false; p.offT = 0.05; p.face = s.x > h.x ? 1 : -1;
       const kx = p.x + 40, ky = p.y - 150; st.vK[0] = (kx - K.x) * 4 + (st.phase === 'ride' ? st.dr.v : 0); st.vK[1] = (ky - K.y) * 4; if (u >= 1) { st.haul = null; p.offT = 0; st.safeT = 0.8; Sfx.play('land'); } return;
     }
-    const can = p.alive && st.tan <= 0 && st.phase === 'fly', up = st.inK && (st.inK.up || st.inK.jump), was = st.hang;
-    if (p.grounded) { st.lift = Math.min(KT.lift * (st.miss > 2 ? 1.5 : 1), st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
+    const was0 = st.hang, can = p.alive && st.tan <= 0 && st.phase === 'fly', fair = this.fair(st), up = st.inK && (st.inK.up || st.inK.jump) || fair && was0 && !(st.inK && st.inK.down), was = was0;
+    if (p.grounded) { st.lift = Math.min(KT.lift * (fair ? 1.5 : 1), st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
     st.hang = can && inp.act && (!p.grounded || (up && st.lift > 0.2)) && !(p.vy < -220 && !was);
     if (!st.hang) { st.hangT = 0; if (p.grounded) st.wallT = 0; return; }
     if (!was) { Sfx.play('ktGrab'); FX.ring(p.x + 11, p.y - 6, 22, '#ffe08a', 2); }
@@ -213,7 +216,7 @@ MODES.kite = {
     const wx = K.x - p.x < -40 ? p.x - 5 : p.x + p.w + 5; st.wallT = Math.abs(p.vx) < 5 && '%#'.includes(tile(Math.floor(wx / T), Math.floor((p.y + 14) / T))) ? (st.wallT || 0) + dt : 0; if (st.wallT > 0.35 && st.lift < 0.2) st.lift = 0.2;
     st.hangT += dt; st.inR = inp; p.input = KT_BLANK; p.pendingJump = false; p.pendingAct = false;
     const rise = up && st.lift > 0; if (rise) { st.lift -= dt; if (st.lift <= 0) FX.word('Out of wind!', p.x + 11, p.y - 24, '#dfe8ff', 17); }
-    const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink * (st.miss > 2 ? 0.6 : 1), tx = clamp((K.x - p.x) * 2.3, -238, 238); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;
+    const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink * (fair ? 0.6 : 1), tx = Math.max(fair && !(st.inR.left) ? 130 : -238, clamp((K.x - p.x) * 2.3, -238, 238)); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;
     p.vx = approach(p.vx, tx, 900 * dt); p.carryVx = p.vx; p.vy = approach(p.vy, vy, (p.vy > vy ? 1900 : 1500) * dt) - PHYS.g * dt; if (Math.abs(p.vx) > 30) p.face = p.vx > 0 ? 1 : -1;
   },
   // ---------- the dragon
