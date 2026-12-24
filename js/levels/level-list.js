@@ -430,7 +430,7 @@ const LEVELS = [
   // ----- BEGIN 9-1 Pompeii Escape (mode 'pompeii', js/levels/world9/pompeii-escape.js) -----
   // 9-1 Pompeii Escape (mode 'pompeii', team): boost each other up the walls, then reach down from the edge (help)
   // and pull your partner up; lava creeps in sideways, ash makes you sneeze. Map chars and rules: the top of the file.
-  { name: 'Pompeii Escape', world: 8, kind: 'team', mode: 'pompeii', ownHUD: true, noFalls: true, passPartners: true,
+  { name: 'Pompeii Escape', world: 8, kind: 'team', mode: 'pompeii', drawn: true, ownHUD: true, noFalls: true, passPartners: true,
     act: { label: 'lever' },
     legend: { jump: 'jump, climb', down: 'hold to go back', padJump: 'jump, climb', padDown: 'hold down to go back' },
     tip: 'Pull the lever to hoist your partner up on the crane lift, then they drop the rope ladder for you. Run to the boat!',
@@ -550,7 +550,7 @@ const LEVELS = [
   //   ~ crack with a plank bridge, _ crack with a cable car (top row of a street band, rows 8-9 and 16-17)
   //   h crank: holds the bridge over the crack in the other street right above / below it   x crate on a plank
   //   D drop gate (solid until every crossing is done, then the upper player drops down to the door)
-  { name: 'San Francisco 1906 Quake', world: 8, kind: 'team', mode: 'quake', ownHUD: true,
+  { name: 'San Francisco 1906 Quake', world: 8, kind: 'team', mode: 'quake', drawn: true, ownHUD: true,
     act: { label: 'crank' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move, balance <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move, balance <kbd>↑</kbd> jump',
       pad: 'stick or d-pad move, balance, <span data-glyph="a"></span> jump,' },
@@ -650,7 +650,7 @@ const LEVELS = [
   // ----- END 9-2 San Francisco 1906 Quake -----
 
   // ----- BEGIN 9-3 Ice Age Glacier (mode 'glacier', js/levels/world9/ice-age-glacier.js) -----
-  { name: 'Ice Age Glacier', world: 8, kind: 'team', mode: 'glacier', ownStep: true, ownHUD: true, noFalls: true,
+  { name: 'Ice Age Glacier', world: 8, kind: 'team', mode: 'glacier', drawn: true, ownStep: true, ownHUD: true, noFalls: true,
     // side-on ice-floe run (MODES.glacier): the map is only the two spawns, the mode builds each room from its course
     jobs: {
       steerer: { title: 'Steerer', legend: '<kbd>A</kbd> slow down <kbd>D</kbd> speed up <kbd>W</kbd><kbd>S</kbd> high or low path' },
@@ -732,7 +732,7 @@ const LEVELS = [
   // ----- END 9-3 Ice Age Glacier -----
 
   // ----- BEGIN 9-4 Krakatoa Ash Run (mode 'ash', js/levels/world9/krakatoa-ash-run.js) -----
-  { name: 'Krakatoa Ash Run', world: 8, kind: 'team', mode: 'ash', ownHUD: true,
+  { name: 'Krakatoa Ash Run', world: 8, kind: 'team', mode: 'ash', drawn: true, ownHUD: true,
     act: { label: 'fan' },
     jobs: {
       fanner: { title: 'Fanner', act: 'fan', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> hold to fan <kbd>S</kbd> hold to go back' },
