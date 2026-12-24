@@ -17,6 +17,7 @@
   const inZone = (z, x, f) => x > z.x0 - 16 && x < z.x1 + 16 && f > z.y0 + 2 && f < z.y1 + 24;
 
   cpuBrain('crownkeep', {
+    noIdleStop: true,   // (an opponent that waits for somebody who presses nothing lets them win rounds with a crown that fell on their head)
     reset(st) { st.round = -1; },
     think(st, p, o, dt, info) {
       // you stand in its way on a narrow plank: it hops over you instead of leaning on you
@@ -30,11 +31,15 @@
       const sk = SK(info.skill), k = g.room.crown, mine = c.by === p.id, me = cx(p), mf = feet(p), opt = { tol: 6, c0: 0, c1: CROWN.cols - 1, r0: 0, r1: CROWN.rows - 1, run: mine ? k.run : 1, jump: mine ? k.jump : 1 };
       if (g.r === 0) opt.pads = this.pads || (this.pads = new Map(CROWN.rooms[0].pads.map(([x, y, v]) => [y * CROWN.cols + x, v])));
       if (g.cellar) { const y = g.cellar.warn || g.cellar.up > 0 ? 425 : 582; opt.avoid = (tx, ty) => (ty + 1) * T > y; opt.key = 's' + y; }
+      // the suits of armour: only those coming at it count. While they pass it keeps to the planks above them, and then goes on
+      const march = g.hall && g.zones.find(z => z.x1 - z.x0 > 900), Q = g.hall, near = march && (Q.horn > 0 ? [Q.dir > 0 ? 34 : 1132] : Q.knights.map(k => k.m.x)).some(x => { const d = (me - x - 17) * Q.dir; return d > -70 && d < 290; }); if (near && st.seen.get(march) && !(p.grounded && mf > 520)) { opt.avoid = (tx, ty) => (ty + 1) * T > 520; opt.key = 'march'; }
       const s = cpuLag(st, 'o', { x: cx(o), f: feet(o), vx: o.vx, vy: o.vy, g: o.grounded, alive: o.alive }, sk.lag), ox = s.x + s.vx * sk.lag * 0.7, of = s.f, dx = ox - me, dy = of - mf, press = () => !CPU.last[p.id].jump;
       if (p.stun > 0) return out; if (st.hes > 0) { st.hes -= dt; return out; } if (p.grounded && cpuChance(sk.dawdle, dt)) st.hes = 0.25 + Math.random() * 0.45;
       const nav = (x, f, now) => {
         // while it takes a run-up it stays with the place it set out for: a new one at every step (you float about, the crown rocks) and it walked off the edge without the jump, time and again
         const N = st.nav, run = !now && N && N.cur && N.cur.kind === 'run' && p.grounded && st.goal && (st.goalT += dt) < 1.2; if (run) { x = st.goal.x; f = st.goal.f; } else { st.goal = { x, f }; st.goalT = 0; }
+        // the drawbridge is a hole on its map: off it on the side where it is going, or to the very spot on it
+        if (p.onMover && p.onMover.kind === 'bridge') { cpuSteer(out, p, f > 540 && x > 505 && x < 695 ? x : (Math.abs(x - 600) > 30 ? x > 600 : me >= 600) ? 716 : 484, 4); return out; }
         if (p.onMover && !p.tileGround) { if (f > mf + 40 && p.onMover.thin) { out.down = true; return out; } cpuSteer(out, p, x, 4); if (f < mf - 30 || Math.abs(x - me) > 40) out.jump = press(); return out; }
         // no way there just now (the dragon has burnt the planks between): as near as it gets, ready to climb when they are back
         st.lost = (st.lost || 0) - dt; if (st.lost > 0 && st.lostQ) return Object.assign(out, cpuNav(st, p, st.lostQ.x, st.lostQ.feet, opt)); const r = Object.assign(out, cpuNav(st, p, x, f, opt));
@@ -43,7 +48,7 @@
 
       // trouble coming here
       for (const z of g.zones) {
-        if (!inZone(z, me, mf) && !inZone(z, me + p.vx * 0.25, mf)) continue; if (!st.seen.has(z)) st.seen.set(z, Math.random() < sk.wary); if (!st.seen.get(z) || z.t0 - z.t < sk.lag) continue;
+        if (!inZone(z, me, mf) && !inZone(z, me + p.vx * 0.25, mf)) continue; if (!st.seen.has(z)) st.seen.set(z, Math.random() < sk.wary); if (!st.seen.get(z) || z.t0 - z.t < sk.lag || (z === march && !near)) continue;
         if (z.x1 - z.x0 < 300) { const d = me < (z.x0 + z.x1) / 2 ? -1 : 1, wall = d < 0 ? z.x0 < 60 : z.x1 > 1140; out.left = wall ? d > 0 : d < 0; out.right = !out.left; if (p.grounded && z.t < 0.18) out.jump = press(); return out; }
         if (frog) break; const free = spots(st).filter(q => !inZone(z, q.x, q.feet)), b = free.reduce((a, q) => { const v = Math.abs(q.x - me) + Math.abs(q.feet - mf) * 1.4 + (q.feet > mf ? 0 : 20); return !a || v < a.v ? { q, v } : a; }, null); if (b) { if (!p.grounded && p.vy > 0 && k.kind === 'rocket' && mine && g.boost[p.id]) out.jump = press(); return nav(b.q.x, b.q.feet, true); }
       }

@@ -52,7 +52,7 @@ const Painters = {
     const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
     this._idle = now; const d = G.level.def, sig = [d.world, d.name, d.roomIndex || 0, canvas.width, canvas.height].join('|');
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
-    if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 15000)) { this.fail('no answer'); return; }
+    if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 45000)) { this.fail('no answer'); return; } // (one big picture can take a slow computer 15 seconds during play)
     this.spare = this.SPARE; this.take(); this.give();
   },
   begin(d, sig) {
@@ -71,7 +71,6 @@ const Painters = {
       const get = k => (new RegExp('(?:^|[;\\s])' + k + '\\s*:\\s*([^;]+)').exec(m[1]) || [])[1], url = /url\(["']?([^"')]+)/.exec(get('src') || ''); return url && { family: get('font-family').replace(/["']/g, '').trim(), url: new URL(url[1], l.href).href, weight: get('font-weight') || '400', style: get('font-style') || 'normal', range: get('unicode-range') };
     }).filter(f => f && (!f.range || /U\+0000/i.test(f.range)))).catch(() => []))).then(a => a.flat()));
   },
-  // joined into few files names the single ones in data-files.)
   // the game's own scripts, without what only other worlds or the menus need. A world that paints with files of another world
   // names them: WORLDS[6].kits = ['world6/backyard-kit.js'] (in a file of its own; the console says what a painter is missing). (A page whose scripts are
   // joined into few files names the single ones in data-files.)
