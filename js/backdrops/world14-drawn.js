@@ -10,6 +10,8 @@
      dinofrost    an age of ice (14-4)                         dinoember   the volcano at night (14-4) */
 'use strict';
 
+WORLDS[13].kits = ['backdrops/world1-drawn.js']; // (the painters in the background need DrawnKit too)
+
 const DVAL = {
   // strew things over the slope under f. pick(X, y, i, R) paints number i; rows: how far down the slope they may stand
   strew(R, p, w, f, n, half, rows, pick, seed = 0) { const L = []; for (let i = 0; i < n; i++) L.push([(i + R(0.05, 0.95)) / n * w, R(rows[0], rows[1]), i]); L.sort((a, b) => a[1] - b[1]); for (const [x, d, i] of L) p(x, half, X => pick(X, f(x) + d, i + seed, Brush.rng(i * 7 + seed + 1))); },
