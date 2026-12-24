@@ -88,7 +88,7 @@ MODES.ptero = {
       phase: 'fly', part: -1, t: 0, lock: 1.2, knocks: 0, fed: 0, smashed: 0, run: 0, bestRun: 0, ck: 0, inv: 0, reset: null, shake: 0, told: {}, saved: 0, wind: 0, warnW: 0, end: 0, beats: 0,
       P: { x: 300, y: 1933, vx: 0, vy: 0, face: 1, fs: 1, bt: 2, flap: 0.15, tip: 0.15, fold: 0, stun: 0, on: true, rot: 0, dv: 0 }, B: { x: 246, y: 1948, vx: 0, vy: 0, th: -0.9, om: 0, L: E.L0, Lt: E.L0, len: 40, px: 300, py: 1960, pvx: 0, pvy: 0, ax: 0, ay: 0, hold: null, kick: 0, cd: 0, on: true, skim: 0, dir: 1 },
       in: [{}, {}], trail: [], fell: [], T: [], rascals: [], bombs: [], bombT: 1, streaks: [],
-      ring: { x: E.ring[0], y: E.ring[1], pull: 0, open: 0, held: false }, lava: { y: E.lava + 60, up: false, t: 0 }, king: { m: 'away', hp: 3, x: 13000, y: 700, t: 0, side: 1, vx: 0, vy: 0, n: 0 }, surge: null,
+      ring: { x: E.ring[0], y: E.ring[1], pull: 0, open: 0, held: false }, lava: { y: E.lava + 60, up: false, t: 0 }, more: 0, king: { m: 'away', hp: 3, x: 13000, y: 700, t: 0, side: 1, vx: 0, vy: 0, n: 0 }, surge: null,
       chicks: [0, 1, 2, 3, 4].map(i => ({ i, m: 'hid', x: 0, y: 0, t: 0, vx: 0, vy: 0 })),
       mouths: E.mouths.map(([x, y, k]) => ({ x, y, k, fed: 0, open: 0 })), bolts: E.bolts.map((x, i) => ({ x, t: i * 1.7 % 4.4, on: 0 })), jets: E.jets.map((x, i) => ({ x, t: i * 1.3, y: fy(x) })),
       walls: E.walls.map(x => { const y0 = fy(x) + 12, y1 = L.top(x), n = Math.ceil((y0 - y1) / 90); return { x, y0, R: Array.from({ length: n }, (_, k) => ({ r: 47, y: y0 - 47 - k * 90, vy: 0, s: (x + k * 7) % 13 })) }; }),
@@ -163,9 +163,9 @@ MODES.ptero = {
     const E = PTX, q = st.P, b = st.B, i = st.in[1], L = st.land, R = st.ring, free = st.lock <= 0 && !st.reset; b.kick = Math.max(0, b.kick - dt); b.cd = Math.max(0, b.cd - dt); b.ow = Math.max(0, (b.ow || 0) - dt); if (st.phase === 'land' && b.off) return;
     const px = q.x + E.pivX * q.fs, py = q.y + E.pivY, pvx = (px - b.px) / dt, pvy = (py - b.py) / dt, k = Math.min(1, dt * 30); if (st.cut) { b.pvx = pvx; b.pvy = pvy; st.cut = false; }
     b.ax += (clamp((pvx - b.pvx) / dt, -3200, 3200) - b.ax) * k; b.ay += (clamp((pvy - b.pvy) / dt, -3200, 1500) - b.ay) * k; b.px = px; b.py = py; b.pvx = pvx; b.pvy = pvy; const ox = b.x, oy = b.y;
-    if (free) b.Lt = clamp(b.Lt + ((i.down ? 1 : 0) - (i.up ? 1 : 0)) * E.climb * dt, E.Lmin, E.Lmax); if (st.lava.up && b.Lt > 96) b.Lt -= 90 * dt; const L0 = b.L; b.L = approach(b.L, b.Lt, dt * 260);
+    if (free) b.Lt = clamp(b.Lt + ((i.down ? 1 : 0) - (i.up ? 1 : 0)) * E.climb * dt, E.Lmin, E.Lmax + st.more); if (st.lava.up && b.Lt > 96) b.Lt -= 90 * dt; const L0 = b.L; b.L = approach(b.L, b.Lt, dt * 260);
     if (R.held) { // holding on to the ring: Petra is on the lead now
-      b.x = R.x - R.pull * 46 + Math.sin(st.t * 50) * R.pull * 1.6; b.y = R.y + R.pull * 14 + 16; let dx = q.x - b.x, dy = q.y + E.pivY - b.y, d = Math.hypot(dx, dy) || 1; const far = E.Lmax * 0.86; if (d > far) { q.x -= dx * (1 - far / d); q.y -= dy * (1 - far / d); const vn = (q.vx * dx + q.vy * dy) / d; if (vn > 0) { q.vx -= vn * dx / d; q.vy -= vn * dy / d; } }
+      b.x = R.x - R.pull * 46 + Math.sin(st.t * 50) * R.pull * 1.6; b.y = R.y + R.pull * 14 + 16; let dx = q.x - b.x, dy = q.y + E.pivY - b.y, d = Math.hypot(dx, dy) || 1; const far = R.far = Math.max(E.Lmax * 0.86, Math.min(R.far || d, d) - 170 * dt); if (d > far) { q.x -= dx * (1 - far / d); q.y -= dy * (1 - far / d); const vn = (q.vx * dx + q.vy * dy) / d; if (vn > 0) { q.vx -= vn * dx / d; q.vy -= vn * dy / d; } }
       b.len = Math.min(d, far); b.th = Math.atan2(b.x - px, b.y - py); b.om = 0; b.vx = b.vy = 0; b.on = false; b.skim = 0; if (free && i.act) this.drop(st); return;
     }
     if (q.on) { // she sits: he stands beside her
@@ -187,7 +187,7 @@ MODES.ptero = {
     if (press) b.buf = 0.13; else b.buf = Math.max(0, (b.buf || 0) - dt); if (!b.buf) return;
     if (b.hold) { this.drop(st); b.buf = 0; return; }
     let best = null, bd = E.grab; for (const h of st.T) if (h.m !== 'gone' && h.m !== 'held' && !(h.let > st.t)) { const d = Math.hypot(h.x - b.x, h.y - b.y - 8); if (d < bd) { bd = d; best = h; } }
-    if (!R.open && Math.hypot(R.x - b.x, R.y - b.y) < 62) { R.held = true; b.buf = 0; Sfx.play('ptGrab'); FX.glint(R.x, R.y); this.word('Got it!', b.x, b.y + 46, '#c8f7a0', 20); return; }
+    if (!R.open && Math.hypot(R.x - b.x, R.y - b.y) < 62) { R.held = true; R.far = 0; b.buf = 0; Sfx.play('ptGrab'); FX.glint(R.x, R.y); this.word('Got it!', b.x, b.y + 46, '#c8f7a0', 20); return; }
     if (best) { best.m = 'held'; b.hold = best; b.buf = 0; Sfx.play('ptGrab'); FX.leaves(best.x, best.y, 4); return; }
     if (press && b.cd <= 0) { b.kick = E.kickT; b.cd = E.kickT + E.kickCd; b.buf = 0; Sfx.play('ptKick'); b.kd = Math.sign(st.in[1].x || (Math.abs(b.om) > 0.6 ? b.om : q.face)); b.om += b.kd * 1.1; }
   },
@@ -210,6 +210,8 @@ MODES.ptero = {
   // ---------- the waterfall's gate and the walls of boulders
   gates(st, dt) {
     const E = PTX, R = st.ring, q = st.P, b = st.B; st.fx = 0; st.fy = 0;
+    // whoever circles above the ring for long without coming down: Bo lets out more vine
+    R.t = !R.open && !R.held && Math.abs(q.x - R.x) < 330 ? (R.t || 0) + dt : R.open ? 0 : R.t || 0; st.more = R.open || R.held ? Math.max(0, st.more - 300 * dt) : R.t > 9 ? Math.min(270, st.more + 70 * dt) : st.more;
     if (!R.open) {
       R.pull = Math.max(0, R.pull - dt * (R.held ? 0.09 : 0.5)); if (q.x > E.fall[0] - 34 && q.y > 1500 && q.x < 4000) { q.vx = Math.min(q.vx, -190); q.vy += 900 * dt; if (st.t - (st.wetT || -9) > 0.5) { st.wetT = st.t; Sfx.play('splash'); FX.splash(q.x + 26, q.y, 1.2); } }
       if (b.x > E.fall[0] - 14 && b.x < 4000 && !R.held) b.om = Math.min(b.om, -2.4);
@@ -237,7 +239,7 @@ Object.assign(MODES.ptero, {
   storm(st, dt) {
     const E = PTX, q = st.P, b = st.B, x = q.x, wild = x > 8560 && x < 11300 && q.y < 1330;
     // gusts: a warning, then a push backwards
-    st.gust = wild ? (st.gust || 0) + dt : 0; const g = st.gust % 7; st.warnW = g > 3.6 && g < 4.7 ? 1 : 0; const blow = g >= 4.7 && g < 6.1 ? 1 : 0; if (blow && !st.blow) Sfx.play('ptGust'); st.blow = blow; st.wind += (blow - st.wind) * Math.min(1, dt * 4); if (st.wind > 0.05) st.fx -= 520 * st.wind;
+    st.gust = wild ? (st.gust || 0) + dt : 0; const g = st.gust % 7; st.warnW = g > 3.6 && g < 4.7 ? 1 : 0; const blow = g >= 4.7 && g < 6.1 ? 1 : 0; if (blow && !st.blow) Sfx.play('ptGust'); st.blow = blow; st.wind += (blow - st.wind) * Math.min(1, dt * 4); if (st.wind > 0.05) st.fx -= 520 * st.wind * clamp((q.vx + 200) / 120, 0, 1); // (never blown back at more than a drift)
     for (const z of st.bolts) {
       if (Math.abs(z.x - x) > 1100 || !wild && x < 11300) continue; z.t += dt; const c = z.t % 4.4; z.on = Math.max(0, z.on - dt); if (c > 2.9 && c < 4.15 && Math.floor(c / 0.24) !== Math.floor((c - dt) / 0.24) && Cam.see(z.x, q.y, 0)) Sfx.play('ptWarn');
       if (c >= 4.15 && c - dt < 4.15) { z.on = 0.26; z.seed = Math.floor(st.t * 60); const y = st.land.y(z.x); if (Cam.see(z.x, q.y, 80)) { Sfx.play('ptZap'); Lumen.flash('#cfe0ff', 0.55); FX.sparks(z.x, y - 6, 18, '#dff0ff'); FX.ring(z.x, y - 6, 80, '#cfe0ff', 6, 0.3); fxShake(0.3); } if (Math.abs(q.x - z.x) < 46 || Math.abs(b.x - z.x) < 34) { if (this.hurt(st, 'ZAP!', (q.x < z.x ? -1 : 1) * 160, 60)) st.zap = 0.6; } }
@@ -313,7 +315,9 @@ Object.assign(MODES.ptero, {
     }
     if (st.phase === 'rise' && q.y < E.top + 60) { st.phase = 'burst'; st.end = 0; st.inv = 4; Object.assign(q, { vx: 560, vy: -640, stun: 0 }); Sfx.play('ptBlast'); Sfx.play('roundWin'); Lumen.flash('#ffd08a', 0.9); fxShake(1); st.shake = 1; FX.boom(q.x, q.y + 60, 3); this.word('WHOOOSH!', q.x, q.y - 90, '#ffe27a', 44); st.surge = null; st.bombs = []; this.slow(st, 0.9); st.told.out = 1; DINO.toScene('dinodusk'); this.look('home'); }
     if (st.phase === 'burst' || st.phase === 'home') st.lava.y += (E.brim - st.lava.y) * Math.min(1, dt * 5);
-    if (st.phase === 'burst') { st.end += dt; st.fx += 260; q.vy = Math.max(q.vy, -640); if (st.end > 1.5 && q.x > 19100) { st.phase = 'home'; HUD.chapter('Homeward', 'Over the clouds'); } }
+    // the blast carries them out to the right, and its hot wind lets nobody fly back into the crater
+    if (st.phase === 'home' && q.x < 19260) { st.fx += clamp((19260 - q.x) / 150, 0, 1) * 900; if (q.x < 19070) { q.x = 19070; q.vx = Math.max(q.vx, 120); } }
+    if (st.phase === 'burst') { st.end += dt; st.fx += 260; q.vx = Math.max(q.vx, 240); q.vy = Math.max(q.vy, -640); if (st.end > 1.5 && q.x > 19100) { st.phase = 'home'; HUD.chapter('Homeward', 'Over the clouds'); } }
     // the clouds are soft
     if (q.x > 19080 && q.x < 21950 && q.y > E.clouds - 26) { q.y = E.clouds - 26; if (q.vy > 0) { q.vy = -390; Sfx.play('egBoing'); FX.smoke(q.x, E.clouds, 9, 'rgba(255,236,214,0.85)', 20); } } if (b.x > 19080 && b.x < 21950 && b.y > E.clouds - 4 && Math.random() < dt * 30) FX.smoke(b.x, E.clouds, 1, 'rgba(255,236,214,0.7)', 12);
   },
@@ -512,7 +516,7 @@ Object.assign(MODES.ptero, {
   hud() {
     const st = G.mst; if (!st.P) return; const E = PTX, q = st.P, b = st.B, R = st.ring, T = st.told; HUD.count(0, c => PICKUP_ART.mango(c, 0), Pickups.got, 0); HUD.count(1, c => { c.save(); c.scale(0.62, 0.62); DINO.chick(c, { hue: 0, flap: 0.2 }); c.restore(); }, st.saved, 5); if (G.mode !== 'play' || st.reset || st.lock > 0 || st.phase === 'land') return;
     if (st.beats < 4 && q.x < 700) HUD.prompt(0, 'act', q.on ? 'Take off!' : 'Beat when the wings are up'); else if (q.x < 1100 && Math.abs(q.vx) < 60) HUD.prompt(0, 'right', 'Fly!');
-    if (!R.open && q.x > 3350) { if (R.held) { HUD.prompt(0, 'act', 'Pull!'); HUD.meter(R.x - 40, R.y + 78, 74, R.pull); } else { HUD.point(R.x, R.y - 24, { id: 1, text: 'The ring' }); if (Math.hypot(R.x - b.x, R.y - b.y) < 170) HUD.prompt(1, 'act', 'Grab it!'); } }
+    if (!R.open && q.x > 3350) { if (R.held) { HUD.prompt(0, 'act', 'Pull!'); HUD.meter(R.x - 40, R.y + 78, 74, R.pull); } else { HUD.point(R.x, R.y - 24, { id: 1, text: 'The ring' }); if (Math.abs(R.x - q.x) < 170 && q.y < R.y - 215) { HUD.prompt(0, 'down', 'Lower!'); if (st.more > 20 && b.L < E.Lmax + st.more - 20) HUD.prompt(1, 'down', 'More vine'); } if (Math.hypot(R.x - b.x, R.y - b.y) < 170) HUD.prompt(1, 'act', 'Grab it!'); } }
     const m = st.mouths[0]; if (!m.fed && q.x < 2300 && b.hold) HUD.point(m.x + 10, m.y - 60, { id: 1, text: 'Drop it here' }); else if (!m.fed && !b.hold && q.x < 1500 && st.fed === 0 && Math.hypot(st.T[0].x - b.x, st.T[0].y - b.y) < 190) HUD.prompt(1, 'act', 'Grab the melon');
     const w = st.walls.find(w => w.R.length > 1 && Math.abs(w.x - q.x) < 230); if (w && st.smashed < 4) HUD.prompt(1, 'act', 'Kick it down!');
     const r = st.rascals.find(r => r.m === 'aim') || (st.king.m === 'aim' ? st.king : null); if (r && (st.beat || 0) + (3 - st.king.hp) < 3) { HUD.prompt(0, 'act', 'Up a little!'); HUD.prompt(1, 'act', 'Kick!'); }
