@@ -47,7 +47,7 @@ const code = plain[0] || '6-1', kinds = (plain[1] || (/^6-[24]$/.test(plain[0] |
         if (M.rest > 0) { M.rest -= DT; return {}; } if (K.idle && R() < K.idle * DT) M.rest = 1 + R() * 2; if (K.long && R() < K.long * DT) M.rest = 8; if (K.sleepy && G.time % 25 < 12 && G.time > 5) return {};
         if (M.odd > 0) { M.odd -= DT; out = {}; if (M.ox) out[M.ox > 0 ? 'right' : 'left'] = true; if (train && M.oy) out[M.oy > 0 ? 'down' : 'up'] = true; if (!train && p.grounded && R() < DT) out.jump = true; } else if (K.odd && R() < K.odd * DT) { M.odd = 2 + R() * 3; M.ox = Math.floor(R() * 3) - 1; M.oy = Math.floor(R() * 3) - 1; }
         if (K.press) { if (M.pressT > 0) { M.pressT -= DT; out.act = true; } else if (R() < K.press * DT) M.pressT = 0.1 + R() * 0.5; }
-        if (K.mash) { if (R() < 7 * DT) M.hit = 0.06; M.hit = (M.hit || 0) - DT; if (M.hit > 0 && !(train ? h.hold : h.hold)) out.act = !out.act; if (R() < 0.8 * DT) M.hop = 0.2; M.hop = (M.hop || 0) - DT; if (M.hop > 0) out.jump = true; }
+        if (K.mash) { if (R() < 7 * DT) M.hit = 0.06; M.hit = (M.hit || 0) - DT; if (M.hit > 0 && !(h && h.hold)) out.act = !out.act; if (R() < 0.8 * DT) M.hop = 0.2; M.hop = (M.hop || 0) - DT; if (M.hop > 0) out.jump = true; }
         if (vs) return out;
         const busy = train ? h.rails > 0 || h.hold : h.tray.length || h.hold || h.hand;
         const bub = P.CPU.bubbles[1 - who]; if (bub && bub.t > 0) M.asked = K.calls || 6; M.asked -= DT; if (K.rush && !busy && M.asked <= 0) { out = Object.assign({}, out); if (train) { const e = rlyCar(st.trains[0], 0); if (x < e.x + 560) { out.right = true; out.left = false; } } else if (st.phase === 'feed' || st.phase === 'full') {
