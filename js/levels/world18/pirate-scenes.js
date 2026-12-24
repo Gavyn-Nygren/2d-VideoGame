@@ -9,7 +9,7 @@ Object.assign(SeaPen, {
   near(name, floorY) { if (!Cam.on || artPlain()) return; const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); try { for (const q of Backdrop.get(name).front) Backdrop.strip(q); } finally { ctx.restore(); Cam.mapH = was; } },
   // glide from one light to the next (call every frame with the light of the place the camera is in)
   light(st, to) { const a = st._lk || (st._lk = Object.assign({}, LUMEN_BASE, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level; for (const q in LUMEN_BASE) { const b = to[q] === undefined ? LUMEN_BASE[q] : to[q]; if (typeof b === 'number') a[q] += (b - a[q]) * k; else if (Array.isArray(b)) a[q] = a[q].map((v, i) => v + (b[i] - v) * k); else if (b && a[q]) a[q] = Brush.mix(a[q], b, k); else a[q] = b; } Lumen.look(a); },
-  mist(c, w, y0, y1, col, a) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgbaOf(col, 0)); g.addColorStop(1, rgbaOf(col, a)); c.fillStyle = g; c.fillRect(0, y0, w, H); },
+  mist(c, w, y0, y1, col, a) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgbaOf(col, 0)); g.addColorStop(1, rgbaOf(col, a)); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, y0, w, H); c.globalCompositeOperation = 'source-over'; }, // (only over what is painted: half clear paint shows a line where a layer begins again)
   // a waterfall that stands still, for the back of a scene: from (x, y) down h, w wide at the lip
   falls(c, x, y, w, h, K, seed = 1) {
     const R = Brush.rng(seed + 31), wd = u => w * 0.5 * (0.86 + 0.5 * u), P = Quill.path(g => { g.moveTo(x - wd(0), y); for (let i = 1; i <= 8; i++) g.lineTo(x - wd(i / 8) + R(-0.06, 0.06) * w, y + h * i / 8); for (let i = 8; i >= 0; i--) g.lineTo(x + wd(i / 8) + R(-0.06, 0.06) * w, y + h * i / 8); g.closePath(); }), g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, K.lite); g.addColorStop(0.5, hexOf(qMix(K.lite, K.foam, 0.5))); g.addColorStop(1, K.foam); c.save(); P.on(c); c.fillStyle = g; c.fill(); c.clip();
@@ -212,5 +212,5 @@ Backdrop.scene('gzWreck', {
       p(w * 0.475, 60, X => { SeaPen.stack(c, X, 380, 76, 60, { col: '#5d6264', leaf: '#53604c', seed: 5, flat: 1, sea: K }); SeaPen.lighthouse(c, X, 322, 108, { wall: '#9a968a' }); }); SeaPen.mist(c, w, 320, 430, '#6f7a80', 0.4);
     }) },
   ],
-  live(t, k, at) { if (k === 0) SeaPen.flock(t, 4, 130, 20); if (k === 1) { const q = at(W * 2 * 0.475, 322 - 108 * 0.86); if (q.on) { const g = ctx.globalAlpha; ctx.globalAlpha = g * (0.55 + 0.35 * Math.sin(t * 1.4)); ctx.drawImage(softPuff('#f6dc9c'), q.x - 62, q.y - 62, 124, 124); ctx.globalAlpha = g; } } },
+  live(t, k, at) { if (k === 0) SeaPen.flock(t, 4, 130, 20); if (k === 1) { const q = at(W * 2 * 0.475, 322 - 108 * 0.86); if (q.on) { const g = ctx.globalAlpha; ctx.globalAlpha = g * (0.34 + 0.16 * Math.sin(t * 1.4)); ctx.drawImage(softPuff('#f6dc9c'), q.x - 40, q.y - 40, 80, 80); ctx.globalAlpha = g; } } },
 });
