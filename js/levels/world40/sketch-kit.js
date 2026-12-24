@@ -639,6 +639,7 @@ const SKETCH = (() => {
 
   /* ---------- grain textures (made once) ---------- */
   const grain = {};
+  LOST.push(() => { for (const o of [grain, paperCv, edgeCv]) for (const k in o) delete o[k]; });
   function grainCanvas(kind) {
     if (grain[kind]) return grain[kind];
     const n = 256, cv = document.createElement('canvas'); cv.width = cv.height = n;
@@ -661,14 +662,16 @@ const SKETCH = (() => {
   }
 
   /* ---------- sheets ---------- */
-  const SHEETS = {};
-  KEPT.push(() => { for (const k in SHEETS) delete SHEETS[k]; });
+  // A part makes its sheets while its card shows. When the browser wiped them (repaintPictures in js/core.js) nobody would
+  // make them again, so AGAIN remembers how: the first blit does it.
+  const SHEETS = {}, AGAIN = {}; let wiped = 0;
+  KEPT.push(() => { for (const k in AGAIN) if (wiped === lostN) delete AGAIN[k]; for (const k in SHEETS) { if (wiped !== lostN) AGAIN[k] = SHEETS[k].how; delete SHEETS[k]; } wiped = lostN; });
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   S.sheet = (key, w, h, draw, o = {}) => {
     const have = SHEETS[key];
     if (have && have.round === S.round) return have;
     const res = o.res || S.res, nv = o.versions || 3, pw = w * res, ph = h * res, seed = o.seed != null ? o.seed : hashStr(key);
-    const sh = { key, w, h, res, ox: o.ox || 0, oy: o.oy || 0, flat: o.layers !== true, round: S.round, v: [] };
+    const sh = { key, w, h, res, ox: o.ox || 0, oy: o.oy || 0, flat: o.layers !== true, round: S.round, v: [], how: () => S.sheet(key, w, h, draw, o) }; delete AGAIN[key];
     for (let v = 0; v < nv; v++) {
       const L = {}; for (const n of ['base', 'pencil', 'wash', 'hatch', 'ink', 'white']) { L[n] = mk(pw, ph).getContext('2d'); L[n].setTransform(res, 0, 0, res, 0, 0); L[n].lineCap = L[n].lineJoin = 'round'; }
       const d = makeDrawer(L, seed, v, false); d.dark = o.paper === 'dark'; d.paperKind = o.paper || 'sand'; d.w = w; d.h = h;
@@ -692,13 +695,14 @@ const SKETCH = (() => {
   const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 1000003; };
   S.has = key => !!SHEETS[key];
   S.forget = prefix => {
+    for (const k in AGAIN) if (k.startsWith(prefix)) delete AGAIN[k];
     for (const k in SHEETS) if (k.startsWith(prefix)) {
       for (const V of SHEETS[k].v) for (const n in V) V[n].width = V[n].height = 0;   // free the memory at once (phones run out otherwise)
       delete SHEETS[k];
     }
   };
   S.blit = (g, key, x, y, o = {}) => {
-    const sh = SHEETS[key]; if (!sh) return;
+    const sh = SHEETS[key] || (AGAIN[key] && AGAIN[key]()); if (!sh) return;
     const vi = o.v != null ? o.v : (S.reduce ? 0 : Math.floor((o.t != null ? o.t : S.t) * 8 + (o.phase || 0)) % sh.v.length);
     const V = sh.v[vi % sh.v.length], undo = o.undo || 0, al = o.alpha == null ? 1 : o.alpha;
     if (undo >= 3 || al <= 0) return;

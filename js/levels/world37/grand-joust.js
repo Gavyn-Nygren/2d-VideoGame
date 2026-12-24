@@ -141,7 +141,7 @@
   /* ---------- drawing: the place ---------- */
   const put = (key, x, y, box, paint, k) => Lens.pic('gj' + key, x, y, box, paint, k || 1.25), PC = 320, NP = 6;
   const at = (x, y, fn, a = 0, s = 1, sy = s) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1 || sy !== 1) ctx.scale(s, sy); fn(); ctx.restore(); };
-  let glowPic = null; function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
+  let glowPic = null; LOST.push(() => { glowPic = null; }); function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ffb04a', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
   const PARTS = { back: [-190, 440], ground: [418, 640], rail: [360, 470] }, partBox = (k, n, j) => [j * PC, PARTS[n][0], j * PC + PC + 0.8, k === 1 && n === 'ground' ? 1060 : PARTS[n][1]], partPic = (k, n, j) => put(n + k + '|' + j, 0, 0, partBox(k, n, j), c => K.lists.places[k][n](c, j * PC, j * PC + PC), 1.15);
   // the ground goes round and round: six pieces of 320
   function loop(k, n, v) { for (let i = Math.floor(v.x / PC); i * PC < v.x + v.w; i++) { const j = ((i % NP) + NP) % NP; ctx.save(); ctx.translate((i - j) * PC, 0); partPic(k, n, j); ctx.restore(); } }

@@ -16,6 +16,7 @@ const SIEGEA = {
   build(b) {
     const B = b.box = this.box(b), k = this.K, mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(B.w * k); cv.height = Math.ceil(B.h * k); const c = cv.getContext('2d'); c.scale(k, k); c.translate(-B.x, -B.y); return cv; };
     b.full = mk(); b.cur = mk(); b.dk = mk(); const c = b.full.getContext('2d'), P = this.pal(b), R = Brush.rng(b.seed + 5); this.stones(c, b, P, R); this.dress(c, b, P, R); const d = b.cur.getContext('2d'); d.save(); d.setTransform(1, 0, 0, 1, 0, 0); d.drawImage(b.full, 0, 0); d.restore(); b.dark = true; b.done = 0;
+    if (b.redo) { b.redo = false; const late = new Set(b.ops.flatMap(o => (o.c ? o.c.stones : [o.s]))); for (const s of b.stones) { s.ck = false; if (!s.on && !late.has(s)) this.cut(d, b, s); } }
   },
   stones(c, b, P, R) {
     for (const s of b.stones) {
@@ -105,7 +106,7 @@ Object.assign(SIEGEA, {
   /* ---------- rubble ---------- */
   tile(i) { let q = this.tiles.get(i); if (!q) { const cv = document.createElement('canvas'); cv.width = 512 * 1.5; cv.height = 220 * 1.5; const c = cv.getContext('2d'); c.scale(1.5, 1.5); q = { cv, c, x: i * 512, y: Math.min(...[0, 128, 256, 384, 511].map(d => Math.min(780, cannonGround(i * 512 + d, G.mst)))) - 130 }; this.tiles.set(i, q); if (this.tiles.size > 16) this.tiles.delete(this.tiles.keys().next().value); } return q; },
   rubble(st) {
-    if (this.st !== st) { this.st = st; this.tiles.clear(); this.flat = 0; } for (const r of RUIN.rests) { if (!r.b.full) this.build(r.b); const s = r.s, B = r.b.box, k = this.K; for (const i of new Set([Math.floor((r.x - 20) / 512), Math.floor((r.x + 20) / 512)])) { if (i < 0) continue; const q = this.tile(i), c = q.c; c.save(); c.translate(r.x - q.x, r.y - q.y); c.rotate(r.a); c.fillStyle = 'rgba(30,18,40,0.5)'; c.fillRect(-s.w / 2 - 0.6, -s.h / 2 + 1, s.w + 1.4, s.h); c.drawImage(r.b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); c.restore(); } } RUIN.rests.length = 0;
+    if (this.st !== st) { this.st = st; this.tiles.clear(); this.flat = 0; this.laid = []; } for (const r of RUIN.rests) { if (!r.b.full) this.build(r.b); const s = r.s, B = r.b.box, k = this.K; for (const i of new Set([Math.floor((r.x - 20) / 512), Math.floor((r.x + 20) / 512)])) { if (i < 0) continue; const q = this.tile(i), c = q.c; c.save(); c.translate(r.x - q.x, r.y - q.y); c.rotate(r.a); c.fillStyle = 'rgba(30,18,40,0.5)'; c.fillRect(-s.w / 2 - 0.6, -s.h / 2 + 1, s.w + 1.4, s.h); c.drawImage(r.b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); c.restore(); } } this.laid.push(...RUIN.rests); RUIN.rests.length = 0;
     if (st.tor.v > 0) { const x1 = st.tor.x + 330; if (!this.flat || this.flat < x1 - 700) this.flat = x1 - 60; while (this.flat < x1) { const X = Math.floor(this.flat / 8) * 8; this.flat += 8; const q = this.tiles.get(Math.floor(X / 512)); if (!q) continue; const t = this.tmp || (this.tmp = document.createElement('canvas')), sx = Math.round((X - q.x) * 1.5), y = (cannonGround(X + 4, st) - q.y) * 1.5; t.width = 12; t.height = 330; const g = t.getContext('2d'); g.drawImage(q.cv, sx, 0, 12, 330, 0, 0, 12, 330); q.c.save(); q.c.setTransform(1, 0, 0, 1, 0, 0); q.c.clearRect(sx, 0, 12, 330); q.c.drawImage(t, 0, Math.max(0, y - 120), 12, 124, sx, y - 13, 12, 19); q.c.restore(); } }
     const V = Cam.view(); for (let i = Math.max(0, Math.floor(V.x / 512)); i <= Math.floor((V.x + V.w) / 512); i++) { const q = this.tiles.get(i); if (q) ctx.drawImage(q.cv, q.x, q.y, 512, 220); }
   },
@@ -225,3 +226,5 @@ function siegeFx(k, o) {
   }; if (F[k]) F[k]();
 }
 KEPT.push(SIEGEA.tiles);
+// (the buildings are painted again, what was knocked out by now is cut out of the new picture, and its rubble laid again)
+LOST.push(() => { for (const b of RUIN.list) if (b.full) { b.full = null; b.redo = true; } for (const c of RUIN.chunks) c.pic = null; RUIN.rests.unshift(...(SIEGEA.laid || [])); SIEGEA.laid = []; });

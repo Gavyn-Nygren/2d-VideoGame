@@ -100,6 +100,7 @@ const Backdrop = {
     const b = this.get(n); for (const q of b.front) this.strip(q);
   },
 };
+LOST.push(() => { Backdrop.cache.clear(); Backdrop.job = null; Backdrop._warmed = {}; });
 
 /* ---------- little moving things for live() ---------- */
 const BackLife = {

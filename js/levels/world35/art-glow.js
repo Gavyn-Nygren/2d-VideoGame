@@ -121,7 +121,7 @@ const WZGLOW = (() => {
     for (const x of [0, 240]) B.beam(c, x, -318, x, 0, 18, '#7a4c2c', x + 3); }, 1.5);
 
   /* ---------- the dark ---------- */
-  let cv = null, g2 = null; const Q = 0.5, HOLE = {};
+  let cv = null, g2 = null; const Q = 0.5, HOLE = wipeable({});
   // a round hole: full to `a` of its radius, gone at 1
   const hole = a => HOLE[a] || (HOLE[a] = (() => { const q = document.createElement('canvas'); q.width = q.height = 160; const c = q.getContext('2d'), g = c.createRadialGradient(80, 80, 0, 80, 80, 80); g.addColorStop(0, '#000'); for (let i = 0; i <= 10; i++) { const u = i / 10; g.addColorStop(a + (1 - a) * u, 'rgba(0,0,0,' + Math.pow(1 - u, 1.7).toFixed(3) + ')'); } c.fillStyle = g; c.fillRect(0, 0, 160, 160); return q; })());
   const near = (x, V, cx, m = 90) => x > cx + V.x - m && x < cx + V.x + V.w + m;

@@ -18,7 +18,7 @@ function paBox(x, y, w, h, r, col, o, c) {
 }
 // an offscreen layer drawn once (key changes = redraw), then pasted every frame: for static backdrops. paint(g) draws on g
 // (not ctx); paCirc / paRR are the circle() / rr() for any context
-const _paLayers = {};
+const _paLayers = wipeable({});
 function paCirc(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
 function paRR(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function paLayer(key, w, h, paint) {
@@ -92,7 +92,7 @@ function paLt(c, t) { return paMix(c, '#ffffff', t); }
 // a small still picture drawn once (per key, size and screen scale) and stamped every frame: a sprite cache for props
 // that move as a whole (blocks, crates, carts) or repeat many times. paint(g) draws in local coords 0..w x 0..h; pad
 // is room for outlines and shadows outside the box
-const _paSprites = new Map();
+const _paSprites = wipeable(new Map());
 function paSprite(key, w, h, pad, paint) {
   const sc = Math.max(1, canvas.width / W), k = key + '|' + w + '|' + h + '|' + sc;
   let s = _paSprites.get(k);

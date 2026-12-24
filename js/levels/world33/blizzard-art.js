@@ -313,3 +313,4 @@ BLIZ.yeti = (x, gy, o = {}) => {
   ctx.restore(); if (front) { limb(-72, -190 + br, 0); limb(68, -192 + br, 1); }
   ctx.restore();
 };
+LOST.push(() => { BLIZ._noise = null; });

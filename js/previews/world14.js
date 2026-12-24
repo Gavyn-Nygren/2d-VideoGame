@@ -85,7 +85,7 @@ if (typeof definePreview === 'function') {
   // The ride down the mud slide on Little Horn, a wave of tar behind: she charges through a boulder, then both hop a low
   // branch. Everything scrolls 960 px in the 8 s loop and repeats after that. Paintings come from the level (DINO, TARPITart),
   // kept as small pictures.
-  const PW14T = { V: 120, L: 960, pics: {} };
+  const PW14T = { V: 120, L: 960, pics: wipeable({}) };
   function pw14tPic(key, w, h, ox, oy, fn) { let cv = PW14T.pics[key]; if (!cv) { cv = PW14T.pics[key] = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); fn(c); } return cv; }
   const pw14tF = x => 134 + Math.sin(x / PW14T.L * Math.PI * 6) * 7 + Math.sin(x / PW14T.L * Math.PI * 14 + 1) * 2.4;
   definePreview('Tar Pit Pull', {

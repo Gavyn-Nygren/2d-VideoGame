@@ -52,7 +52,7 @@ function pw12Medal(v, x, y, s = 1) {
 
 /* ---------- 12-1 Curling ---------- */
 // a picture painted once with the level's own painters and copied after that (k: how sharp)
-const pw12Pics = {};
+const pw12Pics = wipeable({});
 function pw12Pic(key, w, h, paint, k = 2.5) { let cv = pw12Pics[key]; if (!cv) { cv = pw12Pics[key] = document.createElement('canvas'); cv.width = w * k; cv.height = h * k; const c = cv.getContext('2d'); c.scale(k, k); paint(c, w, h); } return cv; }
 const pw12Peng = (c, x, y, s, col, pose, rot = 0) => { const sp = pw12Pic('pen' + col + pose, 46, 44, d => { d.translate(23, 38); WINTER._peng(d, col, pose); }); c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp, -23 * s, -38 * s, 46 * s, 44 * s); c.restore(); };
 // the river scrolls by: the stone picks up penguins, bowls over the snowmen and drags a train of them along

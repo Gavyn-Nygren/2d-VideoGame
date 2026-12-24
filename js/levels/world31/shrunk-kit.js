@@ -64,7 +64,7 @@ const SHRUNK = (() => {
   // (art polish, Nov 2026: the extra detail drawn live cost up to 20 ms a frame on a slow phone). paint() draws with the
   // usual ctx and helpers (rr, circle, K.*) in the picture's own space, origin (ox, oy) from its top-left; the picture is
   // copied with that origin at (x, y). The key must change whenever what paint() draws would change.
-  const PIC_SKIP = new Set(['constructor', 'canvas']), pics = new Map();
+  const PIC_SKIP = new Set(['constructor', 'canvas']), pics = wipeable(new Map());
   let picScale = 0;
   let picPainting = false;
   K.pic = (key, w, h, ox, oy, paint, x, y, opaque) => {

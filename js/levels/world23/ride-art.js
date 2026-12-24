@@ -43,7 +43,7 @@ const RIDEDraw = {
   },
   // one piece of the land, painted in steps so that no single frame has to do it all: finish = now, all of it
   chunk(st, L, i, k, finish) {
-    const id = L + i, M = st.chunks || (st.chunks = new Map()); let p = M.get(id); if (!p || p.k !== k) { if (M.size >= 26) M.delete(M.keys().next().value); p = { k, job: this.paintChunk(st, L, i, k) }; } M.delete(id); M.set(id, p); while (p.job) { const r = p.job.next(); if (r.done) { Object.assign(p, r.value); p.job = null; } if (!finish) break; } return p;
+    const id = L + i, M = st.chunks || (st.chunks = new Map()); let p = M.get(id); if (!p || p.k !== k || p.n !== lostN) { if (M.size >= 26) M.delete(M.keys().next().value); p = { k, n: lostN, job: this.paintChunk(st, L, i, k) }; } M.delete(id); M.set(id, p); while (p.job) { const r = p.job.next(); if (r.done) { Object.assign(p, r.value); p.job = null; } if (!finish) break; } return p;
   },
   *paintChunk(st, L, i, k) {
     const p = { cv: document.createElement('canvas') }, X0 = i * 400, a = X0 - 26, b = X0 + 426, front = L === 'b', mix = 280; let lo = 1e9, hi = -1e9; for (let x = a; x <= b; x += 8) { const y = st.f(x); lo = Math.min(lo, y); hi = Math.max(hi, y); } lo = Math.floor(lo - (front ? 40 : 84)); hi = Math.ceil(hi + (front ? 420 : 96)); p.x = X0; p.y = lo; p.cv.width = Math.ceil(402 * k); p.cv.height = Math.ceil((hi - lo) * k); const c = p.cv.getContext('2d'), set = q => q.setTransform(k, 0, 0, k, -X0 * k, -lo * k); set(c);
