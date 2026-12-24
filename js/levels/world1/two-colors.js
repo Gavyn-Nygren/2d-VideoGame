@@ -317,14 +317,15 @@ MODES.twocolors = {
     const B = TC.bow, V = Cam.view(), end = B.x0 + (B.x1 - B.x0 - 54) * Math.min(1, st.bow * 1.02), n = 26, a = Math.floor(Math.max(B.x0 - 40, V.x - 40) / n) * n, b = Math.min(end, V.x + V.w + 40); if (b <= a) return; const cols = ['#c8503e', '#dc8a42', '#e4c263', '#8ba55c', '#5f9fa6', '#47699b', '#7a5f8c'];
     if (!this.bowLen) { this.bowLen = {}; let s = 0; for (let x = Math.floor((B.x0 - 40) / n) * n; x < B.x1 + 60; x += n) { this.bowLen[x] = s; s += Math.hypot(n, TC.bowY(x + n) - TC.bowY(x)); } } const s0 = this.bowLen[a] || 0;
     Quill.bare(() => {
-      ctx.save(); ctx.lineCap = 'butt'; const line = (o, wob = 0) => { ctx.beginPath(); for (let x = a; ; x += n) { const q = Math.min(b, x), d = (TC.bowY(q + 6) - TC.bowY(q)) / 6, k = Math.hypot(1, d), off = o + (wob ? Quill.n1(wob, q * 0.021) * 1.7 : 0); ctx.lineTo(q - d / k * off, TC.bowY(q) + off / k); if (x >= b) break; } };
+      ctx.save(); ctx.beginPath(); ctx.rect(a - 200, -2000, b - a + 400, TC.gy + 2004); ctx.clip();   // (it ends on the grass)
+      ctx.lineCap = 'butt'; const line = (o, wob = 0) => { ctx.beginPath(); for (let x = a; ; x += n) { const q = Math.min(b, x), d = (TC.bowY(q + 6) - TC.bowY(q)) / 6, k = Math.hypot(1, d), off = o + (wob ? Quill.n1(wob, q * 0.021) * 1.7 : 0); ctx.lineTo(q - d / k * off, TC.bowY(q) + off / k); if (x >= b) break; } };
       ctx.globalAlpha = 0.2; line(34); ctx.strokeStyle = '#fdf4de'; ctx.lineWidth = 82; ctx.stroke(); ctx.globalAlpha = 0.93; cols.forEach((c, i) => { line(5 + i * 9, i + 2); ctx.strokeStyle = c; ctx.lineWidth = 10.4; ctx.stroke(); });
       // dry brush: broken strokes of a lighter and a darker tone lie along every band
       cols.forEach((c, i) => { for (const [o, col, w, al, dash] of [[-2, qMix(c, '#fff0cf', 0.5), 2.2, 0.75, [70, 34, 26, 58, 120, 40]], [2.4, qMix(c, '#2a1c28', 0.34), 2.6, 0.55, [44, 60, 96, 30, 18, 70]], [0.6, qMix(c, '#fff0cf', 0.28), 1.2, 0.8, [16, 22, 52, 44]]]) { line(5 + i * 9 + o, i + 2); ctx.setLineDash(dash); ctx.lineDashOffset = s0 + i * 71 + o * 13; ctx.globalAlpha = al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); } }); ctx.setLineDash([]);
       ctx.globalAlpha = 0.85; line(64.6, 9); ctx.strokeStyle = '#33232e'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; line(0, 2); ctx.strokeStyle = '#33232e'; ctx.lineWidth = 4.4; ctx.stroke(); line(1.4, 2); ctx.strokeStyle = '#fdf4de'; ctx.lineWidth = 2.4; ctx.stroke();
       for (let i = 0; i < 26; i++) { const h = hash(i, 77), x = a + ((h % 1000) / 1000 * (b - a)), y = TC.bowY(x) + 8 + (h >>> 10) % 54; ctx.fillStyle = `rgba(255,248,226,${0.3 + 0.5 * Math.max(0, Math.sin(t * 3 + i))})`; circle(x, y, 1.2 + (h >>> 18) % 3 * 0.7); ctx.fill(); } ctx.restore();
     });
-    this.puffs(B.x0 + 4, TC.bowY(B.x0) + 112, 130, 5); if (st.bow >= 1) this.puffs(B.x1 - 34, TC.gy + 16, 200, 9); this.nap(st, t);
+    this.puffs(B.x0 + 4, TC.bowY(B.x0) + 112, 130, 5); if (st.bow >= 1) this.puffs(B.x1 - 34, TC.gy - 19, 200, 9); this.nap(st, t);
     if (st.bow < 1 && !Quill.scouting) { FX.sparks(end, TC.bowY(end), 3, '#ffffff', null, 0, 240); Lumen.lamp(end, TC.bowY(end), 220, '#fff0c8', 0.8); }
   },
   drawTop() {

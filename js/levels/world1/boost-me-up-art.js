@@ -52,10 +52,18 @@ const BMUart = {
     const R = Brush.rng(Math.round(len) + 3), P = u => [len * u, drop + (14 - drop) * u * u * (3 - 2 * u) + Math.sin(u * 7 + len) * 2], q = []; for (let i = 0; i <= 7; i++) q.push(...P(i / 7)); QB.limb(c, q, 40, 19, BMUart.bark[0], Math.round(len) & 63, { gnarl: 1.2 });
     for (let i = 0; i < len / 9; i++) { const u = R(0, 0.96), [x, y] = P(u), t = y - (20 - 10 * u) * 0.92; for (const [col, m] of [['#4d5a2e', 6], ['#73803b', 6], ['#a0a553', 3]]) { c.fillStyle = col; c.beginPath(); for (let k = 0; k < m; k++) QB.leafTo(c, x + R(-7, 7), t + R(-1, 3), R(3, 6), R(0.2, 2.9) * (k % 3 ? 1 : -1), 0.5); c.fill(); } }
   },
+  // an arm of the tree that carries a heap of leaves w to the right of the trunk and h higher: thick where it leaves the trunk,
+  // forked before it goes into the leaves. It stands further back than the boughs one can jump on, so it is darker and has no turf
+  arm(c, w, h, seed) {
+    const R = Brush.rng(seed * 5 + w), P = u => [w * u, -h * (0.55 * u + 0.45 * u * u) + Math.sin(u * 5 + seed) * 7], q = [-26, 12]; for (let i = 0; i <= 6; i++) q.push(...P(i / 6)); const col = '#6b4c38';
+    for (const [u, dx, dy, t] of [[0.5, 0.42, -92, 12], [0.62, 0.52, 26, 11], [0.76, 0.42, -56, 8]]) { const [x, y] = P(u); QB.limb(c, [x - 8, y + 3, x + w * dx * 0.35, y + dy * 0.45 + R(-5, 5), x + w * dx, y + dy], t, 2.4, col, seed + dx * 40); }
+    QB.limb(c, q, 38, 9, col, seed, { gnarl: 1.1 });
+  },
   // a heap of leaves, about w by h, lit from the right
   leaves(c, w, h, seed, pal = ['#3d4527', '#5c6a30', '#838a3c', '#adab52'], fruit = 5) {
     const R = Brush.rng(seed * 13 + 1), pt = k => { const a = R(0, 6.283), r = Math.sqrt(R()) * k; return [Math.cos(a) * r * w / 2 * (0.9 + 0.1 * Math.sin(a * 5 + seed)), Math.sin(a) * r * h / 2 * (0.9 + 0.12 * Math.sin(a * 4 + seed * 2))]; }, low = hexOf(qMix(pal[0], '#1c1f1c', 0.3));
     c.fillStyle = low; for (let i = 0; i < 34; i++) { const [x, y] = pt(0.66); c.beginPath(); c.arc(x, y, Math.min(w, h) * R(0.07, 0.14), 0, 6.3); c.fill(); } for (let i = 0; i < 5; i++) { const a = R(0, 6.28); QB.limb(c, [0, 0, Math.cos(a) * w * 0.2, Math.sin(a) * h * 0.2 - 8, Math.cos(a) * w * 0.4, Math.sin(a) * h * 0.38], 9, 2, '#4a352a', i + seed); } for (let i = 0; i < 200; i++) { const [x, y] = pt(1); QB.leaf(c, x, y, R(16, 28), Math.atan2(y, x) + R(-0.9, 0.9), low); }
+    const deep = [low, hexOf(qMix(low, pal[0], 0.5)), hexOf(qMix(pal[0], pal[1], 0.2))]; for (let i = 0; i < w * h / 300; i++) { const [x, y] = pt(0.8); QB.leaf(c, x, y, R(14, 24), R(0, 6.28), deep[i % 3]); }   // (no bare patch in its shade)
     for (let k = 0; k < 4; k++) for (let i = 0; i < w * h / 620; i++) { const [x, y] = pt(1 - k * 0.07), lit = (x / w - y / h) + R(-0.35, 0.35); if (k > 1 && lit < 0.05 * k) continue; QB.leaf(c, x, y, R(13, 25), R(0, 6.28), k === 0 ? pal[0] : pal[Math.min(3, k + (lit > 0.45 ? 1 : 0))]); }
     for (let i = 0; i < fruit; i++) { const [x, y] = pt(0.75); QThings.fruit(c, x, y, R(8, 12), R.pick(['#b8432e', '#a53a2c', '#c9662f']), i % 2); }
   },
@@ -231,4 +239,4 @@ const BMUart = {
     g.drawImage(body, -90, -158, 210, 170); g.save(); g.translate(22, -72); g.rotate(-0.1 - wa); g.scale(1 + 0.3 * f, 1); g.drawImage(wing, -26, -34, 130, 90); g.restore();
   },
 };
-Quill.pens(BMUart, ['trunk', 'flare', 'turf', 'bough', 'limb', 'leaves', 'wall', 'rootMound', 'lowBough', 'leavesAt', 'brambles', 'hive', 'boots', 'nest', 'cloudFloor', 'stripe', 'catHead', 'catPaw', 'catBody', 'catSleep', 'catFace', 'tail', 'hollow']);
+Quill.pens(BMUart, ['trunk', 'flare', 'turf', 'bough', 'limb', 'arm', 'leaves', 'wall', 'rootMound', 'lowBough', 'leavesAt', 'brambles', 'hive', 'boots', 'nest', 'cloudFloor', 'stripe', 'catHead', 'catPaw', 'catBody', 'catSleep', 'catFace', 'tail', 'hollow']);

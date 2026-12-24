@@ -70,8 +70,9 @@ definePreview('Boost Me Up', {
     const c = v.ctx, beat = 3, u = v.phase(t, beat), step = 62, W1 = v.W, mid = W1 * 0.5;
     v.scene('orchard', 150, { y: 12 });
     const sc = (Math.floor(t / beat) + v.ease.inOut(v.seg(u, 0.52, 0.86))) * step; // how far they have climbed
+    const heaps = [[24, 30, 1], [W1 - 30, 150, 2], [14, 170, 3]], hy = y => ((y + sc) % 260) - 20; for (const [x, y, k] of heaps) { const d = x < mid ? -1 : 1, w = Math.round((Math.abs(x - mid) - 40) / 0.5); pwArt(v, 'arm' + k, w + 200, 300, d > 0 ? 60 : w + 140, 230, q => { q.scale(d, 1); BMUart.arm(q, w, 90, k); }, mid + d * 40, hy(y) + 45, 0.5); }
     for (let q = -1; q < 3; q++) pwArt(v, 'trunk', 420, 254, 210, 0, a => BMUart.trunk(a, 60 * T, 250, true), mid, q * 124 + (sc % 124), 0.62);
-    for (const [x, y, k] of [[24, 30, 1], [W1 - 30, 150, 2], [14, 170, 3]]) pwArt(v, 'heap' + k, 420, 330, 210, 165, q => BMUart.leaves(q, 340, 250, k), x, ((y + sc) % 260) - 20, 0.36);
+    for (const [x, y, k] of heaps) pwArt(v, 'heap' + k, 420, 330, 210, 165, q => BMUart.leaves(q, 340, 250, k), x, hy(y), 0.36);
     const row = i => 108 - i * step + sc, side = i => (i & 1 ? 1 : -1);
     for (let i = Math.floor(t / beat) - 1; i < t / beat + 3; i++) pwArt(v, 'bough' + (i & 1), 290, 100, 35, 34, q => BMUart.bough(q, 220, side(i) < 0 ? 1 : -1, 5 + (i & 1)), mid + side(i) * 34 - 78, row(i), 0.7);
     // one hops on the other's head, up, then the ladder of friends goes on
