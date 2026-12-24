@@ -622,7 +622,7 @@ MODES.eggrescue = {
   // what grows on the land, one thing every 30 px or so
   deco(c, x, y, h, l) {
     c = Quill.raw(c); const nt = l.id === 'home', pure = Quill.pure; Quill.pure = true;
-    if (l.look === 'canyon') { if (h % 7 === 1) DPEN.boulder(c, x, y + 4, 16 + h % 22, '#a0654a', h); else if (h % 9 === 2) QB.fern(c, x, y + 3, 20 + h % 12, { leaf: '#8f8f4a' }, h); else if (h % 23 === 5) DPEN.bones(c, x, y + 4, 30 + h % 14); }
+    if (l.look === 'canyon') { if (h % 7 === 1) DPEN.boulder(c, x, y + 4, 16 + h % 22, '#a0654a', h); else if (h % 9 === 2) QB.fern(c, x, y + 3, 20 + h % 12, { leaf: '#8f8f4a' }, h); else if (h % 23 === 5 && Math.abs(x - 7250) > 300 && Math.abs(x - 8980) > 300) DPEN.bones(c, x, y + 4, 30 + h % 14); }
     else if (h % 5 < 2) QB.fern(c, x, y + 4, 22 + h % 20, { leaf: nt ? ['#4c705a', '#587c5c', '#3f6250'][h % 3] : ['#66853c', '#7a9444', '#55763c'][h % 3] }, h); else if (h % 11 === 3) DPEN.boulder(c, x, y + 4, 15 + h % 14, nt ? '#6d7078' : '#8f8672', h, nt ? '#58705a' : '#7d9150'); else if (h % 13 === 5) DPEN.shroom(c, x, y + 2, 17 + h % 9, nt ? { cap: '#6d6f8a', glow: '#a8d8f0' } : { cap: '#a8683c' }, h); else if (h % 17 === 7 && Math.round(x / 30) % 4 === 0) DPEN.horsetail(c, x, y + 3, 60 + h % 50, nt ? { stem: '#4f6a5a', leaf: '#5f8068' } : {}, h);
     Quill.pure = pure;
   },
@@ -667,6 +667,8 @@ MODES.eggrescue = {
     const jp = !lock && c.jump && !c.wasJ; c.wasJ = c.jump; c.jb = jp ? 0.13 : Math.max(0, c.jb - dt);
     const w = lock ? 0 : c.inX * fast * (c.low > 0.5 ? 0.84 : 1); c.vx = approach(c.vx, w, dt * (c.on ? 1500 : 900));
     if (c.fly) { const f = c.fly, u = Math.min(1, f.t += dt / f.d), m = f.m; c.x = f.x + (m.x - 8 - f.x) * u; c.y = f.y + (m.y - E.herd.back - f.y) * u - Math.sin(u * 3.1416) * 130; c.vx = 0; c.bvx = m.vx || 0; if (u >= 1) { c.fly = null; c.on = null; c.vy = 60; } return; }
+    // home: they make room, one on each side of the nest
+    if (st.phase === 'nest' && st.end > 0.9) { const s = c.aside || (c.aside = { x: c.x, y: c.y, t: 0 }), to = E.nest + (c === st.H[0] ? 158 : -158), u = Math.min(1, s.t += dt / (c === st.H[0] ? 0.85 : 0.6)); if (!s.go) { s.go = true; Sfx.play('egHop', c.id); } c.x = s.x + (to - s.x) * u; c.y = s.y + ((this.land(to) || s.y) - s.y) * u - Math.sin(u * 3.1416) * (c === st.H[0] ? 128 : 40); c.vx = c.bvx = c.vy = 0; return; }
     let nx = c.x + (c.vx + c.bvx) * dt; if (this.wall(st, nx + Math.sign(c.vx) * 8, c.y)) { nx = c.x; c.vx = 0; if (!c.on) c.bvx = 0; } c.x = nx;
     if (c.jb > 0 && (c.on || c.coy < 0.1)) { c.jb = 0; c.on = null; c.coy = 1; c.vy = -E.hop + Math.min(0, c.svy || 0) * 0.5; c.hopT = st.t; Sfx.play('egHop', c.id); FX.dust(c.x, c.y, 0, 3); }
     if (c.on) {
@@ -680,7 +682,7 @@ MODES.eggrescue = {
   },
   hands(c) { return c.y - EGGR.hand - c.lift * EGGR.lift + c.low * EGGR.low; },
   leash(st) { // the leaf only stretches so far; it never drags a friend along
-    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = E.dMax + (air ? 44 : 0); if (F.fly || B.fly) return;
+    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = E.dMax + (air ? 44 : 0); if (F.fly || B.fly || F.aside) return;
     if (d > hi) { let k = d - hi; const fo = F.vx + F.bvx > B.vx + B.bvx && F.vx > 0, bo = B.vx < 0; if (fo && !bo) { F.x -= k; F.vx = Math.min(F.vx, Math.max(0, B.vx)); } else if (bo && !fo) { B.x += k; B.vx = Math.max(B.vx, Math.min(0, F.vx)); } else { F.x -= k / 2; B.x += k / 2; } }
     if (d < E.dMin) { const k = E.dMin - d; if (F.vx < 0 && B.vx <= 0) { F.x += k; F.vx = 0; } else if (B.vx > 0 && F.vx >= 0) { B.x -= k; B.vx = Math.min(B.vx, F.vx); } else { F.x += k / 2; B.x -= k / 2; } }
   },
@@ -869,9 +871,9 @@ MODES.eggrescue = {
   back() {
     const st = G.mst, t = G.clock, V = Cam.view(), E = EGGR; if (!st.H) return;
     // Mother, waiting at home
-    if (V.x + V.w > 21700) { const k = 3.1, dn = st.phase === 'nest' ? clamp(st.end - 2.9, 0, 1) : 0, u = dn * dn * (3 - 2 * dn), sw = Math.sin(t * 0.8) * 5; ctx.save(); ctx.translate(E.nest + 395, 806); ctx.scale(-1, 1); DINO.bronto(ctx, k * 100, { col: '#5f9a8c', belly: '#cfe3b4', t, mood: 'happy', shut: u > 0.95 && st.end > 4.4, gaze: [0.7, 0.6], headA: 0.34 + u * 0.5, neck: [[46, -88, 22], [80, -128 + u * 22, 15], [92 + u * 8, -166 + u * 60 + sw * 0.3, 11.5], [82 + u * 14, -190 + u * 104 + sw, 10]] }); ctx.restore(); }
+    if (V.x + V.w > 21700) { const k = 3.1, dn = st.phase === 'nest' ? clamp(st.end - 2.9, 0, 1) : 0, u = dn * dn * (3 - 2 * dn), sw = Math.sin(t * 0.8) * 5; ctx.save(); ctx.translate(E.nest + 512, 806); ctx.scale(-1, 1); DINO.bronto(ctx, k * 100, { col: '#5f9a8c', belly: '#cfe3b4', t, fine: 3, mood: 'happy', shut: u > 0.95 && st.end > 4.4, gaze: [0.7, 0.6], headA: 0.3 + u * 0.42, neck: [[44, -88, 23], [84, -126 + u * 10, 15.5], [106 + u * 6, -168 + u * 44 + sw * 0.3, 12], [114 + u * 14, -204 + u * 108 + sw, 10.5]] }); ctx.restore(); }
     // Grandpa: his neck comes up behind the bank
-    if (V.x < 5000 && V.x + V.w > 4100) { const g = st.gramps, x = 4478, y = g.y + 58, S = ctx; DINO.tube(S, [[4210, 1330, 118], [4290, 1130 + (y - 880) * 0.2, 92], [4372, 960 + (y - 880) * 0.55, 74], [4424, y + 70, 62], [x, y, 56]], '#6f8f9c', { belly: '#d3dcc0', n: 34, lw: 3, over: (q, P) => DINO.spots(q, P.slice(4, 30), 'rgba(48,72,92,0.5)', 5, 22, 0.3) }); }
+    if (V.x < 5000 && V.x + V.w > 4100) { const g = st.gramps, x = 4478, y = g.y + 58; DINO.tube(ctx, [[4210, 1330, 118], [4290, 1130 + (y - 880) * 0.2, 92], [4372, 960 + (y - 880) * 0.55, 74], [4424, y + 70, 62], [x, y, 56]], '#6f8f9c', { belly: '#d3dcc0', n: 44, fine: 3, spot: '#4b6675' }); }
     Props.draw('back');
   },
   draw() {
@@ -896,7 +898,7 @@ MODES.eggrescue = {
       for (let x = Math.floor(Math.max(5300, V.x - 80) / 96) * 96; x < Math.min(6210, W1 + 80); x += 96) DPEN.steam(x, V.y + V.h + 26, 74, 130, t * 0.8 + x, { n: 4, a: 0.5 });
     }
     // Grandpa's head, a good flat one
-    if (V.x < 4900 && W1 > 4300) { const g = st.gramps; ctx.save(); ctx.translate(4478, g.y + 58); ctx.scale(2.86, 2.86); DINO.brontoHead(ctx, { col: '#6f8f9c', belly: '#d3dcc0', gaze: st.H.some(c => c.on && c.on.k === 'gramps') ? [-0.5, -0.9] : [0.6, 0.1] }); ctx.restore(); const mat = this.sp('mat', 216, 50, 108, 40, c => { c = Quill.raw(c); DPEN.mossOn(c, u => [-98 + u * 196, 1 + Math.abs(u - 0.5) * 8], 200, 9, 4, '#6d8046', 0); for (let i = 0; i < 8; i++) QB.fern(c, -84 + i * 24, 5, 15 + i * 7 % 6, { leaf: i & 1 ? '#66853c' : '#7a9444' }, i); }); blitSprite(mat, 4541, g.y + 3); }
+    if (V.x < 4900 && W1 > 4300) { const g = st.gramps; ctx.save(); ctx.translate(4478, g.y + 58); ctx.scale(2.86, 2.86); DINO.brontoHead(ctx, { col: '#6f8f9c', belly: '#d3dcc0', z: 2.86, fine: 2.8, gaze: st.H.some(c => c.on && c.on.k === 'gramps') ? [-0.5, -0.9] : [0.6, 0.1] }); ctx.restore(); const mat = this.sp('mat', 216, 50, 108, 40, c => { c = Quill.raw(c); DPEN.mossOn(c, u => [-98 + u * 196, 1 + Math.abs(u - 0.5) * 8], 200, 9, 4, '#6d8046', 0); for (let i = 0; i < 8; i++) QB.fern(c, -84 + i * 24, 5, 15 + i * 7 % 6, { leaf: i & 1 ? '#66853c' : '#7a9444' }, i); }); blitSprite(mat, 4541, g.y + 3); }
     Props.draw('mid');
     for (const v of st.vents) if (Cam.see(v.x, 420, 200)) { const y = this.land(v.x) - 8; if (v.k === 'p') { const u = clamp((v.t - 2.8) / 0.12, 0, 1) * clamp((3.5 - v.t) / 0.25, 0, 1); DPEN.jet(v.x, y - 150 * u, y, 24, t); } else DPEN.steam(v.x, y, v.k === 'w' ? 22 : 12, v.k === 'w' ? 60 : 46, t * (v.k === 'w' ? 3 : 1), { n: v.k === 'w' ? 7 : 4, a: v.k === 'w' ? 0.85 : 0.5 }); }
     Pickups.draw(); this.beasts(st, V, t); this.carry(st, V, t); ctx.restore();
@@ -905,6 +907,8 @@ MODES.eggrescue = {
     const E = EGGR, h = st.th, W1 = V.x + V.w, r = st.rex;
     if (h && h.y) { ctx.save(); ctx.translate(h.x, h.y); ctx.scale(h.dir < 0 ? -1.12 : 1.12, 1.12); if (h.m === 'trip') ctx.rotate(h.t < 1.3 ? 0.5 * Math.min(1, h.t * 6) : 0.5 * Math.max(0, 1 - (h.t - 1.3) * 3)); const run = ['intro', 'run', 'flee'].includes(h.m); DINO.raptor(ctx, { col: '#7a5aa0', feather: '#35b3a4', tip: '#c6ff8a', mask: '#2a2140', stripe: '#4a356c', t, run: run ? st.t * 15 : null, crouch: h.m === 'crouch' ? Math.min(1, h.t * 4) : h.m === 'dizzy' || h.m === 'trip' ? 0.8 : 0, leap: h.m === 'leap' ? 1 : 0, jaw: h.m === 'leap' ? 1 : h.m === 'intro' ? 0.5 : h.m === 'crouch' ? 0.3 + 0.3 * Math.sin(t * 20) : 0, mood: h.m === 'dizzy' || h.m === 'trip' && h.t < 1.3 ? 'dizzy' : 'fierce', gaze: h.m === 'flee' ? [-0.7, 0] : [0.6, -0.3] }); ctx.restore(); if (h.m === 'crouch') { ctx.save(); ctx.translate(h.x, h.y - 112 - Math.sin(t * 14) * 4); ctx.font = '34px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.strokeStyle = '#2a1c2e'; ctx.strokeText('!', 0, 0); ctx.fillStyle = '#ffd35c'; ctx.fillText('!', 0, 0); ctx.restore(); } }
     if (r.on && r.x + 330 > V.x && r.x - 360 < W1) { const y = this.rexY(r.x); ctx.save(); ctx.translate(r.x, y); DINO.rex(ctx, { run: r.v > 20 ? r.run : null, jaw: r.sad ? (st.t - r.sad < 1.4 ? 0.2 : 0.05) : r.jaw, t, head: r.sad ? 0.16 : Math.sin(r.run * 2) * 0.03, mood: r.sad ? 'sad' : 'mad', gaze: [0.7, 0.3] }); ctx.restore(); }
+    // the rock that Snatch waits on, and the trees whose low bough hangs over the path, stand behind the herd
+    for (const q of st.herd.haz) if (q.x < V.x - 560 || q.x > W1 + 260) continue; else if (q.k === 'b') blitSprite(this.sp('wtree', 660, 640, 130, 500, c => DPEN.wideTree(Quill.raw(c), 3, { part: 'tree' }), 1.2), q.x, E.herd.y - E.herd.back - 34); else blitSprite(this.sp('perch', 260, 230, 130, 120, c => DPEN.pillar(Quill.raw(c), 0, 96, -102, 132, '#9a5a42', 4, { flat: true }), 1.2), q.x + 6, E.herd.y - 92);
     if (st.phase === 'herd' || st.phase === 'ride' || st.phase === 'home' || st.phase === 'nest') for (const m of st.herd.list) { if (m.x < V.x - 180 || m.x > W1 + 180) continue; const run = st.herd.v > 40; ctx.fillStyle = 'rgba(60,20,30,0.28)'; ctx.beginPath(); ctx.ellipse(m.x + 4, E.herd.y + 2, 92 - m.air * 0.2, 9, 0, 0, 6.3); ctx.fill(); ctx.save(); ctx.translate(m.x, m.y); const u = m.air ? (m.x - (E.ravine[0] - 90)) / 520 : 0; if (m.air) ctx.rotate((u - 0.5) * 0.5); ctx.scale(2, 2); DINO.trike(ctx, { col: m.col, frill: m.frill, run: run ? (m.air > 6 ? 1.2 : m.ph) : null, head: run ? Math.sin(m.ph) * 0.05 : Math.sin(t + m.i) * 0.04, mood: m.tired ? 'sad' : 'happy', gaze: [0.6, 0] }); ctx.restore(); if (m.tired) { for (let i = 0; i < 3; i++) { const q = (t * 1.6 + i * 0.33) % 1; ctx.fillStyle = 'rgba(160,220,255,' + (1 - q) + ')'; ctx.beginPath(); ctx.ellipse(m.x + 66 - q * 26 + i * 6, m.y - 118 - q * 26, 3.4, 5, 0.4, 0, 6.3); ctx.fill(); } } }
   },
   // the leaf, the egg and the two under it
@@ -921,8 +925,8 @@ MODES.eggrescue = {
     if (e.m === 'air' && e.y <= (st.hf + st.hb) / 2 - 60 || e.m === 'loose' || e.m === 'stolen' || e.m === 'thief') { if (e.m === 'loose' || e.m === 'air') { const q = this.at(st, e.x, e.y, e.y + 260); if (q) { ctx.fillStyle = 'rgba(20,16,40,0.2)'; ctx.beginPath(); ctx.ellipse(e.x, q.y + 1, 17, 4, 0, 0, 6.3); ctx.fill(); } } this.eggDraw(e, 1); }
     if (st.terry) { const k = st.terry; ctx.save(); ctx.translate(k.x, k.y); ctx.scale(k.go ? 1.1 : -1.1, 1.1); DINO.ptero(ctx, { flap: Math.sin(t * 11), col: '#e2914a', wing: '#f4bf78' }); ctx.restore(); if (!k.go) { ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = 2; for (const d of [-9, 9]) { ctx.beginPath(); ctx.moveTo(k.x + d * 0.5, k.y + 12); ctx.lineTo(k.x + d, k.y + 34); ctx.stroke(); } this.eggDraw(e, 1); } }
     for (const q of st.swoops) { ctx.save(); ctx.translate(q.x, q.y); ctx.scale(-1.25, 1.25); ctx.rotate(0.12); DINO.ptero(ctx, { flap: Math.sin(t * 9 + q.c) * 0.8, col: ['#c9643e', '#4f8fae', '#8f6fa8'][q.c], head: 0.1 }); ctx.restore(); }
-    for (const q of st.herd.haz) { if (q.x < V.x - 260 || q.x > V.x + V.w + 260) continue; const by = EGGR.herd.y - EGGR.herd.back; if (q.k === 'b') blitSprite(this.sp('wtree', 660, 640, 130, 500, c => DPEN.wideTree(Quill.raw(c), 3), 1.2), q.x, by - 34);
-      else { const jump = q.t > 0; blitSprite(this.sp('perch', 220, 210, 110, 100, c => DPEN.pillar(Quill.raw(c), 0, 92, -82, 116, '#9a5a42', 4, { flat: true }), 1.2), q.x + 6, by); ctx.save(); ctx.translate(jump ? q.jx : q.x, jump ? q.jy : by - 80); ctx.scale(-1.12, 1.12); if (jump) ctx.rotate(q.t > 0.8 ? q.t * 4 : 0); DINO.raptor(ctx, { col: '#7a5aa0', feather: '#35b3a4', tip: '#c6ff8a', mask: '#2a2140', stripe: '#4a356c', t, crouch: jump ? 0 : 0.8, leap: jump ? 1 : 0, jaw: jump ? 1 : 0.4, mood: q.ok ? 'dizzy' : 'fierce' }); ctx.restore(); } }
+    for (const q of st.herd.haz) { if (q.x < V.x - 260 || q.x > V.x + V.w + 260) continue; const by = EGGR.herd.y - EGGR.herd.back; if (q.k === 'b') blitSprite(this.sp('wbough', 420, 230, 130, 170, c => DPEN.wideTree(Quill.raw(c), 3, { part: 'bough' }), 1.2), q.x, by - 34);
+      else { const jump = q.t > 0; ctx.save(); ctx.translate(jump ? q.jx : q.x, jump ? q.jy - 66 * Math.max(0, 1 - q.t / 0.3) : by - 100); ctx.scale(-1.12, 1.12); if (jump) ctx.rotate(q.t > 0.8 ? q.t * 4 : 0); DINO.raptor(ctx, { col: '#7a5aa0', feather: '#35b3a4', tip: '#c6ff8a', mask: '#2a2140', stripe: '#4a356c', t, crouch: jump ? 0 : 0.8, leap: jump ? 1 : 0, jaw: jump ? 1 : 0.4, mood: q.ok ? 'dizzy' : 'fierce' }); ctx.restore(); } }
   },
   leaf(st, front) {
     const [F, B] = st.H, d = F.x - B.x, sg = st.sag, y0 = st.hb, y1 = st.hf, n = 16, P = u => [B.x - 13 + (d + 26) * u, y0 + (y1 - y0) * u + sg * 4 * u * (1 - u) - Math.pow(Math.abs(u - 0.5) * 2, 6) * 9], w = u => Math.sin(Math.min(1, u * 1.04) * 3.1416) ** 0.45;

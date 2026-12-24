@@ -9,7 +9,7 @@
 'use strict';
 
 Object.assign(DPEN, {
-  STEAM: { deep: '#93a8ad', mid: '#c2cfcc', lite: '#e4e8dd', foam: '#fbf8ea', line: '#5a6c70' }, HOT: { deep: '#5f8f93', mid: '#a5c9c4', lite: '#dcebe0', foam: '#fbf9ec', line: '#35565c' },
+  STEAM: { deep: '#93a8ad', mid: '#c2cfcc', lite: '#e4e8dd', foam: '#fbf8ea', line: '#5a6c70' }, HOT: { deep: '#5f8f93', mid: '#a5c9c4', lite: '#dcebe0', foam: '#fbf9ec', line: '#5d868c' },
   FIRE: { deep: '#8f2c16', mid: '#d95a1e', lite: '#f6a53c', foam: '#ffe49a', line: '#5a170c' }, LAKE: { top: '#b7d2c4', mid: '#5b949c', deep: '#1f4658', foam: '#f7f1dd', line: '#1b323c', a: 0.84 },
 
   // bark and splinters: a broken end of a log at (x, y), facing the viewer to the right
@@ -45,12 +45,16 @@ Object.assign(DPEN, {
     this.rock(c, P, o.col || '#a4603f', Object.assign({ seed, B: 25, W: 21, big: 70, bev: 2.6, round: 0.9, tints: ['#b8754a', '#8d4a38', '#c99566'] }, o)); for (const [x, s] of [[-b - 26, 17], [b + 40, 21], [b + 12, 13]]) QB.rock(c, x, 7, s, { mid: o.col || '#a4603f' }, seed + s); QLand.tuft(c, -b - 8, -cl - th * 0.92, 15, ['#6f5a30', '#9a8244', '#c9ad66'], 7 + seed); QLand.tuft(c, b + 6, -cl - th * 1.08, 18, ['#6f5a30', '#9a8244', '#c9ad66'], 19 + seed);
   },
   // a broad old tree beside the herd's way. 0, 0 = where its lowest bough ends, its foot 126 px lower and 215 to the right
-  wideTree(c, seed = 1, o = {}) {
+  wideTree(c, seed = 1, o = {}) { // o.part: 'tree' or 'bough' (the low one that reaches out to the left), so that a herd can run between the two
     const col = o.col || '#5f4436', leaf = o.leaf || '#8b7a3c', R = Brush.rng(seed), P = QB.pal({ leaf }), X = 214, H = -330, set = (list, z, back, l = 9) => { const B = []; for (const [x, y, r, n] of list) for (let i = 0; i < n; i++) { const a = R(0, 6.28), d = Math.sqrt(R()) * r; B.push([x + Math.cos(a) * d * 1.5, y + Math.sin(a) * d * 0.62, r * R(0.3, 0.52), z + R(0, 8)]); } QB.leaves(c, B, P, { l, seed: seed + z, hang: 0.35, fat: 0.42, back, deep: 0.3 }); };
-    const crown = [[X - 210, H + 40, 56, 9], [X - 110, H + 2, 74, 12], [X + 10, H - 22, 84, 14], [X + 128, H + 4, 72, 12], [X + 216, H + 46, 52, 8]]; QB.shadow(c, X, 128, 90, 0.34); set(crown, 1, 0.5);
-    QB.limb(c, [X - 4, -96, 150, -86, 70, -64, 6, -30, -40, -14], 33, 9, col, seed + 5, { flare: 0.4 }); for (const q of [[96, -72, 74, -96, 44, -104], [40, -48, 22, -26, 4, -10], [70, -60, 48, -42, 40, -24]]) QB.limb(c, q, 9, 3, col, seed + q[0]); QB.trunk(c, X, 128, 226, 60, col, Brush.rng(seed + 9), 6);
-    for (const q of [[X - 2, -20, X - 40, -150, X - 150, H + 70, X - 216, H + 42], [X + 2, -30, X - 8, -180, X - 80, H + 60, X - 106, H + 6], [X + 6, -40, X + 14, -200, X + 20, H + 40, X + 24, H - 14], [X + 10, -30, X + 40, -170, X + 110, H + 60, X + 142, H + 10], [X + 14, -10, X + 66, -140, X + 170, H + 80, X + 226, H + 48]]) QB.limb(c, q, 34, 6, col, seed + q[6] | 0); set(crown.map(([x, y, r, n]) => [x + 14, y - 14, r * 0.92, n]), 20, 0);
-    set([[-36, -26, 28, 9], [20, -44, 34, 10], [52, -98, 28, 8], [96, -86, 24, 6]], 50, 0, 8); this.mossOn(c, u => [20 + u * 170, -52 - u * 40 - 9 * Math.sin(u * 3)], 170, 12, seed, '#8a8444', 0);
+    const crown = [[X - 210, H + 40, 56, 9], [X - 110, H + 2, 74, 12], [X + 10, H - 22, 84, 14], [X + 128, H + 4, 72, 12], [X + 216, H + 46, 52, 8]], bough = () => { QB.limb(c, [X - 4, -96, 150, -86, 70, -64, 6, -30, -40, -14], 33, 9, col, seed + 5, { flare: 0.4 }); for (const q of [[96, -72, 74, -96, 44, -104], [40, -48, 22, -26, 4, -10], [70, -60, 48, -42, 40, -24]]) QB.limb(c, q, 9, 3, col, seed + q[0]); };
+    if (o.part !== 'bough') {
+      QB.shadow(c, X, 128, 90, 0.34); set(crown, 1, 0.5); if (!o.part) bough(); QB.trunk(c, X, 128, 120, 62, col, Brush.rng(seed + 9), 3);
+      // the trunk is five stems grown together, which part on their way up
+      for (const q of [[X - 24, 124, X - 16, 20, X - 40, -140, X - 150, H + 70, X - 216, H + 42], [X + 22, 124, X + 17, 20, X + 60, -140, X + 170, H + 80, X + 226, H + 48], [X - 12, 126, X - 8, 0, X - 12, -170, X - 80, H + 60, X - 106, H + 6], [X + 12, 126, X + 9, 0, X + 38, -160, X + 110, H + 60, X + 142, H + 10], [X, 128, X, -10, X + 12, -190, X + 20, H + 40, X + 24, H - 14]]) QB.limb(c, q, 40, 6, col, seed + q[8] | 0, { flare: 0.5 });
+      set(crown.map(([x, y, r, n]) => [x + 14, y - 14, r * 0.92, n]), 20, 0);
+    } else bough();
+    if (o.part !== 'tree') { set([[-36, -26, 28, 9], [20, -44, 34, 10], [52, -98, 28, 8], [96, -86, 24, 6]], 50, 0, 8); this.mossOn(c, u => [20 + u * 170, -52 - u * 40 - 9 * Math.sin(u * 3)], 170, 12, seed, '#8a8444', 0); }
   },
   slab(c, w, seed = 1) {
     const R = Brush.rng(seed + 3), h = w / 2, bot = []; for (let i = 0; i <= 8; i++) { const u = i / 8 * 2 - 1; bot.push([-u * (h - 13), 23 + 7 * (1 - u * u) + R(-3, 3)]); } const P = this.shape([[-h, 1, 1], [-h + 8, -2], [h - 8, -2], [h, 1, 1], [h - 3, 8], [h - 11, 17], ...bot, [-h + 11, 17], [-h + 3, 8]]);
