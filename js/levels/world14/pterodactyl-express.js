@@ -120,7 +120,7 @@ MODES.ptero = {
   },
   thing(st, k, x, y) { const q = { k, m: 'hang', x, y, x0: x, y0: y, vx: 0, vy: 0, r: k === 'glow' ? 15 : 17, rot: 0, t: 0, len: 60 }; st.T.push(q); return q; },
   place(st) { const q = st.P, b = st.B, [p, o] = G.players; Object.assign(p, { x: q.x - 11, y: q.y - 40, vx: q.vx, vy: q.vy, grounded: true, face: q.face }); Object.assign(o, { x: b.x - 11, y: b.y - 13, vx: q.vx, vy: q.vy, grounded: true }); },
-  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; FX.word(s, x, y, col, size); },
+  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; const V = Cam.view(), h = 12 + s.length * (size || 20) * 0.3; FX.word(s, clamp(x, V.x + h, V.x + V.w - h), y, col, size); },
 
   // ---------- Petra
   fly(st, dt) {

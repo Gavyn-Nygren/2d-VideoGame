@@ -90,7 +90,8 @@ const DPEN = {
   raw: c => c._c || c,
 
   // ----- parts
-  k(z = 1) { return Math.max(1.01, (Cam.on ? Cam.art() : 1) * z); },
+  // (in steps of a fifth: a head that comes nearer little by little would be painted anew for every frame)
+  k(z = 1) { return Math.max(1.01, +Math.pow(2, Math.ceil(Math.log2((Cam.on ? Cam.art() : 1) * z) * 4 - 0.02) / 4).toFixed(3)); },
   pic(key, [l, u, r, d], paint, k) { return artSprite('dp' + key, r - l, d - u, -l, -u, c => { const p = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = p; } }, k || this.k()); },
   put(c, sp, x = 0, y = 0, a = 0, sx = 1, sy = sx) { const s = _spriteScale * sp.k; c.save(); c.translate(x, y); if (a) c.rotate(a); if (sx !== 1 || sy !== 1) c.scale(sx, sy); c.drawImage(sp, -sp.px / s, -sp.py / s, sp.width / s, sp.height / s); c.restore(); },
   limb(c, sp, len, a, b, w = 1) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.put(c, sp, a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]) - 1.5708, w, d / len); },
@@ -126,7 +127,7 @@ const DPEN = {
       Quill.lines(c, S[1], 0.6, rgbaOf(hexOf(ra[5]), 0.5), {}); Quill.lines(c, S[0], 0.7, rgbaOf(hexOf(Quill.inkOf(col)), 0.42), {}); const W3 = []; for (let i = 0; i < 26 * z; i++) { const x = R(0, W2), a = R(-0.4, 0.1) * H, l = R(0.2, 0.4) * H; W3.push([x, a, x + R(2, 6), a + l * 0.5, x + R(-2, 3), a + l]); } Quill.lines(c, W3, 0.9, rgbaOf(hexOf(Quill.inkOf(col)), 0.32), { smooth: true, a: 0.3, b: 0.4 });
     }, 2);
   },
-  _pat: new Map(),
+  _pat: wipeable(new Map()),
   // hatching as a pattern, to lay a live shadow with
   hatchPat(c, col, k) { const key = col + k; let p = this._pat.get(key); if (p) return p; const s = 3, cv = document.createElement('canvas'), n = 48; cv.width = cv.height = n * s; const g = cv.getContext('2d'); g.scale(s, s); const R = Brush.rng(8); g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < 120; i++) { const x = R(0, n), y = R(0, n), l = R(3.4, 7), a = -0.95 + R(-0.06, 0.06); g.lineWidth = R(0.26, 0.6) * k; for (const X of [-n, 0, n]) for (const Y of [-n, 0, n]) { g.beginPath(); g.moveTo(x + X - Math.cos(a) * l / 2, y + Y - Math.sin(a) * l / 2); g.lineTo(x + X + Math.cos(a) * l / 2, y + Y + Math.sin(a) * l / 2); g.stroke(); } } p = c.createPattern(cv, 'repeat'); p.setTransform(new DOMMatrix([1 / s, 0, 0, 1 / s, 0, 0])); this._pat.set(key, p); return p; },
   tube(c, pts, col, o = {}) {

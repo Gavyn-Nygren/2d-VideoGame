@@ -142,7 +142,7 @@ MODES.raptor = {
   roundLines() { const st = G.mst; return st.c ? st.sd ? ['Photo Finish', 'One last stretch decides it'] : [st.c.name, st.c.hint] : null; },
   put(st) { st.R.forEach((r, i) => Object.assign(G.players[i], { x: r.x - PW / 2, y: r.y - 62, vx: r.v, vy: r.vy, grounded: true, alive: true, face: 1, stun: 0 })); },
   go() { const st = G.mst; st.t0 = st.t; Sfx.play('rpGo'); st.R.forEach(r => { r.burst = 60; FX.dust(r.x - 20, r.y, -1, 9); }); if (st.rex) { Sfx.play('rpRoar'); fxShake(0.3); st.rex.roar = 1; } },
-  word(r, s, col, size = 20) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; r.w = fxAdd({ kind: 'word', str: s, x: r.x + 24, y: r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
+  word(r, s, col, size = 20) { if (r.w && r.w.life > 0.1) r.w.life = 0.1; const V = Cam.view(), h = 10 + s.length * size * 0.3; r.w = fxAdd({ kind: 'word', str: s, x: clamp(r.x + 24, V.x + h + r.v * 0.24, V.x + V.w - h), y: r.y - 112, vx: r.v * 0.72, vy: -40, life: 0.8, col, size, grav: 30, drag: 1 }); },
   step(dt) { this.tick(G.mst, dt, true); },
   tick(st, dt, live) {
     const c = st.c, R = st.R; st.t += dt; this.events(st, dt, live);

@@ -689,7 +689,7 @@ MODES.eggrescue = {
 
   // ---------- the egg
   leafY(st, x) { const [F, B] = st.H, u = clamp((x - B.x) / Math.max(1, F.x - B.x), 0, 1); return st.hb + (st.hf - st.hb) * u + st.sag * 4 * u * (1 - u); },
-  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; FX.word(s, x, y, col, size); },
+  word(s, x, y, col, size) { for (const w of G.particles) if (w.kind === 'word' && w.life > 0.12) w.life = 0.12; const V = Cam.view(), h = 12 + s.length * (size || 20) * 0.3; FX.word(s, clamp(x, V.x + h, V.x + V.w - h), y, col, size); },
   toss(st) {
     const e = st.egg, [F, B] = st.H; e.m = 'air'; e.vy = -EGGR.toss + Math.min(0, st.lvy) * 0.3; e.vx = Math.max((F.vx + B.vx) / 2 + st.bvx, F.inX > 0 || B.inX > 0 ? st.bvx + 150 : -1e9); e.toss = true; F.flick = B.flick = 0; e.sq = -0.2; st.tosses++; st.run = (st.run || 0) + 1; st.best = Math.max(st.best, st.run);
     Sfx.play('egToss'); FX.ring(e.x, e.y + 16, 40, '#fff2c0', 4, 0.3); FX.leaves(e.x, e.y + 14, 5); this.word('TOSS!', e.x, e.y - 34, '#ffe27a', 24); Cam.kick(0, -4);
