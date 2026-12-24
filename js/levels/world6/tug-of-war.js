@@ -144,7 +144,7 @@ MODES.tug = {
       for (const k of [0, 1]) if (st.drum[k] > 0 && st.hold[k]) st.drum[k]--;   // each BOOM held through uses one Big drum beat
       b.next += tugPer(K, b.next); b.id++; tugWin(K, b);
       const fz = Math.floor(b.u * 3);
-      if (fz > st.faster) { st.faster = fz; tugPop(st, clamp(TUG.mid, Cam.view().x + 70, Cam.view().x + Cam.view().w - 70), Math.max(240, Cam.view().y + 90), 'Faster!', C.gold, 18, 1.1, 'faster'); Sfx.play('tugFaster'); }
+      if (fz > st.faster) { st.faster = fz; tugPop(st, clamp(TUG.mid, Cam.view().x + 70, Cam.view().x + Cam.view().w - 70), Math.max(240, Cam.view().y + Cam.view().h * 0.33), 'Faster!', C.gold, 18, 1.1, 'faster'); Sfx.play('tugFaster'); }
     }
     if (st.t >= b.next && b.drum !== b.id) { b.drum = b.id; b.hitT = 0; Sfx.play('tugDrum'); }
     const per = tugPer(K, b.next);
@@ -492,7 +492,7 @@ MODES.tug = {
     // the ground, open where the pit is
     if (deep) {
       for (const s of [-1, 1]) { ctx.save(); ctx.beginPath(); ctx.rect(s < 0 ? X - 760 : X + m, F - 60, 760 - m, 330); ctx.clip(); TUGart.land(place).draw(); ctx.restore(); }
-      YP.live(() => { for (const s of [-1, 1]) YP.put(YP.sp('tugedge', [-14, -8, 22, 230], c => TUGart.edge(c)), X + s * m, F, 0, -s, 1); for (const q of st.lumps) YP.put(YP.sp('tuglump', [-18, -20, 18, 24], c => TUGart.lump(c)), q.x, F + 12 + q.y, q.a); });
+      YP.live(() => { this.edges(m); for (const q of st.lumps) YP.put(YP.sp('tuglump', [-18, -20, 18, 24], c => TUGart.lump(c)), q.x, F + 12 + q.y, q.a); });
     } else TUGart.land(place).draw();
     YP.live(() => {
       if (!deep) TUGart.pit(place, X, F, m, t, false); this.drummer(st);
@@ -595,11 +595,13 @@ MODES.tug = {
     this.weather(st);
     const ps = big ? 1.25 : 1; for (const q of st.pops) { const a = 1 - q.t / q.life, s = 1 + 0.5 * Math.max(0, 1 - q.t / 0.14); ctx.globalAlpha = clamp(a * 3, 0, 1); bigText(q.str, q.x, q.y - q.rise * (q.t / q.life), q.size * ps * s, q.col); } ctx.globalAlpha = 1;
   },
-  // the river at the bottom of the gorge, over whoever fell in
+  // the raw edges of the two cliffs
+  edges(m) { for (const s of [-1, 1]) YP.put(YP.sp('tugedge', [-14, -8, 22, 230], c => TUGart.edge(c)), TUG.mid + s * m, TUG.floorY, 0, s, 1); },
+  // the river at the bottom of the gorge, over whoever fell in; the cliffs stand in it
   river(m, t) {
-    const F = TUG.floorY, X = TUG.mid, w = m + 10, y = F + 146, K = TUGart.WATER; ctx.save(); ctx.beginPath(); ctx.rect(X - w, y - 60, w * 2, 160); ctx.clip(); const S = []; for (let x = X - w - 4; x <= X + w + 4; x += 7) S.push(x, y + Math.sin(x * 0.07 + t * 4) * 2.2 + Math.sin(x * 0.19 - t * 3) * 1.1); ctx.save(); ctx.beginPath(); ctx.moveTo(X - w - 4, y + 90); for (let i = 0; i < S.length; i += 2) ctx.lineTo(S[i], S[i + 1]); ctx.lineTo(X + w + 4, y + 90); ctx.clip();
+    const F = TUG.floorY, X = TUG.mid, w = m + 4, y = F + 146, K = TUGart.WATER; ctx.save(); ctx.beginPath(); ctx.rect(X - w, y - 60, w * 2, 160); ctx.clip(); const S = []; for (let x = X - w - 4; x <= X + w + 4; x += 7) S.push(x, y + Math.sin(x * 0.07 + t * 4) * 2.2 + Math.sin(x * 0.19 - t * 3) * 1.1); ctx.save(); ctx.beginPath(); ctx.moveTo(X - w - 4, y + 90); for (let i = 0; i < S.length; i += 2) ctx.lineTo(S[i], S[i + 1]); ctx.lineTo(X + w + 4, y + 90); ctx.clip();
     const sh = YP.sp('tugriver', [0, 0, 256, 90], c => { const g = c.createLinearGradient(0, 0, 0, 80); g.addColorStop(0, K.lite); g.addColorStop(0.25, K.mid); g.addColorStop(1, K.deep); c.fillStyle = g; c.fillRect(0, 0, 256, 90); const R = Brush.rng(9), A = [], B = []; for (let i = 0; i < 90; i++) { const x = R(0, 256), yy = R(2, 80), l = R(10, 46), v = R(-3, 3); for (const d of [-256, 0]) (i % 2 ? A : B).push([x + d, yy, x + d + l / 2, yy + v, x + d + l, yy]); } Quill.lines(c, A, 1.2, rgbaOf(K.line, 0.6), { smooth: true }); Quill.lines(c, B, 1.6, rgbaOf(K.foam, 0.7), { smooth: true }); }); for (let i = -2; i <= 2; i++) blitSprite(sh, X - 128 + i * 256 + (t * 60 % 256), y - 4); ctx.restore();
-    Quill.line(ctx, S, 1.7, K.line, { smooth: true, wob: 0, a: 0, b: 0 }); QWater.splash(X, y + 2, w * 1.24, t, K); ctx.restore();
+    Quill.line(ctx, S, 1.7, K.line, { smooth: true, wob: 0, a: 0, b: 0 }); QWater.splash(X, y + 2, w * 1.24, t, K); ctx.restore(); ctx.save(); ctx.beginPath(); ctx.rect(X - w - 40, F + 40, w * 2 + 80, 220); ctx.clip(); this.edges(m); ctx.restore();
   },
   weather(st) { YP.live(() => this._weather(st)); },
   _weather(st) {
