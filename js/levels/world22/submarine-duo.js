@@ -243,7 +243,7 @@ Object.assign(SUBD, {
     const part = st.wreck.lift ? 5 : s.x > 11100 ? 5 : chase || s.x > 6500 ? 4 : s.y > 1190 && s.x > 5400 ? 3 : s.x > 3330 ? 2 : 1;
     if (part > (st.part || 1)) { st.part = part; if (part !== 4) HUD.chapter(['', '', 'Kelp Forest', 'The Trench', '', 'The Old Galleon'][part]); } else if (!st.part) st.part = part;
     // the picture: closer in the reef, wide in the cave and round the wreck
-    const z = [1.24, 1.24, 1.2, 1.2, st.sq.mode === 'chase' || st.sq.mode === 'wake' ? 0.88 : 1.05, st.wreck.lift ? 0.82 : 0.98][st.part || 1], f = Cam.cfg; f.zoom += (z - f.zoom) * Math.min(1, dt * 1.2); f.look = st.part === 4 ? 60 : 110; Cam.lead = chase || st.sq.mode === 'wake' ? { x: s.x - 260, y: s.y } : st.sq.mode === 'ram' || st.sq.mode === 'stuck' || st.sq.mode === 'glad' && st.sq.t < 2.6 ? { x: Math.max(S.gap[0] - 130, s.x - 420), y: S.gap[1] } : st.wreck.lift ? { x: st.wreck.x, y: st.wreck.y - 200 } : null;
+    const z = [1.24, 1.24, 1.2, 1.2, st.sq.mode === 'chase' || st.sq.mode === 'wake' ? 0.88 : 1.05, st.wreck.lift ? 0.82 : 0.98][st.part || 1], f = Cam.cfg; f.zoom += (z - f.zoom) * Math.min(1, dt * 1.2); f.look = st.part === 4 ? 60 : 110; Cam.lead = chase || st.sq.mode === 'wake' ? { x: s.x - 260, y: s.y } : st.sq.mode === 'ram' || st.sq.mode === 'stuck' || st.sq.mode === 'glad' && st.sq.t < 2.6 ? { x: Math.max(S.gap[0] - 130, s.x - 420), y: S.gap[1] } : st.wreck.lift ? { x: st.wreck.x, y: st.wreck.y - 200 } : { x: s.x, y: s.y + Math.sign(st.claw.y - s.y) * Math.max(0, Math.abs(st.claw.y - s.y) - 90) }; // (room for the claw when it reaches far up or down)
   },
   streams: [[3980, 4260, 420, 1010, 0, -300], [4860, 4990, 400, 1000, 260, 0], [5250, 5480, 420, 1000, 220, 120]],
   seat(st) { const s = st.sub; G.players.forEach((p, k) => { p.x = s.x + (k ? -17 : 13) * s.face - PW / 2; p.y = s.y - 48; p.vx = s.vx; p.vy = 0; p.grounded = true; p.face = s.face; }); },
@@ -401,5 +401,6 @@ MODES.subduo = {
   back() { SUBDraw.back(G.mst); },
   draw() { SEA.veil(true); SUBDraw.draw(G.mst); },
   drawTop() { SEA.veil(false); SUBDraw.top(G.mst); },
+  wetAt(x, y) { return Cam.y + y / Cam.z > SUBD.sea + 12; }, // (js/scenery.js: the little bubbles stay under water)
   hud() { const st = G.mst; SEA.chip('Pearls', `${st.got} / ${st.total}`); },
 };

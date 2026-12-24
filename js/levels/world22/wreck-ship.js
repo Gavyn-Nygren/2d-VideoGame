@@ -173,7 +173,7 @@ Object.assign(WRECKart, {
   // one piece, painted by paint(c, V). later: only ahead of time. null: not there yet
   piece(kind, x, y, S, k, paint, later) {
     const id = kind + x + ',' + y + ',' + k, M = this.tiles; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); q.at = Pictures.frame; return q; } const V = [x * S - 1, y * S - 1, x * S + S + 1, y * S + S + 1];
-    const make = () => { const n = Math.round((S + 2) * k), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -V[0] * k, -V[1] * k); paint(c, V); return cv; }, far = Quill._whole ? false : Painters.ask('L|wreck|' + id, make, null, later); if (far === true || !far && later) return null;
+    const make = () => { const n = Math.round((S + 2) * k), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -V[0] * k, -V[1] * k); paint(c, V); return cv; }, far = Quill._whole ? false : Painters.ask('L|wreck|' + id, make, null, later); if (far === true || !far && (later || PV.paced && Quill.later())) return null; // (on the menus a few a frame)
     let n = 0; for (const v of M.values()) if (v.cv) n++; if (!Pictures.more(n, 16)) { if (Loading.unseen) return null; for (const [o, v] of M) if (v.cv && Pictures.frame - v.at > 1) { Pictures.free(v.cv); M.delete(o); break; } }
     M.set(id, q = { cv: Pictures.still(far || make()), at: Pictures.frame }); return q;
   },

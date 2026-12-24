@@ -401,7 +401,7 @@ function drawMotes() {
       ctx.fillStyle = kind === 'leaves' ? ['rgba(150,190,90,0.6)', 'rgba(205,165,80,0.6)', 'rgba(120,170,110,0.6)'][i % 3] : 'rgba(255,196,214,' + (0.5 + w * 0.25) + ')';
       ctx.beginPath(); ctx.ellipse(0, 0, 3 + w * 1.4, 1.5 + w * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     } else if (kind === 'bubbles') {
-      x = wrap(u * (W + 40) + Math.sin(t * 1.2 + i * 1.9) * 7 - cam, W + 40) - 20; y = wrap(v * (H + 20) - t * (18 + w * 20), H + 20) - 10;
+      x = wrap(u * (W + 40) + Math.sin(t * 1.2 + i * 1.9) * 7 - cam, W + 40) - 20; y = wrap(v * (H + 20) - t * (18 + w * 20), H + 20) - 10; if (G.lmode && G.lmode.wetAt && !G.lmode.wetAt(x, y)) continue; // (none in the sky)
       ctx.strokeStyle = 'rgba(235,250,255,' + (0.3 + w * 0.2) + ')'; ctx.lineWidth = 1; circle(x, y, 1.6 + w * 2); ctx.stroke();
     }
   }

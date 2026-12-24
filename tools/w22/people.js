@@ -9,8 +9,12 @@
 // --shots draws the level once a simulated second (so an error in the drawing counts too) and saves a sheet of small pictures
 // per run. Without it nothing is drawn and a run takes a second or two. --words lists what was written and said on the way.
 //
+// --catch="hug: st.hugT; eel: st.eels.some(e => e.st === 'out')" (with --shots) draws rare moments instead: each one 0.1, 0.5, 1 and 1.8 s
+// after it first came true, one row for each (--at=0.1,0.5 for other times). What never came true is listed.
+//
 // Everybody but the masher and the reader knows the level as the computer does, but plays it like a person: every key comes late, and
 //   good    is quick enough and rarely looks away          slow    reacts after a third of a second and thinks for a while
+//   keen    (for the race) plays well, but misses a quarter of what there is
 //   waiter  now and then puts the hands in the lap         wander  strolls off the wrong way for a while
 //   rusher  pushes ahead and hits the button all the time  mixed   is somebody else every 10 to 25 s
 //   reader  has never seen the level: follows the arrows, presses what the hints say, looks for a way on, and otherwise stays by the partner
@@ -21,7 +25,8 @@
 //   idle    never touches a key; kright, kleft, kup, kdown, kact hold theirs down from beginning to end (those needn't finish)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place or in rock, or makes no headway for 45 s
-// (90 s beside somebody who is away or stays behind, 75 s where a holder steers the submarine back and forth). "turned" is how often the computer went the other way (8 px or more) within 4 s.
+// (90 s beside somebody who is away or stays behind, 75 s where a holder steers the submarine back and forth). "turned" is how often the computer went the other way (8 px or more) within 4 s,
+// "out of the picture" the longest time that one of the heroes was not to be seen.
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -33,7 +38,7 @@ if (runs) for (const r of runs.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.
 else for (const s of many(opt('seeds', '1'))) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, s]);
 
 // plays one run in the page
-async function play({ code, style, as, seed, maxT, skill, trace, words, shots, ask, watch, back }) {
+async function play({ code, style, as, seed, maxT, skill, trace, words, shots, ask, watch, back, rare }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random;
   window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
   G.manual = true; G.time = 0; G.clock = 0; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i];
@@ -42,8 +47,11 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
   if (brain.reset) brain.reset(mine);
   // who is where: the thing each of the two moves
   const body = { subduo: k => (k ? st.claw : st.sub), diverope: k => (k ? st.bell : st.pip), shipwreck: k => st.h[k], dolphinrace: k => st.pl[k] }[mode], race = mode === 'dolphinrace';
-  const LAG = { good: 0.12, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.16, holder: 0.16, chaos: 0.16, tail: 0.16, front: 0.16, nobtn: 0.18, reader: 0.22 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kup: 'up jump', kact: 'act', kdown: 'down' };
-  const SK = { good: 0.95, slow: 0.4, waiter: 0.7, wander: 0.7, rusher: 0.7 };
+  const LAG = { good: 0.12, keen: 0.14, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.16, holder: 0.16, chaos: 0.16, tail: 0.16, front: 0.16, nobtn: 0.18, reader: 0.22 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kup: 'up jump', kact: 'act', kdown: 'down' };
+  const SK = { good: 0.95, keen: 0.85, slow: 0.4, waiter: 0.7, wander: 0.7, rusher: 0.7 };
+  // in the race the good and the keen one don't play with the opponent's own strengths (js/cpu/levels/world22/dolphin-race.js), or
+  // a change to those would change the person as well. good: sees everything, 2.5 s ahead, as nobody quite does; keen: a practised player
+  const ME = { good: { react: 0.1, hz: 2.5, see: 1, lapse: 0, wait: 1e9, flip: 1, stars: 1.6, zoom: 5, start: 0.08, rush: 1500 }, keen: { react: 0.22, hz: 1.8, see: 0.75, lapse: 0.05, wait: 1e9, flip: 1, stars: 2, zoom: 1.6, start: 0.2, rush: 1000 } };
   const q = { kind: style === 'mixed' ? 'good' : style, late: [], next: 6 + R() * 10, pause: 0, snext: 4 + R() * 6, stray: 0, rnext: 2, rush: 0, knext: 8, tap: 0, out: {}, btn: 0, beat: false, rt: 0, seen: [] };
   // what the hints say, for the reader and for the list of words
   let hints = []; const was = HUD.prompt, wasP = HUD.point, said = {}, note = s => { if (words && !said[s]) said[s] = +G.time.toFixed(0); };
@@ -72,14 +80,14 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
     if (style === 'mixed') { q.knext -= DT; if (q.knext <= 0) { q.knext = 10 + R() * 15; q.kind = ['good', 'slow', 'waiter', 'wander', 'rusher'][Math.floor(R() * 5)]; } } const k = q.kind;
     if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
     if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, up: R() < 0.3, down: R() < 0.3, jump: R() < 0.3, act: R() < 0.5 }; } return q.out; }
-    let o, want = {}; if (k === 'reader') o = reader(); else o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: SK[k] || 0.75, partnerCpu: true })]) || {};
+    let o, want = {}; if (k === 'reader') o = reader(); else o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: SK[k] || 0.75, sk: ME[k], partnerCpu: true })]) || {};
     for (const n of ['left', 'right', 'up', 'down', 'jump', 'act']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
     // (who takes hold of something that has to be held keeps the button down; the computer taps first and then holds)
     if (mode === 'shipwreck' && as) { const g = o.act === 'tap' && WRECK.can(st); if (g && g.hold) q.keep = 0.9; if (q.keep > 0) { q.keep -= DT; want.act = true; } }
     // buttons come late; steering less so, since one sees ahead where one is going
     q.late.push(want); q.way = q.way || []; q.way.push(want); let out = {}, way = {}; const lag = LAG[k] * (race ? 0.6 : 1) / DT; // (in a race one sees what is coming)
      if (q.late.length > lag) out = q.late.shift(); if (q.way.length > lag * (race ? 1 : 0.4)) way = q.way.shift(); out = { left: way.left, right: way.right, up: way.up, down: way.down, jump: race ? way.jump : out.jump, act: out.act };
-    const [every, len] = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8], tail: [15, 0.8], front: [15, 0.8], reader: [12, 1.2], nobtn: [15, 0.8] }[k]; q.next -= DT; if (q.next <= 0) { q.pause = len * (0.5 + R()); q.next = q.pause + every * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; }
+    const [every, len] = { good: [16, 0.8], keen: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8], tail: [15, 0.8], front: [15, 0.8], reader: [12, 1.2], nobtn: [15, 0.8] }[k]; q.next -= DT; if (q.next <= 0) { q.pause = len * (0.5 + R()); q.next = q.pause + every * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; }
     if (k === 'wander') { q.snext -= DT; if (q.snext <= 0) { q.stray = 1.2 + R() * 2.6; q.dir = Math.floor(R() * 8); q.snext = q.stray + 5 + R() * 7; } if (q.stray > 0) { q.stray -= DT; const d = q.dir; return { left: d >= 3 && d <= 5, right: d < 2 || d === 7, down: d >= 1 && d <= 3, up: d >= 5, jump: d >= 5 }; } }
     if (k === 'rusher') { q.rnext -= DT; if (q.rnext <= 0) { q.rush = 1.5 + R() * 3; q.rnext = q.rush + 3 + R() * 5; } if (q.rush > 0) { q.rush -= DT; out.act = Math.sin(q.rush * 13) > 0.3; if (race) out.jump = Math.sin(q.rush * 4) > 0; return out; } }
     if (k === 'holder' || k === 'chaos') { q.snext -= DT; if (q.snext <= 0) { q.stray = k === 'holder' ? 3 + R() * 6 : 1.5 + R() * 4; q.snext = q.stray + 3 + R() * 5; q.tap = 0; } if (q.stray > 0) { q.stray -= DT; q.tap -= DT; if (q.tap <= 0) { q.tap = k === 'holder' ? 99 : 0.1 + R() * 0.5; const d = R(), e = R(); q.out = { left: d < 0.35, right: d > 0.6, up: e < 0.3, jump: e < 0.3, down: e > 0.7, act: R() < 0.45 }; } return q.out; } }
@@ -104,7 +112,8 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
     if (inRock()) backAt = T; else jumps.push(T.toFixed(0)); // (a door has shut there since: another spot)
   }, jumps = [];
   const watching = watch && new Function('st', 'P', 'return ' + watch);
-  const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, rock = 0, rockMax = 0, rockAt = ''; const turns = [], lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 7 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
+  const events = rare ? rare.what.split(';').filter(e => e.trim()).map(e => { const k = e.indexOf(':'); return { name: e.slice(0, k).trim(), is: new Function('st', 'P', 'G', 'return ' + e.slice(k + 1)), at: -1, n: 0 }; }) : [];
+  const best = new Set(); const gone = [0, 0]; let goneMax = 0, goneAt = '', away = 0; let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, rock = 0, rockMax = 0, rockAt = ''; const turns = [], lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), rare ? { width: 480 * rare.at.length, height: 270 * events.length } : { width: 320 * 6, height: 180 * 7 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
   while (n < steps && G.mode === 'play') {
     for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
       if (back) putBack(); cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
@@ -112,14 +121,18 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
       const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
       if (!race) { const X = body(1 - as).x, d = Math.abs(X - turn) < 8 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; } }
       for (const c of [0, 1]) { const z = body(c); if (!isFinite(z.x + z.y) || Math.abs(z.x) > 1e5 || Math.abs(z.y) > 1e5) odd = odd || `${c ? 'Bo' : 'Pip'} at ${z.x},${z.y} after ${(n * DT).toFixed(1)}s`; }
+      if (n % 12 === 0) for (const c of [0, 1]) { const z = body(c); if (Cam.see(z.x, z.y, 4)) gone[c] = 0; else { gone[c] += 0.1; away += 0.1; if (gone[c] > goneMax) { goneMax = gone[c]; goneAt = (c ? 'Bo' : 'Pip') + ' at ' + (n * DT).toFixed(0) + 's ' + Math.round(z.x) + ',' + Math.round(z.y); } } }
       if (n % 12 === 0) { const w = inRock(); if (w) { rock += 0.1; if (rock > rockMax) { rockMax = rock; rockAt = w + ' in rock at ' + (n * DT).toFixed(0) + 's ' + [0, 1].map(c => Math.round(body(c).x) + ',' + Math.round(body(c).y)).join(' / '); } } else rock = 0; if (words) look(); }
+      for (const [row, e] of events.entries()) { if (e.at < 0 && e.is(st, P, G)) e.at = n; if (e.at < 0 || e.n >= rare.at.length || (n - e.at) * DT < rare.at[e.n]) continue;
+        __step = false; for (let r = 0; r < 3; r++) P.render(r < 2 ? 1 / 15 : 1 / 60); __step = true; pc.drawImage(canvas, e.n * 480, row * 270, 480, 270); pc.font = 'bold 15px sans-serif'; pc.fillStyle = '#ff0'; pc.fillText(e.name + ' +' + rare.at[e.n] + ' (' + (n * DT).toFixed(0) + 's)', e.n * 480 + 8, row * 270 + 262); e.n++; }
       if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify([0, 1].map(c => [Math.round(body(c).x), Math.round(body(c).y)])) + ' ' + JSON.stringify([0, 1].map(c => Object.keys(CPU.last[c]).filter(z => CPU.last[c][z]).join('+'))) + (watch ? ' ' + JSON.stringify(watching(st, P)) : ''));
     }
-    if (shots) { __step = false; for (const h of [HUD.line, HUD.title]) if (h) h.t += 1; P.render(1 / 30); __step = true; const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 42) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } } // (what is written stays as long as in play)
+    if (shots && !rare) { __step = false; for (const h of [HUD.line, HUD.title]) if (h) h.t += 1; P.render(1 / 30); __step = true; const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 42) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } } // (what is written stays as long as in play)
     await new Promise(r => setTimeout(r, 0));
   }
+  if (rare) lines.push('never: ' + events.filter(e => e.at < 0).map(e => e.name).join(', '));
   if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); if (ask) lines.push(JSON.stringify(new Function('st', 'P', 'return ' + ask)(st, P))); HUD.prompt = was; HUD.point = wasP; if (wasSay) window.cpuSay = wasSay; __step = false; const res = G.results[i];
-  return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && res.kind !== 'versus' && res.medal && res.medal.values, versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', won: res && res.kind === 'versus' ? res.winner === as : null, jumps: jumps.length, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd: odd || (rockMax > 1.5 ? rockAt : ''), errs: [...CPU.errs], end: far() + ' ' + JSON.stringify([0, 1].map(c => [Math.round(body(c).x), Math.round(body(c).y)])), lines, said, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+  return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && res.kind !== 'versus' && res.medal && res.medal.values, versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', won: res && res.kind === 'versus' ? res.winner === as : null, jumps: jumps.length, stall: Math.round(stall), where, out: +goneMax.toFixed(1), outAt: goneAt, outAll: +away.toFixed(1), idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd: odd || (rockMax > 1.5 ? rockAt : ''), errs: [...CPU.errs], end: far() + ' ' + JSON.stringify([0, 1].map(c => [Math.round(body(c).x), Math.round(body(c).y)])), lines, said, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
 }
 
 (async () => {
@@ -135,11 +148,11 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
   let bad = 0, wins = 0; const said = {};
   for (const [j, [style, as, seed]] of list.entries()) {
     errors.length = 0; const t0 = Date.now(); if (shots || j % 20 === 0) await open();
-    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 480), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words, ask: opt('eval', ''), watch: opt('watch', ''), back: args.includes('--back'), shots: shots ? { every: +opt('every', 4), off: seed % Math.min(3, +opt('every', 4)) } : null });
+    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 480), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words, ask: opt('eval', ''), watch: opt('watch', ''), back: args.includes('--back'), rare: opt('catch', '') ? { what: opt('catch', ''), at: opt('at', '0.1,0.5,1,1.8').split(',').map(Number) } : null, shots: shots ? { every: +opt('every', 4), off: seed % Math.min(3, +opt('every', 4)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n')); for (const s in r.said) (said[s] = said[s] || []).push(style + as + '@' + r.said[s]);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'holder' && code === '22-1' ? 75 : /away|tail|nobtn/.test(style) ? 90 : 45) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.won) wins++;
-    if (!args.includes('--brief') || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s (${r.where.slice(0, 40)}), computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.jumps ? `, put back ${r.jumps}x` : ''} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    if (!args.includes('--brief') || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s (${r.where.slice(0, 40)}), computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.out ? `, out of the picture ${r.out}s (${r.outAt}), ${r.outAll}s in all` : ''}${r.jumps ? `, put back ${r.jumps}x` : ''} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   if (words) for (const s of Object.keys(said).sort()) console.log(`  ${s}   ${said[s].slice(0, 6).join(' ')}`);
   console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault${code === '22-4' ? `, the person won ${wins}` : ''}`); await browser.close(); process.exitCode = bad ? 1 : 0;

@@ -48,7 +48,18 @@ const ROPart = {
       Quill.lines(g, [[-24, -33.4, 0, -31.6, 24, -33.4], [-24, -11, 0, -8.6, 24, -11], [-12, -40, 0, -39, 12, -40]], 2, '#2a1a1c', { smooth: true, a: 0, b: 0 }); g.fillStyle = 'rgba(38,24,26,0.88)'; if (v === 0) { for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 7 - 3.4, -13); g.lineTo(i * 7, -28); g.lineTo(i * 7 + 3.4, -13); g.fill(); } } else if (v === 1) { g.beginPath(); g.ellipse(-1, -22, 9, 4, 0, 0, 6.3); g.fill(); g.beginPath(); g.moveTo(-8, -22); g.lineTo(-16, -27); g.lineTo(-16, -17); g.fill(); g.beginPath(); g.moveTo(-2, -25); g.lineTo(3, -30); g.lineTo(4, -24); g.fill(); } else { Quill.lines(g, [-13, -4, 5, 14].map(x => [x - 4, -16, x - 4, -25, x + 3, -25, x + 3, -19, x - 0.5, -19]), 1.9, '#2a1a1c', { a: 0, b: 0 }); }
       Quill.dabs(g, [-22, -50, 44, 52], ['#e8c8a0', '#6f8f7c'], 10, { size: [3, 8], a: 0.4, seed: v }); } }); D.metal(c, D.shape([[-9, -54, 1], [9, -54, 1], [8, -49, 1], [-8, -49, 1]]), m, { seed: 5, rust: 0, w: 1.3 }); if (v === 2) { c.save(); c.translate(-12, -16); D.bit(c, 'barnacle', 10, 3); c.restore(); }
   },
-  shard(c, v) { const D = DEEP, R = Brush.rng(v + 5), P = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, r = 24 * R(0.8, 1.08); P.push([Math.cos(a) * r, Math.sin(a) * r * 0.9, i & 1]); } D.marble(c, D.shape(P), { seed: v + 2, crack: 1, over: g => { const L = []; for (const x of [-14, -5, 5, 14]) L.push([x, -28, x + 1, 28]); Quill.lines(g, L, 3, 'rgba(60,64,72,0.45)', { a: 0, b: 0 }); } }); },
+  // what falls from the broken temples: a drum of a fluted column (0, 2, 4) or a corner of a cornice (1, 3)
+  shard(c, v) {
+    const D = DEEP, R = Brush.rng(v + 5), dk = 'rgba(44,50,60,0.62)', lt = 'rgba(255,252,236,0.55)'; let L = [], H = [];
+    if (v & 1) { // the block: its face with a key pattern, its top seen from a little above, one end broken off
+      D.marble(c, D.shape([[-25, -12, 1], [17, -14, 1], [25, -4, 1], [19, 3], [24, 11, 1], [13, 19], [4, 15, 1], [-6, 21], [-24, 17, 1]]), { seed: v + 2, crack: 1, over: g => { Quill.lines(g, [[-26, -5, 26, -6.6], [-26, 10, 26, 9]], 2, dk, { a: 0, b: 0 }); for (let x = -22; x < 22; x += 11) L.push([x, 6.6, x, -1.4, x + 7, -1.6, x + 7, 4, x + 3.4, 4.2]); Quill.lines(g, L, 1.8, dk, { a: 0, b: 0 }); Quill.lines(g, [[-26, -3, 26, -4.6]], 1.2, lt, { a: 0, b: 0 }); } });
+      D.marble(c, D.shape([[-25, -12, 1], [-15, -22, 1], [-2, -21], [8, -24, 1], [22, -20, 1], [17, -14, 1]]), { seed: v + 6 }); return;
+    }
+    const w = 20 + v * 0.5, low = 13 + R(0, 4); // the drum: the flutes lie closer together towards its sides, and its foot is broken off
+    for (const a of [-1.2, -0.86, -0.52, -0.17, 0.17, 0.52, 0.86, 1.2]) { const x = Math.sin(a) * w, y = Math.cos(a) * 6.4; L.push([x, y - 14, x, y + 24]); H.push([x + 1.9 * Math.cos(a), y - 13, x + 1.9 * Math.cos(a), y + 24]); }
+    D.marble(c, D.shape([[-w, -15, 1], [w, -15, 1], [w, low - 3, 1], [w - 7, low + 5], [w - 11, low + 1, 1], [2, low + 10], [-6, low + 6, 1], [-12, low + 7], [-w, low - 1, 1]]), { seed: v + 2, crack: 1, over: g => { Quill.lines(g, L, 2.4, dk, { a: 0, b: 0.2 }); Quill.lines(g, H, 1.2, lt, { a: 0, b: 0.2 }); g.fillStyle = 'rgba(30,38,52,0.3)'; g.fillRect(w * 0.5, -20, w, 60); } });
+    D.marble(c, D.ell(0, -15, w + 1.4, 7.6), { seed: v + 7 }); Quill.ink(c, D.ell(0, -15, w - 5, 5), 1, dk, { wob: 0.2 }); c.fillStyle = 'rgba(34,38,48,0.85)'; c.beginPath(); c.ellipse(0, -15, 3.6, 1.8, 0, 0, 6.3); c.fill();
+  },
   // a statue in a long robe that points down into the deep, for anyone who is lost: 0, 0 the middle of its foot, 232 high
   statue(c) {
     const D = DEEP, ink = this.INK, M = (L, o) => D.marble(c, D.shape(L), o); M([[-46, -24, 1], [46, -24, 1], [49, 4, 1], [-49, 4, 1]], { seed: 3 }); M([[-40, -34, 1], [40, -34, 1], [43, -23, 1], [-43, -23, 1]], { seed: 4 });

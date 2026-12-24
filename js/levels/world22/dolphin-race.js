@@ -166,19 +166,20 @@ MODES.dolphinrace = {
   },
   go() { const st = G.mst; st.live = true; for (const D of st.pl) { D.sp = 330; DOLF.spl(st, D.x - 40, DOLF.SEA, 0.8); } Sfx.play('dolGo'); },
   // the two players stand where their dolphins are, for the camera, the bubbles and the results
-  pose(st) { G.players.forEach((p, k) => { const D = st.pl[k]; p.x = D.x - PW / 2; p.y = D.y - PH / 2 - 10; p.vx = D.vx * 0.7; p.vy = 0; p.grounded = true; p.face = 1; }); Cam.lead = { x: (st.pl[0].x + st.pl[1].x) / 2, y: DOLF.SEA - 70 }; },
+  pose(st) { G.players.forEach((p, k) => { const D = st.pl[k]; p.x = D.x - PW / 2; p.y = D.y - PH / 2 - 10; p.vx = D.vx * 0.7; p.vy = 0; p.grounded = true; p.face = 1; }); Cam.lead = { x: (st.pl[0].x + st.pl[1].x) / 2, y: DOLF.SEA - 70 };
+    const far = clamp((Math.abs(st.pl[0].x - st.pl[1].x) - 300) / 400, 0, 1); Cam.cfg.look = 230 - 50 * far; Cam.cfg.pad = [200 + 60 * far, 165]; }, // (whoever is behind stays in the picture too)
   // one tick of the sea itself
   sea(st, dt) {
     st.wt += dt; for (const q of st.C.things) q.bump = Math.max(0, q.bump - dt * 1.4); for (const g of st.got) for (const k of [0, 1]) if (g[k]) g[k] += dt; st.flashT = Math.max(0, st.flashT - dt);
     for (let i = st.swell.length - 1; i >= 0; i--) { const s = st.swell[i]; s.x += s.v * dt; s.t = (s.t || 0) + dt; s.h = s.H * Math.min(1, s.t * 1.6) * clamp((s.life - s.t) / 1.6, 0, 1); if (s.t > s.life) st.swell.splice(i, 1); }
     const lead = Math.max(st.pl[0].x, st.pl[1].x), F = DOLF, b = st.big;
-    for (const q of st.C.things) if (q.k === 'zap') { if (!q.st && lead > q.x - 640) { q.st = 1; q.t = 0; Sfx.play('dolCrackle'); } else if (q.st) { q.t += dt; if (q.st === 1 && q.t > 1.45) { q.st = 2; q.t = 0; st.flashT = 0.35; Lumen.flash('#eef4ff', 0.5); Sfx.play('dolThunder'); Cam.kick(0, 9); fxShake(3); F.spl(st, q.x, F.surf(st, q.x), 2.2); FX.sparks(q.x, F.surf(st, q.x), 24, '#fff6a0'); } } }
+    for (const q of st.C.things) if (q.k === 'zap') { if (!q.st && lead > q.x - 640) { q.st = 1; q.t = 0; Sfx.play('dolCrackle'); } else if (q.st) { q.t += dt; if (q.st === 1 && q.t > 1.45) { q.st = 2; q.t = 0; st.flashT = 0.35; Lumen.flash('#eef4ff', 0.5); Sfx.play('dolThunder'); Cam.kick(0, 9); fxShake(0.4); F.spl(st, q.x, F.surf(st, q.x), 2.2); FX.sparks(q.x, F.surf(st, q.x), 24, '#fff6a0'); } } }
     if (!b) return; b.t += dt;
     if (b.kind === 'breach') { // the great whale jumps clean over the racers
       if (b.x0 === undefined) { b.x0 = lead + 560; Sfx.play('dolWhale'); } const u = (b.t - 1.3) / 2.5; b.u = u; b.x = b.x0 + 1000 * clamp(u, -0.3, 1.25); b.y = F.SEA + 170 - 640 * 4 * Math.max(-0.25, u * (1 - u)); b.a = Math.atan2(-640 * 4 * (1 - 2 * u), 1000) * 0.8;
-      if (!b.s1 && u > 0.05) { b.s1 = 1; Cam.punch(0.05); fxShake(3); Sfx.play('dolBreach'); for (let i = 0; i < 5; i++) F.spl(st, b.x0 + i * 74 - 60, F.SEA, 2.6); } if (!b.s2 && u > 0.93) { b.s2 = 1; fxShake(5); Cam.kick(0, 14); Sfx.play('dolBreach'); for (let i = 0; i < 7; i++) F.spl(st, b.x0 + 800 + i * 70, F.SEA, 3.4); st.swell.push({ x: b.x0 + 960, v: 470, H: 130, h: 0, w: 210, life: 6.5, push: 420 }, { x: b.x0 + 900, v: -330, H: 90, h: 0, w: 170, life: 3, push: 0 }); } if (b.t > 5.5) st.big = null;
+      if (!b.s1 && u > 0.05) { b.s1 = 1; Cam.punch(0.05); fxShake(0.35); Sfx.play('dolBreach'); for (let i = 0; i < 5; i++) F.spl(st, b.x0 + i * 74 - 60, F.SEA, 2.6); } if (!b.s2 && u > 0.93) { b.s2 = 1; fxShake(0.6); Cam.kick(0, 14); Sfx.play('dolBreach'); for (let i = 0; i < 7; i++) F.spl(st, b.x0 + 800 + i * 70, F.SEA, 3.4); st.swell.push({ x: b.x0 + 960, v: 470, H: 130, h: 0, w: 210, life: 6.5, push: 420 }, { x: b.x0 + 900, v: -330, H: 90, h: 0, w: 170, life: 3, push: 0 }); } if (b.t > 5.5) st.big = null;
     } else if (b.kind === 'rogue') { // one monstrous wave from behind that carries whoever it catches
-      if (!b.s) { b.s = { x: b.x, v: 770, H: 250, h: 0, w: 300, life: 8, push: 700 }; st.swell.push(b.s); Sfx.play('dolRogue'); FX.word('BIG WAVE!', Cam.cx, F.SEA - 260, '#ffffff', 34); } if (Math.random() < dt * 5) Cam.kick(0, 3); if (b.t > 9) st.big = null;
+      if (!b.s) { b.s = { x: b.x, v: 770, H: 250, h: 0, w: 300, life: 8, push: 700 }; st.swell.push(b.s); Sfx.play('dolRogue'); FX.word('BIG WAVE!', Cam.cx, Cam.y + 200 / Cam.z, '#ffffff', 34); } if (Math.random() < dt * 5) Cam.kick(0, 3); if (b.t > 9) st.big = null;
     } else if (b.kind === 'glow') { // a whale made of lights: swim beside it and it pulls you along
       const near = b.x > lead - 120; if (near) b.met = (b.met || 0) + dt; b.x += (b.met > 5 ? 760 : near ? 470 : 880) * dt; b.y = F.SEA + 215 + 60 * Math.sin(b.t * 0.7); if (b.t < 0.05) Sfx.play('dolWhale'); for (const D of st.pl) if (!D.air && Math.abs(D.x - b.x) < 340 && Math.abs(D.y - b.y) < 190) { D.sp = Math.min(660, D.sp + 700 * dt); D.inS = 0.25; } if (b.t > 11) st.big = null;
     } else if (b.kind === 'pod') { if (!st.pod.length) for (let i = 0; i < 6; i++) st.pod.push({ o: -420 + i * 170, t: i * 0.63, s: 0.62 + (i % 3) * 0.1 }); }
@@ -230,7 +231,7 @@ MODES.dolphinrace = {
   const LV = LEVELS.find(l => l.name === 'Dolphin Race'); for (const k of ['signs', 'map']) delete LV[k];
   Object.assign(LV, Land.make(DOLF.COLS, DOLF.ROWS, m => { m.put(10, 27, '1'); m.put(8, 29, '2'); }), {
     big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, loadScene: 'sea-reef', scenes: ['sky-lagoon', 'sea-reef', 'sky-cliffs', 'sea-hole', 'sky-storm', 'sea-wreck', 'sky-night', 'sea-trench', 'sky-sunset', 'sea-hoard'], match: { bestOf: 5, roundTime: 65 }, act: { label: 'zoom' }, tagLift: 22,
-    cam: { zoom: 0.84, min: 0.55, look: 230, pad: [200, 165], y: 0.5, leash: false },
+    cam: { zoom: 0.84, min: 0.5, look: 230, pad: [200, 165], y: 0.5, leash: false },
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer and flip', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer and flip', pad: 'stick ▲ ▼ steer and flip,' },
     tip: 'Dive, burst out of the water, flip, and land nose first. Rings and flips fill your zoom stars.',
   });

@@ -25,13 +25,15 @@ const WRECKdraw = {
   back(st) {
     const A = WRECKart, z = Cam.z, out = st.stage === 'out', f = st.stage === 'finale', t = reduceMotion ? 0 : G.clock, ask = Quill.scouting && Painters.on;
     if (z < 0.75 && (out || f)) { this.lay(A.sheet(f ? 'bed' : 'ledge', 1), 0, 2380, 5400, 680); if (f) { ctx.globalAlpha = st.all; this.neighbours(st, t); ctx.globalAlpha = 1; } }
-    if (out && z < 0.95 || ask) { const cv = A.sheet('shell', 1); if (z < 0.58) { this.lay(cv, 0, 0, WRECK.W, WRECK.H); if (!ask) return; } }
+    if (out && z < 0.95 || ask) { const cv = A.sheet('shell', 1); if (z < 0.58) { if (A._sheets.shell.left.length) st.murk = st.t + 0.9; const a = st.murk === undefined ? 1 : clamp(1 - (st.murk - st.t) / 0.9, 0, 1); if (a < 1) this.shade(); this.lay(cv, 0, 0, WRECK.W, WRECK.H, a); if (!ask) return; } }
     if (z < 0.56 && !out) this.lay(A.sheet('ship', 1), 0, 0, WRECK.W, WRECK.H); else A.ship(st);
     if (out && z < 0.95) this.lay(A.sheet('shell', 1), 0, 0, WRECK.W, WRECK.H, clamp((0.95 - z) / 0.37, 0, 1));
     // (the great view at the end is painted bit by bit while they are busy)
     if (ask || !out && !f && (Painters.on ? st.stage !== 'hold' : ['chase', 'tug', 'tower', 'lamp'].includes(st.stage))) { A.sheet('ship'); A.sheet('bed'); }
     if (st.stage === 'gun' || st.stage === 'chase') this.passing(st, t);
   },
+  // On a slow computer the great view may still be in the making when the level begins: until it is whole she is a dark shape in the murk
+  shade() { const g = this.g(); g.save(); g.fillStyle = '#2b2a33'; g.fill(WRECKart.hullPath()); g.fillRect(3900, 400, 440, 540); g.fillRect(3840, 80, 560, 330); g.restore(); },
   // what goes by the windows while she falls
   passing(st, t) { if (st.roll < 0.5) return; const g = this.g(); for (const [x, y, r] of [[2996, 1120, 32], [3700, 1096, 29]]) { if (!this.seen(x, y, 60)) continue; g.save(); g.beginPath(); g.arc(x, y, r, 0, 6.3); g.clip(); g.strokeStyle = 'rgba(214,236,238,0.6)'; g.lineWidth = 2.4; g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const u = (t * 2.6 + i * 0.21) % 1; g.beginPath(); g.moveTo(x + r - u * r * 2.6, y - r + i * r * 0.5); g.lineTo(x + r - u * r * 2.6 + 26, y - r + i * r * 0.5); g.stroke(); } g.restore(); } },
   neighbours(st, t) { const S = (n, k, x, y, w, h, v, s, q) => { for (let i = 0; i < n; i++) { const a = hash(i, q), u = ((a % 1000) / 1000 * w + t * Math.abs(v) * (0.9 + (a >>> 12) % 10 * 0.02)) % w, X = v > 0 ? x + u : x + w - u; SEA.fish(k, X, y + ((a >>> 6) % 100 / 100 - 0.5) * h + Math.sin(t * 1.3 + X * 0.004) * 40, { s, face: v > 0 ? 1 : -1 }); } }; S(14, 'tang', -100, 560, 5600, 420, 150, 2.6, 3); S(12, 'pink', -100, 300, 5600, 380, -130, 2.2, 5); S(10, 'stripe', -100, 2300, 5600, 380, 120, 2.6, 8); S(9, 'blue', -100, 760, 5600, 300, -170, 2.4, 11); for (let i = 0; i < 6; i++) SEA.jelly(300 + i * 960, 520 + Math.sin(t * 0.6 + i * 2) * 120 + (i % 2) * 160, 62, t + i, ['#d98ab8', '#8fb4d8', '#a890d0'][i % 3]); SEA.turtle(1500 + (t * 90) % 2600, 420, 4.2, t); SEA.ray(4900 - (t * 100) % 4000, 660, 3.4, t, -1, 0.95); },
@@ -105,7 +107,7 @@ const WRECKdraw = {
   },
   // the enormous thing behind the chandelier
   loom(st, t) {
-    const T0 = st.stT, k = clamp((T0 - 0.9) / 1, 0, 1); ctx.save(); ctx.globalAlpha = k; const targets = [[1500, 1130], [1060, 1130], [1700, 1420], [860, 1430], [1640, 1700], [920, 1700]], g = clamp((T0 - 1.7) / 1.6, 0, 1), back = clamp((T0 - 4.1) / 0.5, 0, 1); targets.forEach(([x, y], i) => { const P = []; for (let j = 0; j <= 16; j++) { const u = j / 16, e = u * g * (1 - back * 0.6); P.push([1280 + (i - 2.5) * 34 + (x - 1280) * e * 1.0 + Math.sin(t * 3 - u * 5 + i) * 26 * u * u, 1520 + (y - 1520) * e + 120 * Math.sin(u * 3.14) * (0.4 + g * 0.6)]); } this.limb(P, 40, 7); }); const L = st.light; ctx.translate(1280, 1430 - (1 - k) * 40); ctx.scale(2.3 - back * 1.4, 2.3 - back * 1.4); this.head('mad', [clamp((L.x - 1280) / 260, -1, 1), clamp((L.y - 1430) / 260, -1, 1)], t, 0); ctx.restore();
+    const T0 = st.stT, k = clamp((T0 - 0.9) / 1, 0, 1); ctx.save(); ctx.globalAlpha = k; const targets = [[1500, 1130], [1060, 1130], [1700, 1420], [860, 1430], [1640, 1700], [920, 1700]], g = clamp((T0 - 1.7) / 1.6, 0, 1), back = clamp((T0 - 4.02) / 0.46, 0, 1); /* (small again just as he flees) */ targets.forEach(([x, y], i) => { const P = []; for (let j = 0; j <= 16; j++) { const u = j / 16, e = u * g * (1 - back * 0.8); P.push([1280 + (i - 2.5) * 34 + (x - 1280) * e * 1.0 + Math.sin(t * 3 - u * 5 + i) * 26 * u * u, 1520 + (y - 1520) * e + 120 * Math.sin(u * 3.14) * (0.4 + g * 0.6)]); } this.limb(P, 40 - back * 24, 7 - back * 3); }); const L = st.light; ctx.translate(1280, 1430 - (1 - k) * 40); ctx.scale(2.3 - back * 1.6, 2.3 - back * 1.6); this.head('mad', [clamp((L.x - 1280) / 260, -1, 1), clamp((L.y - 1430) / 260, -1, 1)], t, 0); ctx.restore();
   },
 
   // ---------- Pip and Bo, swimming; Bo's long claw

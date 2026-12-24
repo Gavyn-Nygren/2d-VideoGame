@@ -8,14 +8,16 @@
      not at all, dive and then burst out (with or without a flip), and in the air spin for so long. A plan is worth the way it
      gets along the course, the rings and snacks it swims through, flips it lands and the speed it ends with; belly flops,
      boats, jellies, lightning and rocks cost.
-     Skill: Hard thinks 2.5 s ahead every 0.1 s, sees everything, flips when there is height for it and zooms often. Normal
-     1.45 s ahead every 0.3 s, misses half, zooms when it has two and a half stars (a hasty but wide-awake player beats it about every
-     other time, a very good one nearly always). Easy 1 s ahead every 0.5 s, misses most,
-     never flips, lets go for a moment now and then, and hardly zooms. Well ahead, Normal and Easy play about and let you catch up. It never reads the other player's keys. */
+     Skill: Hard thinks 2 s ahead every 0.18 s, misses a fifth of what there is, flips when there is height for it and zooms often (a
+     player who sees everything 2.5 s ahead beats it about every other time, a practised one every fourth, a hasty one hardly ever).
+     Normal 1.45 s ahead every 0.3 s, misses half, zooms when it has two and a half stars (a hasty but wide-awake player beats it about
+     every other time, a very good one nearly always). Easy 1 s ahead every 0.5 s, misses most, never flips, and hardly zooms. All of
+     them let go for a moment now and then, and more often when they are well ahead. It never reads the other player's keys.
+     info.sk: strengths of one's own, for the simulated people of tools/w22/people.js. */
   const SK = {
     easy: { react: 0.5, hz: 1, see: 0.34, lapse: 0.3, wait: 90, flip: 0, stars: 3, zoom: 0.12, start: 0.8, rush: 400 },
     normal: { react: 0.32, hz: 1.45, see: 0.53, lapse: 0.16, wait: 150, flip: 0.4, stars: 2.5, zoom: 0.46, start: 0.45, rush: 800 },
-    hard: { react: 0.1, hz: 2.5, see: 1, lapse: 0, wait: 1e9, flip: 1, stars: 1.6, zoom: 5, start: 0.08, rush: 1500 },
+    hard: { react: 0.18, hz: 1.95, see: 0.8, lapse: 0.05, wait: 460, flip: 1, stars: 2, zoom: 1.7, start: 0.19, rush: 1080 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), DT2 = 1 / 36;
 
@@ -51,7 +53,7 @@
     noIdleStop: true, // (a person who walked away just loses the rounds)
     reset(S) { S.pl = null; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, m = G.match; if (!st || !st.pl || !m) return out; const me = st.pl[p.id], it = st.pl[1 - p.id], sk = skOf(info.skill), C = st.C;
+      const out = {}, st = info.mst, m = G.match; if (!st || !st.pl || !m) return out; const me = st.pl[p.id], it = st.pl[1 - p.id], sk = info.sk || skOf(info.skill), C = st.C;
       if (S.pl !== st.pl) { S.pl = st.pl; S.planT = 0; S.plan = { go: 'hold', dir: 0, t: 0, flip: 0 }; S.mem = { up: 0, dn: 0 }; S.hit = new Set(); S.lapse = 0; S.seen = {}; S.said = false; S.held = 0; S.want = id => { if (S.seen[id] === undefined) S.seen[id] = Math.random() < sk.see; return S.seen[id]; }; }
       if (info.frozen) { if (m.phase === 'end' && m.end && !S.said) { S.said = true; if (m.end.winner === p.id) cpuSay(p, ['Eee-eee!', 'Woohoo!', 'Splash!'][st.i % 3]); else if (m.end.winner === o.id) cpuSay(p, 'Good race!'); } return out; }
       if (me.tw || me.bub || me.stun > 0 || st.rt < sk.start) return out; if (S.lapse > 0) { S.lapse -= dt; return out; } if (sk.lapse && Math.random() < (sk.lapse + (me.x - it.x > sk.wait ? 1.1 : 0)) * dt) { S.lapse = 0.5 + Math.random() * 0.7; return out; }

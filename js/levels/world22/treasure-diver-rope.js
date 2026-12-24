@@ -170,7 +170,7 @@ Object.assign(ROPD, {
       p.y = Math.max(p.y, 330); if (!st.lid.open && Math.abs(p.x - st.lid.x) < 170 && p.y > st.lid.y - 46 && p.y < st.lid.y + 90) p.y = st.lid.y - 46; this.gateWall(st);
       // the rope is only so long: the end of it pulls at both
       const dx = p.x - b.x, dy = p.y - b.y - 46, d = Math.hypot(dx, dy) || 1; if (d > D.L) { const e = d - D.L, ux = dx / d, uy = dy / d; p.x -= ux * e * 0.8; p.y -= uy * e * 0.8; b.x += ux * e * 0.12; b.y += uy * e * 0.06; const v = p.vx * ux + p.vy * uy; if (v > 0) { p.vx -= v * ux; p.vy -= v * uy; } st.tight = 1; } else st.tight = Math.max(0, (st.tight || 0) - dt * 4);
-      if (h && !fixed && h.kind !== 'chest') { h.x += (p.x + p.face * 15 - h.x) * Math.min(1, dt * 18); h.y += (p.y + (h.kind === 'idol' ? 24 : 6) - h.y) * Math.min(1, dt * 18); if (h.kind === 'idol' && Math.hypot(p.x - b.x, p.y - b.y - 60) < 40) this.arrive(st, h); }
+      if (h && !fixed && h.kind !== 'chest') { h.x += (p.x + p.face * (h.kind === 'idol' ? 9 : 15) - h.x) * Math.min(1, dt * 18); h.y += (p.y + (h.kind === 'idol' ? 48 : 6) - h.y) * Math.min(1, dt * 18); if (h.kind === 'idol' && Math.hypot(p.x - b.x, p.y - b.y - 60) < 40) this.arrive(st, h); }
       // Pip and the bell do not overlap
       const ex = p.x - b.x, ey = p.y - b.y + 4, ed = Math.hypot(ex, ey) || 1; if (ed < 62 && p.yo <= 0) { p.x += ex / ed * (62 - ed); p.y += ey / ed * (62 - ed); const x = p.x, y = p.y; if (L.push(p, 17)) { b.x += p.x - x; b.y += p.y - y; } } // (between the bell and the rock the bell gives way)
     }
@@ -207,7 +207,8 @@ Object.assign(ROPD, {
     for (const o of st.coins) if (!o.got && Math.abs(o.y - b.y) < 460 && take(o)) { o.got = true; this.coin(st, o); }
     for (const o of st.loose) { o.life -= dt; o.t += dt * 2; o.vx *= Math.exp(-dt * 1.6); o.vy = o.vy * Math.exp(-dt * 1.6) + 60 * dt; o.x += o.vx * dt; o.y += o.vy * dt; L.push(o, 9); if (o.life < 8.5 && take(o)) { o.life = 0; this.coin(st, o); } } st.loose = st.loose.filter(o => o.life > 0);
     for (const j of st.jars) { if (j.broken) { j.broken += dt; continue; } const jy = j.hang ? j.y + Math.sin(st.t * 1.1 + j.t) * 6 - 26 : j.y - 26; if ((fast && Math.hypot(p.x - j.x, p.y - jy) < 44) || Math.hypot(b.x - j.x, b.y - jy) < 64) { j.broken = 0.01; Sfx.play('dvJar'); FX.shards(j.x, jy, 14, ['#c96a42', '#e89a62', '#7a3040', '#ffe2a0'], 300); FX.hit(j.x, jy, { k: 0.5, col: '#ffe2b0' }); this.spill(st, j.x, jy, 3, 150); hitStop(0.02); } }
-    for (const o of st.idols) if (!o.got && p.hold !== o && (o.vy || o.i === undefined)) o.vy = 0;
+    // an idol let go of sinks to the next ledge; once nobody sees it any more it is back in its nook
+    for (const o of st.idols) { if (!o.home) o.home = [o.x, o.y]; if (o.got || p.hold === o || (o.x === o.home[0] && o.y === o.home[1])) continue; if (!Cam.see(o.x, o.y - 20, 80)) { [o.x, o.y] = o.home; o.vy = 0; continue; } o.vy = Math.min(150, o.vy + 220 * dt); const q = { x: o.x, y: o.y - 15 + o.vy * dt, vx: 0, vy: o.vy }; L.push(q, 15); if (q.y < o.y - 15 + o.vy * dt - 0.01) o.vy = 0; o.x = q.x; o.y = q.y + 15; }
     // the lid tumbles off, and a cloud of fish comes out from under it
     const l = st.lid; l.t = Math.max(0, l.t - dt * 3); if (l.open) { l.open += dt; l.vy += 190 * dt; l.vx *= Math.exp(-dt * 0.5); l.x += l.vx * dt; l.y += l.vy * dt; l.a += (l.va || 0) * dt; l.va *= Math.exp(-dt * 0.5); } if (st.burst) st.burst.t += dt;
     // jellyfish: the bell ploughs through them, Pip had better not
