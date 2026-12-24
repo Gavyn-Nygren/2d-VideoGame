@@ -233,7 +233,7 @@ MODES.heist = {
   // ---------- the tick
   step(dt) {
     const st = G.mst, ps = G.players; for (const q of Pickups.step()) { q.t = 0; }
-    st.lt = Math.min(1, st.lt + dt / 2); st.whistle = Math.max(0, st.whistle - dt); for (const k of [0, 1]) { st.safe[k] = Math.max(0, st.safe[k] - dt); this.fallStep(st, ps[k], dt); }
+    st.lt = Math.min(1, st.lt + dt / (st.set0 === st.set ? 2 : 4)); st.whistle = Math.max(0, st.whistle - dt); for (const k of [0, 1]) { st.safe[k] = Math.max(0, st.safe[k] - dt); this.fallStep(st, ps[k], dt); }
     for (const p of ps) {
       if (p.pendingAct) { p.pendingAct = false; if (p.alive && p.stun <= 0) { if (this.held() === p.id) this.toss(st, p); else if (st.sack.s !== 'fly' && !st.brake && st.part && !(st.farT > G.time)) { st.farT = G.time + 0.9; FX.word(this.held() >= 0 ? 'Over here!' : 'Yee-haw!', thMid(p), p.y - 18, PCOL[p.id], 16); } } }
       if (!p.alive) continue;

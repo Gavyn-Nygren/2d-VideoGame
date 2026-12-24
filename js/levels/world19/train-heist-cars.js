@@ -460,7 +460,7 @@ Object.assign(MODES.heist, {
   },
   hud() {
     const st = G.mst, ps = G.players; HUD.count(0, c => { c.save(); c.scale(0.95, 0.95); PICKUP_ART.gold(c, 0); c.restore(); }, Pickups.got, Pickups.total); if (G.mode !== 'play' || st.brake) return; const s = st.sack, h = this.held();
-    if (s.s === 'hang' && st.part === 1) HUD.point(s.x, s.y - 16, { text: 'The gold!' }); const e = st.gang.find(q => q.sack); if (e) HUD.point(e.x + 10, e.y - 34, { text: 'Get it back!', col: '#ff9a50' }); if (st.rex && st.rex.sack) HUD.point(st.rex.x + 20, st.rex.y - 40, { text: 'Jump on him!', col: '#ff9a50' });
+    if (s.s === 'hang' && st.part === 1 && (Cam.sx(s.x) < W - 210 || Cam.sy(s.y) > 150)) HUD.point(s.x, s.y - 16, { text: 'The gold!' }); const e = st.gang.find(q => q.sack); if (e) HUD.point(e.x + 10, e.y - 34, { text: 'Get it back!', col: '#ff9a50' }); if (st.rex && st.rex.sack) HUD.point(st.rex.x + 20, st.rex.y - 40, { text: 'Jump on him!', col: '#ff9a50' });
     const go = G.level.sw.Z.on; if (!go && h >= 0 && ps.some(p => p.x > 205 * T && p.x < 219 * T)) HUD.point((TH.button + 0.5) * T, 19.6 * T, { id: 1 - h, text: 'Empty hands reach' });
     for (const p of ps) {
       const k = p.id; if (!p.alive) continue; const x = thMid(p), b = this.beamIn(x), m = p.onMover && p.onMover.kind; if (b !== null && b < 1.05 && b > -0.05 && (st.nb || 0) < 5) { HUD.prompt(k, 'down', 'Duck!'); continue; }

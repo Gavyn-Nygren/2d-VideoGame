@@ -192,15 +192,17 @@ const WestVista = {
     night: { sky: [[0, '#131c38'], [0.36, '#25386a'], [0.62, '#4f6096'], [0.82, '#8583a8'], [1, '#a894a4']], moon: [240, 110, 30, '#e9e2cc'], cloud: { lite: '#7d86a8', mid: '#4d5680', dark: '#29315a' }, stars: 170, wash: '#8d9acb', haze: '#5a679c', fog: 0.42, tint: 0.08, lit: 1 },
   },
   sets: {}, kept: new Map(), EX: 60,
-  // one picture: the sky (i = -1), the clouds (i = -2) or a strip of the land in this light
+  // one picture: the sky (i = -1), the clouds (i = -2), the sun or the moon (i = -3) or a strip of the land in this light
   pic(set, look, i) {
     const sc = Math.max(1, Math.min(2.5, canvas.width / W)), key = ['WV', i < -1 ? '' : i < 0 ? '' : set, look, i, sc].join('|'), M = this.kept; let cv = M.get(key); if (cv) { M.delete(key); M.set(key, cv); cv.at = Pictures.frame; return cv; }
-    const K = this.LOOK[look], L = this.sets[set][i], S = i < 0 ? [i < -1 ? W * 1.8 : W, H] : [Math.round(W * (L.w || 1.6)), H + this.EX], res = i < -1 ? sc * 0.8 : i < 0 ? Math.min(sc, 2) : sc * (L.res || 1);
-    const make = () => { const q = document.createElement('canvas'); q.width = Math.ceil(S[0] * res); q.height = Math.ceil(S[1] * res); const c = q.getContext('2d'); c.scale(res, res); const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = i < 0 ? 0 : L.air || 0; try { Quill.whole(() => (i < -1 ? this.clouds(c, S[0], K) : i < 0 ? this.sky(c, K) : this.land(c, S, L, K, i, this.sets[set].length))); } finally { Quill.air = a; Quill.pure = u; } q.w = S[0]; q.h = S[1]; return q; };
+    const K = this.LOOK[look], L = this.sets[set][i], O = i === -3 && 16 * (K.sun || K.moon)[2], S = O ? [O, O] : i < 0 ? [i < -1 ? W * 1.8 : W, H] : [Math.round(W * (L.w || 1.6)), H + this.EX], res = O ? Math.min(sc, 1.6) : i < -1 ? sc * 0.8 : i < 0 ? Math.min(sc, 2) : sc * (L.res || 1);
+    const make = () => { const q = document.createElement('canvas'); q.width = Math.ceil(S[0] * res); q.height = Math.ceil(S[1] * res); const c = q.getContext('2d'); c.scale(res, res); const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = i < 0 ? 0 : L.air || 0; try { Quill.whole(() => (O ? this.orb(c, K, O / 2) : i < -1 ? this.clouds(c, S[0], K) : i < 0 ? this.sky(c, K, true) : this.land(c, S, L, K, i, this.sets[set].length))); } finally { Quill.air = a; Quill.pure = u; } q.w = S[0]; q.h = S[1]; return q; };
     if (!Quill._whole) { cv = Painters.ask(key, make, null, false, 2e6); if (cv === true) return null; } if (!cv) { if (Quill.later()) return null; cv = make(); } cv.at = Pictures.frame; Pictures.still(cv);
-    for (const [k, q] of M) { if (Pictures.more(M.size, 15)) break; if (q.at < cv.at - 90) { M.delete(k); Pictures.free(q); } } M.set(key, cv); return cv; // (let go only of what has not been on the screen for a while)
+    for (const [k, q] of M) { if (Pictures.more(M.size, 18)) break; if (q.at < cv.at - 90) { M.delete(k); Pictures.free(q); } } M.set(key, cv); return cv; // (let go only of what has not been on the screen for a while)
   },
-  sky(c, K) { QB.sky(c, W, H, K.sky, { sun: K.sun, moon: K.moon, stars: K.stars, seed: 5 }); if (K.paintSky) K.paintSky(c); },
+  // bare: without its sun or moon, which is a picture of its own (it travels while one light turns into the next)
+  sky(c, K, bare) { QB.sky(c, W, H, K.sky, { sun: bare ? null : K.sun, moon: bare ? null : K.moon, stars: K.stars, seed: 5 }); },
+  orb(c, K, m) { const q = K.sun || K.moon; QB.orb(c, m, m, q[2], q[3], !K.sun); },
   clouds(c, w, K) {
     const R = Brush.rng(19); // long thin ones high up, then the great white ones with their flat feet
     for (let i = 0; i < 9; i++) { const x = R(0, w), y = R(24, 210), l = R(120, 330); Brush.wrap(w, x, l * 0.8, X => { const Q = Brush.rng(i + 5); for (let k = 0; k < 15; k++) { const u = Q(-0.5, 0.5); c.save(); c.translate(X + u * l, y + Q(-9, 9) * (1 - Math.abs(u))); c.rotate(-0.05 + Q(-0.05, 0.05)); c.globalAlpha = Q(0.14, 0.4); const z = l * Q(0.2, 0.5); c.drawImage(Quill.stamp(hexOf(k % 3 ? K.cloud.lite : K.cloud.mid), 1 + k % 4), -z / 2, -z * 0.05, z, z * 0.1); c.restore(); } }); } c.globalAlpha = 1;
@@ -213,17 +215,26 @@ const WestVista = {
     r.globalCompositeOperation = 'source-atop'; const g = r.createLinearGradient(0, py * 0.3, 0, py); g.addColorStop(0, rgbaOf(K.haze, f * 0.7 + (K.tint || 0))); g.addColorStop(1, rgbaOf(K.haze, Math.min(1, f * 1.15 + (K.tint || 0)))); r.fillStyle = g; r.fillRect(0, 0, px, py); r.restore();
     if (L.lit && K.lit) L.lit(c, w, h, Brush.rng(301 + i * 41), (x, half, fn) => Brush.wrap(w, x, half, fn), K.lit);
   },
-  soon(list) { if (!Quill.scouting && !Painters.on) return; for (const [set, look] of list) { this.pic(set, look, -1); if (this.LOOK[look].cloud) this.pic(set, look, -2); this.sets[set].forEach((L, i) => this.pic(set, look, i)); } },
+  soon(list) { if (!Quill.scouting && !Painters.on) return; for (const [set, look] of list) { this.pic(set, look, -1); if (this.LOOK[look].sun || this.LOOK[look].moon) this.pic(set, look, -3); if (this.LOOK[look].cloud) this.pic(set, look, -2); this.sets[set].forEach((L, i) => this.pic(set, look, i)); } },
+  // From one light to the next the sky, the clouds and the land melt into each other and the sun travels; between sun and moon
+  // one goes down behind the land and the other comes up. One land follows another by rising in front of it; then what still looks over its rim sinks away.
   draw(a, b, e, camX, up = 0, live) {
-    if (!b || e <= 0 || a[0] === b[0] && a[1] === b[1]) { this.one(a, 1, camX, up, live); return; } if (e >= 1) { this.one(b, 1, camX, up, live); return; }
-    this.one(a, 1, camX, up, live); this.one(b, e, camX, up, live);
-  },
-  one([set, look], al, camX, up, live) {
-    const K = this.LOOK[look], t = reduceMotion ? 0 : G.clock, z0 = Cam.on ? Cam.z - 1 : 0, ga = ctx.globalAlpha; ctx.save(); ctx.globalAlpha = ga * al; ctx.imageSmoothingEnabled = true; let q = this.pic(set, look, -1);
-    if (q) ctx.drawImage(q, -14, -14, W + 28, H + 28); else if (al === 1) { const g = ctx.createLinearGradient(0, 0, 0, H); for (const [k, col] of K.sky) g.addColorStop(k, col); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); }
+    if (!b || e <= 0 || a[0] === b[0] && a[1] === b[1]) { b = null; e = 0; } else if (e >= 1) { a = b; b = null; e = 0; }
+    const A = this.LOOK[a[1]], B = b && this.LOOK[b[1]], t = reduceMotion ? 0 : G.clock, z0 = Cam.on ? Cam.z - 1 : 0, ga = ctx.globalAlpha, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, al = k => { ctx.globalAlpha = ga * clamp(k, 0, 1); };
     const row = (cv, off, dy, z) => { const w = cv.w * z, y = H - H * z + dy; let x = W / 2 + (-((off % cv.w + cv.w) % cv.w) - W / 2) * z; while (x > -20) x -= w; for (; x < W + 20; x += w) if (x + w > -20) ctx.drawImage(cv, x, y, w + 0.5, cv.h * z); };
-    if (K.cloud) { q = this.pic(set, look, -2); if (q) row(q, camX * 0.015 + t * 4, up * 0.02, 1); }
-    this.sets[set].forEach((L, i) => { const cv = this.pic(set, look, i), z = 1 + z0 * Math.min(1, L.par) * 0.7, dy = up * (L.up === undefined ? L.par : L.up), w = Math.round(W * (L.w || 1.6)); if (cv && H - H * z + dy < H) row(cv, camX * L.par, dy, z); if (live && al > 0.5) { ctx.save(); live(i, (X, Y) => { const ox = -(((camX * L.par) % w + w) % w); let x = W / 2 + (((X + ox) % w + w) % w - W / 2) * z; if (x > W + 200) x -= w * z; return { x, y: H + (Y - H) * z + dy, s: z, on: x > -200 && x < W + 200 }; }, look); ctx.restore(); } }); ctx.restore();
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    const sky = (q, k, K) => { const cv = this.pic(q[0], q[1], -1); al(k); if (cv) ctx.drawImage(cv, -14, -14, W + 28, H + 28); else { const g = ctx.createLinearGradient(0, 0, 0, H); for (const [u, col] of K.sky) g.addColorStop(u, col); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); } };
+    sky(a, 1, A); if (b) sky(b, e, B);
+    const orb = (q, k, x, y) => { const cv = k > 0.01 && this.pic(q[0], q[1], -3); if (cv) { al(k); ctx.drawImage(cv, x - cv.w / 2, y - cv.h / 2, cv.w, cv.h); } }, p = A.sun || A.moon, q = b && (B.sun || B.moon);
+    if (!b) { if (p) orb(a, 1, p[0], p[1]); } else if (!A.sun === !B.sun) { const x = p[0] + (q[0] - p[0]) * e, y = p[1] + (q[1] - p[1]) * e; orb(a, Math.min(1, 2 - 2 * e), x, y); orb(b, e, x, y); } else { orb(a, 1 - ease(e * 2 - 0.8), p[0], p[1] + 260 * e); orb(b, ease(e * 2 - 0.9), q[0], q[1] + 180 * (1 - e)); }
+    const clouds = (u, k, K) => { const cv = K.cloud && this.pic(u[0], u[1], -2); if (cv) { al(k); row(cv, camX * 0.015 + t * 4, up * 0.02, 1); } }; clouds(a, b && !B.cloud ? 1 - e : 1, A); if (b) clouds(b, e, B);
+    const strip = ([set, look], i, k, sink, on) => {
+      const L = this.sets[set][i]; if (!L) return; const cv = this.pic(set, look, i), z = 1 + z0 * Math.min(1, L.par) * 0.7, dy = up * (L.up === undefined ? L.par : L.up) + sink, w = Math.round(W * (L.w || 1.6)); al(k); if (cv && H - H * z + dy < H) row(cv, camX * L.par, dy, z);
+      if (live && on) { ctx.save(); al(1); live(i, (X, Y) => { const ox = -(((camX * L.par) % w + w) % w); let x = W / 2 + (((X + ox) % w + w) % w - W / 2) * z; if (x > W + 200) x -= w * z; return { x, y: H + (Y - H) * z + dy, s: z, on: x > -200 && x < W + 200 }; }, look); ctx.restore(); }
+    };
+    if (!b) this.sets[a[0]].forEach((L, i) => strip(a, i, 1, 0, true)); else if (a[0] === b[0]) this.sets[a[0]].forEach((L, i) => { strip(a, i, 1, 0, e <= 0.5); strip(b, i, e, 0, e > 0.5); });
+    else { this.sets[a[0]].forEach((L, i) => strip(a, i, 1, ease(e * 2 - 1) * 330, e <= 0.5)); this.sets[b[0]].forEach((L, i) => strip(b, i, 1, ease((1 - e) / 0.85) * 360, e > 0.5)); }
+    ctx.restore();
   },
 };
 KEPT.push(WestVista.kept); Pictures.stores.push(() => { let n = 0; for (const q of WestVista.kept.values()) n += q.width * q.height; return n; });
