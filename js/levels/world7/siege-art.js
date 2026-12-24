@@ -135,11 +135,27 @@ Object.assign(SIEGEA, {
     { day: 1, dayCol: '#fffaf0', sun: [502, 60], sunCol: '#fff4d0', rays: 0.16, lightTint: '#fff6e0', shadowTint: '#2a2f5e', soft: 0.42, vignette: 0.2, grain: 0.01, bloom: 0.3 }, { day: 1, dayCol: '#fff0dc', sun: [352, 262], sunCol: '#ffd890', rays: 0.3, lightTint: '#ffe8c0', shadowTint: '#4a2430', soft: 0.42, vignette: 0.2, grain: 0.01, bloom: 0.34 },
     { day: 0.97, dayCol: '#ffe8e0', sun: [266, 388], sunCol: '#ffc88a', rays: 0.2, lightTint: '#ffe0c8', shadowTint: '#3a1f5c', soft: 0.3, vignette: 0.22, grain: 0.01, bloom: 0.36 },
   ],
+  // which country lies behind each stop. On the walk the next one comes up from the right, behind a soft edge that travels with the road:
+  // two countries never lie over each other (no ghosts of castles, never two suns)
+  LANDS: ['siegemorning', 'siegenoon', 'siegenoon', 'siegegold', 'siegesky'],
   backdrop(st) {
-    if (!st.tor) return false; const N = ['siegemorning', 'siegenoon', 'siegenoon', 'siegegold', 'siegesky'], i = st.stop || 0, j = Math.min(4, i + 1); let u = 0; if (st.phase === 'walk') u = clamp(((st.tor.x - CANNON_STOPS[i].x) / (CANNON_STOPS[j].x - CANNON_STOPS[i].x) - 0.4) / 0.34, 0, 1);
-    Backdrop.draw(N[i]); if (u > 0 && N[j] !== N[i]) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[j]); ctx.restore(); }
+    if (!st.tor) return false; const N = this.LANDS, i = st.stop || 0, j = Math.min(4, i + 1), dt = Math.max(0, st.clock - (st._sky || 0)); st._sky = st.clock;
+    const goal = st.phase === 'walk' ? i + clamp(((st.tor.x - CANNON_STOPS[i].x) / (CANNON_STOPS[j].x - CANNON_STOPS[i].x) - 0.06) / 0.86, 0, 1) : i; if (st._land === undefined) st._land = goal;
+    let a = Math.min(4, Math.floor(st._land)), b = Math.min(4, a + 1), wait = false; // (a country that is still being painted is waited for, then it hurries to catch up)
+    if (goal > st._land && N[a] !== N[b] && Painters.on && !Backdrop.cache.has(Backdrop.key(N[b]))) { wait = st._land === a; Backdrop.get(N[b]); } if (!wait) st._land = N[a] === N[b] && goal > a ? Math.max(st._land, Math.min(goal, b)) : st._land + clamp(goal - st._land, 0, dt * 0.8);
+    a = Math.min(4, Math.floor(st._land + 1e-6)); b = Math.min(4, a + 1); const u = clamp(st._land - a, 0, 1); if (u > 0.001 && N[a] !== N[b]) this.sweep(N[a], N[b], u); else Backdrop.draw(N[a]);
     if (G.mode !== 'play') Backdrop._up.clear(); // (the sky of the next stop is not waited for before the start: the painters do it while the first one is played)
-    const q = this.LOOKS[u > 0.5 ? j : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
+    const k = a + Math.round(u * 24) / 24; if (st._look !== k) { st._look = k; Lumen.look(this.lookAt(a, b, k - a)); } return true;
+  },
+  // the light on the way from one stop to the next
+  lookAt(a, b, u) { const A = this.LOOKS[a], B = this.LOOKS[b], q = {}; for (const k in A) q[k] = typeof A[k] === 'string' ? mixHex(hexOf(A[k]), hexOf(B[k]), u) : Array.isArray(A[k]) ? A[k].map((v, i) => v + (B[k][i] - v) * u) : A[k] + (B[k] - A[k]) * u; return q; },
+  // country a on the left, country b on the right, u = how far b has come (0 .. 1). Only the strip where they meet is drawn twice
+  sweep(a, b, u) {
+    const S = 340, m = ctx.getTransform(), k = m.a, snap = x => Math.round(x * k) / k, x0 = snap(W - u * (W + S)), x1 = snap(x0 + S), side = (from, to, name) => { if (to <= from) return; ctx.save(); ctx.beginPath(); ctx.rect(from, -20, to - from, H + 40); ctx.clip(); Backdrop.draw(name); ctx.restore(); };
+    side(-20, Math.max(-20, x0), a); side(Math.max(-20, x0), W + 20, b);
+    const w = Math.round((x1 - x0) * k), h = Math.ceil(H * k), cv = this.veil || (this.veil = document.createElement('canvas')); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; this.veilC = Pictures.tend(cv.getContext('2d')); }
+    const g = this.veilC, was = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, 0); g.imageSmoothingQuality = was.imageSmoothingQuality; ctx = g; try { Backdrop.draw(a); } finally { ctx = was; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; const G2 = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 8; i++) G2.addColorStop(i / 8, `rgba(0,0,0,${1 - cannonSS(i / 8)})`); g.fillStyle = G2; g.fillRect(0, 0, w, h); ctx.drawImage(cv, x0, 0, w / k, h / k);
   },
   back(st) { // the castle in the sky is behind everything while it is far off
   },
@@ -160,6 +176,13 @@ Object.assign(SIEGEA, {
     for (const c of RUIN.chunks) { this.sync(c.b); if (!c.pic) continue; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.drawImage(c.pic, c.px, c.py, c.pic.width / k, c.pic.height / k); ctx.restore(); }
   },
   /* ---------- flags, eggs, powder ---------- */
+  // one that came down: its pole stuck askew in the ground, the cloth hanging limp from it
+  fallen(x, y, h, i, t) {
+    Quill.bare(() => {
+      const a = (i % 2 ? 0.62 : -0.5) + (i % 3) * 0.07, s = Math.sin(a), c0 = Math.cos(a), at = q => [x + s * q, y + 5 - c0 * q], [x1, y1] = at(h), [x2, y2] = at(h - 22), [x3, y3] = at(-5), c = ctx, w = Math.sin(t * 2.2 + i * 2) * 0.8; for (const [lw, col] of [[4.4, CPEN.INK], [2.5, '#8f6a45']]) Quill.line(c, [x3, y3, x1, y1], lw, col, { a: 0, b: 0, wob: 0 });
+      const d = i % 2 ? 1 : -1; this.cloth([x1, y1 + 1, x1 + d * 13, y1 + 5 + w, x1 + d * 23, y1 + 14], [x2, y2 + 1, x2 + d * 9, y2 + 6 + w, x2 + d * (i % 2 ? 12 : 17), y2 + 11], '#cf9f38', '#f0dfa8', [x1 + d * 15, y1 + 19 + w]); blitSprite(CPEN.sp('knob', 12, 12, 6, 6, q => CPEN.ball(q, 0, 0, 3.8, '#c39a4c', { w: 1.1 })), x1 + s * 2, y1 - c0 * 2);
+    });
+  },
   flag(x, y, h, col, t, a = 0, foot = 0) {
     Quill.bare(() => {
       const c = ctx, w = q => Math.sin(t * 5 + q * 4) * 3 * q; c.save(); c.translate(x, y); if (a) c.rotate(a); Quill.line(c, [0, foot, 0, -h], 4.4, CPEN.INK, { a: 0, b: 0, wob: 0 }); Quill.line(c, [0, foot, 0, -h], 2.5, '#8f6a45', { a: 0, b: 0, wob: 0 }); Quill.line(c, [0.7, foot, 0.7, -h], 0.7, 'rgba(255,232,186,0.6)', { a: 0, b: 0, wob: 0 });
@@ -171,7 +194,7 @@ Object.assign(SIEGEA, {
     for (const f of st.flags) if (!f.down && Cam.see(f.b.x + f.x, f.b.y + f.y, 80)) this.flag(f.b.x + f.x, f.b.y + f.y + 4, f.h, 0, t + f.sway, 0, -f.y - f.foot);
   },
   front(st, t) {
-    for (const f of st.flags) if (f.down && (f.down.t < 3 || st.phase !== 'walk') && Cam.see(f.down.x, f.down.y, 80)) this.flag(f.down.x, f.down.y, f.h, 0, t, f.down.a);
+    for (const f of st.flags) if (f.down && (f.down.t < 3 || st.phase !== 'walk') && Cam.see(f.down.x, f.down.y, 80)) { if (f.down.rest) this.fallen(f.down.x, f.down.y, Math.min(f.h, 40), st.flags.indexOf(f), t); else this.flag(f.down.x, f.down.y, f.h, 0, t, f.down.a); }
     for (const e of st.eggs) { if (!e.by) { const p = e.b.kind === 'keep' ? MODES.cannon.kAt(st, e.x, e.y) : [e.b.x + e.x, e.b.y + e.y]; if (!Cam.see(p[0], p[1], 40)) continue; THINGS.draw('gold', p[0], p[1] - 10, 0.92); if ((t * 0.7 + e.x) % 2 < 0.02) FX.glint(p[0] + 3, p[1] - 15); } else this.eggFly(st, e); }
     for (const k of st.kegs) if (!k.dead && Cam.see(k.x, k.y, 40)) { ctx.save(); ctx.translate(k.x, k.y); blitSprite(THINGS.sp('keg'), 0, 0); ctx.restore(); }
     for (const e of st.floats) { if (e.by) { this.eggFly(st, e); continue; } if (!Cam.see(e.x, e.y, 70)) continue; const y = e.y + Math.sin(t * 1.6 + e.seed) * 4, x = e.x + Math.sin(t * 0.9 + e.seed) * 3; Quill.bare(() => { Quill.line(ctx, [x, y - 8, x + 3, y - 18, x, y - 27], 1.6, CPEN.INK, { smooth: true, a: 0, b: 0, wob: 0 }); Quill.line(ctx, [x, y - 8, x + 3, y - 18, x, y - 27], 0.8, '#e8d8b0', { smooth: true, a: 0, b: 0, wob: 0 }); const col = ['#5f8f86', '#a85a6a', '#c0913c', '#5a6a94'][e.seed % 4]; CPEN.put(CPEN.sp('airball' + col, 52, 58, 26, 48, c => this.airball(c, col)), x, y - 28, Math.sin(t * 0.9 + e.seed) * 0.05); }); THINGS.draw('gold', x, y, 1); if ((t * 0.7 + e.seed) % 2 < 0.02) FX.glint(x + 3, y - 5); }
@@ -281,7 +304,7 @@ Object.assign(SIEGEA, {
     const R = st.raid; if (R && Cam.see(R.x, R.y, 80)) GEESE.draw(R.x, R.y + (R.s === 'sit' ? 4 : 0), { fly: R.s !== 'sit', seed: 4, hat: 2, shock: R.s === 'off' ? 1 : 0, face: R.s === 'off' ? 1 : -1, call: Math.sin(t * 5) > 0.2 });
   },
   hud(st) {
-    if (!st.tor) return; const M = MODES.cannon, left = M.left(st), t = st.clock, tr = st.tor; if (st.phase === 'fight') HUD.count(0, c => { if (st.stop === 4) THINGS.chainshot(0, 0, 0.5, 0); else { c.save(); c.scale(0.5, 0.5); this.flag(-9, 20, 40, 0, t); c.restore(); } }, left); HUD.count(1, c => { c.save(); c.scale(0.85, 0.85); THINGS.draw('gold', 0, 0, 1); c.restore(); }, st.n.egg, st.eggAll);
+    if (!st.tor) return; const M = MODES.cannon, left = M.left(st), t = st.clock, tr = st.tor; if (st.phase === 'fight') HUD.count(1, c => { if (st.stop === 4) THINGS.chainshot(0, 0, 0.5, 0); else { c.save(); c.scale(0.5, 0.5); this.flag(-9, 20, 40, 0, t); c.restore(); } }, left); HUD.count(0, c => { c.save(); c.scale(0.85, 0.85); THINGS.draw('gold', 0, 0, 1); c.restore(); }, st.n.egg, st.eggAll);
     G.players.forEach((p, k) => { if (!p.alive || G.mode !== 'play') return; const h = st.hero[k], x = p.x + 11 - tr.x, F = st.fire; if (F) { if (F.s === 'wait' && st.seat >= 0 && st.seat !== k) HUD.point(tr.x + CANNON.funnel, tr.y - 246, { id: k, text: 'Jump in!' }); else if (F.s === 'in' && st.seat === k && F.t < 8) HUD.prompt(k, 'act', 'fire ' + (F.id ? 'Bo' : 'Pip') + '!'); else if (F.s === 'wait' && st.seat < 0 && k === 0) HUD.prompt(k, 'act', 'aim', { at: [tr.x + CANNON.seat, tr.y - 206] }); return; }
       if (st.seat === k) { if (st.n.shots < 1 && st.t > 0.5) HUD.prompt(k, ['jump', 'down', 'act'], 'aim, fire'); } else if (st.seat < 0 && Math.abs(x - CANNON.seat) < 60) HUD.prompt(k, 'act', 'aim', { at: [tr.x + CANNON.seat, tr.y - 206] }); else if (st.raid && st.raid.s === 'sit') { HUD.prompt(k, 'act', 'shoo!'); } else if (st.phase === 'fight' && (st.trips || 0) < 2 && st.stop === 0) { if (h.carry) HUD.point(tr.x + CANNON.funnel, tr.y - 246, { id: k }); else if (st.gun.load.length < 2) HUD.point(tr.x + CANNON.pile, tr.y - 170, { id: k }); }
       else if (st.stop === 1 && !st.bridge.cut && !h.carry && st.racks > 0 && !st.gun.load.includes('chain') && st.t < 14) HUD.point(tr.x + CANNON.rack, tr.y - 296, { id: k }); });
