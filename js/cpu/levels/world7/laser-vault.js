@@ -57,7 +57,7 @@
   // the guard is blind, and if nobody helps him he lets the guard admire himself
   function night(st, M, p, o, h, out, info, dt) {
     const X = cx(p), O = cx(o), pip = p.id === 0, up = st.guards.filter(g => g.s !== 'sleep'), g = up.find(q => q.x > X - 4), last = up.find(q => q.x > O - 4 && q.x < X + 4), vase = VLT.vases.map(v => v[p.id]);
-    const hide = v => { if (Math.abs(X - v.x) < 16 && p.grounded) out.down = true; else go(st, p, v.x, out, 9); }, here = vase.reduce((a, v) => Math.abs(v.x - X) < Math.abs(a.x - X) ? v : a), shine = f => { turn(out, p, f); if (h.tilt > 5 || h.tilt < -12) { out.act = true; tilt(out, h, vltFt(p) < VLT.fl - 40 ? -7 : 2, 3); } };
+    const hide = v => { if (Math.abs(X - v.x) < 16 && p.grounded) out.down = true; else go(st, p, v.x, out, 9); }, here = last && vase.find(v => v.x > last.x1 - 4) || vase.reduce((a, v) => Math.abs(v.x - X) < Math.abs(a.x - X) ? v : a), /* (once past a guard: on to the vase behind him, never back) */ shine = f => { turn(out, p, f); if (h.tilt > 5 || h.tilt < -12) { out.act = true; tilt(out, h, vltFt(p) < VLT.fl - 40 ? -7 : 2, 3); } };
     // helping the one who is still behind: from the other side
     if (last && pip && o.alive) { if (last.cap || calm(last, 60)) hide(here); else if (last.dir > 0 && last.s !== 'grab' && Math.abs(X - last.x) < 380) shine(-1); else hide(here); return out; }
     if (last && !pip && last.cap && o.alive) { // back to the captain, to keep him busy while Pip slips past behind him

@@ -25,7 +25,7 @@ const VLT_RIDE = [['lo', 7800], ['hi', 8180], ['pins', 8880, 3], ['lo', 9180], [
 
 const VLT_LAND = Land.make(560, 60, m => {
   // the roof and the shaft
-  m.fill(0, 8, 8, 14); m.fill(18, 8, 43, 14); m.fill(0, 22, 2, 38); m.put(9, 5, '1'); m.put(15, 5, '2');
+  m.fill(0, 8, 8, 14); m.fill(18, 8, 44, 14); m.fill(0, 22, 2, 38); m.put(9, 5, '1'); m.put(15, 5, '2');
   // the hall of the lion gate
   m.ground(0, 183, 32); m.fill(60, 22, 2, 6); m.fill(60, 28, 2, 4, '%');
   // the tall room of the owl, the room of the red light
@@ -44,8 +44,8 @@ const VLT_LAND = Land.make(560, 60, m => {
   const LV = LEVELS.find(l => l.name === 'Laser Vault'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'map']) delete LV[k];
   Object.assign(LV, VLT_LAND, {
     mode: 'moonvault', big: true, respawn: 'safe', recordName: 'Laser Vault 2', switches: {}, signs: [], noFalls: true, passPartners: true, stomp: false, outfit: 'burglars',
-    cam: { zoom: 1.4, min: 0.74, look: 90, pad: [170, 110], y: 0.76 }, act: { label: 'raise' }, scenes: ['vltroof', 'vltmoat'],
-    theme: { scene: 'vltroof', motes: '', life: '', stoneLook: '', terrain: { base: 'castle', body: 'blocks', col: '#3f5a68', col2: '#304856', deep: '#0f1a26', stone: '#5f8090', top: 'slab', grass: '#c9a85c', grass2: '#7d6434', under: '' }, look: { rays: 0.05 } },
+    cam: { zoom: 1.4, min: 0.74, look: 90, pad: [170, 110], y: 0.76 }, act: { label: 'raise' }, scenes: ['vltroof', 'vltmoat'], loadScene: 'vltroof',
+    theme: { scene: 'vltroof', motes: '', life: '', stoneLook: '', terrain: { base: 'castle', body: 'blocks', col: '#535f60', col2: '#424c4e', deep: '#191b20', stone: '#75827f', top: 'slab', grass: '#b8974f', grass2: '#7d6434', under: '' }, look: { rays: 0.05 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> duck', pad: 'stick: run, duck, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
     tip: 'Pip\'s lamp shows the hidden lasers. Bo\'s mirror sends light and lasers back.',
     howTo: ['Hold the button to raise your tool, then aim it with up and down.', 'Dazzle the guards, open the great door and take the Moonstone.'],
@@ -91,7 +91,7 @@ MODES.moonvault = {
     const x = { lion: 44, owl: 62.8, wax: 86, watch: 122.4, door: 184.6, gold: 212, ride: 230 }[to] * T; st.part = 'vault'; st.t = 9; G.players.forEach((p, k) => { p.x = x + k * 34; p.y = (to === 'ride' ? 30 : 32) * T - PH; }); for (const d of { lion: [], owl: ['lion'], wax: ['lion', 'owl'], watch: ['lion', 'owl', 'wax'], door: ['lion', 'owl', 'wax'], gold: ['lion', 'owl', 'wax', 'great'], ride: ['lion', 'owl', 'wax', 'great'] }[to]) { this.open(st, d); st.doors[d].o = 1; } if (st.doors.lion) st.lion.beam.on = 0; for (const e of st.eyes) if (st.doors[e.door]) e.c = e.done = 1; for (const l of st.locks) if (st.doors[l.door]) l.c = l.done = 1; for (const h of st.hero) h.cp = x; if (to === 'ride') this.liftOff(st);
   },
   loot(st) {
-    const t = T, F = VLT.fl, P = (k, n, x0, y0, x1, y1, up) => Pickups.line(k, n, x0, y0, x1, y1, up); P('coin', 3, 385, 330, 385, 430); P('coin', 2, 285, 480, 300, 540); P('coin', 3, 535, 330, 500, 440); P('coin', 3, 385, 600, 385, 720); P('coin', 3, 420, 600, 420, 720);
+    const t = T, F = VLT.fl, P = (k, n, x0, y0, x1, y1, up) => n < 2 ? Pickups.add(k, x0, y0) : Pickups.line(k, n, x0, y0, x1, y1, up); P('coin', 3, 385, 330, 385, 430); P('coin', 2, 285, 480, 300, 540); P('coin', 3, 535, 330, 500, 440); P('coin', 3, 385, 600, 385, 720); P('coin', 3, 420, 600, 420, 720);
     P('coin', 3, 23.4 * t, F - 66, 25.6 * t, F - 66, 14); P('gem', 1, 33 * t, F - 40, 0, 0); P('coin', 3, 40.4 * t, F - 62, 42.6 * t, F - 62, 14); P('gem', 1, 52 * t, F - 96, 0, 0); P('goblet', 1, 68.5 * t, F - 22, 0, 0); P('coin', 4, 76 * t, F - 90, 79 * t, F - 90, 20); P('goblet', 1, 88 * t, F - 90, 0, 0); P('coin', 3, 101 * t, F - 80, 103 * t, F - 80, 14);
     P('gem', 1, 112 * t, 30 * t - 40, 0, 0); P('gem', 1, 118.8 * t, 28.4 * t - 40, 0, 0); P('coin', 3, 113.2 * t, 30 * t - 60, 114.6 * t, 29 * t - 84, 0); P('coin', 4, 137 * t, F - 20, 142 * t, F - 20); P('coin', 5, 151 * t, 27 * t - 24, 160 * t, 27 * t - 24); P('goblet', 1, 153.4 * t, 27 * t - 72, 0, 0); P('gem', 1, 158 * t, F - 20, 0, 0); P('coin', 3, 162.6 * t, F - 92, 165.8 * t, F - 92, 14); P('coin', 4, 170 * t, F - 20, 177 * t, F - 20);
     P('coin', 4, 187 * t, F - 84, 201 * t, F - 84); P('goblet', 1, 213.5 * t, F - 22, 0, 0); P('gem', 3, 217 * t, 31 * t - 24, 221 * t, 31 * t - 24); P('crown', 1, 224.4 * t, F - 86, 0, 0); P('gem', 2, 236 * t, 30 * t - 90, 238 * t, 31 * t - 70); P('goblet', 1, 242 * t, F - 22, 0, 0);
@@ -122,7 +122,7 @@ MODES.moonvault = {
     const targets = [...st.eyes.filter(e => !e.done), ...st.locks.filter(l => !l.done)]; for (const b of st.beams) if (b.hitM && b.on && b.pts.length > 2) { const [x0, y0] = b.pts[1], [x1, y1] = b.pts[2], l = Math.hypot(x1 - x0, y1 - y0) || 1; for (const e of b.lion ? [{ x: b.x, y: b.y }] : targets) see(off(x0, y0, (x1 - x0) / l, (y1 - y0) / l, e.x, e.y) * 0.5, -(p.face || 1)); } if (st.fan && st.fan.dir && st.fan.ref.length) for (const e of targets) if (e.kind === 'owl') see(off(st.fan.hx, st.fan.hy, st.fan.dir[0], st.fan.dir[1], e.x, e.y) * 0.5, -(p.face || 1)); return best;
   },
   lampAt(p, h) { const f = p.face || 1, a = -h.tilt * Math.PI / 180, y = p.y + p.h - (h.duck ? 9 : 17); return { x: vltCx(p) + f * 15, y, a: f > 0 ? a : Math.PI - a }; },
-  setMirror(st) { const p = G.players[1], h = st.hero[1], m = st.mir, f = p.face || 1, a = h.tilt * Math.PI / 180; m.on = h.hold && p.alive && h.caught <= 0 && !p.hide; m.nx = f * Math.cos(a); m.ny = -Math.sin(a); m.x = vltCx(p) + m.nx * VLT.mirror.off; m.y = p.y + 6 + m.ny * VLT.mirror.off; },
+  setMirror(st) { const p = G.players[1], h = st.hero[1], m = st.mir, f = p.face || 1, a = h.tilt * Math.PI / 180; m.on = h.hold && p.alive && h.caught <= 0 && !h.vase; m.nx = f * Math.cos(a); m.ny = -Math.sin(a); m.x = vltCx(p) + m.nx * VLT.mirror.off; m.y = p.y + 6 + m.ny * VLT.mirror.off; },
 
   rope(st, p, h, dt) {
     const i = p.input, R = VLT.rope, s = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (h.zapT > 0) { h.sv += Math.sin(st.clock * 30) * 30; } else h.sv += s * 760 * dt; h.sv += -h.sx * 7.5 * dt; h.sv *= Math.exp(-2.1 * dt); h.sx = clamp(h.sx + h.sv * dt, -R.swing, R.swing); if (Math.abs(h.sx) >= R.swing) h.sv *= -0.3; if (s) p.face = s;
@@ -223,6 +223,7 @@ MODES.moonvault = {
     if (x > 62.4 * t && x < 84 * t) { if (!st.doors.owl) Cam.show(61 * t, 14.6 * t, 34 * t * 1.03, 34 * t * 1.03 * H / W, 0.35); else f.zoom = 1.2; } else if (x > 85 * t && x < 108 * t) f.zoom = 1.18; else if (x > 121 * t && x < 183 * t) f.zoom = 1.2; else if (x > 183.6 * t && x < 211 * t) Cam.show(182.6 * t, 14.2 * t, 32.4 * t * 1.03, 32.4 * t * 1.03 * H / W, 0.35); else if (x > 211 * t) f.zoom = 1.12;
   },
   onKill(p) { const h = G.mst.hero[p.id]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: h.cp || 390, y: VLT.fl - PH - 6 }; },
+  pictures() { VLTA.pictures(G.mst); },
   backdrop() { return VLTA.backdrop(G.mst); }, back() { VLTA.back(G.mst); }, draw() { VLTA.draw(G.mst); }, drawTop() { VLTA.top(G.mst); }, hud() { VLTA.hud(G.mst); },
 };
 const vltFx = (k, o) => { if (typeof vltShow === 'function') vltShow(k, o); };

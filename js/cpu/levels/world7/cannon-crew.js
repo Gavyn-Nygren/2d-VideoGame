@@ -63,7 +63,7 @@
     // whatever flies at me
     const f = st.air.find(f => !f.back && Math.hypot(f.x + f.vx * 0.05 - cx(p), f.y + f.vy * 0.05 - p.y - 8) < 46); if (f && h.cd <= 0 && (f.kind !== 'bomb' || h.carry) && cpuFor(M, 'see', true, dt) > (1 - sk) * 0.2) out.act = tapAct(p); if (!f) M._for_see = 0;
     if (R && R.s === 'sit' && st.seat >= 0) { go(st, p, 250, 176, out); if (X > 232 && !out.act) out.act = tapAct(p); return out; }
-    if (st.seat < 0 && cpuFor(M, 'free', true, dt) > (info.partnerCpu ? 0.3 : 1.5)) { if (h.carry && st.gun.load.length < CANNON.cap) { go(st, p, CANNON.funnel, 176, out, 5); return out; } go(st, p, CANNON.seat - 14, 176, out); if (Math.abs(X - CANNON.seat) < 28 && !h.carry) out.act = tapAct(p); return out; } if (st.seat >= 0) M._for_free = 0;
+    if (st.seat < 0 && cpuFor(M, 'free', true, dt) > (info.partnerCpu ? 0.3 : 1.5)) { if (h.carry && st.gun.load.length < CANNON.cap) { go(st, p, CANNON.funnel, 176, out, 5); return out; } go(st, p, CANNON.seat - 14, 176, out); if (Math.abs(X - CANNON.seat) < 28) out.act = tapAct(p); return out; } if (st.seat >= 0) M._for_free = 0;
     const full = st.gun.load.length >= CANNON.cap, bomb = st.items.find(q => q.kind === 'bomb' && q.fuse > 1.6), it = bomb || st.items.find(q => q.kind !== 'bomb');
     if (st.phase === 'walk' && !h.carry) { const e = st.floats.find(f => !f.by && f.x - tr.x < 300 && f.x - tr.x > 40 && f.y > tr.y - 410); if (e) { const d = e.x - tr.x; go(st, p, clamp(d, 100, 182), tr.y - e.y > 268 ? 262 : 176, out); if (p.grounded && Math.abs(d - X) < 40 && p.y - e.y > 10) out.jump = tapJump(p); return out; } }
     if (h.carry) { if (full) { if (h.carry === 'bomb' && h.fuse < 1.4) { go(st, p, 20, 118, out); return out; } go(st, p, 214, 176, out, 5); if (cpuFor(M, 'full', true, dt) > 7) { cpuSay(p, 'Loaded! Fire!', 2); M._for_full = 0; } } else { M._for_full = 0; go(st, p, CANNON.funnel, 176, out, 4); } return out; }
@@ -72,5 +72,15 @@
     go(st, p, CANNON.pile, 118, out, 5); return out;
   }
 
-  cpuBrain('cannon', { think(M, p, o, dt, info) { const st = G.mst; if (!st.tor) return {}; const r = st.seat === p.id ? gun(st, M, p, dt, info) : deck(st, M, p, o, dt, info); return r; } });
+  // the partner stands in the way on the deck: over them in one jump
+  function past(M, p, o, out, dt) {
+    const tr = G.mst.tor, d = out.right ? 1 : out.left ? -1 : 0, q = M.over, X = cx(p) - tr.x;
+    if (q) { q.t += dt; if (p.grounded && q.t > 0.12 || q.t > 1) M.over = null; else { const more = (cx(p) - cx(o)) * q.d < 40; return { left: q.d < 0 && more, right: q.d > 0 && more, jump: p.grounded ? tapJump(p) : p.vy < 0, act: out.act }; } }
+    // (two who want past each other and hop at the same moment only bump: the next try waits a different while)
+    if (Math.abs(X - (M.hopX === undefined ? 1e9 : M.hopX)) > 70) M.hops = 0;
+    const by = (cx(o) - cx(p)) * d, went = Math.abs(X - (M.was === undefined ? X + 9 : M.was)); M.was = X;
+    if (cpuFor(M, 'block', d && p.grounded && !out.jump && o.alive && by > 0 && by < 32 && Math.abs(cannonFt(o) - cannonFt(p)) < 30 && went < 0.3, dt) > 0.25 + ((M.hops || 0) * (0.23 + p.id * 0.18)) % 0.8) { M._for_block = 0; M.hops = (M.hops || 0) + 1; M.hopX = X; M.over = { d, t: 0 }; out.jump = tapJump(p); } return out;
+  }
+
+  cpuBrain('cannon', { think(M, p, o, dt, info) { const st = G.mst; if (!st.tor) return {}; const r = st.seat === p.id ? gun(st, M, p, dt, info) : past(M, p, o, deck(st, M, p, o, dt, info), dt); return r; } });
 })();

@@ -103,7 +103,7 @@ const Terra = {
   sig(cx, cy, back) {
     if (back) return G.level.backSig || 1;
     const X0 = cx * this.CW, Y0 = cy * this.CH; let sig = 7;
-    for (let y = Y0 - 4; y <= Y0 + this.CH + 3; y++) for (let x = X0 - 2; x <= X0 + this.CW + 1; x++) sig = (Math.imul(sig, 33) + tile(x, y).charCodeAt(0)) | 0;
+    for (let y = Y0 - 4; y <= Y0 + this.CH + 3; y++) for (let x = X0 - 2; x <= X0 + this.CW + 1; x++) { const c = tile(x, y); sig = (Math.imul(sig, 33) + (c === '%' ? 46 : c.charCodeAt(0))) | 0; }   // ('%', a door the level paints itself, is air to the ground: it need not be painted again when it opens)
     return sig;
   },
   // is there anything at all to paint in a piece?
