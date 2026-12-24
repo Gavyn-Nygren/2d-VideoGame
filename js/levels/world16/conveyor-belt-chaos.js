@@ -15,7 +15,7 @@
    How it looks: conveyor-belt-art.js. Every global is prefixed cbelt / CBELT / CBART. */
 'use strict';
 
-const CBELT = { W: 27600, H: 2700, G: 1700, run: 275, jump: 790, reach: 620, most: 4, need: [12, 14, 14], gate: [2400, 4900, 6600], turbo: 6990, win: 12960, ride: 13480 };
+const CBELT = { W: 27600, H: 2700, G: 1700, run: 275, jump: 830, reach: 620, most: 4, need: [12, 14, 14], gate: [2400, 4900, 6600], turbo: 6990, win: 12960, ride: 13480 };
 const CBELT_ZONES = [{ k: 'sugar', x: 0, name: 'Sugar Hall' }, { k: 'oven', x: 2700, name: 'The Ovens' }, { k: 'tower', x: 5200, name: 'The Glass Tower' }, { k: 'turbo', x: 6950, name: 'Too Fast!' }, { k: 'roof', x: 13000, name: '' }];
 const cbeltZone = x => { let k = 0; for (let i = 0; i < CBELT_ZONES.length; i++) if (x >= CBELT_ZONES[i].x) k = i; return k; };
 const cbeltE = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -78,7 +78,7 @@ function cbeltCourse() {
 const cbeltOn = (st, s, x) => x >= s.x0 && x <= s.x1 && !(s.k === 'flap' && st.flap[s.f].u < 0.8);
 const cbeltY = (st, s, x) => (s.k === 'lift' ? st.lift[s.l].y : s.y0 + (s.y1 - s.y0) * clamp((x - s.x0) / (s.x1 - s.x0), 0, 1));
 function cbeltV(st, s) { // how fast a belt runs just now
-  if (s.k === 'lift') return 0; const w = st.pw; if (s.m) { const b = st.b; if (s.fast) return 262 * st.tv; let v = (s.flip === undefined ? 1 : st.dir[s.flip]) * (s.x0 > 5200 ? 112 : 82); if (st.full && (s.flip === undefined || st.dir[s.flip] === s.way)) v *= 2.3; void b; return v * w; }
+  if (s.k === 'lift') return 0; const w = st.pw; if (s.m) { const b = st.b; if (s.fast) return 262 * st.tv; let v = (s.flip === undefined ? 1 : st.dir[s.flip]) * (s.x0 > 5200 ? 112 : 82); if (st.full && b.on === s.id && (s.flip === undefined || st.dir[s.flip] === s.way)) v *= 2.1; return v * w; } // (faster only under a ball that is done: nobody can run against a fast belt)
   return s.fast ? 262 * st.tv : s.v * w;
 }
 
@@ -179,7 +179,7 @@ function cbeltUse(st, l, k) { // is there anything to pull here now? (c: whose l
   if (l.c !== undefined && l.c !== k) return false; const b = st.b; if (l.k === 'start') return st.pw <= 0; if (l.k === 'press') { const p = st.press[l.ref], x = st.C.P[l.ref].x; return p.hold < 1.2 && b.layer === 1 && b.x < x + 60; }
   if (l.k === 'flip') return st.dir[l.ref] !== [-1, 1][l.ref] && b.layer === 2 && b.y < [1450, 1080][l.ref]; if (l.k === 'lift') return st.lift[l.ref].s === 'full'; if (l.k === 'flap') return st.flap[l.ref].s === 'off' && b.layer === 3 && b.x > st.C.V[l.ref].x0 - 1500 && b.x < st.C.V[l.ref].x0; return false;
 }
-function cbeltLeverAt(st, q) { let best = null, bd = 46; for (const l of st.C.L) { const d = Math.abs(l.x - q.x); if (d < bd && Math.abs(l.y - q.y) < 60 && cbeltUse(st, l, q.k)) { bd = d; best = l; } } return best; }
+function cbeltLeverAt(st, q) { let best = null, bd = 62; for (const l of st.C.L) { const d = Math.abs(l.x - q.x); if (d < bd && (d < 46 || l.k === 'lift') && Math.abs(l.y - q.y) < 60 && cbeltUse(st, l, q.k)) { bd = d; best = l; } } return best; }
 function cbeltPull(st, q, l, dt) {
   const first = st.lv[l.id] === undefined || st.t - st.lv[l.id] > 0.25; st.lv[l.id] = st.t; if (first) { Sfx.play('cbeltLever', cbeltP(q.k)); FX.sparks(l.x, l.y - 40, 5, '#ffe08a'); }
   if (l.k === 'start') { st.pull[q.k] = Math.min(1, st.pull[q.k] + dt * 2.6); return; } if (l.k === 'lift') { st.lift[l.ref].on |= 1 << q.k; return; } q.cd = 0.3;
@@ -236,6 +236,8 @@ function cbeltBall(st, dt) {
     if (b.x >= s.x0 && b.x <= s.x1) { b.y = cbeltY(st, s, b.x) - b.R; } else { const n = C0.S.find(n => n.m && n.id !== s.id && n.k !== 'heap' && cbeltOn(st, n, b.x) && Math.abs(cbeltY(st, n, b.x) - b.y - b.R) < 14); if (n) { b.on = n.id; b.y = cbeltY(st, n, b.x) - b.R; } else { b.on = null; b.vy = Math.min(0, sl * b.vx * 0.4); b.fell = b.y; if (ride) b.air = true; } }
   } else {
     const y0 = b.y + b.R; b.vy += CBELT.G * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx / b.R * dt; const y1 = b.y + b.R; if (b.vy > 0) { let hit = null, hy = 1e9; for (const id of C0.B[Math.floor(b.x / 500)] || []) { const n = C0.S[id]; if (!n.m || !cbeltOn(st, n, b.x)) continue; const y = cbeltY(st, n, b.x); if (y0 <= y + 16 && y1 >= y - 1 && y < hy) { hy = y; hit = n; } }
+      if (!hit) { // it came down past the heap, against the wall of the next house (or under the line): bounced back up all the same
+        const n = C0.S.find(n => n.m && n.k !== 'heap' && (ride ? n.k === 'roof' : n.fast) && b.x >= n.x0 && b.x <= n.x1); if (n && y1 > cbeltY(st, n, b.x) + (ride ? 70 : 330)) { hit = C0.S.filter(h => h.k === 'heap' && h.x0 < b.x).sort((a, c) => c.x0 - a.x0)[0] || null; hy = y1; } }
       if (hit) { const v = b.vy; b.y = hy - b.R; b.vy = 0; b.both = 0; b.air = false;
         if (hit.k === 'heap') { st.bumps++; b.sqv = 8; Sfx.play('cbeltThud', 0.7); Sfx.play('cbeltBoing', 0.6); fxShake(0.3); FX.dust(b.x, hy, 0, 18, '#fff2f8'); FX.word(ride ? 'Boing!' : 'Crash!', b.x, b.y - b.R - 50, '#ffe0f0', 34); hit.hit = st.t; for (let i = 0; i < 6; i++) { const q = b.skin.pop(); if (q) fxAdd({ kind: 'shard', x: b.x, y: b.y - b.R * 0.5, vx: _fxR(-260, 260), vy: _fxR(-520, -220), life: 1, col: q.c ? '#5aa0ff' : '#ff9a3c', size: 8, grav: 900, rot: 0, vr: 6 }); } st.sweets = Math.max(0, st.sweets - 5); b.dirty = 1; b.s = 'fly'; const n = C0.S.find(n => n.m && n.k !== 'heap' && n.k !== 'flap' && hit.back >= n.x0 && hit.back <= n.x1 && (ride ? n.k === 'roof' : n.fast)); b.f = { x0: b.x, y0: b.y, x1: hit.back, y1: cbeltY(st, n, hit.back), top: 230, T: 0.95, t: 0, to: ride ? 'ride' : 'roll', spin: 9 }; if (ride) for (const q of st.q) if (q.s === 'ball') q.vh = 300; return; }
         b.on = hit.id; b.sqv += Math.min(8, v / 110); if (v > 260) { Sfx.play('cbeltThud', clamp(60 / b.R + 0.4, 0.5, 1.3)); fxShake(clamp(v / 4000, 0.06, 0.3)); FX.dust(b.x, hy, 0, 9, '#ffe9f2'); } if (ride) b.vx += (hit.y1 - hit.y0) / (hit.x1 - hit.x0) * v * 0.12; } }
@@ -250,7 +252,7 @@ function cbeltTick(st, dt) {
   // the big switch: both at once
   if (st.pw <= 0) { if (st.pull[0] >= 1 && st.pull[1] >= 1) { st.pw = 0.001; Sfx.play('cbeltStart'); fxShake(0.2); hitStop(0.05); FX.word('Off we go!', 420, 1190, '#fff2a8', 36); st.ev.on = st.t; for (const q of st.q) q.joy = 1; } else for (const k of [0, 1]) if (st.t - (st.lv[k] || -9) > 0.05) st.pull[k] = Math.max(0, st.pull[k] - dt * 0.9); } else st.pw = Math.min(1, st.pw + dt * 0.8);
   if (st.ev.name) { const z = CBELT_ZONES[st.ev.name]; if (z && b.x > z.x - (st.ev.name === 2 ? 0 : 40)) { HUD.chapter(z.name); st.ev.name = 0; } }
-  for (const l of st.lift) { if (l.s === 'full') { if (l.on === 3) { l.y -= 185 * dt; if (Math.floor(l.y / 24) !== Math.floor((l.y + 185 * dt) / 24)) Sfx.play('cbeltLift'); if (l.y <= l.hi) { l.y = l.hi; l.s = 'top'; Sfx.play('cbeltDing'); FX.word('Top floor!', b.x, b.y - b.R - 40, '#fff2c8', 27); } } l.was = l.on; l.on = 0; } }
+  for (const l of st.lift) { if (l.s === 'full') { const up = l.on === 3 ? 185 : l.on ? 24 : 0; /* (one alone winds it up too, only very slowly) */ if (up) { l.y -= up * dt; if (Math.floor(l.y / 24) !== Math.floor((l.y + up * dt) / 24)) Sfx.play('cbeltLift'); if (l.y <= l.hi) { l.y = l.hi; l.s = 'top'; Sfx.play('cbeltDing'); FX.word('Top floor!', b.x, b.y - b.R - 40, '#fff2c8', 27); } } l.was = l.on; l.on = 0; } }
   // the runaway line
   if (b.layer === 3 && b.s !== 'ride' && b.s !== 'leap' && b.s !== 'done') {
     if (!st.ev.turbo && b.x > 7000) { st.ev.turbo = st.t; cbeltSay(st, 'We are late! Faster, FASTER!', 2.2); HUD.chapter('Too Fast!'); } const e = st.ev.turbo ? st.t - st.ev.turbo : 0; if (e > 1.3 && !st.ev.snap) { st.ev.snap = 1; Sfx.play('cbeltSnap'); Sfx.play('cbeltAlarm'); fxShake(0.35); cbeltSay(st, 'Oh. The lever came off.', 2.6); Lumen.flash('#ff5a4a', 0.3); if (typeof Music !== 'undefined') Music.cue({ rate: 1.2 }); } if (e > 1.3) st.tv = Math.min(1, st.tv + dt * 0.7);
