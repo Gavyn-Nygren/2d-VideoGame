@@ -211,8 +211,8 @@
   function over(st, r, mate) { const R = roofAt(st.c, mate.x) || st.c.b.find(b => mate.x > b.x0 - 14 && mate.x < b.x1 + 14); if (R) { r.rx1 = clamp(mate.x - 30, R.x0 + 20, R.x1 - 20); r.ry1 = R.top; } }
   // the two stand on different sides of a wide street (somebody fell back in): the web line fetches the one behind
   function apart(st, dt) {
-    const [A, B] = st.run[0].x < st.run[1].x ? st.run : [st.run[1], st.run[0]], ok = r => r.st === 'run' && r.grounded;
-    const far = !st.swing && !st.fly && ok(A) && ok(B) && st.c.gaps.some(g => g.wide && A.x <= g.a + 12 && B.x >= g.b - 12);
+    const [A, B] = st.run[0].x < st.run[1].x ? st.run : [st.run[1], st.run[0]], ok = r => (r.st === 'run' || r.st === 'aim') && r.grounded;   // (also while the web-slinger already holds a line for a partner who can't come)
+    const far = !(st.swing && st.swing.state !== 'ready') && !st.fly && ok(A) && ok(B) && st.c.gaps.some(g => g.wide && A.x <= g.a + 12 && B.x >= g.b - 12);
     st.apart = far ? (st.apart || 0) + dt : 0; if (st.apart < 1.2) return;
     st.apart = 0; A.st = 'rescue'; A.rt = 0; A.rx0 = A.x; A.ry0 = A.y; A.rx1 = A.x; A.ry1 = A.y; A.vx = 0; A.vy = 0; A.inv = false; over(st, A, B);
     Sfx.play('roofchaseThwip'); K.pop(st, A.x, A.y - 80, A.job === 'web' ? 'Thwip! Wait for me!' : 'Thwip! Got you!', K.PCOL[st.web], 24);

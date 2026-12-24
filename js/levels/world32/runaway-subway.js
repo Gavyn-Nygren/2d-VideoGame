@@ -95,7 +95,7 @@
     if (st.state !== 'push' && st.state !== 'end') for (const r of st.run) runner(st, r, dt, live);
     if (st.state === 'push') pushStep(st, dt);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { if (st.state === 'go') { beamStep(st, dt); hazards(st); leash(st); } tokens(st); }
+    if (live) { if (st.state === 'go') { beamStep(st, dt); hazards(st); leash(st, dt); } tokens(st); }
     if (st.state === 'burn') burnStep(st, dt);
     if (st.state === 'end') endStep(st, dt);
     if (st.flying) { const f = st.flying; f.t += dt; f.vy += 1400 * dt; f.x += (f.vx - st.v) * dt; f.y += f.vy * dt; f.r += dt * 5; if (f.t > 1.4) st.flying = null; }
@@ -290,9 +290,10 @@
       }
     }
   }
-  function leash(st) {
+  // (whoever is far ahead comes to a stop; nobody is pulled back)
+  function leash(st, dt) {
     const [a, b] = st.run, front = a.x > b.x ? a : b, back = front === a ? b : a;
-    if (front.x - back.x > S.leash) { front.x = back.x + S.leash; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
+    if (front.x - back.x > S.leash) { front.x -= Math.max(0, front.vx) * dt; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
   }
   // the brakes burn out: SNAP! and the train races on (the end of parts 1 and 2; the leap and the push begin with it too)
   function burnout(st, dt, v) {
