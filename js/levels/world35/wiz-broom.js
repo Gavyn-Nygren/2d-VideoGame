@@ -39,7 +39,7 @@ const WIZBROOM = {
   len: 6800, gap: 800, start: 500,  // a stretch's length, the platform stretch after it, where stretch 1 starts
   ceil: 84,
   box: { x0: -58, x1: 48, top: 46, bot: 8 },   // the broom and riders' hit box around (x, y) (y is the stick)
-  kick: { dv: 55, live: 0.9, vMax: 265, dragLive: 0.55, dragDead: 120, droop: 70, lift: 130 },
+  kick: { dv: 55, slow: 1.9, live: 0.9, vMax: 265, dragLive: 0.55, dragDead: 120, droop: 70, lift: 130 },
   hotN: 5, hotT: 1.2,
   steer: { up: -155, down: 175, k: 5, droopV: 95, bob: 3 },
   swat: { r: 130, rest: 0.5 },
@@ -160,7 +160,8 @@ function wizBroomKick(st, p) {
     wizHint(st, p.id, 'Too fast! A steady beat: ' + wizKey(p.id, 'act'), { cpu: 'Oops, too fast!' });
     return;
   }
-  ph.v = Math.min(K.vMax, ph.v + K.dv); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
+  // (a slower beat kicks harder: one kick a second flies nearly as fast as two)
+  ph.v = Math.min(K.vMax, ph.v + K.dv * clamp(ph.sinceKick / 0.5, 1, K.slow)); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
   if (ph.grounded) { ph.grounded = false; ph.vy = -K.lift; }
   Sfx.play('wizBroomKick', p.id);
 }

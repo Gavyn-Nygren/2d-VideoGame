@@ -147,7 +147,7 @@ function wizFFFrost(st, p, press) {
   if (!press) { if (any) Sfx.play('wizFFIce'); return; }
   for (const pc of ph.pieces) {
     if (pc.plant && Math.abs(pc.plant.x - cx) < 90) { pc.plant.frozen = K.plantT; pc.plant.mouth = 0; any = true; wizPop(st, pc.plant.x, F - 80, 'Frozen shut!', '#dff4ff', 14); }
-    if (pc.fire) pc.fire.out.forEach((o, k) => { const tx = pc.fire.x0 + (k + 0.5) * K.tile; if (!o && Math.abs(tx - (cx + f * 24)) < 46) { pc.fire.out[k] = true; any = true; puff(tx, F - 10, 6, 'rgba(220,240,255,0.9)'); } });
+    if (pc.fire) pc.fire.out.forEach((o, k) => { const tx = pc.fire.x0 + (k + 0.5) * K.tile; if (!o && (Math.abs(tx - (cx + f * 24)) < 46 || Math.abs(tx - cx) < 62)) { pc.fire.out[k] = true; any = true; puff(tx, F - 10, 6, 'rgba(220,240,255,0.9)'); } });
     if (pc.geyser && Math.abs(pc.geyser.x - cx) < 90 && p.y + p.h > F - 10) {
       const g = pc.geyser; g.ice = Math.max(WIZFF.pillar, wizFFIceLife(st)); any = true;   // (a pillar lasts long enough for both to climb with careful jumps)
       // (anyone standing in the spout rides the new pillar up)
@@ -421,7 +421,7 @@ function wizFFPlan(st) {
       // FLAME left behind (the ice melted under them, or they lagged): FROST comes back for them, laying ice that way
       // (or the ice between them is melting and FLAME won't step on it)
       const ti = Math.floor((lcx + 20 - o.x0) / WIZFF.tile), weak = ti >= 0 && ti < o.n && o.ice[ti] <= 1.2;
-      if (lcx < o.x1 + 4 && fl.grounded && (Math.abs(fcx - lcx) > 110 || (weak && fcx - lcx > 60))) A = { why: 'bridge', x: lcx + (fcx > lcx ? 44 : -44), hold: true, back: true };
+      if (fcx > o.x0 - 10 && lcx < o.x1 + 4 && fl.grounded && (Math.abs(fcx - lcx) > 110 || (weak && fcx - lcx > 60))) A = { why: 'bridge', x: lcx + (fcx > lcx ? 44 : -44), hold: true, back: true };
       // Old Gulper close behind: FLAME turns round and singes his nose
       const g = ph.gulp;
       if (g && (g.mode === 'swim' || g.mode === 'wind') && lcx - g.x < 150 && lcx > g.x && wizFFPoolAt(ph, lcx)) B = { why: 'ward', x: lcx, face: -1, hold: true };

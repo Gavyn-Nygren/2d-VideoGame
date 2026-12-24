@@ -13,7 +13,7 @@
 function wizGlowBrainLight(bst, p, out, S, P) {
   const ph = S.ph, cx = p.x + p.w / 2;
   if (P.tap && wizBrainLate(bst, 'flash', true, 0.15)) out.act = 'tap';
-  if (P.hold === 'up') out.jump = true;
+  if (P.hold === 'up') out.jump = out.held = true;
   const dx = P.x - cx;
   if (Math.abs(dx) > 8) { if (dx > 0) out.right = true; else out.left = true; }
   // no dithering: turning round takes a moment (the plan's spot can hop between "on to the pit" and "back to the finder"
@@ -42,7 +42,15 @@ function wizGlowBrainFind(bst, p, out, S, P) {
   // a shadow coming for us at the rim: into the bright middle
   const R = wizGlowR(ph);
   const danger = ph.shadows.some(s => !s.dead && Math.abs(s.x - cx) < 140 && Math.hypot(cx - c.x, p.y + p.h / 2 - c.y) > R * 0.6);
-  if (danger && Math.abs(c.x - cx) > 10 && !(P.pit && cx > P.pit.x1)) { if (c.x > cx) out.right = true; else out.left = true; return out; }
+  // (and stays there for a second, or it would step in and out at the rim; after 5 s of that it goes on all the same)
+  bst.flee = (bst.flee || 0) - DT; bst.brave = (bst.brave || 0) - DT;
+  if (danger && bst.brave <= 0 && !(P.pit && cx > P.pit.x1)) { bst.flee = 1; wizBrainSay(bst, p, 'flash', 'A shadow! Flash it away!', 9); }
+  if (bst.flee > 0) {
+    if ((bst.fled = (bst.fled || 0) + DT) > 5) { bst.fled = 0; bst.flee = 0; bst.brave = 4; }
+    if (Math.abs(c.x - cx) > 16) { if (c.x > cx) out.right = true; else out.left = true; }
+    return out;
+  }
+  bst.fled = Math.max(0, (bst.fled || 0) - DT * 0.5);
   let tx = P.x, jump = false, air = null;
   if (P.lever && !P.lever.pulled) {
     const lv = P.lever;
@@ -65,7 +73,10 @@ function wizGlowBrainFind(bst, p, out, S, P) {
     }
   } else if (P.why === 'walk') tx = P.x;
   // a jump needs the light: in the dark, creep back toward it first
-  if (jump && !lit) { jump = false; tx = c.x; }
+  // (and wait there a moment before trying again, or it would step to and fro on the rim while the LIGHT stands still)
+  bst.dark = (bst.dark || 0) - DT;
+  if (jump && !lit) { bst.dark = 1.4; wizBrainSay(bst, p, 'dark', 'I can\'t see! Bring the light a bit closer.', 9); }
+  if (bst.dark > 0) { jump = false; tx = c.x + clamp(cx - c.x, -R * 0.6, R * 0.6); }
   // don't wander out of the light ahead of the LIGHT (stay within reach), except to cross or reach the lever
   const dx = tx - cx;
   if (Math.abs(dx) > 6) { if (dx > 0) out.right = true; else out.left = true; }

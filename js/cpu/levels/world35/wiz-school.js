@@ -42,13 +42,19 @@ function wizBrainSay(bst, p, key, text, again = 12) {
   s[key] = G.time; cpuSay(p, text, 2);
 }
 const wizBrainSeek = (out, p, x, dead = 4) => cpuSeek(out, p, x, dead);
-// pushing into something without moving: hop
+// pushing into something without moving: hop. (Three hops on the same spot without getting past it: a rest of 2 s, nobody bounces for ever)
 function wizBrainHop(bst, out, p) {
   const was = bst._hopX;
   bst._hopX = p.x;
   if ((bst._hopHold = (bst._hopHold || 0) - DT) > 0) { out.jump = true; return out; }   // (held: a full jump)
-  if ((out.left || out.right) && p.grounded && was != null && Math.abs(p.x - was) < 0.2) { bst._hopT = (bst._hopT || 0) + DT; if (bst._hopT > 0.1) { out.jump = true; bst._hopHold = 0.3; bst._hopT = 0; } }
-  else bst._hopT = 0;
+  if ((bst._hopRest = (bst._hopRest || 0) - DT) > 0) return out;
+  if ((out.left || out.right) && p.grounded && was != null && Math.abs(p.x - was) < 0.2) {
+    bst._hopT = (bst._hopT || 0) + DT;
+    if (bst._hopT > 0.1) {
+      out.jump = true; bst._hopHold = 0.3; bst._hopT = 0;
+      if (Math.abs(p.x - (bst._hopAt == null ? 1e9 : bst._hopAt)) < 8) { if (++bst._hopN >= 3) { bst._hopRest = 2; bst._hopN = 0; } } else { bst._hopAt = p.x; bst._hopN = 1; }
+    }
+  } else bst._hopT = 0;
   return out;
 }
 // true once every `every` s (call it every step)
@@ -126,6 +132,9 @@ cpuBrain('wizschool', {
       if (bst.sub.nav) bst.sub.nav = null;
       return {};
     }
+    // a jump key held down on the ground does nothing (its press was eaten): let go for a moment and press again
+    // (`held`: classes where holding it is the job, such as raising the wand)
+    if (out.jump === true && !out.held && p.grounded) { if ((bst.downT = (bst.downT || 0) + dt) > 0.4) { out.jump = false; if (bst.downT > 0.5) bst.downT = 0; } } else bst.downT = 0;
     return out;
   },
 });

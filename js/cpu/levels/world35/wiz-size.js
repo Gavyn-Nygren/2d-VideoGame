@@ -33,7 +33,7 @@ function wizSizeBrainZap(bst, p, out, S, P) {
 function wizSizeBrainSiz(bst, p, out, S, P) {
   const ph = S.ph;
   if (P.why === 'shove') { out.right = true; return out; }
-  if (P.up) { out.up = out.jump = true; return out; }
+  if (P.up) { out.up = out.jump = out.held = true; return out; }
   wizSizeBrainGo(out, p, P.x, P.why === 'lever' ? 12 : ph.size === 'tiny' ? 5 : 6);
   if (P.tiptoe) out.down = true;
   if (P.tap === 'act' && wizBrainTap(bst, 'act', 0.5)) out.act = 'tap';

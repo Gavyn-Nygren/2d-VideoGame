@@ -54,8 +54,8 @@ const WIZLIFT_FLOORS = [
   { name: 'The Arch', ledges: [[600, 950, 252], [600, 950, 330]], sw: [790, 330], books: [[330, 130, 32], [300, 300, 30], [420, 200, 28], [620, 290, 30], [760, 280, 28], [720, 400, 30], [380, 60, 26]] },
   { name: 'The Chandelier', ledges: [[640, 780, 160], [600, 780, 330]], sw: [740, 330], books: [[310, 120, 30], [500, 160, 32], [300, 320, 30], [440, 280, 28], [700, 240, 28], [560, 340, 26], [360, 220, 30]] },
   { name: 'Two Slabs', ledges: [[820, 950, 200], [800, 950, 340]], sw: [900, 340], books: [[320, 110, 30], [430, 160, 30], [660, 280, 30], [720, 340, 28], [880, 270, 28], [380, 60, 26], [650, 200, 28]] },
-  { name: 'Sliding Ladders', ledges: [[820, 950, 160], [800, 950, 330]], sw: [900, 330], books: [[650, 90, 30], [700, 190, 30], [640, 300, 30], [770, 250, 28], [880, 90, 28], [720, 350, 26], [880, 230, 26]] },
-  { name: 'The Book Flock', ledges: [[820, 950, 170], [800, 950, 330]], sw: [900, 330], books: [[660, 120, 34], [720, 200, 34], [650, 280, 32], [760, 330, 30], [880, 240, 28], [700, 60, 30], [880, 110, 28]] },
+  { name: 'Sliding Ladders', ledges: [[820, 950, 160], [800, 950, 330]], sw: [900, 330], books: [[650, 90, 30], [700, 190, 30], [640, 300, 30], [770, 250, 28], [804, 96, 26], [720, 350, 26], [880, 230, 26]] },
+  { name: 'The Book Flock', ledges: [[820, 950, 170], [800, 950, 330]], sw: [900, 330], books: [[660, 120, 34], [720, 200, 34], [650, 280, 32], [760, 330, 30], [880, 240, 28], [700, 60, 30], [800, 116, 26]] },
 ];
 const WIZLIFT_BOOKS = ['#d9485a', '#3c78d8', '#e0a43c', '#4aa86a', '#9a5ac9'];
 
@@ -193,6 +193,8 @@ function wizLiftStep(st, dt) {
   // --- safe spots and falls ---
   for (const p of [lf, rd]) {
     const k = p.id === ph.lift ? 0 : 1;
+    // a lifter who wandered down the last stairs would have to lift from too far below: the books carry them back up to their balcony
+    if (k === 0 && p.grounded && p.y + p.h > wizLiftBase(ph.floor) + 60) { ph.safe[0] = { x: 70, y: wizLiftBase(ph.floor) }; ph.stand[0] = ph.safe[0].y; wizLiftFell(st, p, 0); wizHint(st, p.id, 'Your place is up here, on the balcony!', { cpu: 'Oops, wrong way!', life: 2.4 }); continue; }
     // a rider who dropped onto the stairs below this floor can't jump back up past the balcony rail: back onto the slab
     if (k === 1 && p.grounded && p.ground && p.ground.kind === 'step' && p.ground.floor < ph.floor) { ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); continue; }
     if (p.grounded && p.ground && !p.ground.slab && p.ground.kind !== 'arch' && p.ground.kind !== 'railing') { const g = p.ground; ph.safe[k] = { x: clamp(p.x + p.w / 2, g.x0 + 16, g.x1 - 16), y: g.y0 }; }

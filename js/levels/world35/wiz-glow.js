@@ -193,6 +193,7 @@ function wizGlowLightsOut(st, p) {
   const x = ph.post.x;
   G.players.forEach(q => { Object.assign(q, { x: x + (q.id === ph.light ? 0 : 50) - q.w / 2, y: WIZGLOW.floor - q.h, vx: 0, vy: -200, grounded: false }); ph.grabT[q.id] = 0; ph.grabs[q.id] = []; });
   ph.shadows = []; ph.moths = []; ph.big.on = false;
+  wizGlowCam(st, 1);   // (the picture goes with them at once: gliding there, its edge would sweep them along to the very start)
   puff(x, WIZGLOW.floor - 30, 10, 'rgba(255,240,200,0.8)');
 }
 function wizGlowStep(st, dt) {

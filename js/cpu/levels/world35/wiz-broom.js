@@ -18,7 +18,7 @@ function wizBroomBrainSteer(bst, p, out, S) {
   // a gust: lean against it early
   for (const o of ph.items) if (o.kind === 'gust' && o.x - o.w / 2 - ph.x < 120 && o.x + o.w / 2 > ph.x) want -= o.dir * 30;
   const dy = ph.y + ph.vy * 0.55 - want, dir = wizBrainLate(bst, 'dir', dy > 10 ? -1 : dy < -10 ? 1 : 0, 0.12);
-  if (dir < 0) out.jump = true; else if (dir > 0) out.down = true;
+  if (dir < 0) out.jump = out.held = true; else if (dir > 0) out.down = true;
   if (P.tap && wizBrainLate(bst, 'swat', true, 0.1)) out.act = 'tap';
   // what the kicker (the person) should do
   if (ph.live <= 0 && ph.v < WIZBROOM.kick.droop + 30) wizBrainSay(bst, p, 'kick', 'Kick! Nice and steady.', 8);

@@ -159,6 +159,7 @@ function wizSizePlan(st) {
   if (pc.kind === 'web') zx = pc.plank.off ? Math.min(Math.max(zx, pc.web.x0 - 120), pc.web.x0 - 70) : Math.max(zx, pc.web.x1 + 30);
   if (pc.kind === 'flip') zx = wizSizeUp(ph) ? pc.to.x + 40 : pc.low;
   if (pc.kind === 'junk') zx = ph.carry ? zcx : (ph.size === 'giant' ? Math.min(scx - 34, pc.pit.x0 - 20) : Math.min(zx, pc.pit.x0 - 40));
+  const end = ph.solids.find(r => r.kind === 'bookend' && !r.off); if (end && zcx > end.x1) zx = Math.max(zx, end.x1 + z.w / 2 + 3);   // (not into the book end that has shut behind them)
   if (pc.kind === 'bunny') zx = clamp(b.size < 3 && b.mode !== 'run' && !held ? b.x + Math.sign(b.x - scx) * 100 : scx - 110, pc.x0 + 30, pc.x1 - 40);   // (a small one: from the other side)
   if (pc.kind === 'door') zx = pc.x - 20;
   out[ph.zap] = { why, tap, need: what, hold, x: zx };

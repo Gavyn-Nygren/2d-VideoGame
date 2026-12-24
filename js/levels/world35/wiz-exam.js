@@ -77,7 +77,7 @@ const WIZEXAM = {
   floor: 430, ceil: 44, gate0: 600,
   intro: 4.4,
   blot: { start: 140, far: 700, near: 350, close: 220, fast: 230, mid: 70, slow: 10, creep: 4, back: 650, gold: 0.4, goldT: 20 },
-  goldAt: 2,
+  goldAt: 2, stuckT: 60,
   bellEvery: 6.5,
   hall: { w: 1100, front: 800, camMax: 140, circle: 200, circleR: 46 },
   eye: { x: 840, y: 330, r: 34 },
@@ -669,7 +669,8 @@ const WIZEX_DOOR = {
     }
   },
   plan(st, g, A, B) {
-    const onLand = p => p.grounded && p.ground === g.land, [, P1, P2] = g.plates, ax = wizExCx(A), bx = wizExCx(B), stand = g.x + 400;
+    const onLand = p => (p.grounded ? p.ground === g.land : wizExCx(p) > g.land.x0 && wizExCx(p) < g.land.x1 && wizExFeet(p) < g.land.y0 + 4), [, P1, P2] = g.plates,   // (in the middle of a hop counts too)
+      ax = wizExCx(A), bx = wizExCx(B), stand = g.x + 400;
     if (g.roped) {
       const PA = onLand(A) || ax > g.land.x1 ? { why: 'go', x: g.x + g.w + 20 } : this.onLadder(g, A) ? { why: 'climb', x: g.ladder, up: true, say: 'Climb the ladder: ' + wizExKey(A.id, 'up') } : { why: 'ladder', x: g.ladder, dead: 4, say: 'Climb the ladder: ' + wizExKey(A.id, 'up') };
       const PB = onLand(A) || ax > g.land.x1 ? { why: 'go', x: g.x + g.w + 56 } : { why: 'wait', x: g.land.x1 - 30 };
@@ -977,8 +978,9 @@ function wizExMissed(st) {
   else if (n >= WIZEXAM.goldAt + 2 && n % 2 === 0) ph.gold = WIZEXAM.blot.goldT;
   g.miss = n;
   // (a gate that keeps going wrong: the Blot gets stuck in the doorway behind it, so nobody loops here for ever)
-  if (n >= WIZEXAM.goldAt + 1 && !g.stuck) { g.stuck = true; wizHelp(st, 'The Blot is stuck in the doorway! Take your time at this gate.'); }
+  if (n >= WIZEXAM.goldAt + 1) wizExStuck(st, g);
 }
+function wizExStuck(st, g) { if (g.stuck) return; g.stuck = true; wizHelp(st, 'The Blot is stuck in the doorway! Take your time at this gate.'); }
 function wizExStep(st, dt) {
   const ph = st.ph, K = WIZEXAM, F = K.floor, ps = G.players;
   ph.t += dt; ph.modeT += dt; ph.gold = Math.max(0, ph.gold - dt); ph.gulp = Math.max(0, ph.gulp - dt); ph.roar = Math.max(0, ph.roar - dt);
@@ -1039,6 +1041,8 @@ function wizExFlood(st, dt) {
   let v = g.kind.pace && rear > g.x + 40 ? g.kind.pace(g, gap) : gap > Bk.far ? Bk.fast : gap > Bk.near ? Bk.mid : gap > Bk.close ? Bk.slow : Bk.creep;
   if (ph.gold > 0 && v > 0) v *= Bk.gold;
   ph.blot += v * dt;
+  // (and for a pair that takes its time: a minute at one gate)
+  if (rear > g.x - 60 && (g.t = (g.t || 0) + dt) > K.stuckT && g.kind !== WIZEX_DASH && g.kind !== WIZEX_BROOM) wizExStuck(st, g);
   if (g && g.stuck) ph.blot = Math.min(ph.blot, g.x - 260);
   if (ph.gulp <= 0 && ps.some(p => p.x < ph.blot + 10)) wizExGloop(st, 'GLOOP!');
   // the school bell clangs, and it roars now and then
