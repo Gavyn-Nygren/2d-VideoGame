@@ -11,16 +11,6 @@
 'use strict';
 
 Object.assign(FARM, {
-  // ---------- OLD helpers (go once every file of this world is redrawn)
-  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((m, i) => g.addColorStop(i / (s.length - 1), m)); return g; },
-  rg(c, x, y, r, ...s) { const g = c.createRadialGradient(x, y, r * 0.05, x, y, r); s.forEach((m, i) => g.addColorStop(i / (s.length - 1), m)); return g; },
-  shape(c, f, fill, edge, w = 3) { f(); c.lineJoin = 'round'; c.lineCap = 'round'; if (edge) { c.strokeStyle = edge; c.lineWidth = w * 2; c.stroke(); } c.fillStyle = fill; c.fill(); },
-  ink(m) { return Brush.dark(m, 0.62); },
-  el(c, x, y, a, b, r = 0) { c.beginPath(); c.ellipse(x, y, a, b, r, 0, 6.3); },
-  eye(c, x, y, r, mood, dx = 0.3) {
-    c.fillStyle = '#2a1830'; circleOn(c, x, y, r * 1.24); c.fill(); if (mood === 'shut' || mood === 'happy') { c.fillStyle = '#ffffff'; circleOn(c, x, y, r * 0.01); c.fill(); }
-    c.fillStyle = '#ffffff'; circleOn(c, x, y, r); c.fill(); const k = mood === 'wow' || mood === 'scared' ? 0.42 : 0.58; c.fillStyle = '#2a1830'; circleOn(c, x + r * dx, y + r * 0.08, r * k); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, x + r * (dx + 0.18), y - r * 0.18, r * 0.2); c.fill();
-  },
   // ---------- hay, fruit, plants
   STRAW: ['#7a5424', '#a87a36', '#cda052', '#e3c078', '#f3dca0'],
   bale(c, s, seed = 1) {
