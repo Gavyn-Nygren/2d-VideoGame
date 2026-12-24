@@ -119,8 +119,9 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
     }
     if (st.spell > 0 && S.tail) {
       const a = where(A), h = where(H), d = a && h ? a.x - h.x : 0;
-      want.left = d < -14;
-      want.right = d > 14;
+      const near = code === '14-2' && human === 0 ? 130 : 14; // (he hangs under her own bird there: then she hovers)
+      want.left = d < -near;
+      want.right = d > near;
       if (!(st.wall > 0.35) && code !== '14-2') want.jump = !!a && !!h && Math.abs(d) < 60 && a.y < h.y - 40;
     }
     if (st.spell > 0 && S.chaos) {
