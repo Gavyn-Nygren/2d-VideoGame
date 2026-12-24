@@ -44,6 +44,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
   const around = () => { const cx = Math.floor((A.x + 11) / 30), cy = Math.floor((A.y + 25) / 30), out = []; for (let y = cy - 6; y <= cy + 4; y++) { let r = ''; for (let x = cx - 9; x <= cx + 9; x++) { const c = M.cellAt(x, y), hh = Math.floor((H.x + 11) / 30) === x && Math.floor((H.y + 25) / 30) === y; r += x === cx && y === cy ? 'A' : hh ? 'H' : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : ' '; } out.push('         ' + String(y).padStart(2) + ' ' + r); } return out.join('\n') + `\n         (first column ${cx - 9})`; };
   let now = performance.now() + 1e6, t = 0, last = 0, flips = [], dir0 = 0, twitch = 0, trembles = 0, lostT = 0, stillT = 0, ax = 0, ay = 0, wv = 0, wt0 = 0, wall0 = performance.now(), slowest = 0, inside = [0, 0], sig = '', sigT = 0;
   if (from) { const st = G.mst; st.wave = from; st.buildT = 60; st.coins = from * 22; st.res = { dirt: 30, wood: 40, stone: 30, iron: 8 }; }
+  let heart0 = G.mst.heart; const hurt = [], broke = [], lasts = []; let ver0 = -1, nb0 = 0;
   const own = { n: 0, w: {}, x: 720, goal: null };
   // the ones with a mind of their own: a thought every 0.2 to 0.8 s
   const mind = () => {
@@ -98,6 +99,9 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
       const q = cell(Math.floor((p.x + 11) / 30), Math.floor((p.y + 13) / 30)); inside[p.id] = q ? inside[p.id] + 1 / 60 : 0; if (inside[p.id] > 0.5 && inside[p.id] < 0.52) bug(`${p === H ? 'the person' : 'the computer'} is inside a block at ${t.toFixed(0)} s`);
     }
     if (m.phase === 'wave' && m.wave !== wv) { wv = m.wave; wt0 = t; } if (m.phase === 'wave' && !m.idle && t - wt0 > 240) { bug(`wave ${wv} goes on for ever: ${m.zs.map(z => `${z.kind}@${z.cx},${z.cy} ${z.act ? z.act.type : z.st}`).slice(0, 4).join(' ')}`); break; } if (m.idle) wt0 += 1 / 60;
+    if (m.heart < heart0) hurt[m.wave - 1] = (hurt[m.wave - 1] || 0) + heart0 - m.heart; heart0 = m.heart;
+    if (m.ver !== ver0) { ver0 = m.ver; const nb = m.cell.reduce((q, c) => q + (c && c.by >= 0 ? 1 : 0), 0); if (nb < nb0 && m.phase === 'wave') broke[m.wave - 1] = (broke[m.wave - 1] || 0) + nb0 - nb; nb0 = nb; }
+    if (m.phase === 'wave') lasts[m.wave - 1] = t - wt0;
     if (m.phase === 'build' && waves.length < m.wave - 1) waves.push(Math.round(m.heart));
     { const S = CPU.st[A.id], e = S.nav && S.nav.cur; if (n % 5 === 0) { ring.push(`${t.toFixed(2)} ${(A.x + 11).toFixed(0)},${(A.y + 26).toFixed(0)} v ${Math.round(A.vx)},${Math.round(A.vy)}${A.grounded ? '' : ' air'} ${['left', 'right', 'jump', 'down', 'act'].map(k => (A.input[k] ? k[0] : '.')).join('')} ${S.job ? S.job.key + '@' + S.job.tx + ',' + S.job.ty : '-'}${S.climb ? ' climb' + S.climb.tx + ',' + S.climb.ty : ''}${S.air ? ' air' : ''} ${S.nav ? S.nav.status : ''} ${e && S.g && S.g.cells[e.to] ? e.kind + '>' + S.g.cells[e.to].tx + ',' + S.g.cells[e.to].ty : ''}`); if (ring.length > 26) ring.shift(); } }
     // the computer: trembling (many turns in one spot), cut off from its fort, or standing about with something to do
@@ -115,7 +119,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
   if (ended && overlay.hidden) bug('no result card'); if (!ended && !bugs.length) bug(`not finished after ${max} s, wave ${m.wave}`); for (const e of CPU.errs) bug('brain error ' + e);
   if (every) pics.push(canvas.toDataURL('image/jpeg', 0.85));
   const map = []; for (let y = 3; y < 24; y++) { let r = ''; for (let x = 0; x < 48; x++) { const c = M.cellAt(x, y), q = G.players.find(p => Math.floor((p.x + 11) / 30) === x && Math.floor((p.y + 25) / 30) === y); r += q ? (q === H ? 'H' : 'A') : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : ' '; } map.push(String(y).padStart(2) + ' ' + r); }
-  return { bugs, said: [...new Set(said)], log, pics, map, time: t, waves: m.stats.waves, heart: waves, downs: m.stats.downs.slice(), built: m.stats.built.slice(), shots: m.stats.shots.slice(), downed: m.stats.downed.slice(), twitch, slowest: Math.round(slowest), wall: Math.round((performance.now() - wall0) / 1000), human };
+  return { bugs, said: [...new Set(said)], log, pics, map, time: t, waves: m.stats.waves, heart: waves, hurt: Array.from(hurt, v => Math.round(v || 0)), broke: Array.from(broke, v => v || 0), lasts: Array.from(lasts, v => Math.round(v || 0)), downs: m.stats.downs.slice(), built: m.stats.built.slice(), shots: m.stats.shots.slice(), downed: m.stats.downed.slice(), twitch, slowest: Math.round(slowest), wall: Math.round((performance.now() - wall0) / 1000), human };
 }
 
 (async () => {
@@ -129,12 +133,13 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
       window.requestAnimationFrame = cb => q.push(cb); window.__tick = t => { const l = q; q = []; for (const cb of l) cb(t); }; window.__draw = true;
     });
     await page.goto('file://' + path.resolve(__dirname, '../..') + '/index.html' + (shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G, null, { polling: 100 });
+    if (opt('set', '')) await page.evaluate(js => (0, eval)(js), opt('set', '')); // (try other numbers: --set="ZF.breakT = 20")
     await page.evaluate(() => { const r = render; let owed = 0; render = dt => { owed += dt; if (window.__draw) { r(owed); owed = 0; } }; Music.tick = () => {}; });
     for (let j; (j = jobs.shift());) {
       errs = []; const r = await page.evaluate(run, { human: j.who === 'pip' ? 0 : 1, style: j.style, seed: j.seed, max: +opt('max', 2700), trace, every: shots ? +opt('every', 20) : 0, from: +opt('from', 0), win: opt('window', '') ? opt('window', '').split(',').map(Number) : null });
       const bugs = r.bugs.concat([...new Set(errs)].slice(0, 4)); done++; if (bugs.length) bad++; (W[j.style] = W[j.style] || []).push(r.waves);
       if (trace || (bugs.length && opt('log', '1') === '1')) console.log(r.log.join('\n') + '\n' + r.map.join('\n'));
-      console.log(`${bugs.length ? 'BUG  ' : 'clean'} person is ${j.who.padEnd(3)} ${j.style.padEnd(7)} s${j.seed}  ${r.waves} waves in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}, heart ${r.heart.join(' ')}, person/computer: built ${r.built[r.human]}/${r.built[1 - r.human]} beat ${r.downed[r.human]}/${r.downed[1 - r.human]} down ${r.downs[r.human]}/${r.downs[1 - r.human]}, turns ${r.twitch}, slowest step ${r.slowest} ms, took ${r.wall} s, says ${r.said.join(' | ')}${bugs.length ? '\n      ' + bugs.join('\n      ') : ''}`);
+      console.log(`${bugs.length ? 'BUG  ' : 'clean'} person is ${j.who.padEnd(3)} ${j.style.padEnd(7)} s${j.seed}  ${r.waves} waves in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}, heart ${r.heart.join(' ')}, lost ${r.hurt.join(' ')}, blocks lost ${r.broke.join(' ')}, seconds ${r.lasts.join(' ')}, person/computer: built ${r.built[r.human]}/${r.built[1 - r.human]} beat ${r.downed[r.human]}/${r.downed[1 - r.human]} down ${r.downs[r.human]}/${r.downs[1 - r.human]}, turns ${r.twitch}, slowest step ${r.slowest} ms, took ${r.wall} s, says ${r.said.join(' | ')}${bugs.length ? '\n      ' + bugs.join('\n      ') : ''}`);
       if (shots) { fs.mkdirSync(shots, { recursive: true }); r.pics.forEach((d, k) => fs.writeFileSync(path.join(shots, `25-1-${j.style}-${j.who}-${j.seed}-${String(k).padStart(3, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64'))); }
     }
     await page.close();

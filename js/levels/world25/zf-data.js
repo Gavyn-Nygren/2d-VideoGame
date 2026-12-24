@@ -83,7 +83,7 @@ ZF.W = ZF.cols * 30; ZF.H = ZF.rows * 30;
 
 // one wave of the endless list: how many of each kind, how much tougher they are (wave n, from 1), and its weather
 function zfWaveSpec(n) {
-  const boss = n % ZF.bossEvery === 0, count = Math.round((4 + 1.75 * n + 0.1 * n * n) * (boss ? 0.6 : 1)), mix = {}, on = k => n >= ZF.first[k];
+  const boss = n % ZF.bossEvery === 0, count = Math.round((4 + 3 * n + 0.14 * n * n) * (boss ? 0.6 : 1)), mix = {}, on = k => n >= ZF.first[k];
   const w = { walker: 1, bucket: on('bucket') ? 0.35 : 0, digger: on('digger') ? 0.3 : 0, leaper: on('leaper') ? 0.28 : 0, crow: on('crow') ? 0.22 : 0, bomber: on('bomber') ? 0.16 : 0,
     brute: on('brute') ? Math.min(0.35, 0.02 + 0.016 * n) : 0, spitter: on('spitter') ? 0.14 : 0 };
   const fresh = Object.keys(ZF.first).find(k => ZF.first[k] === n && n > 1);
@@ -94,10 +94,10 @@ function zfWaveSpec(n) {
   mix.walker = Math.max(1, left);
   let bosses = [];
   if (boss) { const b = n / ZF.bossEvery - 1; bosses = b < 4 ? [ZF.bosses[b]] : [ZF.bosses[b % 4], ZF.bosses[(b + 2) % 4]]; }
-  const up = Math.pow(1.075, Math.max(0, n - 7)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
+  const up = Math.pow(1.06, Math.max(0, n - 9)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
   return {
     mix, bosses, fresh, count: Object.values(mix).reduce((a, b) => a + b, 0) + bosses.length,
-    hpK: (1 + 0.08 * (n - 1)) * up, bossK: (1 + 0.09 * Math.max(0, n - 4)) * up, digK: (1 + 0.06 * (n - 1)) * up, spdK: Math.min(1.6, 1 + 0.03 * (n - 1)), dpsK: 1 + 0.05 * (n - 1),
+    hpK: (1 + 0.16 * (n - 1)) * up, bossK: (1 + 0.09 * Math.max(0, n - 4)) * up, digK: (1 + 0.14 * (n - 1)) * up, spdK: Math.min(1.6, 1 + 0.03 * (n - 1)), dpsK: 1 + 0.05 * (n - 1),
     gap: Math.max(0.3, 2.2 - 0.15 * n),
     sky: boss ? 'blood' : n % 4 === 3 ? 'storm' : 'night',
   };
