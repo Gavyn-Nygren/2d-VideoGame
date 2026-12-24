@@ -229,10 +229,12 @@ const BIRDQ = {
   dial(x, y, r, u, on) { const c = Quill.raw(ctx); for (const [k, col] of [[r + 5, '#23151b'], [r - 1, on ? '#74302a' : '#4c4038']]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, k, 0, 6.3); c.fill(); } c.lineCap = 'butt'; c.lineWidth = r * 0.2; c.strokeStyle = 'rgba(240,222,186,0.28)'; c.beginPath(); c.arc(x, y, r - 1, 0, 6.3); c.stroke(); c.strokeStyle = on ? '#f0b850' : '#f2e6c8'; c.beginPath(); c.arc(x, y, r - 1, -1.5708, -1.5708 + 6.2832 * u); c.stroke(); text(on ? '!' : '?', x, y + 1, r * 1.3, '#fff0d2', 'center'); },
   // strokes of rushing air: list of [x0, y0, x1, y1]
   rush(L, w = 2.6, a = 0.7) { const c = Quill.raw(ctx); c.lineCap = 'round'; for (const [k, col] of [[w + 2, `rgba(40,26,40,${a * 0.35})`], [w, `rgba(255,250,234,${a})`]]) { c.strokeStyle = col; c.lineWidth = k; c.beginPath(); for (const q of L) { c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); } c.stroke(); } },
-  // a ring of dandelion down that turns in the wind; open 0 .. 1 = blown apart
-  wreath(x, y, t, open, a) {
-    const c = Quill.raw(ctx), k = 1 + open * 1.5, g = c.globalAlpha; c.globalAlpha = g * a; if (!open) for (let i = 0; i < 6; i++) { const q0 = t * 0.9 + i * 1.047, e = i & 1 ? 1.24 : 0.8; for (const [w, col] of [[3.4, 'rgba(70,46,66,0.3)'], [1.5, 'rgba(255,248,226,0.85)']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.ellipse(x, y, 46 * e, 104 * e, 0, q0, q0 + 0.62); c.stroke(); } }
-    for (let i = 0; i < 20; i++) { const q = i / 20 * 6.2832 + t * 0.5, r = 1 + Math.sin(i * 2.4) * 0.09, X = x + Math.cos(q) * 46 * r * k + open * 90, Y = y + Math.sin(q) * 104 * r * k - open * 20; ctx.save(); ctx.translate(X, Y); ctx.rotate(q * 0.0 + Math.sin(t * 2 + i * 1.9) * 0.3 + (i % 4 - 1.5) * 0.24 + open * (i % 2 ? 1 : -1)); const s = 0.86 + (i % 3) * 0.16; ctx.scale(s, s); blitSprite(this.pic.down(i % 3), 0, 0); ctx.restore(); } c.globalAlpha = g;
+  // a ring of dandelion down that turns in the wind; open 0 .. 1 = blown apart. half -1: its far side (painted before whoever
+  // flies through it), 1: the near side, and all of it once it is blown apart
+  wreath(x, y, t, open, a, half = 0) {
+    if (open && half < 0) return; const on = q => open || !half || (Math.cos(q) < 0) === (half > 0);
+    const c = Quill.raw(ctx), k = 1 + open * 1.5, g = c.globalAlpha; c.globalAlpha = g * a; if (!open) for (let i = 0; i < 6; i++) { const q0 = t * 0.9 + i * 1.047, e = i & 1 ? 1.24 : 0.8; if (on(q0 + 0.31)) for (const [w, col] of [[3.4, 'rgba(70,46,66,0.3)'], [1.5, 'rgba(255,248,226,0.85)']]) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.ellipse(x, y, 46 * e, 104 * e, 0, q0, q0 + 0.62); c.stroke(); } }
+    for (let i = 0; i < 20; i++) { const q = i / 20 * 6.2832 + t * 0.5; if (!on(q)) continue; const r = 1 + Math.sin(i * 2.4) * 0.09, X = x + Math.cos(q) * 46 * r * k + open * 90, Y = y + Math.sin(q) * 104 * r * k - open * 20; ctx.save(); ctx.translate(X, Y); ctx.rotate(q * 0.0 + Math.sin(t * 2 + i * 1.9) * 0.3 + (i % 4 - 1.5) * 0.24 + open * (i % 2 ? 1 : -1)); const s = 0.86 + (i % 3) * 0.16; ctx.scale(s, s); blitSprite(this.pic.down(i % 3), 0, 0); ctx.restore(); } c.globalAlpha = g;
   },
   under(x, y, w, h, a = 0.34) { const c = Quill.raw(ctx); c.fillStyle = `rgba(24,10,20,${a})`; c.beginPath(); c.ellipse(x, y, w, h, 0, 0, 6.3); c.fill(); },
 
