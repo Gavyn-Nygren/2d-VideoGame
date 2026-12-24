@@ -252,7 +252,8 @@ const Lumen = {
     // light that spills
     const br = this.target('br', 4);
     this.run('bright', br, { S, B }, { at: L.bloomAt });
-    const b1 = this.blur(br, 'b1', 4, 1.4), b2 = this.blur(b1, 'b2', 8, 1.8), b3 = this.blur(b2, 'b3', 16, 2.2);
+    const b1 = this.blur(br, 'b1', 4, 1.4), b2 = this.blur(b1, 'b2', 8, 1.8), b3 = this.blur(b2, 'b3', 16, 2.2), glow = this.target('glow', 4);
+    this.run('glow', glow, { b1, b2, b3 }, {});
     // sun shafts
     const rays = this.target('rays', 4);
     this.run('rays', rays, { S, B, M: mask }, { sun, on, k: L.rays * lit });
@@ -270,7 +271,7 @@ const Lumen = {
     const wr = new Float32Array(16), wk = new Float32Array(16);
     this.warps.forEach((w, i) => { wr.set([w[0] / W, 1 - (w[1] + w[3]) / H, (w[0] + w[2]) / W, 1 - w[1] / H], i * 4); wk.set([w[4], w[5], 1, 0], i * 4); });
     const P = this.prog('final'); gl.useProgram(P.p); gl.uniform4fv(P.u.wr, wr); gl.uniform4fv(P.u.wk, wk);
-    this.run('final', null, { S, B0: B, B: back, M: mask, N: near, F: far, R: rays2, L: lampT, D: dirT, b1, b2, b3 }, {
+    this.run('final', null, { S, B0: B, B: back, M: mask, N: near, F: far, R: rays2, L: lampT, D: dirT, G: glow }, {
       on, sun, lit, clock: reduceMotion ? 0 : G.clock % 1000, cam: (G.camX || 0) / W,
       day: rgb(L.dayCol).map(v => v * L.day), sunCol: rgb(L.sunCol), k1: [L.shadow, L.rim, L.bevel, L.deep], k2: [L.soft, L.haze, L.mist, L.caustics],
       k3: [L.bloom, L.sat, L.contrast, L.split], k4: [L.vignette, L.grain, 1 - L.mistY / H, L.rays * lit],
@@ -302,6 +303,9 @@ void main(){ float n=0.; for(int i=0;i<16;i++) n+=texture(M,v+px*(vec2(float(i%4
 SCN
 void main(){ vec3 c=(scn(v+px*.5)+scn(v-px*.5)+scn(v+vec2(px.x,-px.y)*.5)+scn(v+vec2(-px.x,px.y)*.5))*.25;
  float m=max(c.r,max(c.g,c.b)), s=m-min(c.r,min(c.g,c.b)); float k=smoothstep(at,1.02,m*(.82+.26*s)); o=vec4(c*k,1.); }`,
+  // the three sizes of spilled light in one picture
+  glow: `uniform sampler2D b1,b2,b3;
+void main(){ o=vec4(texture(b1,v).rgb*.42+texture(b2,v).rgb*.36+texture(b3,v).rgb*.34,1.); }`,
   // light marches from each spot towards the sun; anything in front blocks it
   rays: `uniform sampler2D S,B,M; uniform vec2 sun; uniform float on,k;
 SCN
@@ -313,34 +317,39 @@ void main(){ if(k<=0.){ o=vec4(0.); return; } vec2 d=(sun-v)/28.; float a=0.,w=1
 void main(){ vec2 p=v*vec2(960.,540.); vec3 c=vec3(0.); for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float f=clamp(1.-length(d)/pos[i].z,0.,1.); f=f*f*(.45+.55*f); c+=col[i]*f; } o=vec4(c,1.); }`,
   dirs: `uniform vec3 pos[28]; uniform vec3 col[28]; uniform int n;
 void main(){ vec2 p=v*vec2(960.,540.); vec2 a=vec2(0.); float t=.0001; for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float l=length(d); float f=clamp(1.-l/pos[i].z,0.,1.); f=f*f*dot(col[i],vec3(.33)); a+=d/(l+18.)*f; t+=f; } o=vec4(a/t*.5+.5,t,1.); }`,
-  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,b1,b2,b3; uniform vec2 sun; uniform float on,lit,clock,cam;
+  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,G; uniform vec2 sun; uniform float on,lit,clock,cam;
 uniform vec3 day,sunCol,hazeCol,mistCol,lift,sTint,lTint; uniform vec4 k1,k2,k3,k4,flash; uniform vec4 wr[4]; uniform vec4 wk[4];
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
 SCN
+// which way the thickness of what stands in front falls off
+vec2 slope(vec2 p){ vec2 e=vec2(3./960.,3./540.); return vec2(textureLod(N,p+vec2(e.x,0.),0.).r-textureLod(N,p-vec2(e.x,0.),0.).r,textureLod(N,p+vec2(0.,e.y),0.).r-textureLod(N,p-vec2(0.,e.y),0.).r); }
 float fbm(vec2 p){ return ns(p)*.55+ns(p*2.1+7.)*.28+ns(p*4.3+3.)*.17; }
 void main(){
  vec2 uv=v;
  for(int i=0;i<4;i++) if(wk[i].z>.5){ vec4 r=wr[i]; vec2 e=smoothstep(vec2(0.),vec2(.03),uv-r.xy)*smoothstep(vec2(0.),vec2(.03),r.zw-uv); float k=e.x*e.y*wk[i].x;
    if(wk[i].y<.5) uv+=vec2(sin(uv.y*95.-clock*7.)+sin(uv.y*41.-clock*4.3+uv.x*30.),0.)*.0011*k; else uv+=vec2(sin(uv.y*34.+clock*1.7)+sin(uv.y*61.-clock*2.3),sin(uv.x*28.+clock*1.3)*1.2)*.0012*k; }
- vec4 S0=texture(S,uv); float m=on>.5?S0.a:1.; vec3 s=S0.rgb/max(S0.a,.004);
+ // (T: plain reads, so that they may stand behind an if: where nothing stands in front, what it would look like is not worked
+ // out, and the backdrop is not where it is covered. That is half of the work, and the same picture)
+ #define T(t,p) textureLod(t,p,0.)
+ vec4 S0=T(S,uv); float m=on>.5?S0.a:1.; vec3 s=S0.rgb/max(S0.a,.004);
  vec2 e=vec2(1./960.,1./540.);
- // the backdrop: softer, hazier, with the shadow of what stands in front of it
  vec2 toSun=mix(vec2(-.25,1.),normalize((sun-uv)*vec2(1.778,1.)+vec2(0.,.35)),lit);
- vec3 bg=mix(texture(B0,uv).rgb,texture(B,uv).rgb,k2.x);
- float sh=texture(N,uv+toSun*e*vec2(9.,9.)).r*.62+texture(N,uv+toSun*e*4.).r*.38, wide=texture(F,uv+toSun*e*14.).r;
- bg=mix(bg,hazeCol,k2.y*on*(1.-.5*uv.y));
- bg*=1.-k1.x*on*(sh*.78+wide*.34)*vec3(.92,.96,.84);
+ vec3 c=s, bg=vec3(0.);
+ // the backdrop: softer, hazier, with the shadow of what stands in front of it
+ if(on>.5&&m<1.){ bg=mix(T(B0,uv).rgb,T(B,uv).rgb,k2.x);
+  float sh=T(N,uv+toSun*e*vec2(9.,9.)).r*.62+T(N,uv+toSun*e*4.).r*.38, wide=T(F,uv+toSun*e*14.).r;
+  bg=mix(bg,hazeCol,k2.y*(1.-.5*uv.y));
+  bg*=1.-k1.x*(sh*.78+wide*.34)*vec3(.92,.96,.84); c=bg; }
  // what stands in front: rounded, lit from the sun's side, darker deep inside
- vec2 g=vec2(texture(N,uv+vec2(e.x*3.,0.)).r-texture(N,uv-vec2(e.x*3.,0.)).r,texture(N,uv+vec2(0.,e.y*3.)).r-texture(N,uv-vec2(0.,e.y*3.)).r);
- vec2 n=-g; float side=dot(n,normalize(toSun));
- float edge=clamp(m-texture(M,uv+toSun*e*1.7).r*.5-texture(M,uv+toSun*e*2.9).r*.5,0.,1.);
- float deep=smoothstep(.55,1.,texture(F,uv).r)*smoothstep(.9,1.,texture(N,uv).r);
- vec3 fg=s; fg*=1.+k1.z*clamp(side*2.2,-.62,.55); fg*=1.-k1.w*deep; fg+=sunCol*edge*k1.y*(.35+.65*lum(s))*(.5+.5*lit);
- vec3 c=on>.5?mix(bg,fg,m):s;
+ if(on>.5&&m>0.){ float side=dot(-slope(uv),normalize(toSun));
+  float edge=clamp(m-T(M,uv+toSun*e*1.7).r*.5-T(M,uv+toSun*e*2.9).r*.5,0.,1.);
+  float deep=smoothstep(.55,1.,T(F,uv).r)*smoothstep(.9,1.,T(N,uv).r);
+  vec3 fg=s; fg*=1.+k1.z*clamp(side*2.2,-.62,.55); fg*=1.-k1.w*deep; fg+=sunCol*edge*k1.y*(.35+.65*lum(s))*(.5+.5*lit);
+  c=mix(bg,fg,m); }
  // daylight and lamps (a lamp catches the edges and the grain of whatever it falls on)
- vec3 la=texture(L,uv).rgb, mul=day, add=vec3(0.);
- if(la.r+la.g+la.b>0.){ vec2 ld=textureLod(D,uv,0.).xy*2.-1.;   // (only where lamplight falls: this is the dearest part of the picture)
+ vec3 la=T(L,uv).rgb, mul=day, add=vec3(0.);
+ if(la.r+la.g+la.b>0.){ vec2 ld=T(D,uv).xy*2.-1., n=-slope(uv);   // (only where lamplight falls: this is the dearest part of the picture)
  vec2 gl=vec2(lum(scn(uv+vec2(e.x,0.)))-lum(scn(uv-vec2(e.x,0.))),lum(scn(uv+vec2(0.,e.y)))-lum(scn(uv-vec2(0.,e.y))));
  float relief=1.+clamp(dot(n*2.4-gl*.9,ld),-.55,.9);
  float shade=mix(1.,.72,(1.-m)*on);
@@ -349,9 +358,9 @@ void main(){
  // caustics under water
  if(k2.w>0.){ vec2 q=uv*vec2(15.,8.5)+vec2(cam*15.,0.); float t=clock*.55; float a=ns(q+vec2(t,t*.7)),b=ns(q*1.31-vec2(t*.8,t*.5)+4.); float w=pow(1.-abs(a-b),14.); c+=w*k2.w*sunCol*(.35+.65*uv.y)*(.5+.5*m); }
  // sun shafts, mist, spilled light
- float ry=texture(R,uv).r; c+=sunCol*ry*k4.w*mix(.62,.34,m*on)*(1.-min(c,vec3(1.))*.86);
+ float ry=T(R,uv).r; c+=sunCol*ry*k4.w*mix(.62,.34,m*on)*(1.-min(c,vec3(1.))*.86);
  if(k2.z>0.){ float f=fbm(vec2(uv.x*3.4+cam*2.2+clock*.022,uv.y*5.-clock*.01)); float y=smoothstep(k4.z+.22,k4.z-.3,uv.y); c=mix(c,mistCol,clamp(f*1.3-.22,0.,1.)*y*k2.z*mix(1.,.38,m*on)); }
- c+=(texture(b1,uv).rgb*.42+texture(b2,uv).rgb*.36+texture(b3,uv).rgb*.34)*k3.x;
+ c+=T(G,uv).rgb*k3.x;
  c=mix(c,flash.rgb,flash.a*(.35+.65*lum(c)));
  // the grade
  float l=lum(c); c=mix(vec3(l),c,k3.y); c=(c-.5)*k3.z+.5+lift*.25;

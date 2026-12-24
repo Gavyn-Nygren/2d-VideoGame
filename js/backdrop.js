@@ -89,10 +89,10 @@ const Backdrop = {
   },
   strip(q) {
     const { s, ox, oy } = this.spot(q.L.par, q.w), y = H - H * s + oy, x0 = W / 2 + (ox - W / 2) * s, up = q.L.tall || 0;
-    const m = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    const m = ctx.imageSmoothingEnabled, was = ctx.imageSmoothingQuality; ctx.imageSmoothingEnabled = true; if (q.L.blur) ctx.imageSmoothingQuality = 'low'; // (nothing to sharpen in a blurred one)
     for (let x = x0; x < W; x += q.w * s) if (x + q.w * s > 0) ctx.drawImage(q.cv, x, y - up * s, q.w * s + 0.6, (H + up) * s);
     if (oy < 0 && q.L.below) { ctx.fillStyle = q.L.below; ctx.fillRect(0, y + H * s - 1, W, -oy + 2); }
-    ctx.imageSmoothingEnabled = m;
+    ctx.imageSmoothingEnabled = m; ctx.imageSmoothingQuality = was;
   },
   draw(name) {
     const b = this.get(name), t = reduceMotion ? 0 : G.clock, S = b.S;
