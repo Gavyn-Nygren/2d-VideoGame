@@ -40,7 +40,7 @@
   }
 
   // ---------- 2: up. Each side has its own way: [first tile, last tile, row]
-  const WAY = [[[15, 18, 77], [9, 13, 74], [15, 18, 71], 'knee', [12, 16, 65], [8, 12, 62], [8, 31, 59], 'steam', [6, 11, 50], [13, 17, 47], [18, 21, 44], [11, 15, 38], [17, 22, 35], [9, 13, 33], [10, 29, 30], [17, 22, 27]]];
+  const WAY = [[[15, 18, 77], [9, 13, 74], [15, 18, 71], 'knee', [12, 16, 65], [8, 12, 62], [8, 31, 59], 'steam', [6, 11, 50], [13, 17, 47], [18, 21, 44], [11, 15, 38], [17, 22, 35], [9, 13, 33], [10, 29, 30], [9, 12, 27]]];
   WAY.push(WAY[0].map(q => (typeof q === 'string' ? q : [39 - q[1], 39 - q[0], q[2]])));
   function climb(st, p, o, G0, dt) {
     const B = GC.body, b = G0.b, cx = cpuCx(p), feet = cpuFeet(p), id = p.id, way = WAY[id]; let out = {}; if (b.go) return go(p, id ? 640 : 560, 14);
@@ -52,7 +52,7 @@
       const d = near - cx, edge = !'#='.includes(MODES.collector.at(cx + Math.sign(d) * 14, feet + 3)) && !(p.onMover && cx + Math.sign(d) * 14 > p.onMover.x && cx + Math.sign(d) * 14 < p.onMover.x + p.onMover.w); if (Math.abs(d) < 74 || edge) { cpuSteer(out, p, near, 3); return tap(p, out); } cpuSteer(out, p, near, 3); return out;
     };
     for (const q of b.bugs) if (!q.dead && p.grounded && Math.abs(q.y - feet) < 6 && Math.abs(q.x - cx) < 66 && (q.x - cx) * (p.vx || q.x - cx) > 0) { cpuSteer(out, p, q.x, 2); return tap(p, out); }
-    if (b.lift) { if (p.onMover === b.hand) return go(p, id ? 640 : 560, 10); if (feet < 27 * T + 4 || (!p.grounded && feet < 28 * T)) return b.lift < 1 ? go(p, id ? 640 : 560, 8) : leap(500, 700, B.hand); }
+    if (b.lift) { if (p.onMover === b.hand) return go(p, id ? 640 : 560, 10); if (feet < 27 * T + 4 || (!p.grounded && feet < 28 * T)) return b.lift < 1 ? go(p, id ? 838 : 362, 6) : leap(478, 722, B.hand); }
     // which step am I on, and what is next?
     let i = way.findIndex(q => typeof q !== 'string' && q[2] * T < (p.grounded ? feet - 8 : (st.at || feet) - 8)); if (p.grounded) st.at = feet; if (i < 0) return go(p, id ? 640 : 560, 8); if (typeof way[i - 1] === 'string') i--;
     const k = b.open[0] ? 1 : 0, H2 = B.hatch[k], fl = k ? 30 * T : 59 * T; if (!b.open[k] && Math.abs((p.grounded ? feet : st.at || feet) - fl) < 8) { const x = H2.x[id]; out = go(p, x + (k ? 0 : p.grounded ? -b.belt * 2 : 0), 7); if (p.grounded && Math.abs(cx - x) < 12 && Math.abs(p.vx) < 90) { tap(p, out); if (G0.holds[1 - id] || out.jump) cpuSay(p, 'Grab the other ring!', 2); } return rise(p, out); }

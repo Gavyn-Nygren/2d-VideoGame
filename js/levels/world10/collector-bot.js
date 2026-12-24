@@ -6,7 +6,7 @@
      head({ x, y, s, lx, ly, jaw, mood, t, hat, hurt })   lx, ly: -1..1, where he looks; jaw 0..1 open
      glove(kind, x, y, a, sx, sy)     fist: knuckles down, its foot at y + 56; open, claw: fingers to the right; tray: a palm to
                                       stand on, its top at y
-     arm(x0, y0, x1, y1, w, sag)      a sleeve between two points, bending down (up: sag < 0) in the middle
+     arm(x0, y0, x1, y1, w, sag, by)  a sleeve between two points, bending down (up: sag < 0) in the middle, or towards by [x, y]
    The pens (c is a plain 2D context):
      P(points)                        a shape; a point may carry a control point: [x, y] or [cx, cy, x, y]
      metal(c, P, ramp, o)             a rounded piece of metal: light, brush marks, scratches, tarnish, hatching, ink.
@@ -208,8 +208,8 @@ const GCbot = {
     const P = this.P([[-6, -49], [24, -51, 50, -49], [80, -48, 112, -48], [118, 0, 112, 48], [80, 48, 50, 49], [24, 51, -6, 49], [-13, 0, -6, -49]]); this.cloth(c, P, '#6b2431', { seed: 5, w: 3.2, ang: 0, turn: 0.12, folds: [[6, -34, 40, -26, 84, -34], [10, 30, 46, 38, 92, 28], [28, 8, 60, 14, 96, 4], [16, -12, 34, -8, 52, -12]], pat: b => { const g = c.createLinearGradient(0, 50, 10, -50); g.addColorStop(0, 'rgba(14,4,10,0.8)'); g.addColorStop(0.42, 'rgba(90,28,40,0)'); g.addColorStop(0.76, 'rgba(214,126,108,0.5)'); g.addColorStop(1, 'rgba(100,36,44,0.2)'); c.fillStyle = g; c.fillRect(b[0], b[1], b[2], b[3]); Quill.fur(c, b, ['#a45450', '#2a0e17'], 120, () => 0.1, { l0: 3, l1: 9, w: 0.8, a: 0.35 }); } });
     this.braid(c, [-1, -49, -9, -20, -10, 0, -9, 20, -1, 49], 7);
   },
-  arm(x0, y0, x1, y1, w = 70, sag = 40) {
-    Quill.bare(() => { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + sag, at = u => [(1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * mx + u * u * x1, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * my + u * u * y1], D = [0]; let [px, py] = at(0); for (let i = 1; i <= 24; i++) { const [x, y] = at(i / 24); D.push(D[i - 1] + Math.hypot(x - px, y - py)); px = x; py = y; } const L = D[24], n = Math.max(1, Math.round(L / (w * 0.86))), sp = this.sp('sleeve', 132, 124, 20, 62, c => this.sleeve(c)), U = d => { let i = 1; while (i < 24 && D[i] < d) i++; return (i - 1 + (d - D[i - 1]) / (D[i] - D[i - 1] || 1)) / 24; };
+  arm(x0, y0, x1, y1, w = 70, sag = 40, by) {
+    Quill.bare(() => { const [mx, my] = by || [(x0 + x1) / 2, (y0 + y1) / 2 + sag], at = u => [(1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * mx + u * u * x1, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * my + u * u * y1], D = [0]; let [px, py] = at(0); for (let i = 1; i <= 24; i++) { const [x, y] = at(i / 24); D.push(D[i - 1] + Math.hypot(x - px, y - py)); px = x; py = y; } const L = D[24], n = Math.max(1, Math.round(L / (w * 0.86))), sp = this.sp('sleeve', 132, 124, 20, 62, c => this.sleeve(c)), U = d => { let i = 1; while (i < 24 && D[i] < d) i++; return (i - 1 + (d - D[i - 1]) / (D[i] - D[i - 1] || 1)) / 24; };
       // (from the shoulder to the hand, so every rib lies over the length before it)
       for (let i = 0; i < n; i++) { const [a, b] = at(U(L * i / n)), [d, e] = at(U(L * (i + 1) / n)); this.put(sp, a, b, Math.atan2(e - b, d - a), Math.hypot(d - a, e - b) / 98, w / 100); } });
   },

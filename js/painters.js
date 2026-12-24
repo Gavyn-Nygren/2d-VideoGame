@@ -15,6 +15,10 @@
         screen is asking for right now always goes first.
      3. Ground (js/terrain.js) and slopes (js/slope.js) are only painted near the picture: they pass `args`, or ask with a
         key that starts with 'L|'.
+     4. A level that paints its own skies and land for each of its parts (hook backdrop) asks for the later ones in a hook
+        pictures(): it runs once while the list is made. One long adventure in several rooms (def.flowRooms) goes through its
+        rooms there, with nextRoom(): each room's pictures are painted while the one before it is played, and what no later
+        room shows is let go.
    A store must ask with everything the picture depends on in its key. What a painter can't know (a door that has been
    opened, a tile that broke) has a key it does not know, and is painted on the page.
 
@@ -50,15 +54,17 @@ const Painters = {
     if (!want) { this.on = false; if (this.hands.length && now - this._idle > 20000) this.stop(); return; }
     // (the laptop slept, or the page was away: that is not the painters' fault)
     const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
-    this._idle = now; const d = G.level.def, sig = [d.world, d.name, d.roomIndex || 0, canvas.width, canvas.height].join('|');
+    this._idle = now; const d = G.level.def, sig = [d.world, d.name, G.lmode && G.lmode.pictures && d.flowRooms ? 0 : d.roomIndex || 0, canvas.width, canvas.height].join('|');   // (one long adventure in several rooms, whose pictures() names those of all of them, is one job)
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
     if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 15000)) { this.fail('no answer'); return; }
-    this.spare = this.SPARE; this.take(); this.give();
+    if (this._room !== (G.room || 0)) this.past(this._room = G.room || 0); this.spare = this.SPARE; this.take(); this.give();
   },
+  // a new room: pictures that only the rooms before it showed
+  past(room) { for (const [k, t] of this.tasks) if (t.last < room && t.state !== 'sent') { this.ready.delete(k); _sprites.delete(k); if (t.state !== 'no') t.state = 'done'; } },
   begin(d, sig) {
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
     if (this._world !== d.world) { this.stop(); this._world = d.world; }
-    this._sig = sig; this.gen++; this.tasks.clear(); this.ready.clear(); this.list = []; this._next = 0; this.box = []; this.now = []; this.soon = []; this.first = []; this.next = []; this.listed = false; this.wait = this.nearby = 1; this._from = performance.now(); this.on = true;
+    this._sig = sig; this.gen++; this._room = 0; this.tasks.clear(); this.ready.clear(); this.list = []; this._next = 0; this.box = []; this.now = []; this.soon = []; this.first = []; this.next = []; this.listed = false; this.wait = this.nearby = 1; this._from = performance.now(); this.on = true;
     if (!this.hands.length) {
       const kept = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pipbo:')) kept[k] = localStorage.getItem(k); } } catch (e) { /* storage unavailable */ }
       const load = this.scripts(d.world); try { for (let i = 0; i < n; i++) { const h = { w: new Worker('js/painter-worker.js'), jobs: [], at: 0 }; h.w.onmessage = e => this.hear(h, e.data); h.w.onerror = e => this.fail(e.message); h.w.postMessage({ load, kept, world: d.world }); this.hands.push(h); } } catch (e) { this.fail(e.message); return; }
@@ -81,7 +87,7 @@ const Painters = {
     h.at = performance.now();
     if (m.list) {   // (every painter makes the same list; the first one counts)
       if (this.listed) return; this.listed = true;
-      for (const k of m.list) { let t = this.tasks.get(k); if (!t) this.tasks.set(k, t = { key: k, state: 'new' }); if (t.state === 'unknown') t.state = 'new'; if (!k.startsWith('L|')) this.list.push(t); }
+      for (const k of m.list) { let t = this.tasks.get(k); if (!t) this.tasks.set(k, t = { key: k, state: 'new' }); if (t.state === 'unknown') t.state = 'new'; if (m.part) [t.part, t.last] = m.part[k]; if (!k.startsWith('L|')) this.list.push(t); }
       for (const t of this.tasks.values()) if (t.state === 'unknown') t.state = 'no';
       return;
     }
@@ -102,7 +108,7 @@ const Painters = {
     if (!this.on || !this.listed) return;
     const pick = () => {
       for (; this.first.length;) { const t = this.first.shift(); if (t.state === 'new') return t; }
-      for (let k = 0; k < 2; k++) if (this._turn++ & 1) { for (; this.next.length;) { const t = this.next.shift(); if (t.state === 'new') return t; } } else for (; this._next < this.list.length;) { const t = this.list[this._next++]; if (t.state === 'new') return t; }
+      for (let k = 0; k < 2; k++) if (this._turn++ & 1) { for (; this.next.length;) { const t = this.next.shift(); if (t.state === 'new') return t; } } else for (; this._next < this.list.length && !(this.list[this._next].part > (G.room || 0) + 1);) { const t = this.list[this._next++]; if (t.state === 'new') return t; }
       return null;
     };
     for (let k = 0; k < 2; k++) for (const h of this.hands) if (h.jobs.length <= k) { const t = pick(); if (!t) return; if (!h.jobs.length) h.at = performance.now(); t.state = 'sent'; h.jobs.push(t); h.w.postMessage({ paint: { gen: this.gen, key: t.key, args: t.args } }); }
