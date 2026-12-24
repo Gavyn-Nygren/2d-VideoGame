@@ -13,7 +13,7 @@ cpuBrain('magcrane', {
   wish(S, MC) {
     const M = S.M, h = S.held, thing = k => S.T.find(q => q.kind === k && !q.dead && !q.locked), mode = MODES.magcrane;
     // over a thing (or over what lies on top of it), across whatever stands between
-    const over = z => { const q = mode.topOf(S, z), x = q.x + q.w / 2, d = Math.abs(M.x - x), up = this.over(S, MC, M.x, x, 0), wall = S.B.some(b => !b.gone && b.kind === 'stack' && b.x < Math.max(M.x, x) && b.x + b.w > Math.min(M.x, x)); return { x, y: d < 46 ? q.y - MC.MH + 6 : Math.min(q.y - 90, 430, wall ? up : 430), wait: wall && d > 60 && M.y > up + 30, grab: d < q.w / 2 + 20 && q.y - M.y - MC.MH < 22 && q.y - M.y - MC.MH > -9 }; };
+    const over = z => { const q = mode.topOf(S, z), x = q.x + q.w / 2, d = Math.abs(M.x - x), up = this.over(S, MC, M.x, x, 0), wall = S.B.some(b => !b.gone && b.kind === 'stack' && b.x < Math.max(M.x, x) && b.x + b.w > Math.min(M.x, x)); return { q, x, y: d < 46 ? q.y - MC.MH + 6 : Math.min(q.y - 90, 430, wall ? up : 430), wait: wall && d > 60 && M.y > up + 30, grab: d < q.w / 2 + 20 && q.y - M.y - MC.MH < 22 && q.y - M.y - MC.MH > -9 }; };
     // something on the magnet that is no use now: put it down, but not where the next thing has to stand or be picked up
     const away = (x, r) => ({ x: Math.abs(M.x - x) < r ? (M.x < x && x - r - 20 > S.C.x - 400 ? x - r - 20 : x + r + 20) : M.x, y: 360, drop: Math.abs(M.x - x) >= r - 4 && Math.abs(M.vx) < 200 });
     if (S.part < 2) {
@@ -41,7 +41,8 @@ cpuBrain('magcrane', {
     if (S.win || S.fling) return out; const w = this.wish(S, MC), act = w.grab && !S.held && S.hum <= 0 || w.drop && S.held;
     if (p.id === 1) {
       if (S.fly) return out; const x = cpuCx(p), feet = cpuFeet(p);
-      if (aboard) { st.foot = 0; if (w.hop) { if (x < M.x + 30) return run(1); if (M.vx < -25) return x > M.x + 38 ? out : run(1); out.jump = !CPU.last[1].jump; return run(1); } if (act && cpuFor(st, 'act', true, dt) > 0.12) { st.act = 0; press(); } if (Math.abs(x - M.x) > 9) run(M.x - x); return out; }
+      if (aboard) { st.foot = 0; if (w.hop) { if (x < M.x + 30) return run(1); if (M.vx < -25) return x > M.x + 38 ? out : run(1); out.jump = !CPU.last[1].jump; return run(1); } // (or wherever the hint says "Grab", if the magnet stays there: whoever stops the chain at that word waits for them)
+        const near = cpuFor(st, 'near', !act && !!w.q && !S.held && S.hum <= 0 && mode.reach(S) === w.q, dt) > 0.5; if (act && cpuFor(st, 'act', true, dt) > 0.12 || near) { st.act = st.near = 0; press(); } if (Math.abs(x - M.x) > 9) run(M.x - x); return out; }
       // on a ledge while the lightning comes: stay, then hop back on
       if (w.hop && Math.abs(x - M.x) > 60) return Math.abs(w.hop - x) > 14 ? run(w.hop - x) : out;
       if (!p.grounded) { const t = (w.hop || M.x) - p.vx * 0.14 - (S.keepT > 0 ? S.keep * 0.3 : 0); if (Math.abs(t - x) > 8) run(t - x); out.jump = p.vy < 0; return out; }
