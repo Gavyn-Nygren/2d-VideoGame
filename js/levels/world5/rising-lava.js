@@ -37,7 +37,7 @@ const LAVA = {
   returnHold: 1.0, returnShow: 0.15, afkPause: 10, waitStill: 3, waitBack: 30, autoReturn: 8, autoRows: 3, buildStep: 0.06, holdShield: 90, shieldMin: 30, shieldSink: 60,
   surge: null, surgeStart: 10, surgeAfterOuch: 2,
   maxSep: 13.6, maxSepHold: 17, waitCD: 3.5,
-  hookAfter: 2, hookTime: 1,                                  // after this many trips back to one checkpoint a chain plate hooks itself in once it was held this long
+  hookAfter: 2, hookLets: 3, hookTime: 1,                     // after this many trips back to one checkpoint, or after its owner left it this often, a chain plate hooks itself in once it was held this long
   sealHold: 0.3, sealShake: 0.55, sealTime: 2.5,              // the round stones: both on it this long; it shakes; it flies up
   maskBeat: 4.8, maskGlow: 1.2, maskFire: 1.1,                // a stone mask: one round, eyes glow, fire
   rocks: 0, rockWarn: 1.15, rockV: 640, rockR: 24,            // falling rocks: seconds between two (0: none), the mark before one, how fast, how near is a hit
@@ -474,17 +474,18 @@ MODES.lava = {
       }
       // stepping off a chain plate while the partner stands on its blocks
       if (b.hold && b.down && !on && !b.hook && gr && M.onGroup(q, gr)) M.hintOnce('stay' + b.group, b.owner, 'Stay on it!');
+      if (b.hold && b.down && !on && b.heldT > 0.5) b.lets = (b.lets || 0) + 1;
       b.down = on;
       // the partner on your button: nothing happens (a wiggle and a "nope")
       const qOn = M.standingOn(q, b.c, b.r);
       if (qOn && !b.odown) { b.wig = 0.3; Sfx.play('lavaNope', q.id); }
       b.odown = qOn;
       if (!gr) continue;
-      // it went wrong here a few times already: the plate hooks itself in once it was held for a moment, so nobody has to
+      // it went wrong here a few times already (burnt toes, or the owner wandered off and the steps went): the plate hooks itself in once it was held for a moment, so nobody has to
       // start again and again because the partner can't keep still
       if (b.hold) {
         b.heldT = on ? b.heldT + dt : 0;
-        if (!b.hook && b.heldT > cfg.hookTime && st.triesAt === st.cpIdx && st.tries >= cfg.hookAfter) {
+        if (!b.hook && b.heldT > cfg.hookTime && (b.lets >= cfg.hookLets || (st.triesAt === st.cpIdx && st.tries >= cfg.hookAfter))) {
           b.hook = true; b.wig = 0.3; st.hooked = (st.hooked || 0) + 1; Sfx.play('lavaHook'); rumble(b.owner, 0.3, 0.5, 120); FX.dust(b.c * T + T / 2, b.r * T + 24, 0, 6, 'rgba(255,214,150,0.8)');
           M.hintOnce('hook', b.owner, 'It holds by itself now!');
         }
