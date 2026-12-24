@@ -171,7 +171,9 @@ const ZFD = (() => {
       const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34], flip: T + 34 },
         // (a tag never lies on the bars at the top: up on a tower it goes under the hero)
         top = Math.abs(Cam.sx(cx) - W / 2) > 300 ? 44 : st.bonus ? 190 : st.phase === 'build' ? 126 : 86, tip = (what, s, o) => HUD.prompt(k, what, s, Object.assign({ flip: p.h, top }, o));
-      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && (!d.out || ZFG.room(p).length < 14) && ZFG.wayOut(p)) { tip(['down', 'act'], 'hold to break out'); continue; }
+      // (shut in with the heart is a shelter, not a trap: there it shows only to somebody who pushes against the wall)
+      { const v = st.v, shut = ZFG.shutIn(p), push = p.grounded && (p.input.left || p.input.right) && Math.abs(p.vx) < 12; v.push = v.push || [0, 0]; v.push[k] = shut ? push ? v.push[k] + v.dt : v.push[k] > 0.5 ? Math.min(3, v.push[k] - v.dt * 0.4) : 0 : 0;
+        if (shut && p.grounded && !(h && h.op) && (!d.out || ZFG.room(p).length < 14) && (v.push[k] > 0.5 || !ZFG.withHeart(p)) && ZFG.wayOut(p)) { tip(['down', 'act'], 'hold to break out'); continue; } }
       // a while under the earth, with nothing but ground overhead: there is a way up
       { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { tip(['jump', 'act'], 'hold to dig up'); continue; } }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { tip('act', 'tap to shoot'); continue; }
@@ -217,11 +219,11 @@ const ZFD = (() => {
     if (st.blast) blastRing(st.blast);
   }
   function drawTop(st, t) {
-    const v = st.v; if (!v) return; for (const p of G.players) ZFW.held(st, p, t);
+    const v = st.v, V = Cam.view(), inside = (x, w) => clamp(x, V.x + w / 2 + 5, V.x + V.w - w / 2 - 5); if (!v) return; for (const p of G.players) ZFW.held(st, p, t);
     Quill.bare(() => bright(st, t)); // (with the plain ctx: shots, sparks, rings and lightning bring what ink they need. The pen's lines round such thin things would turn them black)
     for (const q of st.pops) { const u = q.t; if (!Cam.see(q.x, q.y, 40)) continue; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - u) * 3); const y = q.y - 26 * (1 - Math.pow(1 - u, 2)); if (q.what && q.what !== 'coins') { ctx.save(); ctx.translate(q.x - 20, y - 8); ctx.scale(0.5, 0.5); blitSprite(ZFT.icon(q.what === 'iron' ? 'metal' : q.what), 0, 0); ctx.restore(); } else coin(ctx, q.x - 12, y, 6); ctx.lineJoin = 'round'; ctx.font = '15px "Lilita One", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(28,20,18,0.88)'; ctx.strokeText(q.s, q.x - 2, y); text(q.s, q.x - 2, y, 15, '#f3e0b0'); ctx.restore(); }
-    for (const [s, x, y] of v.tags) { ctx.save(); ctx.font = '11px "Lilita One", sans-serif'; pill(x, y, ctx.measureText(s).width + 16, 17, 'center'); text(s, x, y + 9, 11, '#fff6e0', 'center'); ctx.restore(); }
-    for (const p of G.players) { const b = st.say[p.id]; if (!b || !p.alive) continue; ctx.save(); ctx.font = '12.5px "Lilita One", sans-serif'; const w = ctx.measureText(b.s).width + 18, y = p.y - 40 - (st.carry[p.id] ? 22 : 0); ctx.globalAlpha = Math.min(1, (1.6 - b.t) * 4, b.t * 12); pill(p.x + 11, y, w, 21, 'center'); text(b.s, p.x + 11, y + 11, 12.5, '#ffe2cc', 'center'); ctx.restore(); }
+    for (const [s, X, y] of v.tags) { ctx.save(); ctx.font = '11px "Lilita One", sans-serif'; const w = ctx.measureText(s).width + 16, x = inside(X, w); pill(x, y, w, 17, 'center'); text(s, x, y + 9, 11, '#fff6e0', 'center'); ctx.restore(); }
+    for (const p of G.players) { const b = st.say[p.id]; if (!b || !p.alive) continue; ctx.save(); ctx.font = '12.5px "Lilita One", sans-serif'; const w = ctx.measureText(b.s).width + 18, y = p.y - 40 - (st.carry[p.id] ? 22 : 0), x = inside(p.x + 11, w); ctx.globalAlpha = Math.min(1, (1.6 - b.t) * 4, b.t * 12); pill(x, y, w, 21, 'center'); text(b.s, x, y + 11, 12.5, '#ffe2cc', 'center'); ctx.restore(); }
   }
   function hud(st) { const v = st.v; if (!v) return; rain(st, v.dt); edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
   const later = () => { lampPic(0); lampPic(1); arm(); tagPic(0); tagPic(1); orb(0); orb(1); heartPic(); };

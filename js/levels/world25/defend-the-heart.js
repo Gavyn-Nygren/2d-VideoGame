@@ -738,7 +738,7 @@ const ZFG = (() => {
     target, shutIn, wayOut, room, heartRoom, withHeart, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
-  return { news, pop, heartHit, hurtPlayer, blastNeed, target, room, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
+  return { news, pop, heartHit, hurtPlayer, blastNeed, target, room, shutIn, withHeart, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
 })();
 
 /* ---------- World 25 and its level ----------
