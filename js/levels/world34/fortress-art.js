@@ -283,3 +283,4 @@ FORT.giant = {
   // the near arm and the hand on the end of it, over everything he sits on
   reach(x, y, o) { const [hx, hy, tilt = 0] = o.hand; this.arm(x - 122, y - 366, hx + 74, hy - 14, hx < x - 300 ? 1 : -1, 215, 230); FORT.put(FORT.spr('palm', [-92, -14, 100, 64], c => this.palm(c)), hx, hy, tilt + (o.shake ? Math.sin(o.t * 60) * 0.05 : 0), 1, 1); },
 };
+LOST.push(() => { FORT._rays = null; });

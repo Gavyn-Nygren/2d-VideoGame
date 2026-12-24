@@ -224,9 +224,10 @@
   }
   // ploughed-up earth: painted into a picture of its own over the land
   function scars(st) {
-    const cv = st.scar || (st.scar = document.createElement('canvas')); if (st.scarOf !== st.round) { st.scarOf = st.round; cv.width = 960; cv.height = 400; st.marks.length = 0; }
-    if (st.marks.length) { const c = cv.getContext('2d'); for (const [x, y, r, hot] of st.marks) { const X = x / 2, Y = (y - 290) / 2, R = r * 0.62; const P1 = hot ? ['rgba(24,14,16,0.5)', 'rgba(70,34,22,0.4)'] : st.place.scar || ['rgba(84,58,40,0.36)', 'rgba(140,102,64,0.36)', 'rgba(62,44,36,0.28)']; for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, d = Math.random() * R * 0.6, g = R * (0.4 + Math.random() * 0.55); c.drawImage(softPuff(P1[i % P1.length]), X + Math.cos(a) * d - g, Y + Math.sin(a) * d * 0.4 - g * 0.42, g * 2, g * 0.84); } } st.marks.length = 0; }
-    ctx.drawImage(cv, 0, 290, 1920, 800);
+    const cv = st.scar || (st.scar = document.createElement('canvas')); if (st.scarOf !== st.round) { st.scarOf = st.round; cv.width = 960; cv.height = 400; st.marks.length = 0; st.ploughed = []; st.scarLost = lostN; }
+    if (st.scarLost !== lostN) { st.scarLost = lostN; st.marks.unshift(...st.ploughed); st.ploughed = []; } // (js/core.js: wiped, so the round's marks go on again)
+    if (st.marks.length) { const c = cv.getContext('2d'); for (const [x, y, r, hot] of st.marks) { const X = x / 2, Y = (y - 290) / 2, R = r * 0.62; const P1 = hot ? ['rgba(24,14,16,0.5)', 'rgba(70,34,22,0.4)'] : st.place.scar || ['rgba(84,58,40,0.36)', 'rgba(140,102,64,0.36)', 'rgba(62,44,36,0.28)']; for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, d = Math.random() * R * 0.6, g = R * (0.4 + Math.random() * 0.55); c.drawImage(softPuff(P1[i % P1.length]), X + Math.cos(a) * d - g, Y + Math.sin(a) * d * 0.4 - g * 0.42, g * 2, g * 0.84); } } st.ploughed.push(...st.marks); st.marks.length = 0; }
+    if (st.ploughed.length) ctx.drawImage(cv, 0, 290, 1920, 800);
   }
   function backLand(st) {
     const i = TAG.places.indexOf(st.place), t = st.clock; if (LAND._k !== canvas.width) { LAND.length = 0; LAND._k = canvas.width; } paintLand(i, 1e9); if (isLive() && st.t > 3) { const n = (i + 1) % TAG.places.length; paintLand(n, 3); } for (const k in LAND) if (+k >= 0 && +k !== i && +k !== (i + 1) % 5) delete LAND[k];

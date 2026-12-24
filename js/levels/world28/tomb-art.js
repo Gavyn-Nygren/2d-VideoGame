@@ -25,6 +25,7 @@ const TOMB = (() => {
 
   /* ---------- light and shadow ---------- */
   let lm = null, sil = null, fr = null; const spr = {};
+  LOST.push(() => { for (const k in spr) delete spr[k]; });
   const sprite = col => { if (spr[col]) return spr[col]; const c = document.createElement('canvas'); c.width = c.height = 128; const k = c.getContext('2d'), g = k.createRadialGradient(64, 64, 0, 64, 64, 64); for (const [o, a] of [[0, 1], [0.18, 0.95], [0.42, 0.62], [0.68, 0.24], [0.88, 0.05], [1, 0]]) g.addColorStop(o, B.a(col, a)); k.fillStyle = g; k.fillRect(0, 0, 128, 128); return (spr[col] = c); };
   T2.light = (amb, lamps, beams) => {
     if (!lm) { lm = document.createElement('canvas'); lm.width = 480; lm.height = 270; } const c = lm.getContext('2d'); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = amb; c.fillRect(0, 0, 480, 270); c.globalCompositeOperation = 'lighter';

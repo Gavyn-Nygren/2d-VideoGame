@@ -273,6 +273,7 @@ const COMIC = (() => {
   // the fine dot screen is one picture the size of the canvas, copied on pixel for pixel (a pattern fill of the whole
   // screen cost about as much as the rest of the frame where the canvas is drawn by the CPU)
   let grain = null;
+  LOST.push(() => { tiles.clear(); strips.clear(); stripPx = 0; grain = null; });
   function grainFor(s) {
     if (grain && grain.width === canvas.width && grain.height === canvas.height && grain._s === s) return grain;
     const c = grain || mk(1, 1); c.width = canvas.width; c.height = canvas.height; c._s = s;
