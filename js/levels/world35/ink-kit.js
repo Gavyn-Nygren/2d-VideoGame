@@ -31,8 +31,8 @@ const WZK = (() => {
   const round = K.round = (c, x, y, w, h, a = 1) => CPEN.round(c, x, y, w, h, a);
   // the picture gets darker towards one edge: a wash and hatching over what is there. side: 'down', 'up', 'left', 'right'
   K.dusk = pen((c, x, y, w, h, side = 'down', a = 0.5, col = '#1d161c') => {
-    const e = { down: [x, y, x, y + h], up: [x, y + h, x, y], left: [x + w, y, x, y], right: [x, y, x + w, y] }[side], g = c.createLinearGradient(...e); g.addColorStop(0, rgbaOf(col, 0)); g.addColorStop(1, rgbaOf(col, a)); c.fillStyle = g; c.fillRect(x, y, w, h);
-    const u = { down: (X, Y) => (Y - y) / h, up: (X, Y) => 1 - (Y - y) / h, left: X => 1 - (X - x) / w, right: X => (X - x) / w }[side]; Quill.hatch(c, [x, y, w, h], { ang: 2.25, gap: 5.4, len: 18, w: 0.9, col, a: a * 0.7, dens: (X, Y) => clamp(u(X, Y) * 0.9 - 0.1, 0, 0.8), seed: 7 });
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const e = { down: [x, y, x, y + h], up: [x, y + h, x, y], left: [x + w, y, x, y], right: [x, y, x + w, y] }[side], g = c.createLinearGradient(...e); g.addColorStop(0, rgbaOf(col, 0)); g.addColorStop(1, rgbaOf(col, a)); c.fillStyle = g; c.fillRect(x, y, w, h);
+    const u = { down: (X, Y) => (Y - y) / h, up: (X, Y) => 1 - (Y - y) / h, left: X => 1 - (X - x) / w, right: X => (X - x) / w }[side]; Quill.hatch(c, [x, y, w, h], { ang: 2.25, gap: 5.4, len: 18, w: 0.9, col, a: a * 0.7, dens: (X, Y) => clamp(u(X, Y) * 0.9 - 0.1, 0, 0.8), seed: 7 }); c.restore();
   });
   // a soft light painted into a picture
   K.glow = pen((c, x, y, r, col = '#f0c070', a = 0.4) => H.glow(c, x, y, r, col, a));
