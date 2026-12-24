@@ -1726,14 +1726,16 @@ function drawMatchHUD() {
 function drawNameTags(alpha, card) {
   // half the tag's width: its words plus 8 px of air each side (12 px bold)
   const tagHw = p => { ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; return Math.max(18, Math.ceil(ctx.measureText(cpuSolo() && cpuOn(p.id) ? NAMES[p.id] + ' · CPU' : NAMES[p.id]).width / 2) + 8); };
-  const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
+  const onCard = (p, y0, y1) => card && Cam.sx(spots[p.id][0]) + tagHw(p) > card[0] && Cam.sx(spots[p.id][0]) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
   const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
-  const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
+  // a level that draws its heroes away from the engine's two (on a ship, say) names the spots: tagSpot(p) gives [middle, top of the head, feet]
+  const spots = G.players.map(p => (G.lmode && G.lmode.tagSpot && hook('tagSpot', p)) || [p.x + p.w / 2, p.y, p.y + p.h]);
+  const moved = p => { const [, top, feet] = spots[p.id]; return onCard(p, Cam.sy(top) - 27 - lift, Cam.sy(top) - 5 - lift) || onCard(p, Cam.sy(top), Cam.sy(feet)); }; // the tag, or the hero, is on the card
   let was = null, row = 0; // (was: the tag drawn before this one) moved tags share one row, under the lowest of those heroes
-  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
+  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(spots[p.id][2]) + 18);
   for (const p of G.players) {
     if (!p.alive) continue;
-    const x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
+    const x = Cam.sx(spots[p.id][0]); let y = Cam.sy(spots[p.id][1]) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
     const up = moved(p);
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;

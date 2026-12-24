@@ -310,6 +310,8 @@ Object.assign(MODES.serpentchase, {
     const s = st.s, bite = s.mode === 'bite', big = SS.GIANT.some(q => Math.abs(x - q[0]) < q[1] + 200), z = st.win ? 0.92 : st.flow === 'haul' ? 0.8 : st.flow === 'gulp' ? 0.62 : st.ride ? 0.66 : big ? 0.62 : bite || s.mode === 'tail' ? 0.72 : st.tower && st.tower.t < 5 ? 0.62 : 0.86 - clamp((b.vx - 420) / 600, 0, 1) * 0.15 - clamp((SS.h(x) - b.y - 60) / 300, 0, 1) * 0.08;
     st.zoom += (z - st.zoom) * Math.min(1, dt * 1.8); f.zoom = f.min = st.zoom; f.leash = false; f.y = 0.62; f.look = st.win || x > 68200 ? 90 : bite ? 4 : st.flow === 'gulp' ? 100 : st.flow === 'haul' ? 0 : s.mode === 'spit' ? 200 : 170; const cy = st.flow === 'gulp' ? b.y + 40 : b.y - st.lift + (b.on ? 0 : clamp(b.vy, -800, 500) * 0.15); st.camy += (cy - st.camy) * Math.min(1, dt * (2.6 + Math.min(6, Math.abs(cy - st.camy) / 45))); if (st.flow === 'haul') Cam.lead = { x: 54080, y: st.camy - 232 }; else Cam.lead = null;
   },
+  // the name tags: over the two of them on the ship
+  tagSpot(p) { const st = G.mst; if (!st.b) return null; const [x, y] = p.id ? [this.boAt(st)[0], st.o.y] : this.at(st, -134, NORSE.deck(-134)); return [x, y - 1.62 * PH - 24, y]; },
   // the engine's two heroes ride where the camera should look (they are drawn by hand)
   seat(st) { const b = st.b; for (const p of G.players) Object.assign(p, { x: b.x - 11 + (p.id ? 20 : -20), y: st.camy - 26, vx: st.flow === 'haul' ? 0 : Math.max(b.vx, 330), vy: 0, grounded: true, alive: true, hide: true, jumping: false, stun: 0 }); G.players[0].face = 1; st.hideMarks = true; },
 });
