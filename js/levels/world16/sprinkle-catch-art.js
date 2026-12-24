@@ -138,7 +138,7 @@ function spaSweet(kind, col, ball) { const v = col % 7; if (ball) return spaSp('
 function sprinkleBackdrop() {
   const st = G.mst; if (!st.pl) return false;
   const K = sprinkleLook(st), mid = (G.players[0].x + G.players[1].x) / 2 - 470, v = st.vis; v.lean = (v.lean || 0) + (mid - (v.lean || 0)) * 0.03; CQ.light(st, K.light);
-  const was = G.camX; G.camX = (K.shift || 0) + v.lean * 0.5; Backdrop.draw(K.scene); G.camX = was; if (K.veil) { ctx.fillStyle = K.veil; ctx.fillRect(0, 0, W, H); } return true;
+  const was = G.camX; G.camX = (K.shift || 0) + v.lean * 0.5; CQ.place(K.scene); G.camX = was; if (K.veil) { ctx.fillStyle = K.veil; ctx.fillRect(0, 0, W, H); } return true;
 }
 function sprinkleDrawFloor(st) {
   const y = SPRINKLE.floorY, K = sprinkleLook(st), t = G.clock, f = K.floor, flat = (n, fn) => blitSprite(spaSp(n, W, 80, 0, 14, fn), 0, y);

@@ -53,7 +53,7 @@ function raftSurf(st, x, t, body) {
 (() => {
   const LV = LEVELS.find(l => l.name === 'Chocolate River Raft');
   Object.assign(LV, {
-    kind: 'team', mode: 'raft', drawn: true, ownStep: true, big: true, recordName: 'Chocolate River Raft 2', noFalls: true, music: 'chocriver',
+    scenes: ['w16grove', 'w16canyon', 'w16cave', 'w16storm', 'w16town'], kind: 'team', mode: 'raft', drawn: true, ownStep: true, big: true, recordName: 'Chocolate River Raft 2', noFalls: true, music: 'chocriver',
     cam: { zoom: 1.2, min: 0.6, look: 0, pad: [100, 100] }, theme: { scene: 'w16grove', stoneLook: 'none', life: '', motes: '' }, act: { label: 'paddle', labels: ['paddle', 'candy cane'] },
     jobs: {
       a: { title: 'Paddler', act: 'paddle', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', howTo: ['Every stroke pushes the raft on.'] },
@@ -219,7 +219,6 @@ function raftFresh() {
 }
 
 MODES.raft = {
-  scenes: ['w16grove', 'w16canyon', 'w16cave', 'w16storm', 'w16town'],
   medals: { bronze: 'Ride the river all the way to Candy Town', goals: [{ key: 'sweets', gold: 95, silver: 60, more: true, word: 'sweet' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'tumble' }] },
   medalValues() { const s = G.mst; return { sweets: s.sweets, ouch: s.dunks + s.bonks }; },
   stats() { const s = G.mst; return [['Sweets in the jar', String(s.sweets)], ['Treat bags', s.bags + ' of ' + s.C.O.filter(o => o.k === 'bag').length], ['Paddle strokes', String(s.strokes)], ['Swims in chocolate', String(s.dunks)]]; },
@@ -229,7 +228,7 @@ MODES.raft = {
   },
   step(dt) { raftTick(G.mst, dt); },
   test: { RAFT, hooks: raftHooks, base: raftBase, surf: raftSurf, at: raftAt, zone: raftZone, bites: RAFT_BITES, ny: raftNY },
-  pictures() { CQ.ahead(MODES.raft.scenes); raftWhirl({ whirl: { x: 0, k: 1 } }, 0, () => 0); raftSp('spout', 220, 310, 110, 290, RART.spout); for (let i = 0; i < 4; i++) raftSharkArt(ctx, i / 3, 0, i === 3); raftSharkArt(ctx, 1, 0, false); },
+  pictures() { CQ.ahead(G.level.def.scenes); raftWhirl({ whirl: { x: 0, k: 1 } }, 0, () => 0); raftSp('spout', 220, 310, 110, 290, RART.spout); for (let i = 0; i < 4; i++) raftSharkArt(ctx, i / 3, 0, i === 3); raftSharkArt(ctx, 1, 0, false); },
   backdrop() { return artPlain() ? false : raftBackdrop(G.mst); },
   draw() { raftDraw(G.mst); },
   hud() { raftHud(G.mst); },

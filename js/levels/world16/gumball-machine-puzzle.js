@@ -86,7 +86,7 @@ SONGS.gumworks = {
 (() => { // the level's own entry (js/levels/level-list.js keeps only its name)
   const LV = LEVELS.find(l => l.name === 'Gumball Machine Puzzle'); if (!LV) return;
   Object.assign(LV, {
-    drawn: true, kind: 'team', mode: 'gumball', ownStep: true, big: true, recordName: 'Gumball Machine Puzzle 2', noFalls: true, music: 'gumworks',
+    scenes: ['w16shop', 'w16pipes', 'w16brass', 'w16run', 'w16gum'], drawn: true, kind: 'team', mode: 'gumball', ownStep: true, big: true, recordName: 'Gumball Machine Puzzle 2', noFalls: true, music: 'gumworks',
     cam: { zoom: 1.2, min: 0.5, look: 0, pad: [100, 100] }, theme: { scene: 'w16shop', stoneLook: 'none', life: '', motes: '' }, act: { label: 'slam' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> roll <kbd>W</kbd> hop <kbd>F</kbd> slam', bo: '<kbd>←</kbd><kbd>→</kbd> roll <kbd>↑</kbd> hop <kbd>/</kbd> slam' },
     tip: 'Shrunk, and shut in candy shells! Roll, hop and slam your way down through the giant gumball machine, and out of the little flap.',
@@ -257,7 +257,6 @@ function gmachCam(st, snap) {
 }
 
 MODES.gumball = {
-  scenes: ['w16shop', 'w16pipes', 'w16brass', 'w16run', 'w16gum'],
   medals: { bronze: 'Roll all the way through the machine', goals: [{ key: 'gold', gold: 120, silver: 80, more: true, word: 'golden gumball' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'bump' }] },
   medalValues() { const s = G.mst; return { gold: s.gold, ouch: s.ouch }; },
   stats() { const s = G.mst; return [['Golden gumballs', String(s.gold)], ['Slams', String(s.slams)], ['Sorted wrong', String(s.sort.miss)], ['Bumps and squashes', String(s.ouch)]]; },
@@ -269,7 +268,7 @@ MODES.gumball = {
   },
   step(dt) { gmachTick(G.mst, dt); },
   test: { GMACH, BIN: GMACH_BIN, jet: gmachJet, heap: gmachHeap, order: gmachOrder },
-  pictures() { CQ.ahead(MODES.gumball.scenes); },
+  pictures() { CQ.ahead(G.level.def.scenes); },
   backdrop() { return gmachBack(G.mst); },
   draw() { gmachDraw(G.mst); },
   drawTop() { gmachFront(G.mst); },

@@ -52,7 +52,7 @@ const Painters = {
     const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
     this._idle = now; const d = G.level.def, sig = [d.world, d.name, d.roomIndex || 0, canvas.width, canvas.height].join('|');
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
-    if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 15000)) { this.fail('no answer'); return; }
+    if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 45000)) { this.fail('no answer'); return; } // (one big picture can take a slow computer 15 seconds during play)
     this.spare = this.SPARE; this.take(); this.give();
   },
   begin(d, sig) {

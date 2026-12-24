@@ -298,7 +298,16 @@ Object.assign(CQ, {
   // a scene behind only part of the level (box: x0, y0, x1, y1 in the level's own px), as if floorY were the bottom of the map
   scene(name, floorY, x0 = -1e5, y0 = -1e5, x1 = 1e5, y1 = 1e5) {
     const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 - X0 < 1 || Y1 - Y0 < 1) return false;
-    const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); Backdrop.draw(name); ctx.restore(); Cam.mapH = was; return true;
+    const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); CQ.place(name); ctx.restore(); Cam.mapH = was; return true;
+  },
+  // a scene over the whole picture. One that the painters haven't finished never shows as a bare sky: the scene before it
+  // stays up that long, and the new one then fades in
+  place(name) {
+    const L = G.level, S = CQ._stage && CQ._stage.L === L ? CQ._stage : (CQ._stage = { L, last: null, in: {} }); Backdrop.get(name);
+    const has = n => Backdrop.cache.has(Backdrop.key(n)), whole = Quill.scouting || has(name), last = S.last !== name && S.last && has(S.last) ? S.last : null;
+    if (!whole) { S.in[name] = 0; if (last) Backdrop.draw(last); else Backdrop.draw(name); return; }
+    const k = S.in[name] === undefined ? 1 : S.in[name] = Math.min(1, S.in[name] + 0.03); if (k >= 1) { S.last = name; Backdrop.draw(name); return; }
+    if (last) Backdrop.draw(last); ctx.save(); ctx.globalAlpha *= k; Backdrop.draw(name); ctx.restore();
   },
   // the scenes a level goes through, for the painters in the background: they can't know what its own backdrop() shows later on
   ahead(names) { for (const n of new Set(names)) { const S = Backdrop.get(n).S; if (S.live) for (let k = 0; k < S.layers.length; k++) { ctx.save(); S.live(0, k, (x, y) => ({ x, y, s: 1, on: true })); ctx.restore(); } } },
