@@ -71,6 +71,45 @@ kbd {
 .boot-bar { width: min(300px, 60vw); height: 10px; border-radius: 6px; background: var(--cabinet-2); box-shadow: inset 0 0 0 1.5px var(--line); overflow: hidden; }
 .boot-bar i { display: block; height: 100%; width: 4%; border-radius: 6px; background: linear-gradient(90deg, var(--pip), var(--gold)); transition: width 0.25s; }
 @media (prefers-reduced-motion: reduce) { .boot-duo svg { animation: none; } }
+
+/* the loading screen between two levels (js/loading.js): only transform and opacity move, so it runs on while the game is busy */
+.ld { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #14161b; animation: ldIn 0.22s ease-out both; }
+.ld.gone { opacity: 0; transition: opacity 0.42s; pointer-events: none; }
+@keyframes ldIn { from { opacity: 0; } }
+.ld-stage { position: absolute; left: 50%; top: 50%; width: 960px; height: 540px; }
+.ld-sky { position: absolute; inset: 0; }
+.ld-far, .ld-lay, .ld-near { position: absolute; }
+.ld-far { inset: 0; overflow: hidden; }
+.ld-lay { opacity: 0; transition: opacity 0.7s; animation: ldGo linear forwards; will-change: transform; }
+.ld-far.up .ld-lay { opacity: 1; }
+.ld-lay canvas, .ld-near canvas, .ld-who canvas { display: block; }
+@keyframes ldGo { to { transform: translateX(var(--go)); } }
+.ld-near { left: 0; top: 374px; animation: ldLap 2.6s linear infinite; will-change: transform; }
+@keyframes ldLap { to { transform: translateX(var(--lap)); } }
+.ld-who { position: absolute; width: 172px; height: 180.6px; top: 245px; }
+.ld-shade { position: absolute; left: 55px; bottom: 17px; width: 62px; height: 11px; border-radius: 50%; background: rgba(0, 0, 0, 0.42); animation: ldShade 2.6s linear var(--hop) infinite; }
+@keyframes ldShade { 0%, 39% { transform: none; opacity: 1; } 50% { transform: scale(0.6); opacity: 0.5; } 61%, 100% { transform: none; opacity: 1; } }
+.ld-who0 { left: 434px; --hop: -1.955s; } .ld-who1 { left: 330px; --hop: -1.564s; }
+.ld-hop { position: absolute; inset: 0; animation: ldHop 2.6s linear var(--hop) infinite; will-change: transform; }
+.ld-legs, .ld-air { position: absolute; inset: 0; overflow: hidden; }
+.ld-legs { animation: ldLegs 2.6s step-end var(--hop) infinite; }
+.ld-air { animation: ldAir 2.6s step-end var(--hop) infinite; }
+.ld-legs canvas { animation: ldRun 0.301s steps(8) infinite; will-change: transform; }
+.ld-who1 .ld-legs canvas { animation-delay: -0.11s; }
+@keyframes ldRun { to { transform: translateX(-100%); } }
+@keyframes ldHop { 0%, 39% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.55, 0.45, 1); } 50% { transform: translateY(-58px); animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.45); } 61%, 100% { transform: none; } }
+@keyframes ldLegs { 0% { opacity: 1; } 39% { opacity: 0; } 61% { opacity: 1; } }
+@keyframes ldAir { 0% { opacity: 0; } 39% { opacity: 1; } 61% { opacity: 0; } }
+.ld-puff { position: absolute; left: 62px; bottom: 22px; width: 17px; height: 17px; border-radius: 50%; background: rgba(255, 250, 238, 0.5); opacity: 0; animation: ldPuff 0.62s ease-out infinite; }
+.ld-puff.p2 { animation-delay: -0.31s; }
+@keyframes ldPuff { 0% { opacity: 0.55; transform: translate(0, 0) scale(0.35); } 100% { opacity: 0; transform: translate(-62px, -15px) scale(1.25); } }
+.ld-words { position: absolute; left: 0; right: 0; bottom: max(3.4vh, 18px); display: flex; flex-direction: column; align-items: center; gap: 0.7vh; text-align: center; color: var(--paper); padding: 0 16px; }
+.ld-words .eyebrow { margin: 0; font-size: clamp(12px, 1.9vh, 20px); }
+.ld-words h2 { margin: 0; font: 400 clamp(26px, 6vh, 64px)/1.08 var(--font-display); }
+.ld-bar { width: min(420px, 62vw); height: clamp(7px, 1.1vh, 12px); margin-top: 0.9vh; border-radius: 8px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+.ld-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, var(--pip), var(--gold)); transform: scaleX(0.03); transform-origin: 0 50%; transition: transform 0.35s; }
+.ld.still .ld-near, .ld.still .ld-lay, .ld.still .ld-hop, .ld.still .ld-shade, .ld.still .ld-legs, .ld.still .ld-legs canvas, .ld.still .ld-air, .ld.still .ld-puff { animation: none; }
+.ld.still .ld-air, .ld.still .ld-puff { opacity: 0; }
 .stage-wrap { flex: 1; min-height: 0; position: relative; }
 .stage {
   position: absolute; left: 0; top: 0; overflow: hidden; background: var(--cabinet-2);
