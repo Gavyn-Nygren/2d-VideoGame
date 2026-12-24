@@ -107,6 +107,7 @@ Object.assign(MODES.ice, {
       if (st.k === 3 && st.cube && !st.cubeHint && st.roomT > 1.2) HUD.point(st.cube.x + 15, st.cube.y - 6, { col: C.gold, text: st.roomT < 5 ? 'Bump it!' : '' }); if (st.k === 3 && st.stats.bumps) st.cubeHint = true; return;
     }
     if (!st.told) st.told = { jump: [0, 0], duck: [0, 0], bell: [0, 0] }; const N = { log: 'jump', gap: 'jump', bar: 'duck', bell: 'bell', lump: 'jump' }, H2 = st.told;
-    for (const p of ps) { const r = st.rd[p.id]; if (!p.alive || r.done || r.tum > 0) continue; if (st.k === 0 && st.rideT < 3 && st.rideT > 0.8) HUD.prompt(p.id, 'right', 'Lean in'); const q = st.ride.things.find(o => !o.gone && !o.rung && N[o.t] && (o.lane === undefined || o.lane === p.id) && o.x > r.x && o.x < r.x + 440); if (!q) continue; const n = N[q.t]; if (H2[n][p.id] < 2 && q !== H2['q' + p.id]) { HUD.prompt(p.id, n === 'duck' ? 'down' : 'jump', n === 'duck' ? 'Duck!' : n === 'bell' ? 'Ring it!' : 'Jump!'); if (q.x < r.x + 60) { H2[n][p.id]++; H2['q' + p.id] = q; } } }
+    const next = p => st.ride.things.find(o => !o.gone && !o.rung && N[o.t] && (o.lane === undefined || o.lane === p.id) && o.x > st.rd[p.id].x && o.x < st.rd[p.id].x + 440), lean = st.k === 0 && st.rideT < 3 && st.rideT > 0.8 && !ps.some(next);
+    for (const p of ps) { const r = st.rd[p.id]; if (!p.alive || r.done || r.tum > 0) continue; if (lean) HUD.prompt(p.id, 'right', 'Lean in'); const q = next(p); if (!q) continue; const n = N[q.t]; if (H2[n][p.id] < 2 && q !== H2['q' + p.id]) { HUD.prompt(p.id, n === 'duck' ? 'down' : 'jump', n === 'duck' ? 'Duck!' : n === 'bell' ? 'Ring it!' : 'Jump!'); if (q.x < r.x + 60) { H2[n][p.id]++; H2['q' + p.id] = q; } } }
   },
 });
