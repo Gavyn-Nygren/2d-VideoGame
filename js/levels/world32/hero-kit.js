@@ -108,6 +108,30 @@ const HEROCITY = (() => {
   };
 
   /* ---------- effects: pops, sound words, focus lines ---------- */
+  // One printed bit: nothing here is see-through, it gets smaller instead (u: 1 to 0). A puff is a small inked cloud, a spark a
+  // stroke of the brush, a ring breaks up as it grows, paper is paper with a dark side.
+  const flats = new Map(), flat = c => { let v = flats.get(c); if (!v) { const m = /rgba?\(([^)]+)\)/.exec(c), p = m && m[1].split(',').map(Number); v = p ? '#' + p.slice(0, 3).map(n => clamp(Math.round(n), 0, 255).toString(16).padStart(2, '0')).join('') : c; flats.set(c, v); } return v; };
+  function bit(kind, x, y, r, u, c, rot, vx, vy, i) {
+    const col = flat(c);
+    if (kind === 'soft' || kind === 'smoke' || kind === 'dust') {
+      const s = r * Math.min(1, u * 2.4) / 10; if (s < 0.12) return;
+      K.put('bit' + col + i % 3, x, y, [-15, -15, 15, 15], () => { INKER.shape(() => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i, d = 5.6 + H_(k + i % 3 * 7) * 1.6; ctx.moveTo(Math.cos(a) * d + 4.8, Math.sin(a) * d); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 4.8, 0, TAU); } ctx.moveTo(7, 0); ctx.arc(0, 0, 7, 0, TAU); }, col, { lw: 1.5, sh: 0, tone: false, wob: 0 });
+        INKER.lines([[-8, 7, 0, 11.5, 8.5, 5.5]], 2.4, { q: true, a: 0, b: 0, wob: 0 }); INKER.lines([[9.4, -4, 11, 0, 9.8, 4.6]], 1.6, { q: true, a: 0, b: 0.2, wob: 0 }); INKER.lines([[-4.6, 2.6, -1, 5.4, 3, 3]], 1.2, { q: true, a: 0, b: 0, wob: 0 }); }, 2, s);
+      return;
+    }
+    if (kind === 'flash') { const z = r * 0.9 * Math.min(1, u * 2); ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU + i, d = k % 2 ? z * 0.5 : z * (0.9 + 0.5 * H_(k + i)); ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } ctx.closePath(); inkFill('#fff6dc', 2); return; }
+    if (kind === 'ring') { const e = 1 - u * u * u, n = 11; ctx.lineCap = 'round'; for (const [q, w] of [[INK, 5.4 * u + 1], [col, 3 * u]]) { ctx.strokeStyle = q; ctx.lineWidth = w; ctx.beginPath(); for (let k = 0; k < n; k++) { const a = k / n * TAU + i, l = 0.4 * u; ctx.moveTo(x + Math.cos(a) * r * e, y + Math.sin(a) * r * e); ctx.arc(x, y, r * e, a, a + l); } ctx.stroke(); } ctx.lineCap = 'butt'; return; }
+    if (kind === 'spark' || kind === 'drop') { const v = Math.hypot(vx, vy) || 1, l = Math.min(20, 6 + v * 0.04) * Math.min(1, u * 1.8), X = vx / v, Y = vy / v, w = Math.max(0.8, r * 0.75) * Math.min(1, u * 2); for (const [q, k] of [[INK, w + 1.3], [col, w]]) { ctx.fillStyle = q; ctx.beginPath(); ctx.moveTo(x + X * (k === w ? 0 : 2), y + Y * (k === w ? 0 : 2)); ctx.lineTo(x - X * l * 0.35 - Y * k, y - Y * l * 0.35 + X * k); ctx.lineTo(x - X * l, y - Y * l); ctx.lineTo(x - X * l * 0.35 + Y * k, y - Y * l * 0.35 - X * k); ctx.closePath(); ctx.fill(); } return; }
+    const z = Math.min(1, u * 3);
+    if (kind === 'conf') { const f = Math.cos(rot * 2.3 + i), w = r * z, hh = r * 0.62 * z * Math.max(0.16, Math.abs(f)); ctx.save(); ctx.translate(x, y); ctx.rotate(rot * 0.6); ctx.fillStyle = INK; ctx.fillRect(-w - 0.9, -hh - 0.9, w * 2 + 1.8, hh * 2 + 1.8); ctx.fillStyle = f < 0 ? INKER.dk(col, 0.35) : col; ctx.fillRect(-w, -hh, w * 2, hh * 2); ctx.restore(); return; }
+    if (kind === 'star') { K.star(x, y, r * 1.9 * z, r * 0.8 * z, rot); inkFill(col, 1.2); return; }
+    if (kind === 'leaf' || kind === 'shard') { ctx.beginPath(); ctx.ellipse(x, y, r * 1.5 * z, r * 0.6 * z, rot, 0, TAU); inkFill(col, 1); return; }
+    if (kind === 'word' || kind === 'note') return;
+    circle(x, y, Math.max(0.6, r * 0.8 * z)); inkFill(col, 1);
+  }
+  // the bits of a level (inside its camera), and the engine's own ones (G.particles: a hero's landing dust, a match's paper)
+  K.drawParts = (st, cx = 0) => { const V = Lens.view(); st.parts.forEach((q, i) => { if (q.x > V.x - 40 && q.x < V.x + V.w + 40) bit(q.kind, q.x, q.y, q.size, clamp(q.life / q.max, 0, 1), q.col, q.r, q.vx, q.vy, q.i === undefined ? (q.i = i % 24) : q.i); }); };
+  K.motes = () => { G.particles.forEach((q, i) => bit(q.kind || 'dot', q.x, q.y, q.size, clamp(q.life / q.max, 0, 1), q.col || '#ffffff', q.rot || 0, q.vx, q.vy, q.i === undefined ? (q.i = i % 24) : q.i)); };
   K.fx = st => { S.fx(st); st.words = []; st.foc = null; };
   K.tickFx = (st, dt) => {
     S.tickFx(st, dt);

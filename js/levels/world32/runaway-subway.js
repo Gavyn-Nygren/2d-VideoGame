@@ -579,6 +579,7 @@
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (!st.levers) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.levers) drawTop(st); },
+    motes() { K.motes(); },
     hud() { const st = G.mst; if (st.levers) hud(st); },
     printPage() { if (G.mst.levers) { K.page(); K.book.grab(); } },
     stats() {

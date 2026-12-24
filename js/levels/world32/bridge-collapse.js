@@ -676,6 +676,7 @@
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
+    motes() { K.motes(); },
     hud() { const st = G.mst; if (st.c) hud(st); },
     printPage() { if (G.mst.c) { K.page(); K.book.grab(); } },
     stats() {

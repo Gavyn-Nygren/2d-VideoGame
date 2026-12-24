@@ -354,6 +354,8 @@
     draw() { const st = G.mst; if (!st.f) return; drawWorld(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.f) drawTop(st); },
     hud() { const st = G.mst; if (st.f && G.match) hud(st); },
+    matchCard() { if (G.mst.f) Art.card(G.match, G.mst); },
+    motes() { K.motes(); },
     printPage() { const st = G.mst; if (!st.f) return; K.page(); if (st.res && st.resT > 1.5 && st.shotOf !== st.round) { st.shotOf = st.round; const c = st.shot || (st.shot = document.createElement('canvas')); c.width = 960; c.height = 540; c.getContext('2d').drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, 960, 540); } },
     stats() {
       const st = G.mst, s = st.stat;
@@ -447,10 +449,8 @@
     const big = hudBig(), z = big ? 1.25 : 1, live = G.match && G.match.phase === 'live';
     // the last round's picture slides away like a turned page
     if (st.shot && st.shotOf === st.round - 1 && st.t < 0.75) { const u = st.t / 0.75, e = u * u; ctx.save(); ctx.translate(W / 2 - e * (W + 260), H / 2 + e * 60); ctx.rotate(-e * 0.35); ctx.fillStyle = INK; ctx.fillRect(-W / 2 + 14, -H / 2 + 14, W, H); ctx.drawImage(st.shot, -W / 2, -H / 2, W, H); ctx.strokeStyle = K.PAPER; ctx.lineWidth = 12; ctx.strokeRect(-W / 2, -H / 2, W, H); ctx.restore(); }
-    K.pills(st);
+    K.pills(st); Art.board(G.match);
     K.drawMsg(st, st.msg, W - 14);
-    // the arena's caption: before the bell and just after it
-    { const a = live ? clamp(2.6 - (st.liveT || 0), 0, 1) : st.res ? 0 : 1; if (a > 0) { const str = 'ROUND ' + st.round + ':  ' + st.ar.narr, fs = 14 * z; ctx.globalAlpha = a; ctx.font = K.body(fs, true); const cw = ctx.measureText(str).width + 26; K.box(14, 50 * z, cw, 27 * z, '#fff3a8', { sh: 3, lw: 2.5 }); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, 27, 50 * z + 14 * z); ctx.globalAlpha = 1; } }
     const P = K.prompter(st);
     // a cream damage card for each hero along the bottom, with a portrait
     for (const F of st.f) {
@@ -507,7 +507,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.punchout = {
-    name: 'Power Punch Showdown', world: 31, kind: 'versus', mode: 'punchout', ownStep: true, ownPills: true,
+    name: 'Power Punch Showdown', world: 31, kind: 'versus', mode: 'punchout', ownStep: true, ownPills: true, ownMatchHUD: true,
     match: { bestOf: 5, roundTime: PO.roundTime },
     act: { label: 'punch' },
     tagLift: 30,

@@ -142,7 +142,7 @@ function wordPop(q, secs = 1.4, rise = 30, punch = 0.25, quick = 0.15) {
   ctx.save(); ctx.globalAlpha = clamp((secs - q.t) / 0.3, 0, 1); bigText(q.s, at[0], at[1], q.size, q.col, 1 + punch * Math.max(0, 1 - q.t / quick)); ctx.restore();
 }
 function drawParticles() {
-  if (artPlain()) return drawParticlesPlain();
+  if (artPlain()) { if (G.lmode && G.lmode.motes) { drawHook('motes'); return; } return drawParticlesPlain(); } // (motes(): a level that draws G.particles in its own style)
   const V = Cam.view();
   ctx.save(); ctx.lineCap = 'round';
   for (const q of G.particles) {
