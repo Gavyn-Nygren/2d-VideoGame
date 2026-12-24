@@ -146,7 +146,8 @@ MODES.heist = {
   // ---------- the gold
   grab(st, p, how) {
     const s = st.sack; Object.assign(s, { s: 'held', who: p.id, t: 0, vx: 0, vy: 0, by: null }); s.pop = 1; Sfx.play('thCatch', p.id); rumble(p.id, 0.2, 0.3, 80); p.sx = 1.2; p.sy = 0.84;
-    if (how === 'catch') { st.catches++; FX.word('Caught!', thMid(p), p.y - 22, C.gold, 21); FX.glint(thMid(p), p.y); } else if (how) FX.word(how, thMid(p), p.y - 22, '#fff1c4', 18);
+    const say = (...a) => { if (!this.inCab(p)) FX.word(...a); }; // (in the cab the two PULL! signs are there)
+    if (how === 'catch') { st.catches++; say('Caught!', thMid(p), p.y - 22, C.gold, 21); FX.glint(thMid(p), p.y); } else if (how) say(how, thMid(p), p.y - 22, '#fff1c4', 18);
   },
   // the throw that reaches the friend: { vx, vy, d } or null when they are too far off
   aim(p) {
@@ -242,7 +243,8 @@ MODES.heist = {
     const st = G.mst, ps = G.players; for (const q of Pickups.step()) { q.t = 0; }
     st.lt = Math.min(1, st.lt + dt / (st.set0 === st.set ? 2 : 4)); st.whistle = Math.max(0, st.whistle - dt); for (const k of [0, 1]) { st.safe[k] = Math.max(0, st.safe[k] - dt); this.fallStep(st, ps[k], dt); }
     for (const p of ps) {
-      if (p.pendingAct) { p.pendingAct = false; if (p.alive && p.stun <= 0) { if (this.held() === p.id) this.toss(st, p); else if (st.sack.s !== 'fly' && !st.brake && st.part && !(st.farT > G.time)) { st.farT = G.time + 0.9; FX.word(this.held() >= 0 ? 'Over here!' : 'Yee-haw!', thMid(p), p.y - 18, PCOL[p.id], 16); } } }
+      // (in the cab the same key pulls the brake, and nothing else)
+      if (p.pendingAct) { p.pendingAct = false; if (p.alive && p.stun <= 0 && !this.inCab(p)) { if (this.held() === p.id) this.toss(st, p); else if (st.sack.s !== 'fly' && !st.brake && st.part && !(st.farT > G.time)) { st.farT = G.time + 0.9; FX.word(this.held() >= 0 ? 'Over here!' : 'Yee-haw!', thMid(p), p.y - 18, PCOL[p.id], 16); } } }
       if (!p.alive) continue;
       if (p.y + p.h > 22 * T + 40 && !(p.onMover && p.onMover.kind === 'horse')) this.fall(st, p); else if (st.gone && p.x < st.gone - 4 && (p.y + p.h > st.top + 40 || p.x < st.gone - 9 * T)) this.fall(st, p); // (whoever is in the middle of the jump gets to finish it)
       // hay is bouncy
