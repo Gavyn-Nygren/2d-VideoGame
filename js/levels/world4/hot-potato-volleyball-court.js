@@ -165,6 +165,7 @@ Object.assign(MODES.potato, {
     st.windShow = (st.windShow || 0) + ((st.wind.v || 0) - (st.windShow || 0)) * 0.05;
     const pt = potNext(st);
     potUmpire(st, m); for (const k of [0, 1]) potSideNet(k, st); if (n === 2 || n === 3) potWater(fl + (n === 2 ? 50 : 40), q, n === 2 ? 3 : 4); if (Quill.on() && (n === 2 || n === 3)) PotArt.fish(n); blitSprite(potGroundArt(n), 0, fl); if (n === 2 || n === 3 || (n === 4 && Quill.on())) { ctx.save(); ctx.globalAlpha = 0.72; potWater(fl + (n === 2 ? 60 : n === 3 ? 54 : 78), q, n === 2 ? 3 : 4); ctx.restore(); }
+    if (Quill.on()) PotArt.camps(n);
     if (st.dent && G.clock - st.dent.t < 0.4 && n === 3) { const u = (G.clock - st.dent.t) / 0.4; ctx.strokeStyle = 'rgba(255,255,255,' + 0.8 * (1 - u) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(st.dent.x, fl + 1, 16 + 50 * u, 4 + 8 * u, 0, 0, 6.3); ctx.stroke(); }
     // whose side it is on in its last seconds: that half glows
     if (pt && !pt.hover && pt.fuse <= POT.warnAt && m && m.phase === 'live') { const s = potSide(pt.x), a = (pt.fuse <= POT.hotAt ? 0.3 : 0.16) + 0.14 * (pt.pulse / 0.1), x0 = s ? POT.netX : POT.left, x1 = s ? POT.right : POT.netX, g = ctx.createLinearGradient(0, fl - 90, 0, fl + 14); g.addColorStop(0, 'rgba(255,90,40,0)'); g.addColorStop(1, `rgba(255,90,40,${a})`); ctx.fillStyle = g; ctx.fillRect(x0, fl - 90, x1 - x0, 104); }
