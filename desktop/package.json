@@ -25,6 +25,7 @@
     "appId": "io.github.gavyn-nygren.pip-and-bo",
     "productName": "Pip and Bo",
     "directories": { "buildResources": "assets", "output": "dist" },
+    "publish": null,
     "files": ["main.js", "preload.js", "selftest.js", "game/**/*", "!node_modules"],
     "compression": "maximum",
     "electronLanguages": ["en-US"],

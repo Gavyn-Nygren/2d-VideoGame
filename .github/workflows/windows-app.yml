@@ -31,8 +31,8 @@ jobs:
       # main replaces the public download; any other branch only gets a draft
       TAG: ${{ github.ref == 'refs/heads/main' && 'windows-app' || 'windows-app-draft' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
