@@ -39,6 +39,7 @@ const setup = { code, max: +opt('max', 600), skill: opt('skill', 'normal'), trac
 /* ---------- in the page: the person ---------- */
 function people() {
   const R = Math.random, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
+  const RIDER = { see: 1.2, react: 0.16, miss: 0.08, spit: 1, dive: 0.95, nap: 0.1 }; // (28-4: how well the person rides, whatever the opponent's strengths are set to)
   const LAG = { slow: 0.24, waiter: 0.18, wander: 0.2, rusher: 0.12, alone: 0.14, good: 0.12 };
   const PAUSE = { good: [16, 0.8], slow: [5, 1.8], waiter: [14, 9], wander: [14, 1], rusher: [18, 0.6], alone: [30, 0.6], away: [28, 37] };   // [every so many secs, for so long]
   const place = { boulderrun: (st, p) => st.H[p.id].x, tombtorch: (st, p) => st.h[p.id].x, camelrace: (st, p) => (st.R ? st.R[p.id].x : 0), stonepuzzle: (st, p) => p.x + p.w / 2 };
@@ -53,7 +54,7 @@ function people() {
     any(some) { const d = R(); return { left: d < 0.35, right: d > 0.55, up: R() < 0.2, down: R() < 0.2, jump: R() < 0.35, act: R() < some }; }
     // what somebody who knows the level wants to do now, some time after having seen it
     knows(dt) {
-      const o = cpuCall(this.brain, 'think', [this.mind, this.me, this.pal, dt, Object.assign(cpuInfo(this.me), { skill: this.mode === 'camelrace' ? 1 : 0.6, partnerCpu: this.mate })]) || {}, want = {}, last = CPU.last[this.me.id];
+      const o = cpuCall(this.brain, 'think', [this.mind, this.me, this.pal, dt, Object.assign(cpuInfo(this.me), { skill: 0.6, rider: RIDER, partnerCpu: this.mate })]) || {}, want = {}, last = CPU.last[this.me.id];
       for (const k of ['left', 'right', 'jump', 'act', 'down', 'up']) want[k] = o[k] === 'tap' ? !last[k] : !!o[k];
       if (this.mode === 'tombtorch') { // (28-2 keeps in the hero where a jump should end; the late jump still goes there)
         const h = G.mst.h[this.me.id]; if (h.goal !== undefined) this.goal = { to: h.goal, over: h.over, t: 0.6 }; else if (!h.on && this.goal && (this.goal.t -= dt) > 0) { h.goal = this.goal.to; h.over = this.goal.over; }

@@ -6,9 +6,10 @@
    that leaves it furthest and fastest, minus what it would bump into. Then it holds that plan until the next look.
    Easy looks less far, reacts late, often just rides on for a while (nap) and overlooks many a cactus; Hard plans well ahead. A date is spat when the other
    one is in front and not too far, or sand is kicked when they are close behind.
+   (info.rider: a strength of its own, for the simulated people of tools/w28/people.js.)
    It reads the stage and both riders. Never the other player's keys. */
 (() => {
-  const SK = { easy: { see: 0.5, react: 0.55, miss: 0.6, spit: 0.12, dive: 0.12, nap: 0.6 }, normal: { see: 0.8, react: 0.34, miss: 0.3, spit: 0.35, dive: 0.4, nap: 0.46 }, hard: { see: 1.1, react: 0.21, miss: 0.16, spit: 0.9, dive: 0.85, nap: 0.24 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
+  const SK = { easy: { see: 0.5, react: 0.55, miss: 0.6, spit: 0.12, dive: 0.12, nap: 0.6 }, normal: { see: 0.75, react: 0.37, miss: 0.35, spit: 0.3, dive: 0.35, nap: 0.48 }, hard: { see: 1, react: 0.29, miss: 0.24, spit: 0.63, dive: 0.68, nap: 0.34 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   // [dive from, dive until, jump at] in seconds from now
   const PLANS = [[9, 9, 9], [0, 0.25, 9], [0, 0.6, 9], [0, 1.2, 9], [0.3, 0.9, 9], [9, 9, 0], [0.5, 1.3, 0], [9, 9, 0.15], [0.7, 1.4, 0.15], [9, 9, 0.35]];
   const DT = 1 / 60;
@@ -21,7 +22,7 @@
   cpuBrain('camelrace', {
     noIdleStop: true, // (it is a race: the camels run on, so the other rider rides on as well)
     think(st, p, o, dt, info) {
-      const S = G.mst, q = MODES.camelrace.test, out = {}; if (!S.R || S.over) return out; const D = S.R[p.id], O = S.R[1 - p.id], sk = skOf(info.skill), c = S.c; if (D.whirl) return out;
+      const S = G.mst, q = MODES.camelrace.test, out = {}; if (!S.R || S.over) return out; const D = S.R[p.id], O = S.R[1 - p.id], sk = info.rider || skOf(info.skill), c = S.c; if (D.whirl) return out;
       st.t = (st.t || 0) - dt; st.age = (st.age || 0) + dt;
       if (st.t <= 0 || !st.plan) {
         st.t = sk.react * (0.8 + Math.random() * 0.4); st.age = 0; if (!st.blind || st.n !== S.n) { st.blind = new Set(); st.seen = new Set(); st.n = S.n; }
