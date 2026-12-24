@@ -56,7 +56,7 @@ const ZFD = (() => {
   const closest = x => { const [a, b] = G.players; return !b || !b.alive || (a && a.alive && Math.abs(a.x - x) <= Math.abs(b.x - x)) ? a : b; };
   function pads(st) {
     for (const [col, what] of [[ZF.pads.guns, 'gun'], [ZF.pads.turret, 'turret']]) {
-      const x = col * T + 15, y = (ZF.pads.row + 1) * T; blitSprite(artSprite('zfpad', 70, 100, 35, 94, ZFT.pad, 1.5), x, y); let price = '', ok = false;
+      const x = col * T + 15, y = (ZF.pads.row + 1) * T; ZFT.put(what === 'gun' ? 'gunStall' : 'workBench', x, y); let price = '', ok = false;
       if (what === 'gun') { const p = closest(x), lv = st.gun[p.id], nx = lv + 1; ctx.save(); ctx.translate(x - 8, y - 74); ctx.scale(1.18, 1.18); blitSprite(ZFW.gunPic(Math.min(nx, 6)), 0, 0); ctx.restore(); price = nx < ZF.guns.length ? String(ZF.gunCost[nx]) : 'best'; ok = nx < ZF.guns.length && st.coins >= ZF.gunCost[nx]; ctx.fillStyle = PCOL[p.id]; circle(x + 24, y - 82, 3.4); ctx.fill(); }
       else { const n = st.cell.reduce((q, c) => q + (c && c.k === 'turret' ? 1 : 0), 0) + (st.carry[0] ? 1 : 0) + (st.carry[1] ? 1 : 0), full = n >= ZF.turretMax, low = full ? st.cell.reduce((q, c) => (c && c.k === 'turret' ? Math.min(q, c.lv || 0) : q), 9) : 0; ctx.save(); ctx.translate(x - 13, y - 88); ctx.scale(0.86, 0.86); blitSprite(ZFT.icon('turret', full ? Math.min(2, low + 1) : 0), 0, 0); ctx.restore(); const c = full ? (low < 2 ? ZF.turrets[low + 1].cost : 0) : ZF.turretCost; price = c ? String(c) : 'best'; ok = c > 0 && st.coins >= c; text(full && low < 2 ? 'up' : n + '/' + ZF.turretMax, x + 21, y - 80, 9, '#4a2418', 'center'); }
       ctx.save(); const w = price === 'best' ? 26 : 30; ctx.fillStyle = ok ? '#3f7d3a' : 'rgba(50,24,20,0.82)'; rr(x - w / 2, y - 62, w, 13, 4); ctx.fill(); if (price !== 'best') coin(ctx, x - 7, y - 55.6, 4.2); text(price, x + (price === 'best' ? 0 : 6), y - 55, 10.5, '#fff6e0', 'center'); ctx.restore();
@@ -88,7 +88,7 @@ const ZFD = (() => {
 
   /* ---------- HUD ---------- */
   const bar = (x, y, w, h, k, col, back, ghost) => { ctx.fillStyle = 'rgba(12,12,20,0.86)'; rr(x - 2, y - 2, w + 4, h + 4, h / 2 + 2); ctx.fill(); ctx.fillStyle = back || 'rgba(255,255,255,0.12)'; rr(x, y, w, h, h / 2); ctx.fill(); if (ghost > k + 0.004) { ctx.fillStyle = 'rgba(255,240,220,0.85)'; rr(x, y, Math.max(h, w * ghost), h, h / 2); ctx.fill(); } if (k > 0.003) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.lite(col, 0.35)); g.addColorStop(0.5, col); g.addColorStop(1, Brush.dark(col, 0.22)); ctx.fillStyle = g; rr(x, y, Math.max(h, w * k), h, h / 2); ctx.fill(); } };
-  const heartIcon = (x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s / 60, s / 60); blitSprite(artSprite('zfheart0', 72, 66, 36, 34, c => ZFT.heartArt(c, 0), 1.5), 0, 0); ctx.restore(); };
+  const heartIcon = (x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s / 60, s / 60); blitSprite(artSprite('zfheart0', 72, 66, 36, 33, AP.pen(c => AP.heartStone(c, 0)), 1.5), 0, 0); ctx.restore(); };
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function dial(st, x, y, r) { // sun and moon go round a little window
     const h = (((st.hour || 0) % 6) + 6) % 6, D = ZFS.dark(st), a = h < 3 ? h / 3 : (h - 3) / 3, K = ZFS.look(st); ctx.save(); ctx.fillStyle = 'rgba(12,12,20,0.9)'; circle(x, y, r + 2.6); ctx.fill(); circle(x, y, r); ctx.clip(); const g = ctx.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, K.sky[0]); g.addColorStop(1, K.sky[2]); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -158,7 +158,7 @@ const ZFD = (() => {
   function draw(st, t) {
     const V = Cam.view(), v = st.v || (st.v = seen()); v.dt = clamp(t - v.last, 0, 0.1); v.last = t; spend(st); bitsTick(st, v.dt); const D = ZFS.dark(st);
     ZFT.trees(st, t); fortLights(st, t); ZFT.draw(st, V); drawMarks(st); ZFT.live(st, V, t); ZFT.hollows(st, t);
-    for (const b of st.chests) { blitSprite(artSprite('zfchest' + (b.open ? 1 : 0), 50, 44, 25, 38, c => ZFT.chestArt(c, b.open), 1.6), b.x * T + 15, (b.y + 1) * T); if (!b.open && Math.random() < 0.02) FX.glint(b.x * T + 15 + R(-12, 12), b.y * T + R(6, 24), '#ffe9a0', 8); if (!b.open) Lumen.lamp(b.x * T + 15, b.y * T + 14, 70, '#ffd98a', 0.5); }
+    for (const b of st.chests) { ZFT.put(b.open ? 'chest1' : 'chest0', b.x * T + 15, (b.y + 1) * T); if (!b.open && Math.random() < 0.02) FX.glint(b.x * T + 15 + R(-12, 12), b.y * T + R(6, 24), '#ffe9a0', 8); if (!b.open) Lumen.lamp(b.x * T + 15, b.y * T + 14, 70, '#ffd98a', 0.5); }
     pads(st); ZFT.heart(st, t); ZFS.lights(st); if (D > 0.12 && !(st.phase === 'over' && st.burstDone)) Lumen.lamp(HX, HY - 40, 210 + 14 * Math.sin(t * 3), '#ff8fb0', 0.8 * D);
     drawBits(st); ZFW.sky(st, t); for (const z of st.zs) if (z.hp > 0 && Cam.see(z.px, z.py - 30, 130)) { if (!z.hid && z.kind !== 'worm') { ctx.fillStyle = 'rgba(16,8,30,0.26)'; const gy = z.kind === 'crow' || z.kind === 'queen' ? ZFK.topRow(ZFZ.col(z.px)) * T : z.py; if (gy - z.py < 160) { ctx.beginPath(); ctx.ellipse(z.px, gy + 1, ZFZ.SIZE[z.kind][0] * 0.62, 3, 0, 0, 6.3); ctx.fill(); } } ZFC.draw(z, t); }
     st.ghosts = st.ghosts.filter(g => ZFC.ghost(g, v.dt)); for (const p of G.players) { cursor(st, p); ZFW.hands(st, p); if (p.alive && D > 0.12) Lumen.lamp(p.x + 11, p.y + 8, 135, '#ffe2b8', 0.62 * D); }
@@ -181,6 +181,8 @@ const ZFD = (() => {
 Object.assign(MODES.zombiefort, {
   backdrop() { const st = G.mst; if (!st.cell) return false; const c = G.clock; ZFS.hour(st, clamp(c - (st.hourAt === undefined ? c : st.hourAt), 0, 0.1)); st.hourAt = c; return ZFS.backdrop(st); },
   draw() { if (G.mst.cell) ZFD.draw(G.mst, G.clock); },
+  // what is only wanted later in the game, named for the painters while the level opens
+  pictures() { AV.all(); ZFT.later(); },
   // a porch tune by day, dread at night, and a gallop when a boss is about
   music() {
     const st = G.mst; if (!st || !st.zs) return {};
