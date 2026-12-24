@@ -13,7 +13,7 @@
 
 Object.assign(TERRAINS, {
   w17temple: { body: 'rock', cut: 'masonry', pure: true, col: '#8f8b72', col2: '#6e6b58', deep: '#2a2a26', stone: '#b7b296', top: 'grass', grass: '#7f9146', grass2: '#4a5d30', flowers: ['#efe2c0', '#c98a4a'], under: 'roots' },
-  w17wall: { body: 'rock', cut: 'masonry', pure: true, col: '#5f6a5c', col2: '#495348', deep: '#1c2422', stone: '#82897a', top: 'none', flowers: [], under: '' },
+  w17wall: { body: 'rock', cut: 'masonry', pure: true, col: '#5f6a5c', col2: '#495348', deep: '#1c2422', stone: '#82897a', grass: '#66794a', grass2: '#3f5232', top: 'none', flowers: [], under: '' },
   w17gold: { body: 'rock', cut: 'masonry', pure: true, col: '#b48d55', col2: '#8c6a3f', deep: '#35261f', stone: '#d9bd85', top: 'grass', grass: '#97964a', grass2: '#5f6530', flowers: [], under: 'roots' },
   w17earth: { body: 'earth', pure: true, col: '#7d5f42', col2: '#5b432f', deep: '#261d1b', stone: '#969078', top: 'grass', grass: '#82974a', grass2: '#46602f', flowers: ['#d9713f', '#e2b64c', '#f1e6cb', '#b85a4a'], under: 'roots' },
   w17cliff: { body: 'rock', cut: 'cliff', pure: true, col: '#7f7a69', col2: '#5e5a4e', deep: '#23262a', stone: '#a5a08a', top: 'grass', grass: '#829a4c', grass2: '#456233', flowers: ['#e2b64c', '#f1e6cb', '#c9705a'], under: 'roots' },
@@ -176,6 +176,8 @@ Quill.pens(JK, ['broad', 'banana', 'nana', 'monstera', 'heliconia', 'bromel', 'p
 
 /* ---------- live things: every frame, on the game's own ctx ---------- */
 Object.assign(JK, {
+  // a kept picture (artSprite) put down at (x, y), turned and scaled about its origin
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
   torch(x, y, k = 1, o = {}) {
     if (!Cam.see(x, y, 60)) return; QThings.torch(x, y, k, x % 7); if (o.lamp !== 0) Lumen.lamp(x, y - 8 * k, 150 * k, o.lamp || '#ffae58', (o.k || 0.8) * (reduceMotion ? 1 : 0.88 + 0.12 * Math.sin(G.clock * 11 + x)));
   },
