@@ -15,6 +15,7 @@
 //   --who     which hero the person is (0 Pip, 1 Bo)      --from    a line of code run first (G, P, st), to start further on
 //   --until   an expression (G, P, st): the run is over as soon as it is true, to time one place many times over
 //   --shots   a picture every --every seconds of play     --http    play over http
+//   --fast    nothing is drawn in between: five to ten times as many runs in the same time (faults of the drawing stay hidden)
 //   --live=6  the game's own loop runs over http and draws every frame, with the painters in the background, as on the web page (6:
 //             twice as many steps between two pictures as a computer needs that draws 20 a second). Frames over 150 ms are listed
 // One line per run: how it ended, how long, the longest time nothing moved on and where, what the computer said, any error.
@@ -178,7 +179,7 @@ async function play([code, human, style, seed, max, trace, skill, from, chunk, s
   const b = await chromium.launch(), errors = []; let bad = 0, n = 0;
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => errors.push(String(e.stack || e).split('\n').slice(0, 3).join(' ').slice(0, 260))); p.on('console', m => { if (m.type() === 'error' || /Lighting is off|^Light of|painter:|Painters:/.test(m.text())) errors.push(m.text().slice(0, 260)); });
   await p.addInitScript(() => { const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; let seeded = gen(1); const other = gen(12345); window.__inStep = false; window.__seed = n => { seeded = gen((n >>> 0) || 1); }; Math.random = () => (window.__inStep ? seeded() : other()); });
-  await p.goto(url); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G); await p.evaluate(people); if (shots) fs.mkdirSync(shots, { recursive: true });
+  await p.goto(url); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G); await p.evaluate(people); if (args.includes('--fast')) await p.evaluate(() => { window.requestAnimationFrame = () => 0; }); if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const seed of seeds) for (const style of styles) for (const human of who) {
     errors.length = 0; await p.evaluate(() => { window.__run = null; }); let r, k = 0; do { r = await p.evaluate(play, [code, human, style, seed, max, trace, skill, from, shots ? every : 60, stuck, show, live, until]); if (shots) await p.screenshot({ path: path.join(shots, `${code}-${style}${human}-${seed}-${String(k++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 80 }); } while (!r.done);
     if (r.painters !== true) errors.push('the painters are off, or no card: ' + r.painters); const ok = (r.res || r.there) && !errors.length && !r.errs.length; n++; if (!ok) bad++; if (r.log.length) console.log(r.log.join('\n'));
