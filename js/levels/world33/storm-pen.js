@@ -117,7 +117,7 @@ const GALE = {
   dust(col) { const m = this._d || (this._d = {}); if (m[col]) return m[col]; const v = qRgba(col), q = '#' + v.slice(0, 3).map(n => Math.round(n).toString(16).padStart(2, '0')).join(''); return (m[col] = { deep: this.mix(q, '#2c2230', 0.5), mid: this.mix(q, '#4a3a38', 0.18), lite: this.mix(q, '#fff0d0', 0.22), foam: this.mix(q, '#fff4dc', 0.55), line: this.mix(q, '#241a1e', 0.78), dry: true }); },
   // a roll of dust, about 120 px wide, its foot at 0: heads that boil up and a tail the wind draws out to the left
   puff(i, K) {
-    return this.sp('puff' + i + K.mid, [84, 62, 74, 18], c => {
+    return this.sp('puff' + i + K.mid, [94, 66, 80, 18], c => {
       const R = Brush.rng(i * 13 + 4), L = [], n = 4 + i % 2; for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; L.push([-30 + 72 * u + R(-5, 5), -9 - 20 * Math.sin(3.14 * (0.15 + 0.7 * u)) * R(0.6, 1.1), 12 + 9 * Math.sin(3.14 * u) * R(0.7, 1.2)]); }
       const B = Quill.brush(c); for (let k = 0; k < 26; k++) B.dab(-46 + R(-22, 34), -4 - R(0, 26), R(-0.24, 0.1), R(26, 54), 0.18, R.pick([K.mid, K.lite, K.foam, K.deep]), 1 + k % 4, 0.5); B.done(); QB.billow(c, L, { lite: K.foam, mid: K.lite, dark: this.mix(K.deep, K.mid, 0.5), ink: K.line }, i + 2, { flat: 6 });
       const T1 = []; for (let k = 0; k < 9; k++) { const y = -3 - R(0, 30), x = R(-40, 0); T1.push([x, y, x - 20, y + R(-3, 2), x - R(28, 40), y + R(-5, 6)]); } Quill.lines(c, T1, 0.9, rgbaOf(K.line, 0.5), { smooth: true, seed: i, a: 0.2, b: 0.6 });

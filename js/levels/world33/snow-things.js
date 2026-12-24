@@ -63,7 +63,7 @@
   add('crate', [-28, -54, 28, 10], c => { QB.shadow(c, 0, 1, 22, 0.3); QB.crate(c, 0, 1, 36, {}, 3); cap(c, 0, -36, -19, 19, 2, 7); drift(c, -14, 5, 34, 8, 3); });
   add('barrel', [-28, -58, 28, 10], c => { QB.shadow(c, 0, 1, 20, 0.3); QB.barrel(c, 0, 1, 40, { wood: '#8f5f3f' }); cap(c, 0, -40, -13, 13, 4, 6); drift(c, 12, 5, 34, 8, 4); });
   // skis and poles stuck in the snow
-  add('skis', [-30, -104, 30, 8], c => { for (const [x, a, col] of [[-8, -0.07, '#a8453a'], [6, 0.06, '#a8453a'], [-18, -0.16, 0], [18, 0.14, 0]]) at(c, x, 2, () => { if (col) { F(c, d('M-3.6 2 L-3.2 -84 Q-3 -96 2 -99 Q5 -92 3.2 -84 L3.6 2 Z'), col, { w: 1.3 }); lin(c, [[0, -4, 0, -84]], 1, '#e6c890'); plate(c, 0, -34, 8, 6); } else { bar(c, [[0, 2, 0, -74]], 2, '#b98a54'); lin(c, [GALE_ring(0, -8, 5)], 1.4, INK); F(c, rect(-2.4, -80, 4.8, 9, 2), '#3a3036', { w: 0.9 }); } }, a); drift(c, 0, 5, 52, 11, 6); });
+  add('skis', [-44, -108, 44, 8], c => { for (const [x, a, col] of [[-8, -0.07, '#a8453a'], [6, 0.06, '#a8453a'], [-18, -0.16, 0], [18, 0.14, 0]]) at(c, x, 2, () => { if (col) { F(c, d('M-3.6 2 L-3.2 -84 Q-3 -96 2 -99 Q5 -92 3.2 -84 L3.6 2 Z'), col, { w: 1.3 }); lin(c, [[0, -4, 0, -84]], 1, '#e6c890'); plate(c, 0, -34, 8, 6); } else { bar(c, [[0, 2, 0, -74]], 2, '#b98a54'); lin(c, [GALE_ring(0, -8, 5)], 1.4, INK); F(c, rect(-2.4, -80, 4.8, 9, 2), '#3a3036', { w: 0.9 }); } }, a); drift(c, 0, 5, 52, 11, 6); });
   // instruments on three legs: cups for the wind, a drum with paper on it
   add('meter', [-30, -92, 30, 8], c => { for (const s of [-1, 0, 1]) wood(c, s * 20, 4, s * 3, -48, 4, '#7d5a40', 3 + s); F(c, rect(-13, -66, 26, 19, 3), '#b9b2a4', { w: 1.6 }); F(c, rect(-8, -62, 11, 11, 2), '#f2e9d0', { w: 1 }); lin(c, [[-7, -56, -4, -58, -2, -54, 1, -57, 3, -55]], 0.9, '#a8352a'); dot(c, 8, -57, 2, '#a8453a'); bar(c, [[0, -66, 0, -82]], 2.4, '#6d6862'); cap(c, 0, -67, -13, 13, 3, 4); drift(c, -4, 5, 56, 8, 5); });
   add('cups', [-22, -10, 22, 10], c => { for (let i = 0; i < 3; i++) { const a = i * 2.094; bar(c, [[0, 0, Math.cos(a) * 16, Math.sin(a) * 5]], 1.6, '#6d6862'); F(c, ell(Math.cos(a) * 17, Math.sin(a) * 5.4, 4, 3.4), '#a8453a', { w: 1.1 }); } dot(c, 0, 0, 2.4, '#c9a25c'); });
@@ -74,7 +74,7 @@
     F(c, d('M13 -96 Q23 -106 33 -96 Z'), '#6b3f30', { w: 1.4 }); const S = rect(14.6, -96, 16.8, 25, 3); Quill.fill(c, S, on ? '#f2bb58' : '#5d6f7a'); if (on) glow(c, 23, -82, 15, 'rgba(255,248,214,', 0.9); else { Quill.fill(c, poly([17, -73, 24, -95, 28, -95, 21, -73]), 'rgba(226,240,240,0.4)'); ici(c, 15, 31, -96, 10, 3, 1); } Quill.ink(c, S, 1.6, INK, {}); lin(c, [[18.4, -96, 18.4, -71], [27.6, -96, 27.6, -71]], 0.9, INK); F(c, rect(13, -72, 20, 5, 1), '#6b3f30', { w: 1.2 }); cap(c, 23, -100, -11, 11, 3, 5, x => x * x * 0.03); cap(c, 1, -114, -6, 6, 4, 4); drift(c, 0, 5, 44, 10, 5); });
   // coloured lamps on a wire, from the pole of one tent to the top of the other
   add('bulbs', [-160, -34, 160, 60], c => { WINTER.lights(c, -150, -22, 150, -4, 48, 15); });
-  add('pole', [-14, -150, 14, 10], c => { wood(c, 0, 5, 0, -142, 6, '#7d5a40', 6); cap(c, 0, -142, -5, 5, 2, 4); drift(c, 0, 5, 36, 9, 4); });
+  add('pole', [-24, -152, 24, 10], c => { wood(c, 0, 5, 0, -142, 6, '#7d5a40', 6); cap(c, 0, -142, -5, 5, 2, 4); drift(c, 0, 5, 36, 9, 4); });
   add('snowman', [-52, -96, 52, 14], c => WINTER.snowman(c, 0, 0, 70, 1));
 
   /* ---------- ice in the way ---------- */
@@ -108,7 +108,7 @@
   for (let i = 0; i < 3; i++) add('icefall' + i, [-74, -202, 106, 16], c => icefall(c, 180, i + 3));
   // a big fir that fell over the edge: its roots still sit in the ledge at the right, its broken tip hangs out over the one below.
   // 0, 0 is where its trunk leaves the ledge
-  add('fallen', [-352, -84, 146, 70], c => {
+  add('fallen', [-354, -98, 150, 72], c => {
     const S = Quill.path(g => { g.moveTo(-318, -6); g.lineTo(-308, -14); g.lineTo(-322, -20); g.lineTo(-300, -26); g.quadraticCurveTo(-120, -38, 60, -46); g.lineTo(84, -52); g.lineTo(88, 10); g.quadraticCurveTo(-40, 4, -140, 4); g.quadraticCurveTo(-240, 2, -318, -6); g.closePath(); });
     // the plate of roots, with earth and stones in it
     const R = Brush.rng(8), L = []; for (let i = 0; i < 15; i++) { const a = -1.5 + i * 0.21, l = R(34, 58); L.push([90, -20, 96 + Math.cos(a) * l * 0.5, -20 + Math.sin(a) * l * 0.6, 100 + Math.cos(a + 0.2) * l * 0.7, -20 + Math.sin(a) * l]); } lin(c, L, i => 6 - (i % 3) * 1.5, '#3a2a22', { smooth: true, b: 0.8 }); lin(c, L, i => 3.6 - (i % 3), '#7a5a44', { smooth: true, b: 0.8 }); F(c, GALE.blob([80, -62, 98, -58, 108, -30, 106, 0, 96, 16, 82, 12]), '#5f463a', { w: 1.8 }); for (const [x, y, s] of [[96, -34, 6], [92, -6, 5], [100, -14, 4]]) QB.rock(c, x, y, s, { mid: '#8d96a0' }, x);
@@ -122,7 +122,7 @@
 
   /* ---------- the frozen lake ---------- */
   // an old lake steamer that did not get away in time: she lies over, ice to her gunwales. 0, 0 is where the ice is
-  add('steamer', [-330, -330, 330, 36], c => {
+  add('steamer', [-350, -332, 366, 36], c => {
     c.save(); c.beginPath(); c.rect(-340, -340, 680, 372); c.clip(); c.rotate(-0.085); const R = Brush.rng(4), HULL = '#7a3f34', CAB = '#d8ccb0';
     // funnel, mast and stays behind the cabin
     bar(c, [[-150, -90, -152, -262]], 7, '#8a6242'); wood(c, -196, -222, -106, -226, 5, '#7d5a40', 5); lin(c, [[-152, -260, -268, -96], [-152, -260, -40, -150], [-152, -244, -232, -92], [128, -108, 126, -204], [126, -204, 250, -92], [126, -204, 30, -168]], 1.5, INK); bar(c, [[129, -82, 126, -206]], 5, '#8a6242');

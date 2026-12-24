@@ -133,7 +133,7 @@ const TAG = (() => {
 
   const TAGO = { K, P, E, B, L, pt, lg, bld, stripes, pane, wheel, mix, lite, dark, FAIR };
   // (air: as it flies, without the shadow at its foot. back: to be drawn flipped, with its words the other way round, so they can be read)
-  TAGO.sprite = (kind, v = 0, air = false, back = false) => { const q = K[kind]; return artSprite('tag-' + kind + v + (air ? 'a' : '') + (back ? 'b' : ''), q.w + 24, q.h + 26, q.w / 2 + 12, q.h + 14, c => { c.lineCap = 'round'; GALE.aloft = air; GALE.back = back; try { q.paint(c, v); } finally { GALE.aloft = GALE.back = false; } }, TAGO.sharp || 1.1); };
+  TAGO.sprite = (kind, v = 0, air = false, back = false) => { const q = K[kind]; return artSprite('tag-' + kind + v + (air ? 'a' : '') + (back ? 'b' : ''), q.w + 44, q.h + 34, q.w / 2 + 22, q.h + 18, c => { c.lineCap = 'round'; GALE.aloft = air; GALE.back = back; try { q.paint(c, v); } finally { GALE.aloft = GALE.back = false; } }, TAGO.sharp || 1.1); };
   TAGO.draw = (kind, x, y, o = {}) => {
     const q = K[kind], s = o.s || 1, sp = TAGO.sprite(kind, o.v || 0, o.air === undefined ? Math.abs(o.rot || 0) > 0.12 : o.air, !!(o.flip && q.words));
     if (!o.rot && !o.flip && s === 1 && o.a === undefined) { blitSprite(sp, x, y); return; }

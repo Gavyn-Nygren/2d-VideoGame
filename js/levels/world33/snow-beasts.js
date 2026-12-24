@@ -33,8 +33,8 @@
     // locks that hang over the legs
     const L = [], R = Brush.rng(7); for (let i = 0; i < 26; i++) { const x = -88 + i * 7.2; L.push([x, -58 - 14 * Math.sin(i / 25 * 3.14), x + R(-4, 4), -40, x + R(-8, 8), -22 + R(-8, 8)]); } Quill.lines(c, L, 7, '#52677f', { smooth: true, a: 0.2, b: 0.9 }); Quill.lines(c, L, i => 5.2, i => FUR.md, { smooth: true, a: 0.2, b: 0.9 }); lin(c, L.filter((q, i) => i & 1), 2.4, FUR.lt, { smooth: true, a: 0.3, b: 0.9 });
   });
-  add('yUp', [-54, -34, 54, 98], c => coat(c, GALE.blob([-34, -4, -24, -24, 0, -28, 24, -24, 35, -2, 32, 44, 22, 78, 0, 84, -22, 78, -32, 42]), { seed: 21, len: 26, per: 34, way: () => 1.571 }));
-  add('yLow', [-50, -34, 50, 122], c => {
+  add('yUp', [-58, -48, 58, 100], c => coat(c, GALE.blob([-34, -4, -24, -24, 0, -28, 24, -24, 35, -2, 32, 44, 22, 78, 0, 84, -22, 78, -32, 42]), { seed: 21, len: 26, per: 34, way: () => 1.571 }));
+  add('yLow', [-56, -46, 56, 124], c => {
     // the hand: a broad palm, four thick fingers, claws
     for (let i = 0; i < 4; i++) { const x = -23 + i * 15, a = (i - 1.5) * -0.12; at(c, x, 80, () => { F(c, d('M-7.4 -8 Q-9 14 -5 21 Q0 26 5 21 Q9 14 7.4 -8 Z'), SKIN, { w: 1.7, per: 16 }); lin(c, [[-4, 8, 0, 9.6, 4, 8]], 1, 'rgba(24,34,50,0.7)', { smooth: true }); claw(c, 0, 20, 0, 12, 3.8); }, a); } F(c, GALE.blob([-29, 68, -24, 50, 0, 44, 24, 50, 29, 68, 22, 88, 0, 93, -22, 88]), mix(SKIN, '#8fa5b8', 0.2), { w: 1.9, per: 18 }); lin(c, [[-12, 74, 0, 80, 14, 74]], 1.2, 'rgba(24,34,50,0.6)', { smooth: true });
     coat(c, GALE.blob([-28, -6, -20, -22, 0, -26, 20, -22, 28, -4, 33, 40, 29, 62, 0, 70, -29, 62, -33, 40]), { seed: 22, len: 26, per: 30, way: () => 1.571 });

@@ -15,7 +15,7 @@
     // the horseshoe over the door
     const h = []; for (let i = 0; i <= 12; i++) { const a = 0.7 + i / 12 * (TAU - 1.4) + Math.PI / 2; h.push(Math.cos(a) * 8, -160 + Math.sin(a) * 9); } lin(c, [h], 5.4, INK, { smooth: true }); lin(c, [h], 3, '#a9a59c', { smooth: true });
   });
-  add('tools', [-32, -54, 34, 7], c => { QB.shadow(c, 0, 1, 24, 0.3); QB.crate(c, -6, 1, 28, {}, 4); wood(c, 20, 3, 9, -45, 5, '#9a7048', 3); const S = d('M-10 -38 Q8 -56 27 -37 Q9 -46 -10 -38 Z'); F(c, S, '#9b9da2', { w: 1.3 }); wood(c, 25, 3, 28, -24, 4, '#9a7048', 5); F(c, d('M22 -24 L34 -24 L33 -12 Q28 -6 23 -12 Z'), '#8b8d92', { w: 1.2 }); });
+  add('tools', [-34, -56, 46, 8], c => { QB.shadow(c, 0, 1, 24, 0.3); QB.crate(c, -6, 1, 28, {}, 4); wood(c, 20, 3, 9, -45, 5, '#9a7048', 3); const S = d('M-10 -38 Q8 -56 27 -37 Q9 -46 -10 -38 Z'); F(c, S, '#9b9da2', { w: 1.3 }); wood(c, 25, 3, 28, -24, 4, '#9a7048', 5); F(c, d('M22 -24 L34 -24 L33 -12 Q28 -6 23 -12 Z'), '#8b8d92', { w: 1.2 }); });
   add('rails', [-242, -9, 232, 7], c => { for (let x = -230, i = 0; x < 226; x += 20, i++) { wood(c, x, 0.4, x + 13, 0.8, 5.4, i % 3 ? OLD : '#5c3f30', i + 3); } for (const y of [-4.6]) { lin(c, [[-236, y, -60, y + 0.3, 120, y - 0.2, 228, y]], 4.6, INK); lin(c, [[-236, y, -60, y + 0.3, 120, y - 0.2, 228, y]], 2.8, '#77767a'); lin(c, [[-234, y - 1.1, 226, y - 1.1]], 0.9, '#d5d3cc'); } for (let i = 0; i < 12; i++) QB.rock(c, -220 + i * 39 + (i * 17) % 12, 3, 3 + i % 3, { mid: '#7a5a5a' }, i); });
   // the lift's shaft: guide rails, frames, a pit at the bottom. Its 0, 0 is the top, in the middle
   add('shaft', [-162, -12, 162, 1182], c => {
@@ -113,7 +113,7 @@
   });
   add('cones', [-28, -44, 28, 7], c => { for (const x of [-11, 10]) { QB.shadow(c, x, 1, 11, 0.3); F(c, rect(x - 11, -4, 22, 5, 1), '#a8482a', { w: 1.2, ang: 0 }); const S = d(`M${x - 8.4} -4 L${x - 2.2} -33 L${x + 2.2} -33 L${x + 8.4} -4 Z`); F(c, S, '#d9672f', { w: 1.5 }); const B = poly([x - 6.6, -12, x - 4.6, -21, x + 4.6, -21, x + 6.6, -12]); Quill.fill(c, B, '#f1e8d2'); Quill.ink(c, B, 1, INK, {}); } });
   add('ring', [-15, -12, 15, 26], c => { F(c, rect(-9, -9, 18, 9, 2), IRON, { w: 1.4 }); for (const x of [-5, 5]) bolt(c, x, -4.6, 1.6); const q = []; for (let i = 0; i <= 24; i++) q.push(Math.cos(i / 24 * TAU - 1.57) * 8.6, 9.6 + Math.sin(i / 24 * TAU - 1.57) * 8.6); lin(c, [q], 6.6, INK, { smooth: true }); lin(c, [q], 4, '#d9a23c', { smooth: true }); lin(c, [q.slice(4, 18)], 1.4, 'rgba(255,248,220,0.8)', { smooth: true }); });
-  add('hook', [-15, -17, 15, 13], c => { const L = [[0, 11, 0, -9], [-10.4, -2, -9, -11, 0, -11.4, 9, -11, 10.4, -2]]; lin(c, L, 6.2, INK, { smooth: true }); lin(c, L, 3.6, '#a9abb0', { smooth: true }); lin(c, [[1, 8, 1, -8], [2, -11.6, 8.4, -9.6]], 1, 'rgba(255,252,240,0.8)'); lin(c, [[-10.6, -2, -13, 1.4], [10.6, -2, 13, 1.4]], 2.4, INK, { b: 0.7 }); F(c, ell(0, 10, 3), '#8d8a8e', { w: 1 }); });
+  add('hook', [-17, -18, 17, 18], c => { const L = [[0, 11, 0, -9], [-10.4, -2, -9, -11, 0, -11.4, 9, -11, 10.4, -2]]; lin(c, L, 6.2, INK, { smooth: true }); lin(c, L, 3.6, '#a9abb0', { smooth: true }); lin(c, [[1, 8, 1, -8], [2, -11.6, 8.4, -9.6]], 1, 'rgba(255,252,240,0.8)'); lin(c, [[-10.6, -2, -13, 1.4], [10.6, -2, 13, 1.4]], 2.4, INK, { b: 0.7 }); F(c, ell(0, 10, 3), '#8d8a8e', { w: 1 }); });
 
   /* ---------- the rescue helicopter, facing left: 0, 0 is the winch under its belly; the rotors are drawn live ---------- */
   add('heli', [-102, -116, 232, 26], c => {
