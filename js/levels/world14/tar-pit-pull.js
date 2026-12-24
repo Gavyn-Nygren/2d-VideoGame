@@ -251,7 +251,7 @@ MODES.tarpit = {
     // an empty raft comes back to whoever stands on the near bank: without it there is no way over
     m.lone = !m.on[0] && !m.on[1] && G.players.some(p => p.alive && this.raftTo(st, p) === TARPIT.raft.x0) ? (m.lone || 0) + dt : 0;
     // one alone on it whose friend has run on, or stands over there and doesn't think of reeling: it drifts over by itself after a while
-    const i = !!m.on[0] !== !!m.on[1] ? (m.on[0] ? 0 : 1) : -1, q = i < 0 ? null : G.players[1 - i]; if (!q || m.pull) m.solo = 0; else if (q.alive) m.solo = q.x > 55 * T ? (m.solo || 0) + dt * (q.x > 63 * T ? 1 : 0.45) : 0;
+    const i = !!m.on[0] !== !!m.on[1] ? (m.on[0] ? 0 : 1) : -1, q = i < 0 ? null : G.players[1 - i]; if (m.pull) m.solo = 0; else if (!q) m.solo = Math.max(0, (m.solo || 0) - dt * 3); /* (a hop over a snag doesn't stop it) */ else if (q.alive) m.solo = q.x > 55 * T ? Math.min(8, (m.solo || 0) + dt * (q.x > 63 * T ? 1 : 0.45)) : 0;
     m.v = approach(m.v || 0, (m.pull || (m.solo > 4 ? 1 : both ? 0.5 : m.lone > 1 && m.x > TARPIT.raft.x0 ? -0.6 : 0)) * 104, dt * 320); m.pull = 0; const x = clamp(m.x + m.v * dt, TARPIT.raft.x0, TARPIT.raft.x1), load = (m.on[0] ? 1 : 0) + (m.on[1] ? 1 : 0); m.load = (m.load || 0) + (load * 4 - (m.load || 0)) * Math.min(1, dt * 6); if (Math.abs(m.v) > 20 && Math.random() < dt * 20) Pools.wave(x + (m.v > 0 ? m.w : 0), 26); Movers.to(m, x, TARPIT.py - 9 + m.load + Math.sin(G.time * 1.7) * 1.4); },
   logsStep(st, dt) {
     for (const m of st.logs) {

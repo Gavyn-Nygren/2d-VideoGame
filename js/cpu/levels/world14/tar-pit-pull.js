@@ -25,6 +25,8 @@
   }
   const act = p => (S(p).m === 'pull' ? true : !CPU.last[p.id].act);
 
+  // where a vine that nobody holds will hang in `t` seconds (somebody who just let go leaves it swinging wildly)
+  const willBe = (v, t) => { let th = v.th, om = v.om; if (v.by) return 1e9; for (; t > 0; t -= 0.03) { om = (om - 1500 / v.L * Math.sin(th) * 0.03) * 0.979; th = clamp(th + om * 0.03, -1.2, 1.2); } return v.x + Math.sin(th) * v.L; };
   // swing over a pit on the vines `list` (from left to right), landing past `far`
   function swing(st, p, list, edge, far) {
     const M = G.mst, s = S(p), out = {}, cx = cpuCx(p);
@@ -32,7 +34,7 @@
     const next = list.map(i => M.vines[i]).find(v => !v.torn && v.hx > cx - 14 && !(s.last === v && s.cd > 0));
     if (!p.grounded) { if (cx > far - 150 || !next) { out.right = true; out.jump = p.vy < 0; return out; } return air(out, p, next.hx, 4); }
     if (cx < edge - 95) return go(st, p, (edge - 80) / T, 12);
-    if (st.run || (next && next.hx - edge < 142 && next.om < 0.1)) { st.run = true; out.right = true; if (p.x + p.w > edge - 5) { out.jump = !CPU.last[p.id].jump; st.run = false; } } else if (cx > edge - 60) out.left = true;
+    if (st.run || (next && Math.abs(willBe(next, (edge - cx) / 235 + 0.42) - edge - 112) < 44)) { st.run = true; out.right = true; if (p.x + p.w > edge - 5) { out.jump = !CPU.last[p.id].jump; st.run = false; } } else if (cx > edge - 60) out.left = true;
     return out;
   }
   const wade = (st, p, edge) => { const out = { right: true }; if (p.grounded && p.x + p.w > edge - 5) out.jump = !CPU.last[p.id].jump; else if (!p.grounded) out.jump = p.vy < 0; return out; };
