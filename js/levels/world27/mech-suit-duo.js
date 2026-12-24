@@ -574,7 +574,7 @@ MODES.mechduo = {
   // a sign of the works: an enamel plate on two iron legs
   signPic(s) { const w = s.w; return this.sp('sg' + s.text, w + 24, 122, w / 2 + 12, 112, q => { for (const k of [-1, 1]) { IW.skin(q, IW.box(k * w * 0.32 - 4, -60, 8, 62, 1), IW.GUN, { vol: 'x', seed: 3 }); IW.skin(q, IW.box(k * w * 0.32 - 11, -5, 22, 7, 1), IW.GUN, { vol: 'y', shade: 0 }); } IW.board(q, 0, -76, w, 46, s.text, { seed: w % 7 }); }); },
   // the wave of dust that runs over the floor when BRUTE comes down
-  slamPic() { return this.sp('slam', 124, 92, 86, 80, c => { // a roller of dust, billow on billow, that curls over at its head
+  slamPic() { return this.sp('slam', 134, 92, 86, 80, c => { // a roller of dust, billow on billow, that curls over at its head
     const N = [[-66, -5, 9], [-52, -10, 13], [-36, -16, 17], [-18, -24, 20], [14, -10, 15], [-4, -14, 20], [0, -40, 19], [14, -54, 15], [27, -52, 10], [32, -41, 6]], blob = (x, y, r) => { c.beginPath(); for (let a = 0; a <= 6.4; a += 0.35) { const q = r * (1 + 0.05 * Math.sin(a * 3 + x)); c.lineTo(x + Math.cos(a) * q, Math.min(5, y + Math.sin(a) * q)); } c.closePath(); };
     c.fillStyle = IW.ink('#8a7458'); for (const [x, y, r] of N) { blob(x, y, r + 1.7); c.fill(); }
     for (const [x, y, r] of N) { const g = c.createRadialGradient(x - r * 0.3, y - r * 0.5, r * 0.1, x, y, r * 1.15); g.addColorStop(0, IW.T('#efe0c0')); g.addColorStop(0.55, IW.T('#cdb48c')); g.addColorStop(1, IW.T('#947a5a')); blob(x, y, r); c.fillStyle = g; c.fill(); }
