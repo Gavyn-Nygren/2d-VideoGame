@@ -4,7 +4,7 @@
 'use strict';
 
 function stormManners(st, p, o, out, dt) {
-  const key = d => ({ [d > 0 ? 'right' : 'left']: true }), dir = () => (out.right ? 1 : out.left ? -1 : 0), top = o.alive && p.grounded && Math.abs(p.y + p.h - o.y) < 5 && p.x < o.x + o.w && p.x + p.w > o.x;
+  const key = d => { if (d !== st.turnD) { st.turnD = d; st.turnT = 0; } return { [d > 0 ? 'right' : 'left']: true }; }, dir = () => (out.right ? 1 : out.left ? -1 : 0), top = o.alive && p.grounded && Math.abs(p.y + p.h - o.y) < 5 && p.x < o.x + o.w && p.x + p.w > o.x;
   if (st.hopT > 0) { st.hopT -= dt; return Object.assign({ jump: true }, key(st.hopD)); }
   // on the other one's head: down on one side
   if (!top) st.headD = st.headT = 0; else if (!out.jump) {
