@@ -22,7 +22,7 @@ const VD = { run: 268, jump: 700, g: 2000, h: 34, hw: 13, reach: 74, swing: 0.36
   const LV = LEVELS.find(l => l.name === 'Volcano Dragon');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'jobParts', 'legend', 'tip', 'roomWord', 'howTo', 'switches', 'signs']) delete LV[k];
   Object.assign(LV, {
-    mode: 'dragon', drawn: true, loadScene: 'vdvalley', outfit: 'dragonknights', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Volcano Dragon 2', cam: { zoom: 1.12, min: 0.55, leash: false }, act: { label: 'shield', labels: ['shield', 'hammer'] },
+    mode: 'dragon', drawn: true, loadScene: 'vdvalley', theme: { skyTop: '#6993ab', skyBot: '#eccfa2', hillNear: '#6f7a4a', hillFar: '#9db09a' }, outfit: 'dragonknights', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Volcano Dragon 2', cam: { zoom: 1.12, min: 0.55, leash: false }, act: { label: 'shield', labels: ['shield', 'hammer'] },
     get map() { const r = '.'.repeat(1290), L = Array(288).fill(r); L[150] = '..12' + '.'.repeat(1286); return L; },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> hold up the shield', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> swing the hammer' },
     howTo: ['Stay behind the shield when he breathes in.', 'Bo hits things: rocks, wedges, barrels, even Pip.', 'At the end you race each other home.'],
