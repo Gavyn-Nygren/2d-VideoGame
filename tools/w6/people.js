@@ -11,7 +11,9 @@
 // Usage: node tools/w6/people.js <6-1|6-2|6-3|6-4> [good,slow,...] [--skill=easy,normal,hard: the opponent's] [--as=0,1] [--seeds=1,2] [--max=600] [--log] [--part=N] [--shots=dir --at=20,31.5]
 //        --as    whom the person plays: 0 Pip, 1 Bo       --part  6-1: starts at this stop (0 to 3)
 //        TRACE='(st, G, P) => st.t' (with --every=1)  prints that every so many seconds of play
+//        --draw=N  also draws a picture every N seconds of play, to find what goes wrong only there
 //        --log   everything the computer says, and every stretch of 15 s without progress
+// A run counts as clean (ok) when it came to its end with no error and no stretch of 90 s without progress.
 // Prints how it ended, the numbers of the end card, the longest stretch without progress, how often the computer turned
 // round in a second (above 2 it dithers) and how long it stood still while there was something to do.
 'use strict';
@@ -23,7 +25,7 @@ const code = plain[0] || '6-1', kinds = (plain[1] || (/^6-[24]$/.test(plain[0] |
   const vs = code === '6-2' || code === '6-4', run = async (kind, who, seed, skill) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errs = []; page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-    await page.evaluate(({ code, kind, who, seed, part, vs, skill }) => {
+    await page.evaluate(({ code, kind, who, seed, part, vs, skill, draw }) => {
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       let s0 = (seed * 7919 + who * 104729) >>> 0 || 1; const rnd = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; }; Math.random = rnd;
       const P = window.__pipbo, G = P.G, R = rnd, DT = P.DT, train = code === '6-3', mode = { '6-1': 'monster', '6-2': 'tug', '6-3': 'train', '6-4': 'sumo' }[code];
@@ -63,19 +65,20 @@ const code = plain[0] || '6-1', kinds = (plain[1] || (/^6-[24]$/.test(plain[0] |
           const f = far(); if (f > best + 0.01) { best = f; if (since > log.worst) { log.worst = since; log.worstAt = G.time; } if (since > 15) log.stuck.push(Math.round(G.time - since) + '-' + Math.round(G.time)); since = 0; } else since += DT;
           const d = c.input.left ? -1 : c.input.right ? 1 : 0; if (d) { if (dir && d !== dir) log.turns++; dir = d; } if (c.grounded !== false) { log.turnT += DT; if (!d && !c.input.up && !c.input.down && !c.input.act && !c.input.jump) log.still += DT; }
           if (window.__trace && G.time >= (window.__tn || 0)) { window.__tn = G.time + window.__te; window.__tl.push(G.time.toFixed(1) + ' ' + window.__trace(st, G, P)); }
+          if (draw && G.time >= (window.__dn || 0)) { window.__dn = G.time + draw; P.render(DT); log.drawn = (log.drawn || 0) + 1; }
           const b = P.CPU.bubbles[1 - who]; if (b && b.t > 0 && b !== window.__b) { window.__b = b; log.say[b.text] = (log.say[b.text] || 0) + 1; }
         }
         if (since > log.worst) { log.worst = since; log.worstAt = G.time; }
         const m = G.match, v = vs ? (m && m.end ? (m.end.winner < 0 ? 'a draw' : m.end.winner === who ? 'the person won' : 'the computer won') : '-') + ', rounds ' + (m ? m.wins.join(':') + ' of ' + m.history.length : '') : G.lmode && G.lmode.stats && G.mst ? G.lmode.stats().map(q => q[1]).join(' / ') : ''; return { mode: G.mode, t: G.time, v, where: vs ? 'round ' + (m ? m.round + ' ' + m.phase : '') : G.mst ? (train ? Math.round(rlyCar(G.mst.trains[0], 0).x) + ' ' + G.mst.trains[0].state : 'stop ' + G.mst.stop + ' ' + G.mst.phase + ' ' + (G.mst.fin ? G.mst.fin.state : '')) : '', ps: G.players.map(p => at(p).map(Math.round).join(',')).join(' ') };
       };
       window.__draw = () => { for (let i = 0; i < 2; i++) P.render(DT); return canvas.toDataURL('image/jpeg', 0.88); };
-    }, { code, kind, who, seed, part, vs, skill });
+    }, { code, kind, who, seed, part, vs, skill, draw: +opt('draw', 0) });
     if (process.env.TRACE) await page.evaluate(([js, e]) => { window.__trace = (0, eval)(js); window.__te = e; window.__tl = []; }, [process.env.TRACE, +opt('every', 1)]);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const s of at) { const d = await page.evaluate(s => { const r = window.__go(s); return { r, d: window.__draw() }; }, s); fs.writeFileSync(path.join(shots, `${code}-${kind}-${who}-s${seed}-${s}.jpg`), Buffer.from(d.d.split(',')[1], 'base64')); console.log(s, JSON.stringify(d.r)); } await page.close(); return; }
     let r; for (let s = 20; s <= Math.max(20, max); s += 20) { r = await page.evaluate(s => window.__go(s), s); if (process.env.TRACE) { const L = await page.evaluate(() => window.__tl.splice(0)); L.forEach(l => console.log('T', l)); } if (r.mode !== 'play') break; }
     const log = await page.evaluate(() => window.__log); all.push({ kind, who, r, log, errs });
-    console.log(`${code} ${vs ? skill.padEnd(6) + ' ' : ''}${kind.padEnd(6)} as ${who ? 'Bo ' : 'Pip'} s${seed} ${r.mode === 'play' ? 'NOT DONE ' + r.where + ' at ' + r.ps : r.mode} ${r.t.toFixed(0)} s | ${r.v} | longest wait ${log.worst.toFixed(0)} s at ${log.worstAt.toFixed(0)} | turns ${(log.turns / log.turnT).toFixed(2)}/s, still ${(log.still / log.turnT * 100).toFixed(0)}%${args.includes('--log') ? ' | ' + Object.entries(log.say).map(q => q.join(' x')).join(', ') + ' | waits ' + log.stuck.join(' ') : ''}${errs.length ? ' | ERRORS ' + errs.length + ': ' + errs[0] : ''}`); await page.close();
+    const ok = r.mode !== 'play' && !errs.length && (vs || log.worst < 90); if (!ok) all[all.length - 1].bad = true; console.log(`${ok ? 'ok ' : 'BUG'} ${code} ${vs ? skill.padEnd(6) + ' ' : ''}${kind.padEnd(6)} as ${who ? 'Bo ' : 'Pip'} s${seed} ${r.mode === 'play' ? 'NOT DONE ' + r.where + ' at ' + r.ps : r.mode} ${r.t.toFixed(0)} s | ${r.v} | longest wait ${log.worst.toFixed(0)} s at ${log.worstAt.toFixed(0)} | ${log.drawn ? log.drawn + ' pictures | ' : ''}turns ${(log.turns / (log.turnT || 1)).toFixed(2)}/s, still ${(log.still / (log.turnT || 1) * 100).toFixed(0)}%${args.includes('--log') ? ' | ' + Object.entries(log.say).map(q => q.join(' x')).join(', ') + ' | waits ' + log.stuck.join(' ') : ''}${errs.length ? ' | ERRORS ' + errs.length + ': ' + errs[0] : ''}`); await page.close();
   };
   const jobs = kinds.flatMap(k => as.flatMap(w => seeds.flatMap(s => (vs ? opt('skill', 'easy,normal,hard').split(',') : ['hard']).map(q => [k, w, s, q])))), work = async () => { while (jobs.length) await run(...jobs.shift()); }; await Promise.all(Array.from({ length: many }, work)); await browser.close();
-  if (!shots) console.log(`--- ${code}: ${all.filter(a => a.r.mode !== 'play').length} of ${all.length} done, errors in ${all.filter(a => a.errs.length).length}`);
+  if (!shots) console.log(`--- ${code}: ${all.filter(a => a.r.mode !== 'play').length} of ${all.length} done, errors in ${all.filter(a => a.errs.length).length}, ${all.filter(a => !a.bad).length} clean`);
 })();

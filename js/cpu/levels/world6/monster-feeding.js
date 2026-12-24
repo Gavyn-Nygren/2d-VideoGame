@@ -37,6 +37,7 @@
       if (M.job === undefined) M.job = me.place; if (M.at !== st.stop) { M.at = st.stop; M.flips = 0; M.falls = 0; } if (M.was && !o.alive && ++M.falls % 3 === 0 && M.job === 'deck') cpuSay(p, 'Come up and cook, I will run!', 3); M.was = o.alive; const alone = o.alive ? cpuFor(M, 'same', he.place === M.job && !me.tray.length && !me.hold, dt) : 0; if (alone > (info.partnerCpu ? (k ? 0.8 : 9) : (he.place === 'deck' ? 0.7 : ox0 > w.x + FEED.w + S.range[0] - 40 ? 1.2 : 2.4) + 0.8 * Math.min(3, M.flips)) + (info.patience || 0)) { M.flips++; M.job = M.job === 'deck' ? 'field' : 'deck'; M._for_same = 0; }
       if (M.job === 'deck') {
         if (!onW && me.place === 'field') { if (st.stop === 1 && x > 2740) go(st, M, p, 2690, out); else climb(st, M, p, w.x + 150, out); return out; }
+        if (he.place === 'field' && st.balls.some(b => b.x - ox0 > 70 && b.x - ox0 < 230)) cpuSay(p, 'Jump!', 0.9);
         if (!p.grounded) { if (M.jx !== undefined) { cpuSteer(out, p, M.jx, 4); out.jump = p.vy < 0 && !M.low; } return out; }
         if (st.fires.length) { stamp(st, M, p, x, out, sk, dt); return out; }
         const c = st.crows.find(c => c.s === 'sit'); if (c && cpuFor(M, 'see', true, dt) > 0.35 + (1 - sk) * 0.5) { cpuSteer(out, p, c.x, 6); return out; } if (!c) cpuFor(M, 'see', false, dt);

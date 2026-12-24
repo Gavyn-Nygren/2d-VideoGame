@@ -242,10 +242,10 @@ MODES.monster = {
     st.crows = st.crows.filter(c => c.s !== 'off' || c.t < 2.4);
   },
   fireStep(st, dt) {
-    const w = st.wag.m; for (const b of st.balls) {
+    const w = st.wag.m, m = st.mon[2]; for (const b of st.balls) {
       b.t += dt; const f = feedFloor(st, b.x); b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > f.y - 13) { b.y = f.y - 13; b.vy = -170; b.hop = (b.hop || 0) + 1; }
-      for (const p of G.players) if (p.alive && !(p.stun > 0) && !b.dead && st.hero[p.id].place === 'field' && Math.abs(feedCx(p) - b.x) < 21 && feedFt(p) > b.y - 11 && p.y < b.y + 11) { b.dead = true; p.stun = 0.6; p.vy = -360; p.vx = -120; p.sx = 0.8; p.sy = 1.25; this.spill(st, st.hero[p.id], 2); feedFx('singe', p); }
-      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; for (const f of [{ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }]) if (st.fires.length < 3 && !st.fires.some(q => Math.abs(q.x - f.x) < 44)) st.fires.push(f); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
+      for (const p of G.players) if (p.alive && !(p.stun > 0) && !b.dead && st.hero[p.id].place === 'field' && Math.abs(feedCx(p) - b.x) < 21 && feedFt(p) > b.y - 11 && p.y < b.y + 11) { b.dead = true; p.stun = 0.6; p.vy = -360; p.vx = -120; p.sx = 0.8; p.sy = 1.25; this.spill(st, st.hero[p.id], Math.min(2, st.hero[p.id].tray.length - 1)); feedFx('singe', p); }
+      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; for (const f of [{ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }].slice(0, m.eaten < 5 ? 1 : 2)) if (st.fires.length < 3 && !st.fires.some(q => Math.abs(q.x - f.x) < 44)) st.fires.push(f); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
     }
     st.balls = st.balls.filter(b => !b.dead); for (const f of st.fires) f.t += dt;
     // jump on a fire to put it out; whoever walks into one hops
