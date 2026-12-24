@@ -179,10 +179,11 @@ MODES.floodclimb = {
     // the roof: stands on the shelf until both are on it and the flood comes for it
     const r = st.roof, both = m => ps.every((p, k) => !p.alive || m.on[k]) && (m.on[0] || m.on[1]);
     if (st.roofGo) { const y = Math.min(r.y, W.y - 24); if (y !== r.y) Movers.to(r, 59.6 * T + (FF.y(23) - y) * 0.095 + Math.sin((FF.y(23) - y) / 100.27) * 22, Math.max(y, FF.y(44) - 2)); } else if (both(r)) { st.roofGo = true; Sfx.play('ffWave'); fxShake(0.3); HUD.chapter('Hold On!', 'The flood is your lift'); st.part = Math.max(st.part, 3); }
-    // the lift: Bo at the crank, both aboard; a beam in the way stops it
-    const l = st.lift, bo = ps[1], near = l.on[1] && Math.abs(bo.x + bo.w / 2 - (l.x + 46)) < 44, top = FF.y(FF.lift.h1); st.canCrank = near && l.y > top + 0.5; const beam = st.beams.find(b => b.hp > 0 && l.y - FF.y(b.h) < 66 && l.y > FF.y(b.h)), on = both(l), turning = st.canCrank && bo.input.act && on && !beam;
+    // the lift: Bo at the crank, both aboard; a beam in the way stops it. If one of them has gone on ahead (a jump off it near the
+    // top will do), it takes the other one up by itself
+    const l = st.lift, bo = ps[1], near = l.on[1] && Math.abs(bo.x + bo.w / 2 - (l.x + 46)) < 44, top = FF.y(FF.lift.h1); st.canCrank = near && l.y > top + 0.5; const beam = st.beams.find(b => b.hp > 0 && l.y - FF.y(b.h) < 66 && l.y > FF.y(b.h)), on = both(l), alone = !on && ps.some((p, k) => p.alive && l.on[k]) && ps.some((p, k) => p.alive && !l.on[k] && (p.y + p.h < top + 8 || p.x > 106.5 * T)), turning = ((st.canCrank && bo.input.act && on) || (alone && l.y > top + 0.5)) && !beam;
     l.stop = Math.max(0, l.stop - dt); if (turning) { const y = Math.max(top, l.y - 78 * dt); Movers.to(l, l.x, y); st.crank += dt * 7; if ((st.crank % 1.6) < dt * 7) Sfx.play('ffCrank'); if (y <= top) { Sfx.play('room'); fxShake(0.1); } } else { Movers.to(l, l.x, l.y); if (st.canCrank && bo.input.act && beam && l.stop <= 0) { l.stop = 0.5; Sfx.play('ffKick'); fxShake(0.12); FX.dust(l.x + l.w / 2, l.y - 60, 0, 6); } }
-    st.cranking = turning;
+    st.cranking = turning; st.manned = on;
     // the tub on the geyser: it goes where the two of them lean
     const t = st.tub, g = st.gey; if (!g.on && !g.done && both(t) && live.every(p => p.grounded)) { g.on = true; g.t = 0; Sfx.play('ffRumble'); HUD.chapter('The Geyser', 'Lean together to steer'); st.part = Math.max(st.part, 6); }
     if (g.on) {
@@ -208,11 +209,11 @@ MODES.floodclimb = {
     const W = st.W, ps = G.players, live = ps.filter(p => p.alive), low = live.length ? Math.max(...live.map(p => p.y + p.h)) : FF.y(FF.cps[st.cp][1]), tail = live.length ? Math.min(...live.map(p => p.x)) : FF.cps[st.cp][0] * T; W.t += dt; W.roar -= dt;
     if (W.mode === 'wait') { if (W.t > 2.6 || ps.some(p => p.x > 15 * T)) { W.mode = 'front'; W.front = Math.min(-60, tail - 640); W.t = 0; Sfx.play('ffWave'); fxShake(0.35); HUD.chapter('Flash Flood!', 'Run!'); st.part = 1; } return; }
     if (W.roar <= 0) { W.roar = 1; const d = W.mode === 'front' ? tail - W.front : W.y - low; Sfx.play('ffRoar', clamp(1.3 - d / 520, 0.35, 1.3)); }
-    if (W.mode === 'front') { const d = tail - W.front; W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * dt; if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
+    if (W.mode === 'front') { const d = tail - W.front; W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * this.mercy(st) * dt; if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
     if (W.mode === 'valley') return;
     // rising: quick while it is far below the lower one of them, slow when it is close
-    let cap = -1e9; if (!st.roofGo && st.cp >= 3) cap = FF.y(23) + 8; if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
-    let v = clamp((W.y - low - 165) * 0.6, 17, 300); if (st.roofGo && W.y > FF.y(44) + 26) v = W.y > st.roof.y + 36 ? 340 : 112; if (st.gey.on) v = 900; W.v += (v - W.v) * Math.min(1, dt * 3); W.y = Math.max(W.y - W.v * dt, cap); if (W.y <= cap) W.v = 0;
+    let cap = -1e9; if (!st.roofGo && st.cp >= 3) cap = FF.y(23) + 8; if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1 || st.cp >= 6) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
+    let v = clamp((W.y - low - 165) * 0.6, 17, 300) * this.mercy(st); if (st.roofGo && W.y > FF.y(44) + 26) v = W.y > st.roof.y + 36 ? 340 : 112; if (st.gey.on) v = 900; W.v += (v - W.v) * Math.min(1, dt * 3); W.y = Math.max(W.y - W.v * dt, cap); if (W.y <= cap) W.v = 0;
   },
   cpNow(st) {
     const ps = G.players, c = i => { if (st.cp < i) st.cp = i; }; for (const p of ps) if (p.alive && !st.cp) st.far = Math.max(st.far || 0, p.x / T); const any = f => ps.some(p => p.alive && (p.grounded || p.onMover) && f(p.x / T, this.hOf(p)));
@@ -223,19 +224,22 @@ MODES.floodclimb = {
   // where a hero who was swept off comes back
   spot(st, p) {
     const o = other(p), k = p.id, c = FF.cps[st.cp], at = (x, y) => ({ x, y }); if (o.alive && st.sw[1 - k] && st.sw[1 - k].i === 9) return at(st.heli.x - 20, st.heli.y + 90);
-    if (st.cp >= 5 && st.cp < 6 && st.lift.y > FF.y(72)) return at(st.lift.x + (k ? 40 : 130), st.lift.y - 40); if (st.gey.on) return at(st.tub.x + (k ? 110 : 50), st.tub.y - 40); if (st.roofGo && st.cp < 4) return at(st.roof.x + (k ? 120 : 60), st.roof.y - 40);
+    if (st.cp >= 5 && st.cp < 6 && st.lift.y > FF.y(72) && (!o.alive || st.lift.y < st.W.y - 50)) return at(st.lift.x + (k ? 40 : 130), st.lift.y - 40); if (st.gey.on) return at(st.tub.x + (k ? 110 : 50), st.tub.y - 40); if (st.roofGo && st.cp < 4) return at(st.roof.x + (k ? 120 : 60), st.roof.y - 40);
     if (o.alive && (o.grounded || o.onMover) && !(o.onMover && o.onMover.kind === 'crumb')) { const x = o.x + (k ? 6 : -6); if (o.onMover || tile(Math.floor((x + 11) / T), Math.floor((o.y + o.h + 4) / T)) !== '.') return at(x, o.y - 26); }
     if (st.cp === 6 && st.tr.on) { let x = Math.max(108, Math.ceil(st.tr.x / T) + 4, o.alive ? Math.floor(o.x / T) : 0); while (x < 152 && G.level.grid[FF.row(72)][x] === '.') x++; return at(x * T + 4, FF.y(72) - (G.level.grid[FF.row(73)][x] === '%' ? 90 : 30)); }
-    if (st.part >= 7) { let x = c[0]; const f = st.dam.x / T; while (x < f + 5 && x < FF.dam[1] - 1) x++; if (x >= 202 && x <= 213) x = 215; return at(Math.min(x, FF.dam[1] - 1) * T + k * 20, FF.y(124) - 30); }
+    if (st.part >= 7) { let x = c[0]; const f = st.dam.x / T; while (x < f + 5 && x < FF.dam[1] - 1) x++; if (st.blocks.some(b => b.kind === 'truck' && b.hp > 0) && x > 187 && x < 194) x = f < 184 ? 187 : 194; if (x >= 202 && x <= 213) x = 215; return at(Math.min(x, FF.dam[1] - 1) * T + k * 20, FF.y(124) - 30); }
     return at((st.cp ? c[0] : this.washAt(st)) * T + k * 24, FF.y(c[1]) - 30);
   },
   onKill(p) {
     const st = G.mst, o = other(p); st.sw[p.id] = null; if (st.up) st.up[p.id] = null; if (!o.alive) this.retry(st);
   },
   onRespawn(p) { p.safeT = G.time + 1; },
-  // both gone at once: the water falls back a little, whatever fell down stands again
+  // both gone at once: the water falls back a little, whatever fell down stands again. Caught twice or more at the same place:
+  // everything that chases them comes slower there, a little more each time
+  mercy: st => (st.again && st.againAt === st.cp + ' ' + MODES.floodclimb.washAt(st) ? 1 / (1 + 0.3 * st.again) : 1),
   retry(st) {
-    const W = st.W, c = FF.cps[st.cp]; if (W.mode === 'front') W.front = this.washAt(st) * T - 640; else if (W.mode === 'rise') { W.y = Math.max(W.y, FF.y(st.cp === 5 ? 0 : c[1]) + 190); if (st.cp === 5) W.y = Math.max(W.y, st.lift.y + 190); W.v = 0; }
+    const W = st.W, c = FF.cps[st.cp], key = st.cp + ' ' + this.washAt(st); st.again = st.againAt === key ? Math.min(4, st.again + 1) : 0; st.againAt = key;
+    if (W.mode === 'front') W.front = this.washAt(st) * T - 640; else if (W.mode === 'rise') { W.y = Math.max(W.y, FF.y(st.cp === 5 ? 0 : c[1]) + 190); if (st.cp === 5) W.y = Math.max(W.y, st.lift.y + 190); W.v = 0; }
     if (st.gey.on) { Object.assign(st.gey, { on: false, t: 0, v: 0, vx: 0, tilt: 0 }); Movers.to(st.tub, FF.tub.x, FF.y(72)); W.y = FF.y(69); this.stage('%'); }
     if (st.cp === 6 && st.tr.on) { st.tr.on = false; for (let i = FF.tr[0]; i <= FF.tr[1]; i++) if (!FF.trGaps.some(g => i >= g[0] && i <= g[1])) G.level.grid[FF.row(72)][i] = '%'; }
     if (st.part >= 7) { st.dam.x = (c[0] - 5) * T; st.dam.t = -0.6; for (const s in st.dam.down) if (+s * 4 + FF.dam[0] >= c[0] - 5) { delete st.dam.down[s]; this.seg(+s, '%'); } }
@@ -272,13 +276,13 @@ MODES.floodclimb = {
   trestle(st, dt) {
     const t = st.tr, ps = G.players, live = ps.filter(p => p.alive), L = G.level, r = FF.row(72); if (st.cp < 6 || st.cp > 7) return;
     if (!t.on) { if (st.cp === 6 && live.length && live.every(p => p.x > 110 * T && this.hOf(p) > 70)) { t.on = true; t.x = 105 * T; Sfx.play('ffBreak'); Sfx.play('ffRumble'); fxShake(0.4); HUD.chapter('Run!', 'The trestle is going'); st.part = Math.max(st.part, 5); } return; }
-    if (t.x > 150 * T) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : t.x, was = Math.floor(t.x / T); t.x += clamp(130 + (tail - t.x - 150) * 0.7, 90, 300) * dt; for (let c = was; c < Math.floor(t.x / T); c++) if (c >= FF.tr[0] && c <= FF.tr[1] && L.grid[r][c] === '%') { L.grid[r][c] = '.'; st.chunks.push({ kind: 'plank', x: (c + 0.5) * T, y: FF.y(72) + 6, vx: (hash(c, 3) % 60) - 30, vy: -40, a: 0, va: (hash(c, 5) % 7) - 3, t: 0, n: c }); if (c % 3 === 0) { Sfx.play('ffBreak'); fxShake(0.18); } const q = st.blocks.find(b => b.kind === 'cart' && b.hp > 0 && c >= b.x); if (q) { q.hp = 0; this.block(q, '.'); st.chunks.push({ kind: 'cart', x: q.x * T + 30, y: FF.y(72) - 26, vx: 20, vy: -60, a: 0, va: 1, t: 0, n: 0 }); } FX.dust((c + 0.5) * T, FF.y(72), 0, 4); }
+    if (t.x > 150 * T) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : t.x, was = Math.floor(t.x / T); t.x += clamp(130 + (tail - t.x - 150) * 0.7, 90, 300) * this.mercy(st) * dt; for (let c = was; c < Math.floor(t.x / T); c++) if (c >= FF.tr[0] && c <= FF.tr[1] && L.grid[r][c] === '%') { L.grid[r][c] = '.'; st.chunks.push({ kind: 'plank', x: (c + 0.5) * T, y: FF.y(72) + 6, vx: (hash(c, 3) % 60) - 30, vy: -40, a: 0, va: (hash(c, 5) % 7) - 3, t: 0, n: c }); if (c % 3 === 0) { Sfx.play('ffBreak'); fxShake(0.18); } const q = st.blocks.find(b => b.kind === 'cart' && b.hp > 0 && c >= b.x); if (q) { q.hp = 0; this.block(q, '.'); st.chunks.push({ kind: 'cart', x: q.x * T + 30, y: FF.y(72) - 26, vx: 20, vy: -60, a: 0, va: 1, t: 0, n: 0 }); } FX.dust((c + 0.5) * T, FF.y(72), 0, 4); }
   },
   // the dam goes: a crack runs along it behind them and every stretch it reaches slides away
   damStep(st, dt) {
     const d = st.dam, ps = G.players, live = ps.filter(p => p.alive); for (const c of st.chunks) { c.t += dt; c.vy += (c.kind === 'seg' ? 520 : 900) * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.a += c.va * dt; if (!c.wet && c.y > (st.part >= 7 ? st.W.y : FF.y(69))) { c.wet = true; GALE.splash(c.x, st.part >= 7 ? st.W.y : FF.y(69), c.kind === 'seg' ? 4 : 0.8); } } st.chunks = st.chunks.filter(c => c.t < (c.kind === 'seg' ? 3 : 1.7));
     if (st.part < 7) return; if (!d.on) { if (live.some(p => p.x > 176 * T && p.grounded)) { d.on = true; d.x = 172 * T; d.t = -0.9; Sfx.play('ffDam'); fxShake(0.6); HUD.chapter('The dam is going!'); } return; }
-    d.t += dt; if (d.t < 0) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : d.x, end = st.win > 0 ? 9e9 : 216 * T; d.x = Math.min(end, d.x + (st.win > 0 ? 900 : clamp(120 + (tail - d.x - 210) * 0.65, 84, 330)) * dt);
+    d.t += dt; if (d.t < 0) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : d.x, end = st.win > 0 ? 9e9 : 216 * T; d.x = Math.min(end, d.x + (st.win > 0 ? 900 : clamp(120 + (tail - d.x - 210) * 0.65, 84, 330) * this.mercy(st)) * dt);
     const s = Math.floor((d.x / T - FF.dam[0]) / 4); for (let i = 0; i <= Math.min(s, 11); i++) if (!d.down[i]) { d.down[i] = G.time || 0.01; this.seg(i, '.'); const x = (FF.dam[0] + i * 4 + 2) * T; if (!(FF.dam[0] + i * 4 >= 201 && FF.dam[0] + i * 4 <= 210)) st.chunks.push({ kind: 'seg', x, y: FF.y(124), vx: 14, vy: 30, a: 0, va: i & 1 ? 0.16 : -0.14, t: 0, n: i }); Sfx.play('ffRumble'); Sfx.play('ffBreak'); fxShake(0.38); FX.dust(x, FF.y(124), 0, 14, 'rgba(214,214,206,0.8)'); FX.shards(x, FF.y(124), 14, ['#c9c6ba', '#8f8d88', '#e9e6da'], 300); }
   },
   heliStep(st, dt) {
@@ -504,11 +508,12 @@ Object.assign(MODES.floodclimb, {
   hud() {
     const st = G.mst, [pip, bo] = G.players; HUD.count(0, c => PICKUP_ART.gauge(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play' || st.win) return; const near = (p, x, y, r) => p.alive && Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r, hang = st.sw;
     const q = pip.alive && st.hookT <= 0 && !hang[0] ? this.aim(st, pip) : null; if (q) HUD.prompt(0, 'act', q.k === 'beam' ? 'Hook the beam' : q.k === 'heli' ? 'Hook the ladder' : 'Throw the hook');
-    for (const b of st.blocks) if (b.hp > 0 && near(bo, (b.x + b.w / 2) * T, FF.y(b.h + 0.6), 110 + b.w * 12)) HUD.prompt(1, 'act', b.kind === 'cart' || b.kind === 'truck' ? 'Kick it off' : 'Kick');
+    // (the key only shows where a kick would hit; from further off an arrow says where to stand)
+    for (const b of st.blocks) if (b.hp > 0 && near(bo, (b.x + b.w / 2) * T, FF.y(b.h + 0.6), 250 + b.w * 12)) { const x = bo.x + bo.w / 2; if (x > b.x * T - 33 && x < (b.x + b.w) * T + 33) HUD.prompt(1, 'act', b.kind === 'cart' || b.kind === 'truck' ? 'Kick it off' : 'Kick'); else HUD.point(b.x * T - 4, FF.y(b.h + Math.min(b.hh, 3)) - 12, { id: 1 }); }
     if (st.on.rope) G.players.forEach((p, k) => { if (p.alive && Math.abs(p.x + p.w / 2 - FF.rope.x) < 60 && this.hOf(p) < 6 && this.hOf(p) > -0.5) HUD.prompt(k, 'jump', 'Hold to climb'); });
     [0, 1].forEach(k => { if (hang[k] && hang[k].i < 2) HUD.prompt(k, 'jump', 'Let go'); });
     if (st.cp === 3 && !st.roofGo) G.players.forEach((p, k) => { if (p.alive && !st.roof.on[k]) HUD.point(63.4 * T, st.roof.y - 34, { id: k }); });
-    const l = st.lift; if (st.cp >= 4 && st.cp < 6 && l.y > FF.y(72) + 1) { if (bo.alive && l.on[1]) { if (st.canCrank) { if (!bo.input.act) HUD.prompt(1, 'act', l.on[0] ? 'Hold to crank' : 'Wait for Pip'); } else HUD.point(l.x + 46, l.y - 54, { id: 1 }); } else if (bo.alive && bo.x > 86 * T) HUD.point(l.x + 46, l.y - 54, { id: 1 }); if (pip.alive && !l.on[0] && pip.x > 86 * T) HUD.point(l.x + 170, l.y - 34, { id: 0 }); }
+    const l = st.lift; if (st.cp >= 4 && st.cp < 6 && l.y > FF.y(72) + 1) { if (bo.alive && l.on[1]) { if (st.canCrank) { if (!bo.input.act) HUD.prompt(1, 'act', st.manned ? 'Hold to crank' : 'Wait for Pip'); } else HUD.point(l.x + 46, l.y - 54, { id: 1 }); } else if (bo.alive && bo.x > 86 * T) HUD.point(l.x + 46, l.y - 54, { id: 1 }); if (pip.alive && !l.on[0] && pip.x > 86 * T) HUD.point(l.x + 170, l.y - 34, { id: 0 }); }
     if (st.cp >= 7 && !st.gey.on && !st.gey.done) G.players.forEach((p, k) => { if (p.alive && !st.tub.on[k]) HUD.point(st.tub.x + (k ? 116 : 60), st.tub.y - 40, { id: k }); }); if (st.gey.on && st.gey.t < 5) G.players.forEach((p, k) => HUD.prompt(k, ['left', 'right'], 'Lean'));
     if (st.on.heli) G.players.forEach((p, k) => { if (p.alive && !hang[k] && p.x > 214 * T) HUD.prompt(k, 'jump', 'Jump for it!'); });
   },

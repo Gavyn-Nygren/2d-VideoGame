@@ -199,7 +199,8 @@ MODES.whiteout = {
       for (const p of ps) if (p.alive && p.input.down && p.grounded && st.gust > 0.05) p.vx *= 0.8;
     } else st.gust = approach(st.gust, 0, dt * 2);
     // the lift: up when both are on it, down again when nobody is
-    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = m.on[0] && m.on[1], none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
+    // (it goes up with both, or with one whose partner is up there already: somebody may have fallen down again)
+    const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = ps.some((p, k) => m.on[k]) && ps.every((p, k) => m.on[k] || (p.alive && p.y + p.h < up + 40)), none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
   },
 
   // ---------- 3 the narwhal
@@ -376,12 +377,12 @@ Object.assign(MODES.whiteout, {
       return;
     }
     const near = (p, x, y, r) => p.alive && Math.hypot(p.x + p.w / 2 - x, p.y + p.h / 2 - y) < r;
-    for (const b of st.ice) if (b.hp > 0) { const x = (b.x + b.w / 2) * T, y = (b.y + b.h - 1) * T; if (b.kind === 'pick' && near(bo, x, y, 110)) HUD.prompt(1, 'act', 'Smash'); if (b.kind === 'melt' && near(pip, x, y, 330)) HUD.prompt(0, 'act', 'Melt'); }
+    for (const b of st.ice) if (b.hp > 0) { const x = (b.x + b.w / 2) * T, y = (b.y + b.h - 1) * T; if (b.kind === 'pick' && near(bo, x, y, 230)) { const c = bo.x + bo.w / 2; if (c > b.x * T - 34 && c < (b.x + b.w) * T + 34) HUD.prompt(1, 'act', 'Smash'); else HUD.point(b.x * T - 4, b.y * T - 14, { id: 1 }); } if (b.kind === 'melt' && near(pip, x, y, 330)) HUD.prompt(0, 'act', 'Melt'); }
     if (st.part <= 1 && !st.lamps[0].on && near(pip, st.lamps[0].x, st.lamps[0].y, 260)) HUD.prompt(0, 'act', 'Light it');
     BZ.faces.forEach(([c, foot, top]) => { const x = c * T, y = foot * T; if (bo.alive && Math.abs(bo.x + bo.w - x) < 60 && bo.y + bo.h > y - 20 && bo.y + bo.h < y + 4) HUD.prompt(1, 'jump', 'Hold to climb'); if (pip.alive && bo.alive && bo.y + bo.h <= top * T + 4 && bo.x > x - 10 && pip.x < x && pip.y + pip.h > top * T + 40 && pip.y + pip.h < y + 4) { if (Math.abs(pip.x + pip.w - x) < 70) HUD.prompt(0, 'jump', 'Hold: up the rope'); else HUD.point(x - 14, y - 30, { id: 0 }); } });
     if (st.lumps.length && st.lumps[0].t < 1.2) HUD.prompt(0, 'act', 'Shoot it');
     const w = st.whale; if (st.part === 3 && !st.lureOK) { if (st.flares.some(f => f.stuck && f.x > 63 * T)) st.lureOK = G.time > 1; for (const x of BZ.ridges) if (near(bo, x * T, 41 * T, 120)) HUD.prompt(0, 'act', 'Lure it away'); } void w;
-    const y = st.yeti; if (st.part === 4 && !st.av.on) { if (y.mode === 'throw' || y.mode === 'stomp' || y.mode === 'idle') HUD.prompt(0, 'act', 'In its eyes!'); if (y.mode === 'dazzle') for (const z of st.pill) if (z.hp > 0) { if (near(bo, z.x, 41 * T, 70)) HUD.prompt(1, 'act', 'Break it'); else HUD.point(z.x, 38.6 * T, { id: 1 }); break; } }
+    const y = st.yeti; if (st.part === 4 && !st.av.on) { if (y.mode === 'throw' || y.mode === 'stomp' || y.mode === 'idle') HUD.prompt(0, 'act', 'In its eyes!'); for (const z of st.pill) if (z.hp > 0 && (y.mode === 'dazzle' || z.i === 0)) { if (near(bo, z.x, 41 * T, 70)) HUD.prompt(1, 'act', 'Break it'); else HUD.point(z.x, 38.6 * T, { id: 1 }); break; } }
     if (st.av.on && !q.done) ps.forEach((p, k) => { if (!(st.aboard && st.aboard[k])) HUD.point(BZ.sledX, 40.4 * T, { id: k }); });
     if (st.part === 6) {
       if (st.gustT < 0.8 && !st.lit) ps.forEach((p, k) => { if (p.alive && p.x > (S + 5) * T && p.x < (S + 27) * T && p.y > (G0 - 5) * T) HUD.prompt(k, 'down', 'Duck!'); });

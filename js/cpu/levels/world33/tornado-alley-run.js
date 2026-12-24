@@ -6,6 +6,7 @@
 (() => {
   const M = () => MODES.tornadorun, press = p => !CPU.last[p.id].jump;
   cpuBrain('tornadorun', {
+    noIdleStop: true,   // the road never waits: a driver that dozes off beside a person who only looks on would miss every hole
     think(S, p, o, dt) {
       const st = G.mst, out = {}; if (!st || !st.b || st.win || st.lost || st.flow === 'up') return out; const b = st.b, v = Math.max(200, b.vx), next = (t, d = 1400) => st.ev.find(e => e.t === t && !e.done && e.x > b.x - 20 && e.x - b.x < d);
       return p.id ? this.bo(S, p, st, dt, out) : this.pip(S, p, st, b, v, next, out);
