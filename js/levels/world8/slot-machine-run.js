@@ -96,7 +96,7 @@ function slotPartStep(st, m, dt) {
 MODES.slots = {
   medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 145, silver: 235 }, { key: 'tickets', gold: 54, silver: 32, more: true, word: 'ticket' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { tickets: Pickups.got + G.mst.extra }; },
-  stats() { const n = G.mst.n; return [['Tickets', String(Pickups.got + G.mst.extra)], ['Seconds braked for each other', String(Math.round(n.brake))], ['Flat as a stamp', String(n.squash)]]; },
+  stats() { const n = G.mst.n; return [{ label: 'Tickets', value: String(Pickups.got + G.mst.extra) }, { label: 'Seconds braked for each other', value: String(Math.round(n.brake)) }, { label: 'Flattened by a stamper', value: String(n.squash) }]; },
   testPart: 0,
 
   setup(st) {

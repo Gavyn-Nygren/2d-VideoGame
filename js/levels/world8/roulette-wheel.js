@@ -206,7 +206,7 @@ function roulTick(dt, live) {
   for (const s of st.pl) roulMove(s, dt, live); if (live) roulMeet(st); roulSync();
   if (!live || st.over) return; const none = st.pl.filter(s => s.chips <= 0); if (!none.length) { st.endT = 0; return; } st.endT = (st.endT || 0) + dt;
   if (none.length === 2) { const d = st.pl[0].fellAt - st.pl[1].fellAt; if (Math.abs(d) < 0.06) { for (const s of st.pl) s.chips = 1; st.endT = 0; roulFx('both', st); return; } st.over = 1; matchRoundEnd(d > 0 ? 0 : 1, 'Both out! You held on longer.'); return; }
-  if (st.endT > 0.55) { st.over = 1; matchRoundEnd(1 - none[0].id, 'Out of chips!'); }
+  if (st.endT > 0.55) { st.over = 1; matchRoundEnd(1 - none[0].id, (none[0].id ? 'Bo' : 'Pip') + ' ran out of chips!'); }
 }
 // the heroes' own bodies follow (bubbles, the outfit, the paint)
 function roulSync() { for (const s of G.mst.pl) { const p = G.players[s.id], [x, y] = roulPt(s.X, s.Y, s.Z); p.x = x - p.w / 2; p.y = y - p.h; p.vx = s.st === 'run' ? s.vx || s.vy * 0.8 : 0; p.vy = 0; p.grounded = s.Z <= 0; if (Math.abs(s.dir[0]) > 0.2) p.face = Math.sign(s.dir[0]); p.alive = true; p.respawnT = 0; } }
