@@ -113,7 +113,8 @@
         if (p.onMover === h) { cpuSteer(out, p, c, 6); if (M.up < 0.02 && cpuFor(st, 'hop', !h.on[o.id], dt) > 2) cpuSay(p, 'Hop on his hands!', 2); return out; }
         if (!p.grounded && Math.abs(cpuCx(p) - c) < 90) { out.jump = p.vy < 0; cpuSteer(out, p, c, 6); return out; }
         if (h.off || M.hands < 1.7 || h.y < 33 * T - 40) return go(st, p, (p.id ? 157.4 : 147.4), 33, { tol: 8 });
-        if (Math.abs(cpuCx(p) - (h.x + h.w / 2)) > 142) return go(st, p, cpuCx(p) > h.x + h.w / 2 ? 157 : 148, 33, { tol: 8 });
+        if (Math.abs(cpuCx(p) - (h.x + h.w / 2)) > 150) return go(st, p, cpuCx(p) > h.x + h.w / 2 ? 157 : 148, 33, { tol: 8 });
+        // (go() stops up to 143 px off, so from there on they walk up by themselves)
         cpuSteer(out, p, c, 4); if (Math.abs(cpuCx(p) - (h.x + h.w / 2)) < 104) out.jump = !CPU.last[p.id].jump; return out;
       }
       const h = M.hand; if (p.onMover === h && M.up < 1) { cpuSteer(out, p, h.x + h.w / 2 + (p.id ? 26 : -26), 6); return out; }

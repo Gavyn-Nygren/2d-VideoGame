@@ -3,13 +3,14 @@
 // the two is put down on each firm spot of the rooms they can be in, `grid` columns apart, and the computers go on from there.
 // A bad spot = after `for` s nothing new has happened in the level (no stone home, no door open, nobody further up).
 //
-// Usage: node tools/w28/stones-everywhere.js [--every=5] [--grid=3] [--for=45] [--only=0,1] [--from=0] [--to=400]   (from, to: secs of the level)
+// Usage: node tools/w28/stones-everywhere.js [--every=5] [--grid=3] [--for=45] [--only=0,1] [--from=0] [--to=400] [--shift=4]
+//   from, to: secs of the level; shift: how many px from the left edge of the column (0 to 29: some traps are one px wide; -1 = by chance)
 'use strict';
 const path = require('path'), { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const cfg = { every: +opt('every', 5), grid: +opt('grid', 3), secs: +opt('for', 45), only: opt('only', '0,1').split(',').map(Number), t0: +opt('from', 0), t1: +opt('to', 400) };
+const cfg = { every: +opt('every', 5), grid: +opt('grid', 3), secs: +opt('for', 45), only: opt('only', '0,1').split(',').map(Number), t0: +opt('from', 0), t1: +opt('to', 400), shift: +opt('shift', 4) };
 
-async function play({ every, grid, secs, only, t0, t1 }) {
+async function play({ every, grid, secs, only, t0, t1, shift }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === '28-3'), M = MODES.stonepuzzle, { F2, F4 } = M.test.SSP, bad = [], idle = [], n = {};
   document.getElementById('overlay').style.display = 'none'; CPU.cfg.players = 0; G.manual = true; G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0; if (G.mode === 'ready') readyGo(); G.manual = true;
   const tick = () => { if (G.freeze > 0) G.freeze -= DT; P.step(DT); G.clock += DT; }, run = s => { for (let k = 0; k < s / DT && G.mode === 'play'; k++) tick(); };
@@ -39,7 +40,7 @@ async function play({ every, grid, secs, only, t0, t1 }) {
     // (where nothing has changed since the last time, only a third of the spots)
     let last = [-9, -9]; const some = spots.filter(([x, y]) => { if (y === last[1] && x - last[0] < grid && x - last[0] > 0) return false; last = [x, y]; return true; }).filter((c, k) => fresh || k % 3 === Math.round(t / every) % 3);
     for (const who of only) for (const [x, y] of some) {
-      put(here); const p = G.players[who], o = G.players[1 - who]; Object.assign(p, { x: x * T + 4, y: (y + 1) * T - p.h, vx: 0, vy: 0, onMover: null, onPartner: false }); const a = far(), x0 = p.x, y0 = p.y, at = [Math.round(o.x / T), Math.round((o.y + o.h) / T)];
+      put(here); const p = G.players[who], o = G.players[1 - who]; Object.assign(p, { x: x * T + (shift < 0 ? Math.random() * 29 : shift), y: (y + 1) * T - p.h, vx: 0, vy: 0, onMover: null, onPartner: false }); const a = far(), x0 = p.x, y0 = p.y, at = [Math.round(o.x / T), Math.round((o.y + o.h) / T)];
       let k = 0, went = 0; for (; k < secs / DT && G.mode === 'play' && (k % 30 || far() === a); k++) { tick(); went = Math.max(went, Math.abs(p.x - x0) + Math.abs(p.y - y0)); }
       n[Math.round(t + every)] = (n[Math.round(t + every)] || 0) + 1; const line = () => `after ${t + every}s (${a}): ${who ? 'Bo' : 'Pip'} on column ${x} row ${y}, the other at ${at}, in the end ${G.players.map(q => Math.round(q.x / T) + ',' + Math.round((q.y + q.h) / T))}`;
       if (G.mode === 'play' && far() === a) bad.push(line()); else if (went < 40 && k * DT > 12) idle.push(line());

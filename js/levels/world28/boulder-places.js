@@ -103,23 +103,26 @@
   });
 
   /* ---------- 5 under the pyramid ---------- */
+  // (the roof of the caves behind, at x of a picture w wide, and where sand runs out of it: [u, width])
+  const caveUp = (x, w) => 60 + 40 * Math.sin(x / w * 6.283 * 3) + 20 * Math.sin(x / w * 6.283 * 7), SANDS = [[0.16, 26], [0.63, 20], [0.9, 16]];
   Backdrop.scene('brcaves', {
     sky: (c, w, h) => { QB.sky(Quill.raw(c), w, h, [[0, '#3a241f'], [0.45, '#7a4a34'], [0.75, '#c98a54'], [1, '#e8bd80']], { seed: 9 }); },
     layers: [
       { par: 0.04, w: 1.7, tall: 160, below: '#3a241e', paint: K('#a87450', 0.42, (c, w, h, R) => {
-        const col = '#b0714c', f = x => 416 + 30 * Math.sin(x / w * 6.283 * 2 + 1) + 12 * Math.sin(x / w * 6.283 * 5), up = x => 60 + 40 * Math.sin(x / w * 6.283 * 3) + 20 * Math.sin(x / w * 6.283 * 7);
+        const col = '#b0714c', f = x => 416 + 30 * Math.sin(x / w * 6.283 * 2 + 1) + 12 * Math.sin(x / w * 6.283 * 5), up = x => caveUp(x, w);
         for (let i = 0; i < 22; i++) wrap(w, (i + R(0, 0.7)) / 22 * w, 60, X => N.spire(c, X, up(((X % w) + w) % w) - 24, R(50, 190), R(34, 74), col, i + 1)); { const P = Quill.path(g => { g.moveTo(-4, -164); for (let X = -4; X <= w + 6; X += 8) g.lineTo(X, up(X)); g.lineTo(w + 6, -164); g.closePath(); }); N.slab(c, P, col, { shade: 0, w: 1.4, size: [30, 130] }); }
+        for (const [u, s] of SANDS) wrap(w, u * w, 60, X => { const y = caveUp(u * w, w), P = N.poly([X - s * 1.5, y - 12, X - s * 0.9, y - 27, X + s * 0.2, y - 32, X + s * 1.2, y - 24, X + s * 1.6, y - 9, X + s * 0.8, y + 1, X - s * 0.7, y + 2]); Quill.fill(c, P, N.m('#2c1914')); Quill.ink(c, P, 1.4, N.ink(col), {}); });
         // the front of a temple nobody knows any more, cut into the rock
         wrap(w, w * 0.78, 230, X => { N.slab(c, N.poly([X - 176, 470, X - 160, 176, X + 160, 176, X + 176, 470]), col, { seed: 5, w: 1.8 }); N.cornice(c, X - 158, 180, 316, 34, { col, paint: 0.25 }); for (const d of [-1.26, -0.52, 0.52, 1.26]) N.colossus(c, X + d * 98, 456, 236, { col: '#bd7f58', seed: Math.round(d * 4) + 7, broken: d === 0.52, paint: 0.08 }); N.door(c, X, 456, 40, 118, { col, paint: 0.2 }); });
         const P = Quill.path(g => { g.moveTo(-4, 760); for (let X = -4; X <= w + 6; X += 8) g.lineTo(X, f(X)); g.lineTo(w + 6, 760); g.closePath(); }); N.slab(c, P, '#a5694a', { shade: 0, w: 1.5, size: [40, 160] }); wrap(w, w * 0.3, 330, X => N.whale(c, X, 520, 560, { col: '#e0c79c' })); for (const [u, s, q, k] of [[0.06, 110, '#d8b8a0', 2], [0.55, 140, '#d9c6b4', 3], [0.62, 70, '#c9a890', 5], [0.95, 120, '#d6bca2', 8]]) wrap(w, u * w, 120, X => N.crystal(c, X, f(((X % w) + w) % w) + 14, s, q, k, 7)); N.tone(c, 0, w, 440, 760, [[0, 'rgba(110,64,44,0)'], [1, 'rgba(70,40,32,0.9)']]);
       }) },
       { par: 0.12, w: 1.8, tall: 200, below: '#2a1a18', paint: K('#5a3828', 0.24, (c, w, h, R) => {
-        const col = '#8a5438', f = x => 476 + 24 * Math.sin(x / w * 6.283 * 3 + 2) + 10 * Math.sin(x / w * 6.283 * 7); for (let i = 0; i < 20; i++) wrap(w, (i + R(0, 0.8)) / 20 * w, 70, X => N.spire(c, X, -20, R(90, 270), R(40, 86), col, i + 40)); N.slab(c, N.poly([-4, -204, w + 6, -204, w + 6, 6, -4, 6]), col, { ink: 0, shade: 0, size: [40, 150] });
+        const col = '#8a5438', f = x => 476 + 24 * Math.sin(x / w * 6.283 * 3 + 2) + 10 * Math.sin(x / w * 6.283 * 7); for (let i = 0; i < 20; i++) wrap(w, (i + R(0, 0.8)) / 20 * w, 70, X => N.spire(c, X, -20, R(90, 270), R(40, 86), col, i + 40)); { const up = x => -2 + 20 * Math.sin(x / w * 6.283 * 4 + 1) + 10 * Math.sin(x / w * 6.283 * 9), P = Quill.path(g => { g.moveTo(-4, -204); for (let X = -4; X <= w + 6; X += 8) g.lineTo(X, up(X)); g.lineTo(w + 6, -204); g.closePath(); }); N.slab(c, P, col, { shade: 0, w: 1.6, size: [40, 150] }); }
         for (let i = 0; i < 6; i++) wrap(w, (i + 0.4) / 6 * w, 110, X => { if (i % 3 === 2) N.spire(c, X, 540, R(150, 240), 90, col, i + 9, -1); else N.crystal(c, X, f(((X % w) + w) % w) + 16, R(80, 150), i % 2 ? '#cfa98e' : '#b9b7a4', i + 11, 6); }); const P = Quill.path(g => { g.moveTo(-4, 760); for (let X = -4; X <= w + 6; X += 8) g.lineTo(X, f(X)); g.lineTo(w + 6, 760); g.closePath(); }); N.slab(c, P, '#7a4a34', { shade: 0, w: 1.7, size: [40, 160] }); for (let i = 0; i < 4; i++) wrap(w, (i + 0.8) / 4 * w, 90, X => N.rubble(c, X, f(((X % w) + w) % w) + 10, 130, i + 3, { col: '#94603f' })); N.tone(c, 0, w, 480, 760, [[0, 'rgba(50,28,24,0)'], [1, 'rgba(36,20,20,0.94)']]);
       }) },
     ],
     live(t, k, at) {
-      const g = Quill.raw(ctx); if (k === 0) { for (const [u, w] of [[0.16, 26], [0.63, 20], [0.9, 16]]) { const q = at(u * W * 1.7, 60); if (q.on) N.sandfall(q.x, q.y, w, 380, 1, '#dda766'); } N.flock(7, 200, 'rgba(66,34,28,0.85)', 4); }
+      const g = Quill.raw(ctx); if (k === 0) { for (const [u, w] of SANDS) { const y = caveUp(u, 1) - 14, q = at(u * W * 1.7, y); if (q.on) N.sandfall(q.x, q.y, w, 440 - y, 1, '#dda766'); } N.flock(7, 200, 'rgba(66,34,28,0.85)', 4); }
       if (k === 1) { g.fillStyle = '#ffe6b8'; for (let i = 0; i < 16; i++) { const h = hash(i, 55), q = at((h % 1000) / 1000 * W * 1.8, 380 + (h >>> 10) % 110), u = (t * 0.35 + i * 0.13) % 1; if (u < 0.2 && q.on) { const r = Math.sin(u / 0.2 * 3.14) * 6; g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * 0.785, z = j & 1 ? r * 0.2 : r; g.lineTo(q.x + Math.cos(a) * z, q.y + Math.sin(a) * z); } g.fill(); } } N.motes(40, 31, '#ffdca8', 16); }
     },
   });
@@ -127,7 +130,7 @@
   /* ---------- 6 outside: the river in the evening ---------- */
   Backdrop.scene('brsunset', {
     sky: (c, w, h) => { QB.sky(Quill.raw(c), w, h, [[0, '#5b6484'], [0.24, '#a07a86'], [0.46, '#dd9470'], [0.62, '#f2b978'], [1, '#f7d9a0']], { sun: [640, 316, 44, '#fff0c0'], seed: 4 }); },
-    clouds: { n: 6, y: [70, 210], w: [160, 340], pal: { lite: '#ffe2ba', mid: '#eaa583', dark: '#a87a86' }, speed: 5, par: 0.02, seed: 33 },
+    clouds: { paint: NILE.cloud, n: 6, y: [70, 210], w: [160, 340], pal: { lite: '#ffe2ba', mid: '#eaa583', dark: '#a87a86' }, speed: 5, par: 0.02, seed: 33 },
     layers: [
       { par: 0.03, w: 1.5, tall: 60, below: '#b98a68', paint: K('#edb98a', 0.5, (c, w, h, R, p) => {
         QB.range(c, w, h, { base: 374, amp: 60, n: 9, col: N.m('#a8806c'), lite: N.m('#d9a87c'), dark: N.m('#86636a'), haze: N.m('#e2b088'), seed: 4 }); for (const [u, ww, hh, s] of [[0.13, 300, 186, 1], [0.29, 170, 104, 2], [0.62, 230, 142, 3], [0.9, 130, 80, 4]]) wrap(w, u * w, ww, X => N.pyramid(c, X, 372, ww, hh, { seed: s, casing: s === 3 ? 0.28 : 0 }));

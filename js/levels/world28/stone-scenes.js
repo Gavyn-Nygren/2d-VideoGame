@@ -127,18 +127,22 @@ SSPA.show = (() => {
   const hands = st => {
     if (!(st.hands > 0) || !near(KX, st.hand.y, 760)) return; const y = st.hand.y; ctx.save(); ctx.beginPath(); ctx.rect(KX - 170, -200, 340, F5 * T + 201); ctx.clip(); for (let q = y + 56; q < F5 * T; q += 99) put('arm', KX, q, [-66, -3, 66, 104], W3.arm); put('hands', KX, y, [-90, -14, 90, 66], W3.hands); ctx.restore(); if (st.hands > 0.5) put('rim', KX, F5 * T, [-166, -44, 170, 14], W3.rim);
   };
+  // the light it swims on, behind the steps of the pyramid
+  const river = st => { const B = st.boat, t = still(); if (!B || !B.on || !near(B.x, B.y - 60, 300)) return; ctx.save(); ctx.globalAlpha = 0.8 + 0.12 * Math.sin(t * 2); put('river', B.x + Math.sin(t * 0.9) * 10, B.y + 48, [-256, -8, 256, 64], W3.skyRiver); ctx.restore(); };
   const boat = (st, front) => {
     const B = st.boat; if (!B || !B.on || !near(B.x, B.y - 60, 300)) return; const r = B.r || 0;
-    if (!front) { const t = still(); ctx.save(); ctx.globalAlpha = 0.8 + 0.12 * Math.sin(t * 2); put('river', B.x + Math.sin(t * 0.9) * 10, B.y + 48, [-256, -8, 256, 64], W3.skyRiver); ctx.restore(); glow(B.x, B.y + 40, 190, 0.26, '255,222,150'); at(B.x, B.y, () => put('boatB', 0, 0, [-134, -236, 134, 20], W3.boatBack), r); if (B.plank) put('gang', 176.4 * T, ROOF * T - 3, [-6, -4, 66, 24], c => W3.plank(c, 56, 1)); }
+    if (!front) { glow(B.x, B.y + 40, 190, 0.26, '255,222,150'); at(B.x, B.y, () => put('boatB', 0, 0, [-134, -236, 134, 20], W3.boatBack), r); if (B.plank) put('gang', 176.4 * T, ROOF * T - 3, [-6, -4, 66, 24], c => W3.plank(c, 56, 1)); }
     else at(B.x, B.y, () => { put('boatF', 0, 0, [-216, -146, 222, 62], W3.boatHull); for (const [x, k] of [[-52, 0], [48, 1]]) at(x, 30, () => put('oar', 0, 0, [-50, -40, 84, 66], W3.oar), Math.sin(G.clock * (B.v > 10 ? 3.4 : 0.8) + k * 0.3) * (B.v > 10 ? 0.34 : 0.05)); }, r);
   };
 
   /* ---------- everything together ---------- */
-  function back(st) { W3.view(v => { W3.walls(v); if (st.broke) put('crown', 148 * T, 17 * T, [-6, -48, 276, 8], W3.crown); stand(FAR.filter(q => q[0] === 'mural' || q[0] === 'giant'), v); }); W3.view(() => { picture(st, MODES.stonepuzzle); king(st); }); Lumen.look(LIGHT[where(Cam.view())]); }
+  // (the ends of the walls between hall and house of the sun, and between that and the shaft; the doors slide in front of them)
+  const POSTS = [[2550, 1494, 1930, W3.MAT.hall], [3780, 1604, 1930, W3.MAT.beam]];
+  function back(st) { W3.view(v => { W3.walls(v); POSTS.forEach(([x, y0, y1, M], i) => { if (x + 120 > v.x && x - 120 < v.x + v.w && y1 > v.y && y0 < v.y + v.h) { ctx.save(); ctx.beginPath(); ctx.rect(x - 130, y0, 260, y1 - y0); ctx.clip(); N.post('post' + i, x, y0, y1, 116, { col: M.stone, paint: 0.6, put }); ctx.restore(); } }); if (st.broke) put('crown', 148 * T, 17 * T, [-6, -170, 276, 8], W3.crown); stand(FAR.filter(q => q[0] === 'mural' || q[0] === 'giant'), v); }); W3.view(() => { picture(st, MODES.stonepuzzle); king(st); }); Lumen.look(LIGHT[where(Cam.view())]); }
   const REST = FAR.filter(q => q[0] !== 'mural' && q[0] !== 'giant');
   function draw(st) {
     W3.view(v => {
-      const g = G.clock; door('W', 84, F2 - 14, 14, st.open.W, 0, st); door('Y', 125, F2 - 10, 10, st.open.Y, 1, st); if (st.shut) door('S', 129, F2 - 10, 10, 1 - st.shut, 0, st); hands(st); stand(REST, v); W3.sand(v); W3.rock(v); if (!(st.geyser > 1)) W3.plug('spout'); if (st.capped) put('cap', 140 * T, F5 * T, [-3, -18, 183, 93], W3.sandplug); if (!st.broke) W3.plug('roof'); else put('rimR', 152.5 * T, ROOF * T, [-216, -44, 220, 14], c => W3.rim(c, 1.42));
+      const g = G.clock; door('W', 84, F2 - 14, 14, st.open.W, 0, st); door('Y', 125, F2 - 10, 10, st.open.Y, 1, st); if (st.shut) door('S', 129, F2 - 10, 10, 1 - st.shut, 0, st); hands(st); stand(REST, v); river(st); W3.sand(v); W3.rock(v); if (!(st.geyser > 1)) W3.plug('spout'); if (st.capped) put('cap', 140 * T, F5 * T, [-3, -18, 183, 93], W3.sandplug); if (!st.broke) W3.plug('roof'); else put('rimR', 152.5 * T, ROOF * T, [-216, -44, 220, 14], c => W3.rim(c, 1.42));
       if (st.crash < 0.7 && near(26 * T, L * T, 300)) { const j = st.crash ? Math.sin(g * 60) * 3 * st.crash : 0; put('crack', 21 * T + j, L * T + Math.abs(j), [-3, -14, 303, 64], W3.cracked); }
       places(st); stand(NEAR, v); for (const f of G.level.flags) if (near(f.x, f.y, 120)) { put('braz', f.x + 15, f.y + T, [-34, -64, 34, 10], c => N.brazier(c, 0, 0, 58)); if (f.on) { N.flame(f.x + 15, f.y + T - 45, 0.95, f.x, 210, 0.8); glow(f.x + 15, f.y - 24, 70, 0.3); } }
       for (const [x, y] of FIRES) if (near(x * T, y * T - 130, 230)) { N.flame(x * T, y * T - 122, 1.15, x, 260, 0.85); glow(x * T, y * T - 136, 96, 0.3); }

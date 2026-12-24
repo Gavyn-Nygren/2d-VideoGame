@@ -141,11 +141,11 @@ MODES.camelrace = {
   setup(st) { st.stat = { wins: [0, 0], perfect: [0, 0], best: [0, 0], spat: [0, 0], boing: [0, 0], fast: [0, 0] }; st.noHelp = !!this.testNoHelp; st.t = 0; st.hideMarks = true; },
   resetRound(n, info) {
     const st = G.mst, c = st.c = cmStage(this.testStage !== undefined ? this.testStage : (n - 1) % CM_STAGES.length); st.n = n; st.rt = 0; st.over = 0; st.front = (n - 1) % 2; st.gobs = []; st.puffs = []; st.dust = []; st.fallen = []; st.worm = null; st.wormN = 0; st.winner = -1; st.flags = {}; st.go = 0; st.gust = 0;
-    st.R = [0, 1].map(k => { const D = cmRider(k); D.y = cmH(c, D.x); D.bag = info.suddenDeath || st.noHelp ? 1 : clamp(1 + info.wins[1 - k] - info.wins[k], 1, CM.bags); D.ly = k === st.front ? 15 : -3; if (k === st.front) D.x -= 104; return D; }); G.particles.length = 0; this.seat(st, 0); Cam.lead = null; Cam.reset(); this.lens(st); this.decor(c);
+    st.R = [0, 1].map(k => { const D = cmRider(k); D.y = cmH(c, D.x); D.bag = info.suddenDeath || st.noHelp ? 1 : clamp(1 + info.wins[1 - k] - info.wins[k], 1, CM.bags); D.ly = k === st.front ? 15 : -3; if (k === st.front) D.x -= 104; return D; }); G.particles.length = 0; this.seat(st, 0); Cam.lead = null; Cam.reset(); this.lens(st); Cam.settle(); this.decor(c);
   },
   roundLines() { const c = G.mst.c; return c ? [c.S.name, c.S.hint] : null; },
   go() { const st = G.mst; for (const D of st.R) D.s = CM.cruise * 0.7 + (D.k === st.front ? 148 : 0); Sfx.play('cmGong'); st.go = 0.001; }, // (the front rider starts 104 px behind: with this push the two are level after a second)
-  idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; st.t += dt; if (m && (m.phase === 'end' || m.phase === 'over')) { this.run(st, dt, false); return; } for (const D of st.R) { D.leg += dt * 1.4; this.nod(D, dt, 0); } this.seat(st, dt); this.lens(st); },
+  idle(dt) { const st = G.mst, m = G.match; if (!st.c) return; st.t += dt; if (m && (m.phase === 'end' || m.phase === 'over')) { this.run(st, dt, false); return; } for (const D of st.R) { D.leg += dt * 1.4; this.nod(D, dt, 0); } this.seat(st, dt); this.lens(st, dt); },
   step(dt) { const st = G.mst; st.t += dt; st.rt += dt; this.run(st, dt, true); },
   timeUp() { const [A, B] = G.mst.R, d = A.x - B.x; if (Math.abs(d) < 20) return { winner: -1, reason: 'Time! Neck and neck!' }; const w = d > 0 ? 0 : 1; this.won(G.mst, w); return { winner: w, reason: 'Time! Rode the farthest!' }; },
   tiebreak() { const b = G.mst.stat.perfect; return b[0] === b[1] ? -1 : { winner: b[0] > b[1] ? 0 : 1, reason: 'More perfect landings this match!' }; },
@@ -162,7 +162,7 @@ MODES.camelrace = {
     }
     this.meet(st, A, B); this.meet(st, B, A); this.shots(st, dt); this.world(st, dt, live, lead);
     if (live && !st.over) { const f = st.R.filter(D => D.x >= c.len); if (f.length) { const w = f.length === 2 && Math.abs(A.x - B.x) < 0.5 ? -1 : lead.k; if (w >= 0 && !(st.stat.fast[w] && st.stat.fast[w] <= st.rt)) st.stat.fast[w] = st.rt; this.won(st, w); for (let i = 0; i < 40; i++) confetti(c.len + 60 - Math.random() * 160, cmH(c, c.len) - 260 + Math.random() * 60); hitStop(0.08); Cam.punch(0.08); matchRoundEnd(w, w < 0 ? 'Nose to nose!' : 'First under the gate!'); } }
-    this.seat(st, dt); this.lens(st);
+    this.seat(st, dt); this.lens(st, dt);
   },
   // what just happened to a camel: sounds, dust, words, scores
   tell(st, D, what, t, vy0) {
@@ -217,7 +217,8 @@ MODES.camelrace = {
   },
   // Pip and Bo sit in the saddle in front of the hump
   seat(st, dt) { for (const p of G.players) { const D = st.R[p.id], s = Math.sin(D.rot), k = Math.cos(D.rot), bob = D.on ? Math.abs(Math.sin(D.leg)) * (D.dive ? 0.5 : 2.6) : 0, up = 85 - (D.dive && D.on ? 22 : 0) + bob - (D.squash || 0) * 16, X = 14; p.alive = true; p.face = 1; p.rot = D.whirl ? D.rot : D.rot * 0.7; p.x = D.x + X * k + up * s - p.w / 2; p.y = D.y + (D.ly || 0) + X * s - up * k - p.h + 4 + (D.on === 'swim' ? 8 : 0); p.vx = D.vx; p.vy = D.on ? 0 : D.vy * 0.3; p.grounded = !!D.on; p.stun = 0; p.pose = st.over && st.winner === p.id ? 'cheer' : !D.on && (D.vy < -260 || D.spin > 0) ? 'cheer' : 'sit'; p.hands = p.pose === 'sit' ? [[6 + (D.dive ? 4 : 0), -9 - (D.dive ? 3 : 0)], [11 + (D.dive ? 4 : 0), -11 - (D.dive ? 3 : 0)]] : null; p.mood = st.over ? (st.winner === p.id ? 'happy' : 'wow') : D.stun > 0 ? 'dizzy' : D.goo > 0.6 ? 'scared' : D.spin > 0 || !D.on && D.vy < -200 ? 'wow' : D.s > 560 || D.combo > 1 ? 'happy' : D.dive ? 'fierce' : null; } },
-  lens(st) { const c = st.c, x = Math.max(st.R[0].x, st.R[1].x), sp = Math.max(st.R[0].vx, st.R[1].vx), X = Math.min(c.end - 40, x + 190 + sp * 0.36); let y = cmH(c, X) - 30;
+  // (at the start line they stand lower in the picture: the round's card and the numbers hide nobody)
+  lens(st, dt) { const m = G.match; st.low = dt === undefined || m && (m.phase === 'ready' || m.phase === 'count') ? 1 : Math.max(0, st.low - dt * 0.9); const u = st.low * st.low * (3 - 2 * st.low); Cam.cfg.low = 165 - 74 * u; Cam.cfg.y = 0.56 + 0.1 * u; const c = st.c, x = Math.max(st.R[0].x, st.R[1].x), sp = Math.max(st.R[0].vx, st.R[1].vx), X = Math.min(c.end - 40, x + 190 + sp * 0.36); let y = cmH(c, X) - 30;
     // (somebody flies up: the picture goes up with them, and down again before they land)
     for (const p of G.players) { const D = st.R[p.id]; if (D.on || Math.abs(D.x - x) > 700) continue; Cam.foot[p.id] = p.y + p.h; if (D.vy < 60) y = Math.min(y, p.y + D.vy * 0.36 - 40); } Cam.lead = { x: X, y }; },
 };

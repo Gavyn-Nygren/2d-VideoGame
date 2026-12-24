@@ -149,10 +149,11 @@
   // the broken rim where his arms came up through the floor, 220 wide, or where the roof burst (k 1.4)
   W3.rim = (c, k = 1) => { for (const [x, y, a, w] of [[-104, -3, -0.42, 40], [-74, -8, -0.8, 30], [100, -4, 0.46, 42], [70, -9, 0.9, 28], [-4, -5, 0.24, 26]]) { if (k > 1 && Math.abs(x) < 80) continue; c.save(); c.translate(x * k, y); c.rotate(a); S(c, [-w / 2, 8, -w / 2, -7, w / 2, -8, w / 2, 7], MAT.king.cap, { seed: Math.abs(x) % 9 + 1, w: 1.7 }); c.restore(); } N.rubble(c, -126 * k, 1, 50, 3, { col: MAT.king.cap }); N.rubble(c, 128 * k, 1, 54, 6, { col: MAT.king.cap }); };
 
-  // the top of the wall behind that hole, 270 wide, its upper courses gone
+  // the far side of that hole, 270 wide: the courses of the roof in the shade, broken away in steps towards the middle
   W3.crown = c => {
-    const R = Brush.rng(11), M = MAT.king; for (let x = -2, i = 0; x < 268; i++) { const w = Math.min(R(26, 48), 272 - x), h = 9 + 15 * Math.abs(x + w / 2 - 135) / 135 + R(-3, 8); S(c, [x, 6, x + 0.6, -h + R(-3, 2), x + w * 0.4, -h - R(0, 5), x + w - 2, -h + R(-2, 6), x + w - 0.4, 6], i % 3 ? M.stone : M.cap, { seed: i + 2, w: 1.7 }); x += w; }
-    N.rubble(c, 60, -12, 40, 4, { col: M.cap }); N.rubble(c, 206, -14, 46, 5, { col: M.cap });
+    const R = Brush.rng(11), M = MAT.king, body = hexOf(qMix(M.stone, M.deep, 0.34)), tall = x => 30 + 112 * Math.pow(Math.abs(x - 135) / 135, 0.8), top = []; for (let j = 0; j < 5; j++) for (let x = -2 - R(0, 30); x < 272; ) {
+      const w = R(38, 66), a = Math.max(-2, x), b = Math.min(272, x + w), y = -j * 30 + 6; x += w; if (b - a < 6 || tall((a + b) / 2) < j * 30 + 8) continue; const free = tall((a + b) / 2) < j * 30 + 38; S(c, free ? [a, y, a + 0.6, y - 28 + R(-3, 5), a + (b - a) * 0.4, y - 31 - R(0, 4), b - 2, y - 27 + R(-2, 8), b - 0.4, y] : [a, y, a, y - 30, b, y - 30, b, y], hexOf(qMix(body, M.cap, free ? 0.22 : R(0, 0.08))), { seed: j * 7 + Math.round(a) % 20 + 2, w: 1.6, shade: 0.4 }); if (free) top.push([a + 3, y - 26, a + (b - a) * 0.4, y - 30, b - 4, y - 25]); }
+    Quill.lines(c, top, 2.2, 'rgba(255,238,200,0.55)', { a: 0.2, b: 0.2 }); N.rubble(c, 92, -26, 44, 4, { col: M.stone }); N.rubble(c, 188, -30, 50, 5, { col: M.stone }); c.save(); c.globalCompositeOperation = 'source-atop'; N.tone(c, -6, 284, -150, 8, [[0, rgbaOf(M.deep, 0)], [1, rgbaOf(M.deep, 0.5)]]); c.restore();
   };
 
   /* ---------- the boat of the sun, the one from the picture ---------- */

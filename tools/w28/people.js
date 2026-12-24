@@ -8,6 +8,7 @@
 //        [--trace=2]   a line every so many secs, --show="st.t" adds a value to it, --since=40 leaves out what came before
 //        [--from="js"]  runs first (G, P, st), to start further on
 //        [--thrown=N]  28-1 to 28-3: every N s one of the two is put down somewhere else close by (nobody may get lost there)
+//        [--two=slow]  no computer at all: the other hero is a simulated person too, of this kind
 //        [--spots]     where people and computers fall or get hurt, counted over all runs
 //        [--words]     what the computer said and what stood on the screen
 //
@@ -20,6 +21,7 @@
 //   holder  keeps one or two keys down for 3 to 9 s          chaos   presses anything about half of the time
 //   reader  has never seen the level: does what the prompts and arrows on the screen say, and else walks on
 //   simple  28-4: dives when it goes down, lets go when it goes up, hops when something is in the way
+//   hammer  28-4: hits jump and the button six times a second and looks at nothing (hdown: down as well)
 //   idle, kright, kleft, kjump, kact, kdown, krj, kra   nothing, or the same keys from beginning to end (needn't finish)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or nothing new happens for 45 s
 // (100 s beside somebody who is away or far behind). "turns": how often the computer turned round within 4 s, at worst.
@@ -33,8 +35,8 @@ if (!code) { console.log('usage: people.js <28-1|28-2|28-3|28-4> [--styles=] [--
 const TEAM = 'good,slow,waiter,wander,rusher,mixed,alone,tail,front,away,holder,chaos,reader', RACE = 'good,slow,waiter,wander,rusher,mixed,away,holder,chaos,simple';
 const styles = opt('styles', code === '28-4' ? RACE : TEAM).split(','), who = opt('as', '0,1').split(',').map(Number);
 const seeds = opt('seeds', '1').split(',').flatMap(s => { const [a, b] = s.split('-').map(Number); return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
-const free = s => /^(idle|k[a-z]+)$/.test(s), shots = opt('shots', '');
-const setup = { code, max: +opt('max', 600), skill: opt('skill', 'normal'), trace: +opt('trace', 0), show: opt('show', ''), begin: +opt('since', 0), from: opt('from', ''), draw: +opt('draw', shots ? 6 : 0), shots: shots ? +opt('every', 5) : 0, thrown: +opt('thrown', 0) };
+const free = s => /^(idle|hammer|hdown|k[a-z]+)$/.test(s), shots = opt('shots', '');
+const setup = { code, max: +opt('max', 600), skill: opt('skill', 'normal'), trace: +opt('trace', 0), show: opt('show', ''), begin: +opt('since', 0), from: opt('from', ''), draw: +opt('draw', shots ? 6 : 0), shots: shots ? +opt('every', 5) : 0, thrown: +opt('thrown', 0), two: opt('two', '') };
 
 /* ---------- in the page: the person ---------- */
 function people() {
@@ -73,6 +75,7 @@ function people() {
       if ((this.wait -= dt) > 0) return {}; // (nobody starts at the same moment)
       if (this.style === 'mixed') { this.change -= dt; if (this.change <= 0) { this.change = 10 + R() * 15; this.kind = ['good', 'slow', 'waiter', 'wander', 'rusher', 'alone'][Math.floor(R() * 6)]; } }
       const k = this.kind; if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
+      if (k === 'hammer' || k === 'hdown') { this.tap = (this.tap + dt) % (1 / 6); const on = this.tap < 1 / 12; return { jump: on, act: on, down: k === 'hdown' && !on }; }
       if (k === 'reader') return this.reads(dt); if (k === 'simple') return this.simple(dt);
       const o = this.knows(dt), [every, len] = PAUSE[k] || [15, 0.8]; this.next -= dt; if (this.next <= 0) { this.pause = len * (0.5 + R()); this.next = this.pause + every * (0.6 + R() * 0.8); }
       if (this.pause > 0) { this.pause -= dt; return {}; } if (G.mst.waiting) return { right: true }; // ("press anything to go on")
@@ -118,15 +121,15 @@ function elsewhere(st, mode, k) {
 }
 
 /* ---------- in the page: one run ---------- */
-async function run({ code, style, as, seed, max, skill, trace, show, begin, from, draw, shots, thrown }) {
+async function run({ code, style, as, seed, max, skill, trace, show, begin, from, draw, shots, thrown, two }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code);
   window.__seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0) * 1009); window.__step = true; document.getElementById('overlay').style.display = 'none';
-  G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
-  const me = G.players[as], pal = G.players[1 - as], st = G.mst, person = new W28Person(style, me, pal, seed), mode = G.level.def.mode, said = new Set(), shown = new Set(), spots = {};
+  G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = two ? 2 : 1; CPU.cfg.human = as; G.cpuOn = two ? [false, false] : as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
+  const me = G.players[as], pal = G.players[1 - as], st = G.mst, person = new W28Person(style, me, pal, seed), other = two && new W28Person(two, pal, me, seed), mode = G.level.def.mode, said = new Set(), shown = new Set(), spots = {};
   if (from) new Function('G', 'P', 'st', from)(G, P, st);
   const extra = show && new Function('G', 'P', 'st', 'me', 'pal', 'person', 'return JSON.stringify(' + show + ')');
   // what stands on the screen, for the reader and for --words
-  const prompt = HUD.prompt, point = HUD.point; HUD.prompt = function (id, key, text) { shown.add((id ? 'Bo: ' : 'Pip: ') + [].concat(key).join('+') + ' ' + text); if (id === as) person.hints.push([key, text]); return prompt.apply(this, arguments); }; HUD.point = function (x, y, o = {}) { if (o.id === undefined || o.id === as) person.hints.push(['>', x, y]); return point.apply(this, arguments); };
+  const prompt = HUD.prompt, point = HUD.point; HUD.prompt = function (id, key, text) { shown.add((id ? 'Bo: ' : 'Pip: ') + [].concat(key).join('+') + ' ' + text); if (id === as) person.hints.push([key, text]); else if (two) other.hints.push([key, text]); return prompt.apply(this, arguments); }; HUD.point = function (x, y, o = {}) { if (o.id === undefined || o.id === as) person.hints.push(['>', x, y]); if (two && (o.id === undefined || o.id !== as)) other.hints.push(['>', x, y]); return point.apply(this, arguments); };
   // how far they are: when this doesn't change to anything new for long, nobody gets anywhere
   const f = v => Math.floor((v || 0) / 60), far = {
     boulderrun: () => [st.part, f(st.H[0].x), f(st.H[1].x), st.tip, st.sl && f(st.sl.x), st.c.T.filter(t => t.gone || t.st).length, st.E.open ? 1 : 0].join(),
@@ -140,7 +143,7 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
   while (n < max / DT && G.mode === 'play' && (n - since) * DT < 160) {
     for (let k = 0; k < 120 && G.mode === 'play'; k++, n++) {
       if (G.freeze > 0) G.freeze -= DT;
-      cpuApply(me, person.keys(DT) || {}); P.step(DT); G.clock += DT;
+      cpuApply(me, person.keys(DT) || {}); if (two) cpuApply(pal, other.keys(DT) || {}); P.step(DT); G.clock += DT;
       if (thrown && mode !== 'stonepuzzle' && n % Math.round(thrown / DT) === 0 && n) elsewhere(st, mode, Math.random() < 0.5 ? 0 : 1);
       else if (thrown && n % Math.round(thrown / DT) === 0 && n) { // (any firm spot of the same room, up to 45 columns away)
         const p = G.players[Math.random() < 0.5 ? 0 : 1], c = Math.floor((p.x + p.w / 2) / T), r = Math.floor((p.y + p.h - 4) / T), seen = new Set([c + ',' + r]), todo = [[c, r]], firm = [], open = (x, y) => { if (x < 32) return false; for (let j = y; j > 0; j--) if (solidFor(tile(x, j), p) && tile(x, j) !== '%') return false; return true; }, hard = (x, y) => y < 1 || solidFor(tile(x, y), p) || (open(x, y) && !open(c, r)); // (not out onto the pyramid, where nobody gets on foot)

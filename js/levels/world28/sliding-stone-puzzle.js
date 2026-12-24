@@ -83,7 +83,7 @@ const SSP_DEF = Object.assign({ drawn: true,
     { x: 6.6 * T, y: SSP.O * T, text: 'Push!', post: true },
     { x: 19 * T, y: SSP.L * T, text: 'Push together', post: true, size: 16 },
     { x: 36.6 * T, y: SSP.F2 * T, text: 'Match the\npicture', post: true, size: 16 },
-    { x: 89.2 * T, y: SSP.F2 * T, text: 'Bend the light', post: true, size: 16 },
+    { x: 95.6 * T, y: (SSP.F2 - 5) * T + 52, text: 'Bend the light', size: 16 }, // (on ropes, under the ledge with the first mirror)
   ],
 }, SSP_LAND);
 
@@ -274,11 +274,11 @@ MODES.stonepuzzle = {
 
   sandStep(st, dt) {
     const L = G.level, ps = G.players, { F2, F4, F5 } = SSP, q = st.pool;
-    if (!st.sand) { if (ps.every(p => p.alive && p.x > 138.2 * T && p.y > 50 * T)) { st.sand = 1; st.level = F2 * T + 34; for (let y = F2 - 10; y < F2; y++) for (let x = 129; x < 131; x++) L.grid[y][x] = '%'; st.shut = 0.001; Sfx.play('sspThud', 1.5); fxShake(0.5); FX.dust(130 * T, F2 * T, 0, 20); HUD.chapter('Sand!', 'Up, up, up'); } return; }
+    if (!st.sand) { if (ps.every(p => p.alive && p.x > 138.2 * T && p.y > (F4 - 5) * T)) { /* (also with somebody who has climbed ahead) */ st.sand = 1; st.level = F2 * T + 34; for (let y = F2 - 10; y < F2; y++) for (let x = 129; x < 131; x++) L.grid[y][x] = '%'; st.shut = 0.001; Sfx.play('sspThud', 1.5); fxShake(0.5); FX.dust(130 * T, F2 * T, 0, 20); HUD.chapter('Sand!', 'Up, up, up'); } return; }
     st.shut = Math.min(1, st.shut + dt * 6);
     // the pillar: once the ram touches it, over it goes
     const ram = st.S.find(s => s.id === 'ram'); if (!st.tipOn && ram.tx === 145 && ram.mode === 'rest') { st.tipOn = true; Sfx.play('htdCrack', 0.5); for (let y = F2 - 22; y < F2 - 10; y++) for (let x = 143; x < 145; x++) L.grid[y][x] = '.'; ram.home = true; }
-    if (st.tipOn && st.tip < 1) { st.tipV = (st.tipV || 0.12) + dt * (0.4 + st.tip * 5); st.tip += st.tipV * dt; if (st.tip >= 1) { st.tip = 1; for (let x = 131; x < 143; x++) { L.grid[F2 - 12][x] = '%'; L.grid[F2 - 11][x] = '%'; } for (const p of ps) if (p.alive && p.x < 143 * T && p.x > 130 * T && p.y + p.h > (F2 - 12) * T && p.y < (F2 - 10) * T) p.y = (F2 - 12) * T - p.h; Sfx.play('sspThud', 1.6); fxShake(0.6); Cam.kick(0, 12); hitStop(0.06); for (let i = 0; i < 6; i++) FX.dust((132 + i * 2) * T, (F2 - 10) * T, 0, 8, 'rgba(240,206,150,0.8)'); FX.word('CRASH!', 138 * T, (F2 - 13) * T, '#ffe08a', 28); } }
+    if (st.tipOn && st.tip < 1) { st.tipV = (st.tipV || 0.12) + dt * (0.4 + st.tip * 5); st.tip += st.tipV * dt; if (st.tip >= 1) { st.tip = 1; for (let x = 131; x < 143; x++) { L.grid[F2 - 12][x] = '%'; L.grid[F2 - 11][x] = '%'; } for (const p of ps) if (p.alive && p.x < 143 * T && p.x > 130 * T && p.y + p.h > (F2 - 12) * T && p.y < (F2 - 10) * T) p.y = (F2 - 12) * T - p.h; Sfx.play('sspThud', 1.6); fxShake(0.6); Cam.kick(0, 12); hitStop(0.06); for (let i = 0; i < 6; i++) FX.dust((132 + i * 2) * T, (F2 - 10) * T, 0, 8, 'rgba(240,206,150,0.8)'); { const v = Cam.view(); FX.word('CRASH!', clamp(138 * T, v.x + 110, v.x + v.w - 110), (F2 - 13) * T, '#ffe08a', 28); } } }
     // the sand: slow while someone is still low, never far behind
     if (!st.geyser) { const low = Math.max(...ps.map(p => (p.alive ? p.y + p.h : 0))), gap = st.level - low; st.sand += dt; const calm = !st.S.find(s => s.id === 'foot').home && st.sand < 30; st.level -= (gap > 330 ? 60 : gap > 190 ? 34 : gap > 90 ? 17 : 9) * dt; st.level = Math.max(st.level, calm ? F2 * T - 7 : F4 * T + 24); }
     q.y = st.level; q.h = F2 * T + 30 - st.level; st.sandT = (st.sandT || 0) - dt; if (st.sandT <= 0) { st.sandT = 0.5; Sfx.play('sspSand'); }
@@ -332,6 +332,10 @@ MODES.stonepuzzle = {
 
   step(dt) {
     const st = G.mst, ps = G.players, far = Math.max(...ps.map(p => (p.alive ? p.x : 0))) / T, { F2, F5 } = SSP; Pickups.step(); if (st.sand && !st.geyser) Pools.step();
+    // Somebody has to go back a little for the way round (the steps before the pit of The Sunbeam) and the other one stands so far ahead that the picture
+    // ends there: it gives way, and comes back once they are together again.
+    { const f = Cam.cfg, least = G.level.def.cam.min, [a, b] = ps[0].x < ps[1].x ? ps : [ps[1], ps[0]], tug = a.alive && b.alive && a.input.left && a.x < Cam.x + 14 && Cam.z < f.min + 0.02; st.tug = clamp((st.tug || 0) + (tug ? dt : -dt * 0.7), 0, 1);
+      if (st.tug > 0.5) f.min = Math.max(0.5, f.min - 0.3 * dt); else if (f.min < least && b.x - a.x < 34 * T) f.min = Math.min(least, f.min + 0.15 * dt); }
     for (const s of st.S) if (s.mode === 'slide' || s.mode === 'rest') for (const p of ps) if (p.alive && s.mode === 'slide' && p.y + p.h > s.Y + 4 && p.y < s.Y + s.w * T - 3) { const mid = p.x + p.w / 2 < s.X + s.w * 15; if (mid && p.x + p.w > s.X) p.x = s.X - p.w; else if (!mid && p.x < s.X + s.w * T) p.x = s.X + s.w * T; }
     ps.forEach(p => { p.pose = p.pushing ? p.pushing.how : null; if (st.S.some(s => s.strain > 0.5 && Math.abs(s.X + s.w * 15 - p.x - 11) < s.w * 15 + 60)) p.mood = 'fierce'; else if (st.geyser > 1 && !st.capped) p.mood = 'scared'; else if (st.hands > 1.6 && st.up > 0.02) p.mood = 'wow'; else if (st.sand && !st.geyser && st.level - p.y < 110) p.mood = 'scared'; else if (!(st.crash > 0.6 && st.crash < 1.6)) p.mood = null; if (p.pose === 'pull') p.face = -Math.sign(p.vx || p.face) || p.face; });
     const at = [0, 32, 86, 131], nm = [['The Dig', 'Push the stone to the wall'], ['Hall of Pictures', 'Every stone has its place'], ['The Sunbeam', 'Turn the mirrors']];

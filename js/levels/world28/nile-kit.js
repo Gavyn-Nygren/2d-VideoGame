@@ -25,6 +25,25 @@ const NILE = {
   dim(col, k) { return hexOf(qMix(col, '#2a1d20', k)); },
   // a path through points; smooth: rounded, open: not closed
   poly(p, o = {}) { const q = o.smooth ? Quill.curve(p, !o.open) : p; return Quill.path(g => { g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) (o.smooth ? g._add(q[i], q[i + 1], 0) : g.lineTo(q[i], q[i + 1])); if (!o.open) g.closePath(); }); },
+  // a cloud, w wide, its foot at y (for a scene's `clouds: { paint }`): as Brush.cloud paints it, but the foot thins out in level wisps
+  // instead of ending in an edge (after NordPen.cloud of World 34)
+  cloud(c, x, y, w, pal, seed = 1) {
+    const R = Brush.rng(seed * 13 + 5), f = y - w * 0.07, wisp = (col, u, d, l, h, a, i) => { c.globalAlpha = a; Quill.press(c, col, 1 + i % 4, x + u * w - l * w / 2, f + w * (d - u * u * 0.18), l * w, h * w); }; Brush.cloud(c, x, f, w * 0.94, pal, seed, { foot: false }); c.save();
+    c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 130; i++) { const d = R(-0.03, 0.1); wisp('#000000', R(-0.6, 0.6), d, R(0.1, 0.26), R(0.025, 0.05), clamp(0.35 + (d + 0.01) * 16, 0.2, 1), i); }
+    c.globalCompositeOperation = 'source-over'; for (let i = 0; i < 24; i++) wisp(i % 3 ? pal.dark : pal.mid, R(-0.42, 0.42), R(-0.05, 0.022), R(0.12, 0.34), R(0.01, 0.026), R(0.16, 0.4), i); c.restore();
+  },
+  // where the wall between two rooms ends: long and short stones by turns, from y0 down to y1. key: the name of its pictures, x: its middle.
+  // o: { col, paint: how much paint is left, put: the level's own way to show a kept picture (key, x, y, box, painter) }
+  post(key, x, y0, y1, w, o = {}) {
+    const h = 288, col = o.col || this.C.lime, r = w / 2, pt = o.paint === undefined ? 0.6 : o.paint, g = Quill.raw(ctx); g.save();
+    for (const d of [-1, 1]) { const q = g.createLinearGradient(x + d * r * 0.7, 0, x + d * (r + 54), 0); q.addColorStop(0, 'rgba(10,6,8,0.6)'); q.addColorStop(1, 'rgba(10,6,8,0)'); g.fillStyle = q; g.fillRect(d > 0 ? x + r * 0.7 : x - r - 54, y0, r * 0.3 + 54, y1 - y0); } g.restore();
+    for (let k = Math.floor(y0 / h); k * h < y1; k++) { const v = k & 1; if (o.put) o.put(key + v, x, k * h, [-r - 8, 0, r + 8, h + 1], c => this.postPic(c, w, h, v, col, pt)); else blitSprite(artSprite(key + v, w + 16, h + 1, r + 8, 0, c => { const u = Quill.pure; Quill.pure = true; try { this.postPic(Quill.raw(c), w, h, v, col, pt); } finally { Quill.pure = u; } }, 1.25), x, k * h); }
+  },
+  postPic(c, w, h, v, col, pt) {
+    const R = Brush.rng(v * 5 + 3), n = 6, s = h / n; for (let i = 0; i < n; i++) { const r = w / 2 * (i & 1 ? 0.84 : 1), y = i * s, j = () => R(-1.4, 1.4); this.slab(c, this.poly([-r + j(), y + s + 0.7, -r + j(), y + 0.4, r + j(), y + 0.4, r + j(), y + s + 0.7]), R.pick([col, this.lit(col, 0.14), this.dim(col, 0.1)]), { seed: v * 7 + i, w: 1.7, shade: 0.3 }); }
+    if (v) { this.frieze(c, -w / 2, s * 2 + 6, w, 12, 'block', { a: pt }); this.frieze(c, -w / 2, s * 3 - 18, w, 12, 'block', { a: pt }); } else for (const d of [-0.5, 0.5]) this.script(c, d * 26 - 13, s * 2 + 5, 26, s * 2 - 10, { cell: 26, seed: d + 3, paint: pt * 0.8, a: 0.8 });
+    this.wear(c, -w / 2, 4, w, h - 8, col, v + 2, 0.7); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); for (const [u, q] of [[0, 'rgba(24,12,10,0.42)'], [0.2, 'rgba(24,12,10,0)'], [0.62, 'rgba(255,238,200,0.1)'], [0.8, 'rgba(24,12,10,0)'], [1, 'rgba(24,12,10,0.36)']]) g.addColorStop(u, q); c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(-w / 2 - 4, 0, w + 8, h + 1); c.restore();
+  },
   // something round a joint of a picture that repeats: painted once more on the other side
   round(c, W, x, r, fn) { for (const d of [0, x - r < 0 ? W : null, x + r > W ? -W : null]) if (d !== null) { c.save(); c.translate(x + d, 0); fn(); c.restore(); } },
 
