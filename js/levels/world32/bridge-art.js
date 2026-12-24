@@ -22,7 +22,7 @@
     () => { // the storm is over: a rainbow, the sun low over the water
       T.sky('dawn', { horizon: SEA, sun: [700, 288, 40], rays: 1, clouds: [[120, 250, 260, 56], [560, 250, 240, 40]] });
       ctx.save(); ctx.beginPath(); ctx.rect(-80, -80, W + 160, SEA + 80); ctx.clip(); ['#c8574a', '#dc9148', '#e8cc6a', '#6fa878', '#5a8cb4', '#7a6a9e'].forEach((c, i) => { ctx.strokeStyle = c; ctx.globalAlpha = 0.62; ctx.lineWidth = 9.6; ctx.beginPath(); ctx.arc(300, SEA + 60, 296 - i * 9.4, Math.PI, 0); ctx.stroke(); }); ctx.restore();
-      const D = (x, y) => { const d = Math.hypot(x - 300, y - SEA - 60); return d > 240 && d < 302 && y < SEA ? 0.3 + 0.5 * I.nz(x / 60 + y / 80, 3) : 0; }; I.tone(-10, 80, 620, SEA, '#fff2cf', D, { cell: 5 });
+      const D = (x, y) => { const d = Math.hypot(x - 300, y - SEA - 60); return d > 240 && d < 302 && y < SEA ? 0.05 + 0.13 * I.nz(x / 60 + y / 80, 3) : 0; }; I.tone(-10, 80, 620, SEA, '#fff2cf', D, { cell: 5 });
     },
   ];
   // small clouds that drift: painted in the light of the weather

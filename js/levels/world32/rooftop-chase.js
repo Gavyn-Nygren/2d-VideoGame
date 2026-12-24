@@ -199,7 +199,7 @@
     st.stats.slips++; st.rc.bad++; r.fell = G.time + 12;       // (for 12 s they are told when to jump)
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); { const R = roofAt(st.c, r.safeX), m = R ? Math.min(60, (R.x1 - R.x0) / 3) : 0; r.rx1 = R ? clamp(r.safeX, R.x0 + m, R.x1 - m) : r.safeX; r.ry1 = r.safeY; if (st.box.some(b => b.bot < 1000 && Math.abs((b.x0 + b.x1) / 2 - r.rx1) < 34)) r.rx1 = r.safeX; } r.vx = 0; r.vy = 0; r.inv = false;
     // (never set down with a wide street between them and their partner: whoever runs back into it over and over would be shut out)
-    const mate = st.run[1 - r.id], mx = mate.st === 'run' ? mate.x : mate.st === 'rescue' ? mate.rx1 : null;
+    const mate = st.run[1 - r.id], mx = mate.st === 'run' || mate.st === 'aim' ? mate.x : mate.st === 'rescue' ? mate.rx1 : null;
     if (mx !== null && st.c.gaps.some(q => q.wide && r.rx1 <= q.a + 12 !== mx <= q.a + 12)) over(st, r, { x: mx });
     // the third fall into the same small gap: the web line sets them down on the other side
     const s = st.c.gaps.find(q => !q.wide && r.x > q.a - 14 && r.x < q.b + 14), way = r.safeX < r.x ? 1 : -1; if (s) { r.trip = r.trip && r.trip.g === s ? { g: s, n: r.trip.n + 1 } : { g: s, n: 1 }; if (r.trip.n >= 3) { const R = roofAt(st.c, way > 0 ? s.b + 30 : s.a - 30); if (R) { r.rx1 = clamp(way > 0 ? s.b + 50 : s.a - 50, R.x0 + 16, R.x1 - 16); r.ry1 = R.top; r.trip = null; } } }
