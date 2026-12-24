@@ -181,7 +181,7 @@
   /* ---------- the loading screen of the whole world (loadScene): the promenade by the river, with Zero's city over the water ---------- */
   Backdrop.scene('spynight', {
     sky(c, w, h) {
-      c.save(); c.translate(w / 2, h * 0.8); c.scale(w / 1200, w / 1200); heaven(c, ['#070b1f', '#0f1c3c', '#1b3856', '#3f667c', '#c69a78'], 13, 420); clouds(c, [[-420, -190, 300], [340, -250, 340], [40, -390, 360]], NIGHTLY, 21); N.moon(c, 190, -330, 34); mist(c, '#c69a78', 150, 0.45); c.restore(); c.fillStyle = '#3d5a70'; c.fillRect(0, h * 0.8 + 3, w, h * 0.2);
+      const k = Math.max(w / 1200, h * 0.8 / 466); c.save(); c.translate(w / 2, h * 0.8); c.scale(k, k); heaven(c, ['#070b1f', '#0f1c3c', '#1b3856', '#3f667c', '#c69a78'], 13, 420); clouds(c, [[-420, -190, 300], [340, -250, 340], [40, -390, 360]], NIGHTLY, 21); N.moon(c, 190, -330, 34); mist(c, '#c69a78', 150, 0.45); c.restore(); c.fillStyle = '#3d5a70'; c.fillRect(0, h * 0.8 + 3, w, h * 0.2);
     },
     layers: [
       { par: 0.06, w: 1.7, blur: 0.6, paint(c, w, h) { c.save(); c.translate(0, h * 0.8); N.city(c, w, 8, { tall: 210, s: 0.72, far: 0.62, lit: 0.36, seed: 21, haze: '#4d6680' }); c.fillStyle = '#3d5a70'; c.fillRect(0, 6, w, h * 0.2); c.restore(); } },
