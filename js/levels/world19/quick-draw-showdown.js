@@ -44,13 +44,13 @@ const QD_WORDS = ['DRAWER!', 'DRAGON!', 'DRUMSTICK!', 'DRAWBRIDGE!', 'DRAMA!', '
 const QD_SOUND = { caw: ['CAW!', 'qdCaw'], clonk: ['CLONK!', 'qdClonk'], doors: ['WHAP!', 'qdDoors'], achoo: ['ACHOO!', 'qdAchoo'], toot: ['TOOT!', 'qdToot'], steam: ['PSSSH!', 'qdSteam'], hoot: ['HOO-HOO!', 'qdHoot'] };
 const QD_FRIENDS = { granny: 'Sorry, Granny!', sheriff: 'Sorry, Sheriff!', cow: 'Sorry, Daisy!' };
 // where cardboard can pop up in the alley: [x, bottom, kind of opening] from the middle and the ground
-const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [168, -210, 'win'], [336, -210, 'win'], [-206, -70, 'win'], [0, -36, 'door'], [206, -70, 'win'], [-252, -344, 'roof'], [84, -344, 'roof'], [-104, -4, 'barrel'], [106, -4, 'barrel']];
+const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [168, -210, 'win'], [336, -210, 'win'], [-206, -70, 'win'], [0, -36, 'door'], [206, -70, 'win'], [-252, -344, 'roof'], [84, -344, 'roof'], [-104, -44, 'barrel'], [106, -44, 'barrel']];
 
 (() => {
   const LV = LEVELS.find(l => l.name === 'Quick-Draw Showdown');
   for (const k of ['map', 'rooms', 'signs', 'howTo', 'legend', 'switches', 'tip']) delete LV[k];
   Object.assign(LV, {
-    mode: 'quickdraw', ownStep: true, noTiles: true, big: true, noFalls: true, outfit: 'qd1', recordName: 'Quick-Draw Showdown 2', tagLift: 34,
+    mode: 'quickdraw', drawn: true, loadScene: 'w19noon', ownStep: true, noTiles: true, big: true, noFalls: true, outfit: 'qd1', recordName: 'Quick-Draw Showdown 2', tagLift: 34,
     cam: { zoom: 1.5, min: 0.56, leash: false }, match: { bestOf: 7 }, act: { label: 'fire' },
     map: Array.from({ length: 30 }, (_, y) => (y === 19 ? '.'.repeat(25) + '1..2' + '.'.repeat(25) : '.'.repeat(54))),
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> hop, duck, aim <kbd>A</kbd><kbd>D</kbd> aim', bo: '<kbd>↑</kbd><kbd>↓</kbd> hop, duck, aim <kbd>←</kbd><kbd>→</kbd> aim', pad: 'stick hop, duck, aim,' },
@@ -58,22 +58,18 @@ const QD_SLOTS = [[-336, -210, 'win'], [-168, -210, 'win'], [0, -210, 'win'], [1
     tip: 'Only the gold DRAW! counts. DRAWER! is a trick.', signs: [], switches: {},
   });
 })();
-// a duelist's hat: brim, dented crown, band. (0, 0) = where it sits on the head. col '#ffd23f' = the lucky one
-function qdHat(g, col, band) {
-  const d = Brush.dark(col, 0.32), l = Brush.lite(col, 0.32); g.lineJoin = 'round'; g.strokeStyle = '#2a1830'; g.lineWidth = 1.2;
-  g.fillStyle = d; g.beginPath(); g.moveTo(-17, -3.4); g.quadraticCurveTo(-13, 2.4, 0, 1.6); g.quadraticCurveTo(13, 2.4, 17, -3.4); g.quadraticCurveTo(12, -0.6, 0, -1.2); g.quadraticCurveTo(-12, -0.6, -17, -3.4); g.closePath(); g.fill(); g.stroke();
-  const q = g.createLinearGradient(-8, 0, 9, 0); q.addColorStop(0, d); q.addColorStop(0.5, col); q.addColorStop(1, l); g.fillStyle = q; g.beginPath(); g.moveTo(-8.6, -0.4); g.bezierCurveTo(-9, -6, -7.6, -10.4, -5, -10.6); g.quadraticCurveTo(-2.4, -10.6, 0, -8.6); g.quadraticCurveTo(2.4, -10.6, 5, -10.6); g.bezierCurveTo(7.6, -10.4, 9, -6, 8.6, -0.4); g.quadraticCurveTo(0, 1.8, -8.6, -0.4); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = band; g.beginPath(); g.moveTo(-8.7, -0.8); g.lineTo(-8.6, -3.4); g.quadraticCurveTo(0, -1.2, 8.6, -3.4); g.lineTo(8.7, -0.8); g.quadraticCurveTo(0, 1.4, -8.7, -0.8); g.fill(); g.strokeStyle = Brush.a('#fff6dc', 0.5); g.lineWidth = 0.8; g.beginPath(); g.moveTo(-15.6, -2.8); g.quadraticCurveTo(-11, 0.4, -9, 0.2); g.stroke();
-}
-const QD_HATS = [[['#b07a44', '#5a2e16'], ['#e8dcc0', '#c8503f'], ['#8a4f34', '#ffd98a'], ['#ffd23f', '#c8503f']], [['#4a3f52', '#ffd23f'], ['#dfe6f0', '#3a6fe0'], ['#3f7f8a', '#ffffff'], ['#ffd23f', '#3a6fe0']]];
-defineOutfitPart('duelhat', { layer: 'head', lift: 9, draw(c, o) { const g = c.g; g.translate(0, -25.4 - 8.4 * o.i); g.rotate((o.i ? (o.i % 2 ? 0.05 : -0.05) : 0) + Math.sin(c.t * 2 + o.i) * 0.008 * o.i); qdHat(g, ...QD_HATS[c.id][o.i]); } });
+// the hats, from the lowest up: [felt, band]. The last one is the golden lucky hat. Painted by QDA.hat (quick-draw-art.js)
+const QD_HATS = [[['#d8b67c', '#a8453a'], ['#ece0c4', '#c07a3c'], ['#8a9a74', '#f0dca8'], ['#f0bc3c', '#a8453a']], [['#4f4c58', '#e0b23c'], ['#d2d9de', '#3f62a8'], ['#467a80', '#ece2cc'], ['#f0bc3c', '#3f62a8']]];
+// what is worn is a picture, copied: `key` names it (the previews paint on a canvas of their own)
+const qdWear = (g, key, w, h, ox, oy, paint) => {
+  const sp = G.mode === 'play' && G.level && G.level.def && G.level.def.mode === 'quickdraw' ? artSprite('qdW' + key, w, h, ox, oy, paint, 3) : Quill.none; if (sp === Quill.none) { paint(g); return; } // (on a card, or not painted yet)
+  const s2 = _spriteScale * sp.k, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true; g.drawImage(sp, -sp.px / s2, -sp.py / s2, sp.width / s2, sp.height / s2); g.imageSmoothingEnabled = sm;
+};
+defineOutfitPart('duelhat', { layer: 'head', lift: 9, draw(c, o) { const g = c.g, j = o.lucky ? 3 : o.i; g.translate(0, -25.4 - 8.4 * o.i); g.rotate((o.i ? (o.i % 2 ? 0.05 : -0.05) : 0) + Math.sin(c.t * 2 + o.i) * 0.008 * o.i); qdWear(g, 'Hat' + c.id + j, 40, 24, 20, 17, q => QDA.hat(q, ...QD_HATS[c.id][j])); } });
 // a striped blanket with a hole for the head
-defineOutfitPart('poncho', { draw(c, o) {
-  const g = c.g, sw = Math.sin(c.t * 2.4) * 0.5; g.beginPath(); g.moveTo(-8, -9.4); g.quadraticCurveTo(0, -6.6, 8, -9.4); g.lineTo(13.4, -2.6 + sw); g.quadraticCurveTo(7, -0.4, 0, 0.6 - sw); g.quadraticCurveTo(-7, -0.4, -13.4, -2.6 - sw); g.closePath(); g.fillStyle = o.col; g.fill(); g.save(); g.clip(); g.lineWidth = 1.3;
-  for (const [y, col] of [[-6.4, o.a], [-4.2, o.b], [-2.4, o.a]]) { g.strokeStyle = col; g.beginPath(); g.moveTo(-14, y + 1.4); g.quadraticCurveTo(0, y + 3.4, 14, y + 1.4); g.stroke(); } g.restore(); g.strokeStyle = '#2a1830'; g.lineWidth = 1.1; g.stroke();
-} });
-// nobody's hats are part of the clothes: they stack up and fly off, so each number of them is an outfit
-for (let n = 0; n <= 4; n++) { const hats = Array.from({ length: n }, (_, i) => ['duelhat', { i, lift: 1 + 8.4 * (i + 1) }]); defineOutfit('qd' + n, { pip: [['poncho', { col: '#c8503f', a: '#ffd98a', b: '#5fb8a8' }], ...hats], bo: [['vest', { col: '#4a4458', star: true }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#6b4432', buckle: '#ffd23f' }], ...hats] }); }
+defineOutfitPart('poncho', { draw(c) { const g = c.g; g.transform(1, Math.sin(c.t * 2.4) * 0.02, -clamp(c.vx / 900, -0.1, 0.1), 1, 0, 0); qdWear(g, 'Poncho', 34, 20, 17, 14, q => QDA.poncho(q)); } });
+// nobody's hats are part of the clothes: they stack up and fly off, so each number of them is an outfit (qdL: the top one is the lucky hat)
+for (const L of ['', 'L']) for (let n = 0; n <= 4; n++) { const hats = Array.from({ length: n }, (_, i) => ['duelhat', { i, lucky: L && i === n - 1, lift: 1 + 8.4 * (i + 1) }]); defineOutfit('qd' + L + n, { pip: [['poncho', {}], ...hats], bo: [['vest', { col: '#4a4e58', star: true }], ['neckerchief', { col: '#d8a83c' }], ['belt', { col: '#5f4434', buckle: '#d8b050' }], ...hats] }); }
 
 Object.assign(Sfx.extra, {
   qdStep() { this.noise(0.05, { f: 420, to: 180, vol: 0.05 }); this.tone(2300, 0.05, 'sine', 0.012, 2700); this.tone(2900, 0.06, 'sine', 0.01, null, 0.05); },
@@ -157,7 +153,7 @@ MODES.quickdraw = {
   },
   hatOff(st, k, dir, up = 0) {
     const P = st.pl[k], n = P.hats, top = QD.GY - P.y - (PH + 4 + 8.4 * (n - 1)) * QD.S * (1 - P.duck * 0.36); if (n <= 0) return; P.hats--;
-    st.hats.push({ k, i: n - 1, x: P.x, y: top, vx: dir * _fxR(90, 150), vy: -_fxR(330, 400) - up, w: dir * _fxR(6, 11), rot: 0, t: 0, dy: _fxR(10, 42), rest: false });
+    st.hats.push({ k, i: P.lucky && n > st.def.hats ? 3 : n - 1, x: P.x, y: top, vx: dir * _fxR(90, 150), vy: -_fxR(330, 400) - up, w: dir * _fxR(6, 11), rot: 0, t: 0, dy: _fxR(10, 42), rest: false });
     FX.hit(P.x, top, { k: 0.9, col: '#ffe08a', dir: dir > 0 ? 0 : 3.14 }); Sfx.play('qdHat', k); rumble(k, 0.8, 0.8, 220);
   },
   muzzle(P) { const s = QD.S, f = P.face, a = P.aim, x = P.x + f * 19 * s, y = QD.GY - P.y - (21.5 - P.duck * 9) * s; return { x: x + Math.cos(a) * f * 24 * s, y: y - Math.sin(a) * 24 * s }; },
@@ -188,7 +184,7 @@ MODES.quickdraw = {
       if ((c.x - B.x) * A.face >= -8) { st.corks.splice(st.corks.indexOf(c), 1); this.struckHat(st, 1 - w, A.face, B.raw === null ? 'Drew in ' + qdMs(A.raw) + '!' : 'Quicker by ' + qdMs(B.raw - A.raw) + '!'); st.stat.hits[w]++; }
       return;
     }
-    if (st.ph === 'clash') { const [a, b] = st.corks.filter(q => q.main); if (a && b) { a.x += a.vx * dt; b.x += b.vx * dt; if (!G.manual) G.slow = 0.35; if (a.x >= b.x) { FX.hit((a.x + b.x) / 2, a.y, { k: 1.3, col: '#ffe08a' }); FX.word('CLASH!', D.CX, a.y - 60, C.gold, 44); Sfx.play('qdClash'); for (const [q, s] of [[a, -1], [b, 1]]) Object.assign(q, { main: false, loose: true, vx: s * 180, vy: -330, t: 0, life: 2 }); st.T = 0; } } else { G.slow = 1; if (st.T > 0.7) this.again(st, 0.9); } return; }
+    if (st.ph === 'clash') { const [a, b] = st.corks.filter(q => q.main); if (a && b) { a.x += a.vx * dt; b.x += b.vx * dt; if (!G.manual) G.slow = 0.35; if (a.x >= b.x) { FX.hit((a.x + b.x) / 2, a.y, { k: 1.3, col: '#ffe08a' }); FX.word('CLASH!', D.CX, a.y - 60, C.gold, 44); st.banner = Math.max(st.banner, 0.88); Sfx.play('qdClash'); for (const [q, s] of [[a, -1], [b, 1]]) Object.assign(q, { main: false, loose: true, vx: s * 180, vy: -330, t: 0, life: 2 }); st.T = 0; } } else { G.slow = 1; if (st.T > 0.7) this.again(st, 0.9); } return; }
     if (st.ph === 'hit' || st.ph === 'foul') { if (!G.manual) G.slow = st.T < 0.22 ? 0.4 : 1; if (st.T > 1.15) { G.slow = 1; const lost = st.pl.findIndex(P => P.hats <= 0); if (lost >= 0) this.over(st, 1 - lost); else this.again(st, 0.75); } return; }
     if (st.ph === 'again') { for (const P of st.pl) { P.out = false; P.raw = null; } if (st.T > st.pause) this.wait(st, false); return; }
     if (st.ph === 'over' && st.T > 0.9) matchRoundEnd(st.winner, st.reason);
@@ -199,7 +195,8 @@ MODES.quickdraw = {
   struckHat(st, k, dir, why) { const P = st.pl[k]; this.hatOff(st, k, dir); st.stat.hats[1 - k]++; P.stun = 0.9; P.kickBack = dir; st.ph = 'hit'; st.T = 0; st.reason = why; this.mood(st.pl[1 - k], 'happy', 1.4); hitStop(0.07); },
   // a shot in time: note how quick it was
   quick(st, k, late) {
-    const P = st.pl[k], D = QD; P.raw = st.T + (late ? st.shotAt : 0); P.aim = late ? 0.5 : 0; const m = this.fire(st, P); P.ms = qdMs(P.raw); P.msT = 0; st.stat.react[k].push(P.raw); st.stat.best[k] = Math.min(st.stat.best[k], P.raw);
+    const P = st.pl[k], D = QD; P.raw = st.T + (st.ph === 'shot' ? st.shotAt : 0); // (in 'shot' the clock started again at the first shot)
+    P.aim = late ? 0.5 : 0; const m = this.fire(st, P); P.ms = qdMs(P.raw); P.msT = 0; st.stat.react[k].push(P.raw); st.stat.best[k] = Math.min(st.stat.best[k], P.raw);
     const ms = Math.round(P.raw * 1000); if (st.def.k !== 'midnight' && !(G.cpuOn && G.cpuOn[k]) && ms > 60 && (!st.record || ms < st.record.ms)) { st.record = { ms, who: k }; st.newRecord = { k, ms }; try { store.set('quickdrawbest:' + LEVELS[G.levelIndex].name, st.record); } catch (e) { /* storage off */ } }
     if (!late) { st.shotAt = P.raw; st.corks.push({ k, x: m.x, y: m.y, vx: P.face * D.corkV, vy: 0, t: 0, main: true }); this.mood(P, 'fierce', 1); } else { st.corks.push({ k, x: m.x, y: m.y, vx: P.face * 760, vy: -420, t: 0, loose: true, life: 2 }); st.vis.ding = st.t; Sfx.play('qdDing'); }
   },
