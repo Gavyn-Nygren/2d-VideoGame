@@ -148,7 +148,7 @@ Object.assign(WRECK, {
   // the one it would take: near Bo, lit, and rather in front than behind
   can(st) {
     const b = st.h[1]; if (b.stun > 0 || st.claw.busy > 0) return null; let best = null, bd = 1e9;
-    for (const q of WRECK.things2(st)) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy), R = WRECK.reach + (q.kind === 'bundle' || q.kind === 'glim' ? 50 : 0); if (d > R || !(q.free || WRECK.lit(st, q.x, q.y))) continue; const w = d - (dx * b.face > 0 ? 24 : 0) - (q.kind === 'arm' || q.kind === 'bundle' ? 60 : q.kind === 'jar' ? 0 : 30); if (w < bd) { bd = w; best = q; } }
+    for (const q of WRECK.things2(st)) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy), R = WRECK.reach + (q.kind === 'bundle' || q.kind === 'glim' ? 50 : 0); if (d > R || !(q.free || WRECK.lit(st, q.x, q.y))) continue; const w = d - (dx * b.face > 0 ? 24 : 0) - (q.kind === 'arm' || q.kind === 'bundle' ? 60 : q.kind === 'jar' ? 40 : 30); if (w < bd) { bd = w; best = q; } }
     return best;
   },
 
@@ -247,7 +247,7 @@ Object.assign(WRECK, {
   swim(st, dt) {
     const S = WRECK, end = st.stage === 'finale';
     st.h.forEach((h, k) => {
-      const p = G.players[k]; h.stun = Math.max(0, h.stun - dt); let [ix, iy] = h.stun > 0 || end ? [0, 0] : SEA.stick(p); const go = ix || iy; if (ix) h.face = ix > 0 ? 1 : -1;
+      const p = G.players[k]; h.stun = Math.max(0, h.stun - dt); let [ix, iy] = h.stun > 0 || end ? [0, 0] : SEA.stick(p); const go = ix || iy; if (ix) h.face = ix > 0 ? 1 : -1; if (k && st.claw.on && st.claw.on.kind === 'ball' && Math.hypot(h.x - S.mouth[0], h.y - S.mouth[1]) < 150) h.face = h.x > S.mouth[0] ? -1 : 1; // (at the gun Bo holds the ball to its mouth)
       if (end) { const q = [[4074, 270], [4166, 270]][k]; ix = clamp((q[0] - h.x) / 60, -1, 1); iy = clamp((q[1] + Math.sin(st.t * 2 + k) * 6 - h.y) / 60, -1, 1); h.face = k ? -1 : 1; }
       const [wx, wy] = S.turn(st, ix, iy), slow = h.ink > 0 ? 0.5 : 1; h.ink = Math.max(0, (h.ink || 0) - dt); h.vx += wx * 880 * slow * dt; h.vy += wy * 880 * slow * dt; const f = Math.exp(-dt * (go ? 3.6 : 3)); h.vx *= f; h.vy *= f;
       // the ship on her way down pulls them along a little

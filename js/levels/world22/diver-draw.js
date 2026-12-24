@@ -100,6 +100,8 @@ const ROPDraw = {
     if (G.mode !== 'play' || st.phase === 'dock' || st.phase === 'drop' || st.phase === 'home') return; const pl = D.plan(st), say = (id, w, s) => HUD.prompt(id, w, s, { at: id ? [b.x, b.y - 96] : [p.x, p.y - 50] }), g = D.can(st);
     if (st.t < 11 && st.part < 2) { if (st.got < 6) { say(0, ['left', 'right'], 'Swim'); say(1, 'down', 'Lower the bell'); } }
     if (g) say(0, 'act', 'Hold on!'); if (pl.why === 'tug' || pl.why === 'hush' || pl.why === 'jaws' || pl.why === 'idol') say(1, 'act', 'YOINK!'); else if (pl.why === 'eel' && Math.abs(p.y - e.ly) < 130) say(1, 'act', 'YOINK!'); else if (pl.why === 'air' && p.air < 0.45) say(0, 'up', 'Breathe!'); if (st.phase === 'chase' && !st.crust.broken && b.y < st.crust.y + 330 && !(pl.why === 'eel')) say(1, 'up', 'Ram it!');
+    if (st.phase === 'chase' && st.eel.mode !== 'wake' && b.x < 1900) HUD.point(2140, 3600, { id: 1 }); // (the way out is the other shaft)
+    if (st.phase !== 'chase' && b.x > 1420 && b.y < 2400) HUD.point(880, 560, { id: 1 }); // (and the way in is this one)
     if (pl.why === 'ring' && b.y > 720) HUD.point(st.lid.x, st.lid.y - 92, { id: 0 }); else if (pl.why === 'key' && !p.hold) HUD.point(st.key.x, st.key.y - 30, { id: 0 }); else if (pl.why === 'chest') HUD.point(st.chest.x, st.chest.y - 104, { id: 0 }); else if (pl.idol && !p.hold) HUD.point(pl.idol.x, pl.idol.y - 50, { id: 0 });
   },
   hud(st) {
