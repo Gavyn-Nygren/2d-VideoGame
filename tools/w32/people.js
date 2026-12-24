@@ -6,7 +6,7 @@
 //   node tools/w32/people.js <32-1|32-2|32-3|32-4> [--styles=good,slow,…] [--as=0,1] [--seeds=1,2 or 1-20] [--runs=good0s1,slow1s2]
 //        [--max=420] [--skill=easy|normal|hard (the opponent in 32-4)] [--jobs=3 (pages side by side)] [--trace=2] [--words] [--shots=dir]
 // --shots draws the level (so an error in the drawing counts too) and saves a sheet of small pictures per run; without it nothing is
-// drawn and a run takes about a second. --words lists what was written on the screen, --quiet prints only the runs with a fault.
+// drawn and a run takes about a second. With --trace, --plan adds what the level's plan() tells the two to do. --words lists what was written on the screen, --quiet prints only the runs with a fault.
 //
 // Everybody but the masher knows the level as the computer does, but plays it like a person: presses come late, and
 //   good    is quick enough and rarely looks away          slow    reacts after a third of a second and thinks for a while
@@ -20,7 +20,7 @@
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, krj (right and jump), kra (right and button) hold theirs down
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
-// A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside
+// A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside a holder, or
 // somebody who is away or stays behind; the break the level takes while nobody presses anything doesn't count). "turned" is how often the
 // computer went the other way (5 px or more) within 4 s: more than about 8 looks like trembling.
 'use strict';
@@ -32,7 +32,7 @@ const list = [], span = s => s.split(',').flatMap(q => { const m = /^(\d+)-(\d+)
 if (opt('runs', '')) for (const r of opt('runs', '').split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
 else for (const s of span(opt('seeds', '1'))) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, s]);
 
-const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words }) => {
+const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, words }) => {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, versus = P.LEVELS[i].kind === 'versus';
   window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
   G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
@@ -115,7 +115,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
        if (d) turn = x; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
       for (const id of [0, 1]) if (!isFinite(at(id) + up(id)) || Math.abs(at(id)) > 1e5 || Math.abs(up(id)) > 1e4) odd = odd || `${id ? 'Bo' : 'Pip'} at ${at(id)},${up(id)} after ${(n * DT).toFixed(1)}s`;
       if (words && n % 30 === 0) read();
-      if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(them().map(z => [z.st || z.pow || '', Math.round(z.x), Math.round(z.y)])) + ' ' + JSON.stringify(read()) + ' ' + JSON.stringify(CPU.bubbles.filter(b => b && b.t > 0).map(b => b.text)) + ' me ' + Object.keys(CPU.last[as]).filter(w => CPU.last[as][w]) + ' pc ' + Object.keys(l).filter(w => l[w]));
+      if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(them().map(z => [z.st || z.pow || '', Math.round(z.x), Math.round(z.y)])) + ' ' + JSON.stringify(read()) + ' ' + JSON.stringify(CPU.bubbles.filter(b => b && b.t > 0).map(b => b.text)) + ' me ' + Object.keys(CPU.last[as]).filter(w => CPU.last[as][w]) + ' pc ' + Object.keys(l).filter(w => l[w]) + (plan && M.plan && !versus ? ' plan ' + JSON.stringify(M.plan(st), (k, v) => (k === 'O' || k === 'G' || k === 'L' || k === 'plats' ? undefined : typeof v === 'number' ? Math.round(v) : v)) : ''));
     }
     if (shots) { __step = false; P.render(1 / 30); __step = true; const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
     await new Promise(r => setTimeout(r, 0));
@@ -140,10 +140,10 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
       // a new page for every run: nothing is left over from the one before, so a run repeats exactly
       errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
       await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: has('words'), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
+      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), plan: has('plan'), words: has('words'), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
       if (r.lines.length) console.log(r.lines.join('\n')); for (const [s, k] of r.said) all.set(s, (all.get(s) || 0) + k); if (r.won !== null) { over++; won += r.won; }
       if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-      const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
+      const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : style === 'holder' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
       const T = tally[style] || (tally[style] = { n: 0, t: 0, still: 0, turned: 0, stall: 0, medals: {} }); T.n++; T.t += r.t; T.still = Math.max(T.still, r.idleMax); T.turned = Math.max(T.turned, r.shake); T.stall = Math.max(T.stall, r.stall); T.medals[r.medal || r.versus.split(' ')[0] || 'open'] = (T.medals[r.medal || r.versus.split(' ')[0] || 'open'] || 0) + 1;
       if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     }

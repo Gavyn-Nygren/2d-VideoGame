@@ -401,7 +401,8 @@
       return;
     }
     if (q.ph === 'aim') {
-      const tight = !!iy.act; if (tight && !q.tight) Sfx.play('bridgeStretch');
+      q.off = iy.act ? 0 : (q.off || 0) + dt; const tight = !!iy.act || q.tight && q.off < 0.3 && q.pull < S.slMin;   // (whoever taps it instead of holding keeps the rubber, too)
+      if (tight && !q.tight) Sfx.play('bridgeStretch');
       if (!tight && q.tight) { if (q.pull >= S.slMin) { launch(st); return; } if (q.pull > 0.12) { Sfx.play('cityBoing'); K.pop(st, T.x, GY - 190, 'Boing! Not tight enough', '#ffffff', 22); } }
       q.tight = tight; const was = q.pull;
       q.pull = clamp(q.pull + (tight ? (it.left ? 0.5 * (1.15 - q.pull * 0.5) : it.right ? -0.8 : -0.12) : -2.4) * dt, 0, 1);

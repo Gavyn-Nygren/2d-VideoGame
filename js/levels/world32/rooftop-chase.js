@@ -117,7 +117,7 @@
     if (live) power(st, dt);
     if (st.state === 'air') { if (!st.waiting) airStep(st, dt); } else for (const r of st.run) runner(st, r, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { swingStep(st, dt); drones(st, dt); pipes(st, dt); jewels(st); leash(st); goal(st); }
+    if (live) { swingStep(st, dt); apart(st, dt); drones(st, dt); pipes(st, dt); jewels(st); leash(st); goal(st); }
     if (st.net) netStep(st, dt);
     if (st.state !== 'air') thief(st, dt);
     if (st.state === 'end') endStep(st, dt);
@@ -198,9 +198,20 @@
   function dropped(st, r) {
     st.stats.slips++; st.rc.bad++; r.fell = G.time + 12;       // (for 12 s they are told when to jump)
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); { const R = roofAt(st.c, r.safeX), m = R ? Math.min(60, (R.x1 - R.x0) / 3) : 0; r.rx1 = R ? clamp(r.safeX, R.x0 + m, R.x1 - m) : r.safeX; r.ry1 = r.safeY; if (st.box.some(b => b.bot < 1000 && Math.abs((b.x0 + b.x1) / 2 - r.rx1) < 34)) r.rx1 = r.safeX; } r.vx = 0; r.vy = 0; r.inv = false;
+    const g = st.c.gaps.find(q => q.wide && r.x > q.a - 12 && r.x < q.b + 12), mate = st.run[1 - r.id]; if (g && mate.x > g.b - 12 && mate.st === 'run') over(st, r, mate);   // (not back to the side where nobody is)
     Sfx.play('roofchaseThwip'); Sfx.play('shrunkSquee');
     K.pop(st, r.x, 420, 'Thwip! Caught!', K.PCOL[st.web], 24);
     goldCheck(st);
+  }
+  // up beside the partner, on their side of a wide street
+  function over(st, r, mate) { const R = roofAt(st.c, mate.x) || st.c.b.find(b => mate.x > b.x0 - 14 && mate.x < b.x1 + 14); if (R) { r.rx1 = clamp(mate.x - 30, R.x0 + 20, R.x1 - 20); r.ry1 = R.top; } }
+  // the two stand on different sides of a wide street (somebody fell back in): the web line fetches the one behind
+  function apart(st, dt) {
+    const [A, B] = st.run[0].x < st.run[1].x ? st.run : [st.run[1], st.run[0]], ok = r => r.st === 'run' && r.grounded;
+    const far = !st.swing && !st.fly && ok(A) && ok(B) && st.c.gaps.some(g => g.wide && A.x <= g.a + 12 && B.x >= g.b - 12);
+    st.apart = far ? (st.apart || 0) + dt : 0; if (st.apart < 1.2) return;
+    st.apart = 0; A.st = 'rescue'; A.rt = 0; A.rx0 = A.x; A.ry0 = A.y; A.rx1 = A.x; A.ry1 = A.y; A.vx = 0; A.vy = 0; A.inv = false; over(st, A, B);
+    Sfx.play('roofchaseThwip'); K.pop(st, A.x, A.y - 80, A.job === 'web' ? 'Thwip! Wait for me!' : 'Thwip! Got you!', K.PCOL[st.web], 24);
   }
   function rescueStep(st, r, dt) {
     r.rt += dt;
@@ -589,13 +600,16 @@
       // (anywhere near the edge will do: who stands there already needn't shuffle to the very spot)
       const at = Wb.st === 'run' && g.a - Wb.x < S.edgeR - 8 && Wb.x <= g.a + 10, near = Math.abs(Gh.x - (at ? Wb.x : spot)) < 150 && Gh.grounded;
       out.web = { x: at && Math.abs(Wb.vx) < 60 ? Wb.x : spot, act: !sw && at && Wb.grounded && near ? 'tap' : false, why: 'web' };
-      out.ghost = { x: (sw || at ? Wb.x : spot) - 26, why: 'grab' };
+      // (the ghost waits by the edge, and comes close when the line is out)
+      const by = sw ? Wb.x - 26 : spot - 26; out.ghost = { x: Gh.grounded && (sw ? Math.abs(Gh.x - Wb.x) < S.grabR - 12 : Math.abs(Gh.x - by) < 44) ? Gh.x : by, why: 'grab' };
       if (sw && sw.state === 'ready') out.ghost.act = Math.abs(Gh.x - Wb.x) < S.grabR - 8 && Gh.grounded ? 'tap' : false;
       return out;
     }
     const d = O.d;
     // a drone: meet before its beams reach, vanish together (holding hands) and walk past
     const inside = back > d.enter - 4, beside = (r, dx) => { const R = roofAt(c, r.x); return R ? clamp(r.x + dx, Math.min(R.x0 + 16, r.x), Math.max(R.x1 - 16, r.x)) : r.x; };
+    // (hand in hand: a step behind the ghost, or where they stand if that is as close)
+    const hand = () => (Wb.x >= Gh.x - 24 && Wb.x <= Gh.x + 30 ? Wb.x : beside(Gh, Wb.x > Gh.x ? 28 : -24));
     const need = (d.exit - back) / S.runV * S.drainTwo * (st.gold ? 0.5 : 1) + 0.12;
     if (!inside) {
       // (a little to spare before starting, so a meter right at the line doesn't flick between wait and go)
@@ -609,7 +623,7 @@
       // vanish at the meeting spot, and only set off once the two are holding hands (sharing the power)
       if (out.stage === 'sneak' && (together || Gh.inv)) {
         out.ghost = { x: Wb.inv ? onRoof(c, d.exit + 44, true) : Gh.x, act: true, why: 'sneak' };
-        out.web = { x: beside(Gh, -24), why: 'hand' };
+        out.web = { x: hand(), why: 'hand' };
       }
       return out;
     }
@@ -617,8 +631,7 @@
     const lag = Gh.x - Wb.x;
     // (the ghost leads far enough past the beams that the web-slinger, a step behind, is past them too)
     out.ghost = { x: lag > S.shareR - 14 ? Gh.x : onRoof(c, d.exit + 44, true), act: lag < 100 || Math.abs(d.x - Gh.x) < 260, why: 'sneak' };
-    out.web = { x: beside(Gh, -24), why: 'hand' };
-    if (Wb.x > Gh.x + 10) out.web.x = beside(Gh, 14);
+    out.web = { x: hand(), why: 'hand' };
     // the web-slinger was left behind: go back for them, they can't hide on their own
     if (lag > 130 && Wb.st === 'run' && Wb.grounded) out.ghost.x = beside(Wb, 25);
     return out;

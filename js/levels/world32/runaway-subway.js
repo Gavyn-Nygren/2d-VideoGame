@@ -172,7 +172,7 @@
     }
     const cap = gold || L.beamDone || (st.beam && st.beam.state === 'held') ? 1 : 0.92;
     L.p = Math.min(cap, L.p + dt / T);
-    if (Math.random() < 0.4) K.part(st, L.x + (Math.random() - 0.5) * 20, GY - 14, (Math.random() - 0.5) * 160, -60 - Math.random() * 120, 0.5, Math.random() < 0.5 ? '#ffd27a' : '#ffffff', 2.5, 500, 'star');
+    if (Math.random() < 0.22) K.part(st, L.x + 34 + Math.random() * 14, GY - 6, 90 + Math.random() * 210, -40 - Math.random() * 190, 0.45, Math.random() < 0.6 ? '#ffb43c' : '#fff3c4', 2.4, 620, 'spark');   // (from the brake shoe, away from the hero)
     if (L.p >= 1) leverDone(st, L);
   }
   function leverDone(st, L) {
