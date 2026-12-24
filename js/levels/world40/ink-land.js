@@ -13,7 +13,7 @@ const IL = {
   // the colours of a sky while its picture is still being painted
   bare(stops) { const g = ctx.createLinearGradient(0, 0, 0, H); stops.forEach(([u, col]) => g.addColorStop(u, col)); ctx.fillStyle = g; ctx.fillRect(-40, -40, W + 80, H + 80); },
   skyIn(key, stops, paint) { this.bare(stops); const sp = this.sky(key, paint); if (sp !== Quill.none) blitSprite(sp, 0, 0); },
-  graded(c, w, h, stops, o = {}) { const P = IW.box(-34, -34, w + 68, h + 68), g = [stops[0][1], stops.slice(1)]; c.fillStyle = IW.PAPER; c.fillRect(-34, -34, w + 68, h + 68); IW.wash(c, P, g[0], Object.assign({ to: g[1], rim: 0, pool: 0, bloom: 2, seed: 4, a: 0.96, flow: 0.8, grain: 0.9 }, o)); },
+  graded(c, w, h, stops, o = {}) { const P = IW.box(-34, -34, w + 68, h + 68), g = [stops[0][1], stops.slice(1)]; c.fillStyle = IW.PAPER; c.fillRect(-34, -34, w + 68, h + 68); IW.wash(c, P, g[0], Object.assign({ to: g[1], rim: 0, pool: 0, bloom: 0, seed: 4, a: 0.96, flow: 0.8, grain: 0.9 }, o)); },
   // the sun: bare paper, with rings of thinner and thinner yellow
   sun(c, x, y, r, col = '#f7c65e') { const g = c.createRadialGradient(x, y, r, x, y, r * 5.4); g.addColorStop(0, rgbaOf(col, 0.6)); g.addColorStop(0.3, rgbaOf(col, 0.3)); g.addColorStop(1, rgbaOf(col, 0)); c.fillStyle = g; c.fillRect(x - r * 6, y - r * 6, r * 12, r * 12); for (const [k, a] of [[2.5, 0.16], [1.55, 0.3]]) IW.wash(c, IW.shaky(IW.ell(x, y, r * k), r * 0.12, k * 10), col, { a, rim: 0.35, pool: 0, bloom: 0, seed: Math.round(k * 10) }); const P = IW.shaky(IW.ell(x, y, r), r * 0.03, 5); Quill.fill(c, P, '#fffbea'); Quill.ink(c, P, 1, IW.a('#a9713a', 0.6), { seed: 3 }); },
   // a cloud: paper left white, the underside washed in, the pen only where it needs to be. (x, y) the middle of its foot
@@ -32,7 +32,6 @@ const IL = {
   drift(kind, n, y0, y1, sp = 4, sd = 3) { const V = IS.V || Cam.view(), span = Math.max(W + 700, V.w + 700), t = reduceMotion ? 0 : G.clock; if (Quill.scouting) { for (let i = 0; i < 3; i++) this.cloudSp(kind, i); return; } for (let i = 0; i < n; i++) { const h = hash(i * 7 + sd, n), x = (((i * span / n + h % 160 - t * sp * (0.7 + (h >> 4) % 10 / 16) - V.x) % span) + span) % span - 340 + V.x, y = y0 + (y1 - y0) * ((h >> 9) % 100) / 100; IW.put(this.cloudSp(kind, i % 3), x, y); } },
 
   // ----- strips of land
-  _pick: 480,
   strip(key, w, h, y, paint, o = {}) {
     const n = Math.round(w / 480), pw = w / n, V = IS.V || Cam.view(), tall = o.up || 0, x0 = o.x || 0, all = Quill.scouting, i0 = all ? 0 : Math.floor((V.x - x0) / pw), i1 = all ? n - 1 : Math.floor((V.x + V.w - x0) / pw); for (let i = i0; i <= i1; i++) { const j = ((i % n) + n) % n, sp = IW.sp('strip:' + key + j, pw + 2, h + tall, 1, tall, c => { c.save(); c.translate(-j * pw, 0); const p = (x, half, fn) => { for (const q of [-w, 0, w]) if (x + q + half > j * pw - 6 && x + q - half < (j + 1) * pw + 6) { c.save(); c.translate(q, 0); fn(x); c.restore(); } }; paint(c, w, h, p); c.restore(); }, o.k || 1.1); if (sp !== Quill.none) blitSprite(sp, x0 + i * pw, y); }
   },
@@ -43,14 +42,14 @@ const IL = {
   // ----- sand
   // one dune with a sharp crest: from x0 up to its peak and down to x1; the lee side (left, away from the sun) in violet shade
   dune(c, x0, y0, px, py, x1, y1, base, sd = 1, o = {}) {
-    const lit = o.lit || '#e6bf82', sh = o.sh || '#a87f78', w = x1 - x0, P = Quill.path(g => { g.moveTo(x0, y0); g.bezierCurveTo(x0 + (px - x0) * 0.5, y0 - (y0 - py) * 0.1, px - (px - x0) * 0.3, py + 3, px, py); g.bezierCurveTo(px + (x1 - px) * 0.3, py + (y1 - py) * 0.12, px + (x1 - px) * 0.6, y1 - (y1 - py) * 0.1, x1, y1); g.lineTo(x1, base); g.lineTo(x0, base); g.closePath(); });
-    IW.body(c, P); IW.wash(c, P, lit, { to: o.foot || qMix(lit, '#c98d58', 0.5), dir: [0, py, 0, base], seed: sd, rim: 0.4, bloom: o.bloom === undefined ? 1 : o.bloom, pool: 0.1, a: o.a || 0.92 });
+    const lit = o.lit || '#e6bf82', sh = o.sh || '#a87f78', w = x1 - x0, e0 = (base - y0) * 1.1, e1 = (base - y1) * 1.3, P = Quill.path(g => { g.moveTo(x0 - e0, base); g.quadraticCurveTo(x0 - e0 * 0.3, y0 + 8, x0, y0); g.bezierCurveTo(x0 + (px - x0) * 0.5, y0 - (y0 - py) * 0.1, px - (px - x0) * 0.3, py + 3, px, py); g.bezierCurveTo(px + (x1 - px) * 0.3, py + (y1 - py) * 0.12, px + (x1 - px) * 0.6, y1 - (y1 - py) * 0.1, x1, y1); g.quadraticCurveTo(x1 + e1 * 0.35, y1 + 6, x1 + e1, base); g.closePath(); });
+    IW.body(c, P); IW.wash(c, P, lit, { to: o.foot || qMix(lit, '#c98d58', 0.5), dir: [0, py, 0, base], seed: sd, rim: 0.4, bloom: 0, pool: 0.1, a: o.a || 0.92 });
     // the crest runs down towards us in an S; left of it lies the shade
-    const S = Quill.path(g => { g.moveTo(px, py); g.bezierCurveTo(px + w * 0.05, py + (base - py) * 0.2, px - w * 0.13, py + (base - py) * 0.42, px - w * 0.05, py + (base - py) * 0.62); g.bezierCurveTo(px + w * 0.02, py + (base - py) * 0.8, px - w * 0.12, base - 8, px - w * 0.26, base); g.lineTo(x0, base); g.lineTo(x0, y0); g.bezierCurveTo(x0 + (px - x0) * 0.5, y0 - (y0 - py) * 0.1, px - (px - x0) * 0.3, py + 3, px, py); g.closePath(); }); IW.wash(c, S, sh, { a: o.sa || 0.55, seed: sd + 2, rim: 0.7, bloom: 0, pool: 0, to: qMix(sh, lit, 0.4), dir: [0, py, 0, base] });
+    const S = Quill.path(g => { g.moveTo(px, py); g.bezierCurveTo(px + w * 0.05, py + (base - py) * 0.2, px - w * 0.13, py + (base - py) * 0.42, px - w * 0.05, py + (base - py) * 0.62); g.bezierCurveTo(px + w * 0.02, py + (base - py) * 0.8, px - w * 0.12, base - 8, px - w * 0.26, base); g.lineTo(x0 - e0, base); g.quadraticCurveTo(x0 - e0 * 0.3, y0 + 8, x0, y0); g.bezierCurveTo(x0 + (px - x0) * 0.5, y0 - (y0 - py) * 0.1, px - (px - x0) * 0.3, py + 3, px, py); g.closePath(); }); IW.wash(c, S, sh, { a: o.sa || 0.55, seed: sd + 2, rim: 0.7, bloom: 0, pool: 0, to: qMix(sh, lit, 0.4), dir: [0, py, 0, base] });
     // the wind's ripples: long lines that follow the slope
     const R = Brush.rng(sd * 3 + 1), L = [], n = o.rip === undefined ? Math.round(w / 26) : o.rip; for (let i = 0; i < n; i++) { const u = R(0.1, 0.95), v = R(0.2, 0.95), X = px + (x1 - px) * u, Y = py + (base - py) * v; if (Y < py + (y1 - py) * u * 1.05 + 5) continue; const l = R(14, 46) * (0.6 + v * 0.6); L.push([X - l / 2, Y + 1, X - l / 6, Y - 2, X + l / 5, Y - 1, X + l / 2, Y + 2.5]); } const ink = IW.a(o.ink || '#6d4a34', o.ia || 0.5); IW.lines(c, L, o.lw || 0.8, ink, { smooth: true, a: 0.4, b: 0.5 });
-    if (o.hatch !== 0) { const g = Quill.cut(c, S); Quill.hatch(g, [x0, py, w, base - py], { ang: 0.55, gap: 5, len: 22, w: 0.7, col: o.ink || '#4d3346', a: 0.4, dens: (x, y) => clamp(1 - (y - py) / (base - py) * 1.25, 0, 0.8), seed: sd }); Quill.glue(g); }
-    Quill.ink(c, IW.poly(P.s[0].q.slice(0, -4), true), o.w || 1.2, o.line || '#4a3226', { seed: sd, wob: 0.3 });
+    if (o.hatch !== 0) { const g = Quill.cut(c, S); Quill.hatch(g, [x0 - e0, py, w + e0, base - py], { ang: 0.55, gap: 5, len: 22, w: 0.7, col: o.ink || '#4d3346', a: 0.4, dens: (x, y) => clamp(1 - (y - py) / (base - py) * 1.25, 0, 0.8), seed: sd }); Quill.glue(g); }
+    Quill.ink(c, IW.poly(P.s[0].q, true), o.w || 1.2, o.line || '#4a3226', { seed: sd, wob: 0.3 });
   },
   // a pyramid built of steps, its light face to the right
   pyramid(c, x, y, w, h, sd = 1, o = {}) {

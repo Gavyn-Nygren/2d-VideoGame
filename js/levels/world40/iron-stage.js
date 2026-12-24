@@ -11,8 +11,8 @@
                                              hero needs now, over their head
    THE CAMERA. st.cam is the 960 x 540 window the rules use (who may go how far). The picture is taken by IS.look(): closer to
    the heroes while they are near each other, further out when there is something big to see. A part says what it wants with
-   ph.eye(st) -> { z: closest, min: furthest, pad: [x, y], keep: [[x0, y0, x1, y1], ...] boxes that must show, dx, dy, cy: a fixed
-   middle height, foot: what lies at the lower edge, box: [x0, y0, x1, y1] it must stay inside } or { x, y, z } outright. ph.lean(st) tilts it (radians). */
+   ph.eye(st) -> { z: closest, min: furthest, pad: [x, y], keep: [[x0, y0, x1, y1], ...] boxes that must show, dx, dy, cx, cy: a fixed
+   middle, foot: what lies at the lower edge, box: [x0, y0, x1, y1] it must stay inside } or { x, y, z } outright. ph.lean(st) tilts it (radians). */
 'use strict';
 
 const IS = {
@@ -25,7 +25,7 @@ const IS = {
       let kx0 = x0 - pad[0], kx1 = x1 + pad[0], ky0 = y0 - pad[1], ky1 = y1 + pad[1]; for (const k of e.keep || []) { kx0 = Math.min(kx0, k[0]); ky0 = Math.min(ky0, k[1]); kx1 = Math.max(kx1, k[2]); ky1 = Math.max(ky1, k[3]); }
       z = clamp(Math.min(W / (kx1 - kx0), H / (ky1 - ky0)), e.min || 0.8, z); x = (x0 + x1) / 2 + (e.dx || 0); y = (y0 + y1) / 2 + (e.dy || 0); const w = W / z / 2, h = H / z / 2;
       // (what must show does, as far as it fits)
-      if (kx1 - kx0 <= w * 2 + 1) x = clamp(x, kx1 - w, kx0 + w); else x = (kx0 + kx1) / 2; if (ky1 - ky0 <= h * 2 + 1) y = clamp(y, ky1 - h, ky0 + h); else y = (ky0 + ky1) / 2; if (e.cy !== undefined) y = e.cy; if (e.foot !== undefined) y = e.foot - h;
+      if (kx1 - kx0 <= w * 2 + 1) x = clamp(x, kx1 - w, kx0 + w); else x = (kx0 + kx1) / 2; if (ky1 - ky0 <= h * 2 + 1) y = clamp(y, ky1 - h, ky0 + h); else y = (ky0 + ky1) / 2; if (e.cx !== undefined) x = e.cx; if (e.cy !== undefined) y = e.cy; if (e.foot !== undefined) y = e.foot - h;
     }
     if (e.box) { const [a, b, c, d] = e.box; z = Math.max(z, W / (c - a), H / (d - b)); const w = W / z / 2, h = H / z / 2; x = clamp(x, a + w, c - w); y = clamp(y, b + h, d - h); }
     return { x, y, z, rate: e.rate };
@@ -90,8 +90,9 @@ const IS = {
   },
   // a spot of the level, as the leaning picture shows it, in the level's coordinates again (HUD.prompt does not lean)
   at(x, y) { if (!Cam.roll) return [x, y]; const X = Cam.sx(x) - W / 2, Y = Cam.sy(y) - H / 2, c = Math.cos(Cam.roll), s = Math.sin(Cam.roll), a = W / 2 + X * c - Y * s, b = H / 2 + X * s + Y * c; return [a / Cam.z + Cam.x, b / Cam.z + Cam.y]; },
+  point(x, y, o) { const [a, b] = this.at(x, y); HUD.point(a, b, o); },
   font: px => `700 ${px}px "Almendra", "Lilita One", serif`,
-  line(s, x, y, px, o = {}) { ctx.save(); ctx.font = this.font(px); const w = ctx.measureText(s).width + 34 + (o.pad || 0), X = clamp(x, w / 2 + 12, W - w / 2 - 12); if (o.a !== undefined) ctx.globalAlpha *= o.a; IC.slip(X, y, w, px + 16, o); ctx.font = this.font(px); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1f1a'; ctx.fillText(s, X + (o.pad || 0) / 2, y + 1); ctx.restore(); return [X - w / 2, X + w / 2]; },
+  line(s, x, y, px, o = {}) { ctx.save(); ctx.font = this.font(px); let tw = ctx.measureText(s).width; const room = (hudBig() ? 640 : 590) - (o.pad || 0); if (tw > room && y < 60) { px *= room / tw; ctx.font = this.font(px); tw = ctx.measureText(s).width; } const w = tw + 34 + (o.pad || 0), X = clamp(x, w / 2 + 12, W - w / 2 - 12); if (o.a !== undefined) ctx.globalAlpha *= o.a; IC.slip(X, y, w, px + 16, o); ctx.font = this.font(px); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#2a1f1a'; ctx.fillText(s, X + (o.pad || 0) / 2, y + 1); ctx.restore(); return [X - w / 2, X + w / 2]; },
   // Tick through his megaphone (Part 3 on), or a line of the story
   say(st) {
     const s = st.say, big = hudBig() ? 1.25 : 1, a = clamp(Math.min(s.t / 0.12, (s.life - s.t) / 0.25), 0, 1), y = 40 + (HUD.title ? 58 : 0); if (a <= 0) return; if (s.caption) { this.line(s.text, W / 2, y, 19 * big, { a }); return; }

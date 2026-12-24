@@ -492,8 +492,8 @@ IRON_PHASES.chase = {
   // the ground lies low in the picture. Out in the open it stays far enough back to show a whole boot; at a wall it comes closer
   eye(st) {
     const ph = st.ph, K = IRONCHASE, wall = ph.walls.some(w => !w.done && w.x - st.cam.x < 700 && w.x - st.cam.x > 0), top = Math.min(...G.players.map(p => p.y));
-    if (ph.reel || ph.tow) return { x: ph.chain.x + 96, y: 594 - H / 1.04 / 2 - (ph.reel ? Math.pow(ph.reel.t, 2) * 90 : 0), z: 1.04, rate: 9 };
-    return { z: wall ? 1.3 : ph.pauseT > 0 ? 1.22 : 1.08, min: 0.8, pad: [wall ? 170 : 190, 90], dx: wall ? 0 : 74, keep: top < 200 ? [[st.cam.x + 400, top - 60, st.cam.x + 500, 500]] : undefined, foot: 594 };
+    if (ph.reel || ph.tow) return { x: ph.chain.x + 96, y: 576 - H / 1.04 / 2 - (ph.reel ? Math.pow(ph.reel.t, 2) * 90 : 0), z: 1.04, rate: 9 };
+    return { z: wall ? 1.34 : 1.2, min: 0.8, pad: [wall ? 170 : 190, 90], dx: wall ? 0 : 74, keep: top < 200 ? [[st.cam.x + 400, top - 60, st.cam.x + 500, 500]] : undefined, foot: wall ? 556 : 570 };
   },
   sky() { ICH.skyAll(); },
   back(st) { ICH.back(st); },
