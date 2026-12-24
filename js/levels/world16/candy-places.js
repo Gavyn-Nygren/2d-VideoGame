@@ -291,3 +291,34 @@ _cqMachine('w16pipes*', { wall: '#4f7f7e', iron: '#3f5a5a', far: '#5f8684', gear
 _cqMachine('w16brass*', { wall: '#8f5a48', iron: '#5a4440', far: '#a0705a', gear: '#c0913f', tube: '#c0913f', post: ['#4f7f6a', '#f0e2c6'], glow: '#f3cc8a', lamp: '#4f8a8c', below: '#4a2c2c' });
 _cqMachine('w16run*', { wall: '#46597a', iron: '#343f58', far: '#5f7398', gear: '#8a94a8', tube: '#94866a', post: ['#c08a3c', '#e2dcd0'], glow: '#b8d0d8', lamp: '#b5683f', below: '#26304a' });
 _cqMachine('w16gum*', { wall: '#a86474', iron: '#6a444e', far: '#b87a86', gear: '#c99a5c', tube: '#c0913f', post: ['#8f3a50', '#f0e2c6'], glow: '#f6dcc4', lamp: '#c99a45', below: '#5a303e' });
+
+/* ---------- what the levels of this world share when they draw ---------- */
+Object.assign(CQ, {
+  // a scene behind only part of the level (box: x0, y0, x1, y1 in the level's own px), as if floorY were the bottom of the map
+  scene(name, floorY, x0 = -1e5, y0 = -1e5, x1 = 1e5, y1 = 1e5) {
+    const X0 = clamp(Cam.sx(x0), 0, W), X1 = clamp(Cam.sx(x1), 0, W), Y0 = clamp(Cam.sy(y0), 0, H), Y1 = clamp(Cam.sy(y1), 0, H); if (X1 - X0 < 1 || Y1 - Y0 < 1) return false;
+    const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.clip(); Backdrop.draw(name); ctx.restore(); Cam.mapH = was; return true;
+  },
+  // glide from one light to the next: call it every frame with the light of the place the camera is in
+  light(st, to) {
+    const base = Object.assign({}, LUMEN_BASE, LUMEN_DRAWN), a = st._lk || (st._lk = Object.assign({}, base, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level;
+    for (const q in base) { const b = to[q] === undefined ? base[q] : to[q]; if (typeof b === 'number') a[q] += (b - a[q]) * k; else if (Array.isArray(b)) a[q] = a[q].map((v, i) => v + (b[i] - v) * k); else if (b && a[q]) a[q] = Brush.mix(a[q], b, k); else a[q] = b; } Lumen.look(a);
+  },
+  // a long straight thing (a rod, a pipe, a chain) made of pictures T px long: drawn from y0 to y1 at x, only where it can be seen
+  bar(key, w, x, y0, y1, paint, T = 300) {
+    const V = Cam.view(), a = Math.max(y0, V.y - 12), b = Math.min(y1, V.y + V.h + 12); if (b <= a || x + w < V.x || x - w > V.x + V.w) return; const sp = artSprite('cqb' + key, w + 10, T + 2, w / 2 + 5, 0, c => paint(Quill.raw(c), T + 2));
+    ctx.save(); ctx.beginPath(); ctx.rect(x - w / 2 - 5, a, w + 10, b - a); ctx.clip(); for (let y = y0 + Math.floor((a - y0) / T) * T; y < b; y += T) blitSprite(sp, x, y); ctx.restore();
+  },
+  barX(key, w, y, x0, x1, paint, T = 300) { // the same lying down
+    const V = Cam.view(), a = Math.max(x0, V.x - 12), b = Math.min(x1, V.x + V.w + 12); if (b <= a || y + w < V.y || y - w > V.y + V.h) return; const sp = artSprite('cqx' + key, T + 2, w + 10, 0, w / 2 + 5, c => paint(Quill.raw(c), T + 2));
+    ctx.save(); ctx.beginPath(); ctx.rect(a, y - w / 2 - 5, b - a, w + 10); ctx.clip(); for (let x = x0 + Math.floor((a - x0) / T) * T; x < b; x += T) blitSprite(sp, x, y); ctx.restore();
+  },
+  // rods, pipes and girders of any length, live
+  rod(x, y0, y1, w = 5, col = '#4a4448') { this.bar('rod' + w + col, w, x, y0, y1, (c, T) => this._pure(() => { const P = this.box(-w / 2, -4, w, T + 8), ink = this.ink(this.T(col)); Quill.fill(c, P, col); c.fillStyle = 'rgba(24,16,28,0.34)'; c.fillRect(-w / 2, -4, w * 0.34, T + 8); c.fillStyle = 'rgba(255,240,208,0.5)'; c.fillRect(w * 0.12, -4, w * 0.2, T + 8); Quill.lines(c, [[-w / 2, -4, -w / 2, T + 4], [w / 2, -4, w / 2, T + 4]], 1.2, ink, { a: 0, b: 0, wob: 0.15 }); })); },
+  _pure(fn) { const u = Quill.pure; Quill.pure = true; try { return fn(); } finally { Quill.pure = u; } },
+  // a pipe along points that go straight up, down or across, with ball joints where it turns; ends: how far the first and last run on
+  tubing(pts, w = 12, col = '#b5683f') {
+    const k = w + col; for (let i = 0; i + 1 < pts.length; i++) { const [a, b] = [pts[i], pts[i + 1]]; if (a[0] === b[0]) this.bar('pp' + k, w * 1.5, a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1]), (c, T) => this._pure(() => this.pipe(c, [[0, -40], [0, T + 40]], w, col))); else this.barX('pp' + k, w * 1.5, a[1], Math.min(a[0], b[0]), Math.max(a[0], b[0]), (c, T) => this._pure(() => this.pipe(c, [[-40, 0], [T + 40, 0]], w, col))); }
+    const j = artSprite('cqj' + k, w * 2.4, w * 2.4, w * 1.2, w * 1.2, c => this._pure(() => this.metal(Quill.raw(c), this.round(0, 0, w * 0.86), col, { seed: 3 }))); for (let i = 1; i + 1 < pts.length; i++) blitSprite(j, pts[i][0], pts[i][1]);
+  },
+});
