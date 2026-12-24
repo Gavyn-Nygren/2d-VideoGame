@@ -411,7 +411,8 @@ function ironFistPlan(st) {
       else if (onLock && E.tgt === id && ph.lockOn === id) out[id] = { why: 'lure', x: lk.x, tap: 'act', say: 'The spotlight is on you. Stay on the lock...' };
       else out[id] = { why: 'lure', x: lk.x, tap: 'act', say: 'Stand on the lock and tap ' + ironKey(id, 'act') + ' to taunt: the spotlight follows you!' };
     } else {
-      const rx = lk.x + side * 92;
+      // (beside the spot it comes down on, which is not the lock if the decoy strayed)
+      const at = E.st === 'rise' ? E.sx : lk.x, r0 = ironFistInZone(lk, at + side * 92), rx = Math.abs(r0 - at) > K.hitR + 14 ? r0 : ironFistInZone(lk, at - side * 92);
       out[id] = { why: 'ready', x: rx, say: E.st === 'rise' ? 'Get ready to run up its arm!' : 'Wait by the lock. When the fist lands, run up its arm!' };
     }
   }
@@ -419,7 +420,11 @@ function ironFistPlan(st) {
 }
 // where the decoy goes once the eye narrows: off the lock, away from the arm's side
 function ironFistClearX(lk, E, side) {
-  const K = IRONFIST, x = (E.st === 'hunt' ? lk.x : E.sx) - side * 118;
+  return ironFistInZone(lk, (E.st === 'hunt' ? lk.x : E.sx) - side * 118);
+}
+// the nearest place to x on the floor (or the plate) this lock stands on
+function ironFistInZone(lk, x) {
+  const K = IRONFIST;
   if (lk.zone === 2) return clamp(x, K.plate[0] + 16, K.plate[1] - 16);
   return clamp(x, lk.zone === 0 ? 30 : K.pillar[1] + 20, lk.zone === 0 ? K.pillar[0] - 20 : K.W - 30);
 }
