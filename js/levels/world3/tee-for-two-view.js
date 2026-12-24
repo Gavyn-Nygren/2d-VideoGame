@@ -62,7 +62,7 @@ function teeScenery(C) {
   put('teeBush', 6160, 1, 0.8); put('teeRock', 6360, 0, 0.8); put('teeSock', 6350, 0, 0.8); put('teeGull', 6200, 0, 1, -1e9, { dy: 5 });
   put('teePine', 6880, 0, 0.72); put('teeBush', 6960, 0, 0.9); put('teeSock', 6915, 0, 0.9); put('teeOak', 7020, 2, 0.62); put('teeBench', 7232, 0, 0.9); put('teeSign', 7352, 5, 0.95); put('teeTeeM', 7412, 0, 0.8, -1e9, { dy: 5 }); put('teeKite', 7210, 2, 0.9); put('teeBush', 7520, 2, 0.8);
   put('teeUmb', 8030, 2, 0.9); put('teeReeds', 8130, 0, 1); put('teeReeds', 8250, 1, 1.1); put('teePine', 8300, 1, 0.7); put('teeRock', 8370, 1, 0.8);
-  put('teeHouse', 8640, 2, 0.86); put('teeLamp', 8590, 0, 0.9); put('teeLamp', 8820, 0, 0.9); put('teeBunt', 8680, 0, 0.9); put('teeBush', 8870, 1, 1); put('teePine', 8960, 0, 1); put('teeOak', 9060, 1, 0.9); put('teeBench', 8790, 0, 0.9);
+  put('teeHouse', 8640, 2, 0.86); put('teeLamp', 8590, 0, 0.9); put('teeLamp', 8852, 0, 0.9); put('teeBunt', 8680, 0, 0.9); put('teeBush', 8902, 1, 1); put('teePine', 8960, 0, 1); put('teeOak', 9060, 1, 0.9); put('teeBench', 8748, 0, 0.9);
   for (const j of C.jets) C.props.push({ key: 'teeSprink', x: j.x, y: j.y - 3, s: 1 });
   // close to the lens: a few blades and stones on the near edge
   C.dx = 0; for (const [x, k, n, s] of [[120, 'teeBush', 1, 0.6], [720, 'teeReeds', 0, 0.7], [1580, 'teeBush', 0, 0.7]]) C.props2.push({ key: k, x, n, s, y: C.topAt(x) + 20 });

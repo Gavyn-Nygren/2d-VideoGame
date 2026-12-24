@@ -22,7 +22,7 @@ const WM_WHEELS = [
   { x: 9330, y: 700, R: 380, om: 0.32, fast: 1.55, arms: 4, kind: 4, foot: 1200, to: [10640, 1190, 160] },
 ];
 WM_WHEELS.forEach((q, i) => { q.i = i; });
-const WM_BARGES = [[3900, 0], [4290, 1]], WM_RUN = 200, WM_FLING = 1.5;
+const WM_BARGES = [[3900, 0], [4258, 1]], WM_RUN = 200, WM_FLING = 1.5, WM_HELP = 520;
 const wmOm = (w, q) => q.om + (q.fast - q.om) * w.v[0];
 const wmBarge = (w, k) => { const [x, s] = WM_BARGES[k], d = w.v[1 + WM_WHEELS.length + k]; return { x: x + d, y: WMW.sea + Math.sin(w.t * 1.3 + s * 2) * 2.5, rot: Math.sin(w.t * 1.1 + s) * 0.02 }; };
 // the houses round the market square on the last hole: their roofs (x0, eaves; ridge; x1), bumped and rolled over
@@ -38,7 +38,7 @@ linksCourse('Windmill Way', {
     polder: { lite: '#a87a52', mid: '#7d5640', dark: '#4c3536', deep: '#2f2230', seam: '#5e4038', blocks: 0.25, soil: '#5f4032', lip: 17, turf: { lite: '#a6da5a', mid: '#79bf47', dark: '#418a3c', green: '#62c468', greenLite: '#9be78c', sand: '#ecd79c', sandLite: '#fbefc4', flowers: ['#f0483a', '#ffcf3f', '#ff8fb8', '#ffffff'] },
       pen: { kind: 'earth', col: '#8d6848', col2: '#6b4d39', deep: '#2c2227', stone: '#a39a8b', sink: 0.7, hang: 'roots', tops: { fair: { leaf: '#8f9f4a', dark: '#52662f' }, green: { leaf: '#8aab54' }, rough: { leaf: '#829042', dark: '#47582b', h: 12, flowers: ['#f0e6cc', '#d9a83e', '#c9604f', '#cf7f92'] } } } },
     dyke: { lite: '#a9aebb', mid: '#7c8296', dark: '#4b4f68', deep: '#2f3048', seam: '#565b74', blocks: 1, bw: 62, bh: 38, soil: null, lip: 17, turf: { lite: '#a6da5a', mid: '#79bf47', dark: '#418a3c', green: '#62c468', greenLite: '#9be78c', sand: '#ecd79c', sandLite: '#fbefc4', flowers: ['#ffffff', '#ffcf3f'] },
-      pen: { kind: 'masonry', col: '#938b7c', col2: '#736c66', deep: '#2f2c36', stone: '#b3aa98', cut: { row: 30, plain: true, weeds: 0.3 }, sink: 0.6, inside(c, m, x0, y0, S) { if (m.x0 === 2370) WMF.dyke(c, x0, y0, S); }, tops: { fair: { leaf: '#8f9f4a', dark: '#52662f' }, green: { leaf: '#8aab54' }, rough: { leaf: '#829042', dark: '#47582b', h: 12, flowers: ['#f0e6cc', '#d9a83e', '#c9604f', '#cf7f92'] } } } },
+      pen: { kind: 'masonry', col: '#938b7c', col2: '#736c66', deep: '#2f2c36', stone: '#b3aa98', cut: { row: 30, plain: true, weeds: 0.3 }, sink: 0.6, inside(c, m, x0, y0, S) { if (m.x0 > 2200 && m.x0 < 2400) WMF.dyke(c, x0, y0, S); }, tops: { fair: { leaf: '#8f9f4a', dark: '#52662f' }, green: { leaf: '#8aab54' }, rough: { leaf: '#829042', dark: '#47582b', h: 12, flowers: ['#f0e6cc', '#d9a83e', '#c9604f', '#cf7f92'] } } } },
     brick: { lite: '#cf7a5a', mid: '#a9543f', dark: '#6d3338', deep: '#45212f', seam: '#7c3a3a', blocks: 1, bw: 38, bh: 20, soil: null, lip: 17, turf: { lite: '#d9a386', mid: '#b97a62', dark: '#7d4a42', green: '#62c468', greenLite: '#9be78c', sand: '#ecd79c', sandLite: '#fbefc4' },
       pen: { kind: 'masonry', col: '#a5654c', col2: '#84493b', deep: '#3a2228', stone: '#c08a6c', cut: { row: 17, plain: true, weeds: 0.12, seed: 3 }, sink: 0.6, tops: { green: { leaf: '#8aab54' }, stone: { col: '#a9907a', dark: '#5c463e', w: 38, thick: 9 }, rough: { leaf: '#829042' } } } },
     floor: { lite: '#b98652', mid: '#8a5a38', dark: '#54352c', deep: '#34222a', seam: '#6a4430', blocks: 0.5, bw: 90, bh: 24, soil: null, lip: 17, turf: { lite: '#dcae72', mid: '#bd8650', dark: '#7e5434', green: '#dcae72', greenLite: '#efcb95', sand: '#f3ead6', sandLite: '#ffffff' },
@@ -48,12 +48,14 @@ linksCourse('Windmill Way', {
     C.wheels = WM_WHEELS; const kerb = 'stone';
     C.land({ mat: 'polder', pts: [[0, 1120], [120, 1170], [330, 1180], [620, 1198], [820, 1204], [1010, 1194], [1200, 1182], [1760, 1182], [1900, 1184]], surf: [[195, 335, 'tee'], [560, 700, 'rough'], [1080, 1170, 'sand'], [1220, 1500, 'green'], [1600, 1660, 'rough'], [1730, 1860, 'tee']] });
     C.land({ mat: 'polder', pts: [[2050, 1230], [2090, 1204], [2190, 1204], [2235, 1232]] });
+    C.land({ mat: 'dyke', side: kerb, pts: [[2282, 1264], [2300, 1242], [2370, 1238]] });   // (the dyke's foot: what slides down its face lies here)
     C.land({ mat: 'dyke', side: kerb, pts: [[2370, 696], [2440, 690], [2560, 694], [2700, 780], [2880, 980], [3040, 1130], [3160, 1182], [3700, 1182]], surf: [[2370, 2450, 'rough'], [2720, 2800, 'rough'], [3190, 3460, 'green'], [3530, 3670, 'tee']] });
-    C.land({ mat: 'brick', side: kerb, base: 'stone', rough: 0, pts: [[4660, 1186], [5121, 1184]], surf: [[4770, 5080, 'green']] });
+    C.land({ mat: 'brick', side: kerb, base: 'stone', rough: 0, pts: [[4606, 1186], [5121, 1184]], surf: [[4770, 5080, 'green']] });
     C.land({ mat: 'floor', base: 'wood', side: kerb, rough: 0, pts: [[5120, 1184], [5140, 1180], [5801, 1180]] });
     C.land({ mat: 'polder', pts: [[5800, 1180], [5900, 1186], [6000, 1182], [6330, 1182], [6560, 1190]], surf: [[5800, 5880, 'rough'], [5960, 6250, 'green'], [6400, 6520, 'tee']] });
-    for (const x of [6810, 7290, 7770]) C.land({ mat: 'dyke', pts: [[x - 92, 1262], [x - 60, 1246], [x + 60, 1246], [x + 92, 1262]] });
+    for (const x of [6810, 7290, 7770]) C.land({ mat: 'dyke', pts: [[x - 134, 1266], [x - 96, 1246], [x + 96, 1246], [x + 134, 1266]] });
     C.land({ mat: 'polder', pts: [[8210, 1240], [8280, 1192], [8600, 1190], [8860, 1190], [9100, 1202], [9330, 1206], [9620, 1196], [9900, 1190], [11300, 1190]], surf: [[8210, 8280, 'rough'], [8310, 8590, 'green'], [8720, 8850, 'tee'], [9120, 9240, 'rough'], [9440, 9560, 'sand'], [9900, 10480, 'stone'], [10530, 10920, 'green']] });
+    C.land({ mat: 'brick', side: kerb, base: 'stone', rough: 0, pts: [[11156, 968], [11300, 968]] });   // (the old town wall: what rolls through the market stops here)
     C.hole({ name: 'Tulip Fields', sub: 'Grab a sail!', par: 3, tee: 265, cup: 1370, y: 1182 });
     C.hole({ name: 'Over the Dyke', sub: 'Too high to hit', par: 3, tee: 1795, cup: 3330, y: 1182, drop: [2140] });
     C.hole({ name: 'Cheese Barges', sub: 'Cheese is bouncy', par: 3, tee: 3600, cup: 4930, y: 1182, drop: [4700], cart: 84 });
@@ -83,7 +85,7 @@ linksCourse('Windmill Way', {
     });
     WM_BARGES.forEach((q, k) => C.bodies.push({
       near: (w, b) => b.y > WMW.sea - 150 && Math.abs(b.x - q[0] - WM_RUN / 2) < WM_RUN + 90,
-      touch(C, w, b, dt, ev) { const o = wmBarge(w, k), u = w.v[0] > 0.3 && w.v[1 + WM_WHEELS.length + k] < WM_RUN ? 110 : 0, cap = (x0, y0, x1, y1, r, s) => lkCap(b, o.x + x0, o.y + y0, o.x + x1, o.y + y1, r, LK_SURF[s], s, ev, u, 0, u, 0); cap(-84, -14, 84, -14, 10, 'wood'); if (cap(-58, -34, 52, -34, 12, 'air')) b.ground = false; },
+      touch(C, w, b, dt, ev) { const o = wmBarge(w, k), u = w.v[0] > 0.3 && w.v[1 + WM_WHEELS.length + k] < WM_RUN ? 110 : 0, cap = (x0, y0, x1, y1, r, s) => lkCap(b, o.x + x0, o.y + y0, o.x + x1, o.y + y1, r, LK_SURF[s], s, ev, u, 0, u, 0); cap(-84, -14, 84, -14, 10, 'wood'); if (cap(-58, -34, 52, -34, 12, 'air')) { b.ground = false; if (b.y < o.y - 40 && b.boing < 5) { b.vy = Math.min(b.vy, -620 + 70 * b.boing); b.boing++; } } }, // (young cheese: the first bounces go high enough for the quay)
     }));
   },
   start(C) { return { v: [0, ...WM_WHEELS.map((q, i) => i * 0.7 + 0.3), 60, 100] }; },
@@ -97,11 +99,13 @@ linksCourse('Windmill Way', {
     if (b.hold) {
       const q = WM_WHEELS[b.hold - 1], a = w.v[b.hold] + b.ha, om = wmOm(w, q), u = om * b.hr; b.ht += dt; b.fly -= dt; b.hr += ((q.arms ? q.R - 10 : q.R + 4) - b.hr) * Math.min(1, dt * 1.6); b.hx *= 1 - Math.min(1, dt * 14); b.hy *= 1 - Math.min(1, dt * 14);
       b.x = q.x + Math.cos(a) * b.hr + b.hx; b.y = q.y + Math.sin(a) * b.hr + b.hy; b.vx = -u * Math.sin(a); b.vy = u * Math.cos(a); b.rot = a; b.fuel = Math.min(1, b.fuel + dt * 0.8); b.ground = false;
-      if (c.trick && b.ht < 9) return true; const top = C.topAt(b.x, b.y - 60); b.vx *= WM_FLING; b.vy *= WM_FLING; if (b.y + LK.r > top) b.y = top - LK.r; b.last = b.hold; b.hold = null; b.hcd = 0.4; b.top = 0; b.dir = b.vx < 0 ? -1 : 1; if (ev) C.onFling(b, q); return 1;
+      // who just holds on is handed over where two cogs meet
+      if (c.trick && q.mesh && b.ht > 0.5 && Math.abs(lkNorm(Math.atan2(b.y - q.y, b.x - q.x) - q.mesh[1])) < 0.12) { const n = WM_WHEELS[q.mesh[0] - 1], t = Math.atan2(b.y - n.y, b.x - n.x), r = n.R + 4; b.last = b.hold; b.hold = q.mesh[0]; b.ha = t - w.v[b.hold]; b.hr = r; b.ht = 0; b.hx = b.x - n.x - Math.cos(t) * r; b.hy = b.y - n.y - Math.sin(t) * r; if (ev) C.onGrab(b, n); return true; }
+      if (c.trick && b.ht < 9) return true; const top = C.topAt(b.x, b.y - 60); const v = wmFlung(b, q); b.vx = v[0]; b.vy = v[1]; if (b.y + LK.r > top) b.y = top - LK.r; b.last = b.hold; b.hold = null; b.hcd = 0.4; b.top = 0; b.dir = b.vx < 0 ? -1 : 1; if (ev) C.onFling(b, q); return 1;
     }
     if (c.trick) for (const q of WM_WHEELS) {
-      if ((b.hcd > 0 && b.last === q.i + 1) || (b.last === 5 && q.mesh)) continue; const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), wide = b.hcd > 0 ? 58 : 34; if (d > q.R + wide || d < q.R * 0.3) continue; const t = Math.atan2(dy, dx), a = w.v[1 + q.i]; let ha = t - a, hr = d;
-      if (q.arms) { let best = 1e9; for (let k = 0; k < q.arms; k++) { const s = lkNorm(t - a - k * 6.2832 / q.arms), off = Math.abs(d * Math.sin(s)); if (Math.cos(s) > 0 && off < best) { best = off; ha = k * 6.2832 / q.arms; hr = Math.min(q.R - 4, d * Math.cos(s)); } } if (best > wide) continue; } else if (Math.abs(d - q.R) > wide) continue; else hr = q.R + 4;
+      if ((b.hcd > 0 && b.last === q.i + 1) || (b.last === 5 && q.mesh)) continue; const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), wide = 58; if (d > q.R + wide || d < q.R * 0.3) continue; const t = Math.atan2(dy, dx), a = w.v[1 + q.i]; let ha = t - a, hr = d;
+      if (q.arms) { let best = 1e9; for (let k = 0; k < q.arms; k++) { const s = lkNorm(t - a - k * 6.2832 / q.arms), off = Math.abs(d * Math.sin(s)); if (Math.cos(s) > 0 && off < best) { best = off; ha = k * 6.2832 / q.arms; hr = Math.min(q.R - 4, d * Math.cos(s)); } } if (best > 84) continue; } else if (Math.abs(d - q.R) > wide) continue; else hr = q.R + 4;
       b.hold = q.i + 1; b.ha = ha; b.hr = hr; b.ht = 0; b.hx = b.x - q.x - Math.cos(a + ha) * hr; b.hy = b.y - q.y - Math.sin(a + ha) * hr; if (ev) C.onGrab(b, q); return true;
     }
     return 1;
@@ -116,7 +120,7 @@ linksCourse('Windmill Way', {
   },
   backwards: st => st.hole === 3 && st.b.x > 5470 && st.b.x < 5800,   // (past the first cog, on the mill's floor)
   value(H, x, y) { // how much is left from here, in hits (the roofs and the dyke are no shortcut)
-    if (H.i === 1 && x < 2300) return 3.4 - (x > 2050 ? 0.3 : 0); if (H.i === 3 && x < 5800) return 2.6 + clamp((x - 5420) / 380, 0, 1) * 0.4; if (H.i === 4 && x < 8200) return 3.2 - (x - 6400) / 1900; if (H.i === 5 && x < 9980) return 3 - clamp((x - 8785) / 1400, 0, 0.6) + (x > 9900 ? 0.5 : 0);
+    if (H.i === 1 && x < 2371) return 3.4 - (x > 2050 ? 0.3 : 0); if (H.i === 3 && x < 5800) return 2.6 + clamp((x - 5420) / 380, 0, 1) * 0.4; if (H.i === 4 && x < 8200) return 3.2 - (x - 6400) / 1900; if (H.i === 5 && x < 9980) return 3 - clamp((x - 8785) / 1400, 0, 0.6) + (x > 9900 ? 0.5 : 0);
   },
   onGrab(b, q) { const st = lkS(); Sfx.play('wmGrab'); FX.ring(b.x, b.y, 34, '#fff2b8', 4, 0.3); rumble(1, 0.35, 0.5, 90); st.grabs = (st.grabs || 0) + 1; st.squash = 0.5; st.sqA = Math.atan2(b.y - q.y, b.x - q.x); },
   onFling(b, q) { const v = Math.hypot(b.vx, b.vy); Sfx.play('wmFling', clamp(v / 800, 0.2, 1)); for (let i = 0; i < 10; i++) fxAdd({ kind: 'soft', x: b.x, y: b.y, vx: -b.vx * _fxR(0.1, 0.5) + _fxR(-60, 60), vy: -b.vy * _fxR(0.1, 0.5) + _fxR(-60, 60), life: _fxR(0.25, 0.5), col: 'rgba(255,255,255,0.7)', size: 4, grow: 10, grav: 0, drag: 3 }); if (v > 420) { FX.word(v > 700 ? 'WHEEE!' : 'Whee!', b.x, b.y - 34, '#ffffff', v > 700 ? 28 : 20); Cam.punch(0.05); } rumble(1, 0.5, 0.6, 130); },
@@ -130,14 +134,25 @@ linksCourse('Windmill Way', {
   backdrop: st => wmBackdrop(st), back: st => wmBack(st), behind: st => wmBehind(st), mid: st => wmMid(st), front: st => wmFront(st), ballOver: (st, b) => wmHold(st, b), remote: (st, d) => wmHorn(st, d),
   hud(st, at) {
     const b = st.b; if (st.phase !== 'fly') return; if (b.hold) { if (!st.w.on && b.ht > 0.3 && (st.hole < 2 || b.ht > 1.6)) HUD.prompt(0, 'act', 'Hold: wind!', { at: [st.golfer.x, st.golfer.y - 46] }); if (st.hole < 2 && b.ht > 0.9 || b.ht > 4) HUD.prompt(1, 'act', 'Let go!', at); return; }
-    if (st.hole > 1 && st.hole !== 3) return; for (const q of WM_WHEELS) { const d = Math.hypot(b.x - q.x, b.y - q.y); if (d < q.R + 150 && b.last !== q.i + 1 && !(b.last === 5 && q.mesh)) HUD.prompt(1, 'act', 'Hold: grab!', at); }
+    if (wmNear(b)) HUD.prompt(1, 'act', 'Hold: grab!', at);
   },
 });
+// the wheel that the ball is coming to (it may take hold of it any moment, so say so in good time)
+const wmNear = b => WM_WHEELS.find(q => b.last !== q.i + 1 && !(b.last === 5 && q.mesh) && Math.hypot(b.x - q.x, b.y - q.y) < q.R + 240 && ((q.x - b.x) * b.vx > 0 || Math.hypot(b.x - q.x, b.y - q.y) < q.R + 58));
+// how fast the ball leaves when it lets go now. Nobody lets go to the split second: a fling that goes roughly the right way is bent towards
+// the nearest one that would come down where it should (by WM_HELP px/s at the most, so a wild one stays wild)
+function wmFlung(b, q) {
+  if (q.mesh && Math.abs(lkNorm(Math.atan2(b.y - q.y, b.x - q.x) - q.mesh[1])) < 1.3) { const n = WM_WHEELS[q.mesh[0] - 1]; return [(n.x - b.x) / 0.45, (n.y - b.y) / 0.45 - LK.g * 0.225]; }   // (over to the next cog)
+  if (q.out && Math.hypot(b.vx, b.vy) > 130) { const a = Math.atan2(b.y - q.y, b.x - q.x); if (a > q.out[0] - 0.25 && a < q.out[1] + 1.5) return [330, -250]; }   // (out of the mill's window)
+  const vx = b.vx * WM_FLING, vy = b.vy * WM_FLING; if (!q.to || q.out || vx * vx + vy * vy < 9e4) return [vx, vy]; const X = q.to[0] - b.x, Y = q.to[1] - b.y; let best = 1e9, dx = 0, dy = 0;
+  for (let t = 0.45; t < 1.7; t += 0.08) { const ex = X / t - vx, ey = Y / t - LK.g * t / 2 - vy, d = Math.hypot(ex, ey); if (d < best) { best = d; dx = ex; dy = ey; } }
+  const k = best < WM_HELP ? 1 : best < WM_HELP * 1.7 ? WM_HELP / best : 0; return [vx + dx * k, vy + dy * k];
+}
 // would letting go now land well? (for the computer: where the fling comes down, or whether the next cog is at hand)
 function wmGood(b, w, q) {
-  const om = wmOm(w, q); if (q.mesh) { if (Math.abs(om) < Math.abs(q.fast) * 0.55) return false; const a = Math.atan2(b.y - q.y, b.x - q.x); return Math.abs(lkNorm(a - q.mesh[1])) < 0.16; }
+  const om = wmOm(w, q); if (q.mesh) { if (Math.abs(om) < Math.abs(q.fast) * 0.55) return false; const a = Math.atan2(b.y - q.y, b.x - q.x); return Math.abs(lkNorm(a - q.mesh[1])) < 0.5; }
   if (b.ht < 0.3 || !q.to || Math.abs(om) < Math.abs(q.fast) * 0.8) return false; if (q.out) { const a = Math.atan2(b.y - q.y, b.x - q.x); return a > q.out[0] && a < q.out[1]; }
-  const vx = b.vx * WM_FLING, vy = b.vy * WM_FLING, [X, Y, R] = q.to, d = vy * vy + 2 * LK.g * (Y - b.y); if (d < 0) return false; const t = (-vy + Math.sqrt(d)) / LK.g; return Math.abs(b.x + vx * t - X) < R;
+  const [vx, vy] = wmFlung(b, q), [X, Y, R] = q.to, d = vy * vy + 2 * LK.g * (Y - b.y); if (d < 0) return false; const t = (-vy + Math.sqrt(d)) / LK.g; return Math.abs(b.x + vx * t - X) < R;
 }
 Object.assign(Sfx.extra, {
   wmGrab() { this.tone(300, 0.08, 'triangle', 0.07, 520); this.noise(0.05, { f: 1800, to: 900, vol: 0.07 }); },

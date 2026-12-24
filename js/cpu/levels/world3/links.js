@@ -32,16 +32,18 @@ function newPlan(st, info, both) {
   const C = st.C, H = st.H, right = H.cup >= st.b.x, aims = [], pows = [], leans = both && !st.putt ? [0, 1, -1] : [st.lean], modes = C.modes || [0], L = [];
   if (st.putt) { aims.push(right ? 2 : 178, right ? 14 : 166); for (let p = 0.08; p <= 1; p += 0.04) pows.push(p); } else { for (let a = 12; a <= 84; a += 6) aims.push(right ? a : 180 - a); if (C.backwards && C.backwards(st)) for (let a = 40; a <= 80; a += 10) aims.push(right ? 180 - a : a); for (let p = 0.16; p <= 1.001; p += 0.07) pows.push(Math.min(1, p)); }
   leans.forEach((l, li) => modes.forEach((m, mi) => aims.forEach((a, ai) => pows.forEach((p, pi) => L.push({ l, li, m, mi, a, ai, p, pi, v: 0 })))));
-  return { L, i: 0, aims, pows, leans, modes, stage: 0, right, best: null, wait: 0, person: both ? null : info.habit };
+  return { L, i: 0, aims, pows, leans, modes, stage: 0, right, best: null, wait: 0, person: both ? null : info.habit, bad: info.bad || [] };
 }
+// a swing that has just gone wrong from this very spot is not tried again as it was: a teammate thinks of something else
+function again(P, q) { let s = 0; for (const z of P.bad) s += Math.max(0, 1 - Math.abs(z.a - q.a) / 14 - Math.abs(z.p - q.p) / 0.2) * 1.1; return s; }
 // (P.person: somebody at the controls is the ball. Then only the golfer's half of the autopilot counts, and a swing must be good
 // both for a ball that does nothing and for one that flies the way this person did last time; a swing that ends in the water
 // when the ball drifts a little is no good swing)
 function think(st, P) {
   const C = st.C, H = st.H, w0 = lkWork, me = P.person; const one = (q, dt, fl) => { const w = lkCopyW(st.w); w.t += 1; const r = fly(st, lkLaunch(st, q.a, q.p, q.l), w, fl, dt); return worth(C, H, r, st.b) - Math.min(5, r.stars) * (me ? 0.025 : 0.05) + (q.l ? 0.02 : 0) + Math.min(9, r.t) * 0.008; };
-  // (C.holds: a course that is built round the ball's trick, such as the sails of 3-3: there the person is trusted to use it)
-  const half = me && (q => { const f = pilot(C, H, { mode: q.m, push: 0 }), g = me.length ? habit(me) : null; return [(b, w, t) => { const c = f(b, w, t); if (!C.holds) c.trick = false; return c; }, g && ((b, w, t) => { const a = f(b, w, t), m = a.mach, k = a.trick, c = g(b, w, t); c.mach = m; if (C.holds) c.trick = k; return c; })]; });
-  const run = (q, dt) => { if (!me) return one(q, dt, pilot(C, H, { mode: q.m, push: 0 })); const [a, b] = half(q), v = one(q, dt, a); return b ? v * 0.45 + one(q, dt, b) * 0.55 : v; };
+  // (C.holds: a course that is built round the ball's trick, such as the sails of 3-3: there the person is trusted to use it, given half a second to take hold)
+  const half = me && (q => { const f = pilot(C, H, { mode: q.m, push: 0 }), g = me.length ? habit(me) : null; return [(b, w, t) => { const c = f(b, w, t); if (!C.holds || t < 0.55 && !b.hold) c.trick = false; return c; }, g && ((b, w, t) => { const a = f(b, w, t), m = a.mach, k = a.trick, c = g(b, w, t); c.mach = m; if (C.holds) c.trick = k && (t > 0.55 || !!b.hold); return c; })]; });
+  const run = (q, dt) => { const s = again(P, q); if (!me) return s + one(q, dt, pilot(C, H, { mode: q.m, push: 0 })); const [a, b] = half(q), v = s + one(q, dt, a); return b ? v * 0.45 + (s + one(q, dt, b)) * 0.55 : v; };
   if (P.stage === 0) {
     while (P.i < P.L.length && lkWork - w0 < BUDGET * 2) { P.L[P.i].v = run(P.L[P.i], 1 / 60); P.i++; } if (P.i < P.L.length) return;
     const nA = P.aims.length, nP = P.pows.length, nM = P.modes.length, at = (li, mi, ai, pi) => P.L[((li * nM + mi) * nA + ai) * nP + pi]; const S = P.L.map(q => { let s = q.v * 2, n = 2; for (const [da, dp] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = q.ai + da, p = q.pi + dp; if (a < 0 || p < 0 || a >= nA || p >= nP) continue; s += Math.min(q.v + 1.2, at(q.li, q.mi, a, p).v) * 0.6; n += 0.6; } return [s / n, q]; }).sort((a, b) => a[0] - b[0]);
@@ -52,10 +54,11 @@ function think(st, P) {
 function golfer(Q, p, st, info, out) {
   if (st.phase === 'fly' && !info.partnerCpu) { const c = st.c, L = Q.now || (Q.now = [[0, 0, 0, false]]), z = L[L.length - 1]; if (c.ax !== z[1] || c.ay !== z[2] || c.trick !== z[3]) L.push([st.pt, c.ax, c.ay, c.trick]); if (!st.putt) Q.habit = L; } else if (Q.now) Q.now = null;
   if (st.phase === 'fly') { const F = flight(Q, st, info, 'mach'); out.act = !!(F && F.mach); return; } Q.F = null;
+  if (st.phase === 'miss' && Q.missed !== st.splashes + G.falls) { Q.missed = st.splashes + G.falls; const x = st.from.x; if (!Q.bad || Q.bad.x !== x) { Q.bad = []; Q.bad.x = x; } Q.bad.push({ a: st.lastAim, p: st.lastPow }); }
   if (st.phase !== 'aim') { Q.P = Q.plans = Q.key = null; return; }
   // (one plan for each way a person can lean, so leaning about doesn't make the golfer start thinking from the beginning)
   const key = st.hole + '|' + Math.round(st.b.x) + '|' + Math.round(st.b.y) + '|' + st.strokes[st.hole]; if (Q.key !== key && !st.charging) { Q.key = key; Q.plans = {}; Q.t = 0; Q.calm = 0; Q.err = [gauss() * 1.1, gauss() * 0.016]; }
-  if (!Q.plans) return; const ln = info.partnerCpu ? 'both' : st.lean; if (!st.charging) { if (Q.ln !== ln) { Q.ln = ln; Q.calm = 0; } Q.calm += info.dt; info.habit = Q.habit || []; Q.P = Q.plans[ln] || (Q.plans[ln] = newPlan(st, info, info.partnerCpu)); }
+  if (!Q.plans) return; const ln = info.partnerCpu ? 'both' : st.lean; if (!st.charging) { if (Q.ln !== ln) { Q.ln = ln; Q.calm = 0; } Q.calm += info.dt; info.habit = Q.habit || []; info.bad = Q.bad && Math.abs(Q.bad.x - st.b.x) < 30 ? Q.bad : []; Q.P = Q.plans[ln] || (Q.plans[ln] = newPlan(st, info, info.partnerCpu)); }
   const P = Q.P; if (!P) return; if (!st.charging) Q.t += info.dt; if (P.stage < 2) { think(st, P); return; } const B = P.best; st.cpuLean = B.l; st.cpuMode = B.m;
   const goal = clamp(B.a + (st.putt ? 0 : Q.err[0]), 0, 180), pow = clamp(B.p + Q.err[1] * (st.putt ? 0.6 : 1), 0.05, 0.99), d = goal - st.aim;
   if (!st.charging) { if (Math.abs(d) > 0.9) { out[d > 0 ? 'left' : 'right'] = true; Q.pulse = !Q.pulse; if (Math.abs(d) < 6 && Q.pulse) out.left = out.right = false; return; } if (info.partnerCpu && st.lean !== B.l) return; if (st.look && st.look.t < st.look.dur - 0.3 && st.hole === 0) return; if (Q.t < 0.9) return; if (!info.partnerCpu && (Q.t < 2.1 || Q.calm < 0.5 && Q.t < 5)) { cpuSay(p, st.C.golferSays || 'Ready? Here we go!', 1.4); return; } out.act = !Q.rel; Q.rel = false; return; }

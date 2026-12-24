@@ -109,7 +109,7 @@ function lkWorld(C, w, dt, press) {
 }
 
 /* ---------- the ball ---------- */
-const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
+const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, last: 0, hcd: 0, boing: 0, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
 const LK_IDLE = { ax: 0, ay: 0, trick: false };
 let lkWork = 0;                       // sub-steps run so far (the computer players keep their thinking inside a budget)
 // the ball meets a line with a round edge; (u0x, u0y) and (u1x, u1y): how fast its two ends move
@@ -272,7 +272,7 @@ function lkStep(st, dt) {
   } else if (st.phase === 'walk') {
     const q = st.hop; q.t += dt; const k = Math.min(1, q.t / q.dur), e = k * k * (3 - 2 * k); st.golfer = { x: q.fx + (q.to.x - q.fx) * e, y: q.fy + (q.to.y - q.fy) * e - Math.sin(Math.PI * k) * q.h, face: q.to.x >= q.fx ? 1 : -1, air: 1 }; if (k >= 1) { st.golfer = q.to; st.phase = 'aim'; st.pt = 0; FX.dust(q.to.x, q.to.y, 0, 6); Sfx.play('lkLand'); }
   } else if (st.phase === 'miss') {
-    if (st.pt > 1.05) { const H = st.H, dr = (st.miss >= 3 || st.strokes[st.hole] > H.par + 1) && lkFree(st, st.from.x); if (st.strokes[st.hole] >= LK.maxS + 1) { lkSunk(st, 'pick'); return; } if (dr) lkDrop(st, dr); else lkAt(st, st.from.x, st.from.y); const lean = st.lean, aim = st.aim; lkWalk(st); if (!dr) { st.aim = aim; st.lean = lean; } FX.smoke(st.b.x, st.b.y, 7); }
+    if (st.pt > 1.05) { const H = st.H, dr = lkOver(st) || (st.miss >= 2 || st.strokes[st.hole] > H.par + 1) && lkFree(st, st.from.x); if (st.strokes[st.hole] >= LK.maxS + 1) { lkSunk(st, 'pick'); return; } if (dr) lkDrop(st, dr); else lkAt(st, st.from.x, st.from.y); const lean = st.lean, aim = st.aim; lkWalk(st); if (!dr) { st.aim = aim; st.lean = lean; } FX.smoke(st.b.x, st.b.y, 7); }
   } else if (st.phase === 'sunk') {
     // the golfer comes running, they cheer, and both hop into the cart
     if (st.pt > 0.25 && !st.joy) { st.joy = { x: st.golfer.x, y: st.golfer.y, d: clamp(Math.abs(st.golfer.x - st.H.cup) / 1500 + 0.3, 0.3, 0.8) }; } if (st.joy) { const J = st.joy, k = clamp((st.pt - 0.25) / J.d, 0, 1), x1 = st.H.cup - 44, y1 = C.topAt(x1, st.H.cy - 60); if (st.pt < 2.1 || !C.holes[st.hole + 1]) st.golfer = { x: J.x + (x1 - J.x) * k, y: J.y + (y1 - J.y) * k - Math.sin(Math.PI * k) * 60, face: k < 1 ? Math.sign(x1 - J.x) || 1 : 1, air: k < 1 }; else { const u = clamp((st.pt - 2.1) / 0.38, 0, 1), X = lkParked(st.H); st.golfer = { x: x1 + (X + 4 - x1) * u, y: y1 + (st.H.cy - 18 - y1) * u - Math.sin(Math.PI * u) * 60, face: 1, air: 1 }; } }
@@ -291,6 +291,8 @@ function lkPredict(st) {
 // stuck in front of the hard spot of a hole (three misses there, or more hits than par): the ball is put down behind it
 // the next free drop on the way: behind the hole's hard spots, and in the end on the near edge of the green
 function lkFree(st, x) { return st.H.drop.find(d => d > x + 40 && d < st.H.cup) || (lkEdge(st, -1) > x + 40 ? lkEdge(st, -1) : undefined); }
+// a ball that is lost farther on than the next such spot has earned it (golfers call it: where it crossed the water)
+function lkOver(st) { const x = st.b.x, D = st.H.drop.filter(d => d > st.from.x + 40 && d < Math.min(x, st.H.cup) + 30); return st.missKind === 'water' && D.length ? D[D.length - 1] : 0; }
 const lkEdge = (st, side) => { const H = st.H, g = H.land.surf.find(([a, b, k]) => k === 'green' && H.cup > a && H.cup < b); return !g ? H.cup + side * 120 : side < 0 ? Math.max(g[0] + 24, H.cup - 190) : Math.min(g[1] - 24, H.cup + 190); };
 // a ball that has run past the green into the next hole, or that can't get back from over there, is brought back to the green
 function lkPast(st) { const C = st.C, H = st.H, N = C.holes[st.hole + 1], x = st.b.x, end = H.end || (N ? N.tee - 60 : C.w); return x > end || x > H.cup + 420 && st.strokes[st.hole] > H.par ? lkEdge(st, 1) : 0; }

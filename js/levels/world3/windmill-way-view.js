@@ -70,8 +70,8 @@ function wmScenery(C) {
   for (const x of [6810, 7290, 7770]) { put('wmReeds', x - 72, 0, 0.8); put('wmReeds', x + 70, 1, 0.8); }
   // the far shore, the giant's hill, the square
   many('wmReeds', [[8232, 0, 1], [8262, 1, 0.9]]); many('wmTree', [[8300, 3, 0.9], [8610, 0, 1], [8655, 1, 0.9]]); many('wmBed', [[8570, 1, 1], [8650, 0, 1], [8930, 4, 1], [9020, 2, 1], [9580, 0, 1], [9670, 1, 1]]); put('wmSign', 8706, 5, 0.95); put('wmCow', 9160, 1, 0.9, -1e9, { dy: 14 }); put('wmCow', 9400, 0, 0.9, -1e9, { dy: 14 }); put('wmHay', 9760, 0, 1); put('wmBike', 9840, 2, 0.9); put('wmBush', 9910, 1, 0.8);
-  many('wmTownH', [[10980, 3, 1], [11092, 1, 1.02], [11206, 2, 1]]); put('wmStall', 10880, 0, 0.9); put('wmLamp', 10520, 0, 1); put('wmLamp', 10800, 0, 1); put('wmBunt', 10528, 0, 1.4); put('wmCans', 10580, 0, 0.8);
-  for (const [x, n] of [[1960, 0], [2010, 1], [2300, 1], [3820, 0], [4560, 1], [4610, 0], [1200, 1], [3300, 0], [6060, 1], [8500, 0], [8560, 1], [10300, 1], [10700, 0]]) C.props2.push({ key: 'wmDuck', x, n, s: 1, y: WMW.sea });
+  many('wmTownH', [[10980, 3, 1], [11092, 1, 1.02]]); put('wmStall', 10880, 0, 0.9); put('wmLamp', 10520, 0, 1); put('wmLamp', 10800, 0, 1); put('wmBunt', 10528, 0, 1.4); put('wmCans', 10580, 0, 0.8);
+  for (const [x, n] of [[1960, 0], [2010, 1], [3820, 0], [4560, 1], [4610, 0], [1200, 1], [3300, 0], [6060, 1], [8500, 0], [8560, 1], [10300, 1], [10700, 0]]) C.props2.push({ key: 'wmDuck', x, n, s: 1, y: WMW.sea });
 }
 
 /* ---------- the plane behind ---------- */
