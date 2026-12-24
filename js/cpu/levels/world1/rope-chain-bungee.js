@@ -54,23 +54,33 @@
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
       if (S.posts[S.posts.length - 1].up < 1 && ox < BC.mill.edge + 20) return Math.abs(th + 0.12) < 0.1 ? out : push(out, th, th > -0.12 ? -1 : 1);   // wait in the air for the first post
       const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (k === 2 && th > 1.2 && x < BC.mill.edge + 60) st.under = true;   // (against the cliff there is no way over: under then)
-      if (st.under) { if (th > -0.12 && th < 1.2 || th > 1.2) return push(out, th, -1); return out; } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
+      if (st.under) { if (th < -0.12 && th > -1) st.down = true; else if (th > 0.25) st.down = false; return st.down ? out : push(out, th, -1); } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
     }
-    st.under = undefined; if (!p.grounded) { if (holds) return out; if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } return out; } st.air = 0;
+    st.under = undefined; st.down = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
     if (holds) { if (x < BC.mill.edge + 20 && ck.st === 'hook') return stand(p, BC.mill.edge + 2, 3); return stand(p, K(p) >= 1 && x < 3770 ? spot(K(p)) : x, 7); }
     const iFront = Math.abs(x - ox) < 8 ? p.id === 1 : x > ox;
     if (ck.st === 'hook' || ck.st === 'fly') {
       // one holds at the edge, the other swings out for the crank
       let hang = info.partnerCpu ? p.id === 0 : st.hang; if (!info.partnerCpu) { if (o.grounded && Math.abs(ox - BC.mill.edge) < 34 && cpuFor(st, 'edge', Math.abs(o.vx) < 20, dt) > 0.6) st.hang = true; if (!o.grounded && cx(o) > BC.mill.edge + 20) st.hang = false; hang = st.hang; }
       if (ck.st === 'fly') return stand(p, x, 60); if (!hang) { if (!info.partnerCpu && cpuFor(st, 'wait', Math.abs(x - BC.mill.edge) < 8, dt) > 1.4) cpuSay(p, 'Drop off and swing!', 1.8); return stand(p, BC.mill.edge + 2, 3); }
-      if (Math.abs(ox - BC.mill.edge) > 13 || !o.grounded) return stand(p, BC.mill.edge - 60, 8); out.right = true; return out;
+      if (!o.grounded || (info.partnerCpu ? Math.abs(ox - BC.mill.edge) > 13 : ox < BC.mill.edge - 32)) { if (!info.partnerCpu && o.grounded && cpuFor(st, 'far', true, dt) > 1) cpuSay(p, 'Stand at the edge and hold me!', 1.8); return stand(p, Math.min(x, BC.mill.edge - 60), 8); }
+      if (x < ox && ox - x < 44 && p.grounded) tap(p, out); out.right = true; return out;
     }
     if (S.posts.some(q => q.up < 1)) return stand(p, iFront ? BC.mill.edge + 2 : BC.mill.edge - 138, 4);
     // the great wheel
     if (x > 124 * T - 6 && x < 129 * T + 14) { if (ox < 124 * T - 6) return stand(p, 3764, 6); if (o.onMover && o.onMover.kind === 'pad') { out.right = true; return out; } const q = S.pads.find(q => q.m.x < 3910 && q.m.y > 1176 && q.m.y < 1206); if (x > 3846 && q && ox > 3800) { out.right = true; return out; } return stand(p, 3856, 4); }
-    const kp = K(p), ko = K(o); if (kp === ko) { return iFront ? stand(p, spot(kp), 5) : stand(p, spot(Math.max(0, kp - 1)), 4); }
-    if (kp > ko) { if (!info.partnerCpu && o.grounded && cpuFor(st, 'tell', true, dt) > 1.6) cpuSay(p, kp === 3 || kp === 4 ? 'Swing under me!' : 'Swing over me!', 1.8); return stand(p, spot(kp), 5); }
-    if (ko - kp > 1) return stand(p, spot(ko - 1), 5); if (!o.grounded || Math.abs(ox - spot(ko)) > 16 || Math.abs(o.vx) > 40) return stand(p, spot(kp), 5);
+    // post to post. A person takes their time and jumps where they like: while they move or fly, stand still on your spot,
+    // and never step off it backwards, or both of you go for a swim
+    const kp = K(p), ko = K(o), rest = kp > 1 ? clamp(x, spot(kp) - 16, spot(kp) + 16) : Math.min(x, BC.mill.edge + 2);
+    if (cpuFor(st, 'calm', o.grounded && Math.abs(o.vx) < 40, dt) < 0.1) return stand(p, rest, 5);
+    if (kp === ko && kp > 1) {
+      // both on one post: the one in front goes on, the other one holds
+      const wait = cpuFor(st, 'shared', true, dt); if (!iFront && wait > 0.5) cpuSay(p, 'You first! I’ll hold you.', 1.8); if (wait < (iFront ? 0.9 : 6) || kp > 7) return stand(p, rest, 5);
+      if (iFront && Math.abs(p.vx) < 30 && x < spot(kp) + 12) { out.right = true; return out; } st._for_shared = 0; st.hop = kp + 1; out.right = true; return tap(p, out);
+    }
+    st._for_shared = 0; if (kp === ko) return stand(p, iFront ? BC.mill.edge + 2 : BC.mill.edge - 138, 4);
+    if (kp > ko) { if (!info.partnerCpu && cpuFor(st, 'tell', true, dt) > 1.6) cpuSay(p, kp === 3 || kp === 4 ? 'Swing under me!' : 'Swing over me!', 1.8); return stand(p, spot(kp), 5); }
+    if (ko - kp > 1) return stand(p, spot(ko - 1), 5); if (Math.abs(ox - spot(ko)) > (info.partnerCpu ? 16 : 32)) return stand(p, spot(kp), 5);
     const at = Math.abs(x - (ox - 140)) < 6 || Math.abs(x - spot(kp)) < 5; if (!at) return stand(p, spot(kp), 4); if (cpuFor(st, 'go', true, dt) < 0.12) return out; st._for_go = 0;
     if (ko === 3 || ko === 4) { st.air = -1; st.under = true; out.down = !CPU.last[p.id].down; return out; } st.air = 1; st.under = false; return tap(p, out);
   }
