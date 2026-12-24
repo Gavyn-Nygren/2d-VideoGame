@@ -66,7 +66,7 @@ function slotTrayY(x) { // the coin river's height under the tray
   return (a[1] * v * v * (1 + 2 * u) + b[1] * u * u * (3 - 2 * u) + h * u * v * (a[2] * v - b[2] * u)) * T;
 }
 function slotPart(st, o) {
-  const m = Object.assign({ who: 0, k: 1, u: 0, t: 0, h: 0, near: 9 }, o); m.i = st.parts.length; st.parts.push(m);
+  const m = Object.assign({ who: 0, k: 1, ease: 1, u: 0, t: 0, h: 0, near: 9 }, o); m.i = st.parts.length; st.parts.push(m);
   if (m.type === 'reel') { m.n = Math.ceil((m.y1 - m.y0) / m.gap) + 1; m.L = m.n * m.gap; m.led = Array.from({ length: m.n }, (_, i) => Movers.add({ kind: 'reel', part: m, pic: m.pics[i % m.pics.length], x: m.x - 60, y: 0, w: 120, h: 10, off: true, rung: 0 })); }
   if (m.type === 'wheel') m.led = Array.from({ length: m.n }, (_, i) => Movers.add({ kind: 'wheel', part: m, i, x: 0, y: 0, w: 78, h: 10 }));
   return m;
@@ -76,15 +76,15 @@ function slotPart(st, o) {
 function slotPartStep(st, m, dt) {
   const b = st.brk[m.who], held = b.on && m.near < 780; m.k = approach(m.k, held ? 0 : 1, dt * (held ? 9 : 3)); if (held && !m.held) m.grip = 1; m.held = held; m.grip = Math.max(0, (m.grip || 0) - dt * 3);
   if (m.type === 'reel') {
-    m.u += m.v * m.k * dt; m.led.forEach((q, i) => {
+    m.u += m.v * m.k * m.ease * dt; m.led.forEach((q, i) => {
       const y = m.y0 - m.gap + (((m.u + i * m.gap) % m.L) + m.L) % m.L, wrap = Math.abs(y - q.y) > m.gap; if (wrap) { for (const p of G.players) if (p.onMover === q) p.onMover = null; q.off = true; } Movers.to(q, q.x, y); q.off = q.pic === 'lemon' || y < m.y0 + 4 || y > m.y1 - 4;
     });
-  } else if (m.type === 'wheel') { m.u += m.v * m.k * dt; m.led.forEach((q, i) => { const a = m.u + i / m.n * Math.PI * 2; Movers.to(q, m.x + Math.cos(a) * m.r - 39, m.y + Math.sin(a) * m.r); }); }
+  } else if (m.type === 'wheel') { m.u += m.v * m.k * m.ease * dt; m.led.forEach((q, i) => { const a = m.u + i / m.n * Math.PI * 2; Movers.to(q, m.x + Math.cos(a) * m.r - 39, m.y + Math.sin(a) * m.r); }); }
   else if (m.type === 'crush') {
-    const C = SLOT.crush, h0 = m.h; m.t += dt; let h; const u = m.t % C.P; if (held) { h = 0; m.t = 0; } else h = u < C.up ? 0 : u < C.up + C.slam ? (u - C.up) / C.slam : u < C.up + C.slam + C.down ? 1 : 1 - (u - C.up - C.slam - C.down) / (C.P - C.up - C.slam - C.down);
+    const C = SLOT.crush, h0 = m.h; m.t += dt * m.ease; let h; const u = m.t % C.P; if (held) { h = 0; m.t = 0; } else h = u < C.up ? 0 : u < C.up + C.slam ? (u - C.up) / C.slam : u < C.up + C.slam + C.down ? 1 : 1 - (u - C.up - C.slam - C.down) / (C.P - C.up - C.slam - C.down);
     m.h = held ? approach(m.h, 0, dt * 7) : h > m.h ? h : approach(m.h, h, dt * 7); m.shake = !held && u > C.up - 0.24 && u < C.up ? 1 : 0; m.slam = m.h > h0 + 0.01; if (m.h >= 1 && h0 < 1) { m.near < 520 && slotFx('stamp', m); }
   } else if (m.type === 'gate') { const was = m.h; m.h = m.broke ? 0 : approach(m.h, held ? 0 : 1, dt * (held ? 7 : 3.4)); if (held && was >= 1) slotFx('shutter', m); m.slam = false; }
-  else if (m.type === 'belt') { m.u += m.v * m.k * dt; for (const p of G.players) if (p.alive && p.grounded && Math.abs(slotFeet(p) - m.y) < 2 && slotCx(p) > m.x0 && slotCx(p) < m.x1) moveX(p, m.v * m.k * dt, true); }
+  else if (m.type === 'belt') { m.u += m.v * m.k * m.ease * dt; for (const p of G.players) if (p.alive && p.grounded && Math.abs(slotFeet(p) - m.y) < 2 && slotCx(p) > m.x0 && slotCx(p) < m.x1) moveX(p, m.v * m.k * m.ease * dt, true); }
   if (m.type === 'crush' || m.type === 'gate') {
     const y = m.y0 + (m.y1 - m.y0) * m.h; for (const p of G.players) {
       if (!p.alive || p.hide || p.x + p.w < m.x - m.w / 2 || p.x > m.x + m.w / 2 || p.y > y - 2 || slotFeet(p) < m.y0) continue; const s = slotCx(p) < m.x ? -1 : 1;
@@ -223,9 +223,11 @@ MODES.slots = {
   },
   onKill(p) {
     const st = G.mst; if (st.ride && !st.ride.over) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tray.x + 40 + p.id * 60, y: st.tray.y - 60 }; p.trayBack = 1; return; }
-    // two falls in a row far behind a partner who stands on firm ground: come back next to them
-    const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]);
-    if (!st.flood && o.alive && q && q.x - p.x > 700) { if (++n[p.id] >= 2) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
+    // every fall makes the parts around it run a little slower; two falls far behind a partner who stands on firm ground, or three
+    // just behind, and one comes back next to them
+    for (const m of st.parts) if (!m.ride && Math.abs((m.x || (m.x0 + m.x1) / 2) - p.x) < 340) m.ease = Math.max(0.55, (m.ease || 1) - 0.09);
+    const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]), far = q ? q.x - p.x : 0;
+    if (!st.flood && o.alive && far > 90) { if ((n[p.id] += far > 700 ? 1.5 : 1) >= 3) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
     if (!st.flood) return; const s = [[202, 17], [215, 17], [229, 17], [248, 15]].filter(q => q[0] * T <= Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x + 30 : 0)).pop() || [202, 17]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; st.flood.x = Math.min(st.flood.x, s[0] * T - 330);
   },
 
