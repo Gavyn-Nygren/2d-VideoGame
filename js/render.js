@@ -1779,7 +1779,7 @@ function drawMatchOverlay() {
   if (!m || m.phase === 'intro') return;
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
-    drawNameTags(1);
+    if (!(G.mst && G.mst.doorsShut)) drawNameTags(1); // (doorsShut: a level has closed a door over the picture)
     const own = matchPlace(), subs = matchSubtitles(own);
     if (own) drawPlaceCard(m, own, subs, easeBack);
     else if (m.phase === 'ready') {
