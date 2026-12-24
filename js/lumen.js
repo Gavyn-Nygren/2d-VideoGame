@@ -162,7 +162,7 @@ const Lumen = {
     this.soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cv !== cv) return; this.gl = null; this.cv = null; this.P = null; this._live = false; });
-    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.size = ''; this.proved = false; this.up = new Map();
+    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.proved = false; this.up = new Map();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.bcv = document.createElement('canvas'); this.bctx = this.bcv.getContext('2d');
     gl.bindVertexArray(gl.createVertexArray());
