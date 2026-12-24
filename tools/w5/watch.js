@@ -18,13 +18,15 @@ function install({ every, gap }) {
     ice: st => st.k * 1e5 + (st.mode === 'ride' ? 5e4 + Math.min(...G.players.map(p => p.x)) / 10 : 0),
     lava: st => st.sec * 1e5 - Math.max(...G.players.map(p => p.y)) + (st.phase === 'ride' ? 9e6 + G.time * 20 : 0),
   };
+  // (whoever falls into the lava climbs the same piece again: 15 s more for each time)
+  const trips = () => (G.mst && G.mst.resetN) || 0; let bestN = 0;
   let level = null, t = 0, next = 0, best = -1e9, bestT = 0, off = [0, 0];
   P.step = dt => {
-    if (G.mst !== level) { level = G.mst; t = next = bestT = 0; best = -1e9; off = [0, 0]; }
+    if (G.mst !== level) { level = G.mst; t = next = bestT = bestN = 0; best = -1e9; off = [0, 0]; }
     step(dt); G.clock += dt; t += dt; if (!level) return;
     const mode = G.level.def.mode, d = G.mode === 'play' && far[mode](level);
     if (G.mode === 'play') {
-      if (!(d <= 1e12)) bug('no place on the way'); if (d > best + 12) { best = d; bestT = t; } else if (t - bestT > W.long) { W.long = t - bestT; W.longAt = `${Math.round(best)}`; if (W.long > gap[mode]) bug(`no progress for ${gap[mode]} s`); }
+      if (!(d <= 1e12)) bug('no place on the way'); if (d > best + 12) { best = d; bestT = t; bestN = trips(); } else if (t - bestT > W.long) { W.long = t - bestT; W.longAt = `${Math.round(best)}`; if (W.long > gap[mode] + 15 * (trips() - bestN)) bug(`no progress for ${gap[mode]} s`); }
       for (const p of G.players) if (!Number.isFinite(p.x + p.y)) bug(p.name + ' is nowhere');
     }
     if (t < next) return; next = t + every;
