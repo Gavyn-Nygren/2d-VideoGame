@@ -16,7 +16,7 @@ WORLDS[32] = { name: 'Storm Chasers', blurb: 'Chase the wild weather! Outrun a t
     stone: '#6a6a64', stoneLight: '#9a9a90', stoneEdge: '#3a3a36', grass: '#7a9a4a', grassDark: '#4e6a2e', plank: '#9a6a3a', plankDark: '#5e3e20', rope: '#ffd23a', ropeDark: '#c89a10' } };
 
 // the background painters (js/painters.js) load these too: World 1's pen for land and air, World 14's rock, World 19's canyons, World 12's winter
-WORLDS[32].kits = ['backdrops/world1-drawn.js', 'world14/dino-kit.js', 'world14/dino-pen.js', 'world14/dino-land.js', 'world19/west-land.js', 'world12/winter-kit.js', 'world12/winter-land.js'];
+WORLDS[32].kits = ['backdrops/world1-drawn.js', 'world14/dino-kit.js', 'world14/dino-pen.js', 'world14/dino-land.js', 'world19/west-kit.js', 'world19/west-land.js', 'world12/winter-kit.js', 'world12/winter-land.js'];
 
 // 33-1 Tornado Alley Run, 33-2 Flash Flood Climb, 33-3 Blizzard Whiteout, 33-4 Twister Tag (Gavyn's order)
 LEVELS.push(...['tornadorun', 'floodclimb', 'whiteout', 'twistertag'].map(k => STORMCHASE.defs[k]).filter(Boolean));

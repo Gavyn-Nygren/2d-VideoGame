@@ -355,7 +355,7 @@ Object.assign(MODES.floodclimb, {
   softOf(q, u) { GALE.soft(q, u); },
   // for the background painters: what comes up later
   pictures() {
-    FLOOD.ready(); GALE.softs(['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.8)']); for (let i = 0; i < 4; i++) { FLOOD.wall(i); GALE.put(ALLEY.bolt(i), 0, 0); } for (const K of [FLOOD.K, FLOOD.SPILL, FLOOD.LAKE]) { GALE.sea(K); for (const w of [32, 80]) { QWater.sheet(w, K); QWater.veil(w, K); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 12, i, K); }
+    FLOOD.ready(); GALE.softs(['rgba(255,255,255,0.7)', 'rgba(255,255,255,0.8)', 'rgba(219,184,169,0.75)', 'rgba(214,214,206,0.8)']); for (let i = 0; i < 4; i++) { FLOOD.wall(i); GALE.put(ALLEY.bolt(i), 0, 0); } for (const K of [FLOOD.K, FLOOD.SPILL, FLOOD.LAKE]) { GALE.sea(K); for (const w of [32, 80]) { QWater.sheet(w, K); QWater.veil(w, K); } for (let i = 0; i < 6; i++) QWater.foam(0, 0, 12, i, K); }
     const W = (mode, h, front) => ({ mode, y: FF.y(h), front, v: 0, t: 1, roar: 1, waves: [] }), seg = n => { const d = {}; for (let i = 0; i < n; i++) d[i] = 0.01; return d; }; GALE.scout(this, ['w33canyon', 'w33dam'], see => {
       see({ W: W('front', 2.2, 30 * T) }, 28 * T, FF.y(5)); see({ W: W('front', 2.2, 60 * T) }, 54 * T, FF.y(5)); see({ W: W('rise', 20) }, 92 * T, FF.y(22)); see({ W: W('rise', 36), roofGo: true }, 64 * T, FF.y(38));
       const top = { part: 7, W: W('valley', 100), gey: { on: false, done: true, t: 9, fx: 0, fy: 1e5 }, stageOff: true, damK: 1 }; for (const [n, x] of [[1, 180], [4, 194], [7, 208], [11, 224]]) see(Object.assign({ dam: { on: true, x: (FF.dam[0] + n * 4) * T, t: 1, down: seg(n) } }, top), x * T, FF.y(124), 1);
