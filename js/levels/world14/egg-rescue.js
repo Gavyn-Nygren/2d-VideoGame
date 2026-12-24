@@ -550,7 +550,7 @@ const EGGR = (() => {
     logs: [[985, 46, 25, 0], [8160, 44, 26, 1], [9380, 48, 28, 1], [10180, 44, 26, 1]], bars: [[1420, 44, 48, 28, 0], [7730, 44, 50, 28, 1], [8860, 48, 50, 28, 1], [10420, 48, 50, 28, 1]],
     vents: [[4850, 0], [5030, 1.5], [5180, 0.6]], plates: [0, 1, 2, 3, 4, 5].map(i => ({ x: 5310 + i * 147, w: 134, y: 412 - i * 11, ph: i * 1.05 })),
     bronto: [{ x: 2500, y: 1035, s: 190, dir: 1, a: 0 }, { x: 3428, y: 1035, s: 190, dir: -1, a: 1.3 }], gramps: { x0: 4438, x1: 4644, y0: 830, y1: 432 },
-    bridge: { x0: 10620, x1: 11240, n: 15, y: 640 }, rex: { at: 7980, x: 7480, end: 11300 }, cks: [330, 1880, 4010, 4700, 6300, 7560, 8640, 9820, 11330],
+    bridge: { x0: 10620, x1: 11240, n: 15, y: 640 }, rex: { at: 7980, x: 7480, end: 11300 }, cks: [330, 1290, 1570, 1880, 4010, 4700, 5818, 6300, 7560, 8640, 9820, 11330],
     herd: { x0: 11830, y: 960, gap: 178, n: 6, back: 92, end: 21330, v: 345 }, nest: 22060,
     // what comes on the way home, by the herd's own clock: b a branch, p a flyer, t the last one is tired, s Snatch, j the ravine
     ride: [['b', 3.6], ['t', 5.6], ['p', 9.2], ['t', 11.6], ['s', 15.2], ['b', 18.6], ['t', 20.2], ['j', 23.6], ['p', 27.4]],
@@ -816,13 +816,15 @@ MODES.eggrescue = {
 
   tossUp(st) {
     const h = st.herd, E = EGGR.herd;
+    // down between the last of the herd and the hill at home: up onto the hill
+    if (st.phase === 'home') for (const c of st.H) if (!c.fly && !c.on && c.y > E.y - 14 && c.x > 21300) { const x = 21530 + (c.id ? 0 : 118); c.fly = { x: c.x, y: c.y, t: 0, d: 0.7, m: { x: x + 8, y: this.land(x) + E.back, vx: 0 } }; Sfx.play('egBoing'); FX.hit(c.x, c.y - 10, { k: 0.5 }); this.word('Up you go!', c.x, c.y - 50, '#ffe27a', 20); }
     // fallen off? the herd tosses you back up
     for (const c of st.H) if (!c.fly && c.y > E.y - 14 && c.x > 11700 && c.x < 21440) { const m = h.list.filter(m => !m.tired).sort((a, b) => Math.abs(a.x - c.x) - Math.abs(b.x - c.x))[0]; if (!m) continue; const o = st.H[1 - c.id]; let T2 = m; if (o.on && o.on.m && !o.on.m.tired) T2 = h.list.find(q => Math.abs(q.off - o.on.m.off - (c.id ? -E.gap : E.gap)) < 60 && !q.tired) || o.on.m; c.fly = { x: c.x, y: c.y, t: 0, d: 0.7, m: T2 }; c.on = null; Sfx.play('egBoing'); FX.hit(c.x, c.y - 10, { k: 0.5 }); this.word('Up you go!', c.x, c.y - 50, '#ffe27a', 20); }
   },
 
   fail(st, why) { if (st.reset) return; st.falls++; st.reset = { t: 0, done: false }; if (why) this.word(why, st.mid, Math.min(st.H[0].y, st.H[1].y) - 60, '#bfe9ff', 26); },
   goBack(st) {
-    const x = EGGR.cks[st.ck]; st.H.forEach((c, i) => Object.assign(c, { x: x + (i ? -64 : 64), vx: 0, vy: 0, bvx: 0, on: null, coy: 1, fly: null, lift: 0, low: 0 })); st.H.forEach(c => (c.y = (this.land(c.x) || this.land(x) || 830) - 2)); st.swoops = []; st.S = this.surfaces(st);
+    const x = EGGR.cks[st.ck]; st.H.forEach((c, i) => Object.assign(c, { x: x + (i ? -64 : 64), vx: 0, vy: 0, bvx: 0, on: null, coy: 1, fly: null, lift: 0, low: 0 })); st.H.forEach(c => { const q = st.plates.find(q => c.x > q.x && c.x < q.x + q.w); c.y = (this.land(c.x) || (q ? q.Y : this.land(x)) || 830) - 2; }); st.swoops = []; st.S = this.surfaces(st);
     Object.assign(st.egg, { m: 'leaf', s: 0, v: 0, x, vy: 0, t: 0, rot: 0 }); st.terry = null; if (st.th) st.th = null; st.mid = x;
     if (st.phase === 'rex') { Object.assign(st.rex, { x: x - 800, v: 0, t: 0.8 }); st.planks.forEach(q => { q.t = -1; q.f = q.v = 0; }); } if (x === 4010) { st.gramps.up = 0; st.gramps.go = false; }
     G.players.forEach(p => { const c = st.H[p.id]; p.x = c.x - 11; p.y = c.y - 26; }); Cam.reset();

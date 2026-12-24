@@ -27,13 +27,13 @@ const TARPIT = (() => {
     back: 46, speed: 322,
     // what is in the way: r a rock (charge), b a low branch (jump), p a pterodactyl that swoops at the riders
     way: [['r', 780], ['b', 1240], ['r', 1700], ['b', 2150], ['p', 3050], ['r', 3480], ['b', 3900], ['r', 4330], ['p', 4760], ['b', 5650], ['r', 6080], ['b', 6480], ['p', 6880], ['r', 7280], ['r', 7640]].map(([k, u]) => ({ k, x: x0 + u })),
-    cks: [0, 2820, 5460],
+    cks: [0, 2820, 5460], fall: [117, 118.5 * T],  // an old rock fall shuts the valley behind Little Horn (its first column, its middle) until she charges through it
   };
 })();
 const TARPIT_LAND = Land.make(430, 40, m => {
   m.ground(0, 1, 6); m.ground(0, 17, 24); m.fill(2, 22, 3, 2); m.fill(12, 23, 6, 1); m.put(6, 23, '1'); m.put(8, 23, '2');
   m.ground(27, 36, 24); m.fill(27, 23, 4, 1); m.put(34, 23, 'F'); m.ground(55, 62, 24); m.put(58, 23, 'F'); m.ground(77, 79, 24); m.ground(93, 98, 24); m.put(95, 23, 'F'); m.ground(107, 118, 24);
-  for (const c of TARPIT.snags) m.fill(c, 23, 1, 8, '%');
+  for (const c of TARPIT.snags) m.fill(c, 23, 1, 8, '%'); m.fill(TARPIT.fall[0], 17, 2, 7, '%');
   const k = Math.round(TARPIT.bank / T); m.ground(k, 429, 30); m.fill(k + 17, 22, 9, 8, '#'); m.ground(428, 429, 4);
 });
 
@@ -177,7 +177,7 @@ MODES.tarpit = {
   vines(st, dt) {
     for (const v of st.vines) {
       if (v.torn) { v.torn += dt; continue; }
-      const w2 = 1500 / v.L; let drive = 0; const p = v.by; if (p) drive = ((p.input.right ? 1 : 0) - (p.input.left ? 1 : 0)) * 1.75;
+      const w2 = 1500 / v.L; let drive = 0; const p = v.by; if (p) { const mv = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0); drive = v.om * mv > -0.12 ? mv * 1.75 : 0; } // (a held key swings along and never brakes, so holding one side is enough to get going)
       else drive = (Math.sin(G.time * Math.sqrt(w2) + v.i) * 0.26 - v.th) * 1.2;
       v.om += (-w2 * Math.sin(v.th) + drive) * dt; v.om *= Math.exp(-dt * (p ? 0.1 : 0.7)); v.th = clamp(v.th + v.om * dt, -1.2, 1.2); if (Math.abs(v.th) >= 1.2) v.om = 0;
       v.hx = v.x + Math.sin(v.th) * v.L; v.hy = v.y + Math.cos(v.th) * v.L;
@@ -254,8 +254,8 @@ MODES.tarpit = {
     const was = h.t; h.t += dt; if (was < P && h.t >= P) Sfx.play('tpBeat');
     for (let i = 0; i < 2; i++) { const k = h.at[i]; if (k < 0) continue; const p = G.players[k]; if (st.acted[k] || (st.jumped[k] && false)) { if (h.t > P - 0.32) { if (!h.hit[i]) { h.hit[i] = true; Sfx.play('tpHeave'); FX.sparks(TARPITu.cx(p), p.y, 6, '#ffe08a', null, 0, 180); } } else if (h.t > 0.3) FX.word('Wait...', TARPITu.cx(p), p.y - 14, '#ffffff', 14); } }
     if ((h.hit[0] && h.hit[1]) || h.t >= P + 0.26) {
-      if (h.hit[0] && h.hit[1]) { h.k++; h.pull = 1; this.shout(['Heave!', 'And again!', 'She moves!', 'Nearly!', 'Heave!'][h.k % 5], st.calf.x, st.calf.y - 156, '#ffcf5a', 26); Sfx.play('tpCry'); fxShake(0.16); Cam.punch(0.04); const q = Pools.list.find(q => st.calf.x > q.x && st.calf.x < q.x + q.w); if (q) { Pools.wave(st.calf.x, 360); FX.splash(st.calf.x, q.y, 1.4, POOL_KINDS.tar.drop); } if (h.k >= h.need) this.freed(st); }
-      else if (h.hit[0] || h.hit[1]) { h.pull = 0.4; this.shout(h.at[0] < 0 || h.at[1] < 0 ? 'Too heavy for one!' : 'Together!', st.calf.x, st.calf.y - 100, '#ffffff', 17); }
+      if (h.hit[0] && h.hit[1]) { h.k++; h.pull = 1; this.shout(['Heave!', 'And again!', 'She moves!', 'Nearly!', 'Heave!'][h.k % 5], st.calf.x, st.calf.y - (st.phase === 'cling' ? 214 : 168), '#ffcf5a', 26); Sfx.play('tpCry'); fxShake(0.16); Cam.punch(0.04); const q = Pools.list.find(q => st.calf.x > q.x && st.calf.x < q.x + q.w); if (q) { Pools.wave(st.calf.x, 360); FX.splash(st.calf.x, q.y, 1.4, POOL_KINDS.tar.drop); } if (h.k >= h.need) this.freed(st); }
+      else if (h.hit[0] || h.hit[1]) { h.pull = 0.4; this.shout(h.at[0] < 0 || h.at[1] < 0 ? 'Too heavy for one!' : 'Together!', st.calf.x, st.calf.y - (st.phase === 'cling' ? 214 : 168), '#ffffff', 17); }
       h.t = 0; h.hit = [false, false];
     }
   },
@@ -308,6 +308,11 @@ MODES.tarpit = {
     if (r.air) { r.vy += 1050 * dt; r.y += r.vy * dt; const over = TARPIT.gaps.some(g => r.x > g[0] - 30 && r.x < g[0] + g[1] - 14); if (r.vy > 0 && !over && !r.leap && r.y >= f(r.x)) { r.air = false; r.y = f(r.x); FX.dust(r.x, r.y, 0, 18); FX.splash(r.x, r.y, 1.4, '#7a5238'); Sfx.play('stomp'); fxShake(0.3); Cam.kick(0, 8); }
       if (r.leap && r.x > TARPIT.bank - 34) { this.crash(st); return; } } else r.y = f(r.x);
     r.tick -= dt; if (!r.air && r.tick <= 0) { r.tick = 0.055; FX.splash(r.x - 34, r.y, 0.14, '#7a5238'); if (r.ch > 0) FX.sparks(r.x + 44, r.y - 34, 2, '#ffe08a', Math.PI, 0.5, 260); if (r.t % 0.26 < 0.055) Sfx.play('tpRumble'); }
+    // the old rock fall that shut the valley: she goes straight through it
+    if (!st.open && r.x > TARPIT.fall[1] - 92) {
+      st.open = true; const x = TARPIT.fall[1], y = TARPIT.gy; for (let q = 17; q < 24; q++) for (const k of [0, 1]) G.level.grid[q][TARPIT.fall[0] + k] = '.';
+      hitStop(0.07); fxShake(0.5); FX.hit(x - 30, y - 60, { k: 1.8, col: '#ffcf5a', dir: 0 }); for (const h of [30, 90, 150]) { FX.shards(x, y - h, 20, ['#a08a86', '#7f6b68', '#d99a3c', '#6f5341'], 520); FX.dust(x, y - h, 0, 10); } FX.word('SMASH!', x + 10, y - 190, '#ffcf5a', 36); Sfx.play('stomp'); Sfx.play('tpCharge');
+    }
     // what is in the way
     for (const o of TARPIT.way) {
       if (st.smashed.has(o)) continue; const d = o.x - r.x;
@@ -362,6 +367,7 @@ MODES.tarpit = {
     for (const v of st.vines) if (!v.torn && Cam.see(v.x, v.y + 150, 420)) { TARPITu.vine(v.x, v.y + 2, v.hx, v.hy, 0, 4.4); put(sp('hand', 48, 48, 24, 18, c => DPEN.knot(c)), v.hx, v.hy, -v.th); } else if (v.torn && v.torn < 1.4) { const y = v.y + 40 + v.torn * v.torn * 520; TARPITu.vine(v.hx - 10, y, v.hx + 24, y + 170, 12, 4); } else if (v.torn && Cam.see(v.x, v.y, 200)) TARPITu.vine(v.x, v.y - 8, v.x + Math.sin(G.clock * 1.3) * 4, v.y + 46, 0, 4);
     for (const m of st.logs) if (Cam.see(m.x + 38, m.y, 80) && !(m.off && m.down < 0.9)) { if (m.swell > 0) this.bubble(m.x + 38, TARPIT.py + 4, 16 + m.swell * 40, m.swell); put(sp('log' + m.i % 3, 100, 54, 50, 24, c => DPEN.tarLog(c, 1 + m.i % 3)), m.x + 38, m.y, Math.sin(m.t * 1.8) * 0.02 + ((m.on[0] || m.on[1]) ? Math.sin(m.t * 6) * 0.02 : 0)); }
     if (Cam.see(st.raft.x + 48, TARPIT.py, 120)) put(sp('raft', 120, 62, 60, 28, c => DPEN.raft(c)), st.raft.x + 48, st.raft.y, Math.sin(G.clock * 1.7) * 0.012);
+    if (!st.open && Cam.see(TARPIT.fall[1], TARPIT.gy - 100, 200)) put(sp('fall', 230, 260, 112, 236, c => DPEN.rockfall(c)), TARPIT.fall[1], TARPIT.gy + 4, 0);
     Pickups.draw();
     for (const o of TARPIT.way) if (Cam.see(o.x, TARPIT.f(o.x), 260) && !(st.smashed.has(o) && o.k === 'r')) { const y = TARPIT.f(o.x); if (o.k === 'r') put(sp('rock' + (o.x | 0) % 2, 150, 104, 75, 88, c => DPEN.amberRock(c, 1 + (o.x | 0) % 2)), o.x, y + 5, Slope.slope(TARPIT.f, o.x) * 0.9); }
     this.rope(st); this.calfDraw(st);
@@ -394,7 +400,7 @@ MODES.tarpit = {
     for (const p of ps) {
       if (!p.alive) continue; const o = other(p), s = st.s[p.id], so = st.s[o.id];
       if (s.m === 'free' && this.canPull(st, p) === 'p') HUD.prompt(p.id, 'act', 'Hold: pull!'); else if (s.m === 'free' && this.canPull(st, p) === 'raft' && st.raft.on[o.id]) HUD.prompt(p.id, 'act', 'Hold: reel in');
-      if (s.m === 'vine' && s.t < 6 && p.id === s.v.used) { if (s.v.th > 0.5 && s.v.om > -0.4) HUD.prompt(p.id, 'jump', 'Let go!'); else HUD.prompt(p.id, ['left', 'right'], 'Swing'); }
+      if (s.m === 'vine') { if (s.v.th > 0.5 && s.v.om > -0.4) HUD.prompt(p.id, 'jump', 'Let go!'); else HUD.prompt(p.id, ['left', 'right'], 'Swing'); }
       if (s.m === 'tar' && !(st.rope && st.rope.to === p)) { const mv = TARPITu.cx(o) > TARPITu.cx(p) ? 'right' : 'left'; HUD.prompt(p.id, mv, 'Wade'); }
       if (s.m === 'ride' && so.m === 'drag') HUD.prompt(p.id, 'act', 'Hold: pull ' + (o.id ? 'Bo' : 'Pip') + ' in!');
       if (st.phase === 'mount' && s.m === 'free') HUD.point(st.calf.x, st.calf.y - 74, { text: 'Hop on!' });

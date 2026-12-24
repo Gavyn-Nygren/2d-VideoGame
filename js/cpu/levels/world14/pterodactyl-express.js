@@ -11,8 +11,8 @@
   const UP = [[2700, 18740], [2140, 18840], [1900, 18840], [1830, 18660], [1570, 18650], [1500, 18850], [1270, 18850], [1200, 18655], [960, 18660], [780, 18740], [0, 18750]];
   const upX = y => { let i = 1; while (i < UP.length - 1 && UP[i][0] > y) i++; const [a, b] = UP[i - 1], [c, d] = UP[i], u = clamp((a - y) / (a - c), 0, 1); return b + (d - b) * u; };
   const say = (st, p, text, gap = 8) => { if (G.time - (st.saidT === undefined ? -99 : st.saidT) < gap * (1 + (st.sayN || 0) * 0.3)) return; st.saidT = G.time; st.sayN = (st.sayN || 0) + 1; cpuSay(p, text, 1.8); };
-  // a danger that sits at x: is it a good moment to pass?
-  const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return true; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return true; } return false; };
+  // a danger ahead that isn't safe to pass now: the place to wait in front of it, or null
+  const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return z.x - 124; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return j.x - 108; } return null; };
   cpuBrain('ptero', {
     reset(st) { st.wait = 0; st.act = 0; },
     think(st, p, o, dt, info) {
@@ -27,7 +27,7 @@
         if (q.x > 7880 && q.x < 8420 && q.y < 1500) { ty = 940; if (q.y < 1090) { tx = 8700; hover = false; } else { tx = 8130; hover = true; } }
         if (!R.open && q.x > 3300) { tx = R.x - 14; ty = R.y - 24 - b.L; hover = true; if (R.held) { ty = R.y - 260; hard = true; } }
         else if (cave && wall) { const near = wall.x - 47 - 27 - 24; if (q.x > near - 160) { tx = near; hover = true; ty = wall.y0 - 137 - b.L - 26; } }
-        if (closed(m, q.x)) { tx = q.x - 10; hover = true; }
+        const wait = closed(m, q.x); if (wait !== null) { tx = wait; hover = true; }
         if (K.m !== 'away' && K.m !== 'gone' && K.m !== 'flee') { tx = 12350; hover = true; ty = 900; }
         if (foe || king) { const f = foe || king; if (f.y - q.y < b.L + 24) { ty = q.y - 90; hard = true; } }
         if (q.x > E.tunnel[0] - 40 && q.x < E.lavaIn && q.y > 800 && m.phase !== 'lake' && m.phase !== 'rise') { const X = q.x + 50, f = m.land.y(X); ty = f - 150; tx = q.x + 200; dive = q.y < f - 190 && q.x > 16280; }
@@ -35,7 +35,7 @@
         if (m.phase === 'rise') { tx = upX(q.y - 40); hover = true; ty = q.y - 200; hard = true; }
         if (person && !hover && b.hold === null) { const h = m.T.find(h => h.m === 'hang' && h.k !== 'glow' && h.x - q.x > -20 && h.x - q.x < 260 && m.fed < 5); if (h) ty = Math.min(ty, h.y - 34 - b.L); }
         // steer
-        const d = tx - q.x, stop = q.vx * Math.abs(q.vx) / 900; if (hover) { const e = d - stop; if (e > 9) out.right = true; else if (e < -9) out.left = true; } else out.right = true;
+        const d = tx - q.x, stop = q.vx * Math.abs(q.vx) / 900; if (hover) { const e = d - stop, band = st.rest ? 26 : 9; st.rest = Math.abs(e) <= band; if (!st.rest) out[e > 0 ? 'right' : 'left'] = true; } else out.right = true; // (once there she stays, and doesn't fidget)
         if (R.held) out.left = out.right = false;
         // beat: when the wings are up, and she is (or will soon be) under the line
         const low = q.y + q.vy * 0.16 > ty, up = q.bt > E.beat * 0.87 + slack; if (q.on || up && (hard || low)) { if (!held.act) out.act = true; }

@@ -70,6 +70,12 @@
       if (s.m === 'fly') return out;
       if (s.m === 'tar') { const right = !(ox < x - 0.5 && o.alive && so.m !== 'tar' && !(M.phase === 'calf' && x > 63 && ox < 63)); out[right ? 'right' : 'left'] = true; if (cpuFor(st, 'help', !(M.rope && M.rope.to === p), dt) > 1.2) cpuSay(p, 'Hold pull to get me out!', 2); return out; }
       if (s.m === 'pull') { out.act = true; return out; }
+      // a person who keeps landing in the tar beside the vine: after two pulls back to where they started, go over first
+      // and pull them across from there
+      const pit = [0, 1].find(i => x * T < TARPIT.pits[i][0] && ox * T < TARPIT.pits[i][1] && x > (i ? 27 : 0));
+      if (st.pit !== pit) { st.pit = pit; st.dips = 0; } if (so.m === 'tar' && st.som !== 'tar') st.dips++; st.som = so.m;
+      const mine = pit !== undefined && !info.partnerCpu && st.dips > 2, clear = mine && !(pit ? [1, 2] : [0]).some(i => M.vines[i].torn || M.vines[i].by);
+      if (clear && p.grounded && !p.onMover && (so.m === 'tar' || so.m === 'free')) { cpuSay(p, 'I’ll go first!', 2); return pit ? swing(st, p, [1, 2], 37 * T, 55 * T) : swing(st, p, [0], 18 * T, 27 * T); }
       if (s.m === 'ride') { cpuSay(p, 'Hop on!', 2); return out; }
       // somebody is stuck: pull
       if (o.alive && so.m === 'tar' && p.grounded) {
@@ -77,6 +83,7 @@
         if (solid && Math.abs(ox - x) > 3) { const pit = TARPIT.pits.find(q => ox * T > q[0] && ox * T < q[1]), e = pit && (x * T < pit[0] ? pit[0] / T - 0.8 : pit[1] / T + 0.8); if (pit && Math.abs(e - x) < 14 && Math.abs(e - x) > 0.4 && !TARPIT.pits.some(q => q !== pit && (q[0] / T - x) * (q[0] / T - e) < 0)) return go(st, p, e, 8); }
       }
       if (M.phase === 'cling' || M.phase === 'home') return M.phase === 'cling' ? heave(st, p, o, info, true) : out;
+      if (so.m === 'vine' && cpuFor(st, 'hang', so.m === 'vine' && !info.partnerCpu, dt) > 3.5) cpuSay(p, so.v.th > 0.5 || Math.abs(so.v.om) > 1.1 ? 'Jump off at the far side!' : 'Swing! Left, right, left...', 2.2); else if (so.m !== 'vine') cpuFor(st, 'hang', false, dt);
       const lead = info.partnerCpu ? p.id === 0 : true, wait = k => { const busy = M.vines.some(v => v.by === o) || !o.grounded || so.m !== 'free'; return !info.partnerCpu && ox > k - 5 && cpuFor(st, 'polite', !busy, dt) < 2.5; };
       if (s.m === 'vine') return s.v.i ? swing(st, p, [1, 2], 37 * T, 55 * T) : swing(st, p, [0], 18 * T, 27 * T);
       // 1 the first pit

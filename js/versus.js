@@ -70,6 +70,7 @@ function modeStats() {
     if (typeof x === 'string') return x;
     if (typeof x === 'number') return isFinite(x) ? String(x) : null;
     if (!x || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return { label: String(x[0]), value: statVal(x[1]) }; // (many levels write [name, value])
     const label = x.label == null ? '' : String(x.label);
     if (Array.isArray(x.values)) return { label, values: [statVal(x.values[0]), statVal(x.values[1])] };
     return { label, value: statVal(x.value) };
