@@ -12,7 +12,7 @@
      3.5 s takes its best shot. A slapshot only starts with a line or while facing the far net, and never fires toward
      its own half (it turns round first).
    - Defend (the other skater has the puck): get goal-side, between the puck and its own net, then skate at the puck
-     and poke check when its stick can reach. Standing in the lane also blocks (a carried puck pops loose on a body).
+     and poke check when its stick can reach. When the carrier's back shields the puck it skates round instead of leaning on it. Standing in the lane also blocks (a carried puck pops loose on a body).
    - Loose puck: skate to where the puck will be (it glides), or wait outside a crease while a robot sweeps it.
    With more pucks (the final) it chases a loose one unless the other skater is carrying one near its net.
    Getting about: each net (crease in front, frame box behind) is an obstacle; it takes the shortest way through a few
@@ -288,6 +288,14 @@
     const lane = Math.abs((me.x - N.x) * -uy + (me.y - N.y) * ux); // how far off the puck-to-net line
     const goalSide = mn < qn - 10 && lane < 55;
     const d = Math.hypot(qx - me.x, qy - me.y);
+    // the carrier's back is in the way and the stick can't reach past it: don't lean on it, skate round to the puck
+    const bx = view.x - me.x, by = view.y - me.y, bd = Math.hypot(bx, by) || 1, shut = bd < 2 * P.r + 14 && d > P.pokeReach + P.pokeR && ((qx - me.x) * bx + (qy - me.y) * by) / (d * bd) > 0.6;
+    S.shutT = shut ? (S.shutT || 0) + info.dt : 0;
+    if (S.shutT > 0.4 && !(S.roundT > 0)) {
+      const way = [-1, 1].map(s => { const x = view.x - by / bd * s * 62 + bx / bd * 14, y = view.y + bx / bd * s * 62 + by / bd * 14, l = legal(x, y); return { x: l.x, y: l.y, off: Math.hypot(l.x - x, l.y - y) + (clear(me.x, me.y, l.x, l.y) ? 0 : 60) + Math.hypot(l.x - qx, l.y - qy) * 0.4 }; });
+      S.round = way[0].off < way[1].off ? way[0] : way[1]; S.roundT = 0.7; S.shutT = 0;
+    }
+    if (S.roundT > 0) { S.roundT -= info.dt; if (Math.hypot(S.round.x - me.x, S.round.y - me.y) > 14) { skateTo(out, me, S.round.x, S.round.y, true); return; } S.roundT = 0; }
     if (goalSide || d < 60 || !S.back) {
       skateTo(out, me, qx, qy, true);
       const face = Math.abs(angD(me.a, Math.atan2(q.y - me.y, q.x - me.x)));
@@ -380,7 +388,7 @@
         const threat = Math.hypot(carried.x - R.gl[me.id], carried.y - R.cy);
         if (threat < 380 || ft > 0.9) free = null; else carried = null;
       }
-      if (!carried) S.back = null;
+      if (!carried) { S.back = null; S.roundT = S.shutT = 0; }
       if (carried) defend(S, out, st, P, me, carried, view, sk, info);
       else if (free) {
         // a slow chaser on easy, now and then

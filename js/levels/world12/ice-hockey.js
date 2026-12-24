@@ -299,7 +299,7 @@ function hockeySkaterWorld(st, sk) {
     const gl = R.gl[k], dir = k ? -1 : 1;
     if ((sk.x - gl) * dir > 0) { // the crease (ice side only): skaters stay out
       const dx = sk.x - gl, dy = sk.y - R.cy, d = Math.hypot(dx, dy), min = P.crease + P.r;
-      if (d < min && Math.abs(dx) < min - d) { sk.x = gl; if (sk.vx * dir > 0) sk.vx = 0; } // (came round the back of the net: held at the line)
+      if (d < min && Math.abs(dx) < min - d) { sk.x = gl; if (sk.vx * dir > 0) { sk.vx = 0; sk.y += (dy < 0 ? -1 : 1) * Math.min(min - d, 150 * DT); } } // (came round the back of the net: it slips along the line until it is past the crease)
       else if (d < min) {
         const nx = d > 1e-6 ? dx / d : dir, ny = d > 1e-6 ? dy / d : 0; sk.x = gl + nx * min; sk.y = R.cy + ny * min;
         const vn = sk.vx * nx + sk.vy * ny; if (vn < 0) { sk.vx -= 1.2 * vn * nx; sk.vy -= 1.2 * vn * ny; }
