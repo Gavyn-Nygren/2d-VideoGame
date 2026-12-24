@@ -12,7 +12,7 @@
        moment for the person to come in. A step in one direction is kept up for a moment, so it never shuffles. Easy also
        swings at the air now and then. Normal and Hard wait out the moment after a hit when the other hero can't be hit (they
        flicker). It keeps away from the roof's ends unless it's chasing someone there.
-     BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 4%, Normal 20%, Hard 45% of punches; less on Easy and Normal while it leads).
+     BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 4%, Normal 20%, Hard 32% of punches; less on Easy and Normal while it leads).
      SOMEBODY WHO ONLY HAMMERS THE BUTTON (4 or more punches in 2 seconds, S.log): Normal and Hard see through that, block more and
        longer (SKILL.cover) and hit back while the other one is open after a blocked punch (B.open). Without it hammering won
        nearly every match, on Hard too.
@@ -27,7 +27,7 @@
   const SKILL = {
     easy: { react: 0.72, block: 0.04, cover: 0.1, rest: [0.95, 1.6], duck: 0.5, orb: 0.35, late: 0.3 },
     normal: { react: 0.31, block: 0.2, cover: 0.7, rest: [0.55, 0.7], duck: 0.8, orb: 0.75, late: 0.1 },
-    hard: { react: 0.14, block: 0.45, cover: 0.8, rest: [0.2, 0.4], duck: 1, orb: 1, late: 0.05 },
+    hard: { react: 0.14, block: 0.32, cover: 0.8, rest: [0.2, 0.4], duck: 1, orb: 1, late: 0.05 },
   };
   const R = Math.random;
   cpuBrain('punchout', {
