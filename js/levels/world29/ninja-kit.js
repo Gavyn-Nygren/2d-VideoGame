@@ -478,7 +478,7 @@ const NINJA = (() => {
   // key names the look, tw x th its size in game px. Laid on the world grid (inside the camera transform it scrolls).
   const pats = {};
   K.pat = (key, tw, th, rep, paint) => {
-    const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), k = key + '|' + sc;
+    const sc = Pictures.scale(), k = key + '|' + sc;
     if (pats[k] !== undefined) return pats[k];
     const cv = document.createElement('canvas'); cv.width = Math.round(tw * sc); cv.height = Math.round(th * sc);
     const c = cv.getContext('2d'); c.scale(cv.width / tw, cv.height / th); paint(c, tw, th);

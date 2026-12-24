@@ -359,7 +359,7 @@ const CIRCUS = (() => {
   };
   K.tent = (x, y, w, h, cols) => {
     cols = cols || STRIPE;
-    const top = y - h, sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), key = [w, h, cols.join(), sc].join('|');
+    const top = y - h, sc = Pictures.scale(), key = [w, h, cols.join(), sc].join('|');
     // the picture spans the shadow's width and from 26 px above the peak to 12 px under the base
     const pw = Math.ceil(w * 1.2) + 4, ph = h + 38;
     let pic = tentPics[key];
@@ -390,7 +390,7 @@ const CIRCUS = (() => {
      Ground strips repeat every `w` px (everything on them is placed with hash() and wrapped round the tile's ends),
      so a scrolling road is a couple of picture copies a frame (K.strip). */
   const pics = {};
-  K.scale = () => Math.max(1, Math.min(Pictures.finest, canvas.width / W));
+  K.scale = () => Pictures.scale();
   K.pic = (key, w, h, paint) => {
     const sc = K.scale(), k = key + '|' + sc;
     let p = pics[k];

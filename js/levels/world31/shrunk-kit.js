@@ -70,7 +70,7 @@ const SHRUNK = (() => {
   K.pic = (key, w, h, ox, oy, paint, x, y, opaque) => {
     // inside another picture's paint, just draw it there
     if (picPainting) { ctx.save(); ctx.translate(x, y); paint(); ctx.restore(); return; }
-    const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
+    const sc = Pictures.scale();
     if (sc !== picScale) { pics.clear(); picScale = sc; }
     let sp = pics.get(key);
     if (sp) { pics.delete(key); pics.set(key, sp); } // the most recently used stay; the oldest go first

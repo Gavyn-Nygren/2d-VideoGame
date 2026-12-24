@@ -33,6 +33,10 @@ const Pictures = {
   // less than the screen has (times the camera's zoom), every copy is enlarged with the 'high' filter, which costs four times a
   // plain one: a laptop of 3200 x 1800 (3.33, and 4.83 at a zoom of 1.45) lost 9 ms a frame in 1-1 when this was 3.
   get finest() { return this.room > 1 ? 5 : 3; },
+  // ... and how sharp the small pictures are painted (k times the screen's sharpness, for a zoom of the camera). Above 3 that is a whole
+  // number (4 for the 3.33 of 3200 x 1800; shrinking a little costs nothing): painters lay planks and tiles side by side, and where
+  // such a joint falls in the middle of a pixel, a hair-thin line shows.
+  scale(k = 1) { const v = Math.max(1, Math.min(this.finest, canvas.width / W)) * k; return v > 3 ? Math.ceil(v - 0.01) : v; },
   blank: Object.assign(document.createElement('canvas'), { width: 1, height: 1 }), // (stands in where a store is full: js/loading.js)
   still(cv) { this._small.set(cv, [cv]); return cv; },
   free(cv) { if (cv) cv.width = cv.height = 0; },

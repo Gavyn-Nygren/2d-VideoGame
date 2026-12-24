@@ -287,11 +287,12 @@ const Terra = {
       for (let y = Math.floor(e / 1) * T; y < y1; y += 15) { const k = y / 15; for (let x = Math.floor(x0 / 90) * 90 - 90 + (k & 1) * 45; x < x1; x += 90) { const h = hash(x / 45, k); c.fillStyle = tMix(t.col, h & 1 ? t.stone : t.col2, 0.12 + (h >>> 3) % 4 * 0.09); c.fillRect(x + 0.6, y + 0.6, 88.8, 13.8); c.strokeStyle = rgbaOf(hexOf(dk), 0.5); c.lineWidth = 0.9; c.beginPath(); for (let i = 0; i < 2; i++) { const yy = y + 4 + i * 5; c.moveTo(x + 4, yy); c.quadraticCurveTo(x + 40, yy + ((h >>> i) % 5) - 2, x + 86, yy); } c.stroke(); c.fillStyle = rgbaOf(hexOf(t.deep), 0.6); circleOn(c, x + 4.5, y + 7.5, 1.1); c.fill(); circleOn(c, x + 85.5, y + 7.5, 1.1); c.fill(); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(x + 1, y + 1, 88, 1.4); } }
     } else if (kind === 'blocks') {
       // hewn stone laid in courses, each block bevelled, some cracked, now and then a carved one (t.carve = its colour)
+      c.fillStyle = rgbaOf(hexOf(t.deep), 0.8); c.fillRect(x0 - 60, y0 - T, x1 - x0 + 120, y1 - y0 + 2 * T); // (the joints, all in one: block by block leaves thin lines between them)
       for (let ty = e - 1; ty <= f + 1; ty++) for (let k = Math.floor(a / 2) - 1; k <= Math.ceil(b / 2) + 1; k++) {
         const h = hash(k * 11 + 3, ty * 29 + 5), X0 = k * 60 + (ty & 1) * 30, Y = ty * T, parts = h % 5 === 0 ? [[0, 30], [30, 30]] : h % 5 === 1 ? [[0, 22], [22, 38]] : [[0, 60]];
         parts.forEach(([dx, w], i) => {
           const q = hash(h & 0xffff, i + 2), X = X0 + dx + 0.8, A = w - 1.6, B = T - 1.6, col = q % 7 === 0 ? tMix(t.col, t.stone, 0.42) : tMix(t.col, q & 8 ? t.stone : t.col2, (q >>> 4) % 4 * 0.13);
-          c.fillStyle = rgbaOf(hexOf(t.deep), 0.8); c.fillRect(X - 0.8, Y, w, T); c.fillStyle = col; rrOn(c, X, Y + 0.8, A, B, 3); c.fill();
+          c.fillStyle = col; rrOn(c, X, Y + 0.8, A, B, 3); c.fill();
           c.fillStyle = rgbaOf(hexOf(tTint(t.stone, 0.35)), 0.5); rrOn(c, X + 1.5, Y + 1.4, A - 3, 2, 1); c.fill(); c.fillRect(X + A - 2.2, Y + 4, 1.2, B - 8); c.fillStyle = rgbaOf(hexOf(t.deep), 0.34); rrOn(c, X + 1, Y + B - 2.6, A - 2, 3, 1.4); c.fill(); c.fillRect(X + 0.6, Y + 3, 1.8, B - 6);
           for (let j = 0; j < 4; j++) { c.fillStyle = (q >>> j) & 1 ? 'rgba(255,255,255,0.1)' : rgbaOf(hexOf(t.deep), 0.2); circleOn(c, X + 3 + (q >>> (j * 3)) % Math.max(1, Math.floor(A - 6)), Y + 6 + (q >>> (j * 4)) % 18, 0.8 + (q >>> j) % 3 * 0.5); c.fill(); }
           if (q % 9 === 2) { c.strokeStyle = rgbaOf(hexOf(t.deep), 0.55); c.lineWidth = 1.1; c.beginPath(); c.moveTo(X + A * 0.3, Y + 1); c.lineTo(X + A * 0.42, Y + 11); c.lineTo(X + A * 0.34, Y + 18); c.lineTo(X + A * 0.46, Y + 28); c.stroke(); }

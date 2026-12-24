@@ -228,7 +228,7 @@ let _spriteScale = 0;
 // k (optional, above 1) paints the picture k times sharper than the screen, for art that is drawn scaled up or under
 // a zooming camera; such a picture is always copied with a scaled, smoothed drawImage. Without k nothing changes.
 function artSprite(key, w, h, ox, oy, paint, k) {
-  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
+  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), kk = k > 1 ? k : 1, s2 = Pictures.scale(kk);
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   if (kk !== 1) key += '|x' + kk;
   const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
@@ -238,7 +238,7 @@ function artSprite(key, w, h, ox, oy, paint, k) {
       // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
       const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2), cv = document.createElement('canvas'); cv.width = Math.ceil(px + (w - ox) * s2); cv.height = Math.ceil(py + (h - oy) * s2);
       const c = cv.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
-      cv.px = px; cv.py = py; cv.k = kk; return cv;
+      cv.px = px; cv.py = py; cv.k = s2 / sc; return cv; // (sc * cv.k: its pixels for one of the game's)
     };
     // (a hand-drawn level: the painters in the background have it or are at it, js/painters.js. Without them, while the level is
     // just opening or if this is not in the picture yet, it is painted a frame or two later)
