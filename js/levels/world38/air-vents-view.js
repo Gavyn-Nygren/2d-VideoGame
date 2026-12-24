@@ -27,7 +27,7 @@ SPY.ventsView = g => {
 
   /* ---------- the rooms and who is in them ---------- */
   const backdrop = bare(st => {
-    ctx.save(); Lens.apply(); if (st.state === 'plunge') chuteBack(st); else if (st.state === 'splash') { const V = Lens.view(); ctx.fillStyle = '#0d1a26'; ctx.fillRect(V.x, V.y, V.w, V.h); harbour(); } else rooms(st);
+    if (st.state === 'plunge' || st.state === 'splash') alarmLight(0); ctx.save(); Lens.apply(); if (st.state === 'plunge') chuteBack(st); else if (st.state === 'splash') { const V = Lens.view(); ctx.fillStyle = '#0d1a26'; ctx.fillRect(V.x, V.y, V.w, V.h); harbour(); } else rooms(st);
     ctx.restore(); return true;
   });
   function rooms(st) {
@@ -59,6 +59,14 @@ SPY.ventsView = g => {
   }
   const cellsPath = (st, V, e = 0) => { const L = st.L; ctx.beginPath(); for (let r = Math.max(0, Math.floor((V.y + st.camY) / Z)); r <= Math.min(L.rows - 1, Math.floor((V.y + V.h + st.camY) / Z)); r++) for (let c = Math.max(0, Math.floor((V.x + st.camX) / Z)); c <= Math.min(L.cols - 1, Math.floor((V.x + V.w + st.camX) / Z)); c++) if (L.g[r][c] !== '#') ctx.rect(c * Z - st.camX - e, r * Z - st.camY - e, Z + e * 2 + 0.3, Z + e * 2 + 0.3); };
   const near = (st, V, m = 60) => (x, y, n = m) => x > V.x - n && x < V.x + V.w + n && y > V.y - n && y < V.y + V.h + n;
+
+  // the alarm light comes round: it takes the blue out of the dark and leaves the red (with the light pass it is the light itself
+  // that turns, because the picture has no ground of its own there)
+  let red = 0; const DAY = [0.9, '#e6eefa'];
+  function alarmLight(a, V) {
+    if (Lumen.on()) { if (a !== red || a) Lumen.look({ day: DAY[0] + 0.45 * a, dayCol: qMix(DAY[1], '#ff6a50', 0.85 * a) }); red = a; return; }
+    if (a > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(255,96,78,${0.62 * a})`; ctx.fillRect(V.x, V.y, V.w, V.h); ctx.restore(); }
+  }
 
   const inDucts = bare(st => { // what hangs, lies and turns in there, behind the two
     const t = G.clock, L = st.L, ox = st.camX, oy = st.camY, see = near(st, Lens.view()); strip(DUCTS(L), st);
@@ -146,7 +154,7 @@ SPY.ventsView = g => {
     }
     for (const ar of L.arrows) if (inCone(st, cx(ar.c), cy(ar.r))) { const [dx, dy] = DIRS[ar.d], b = Math.sin(t * 7) * 3, x = cx(ar.c) - ox + dx * b, y = cy(ar.r) - oy + dy * b; D.arrow(x, y, Math.atan2(dy, dx)); Lumen.lamp(x, y, 46, '#5dff9a', 0.7); }
     for (const s of st.snif) if (s.on && !s.gone) { const f = s.face || 1, x = s.x - ox + 8 * f, y = s.y - oy + 1, pu = 0.75 + 0.25 * Math.sin(t * 8); if (see(x, y)) { A.shine(x, y, 27, 0.8 * pu, '#ff4432'); Lumen.lamp(x + 14 * f, y, 92, '#ff3a2a', 1.1 * pu); } }
-    if (strobeOn(st)) { ctx.fillStyle = 'rgba(255,40,40,0.16)'; ctx.fillRect(V.x, V.y, V.w, V.h); }
+    alarmLight(strobeOn(st) ? Math.sin((st.T % S.strobeEvery) / S.strobeT * Math.PI) ** 0.7 : 0, V);
   });
 
   /* ---------- the laundry chute ---------- */
