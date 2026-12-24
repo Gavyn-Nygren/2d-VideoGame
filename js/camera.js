@@ -140,7 +140,7 @@ const Cam = {
       ctx.fillStyle = PDARK[p.id]; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(18, -11); ctx.lineTo(18, 11); ctx.closePath(); ctx.fill(); ctx.restore();
       circle(0, 0, 24); ctx.fill(); ctx.fillStyle = mixCol(PCOL[p.id], '#ffffff', 0.72); circle(0, 0, 20.5); ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, 20.5, 0, Math.PI * 2); ctx.clip();
-      const q = Object.assign({}, p, { x: -PW / 2, y: -PH / 2 + 5, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, pose: 'none' });
+      const q = Object.assign({}, p, { x: -PW / 2, y: -PH / 2 + 5, sx: 1, sy: 1, vx: 0, vy: 0, hide: false, grounded: true, pose: 'none' });
       ctx.scale(1.15, 1.15); drawPlayer(q);
       ctx.restore();
     }

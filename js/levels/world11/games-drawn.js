@@ -178,7 +178,7 @@ const GPen = {
   // ---------- the three judges, about 60 px high at s = 1: an owl with spectacles, a penguin in a top hat, a frog with a bow tie
   judge(c, kind, x, y, s, card, t) {
     c = Quill.raw(c); const b = Math.sin(t * 2.4 + kind * 2) * 1.1, sp = artSprite('gmJudge' + kind, 70, 84, 35, 78, g => this.sitter(Quill.raw(g), kind), 1.6); c.save(); c.translate(x, y); c.scale(s, s); c.save(); c.scale(1 + b * 0.006, 1 - b * 0.012); c.drawImage(sp, -35, -78, 70, 84); c.restore();
-    if (card) { const cs = artSprite('gmCard' + card.str + (card.col || ''), 64, 66, 32, 34, g => { g = Quill.raw(g); QB.beam(g, 0, 8, 0, 30, 4.6, '#8a6238', 3); const q = this.col(card.col || '#c98a3a', '#a07848', 0.15), P = Quill.path(p => { p.moveTo(-26, -29); p.lineTo(26.6, -30); p.lineTo(26, 9.4); p.lineTo(-26.6, 10); p.closePath(); }); Quill.fill(g, P, '#efe3c8'); g.save(); P.on(g); g.clip(); Quill.dabs(g, [-27, -30, 54, 40], ['#fffaea', '#d2bd94'], 14, { size: [14, 40], a: 0.4 }); g.restore(); const I = Quill.path(p => p.rect(-22.6, -26, 45.4, 32.4)); Quill.ink(g, I, 1.7, q, { even: true, wob: 0.2 }); Quill.ink(g, P, 1.8, '#2e211b', { seed: 3 }); g.fillStyle = '#2b2024'; g.font = '700 26px "Almendra", "Lilita One"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(card.str, 0, -9.2); }, 1.6); c.save(); c.translate(19, -64 + b); c.rotate(0.05 + b * 0.02); c.drawImage(cs, -32, -34, 64, 66); c.restore(); }
+    if (card) { const cs = artSprite('gmCard' + card.str + (card.col || ''), 64, 66, 32, 34, g => { g = Quill.raw(g); QB.beam(g, 0, 8, 0, 30, 4.6, '#8a6238', 3); const q = this.col(card.col || '#c98a3a', '#a07848', 0.15), P = Quill.path(p => { p.moveTo(-26, -29); p.lineTo(26.6, -30); p.lineTo(26, 9.4); p.lineTo(-26.6, 10); p.closePath(); }); Quill.fill(g, P, '#efe3c8'); g.save(); P.on(g); g.clip(); Quill.dabs(g, [-27, -30, 54, 40], ['#fffaea', '#d2bd94'], 14, { size: [14, 40], a: 0.4 }); g.restore(); const I = Quill.path(p => p.rect(-22.6, -26, 45.4, 32.4)); Quill.ink(g, I, 1.7, q, { even: true, wob: 0.2 }); Quill.ink(g, P, 1.8, '#2e211b', { seed: 3 }); g.fillStyle = '#2b2024'; g.font = '900 28px "Overlock", "Lilita One"'; /* (not in Almendra: its 1 is a capital I, and a ten reads IO) */ g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(card.str, 0, -8.6); }, 1.6); c.save(); c.translate(19, -64 + b); c.rotate(0.05 + b * 0.02); c.drawImage(cs, -32, -34, 64, 66); c.restore(); }
     c.restore();
   },
   sitter(c, kind) {
@@ -206,3 +206,21 @@ Quill.pens(GPen, ['star5', 'fan', 'stand', 'city', 'flood', 'bunting', 'judge', 
 // from here on GAMES.stand(...) and the rest ask, every time, which look is on
 for (const k of ['star5', 'fan', 'stand', 'city', 'hoop', 'flood', 'bunting', 'beam', 'fireworks', 'judge']) { const old = GAMES[k]; GAMES[k] = function (...a) { return Quill.on() ? GPen[k](...a) : old.apply(GAMES, a); }; }
 Object.assign(GAMES, { cord: (...a) => GPen.cord(...a), kite: (...a) => GPen.kite(...a) });
+// mountains whose feet stand in even haze, so that the strip has no seam where it repeats. The colour to go on with below it: GAMES.haze(o.haze)
+GAMES.haze = q => hexOf(Quill.tone(q));
+GAMES.range = (c, w, h, o) => { Brush.range(c, w, h, o); c = Quill.raw(c); const q = GAMES.haze(o.haze || o.col), y = o.base - o.amp * 0.16, y1 = o.base + o.amp * 0.1, g = c.createLinearGradient(0, y, 0, y1); g.addColorStop(0, rgbaOf(q, 0)); g.addColorStop(1, q); c.fillStyle = g; c.fillRect(0, y, w, y1 - y + 0.5); c.fillStyle = q; c.fillRect(0, y1, w, h - y1); };
+
+// what the two run through on the loading screen (js/loading.js): the town in the evening, the park, the stands behind their fence
+Backdrop.scene('summergames', {
+  sky(c, w, h) { Brush.sky(c, w, h, [[0, '#54688a'], [0.3, '#94889a'], [0.56, '#d8a084'], [0.8, '#efc48c'], [1, '#f4dcae']], { sun: [770, 170, 34, '#ffd290'], seed: 4 }); },
+  clouds: { n: 6, y: [70, 210], w: [160, 380], pal: { lite: '#fff0d6', mid: '#e8c0a4', dark: '#a88694' }, speed: 5, par: 0.04 },
+  layers: [
+    { par: 0.08, w: 1.5, paint(c, w, h, R, p) { GAMES.city(c, w, 420, R, p, { col: '#a87f74', n: 26, min: 90, max: 240, k: 0.26, haze: '#e6b48c', air: 0.42 }); c.fillStyle = '#a08a7c'; c.fillRect(0, 418, w, h - 418); } },
+    { par: 0.2, w: 1.6, paint(c, w, h, R, p) { const a = Quill.air, f = Brush.ridge(9, w, 396, 16, 3); Quill.air = 0.22; Brush.hill(c, w, h, f, { top: '#8a9460', bot: '#66784a', rim: '#d9cf8c', tex: 'grass', seed: 4 }); for (let i = 0; i < 20; i++) { const x = (i + R(0.1, 0.9)) * w / 20, s = R(110, 190), l = R.pick(['#6f8450', '#7f8c4c', '#5f7a4c', '#94884a']); p(x, s * 0.7, X => Brush.tree(c, X, f(((x % w) + w) % w) + 10, s, { leaf: l }, i + 3, i % 4 === 1 ? 'poplar' : 'oak')); } Quill.air = a; } },
+    { par: 0.45, w: 2, paint(c, w, h, R, p) {
+      const q = Quill.raw(c), cols = ['#a8503a', '#e0d0a8', '#4a6a88', '#c9a452']; for (const x of [430, 1390]) { GAMES.stand(q, x - 330, 250, 660, { rows: 6, rh: 27, s: 1.1, dim: 0, step: '#a08474', seed: x }); for (const d of [-336, 0, 336]) QB.beam(q, x + d, 420, x + d, 206, 11, '#6e5038', 3); QB.boards(q, x - 356, 192, 712, 26, '#8d5a44', 7, { row: 13 }); GAMES.bunting(q, x - 350, 220, x + 350, 220, 16, cols, 18); }
+      QB.boards(q, 0, 396, w, 74, '#8d6844', 7, { up: true, row: 20, nails: 0 }); for (let i = 0; i < 16; i++) { const x = i * 120, P = Quill.path(g => { g.moveTo(x + 6, 402); g.lineTo(x + 114, 402); g.bezierCurveTo(x + 104, 436, x + 82, 450, x + 60, 451); g.bezierCurveTo(x + 38, 450, x + 16, 436, x + 6, 402); g.closePath(); }); Quill.form(q, P, cols[i & 3], { seed: i, w: 1.5 }); } QB.beam(q, -6, 397, w + 6, 397, 9, '#9a7148', 3);
+      q.fillStyle = '#66784a'; q.fillRect(0, 468, w, h - 468); QB.grass(q, 0, w, () => 474, 14, ['#54683e', '#76884e', '#97a05c'], 3);
+    } },
+  ],
+});
