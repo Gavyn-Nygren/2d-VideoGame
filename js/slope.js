@@ -5,7 +5,8 @@
      const land = Slope.make({ f: x => y, x0, x1, look, depth, id })     once, in setup
          f       the height of the ground at x, in the level's own coordinates (the level's rules read it too)
          x0, x1  where this piece of land begins and ends (its sides are rounded off); leave one out for "goes on for ever"
-         look    a TERRAINS name or { base: 'forest', ...changes }; top 'mud' is a wet, shining cover, 'dust' a bare one
+         look    a TERRAINS name or { base: 'forest', ...changes }; top 'mud' is a wet, shining cover, 'dust' a bare one.
+                 hill: a painter of QLand for what lies on it in a hand-drawn level (World 14's 'dinoSand')
          depth   how far down to paint (default: 420 px under the lowest spot of the piece)
          id      a name for the kept pictures (default: a number)
          from, to   paint it only between these (its sides stay straight there: it goes on as tile ground, say)
@@ -50,7 +51,7 @@ const Slope = {
     if (Quill.on()) QLand.sink(c, f, t, L, R, hi); else for (let x = Math.floor(L / 6) * 6; x < R; x += 6) { const y = f(clamp(x + 3, q.x0, q.x1)), g = c.createLinearGradient(0, y, 0, y + 170); g.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); g.addColorStop(0.14, rgbaOf(hexOf(t.deep), 0.1)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0.74)); c.fillStyle = g; c.fillRect(x, y - 2, 6.3, hi - y + 4); }
     for (const [o, x, s] of [[openL, q.x0, 1], [openR, q.x1, -1]]) if (o) { const g = c.createLinearGradient(x, 0, x + s * 26, 0); g.addColorStop(0, rgbaOf(hexOf(s > 0 ? t.deep : tTint(t.stone, 0.4)), 0.4)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0)); c.fillStyle = g; c.fillRect(Math.min(x, x + s * 26), lo, 26, hi - lo); }
     c.restore();
-    if (t.top === 'grass' && Quill.on()) QLand.hillGrass(c, f, t, L, R, openL, openR); else if (t.top !== 'none') this.cover(c, q, t, L, R);
+    if (Quill.on() && (t.top === 'grass' || t.hill)) QLand[t.hill || 'hillGrass'](c, f, t, L, R, openL, openR); else if (t.top !== 'none') this.cover(c, q, t, L, R);
     if (q.deco) for (let k = Math.floor(L / 30); k * 30 < R; k++) { const h = hash(k, 611), x = k * 30 + h % 26; if (x > q.x0 + 16 && x < q.x1 - 16) { c.save(); q.deco(c, x, f(x), h); c.restore(); } }
   },
   cover(c, q, t, L, R) {

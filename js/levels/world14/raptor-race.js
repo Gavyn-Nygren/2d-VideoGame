@@ -54,7 +54,7 @@ function raptCourse(n) {
   D.build(K); for (const k of ['gaps', 'bars', 'mud', 'plats', 'deco']) c[k].sort((a, b) => a.x0 - b.x0); for (const k of ['obs', 'eggs', 'ber', 'springs', 'vents', 'falls', 'ices']) c[k].sort((a, b) => a.x - b.x);
   // the land: the hills, with steep walls where the gaps are
   const F = [], deep = 420; for (let x = -900; x <= c.len + 1500; x += 60) if (!c.gaps.some(q => x > q.x0 - 34 && x < q.x1 + 34)) F.push([x, G(x)]); for (const q of c.gaps) { const a = G(q.x0), b = G(q.x1), d = q.kind === 'water' || q.kind === 'lake' ? 330 : deep; F.push([q.x0 - 26, G(q.x0 - 26)], [q.x0, a + 3], [q.x0 + 10, a + 40], [q.x0 + 26, a + d * 0.6], [q.x0 + 60, a + d], [q.x1 - 60, b + d], [q.x1 - 26, b + d * 0.6], [q.x1 - 10, b + 40], [q.x1, b + 3], [q.x1 + 26, G(q.x1 + 26)]); } F.sort((a, b) => a[0] - b[0]);
-  c.land = Crag.make({ key: 'rapt' + n, floor: F, wob: 2.4, zoom: 1.1, seed: 20 + n, pal: () => D.land, grow: D.grow });
+  c.land = DPEN.ground(Crag.make({ key: 'rapt' + n, floor: F, wob: 2.4, zoom: 1.1, seed: 20 + n, pal: () => D.land, grow: D.grow }), () => D.ground);
   c.g = x => { for (const q of c.gaps) if (x > q.x0 && x < q.x1) return Infinity; return c.land.y(x); };
   c.gapAt = x => c.gaps.find(q => x > q.x0 && x < q.x1) || null;
   return c;
@@ -64,55 +64,51 @@ RAPT.treeT = 1.62;
 RAPT.back = b => { const k = b.s / 100, n = b.n, P = [[-238, -99], [-196, -104], [-150, -108], [-106, -110], [-66, -110], [-26, -110], [14, -111], [46, -109], [92, -114 + n * 0.3], [142, -120 + n * 0.7], [190, -122 + n], [224, -119 + n]].map(([x, y]) => [b.x + b.dir * x * k, b.y + y * k]); if (b.dir < 0) P.reverse(); return P; };
 
 /* ---------- the five courses ---------- */
-const raptGreen = (leafs, flowers, tree, big) => [
-  { every: 40, up: 0.62, box: 60, s: [15, 30], paint: (c, s, R) => (R() < 0.6 ? Brush.fern(c, 0, 3, s, { leaf: R.pick(leafs) }, R.int(1, 99)) : Brush.flowers(c, -9, 9, () => 1, flowers, R.int(1, 99), 7, 1)) },
-  { every: big, up: 0.8, box: 330, s: [150, 270], paint: tree },
-];
 const RAPT_COURSES = [null,
-  { name: 'Sunrise Valley', hint: 'Eggs hold a dash. Dive onto the downhills', scene: 'dinovalley', len: 10300,
+  { name: 'Sunrise Valley', hint: 'Eggs hold a dash. Dive onto the downhills', scene: 'dinovalley', ground: 'valley', len: 10300,
     land: { col: '#8a6a4c', deep: '#241c30', stone: '#b89670', rim: '#fff0c0', top: '#86c04c', top2: '#3f7f3c', cover: 11 },
     look: { day: 1, dayCol: '#fffaf0', sun: [180, 120], sunCol: '#ffe6a8', rays: 0.16, haze: 0.05, hazeCol: '#dff0e0', shadowTint: '#24304a', lightTint: '#fff2d0', rim: 0.6, vignette: 0.28 },
-    get grow() { return raptGreen(['#5fae4c', '#7cc94e', '#4f9a48'], ['#ffe08a', '#ff9f6b', '#ffffff'], (c, s, R) => (R() < 0.6 ? Brush.tree(c, 0, 8, s, { leaf: R.pick(['#5fae4c', '#74bd50']) }, R.int(1, 99), 'palm') : DINO.horsetail(c, 0, 8, s * 0.7, {}, R.int(1, 99))), 330); },
+    get grow() { return DPEN.GROW.valley; },
     hills: [0, 0, 0, 20, 70, 120, 90, 30, 0, 0, 0, 0, 0, 20, 90, 170, 200, 150, 70, 10, 0, 30, 100, 150, 100, 30, -10, 0, 60, 140, 190, 130, 50, 0, 0, 0, 0, 0, 0, 0, 0],
     build(K) {
       K.ber(560, 4, 44); K.log(900); K.egg(1010, 120); K.rock(1290); K.ber(1560, 6, 46, 34); K.compies(2130, 3); K.spring(2330); let p = K.road(2470, 3130, 190, 200, 'branch', { bend: 14 }); K.along(p, 9); K.eggOn(p, 0.5, 74); K.log(2620); K.bar(2850, 60, 0, 1); K.mudpit(2900, 3110);
       K.gap(3300, 4180, 'lake'); p = K.bronto(3742, RAPT.B + 208, 190, 1, '#5fa88a', '#cfe3b4'); K.along(p, 11); K.eggOn(p, 0.55, 84); K.log(4450); K.ber(4720, 5, 50, 40, 60); K.rock(4960); K.ber(5050, 8, 46, 26); K.log(5600); K.egg(5760, 110); K.bar(5960, 70); K.bar(6160, 70);
       K.compies(6430, 4); K.spring(6610); p = K.road(6720, 7230, 160, 150, 'branch', { bend: 10 }); K.along(p, 7); K.eggOn(p, 0.7, 74); K.rock(6900); K.bones(7120); K.log(6930, 1); K.gap(7450, 7640, 'water'); K.ber(7430, 5, 54, 60, 60, RAPT.B); K.log(7900); K.ber(8160, 5, 48); K.egg(8330, 60);
       K.bar(8560, 70); K.log(8800); K.rock(9000); K.ber(9180, 9, 44, 26); K.gap(9620, 9790, 'water'); K.ber(9900, 6, 44); } },
-  { name: 'Falling Forest', hint: 'Timber! A crack means run, and then it is a road', scene: 'dinowood', len: 10500,
+  { name: 'Falling Forest', hint: 'Timber! A crack means run, and then it is a road', scene: 'dinowood', ground: 'wood', len: 10500,
     land: { col: '#6a5238', deep: '#1c1a1c', stone: '#957a54', rim: '#f4f0b4', top: '#7cab48', top2: '#35693a', cover: 12 },
     look: { day: 0.98, dayCol: '#fbffe8', sun: [690, 130], sunCol: '#fff6c0', rays: 0.24, haze: 0.06, hazeCol: '#d8e8a4', shadowTint: '#16302c', lightTint: '#fffbd8', rim: 0.7, vignette: 0.34 },
-    get grow() { return raptGreen(['#5f9a42', '#7ab04c', '#437f3e'], ['#ffd98a', '#d9774a', '#fff6cf'], (c, s, R) => (R() < 0.4 ? Brush.mushroom(c, 0, 5, s * 0.24, { cap: R.pick(['#d9774a', '#e8b050']) }, R.int(1, 99)) : R() < 0.5 ? DINO.cycad(c, 0, 6, s * 0.45, { leaf: '#5f9a42' }, R.int(1, 99)) : Brush.rock(c, 0, 8, s * 0.24, { mid: '#7d8a68' }, R.int(1, 99))), 150); },
+    get grow() { return DPEN.GROW.wood; },
     hills: [0, 0, 0, 0, 30, 80, 60, 0, 0, 40, 60, 20, 0, 0, 60, 150, 190, 130, 50, 0, 0, 0, 40, 110, 80, 10, 0, 0, 70, 160, 220, 160, 70, 0, 0, 0, 0, 0, 0, 0, 0],
     build(K) {
       K.ber(520, 4, 44); K.log(860); K.tree(1180, 560, 150, 3); let p = K.road(1700, 2190, 160, 170, 'branch'); K.along(p, 7); K.eggOn(p, 0.55, 74); K.stump(1600); K.bar(1880); K.stump(2070, 1); K.mudpit(1990, 2150); K.compies(2420, 3); K.gap(2700, 3130, 'mist'); K.tree(2600, 640, 34, 5, 760); K.egg(2930, 90); K.log(3400); K.spring(3620);
       p = K.road(3750, 4300, 180, 130, 'branch', { bend: 12 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.bar(3880); K.stump(4060); K.bar(4130, 60, 0, 1); K.ber(4500, 6, 48); K.tree(4860, 600, 190, 7); p = K.road(5400, 5960, 170, 120, 'branch'); K.along(p, 7); K.eggOn(p, 0.4, 74); K.rock(5190); K.bar(5450); K.log(5700); K.stump(5790, 1);
       K.compies(6230, 4); K.gap(6480, 6700, 'mist'); K.ber(6460, 5, 60, 64, 60); K.bar(6990, 70); K.log(7180); K.egg(7330, 110); K.tree(7560, 700, 40, 9, 760); K.gap(7680, 8080, 'mist'); K.ber(8380, 5, 44); K.spring(8620); p = K.road(8740, 9260, 150, 170, 'branch', { bend: 10 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.stump(8900); K.bar(9100, 80, 0, 1);
       K.log(9500); K.tree(9640, 520, 70, 11); K.ber(9860, 8, 46); } },
-  { name: 'Canyon Stampede', hint: 'Jump on their backs and ride! A long leap waits at the end', scene: 'dinocanyon', len: 10800,
+  { name: 'Canyon Stampede', hint: 'Jump on their backs and ride! A long leap waits at the end', scene: 'dinocanyon', ground: 'canyon', len: 10800,
     land: { col: '#a85a3c', deep: '#30151f', stone: '#d08a5c', rim: '#ffe0a8', top: '#e6ac66', top2: '#a85c38', cover: 9 },
     look: { day: 1, dayCol: '#fff4e4', sun: [640, 150], sunCol: '#ffd9a0', rays: 0.14, haze: 0.04, hazeCol: '#f0b888', shadowTint: '#3a2030', lightTint: '#ffe6c0', rim: 0.6, vignette: 0.3 },
-    get grow() { return raptGreen(['#8a9a4a', '#a0a04a'], ['#ffd98a', '#ffb06a'], (c, s, R) => (R() < 0.5 ? Brush.rock(c, 0, 8, s * 0.28, { mid: '#b0644a' }, R.int(1, 99)) : DINO.cycad(c, 0, 6, s * 0.42, { leaf: '#8f9c4a' }, R.int(1, 99))), 180); },
+    get grow() { return DPEN.GROW.canyon; },
     hills: [0, 0, 0, 40, 110, 80, 20, 0, 0, 0, 40, 90, 60, 10, 0, 0, 0, 60, 150, 210, 140, 60, 20, 0, 0, 50, 90, 50, 0, 0, 60, 150, 210, 210, 120, 40, 0, 0, 0, 0, 0, 0],
     build(K) {
       K.ber(520, 4, 44); K.rock(880); K.bones(1200); K.herd(1300, 6, 4050); K.ber(1500, 6, 48, 110); K.log(1800); K.bar(2060, 80, 1, 0, 128); K.egg(2250, 150); K.compies(2500, 4); K.ber(2700, 8, 60, 116); K.rock(3000); K.bar(3260, 80, 1, 0, 128); K.bones(3560); K.egg(3780, 150); K.log(3960);
       K.gap(4300, 4880, 'mist'); K.bridge(4300, 4880, true); K.ber(4360, 8, 62, 24); K.vent(5150, 'steam', 0, 2); const p = K.road(5290, 5860, 155, 165, 'ledge'); K.along(p, 8); K.eggOn(p, 0.6, 74); K.rock(5380); K.log(5640); K.rock(5700, 1); K.bar(5990, 80, 1); K.bones(6200); K.ber(6290, 5, 50, 34);
       K.herd(6500, 5, 8300); K.egg(6820, 150); K.log(6900); K.bar(7160, 90, 1, 0, 128); K.rock(7440); K.ber(7560, 6, 60, 116); K.compies(7800, 4); K.log(8150); K.vent(8480, 'steam', 1, 2); K.egg(8620, 200); K.ber(8640, 5, 50, 50); K.rock(8860); K.ber(9060, 6, 48, 30);
       K.road(9700, 9880, 6, 96, 'kick', { ramp: true, bend: -8 }); K.gap(9880, 10440, 'mist'); for (let i = 0; i < 8; i++) { const u = 0.14 + i * 0.11; K.ber(9880 + 520 * u, 1, 0, 40, 0, 594 - 790 * u + 925 * u * u); } } },
-  { name: 'Mammoth Pass', hint: 'Slide with down. Snowballs roll up from behind', scene: 'dinofrost', len: 10900,
+  { name: 'Mammoth Pass', hint: 'Slide with down. Snowballs roll up from behind', scene: 'dinofrost', ground: 'frost', len: 10900,
     land: { col: '#7a98b4', deep: '#142238', stone: '#b8d0e2', rim: '#ffffff', top: '#ffffff', top2: '#a8cce4', cover: 14 },
     look: { day: 0.98, dayCol: '#f2f8ff', sun: [250, 330], sunCol: '#ffe8cc', rays: 0.08, haze: 0.04, hazeCol: '#c8dcec', shadowTint: '#12244a', lightTint: '#ffffff', rim: 0.75, vignette: 0.32 },
-    get grow() { return [{ every: 210, up: 0.8, box: 330, s: [120, 250], paint: (c, s, R) => DINO.fir(c, 0, 10, s, R.pick(['#2f6478', '#386f80', '#27566a']), R.int(1, 99)) }, { every: 120, up: 0.7, box: 70, s: [18, 40], paint: (c, s, R) => { if (R() < 0.5) DINO.berg(c, 0, 6, s, s * 1.2, '#7cc4e4', R.int(1, 99)); else { Brush.rock(c, 0, 6, s * 0.7, { mid: '#7f98ae' }, R.int(1, 99)); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -s * 0.5, s * 0.5, s * 0.2, 0, 0, 6.3); c.fill(); } } }]; },
+    get grow() { return DPEN.GROW.frost; },
     hills: [0, 0, 0, 60, 150, 230, 260, 220, 120, 30, 0, 0, 0, 50, 140, 240, 320, 340, 280, 180, 80, 10, 0, 0, 40, 110, 80, 20, 0, 60, 170, 280, 360, 380, 310, 200, 90, 0, 0, 0, 0, 0],
     build(K) {
       K.c.ice = x => x > 1700 && x < 3000 || x > 5000 && x < 6500 || x > 9700 && x < 11100; K.c.snow = [[1500, 3300], [4900, 6700], [9500, 10800]];
       K.ber(560, 4, 44); K.rock(860); K.ice(1180); K.egg(1330, 70); K.ber(1960, 9, 60, 26); K.ice(2420); K.egg(2700, 60); K.mammoth(3080, '#8a5a3c', 1.05); let p = K.road(3330, 3860, 210, 200, 'floe', { bend: 10 }); K.along(p, 8); K.eggOn(p, 0.5, 74); K.icicle(3470, 3730); K.rock(3560); K.bar(3960, 70, 2);
       K.compies(4180, 4); K.log(4420); K.ber(4560, 6, 50); K.ice(4800); K.ber(5180, 10, 62, 26); K.egg(5760, 100); K.ice(5560); K.ice(6080); K.gap(6560, 6960, 'cold'); K.bridge(6560, 6960, true).ice = true; K.ber(6620, 6, 56, 26); K.mammoth(7260, '#6f4a3a', 1.1); K.icicle(7600, 7860); p = K.road(7520, 8020, 150, 190, 'floe', { bend: 12 }); K.along(p, 7); K.eggOn(p, 0.5, 74); K.rock(7680); K.bar(8130, 80, 2);
       K.log(8360); K.compies(8560, 3); K.egg(8740, 110); K.rock(8960); K.icicle(9200, 9360); K.ber(9860, 13, 60, 26); K.ice(10180); K.egg(10420, 60); K.ice(10560); } },
-  { name: 'Night of the Rex', hint: 'She is awake, and hungry. Run!', scene: 'dinoember', len: 11200,
+  { name: 'Night of the Rex', hint: 'She is awake, and hungry. Run!', scene: 'dinoember', ground: 'ember', len: 11200,
     land: { col: '#4c2a38', deep: '#120812', stone: '#7a4048', rim: '#ff9a50', top: '#7a3a3c', top2: '#3a1a28', cover: 7 },
     look: { day: 0.9, dayCol: '#ffe8e0', sun: [560, 120], sunCol: '#ff8a4a', rays: 0.06, haze: 0.03, hazeCol: '#c2452a', shadowTint: '#160a24', lightTint: '#ffd8a8', rim: 0.9, bloom: 0.4, vignette: 0.42 },
-    get grow() { return [{ every: 150, up: 0.8, box: 280, s: [60, 200], paint: (c, s, R) => (R() < 0.4 ? DINO.spire(c, 0, 8, -s * 0.7, s * 0.5, '#4a2434', R.int(1, 99), 'rgba(255,140,70,0.6)') : R() < 0.6 ? Brush.tree(c, 0, 8, s, { leaf: '#5a2c3c', trunk: '#24121f' }, R.int(1, 99), 'palm') : Brush.rock(c, 0, 8, s * 0.24, { mid: '#5a2e38' }, R.int(1, 99))) }, { every: 60, up: 0.62, box: 50, s: [14, 24], paint: (c, s, R) => Brush.fern(c, 0, 3, s, { leaf: R.pick(['#8a4038', '#a85a38']) }, R.int(1, 99)) }]; },
+    get grow() { return DPEN.GROW.ember; },
     hills: [0, 0, 0, 20, 90, 140, 90, 20, 0, 0, 0, 60, 120, 160, 100, 20, 0, 0, 80, 180, 250, 190, 90, 10, 0, 0, 60, 120, 60, 0, 30, 120, 200, 220, 130, 40, 0, 0, 0, 0, 0, 0, 0],
     rex: true, build(K) {
       K.ber(520, 5, 44); K.log(980); K.egg(1100, 110); K.fall(1500, 1860); K.rock(1980); K.bar(2220, 70, 3); K.gap(2480, 2690, 'lava'); K.ber(2460, 5, 56, 60, 60); K.vent(2960, 'fire', 0, 2.2); K.egg(3060, 60); K.fall(3300, 3560); K.log(3480); K.bones(3860); K.ber(3960, 7, 48, 26); K.gap(4420, 4960, 'lava'); K.road(4480, 4640, 20, 16, 'slab'); K.road(4730, 4890, 24, 20, 'slab'); K.egg(4800, 90);

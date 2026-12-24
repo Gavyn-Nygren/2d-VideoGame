@@ -106,20 +106,16 @@ MODES.ptero = {
   },
   land() {
     if (this._land) return this._land; const E = PTX, z = (x, y) => E.pals[E.zone(x, y)], green = (leaf, trunk) => ({ leaf, trunk });
-    return (this._land = Crag.make({
+    return (this._land = DPEN.ground(Crag.make({
       key: 'ptero', floor: E.floor, roof: E.roof, rocks: [E.cone, ...E.lumps], wob: 7, zoom: 1.2, seed: 14, pal: z,
-      grow: [
-        { every: 34, up: 0.62, from: -900, to: 3860, y1: 2390, box: 60, s: [16, 30], paint: (c, s, R) => (R() < 0.6 ? Brush.fern(c, 0, 3, s, { leaf: R.pick(['#5fae4c', '#7cc94e', '#4f9a48']) }, R.int(1, 99)) : Brush.flowers(c, -9, 9, () => 1, ['#ffe08a', '#ff9f6b', '#ffffff'], R.int(1, 99), 7, 1)) },
-        { every: 260, up: 0.8, from: -900, to: 380, y1: 2000, box: 260, s: [150, 220], paint: (c, s, R) => Brush.tree(c, 0, 8, s, { leaf: R.pick(['#5fae4c', '#74bd50']) }, R.int(1, 99), 'palm') },
-        { every: 74, up: 0.7, from: 1040, to: 2960, y0: 2300, y1: 2398, box: 220, s: [120, 190], paint: (c, s, R) => (R() < 0.5 ? Brush.tree(c, 0, 8, s, { leaf: R.pick(['#5fae4c', '#74bd50']) }, R.int(1, 99), 'palm') : DINO.cycad(c, 0, 6, s * 0.42, { leaf: '#5fae4c' }, R.int(1, 99))) },
-        { every: 70, up: 0.6, from: 4000, to: 8300, y0: 1600, box: 60, s: [18, 38], paint: (c, s, R) => (R() < 0.55 ? Brush.mushroom(c, 0, 3, s, { cap: R.pick(['#5ff0d8', '#ffa05c', '#b48aff', '#ff8ac0']) }, R.int(1, 99)) : Brush.fern(c, 0, 3, s, { leaf: '#3fa08c' }, R.int(1, 99))) },
-        { every: 130, up: -0.6, from: 4000, to: 7880, box: 130, s: [50, 110], paint: (c, s, R) => { for (let i = -1; i < 2; i++) DINO.spire(c, i * s * 0.26, 6, -s * (i ? 0.6 : 1), s * 0.36, '#3a5872', R.int(1, 99), 'rgba(170,240,240,0.35)'); } },
-        { every: 46, up: 0.6, from: 8380, to: 13400, y1: 1400, box: 110, s: [28, 80], paint: (c, s, R) => (R() < 0.4 ? Brush.tree(c, 0, 6, s, { leaf: '#46685e', trunk: '#3a3444' }, R.int(1, 99), 'pine') : R() < 0.6 ? Brush.fern(c, 0, 3, s * 0.5, { leaf: '#5a8a6c' }, R.int(1, 99)) : Brush.rock(c, 0, 5, s * 0.5, { mid: '#757c90' }, R.int(1, 99))) },
-        { every: 60, up: 0.7, from: 13400, to: 18300, y1: 1330, box: 90, s: [24, 62], paint: (c, s, R) => (R() < 0.4 ? Brush.rock(c, 0, 5, s * 0.6, { mid: '#b0644a' }, R.int(1, 99)) : R() < 0.6 ? Brush.fern(c, 0, 3, s * 0.55, { leaf: '#a0a04a' }, R.int(1, 99)) : DINO.cycad(c, 0, 5, s, { leaf: '#8f9c4a' }, R.int(1, 99))) },
-        { every: 150, up: -0.5, from: 16300, to: 18500, y0: 900, box: 110, s: [36, 80], paint: (c, s, R) => DINO.spire(c, 0, 6, -s, s * 0.5, '#5a2c30', R.int(1, 99), 'rgba(255,170,90,0.5)') },
-        { every: 90, up: 0.8, from: 21980, to: 23500, y1: 960, box: 260, s: [90, 200], paint: (c, s, R) => (R() < 0.45 ? Brush.tree(c, 0, 8, s, { leaf: R.pick(['#5a9a68', '#7aa860']) }, R.int(1, 99), 'palm') : Brush.fern(c, 0, 3, s * 0.3, { leaf: '#6aa860' }, R.int(1, 99))) },
-      ],
-    }));
+      // (what grows is World 14's own: js/levels/world14/dino-ground.js)
+      get grow() {
+        const G = DPEN.GROW, on = (k, o) => G[k].map(g => Object.assign({}, g, o));
+        return [...on('lake', { from: -900, to: 3860, y1: 2390 }), { every: 260, up: 0.8, from: -900, to: 380, y1: 2000, box: 260, stand: true, behind: true, s: [150, 220], paint: (c, s, R) => QB.tree(c, 0, 8, s, { leaf: '#6d8a42', trunk: '#7a6048' }, R.int(1, 99), 'palm') },
+          { every: 74, up: 0.7, from: 1040, to: 2960, y0: 2300, y1: 2398, box: 220, stand: true, behind: true, s: [120, 190], paint: (c, s, R) => (R() < 0.5 ? QB.tree(c, 0, 8, s, { leaf: '#6d8a42', trunk: '#7a6048' }, R.int(1, 99), 'palm') : R() < 0.5 ? DPEN.cycad(c, 0, 6, s * 0.55, { leaf: '#66803e' }, R.int(1, 99)) : DPEN.horsetail(c, 0, 5, s * 0.7, {}, R.int(1, 99))) },
+          ...on('cave', { from: 4000, to: 8300, y0: 1600 }), ...on('drips', { from: 4000, to: 7880, y0: 1300 }), ...on('storm', { from: 8380, to: 13400, y1: 1400 }), ...on('red', { from: 13400, to: 18300, y1: 1330 }), ...on('teeth', { from: 16300, to: 18500, y0: 900 }), ...on('home', { from: 21980, to: 23500, y1: 960 })];
+      },
+    }), (x, y) => E.zone(x, y)));
   },
   thing(st, k, x, y) { const q = { k, m: 'hang', x, y, x0: x, y0: y, vx: 0, vy: 0, r: k === 'glow' ? 15 : 17, rot: 0, t: 0, len: 60 }; st.T.push(q); return q; },
   place(st) { const q = st.P, b = st.B, [p, o] = G.players; Object.assign(p, { x: q.x - 11, y: q.y - 40, vx: q.vx, vy: q.vy, grounded: true, face: q.face }); Object.assign(o, { x: b.x - 11, y: b.y - 13, vx: q.vx, vy: q.vy, grounded: true }); },
