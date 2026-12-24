@@ -55,7 +55,9 @@ cpuBrain('magcrane', {
     }
     // the crane. Bo is not on board: fetch them (unless they are only hopping off for the strike)
     // the magnet lies on the edge of a stack with the chain askew: reel it in, that pulls it off
-    if (S.caught > 0.6) st.reel = 0.7; if (st.reel > 0) { st.reel -= dt; out.up = true; return out; }
+    if (S.caught > 0.6) st.reel = 0.7;
+    // it lies on something, empty, and there is nothing to grab: up again, and on (all the rules below can be content with that for ever)
+    if (cpuFor(st, 'lies', !!S.lies && !S.held && aboard && !act && Math.abs(M.vx) < 12, dt) > 1.2) { st.lies = 0; st.reel = 0.5; } if (st.reel > 0) { st.reel -= dt; out.up = true; return out; }
     let g = w; const off = !aboard && !S.fly, bx = bo.x + 11; if (off && !w.hop && !(S.part === 3 && S.boss && M.x - S.boss.x < 260 && bx < M.x - 500)) {
       // empty hands: right over Bo, who jumps up through the magnet (or beside them, if something stands in its way). With a load: down beside them, where there is room
       const feet = cpuFeet(bo), H = S.held, y = Math.min(feet - (H ? 10 : 62), MC.F - MC.MH - (H ? H.h : 0) + 8), hw = Math.max(MC.MW, H ? H.w : 0) / 2, tall = MC.MH + (H ? H.h : 0), fits = X => !mode.tiles(X - hw, y - 12, hw * 2, tall) && !S.T.some(q => !q.dead && q !== H && mode.over(q, X - hw, y - 12, hw * 2, tall)), side = [hw + 26, -hw - 26, hw + 62, -hw - 62].map(k => bx + k).filter(fits).sort((a, b) => Math.abs(a - M.x) - Math.abs(b - M.x))[0], under = cpuFor(st, 'under', !!H && st.spot !== undefined && Math.abs(bx - st.spot) < hw + 4, dt) > 0.8;

@@ -124,7 +124,9 @@ MODES.magcrane = {
     C.v = approach(C.v, mv * MC.vx, (mv ? 640 : 560) * dt); let lo = 80, hi = MC.cols * T - 60; for (const q of st.B) if (!q.gone && q.kind !== 'stack') { if (q.x > C.x) hi = Math.min(hi, q.x - 40); else if (q.kind !== 'wall') lo = Math.max(lo, q.x + q.w + 40); } if (st.part >= 4) lo = Math.max(lo, MC.maw - 60); C.x += C.v * dt; if (C.x < lo || C.x > hi) { C.x = clamp(C.x, lo, hi); C.v = 0; }
     const dL = ud * MC.winch * dt; C.L = clamp(C.L + dL, 44, F - MC.RY); if (ud) st.wind = (st.wind || 0) + ud * dt * 8;
     // the magnet: a weight on a chain
-    M.vy += MC.G * dt; M.vx *= 1 - dt * (mv ? 0.3 : 1.25); if (st.suck > 0) M.vx -= 520 * dt; const q = st.held, vx0 = M.vx; this.shift(st, M.vx * dt, M.vy * dt);
+    M.vy += MC.G * dt; M.vx *= 1 - dt * (mv ? 0.3 : 1.25); if (st.suck > 0) M.vx -= 520 * dt; const q = st.held, vx0 = M.vx; st.lies = 0; this.shift(st, M.vx * dt, M.vy * dt);
+    // (lying on the edge of a stack with its middle over the drop it tips off: with the chain slack nothing else would ever move it)
+    if (st.lies && Math.abs(M.vx) < 110) { const box = st.lies > 1 ? q : { x: M.x - MC.MW / 2, y: M.y, w: MC.MW, h: MC.MH }, way = this.tips(st, box, o => o === q || this.over(o, box.x, box.y, box.w, box.h)); if (way) M.vx = approach(M.vx, way * 110, 900 * dt); }
     for (let k = 0; k < 3; k++) { const X = M.x - C.x, Y = M.y - MC.RY, d = Math.hypot(X, Y); if (d <= C.L) break; const ux = X / d, uy = Y / d; this.shift(st, -ux * (d - C.L), -uy * (d - C.L)); if (!k) { const vr = (M.vx - C.v) * ux + M.vy * uy - (dL > 0 ? MC.winch : Math.min(0, dL / dt)); if (vr > 0) { M.vx -= ux * vr; M.vy -= uy * vr; } } }
     // never up over the rail (it could hook itself on top of a gate)
     if (M.y < MC.RY + 38) { this.shift(st, 0, MC.RY + 38 - M.y); if (M.vy < 0) M.vy *= 0.4; M.vx *= 1 - dt * 2; }
@@ -139,6 +141,7 @@ MODES.magcrane = {
     if (q) { const want = [M.x + q.off - q.w / 2, M.y + MC.MH - (q.kind === 'ball' ? 4 : 0)], fx = want[0] - q.x, fy = want[1] - q.y, a = { x: q.x, y: q.y, w: q.w, h: q.h }; r2 = this.slide(st, a, gx + fx, gy + fy, within(q)); const lx = a.x - q.x - fx, ly = a.y - q.y - fy; q.x = a.x; q.y = a.y; if (r2.x) gx = Math.abs(lx) < Math.abs(gx) || lx * gx < 0 ? lx : gx; if (r2.y) gy = Math.abs(ly) < Math.abs(gy) || ly * gy < 0 ? ly : gy; }
     M.x += gx; M.y += gy; const hx = (r2 && r2.x) || r.x, hy = (r2 && r2.y) || r.y;
     if (hx) { const v = M.vx, sp = Math.abs(v); if (sp > 60) { const b = hx.t && this.blockAt(st, ...hx.t); if (b && q && q.kind === 'ball' && (b.kind === 'wall' || b.kind === 'power')) { b.shake = 0.4; if (sp > 215) { b.hp -= sp > 330 ? 2 : 1; if (b.hp <= 0) { this.smash(st, b, Math.sign(v), M.y + 70); M.vx *= 0.55; return; } Sfx.play('mcCrash', 0.6); fxShake(0.4); hitStop(0.05); FX.sparks(M.x + Math.sign(v) * 46, M.y + 70, 24, '#ffd86e', null, 0, 420); FX.word('Once more!', M.x, M.y - 60, '#ffe7a8', 22); } else { Sfx.play('mcBonk'); FX.word('Faster!', M.x, M.y - 60, '#ffe7a8', 20); } } else if (sp > 130) { Sfx.play('mcBonk'); FX.sparks(M.x + Math.sign(v) * 48, M.y + 14, 8, '#ffd86e', null, 0, 240); } } if (Math.sign(v) === Math.sign(dx) || !dx) M.vx = -v * 0.3; }
+    if (hy && dy > 0) st.lies = r2 && r2.y ? 2 : 1;
     if (hy) { if (M.vy > 240) { Sfx.play('mcBonk'); FX.dust(M.x, M.y + MC.MH + (q ? q.h : 0), 0, 6, 'rgba(190,196,214,0.7)'); } if (dy > 0) M.vy = Math.min(M.vy, 0); }
   },
   // everything that is loose falls, slides, stacks and clatters
@@ -146,11 +149,16 @@ MODES.magcrane = {
     for (const q of st.T) {
       if (q.dead || q === st.held || q.locked) continue; q.thrown = Math.max(0, (q.thrown || 0) - dt); q.r *= 1 - Math.min(1, dt * 5);
       if (q.rest && !this.free(st, q)) continue; q.rest = false; q.vy += MC.G * dt;  const vy = q.vy, r = this.slide(st, q, q.vx * dt, q.vy * dt, o => q.spat && o.kind === 'battery'); if (r.x) { if (Math.abs(q.vx) > 160) { Sfx.play('mcBonk'); FX.sparks(q.x + q.w / 2, q.y + q.h / 2, 10, '#ffd86e'); } q.vx *= -0.3; }
-      if (r.y && vy > 0) { if (vy > 160) { const k = clamp(vy / 900, 0.2, 1); Sfx.play('mcCrash', k * 0.8); fxShake(k * 0.35); FX.dust(q.x + q.w / 2, q.y + q.h, 0, 10, 'rgba(170,176,196,0.8)'); q.r = 0.06 * Math.sign(q.vx || 1); } q.vy = vy > 330 ? -vy * 0.16 : 0; q.vx = approach(q.vx, 0, 900 * dt); if (Math.abs(q.vx) < 4 && q.vy === 0) { q.vx = 0; q.rest = true; } } else if (r.y) q.vy = 0;
+      if (r.y && vy > 0) { if (vy > 160) { const k = clamp(vy / 900, 0.2, 1); Sfx.play('mcCrash', k * 0.8); fxShake(k * 0.35); FX.dust(q.x + q.w / 2, q.y + q.h, 0, 10, 'rgba(170,176,196,0.8)'); q.r = 0.06 * Math.sign(q.vx || 1); } q.vy = vy > 330 ? -vy * 0.16 : 0; const way = q.vy === 0 && Math.abs(q.vx) < 90 ? this.tips(st, q) : 0; q.vx = approach(q.vx, way * 88, 900 * dt); if (!way && Math.abs(q.vx) < 4 && q.vy === 0) { q.vx = 0; q.rest = true; } } else if (r.y) q.vy = 0;
       if (q.y + q.h > MC.F + 60) { q.dead = true; // the acid keeps nothing that the crew needs: a new one comes down where the old one stood
         q.m.off = true; FX.splash(q.x + q.w / 2, MC.F + 10, 1.6, '#b4ec5a'); if (q.kind !== 'bale') { const n = this.thing(st, q.kind, q.kind === 'car' && !q.food ? 560 : q.kind === 'ball' ? 1714 : clamp(q.x, 1700, 9000), 200, { col: q.col, k: q.k, food: q.food }); if (n.food) n.food = 1; } }
       Movers.to(q.m, q.x, q.y);
     }
+  },
+  // which way box q tips off whatever it lies on: its middle hangs over the drop, only one side is held, and there is room. 0 = it lies well
+  tips(st, q, skip = () => false) {
+    const at = (x, w) => { const y = q.y + q.h + 1; return !!this.tiles(x, y, w, 2) || st.T.some(o => o !== q && !o.dead && !skip(o) && this.over(o, x, y, w, 2)); }, m = q.x + q.w / 2, half = q.w / 2 - 1; if (at(m - 3, 6)) return 0;
+    const l = at(q.x + 1, half - 2), r = at(m + 2, half - 2), way = l === r ? 0 : l ? 1 : -1, x = q.x + way * 2; return !way || this.tiles(x, q.y, q.w, q.h - 1) || st.T.some(o => o !== q && !o.dead && !skip(o) && this.over(o, x, q.y, q.w, q.h - 1)) ? 0 : way;
   },
   free(st, q) { const y = q.y + 1.5; if (this.tiles(q.x, y, q.w, q.h)) return false; for (const o of st.T) if (o !== q && !o.dead && this.over(o, q.x, y, q.w, q.h)) return false; return true; },
 
@@ -197,7 +205,7 @@ MODES.magcrane = {
     st.dark = approach(st.dark, st.part === 2 && !st.power ? 1 : 0, dt * 1.2);
     // hold the battery in the ring until lightning strikes it
     const bat = st.T.find(q => q.kind === 'battery' && !q.dead), R = MC.rings[st.ring]; st.inRing = false;
-    if (R && bat && st.part === 2) { const bx = bat.x + bat.w / 2, by = bat.y + bat.h / 2; st.inRing = st.held === bat && Math.hypot(bx - R[0], by - R[1]) < 66; if (st.inRing) { M.vx += (R[0] - bx) * 9 * dt; M.vx *= 1 - dt * 3.2; } const was = st.warn; st.warn = st.inRing ? st.warn + dt : Math.max(0, st.warn - dt * 0.25); if (st.inRing && Math.floor(was * 3) !== Math.floor(st.warn * 3)) { Sfx.play('mcCrackle'); FX.sparks(bx, by - 40, 5, '#d8e6ff'); } if (st.warn > 2.5) { st.warn = 0; st.ring++; this.strike(st, bx, by - 40); FX.word(['Charged!', 'More power!', 'Full!'][st.ring - 1], bx, by - 110, '#d8ff9a', 30); if (this.rider(st) || (Math.abs(b.x + 11 - bx) < 60 && Math.abs(b.y - M.y) < 70)) this.zapBo(st, b.x + 11, b.y - 120); } }
+    if (R && bat && st.part === 2) { const bx = bat.x + bat.w / 2, by = bat.y + bat.h / 2; st.inRing = st.held === bat && Math.hypot(bx - R[0], by - R[1]) < 66; if (st.inRing) { M.vx += (R[0] - bx) * 9 * dt; M.vx *= 1 - dt * 3.2; } const was = st.warn; st.warn = st.inRing ? st.warn + dt : Math.max(0, st.warn - dt * 0.25); if (st.inRing && Math.floor(was * 3) !== Math.floor(st.warn * 3)) { Sfx.play('mcCrackle'); FX.sparks(bx, by - 40, 5, '#d8e6ff'); } if (st.warn > 2.5 - clamp((st.clock - st.newT - 40) / 50, 0, 1) * 1.4 /* (a crew that has tried for long gets its lightning sooner) */) { st.warn = 0; st.ring++; this.strike(st, bx, by - 40); FX.word(['Charged!', 'More power!', 'Full!'][st.ring - 1], bx, by - 110, '#d8ff9a', 30); if (this.rider(st) || (Math.abs(b.x + 11 - bx) < 60 && Math.abs(b.y - M.y) < 70)) this.zapBo(st, b.x + 11, b.y - 120); } }
     // over the socket and over the scale the load swings less
     const spot = st.ring >= 3 && !st.power && st.held && st.held === bat ? MC.socket : !st.g1 && st.held && st.held.kind === 'car' ? 960 : 0; if (spot && M.y > 370 && Math.abs(M.x - spot) < 120) { M.vx += (spot - M.x) * 4 * dt; M.vx *= 1 - dt * 2.6; }
     // (whatever else comes to lie in the socket, its spring jaws fling out over the stack on the left: there is no room for both in front of the gate)
