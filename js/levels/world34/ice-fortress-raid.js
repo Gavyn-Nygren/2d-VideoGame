@@ -41,10 +41,10 @@ const IFR_LAND = Land.make(IFR.cols, IFR.rows, m => {
   m.put(10, IFR.row(0) - 1, '1'); m.put(12, IFR.row(1) - 1, '2');
 });
 
-// raiders: Pip in a horned helmet and furs, Bo in a round iron helmet with braids and a red-brown belt
+// raiders: Pip under the hood of a wolf's pelt, Bo in a pointed iron helmet with mail, both in furs
 defineOutfit('w34raid', {
-  pip: [['furtrim', { col: '#f0e2c4', under: '#7a4a2e', belt: '#3f8f7a' }], ['viking', { col: '#c79a4a', horn: '#fff4d8', trim: '#7a4a2e' }]],
-  bo: [['furtrim', { col: '#d9cdbb', under: '#3f6f52', belt: '#c9a13c' }], ['bowler', { col: '#9aa6b8', band: '#c9a13c' }]],
+  pip: [['furtrim', { col: '#f0e2c4', under: '#7a4a2e', belt: '#3f8f7a' }], ['wolfhood', { col: '#8d857c' }]],
+  bo: [['furtrim', { col: '#d9cdbb', under: '#3f6f52', belt: '#c9a13c' }], ['spangen', { col: '#97a2ac' }]],
 });
 
 Object.assign(Sfx.extra, {

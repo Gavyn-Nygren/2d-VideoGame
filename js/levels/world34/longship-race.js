@@ -331,7 +331,7 @@
   });
 
   defineOutfit('w34race', {
-    pip: [['tunic', { col: '#e8c14a', belt: '#8a2c22' }], ['viking', { col: '#c8372c', horn: '#ffe2a0', trim: '#ffd24a' }]],
+    pip: [['tunic', { col: '#e8c14a', belt: '#8a2c22' }], ['winghelm', { col: '#a7adb0', trim: '#b8392c' }]],
     bo: [['vest', { col: '#4fa07a', trim: '#f4ead2' }], ['viking', { col: '#8a5cc0', horn: '#dff4ff', trim: '#f4ead2' }]],
   });
 

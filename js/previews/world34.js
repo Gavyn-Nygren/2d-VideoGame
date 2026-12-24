@@ -2,12 +2,41 @@
    and sits between its own BEGIN/END lines. */
 'use strict';
 
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a turning shield on dark oak), never Pip and Bo in the sky without a ship.
+// (The same as pw37Whole of World 37.)
+const pw34Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw34 && v.pw34.name === name ? v.pw34 : (v.pw34 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would ever be painted)
+    if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#5a4636'); g.addColorStop(1, '#33271f'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      PV.paced = false; v.game(() => NORSE.put('shield0', v.W / 2, v.H / 2, { s: 1.5, rot: now / 900 })); PV.paced = true;
+    }
+    c.restore();
+  } }));
+};
+
 // ----- BEGIN 34-1 Sea Serpent Chase -----
 // Down a wave and off the top of the next; the serpent comes up behind, gets an arrow in the gob, is hopped over - and then
 // comes from in front, a good deal bigger. The rest happens inside it.
 {
   const Z = 0.42, h = x => 318 - 40 * Math.sin(x / 105) - 7 * Math.sin(x / 41);   // (in the game's own pixels, like all of this)
-  definePreview('Sea Serpent Chase', {
+  pw34Whole('Sea Serpent Chase', {
     blurb: 'Surf the waves and fire arrows with a sea serpent on your tail. It is hungry, and it is not just any old serpent.',
     loop: 8.4, still: 2.45,
     draw(v, t) {
@@ -49,7 +78,7 @@
 // come down again on the moustache, which closes the loop.
 {
   const Z = 0.42, X = 381, Y = 318, K = 0.8;   // (762 x 428 of the game's own pixels; the moustache, how big the face is)
-  definePreview('Ice Fortress Raid', {
+  pw34Whole('Ice Fortress Raid', {
     blurb: 'Storm the frost giant’s fortress! Axes make steps, a shield stops the arrows, and a sneeze is as good as a ladder.',
     loop: 6, still: 2.1,
     draw(v, t) {
@@ -80,7 +109,7 @@
   const vik = (v, i, m, x, y, o = {}) => HALL.put(`v${i}-${m}`, x, y - (o.up || 0), Object.assign({ s: 0.98 }, o)), cook = (v, id, x, y, food, o = {}) => { v.hero(id, x, y, Object.assign({ s: 2.15, face: 1, shadow: false, hands: food.length ? [[-10, -31], [10, -31]] : [[-9, -14], [13, -20]], mood: 'happy' }, o)); food.forEach((k, i) => HALL.put('fd' + k, x + Math.sin(v.t * 6 + i * 0.8 + id) * (1 + i), y - 92 - i * 23, { s: 0.78, rot: i % 2 ? 0.1 : -0.08 })); };
   const shade = (c, x, y, r) => { c.fillStyle = 'rgba(38,10,20,0.32)'; c.beginPath(); c.ellipse(x, y, r, r * 0.27, 0, 0, 7); c.fill(); }, sing = (v, i, x, y, k = 0, s = 0.9) => vik(v, i, (v.t * 2.3 + k) % 2 < 1 ? 's0' : 's1', x, y, { s, up: Math.abs(Math.sin((v.t * 2.3 + k) * Math.PI)) * 11 });
   const floor = off => { for (let x = -(off % 640); x < 830; x += 640) HALL.put('floor', x, FY, { sy: 0.66 }); };
-  definePreview('Mead Hall Feast Brawl', {
+  pw34Whole('Mead Hall Feast Brawl', {
     blurb: 'Hungry Vikings fight! Throw food into their mouths until the whole hall sings. The last guest is very, very big.',
     loop: 10.4, still: 1.1,
     draw(v, t) {
@@ -129,7 +158,7 @@
     NORSE.ship(0, 0, Object.assign({ front: true }, O)); if (o.goose) NORSE.put('goose' + ((v.t * 9 | 0) & 1), -86, D(-86) - 62 + Math.sin(v.t * 21) * 5, { s: 0.95 });
     if (!o.goose) { c.translate(-84, D(-86) - 28); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.8)'; v.circle(0, 0, 24); c.stroke(); c.lineWidth = 7; c.strokeStyle = e > 0.88 ? RING : COL[id]; v.circle(0, 0, 24 + (1 - e) * 70); c.stroke(); } c.restore();
   };
-  definePreview('Longship Race', {
+  pw34Whole('Longship Race', {
     blurb: 'Beat the drum and your crew rows! Five seas to race across: a fjord, pack ice, a whirlpool, a storm and a serpent’s back.',
     loop: 8, still: 2.1,
     draw(v, t) {
