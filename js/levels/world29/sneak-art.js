@@ -242,5 +242,6 @@ const SNK = (() => {
 
   /* everything the level shows, for the painters in the background */
   A.album = () => { for (let n = 0; n < 19; n++) A.piece(n); for (let i = 0; i < 3; i++) { A.ray(i); A.bambooB(i); A.bambooF(i); A.plank(i); A.carp(i); A.paper(i); } for (let i = 0; i < 7; i++) A.shoji(i); for (const k of ['barrel', 'hay', 'pad', 'boat', 'koi', 'party', 'lampF', 'shelf', 'gong', 'ped', 'scroll', 'chest', 'stone', 'log', 'stalk', 'lean', 'grate', 'gateF', 'bollard', 'flag', 'pole', 'trestle']) A[k](); for (const k of [0, 1]) { A.banner(k); A.part(k); } };
+  Object.assign(A, { room, frieze });
   return A;
 })();
