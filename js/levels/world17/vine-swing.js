@@ -103,7 +103,7 @@ function vineSwing(q, v, inp, dt, tw, wind) {
   let acc = -(VINE.g / q.r) * Math.sin(q.a) - (0.1 + clamp((q.amp || 0) - 1.9, 0, 1) * 2.5) * q.w; if (dir) acc += Math.abs(q.w) < 0.12 || Math.sign(q.w) === dir ? dir * VINE.pump * clamp((top + 0.75) / 0.6, 0, 1) : dir * 2.2; if (wind) acc += wind / q.r * 0.5 * Math.cos(q.a);
   q.w += acc * dt; q.a += q.w * dt; if (Math.abs(q.a) > 2.5) { q.a = Math.sign(q.a) * 2.5; q.w *= -0.2; }
   const rest = vineRest(v); if (tw && tw.stretch) { q.rv += ((VINE.g * Math.cos(q.a) + q.w * q.w * q.r) * 0.9 - (q.r - rest * 0.82) * 62 - q.rv * 1.6) * dt; const was = q.r; q.r = clamp(q.r + q.rv * dt, 90, rest * 1.75); q.w *= Math.pow(was / q.r, 1.4); } else q.r += clamp(rest - q.r, -190 * dt, 150 * dt);
-  q.x = v.x + Math.sin(q.a) * q.r; q.y = v.y + Math.cos(q.a) * q.r; q.amp = Math.acos(clamp(top, -1, 1)); return q;
+  q.x = v.x + Math.sin(q.a) * q.r; q.y = v.y + Math.cos(q.a) * q.r; if (q.y < 160 && q.w * q.a > 0) q.w *= 1 - Math.min(1, dt * (160 - q.y) / 3); /* (up in the leaves it goes no higher) */ q.amp = Math.acos(clamp(top, -1, 1)); return q;
 }
 function vineOff(q, gold) { // the velocity of letting go
   const s = q.w * q.r * (VINE.whip + clamp((q.amp - 1.2) * 0.16, 0, 0.14)) * (gold ? 1.28 : 1), rv = (q.rv || 0) * 0.85; return { vx: Math.cos(q.a) * s + Math.sin(q.a) * rv, vy: -Math.sin(q.a) * s + Math.cos(q.a) * rv - 60 };
@@ -183,7 +183,7 @@ function vineTick(st, dt, live) {
     if (q.mode === 'fly' || q.mode === 'swing') for (const n of C.N) if (!n.off && Math.hypot(n.x - q.x, n.y - q.y - 14) < 38) { n.off = 1; st.stat.nana[k]++; Sfx.play('vineNana', 1 + q.nana * 0.12); FX.glint && FX.glint(n.x, n.y); fxAdd({ kind: 'star', x: n.x, y: n.y, vx: 0, vy: -60, life: 0.4, col: '#ffd447', size: 9, grav: 0 }); if (!q.gold && ++q.nana >= 5) { q.gold = true; Sfx.play('vineSkip', 1.2); FX.word('Gold whip ready!', q.x, q.y - 64, '#ffd447', 22); } }
     if (q.mode === 'fly') st.fly[k] = Math.max(st.fly[k], q.x - q.from); q.best = Math.max(q.best, q.x); if (q.mode === 'fly' && Math.hypot(q.vx, q.vy) > 560) { q.trail.push([q.x, q.y + 16]); if (q.trail.length > 16) q.trail.shift(); } else if (q.trail.length) q.trail.splice(0, 2);
     // far behind: a toucan brings you up to the race
-    if (live && lead - q.x > 1200 && q.mode !== 'taxi' && q.mode !== 'wet' && q.mode !== 'monkey') { const v = vineBehind(C, st.q[1 - k]); if (q.mode === 'swing') { q.v.a = q.a; } q.v = null; q.toss = null; q.mode = 'taxi'; q.t = 0; q.tx0 = q.x; q.ty0 = q.y; q.tx1 = v.x - 90; q.ty1 = v.y + v.len * 0.66; Sfx.play('vineToucan'); st.stat.taxi[k]++; }
+    if (live && lead - q.x > (q.mode === 'wet' ? 1350 : 1200) && q.mode !== 'taxi' && q.mode !== 'monkey') { if (q.mode === 'wet') vineSplash(st, q.x, 1); const v = vineBehind(C, st.q[1 - k]); if (q.mode === 'swing') { q.v.a = q.a; } q.v = null; q.toss = null; q.mode = 'taxi'; q.t = 0; q.tx0 = q.x; q.ty0 = q.y; q.tx1 = v.x - 90; q.ty1 = v.y + v.len * 0.66; Sfx.play('vineToucan'); st.stat.taxi[k]++; }
     q.nope = Math.max(0, (q.nope || 0) - dt); p.x = q.x - 11; p.y = q.y; p.vx = q.vx; p.vy = q.vy;
   });
   // two bodies, one sky (but who lets go of a shared vine doesn't bump into the one who stays on it)
@@ -201,7 +201,7 @@ function vineCam(st, snap) {
   // whatever the two do, neither of them leaves the picture. (Only the last leap, from the gold vine to the drum, can be wider than
   // the widest picture: then it stays with the one who leaps, so that nobody lands out of
   // sight, and closes in on the drum)
-  const [p, q] = st.q, r = Math.max(p.x, q.x) + 110, l = Math.max(Math.min(p.x, q.x) - 60, r - Math.min(W / 0.5, near + 170)), t = Math.max(0, Math.min(p.y, q.y) - 105), d = Math.max(p.y, q.y) + 60; Cam._z = Math.min(Cam._z, Math.max(0.5, Math.min(W / (r - l), H / (d - t)))); const vw = W / Cam._z / 2, vh = H / Cam._z / 2; Cam.cx = clamp(Cam.cx, Math.min(r - vw, l + vw), Math.max(r - vw, l + vw)); Cam.cy = clamp(Cam.cy, Math.min(d - vh, t + vh), Math.max(d - vh, t + vh));
+  const [p, q] = st.q, r = Math.max(p.x, q.x) + 110, l = Math.max(Math.min(p.x, q.x) - 60, r - Math.min(W / 0.5, near + 170)), t = Math.max(0, Math.min(p.y, q.y) - 105), d = Math.max(p.y + (p.mode === 'wet' ? 36 : 60), q.y + (q.mode === 'wet' ? 36 : 60)); Cam._z = Math.min(Cam._z, Math.max(0.5, Math.min(W / (r - l), H / (d - t)))); const vw = W / Cam._z / 2, vh = H / Cam._z / 2; Cam.cx = clamp(Cam.cx, Math.min(r - vw, l + vw), Math.max(r - vw, l + vw)); Cam.cy = d - vh > t + vh ? t + vh : clamp(Cam.cy, d - vh, t + vh); // (one up in the leaves, one in the river: rather the river's edge than a hero behind the score)
 }
 
 MODES.vine = {
@@ -239,6 +239,6 @@ function vineHud(st) {
   if (m.phase === 'live' || m.phase === 'end') { ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(x0 - 12, y - 7, w + 24, 14, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); for (const v of C0.main) { ctx.fillStyle = v.gold ? C.gold : 'rgba(255,255,255,0.6)'; circle(x0 + u(v.x) * w, y, v.gold ? 4 : 2.4); ctx.fill(); } text('⚑', x0 + w + 1, y - 3, 17, C.gold, 'center'); for (const q of st.q.slice().sort((p, q2) => p.x - q2.x)) { const x = x0 + u(q.x) * w; ctx.fillStyle = 'rgba(16,18,24,0.9)'; circle(x, y, 9.5); ctx.fill(); ctx.fillStyle = PCOL[q.k]; circle(x, y, 7.6); ctx.fill(); ctx.fillStyle = '#ffffff'; for (const d of [-2.6, 2.6]) { circle(x + d, y - 1, 2); ctx.fill(); } ctx.fillStyle = '#1c1420'; for (const d of [-2, 3.2]) { circle(x + d, y - 1, 1); ctx.fill(); } } }
   st.q.forEach((q, k) => { const X = k ? W - 118 : 18, Y = H - 30; if (m.phase !== 'live') return; ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(X - 6, Y - 13, 112, 26, 13); ctx.fill(); for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(X + 12 + i * 20, Y); ctx.globalAlpha = q.gold || i < q.nana ? 1 : 0.25; const s = q.gold ? 1 + 0.12 * Math.sin(G.clock * 9 + i) : 0.9; ctx.scale(s, s); PICKUP_ART.banana(ctx, 0); ctx.restore(); } });
   // the first round teaches it
-  if (m.phase === 'live' && st.n <= 2 && st.t - (st.t0 || 0) > 0.8) st.q.forEach((q, k) => { const lets = st.stat.lets[k]; if (lets > 4 || q.mode !== 'swing') return; const s = vineShare(st, q), at = s > 0 ? [q.x - Math.sin(q.a) * q.up, q.y - 14 - q.up] : s < 0 ? [q.x - 110, q.y + 62] : [q.x, q.y - 14]; // (two on one vine: over the upper one, beside the lower one)
-    if (q.amp < 0.75 && lets < 2) HUD.prompt(k, q.w >= 0 ? 'right' : 'left', 'Swing', { at }); else if (q.w > 0.5 && q.a > 0.35) HUD.prompt(k, 'hop', 'Let go!', { at }); });
+  if (m.phase === 'live' && st.t - (st.t0 || 0) > 0.8) st.q.forEach((q, k) => { const lets = st.stat.lets[k], idle = q.t > 4; if (q.mode !== 'swing' || (lets > 4 || st.n > 2) && !idle) return; const s = vineShare(st, q), at = s > 0 ? [q.x - Math.sin(q.a) * q.up, q.y - 14 - q.up] : s < 0 ? [q.x - 110, q.y + 62] : [q.x, q.y - 14]; // (two on one vine: over the upper one, beside the lower one)
+    if (q.amp < 0.75 && (lets < 2 || idle)) HUD.prompt(k, q.w >= 0 ? 'right' : 'left', 'Swing', { at }); else if (q.w > 0.5 && q.a > 0.35) HUD.prompt(k, 'hop', 'Let go!', { at }); });
 }

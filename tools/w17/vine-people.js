@@ -6,7 +6,7 @@
 // Usage: node tools/w17/vine-people.js [--styles=good,late] [--human-is=0,1] [--seeds=1] [--skill=normal] [--max=600] [--draw=0.5] [--twist=monkey] [--log=T0:T1:EVERY]
 // Prints the score, how long the match took, what each did, and every fault: a hero that left the picture
 // (but for the one who is left behind by the other's last leap) or went behind the words at the top,
-// got no further for 12 s, a number that is not a number, a round without an end, an error (the level is also drawn every --draw seconds).
+// got no further for 12 s (easy: 20 s), a number that is not a number, a round without an end, an error (the level is also drawn every --draw seconds).
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -49,18 +49,18 @@ const skill = opt('skill', 'normal'), maxT = +opt('max', 600), draw = +opt('draw
         return wild || o;
       };
       delete G.results[i]; P.loadLevel(i); G.introT = 0;
-      const trace = [], faults = [], say = m => { if (faults.length < 12) faults.push(m); }, far = [0, 0], since = [0, 0], out = [0, 0], high = [0, 0], rounds = [], was = [0, 0], modeT = [0, 0], modeX = [0, 0], mode = ['', '']; let n = 0, live = 0, lead = 0, last = 0, phase = '';
+      const slow = skill === 'easy' ? 20 : 12, trace = [], faults = [], say = m => { if (faults.length < 12) faults.push(m); }, far = [0, 0], since = [0, 0], out = [0, 0], high = [0, 0], rounds = [], was = [0, 0], modeT = [0, 0], modeX = [0, 0], mode = ['', ''], boing = [0, 0]; let n = 0, live = 0, lead = 0, last = 0, phase = '';
       for (; n < maxT / DT && G.mode === 'play'; n++) {
         P.step(DT); const now = n * DT, st = G.mst, m = G.match; if (!st.q) continue;
         if (m.phase !== phase) { phase = m.phase; if (phase === 'live') { live = 0; far.fill(0); since.fill(now); } if (phase === 'end') rounds.push(`${st.twist} ${live.toFixed(0)}s ${['Pip', 'Bo'][m.end.winner] || JSON.stringify(m.end.winner)}`); }
         if (phase === 'live') { live += DT; if (live > 150) { say(`${now.toFixed(0)} s: round ${st.n} has no end`); break; } }
         st.q.forEach((q, k) => {
           if (![q.x, q.y, q.vx, q.vy, q.a, q.w, q.r].every(Number.isFinite)) { say(`${now.toFixed(1)} s: ${k} not a number in ${q.mode}`); return; }
-          if (q.mode !== mode[k]) { mode[k] = q.mode; modeT[k] = 0; modeX[k] = q.x; } modeT[k] += DT; if (modeT[k] > 4 && Math.abs(q.x - modeX[k]) < 600 && !['swing', 'land'].includes(q.mode) && phase === 'live') { say(`${now.toFixed(1)} s: ${k} ${q.mode} for 4 s at ${q.x | 0},${q.y | 0}`); modeT[k] = -99; }
+          if (q.mode !== mode[k] || st.stat.boing[k] !== boing[k]) { boing[k] = st.stat.boing[k]; mode[k] = q.mode; modeT[k] = 0; modeX[k] = q.x; } modeT[k] += DT; if (modeT[k] > 4 && Math.abs(q.x - modeX[k]) < 600 && !['swing', 'land'].includes(q.mode) && phase === 'live') { say(`${now.toFixed(1)} s: ${k} ${q.mode} for 4 s at ${q.x | 0},${q.y | 0}`); modeT[k] = -99; }
           const X = Cam.sx(q.x), Y = Cam.sy(q.y + 14), o = st.q[1 - k], leap = o.x > st.C.gold.x + 200 && o.x > q.x, off = !leap && X < 14 || X > 946 || Y < 10 || Y > 535, hud = Y < 58 && X > 300 && X < 660; if (phase !== 'live') return;
           out[k] = off ? out[k] + DT : 0; if (out[k] > 0.25) { say(`${now.toFixed(1)} s: ${k} out of the picture (${X | 0},${Y | 0}) ${q.mode}`); out[k] = -5; }
           high[k] = hud ? high[k] + DT : 0; if (high[k] > 0.5) { say(`${now.toFixed(1)} s: ${k} behind the score (${X | 0},${Y | 0}) ${q.mode}`); high[k] = -5; }
-          if (q.x > far[k] + 60) { far[k] = q.x; since[k] = now; } if (now - since[k] > 12 && k !== hid) { say(`${now.toFixed(1)} s: the computer got no further for 12 s at ${q.x | 0},${q.y | 0} ${q.mode}`); since[k] = now; }
+          if (q.x > far[k] + 60) { far[k] = q.x; since[k] = now; } if (now - since[k] > slow && k !== hid) { say(`${now.toFixed(1)} s: the computer got no further for ${slow} s at ${q.x | 0},${q.y | 0} ${q.mode}`); since[k] = now; }
         });
         if (now >= log[0] && now <= log[1] && n % Math.round(log[2] / DT) === 0) trace.push(now.toFixed(2) + ' ' + phase + ' zoom ' + Cam.z.toFixed(2) + st.q.map((q, k) => ` | ${q.mode} ${q.x | 0},${q.y | 0} v ${q.vx | 0},${q.vy | 0} on screen ${Cam.sx(q.x) | 0}${q.toss ? ' toss' : ''}`).join(''));
         if (draw && now - last >= draw) { last = now; window.__play = false; P.render(DT); window.__play = true; if (n % 240 < 60) await new Promise(q => setTimeout(q, 0)); }
