@@ -27,6 +27,7 @@ Object.assign(FARM, {
   PUFF: {
     spray: { deep: '#3f7480', mid: '#7fb0b2', lite: '#cfe0d8', foam: '#f6f4e6', line: '#2a4c56' }, steam: { deep: '#9a938c', mid: '#c8c0b4', lite: '#e8e0d0', foam: '#fbf5e6', line: '#5c5450', dry: true }, dust: { deep: '#8f7050', mid: '#bd9c70', lite: '#dfc698', foam: '#efdfba', line: '#6b5038', dry: true },
     soot: { deep: '#2f282c', mid: '#574c4c', lite: '#7d6f69', foam: '#a2948a', line: '#1c1518', dry: true }, mud: { deep: '#46301f', mid: '#6b4a30', lite: '#8c6644', foam: '#b08a62', line: '#2c1c14' },
+    cream: { deep: '#c9b48e', mid: '#e6d8b8', lite: '#f4ead2', foam: '#fffaf0', line: '#7a6448' }, berry: { deep: '#561020', mid: '#8a1c30', lite: '#b43c4a', foam: '#d4686e', line: '#30080f' },
   }, _puff: new Map(), _nth: 0,
   puffKind(col) {
     let k = this._puff.get(col); if (k !== undefined) return k; const m = /rgba?\(([^)]+)\)/.exec(col), [r, g, b, a = 1] = m ? m[1].split(',').map(Number) : hexRgb(col) || [255, 255, 255], hi = Math.max(r, g, b), lo = Math.min(r, g, b), L = (r * 3 + g * 5 + b) / 2295, S = hi ? (hi - lo) / hi : 0;
@@ -37,10 +38,11 @@ Object.assign(FARM, {
     const w = ctx; ctx = Quill.raw(ctx); try { QWater.foam(q.x, q.y, z * (0.72 + 0.28 * Math.min(1, u * 3)), i, k[0], k[1], i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); } finally { ctx = w; }
   },
   puffs() { for (const k in this.PUFF) for (let i = 0; i < 6; i++) QWater.foam(0, 0, 20, i, this.PUFF[k], 0); },
-  // something big falls into water or mud (k: 1 a hop, 6 a whole wagon): a crown that shoots up at the rim and falls back, rings that spread
+  // something big falls into water or mud (k: 0.4 a foot, 1 a hop, 6 a whole wagon): a crown that shoots up at the rim and falls back, rings that spread
   splash(x, y, k = 2, kind = 'spray') {
     const q = Math.sqrt(k), w = 17 * q, col = this.PUFF[kind].foam, R = (a, b) => a + Math.random() * (b - a), lump = (X, vx, vy, size, life) => fxAdd({ kind: 'soft', foam: kind, x: X, y, vx, vy, life, col, size, grow: size * 0.35, grav: 900 });
     for (let i = 0; i < 15 * k; i++) { const a = R(-0.8, 0.8), v = R(130, 330) * q; fxAdd({ kind: 'drop', x: x + R(-0.8, 0.8) * w, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, life: R(0.4, 0.8), col, size: R(1.6, 3.8), grav: 1100 }); }
+    if (k < 0.6) { if (Math.random() < 0.5) lump(x, R(-30, 30), -R(60, 130), R(3, 6), R(0.22, 0.36)); return; }
     for (let i = 0, n = Math.round(3 + 3.4 * q); i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, up = R(0.75, 1.1) * (140 + 96 * q); lump(x + u * w, u * 46 * q, -up * (0.72 + 0.28 * Math.abs(u)), R(5, 9) + 3 * q, R(0.46, 0.62) + 0.05 * q); if (i % 2) lump(x + u * w * 0.7, u * 30 * q, -up * 0.5, R(7, 10) + 4 * q, R(0.4, 0.56) + 0.05 * q); }
     for (const [r, l] of [[34, 0.55], [52, 0.85]]) fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: l, col, size: r * q * 1.3, width: 3, grav: 0, flat: 0.22 });
   },
