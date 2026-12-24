@@ -580,6 +580,15 @@
     draw() { const st = G.mst; if (!st.levers) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.levers) drawTop(st); },
     motes() { K.motes(); },
+    pictures() {
+      K.pictures((look, k, st) => {
+        const L0 = st.levers[0], end = st.len + 100 - W, haz = x => [0, 1, 2].map(i => ({ kind: 'crate', x: x + 200 + i * 220, w: S.crateW, h: S.crateH, look: i, hit: false })).concat({ kind: 'pipe', x: x + 500, w: S.pipeW, hit: false });
+        for (let i = 0; i < 46; i++) look({ dist: k * 700 + i * 420, clock: i * 1.37, octo: k === 1 ? i / 20 : 0, haz: i < 4 ? haz(0) : [], hung: { x: 300 + i * 40, down: i % 2 > 0 } });
+        look({ x: [0, end, 400] }); look({ x: 0, dents: [{ x: 300, s: 0.3 }], beam: { x: 400, L: L0, state: 'warn', t: 0.5, y: 60 } }); look({ beam: { x: 400, L: L0, state: 'held', t: 1, y: 0 }, flying: { x: 300, y: 200, vx: 0, vy: 0, r: 0, t: 0.1 }, gold: 2, levers: st.levers.map((l, i) => Object.assign({}, l, { done: true, p: 1, flash: 0.5, burnt: i === 0 })) });
+        if (k === 2) for (let i = 0; i < 6; i++) look({ x: end + 200, state: 'leap', lt: 1.2 + i * 0.4, up: 40 + i * 50, dist: 9000 + i * 500, clock: i });
+        if (k === 3) { look({ x: nose(st) - W * 0.42, state: 'push', lt: 2, left: 300 }); look({ x: nose(st) - W * 0.42, state: 'end', lt: 2, endT: 1, left: 40, gull: 1 }); look({ x: nose(st) - W * 0.42, state: 'end', lt: 2, endT: 0.4, left: 40, gull: 0.5 }); }
+      });
+    },
     hud() { const st = G.mst; if (st.levers) hud(st); },
     printPage() { if (G.mst.levers) { K.page(); K.book.grab(); } },
     stats() {
@@ -599,7 +608,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.subway = {
-    name: 'Runaway Subway', world: 31, kind: 'team', loadScene: 'w32dusk', mode: 'subway', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Runaway Subway 2',
+    name: 'Runaway Subway', world: 31, kind: 'team', loadScene: 'w32dusk', painted: true, mode: 'subway', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Runaway Subway 2',
     jobs: {
       speedster: { title: 'Speedster', act: 'pull', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Hold pull at each red brake lever.', 'Jump over the junk.'] },

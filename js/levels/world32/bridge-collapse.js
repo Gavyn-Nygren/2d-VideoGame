@@ -677,6 +677,16 @@
     draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
     motes() { K.motes(); },
+    pictures() {
+      K.pictures((look, k, st) => {
+        const end = st.c.endX + 360 - W, T = st.run[st.lift], b = st.bus, crack = n => ({ c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { t: n * 0.6 }) : s)) }) });
+        for (let i = 0; i < 34; i++) look({ clock: i * 2.3, cam: { x: i * 260 % Math.max(1, end) } }); for (let n = 0; n < 5; n++) look({ x: [0, end, 500], ...crack(n) }); look({ x: [0, end, 500], c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { gone: true, fall: 1 }) : s)) }) });
+        look({ x: 0, bus: Object.assign({}, b, { x: 300, held: true, y: GY - 60 }) }); look({ x: 0, joy: 1, lumps: [0.2, 0.6, 0.9].map((q, i) => ({ x: 200 + i * 90, y: 300, r: 0, q })), bus: Object.assign({}, b, { x: 420 }) });
+        if (!st.edge) return; const sl = o => Object.assign({ ph: 'set', t: 0.8, pull: 0, tight: false, px: st.edge - 44, tx0: T.x, yx0: T.x, bx0: b.x, oy: 0, vy: 0 }, o), at = st.edge - W * 0.56;
+        look({ x: at, state: 'sling', sl: sl({}) }); look({ x: at, state: 'sling', sl: sl({ ph: 'aim', pull: 0.5, tight: true }) }); for (let i = 0; i < 8; i++) look({ x: st.edge + i * 300, state: 'sling', sl: sl({ ph: 'fly', t: i * 0.3, land: st.edge + 2100 }), bus: Object.assign({}, b, { x: st.edge + 400 + i * 300, y: 200, held: false, rot: 0.1 }) });
+        for (let i = 0; i < 3; i++) look({ x: st.edge + 1500 + i * 300, state: 'end', endT: 1 + i, sl: sl({ ph: 'fly', t: 9, land: st.edge + 2100 }), bus: Object.assign({}, b, { x: st.edge + 2100 }) });
+      });
+    },
     hud() { const st = G.mst; if (st.c) hud(st); },
     printPage() { if (G.mst.c) { K.page(); K.book.grab(); } },
     stats() {
@@ -697,7 +707,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.bridge = {
-    name: 'Bridge Collapse', world: 31, kind: 'team', loadScene: 'w32noon', mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Bridge Collapse 2',
+    name: 'Bridge Collapse', world: 31, kind: 'team', loadScene: 'w32noon', painted: true, mode: 'bridge', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Bridge Collapse 2',
     jobs: {
       stretchy: { title: 'Stretchy hero', act: 'stretch', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Hold stretch at a gap to become a bridge.', 'Hold stretch under a live wire to keep it aside.'] },

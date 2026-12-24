@@ -76,6 +76,7 @@
   }
 
   R.card = (m, st) => {
+    if (Quill.scouting) { for (const k of [0, 1, 2]) bill(k); for (const k of [0, 1, 2, 3]) flash(k); flash(0, 1.35); } // (for the painters in the background)
     if (m.phase === 'ready' || m.phase === 'count') names(st);
     const z = hudBig() ? 1.12 : 1, subs = matchSubtitles(null), narr = st.ar ? st.ar.narr : '';
     if (m.phase === 'ready') {

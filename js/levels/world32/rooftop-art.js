@@ -31,7 +31,7 @@
     const put1 = (c, x, y, z) => { ctx.save(); ctx.font = COMIC.disp(z); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; if (on) { ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.strokeStyle = rgba(c2, 0.2); ctx.lineWidth = z * 0.36; ctx.strokeText(c, x, y); ctx.restore(); } ctx.fillStyle = on ? c2 : '#3c405c'; ctx.fillText(c, x, y); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.strokeText(c, x, y); if (on) { ctx.fillStyle = 'rgba(255,255,246,0.75)'; ctx.beginPath(); ctx.rect(x - w, y - z * 0.34, w * 2, z * 0.17); ctx.clip(); ctx.fillText(c, x, y); } ctx.restore(); };
     if (vert) { const n = Math.min(s.length, 5), d = (q - 26) / n; for (let k = 0; k < n; k++) put1(s[k], w / 2, 14 + d * (k + 0.5), Math.min(d * 1.02, w * 0.62)); } else put1(s, w / 2, q / 2 + 1, Math.min(q * 0.58, (w - 26) / (s.length * 0.5)));
   };
-  R.neon = (x, y, w, q, i, t, vert) => { const col = NEON[mod(i, 5)], c2 = NEON[mod(i + 1, 5)], on = Math.sin(t * 7 + i * 5) > -0.93, word = WORDS[mod(i * 3 + 1, 8)]; put('neon' + mod(i, 40) + w + '|' + q + vert + on, x, y, [-w * 0.6 - 10, -q * 0.6 - 10, w * 1.6 + 10, q * 1.6 + 10], () => board(w, q, col, c2, word, vert, on), 1.4); };
+  R.neon = (x, y, w, q, i, t, vert) => { const col = NEON[mod(i, 5)], c2 = NEON[mod(i + 1, 5)], lit = Math.sin(t * 7 + i * 5) > -0.93, word = WORDS[mod(i * 3 + 1, 8)]; for (const on of Quill.scouting ? [true, false] : [lit]) put('neon' + mod(i, 40) + w + '|' + q + vert + on, x, y, [-w * 0.6 - 10, -q * 0.6 - 10, w * 1.6 + 10, q * 1.6 + 10], () => board(w, q, col, c2, word, vert, on), 1.4); };
 
   /* ---------- the skies ---------- */
   const SKY = [

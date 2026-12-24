@@ -64,7 +64,7 @@ const Loading = {
     while (go && performance.now() < end) go = this.hide(() => this.run()) && age < this.MAX - 700;
     if (!go) this.open3();
   },
-  painters() { return Painters.can && !Painters.broken && !!LEVELS[this.i].drawn; },
+  painters() { return Painters.can && !Painters.broken && !!(LEVELS[this.i].drawn || LEVELS[this.i].painted); },
   held() { return !!this.scene || Painters.busy(true) || this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
   // an eighth of a second of the level, and a look at it. False: nothing more to find
   run() {

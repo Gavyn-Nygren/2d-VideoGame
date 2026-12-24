@@ -356,6 +356,19 @@
     hud() { const st = G.mst; if (st.f && G.match) hud(st); },
     matchCard() { if (G.mst.f) Art.card(G.match, G.mst); },
     motes() { K.motes(); },
+    // every arena for the painters in the background (js/painters.js), one after the other: they paint the next one while a round is on
+    pictureRoom() { const st = G.mst; return st && st.round ? st.round - 1 : 0; },
+    pictures() {
+      const st = G.mst, was = G.mode, M = G.match || {}, phase = M.phase; Backdrop.get(Loading.scenery(G.level.def));
+      const look = o => { const keep = Object.assign({}, st); Object.assign(st, o); Lens.cut(1, W / 2, H / 2); for (const h of ['draw', 'drawTop', 'hud', 'matchCard']) { ctx.save(); try { this[h](); } catch (e) { console.warn('painter: 32-4, ' + h + ': ' + e.message); } ctx.restore(); } for (const q in st) if (!(q in keep)) delete st[q]; Object.assign(st, keep); };
+      for (let n = 1; n <= ARENAS.length; n++) {
+        this.resetRound(n, { wins: [0, 0] }); G.mode = 'play'; const kinds = Object.keys(POWERS), hz = o => Object.assign({ kind: st.ar.hz, warn: 0, t: 0.6, dir: 1, hit: [false, false], x: W / 2, y: 300, px: W / 2, py: PO.ballTop, a: 0 }, o);
+        for (const ph of ['ready', 'count', 'live']) { M.phase = ph; for (let i = 0; i < (ph === 'live' ? 40 : 2); i++) look({ wt: i * 1.7, t: i * 1.7, joyT: i % 2 }); }
+        for (const kind of kinds) for (const landed of [true, false]) look({ orb: { kind, x: 300, y: 300, on: null, floor: 440, t: 1, lt: 0, landed }, f: st.f.map(F => Object.assign({}, F, { pow: kind, shield: 1, block: landed, punch: landed ? -1 : PO.windT + 0.01 })) });
+        if (st.ar.hz) { look({ hz: hz({ warn: 0.5 }) }); look({ hz: hz({}) }); }
+      }
+      M.phase = phase; G.mode = was; this.resetRound(1, { wins: [0, 0] });
+    },
     printPage() { const st = G.mst; if (!st.f) return; K.page(); if (st.res && st.resT > 1.5 && st.shotOf !== st.round) { st.shotOf = st.round; const c = st.shot || (st.shot = document.createElement('canvas')); c.width = 960; c.height = 540; c.getContext('2d').drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, 960, 540); } },
     stats() {
       const st = G.mst, s = st.stat;
@@ -507,7 +520,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.punchout = {
-    name: 'Power Punch Showdown', world: 31, kind: 'versus', loadScene: 'w32dusk', mode: 'punchout', ownStep: true, ownPills: true, ownMatchHUD: true,
+    name: 'Power Punch Showdown', world: 31, kind: 'versus', loadScene: 'w32dusk', painted: true, mode: 'punchout', ownStep: true, ownPills: true, ownMatchHUD: true,
     match: { bestOf: 5, roundTime: PO.roundTime },
     act: { label: 'punch' },
     tagLift: 30,

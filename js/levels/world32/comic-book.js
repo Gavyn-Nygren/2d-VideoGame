@@ -56,6 +56,23 @@
       else page(t < 1.1 ? mix(a, m, clamp(t / 0.8, 0, 1)) : mix(m, b, clamp((t - 1.3) / (TURN - 1.35), 0, 1)), clamp((t - 0.75) / 0.5, 0, 1), 0);
     },
   };
+  /* Every picture of a level for the painters in the background (js/painters.js), who go through this once without painting:
+       pictures() { K.pictures((look, k, st) => { look({ ...a moment's state }) }) }
+     It opens room after room; look(o) sets those fields of the level's state, looks (draw, drawTop, hud) and puts them back.
+     hero: the two of them get these fields. x: where the camera stands in the level, or a list [from, to, step] */
+  K.pictures = moments => {
+    Backdrop.get(Loading.scenery(G.level.def)); const n = rooms().length, was = G.mode;
+    for (let k = 0; k < n; k++) {
+      if (k) nextRoom(); const st = G.mst; page(whole(n), 0, 0); K.pageArt.brush(0, 0, 0);
+      const look = ({ x, hero, ...o } = {}) => {
+        const keep = Object.assign({}, st), cam = st.cam && st.cam.x, run = st.run && st.run.map(r => Object.assign({}, r)); Object.assign(st, o); if (hero) st.run.forEach(r => Object.assign(r, hero)); G.mode = 'play';
+        const xs = Array.isArray(x) ? Array.from({ length: Math.ceil((x[1] - x[0]) / x[2]) + 1 }, (_, i) => x[0] + i * x[2]) : [x === undefined ? cam : x], dx = xs[0] - cam;
+        xs.forEach((X, i) => { if (st.cam) st.cam.x = X; if (i || dx) st.clock += 1.37; Lens.cut(1, W / 2, H / 2); for (const h of ['draw', 'drawTop', 'hud']) { ctx.save(); try { G.lmode[h](); } catch (e) { console.warn('painter: ' + LEVELS[G.levelIndex].name + ', ' + h + ': ' + e.message); } ctx.restore(); } });
+        G.mode = was; for (const q in st) if (!(q in keep)) delete st[q]; Object.assign(st, keep); if (st.cam) st.cam.x = cam; if (run) st.run.forEach((r, i) => Object.assign(r, run[i]));
+      };
+      moments(look, k, st);
+    }
+  };
   // the page through the camera v; ink 0..1: how far the panel we go to is coloured in; fin 0..1: THE END
   function page(v, ink, fin) {
     const n = B.n, ph = pageH(n), def = LEVELS[G.levelIndex], rs = rooms(), t = G.clock, A = K.pageArt, all = rs.map((_, k) => spot(k));

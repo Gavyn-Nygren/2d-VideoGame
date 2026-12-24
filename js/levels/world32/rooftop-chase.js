@@ -725,6 +725,14 @@
     draw() { const st = G.mst; if (!st.c) return; draw(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (st.c) drawTop(st); },
     motes() { K.motes(); },
+    pictures() {
+      K.pictures((look, k, st) => {
+        const end = st.c.endX + 420 - W, g = st.c.gaps.find(q => q.wide), Wb = st.run[st.web], air = o => Object.assign({ ph: 'show', t: 1, tall: 58, x: end + 500, y: 120, ex: end + 400, wx0: Wb.x, gx0: Wb.x, pull: 0, lw: 0, lt: 2.6, n: 0, alarm: 0, th: 0.2, got: 0, clean: true }, o);
+        for (let i = 0; i < 40; i++) look({ clock: i * 2.3, cam: { x: i * 230 % Math.max(1, end), y: 0 }, pipes: [{ x: 300, y: 300, a: 0, col: i % 4 }] }); look({ x: [0, end, 400] });
+        for (let i = 0; i < 6; i++) look({ x: 0, clock: i * 0.11, thief: Object.assign({}, st.thief, { x: 500, vx: i % 2 ? 100 : 0, vy: i > 3 ? 1 : 0 }) }); if (g) look({ x: g.ax - 300, swing: { g, state: 'ready', t: 1 }, hero: { x: g.a - 60 } });
+        if (st.last) for (const ph of ['show', 'grab', 'ride', 'end']) for (const t of [0.2, 0.6, 1.2, 3]) look({ x: end + (ph === 'ride' ? 700 : 0), clock: t * 9, state: 'air', air: air({ ph, t, lw: ph === 'ride' ? 1 : 0, x: end + 500 + (ph === 'ride' ? 700 : 0) }) });
+      });
+    },
     hud() { const st = G.mst; if (st.c) hud(st); },
     printPage() { if (G.mst.c) { K.page(); K.book.grab(); } },
     stats() {
@@ -743,7 +751,7 @@
 
   /* ---------- the level ---------- */
   HEROCITY.defs.roofchase = {
-    name: 'Rooftop Chase', world: 31, kind: 'team', loadScene: 'w32night', mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Rooftop Chase 2',
+    name: 'Rooftop Chase', world: 31, kind: 'team', loadScene: 'w32night', painted: true, mode: 'roofchase', ownStep: true, ownHUD: true, ownPills: true, noFalls: true, roomWord: 'Part', recordName: 'Rooftop Chase 2',
     jobs: {
       web: { title: 'Web-slinger', act: 'web', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['At a wide gap, web shoots a line; web again lets go.'] },
