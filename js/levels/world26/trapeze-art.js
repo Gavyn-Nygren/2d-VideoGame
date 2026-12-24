@@ -147,6 +147,8 @@ Object.assign(MODES.trapeze, {
     const a0 = front ? 1.5708 : -1.5708; for (let i = 0; i <= 13; i++) { const a = a0 + i / 13 * 3.1416; RING.flame(c, h.x + Math.cos(a) * rx, h.y + Math.sin(a) * ry + 3, (0.42 + 0.14 * Math.sin(i * 1.9) + k * 0.4) * 1.05, i + h.i * 5); }
   }); if (front) { Lumen.lamp(h.x, h.y, 210, '#ff9a3c', 0.9 + 0.1 * Math.sin(G.clock * 13)); Lumen.warp(h.x - 40, h.y - h.r - 46, 80, 70, 1, 'heat'); } },
   // the whole company comes out for the bow
+  // the pictures that a painter in the background can't see from the start (js/painters.js): the whole company takes its bow
+  pictures() { RING.tour(this, (add, w) => { add(() => RING.sky('w26top')); for (let k = 0; k < 9; k++) add(look => { Object.assign(G.mst, { crown: 3, bow: 0 }); look(3870 - w / 2, TZ.floor - 400, k); }); }); },
   company(st) {
     const k = clamp((st.crown - 1.2) / 1.6, 0, 1), t = G.clock, F = TZ.floor; if (!k || !Cam.see(3870, F, 700)) return; const e = 1 - Math.pow(1 - k, 2);
     Quill.bare(() => { const c = ctx; c.save(); c.translate(4800 - 560 * e, F); P26.elephant(c, t, { trunk: 0.8 + 0.2 * Math.sin(t * 4), walk: k < 1 ? t * 6 : 0 }); c.restore();

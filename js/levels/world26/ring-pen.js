@@ -93,6 +93,25 @@ const RING = {
     ring(r, r * 0.9, '#544e50'); ring(r * 0.91, r * 0.78, col); Quill.form(c, this.ell(x, y, r * 0.2), this.lt(col, 0.12), { w: clamp(r * 0.04, 0.8, 1.6) }); this.knob(c, x, y, r * 0.1);
   },
 
+  // ---------- what only shows later
+  // for a level's pictures() hook (js/painters.js): list(add, w, h) adds jobs. A job may put everything in G.mst where it likes, and
+  // look(x, y, k, o) goes through the picture (w x h px) whose top left corner is (x, y), with every thing of the course in state k
+  // (and with what o says, if it has such a thing at all).
+  // After every job the level is as it was. A painter in the background does them all at once; when the page has to paint for
+  // itself (the game opened from a file) it does one after the other, a little in every frame, so that nothing halts.
+  tour(M, list) {
+    const w = W / Cam.cfg.min, h = H / Cam.cfg.min; let q = this._tour; if (!q || q.level !== G.level || q.M !== M) { q = this._tour = { level: G.level, M, at: 0, jobs: [] }; list(f => q.jobs.push(f), w, h); }
+    if (Painters.on) { for (const f of q.jobs) this.job(M, f, w); return; }
+    if (q.at >= q.jobs.length) return; const n = Quill._wait; this.job(M, q.jobs[q.at], w); if (Quill._wait === n) q.at++; if (q.at < q.jobs.length) Quill.waits();
+  },
+  job(M, f, w) {
+    const st = G.mst, T = st.c && st.c.T || [], keep = Object.assign({}, st), parts = ['D', 'W', 'K', 'P', 'T'].filter(k => st[k] && typeof st[k] === 'object' && !Array.isArray(st[k])).map(k => [st[k], Object.assign({}, st[k])]), items = T.map(q => [q, Object.assign({}, q)]), men = G.players.map(p => [p, Object.assign({}, p)]), was = [Cam.x, Cam.y, Cam.z, G.clock], fw = P26.fw, back = ([q, o]) => { for (const k in q) if (!(k in o)) delete q[k]; Object.assign(q, o); };
+    try { f((x, y, k = 0, o) => { for (const q of T) if (q.x > x - 700 && q.x < x + w + 700) { q.st = k; q.t = 0.15 + k * 0.45; if (o) for (const n in o) if (n in q) q[n] = o[n]; } G.clock = 40 + k * 0.37 + x * 0.001; Object.assign(Cam, { x, y, z: Cam.cfg.min }); if (M.backdrop) M.backdrop(); M.back(); M.draw(); M.drawTop(); }); }
+    finally { parts.forEach(back); items.forEach(back); men.forEach(back); back([st, keep]); [Cam.x, Cam.y, Cam.z, G.clock] = was; P26.fw = fw; }
+  },
+  // a sky with everything that flies or drifts through it
+  sky(name) { const S = Backdrop.def(name), at = (x, y) => ({ x, y, s: 1, on: true }), ch = P26.cheer; P26.cheer = 1; Backdrop.draw(name); for (let j = 0; j < 40; j++) { const t = j * 0.37; if (S.liveSky) S.liveSky(t); if (S.live) S.layers.forEach((L, k) => S.live(t, k, at)); } P26.cheer = ch; },
+
   // ---------- the audience
   // painted once for every sheet it is needed on, then copied: there are hundreds of them
   _cast: new WeakMap(),

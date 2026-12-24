@@ -281,17 +281,20 @@ Object.assign(MODES.stiltrace, {
   // each course is painted while the one before it is run (pictureRoom)
   pictureRoom() { const st = G.mst; return st && st.n ? (st.n - 1) % SR_STAGES.length : 0; },
   pictures() {
-    const st = G.mst, keep = Object.assign({}, st), was = [Cam.x, Cam.y, Cam.z, G.clock], z = Cam.cfg.min, w = W / z, h = H / z, all = () => { this.back(); this.draw(); this.drawTop(); }, at = (x, y) => ({ x, y, s: 1, on: true });
-    for (let i = 0; i < SR_STAGES.length; i++) {
-      const c = srStage(i), S = Backdrop.def(c.S.scene); Object.assign(st, { c, n: i + 1, R: [0, 1].map(srRacer), over: 0, winner: undefined, w: { t: 3, gust: 0.5, blow: 0.6, on: 1, next: 9 }, bolt: 0, go: 1, front: 0 }); for (const D of st.R) { D.y = srG(c, D.x) - D.h; D.up = SR.base - D.y; } this.feet(st, 0); Cam.z = z; this.backdrop();
-      for (let j = 0; j < 40; j++) { const t = j * 0.37; if (S.liveSky) S.liveSky(t); if (S.live) S.layers.forEach((L, k) => S.live(t, k, at)); }
-      const set = k => { for (const q of c.T) { if (q.type === 'hoop') { q.st = k; q.t = k * 0.4; } if (q.type === 'fly') { q.t = 1; q.x = q.x0; } if (q.type === 'pole') q.t = [0, 0.3, 0.8][k]; if (q.type === 'cake') q.got = k; if (q.kind === 'croc' || q.kind === 'hippo') q.up = 60; } };
-      for (let x = -200; x < c.len + 900; x += w * 0.8) for (let k = 0; k < 3; k++) { set(k); Cam.x = x; Cam.y = srG(c, clamp(x + w / 2, 0, c.end)) - h * 0.7; G.clock = 40 + k * 0.21 + x * 0.001; all(); }
-      for (let k = 0; k < 8; k++) { G.clock = 60 + k * 0.127; st.over = k & 1; st.winner = k & 1 ? 0 : undefined; for (const x of [0, c.len - w / 2]) { Cam.x = x; Cam.y = srG(c, clamp(x + w / 2, 0, c.end)) - h * 0.7; all(); } }
-      if (!i) for (const o of [{ m: 'tow' }, { m: 'fall', t: 1, a: 0.8 }, { m: 'up', t: 0.2 }, { sw: 0.2, face: 1 }, { push: 1 }]) { for (const D of st.R) Object.assign(D, { m: 'run', sw: 0, push: 0, a: 0, t: 0 }, o); Cam.x = 0; this.top2(); }
-      if (c.S.gust) this.windSign(st, 1);
-    }
-    for (const k in st) if (!(k in keep)) delete st[k]; Object.assign(st, keep); [Cam.x, Cam.y, Cam.z, G.clock] = was;
+    RING.tour(this, (add, w, h) => {
+      for (let i = 0; i < SR_STAGES.length; i++) {
+        const c = srStage(i), top = x => srG(c, clamp(x + w / 2, 0, c.end)) - h * 0.7, all = (x, y, clock) => { Object.assign(Cam, { x, y, z: Cam.cfg.min }); G.clock = clock; this.back(); this.draw(); this.drawTop(); };
+        const here = o => { const st = G.mst; Object.assign(st, { c, n: i + 1, R: [0, 1].map(srRacer), over: 0, winner: undefined, w: { t: 3, gust: 0.5, blow: 0.6, on: 1, next: 9 }, bolt: 0, go: 1, front: 0 }, o); for (const D of st.R) { D.y = srG(c, D.x) - D.h; D.up = SR.base - D.y; } this.feet(st, 0); return st; };
+        const set = k => { for (const q of c.T) { if (q.type === 'hoop') { q.st = k; q.t = k * 0.4; } if (q.type === 'fly') { q.t = 1; q.x = q.x0; } if (q.type === 'pole') q.t = [0, 0.3, 0.8][k]; if (q.type === 'cake') q.got = [0, 1, 3][k]; if (q.kind === 'croc' || q.kind === 'hippo') q.up = 60; } };
+        add(() => { here(); Cam.z = Cam.cfg.min; this.backdrop(); RING.sky(c.S.scene); if (c.S.gust) this.windSign(G.mst, 1); });
+        for (let x = -200; x < c.len + 900; x += w * 0.8) for (let k = 0; k < 3; k++) add(() => { here(); set(k); all(x, top(x), 40 + k * 0.21 + x * 0.001); });
+        // a pole that has come down, a loose roof in all its shapes, the train at the near end of its bridge
+        for (const q of c.T) if (q.type === 'pole') { add(() => { here(); c.T.push({ id: 900, type: 'block', kind: 'log', x: q.x, w: 300, up: 60 }); try { all(q.x - w / 2, top(q.x - w / 2), 41); } finally { c.T.pop(); } }); break; }
+        for (const kind of ['roof', 'viaduct']) { const q = c.T.find(n => n.kind === kind); if (q) for (let k = 0; k < 12; k++) add(() => { here(); set(0); all(q.x - w / 2, top(q.x - w / 2), 41 + k * 0.53); }); }
+        for (let k = 0; k < 9; k++) for (const x of [0, c.len - w / 2]) add(() => { here({ over: k & 1, winner: k & 1 ? 0 : undefined }); all(x, top(x), k < 8 ? 60 + k * 0.127 : 48.1); });
+        if (!i) for (const o of [{ m: 'tow' }, { m: 'fall', t: 1, a: 0.8 }, { m: 'up', t: 0.2 }, { sw: 0.2, face: 1 }, { push: 1 }]) add(() => { for (const D of here().R) Object.assign(D, { m: 'run', sw: 0, push: 0, a: 0, t: 0 }, o); Cam.x = 0; this.top2(); });
+      }
+    });
   },
   top2() { const st = G.mst, c = st.c, V = Cam.view(), t = G.clock; if (!c) return; this.racer(st, st.R[1 - st.front], t, true); this.racer(st, st.R[st.front], t, false); if (c.S.water !== undefined) this.water(c, V, t, true); for (const q of this.vis(c, V)) this.item(st, q, t, true); this.finish(st, t, true); this.air(st, t); },
 });

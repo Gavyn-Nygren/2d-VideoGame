@@ -233,7 +233,8 @@ Object.assign(MODES.clowncar, {
   },
 
   /* ---------- round and round in the ring ---------- */
-  enter(st) { const c = st.c, D = st.D, cy = CC.base; st.R = { cx: c.stop + CC.ring.rx, cy, phi: Math.PI, hits: 0, sink: 0, t: 0, shake: 0, hy: 0, hv: 0, laps: 0, pins: [], low: 0, next: 1.6, lowT: 9, walk: 0 }; st.K.on = false; st.K.cream = 0; st.pies.length = 0; st.cl.length = 0; HUD.chapter('Back in the Ring', 'Five pies for the baker'); Sfx.play('ccMad'); Sfx.play('ccCheer'); st.cheer = 1; D.on = true; this.seatWas = undefined; },
+  ring0: c => ({ cx: c.stop + CC.ring.rx, cy: CC.base, phi: Math.PI, hits: 0, sink: 0, t: 0, shake: 0, hy: 0, hv: 0, laps: 0, pins: [], low: 0, next: 1.6, lowT: 9, walk: 0 }),
+  enter(st) { const c = st.c, D = st.D; st.R = this.ring0(c); st.K.on = false; st.K.cream = 0; st.pies.length = 0; st.cl.length = 0; HUD.chapter('Back in the Ring', 'Five pies for the baker'); Sfx.play('ccMad'); Sfx.play('ccCheer'); st.cheer = 1; D.on = true; this.seatWas = undefined; },
   spot: (R, phi) => [R.cx + Math.cos(phi) * CC.ring.rx, R.cy + Math.sin(phi) * CC.ring.ry],
   round(st, i, jump, dt) {
     const R = st.R, D = st.D, phi0 = R.phi; R.t += dt; R.shake = Math.max(0, R.shake - dt); R.sink += (R.hits * 40 - R.sink) * Math.min(1, dt * 6); R.lowT += dt; const v1 = st.bow ? (Math.abs(Math.sin((R.phi - Math.PI / 2) / 2)) > 0.04 ? 460 : 0) : i.right ? CC.gas : i.left ? 0 : D.vx * 0.985; D.gas = i.right ? 1 : 0; D.vx += clamp(v1 - D.vx, -1100 * dt, 520 * dt); if (st.bow && !v1) D.vx = 0; R.phi -= D.vx * 1.45 / CC.ring.rx * dt; if (R.phi < -Math.PI) R.phi += Math.PI * 2;

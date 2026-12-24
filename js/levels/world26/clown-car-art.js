@@ -306,6 +306,20 @@ Object.assign(MODES.clowncar, {
 
   // the pictures that a painter in the background can't see from the road (js/painters.js)
   pictures() {
-    const c = this.course || (this.course = ccBuild()), st = Object.assign({}, G.mst); void st; for (let v = 0; v < 7; v++) for (const p of ['up', 'leap', 'wave', 'bow', 'sit']) this.cl(v, p); for (let v = 0; v < 7; v++) { this.cl(v, 'up', true); this.brolly(v); } void c;
+    RING.tour(this, (add, w, h) => {
+      const c = G.mst.c, sky = [[c.wall + 60, 'fair'], [7560, 'town'], [c.ramp[0] - 420, 'roof'], [c.chute, 'night']], crowd = () => Array.from({ length: 9 }, (_, i) => ({ v: i, t: 9, pie: i & 1 }));
+      add(() => { for (let v = 0; v < 7; v++) { for (const p of ['up', 'leap', 'wave', 'bow', 'sit']) this.cl(v, p); this.cl(v, 'up', true); this.brolly(v); } });
+      add(() => { const st = G.mst; st.splats = [0, 1, 2].map(s => ({ s, t: 1, r: 90, x: 0, y: 0 })); st.wipe = 0.3; this.lens(st); this.pieIcon(ctx); this.sp('lift', 270, 280, 135, 262, q => P26.balloons(q, 17, 21, 12, 0, -170)); });
+      for (let x = c.wall - w / 2; x < c.stop; x += w * 0.7) {
+        while (sky.length && x + w > sky[0][0]) { const n = CC_SCENE[sky.shift()[1]]; add(() => RING.sky(n)); }
+        for (let k = 0; k < 3; k++) add(look => {
+          const st = G.mst, D = st.D; Object.assign(D, { x: x + w * 0.4, on: false }); D.y = ccH(c, D.x); st.L = crowd(); this.pos(st); st.pies = [{ who: 'bo', x: 0, y: 0, t: 0, T: 1, off: 0 }]; st.flags = Object.assign({}, st.flags, { wall: 0.4 });
+          Object.assign(st.K, { on: x > c.baker - 1200, x: D.x - 300, v: 300, cream: k & 1, sunk: x > c.river[0] - w && x < c.river[1] ? 1 : 0 }); st.moonlit = Math.abs(D.x - c.moon) < 900; look(x, ccH(c, clamp(x + w / 2, 0, c.end)) - h * 0.7, k);
+        });
+      }
+      // back in the ring
+      for (let k = 0; k < 6; k++) add(look => { const st = G.mst, R = st.R = Object.assign(this.ring0(c), { phi: [Math.PI, 1.2, -1.2][k % 3], hits: 3, sink: 60, pins: [{ a: 1, t: 2 }, { a: 4, t: 2 }], lowT: k & 1 ? 1 : 5 }); Object.assign(st.K, { on: false, sunk: 0 }); st.flags = Object.assign({}, st.flags, { wall: 9, wall2: 0.4 }); [st.D.x, st.D.y] = this.spot(R, R.phi); st.L = crowd(); this.pos(st); look(R.cx - w * (k < 3 ? 0.9 : 0.1), R.cy - 640, k % 3); });
+      for (let k = 0; k < 2; k++) add(look => { const st = G.mst, R = st.R = Object.assign(this.ring0(c), { hits: 5, sink: 200 }); [st.D.x, st.D.y] = this.spot(R, R.phi); st.L = crowd(); this.pos(st); st.bow = 3 + k * 0.6; st.row = { P: st.P.map(p => p.slice()) }; look(R.cx - w / 2, R.cy - 640, k); });
+    });
   },
 });

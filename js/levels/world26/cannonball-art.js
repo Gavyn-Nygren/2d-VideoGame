@@ -329,4 +329,22 @@ Object.assign(MODES.cannonball, {
     const n = 14; for (let i = 0; i < n; i++) { const v = (u * 5.4 + i / n) % 1, y = boom ? -260 + v * 1060 : 800 - v * 1060, x = (i * 397) % 1100 - 70; ctx.globalAlpha = Math.min(1, e * 1.2) * 0.9; blitSprite(this.sp('veil' + i % 3 + (night ? 'n' : ''), 560, 330, 280, 165, g => { const R = Brush.rng(i % 3 + 7), L = []; for (let j = 0; j < 14; j++) L.push([R(-190, 190), R(-50, 70), R(40, 82)]); L.sort((a, b) => a[1] - b[1]); QB.billow(g, L, night ? { lite: '#b4b8c4', mid: '#8088a0', dark: '#4a5478', ink: '#3a4468' } : { lite: '#fff4de', mid: '#ecc8b2', dark: '#b08c9c', ink: '#8a6c84' }, i % 3 + 2); }, 1), x, y); } ctx.restore();
   },
   icon(g, k) { RING.lay(g, this.sp('icon' + k, 26, 26, 13, 13, c => { if (k === 'star') { P26.star(c, 0, 0, 10, '#7a4c22'); P26.star(c, 0, 0, 8, '#e2ae4c'); } else for (const [r, q] of [[9, '#efe2c0'], [6.4, '#a8382e'], [4, '#efe2c0'], [1.9, '#a8382e']]) Quill.form(c, RING.ell(0, 0, r), q, { w: 0.8, shade: 0.1 }); }, 3), 0, 0); },
+
+  // the pictures that a painter in the background can't see from the road (js/painters.js): the country beyond the clouds, the
+  // fair by night, everything that is hit, lit, torn or popped, and the show at the end
+  pictures() {
+    RING.tour(this, (add, w, h) => {
+      const c = G.mst.c, road = x => hcH(c, clamp(x, 0, c.len)), veil = (k, ...us) => add(() => { const st = G.mst; Cam.z = Cam.cfg.min; for (const u of us) { st.scene = { k, u, t: 3, x0: 0 }; Quill.bare(() => this.veil(st, G.clock)); } });
+      add(() => { for (const k of ['star', 'hit']) this.icon(ctx, k); this.lift(); this.helmet(ctx, 1); });
+      for (const [part, from, to, sky] of [[0, 0, c.sec[1].x, 'fair'], [2, c.sec[1].x, c.big.x + 600, 'camp'], [3, c.land - 700, c.edge, 'sky'], [4, c.night - 700, c.len, 'night']]) {
+        add(() => { G.mst.fw = []; RING.sky(HC_SCENE[sky]); }); if (part === 2) veil('boom', 0.3); if (part === 3) veil('drop', 0.3, 0.38);
+        for (let x = from - 200, i = 0; x < to; x += w * 0.7, i++) for (const u of part === 3 || part === 0 ? [0.72, 1.4] : [0.72]) for (let k = 0; k < 3; k++) add(look => {
+          const st = G.mst, T0 = st.T, P = st.P; Object.assign(T0, { x: x + w * 0.4, y: road(x + w * 0.4), m: 'road', gold: 1, net: 4, chute: part > 2 && !i ? 1 : 0 }); Object.assign(P, { x: x + w * 0.5, y: T0.y - 330, m: i % 3 ? 'fly' : 'lift', burst: 0, open: 0 }); this.seat(st);
+          st.part = part; st.fw = []; st.candy = { x: 0, y: 0, g: 0, t: 0.8 }; look(x, road(x + w / 2) - h * u, k);
+        });
+      }
+      for (const q of c.T) if (q.kind === 'pinata' || q.look === 'puff') for (const o of [{ hp: 2, on: 1 }, { hp: 1, on: 0 }]) add(look => { Object.assign(G.mst, { part: q.x > c.night ? 4 : q.x > c.land ? 3 : 0, fw: [], t: 1.5 }); look(q.x - w / 2, q.y - h / 2, 0, o); });
+      const q = c.goal; for (let k = 0; k < 2; k++) add(look => { Object.assign(G.mst, { part: 4, fw: [], bow: 2, end: { px: q.x, py: q.y, tx: q.x - 300, ty: road(q.x - 300) } }); look(q.x - w / 2, q.g - 900, k); });
+    });
+  },
 });
