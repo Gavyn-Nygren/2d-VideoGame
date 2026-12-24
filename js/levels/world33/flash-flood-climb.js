@@ -408,6 +408,8 @@ Object.assign(MODES.floodclimb, {
     for (const [x, h0, h1, w, k] of this.FALLS) { const y1 = Math.min(FF.y(h1), W.mode === 'rise' ? W.y : 1e9), y0 = FF.y(h0); if (y1 > y0 + 20 && see(x * T, (y0 + y1) / 2, (y1 - y0) / 2 + 60)) { if (y1 === FF.y(h1)) FLOOD.put('puddle', x * T, y1, { s: w / 40 }); FLOOD.fall(x * T, y0, y1, w, t, k); } }
     if (st.part >= 7 || Cam.see(180 * T, FF.y(120), 500)) { this.damBack(st, t); this.drawCrane(st); } for (const q of Props.list) if (q.seg) q.hide = !!st.dam.down[q.seg];
     for (const q of Props.list) if (q.deck) { q.hide = L.grid[FF.row(72)][q.deck] !== '%'; if (!q.hide && see(q.x, q.y, 200)) { FLOOD.put('lantern', q.x + 24, q.y - 46, { rot: Math.sin(t * 1.8 + q.x) * 0.08 }); Lumen.lamp(q.x + 24, q.y - 46, 200, '#ffbe6a', 0.8); } }
+    // (the flood is there in the first second: what it brings is painted while the loading screen is up)
+    if (!G.time) { for (let i = 0; i < 12; i++) QWater.foam(-1e4, 0, 9, i, FLOOD.K); for (const q of FLOOD.LOAD) FLOOD.sprite(q[0]); }
     // the storm bus they came in, until the water has it
     if (W.mode === 'wait' || W.front < 110) { ALLEY.bus(6.1 * T, FF.y(0) + 1, { hurt: 1 }); Lumen.lamp(10 * T, FF.y(1.3), 150, '#fff0c0', 0.7); }
     Props.draw('mid'); this.drawTrestle(st, L, see, t);
