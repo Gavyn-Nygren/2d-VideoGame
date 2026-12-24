@@ -176,7 +176,7 @@ const PP_RACES = [
   const LV = LEVELS.find(l => l.name === 'Paper Plane Race');
   for (const k of ['map', 'rooms', 'signs', 'howTo', 'legend', 'switches']) delete LV[k];
   Object.assign(LV, {
-    mode: 'paperplane', ownStep: true, noTiles: true, big: true, outfit: 'paperpilots', recordName: 'Paper Plane Race 2',
+    mode: 'paperplane', drawn: true, ownStep: true, noTiles: true, big: true, outfit: 'paperpilots', recordName: 'Paper Plane Race 2',
     cam: { zoom: 1.12, min: 0.66, leash: false }, match: { bestOf: 5, roundTime: 75 }, act: { label: 'roll' },
     map: Array.from({ length: PP.H / T }, (_, y) => (y === 14 ? '....1..2' : '........') + '.'.repeat(412)),
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> nose up / down', bo: '<kbd>↑</kbd><kbd>↓</kbd> nose up / down', pad: 'stick ▲ ▼ nose up / down,' },

@@ -50,7 +50,7 @@ const KT_LAND = Land.make(KT.cols, KT.rows, m => {
   const LV = LEVELS.find(l => l.name === 'Kite Tandem');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'signs', 'howTo', 'legend', 'noTime']) delete LV[k];
   Object.assign(LV, KT_LAND, {
-    mode: 'kite', big: true, respawn: 'safe', passPartners: true, recordName: 'Kite Tandem 2', theme: { terrain: 'wood' },
+    mode: 'kite', drawn: true, big: true, respawn: 'safe', passPartners: true, recordName: 'Kite Tandem 2', theme: { terrain: 'wood' },
     cam: { zoom: 1, min: 0.8, look: 120, pad: [150, 74], y: 0.6, leash: false },
     act: { label: 'hold' },
     legend: ['<b>Pip</b> <kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> hold in the air: hang on the string', '<b>Bo</b> <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> fly <kbd>/</kbd> swoop'],

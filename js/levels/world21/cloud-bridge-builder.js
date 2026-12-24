@@ -37,7 +37,7 @@ const CB_LAND = Land.make(406, 62, m => {
   const LV = LEVELS.find(l => l.name === 'Cloud Bridge Builder');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'signs', 'howTo', 'legend', 'noTime']) delete LV[k];
   Object.assign(LV, CB_LAND, {
-    mode: 'cloudbridge', big: true, respawn: 'safe', passPartners: true, recordName: 'Cloud Bridge Builder 2', ownArt: 'Z',
+    mode: 'cloudbridge', drawn: true, big: true, respawn: 'safe', passPartners: true, recordName: 'Cloud Bridge Builder 2', ownArt: 'Z',
     cam: { zoom: 1.32, min: 0.8, look: 110, pad: [180, 120], y: 0.62 },
     act: { label: 'puff' },
     legend: ['<b>Pip</b> <kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> puff a cloud for Bo', '<b>Bo</b> <kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> puff a cloud for Pip'],

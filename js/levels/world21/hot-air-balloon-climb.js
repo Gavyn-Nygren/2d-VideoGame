@@ -38,7 +38,7 @@ const BL_LAND = Land.make(40, 438, m => {
   const LV = LEVELS.find(l => l.name === 'Hot Air Balloon Climb');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'signs', 'howTo', 'legend', 'noTime']) delete LV[k];
   Object.assign(LV, BL_LAND, {
-    mode: 'balloon', big: true, respawn: 'safe', passPartners: true, noFalls: true, recordName: 'Hot Air Balloon Climb 2', theme: { terrain: 'meadow' },
+    mode: 'balloon', drawn: true, big: true, respawn: 'safe', passPartners: true, noFalls: true, recordName: 'Hot Air Balloon Climb 2', theme: { terrain: 'meadow' },
     cam: { zoom: 1.12, min: 0.88, look: 0, pad: [120, 30], y: 0.5, leash: false },
     act: { label: 'burn' },
     legend: ['<b>Pip</b> <kbd>A</kbd><kbd>D</kbd> run (your weight steers) <kbd>W</kbd> jump <kbd>F</kbd> hold: burn, or sew a tear', '<b>Bo</b> <kbd>←</kbd><kbd>→</kbd> run (your weight steers) <kbd>↑</kbd> jump <kbd>/</kbd> hold: burn, or sew a tear'],
