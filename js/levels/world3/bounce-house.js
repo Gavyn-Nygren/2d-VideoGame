@@ -52,8 +52,10 @@ const bhCap = (C, w, b, ev, S, name, x0, y0, x1, y1, r, u0x, u0y, u1x, u1y) => {
   put(BHP.x0 - 30, BHP.x0 + 60, (C, w, b, ev) => { if (w.hole < 4 || b.vx < 0 && b.x > BHP.x0 - 2) lkCap(b, BHP.x0, BHP.inn[0], BHP.x0, BHP.inn[1], 12, LK_SURF.soft, 'cloth', ev); });
   put(BHP.x1 - 40, BHP.x1 + 40, (C, w, b, ev) => { if (w.v[4] < BHP.need) lkCap(b, BHP.x1, BHP.out[1], BHP.x1, BHP.door, 14, LK_SURF.cloth, 'cloth', ev); });
   put(BHP.pop[0] - BHP.pop[2], BHP.pop[0] + BHP.pop[2], (C, w, b, ev) => { // the popper: a cushion that shoots Pip back up between the flippers
-    const [x, y, r, h] = BHP.pop, H = h * (0.8 + 0.5 * w.v[0]); if (b.y < y - h * 1.4 - 40) return; const on = bhCap(C, w, b, null, LK_SURF.soft, 'air', x - r, y - 6, x - 12, y - H + 12, 8, 0, 0, 0, 0) || bhCap(C, w, b, null, LK_SURF.soft, 'air', x - 12, y - H + 12, x + 12, y - H + 12, 8, 0, 0, 0, 0) || bhCap(C, w, b, null, LK_SURF.soft, 'air', x + 12, y - H + 12, x + r, y - 6, 8, 0, 0, 0, 0); if (Math.abs(b.x - x) < 14 && Math.abs(b.vx) < 160) b.vx *= 0.96;
-    if (on && w.v[1] > 0 && b.vy > -400) { w.v[4]++; b.vy = -1130; b.vx = clamp((b.x - x) * 2.4 + b.vx * 0.3, -70, 70); if (ev) { ev.bounce(b, 0, -1, 700, 'pop'); } }
+    const [x, y, r, h] = BHP.pop, H = h * (0.8 + 0.5 * w.v[0]); if (b.y < y - h * 1.4 - 40) return;
+    const X = Math.abs(b.x - x), lid = y - H + 12 + Math.max(0, X - 12) / (r - 12) * (H - 18); if (X < r - 6 && b.y > lid - 4) { b.y = lid - 8 - LK.r; b.vy = Math.min(0, b.vy); } // (blown up fast it could close over Pip, who was then shut in)
+    const on = bhCap(C, w, b, null, LK_SURF.soft, 'air', x - r, y - 6, x - 12, y - H + 12, 8, 0, 0, 0, 0) || bhCap(C, w, b, null, LK_SURF.soft, 'air', x - 12, y - H + 12, x + 12, y - H + 12, 8, 0, 0, 0, 0) || bhCap(C, w, b, null, LK_SURF.soft, 'air', x + 12, y - H + 12, x + r, y - 6, 8, 0, 0, 0, 0); if (Math.abs(b.x - x) < 14 && Math.abs(b.vx) < 160) b.vx *= 0.96;
+    if (on && w.v[1] > 0 && b.vy > -400 && Math.abs(b.x - x) < 46) { w.v[4]++; b.vy = -1130; b.vx = clamp((b.x - x) * 2.4 + b.vx * 0.3, -70, 70); if (ev) { ev.bounce(b, 0, -1, 700, 'pop'); } }
   });
 }
 
@@ -108,7 +110,7 @@ linksCourse('Bounce House', {
     if (w.hole < 4 && b.x > BHP.x0 + 30) return 'out'; // (over the palace, before its turn)
     if (b.x > BHP.x0 && b.x < BHP.x1 && b.y > BHP.top) { // in the palace nobody counts the seconds, and a dive would only spoil the flippers' work
       b.fly = Math.min(b.fly, 8); b.rest = b.still = 0;
-      if (b.y > 1145) b.vx += Math.sign(BHP.cx - b.x) * 760 * dt; // under the flippers all goes to the popper: it must never lie beside it
+      if (b.y > 1145 && b.vy > -400) b.vx += (clamp((BHP.cx - b.x) * 60, -900, 900) - b.vx * (Math.abs(BHP.cx - b.x) < 90 ? 13 : 2)) * dt; // under the flippers all goes to the popper and lies still on it, so that somebody slow finds it there as well
       else if (w.v[4] >= BHP.need) { b.pull = (b.pull || 0) + dt; if (b.y < BHP.door + 40) b.vx += Math.min(1400, 330 + b.pull * 200) * dt; } // the open door draws it out, harder and harder
     }
     b.dive = c.trick && !b.ground && b.fly > 0.1 && !(b.x > BHP.x0 && b.x < BHP.x1) ? 1 : 0; return b.dive ? 2.4 : 1;
@@ -172,7 +174,7 @@ Object.assign(Sfx.extra, {
       ball: { title: 'The ball', act: 'dive', legend: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> puff: steer in the air <kbd>F</kbd> hold: dive', howTo: ['Dive onto a cushion to bounce higher.', 'Press the button just as the club hits: Perfect!'] },
     },
     job: ['ball', 'golfer'], legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer', bo: '<kbd>←</kbd><kbd>→</kbd> aim' },
-    medals: { bronze: 'Reach the top of the cake', goals: [{ key: 'strokes', gold: 18, silver: 26, word: 'hit' }, { key: 'stars', gold: 36, silver: 20, more: true, word: 'star' }] },
+    medals: { bronze: 'Reach the top of the cake', goals: [{ key: 'strokes', gold: 18, silver: 26, word: 'hit' }, { key: 'stars', gold: 32, silver: 18, more: true, word: 'star' }] },
     theme: { grass: '#6fc04c', grassDark: '#3a8a42', skyTop: '#6fb2e6', skyBot: '#ffe2b8', life: '' },
   });
 }
