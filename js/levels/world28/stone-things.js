@@ -149,6 +149,12 @@
   // the broken rim where his arms came up through the floor, 220 wide, or where the roof burst (k 1.4)
   W3.rim = (c, k = 1) => { for (const [x, y, a, w] of [[-104, -3, -0.42, 40], [-74, -8, -0.8, 30], [100, -4, 0.46, 42], [70, -9, 0.9, 28], [-4, -5, 0.24, 26]]) { if (k > 1 && Math.abs(x) < 80) continue; c.save(); c.translate(x * k, y); c.rotate(a); S(c, [-w / 2, 8, -w / 2, -7, w / 2, -8, w / 2, 7], MAT.king.cap, { seed: Math.abs(x) % 9 + 1, w: 1.7 }); c.restore(); } N.rubble(c, -126 * k, 1, 50, 3, { col: MAT.king.cap }); N.rubble(c, 128 * k, 1, 54, 6, { col: MAT.king.cap }); };
 
+  // the top of the wall behind that hole, 270 wide, its upper courses gone
+  W3.crown = c => {
+    const R = Brush.rng(11), M = MAT.king; for (let x = -2, i = 0; x < 268; i++) { const w = Math.min(R(26, 48), 272 - x), h = 9 + 15 * Math.abs(x + w / 2 - 135) / 135 + R(-3, 8); S(c, [x, 6, x + 0.6, -h + R(-3, 2), x + w * 0.4, -h - R(0, 5), x + w - 2, -h + R(-2, 6), x + w - 0.4, 6], i % 3 ? M.stone : M.cap, { seed: i + 2, w: 1.7 }); x += w; }
+    N.rubble(c, 60, -12, 40, 4, { col: M.cap }); N.rubble(c, 206, -14, 46, 5, { col: M.cap });
+  };
+
   /* ---------- the boat of the sun, the one from the picture ---------- */
   // its deck at y = 0 from -104 to 104; what is behind the riders
   W3.boatBack = c => {

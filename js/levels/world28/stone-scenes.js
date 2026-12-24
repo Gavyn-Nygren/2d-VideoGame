@@ -134,7 +134,7 @@ SSPA.show = (() => {
   };
 
   /* ---------- everything together ---------- */
-  function back(st) { W3.view(v => { W3.walls(v); stand(FAR.filter(q => q[0] === 'mural' || q[0] === 'giant'), v); }); W3.view(() => { picture(st, MODES.stonepuzzle); king(st); }); Lumen.look(LIGHT[where(Cam.view())]); }
+  function back(st) { W3.view(v => { W3.walls(v); if (st.broke) put('crown', 148 * T, 17 * T, [-6, -48, 276, 8], W3.crown); stand(FAR.filter(q => q[0] === 'mural' || q[0] === 'giant'), v); }); W3.view(() => { picture(st, MODES.stonepuzzle); king(st); }); Lumen.look(LIGHT[where(Cam.view())]); }
   const REST = FAR.filter(q => q[0] !== 'mural' && q[0] !== 'giant');
   function draw(st) {
     W3.view(v => {

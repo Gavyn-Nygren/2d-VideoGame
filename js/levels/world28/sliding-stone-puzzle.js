@@ -196,11 +196,18 @@ MODES.stonepuzzle = {
   // it came to rest: is this its place? or somewhere it can never leave?
   rest(st, s) {
     const h = SSP.homes.find(h => h.id === s.id), row = s.ty + s.w;
-    if (s.id === 'sphinx' && row > SSP.L + 4) { this.crumble(s); s.wait = Infinity; Sfx.play('sspThud', 1.6); fxShake(0.6); Cam.kick(0, 12); for (let i = 0; i < 4; i++) FX.shards(s.X + s.w * 15 + (i - 1.5) * 24, s.Y + 60, 14, ['#c4935a', '#efcf96', '#8a5a38', '#e9b949'], 420); FX.smoke(s.X + s.w * 15, s.Y + 70, 16, 'rgba(240,206,150,0.8)', 26); return; }
+    if (s.id === 'sphinx' && row > SSP.L + 4) { this.crumble(s); s.wait = Infinity; Sfx.play('sspThud', 1.6); fxShake(0.6); Cam.kick(0, 12); for (let i = 0; i < 4; i++) FX.shards(s.X + s.w * 15 + (i - 1.5) * 24, s.Y + 60, 14, ['#c4935a', '#efcf96', '#8a5a38', '#e9b949'], 420); this.cloud(s.X + s.w * 15, s.Y + 70, 230, 10, 20); return; }
     if (h && !s.home && h.x === s.tx && h.y === row) { s.home = true; FX.sparks(s.X + s.w * 15, row * T - 4, 18, '#ffe08a', -1.57, 1.2, 260); if (h.sink) { s.mode = 'sink'; s.sink = 0; this.put(s, '.'); s.m.off = true; Sfx.play('sspRumble'); } else { Sfx.play('sspHome'); hitStop(0.04); fxShake(0.12); FX.ring(s.X + s.w * 15, s.Y + s.w * 15, 60, '#ffe08a', 5, 0.4); this.landed(st, s); } return; }
     if (row > s.y1 || s.tx < s.x0 || s.tx + s.w - 1 > s.x1) this.crumble(s);
   },
-  crumble(s) { this.put(s, '.'); s.m.off = true; s.mode = 'gone'; s.wait = 0.8; FX.shards(s.X + s.w * 15, s.Y + s.w * 15, 22, ['#c4935a', '#efcf96', '#8a5a38'], 320); FX.smoke(s.X + s.w * 15, s.Y + s.w * 20, 8, 'rgba(240,206,150,0.7)', 14); Sfx.play('sspThud', 0.7); },
+  // a cloud of sand and dust, w px wide
+  cloud(x, y, w, n, size) { for (let i = 0; i < n; i++) FX.smoke(x + ((i + 0.5) / n - 0.5) * w, y + (Math.random() - 0.5) * size * 2.4, 3, i % 3 ? 'rgba(240,210,158,0.6)' : 'rgba(204,168,120,0.55)', size * (0.6 + Math.random() * 0.7)); },
+  // stones burst over w px (no fire and no black smoke)
+  bang(x, y, k, w) {
+    FX.flash(x, y, 95 * k, '#fff2cc', 0.2); this.cloud(x, y, w, 12, 22 * k);
+    Lumen.flash('#fff2cc', 0.3 * k); fxShake(0.26 + 0.14 * k); hitStop(0.07); Cam.punch(0.08 * k);
+  },
+  crumble(s) { this.put(s, '.'); s.m.off = true; s.mode = 'gone'; s.wait = 0.8; FX.shards(s.X + s.w * 15, s.Y + s.w * 15, 22, ['#c4935a', '#efcf96', '#8a5a38'], 320); this.cloud(s.X + s.w * 15, s.Y + s.w * 20, s.w * 34, 5, 12); Sfx.play('sspThud', 0.7); },
   is(st, id) { const s = st.S.find(q => q.id === id); return s.home && (s.mode !== 'sink' || s.sink >= 1); },
   landed(st, s) {
     FX.word(['Click!', 'It fits!', 'Yes!'][st.S.filter(q => q.home).length % 3], s.X + s.w * 15, s.Y - 8, '#ffe08a', 22);
@@ -231,7 +238,7 @@ MODES.stonepuzzle = {
     const sp = st.S[1]; if (!st.crash && sp.mode === 'rest' && sp.tx >= 25) { st.crash = 0.01; Sfx.play('htdCrack', 0.6); Sfx.play('sspRumble'); fxShake(0.3); }
     if (st.crash > 0 && st.crash < 9) {
       const was = st.crash; st.crash += dt; if (was < 0.7) { fxShake(0.1 + was * 0.2); if (Math.random() < dt * 30) FX.dust((21 + Math.random() * 10) * T, SSP.L * T, 0, 2); }
-      if (was < 0.7 && st.crash >= 0.7) { for (let y = SSP.L; y < SSP.L + 2; y++) for (let x = 21; x < 31; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 4, ['#efcf96', '#c4935a', '#8a5a38'], 300); } FX.boom((sp.tx + 1.5) * T, SSP.L * T, 0.6); Sfx.play('sspThud', 1.4); HUD.chapter('Whoa!', 'Into the pyramid'); for (const p of ps) if (p.alive && p.y > 30 * T && p.x > 20 * T) p.mood = 'scared'; st.fell = true; }
+      if (was < 0.7 && st.crash >= 0.7) { for (let y = SSP.L; y < SSP.L + 2; y++) for (let x = 21; x < 31; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 4, ['#efcf96', '#c4935a', '#8a5a38'], 300); } this.bang((sp.tx + 1.5) * T, SSP.L * T, 0.8, 300); Sfx.play('sspThud', 1.4); HUD.chapter('Whoa!', 'Into the pyramid'); for (const p of ps) if (p.alive && p.y > 30 * T && p.x > 20 * T) p.mood = 'scared'; st.fell = true; }
     }
     // the wall behind the picture
     if (st.alive) { st.alive += dt; if (st.alive > 1.5 && !L.sw.W.keep) { L.sw.W.keep = Infinity; Sfx.play('sspRumble'); fxShake(0.3); } }
@@ -268,7 +275,7 @@ MODES.stonepuzzle = {
     if (st.geyser > 0 && st.geyser < 20) {
       const was = st.geyser; st.geyser += dt; const t = st.geyser;
       if (was < 1.0) { fxShake(0.16 + was * 0.2); if (Math.random() < dt * 26) FX.shards((140 + Math.random() * 6) * T, (F5 + 2) * T, 2, ['#c4935a', '#efcf96'], 120); }
-      if (was < 1.0 && t >= 1.0) { for (let y = F5; y < F4 - 4; y++) for (let x = 140; x < 146; x++) { L.grid[y][x] = '.'; FX.shards(x * T, y * T, 2, ['#c4935a', '#efcf96', '#8a5a38'], 420); } FX.boom(143 * T, 36 * T, 0.9); Sfx.play('sspThud', 1.6); HUD.chapter('Whoosh!', ''); }
+      if (was < 1.0 && t >= 1.0) { for (let y = F5; y < F4 - 4; y++) for (let x = 140; x < 146; x++) { L.grid[y][x] = '.'; FX.shards(x * T, y * T, 2, ['#c4935a', '#efcf96', '#8a5a38'], 420); } this.bang(143 * T, 36 * T, 0.9, 190); Sfx.play('sspThud', 1.6); HUD.chapter('Whoosh!', ''); }
       if (t >= 1.0 && t < 3.2) {
         st.spout = 1; let up = 0; for (const p of ps) { if (!p.alive) { p.respawnT = Math.min(p.respawnT, 0.05); up++; continue; } const feet = p.y + p.h, side = p.id ? 1 : -1, over = p.x + p.w > 140 * T - 4 && p.x < 146 * T + 4, cx = 143 * T + side * 27 - p.w / 2 - p.x;
           // far down in the shaft, under ledges: the sand sweeps them up past everything first
@@ -298,7 +305,7 @@ MODES.stonepuzzle = {
     st.flat = approach(st.flat || 0, st.up >= 1 ? 1 : 0, dt * 2.8); H2.w = st.flat > 0.7 ? 212 : 150; H2.x = SSP.face.x - H2.w / 2;
     if (Math.abs(st.upV) > 0.1 && st.up < 1) { st.gr = (st.gr || 0) - dt; if (st.gr <= 0) { st.gr = 0.4; Sfx.play('sspGrind'); fxShake(0.08); } }
     // the roof bursts before their heads touch it
-    if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 149; x < 156; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } FX.boom(SSP.face.x, (ROOF + 4) * T, 1.1); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }
+    if (!st.broke && H2.y < (ROOF + 5) * T + 150) { st.broke = true; for (let y = ROOF; y < F5 - 17; y++) for (let x = 149; x < 156; x++) { L.grid[y][x] = '.'; FX.shards(x * T + 15, y * T + 10, 3, ['#efcf96', '#c4935a', '#8a5a38'], 460); } this.bang(SSP.face.x, (ROOF + 3) * T, 1.1, 230); Lumen.flash('#fff2cc', 0.5); Sfx.play('sspThud', 1.7); Sfx.play('roundWin'); for (let i = 0; i < 40; i++) confetti(SSP.face.x + (Math.random() - 0.5) * 200, (ROOF + 1) * T); }
     // (his fingers keep whoever rides, or hops about up there, from falling out)
     for (const p of ps) if (st.up < 1 && st.up > 0 && (p.onMover === H2 || (p.alive && p.y + p.h < H2.y + 24 && p.y + p.h > H2.y - 170 && Math.abs(p.x + p.w / 2 - H2.x - H2.w / 2) < H2.w / 2 + 6))) { const l = H2.x + 8, r = H2.x + H2.w - 8 - p.w; p.x = clamp(p.x, l, r); }
   },
