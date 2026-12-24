@@ -36,7 +36,11 @@ const ok = (cond, what) => { if (!cond) { fails++; console.log('FAIL  ' + what);
   let page = await open();
   await page.keyboard.press('Enter'); await page.waitForTimeout(700);             // Play -> world map
   await page.keyboard.press('Enter'); await page.waitForTimeout(700);             // a world -> its page
-  await page.keyboard.press('Enter'); await page.waitForTimeout(500);             // Play World -> the ready card
+  await page.keyboard.press('Enter'); await page.waitForTimeout(250);             // Play World -> the loading screen
+  ok(await page.evaluate(() => Loading.on && !!document.querySelector('.ld-stage')), 'menus: the loading screen comes up');
+  await page.keyboard.press('KeyW'); await page.keyboard.press('Enter');           // (nothing to press on it)
+  await page.waitForFunction(() => !Loading.on && window.__pipbo.G.mode === 'ready', null, { timeout: 20000 }).catch(() => 0); // -> the ready card
+  ok(await page.evaluate(() => { return window.__pipbo.G.time === 0 && !Ready.ok[0] && !Ready.ok[1]; }), 'menus: keys on the loading screen change nothing, and the level starts from its beginning');
   ok(await mode(page) === 'ready', 'menus: picking a level opens its ready card');
   await page.waitForTimeout(400);
   await page.keyboard.press('KeyW'); await page.waitForTimeout(900);
