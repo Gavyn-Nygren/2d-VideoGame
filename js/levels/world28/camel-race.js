@@ -428,7 +428,7 @@ Object.assign(MODES.camelrace, {
   stats() { const s = G.mst.stat, f = s.fast, out = [{ label: 'Rounds won', values: (G.match ? G.match.wins : s.wins).slice() }, { label: 'Perfect landings', values: s.perfect.slice() }, { label: 'Best chain', values: s.best.map(n => (n ? 'x' + n : '–')) }, { label: 'Spat at', values: [s.spat[1], s.spat[0]] }, { label: 'Hump hops', values: s.boing.slice() }]; if (f[0] || f[1]) { const w = !f[1] || (f[0] && f[0] <= f[1]) ? 0 : 1; out.push('Fastest ride: ' + NAMES[w] + ', ' + f[w].toFixed(1) + ' s'); } return out; },
   test: { CM, stages: CM_STAGES, stage: cmStage, H: cmH, at: cmAt, move: cmMove, rider: cmRider },
 });
-const CM_DEF = Object.assign({
+const CM_DEF = Object.assign({ drawn: true,
   name: 'Camel Race', world: 27, kind: 'versus', mode: 'camelrace', ownStep: true, big: true, recordName: 'Camel Race 2',
   cam: { zoom: 0.96, min: 0.56, look: 0, pad: [190, 150], y: 0.56, leash: false }, theme: { terrain: 'w28dune', scene: 'w28dusk', sun: 'rgba(255,220,180,0)' }, scenes: CM_STAGES.map(S => S.scene),
   match: { bestOf: 5, roundTime: CM.roundTime }, act: { label: 'spit' },

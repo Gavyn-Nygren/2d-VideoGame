@@ -69,7 +69,7 @@ const SSP_LAND = Land.make(192, 74, m => {
   // 5 the pharaoh's chamber
   m.clear(124, F5 - 17, 51, 17); m.wall(123, F5 - 18, 53, 19, 'N'); m.put(166, ROOF - 1, 'E');
 });
-const SSP_DEF = Object.assign({
+const SSP_DEF = Object.assign({ drawn: true,
   name: 'Sliding Stone Puzzle', world: 27, kind: 'team', mode: 'stonepuzzle', big: true, respawn: 'safe', recordName: 'Sliding Stone Puzzle 2', passPartners: false, ownArt: 'WV',
   cam: { zoom: 1.45, min: 0.74, look: 90, pad: [170, 110], y: 0.66 },
   theme: { terrain: 'w28tomb', scene: 'w28hall', sun: 'rgba(255, 244, 200, 0)' }, scenes: ['w28dusk', 'w28hall', 'w28dawn'],

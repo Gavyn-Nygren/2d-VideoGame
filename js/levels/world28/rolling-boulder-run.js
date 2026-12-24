@@ -617,7 +617,7 @@ Object.assign(Sfx.extra, {
   brEek(k = 1) { this.tone(700 * k, 0.32, 'triangle', 0.12, 1150 * k); this.tone(720 * k, 0.3, 'square', 0.03, 1100 * k, 0.04); },
 });
 
-const BR_DEF = Object.assign({
+const BR_DEF = Object.assign({ drawn: true,
   name: 'Rolling Boulder Run', world: 27, kind: 'team', mode: 'boulderrun', ownStep: true, ownHUD: true, noFalls: true, big: true, recordName: 'Rolling Boulder Run 2',
   cam: { zoom: 1.05, min: 0.4, look: 0, pad: [190, 120], y: 0.5, leash: false }, scenes: ['brhall', 'brstair', 'brtombs', 'brscales', 'brcaves', 'brsunset'], theme: { terrain: 'w28tomb', scene: 'brhall', sun: 'rgba(255,240,200,0)' },
   act: { label: 'throw / pull / kick' },

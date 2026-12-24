@@ -29,7 +29,7 @@ LEVELS.push(
   // 28-2 Tomb Torch Explorers (mode 'tombtorch', team, Gavyn's pick: "a dark tomb. One holds the torch to light the way,
   // the other finds hidden switches and traps"). One night in the tomb of a king who loved to sleep, fixed jobs: the map is
   // only the two spawns, the mode holds the way from the great door to the river Nile.
-  { name: 'Tomb Torch Explorers', world: 27, kind: 'team', mode: 'tombtorch', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Tomb Torch Explorers 2',
+  { name: 'Tomb Torch Explorers', world: 27, drawn: true, kind: 'team', mode: 'tombtorch', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Tomb Torch Explorers 2',
     jobs: {
       torch: { title: 'Torch bearer', act: 'throw fire', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Your torch shows what is hidden. Stay close, beetles love the dark.', 'Throw fire at bowls, webs, ropes and wood.'] },
