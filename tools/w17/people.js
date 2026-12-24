@@ -15,6 +15,7 @@
 //        [--shots=<folder> --every=10: with the light on, a picture of the screen every 10 s of play]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
 // minute) and every spot where it stood in the same place for more than 12 s while the person was playing. --turns: where it turned round like that.
+// --still='st.k > 3 && st.k < 9': a person who stands still as long as this holds (st: the level's state), such as through one whole part.
 // --unseen: when a hero was out of the picture for more than 0.8 s, or came to another spot in one step.
 'use strict';
 const path = require('path');
@@ -27,7 +28,7 @@ const opt = (k, d) => {
 const modes = (args.find(a => !a.startsWith('--')) || 'temple,canoe,waterfall').split(',');
 const styles = opt('styles', 'lag,slow,ahead,crowd,back,away,mash,tail,lost,mix').split(',');
 const who = opt('human-is', '0,1').split(',').map(Number), seeds = opt('seeds', '1').split(',').map(Number);
-const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0'), draw = +opt('draw', 0);
+const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0'), draw = +opt('draw', 0), still = opt('still', '');
 
 (async () => {
   const shots = opt('shots', ''), every = shots ? +opt('every', 10) : 0; if (shots) require('fs').mkdirSync(shots, { recursive: true });
@@ -49,7 +50,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
   if (shots) await page.evaluate(() => { document.getElementById('overlay').style.display = 'none'; const b = document.getElementById('boot'); if (b) b.remove(); });
   for (const mode of modes) for (const style of styles) for (const hid of who) for (const seed of seeds) {
     errs.length = 0;
-    const r = await page.evaluate(async ({ mode, style: name, hid, seed, maxT, log, expr, draw, every }) => {
+    const r = await page.evaluate(async ({ mode, style: name, hid, seed, maxT, log, expr, draw, every, rest }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.mode === mode), R = Math.random, DT = P.DT, KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'];
       window.__seed(seed * 104729 + hid * 77);
       G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear();
@@ -57,8 +58,9 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       let t = 0, pause = 0, next = 4, wild = null, idle = 1, deaths = 0, up1 = true, best = -1e9, bestT = 0, comply = 0;
       const look = R() * 3, off = [12 + R() * 22, 58 + R() * 40].map(a => [a, a + 12 + R() * 16]), patience = 2 + R() * 3, tries = 3 + R() * 5;   // (this person's own ways)
       const out = [], cx = p => p.x + p.w / 2, at = () => G.players.map(p => (cx(p) / T).toFixed(1) + ',' + ((p.y + p.h) / T).toFixed(1) + (p.alive ? '' : ' out')).join(' | ');
+      const resting = rest && new Function('st', 'return ' + rest);
       P.CPU.filter = (p, o, dt) => {
-        if (p.id !== hid) return o;
+        if (p.id !== hid) return o; if (resting && resting(G.mst)) return {};
         t += dt; const q = G.players[1 - hid]; if (t < look) return {};
         if (name === 'mix' && (change -= dt) <= 0) { style = ALL[Math.floor(R() * ALL.length)]; change = 8 + R() * 12; wild = null; next = 1; }
         const keys = o.left || o.right || o.jump || o.up || o.down || o.act, w = mode === 'waterfall' && G.mst.q[hid], held = w ? w.s === 'grip' || w.s === 'stand' : p.grounded;
@@ -131,7 +133,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       if (still > 12) spots.push(`from ${(n * DT - still).toFixed(0)} s on at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}`);
       P.CPU.filter = null; B.think = think; const res = G.results[i];
       return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), where, sum, unseen, said: [...said] };
-    }, { mode, style, hid, seed, maxT, log, expr, draw, every });
+    }, { mode, style, hid, seed, maxT, log, expr, draw, every, rest: still });
     console.log(`${mode.padEnd(10)}${style.padEnd(6)} person ${['Pip', 'Bo '][hid]} s${seed} ` + (r.time ? `CLEARED ${r.time} s` : `NOT DONE, at the end ${r.at}`) + `, falls ${r.falls} (person ${JSON.stringify(r.drops[hid]).replace(/"/g, '')}, computer ${JSON.stringify(r.drops[1 - hid]).replace(/"/g, '')}), jitter ${r.jitter.toFixed(1)}` + (errs.length ? '  ERR ' + errs[0].slice(0, 200) : ''));
     runs++; if (r.time && !errs.length) cleared++; ways.add(mode + style + hid + r.sum);
     if (args.includes('--turns')) console.log('   turns: ' + Object.entries(r.where).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => v + ' at ' + k).join(', '));

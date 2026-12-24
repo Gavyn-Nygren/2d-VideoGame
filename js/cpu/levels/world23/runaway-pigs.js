@@ -6,7 +6,7 @@
      on the same side, the one nearer the pig chases it to the fence, and the other stays well behind and waits where it
      will leap back. The rest is getting about: hop over boxes, rolls, geese and mud, keep up with the partner. */
   cpuBrain('pigherd', {
-    reset(S) { S.hold = 0; S.wait = 0; S.rest = 0; S.back = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; S.dry = 0; S.nb = 0; S.tent = undefined; S.low = 9; },
+    reset(S) { S.hold = 0; S.wait = 0; S.rest = 0; S.back = 0; S.flop = 0; S.pick = null; S.stuck = 0; S.lx = 0; S.dry = 0; S.nb = 0; S.tent = undefined; S.low = 9; S.sit = 0; S.nx = 0; S.vain = 0; },
     // it stops for a moment before it turns round, as people do (not in the slide and beside a pig)
     think(S, p, o, dt, info) {
       const out = this.plan(S, p, o, dt, info), st = info.mst; if (!st || !st.e || st.sl) return out; const g = PIG.now(st), e = st.e[p.id], d = (out.right ? 1 : 0) - (out.left ? 1 : 0); S.tdT = (S.tdT || 0) + dt; if (d && d === -S.td && S.tdT < 0.26 && !(g && Math.abs(g.x - e.x) < 90)) { delete out.left; delete out.right; } else if (d) { S.td = d; S.tdT = 0; } return out;
@@ -19,13 +19,18 @@
       if (goal === 'slide') { const s = st.sl; for (const r of st.C.rocks) if (!r.hit && r.x > e.x && r.x - e.x < e.vx * 0.2 + 26) jump(0.2); const L = st.pigs.filter(q => q.mind === 'slide' && !q.caught && q.x > e.x - 60).sort((a, b) => a.x - b.x), q = L[Math.min(L.length - 1, p.id)]; if (q) { if (q.x > e.x + 12) out.right = true; else if (q.x < e.x - 16) out.left = true; if (q.y < f(q.x) - 50 && q.x - e.x < 50) jump(0.1); } else if (e.x > s.x + 160) out.left = true; const a = st.apples.find(k => !k.got && k.x > e.x + 20 && k.x - e.x < e.vx * 0.34); if (a && e.on && a.y < e.y - 44 && a.y > e.y - 150) jump(0.1); return out; }
       if (goal === 'tank') { go(e.x + 400); if (st.apples.some(k => !k.got && k.x > e.x + 16 && k.x - e.x < 92 && k.y < e.y - 40 && k.y > e.y - 125)) jump(0.36); if (S.stuck > 0.25) jump(); S.stuck = Math.abs(e.x - S.lx) < 20 * dt && e.on ? S.stuck + dt : 0; S.lx = e.x; return out; }
       // the partner is far off, almost out of the picture: go and fetch them instead of pulling at the edge
-      const apart = Math.abs(n.x - e.x), reach = goal === 'balloon' ? 860 : 620; S.back = apart > reach || (S.back && apart > 380); if (S.back) { if (human) cpuSay(p, n.x < e.x ? 'Come on!' : 'Wait for me!', 3); go(n.x, 60); return out; }
+      // (a partner who stands still, and a pig on the loose: drive it to them. They must be where the pig can get to, and the far end of
+      // its run no farther away than the two may be apart; if it can't be done, wait beside them)
+      if (Math.abs(n.x - S.nx) > 24) { S.nx = n.x; S.sit = 0; } else S.sit += dt; const loose = g && (g.mind === 'dig' || g.st === 'run'), side = g ? Math.sign(g.x - n.x) || 1 : 1;
+      S.vain = Math.max(0, S.vain - dt); const drive = S.sit > 3 && S.vain <= 0 && loose && n.x > g.a - 150 && n.x < g.b + 150 && Math.abs((side > 0 ? g.b : g.a) - n.x) < F.far(st) + 180;
+      const apart = Math.abs(n.x - e.x), reach = goal === 'balloon' ? 860 : drive ? 5000 : 620; S.back = apart > reach || (S.back && apart > (S.sit > 3 ? 100 : 380)); if (S.back) { if (human) cpuSay(p, n.x < e.x ? 'Come on!' : 'Wait for me!', 3); go(n.x, 60); return out; }
       const w = F.wall(st), A = st.apples.find(a => !a.got && !a.free && a.x > e.x - 30 && a.x - e.x < 230 && a.x < w - 20 && a.y > e.y - 122 && a.y < e.y - 34);
       const travel = tx => { const gap = e.x - n.x; S.wait = gap > 330 || (S.wait && gap > 240); if (S.wait) { if (human) cpuSay(p, 'Come on!', 3); return gap > 300 ? go(n.x + 270, 26) : 0; } const s = go(tx); if (A && s > 0 && A.x - e.x < 92 && A.x - e.x > 16) jump(0.36); return s; };
       if (!g) { travel(st.caught === 8 ? K.stage + 60 + p.id * 60 : e.x + 300); return out; }
       if (g.st === 'idle' || g.st === 'party') { travel(g.x - 60 - (p.id ? 90 : 0)); return out; } const d = g.x - e.x, nd = g.x - n.x, same = Math.sign(d) === Math.sign(nd) && Math.abs(nd) > 8;
       if (g.st === 'hidden') { const Q = st.C.folk.filter(q => !q.seen), mine = Q[Math.min(Q.length - 1, p.id * 2)] || Q[0], q = Q.find(k => k.pig && st.t % 7 > 3.4) || mine; if (!q) return out; if (human && q.pig) cpuSay(p, 'That one has a tail!', 3); go(q.x - 56 * (Math.sign(q.x - e.x) || 1), 10); if (Math.abs(q.x - e.x) < 78 && S.flop <= 0 && e.cd <= 0) { out[q.x > e.x ? 'right' : 'left'] = true; delete out[q.x > e.x ? 'left' : 'right']; out.act = 'tap'; S.flop = 1.1; } return out; }
-      if (g.mind === 'dig' && g.st === 'under') { const lead = clamp(g.vx * 0.28, -60, 60), t2 = g.x + lead; if (p.id === (st.t % 9 < 4.5 ? 0 : 1)) { go(t2, 26); if (Math.abs(t2 - e.x) < 80 && Math.abs(e.x - g.x) < 90) jump(0.34); } else go(clamp(g.x + (e.x > g.x ? 170 : -170), g.a, g.b), 24); return out; }
+      if (drive && /under|peek|dig/.test(g.st) && Math.abs(nd) > 210) { go(clamp(g.x + side * 130, g.a - 60, g.b + 60), 20); if (same && Math.abs(d) < 84) jump(0.36); return out; }   // (round behind it, so that it digs towards them)
+      if (g.mind === 'dig' && g.st === 'under') { const lead = clamp(g.vx * 0.28, -60, 60), t2 = g.x + lead; if (drive || p.id === (st.t % 9 < 4.5 ? 0 : 1)) { go(t2, 26); if (Math.abs(t2 - e.x) < 80 && Math.abs(e.x - g.x) < 90) jump(0.34); } else go(clamp(g.x + (e.x > g.x ? 170 : -170), g.a, g.b), 24); return out; }
       if (g.mind === 'balloon' && g.st === 'float') { // up on the bouncy tents and off the wheel, for the balloons
         // each of the two takes a tent, because the pig zips across to the other side after every pop. The computer takes the one the
         // partner is not at; when nothing has popped for a while, it goes to where the pig is
@@ -41,7 +46,9 @@
         }
         const s = go(mid, 60); if (!s || Math.abs(mid - e.x) < 128) { go(mid, 8); jump(0.4); } return out;
       }
-      if (g.st === 'dizzy') { const side = p.id === (st.e[0].x <= st.e[1].x ? 0 : 1) ? -1 : 1, tx = g.x + side * (g.s * 0.5 + 16); if (Math.sign(e.x - g.x) !== side && Math.abs(d) < g.s + 40) jump(0.36); go(tx, 12); return out; }
+      if (g.st === 'dizzy') { const side = S.sit > 1.5 && Math.abs(nd) < 200 ? Math.sign(nd) || 1 : p.id === (st.e[0].x <= st.e[1].x ? 0 : 1) ? -1 : 1, tx = g.x + side * (g.s * 0.5 + 16); if (Math.sign(e.x - g.x) !== side && Math.abs(d) < g.s + 40) jump(0.36); go(tx, 12); return out; }
+      if (drive) { const end = side > 0 ? g.b - g.x : g.x - g.a; if (!same) go(g.x, 6); else if (end < 60) { go(g.x - side * 128, 12); if (apart > F.far(st) - 10 && Math.abs(d) > 175) S.vain = 8; } else if (g.y > f(g.x) - 8) go(g.x + side * 40, 10); if (human) cpuSay(p, "I'll drive it to you!", 4); return out; }
+      if (S.sit > 3 && loose && same && Math.abs(nd) > 500) { go(n.x + side * 170, 50); if (human) cpuSay(p, 'Come on!', 3); return out; }
       // between them: close in; on the same side: one drives, the other waits behind
       if (Math.abs(d) < 30 && Math.abs(nd) < 30 && !(g.y < f(g.x) - 30)) { if (p.id === 1 || human) go(g.x + (g.x - g.a < g.b - g.x ? 330 : -330), 10); return out; }   // (all three in one heap: one steps back)
       if (!same) { if (Math.abs(d) > 28) go(g.x, 6); if (human && Math.abs(d) < 200 && Math.abs(nd) > 260) cpuSay(p, 'Close in!', 2); return out; }
