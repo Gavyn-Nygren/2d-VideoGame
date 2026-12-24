@@ -48,7 +48,7 @@ const CB_LAND = Land.make(406, 62, m => {
     tip: 'Build the way for each other, one cloud at a time. They melt, so keep moving!',
     switches: { Z: { plate: 'j', type: 'gate' } },
     signs: [
-      { x: 12.6 * T, y: 48 * T, text: 'Your clouds hold\nonly your friend', post: true },
+      { x: 10 * T, y: 48 * T, text: 'Your clouds hold\nonly your friend', post: true },
       { x: 34.6 * T, y: 47 * T, text: 'Jump, and the cloud\ncomes under you', post: true },
       { x: 79.2 * T, y: 46 * T, text: 'Storm clouds\nbounce!', post: true },
       { x: 268 * T, y: 20 * T, text: 'It melts. Run!', post: true },
@@ -75,7 +75,7 @@ MODES.cloudbridge = {
 
   setup(st) {
     const wy = CB.way;
-    Object.assign(st, { part: -1, puffs: [3, 3], fly: [], pads: [], vx0: [0, 0], show: [0, 0], ask: [0, 0], look: 'dawn', from: 'dawn', lt: 1, gust: { t: -3, d: 1, k: 0 }, bridge: 0, bt: 0, rung: false, bellA: 0, bellV: 0, up: 0, gate: 0, bolt: 0, boltT: 2, geese: [], way: null, front: 0, done: false });
+    Object.assign(st, { part: -1, puffs: [3, 3], fly: [], pads: [], vx0: [0, 0], show: [0, 0], ask: [0, 0], look: 'dawn', from: 'dawn', lt: 1, gust: { t: -3, d: 1, k: 0 }, bridge: 0, bt: 0, rung: false, bellA: 0, bellV: 0, up: 0, gate: 0, bolt: 0, boltT: 2, geese: [], way: null, front: 0, done: false, back: [null, null], fell: [false, false], draft: [0, 0], dk: 0 });
     st.lift = Movers.add({ x: 65 * T, y: 44 * T, w: 5 * T, h: 14, kind: 'isle' });
     st.whale = Movers.add({ x: CB.whale.x0, y: CB.whale.y, w: CB.whale.w, h: 20, kind: 'whale', off: true });
     Object.assign(st.whale, { st: 'away', t: 0, dip: 320, v: 0, dive: '', dn: 0, spout: 0, blink: 3 });
@@ -178,9 +178,9 @@ MODES.cloudbridge = {
   spray(q, x, h, n) { for (let i = 0; i < n; i++) { const g = 760, vy = _fxR(-150, -20), y = h * _fxR(0.75, 1), d = y - 4; fxAdd({ kind: 'drop', x: x + _fxR(-14, 14), y: q.y - y, vx: (q.v || 0) + _fxR(-95, 95), vy, life: Math.min(1.2, (-vy + Math.sqrt(vy * vy + 2 * g * Math.max(4, d))) / g), col: i % 3 ? '#e4f2f2' : '#a9ccd6', size: _fxR(1.2, 2.6), grav: g }); } },
   whaleStep(st, dt) {
     const q = st.whale, c = CB.whale, ps = G.players, sea = CB.seaY(c.x0); q.t += dt; q.blink -= dt; if (q.blink < -0.12) q.blink = 2 + (q.t * 7 % 3);
-    if (q.st === 'away') { if (ps.some(p => p.alive && p.x > 154 * T)) { q.st = 'rise'; q.t = 0; Sfx.play('cbWhale'); Cam.show(158 * T, 12 * T, 33 * T, 18.5 * T, 2.4); HUD.chapter('The Sky Whale', 'Hop on!'); } return; }
+    if (q.st === 'away') { if (ps.some(p => p.alive && p.x > 154 * T)) { q.st = 'rise'; q.t = 0; Sfx.play('cbWhale'); { const x = Math.max(145 * T, Math.min(155 * T, ...ps.map(p => (p.alive ? p.x - 3 * T : 1e9)))), w = 189 * T - x; /* (both of them stay in the picture) */ Cam.show(x, 21.2 * T - w * 0.28, w, w * 0.5625, 2.4); } HUD.chapter('The Sky Whale', 'Hop on!'); } return; }
     if (q.st === 'rise') { q.dip = approach(q.dip, 0, 210 * dt); q.off = q.dip > 40; if (q.dip > 100 && Math.random() < dt * 40) FX.smoke(q.x - 80 + Math.random() * (q.w + 200), sea + 30 + Math.random() * 26, 2, 'rgba(255,253,244,0.8)', 14 + Math.random() * 12); if (q.dip === 0) q.st = 'wait'; }
-    if (q.st === 'wait') { const all = ps.every(p => p.alive && p.onMover === q && p.x > q.x + 24); q.board = all ? (q.board || 0) + dt : 0; if (q.board > 0.45) { q.st = 'ride'; q.v = 0; Sfx.play('cbWhale'); st.geese = [0.09, 0.43, 0.5, 0.83, 0.9].map(u => ({ u, on: false, x: 0, y: 0 })); } }
+    if (q.st === 'wait') { const on = p => p.alive && p.onMover === q && p.x > q.x + 24, all = ps.some(on) && ps.every(p => on(p) || (p.alive && p.x > q.x + q.w + 90)); /* (somebody who hopped on ahead over clouds is not waited for: she swims after them) */ q.board = all ? (q.board || 0) + dt : 0; if (q.board > 0.45) { q.st = 'ride'; q.v = 0; Sfx.play('cbWhale'); st.geese = [0.09, 0.43, 0.5, 0.83, 0.9].map(u => ({ u, on: false, x: 0, y: 0 })); } }
     if (q.st === 'ride') {
       const u = (q.x - c.x0) / (c.x1 - c.x0), late = ps.some(p => p.alive && p.onMover !== q && p.x < q.x + 40), want = late ? 0 : u > 0.985 ? 26 : /* (she waits for whoever is behind her) */ q.dive === 'under' || q.dive === 'sink' ? 66 : q.dive ? 88 : 138; q.v = approach(q.v, Math.min(want, 20 + (c.x1 - q.x) * 1.2), 90 * dt);
       if (!q.dive && q.dn < 2 && u > c.dives[q.dn]) { q.dive = 'warn'; q.dt = 0; q.dn++; Sfx.play('cbWhale'); HUD.say('She is going to dive! Up on a cloud!', 2.6); FX.word('Going down!', q.x + q.w / 2 + 300, q.y - 26, '#c4e6ff', 22); }
@@ -199,7 +199,7 @@ MODES.cloudbridge = {
     for (const p of ps) {
       const id = p.id, cx = p.x + p.w / 2; st.puffs[id] = Math.min(3, st.puffs[id] + dt / 0.75); st.show[id] = Math.max(0, st.show[id] - dt);
       if (p.pendingAct) { p.pendingAct = false; if (p.alive) this.puff(st, p); }
-      if (!p.alive) continue;
+      if (!p.alive) { const h = this.home(p); if (h) G.safe[id] = { x: h.x, y: h.y }; continue; }
       const m = p.onMover; if (m && m.kind === 'ice') p.vx = st.vx0[id] + (p.vx - st.vx0[id]) * 0.2;
       if (m && m.life !== undefined && !m.was[id]) { m.dip = 1; if (m.kind === 'storm') { p.vy = -860; p.jumping = false; p.onMover = null; p.grounded = false; p.tileGround = false; p.offT = 0.05; p.coyote = 0; p.sx = 0.72; p.sy = 1.34; m.bounces = (m.bounces || 0) + 1; if (m.bounces > 1) m.life = Math.min(m.life, 0.25); Sfx.play('cbBoing'); FX.ring(cx, m.y + 4, 40, '#ffe27a', 4, 0.3); FX.sparks(cx, m.y + 8, 6, '#ffe27a', 1.57, 1, 160); } else Sfx.play('cbPad'); }
       if (m && m.was) m.was[id] = true;
@@ -240,8 +240,16 @@ MODES.cloudbridge = {
     if (!st.rung) {
       if (near) { st.boltT -= dt; if (st.boltT < 0) { st.boltT = 3 + (G.time * 13 % 3); st.bolt = 0.5; Lumen.flash('#cfdcff', 0.42); Sfx.play('cbThunder'); st.bx = Cam.view().x + (G.time * 97 % 1) * Cam.view().w; } }
       for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - bx) < 50 && p.y < by + 6 && p.y > by - 70) {
-        st.rung = true; st.up = 0; st.bellV = 5.4; p.vy = 60; Sfx.play('cbBell'); hitStop(0.1); FX.hit(bx, by, { k: 1.8, col: '#ffe08a' }); FX.word('BONG!', bx, by + 40, '#ffd447', 40); Lumen.flash('#fff2c8', 0.75); fxShake(0.5); HUD.say('The bell wakes the warm wind!', 3); for (const q of st.pads.slice()) this.drop(st, q); st.from = st.look; st.look = 'frost'; st.lt = 0;
+        st.rung = true; st.up = 0; st.draft = [0, 0]; st.bellV = 5.4; p.vy = 60; Sfx.play('cbBell'); hitStop(0.1); FX.hit(bx, by, { k: 1.8, col: '#ffe08a' }); FX.word('BONG!', bx, by + 40, '#ffd447', 40); Lumen.flash('#fff2c8', 0.75); fxShake(0.5); HUD.say('The bell wakes the warm wind!', 3); for (const q of st.pads.slice()) this.drop(st, q); st.from = st.look; st.look = 'frost'; st.lt = 0;
       }
+      // nobody is left behind at the foot, out of the picture: a gust of the storm carries the lower one after the friend
+      const df = st.draft, inn = p => p.alive && p.x > t.x0 - 4 && p.x < t.x1 - 10 && p.y < t.floor;
+      ps.forEach((p, k) => {
+        const o = ps[1 - k], gap = p.y - o.y; if (!inn(p) || !inn(o) || gap < 4 * T) { df[k] = 0; return; }
+        if (!df[k]) { if (gap < 10 * T) return; df[k] = 1; Sfx.play('cbGust'); if (!st.drafted) { st.drafted = true; HUD.say('The storm wind carries up whoever is left behind!', 3); } }
+        p.vy = Math.max(-470, Math.min(p.vy, 0) - 3500 * dt); p.jumping = false; if (Math.random() < dt * 30) FX.leaves(p.x + _fxR(-30, 50), p.y + 46, 1, ['#dfe8ff', '#a9b8d8', '#fff2b8']);
+      });
+      st.dk = approach(st.dk, df[0] || df[1] ? 1 : 0, dt * 3);
     } else {
       st.up += dt; const lift = near && st.up > 0.5; if (lift) { if (Math.random() < dt * 26) FX.leaves(t.x0 + 20 + Math.random() * 350, Cam.view().y + Cam.view().h - 10, 1, ['#fff2b8', '#ffd1e6', '#c9f0a0']); if (st.up < 0.52) Sfx.play('cbGust'); }
       for (const p of ps) if (p.alive && lift && p.x > t.x0 - 4 && p.x < t.x1 - 10) { const hov = 14.3 * T; if (p.y > hov) { p.vy = Math.max(-430, Math.min(p.vy, 0) - 2000 * dt - 1500 * dt); } else { p.vy -= 2000 * dt; p.vy += (clamp((hov - 20 - p.y) * 5, -90, 90) - p.vy) * Math.min(1, dt * 6); } p.jumping = false; }
@@ -254,7 +262,8 @@ MODES.cloudbridge = {
   wayStep(st, dt) {
     const ps = G.players, wy = CB.way, r = st.rest; if (st.done) return; const rx = r[0].x, re = r[2].x + 90;
     if (!st.ck && ps.every(p => p.alive && p.x > rx + 4 && p.grounded)) { st.ck = 1; st.front = Math.max(st.front, rx - 260); Sfx.play('pickup'); FX.glint((rx + re) / 2, r[0].y - 120); FX.word('Halfway!', (rx + re) / 2, r[0].y - 90, C.gold, 26); }
-    if (!st.front) { if (ps.every(p => p.alive && p.x > (st.ck ? rx + 8 : 264.5 * T)) && (!st.ck || ps.some(p => p.x > rx + 60))) { st.wt = (st.wt || 0) + dt; if (st.wt > 0.15) { st.front = st.ck ? rx - 250 : 262 * T; Sfx.play('cbGust'); fxShake(0.15); } } return; }
+    // (the sun waits until both are on the way, or one has run far ahead: a friend who stood and looked would pay for it)
+    const line = st.ck ? re : wy.x; if (!st.front) { if (ps.every(p => p.alive && p.x > (st.ck ? rx : 264.5 * T)) && (ps.every(p => p.x > line) || ps.some(p => p.x > line + 520))) { st.wt = (st.wt || 0) + dt; if (st.wt > 0.15) { st.front = st.ck ? rx - 250 : 262 * T; Sfx.play('cbGust'); fxShake(0.15); } } return; }
     const last = Math.min(...ps.map(p => (p.alive ? p.x : 1e9))), soft = Math.min(1, (st.tries || 0) * 0.13), v = clamp(96 + (last - st.front) * 0.36, 118, 232) * (1 - 0.62 * soft); /* (who falls again and again gets a slower sun) */ if (last < 1e8) st.front += v * dt;
     if (Math.random() < dt * 30 && Cam.see(st.front, wy.y, 80)) FX.smoke(st.front + Math.random() * 40, wy.y - 30 + Math.random() * 40, 1, 'rgba(255,214,150,0.7)', 14);
     for (const m of st.bits) if (!m.off && !m.rest && m.x + m.w * 0.6 < st.front) { m.melt += dt; if (m.melt > 0.5) { m.off = true; FX.smoke(m.x + 45, m.y + 10, 9, 'rgba(255,226,200,0.9)', 18); FX.shards(m.x + 45, m.y + 4, 5, ['#fff0e0', '#e6c3c2'], 160); Sfx.play('cbMelt'); } }
@@ -262,19 +271,24 @@ MODES.cloudbridge = {
   },
   onKill(p) {
     const st = G.mst, q = st.whale, o = other(p); st.fly = st.fly.filter(f => f.to !== p.id);
-    if (q.st === 'ride') p.respawnT = Math.max(p.respawnT, 0.8);
-    if (st.front && !st.done) { st.tries = (st.tries || 0) + 1; this.wayReset(st); const r = st.rest[0]; G.spawnPts = [0, 1].map(k => (st.ck ? { x: r.x + 14 + k * 44, y: r.y - PH - 2 } : { x: (265 + k * 1.6) * T, y: 20 * T - PH })); G.safe = [null, null]; if (o.alive) { kill(o); G.falls--; } for (const m of st.pads.slice()) this.drop(st, m); }
+    if (q.st === 'ride') p.respawnT = Math.max(p.respawnT, 0.8); st.back[p.id] = Object.assign({}, G.safe[p.id] || G.spawnPts[p.id]);
+    if (st.front && !st.done) { st.fell = [true, true]; st.tries = (st.tries || 0) + 1; this.wayReset(st); const r = st.rest[0]; G.spawnPts = [0, 1].map(k => (st.ck ? { x: r.x + 14 + k * 44, y: r.y - PH - 2 } : { x: (265 + k * 1.6) * T, y: 20 * T - PH })); G.safe = [null, null]; if (o.alive) { kill(o); G.falls--; } for (const m of st.pads.slice()) this.drop(st, m); }
   },
-onRespawn(p) {
-    const st = G.mst, q = st.whale, o = other(p);
-    if (st.high && p.x < 100 * T) { p.x = (100.5 + p.id * 1.6) * T; p.y = 16 * T - PH; }
-    if (st.done) { p.x = (CB.home + 1.5 + p.id * 1.6) * T; p.y = 18 * T - PH; return; }
-    if (q.st === 'ride' && p.x < 262 * T && p.x > 160 * T) {
-      p.x = q.x + q.w / 2 - 40 + p.id * 40; p.y = Math.min(q.y, CB.whale.y) - PH - 4; p.onMover = null;
-      if (q.off || q.dive) { /* she is under: a cloud of their own to wait on */ const m = Movers.add({ x: p.x - 40, y: CB.whale.y - 74, w: 96, h: 12, thin: true, only: p.id, kind: 'soft', life: 4.6, max: 4.6, age: 0, dip: 0, was: [false, false] }); st.pads.push(m); p.y = m.y - PH - 2; }
-    } else if (!st.front && p.x < 262 * T && o.alive) { // never left far behind: back on the isle nearest to the friend
-      const I = CB_ISLES.filter(q => q[0] * T + 40 < o.x).pop(), x = I ? clamp(o.x - 60, (I[0] + 1.5) * T, (I[0] + Math.min(I[2], 16) - 2.5) * T) : 0; if (I && x > p.x + 240) { p.x = x; p.y = I[1] * T - PH; }
+  // where p comes back: { x, y }, or null for the last safe spot. The camera is told while they are still away (step), or it would
+  // make room at the old spot far behind and push the friend off whatever they stand on
+  home(p) {
+    const st = G.mst, q = st.whale, o = other(p), was = st.back[p.id] || p;
+    if (st.done) return { x: (CB.home + 1.5 + p.id * 1.6) * T, y: 18 * T - PH };
+    if (st.front || st.fell[p.id]) return null; // (the melting way: onKill has set the spot for both)
+    if ((q.st === 'ride' || q.st === 'there') && was.x < 262 * T) return { x: q.x + q.w / 2 - 40 + p.id * 40, y: Math.min(q.y, CB.whale.y) - PH - 4, whale: true };
+    if (was.x < 262 * T && o.alive) { // never left far behind: back on the isle nearest to the friend
+      const I = CB_ISLES.filter(q => q[0] * T + 40 < o.x).pop(), x = I ? clamp(o.x - 60, (I[0] + 1.5) * T, (I[0] + Math.min(I[2], 16) - 2.5) * T) : 0; if (I && x > was.x + 240) return { x, y: I[1] * T - PH };
     }
+    return st.high && was.x < 100 * T ? { x: (100.5 + p.id * 1.6) * T, y: 16 * T - PH } : null;
+  },
+  onRespawn(p) {
+    const st = G.mst, q = st.whale, h = this.home(p); st.back[p.id] = null; st.fell[p.id] = false; if (!h) return; p.x = h.x; p.y = h.y; p.onMover = null;
+    if (h.whale && (q.off || q.dive)) { /* she is under: a cloud of their own to wait on */ const m = Movers.add({ x: p.x - 40, y: CB.whale.y - 74, w: 96, h: 12, thin: true, only: p.id, kind: 'soft', life: 4.6, max: 4.6, age: 0, dip: 0, was: [false, false] }); st.pads.push(m); p.y = m.y - PH - 2; }
   },
 
   // ---------- drawing
@@ -360,7 +374,7 @@ onRespawn(p) {
     const wisp = (k, x, y, a, s, rot, f) => { ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); ctx.rotate(rot); ctx.scale(f * s, s); blitSprite(artSprite('cbGust' + k, 130, 34, 65, 19, c => CBart.gust(c, k), 1.2), 0, 0); ctx.restore(); };
     if (st.part === 1 && !st.rung) Quill.bare(() => { for (const [n, w, col, v, sd] of [[60, 1, 'rgba(206,216,222,0.34)', 520, 3], [26, 1.7, 'rgba(226,232,234,0.42)', 760, 5]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); for (let i = 0; i < n; i++) { const h = hash(i, sd), y = V.y + ((h >>> 10) % 1000 / 1000 * V.h + t * z * (v + h % 200)) % (V.h + 40) - 20, x = V.x + (h % 1000) / 1000 * V.w; ctx.moveTo(x, y); ctx.lineTo(x - 5 * w, y + 20 * w); } ctx.stroke(); } });
     if (st.part === 2) { Quill.bare(() => { for (let i = 0; i < 70; i++) { const h = hash(i, 9), x = V.x + (((h % 1000) / 1000 * V.w + ((st.gx || 0) + 18 * t) * (i % 2 ? 1 : 0.8) * z + Math.sin(t + i) * 12) % V.w + V.w) % V.w, y = V.y + ((h >>> 10) % 1000 / 1000 * V.h + t * z * (26 + h % 30)) % V.h, r = 1 + h % 3 * 0.7; ctx.fillStyle = 'rgba(70,92,116,0.3)'; circle(x + 0.7, y + 0.8, r); ctx.fill(); ctx.fillStyle = 'rgba(255,255,252,0.94)'; circle(x, y, r); ctx.fill(); } }); if (st.gust.k) for (let i = 0; i < 9; i++) wisp(i % 3, V.x + (((i * 173 + t * z * 620 * st.gust.d) % (V.w + 160)) + V.w + 160) % (V.w + 160) - 80, V.y + (i + 0.5) / 9 * V.h, 0.85 * Math.abs(st.gust.k), 0.9 + i % 3 * 0.2, Math.sin(t * 3 + i) * 0.06, st.gust.d); }
-    if (st.rung && st.part <= 2 && st.up > 0.5 && Cam.see(90.5 * T, V.y + 200, 400)) for (let i = 0; i < 12; i++) { const y = V.y + V.h - ((i * 137 + t * z * 420) % (V.h + 100)); if (y < 45 * T) wisp(i % 3, CB.tower.x0 + 24 + i * 31 + Math.sin(t * 2 + i) * 6, y, 0.6, 0.7, -1.57, i & 1 ? 1 : -1); }
+    const wind = st.rung ? (st.up > 0.5 ? 1 : 0) : st.dk; if (wind > 0.02 && st.part <= 2 && Cam.see(90.5 * T, V.y + 200, 400)) for (let i = 0; i < 12; i++) { const y = V.y + V.h - ((i * 137 + t * z * 420) % (V.h + 100)); if (y < 45 * T) wisp(i % 3, CB.tower.x0 + 24 + i * 31 + Math.sin(t * 2 + i) * 6, y, 0.6 * wind, 0.7, -1.57, i & 1 ? 1 : -1); }
     // the melting light rolls in from the left
     if (st.front && !st.done && st.front > V.x - 200) { const x = st.front; Quill.bare(() => { const g = ctx.createLinearGradient(x - 260, 0, x + 60, 0); g.addColorStop(0, 'rgba(255,186,92,0.24)'); g.addColorStop(0.75, 'rgba(255,220,146,0.42)'); g.addColorStop(1, 'rgba(255,236,186,0)'); ctx.fillStyle = g; ctx.fillRect(V.x - 10, V.y, x + 60 - V.x + 10, V.h); }); Lumen.lamp(x, CB.way.y - 30, 200, '#ffb04a', 0.5); }
   },

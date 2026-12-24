@@ -36,8 +36,8 @@
   const stand = (out, p, x, dead = 9) => { if (Math.abs(x - cpuCx(p)) < dead + 5 && Math.abs(p.vx) < 30) { if (p.face < 0) out.right = true; } else halt(out, p, x, dead); };
   const aimAt = (st, r) => { st.aim = r.m ? { m: r.m, dx: clamp(r.m.kind === 'ice' ? 40 : r.m.w - 38, 14, r.m.w - 14) } : { x: r.x0 + (r.x1 - r.x0 > 60 ? 34 : (r.x1 - r.x0) / 2) }; };
   const leap = (st, out) => { out.jump = 'tap'; st.hold = 0.34; };
-  function climb(s, st, p, out) {
-    const up = s.pads.filter(q => q.only === p.id && !q.off && q.y < cpuFeet(p) - 30 && q.y > cpuFeet(p) - 104 && Math.abs(q.x + q.w / 2 - cpuCx(p)) < 140).sort((a, b) => b.y - a.y)[0]; if (!up) return false;
+  function climb(s, st, p, out, from = -1e9) { // (from: only clouds beyond that x, in the tower none that hangs outside its door)
+    const up = s.pads.filter(q => q.only === p.id && !q.off && q.x + q.w / 2 > from && q.y < cpuFeet(p) - 30 && q.y > cpuFeet(p) - 104 && Math.abs(q.x + q.w / 2 - cpuCx(p)) < 140).sort((a, b) => b.y - a.y)[0]; if (!up) return false;
     const c = up.x + up.w / 2; cpuSeek(out, p, c, Math.max(8, up.w / 2 - 22)); if (over(up, p, -6) && Math.abs(cpuCx(p) + (p.vx + (p.onMover ? p.onMover.vx : 0)) * 0.3 - c) < up.w / 2 - 4) { leap(st, out); st.aim = { m: up, dx: up.w / 2 }; } return true;
   }
   function travel(s, st, p, o, out, wait) {
@@ -45,7 +45,7 @@
     const e = M().edge(p, 1), row = Math.floor((cpuFeet(p) - 3) / T), wc = Math.floor((p.x + p.w + 20) / T), m = p.onMover, soft = m && m.life !== undefined;
     if (!e || ('%#'.includes(tile(wc, row)) && '%#'.includes(tile(wc, row - 3)))) { if ('%#'.includes(tile(wc, row))) { if (!climb(s, st, p, out)) { stand(out, p, wc * T - 24); } } else out.right = !wait; return; }
     const r = M().reach(p, 1), run = e.x - (p.x + p.w);
-    if (wait && !(soft && m.life < 1.6)) { halt(out, p, Math.min(cpuCx(p) + Math.max(0, p.vx) * 0.055, e.x - 40), 8); return; }
+    if (wait && !(soft && m.life < 1.6)) { const on = r && r.a <= 16 && Math.abs(r.y - cpuFeet(p)) < 6; /* (the next piece joins on: no edge) */ halt(out, p, Math.min(cpuCx(p) + Math.max(0, p.vx) * 0.055, on ? 1e9 : e.x - 40), 8); return; }
     if (!r) { stand(out, p, e.x - (m && m.kind === 'ice' ? 46 : 30)); return; }
     const dy = r.y - cpuFeet(p);
     if ((r.a <= 16 && dy > -6) || (dy >= 30 && r.a < 34)) { out.right = true; aimAt(st, r); return; }
@@ -62,7 +62,7 @@
       // the tower
       if (x > t.x0 - 2 && x < t.x1 + 40 && !(s.rung && x > t.x1 - 4)) {
         if (s.rung) { cpuSteer(out, p, p.y < 15.7 * T && s.gate > 0.75 ? 100.5 * T : 93.6 * T, 6); return out; }
-        const lane = t.bell[0] + (p.y < 17 * T ? 0 : p.id ? 46 : -46); if (p.grounded) { if (!climb(s, st, p, out)) cpuSeek(out, p, lane, 14); } else glide(out, p, lane);
+        const lane = t.bell[0] + (p.y < 17 * T ? 0 : p.id ? 46 : -46); if (p.grounded) { if (!climb(s, st, p, out, t.x0 + 30)) cpuSeek(out, p, lane, 14); } else glide(out, p, lane);
         if (cpuFor(st, 'plead', p.grounded, dt) > 2.5) cpuSay(p, 'Cloud, please!'); return out;
       }
       if (x > 70 * T && x < 82 * T && p.y < 41 * T && p.y > 0) { if (p.grounded) { out.down = true; out.act = false; } out.right = x < 80 * T; return out; } // (carried up outside the tower: down again, the door is at its foot)
@@ -88,7 +88,8 @@
       }
       if (x > CB.home * T) { const d = info.L.door; cpuSeek(out, p, s.done || o.x > CB.home * T ? d.x + d.w / 2 + (p.id ? 12 : -12) : (CB.home + 5) * T, 8); return out; }
       // (on the melting way it stays in sight too, as long as the sun is far enough behind)
-      const chase = s.front > 0, wait = st.wt = lead > (chase ? 260 : 210) - (st.wt ? 60 : 0) && !(p.onMover && p.onMover.life < 1.8) && (!chase || p.x - s.front > 300);
+      const chase = s.front > 0, near = p.x - s.front; if (!chase || near > 480) st.flee = false; else if (near < 300) st.flee = true;
+      const wait = st.wt = lead > (chase ? 260 : 210) - (st.wt ? 60 : 0) && !(p.onMover && p.onMover.life < 1.8) && !st.flee;
       travel(s, st, p, o, out, wait);
       if (cpuFor(st, 'plead', M().need(p), dt) > 2.2) cpuSay(p, 'Cloud, please!');
       return out;
