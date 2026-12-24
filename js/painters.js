@@ -15,6 +15,7 @@
         screen is asking for right now always goes first.
      3. Ground (js/terrain.js) and slopes (js/slope.js) are only painted near the picture: they pass `args`, or ask with a
         key that starts with 'L|'.
+        What a level needs only in a later round is listed with Painters.aside on (JK.scout): it is known, and waits until asked for.
    A store must ask with everything the picture depends on in its key. What a painter can't know (a door that has been
    opened, a tile that broke) has a key it does not know, and is painted on the page.
 
@@ -81,7 +82,7 @@ const Painters = {
     h.at = performance.now();
     if (m.list) {   // (every painter makes the same list; the first one counts)
       if (this.listed) return; this.listed = true;
-      for (const k of m.list) { let t = this.tasks.get(k); if (!t) this.tasks.set(k, t = { key: k, state: 'new' }); if (t.state === 'unknown') t.state = 'new'; if (!k.startsWith('L|')) this.list.push(t); }
+      for (const name of m.list) { const rest = name[0] === '~', k = rest ? name.slice(1) : name; let t = this.tasks.get(k); if (!t) this.tasks.set(k, t = { key: k, state: 'new' }); if (t.state === 'unknown') t.state = 'new'; if (!rest && !k.startsWith('L|')) this.list.push(t); }
       for (const t of this.tasks.values()) if (t.state === 'unknown') t.state = 'no';
       return;
     }

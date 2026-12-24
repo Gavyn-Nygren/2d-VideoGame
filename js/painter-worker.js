@@ -20,7 +20,7 @@
     jobs.clear(); names = []; screen.width = go.w; screen.height = go.h; forgetPictures(-2);
     loadLevel(LEVELS.findIndex(d => d.world === go.world && d.name === go.name), 'ready'); G.mode = 'ready';
     Painters.on = true;
-    Painters.ask = (key, make, args) => { if (args) return true; if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(key); } return true; };
+    Painters.ask = (key, make, args) => { if (args) return true; if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(Painters.aside ? '~' + key : key); } return true; };
     Quill._for = G.level; Quill.opens = false; Quill.scouting = true;
     const L = G.level, all = { back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
     const look = () => { for (const k in all) try { ctx.save(); all[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } };
