@@ -1,355 +1,275 @@
-/* Pip & Bo - World 39 Crystal Caverns: the painted caves (Dec 2026). Loads after cave-kit.js, before the levels.
-
-   Everything is on CAVE.art (A below). The painters take a canvas `c`, paint a finished thing from a seed and are meant to be
-   kept in pictures (Lens.pic, a Crag's `grow`, a backdrop layer), never called every frame. The live ones say so.
-     A.crystal(c, x, y, h, ang, col, seed, o)   one big facetted crystal from its base at x, y, leaning ang; o.w (width / h), o.dim 0..1
-     A.bunch(c, x, y, s, col, seed, o)          a fan of crystals, s = the tallest; o.n, o.spread, o.lean
+/* Pip & Bo - World 39 Crystal Caverns: what the caves are made of, drawn by hand (Dec 2026). Loads after cave-kit.js, before the
+   levels' pictures. Everything is on CAVE.art (A below). The painters take a canvas `c`, draw a finished thing from a seed and
+   are meant to be kept in pictures (Lens.pic, a Crag's `grow`, a backdrop layer), never called every frame. The live ones say so.
+   They hold the pen of js/quill.js and World 14's rock and dripstone (DPEN); colours are what they are (Quill.pure), light falls
+   from the upper right, and nothing shines by itself but a lamp: a crystal is a stone that lets light in.
+     A.crystal(c, x, y, h, ang, col, seed, o)   one big six-sided crystal from its base at x, y, leaning ang; o.w (width / h), o.dim 0..1
+     A.bunch(c, x, y, s, col, seed, o)          a cluster on the stone it grew out of, s = the tallest; o.n, o.spread, o.lean, o.alt, o.stone
+                                                (its colour, 0 = none)
      A.stalactite(c, x, y, len, w, pal, seed)   hanging from y (len < 0: standing up)
-     A.floor(c, w, h, f, pal, seed)             cave rock below the line f;  A.roof(c, w, f, pal, seed) above it. pal { lit, mid, dark, rim }
+     A.floor(c, w, h, f, pal, seed)             cave rock below the line f;  A.roof(c, w, f, pal, seed) above it
      A.wall(c, w, h, pal, seed)                 a sheet of rock with torn sides, to stand between two caves
      A.column(c, x, y0, y1, w, pal, seed)       a dripstone pillar from floor to ceiling
-     A.shroom(c, x, y, s, pal, seed)            a giant glow-mushroom; pal { cap, gill, stem, kind 0..2 }; returns { x, top, w, hem } of its cap
-     A.trestle / A.lantern / A.cart / A.wheel   the old mine's timber and iron
-     A.front(name, camX, up, z)                 its blurred things close to the glass, over the level
+     A.pillar(c, x, y0, y1, w, pal, seed, k)    a pillar somebody built, k: how clearly its signs still show
+     A.post(c, x, y0, y1, w, pal, seed)         a pillar of the mountain itself, left standing by the miners
+     A.fall(c, x, y0, y1, w, seed, { lite, mid })   water out of the roof, down to its spray
+     A.shroom(c, x, y, s, pal, seed)            a giant mushroom; pal { cap, gill, stem, kind 0..2 }; returns { x, top, w, hem } of its cap
+     A.trestle / A.lantern / A.cart / A.wheel / A.rails / A.sign / A.pick / A.chainOn / A.ropeOn   the old mine's timber and iron
+     A.lake(c, x0, x1, y, y1, pal, seed)        still dark water from the line y down
+     A.ROCK[place]                              a palette: { lit, mid, dark, rim } and `o`, how DPEN draws that rock
+     A.front(name, camX, up, z)                 a backdrop's blurred things close to the glass, over the level
      A.scene(name, camX, up, z)                 a painted backdrop (below) for a level with its own camera: camX the picture's left
                                                 edge in the level, up how far it has climbed, z its zoom
-   Backdrops: 'c39mine' timber galleries, 'c39crystal' the Crystal Cavern, 'c39grove' the glow-mushroom wood, 'c39deep' the
-     fire under the world, 'c39hall' the golem's hall.
+   Backdrops (js/backdrops/world39-drawn.js): 'c39mine' timber galleries, 'c39crystal' the Crystal Cavern, 'c39grove' the mushroom wood, 'c39deep' the ember rooms
+     at the bottom, 'c39hall' the golem's hall with its lake.
    Live:
-     A.worm(st, ...)     see "the worm" below: A.wormHead(x, y, r, t, o), A.wormBody(path, r, t, o)
-     A.glow(x, y, r, col, a)   a soft light painted with lighter (only for small things; lamps are Lumen.lamp)
+     A.glow(x, y, r, col, a)   a soft light (only for small things; lamps are Lumen.lamp)
      A.gem(x, y, r, t, col)    a turning cut gem to pick up
-     A.springShroom(key, s, pal, seed, squash, k)   a glow-mushroom to bounce on, its cap's middle at 0, 0; squash = A.spring(t0, now) */
+     A.puff(x, y, r, t, col)   dust as the pen draws it
+     A.springShroom(key, s, pal, seed, squash, k)   a mushroom to bounce on, its cap's middle at 0, 0; squash = A.spring(t0, now) */
 'use strict';
+
+// the painters in the background (js/painters.js) need these pens too
+WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/dino-land.js', 'world14/dino-ground.js'];
 
 (() => {
   const K = CAVE, TAU = Math.PI * 2, B = Brush, A = (K.art = {});
-  const mix = B.mix, lite = B.lite, a_ = B.a, dk = (c, t) => tMix(c, '#071018', t);
-  A.GEM = { teal: '#3fe0cf', gold: '#ffc94d', rose: '#ff7fa8', ice: '#bfeaff', green: '#7fe36c', amber: '#ff9f43', blue: '#5aa8ff' };
+  const mix = (a, b, t) => hexOf(qMix(hexOf(a), hexOf(b), t)), a_ = (c, a) => rgbaOf(hexOf(c), a), ink_ = col => hexOf(Quill.inkOf(hexOf(col), Quill.air));
+  const poly = pts => Quill.path(g => { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); });
+
+  // stones as a jeweller's drawer has them, not as a neon sign
+  A.GEM = { teal: '#4fa79c', gold: '#d9a440', rose: '#c96a7c', ice: '#a5c9d4', green: '#84a856', amber: '#cf7d38', blue: '#5486b4' };
   A.GEMS = ['teal', 'gold', 'rose', 'ice', 'green', 'amber', 'blue'].map(k => A.GEM[k]);
-  // cave rock by place: lit side, body, dark, rim light
+  A.CAPS = ['#3f8f88', '#b9586a', '#c98b3e', '#5f8c56', '#5d7fa6'];
+  // cave rock by place: { lit side, body, dark, rim } for whatever is painted flat, and o: how DPEN lays it
+  const rock = (lit, mid, dark, rim, o) => ({ lit, mid, dark, rim, o: Object.assign({ warm: rim, cool: dark }, o) });
   A.ROCK = {
-    mine: { lit: '#8d7a66', mid: '#5c4f49', dark: '#241f28', rim: '#ffcf8a' }, crystal: { lit: '#5f93a0', mid: '#35596a', dark: '#0f2233', rim: '#9ff5ea' },
-    grove: { lit: '#5c8f7c', mid: '#2f5a55', dark: '#0d2329', rim: '#b9ffd0' }, deep: { lit: '#8c5a50', mid: '#553440', dark: '#1c1220', rim: '#ffb066' }, hall: { lit: '#8fa0a0', mid: '#53666e', dark: '#16222c', rim: '#c8fff4' },
+    mine: rock('#a98b68', '#77604b', '#251b19', '#f0d3a0', { B: 58, W: 44, big: 190, tints: ['#8a6c4e', '#5f5148', '#947c58'] }),
+    crystal: rock('#86a9ab', '#4c6a73', '#111e29', '#cfeae0', { B: 62, W: 42, big: 200, tints: ['#587c7e', '#3f5767', '#647d74'] }),
+    grove: rock('#8aa27c', '#526b57', '#101d1b', '#dff0c4', { B: 60, W: 44, big: 190, tints: ['#62795a', '#43594f', '#707c5a'], moss: '#668c4c', much: 0.42 }),
+    deep: rock('#a8705a', '#6c4a43', '#190e13', '#ffcb94', { B: 56, W: 40, big: 180, tints: ['#855848', '#543c42', '#8c6447'] }),
+    hall: rock('#a7ad9b', '#6b7771', '#131d25', '#eff0d0', { B: 60, W: 46, big: 200, tints: ['#7f8a7b', '#586a6d', '#8b8a72'], moss: '#6d8b57', much: 0.24 }),
+    wet: rock('#7fa0b0', '#4a6271', '#0f1a26', '#cde6ec', { B: 60, W: 42, big: 190, tints: ['#567585', '#3e5264', '#5e7478'] }),
   };
+  // the ground one walks on (DPEN.ground): the same rock, with what lies on it
+  const look = (n, top, stone, grass, grass2, more) => { const p = A.ROCK[n]; DPEN.LOOKS['c39' + n] = Object.assign({ body: 'rock', top, col: p.mid, deep: p.dark, stone, grass, grass2, B: p.o.B, W: p.o.W, big: p.o.big, tints: p.o.tints, warm: p.rim, cool: p.dark }, more); };
+  look('mine', 'dinoSand', '#b39a76', '#b0926a', '#77583c'); look('crystal', 'dinoMoss', '#93b0ac', '#5d8f80', '#28504c'); look('grove', 'dinoMoss', '#97a983', '#7b9c50', '#3a5c38', { moss: '#668c4c', much: 0.1 });
+  look('deep', 'dinoCrust', '#a8705a', '#8f5a48', '#3a2224', { glow: '#ff9a4a' }); look('hall', 'dinoMoss', '#aeb39c', '#7c9a5c', '#3c5a40', { moss: '#6d8b57', much: 0.06 }); look('wet', 'dinoMoss', '#8fb0b8', '#5c8a86', '#264a50');
 
   /* ---------- crystals ---------- */
   A.crystal = (c, x, y, h, ang, col, seed = 1, o = {}) => {
-    const R = B.rng(seed + 3), w = h * (o.w || R(0.24, 0.34)), dim = o.dim || 0, base = dim ? mix(col, '#0c2030', dim) : col;
-    const tip = h * R(0.2, 0.3), sk = R(-0.16, 0.16) * w, l = -w / 2, r = w / 2, m1 = R(-0.24, -0.08) * w, m2 = R(0.16, 0.32) * w, top = -h, sh = -h + tip, d = [R(-0.05, 0.05), R(0, 0.08), R(-0.04, 0.06), R(0, 0.1)].map(v => v * h);
-    const poly = (pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); };
-    const g = (a, b, k0, k1) => { const q = c.createLinearGradient(0, 0, 0, -h); q.addColorStop(0, a); q.addColorStop(k0 || 0.4, mix(a, b, 0.45)); q.addColorStop(k1 || 1, b); return q; };
-    c.save(); c.translate(x, y); c.rotate(ang || 0); c.lineJoin = 'round';
-    // three long faces, dark to light, and their tips
-    poly([[l, 0], [l, sh + d[0]], [m1, sh + d[1]], [m1, 0]], g(dk(base, 0.72), mix(base, '#123048', 0.35)));
-    poly([[m1, 0], [m1, sh + d[1]], [m2, sh + d[2]], [m2, 0]], g(dk(base, 0.56), lite(base, 0.12)));
-    poly([[m2, 0], [m2, sh + d[2]], [r, sh + d[3]], [r, 0]], g(dk(base, 0.62), mix(base, '#1b4a68', 0.16)));
-    poly([[l, sh + d[0]], [sk, top], [m1, sh + d[1]]], mix(base, '#16384e', 0.3)); poly([[m1, sh + d[1]], [sk, top], [m2, sh + d[2]]], lite(base, 0.42)); poly([[m2, sh + d[2]], [sk, top], [r, sh + d[3]]], lite(base, 0.08));
-    // what hangs inside: veils, a bright core, a few flaws
-    c.save(); c.beginPath(); for (const p of [[l, 0], [l, sh + d[0]], [sk, top], [r, sh + d[3]], [r, 0]]) c.lineTo(p[0], p[1]); c.closePath(); c.clip(); c.globalCompositeOperation = 'lighter';
-    const q = c.createRadialGradient(m2 * 0.3, -h * 0.55, 0, m2 * 0.3, -h * 0.55, h * 0.5); q.addColorStop(0, a_(lite(base, 0.35), 0.42 * (1 - dim))); q.addColorStop(1, a_(base, 0)); c.fillStyle = q; c.fillRect(l, -h, w, h);
-    for (let i = 0; i < 5; i++) { const yy = -h * R(0.15, 0.85), ww = w * R(0.12, 0.3), xx = R(l, r - ww); c.fillStyle = a_('#ffffff', R(0.05, 0.16) * (1 - dim * 0.7)); c.beginPath(); c.moveTo(xx, yy); c.lineTo(xx + ww, yy - h * R(0.05, 0.12)); c.lineTo(xx + ww * R(0.6, 1), yy - h * R(0.14, 0.28)); c.lineTo(xx + ww * 0.1, yy - h * R(0.08, 0.16)); c.closePath(); c.fill(); }
-    c.restore();
-    // the edges catch the light
-    const edge = (pts, al, lw) => { c.strokeStyle = a_('#ffffff', al * (1 - dim * 0.75)); c.lineWidth = Math.max(0.6, lw); c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); };
-    c.lineCap = 'round'; edge([[m1, -h * 0.12], [m1, sh + d[1]], [sk, top]], 0.55, w * 0.035); edge([[m2, -h * 0.1], [m2, sh + d[2]], [sk, top]], 0.8, w * 0.05); edge([[m1, sh + d[1]], [m2, sh + d[2]], [r, sh + d[3]]], 0.45, w * 0.03); edge([[r - w * 0.02, -h * 0.25], [r - w * 0.02, sh + d[3]], [sk, top]], 0.35, w * 0.03);
-    edge([[l, sh + d[0]], [m1, sh + d[1]]], 0.25, w * 0.025);
-    c.strokeStyle = a_(dk(base, 0.8), 0.55); c.lineWidth = Math.max(0.7, w * 0.035); c.beginPath(); c.moveTo(l, 0); c.lineTo(l, sh + d[0]); c.lineTo(sk, top); c.stroke();
-    c.restore();
+    const R = B.rng(seed + 3), w = h * (o.w || R(0.24, 0.34)), dim = (o.dim || 0) * 0.8, base = dim ? mix(col, '#2b3a40', dim) : hexOf(col), big = h > 60;
+    const tip = h * R(0.17, 0.28) + w * 0.12, sk = R(-0.16, 0.16) * w, l = -w / 2, r = w / 2, m1 = R(-0.22, -0.06) * w, m2 = R(0.16, 0.3) * w, sh = -h + tip, d = [R(-0.04, 0.05), R(0, 0.07), R(-0.04, 0.05), R(0, 0.09)].map(v => v * h), top = [sk, -h];
+    const lite = mix(base, '#fff6dc', 0.5 - dim * 0.3), pale = mix(base, '#fffaea', 0.74 - dim * 0.45), dark = mix(base, '#1c2238', 0.46), deep = mix(base, '#1a1c2e', 0.68), ink = ink_(base);
+    c.save(); c.translate(x, y); if (ang) c.rotate(ang); c.lineJoin = 'round';
+    const f = (pts, a, b) => { const g = c.createLinearGradient(0, -h, 0, h * 0.03); g.addColorStop(0, a); g.addColorStop(0.62, mix(a, b, 0.55)); g.addColorStop(1, b); c.fillStyle = g; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); };
+    const L0 = [l * 0.9, 3], L1 = [l, sh + d[0]], M0 = [m1, 4], M1 = [m1, sh + d[1]], N0 = [m2, 4], N1 = [m2, sh + d[2]], R0 = [r * 0.9, 3], R1 = [r, sh + d[3]];
+    f([L0, L1, M1, M0], mix(base, dark, 0.72), deep); f([M0, M1, N1, N0], mix(base, lite, 0.16), mix(base, dark, 0.7)); f([N0, N1, R1, R0], mix(base, lite, 0.62), mix(base, dark, 0.36)); f([L1, top, M1], mix(base, dark, 0.3), mix(base, dark, 0.5)); f([M1, top, N1], lite, mix(base, lite, 0.7)); f([N1, top, R1], pale, lite);
+    const P = poly([L0, L1, top, R1, R0]);
+    if (h > 16) { // what one sees inside: veils and clouds, and the fine steps it grew in
+      const g = Quill.cut(c, P), n = Math.round(clamp(h / 9, 3, 26)); if (big) Quill.dabs(g, [l, -h, w, h], [mix(base, lite, 0.5), dark, mix(base, dark, 0.4), lite], Math.round(clamp(h * w / 160, 6, 90)), { size: [w * 0.16, w * 0.5], ang: -1.35, turn: 0.5, a: 0.4, seed });
+      const S = [], T = []; for (let i = 0; i < n; i++) { const yy = sh * R(0.06, 0.98), q = R(0.25, 1), s = R() < 0.6; S.push(s ? [m1 + 0.5, yy, m1 + (m2 - m1) * q, yy + R(-0.6, 0.6)] : [m2 + 0.4, yy, m2 + (r - m2) * q, yy + R(-1.2, 0.4)]); if (R() < 0.5) T.push([l + (m1 - l) * (1 - q), yy + 2, m1 - 0.4, yy + 2.6]); }
+      Quill.lines(g, S, clamp(w * 0.03, 0.5, 1.1), a_(ink, 0.34), { wob: 0.1, seed, a: 0.1, b: 0.5 }); Quill.lines(g, T, clamp(w * 0.028, 0.5, 1), a_(lite, 0.3), { wob: 0.1, seed: seed + 2 });
+      if (big) { const V = []; for (let i = 0; i < 3; i++) { const yy = sh * R(0.25, 0.85), xx = R(m1, m2 * 0.6), k = w * R(0.12, 0.26); V.push([xx, yy, xx + k, yy - k * 0.9, xx + k * 1.5, yy - k * 2.1], [xx + k * 0.3, yy + k * 0.4, xx + k * 1.3, yy - k * 0.6]); } Quill.lines(g, V, clamp(w * 0.03, 0.7, 1.6), a_(pale, 0.5), { wob: 0.4, seed: seed + 5, a: 0.4, b: 0.6 }); }
+      Quill.hatch(g, [l, sh, m1 - l, -sh + 4], { ang: -1.05, gap: clamp(w * 0.085, 1.9, 4.2), len: clamp(w * 0.34, 4, 16), w: clamp(w * 0.026, 0.55, 1), col: ink, a: 0.5, dens: (X, Y) => clamp(0.35 + Y / h * -0.1 + (1 + Y / h) * 0.5, 0, 0.9), seed: seed + 4 });
+      Quill.hatch(g, [m1, -h * 0.34, r - m1, h * 0.36], { ang: -1.05, gap: clamp(w * 0.09, 2, 4.4), len: clamp(w * 0.3, 4, 14), w: clamp(w * 0.024, 0.5, 0.95), col: ink, a: 0.42, dens: (X, Y) => clamp((Y / h + 0.34) * 2.4, 0, 0.9), seed: seed + 8 }); Quill.glue(g);
+    }
+    // the ridges: a dry light stroke beside a thin line of ink
+    const lw = clamp(0.5 + Math.sqrt(h) * 0.115, 0.7, 2.7); Quill.lines(c, [[m2 - w * 0.05, -h * 0.14, m2 - w * 0.05, sh + d[2] + h * 0.02], [r - w * 0.09, -h * 0.3, r - w * 0.07, sh + d[3] + h * 0.04]], clamp(w * 0.06, 0.6, 2.6), a_('#fffbec', 0.72 * (1 - dim)), { wob: 0.25, seed: seed + 6, a: 0.35, b: 0.2 });
+    Quill.lines(c, [[...M0, ...M1, ...top], [...N0, ...N1, ...top], [...L1, ...M1, ...N1, ...R1]], lw * 0.62, a_(ink, 0.78), { wob: 0.12, seed: seed + 1, a: 0.05, b: 0.05 }); Quill.ink(c, P, lw, ink, { seed, wob: 0.14 }); c.restore();
   };
+  // the stone something grew out of: a low heap, its foot at y
+  A.matrix = (c, x, y, w, col, seed = 1) => { const R = B.rng(seed + 23), n = Math.max(3, Math.round(clamp(w / 17, 3, 8))), L = []; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; L.push([x + u * w * 0.5 + R(-0.05, 0.05) * w, w * R(0.2, 0.32) * (1.15 - Math.abs(u) * 0.45), R(-1, 1)]); } L.sort((a, b) => a[2] - b[2]); L.forEach(([X, s], i) => QB.rock(c, X, y, s, { mid: hexOf(qMix(col, i & 1 ? '#3a3430' : '#c9b48e', 0.14)) }, seed + i)); };
   A.bunch = (c, x, y, s, col, seed = 1, o = {}) => {
     const R = B.rng(seed + 7), n = o.n || R.int(5, 8), sp = o.spread === undefined ? 0.95 : o.spread, L = [];
     for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, k = 1 - Math.abs(u) * 0.52 - R(0, 0.22); L.push([x + u * s * 0.34 + R(-3, 3), s * Math.max(0.24, k), u * sp * 0.62 + R(-0.1, 0.1) + (o.lean || 0), R.int(1, 9999)]); }
-    if (o.halo !== 0) { const g = c.createRadialGradient(x, y - s * 0.4, 0, x, y - s * 0.4, s * 1.15); g.addColorStop(0, a_(col, 0.3 * (o.halo || 1) * (1 - (o.dim || 0)))); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(x - s * 1.2, y - s * 1.6, s * 2.4, s * 2.4); }
-    L.sort((p, q) => p[1] - q[1]).reverse(); const big = L.slice(0, Math.ceil(n * 0.4)), small = L.slice(big.length);
-    for (const p of [...big, ...small]) A.crystal(c, p[0], y + s * 0.05, p[1], p[2], R() < 0.18 && o.alt ? o.alt : col, p[3], { dim: o.dim });
+    L.sort((p, q) => q[1] - p[1]); const alt = o.alt; for (const p of L) A.crystal(c, p[0], y + s * 0.03, p[1], p[2], R() < 0.18 && alt ? alt : col, p[3], { dim: o.dim });
+    // little ones at their feet, and the stone
+    if (s > 26) for (let i = 0; i < 5; i++) A.crystal(c, x + R(-0.42, 0.42) * s, y + s * 0.03, s * R(0.13, 0.24), R(-0.7, 0.7), col, R.int(1, 9999), { dim: o.dim, w: 0.4 });
+    if (o.stone !== 0) A.matrix(c, x, y + s * 0.05, s * 0.98, o.dim ? mix(o.stone || '#6d6257', '#2b3a40', o.dim * 0.6) : o.stone || '#6d6257', seed);
   };
-  // a stone that hangs or stands, ringed by a thousand years of drips
-  A.stalactite = (c, x, y, len, w, pal, seed = 1) => {
-    const R = B.rng(seed + 13), d = Math.sign(len), L = Math.abs(len), n = Math.max(6, Math.round(L / 9)), bend = R(-0.12, 0.12) * w, pt = [];
-    for (let i = 0; i <= n; i++) { const u = i / n; pt.push([u * L * d, w * 0.5 * Math.pow(1 - u, 0.72) * (1 + (i % 2 ? 0.09 : -0.05) + R(-0.05, 0.05)) + (u < 1 ? 0.8 : 0), bend * u * u]); }
-    c.save(); c.translate(x, y); c.beginPath(); pt.forEach((p, i) => { const a = -p[1] * (i ? 1 : 1.35) + p[2]; i ? c.lineTo(a, p[0]) : c.moveTo(a, p[0] - d * 5); }); for (let i = n; i >= 0; i--) c.lineTo(pt[i][1] * (i ? 1 : 1.35) + pt[i][2], pt[i][0] - (i ? 0 : d * 5)); c.closePath();
-    const g = c.createLinearGradient(-w * 0.55, 0, w * 0.55, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.42, pal.mid); g.addColorStop(0.72, pal.lit); g.addColorStop(0.9, pal.mid); g.addColorStop(1, dk(pal.mid, 0.4)); c.fillStyle = g; c.fill(); c.save(); c.clip();
-    for (let i = 1; i < n; i++) { const p = pt[i]; c.strokeStyle = a_(i & 1 ? pal.dark : lite(pal.lit, 0.25), 0.2 * Math.min(1, i / n * 3)); c.lineWidth = R(0.8, 2.2); c.beginPath(); c.ellipse(p[2], p[0], p[1] * 1.05, p[1] * 0.26, 0, 0, Math.PI); c.stroke(); }
-    const f = c.createLinearGradient(0, 0, 0, len); f.addColorStop(0, a_(pal.mid, 0.85)); f.addColorStop(0.3, a_(pal.dark, 0.18)); f.addColorStop(1, a_(pal.rim, 0.34)); c.fillStyle = f; c.fillRect(-w, Math.min(0, len) - 6, w * 2, L + 12); c.restore();
-    c.strokeStyle = a_(pal.rim, 0.5); c.lineWidth = Math.max(0.8, w * 0.045); c.beginPath(); for (let i = 1; i < n; i++) c.lineTo(pt[i][1] * 0.9 + pt[i][2], pt[i][0]); c.stroke(); c.restore();
-  };
+  // a stone that hangs or stands, ribbed by ten thousand years of drops
+  A.stalactite = (c, x, y, len, w, pal, seed = 1) => { const d = Math.sign(len); DPEN.drip(c, x, y - d * 6, y + len, w * 1.12, pal.mid, seed % 97 + 1, { cool: pal.dark, warm: pal.rim, root: true }); };
 
   /* ---------- rock ---------- */
-  // planes of broken rock inside a clip: big ones first, each with a lit upper right side
-  const planes = (c, x0, y0, x1, y1, pal, seed, n) => {
-    const R = B.rng(seed + 31);
-    for (let i = 0; i < n; i++) {
-      const s = R(16, 74) * (1 - i / n * 0.6), x = R(x0, x1), y = R(y0, y1), m = R.int(5, 7), ro = R(0, 6), P = []; for (let k = 0; k < m; k++) { const q = ro + k / m * TAU; P.push([x + Math.cos(q) * s * R(0.6, 1.05), y + Math.sin(q) * s * R(0.75, 1.3)]); }
-      const up = R() < 0.5; const g = c.createLinearGradient(x + s * 0.6, y - s, x - s * 0.4, y + s); g.addColorStop(0, a_(up ? pal.lit : pal.mid, R(0.2, 0.42))); g.addColorStop(1, a_(pal.dark, R(0.16, 0.4))); c.fillStyle = g; c.beginPath(); P.forEach((p, k) => (k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill();
-      if (R() < 0.6) { c.strokeStyle = a_(pal.rim, R(0.06, 0.2)); c.lineWidth = R(0.8, 1.8); c.beginPath(); c.moveTo(P[m - 1][0], P[m - 1][1]); c.lineTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.stroke(); }
-      if (R() < 0.3) { c.strokeStyle = a_(pal.dark, 0.5); c.lineWidth = R(0.8, 2); c.beginPath(); c.moveTo(P[2][0], P[2][1]); c.lineTo(x + R(-6, 6), y + R(-6, 6)); c.lineTo(P[3][0], P[3][1] + s * 0.5); c.stroke(); }
-    }
-  };
+  const BEDS = new Map(), bedsOf = (pal, seed, z = 1) => { const o = pal.o, key = [o.B, o.W, o.big, seed, z].join(); let b = BEDS.get(key); if (!b) BEDS.set(key, b = DPEN.beds({ B: o.B * z, W: o.W * z, big: o.big * z, bev: 4 * Math.sqrt(z), fold: 0.8, seed })); return b; };
+  // paint a box of it, in pieces the machine can chew
+  const face = (c, [x, y, w, h], pal, seed, o = {}) => { const L = bedsOf(pal, seed, o.z); for (let Y = y; Y < y + h; Y += 260) for (let X = x; X < x + w; X += 420) DPEN.wall(c, [X, Y, Math.min(420, x + w - X), Math.min(260, y + h - Y)], L, pal.mid, Object.assign({ n: 0.85, seed: seed + Math.round(X) % 61 + Math.round(Y) % 53 }, pal.o, o)); };
+  A.face = face;
+  // Rock below (dir 1) or above a line. A layer goes round: what runs on past its end is laid over its beginning, along a crack
   const under = (c, w, h, f, pal, seed, dir) => {
-    const s = 9; c.save(); c.beginPath(); c.moveTo(-20, dir > 0 ? h + 30 : -900); for (let x = -20; x <= w + 20; x += s) c.lineTo(x, f(x) + Math.sin(x * 0.19 + seed) * 2.6 + Math.sin(x * 0.071 + seed * 2) * 4); c.lineTo(w + 20, dir > 0 ? h + 30 : -900); c.closePath();
-    let lo = 1e9, hi = -1e9; for (let x = 0; x <= w; x += 30) { const y = f(x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    const y0 = dir > 0 ? lo : hi, y1 = dir > 0 ? h : Math.min(0, hi - 330), g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, pal.mid); g.addColorStop(0.45, mix(pal.mid, pal.dark, 0.55)); g.addColorStop(1, pal.dark); c.fillStyle = g; c.fill(); c.clip();
-    // (rock that repeats every w px: what crosses an end is painted at both)
-    const n = Math.round(w * Math.abs(y1 - y0) / 5200); planes(c, 0, Math.min(y0, y1) - 10, w, Math.max(y0, y1), pal, seed, n);
-    for (let k = 0; k < 4; k++) { c.strokeStyle = a_(pal.rim, [0.05, 0.09, 0.16, 0.5][k]); c.lineWidth = [30, 17, 8, 2.4][k]; c.beginPath(); for (let x = -20; x <= w + 20; x += s) c.lineTo(x, f(x) + Math.sin(x * 0.19 + seed) * 2.6 + Math.sin(x * 0.071 + seed * 2) * 4); c.stroke(); }
-    c.restore();
-  };
-  // a sheet of rock from 0, 0 to w, h with torn left and right sides (the wall between two caves)
-  A.wall = (c, w, h, pal, seed = 1) => {
-    const R = B.rng(seed + 17), L = [], Q = []; for (let i = 0; i <= 14; i++) { L.push([R(4, 70) + Math.abs(i - 7) * -4 + 24, i / 14 * h]); Q.push([w - R(4, 70) + Math.abs(i - 7) * 4 - 24, i / 14 * h]); }
-    const P = () => { c.beginPath(); L.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); for (let i = 14; i >= 0; i--) c.lineTo(Q[i][0], Q[i][1]); c.closePath(); };
-    c.save(); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.5, mix(pal.mid, pal.dark, 0.45)); g.addColorStop(1, pal.dark); c.fillStyle = g; P(); c.fill(); c.clip(); planes(c, 0, 0, w, h, pal, seed, Math.round(w * h / 3600));
-    for (let i = 0; i < 7; i++) { let x = R(0, w), y = R(0, h); c.strokeStyle = a_(pal.dark, 0.6); c.lineWidth = R(2, 5); c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += R(-40, 40); y += R(20, 60); c.lineTo(x, y); } c.stroke(); }
-    for (const [k, lw] of [[0.1, 26], [0.2, 12], [0.6, 3]]) { c.strokeStyle = a_(pal.rim, k); c.lineWidth = lw; P(); c.stroke(); } c.restore();
+    const st = 9, F = x => f(x) + Quill.n1(seed + 3, x * 0.045) * 4.4 + Quill.n1(seed + 8, x * 0.15) * 2, wrap = 110, y9 = dir > 0 ? h + 20 : 0; let lo = 1e9, hi = -1e9; for (let x = 0; x <= w; x += 24) { const y = f(x); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    const y0 = dir > 0 ? lo - 14 : Math.max(-900, lo - 420), y1 = dir > 0 ? h + 14 : hi + 14, far = dir > 0 ? y1 + 30 : y0 - 900;
+    const paint = (x0, x1, dx) => { const P = poly((() => { const p = [[x0, far]]; for (let x = x0; x <= x1 + st; x += st) p.push([x, F(((x % w) + w) % w)]); p.push([x1 + st, far]); return p; })()); c.save(); c.translate(dx, 0); const g = Quill.cut(c, P); if (dir < 0) { g.fillStyle = pal.dark; g.fillRect(x0 - 4, far, x1 - x0 + 8, y0 - far + 4); } face(g, [x0, y0, x1 - x0, y1 - y0], pal, seed);
+      // light lies on its edge, the rest sinks into the dark
+      const e = dir > 0 ? [lo, Math.max(lo + 150, h)] : [hi, hi - 230], q = g.createLinearGradient(0, e[0], 0, e[1]); q.addColorStop(0, a_(pal.dark, dir > 0 ? 0 : 0.18)); q.addColorStop(0.5, a_(pal.dark, dir > 0 ? 0.34 : 0.62)); q.addColorStop(1, a_(pal.dark, dir > 0 ? 0.72 : 0.96)); g.fillStyle = q; g.fillRect(x0 - 4, Math.min(y0, far), x1 - x0 + 8, Math.abs(y1 - y0) + 1000);
+      const E = []; for (let x = x0; x <= x1 + st; x += st) E.push(x, F(((x % w) + w) % w)); if (dir > 0) { g.lineCap = 'round'; for (const [k, lw] of [[0.12, 26], [0.2, 11]]) { g.strokeStyle = a_(pal.rim, k * (1 - Quill.air * 0.4)); g.lineWidth = lw; g.beginPath(); for (let i = 0; i < E.length; i += 2) g.lineTo(E[i], E[i + 1]); g.stroke(); } }
+      const HA = [], R = B.rng(seed + 60); for (let i = 0; i < E.length; i += 2) if (R() < 0.75) { const l = R(8, 24); HA.push([E[i] + R(-4, 4), E[i + 1] + dir * 3, E[i] - l * 0.35, E[i + 1] + dir * l]); } Quill.lines(g, HA, 0.95, a_(ink_(pal.mid), dir > 0 ? 0.4 : 0.6), { wob: 0.3, seed, a: 0, b: 0.7 }); Quill.glue(g);
+      Quill.line(c, E, dir > 0 ? 1.7 : 2, ink_(pal.mid), { wob: 0.5, seed: seed + 2, a: 0, b: 0 }); c.restore(); };
+    paint(-20, w + 20, 0); const R = B.rng(seed + 71), cut = []; for (let y = Math.min(y0, far) - 20; y < Math.max(y1, far) + 20; y += 22) cut.push([wrap * 0.5 + R(-13, 13) + Math.sin(y * 0.02) * 16, y]);
+    c.save(); c.beginPath(); c.moveTo(-40, cut[0][1]); cut.forEach(p => c.lineTo(p[0], p[1])); c.lineTo(-40, cut[cut.length - 1][1]); c.clip(); paint(w - 20, w + wrap, -w); c.restore();
+    // (the crack itself: only where there is rock)
+    const Q = cut.filter(([x, y]) => (dir > 0 ? y > F(x) + 5 && y < y9 + 10 : y < F(x) - 5 && y > y0 - 30)); if (Q.length > 2) Quill.line(c, Q.flat(), 1.7, a_(ink_(pal.mid), 0.8), { wob: 0.6, seed: seed + 5, a: 0.1, b: 0.3 });
   };
   A.floor = (c, w, h, f, pal, seed = 1) => under(c, w, h, f, pal, seed, 1);
   A.roof = (c, w, f, pal, seed = 1) => under(c, w, 0, f, pal, seed, -1);
+  // a sheet of rock from 0, 0 to w, h with torn left and right sides (the wall between two caves)
+  A.wall = (c, w, h, pal, seed = 1) => {
+    const R = B.rng(seed + 17), L = [], Q = [], n = Math.max(6, Math.round(h / 60)); for (let i = 0; i <= n; i++) { const u = Math.abs(i / n - 0.5) * 2, e = clamp(w * 0.12, 8, 56) * (1.1 - u); L.push([R(0.1, 1) * e + 4, i / n * h]); Q.push([w - R(0.1, 1) * e - 4, i / n * h]); }
+    const P = DPEN.shape([[L[0][0], 0, 1], ...L.slice(1, -1), [L[n][0], h, 1], [Q[n][0], h, 1], ...Q.slice(1, -1).reverse(), [Q[0][0], 0, 1]]), g = Quill.cut(c, P); face(g, [0, 0, w, h], pal, seed); for (const [x0, x1] of [[0, w * 0.3], [w, w * 0.72]]) { const q = g.createLinearGradient(x0, 0, x1, 0); q.addColorStop(0, a_(pal.dark, x0 ? 0.3 : 0.6)); q.addColorStop(1, a_(pal.dark, 0)); g.fillStyle = q; g.fillRect(0, 0, w, h); } Quill.glue(g); DPEN.edge(c, P, 0, n, 2.4, ink_(pal.mid), seed, 0.5); DPEN.edge(c, P, n + 1, 2 * n + 1, 2, ink_(pal.mid), seed + 1, 0.5);
+  };
+  // stalactite and stalagmite that have met
   A.column = (c, x, y0, y1, w, pal, seed = 1) => {
-    const R = B.rng(seed + 41), n = 26, L = [], P = [], h = y1 - y0; for (let i = 0; i <= n; i++) { const u = i / n, k = 0.42 + Math.pow(Math.abs(u - 0.52) * 2, 2.1) * 0.72; L.push(-w * 0.5 * k * R(0.9, 1.1)); P.push(w * 0.5 * k * R(0.9, 1.1)); }
-    c.save(); c.translate(x, y0); c.beginPath(); L.forEach((v, i) => (i ? c.lineTo(v, i / n * h) : c.moveTo(v * 1.25, 0))); for (let i = n; i >= 0; i--) c.lineTo(P[i], i / n * h); c.closePath();
-    const g = c.createLinearGradient(-w * 0.55, 0, w * 0.55, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.4, pal.mid); g.addColorStop(0.7, pal.lit); g.addColorStop(0.88, pal.mid); g.addColorStop(1, pal.dark); c.fillStyle = g; c.fill(); c.clip();
-    for (let i = 0; i < 16; i++) { const u = R(-0.5, 0.5); c.strokeStyle = a_(R() < 0.5 ? pal.dark : lite(pal.lit, 0.2), R(0.12, 0.34)); c.lineWidth = R(1, 5); c.beginPath(); for (let k = 0; k <= n; k += 2) c.lineTo(u * w * (0.42 + Math.pow(Math.abs(k / n - 0.52) * 2, 2.1) * 0.72) * 1.8 + Math.sin(k + i) * 1.6, k / n * h); c.stroke(); }
-    for (let i = 1; i < n; i++) { const m = R.int(3, 5), W0 = P[i] - L[i], y = (i + R(-0.3, 0.3)) / n * h; for (let k = 0; k < m; k++) { if (R() < 0.45) continue; const xx = L[i] + (k + 0.5) / m * W0, ww = W0 / m * R(0.8, 1.2), dd = R(0.03, 0.09) * h; const q = c.createLinearGradient(0, y, 0, y + dd); q.addColorStop(0, a_(lite(pal.lit, 0.12), 0.34)); q.addColorStop(1, a_(pal.mid, 0)); c.fillStyle = q; c.beginPath(); c.moveTo(xx - ww / 2, y); c.quadraticCurveTo(xx, y - w * 0.05, xx + ww / 2, y); c.quadraticCurveTo(xx + ww * 0.3, y + dd * 0.7, xx, y + dd); c.quadraticCurveTo(xx - ww * 0.3, y + dd * 0.7, xx - ww / 2, y); c.fill(); c.strokeStyle = a_(pal.dark, 0.22); c.lineWidth = 1.4; c.beginPath(); c.moveTo(xx - ww / 2, y + 2); c.quadraticCurveTo(xx - ww * 0.3, y + dd * 0.7, xx, y + dd); c.stroke(); } }
-    c.strokeStyle = a_(pal.rim, 0.4); c.lineWidth = Math.max(1, w * 0.022); c.beginPath(); P.forEach((v, i) => c.lineTo(v - w * 0.02, i / n * h)); c.stroke(); c.restore();
+    const R = B.rng(seed + 41), h = y1 - y0, n = Math.max(8, Math.round(h / 34)), S = [], T = [], half = u => w * 0.5 * (0.54 + Math.pow(Math.abs(u - 0.54) * 2, 2.6) * 0.72) * (1 + 0.05 * Math.sin(u * 23 + seed) + 0.05 * Math.abs(Math.sin(u * 9.4 + seed * 1.7))); for (let i = 0; i <= n; i++) { const u = i / n; S.push([x - half(u) + R(-0.02, 0.02) * w, y0 + h * u]); T.push([x + half(u) + R(-0.02, 0.02) * w, y0 + h * u]); }
+    const P = DPEN.shape([[...S[0], 1], ...S.slice(1, -1), [...S[n], 1], [...T[n], 1], ...T.slice(1, -1).reverse(), [...T[0], 1]]), F = [], m = Math.round(clamp(w / 15, 4, 9)); for (let i = 0; i < m; i++) { const k = -0.92 + 1.84 * (i + R(0.1, 0.9)) / m, u0 = R(0, 0.75), u1 = Math.min(1, u0 + R(0.12, 0.3)), q = []; for (let j = 0; j <= 8; j++) { const u = u0 + (u1 - u0) * j / 8; q.push(x + k * half(u) + 2 * Math.sin(u * 14 + i), y0 + h * u); } F.push(q); }
+    DPEN.skin(c, P, pal.mid, { seed, scale: 0, n: clamp(360 / Math.max(h, w), 0.45, 1.3), folds: F, foldW: clamp(w * 0.03, 1.5, 4.5), foldD: 3, cool: pal.dark, warm: pal.rim, w: clamp(w * 0.016, 1.1, 2.4), rag: 0.2, edges: [[0, n], [n + 1, 2 * n + 1]], over: (g, H, ink) => { // skirts of flowstone, one over the other
+      const E = [], L = [], N = clamp(h / (w * 0.62), 3, 12); for (let i = 1; i < N; i++) { const u0 = i / N + R(-0.03, 0.03), hem = [], D = Math.round(5 + R(0, 3)); for (let j = 0; j <= D * 2; j++) { const k = -1.04 + 2.08 * j / (D * 2), uu = u0 + (Math.sqrt(Math.max(0, 1 - k * k * 0.9)) * w * 0.12 + (j & 1 ? w * R(0.02, 0.1) : 0)) / h; hem.push([x + k * half(uu), y0 + h * uu]); } const low = hem.map(([X, Y]) => [X, Y + w * 0.2]).reverse(), Z = Quill.path(q => { hem.forEach(([X, Y], j) => (j ? q.lineTo(X, Y) : q.moveTo(X, Y))); low.forEach(([X, Y]) => q.lineTo(X, Y)); q.closePath(); }), gr = g.createLinearGradient(0, y0 + h * u0, 0, y0 + h * u0 + w * 0.36); gr.addColorStop(0.2, a_(pal.dark, 0.62)); gr.addColorStop(1, a_(pal.dark, 0)); g.fillStyle = gr; Z.on(g); g.fill(); E.push(hem.flat()); L.push(hem.map(([X, Y]) => [X, Y - w * 0.03]).flat()); }
+      for (let i = 1; i < n * 0.5; i++) { const u = i / (n * 0.5) + R(-0.02, 0.02), m2 = half(u), a = R(-1, 0.2), b = a + R(0.5, 1.1), q = [], z = []; for (let j = 0; j <= 6; j++) { const k = a + (b - a) * j / 6, yy = y0 + h * u + Math.sqrt(Math.max(0, 1 - k * k * 0.96)) * w * 0.08 + (j & 1 ? 3 : 0); q.push(x + k * m2, yy); z.push(x + k * m2, yy - 2.2); } E.push(q); if (R() < 0.6) L.push(z); } Quill.lines(g, E, clamp(w * 0.014, 0.8, 1.6), a_(ink, 0.55), { smooth: true, wob: 0.3, seed, a: 0.2, b: 0.4 }); Quill.lines(g, L, clamp(w * 0.016, 0.8, 1.8), a_(mix(pal.mid, pal.rim, 0.6), 0.5), { smooth: true, wob: 0.3, seed: seed + 1, a: 0.2, b: 0.4 }); } });
+  };
+  // a pillar of the mountain itself, left standing by whoever dug here
+  A.post = (c, x, y0, y1, w, pal, seed = 1) => {
+    const R = B.rng(seed + 61), n = Math.max(4, Math.round((y1 - y0) / (w * 0.62))), S = [], T = []; for (let i = 0; i <= n; i++) { const u = i / n, m = w * 0.5 * (0.8 + Math.pow(Math.abs(u - 0.5) * 2, 3) * 0.5), y = y0 + (y1 - y0) * u; S.push([x - m + R(-0.09, 0.09) * w, y + R(-0.1, 0.1) * w, R() < 0.6 ? 1 : 0]); T.push([x + m + R(-0.09, 0.09) * w, y + R(-0.1, 0.1) * w, R() < 0.6 ? 1 : 0]); }
+    DPEN.rock(c, DPEN.shape([...S, ...T.reverse()]), pal.mid, Object.assign({}, pal.o, { seed, B: w * 0.62, W: w * 0.7, big: w * 0.7, bev: 5 }));
+  };
+  // water (or fire) out of a notch in the roof, down to where it breaks. It pushes nothing in front of it: no ledge halfway
+  A.fall = (c, x, y0, y1, w, seed = 1, { lite = '#f4f5e8', mid = '#bfd2cc', ink = 0, foam = lite } = {}) => {
+    const R = B.rng(seed + 5), h = y1 - y0, k0 = ink || ink_(mid), half = v => w * (0.52 + 0.4 * v), P = Quill.path(g => { for (let i = 0; i <= 16; i++) g.lineTo(x - half(i / 16) + R(-0.05, 0.05) * w, y0 + h * i / 16); for (let i = 16; i >= 0; i--) g.lineTo(x + half(i / 16) + R(-0.05, 0.05) * w, y0 + h * i / 16); g.closePath(); }), g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0.1, mix(mid, k0, 0.3)); g.addColorStop(0.5, mid); g.addColorStop(0.85, mix(mid, lite, 0.4)); c.fillStyle = g; P.on(c); c.fill();
+    const A1 = [], A2 = [], A3 = []; for (let i = 0; i < 20 + h / 24; i++) { const k = R(-0.92, 0.92), v0 = R(-0.1, 0.9), v1 = Math.min(1, v0 + R(0.1, 0.34)), a = Math.max(0, v0), q = []; for (let j = 0; j <= 3; j++) { const v = a + (v1 - a) * j / 3; q.push(x + k * half(v) + Math.sin(v * 7 + i) * w * 0.03, y0 + h * v); } (i % 4 === 0 ? A2 : i % 4 === 1 ? A3 : A1).push(q); }
+    Quill.lines(c, A1, clamp(w * 0.13, 0.9, 2.6), lite, { wob: 0.3, seed, a: 0.2, b: 0.3 }); Quill.lines(c, A2, clamp(w * 0.05, 0.6, 1.2), a_(k0, 0.5), { wob: 0.3, seed: seed + 3 }); Quill.lines(c, A3, clamp(w * 0.2, 1, 4), a_(mix(mid, lite, 0.6), 0.7), { wob: 0.3, seed: seed + 5, a: 0.2, b: 0.3 }); Quill.ink(c, P, clamp(w * 0.04, 0.7, 1.4), a_(k0, 0.7), { seed, wob: 0.4 });
+    // drops that got away, and the cloud at its foot
+    for (let i = 0; i < 10; i++) { const v = R(0.4, 0.98), d = R.pick([-1, 1]); c.fillStyle = foam; c.beginPath(); c.arc(x + d * half(v) * R(1.05, 1.3), y0 + h * v, clamp(w * R(0.03, 0.06), 0.6, 1.8), 0, 7); c.fill(); }
+    for (let i = 0; i < 30; i++) { const r = w * R(0.5, 1.5), X = x + R(-1.9, 1.9) * w, Y = y1 + R(-1.1, 0.5) * w; c.save(); c.translate(X, Y); c.rotate(R(-0.4, 0.4)); c.globalAlpha = R(0.25, 0.6); c.drawImage(Quill.stamp(hexOf(foam), 1 + i % 4), -r, -r * 0.45, r * 2, r * 0.9); c.restore(); } c.globalAlpha = 1;
+  };
+  // a pillar somebody built, block on block, with signs cut into every third one
+  A.pillar = (c, x, y0, y1, w, pal, seed = 1, k = 1) => {
+    const R = B.rng(seed + 81), bh = w * 0.62, n = Math.ceil((y1 - y0) / bh), at = [], ink = ink_(pal.mid);
+    for (let i = n - 1; i >= 0; i--) { const y = y1 - (i + 1) * bh, ww = w * (1 + R(-0.045, 0.045)), o = R(-0.03, 0.03) * w, e = w * 0.05, x0 = x - ww / 2 + o, x1 = x + ww / 2 + o, j = () => R(-0.012, 0.012) * w, P = DPEN.shape([[x0 + e, y + 1 + j()], [x1 - e, y + 1 + j()], [x1 + j(), y + e], [x1 + j(), y + bh - e], [x1 - e, y + bh - 1], [x0 + e, y + bh - 1], [x0 + j(), y + bh - e], [x0 + j(), y + e]]);
+      DPEN.skin(c, P, mix(pal.mid, pal.o.tints[(i + seed) % 3], 0.4), { seed: seed + i, scale: 0, round: 0.72, cool: pal.dark, warm: pal.rim, n: clamp(90 / w, 0.6, 1.6), rag: 0.22, w: clamp(w * 0.022, 0.9, 2), lift: 0.04, over: (g, H, ik) => { const Q = []; for (let q = 0; q < 3; q++) { let X = x0 + R(0.1, 0.9) * ww, Y = y + R(0, 0.5) * bh; const z = [X, Y]; for (let m = 0; m < 3; m++) z.push(X += R(-0.09, 0.09) * w, Y += R(0.08, 0.2) * bh); Q.push(z); } Quill.lines(g, Q, clamp(w * 0.013, 0.6, 1.3), a_(ik, 0.6), { wob: 0.4, seed: seed + i, a: 0.05, b: 0.6 }); } });
+      if (k && i % 3 === 1 && A.rune) at.push([x + o, y + bh / 2, i]); }
+    for (const [yy, kk, z] of [[y1 - w * 0.36, 1.18, 3], [y1 - w * 0.18, 1.34, 4]]) { const ww = w * kk, P = DPEN.shape([[x - ww / 2, yy + 2], [x + ww / 2, yy + 2], [x + ww / 2 + 1, yy + w * 0.18], [x - ww / 2 - 1, yy + w * 0.18]].map(p => [...p, 1])); DPEN.skin(c, P, pal.mid, { seed: seed + z, scale: 0, cool: pal.dark, warm: pal.rim, round: 0.7, w: clamp(w * 0.022, 0.9, 2) }); }
+    for (const [X, Y, i] of at) A.rune(c, X, Y, w * 0.17, (i + seed) % 4, mix(pal.mid, '#7fd0c0', 0.75 * k), 0.15);
+    if (pal.o.moss) { const G = B.rng(seed + 5); for (let i = 0; i < 5; i++) QB.grass(c, x - w * 0.62 + G(0, 0.9) * w, x - w * 0.4 + G(0, 1) * w, () => y1 + 1, w * 0.07, [mix(pal.o.moss, pal.dark, 0.5), hexOf(pal.o.moss)], seed + i); } void ink;
+  };
+  // still water in the dark: it gives back what stands over it in strokes. From the line y down to y1
+  A.lake = (c, x0, x1, y, y1, pal = {}, seed = 1) => {
+    const top = pal.top || '#7fa7a6', mid = pal.mid || '#33596a', low = pal.low || '#0f1f2c', g = c.createLinearGradient(0, y, 0, y1), R = B.rng(seed + 9), w = x1 - x0; g.addColorStop(0, top); g.addColorStop(0.12, mix(top, mid, 0.6)); g.addColorStop(0.4, mid); g.addColorStop(1, low); c.fillStyle = g; c.fillRect(x0, y, w, y1 - y);
+    const S = [], D = []; for (let i = 0; i < w * (y1 - y) / 900; i++) { const v = Math.pow(R(), 1.7), Y = y + 3 + v * (y1 - y - 6), X = x0 + R(0, w), l = R(14, 60) * (0.5 + v); (R() < 0.5 ? S : D).push([X, Y, X + l * 0.5, Y + R(-1, 1), X + l, Y]); }
+    Quill.lines(c, D, 1.5, a_(low, 0.5), { wob: 0.3, seed, a: 0.4, b: 0.5 }); Quill.lines(c, S, 1.3, a_(mix(top, '#fff6dc', 0.35), 0.42), { wob: 0.3, seed: seed + 3, a: 0.4, b: 0.5 }); Quill.line(c, [x0, y, x0 + w * 0.3, y + 0.6, x0 + w * 0.7, y - 0.5, x1, y], 1.6, a_(mix(top, '#fffbe8', 0.55), 0.9), { wob: 0.3, seed: seed + 4, a: 0, b: 0 });
   };
 
-  /* ---------- the glow-mushroom wood ---------- */
+  /* ---------- the mushroom wood ---------- */
   A.shroom = (c, x, y, s, pal = {}, seed = 1) => {
-    const R = B.rng(seed + 51), cap = pal.cap || '#1f9f92', gill = pal.gill || '#b9ffe6', stem = pal.stem || '#4f8a80', kind = pal.kind === undefined ? seed % 3 : pal.kind; // (0 a dome, 1 a wide parasol, 2 a tall bell)
-    const w = s * [R(0.62, 0.78), R(0.85, 1.1), R(0.42, 0.54)][kind], ch = w * [R(0.42, 0.52), R(0.24, 0.32), R(0.85, 1.05)][kind], lean = R(-0.14, 0.14) * s, tx = x + lean, ty = y - s + (kind === 2 ? ch * 0.5 : 0), sw = s * R(0.045, 0.07), gy = ch * (kind === 2 ? 0.08 : 0.14);
-    // the stem: a soft tube lit from its own cap
-    let g = c.createLinearGradient(x - sw * 1.4, 0, x + sw * 1.6, 0); g.addColorStop(0, dk(stem, 0.55)); g.addColorStop(0.5, stem); g.addColorStop(0.82, lite(stem, 0.4)); g.addColorStop(1, dk(stem, 0.3)); c.fillStyle = g;
-    c.beginPath(); c.moveTo(x - sw * 2, y + 6); c.bezierCurveTo(x - sw * 0.8, y - s * 0.2, tx - sw * 1.1, y - s * 0.5, tx - sw * 0.85, ty); c.lineTo(tx + sw * 0.85, ty); c.bezierCurveTo(tx + sw * 1.1, y - s * 0.5, x + sw * 0.9, y - s * 0.2, x + sw * 2, y + 6); c.closePath(); c.fill();
-    c.save(); c.clip(); for (let i = 0; i < 8; i++) { c.strokeStyle = a_(R() < 0.5 ? dk(stem, 0.6) : gill, R(0.12, 0.3)); c.lineWidth = R(0.7, 2); const u = R(-0.9, 0.9); c.beginPath(); c.moveTo(x + u * sw * 1.8, y + 4); c.quadraticCurveTo(x + u * sw + lean * 0.4, y - s * 0.5, tx + u * sw * 0.8, ty); c.stroke(); }
-    g = c.createLinearGradient(0, ty, 0, ty + s * 0.62); g.addColorStop(0, a_(gill, 0.95)); g.addColorStop(0.4, a_(gill, 0.34)); g.addColorStop(1, a_(gill, 0)); c.fillStyle = g; c.fillRect(x - s, ty, s * 2, s * 0.62); c.restore();
-    // a torn skirt, but for the bells
-    if (kind !== 2) { const ry = ty + s * 0.13; c.fillStyle = mix(stem, gill, 0.55); c.beginPath(); c.moveTo(tx - sw * 0.95, ry); c.lineTo(tx + sw * 0.95, ry); for (let i = 0; i <= 6; i++) { const u = 1 - i / 3; c.lineTo(tx + u * sw * 2.1, ry + sw * (i & 1 ? 1.9 : 1.3)); } c.closePath(); c.fill(); c.strokeStyle = a_(dk(stem, 0.5), 0.4); c.lineWidth = 1; c.stroke(); }
-    // the lit gills under it
-    c.save(); c.beginPath(); c.ellipse(tx, ty + gy * 0.4, w * 0.5, gy * 1.5 + w * 0.04, 0, 0, TAU); g = c.createRadialGradient(tx, ty + gy, sw * 0.4, tx, ty + gy * 0.5, w * 0.5); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, lite(gill, 0.25)); g.addColorStop(0.8, mix(gill, cap, 0.25)); g.addColorStop(1, mix(cap, gill, 0.3)); c.fillStyle = g; c.fill(); c.clip();
-    const ng = Math.round(clamp(w / 4, 20, 60)); for (let i = 0; i < ng; i++) { const q = i / ng * TAU; c.strokeStyle = a_(dk(cap, 0.35), 0.4); c.lineWidth = Math.max(0.7, w * 0.006); c.beginPath(); c.moveTo(tx + Math.cos(q) * sw * 1.1, ty + gy * 0.6 + Math.sin(q) * sw * 0.4); c.lineTo(tx + Math.cos(q) * w * 0.52, ty + gy * 0.4 + Math.sin(q) * (gy * 1.5 + w * 0.05)); c.stroke(); } c.restore();
-    // the cap: light shows through its hem
-    const top = ty - ch, k1 = [0.78, 0.55, 0.62][kind], k2 = [0.98, 1, 1][kind], kx = [0.24, 0.3, 0.1][kind];
-    const edge = () => { c.beginPath(); c.moveTo(tx - w * 0.51, ty + gy * 0.5); c.bezierCurveTo(tx - w * 0.5, ty - ch * k1, tx - w * kx, ty - ch * k2, tx, top); c.bezierCurveTo(tx + w * kx, ty - ch * k2, tx + w * 0.5, ty - ch * k1, tx + w * 0.51, ty + gy * 0.5); };
-    edge(); const nh = 9; for (let i = 1; i <= nh; i++) { const u = 0.51 - i / nh * 1.02; c.quadraticCurveTo(tx + (u + 0.056) * w, ty + gy * (1.9 - Math.abs(u) * 2), tx + u * w, ty + gy * (1 - Math.abs(u) * 0.9)); } c.closePath();
-    g = c.createLinearGradient(tx + w * 0.2, top, tx - w * 0.14, ty + gy); g.addColorStop(0, lite(cap, 0.34)); g.addColorStop(0.3, cap); g.addColorStop(0.72, dk(cap, 0.34)); g.addColorStop(1, mix(cap, gill, 0.3)); c.fillStyle = g; c.fill(); c.save(); c.clip();
-    for (let i = 0; i < 16; i++) { const u = i / 15 * 2 - 1; c.strokeStyle = a_(i & 1 ? dk(cap, 0.5) : lite(cap, 0.4), 0.13); c.lineWidth = w * 0.02; c.beginPath(); c.moveTo(tx + u * w * 0.08, top); c.quadraticCurveTo(tx + u * w * 0.46, ty - ch * 0.75, tx + u * w * 0.52, ty + gy); c.stroke(); }
-    g = c.createLinearGradient(0, ty - ch * 0.32, 0, ty + gy); g.addColorStop(0, a_(gill, 0)); g.addColorStop(1, a_(gill, 0.6)); c.fillStyle = g; c.fillRect(tx - w, ty - ch * 0.32, w * 2, ch * 0.32 + gy * 2);
-    for (let i = 0; i < 15; i++) { const u = R(-0.46, 0.46), v = R(0.12, 0.95) * (1 - u * u * 3.2), r = w * R(0.008, 0.034) * (1.1 - Math.abs(u)); if (v < 0.05) continue; const px = tx + u * w, py = ty - v * ch; const q = c.createRadialGradient(px, py, 0, px, py, r * 3.2); q.addColorStop(0, a_(gill, 0.6)); q.addColorStop(1, a_(gill, 0)); c.fillStyle = q; c.fillRect(px - r * 4, py - r * 4, r * 8, r * 8); c.fillStyle = lite(gill, 0.5); c.beginPath(); c.ellipse(px, py, r, r * 0.72, u * 0.9, 0, TAU); c.fill(); }
-    c.fillStyle = a_('#ffffff', 0.16); c.beginPath(); c.ellipse(tx + w * 0.17, ty - ch * 0.74, w * 0.12, ch * 0.09, 0.4, 0, TAU); c.fill(); c.restore();
-    c.strokeStyle = a_(lite(cap, 0.6), 0.6); c.lineWidth = Math.max(0.8, s * 0.007); c.beginPath(); c.moveTo(tx + w * 0.505, ty + gy * 0.4); c.bezierCurveTo(tx + w * 0.5, ty - ch * k1, tx + w * kx, ty - ch * k2, tx, top); c.stroke();
-    return { x: tx, top, w, hem: ty };
+    const R = B.rng(seed + 51), cap = hexOf(pal.cap || A.CAPS[0]), gill = pal.gill || mix(cap, '#f6ead0', 0.74), stem = pal.stem || mix(cap, '#d9cbaa', 0.78), kind = pal.kind === undefined ? seed % 3 : pal.kind; // (0 a dome, 1 a wide parasol, 2 a tall bell)
+    const w = s * [R(0.62, 0.78), R(0.85, 1.1), R(0.42, 0.54)][kind], ch = w * [R(0.42, 0.52), R(0.24, 0.32), R(0.85, 1.05)][kind], lean = R(-0.14, 0.14) * s, tx = x + lean, ty = y - s + (kind === 2 ? ch * 0.5 : 0), sw = s * R(0.052, 0.074), gy = ch * (kind === 2 ? 0.08 : 0.14), top = ty - ch, fine = s < 60, ink = ink_(cap), lw = clamp(0.5 + Math.sqrt(s) * 0.1, 0.7, 2.6);
+    if (s > 30) QB.shadow(c, x, y + 2, sw * 4, 0.3);
+    // the stem: fibres from its foot up to the cap
+    const half = v => sw * (0.86 + 1.15 * Math.pow(1 - v, 3) + 0.16 * Math.pow(v, 5)), mx = v => x + lean * v * v * (1.6 - 0.6 * v), SL = [], SR = []; for (let i = 0; i <= 8; i++) { const v = i / 8, Y = y + 5 - (y + 5 - ty) * v; SL.push([mx(v) - half(v), Y]); SR.push([mx(v) + half(v), Y]); }
+    const S = DPEN.shape([[...SL[0], 1], ...SL.slice(1, -1), [...SL[8], 1], [...SR[8], 1], ...SR.slice(1, -1).reverse(), [...SR[0], 1]]);
+    if (fine) { Quill.fill(c, S, stem); Quill.shade(c, S, ink_(stem), { k: 0.5, gap: 2, a: 0.5, seed }); Quill.ink(c, S, lw * 0.9, ink_(stem), { seed, wob: 0.1 }); }
+    else { const F = []; for (let i = 0; i < 9; i++) { const k = -0.86 + 1.72 * (i + R(0, 1)) / 9, v0 = R(0, 0.5), v1 = Math.min(1, v0 + R(0.25, 0.6)), q = []; for (let j = 0; j <= 6; j++) { const v = v0 + (v1 - v0) * j / 6; q.push(mx(v) + k * half(v), y + 5 - (y + 5 - ty) * v); } F.push(q); } DPEN.skin(c, S, stem, { seed, scale: 0, folds: F, foldW: clamp(sw * 0.09, 1, 3), foldD: 2, cool: '#3a2c2c', warm: '#fff4d4', w: lw, n: clamp(260 / s, 0.5, 2), over: g => { const q = g.createLinearGradient(0, ty, 0, ty + s * 0.3); q.addColorStop(0, a_(ink, 0.6)); q.addColorStop(1, a_(ink, 0)); g.fillStyle = q; g.fillRect(tx - s, ty - 4, s * 2, s * 0.34); } }); }
+    if (kind !== 2 && s > 40) { // its torn skirt
+      const ry = ty + s * 0.13, p = [[tx - sw * 0.9, ry, 1]]; for (let i = 0; i <= 8; i++) { const u = i / 4 - 1; p.push([tx + u * sw * 2.2, ry + sw * (i & 1 ? 1.25 : 1.85) * (1 - u * u * 0.22), 1]); } p.push([tx + sw * 0.9, ry, 1]); const Q = DPEN.shape(p); Quill.fill(c, Q, mix(stem, '#fff4d8', 0.2)); const L = []; for (let i = 0; i < 11; i++) { const u = i / 5 - 1; L.push([tx + u * sw * 0.8, ry + 1, tx + u * sw * 1.9, ry + sw * 1.4]); } Quill.lines(c, L, clamp(sw * 0.07, 0.5, 1.2), a_(ink_(stem), 0.55), { wob: 0.15, seed }); Quill.ink(c, Q, lw * 0.75, ink_(stem), { seed: seed + 3, wob: 0.15 }); }
+    // the gills: the underside, darker towards the stem
+    const ex = w * 0.5, ey = gy * 1.5 + w * 0.04, U = Quill.path(g => { for (let i = 0; i < 40; i++) { const q = i / 40 * TAU; g.lineTo(tx + Math.cos(q) * ex, ty + gy * 0.4 + Math.sin(q) * ey); } g.closePath(); }); { const g = c.createRadialGradient(tx, ty + gy * 0.6, sw * 0.5, tx, ty + gy * 0.5, ex); g.addColorStop(0, mix(gill, ink, 0.62)); g.addColorStop(0.45, mix(gill, cap, 0.28)); g.addColorStop(1, mix(gill, '#fff6de', 0.2)); c.fillStyle = g; U.on(c); c.fill(); }
+    const ng = Math.round(clamp(w / 3.4, 14, 64)), GL = []; for (let i = 0; i < ng; i++) { const q = i / ng * TAU; if (Math.sin(q) < -0.3) continue; GL.push([tx + Math.cos(q) * sw * 1.1, ty + gy * 0.6 + Math.sin(q) * sw * 0.36, tx + Math.cos(q) * ex * 0.985, ty + gy * 0.4 + Math.sin(q) * ey * 0.97]); } Quill.lines(c, GL, clamp(w * 0.006, 0.5, 1.4), a_(ink, 0.62), { wob: 0.08, seed, a: 0.05, b: 0.05 }); Quill.ink(c, U, lw * 0.8, ink, { seed: seed + 5, wob: 0.1 });
+    // the cap
+    const k1 = [0.78, 0.55, 0.62][kind], k2 = [0.98, 1, 1][kind], kx = [0.24, 0.3, 0.1][kind], C3 = Quill.path(g => { g.moveTo(tx - w * 0.51, ty + gy * 0.5); g.bezierCurveTo(tx - w * 0.5, ty - ch * k1, tx - w * kx, ty - ch * k2, tx, top); g.bezierCurveTo(tx + w * kx, ty - ch * k2, tx + w * 0.5, ty - ch * k1, tx + w * 0.51, ty + gy * 0.5); const nh = 9; for (let i = 1; i <= nh; i++) { const u = 0.51 - i / nh * 1.02; g.quadraticCurveTo(tx + (u + 0.056) * w, ty + gy * (1.75 - Math.abs(u) * 2), tx + u * w, ty + gy * (1 - Math.abs(u) * 0.9)); } g.closePath(); });
+    const spots = [], ns = fine ? 5 : 15; for (let i = 0; i < ns; i++) { const u = R(-0.44, 0.44), v = R(0.12, 0.95) * (1 - u * u * 3.2), r = w * R(0.014, 0.046) * (1.15 - Math.abs(u)); if (v > 0.06) spots.push([tx + u * w, ty - v * ch, r, u]); }
+    if (fine) { Quill.fill(c, C3, cap); const g = Quill.cut(c, C3); Quill.dabs(g, [tx - w / 2, top, w, ch], [mix(cap, '#fff0c8', 0.35), mix(cap, ink, 0.3), cap], 16, { size: [w * 0.1, w * 0.3], a: 0.5, turn: 0.6, seed }); Quill.glue(g); Quill.shade(c, C3, ink, { k: 0.62, gap: clamp(s * 0.05, 1.7, 2.6), a: 0.55, seed }); }
+    else DPEN.skin(c, C3, cap, { seed, scale: 0, round: 0.85, cool: mix(cap, '#1a1420', 0.8), warm: '#ffeec4', n: clamp(260 / w, 0.5, 2), rag: 0.2, w: 0.01, edges: 0, lumps: spots.map(([X, Y, r]) => [X, Y, r * 1.25, r, 0, 0.5]), over: (g, H, ik) => { // streaks from the crown to the hem, and a paler hem
+      const L = [], M = []; for (let i = 0; i < 26; i++) { const u = R(-1, 1), v0 = R(0.05, 0.6), v1 = Math.min(1, v0 + R(0.15, 0.45)), q = v => [tx + u * w * (0.08 + 0.44 * Math.pow(v, 0.62)), top + (ty + gy - top) * v]; (R() < 0.6 ? L : M).push([...q(v0), ...q((v0 + v1) / 2), ...q(v1)]); } Quill.lines(g, L, clamp(w * 0.007, 0.6, 1.7), a_(ik, 0.42), { smooth: true, wob: 0.3, seed, a: 0.3, b: 0.5 }); Quill.lines(g, M, clamp(w * 0.01, 0.7, 2.4), a_(mix(cap, '#ffeec4', 0.55), 0.4), { smooth: true, wob: 0.3, seed: seed + 2, a: 0.3, b: 0.5 });
+      const q = g.createLinearGradient(0, ty - ch * 0.2, 0, ty + gy); q.addColorStop(0, a_(gill, 0)); q.addColorStop(1, a_(gill, 0.5)); g.fillStyle = q; g.fillRect(tx - w, ty - ch * 0.2, w * 2, ch * 0.2 + gy * 2); } });
+    for (const [X, Y, r, u] of spots) { const P = Quill.path(g => g.ellipse(X, Y, r, r * 0.74, u * 0.9, 0, TAU)); Quill.fill(c, P, mix(gill, '#fffaea', 0.35)); if (r > 2) { Quill.shade(c, P, ink, { k: 0.5, gap: clamp(r * 0.3, 1.6, 3), a: 0.4, seed }); Quill.ink(c, P, lw * 0.55, a_(ink, 0.85), { seed: seed + 9, wob: 0.1 }); } }
+    Quill.ink(c, C3, lw, ink, { seed: seed + 6, wob: 0.18 }); return { x: tx, top, w, hem: ty };
   };
-  // soft light under a mushroom or round a lantern, painted in
+  // soft light round a lamp or in a hole, painted in; quiet, or a drawing turns into a neon sign
   const halo = (c, x, y, r, col, al) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, a_(col, al)); g.addColorStop(0.4, a_(col, al * 0.35)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
   A.halo = halo;
 
   /* ---------- the old mine ---------- */
+  const IRON = '#4d443f', WOOD = '#86664a';
+  A.IRON = IRON; A.WOOD = WOOD;
+  // a miner's lamp hanging by its ring from x, y
   A.lantern = (c, x, y, s, lit = true) => {
-    if (lit) halo(c, x, y + s * 0.5, s * 3.4, '#ffbe5a', 0.5);
-    c.strokeStyle = '#2b2420'; c.lineWidth = s * 0.08; c.beginPath(); c.arc(x, y + s * 0.08, s * 0.2, Math.PI, 0); c.stroke();
-    c.fillStyle = '#3a312c'; rrOn(c, x - s * 0.26, y + s * 0.08, s * 0.52, s * 0.16, s * 0.05); c.fill(); rrOn(c, x - s * 0.3, y + s * 0.82, s * 0.6, s * 0.16, s * 0.05); c.fill();
-    const g = c.createRadialGradient(x, y + s * 0.55, 0, x, y + s * 0.55, s * 0.4); g.addColorStop(0, lit ? '#fffbe0' : '#6a6a70'); g.addColorStop(0.5, lit ? '#ffd261' : '#4a4a55'); g.addColorStop(1, lit ? '#f08a2c' : '#34343e'); c.fillStyle = g; rrOn(c, x - s * 0.21, y + s * 0.23, s * 0.42, s * 0.6, s * 0.1); c.fill();
-    c.strokeStyle = '#2b2420'; c.lineWidth = s * 0.05; for (const u of [-0.21, 0, 0.21]) { c.beginPath(); c.moveTo(x + u * s, y + s * 0.22); c.lineTo(x + u * s, y + s * 0.84); c.stroke(); }
-    c.fillStyle = 'rgba(255,255,255,0.45)'; c.fillRect(x + s * 0.1, y + s * 0.3, s * 0.04, s * 0.4);
+    const lw = clamp(s * 0.045, 0.6, 1.8), ink = ink_(IRON); if (lit) halo(c, x, y + s * 0.54, s * 2.3, '#ffcf80', 0.34);
+    Quill.line(c, [x - s * 0.17, y + s * 0.13, x - s * 0.15, y - s * 0.02, x, y - s * 0.09, x + s * 0.15, y - s * 0.02, x + s * 0.17, y + s * 0.13], s * 0.055, ink, { smooth: true, wob: 0.05 });
+    const G = Quill.path(g => g.roundRect(x - s * 0.21, y + s * 0.23, s * 0.42, s * 0.6, s * 0.09)), g = c.createRadialGradient(x, y + s * 0.6, 0, x, y + s * 0.55, s * 0.4); g.addColorStop(0, lit ? '#fff6d2' : '#7b7a74'); g.addColorStop(0.45, lit ? '#f6cd76' : '#57585a'); g.addColorStop(1, lit ? '#c9863a' : '#3a3c42'); c.fillStyle = g; G.on(c); c.fill();
+    if (lit) { const F = Quill.path(q => { q.moveTo(x, y + s * 0.36); q.quadraticCurveTo(x + s * 0.12, y + s * 0.56, x + s * 0.07, y + s * 0.7); q.quadraticCurveTo(x, y + s * 0.78, x - s * 0.07, y + s * 0.7); q.quadraticCurveTo(x - s * 0.1, y + s * 0.56, x, y + s * 0.36); q.closePath(); }); Quill.fill(c, F, '#fffdf0'); Quill.ink(c, F, lw * 0.6, '#c9762e', { seed: 2, wob: 0.05 }); }
+    Quill.lines(c, [[x - s * 0.13, y + s * 0.26, x - s * 0.15, y + s * 0.8], [x + s * 0.13, y + s * 0.26, x + s * 0.15, y + s * 0.8], [x - s * 0.2, y + s * 0.53, x + s * 0.2, y + s * 0.53]], s * 0.032, a_(ink, 0.9), { wob: 0.05 }); Quill.ink(c, G, lw, ink, { seed: 3, wob: 0.06 });
+    for (const p of [[[-0.12, 0.07], [0.12, 0.07], [0.29, 0.23], [-0.29, 0.23]], [[-0.27, 0.81], [0.27, 0.81], [0.31, 0.99], [-0.31, 0.99]]]) { const P = poly(p.map(q => [x + q[0] * s, y + q[1] * s])); Quill.fill(c, P, IRON); Quill.lines(c, [[x + p[1][0] * s * 0.6, y + p[1][1] * s + s * 0.03, x + p[2][0] * s * 0.8, y + p[2][1] * s - s * 0.03]], s * 0.05, 'rgba(236,206,160,0.6)', { a: 0.2, b: 0.3, wob: 0.05 }); Quill.shade(c, P, ink, { k: 0.5, gap: clamp(s * 0.06, 1.6, 2.6), a: 0.5 }); Quill.ink(c, P, lw, ink, { seed: 5, wob: 0.06 }); }
   };
+  A.bolt = (c, x, y, r) => { const P = Quill.path(g => g.ellipse(x, y, r, r, 0, 0, TAU)); Quill.fill(c, P, IRON); c.fillStyle = 'rgba(240,214,170,0.6)'; circleOn(c, x + r * 0.3, y - r * 0.34, r * 0.3); c.fill(); Quill.ink(c, P, clamp(r * 0.34, 0.5, 1.2), ink_(IRON), { wob: 0.05 }); };
   A.trestle = (c, x, y, w, h, seed = 1, o = {}) => {
-    const R = B.rng(seed + 61), wood = o.wood || '#8a5e3a', t = o.t || Math.max(8, w * 0.085);
-    B.beam(c, x - w / 2 - t * 0.2, y - h * 0.98 + t * 0.6, x - w / 2 + t * R(-0.3, 0.1), y + 4, t, dk(wood, 0.12), seed); B.beam(c, x + w / 2 + t * 0.2, y - h * 0.98 + t * 0.6, x + w / 2 - t * R(-0.3, 0.1), y + 4, t, wood, seed + 1);
-    B.beam(c, x - w / 2 + t, y - h + t * 3.6, x - w / 2 + t * 3.4, y - h + t * 0.9, t * 0.6, dk(wood, 0.2), seed + 3); B.beam(c, x + w / 2 - t, y - h + t * 3.6, x + w / 2 - t * 3.4, y - h + t * 0.9, t * 0.6, dk(wood, 0.1), seed + 4);
-    B.beam(c, x - w / 2 - t * 1.4, y - h + t * 0.5 + R(-2, 2), x + w / 2 + t * 1.4, y - h + t * 0.5 + R(-2, 2), t * 1.15, lite(wood, 0.06), seed + 2);
-    c.fillStyle = '#2a2522'; for (const u of [-1, 1]) for (const v of [0.25, 0.8]) { circleOn(c, x + u * w / 2, y - h + t * v, t * 0.1); c.fill(); }
+    const R = B.rng(seed + 61), wood = hexOf(o.wood || WOOD), t = o.t || Math.max(8, w * 0.085), k = '#2a2024';
+    QB.beam(c, x - w / 2 - t * 0.2, y - h * 0.98 + t * 0.6, x - w / 2 + t * R(-0.3, 0.1), y + 4, t, mix(wood, k, 0.14), seed); QB.beam(c, x + w / 2 + t * 0.2, y - h * 0.98 + t * 0.6, x + w / 2 - t * R(-0.3, 0.1), y + 4, t, wood, seed + 1);
+    QB.beam(c, x - w / 2 + t * 0.4, y - h + t * 4, x - w / 2 + t * 3.6, y - h + t * 0.9, t * 0.62, mix(wood, k, 0.2), seed + 3); QB.beam(c, x + w / 2 - t * 0.4, y - h + t * 4, x + w / 2 - t * 3.6, y - h + t * 0.9, t * 0.62, mix(wood, k, 0.1), seed + 4);
+    QB.beam(c, x - w / 2 - t * 1.4, y - h + t * 0.5 + R(-2, 2), x + w / 2 + t * 1.4, y - h + t * 0.5 + R(-2, 2), t * 1.15, mix(wood, '#e2c08a', 0.14), seed + 2);
+    for (const u of [-1, 1]) for (const v of [0.28, 0.8]) A.bolt(c, x + u * w / 2, y - h + t * v, Math.max(1, t * 0.11)); if (h > 120) for (const u of [-1, 1]) A.matrix(c, x + u * w / 2, y + 5, t * 2.4, '#6d5c4a', seed + 6 + u);
   };
+  // the wheel a rope runs over: iron rim, wooden spokes
   A.wheel = (c, x, y, r, seed = 1) => {
-    c.save(); c.translate(x, y); c.lineCap = 'round'; for (const [q, col] of [[r * 0.13, '#241c1a'], [r * 0.09, '#6b5142'], [r * 0.03, '#a98a6a']]) { c.strokeStyle = col; c.lineWidth = q; circleOn(c, 0, 0, r * 0.94); c.stroke(); }
-    for (let i = 0; i < 8; i++) { c.save(); c.rotate(i / 8 * TAU + seed); for (const [q, col] of [[0.075, '#241c1a'], [0.045, '#7a5c46']]) { c.strokeStyle = col; c.lineWidth = r * q; c.beginPath(); c.moveTo(0, r * 0.1); c.lineTo(0, r * 0.9); c.stroke(); } c.restore(); }
-    c.fillStyle = '#4a3a30'; circleOn(c, 0, 0, r * 0.16); c.fill(); c.fillStyle = '#b89a78'; circleOn(c, r * 0.03, -r * 0.03, r * 0.07); c.fill(); c.restore();
+    const ring = (r0, r1) => Quill.path(g => { g.ellipse(x, y, r0, r0, 0, 0, TAU); g.moveTo(x + r1, y); for (let i = 1; i <= 48; i++) g.lineTo(x + Math.cos(-i / 48 * TAU) * r1, y + Math.sin(-i / 48 * TAU) * r1); g.closePath(); }), ink = ink_(IRON), lw = clamp(r * 0.02, 0.8, 2.2);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + seed, p = q => [x + Math.cos(a) * q, y + Math.sin(a) * q]; QB.beam(c, ...p(r * 0.12), ...p(r * 0.9), r * 0.075, i & 1 ? '#7c5c42' : '#8f6e4e', i + 2); }
+    c.fillStyle = '#5a4d45'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.arc(x, y, r * 0.86, 0, TAU, true); c.fill(); { const L = [], D = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, q = -Math.sin(a) * 0.85 + Math.cos(a) * 0.53; (q > 0.1 ? L : D).push([x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88, x + Math.cos(a + 0.05) * r * 0.98, y + Math.sin(a + 0.05) * r * 0.98]); } Quill.lines(c, D, r * 0.02, a_(ink, 0.6), { wob: 0.1 }); Quill.lines(c, L, r * 0.022, 'rgba(236,206,160,0.5)', { wob: 0.1 }); }
+    for (const q of [1, 0.93, 0.86]) Quill.ink(c, Quill.path(g => g.ellipse(x, y, r * q, r * q, 0, 0, TAU)), q === 0.93 ? lw * 0.6 : lw, ink, { seed: 3 + q * 10 | 0, wob: 0.2 }); void ring;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + seed; A.bolt(c, x + Math.cos(a) * r * 0.93, y + Math.sin(a) * r * 0.93, Math.max(0.8, r * 0.022)); } const P = Quill.path(g => g.ellipse(x, y, r * 0.17, r * 0.17, 0, 0, TAU)); Quill.form(c, P, IRON, { w: lw, seed: 4 }); A.bolt(c, x, y, r * 0.06);
   };
-  // an ore cart, wheels on y: iron tub, rivets, rust, a heap of what it carries
+  // an ore cart, wheels on y: iron tub, hoops, rivets, rust, a heap of what it carries
   A.cart = (c, x, y, s, o = {}) => {
-    const w = s, h = s * 0.5, wr = s * 0.13, top = y - wr * 1.7 - h; c.save(); c.translate(x, 0);
-    if (o.load) for (let i = 0; i < 7; i++) A.crystal(c, (i - 3) * w * 0.12, top + h * 0.3, s * (0.3 + (i * 37 % 10) / 40), (i - 3) * 0.17, o.load[i % o.load.length], i + 3);
-    const P = () => { c.beginPath(); c.moveTo(-w * 0.52, top); c.lineTo(w * 0.52, top); c.lineTo(w * 0.4, top + h); c.quadraticCurveTo(0, top + h * 1.12, -w * 0.4, top + h); c.closePath(); };
-    let g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, '#33292c'); g.addColorStop(0.35, '#6c5a56'); g.addColorStop(0.72, '#a08778'); g.addColorStop(1, '#5a4a47'); c.fillStyle = g; P(); c.fill(); c.save(); P(); c.clip();
-    const R = B.rng(77); for (let i = 0; i < 26; i++) { c.fillStyle = a_(R() < 0.6 ? '#b8622e' : '#2a2024', R(0.12, 0.34)); c.beginPath(); c.ellipse(R(-w / 2, w / 2), R(top, top + h), R(3, w * 0.11), R(2, w * 0.06), 0, 0, TAU); c.fill(); }
-    g = c.createLinearGradient(0, top, 0, top + h); g.addColorStop(0, 'rgba(255,230,190,0.18)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,8,16,0.55)'); c.fillStyle = g; c.fillRect(-w, top, w * 2, h * 1.2);
-    for (const u of [-0.3, 0, 0.3]) { c.strokeStyle = 'rgba(20,14,18,0.55)'; c.lineWidth = s * 0.02; c.beginPath(); c.moveTo(u * w * 1.1, top); c.lineTo(u * w * 0.9, top + h * 1.1); c.stroke(); } c.restore();
-    c.fillStyle = '#7d6a62'; rrOn(c, -w * 0.56, top - s * 0.045, w * 1.12, s * 0.09, s * 0.03); c.fill(); c.fillStyle = 'rgba(255,236,205,0.5)'; c.fillRect(-w * 0.54, top - s * 0.04, w * 1.08, s * 0.016);
-    for (let i = 0; i < 9; i++) { c.fillStyle = '#2a2226'; circleOn(c, (i / 8 - 0.5) * w * 1.02, top + s * 0.005, s * 0.013); c.fill(); }
-    c.fillStyle = '#2a2226'; rrOn(c, -w * 0.42, y - wr * 1.9, w * 0.84, wr * 0.75, 3); c.fill();
-    if (!o.noWheels) for (const u of [-0.27, 0.27]) A.cartWheel(c, u * w, y - wr, wr, 0); c.restore();
+    const w = s, h = s * 0.5, wr = s * 0.13, top = y - wr * 1.7 - h, ink = ink_('#5d4a42'), lw = clamp(s * 0.016, 0.8, 2.2), R = B.rng(77); c.save(); c.translate(x, 0);
+    if (o.load && Array.isArray(o.load)) { for (let i = 0; i < 9; i++) QB.rock(c, (i - 4) * w * 0.105, top + h * 0.16, s * (0.2 + (i * 29 % 10) / 90), { mid: ['#75685c', '#8b7a66', '#625850'][i % 3] }, i + 2); for (let i = 0; i < 7; i++) A.crystal(c, (i - 3) * w * 0.125, top + h * 0.22, s * (0.26 + (i * 37 % 10) / 44), (i - 3) * 0.19, o.load[i % o.load.length], i + 3, {}); }
+    Quill.fill(c, Quill.path(g => g.roundRect(-w * 0.43, y - wr * 1.95, w * 0.86, wr * 0.75, 3)), '#3c332f'); Quill.ink(c, Quill.path(g => g.roundRect(-w * 0.43, y - wr * 1.95, w * 0.86, wr * 0.75, 3)), lw, ink, { wob: 0.1 });
+    const P = Quill.path(g => { g.moveTo(-w * 0.52, top); g.lineTo(w * 0.52, top); g.lineTo(w * 0.4, top + h); g.quadraticCurveTo(0, top + h * 1.12, -w * 0.4, top + h); g.closePath(); }), q = Quill.cut(c, P), g0 = q.createLinearGradient(-w / 2, 0, w / 2, 0); g0.addColorStop(0, '#43373a'); g0.addColorStop(0.4, '#6d5b53'); g0.addColorStop(0.78, '#a48a72'); g0.addColorStop(1, '#776356'); q.fillStyle = g0; q.fillRect(-w, top - 2, w * 2, h * 1.3);
+    Quill.dabs(q, [-w / 2, top, w, h * 1.1], ['#a35f34', '#54474a', '#8f7a68', '#b0703c', '#4a3a38'], Math.round(clamp(s * 0.9, 20, 160)), { size: [s * 0.04, s * 0.14], ang: 1.3, turn: 0.5, a: 0.42, seed: 5 });
+    const D = [], L = []; for (let i = 0; i < 12; i++) { const X = R(-0.46, 0.46) * w, Y = top + R(0.1, 0.5) * h; D.push([X, Y, X * 0.97 + R(-1, 1), Y + R(0.2, 0.5) * h]); } for (const u of [-0.32, 0, 0.32]) { D.push([u * w * 1.1 - s * 0.018, top, u * w * 0.86 - s * 0.018, top + h * 1.1], [u * w * 1.1 + s * 0.018, top, u * w * 0.86 + s * 0.018, top + h * 1.1]); L.push([u * w * 1.1, top + 3, u * w * 0.86, top + h * 1.06]); } Quill.lines(q, L, s * 0.028, '#8d7867', { wob: 0.1 }); Quill.lines(q, D, clamp(s * 0.009, 0.6, 1.3), a_(ink, 0.7), { wob: 0.3, seed: 3, a: 0.1, b: 0.4 });
+    Quill.hatch(q, [-w / 2, top, w, h * 1.15], { gap: clamp(s * 0.022, 2, 3.6), len: s * 0.09, w: clamp(s * 0.007, 0.6, 1.1), ang: -0.95, col: ink, a: 0.6, dens: (X, Y) => clamp(0.55 - X / w * 1.1 + (Y - top) / h * 0.35 - 0.35, 0, 0.9), seed: 6 }); Quill.glue(q); Quill.ink(c, P, lw * 1.15, ink, { seed: 4, wob: 0.2 });
+    for (const u of [-0.32, 0, 0.32]) for (const v of [0.2, 0.55, 0.88]) A.bolt(c, u * w * (1.1 - 0.24 * v), top + h * v, Math.max(0.8, s * 0.011));
+    const E = Quill.path(g => g.roundRect(-w * 0.56, top - s * 0.045, w * 1.12, s * 0.09, s * 0.03)); Quill.fill(c, E, '#83705f'); Quill.lines(c, [[-w * 0.5, top - s * 0.018, w * 0.52, top - s * 0.02]], s * 0.02, 'rgba(255,234,196,0.6)', { a: 0.2, b: 0.1 }); Quill.lines(c, [[-w * 0.53, top + s * 0.026, w * 0.5, top + s * 0.026]], s * 0.018, a_(ink, 0.6), {}); Quill.ink(c, E, lw, ink, { seed: 7, wob: 0.15 });
+    if (!o.noWheels) for (const u of [-0.27, 0.27]) A.cartWheel(c, u * w, y - wr, wr, 0.4); c.restore();
   };
-  A.cartWheel = (c, x, y, r, a) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = '#1d181c'; circleOn(c, 0, 0, r); c.fill(); c.strokeStyle = '#8d7b72'; c.lineWidth = r * 0.16; circleOn(c, 0, 0, r * 0.86); c.stroke(); c.strokeStyle = '#6a5a55'; c.lineWidth = r * 0.16; for (let i = 0; i < 5; i++) { c.rotate(TAU / 5); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, r * 0.8); c.stroke(); } c.fillStyle = '#c8b19a'; circleOn(c, 0, 0, r * 0.22); c.fill(); c.restore(); };
+  A.cartWheel = (c, x, y, r, a) => { const ink = ink_('#3c3432'), E = q => Quill.path(g => g.ellipse(x, y, r * q, r * q, 0, 0, TAU)); Quill.fill(c, E(1), '#564a45'); Quill.fill(c, E(0.74), '#241d1e'); const L = []; for (let i = 0; i < 5; i++) { const b = a + i / 5 * TAU; L.push([x, y, x + Math.cos(b) * r * 0.78, y + Math.sin(b) * r * 0.78]); } Quill.lines(c, L, r * 0.24, ink, { a: 1, b: 1, wob: 0, even: 1 }); Quill.lines(c, L, r * 0.14, '#83726a', { a: 1, b: 1, wob: 0, even: 1 }); Quill.shade(c, E(1), ink, { k: 0.5, gap: clamp(r * 0.12, 1.6, 3), a: 0.5 }); c.strokeStyle = 'rgba(240,214,170,0.55)'; c.lineWidth = r * 0.07; c.beginPath(); c.arc(x, y, r * 0.88, -1.4, 0.1); c.stroke(); for (const q of [1, 0.75]) Quill.ink(c, E(q), clamp(r * 0.07, 0.6, 1.8), ink, { seed: 3, wob: 0.06 }); Quill.fill(c, E(0.24), '#a08a74'); Quill.ink(c, E(0.24), clamp(r * 0.06, 0.5, 1.4), ink, { wob: 0.05 }); };
   // rails on sleepers along y = f(x)
   A.rails = (c, x0, x1, f, s = 1) => {
-    for (let x = Math.ceil(x0 / 26) * 26; x < x1; x += 26) { const y = f(x), a = Math.atan2(f(x + 6) - f(x - 6), 12); c.save(); c.translate(x, y + 5 * s); c.rotate(a); c.fillStyle = '#2b1e1a'; rrOn(c, -7, -2, 15, 9 * s, 2); c.fill(); c.fillStyle = (hash(x, 7) & 1) ? '#7b5536' : '#6a472e'; rrOn(c, -7, -3, 14, 7 * s, 2); c.fill(); c.fillStyle = 'rgba(255,226,180,0.28)'; c.fillRect(-6, -3, 12, 1.2); c.restore(); }
-    for (const [o, w, col] of [[1.5, 5.5, '#1d1a20'], [0, 4, '#8f8a90'], [-1.2, 1.4, '#e9e4e0']]) { c.strokeStyle = col; c.lineWidth = w * s; c.beginPath(); for (let x = x0; x <= x1 + 8; x += 8) c.lineTo(x, f(x) + o * s); c.stroke(); }
+    for (let x = Math.ceil(x0 / 26) * 26; x < x1; x += 26) { const y = f(x), a = Math.atan2(f(x + 6) - f(x - 6), 12), P = Quill.path(g => g.rect(-7, -3, 14.5, 8.6 * s)), h = hash(x, 7); c.save(); c.translate(x, y + 5 * s); c.rotate(a); Quill.fill(c, P, h & 1 ? '#7d5c40' : '#6d4f38'); Quill.lines(c, [[-6, -1.4, 6.5, -1.6]], 1.2, 'rgba(255,226,180,0.5)', { a: 0.2, b: 0.3 }); Quill.lines(c, [[-6, 1.6, 5, 1.4], [-4, 3.8, 7, 3.6]], 0.7, a_('#2a1d18', 0.7), { wob: 0.2, seed: h % 50 }); Quill.ink(c, P, 1, '#2a1d18', { seed: h % 60, wob: 0.3 }); c.restore(); }
+    const q = d => { const L = []; for (let x = x0; x <= x1 + 8; x += 8) L.push(x, f(x) + d * s); return L; }; Quill.line(c, q(0.5), 6.4 * s, '#231c1f', { a: 1, b: 1, wob: 0.1, even: 1 }); Quill.line(c, q(0.2), 3.9 * s, '#8b7f7a', { a: 1, b: 1, wob: 0.1, even: 1 }); Quill.line(c, q(-1), 1.2 * s, '#e9dcc6', { a: 1, b: 1, wob: 0.15 });
   };
+  A.chainOn = (c, x0, y0, x1, y1, s, sag = 0) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / (s * 0.78))), at = v => [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + sag * 4 * v * (1 - v)]; c.lineCap = 'round'; for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 1.34) / n), q = [a[0], a[1], b[0], b[1]]; if (i & 1) { Quill.lines(c, [q], s * 0.36, '#241d1e', { a: 1, b: 1, even: 1, wob: 0 }); Quill.lines(c, [q], s * 0.16, '#96867a', { a: 1, b: 1, even: 1, wob: 0 }); } else { const P = Quill.path(g => g.ellipse((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.52, s * 0.36, Math.atan2(b[1] - a[1], b[0] - a[0]), 0, TAU)); P.on(c); c.strokeStyle = '#241d1e'; c.lineWidth = s * 0.3; c.stroke(); c.strokeStyle = '#7d7068'; c.lineWidth = s * 0.15; c.stroke(); } } };
+  A.ropeOn = (c, x0, y0, x1, y1, t, sag = 0, col = '#b08e5e') => { const n = 14, L = []; for (let i = 0; i <= n; i++) { const v = i / n; L.push(x0 + (x1 - x0) * v, y0 + (y1 - y0) * v + sag * 4 * v * (1 - v)); } const o = { a: 1, b: 1, even: 1, wob: 0.1, smooth: true }; Quill.line(c, L, t, ink_(col), o); Quill.line(c, L, t * 0.66, col, o); const S = [], l = Math.hypot(x1 - x0, y1 - y0), m = Math.round(l / Math.max(2.4, t * 0.9)), a = Math.atan2(y1 - y0, x1 - x0); for (let i = 0; i < m; i++) { const v = (i + 0.5) / m, X = x0 + (x1 - x0) * v, Y = y0 + (y1 - y0) * v + sag * 4 * v * (1 - v); S.push([X + Math.cos(a - 2.3) * t * 0.36, Y + Math.sin(a - 2.3) * t * 0.36, X + Math.cos(a + 0.84) * t * 0.36, Y + Math.sin(a + 0.84) * t * 0.36]); } Quill.lines(c, S, clamp(t * 0.16, 0.5, 1.2), a_(ink_(col), 0.75), { wob: 0 }); };
+  // a miner's board with a sign burnt in: 'up' jump, 'down' duck, 'cross' strike here, 'left' / 'right'
+  A.sign = (c, x, y, kind, s, col = '#c9a468') => { const P = poly([[x - s * 0.5, y - s * 0.4], [x + s * 0.48, y - s * 0.43], [x + s * 0.52, y + s * 0.4], [x - s * 0.47, y + s * 0.42]]); QB.boards(c, x - s * 0.5, y - s * 0.42, s, s * 0.84, col, 5, { row: s * 0.28, nails: 1 }); Quill.ink(c, P, clamp(s * 0.035, 0.9, 2.2), ink_(col), { wob: 0.3 }); const k = s * 0.24, m = { up: [[x - k, y + k * 0.5, x, y - k * 0.7, x + k, y + k * 0.5]], down: [[x - k, y - k * 0.5, x, y + k * 0.7, x + k, y - k * 0.5]], left: [[x + k * 0.5, y - k, x - k * 0.7, y, x + k * 0.5, y + k]], right: [[x - k * 0.5, y - k, x + k * 0.7, y, x - k * 0.5, y + k]], cross: [[x - k, y - k, x + k, y + k], [x + k, y - k, x - k, y + k]] }[kind] || []; Quill.lines(c, m, s * 0.13, '#3a2018', { a: 0.3, b: 0.3, wob: 0.2 }); Quill.lines(c, m, s * 0.07, '#a43c26', { a: 0.3, b: 0.3, wob: 0.2 }); };
+  // a pickaxe: its head up, the handle along a
+  A.pick = (c, x, y, s, a = 0, gold) => { c.save(); c.translate(x, y); c.rotate(a); QB.beam(c, 0, s * 0.42, 0, -s * 0.44, s * 0.085, '#9a7047', 4); const P = Quill.path(g => { g.moveTo(-s * 0.42, -s * 0.2); g.quadraticCurveTo(-s * 0.24, -s * 0.5, 0, -s * 0.49); g.quadraticCurveTo(s * 0.26, -s * 0.5, s * 0.45, -s * 0.22); g.quadraticCurveTo(s * 0.22, -s * 0.38, 0, -s * 0.36); g.quadraticCurveTo(-s * 0.22, -s * 0.37, -s * 0.42, -s * 0.2); g.closePath(); }), col = gold ? '#d9a440' : '#8b8c8c'; Quill.fill(c, P, col); Quill.lines(c, [[-s * 0.3, -s * 0.34, 0, -s * 0.455, s * 0.32, -s * 0.37]], s * 0.032, gold ? '#fff0b8' : '#eef0ea', { smooth: true, a: 0.3, b: 0.3 }); Quill.shade(c, P, ink_(col), { k: 0.5, gap: 1.8, a: 0.5 }); Quill.ink(c, P, clamp(s * 0.03, 0.7, 1.8), ink_(col), { wob: 0.1 }); c.restore(); };
+
+  Quill.pens(A, ['crystal', 'matrix', 'bunch', 'stalactite', 'face', 'floor', 'roof', 'wall', 'column', 'pillar', 'post', 'fall', 'lake', 'shroom', 'halo', 'lantern', 'bolt', 'trestle', 'wheel', 'cart', 'cartWheel', 'rails', 'chainOn', 'ropeOn', 'sign', 'pick']);
 
   /* ---------- small live things ---------- */
-  A.glow = (x, y, r, col, al = 0.5) => { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const sp = artSprite('c39glow' + col, 128, 128, 64, 64, c => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 64); g.addColorStop(0, a_(col, 0.9)); g.addColorStop(0.3, a_(col, 0.34)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); }); ctx.globalAlpha *= al; ctx.drawImage(sp, x - r, y - r, r * 2, r * 2); ctx.restore(); };
-  // a cut gem: it turns by sliding its facets; a twinkle now and then
-  A.gem = (x, y, r, t, col = A.GEM.gold, o = {}) => {
-    const k = Math.cos(t * 2.2 + x * 0.02), yy = y + Math.sin(t * 2.6 + x * 0.03) * 2.5; if (o.glow !== 0) A.glow(x, yy, r * 3.1, col, 0.55);
-    ctx.save(); ctx.translate(x, yy); const w = r * (0.86 + 0.14 * Math.abs(k)), tp = -r * 0.42, m = k * w * 0.42;
-    const P = (pts, f) => { ctx.fillStyle = f; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill(); };
-    P([[-w, tp + r * 0.2], [-w * 0.55, -r * 0.86], [w * 0.55, -r * 0.86], [w, tp + r * 0.2], [0, r * 1.02]], dk(col, 0.35));
-    P([[-w * 0.55, -r * 0.86], [w * 0.55, -r * 0.86], [w * 0.36 + m * 0.3, tp + r * 0.22], [-w * 0.36 + m * 0.3, tp + r * 0.22]], lite(col, 0.62)); P([[w * 0.55, -r * 0.86], [w, tp + r * 0.2], [w * 0.36 + m * 0.3, tp + r * 0.22]], lite(col, 0.28)); P([[-w * 0.55, -r * 0.86], [-w, tp + r * 0.2], [-w * 0.36 + m * 0.3, tp + r * 0.22]], col);
-    P([[-w * 0.36 + m * 0.3, tp + r * 0.22], [w * 0.36 + m * 0.3, tp + r * 0.22], [0, r * 1.02]], lite(col, 0.12)); P([[w * 0.36 + m * 0.3, tp + r * 0.22], [w, tp + r * 0.2], [0, r * 1.02]], mix(col, '#0a2030', 0.28));
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = Math.max(0.7, r * 0.09); ctx.beginPath(); ctx.moveTo(-w * 0.5, -r * 0.8); ctx.lineTo(w * 0.5, -r * 0.8); ctx.stroke();
-    const q = (t * 0.7 + x * 0.013) % 2.4; if (q < 0.4) { const z = Math.sin(q / 0.4 * Math.PI) * r * 0.75; ctx.fillStyle = '#ffffff'; ctx.translate(w * 0.5, -r * 0.72); ctx.rotate(q * 2); ctx.beginPath(); for (let i = 0; i < 8; i++) { const rr_ = i & 1 ? z * 0.16 : z; ctx.lineTo(Math.cos(i * TAU / 8) * rr_, Math.sin(i * TAU / 8) * rr_); } ctx.fill(); }
-    ctx.restore();
+  const sprite = (key, r, paint, k) => artSprite('c39' + key, r * 2, r * 2, r, r, c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } }, k);
+  A.sprite = sprite;
+  A.glow = (x, y, r, col, al = 0.5) => { const sp = sprite('glow' + col, 64, c => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 64); g.addColorStop(0, a_(col, 0.8)); g.addColorStop(0.3, a_(col, 0.3)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.fillRect(-64, -64, 128, 128); }), c = Quill.raw(ctx); if (sp.width < 2) return; c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= al * 0.62; c.drawImage(sp, x - r, y - r, r * 2, r * 2); c.restore(); };
+  // a four-pointed twinkle
+  A.twinkle = (x, y, r, turn = 0, col = '#fffdf0') => { const c = Quill.raw(ctx); c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.fillStyle = col; c.beginPath(); for (let i = 0; i < 8; i++) { const q = i & 1 ? r * 0.17 : r; c.lineTo(Math.cos(i * TAU / 8) * q, Math.sin(i * TAU / 8) * q); } c.fill(); c.restore(); };
+  // a cut gem, turned `k` (-1..1) towards the light
+  const cutGem = (c, r, k, col) => {
+    const w = r * (0.86 + 0.14 * Math.abs(k)), tp = -r * 0.42, m = k * w * 0.42, ink = ink_(col), lite = mix(col, '#fff6dc', 0.5), pale = mix(col, '#fffaec', 0.78), dark = mix(col, '#1c2238', 0.42), f = (p, cl) => { c.fillStyle = cl; c.beginPath(); p.forEach(q => c.lineTo(q[0], q[1])); c.closePath(); c.fill(); };
+    const a = [-w, tp + r * 0.2], b = [-w * 0.55, -r * 0.86], d = [w * 0.55, -r * 0.86], e = [w, tp + r * 0.2], g = [0, r * 1.02], p = [-w * 0.38 + m * 0.3, tp + r * 0.24], q = [w * 0.38 + m * 0.3, tp + r * 0.24]; f([a, b, p], mix(col, dark, 0.35)); f([b, d, q, p], pale); f([d, e, q], lite); f([a, p, g], dark); f([p, q, g], mix(col, lite, 0.35)); f([q, e, g], mix(col, dark, 0.12));
+    const P = poly([a, b, d, e, g]); Quill.hatch(c, [-w, tp + r * 0.2, w * 0.9, r * 1.3], { gap: clamp(r * 0.15, 1.3, 2.6), len: r * 0.5, w: clamp(r * 0.045, 0.4, 0.9), ang: -1.05, col: ink, a: 0.55, dens: (X, Y) => (X < p[0] + (Y - p[1]) / (g[1] - p[1]) * (g[0] - p[0]) && Y < g[1] - 1 && X > a[0] + (Y - a[1]) / (g[1] - a[1]) * w + 1 ? 0.8 : 0), seed: 3 });
+    Quill.lines(c, [[...a, ...p, ...q, ...e], [...b, ...p, ...g], [...d, ...q, ...g]], clamp(r * 0.06, 0.5, 1.1), a_(ink, 0.8), { wob: 0.04, a: 0.05, b: 0.05 }); Quill.lines(c, [[b[0] + r * 0.2, b[1] + r * 0.12, d[0] - r * 0.16, d[1] + r * 0.1]], clamp(r * 0.09, 0.6, 1.4), '#fffdf2', { a: 0.3, b: 0.3, wob: 0 }); Quill.ink(c, P, clamp(r * 0.12, 0.9, 2.2), ink, { seed: 2, wob: 0.06 });
   };
+  A.cutGem = (c, x, y, r, k, col) => { c.save(); c.translate(x, y); cutGem(Quill.raw(c), r, k, col); c.restore(); };
+  A.gem = (x, y, r, t, col = A.GEM.gold, o = {}) => {
+    const yy = y + Math.sin(t * 2.6 + x * 0.03) * 2.5, n = Math.round(Math.cos(t * 2.2 + x * 0.02) * 3), R0 = r > 12 ? 20 : 11, sp = sprite('gem' + col + n + '_' + R0, R0 * 1.3, c => cutGem(c, R0, n / 3, col), r > 12 ? undefined : 2); if (o.glow !== 0) A.glow(x, yy, r * 2.6, col, 0.5);
+    ctx.save(); ctx.translate(x, yy); ctx.scale(r / R0, r / R0); blitSprite(sp, 0, 0); ctx.restore();
+    const q = (t * 0.7 + x * 0.013) % 2.4; if (q < 0.4) A.twinkle(x + r * 0.45, yy - r * 0.72, Math.sin(q / 0.4 * Math.PI) * r * 0.8, q * 2);
+  };
+  // dust: a rag of cloud with a pen line round it, thinning out as it grows. t: 0..1 its life
+  A.puff = (x, y, r, t, col = '#c9b594', seed = 1) => { if (t >= 1) return; const n = seed % 4, sp = sprite('puff' + col + n, 40, c => { const R = B.rng(n * 5 + 3), p = []; for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, q = 27 * R(0.8, 1.16); p.push([Math.cos(a) * q, Math.sin(a) * q * 0.86]); } const P = DPEN.shape(p), ink = ink_(col); Quill.fill(c, P, col); const g = Quill.cut(c, P); Quill.dabs(g, [-30, -30, 60, 60], [mix(col, '#fff6e0', 0.5), mix(col, ink, 0.24), col], 16, { size: [12, 26], a: 0.6, turn: 1, seed: n + 2 }); Quill.glue(g); Quill.shade(c, P, ink, { gap: 3, k: 0.5, a: 0.35 }); Quill.ink(c, P, 1.5, a_(ink, 0.7), { seed: n + 2, wob: 0.3 }); }); const u = 0.35 + 0.65 * Math.sqrt(t), c = Quill.raw(ctx); c.save(); c.globalAlpha *= 0.92 * Math.pow(1 - t, 0.8); c.translate(x, y); c.rotate(seed + t * 0.7); c.scale(r / 30 * u, r / 30 * u); ctx.globalAlpha = c.globalAlpha; blitSprite(sp, 0, 0); c.restore(); };
   // a mushroom to land on: its cap's middle at 0, 0, pressed flat by `squash` (A.spring gives it, t0 = when it was hit)
   const caps = new Map(); A.spring = (t0, now) => { const u = now - (t0 || -9); return u > 0 && u < 1.2 ? Math.exp(-u * 4.5) * Math.cos(u * 22) : 0; };
   A.springShroom = (key, s, pal, seed, squash = 0, k = 1.3) => {
     let q = caps.get(key); if (!q) { const cv = document.createElement('canvas'); cv.width = cv.height = 4; q = A.shroom(cv.getContext('2d'), 0, 0, s, pal, seed); caps.set(key, q); }
-    ctx.save(); ctx.translate(-q.x, 0); ctx.scale(1 + squash * 0.12, 1 - squash * 0.3); ctx.translate(0, -q.top); Lens.pic('cs' + key, 0, 0, [q.x - q.w * 0.6 - 20, q.top - 20, q.x + q.w * 0.6 + 20, 20], c => A.shroom(c, 0, 0, s, pal, seed), k); ctx.restore(); return q;
+    ctx.save(); ctx.translate(-q.x, 0); ctx.scale(1 + squash * 0.12, 1 - squash * 0.3); ctx.translate(0, -q.top); Lens.pic('cs' + key, 0, 0, [q.x - q.w * 0.6 - 20, q.top - 20, q.x + q.w * 0.6 + 20, 24], c => A.shroom(c, 0, 0, s, pal, seed), k); ctx.restore(); return q;
   };
   const asCam = (camX, up, z, fn) => { const keep = [Cam.on, Cam.x, Cam.y, Cam.z, G.camX]; G.camX = camX; Cam.on = true; Cam.z = z; Cam.x = camX; Cam.y = Cam.mapH() - H / z - up; fn(); [Cam.on, Cam.x, Cam.y, Cam.z, G.camX] = keep; };
   A.scene = (name, camX, up = 0, z = 1) => asCam(camX, up, z, () => Backdrop.draw(name));
   A.front = (name, camX, up = 0, z = 1) => asCam(camX, up, z, () => { for (const q of Backdrop.get(name).front) Backdrop.strip(q); });
-
-  /* ---------- the painted caves ---------- */
-  const ridge = (s, w, y, amp, n) => B.ridge(s, w, y, amp, n), P_ = A.ROCK, G_ = A.GEM;
-  const haze = (p, col, k) => ({ lit: mix(p.lit, col, k), mid: mix(p.mid, col, k), dark: mix(p.dark, col, k * 0.8), rim: mix(p.rim, col, k * 0.4) });
-  const cave = (c, w, h, stops, lights) => { const g = c.createLinearGradient(0, 0, 0, h); for (const [k, col] of stops) g.addColorStop(k, col); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [x, y, r, col, al] of lights) halo(c, x * w, y * h, r, col, al); };
-  const shafts = (c, w, h, list, col) => { c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, w0, w1, l, al] of list) { const g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, a_(col, al)); g.addColorStop(1, a_(col, 0)); c.fillStyle = g; c.beginPath(); c.moveTo(x * w - w0, -10); c.lineTo(x * w + w0, -10); c.lineTo(x * w + w1 - l * 0.2, l); c.lineTo(x * w - w1 - l * 0.2, l); c.closePath(); c.fill(); } c.restore(); };
-  // stones hanging along a roof line, standing along a floor line
-  const teeth = (c, p, R, w, f, n, len, wid, pal, up) => { for (let i = 0; i < n; i++) { const x = (i + R(0.1, 0.9)) / n * w, l = R(len[0], len[1]), q = l * R(wid[0], wid[1]), s = R.int(1, 9999); p(x, q * 1.4, X => A.stalactite(c, X, f(x) + (up ? 14 : -16), up ? -l - 14 : l + 16, q, pal, s)); } };
-
-  Backdrop.scene('c39crystal', {
-    sky(c, w, h) { cave(c, w, h, [[0, '#06202e'], [0.45, '#0f5563'], [0.72, '#2a9a98'], [1, '#0d3d4c']], [[0.62, 0.56, 420, '#9dfff0', 0.5], [0.2, 0.7, 300, '#ffd9a0', 0.2]]); shafts(c, w, h, [[0.66, 16, 74, 470, 0.34], [0.78, 9, 40, 400, 0.26], [0.36, 12, 60, 430, 0.2], [0.93, 7, 34, 380, 0.2]], '#c9fff4'); },
-    layers: [
-      { par: 0.05, w: 1.5, blur: 1.6, paint(c, w, h, R, p) {
-        const pal = haze(P_.crystal, '#48b3b0', 0.62), f = ridge(5, w, 410, 40, 5), q = ridge(8, w, 96, 60, 4);
-        for (let i = 0; i < 15; i++) { const x = (i + R(0.1, 0.9)) / 15 * w, s = R(120, 300), sd = R.int(1, 999), l = R(-0.5, 0.5); p(x, s, X => A.crystal(c, X, f(x) + 14, s, l, mix(R.pick([G_.teal, G_.ice, G_.teal, G_.gold]), '#4fc0ba', 0.45), sd, { dim: 0.12, w: 0.3 })); }
-        A.floor(c, w, h, f, pal, 3); teeth(c, p, R, w, q, 26, [30, 130], [0.2, 0.34], pal); A.roof(c, w, q, pal, 4);
-      } },
-      { par: 0.13, w: 1.7, blur: 0.9, paint(c, w, h, R, p) {
-        const pal = haze(P_.crystal, '#2b8c92', 0.4), f = ridge(15, w, 436, 34, 4), q = ridge(18, w, 78, 56, 4);
-        for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w, s = R.int(1, 999), wd = R(70, 130); p(x, wd, X => A.column(c, X, q(x) - 20, f(x) + 14, wd, pal, s)); }
-        for (let i = 0; i < 13; i++) { const x = (i + R(0, 1)) / 13 * w, s = R(110, 250), sd = R.int(1, 999), col = R.pick([G_.teal, G_.teal, G_.rose, G_.gold, G_.ice]); p(x, s, X => A.bunch(c, X, f(x) + 10, s, col, sd, { dim: 0.16, n: 6 })); }
-        teeth(c, p, R, w, q, 30, [26, 120], [0.18, 0.3], pal); A.roof(c, w, q, pal, 14); A.floor(c, w, h, f, pal, 13);
-        for (let i = 0; i < 6; i++) { const x = R(0, w), s = R(60, 130), sd = R.int(1, 999), l = R(-0.4, 0.4), col = R.pick([G_.teal, G_.gold, G_.rose]); p(x, s, X => { c.save(); c.translate(X, q(x) - 6); c.scale(1, -1); A.bunch(c, 0, 0, s, col, sd, { dim: 0.14, n: 5, lean: l * 0.4 }); c.restore(); }); }
-      } },
-      { par: 0.28, w: 2, paint(c, w, h, R, p) {
-        const pal = haze(P_.crystal, '#17566a', 0.2), f = ridge(25, w, 474, 28, 4), q = ridge(28, w, 44, 38, 4);
-        for (let i = 0; i < 3; i++) { const x = (i + R(0.2, 0.8)) / 3 * w, s = R.int(1, 999), wd = R(110, 170); p(x, wd, X => A.column(c, X, q(x) - 20, f(x) + 14, wd, pal, s)); }
-        for (let i = 0; i < 9; i++) { const x = (i + R(0, 1)) / 9 * w, s = R(90, 190), sd = R.int(1, 999), col = R.pick([G_.teal, G_.gold, G_.rose, G_.ice, G_.green]); p(x, s * 1.2, X => A.bunch(c, X, f(x) + 10, s, col, sd, { n: 7, alt: G_.ice })); }
-        teeth(c, p, R, w, q, 24, [30, 110], [0.18, 0.3], pal); A.roof(c, w, q, pal, 24); A.floor(c, w, h, f, pal, 23); teeth(c, p, R, w, f, 16, [16, 60], [0.3, 0.44], pal, true);
-      } },
-    ],
-    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, s = R(70, 130), sd = R.int(1, 999), col = R.pick([G_.teal, G_.gold, G_.rose]); p(x, s * 1.4, X => { B.rock(c, X, h + 40, s * 1.3, { mid: '#12303e' }, sd); A.bunch(c, X + s * 0.3, h + 16, s, col, sd, { dim: 0.42, n: 5, halo: 0 }); }); } } }],
-    live(t, k, at) { if (k !== 1) return; ctx.fillStyle = '#eafffb'; for (let i = 0; i < 26; i++) { const q = at((i * 263) % (W * 1.7), 120 + (i * 97) % 330), u = Math.sin(t * (0.7 + i % 4 * 0.3) + i * 2.4); if (!q.on || u < 0.72) continue; const z = (u - 0.72) / 0.28 * 4.5; ctx.globalAlpha = 0.9; ctx.beginPath(); for (let j = 0; j < 8; j++) { const r = j & 1 ? z * 0.18 : z; ctx.lineTo(q.x + Math.cos(j * TAU / 8) * r, q.y + Math.sin(j * TAU / 8) * r); } ctx.fill(); } ctx.globalAlpha = 1; },
-  });
-
-  Backdrop.scene('c39mine', {
-    sky(c, w, h) { cave(c, w, h, [[0, '#17131a'], [0.5, '#4a3630'], [0.75, '#8a5f3c'], [1, '#2a1e20']], [[0.7, 0.55, 380, '#ffc878', 0.5], [0.18, 0.5, 260, '#ffb060', 0.26]]); shafts(c, w, h, [[0.74, 12, 60, 420, 0.2], [0.3, 8, 40, 360, 0.12]], '#ffe6b8'); },
-    layers: [
-      { par: 0.05, w: 1.5, blur: 1.5, paint(c, w, h, R, p) {
-        const pal = haze(P_.mine, '#a8754a', 0.55), f = ridge(6, w, 404, 30, 4), q = ridge(9, w, 110, 40, 4);
-        // far galleries: a railway on trestles across the hollow, lamps in the dark mouths
-        for (const [y, s] of [[300, 0.5], [216, 0.36]]) { for (let x = 0; x < w; x += 96 * s * 2) B.beam(c, x, y, x + 12 * s, h, 11 * s, mix('#6a4a34', '#a8754a', 0.4), x); for (let x = 0; x < w; x += 96 * s * 2) { c.strokeStyle = a_('#7a543a', 0.8); c.lineWidth = 5 * s; c.beginPath(); c.moveTo(x, y + 90 * s); c.lineTo(x + 192 * s, y + 8); c.moveTo(x, y + 8); c.lineTo(x + 192 * s, y + 90 * s); c.stroke(); } B.boards(c, 0, y - 5 * s, w, 14 * s, mix('#7a543a', '#c08a58', 0.35), 5); }
-        for (let i = 0; i < 9; i++) { const x = R(0, w), y = R.pick([286, 206, 330]); p(x, 50, X => A.lantern(c, X, y - 22, 11)); }
-        A.floor(c, w, h, f, pal, 3); teeth(c, p, R, w, q, 18, [16, 60], [0.3, 0.5], pal); A.roof(c, w, q, pal, 4);
-      } },
-      { par: 0.14, w: 1.7, blur: 0.8, paint(c, w, h, R, p) {
-        const pal = haze(P_.mine, '#6e4c3a', 0.36), f = ridge(16, w, 438, 26, 4), q = ridge(19, w, 84, 34, 4);
-        p(w * 0.3, 150, X => { A.wheel(c, X, 236, 92, 0.2); B.beam(c, X - 6, 236, X - 90, 470, 18, '#6b4a34', 2); B.beam(c, X + 6, 236, X + 90, 470, 18, '#7a5439', 3); c.strokeStyle = '#2a201d'; c.lineWidth = 3; c.beginPath(); c.moveTo(X + 86, 236); c.lineTo(X + 86, 480); c.moveTo(X - 86, 236); c.lineTo(X - 220, 80); c.stroke(); });
-        for (let i = 0; i < 6; i++) { const x = (i + 0.7) / 6 * w, s = R.int(1, 99), hh = R(210, 270); if (Math.abs(x - w * 0.3) < 130) continue; p(x, 120, X => { A.trestle(c, X, f(x) + 8, 128, hh, s, { wood: '#7d583c' }); A.lantern(c, X + 22, f(x) - hh + 30, 20); }); }
-        for (let i = 0; i < 5; i++) { const x = R(0, w), s = R(40, 80), sd = R.int(1, 99); p(x, s, X => A.bunch(c, X, f(x) + 8, s, R.pick([G_.gold, G_.teal]), sd, { dim: 0.25, n: 5 })); }
-        A.roof(c, w, q, pal, 14); A.floor(c, w, h, f, pal, 13);
-      } },
-      { par: 0.3, w: 2, paint(c, w, h, R, p) {
-        const pal = P_.mine, f = ridge(26, w, 476, 20, 4), q = ridge(29, w, 40, 26, 4);
-        for (let i = 0; i < 4; i++) { const x = (i + 0.5) / 4 * w, s = R.int(1, 99); p(x, 190, X => { A.trestle(c, X, f(x) + 10, 210, 372, s, { wood: '#8f6544', t: 22 }); A.lantern(c, X + (i & 1 ? 40 : -46), f(x) - 344, 34); }); }
-        p(w * 0.36, 90, X => A.cart(c, X, f(w * 0.36) + 6, 112, { load: [G_.teal, G_.gold, G_.ice] })); p(w * 0.86, 70, X => { B.barrel(c, X - 30, f(w * 0.86) + 6, 54, {}); B.crate(c, X + 24, f(w * 0.86) + 7, 48, {}); B.crate(c, X + 16, f(w * 0.86) - 40, 36, {}); });
-        A.roof(c, w, q, pal, 24); teeth(c, p, R, w, q, 14, [18, 54], [0.34, 0.5], pal); A.floor(c, w, h, f, pal, 23);
-        for (let i = 0; i < 9; i++) { const x = R(0, w), s = R(18, 40), sd = R.int(1, 99); p(x, s, X => B.rock(c, X, f(x) + 10, s, { mid: '#7b695c', moss: '#6f8a4a' }, sd)); }
-      } },
-    ],
-    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 5; i++) { const x = (i + R(0.1, 0.9)) / 5 * w, s = R(70, 120), sd = R.int(1, 999); p(x, s * 1.4, X => { B.rock(c, X, h + 46, s * 1.5, { mid: '#2c2226' }, sd); if (i & 1) B.beam(c, X - 60, h + 10, X + 70, h - 30, 22, '#4a3324', sd); }); } } }],
-    live(t, k, at) { if (k !== 2) return; const w = W * 2; for (let i = 0; i < 4; i++) { const q = at((i + 0.5) / 4 * w + (i & 1 ? 40 : -46), 150); if (q.on) A.glow(q.x, q.y, 120 * (1 + Math.sin(t * 9 + i * 3) * 0.02 + Math.sin(t * 3.7 + i) * 0.03), '#ffb75a', 0.3); } },
-  });
-
-  Backdrop.scene('c39grove', {
-    sky(c, w, h) { cave(c, w, h, [[0, '#04141d'], [0.42, '#0a3640'], [0.72, '#237a6c'], [1, '#0c2c30']], [[0.4, 0.62, 430, '#a8ffb8', 0.4], [0.86, 0.5, 280, '#ffb0c8', 0.2]]); shafts(c, w, h, [[0.52, 14, 70, 450, 0.24], [0.2, 8, 44, 400, 0.18]], '#e6ffd8'); },
-    layers: [
-      { par: 0.05, w: 1.5, blur: 1.7, paint(c, w, h, R, p) {
-        const pal = haze(P_.grove, '#2f8577', 0.6), f = ridge(7, w, 412, 34, 4), q = ridge(10, w, 80, 50, 4);
-        for (const x of [w * 0.2, w * 0.68]) p(x, 60, X => { const g = c.createLinearGradient(X - 24, 0, X + 24, 0); g.addColorStop(0, 'rgba(200,255,240,0.15)'); g.addColorStop(0.5, 'rgba(235,255,250,0.75)'); g.addColorStop(1, 'rgba(200,255,240,0.15)'); c.fillStyle = g; c.fillRect(X - 22, q(x) - 10, 44, f(x) - q(x) + 30); halo(c, X, f(x), 90, '#eafff6', 0.5); });
-        for (let i = 0; i < 20; i++) { const x = (i + R(0, 1)) / 20 * w, s = R(80, 210), sd = R.int(1, 999), col = R.pick(['#54c4ae', '#6fcf9a', '#7ab8c8', '#d898a8']); p(x, s * 0.6, X => A.shroom(c, X, f(x) + 10, s, { cap: mix(col, '#3f9a86', 0.45), gill: '#d2ffe0', stem: '#5fa594' }, sd)); }
-        A.floor(c, w, h, f, pal, 3); teeth(c, p, R, w, q, 20, [20, 90], [0.2, 0.34], pal); A.roof(c, w, q, pal, 4);
-      } },
-      { par: 0.13, w: 1.7, blur: 0.9, paint(c, w, h, R, p) {
-        const pal = haze(P_.grove, '#1c5f58', 0.34), f = ridge(17, w, 442, 30, 4), q = ridge(20, w, 54, 40, 4);
-        for (let i = 0; i < 11; i++) { const x = (i + R(0.1, 0.9)) / 11 * w, s = R(170, 340), sd = R.int(1, 999), col = R.pick(['#1fae9c', '#3cb56a', '#2f93b8', '#e06a86', '#e8a13c']); p(x, s * 0.6, X => { A.shroom(c, X, f(x) + 10, s, { cap: mix(col, '#1f6a62', 0.3), gill: '#c6ffe0', stem: '#3f7f74' }, sd); halo(c, X, f(x) - s * 0.86, s * 0.6, '#c8ffe0', 0.2); }); }
-        for (let i = 0; i < 26; i++) { const x = R(0, w), l = R(40, 190); p(x, 8, X => { c.strokeStyle = a_('#7fd6a8', 0.5); c.lineWidth = 1.6; c.beginPath(); c.moveTo(X, q(x) - 6); c.quadraticCurveTo(X + 8, q(x) + l * 0.5, X + 2, q(x) + l); c.stroke(); for (let k = 0.3; k < 1; k += 0.16) { halo(c, X + 4, q(x) + l * k, 7, '#d8ffc8', 0.8); } }); }
-        A.roof(c, w, q, pal, 14); A.floor(c, w, h, f, pal, 13);
-      } },
-      { par: 0.3, w: 2, paint(c, w, h, R, p) {
-        const pal = haze(P_.grove, '#1a4a48', 0.12), f = ridge(27, w, 478, 24, 4), q = ridge(30, w, 28, 26, 4);
-        for (let i = 0; i < 7; i++) { const x = (i + R(0.1, 0.9)) / 7 * w, s = R(200, 390), sd = R.int(1, 999), col = R.pick(['#17a394', '#e2577c', '#efa531', '#2f8fc0', '#46b35c']); p(x, s * 0.6, X => { A.shroom(c, X, f(x) + 12, s, { cap: col, gill: '#d0ffe8', stem: '#3b7670' }, sd); halo(c, X, f(x) - s * 0.86, s * 0.55, '#d8fff0', 0.16); }); }
-        for (let i = 0; i < 22; i++) { const x = R(0, w), s = R(24, 70), sd = R.int(1, 999); p(x, s, X => A.shroom(c, X, f(x) + 10, s, { cap: R.pick(['#17a394', '#e2577c', '#efa531', '#46b35c']) }, sd)); }
-        for (let i = 0; i < 16; i++) { const x = R(0, w), s = R(26, 60), sd = R.int(1, 999); p(x, s, X => B.fern(c, X, f(x) + 9, s, { leaf: '#2f8a5a' }, sd)); }
-        A.roof(c, w, q, pal, 24); teeth(c, p, R, w, q, 16, [20, 70], [0.22, 0.34], pal); A.floor(c, w, h, f, pal, 23);
-      } },
-    ],
-    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 7; i++) { const x = (i + R(0.1, 0.9)) / 7 * w, s = R(80, 130), sd = R.int(1, 999); p(x, s, X => { if (i % 2) B.fern(c, X, h + 14, s, { leaf: '#14484a' }, sd); else A.shroom(c, X, h + 40, s, { cap: R.pick(['#0f5f5a', '#7a2f48', '#7a5220']), gill: '#8fd8bc', stem: '#1d4a4a' }, sd); }); } } }],
-    live(t, k) { if (k !== 1) return; for (let i = 0; i < 34; i++) { const x = ((i * 137 + Math.sin(t * 0.3 + i) * 40 - G.camX * (0.1 + i % 3 * 0.06)) % (W + 40) + W + 40) % (W + 40) - 20, y = 90 + ((i * 71 - t * (7 + i % 5 * 3)) % 400 + 400) % 400; A.glow(x, y, 5 + i % 3 * 2, i % 4 ? '#c9ffb8' : '#ffd6a0', 0.5 + 0.4 * Math.sin(t * 2 + i)); } },
-  });
-
-  Backdrop.scene('c39deep', {
-    sky(c, w, h) { cave(c, w, h, [[0, '#120a14'], [0.4, '#4a1d26'], [0.72, '#c4502a'], [0.86, '#ffa040'], [1, '#7a2a1e']], [[0.5, 0.86, 520, '#ffd070', 0.6], [0.86, 0.5, 260, '#ff8a4a', 0.3]]); },
-    layers: [
-      { par: 0.05, w: 1.5, blur: 1.6, paint(c, w, h, R, p) {
-        const pal = haze(P_.deep, '#c05a38', 0.5), f = ridge(8, w, 418, 28, 4), q = ridge(11, w, 90, 50, 4);
-        for (const x of [w * 0.14, w * 0.5, w * 0.8]) p(x, 60, X => { const g = c.createLinearGradient(X - 20, 0, X + 20, 0); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.5, '#ffe28a'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(X - 20, q(x) - 10, 40, f(x) - q(x) + 30); halo(c, X, f(x), 130, '#ffd070', 0.55); });
-        for (let i = 0; i < 26; i++) { const x = (i + R(0, 0.9)) / 26 * w, l = R(40, 210), q = l * R(0.3, 0.46), sd = R.int(1, 9999); p(x, q * 1.4, X => A.stalactite(c, X, f(x) + 16, -l, q, pal, sd)); }
-        A.floor(c, w, h, f, pal, 3); teeth(c, p, R, w, q, 22, [20, 110], [0.2, 0.34], pal); A.roof(c, w, q, pal, 4);
-      } },
-      { par: 0.14, w: 1.7, blur: 0.8, paint(c, w, h, R, p) {
-        const pal = haze(P_.deep, '#8a3a30', 0.26), f = ridge(18, w, 452, 26, 4), q = ridge(21, w, 60, 44, 4);
-        for (let i = 0; i < 4; i++) { const x = (i + R(0.2, 0.8)) / 4 * w, s = R.int(1, 999), wd = R(80, 140); p(x, wd, X => A.column(c, X, q(x) - 20, f(x) + 14, wd, pal, s)); }
-        for (let g = 0; g < 7; g++) { const x0 = R(0, w); for (let i = 0; i < 6; i++) { const x = x0 + i * 22, hh = R(40, 170) * (1 - Math.abs(i - 2.5) / 5), tone = R(0, 0.4); p(x, 24, X => { const G1 = c.createLinearGradient(X, 0, X + 23, 0); G1.addColorStop(0, mix(pal.mid, pal.dark, 0.5 + tone)); G1.addColorStop(0.7, mix(pal.lit, pal.mid, tone)); G1.addColorStop(1, pal.dark); c.fillStyle = G1; c.fillRect(X, f(x) - hh, 23, hh + 50); c.fillStyle = a_(pal.rim, 0.5); c.beginPath(); c.moveTo(X, f(x) - hh); c.lineTo(X + 6, f(x) - hh - 5); c.lineTo(X + 18, f(x) - hh - 5); c.lineTo(X + 23, f(x) - hh); c.closePath(); c.fill(); }); } }
-        for (let i = 0; i < 8; i++) { const x = R(0, w), s = R(50, 130), sd = R.int(1, 999); p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.amber, G_.gold, G_.rose]), sd, { dim: 0.12, n: 6 })); }
-        teeth(c, p, R, w, q, 20, [24, 110], [0.2, 0.32], pal); A.roof(c, w, q, pal, 14); A.floor(c, w, h, f, pal, 13);
-      } },
-      { par: 0.3, w: 2, paint(c, w, h, R, p) {
-        const pal = haze(P_.deep, '#3a1a22', 0.12), f = ridge(28, w, 486, 22, 4), q = ridge(31, w, 26, 28, 4);
-        for (let i = 0; i < 8; i++) { const x = (i + R(0, 1)) / 8 * w, s = R(70, 170), sd = R.int(1, 999); p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.amber, G_.gold, G_.rose, G_.amber]), sd, { n: 6, alt: G_.gold })); }
-        teeth(c, p, R, w, q, 18, [24, 90], [0.2, 0.32], pal); A.roof(c, w, q, pal, 24); A.floor(c, w, h, f, pal, 23); teeth(c, p, R, w, f, 14, [20, 74], [0.3, 0.44], pal, true);
-      } },
-    ],
-    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 6; i++) { const x = (i + R(0.1, 0.9)) / 6 * w, s = R(70, 130), sd = R.int(1, 999); p(x, s * 1.4, X => { B.rock(c, X, h + 44, s * 1.4, { mid: '#2a141c' }, sd); if (i % 2) A.bunch(c, X, h + 16, s * 0.8, G_.amber, sd, { dim: 0.45, n: 5, halo: 0 }); }); } } }],
-    live(t, k) { if (k !== 1) return; for (let i = 0; i < 36; i++) { const x = ((i * 149 + Math.sin(t * 0.9 + i) * 26 - G.camX * 0.2) % (W + 40) + W + 40) % (W + 40) - 20, y = 540 - ((i * 83 + t * (34 + i % 6 * 13)) % 520); A.glow(x, y, 3 + i % 3 * 1.6, '#ffb45a', 0.9); } },
-  });
-  // the hall under the shaft: pillars somebody carved, with signs that still glow, over a lake of fire
-  const pillar = (c, x, y0, y1, w, pal, seed, glow) => {
-    const R = B.rng(seed + 81), h = y1 - y0, bh = w * 0.62, n = Math.ceil(h / bh); c.save();
-    for (let i = 0; i < n; i++) { const y = y1 - (i + 1) * bh, k = 1 + R(-0.05, 0.05), ww = w * k, g = c.createLinearGradient(x - ww / 2, 0, x + ww / 2, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.42, pal.mid); g.addColorStop(0.76, pal.lit); g.addColorStop(1, mix(pal.mid, pal.dark, 0.5)); c.fillStyle = g; const o = R(-3, 3); rrOn(c, x - ww / 2 + o, y + 1, ww, bh - 2, w * 0.05); c.fill(); c.strokeStyle = a_(pal.dark, 0.7); c.lineWidth = Math.max(1, w * 0.02); c.stroke(); c.fillStyle = a_(pal.rim, 0.22); c.fillRect(x - ww * 0.44 + o, y + 2, ww * 0.88, Math.max(1, w * 0.02)); if (R() < 0.3) { c.strokeStyle = a_(pal.dark, 0.6); c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + R(-0.3, 0.3) * w, y); c.lineTo(x + R(-0.3, 0.3) * w, y + bh * 0.5); c.lineTo(x + R(-0.3, 0.3) * w, y + bh); c.stroke(); } if (glow && i % 3 === 1 && A.rune) { halo(c, x, y + bh / 2, w * 0.6, '#6ff0de', 0.4 * glow); A.rune(c, x, y + bh / 2, w * 0.17, (i + seed) % 4, a_('#b9fff2', glow), 0.15); } }
-    for (const [yy, kk] of [[y1 - w * 0.2, 1.3], [y1 - w * 0.36, 1.16]]) { const ww = w * kk, g = c.createLinearGradient(x - ww / 2, 0, x + ww / 2, 0); g.addColorStop(0, pal.dark); g.addColorStop(0.7, pal.lit); g.addColorStop(1, pal.mid); c.fillStyle = g; rrOn(c, x - ww / 2, yy, ww, w * 0.2, 3); c.fill(); c.strokeStyle = a_(pal.dark, 0.6); c.stroke(); } c.restore();
-  };
-  A.pillar = pillar;
-  const firefall = (c, x, y0, y1, w) => { const g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(255,120,40,0)'); g.addColorStop(0.5, '#ffe28a'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(x - w, y0, w * 2, y1 - y0); halo(c, x, y1, w * 7, '#ffd070', 0.55); };
-  Backdrop.scene('c39hall', {
-    sky(c, w, h) { cave(c, w, h, [[0, '#0a1f2b'], [0.42, '#1b4d58'], [0.7, '#5a7466'], [0.86, '#e08a48'], [1, '#6a2a22']], [[0.5, 0.9, 540, '#ffc070', 0.6], [0.7, 0.18, 380, '#7ff0e0', 0.24]]); shafts(c, w, h, [[0.6, 22, 90, 520, 0.24], [0.76, 10, 46, 430, 0.16], [0.3, 12, 60, 470, 0.16]], '#c9fff4'); },
-    layers: [
-      { par: 0.05, w: 1.5, tall: 520, blur: 1.6, paint(c, w, h, R, p) {
-        const pal = haze(P_.hall, '#6fa79a', 0.55), f = ridge(7, w, 430, 22, 4); for (let i = 0; i < 9; i++) { const x = (i + 0.5 + R(-0.2, 0.2)) / 9 * w, wd = R(44, 72), s = R.int(1, 99); p(x, wd, X => pillar(c, X, -520, f(x) + 10, wd, pal, s, 0.35)); } for (const x of [w * 0.22, w * 0.66]) p(x, 40, X => firefall(c, X, -520, f(x) + 12, 15));
-        // arches between them, and a stair going down into the light
-        for (let i = 0; i < 5; i++) { const x = (i + 0.3) / 5 * w, r = R(60, 90); p(x, r + 20, X => { c.strokeStyle = a_(pal.mid, 0.9); c.lineWidth = 20; c.beginPath(); c.arc(X, f(x) - 90, r, Math.PI, 0); c.lineTo(X + r, f(x) + 20); c.moveTo(X - r, f(x) - 90); c.lineTo(X - r, f(x) + 20); c.stroke(); c.strokeStyle = a_(pal.rim, 0.4); c.lineWidth = 2; c.beginPath(); c.arc(X, f(x) - 90, r + 9, Math.PI, 0); c.stroke(); }); } A.floor(c, w, h, f, pal, 3);
-      } },
-      { par: 0.13, w: 1.7, tall: 900, blur: 0.8, paint(c, w, h, R, p) {
-        const pal = haze(P_.hall, '#3f7a7c', 0.3), f = ridge(17, w, 456, 26, 4); for (let i = 0; i < 5; i++) { const x = (i + R(0.25, 0.75)) / 5 * w, wd = R(86, 124), s = R.int(1, 99), top = i % 3 === 1 ? f(x) - R(150, 260) : -900; p(x, wd, X => pillar(c, X, top, f(x) + 14, wd, pal, s, 0.75)); }
-        for (let i = 0; i < 7; i++) { const x = R(0, w), s = R(50, 120), sd = R.int(1, 999); p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.teal, G_.ice, G_.teal, G_.gold]), sd, { dim: 0.14, n: 6 })); } for (let i = 0; i < 12; i++) { const x = R(0, w), s = R(26, 70), sd = R.int(1, 99); p(x, s, X => B.rock(c, X, f(x) + 10, s, { mid: mix(pal.mid, pal.lit, 0.3) }, sd)); } A.floor(c, w, h, f, pal, 13);
-      } },
-      { par: 0.29, w: 2, paint(c, w, h, R, p) {
-        const pal = haze(P_.hall, '#22424c', 0.16), f = ridge(27, w, 490, 20, 4); for (let i = 0; i < 9; i++) { const x = (i + R(0, 1)) / 9 * w, s = R(60, 150), sd = R.int(1, 999); if (i % 3 === 0) p(x, 90, X => { c.save(); c.translate(X, f(x) + 10); c.rotate(R(-0.16, 0.16)); pillar(c, 0, -R(90, 190), 0, 74, pal, sd % 90, 0.9); c.restore(); }); else p(x, s, X => A.bunch(c, X, f(x) + 10, s, R.pick([G_.teal, G_.ice, G_.gold, G_.teal]), sd, { n: 6, alt: G_.gold })); } A.floor(c, w, h, f, pal, 23); teeth(c, p, R, w, f, 12, [20, 60], [0.3, 0.44], pal, true);
-      } },
-    ],
-    front: [{ par: 1.5, w: 3, blur: 3, paint(c, w, h, R, p) { for (let i = 0; i < 5; i++) { const x = (i + R(0.1, 0.9)) / 5 * w, s = R(70, 130), sd = R.int(1, 999); p(x, s * 1.4, X => { B.rock(c, X, h + 44, s * 1.4, { mid: '#1c2c34' }, sd); if (i % 2) A.bunch(c, X, h + 16, s * 0.8, G_.teal, sd, { dim: 0.45, n: 5, halo: 0 }); }); } } }],
-    live(t, k) { if (k !== 1) return; for (let i = 0; i < 34; i++) { const x = ((i * 149 + Math.sin(t * 0.7 + i) * 26 - G.camX * 0.2) % (W + 40) + W + 40) % (W + 40) - 20, y = 540 - ((i * 83 + t * (22 + i % 6 * 9)) % 520); A.glow(x, y, 3 + i % 3 * 1.6, i % 3 ? '#ffb45a' : '#8ff5e8', 0.8); } },
-  });
 })();
