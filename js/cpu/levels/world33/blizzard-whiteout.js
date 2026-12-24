@@ -127,7 +127,7 @@
     }
     if (p.onMover === M.plat) { if (M.plat.y > (G0 - 12) * T + 1) { cpuSteer(out, p, M.plat.x + M.plat.w / 2 + (p.id ? 32 : -32), 6); return out; } out.right = true; return out; }
     if (!M.lit) {
-      if (M.bIce > 0) { if (p.id === 1) { const bx = (S + 46) * T; if (Math.abs(cpuCx(p) - bx + 24) < 14) { out.right = p.face < 0; return swing(out); } return go(st, p, S + 45.1, 5, G0 - 13); } return go(st, p, S + 42.5, 8, G0 - 13); }
+      if (M.bIce > 0) { if (p.id === 1) { const bx = (S + 46) * T; if (Math.abs(cpuCx(p) - bx + 24) < 14) { out.right = p.face < 0; return swing(out); } return go(st, p, S + 45.1, 5, G0 - 13); } const q = M.iceT > 16 && MODES.whiteout.aim(M, p); if (q && q.beacon && M.shotT <= 0) { cpuSay(p, 'I can melt some of it!', 6); return tap({}); } return go(st, p, S + 42.5, 8, G0 - 13); }
       if (p.id === 0) { const q = MODES.whiteout.aim(M, p); if (q && q.beacon && M.shotT <= 0) { cpuSay(p, 'Here goes!', 1.4); return tap({ right: true }); } return go(st, p, S + 43, 8, G0 - 13); }
       if (cpuFor(st, 'lamp', true, dt) > 2) cpuSay(p, 'Light the beacon!', 2); return go(st, p, S + 48, 8, G0 - 13);
     }

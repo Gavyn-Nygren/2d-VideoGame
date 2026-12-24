@@ -127,7 +127,7 @@ MODES.whiteout = {
     for (const b of st.lumps) if (!b.dead) out.push({ x: b.x, y: b.y, r: 30, lump: b });
     if (y.mode !== 'sleep' && y.mode !== 'gone' && y.mode !== 'end' && y.mode !== 'dazzle' && y.mode !== 'shield') out.push({ x: y.x - 24, y: 42 * T - 246, r: 44, yeti: y });
     if (!st.gear) out.push({ x: (S + 32.5) * T, y: (G0 - 5) * T, r: 30, gear: true, need: () => !st.ice.find(q => q.x === S + 28).hp });
-    if (!st.lit) out.push({ x: (S + 46) * T, y: (G0 - 12) * T - 76, r: 40, beacon: true, need: () => st.bIce <= 0 });
+    if (!st.lit) out.push({ x: (S + 46) * T, y: (G0 - 12) * T - 76, r: 40, beacon: true, need: () => st.bIce <= 0 || st.iceT > 16 });
     return out.filter(q => !q.need || q.need());
   },
   aim(st, p, reach = 470) {
@@ -153,12 +153,15 @@ MODES.whiteout = {
       if (!hit) continue;
       if (q.ice) this.melt(st, q.ice); else if (q.lamp) this.lightUp(st, q.lamp); else if (q.lump) { q.lump.dead = true; FX.shards(q.x, q.y, 12, ['#ffffff', '#cfe2f7', '#a9c4e8'], 300); FX.dust(q.x, q.y, 0, 8, '#ffffff'); Sfx.play('bzBreak'); FX.word('Got it!', q.x, q.y - 14, '#ffe08a', 18); }
       else if (q.yeti) this.dazzle(st); else if (q.gear) { st.gear = true; st.liftT = 0; Sfx.play('bzMelt'); FX.sparks(q.x, q.y, 24, '#ffb057'); FX.smoke(q.x, q.y, 10); FX.word('The lift thaws!', q.x, q.y - 40, '#ffe08a', 20); }
-      else if (q.beacon) this.lightBeacon(st);
+      else if (q.beacon) { if (st.bIce > 0) this.thaw(st); else this.lightBeacon(st); }
       return true;
     }
     return false;
   },
   melt(st, q) { q.hp = 0; q.gone = 1; this.block(q, '.'); const x = (q.x + q.w / 2) * T; Sfx.play('bzMelt'); Sfx.play('bzBreak'); for (let i = 0; i < q.h; i++) { GALE.splash(x, (q.y + i) * T + 10, 0.4); FX.smoke(x, (q.y + i) * T + 14, 3); } FX.shards(x, (q.y + q.h / 2) * T, 14, ['#e8f7ff', '#a9d8f5'], 220); },
+  // the ice round the beacon goes: Bo's pick breaks it. If nobody does for a while, Pip's flares melt it bit by bit
+  thaw(st) { st.bIce--; st.iceT = 13.5; const x = (BZ.gx + 46) * T, y = (BZ.gy - 14) * T; Sfx.play('bzMelt'); GALE.splash(x, y, 0.4); FX.smoke(x, y, 5); this.freed(st); },
+  freed(st) { if (st.bIce > 0) return; Sfx.play('bzBreak'); FX.shards((BZ.gx + 46) * T, (BZ.gy - 14) * T, 40, ['#dff3ff', '#8fcaf4', '#ffffff'], 460); Cam.punch(0.05); fxShake(0.25); },
   lightUp(st, l) { l.on = true; l.t = 0; Sfx.play('coin'); Sfx.play('bzStick'); FX.sparks(l.x + (l.kind === 'pole' ? 23 : 0), l.y, 16, '#ffc06a'); FX.flash(l.x, l.y, 60, '#ffe0a0', 0.2); },
   smash(st, q, x, y) {
     q.hp--; q.hit = 0.14; hitStop(q.hp > 0 ? 0.035 : 0.08); fxShake(q.hp > 0 ? 0.08 : 0.22); Sfx.play('bzPick', 0.8 + Math.random() * 0.4); FX.shards(x, y, q.hp > 0 ? 7 : 20, ['#dff3ff', '#8fcaf4', '#ffffff'], q.hp > 0 ? 240 : 380);
@@ -171,7 +174,7 @@ MODES.whiteout = {
       Sfx.play('bzTink'); FX.sparks(fx, cy, 6, '#ffffff'); if (this.say(st, 'tink', 6)) FX.word(q.kind === 'melt' ? 'Needs fire!' : 'Too thick!', fx, cy - 30, '#cfeaff', 18); return;
     }
     for (const q of st.pill) if (q.hp > 0 && Math.abs(q.x - fx) < 44 && cy > 38 * T) { q.hp--; q.hit = 0.14; hitStop(0.05); fxShake(0.14); Sfx.play('bzPick'); FX.shards(fx, cy, 10, ['#dff3ff', '#8fcaf4', '#ffffff'], 300); if (q.hp <= 0) this.pillarDown(st, q); return; }
-    if (st.bIce > 0 && near((BZ.gx + 46) * T, (BZ.gy - 12) * T - 30, 60)) { st.bIce--; hitStop(0.05); Sfx.play('bzPick'); FX.shards(fx, cy - 20, 12, ['#dff3ff', '#8fcaf4', '#ffffff'], 320); if (st.bIce <= 0) { Sfx.play('bzBreak'); FX.shards((BZ.gx + 46) * T, (BZ.gy - 14) * T, 40, ['#dff3ff', '#8fcaf4', '#ffffff'], 460); Cam.punch(0.05); fxShake(0.25); } }
+    if (st.bIce > 0 && near((BZ.gx + 46) * T, (BZ.gy - 12) * T - 30, 60)) { st.bIce--; st.iceT = 0; hitStop(0.05); Sfx.play('bzPick'); FX.shards(fx, cy - 20, 12, ['#dff3ff', '#8fcaf4', '#ffffff'], 320); this.freed(st); }
   },
 
   // ---------- climbing: Bo on the ice with his pick, or either of them up the rope to a friend on the ledge
@@ -345,6 +348,11 @@ MODES.whiteout = {
     // the sled waits outside; the avalanche hurries them on
     if (st.av.on && !st.sled.done) { st.av.t += dt; const want = Math.min(149 * T, 112 * T + st.av.t * 300); st.av.x += clamp(want - st.av.x, 0, 300 * dt); if (st.av.t % 0.5 < dt) { Sfx.play('bzRumble'); fxShake(0.1); }
       const q = ps.map(p => p.alive && p.grounded && Math.abs(p.x + p.w / 2 - BZ.sledX) < 56 && p.y > 39 * T); st.aboard = q; if (q[0] && q[1] && !st.sled.on) this.board(st); for (const p of ps) if (p.alive && p.x < st.av.x - 30 && st.av.t > 1) { kill(p); G.safe[p.id] = { x: 160.5 * T + p.id * 30, y: 42 * T - PH }; } }
+    if (st.part === 6 && st.bIce > 0 && ps[0].alive && ps[0].y < (BZ.gy - 11) * T) st.iceT = (st.iceT || 0) + dt;
+    // nobody goes down the mountain on foot: the rope and the drop send them back to the sled (they fell for seconds before)
+    if (!st.sled.on && !st.sled.done) for (const p of ps) if (p.alive && p.x + p.w > 168.8 * T && p.x < 180 * T && p.y < 46 * T) {
+      p.x = 168.8 * T - p.w; p.vx = -230; p.vy = -190; p.jumping = false; p.knockT = p.stun = 0.34; if (!(G.time - st.steep < 1.6)) { st.steep = G.time; FX.word('Too steep to walk!', p.x - 20, p.y - 46, '#ffffff', 22); FX.dust(p.x + p.w, 42 * T, 1, 10, '#ffffff'); Sfx.play('land'); }
+    }
     // a new part begins
     const far = Math.max(...ps.map(p => (p.alive ? p.x : 0))), at = [-1, 36 * T, 62.5 * T, 116 * T, 1e9, 1e9, 1e9], names = [['Base Camp', 'Pip lights the way, Bo breaks the ice'], ['The Ice Cliff', 'Bo climbs, then Pip on the rope'], ['The Frozen Lake', 'Something is under the ice'], null, null, null];
     if (st.part < 6 && st.sled.done) { st.part = 6; HUD.chapter('Storm Station', 'Light the beacon'); st.gustT = 3; }
@@ -401,6 +409,7 @@ Object.assign(MODES.whiteout, {
       if (!st.gear && pip.x > (S + 26) * T && !st.ice.find(z => z.x === S + 28).hp) HUD.prompt(0, 'act', 'Thaw the winch');
       if (st.gear && !st.lit) ps.forEach((p, k) => { if (!st.plat.on[k] && p.alive && p.y > (G0 - 6) * T && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });
       if (st.bIce > 0 && bo.y < (G0 - 11) * T) { if (near(bo, (S + 46) * T, (G0 - 12.5) * T, 90)) HUD.prompt(1, 'act', 'Free the beacon'); else HUD.point((S + 46) * T, (G0 - 17) * T, { id: 1 }); }
+      if (st.bIce > 0 && st.iceT > 16 && near(pip, (S + 46) * T, (G0 - 12) * T - 76, 440)) HUD.prompt(0, 'act', 'Melt the ice');
       if (st.bIce <= 0 && !st.lit) { if (near(pip, (S + 46) * T, (G0 - 12) * T - 76, 440)) HUD.prompt(0, 'act', 'Light it!'); else if (pip.y < (G0 - 11) * T) HUD.point((S + 43) * T, (G0 - 15) * T, { id: 0 }); }
       const d = G.level.door; if (st.lit > 3 && d) ps.forEach((p, k) => { if (p.alive && Math.abs(p.x + p.w / 2 - d.x - d.w / 2) > 40) HUD.point(d.x + d.w / 2, d.y - 26, { id: k }); });
     }
