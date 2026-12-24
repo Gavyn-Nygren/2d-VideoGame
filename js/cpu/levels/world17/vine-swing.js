@@ -16,15 +16,15 @@
       const M = G.mst, q = M.q && M.q[p.id], C0 = M.C, X = MODES.vine.test, sk = skOf(info.skill); if (!q || G.match.phase !== 'live') return {};
       const out = {}; st.t = (st.t || 0) - dt; if (st.mode !== q.mode || st.v !== q.v) { st.mode = q.mode; st.v = q.v; st.t = Math.random() * sk.think; st.plan = null; st.letIn = null; st.lazy = Math.random() < sk.waits ? 0.5 + Math.random() * 0.9 : 0; st.hold = null; }
       if (q.mode === 'swing') {
-        const w = cpuLag(st, 'w', q.w, sk.react), back = q.w < 0; st.err = (st.err || 0) - dt; if (st.err <= 0) { st.err = 0.6; st.bad = Math.random() < sk.wrong; } const d = (Math.abs(w) < 0.1 ? 1 : Math.sign(w)) * (st.bad ? -1 : 1); out[d > 0 ? 'right' : 'left'] = true; st.lazy -= dt;
+        const slow = q.t > 5, w = cpuLag(st, 'w', q.w, slow ? 0.05 : sk.react), /* (after five seconds on one vine even the easy one gets the hang of it, and takes the first good moment) */ back = q.w < 0; st.err = (st.err || 0) - dt; if (st.err <= 0) { st.err = 0.6; st.bad = !slow && Math.random() < sk.wrong; } const d = (Math.abs(w) < 0.1 ? (q.a > 0.12 ? -1 : 1) : Math.sign(w)) * (st.bad ? -1 : 1); /* (as good as still: back to the middle first. Leaning into one side for good, it would hang there and never swing) */ out[d > 0 ? 'right' : 'left'] = true; st.lazy -= dt;
         if (st.letIn !== null) { st.letIn -= dt; if (st.letIn <= 0) { out.jump = !CPU.last[p.id].jump; if (out.jump) st.letIn = null; } return out; }
-        if (st.t > 0 || back || q.a < -0.1 || q.w < 0.5 || st.lazy > 0) return out; st.t = sk.think;
+        if (st.t > 0 || back || q.a < -0.1 || q.w < 0.5 || st.lazy > 0) return out; st.t = slow ? 0.05 : sk.think;
         // let go now? picture it: which vine would I reach?
         const u = X.off(q, q.gold), b = { x: q.x, y: q.y, vx: u.vx, vy: u.vy, leaf: 1 }, now = X.sim(C0, b, q.v, R1, M.wind, 2.2); let r = now; if (r.what !== 'vine' && r.what !== 'goal' && r.what !== 'monkey' && sk.leaf > 0.8) r = X.sim(C0, b, q.v, (c, t) => ({ right: true, act: c.vy > 90 }), M.wind, 3);
         const good = r.what === 'goal' || r.what === 'monkey' || r.what === 'vine' && r.v.x > q.v.x + 60; if (!good) { st.seen = 0; return out; } const far = r.what !== 'vine' || r.v.x > q.v.x + 560;
         // a longer flight may be on its way in this very swing: wait for it, if the swing is still quick
-        if (!far && sk.greed > Math.random() && q.w > 2.1 && q.a < 0.75 && !(M.tw.snap && q.load > M.tw.snap * 0.6)) return out; if (!far && q.a < 0.5 && q.w > 1.6) return out;
-        st.letIn = Math.max(0, sk.off * (Math.random() * 2 - 0.7)); return out;
+        if (!far && !slow && sk.greed > Math.random() && q.w > 2.1 && q.a < 0.75 && !(M.tw.snap && q.load > M.tw.snap * 0.6)) return out; if (!far && !slow && q.a < 0.5 && q.w > 1.6) return out;
+        st.letIn = slow ? 0 : Math.max(0, sk.off * (Math.random() * 2 - 0.7)); return out;
       }
       if (q.mode === 'fly' && !q.toss) {
         if (st.t <= 0 || !st.hold) {

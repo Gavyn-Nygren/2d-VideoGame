@@ -144,10 +144,11 @@ const QB = {
   },
   // leaves on the clumps B = [[x, y, r, z], ...] (z: nearer ones higher), painted as one mass that the light falls on from the
   // upper right: bright where it comes in, deep under every clump, the sky between them. o: { l: length of a leaf, seed,
-  // hang: 0 leaves point away from the middle of their clump .. 1 down, fat, flat, back: 0..1 how far behind it lies, bloom: a colour }
+  // hang: 0 leaves point away from the middle of their clump .. 1 down, fat, flat, back: 0..1 how far behind it lies, bloom: a colour,
+  // res: 2..3 for big leaves seen close, so that the rim of the mass under them stays sharp }
   leaves(c, B, P, o) {
     const l = o.l, R = Brush.rng((o.seed || 1) + 71), air = Quill.air, back = o.back || 0, hang = o.hang || 0, fat = o.fat || 0.36, ink = hexOf(this.ink(P.deep)); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, mean = 0; for (const [x, y, r] of B) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r * 1.6); y1 = Math.max(y1, y + r * 1.6); mean += r / B.length; } x0 -= l * 2; y0 -= l * 2; x1 += l * 2; y1 += l * 2;
-    const H = QForm.heap(B, [x0, y0, x1 - x0, y1 - y0], clamp(1.6 / l * 1.6, 0.3, 1.6), { mean, flat: o.flat, big: 0.5, dim: 0.62, deep: o.deep === undefined ? 0.3 : o.deep, fine: 0.22, wide: 1.2, warp: [mean * 0.28, mean * 1.1] }), low = qMix(P.deep, '#141a22', 0.3), all = [low, P.deep, qMix(P.deep, P.dark, 0.6), P.dark, qMix(P.dark, P.mid, 0.55), P.mid, qMix(P.mid, P.lite, 0.55), P.lite, P.hi].map(q => qMix(q, P.deep, back * 0.55)), last = all.length - 1;
+    const H = QForm.heap(B, [x0, y0, x1 - x0, y1 - y0], clamp(1.6 / l * 1.6 * (o.res || 1), 0.3, 1.6), { mean, flat: o.flat, big: 0.5, dim: 0.62, deep: o.deep === undefined ? 0.3 : o.deep, fine: 0.22, wide: 1.2, warp: [mean * 0.28, mean * 1.1] }), low = qMix(P.deep, '#141a22', 0.3), all = [low, P.deep, qMix(P.deep, P.dark, 0.6), P.dark, qMix(P.dark, P.mid, 0.55), P.mid, qMix(P.mid, P.lite, 0.55), P.lite, P.hi].map(q => qMix(q, P.deep, back * 0.55)), last = all.length - 1;
     QForm.wash(c, H, all.slice(0, 7), { seed: o.seed, grain: clamp(0.9 / l, 0.05, 0.4), rag: 1.3, soft: 0.25 });
     // every leaf where it hangs, in the tone of its place, dark ones first
     const G = all.map(() => []), st = l * (o.step || 0.62) * (1 + air * 0.5), fr = 0.22 / l; for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) {

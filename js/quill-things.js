@@ -33,7 +33,7 @@ const QThings = {
   water() {
     const t = reduceMotion ? 0 : G.clock, V = Cam.view(), own = G.level.def.theme && G.level.def.theme.water;
     for (const q of Pools.list) {
-      if (q.x > V.x + V.w || q.x + q.w < V.x || q.y - 20 > V.y + V.h || q.y + q.h < V.y) continue;
+      if (q.h < 2 || q.x > V.x + V.w || q.x + q.w < V.x || q.y - 20 > V.y + V.h || q.y + q.h < V.y) continue;
       const K = q.kind === 'water' && own ? Object.assign({}, Quill.WATER.water, own) : Quill.WATER[q.kind], X = i => q.x + Math.min(q.w, i * 12), Y = i => q.y + q.H[i] + Math.sin(i * 0.7 + t * 2.2) * 1.5 + Math.sin(i * 0.31 - t * 1.4) * 1.7;
       const i0 = Math.max(0, Math.floor((V.x - q.x) / 12) - 1), i1 = Math.min(q.n - 1, Math.ceil((V.x + V.w - q.x) / 12) + 1), P = []; for (let i = i0; i <= i1; i++) P.push(X(i), Y(i)); const n = P.length;
       const body = d => { ctx.beginPath(); for (let i = 0; i < n; i += 2) ctx.lineTo(P[i], P[i + 1] + d); ctx.lineTo(P[n - 2], q.y + q.h); ctx.lineTo(P[0], q.y + q.h); ctx.closePath(); };
