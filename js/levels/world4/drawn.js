@@ -39,11 +39,12 @@ const W4 = {
   // pressing the other way to land short is no turn. The computer also takes a short step back (to stand right for a jump
   // or a hit) without turning round for it
   look(dt) {
-    const L = G.mst.eyes || (G.mst.eyes = { dir: [0, 0], t: [0, 0] });
+    const L = G.mst.eyes || (G.mst.eyes = { dir: [0, 0], t: [0, 0], n: [0, 0] });
     for (const p of G.players) {
       const k = p.id, fly = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : p.face;
       if (!cpuOn(k)) { if (!p.grounded) p.face = fly; continue; }
-      L.t[k] = fly === L.dir[k] ? 0 : L.t[k] + dt; if (!L.dir[k] || L.t[k] > 0.15) { L.dir[k] = fly; L.t[k] = 0; }
+      // (the more it has turned in the last moments, the longer it keeps looking the same way)
+      L.n[k] = Math.max(0, L.n[k] - dt / 0.8); L.t[k] = fly === L.dir[k] ? 0 : L.t[k] + dt; if (!L.dir[k] || L.t[k] > 0.13 + 0.07 * L.n[k]) { L.dir[k] = fly; L.t[k] = 0; L.n[k]++; }
       p.face = L.dir[k];
     }
   },

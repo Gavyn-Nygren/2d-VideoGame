@@ -110,8 +110,11 @@
       }
 
       // easy and normal stop for a moment now and then (not in the middle of a wind-up)
+      // (how long it has stood on one spot: a king is no statue, see "guard")
+      if (p.grounded && !st.pm && Math.abs(p.x - st.stillX) < 8) st.still += dt; else { st.still = 0; st.stillX = p.x; }
+      if (st.still > 2.4) st.dawT = 0;
       if (st.dawT > 0) { st.dawT -= dt; if (!st.pm) return out; }
-      else if (!st.pm && cpuChance(sk.dawdle, dt)) st.dawT = 0.25 + Math.random() * 0.5;
+      else if (!st.pm && st.still < 2.4 && cpuChance(sk.dawdle, dt)) st.dawT = 0.25 + Math.random() * 0.5;
 
       /* ---- where to go ---- */
       let tx = null, nav = false, navFeet = top, close = false, fight = false;
@@ -136,15 +139,16 @@
           const half = (x1 - x0) / 2, side = Math.sign(ocx - hx) || 1;
           tx = clamp(hx + side * sk.guard * half, x0 + 14, x1 - 14);
           // nobody near: a king is no statue. It paces up and down, hops, boxes the air, until you come closer
-          if (meOn && !ov.on && p.grounded && Math.hypot(ocx - pcx, ov.y - p.y) > 170 && !(info.partnerIdle > KK.idlePause)) {
+          const alone = meOn && !ov.on && p.grounded && !(info.partnerIdle > KK.idlePause); if (st.still > 2.4) st.show = Math.min(st.show || 0, 0);
+          if (alone && Math.hypot(ocx - pcx, ov.y - p.y) > 170) {
             st.show = (st.show === undefined ? 1.4 : st.show) - dt;
             if (st.show <= 0) {
               st.show = 0.9 + Math.random() * 1.6; const r = Math.random(); st.paceX = null;
-              if (r < 0.45) st.paceX = x0 + 14 + Math.random() * Math.max(0, x1 - x0 - 28); else if (r < 0.75) st.jumpT = 0.05 + Math.random() * 0.1;
+              if (r < 0.45 || st.still > 2.5) { const a = x0 + 14, b = x1 - 14, u = pcx > (a + b) / 2 ? 0 : 1; st.paceX = a + (b - a) * (u ? 0.6 + Math.random() * 0.4 : Math.random() * 0.4); } else if (r < 0.75) st.jumpT = 0.05 + Math.random() * 0.1;
               else if (!st.pm && st.rel <= 0 && s.hold < 0 && s.cd <= 0) { startPunch(st, 'jab'); out.act = true; }
             }
             if (st.paceX) tx = clamp(st.paceX, x0 + 14, x1 - 14);
-          } else { st.show = 1.4; st.paceX = null; }
+          } else { st.show = 1.4; st.paceX = null; if (st.still > 3 && st.jumpT <= 0) { st.still = 0; st.jumpT = 0.05 + Math.random() * 0.08; } } // (you wait just out of reach: it hops on the spot)
         }
       }
       let mv;

@@ -6,7 +6,7 @@
    player sooner than pressing the other way does, so nothing is lost, and it turns its face only once it stands.
    Holding a direction to aim a hit (4-3: out.aim) is no turn and passes at once.
    Before it turns round it also waits a moment, longer when it has just turned a few times: always in 4-1 and 4-3, where it
-   dances around one spot, in 4-2 only when it turns again and again. (Never in 4-4: there it costs it matches. 4-3 and
+   dances around one spot, and in 4-2 unless it dodges a snowball. (Never in 4-4: there it costs it matches. 4-3 and
    4-4 also keep its face still for a short step back: W4.look in drawn.js.)
    Easy is for young kids and first tries: when it is ahead in rounds against a person it takes a breather now and then
    (a second or so on the spot; in 4-3 never longer than 2.5 s: st.fidget), twice as often with two rounds of lead. Level again, it plays on as before.
@@ -22,9 +22,9 @@ for (const key of ['koth', 'snow', 'potato', 'paint']) {
     else if (cpuChance(0.35 * lead, dt)) F.rest = 0.6 + Math.random() * 0.8;
     F.off += dt; F.turns = Math.max(0, F.turns - dt / 0.8); if (!d || out.aim) return out;
     if (p.grounded && d * p.vx < -20) { out.left = out.right = false; return out; }
-    if (!calm && !p.grounded) { F.dir = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : d; return out; } // (steering a jump)
+    if (!calm && !p.grounded) { const f = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : d; if (f === -F.dir) F.turns++; F.dir = f; return out; } // (steering a jump)
     if (d === -F.dir) {
-      const wait = calm ? (p.grounded ? 0.1 : 0.03) + 0.12 * F.turns : key === 'snow' ? 0.15 * (F.turns - 2) : 0;
+      const wait = calm ? (p.grounded ? 0.1 : 0.03) + 0.12 * F.turns : key === 'snow' && !st.dodge ? 0.08 + 0.14 * F.turns : 0;
       if (F.off < wait) { out.left = out.right = false; return out; }
       F.turns++;
     }

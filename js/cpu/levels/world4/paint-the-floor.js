@@ -242,7 +242,7 @@
         }
         // keep steering along the run while in the air (unless diving), or the way it was walking to
         if (mst.dive[k] === 2) return out;
-        if (st.run && st.run.phase === 'run' && !st.airNav) { out.left = st.run.dir < 0; out.right = st.run.dir > 0; }
+        if (st.run && st.run.phase === 'run' && !st.airNav) { const on = (st.run.x1 - cpuCx(p)) * st.run.dir > -4; out.left = on && st.run.dir < 0; out.right = on && st.run.dir > 0; } // (thrown past its end: no pushing against the wall)
         else if (st.airNav) {
           const mv = cpuNav(st, p, st.airNav.x, st.airNav.feet, Object.assign({ tol: st.airNav.tol }, NO())) || {};
           out.left = mv.left; out.right = mv.right; out.jump = out.jump || mv.jump;

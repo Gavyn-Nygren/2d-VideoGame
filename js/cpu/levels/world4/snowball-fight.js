@@ -219,7 +219,7 @@
         if (st.megaGo && dMe < dO + 60 && !(road && m.y > mst.floorY)) {
           let ty = Math.floor(m.y / T);
           while (ty < 22 && !'%P='.includes(tile(Math.floor(m.x / T), ty + 1))) ty++;
-          goal = { cx: m.x, feet: (ty + 1) * T };
+          goal = { cx: m.x, feet: (ty + 1) * T, mega: true };
         }
       }
       // empty hands and its snowball pile is close: grab one there
@@ -307,6 +307,8 @@
             // standing where it wanted: just face you, ready to throw (its small position fixes turned it back and forth)
             if (p.face !== dir && Math.abs(p.vx) < 40) { out.left = dir < 0; out.right = dir > 0; }
           } else { out.left = mv.left; out.right = mv.right; out.jump = mv.jump; out.down = mv.down; }
+          // under a MEGA with no way up any more (the bricks of its step are smashed): jump at it from below, or let it be
+          if (goal.mega && p.grounded && cpuFeet(p) > goal.feet + 20 && Math.abs(goal.cx - pcx) < 14 && Math.abs(p.vx) < 60) { if (p.y - m.y > 125) st.megaGo = false; else { out.jump = !CPU.last[p.id].jump; st.nav.hop = true; } }
         }
       }
       // landed on your head (you ran in under it): off to one side and stay with that side. Its map has no heads in it, so
