@@ -81,7 +81,7 @@ const QB = {
     const R = Brush.rng(seed), top = base - hh, n = 13, edge = d => { const p = [[x, top]]; let off = 0; for (let i = 1; i <= n; i++) { const u = i / n; off = off * 0.55 + R(-1, 1) * w * 0.022; p.push([x + d * w * 0.5 * Math.pow(u, 1.18) + off, top + hh * (u + (i < n ? R(-0.025, 0.02) : 0))]); } return p; };
     const l = edge(-1), r = edge(1), mid = [[x, top]]; let mo = 0; for (let i = 1; i <= n; i++) { mo = mo * 0.5 + R(-1, 1) * w * 0.05; mid.push([x - w * 0.1 * i / n + mo * (0.5 + i / n), top + hh * i / n]); }
     const poly = A => { c.beginPath(); A.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); }, all = [...l, ...r.slice().reverse()], lineCol = q.line || qMix(q.dark, '#2c3440', 0.5);
-    poly(all); c.fillStyle = q.col; c.fill(); c.save(); c.clip();
+    c = Quill.cut(c, Quill.path(g => { all.forEach(p => g.lineTo(p[0], p[1])); g.closePath(); })); c.fillStyle = q.col; c.fillRect(x - w, top - 10, w * 2, hh + 20);
     poly([...mid, ...r.slice().reverse()]); c.fillStyle = qMix(q.col, q.lite, 0.55); c.fill(); poly([...l, ...mid.slice().reverse()]); c.fillStyle = q.dark; c.fill();
     const midX = y => { const u = clamp((y - top) / hh, 0, 0.999) * n, i = Math.floor(u); return mid[i][0] + (mid[i + 1][0] - mid[i][0]) * (u - i); };
     Quill.dabs(c, [x - w / 2, top, w / 2, hh], [q.dark, q.col, qMix(q.dark, '#2a3344', 0.25)], Math.round(hh / 5), { size: [w * 0.08, w * 0.2], a: 0.5, ang: 2.1, turn: 0.25, seed });
@@ -96,18 +96,18 @@ const QB = {
     const G = [], G2 = []; for (let i = 0; i < 30; i++) { const u = R(0.05, 0.8), Y = top + hh * u, mx = midX(Y), left = i % 3 !== 0, span = left ? mx - (x - w * 0.5 * Math.pow(u, 1.18)) : x + w * 0.5 * Math.pow(u, 1.18) - mx, X = left ? mx - R(0.02, 0.92) * span : mx + R(0.1, 0.92) * span, s = hh * R(0.06, 0.2), d = left ? -1 : 1; (left ? G : G2).push([X, Y, X + d * s * 0.3 + R(-2, 2), Y + s * 0.45, X + d * s * 0.42, Y + s]); }
     Quill.lines(c, G, clamp(hh * 0.0065, 0.6, 1.5), rgbaOf(hexOf(lineCol), 0.6), { smooth: true, seed, wob: 0.6 }); Quill.lines(c, G2, clamp(hh * 0.005, 0.5, 1.1), rgbaOf(hexOf(lineCol), 0.42), { smooth: true, seed: seed + 9, wob: 0.6 });
     Quill.hatch(c, [x - w / 2, top, w / 2 + w * 0.06, hh], { ang: 2.15, gap: clamp(hh * 0.021, 2.6, 5.5), len: hh * 0.075, w: clamp(hh * 0.0045, 0.55, 1), col: lineCol, a: 0.42, dens: (X, Y) => (X < midX(Y) ? clamp(0.85 - (Y - top) / hh * 0.75, 0, 0.8) : 0), seed });
-    c.restore();
+    c = Quill.glue(c);
     // the ridge itself
     const flat = A => A.reduce((o, p) => (o.push(p[0], p[1]), o), []), lw = clamp(hh * 0.0085, 0.8, 2);
     Quill.line(c, flat(l), lw * 1.2, rgbaOf(hexOf(lineCol), 0.8), { a: 0.03, b: 0.5, seed, wob: 0.5 }); Quill.line(c, flat(r), lw * 0.75, rgbaOf(hexOf(lineCol), 0.62), { a: 0.03, b: 0.6, seed: seed + 2, wob: 0.5 }); Quill.line(c, flat(mid.slice(0, 10)), lw * 0.9, rgbaOf(hexOf(lineCol), 0.55), { a: 0.05, b: 0.7, seed: seed + 4, wob: 0.6 });
-    const g = c.createLinearGradient(0, base - hh * 0.5, 0, base); g.addColorStop(0, rgbaOf(hexOf(q.haze), 0)); g.addColorStop(1, rgbaOf(hexOf(q.haze), 0.96)); c.save(); poly(all); c.clip(); c.fillStyle = g; c.fillRect(x - w, base - hh * 0.5, w * 2, hh * 0.5 + 2); c.restore();
+    const g = c.createLinearGradient(0, base - hh * 0.5, 0, base); g.addColorStop(0, rgbaOf(hexOf(q.haze), 0)); g.addColorStop(1, rgbaOf(hexOf(q.haze), 0.96)); poly(all); c.fillStyle = g; c.fill();
   },
   hill(c, w, h, f, o) {
     const topC = this.T(o.top), bot = this.T(o.bot || qMix(o.top, '#1a1636', 0.25)), rim = this.T(o.rim || qMix(o.top, '#ffffff', 0.5)), R = Brush.rng(o.seed || 9), ink = this.ink(topC); let top = Infinity; for (let x = 0; x < w; x += 24) top = Math.min(top, f(x));
-    const path = d => { c.beginPath(); c.moveTo(-4, h + 4); for (let x = -4; x <= w + 8; x += 6) c.lineTo(x, f(x) + d); c.lineTo(w + 8, h + 4); c.closePath(); }, slope = x => Math.atan2(f(x + 12) - f(x - 12), 24), H2 = h - top;
-    const g = c.createLinearGradient(0, top, 0, h); g.addColorStop(0, topC); g.addColorStop(1, bot); c.save(); path(0); c.fillStyle = g; c.fill(); c.clip();
+    const P = Quill.path(g => { g.moveTo(-4, h + 4); for (let x = -4; x <= w + 8; x += 6) g.lineTo(x, f(x)); g.lineTo(w + 8, h + 4); g.closePath(); }), slope = x => Math.atan2(f(x + 12) - f(x - 12), 24), H2 = h - top;
+    const g = c.createLinearGradient(0, top, 0, h); g.addColorStop(0, topC); g.addColorStop(1, bot); c = Quill.cut(c, P); c.fillStyle = g; c.fillRect(-10, top - 20, w + 20, H2 + 40);
     // painted along the lie of the land
-    for (let i = 0; i < w * H2 / 700; i++) { const x = R(0, w), d = Math.pow(R(), 1.4) * H2, y = f(x) + d, l = R(40, 150), k = R(), col = k < 0.38 ? qMix(topC, rim, 0.45) : k < 0.75 ? qMix(topC, bot, 0.8) : qMix(bot, '#2b2a30', 0.25); Brush.wrap(w, x, l / 2, X => { c.save(); c.translate(X, y); c.rotate(slope(x) * (1 - d / H2 * 0.6)); c.globalAlpha = 0.34; c.drawImage(Quill.stamp(col, 1 + i % 4), -l / 2, -l * 0.09, l, l * 0.18); c.restore(); }); }
+    const B = Quill.brush(c); for (let i = 0; i < w * H2 / 700; i++) { const x = R(0, w), d = Math.pow(R(), 1.4) * H2, y = f(x) + d, l = R(40, 150), k = R(), col = k < 0.38 ? qMix(topC, rim, 0.45) : k < 0.75 ? qMix(topC, bot, 0.8) : qMix(bot, '#2b2a30', 0.25); Brush.wrap(w, x, l / 2, X => B.dab(X, y, slope(x) * (1 - d / H2 * 0.6), l, 0.18, col, 1 + i % 4, 0.34)); } B.done();
     if (o.tex === 'field') { const L = []; for (let k = 0; k < 9; k++) { const y0 = 12 + k * 15 + R(-3, 3), a = R(0, w * 0.4); for (let s = a; s < w; s += R(180, 420)) { const q = [], len = R(120, 300); for (let x = s; x < Math.min(w, s + len); x += 14) q.push(x, f(x) + y0 + Math.sin(x / w * 18.85 + k) * 5); if (q.length > 5) L.push(q); } } Quill.lines(c, L, 1, rgbaOf(hexOf(ink), 0.34), { wob: 0.5, seed: 3 }); }
     if (o.tex === 'sand' || o.tex === 'snow') { const L = []; for (let k = 0; k < 60; k++) { const s = R(0, w), y0 = R(8, H2 * 0.8), q = []; for (let x = s; x < Math.min(w, s + R(60, 160)); x += 12) q.push(x, f(x) + y0 + Math.sin(x * 0.03 + k) * 3); if (q.length > 5) L.push(q); } Quill.lines(c, L, 0.9, rgbaOf(hexOf(ink), 0.3), { wob: 0.4, seed: 3 }); }
     if (o.tex === 'grass') { // tufts, hundreds, each three blades of the pen or the brush
@@ -116,7 +116,7 @@ const QB = {
     // a lit edge, then the pen: broken along the top, hatching where it turns away from the light
     for (const [d, a, lw] of [[2, 0.6, 3], [6, 0.24, 6]]) { c.strokeStyle = rgbaOf(hexOf(rim), a); c.lineWidth = lw; c.beginPath(); for (let x = -4; x <= w + 8; x += 6) c.lineTo(x, f(x) + d); c.stroke(); }
     Quill.hatch(c, [0, top, w, H2], { ang: 2.2, gap: 6, len: 20, w: 0.9, col: ink, a: 0.26, dens: (X, Y) => { const s = slope(X), d = Y - f(X); return d < 3 ? 0 : clamp(-s * 2.6, 0, 0.8) * clamp(1.2 - d / 110, 0, 1); }, seed: 5 });
-    c.restore(); const q = []; for (let x = -4; x <= w + 8; x += 7) q.push(x, f(x)); Quill.line(c, q, 1.25, rgbaOf(hexOf(ink), 0.72), { a: 0, b: 0, seed: o.seed || 4, wob: 0.6 });
+    c = Quill.glue(c); const q = []; for (let x = -4; x <= w + 8; x += 7) q.push(x, f(x)); Quill.line(c, q, 1.25, rgbaOf(hexOf(ink), 0.72), { a: 0, b: 0, seed: o.seed || 4, wob: 0.6 });
   },
 
   // ---------- wood and leaves

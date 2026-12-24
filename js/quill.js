@@ -240,14 +240,16 @@ const Quill = {
     const m = c.getTransform(), X = [m.a * x + m.c * y, m.a * (x + w) + m.c * y, m.a * x + m.c * (y + h), m.a * (x + w) + m.c * (y + h)], Y = [m.b * x + m.d * y, m.b * (x + w) + m.d * y, m.b * x + m.d * (y + h), m.b * (x + w) + m.d * (y + h)], l = Math.max(0, Math.floor(Math.min(...X) + m.e)), t = Math.max(0, Math.floor(Math.min(...Y) + m.f));
     return [l, t, Math.min(c.canvas.width, Math.ceil(Math.max(...X) + m.e)) - l, Math.min(c.canvas.height, Math.ceil(Math.max(...Y) + m.f)) - t];
   },
-  // Paint inside a shape: fn(g) paints on a loose sheet g that lies exactly over c; then the shape is cut out of it and laid
-  // down on c. Clipping gives the same picture, but it makes every single stroke several times as slow, so this is for big
-  // faces with hundreds of strokes (a cliff, a trunk). For the plain context (Quill.raw)
-  inside(c, P, fn) {
-    const [x, y, w, h] = this.frame(c, P.box()); if (w < 1 || h < 1) return;
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), m = c.getTransform(); g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = c.lineCap; g.lineJoin = c.lineJoin;
-    g.save(); fn(g); g.restore(); g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, x, y); c.restore();
+  // Paint inside a shape: c = Quill.cut(c, P) gives a loose sheet that lies exactly over c; c = Quill.glue(c) cuts the shape out
+  // of it, lays it down and gives c back. The same picture as with save, clip and restore, but a clip makes every single stroke
+  // several times as slow. For shapes with many strokes in them (a cliff, a hill, a wall); a small thing is clipped
+  cut(c, P) {
+    const r = this.raw(c), [x, y, w, h] = this.frame(r, P.box()), cv = document.createElement('canvas'); cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'), m = r.getTransform();
+    g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = r.lineCap; g.lineJoin = r.lineJoin; g.save(); g._under = { c, r, P, x, y, ok: w > 0 && h > 0 }; return r === c ? g : this.wrap(g);
+  },
+  glue(c) {
+    const g = this.raw(c), { c: back, r, P, x, y, ok } = g._under; g.restore(); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
+    if (ok) { r.save(); r.setTransform(1, 0, 0, 1, 0, 0); r.drawImage(g.canvas, x, y); r.restore(); } return back;
   },
   // the mark of a dry brush, in one colour
   // (shades that nobody can tell apart share one: painting a new mark takes far longer than using it)
