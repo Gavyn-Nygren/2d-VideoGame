@@ -1,9 +1,9 @@
 /* Pip & Bo - 28-2 Tomb Torch Explorers: how a moment of it is drawn (Dec 2026). Loads after tomb-cast.js.
-   TOMB.show = { backdrop, draw, top, hud, every }(st, E): st is the level's state, E its numbers and small helpers (API in
+   TOMB.show = { backdrop, draw, top, hud }(st, E): st is the level's state, E its numbers and small helpers (API in
    tomb-torch-explorers.js).
    draw: walls, the shadows the torch throws on them, columns and giants, floors, things, the living. top: the dark is laid over all of it
-   (TOMB.light), then whatever glows by itself is drawn once more on top. hud: counters, words, prompts. every: all pictures of the
-   night in the order of the way, for the painters (hook pictures()).
+   (TOMB.light), then whatever glows by itself is drawn once more on top.
+   hud: counters, words, prompts.
 
    Everything here is a picture (TOMB.put, TOMB.strip) or drawn with the plain pen (TOMB.live): on ctx itself a hand-drawn level would
    ink every line anew in every frame. */
@@ -30,7 +30,10 @@ TOMB.show = (() => {
   /* ---------- the sky, far away ---------- */
   const sky = k => put('sky' + k, -(Math.max(-60, Math.min(60, Lens.x * 0.012 % 60)) + 60), -60, [0, 0, 1080, 660], c => T2.sky(c, k), 1);
   function hills(k) { [0.06, 0.13, 0.26].forEach((p, n) => Lens.layer(p, k ? -16000 : 0, k ? -2200 : 0, v => { for (let i = Math.floor(v.x / 1500); i * 1500 < v.x + v.w; i++) T2.strip('dn' + k + n, i * 1500, 0, 760, 1500, 500, (c, a, b) => T2.dunes(c, a, b, k, n), { top: 90, k: 0.95 }); }, p * 0.35)); }
-  function backdrop(st) { if (st.end) { sky(1); hills(1); return true; } const v = Lens.view(); if (v.x < 1130) { sky(0); hills(0); } else live(g => { g.fillStyle = '#120b0b'; g.fillRect(-20, -20, W + 40, H + 40); }); return true; }
+  // (painted at the start of draw(), not in the hook: Lumen puts what the hook painted on a sheet of its own, and the dark that is laid over the
+  // walls would then lie as plain colour where the sky is)
+  const backdrop = () => true;
+  function skies(st) { if (st.end) { sky(1); hills(1); return; } const v = Lens.view(); if (v.x < 1130) { sky(0); hills(0); } else live(g => { g.fillStyle = '#120b0b'; g.fillRect(-20, -20, W + 40, H + 40); }); }
 
   /* ---------- the rooms ---------- */
   // the cavern of the river: a drowned city far behind; halls that fell in on this side, and after the great drop the king's gold
@@ -218,7 +221,7 @@ TOMB.show = (() => {
   /* ---------- the picture ---------- */
   const gemAt = (k, x, y, sx, sy) => at(x, y, () => put('gem' + k % 4, 0, 0, [-19, -19, 19, 19], c => T2.gem(c, k), 1.8), 0, sx, sy);
   function draw(st, E) {
-    const t = st.clock; Lumen.look({ day: 1, dayCol: '#ffffff' }); Lens.flow(0, 0); const v0 = Lens.view(), under = v0.x + v0.w > 6190 && !st.end; if (under) cave(st); ctx.save(); Lens.apply(); const v = Lens.view(); v.x -= 6; v.w += 12;
+    const t = st.clock; Lumen.look({ day: 1, dayCol: '#ffffff' }); Lens.flow(0, 0); const v0 = Lens.view(), under = v0.x + v0.w > 6190 && !st.end; skies(st); if (under) cave(st); ctx.save(); Lens.apply(); const v = Lens.view(); v.x -= 6; v.w += 12;
     if (st.end) outside(st, E, v, t); else { rooms(st, E, v); shadows(st, E, v, t); } lights(st, E); if (Lumen.on() && st.dawn < 1) T2.lay(false); if (under) { ctx.restore(); caveClip(() => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; caveLayers(true); }); ctx.save(); Lens.apply(); } Lumen.mark();
     if (st.end) { boat(st, E, v); T2.cat(st.cat.x, st.cat.y, t, { sit: true, purr: st.end.wet, s: 1.2 }); heroes(st, E, t); front(st, t); ctx.restore(); return; }
     for (const [x, y, s, kind, look] of GIANTS) if (sees(v, x, y - s / 2, s * 0.7)) giant(x, y, s, kind, look); for (const [x, y, hh, w, k, look] of COLS) if (sees(v, x, y - hh / 2, hh * 0.62)) pillar(x, y, hh, w, k, look);
