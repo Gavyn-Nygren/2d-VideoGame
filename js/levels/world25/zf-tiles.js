@@ -41,6 +41,10 @@ const ZFT = (() => {
     const g = c.createLinearGradient(0, 450, 0, foot); g.addColorStop(0, 'rgba(24,18,30,0)'); g.addColorStop(1, 'rgba(24,18,30,0.5)'); c.fillStyle = g; c.fillRect(x0, 450, x1 - x0, foot - 450);
     const Y0 = ZF.bedRow * T, lip = X => Y0 + 1 + Quill.n1(12, X * 0.06) * 3.4 + Quill.n1(5, X * 0.21) * 1.4, P = Quill.path(q => { q.moveTo(x0 - 2, foot + 2); for (let X = x0 - 8; X <= x1 + 8; X += 6) q.lineTo(X, lip(X)); q.lineTo(x1 + 2, foot + 2); q.closePath(); }); AP.inside(c, P, d => { for (const k of QRock.cliff(d, BED, x0, Y0 - 8, x1, foot, { B: 44, W: 58, seed: 9 })) void k; }); const q = []; for (let X = x0 - 12; X <= x1 + 12; X += 6) q.push(X, lip(X)); Quill.line(c, q, 2.4, '#121118', { a: 0, b: 0, seed: 6, wob: 0.3 }); Quill.line(c, q.map((v, i) => (i & 1 ? v + 2.6 : v)), 1, 'rgba(170,170,190,0.45)', { a: 0, b: 0, seed: 7 });
   }
+  // the old stones under the heart and the two stalls: long dressed blocks, set in the earth long before there was a farm
+  const footing = () => { const x0 = ZF.footing[0] * T, x1 = (ZF.footing[1] + 1) * T, y = ZF.ground * T; return pic('footing', x0, y - 1, x1, y + T + 1, 1.2, c => {
+    c.fillStyle = '#2c211d'; c.fillRect(x0, y - 2, x1 - x0, T + 4); let x = x0; const W = [44, 58, 40, 52, 34, 12]; W.forEach((w, i) => { const P = AP.poly(x + 1.4, y + 2, x + 5, y + 0.6, x + w - 4, y + 1.2, x + w - 1, y + 4, x + w - 1.2, y + T - 5, x + w - 5, y + T - 1.4, x + 4, y + T - 1.6, x + 1, y + T - 6); Quill.form(c, P, ['#79736a', '#6d6a66', '#807868', '#716c64', '#7b7469', '#6d6a66'][i], { w: 1.8, ink: '#1f1716', ang: 0.5 + i * 0.3, size: 6, shade: 0.45, seed: i + 3 }); Quill.lines(c, [[x + 7, y + 5, x + w - 8, y + 4.4], [x + 5, y + 7, x + 4.6, y + 15]], 1.1, 'rgba(236,224,196,0.4)', { a: 0.1, b: 0.6, seed: i }); if (w > 30) Quill.lines(c, [[x + w * 0.6, y + 2, x + w * 0.55, y + 10, x + w * 0.64, y + 17]], 1, 'rgba(24,16,18,0.6)', { a: 0, b: 0.8, seed: i + 9 }); x += w; });
+  }); };
   const ground = i => pic('land' + i, i * PW - 3, LY, (i + 1) * PW + 3, LY + LH, 1.15, c => land(c, i * PW - 3, (i + 1) * PW + 3));
   // the same, far back in the dark behind a hole, with the marks of claws and picks in it
   let pits = {}; KEPT.push(() => { pits = {}; });
@@ -80,7 +84,8 @@ const ZFT = (() => {
       // darker the farther it lies from the air, blended from cell to cell
       const n = CH + 6, dk = document.createElement('canvas'), dc = dk.getContext('2d'); dk.width = dk.height = n; const bx = gx * CH - 3, by = gy * CH - 3; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = bx + i, y = by + j; let d = any(x, y) ? 4.2 : 0; if (d) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!any(x + dx, y + dy)) d = Math.min(d, Math.hypot(dx, dy)); dc.fillStyle = `rgba(18,12,24,${(clamp((d - 0.8) / 3.4, 0, 1) * 0.36).toFixed(3)})`; dc.fillRect(i, j, 1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(dk, bx * T, by * T, n * T, n * T); c.restore();
       for (const [x, y, q] of cut) if (q.ore) { const p = ore(q.ore, hash(x, y) % 3); if (p) lay(c, p, x * T + 15, y * T + 15); else all = false; }
-      const I = [], lip = [], H1 = [], root = []; for (const [x, y, q, { E }] of cut) { const X = x * T, Y = y * T, dirt = q.k === 'dirt'; if (q.k === 'bed') continue; for (const [s, L] of E) {
+      for (const [x, y, q] of cut) if (q.k === 'bed' && y < ZF.bedRow) { const p = footing(); if (p) { const k = p.cv.width / p.w; c.drawImage(p.cv, (x * T - p.x0) * k, 0, T * k, p.cv.height, x * T, p.y0, T, p.h); } else all = false; }
+      const I = [], lip = [], H1 = [], root = []; for (const [x, y, q, { E }] of cut) { const X = x * T, Y = y * T, dirt = q.k === 'dirt'; if (q.k === 'bed' && y >= ZF.bedRow) continue; for (const [s, L] of E) {
         const green = s === 0 && y === ZF.surf[x] && !(st.bare && st.bare[idx(x, y)]); if (!green) I.push(L); if (s === 0 && !green) lip.push(L.map((v, i) => (i & 1 ? v + 2.2 : v))); if (s === 1) lip.push(L.map((v, i) => (i & 1 ? v : v - 2)));
         if (s === 2) { for (let i = 0; i < 7; i++) H1.push([X + 3 + i * 4, Y + T - 2, X + 6 + i * 4, Y + T - 7 - F(x, y, i) * 4]); if (dirt) for (let i = 0; i < 3; i++) { const a = X + 4 + F(x, y, i + 20) * 22, l = 6 + F(x, y, i + 30) * 13; root.push([a, Y + T - 2, a + 3, Y + T + l * 0.5, a - 1, Y + T + l]); } }
         if (s === 3) for (let i = 0; i < 6; i++) H1.push([X + 1.5, Y + 5 + i * 4, X + 5 + F(x, y, i + 3) * 4, Y + 2 + i * 4]); } }
@@ -122,13 +127,13 @@ const ZFT = (() => {
     }
   }
   // every picture that may be wanted later, for the painters
-  function all() { for (let i = 0; i < 3; i++) ground(i); RUNS.forEach((q, i) => turf(i)); tuft(-1); tuft(1); for (const k in AP.wall) { wall(k); for (let s = 0; s < 4; s++) rim(k, s); } for (const k of ['gold', 'iron', 'gem']) for (let v = 0; v < 3; v++) ore(k, v); for (let n = 1; n < 4; n++) for (let v = 0; v < 3; v++) crack(n, v); for (let lv = 0; lv < 3; lv++) { gun(lv); for (const on of [0, -1, 1, 2]) foot(lv, on); } for (const h of [0, 1, 2]) stone(h); shrine(0); shrine(1); for (const n in STAND) stand(n); }
+  function all() { for (let i = 0; i < 3; i++) ground(i); footing(); RUNS.forEach((q, i) => turf(i)); tuft(-1); tuft(1); for (const k in AP.wall) { wall(k); for (let s = 0; s < 4; s++) rim(k, s); } for (const k of ['gold', 'iron', 'gem']) for (let v = 0; v < 3; v++) ore(k, v); for (let n = 1; n < 4; n++) for (let v = 0; v < 3; v++) crack(n, v); for (let lv = 0; lv < 3; lv++) { gun(lv); for (const on of [0, -1, 1, 2]) foot(lv, on); } for (const h of [0, 1, 2]) stone(h); shrine(0); shrine(1); for (const n in STAND) stand(n); }
 
   /* ---------- live, on top of the chunks ---------- */
   const crack = (n, v) => pic('crack' + n + v, -2, -2, 32, 32, 1.2, c => AP.cracks(c, n, v)), foot = (lv, on) => pic('foot' + lv + on, -3, -3, 33, 33, 1.2, c => AP.gunFoot(c, lv, on)), gun = lv => pic('gun' + lv, -18, -18, 30, 18, 1.3, c => AP.gunHead(c, lv));
   const show = (p, x, y) => { if (p) ctx.drawImage(p.cv, x + p.x0, y + p.y0, p.w, p.h); };
   // what holds the turret in cell (x, y): 0 it stands, -1 1 a wall at its left or right, 2 it hangs
-  const mount = (x, y) => (any(x, y + 1) ? 0 : any(x - 1, y) ? -1 : any(x + 1, y) ? 1 : cellAt(x, y - 1) ? 2 : 0);
+  const firm = (x, y) => { const c = cellAt(x, y); return !!c && c.k !== 'turret'; }, mount = (x, y) => (firm(x, y + 1) ? 0 : firm(x - 1, y) ? -1 : firm(x + 1, y) ? 1 : firm(x, y - 1) ? 2 : 0);
   // a turret's gun, its axle at (x, y), pointing along a
   function head(c, x, y, a, rec, lv) { const p = gun(lv || 0); if (!p) return; c.save(); c.translate(x, y); if (Math.cos(a) < 0) { c.scale(-1, 1); a = Math.PI - a; } c.rotate(a); c.drawImage(p.cv, p.x0 - (rec || 0) * 3.4, p.y0, p.w, p.h); c.restore(); }
   function live(st, V, t) {

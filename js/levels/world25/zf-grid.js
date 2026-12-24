@@ -29,14 +29,14 @@ const ZFK = (() => {
   const natural = c => !!c && c.by < 0 && (c.k === 'dirt' || c.k === 'stone');
   // the first solid row of a column, from the top
   function topRow(x) { let y = 0; while (y < RO && !zSolid(x, y)) y++; return y; }
-  // is there nothing solid between two points (px)? own: only natural ground counts (a turret shoots over its own wall)
+  // is there nothing solid between two points (px)? turrets never do; own: only natural ground counts (a turret shoots over its own wall)
   function lineClear(x0, y0, x1, y1, own, skipX, skipY) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 7);
     for (let k = 1; k < n; k++) {
       const cx = Math.floor((x0 + (x1 - x0) * k / n) / T), cy = Math.floor((y0 + (y1 - y0) * k / n) / T);
       if (skipX !== undefined && Math.abs(cx - skipX) <= 1 && Math.abs(cy - skipY) <= 1) continue;
       const c = cellAt(cx, cy);
-      if (c && (!own || c.by < 0)) return false;
+      if (c && c.k !== 'turret' && (!own || c.by < 0)) return false;
     }
     return true;
   }
@@ -45,7 +45,7 @@ const ZFK = (() => {
     const N = CO * RO;
     st.cell = new Array(N).fill(null); st.tun = new Uint8Array(N); st.ver = 1; st.touched = [];
     for (let y = 0; y < RO; y++) for (let x = 0; x < CO; x++) {
-      const k = y >= ZF.bedRow ? 'bed' : y >= ZF.stone[x] ? 'stone' : y >= ZF.surf[x] ? 'dirt' : null;
+      const k = y >= ZF.bedRow || (y === ZF.ground && x >= ZF.footing[0] && x <= ZF.footing[1]) ? 'bed' : y >= ZF.stone[x] ? 'stone' : y >= ZF.surf[x] ? 'dirt' : null;
       st.cell[idx(x, y)] = k ? mk(k) : null;
     }
     for (const [x0, y0, x1, y1] of ZF.caves) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) st.cell[idx(x, y)] = null;

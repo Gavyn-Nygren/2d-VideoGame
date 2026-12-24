@@ -27,8 +27,12 @@
          An upgrade paid in coins ends the hold.
        - holding down: the column below-front, 3 deep: digs, takes back one of your blocks, or fills a hole from the bottom
        - in the air: the cell under your feet (jump and hold to build a tower under you)
+     CLIMBING: jump at a wall the team has built and keep holding jump: up you go (ZF.climbV). The way in and out of a fort.
      Materials and coins are shared. Nothing can be built in the zombie lanes, on the pads or the 3 cells above them, in
-     the heart, or above row ZF.ceilRow.
+     the heart or right on top of it, or above row ZF.ceilRow.
+   - NOTHING FLOATS (zf-fall.js): a block needs a neighbour to hold it, and what loses its hold comes down in one piece.
+     At an edge a hold builds a plank out at the height you stand on. A turret stands on a block, or a bracket holds it to
+     a wall's side; shots fly past the team's own turrets. The old stones under the heart and the stalls can't be dug.
    - ZOMBIES (zf-zombies.js) come from both edges, a new kind nearly every wave, a boss every ZF.bossEvery waves.
    - PLAYERS have ZF.playerHp; a hit hurts and knocks you back; at 0 you are back on your pad after ZF.respawn s.
    - FLOW: build time (5:00: a whole evening, the sun goes down with the clock), then a wave every night; between them a
@@ -42,7 +46,7 @@
 'use strict';
 
 const ZFG = (() => {
-  const K = ZFK, H0 = ZF.heart, { CO, RO, idx, cellAt, setCell, mk, inHeart, isPad, isLane, HX, HY, playerBlock, natural } = K;
+  const K = ZFK, H0 = ZF.heart, { CO, RO, idx, cellAt, setCell, mk, inHeart, isPad, isLane, HX, HY, playerBlock, natural } = K, held = ZFL.held;
   const recKey = () => 'zfwave:' + recordName(G.levelIndex);
   const fx = (st, o) => st.fx.push(o);
 
@@ -93,20 +97,26 @@ const ZFG = (() => {
       if (!t && !cracked(cellAt(fx, feet))) t = st.trees.find(q => q.row === feet && treeUp(q) && q.col === fx);
       if (t) return { op: 'chop', tree: t, x: t.col, y: feet };
     }
-    if (!p.grounded) return { op: 'place', x: col, y: feet + 1, under: true };
+    // in the air: a block under your feet, or one lower when there is nothing yet to hold it; holding down, the lowest
+    // that is free, up to 3 below (so jump, down and hold builds a tower under you)
+    if (!p.grounded && p.input.down) { let y = feet + 1; if (y >= RO || cellAt(col, y)) return { op: null }; while (y < feet + 3 && y + 1 < RO && !cellAt(col, y + 1)) y++; while (y > feet && !held(col, y)) y--; return y > feet ? { op: 'place', x: col, y, under: true } : { op: null }; }
+    if (!p.grounded) { for (const y of [feet + 1, feet + 2]) if (y < RO && !cellAt(col, y) && held(col, y)) return { op: 'place', x: col, y, under: true }; return { op: null }; }
     if (fx < 0 || fx >= CO || isLane(fx)) return { op: null, why: 'The zombies’ side!' };
     if (p.input.down) {
       // the column below-front, 3 deep: dig natural ground out (a dig hold goes on down), take back one of your
       // blocks, or fill a hole from the bottom up
       if (lock === 'dig') for (let y = feet + 1; y <= feet + 3 && y < RO; y++) { const c = cellAt(fx, y); if (!c) continue; if (natural(c)) return { op: 'dig', x: fx, y }; break; }
       const c1 = cellAt(fx, feet + 1);
-      if (c1) return natural(c1) ? { op: 'dig', x: fx, y: feet + 1 } : c1.k === 'bed' ? { op: null, why: 'Bedrock!' } : { op: 'take', x: fx, y: feet + 1 };
+      if (c1) return natural(c1) ? { op: 'dig', x: fx, y: feet + 1 } : c1.k === 'bed' ? { op: null, why: 'Too hard to dig!' } : { op: 'take', x: fx, y: feet + 1 };
       let y = feet + 1;
       while (y < feet + 3 && y + 1 < RO && !cellAt(fx, y + 1)) y++;
-      return { op: 'place', x: fx, y };
+      while (y > feet + 1 && !held(fx, y)) y--;
+      return held(fx, y) ? { op: 'place', x: fx, y } : { op: null, why: 'Nothing to hold it!' };
     }
     if (natural(cellAt(fx, feet))) return { op: 'dig', x: fx, y: feet };
-    for (let y = feet; y >= feet - 2; y--) if (!cellAt(fx, y)) return { op: 'place', x: fx, y };
+    // the lowest empty cell that has something to hold it; at an edge, a plank out at the height you stand on
+    let gap = false; for (let y = feet; y >= feet - 2; y--) if (!cellAt(fx, y)) { if (held(fx, y)) return { op: 'place', x: fx, y }; gap = true; }
+    if (gap) return !cellAt(fx, feet + 1) && held(fx, feet + 1) ? { op: 'place', x: fx, y: feet + 1 } : { op: null, why: 'Nothing to hold it!' };
     // the wall in front is full: fix the lowest cracked block first, then upgrade the lowest one that can be
     for (let y = feet; y >= feet - 2; y--) if (cracked(cellAt(fx, y))) return { op: 'fix', x: fx, y };
     for (let y = feet; y >= feet - 2; y--) { const c = cellAt(fx, y); if (playerBlock(c) && upCost(c)) return { op: 'fix', x: fx, y }; }
@@ -119,9 +129,10 @@ const ZFG = (() => {
   function canPlace(x, y) {
     if (x < 0 || x >= CO || y < ZF.ceilRow || y >= ZF.bedRow) return 'Too high!';
     if (isLane(x)) return 'The zombies’ side!';
-    if (inHeart(x, y) || isPad(x, y)) return 'Not there!';
+    if (inHeart(x, y) || isPad(x, y) || (x >= H0.c0 && x <= H0.c1 && y === H0.r0 - 1) || G.mst.chests.some(b => b.x === x && Math.floor(b.y) === y)) return 'Not there!';
     if ((x === ZF.pads.guns || x === ZF.pads.turret) && y >= ZF.pads.row - 3 && y < ZF.pads.row) return 'Keep the pad clear!';
     if (cellAt(x, y)) return 'Full!';
+    if (!held(x, y)) return 'Nothing to hold it!';
     // a pad always keeps one side you can jump out over: the walls next to it are not both taller than 3
     for (const pc of [ZF.pads.guns, ZF.pads.turret]) {
       if (Math.abs(x - pc) !== 1 || y > ZF.pads.row - 3 || y < ZF.pads.row - 4) continue;
@@ -250,6 +261,15 @@ const ZFG = (() => {
   function say(st, p, s) { const b = st.say[p.id]; if (b && b.s === s && b.t < 1) return; st.say[p.id] = { s, t: 0 }; Sfx.play('zombiefortNo', p.id); }
   function news(st, s) { st.news = { s, t: 0 }; }
 
+  // heroes climb what the team has built: in the air, against one of its blocks, for as long as the jump is held
+  function climb(st, p) {
+    const k = p.id, d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), was = st.climb[k]; st.climb[k] = 0;
+    if (!p.alive || p.grounded || !d || !p.input.jump || p.stun > 0) return;
+    const x = Math.floor((d > 0 ? p.x + p.w + 2 : p.x - 2) / T), on = y => playerBlock(cellAt(x, Math.floor(y / T)));
+    if (!on(p.y + p.h - 1) && !on(p.y + 5)) return;
+    if (p.vy > -ZF.climbV) p.vy = -ZF.climbV; st.climb[k] = was + DT; if (was > 0.25) st.did[k].climb = true;
+  }
+
   /* ---------- the heart: blast, hits, the end ---------- */
   const blastNeed = st => ZF.blast.need + st.blasts * ZF.blast.more;
   function blast(st, p) {
@@ -322,7 +342,8 @@ const ZFG = (() => {
       const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt, ang = Math.atan2(d.vy, d.vx);
       let gone = d.life <= 0 || nx < -20 || nx > ZF.W + 20 || ny > ZF.H || ny < -200;
       if (gone && d.splash && d.life <= 0) splash(st, d, d.x, d.y);
-      if (!gone && !d.ghost && cellAt(Math.floor(nx / T), Math.floor(ny / T))) { gone = true; fx(st, { k: 'wall', x: nx, y: ny, a: ang, kind: d.kind }); if (d.splash) splash(st, d, nx, ny); }
+      const wall = !gone && !d.ghost && cellAt(Math.floor(nx / T), Math.floor(ny / T));
+      if (wall && wall.k !== 'turret') { gone = true; fx(st, { k: 'wall', x: nx, y: ny, a: ang, kind: d.kind }); if (d.splash) splash(st, d, nx, ny); }
       d.x = nx; d.y = ny;
       if (!gone) for (const z of st.zs) {
         if (z.hp <= 0 || z.hid || d.hit.includes(z.id)) continue;
@@ -413,6 +434,7 @@ const ZFG = (() => {
       for (const p of G.players) if (p.alive && Math.abs(p.x + p.w / 2 - c.x) < 28 && Math.abs(p.y + p.h - c.y) < 32) { st.crates.splice(i, 1); giveLoot(st, p, c.loot, c.x, c.y); fx(st, { k: 'crate', x: c.x, y: c.y }); break; }
     }
     for (const b of st.chests) {
+      if (!cellAt(b.x, Math.floor(b.y) + 1) || b.y % 1) { b.v = (b.v || 0) + 40 * dt; const y = b.y + b.v * dt, r = Math.floor(b.y); if (cellAt(b.x, r + 1) || (cellAt(b.x, r + 2) && y >= r + 1)) { b.y = cellAt(b.x, r + 1) ? r : r + 1; b.v = 0; Sfx.play('zombiefortThud'); } else b.y = y; } // (somebody dug the ground away)
       if (b.open) { b.t += dt; continue; }
       for (const p of G.players) if (p.alive && Math.abs(p.x + p.w / 2 - (b.x * T + 15)) < 30 && Math.abs(p.y + p.h - (b.y + 1) * T) < 34) {
         b.open = true; b.t = 0; const x = b.x * T + 15, y = (b.y + 1) * T; st.stats.chests++;
@@ -517,10 +539,10 @@ const ZFG = (() => {
       st.res = { dirt: ZF.start.dirt, wood: ZF.start.wood, stone: ZF.start.stone, iron: ZF.start.iron }; st.coins = ZF.start.coins;
       st.gun = [0, 0]; st.carry = [null, null]; st.burst = [null, null]; st.newGun = [0, 0];
       st.php = [ZF.playerHp, ZF.playerHp]; st.inv = [0, 0]; st.calm = [9, 9]; st.hurtFlash = [0, 0]; st.downAt = [null, null];
-      for (const k of ['zs', 'queue', 'shots', 'pops', 'ghosts', 'goo', 'eggs', 'chicks', 'bolts', 'sparks', 'crates', 'fx', 'bits']) st[k] = [];
+      for (const k of ['zs', 'queue', 'shots', 'pops', 'ghosts', 'goo', 'eggs', 'chicks', 'bolts', 'sparks', 'crates', 'fx', 'bits', 'falls', 'air']) st[k] = []; st.told = false;
       st.zid = 1; st.plane = null; st.dropN = 0; st.dropDue = false; st.show = null; st.view = null; st.card = null; st.bonus = null; st.bossDown = 0;
       st.hold = [null, null]; st.latch = [false, false]; st.cd = [0, 0]; st.say = [null, null]; st.news = null;
-      st.swing = [0, 0]; st.recoil = [0, 0]; st.aimA = [0, 0]; st.lastShot = [-9, -9]; st.muz = [null, null];
+      st.swing = [0, 0]; st.climb = [0, 0]; st.recoil = [0, 0]; st.aimA = [0, 0]; st.lastShot = [-9, -9]; st.muz = [null, null];
       st.idle = false; st.overT = 0; st.ended = false; st.burstDone = false; st.playT = 0; st.did = [{}, {}];
       st.best = null; st.newBest = false;
       st.stats = { downed: [0, 0], built: [0, 0], dug: [0, 0], wood: [0, 0], fixed: [0, 0], upgraded: [0, 0], bought: [0, 0], shots: [0, 0],
@@ -551,14 +573,14 @@ const ZFG = (() => {
       if (st.phase === 'over') return overTick(st, dt);
       if (st.idle || G.introT > 0) return;
       st.playT += dt; st.stats.playT += dt;
-      treesTick(st, dt); skyTick(st, dt); blastTick(st, dt);
+      treesTick(st, dt); ZFL.tick(st, dt); skyTick(st, dt); blastTick(st, dt);
       // players: health, cooldowns, shooting, holding to work or buy
       for (const p of ps) {
         const k = p.id;
         st.cd[k] = Math.max(0, st.cd[k] - dt);
         st.inv[k] = Math.max(0, st.inv[k] - dt);
         if (!p.alive) { st.hold[k] = null; st.burst[k] = null; continue; }
-        st.calm[k] += dt;
+        st.calm[k] += dt; climb(st, p);
         if (st.calm[k] > ZF.regenAfter) st.php[k] = Math.min(ZF.playerHp, st.php[k] + ZF.regen * dt);
         const b = st.burst[k]; if (b && (b.t -= dt) <= 0) { b.t = ZF.guns[1].gap; if (ZF.guns[st.gun[k]].burst) fire(st, p, true); if (--b.n <= 0) st.burst[k] = null; }
         if (p.pendingAct && st.cd[k] <= 0) { p.pendingAct = false; fire(st, p); st.did[k].tap = true; }
@@ -652,7 +674,7 @@ LEVELS.push(
     act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
     tip: 'Chop, dig and build a fort round the heart before dark. Then hold out as long as you can!',
-    howTo: ['Tap to shoot. Hold to build in front of you.', 'Hold at a tree to chop.', 'Hold down and the action to dig, or to buy on a pad.', 'Ready early? Both stand by the heart and hold down.'],
+    howTo: ['Tap to shoot. Hold to build in front of you. Every block needs something to hold it.', 'Hold at a tree to chop. Jump at your own wall and keep jump held to climb it.', 'Hold down and the action to dig, or to buy on a pad.', 'Ready early? Both stand by the heart and hold down.'],
     switches: {}, signs: [],
     map: Array.from({ length: ZF.rows }, (_, y) => { const r = new Array(ZF.cols).fill(y >= ZF.ground ? '#' : '.'); if (y === ZF.pads.row) { r[ZF.pads.guns] = '1'; r[ZF.pads.turret] = '2'; } return r.join(''); }),
   },

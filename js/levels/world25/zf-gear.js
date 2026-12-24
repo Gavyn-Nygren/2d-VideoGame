@@ -21,7 +21,7 @@ const ZFW = (() => {
     const a = angle(st, p), r = st.recoil[k] * ZF.guns[q.gun].kick * 0.55; return { q, x: f * (10.5 - r * Math.cos(a)), y: -9.4 - r * Math.sin(a) * 0.6, a: a - st.recoil[k] * ZF.guns[q.gun].kick * 0.016 };
   }
   function hands(st, p) {
-    p.hands = null; if (p.pose === 'carry') p.pose = null; if (!p.alive || p.stun > 0) return; const o = pose(st, p), f = p.face, n = near(f); if (o.over) { p.pose = 'carry'; return; }
+    p.hands = null; if (p.pose === 'carry' || p.pose === 'climb') p.pose = null; if (!p.alive || p.stun > 0) return; if (st.climb[p.id]) { p.pose = 'climb'; return; } const o = pose(st, p), f = p.face, n = near(f); if (o.over) { p.pose = 'carry'; return; }
     const at = o.q.tool ? [Math.sin(o.a) * 9, -Math.cos(o.a) * 9] : GUN[o.q.gun].at, c = Math.cos(o.a), s = Math.sin(o.a), h = [null, null]; h[n] = [o.x, o.y + 2]; h[1 - n] = o.q.tool ? [o.x + f * at[0], o.y + at[1]] : [o.x + f * (at[0] * c - at[1] * s), o.y + at[0] * s + at[1] * c]; p.hands = h;
   }
   // the flash at the muzzle: torn paper, dark rim, the colour, white-hot in the middle
@@ -33,6 +33,7 @@ const ZFW = (() => {
   }
   function held(st, p, t) {
     if (!p.alive || p.stun > 0) return; const k = p.id, f = p.face, o = pose(st, p), cx = p.x + p.w / 2, fy = p.y + p.h - 4, S = HERO_SKIN[k];
+    if (st.climb[k] && !o.over) return;
     if (o.over) { const y = p.y - 26 + Math.sin(t * 5) * 0.8; blitSprite(ZFT.icon('turret', st.carry[k].lv), cx - 15, y - 8); return; }
     const x = cx + o.x, y = fy + o.y; ctx.save(); ctx.translate(x, y); ctx.scale(f, 1); ctx.rotate(o.a);
     if (o.q.tool) { if (st.swing[k] > 0.35) { const u = st.swing[k]; ctx.save(); ctx.globalAlpha = (u - 0.35) * 0.9; Quill.lines(ctx, [0, 1, 2].map(i => { const L = []; for (let j = 0; j <= 6; j++) { const a = -2.9 + j * 0.2; L.push(Math.cos(a) * (20 + i * 3.4), Math.sin(a) * (20 + i * 3.4)); } return L; }), 1.6, '#f2e6cb', { smooth: true, a: 0.6, b: 0.2, seed: 4 }); ctx.restore(); } ctx.translate(0, 2); art(o.q.tool); }

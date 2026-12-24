@@ -5,7 +5,7 @@
 
 const ZFE = (() => {
   const { RO, cellAt } = ZFK, R = (a, b) => a + (b - a) * Math.random(), INK = '#1f1716', MAX = 170;
-  const PAL = { dust: { dark: '#715a43', mid: '#a08564', lite: '#c9b08c', ink: '#3b2b1d' }, smoke: { dark: '#4b4546', mid: '#746c68', lite: '#a19789', ink: '#272022' }, stone: { dark: '#5f6167', mid: '#8a8b8c', lite: '#b7b5ab', ink: '#2d2d33' }, white: { dark: '#8f8c8e', mid: '#c0bbb2', lite: '#e8e1d2', ink: '#565055' }, rot: { dark: '#555b42', mid: '#828764', lite: '#adae88', ink: '#2a2d1e' }, slime: { dark: '#5d6e2c', mid: '#8fa440', lite: '#c9d478', ink: '#2b3014' }, fire: { dark: '#8a341c', mid: '#cf692c', lite: '#f0bd5c', ink: '#3f170e' } };
+  const PAL = { dust: { dark: '#5f4a38', mid: '#84694e', lite: '#a78c6b', ink: '#30231a' }, smoke: { dark: '#4b4546', mid: '#746c68', lite: '#a19789', ink: '#272022' }, stone: { dark: '#5f6167', mid: '#8a8b8c', lite: '#b7b5ab', ink: '#2d2d33' }, white: { dark: '#8f8c8e', mid: '#c0bbb2', lite: '#e8e1d2', ink: '#565055' }, rot: { dark: '#555b42', mid: '#828764', lite: '#adae88', ink: '#2a2d1e' }, slime: { dark: '#5d6e2c', mid: '#8fa440', lite: '#c9d478', ink: '#2b3014' }, fire: { dark: '#8a341c', mid: '#cf692c', lite: '#f0bd5c', ink: '#3f170e' } };
   const cloud = (kind, i) => AV.pic('puff' + kind + i, -36, -34, 36, 32, 0.9, c => QB.billow(c, [[-10, 6, 15], [10, 5, 16], [i * 3 - 4, -8, 16]], PAL[kind], i * 5 + 3));
   const list = () => { const st = G.mst; return st.air || (st.air = []); }, add = o => { const L = list(); if (L.length < MAX) L.push(Object.assign({ t: 0, s: Math.floor(Math.random() * 999) }, o)); };
   // n clouds of a kind, r px large; o: { dir, up, wide, life }

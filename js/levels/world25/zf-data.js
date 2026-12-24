@@ -5,7 +5,7 @@
 const ZF = {
   cols: 48, rows: 26,             // the whole farm, in cells of T px (the camera shows a part of it)
   ground: 14, bedRow: 24, ceilRow: 3,
-  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 },
+  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 }, footing: [20, 27], // (footing: the first and last column of the old stones under the heart and the stalls)
   lanes: [0, 1, 46, 47],
   // the first solid row of every column: a graveyard hill on the left, the road's bank on the right, flat in between
   surf: [12, 12, 12, 13, 13, 13].concat(new Array(36).fill(14), [13, 13, 13, 12, 12, 12]),
@@ -31,7 +31,7 @@ const ZF = {
     turret: { hp: 10, name: 'Turret' }, bed: { hp: Infinity, name: 'Bedrock' },
   },
   heartMax: 100,
-  playerHp: 100, invuln: 0.9, regen: 5, regenAfter: 4, respawn: 4, knockV: 340,
+  playerHp: 100, invuln: 0.9, regen: 5, regenAfter: 4, respawn: 4, knockV: 340, climbV: 185,
   // arm: extra HP of a bucket that has to go first. air: it flies
   zombies: {
     walker: { hp: 3,  speed: 1.45, dig: 1.0, jump: 2, dps: 4,  hit: 12, coins: 2,  field: 'w', name: 'zombie' },
