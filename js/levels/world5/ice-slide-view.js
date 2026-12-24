@@ -1,6 +1,6 @@
-/* Pip & Bo - Level 5-3 Ice Slide: the caves and the slopes. A cave is one painted picture of clear ice (iceCavePic), made
-   from its map with rounded edges, cracks, bubbles and things frozen into it; gates, buttons, posts, thin ice and the cube
-   are drawn over it. A ride is painted land (js/crag.js): the slope, a bank behind it and the mountain above. */
+/* Pip & Bo - Level 5-3 Ice Slide: the caves and the slopes. A cave's ice is made from its map with rounded
+   edges, a ride is land with an outline (js/crag.js): the slope, a bank behind it and the mountain above. Both are painted by
+   ice-slide-ink.js; gates, buttons, posts, thin ice and the cube are drawn over them here. */
 'use strict';
 
 const ICE_PAL = [ // each cave's ice, from its edge to deep inside
@@ -36,29 +36,7 @@ function icePts(seg, wob = 5, r = 8) { // the outline as points, px
 }
 function icePath(loops) { const P = new Path2D(); for (const l of loops) { l.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); P.closePath(); } return P; }
 
-/* ---------- frozen into the walls ---------- */
-const ICE_FROZEN = {
-  mammoth(c, s) { // facing right, feet at 0
-    c.scale(s, s); const fur = '#7a5140', dk = '#4e3230', lt = '#a87858'; c.lineJoin = 'round'; c.fillStyle = dk; for (const x of [-44, 22]) { rrOn(c, x, -34, 17, 35, 6); c.fill(); }
-    c.fillStyle = fur; c.beginPath(); c.moveTo(-70, -40); c.quadraticCurveTo(-74, -86, -34, -92); c.quadraticCurveTo(0, -100, 20, -94); c.quadraticCurveTo(34, -122, 58, -114); c.quadraticCurveTo(82, -106, 80, -78); c.quadraticCurveTo(78, -58, 62, -52); c.lineTo(48, -30); for (let x = 44; x > -66; x -= 11) { c.lineTo(x - 4, -16 - (x & 3)); c.lineTo(x - 9, -26); } c.closePath(); c.fill();
-    for (const x of [-60, 34]) { rrOn(c, x, -32, 19, 34, 6); c.fill(); c.fillStyle = '#d8c4a8'; for (let i = 0; i < 3; i++) { circleOn(c, x + 4 + i * 5.5, 0, 2.6); c.fill(); } c.fillStyle = fur; }
-    c.strokeStyle = lt; c.lineWidth = 2.4; c.lineCap = 'round'; for (let i = 0; i < 26; i++) { const x = -62 + (i * 37 % 118), y = -84 + (i * 23 % 52); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 1, y + 7, x - 5, y + 11); c.stroke(); }
-    c.strokeStyle = fur; c.lineWidth = 13; c.beginPath(); c.moveTo(74, -84); c.quadraticCurveTo(98, -66, 90, -36); c.quadraticCurveTo(86, -22, 98, -20); c.stroke(); c.strokeStyle = lt; c.lineWidth = 1.4; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(84 + i * 1.4, -66 + i * 7); c.lineTo(97 - i * 0.6, -64 + i * 7); c.stroke(); }
-    c.strokeStyle = '#fff0d0'; c.lineWidth = 6.5; c.beginPath(); c.moveTo(68, -62); c.quadraticCurveTo(80, -28, 116, -50); c.stroke(); c.fillStyle = dk; c.beginPath(); c.ellipse(46, -84, 11, 16, 0.3, 0, 6.3); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 66, -92, 4.6); c.fill(); c.fillStyle = '#2a1c28'; circleOn(c, 67.4, -92, 2.4); c.fill(); c.strokeStyle = dk; c.lineWidth = 3; c.beginPath(); c.moveTo(58, -101); c.lineTo(70, -99); c.stroke(); c.beginPath(); c.moveTo(-70, -70); c.quadraticCurveTo(-84, -60, -80, -42); c.stroke();
-  },
-  ship(c, s) { // a longship, its keel at 0
-    c.scale(s, s); const w = '#8a5a3c', d = '#573628'; c.fillStyle = w; c.beginPath(); c.moveTo(-96, -40); c.quadraticCurveTo(-70, 0, 0, 0); c.quadraticCurveTo(70, 0, 96, -40); c.quadraticCurveTo(108, -62, 102, -84); c.quadraticCurveTo(116, -78, 122, -90); c.quadraticCurveTo(112, -104, 96, -96); c.quadraticCurveTo(90, -60, 72, -42); c.quadraticCurveTo(0, -24, -76, -42); c.quadraticCurveTo(-92, -60, -96, -88); c.quadraticCurveTo(-112, -90, -112, -74); c.quadraticCurveTo(-108, -56, -96, -40); c.fill();
-    c.strokeStyle = d; c.lineWidth = 2; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(-84 + i * 12, -34 + i * 9); c.quadraticCurveTo(0, -18 + i * 6, 84 - i * 12, -34 + i * 9); c.stroke(); } c.fillStyle = d; c.fillRect(-3, -120, 6, 92); ['#d9564a', '#f0d9a8', '#3f8f8a', '#d9564a', '#f0d9a8', '#3f8f8a'].forEach((k, i) => { const x = -56 + i * 22; c.fillStyle = k; circleOn(c, x, -32 + Math.abs(i - 2.5) * -1.6, 9.5); c.fill(); c.fillStyle = '#e8d8b8'; circleOn(c, x, -32 + Math.abs(i - 2.5) * -1.6, 3); c.fill(); });
-    for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#f0e2c4' : '#c4574a'; c.fillRect(-48 + i * 16, -116, 16, 58 + (i % 3) * 5); } c.fillStyle = '#ffe9b0'; circleOn(c, 106, -93, 2.4); c.fill();
-  },
-  cave(c, s) { // somebody who only wanted to take a picture... of a fire, very long ago
-    c.scale(s, s); c.fillStyle = '#c88f6a'; rrOn(c, -9, -20, 7, 21, 3); c.fill(); rrOn(c, 3, -20, 7, 21, 3); c.fill(); c.fillStyle = '#b3703a'; c.beginPath(); c.moveTo(-14, -52); c.lineTo(14, -52); c.lineTo(17, -18); c.lineTo(9, -13); c.lineTo(2, -18); c.lineTo(-6, -12); c.lineTo(-16, -18); c.fill(); c.fillStyle = '#5a3428'; for (const [x, y] of [[-8, -44], [6, -38], [-4, -28], [9, -26]]) { circleOn(c, x, y, 2.6); c.fill(); }
-    c.strokeStyle = '#d8a07a'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(12, -48); c.quadraticCurveTo(28, -56, 24, -76); c.moveTo(-12, -48); c.quadraticCurveTo(-24, -38, -20, -26); c.stroke(); c.fillStyle = '#d8a07a'; circleOn(c, 0, -64, 14); c.fill(); c.fillStyle = '#4a2c24'; c.beginPath(); c.arc(0, -68, 16, 3, 6.4); c.quadraticCurveTo(20, -56, 13, -52); c.quadraticCurveTo(15, -64, 8, -70); c.lineTo(-8, -70); c.quadraticCurveTo(-16, -62, -12, -52); c.quadraticCurveTo(-22, -56, -16, -70); c.fill(); c.beginPath(); c.moveTo(-10, -58); c.quadraticCurveTo(0, -38, 11, -58); c.quadraticCurveTo(0, -52, -10, -58); c.fill();
-    c.fillStyle = '#ffffff'; for (const x of [-5, 6]) { circleOn(c, x, -66, 4); c.fill(); } c.fillStyle = '#2a1c28'; for (const x of [-4, 7]) { circleOn(c, x, -66, 1.9); c.fill(); } c.strokeStyle = '#2a1c28'; c.lineWidth = 2; c.beginPath(); c.arc(1, -56.5, 3, 0, 6.3); c.stroke(); c.strokeStyle = '#8a5a3c'; c.lineWidth = 6; c.beginPath(); c.moveTo(-20, -26); c.lineTo(-28, -2); c.stroke();
-  },
-  bones(c, s) { c.scale(s, s); c.strokeStyle = '#e8f0e8'; c.lineCap = 'round'; c.lineWidth = 4; c.beginPath(); c.moveTo(-52, 0); c.quadraticCurveTo(0, -12, 40, 0); c.stroke(); c.lineWidth = 2.6; for (let i = 0; i < 9; i++) { const x = -40 + i * 8, l = 9 + 12 * Math.sin((i + 1) / 10 * 3.14); c.beginPath(); c.moveTo(x - 4, -4 - l); c.quadraticCurveTo(x + 4, -4, x - 4, -4 + l); c.stroke(); } c.fillStyle = '#e8f0e8'; c.beginPath(); c.moveTo(38, -16); c.quadraticCurveTo(74, -8, 70, 2); c.quadraticCurveTo(66, 14, 38, 14); c.closePath(); c.fill(); c.beginPath(); c.moveTo(-52, 0); c.lineTo(-74, -17); c.lineTo(-64, 0); c.lineTo(-74, 17); c.fill(); c.fillStyle = '#12405c'; circleOn(c, 52, -5, 4.6); c.fill(); for (let i = 0; i < 4; i++) c.fillRect(56 + i * 4, 3, 1.6, 6); },
-  junk(c, s) { c.scale(s, s); c.fillStyle = '#e8b83a'; c.beginPath(); c.moveTo(-26, 0); c.lineTo(20, 0); c.lineTo(24, -16); c.lineTo(-22, -26); c.fill(); c.fillStyle = '#c48a24'; for (const [x, y, r] of [[-12, -12, 4], [4, -8, 5], [14, -13, 3]]) { circleOn(c, x, y, r); c.fill(); } c.save(); c.translate(56, -8); c.rotate(-0.4); c.fillStyle = '#e8604a'; rrOn(c, -26, -7, 52, 15, 7); c.fill(); c.fillStyle = '#ffd9b8'; rrOn(c, 14, -5, 12, 11, 5); c.fill(); c.restore(); c.fillStyle = '#5fae7a'; rrOn(c, -66, -40, 18, 40, 7); c.fill(); c.fillRect(-61, -50, 8, 12); c.fillStyle = '#f4ecd8'; c.fillRect(-66, -28, 18, 14); },
-};
+// what is frozen into the walls (ICE_FROZEN in ice-slide-ink.js): [what, tile x, tile y, how big]
 const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 13.4, 13.3, 1], ['cave', 17.6, 14.2, 0.98], ['bones', 27, 13, 0.7], ['junk', 3.6, 14.4, 1]], [['junk', 3.1, 10.8, 0.86], ['bones', 28, 11.4, 0.9], ['cave', 26, 11.3, 0.7]]];
 
 /* ---------- what is solid in a cave ---------- */
@@ -88,7 +66,7 @@ function iceLand(k) {
   const inside = x => (k === 0 ? x > R.mouth - 80 : k === 3 ? x < R.mouth + 80 : true), pines = { leaf: k === 3 ? '#23506a' : '#3a7180', snow: k === 3 ? '#d8ecf8' : '#ffffff', shade: k === 3 ? '#86acd0' : '#a6c0e6', trunk: '#4a3c4c' }, gems = ['#8fe0ff', '#7fc8f4', '#ff9aa8', '#ffcb7a', '#8ff0cc', '#ffe48f'];
   const grow = [{ every: out ? 74 : 9e9, up: 0.55, box: 190, s: [80, 178], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 4, s * 0.45, gems[0], r, 4); else { c.rotate(-q.a); icePine(c, 0, 8, s, Math.round(q.x), pines); } } }, { every: out ? 210 : 96, up: 0.55, box: 90, s: [26, 74], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 5, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 3 + r.int(0, 2)); else { Brush.rock(c, 0, 5, s * 0.6, { mid: '#7f8fb6' }, Math.round(q.x)); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -s * 0.34, s * 0.24, s * 0.08, 0, 0, 6.3); c.fill(); } } }];
   const q = L[k] = { land: ICE_INK.slope('land', k, Crag.make({ key: 'iceL' + k, floors: R.land.flatMap(c => cut(line(c))).map(cliff), wob: 0, step: 16, zoom: 1.05, pal: (x, y) => (R.lake && x > R.x1 - 1600 ? { col: '#3f8fc0', deep: '#0e2f66', stone: '#7cc8e4', rim: '#eafff8', top: '#e4fbff', top2: '#8fd8ee', cover: 7 } : G0), seed: 5 + k })), bank: ICE_INK.slope('bank', k, Crag.make({ key: 'iceB' + k, floors: R.land.flatMap(c => cut(trim(c), 64)).filter(p => p.length > 2).map(cliff), wob: 4, step: 20, zoom: 1, pal: () => bankCol, grow, seed: 9 + k })) };
-  if (R.roof) q.roof = ICE_INK.slope('roof', k, Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 30, up: -0.4, box: 90, s: [16, 62], paint(c, s, r) { iceFringe(c, -9, 10, () => 0, s * -0.9 + s * 1.8, { mid: G0.top2, lite: '#eafaff', deep: G0.deep }, r); } }, { every: 260, up: -0.4, box: 90, s: [40, 80], paint(c, s, r) { iceCrystals(c, 0, 4, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 4, 1); } }] }));
+  if (R.roof) q.roof = ICE_INK.slope('roof', k, Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 330, up: -0.4, box: 90, s: [34, 66], paint() {} }] }));
   return q;
 }
 // the packed ice you slide on: a shining track along the slope
@@ -176,9 +154,7 @@ function iceWayOut(st, k) { // the thin wall at the end of a cave: it breaks whe
 }
 function iceWayIn(st, k) { // snow that slid down behind you
   const D = ICE_ROOMS[k]; if (!k || st.k < k || (st.k === k && st.mode !== 'room' && st.mode !== 'ride')) return; const [x0, y0] = D.shut[0], y1 = D.shut[D.shut.length - 1][1] + 1, u = st.k > k ? 1 : clamp((G.clock - (st.shutT || 0)) * 3.2, 0, 1), x = x0 * T, y = y0 * T, h = (y1 - y0) * T, dy = (1 - u * u) * -h;
-  ctx.save(); ctx.beginPath(); ctx.rect(x - 120, y - 4, 200, h + 8); ctx.clip(); ctx.translate(0, dy);
-  for (const [col, d] of [['#8fb0dc', 0], ['#cfe0f5', -4], ['#ffffff', -10]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 26 - d, y - 8); ctx.lineTo(x + 18 + d, y - 8); ctx.quadraticCurveTo(x + 34 + d, y + h * 0.2, x + 27 + d, y + h * 0.42); ctx.quadraticCurveTo(x + 44 + d, y + h * 0.56, x + 38 + d, y + h * 0.78); ctx.quadraticCurveTo(x + 58 + d * 1.6, y + h * 0.9, x + 62 + d * 2, y + h + 5); ctx.lineTo(x - 96 - d * 2, y + h + 5); ctx.quadraticCurveTo(x - 78 - d, y + h * 0.84, x - 60 - d, y + h * 0.8); ctx.quadraticCurveTo(x - 58 - d, y + h * 0.5, x - 40 - d, y + h * 0.42); ctx.quadraticCurveTo(x - 44 - d, y + h * 0.16, x - 26 - d, y - 8); ctx.fill(); }
-  ctx.fillStyle = 'rgba(120,160,215,0.45)'; for (let i = 0; i < 12; i++) { circle(x - 34 + (i * 23) % 62, y + 14 + i * 6.4, 2 + i % 3); ctx.fill(); } ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 130, y - 2, 230, h + 10); ctx.clip(); blitSprite(ICE_INK.plug(k, h), x, y + h + dy); ctx.restore();
 }
 function iceCaveDraw(st, k) {
   const D = ICE_ROOMS[k], V = Cam.view(), L = G.level, t = G.clock; if (D.x * T > V.x + V.w + 60 || (D.x + D.w) * T < V.x - 60) return; iceThinDraw(st, k); ICE_INK.cave(k).draw();

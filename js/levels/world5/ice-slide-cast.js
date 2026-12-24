@@ -65,9 +65,10 @@ function icePenguin(c, x, y, s, look, o = {}) { // feet at x, y; o: { cheer 0..1
   if (o.scarf) { c.fillStyle = o.scarf; rrOn(c, -6.6, -14, 13.6, 3, 1.5); c.fill(); rrOn(c, -6.4, -13, 3, 7.4, 1.4); c.fill(); } c.restore();
 }
 const ICE_WATCH = [[[11.5, 2, 1], [20.5, 2, 1.05], [21.2, 2, 0.85]], [[3.6, 3.4, 1], [4.6, 3.4, 0.85], [27, 3.2, 1]], [[5.4, 4.2, 1], [26.4, 3.4, 1.05], [27.4, 3.4, 0.85]], []];
+const ICE_PERCH = [[], [[4.1, 3.4, 2.6], [27, 3.2, 1.8]], [[5.4, 4.2, 1.8], [26.9, 3.4, 2.5]], []]; // [tile x, tile y, how wide]: they hang from the ceiling
 function iceWatchers(st, k) { // on ledges high up, looking on
   const D = ICE_ROOMS[k], t = G.clock, ch = st.cheerT > 0 && st.k === k ? Math.abs(Math.sin(st.cheerT * 9)) : 0; if (!Cam.see(D.x * T + 480, D.y * T + 200, 900)) return;
-  if (k === 1 || k === 2) for (const [x, y, l] of k === 1 ? [[4.1, 3.4, 2.6], [27, 3.2, 1.8]] : [[5.4, 4.2, 1.8], [26.9, 3.4, 2.5]]) { const X = (D.x + x) * T, Y = (D.y + y) * T, w = l * T, P = ICE_PAL[k]; const g = ctx.createLinearGradient(0, Y, 0, Y + 46); g.addColorStop(0, P.edge); g.addColorStop(1, P.body); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X - w / 2, Y); ctx.lineTo(X + w / 2, Y); for (const [u, d] of [[0.42, 17], [0.35, 9], [0.27, 30], [0.17, 20], [0.05, 54], [-0.07, 25], [-0.17, 36], [-0.27, 13], [-0.38, 21]]) ctx.lineTo(X + w * u, Y + d); ctx.closePath(); ctx.fill(); ctx.fillStyle = Brush.a(P.lite, 0.4); ctx.beginPath(); ctx.moveTo(X - w * 0.4, Y + 3); ctx.lineTo(X - w * 0.1, Y + 3); ctx.lineTo(X - w * 0.17, Y + 28); ctx.lineTo(X - w * 0.26, Y + 11); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#ffffff'; rr(X - w / 2 - 4, Y - 5, w + 8, 9, 4.5); ctx.fill(); }
+  for (const [x, y, l] of ICE_PERCH[k]) blitSprite(ICE_INK.perch(k, Math.round(l * T), Math.round((y - 1) * T), Math.round(x)), (D.x + x) * T, (D.y + y) * T);
   ICE_WATCH[k].forEach(([x, y, s], i) => { const X = (D.x + x) * T, Y = (D.y + y) * T - (k ? 4 : 6), n = G.players.reduce((a, p) => (Math.abs(p.x - X) < Math.abs(a.x - X) ? p : a)); icePenguin(ctx, X, Y - ch * 5 * (1 + i % 2), 1.15 * s, clamp((n.x - X) / 60, -1, 1), { cheer: ch, blink: Math.sin(t * 0.7 + i * 2.3) > 0.98, scarf: ['#e0584a', '#54b08a', '#e8b04a'][(i + k) % 3] }); });
 }
 function iceSliders(st) { // four penguins who come along for the ride
