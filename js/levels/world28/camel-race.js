@@ -368,6 +368,7 @@ Object.assign(MODES.camelrace, {
   pictureRoom() { const st = G.mst; return st && st.n ? Math.min(5, st.n) - 1 : 0; },
   pictures() {
     if (!Painters.on) return; const was = G.mst, cam = [Cam.x, Cam.y, Cam.z], z = Cam.cfg.min, w = W / z, h = H / z, st = G.mst = {}; try {
+      for (const k in NILE.PUFFS) for (let v = 0; v < 4; v++) NILE.puff(k, v);
       this.setup(st); for (let n = 1; n <= 5; n++) {
         this.resetRound(n, { wins: [0, 0] }); st.n = n; Backdrop.get(st.c.S.scene); const c = st.c, look = (x, y) => { Cam.z = z; Cam.x = clamp(x - w / 2, 0, Math.max(0, Cam.mapW() - w)); Cam.y = clamp(y - h / 2, 0, Math.max(0, Cam.mapH() - h)); for (const k of ['back', 'draw', 'drawTop']) { ctx.save(); this[k](); ctx.restore(); } }, ride = (x, o) => { for (const D of st.R) Object.assign(D, { x, y: c.f(x) }, o); };
         for (let x = 0; x < c.end + 300; x += w * 0.9) { ride(x, {}); look(x, c.f(x)); ride(x + 3000, {}); look(x, c.f(x)); }
