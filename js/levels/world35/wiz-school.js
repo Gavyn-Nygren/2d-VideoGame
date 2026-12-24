@@ -562,7 +562,7 @@ const WIZ_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(2
 const WIZ_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 35-1 Moonwick Academy (mode 'wizschool', js/levels/world35/wiz-school.js + wiz-<class>.js) -----
-  { name: 'Moonwick Academy', recordName: 'Moonwick Academy 2', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, outfit: 'moonwick', roomWord: 'Class', jobParts: true,
+  { name: 'Moonwick Academy', recordName: 'Moonwick Academy 2', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, outfit: 'moonwick', roomWord: 'Class', jobParts: true, drawn: true,
     tip: 'One long school day: ten classes, ten spells, then the final exam. Every class has two jobs!',
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
