@@ -106,7 +106,7 @@
       if (w.way) { st.asked = 0; drive(Math.min(83 * T, cpuCx(r) + 14 * T), 30); if (cpuFor(st, 'way', r.grounded && r.alive, dt) > 0.4) cpuSay(p, 'Climb up!', 2.5); return out; } cpuFor(st, 'way', false, dt); // there is a way up: no more bricks on it
       if (cpuFor(st, 'shut', !!w.shut, dt) > 1.5) cpuSay(p, 'Use your hammer to get out!', 2.5); else if (cpuFor(st, 'inway', !!w.inway, dt) > 0.8) { cpuSay(p, S[2] === 80 ? 'Step back a bit!' : 'Wait there a moment!', 2); st.asked = 2; }
       if (w.inway && cpuFor(st, 'ask', true, dt) > 5 && S[2] === 80) { st.polite = 3; st.pl = null; st._for_ask = 0; return out; } if (w.x === undefined) return out; if (onBuilder(w.ex)) cpuFor(st, 'clear', false, dt);
-      if (S[2] === 80 && cpuFor(st, 'stuck', !w.useful && !w.inway, dt) > 1.5) { st._for_stuck = 0; const H = tops(SX, 84), t = drops(q, SX, 71).filter(d => !onBuilder(d.ex)).sort((a, b) => Math.min(...b.ex.map(e => e[1])) - Math.min(...a.ex.map(e => e[1])) || overhang(a.ex, H, SX) - overhang(b.ex, H, SX) || a.x - b.x)[0]; if (t) { st.pl = Object.assign(t, { v: 0, v0: 0, useful: true }); st.turns = t.turn; st.plT = 2.5; } return out; } // (a piece that fits nowhere: out of the way, for the nibblers)
+      if (S[2] === 80 && M0.nibs.some(n => n.feast)) { st.pl = null; return out; } if (S[2] === 80 && cpuFor(st, 'stuck', !w.useful && !w.inway, dt) > 1.5) { st._for_stuck = 0; const H = tops(SX, 84), t = drops(q, SX, 71).filter(d => !onBuilder(d.ex)).sort((a, b) => Math.min(...b.ex.map(e => e[1])) - Math.min(...a.ex.map(e => e[1])) || overhang(a.ex, H, SX) - overhang(b.ex, H, SX) || a.x - b.x)[0]; if (t) { st.pl = Object.assign(t, { v: 0, v0: 0, useful: true }); st.turns = t.turn; st.plT = 2.5; } return out; } // (a piece that fits nowhere: out of the way, for the nibblers)
       if (st.turns > 0) { if (!CPU.last[p.id].jump) { out.jump = true; st.turns--; } } const xs = w.ex.map(e => e[0]);
       if (drive((Math.min(...xs) + Math.max(...xs) + 1) / 2 * T, 9) && st.turns <= 0 && !out.jump) { st.look -= dt; if (st.look <= 0 && w.useful && M().colOf(M0) === w.x && !onBuilder(w.ex, S[2] !== 80 && st.fell > 1) && (S[2] !== 80 || cpuFor(st, 'clear', true, dt) > (st.asked > 0 ? 0.3 : 0.1))) { tap('down'); st.pl = null; st._for_stuck = st._for_ask = 0; } } return out;
     }
@@ -133,6 +133,8 @@
     if (!B.on) return out; const low = BY.gy - 13, over = BY.towers[0][2] * T - 30, py = BY.plinth[2] * T;
     if (!on && x < 172 && c.x > 170 * T) { to(164.9 * T, BY.towers[1][2] * T - 34, true); return out; }      // it was left behind: back over the towers
     if (!on && x < 158 && c.x > 156.4 * T) { to(152.9 * T, over, true); return out; }
+    if (!on && r.alive && x > 172 && x < 176 && cpuFeet(r) < BY.towers[1][2] * T + 4) { // it fell out onto the second tower: over it, and down on its far side
+      const top = BY.towers[1][2] * T, there = to(177.2 * T, c.x < 176.6 * T ? top - 34 : top - 6, true); if (cpuFor(st, 'hopin', there, dt) > 0.7) cpuSay(p, 'Hop in!', 2); return out; }
     if (x < 151.2 && !on) { to(152.9 * T, low); return out; }                                      // wait at the edge
     if (x < 166.7 && !(M0.gate >= 1 && c.x > 163 * T)) { if (c.x < 155 * T && B.y > over + 6) { to(153 * T, over, true); return out; } if (c.x < 163.8 * T) { to(164.6 * T, over, true); return out; } to(164.9 * T, py - 6); return out; }
     if (!M0.pressed || M0.gate < 1 || !on && x < 172) { to(164.9 * T, py - 6); return out; }
@@ -152,22 +154,25 @@
   function hopTo(st, p, a, H, i, j, dt) {
     const out = {}, cx = cpuCx(p), tx = (a + j + 0.5) * T, up = H[i] - H[j], d = Math.sign(j - i), far = Math.abs(j - i); if (!p.grounded) { out.jump = p.vy < 0; const close = up > 0 && cpuFeet(p) > H[j] * T - 2 && Math.abs(tx - cx) < T; cpuSteer(out, p, close ? cx - d * 3 : tx, 4); return out; }
     if (far === 1 && up <= 0) { cpuSteer(out, p, tx, 4); return out; }
+    // a brick that sticks out with nothing under it: straight up beside it, then over onto it (with a run-up it would fly in below)
+    let lip = false; if (far === 1) for (let y = H[j] + 1; y < H[i]; y++) if (!M().solid(a + j, y)) lip = true; if (lip) { const spot = (a + i + (d > 0 ? 1 : 0)) * T - d * 16; if (Math.abs(cx - spot) > 4 || Math.abs(p.vx) > 30) { cpuSteer(out, p, spot, 3); return out; } out.jump = !CPU.last[p.id].jump; if (out.jump) st.lip = { x: spot, y: H[j] * T, t: G.time }; return out; }
     // run up to the edge of this stone, then jump
     let e = i; while (H[e + d] === H[i]) e += d; const edge = (a + e + (d > 0 ? 1 : 0)) * T, room = (edge - cx) * d;
     if (far > 4 && H[e + d] > H[i] && Math.abs(e - i) < 2) { let k = i; while (H[k - d] === H[i] && Math.abs(e - k) < 2) k -= d; st.leap = { edge, d, tx, y: H[i] * T, back: edge - d * Math.max(6, (edge - (a + k + (d > 0 ? 0 : 1)) * T) * d - 14), t: 2.4 }; return leap(st, p, dt); }
     if (up > 0 && far === 1 ? room < (up > 2 ? 17 : 26) : room < 16 || far <= 2 && room < 22) { out.jump = !CPU.last[p.id].jump; } if (d > 0) out.right = true; else out.left = true; return out;
   }
   function builder(st, p, o, dt) {
-    const M0 = G.mst, x = N(p), S = sec(), c = M0.cab; if (M0.zone === 'bucket') return rider(st, p); if (M0.zone === 'roof') { const m = M0.roof.m; if (M0.roof.done) return {}; if (m.on[0]) return walk(st, p, m.x + 80, 16); if (cpuFeet(p) < BY.gy - 60) return walk(st, p, m.x + 80); if (Math.abs(cpuCx(p) - m.x + 26) > 10 && p.grounded) return walk(st, p, m.x - 26, 7); const out = walk(st, p, m.x + 60, 4); if (p.grounded) out.jump = !CPU.last[p.id].jump; return out; }
+    const M0 = G.mst, x = N(p), S = sec(), c = M0.cab; if (M0.zone === 'bucket') return rider(st, p, dt); if (M0.zone === 'roof') { const m = M0.roof.m; if (M0.roof.done) return {}; if (m.on[0]) return walk(st, p, m.x + 80, 16); if (cpuFeet(p) < BY.gy - 60) return walk(st, p, m.x + 80); if (Math.abs(cpuCx(p) - m.x + 26) > 10 && p.grounded) return walk(st, p, m.x - 26, 7); const out = walk(st, p, m.x + 60, 4); if (p.grounded) out.jump = !CPU.last[p.id].jump; return out; }
     // under a falling piece, or where one is about to come down
     const head = Math.floor(p.y / T) - 1, on = (cells, x, row, d) => cells.some(([a, b]) => Math.abs((x + a + 0.5) * T - cpuCx(p)) < d && row + b >= head && row + b < cpuFeet(p) / T + 1), over = M0.fall.some(f => on(f.cells, f.x, M().land(f.cells, f.x, Math.max(0, Math.floor(f.y / T))), 30)); // (not one that comes down on a roof of bricks over the head)
     if (over && p.grounded) st.dodge = 0.3; if (st.dodge > 0) { st.dodge -= dt; const f = M0.fall[0]; const d = f ? Math.sign(cpuCx(p) - (f.x + 1) * T) || -1 : -1, out = {}; if (!pitAt(Math.floor(x + d * 1.4))) out[d > 0 ? 'right' : 'left'] = true; return out; }
     const gq = M0.piece; if (gq && gq.fit && p.grounded && cpuFor(st, 'under', on(gq.cells, gq.x, gq.row, 34), dt) > 0.35 && S && S[2] === 80) st.off = 0.9; if (st.off > 0) { st.off -= dt; if (pitAt(Math.floor(x - 1.6))) st.off = 0; const out = st.off ? { left: true } : { right: true }; if (!p.grounded) out.jump = p.vy < 0; return out; }
+    if (M0.nibs.some(n => n.feast) && M0.part === 2 && p.grounded) { st.tun = st.cave = st.here = 0; st.leap = null; if (!cpuOn(o.id)) cpuSay(p, 'They make room for steps!', 3); return {}; } // (a swarm eats the heap down)
     const nib = M0.nibs.find(n => { if (Math.abs(n.x - cpuCx(p)) > 200 || cpuFeet(p) < BY.gy - 4) return false; for (let c = Math.floor(Math.min(n.x, cpuCx(p)) / T); c <= Math.floor(Math.max(n.x, cpuCx(p)) / T); c++) if (M().solid(c, BY.g - 1)) return false; return true; }); if (nib) { const d = nib.x - cpuCx(p), out = {}; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, nib.x + 14, 4); return out; } if (Math.abs(d) < 86 && Math.abs(d) > 30) out.jump = !CPU.last[p.id].jump; if (d > 0) out.right = true; else out.left = true; if (Math.abs(d) < 34) out.down = true; return out; }
     if (M0.part === 3 || (x > 96 && x < 142)) return balls(st, p, o, dt);
     if (st.leap) return leap(st, p, dt);
     if (cpuOn(o.id) && S && S[2] === 80 && p.grounded && CPU.st[o.id].asked > 1.9 && !(st.room > 0)) { st.room = 1.6; st.roomX = Math.max(66 * T, cpuCx(p) - 3 * T); } if (st.room > 0) { st.room -= dt; const out = walk(st, p, st.roomX, 6); if (p.grounded && out.left && M().solid(Math.floor(x - 0.8), Math.floor(cpuFeet(p) / T) - 1)) out.jump = !CPU.last[p.id].jump; return out; } // (the computer driver asked for room)
-    if (!S) { const out = {}; out.right = true; if (!p.grounded) out.jump = p.vy < 0; else { const q = Math.floor(x + 0.9), row = Math.floor(cpuFeet(p) / T) - 1; if (M().solid(q, row)) out.jump = !CPU.last[p.id].jump; } return out; }
+    if (!S) return p.grounded ? through(p, { right: true }) : { right: true, jump: p.vy < 0 };
     const [a, b, goal] = S, H = tops(a, b), worth = i => (goal === 80 ? (a + i < 68 ? a + i - 200 : (BY.g - H[i]) * 20 - Math.abs(76 - a - i) + (a + i >= 80 ? 200 + i : 0)) : Math.min(a + i, goal + 1)); let s = clamp(Math.floor(x), a, b); for (const e of [-9, 9]) { const q = Math.floor((cpuCx(p) + e) / T); if (p.grounded && Math.abs(H[s - a] * T - cpuFeet(p)) > 8 && Math.abs((H[q - a] || 0) * T - cpuFeet(p)) < 8) s = q; } if (p.grounded && cpuFeet(p) > H[s - a] * T + 8) st.cave = 0.6; if (st.tun > 0) { // (enough once there is a better way up from outside)
       st.cave = 0; if ((st.tunT = (st.tunT || 0) - dt) < 0) { st.tunT = 0.4; const c = goal === 80 ? 67 : clamp(s, a, b), R = reach(H, a, c); let v = -1e9; for (let i = 0; i < H.length; i++) if (R.seen[i]) v = Math.max(v, worth(i)); if (v > st.was + (goal === 80 ? 15 : 1)) st.tun = 0; } if (st.tun > 0) return tunnel(st, p, dt); }
     if (st.cave > 0) { const m = M(), c = Math.floor(x - 0.8); let y = Math.floor(cpuFeet(p) / T); while (y < 27 && !m.solid(c, y)) y++; if (p.grounded && pitAt(c) && y >= BY.g + 2) { st.cave = 0; st.tun = 3; st.was = 1e9; return tunnel(st, p, dt); } // (wet concrete on that side: out at the other)
@@ -176,7 +181,7 @@
     let best = -1, bv = -1e9; for (let i = 0; i < H.length; i++) if (R.seen[i]) { const v = worth(i); if (v > bv + 0.01) { bv = v; best = i; } }
     if (st.sec !== goal || bv > st.top + 0.5) { st.here = st.sec === goal && st.top < -1e8 ? st.here : 0; st.sec = goal; st.top = bv; } else if (st.dr !== M0.dropped) { st.dr = M0.dropped; st.here = Math.max(0, st.here - 4); } st.here += dt; // (how long it has not got any further)
     if (best < 0) return walk(st, p, (s0 + 0.5) * T); let j = best; while (R.from[j] !== -1 && R.from[j] !== s0 - a) j = R.from[j];
-    if (!p.grounded) { const out = { jump: p.vy < 0 }; cpuSteer(out, p, st.aim === undefined ? cpuCx(p) : st.aim, 4); return out; }
+    if (!p.grounded) { const out = { jump: p.vy < 0 }; cpuSteer(out, p, st.lip && cpuFeet(p) > st.lip.y - 2 ? st.lip.x : st.aim === undefined ? cpuCx(p) : st.aim, 4); return out; } if (st.lip && G.time - st.lip.t > 0.15) st.lip = null;
     if (j === s0 - a) { // nowhere better: stand clear of the next drop
       const high = H[best + 1] < H[best] - 3 && best + a < 79, wait = st.here, pers = !cpuOn(o.id); if (pers && wait > 3) cpuSay(p, high ? 'Too high for me! A step in front of it, please!' : goal !== 80 ? 'A brick here, please!' : H[best] < BY.g ? 'One more step, please!' : 'Build me some steps!', 2.6);
       if (high && wait > (M0.part === 5 ? 1.2 : pers ? 6.5 : 5) && (goal !== 80 || pers || best + a < 68)) { st.tun = 8; st.here = 4; st.top = -1e9; st.was = bv; return tunnel(st, p, dt); } // (a pile of bricks shuts the road: lower, with the hammer)
@@ -205,14 +210,15 @@
     }
     return false;
   }
+  // on to the right with bricks in the way: hop over them, and what is too high for that gets the hammer
+  function through(p, q) {
+    const m = M(), cx = cpuCx(p), foot = Math.floor(cpuFeet(p) / T), c = Math.floor((cx + 27) / T); if (!p.grounded || !q.right || !m.solid(c, foot - 1)) return q; let k = 2; while (k < 5 && m.solid(c, foot - k)) k++;
+    let free = k < 5; for (let i = 2; i <= k; i++) for (const e of [-10, 10]) if (m.solid(Math.floor((cx + e) / T), foot - i)) free = false;   // (nor is there a way up with bricks right over the head)
+    if (!free && G.mst.cell[m.key(c, foot - 1)]) q.down = true; else q.jump = !CPU.last[p.id].jump; return q;
+  }
   function balls(st, p, o, dt) {
-    const M0 = G.mst, cx = cpuCx(p), b = M0.balls.find(b => cx < b.x0 + 5.8 * T), out = {}, foot = Math.floor(cpuFeet(p) / T); if (p.stun > 0) return out;
-    // bricks in the way: hop over them, and what is too high for that gets the hammer
-    const go = q => {
-      const m = M(), c = Math.floor((cx + 27) / T); if (!p.grounded || !q.right || !m.solid(c, foot - 1)) return q; let k = 2; while (k < 5 && m.solid(c, foot - k)) k++;
-      let free = k < 5; for (let i = 2; i <= k; i++) for (const e of [-10, 10]) if (m.solid(Math.floor((cx + e) / T), foot - i)) free = false;   // (nor is there a way up with bricks right over the head)
-      if (!free && M0.cell[m.key(c, foot - 1)]) q.down = true; else q.jump = !CPU.last[p.id].jump; return q;
-    };
+    const M0 = G.mst, cx = cpuCx(p), b = M0.balls.find(b => cx < b.x0 + 5.8 * T), out = {}; if (p.stun > 0) return out;
+    const go = q => through(p, q);
     if (!b) { out.right = true; if (!p.grounded) out.jump = p.vy < 0; return go(out); }
     // the bricks in the ball's road, wherever the crane put them: hide close behind them, and go when the ball has bounced off
     const left = b.x0 - 6.6 * T, c0 = Math.floor(b.x0 / T); let h = 0, L = 0, last = 0; for (let x = c0 - 3; x <= c0 + 6; x++) { let k = 0; for (let y = BY.g - 1; y > 8 && M0.cell[M().key(x, y)]; y--) k++; if (k) { L = L || x; last = x; } h = Math.max(h, k); }
@@ -227,13 +233,16 @@
     if (!L && !cpuOn(o.id) && cpuFor(st, 'bare', Math.abs(cx - left) < 30, dt) > 2.5) cpuSay(p, 'Put a few bricks in front of the ball!', 3);
     cpuSteer(out, p, left, 8); return go(out);
   }
-  function rider(st, p) {
+  function rider(st, p, dt) {
     const M0 = G.mst, m = M0.bucket.m, cx = cpuCx(p), mid = m.x + 52, x = N(p), out = {}; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, st.ax || mid, 5); return out; }
     const jumpTo = (tx, near) => { st.ax = tx; const d = tx - cx; if (d > 0) out.right = true; else out.left = true; if (near) out.jump = !CPU.last[p.id].jump; return out; };
     if (m.on[0]) { if (!M0.pressed && Math.abs(m.x + 52 - 164.9 * T) < 16 && Math.abs(m.y - BY.plinth[2] * T) < 26) return jumpTo(168.5 * T, cx > m.x + 80); if (x > 183 && m.y > BY.gy - 26 && m.x + 52 > 188 * T) return jumpTo(193.6 * T, cx > m.x + 76); cpuSteer(out, p, mid, 10); return out; }
     if (x < 152) { if (Math.abs(m.y - BY.gy) < 24 && Math.abs(mid - 152.9 * T) < 22) return jumpTo(mid, cx > 149.6 * T); cpuSteer(out, p, 149 * T, 8); return out; }
     if (x > 166 && x < 171) { if (!M0.pressed) { cpuSteer(out, p, 168.5 * T, 6); return out; } if (M0.gate >= 1 && Math.abs(m.y - BY.plinth[2] * T) < 26 && Math.abs(mid - 164.9 * T) < 20) return jumpTo(mid, cx < 167.7 * T); cpuSteer(out, p, 167.6 * T, 6); return out; }
-    if (x > 190) out.right = true; return out;
+    if (x > 190) { out.right = true; return out; }
+    // on top of a tower, fallen out of the bucket: back in as soon as it hangs beside it
+    const f = cpuFeet(p), d = mid - cx, gap = Math.abs(d) - 52; if (Math.abs(M0.cab.v) < 60 && gap > -30 && gap < 2.4 * T && m.y > f - 1.6 * T && m.y < f + 4.5 * T) return jumpTo(mid, gap < 1.3 * T || (d > 0 ? cx > (Math.floor(cx / T) + 1) * T - 12 && !M().solid(Math.floor(cx / T) + 1, Math.floor(f / T)) : cx < Math.floor(cx / T) * T + 12 && !M().solid(Math.floor(cx / T) - 1, Math.floor(f / T))));
+    if (!cpuOn(1 - p.id) && cpuFor(st, 'fetch', true, dt) > 2) cpuSay(p, 'Fetch me with the bucket, please!', 3); return out;
   }
   cpuBrain('brickyard', { think(st, p, o, dt) { if (!p.alive) { st.leap = null; return {}; } return p.id ? crane(st, p, dt) : builder(st, p, o, dt); } });
 })();
