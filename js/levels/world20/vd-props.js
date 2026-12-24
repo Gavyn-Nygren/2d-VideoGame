@@ -4,9 +4,8 @@
    The ones that take t draw on the level's own ctx every frame, at 0, 0: they move. */
 'use strict';
 
-const VDI = '#2c1a3a'; // the outline of everything here
 
-const VDP = {
+const VDP_OLD = {
   g(c, x0, y0, x1, y1, ...st) { const g = c.createLinearGradient(x0, y0, x1, y1); st.forEach((q, i) => g.addColorStop(i / (st.length - 1), q)); return g; },
   ink(c, w = 3) { c.strokeStyle = VDI; c.lineWidth = w; c.lineJoin = c.lineCap = 'round'; c.stroke(); },
   word(c, s, x, y, size, col, align = 'center') { c.font = `${size}px "Lilita One", "Arial Rounded MT Bold", sans-serif`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y); },
@@ -174,3 +173,5 @@ const VDP = {
   // Bo's hammer. Origin: the hand, the head up at -40
   hammer(c) { Brush.beam(c, 0, 9, 0, -38, 6, '#a8683c', 3); c.fillStyle = '#ffb03a'; c.fillRect(-4, -2, 8, 10); c.fillStyle = this.g(c, 0, -56, 0, -32, '#e8ecff', '#a0a8d0', '#646c98'); rrOn(c, -21, -56, 42, 25, 5); c.fill(); this.ink(c, 3.2); c.fillStyle = '#ff9a3c'; c.fillRect(-5, -56, 10, 25); c.strokeStyle = VDI; c.lineWidth = 1.8; c.strokeRect(-5, -56, 10, 25); c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(-18, -53, 11, 3.6); },
 };
+
+for (const k in VDP_OLD) if (!(k in VDP)) VDP[k] = VDP_OLD[k];
