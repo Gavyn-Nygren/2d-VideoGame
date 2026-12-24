@@ -92,7 +92,7 @@ MODES.brickyard = {
     Object.assign(st, {
       part: 0, t: 0, eve: 0, cell: {}, fall: [], dropped: 0, zone: 'blocks',
       cab: { x: 9 * T, y: BY.gy - 8, v: 0, in: false, up: 0, sw: 0, sv: 0 }, piece: null, next: 'O', bag: [], wait: 0.6, prev: {},
-      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, jam: 0, jamT: 0, ham: 0, hamCd: 0,
+      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, jam: 0, jamT: 0, far: 0, ham: 0, hamCd: 0,
       bucket: { m: Movers.add({ kind: 'bucket', x: 0, y: 0, w: 104, h: 12, off: true }), y: 8 * T, on: false, k: 0 }, gate: 0, pressed: false,
       dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0, kind: 0, pit: 2 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
     });
@@ -227,24 +227,25 @@ MODES.brickyard = {
       if (n.dead) return false; if (wall) { n.bite += dt; if (n.bite > 1.5) { n.bite = 0; n.ate = (n.ate || 0) + 1; this.hit(st, c, row, 2); Sfx.play('byChomp'); if (n.ate > 1) { FX.word('Burp!', n.x, n.y - 44, '#a5f2d6', 18); FX.smoke(n.x, n.y - 14, 5, 'rgba(220,255,240,0.7)', 12); return false; } } } else { n.bite = 0; n.x += 52 * dt; } return n.x < 79 * T;
     });
   },
-  // ----- a heap that shuts the wall. Bricks can't be taken back, so a crane driver who misses now and then could pile them up until
-  // nobody gets up there any more. After a while without a way up a swarm of nibblers eats the heap down to steps.
-  stepsAt: x => (x > 79 ? 9 : x < 72 ? 1 : 7 - 2 * Math.floor((79 - x) / 2)), // how high each column may stay
+  // ----- a heap that shuts the way. Bricks can't be taken back, so a crane driver who misses now and then could pile them up until
+  // nobody gets any further. After a while a swarm of nibblers eats the heap: down to steps at the wall, down to two bricks at the first pits.
+  stepsAt: x => (x > 79 ? 9 : x < 62 ? 2 : x < 72 ? 1 : 7 - 2 * Math.floor((79 - x) / 2)), // how high each column may stay
   highAt(x) { let y = 2; while (y < 27 && !this.solid(x, y)) y++; return BY.g - y; },
-  tooHigh(st) { const L = []; for (let x = 62; x < 84; x++) if (this.highAt(x) > this.stepsAt(x)) L.push(x); return L; },
+  tooHigh(st) { const L = []; for (let x = st.part === 1 ? 16 : 62; x < (st.part === 1 ? 62 : 84); x++) if (this.highAt(x) > this.stepsAt(x)) L.push(x); return L; },
   // is there a way up the wall for a person: 3 bricks up at a time, less over a gap
   wayUp() {
     const a = 61, H = [], r = this.run; for (let x = a; x <= 80; x++) H.push(this.highAt(x)); const c = Math.floor(this.mid(r) / T) - a, on = H[c] !== undefined && Math.abs((BY.g - H[c]) * T - this.feet(r)) < 8, q = [on ? c : 0], seen = { [q[0]]: true };
     while (q.length) { const i = q.shift(); if (i === 80 - a) return true; for (const d of [1, -1]) for (let k = 1; k < 4; k++) { const j = i + d * k; if (H[j] === undefined) break; if (!seen[j] && H[j] - H[i] <= 4 - k) { seen[j] = true; q.push(j); } if (H[j] >= H[i]) break; } } return false;
   },
   jamStep(st, dt) {
-    if (st.part !== 2 || this.run.grounded && this.mid(this.run) > 80 * T) { st.jam = 0; return; } if ((st.jamT -= dt) > 0) return; st.jamT = 0.5; if (st.nibs.some(n => n.feast)) return; st.jam += this.wayUp() ? 0.2 : 0.5;
-    if (st.jam > 45 && this.tooHigh(st).reduce((n, x) => n + this.highAt(x) - this.stepsAt(x), 0) > 4) { st.jam = 15; for (let i = 0; i < 6; i++) st.nibs.push({ x: (62.2 - i * 1.1) * T, y: BY.gy, v: 1, bite: 0, t: 0, a: 0, d: 1, feast: true }); Sfx.play('bySqueak'); HUD.say('Too many bricks! The nibblers eat the heap down to steps', 4); }
+    const r = this.run, x = this.mid(r), one = st.part === 1; if (!one && st.part !== 2 || !one && r.grounded && x > 80 * T) { st.jam = 0; return; } if ((st.jamT -= dt) > 0) return; st.jamT = 0.5; if (st.nibs.some(n => n.feast)) return;
+    if (one && r.grounded && x > st.far + 2 * T) { st.far = x; st.jam = 0; } if (!one && st.far) st.far = st.jam = 0; st.jam += !one && this.wayUp() ? 0.2 : 0.5;
+    if (st.jam > 45 && this.tooHigh(st).reduce((n, x) => n + this.highAt(x) - this.stepsAt(x), 0) > 4) { st.jam = 15; const x0 = one ? Math.max(8 * T, Math.min(Cam.view().x - 30, x - 8 * T)) : 62.2 * T; for (let i = 0; i < 6; i++) st.nibs.push({ x: x0 - i * 1.1 * T, y: BY.gy, v: 1, bite: 0, t: 0, a: 0, d: 1, feast: true, full: i % 3 === 0 }); Sfx.play('bySqueak'); HUD.say('Too many bricks! Here come the hungry nibblers', 4); }
   },
-  // one of the swarm: up and over the bricks to a column that is too high, and brick by brick down with it
+  // one of the swarm (light enough for wet concrete): up and over the bricks to a column that is too high, and brick by brick down with it
   eatStep(st, n, dt) {
-    const top = x => (BY.g - this.highAt(x)) * T; if (n.c === undefined || this.highAt(n.c) <= this.stepsAt(n.c)) { const L = this.tooHigh(st), free = L.filter(x => !st.nibs.some(o => o !== n && o.c === x)), near = (free.length ? free : L).sort((a, b) => Math.abs(a * T - n.x) - Math.abs(b * T - n.x)); n.c = near[0]; }
-    if (n.c === undefined || n.t > 24) { FX.word('Burp!', n.x, n.y - 44, '#a5f2d6', 18); FX.smoke(n.x, n.y - 14, 5, 'rgba(220,255,240,0.7)', 12); Sfx.play('bySqueak'); return false; }
+    const top = x => (BY.g - Math.max(0, this.highAt(x))) * T; if (n.c === undefined || this.highAt(n.c) <= this.stepsAt(n.c)) { const L = this.tooHigh(st), free = L.filter(x => !st.nibs.some(o => o !== n && o.c === x)), near = (free.length ? free : L).sort((a, b) => Math.abs(a * T - n.x) - Math.abs(b * T - n.x)); n.c = near[0]; }
+    if (n.c === undefined || n.t > 24) { if (n.full) FX.word('Burp!', n.x, n.y - 44, '#a5f2d6', 18); FX.smoke(n.x, n.y - 14, 5, 'rgba(220,255,240,0.7)', 12); Sfx.play('bySqueak'); return false; }
     const d = (n.c + 0.5) * T - n.x, here = Math.abs(d) < 3, y = top(Math.floor(n.x / T)), q = here ? y : Math.min(y, top(Math.floor((n.x + Math.sign(d) * 18) / T))); if (!here) n.d = Math.sign(d); n.y += clamp(q - n.y, -420 * dt, 620 * dt); n.a = approach(n.a, !here && n.y > q + 6 ? 1 : 0, dt * 9);
     if (!here) { n.bite = 0; if (n.y < q + 6) n.x += clamp(d, -230 * dt, 230 * dt); } else if (Math.abs(n.y - y) < 6 && (n.bite += dt) > 0.36) { n.bite = 0.01; this.hit(st, n.c, Math.round(y / T), 9); Sfx.play('byChomp'); } return true;
   },
