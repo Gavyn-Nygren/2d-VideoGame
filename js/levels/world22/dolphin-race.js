@@ -229,7 +229,7 @@ MODES.dolphinrace = {
 (() => {
   const LV = LEVELS.find(l => l.name === 'Dolphin Race'); for (const k of ['signs', 'map']) delete LV[k];
   Object.assign(LV, Land.make(DOLF.COLS, DOLF.ROWS, m => { m.put(10, 27, '1'); m.put(8, 29, '2'); }), {
-    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, loadScene: 'sea-reef', scenes: ['sky-lagoon', 'sea-reef', 'sky-cliffs', 'sea-hole', 'sky-storm', 'sea-wreck', 'sky-night', 'sea-trench', 'sky-sunset', 'sea-hoard'], match: { bestOf: 5, roundTime: 65 }, act: { label: 'zoom' },
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, loadScene: 'sea-reef', scenes: ['sky-lagoon', 'sea-reef', 'sky-cliffs', 'sea-hole', 'sky-storm', 'sea-wreck', 'sky-night', 'sea-trench', 'sky-sunset', 'sea-hoard'], match: { bestOf: 5, roundTime: 65 }, act: { label: 'zoom' }, tagLift: 22,
     cam: { zoom: 0.84, min: 0.55, look: 230, pad: [200, 165], y: 0.5, leash: false },
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer and flip', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer and flip', pad: 'stick ▲ ▼ steer and flip,' },
     tip: 'Dive, burst out of the water, flip, and land nose first. Rings and flips fill your zoom stars.',

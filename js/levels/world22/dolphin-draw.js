@@ -81,8 +81,8 @@ const DOLDraw = {
     // water streams off whoever has just come out
     if (inA && D.airT < 0.9) { const g = Quill.raw(ctx); g.fillStyle = rgbaOf(this.K(st.i).foam, 0.9); g.beginPath(); for (let i = 0; i < 14; i++) { const u = (t * 2.2 + i * 0.17) % 1, w = i / 13 - 0.5, X = D.x + Math.cos(D.a) * w * 120 - D.vx * u * 0.05, Y = D.y + Math.sin(D.a) * w * 120 + 16 + u * u * 46, r = 2.2 * (1 - u) * (1 - D.airT); if (r > 0.3) { g.moveTo(X + r, Y); g.ellipse(X, Y, r, r * 1.6, 0, 0, 6.3); } } g.fill(); }
     if (diz) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; this.starAt(D.x + Math.cos(a) * 26, D.y - 48 + Math.sin(a) * 7, 0.5, 1); }
-    // three zoom stars over the rider's head
-    if (G.mode === 'play') { const y = D.y - 78, no = D.noStar > 0 ? Math.sin(D.noStar * 60) * 4 : 0; for (let i = 0; i < 3; i++) { const u = clamp(D.star - i, 0, 1); this.starAt(D.x - 22 + i * 22 + no, y - (i === 1 ? 4 : 0), u >= 1 ? 1 + 0.06 * Math.sin(t * 5 + i) : 0.88, u); } }
+    // three zoom stars over the rider's head (the name is there while a round is announced)
+    if (G.mode === 'play' && !(G.introT > 0) && !(G.match && (G.match.phase === 'ready' || G.match.phase === 'count'))) { const y = D.y - 78, no = D.noStar > 0 ? Math.sin(D.noStar * 60) * 4 : 0; for (let i = 0; i < 3; i++) { const u = clamp(D.star - i, 0, 1); this.starAt(D.x - 22 + i * 22 + no, y - (i === 1 ? 4 : 0), u >= 1 ? 1 + 0.06 * Math.sin(t * 5 + i) : 0.88, u); } }
   },
   // the bubble that carries a dolphin and its rider past the rock
   big() {
