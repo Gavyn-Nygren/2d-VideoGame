@@ -27,12 +27,15 @@
   const FLIPS = [0, 1, 3, 6, 10, 15];
   const apex = (P, g) => P.y - (P.vy < 0 ? P.vy * P.vy / (2 * g) : 0); // (how high this jump will go: the picture makes room before it is needed)
   const live = () => isLive() && G.mode === 'play';
-  // words that pop up: above the ones that are there already (several come at once when somebody lands), below them at the scoreboard;
-  // where the picture moves fast they ride along with it
+  // words that pop up look for a free place: not on a performer, not on another word (a new one rises faster than an old one), not
+  // behind the scoreboard. Where the picture moves fast they ride along with it
+  const BODY = { bike: [76, 178, 76, 10], dive: [118, 178, 118, 16], plane: [76, 142, 76, 44], bounce: [66, 178, 66, 10], wet: [58, 104, 58, 10] }; // (left, up, right, down of a performer's feet, with the button tag over the head)
+  const SPOTS = [[0, 0], [0, -34], [0, -68], [1, 0], [-1, 0], [1, -36], [-1, -36], [1, 38], [-1, 38], [0, -102], [1, 76], [-1, 76], [1.6, 0], [-1.6, 0], [1.6, 44], [-1.6, 44], [0, 70], [0, 104]];
   const word = (text, x, y, col, size) => {
-    const V = Cam.view(), old = G.particles.filter(q => q.kind === 'word' && q.life > 0.12), half = t => t.length * 0.27, hit = () => old.find(q => Math.abs(q.x - x) < half(q.str) * q.size + half(text) * size + 6 && y - q.y > (q.size + size) * -0.56 && y - q.y < (q.size + size) * 0.56 + 30); // (a new word rises faster than an old one)
-    y = Math.max(y, V.y + 86 / Cam.z + size); let up = -1; for (let i = 0, q; i < 6 && (q = hit()); i++) { const d = (q.size + size) * 0.6; if (up < 0 && q.y - d < V.y + 86 / Cam.z) up = 1; y = q.y + (up > 0 ? d + 32 : -d); }
-    FX.word(text, x, y, col, size); const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word' && G.mst.act.key !== 'bounce') Object.assign(w, { half: half(text) * size, cam: [Cam.cx, Cam.cy, Cam.z] });
+    const st = G.mst, V = Cam.view(), z = Cam.z, half = text.length * 0.27 * size, top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86;
+    const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !st.P.some(P => { const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], py = P.y - (P.back && st.act.key === 'bike' ? 84 : 0); return X + half > P.x - B[0] && X - half < P.x + B[2] && Y + size * 0.6 > py - B[1] && Y - size * 0.6 < py + B[3]; }) && !old.some(q => Math.abs(q.x - X) < q.str.length * 0.27 * q.size + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
+    x = clamp(x, V.x + half + 10, V.x + V.w - half - 10); y = Math.max(y, top + 1); const at = SPOTS.find(([a, b]) => free(x + a * side, y + b)) || [0, 0]; FX.word(text, x + at[0] * side, y + at[1], col, size);
+    const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word' && st.act.key !== 'bounce') Object.assign(w, { half, cam: [Cam.cx, Cam.cy, z] });
   };
   const gain = (st, P, n, what, x, y, big) => { if (st.end) return; P.pts += n; P.pop = 1; st.joy = Math.min(3, st.joy + 0.5 + n * 0.3); word((what ? what + ' ' : '') + '+' + n, x, y, big ? '#ffe27a' : PCOL[P.id], big ? 32 : 22); Sfx.play('shPoint', n); };
 
