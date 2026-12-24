@@ -198,7 +198,7 @@ MODES.robopong = {
     }
     if (st.c === 3) return this.megaBall(st, b, px);
     // Robo
-    const R = st.robo, f = RP.robo; if (b.vx > 0 && b.x + r >= f && px + r < f + 14 && Math.abs(b.y - R.y) <= R.h / 2 + r * 0.8 && R.dizzy <= 0) { if (b.gold) { R.dizzy = 1.6; R.spin = 1; this.mood(st, 'dizzy', 1.6); FX.hit(this.wx(st, b.x), b.y, { k: 1.2, col: '#ffd447' }); FX.word('CLANG!', this.wx(st, f), R.y - 80, '#ffd447', 26); } else { this.roboHit(st, b); return false; } }
+    const R = st.robo, f = RP.robo; if (b.vx > 0 && b.x + r >= f && px + r < f + 14 && Math.abs(b.y - R.y) <= R.h / 2 + r * 0.8 && R.dizzy <= 0) { if (b.gold) { R.dizzy = 1.6; R.spin = 1; this.mood(st, 'dizzy', 1.6); FX.hit(this.wx(st, b.x), b.y, { k: 1.2, col: '#ffd447' }); FX.word('CLANG!', this.wx(st, f), R.y + 96, '#ffd447', 26); } else { this.roboHit(st, b); return false; } }
     if (b.x > RP.goal) { this.point(st, b); return true; }
     if (b.x < 34) { this.missed(st, b); return true; }
     return false;
@@ -266,7 +266,7 @@ MODES.robopong = {
       const fx = st.hx + RP.face - RP.cart + q.sx, h = this.half(q);
       for (const b of run.bolts) if (!b.got && b.k === q.k && Math.abs(b.x - fx + 14) < 34 && Math.abs(b.y - q.y) < h + 12) { b.got = 1; st.bolts++; q.run = (q.run || 0) + 1; Sfx.play('rpBolt', 1 + Math.min(12, q.run) * 0.05); FX.glint(b.x, b.y, '#fff2b0'); FX.word('+1', b.x, b.y - 14, '#ffd447', 15); }
       for (const w of run.walls) { if (w.hp <= 0 || w.k !== q.k || w.d < 0.4) continue; if (fx < w.x || fx > w.x + w.w + 26 || q.y + h <= w.y + 5 || q.y - h >= w.y + w.h - 5) continue; w.hp = 0; const x = w.x + 20, cols = [RP.paint, ['#d8b480', '#e3c592', '#c99c6c', '#b98a5c', '#e8d0a4'], ['#7f9086', '#97a4a2', '#6d8c82', '#d8a63c', '#5d6a68']][x > RPart.gate(st.c) ? Math.min(2, st.c + 1) : st.c], smash = q.sw < RP.swing + 0.07;
-        FX.shards(x, q.y, smash ? 26 : 14, [cols[w.col], '#efe2c2', cols[(w.col + 2) % 5]], smash ? 560 : 300); if (smash) { st.smashes++; Sfx.play('rpSmash'); FX.word('SMASH!', x + 30, q.y - 50, '#ffd447', 24); st.bolts += 2; FX.word('+2', x + 30, q.y + 30, '#ffd447', 17); Cam.kick(-6, 0); hitStop(0.03); } else { q.stun = 0.6; q.run = 0; const l = Math.min(3, st.bolts); st.bolts -= l; Sfx.play('rpBonk'); FX.word('BONK!', x, q.y - 50, '#ff8a7a', 24); if (l) FX.word('-' + l, x, q.y + 34, '#ff8a7a', 17); Cam.kick(-10, 0); fxShake(0.2); rumble(q.k, 0.5, 0.4, 180); } }
+        FX.shards(x, q.y, smash ? 26 : 14, [cols[w.col], '#efe2c2', cols[(w.col + 2) % 5]], smash ? 560 : 300); if (smash) { st.smashes++; Sfx.play('rpSmash'); FX.word('SMASH!', x + 60, q.y - 50, '#ffd447', 24); st.bolts += 2; FX.word('+2', x + 30, q.y + 30, '#ffd447', 17); Cam.kick(-6, 0); hitStop(0.03); } else { q.stun = 0.6; q.run = 0; const l = Math.min(3, st.bolts); st.bolts -= l; Sfx.play('rpBonk'); FX.word('BONK!', x, q.y - 50, '#ff8a7a', 24); if (l) FX.word('-' + l, x, q.y + 34, '#ff8a7a', 17); Cam.kick(-10, 0); fxShake(0.2); rumble(q.k, 0.5, 0.4, 180); } }
     }
     if (d < 1) { st.c++; st.n = 0; st.his = RP.his; st.ours = RP.ours; st.v = 0; st.hx = end; st.told = false; R.x = RP.robo; R.y = RP.mid; R.hurt = 0; R.red = false; this.arena(st); this.go(st, 'in'); this.mood(st, 'smug', 3); this.say(st, st.c === 3 ? '' : ['', 'Welcome to my kitchen!', 'Try THIS one!'][st.c] || '', 2); }
   },

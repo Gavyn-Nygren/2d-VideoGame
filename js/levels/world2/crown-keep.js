@@ -91,7 +91,7 @@ MODES.crownkeep = {
   go() { const st = G.mst; st.cr.vy = 40; Sfx.play('ckHorn'); },
   // ---------- the crown
   wearer(st) { return st.cr.by === null ? null : G.players[st.cr.by]; },
-  take(st, p, steal) { const c = st.cr, was = c.by; c.by = p.id; c.inv = steal ? 1 : 0.5; c.fly = 0; st.run = 0; st.last = p.id; st.held[p.id]++; const x = p.x + PW / 2; Sfx.play(steal ? 'ckSteal' : 'ckTake'); FX.ring(x, p.y, 46, C.gold, 5); FX.sparks(x, p.y - 6, 14, '#ffe08a'); rumble(p.id, 0.4, 0.5, 120); if (steal) { st.steals[p.id]++; FX.word('STOLEN!', x, p.y - 34, p.id ? '#9fc4ff' : '#ffb08a', 26); Cam.punch(0.05); } else if (was === null && st.t > 1) FX.word('Mine!', x, p.y - 30, p.id ? '#9fc4ff' : '#ffb08a', 18); st.fires = []; },
+  take(st, p, steal) { const c = st.cr, was = c.by; c.by = p.id; c.inv = steal ? 1 : 0.5; c.fly = 0; st.run = 0; st.last = p.id; st.held[p.id]++; const x = p.x + PW / 2; Sfx.play(steal ? 'ckSteal' : 'ckTake'); FX.ring(x, p.y, 46, C.gold, 5); FX.sparks(x, p.y - 6, 14, '#ffe08a'); rumble(p.id, 0.4, 0.5, 120); if (steal) { st.steals[p.id]++; FX.word('STOLEN!', x, p.y - 34, p.id ? '#9fc4ff' : '#ffb08a', 26); Cam.punch(0.05); } else if (was === null && st.t > 1) FX.word('Mine!', x, p.y + 44, p.id ? '#9fc4ff' : '#ffb08a', 18); st.fires = []; },
   // knock it off someone's head
   loose(st, p, vx, vy) { const c = st.cr; if (c.by !== p.id) return; c.by = null; c.x = p.x + PW / 2; c.y = p.y - 8; c.vx = vx; c.vy = vy; c.rest = false; c.lock = [0.12, 0.12]; c.lock[p.id] = 0.75; c.inv = 0; st.run = 0; Sfx.play('ckLoose'); },
   // trouble hits someone: a push, a moment of stars, and the crown comes off
