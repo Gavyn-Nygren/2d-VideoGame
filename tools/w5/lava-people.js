@@ -4,6 +4,7 @@
 //   node tools/w5/lava-people.js [--human=lag,eager,slow] [--seeds=1,2,3] [--max=900] [--human-is=0,1]
 //   lag    plays its role well, but reacts at the computer's Easy speed and stands still 0.35 s before each jump
 //   eager  plays its role, but every 4-12 s often runs off to one side for 1-3 s, jumping now and then (an excited kid)
+//   --where  also lists those stuck spots: when, where both stand, and what the computer stands on or waits for
 //   slow   plays its role, but holds still for 2-5 s every 8-15 s and walks at about half speed (a younger player)
 // Prints per run: cleared or not, the time, the ouches, each part's time, the closest the lava came, how many
 // "stuck" spots (8 s or more where the computer's character moves less than 24 px), and the computer's busiest second
@@ -63,7 +64,7 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       P.loadLevel(i);
       const cpu = G.players[1 - hid];
       const pos = () => ({ x: cpu.x, y: cpu.y });
-      let anchor = Object.assign(pos(), { t: 0 }), n = 0, flagged = false, stuck = 0, flips = 0, at = '', win = [], last = null, close = 1e9;
+      let anchor = Object.assign(pos(), { t: 0 }), n = 0, flagged = false, stuck = 0, spots = [], flips = 0, at = '', win = [], last = null, close = 1e9;
       const steps = Math.round(maxT / P.DT);
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 240 && G.mode === 'play'; k++, n++) {
@@ -71,7 +72,7 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
           const t = n * P.DT, st = G.mst;
           const q = pos();
           if (Math.hypot(q.x - anchor.x, q.y - anchor.y) > 24) { anchor = Object.assign(q, { t }); flagged = false; }
-          else if (t - anchor.t > 8 && !flagged) { flagged = true; stuck++; }
+          else if (t - anchor.t > 8 && !flagged) { flagged = true; stuck++; const hp = G.players[hid], S = st.secs[st.sec], row = q2 => Math.round(S.floorR - (q2.y + q2.h) / 30), on = st.buttons.find(b => b.owner === cpu.id && Math.abs(b.c * 30 + 15 - cpu.x - cpu.w / 2) < 30 && Math.abs((b.r + 1) * 30 - cpu.y - cpu.h) < 34); spots.push(`${Math.round(t)}s part ${st.sec + 1} ${st.phase}: computer col ${Math.round(cpu.x / 30)} row ${row(cpu)}${on ? ' at button ' + on.group + (on.hold ? ' (hold)' : '') + (on.latched || on.down ? ' down' : ' up') : ''}, person col ${Math.round(hp.x / 30)} row ${row(hp)}, lava ${Math.round((st.lavaY - cpu.y - cpu.h) / 30)} rows under`); }
           const key = cpu.input ? ['left', 'right', 'jump', 'down'].map(k2 => (cpu.input[k2] ? 1 : 0)).join('') : '';
           if (last != null && key !== last) win.push(t);
           last = key; while (win.length && win[0] < t - 1) win.shift(); if (win.length > flips) { flips = win.length; at = `part ${st.sec + 1} ${st.phase} at ${Math.round(t)} s`; }
@@ -84,9 +85,10 @@ const maxT = +opt('max', 900), humanIs = opt('human-is', '0,1').split(',').map(N
       }
       P.CPU.filter = null; B.think = think0;
       const res = G.results[i], st = G.mst;
-      return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, towers: (st.partT || []).map(x => Math.round(x)), stuck, flips, at, close: Math.round(close) };
+      return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, towers: (st.partT || []).map(x => Math.round(x)), stuck, spots, flips, at, close: Math.round(close) };
     }, { hum, hid, seed, maxT });
     console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, part ' + (r.room + 1)}  ouches ${r.ouches}  parts ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s (${r.at})${errs.length ? '  ERR ' + errs[0] : ''}`);
+    if (args.includes('--where')) for (const q of r.spots) console.log('      ' + q);
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

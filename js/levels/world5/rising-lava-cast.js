@@ -354,7 +354,7 @@ function lavaFountain(R, y, v, t, a) {
   // curtains of lava that run off both ends and fall away in curves, the far ones first
   for (const s of [-1, 1]) { F.arc(x + s * h * 0.52, at(s * 0.52) - 2, s, 104, 236, 15, t, 3 + s); F.arc(x + s * h * 0.78, at(s * 0.78) - 6, s, 62, 262, 19, t, 9 + s); }
   // the jet leans to and fro and spreads out under the stone
-  F.jet(x, y + 4, yb, u => h * (0.3 + 0.1 * u + 0.36 * Math.pow(u, 4)), u => m * Math.sin(u * 4 + t * 3) * 7 * (1 - u) * u * 2, t, 520);
+  F.jet(x, y + 4, yb, u => h * (0.3 + 0.1 * u + 0.36 * Math.pow(u, 4)), u => m * Math.sin(u * 4 + t * 3) * 7 * (1 - u) * u * 2, t, 520, ta);
   F.crown(x - h * 0.86, at(-0.86) + 4, x + h * 0.86, at(0.86) + 4, 26, 15, t); F.crown(x - 74, yb - 2, x + 74, yb - 2, 22, 11, t * 0.9, -1, 40);
   // drops that fly off where it breaks
   const L = []; for (let i = 0; i < 40; i++) { const u = (t * 0.85 * m * (0.8 + (i % 5) * 0.1) + i / 40) % 1, s = i & 1 ? 1 : -1, q = F.h(i, 3), vx = s * (80 + q * 190), up = 90 + q * 150; L.push([x + s * h * 0.8 + vx * u, at(s * 0.8) + 6 - up * u + (420 + up) * u * u, vx, -up + 2 * (420 + up) * u, (1 - u * 0.6) * (3.4 + q * 6)]); } F.drops(L);
