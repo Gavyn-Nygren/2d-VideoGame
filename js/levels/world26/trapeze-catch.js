@@ -32,7 +32,7 @@ const TZ_LAND = Land.make(300, 66, m => {
 });
 const TZ_DEF = Object.assign({
   name: 'Trapeze Catch', world: 25, kind: 'team', mode: 'trapeze', big: true, passPartners: true, recordName: 'Trapeze Catch 2', drawn: true,
-  cam: { zoom: 1.24, min: 0.6, look: 40, pad: [210, 165], y: 0.52, leash: false },
+  cam: { zoom: 1.24, min: 0.5, look: 40, pad: [210, 165], y: 0.52, leash: false },
   theme: { terrain: 'w26saw', scene: 'w26top', sun: 'rgba(255, 244, 200, 0)' },
   act: { label: 'catch' },
   tip: 'Swing, let go at the top, and catch each other. Hold down in the air to flip!',
@@ -121,7 +121,9 @@ MODES.trapeze = {
     else { const m = this.amp(b); a += m > 0.24 ? -b.w * 0.9 : Math.sign(b.w || 1) * 0.12; }
     b.w += a * dt; const m = this.amp(b); if (m > 1.02) b.w *= 1 - Math.min(1, (m - 1.02) * 14 * dt); b.th = clamp(b.th + b.w * dt, -1.25, 1.25);
   },
-  press(st, p) { const r = st.R[p.id], j = p.pendingJump, down = !!p.input.act, was = r.act; r.act = down; if (r.s !== 'foot') { p.pendingJump = false; p.jumpBuf = 0; } p.pendingAct = false; return { jump: j, act: down && !was, off: !down && was }; },
+  press(st, p) { const r = st.R[p.id], j = p.pendingJump, down = !!p.input.act, was = r.act; r.act = down; if (r.s !== 'foot') { p.pendingJump = false; p.jumpBuf = 0; }
+    if (st.crown) { p.pendingJump = false; p.jumpBuf = p.dropT = 0; p.downLatch = true; } // (the show is over: nobody hops or drops off the sinking chandelier)
+    p.pendingAct = false; return { jump: j, act: down && !was, off: !down && was }; },
   pre(dt) {
     const st = G.mst; for (const b of st.bars) this.barStep(st, b, dt);
     for (const p of G.players) {
@@ -216,9 +218,10 @@ MODES.trapeze = {
     const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), a = this.fly(st, r, r.from, p.x + 11, p.y + 13, r.vx, r.vy), k = this.help(r), M = 70 + 230 * k; let m = 0; r.past = !r.thrown && f * r.vx0 > 0 && f * a.tx < -5 && a.d < 1e8; if (a.t > 0.03 && a.d < 170 + 260 * k && Math.abs(a.tx) > 5 && (r.past || f * a.tx >= 0 || k >= 1)) m = clamp(a.tx / Math.max(0.16, a.t), -M, M); r.mag = m; r.vx = approach(r.vx, r.vx + m, (260 + 900 * k) * dt);
     if (a.d > 30 && k > 0.4 && a.t > 0.1) { if (a.ty > 30) r.vy += 420 * k * dt; else if (r.vy > 0) r.vy -= 420 * k * dt; } // (too high over the hands: down a little; too low: it falls more slowly)
   },
-  tryGrab(st, p, r) { if (p.grounded || r.tuck || (r.s === 'foot' && p.input.down)) return; for (const b of st.bars) if (b.by === null && b.cd <= 0 && b.lift < 0.1 && !(r.cd > 0 && r.cdBar === b) && Math.abs(b.x - p.x) < 260) { const [x, y] = this.hands(b), R = (r.s === 'foot' ? 42 : TZ.grabR) + 34 * this.help(r); if (Math.hypot(x - p.x - 11, y - p.y + 8) < R) { this.grab(st, r, b); return; } } },
+  tryGrab(st, p, r) { if (st.crown || p.grounded || r.tuck || (r.s === 'foot' && p.input.down)) return; for (const b of st.bars) if (b.by === null && b.cd <= 0 && b.lift < 0.1 && !(r.cd > 0 && r.cdBar === b) && Math.abs(b.x - p.x) < 260) { const [x, y] = this.hands(b), R = (r.s === 'foot' ? 42 : TZ.grabR) + 34 * this.help(r); if (Math.hypot(x - p.x - 11, y - p.y + 8) < R) { this.grab(st, r, b); return; } } },
   // too low: the net throws you back, or (no net) an emergency bunch of balloons carries you up
   fallCheck(st, p, r) {
+    if (st.crown) return;
     const high = r.last && (r.last.up || (r.last.deck && r.last.y < 30 * T)), y = high ? TZ.topY + 330 : TZ.netY; if (p.y + 20 < y || !r.last || (!high && p.x > 7262)) return;
     G.falls++; r.fails = (r.fails || 0) + 1; r.falls = (r.falls || 0) + 1; Object.assign(r, { s: 'boing', want: 0, t: 0, x0: p.x, y0: p.y, bal: high, spin: 0, tuck: false, vx: r.vx || p.vx }); p.vx = p.vy = 0; p.gaze = null;
     if (high) { Sfx.play('tzPop'); FX.smoke(p.x + 11, p.y, 10, 'rgba(255,255,255,0.85)', 14); FX.word('Phew!', p.x + 11, p.y - 60, '#fff3c4', 20); } else { Sfx.play('tzBoing'); st.dent = { x: p.x + 11, t: 0 }; FX.word('Boing!', p.x + 11, p.y - 30, '#fff3c4', 22); FX.dust(p.x + 11, TZ.netY, 0, 8, 'rgba(255,250,230,0.8)'); }
@@ -226,7 +229,9 @@ MODES.trapeze = {
   boingStep(st, p, r, dt) {
     const a = r.last, bar = a.i !== undefined, T0 = r.bal ? 0.35 : 0.26, T1 = r.bal ? 1.25 : 1.0, u = clamp((r.t - T0) / T1, 0, 1); let tx = a.x, ty = a.y; if (bar) { const [hx, hy] = this.hands(a, 26); tx = hx - 11; ty = hy - 13; }
     if (r.t < T0) { const k = r.t / T0; p.x = r.x0; p.y = r.y0 + Math.sin(k * Math.PI) * 34; p.pose = r.bal ? 'hang' : 'crouch'; p.rot = 0.0001; }
-    else { const e = r.bal ? u * u * (3 - 2 * u) : u; p.x = r.x0 + (tx - r.x0) * e; p.y = r.y0 + (ty - r.y0) * e - (r.bal ? Math.sin(u * 3.1416) * 20 : Math.sin(u * 3.1416) * 150); p.pose = r.bal ? 'hang' : 'cheer'; p.rot = r.bal ? Math.sin(r.t * 5) * 0.16 : u * 6.283 * Math.sign(tx - r.x0 || 1); }
+    else { // (onto a platform: up past its edge first, then over)
+      const S = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); }, over = !bar, e = r.bal ? S(over ? u / 0.62 : u) : u, v = !over ? e : r.bal ? S((u - 0.45) / 0.55) : clamp((u - 0.36) / 0.64, 0, 1);
+      p.x = r.x0 + (tx - r.x0) * v; p.y = r.y0 + (ty - r.y0) * e - Math.sin(u * 3.1416) * (r.bal ? over ? 36 : 20 : over ? 250 : 150); p.pose = r.bal ? 'hang' : 'cheer'; p.rot = r.bal ? Math.sin(r.t * 5) * 0.16 : u * 6.283 * Math.sign(tx - r.x0 || 1); }
     p.vx = p.vy = 0; if (u < 1) return; if (r.bal) { Sfx.play('tzPop'); FX.shards(p.x + 11, p.y - 50, 14, ['#d8393c', '#f2b63c', '#2f9aa6', '#4a90d9'], 240); }
     if (bar && a.by === null) { r.vxIn = 0; this.grab(st, r, a); } else { r.s = 'foot'; if (bar) { const d = this.home(st, a); p.x = d[0]; p.y = d[1]; } else { p.x = a.x; p.y = a.y; } p.rot = 0; p.pose = null; r.cd = 0; }
   },
@@ -252,7 +257,7 @@ MODES.trapeze = {
     // on the way up: whoever drifts off the platform is nudged over it
     for (const p of ps) { const r = st.R[p.id]; if (r.s === 'air' && r.up) { if (r.vy > -300) { const c = clamp(X(p), TZ.top.x + 30, TZ.top.x + TZ.top.w - 30); r.vx0 = approach(r.vx0, (c - X(p)) * 3, 900 * dt); } if (Math.random() < dt * 50) FX.sparks(X(p), p.y + 26, 1, '#ffe08a', 1.57, 0.4, 120); if (p.grounded) r.up = false; } }
     // the chandelier
-    const D = st.deck; if (!st.crown && D.on[0] && D.on[1]) { st.crown = 0.001; to(5); Sfx.play('tzTada'); G.shake = 0; }
+    const D = st.deck; if (!st.crown && D.on[0] && D.on[1] && all(p => st.R[p.id].s === 'foot')) { /* (not while balloons carry one of them past it) */ st.crown = 0.001; to(5); Sfx.play('tzTada'); G.shake = 0; }
     if (st.crown) { st.crown += dt; const end = F - 24, v = Math.min(420, st.crown * 260) * clamp((end - D.y) / 160, 0.12, 1); if (D.y < end) Movers.to(D, D.x, Math.min(end, D.y + v * dt)); else if (!st.bow) { st.bow = 0.001; Sfx.play('tzTada'); Sfx.play('tzCheer', 1.6); fxShake(0.2); }
       if (Math.random() < dt * 26) confetti(D.x + Math.random() * D.w, D.y - 160 - Math.random() * 200); for (const p of ps) { p.x = clamp(p.x, D.x + 20, D.x + D.w - 42); if (st.crown > 0.5) p.pose = 'cheer'; } }
     if (st.bow) { st.bow += dt; for (const p of ps) { p.vx = 0; p.pose = st.bow % 1.1 < 0.5 ? 'crouch' : 'cheer'; } if (Math.random() < dt * 60) confetti(D.x - 200 + Math.random() * 700, F - 300 - Math.random() * 160); if (st.bow > 2.3 && !st.done) { st.done = true; P26.cheer = 1; G.level.goal = { x: D.x + 150, y: D.y - 60 }; levelClear(); } }

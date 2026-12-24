@@ -93,7 +93,7 @@ Object.assign(MODES.clowncar, {
     const cob = (c2, x) => { const g = Quill.raw(c2), k = Math.floor(x / 30) * 30; for (let r = 1; r >= 0; r--) for (let i = 0; i < 3; i++) { const X = k + i * 10 + (r ? 5 : 0), Y = F2(X + 5) + r * 7.6, h = hash(k + i, r + 3), P = K.loop([X + 0.4, Y + 4, X + 1.6, Y - 0.4, X + 5, Y - 1.4, X + 8.6, Y - 0.2, X + 9.8, Y + 4, X + 8.4, Y + 7.4, X + 2, Y + 7.4]); Quill.fill(g, P, hexOf(qMix(['#9c9296', '#8c8290', '#aa9c96', '#857e8a'][h % 4], '#5c5062', r * 0.3))); Quill.line(g, [X + 2.4, Y + 0.6, X + 6.6, Y + 0.2], 1.2, 'rgba(240,224,200,0.5)', { a: 0.3, b: 0.3 }); Quill.ink(g, P, 1, '#2c2430', { seed: h % 50 }); } };
     const straw = (c2, x, y, h) => { const g = Quill.raw(c2); if (h % 3 === 0) RING.lines(g, [0, 1, 2, 3].map(i => { const a = -0.5 - i * 0.7; return [x, y - 1, x + Math.cos(a) * (6 + i * 2), y - 1 + Math.sin(a) * 7]; }), 1.2, i => ['#e6cd8c', '#c49a54', '#a87a44'][(h + i) % 3], { a: 0.1, b: 0.3 }); if (h % 11 === 4) { const P = K.box(x, y + 1, 5.4, 3); Quill.fill(g, P, ['#a23a31', '#3f6f6a', '#c8963a'][h % 3]); Quill.ink(g, P, 0.6, K.INK, {}); } };
     const tuft = (c2, x, y, h) => { if (h % 2) { const g = Quill.raw(c2), L = []; for (let i = -3; i < 4; i++) L.push([x + i * 1.5, y + 2, x + i * 2.3, y - 5, x + i * 3.6, y - 8 - (h >> 3) % 6 + Math.abs(i)]); RING.lines(g, L, 1.9, i => ['#5e7a42', '#7d9450', '#46603a'][(h + i) % 3], { smooth: true, a: 0, b: 0.5 }); } };
-    const mk = (f2, look, a, b, o = {}) => Slope.make(Object.assign({ f: f2, look, from: a, to: b, depth: 360 }, o)); c.lands = [
+    let n = 0; const mk = (f2, look, a, b, o = {}) => Slope.make(Object.assign({ id: 'cc' + n++ /* (a name of its own: a mere count is another one for the painters in the background) */, f: f2, look, from: a, to: b, depth: 360 }, o)); c.lands = [
       mk(f, 'w26saw', -700, c.wall, { deco: straw }), mk(hem(f, 15), 'w26verge', c.wall, S[2] - 10, { depth: 60, deco: tuft }), mk(f, 'w26fair', c.wall, S[2] - 10, { deco: straw }), mk(hem(F2, 15), 'w26street', S[2] - 10, end + 260, { depth: 60 }), mk(F2, 'w26street', S[2] - 10, Infinity, { x1: end + 250, deco: cob }),
       mk(hem(NX, 15), 'w26verge', N0 - 130, Infinity, { x1: c.river[0] - 330, depth: 60, deco: tuft }), mk(NX, 'w26lane', N0 - 130, Infinity, { x1: c.river[0] - 318 }), mk(hem(f, 15), 'w26verge', -Infinity, c.wall2, { x0: c.river[1] + 12, depth: 60, deco: tuft }), mk(f, 'w26lane', -Infinity, c.wall2, { x0: c.river[1] }),
     ]; return c.lands;
@@ -316,7 +316,7 @@ Object.assign(MODES.clowncar, {
   pictures() {
     RING.tour(this, (add, w, h) => {
       const c = G.mst.c, sky = [[c.wall + 60, 'fair'], [7560, 'town'], [c.ramp[0] - 420, 'roof'], [c.chute, 'night']], crowd = () => Array.from({ length: 9 }, (_, i) => ({ v: i, t: 9, pie: i & 1 }));
-      add(() => { for (let v = 0; v < 7; v++) { for (const p of ['up', 'leap', 'wave', 'bow', 'sit']) this.cl(v, p); this.cl(v, 'up', true); this.brolly(v); } });
+      add(() => { for (let v = 0; v < 7; v++) { for (const p of ['up', 'leap', 'wave', 'bow', 'sit']) this.cl(v, p); for (const p of ['up', 'wave']) this.cl(v, p, true); this.brolly(v); } });
       add(() => { const st = G.mst; st.splats = [0, 1, 2].map(s => ({ s, t: 1, r: 90, x: 0, y: 0 })); st.wipe = 0.3; this.lens(st); this.pieIcon(ctx); this.sp('lift', 270, 280, 135, 262, q => P26.balloons(q, 17, 21, 12, 0, -170)); });
       for (let x = c.wall - w / 2; x < c.stop; x += w * 0.7) {
         while (sky.length && x + w > sky[0][0]) { const n = CC_SCENE[sky.shift()[1]]; add(() => RING.sky(n)); }
