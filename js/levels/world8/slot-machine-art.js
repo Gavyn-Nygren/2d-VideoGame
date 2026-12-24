@@ -204,3 +204,4 @@ function slotFx(kind, o) {
     case 'out': play('slotBurst'); play('whoosh'); fxShake(0.5); FX.flash(SLOT.out2 * T, st.tray.y, 200, '#fff0b8', 0.2); word('WHEEE!', (SLOT.out2 + 2) * T, st.tray.y - 120, '#ffd873', 44); break; case 'heap': play('slotCoin'); play('splash'); FX.splash(X, F, 2, '#ffd25a'); word('CRASH!', X, o.y - 34, '#ffd873', 28); fxShake(0.35); break; case 'win': play('win'); for (let i = 0; i < 90; i++) confetti((SLOT.out2 + 4) * T + Math.random() * 600, SLOT.hall * T - 330); break;
   }
 }
+LOST.push(() => { SLOTA._pat = SLOTA._tile = null; });

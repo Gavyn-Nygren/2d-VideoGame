@@ -47,7 +47,7 @@
 // The crumb on its way out: a guard's lamp sweeps over (Hide!), they carry on, and then the flood comes and the crumb is
 // a sled with a wave behind it. Painted with the level's own art (ANTS); the still parts are pictures painted once.
 {
-  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const pics = wipeable({}), pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
   const hall = (v, key, cols, glow, floor) => pic(key, v.W + 200, v.H, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, 0, h), R = Brush.rng(key.length); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); c.fillStyle = g; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 9; i++) { const x = 20 + i * 62 + R(-14, 14), y = R(56, 112), r = R(9, 17), q = c.createRadialGradient(x, y, 2, x, y, r * 2.6); q.addColorStop(0, glow + '88'); q.addColorStop(1, glow + '00'); c.fillStyle = q; c.fillRect(x - 60, y - 60, 120, 120); c.fillStyle = glow; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.lineTo(x + r, y + r * 0.8); c.lineTo(x - r, y + r * 0.8); c.fill(); }
@@ -133,7 +133,7 @@
 // One big hill. Pip mashes at the top, the snail panics ("EEK!") and its shell rolls down past Bo, over the ramp, to the
 // finish. Painted with the level's own art (SHRUNK.snailArt, GDN); the still parts are pictures painted once.
 {
-  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c); } return q; };
+  const pics = wipeable({}), pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c); } return q; };
   const Y = x => { const u = Math.max(0, Math.min(1, (x - 100) / 170)); return 88 + 58 * u * u * (3 - 2 * u) - 9 * Math.max(0, 1 - Math.abs(x - 60) / 60); };
   const back = v => pic('back', v.W, v.H, c => {
     Brush.sky(c, v.W, v.H, [[0, '#4fa9e6'], [0.5, '#a5daf4'], [1, '#f6f6d4']], { sun: [262, 30, 11, '#ffe08a'], seed: 4 });

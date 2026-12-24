@@ -4,7 +4,7 @@
 
 if (typeof definePreview === 'function') {
   // painted pictures for the cards, made once: any paint, or a whole backdrop from the levels' own scenes
-  const pw16Pics = new Map();
+  const pw16Pics = wipeable(new Map());
   function pw16Pic(key, w, h, paint) { let cv = pw16Pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 3; cv.height = h * 3; const c = cv.getContext('2d'); c.scale(3, 3); paint(c); pw16Pics.set(key, cv); } return cv; }
   function pw16Scene(name, wide = 1) { return pw16Pic('scene' + name + wide, 320 * wide, 180, c => { const S = SCENES[name]; c.scale(1 / 3, 1 / 3); for (let i = 0; i < wide; i++) { c.save(); c.translate(i * 960, 0); S.sky(c, 960, 540, Brush.rng(11)); c.restore(); } S.layers.forEach((L, i) => { const w = Math.round(960 * (L.w || 1.5)); L.paint(c, w, 540, Brush.rng(101 + i * 37), (x, half, fn) => Brush.wrap(w, x, half, fn)); }); }); }
   // ----- BEGIN 16-1 Conveyor Belt Chaos preview -----

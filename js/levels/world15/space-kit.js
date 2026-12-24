@@ -125,7 +125,7 @@ const SPACE = {
 
 /* ---------- 'orbit': high over a blue planet. SPACE.sun brings the morning ---------- */
 SPACE.limb = (() => { // the planet's edge filling the bottom of the picture: night, and the day that spreads over it
-  let q = null; return () => { if (!q) { const o = { w: 960, h: 250, cx: 400, cy: 1290, r: 1240, kind: 'earth', seed: 5, rot: 0.9, tilt: 0.35, airR: 0.013, zoom: 3.4, res: Math.min(1.25, canvas.width / W) }; q = [SPACE.globe({ ...o, sun: [0.8, -0.12, -0.62], air: '#3f8fe0', amb: 0.06 }), SPACE.globe({ ...o, sun: [0.6, -0.62, 0.42], air: '#8fd8ff', amb: 0.06 })]; } return q; };
+  let q = null; LOST.push(() => { q = null; }); return () => { if (!q) { const o = { w: 960, h: 250, cx: 400, cy: 1290, r: 1240, kind: 'earth', seed: 5, rot: 0.9, tilt: 0.35, airR: 0.013, zoom: 3.4, res: Math.min(1.25, canvas.width / W) }; q = [SPACE.globe({ ...o, sun: [0.8, -0.12, -0.62], air: '#3f8fe0', amb: 0.06 }), SPACE.globe({ ...o, sun: [0.6, -0.62, 0.42], air: '#8fd8ff', amb: 0.06 })]; } return q; };
 })();
 Backdrop.scene('orbit', {
   sky(c, w, h, R) { SPACE.sky(c, w, h, R); },

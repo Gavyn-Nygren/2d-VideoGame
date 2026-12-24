@@ -133,6 +133,7 @@ const PLKA = {
   },
 };
 KEPT.push(PLKA.kept);
+LOST.push(() => { MODES.plinko.sky = null; });
 
 /* ---------- painters the sections share ---------- */
 function plkWalk(c, x0, x1, y, col) { // the bellhop's walk: a polished rail with a carpet on it, feet on y

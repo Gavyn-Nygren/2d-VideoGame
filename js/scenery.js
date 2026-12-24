@@ -412,6 +412,7 @@ function drawMotes() {
 // One cached picture at the screen's own size, copied on whole pixels without smoothing, and only its four edge
 // bands: the middle of the screen is untouched (clear in the picture), so it isn't copied at all.
 let _finish = { key: '' };
+LOST.push(() => { _finish = { key: '' }; });
 function drawFinish() {
   if (artPlain() || G.mode === 'title') return;
   const m = ctx.getTransform(), sc = canvas.width / W, sunOn = !/,\s*0\)\s*$/.test(C.sun);

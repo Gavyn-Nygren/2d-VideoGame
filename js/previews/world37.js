@@ -118,7 +118,7 @@ const pw37Dirt = (v, y, scroll) => {
 // ----- BEGIN 37-1 Runaway Royal Carriage -----
 // Sunset over the gorge: the golden coach gallops along the bridge, Bo's pillow sends a bandit flying, the bridge ends, and the whole train sails across.
 {
-  const kept = {}, pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
+  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
   definePreview('Runaway Royal Carriage', {
     blurb: 'The King\'s golden coach has bolted! One drives the wild horses, one fights bandits on the roof, from the market to a bridge that falls apart.',
     loop: 4.6, still: 2.75,
@@ -178,7 +178,7 @@ const pw37Dirt = (v, y, scroll) => {
 // ----- BEGIN 37-3 Siege Tower Push -----
 // The runaway tower takes the broken bridge at full speed, sails over the moat in the moonlight, and thumps down in the mud.
 {
-  const kept = {}, pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
+  const kept = wipeable({}), pic = (v, key, x, y, w, h, paint) => { let q = kept[key]; if (!q) { q = kept[key] = document.createElement('canvas'); const s = Math.min(2.4, 1400 / w); q.width = Math.ceil(w * s); q.height = Math.ceil(h * s); const g = q.getContext('2d'); g.scale(s, s); paint(g); } v.ctx.drawImage(q, x, y, w, h); };
   definePreview('Siege Tower Push', {
     blurb: 'Roll a siege tower to the castle through one wild night. One fights on its decks, one pushes, and downhill it goes by itself!',
     loop: 4.4, still: 1.75,

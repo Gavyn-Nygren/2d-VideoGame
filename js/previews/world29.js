@@ -43,7 +43,7 @@
 // Two pairs of eyes in the bamboo. Pip's pebble goes "Tik!", the guard looks the wrong way, and Bo pops a basket on his
 // head. Cut to the alarm: everybody after them, and out over the moon under the giant kite with the golden scroll.
 {
-  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const pics = wipeable({}), pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
   const FLR = 142, ground = (c, w) => { const g = c.createLinearGradient(0, FLR, 0, 180); g.addColorStop(0, '#2c5a4c'); g.addColorStop(1, '#0c1822'); c.fillStyle = g; c.fillRect(0, FLR, w, 60); c.fillStyle = '#7f9a98'; c.fillRect(0, FLR - 1, w, 8); c.fillStyle = 'rgba(220,244,232,0.4)'; for (let i = 0; i < w / 26; i++) { c.beginPath(); c.ellipse(i * 26 + 9, FLR + 3, 9, 2.2, 0, 0, 6.3); c.fill(); } c.save(); c.scale(0.5, 0.5); Brush.grass(c, 0, w * 2, () => FLR * 2 - 1, 12, ['#23614e', '#3a8a62', '#8fdc98'], 5); c.restore(); };
   const back = v => pic('back', v.W, v.H, c => { c.save(); c.scale(v.W / W, v.W / W); c.translate(0, -30); const S = SCENES.njaGarden, R = () => Brush.rng(77); S.sky(c, W, H + 80, R()); for (const L of S.layers.slice(0, 2)) L.paint(c, W * 1.3, H + 60, R(), (x, half, fn) => fn(x)); c.restore(); ground(c, v.W); });
   const stalks = v => pic('stalks', 90, 150, c => { c.save(); c.scale(0.55, 0.55); for (const [x, h, q] of [[34, 210, 1], [66, 236, 2], [104, 220, 3], [132, 200, 4]]) NJA.bamboo(c, x, 262, h, 13, q & 1 ? '#57ad7c' : '#3f9070', q * 9, (q - 2) * 6); for (let k = 0; k < 6; k++) Brush.fern(c, 16 + k * 24, 264, 34 + (k * 13) % 18, { leaf: k & 1 ? '#3f9068' : '#2f7a58' }, k); c.restore(); });
@@ -111,7 +111,7 @@
 // The castle top in front of the giant moon. Pip throws, Bo bats it back ("Clang!"), Pip answers with a Perfect and the
 // star comes back burning: one beat in ink, and Bo sits down seeing stars. The scenery is the level's own, painted once.
 {
-  const pics = {}, pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
+  const pics = wipeable({}), pic = (key, w, h, fn) => { let q = pics[key]; if (!q) { q = pics[key] = document.createElement('canvas'); q.width = w * 3; q.height = h * 3; const c = q.getContext('2d'); c.scale(3, 3); fn(c, w, h); } return q; };
   const FLR = 140, back = v => pic('back', v.W, v.H, c => {
     c.save(); c.scale(v.W / W, v.W / W); c.translate(0, -34); const S = SCENES.njaSummit, R = () => Brush.rng(101); S.sky(c, W, H + 80, R()); for (const L of S.layers.slice(0, 2)) L.paint(c, W * 1.3, H + 60, R(), (x, half, fn) => fn(x)); c.restore();
     c.save(); c.translate(0, FLR); c.scale(0.55, 0.55); NJA.tiles(c, 40, v.W / 0.55 - 40, 0, 100, '#3f3a66', 4); c.restore();

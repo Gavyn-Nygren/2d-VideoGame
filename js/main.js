@@ -331,6 +331,10 @@ window.addEventListener('gamepadconnected', () => readPads());
 window.addEventListener('gamepaddisconnected', () => readPads());
 
 try { if (matchMedia('(pointer: coarse)').matches) enableTouch(); } catch (e) { /* ignore */ }
+// the graphics chip restarted and wiped every picture: paint them all again (js/core.js). Once at once, and once more when
+// the last of the other canvases is surely back too, since what is painted on one that isn't yet stays empty
+canvas.addEventListener('contextrestored', () => { console.warn('The graphics chip restarted: painting everything again.'); repaintPictures(); setTimeout(repaintPictures, 900); });
+
 /* ---------- main loop ---------- */
 let last = performance.now(), acc = 0;
 function frame(now) {
@@ -467,7 +471,7 @@ window.__pipbo = { G, LEVELS, loadLevel, nextRoom, BUNGEE, CHAIN, GOLF, step, pa
   BIND, PadBind, KEYCAPS, showSettings, readPads, glyph,
   CPU, cpuBrain, cpuBrainKey, cpuSeek, cpuApplyCfg, cpuSetCfg, cpuNav, cpuNavReach, cpuNavCell, NAV,
   // 3D levels
-  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, Lens, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra };
+  K3D, MOVER3, cpuNav3, render, hook, Lumen, heroAnim, Cam, Lens, FX, updateParticles, HUD, Movers, Pickups, Pools, Props, Backdrop, Terra, repaintPictures, showWorld, PV, pvFrame };
 window.__pipboMedals = { medalSpec, medalGoalText, medalResult, medalBest };
 
 fit();

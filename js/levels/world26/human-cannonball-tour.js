@@ -561,3 +561,4 @@ const HC_DEF = Object.assign({
   },
   tip: 'Pip flies, Bo drives the net underneath. Hit everything in the air!', switches: {}, signs: [],
 }, Land.make(HCAN.cols, HCAN.rows, m => { m.put(10, 80, '1'); m.put(33, 82, '2'); }));
+LOST.push(() => { MODES.cannonball.fore = {}; });
