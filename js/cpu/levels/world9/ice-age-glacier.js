@@ -31,6 +31,7 @@
   }
 
   cpuBrain('glacier', {
+    noIdleStop: true, // (it goes on helping when the person only waits)
     think(st, p, o, dt, info) {
       const M = G.mst, h = M.h && M.h[p.id], oh = M.h && M.h[1 - p.id]; if (!h || h.hang) return {}; if (oh.hang) { cpuSay(p, 'I’ve got you!', 3); return { act: true }; }
       if (M.part === 'fall') return fall(M, p, h, oh, info); if (M.part === 'herd') return herd(M, p, h, oh, st, info, dt); if (M.part === 'slide') return slide(M, p, h, oh, st, info, dt);

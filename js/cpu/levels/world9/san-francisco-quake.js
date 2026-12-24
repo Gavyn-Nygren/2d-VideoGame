@@ -54,6 +54,7 @@
   }
 
   cpuBrain('quake', {
+    noIdleStop: true, // (it may hold the rope while the person can only wait)
     think(st, p, o, dt, info) {
       const M = G.mst, h = M.h && M.h[p.id], oh = M.h && M.h[1 - p.id], out = {}; if (!h || h.out) return out;
       if (M.car.go || h.g === M.car.seg) return car(M, p, h, oh, st, dt);

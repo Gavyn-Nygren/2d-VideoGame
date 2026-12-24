@@ -43,6 +43,7 @@
   }
 
   cpuBrain('pompeii', {
+    noIdleStop: true, // (the person may have to stand still for long while it turns a winch)
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, x = N(p), ox = o.alive ? N(o) : st.ox === undefined ? x : st.ox, out = {}; st.ox = ox; const safe = p.x - M.cloud > 520;
