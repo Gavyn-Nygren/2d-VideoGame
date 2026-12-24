@@ -4,7 +4,7 @@
 /* ===== 28-2 Tomb Torch Explorers (mode 'tombtorch', team) - Gavyn's pick =====
    "A dark tomb. One holds the torch to light the way, the other finds hidden switches and traps." One long night: the great door between the
    giants, the hall of traps, a fight on a sinking lift, the bed chamber of the king who wakes up, and a boat on a river of sand that ends
-   in the sunrise over the Nile. Painted by tomb-art.js (TOMB). World px, y down, one camera (Lens.fit).
+   in the sunrise over the Nile. Painted by tomb-places.js, tomb-things.js, tomb-cast.js and tomb-scenes.js (TOMB). World px, y down, one camera (Lens.fit).
    FIXED JOBS for the whole level:
    PIP HAS THE TORCH. It lights S.light px round him, and only what is in the light can be found. Action: throws a flame at the thing in front of him that
      burns: bowls, webs, ropes, wood, sleepwalkers. Wind blows the torch out.
@@ -21,7 +21,7 @@
    END endStep(): out through the mountain, down to the Nile. MEDAL: time, Ouches, gems. IDLE: 12 s without a person pressing anything = a break.
    MODES.tombtorch.plan(st) says what each should do now; the prompts and the computer's brain read it. */
 (() => {
-  const TAU = Math.PI * 2, M = () => TOMB, A = () => SPOOK.patch, K = () => SHRUNK, HS = 1.34;
+  const TAU = Math.PI * 2, M = () => TOMB, K = () => SHRUNK, HS = 1.34;
   const S = { run: 270, acc: 2300, jump: 650, g: 1780, fall: 880, coy: 0.1, buf: 0.13, light: 330, see: 268, bowl: 330, fire: 0.42, fly: 660, aim: 450, swing: 0.26, cd: 0.34, reach: 88, ouch: 1.15, inv: 1.4, dark: 1.3, bug: 205, walk: 64, lift: 62, ride: 400, idleWait: 12, goldT: 250, silverT: 420 };
   const L01 = u => clamp(u, 0, 1), ease = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
 
