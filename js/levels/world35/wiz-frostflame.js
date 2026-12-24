@@ -302,9 +302,10 @@ function wizFFLiftStep(st, dt) {
     if (L.h >= K.h - 0.5) { L.h = L.tgt = K.h; L.top = true; Sfx.play('wizFFDone'); wizPop(st, L.mid, F - K.h - 90, 'Up on the roof!', '#ffd23f', 22); }
   }
   L.plate.dy = -(L.h - was); L.plate.y0 = F - L.h; L.plate.y1 = L.plate.y0 + 16;
-  // (a brass rail comes up while it hangs in the air: nobody walks off it by accident)
+  // (a brass rail comes up while it hangs in the air: nobody walks off it by accident.
+  // Only for whoever is at it: a partner who jumps somewhere else in the room stays there)
   L.rail = !L.top && L.h > 8;
-  if (L.rail) for (const p of G.players) if (p.y + p.h <= L.plate.y0 + 6) { if (p.x < L.x0 + 4) { p.x = L.x0 + 4; p.vx = Math.max(0, p.vx); } else if (p.x + p.w > L.x1 - 4) { p.x = L.x1 - 4 - p.w; p.vx = Math.min(0, p.vx); } }
+  if (L.rail) for (const p of G.players) if (p.y + p.h <= L.plate.y0 + 6 && wizFFCx(p) > L.x0 - 20 && wizFFCx(p) < L.x1 + 20) { if (p.x < L.x0 + 4) { p.x = L.x0 + 4; p.vx = Math.max(0, p.vx); } else if (p.x + p.w > L.x1 - 4) { p.x = L.x1 - 4 - p.w; p.vx = Math.min(0, p.vx); } }
 }
 
 // somebody is still down in the ice house when the lift is up: a warm puff of steam carries them after it

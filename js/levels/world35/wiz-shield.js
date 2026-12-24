@@ -48,7 +48,7 @@ const WIZSH_NEWS = ['Hall 1, the Suits: shield up, then zap the gem in each ches
 function wizShSetup(st, L) {
   const ph = st.ph, K = WIZSH, F = K.floor, last = WIZSH_HALLS[3];
   ph.sh = L.def.first || 0; ph.zp = 1 - ph.sh;
-  ph.t = 0; ph.bar = 1; ph.popped = false; ph.on = false; ph.aim = 2; ph.restT = 0; ph.knockAt = [-99, -99]; ph.zapT = 0; ph.hitT = 0;
+  ph.t = 0; ph.bar = 1; ph.popped = false; ph.on = false; ph.aim = 2; ph.restT = 0; ph.knockAt = [-99, -99]; ph.backT = [0, 0]; ph.zapT = 0; ph.hitT = 0;
   ph.gold = false; ph.done = false; ph.shots = []; ph.bolts = []; ph.end = last.x + last.w;
   const arm = (hall, x, o) => Object.assign({ hall, x, y: F, hits: 0, down: false, cap: false, open: 0, t: 1.5 + Math.random(), warn: 0, tx: 0, ty: 0, kind: 'spark', fall: 0, wake: 0, flash: 0 }, o);
   // everything stands in place from the start; a hall wakes when both are in it
@@ -146,20 +146,21 @@ function wizShPlan(st) {
 }
 
 /* ---------- hits ---------- */
-function wizShKnock(st, p, word) {
+// (stay: somebody still short of the pillar only hops on the spot)
+function wizShKnock(st, p, word, stay) {
   const ph = st.ph, K = WIZSH;
   wizStats(st).knocks++;
-  ph.knockAt[p.id] = ph.t;
+  ph.knockAt[p.id] = ph.t; ph.backT[p.id] = 0.9;
   const o = G.players[1 - p.id], back = wizShPillar(ph, wizShCx(p));
   if (ph.t - ph.knockAt[o.id] < K.both) {
-    ph.knockAt = [-99, -99];
+    ph.knockAt = [-99, -99]; ph.backT = [0.9, 0.9];
     for (const q of G.players) { const to = { x: back.x0 - 30 - (q.id === ph.zp ? 26 : 0), y: K.floor }; if (q !== p || !wizOops(st, q, { word: 'Oops! Both down!', kind: 'shield', to })) Object.assign(q, { x: to.x - q.w / 2, y: to.y - q.h, vx: 0, vy: 0 }); }
     if (ph.gal === 2) { const v = ph.alley; v.ball = null; for (const k of v.knights) if (!k.down) { k.x = Math.min(k.x + 280, v.x - 40 + k.i * 22); k.stop = 1; } }   // (the knights fall back to their gate)
     const n = wizMiss(st, 'g' + ph.gal);
     if (n >= WIZ.goldAfter && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
   } else {
     wizPop(st, wizShCx(p), p.y - 20, word, '#ffffff', 18);
-    Object.assign(p, { x: back.x0 - 30 - p.w / 2, y: K.floor - p.h - 2, vx: 0, vy: -200, grounded: false });
+    Object.assign(p, { x: (stay ? Math.min(back.x0 - 30, wizShCx(p)) : back.x0 - 30) - p.w / 2, y: K.floor - p.h - 2, vx: 0, vy: -200, grounded: false });
     puff(wizShCx(p), p.y, 6, 'rgba(255,220,120,0.8)');
   }
   Sfx.play('wizShKnock');
@@ -206,7 +207,9 @@ function wizShStep(st, dt) {
     p.pendingJump = false;
     const slow = p === s && ph.on ? 0.55 : 1;
     wizBody(p, dt, ph.solids, { ctl: (q, d) => { const real = q.input; q.input = Object.assign({}, real, { jump: false, up: false }); try { control(q, d); q.vx *= slow; } finally { q.input = real; } } });
-    if (p.x < st.cam.x) p.x = st.cam.x; else if (p.x > st.cam.x + W - p.w) p.x = st.cam.x + W - p.w;
+    // (back at the pillar: the picture comes to them, its edge does not sweep them forward again)
+    ph.backT[p.id] = Math.max(0, ph.backT[p.id] - dt);
+    if (p.x < st.cam.x) { if (ph.backT[p.id]) ph.backT[p.id] = Math.max(0.1, ph.backT[p.id]); else p.x = st.cam.x; } else if (p.x > st.cam.x + W - p.w) p.x = st.cam.x + W - p.w;
   }
   if (!wizShWon(ph)) { if (ph.gal === 1) wizShDragon(st, dt); else if (ph.gal === 2) wizShAlley(st, dt); if (ph.gal === 3) wizShCaptain(st, dt); else wizShArmors(st, dt); } else for (const a of ph.armors) a.fall = Math.min(1, a.fall + dt * 3 * (a.down ? 1 : 0));
   wizShTumble(ph, dt); wizShShots(st, dt);
@@ -410,7 +413,7 @@ function wizShShots(st, dt) {
       }
       if (k >= 1) {
         o.dead = true; FX.shards(o.x, F - 6, 10, ['#c08a5a', '#8a5a3a', '#e0b080'], 260); Sfx.play('wizShPot');
-        for (const p of ps) if (Math.abs(wizShCx(p) - o.tx) < 26 && !wizShIn(ph, p)) wizShKnock(st, p, 'Bonk! A pot.');
+        for (const p of ps) if (Math.abs(wizShCx(p) - o.tx) < 26 && !wizShIn(ph, p)) wizShKnock(st, p, 'Bonk! A pot.', true);
       }
     }
   }
@@ -426,8 +429,10 @@ function wizShHints(st) {
   }
 }
 function wizShCam(st, dt) {
-  const ph = st.ph, ps = G.players, H0 = WIZSH_HALLS[ph.gal], lo = Math.min(ph.base, ps[0].x - 90, ps[1].x - 90), want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 200, lo, (wizShWon(ph) ? ph.end + 330 : ph.base + H0.w + 20) - W);
-  st.cam.x += (want - st.cam.x) * Math.min(1, (dt || 0) * 3); st.cam.y = 0;
+  const ph = st.ph, ps = G.players, H0 = WIZSH_HALLS[ph.gal], lo = Math.min(ph.base, ps[0].x - 90, ps[1].x - 90), back = ph.backT.some(t => t > 0);
+  let want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 200, lo, (wizShWon(ph) ? ph.end + 330 : ph.base + H0.w + 20) - W);
+  if (back) want = Math.min(want, Math.min(ps[0].x, ps[1].x) - 60);
+  st.cam.x += (want - st.cam.x) * Math.min(1, (dt || 0) * (back ? 7 : 3)); st.cam.y = 0;
   if (Cam.on) { const a = ph.gal === 1 ? ph.dragon : ph.gal === 3 ? ph.captain : null, m = (ps[0].x + ps[1].x) / 2; Cam.lead = wizShWon(ph) ? null : { x: a ? a.x + 30 - st.cam.x : Math.min(m + 520, H0.x + H0.w - 40) - st.cam.x, y: a && a.cap && a.stage ? 210 : 300 }; }
   const c = st.hm;
   c.x += (st.cam.x + (ph.gal === 3 ? 300 : 500) - c.x) * Math.min(1, (dt || 0) * 2); c.y = 204 + Math.sin(ph.t * 0.9) * 8; c.face = -1;
