@@ -31,7 +31,7 @@ Object.assign(DPEN, {
     cave: { body: 'rock', top: 'dinoMoss', col: '#3f5a68', deep: '#0e1824', stone: '#6f929c', grass: '#4d8a74', grass2: '#1f463f', B: 66, W: 38, big: 170, tints: ['#4b6a72', '#364c62', '#56716a'], warm: '#a8d8cc', cool: '#0c1420' },
     storm: { body: 'rock', top: 'grass', col: '#6a706f', deep: '#1e2329', stone: '#9aa09a', grass: '#64805a', grass2: '#33493a', flowers: ['#dfe3d0', '#b9a8c0'], B: 64, W: 36, big: 170, tints: ['#7b7f78', '#5c6670', '#858474'], moss: '#5f7a52', much: 0.12 },
     red: { base: 'canyon', col: '#985a42' },
-    fire: { base: 'ember', top: 'dinoCrust', col: '#5a3430' },
+    fire: { base: 'ember', top: 'dinoCrust', col: '#744339', deep: '#3a1d1c', dark: 0.56, tints: ['#87513f', '#5a3532', '#94633f'] },
     home: { base: 'valley', col: '#7a5f56', col2: '#58454a', deep: '#2a2030', grass: '#86a050', grass2: '#46603c', flowers: ['#f6e6c4', '#e89a7a', '#f4c878'] },
   },
   lookOf(n) { const m = this._looks || (this._looks = {}); if (m[n]) return m[n]; const q = this.LOOKS[n], b = q.base ? this.lookOf(q.base) : null, t = Object.assign({ under: '', flowers: [], pure: true }, b, q, { name: n, base: undefined }); if (!t.col2) t.col2 = hexOf(qMix(t.col, t.deep, 0.35)); if (t.body === 'soil') { t.rock = 'dino'; t.body = 'earth'; } else { t.cut = 'dino'; t.cutting = { tints: t.tints, B2: t.B, W2: t.W, big: t.big, seed: 7, mossy: t.moss, much: t.much }; } if (t.top !== 'grass') t.hill = t.top; return (m[n] = t); },

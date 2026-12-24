@@ -10,7 +10,7 @@
 
 Object.assign(DPEN, {
   STEAM: { deep: '#93a8ad', mid: '#c2cfcc', lite: '#e4e8dd', foam: '#fbf8ea', line: '#5a6c70' }, HOT: { deep: '#5f8f93', mid: '#a5c9c4', lite: '#dcebe0', foam: '#fbf9ec', line: '#5d868c' },
-  FIRE: { deep: '#8f2c16', mid: '#d95a1e', lite: '#f6a53c', foam: '#ffe49a', line: '#5a170c' }, LAKE: { top: '#b7d2c4', mid: '#5b949c', deep: '#1f4658', foam: '#f7f1dd', line: '#1b323c', a: 0.84 },
+  FIRE: { deep: '#8f2c16', mid: '#d95a1e', lite: '#f6a53c', foam: '#ffe49a', line: '#5a170c' }, ASH: { deep: '#2c2226', mid: '#4d3d3e', lite: '#75605a', foam: '#a08474', line: '#1a1214' }, LAKE: { top: '#b7d2c4', mid: '#5b949c', deep: '#1f4658', foam: '#f7f1dd', line: '#1b323c', a: 0.84 },
 
   // bark and splinters: a broken end of a log at (x, y), facing the viewer to the right
   broken(c, x, y, rx, ry, seed = 1, col = '#c39b68') {
@@ -23,7 +23,7 @@ Object.assign(DPEN, {
     const R = Brush.rng(seed + 17); for (const [cl, k] of [[qMix(col, '#1f2c30', 0.45), 1], [col, 0.55], [qMix(col, '#f3e9a0', 0.4), 0.2]]) { c.fillStyle = hexOf(cl); c.beginPath(); for (let i = 0; i < l / 2.2; i++) { const u = R(), [x, y] = at(u), m = 0.5 + 0.5 * Quill.n1(seed, u * l * 0.05), e = Math.min(1, Math.min(u, 1 - u) * 6); QB.leafTo(c, x, y + R(-1.4, w * k * m * e), R(3.4, 6.6) * (0.6 + 0.4 * e), 1.57 + R(-0.9, 0.9), 0.36); } c.fill(); } for (let i = 0; i < ferns; i++) { const [x, y] = at((i + R(0.2, 0.8)) / ferns); QB.fern(c, x, y + 2, R(11, 19), { leaf: col }, seed + i); }
   },
   log(c, w, h, seed = 1, o = {}) {
-    const R = Brush.rng(seed * 5 + 2), col = hexOf(o.col || '#7d5a40'), r = h / 2, y = -r, n = 7, top = [], bot = []; QB.shadow(c, 0, 1, w * 1.1, 0.34); for (let i = 1; i < n; i++) { const u = i / n; top.push([-w + 2 * w * u, y - r * (1 + R(-0.06, 0.04))]); bot.push([-w + 2 * w * u, y + r * (1 + R(-0.05, 0.05))]); }
+    const R = Brush.rng(seed * 5 + 2), col = hexOf(o.col || '#7d5a40'), r = h / 2, y = -r, n = 7, top = [], bot = []; if (!o.air) QB.shadow(c, 0, 1, w * 1.1, 0.34); for (let i = 1; i < n; i++) { const u = i / n; top.push([-w + 2 * w * u, y - r * (1 + R(-0.06, 0.04))]); bot.push([-w + 2 * w * u, y + r * (1 + R(-0.05, 0.05))]); }
     const jag = []; for (let i = 0; i < 5; i++) jag.push([-w - (i & 1 ? R(5, 10) : R(-3, 2)), y + r * (0.8 - i * 0.4), 1]); const P = this.shape([[-w + 2, y - r, 1], ...top, [w, y - r * 0.96], [w + r * 0.34, y], [w, y + r * 0.96], ...bot.reverse(), [-w + 2, y + r, 1], ...jag]), F = []; for (let j = 0; j < 8; j++) { const k = -0.86 + j * 0.245; let x = -w + R(-2, 12); while (x < w - 6) { const l = R(12, 34), q = []; for (let i = 0; i <= 4; i++) q.push(Math.min(w, x + l * i / 4), y + (k + 0.05 * Math.sin(i + j)) * r); F.push(q); x += l + R(2, 9); } }
     QB.limb(c, [-w * 0.35, y - r * 0.7, -w * 0.42, y - r * 1.25, -w * 0.62, y - r * 1.6], r * 0.42, r * 0.24, col, seed); this.skin(c, P, col, { seed, scale: 0, folds: F, foldW: 1.4, foldD: 2.4, w: 1.6, gap: 2.8 }); this.broken(c, w, y, r * 0.42, r * 0.93, seed);
     if (o.moss !== 0) this.mossOn(c, u => [-w * 0.92 + u * w * 1.8, y - r * 0.98], w * 2, r * 0.6, seed, o.moss || '#768a48', o.ferns === undefined ? 2 : o.ferns);
