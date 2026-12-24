@@ -1020,7 +1020,7 @@ const LEVELS = [
   // Room fields the mode reads: title, tip, thrower (0 Pip / 1 Bo), act, stars [2-star points, 3-star points],
   // guards [[x, y, 'snowman' | 'penguin']], luckyGuards / luckyGuards2 (the guards on the 1st / later gold-help replays), robots [[x, y]],
   // snow [[x0, y0, x1, y1]] (all in px; the house is at 790, 300).
-  { name: 'Curling', world: 11, kind: 'team', mode: 'curling', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
+  { name: 'Curling', world: 11, drawn: true, kind: 'team', mode: 'curling', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
     act: { label: 'throw', labels: ['throw', 'sweep'] },
     jobs: {
       thrower: { title: 'Thrower', act: 'throw', legend: '<kbd>W</kbd><kbd>S</kbd> aim <kbd>A</kbd><kbd>D</kbd> pick the curl <kbd>F</kbd> hold, let go to throw',
@@ -1054,7 +1054,7 @@ const LEVELS = [
   // Room fields the mode reads: title, tip, pilot (0 Pip / 1 Bo), par (s, a clean run; medal by the total), act,
   // course: tokens (sN straight, lN/rN curve, LN/RN big curve, hl/hr hairpin, zlr/zrl S-bend, tN tuck, j jump bump,
   // o<u> ring at lateral u, F finish), see the file header.
-  { name: 'Bobsled', world: 11, kind: 'team', mode: 'bobsled', ownStep: true, ownHUD: true, noFalls: true,
+  { name: 'Bobsled', world: 11, drawn: true, kind: 'team', mode: 'bobsled', ownStep: true, ownHUD: true, noFalls: true,
     act: { label: 'push', labels: ['push', 'push'] },
     jobs: {
       pilot: { title: 'Pilot', act: ['push', 'call'], legend: '<kbd>F</kbd> push, then call curves <kbd>W</kbd> hop in, hop the bumps <kbd>A</kbd><kbd>D</kbd> hold to lean <kbd>S</kbd> tuck',
@@ -1091,7 +1091,7 @@ const LEVELS = [
   // every jump (2 per hill). Room fields the mode reads: title, tip, hill ('normal' | 'large' | 'night' | 'cliff', geometry
   // in the mode file), night, rings [jump 1 [[u, height]], jump 2 [...]] (u = px past the take-off lip, height = px above
   // the snow), stars [2-star points, 3-star points] for the hill's two jumps.
-  { name: 'Ski Jump', world: 11, kind: 'team', mode: 'skijump', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
+  { name: 'Ski Jump', world: 11, drawn: true, kind: 'team', mode: 'skijump', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
     act: { label: 'fan', labels: ['jump', 'fan'] },
     jobs: {
       skier: { title: 'Skier', act: 'jump', legend: '<kbd>W</kbd> jump <kbd>S</kbd> tuck (tap to land) <kbd>A</kbd><kbd>D</kbd> lean in the air',
@@ -1119,7 +1119,7 @@ const LEVELS = [
   // 12-4: top-down one-on-one ice hockey with a goalie robot in each net (MODES.hockey, js/levels/world12/ice-hockey.js).
   // Pip defends the left net, Bo the right. Tap = shot, hold = slapshot; no puck = poke check. First to 3 goals or most
   // at the 60 s bell; a tie at the bell goes to 15 s golden-goal overtime. Rounds 2-5 rotate the twists (see the file).
-  { name: 'Ice Hockey', world: 11, kind: 'versus', mode: 'hockey', ownStep: true,
+  { name: 'Ice Hockey', world: 11, drawn: true, kind: 'versus', mode: 'hockey', ownStep: true,
     match: { bestOf: 5, roundTime: 60 },
     act: { label: 'shoot' },
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> skate',
