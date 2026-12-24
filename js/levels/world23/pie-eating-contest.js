@@ -63,10 +63,12 @@ const PIE = {
   // where the mouth is
   mouthY(st, E) { const s = st.R.sc; return st.R.k === 'giant' ? E.y - 11 * s : this.TY - 12 * s - (st.R.up || 0) + (st.R.k === 'tower' ? 0 : E.dk * (st.R.k === 'ride' ? 28 : 44)); },
   // something sticks to the face: n blobs, more around the mouth
-  smear(E, col, n = 3) { for (let i = 0; i < n; i++) E.cream.push({ x: (Math.random() - 0.5) * 17, y: -4 - Math.random() * 11 - (n > 5 ? Math.random() * 8 : 0), r: 1.1 + Math.random() * 2.1, col, t: 0, v: 0.12 + Math.random() * 0.3 }); while (E.cream.length > 26) E.cream.shift(); },
+  smear(E, col, n = 3) {   // (round the mouth and on the cheeks: the eyes and the mouth itself stay free, a whole pie in the face reaches one brow)
+    for (let i = 0; i < Math.min(n, 9); i++) { const a = -0.5 + Math.random() * 4.1, high = n > 8 && i > 5, r = 1 + Math.random(); E.cream.push(high ? { x: (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 3), y: -20 + Math.random() * 3, r: r * 0.9, col, t: 0, v: 0.5 } : { x: Math.cos(a) * (6 + Math.random() * 3.4), y: -7.6 + Math.sin(a) * (3.4 + Math.random() * 1.2), r, col, t: 0, v: 0.1 + Math.random() * 0.25 }); } while (E.cream.length > 15) E.cream.shift();
+  },
   bonk(st, E, how, t) {
     if ((E.stun > 0.25 && how !== 'choke') || (how === 'bonk' && E.safe > 0)) return false; const y = this.mouthY(st, E); E.stun = t; E.how = how; E.st0 = t; E.dt = 0; E.gape = 0; if (!E.hat) E.hatV = -300; st.stat.oops[E.k]++; rumble(E.k, 0.5, 0.4, 180);
-    const W = { choke: ['PFFFT!', '#ffffff'], bonk: ['BONK!', '#fff0c0'], splat: ['SPLAT!', '#f3e9d4'], yuck: ['YUCK!', '#c8f08a'], birds: ['TWEET! TWEET!', '#ffffff'], toast: ['TOASTED!', '#ffb04a'], bubble: ['BLUB... BLUB...', '#dff4ff'], fall: ['CRASH!', '#ffd23f'] }[how]; if (W) FX.word(W[0], E.x, y - 118, W[1], how === 'fall' ? 46 : 34); return true;
+    const W = { choke: ['PFFFT!', '#ffffff'], bonk: ['BONK!', '#fff0c0'], splat: ['SPLAT!', '#f3e9d4'], yuck: ['YUCK!', '#c8f08a'], birds: ['TWEET! TWEET!', '#ffffff'], toast: ['TOASTED!', '#ffb04a'], bubble: ['BLUB... BLUB...', '#dff4ff'], fall: ['CRASH!', '#ffd23f'] }[how]; if (W && !(st.won >= 0)) FX.word(W[0], E.x, y - 118, W[1], how === 'fall' ? 46 : 34); return true;
   },
   // points for eater E
   gain(st, E, v) { E.pts += v; st.stat.pie[E.k] += v; E.am += v * (st.R.k === 'storm' ? 0.3 : 1); while (E.am >= 45) { E.am -= 45; if (E.ammo < 3) E.ammo++; } },
@@ -135,7 +137,7 @@ const PIE = {
 
   // ---------- the turning table: pies on a ring; only those in front can be eaten
   ring(st, dt) {
-    const G0 = st.ring; G0.t += dt; if (G0.turn > 0) { G0.turn -= dt; if (G0.turn <= 0) { G0.dir *= -1; G0.t = 0; Sfx.play('pieBell'); } } else if (G0.t > 8.5) { G0.turn = 0.9; Sfx.play('pieBell'); FX.word('OTHER WAY!', this.CX, this.TY - 250, '#ffe27a', 36); } const w = (0.42 + Math.min(0.16, st.rt * 0.005)) * G0.dir * (G0.turn > 0 ? Math.max(0, G0.turn - 0.4) * 2 : Math.min(1, G0.t * 2 + 0.05)); G0.w += (w - G0.w) * Math.min(1, dt * 5); G0.a += G0.w * dt;
+    const G0 = st.ring; G0.t += dt; if (G0.turn > 0) { G0.turn -= dt; if (G0.turn <= 0) { G0.dir *= -1; G0.t = 0; Sfx.play('pieBell'); } } else if (G0.t > 8.5) { G0.turn = 0.9; Sfx.play('pieBell'); FX.word('OTHER WAY!', this.CX + 215, this.TY - 232, '#ffe27a', 34); } const w = (0.42 + Math.min(0.16, st.rt * 0.005)) * G0.dir * (G0.turn > 0 ? Math.max(0, G0.turn - 0.4) * 2 : Math.min(1, G0.t * 2 + 0.05)); G0.w += (w - G0.w) * Math.min(1, dt * 5); G0.a += G0.w * dt;
     for (const q of st.pies) { const a = q.a + G0.a, s = Math.sin(a); q.vx = -Math.sin(a) * this.RX * G0.w; q.x = this.CX + Math.cos(a) * this.RX; q.s = s; q.y = (s - 1) * 74; q.z = 0.74 + 0.26 * s; q.back = s < 0.42; if (s < -0.5 && (q.left < 0.2 || q.used)) { const k = st.fresh++; Object.assign(q, this.pie(['blue', 'cherry', 'soap', 'custard', 'gold', 'lime', 'chilli', 'cream', 'soap', 'apple'][k % 10], q.x, 170, 46, { a: q.a, back: true, s, z: q.z, y: q.y }), { used: 0 }); } }
   },
 };
@@ -186,14 +188,14 @@ MODES.pieeat = {
     const full = e.filter(E => E.pts >= R.goal - 0.01 || (E.tw && E.tw.n <= 0)), out = R.k === 'giant' && st.pies[0].left < 0.03; if (full.length || out) { const w = full.length === 1 ? full[0].k : Math.abs(e[0].pts - e[1].pts) < 0.5 ? -1 : e[0].pts > e[1].pts ? 0 : 1; this.end(st, w, ''); } this.pose(st); this.frame(st, dt);
   },
   end(st, w, why) {
-    const E = st.e, gap = Math.abs(E[0].pts - E[1].pts) / st.R.goal; st.won = w; st.cheer = 1.6; st.gag = 0; if (w >= 0) { hitStop(0.08); Sfx.play('pieBurp', w ? 0.8 : 1); E[w].happy = 9; E[w].stun = 0; E[w].air = 1; }
+    const E = st.e, gap = Math.abs(E[0].pts - E[1].pts) / st.R.goal; st.won = w; st.cheer = 1.6; st.gag = 0; PIEDraw.hush(); if (w >= 0) { hitStop(0.08); Sfx.play('pieBurp', w ? 0.8 : 1); E[w].happy = 9; E[w].stun = 0; E[w].air = 1; }
     matchRoundEnd(w, why || (w < 0 ? 'Two full tummies!' : st.R.k === 'last' ? 'The golden cherry!' : gap < 0.06 ? 'Ahead by a crumb!' : st.R.k === 'tower' ? 'Down to the golden pie!' : gap < 0.3 ? 'The fullest tummy!' : 'What an appetite!'));
   },
-  timeUp() { const st = G.mst, e = st.e, d = e[0].pts - e[1].pts; st.won = Math.abs(d) < 3 ? -1 : d > 0 ? 0 : 1; st.gag = 0; st.cheer = 1.4; if (st.won >= 0) e[st.won].happy = 9; return st.won < 0 ? -1 : { winner: st.won, reason: 'Time! ' + NAMES[st.won] + ' ate more.' }; },
+  timeUp() { const st = G.mst, e = st.e, d = e[0].pts - e[1].pts; PIEDraw.hush(); st.won = Math.abs(d) < 3 ? -1 : d > 0 ? 0 : 1; st.gag = 0; st.cheer = 1.4; if (st.won >= 0) e[st.won].happy = 9; return st.won < 0 ? -1 : { winner: st.won, reason: 'Time! ' + NAMES[st.won] + ' ate more.' }; },
   tiebreak() { const p = G.mst.stat.pie; return p[0] > p[1] ? 0 : p[1] > p[0] ? 1 : -1; },
   // before the start and after the end; the loser gets one more pie, from the crowd
   idle(dt) {
-    const st = G.mst, m = G.match; if (!st.e) return; const rt = st.rt; this.world(st, dt); const end = m && (m.phase === 'end' || m.phase === 'over'); if (!end) st.rt = rt; for (const E of st.e) { PIE.step(st, E, dt, true); if (E.tw) PIE.tower(st, E, dt, true); }
+    const st = G.mst, m = G.match; if (!st.e) return; PIEDraw.hold(st, dt); const rt = st.rt; this.world(st, dt); const end = m && (m.phase === 'end' || m.phase === 'over'); if (!end) st.rt = rt; for (const E of st.e) { PIE.step(st, E, dt, true); if (E.tw) PIE.tower(st, E, dt, true); }
     if (end && st.won >= 0) { st.gag += dt; const L = st.e[1 - st.won]; if (st.gag - dt < 0.34 && st.gag >= 0.34) Sfx.play('pieFling'); if (st.gag - dt < 0.86 && st.gag >= 0.86) { L.stun = 0; PIE.smear(L, '#f3e9d4', 16); PIE.bonk(st, L, 'splat', 4); Sfx.play('pieSplat'); FX.shards(L.x, PIE.mouthY(st, L), 26, ['#f3e9d4', '#e0b84e', '#c58d4a'], 520); fxShake(0.08); } }
     this.shots(st, dt); this.pose(st); this.frame(st, dt);
   },
@@ -201,6 +203,8 @@ MODES.pieeat = {
   backdrop() { return PIEDraw.back(G.mst); },
   draw() { PIEDraw.draw(G.mst); },
   drawTop() { PIEDraw.top(G.mst); },
+  pictures() { PIEDraw.scout(G.mst); },
+  pictureRoom() { const R = G.mst && G.mst.R; return R === PIE.LAST ? 5 : Math.max(0, PIE.ROUNDS.indexOf(R)); },
   hud() { PIEDraw.hud(G.mst); },
 };
 
