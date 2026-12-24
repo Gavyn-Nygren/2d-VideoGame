@@ -17,14 +17,6 @@
     out[d > 0 ? 'right' : 'left'] = true; if ((x - edge) * d > -9 && !CPU.last[p.id].jump) out.jump = true; return out;
   }
   const tap = (out, on = true) => { if (on) out.act = 'tap'; return out; }, face = (p, d) => (p.face === d ? {} : { [d > 0 ? 'right' : 'left']: true });
-  // the other one is in the way: no leaning on them. It stands for a moment and then hops over, or stays where it is where the spot
-  // doesn't matter (st.easy)
-  function manners(st, p, o, out, dt) {
-    if (st.hopT > 0) { st.hopT -= dt; return { jump: true, [st.hopD > 0 ? 'right' : 'left']: true }; }
-    const d = Math.abs(p.vx) > 60 ? Math.sign(p.vx) : out.right ? 1 : out.left ? -1 : 0, gap = d > 0 ? o.x - p.x - p.w : p.x - o.x - o.w, there = d && !out.jump && o.alive && (p.grounded || p.onMover) && Math.abs(o.y - p.y) < 22 && gap < 3 && gap > -8;
-    if (!there) { st.lean = Math.max(0, (st.lean || 0) - dt); return out; } st.lean = (st.lean || 0) + dt; if (st.lean < 0.1) return out;
-    delete out.left; delete out.right; if (st.lean > 1.2 && !st.easy) { st.lean = 0; st.hopT = 0.45; st.hopD = d; } return out;
-  }
   // Bo in front of something to kick at column x; Pip a little behind it, and behind Bo, who must get there first
   function kickAt(st, p, b, dt) {
     const x = b.x * T; if (p.id === 1) { if (Math.abs(cpuCx(p) - (x - 15)) < 10 && p.grounded) return tap(face(p, 1), G.mst.kickT <= 0); return go(st, p, b.x - 0.5, 5); }
@@ -35,7 +27,7 @@
   const hook = (M, p, k) => { const q = MODES.floodclimb.aim(M, p); return q && q.k === k && M.hookT <= 0 && !M.shot && (p.grounded || p.onMover) ? tap({}) : null; };
 
   cpuBrain('floodclimb', {
-    think(st, p, o, dt, info) { st.easy = false; return manners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
+    think(st, p, o, dt, info) { st.easy = false; return stormManners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
     plan(st, p, o, dt, info) {
       const M = G.mst, out = {}, k = p.id, x = N(p), h = H_(p), cx = cpuCx(p), block = kind => M.blocks.find(b => b.kind === kind && b.hp > 0); void info; if (!p.alive || M.win) return {};
       if (M.sw[k]) { const s = M.sw[k]; if (s.i === 9) return {}; const d = s.i ? 1 : -1, a = M.ropeA[s.i] * d, v = M.ropeV[s.i] * d; if (a > 0.47 && v > 0.2) out.jump = !CPU.last[k].jump; return out; }

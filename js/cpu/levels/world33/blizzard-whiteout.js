@@ -29,13 +29,6 @@
     st.esc = 0; const d = out.right ? 1 : out.left ? -1 : 0; if (d && Z.some(q => (d > 0 ? q[0] - x : x - q[1]) > -1 && (d > 0 ? q[0] - x : x - q[1]) < 26)) { delete out.left; delete out.right; delete out.jump; }
     return out;
   }
-  // never lean on the other one: stand, and hop over after a while
-  function manners(st, p, o, out, dt) {
-    if (st.hopT > 0) { st.hopT -= dt; return { jump: true, [st.hopD > 0 ? 'right' : 'left']: true }; }
-    const d = out.right ? 1 : out.left ? -1 : 0, gap = d > 0 ? o.x - p.x - p.w : p.x - o.x - o.w, there = d && !out.jump && o.alive && (p.grounded || p.onMover) && Math.abs(o.y - p.y) < 22 && gap < 3 && gap > -8;
-    if (!there) { st.lean = Math.max(0, (st.lean || 0) - dt); return out; } st.lean = (st.lean || 0) + dt; if (st.lean < 0.1) return out;
-    delete out.left; delete out.right; if (st.lean > 1.2 && !st.easy) { st.lean = 0; st.hopT = 0.45; st.hopD = d; } return out;
-  }
   const blockAhead = (x, kinds) => G.mst.ice.filter(q => q.hp > 0 && kinds.includes(q.kind) && q.x + q.w > x - 0.5).sort((a, b) => a.x - b.x)[0];
 
   // the cliff: Bo up the ice, Pip up the rope
@@ -74,9 +67,9 @@
       }
       if (!ridge) return go(st, p, 113.6, 8);
       // Pip: a flare on the ice behind them keeps the narwhal busy
-      st.threw = (st.threw || 0) - dt; if (!lure && st.threw <= 0 && M.shotT <= 0 && p.grounded && x > 66 && N(o) > ridge.x - 12) { if (p.face > 0) return { left: true }; cpuSay(p, 'Look, a light! Over here!', 1.6); st.threw = 2.4; return tap({}); }
+      st.threw = (st.threw || 0) - dt; if (!lure && st.threw <= 0 && M.shotT <= 0 && p.grounded && Math.abs(p.vx) < 90 && x > 66 && N(o) > ridge.x - 12) { if (p.face > 0) return { left: true }; cpuSay(p, 'Look, a light! Over here!', 1.6); st.threw = 2.4; return tap({}); }
       // without a light it comes for whoever stands still: from one spot to the other, a short wait at each
-      if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20) st.spot = !st.spot; return go(st, p, ridge.x - (st.spot ? 7.4 : 4.6), 6);
+      st.spotT = (st.spotT || 0) - dt; if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20 && st.spotT <= 0) { st.spot = !st.spot; st.spotT = 1; } return go(st, p, ridge.x - (st.spot ? 7.4 : 4.6), 6);
     }
   }
 
@@ -86,6 +79,7 @@
     const zones = y.ices.map(s => [s.x, 33]); for (const b of y.balls) { const h = 42 * T - 30 - b.y, t = h > 0 ? (-b.vy + Math.sqrt(b.vy * b.vy + 1240 * h)) / 620 : 0; if (t < 0.8) zones.push([b.x + b.vx * t, 46]); }
     return clear(st, p, plan(), zones, d => d < 0 || !solid(tile(Math.floor(N(p) + 1.5), 41)));
     function plan() {
+      if (M.av.on && p.grounded && Math.abs(x - BZ.sledX) < 46) return {};
       if (M.av.on) return go(st, p, BZ.sledX / T + (p.id ? 0.5 : -0.5), 6);
       if (!pil) return go(st, p, 131 + p.id, 8);
       if (p.id === 0) {
@@ -111,7 +105,7 @@
 
   function station(st, p, o, dt) {
     const M = G.mst, S = BZ.gx, G0 = BZ.gy, out = {}, x = N(p), top = feet(p) < (G0 - 11) * T, wall = M.ice.find(q => q.x === S + 28), oTop = feet(o) < (G0 - 11) * T;
-    if (!top && x > S + 4.5 && x < S + 27.4 && (M.gustT < 0.35 || M.gust > 0.12)) { if (p.grounded) { out.down = true; return out; } return go(st, p, x + 1, 8); }
+    if (!top && !M.lit && x > S + 4.5 && x < S + 27.4 && (M.gustT < 0.35 || M.gust > 0.12)) { if (p.grounded) { out.down = true; return out; } return go(st, p, x + 1, 8); }
     // (no jump over a pit that would end in the next gust)
     if (!top && !M.lit && p.grounded && M.gustT < 1 && [S + 11, S + 19].some(c => x > c - 1.7 && x < c + 0.3)) return out;
     if (!top) {
@@ -136,7 +130,7 @@
   }
 
   cpuBrain('whiteout', {
-    think(st, p, o, dt, info) { if (G.mst.sled.on || !p.alive) return this.plan(st, p, o, dt, info); st.easy = G.mst.up[p.id]; return manners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
+    think(st, p, o, dt, info) { if (G.mst.sled.on || !p.alive) return this.plan(st, p, o, dt, info); st.easy = G.mst.up[p.id]; return stormManners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
     plan(st, p, o, dt, info) {
       const M = G.mst, out = {}; if (M.sled.on) return sled(st, p); if (!p.alive) return {}; const x = N(p); void info;
       if (M.part === 6) return station(st, p, o, dt);
