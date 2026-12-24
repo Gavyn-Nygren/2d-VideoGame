@@ -150,9 +150,9 @@ MODES.stuntfall = {
   water(st, y) { for (const [i, a, b] of SF.WATER) if (y > a + 26 && y < b && !st.rows.find(r => r.y === b).hole) return i; return -1; },
 
   hit(st, u, word, x = u.x, y = u.y) { // somebody bumped into something that is real
-    st.streak = 0; if (u.safe > st.t) return; u.safe = st.t + 0.5; st.bonks++; Sfx.play('sfBonk'); FX.hit(x, y - 20, { k: 0.8, col: '#ffe08a' }); FX.word(word || ['Bonk!', 'Clang!', 'Ouch!', 'That one’s real!'][st.bonks % 4], x, y - 74, '#ffffff', 24); Cam.kick(0, 9);
+    st.streak = 0; if (u.safe > st.t) return; u.safe = st.t + 0.5; st.bonks++; Sfx.play('sfBonk'); FX.hit(x, y - 20, { k: 0.8, col: '#ffe08a' }); this.cry(word || ['Bonk!', 'Clang!', 'Ouch!', 'That one’s real!'][st.bonks % 4], x, y - 74, '#ffffff', 24); Cam.kick(0, 9);
   },
-  tick(st) { st.streak++; if (st.streak > 1) Sfx.play('sfClear', (st.streak - 2) % 8); if (st.streak % 8 === 0) { const [x, y] = this.mid(st); FX.word(['Smooth!', 'What a team!', 'Poetry!', 'Not a scratch!'][(st.streak / 8 | 0) % 4], x, y - 120, '#ffe27a', 28); } },
+  tick(st) { st.streak++; if (st.streak > 1) Sfx.play('sfClear', (st.streak - 2) % 8); if (st.streak % 8 === 0) { const [x, y] = this.mid(st); this.cry(['Smooth!', 'What a team!', 'Poetry!', 'Not a scratch!'][(st.streak / 8 | 0) % 4], x, y - 120, '#ffe27a', 28); } },
 
   /* ---------- falling ---------- */
   input(st, h) { const i = G.players[h.id].input, live = !st.cut; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, up: live && i.up, down: live && i.down, act: live && i.act, jump: live && (i.jump || i.up) }; },
@@ -174,7 +174,7 @@ MODES.stuntfall = {
     const s = Math.sign(dx) || 1; if (Math.abs(dx) > 66) { a.mag = s; b.mag = -s; } a.fy = clamp(dy * 3, -170, 170); b.fy = -a.fy; st.near = Math.abs(dx) < 82 && Math.abs(dy) < 60;
   },
   join(st) {
-    const [a, b] = st.P, on = a.on || b.on, L = st.link = { t: 0, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy), left: a.x <= b.x ? 0 : 1, phi: 0, av: 0, turns: 0 }; st.near = false; a.on = b.on = null; if (on) { L.y = on.y - 3; L.vy = -430; FX.word('Hup!', L.x, L.y - 120, '#ffffff', 24); Sfx.play('sfHop'); }
+    const [a, b] = st.P, on = a.on || b.on, L = st.link = { t: 0, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: Math.min(a.vy, b.vy), left: a.x <= b.x ? 0 : 1, phi: 0, av: 0, turns: 0 }; st.near = false; a.on = b.on = null; if (on) { L.y = on.y - 3; L.vy = -430; this.cry('Hup!', L.x, L.y - 120, '#ffffff', 24); Sfx.play('sfHop'); }
     Sfx.play('sfLink'); FX.ring(L.x, L.y - 28, 54, '#fff2b0', 4, 0.3); FX.glint(L.x, L.y - 30); st.joins = (st.joins || 0) + 1; this.spots(st, L);
   },
   part2(st, push) { const L = st.link; if (!L) return; st.link = null; Sfx.play('sfLet'); for (const h of st.P) { const s = h.x < L.x ? -1 : 1; h.vx = L.vx + s * push; h.vy = L.vy; h.y = L.y; h.rot = 0; } },
@@ -182,7 +182,7 @@ MODES.stuntfall = {
   pair(st, L, dt) {
     const [a, b] = st.P, s = (a.in.x + b.in.x) / 2, l = st.P[L.left], r = st.P[1 - L.left], op = l.in.x * r.in.x < 0; L.t += dt; st.held += dt;
     if (op) { L.av += (r.in.x > 0 ? 1 : -1) * 34 * dt; L.av = clamp(L.av, -13, 13); } else { L.av *= Math.exp(-dt * 3); const t = Math.round(L.phi / Math.PI) * Math.PI; if (Math.abs(L.av) < 4) { L.av += (t - L.phi) * 70 * dt; L.av *= Math.exp(-dt * 9); } }
-    const was = L.phi; L.phi += L.av * dt; if (Math.floor(L.phi / 6.283) !== Math.floor(was / 6.283) && op) { Sfx.play('sfSwing'); if (this.say(st, 'spin', 6)) FX.word('Wheee!', L.x, L.y - 110, '#ffe27a', 26); }
+    const was = L.phi; L.phi += L.av * dt; if (Math.floor(L.phi / 6.283) !== Math.floor(was / 6.283) && op) { Sfx.play('sfSwing'); if (this.say(st, 'spin', 6)) this.cry('Wheee!', L.x, L.y - 110, '#ffe27a', 26); }
     if (!op && Math.abs(L.phi) > 3 && Math.abs(L.av) < 1 && Math.abs(L.phi / Math.PI - Math.round(L.phi / Math.PI)) < 0.05) { const n = Math.round(L.phi / Math.PI); if (n & 1) L.left = 1 - L.left; L.phi -= n * Math.PI; }
     const w = this.water(st, L.y), dn = (a.in.down ? 1 : 0) + (b.in.down ? 1 : 0), up = a.in.up || b.in.up, vt = w >= 0 ? 235 + dn * 40 : up ? 280 : SF.fall * 0.96 + dn * 110; L.vx += (s * SF.side * (w >= 0 ? 0.7 : 1) - L.vx) * Math.min(1, dt * 6.5); if (L.vy < -20) L.vy += 1500 * dt; else L.vy += (vt - L.vy) * Math.min(1, dt * (w >= 0 ? 5 : 3.4));
     const y0 = L.y; L.x = clamp(L.x + L.vx * dt, SF.x0(L.y) + 70, SF.x1(L.y) - 70); L.y += L.vy * dt; this.wetness(st, L, y0, w); if (L.vy > 0) this.cross(st, L, y0, true); if (st.link) this.spots(st, L);
@@ -211,19 +211,21 @@ MODES.stuntfall = {
       if (r.k === 't' || (r.k === 'g' && pair) || (r.k === 'w' && (pair || u.dive > 0.5))) { this.through(st, r, u, pair); if (r.k === 'g' || r.k === 'w') u.y = r.y + 4; continue; }
       // it holds
       u.y = r.y; if (pair) { if (r.k === 's') { this.hit(st, u, this.say(st, 'letgo', 4) ? 'Too wide! Let go!' : ''); this.part2(st, 130); for (const h of st.P) { h.y = r.y; h.on = this.holds(r, h.x) ? r : null; if (h.on) { h.vy = 0; h.stun = 0.4; h.land = 1; } h.safe = st.t + 0.5; } } return; }
-      const v = u.vy; u.on = r; u.vy = 0; u.land = 1; r.shake = 1; if (r.k === 's') { if (v > 200) { u.stun = 0.38; this.hit(st, u); } } else if (r.k === 'g') { Sfx.play('sfTink'); Sfx.play('sfCrack'); FX.glint(u.x, r.y); st.streak = 0; if (this.say(st, 'glass', 5)) FX.word('Too light alone!', u.x, r.y - 90, '#dff6ff', 24); } else { Sfx.play('sfBoards'); st.streak = 0; } return;
+      const v = u.vy; u.on = r; u.vy = 0; u.land = 1; r.shake = 1; if (r.k === 's') { if (v > 200) { u.stun = 0.38; this.hit(st, u); } } else if (r.k === 'g') { Sfx.play('sfTink'); Sfx.play('sfCrack'); FX.glint(u.x, r.y); st.streak = 0; if (this.say(st, 'glass', 5)) this.cry('Too light alone!', u.x, r.y - 90, '#dff6ff', 24); } else { Sfx.play('sfBoards'); st.streak = 0; } return;
     }
   },
-  past(st, r, u, pair) { const m = pair ? 3 : 1 << u.id; if (r.done === undefined) r.done = 0; if (r.done & m || r.name === 'hatch') return; r.done |= m; if (r.k === 's' && this.holds(r, r.x0 + 5)) { if (r.done === 3 || pair) this.tick(st); FX.smoke(u.x, r.y, 2, 'rgba(255,255,255,0.4)', 7); } if (r.name === 'boiler' && r.done === 3) this.blast(st, r); },
+  // words that pop up: clear of the edges, the title and the counters
+  cry(text, x, y, col, size) { const V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), Y = Math.max(y, V.y + 84 + size), right = V.x + V.w - m - (Y < V.y + 210 ? 150 : 0); FX.word(text, clamp(x, V.x + m, right), Math.min(Y, V.y + V.h - 60), col, size); },
+  past(st, r, u, pair) { const m = pair ? 3 : 1 << u.id; if (r.done === undefined) r.done = 0; if (r.done & m || r.name === 'hatch') return; r.done |= m; if (r.k === 's' && this.holds(r, r.x0 + 5)) { if (r.done === 3 || pair) this.tick(st); FX.smoke(u.x, r.y, 2, 'rgba(214,200,178,0.35)', 6); } if (r.name === 'boiler' && r.done === 3) this.blast(st, r); },
   through(st, r, u, pair) {
     const x = u.x, y = r.y, k = r.k; if (r.hole && Math.abs(x - r.dx - r.hole[0]) < r.hole[1] + 40) { r.hole = [r.hole[0], r.hole[1] + 50]; } else r.hole = [x - r.dx, k === 'g' ? 156 : pair ? 116 : 72]; const first = !r.broke; r.broke = r.broke || 0.01; this.past(st, r, u, pair);
     if (k === 'g') {
       Sfx.play('sfSmash'); FX.shards(x, y, 20, ['#e8fbff', '#bfeaf6', '#ffffff', '#9adcee'], 460); FX.flash(x, y, 90, '#ffffff', 0.12); FX.ring(x, y, 130, '#dff8ff', 6, 0.36); this.bits(st, [['glass', 16]], x, y, 0, 420, 130); hitStop(0.07); Cam.punch(0.07); Cam.kick(0, 12); fxShake(0.16); u.vy = 120; this.slow(st, 0.34, 0.42); this.tick(st);
-      if (this.say(st, 'smash', 7)) FX.word(['CRASH!', 'SMASH!', 'Tastes like candy!', 'KA-TINKLE!'][(st.smashes = (st.smashes || 0) + 1) % 4], x, y - 110, '#ffffff', 36); for (const [i, , b] of SF.WATER) if (b === y) { st.pour[i] = 0.01; st.pourX = x; Sfx.play('sfPour'); this.bits(st, i === 9 ? [['fish0', 3], ['fish1', 3], ['fish2', 3]] : [['duck', 5], ['ring', 1]], x, y - 60, 0, 380, 130); }
+      if (this.say(st, 'smash', 7)) this.cry(['CRASH!', 'SMASH!', 'Tastes like candy!', 'KA-TINKLE!'][(st.smashes = (st.smashes || 0) + 1) % 4], x, y - 110, '#ffffff', 36); for (const [i, , b] of SF.WATER) if (b === y) { st.pour[i] = 0.01; st.pourX = x; Sfx.play('sfPour'); this.bits(st, i === 9 ? [['fish0', 3], ['fish1', 3], ['fish2', 3]] : [['duck', 5], ['ring', 1]], x, y - 60, 0, 380, 130); }
       if (r.name === 'hatch') { st.act = 1; Sfx.play('sfClear', 5); }
     } else if (k === 't') {
-      if (r.name === 'banner' || r.name === 'wash') { Sfx.play('sfCloth'); this.bits(st, [['cloth', 5]], x, y, 0, 260, 60); FX.smoke(x, y, 3, 'rgba(255,255,255,0.6)', 9); u.vy *= 0.8; if (r.name === 'wash' && first && this.say(st, 'wash', 4)) FX.word('Sorry!', x, y - 80, '#ffffff', 22); } else { Sfx.play('sfBoards'); FX.shards(x, y, 14, ['#e0a862', '#c88a4a', '#f4e4c8'], 380); FX.smoke(x, y, 6, 'rgba(244,228,200,0.7)', 14); this.bits(st, [['plank', 4], ['crumb', 5]], x, y, 0, 380, 60); u.vy *= 0.62; hitStop(0.03); Cam.kick(0, 7); }
-      if (first && r.done === 3) this.tick(st); const i = Math.round((y - SF.ROOF) / SF.FL) - 1; if (first && i === 6) { this.bits(st, [['bball', 5], ['pin', 8]], x, y - 30, 0, 380, 220); Sfx.play('sfBones'); if (this.say(st, 'strike')) FX.word('Strike!', x, y - 110, '#ff8ad0', 34); } if (first && y > SF.ROOF + 7 * SF.FL && y < SF.ROOF + 8 * SF.FL) this.bits(st, [['paper', 12]], x, y - 40, 0, 200, 160);
+      if (r.name === 'banner' || r.name === 'wash') { Sfx.play('sfCloth'); this.bits(st, [['cloth', 5]], x, y, 0, 260, 60); FX.smoke(x, y, 3, 'rgba(214,200,178,0.4)', 8); u.vy *= 0.8; if (r.name === 'wash' && first && this.say(st, 'wash', 4)) this.cry('Sorry!', x, y - 80, '#ffffff', 22); } else { Sfx.play('sfBoards'); FX.shards(x, y, 14, ['#e0a862', '#c88a4a', '#f4e4c8'], 380); FX.smoke(x, y, 6, 'rgba(196,166,128,0.45)', 11); this.bits(st, [['plank', 4], ['crumb', 5]], x, y, 0, 380, 60); u.vy *= 0.62; hitStop(0.03); Cam.kick(0, 7); }
+      if (first && r.done === 3) this.tick(st); const i = Math.round((y - SF.ROOF) / SF.FL) - 1; if (first && i === 6) { this.bits(st, [['bball', 5], ['pin', 8]], x, y - 30, 0, 380, 220); Sfx.play('sfBones'); if (this.say(st, 'strike')) this.cry('Strike!', x, y - 110, '#ff8ad0', 34); } if (first && y > SF.ROOF + 7 * SF.FL && y < SF.ROOF + 8 * SF.FL) this.bits(st, [['paper', 12]], x, y - 40, 0, 200, 160);
     } else { Sfx.play('sfBoards'); FX.shards(x, y, 14, ['#e8b878', '#a8703e', '#6a4428'], 420); this.bits(st, [['plank', 7]], x, y, 0, 420, 70); u.vy *= 0.8; hitStop(0.04); Cam.kick(0, 9); fxShake(0.1); if (first) this.tick(st); }
   },
   // never far apart: the wire between their belts
@@ -244,33 +246,33 @@ MODES.stuntfall = {
       if (o.t === 'wreck') { o.a = Math.sin(st.t * 1.5) * 0.95; o.wx = o.x + Math.sin(o.a) * o.n; o.wy = o.y + Math.cos(o.a) * o.n; }
       for (const u of U) {
         const id = u.id === undefined ? 2 : u.id, dx = u.x - o.x, dy = u.y - 28 - o.y;
-        if (o.t === 'geese' && !o.hit) { if (Math.abs(dy) < 60 && Math.abs(dx) < 170 + rad) { o.hit = 0.01; Sfx.play('sfHonk'); this.bits(st, [['quill', 12]], u.x, o.y, 0, 60, 120); if (!L) { u.stun = 0.3; u.vx += Math.sign(dx || 1) * 260; } FX.word('Honk!', u.x, o.y - 60, '#ffffff', 24); } }
-        if (o.t === 'ball') { const top = o.y - 420 + (dx / 190) ** 2 * 110; if (Math.abs(dx) < 190 && u.vy > 0 && u.y > top && u.y < top + 90) { u.y = top; u.vy = -760; u.vx += dx * 1.5; o.hit = 0.01; Sfx.play('sfBoing'); FX.ring(u.x, top, 70, '#ffe0c0', 5); FX.word('Boing!', u.x, top - 70, '#ffe27a', 30); if (u.id !== undefined) u.stun = 0; } }
-        if (o.t === 'chand' && !o.gone && Math.abs(dx) < 160 + rad * 0.4 && Math.abs(dy) < 52) { if (L || o.by[0] + o.by[1] > 0) { o.gone = 0.01; Sfx.play('sfCrystal'); this.bits(st, [['crystal', 22], ['candle', 6]], o.x, o.y, 0, 380, 150); FX.sparks(o.x, o.y, 18, '#ffe27a'); FX.word('That was antique!', o.x, o.y - 100, '#fff2b0', 26); u.vy *= 0.6; this.slow(st, 0.5, 0.25); } else if (!o.by[id]) { o.by[id] = 1; o.hit = 0.01; Sfx.play('sfCrystal'); u.vy = -240; u.vx = Math.sign(dx || 1) * 380; } }
-        if (o.t === 'cake' && Math.abs(dx) < 122 && u.y > o.y - 290 && u.y < o.y - 60 && u.vy > 0 && !(o.by[id] > 0)) { o.by[id] = 1; o.hit = 0.01; o.sq = (o.sq || 0) + 1; u.vy = -520; u.vx += (dx > 0 ? 1 : -1) * 200; Sfx.play('sfSplat'); this.bits(st, [['cream', 12], ['cherry', 4]], u.x, u.y, 0, -120, 60); for (const h of L ? st.P : [u]) h.cream = 1; if (this.say(st, 'cake', 3)) FX.word('Wedding cake!', u.x, u.y - 90, '#ffd0dc', 28); }
-        if (o.t === 'dino' && !o.gone && Math.abs(dx) < 210 && u.y > o.y - 190) { o.gone = 0.01; Sfx.play('sfBones'); this.bits(st, [['bone', 16], ['skull', 1]], o.x, o.y - 130, 0, 260, 170); FX.word('65 million years...', o.x, o.y - 230, '#f4ecd4', 26); u.vy *= 0.55; Cam.kick(0, 6); }
-        if (o.t === 'shark' && !o.fall && !(o.by[id] > st.t) && Math.abs(dx) < 130 && Math.abs(dy) < 60) { o.by[id] = st.t + 2; Sfx.play('sfSplat'); u.vx = Math.sign(dx || 1) * 460; u.vy = -60; if (!L) u.stun = 0.25; FX.bubbles(u.x, u.y - 30, 9); FX.word(['Hello!', 'Nice fishy!'][o.i & 1], o.x, o.y - 90, '#dff6ff', 24); }
+        if (o.t === 'geese' && !o.hit) { if (Math.abs(dy) < 60 && Math.abs(dx) < 170 + rad) { o.hit = 0.01; Sfx.play('sfHonk'); this.bits(st, [['quill', 12]], u.x, o.y, 0, 60, 120); if (!L) { u.stun = 0.3; u.vx += Math.sign(dx || 1) * 260; } this.cry('Honk!', u.x, o.y - 60, '#ffffff', 24); } }
+        if (o.t === 'ball') { const top = o.y - 420 + (dx / 190) ** 2 * 110; if (Math.abs(dx) < 190 && u.vy > 0 && u.y > top && u.y < top + 90) { u.y = top; u.vy = -760; u.vx += dx * 1.5; o.hit = 0.01; Sfx.play('sfBoing'); FX.ring(u.x, top, 70, '#ffe0c0', 5); this.cry('Boing!', u.x, top - 70, '#ffe27a', 30); if (u.id !== undefined) u.stun = 0; } }
+        if (o.t === 'chand' && !o.gone && Math.abs(dx) < 160 + rad * 0.4 && Math.abs(dy) < 52) { if (L || o.by[0] + o.by[1] > 0) { o.gone = 0.01; Sfx.play('sfCrystal'); this.bits(st, [['crystal', 22], ['candle', 6]], o.x, o.y, 0, 380, 150); FX.sparks(o.x, o.y, 18, '#ffe27a'); this.cry('That was antique!', o.x, o.y - 100, '#fff2b0', 26); u.vy *= 0.6; this.slow(st, 0.5, 0.25); } else if (!o.by[id]) { o.by[id] = 1; o.hit = 0.01; Sfx.play('sfCrystal'); u.vy = -240; u.vx = Math.sign(dx || 1) * 380; } }
+        if (o.t === 'cake' && Math.abs(dx) < 122 && u.y > o.y - 290 && u.y < o.y - 60 && u.vy > 0 && !(o.by[id] > 0)) { o.by[id] = 1; o.hit = 0.01; o.sq = (o.sq || 0) + 1; u.vy = -520; u.vx += (dx > 0 ? 1 : -1) * 200; Sfx.play('sfSplat'); this.bits(st, [['cream', 12], ['cherry', 4]], u.x, u.y, 0, -120, 60); for (const h of L ? st.P : [u]) h.cream = 1; if (this.say(st, 'cake', 3)) this.cry('Wedding cake!', u.x, u.y - 90, '#ffd0dc', 28); }
+        if (o.t === 'dino' && !o.gone && Math.abs(dx) < 210 && u.y > o.y - 190) { o.gone = 0.01; Sfx.play('sfBones'); this.bits(st, [['bone', 16], ['skull', 1]], o.x, o.y - 130, 0, 260, 170); this.cry('65 million years...', o.x, o.y - 230, '#f4ecd4', 26); u.vy *= 0.55; Cam.kick(0, 6); }
+        if (o.t === 'shark' && !o.fall && !(o.by[id] > st.t) && Math.abs(dx) < 130 && Math.abs(dy) < 60) { o.by[id] = st.t + 2; Sfx.play('sfSplat'); u.vx = Math.sign(dx || 1) * 460; u.vy = -60; if (!L) u.stun = 0.25; FX.bubbles(u.x, u.y - 30, 9); this.cry(['Hello!', 'Nice fishy!'][o.i & 1], o.x, o.y - 90, '#dff6ff', 24); }
         if (o.t === 'pole' && !L && !(o.by[id] > st.t) && Math.abs(dx) < 46 && Math.abs(dy) < 40) { o.by[id] = st.t + 3; u.pole = { o, a: Math.atan2(dy, dx), t: 0, d: dx > 0 ? 1 : -1 }; Sfx.play('sfSwing'); }
-        if (o.t === 'awn') { const top = o.y - 30; if (Math.abs(dx) < 150 && u.vy > 0 && u.y > top && u.y < top + 56) { u.y = top; u.vy = -600; u.vx = (o.x < SF.C ? 1 : -1) * 420; o.hit = 0.01; Sfx.play('sfBoing'); FX.word('Boing!', u.x, top - 60, '#ffe27a', 26); } }
+        if (o.t === 'awn') { const top = o.y - 30; if (Math.abs(dx) < 150 && u.vy > 0 && u.y > top && u.y < top + 56) { u.y = top; u.vy = -600; u.vx = (o.x < SF.C ? 1 : -1) * 420; o.hit = 0.01; Sfx.play('sfBoing'); this.cry('Boing!', u.x, top - 60, '#ffe27a', 26); } }
         if (o.t === 'wreck' && !(o.by[id] > st.t) && Math.hypot(u.x - o.wx, u.y - 28 - o.wy) < 66 + rad * 0.6) { o.by[id] = st.t + 1.5; const s = Math.sign(u.x - o.wx) || 1; Sfx.play('sfGong'); this.hit(st, u, 'GONG!'); if (L) { this.part2(st, 260); for (const h of st.P) { h.stun = 0.4; h.vx += s * 300; h.vy = -120; } break; } u.stun = 0.55; u.vx = s * 720; u.vy = -160; }
       }
     }
   },
   swing(st, h, dt) {
-    const q = h.pole, o = q.o; q.t += dt; q.a += q.d * dt * (9 + q.t * 14); h.x = o.x + Math.cos(q.a) * 58; h.y = o.y + Math.sin(q.a) * 58 + 28; h.vx = h.vy = 0; h.rot = q.a + Math.PI / 2; h.face = q.d; if (q.t > 0.62) { h.pole = null; h.vy = 640; h.vx = q.d * 90; h.rot = 0; h.x = o.x; h.y = o.y + 76; FX.word('Wheee!', h.x, h.y - 100, '#ffe27a', 24); Sfx.play('sfClear', 6); }
+    const q = h.pole, o = q.o; q.t += dt; q.a += q.d * dt * (9 + q.t * 14); h.x = o.x + Math.cos(q.a) * 58; h.y = o.y + Math.sin(q.a) * 58 + 28; h.vx = h.vy = 0; h.rot = q.a + Math.PI / 2; h.face = q.d; if (q.t > 0.62) { h.pole = null; h.vy = 640; h.vx = q.d * 90; h.rot = 0; h.x = o.x; h.y = o.y + 76; this.cry('Wheee!', h.x, h.y - 100, '#ffe27a', 24); Sfx.play('sfClear', 6); }
   },
 
   /* ---------- the lift ---------- */
   blast(st, r) { st.boom = 0.01; Sfx.play('sfBoom'); FX.boom(SF.C, r.y - 240, 2.2); FX.boom(SF.C - 260, r.y - 200, 1.4); FX.boom(SF.C + 260, r.y - 200, 1.4); Lumen.flash('#ffb060', 0.5); fxShake(0.6); this.slow(st, 0.4, 0.4); for (const u of st.link ? [st.link] : st.P) u.vy = 620; st.lift = { y: SF.SH - 620, v: 0, t: 0, on: false }; },
   chase(st, dt) {
-    const l = st.lift; if (!l || l.stop) { if (l) { l.stop += dt; } return; } l.t += dt; if (l.t < 0.9) return; if (!l.on) { l.on = true; Sfx.play('sfSnap'); FX.word('SNAP!', SF.C, Math.min(st.P[0].y, st.P[1].y) - 150, '#ffffff', 40); }
+    const l = st.lift; if (!l || l.stop) { if (l) { l.stop += dt; } return; } l.t += dt; if (l.t < 0.9) return; if (!l.on) { l.on = true; Sfx.play('sfSnap'); this.cry('SNAP!', SF.C, Math.min(st.P[0].y, st.P[1].y) - 150, '#ffffff', 40); }
     const top = Math.min(st.P[0].y, st.P[1].y), gap = top - 60 - l.y, slow = st.tries > 1 ? 40 : 0, want = gap > 600 ? 700 : gap > 250 ? 520 - slow : gap > 175 ? 404 - slow : gap > 105 ? 210 - slow : gap > 60 ? 100 : 50; l.v += (want - l.v) * Math.min(1, dt * 3); l.y += l.v * dt; if (Math.random() < dt * 26) for (const s of [-1, 1]) FX.sparks(SF.C + s * 236, l.y - 230 + Math.random() * 200, 2, '#ffd890', -1.57, 0.5, 260); if ((l.snd = (l.snd || 0) - dt) < 0) { l.snd = 0.36; Sfx.play('sfLift'); }
-    if (l.y > SF.FA - 420) { l.y = SF.FA - 420; l.stop = 0.01; Sfx.play('sfDing'); FX.word('Ding!', SF.C, l.y - 360, '#fff2b0', 34); return; }
+    if (l.y > SF.FA - 420) { l.y = SF.FA - 420; l.stop = 0.01; Sfx.play('sfDing'); this.cry('Ding!', SF.C, l.y - 360, '#fff2b0', 34); return; }
     if (gap < 8 && !st.cut) this.cutTake(st, 'Squashed!');
   },
 
   /* ---------- cut! ---------- */
-  cutTake(st, word) { if (st.cut) return; st.cut = 0.01; G.falls++; st.tries++; Sfx.play('sfCut'); const [x, y] = this.mid(st); FX.word(word, x, y - 130, '#ffffff', 34); fxShake(0.3); G.slow = 1; st.slowT = 0; },
+  cutTake(st, word) { if (st.cut) return; st.cut = 0.01; G.falls++; st.tries++; Sfx.play('sfCut'); const [x, y] = this.mid(st); this.cry(word, x, y - 130, '#ffffff', 34); fxShake(0.3); G.slow = 1; st.slowT = 0; },
   rewind(st) {
     const i = Math.max(0, st.cp), [flow, at] = SF.CPS[i]; st.flow = flow; st.link = null; st.cut = 0; st.bits = []; st.streak = 0; st.edge = at - 700; for (const h of st.P) Object.assign(h, { vx: 0, vy: 260, vu: SF.v, vz: 0, z: 0, on: null, pole: null, stun: 0, hole: 0, dive: 0, wide: 0, duck: 0, rot: 0, safe: st.t + 1, hang: 0, hit: 0 });
     if (flow === 'fall') { for (const h of st.P) { h.x = SF.C + (h.id ? 60 : -60); h.y = at; } for (const r of st.rows) if (r.y > at) { r.hole = null; r.broke = 0; r.done = 0; r.crack = [0, 0]; } for (const o of st.ob) if (o.y > at) { o.gone = 0; o.hit = 0; o.by = [0, 0]; } st.lift = { y: at - 960, v: 380, t: 9, on: true }; } else { for (const h of st.P) h.u = at + (h.id ? 60 : -30); for (const e of st.dn) if (e.u > at) { e.hit = 0; e.by = [0, 0]; } this.place(st); }
@@ -290,15 +292,15 @@ MODES.stuntfall = {
     for (const h of st.P) {
       const o = st.P[1 - h.id], d = h.stun > 0 ? 0 : h.in.x; h.duck += ((h.in.down && h.z < 30 ? 1 : 0) - h.duck) * Math.min(1, dt * 14);
       let v = (h.stun > 0 ? 330 : SF.v + d * 150 + h.duck * 50); if (a.reach && b.reach || pair) v += clamp((mu + (pair ? (h.id === pair.left ? -36 : 36) : 0) - h.u) * 7, -260, 260); const w = o.u - h.u; if (Math.abs(w) > 230) v += clamp((w - Math.sign(w) * 230) * 3, -240, 240); h.vu += (v - h.vu) * Math.min(1, dt * 6);
-      if (h.hole) { h.hole += dt; if (o.hole) { if (!st.cut) this.cutTake(st, 'Mind the window!'); } h.u += (o.u - 70 - h.u) * Math.min(1, dt * 2.6); h.z = -120 + Math.sin(h.hole * 14) * 6; if (h.hole > 0.85 && !st.cut) { h.hole = 0; h.z = 20; h.vz = 520; h.vu = SF.v; h.stun = 0; Sfx.play('sfBoing'); FX.word('Got you!', h.x, h.y - 120, '#ffe27a', 24); } continue; }
+      if (h.hole) { h.hole += dt; if (o.hole) { if (!st.cut) this.cutTake(st, 'Mind the window!'); } h.u += (o.u - 70 - h.u) * Math.min(1, dt * 2.6); h.z = -120 + Math.sin(h.hole * 14) * 6; if (h.hole > 0.85 && !st.cut) { h.hole = 0; h.z = 20; h.vz = 520; h.vu = SF.v; h.stun = 0; Sfx.play('sfBoing'); this.cry('Got you!', h.x, h.y - 120, '#ffe27a', 24); } continue; }
       h.u += h.vu * dt; if (h.z > 0 || h.vz > 0) { h.vz -= SF.zg * dt; h.z += h.vz * dt; if (h.z <= 0) { h.z = 0; h.vz = 0; h.land = 1; if (!this.gapAt(st, h.u)) { FX.dust(h.x, h.y, -1, 6, 'rgba(255,230,190,0.8)'); Sfx.play('sfSlide'); } } } if (h.z <= 0) { h.run += h.vu * dt; const g = this.gapAt(st, h.u); if (g) { h.hole = 0.01; h.z = -20; st.link = null; this.hit(st, h, 'Whoa!'); this.bits(st, [['glass', 8]], h.x, h.y, 300, 200, 40); } else if (Math.random() < dt * 40) FX.sparks(h.x - 14, h.y - 2, 1, '#ffe0a0', Math.PI + st.a - 0.3, 0.3, 300); }
       for (const e of st.dn) {
         const q = h.u - e.u; if (Math.abs(q) > 200 || e.by[h.id]) continue;
         if (e.t === 'c' && !e.hit && Math.abs(q) < 40 && h.z < 84) { e.by[0] = e.by[1] = 1; e.hit = 0.01; h.stun = 0.5; h.vu = 260; this.hit(st, h, 'Bonk!'); this.bits(st, [['brick', 9]], h.x + 30, h.y - 40, 300, 60, 30); }
         if (e.t === 'c' && !e.hit && q > 44) { e.by[h.id] = 1; if (e.by[0] && e.by[1]) this.tick(st); }
-        if (e.t === 'b' && !e.hit && q > -74) { e.hit = 0.01; e.by[0] = e.by[1] = 1; const [x, y] = this.at(st, e.u, 90); Sfx.play('sfSmash', 0.7); Sfx.play('sfBoards'); this.bits(st, e.n ? [['plank', 12], ['cloth', 4]] : [['plank', 14]], x, y, 420, -60, 70); FX.shards(x, y, 18, ['#e8b878', '#a8703e', '#ffffff'], 480); if (!e.n) { FX.splash(x, y, 3, '#dff8ff'); Sfx.play('sfSplash'); } if (pair) { FX.word('SMASH!', x, y - 60, '#ffffff', 40); this.slow(st, 0.34, 0.42); Cam.punch(0.07); hitStop(0.07); fxShake(0.2); this.tick(st); } else { for (const k of st.P) { k.stun = 0.55; k.vu = 240; } this.hit(st, h, 'Hold hands!'); } }
+        if (e.t === 'b' && !e.hit && q > -74) { e.hit = 0.01; e.by[0] = e.by[1] = 1; const [x, y] = this.at(st, e.u, 90); Sfx.play('sfSmash', 0.7); Sfx.play('sfBoards'); this.bits(st, e.n ? [['plank', 12], ['cloth', 4]] : [['plank', 14]], x, y, 420, -60, 70); FX.shards(x, y, 18, ['#e8b878', '#a8703e', '#ffffff'], 480); if (!e.n) { FX.shards(x, y, 26, ['#bfe0e4', '#e8f6f2', '#8ec4cc'], 620); st.spill = { x, y: y + 20 }; Sfx.play('sfSplash'); } if (pair) { this.cry('SMASH!', x, y - 60, '#ffffff', 40); this.slow(st, 0.34, 0.42); Cam.punch(0.07); hitStop(0.07); fxShake(0.2); this.tick(st); } else { for (const k of st.P) { k.stun = 0.55; k.vu = 240; } this.hit(st, h, 'Hold hands!'); } }
         if (e.t === 'l' && Math.abs(q) < 26) { e.by[h.id] = 1; const z = h.z; if (z < 160 && h.duck < 0.5) { h.stun = 0.5; h.vu = 250; h.z = Math.max(0, z - 30); h.vz = Math.min(0, h.vz); e.hit = 0.01; this.hit(st, h, 'Duck!'); } else if (e.by[0] && e.by[1]) this.tick(st); }
-        if (e.t === 'a' && Math.abs(q) < 104 && h.z <= 30 && h.vz <= 0) { for (const k of pair ? st.P : [h]) { k.vz = 1010; k.z = 31; e.by[k.id] = 1; } e.hit = 0.01; Sfx.play('sfBoing'); FX.word('Boing!', h.x, h.y - 80, '#ffe27a', 28); }
+        if (e.t === 'a' && Math.abs(q) < 104 && h.z <= 30 && h.vz <= 0) { for (const k of pair ? st.P : [h]) { k.vz = 1010; k.z = 31; e.by[k.id] = 1; } e.hit = 0.01; Sfx.play('sfBoing'); if (this.say(st, 'boing', 0.6)) this.cry('Boing!', h.x, h.y - 80, '#ffe27a', 28); }
       }
       if (h.z <= 0 && !h.hole) for (const e of st.dn) if (e.t === 'h' && !e.by[h.id] && h.u > e.u + e.n / 2) { e.by[h.id] = 1; if (e.by[0] && e.by[1]) this.tick(st); }
     }
@@ -311,7 +313,7 @@ MODES.stuntfall = {
 
   /* ---------- the great flight, and the bag ---------- */
   launch(st) {
-    const [x, y, vx, vy] = this.throw(); st.flow = 'fly'; st.crash = 0.01; st.bits = []; Sfx.play('sfCrash'); fxShake(0.9); Lumen.flash('#ffe2b0', 0.4); for (let i = 0; i < 7; i++) FX.smoke(SF.FX - 900 + i * 170, SF.FY - 20, 6, 'rgba(232,208,170,0.85)', 46); this.slow(st, 0.45, 0.6); const L = st.link; for (const h of st.P) { const s = L ? (h.id === L.left ? -40 : 40) : h.id ? 60 : -60; Object.assign(h, { x: x + s, y, vx, vy, hole: 0, stun: 0, z: 0, duck: 0, on: null, down: 0 }); } if (L) Object.assign(L, { slope: false, x, y, vx, vy, phi: 0, av: 0 }); FX.word('WHAAAM!', x, y - 190, '#ffe27a', 60); this.bits(st, [['brick', 20], ['plank', 10]], x, y, 420, -900, 240);
+    const [x, y, vx, vy] = this.throw(); st.flow = 'fly'; st.crash = 0.01; st.bits = []; Sfx.play('sfCrash'); fxShake(0.9); Lumen.flash('#ffe2b0', 0.4); this.slow(st, 0.45, 0.6); const L = st.link; for (const h of st.P) { const s = L ? (h.id === L.left ? -40 : 40) : h.id ? 60 : -60; Object.assign(h, { x: x + s, y, vx, vy, hole: 0, stun: 0, z: 0, duck: 0, on: null, down: 0 }); } if (L) Object.assign(L, { slope: false, x, y, vx, vy, phi: 0, av: 0 }); this.cry('WHAAAM!', x, y - 190, '#ffe27a', 60); this.bits(st, [['brick', 20], ['plank', 10]], x, y, 420, -900, 240);
   },
   fly(st, dt) {
     const [a, b] = st.P, bag = st.bag; st.crash += dt; for (const h of st.P) { h.in = this.input(st, h); const was = h.reach; h.reach = h.in.act && !h.down; if (h.reach && !was && !st.link) Sfx.play('sfReach'); h.wide += ((h.in.up ? 1 : 0) - h.wide) * Math.min(1, dt * 9); h.dive += ((h.in.down ? 1 : 0) - h.dive) * Math.min(1, dt * 9); }
@@ -327,8 +329,8 @@ MODES.stuntfall = {
     const U = st.link ? st.link : a.down ? b : b.down ? a : { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (a.vx + b.vx) / 2, vy: (a.vy + b.vy) / 2 }, top = SF.GY - SF.TOP, T = (-U.vy + Math.sqrt(Math.max(0, U.vy * U.vy + 2 * SF.G * Math.max(0, top - U.y)))) / SF.G, to = U.x + U.vx * T; bag.v = clamp((to - bag.x) * 3, -150, 150); if (T > 0.25 && !a.down && !b.down) bag.x += bag.v * dt; else bag.v = 0;
     if (U.vy > -160 && U.vy < 120) this.slow(st, 0.55, 0.05);
     if ((st.rk = (st.rk || 0.5) - dt) < 0) { st.rk = 0.34 + Math.random() * 0.4; st.fw.push({ x: this.mid(st)[0] + (Math.random() - 0.35) * 1100, y: SF.GY - 120, t: 0, T: 0.7 + Math.random() * 0.3, c: (Math.random() * 5) | 0 }); Sfx.play('sfRocket'); }
-    const down = h => { h.down = 0.01; h.y = top + 10; h.vx = 0; const on = Math.abs(h.x - bag.x) < 320; h.off = !on; if (on) { bag.sq = 1; Sfx.play('sfBag'); FX.smoke(h.x, top, 9, 'rgba(255,240,200,0.8)', 26); fxShake(0.3); Cam.kick(0, 16); } else { Sfx.play('sfBoards'); this.bits(st, [['plank', 6]], h.x, top, 0, -200, 60); } };
-    if (st.link) { if (st.link.y >= top) { for (const h of st.P) down(h); st.held2 = true; const d = Math.abs(st.link.x - bag.x); FX.word(d < 120 ? 'BULLSEYE!' : 'Together!', st.link.x, top - 250, '#ffe27a', 48); st.link.phi = 0; this.spots(st, Object.assign(st.link, { y: top + 10, vy: 0, vx: 0, av: 0 })); } } else for (const h of st.P) if (!h.down && h.y >= top) down(h);
+    const down = h => { h.down = 0.01; h.y = top + 10; h.vx = 0; const on = Math.abs(h.x - bag.x) < 320; h.off = !on; if (on) { bag.sq = 1; bag.t = 0.01; bag.at = h.x; Sfx.play('sfBag'); fxShake(0.3); Cam.kick(0, 16); } else { Sfx.play('sfBoards'); this.bits(st, [['plank', 6]], h.x, top, 0, -200, 60); } };
+    if (st.link) { if (st.link.y >= top) { for (const h of st.P) down(h); st.held2 = true; const d = Math.abs(st.link.x - bag.x); this.cry(d < 120 ? 'BULLSEYE!' : 'Together!', st.link.x, top - 250, '#ffe27a', 48); st.link.phi = 0; this.spots(st, Object.assign(st.link, { y: top + 10, vy: 0, vx: 0, av: 0 })); } } else for (const h of st.P) if (!h.down && h.y >= top) down(h);
     if (a.down && b.down) { st.flow = 'land'; st.end = 0.01; st.landX = (a.x + b.x) / 2; G.slow = 1; st.slowT = 0; Sfx.play('vikingCheer'); }
     this.sky(st, dt);
   },
@@ -336,12 +338,12 @@ MODES.stuntfall = {
   land(st, dt) {
     st.end += dt; const e = st.end, top = SF.GY - SF.TOP, bag = st.bag; bag.sq = Math.exp(-e * 2.6) * Math.cos(e * 11); for (const h of st.P) { const b1 = Math.max(0, e - 0.24), hop = h.off ? 0 : b1 < 0.8 ? Math.sin(b1 / 0.8 * Math.PI) * 130 : b1 < 1.3 ? Math.sin((b1 - 0.8) / 0.5 * Math.PI) * 44 : Math.max(0, Math.sin(e * 9 + h.id * 1.4)) * 18; h.y = top + 12 + Math.max(0, bag.sq) * 40 - hop; const to = bag.x + (h.id ? 46 : -46); if (b1 > 0) h.x += (to - h.x) * Math.min(1, dt * 3); h.hop = hop; h.face = h.id ? -1 : 1; }
     if ((st.rk = (st.rk || 0) - dt) < 0) { st.rk = 0.22 + Math.random() * 0.24; st.fw.push({ x: bag.x + (Math.random() - 0.5) * 1700, y: SF.GY - 120, t: 0, T: 0.75 + Math.random() * 0.35, c: (Math.random() * 5) | 0 }); Sfx.play('sfRocket'); } this.sky(st, dt);
-    if (e > 1.1 && this.say(st, 'wrap')) { Sfx.play('sfWrap'); FX.word('CUT! That’s a wrap!', bag.x, top - 300, '#ffe27a', 54); confetti(bag.x - 200, top - 60, 60); confetti(bag.x + 200, top - 60, 60); } if (e > 4.3) { G.players.forEach(p => { p.pendingAct = p.pendingJump = false; }); levelClear(); }
+    if (e > 1.1 && this.say(st, 'wrap')) { Sfx.play('sfWrap'); this.cry('CUT! That’s a wrap!', bag.x, top - 300, '#ffe27a', 54); confetti(bag.x - 200, top - 60, 60); confetti(bag.x + 200, top - 60, 60); } if (e > 4.3) { G.players.forEach(p => { p.pendingAct = p.pendingJump = false; }); levelClear(); }
   },
 
   /* ---------- one tick ---------- */
   step(dt) {
-    const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; if (st.veil > 0 && !st.cut) st.veil = Math.max(0, st.veil - dt * 2.4); if (st.boom) st.boom += dt; for (let i = 0; i < st.pour.length; i++) if (st.pour[i]) st.pour[i] += dt;
+    const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; if (st.veil > 0 && !st.cut) st.veil = Math.max(0, st.veil - dt * 2.4); if (st.boom) st.boom += dt; if (st.bag.t) st.bag.t += dt; for (let i = 0; i < st.pour.length; i++) if (st.pour[i]) st.pour[i] += dt;
     if (st.cut) { st.cut += dt; st.veilCol = '#120e18'; if (st.cut > 0.5) st.veil = Math.min(1, st.veil + dt * 5); if (st.cut > 0.95) { this.rewind(st); return; } }
     if (st.flow === 'fall') { if (!st.cut) this.fall(st, dt); this.chase(st, dt); this.marks(st); if (st.flow === 'fall') this.topple(st, dt); } else if (st.flow === 'slope') { if (!st.cut) this.slope(st, dt); this.marks(st); } else if (st.flow === 'fly') this.fly(st, dt); else if (st.flow === 'land') { this.land(st, dt); if (G.mode !== 'play') return; }
     if (!st.cut) this.collect(st, dt); for (const q of st.bits) { q.t += dt; q.vy += (q.end - q.vy) * Math.min(1, dt * 2.6); q.vx *= Math.exp(-dt * 1.3); q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; } st.bits = st.bits.filter(q => q.t < 2.4);
@@ -349,7 +351,7 @@ MODES.stuntfall = {
   },
   marks(st) { const [, y] = this.mid(st), u = (st.P[0].u + st.P[1].u) / 2; SF.CPS.forEach(([f, at], i) => { if (i > st.cp && f === st.flow && (f === 'fall' ? y : u) > at) { st.cp = i; st.tries = 0; } }); },
   topple(st, dt) {
-    const y = this.mid(st)[1]; if (y > SF.END - 1000 && !st.topple) { st.topple = 0.01; Sfx.play('sfRumble'); Sfx.play('sfCreak'); if (st.link) this.part2(st, 60); const [x] = this.mid(st); FX.word('It’s tipping over!', x, y - 150, '#ffffff', 36); }
+    const y = this.mid(st)[1]; if (y > SF.END - 1000 && !st.topple) { st.topple = 0.01; Sfx.play('sfRumble'); Sfx.play('sfCreak'); if (st.link) this.part2(st, 60); const [x] = this.mid(st); this.cry('It’s tipping over!', x, y - 150, '#ffffff', 36); }
     if (st.topple) { st.topple += dt; fxShake(0.12); if (st.topple > 1.3 && st.veil < 1) { st.veilCol = '#e8cfa8'; st.veil = Math.min(1, st.veil + dt * 6); } if (st.topple > 1.72) this.toSlope(st); }
   },
   collect(st, dt) {
@@ -357,7 +359,7 @@ MODES.stuntfall = {
   },
   places(st, dt) {
     const f = st.flow, y = this.mid(st)[1], k = f === 'fall' ? SF.part(y) : f === 'slope' ? 4 : 5; if (k !== st.part) { const was = st.part; st.part = k; if (k === 3 && was === 2) { Sfx.play('sfBoards'); FX.boom(SF.C, SF.FA, 1.4); } }
-    const L = ['high', 'house', 'shaft', 'gold', 'blaze', 'night'][k]; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0, sunOff: false }, FILM.LIGHT[L])); }
+    const L = ['high', 'house', 'shaft', 'gold', 'blaze', 'wrap'][k]; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0, sunOff: false }, FILM.LIGHT[L])); }
   },
   // the film camera: a little below them while they fall, ahead of them on the slope, and far back in the end
   film(st, dt) {
@@ -404,7 +406,7 @@ Object.assign(MODES.stuntfall, {
 
   draw() {
     const st = G.mst, t = G.clock, V = Cam.view(); ctx.lineCap = ctx.lineJoin = 'round'; if (st.flow === 'fall') this.paintFall(st, t, V); else if (st.flow === 'slope') this.paintSlope(st, t, V); else this.paintSet(st, t, V);
-    this.stars(st, t, V); if (st.lift && st.flow === 'fall') this.paintLift(st, t, V); for (const q of st.bits) this.bit(q); if (st.flow === 'fall' && !st.act) FILM.slab(SF.C - 172, SF.C + 172, 1100, 'g', {}); this.heroes(st, t); if (st.flow === 'fall') this.front(st, t, V); if (st.flow === 'slope') this.crumble(st, t, V);
+    this.stars(st, t, V); if (st.lift && st.flow === 'fall') this.paintLift(st, t, V); for (const q of st.bits) this.bit(q); if (st.flow === 'fall' && !st.act) FILM.slab(SF.C - 172, SF.C + 172, 1100, 'g', {}); this.heroes(st, t); if (st.flow === 'fall') this.front(st, t, V); if (st.flow === 'slope') { this.crumble(st, t, V); this.spill(st); }
   },
   // smoke of coal, dust of plaster: lumps drawn by hand
   SOOT: { deep: '#6f655f', mid: '#a59a8f', lite: '#cfc5b6', foam: '#e2d8c6', line: '#4a403c', dry: true },
@@ -432,7 +434,7 @@ Object.assign(MODES.stuntfall, {
   // the number of a storey, on the wall that is sawn through
   plate(word, x, y) { const c = Quill.raw(ctx); c.fillStyle = '#2f2024'; circle(x, y, 23); c.fill(); c.fillStyle = '#cfa04a'; circle(x, y, 20.5); c.fill(); c.strokeStyle = '#7a5426'; c.lineWidth = 1.6; circle(x, y, 17); c.stroke(); c.fillStyle = '#3a2418'; c.font = '700 22px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText(word, x, y + 8); },
   // the cameraman jumped with them, and films the whole of it
-  crew(st, t) { if (!st.act) return; const [, y] = this.mid(st), u = clamp((y - 1300) / 500, 0, 1), k = clamp((SF.DECK - 500 - y) / 500, 0, 1); if (y > SF.DECK - 200) return; const x = SF.C + 520 - u * 150 + (1 - k) * 420 + Math.sin(t * 0.9) * 46, Y = y - 60 + (1 - u) * -500 + Math.sin(t * 1.3) * 60; FILM.put('faller' + (Math.sin(t * 9) > 0 ? 0 : 1), x, Y, { s: 1.15, rot: 0.14 + Math.sin(t * 1.1) * 0.14 }); },
+  crew(st, t) { if (!st.act) return; const [, y] = this.mid(st), u = clamp((y - 1300) / 500, 0, 1), k = clamp((SF.DECK - 500 - y) / 500, 0, 1); if (y > SF.DECK - 200) return; const x = Math.max(SF.C + 520 - u * 150, st.P[0].x + 330, st.P[1].x + 330) + (1 - k) * 420 + Math.sin(t * 0.9) * 46, Y = y - 60 + (1 - u) * -500 + Math.sin(t * 1.3) * 60; FILM.put('faller' + (Math.sin(t * 9) > 0 ? 0 : 1), x, Y, { s: 1.15, rot: 0.14 + Math.sin(t * 1.1) * 0.14 }); },
   // what lives in the rooms
   room(st, i, y, t) {
     const c = Quill.raw(ctx), C = SF.C, L = (x, Y, r, col, k) => Lumen.lamp(C + x, y + Y, r, col, k * 0.5); if (i === 1) L(0, 170, 380, '#ffe2a0', 0.7); if (i === 3) for (const x of [-390, -230, 230, 390]) L(x, 510, 110, '#ff9a4a', 0.7); if (i === 5) L(52, 510, 130, '#ffe2a0', 0.6); if (i === 6) L(0, 110, 260, '#ff9a5a', 0.6); if (i === 8) for (const x of [-210, -70, 70, 210]) L(x, 570, 120, '#ffe08a', 0.7);
@@ -483,7 +485,7 @@ Object.assign(MODES.stuntfall, {
   },
 
   thing(st, o, t) {
-    const c = Quill.raw(ctx), k = o.hit ? Math.exp(-o.hit * 4) : 0; if (o.t === 'geese') for (let i = 0; i < 7; i++) { const q = i ? Math.ceil(i / 2) : 0, s = i & 1 ? -1 : 1, X = o.x - o.n * q * 62 + (o.hit ? s * o.hit * 200 * (q ? 1 : 0.2) : 0), Y = o.y + s * q * 36 - (o.hit ? o.hit * 240 : 0); FILM.put('goose' + (Math.sin(t * 11 + i) > 0 ? 0 : 1), X, Y + Math.sin(t * 3 + i) * 6, { s: 1.15, flip: o.n < 0 }); }
+    const c = Quill.raw(ctx), k = o.hit ? Math.exp(-o.hit * 4) : 0; if (o.t === 'geese') for (let i = 0; i < 7; i++) { const q = i ? Math.ceil(i / 2) : 0, s = i & 1 ? -1 : 1, X = o.x - o.n * q * 76 + (o.hit ? s * o.hit * 200 * (q ? 1 : 0.2) : 0), Y = o.y + s * q * 45 - (o.hit ? o.hit * 240 : 0); FILM.put('goose' + (Math.sin(t * 11 + i) > 0 ? 0 : 1), X, Y + Math.sin(t * 3 + i) * 6, { s: 1.15, flip: o.n < 0 }); }
     if (o.t === 'ball') FILM.put('aball', o.x, o.y + Math.sin(t) * 8 + k * 20, { s: 1.06, sy: 1 - 0.14 * k * Math.cos((o.hit || 0) * 18) });
     if (o.t === 'chand' && !o.gone) { const a = Math.sin(t * 1.3) * 0.05 + k * Math.sin((o.hit || 0) * 9) * 0.5; c.save(); c.translate(o.x, SF.ROOF + SF.FL + 40); c.rotate(a); FILM.put('chand', 0, o.y - SF.ROOF - SF.FL - 40, { s: 1.06 }); c.restore(); } if (o.t === 'cake') FILM.put('cake', o.x, o.y - 2, { sy: 1 - Math.min(0.62, (o.sq || 0) * 0.3) - 0.12 * k }); if (o.t === 'dino' && !o.gone) FILM.put('dino', o.x, o.y - 62, { s: 0.96 }); if (o.t === 'shark' && o.y < SF.SH) FILM.put('shark', o.x, o.y + Math.sin(t * 1.7) * 12, { flip: o.f < 0, rot: o.fall ? 1 : Math.sin(t * 2) * 0.06, s: 0.92 });
     if (o.t === 'awn') FILM.put('awn' + o.n, o.x, o.y + k * 16 * Math.cos((o.hit || 0) * 22), { sy: 1 - k * 0.3 });
@@ -529,6 +531,8 @@ Object.assign(MODES.stuntfall, {
     const u0 = st.edge; for (let i = Math.max(0, Math.floor(u0 / F)); i < 15; i++) {
       const [x, y] = at(i * F, 0), [X, Y] = at(i * F + F, 0); if (Math.min(x, X) - F > R || Math.max(x, X) + 10 < V.x - 400 || Math.min(y, Y) > B + 40) continue; c.save(); c.transform(sn, -cs, cs, sn, x - 902 * sn, y + 902 * cs); if (u0 > i * F) { const e = u0 - i * F; c.beginPath(); c.moveTo(960, e); for (let k = 0; k <= 10; k++) c.lineTo(960 - k * 104, e + (k % 2 ? 62 : 0) + k * 26); c.lineTo(-90, F + 4); c.lineTo(960, F + 4); c.clip(); } FILM.put('face' + ((i * 2) % 3), 0, 0); c.restore();
     }
+    // its far end digs into the street
+    if (st.P[0].u > SF.U - 1700) for (let i = 0; i < 34; i++) { const h0 = hash(i, 12), z = 30 - (h0 % 980), [x, y] = at(15 * F - 10 + (h0 * 3 % 90) + Math.sin(t * 2 + i) * 12, z); if (x < R + 160 && y < B + 160) QWater.foam(x, y, 62 + h0 % 54, i, this.DUST, 0.95, Math.sin(t * 0.7 + i) * 0.4); }
     Lumen.mark();
     // its edge: a ledge of stone they slide on, with open windows in it
     const s0 = Math.max(u0, st.P[0].u - 900), s1 = Math.min(SF.U + 40, st.P[0].u + 1500), [ox, oy] = at(0, 0), solid = (x0, x1) => { if (x1 <= x0) return; c.save(); c.beginPath(); c.rect(x0, -6, x1 - x0, 60); c.clip(); for (let x = Math.floor(x0 / 80) * 80; x < x1; x += 80) FILM.put('fledge', x, 0); c.restore(); }; c.save(); c.translate(ox, oy); c.rotate(a);
@@ -542,9 +546,11 @@ Object.assign(MODES.stuntfall, {
     if (e.t === 'b' && !e.hit) FILM.put(e.n ? 'fbill' : 'wtank', e.u, 2, { s: e.n ? 1 : 1.06 }); if (e.t === 'a') FILM.put('awn' + (e.i & 1), e.u, -6 + k * 16 * Math.cos((e.hit || 0) * 20), { sy: 1 - k * 0.3 });
     if (e.t === 'l') { c.save(); c.translate(e.u, 0); if (e.hit) c.rotate(Math.sin(e.hit * 20) * 0.1 * Math.exp(-e.hit * 3)); FILM.put('fduck', 0, 0); if (Math.sin(t * 11) > 0) for (const x of [-32, 32]) Lumen.lamp(x, -272, 80, '#ff6a4a', 0.5); c.restore(); }
   },
+  // the water of a tank that they ran through
+  spill(st) { const q = st.spill; if (!q) return; const u = (st.t - (q.t0 = q.t0 || st.t)) / 0.9; if (u >= 1) { st.spill = null; return; } for (let i = 0; i < 22; i++) { const h0 = hash(i, 6), s = (h0 % 100) / 50 - 1, v = 0.6 + (h0 % 7) * 0.1; QWater.foam(q.x + 60 * u + s * (40 + 260 * u * v), q.y - 230 * u * v * (1 - Math.abs(s) * 0.5) + 420 * u * u, (12 + h0 % 14) * (1 - u * 0.6), i, this.POOL, 0.95 * (1 - u * u), s * u * 2); } },
   // the end that breaks off behind them, in a wall of dust
   crumble(st, t, V) {
-    for (let i = 0; i < 40; i++) { const h0 = hash(i, 3), z = 240 - (h0 % 900), u = st.edge - 40 - (h0 * 7 % 420) + Math.sin(t * 3 + i) * 30 - Math.max(0, z) * 0.3, [x, y] = this.at(st, u, z); if (x < V.x - 200 || x > V.x + V.w + 100 || y > V.y + V.h + 100 || y < V.y - 100) continue; QWater.foam(x, y, 74 + h0 % 60, i, this.DUST, 0.94, Math.sin(t * 0.8 + i) * 0.5); }
+    for (let i = 0; i < 52; i++) { const h0 = hash(i, 3), z = 200 - (h0 % 1040), u = st.edge + 20 - (h0 * 7 % 300) + Math.sin(t * 3 + i) * 24 + (z < 0 ? -z * 0.27 : -z * 0.4), [x, y] = this.at(st, u, z); if (x < V.x - 200 || x > V.x + V.w + 100 || y > V.y + V.h + 100 || y < V.y - 100) continue; QWater.foam(x, y, 74 + h0 % 60, i, this.DUST, 0.94, Math.sin(t * 0.8 + i) * 0.5); }
     for (let i = 0; i < 16; i++) { const h0 = hash(i, 8), v = (t * (0.7 + h0 % 5 * 0.12) + i / 16) % 1, [x, y] = this.at(st, st.edge + 30 - v * 200, 40 + Math.sin(v * 3.14) * (130 + h0 % 160) - v * 120); this.bit({ k: i % 3 ? 'brick' : 'crumb', x, y, r: t * 6 + i, s: 1 + h0 % 3 * 0.35, i, t: 0 }); }
   },
 
@@ -569,7 +575,7 @@ Object.assign(MODES.stuntfall, {
     // the shark is fine: somebody found it a tub
     { const x = B - 1130, Y = y + 38; FILM.put('shark', x, Y - 96 + Math.sin(t * 2.2) * 5, { s: 0.92, rot: -0.12 + Math.sin(t * 2.2) * 0.04 }); FILM.put('ftub', x, Y); }
     for (const h of st.P) if (h.off) FILM.put('boxes', h.x, y + 14, { s: 1.3, sy: 0.7 }); const run = Math.abs(bag.v || 0) > 20 ? Math.abs(Math.sin(t * 14)) * 6 : 0; for (const s of [-1, 1]) for (let i = 0; i < 2; i++) FILM.put('peep' + (i + (s > 0 ? 2 : 0)) + (joy ? Math.sin(t * 8 + i) > 0 ? 'a' : 'b' : 'b'), X + s * (392 + i * 62), y + 34 - (i ? 6 - run : run) - (joy ? Math.abs(Math.sin(t * 7 + i * 2)) * 14 : 0), { s: 1.5, flip: s > 0 });
-    const q = Math.max(0, bag.sq); c.save(); c.translate(X, y + 24); c.scale(1 + q * 0.07, 1 - q * 0.36 + Math.sin(t * 3) * 0.008); FILM.put('cushion', 0, 0); c.restore(); Lumen.lamp(X, y - 120, 360, '#fff2c8', 0.3); this.rockets(st, t);
+    const q = Math.max(0, bag.sq); c.save(); c.translate(X, y + 24); c.scale(1 + q * 0.07, 1 - q * 0.36 + Math.sin(t * 3) * 0.008); FILM.put('cushion', 0, 0); c.restore(); if (bag.t && bag.t < 1.1) { const u = bag.t / 1.1, v = 1 - (1 - u) ** 2; for (let i = 0; i < 16; i++) { const s = i & 1 ? 1 : -1, d = (i >> 1) / 8; QWater.foam(X + s * (150 + d * 190 + v * (90 + d * 130)), y + 6 - d * 34 - v * (18 + (i * 13) % 30), 15 + (i * 7) % 12 + v * 22, i, this.DUST, 0.9 * (1 - u), s * u); } } Lumen.lamp(X, y - 120, 360, '#fff2c8', 0.3); this.rockets(st, t);
   },
   rockets(st) {
     const COL = [['#e8735a', '#ffd9b8'], ['#e8b84a', '#fff2c0'], ['#8ac49a', '#eaf6dc'], ['#8ab4cc', '#eef6f4'], ['#d98aa0', '#fbe4e0']], c = Quill.raw(ctx); c.lineCap = 'round'; for (const f of st.fw) { const [a, w] = COL[f.c]; if (f.t < f.T) { for (let i = 0; i < 6; i++) { c.globalAlpha = 1 - i / 6; c.strokeStyle = i ? a : w; c.lineWidth = 4.4 - i * 0.6; c.beginPath(); c.moveTo(f.x + Math.sin(f.t * 20 + i) * i * 0.6, f.y + i * 12); c.lineTo(f.x, f.y + i * 12 + 9); c.stroke(); } c.globalAlpha = 1; continue; } const u = (f.t - f.T) / 1.6, r = 200 * (1 - (1 - Math.min(1, u * 1.6)) ** 3); for (let i = 0; i < 38; i++) { const A = i / 38 * 18.85 + f.c, R = r * (1 - (i % 3) * 0.3) * (0.92 + 0.08 * Math.sin(i * 7)), X = f.x + Math.cos(A) * R, Y = f.y + Math.sin(A) * R + u * u * 130, l = 26 * (1 - u * 0.6); c.globalAlpha = (1 - u * u) * (0.75 + 0.25 * Math.sin(i * 5 + u * 40)); c.strokeStyle = i % 3 ? a : w; c.lineWidth = 3.6 * (1 - u * 0.5); c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X - Math.cos(A) * l * 0.5, Y - Math.sin(A) * l * 0.5 - u * 5, X - Math.cos(A) * l, Y - Math.sin(A) * l - u * 16); c.stroke(); } c.globalAlpha = 1; Lumen.lamp(f.x, f.y, 300, a, 0.4 * (1 - u * u)); }
@@ -579,9 +585,9 @@ Object.assign(MODES.stuntfall, {
     const st = G.mst, t = G.clock, V = Cam.view(), [mx, my] = this.mid(st), c = Quill.raw(ctx); c.lineCap = 'round'; if (st.flow === 'fall' && !st.cut && st.act) { // the air rushing up past them
       const vy = (st.link || st.P[0]).vy, w = this.water(st, my) >= 0, k = clamp(vy / 420, 0, 1.6); if (!w && k > 0.1) { c.strokeStyle = `rgba(255,248,230,${0.22 * Math.min(1, k)})`; c.lineWidth = 2.4; c.beginPath(); for (let i = 0; i < 22; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.9, x = V.x + (i * 0.7549 % 1) * V.w, y = V.y + (((i * 0.5698 % 1 * V.h - t * 900 * v) % V.h) + V.h) % V.h; if (Math.abs(x - mx) < 90) continue; c.moveTo(x, y); c.lineTo(x, y + 46 * v * k); } c.stroke(); } }
     if (st.flow === 'slope') { const a = st.a; c.strokeStyle = 'rgba(255,240,210,0.24)'; c.lineWidth = 2.4; c.beginPath(); for (let i = 0; i < 22; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.9, x = V.x + (((i * 0.7549 % 1 * V.w - t * 1300 * v) % V.w) + V.w) % V.w, y = V.y + (i * 0.5698 % 1) * V.h; c.moveTo(x, y); c.lineTo(x + 70 * v * Math.cos(a), y + 70 * v * Math.sin(a)); } c.stroke(); }
-    if (st.boom && st.boom < 1.5 && st.flow === 'fall') { const y = SF.SH - 40 + Math.min(1, st.boom * 1.6) * 260, u = st.boom / 1.5; for (let i = 0; i < 34; i++) { const h0 = hash(i, 2); QWater.foam(SF.C - 440 + (h0 * 7 % 880), y - (h0 * 3 % 420) - u * 60, 60 + h0 % 60, i, i % 3 ? this.SOOT : this.DUST, clamp(1.6 - st.boom, 0, 1) * 0.96, u); } for (let i = 0; i < 12; i++) { const h0 = hash(i, 5); FILM.put('flame' + ((t * 12 + i * 3) | 0) % 10, SF.C - 400 + (h0 * 7 % 800), y - (h0 * 3 % 300), { s: 1.4 + (h0 % 5) * 0.2, a: clamp(1 - st.boom * 1.1, 0, 1) }); } Lumen.lamp(SF.C, y - 100, 460, '#ff9a4a', 0.6 * clamp(1.5 - st.boom, 0, 1)); }
+    if (st.boom && st.boom < 1.5 && st.flow === 'fall') { const y = SF.SH - 40 + Math.min(1, st.boom * 1.6) * 260, u = st.boom / 1.5; for (let i = 0; i < 12; i++) { const h0 = hash(i, 5); FILM.put('flame' + ((t * 12 + i * 3) | 0) % 10, SF.C - 400 + (h0 * 7 % 800), y + 30 - (h0 * 3 % 260), { s: 2 + (h0 % 5) * 0.3, a: clamp(1 - st.boom * 1.1, 0, 1) }); } for (let i = 0; i < 34; i++) { const h0 = hash(i, 2); QWater.foam(SF.C - 440 + (h0 * 7 % 880), y - (h0 * 3 % 420) - u * 60, 60 + h0 % 60, i, i % 3 ? this.SOOT : this.DUST, clamp(1.6 - st.boom, 0, 1) * 0.96, u); } Lumen.lamp(SF.C, y - 100, 460, '#ff9a4a', 0.6 * clamp(1.5 - st.boom, 0, 1)); }
     // the last cloud: they fall into it in the afternoon and out of it in the evening
-    if (st.flow === 'fall') { const d = Math.abs(my - SF.DECK); if (d < 560) { c.globalAlpha = clamp((330 - d) / 220, 0, 1); c.fillStyle = '#f4ecda'; c.fillRect(V.x - 20, V.y - 20, V.w + 40, V.h + 40); c.globalAlpha = 1; for (let i = 0; i < 9; i++) { const Y = SF.DECK + (i % 3 - 1) * 230 + (SF.DECK - my) * 0.7, X = SF.C + (i / 3 | 0) * 520 - 520 + (i % 3) * 90; FILM.put('puff' + i % 4, X, Y, { s: 1.5, a: 0.94 }); } } }
+    if (st.flow === 'fall') { const d = Math.abs(my - SF.DECK), k = clamp((250 - d) / 170, 0, 1); if (d < 560) { c.globalAlpha = k; c.fillStyle = '#ece4d2'; c.fillRect(V.x - 20, V.y - 20, V.w + 40, V.h + 40); c.globalAlpha = 1; const row = (r, a) => { const Y = SF.DECK + r * 170 + (SF.DECK - my) * 0.7; if (Y > V.y - 60 && Y < V.y + V.h + 330) for (let i = -1; i < 3; i++) FILM.put('puff' + (((i + r * 3) % 4) + 4) % 4, SF.C - 360 + i * 480 + (r & 1) * 230, Y, { s: 1.5, a, flip: (i + r) & 1 }); }; if (k) for (let r = -6; r < 8; r++) row(r, k); else for (let r = -1; r < 2; r++) row(r, 0.94); } }
     if (st.veil > 0) { c.globalAlpha = st.veil; c.fillStyle = st.veilCol; c.fillRect(V.x - 900, V.y - 900, V.w + 1800, V.h + 1800); c.globalAlpha = 1; } if (st.cut) this.clap(st, V);
   },
   // the clapperboard that comes down on a take (36-1 and 36-2 use it too)

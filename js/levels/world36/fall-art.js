@@ -167,6 +167,7 @@
   pen('b-ring0', [-44, -32, 44, 32], c => { const O = Quill.path(g => { g.ellipse(0, 0, 40, 28, 0, 0, TAU); g.closePath(); }); K.body(c, O, '#ece0c4', { w: 1.8 }); K.inside(c, O, () => { c.fillStyle = '#b8483a'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(0, 0); c.ellipse(0, 0, 44, 32, 0, i * 1.571 + 0.35, i * 1.571 + 1.1); c.fill(); } K.lit(c, O, 1); }); Quill.ink(c, O, 1.8, '#3a2628', {}); c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.ellipse(0, 0, 21, 13, 0, 0, TAU); c.fill(); c.restore(); Quill.ink(c, K.ell(0, 0, 21, 13), 1.8, '#3a2628', {}); }, 1.7);
 
   Object.assign(F.LIGHT, {
+    wrap: Object.assign({}, F.LIGHT.night, { day: 1.02, dayCol: '#eef0ff', sat: 1.12, bloom: 0.3 }),
     high: { day: 1, dayCol: '#fff8e8', sun: [720, 96], sunCol: '#fff0c0', rays: 0.2, mist: 0, haze: 0, rim: 0.5, soft: 0, deep: 0, bevel: 0.2, shadow: 0.3, bloom: 0.12, sat: 1.04, shadowTint: '#2a3050', sunOff: false },
     house: { day: 0.98, dayCol: '#fff2e0', sun: [480, 20], sunCol: '#ffe8c0', rays: 0, mist: 0, haze: 0, rim: 0.3, soft: 0, deep: 0, bevel: 0.2, shadow: 0.3, bloom: 0.14, sat: 1.04, shadowTint: '#2a1c2a', sunOff: true },
     shaft: { day: 0.9, dayCol: '#ece4f0', sun: [480, 20], sunCol: '#ffe8c0', rays: 0, mist: 0, haze: 0, rim: 0.5, soft: 0, deep: 0, bevel: 0.2, shadow: 0.3, bloom: 0.2, sat: 1.04, shadowTint: '#140c18', sunOff: true },
