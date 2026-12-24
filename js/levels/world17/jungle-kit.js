@@ -11,6 +11,8 @@
      JK.monkey(x, y, s, t, o)  JK.parrot(...)  JK.torch(x, y, k)  JK.shaft(...)     live things (every frame, on ctx) */
 'use strict';
 
+WORLDS[16].kits = ['backdrops/world1-drawn.js'];   // (DrawnKit, for the painters in the background: js/painters.js)
+
 Object.assign(TERRAINS, {
   w17temple: { body: 'rock', cut: 'masonry', pure: true, col: '#8f8b72', col2: '#6e6b58', deep: '#2a2a26', stone: '#b7b296', top: 'grass', grass: '#7f9146', grass2: '#4a5d30', flowers: ['#efe2c0', '#c98a4a'], under: 'roots' },
   w17wall: { body: 'rock', cut: 'masonry', pure: true, col: '#5f6a5c', col2: '#495348', deep: '#1c2422', stone: '#82897a', grass: '#66794a', grass2: '#3f5232', top: 'none', flowers: [], under: '' },

@@ -59,6 +59,10 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           next -= dt; if (next <= 0) { pause = 2 + R() * 3; next = 6 + R() * 7; }
           return p.grounded && !o.jump && Math.floor(t * 12) % 4 === 3 ? Object.assign({}, o, { left: false, right: false }) : o;
         }
+        if (mode === 'canoe' && (style === 'ahead' || style === 'crowd')) {   // on the river: flat out, never ducks or scoops; or pulls against the computer now and then
+          if (style === 'ahead') return { up: true, act: o.act, left: o.left && R() < 0.7, right: o.right && R() < 0.7 };
+          next -= dt; if (next <= 0) { next = 0.5 + R(); wild = R() < 0.3 ? 1 : null; } return wild ? { left: o.right || !o.left, right: o.left } : o;
+        }
         if (style === 'ahead') {
           if (cx(p) > best + 20) { best = cx(p); bestT = t; }
           if (!p.alive && up1) deaths++; up1 = p.alive;

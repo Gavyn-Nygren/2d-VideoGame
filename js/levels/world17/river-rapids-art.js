@@ -57,8 +57,8 @@ function canoeKeep(key, w, h, ox, oy, paint, k = 1, later = false) {
 function canoeAhead(st) {
   const M = CanoePics, C0 = st.C, z = st.c.z; M.tick++; if (Painters.on === false && !G.manual && !Quill.on()) return; if (!st.want || Math.abs(z - st.wantZ) > 24) {
     st.wantZ = z; const seen = new Set(), L = st.want = [], put = (id, fn) => { if (!seen.has(id)) { seen.add(id); L.push(fn); } }, near = (a, b) => { C0.Z.forEach((Z, i) => { const e = C0.Z[i + 1] ? C0.Z[i + 1].z : C0.n, k = Z.k; if (Z.z > b || e < a) return; put('z' + k, () => { for (const w in CANOE_SHEETS) canoeSheet(k, w, true); canoeSkyPic(k, true); if (k !== 'cave' && k !== 'fall') canoeFarPic(k, true); for (let n = 0; n < 4; n++) canoeWakePic(n, k, true); if (k === 'cave') { canoeMouthPic(true); for (let v = 0; v < 3; v++) canoeRingPic(v, true); } if (k === 'run') canoeValleyPic(true); if (k === 'fall') canoeLagoonPic(true); }); });
-      for (const o of C0.N) if (o.z > a && o.z < b && CANOE_ART[o.k]) { const k = canoeZone(C0, o.z).k; put(o.k + o.v + k, () => canoePic(o.k, o.v, k, true)); if (o.k === 'spire') for (let v = 0; v < 3; v++) put('crag' + v + k, () => canoePic('crag', v, k, true)); }
-      for (const o of C0.O) if (o.z > a && o.z < b) { const k = canoeZone(C0, o.z).k, n = Math.round(o.z), use = (w, v) => put(w + v + k, () => canoePic(w, v, k, true)); if (o.k === 'rock' || o.k === 'boulder') use(o.look === 'column' ? 'column' : o.look === 'crys' ? 'crys' : 'boulder', o.look === 'column' ? n % 4 : n % 3); if (o.k === 'boulder') { use('boulder', 0); use('boulder', 1); use('boulder', 2); } if (o.look === 'root' || o.look === 'trunk') { use('root', 0); use('trunk', 0); } if (o.k === 'low') use(o.look === 'stal' ? 'stal' : o.look === 'trunk' ? 'trunk' : 'bough', 0); if (o.k === 'log') use('log', 0); if (o.k === 'arch') use('arch', 0); if (o.k === 'ledge') use('bush', 0); if (o.k === 'whirl') put('wh' + k, () => { canoeWhirlPic(0, k, true); canoeWhirlPic(1, k, true); }); }
+      for (const o of C0.N) if (o.z > a && o.z < b && o.k === 'torch') put('tiki', () => canoePic('tiki', 0, 'temple', true)); else if (o.z > a && o.z < b && CANOE_ART[o.k]) { const k = canoeZone(C0, o.z).k; put(o.k + o.v + k, () => canoePic(o.k, o.v, k, true)); if (o.k === 'spire') for (let v = 0; v < 3; v++) put('crag' + v + k, () => canoePic('crag', v, k, true)); }
+      for (const o of C0.O) if (o.z > a && o.z < b) { const k = canoeZone(C0, o.z).k, n = Math.round(o.z), use = (w, v) => put(w + v + k, () => canoePic(w, v, k, true)); if (o.k === 'rock' || o.k === 'boulder') use(o.look === 'column' ? 'column' : o.look === 'crys' ? 'crys' : 'boulder', o.look === 'column' ? n % 4 : n % 3); if (o.k === 'boulder') { use('boulder', 0); use('boulder', 1); use('boulder', 2); } if (o.look === 'root' || o.look === 'trunk') { use('root', 0); use('trunk', 0); use('crag', 1); } if (o.k === 'low') use(o.look === 'stal' ? 'stal' : o.look === 'trunk' ? 'trunk' : 'bough', 0); if (o.k === 'log') use('log', 0); if (o.k === 'arch') use('arch', 0); if (o.k === 'ledge') use('bush', 0); if (o.k === 'whirl') put('wh' + k, () => { canoeWhirlPic(0, k, true); canoeWhirlPic(1, k, true); }); }
       if (C0.k0 > a - 300 && C0.k0 < b) put('wave', () => canoeWavePic('temple', true)); };
     near(z - 4, z + 340); if (z > 340) near(0, 110);
   }
@@ -66,7 +66,7 @@ function canoeAhead(st) {
 }
 // a painter in the background looks through the whole course once, to know every picture
 function canoeScout(st) {
-  const c = st.c, was = [c.x, c.y, c.z, st.zn], C0 = st.C; st.scout = true; for (let z = 0; z < C0.n - 90; z += 48) { c.z = z; c.y = canoeA(C0.y, z); st.zn = canoeZone(C0, z); st.cam = null; st.want = null; canoeAhead(st); canoeWorld(st); }
+  const c = st.c, was = [c.x, c.y, c.z, st.zn], C0 = st.C; st.scout = true; for (const z of [0, 300, 600, 900, 1060, 1200, 1500, 1800, 2040]) { c.z = z; c.y = canoeA(C0.y, z); st.zn = canoeZone(C0, z); st.cam = null; st.want = null; canoeAhead(st); if (z === 0 || z === 1060) canoeWorld(st); }
   [c.x, c.y, c.z, st.zn] = was; st.cam = null; st.want = null; canoeBeings(st);
 }
 const CANOE_SHEETS = {
@@ -694,6 +694,7 @@ function canoeCrew(st) {
 function canoeBeings(st) {
   const t = G.clock; for (const o of [0, 0.5, 1]) { canoeCroc(o, { t }); canoeCroc(o, { t, king: true }); } canoeCroc(0.1, { t, king: true, bare: true, plaster: true, scared: true }); canoeCroc(0, { t, hurt: 1, bump: 1 }); canoeHippoPic(true); canoeHippoPic(false); canoeCappy(t); canoeCappy(t, { swim: true }); canoeCrown();
   for (const k in CANOE_LIFE) CANOE_LIFE[k](t, 1, 1); for (const k in CANOE_PALS) CANOE_PALS[k](t); for (const k of ['mango', 'banana', 'berry', 'melon', 'star']) canoeFruit(ctx, k, false, 0); canoeFruit(ctx, 'mango', true, 0); for (const o of [0, 1]) canoeFish(t, o); canoeBat(t); canoeBirdPic(); canoeJettyPic(); for (let i = 0; i < 4; i++) canoeFlagPic(i); canoeHullPic(false); canoeHullPic(true);
+  for (const k in CANOE_LOOKS) for (let i = 0; i < 6; i++) QWater.foam(100, 100, 20, i, CANOE_LOOKS[k].water); QThings.torch(100, 100, 1, 1);
   canoeEye(st); canoeCrew(st); for (const u of [1.6, 0.8, 0.3]) { st.tip = u; canoeTipped(st, t); } st.tip = 0; st.eye = undefined;
 }
 function canoeTipped(st, t) { const u = 2 - st.tip; // over it goes, two hats in the water, then Cappy
