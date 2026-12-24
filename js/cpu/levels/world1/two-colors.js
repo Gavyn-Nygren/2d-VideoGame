@@ -32,13 +32,13 @@
     const on = at(p), oOn = at(o); if (me && them) return null;
     let cross; if (me) cross = false; else if (them) cross = true; else if (info.partnerCpu) cross = p.id === 0; else { if (oOn >= 0 && N(o) > 91) st.meet = 'ring'; else if (Math.abs(cpuCx(o) - TC.bells[0].x) < 26 && cpuFor(st, 'atBell', still(o), dt) > 1.2 && !(on >= 0)) st.meet = 'cross'; cross = st.meet === 'cross'; }
     if (!cross) { // ring for the other
-      const i = me ? 1 : 0, w = o; if (!w.alive) return ring(st, p, i, false); const k = oOn, wx = cpuCx(w), flying = !w.grounded && w.vy > -640 && wx > 90 * T;
+      st.aim = 0; const i = me ? 1 : 0, w = o; if (!w.alive) return ring(st, p, i, false); const k = oOn, wx = cpuCx(w), flying = !w.grounded && w.vy > -640 && wx > 90 * T, down = Math.max(0, 22 * T - feet(w)), lands = wx + w.vx * (Math.sqrt(w.vy * w.vy + 2 * PHYS.g * down) - w.vy) / PHYS.g;
       if (N(w) < 91 && w.grounded) { const need = !own(w, 0); if (need && N(w) > 86 && settled && cpuFor(st, 'need', true, dt) > (info.partnerCpu ? 0.35 : 0.9)) { st.need = 0; return ring(st, p, i, true); } if (cpuFor(st, 'say', !need, dt) > 1.5) cpuSay(p, 'Jump when I ring!', 2); return ring(st, p, i, false); }
       cpuFor(st, 'need', false, dt); // in the air past the end of a stone that is theirs: the next one isn't yet
-      const nk = g.findIndex(([a]) => a * T > wx - 10); if (flying && nk > 0 && !own(w, nk) && wx > (g[nk - 1][1] + 1) * T - 12) return ring(st, p, i, settled); return ring(st, p, i, false);
+      const nk = g.findIndex(([a]) => a * T > wx - 10); if (flying && nk > 0 && !own(w, nk) && wx > (g[nk - 1][1] + 1) * T - 40 && lands > (g[nk - 1][1] + 1) * T + 9) return ring(st, p, i, settled); return ring(st, p, i, false);
     }
     // go over
-    if (N(p) < 90.9 && p.grounded) { if (own(p, 0) && settled && (o.grounded || !o.alive)) { if (N(p) < 90) return go(st, p, 90.4, 22, 6); return hopTo(p, mx(0)); } if (cpuFor(st, 'askbell', true, dt) > 2.5) cpuSay(p, 'Ring the bell!', 2); return go(st, p, 90.2, 22, 6); }
+    if (N(p) < 90.9 && p.grounded) { st.aim = 0; if (own(p, 0) && settled && (o.grounded || !o.alive)) { if (N(p) < 90) return go(st, p, 90.4, 22, 6); return hopTo(p, mx(0)); } if (cpuFor(st, 'askbell', true, dt) > 2.5) cpuSay(p, 'Ring the bell!', 2); return go(st, p, 90.2, 22, 6); }
     if (!p.grounded) { const nk = st.aim === undefined ? 0 : st.aim, tx = nk > 2 ? 109.2 * T : mx(nk), out = { jump: p.vy < 0 }; cpuSteer(out, p, tx, 5); return out; }
     if (on < 0) return go(st, p, 90, 22, 6);
     st.aim = on + 1; const end = (g[on][1] + 1) * T - 16, out = {}, ready = on === 2 || (settled && o.alive && o.grounded && Math.abs(cpuCx(o) - TC.bells[far(o) ? 1 : 0].x) < 40);
@@ -56,13 +56,17 @@
   }
 
   // ---------- the guardian
-  function giant(st, p, o, dt, info) {
+  const giant = (st, p, o, dt, info) => cpuPast(st, p, fight(st, p, o, dt, info), dt);
+  function fight(st, p, o, dt, info) {
     const M = G.mst, g = M.g, h = g.hands[p.id], m = h.m, out = {}, cx = cpuCx(p), c = m.x + 54, X = TC.giant, done = g.lit[p.id] > 1, floor = feet(p) > 21 * T;
     if (g.mode === 'sleep') return go(st, p, 139 + p.id * 1.8, 22, 8);
     if (g.mode === 'wake') return go(st, p, X / T + (p.id ? 5 : -5), 22, 10);
     if (g.mode === 'calm' || g.mode === 'lift') {
       const pm = g.hands[p.id].m, tx = pm.x + 66; if (p.onMover && p.onMover.kind === 'hand') { cpuSteer(out, p, p.onMover.x + 66, 10); if (g.mode === 'lift' && M.bowOn && p.onMover.y < 6 * T) { out.left = false; out.right = true; if (cx > p.onMover.x + 112) out.jump = !CPU.last[p.id].jump; } return out; }
-      if (M.bowOn && feet(p) < 8 * T) { out.right = true; if (!p.grounded) out.jump = p.vy < 0; return out; }
+      if (M.bowOn && feet(p) < 8 * T) { // the rainbow carries both or nobody: wait beside its foot
+        const both = M.sl[o.id] || M.landed[o.id] || (o.alive && feet(o) < 8 * T); if (!both && cx > 165.6 * T && p.grounded) { if (cpuFor(st, 'comeup', true, dt) > 1.5) cpuSay(p, 'Come up here, let’s slide!', 2); cpuSeek(out, p, 166.6 * T, 8); return out; }
+        out.right = true; if (!p.grounded) out.jump = p.vy < 0; return out;
+      }
       if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, tx, 6); return out; } if (g.t < 1.4) return go(st, p, X / T + (p.id ? 7 : -7), 22, 10); if (Math.abs(cx - tx) < 50) { out.jump = !CPU.last[p.id].jump; return out; } return go(st, p, tx / T, 22, 8);
     }
     if (!floor && !p.onMover && !p.grounded && feet(p) > 14 * T) { out.jump = p.vy < 0; cpuSteer(out, p, h.st === 'rest' || h.st === 'lift' ? c : cx, 6); return out; }
@@ -71,10 +75,11 @@
       if (done) { cpuSteer(out, p, X + (p.id ? 300 : -300), 6); return out; }
       const [gx, gy] = MODES.twocolors.gem(p.id, g.lit[p.id]); cpuSteer(out, p, gx, 5); if (p.grounded && Math.abs(cx - gx) < 46) out.jump = !CPU.last[p.id].jump; else if (!p.grounded) out.jump = p.vy < 0; return out;
     }
+    if (h.st !== 'hover' && h.st !== 'slam') st.dodge = 0;
     // hop over the shock waves
     for (const w of g.waves) { const d = (cx - w.x) * w.d; if (d > -4 && d < 46 && p.grounded) { out.jump = !CPU.last[p.id].jump; return out; } } if (!p.grounded) out.jump = p.vy < 0;
     if (done) { const tx = X + (p.id ? 235 : -235); cpuSteer(out, p, tx, 20); return out; }
-    if (h.st === 'hover' || h.st === 'slam') { const d = cx > c ? 1 : -1, wall = d > 0 ? 159.2 * T : 135 * T, dir = (wall - cx) * d < 70 ? -d : d; if (Math.abs(cx - c) < 88) { if (dir > 0) out.right = true; else out.left = true; } return out; }
+    if (h.st === 'hover' || h.st === 'slam') { if (!st.dodge) { const d = cx > c ? 1 : -1, wall = d > 0 ? 159.2 * T : 135 * T; st.dodge = (wall - cx) * d < 70 ? -d : d; } const dir = st.dodge; /* (made up once: the hand trembles) */ if (Math.abs(cx - c) < 88) { if (dir > 0) out.right = true; else out.left = true; } return out; }
     if (h.st === 'rest') { const side = cx < c ? -1 : 1; if (Math.abs(cx - c) < 74) { if (p.grounded) out.jump = !CPU.last[p.id].jump; } cpuSteer(out, p, c, 6); return out; }
     if (h.st === 'aim') { const tx = X + (p.id ? 190 : -190); cpuSteer(out, p, tx, 10); return out; }
     cpuSteer(out, p, X + (p.id ? 190 : -190), 14); return out;

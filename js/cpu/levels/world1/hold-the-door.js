@@ -21,11 +21,12 @@
   // one holds a button on this side while the other goes through, then the same from the far side
   function pair(st, p, o, dt, info, k) {
     const L = G.level, past = q => N(q) > k.past, me = past(p), them = !o.alive || past(o), near = plate(k.l, k.near), far = plate(k.l, k.far), open = L.sw[k.sw].on;
+    const wait = () => (cpuBeside(p, o, k.wait * T) ? {} : go(st, p, k.wait, 25, 6));
     if (me && !them) { if (cpuFor(st, 'far' + k.l, onPl(p, far), dt) > 0.4) cpuSay(p, 'Come on through!', 1.6); return hold(st, p, far); }
-    if (!me && them) { if (open) return go(st, p, k.past + 1.2, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return go(st, p, k.wait, 25, 6); }
+    if (!me && them) { if (open) return go(st, p, k.past + 1.2, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return wait(); }
     cpuFor(st, 'ask', false, dt);
     st.crossT = onPl(o, near) ? 1.5 : (st.crossT || 0) - dt;
-    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.2, 25, 8); return go(st, p, k.wait, 25, 6); }
+    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.2, 25, 8); return wait(); }
     if (cpuFor(st, 'near' + k.l, onPl(p, near), dt) > 0.7) cpuSay(p, 'Go! I’ll hold it.', 2);
     return hold(st, p, near);
   }
@@ -59,6 +60,8 @@
   function lanes(st, p, o, dt, info) {
     const M = G.mst, L = G.level, out = {}, c = M.chase, x = N(p), hi = plate('g', 125) && L.plates.filter(q => q.letter === 'g').sort((a, b) => a.y - b.y);
     if (c === 'wait') {
+      // (somebody who stands on my head on my button wants this one: the other for me)
+      if (cpuFor(st, 'stack', o.alive && o.onPartner && feet(o) < feet(p) - 10 && Math.abs(cpuCx(o) - cpuCx(p)) < 22, dt) > 1.4) { st.up = !st.up; st._for_stack = 0; }
       const up = info.partnerCpu ? p.id === 0 : onPl(o, hi[0]) ? false : onPl(o, hi[1]) ? true : st.up === undefined ? p.id === 0 : st.up; st.up = up;
       if (cpuFor(st, 'pad', onPl(p, up ? hi[0] : hi[1]), dt) > 1.5) cpuSay(p, up ? 'You take the low road!' : 'You take the high road!', 2);
       return hold(st, p, up ? hi[0] : hi[1]);

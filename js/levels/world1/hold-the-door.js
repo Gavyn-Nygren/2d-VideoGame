@@ -11,6 +11,7 @@
 'use strict';
 
 const HTD = {
+  heads: [[128, 16], [143, 18], [166, 21]],
   gy: 26 * T,                                   // the meadow's ground
   basket: { x: 93 * T + 8, w: 104, top: 16 * T - 8 },    // the balloon's basket: how high it may rise
   bellows: [[88 * T, 26 * T], [102 * T, 16 * T]],
@@ -37,6 +38,7 @@ const HTD_LAND = Land.make(240, 34, m => {
   m.fill(139, 18, 3, 1, '.'); m.fill(151, 19, 3, 1, '.');
   for (const x of [133, 151, 159]) m.fill(x, 19 + Math.floor((x - 122) / 8), 1, 1, '%');   // logs to hop
   m.put(125, 19, 'g'); m.put(125, 15, 'g'); m.fill(128, 17, 1, 3, 'S'); m.fill(128, 12, 1, 4, 'S');
+  for (const [x, y] of HTD.heads) m.put(x, y, '%');                                         // the beams the low gates hang from: no way over them
   m.put(136, 16, 'c'); m.fill(143, 19, 1, 3, 'B');
   m.put(148, 22, 'd'); m.fill(156, 16, 1, 4, 'C');
   m.put(158, 19, 'e'); m.fill(166, 22, 1, 3, 'D');
@@ -162,6 +164,10 @@ const HTDart = {
     c.strokeStyle = 'rgba(60,30,30,0.6)'; c.lineWidth = 1.2; c.strokeRect(-17, -112, 34, 112);
   },
   log(c) { c.fillStyle = 'rgba(30,20,50,0.25)'; c.beginPath(); c.ellipse(0, 1, 27, 4, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, -30, 0, 0); g.addColorStop(0, '#b07a4c'); g.addColorStop(1, '#5e3b28'); c.fillStyle = g; rrOn(c, -21, -30, 46, 30, 13); c.fill(); c.strokeStyle = 'rgba(50,26,24,0.5)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(-6, -26 + i * 4.6); c.quadraticCurveTo(8, -28 + i * 4.8, 23, -24 + i * 4); c.stroke(); } c.fillStyle = '#6b4630'; c.beginPath(); c.ellipse(-9, -15, 12, 15, 0, 0, 6.3); c.fill(); c.fillStyle = '#e6bd86'; c.beginPath(); c.ellipse(-9, -15, 10, 12.8, 0, 0, 6.3); c.fill(); c.strokeStyle = '#a8703f'; for (const k of [0.75, 0.5, 0.25]) { c.beginPath(); c.ellipse(-9, -15, 10 * k, 12.8 * k, 0, 0, 6.3); c.stroke(); } { const R = Brush.rng(6); for (let i = 0; i < 26; i++) Brush.leaf(c, R(-2, 22), -29 + R(-1, 5), R(4, 7), R(-2.6, 2.8), R.pick(['#5c7a3a', '#7f9a48', '#a3b45c'])); } },
+  head(c) { // the beam a low gate hangs from, let into the planks above it: 38 wide, 30 high. Top of the planks at 0
+    Brush.beam(c, -19, 23, 19, 23, 13, '#8a5a35', 9); Brush.boards(c, -13, 6, 26, 12, '#a8623c', 4, { up: true, row: 8.6, nails: 0 }); Brush.boards(c, -17, -0.5, 34, 9, '#b98a5c', 7, { row: 9 });
+    c.fillStyle = '#4a3c40'; for (const x of [-12.5, 12.5]) { rrOn(c, x - 2.4, 5, 4.8, 23, 1.6); c.fill(); } c.fillStyle = '#c9b8a8'; for (const x of [-12.5, 12.5]) for (const y of [9, 24]) { circleOn(c, x, y, 1.1); c.fill(); }
+  },
   posts(c, _t, q) { },
   mill(c) {
     // the windmill's body: 445 -> the hub 335 above the ground. origin on the ground
@@ -261,7 +267,7 @@ MODES.holdthedoor = {
     // everything of wood the bale rolls over goes to pieces
     const L = G.level, b = HTD.bale, c0 = Math.floor((x - b.r * 0.4) / T);
     for (let c = c0 - 1; c <= c0 + 2; c++) for (let y = Math.max(0, Math.floor((st.bale.y - b.r) / T)); y < Math.floor((st.bale.y + b.r) / T) + 1; y++) {
-      const ch = L.grid[y] && L.grid[y][c]; if (!ch || !(ch === '=' || 'SBCD'.includes(ch))) continue;
+      const ch = L.grid[y] && L.grid[y][c]; if (!ch || !(ch === '=' || 'SBCD'.includes(ch) || (ch === '%' && HTD.heads.some(h => h[0] === c && h[1] === y)))) continue;
       st.broke.push([c, y, ch]); L.grid[y][c] = '.'; FX.shards(c * T + 15, y * T + 8, ch === '=' ? 5 : 7, ['#c98b4e', '#8a5a35', '#ffd9a0'], 300); FX.dust(c * T + 15, y * T + 10, 0, 2);
       if (!(st.crackT > 0)) { Sfx.play('htdCrack', 0.8 + Math.random() * 0.5); st.crackT = 0.09; }
     }
@@ -269,7 +275,7 @@ MODES.holdthedoor = {
   chaseStep(st, dt) {
     const b = HTD.bale, q = st.bale, ps = G.players, L = G.level; st.crackT = (st.crackT || 0) - dt;
     if (st.chase === 'wait') { if (L.sw.S.on) { st.chase = 'loose'; st.bt = 0; Cam.show(103 * T, 7 * T, 27 * T, 15 * T, 1.15); HUD.chapter('Run!', 'The hay bale is loose'); Sfx.play('htdCrack', 0.6); } return; }
-    if (st.chase === 'caught') { st.bt -= dt; if (st.bt <= 0) this.baleReset(st); else { q.x += 60 * dt; q.a += 0.6 * dt; } return; }
+    if (st.chase === 'caught') { st.bt -= dt; if (st.bt <= 0 || ps.some(p => p.alive)) this.baleReset(st); /* (the gates are shut again before anybody can slip through) */ else { q.x += 60 * dt; q.a += 0.6 * dt; } return; }
     if (st.chase === 'loose') { st.bt += dt; q.a = 0.4 + Math.sin(st.bt * 26) * 0.035; if (st.bt > 0.55) { st.chase = 'roll'; q.vx = 40; q.vy = -60; Sfx.play('boing'); } return; }
     if (st.chase === 'roll') {
       const last = Math.min(...ps.map(p => (p.alive ? p.x : q.x + 400))), gap = last - q.x, want = q.x > b.ditch[0] - 60 ? 215 : clamp(118 + gap * 0.35, 150, 232);
@@ -348,6 +354,7 @@ MODES.holdthedoor = {
     Props.draw('mid');
     // farm gates: they drop into the ground
     const g = sp('gate', 34, 130, 17, 126, HTDart.fence); for (const [k, x, y, h] of [['S', 128, 20, 90], ['S', 128, 16, 118], ['B', 143, 22, 90], ['C', 156, 20, 118], ['D', 166, 25, 90]]) { if (st.broke.some(b => b[0] === x) || !Cam.see(x * T, y * T, 200)) continue; const u = st.gates[k], col = LETTER_COL[L.sw[k].plate]; ctx.save(); ctx.beginPath(); ctx.rect(x * T - 10, y * T - h - 14, 50, h + 14); ctx.clip(); ctx.translate((x + 0.5) * T, y * T + u * (h - 6)); if (h < 100) ctx.scale(1, h / 118); blitSprite(g, 0, 0); ctx.fillStyle = col; circle(0, -58, 6.5); ctx.fill(); ctx.strokeStyle = 'rgba(40,20,40,0.6)'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.restore(); }
+    for (const [x, y] of HTD.heads) if (L.grid[y][x] === '%' && Cam.see(x * T, y * T, 200)) put(sp('head', 44, 36, 22, 3, HTDart.head), (x + 0.5) * T, y * T);
     // bellows
     for (const m of st.bel) { const y = m.y, base = m.rest + 30, x = m.x + m.w / 2, H2 = base - y - 9; ctx.fillStyle = '#5b3a24'; rr(m.x + 1, base - 7, m.w - 2, 7, 2.5); ctx.fill(); QThings.bellows(m.x, y + 8, y + 8 + H2, m.w); put(sp('belT', 70, 14, 35, 11, HTDart.bellowsTop), x, y + 9); }
     // the hose from both bellows to the burner is a wire on the cliff's face; the balloon

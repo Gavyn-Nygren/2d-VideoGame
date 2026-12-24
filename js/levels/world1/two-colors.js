@@ -198,8 +198,8 @@ MODES.twocolors = {
     if (g.mode === 'calm' || g.mode === 'lift') {
       g.soft = Math.min(1, g.soft + dt * 0.8); const up = g.mode === 'lift' ? clamp((g.t - 0.4) / 3.4, 0, 1) : 0, e = up * up * (3 - 2 * up);
       for (const h of g.hands) { h.t += dt; const tx = X + h.s * 104 - 66, ty = TC.top - 26 - e * (17 * T - 22); h.open = Math.min(1, h.open + dt * 1.6); if (h.open > 0.7) { h.m.only = -1; } h.m.w = 132; const spd = g.mode === 'lift' ? 1 : Math.min(1, dt * 3.2); Movers.to(h.m, h.m.x + (tx - h.m.x) * spd, h.m.y + (ty - h.m.y) * spd); }
-      const on = p => p.onMover && p.onMover.kind === 'hand'; g.miss = g.mode === 'lift' && live.some(p => p.grounded && !on(p) && !st.landed[p.id] && this.feet(p) > 21 * T) ? (g.miss || 0) + dt : 0;
-      if (g.miss > 0.7) { g.mode = 'calm'; g.t = 0; g.miss = 0; } // (someone hopped off: the hands come back for them)
+      const on = p => p.onMover && p.onMover.kind === 'hand'; g.miss = g.mode === 'lift' && live.some(p => !on(p) && !st.sl[p.id] && !st.landed[p.id] && this.feet(p) > 17.6 * T) ? (g.miss || 0) + dt : 0; // (whoever hops about down there counts, too)
+      if (g.miss > 0.9) { g.mode = 'calm'; g.t = 0; g.miss = 0; } // (someone hopped off: the hands come back for them)
       if (g.mode === 'calm' && g.t > 1.6 && live.length === 2 && live.some(on) && live.every(p => on(p) || this.feet(p) < 8 * T || st.sl[p.id] || st.landed[p.id])) { g.mode = 'lift'; g.t = 0; Sfx.play('tcRise', 0.6); st.part = 5; }
       if (g.mode === 'lift') { if (up >= 1 && !st.bowOn) { st.bowOn = true; Sfx.play('tcLight'); HUD.chapter('The Rainbow', 'Jump on and slide home'); Cam.show(158 * T, 0, 40 * T, 22.5 * T, 1.6); } }
     }

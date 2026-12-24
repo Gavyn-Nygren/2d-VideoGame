@@ -213,6 +213,15 @@ function cpuLag(st, key, value, delay) {
 function cpuLagReset(st, key) { delete st['_lag_' + key]; }
 // a timer in st that counts up while cond is true and resets to 0 otherwise; returns the seconds
 function cpuFor(st, key, cond, dt) { st['_for_' + key] = cond ? (st['_for_' + key] || 0) + dt : 0; return st['_for_' + key]; }
+// the partner stands in the way of where `out` steers, and has for a moment: over them (two who walk towards each other would
+// push for ever). Brains that steer by themselves use it; cpuNav hops by itself
+function cpuPast(st, p, out, dt) {
+  const d = out.left ? -1 : out.right ? 1 : 0;
+  if (cpuFor(st, 'past', p.grounded && d !== 0 && navPartnerAhead(p, d), dt) > 0.3) out.jump = !CPU.last[p.id].jump;
+  return out;
+}
+// the partner stands on the very spot (x) this player wants to wait at: beside them is as good
+const cpuBeside = (p, o, x) => o.alive && o.grounded && p.grounded && Math.abs(cpuFeet(o) - cpuFeet(p)) < 8 && Math.abs(cpuCx(o) - x) < p.w + 3 && Math.abs(cpuCx(p) - cpuCx(o)) < p.w + 4 && Math.abs(cpuCx(p) - x) < p.w * 2;
 // true roughly `perSec` times per second (random), for wobble and mistakes
 const cpuChance = (perSec, dt) => Math.random() < perSec * dt;
 

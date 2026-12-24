@@ -10,7 +10,7 @@
   // the one below: stand at x and wait for the partner to climb on. ride: jump once they are on
   function carry(st, p, o, x, row, ride, dt, info) {
     const f = row * T, at = near(p, x, 7) && (Math.abs(feet(p) - f) < 6 || (!p.grounded && st.rideT < 0)), out = {};
-    if (onHead(p, o)) { st.rideT = 0; out.left = cpuCx(p) <= cpuCx(o); out.right = !out.left; return out; } // (on their head by mistake: step off)
+    if (onHead(p, o)) { st.rideT = 0; const wall = '#%'.includes(tile(Math.floor((p.x + p.w + 14) / T), Math.floor((feet(p) - 6) / T))); out.left = wall || cpuCx(p) <= cpuCx(o); out.right = !out.left; return out; } // (on their head by mistake: step off, never against the wall)
     if (!at) { st.rideT = 0; return go(st, p, x / T, row, 5, { noHop: true }); }
     if (onHead(o, p) && p.grounded) {
       st.rideT = (st.rideT || 0) + dt;
@@ -71,8 +71,9 @@
 
   // the springy bough
   function spring(st, p, o, dt, info) {
+    if (o.alive && o.grounded && feet(o) < 94 * T) { if (cpuFor(st, 'down', true, dt) > 1.2) cpuSay(p, 'Come down, it takes two!', 2.2); return go(st, p, 95.2, 108, 8); }
     const M = G.mst, m = M.spring.m, out = {}, up = q => q.alive && (q.onMover === m || (feet(q) <= 102 * T + 3 && N(q) > 89 && N(q) < 100.5)), me = up(p), them = up(o);
-    if (M.spring.whip > 0 || (p.vy < -700 && !p.grounded)) { if (N(p) > 100.6) out.left = true; return out; }
+    if (M.spring.whip > 0 || (p.vy < -700 && !p.grounded && !st.launch)) { if (N(p) > 100.6) out.left = true; return out; }
     if (me) { st.launch = false; cpuSteer(out, p, m.x + (them ? (p.id ? 84 : 40) : 88), 5); if (!them && p.onMover === m && cpuFor(st, 'tip', true, dt) > 1) cpuSay(p, 'Jump on! It bends!', 2); return out; }
     if (them) { if (o.onMover !== m || M.spring.sag < 84) return go(st, p, 95.2, 108, 6); if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, m.x + 36, 4); return out; } if (near(p, m.x + 24, 9)) { out.jump = !CPU.last[p.id].jump; return out; } return go(st, p, (m.x + 24) / T, 108, 5); }
     return boost(st, p, o, 92.6 * T, 92.6 * T, 108, true, dt, info);
@@ -83,7 +84,11 @@
   function level(st, q, k) { const key = 'ix' + k; if (q.alive && q.grounded) { const f = feet(q); let b = -1; rows().forEach(([, , r], i) => { if (f <= r * T + 4) b = i; }); st[key] = b; } return st[key] === undefined ? 1 : st[key]; }
   function climb(st, p, o, dt, info) {
     const M = G.mst, c = M.cat, i = level(st, p, 'me'), j = level(st, o, 'you'), R = rows();
-    if (c.mode === 'sleep') return go(st, p, 92 + p.id * 2, 93, 8);
+    if (c.mode === 'sleep') {
+      // the bough threw only one of us up, or the other one went back down: it takes two, so down again
+      if (!p.grounded || !(cpuFor(st, 'alone', o.alive && o.grounded && feet(o) > 94 * T, dt) > 1.2)) return go(st, p, 92 + p.id * 2, 93, 8);
+      cpuSay(p, 'Wait, I’ll come down!', 2); return go(st, p, 92.6, 108, 8);
+    }
     if (i >= R.length - 1) { const out = {}; if (c.mode === 'climb' || c.mode === 'slip') { if (N(p) < 95) return go(st, p, 95.5, 46, 6); } cpuSteer(out, p, BMU.last.x + 215 + p.id * 62, 8); return out; }
     if (!p.grounded && st.launch) return rideUp(st, p, o, st.tx, false, dt, st.tx, info);
     const n = R[i + 1], cur = R[Math.max(0, i)], tall = cur[2] - n[2] > 3, peg = M.pegs.find(g => g.y === n[2] * T && tall);
@@ -104,10 +109,11 @@
         const g = Pickups.list.filter(q => q.gold && !q.by && q.y < p.y - 10 && (q.x > 101.7 * T) === !!p.id).sort((a, b) => b.y - a.y)[0]; cpuSteer(out, p, g ? g.x : BMU.nest.x, 6); return out;
       }
       if (f < 94 && x > 70) return climb(st, p, o, dt, info);
+      const flies = st.launch && !p.grounded; // (on the way up over the edge of a wall: not there yet)
       // 1 the wall
       const top = (q, r) => x > 0 && r <= 108.1 && q >= 16.6 && q <= 22.4;
       if (Math.min(x, ox) < 17 && M.apple.on !== 'set') {
-        if (top(x, f)) { if (M.apple.on === 'hang') return go(st, p, 20.4, 108, 6); return go(st, p, 20.8, 108, 8); }
+        if (top(x, f) && !flies) { if (M.apple.on === 'hang') return go(st, p, 20.4, 108, 6); return go(st, p, 20.8, 108, 8); }
         if (x > 22) return go(st, p, 24, 112, 10);
         if (top(ox, of) || ox > 17) { if (M.apple.on === 'hang' && cpuFor(st, 'app', true, dt) > 1.5) cpuSay(p, 'Bump that apple!', 2); return go(st, p, 13.6, 112, 6); }
         return boost(st, p, o, 16.55 * T, 18 * T, 112, false, dt, info);
@@ -117,7 +123,7 @@
       // 2 the brambles
       if (Math.min(x, ox) < 62.6 || (onHead(p, o) && ox < 63.6)) return lane(st, p, o, dt, info);
       // 3 the roots
-      const up = q => q <= 108.1, me = up(f) && x > 70.6, them = up(of) && ox > 70.6, peg = M.pegs[0];
+      const up = q => q <= 108.1, me = up(f) && x > 70.6 && !(flies && x < 74), them = up(of) && ox > 70.6, peg = M.pegs[0];
       if (!me || !them) {
         if (me) { if (!peg.open) return go(st, p, 72.6, 108, 5); return go(st, p, 76, 108, 10); }
         if (peg.open) { st.launch = false; return go(st, p, 73.6, 108, 8); }

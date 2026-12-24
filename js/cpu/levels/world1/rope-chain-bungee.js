@@ -51,6 +51,8 @@
     if (mine) {
       const th = norm(H0.th);
       if (x > 3884 || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
+      // hanging still at the cliff on a short chain: no swing will come of that, so up the rock and once more
+      const mv = Math.abs(x - (st.hx || 0)) + Math.abs(feet(p) - (st.hy || 0)); st.hx = x; st.hy = feet(p); if (cpuFor(st, 'limp', mv < 0.15 && x < BC.mill.edge + 70 && (ck.st === 'hook' || S.posts[S.posts.length - 1].up >= 1), dt) > 0.7) st.upT = 1.4; if ((st.upT = (st.upT || 0) - dt) > 0) { out.jump = true; cpuSteer(out, p, ox, 4); return out; }
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
       if (S.posts[S.posts.length - 1].up < 1 && ox < BC.mill.edge + 20) return Math.abs(th + 0.12) < 0.1 ? out : push(out, th, th > -0.12 ? -1 : 1);   // wait in the air for the first post
       const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (k === 2 && th > 1.2 && x < BC.mill.edge + 60) st.under = true;   // (against the cliff there is no way over: under then)
@@ -68,7 +70,7 @@
     }
     if (S.posts.some(q => q.up < 1)) return stand(p, iFront ? BC.mill.edge + 2 : BC.mill.edge - 138, 4);
     // the great wheel
-    if (x > 124 * T - 6 && x < 129 * T + 14) { if (ox < 124 * T - 6) return stand(p, 3764, 6); if (o.onMover && o.onMover.kind === 'pad') { out.right = true; return out; } const q = S.pads.find(q => q.m.x < 3910 && q.m.y > 1176 && q.m.y < 1206); if (x > 3846 && q && ox > 3800) { out.right = true; return out; } return stand(p, 3856, 4); }
+    if (x > 124 * T - 6 && x < 129 * T + 14) { if (ox < 124 * T - 6) return stand(p, Math.max(124 * T - 4, Math.min(3764, ox + 130)), 6); if (o.onMover && o.onMover.kind === 'pad') { out.right = true; return out; } const q = S.pads.find(q => q.m.x < 3910 && q.m.y > 1176 && q.m.y < 1206); if (x > 3846 && q && ox > 3800) { out.right = true; return out; } return stand(p, 3856, 4); }
     // post to post. A person takes their time and jumps where they like: while they move or fly, stand still on your spot,
     // and never step off it backwards, or both of you go for a swim
     const kp = K(p), ko = K(o), rest = kp > 1 ? clamp(x, spot(kp) - 16, spot(kp) + 16) : Math.min(x, BC.mill.edge + 2);
