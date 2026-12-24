@@ -36,7 +36,7 @@
       else if (part === 'slope') { // he throws: Pip keeps out of the way of the hammer, a little behind Bo
         const hold = st.sl.s === 1 && st.ret < 3; if (hold && me.k === 0) { if (!go(Math.max(1500, ot.x - 150), 30)) { walls(); return out; } if (me.face < 0) out.right = true; } else if (me.x < ot.x + 260 && !(hold && me.x > X.bold - 470)) go(me.x + 200); }
       else if (part === 'bridge') { if (!st.bridge.on && me.x > 3650 && ot.x < 3640) return out; go(me.x > ot.x + 160 ? me.x : me.x + 200); }
-      else if (part === 'lift') { const L = st.lift; if (L.done) go(X.cliff + 120); else { const ok = go(X.lift + (me.k ? 74 : 118), 12); if (me.k === 1 && ok && L.both) tap(0.46); } }
+      else if (part === 'lift') { const L = st.lift; if (L.done) { if (me.y > X.liftTop + 90) { go(X.lift + 96, 30); return out; } go(X.cliff + 120); } else { const ok = go(X.lift + (me.k ? 74 : 118), 12); if (me.k === 1 && ok && L.both) tap(0.46); if (!me.plat && me.x > X.lift + 10 && me.x < X.lift + X.liftW - 10 && L.y < me.y - 20 && L.y > me.y - 110) hop(); } }
       else if (part === 'tub') this.tub(S, me, ot, st, out, go, tap, hop);
       else if (part === 'den') { const D = st.den; if (D.s === 'trap') { if (me.k === 1) { if (go(X.tail - 46, 12)) { if (me.face < 0) out.right = true; else tap(0.42); } } else go(ot.x, 20); } else go(me.x > ot.x + 200 ? me.x : 10900); }
       walls(); return out;

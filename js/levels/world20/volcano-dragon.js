@@ -109,8 +109,8 @@ MODES.dragon = {
   shake: s => fxShake(s),
   mid: st => (st.h[0].x + st.h[1].x) / 2,
   slow(st, k, s) { G.slow = k; st.slowT = s; },
-  // where a hero can stand: the land, or something laid over it. The highest one between y0 and y1
-  ground(st, x, y0, y1, h) { let y = VDW().f(x), pl = null; if (y < y0 - 0.5) y = Infinity; for (const p of st.plats) { if (p.off || x < p.x0 || x > p.x1) continue; const q = p.f ? p.f(x) : p.y; if (q >= y0 - 0.5 && q <= y) { y = q; pl = p; } } void h; return y <= y1 ? { y, pl } : null; },
+  // where a hero can stand: the land, or something laid over it. The highest one between y0 and y1 (up onto a fallen pillar from a bit deeper)
+  ground(st, x, y0, y1, h) { let y = VDW().f(x), pl = null; if (y < y0 - 0.5) y = Infinity; for (const p of st.plats) { if (p.off || x < p.x0 || x > p.x1) continue; const q = p.f ? p.f(x) : p.y; if (q >= y0 - (p.k === 'pillar' ? 36 : 0.5) && q <= y) { y = q; pl = p; } } void h; return y <= y1 ? { y, pl } : null; },
   layout(st) {
     const Q = VDW(), X = VDX, B = st.bridge, L = st.lift, T0 = st.tub, E = st.tee, P = st.plats = []; const [a, b] = X.bridge;
     if (B.front < b) P.push({ k: 'bridge', x0: B.lit ? Math.max(a - 14, B.front) : a - 14, x1: b + 8, f: x => 3888 + Math.sin(clamp((x - a) / (b - a), 0, 1) * Math.PI) * 44 });

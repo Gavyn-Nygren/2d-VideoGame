@@ -73,9 +73,14 @@ Object.assign(MODES.dragon, {
   /* ----- the lift: Bo hits the plate, Pip turns the shield to the fire ----- */
   lift(st, dt) {
     const X = VDX, L = st.lift, c = st.c, [p, b] = st.h, on = h => h.mode === 'walk' && h.plat && h.plat.k === 'lift', both = on(p) && on(b), up = L.y < 3820; L.both = both; L.still += dt; L.hitT = Math.max(0, (L.hitT || 0) - dt);
-    if (up && L.y > X.liftTop + 3) for (const h of st.h) { h.x = clamp(h.x, X.lift + 14, X.lift + X.liftW - 14); }
+    // (who jumps while it goes up comes down on it again)
+    if (up && L.y > X.liftTop + 3) for (const h of st.h) { if (L.done && !h.aboard) continue; h.x = clamp(h.x, X.lift + 14, X.lift + X.liftW - 14); if (h.aboard && h.mode === 'walk' && h.y > L.y) Object.assign(h, { y: L.y, vy: 0, on: true, plat: st.plats.find(q => q.k === 'lift') }); }
+    for (const h of st.h) h.aboard = on(h) || h.aboard && !h.on;
+    // somebody still at the bottom? It comes down for them
+    if (L.done) { const low = st.h.find(h => h.mode === 'walk' && h.y > X.liftTop + 300), y0 = L.y; L.y = clamp(y0 + (low && !low.aboard ? 520 : -420) * dt, X.liftTop, 3868); if (L.y !== y0) for (const h of st.h) if (on(h)) h.y += L.y - y0; }
     if (L.done) { if (st.lim[0] < X.lift + 14 && Math.max(p.y, b.y) < X.liftTop + 60) st.lim[0] = X.lift + 14; } // (the tower's own posts keep them up there)
-    if (L.y > X.liftTop + 0.5) { if (up && L.still > 1.3) L.want = Math.min(3868, L.want + 24 * dt); const y0 = L.y; L.y += clamp((L.want - L.y) * Math.min(1, dt * 7), -400 * dt, 200 * dt); L.y = Math.max(X.liftTop, L.y); for (const h of st.h) if (on(h)) h.y += L.y - y0; }
+    if (!L.done && L.y > X.liftTop + 0.5) { if (L.still > 1.3) L.want = Math.min(3868, L.want + (both ? 24 : 110) * dt); // (down again to whoever is not on it yet)
+       const y0 = L.y; L.y += clamp((L.want - L.y) * Math.min(1, dt * 7), -400 * dt, 200 * dt); L.y = Math.max(X.liftTop, L.y); for (const h of st.h) if (on(h)) h.y += L.y - y0; }
     if (L.want <= X.liftTop && L.y < X.liftTop + 3) { L.y = X.liftTop; if (!L.done) { L.done = 1; Sfx.play('vdThud'); fxShake(0.12); c.clip = null; this.fly(st, 6500, 1700, false, 2); st.br = null; c.face = 1; } }
     // his tricks
     const e = VD_LIFT[L.ev]; if (!L.now && e && L.y < e[0] + 40 && !L.done) { L.now = e[1]; L.t = 0; L.ev++; L.k = 0; if (L.now === 'R') { const w = VD_WIN[L.ev === 2 ? 0 : 1]; st.goal = null; Object.assign(c, { x: X.cliff + 520, y: w + 226, face: -1, fly: false, wing: 0, flap: 0, clip: w, vx: 0, vy: 0 }); } else if (L.now === 'L') { Object.assign(c, { clip: null, x: X.lift - 1000, y: L.y - 200, face: 1 }); this.fly(st, X.lift - 330, L.y + 40, false, 9); } }
