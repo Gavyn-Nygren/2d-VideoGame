@@ -41,7 +41,7 @@ const WZLIFT = (() => {
   ];
   const piece = k => sp('libp' + k, 390, 356, 195, 344, c => { PIECE[k](c); }, 1.3);
   // the near wall of a floor: a bookcase each side, carved posts, a timber arch from one to the other with a moon in each corner
-  const frame = k => sp('libf' + (k % 2), W + 120, 408, 60, 402, c => {
+  const frame = n => frameOf(n % 2), frameOf = k => sp('libf' + k, W + 120, 408, 60, 402, c => {
     for (const [x, w] of [[-60, 246], [828, 194]]) { Z.shelf(c, x, 0, w, 400, k * 5 + (x < 0 ? 3 : 11), { rows: 7, bare: true }); c.fillStyle = lg(c, x, 0, x + w, 0, x < 0 ? 'rgba(20,8,10,0.55)' : 'rgba(20,8,10,0.08)', x < 0 ? 'rgba(20,8,10,0.08)' : 'rgba(20,8,10,0.55)'); c.fillRect(x, -402, w, 404); }
     const S = path([[206, -402], [806, -402], [806, -276], [782, -372, 506, -374], [230, -372, 206, -276]]), q = Quill.cut(c, S); QB.boards(q, 200, -404, 612, 130, dk(OAK, 0.1), 5, { row: 21 }); q.fillStyle = lg(q, 0, -400, 0, -280, 'rgba(18,8,10,0.42)', 'rgba(18,8,10,0.04)'); q.fillRect(200, -404, 612, 130); Quill.glue(q); const ar = [207, -276, 236, -334, 330, -364, 506, -374, 682, -364, 776, -334, 805, -276]; line(c, ar, 11, INK, { smooth: true, a: 0, b: 0 }); line(c, ar, 8, lt(OAK, 0.14), { smooth: true, a: 0, b: 0 }); line(c, ar.map((v, i) => v + (i & 1 ? -2 : 0)), 1.6, 'rgba(255,226,170,0.55)', { smooth: true, a: 0, b: 0 });
     for (const x of [243, 769]) { form(c, oval(x, -362, 19), BRASS, { w: 1.4, size: [5, 14] }); Quill.fill(c, oval(x, -362, 13.5), '#33424e'); ink(c, oval(x, -362, 13.5), 1.2); form(c, path([[x + 4, -373], [x - 14, -374, x - 11, -361], [x - 10, -349, x + 5, -351], [x - 4, -356, x - 3, -362], [x - 3, -369, x + 4, -373]]), '#dcc68c', { w: 1, cross: false }); }
