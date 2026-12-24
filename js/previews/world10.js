@@ -5,9 +5,9 @@
 
 // one shot: fn draws in the level's own units, with the picture w units wide and its top left corner at x, y
 const pw10Shot = (v, x, y, w, fn) => v.game(() => {
-  const keep = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, A = GCart, own = { hx: A.hx, hs: A.hs, mouth: A.mouth }, lamp = Lumen.lamp;
+  const keep = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, A = GCart, own = { hx: A.hx, hs: A.hs, mouth: A.mouth, planks: A.planks }, lamp = Lumen.lamp;
   Object.assign(Cam, { on: true, x, y, z: W / w }); Lumen.lamp = () => {}; A.planks = () => {};
-  ctx.save(); ctx.scale(v.W / w, v.W / w); ctx.translate(-x, -y); try { fn(A); } finally { ctx.restore(); delete A.planks; Object.assign(Cam, keep); Object.assign(A, own); Lumen.lamp = lamp; }
+  ctx.save(); ctx.scale(v.W / w, v.W / w); ctx.translate(-x, -y); try { fn(A); } finally { ctx.restore(); Object.assign(Cam, keep); Object.assign(A, own); Lumen.lamp = lamp; }
 });
 const pw10State = (got, mood, more) => Object.assign({ got: Array(got).fill(1), holds: [null, null], f: { mood, lx: 0.8, ly: 0.2, jaw: 0, say: null, hurt: 0 } }, more);
 const pw10Key = (v, L, q) => { let i = 0; while (i < L.length - 2 && q > L[i + 1][0]) i++; return v.lerp(L[i][1], L[i + 1][1], v.clamp((q - L[i][0]) / (L[i + 1][0] - L[i][0]), 0, 1)); };
