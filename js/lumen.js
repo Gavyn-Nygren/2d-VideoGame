@@ -161,8 +161,8 @@ const Lumen = {
     const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
     this.soft = /swiftshader|llvmpipe|software|basic render/i.test(name);
     this.hdr = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.gl = null; this.cv = null; this.P = null; this._live = false; });
-    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.proved = false; this.up = new Map();
+    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cv !== cv) return; this.gl = null; this.cv = null; this.P = null; this._live = false; });
+    this.gl = gl; this.cv = cv; this.P = {}; this.T = {}; this.size = ''; this.proved = false; this.up = new Map();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     this.bcv = document.createElement('canvas'); this.bctx = this.bcv.getContext('2d');
     gl.bindVertexArray(gl.createVertexArray());
@@ -281,6 +281,9 @@ const Lumen = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   },
 };
+
+// (a lost context can fail half way through a picture, which switches the light off: it gets a new start)
+LOST.push(() => { Object.assign(Lumen, { gl: null, cv: null, P: null, dead: false, marked: false, _live: false }); });
 
 const LUMEN_VERT = `#version 300 es
 out vec2 v; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); v=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;

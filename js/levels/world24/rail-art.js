@@ -143,3 +143,4 @@ const RAILart = {
 };
 KEPT.push(RAILart.cache);
 Pictures.stores.push(() => { let n = 0; for (const q of RAILart.cache.values()) if (q.cv) n += q.cv.width * q.cv.height; return n; });
+LOST.push(() => { RAILart._map = null; });

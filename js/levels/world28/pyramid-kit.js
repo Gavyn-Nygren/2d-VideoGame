@@ -137,7 +137,7 @@ const PYR_SAND = { lite: '#e9c98e', mid: '#d4a865', dark: '#a8783e', deep: '#6e4
 // (Nov 2026 "richer props" pass) Every block is carved: its own tone, a lit top-left bevel and a shaded lower-right
 // edge, deep mortar joints, chisel marks, pits, the odd crack and a chipped corner. The blocks are painted once into a
 // repeating picture (8 blocks by 4 rows, per tone, size and seed) and laid with a pattern, aligned to the world grid.
-const pyrPat = {};
+const pyrPat = wipeable({});
 const pyrHexMix = (a, b, t) => { const p = c => { const n = parseInt(String(c).slice(1, 7), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }; const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 function pyrBlockTile(t, bw, bh, seed) {
   const sc = Pictures.scale(), key = [t.lite, t.mid, t.dark, bw, bh, seed, sc].join('|');
@@ -196,7 +196,7 @@ function pyrBlocks(x, y, w, h, tone, bw = 60, bh = 30, seed = 0) {
 }
 // the walking surface of a stone floor (x, y, w): a worn paving course with a lit lip, chips, footworn dips and little
 // drifts of sand along the top (a repeating picture per tone, laid with a pattern on the world grid)
-const pyrFloorPats = {};
+const pyrFloorPats = wipeable({});
 function pyrFloorTop(x, y, w, t) {
   const sc = Pictures.scale(), key = [t.lite, t.mid, t.dark, sc].join('|');
   let pat = pyrFloorPats[key];

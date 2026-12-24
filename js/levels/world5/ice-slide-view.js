@@ -66,6 +66,7 @@ const ICE_UP = [300, 480, 480, 480], ICE_DOWN = 560;
 function iceCaveSolid(k) { // (the walls, gate frames and way out are drawn on their own)
   const D = ICE_ROOMS[k], m = D.map; return (i, j) => { if (j < 0) return k > 0; if (j >= m.length) return true; const ch = m[j][clamp(i, 0, D.w - 1)]; if (i < 0 && !k) return j > 5; if (k === 0 && j < 6) return false; return ch === '%' || ch === 'n'; };
 }
+LOST.push(() => { iceCavePic.keep = []; });
 function iceCavePic(k) {
   const L = iceCavePic.keep || (iceCavePic.keep = []), sharp = Math.min(2.2, Math.max(1, canvas.width / W)); let q = L.find(v => v.k === k && v.sharp === sharp); if (q) return q;
   const D = ICE_ROOMS[k], m = k ? 0 : 240, w = D.w * T + m, h = ICE_UP[k] + D.h * T + ICE_DOWN, cv = L.length > 1 ? L.shift().cv : document.createElement('canvas'); cv.width = Math.ceil(w * sharp); cv.height = Math.ceil(h * sharp);

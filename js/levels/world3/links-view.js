@@ -211,4 +211,5 @@ function lkHud(st) {
   if (C.hud) C.hud(st, at);
 }
 let _lkIcon = null;
+LOST.push(() => { LKV.map.clear(); _lkIcon = null; });
 function _lkStarIcon() { if (_lkIcon) return _lkIcon; const cv = document.createElement('canvas'); cv.width = cv.height = 80; const c = cv.getContext('2d'); c.translate(40, 40); c.scale(2.4, 2.4); c.lineJoin = 'round'; const p = r => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i & 1 ? r * 0.52 : r; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); }; p(13); c.fillStyle = c.strokeStyle = '#ffcf3f'; c.lineWidth = 3; c.stroke(); c.fill(); c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(-3.4, -4.6, 3.4, 2, -0.7, 0, 6.3); c.fill(); return _lkIcon = cv; }

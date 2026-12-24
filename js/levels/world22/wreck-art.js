@@ -149,3 +149,4 @@ Object.assign(WRECKart, {
 });
 KEPT.push(WRECKart.cache);
 Pictures.stores.push(() => { let n = 0; for (const q of WRECKart.cache.values()) if (q.cv) n += q.cv.width * q.cv.height; return n; });
+LOST.push(() => { WRECKart._mini = null; });

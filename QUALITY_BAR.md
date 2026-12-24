@@ -87,6 +87,8 @@ Good to know:
   ahead of time, so walking into it never makes the picture stand still. The ground (`js/terrain.js`) does this by itself.
 - Pictures that are kept should be as sharp as the closest zoom so far: `Cam.art()`, not `Cam.cfg.zoom` (which a mode may move
   all the time, and everything would be painted again every frame).
+- A picture that is kept goes in `KEPT` or is `wipeable` (js/core.js), or it comes back blank when the graphics chip restarts:
+  `node tools/lumen/lost.js <codes>` finds those that don't.
 - Two files must not declare the same top-level name (the second one won't load): `node tools/globals-check.js` finds them.
 - A level that changed a lot gets `recordName: '<name> 2'`, so old best times don't stand forever.
 - Every new thing needs the computer player: a brain that finishes the level as either hero, with a person, and with a clumsy one.

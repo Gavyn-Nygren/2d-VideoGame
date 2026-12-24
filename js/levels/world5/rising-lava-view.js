@@ -211,3 +211,4 @@ const LAVA_WALLS = {
     for (const s of [-1, 1]) { LAVA_ART.column(c, 600 + s * 186, gy - 120, gy, 40, '#8a6a5c', 4 + s); }
   },
 };
+LOST.push(() => LAVA_VIEW.pics.clear());

@@ -80,6 +80,7 @@ const HILLS = [ // base, two sine waves (amp, freq, phase), parallax
 ];
 const hillY = (k, X) => { const h = HILLS[k]; return h.base + Math.sin(X * h.f1 + h.p1) * h.a1 + Math.sin(X * h.f2 + h.p2) * h.a2; };
 let _bg = { key: '' };
+LOST.push(() => { _bg = { key: '' }; });
 function bgLayers() {
   const L = G.level, sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   const levelW = L ? (L.cols || COLS) * T : W, maxCam = Math.max(0, levelW - W);

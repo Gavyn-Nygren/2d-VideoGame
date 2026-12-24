@@ -38,7 +38,7 @@ function dkPost(x, yTop, w, h, col, seed) {
   }, x, yTop);
 }
 // the same, painted k times sharper (for scenes drawn under a zooming camera); always drawn with a scaled drawImage
-const dkHi = new Map();
+const dkHi = wipeable(new Map());
 function dkPicHi(key, w, h, ox, oy, paint, x, y, k) {
   const sc = Pictures.scale(k || 1.35);
   let sp = dkHi.get(key);

@@ -133,7 +133,7 @@ const ZFS = (() => {
     for (const [x, s, k] of [[560, 26, 1], [886, 30, 2], [240, 24, 3], [1176, 28, 4]]) Brush.bush(c, x, gy + 2, s, { leaf: FALL[k] }, k);
     Brush.grass(c, -58, 90, () => 366, 13, ['#6f7a40', '#8a8a48', '#a89a4c'], 3); Brush.grass(c, 90, 180, () => 394, 13, ['#6f7a40', '#8a8a48', '#a89a4c'], 5); Brush.grass(c, 180, 1262, () => gy + 2, 13, ['#6f7a40', '#8a8a48', '#a89a4c'], 4); Brush.grass(c, 1260, 1350, () => 394, 13, ['#6f7a40', '#8a8a48', '#a89a4c'], 6); Brush.grass(c, 1350, 1498, () => 366, 13, ['#6f7a40', '#8a8a48', '#a89a4c'], 7);
   }
-  const YW = 1560, YH = 440, yardPic = { cv: null, sc: 0 };
+  const YW = 1560, YH = 440, yardPic = { cv: null, sc: 0 }; LOST.push(() => { yardPic.cv = null; });
   function yardCv() { const sc = Math.min(2.6, Math.max(1, canvas.width / W) * 1.1); if (!yardPic.cv || yardPic.sc !== sc) { yardPic.sc = sc; yardPic.cv = Backdrop.pic(YW, YH, sc, c => { c.translate(60, 0); yard(c); }); } return yardPic.cv; }
   // the lights in the yard, by night: [x, y, reach, colour, strength]
   const LAMPS = [[720, 372, 230, '#ffb866', 0.75], [720, 254, 130, '#ffc478', 0.55], [214, 372, 130, '#a8d8ff', 0.4], [34, 330, 120, '#9affc0', 0.35], [1290, 326, 190, '#ffe2a8', 0.55]];

@@ -3,7 +3,7 @@
 'use strict';
 
 // one shot: fn draws in the game's 960 x 540 with the lens at x, y, zoomed z times; pictures are kept small, lamps are left out
-const pw39Pics = new Map(); let pw39Res = 1;
+const pw39Pics = wipeable(new Map()); let pw39Res = 1;
 const pw39Get = (key, box, paint) => {
   const k = key + '|' + pw39Res.toFixed(2); let q = pw39Pics.get(k); if (q) { pw39Pics.delete(k); pw39Pics.set(k, q); return q; }
   const r = pw39Res, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * r)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * r));

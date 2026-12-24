@@ -209,7 +209,7 @@ function rf27Backdrop(camX, camY, look, t) {
   } else rf27BackdropFar(camX, camY, look, L);
   rf27BackdropNear(camX, camY, look, L, t);
 }
-let rf27Far = { key: '' };
+let rf27Far = { key: '' }; LOST.push(() => { rf27Far = { key: '' }; });
 function rf27BackdropFar(camX, camY, look, L) {
   if (!rf27Grad[look]) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, L.top); g.addColorStop(1, L.bot); rf27Grad[look] = g; }
   ctx.fillStyle = rf27Grad[look]; ctx.fillRect(0, 0, W, H);
@@ -290,7 +290,7 @@ function rf27BackdropNear(camX, camY, look, L, t) {
 }
 // still art painted once into a picture at the screen's scale (keyed) and copied onto whole device pixels
 // (Nov 2026 "richer props" pass: floors, crates, walls and machine parts got real detail; caching keeps it cheap)
-const rf27Pics = {};
+const rf27Pics = wipeable({});
 function rf27Scale() { return Pictures.scale(); }
 function rf27Pic(key, w, h, paint) {
   const sc = rf27Scale(), k = key + '|' + sc;

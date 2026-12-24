@@ -104,3 +104,4 @@ const FUNNEL = {
   },
 };
 KEPT.push(() => { FUNNEL._reel = {}; });
+LOST.push(() => { FUNNEL._m = {}; });

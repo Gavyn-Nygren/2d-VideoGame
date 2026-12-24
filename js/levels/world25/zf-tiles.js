@@ -9,7 +9,7 @@ const ZFT = (() => {
   const { CO, RO, idx, cellAt } = ZFK, CH = 6, PAD = 12;
   const COL = { dirt: '#7d5236', stone: '#7e8294', wood: '#b07a45', metal: '#8ea6b6', crystal: '#ff86b4', turret: '#6d7889', iron: '#c98f62', coins: '#ffc53d' };
   const isN = c => !!c && c.by < 0;
-  const tex = {};
+  const tex = wipeable({});
   // a seamless picture n cells square
   function texture(key, n, sc, paint) {
     const k = key + sc; if (tex[k]) return tex[k]; const S = n * T;

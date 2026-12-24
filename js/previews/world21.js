@@ -4,7 +4,7 @@
 
 if (typeof definePreview === 'function') {
   // the levels' own art, painted once at double size and then copied
-  const pw21cbPics = {};
+  const pw21cbPics = wipeable({});
   const pw21cbPic = (key, w, h, ox, oy, paint) => {
     if (!pw21cbPics[key]) { const cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const c = cv.getContext('2d'); c.scale(2, 2); c.translate(ox, oy); paint(c); pw21cbPics[key] = { cv, w, h, ox, oy }; }
     return pw21cbPics[key];

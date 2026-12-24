@@ -113,6 +113,7 @@ const Backdrop = {
   },
 };
 KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = null; });
+LOST.push(() => { Backdrop._warmed = {}; });
 Pictures.stores.push(() => { let n = 0; for (const b of Backdrop.cache.values()) for (const p of [{ cv: b.sky }, ...b.layers, ...b.front, ...b.clouds]) if (p.cv) n += p.cv.width * p.cv.height; return n; });
 
 /* ---------- little moving things for live() ---------- */

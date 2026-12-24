@@ -135,7 +135,7 @@ const RICH = (() => {
   const rnd = R.r;
 
   /* ---------- the picture cache ---------- */
-  const pics = new Map(); let picScale = 0, picPx = 0;
+  const pics = wipeable(new Map()); let picScale = 0, picPx = 0;
   const scaleNow = () => Pictures.scale();
   R.pic = (key, w, h, paint, x, y, pad = 0) => {
     w = Math.max(1, Math.ceil(w)); h = Math.max(1, Math.ceil(h));

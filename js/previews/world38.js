@@ -54,7 +54,7 @@ const pw38Beam = (v, x0, y0, x1, y1, col = '255,42,58') => {
 };
 
 // a painting kept as a picture (three times as sharp as the 320 x 180 scene), drawn at x, y
-const pw38Pics = {};
+const pw38Pics = wipeable({});
 const pw38Pic = (v, key, x, y, w, h, paint) => {
   let q = pw38Pics[key];
   if (!q) { q = pw38Pics[key] = document.createElement('canvas'); q.width = Math.ceil(w * 3); q.height = Math.ceil(h * 3); const c = q.getContext('2d'); c.scale(3, 3); c.lineJoin = 'round'; paint(c); }

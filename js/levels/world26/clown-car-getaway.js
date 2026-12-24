@@ -554,3 +554,4 @@ const CC_DEF = Object.assign({
   },
   tip: 'Pip drives, Bo rides on the roof. Pick up the clowns: they pile up under Bo!', switches: {}, signs: [],
 }, Land.make(CC.cols, CC.rows, m => { m.put(14, 37, '1'); m.put(13, 34, '2'); }));
+LOST.push(() => { MODES.clowncar.fore = {}; });

@@ -102,6 +102,7 @@
 
   /* ---------- inside the tornado: the far wall turns past, the top is open ---------- */
   let wall = null, light = null;
+  LOST.push(() => { wall = light = null; });
   const wallPic = () => {
     if (wall) return wall; const n = FUNNEL.noise(), U = 192, V = 256; wall = document.createElement('canvas'); wall.width = U * 3; wall.height = V; const c = wall.getContext('2d'), im = c.createImageData(U, V), d = im.data, P = [[22, 26, 50], [118, 120, 148], [255, 240, 220]];
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) { const k = clamp((n[j * U + i] * 0.84 + 0.24 * n[(j * 3 % V) * U + (i * 3 % U)] - 0.16) * 1.12, 0, 1), a = k < 0.5 ? P[0] : P[1], b = k < 0.5 ? P[1] : P[2], w = k < 0.5 ? k * 2 : k * 2 - 1, o = (j * U + i) * 4; d[o] = a[0] + (b[0] - a[0]) * w; d[o + 1] = a[1] + (b[1] - a[1]) * w; d[o + 2] = a[2] + (b[2] - a[2]) * w; d[o + 3] = 255; }

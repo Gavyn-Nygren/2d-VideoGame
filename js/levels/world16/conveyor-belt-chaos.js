@@ -442,6 +442,7 @@ Object.assign(CBART, {
     c.fillStyle = '#2a1028'; rrOn(c, -25, -68, 50, 8, 4); c.fill(); c.fillStyle = '#4a1f48'; c.beginPath(); c.moveTo(-17, -66); c.lineTo(-19, -98); c.quadraticCurveTo(0, -103, 19, -98); c.lineTo(17, -66); c.fill(); c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(6, -98, 6, 31); c.fillStyle = '#ff5f7f'; c.fillRect(-18, -76, 36, 8); },
 });
 let _cbeltCv = null;
+LOST.push(() => { _cbeltCv = null; });
 function cbeltSkin(st) { // the ball with all that sticks to it, painted afresh only when something new does
   const b = st.b, K = 1.5, P = b.R + (b.s === 'roll' ? 26 : 128), n = Math.ceil(P * 2 * K); if (!_cbeltCv) _cbeltCv = document.createElement('canvas'); const cv = _cbeltCv; if (!b.dirty && b.cvR && cv.owner === b) return cv; cv.owner = b; if (cv.width !== n) cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.setTransform(K, 0, 0, K, n / 2, n / 2); b.dirty = 0; b.Rd = b.cvR = b.R; b.cvP = P; const L = b.skin.filter(s => s.big || s.l === b.layer), N = L.length, rim = Math.max(8, Math.floor(b.R * 0.24)), face = N - rim - Math.floor(b.R * (b.layer === 3 ? 0.27 : 0.4)), bk = 1 + b.R / 260;
   const put = (s, d, a, r, k) => { const sp = cbeltSweetSp(s.k); c.save(); c.rotate(a); c.translate(0, -d); c.rotate(r); c.scale(k, k); c.drawImage(sp, -sp.px / (_spriteScale * sp.k), -sp.py / (_spriteScale * sp.k), sp.width / (_spriteScale * sp.k), sp.height / (_spriteScale * sp.k)); c.restore(); };

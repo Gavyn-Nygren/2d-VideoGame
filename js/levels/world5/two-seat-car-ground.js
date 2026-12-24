@@ -5,6 +5,7 @@
 
 const TRIP_CH = 480;            // px of the level in one piece
 const TG = { map: new Map(), n: 0, scale: 0 };
+LOST.push(() => TG.map.clear());
 const tripHash = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function tripNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (tripHash(i, j) * (1 - a) + tripHash(i + 1, j) * a) * (1 - b) + (tripHash(i, j + 1) * (1 - a) + tripHash(i + 1, j + 1) * a) * b; }
 

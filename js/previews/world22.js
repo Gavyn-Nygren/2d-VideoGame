@@ -4,7 +4,7 @@
 
 if (typeof definePreview === 'function') {
   // a painting from the levels' own art files, kept as a picture (k: how sharp)
-  const pw22pics = new Map();
+  const pw22pics = wipeable(new Map());
   const pw22pic = (c, key, w, h, ox, oy, x, y, s, paint) => { let cv = pw22pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw22pics.set(key, cv); } c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
   // ----- BEGIN 22-1 Submarine Duo preview -----
   // the giant squid is right behind the little sub; Bo's claw grabs a barrel and throws it: BOOM

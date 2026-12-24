@@ -107,7 +107,7 @@ definePreview('Haunted Mansion', {
 
 /* ----- BEGIN 13-4 Broomstick Race ----- */
 // Pictures for the previews of Worlds 13 to 15: anything painted once and copied, and a level's own backdrop at card size
-const pw13Pics = {};
+const pw13Pics = wipeable({});
 function pw13Pic(key, w, h, ox, oy, fn, k = 2) { let cv = pw13Pics[key]; if (!cv) { cv = pw13Pics[key] = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); const c = cv.getContext('2d'); c.scale(k, k); c.translate(ox, oy); fn(c); } return cv; }
 // put a painted picture at x, y (its own 0,0 there), turned by a and scaled by s
 function pw13Put(v, key, w, h, ox, oy, x, y, a, fn, s = 1) { const ctx = v.ctx; ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (s !== 1) ctx.scale(s, s); ctx.drawImage(pw13Pic(key, w, h, ox, oy, fn), -ox, -oy, w, h); ctx.restore(); }

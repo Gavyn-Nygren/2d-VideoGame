@@ -99,6 +99,7 @@ function updateParticles(dt) {
 }
 // one soft round puff per colour, painted once
 const _softs = new Map();
+LOST.push(() => _softs.clear());
 function softPuff(col) {
   let s = _softs.get(col); if (s) return s;
   if (_softs.size > 60) _softs.clear();

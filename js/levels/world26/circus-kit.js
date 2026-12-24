@@ -215,7 +215,7 @@ const CIRCUS = (() => {
   // inside the big top: striped canvas walls fading into the dark peak, spotlights, the ring and the crowd
   // the tent's canvas, seat tiers and valance never change, so they are drawn once into pictures; the seated crowd is
   // two pictures (every other person) that bob in turn when the crowd cheers
-  let _bt = { sc: 0 };
+  let _bt = { sc: 0 }; LOST.push(() => { _bt = { sc: 0 }; });
   const bigTopLayers = () => {
     const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
     if (_bt.sc === sc) return _bt;
@@ -313,7 +313,7 @@ const CIRCUS = (() => {
   // a striped circus tent (bottom middle at x, y): shaded cone roof, scalloped valance, striped wall with its right
   // side in shade, an open doorway with tied-back flaps, a soft ground shadow and a waving pennant
   // a tent: its body is drawn once per size and colours into a picture (it never changes); the pennant waves live
-  const tentPics = {};
+  const tentPics = wipeable({});
   // copy a picture drawn at the screen's scale onto whole device pixels (a scaled copy is several times slower on a
   // CPU-drawn canvas); falls back to a plain scaled copy under a rotation
   K.blit = (pic, x, y, w, h) => {
@@ -389,7 +389,7 @@ const CIRCUS = (() => {
      Still art is painted once into a picture at the screen's scale (K.pic, keyed) and copied onto whole pixels.
      Ground strips repeat every `w` px (everything on them is placed with hash() and wrapped round the tile's ends),
      so a scrolling road is a couple of picture copies a frame (K.strip). */
-  const pics = {};
+  const pics = wipeable({});
   K.scale = () => Pictures.scale();
   K.pic = (key, w, h, paint) => {
     const sc = K.scale(), k = key + '|' + sc;
