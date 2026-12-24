@@ -14,7 +14,7 @@
      0 The Lower Floors   searchlights, guards who come to the window (SOL, GUARDS, LIGHTS)
      1 The Aquarium       a shark behind the glass rams the spot it aims at: get away from there (shark()). Then the tank bursts:
                           both hold on (burst())
-     2 The Neon Sign      swings across O and R, then the E comes off: both on it, it swings out over the city (sign())
+     2 The Neon Sign      three swings past the O and the R, then the E comes off: both on it, it swings out over the city (sign())
      3 Midnight           over the face of the clock while it strikes twelve: every stroke throws off who is not clamped (bong())
      4 The Express        the window cleaners' cradle, its counterweight cut: up the last fifty floors with the helicopter beside
                           it. The cradle slides to the side where the two stand (ride(), RIDE)

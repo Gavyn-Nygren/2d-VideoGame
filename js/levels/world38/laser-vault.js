@@ -176,7 +176,7 @@
     st.eye = st.L.eye ? { on: false, down: 0, n: 0, hold: 0, ph: 'rest', t: 0, tgt: 1, x: 1600, y: CH + 90, tx: 1600, ty: 30, hurt: 0, dead: 0, blink: 0, miss: 0, wT: S.eyeWind } : null;
     place(st, false);
     K.fx(st);
-    K.actLabels(['mirror', 'grab'], 'grab'); st.irisIn = 0; st.irisOut = 1;
+    K.actLabels(['mirror', 'grab'], 'grab'); st.irisIn = 0; st.irisOut = k ? 1 : 0;
     if (k === 0) st.radioDue = 0.5;
   }
   function place(st, atCp) {

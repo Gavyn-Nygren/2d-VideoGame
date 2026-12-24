@@ -119,8 +119,13 @@ const SPY = (() => {
     spyboat: 'Boathouse, now. The seaplane is waiting past the breakwater.',
     last: 'Mission complete. The Sunrise Diamond is going home.',
   };
-  K.control = (st, txt, life) => { st.radio = { text: txt, t: 0, life: life || Math.max(4.5, txt.length * 0.045 + 2.6) }; Sfx.play('spyRadio'); };
-  K.tickControl = (st, dt) => { if (st.radio && (st.radio.t += dt) > st.radio.life) st.radio = null; };
+  K.control = (st, txt, life) => { st.radio = { text: txt, t: 0, life: life || Math.max(4.5, txt.length * 0.045 + 2.6) }; };
+  // (the name of a new part comes up in the same place: a call waits until it has gone, one that is on already makes room below it)
+  K.tickControl = (st, dt) => {
+    const r = st.radio; if (!r) return; const name = !!(HUD.title && HUD.title.box);
+    r.low = (r.low || 0) + ((name ? 1 : 0) - (r.low || 0)) * Math.min(1, dt * 9); if (HUD.title && !r.t) return; if (!r.t) Sfx.play('spyRadio');
+    if ((r.t += dt) > r.life) st.radio = null;
+  };
   K.radioIcon = (x, y, s, t) => {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
     ctx.fillStyle = COL.brass; rr(-5, -3, 10, 12, 2); ctx.fill();
@@ -139,7 +144,7 @@ const SPY = (() => {
     const big = hudBig(), z = big ? 1.25 : 1, fs = 14 * z;
     const n = Math.min(r.text.length, Math.floor(r.t * 34)), shown = r.text.slice(0, n);
     ctx.font = FONT(fs);
-    const w = Math.min(W - 40, ctx.measureText(r.text).width + 74 * z), h = 40 * z, x = W / 2 - w / 2, y = top || (big ? 98 : 84);
+    const w = Math.min(W - 40, ctx.measureText(r.text).width + 74 * z), h = 40 * z, x = W / 2 - w / 2, y = (top || (big ? 98 : 84)) + 104 * (r.low || 0);
     ctx.globalAlpha = clamp((r.life - r.t) / 0.4, 0, 1) * clamp(r.t / 0.2, 0, 1);
     ctx.fillStyle = PANEL; rr(x, y, w, h, 12 * z); ctx.fill();
     ctx.strokeStyle = COL.green; ctx.lineWidth = 2; rr(x, y, w, h, 12 * z); ctx.stroke();

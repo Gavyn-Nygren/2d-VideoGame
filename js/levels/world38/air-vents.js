@@ -259,7 +259,7 @@
   function room(st, def, k) {
     st.k = k; st.L = build(k);
     st.lightId = 0; st.hackId = 1;
-    st.rc = { bad: 0 }; st.gold = false; st.cp = null; st.cpN = 0; st.cpTries = 0; st.pl = null; st.shut = 0; st.open = 1; st.segStart = G.time; st.state = 'go'; st.endT = 0;
+    st.rc = { bad: 0 }; st.gold = false; st.cp = null; st.cpN = 0; st.cpTries = 0; st.pl = null; st.shut = 0; st.open = k ? 1 : 0; st.segStart = G.time; st.state = 'go'; st.endT = 0;
     st.got = st.L.reels.map(() => false);
     for (const p of st.L.panels) p.seq = Array.from({ length: p.n }, () => 'lrud'[Math.floor(Math.random() * 4)]);
     place(st, false);
