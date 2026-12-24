@@ -176,7 +176,7 @@ SPY.vaultView = g => {
     const E = st.eye, x = E.x, y = FY - E.y; V.rail(652, 1230, TOP - 5);
     if (E.dead > 0) { V.trolley(x, TOP + 4); if (E.dead < 3) { ctx.strokeStyle = '#1c2126'; ctx.lineCap = 'round'; ctx.lineWidth = 4; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + s * 9, TOP + 12); ctx.quadraticCurveTo(x + s * 20, TOP + 36, x + s * 9 + Math.sin(t * 5 + s) * 6, TOP + 58); ctx.stroke(); } if (Math.random() < 0.3) A.fx(st, x + 9, TOP + 58, (X, Y) => FX.sparks(X, Y, 3, '#ffd08a')); } return; }
     for (let q = y - 56; q > TOP - 8; q -= 13) V.link(x, q); V.trolley(x, TOP + 4); // the chain it hangs on
-    const a = Math.atan2(FY - E.ty - y, E.tx - x), tg = st.ag[E.tgt], wind = E.ph === 'wind' ? clamp(E.t / S.eyeWind, 0, 1) : E.ph === 'fire' ? 1 : 0, sh = (wind * 2 + E.hurt * 7) * (reduceMotion ? 0.2 : 1), la = E.ph === 'rest' ? Math.atan2(FY - 34 - y, tg.x - x) : a;
+    const a = Math.atan2(FY - E.ty - y, E.tx - x), tg = st.ag[E.tgt], wind = E.ph === 'wind' ? clamp(E.t / E.wT, 0, 1) : E.ph === 'fire' ? 1 : 0, sh = (wind * 2 + E.hurt * 7) * (reduceMotion ? 0.2 : 1), la = E.ph === 'rest' ? Math.atan2(FY - 34 - y, tg.x - x) : a;
     if (wind > 0) A.shine(x, y, 70 + 50 * wind, 0.6 * wind, '#ff6a48'); Lumen.lamp(x + Math.cos(la) * 30, y + Math.sin(la) * 30, 120 + 70 * wind, '#ff4a34', 0.7 + 0.4 * wind);
     ctx.save(); ctx.translate(x + Math.sin(t * 71) * sh, y + Math.cos(t * 57) * sh); V.eye(E.n, 0, 0); ctx.save(); circle(0, 0, 24.5); ctx.clip(); V.iris(Math.cos(la) * 7, Math.sin(la) * 7); ctx.restore();
     const r = st.L.rcv[3], c = Math.max(E.n >= 3 ? 0.2 + 0.52 * r.lid : 0.16 + 0.12 * wind, E.blink > 0 ? Math.sin(E.blink * Math.PI) : 0, E.hurt > 0.3 ? 0.9 : 0); ctx.save(); circle(0, 0, 25.4); ctx.clip(); for (const s of [-1, 1]) { ctx.save(); ctx.scale(1, s); V.eyelid(0, -26 + 27 * c); ctx.restore(); } ctx.restore();
@@ -185,7 +185,7 @@ SPY.vaultView = g => {
   }
   // the thin line that follows somebody, then stands still: get out of it, or get the mirror up
   function aim(st, t) {
-    const E = st.eye; if (E.ph !== 'wind') return; const x = E.tx, y = FY - E.ty, u = clamp(E.t / S.eyeWind, 0, 1), lock = E.locked, col = lock ? '#fff6ee' : '#ff9a86', r = lock ? 16 : 46 - 28 * u;
+    const E = st.eye; if (E.ph !== 'wind') return; const x = E.tx, y = FY - E.ty, u = clamp(E.t / E.wT, 0, 1), lock = E.locked, col = lock ? '#fff6ee' : '#ff9a86', r = lock ? 16 : 46 - 28 * u;
     ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = lock ? 2.4 : 1.3; ctx.globalAlpha = lock ? 0.95 : 0.4 + 0.5 * u; if (!lock) { ctx.setLineDash([5, 7]); ctx.lineDashOffset = -t * 90; } ctx.beginPath(); ctx.moveTo(E.x, FY - E.y); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.translate(x, y); ctx.rotate(lock ? 0 : t * 2.4); ctx.lineWidth = 3; circle(0, 0, r); ctx.stroke(); for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(r - 7, 0); ctx.lineTo(r + 7, 0); ctx.stroke(); } ctx.restore();
   }
 

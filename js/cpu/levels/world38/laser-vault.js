@@ -17,6 +17,7 @@
        person mirror holds the wrong one. It never does the person's job. */
   const M = () => MODES.spyvault;
   cpuBrain('spyvault', {
+    noIdleStop: true, // (while it holds the mirror or the lever, a person may have nothing to press)
     reset(s) { s.commit = false; s.chk = 0; s.ok = false; s.tapT = 0; s.openT = 0; s.sayT = 0; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;

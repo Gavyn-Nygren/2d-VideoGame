@@ -173,7 +173,7 @@
     st.rc = { zaps: 0 }; st.gold = false; st.cp = null; st.coin = null; st.dark = 0; st.wave = null; st.runCp = 0; st.slow = 0; st.segStart = G.time; st.state = 'go'; st.endT = 0;
     st.got = st.L.cases.map(() => false);
     st.dia = st.L.dia ? { open: 0, up: 0, swap: 0, lift: 0, swapped: false, cat: 0 } : null;
-    st.eye = st.L.eye ? { on: false, down: 0, n: 0, hold: 0, ph: 'rest', t: 0, tgt: 1, x: 1600, y: CH + 90, tx: 1600, ty: 30, hurt: 0, dead: 0, blink: 0 } : null;
+    st.eye = st.L.eye ? { on: false, down: 0, n: 0, hold: 0, ph: 'rest', t: 0, tgt: 1, x: 1600, y: CH + 90, tx: 1600, ty: 30, hurt: 0, dead: 0, blink: 0, miss: 0, wT: S.eyeWind } : null;
     place(st, false);
     K.fx(st);
     K.actLabels(['mirror', 'grab'], 'grab'); st.irisIn = 0; st.irisOut = 1;
@@ -190,6 +190,7 @@
       for (const g of L.grids) { g.latched = false; g.off = false; }
       for (const w of L.wm) w.n = 0;
       for (const e of L.em) e.dead = false;
+      for (const b of L.btns) b.done = false;
     } else {
       // things past the checkpoint reset; things before it stay done
       for (const c of L.curt) if (c.x0 > st.cp.x) c.off = false;
@@ -197,6 +198,7 @@
       for (const g of L.grids) if (g.xa > st.cp.x) { g.latched = false; g.off = false; }
       for (const w of L.wm) if (w.x > st.cp.x && !w.fixed) w.n = 0;
       for (const e of L.em) if (e.x > st.cp.x) e.dead = false;
+      for (const b of L.btns) if (b.x > st.cp.x) b.done = false; // (its door shut again: it must be pressed again)
     }
     if (st.dia && !st.dia.swapped) { st.dia.swap = 0; st.dia.lift = 0; }
     if (st.eye && !st.eye.dead) Object.assign(st.eye, { hold: 0, ph: 'rest', t: 0, tgt: 1 });
@@ -559,21 +561,23 @@
     for (const r of L.rcv) if (r.lid != null) { const open = bo.lever && r.id === E.n; r.lid = clamp(r.lid + (open ? -dt * 5 : dt * 4), 0, 1); if (r.eye) { r.x = E.x; r.y = E.y; } }
     e.x = E.x; e.y = E.y; e.on = false;
     if (E.ph === 'in') return;
-    const k = (st.gold ? 1.25 : 1) * (E.n >= 3 ? 1.1 : 1 - E.n * 0.07); E.t += dt;
-    if (E.ph === 'rest') { if (E.t > S.eyeRest) { E.ph = 'wind'; E.t = 0; E.tgt = 1 - E.tgt; Sfx.play('spyvaultEyeWind'); } }
+    const k = (st.gold ? 1.25 : 1) * (E.n >= 3 ? 1.1 : 1 - E.n * 0.07), kind = clamp((E.miss || 0) - 2, 0, 4) / 4; E.t += dt; E.wT = S.eyeWind * k * (1 + kind * 0.5);
+    // (after three shots at Pip that lit nothing the Eye gets slower, and waits a while for the mirror under its lens)
+    const wait = kind > 0 && E.tgt === 1 && E.t < 5 && !(pl.mirror && Math.abs(pl.x - (E.n < 3 ? q.lens[E.n][0] : 1600)) < 24);
+    if (E.ph === 'rest') { if (E.t > S.eyeRest && !wait) { E.ph = 'wind'; E.t = 0; E.tgt = 1 - E.tgt; Sfx.play('spyvaultEyeWind'); } }
     else if (E.ph === 'wind') {
-      if (E.t < S.eyeWind * k - S.eyeLock) { E.tx = tg.x; E.ty = 34; } else if (!E.locked) { E.locked = true; Sfx.play('spyvaultEyeLock'); }
-      if (E.t > S.eyeWind * k) { E.ph = 'fire'; E.t = 0; E.locked = false; Sfx.play('spyvaultEyeFire'); Lens.kick(0, 6); Lens.punch(0.03); }
-    } else if (E.ph === 'fire') { e.on = true; if (E.t > S.eyeFire * (E.n >= 3 ? 1.6 : 1)) { E.ph = 'rest'; E.t = 0; E.blink = 1; } }
+      if (E.t < E.wT - S.eyeLock) { E.tx = tg.x; E.ty = 34; } else if (!E.locked) { E.locked = true; Sfx.play('spyvaultEyeLock'); }
+      if (E.t > E.wT) { E.ph = 'fire'; E.lit = false; E.t = 0; E.locked = false; Sfx.play('spyvaultEyeFire'); Lens.kick(0, 6); Lens.punch(0.03); }
+    } else if (E.ph === 'fire') { e.on = true; if (E.t > S.eyeFire * (E.n >= 3 ? 1.6 : 1)) { E.ph = 'rest'; E.t = 0; E.blink = 1; if (E.tgt === 0 && !E.lit) E.miss = (E.miss || 0) + 1; } }
     e.ang = Math.atan2(E.ty - E.y, E.tx - E.x);
     // the beam in the lens
     if (st.tr.lit.has(E.n)) {
-      E.hold += dt; const r = L.rcv[E.n]; if (Math.random() < 0.5) A().fx(st, r.x, FY - r.y, (X, Y) => FX.sparks(X, Y, 2, r.eye ? '#ffd36b' : '#8fffbf'));
+      E.hold += dt; E.lit = true; const r = L.rcv[E.n]; if (Math.random() < 0.5) A().fx(st, r.x, FY - r.y, (X, Y) => FX.sparks(X, Y, 2, r.eye ? '#ffd36b' : '#8fffbf'));
       if (E.hold >= (E.n >= 3 ? S.lensT * 1.7 : S.lensT)) lensDone(st, r);
-    } else E.hold = Math.max(0, E.hold - dt * 0.2);
+    } // (what a lens has caught stays in it, so short looks add up)
   }
   function lensDone(st, r) {
-    const E = st.eye; E.n++; E.hold = 0; E.hurt = 1; E.ph = 'rest'; E.t = -0.5; E.tgt = 0; st.L.em[st.L.eye.em].on = false; Lens.punch(0.08); hitStop(0.06); Lumen.flash('#ffe9b0', 0.4); st.stats.lit++;
+    const E = st.eye; E.n++; E.hold = 0; E.miss = 0; E.hurt = 1; E.ph = 'rest'; E.t = -0.5; E.tgt = 0; st.L.em[st.L.eye.em].on = false; Lens.punch(0.08); hitStop(0.06); Lumen.flash('#ffe9b0', 0.4); st.stats.lit++;
     A().fx(st, r.x, FY - r.y, (X, Y) => { FX.ring(X, Y, 90, '#8fffbf', 7); FX.sparks(X, Y, 24, '#c9ffe0'); });
     if (E.n < 4) { Sfx.play('spyvaultCageOpen'); Sfx.play('spyvaultPetal'); return; }
     // the Eye bursts
@@ -696,7 +700,8 @@
     for (let t = 0; t <= dur + delay; t += 0.025) {
       const x = t < delay ? a.x : a.x + dir * Math.min(Math.abs(x1 - a.x) + 10, (t - delay) * v);
       const h = pose === 'duck' ? S.hDuck : S.hStand;
-      const b = { x0: x - S.hw - 7, x1: x + S.hw + 7, y0: 0, y1: h + 5, id: a.id };
+      // a little room round the body, but not where it stands already: right beside a beam it could never leave
+      const m = 7 * clamp((t - delay) / 0.12, 0, 1), b = { x0: x - S.hw - m, x1: x + S.hw + m, y0: 0, y1: h + 5, id: a.id };
       const boxes = st.ag.map(q => q.id === a.id ? b : Object.assign(boxOf(st, q), { id: q.id }));
       const tr = traceAt(st, st.T + t, boxes);
       if (tr.hits.some(hh => hh.id === a.id)) return false;
@@ -749,13 +754,13 @@
           if (!P.mirror && a.mirror && !safeToLower(st, a)) P.mirror = true;
         }
       } else if (s.t === 'eye') {
-        const E = st.eye, q = st.L.eye, n = Math.min(E.n, 3), hot = E.on && !E.dead && E.tgt === a.id && (E.ph === 'fire' || E.ph === 'wind' && E.t > S.eyeWind * 0.45);
+        const E = st.eye, q = st.L.eye, n = Math.min(E.n, 3), hot = E.on && !E.dead && E.tgt === a.id && (E.ph === 'fire' || E.ph === 'wind' && E.t > E.wT * 0.45);
         if (E.dead > 0 || !E.on) { P.to = E.dead > 0 ? st.L.dia.ped + (isRun ? 26 : -26) : q.x0 + (isRun ? 120 : 60); P.why = 'go'; }
         else if (isRun) {
           P.to = q.lever[n]; P.spot = P.to; P.why = 'lever'; if (Math.abs(a.x - P.to) < 14) P.act = true;
-          if (hot && Math.abs(a.x - E.tx) < 40) { P.why = 'dodge'; P.act = false; const d = a.x > q.x1 - 70 ? -1 : a.x < q.x0 + 70 ? 1 : Math.sign(a.x - E.tx) || (E.x > a.x ? -1 : 1); P.to = clamp(E.tx + d * 74, q.x0 + 8, q.x1 - 8); P.dodge = E.ph === 'fire' || E.t > S.eyeWind * (st.gold ? 1.25 : 1) * (n >= 3 ? 1.1 : 1 - n * 0.07) - S.eyeLock; if (!P.dodge) { P.to = q.lever[n]; P.act = Math.abs(a.x - P.to) < 14; } }
+          if (hot && Math.abs(a.x - E.tx) < 40) { P.why = 'dodge'; P.act = false; const d = a.x > q.x1 - 70 ? -1 : a.x < q.x0 + 70 ? 1 : Math.sign(a.x - E.tx) || (E.x > a.x ? -1 : 1); P.to = clamp(E.tx + d * 74, q.x0 + 8, q.x1 - 8); P.dodge = E.ph === 'fire' || E.t > E.wT - S.eyeLock; if (!P.dodge) { P.to = q.lever[n]; P.act = Math.abs(a.x - P.to) < 14; } }
           else if (E.ph === 'fire' && E.tgt === 1 && (E.tx - a.x) * (P.to - a.x) > 0 && Math.abs(P.to - a.x) > Math.abs(E.tx - a.x) - 30) { P.to = a.x; P.why = 'dodge'; }
-        } else { P.to = n < 3 ? q.lens[n][0] : 1600; P.spot = P.to; P.why = 'aim'; P.target = n; if (hot || Math.abs(a.x - P.to) < 8 || a.mirror && E.ph === 'fire') { P.mirror = true; P.tilt = 2; } }
+        } else { P.to = n < 3 ? q.lens[n][0] : 1600; P.spot = P.to; P.why = 'aim'; P.target = n; a.at = Math.abs(a.x - P.to) < (a.at ? 16 : 8); if (hot || a.at || a.mirror && E.ph === 'fire') { P.mirror = true; P.tilt = 2; } }
       } else if (s.t === 'swap') {
         P.to = st.L.dia.ped + (isRun ? 24 : -24); P.why = 'swap'; if (Math.abs(a.x - P.to) < 14) { P.act = true; P.mirror = false; }
       } else if (s.t === 'run') {

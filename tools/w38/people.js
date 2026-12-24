@@ -40,7 +40,7 @@ function setUp() {
   // how far the pair has come, in one number
   const prog = st => {
     if (st.mode === 'spyclimb') return st.state === 'ride' ? 2e4 + st.cr.d : st.state === 'fly' ? 4e4 + st.ft * 100 : st.state === 'cut' ? 5e4 + st.cut * 1000 : st.state === 'in' ? 6e4 + st.endT * 100 : Math.min(st.ag[0].h, st.ag[1].h) + (st.sg ? 200 + (st.sg.t || 0) * 30 : 0) + (st.bg ? st.bg.n * 20 : 0);
-    if (st.mode === 'spyvault') return st.state === 'run' ? 9e5 + Math.min(st.ag[0].x, st.ag[1].x) : st.state === 'leap' || st.state === 'end' ? 1e6 + st.endT * 100 : st.k * 1e5 + (st.ag[0].step + st.ag[1].step) * 1000 + (st.eye ? st.eye.n * 300 + st.eye.dead * 100 : 0) + Math.min(st.ag[0].x, st.ag[1].x) / 10;
+    if (st.mode === 'spyvault') return st.state === 'run' ? 9e5 + Math.min(st.ag[0].x, st.ag[1].x) : st.state === 'leap' ? 1e6 + st.endT * 100 : st.k * 1e5 + (st.ag[0].step + st.ag[1].step) * 1000 + (st.eye ? st.eye.n * 300 + st.eye.dead * 100 : 0) + Math.min(st.ag[0].x, st.ag[1].x) / 10;
     if (st.mode === 'spyvents') return st.pl ? 9e5 + st.pl.y : st.state === 'splash' ? 1e6 + st.endT * 100 : st.k * 1e5 + (st.ag[0].step + st.ag[1].step) * 1000 + (st.hack ? st.hack.i * 60 : 0);
     const s = st.sub, eyes = s ? (s.st === 'dead' ? 5000 : s.ph * 1000 + (3 - (s.eye[s.hot] || 0)) * 200 + (s.st === 'mouth' ? 3200 + (5 - s.mhp) * 200 : 0)) : 0; return (st.dawn ? 2e5 : 0) + (s ? 11e4 : st.d) + eyes + (st.dawn ? st.d : 0) + (st.plane && st.plane.t ? st.plane.t * 100 : 0);
   };
@@ -53,7 +53,7 @@ function setUp() {
       this.style = style === 'mix' ? ALL[Math.floor(R() * ALL.length)] : style; this.change = rnd(8, 20); this.next = rnd(1, 4); this.pause = 0; this.idle = 1; this.free = true; this.spell = rnd(2, 7); this.best = -1e9; this.bestT = 0; this.comply = 0; this.asked = 0; this.heldT = 0; this.q = []; this.lagT = rnd(0.12, 0.28); this.hist = [];
     }
     keys(st, dt) {
-      const p = G.players[this.id], o = G.players[1 - this.id], brain = CPU.brains[this.mode], info = Object.assign(cpuInfo(p), { partnerCpu: false }); this.t += dt; if (G.introT > 0) return {};
+      const p = G.players[this.id], o = G.players[1 - this.id], brain = CPU.brains[this.mode], info = Object.assign(cpuInfo(p), { partnerCpu: false }); this.t += dt; if (G.introT > 0) return {}; if (!this.on || this.room !== G.room) { this.on = true; this.room = G.room; if (brain.reset) brain.reset(this.S, p, info); }
       if (st.waiting) { this.brk = (this.brk || 0) + dt; return this.brk > 2 && this.name !== 'away' || this.brk > 9 ? { act: true } : {}; } this.brk = 0; // ("take a break": it presses something and goes on)
       const want = brain.think(this.S, p, o, dt, info) || {}; if (this.t < this.look) return {};
       if (this.name === 'mix' && (this.change -= dt) <= 0) { this.style = ALL[Math.floor(R() * ALL.length)]; this.change = rnd(8, 20); this.wild = null; this.next = 1; this.free = true; this.spell = 3; }
