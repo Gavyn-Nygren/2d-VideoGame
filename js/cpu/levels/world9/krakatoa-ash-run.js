@@ -72,7 +72,8 @@
       if (to(out, g.x0 - (ready ? Math.max(70, g.x0 - oh.x + 40) : 70) - h.x, 12)) { face(1); if (ready) { out.act = h.face > 0; return out; } return bugs(S, h, out) || out; } return out;
     }
     if (m) { face(1); out.act = true; return out; } const b = S.part < 3 && bugs(S, h, {}); if (b && !up && cpuFor(st, 'b', true, dt) < 2.4) return b; if (!b) st._for_b = 0;
-    const l = S.lava.find(l => h.x > l.x0 - 130 && h.x < l.x1 - 4 && h.y > 300); if (l) {
+    const l = S.lava.find(l => h.x > l.x0 - 260 && h.x < l.x1 - 4 && h.y > 300 && (h.x > l.x0 || oh.x > l.x0 - 250)); // (up to the lava only with Pip there too)
+    if (l) {
       const cold = (a, b2, k) => { for (let x = Math.max(a, l.x0 + 4); x < Math.min(b2, l.x1 - 4); x += 15) if (l.c[Math.floor((x - l.x0) / ASH.cell)] < k) return false; return true; }, edge = h.x < l.x0 + 4, rain = S.rains.find(r => h.x > r.x0 - 110 && h.x < r.x1 && (r.on || r.warn)); tell(st, p, info, 'rain', rain && oh.g && oh.tool < 0.4 && Math.abs(oh.x - h.x) < 200, 'Hold your leaf over us!', dt, 0.7); face(1); out.act = !cold(h.x, h.x + 260, 0.86);
       // Pip is a few steps behind and the stone under them is getting hot: turn round and cool that first
       st.nurse = h.x > l.x0 && !oh.out && oh.x < h.x - 30 && oh.x > h.x - 300 && oh.x > l.x0 - 20 && !cold(oh.x - 30, Math.min(oh.x + 70, h.x), st.nurse ? 0.92 : 0.6); if (st.nurse && oh.x >= h.x - 150) { delete out.right; face(-1); out.act = h.face < 0; return out; }
