@@ -72,8 +72,8 @@ const W9 = {
   },
   /* the smoke that has spread out flat under the sky: a strip w long that repeats, hanging down from its top edge */
   ceiling(c, w, h, pal, seed = 4) {
-    const R = Brush.rng(seed), L = []; c.fillStyle = hexOf(qMix(pal.dark, pal.ink, 0.35)); c.fillRect(0, 0, w, h * 0.3); for (let j = 0; j < 3; j++) { const n = Math.round(w / (h * [0.62, 0.5, 0.42][j])); for (let i = 0; i < n; i++) L.push([(i + R(0.1, 0.9)) * w / n, h * ([0.42, 0.28, 0.12][j] + R(-0.05, 0.08)), h * [0.2, 0.24, 0.27][j] * R(0.8, 1.2)]); }
-    for (let i = 0; i < L.length; i += 5) { const S = L.slice(i, i + 5); for (const dx of [-w, 0, w]) { const Q = S.map(([x, y, r]) => [x + dx, y, r]); if (Q.some(q => q[0] + q[2] * 2 > 0 && q[0] - q[2] * 2 < w)) QB.billow(c, Q, pal, seed + i); } }
+    const R = Brush.rng(seed), L = []; c.fillStyle = hexOf(qMix(pal.dark, pal.ink, 0.35)); c.fillRect(0, 0, w, h * 0.3); for (let j = 0; j < 3; j++) { const n = Math.round(w / (h * [0.62, 0.5, 0.42][j])); for (let i = 0; i < n; i++) L.push([(i + R(0.1, 0.9)) * w / n, h * ([0.42, 0.28, 0.12][j] + R(-0.05, 0.08)), h * [0.2, 0.24, 0.27][j] * R(0.8, 1.2)]); } { const n = Math.round(w / (h * 0.36)); for (let i = 0; i < n; i++) L.push([(i + R(0.3, 0.7)) * w / n, h * R(0.24, 0.3), h * R(0.22, 0.27)]); }
+    for (let i = 0; i < L.length; i += 5) { const S = L.slice(i, i + 5); for (const dx of [-w, 0, w]) if (S.some(q => q[0] + dx + q[2] * 2 > 0 && q[0] + dx - q[2] * 2 < w)) { c.save(); c.translate(dx, 0); QB.billow(c, S, pal, seed + i); c.restore(); } }
   },
 
   /* ---------- walls, windows, doors */
