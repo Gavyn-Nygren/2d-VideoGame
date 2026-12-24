@@ -68,8 +68,9 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           if (style === 'ahead') return { up: true, act: o.act, left: o.left && R() < 0.7, right: o.right && R() < 0.7 };
           next -= dt; if (next <= 0) { next = 0.5 + R(); wild = R() < 0.3 ? 1 : null; } return wild ? { left: o.right || !o.left, right: o.left } : o;
         }
-        if (w && style === 'ahead') {   // up the falls: always up and on to the next creeper, never holds on, never looks back; after two falls it does look, for 12 s
-          if (G.mst.falls > deaths + 1) { deaths = G.mst.falls; comply = 8 + tries; } if (comply > 0) { comply -= dt; return o; }
+        if (w && style === 'ahead') {   // up the falls: always up and on to the next creeper, never holds on, never looks back; after two falls, or when it gets no higher, it does look for a while
+          if (-w.y > best + 60) { best = -w.y; bestT = t; }
+          if (G.mst.falls > deaths + 1 || t - bestT > patience + 7) { deaths = G.mst.falls; comply = 8 + tries; bestT = t + comply; } if (comply > 0) { comply -= dt; return o; }
           const C = G.mst.C, k = w.p ? C.route.indexOf(w.p.k === 'log' ? 'logs' : w.p.k === 'pad' ? 'wheel' : w.p) : -1, n = C.route[k + 1], x = n && n.x0 !== undefined ? (n.x0 + n.x1) / 2 : null;
           if (G.mst.blast || k < 0 || x === null) return Object.assign({}, o, { act: false });
           return { up: true, jump: true, left: x < w.x - 10, right: x > w.x + 10 };
@@ -92,6 +93,8 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       };
       const B = P.CPU.brains[mode], think = B.think;
       B.think = function (s, p, o, dt, info) { return think.call(this, s, p, o, dt, Object.assign({}, info, { partnerCpu: false })); };
+      // the computer talks, as it does beside a person
+      const say = window.__say || (window.__say = window.cpuSay); window.cpuSay = (...a) => { const on = G.cpuOn; G.cpuOn = [hid !== 0, hid !== 1]; say(...a); G.cpuOn = on; };
       delete G.results[i]; P.loadLevel(i); G.introT = 0;
       const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
       while (n < steps && G.mode === 'play') {

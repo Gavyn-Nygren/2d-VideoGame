@@ -39,7 +39,7 @@
   function hops(st, p, list, x0, x1, row, wait) {
     const out = {}, cx = cpuCx(p), m = p.onMover, on = m && list.includes(m), next = list.find(q => q.x + q.w / 2 > cx + 30), aim = next ? next.x + next.w / 2 : x1 * T + 24;
     if (p.grounded && tap(p)) st.aim = aim;
-    if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, st.aim || aim, 6); return out; }
+    if (!p.grounded) { const to = st.aim || aim; out.jump = p.vy < 0; out.right = cx < to - 6; out.left = cx > to + 16; return out; }
     if (!on && cx < x0 * T - 80) { st.aim = (x0 - 1.4) * T; return go(st, p, x0 - 1.4, row, 8); }
     const edge = on ? m.x + m.w : x0 * T; if (wait && !on) { cpuSteer(out, p, x0 * T - 44, 6); return out; }
     out.right = true; if (p.x + p.w > edge - 9) out.jump = tap(p); else if (inWay(p, 1)) { st.aim = cpuCx(other(p)) + 40; out.jump = tap(p); } return out;
@@ -65,15 +65,17 @@
       else if (N(o) > 85.2) out = go(st, p, 82.6, 23, 6);
       else { const up = onPl(o, hi) ? false : onPl(o, lo) ? true : st.up === undefined ? p.id === 0 : st.up; st.up = up; if (cpuFor(st, 'c', onPl(p, up ? hi : lo), dt) > 1) cpuSay(p, up ? 'You take the low one!' : 'You take the high one!', 2); out = hold(st, p, up ? hi : lo); }
     } else out = go(st, p, N(o) > 98.4 ? 99 : 101, 23, 8);   // (the first one goes on far enough to leave room)
-    if (out && out.jump && jumpy(p) && p.grounded) out.jump = false;
-    return out;
+    return out && out.jump && jumpy(p) && p.grounded ? {} : out;   // (it would still be in the air when the idol looks)
   }
 
   function slabs(st, p, o, dt, info, back) {
     const M = G.mst, i = back < 117 ? 0 : 1, near = plate('d', [100, 119][i]), far = plate('d', [119, 139][i]), x0 = [102, 122][i], x1 = [117, 138][i], over = q => q.alive && N(q) > x1 && feet(q) < 24.5 * T, list = M.slab.slice(i * 3, i * 3 + 3), me = over(p), them = over(o);
     if (me && !them) { if (onPl(p, far)) cpuSay(p, 'It’s still. Come over!', 2); return hold(st, p, far); }
     const b = M.blade && M.blade[i], calm = M.held || (b && b.a < -0.55 && b.v < 0);
-    if (them || goes(st, p, o, near, dt, info) || p.onMover) { if (p.grounded && !p.onMover && !calm && N(p) > x0 - 3) { st.cw = (st.cw || 0) + dt; if (st.cw < 6) return hops(st, p, list, x0, x1, 23, true); } else st.cw = 0; return hops(st, p, list, x0, x1, 23); }
+    if (them || goes(st, p, o, near, dt, info) || p.onMover || (!p.grounded && N(p) > x0 + 0.2)) {   // (in the air between two slabs it goes on, too)
+      if (p.grounded && !p.onMover && !calm && N(p) > x0 - 3) { st.cw = (st.cw || 0) + dt; if (st.cw < 6) return hops(st, p, list, x0, x1, 23, true); } else st.cw = 0;
+      return hops(st, p, list, x0, x1, 23);
+    }
     if (onPl(p, near)) cpuSay(p, 'Go! I’ll hold it still.', 2.4);
     return hold(st, p, near);
   }
@@ -120,12 +122,14 @@
   }
   function climbTo(st, p, x) { const out = {}; if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, x * T, 6); return out; } cpuSteer(out, p, x * T, 6); if (Math.abs(cpuCx(p) - x * T) < 14) out.jump = tap(p); return out; }
 
+  // it lets go to stop, as a person does. Pushing back stops it no sooner and turns its face round for a moment every time
+  const letGo = (p, out) => { if (p.grounded && !p.onMover) { if (out.left && p.vx > 30) out.left = false; if (out.right && p.vx < -30) out.right = false; } return out; };
   cpuBrain('temple', {
-    think(st, p, o, dt, info) {
-      if (!p.alive) return {};
+    think(st, p, o, dt, info) { return p.alive ? letGo(p, this.play(st, p, o, dt, info) || {}) : {}; },
+    play(st, p, o, dt, info) {
       const M = G.mst, x = N(p), ox = o.alive ? N(o) : st.ox || x, back = Math.min(x, ox); st.ox = ox;
       if (M.chase !== 'sleep') { if (x < 153.4) return { right: true, jump: p.onMover && x > 152 ? tap(p) : p.vy < 0 }; return roof(st, p, o, dt, info) || {}; }
-      if (M.trap !== 'set') return well(st, p, o, dt, info) || {};
+      if (M.trap !== 'set') return well(st, p, o, dt, info);
       if (x < 16.3) return hops(st, p, M.lily, 9, 16, 23);
       if (back <= 37.3) return x > 37.3 && ox < 16 ? hold(st, p, plate('a', 42)) : pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 29, far: 42, wait: 35, past: 37.3 });
       if (back <= 98.4) return eyes(st, p, o, dt, info, back) || go(st, p, 52, 23, 8);
