@@ -61,48 +61,9 @@ const ICE_FROZEN = {
 };
 const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 13.4, 13.3, 1], ['cave', 17.6, 14.2, 0.98], ['bones', 27, 13, 0.7], ['junk', 3.6, 14.4, 1]], [['junk', 3.1, 10.8, 0.86], ['bones', 28, 11.4, 0.9], ['cave', 26, 11.3, 0.7]]];
 
-/* ---------- the picture of a cave ---------- */
-const ICE_UP = [300, 480, 480, 480], ICE_DOWN = 560;
+/* ---------- what is solid in a cave ---------- */
 function iceCaveSolid(k) { // (the walls, gate frames and way out are drawn on their own)
   const D = ICE_ROOMS[k], m = D.map; return (i, j) => { if (j < 0) return k > 0; if (j >= m.length) return true; const ch = m[j][clamp(i, 0, D.w - 1)]; if (i < 0 && !k) return j > 5; if (k === 0 && j < 6) return false; return ch === '%' || ch === 'n'; };
-}
-LOST.push(() => { iceCavePic.keep = []; });
-function iceCavePic(k) {
-  const L = iceCavePic.keep || (iceCavePic.keep = []), sharp = Math.min(2.2, Math.max(1, canvas.width / W)); let q = L.find(v => v.k === k && v.sharp === sharp); if (q) return q;
-  const D = ICE_ROOMS[k], m = k ? 0 : 240, w = D.w * T + m, h = ICE_UP[k] + D.h * T + ICE_DOWN, cv = L.length > 1 ? L.shift().cv : document.createElement('canvas'); cv.width = Math.ceil(w * sharp); cv.height = Math.ceil(h * sharp);
-  const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, m * sharp, ICE_UP[k] * sharp); iceCavePaint(c, k, D);
-  // its two sides fade into the slopes that lead in and out
-  c.globalCompositeOperation = 'destination-out'; for (const [x, d] of k ? [[0, 1], [D.w * T, -1]] : [[D.w * T, -1]]) { const g = c.createLinearGradient(x, 0, x + d * 34, 0); g.addColorStop(0, '#000000'); g.addColorStop(0.2, 'rgba(0,0,0,0.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(Math.min(x, x + d * 34), -ICE_UP[k], 34, h); }
-  q = { k, sharp, cv, w, h, x: D.x * T - m, y: D.y * T - ICE_UP[k] }; L.push(q); return q;
-}
-function iceCavePaint(c, k, D) {
-  const P = ICE_PAL[k], R = Brush.rng(31 + k * 17), sol = iceCaveSolid(k), w = D.w * T, y0 = -ICE_UP[k], y1 = D.h * T + ICE_DOWN, loops = iceOutline(sol, k ? -3 : -12, k ? Math.floor(y0 / T) - 2 : 0, D.w + 3, Math.ceil(y1 / T) + 2).map(s => icePts(s, k ? 6 : 3)), path = icePath(loops), B = Brush;
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  if (k) { c.save(); c.shadowColor = B.a(P.deep, 0.6); c.shadowBlur = 26 * c.getTransform().a; c.fillStyle = P.deep; c.fill(path); c.restore(); } // (its shade on the air beside it)
-  c.save(); c.clip(path);
-  let g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, B.mix(P.body, P.deep, k ? 0.75 : 0.1)); g.addColorStop(0.45, P.body); g.addColorStop(1, P.deep); c.fillStyle = g; c.fillRect(-240, y0, w + 240, y1 - y0);
-  c.globalAlpha = k ? 0.6 : 0.42; iceFacets(c, w, y0, y1, k ? 84 : 58, { deep: P.deep, mid: P.body, lite: P.lite }, R, [], false); c.globalAlpha = 1;
-  // slanting sheets of light in the ice
-  for (let i = 0; i < 13; i++) { const x = R(-100, w), y = R(y0, D.h * T), l = R(120, 420), a = R(0.04, 0.12); c.save(); c.translate(x, y); c.rotate(0.5 + R(-0.12, 0.12)); g = c.createLinearGradient(0, 0, 0, R(24, 70)); g.addColorStop(0, B.a(P.lite, a * 1.7)); g.addColorStop(1, B.a(P.lite, 0)); c.fillStyle = g; c.fillRect(0, 0, l, 70); c.restore(); }
-  // the deep: darker away from every edge
-  { const far = document.createElement('canvas'), d = 6; far.width = Math.ceil((w + 240) / d); far.height = Math.ceil((y1 - y0) / d); const e = far.getContext('2d'); e.setTransform(1 / d, 0, 0, 1 / d, 240 / d, -y0 / d); e.fillStyle = B.a(P.deep, k ? 0.86 : 0.7); e.fillRect(-240, y0, w + 240, y1 - y0); e.globalCompositeOperation = 'destination-out'; e.lineJoin = 'round'; for (const [lw, al] of [[270, 0.16], [210, 0.2], [150, 0.26], [100, 0.34], [60, 0.45], [28, 0.5]]) { e.lineWidth = lw; e.strokeStyle = 'rgba(0,0,0,' + al + ')'; e.stroke(path); } c.imageSmoothingQuality = 'high'; c.drawImage(far, -240, y0, w + 240, y1 - y0); }
-  // what is frozen into it, seen through the ice
-  for (const [kind, x, y, s] of ICE_INSIDE[k]) if (s) { const X = x * T, Y = y * T; g = c.createRadialGradient(X, Y - 40 * s, 10, X, Y - 40 * s, 150 * s); g.addColorStop(0, B.a(P.edge, 0.5)); g.addColorStop(0.6, B.a(P.edge, 0.2)); g.addColorStop(1, B.a(P.edge, 0)); c.fillStyle = g; c.fillRect(X - 170, Y - 200, 340, 340); c.save(); c.translate(X, Y); ICE_FROZEN[kind](c, s); c.restore(); g = c.createRadialGradient(X, Y - 40 * s, 30 * s, X, Y - 40 * s, 170 * s); g.addColorStop(0, B.a(B.mix(P.body, P.edge, 0.3), 0.36)); g.addColorStop(0.7, B.a(B.mix(P.body, P.edge, 0.2), 0.3)); g.addColorStop(1, B.a(P.body, 0)); c.fillStyle = g; c.fillRect(X - 180, Y - 220, 360, 380); for (let i = 0; i < 5; i++) { const a = X + R(-110, 90) * s, b = Y - R(10, 110) * s; c.strokeStyle = B.a('#ffffff', R(0.2, 0.5)); c.lineWidth = R(1, 3); c.beginPath(); c.moveTo(a, b); c.lineTo(a + R(16, 40), b - R(16, 44)); c.stroke(); } }
-  // cracks and strings of bubbles
-  for (let i = 0; i < (k ? 30 : 12); i++) { let x = R(0, w), y = R(y0 + 100, D.h * T + 200), a = R(0, 6.3); c.strokeStyle = B.a('#ffffff', R(0.12, 0.42)); c.lineWidth = R(0.7, 1.7); c.beginPath(); c.moveTo(x, y); for (let j = 0; j < R.int(3, 7); j++) { a += R(-0.7, 0.7); x += Math.cos(a) * R(9, 26); y += Math.sin(a) * R(9, 26); c.lineTo(x, y); if (R() < 0.35) { const b = a + R.sign() * R(0.5, 1); c.lineTo(x + Math.cos(b) * 12, y + Math.sin(b) * 12); c.moveTo(x, y); } } c.stroke(); }
-  if (k) for (let i = 0; i < 26; i++) { const x = R(0, w), y = R(y0 + 200, D.h * T + 260), n = R.int(4, 11); for (let j = 0; j < n; j++) { const r = R(0.8, 3.2) * (1 - j / n * 0.5), X = x + Math.sin(j * 0.8 + i) * 4, Y = y - j * 8; c.strokeStyle = B.a('#ffffff', 0.4); c.lineWidth = 0.8; circleOn(c, X, Y, r); c.stroke(); c.fillStyle = B.a('#ffffff', 0.22); c.fill(); } }
-  if (!k) for (let i = 0; i < 30; i++) { const x = R(0, w), y = D.h * T + R(-20, 240); Brush.rock(c, x, y, R(16, 46), { mid: B.mix(P.body, P.deep, R(0, 0.5)) }, i); }
-  // a bright skin along the edge
-  for (const [lw, al, col] of [[34, 0.1, P.edge], [20, 0.18, P.edge], [10, 0.32, P.edge], [4, 0.6, P.lite]]) { c.lineWidth = lw; c.strokeStyle = B.a(col, al); c.stroke(path); }
-  c.restore();
-  // ceilings: icicles; walls: frost
-  for (const l of loops) { let run = []; const end = () => { if (run.length > 2 && k) { const x1 = run[0][0], x0 = run[run.length - 1][0], y = run[0][1], r = Math.floor(y / T); let clear = 0; while (clear < 9 && !sol(Math.floor((x0 + x1) / 2 / T), r + clear)) clear++; const at = x => { let b = run[0]; for (const p of run) if (Math.abs(p[0] - x) < Math.abs(b[0] - x)) b = p; return b[1]; }; if (x1 - x0 > 20) iceFringe(c, x0 + 6, x1 - 6, at, clear < 4 ? 13 : 34, { mid: P.edge, lite: P.lite, deep: P.deep }, R); } run = []; }; for (const p of l) { if (p[2] === 2) run.push(p); else end(); } end(); }
-  // floors: a slick band of ice, or soft snow
-  const cells = []; for (let j = 0; j < D.h; j++) for (let i = k ? 0 : -8; i < D.w; i++) if (sol(i, j) && !sol(i, j - 1) && !(j === 0)) cells.push([i, j, i < 1 && !k || D.map[j][i] === 'n']);
-  for (const [i, j, snow] of cells) { if (snow) continue; const x = i * T, y = j * T; g = c.createLinearGradient(0, y - 1, 0, y + 13); g.addColorStop(0, P.cap); g.addColorStop(0.35, P.cap2); g.addColorStop(1, B.a(P.cap2, 0)); c.fillStyle = g; c.fillRect(x - 0.4, y - 0.6, T + 0.8, 14); c.fillStyle = '#ffffff'; c.fillRect(x - 0.4, y - 0.8, T + 0.8, 1.8); const h = hash(i + k * 40, j) >>> 0; c.fillStyle = B.a('#ffffff', 0.7); for (const [dx, l] of [[h % 17, 8], [(h >>> 5) % 22, 4]]) { c.beginPath(); c.moveTo(x + dx, y + 3); c.lineTo(x + dx + l, y + 3); c.lineTo(x + dx + l - 5, y + 9); c.lineTo(x + dx - 5, y + 9); c.fill(); } }
-  for (let q = 0; q < cells.length; q++) { const [i, j, snow] = cells[q]; if (!snow || (q && cells[q - 1][2] && cells[q - 1][0] === i - 1 && cells[q - 1][1] === j)) continue; let n = 1; while (cells[q + n] && cells[q + n][2] && cells[q + n][0] === i + n && cells[q + n][1] === j) n++; iceSnowCap(c, i * T - 3, (i + n) * T + 3, j * T, R); }
-  // snow blown into the corners
-  for (const [i, j] of cells) for (const s of [-1, 1]) if (sol(i + s, j - 1) && (i + s >= 0 && i + s < D.w) && k) { const x = (i + (s > 0 ? 1 : 0)) * T, y = j * T; c.fillStyle = B.a(P.cap2, 0.9); c.beginPath(); c.moveTo(x + s * 2, y - 11); c.quadraticCurveTo(x - s * 3, y - 2, x - s * 17, y + 1); c.lineTo(x + s * 2, y + 2); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x + s * 2, y - 12); c.quadraticCurveTo(x - s * 1, y - 4, x - s * 15, y); c.lineTo(x + s * 2, y - 4); c.fill(); }
 }
 function iceSnowCap(c, x0, x1, y, R) {
   const n = Math.max(3, Math.round((x1 - x0) / 11)); for (const [col, dy, up] of [['#8fb0dc', 11, 0], ['#c4d9f2', 7.5, 1], ['#ffffff', 3.5, 2.6]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x0, y + 1); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; c.quadraticCurveTo(x - (x1 - x0) / n * 0.5, y - up - (i % 2 ? 1.4 : 0.4), x, y - up * 0.7); } for (let i = n; i > 0; i--) { const x = x0 + (x1 - x0) * i / n, w = (x1 - x0) / n; c.quadraticCurveTo(x - w * 0.5, y + dy + 4 + (hash(i, Math.round(x0)) >>> 0) % 5, x - w, y + dy * 0.6); } c.closePath(); c.fill(); }
@@ -126,8 +87,8 @@ function iceLand(k) {
   const bank = c => line(c, x => -24 - 20 * Math.sin(x * 0.0072 + k) - 11 * Math.sin(x * 0.019)), trim = c => { const a = c.x0 + (c === R.land[0] ? 0 : 26), b = c.x1 - (c === R.land[R.land.length - 1] ? 0 : 26); return bank(c).filter(p => p[0] >= a && (p[0] <= b || b >= R.x1 - 1)); };
   const inside = x => (k === 0 ? x > R.mouth - 80 : k === 3 ? x < R.mouth + 80 : true), pines = { leaf: k === 3 ? '#23506a' : '#3a7180', snow: k === 3 ? '#d8ecf8' : '#ffffff', shade: k === 3 ? '#86acd0' : '#a6c0e6', trunk: '#4a3c4c' }, gems = ['#8fe0ff', '#7fc8f4', '#ff9aa8', '#ffcb7a', '#8ff0cc', '#ffe48f'];
   const grow = [{ every: out ? 74 : 9e9, up: 0.55, box: 190, s: [80, 178], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 4, s * 0.45, gems[0], r, 4); else { c.rotate(-q.a); icePine(c, 0, 8, s, Math.round(q.x), pines); } } }, { every: out ? 210 : 96, up: 0.55, box: 90, s: [26, 74], paint(c, s, r, q) { if (inside(q.x)) iceCrystals(c, 0, 5, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 3 + r.int(0, 2)); else { Brush.rock(c, 0, 5, s * 0.6, { mid: '#7f8fb6' }, Math.round(q.x)); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(0, -s * 0.34, s * 0.24, s * 0.08, 0, 0, 6.3); c.fill(); } } }];
-  const q = L[k] = { land: Crag.make({ key: 'iceL' + k, floors: R.land.flatMap(c => cut(line(c))).map(cliff), wob: 0, step: 16, zoom: 1.05, pal: (x, y) => (R.lake && x > R.x1 - 1600 ? { col: '#3f8fc0', deep: '#0e2f66', stone: '#7cc8e4', rim: '#eafff8', top: '#e4fbff', top2: '#8fd8ee', cover: 7 } : G0), seed: 5 + k }), bank: Crag.make({ key: 'iceB' + k, floors: R.land.flatMap(c => cut(trim(c), 64)).filter(p => p.length > 2).map(cliff), wob: 4, step: 20, zoom: 1, pal: () => bankCol, grow, seed: 9 + k }) };
-  if (R.roof) q.roof = Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 30, up: -0.4, box: 90, s: [16, 62], paint(c, s, r) { iceFringe(c, -9, 10, () => 0, s * -0.9 + s * 1.8, { mid: G0.top2, lite: '#eafaff', deep: G0.deep }, r); } }, { every: 260, up: -0.4, box: 90, s: [40, 80], paint(c, s, r) { iceCrystals(c, 0, 4, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 4, 1); } }] });
+  const q = L[k] = { land: ICE_INK.slope('land', k, Crag.make({ key: 'iceL' + k, floors: R.land.flatMap(c => cut(line(c))).map(cliff), wob: 0, step: 16, zoom: 1.05, pal: (x, y) => (R.lake && x > R.x1 - 1600 ? { col: '#3f8fc0', deep: '#0e2f66', stone: '#7cc8e4', rim: '#eafff8', top: '#e4fbff', top2: '#8fd8ee', cover: 7 } : G0), seed: 5 + k })), bank: ICE_INK.slope('bank', k, Crag.make({ key: 'iceB' + k, floors: R.land.flatMap(c => cut(trim(c), 64)).filter(p => p.length > 2).map(cliff), wob: 4, step: 20, zoom: 1, pal: () => bankCol, grow, seed: 9 + k })) };
+  if (R.roof) q.roof = ICE_INK.slope('roof', k, Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 30, up: -0.4, box: 90, s: [16, 62], paint(c, s, r) { iceFringe(c, -9, 10, () => 0, s * -0.9 + s * 1.8, { mid: G0.top2, lite: '#eafaff', deep: G0.deep }, r); } }, { every: 260, up: -0.4, box: 90, s: [40, 80], paint(c, s, r) { iceCrystals(c, 0, 4, s, k === 2 ? r.pick(gems) : gems[r.int(0, 1)], r, 4, 1); } }] }));
   return q;
 }
 // the packed ice you slide on: a shining track along the slope
@@ -155,18 +116,9 @@ function iceRails(R) {
   }
 }
 function iceRideIn(k) { const V = Cam.view(), R = ICE_RIDES[k]; return !!R && R.x0 - 60 < V.x + V.w && R.x1 + 60 > V.x; }
-const iceHides = D => [D.x * T + (D.x > 6 ? 34 : -400), (D.x + D.w) * T - 34]; // (from where to where a cave's picture hides all behind it)
+const iceHides = D => [D.x * T + (D.x > 6 ? 1 : -400), (D.x + D.w) * T - 1]; // (from where to where a cave's picture hides all behind it)
 function iceOutsideCaves(fn) { // draw fn only where no cave picture is
   const V = Cam.view(); if (ICE_ROOMS.some(D => { const [a, b] = iceHides(D); return a < V.x - 9 && b > V.x + V.w + 9; })) return; ctx.save(); ctx.beginPath(); ctx.rect(V.x - 9, V.y - 9, V.w + 18, V.h + 18); for (const D of ICE_ROOMS) { const [a, b] = iceHides(D); if (b < V.x || a > V.x + V.w) continue; ctx.rect(a, V.y - 9, b - a, V.h + 18); } ctx.clip('evenodd'); fn(); ctx.restore();
-}
-// the pieces of the land in view. (Not Crag's own draw: three of them lie over each other here, so pieces with nothing in
-// them and pieces behind a cave are left out, and only what comes next on the way down is painted ahead)
-const ICE_BARE = new Set();
-function icePieces(L, R) {
-  const V = Cam.view(), CH = Crag.CH, want = Math.min(2.6, Math.max(1, canvas.width / W * (L.o.zoom || 1))), sharp = Math.ceil(want * 4) / 4, x0 = Math.floor(V.x / CH), x1 = Math.floor((V.x + V.w) / CH), y0 = Math.floor(V.y / CH), y1 = Math.floor((V.y + V.h) / CH), H2 = ICE_ROOMS.map(iceHides); let made = 0;
-  const get = (x, y, ahead) => { const id = L.id(x, y, sharp); if (ICE_BARE.has(id) || (x + 1) * CH < R.x0 - 60 || x * CH > R.x1 + (R.lake ? 900 : 60) || H2.some(([a, b]) => a <= x * CH && b >= (x + 1) * CH)) return null; const q = L.piece(x, y, sharp, ahead); if (q.steps) return null; if (q.fresh) { q.fresh = false; made++; } if (q.empty) { ICE_BARE.add(id); Crag.cache.delete(id); return null; } return q; };
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const q = get(x, y); if (q) ctx.drawImage(q.cv, x * CH - 1, y * CH - 1, CH + 2, CH + 2); }
-  if (!made && !Crag.busy()) for (let y = y0; y <= y1 + 1 && !Crag.job; y++) if (!Crag.cache.has(L.id(x1 + 1, y, sharp))) get(x1 + 1, y, true);
 }
 function iceWaterDraw(x, y, w, h, col = ['#5fc4dc', '#1f6c9c', '#0b2f66']) { // still, dark water with a lit line
   const t = G.clock, g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.a(col[0], 0.95)); g.addColorStop(0.25, Brush.a(col[1], 0.95)); g.addColorStop(1, col[2]); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y + h); for (let i = 0; i <= w; i += 10) ctx.lineTo(x + Math.min(i, w), y + Math.sin(i * 0.06 + t * 2) * 1.4 + Math.sin(i * 0.021 - t * 1.3) * 1.6); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.fill(); ctx.strokeStyle = 'rgba(235,255,255,0.85)'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i <= w; i += 10) ctx.lineTo(x + Math.min(i, w), y + Math.sin(i * 0.06 + t * 2) * 1.4 + Math.sin(i * 0.021 - t * 1.3) * 1.6); ctx.stroke(); for (let i = 0; i < w / 60; i++) { ctx.fillStyle = 'rgba(200,245,255,' + (0.14 + 0.12 * Math.sin(t * 1.4 + i)).toFixed(2) + ')'; ctx.fillRect(x + ((i * 67 + t * 6) % Math.max(1, w - 30)), y + 9 + (i * 13) % 26, 26, 2); }
@@ -229,9 +181,7 @@ function iceWayIn(st, k) { // snow that slid down behind you
   ctx.fillStyle = 'rgba(120,160,215,0.45)'; for (let i = 0; i < 12; i++) { circle(x - 34 + (i * 23) % 62, y + 14 + i * 6.4, 2 + i % 3); ctx.fill(); } ctx.restore();
 }
 function iceCaveDraw(st, k) {
-  const D = ICE_ROOMS[k], V = Cam.view(), L = G.level, t = G.clock; if (D.x * T > V.x + V.w + 60 || (D.x + D.w) * T < V.x - 60) return; const q = iceCavePic(k);
-  iceThinDraw(st, k); ctx.imageSmoothingQuality = 'low';
-  { const x0 = Math.max(q.x, V.x - 12), y0 = Math.max(q.y, V.y - 12), x1 = Math.min(q.x + q.w, V.x + V.w + 12), y1 = Math.min(q.y + q.h, V.y + V.h + 12), s = q.sharp; if (x1 > x0 && y1 > y0) ctx.drawImage(q.cv, (x0 - q.x) * s, (y0 - q.y) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0); }
+  const D = ICE_ROOMS[k], V = Cam.view(), L = G.level, t = G.clock; if (D.x * T > V.x + V.w + 60 || (D.x + D.w) * T < V.x - 60) return; iceThinDraw(st, k); ICE_INK.cave(k).draw();
   iceFrames(k); iceWayIn(st, k);
   for (let j = 0; j < D.h; j++) for (let i = 0; i < D.w; i++) { const ch = D.map[j][i], x = (D.x + i) * T, y = (D.y + j) * T; if (ch === '=') iceShelfDraw(x, y); else if (ch === 'o' || ch === 'u') icePostDraw(x, y, ch === 'u' ? 1 : 0, t); }
   for (const pl of L.plates) if (pl.x >= D.x && pl.x < D.x + D.w && pl.y >= D.y && pl.y < D.y + D.h) icePlateDraw(L, pl); for (const ch in L.sw) { const a = L.sw[ch].tiles[0]; if (a && a.x >= D.x && a.x < D.x + D.w && a.y >= D.y && a.y < D.y + D.h) iceGateDraw(L, ch); }
