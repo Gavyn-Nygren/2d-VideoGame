@@ -56,9 +56,12 @@
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
       if (S.posts[S.posts.length - 1].up < 1 && ox < BC.mill.edge + 20) return Math.abs(th + 0.12) < 0.1 ? out : push(out, th, th > -0.12 ? -1 : 1);   // wait in the air for the first post
       const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (k === 2 && th > 1.2 && x < BC.mill.edge + 60) st.under = true;   // (against the cliff there is no way over: under then)
+      // the chain is short after some climbing and does not reach the next post: up beside it and let it out again
+      if (th > -0.07 && th < 1.2 && H0.len < BC.len.chain - 14) st.out = true;
+      if (st.out) { if (H0.len > BC.len.chain - 5 || th < -2.2) st.out = false; else if (th > -0.5) return push(out, th, -1); else { out[Math.cos(th) > 0 ? 'right' : 'left'] = out.jump = true; return out; } }
       if (st.under) { if (th < -0.12 && th > -1) st.down = true; else if (th > 0.25) st.down = false; return st.down ? out : push(out, th, -1); } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
     }
-    st.under = undefined; st.down = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
+    st.under = undefined; st.down = st.out = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
     if (holds) { if (x < BC.mill.edge + 20 && ck.st === 'hook') return stand(p, BC.mill.edge + 2, 3); return stand(p, K(p) >= 1 && x < 3770 ? spot(K(p)) : x, 7); }
     const iFront = Math.abs(x - ox) < 8 ? p.id === 1 : x > ox;
     if (ck.st === 'hook' || ck.st === 'fly') {

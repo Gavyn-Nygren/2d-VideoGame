@@ -294,7 +294,7 @@ window.Person = (() => {
   function watchTrouble(p, o, dt) {
     const d = o.input.left ? -1 : o.input.right ? 1 : 0;
     if (S.walk < 0) S.walk = Math.min(0, S.walk + dt);
-    else if (d && o.grounded && !o.onMover && Math.abs(cx(o) - S.walkX) < 3) {
+    else if (d && o.grounded && !o.onMover && Math.abs(cx(o) - S.walkX) < 3 && !(G.mst && G.mst.lift && G.mst.lift.pull)) { // (in 1-4 they haul on a rope)
       S.walk += dt;
       if (S.walk > 3) {
         note(`the computer walks against something at ${where(o)}, person at ${where(p)}`);

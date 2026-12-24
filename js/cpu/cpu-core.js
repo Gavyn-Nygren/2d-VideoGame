@@ -17,6 +17,8 @@
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
+     riding(o)                     optional: true while the person only rides along and has nothing to press (the balloon
+                                   of 1-1): the computer goes on for as long as that takes
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
                                    bubblePos may return null to hide a bubble.
@@ -115,6 +117,7 @@ function cpuCall(b, name, args) {
 // the person has pressed nothing for longer than this level's idle stop (never, with brain.noIdleStop)
 function cpuPartnerAway(id, brain = cpuBrainFor(G.level && G.level.def)) {
   if (brain && brain.noIdleStop) return false;
+  if (brain && brain.riding && brain.riding(G.players[id])) return false;
   return CPU.idle[id] > ((brain && brain.idleStop) || CPU.idleStop);
 }
 // once per physics step, before anything moves
@@ -218,6 +221,14 @@ function cpuFor(st, key, cond, dt) { st['_for_' + key] = cond ? (st['_for_' + ke
 function cpuPast(st, p, out, dt) {
   const d = out.left ? -1 : out.right ? 1 : 0;
   if (cpuFor(st, 'past', p.grounded && d !== 0 && navPartnerAhead(p, d), dt) > 0.3) out.jump = !CPU.last[p.id].jump;
+  return out;
+}
+// it has pushed sideways for a second and got nowhere (somebody hops about right in front of it): jump. Wraps what cpuNav returns
+function cpuUnjam(st, p, out) {
+  if (!p.grounded) { if (st.unjam) out.jump = p.vy < 0; return out; }
+  const x = cpuCx(p), stuck = (out.left || out.right) && !out.jump && Math.abs(x - st.jamX) < 0.3;
+  st.jamT = stuck ? (st.jamT || 0) + DT : 0; st.jamX = x; st.unjam = st.jamT > 1;
+  if (st.unjam) { st.jamT = 0; out.jump = !CPU.last[p.id].jump; }
   return out;
 }
 // the partner stands on the very spot (x) this player wants to wait at: beside them is as good

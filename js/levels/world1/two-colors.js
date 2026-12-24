@@ -167,12 +167,19 @@ MODES.twocolors = {
   },
 
   // ---------- the bells
+  pit2(what) { TC.g2.forEach(([a, b], k) => { for (const [y, low] of [[21, 0], [24, 1]]) for (let x = a; x <= b; x++) this.set(x, y, what(k, low)); }); },
   swap(x0, x1) { const g = G.level.grid; for (let y = 20; y < 26; y++) for (let x = x0; x <= x1; x++) if (g[y][x] === 'o' || g[y][x] === 'u') { g[y][x] = g[y][x] === 'o' ? 'u' : 'o'; FX.ring((x + 0.5) * T, y * T + 12, 20, TC_COL[g[y][x] === 'u' ? 1 : 0][0], 2.5, 0.3); } },
   bellStep(st, dt) {
     if (st.swapT > 0) { st.swapT -= dt; if (st.swapT <= 0) this.swap(...TC.pit1); }
     TC.bells.forEach((b, i) => { st.bellCd[i] -= dt; st.bellSw[i] = Math.max(0, st.bellSw[i] - dt * 0.7); if (st.bellCd[i] > 0) return; const p = G.players.find(p => p.alive && Math.abs(this.mid(p) - b.x) < 30 && p.y < b.y + 18 && p.y + p.h > b.y - 20); if (!p) return; st.bellCd[i] = 0.55; st.bellSw[i] = 1; st.bellDir = Math.sign(p.vx) || 1; if (p.vy < 0) p.vy *= 0.4; Sfx.play('tcBell', i ? 1.12 : 1); FX.ring(b.x, b.y, 70, '#ffe9b0', 5, 0.5); FX.ring(b.x, b.y, 120, '#ffffff', 2, 0.7); FX.word('DING!', b.x, b.y - 40, '#ffe49a', 20); st.swapT = 0.13; });
-    // the great bell keeps its own time
-    const g = st.great, near = G.players.some(p => p.alive && this.mid(p) > 107 * T && this.mid(p) < 134 * T); g.on = near; g.t += dt; if (!near && g.t < g.next - 0.6) return; if (g.t >= g.next) { g.t = 0; g.hit = 1; this.swap(...TC.pit2); if (near) { Sfx.play('tcBong'); FX.ring(TC.great.x, TC.great.y, 190, '#ffe9b0', 7, 0.6); fxShake(0.08); FX.word('BONG', TC.great.x + 80, TC.great.y - 10, '#ffe49a', 26); } } g.hit = Math.max(0, (g.hit || 0) - dt * 0.6);
+    // the great bell waits for both: whoever runs ahead alone finds only their friend's stones, so nobody is left behind
+    const g = st.great, over = G.players.filter(p => p.alive && this.mid(p) > 107.6 * T);
+    if (!st.both) {
+      if (over.length < 2 || !over.some(p => p.grounded)) { if (over.length && st.lone !== over[0].id) { st.lone = over[0].id; this.pit2(() => 'uo'[st.lone]); } g.on = false; g.hit = Math.max(0, (g.hit || 0) - dt * 0.6); return; }
+      st.both = true; this.pit2((k, low) => 'ou'[(k + low) & 1]); g.t = g.next - 0.9;
+    }
+    // then it keeps its own time
+    const near = G.players.some(p => p.alive && this.mid(p) > 107 * T && this.mid(p) < 134 * T); g.on = near; g.t += dt; if (!near && g.t < g.next - 0.6) return; if (g.t >= g.next) { g.t = 0; g.hit = 1; this.swap(...TC.pit2); if (near) { Sfx.play('tcBong'); FX.ring(TC.great.x, TC.great.y, 190, '#ffe9b0', 7, 0.6); fxShake(0.08); FX.word('BONG', TC.great.x + 80, TC.great.y - 10, '#ffe49a', 26); } } g.hit = Math.max(0, (g.hit || 0) - dt * 0.6);
   },
 
   // ---------- the guardian
@@ -364,7 +371,7 @@ MODES.twocolors = {
   },
   hud() {
     const st = G.mst, ps = G.players, g = st.g; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); c.translate(-4, 0); PICKUP_ART.sunstone(c, 0); c.translate(9, 2); PICKUP_ART.moonstone(c, 0); c.restore(); }, Pickups.got, Pickups.total);
-    if (st.part === 3) { const across = q => this.mid(q) > 107.6 * T, [p, o] = ps; if (p.alive && o.alive && across(p) !== across(o)) { const w = across(p) ? o : p, r = other(w); if (w.x > 91 * T || Math.abs(this.mid(w) - 90 * T) < 60) { const b = TC.bells[across(r) ? 1 : 0]; HUD.point(b.x, b.y - 34, { id: r.id }); } } }
+    if (st.part === 3) { const across = q => this.mid(q) > 107.6 * T, [p, o] = ps; if (p.alive && o.alive && across(p) !== across(o)) { const w = across(p) ? o : p, r = other(w); if (w.x > 91 * T || Math.abs(this.mid(w) - 90 * T) < 60) { const b = TC.bells[across(r) ? 1 : 0]; HUD.point(b.x, b.y - 34, { id: r.id, text: `Ring for ${NAMES[w.id]}!` }); } } }
     if (g.mode === 'fight') for (const h of g.hands) { const p = ps[h.id]; if (!p.alive) continue; if (h.st === 'rest' && !h.m.on[h.id]) HUD.point(h.m.x + 54, h.m.y - 4, { id: h.id }); else if (h.st === 'high' || (h.st === 'lift' && h.t > 0.8)) { const [x, y] = this.gem(h.id, Math.min(1, g.lit[h.id])); HUD.point(x, y - 26, { id: h.id }); } }
     if (g.mode === 'calm' && g.t > 1.6) for (const h of g.hands) if (!h.m.on[0] && !h.m.on[1]) HUD.point(h.m.x + 66, h.m.y - 6);
   },

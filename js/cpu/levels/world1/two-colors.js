@@ -4,7 +4,7 @@
 
 (() => {
   const N = q => cpuCx(q) / T, feet = q => cpuFeet(q), far = q => N(q) > 107.7;
-  const go = (st, p, x, row, tol = 7) => cpuNav(st, p, x * T, row * T, { tol, r0: Math.max(0, Math.floor(Math.min(row, feet(p) / T)) - 6), r1: Math.min(83, Math.ceil(Math.max(row, feet(p) / T)) + 5) });
+  const go = (st, p, x, row, tol = 7) => cpuUnjam(st, p, cpuNav(st, p, x * T, row * T, { tol, r0: Math.max(0, Math.floor(Math.min(row, feet(p) / T)) - 6), r1: Math.min(83, Math.ceil(Math.max(row, feet(p) / T)) + 5) }));
   const hop = (p, out) => { if (p.grounded) out.jump = !CPU.last[p.id].jump; else out.jump = p.vy < 0; };
 
   // the painted stones over the lake: from one to the next, and wait for the other on every pillar
@@ -24,7 +24,7 @@
 
   // ---------- the bells
   const hopTo = (p, x) => { const out = {}; if (p.grounded) hop(p, out); else out.jump = p.vy < 0; cpuSteer(out, p, x, 4); return out; };
-  function ring(st, p, i, now) { const b = TC.bells[i], out = {}; if (!p.grounded) { out.jump = true; cpuSteer(out, p, b.x, 4); return out; } if (Math.abs(cpuCx(p) - b.x) > 9) return go(st, p, b.x / T, 22, 5); if (now) out.jump = !CPU.last[p.id].jump; return out; }
+  function ring(st, p, i, now) { const b = TC.bells[i], out = {}, o = G.players[1 - p.id], spot = o.alive && Math.abs(cpuCx(o) - b.x) < 40 ? 25 : 9; /* (the other stands there: from beside them it reaches the bell as well) */ if (!p.grounded) { out.jump = true; cpuSteer(out, p, b.x, 4); return out; } if (Math.abs(cpuCx(p) - b.x) > spot) return go(st, p, b.x / T, 22, 5); if (now) out.jump = !CPU.last[p.id].jump; return out; }
   function hall1(st, p, o, dt, info) {
     const M = G.mst, mine = p.id ? 'u' : 'o', g = TC.g1, row = G.level.grid[22], own = (q, k) => row[g[k][0]] === (q.id ? 'u' : 'o'), at = q => { if (!q.alive) return -1; const x = cpuCx(q); return g.findIndex(([a, b]) => x > a * T - 8 && x < (b + 1) * T + 8); }, mx = k => (g[k][0] + g[k][1] + 1) / 2 * T;
     const me = far(p), them = o.alive && far(o), settled = M.swapT <= 0;
@@ -62,7 +62,8 @@
     if (g.mode === 'sleep') return go(st, p, 139 + p.id * 1.8, 22, 8);
     if (g.mode === 'wake') return go(st, p, X / T + (p.id ? 5 : -5), 22, 10);
     if (g.mode === 'calm' || g.mode === 'lift') {
-      const pm = g.hands[p.id].m, tx = pm.x + 66; if (p.onMover && p.onMover.kind === 'hand') { cpuSteer(out, p, p.onMover.x + 66, 10); if (g.mode === 'lift' && M.bowOn && p.onMover.y < 6 * T) { out.left = false; out.right = true; if (cx > p.onMover.x + 112) out.jump = !CPU.last[p.id].jump; } return out; }
+      const own = g.hands[p.id].m, pm = o.alive && o.onMover === own ? g.hands[1 - p.id].m : own, tx = pm.x + 66; if (p.onMover && p.onMover.kind === 'hand') { // (somebody hops on its head: it makes room beside it)
+        const over = o.alive && o.onMover !== p.onMover && Math.abs(cpuCx(o) - cx) < 26 && feet(o) < p.y + 8; if (cpuFor(st, 'room', over, dt) > 0.6) st.room = cpuCx(o) < cx ? 40 : -40; if (g.mode === 'lift' && g.t < 0.1) st.room = 0; cpuSteer(out, p, p.onMover.x + 66 + (st.room || 0), 10); if (g.mode === 'lift' && M.bowOn && p.onMover.y < 6 * T) { out.left = false; out.right = true; if (cx > p.onMover.x + 112) out.jump = !CPU.last[p.id].jump; } return out; }
       if (M.bowOn && feet(p) < 8 * T) { // the rainbow carries both or nobody: wait beside its foot
         const both = M.sl[o.id] || M.landed[o.id] || (o.alive && feet(o) < 8 * T); if (!both && cx > 165.6 * T && p.grounded) { if (cpuFor(st, 'comeup', true, dt) > 1.5) cpuSay(p, 'Come up here, let’s slide!', 2); cpuSeek(out, p, 166.6 * T, 8); return out; }
         out.right = true; if (!p.grounded) out.jump = p.vy < 0; return out;
