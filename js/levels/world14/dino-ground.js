@@ -25,13 +25,16 @@ Object.assign(DPEN, {
     frost: { body: 'rock', top: 'dinoSnow', col: '#71869a', deep: '#1c2a3c', stone: '#a9bccb', grass: '#f3f4ee', grass2: '#a8c0d2', B: 54, W: 40, big: 200, moss: '#eef1ee', much: 0.2, tints: ['#8397a8', '#5f7388', '#93a4ac'], cool: '#101a2c' },
     ember: { body: 'rock', top: 'dinoCrust', col: '#57393c', deep: '#1a0e12', stone: '#8a5a50', grass: '#7a4a40', grass2: '#33201f', B: 56, W: 38, big: 180, tints: ['#6a4240', '#432c34', '#75503f'], warm: '#ffb070', glow: '#ff8a3a' },
     lake: { base: 'valley' },
+    // 14-1: tiles of land as slopes (js/slope.js)
+    fernhill: { base: 'valley' }, fernhigh: { base: 'valley', col: '#85684c', col2: '#664c37' }, nightvalley: { base: 'valley', col: '#5a4d4a', col2: '#423a3e', deep: '#17161f', stone: '#7d7d80', grass: '#5f8258', grass2: '#2f4c42', flowers: ['#e8e2d0', '#b9a8c8'] },
+    drygrass: { base: 'valley', col: '#8f5f40', col2: '#6d4632', deep: '#2f1c1e', stone: '#a5836a', grass: '#b8924e', grass2: '#7a5a34', flowers: ['#f1e2b0', '#d9774a'] },
     cave: { body: 'rock', top: 'dinoMoss', col: '#3f5a68', deep: '#0e1824', stone: '#6f929c', grass: '#4d8a74', grass2: '#1f463f', B: 66, W: 38, big: 170, tints: ['#4b6a72', '#364c62', '#56716a'], warm: '#a8d8cc', cool: '#0c1420' },
     storm: { body: 'rock', top: 'grass', col: '#6a706f', deep: '#1e2329', stone: '#9aa09a', grass: '#64805a', grass2: '#33493a', flowers: ['#dfe3d0', '#b9a8c0'], B: 64, W: 36, big: 170, tints: ['#7b7f78', '#5c6670', '#858474'], moss: '#5f7a52', much: 0.12 },
     red: { base: 'canyon', col: '#985a42' },
     fire: { base: 'ember', top: 'dinoCrust', col: '#5a3430' },
     home: { base: 'valley', col: '#7a5f56', col2: '#58454a', deep: '#2a2030', grass: '#86a050', grass2: '#46603c', flowers: ['#f6e6c4', '#e89a7a', '#f4c878'] },
   },
-  lookOf(n) { const m = this._looks || (this._looks = {}); if (m[n]) return m[n]; const q = this.LOOKS[n], b = q.base ? this.lookOf(q.base) : null, t = Object.assign({ under: '', flowers: [], pure: true }, b, q, { name: n, base: undefined }); if (!t.col2) t.col2 = hexOf(qMix(t.col, t.deep, 0.35)); if (t.body === 'soil') t.rock = 'dino'; return (m[n] = t); },
+  lookOf(n) { const m = this._looks || (this._looks = {}); if (m[n]) return m[n]; const q = this.LOOKS[n], b = q.base ? this.lookOf(q.base) : null, t = Object.assign({ under: '', flowers: [], pure: true }, b, q, { name: n, base: undefined }); if (!t.col2) t.col2 = hexOf(qMix(t.col, t.deep, 0.35)); if (t.body === 'soil') { t.rock = 'dino'; t.body = 'earth'; } else { t.cut = 'dino'; t.cutting = { tints: t.tints, B2: t.B, W2: t.W, big: t.big, seed: 7, mossy: t.moss, much: t.much }; } if (t.top !== 'grass') t.hill = t.top; return (m[n] = t); },
   ground(land, at) { return Object.assign(land, { looks: at, draw: DPEN._landDraw, piece2: DPEN._landPiece }); },
   pieces: new Map(),
   // every piece there is, for the painters' list (they can't know which race comes next)
@@ -66,7 +69,7 @@ Object.assign(DPEN, {
   // the outline as one sees it: chipped where it is rock. It is the same all along the land, so pieces join
   outline(land) {
     if (land._vis) return land._vis; const n1 = Quill.n1.bind(Quill), P = new Path2D(), runs = [];
-    land.lines.forEach((l, li) => { const E = l.e, q = []; let s = li * 977; const n = E.length; for (let i = 0; i < n; i++) { const a = E[i], p = E[(i + n - 1) % n], m = 3; for (let j = 0; j < m; j++) { const u = j / m, x = a.x0 + (a.x1 - a.x0) * u, y = a.y0 + (a.y1 - a.y0) * u, k = land.looks(x, y), t = DPEN.lookOf(k), flat = clamp((-a.ny - 0.5) * 3, 0, 1), soft = t.body === 'soil' ? 0.5 : 1, r = soft * (1 - flat * (t.top ? 0.85 : 0.2)), z = s + a.l * u, d = r * (n1(li, z * 0.05) * 3.4 + n1(li + 9, z * 0.19) * 2.2 + (Math.round(z / 5.33) & 1 ? 0.5 : -0.5)), nx = j ? a.nx : (a.nx + p.nx) / 2, ny = j ? a.ny : (a.ny + p.ny) / 2; q.push([x + nx * d, y + ny * d, a.nx, a.ny, z]); } s += a.l; } if (!l.closed) { const z = E[n - 1]; q.push([z.x1, z.y1, z.nx, z.ny, s]); } q.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); for (const t of l.tail) P.lineTo(t[0], t[1]); P.closePath(); runs.push({ q, closed: l.closed, tail: l.tail }); });
+    land.lines.forEach((l, li) => { const E = l.e, q = []; let s = li * 977; const n = E.length; for (let i = 0; i < n; i++) { const a = E[i], p = E[(i + n - 1) % n], m = 3; for (let j = 0; j < m; j++) { const u = j / m, x = a.x0 + (a.x1 - a.x0) * u, y = a.y0 + (a.y1 - a.y0) * u, k = land.looks(x, y), t = DPEN.lookOf(k), flat = clamp((-a.ny - 0.5) * 3, 0, 1), soft = t.body === 'earth' ? 0.5 : 1, r = soft * (1 - flat * (t.top ? 0.85 : 0.2)), z = s + a.l * u, d = r * (n1(li, z * 0.05) * 3.4 + n1(li + 9, z * 0.19) * 2.2 + (Math.round(z / 5.33) & 1 ? 0.5 : -0.5)), nx = j ? a.nx : (a.nx + p.nx) / 2, ny = j ? a.ny : (a.ny + p.ny) / 2; q.push([x + nx * d, y + ny * d, a.nx, a.ny, z]); } s += a.l; } if (!l.closed) { const z = E[n - 1]; q.push([z.x1, z.y1, z.nx, z.ny, s]); } q.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); for (const t of l.tail) P.lineTo(t[0], t[1]); P.closePath(); runs.push({ q, closed: l.closed, tail: l.tail }); });
     return (land._vis = { P, runs });
   },
   paintLand(c, land, X, Y, S) {
@@ -101,7 +104,7 @@ Object.assign(DPEN, {
   },
   bodyOf(c, land, t, X, Y, S, D) {
     let H = null; const ink = hexOf(Quill.inkOf(hexOf(qMix(t.col, t.deep, 0.5))));
-    if (t.body === 'soil') { const f = x => { const y = land.y(x); return isFinite(y) ? y : 0; }; for (const _ of QRock.earth(c, t, Math.floor(X / T) - 1, Math.floor(Y / T) - 1, Math.ceil((X + S) / T) + 1, Math.ceil((Y + S) / T) + 1, () => true, f)); }
+    if (t.body === 'earth') { const f = x => { const y = land.y(x); return isFinite(y) ? y : 0; }; for (const _ of QRock.earth(c, t, Math.floor(X / T) - 1, Math.floor(Y / T) - 1, Math.ceil((X + S) / T) + 1, Math.ceil((Y + S) / T) + 1, () => true, f)); }
     else { const M = this._beds || (this._beds = new Map()), k = t.name; let L = M.get(k); if (!L) M.set(k, L = this.beds({ B: t.B, W: t.W, big: t.big, bev: 4.4, seed: 7, fold: t.fold || 0.22 })); H = this.wall(c, [X, Y, S, S], L, t.col, { n: 1, seed: (hash(Math.round(X), Math.round(Y)) & 63) + 1, tints: t.tints, moss: t.moss, much: t.much, warm: t.warm, cool: t.cool, contrast: 1.25 }); }
     if (t.glow) this.veins(c, t, X, Y, S, D);
     D.on(c, hexOf(t.deep), t.dark || 0.86); const g = 5.4; Quill.hatch(c, [X, Y, S, S], { ang: -0.95, gap: g, len: 17, w: 1.2, col: ink, a: 0.5, dens: (x, y) => clamp((D.at(x, y) - 0.12) * 1.1, 0, 0.8), seed: 3 }); return H;
