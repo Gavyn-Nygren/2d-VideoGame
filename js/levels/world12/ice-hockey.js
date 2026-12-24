@@ -313,12 +313,14 @@ function hockeySkaterWorld(st, sk) {
   }
   hockeyBoard(sk, P.r, P.boardE, 0);
 }
+// the same thing within 0.3 s of the last time (a puck that rattles between the goalie and the post is one save, not ten)
+function hockeyAgain(st, o, key) { const was = o[key]; o[key] = st.T; return st.T - was < 0.3 && st.T >= was; }
 // a bumper throws whatever touched it straight out, at v at least
 function hockeyKick(o, q, v) { const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy) || 1, out = (o.vx * dx + o.vy * dy) / d; if (out < v) { o.vx += (v - out) * dx / d; o.vy += (v - out) * dy / d; } }
 function hockeyTouch(st, q, v) {
   if (!st.live || q.hot > 0.25) return; q.hot = 0.35; const [x, y] = hockeyFx(q, 16);
   if (q.k === 'bump') { Sfx.play('hockeyBoing'); FX.ring(x, y + 8, 60, q.col, 5, 0.35); FX.sparks(x, y, 9, q.col); Lumen.flash(q.col, 0.12); }
-  else { q.spin = 0.9; Sfx.play('hockeyPeep'); FX.word('Peep!', x, y - 22, '#fff2b0', 15); FX.smoke(x, y, 4, 'rgba(255,255,255,0.8)', 6); }
+  else { q.spin = 0.9; Sfx.play('hockeyPeep'); if (!hockeyAgain(st, st, 'peepT')) FX.word('Peep!', x, y - 22, '#fff2b0', 15); FX.smoke(x, y, 4, 'rgba(255,255,255,0.8)', 6); }
 }
 // skater against skater: a bouncy bump. A hard one makes the carrier drop the puck and tumble; a poke lunge makes the other wobble
 function hockeyBump(st) {
@@ -373,7 +375,7 @@ function hockeyPucks(st, dt) {
     // posts, then the goal line, then the net frame
     for (let k = 0; k < 2; k++) {
       const gl = R.gl[k], dir = k ? -1 : 1;
-      for (const sy of [-1, 1]) if (hockeyPushCircle(pk, pk.r, gl, R.cy + sy * P.mouth, P.post, 0.7) > 120 && st.live) { const y = R.cy + sy * P.mouth, [fx, fy] = hockeyFx({ x: gl, y }, 14); Sfx.play('hockeyPost'); FX.hit(fx, fy, { k: 0.45, col: '#ffe9b0' }); hockeyPop(st, gl, y - 20, 'CLANG!', '#ffffff'); st.shake[k] = 0.4; }
+      for (const sy of [-1, 1]) if (hockeyPushCircle(pk, pk.r, gl, R.cy + sy * P.mouth, P.post, 0.7) > 120 && st.live && !hockeyAgain(st, st.bots[k], 'clangT')) { const y = R.cy + sy * P.mouth, [fx, fy] = hockeyFx({ x: gl, y }, 14); Sfx.play('hockeyPost'); FX.hit(fx, fy, { k: 0.45, col: '#ffe9b0' }); hockeyPop(st, gl, y - 20, 'CLANG!', '#ffffff'); st.shake[k] = 0.4; }
       if ((px - gl) * dir > 0 && (pk.x - gl) * dir <= 0 && Math.abs(pk.y - R.cy) < P.mouth - 1) { hockeyScore(st, k, pk); break; }
       if ((pk.x - gl) * dir <= 0 || Math.abs(pk.y - R.cy) >= P.mouth) hockeyPushBox(pk, pk.r, hockeyNetBox(k), 0.6);
     }
@@ -384,7 +386,7 @@ function hockeyPucks(st, dt) {
       if (hit > 150 && st.live) {
         if (before * dir < 0 && pk.shotBy === 1 - b.id && !pk.counted) { pk.counted = true; st.stat.shots[pk.shotBy]++; st.stat.saves[b.id]++; }
         if (pk.fire) { b.dizzy = P.dizzyT; b.happy = 0; pk.fire = false; pk.vx *= 0.45; pk.vy *= 0.45; FX.hit(x, y, { k: 1.1, col: '#ffb45a' }); Sfx.play('hockeyBigBump'); hockeyPop(st, b.x, b.y - 40, 'SPUN!', C.gold, 24); }
-        else { b.happy = 0.8; Sfx.play('hockeySave'); FX.hit(x, y, { k: 0.5, col: '#bfe8ff' }); hockeyPop(st, b.x, b.y - 40, 'SAVE!', '#7fe0ff', 22); }
+        else if (!hockeyAgain(st, b, 'saveT')) { b.happy = 0.8; Sfx.play('hockeySave'); FX.hit(x, y, { k: 0.5, col: '#bfe8ff' }); hockeyPop(st, b.x, b.y - 40, 'SAVE!', '#7fe0ff', 22); }
       }
       pk.shotBy = -1;
     }
