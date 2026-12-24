@@ -228,7 +228,7 @@ MODES.icefort = {
     if (r.on) { const q = IFR.rain.findIndex(([a, b]) => r.d + 90 > a - 150 && r.d + 90 < b); if (q >= 0 && !v.on && v.q !== q) { v.q = q; v.t = 0; v.horn = 1; Sfx.play('ifHorn', 1.2); } if (q >= 0 && r.d + 90 > IFR.rain[q][0] && !v.on) { v.on = 0.01; v.horn = 0; v.len = 9; Sfx.play('ifArrows'); } if (q < 0) { v.on = 0; v.horn = 0; } v.zone = 'ram'; }
     else { v.zone = zone; if (!zone) { v.on = 0; v.horn = 0; v.t = Math.max(v.t, 1.6); return; } if (!v.on) { v.t -= dt; if (v.t < 1.15 && !v.horn) { v.horn = 0.01; Sfx.play('ifHorn'); } if (v.t <= 0) { v.on = 0.01; v.horn = 0; v.len = len; v.t = every; Sfx.play('ifArrows'); } } }
     if (v.horn) v.horn += dt; if (!v.on) return; v.on += dt;
-    const V = Cam.view(); if (Math.random() < dt * 90) st.arrows.push({ rain: true, x: V.x + Math.random() * (V.w + 260), y: V.y - 30, vx: -340, vy: 900, t: 0 });
+    const V = Cam.view(), x = V.x + Math.random() * (V.w + 260), y = V.y - 30; if (Math.random() < dt * 90 && (x > 168 * T ? y < IFR.at(x - IFR.x0) : tile(Math.floor(x / T), Math.floor(y / T)) !== '#')) st.arrows.push({ rain: true, x, y, vx: -340, vy: 900, t: 0 }); // (none out of the solid ice)
     for (const p of live) { if (this.safe(st, p) || this.cover(p) && !r.on || st.air[p.id]) { if (p.id === 1 && st.up > 0.12 && Math.random() < dt * 14) { Sfx.play('ifTink'); FX.sparks(p.x + 11 + (Math.random() - 0.5) * 50, p.y - 26, 3, '#ffe9b0', -1.57, 1, 160); st.spikes[1].length < 9 && st.spikes[1].push((Math.random() - 0.5) * 44); } continue; } if (v.on > 0.3 && Math.random() < dt * 5 && this.ouch(st, p, -1, 120, 200)) st.spikes[p.id].push(G.time + 5); }
     if (v.on > v.len && v.zone !== 'ram') v.on = 0;
   },

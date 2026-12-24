@@ -10,8 +10,8 @@
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.P || info.frozen || st.end) return out; const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, q = MODES.longshiprace.plan(st, p.id), P = q.P, O = q.O, LR = q.LR; if (P.sink) return out;
       // the drum
-      // (when it is well ahead it takes it easier, so that whoever is new to this is still in the race)
-      const lead = q.gap, lazy = easy ? clamp((lead + 40) / 260, 0, 1) * 0.95 : hard || q.whirl ? 0 : clamp((lead - 60) / 260, 0, 1) * 0.2, next = () => { S.at = 1 + gauss() * (easy ? 0.44 : hard ? 0.13 : 0.25) + (easy ? 0.08 : 0.02) + lazy; };
+      // (when it is ahead, in this race or in rounds, it takes it easier, so that whoever is new to this is still in the race)
+      const lead = q.gap, up = G.match.wins[p.id] - G.match.wins[o.id], lazy = easy ? clamp((lead + 40) / 260, 0, 1) * 0.95 : hard ? 0 : (q.whirl ? 0 : clamp((lead - 20) / 240, 0, 1) * 0.42) + 0.14 * Math.max(0, up), next = () => { S.at = 1 + gauss() * (easy ? 0.44 : hard ? 0.13 : 0.25) + (easy ? 0.08 : 0.02) + lazy; };
       if ((q.e < 0.3 && S.fresh !== P.u > 0) || P.u < (S.lu || 0)) next(); S.fresh = P.u > 0; S.lu = P.u;
       if (q.ready && q.e >= Math.max(0.64, S.at)) out.act = 'tap';
       S.w -= dt; S.go = Math.max(0, S.go - dt); if (S.key && (S.kt -= dt) > 0) { out[S.key] = true; return out; } S.key = null;
