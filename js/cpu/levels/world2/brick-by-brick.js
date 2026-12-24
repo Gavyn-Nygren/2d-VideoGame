@@ -178,7 +178,7 @@
     if (!p.grounded) { const out = { jump: p.vy < 0 }; cpuSteer(out, p, st.aim === undefined ? cpuCx(p) : st.aim, 4); return out; }
     if (j === s0 - a) { // nowhere better: stand clear of the next drop
       const high = H[best + 1] < H[best] - 3 && best + a < 79, wait = st.here, pers = !cpuOn(o.id); if (pers && wait > 3) cpuSay(p, high ? 'Too high for me! A step in front of it, please!' : goal !== 80 ? 'A brick here, please!' : H[best] < BY.g ? 'One more step, please!' : 'Build me some steps!', 2.6);
-      if (high && wait > (M0.part === 5 ? 1.2 : pers ? 9 : 5) && (goal !== 80 || pers || best + a < 68)) { st.tun = 8; st.here = 4; st.top = -1e9; st.was = bv; return tunnel(st, p, dt); } // (a pile of bricks shuts the road: lower, with the hammer)
+      if (high && wait > (M0.part === 5 ? 1.2 : pers ? 6.5 : 5) && (goal !== 80 || pers || best + a < 68)) { st.tun = 8; st.here = 4; st.top = -1e9; st.was = bv; return tunnel(st, p, dt); } // (a pile of bricks shuts the road: lower, with the hammer)
       if (high && pers && M0.part !== 5) { let b = best; while (b > 0 && best - b < 3 && Math.abs(H[b - 1] - H[b]) < 2) b--; return walk(st, p, (a + b + 0.5) * T, 8); } // (room for the step)
       // walled in by bricks on both sides: knock a way out with the hammer, towards the lower side
       const inn = R.seen.filter(Boolean).length < 4, row = Math.floor(cpuFeet(p) / T) - 1, brick = d => { let k = s0 + d; while (R.seen[k - a]) k += d; return M0.cell[M().key(k, row)] || M0.cell[M().key(k, row - 1)] ? { d, k, y: H[k - a] } : null; };
