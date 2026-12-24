@@ -446,6 +446,7 @@
       if (Math.abs(a.x - mx) > 0.5) return false;
       const ny = a.y + dy * step, beyond = (ny - my) * dy > 0;
       if (dy < 0 && chAt(st, cc.c, cc.r - 1) === 'v' && beyond) return false;
+      if (dy > 0 && beyond && ch !== 'v' && chAt(st, cc.c, cc.r + 1) === 'v' && caseBehind(st, cc.c)) { a.y = my; if (!(st.waitT > G.time)) { st.waitT = G.time + 1.5; word(st, a.x, a.y - 26, 'The briefcase first!', '#ffd0c8', 20); } return false; }
       if (beyond && !passable(st, cc.c, cc.r + dy, a)) { if ((a.y - my) * dy < 0) { a.y = my; return true; } bump(st, a, cc.c, cc.r + dy); return false; }
       if (Math.hypot(a.x - o.x, ny - o.y) > S.leash && Math.hypot(a.x - o.x, ny - o.y) > Math.hypot(a.x - o.x, a.y - o.y) && !comesAfter(st, a, o, 0, dy)) { a.leashT = (a.leashT || 0) + dt; return false; }
       a.y = ny; return true;
@@ -495,6 +496,11 @@
   function bump(st, a, c, r) { if (G.time - (a.bumpT || 0) > 0.8) { a.bumpT = G.time; if (chAt(st, c, r) === 'f') Sfx.play('spyventsFanThwack'); } }
   // who catches the briefcase has to be all the way through: caught in the tight spot, it could be carried back, and nobody would get it out again
   const catches = (q, lt) => cellOf(lt.x, lt.y).c >= q.ac && Math.hypot(lt.x - cx(q.ac), lt.y - cy(q.r)) < 30;
+  // nobody comes back up a drop shaft: it stays shut to both as long as the briefcase hasn't been through the tight spot before it
+  function caseBehind(st, c) {
+    const h = st.caseOn != null ? cellOf(st.ag[st.caseOn].x, st.ag[st.caseOn].y).c : st.caseAt ? cellOf(st.caseAt.x, st.caseAt.y).c : 1e9;
+    return st.L.squeezes.some(q => q.ac <= c && h < q.ac);
+  }
   function hackerAct(st, a) {
     // push the briefcase through a squeeze
     for (const q of st.L.squeezes) if (st.caseOn === a.id && cellOf(a.x, a.y).c === q.bc && cellOf(a.x, a.y).r === q.r && Math.abs(a.x - cx(q.bc)) < 10) {
@@ -859,6 +865,11 @@
   const view = () => made || (made = K.ventsView({ S, HALF, ROWS, FILMS, DIRS, build, solid, chAt, cellOf, cx, cy, zeroX, steamPhase, inCone, strobeOn }));
 
   /* ---------- HUD ---------- */
+  // the next step of agent a's way to a cell: l r u d, or nothing when it is there
+  function wayTo(st, a, c, r) {
+    const D = bfs(st, c, r, a), n = cellOf(a.x, a.y), i = n.c + n.r * st.L.cols; if (n.c === c && n.r === r) return Math.abs(a.x - cx(c)) < 12 ? '' : a.x < cx(c) ? 'r' : 'l';
+    for (const k of ['l', 'r', 'u', 'd']) { const j = i + DIRS[k][0] + DIRS[k][1] * st.L.cols; if (D[j] >= 0 && D[j] < D[i]) return k; } return '';
+  }
   function hud(st) {
     Lens.time(st.waiting);
     HUD.count(0, () => K.intel('reel', 0, 0, 0.62, 0), st.reels, S.reels);
@@ -880,6 +891,11 @@
       if (st.fire && st.fire.on) { if (st.fire.t < 1.4) say(['right'], 'Run!'); continue; }
       if (a.id === st.lightId) {
         if (!a.cover && grateRisk(st, a, 0)) { say('act', 'Cover it!'); continue; }
+        // (Bo is at the tight spot with the briefcase, and nobody stands behind it to take it)
+        if (Pa.why === 'catch' && st.caseOn === st.hackId) {
+          const hk = st.ag[st.hackId], q = st.L.squeezes.find(z => z.ac === Pa.to[0] && z.r === Pa.to[1]);
+          if (q && !catches(q, a) && Math.hypot(hk.x - cx(q.bc), hk.y - cy(q.r)) < 90) { const d = wayTo(st, a, q.ac, q.r); if (d) { say({ l: 'left', r: 'right', u: 'jump', d: 'down' }[d], 'Catch it!'); continue; } }
+        }
         if (Pa.why === 'shine' && st.hack && !readable(st, st.L.panels[st.hack.p])) { const d = DIRS[st.L.panels[st.hack.p].ld]; say(d[0] > 0 ? 'right' : d[0] < 0 ? 'left' : d[1] > 0 ? 'down' : 'jump', 'Light!'); continue; }
       } else if (!st.hack) {
         if ((Pa.why === 'hack' || Pa.why === 'close') && atCell(a, Pa.to[0], Pa.to[1], 20)) { say('act', Pa.why === 'close' ? 'Shut it' : 'Hack'); continue; }
