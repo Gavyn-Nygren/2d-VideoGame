@@ -304,7 +304,7 @@
     const A = st.a, k = st.act.key, say = (w, s, y = -120) => HUD.prompt(P.id, w, s, { at: [P.x, P.y + y] });
     if (k === 'bike') { if (P.done || P.down > 0) return; const dy = P.back ? -170 : -140; if (P.air) { if (P.air.t > 0.12 && P.air.j && P.air.t < 0.8 && st.t < 30) say(['left', 'right'], 'Flip!', dy); return; } const j = A.js.find(q => q.lip > P.x), d = j ? j.lip - P.x : 9999; if (d < 720 && d > 120 && P.hot <= 0) say('act', P.turbo ? '' : 'Turbo!', dy); else if (d <= 120) say('jump', 'Pop!', dy); }
     if (k === 'dive') { if (P.s === 'board' && A.ph === 'go') say('act', P.load > 0.8 ? 'Let go!' : P.load ? '' : 'Hold!'); if (P.s === 'air') { const left = SS.WY - P.y; if (left < 360 + P.vy * 0.2) { if (P.tuck) say('act', 'Let go!'); } else if (!P.tuck) say('act', 'Turn!'); } }
-    if (k === 'plane' && st.t < 9) { if (st.t < 5) say(['up', 'down'], 'Steer', -96); else say('act', 'Turbo', -96); }
+    if (k === 'plane' && st.t < 9) { const V = Cam.view(), up = P.x > V.x + V.w - 230 && P.y - 96 < V.y + 150 ? 100 : -96; if (st.t < 5) say(['up', 'down'], 'Steer', up); else say('act', 'Turbo', up); } // (up at the right the menu button is in the way)
     if (k === 'bounce') { const T = P.vy > 0 ? (SS.BY - P.y) / P.vy : 9; if (T < 0.2 && st.t < 16) say('act', 'Now!'); else if (P.y < SS.BY - 330 && P.vy > 0 && st.P[1 - P.id].y > SS.BY - 200 && st.t < 24) say('down', 'Slam!'); }
   }
 

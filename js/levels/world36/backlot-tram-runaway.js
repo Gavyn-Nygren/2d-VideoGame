@@ -87,6 +87,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.tramrun = {
+  slate: 'TRAM RUNAWAY',
   medals: { bronze: 'Bring the tourists home', goals: [{ key: 'stars', gold: 300, silver: 180, more: true, word: 'star' }, { key: 'crashes', gold: 4, silver: 9, word: 'crash', plural: 'crashes' }] },
   medalValues() { const s = G.mst; return { stars: s.got, crashes: s.crashes }; },
   stats() { const s = G.mst; return [['Stars', '' + s.got], ['Loops', '' + s.loops], ['Track thrown', '' + s.thrown], ['Crashes', '' + s.crashes], ['Takes', '' + (G.falls + 1)]]; },
@@ -117,7 +118,7 @@ MODES.tramrun = {
   seat(st) { const [x, y] = this.at(st, st.S), b = this.roof(st, st.b.d, st.b.h); G.players.forEach((p, i) => Object.assign(p, { x: (i ? b[0] : x) - PW / 2, y: (i ? b[1] : y) - PH, vx: st.v, vy: 0, grounded: true, alive: true, hide: true, stun: 0, face: 1 })); st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
   // words that pop up: clear of the edges, the title and the counters
-  cry(text, x, y, col, size) { const V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), Y = Math.max(y, V.y + 84 + size), right = V.x + V.w - m - (Y < V.y + 210 ? 150 : 0); FX.word(text, clamp(x, V.x + m + 40, right), Math.min(Y, V.y + V.h - 60), col, size); const st = G.mst; FILM.along(st.flow === 'drive' && !st.cut ? st.v * Math.cos(this.at(st, st.S)[2]) : 0); },
+  cry(text, x, y, col, size) { const st = G.mst, on = st.flow === 'drive', [nx, ny, a] = this.at(st, st.S), b = st.b; FILM.pop(text, x, y, col, size, on ? [[nx + 20, ny - 130], this.roof(st, b.d, b.h + 92).slice(0, 2)] : [], on && !st.cut ? st.v * Math.cos(a) : 0); },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, ...a) { MODES.takeone.bits(st, ...a); },
   tick(st, X, Y) { st.streak = st.t - st.stT < 2.2 ? st.streak + 1 : 1; st.stT = st.t; Sfx.play('sfClear', (st.streak - 1) % 8); if (st.streak % 6 === 0) this.cry(['What a mess!', 'Beautiful!', 'On your left!', 'Keep rolling!'][(st.streak / 6 | 0) % 4], X, Y - 150, '#ffe27a', 28); },

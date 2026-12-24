@@ -94,6 +94,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.takeone = {
+  slate: 'CAR CHASE',
   medals: { bronze: 'Win back the Golden Reel', goals: [{ key: 'stars', gold: 260, silver: 180, more: true, word: 'star' }, { key: 'crashes', gold: 6, silver: 14, word: 'crash', plural: 'crashes' }] },
   medalValues() { const s = G.mst; return { stars: s.got, crashes: s.crashes }; },
   stats() { const s = G.mst; return [['Stars', s.got + ' of ' + s.all], ['Van squeezed', s.sqs + ' of 3'], ['Crashes', '' + s.crashes], ['Takes', '' + (G.falls + 1)]]; },
@@ -121,7 +122,7 @@ MODES.takeone = {
   seat(st) { for (const h of st.P) { const p = G.players[h.id], [X, Y] = CH.at(h.x, h.z, h.y); Object.assign(p, { x: X - PW / 2, y: Y - PH - 40, vx: st.v, vy: h.vy, grounded: true, alive: true, hide: true, stun: 0, face: 1 }); } st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
   // a word that pops up: wholly in the picture, and it rides along with the cars instead of flying off behind them
-  cry(text, x, y, col, size) { const st = G.mst, V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20); FX.word(text, clamp(x, V.x + m, V.x + V.w - m), Math.max(y, V.y + 84 + size), col, size); FILM.along(st.flow === 'drive' && !st.cut ? st.v : 0); },
+  cry(text, x, y, col, size) { const st = G.mst; FILM.pop(text, x, y, col, size, st.flow === 'drive' ? st.P.map(h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }) : [], st.flow === 'drive' && !st.cut ? st.v : 0); },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, list, x, y, vx = 0, vy = -300, w = 50) { for (const [k, n] of list) for (let i = 0; i < n; i++) st.bits.push({ k, x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * w, vx: vx + (Math.random() - 0.3) * 460, vy: vy * (0.5 + Math.random() * 0.9), r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, s: 0.75 + Math.random() * 0.5, t: 0, i: (Math.random() * 99) | 0, end: 1.5 + Math.random() * 0.5, fl: y + 90 }); if (st.bits.length > 110) st.bits.splice(0, st.bits.length - 110); },
   ground(x, z) { return CH.gap(x) ? 1e5 : CH.road(x) - CH.up(x, z); },

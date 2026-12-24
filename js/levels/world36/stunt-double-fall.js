@@ -103,6 +103,7 @@ Object.assign(Sfx.extra, {
 
 /* ---------- the rules ---------- */
 MODES.stuntfall = {
+  slate: 'THE LONGEST FALL', // written on the clapperboard, as in the other two team levels
   medals: { bronze: 'Land on the airbag', goals: [{ key: 'stars', gold: 190, silver: 130, more: true, word: 'star' }, { key: 'bonks', gold: 6, silver: 14, word: 'bonk', plural: 'bonks' }] },
   medalValues() { const s = G.mst; return { stars: s.got, bonks: s.bonks }; },
   stats() { const s = G.mst; return [['Stars', s.got + ' of ' + s.so.length], ['Bonks', '' + s.bonks], ['Takes', '' + (G.falls + 1)], ['Hand in hand', Math.round(s.held) + ' s']]; },
@@ -221,7 +222,7 @@ MODES.stuntfall = {
     }
   },
   // words that pop up: clear of the edges, the title and the counters
-  cry(text, x, y, col, size) { const V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), Y = Math.max(y, V.y + 84 + size), right = V.x + V.w - m - (Y < V.y + 210 ? 150 : 0); FX.word(text, clamp(x, V.x + m, right), Math.min(Y, V.y + V.h - 60), col, size); },
+  cry(text, x, y, col, size) { const st = G.mst, C = st.cut ? {} : st.cam || {}, on = st.flow === 'slope' || st.flow === 'fall'; FILM.pop(text, x, y, col, size, on ? st.P.map(h => [h.x, h.y - 78]) : [], st.flow === 'slope' ? C.vx || 0 : 0, on ? (C.vy || 0) * (st.flow === 'slope' ? 1 : 0.7) : 0); },
   past(st, r, u, pair) { const m = pair ? 3 : 1 << u.id; if (r.done === undefined) r.done = 0; if (r.done & m || r.name === 'hatch') return; r.done |= m; if (r.k === 's' && this.holds(r, r.x0 + 5)) { if (r.done === 3 || pair) this.tick(st); FX.smoke(u.x, r.y, 2, 'rgba(214,200,178,0.35)', 6); } if (r.name === 'boiler' && r.done === 3) this.blast(st, r); },
   through(st, r, u, pair) {
     const x = u.x, y = r.y, k = r.k; if (r.hole && Math.abs(x - r.dx - r.hole[0]) < r.hole[1] + 40) { r.hole = [r.hole[0], r.hole[1] + 50]; } else r.hole = [x - r.dx, k === 'g' ? 156 : pair ? 116 : 72]; const first = !r.broke; r.broke = r.broke || 0.01; this.past(st, r, u, pair);
@@ -280,7 +281,7 @@ MODES.stuntfall = {
   chase(st, dt) {
     const l = st.lift; if (!l || l.stop) { if (l) { l.stop += dt; } return; } l.t += dt; if (l.t < 0.9) return; if (!l.on) { l.on = true; Sfx.play('sfSnap'); this.cry('SNAP!', SF.C, Math.min(st.P[0].y, st.P[1].y) - 150, '#ffffff', 40); }
     const top = Math.min(st.P[0].y, st.P[1].y), gap = top - 60 - l.y, slow = st.tries > 1 ? Math.min(230, st.tries * 26 - 12) : 0, want = gap > 600 ? 700 : gap > 250 ? 520 - slow : gap > 175 ? 404 - slow : gap > 105 ? 210 - slow * 0.6 : gap > 60 ? 100 : 50; l.v += (want - l.v) * Math.min(1, dt * 3); l.y += l.v * dt; if (Math.random() < dt * 26) for (const s of [-1, 1]) FX.sparks(SF.C + s * 236, l.y - 230 + Math.random() * 200, 2, '#ffd890', -1.57, 0.5, 260); if ((l.snd = (l.snd || 0) - dt) < 0) { l.snd = 0.36; Sfx.play('sfLift'); }
-    if (l.y > SF.FA - 420) { l.y = SF.FA - 420; l.stop = 0.01; Sfx.play('sfDing'); this.cry('Ding!', SF.C, l.y - 360, '#fff2b0', 34); return; }
+    if (l.y > SF.FA - 420) { l.y = SF.FA - 420; l.stop = 0.01; Sfx.play('sfDing'); if (!st.cut) this.cry('Ding!', SF.C, l.y - 360, '#fff2b0', 34); return; }
     if (gap < 8 && !st.cut) this.cutTake(st, 'Squashed!');
   },
 
@@ -381,7 +382,7 @@ MODES.stuntfall = {
     else if (st.flow === 'slope') { z = 0.72; cx = x + 250; cy = y + 70 - Math.max(st.P[0].z, st.P[1].z) * 0.25; q = 12; }
     else if (st.flow === 'fly') { const far = clamp((SF.GY - y) / 900, 0, 1); z = 0.66 - far * 0.21; cx = x + 190; cy = y + (0.06 + far * 0.27) * H / z + st.P[0].vy * 0.1; q = 7; }
     else { const e = clamp((st.end - 0.7) / 1.6, 0, 1), s = e * e * (3 - 2 * e); z = 0.66 - s * 0.2; cx = st.bag.x; cy = SF.GY - 190 - s * 270; q = 4; }
-    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z }; else { C.x += (cx - C.x) * Math.min(1, dt * (q === 11 ? 4 : q)); C.y += (cy - C.y) * Math.min(1, dt * q); C.z += (z - C.z) * Math.min(1, dt * 2.2); } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place();
+    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z }; else { const x0 = C.x, y0 = C.y; C.x += (cx - C.x) * Math.min(1, dt * (q === 11 ? 4 : q)); C.y += (cy - C.y) * Math.min(1, dt * q); if (dt > 0) { C.vx = (C.x - x0) / dt; C.vy = (C.y - y0) / dt; } C.z += (z - C.z) * Math.min(1, dt * 2.2); } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place();
   },
 
   // what this hero should do now: { x, link, dive, hop, duck }. The computer steers by it, and so do the prompts
@@ -608,7 +609,7 @@ Object.assign(MODES.stuntfall, {
   },
   // the clapperboard that comes down on a take (36-1 and 36-2 use it too)
   clap(st, V) {
-    const c = Quill.raw(ctx), k = Math.min(1, st.cut * 7), z = (1 / Cam.z) * (1.6 - k * 0.6); c.save(); c.translate(V.x + V.w / 2, V.y + V.h / 2); c.scale(z, z); const a = Math.min(1, st.cut * 9); FILM.put('fclap', 0, 0, { a }); c.globalAlpha = a; c.font = '700 27px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#e6c67c'; c.fillText('Take ' + (G.falls + 1), -80, 102); FILM.put('fclapA', -168, -62, { rot: -0.42 * (1 - clamp((st.cut - 0.06) * 12, 0, 1)), a }); c.restore();
+    const c = Quill.raw(ctx), k = Math.min(1, st.cut * 7), z = (1 / Cam.z) * (1.6 - k * 0.6); c.save(); c.translate(V.x + V.w / 2, V.y + V.h / 2); c.scale(z, z); const a = Math.min(1, st.cut * 9); FILM.put('fclap', 0, 0, { a }); c.globalAlpha = a; c.font = '700 27px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#e6c67c'; c.fillText('Take ' + (G.falls + 1), -80, 102); c.font = '700 19px "Lilita One", sans-serif'; c.fillText(G.lmode.slate, 80, 99, 142); FILM.put('fclapA', -168, -62, { rot: -0.42 * (1 - clamp((st.cut - 0.06) * 12, 0, 1)), a }); c.restore();
   },
 
   hud() {
