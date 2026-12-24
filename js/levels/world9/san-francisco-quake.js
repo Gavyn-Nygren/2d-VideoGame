@@ -84,14 +84,14 @@ Object.assign(MODES.quake, {
     h.stun = Math.max(0, h.stun - dt); h.hot = Math.max(0, h.hot - dt); h.dropT -= dt; h.push = 0; if (p.pendingJump) { h.buf = 0.13; p.pendingJump = false; } else h.buf -= dt;
     const mv = h.stun > 0 || h.hold ? 0 : (n.right ? 1 : 0) - (n.left ? 1 : 0); if (mv) h.face = mv; h.co = h.g ? 0.09 : h.co - dt;
     if (h.g) {
-      const g = h.g, len = Math.hypot(g.x1 - g.x0, g.y1 - g.y0), loose = g.kind === 'roof' || g.kind === 'side' || g.kind === 'floor', want = mv * SFQ.run + Math.sin(g.a) * (loose ? (st.fall ? 290 : 420) : mv || Math.abs(g.a) > 0.5 ? 90 : 0); h.run += clamp(want - h.run, -SFQ.run * 7 * dt, SFQ.run * 7 * dt); const s0 = h.s; h.s += h.run * dt; h.ph += Math.abs(h.run) * dt;
+      const g = h.g, len = Math.hypot(g.x1 - g.x0, g.y1 - g.y0), loose = g.kind === 'roof' || g.kind === 'side' || g.kind === 'floor', want = h.hold ? 0 : mv * SFQ.run + Math.sin(g.a) * (loose ? (st.fall ? 290 : 420) : mv || Math.abs(g.a) > 0.5 ? 90 : 0); h.run += clamp(want - h.run, -SFQ.run * 7 * dt, SFQ.run * 7 * dt); const s0 = h.s; h.s += h.run * dt; h.ph += Math.abs(h.run) * dt;
       if (g.kind === 'floor' && !st.fall) this.floorMove(st, h, g, s0, mv, n); if (h.g === g && (h.s < 0 || h.s > len)) this.edge(st, h, g, len, L);
       if (h.g) { const q = h.g, l = Math.max(1, Math.hypot(q.x1 - q.x0, q.y1 - q.y0)), u = h.s / l; h.x = q.x0 + (q.x1 - q.x0) * u; h.y = q.y0 + (q.y1 - q.y0) * u; h.vx = h.run * Math.cos(q.a) + q.vx; h.vy = h.run * Math.sin(q.a) + q.vy; if (q.off || q.ph === 'sink' && q.t > 0.7) h.g = null; else if (q.kind !== 'plank' && q.ph !== 'sink' && h.s > 16 && h.s < l - 16) h.safe = [q, h.s]; if (n.down && h.dropT <= 0 && (q.kind === 'floor' || q.kind === 'stair' || q.kind === 'roof' && !st.fall) && q.k > 0) { h.g = null; h.dropT = 0.25; } }
     }
     if (h.buf > 0 && h.co > 0 && h.stun <= 0 && !h.hold) { h.buf = 0; h.co = 0; if (h.g) h.vy = Math.min(h.vy, h.g.vy); h.vy = Math.min(0, h.vy * 0.5) - SFQ.jump; h.g = null; h.up = true; Sfx.play('jump'); FX.dust(h.x, h.y, 0, 3); }
     if (!h.g) {
       h.vx += clamp((mv || h.stun > 0 ? mv * SFQ.run : 0) + (st.car.go && h.x > SFQ.hill ? st.car.v : 0) - h.vx, -1100 * dt, 1100 * dt); if (h.up && !n.jump && h.vy < -120) h.vy *= 0.86; if (h.vy >= 0) h.up = false; const x0 = h.x, y0 = h.y; h.vy = Math.min(900, h.vy + SFQ.G * dt); h.x += h.vx * dt; h.y += h.vy * dt; this.walls(st, h, x0, y0);
-      let best = null, by = 1e9; for (const q of L) { if (h.x < q.x0 || h.x > q.x1 || Math.abs(q.a) > 1.15 || q === h.off && h.dropT > 0 || h.dropT > 0 && q.k !== undefined && y0 > this.top(q, h.x) - 6) continue; const y = this.top(q, h.x), was = y - q.vy * dt; if (y0 <= was + 6 && h.y >= y && h.vy >= q.vy - 40 && y < by) { by = y; best = q; } }
+      let best = null, by = 1e9; for (const q of L) { if (h.x < q.x0 || h.x > q.x1 || Math.abs(q.a) > 1.15 || q.kind === 'stair' && q.k === 1 && !st.robe.gone && !st.fall || q === h.off && h.dropT > 0 || h.dropT > 0 && q.k !== undefined && y0 > this.top(q, h.x) - 6) continue; const y = this.top(q, h.x), was = y - q.vy * dt; if (y0 <= was + 6 && h.y >= y && h.vy >= q.vy - 40 && y < by) { by = y; best = q; } }
       if (best) { const v = h.vy; h.g = best; h.s = (h.x - best.x0) / Math.max(1, best.x1 - best.x0) * Math.hypot(best.x1 - best.x0, best.y1 - best.y0); h.run = clamp(h.vx - best.vx, -330, 330); h.y = by; if (v > 260) { FX.dust(h.x, h.y, 0, v > 620 ? 8 : 4, '#e8d8cc'); Sfx.play('land'); } if (best.kind === 'slab') best.wv += (h.s / Math.max(1, best.x1 - best.x0) - 0.5) * Math.min(1.6, v / 380); }
       const low = h.x < SFQ.gap[1] + 200 ? sfqHill(h.x) + 300 : h.x < SFQ.hill - 20 ? SFQ.y + 330 : sfqHill2(h.x) + 40; if (h.y > low) this.lost(st, h, st.car.go ? 'Whoops!' : 'Whoa!');
     }
@@ -102,6 +102,7 @@ Object.assign(MODES.quake, {
     const R = h.s > len, X = R ? g.x1 : g.x0, Y = R ? g.y1 : g.y0;
     if (g.kind === 'stair') { const up = g.up === R, k = g.k + (up ? 1 : 0), x = up ? st.stairs[g.k].b : st.stairs[g.k].a, f = st.fseg.find(q => q.kind !== 'stair' && q.k === k && x >= q.L[0] - 1 && x <= q.L[2] + 1); h.g = f; h.s = clamp(x - f.L[0] + (R ? 2 : -2), 1, f.L[2] - f.L[0] - 1); return; }
     if (g.kind === 'floor') { const a = g.L[0] <= 0 && !R, b = g.L[2] >= SFQ.hotel.w && R; if (g.k === 0 && a) { h.g = st.ledge; h.s = SFQ.hotel.x - SFQ.gap[1] - 2; return; } if (a || b) { h.s = clamp(h.s, 9, len - 9); h.run = 0; return; } }
+    if (g.kind === 'car' && st.car.go) { h.s = clamp(h.s, 9, len - 9); h.run = 0; return; } // (the brass rail at both ends of the roof: only a jump goes over it)
     if (g === st.ledge && R) { h.g = st.fseg[0]; h.s = 2; return; } if (g === st.hill && R) { h.s = len - 1; h.run = 0; return; }
     if (g.kind === 'roof' && !R) { if (st.fall && st.ang > 0.45) { h.g = st.side; h.s = -SFQ.roof + h.s; return; } h.s = 6; h.run = Math.max(0, h.run); return; }
     if (g.kind === 'roof' && R && st.ang < 0.2) { h.s = len - 6; h.run = Math.min(0, h.run); return; }
@@ -121,6 +122,7 @@ Object.assign(MODES.quake, {
   walls(st, h, x0, y0) {
     if (st.fall || h.x < SFQ.hotel.x - 120 || h.x > SFQ.foot[0] + 160) return; const H = SFQ.hotel, [a, b] = this.local(st, x0, y0), [x, y] = this.local(st, h.x, h.y); if (b < SFQ.roof - 2 || b > 6) return; const door = b > -84; let nx = x;
     if (a > 0 && a < H.w) { nx = clamp(x, door ? -30 : 11, H.w - 11); for (const q of st.stuff) if (!q.off && Math.abs(nx - q.x) < q.hw + 9 && h.vy > 0) { const t = -q.k * H.h - q.h; if (b <= t + 8 && y >= t) { h.vy = -430; h.up = false; h.y = y0 - 1; q.t = 1; Sfx.play(q.kind === 'piano' ? 'sfqPiano' : 'pmpBounce'); FX.dust(h.x, h.y, 0, 4); } } } else if (a <= 0 && !door) nx = Math.min(x, -11); else if (a >= H.w) nx = Math.max(x, H.w + 11);
+    const e = st.robe.x + 36; if (!st.robe.gone && a >= e - 1 && nx < e && y < -H.h + 6 && y > -2 * H.h) nx = e; // (nobody jumps past the wardrobe: it takes two)
     if (nx !== x) { h.x += (nx - x); h.vx = 0; }
   },
   lost(st, h, word) { if (h.out) return; h.out = 0.8; h.g = null; h.hold = 0; G.falls++; st.falls++; Sfx.play('die'); rumble(h.id, 0.8, 0.5, 220); FX.word(word, h.x, h.y - 60, PCOL[h.id], 26); FX.smoke(h.x, h.y - 10, 8, 'rgba(210,190,190,0.8)', 14); },
@@ -161,7 +163,8 @@ Object.assign(MODES.quake, {
   },
   // the cable car: off when both stand on its roof
   carStep(st, dt) {
-    const c = st.car, on = st.h.map(h => !h.out && h.g === c.seg); if (!c.go) { if (on[0] && on[1]) { c.go = 0.001; Sfx.play('sfqBell'); FX.word('Ding ding!', c.x, c.y - 170, '#ffe08a', 30); } return; }
+    const c = st.car, on = st.h.map(h => !h.out && h.g === c.seg); if (!c.go) { c.on = on[0] && on[1] ? (c.on || 0) + dt : 0; if (c.on > 0.4) { c.go = 0.001; Sfx.play('sfqBell'); FX.word('Ding ding!', c.x, c.y - 170, '#ffe08a', 30); } return; }
+    for (const h of st.h) if (!h.out && h.g !== c.seg && c.x - h.x > 300 && !st.end) this.lost(st, h, 'Wait for me!'); // (stepped off as it left: back onto the roof)
     c.go += dt; if (!st.end) { const sl = Math.sin(c.a); c.v += (SFQ.v + sl * 260 - c.v) * dt * 0.9; const x0 = c.x; c.x += c.v * dt; c.ph += c.v * dt / 15; if (Math.floor(c.x / 120) !== Math.floor(x0 / 120)) Sfx.play('sfqRail'); const k = Math.floor((c.x - 5320) / 900); if (k !== c.k && k > 0 && c.x < 13000) { c.k = k; c.vf = -210; c.fly = -1; FX.word('Wheee!', c.x, c.y - 190, '#fff0b0', 26); } if (c.k === undefined) c.k = k; }
     if (c.fly < 0) { c.vf += 700 * dt; c.fly += c.vf * dt; if (c.fly >= 0) { c.fly = 0; Sfx.play('sfqCrack'); fxShake(0.14); FX.sparks(c.x - 80, c.y, 10, '#ffd76a'); FX.sparks(c.x + 80, c.y, 10, '#ffd76a'); } }
     // the blanket is up while they are close enough

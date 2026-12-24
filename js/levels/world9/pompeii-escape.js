@@ -76,11 +76,13 @@ MODES.pompeii = {
     this.raftStep(st, dt);
     if (st.away) { st.away += dt; const v = Math.min(210, st.away * 90); Movers.to(st.ship, st.ship.x + v * dt, PMP.ship.y + Math.sin(st.away * 2.4) * 3); } else Movers.to(st.ship, st.ship.x, PMP.ship.y + (st.ship.on[0] ? 1.5 : 0) + (st.ship.on[1] ? 1.5 : 0) + Math.sin(st.T * 1.7) * 1.6);
   },
+  // over the deck in a jump: still its rider (or a hop would drop it away from under their feet)
+  over: (k, p) => p.alive && !p.grounded && p.x + p.w > k.m.x && p.x < k.m.x + k.m.w && k.m.y < k.q.y0 - 6 && p.y + p.h < k.m.y + 8 && p.y + p.h > k.m.y - 190,
   // a crane: whoever holds the winch, below or on the roof, winds the deck up; it sinks by itself
   crane(st, k, dt) {
     const q = k.q, m = k.m, ps = G.players, near = (p, x, y) => p.alive && p.input.act && Math.abs(p.x + p.w / 2 - x) < 38 && Math.abs(p.y + p.h - y) < 14; 
     k.by = ps.findIndex(p => !m.on[p.id] && (near(p, q.lo, q.y0) || near(p, q.hi, q.y1))); 
-    const wind = k.by >= 0, rider = m.on[0] || m.on[1], top = m.y <= q.y1 + 1.5;
+    const wind = k.by >= 0, rider = m.on[0] || m.on[1] || ps.some(p => this.over(k, p)), top = m.y <= q.y1 + 1.5;
     const want = wind && rider ? -q.v : rider ? (top ? 0 : 46) : 260;
     k.v = approach(k.v, want, 900 * dt); 
     const y = top && rider ? q.y1 : clamp(m.y + k.v * dt, q.y1, q.y0); // (flush with the roof: a hair lower and nobody can walk off)
@@ -103,7 +105,7 @@ MODES.pompeii = {
     Movers.to(m, nx, y); if (m.go && m.v > 80 && st.T % 0.07 < dt) { FX.splash(m.x + m.w + 4, m.y + 12, 0.2, '#e8dcc8'); if (slope > 8) FX.splash(m.x + Math.random() * m.w, m.y + 14, 0.35, '#ffffff'); }
     if (slope > 14 && !m.whee) { m.whee = 1; FX.word('Wheee!', m.x + m.w / 2, m.y - 90, '#fff0b0', 32); Sfx.play('pmpBounce'); } else if (slope < 4) m.whee = 0;
     // whoever goes in is back aboard in a moment
-    if (m.go && !(st.pierT > 0)) ps.forEach((p, i) => { if (p.x < F.x1 * T && p.x > 268 * T) G.safe[i] = { x: m.x + m.w * (i ? 0.62 : 0.34), y: m.y - PH - 26 }; if (p.alive && p.x + 11 > F.x0 * T && p.x + 11 < F.x1 * T && p.y + 12 > PMP.deckY(p.x + 11) + 9) { FX.splash(p.x + 11, PMP.deckY(p.x + 11) + 9, 1.4, '#e8dcc8'); FX.word('Splash!', p.x + 11, p.y - 40, '#dff4ff', 24); Sfx.play('splash'); kill(p); } });
+    if (m.go && !(st.pierT > 0)) ps.forEach((p, i) => { if (p.x < F.x1 * T && p.x > 268 * T) G.safe[i] = { x: m.x + m.w * (i ? 0.62 : 0.34), y: m.y - PH - 26 }; const dry = m.on[i] || p.onMover === m || p.x + p.w > m.x && p.x < m.x + m.w && p.y + p.h < m.y + 10; if (p.alive && !dry && p.x + 11 > F.x0 * T && p.x + 11 < F.x1 * T && p.y + 12 > PMP.deckY(p.x + 11) + 9) { FX.splash(p.x + 11, PMP.deckY(p.x + 11) + 9, 1.4, '#e8dcc8'); FX.word('Splash!', p.x + 11, p.y - 40, '#dff4ff', 24); Sfx.play('splash'); kill(p); } });
   },
   awning(st, a, dt) { const q = a.q; a.dv += (-a.dip * 260 - a.dv * 9) * dt; a.dip += a.dv * dt; G.players.forEach((p, i) => { if (a.m.on[i] && !a.was[i] && p.alive) { a.dip = 16; a.dv = -60; p.vy = -q.v; p.y -= 2; p.grounded = false; p.onMover = null; p.jumping = false; p.coyote = 0; Sfx.play('pmpBounce'); FX.dust(p.x + 11, q.y, 0, 6, '#fff0d0'); FX.word(q.fly ? 'WHEEEE!' : 'Boing!', p.x + 11, q.y - 40, '#fff0b0', q.fly ? 34 : 22); rumble(i, 0.4, 0.4, 120); if (q.fly) { st.fly[i] = 2.2; Cam.punch(-0.03); } } a.was[i] = a.m.on[i]; }); },
   // the columns of the forum
@@ -124,8 +126,8 @@ MODES.pompeii = {
     // the mountain wakes up
     if (!st.boom && (far > 15.5 * T || st.T > 9)) this.erupt(st); if (st.boom) st.boom += dt; const want = !st.boom ? 0 : far > 396 * T ? 3 : far > 183 * T ? 2 : 1; st.sky = approach(st.sky, want, dt * 0.55); st.blast = Math.max(0, st.blast - dt * 0.5);
     if (st.boom && st.T % 5.3 < dt) { Sfx.play('pmpRumble'); fxShake(0.12); }
-    // the cloud: quick when far behind, gentle when close, and it waits where two have to work
-    if (st.boom > 1.6) { const gap = last - st.cloud, stop = last < 60 * T ? 38 * T : last < 143 * T ? 126 * T : last < 189 * T && !st.run ? 166 * T : last < 269 * T ? 238 * T : last < 402 * T ? 372 * T : 386 * T, v = gap > 900 ? 330 : gap > 560 ? 200 : gap > 330 ? 120 : 62; st.cloud = Math.min(stop, st.cloud + (st.cloud < stop ? v * dt : 0)); if (st.cloud > stop) st.cloud = Math.max(stop, st.cloud - 40 * dt);
+    // the cloud: quick when far behind, gentle when close, and it waits where two have to work (always behind the raft: whoever fell in comes back onto that)
+    if (st.boom > 1.6) { const gap = last - st.cloud, stop = last < 60 * T ? 38 * T : last < 143 * T ? 126 * T : last < 189 * T && !st.run ? 166 * T : last < 269 * T ? 238 * T : last < 402 * T ? (st.raft.go ? Math.min(372 * T, st.raft.x - 250) : 238 * T) : 386 * T, v = gap > 900 ? 330 : gap > 560 ? 200 : gap > 330 ? 120 : 62; st.cloud = Math.min(stop, st.cloud + (st.cloud < stop ? v * dt : 0)); if (st.cloud > stop) st.cloud = Math.max(stop, st.cloud - 40 * dt);
       for (const p of ps) if (p.alive && p.x + 11 < st.cloud - 24) { FX.word('Ah... CHOO!', p.x + 40, p.y - 34, '#ffffff', 28); Sfx.play('pmpAchoo'); FX.smoke(p.x + 11, p.y + 10, 12, 'rgba(120,104,110,0.9)', 14); kill(p); st.soot = [st.soot && st.soot[0] || 0, st.soot && st.soot[1] || 0]; st.soot[p.id] = 4; } }
     if (st.soot) st.soot = st.soot.map(v => Math.max(0, v - dt));
     this.rockStep(st, dt, far); this.plankStep(st, dt); this.spanStep(st, dt, live);

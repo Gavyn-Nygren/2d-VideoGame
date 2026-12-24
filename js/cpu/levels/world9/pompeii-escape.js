@@ -21,21 +21,23 @@
 
   // a crane. over = q is up on the wall
   function crane(st, p, o, k, info, dt) {
-    const q = k.q, out = {}, up = z => z.alive && cpuFeet(z) < q.y1 + 6 && z.x > q.x + PMP.deck - 8, lo = q.lo / T, hi = q.hi / T, mid = (q.x + PMP.deck / 2) / T, m = k.m;
+    const q = k.q, out = {}, up = z => z.alive && cpuFeet(z) < q.y1 + 100 && z.x > q.x + PMP.deck - 8, lo = q.lo / T, hi = q.hi / T, mid = (q.x + PMP.deck / 2) / T, m = k.m, rides = m.on[o.id] || MODES.pompeii.over(k, o);
     if (up(p)) { // up here: wind the other one up
       if (up(o)) return null;
       if (cpuFor(st, 'top', Math.abs(N(p) - hi) < 0.5 && !m.on[o.id], dt) > 1.2) cpuSay(p, 'Hop on, I’ll wind you up!', 2);
-      stand(p, hi, out, 7); if (Math.abs(N(p) - hi) < 0.8) out.act = m.on[o.id]; return out;
+      stand(p, hi, out, 7); if (Math.abs(N(p) - hi) < 0.8) out.act = rides; return out;
     }
     const ride = () => {
+      if (MODES.pompeii.over(k, p)) { if (m.y <= q.y1 + 4) out.right = true; else cpuSteer(out, p, mid * T, 8); return out; } // (a hop on the deck: down onto it again, or off at the top)
       if (m.on[p.id]) { if (m.y <= q.y1 + 4) { out.right = true; return out; } cpuSteer(out, p, mid * T, 8); if (k.by < 0 && cpuFor(st, 'ride', true, dt) > 2) cpuSay(p, 'Hold the winch!', 2); return out; }
       cpuFor(st, 'ride', false, dt); if (m.y < q.y0 - 34) return stand(p, (q.x - 34) / T, out, 8);
       cpuSteer(out, p, mid * T, 8); if (p.grounded && Math.abs(cpuFeet(p) - m.y) > 3 && Math.abs(N(p) - mid) < 2) out.jump = tap(p); if (!p.grounded) out.jump = p.vy < 0; return out;
     };
     if (up(o)) return ride();
-    const oWinch = o.alive && Math.abs(N(o) - lo) < 1.4 && !m.on[o.id]; st.oW = oWinch ? 1.2 : (st.oW || 0) - dt;
-    if (!m.on[o.id] && (info.partnerCpu ? info.first : st.oW > 0 && o.input.act || m.on[p.id])) return ride();
-    stand(p, lo, out, 7); const near = Math.abs(N(p) - lo) < 0.9; if (near) out.act = m.on[o.id];
+    // both down here: who holds the winch or stays by it winds, and this one rides; who steps on the deck rides
+    const at = cpuFor(st, 'oW', o.alive && Math.abs(N(o) - lo) < 1.6 && !m.on[o.id], dt); if (at > 0.2 && o.input.act || at > 2.2) st.ride = 1; if (m.on[o.id] && m.y > q.y0 - 40) st.ride = 0;
+    if (info.partnerCpu ? !m.on[o.id] && info.first : st.ride) { if (!m.on[p.id] && at > 2) cpuSay(p, 'I’ll ride, you hold the winch!', 2.2); return ride(); }
+    stand(p, lo, out, 7); const near = Math.abs(N(p) - lo) < 0.9; if (near) out.act = rides;
     if (cpuFor(st, 'low', near && !m.on[o.id], dt) > 1.4) cpuSay(p, 'Get on, I’ll wind!', 2.2);
     return out;
   }
@@ -45,7 +47,7 @@
       if (!p.alive) return {};
       const M = G.mst, x = N(p), ox = o.alive ? N(o) : st.ox === undefined ? x : st.ox, out = {}; st.ox = ox; const safe = p.x - M.cloud > 520;
       if (M.fly[p.id] > 0) return out;
-      if (x > 40 && x < 70 && ox < 60) { const c = crane(st, p, o, M.cranes[0], info, dt); if (c) return c; }
+      if (x > 40 && x < 70 && ox < 60) { const c = crane(st, p, o, M.cranes[0], info, dt); if (c) return c; } else if (x < 170) st.ride = 0;
       if (x > 172.5 && x < 200 && ox < 189 && !M.run) { const c = crane(st, p, o, M.cranes[1], info, dt); if (c) return c; }
       if (x < 143 && x > 131 && M.drums[0].ph === 'up') { if (x < 141.5) return run(p, out); out.right = true; if (ox < 141 && cpuFor(st, 'col', true, dt) > 1.5) cpuSay(p, 'Help me push!', 2); return out; }
       if (x < 143.6 && x > 131 && M.drums.some(d => d.ph === 'fall')) return p.x + p.w > 142 * T ? { left: true } : {};
