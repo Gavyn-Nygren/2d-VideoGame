@@ -921,7 +921,7 @@ MODES.eggrescue = {
       for (let x = Math.floor(Math.max(5300, V.x - 80) / 96) * 96; x < Math.min(6210, W1 + 80); x += 96) DPEN.steam(x, V.y + V.h + 26, 74, 130, t * 0.8 + x, { n: 4, a: 0.5 });
     }
     // Grandpa's head, a good flat one
-    if (V.x < 4900 && W1 > 4300) { const g = st.gramps; ctx.save(); ctx.translate(4478, g.y + 58); ctx.scale(2.86, 2.86); DINO.brontoHead(ctx, { col: '#6f8f9c', belly: '#d3dcc0', z: 2.86, fine: 2.8, gaze: st.H.some(c => c.on && c.on.k === 'gramps') ? [-0.5, -0.9] : [0.6, 0.1] }); ctx.restore(); const mat = this.sp('mat', 216, 50, 108, 40, c => { c = Quill.raw(c); DPEN.mossOn(c, u => [-98 + u * 196, 1 + Math.abs(u - 0.5) * 8], 200, 9, 4, '#6d8046', 0); for (let i = 0; i < 8; i++) QB.fern(c, -84 + i * 24, 5, 15 + i * 7 % 6, { leaf: i & 1 ? '#66853c' : '#7a9444' }, i); }); blitSprite(mat, 4541, g.y + 3); }
+    if (V.x < 4900 && W1 > 4300) { const g = st.gramps; ctx.save(); ctx.translate(4478, g.y + 58); ctx.scale(2.86, 2.86); DINO.brontoHead(ctx, { col: '#6f8f9c', belly: '#d3dcc0', z: 2.86, fine: 2.8, gaze: st.H.some(c => c.on && c.on.k === 'gramps') ? [-0.5, -0.9] : [0.6, 0.1] }); ctx.restore(); const mat = this.sp('mat', 232, 124, 116, 40, c => DPEN.garden(Quill.raw(c))); blitSprite(mat, 4541, g.y + 3); }
     Props.draw('mid');
     for (const v of st.vents) if (Cam.see(v.x, 420, 200)) { const y = this.land(v.x) - 8; if (v.k === 'p') { const u = clamp((v.t - 2.8) / 0.12, 0, 1) * clamp((3.5 - v.t) / 0.25, 0, 1); DPEN.jet(v.x, y - 150 * u, y, 24, t); } else DPEN.steam(v.x, y, v.k === 'w' ? 22 : 12, v.k === 'w' ? 60 : 46, t * (v.k === 'w' ? 3 : 1), { n: v.k === 'w' ? 7 : 4, a: v.k === 'w' ? 0.85 : 0.5 }); }
     Pickups.draw(); this.beasts(st, V, t); this.carry(st, V, t); ctx.restore();

@@ -83,6 +83,15 @@ Object.assign(DPEN, {
     for (const [y, n] of [[-53, 4], [-15, 3]]) for (let i = 0; i < n; i++) { const q = [-11, y + i * 3.4, 0, y + i * 3.4 + 3, 12, y + i * 3.4 + 0.6]; Quill.line(c, q, 3.3, '#2f3a22', { smooth: true, a: 0.1, b: 0.1 }); Quill.line(c, q, 1.9, i & 1 ? '#7a8a4c' : '#93a35e', { smooth: true, a: 0.1, b: 0.1 }); }
     for (const [x, r] of seed & 1 ? [[-15, 9], [13, 11], [0, 7]] : [[15, 9], [-12, 11], [2, 7]]) QB.rock(c, x, 6, r, { mid: ice ? '#8b98a8' : '#8f8070', moss: ice ? undefined : '#768a48' }, seed + r); if (!ice) QLand.tuft(c, seed & 1 ? -20 : 20, 5, 11, ['#4a5a2c', '#758a42', '#a3b05c'], 6);
   },
+  // the little garden that has grown on a very old giant's head: turf with roots, flat on top, its underside along his brow (0 = the middle of its top)
+  garden(c) {
+    const R = Brush.rng(21), P = this.shape([[-102, 2, 1], [-60, -1], [0, -2], [60, -1], [103, 1, 1], [106, 10], [101, 27], [95, 46], [86, 52], [72, 47], [50, 38], [30, 33], [12, 27], [-6, 13], [-40, 9], [-80, 11], [-99, 13]]), F = [], S = [];
+    for (let i = 0; i < 16; i++) { const x = R(-20, 96), y = R(4, 8 + Math.max(0, x) * 0.32), l = R(8, 20); F.push([x, y, x + l * 0.5, y + R(1, 4), x + l, y + R(2, 7)]); }
+    this.skin(c, P, '#6a4a34', { seed: 21, scale: 0, folds: F, foldW: 1.2, foldD: 2, w: 1.6 });
+    for (let i = 0; i < 9; i++) { const x = 20 + i * 9 + R(-3, 3), y = 26 + x * 0.24 + R(-3, 2), l = R(7, 26); S.push([x, y - 4, x + R(-3, 3), y + l * 0.5, x + R(-5, 5), y + l]); } Quill.lines(c, S, 2.6, '#2b1d17', { smooth: true, a: 0, b: 0.7 }); Quill.lines(c, S, 1.3, '#9a7450', { smooth: true, a: 0, b: 0.7 });
+    for (const [x, y, r] of [[30, 17, 5], [62, 24, 6.5], [84, 34, 5], [48, 27, 3.4]]) QB.rock(c, x, y + r * 0.6, r, { mid: '#a39482' }, x);
+    this.mossOn(c, u => [-101 + u * 204, 1], 260, 15, 4, '#6d8046', 0); for (let i = 0; i < 9; i++) QB.fern(c, -92 + i * 23, 4, 14 + i * 7 % 6, { leaf: i & 1 ? '#66853c' : '#7a9444' }, i); for (const [x, y, n] of [[97, 8, 26], [80, 8, 18], [104, 5, 34]]) { const q = []; for (let i = 0; i <= 5; i++) q.push(x + Math.sin(i * 1.3 + x) * 2.6, y + n * i / 5); Quill.line(c, q, 1.6, '#4c5f2c', { smooth: true, a: 0, b: 0.5 }); c.fillStyle = '#7a9444'; c.beginPath(); for (let i = 1; i <= 5; i++) for (const d of [-1, 1]) QB.leafTo(c, q[i * 2], q[i * 2 + 1], 5.4, 1.57 - d * 0.9, 0.42); c.fill(); }
+  },
   // the hat of an egg, just burst
   eggcap(c) { const P = Quill.path(g => { g.moveTo(-17, 0); for (let i = 0; i <= 6; i++) g.lineTo(-17 + i * 5.7, i % 2 ? 6 : 0); g.quadraticCurveTo(16, -24, 0, -25); g.quadraticCurveTo(-16, -24, -17, 0); g.closePath(); }); this.skin(c, P, '#e6d9b8', { scale: 0, w: 1.4, seed: 3, over: g => { g.fillStyle = 'rgba(111,143,114,0.8)'; for (const [x, y, r] of [[-5, -14, 4], [7, -8, 3], [2, -20, 2], [-10, -6, 2]]) { g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0.4, 0, 6.3); g.fill(); } } }); },
   // the leaf the egg travels on (live). P(u) = its midrib from the hind end to the front one, w(u) = how wide it is there
