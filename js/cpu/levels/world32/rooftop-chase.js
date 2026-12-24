@@ -29,6 +29,7 @@
     return false;
   }
   cpuBrain('roofchase', {
+    bubblePos: () => null, // (HEROCITY.talk draws what it says, in the comic's own balloons)
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.c || info.intro || st.waiting || HEROCITY.book.busy()) return out;

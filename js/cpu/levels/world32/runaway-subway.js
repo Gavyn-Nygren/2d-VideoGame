@@ -29,6 +29,7 @@
     return best && { x: best.x, hi: best.y < floor - 60 };
   }
   cpuBrain('subway', {
+    bubblePos: () => null, // (HEROCITY.talk draws what it says, in the comic's own balloons)
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.levers || info.intro || st.waiting || K_busy()) return out;

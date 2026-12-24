@@ -39,7 +39,7 @@
     deck: 400, runV: 265, carryV: 180, acc: 2300, jumpV: 520, g: 1800, maxFall: 1000, bw: 22, bh: 26,
     edgeR: 32, maxSpan: 300, strainT: 7, liftR: 56, busW: 124, busH: 54, crumbleT: 2.2, wireIdle: 2.3, wireWarn: 1.05,
     wireHit: 0.4, wireW: 46, zapT: 0.9, graceT: 0.5, rescueT: 1.0, leash: 560, badgeR: 24, idleWait: 12, wireR: 44, wirePatience: 5,
-    frontV: 125, frontGap: 190, slBack: 210, slMin: 0.6, flyT: 3.6, flyH: 190, flyGap: 1500, flyStars: 12, goldT: 145, silverT: 240,
+    cheerGap: 52, frontV: 125, frontGap: 190, slBack: 210, slMin: 0.6, flyT: 3.6, flyH: 190, flyGap: 1500, flyStars: 12, goldT: 145, silverT: 240,
   };
   const GY = S.deck;
 
@@ -62,6 +62,7 @@
       else if (k === 'G') pendG = 1;
     }
     c.endX = x - 160;
+    if (!def.fall) c.segs[c.segs.length - 1].x1 += 330; // (the road goes on through the gate and out of the picture)
     return c;
   }
   const solidSegs = st => st.c.segs.filter(s => !s.gone && s.x1 > st.front + 30);
@@ -206,7 +207,7 @@
     if (r.job === 'str' && ok && i.act && r.grounded && !r.onSpan && !st.span) startSpan(st, r);
     if (r.job === 'str' && ok && i.act && r.grounded && !r.onSpan && !st.span && r.st === 'run') {
       const w = st.c.wires.find(q => Math.abs(wc(q) - r.x) < S.wireR);
-      if (w) { r.st = 'wire'; r.wire = w; r.wireT = 0; r.vx = 0; w.ph = 'held'; w.t = 0; st.stats.wires++; Sfx.play('bridgeCrackle'); Sfx.play('bridgeStretch'); K.pop(st, r.x, GY - 130, 'Got the wire!', '#cfeaea', 26); return; }
+      if (w) { r.st = 'wire'; unhint(st, r); r.wire = w; r.wireT = 0; r.vx = 0; w.ph = 'held'; w.t = 0; st.stats.wires++; Sfx.play('bridgeCrackle'); Sfx.play('bridgeStretch'); K.pop(st, r.x, GY - 130, 'Got the wire!', '#cfeaea', 26); return; }
     }
     if (r.job === 'str' && act && !st.span && r.grounded) {
       if (!edgeFor(st, r)) K.hintOnce(st, 'strWhere' + st.k, r.id, st.k > 1 ? 'Hold ' + K.key(r.id, 'act') + ' at the edge of a gap or under a wire' : 'Stand at the edge of a gap and hold ' + K.key(r.id, 'act'));
@@ -255,7 +256,7 @@
     if (!e) return;
     if (e.tooWide) { K.hintOnce(st, 'tooWide' + st.k, r.id, 'Too wide even for rubber!'); return; }
     st.span = { a: e.a, b: e.b, feet: e.feet, t: 0, grace: 0, sagNow: 6, w: e.b - e.a };
-    r.st = 'span'; r.vx = 0; r.x = e.feet === 'a' ? e.a - 4 : e.b + 4; r.face = e.feet === 'a' ? 1 : -1;
+    r.st = 'span'; unhint(st, r); r.vx = 0; r.x = e.feet === 'a' ? e.a - 4 : e.b + 4; r.face = e.feet === 'a' ? 1 : -1;
     Sfx.play('bridgeStretch'); K.sound(st, (e.a + e.b) / 2, GY - 120, 'STRRRETCH!', { size: 28, c1: '#ffffff', c2: '#e08a92', rot: -0.08 });
   }
   function spanStep(st, dt) {
@@ -307,7 +308,7 @@
     // and the stretchy one on the side where they are needed next (a slab that fell behind them could shut them off for good)
     if (r.job === 'str') { const g = gaps(st).find(q => r.rx0 > q.a - 12 && r.rx0 < q.b + 12), to = g && plan(st).str, left = to && to.x <= g.a, back = to && (left || to.x >= g.b) && segAt(st, left ? g.a - 24 : g.b + 24); if (back) r.rx1 = left ? Math.max(back.x0 + 20, g.a - 40) : Math.min(back.x1 - 20, g.b + 40); }
     Sfx.play('shrunkSquee'); Sfx.play('cityBoing', 0.8);
-    K.pop(st, r.x, GY + 40, 'Gotcha!', K.PCOL[st.str], 26);
+    K.pop(st, r.x + (r.x < r.rx1 ? -95 : 95), GY + 40, 'Gotcha!', K.PCOL[st.str], 26); // (beside the hero, away from the arm)
     goldCheck(st);
   }
   // the gap nearest to x that lies between x and the bus (x may be right over it)
@@ -355,6 +356,8 @@
       if (on && !(road(b.x - w) && road(b.x + w)) && on.x1 - on.x0 > 2 * w + 8) b.x = approach(b.x, clamp(b.x, on.x0 + w + 4, on.x1 - w - 4), 160 * dt);
     }
   }
+  // (whoever has just done what a longer hint asked for doesn't need to go on reading it)
+  const unhint = (st, r) => { const q = st.hints && st.hints[r.id]; if (q) q.life = Math.min(q.life, q.t + 0.25); };
   function badges(st) {
     for (const r of st.run) {
       for (const q of st.c.badges) {
@@ -384,7 +387,12 @@
   }
   function endStep(st, dt) {
     st.endT += dt;
-    if (!st.sl) { if (st.endT > 1.7 && !st.cleared) { st.cleared = true; K.book.next(st); } return; }
+    if (!st.sl) {
+      // (they cheer side by side: on the same spot the one in front hid the other)
+      const [a, b] = st.run, d = a.x - b.x, by = Math.min(dt * 110, (S.cheerGap - Math.abs(d)) / 2) * (d < 0 ? -1 : 1);
+      if (Math.abs(d) < S.cheerGap) { a.x += by; b.x -= by; }
+      if (st.endT > 1.7 && !st.cleared) { st.cleared = true; K.book.next(st); } return;
+    }
     for (const r of st.run) { r.sq = Math.max(0, r.sq - dt * 4); if (r.y < GY) { r.vy += S.g * dt; r.y = Math.min(GY, r.y + r.vy * dt); r.x += (r.job === 'str' ? 150 : -150) * dt; if (r.y >= GY) { r.sq = 0.8; r.vy = 0; r.grounded = true; } } }
     if (Math.floor(st.endT * 2.2) !== Math.floor((st.endT - dt) * 2.2)) Sfx.play('cityPop', 0.7 + (Math.floor(st.endT * 2.2) % 4) * 0.12);
     if (st.endT > 0.5 && !st.party) { st.party = true; Sfx.play('bridgeFanfare'); K.confetti(st, st.bus.x, GY - 220, 80); }
@@ -612,7 +620,8 @@
     else if (fly) rot = (st.bus.rot || 0) * 0.8;
     else if (!r.grounded) rot = r.face * clamp(r.vy / 2000, -0.15, 0.15);
     if (r.grounded && !fly) { ctx.fillStyle = 'rgba(16,10,30,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 1, 20, 4.6, 0, 0, TAU); ctx.fill(); }
-    if (r.st === 'rescue') { const Y = st.run[st.str], mx = (r.x + r.rx1) / 2; B.arm(Y.id, u => [(1 - u) * (1 - u) * r.rx1 + 2 * u * (1 - u) * mx + u * u * r.x, (1 - u) * (1 - u) * (GY - 6) + 2 * u * (1 - u) * (r.y + 40) + u * u * (r.y - 20)], t); }
+    // the rubber arm: it reaches out from the stretchy hero, or, when it is their own, holds on to the road they come back to
+    if (r.st === 'rescue') { const Y = st.run[st.str], own = r === Y || Y.st !== 'run' || Math.abs(Y.x - r.x) > 460, ax = own ? r.rx1 : Y.x, ay = own ? GY - 6 : Y.y - 24, mx = (r.x + ax) / 2; B.arm(Y.id, u => [(1 - u) * (1 - u) * ax + 2 * u * (1 - u) * mx + u * u * r.x, (1 - u) * (1 - u) * ay + 2 * u * (1 - u) * (r.y + 40) + u * u * (r.y - 20)], t); }
     const pull = st.sl && st.sl.ph === 'aim' && r.job === 'lift' ? st.sl.pull : 0; if (pull) rot = -0.16 * pull;
     const strain = carrying ? 0.9 + Math.sin(t * 14) * 0.012 : sy;
     K.big(r.id, r.x, r.y, HS, { face: r.face, rot, sy: strain, sx: carrying ? 1.08 : 2 - sy, vx: r.grounded && !fly ? r.vx / HS : 0, air: !r.grounded || fly, mood: carrying || pull || r.st === 'wire' ? 'fierce' : st.state === 'end' ? 'happy' : null, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0, capeV: fly ? 1 : clamp(Math.abs(r.vx) / 300 + 0.25 + (st.k === 2 ? 0.4 : 0), 0, 1), arms: carrying || fly || st.state === 'end' ? 'up' : null, hands: carrying || fly, glow: carrying ? '#ffd25a' : r.st === 'wire' && Math.sin(t * 40) > 0 ? '#cfeaea' : null, kit: r.job === 'lift' ? 'strong' : 'stretch' });
@@ -640,7 +649,7 @@
       const bx = x + w * u, col = ['#d9a63a', '#558a5c', '#b03c34', '#3f6f92'][st.k]; ctx.beginPath(); rr(bx - 12 * z, y - 14 * z, 24 * z, 12 * z, 3 * z); K.inkFill(col, 2); ctx.fillStyle = '#ffffff'; for (let n = 0; n < 3; n++) ctx.fillRect(bx - 9 * z + n * 6.5 * z, y - 11.5 * z, 4.6 * z, 4.6 * z); for (const n of [-6, 6]) { circle(bx + n * z, y - 1 * z, 2.8 * z); ctx.fillStyle = INK; ctx.fill(); }
       if (st.gold) K.word('Gold cable!', W / 2, y - 36 * z, 18 * z, '#f3c64c', { lw: 5 });
     }
-    if (!K.book.busy() && !st.waiting) prompts(st, pl);
+    if (!K.book.busy() && !st.waiting) { prompts(st, pl); K.talk(st, r => [Lens.sx(r.x - st.cam.x), Lens.sy(Math.min(r.y, GY) - (r.job === 'lift' && st.bus.held ? 52 + B.BUS[st.k].h : 62))]); }
     K.book.draw(st);
   }
   function prompts(st, pl) {
@@ -648,7 +657,7 @@
     const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, GY) - (r.job === 'lift' && st.bus.held ? 52 + B.BUS[st.k].h : 62));
     if (st.state === 'sling') {
       if (q.ph === 'aim') { P.say(Yn, q.tight ? (q.pull >= 0.9 ? 'Let go!' : 'Keep holding ' + K.key(Yn, 'act')) : 'Hold ' + K.key(Yn, 'act') + ': be the slingshot!', clamp(Lens.sx(q.px - cx), 90, W - 90), Lens.sy(GY - 150), C.gold, true); P.say(Tn, q.pull >= 0.97 ? 'Tight!' : q.tight ? 'Walk back! Hold ' + K.key(Tn, 'left') : 'Wait for ' + NAMES[Yn], sx(T), Lens.sy(GY - 150), C.gold, q.tight && q.pull < 0.97); }
-      else if (q.ph === 'fly' && q.t < 1.7) { P.say(Yn, 'Steer! ' + K.key(Yn, 'up') + ' ' + K.key(Yn, 'down'), sx(Y) - 60, Lens.sy(Y.y - 62), C.gold, true); P.say(Tn, 'Steer! ' + K.key(Tn, 'up') + ' ' + K.key(Tn, 'down'), sx(T) + 70, Lens.sy(T.y - 62), C.gold, true); }
+      else if (q.ph === 'fly' && q.t < 1.7) { P.say(Yn, 'Steer! ' + K.key(Yn, 'up') + ' ' + K.key(Yn, 'down'), sx(Y) - 60, Lens.sy(Y.y - 62), C.gold, true, sx(Y)); P.say(Tn, 'Steer! ' + K.key(Tn, 'up') + ' ' + K.key(Tn, 'down'), sx(T) + 70, Lens.sy(T.y - 62), C.gold, true, sx(T)); }
       return;
     }
     if (st.state !== 'go') return;
@@ -669,7 +678,7 @@
       else if (pl.str.why === 'over') { s = pl.str.act ? 'Tap ' + K.key(Yn, 'act') + ' to boing over!' : 'To the edge ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); pulse = !!pl.str.act; }
       else if (pl.stage === 'span') { s = 'Hold ' + K.key(Yn, 'act') + ' to stretch!'; pulse = true; }
       else if (pl.G && pl.stage !== 'end' && Math.abs(pl.str.x - Y.x) > 30 && (first || Y.x < pl.G.a - 400)) { s = 'To the gap\'s edge ' + K.key(Yn, pl.str.x > Y.x ? 'right' : 'left'); col = '#ffe7a8'; }
-      if (Y.st === 'run' || Y.st === 'span' || Y.st === 'wire') P.say(Yn, s, Y.st === 'span' ? clamp(Lens.sx((st.span.feet === 'a' ? st.span.b : st.span.a) - cx), 80, W - 80) : sx(Y) + (Y.st === 'wire' ? 70 : 0), Y.st === 'span' ? Lens.sy(GY - 56) : sy(Y), col, pulse);
+      if (Y.st === 'run' || Y.st === 'span' || Y.st === 'wire') P.say(Yn, s, Y.st === 'span' ? clamp(Lens.sx((st.span.feet === 'a' ? st.span.b : st.span.a) - cx), 80, W - 80) : sx(Y) + (Y.st === 'wire' ? 70 : 0), Y.st === 'span' ? Lens.sy(GY - 56) : sy(Y), col, pulse, Y.st === 'wire' ? sx(Y) : undefined);
     }
   }
 

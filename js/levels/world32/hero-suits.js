@@ -4,7 +4,8 @@
    (heroDraw, js/hero.js), but every part is inked by INKER: a stitched suit with a collar, a belt and an emblem, gloves, boots,
    a mask with living eyes, and a cape with folds that streams behind them. The parts are painted once each (artSprite).
    A hero's costume follows the power: kits 'speed', 'strong', 'stretch', 'web', 'ghost', 'champ' (none: the plain hero suit).
-   Pip wears green, gold and a crimson cape (never blue or brown), Bo ink-blue, teal and gold (never orange or red).
+   Pip's suits are orange and gold with green gloves, boots and mask and a crimson cape (never blue or brown: in green suits
+   nobody could tell that this was Pip), Bo's ink-blue, teal and gold (never orange or red).
      o: face, rot, s, sy, sx, vx (so the legs run), vy, air (in the air; else read from vy), stun, alpha, capeV (0 still .. 1 flat out),
         capeUp (the cape blows upwards, falling), arms ('up' | 'ready' | 'grip'), hands ([[x, y], [x, y]] body units, or true with arms),
         pose, mood, gaze, tilt, glow (an aura colour), kit, vanish (the ghost's see-through look), fist ([left, right] how big a champion's gloves are), who (whose walk it is: a portrait and a
@@ -15,14 +16,14 @@
   const K = HEROCITY, I = INKER, INK = I.INK, TAU = Math.PI * 2, H_ = K.hash, SK = [{ hi: '#ffc07a', mid: '#ec7f2e', lo: '#b04a1c' }, { hi: '#b6d2f2', mid: '#5f93d6', lo: '#335d9f' }];
   // suit, side panel, trim, boots, glove, mask, emblem ground
   const COL = [
-    { suit: '#1f8a52', side: '#125a3c', trim: '#f2c23a', boot: '#f2c23a', glove: '#f2c23a', mask: '#123a2a', cape: '#c4202e', lining: '#6d0f22', lens: '#d8fff0' },
+    { suit: '#e4582a', side: '#a5341f', trim: '#f6cb4c', boot: '#1f7d4a', glove: '#1f7d4a', mask: '#15573a', cape: '#b81a30', lining: '#6d0f22', lens: '#d8fff0' },
     { suit: '#27356e', side: '#18204a', trim: '#f4d568', boot: '#f4d568', glove: '#f4d568', mask: '#141c42', cape: '#eeb93a', lining: '#96641a', lens: '#fff3c2' },
   ];
   const KITS = {
-    plain: [{}, {}], speed: [{ glove: '#f7f0dc' }, { suit: '#157a80', side: '#0c4a56', mask: '#0b3440', glove: '#f7f0dc' }],
-    strong: [{ suit: '#2a8f46', side: '#175a30' }, {}],
-    stretch: [{ suit: '#e6b93a', side: '#1f7d4a', trim: '#1c5f3c', boot: '#1c5f3c', glove: '#1c5f3c' }, { suit: '#cfe9dc', side: '#1a7c86', trim: '#125a68', boot: '#125a68', glove: '#125a68' }],
-    web: [{ suit: '#1d7a4c', side: '#10482f', boot: '#10482f', glove: '#10482f' }, { suit: '#17788a', side: '#0d4656', boot: '#0d4656', glove: '#0d4656' }],
+    plain: [{}, {}], speed: [{ boot: '#f2c23a', glove: '#f7f0dc' }, { suit: '#157a80', side: '#0c4a56', mask: '#0b3440', glove: '#f7f0dc' }],
+    strong: [{}, {}],
+    stretch: [{ suit: '#f0b83c', side: '#d94f26', trim: '#1c6b42', boot: '#1c6b42', glove: '#1c6b42' }, { suit: '#cfe9dc', side: '#1a7c86', trim: '#125a68', boot: '#125a68', glove: '#125a68' }],
+    web: [{ suit: '#ea6a28', side: '#1d7a4c' }, { suit: '#17788a', side: '#0d4656', boot: '#0d4656', glove: '#0d4656' }],
     ghost: [{ suit: '#efdcc0', side: '#c4a589', trim: '#a87f62', boot: '#8d6a58', glove: '#f6ead4', cape: '#f3e4cb', lining: '#a98a72' }, { suit: '#d4e2ee', side: '#9db6cd', trim: '#6f8fae', boot: '#5d7a98', glove: '#ecf4fa', cape: '#dfeaf4', lining: '#86a0ba' }],
     champ: [{ boot: '#f7f0dc' }, { boot: '#f7f0dc' }],
   };

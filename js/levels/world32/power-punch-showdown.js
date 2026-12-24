@@ -451,8 +451,9 @@
     ctx.restore();
   }
   function drawTop(st) {
+    st.keepOff = G.match && (G.match.phase === 'end' || G.match.phase === 'over') ? [{ x: W / 2, y: 214, w: 740, h: 190 }] : null; // (no sound word behind the result's panel)
     K.drawPops(st, 0, 0);
-    ctx.save(); Lens.apply(); K.drawWords(st, 0, 0, st.f.filter(F => !F.out)); ctx.restore();
+    K.drawWords(st, 0, 0, st.f.filter(F => !F.out)); // (these two work out their place on the screen by themselves)
     const z = st.hz; // the warnings, at the edge something comes from
     if (z && z.warn > 0) Art.warn(z.kind === 'signal' ? W - 60 : z.dir > 0 ? 60 : W - 60, clamp(Lens.sy(z.kind === 'signal' ? (PO.sigY[0] + PO.sigY[1]) / 2 : 250), 120, H - 150), st.wt);
     // off-screen arrows for anyone above the top of the screen
@@ -500,7 +501,7 @@
         else if (pl.theyWind && !F.block && st.stat.blocks[F.id] < 2) { s = 'Block! Hold ' + K.key(F.id, 'down'); pulse = true; }
         else if (pl.inReach && pl.facing && F.punch < 0 && st.stat.hits[F.id] < 4) s = 'Punch! ' + K.key(F.id, 'act');
         else if (st.orb && st.orb.landed && pl.orbMine) s = 'Grab the power!';
-        P.say(F.id, s, clamp(Lens.sx(F.x), 80, W - 80), clamp(Lens.sy(F.y - 58), 84, H - 110), null, pulse);
+        P.say(F.id, s, clamp(Lens.sx(F.x), 80, W - 80), Math.min(Lens.sy(F.y - 58), H - 110), null, pulse, Lens.sx(F.x));
       }
     }
   }

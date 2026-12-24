@@ -88,10 +88,10 @@
       ctx.restore();
     } else if (m.phase === 'count') {
       const n = Math.max(1, 3 - Math.floor(m.t / MATCH.beat)), f = (m.t % MATCH.beat) / MATCH.beat, s = 1 + 0.55 * Math.pow(1 - Math.min(1, f * 3.2), 2), q = f > 0.86 ? 1 - (f - 0.86) * 2 : 1;
-      ctx.save(); ctx.translate(W / 2, 106); tag('Round ' + m.round + ' · ' + narr, 0, 15 * z, '#fff3a8'); ctx.restore();
-      ctx.save(); ctx.translate(W / 2, 226); ctx.scale(s * q * z, s * q * z); ctx.rotate([0, 0.07, -0.08, 0.05][n]); flash(n); K.word(String(n), 0, 4, 92, '#fff8e6', { lw: 16, shadow: 5 }); ctx.restore();
+      ctx.save(); ctx.translate(W / 2, 236); ctx.scale(s * q * z, s * q * z); ctx.rotate([0, 0.07, -0.08, 0.05][n]); flash(n); K.word(String(n), 0, 4, 92, '#fff8e6', { lw: 16, shadow: 5 }); ctx.restore();
+      ctx.save(); ctx.translate(W / 2, 106); tag('Round ' + m.round + ' · ' + narr, 0, 15 * z, '#fff3a8'); ctx.restore(); // (over the points of the burst)
     } else if (m.phase === 'live' && m.goT > 0) {
-      const f = 1 - m.goT / MATCH.go; ctx.save(); ctx.globalAlpha = cl(m.goT / 0.22); ctx.translate(W / 2, 222); const s = (0.7 + 0.5 * out(f * 3) + 0.12 * f) * z; ctx.scale(s, s); ctx.rotate(-0.07); flash(0, 1.35); K.word('GO!', 0, 4, 96, GOLD, { lw: 17, shadow: 6 }); ctx.restore();
+      const f = 1 - m.goT / MATCH.go; ctx.save(); ctx.globalAlpha = cl(m.goT / 0.22); ctx.translate(W / 2, 236); const s = (0.7 + 0.42 * out(f * 3) + 0.1 * f) * z; ctx.scale(s, s); ctx.rotate(-0.07); flash(0, 1.35); K.word('GO!', 0, 4, 96, GOLD, { lw: 17, shadow: 6 }); ctx.restore();
     } else if ((m.phase === 'end' || m.phase === 'over') && m.end) {
       const e = m.end, who = e.final ? e.matchWinner : e.winner, w = who >= 0, u = out(m.t / 0.26), t = G.clock;
       ctx.save(); ctx.translate(W / 2, 206); ctx.rotate(-0.025); ctx.scale(z * (0.88 + 0.12 * u), z * (0.88 + 0.12 * u)); ctx.globalAlpha = cl(m.t / 0.08); bill(w ? who : 2); ctx.globalAlpha = 1;

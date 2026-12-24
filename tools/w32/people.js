@@ -4,7 +4,9 @@
 // make no sense.
 //
 //   node tools/w32/people.js <32-1|32-2|32-3|32-4> [--styles=good,slow,…] [--as=0,1] [--seeds=1,2 or 1-20] [--runs=good0s1,slow1s2]
-//        [--max=420] [--skill=easy|normal|hard (the opponent in 32-4)] [--jobs=3 (pages side by side)] [--trace=2] [--words] [--shots=dir] [--throw=8 (32-2, 32-3)] [--real --pace=2 (over http with loading screen, painters, light and its own clock)]
+//        [--max=420] [--skill=easy|normal|hard (the opponent in 32-4)] [--jobs=3 (pages side by side)] [--trace=2] [--words] [--shots=dir] [--events=dir] [--throw=8 (32-2, 32-3)] [--real --pace=2 (over http with loading screen, painters, light and its own clock)]
+// --events=dir takes two pictures (0.2 and 0.7 s after) of everything that is called out for the first time in a run (falls, bonks, zaps,
+// gold help, breaks, power-ups...), three to a row, for looking at rare moments.
 // --shots draws the level (so an error in the drawing counts too) and saves a sheet of small pictures per run; without it nothing is
 // drawn and a run takes about a second. With --trace, --plan adds what the level's plan() tells the two to do. --words lists what was written on the screen, --quiet prints only the runs with a fault.
 //
@@ -22,7 +24,8 @@
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside a holder, or
 // somebody who is away or stays behind; the break the level takes while nobody presses anything doesn't count). "turned" is how often the
-// computer went the other way (5 px or more) within 4 s: more than about 8 looks like trembling.
+// computer went the other way (5 px or more) within 4 s: more than about 8 looks like trembling. "out of the picture" is the longest time that
+// somebody couldn't be seen.
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, has = k => args.includes('--' + k);
@@ -32,7 +35,7 @@ const list = [], span = s => s.split(',').flatMap(q => { const m = /^(\d+)-(\d+)
 if (opt('runs', '')) for (const r of opt('runs', '').split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
 else for (const s of span(opt('seeds', '1'))) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, s]);
 
-const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, words, thrown, real }) => {
+const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, words, thrown, real, events }) => {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, versus = P.LEVELS[i].kind === 'versus';
   const raf = window.requestAnimationFrame.bind(window); let fast = 1; window.requestAnimationFrame = real ? f => raf(t => f(t * fast)) : () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = !real; P.K3D.noRender = true; if (!real) document.getElementById('overlay').style.display = 'none';
   G.manual = !real; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i];
@@ -42,7 +45,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
   if (brain.reset) brain.reset(mine);
   // what the hints say (the balloons of HEROCITY.prompter), for the reader; and every line on the screen, for --words
   let hints = []; const said = new Map(), keyWas = K.key, prompterWas = K.prompter, note = s => { if (s) said.set(s, (said.get(s) || 0) + 1); };
-  K.key = (id, w) => '<' + w + '>'; K.prompter = s => { const q = prompterWas(s); return { say(id, str, x, y, col, pulse) { if (str) { note((id ? 'Bo: ' : 'Pip: ') + str); if (id === as) hints.push(str); } return q.say(id, str, x, y, col, pulse); } }; };
+  K.key = (id, w) => '<' + w + '>'; K.prompter = s => { const q = prompterWas(s); return { say(id, str, x, y, col, pulse, tx) { if (str) { note((id ? 'Bo: ' : 'Pip: ') + str); if (id === as) hints.push(str); } return q.say(id, str, x, y, col, pulse, tx); } }; };
   const read = () => { hints = []; const c = ctx, page = K.page, book = K.book.draw; ctx = Quill.none.getContext('2d'); K.book.draw = () => 0; try { M.hud(); } catch (e) { console.error('hud', e.stack); } finally { ctx = c; K.book.draw = book; K.page = page; } if (st.msg) note('- ' + (st.msg.text || st.msg)); return hints; };
   const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, ahead: 0.14 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
   const PAUSE = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], ahead: [20, 1] }, q = { late: [], pause: 0, next: 3 + R() * 6, kind: style, knext: 0, tap: 0, out: {}, snext: 4 + R() * 5, stray: 0, rnext: 3 + R() * 4, rush: 0, x0: 0, still: 0, eye: 0.5 };
@@ -115,11 +118,20 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
     else { const o = st.run[1 - w]; put(st.run[w], roof || Math.abs(o.x - a) < M.S.leash ? a : Math.max(from, o.x - R() * M.S.leash)); if (!ok(st.run[w].x)) st.run[w].grounded = false; }
     best.clear(); q.tlog = (q.tlog || []).concat((n * DT).toFixed(0) + 's k' + st.k + ' ' + st.run.map(r => Math.round(r.x)) + (roof ? '' : ' bus ' + Math.round(st.bus.x)));
   };
+  // --events: whatever the level calls out (sound words, pops, messages) for the first time gets two pictures
+  const heard = new Set(), due = [], sheets = []; let msgWas = null, cell = 0;
+  const hear = s => { const w = String(s || '').toUpperCase().replace(/\d+/g, '#'); if (w && !heard.has(w)) { heard.add(w); due.push([n + 24, w], [n + 84, w]); } };
+  if (events) for (const f of ['pop', 'sound']) { const own = K[f]; K[f] = (...a) => { hear(a[3]); return own(...a); }; }
+  function snap() {
+    if (st.msg && st.msg !== msgWas) { msgWas = st.msg; hear(st.msg.text); } if (st.waiting) hear('(break)'); due.sort((a, b) => a[0] - b[0]);
+    if (due.length && (n % 8 === 0 || due[0][0] <= n)) { __step = false; P.render(1 / 15); __step = true; }
+    while (due.length && due[0][0] <= n) { if (cell % 15 === 0) { const c = document.createElement('canvas'); c.width = 1920; c.height = 1800; sheets.push(c); } const c = sheets[sheets.length - 1].getContext('2d'), x = cell % 3 * 640, y = Math.floor(cell % 15 / 3) * 360; c.drawImage(canvas, x, y, 640, 360); c.fillStyle = '#000'; c.fillRect(x, y + 342, 640, 18); c.fillStyle = '#fff'; c.font = '14px sans-serif'; c.textAlign = 'left'; const at = due[0][0], names = []; while (due.length && due[0][0] === at) names.push(due.shift()[1]); c.fillText((n * DT).toFixed(1) + ' s  ' + names.join(' + ').slice(0, 80), x + 6, y + 356); cell++; }
+  }
   const best = new Set(), parts = []; let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, part = -1, breaks = 0; const turns = [], lines = [], steps = Math.round(maxT / DT);
   function photo() { const sec = Math.round(n * DT); if (sec !== photo.at && sec % shots.every === shots.off && shot < 36) { photo.at = sec; pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
   const pics = shots ? Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }) : null, pc = pics && pics.getContext('2d'); let shot = 0, after = 0; // (after: the end is watched for four seconds, too)
   const on = () => n < steps && (G.mode === 'play' || G.mode === 'clear' && after < 480);
-  let halts = 0, longest = 0;
+  let halts = 0, longest = 0; const gone = [0, 0], away = { t: 0, text: '' };
   if (real) {                                                                       // the game's own loop runs; the person's keys go in before each of its steps
     const own = window.step, draw = window.render; let was = 0;
     window.step = d => { __step = true; if (G.mode === 'play') cpuApply(me, person() || {}); own(d); n++; if (G.mode === 'play') watch(); __step = false; };
@@ -128,7 +140,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
   } else while (on()) {
     for (let k = 0; k < 120 && on(); k++, n++) {
       cpuApply(me, G.mode === 'play' ? person() || {} : {}); G.freeze = Math.max(0, (G.freeze || 0) - DT); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
-      if (G.mode !== 'play') { after++; continue; } watch();
+      if (events) snap(); if (G.mode !== 'play') { after++; continue; } watch();
     }
     if (shots) { __step = false; P.render(1 / 30); __step = true; photo(); }
     await new Promise(r => setTimeout(r, 0));
@@ -142,11 +154,15 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
        if (d) turn = x; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
       for (const id of [0, 1]) if (!isFinite(at(id) + up(id)) || Math.abs(at(id)) > 1e5 || Math.abs(up(id)) > 1e4) odd = odd || `${id ? 'Bo' : 'Pip'} at ${at(id)},${up(id)} after ${(n * DT).toFixed(1)}s`;
       if (words && n % 30 === 0) read();
+      if (!versus) them().forEach((r, id) => { // how long a hero is out of the picture (the zoom is left out of it, it would only show more)
+        const X = r.x - st.cam.x, off = X < -24 || X > W + 24 || r.y > H + 40 || r.y < -60;
+        gone[id] = off && !st.waiting ? gone[id] + DT : 0; if (gone[id] > away.t) Object.assign(away, { t: gone[id], text: `${gone[id].toFixed(1)}s (${id ? 'Bo' : 'Pip'}, ${r.st || ''}, till ${Math.round(n * DT)}s)` });
+      });
       if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(them().map(z => [z.st || z.pow || '', Math.round(z.x), Math.round(z.y)])) + ' ' + JSON.stringify(read()) + ' ' + JSON.stringify(CPU.bubbles.filter(b => b && b.t > 0).map(b => b.text)) + ' me ' + Object.keys(CPU.last[as]).filter(w => CPU.last[as][w]) + ' pc ' + Object.keys(l).filter(w => l[w]) + (plan && M.plan && !versus ? ' plan ' + JSON.stringify(M.plan(st), (k, v) => (k === 'O' || k === 'G' || k === 'L' || k === 'plats' ? undefined : typeof v === 'number' ? Math.round(v) : v)) : ''));
     }
   if (shots && !real) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); K.key = keyWas; K.prompter = prompterWas; __step = false; const res = G.results[i];
   return { real: real && `opened after ${opened.toFixed(1)} s, frames over 150 ms ${halts}${halts ? ' (longest ' + longest + ')' : ''}, painters ${Painters.on ? 'on' : 'off'}${Painters.broken ? ' BROKEN' : ''}`, ok: !!res, t: Math.round((n - after) * DT), parts, breaks: Math.round(breaks), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && !versus && res.medal && res.medal.values, versus: res && versus ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', won: res && versus ? res.winner === as : null,
-    stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], tossed: q.tlog && q.tlog.length + 'x, last ' + q.tlog[q.tlog.length - 1], end: far() + ' ' + JSON.stringify(them().map(z => [z.st, Math.round(z.x), Math.round(z.y || 0)])), lines, said: words ? [...said] : [], pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+    stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, away: away.t > 0.6 ? away.text : '', errs: [...CPU.errs], tossed: q.tlog && q.tlog.length + 'x, last ' + q.tlog[q.tlog.length - 1], end: far() + ' ' + JSON.stringify(them().map(z => [z.st, Math.round(z.x), Math.round(z.y || 0)])), lines, said: words ? [...said] : [], pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '', sheets: sheets.map(c => c.toDataURL('image/jpeg', 0.88)) };
 };
 
 const serve = () => new Promise(done => {
@@ -169,12 +185,13 @@ const serve = () => new Promise(done => {
       // a new page for every run: nothing is left over from the one before, so a run repeats exactly
       errors.length = 0; const t0 = Date.now(); await page.goto((real ? `http://127.0.0.1:${server.address().port}/index.html` : 'file://' + path.resolve(__dirname, '../..', 'index.html')) + '?lumen=' + (shots || real ? 1 : 0));
       await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), plan: has('plan'), words: has('words'), thrown: +opt('throw', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null, real });
+      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), plan: has('plan'), words: has('words'), thrown: +opt('throw', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null, real, events: !!opt('events', '') });
       if (r.lines.length) console.log(r.lines.join('\n')); for (const [s, k] of r.said) all.set(s, (all.get(s) || 0) + k); if (r.won !== null) { over++; won += r.won; }
       if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
+      if (opt('events', '')) { fs.mkdirSync(opt('events', ''), { recursive: true }); r.sheets.forEach((u, k) => fs.writeFileSync(path.join(opt('events', ''), `${code}-${style}${as}s${seed}-${k + 1}.jpg`), Buffer.from(u.split(',')[1], 'base64'))); }
       const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : style === 'holder' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
       const T = tally[style] || (tally[style] = { n: 0, t: 0, still: 0, turned: 0, stall: 0, medals: {} }); T.n++; T.t += r.t; T.still = Math.max(T.still, r.idleMax); T.turned = Math.max(T.turned, r.shake); T.stall = Math.max(T.stall, r.stall); T.medals[r.medal || r.versus.split(' ')[0] || 'open'] = (T.medals[r.medal || r.versus.split(' ')[0] || 'open'] || 0) + 1;
-      if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${r.real ? r.real + ' | ' : ''}${r.tossed ? 'thrown ' + r.tossed + ' ' : ''}${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+      if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.away ? ', out of the picture ' + r.away : ''}${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${r.real ? r.real + ' | ' : ''}${r.tossed ? 'thrown ' + r.tossed + ' ' : ''}${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     }
   };
   await Promise.all(Array.from({ length: Math.min(list.length, +opt('jobs', shots || real ? 1 : 3)) }, lane));

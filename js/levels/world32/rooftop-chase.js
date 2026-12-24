@@ -403,6 +403,11 @@
     const n = st.net;
     if (n.t < 0.3 && n.t + dt >= 0.3) K.sound(st, n.x, n.y - 70, 'SNAG!', { size: 26, c1: '#ffffff', c2: '#c8322e' });
     n.t += dt;
+    // (caught in the middle of a jump: down onto the roof with net and all, it used to hang in the air)
+    for (const q of st.run) if (!q.grounded) {
+      const R = roofAt(st.c, q.x), was = q.y; q.vy = Math.min(S.maxFall, Math.max(0, q.vy) + S.g * dt); q.y = Math.min(q.y + q.vy * dt, 700);
+      if (R && was <= R.top + 1 && q.y >= R.top) { q.y = R.top; q.vy = 0; q.grounded = true; q.sq = 1; }
+    }
     if (n.t < S.netT) return;
     st.net = null;
     // both go back to the roof before that drone
@@ -519,7 +524,7 @@
       if (R && T.y >= top && T.vy > 0) { T.y = top; T.vy = 0; }
       if (T.y > 700) { T.y = top; T.vy = 0; }
     } else T.y = top;
-    if (T.t > 1 && Math.random() < dt * 0.16 && st.state === 'go') K.pop(st, T.x, T.y - 122, ['Catch me if you can!', 'Too slow, heroes!', 'Shiny! All mine!', 'Finders keepers!'][Math.floor(Math.random() * 4)], '#efd8d0', 18, { from: T });
+    if (T.t > 1 && Math.random() < dt * 0.16 && st.state === 'go') K.pop(st, T.x, T.y - 122, ['Catch me if you can!', 'Too slow, heroes!', 'Shiny! All mine!', 'Finders keepers!'][st.boast = ((st.boast || 0) + 1 + Math.floor(Math.random() * 3)) % 4], '#efd8d0', 18, { from: T }); // (never the same boast twice in a row)
   }
 
   /* ---------- the camera ---------- */
@@ -672,7 +677,11 @@
     } else if (st.last) { const s = shipAt(st); if (s.x < Q + 260) Art.airship(s.x, s.y, t); }
     if (!a && T.x > L && T.x < Q) Art.bird(T.x, T.y, 1.35, Math.abs(T.vx || 0) > 20 || T.vy !== 0 ? 1 : 0, Math.abs(T.vx || 0) > 20 ? 1 : -1, t, { flap: T.vy !== 0, laugh: T.vx < 20 && Math.sin(t * 9) > 0 });
     if (sw) { Art.web(sw.g.ax, sw.g.ay, Wb.x + (sw.state === 'ready' ? 8 : 0), Wb.y - 34, t, sw.state === 'ready' ? 16 : 0); Art.splat(sw.g.ax, sw.g.ay); }
-    for (const r of st.run) if (r.st === 'rescue') Art.web(r.rx1, r.ry1 - 190, r.x, r.y - 30, t);
+    // somebody is pulled back up: the line comes from the web-slinger's hand, or, when it is the web-slinger who hangs on it, from the edge of the roof
+    for (const r of st.run) if (r.st === 'rescue') {
+      const hand = r !== Wb && Wb.st !== 'rescue' && Math.abs(Wb.x - r.x) < 620, R = roofAt(st.c, r.rx1), ax = hand ? Wb.x : R ? (r.rx0 > r.rx1 ? R.x1 - 6 : R.x0 + 6) : r.rx1, ay = hand ? Wb.y - 34 : (R ? R.top : r.ry1) - 4;
+      Art.web(ax, ay, r.x, r.y - 30, t); if (!hand) Art.splat(ax, ay);
+    }
     // holding hands while invisible: a ring of ghost light round the two of them
     if (Gh.inv && Wb.inv && !a) { const mx = (Gh.x + Wb.x) / 2, my = (Gh.y + Wb.y) / 2 - 20; ctx.beginPath(); ctx.ellipse(mx, my, 48 + Math.sin(t * 6) * 3, 38, 0, 0, TAU); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d9ebe6'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     // a let-go marker while swinging: a flat green landing spot
@@ -713,7 +722,7 @@
     const pl = plan(st), Wn = st.web, Gn = st.gho;
     K.badge(Wn, 'web-slinger'); K.badge(Gn, 'ghost', a ? {} : { meter: st.meter, col: st.lock ? '#c8322e' : st.meter < 0.35 ? '#e0a03a' : '#2f8a80' });
     if (a && a.ph === 'ride') { const w = 300 * z, x = W / 2 - w / 2, y = H - 50 * z; K.box(x, y, w, 30 * z, K.PAPER, { sh: 4, r: 3 }); K.meter(x + 10 * z, y + 9 * z, w - 20 * z, 12 * z, a.pull, a.alarm > 0 ? '#c8322e' : '#4f9a62'); const lit = a.lw > 0; K.word(a.alarm > 0 ? 'Spotted! The line slips!' : lit ? 'Light! Vanish!' : 'Climb to the ship!', W / 2, y - 12 * z, 22 * z, a.alarm > 0 ? '#ffb0a0' : lit ? '#9ed6da' : '#f3c64c', { lw: 5 }); }
-    if (!K.book.busy() && !st.waiting) prompts(st, pl);
+    if (!K.book.busy() && !st.waiting) { prompts(st, pl); if (!a || a.ph !== 'end') K.talk(st, r => [Lens.sx(r.x - st.cam.x), Lens.sy(Math.min(r.y, 520) - 56)]); }
     K.book.draw(st);
   }
   function prompts(st, pl) {
@@ -721,9 +730,9 @@
     const far = pl.O && pl.O.d && pl.O.d.enter - Math.max(Wb.x, Gh.x) > 260;
     const sx = r => clamp(Lens.sx(r.x - cx), 80, W - 80), sy = r => Lens.sy(Math.min(r.y, 520) - 56);
     if (a) {
-      if (a.ph === 'aim') { P.say(Wn, 'Web the airship! ' + K.key(Wn, 'act'), sx(Wb) + 40, sy(Wb), C.gold, true); return; }
-      if (a.ph === 'grab') { P.say(Gn, 'Hold on! ' + K.key(Gn, 'act'), sx(Gh) - 40, sy(Gh), C.gold, true); return; }
-      if (a.ph === 'ride') { P.say(Wn, a.pull >= 1 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 110, 90, W - 90), Lens.sy(Wb.y - 20), C.gold, true); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 120, 90, W - 100), Lens.sy(Gh.y + 6), a.lw > 0 && !Gh.inv ? C.gold : '#cfeaea', a.lw > 0 && !Gh.inv); }
+      if (a.ph === 'aim') { P.say(Wn, 'Web the airship! ' + K.key(Wn, 'act'), sx(Wb) + 40, sy(Wb), C.gold, true, sx(Wb)); return; }
+      if (a.ph === 'grab') { P.say(Gn, 'Hold on! ' + K.key(Gn, 'act'), sx(Gh) - 40, sy(Gh), C.gold, true, sx(Gh)); return; }
+      if (a.ph === 'ride') { P.say(Wn, a.pull >= 1 ? null : 'Climb! Tap ' + K.key(Wn, 'act'), clamp(Lens.sx(Wb.x - cx) - 118, 90, W - 90), Lens.sy(Wb.y - 30), C.gold, true, Lens.sx(Wb.x - cx)); P.say(Gn, a.lw > 0 ? (Gh.inv ? 'Keep holding!' : 'Vanish! Hold ' + K.key(Gn, 'act')) : a.n > 1 ? null : 'Watch for the light!', clamp(Lens.sx(Gh.x - cx) + 128, 90, W - 100), Lens.sy(Gh.y - 4), a.lw > 0 && !Gh.inv ? C.gold : '#cfeaea', a.lw > 0 && !Gh.inv, Lens.sx(Gh.x - cx)); }
       return;
     }
     if (st.state !== 'go') return;
@@ -744,7 +753,7 @@
       else if (pl.stage === 'web') { s = pl.web.act ? 'Web line! ' + K.key(Wn, 'act') : Math.abs(Wb.x - pl.web.x) < 30 && !sw ? 'Wait for ' + NAMES[Gn] : first || Math.abs(Wb.x - pl.web.x) < 160 ? 'To the edge ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null; pulse = !!pl.web.act; col = pl.web.act ? C.gold : '#ffe7a8'; }
       else if (far && !Gh.inv) s = lost && Math.abs(pl.web.x - Wb.x) > 60 ? 'This way ' + K.key(Wn, pl.web.x > Wb.x ? 'right' : 'left') : null;
       else if (pl.stage === 'sneak' || pl.stage === 'charge') { s = Wb.inv ? (Math.abs(Wb.vx) < 30 && Gh.x > Wb.x + 20 ? 'Walk on together ' + K.key(Wn, 'right') : 'Stay close!') : pl.stage === 'charge' ? 'Wait: ' + NAMES[Gn] + ' is recharging' : 'Hold hands with ' + NAMES[Gn] + (Math.abs(Gh.x - Wb.x) > S.shareR ? ' ' + K.key(Wn, Gh.x > Wb.x ? 'right' : 'left') : ''); col = Wb.inv ? '#cfeaea' : '#ffe7a8'; }
-      if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb) + (Wb.st === 'swing' ? 70 : 0), sy(Wb), col, pulse);
+      if (Wb.st === 'run' || Wb.st === 'aim' || Wb.st === 'swing') P.say(Wn, s, sx(Wb) + (Wb.st === 'swing' ? 70 : 0), sy(Wb), col, pulse, sx(Wb));
     }
     if (!said[Gn]) {
       let s = null, col = C.gold, pulse = false;

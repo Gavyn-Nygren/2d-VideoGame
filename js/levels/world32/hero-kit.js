@@ -34,7 +34,8 @@
                                      most two on screen; the same word again within 0.4 s is skipped, and so is one for
                                      something off screen (st.cam.x).
      K.focusAt(st, x, y)             focus lines pointing at world x, y for 0.25 s
-     K.drawWords(st, cx, cy, heroes) draws the focus lines and the sound words (screen px; heroes: [{x, y}] world feet)
+     K.drawWords(st, cx, cy, heroes) draws the focus lines and the sound words (screen px; heroes: [{x, y}] world feet).
+                                     They look for a free place: beside heroes, hints, pops and st.keepOff = [{x, y, w, h}] (middles)
    Superheroes
      K.suit(id, x, y, o)             Pip or Bo in costume, feet at x, y (drawn by hero-suits.js, over the game's own heroes).
                                      o: face, rot, s, sy, sx, vy, stun, alpha (see-through), capeV (how hard the cape
@@ -56,6 +57,7 @@
      K.counter(st, tm, n)            the timer / collectable caption box top right; returns its left x
      K.card(x, y, w, h)              a cream paper box with an ink outline and a hard shadow (dials, meters, cards)
      K.lost(st, key, secs)           true when key (how far the pair are) has stayed the same for secs: time to show the hints again
+     K.talk(st, at)                  the computer partner's lines as comic balloons, after the prompts
      K.meter, K.drawMsg, K.prompter   as SHRUNK's, comic look: the player card has a header strip in the
                                      player's colour and a tilted portrait panel of the hero; prompts are speech balloons.
      K.portrait(id, x, y, q, kit, tilt)   that portrait panel on its own (a q px yellow box, sunburst, the costumed hero)
@@ -90,8 +92,13 @@ const HEROCITY = (() => {
     const col = flat(c);
     if (kind === 'soft' || kind === 'smoke' || kind === 'dust') {
       const s = r * Math.min(1, u * 2.4) / 10; if (s < 0.12) return;
-      K.put('bit' + col + i % 3, x, y, [-15, -15, 15, 15], () => { INKER.shape(() => { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i, d = 5.6 + H_(k + i % 3 * 7) * 1.6; ctx.moveTo(Math.cos(a) * d + 4.8, Math.sin(a) * d); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 4.8, 0, TAU); } ctx.moveTo(7, 0); ctx.arc(0, 0, 7, 0, TAU); }, col, { lw: 1.5, sh: 0, tone: false, wob: 0 });
-        INKER.lines([[-8, 7, 0, 11.5, 8.5, 5.5]], 2.4, { q: true, a: 0, b: 0, wob: 0 }); INKER.lines([[9.4, -4, 11, 0, 9.8, 4.6]], 1.6, { q: true, a: 0, b: 0.2, wob: 0 }); INKER.lines([[-4.6, 2.6, -1, 5.4, 3, 3]], 1.2, { q: true, a: 0, b: 0, wob: 0 }); }, 2, s);
+      K.put('bit' + col + i % 3, x, y, [-15, -15, 15, 15], () => {
+        // one small cloud: all its lobes in ink, then in shade, then in light (an ink line round every single lobe looks like a pom-pom)
+        const L = [[0, 0, 7.2]]; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + i, d = 5.6 + H_(k + i % 3 * 7) * 1.6; L.push([Math.cos(a) * d, Math.sin(a) * d, 4.3 + H_(k * 3 + i % 3) * 1.1]); }
+        const blob = (c, g, dx, dy) => { ctx.fillStyle = c; ctx.beginPath(); for (const [a, b, q] of L) { ctx.moveTo(a + dx + q + g, b + dy); ctx.arc(a + dx, b + dy, q + g, 0, TAU); } ctx.fill(); };
+        blob(INK, 1.5, 0, 0); blob(INKER.dk(col, 0.3), 0, 0, 0); ctx.save(); ctx.beginPath(); for (const [a, b, q] of L) { ctx.moveTo(a + q, b); ctx.arc(a, b, q, 0, TAU); } ctx.clip(); blob(col, -0.4, -1.7, -2.2); ctx.restore();
+        INKER.lines([[2.2, 7.6, 6.6, 6.2, 6.8, 1.6], [-8.2, -2.6, -7.8, -5.8, -4.8, -6.4]], 1.1, { q: true, a: 0, b: 0, wob: 0, col: INKER.dk(col, 0.62) });
+      }, 2, s);
       return;
     }
     if (kind === 'flash') { const z = r * 0.9 * Math.min(1, u * 2); ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU + i, d = k % 2 ? z * 0.5 : z * (0.9 + 0.5 * H_(k + i)); ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); } ctx.closePath(); inkFill('#fff6dc', 2); return; }
@@ -118,13 +125,14 @@ const HEROCITY = (() => {
     st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0, from: o && o.from, rot: (H_(st.pops.length + x * 0.01) - 0.5) * 0.14 - 0.03 });
     if (st.pops.length > 10) st.pops.shift();
   };
+  const saidNow = st => (st.said && Math.abs(G.clock - st.saidAt) < 0.12 ? st.said : []).map(q => ({ x: q.x + q.w / 2, y: q.y + q.h / 2, w: q.w, h: q.h + 14 })); // where the hints were a moment ago
   K.drawPops = (st, cx = 0, cy = 0) => {
     const big = hudBig(), box = [];
     // a new word on the spot of an older one: the older one goes at once (they used to print on top of each other)
     for (let i = st.pops.length - 1; i >= 0; i--) {
       const q = st.pops[i]; if (q.from || q.t > 1.24) continue;
       const size = q.size * (big ? 1.3 : 1) * 1.35, w = size * 0.5 * String(q.s).length + 14, h = size * 1.3, x = clamp(Lens.sx(q.x - cx), Math.max(120, w / 2 + 18), W - Math.max(120, w / 2 + 18)), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
-      if (box.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2)) q.t = Math.max(q.t, 1.27); else box.push({ x, y, w, h });
+      if (box.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2)) q.t = Math.max(q.t, 1.27); else { box.push({ x, y, w, h }); if (q.t > 0.3 && saidNow(st).some(b => Math.abs(b.x - x) < (b.w + w) / 2 - 8 && Math.abs(b.y - y) < (b.h + h) / 2 - 8)) q.t = Math.max(q.t, 1.05); } // (and one that a hint has come to lie on fades away)
     }
     st.popBox = box;
     for (const q of st.pops) {
@@ -164,15 +172,25 @@ const HEROCITY = (() => {
       if (u < 1) K.focus(Lens.sx(st.foc.x - cx), Lens.sy(st.foc.y - cy), 220 + u * 60, 40, 0.6 * (1 - u * u), st.foc.seed);
     }
     if (!st.words) return;
-    const big = hudBig(), placed = (st.popBox || []).slice(); // (sound words keep clear of the other words too)
+    const big = hudBig(), placed = (st.popBox || []).concat(saidNow(st), st.keepOff || []); // (sound words keep clear of the other words, of the hints and of st.keepOff)
     heroes = heroes.map(h => ({ x: Lens.sx(h.x - cx) + cx, y: Lens.sy(h.y - cy) + cy }));
     for (const w of st.words) {
       const size = w.size * (big ? 1.2 : 1), wd = size * 0.62 * w.word.length * 1.25 + 20, ht = size * 1.6;
-      let x = clamp(Lens.sx(w.x - cx), 24 + wd / 2, W - 24 - wd / 2), y = clamp(Lens.sy(w.y - cy), 70 + ht / 2, H - 100 - ht / 2);
-      const hit = (xx, yy) => heroes.some(h => Math.abs(h.x - cx - xx) < wd / 2 + 16 && h.y - cy - 46 < yy + ht / 2 && h.y - cy + 6 > yy - ht / 2)
-        || placed.some(p => Math.abs(p.x - xx) < (p.w + wd) / 2 && Math.abs(p.y - yy) < (p.h + ht) / 2);
-      for (let k = 0; k < 8 && hit(x, y); k++) y = clamp(y - ht * 0.6, 70 + ht / 2, H - 100 - ht / 2);
-      if (hit(x, y)) x = clamp(x + (x < W / 2 ? 1 : -1) * wd * 0.8, 24 + wd / 2, W - 24 - wd / 2);
+      const x0 = clamp(Lens.sx(w.x - cx), 24 + wd / 2, W - 24 - wd / 2), y0 = clamp(Lens.sy(w.y - cy), 70 + ht / 2, H - 100 - ht / 2);
+      // how much of the heroes and of the words already there it would cover at xx, yy
+      const over = (xx, yy) => { let a = 0; const on = (x1, y1, w1, h1, k) => { const p = Math.min(xx + wd / 2, x1 + w1 / 2) - Math.max(xx - wd / 2, x1 - w1 / 2), q = Math.min(yy + ht / 2, y1 + h1 / 2) - Math.max(yy - ht / 2, y1 - h1 / 2); if (p > 0 && q > 0) a += p * q * k; }; for (const h of heroes) on(h.x - cx, h.y - cy - 26, 40, 66, 3); for (const p of placed) on(p.x, p.y, p.w, p.h, 1); return a; };
+      // beside the event if there is room, else at the free place nearest to it (and there it stays, unless something comes in its way)
+      let x = x0, y = y0;
+      if (w.at) { x = clamp(x0 + w.at[0], 24 + wd / 2, W - 24 - wd / 2); y = clamp(y0 + w.at[1], 70 + ht / 2, H - 100 - ht / 2); }
+      if (over(x, y) > 0) {
+        let best = 1e9;
+        for (const dy of [0, -0.6, 0.6, -1.2, 1.2, -1.8, -2.4, 1.8, -3]) for (const dx of [0, 0.5, -0.5, 1, -1]) {
+          const X = clamp(x0 + dx * wd, 24 + wd / 2, W - 24 - wd / 2), Y = clamp(y0 + dy * ht, 70 + ht / 2, H - 100 - ht / 2), c = over(X, Y) * 4 + Math.hypot(X - x0, (Y - y0) * 1.6);
+          if (c < best) { best = c; x = X; y = Y; }
+        }
+        w.at = [x - x0, y - y0];
+      }
+      if (w.now) { w.now[0] += (x - w.now[0]) * 0.3; w.now[1] += (y - w.now[1]) * 0.3; x = w.now[0]; y = w.now[1]; } else w.now = [x, y]; // (it glides there, it doesn't jump)
       placed.push({ x, y, w: wd, h: ht });
       const pin = Math.min(1, w.t / 0.08), sc = pin < 1 ? 0.4 + 0.75 * pin : 1 + 0.15 * Math.max(0, 1 - (w.t - 0.08) / 0.12);
       ctx.globalAlpha = clamp((w.life - w.t) / 0.18, 0, 1);
@@ -324,17 +342,18 @@ const HEROCITY = (() => {
   };
   // nobody has got any further for a while (key = how far they are): the hints a player no longer needs come back
   K.lost = (st, key, secs = 6) => { const l = st.lost || (st.lost = { key, t: G.time }); if (l.key !== key || G.time < l.t) { l.key = key; l.t = G.time; } return G.time - l.t > secs; };
-  // prompts over the players: say(id, str, x, y, col, pulse) with screen px; white speech balloons with a tail pointing at
+  // prompts over the players: say(id, str, x, y, col, pulse, tx) with screen px; white speech balloons with a tail pointing at
   // the hero (a hint balloon has a thin inner line in the player's colour). The placement is SHRUNK's: no overlaps, on screen.
+  let lastBalloon = null; // (K.talk draws with it)
   K.prompter = st => {
     const big = hudBig(), z = big ? 1.35 : 1, fs = 13.5 * z, yMin = big ? 100 : 84, yMax = H - Math.round(58 * z) - 26;
-    const placed = [];
+    const placed = st.said = []; st.saidAt = G.clock;
     const place = (w, h, x0, y0) => {
-      const x = clamp(x0 - w / 2, 16, W - w - 16);
-      let y = clamp(y0 - h - 10, yMin, yMax - h);
-      for (const q of placed) if (Math.abs(q.y - y) < h + 14 && x < q.x + q.w && x + w > q.x) y = clamp(q.y - h - 16, yMin, yMax - h);
-      placed.push({ x, y, w });
-      return { x, y };
+      const x = clamp(x0 - w / 2, 16, W - w - 16), up = y0 - h - 10 < yMin - 14;   // (no room over a hero who is at the top of the picture: under them, with the tail upwards)
+      let y = clamp(up ? y0 + 62 * Lens.zz + 18 : y0 - h - 10, yMin, yMax - h);
+      for (const q of placed) if (Math.abs(q.y - y) < h + 14 && x < q.x + q.w && x + w > q.x) y = clamp(up ? q.y + h + 16 : q.y - h - 16, yMin, yMax - h);
+      placed.push({ x, y, w, h });
+      return { x, y, up };
     };
     // a printed key: white, inked, with a hard shadow
     const btn = (lab, x, y, w, S) => {
@@ -344,21 +363,28 @@ const HEROCITY = (() => {
       ctx.font = `700 ${Math.round(S * 0.66)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(lab, w / 2, S / 2 + 1);
       ctx.restore();
     };
-    const balloon = (id, str, x, y, edge, sc) => {
+    const balloon = (id, str, x, y, edge, sc, tx = x) => {
       const l = btnLine(id, str, fs, { font: CK.body(fs), caps: true, cap: 1.42, btn }), w = l.w + 26 * z, h = fs + 16 * z, o = place(w, h, x, y);
       ctx.save(); ctx.translate(o.x + w / 2, o.y + h / 2); ctx.scale(sc, sc); ctx.translate(-(o.x + w / 2), -(o.y + h / 2));
-      K.balloon(o.x, o.y, w, h, x, { edge, lw: 4.5 });
+      K.balloon(o.x, o.y, w, h, tx, { edge, lw: 4.5, up: o.up });
       l.draw(o.x + 13 * z, o.y + h / 2 + 1, INK);
       ctx.restore();
     };
+    lastBalloon = balloon;
     return {
-      say(id, str, x, y, col, pulse) {
+      // (tx: where the hero is, when the balloon stands beside them)
+      say(id, str, x, y, col, pulse, tx) {
         const hn = st.hints[id];
-        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, K.PCOL[id], 1); ctx.globalAlpha = 1; return; }
+        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, K.PCOL[id], 1, tx); ctx.globalAlpha = 1; return; }
         if (K.quiet(id) || !str) return;
-        balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
+        balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1, tx);
       },
     };
+  };
+  // what the computer partner says (cpuSay), in a balloon like the prompts and clear of them; at(r) = [x, y] on the screen over that hero.
+  // Called after the prompts (the brains hide the engine's own bubble: it had another look, slid under the frame and lay across the person's hint)
+  K.talk = (st, at) => {
+    for (const id of [0, 1]) { const b = CPU.bubbles[id]; if (!K.quiet(id) || !b || b.t <= 0 || !lastBalloon || Math.abs(G.clock - st.saidAt) > 0.001) continue; const [x, y] = at(st.run[id]); ctx.globalAlpha = clamp(Math.min(b.t / 0.3, (b.max - b.t) / 0.15), 0, 1); lastBalloon(id, b.text, clamp(x, 70, W - 70), y, K.PCOL[id], 1, x); ctx.globalAlpha = 1; }
   };
   // the printed finish and the panel border: lighter on phones (no off-register copy)
   // (always light: the off-register copy of the whole canvas cost about 50x the rest of the frame on a slow CPU)

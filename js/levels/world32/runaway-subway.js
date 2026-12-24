@@ -175,7 +175,10 @@
     if (Math.random() < 0.22) K.part(st, L.x + 34 + Math.random() * 14, GY - 6, 90 + Math.random() * 210, -40 - Math.random() * 190, 0.45, Math.random() < 0.6 ? '#ffb43c' : '#fff3c4', 2.4, 620, 'spark');   // (from the brake shoe, away from the hero)
     if (L.p >= 1) leverDone(st, L);
   }
+  // the lever has clunked, or the load has crashed: nothing to keep holding any more
+  const unhint = st => { const q = st.hints && st.hints[st.lift]; if (q && /^Keep holding/.test(q.text)) q.life = Math.min(q.life, q.t + 0.25); };
   function leverDone(st, L) {
+    unhint(st);
     L.done = true; L.p = 1; L.flash = 0.6; st.stats.levers++; st.joy = 1.3;
     if (st.gold > 0) st.gold--;
     Sfx.play('subwayClunk'); Sfx.play('subwayScreech'); Lens.punch(0.05);
@@ -224,6 +227,7 @@
     }
   }
   function crash(st, b) {
+    unhint(st);
     st.beam = null; st.stats.dents++; st.rc.bad++;
     st.dents.push({ x: b.x, s: K.hash(b.x) });
     Sfx.play('cityClang'); Sfx.play('cityThud');
@@ -473,7 +477,7 @@
     if (b) {
       if (b.state === 'held') A.load(st.k, R.x, R.y - S.bh * HS - 10 + Math.sin(t * 22) * 1.4, Math.sin(t * 9) * 0.03);
       else { const [, x, y] = loadAt(st, b), u = b.state === 'warn' ? b.t / S.warnT : 1; A.load(st.k, x + (b.state === 'warn' ? Math.sin(t * 50) * 2 * u : 0), y, b.state === 'warn' ? Math.sin(t * 40) * 0.03 + 0.12 * u * u : Math.sin(b.t * 9) * 0.07); }
-      if (b.state === 'warn') { const r = 1 + 0.2 * Math.sin(t * 18); K.put('warn', b.x, 128, [-44, -44, 44, 44], () => { ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, r2 = k % 2 ? 25 : 34 + K.hash(k) * 8; ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = '#c2352f'; ctx.fill(); INKER.letters('!', 0, 2, 42, '#f3d68c', { lw: 6 }); }, 1.6, r); }
+      if (b.state === 'warn' && !st.hints[st.lift]) { const r = 1 + 0.2 * Math.sin(t * 18); K.put('warn', b.x, 128, [-44, -44, 44, 44], () => { ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, r2 = k % 2 ? 25 : 34 + K.hash(k) * 8; ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = '#c2352f'; ctx.fill(); INKER.letters('!', 0, 2, 42, '#f3d68c', { lw: 6 }); }, 1.6, r); }
     }
     if (st.flying) A.load(st.k, st.flying.x, st.flying.y, st.flying.r, clamp((1.4 - st.flying.t) * 3, 0, 1));
     if (st.state === 'end') { const u = st.gull, gx = nose(st) - 96; A.gull(K.lerp(gx + 330, gx, K.smooth(u)), K.lerp(ROOF - 170, ROOF - 23, K.smooth(u)), t * 10, 1.2, u >= 1); }
@@ -517,7 +521,7 @@
     const big = hudBig(), z = big ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused';
     if (!play) { K.book.draw(st); return; }
     K.pills(st);
-    const timeX0 = K.counter(st, fmtTime(G.time), '🪙 ' + st.tok + ' / ' + st.totalTok);
+    const timeX0 = K.counter(st, fmtTime(G.time), st.tok + ' / ' + st.totalTok, { icon: (x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.25, s * 1.25); A.token(0, 0, 0); ctx.restore(); } });
     K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
     const pl = plan(st), Zn = st.zoom, Rn = st.lift, Z = st.run[Zn], R = st.run[Rn];
     K.badge(Zn, 'speedster'); K.badge(Rn, 'strong hero');
@@ -533,13 +537,13 @@
       for (let k = 0; k < st.n; k++) { const lx = dx + 42 * z + k * 17 * z; ctx.fillStyle = st.levers[k].burnt ? '#3a3a4a' : st.levers[k].done ? '#4f9a62' : k === done && Math.sin(G.clock * 8) > 0 ? '#c8322e' : '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2; rr(lx - 6 * z, y - 9 * z, 12 * z, 18 * z, 3 * z); ctx.fill(); ctx.stroke(); }
       if (st.gold > 0) { ctx.font = K.body(12 * z); const s = 'GOLD BRAKES x' + st.gold, gw = ctx.measureText(s).width + 16; K.box(x - gw / 2, y - 46 * z, gw, 20 * z, '#f3c64c', { sh: 2, lw: 2 }); ctx.textAlign = 'center'; ctx.fillStyle = INK; ctx.fillText(s, x, y - 35 * z); }
     }
-    if (!K.book.busy() && !st.waiting) prompts(st, pl, Z, R, Zn, Rn);
+    if (!K.book.busy() && !st.waiting) { prompts(st, pl, Z, R, Zn, Rn); K.talk(st, r => [Lens.sx(r.x - st.cam.x), Lens.sy(r.y - 44 * HS * 0.85)]); }
     K.book.draw(st);
   }
   function prompts(st, pl, Z, R, Zn, Rn) {
     const P = K.prompter(st), cx = st.cam.x, sx = r => clamp(Lens.sx(r.x - cx), 70, W - 70), sy = r => Lens.sy(r.y - 44 * HS * 0.85);
     if (st.state === 'leap') { const f = st.lt > S.leapA && st.up > 4; for (const r of st.run) P.say(r.id, f ? 'Fly! Tap ' + K.key(r.id, 'up') : st.lt > 1.1 && st.lt < S.leapA ? 'Hold on!' : null, sx(r), sy(r), C.gold, true); return; }
-    if (st.state === 'push') { for (const r of st.run) P.say(r.id, st.lt > S.pushA ? 'Push! Tap ' + K.key(r.id, 'act') : null, clamp(sx(r) + (r.id ? 60 : 130), 70, W - 90), sy(r) + (r.id ? 0 : 20), C.gold, true); return; }
+    if (st.state === 'push') { for (const r of st.run) P.say(r.id, st.lt > S.pushA ? 'Push! Tap ' + K.key(r.id, 'act') : null, clamp(sx(r) + (r.id ? 60 : 130), 70, W - 90), sy(r) + (r.id ? 0 : 20), C.gold, true, sx(r)); return; }
     if (st.state !== 'go') return;
     const known = st.k > 0 && pl.L && pl.L.i > 0 && !K.lost(st, st.k + ' ' + pl.L.i, 8);   // (they know the way by now)
     {

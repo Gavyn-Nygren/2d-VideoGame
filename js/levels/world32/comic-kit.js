@@ -196,12 +196,12 @@ const COMIC = (() => {
     ctx.restore();
   };
   K.balloon = (x, y, w, h, tailX, o = {}) => {
-    const r = Math.min(h / 2, o.r || h / 2), up = !!o.up, tx = clamp(tailX, x + r * 0.7 + 6, x + w - r * 0.7 - 6);
+    const r = Math.min(h / 2, o.r || h / 2), up = !!o.up, tx = clamp(tailX, x + r * 0.7 + 6, x + w - r * 0.7 - 6), ln = clamp((tailX - tx) * 0.5, -17, 17), tl = 11 - Math.abs(ln) * 0.16; // (whoever speaks stands beside the balloon: the tail leans over to them)
     const shape = () => {
       ctx.beginPath(); ctx.moveTo(x + r, y);
-      if (up) { ctx.lineTo(tx - 7, y); ctx.lineTo(tx + 2, y - 11); ctx.lineTo(tx + 8, y); }
+      if (up) { ctx.lineTo(tx - 7, y); ctx.lineTo(tx + 2 + ln, y - tl); ctx.lineTo(tx + 8, y); }
       ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
-      if (!up) { ctx.lineTo(tx + 8, y + h); ctx.lineTo(tx + 2, y + h + 11); ctx.lineTo(tx - 7, y + h); }
+      if (!up) { ctx.lineTo(tx + 8, y + h); ctx.lineTo(tx + 2 + ln, y + h + tl); ctx.lineTo(tx - 7, y + h); }
       ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
     };
     const sh = o.sh === undefined ? 3 : o.sh;
