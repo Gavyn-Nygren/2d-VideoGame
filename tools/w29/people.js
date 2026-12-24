@@ -11,7 +11,7 @@
 //   good    is quick enough and rarely looks away          slow    reacts after a third of a second and thinks for a while
 //   waiter  now and then puts the hands in the lap         wander  strolls off the wrong way and hops about
 //   rusher  pushes ahead, jumps and hits all the time      mixed   is somebody else every 10 to 25 s
-//   reader  has never seen the level: presses only what the hints on the screen say, and otherwise walks on to the right
+//   reader  has never seen the level: presses only what the hints on the screen say, stays put when a hint names no button, and otherwise walks on to the right
 //   away    puts the controls down for 25 to 50 s, wherever that is, and then comes back
 //   holder  keeps one or two keys down for 3 to 9 s at a time        chaos   presses anything about half of the time
 //   tail    likes to stay far behind the other one          front   keeps standing right where the other one wants to go
@@ -66,7 +66,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
         if (k === 'reader') {
           q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; hints[0].length = hints[1].length = 0; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints[as].slice(); const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
           const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
-          for (const [key, text] of keys) { const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
+          for (const [key, text] of keys) { const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; if (!n) return {}; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
           if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (code !== '29-3' && code !== '29-4' && (!keys.length || q.still > 1.5)) o[st.state === 'run' ? 'left' : 'right'] = Math.sin(G.time * 0.9) > -0.6; }
           if (code !== '29-3' && code !== '29-4' && (o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
         }
