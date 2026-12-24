@@ -316,6 +316,6 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
     // the two animals that are put together from parts: draw them once out of sight
     ctx.save(); ctx.translate(-4000, 0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) DINO.trike(ctx, Object.assign({ run: 1, mood }, TRI)); ctx.restore();
   }
-  return { backdrop, drawBack, mid, top, hud, pictures, treeFern };
+  return { backdrop, drawBack, mid, top, hud, pictures, treeFern, runner };
 })();
 const tthDinoBackdrop = st => TTHD.backdrop(st), tthDinoDrawBack = st => TTHD.drawBack(st), tthDinoDrawMid = st => TTHD.mid(st), tthDinoDrawTop = st => TTHD.top(st), tthDinoHud = st => TTHD.hud(st);

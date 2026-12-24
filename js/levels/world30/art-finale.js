@@ -287,6 +287,6 @@ const TTHFNL = (() => {
     for (let k = 0; k < 6; k++) { wall(k); pillar(k); dial(k); } for (const v of [0, 1, 2]) { handArt(v); lampArt(v); crack(v + 1); } for (let k = 0; k < 7; k++) { deckArt(576, k); deckArt(660, k); } hub(); shoe(); belfry(); bell(); foot(); lantern(); railArt(); brack(); steam(); bobArt(); boxArt(); post(); ramHead(0); ramHead(1); stand(); grip(0); grip(1); shell(); jetArt(); spring(); bubble(17); bubble(27); toothArt(60, 0); toothArt(60, 1); hatchArt(100); ship(); plane(); for (const q of ['go', 'lite', 'dull']) plankArt(54, 11, q); for (const q of ['go', 'brass']) { plankArt(70, 12, q); plankArt(85, 12, q); } plankArt(60, 12, 'lite'); plankArt(64, 18, 'blue'); plankArt(84, 13, 'lift'); plankArt(84, 13, 'liftOn');
     for (const s of ['ttxEndA', 'ttxEndB', 'ttxEndC']) TTX.back([[s, 1]], 0, 0);
   }
-  return { backdrop, back, draw, top, hud, AGE, pictures };
+  return { backdrop, back, draw, top, hud, AGE, plane, pictures };
 })();
 const tthFinBackdrop = st => TTHFNL.backdrop(st), tthFinDrawBack = st => TTHFNL.back(st), tthFinDraw = st => TTHFNL.draw(st), tthFinDrawTop = st => TTHFNL.top(st), tthFinHud = st => TTHFNL.hud(st);
