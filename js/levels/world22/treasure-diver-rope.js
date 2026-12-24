@@ -172,7 +172,7 @@ Object.assign(ROPD, {
       const dx = p.x - b.x, dy = p.y - b.y - 46, d = Math.hypot(dx, dy) || 1; if (d > D.L) { const e = d - D.L, ux = dx / d, uy = dy / d; p.x -= ux * e * 0.8; p.y -= uy * e * 0.8; b.x += ux * e * 0.12; b.y += uy * e * 0.06; const v = p.vx * ux + p.vy * uy; if (v > 0) { p.vx -= v * ux; p.vy -= v * uy; } st.tight = 1; } else st.tight = Math.max(0, (st.tight || 0) - dt * 4);
       if (h && !fixed && h.kind !== 'chest') { h.x += (p.x + p.face * 15 - h.x) * Math.min(1, dt * 18); h.y += (p.y + (h.kind === 'idol' ? 24 : 6) - h.y) * Math.min(1, dt * 18); if (h.kind === 'idol' && Math.hypot(p.x - b.x, p.y - b.y - 60) < 40) this.arrive(st, h); }
       // Pip and the bell do not overlap
-      const ex = p.x - b.x, ey = p.y - b.y + 4, ed = Math.hypot(ex, ey) || 1; if (ed < 62 && p.yo <= 0) { p.x += ex / ed * (62 - ed); p.y += ey / ed * (62 - ed); }
+      const ex = p.x - b.x, ey = p.y - b.y + 4, ed = Math.hypot(ex, ey) || 1; if (ed < 62 && p.yo <= 0) { p.x += ex / ed * (62 - ed); p.y += ey / ed * (62 - ed); const x = p.x, y = p.y; if (L.push(p, 17)) { b.x += p.x - x; b.y += p.y - y; } } // (between the bell and the rock the bell gives way)
     }
     this.world(st, dt); this.jaws(st, dt); this.eel(st, dt); this.rope(st, dt); this.seat(st);
     // the parts
