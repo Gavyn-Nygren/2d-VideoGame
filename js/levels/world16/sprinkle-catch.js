@@ -46,7 +46,7 @@ const SPRINKLE = {
   basketW: 40, goldBasketW: 60, magnetX: 74, magnetPull: 520,
   spillG: 1400, spillLife: 6, spillDelay: 0.4,
   roundT: 35, sdCap: 25,
-  gobR: 22, megaR: 44, gobG: 1300, megaG: 1050, gobBounce: 800, megaBounce: 700, jellyBounce: 930, gobLife: 11, gobWarn: 1.2,
+  gobR: 22, megaR: 44, gobG: 1300, megaG: 1050, gobBounce: 800, megaBounce: 700, jellyBounce: 930, gobLife: 11, gobWarn: 0.9,
   beltV: 90, cuLeft: 12, cuGap: 6,
   pigAt: 10.5, pigHp: 4, pigStay: 11, pigR: 33,                    // the piñata pig: four hits (a jump into it, or a bump)
   floodAt: 10, floodT: 6.6, floodRate: 11,                         // the last ten seconds: the shop's two giant jars tip over
@@ -69,8 +69,8 @@ const SPRINKLE_TWISTS = {
   golden: { name: 'Golden Drop', hint: 'Two ties! Golden candy only: the first catch wins!' },
 };
 const SPRINKLE_MIX = ['storm', 'jelly', 'belt', 'mega', 'cake', 'gumdrop'];
-const SPRINKLE_GUM = ['#ff6f9f', '#ffb347', '#7fdc7a', '#a98bff', '#5fc8ff', '#ffd84a'];
-const SPRINKLE_SPR = ['#ff5f8f', '#ffd23f', '#5fd0ff', '#8be07f', '#c58bff', '#ffffff', '#ff9a4a'];
+const SPRINKLE_GUM = ['#b8434e', '#cf7f35', '#8a9c4c', '#7d5f95', '#4f86a6', '#d9ad3f', '#c97f92'];
+const SPRINKLE_SPR = ['#b8434e', '#d9ad3f', '#4f86a6', '#8a9c4c', '#7d5f95', '#f0e2c6', '#cf7f35'];
 const SPRINKLE_TAU = Math.PI * 2;
 
 let sprinkleVS = 20261106;
@@ -314,7 +314,7 @@ function sprinkleBumps(st, live) {
 /* ---------- gobstoppers ---------- */
 function sprinkleGobNew(st, x, mega) {
   const P = SPRINKLE, r = mega ? P.megaR : P.gobR;
-  return { x, y: P.ceilY + r - 6, vx: (sprinkleRand() < 0.5 ? -1 : 1) * (mega ? 110 : 120 + sprinkleRand() * 50), vy: 60, r, mega: !!mega,
+  return { x, y: -r - 12, vx: (sprinkleRand() < 0.5 ? -1 : 1) * (mega ? 110 : 120 + sprinkleRand() * 50), vy: 240, r, mega: !!mega,
     life: mega ? 999 : P.gobLife + sprinkleRand() * 2, popT: -1, t: 0, rot: 0, col: Math.floor(sprinkleRand() * 3), squash: 0 };
 }
 // a warned drop: somewhere away from both players (best of a few tries)
@@ -404,8 +404,8 @@ function sprinklePigStep(st, dt, live) {
     q.cd[p.id] = 0.34; q.hp--; q.hurt = 1; q.av += dir * (3 + 700 / Math.max(80, len) * 0.4); p.vy = Math.max(p.vy, 90); s.jumpHeld = false; p.sy = 0.7; p.sx = 1.3; st.stat.pig[p.id]++;
     const n = q.hp > 0 ? 1 : 10;
     for (let i = 0; i < n; i++) { const c = sprinkleCandy(st, i === 9 ? 'gold' : sprinkleRand() < 0.55 ? 'gumdrop' : sprinkleRand() < 0.7 ? 'mint' : 'cupcake', q.x, q.y + 8); c.state = 'spill'; c.vx = n > 1 ? (i - 4.5) * 62 + (sprinkleRand() - 0.5) * 60 : (sprinkleRand() - 0.5) * 260; c.vy = -(200 + 260 * sprinkleRand()); c.delay = 0.2; c.life = SPRINKLE.spillLife + 1; st.candy.push(c); }
-    if (q.hp > 0) { Sfx.play('sprinklePig', p.id); FX.shards(q.x, q.y, 9, ['#ff5f9e', '#ffd23f', '#3fc8c0'], 220); fxShake(0.08); rumble(p.id, 0.2, 0.4, 80); sprinklePop(st, p.id, ['Bonk!', 'Whack!', 'Pow!', 'Crack!'][q.hp % 4], '#ffffff'); }
-    else { st.pin = null; st.stat.pigs[p.id]++; Sfx.play('sprinklePigPop'); FX.shards(q.x, q.y, 46, ['#ff5f9e', '#ffd23f', '#3fc8c0', '#ff8a4a', '#ffffff'], 460); FX.ring(q.x, q.y, 110, '#fff0c0', 8, 0.45); FX.flash(q.x, q.y, 90, '#fff2c8', 0.18); fxShake(0.3); hitStop(0.07); sprinkleWord(st, q.x, q.y + 6, 'Candy everywhere!', C.gold); st.vis.words[st.vis.words.length - 1].big = 1; return; }
+    if (q.hp > 0) { Sfx.play('sprinklePig', p.id); FX.shards(q.x, q.y, 9, ['#b5434f', '#d7a83c', '#4f8a8c'], 220); fxShake(0.08); rumble(p.id, 0.2, 0.4, 80); sprinklePop(st, p.id, ['Bonk!', 'Whack!', 'Pow!', 'Crack!'][q.hp % 4], '#ffffff'); }
+    else { st.pin = null; st.stat.pigs[p.id]++; Sfx.play('sprinklePigPop'); FX.shards(q.x, q.y, 46, ['#b5434f', '#d7a83c', '#4f8a8c', '#cf8440', '#f0e2c6'], 460); FX.ring(q.x, q.y, 110, '#fff0c0', 8, 0.45); FX.flash(q.x, q.y, 90, '#fff2c8', 0.18); fxShake(0.3); hitStop(0.07); sprinkleWord(st, q.x, q.y + 6, 'Candy everywhere!', C.gold); st.vis.words[st.vis.words.length - 1].big = 1; return; }
   }
 }
 function sprinkleFloodStep(st, dt, live) {
@@ -593,7 +593,7 @@ function sprinkleCandyCol(c) {
   if (c.kind === 'mint') return '#ff5f6d';
   if (c.kind === 'cupcake') return '#ff9ccf';
   if (c.kind === 'sprinkle') return SPRINKLE_SPR[c.col % 7];
-  return SPRINKLE_GUM[c.col % 6];
+  return SPRINKLE_GUM[c.col % 7];
 }
 
 /* ---------- effects (looks only) ---------- */
@@ -799,222 +799,11 @@ MODES.sprinkle = {
 };
 
 
-/* ---------- drawing (repainted Dec 2026 with js/levels/world16/candy-kit.js) ----------
-   Every round is another corner of candy land: its own backdrop, floor, light and air. */
-const SPRINKLE_LOOKS = {
-  plain: { scene: 'w16shop', ice: '#ff8fbf', cake: ['#e8b877', '#fff1dc', '#c98a4a', '#ff9ccf'], rail: '#8a2747', lamps: [[136, 100, '#ffb45a'], [480, 100, '#ffd07a'], [824, 100, '#ff9a8a']] },
-  storm: { scene: 'w16town', ice: '#f4ecff', cake: ['#8f78c0', '#e4d2f6', '#6f5aa6', '#c7a6e6'], rail: '#3f2f7a', lamps: [[90, 330, '#ffcf7a'], [870, 330, '#ffcf7a']] },
-  jelly: { scene: 'w16canyon', ice: '#ff8fbf', cake: [], rail: '#7a2f3a', lamps: [] },
-  belt: { scene: 'w16works', ice: '#ffd873', cake: [], rail: '#4a3a2a', lamps: [[200, 300, '#ffcf8a'], [760, 300, '#ffcf8a']] },
-  mega: { scene: 'w16kitchen', ice: '#6b3a26', cake: ['#f3dcb4', '#7a4630', '#e2b67c', '#fff3e0'], rail: '#5a2430', lamps: [[150, 330, '#ff9a4a'], [480, 330, '#ff9a4a'], [810, 330, '#ff9a4a']] },
-  cake: { scene: 'w16shop', ice: '#8fe0d8', cake: ['#f6dcb8', '#ffffff', '#efb98c', '#8fe0d8'], rail: '#1f5a66', lamps: [[136, 100, '#ffb45a'], [480, 100, '#ffd07a'], [824, 100, '#ff9a8a']] },
-  gumdrop: { scene: 'w16canyon', ice: '#fff3e2', cake: ['#7a4630', '#f0d2a4', '#5b3222', '#a8623c'], rail: '#5a2a44', lamps: [] },
-  golden: { scene: 'w16town', ice: '#ffe08a', cake: ['#7a5a9c', '#ffe6a8', '#5a4488', '#ffd873'], rail: '#7a5a1a', lamps: [[480, 300, '#ffd873']] },
-};
-const sprinkleLook = st => SPRINKLE_LOOKS[st.twist] || SPRINKLE_LOOKS.plain;
+/* ---------- drawing (the pictures: js/levels/world16/sprinkle-catch-art.js) ---------- */
 function sprinkleStar(x, y, r, col, rot = 0) {
   ctx.fillStyle = col; ctx.beginPath();
   for (let i = 0; i < 10; i++) { const a = rot + i * Math.PI / 5 - Math.PI / 2, rr0 = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr0, y + Math.sin(a) * rr0); }
   ctx.closePath(); ctx.fill();
-}
-// the backdrop leans a little toward the players, so the shop has depth on a still screen
-function sprinkleBackdrop() {
-  const st = G.mst; if (!st.pl) return false;
-  const L = sprinkleLook(st), mid = (G.players[0].x + G.players[1].x) / 2 - 470, v = st.vis; v.lean = (v.lean || 0) + (mid - (v.lean || 0)) * 0.03;
-  const was = G.camX; G.camX = v.lean * 0.5; Backdrop.draw(L.scene); G.camX = was;
-  if (st.twist === 'gumdrop' || st.twist === 'cake') { ctx.fillStyle = st.twist === 'cake' ? 'rgba(30,20,70,0.16)' : 'rgba(255,120,90,0.14)'; ctx.fillRect(0, 0, W, H); }
-  return true;
-}
-function sprinkleFloorPaint(c, look, seed) {
-  const R = Brush.rng(seed), [a, cream, b, jam] = look.cake, h = H - SPRINKLE.floorY;
-  for (const [y0, y1, col] of [[0, 36, a], [36, 64, b]]) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, Brush.lite(col, 0.1)); g.addColorStop(1, Brush.dark(col, 0.22)); c.fillStyle = g; c.fillRect(0, y0, W, y1 - y0); }
-  for (let i = 0; i < 420; i++) { const x = R(0, W), y = R(16, h), r = R(0.8, 2.8); c.fillStyle = Brush.a(Brush.dark(y < 36 ? a : b, 0.4), 0.55); c.beginPath(); c.ellipse(x, y, r * 1.35, r, R(-0.3, 0.3), 0, 6.3); c.fill(); c.fillStyle = Brush.a(Brush.lite(y < 36 ? a : b, 0.4), 0.45); c.fillRect(x - r, y + r * 0.8, r * 2, 0.9); }
-  for (const [y, th, col] of [[33, 8, cream], [30, 4, jam]]) { c.fillStyle = Brush.dark(col, 0.3); c.beginPath(); c.moveTo(0, y + th); for (let x = 0; x <= W; x += 12) c.lineTo(x, y + th + 1.4 + Math.sin(x * 0.07 + th) * 1.3); c.lineTo(W, y); c.lineTo(0, y); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= W; x += 12) c.lineTo(x, y + th + Math.sin(x * 0.07 + th) * 1.3); c.lineTo(W, y); c.fill(); c.fillStyle = 'rgba(255,255,255,0.4)'; c.fillRect(0, y, W, 1.2); }
-  for (let i = 0; i < 26; i++) SW.ball(c, R(0, W), R(46, 58), R(4, 7), R.pick(SW.GUM));
-  SW.drip(c, -6, W + 6, -3, 25, look.ice, seed); for (let i = 0; i < 150; i++) SW.sprinkle(c, R(0, W), R(0, 8), R(5, 8), R(-0.7, 0.7), R.pick(SW.SPR)); c.fillStyle = 'rgba(255,255,255,0.8)'; c.fillRect(0, -3, W, 1.4);
-}
-function sprinkleBeltPaint(c) {
-  const R = Brush.rng(4), h = H - SPRINKLE.floorY, g = c.createLinearGradient(0, 14, 0, h); g.addColorStop(0, '#8a4a34'); g.addColorStop(0.5, '#a8623c'); g.addColorStop(1, '#5a2c2a'); c.fillStyle = g; c.fillRect(0, 0, W, h); c.fillStyle = 'rgba(30,10,20,0.6)'; c.fillRect(0, 14, W, 30);
-  for (let x = 0; x < W; x += 120) { c.fillStyle = 'rgba(255,220,170,0.28)'; c.fillRect(x + 2, 46, 116, 1.6); c.fillStyle = 'rgba(30,10,20,0.45)'; c.fillRect(x + 118, 44, 2, h); for (const bx of [x + 9, x + 111]) { c.fillStyle = '#4a2220'; circleOn(c, bx, 53, 3.2); c.fill(); c.fillStyle = '#ffd873'; circleOn(c, bx - 0.3, 52.6, 2.4); c.fill(); } }
-  for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(40,14,20,0.14)'; c.fillRect(R(0, W), R(46, h), R(8, 40), 1); }
-}
-function sprinkleDrawFloor(st) {
-  const y = SPRINKLE.floorY, look = sprinkleLook(st), t = G.clock;
-  if (st.twist === 'jelly') {
-    const at = x => { let d = Math.sin(t * 3 + x / 40) * 1.5; for (const j of st.jelly) { const k = 1 - j.t / 0.9, q = Math.abs(x - j.x); if (q < 150) d += Math.sin(j.t * 22 - q / 18) * 10 * j.a * k * (1 - q / 150); } return d; };
-    const g = ctx.createLinearGradient(0, y, 0, H); g.addColorStop(0, '#ff6fae'); g.addColorStop(0.35, '#ee3f8c'); g.addColorStop(1, '#8f1560'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W; x += 8) ctx.lineTo(x, y + at(x)); ctx.lineTo(W, H); ctx.fill();
-    ctx.save(); ctx.globalAlpha = 0.85; blitSprite(artSprite('spr:jelly', W, 60, 0, 0, c => { const R = Brush.rng(3); for (let i = 0; i < 34; i++) { const x = R(0, W), yy = R(20, 54); if (i % 3 === 0) { c.fillStyle = '#ffb347'; c.beginPath(); c.arc(x, yy, 9, R(0, 3), R(0, 3) + 3.14); c.fill(); c.strokeStyle = '#fff0c8'; c.lineWidth = 1.4; c.stroke(); } else if (i % 3 === 1) SW.ball(c, x, yy, R(5, 8), R.pick(['#8fdc5a', '#ffd23f', '#c22a5a', '#8a5bd0'])); else SW.bear(c, x, yy + 8, 17, R.pick(['#ffd23f', '#7fdc7a', '#5fc8ff'])); } for (let i = 0; i < 60; i++) { c.fillStyle = 'rgba(255,255,255,0.35)'; circleOn(c, R(0, W), R(14, 58), R(0.6, 2)); c.fill(); } }), 0, y); ctx.restore();
-    ctx.lineCap = 'round'; for (const [dy, w, col] of [[8, 5, 'rgba(255,190,220,0.5)'], [2, 3, 'rgba(255,240,248,0.95)']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let x = 0; x <= W; x += 8) (x ? ctx.lineTo(x, y + dy + at(x)) : ctx.moveTo(x, y + dy + at(x))); ctx.stroke(); }
-    for (let i = 0; i < 10; i++) { const a = 60 + i * 96; ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(a, y + 13 + at(a), 22, 2.6, 0, 0, 6.3); ctx.fill(); }
-    return;
-  }
-  if (st.twist === 'belt') {
-    const b = st.belt, rot = b.phase / 9, dir = Math.sign(b.v), warn = b.flipIn < 1.3 && G.match && G.match.phase === 'live';
-    blitSprite(artSprite('spr:belt', W, 60, 0, 0, sprinkleBeltPaint), 0, y);
-    const drum = artSprite('spr:drum', 28, 28, 14, 14, c => SW.gear(c, 12, 9, '#e0a552'), 2); for (let x = 20; x < W; x += 46) { ctx.save(); ctx.translate(x, y + 29); ctx.rotate(rot); blitSprite(drum, 0, 0); ctx.restore(); }
-    const ph = ((b.phase % 48) + 48) % 48, belt = artSprite('spr:beltTop', W + 96, 18, 0, 0, c => { c.fillStyle = '#3a2030'; c.fillRect(0, 0, W + 96, 16); for (let x = 0; x < W + 96; x += 48) { c.fillStyle = '#ff7fb0'; c.beginPath(); c.moveTo(x + 10, 0); c.lineTo(x + 30, 0); c.lineTo(x + 22, 14); c.lineTo(x + 2, 14); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(x + 12, 0); c.lineTo(x + 18, 0); c.lineTo(x + 10, 14); c.lineTo(x + 4, 14); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.6)'; c.fillRect(0, 0, W + 96, 2); c.fillStyle = 'rgba(20,5,20,0.5)'; c.fillRect(0, 13, W + 96, 3); });
-    blitSprite(belt, ph - 48, y);
-    if (!warn || Math.floor(t * 6) % 2 === 0) for (let x = 230; x < W; x += 250) { ctx.save(); ctx.translate(x, y + 50); ctx.scale(dir, 1); ctx.fillStyle = '#3a1a24'; ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(0, -12); ctx.lineTo(0, -5); ctx.lineTo(-22, -5); ctx.lineTo(-22, 5); ctx.lineTo(0, 5); ctx.lineTo(0, 12); ctx.fill(); ctx.fillStyle = warn ? C.gold : '#fff0d8'; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(2, -8.5); ctx.lineTo(2, -3); ctx.lineTo(-20, -3); ctx.lineTo(-20, 3); ctx.lineTo(2, 3); ctx.lineTo(2, 8.5); ctx.fill(); ctx.restore(); if (warn) Lumen.lamp(x, y + 44, 90, '#ffd060', 0.7); }
-    return;
-  }
-  blitSprite(artSprite('spr:floor' + st.twist, W, 72, 0, 8, c => sprinkleFloorPaint(c, look, 7 + st.twist.length)), 0, y);
-}
-// a place to stand: a filled wafer on candy canes (or hung from the rail), a tier of the great cake, a shelf
-function sprinkleDrawSurf(st, q) {
-  if (q.floor) return;
-  const w = q.x1 - q.x0, look = sprinkleLook(st), ice = look.ice === '#6b3a26' ? '#ff9ccf' : look.ice;
-  if (q.kind === 'tier') {
-    const bot = q.tier === 0 ? SPRINKLE.floorY : q.tier === 1 ? 400 : 296, h = bot - q.y;
-    blitSprite(artSprite('spr:tier' + q.tier, w + 24, h + 30, 12, 20, c => {
-      const [b, ic, tr] = [['#f6d7b0', '#ff8fb8', '#fff4ec'], ['#7a4630', '#fff0dc', '#ff8fb8'], ['#f7e3ee', '#6fd0d8', '#ffd873']][q.tier], g = c.createLinearGradient(0, 0, w, 0), R = Brush.rng(q.tier + 9); g.addColorStop(0, Brush.dark(b, 0.42)); g.addColorStop(0.3, b); g.addColorStop(0.7, Brush.lite(b, 0.2)); g.addColorStop(1, Brush.dark(b, 0.16)); c.fillStyle = g; rrOn(c, 0, 2, w, h, 6); c.fill();
-      for (let i = 0; i < w / 5; i++) { c.fillStyle = Brush.a(Brush.dark(b, 0.4), 0.3); circleOn(c, R(4, w - 4), R(24, h - 12), R(0.7, 1.8)); c.fill(); }
-      const y1 = h * 0.6; c.strokeStyle = Brush.dark(tr, 0.3); c.lineWidth = 5; const swag = dy => { c.beginPath(); for (let x = 0; x < w; x += 50) { c.moveTo(x, y1 - 10 + dy); c.quadraticCurveTo(x + 25, y1 + 16 + dy, x + 50, y1 - 10 + dy); } c.stroke(); }; c.save(); rrOn(c, 0, 0, w, h, 6); c.clip(); swag(1.5); c.strokeStyle = tr; swag(0); c.restore(); for (let x = 0; x <= w; x += 50) SW.ball(c, clamp(x, 6, w - 6), y1 - 10, 5.5, SW.GUM[(x / 50 + q.tier) % 7 | 0]);
-      for (let x = 7; x < w; x += 14) { c.fillStyle = Brush.dark(tr, 0.25); circleOn(c, x, h - 4, 7.4); c.fill(); c.fillStyle = tr; circleOn(c, x, h - 5.5, 6.6); c.fill(); c.fillStyle = 'rgba(255,255,255,0.8)'; circleOn(c, x + 2, h - 8, 2); c.fill(); }
-      SW.drip(c, -7, w + 7, -1, 25, ic, q.tier + 4); for (let i = 0; i < w / 9; i++) SW.sprinkle(c, R(0, w), R(1, 7), R(5, 8), R(-0.7, 0.7), R.pick(SW.SPR));
-    }), q.x0, q.y); return;
-  }
-  // what holds it up
-  if (q.kind === 'wafer' && q.y > 300) for (const x of [q.x0 + 22, q.x1 - 22]) blitSprite(artSprite('spr:leg' + look.ice, 20, 120, 10, 0, c => SW.cane(c, 0, 6, SPRINKLE.floorY - q.y + 2, 11, '#ff4f6f')), x, q.y);
-  else if (q.kind === 'wafer') for (const x of [q.x0 + 18, q.x1 - 18]) { ctx.strokeStyle = '#4a1626'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, 96); ctx.lineTo(x, q.y + 4); ctx.stroke(); ctx.strokeStyle = '#a8324f'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(x + 0.5, 96); ctx.lineTo(x + 0.5, q.y); ctx.stroke(); ctx.setLineDash([]); }
-  else { const left = q.x0 < 100, x = left ? q.x0 : q.x1, s = left ? 1 : -1; ctx.lineCap = 'round'; for (const [lw, col] of [[10, '#7a1f3a'], [7, '#ff5f7e'], [2.4, '#ffd0d8']]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x, q.y + 58); ctx.quadraticCurveTo(x + s * 60, q.y + 56, x + s * 78, q.y + 14); ctx.stroke(); } }
-  blitSprite(artSprite('spr:wafer' + w + ice, w + 16, 46, 8, 10, c => {
-    const R = Brush.rng(w); c.fillStyle = 'rgba(40,10,40,0.28)'; rrOn(c, 3, 8, w, 20, 5); c.fill();
-    for (const [y, h, col] of [[2, 8, '#e0a45a'], [10, 4, '#fff0dc'], [14, 8, '#d0924a']]) { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.lite(col, 0.25)); g.addColorStop(1, Brush.dark(col, 0.2)); c.fillStyle = g; rrOn(c, 0, y, w, h, 2.5); c.fill(); }
-    c.strokeStyle = 'rgba(110,60,20,0.5)'; c.lineWidth = 1; c.beginPath(); for (let x = 5; x < w; x += 7) { c.moveTo(x, 14.5); c.lineTo(x, 21.5); } c.stroke(); c.fillStyle = 'rgba(255,240,210,0.5)'; for (let x = 6.4; x < w; x += 7) c.fillRect(x, 15, 1, 6);
-    SW.drip(c, -5, w + 5, -1, 16, ice, w); for (let i = 0; i < w / 11; i++) SW.sprinkle(c, R(0, w), R(0.5, 4), R(5, 7), R(-0.8, 0.8), R.pick(SW.SPR));
-  }), q.x0, q.y);
-}
-function sprinkleDrawShaker(st) {
-  const sh = st.shaker, x = sh.x, P = SPRINKLE, shaking = sh.state === 'shake' && G.match && G.match.phase === 'live', gold = st.sd || (shaking && sh.next === 'gold');
-  const rot = shaking ? Math.sin(sh.wob * 46) * 0.2 : clamp((sh.tx - sh.x) * -0.0016, -0.3, 0.3) * (sh.state === 'move' ? 1 : 0) + Math.sin(sh.wob * 2) * 0.03;
-  for (const d of [-11, 11]) { ctx.save(); ctx.translate(x + d, 91); ctx.rotate(x * 0.12); blitSprite(artSprite('spr:wheel', 22, 22, 11, 11, c => SW.gear(c, 9.5, 8, '#e8b04a'), 2), 0, 0); ctx.restore(); }
-  ctx.save(); ctx.translate(x, 97); ctx.rotate(rot); if (shaking) ctx.translate(0, Math.sin(sh.wob * 60) * 2);
-  blitSprite(artSprite('spr:shaker' + (gold ? 1 : 0), 70, 66, 35, 6, c => {
-    c.fillStyle = '#7a4a1a'; rrOn(c, -15, -5, 30, 8, 3); c.fill(); c.fillStyle = '#ffd873'; rrOn(c, -14, -5, 28, 6, 3); c.fill();
-    c.fillStyle = 'rgba(205,236,245,0.5)'; rrOn(c, -24, 1, 48, 36, 11); c.fill(); c.save(); rrOn(c, -23, 2, 46, 34, 10); c.clip(); const R = Brush.rng(6); c.fillStyle = gold ? '#e0a52a' : '#d06a9c'; c.fillRect(-24, 10, 48, 30); for (let i = 0; i < 90; i++) SW.sprinkle(c, R(-24, 24), R(9, 37), 7, R(0, 3), gold ? R.pick(['#ffd23f', '#fff0a8', '#ffb01f']) : R.pick(SW.SPR)); c.restore();
-    c.strokeStyle = 'rgba(235,250,255,0.9)'; c.lineWidth = 1.8; rrOn(c, -24, 1, 48, 36, 11); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.65)'; rrOn(c, 13, 5, 5, 24, 2.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.35)'; rrOn(c, -19, 6, 3, 18, 1.5); c.fill();
-    const g = c.createLinearGradient(-26, 0, 26, 0), m = gold ? '#e8b02a' : '#e4527f'; g.addColorStop(0, Brush.dark(m, 0.35)); g.addColorStop(0.65, Brush.lite(m, 0.45)); g.addColorStop(1, Brush.dark(m, 0.1)); c.fillStyle = g; rrOn(c, -27, 34, 54, 14, 6); c.fill(); c.fillStyle = '#4a1430'; for (let i = -2; i <= 2; i++) { circleOn(c, i * 9, 44, 2.3); c.fill(); }
-    c.fillStyle = '#fff8ee'; circleOn(c, 0, 19, 11.5); c.fill(); c.fillStyle = '#2c2038'; circleOn(c, -4, 17, 2.1); c.fill(); circleOn(c, 4, 17, 2.1); c.fill(); c.strokeStyle = '#2c2038'; c.lineWidth = 1.7; c.lineCap = 'round'; c.beginPath(); c.arc(0, 19.5, 4.4, 0.25, 2.9); c.stroke(); c.fillStyle = 'rgba(255,120,150,0.6)'; circleOn(c, -7.4, 21, 2); c.fill(); circleOn(c, 7.4, 21, 2); c.fill();
-  }, 2), 0, 0);
-  ctx.restore(); if (gold) Lumen.lamp(x, 120, 90, '#ffd060', 0.8);
-  if (shaking && sh.next) { const k = sh.next === 'storm' ? 'sprinkle' : sh.next; ctx.globalAlpha = 0.9; sprinkleDrawCandy({ kind: k, r: SPRINKLE_KINDS[k].r, rot: 0, col: 2, t: G.clock }, x, P.spawnY + 2, 0.9); ctx.globalAlpha = 1; }
-}
-function sprinkleDrawCloud() {
-  const y = Math.sin(G.clock * 1.5) * 3;
-  blitSprite(artSprite('spr:cloud', W + 40, 150, 0, 0, c => { const pal = { lite: '#fff2fa', mid: '#ffc0dc', dark: '#c77ab0' }; for (let i = 0; i < 6; i++) Brush.cloud(c, 80 + i * 165, 122, 300, pal, i * 5 + 2); c.fillStyle = '#5a2348'; circleOn(c, 488, 92, 4.4); c.fill(); circleOn(c, 516, 92, 4.4); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 489.4, 90.6, 1.5); c.fill(); circleOn(c, 517.4, 90.6, 1.5); c.fill(); c.strokeStyle = '#5a2348'; c.lineWidth = 2.6; c.lineCap = 'round'; c.beginPath(); c.arc(502, 96, 8, 0.3, 2.84); c.stroke(); c.fillStyle = 'rgba(255,90,140,0.4)'; circleOn(c, 476, 101, 6); c.fill(); circleOn(c, 528, 101, 6); c.fill(); }), -22, y + 6);
-}
-// one candy at (x, y), scale s
-function sprinkleDrawCandy(c, x, y, s = 1) {
-  const r = c.r, key = c.ball ? 'ball' + c.col % 7 : c.kind === 'gumdrop' || c.kind === 'sprinkle' ? c.kind + c.col % (c.kind === 'gumdrop' ? 6 : 7) : c.kind;
-  const sp = artSprite('spr:c' + key, 64, 64, 32, 32, q => {
-    if (c.ball) return SW.ball(q, 0, 0, r, SW.GUM[c.col % 7]);
-    if (c.kind === 'sprinkle') return SW.sprinkle(q, 0, 0, r * 2.9, 0, SPRINKLE_SPR[c.col % 7]);
-    if (c.kind === 'gumdrop') { const col = SW.GUM[c.col % 6], D = () => { q.beginPath(); q.moveTo(-r * 1.08, r * 0.6); q.bezierCurveTo(-r, -r * 0.7, -r * 0.66, -r * 1.14, 0, -r * 1.14); q.bezierCurveTo(r * 0.66, -r * 1.14, r, -r * 0.7, r * 1.08, r * 0.6); q.quadraticCurveTo(r, r * 1.02, 0, r * 1.02); q.quadraticCurveTo(-r, r * 1.02, -r * 1.08, r * 0.6); }; q.fillStyle = Brush.dark(col, 0.42); D(); q.fill(); q.save(); q.scale(0.94, 0.95); const g = q.createRadialGradient(r * 0.3, -r * 0.5, 1, 0, 0, r * 1.3); g.addColorStop(0, Brush.lite(col, 0.55)); g.addColorStop(0.5, col); g.addColorStop(1, Brush.dark(col, 0.25)); q.fillStyle = g; D(); q.fill(); q.clip(); const R = Brush.rng(c.col + 2); for (let i = 0; i < 46; i++) { q.fillStyle = `rgba(255,255,255,${R(0.45, 1)})`; q.fillRect(R(-r, r), R(-r, r), 1.1, 1.1); } q.restore(); return; }
-    if (c.kind === 'mint') { for (const k of [-1, 1]) { q.fillStyle = 'rgba(255,214,222,0.95)'; q.beginPath(); q.moveTo(k * r * 0.7, 0); q.lineTo(k * (r + 9), -7); q.lineTo(k * (r + 7), 0); q.lineTo(k * (r + 9), 7); q.fill(); q.strokeStyle = 'rgba(200,90,110,0.7)'; q.lineWidth = 0.9; q.beginPath(); for (const a of [-4, 0, 4]) { q.moveTo(k * r * 0.9, a * 0.3); q.lineTo(k * (r + 7), a); } q.stroke(); } SW.lolly(q, 0, 0, r, '#f0304a', '#ffffff', 0); return; }
-    if (c.kind === 'cupcake') return SW.cupcake(q, 0, r + 2, r * 2.25, '#ff9ccf', 3);
-    for (const k of [-1, 1]) { q.fillStyle = '#b9780f'; q.beginPath(); q.moveTo(k * r * 0.6, 0); q.lineTo(k * (r + 11), -9); q.lineTo(k * (r + 8), 0); q.lineTo(k * (r + 11), 9); q.fill(); q.fillStyle = '#ffdf6a'; q.beginPath(); q.moveTo(k * r * 0.6, 0); q.lineTo(k * (r + 9), -7); q.lineTo(k * (r + 6), 0); q.lineTo(k * (r + 9), 6); q.fill(); } SW.ball(q, 0, 0, r * 1.04, '#ffbe1f'); q.fillStyle = '#fff6c8'; q.beginPath(); for (let i = 0; i < 10; i++) { const a = i * 0.6283 - 1.57, z = i % 2 ? r * 0.26 : r * 0.56; q.lineTo(Math.cos(a) * z, Math.sin(a) * z); } q.fill();
-  }, 2);
-  if (c.kind === 'gold') { const g = 0.5 + 0.5 * Math.sin((c.t || 0) * 8); ctx.save(); ctx.translate(x, y); ctx.rotate((c.t || 0) * 0.8); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,206,90,${0.16 + 0.1 * g})`; ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, z = r * s * (i % 2 ? 1.2 : 2.7); ctx.lineTo(Math.cos(a) * z, Math.sin(a) * z); } ctx.fill(); ctx.restore(); if (s > 0.8) Lumen.lamp(x, y, 70, '#ffd060', 0.7); }
-  ctx.save(); ctx.translate(x, y); if (c.kind !== 'cupcake') ctx.rotate(c.kind === 'gold' ? Math.sin((c.t || 0) * 5) * 0.25 : c.kind === 'gumdrop' && !c.ball ? Math.sin(c.rot) * 0.35 : c.rot); if (s !== 1) ctx.scale(s, s); blitSprite(sp, 0, 0); ctx.restore();
-}
-// a gobstopper: a glossy ball with rings of colour and a sleepy happy face
-function sprinkleDrawGob(g) {
-  const pop = g.popT >= 0 ? g.popT / 0.35 : 0, sq = g.squash * 0.2, r = g.r * (1 + pop * 0.5), f = g.r / 22;
-  const set = [['#ff5f9e', '#ffd84a', '#3fb8ff', '#ffffff'], ['#8f6bff', '#6fdc7a', '#ff9a4a', '#ffffff'], ['#3fb8ff', '#ff6fa8', '#ffe066', '#ffffff']][g.col % 3];
-  if (g.vy > 200 && g.popT < 0) { ctx.globalAlpha = 0.16; for (let i = 1; i < 4; i++) { ctx.fillStyle = set[0]; circle(g.x - g.vx * 0.018 * i, g.y - g.vy * 0.018 * i, g.r * (1 - i * 0.16)); ctx.fill(); } }
-  ctx.save(); ctx.translate(g.x, g.y + r * sq * 0.5); ctx.scale((1 + sq) * r / g.r, (1 - sq) * r / g.r); ctx.globalAlpha = 1 - pop;
-  ctx.save(); ctx.rotate(g.rot); blitSprite(artSprite('spr:gob' + g.r + g.col % 3, g.r * 2 + 4, g.r * 2 + 4, g.r + 2, g.r + 2, c => { const R = g.r; c.fillStyle = Brush.dark(set[0], 0.45); circleOn(c, 0, 0, R); c.fill(); for (let i = 0; i < 4; i++) { c.fillStyle = set[i]; Brush.clump(c, R * 0.07 * i, 0, R * (0.95 - i * 0.2), 15); c.fill(); c.strokeStyle = Brush.a(Brush.dark(set[i], 0.3), 0.5); c.lineWidth = 1; c.stroke(); } const Q = Brush.rng(4); for (let i = 0; i < 30; i++) { const a = Q(0, 6.3), d = Q(0.2, 0.9) * R; c.fillStyle = 'rgba(255,255,255,0.55)'; circleOn(c, Math.cos(a) * d, Math.sin(a) * d, Q(0.6, 1.5)); c.fill(); } }, 1.5), 0, 0); ctx.restore();
-  blitSprite(artSprite('spr:gobface' + g.r, g.r * 2 + 4, g.r * 2 + 4, g.r + 2, g.r + 2, c => { const R = g.r, s = c.createRadialGradient(R * 0.35, -R * 0.4, R * 0.1, 0, 0, R); s.addColorStop(0, 'rgba(255,255,255,0.5)'); s.addColorStop(0.5, 'rgba(255,255,255,0)'); s.addColorStop(1, 'rgba(60,10,60,0.5)'); c.fillStyle = s; circleOn(c, 0, 0, R * 0.98); c.fill(); c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(R * 0.36, -R * 0.56, R * 0.24, R * 0.12, 0.6, 0, 6.3); c.fill(); c.fillStyle = 'rgba(255,250,240,0.92)'; c.beginPath(); c.ellipse(0, 4 * f, 13 * f, 9.4 * f, 0, 0, 6.3); c.fill(); c.strokeStyle = '#2c2038'; c.lineWidth = 2 * f; c.lineCap = 'round'; for (const k of [-5, 5]) { c.beginPath(); c.arc(k * f, 3 * f, 2.6 * f, 3.44, -0.3); c.stroke(); } c.beginPath(); c.arc(0, 5.5 * f, 3.5 * f, 0.2, 2.94); c.stroke(); c.fillStyle = 'rgba(255,90,130,0.6)'; circleOn(c, -9 * f, 7 * f, 2.4 * f); c.fill(); circleOn(c, 9 * f, 7 * f, 2.4 * f); c.fill(); }, 1.5), 0, 0); ctx.restore(); ctx.globalAlpha = 1;
-}
-function sprinkleDrawPig(st) {
-  const q = st.pin; if (!q) return;
-  const hx = q.hx, a = q.a, k = q.hurt;
-  ctx.strokeStyle = '#5a2430'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(hx, 96); ctx.lineTo(q.x, q.y - 24); ctx.stroke(); ctx.strokeStyle = '#ffd873'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(hx, 96); ctx.lineTo(q.x, q.y - 24); ctx.stroke(); ctx.setLineDash([]);
-  ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-a * 1.3 + Math.sin(G.clock * 60) * 0.12 * k); ctx.scale(1 + k * 0.18, 1 - k * 0.16);
-  blitSprite(artSprite('spr:pig' + q.hp, 120, 100, 60, 50, c => {
-    const R = Brush.rng(8), rows = ['#ff5f9e', '#ffd23f', '#3fc8c0', '#ff8a4a', '#ff5f9e', '#ffd23f', '#3fc8c0'];
-    for (const [x, y] of [[-20, 24], [-7, 27], [9, 27], [21, 24]]) { c.fillStyle = '#a82a62'; rrOn(c, x - 6, y - 6, 12, 20, 4); c.fill(); c.fillStyle = '#ff7fb0'; rrOn(c, x - 5, y - 6, 10, 15, 4); c.fill(); }
-    c.strokeStyle = '#ff5f9e'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.arc(-42, -8, 7, 0.4, 5.4); c.stroke();
-    c.fillStyle = '#8f2456'; c.beginPath(); c.ellipse(0, 1, 40, 30, 0, 0, 6.3); c.fill(); c.save(); c.beginPath(); c.ellipse(0, 0, 38.5, 28.5, 0, 0, 6.3); c.clip();
-    rows.forEach((col, i) => { const y = -30 + i * 9; for (let x = -42 + (i & 1) * 4; x < 42; x += 7) { c.fillStyle = Brush.mix(col, R() < 0.5 ? '#ffffff' : '#7a1f50', R(0, 0.22)); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 7, y); c.lineTo(x + 6 + R(-1, 1), y + 12 + R(-2, 2)); c.lineTo(x + 1, y + 11 + R(-2, 2)); c.fill(); } c.fillStyle = 'rgba(80,10,50,0.2)'; c.fillRect(-42, y, 84, 1.6); }); const g = c.createLinearGradient(0, -28, 0, 30); g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(80,0,60,0.45)'); c.fillStyle = g; c.fillRect(-42, -30, 84, 62); c.restore();
-    for (const x of [14, 30]) { c.fillStyle = '#c23a72'; c.beginPath(); c.moveTo(x, -22); c.lineTo(x + 3, -40); c.lineTo(x + 14, -24); c.fill(); } c.fillStyle = '#a82a62'; c.beginPath(); c.ellipse(36, 0, 13, 11.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#ff9cc4'; c.beginPath(); c.ellipse(37, -1, 12, 10.5, 0, 0, 6.3); c.fill(); c.fillStyle = '#8f2456'; circleOn(c, 34, -1, 2.3); c.fill(); circleOn(c, 41, -1, 2.3); c.fill(); c.fillStyle = '#ffffff'; circleOn(c, 23, -9, 5.4); c.fill(); c.fillStyle = '#2c2038'; circleOn(c, 24.6, -8.6, 2.8); c.fill();
-    c.strokeStyle = '#4a1236'; c.lineWidth = 2.2; for (let i = 0; i < SPRINKLE.pigHp - q.hp; i++) { let x = -28 + i * 13, y = -20 + (i % 2) * 14; c.beginPath(); c.moveTo(x, y); for (let j = 0; j < 4; j++) { x += R(-1, 9); y += R(4, 9); c.lineTo(x, y); } c.stroke(); }
-    c.fillStyle = '#ffd873'; rrOn(c, -7, -34, 14, 8, 3); c.fill();
-  }, 2), 0, 0); ctx.restore(); Lumen.lamp(q.x, q.y, 110, '#ffd08a', 0.45);
-}
-// the two giant jars that tip over for the gumball flood
-function sprinkleDrawJars(st) {
-  const f = st.flood; if (!f) return;
-  const u = clamp(f.t / 0.6, 0, 1), out = clamp((f.t - 7.6) / 0.8, 0, 1), tip = clamp((f.t - 0.7) / 0.5, 0, 1), e = 1 - (1 - tip) * (1 - tip), jig = Math.sin(f.t * 40) * (f.t < 7 ? 2.4 : 0);
-  for (const s of [1, -1]) {
-    ctx.save(); ctx.translate(s > 0 ? 0 : W, 0); ctx.scale(s, 1); ctx.translate(-130 + 178 * u - 190 * out, 150 + jig); ctx.rotate(-0.12 + e * 1.95);
-    blitSprite(artSprite('spr:bigjar', 130, 176, 65, 164, c => SW.jar(c, 0, 0, 112, 150, 'gum', 9, { lid: 0, fill: 0.86, label: 0 }), 1.5), 0, 40); ctx.restore();
-  }
-}
-// a soft shadow on the surface right below something falling (so you can see where it lands)
-function sprinkleShadow(st, x, y, r, a) {
-  const i = sprinkleSurfBelow(st, x, y + r);
-  if (i < 0) return;
-  const q = st.surf[i], d = q.y - y, k = clamp(1 - d / 360, 0.25, 1);
-  ctx.fillStyle = 'rgba(60,14,60,' + (a * k * 1.3) + ')'; ctx.beginPath(); ctx.ellipse(x, q.y + 1, r * (0.5 + 0.6 * k), 3 + 2 * k, 0, 0, SPRINKLE_TAU); ctx.fill();
-}
-function sprinkleDrawWorld() {
-  const st = G.mst; if (!st.surf || !st.shaker) return;
-  const P = SPRINKLE, look = sprinkleLook(st);
-  sprinkleDrawJars(st);
-  for (const q of st.surf) if (q.kind === 'tier') sprinkleDrawSurf(st, q); // (tier 0 first: the higher tiers stand on it)
-  // falling candy drops past the wafers (drawn behind them), and behind the players into their baskets
-  for (const c of st.candy) if (!c.rest) sprinkleDrawCandy(c, c.x, c.y, 1);
-  if (st.twist !== 'gumdrop') blitSprite(artSprite('spr:rail' + look.rail, W, 16, 0, 0, c => { c.fillStyle = Brush.dark(look.rail, 0.5); rrOn(c, 4, 2, W - 8, 11, 5); c.fill(); c.fillStyle = look.rail; rrOn(c, 4, 1.5, W - 8, 9, 4.5); c.fill(); c.strokeStyle = Brush.a(Brush.lite(look.rail, 0.5), 0.8); c.lineWidth = 2; c.beginPath(); for (let x = 12; x < W - 10; x += 11) { c.moveTo(x, 9); c.lineTo(x + 6, 2.6); } c.stroke(); }), 0, 90);
-  sprinkleDrawPig(st);
-  for (const q of st.surf) if (q.kind !== 'tier') sprinkleDrawSurf(st, q);
-  sprinkleDrawFloor(st);
-  for (const x of [5, W - 5]) blitSprite(artSprite('spr:post', 40, 430, 20, 24, c => { SW.cane(c, 0, 0, 402, 15); SW.lolly(c, 0, -2, 18, '#3fae5a', '#fff8f0', 0); }), x, 80);
-  for (const [x, y, col] of look.lamps) Lumen.lamp(x, y, 190, col, 0.5);
-  // shadows of falling candy and gobstoppers
-  for (const c of st.candy) if (!c.rest && c.vy > -100) sprinkleShadow(st, c.x, c.y, c.r, c.kind === 'gold' ? 0.4 : 0.24);
-  for (const g of st.gobs) if (g.popT < 0) sprinkleShadow(st, g.x, g.y, g.r, 0.34);
-  // spilled candy resting on the floor and wafers (blinks before it melts away)
-  for (const c of st.candy) {
-    if (!c.rest) continue;
-    if (c.life < 1.5 && Math.floor(c.life * 8) % 2 === 0) continue;
-    ctx.fillStyle = 'rgba(255,255,255,0.34)'; circle(c.x, c.y, c.r + 4); ctx.fill();
-    sprinkleDrawCandy(c, c.x, c.y + Math.sin(G.clock * 4 + c.id) * 1.2, 1);
-  }
-  // gobstopper warnings: a pulsing "!" and a dotted line where it will drop
-  for (const w of st.warn) {
-    const k = 1 - w.t / P.gobWarn, pulse = 1 + 0.15 * Math.sin(G.clock * 18);
-    ctx.strokeStyle = 'rgba(255,90,120,' + (0.35 + 0.45 * k) + ')'; ctx.lineWidth = 3; ctx.setLineDash([6, 8]);
-    const i = sprinkleSurfBelow(st, w.x, P.ceilY + 20), y1 = i >= 0 ? st.surf[i].y : P.floorY;
-    ctx.beginPath(); ctx.moveTo(w.x, P.ceilY + 8); ctx.lineTo(w.x, y1); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.ellipse(w.x, y1, 26, 6, 0, 0, 6.3); ctx.stroke();
-    const rr0 = (w.mega ? 22 : 16) * pulse;
-    ctx.fillStyle = '#ffffff'; circle(w.x, P.ceilY + 6, rr0 + 3); ctx.fill();
-    ctx.fillStyle = '#ff3f62'; circle(w.x, P.ceilY + 6, rr0); ctx.fill();
-    bigText('!', w.x, P.ceilY + 7, w.mega ? 30 : 22, '#ffffff');
-  }
-  if (st.twist === 'gumdrop') sprinkleDrawCloud(); else sprinkleDrawShaker(st);
-}
-function sprinkleDrawBasket(st, k) {
-  const p = G.players[k], s = st.pl[k];
-  if (!p.alive) return;
-  const top = p.y + p.h - p.h * p.sy, w = s.bw * (0.9 + 0.1 * p.sx), gold = s.gold > 0;
-  ctx.save(); ctx.translate(p.x + p.w / 2, top); ctx.rotate(s.tilt + (p.stun > 0 ? Math.sin(G.clock * 20) * 0.15 : clamp(p.vx * -0.0004, -0.1, 0.1)));
-  // the candy pile peeking over the rim: it grows as the round goes on
-  const n = s.basket.length, show = Math.min(n, 13);
-  for (let i = 0; i < show; i++) {
-    const kind = s.basket[n - show + i], row = i < 5 ? 0 : i < 9 ? 1 : i < 12 ? 2 : 3, cnt = [5, 4, 3, 1][row], j = i - [0, 5, 9, 12][row];
-    sprinkleDrawCandy({ kind, r: SPRINKLE_KINDS[kind].r, rot: i * 1.7, col: i + k, t: G.clock }, (j - (cnt - 1) / 2) * w * 0.2, -15 - row * 7, kind === 'sprinkle' ? 1 : 0.6);
-  }
-  ctx.scale(w / s.bw, 1);
-  blitSprite(artSprite('spr:basket' + k + s.bw, s.bw + 24, 30, s.bw / 2 + 12, 22, c => {
-    const b = s.bw / 2, col = gold ? '#ffc42e' : '#c98a4a', B = () => { c.beginPath(); c.moveTo(-b - 2, -15); c.lineTo(b + 2, -15); c.lineTo(b - 5, 1); c.lineTo(-b + 5, 1); c.closePath(); };
-    c.fillStyle = Brush.dark(col, 0.5); B(); c.fill(); c.save(); B(); c.clip(); for (let r = 0; r < 4; r++) for (let x = -b - 6; x < b + 6; x += 6) { const up = (r + Math.round((x + b) / 6)) & 1; c.save(); c.translate(x + 3, -12 + r * 4); c.rotate(up ? 0.6 : -0.6); c.fillStyle = Brush.lite(col, up ? 0.42 : 0.12); rrOn(c, -4, -1.5, 8, 3, 1.5); c.fill(); c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(-3, -1.3, 6, 0.8); c.restore(); } const g = c.createLinearGradient(-b, 0, b, 0); g.addColorStop(0, 'rgba(50,14,20,0.4)'); g.addColorStop(0.6, 'rgba(255,255,255,0.12)'); g.addColorStop(1, 'rgba(50,14,20,0.2)'); c.fillStyle = g; c.fillRect(-b - 4, -16, b * 2 + 8, 20); c.restore();
-    c.fillStyle = Brush.dark(PCOL[k], 0.35); rrOn(c, -b - 5, -18, b * 2 + 10, 7, 3.4); c.fill(); c.fillStyle = PCOL[k]; rrOn(c, -b - 5, -18.6, b * 2 + 10, 5.6, 2.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.55)'; rrOn(c, -b - 2, -18, b * 2 + 4, 1.5, 0.7); c.fill();
-    for (const d of [-1, 1]) { c.fillStyle = Brush.dark(PCOL[k], 0.1); c.beginPath(); c.moveTo(0, -11); c.quadraticCurveTo(d * 10, -18, d * 9, -10); c.quadraticCurveTo(d * 10, -5, 0, -11); c.fill(); } c.fillStyle = Brush.lite(PCOL[k], 0.3); circleOn(c, 0, -11, 2.6); c.fill();
-  }, 2), 0, 0);
-  if (gold) { sprinkleStar(-w / 2 + 2, -18, 4 + Math.sin(G.clock * 6) * 1.2, '#ffffff', G.clock); sprinkleStar(w / 2 - 1, -9, 3, '#fff7d0', -G.clock); }
-  if (s.magnet) { ctx.strokeStyle = 'rgba(255,214,90,' + (0.35 + 0.25 * Math.sin(G.clock * 6)) + ')'; ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(0, -16, SPRINKLE.magnetX * 0.6, Math.PI + 0.2, -0.2); ctx.stroke(); ctx.setLineDash([]); }
-  ctx.restore();
 }
 function sprinkleDrawTop() {
   const st = G.mst, m = G.match; if (!st.surf || !st.pl || !st.vis) return;
@@ -1049,18 +838,8 @@ function sprinkleChip(label, x, y, big, col, gold) {
   const fs = big ? 18 : 13, h = big ? 30 : 22;
   ctx.font = '700 ' + fs + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
   const w = Math.min(W - 12, ctx.measureText(label).width + (big ? 26 : 20)), cx = clamp(x, w / 2 + 6, W - w / 2 - 6), cy = clamp(y, h / 2 + 4, H - h / 2 - 4);
-  ctx.fillStyle = 'rgba(28,26,54,0.88)'; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.fill();
-  ctx.strokeStyle = col; ctx.lineWidth = 2; rr(cx - w / 2, cy - h / 2, w, h, h / 2); ctx.stroke();
+  pill(cx - w / 2, cy - h / 2, w, h); ctx.fillStyle = col; ctx.fillRect(cx - w / 2 + h * 0.3, cy + h / 2 - 3.4, w - h * 0.6, 1.8);
   text(label, cx, cy + 0.5, fs, gold ? C.gold : C.paper, 'center', 'body');
-}
-// a little basket icon for the score panels
-function sprinkleBasketIcon(x, y, s, gold) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-  ctx.fillStyle = '#ff6fa8'; circle(-5, -9, 5); ctx.fill(); ctx.fillStyle = '#7fdc7a'; circle(4, -10, 5); ctx.fill(); ctx.fillStyle = '#ffd84a'; circle(0, -13, 4.5); ctx.fill();
-  ctx.fillStyle = gold ? '#ffcf3d' : '#d9a05b'; ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(12, -6); ctx.lineTo(8, 8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = gold ? '#fff0a8' : '#f2c88a'; rr(-14, -8, 28, 5, 2.5); ctx.fill();
-  ctx.strokeStyle = 'rgba(120,70,30,0.6)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-9, 1); ctx.lineTo(9, 1); ctx.stroke();
-  ctx.restore();
 }
 function sprinkleHud() {
   const st = G.mst, m = G.match; if (!st.pl || !st.surf || !m) return;
@@ -1069,10 +848,9 @@ function sprinkleHud() {
   // bottom corners: each basket's candy (gold edge with a gold basket)
   for (const s of st.pl) {
     const left = s.k === 0, sz = big ? 1.4 : 1, pw = 138 * sz, ph = 40 * sz, y = H - 6 - ph, x = left ? 14 : W - 14 - pw;
-    ctx.fillStyle = 'rgba(28,26,54,0.84)'; rr(x, y, pw, ph, ph / 2); ctx.fill();
-    ctx.strokeStyle = s.gold ? C.gold : PCOL[s.k]; ctx.lineWidth = s.gold ? 2.5 : 2; rr(x, y, pw, ph, ph / 2); ctx.stroke();
+    pill(x, y, pw, ph); ctx.fillStyle = s.gold ? C.gold : PCOL[s.k]; ctx.fillRect(x + 10 * sz, y + ph - 5 * sz, pw - 20 * sz, 2.2 * sz);
     text(NAMES[s.k], left ? x + 14 * sz : x + pw - 14 * sz, y + ph / 2 + 0.5, 18 * sz, PCOL[s.k], left ? 'left' : 'right');
-    sprinkleBasketIcon(left ? x + 70 * sz : x + pw - 70 * sz, y + ph / 2 + 3 * sz, 0.85 * sz, s.gold > 0);
+    spaPut(spaSp('icon', 44, 40, 22, 26, SPART.icon, 2), left ? x + 70 * sz : x + pw - 70 * sz, y + ph / 2 + 2 * sz, 0.85 * sz);
     const lead = s.score > st.pl[1 - s.k].score;
     text(String(s.score), left ? x + pw - 14 * sz : x + 14 * sz, y + ph / 2 + 1, (lead ? 26 : 23) * sz, lead ? C.gold : C.paper, left ? 'right' : 'left');
   }
@@ -1081,12 +859,11 @@ function sprinkleHud() {
     const cy = box ? box.y1 + 4 : 48, ch = big ? 34 : 26, sec = Math.ceil(st.left), live = m.phase === 'live' && !st.over;
     const warn = live && sec <= 5, lab = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
     const cw = big ? 96 : 72;
-    ctx.fillStyle = warn ? 'rgba(122,31,61,0.92)' : 'rgba(28,26,54,0.82)'; rr(W / 2 - cw / 2, cy, cw, ch, ch / 2); ctx.fill();
-    if (warn) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(W / 2 - cw / 2, cy, cw, ch, ch / 2); ctx.stroke(); }
+    pill(W / 2 - cw / 2, cy, cw, ch);
     // a ring that empties over the round
     const f = clamp(st.left / (st.sd ? SPRINKLE.sdCap : SPRINKLE.roundT), 0, 1), rx = W / 2 - cw / 2 + ch / 2, ry = cy + ch / 2, rad = ch / 2 - 5;
     ctx.strokeStyle = 'rgba(246,239,223,0.25)'; ctx.lineWidth = 3; circle(rx, ry, rad); ctx.stroke();
-    ctx.strokeStyle = warn ? C.gold : '#ff9ccf'; ctx.beginPath(); ctx.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + SPRINKLE_TAU * f); ctx.stroke();
+    ctx.strokeStyle = warn ? C.gold : '#cf8a94'; ctx.beginPath(); ctx.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + SPRINKLE_TAU * f); ctx.stroke();
     text(lab, W / 2 + ch / 4, cy + ch / 2 + 0.5, warn ? (big ? 24 : 18) : (big ? 22 : 16), warn ? C.gold : C.paper, 'center');
     // the last five seconds, big and see-through in the middle
     if (warn && sec > 0) {
@@ -1109,7 +886,7 @@ function sprinkleHud() {
       ctx.font = '700 ' + fsB + 'px "Atkinson Hyperlegible", system-ui, sans-serif';
       const w = ctx.measureText(lab).width + (big ? 36 : 28), x1 = W - 14, yy = Math.max(46, box && x1 - w < box.x1 + 8 ? box.y1 + (big ? 44 : 36) : 0); // (below the Menu button)
       ctx.globalAlpha = clamp((3.5 - st.cuSay.t) / 0.4, 0, 1);
-      pill(x1 - w, yy, w, hB); ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x1 - w, yy, w, hB, hB / 2); ctx.stroke();
+      pill(x1 - w, yy, w, hB);
       text(lab, x1 - (big ? 18 : 14), yy + hB / 2 + 0.5, fsB, C.gold, 'right', 'body');
       ctx.globalAlpha = 1;
     }
