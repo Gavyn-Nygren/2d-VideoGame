@@ -39,10 +39,13 @@ const TTHD = (() => {
     } });
   }, 1.3);
   const S0 = { d: 0, cut: 0, cx: 0 };
-  function asteroid(t) {
-    const d = S0.d, cut = S0.cut, fall = cl((cut - 1.2) / 1.5, 0, 1), k = ctx.globalAlpha, x = 150 + 170 * d + (300 - 170 * d) * fall * fall, y = 112 + 46 * d + (280 - 44 * d) * fall * fall, r = (10 + 52 * d) * (1 - 0.5 * fall);
-    glow(x, y, r * 5.5, '#ffb45a', 0.5); ctx.save(); ctx.translate(x, y); ctx.rotate(0.62 + Math.PI / 2 + Math.PI); for (let i = 0; i < 5; i++) { const u = (t * 0.22 + i / 5) % 1; puff(Math.sin(i * 2.4) * r * 0.4, -r * (4.4 + u * 4), r * (0.5 + u * 0.5), 0.5 * k * Math.sin(u * 3.14), 'soot', i); }
+  function comet(x, y, r, t) {   // r: the size of the rock; it comes from the upper left, smoke and fire behind it
+    const k = ctx.globalAlpha; glow(x, y, r * 5.5, '#ffb45a', 0.5); ctx.save(); ctx.translate(x, y); ctx.rotate(0.62 + Math.PI / 2 + Math.PI); for (let i = 0; i < 5; i++) { const u = (t * 0.22 + i / 5) % 1; puff(Math.sin(i * 2.4) * r * 0.4, -r * (4.4 + u * 4), r * (0.5 + u * 0.5), 0.5 * k * Math.sin(u * 3.14), 'soot', i); }
     for (let i = 0; i < 7; i++) { ctx.globalAlpha = k * 0.9; flame((i - 3) * r * 0.25, r * 0.3, r * (7.2 - Math.abs(i - 3) * 1.3), t * 1.1 + i, i, { w: 0.62 }); } ctx.restore(); ctx.globalAlpha = k; put(rockArt(), x, y, r / 96, t * 0.12);
+  }
+  function asteroid(t) {
+    const d = S0.d, cut = S0.cut, fall = cl((cut - 1.2) / 1.5, 0, 1), x = 150 + 170 * d + (300 - 170 * d) * fall * fall, y = 112 + 46 * d + (280 - 44 * d) * fall * fall, r = (10 + 52 * d) * (1 - 0.5 * fall);
+    comet(x, y, r, t);
     if (cut > 2.55) { const u = cl((cut - 2.55) / 0.9, 0, 1), q = 90 + 720 * u; for (const [m, col] of [[1.5, '#ffcf86'], [1.12, '#fff0c8'], [0.72, '#fffdf0']]) { const g = ctx.createRadialGradient(450, 400, 0, 450, 400, q * m); g.addColorStop(0, rgbaOf(col, u)); g.addColorStop(0.7, rgbaOf(col, u * 0.8)); g.addColorStop(1, rgbaOf(col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } }
   }
 
@@ -310,12 +313,13 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
   }
 
   // everything that only shows later on, for the painters in the background (tth-dino.js: pictures)
-  function pictures() {
-    const K = TTHDINO; for (const n of ['ttxSwamp', 'ttxVolcano']) Backdrop.get(n); for (let k = 0; k < 3; k++) { boulder(K.boulder.w, K.boulder.h, k); log(K.log.w, K.log.h, k); for (let v = 0; v < 7; v++) plant(k, v); pitWall(K.gap, k); pitWall(K.vine, k); step(k + 1); }
+  function pictures(st) {
+    const K = TTHDINO, ph = st && st.ph; for (const n of ['ttxSwamp', 'ttxVolcano']) Backdrop.get(n); for (let k = 0; k < 3; k++) { boulder(K.boulder.w, K.boulder.h, k); log(K.log.w, K.log.h, k); for (let v = 0; v < 7; v++) plant(k, v); pitWall(K.gap, k); pitWall(K.vine, k); step(k + 1); }
     meteorRock(K.rock.w, K.rock.h); crater(); napArt(); goldStep(K.gap - 2 * K.stoneGap); goldStep(K.vine - 2 * K.stoneGap); for (const i of [1, 2]) { stake(i); leaf(String(i), 0); leaf(String(i), 1); } knot(0); knot(1); pole(); nestArt(1); nestArt(-1); seam(0); seam(1); clubArt(); heart(); rockArt(); for (let i = 0; i < 4; i++) { flyer(i); for (const col of ['#738a56', '#6c6844', '#4a2f34']) runner(col, i); }
-    // the two animals that are put together from parts: draw them once out of sight
-    ctx.save(); ctx.translate(-4000, 0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) DINO.trike(ctx, Object.assign({ run: 1, mood }, TRI)); ctx.restore();
+    QThings.pool(Quill.WATER.tar); QThings.pool(Quill.WATER.lava); if (ph && ph.c) (ph.land || (ph.land = build(ph))).walk();
+    // the animals that are put together from parts, and the clouds of smoke: draw them once out of sight
+    ctx.save(); ctx.translate(-4000, 0); for (const [col, belly, spot] of [['#93a084', '#cfcba0', '#7f8c72'], ['#8d8866', '#c9b682', '#777356']]) DINO.bronto(ctx, 62, { col, belly, spot, t: 0 }); DRIFT(0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) DINO.trike(ctx, Object.assign({ run: 1, mood }, TRI)); ctx.restore();
   }
-  return { backdrop, drawBack, mid, top, hud, pictures, treeFern, runner };
+  return { backdrop, drawBack, mid, top, hud, pictures, treeFern, runner, comet };
 })();
 const tthDinoBackdrop = st => TTHD.backdrop(st), tthDinoDrawBack = st => TTHD.drawBack(st), tthDinoDrawMid = st => TTHD.mid(st), tthDinoDrawTop = st => TTHD.top(st), tthDinoHud = st => TTHD.hud(st);

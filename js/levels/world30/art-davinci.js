@@ -326,6 +326,13 @@ const TTHLEO = (() => {
     const fs = ph.seat[ph.flap], wa = 0.2 + fl * 0.55; TTX.cord([fs.x + 8, fs.y - 14, -1 - Math.cos(wa) * 26, -50 - Math.sin(wa) * 26], 1.6); wg(-1, 0, a, 0.82); put(hub(), 0, -55, -fl * 0.8); if (gold) put(spark(1), 0, -55, t * 2, 1.6 + 0.4 * Math.sin(t * 6)); if (g.has) { TTX.rays && 0; tthDrawLoot('plans', 40, -38, 1.2, t); } ctx.restore(); if (gold) Lumen.lamp(g.x, g.y - 60, 90, '#ffe0a0', 0.5); Lumen.lamp(g.x + 60, g.y - 20, 110, '#ffe6b8', 0.3);
   }
 
+  // the machine for other pictures (the menu preview), (0, 0) = the middle of the boat; w: seconds since the last beat, crew() draws who flies it
+  function card(w, t, crew) {
+    const g = { wingT: w, tired: 0 }, fl = wingPos(g), bend = wingBend(g), a = 0.2 + fl * 0.55, wg = (dir, tone, an, k) => { ctx.save(); ctx.translate(dir * 2, -54); ctx.scale(dir * k, k); ctx.rotate(-an); blitSprite(wingAt(tone, bend), 0, 0); ctx.restore(); };
+    wg(1, 1, a * 0.9, 0.74); put(tailPic(), -42, -5, Math.sin(t * 2) * 0.1); TTX.cord([0, -56, -42, -9], 1.5); TTX.cord([0, -56, 50, -20], 1.5); put(mastPic(), 0, 0); put(TTX.gear(10, 9, '#c89a4c', 4), 0, -38, -w * 6); crew();
+    for (const x of [-22, 22]) put(wheelPic(), x, 11, t); blitSprite(hull(), 0, 0); wg(-1, 0, a, 0.82); put(hub(), 0, -55, -fl * 0.8);
+  }
+
   /* ---------- the wing meter, the plans to grab, the slipstream meter ---------- */
   const burst = k => sp('lBurst' + k, 150, 150, 75, 75, c => { const col = ['#f2cf7a', '#e0895a', '#f0e4c4'][k], R = rng(k + 4), L = [], D = []; for (let i = 0; i < 22; i++) { const a = i * TAU / 22 + R(-0.08, 0.08), r = R(48, 68), r0 = R(12, 26); L.push([Math.cos(a) * r0, Math.sin(a) * r0, Math.cos(a) * r, Math.sin(a) * r + r * r * 0.0016]); D.push([Math.cos(a) * (r + 4), Math.sin(a) * (r + 4) + r * r * 0.0018]); } Q.lines(c, L, 2.3, col, { a: 0.7, b: 0.1, wob: 0.3 }); for (const [x, y] of D) Q.fill(c, T.oval(x, y, 2), '#fff4d4'); }, 1.4);
   const edge = (x, y, w, h, col) => bare(c => Q.line(c, [x + 8, y + 3, x + w - 8, y + 3, x + w - 3.4, y + 8, x + w - 3.4, y + h - 8, x + w - 8, y + h - 3, x + 8, y + h - 3, x + 3.4, y + h - 8, x + 3.4, y + 8, x + 8, y + 3], 1.7, col, { a: 0, b: 0, wob: 0 }));
@@ -342,11 +349,11 @@ const TTHLEO = (() => {
     const a = ctx.globalAlpha; if (tthUnder(x, y, x + w, y + h)) ctx.globalAlpha = a * 0.5; TTX.pill(x, y, w, h); bar(x + 7, y + 7, w - 14, h - 14, cl(ch.m, 0, 1), ch.full ? (Math.sin(t * 10) > 0 ? '#f6dc94' : '#d9a441') : ch.in ? '#d9a441' : '#a3916a'); edge(x, y, w, h, ch.in || ch.full ? '#e6bd5c' : 'rgba(230,214,180,0.6)'); bigText(ch.full ? 'Full! Stay on his tail' : ch.gold ? 'Gold slipstream' : 'Slipstream', W / 2, y + h / 2 + 1, 15 * z, '#fff6e0'); ctx.globalAlpha = a;
   }
   function pictures(st) {
-    for (const n of ['ttxTuscany', 'ttxFirenze', 'ttxArno']) Backdrop.get(n); const c = st && st.ph && st.ph.c || tthVinciCompile(); for (const o of c.obs) { const w = Math.round(o.x1 - o.x0); if (o.kind === 'tower') tower(o.style, w, Math.round(H + 6 - o.y), eveAt(c, o.x0)); else if (o.kind === 'dome') dome(w, Math.round(o.base - o.y)); else if (o.kind === 'cloud') storm(w, Math.round(o.y)); else if (o.kind === 'banner') banner(w, Math.round(o.y - 66)); else if (o.kind === 'wash') altana(w, Math.round(tthVinciRoof((o.x0 + o.x1) / 2) + 12 - o.y)); }
+    for (const n of ['ttxTuscany', 'ttxFirenze', 'ttxArno']) Backdrop.get(n); const c = st && st.ph && st.ph.c || tthVinciCompile(); hills(c).walk(); QThings.pool(Quill.WATER.ttArno); for (const o of c.obs) { const w = Math.round(o.x1 - o.x0); if (o.kind === 'tower') tower(o.style, w, Math.round(H + 6 - o.y), eveAt(c, o.x0)); else if (o.kind === 'dome') dome(w, Math.round(o.base - o.y)); else if (o.kind === 'cloud') storm(w, Math.round(o.y)); else if (o.kind === 'banner') banner(w, Math.round(o.y - 66)); else if (o.kind === 'wash') altana(w, Math.round(tthVinciRoof((o.x0 + o.x1) / 2) + 12 - o.y)); }
     for (let v = 0; v < 6; v++) { roofHouse(v, false); roofHouse(v, true); pageArt(v); } for (let v = 0; v < 12; v++) cloth(v); for (let v = 0; v < 3; v++) { cypPic(v); stall(v); flagPic(v); leafy(v); quill(v); burst(v); } for (let v = 0; v < 2; v++) { olivePic(v); farmPic(v); cat(v); perch(v); kiln(v); swift(v); bolt(v); spark(v); } for (let i = 0; i < 9; i++) { wingArt(0, i); wingArt(1, i); } for (let i = 0; i < 4; i++) { pigeon(i); puff(-999, 0, 5, 1, 'steam', i); puff(-999, 0, 5, 1, 'water', i); }
     for (const f of [pinePic, bridge, boat, paving, loggia, fountain, post, lampion, workshop, pole, goldFlag, sails, bell, wimple, alarm, hull, wheelPic, tailPic, mastPic, hub]) f(); quay(1); quay(-1); mast(Math.round(H - 28)); for (const pose of ['cheer', 'up', 'point']) TTX.person('lLeo', Object.assign({}, LEO, { pose })); for (const [k, o] of PEOPLE) for (const pose of ['cheer', 'up', 'clap', 'idle']) TTX.person(k, Object.assign({}, o, { pose })); TTX.pointArt('#f0d696'); TTX.pointArt('#f0c860'); TTX.pointArt('#f2cf6a'); TTX.gear(9, 8, '#8a6040', 4); TTX.gear(10, 9, '#c89a4c', 4);
   }
-  return { backdrop, ground, objects, birds, bits, machine, top, hud, pictures };
+  return { backdrop, ground, objects, birds, bits, machine, top, hud, pictures, card };
 })();
 const tthVinciBackdrop = st => TTHLEO.backdrop(st);
 function tthVinciDrawBack(st) { TTHLEO.ground(st); TTHLEO.objects(st); }

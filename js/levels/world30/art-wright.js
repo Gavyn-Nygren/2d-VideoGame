@@ -21,7 +21,7 @@ QLand.ttDune = (c, f, t, L, R) => {
 };
 
 const TTHKH = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHWRIGHT, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f);
+  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHWRIGHT, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
 
   /* ---------- the beach far away, in four lights ---------- */
   // sea oats: long bent blades and heavy ears that nod with the wind
@@ -82,10 +82,27 @@ const TTHKH = (() => {
     else if (s === 26) { Q.form(g, T.P([[x - 5, y + 2], [x - 5, y - 11, x - 2, y - 13], [x - 2, y - 19], [x + 2, y - 19], [x + 2, y - 13], [x + 5, y - 11, x + 5, y + 2]]), '#5d7f6c', { w: 1, size: [2, 6] }); Q.line(g, [x + 2.6, y - 10, x + 3, y - 1], 1.2, 'rgba(240,250,230,0.8)'); T.wood(g, T.box(x - 1.7, y - 23, 3.4, 4.6), '#b08a5c', { w: 0.7 }); }   // a bottle, corked
     else if (s === 29) { g.save(); g.translate(x, y + 2); const P = Q.path(q => { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - 1.57, r = i & 1 ? 3.6 : 9; q.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.52 + 5); } q.closePath(); }); Q.form(g, P, '#b56a48', { w: 1, size: [2, 5] }); g.restore(); }
   }
-  // the ground is painted in stretches: a new one from just past the picture's edge whenever a new flight is laid out
-  function sand(ph) {
-    let L = ph._land; const look = DPEN.lookOf('ttDune'); if (!L) L = ph._land = [{ key: -1, n: 0, s: Slope.make({ id: 'wrS0', look, x0: -900, x1: 1e8, from: -900, depth: 190, f: x => tthWrightGround(ph, x), deco }) }];
-    const last = L[L.length - 1], key = ph.L > 1 ? ph.x0 : -1; if (key !== last.key) { const at = Math.round(ph.x0 + 700); last.s.to = at; L.push({ key, n: last.n + 1, s: Slope.make({ id: 'wrS' + (last.n + 1), look, x0: -900, x1: 1e8, from: at, depth: 190, f: x => tthWrightGround(ph, x), deco }) }); if (L.length > 3) L.shift(); } return L;
+  // One strip of flat sand, its ends joined, is bent over the dunes as it is laid (the dunes lie elsewhere every time, so the ground itself
+  // can't be painted ahead). What lies about on it is laid out by the place, and the oats sway
+  const SL = 1080, SD = 214, SU = 46;
+  const sandStrip = () => sp('wrSand', SL + 4, SD + SU, 2, SU, c => {
+    const J = 150, h = c.canvas.height, k = c.canvas.width / (SL + 4), sheet = w => { const cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = h; return cv; };
+    const all = sheet(SL + J), g = all.getContext('2d'); g.setTransform(k, 0, 0, k, 0, SU * k); Slope.paint(g, Slope.make({ id: 'wrFlat', look: DPEN.lookOf('ttDune'), depth: SD, f: () => 0, x0: -1e6, x1: 1e6 }), 0, SL + J, -SU, SD);
+    // it goes on past its end into its own beginning: there the one fades into the other
+    const fade = sheet(J), b = fade.getContext('2d'); b.drawImage(all, 0, 0); b.globalCompositeOperation = 'destination-in'; const q = b.createLinearGradient(0, 0, J * k, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, '#000'); b.fillStyle = q; b.fillRect(0, 0, fade.width, h);
+    const lay = (from, x, w, to) => c.drawImage(from, x * k, 0, w * k, h, (to + 2) * k, 0, w * k, h); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); lay(all, J, SL - J, J); lay(all, SL, J, 0); lay(fade, 0, J, 0); lay(all, SL - 2, 2, -2); lay(all, SL, 2, SL); c.restore();
+  }, 1.14);
+  // what lies about on it: 0 oats, 12 a shell, 13 two, 15 driftwood, 18 a crab, 20 footprints, 22 a plank, 24 weed, 26 a bottle, 29 a starfish
+  const HOW = { 0: 16, 12: 2, 13: 2, 15: 3, 18: 2, 20: 1, 22: 1, 24: 2, 26: 1, 29: 1 }, kindOf = h => { let s = h % 47; if ((s === 18 || s === 26 || s === 29 || s === 22) && (h >>> 7) % 5 > 1) s = h % 10; return s < 10 ? 0 : s === 16 ? 15 : HOW[s] ? s : -1; }, LIES = {};
+  for (let j = 1, left = Object.values(HOW).reduce((a, b) => a + b); left > 0; j++) { const h = hash(j, 611), k = kindOf(h); if (k < 0) continue; const L = LIES[k] || (LIES[k] = []); if (L.length < HOW[k]) { L.push(h); left--; } }
+  const lieArt = (k, i) => sp('wrLie' + k + '|' + i, 176, 96, 46, 62, c => deco(c, 0, 0, LIES[k][i]), 1.5);
+  function sand(ph, x0, x1, t) {
+    const s = sandStrip(), G = x => tthWrightGround(ph, x); if (s === Q.none) { ctx.fillStyle = '#c9a878'; ctx.beginPath(); ctx.moveTo(x0, H + 60); for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, G(x)); ctx.lineTo(x1, H + 60); ctx.fill(); return; }
+    const k = s.width / (SL + 4), N = 18; let x = Math.floor(x0 / N) * N, ya = G(x);
+    while (x < x1) { const u = mod(x, SL), yb = G(x + N); ctx.save(); ctx.transform(1, (yb - ya) / N, 0, 1, x, ya); ctx.drawImage(s, (u + 2) * k, 0, Math.min(N + 0.8, SL + 2 - u) * k, s.height, 0, -SU, Math.min(N + 0.8, SL + 2 - u), SD + SU); ctx.restore(); x += N; ya = yb; }
+    // the shaded side of a dune, away from the sun
+    for (const d of ph.dunes) if (d.x + d.w > x0 && d.x - d.w < x1) bare(c => { const L = [], R = rng(Math.round(d.h) + 5); for (let i = 0; i < 15; i++) { const u = 0.08 + R(0, 0.66), X = d.x + u * d.w, l = R(30, 70), y = 7 + R(0, 30); L.push([0, 1, 2, 3].flatMap(j => { const q = X + l * j / 3; return [q, G(q) + y + Math.sin(j * 1.4 + i) * 1.2]; })); } Q.lines(c, L, 2.4, 'rgba(120,82,54,0.32)', { smooth: true, a: 0.2, b: 0.2, wob: 0.2 }); });
+    for (let i = Math.floor((x0 - 90) / 30); i * 30 < x1 + 50; i++) { const h = hash(i, 611), k = kindOf(h), X = i * 30 + h % 26; if (X > 20 && k >= 0) put(lieArt(k, (h >>> 6) % HOW[k]), X, G(X), k ? Math.atan2(G(X + 9) - G(X - 9), 18) * 0.7 : Math.sin(t * 1.7 + X * 0.02) * 0.035); }
   }
 
   /* ---------- the camp, the rail, the flags, the people ---------- */
@@ -119,7 +136,13 @@ const TTHKH = (() => {
   // a box camera on its legs: bellows, brass lens, black cloth
   const camera = () => sp('wrCam', 96, 104, 52, 92, c => { for (const [x, d] of [[2, 1], [-23, 0], [21, 0]]) T.wood(c, T.tube([d ? 2 : x * 0.2, -46, x, 2], u => 4.4 - u * 1.4, 0).P, d ? '#7a5638' : '#a5764a', { ang: 1.4, w: 0.9 }); T.metal(c, T.box(-10, -50, 22, 4.4), T.brass, { v: 1, w: 0.9 }); T.wood(c, T.box(-12, -82, 27, 32), '#9a6238', { w: 1.3, seed: 6, mark: () => Q.lines(c, [[-9, -79, 12, -79, 12, -53, -9, -53, -9, -79]], 0.9, 'rgba(244,206,150,0.6)', { a: 0, b: 0 }) }); for (let i = 4; i >= 0; i--) Q.form(c, T.poly(-12 - i * 4, -80 + i * 1.2, -16.6 - i * 4, -77 + i * 1.2, -16.6 - i * 4, -55 - i * 1.2, -12 - i * 4, -52 - i * 1.2), i & 1 ? '#4a4040' : '#6a5a54', { w: 0.8, size: [2, 6] }); T.wood(c, T.box(-39, -77, 6, 23), '#9a6238', { ang: 1.57, w: 1 }); T.metal(c, T.box(-46, -71, 8, 11), T.brass, { w: 1 }); T.metal(c, T.box(-50, -72.6, 4.6, 14.4), T.brass, { w: 1 }); Q.form(c, T.oval(-50, -65.4, 1.6, 5.4), '#8fb0ac', { w: 0.8, size: [1, 3] }); T.cloth(c, T.P([[12, -85], [30, -87, 36, -78], [40, -60, 37, -42], [29, -47, 22, -43], [17, -49, 13, -48], [10, -66, 12, -85]]), '#3b3438', { w: 1.2, folds: [[18, -82, 22, -62, 21, -48], [27, -82, 32, -64, 31, -47]] }); }, 1.9);
   // a strip of sailcloth on a driftwood pole, with the distance on it
-  const flagCloth = (m, got) => sp('wrFlag' + m + (got ? 'g' : ''), 68, 40, 4, 20, c => { const P0 = T.P([[0, -13], [28, -16, 58, -13], [50, 0], [58, 13], [28, 16, 0, 13]]); T.cloth(c, P0, got ? '#d9a63f' : '#ece0c4', { w: 1.3, folds: [[14, -14, 13, 0, 15, 13], [33, -14, 35, 2, 33, 13]], trim: [got ? '#8a4a24' : '#a24a38', [[2, -11.4, 28, -13.6, 53, -11.4], [2, 11.4, 28, 13.6, 53, 11.4]], 1.4] }); T.text(c, m + ' m', 24, 0.6, 13.5, got ? '#5a2e18' : '#33282a', { max: 40 }); }, 2);
+  // the flag at the farthest metre of each flight: the cloth, and the figures one by one (how far they flew is different every time)
+  const flagCloth = got => sp('wrFlag' + (got ? 'g' : ''), 68, 40, 4, 20, c => { const P0 = T.P([[0, -13], [28, -16, 58, -13], [50, 0], [58, 13], [28, 16, 0, 13]]); T.cloth(c, P0, got ? '#d9a63f' : '#ece0c4', { w: 1.3, folds: [[14, -14, 13, 0, 15, 13], [33, -14, 35, 2, 33, 13]], trim: [got ? '#8a4a24' : '#a24a38', [[2, -11.4, 28, -13.6, 53, -11.4], [2, 11.4, 28, 13.6, 53, 11.4]], 1.4] }); }, 2);
+  const flagFig = (s, got) => sp('wrFig' + s + (got ? 'g' : ''), 20, 22, 10, 11, c => T.text(c, s, 0, 0.6, 13.5, got ? '#5a2e18' : '#33282a', { max: 18 }), 2);
+  function flag(f, gy, pop, t) {
+    const x = f.x + 1, y = gy - 68 - pop * 9, a = t + f.x * 0.01, k = 1 + pop * 0.16, L = [...String(f.m), 'm'], w = q => q === 'm' ? 14 : 8; let X = 25 - L.reduce((q, l) => q + w(l), 0) / 2;
+    TTX.flutter(flagCloth(f.got), x, y, a, 5, { v: 6.4, k }); for (const l of L) { X += w(l) / 2; const u = (X + 4) / 68; put(flagFig(l, f.got), x + (X + (l === 'm' ? 1.5 : 0)) * k, y + Math.sin(a * 6.4 - u * 4) * 5 * u * k, 0, k); X += w(l) / 2; }
+  }
   const flagPole = h => sp('wrPole' + h, 24, h + 22, 12, h + 12, c => { T.wood(c, T.tube([0, 8, 0.8, -h * 0.5, -0.4, -h - 4], u => 4.6 - u * 1.4, 1).P, '#a08a6e', { ang: 1.57, w: 1.1, seed: h % 9 }); T.rope(c, [-2.6, -h + 1, 0.4, -h - 1, 3, -h + 1], 2.4); T.rope(c, [-2.6, -h + 25, 0.4, -h + 23, 3, -h + 25], 2.4); }, 1.8);
   // the end of a flight: a ship's spar set up in the sand, stayed with ropes, a board with the distance the brothers measured
   const mast = m => sp('wrMast' + m, 130, 216, 65, 194, c => { for (const d of [-1, 1]) { Q.line(c, [0, -108, d * 52, 8], 2.4, '#5a4636', { a: 0, b: 0, wob: 0.2 }); Q.line(c, [0.6, -108, d * 52 + 0.6, 8], 1.1, '#c3a776', { a: 0, b: 0, wob: 0.2 }); T.wood(c, T.tube([d * 49, -4, d * 53, 14], 4.6, 0).P, '#8a6c50', { ang: 1.57, w: 0.9 }); } T.wood(c, T.tube([0, 12, 0.6, -80, 0, -178], u => 8 - u * 3, 1).P, '#b39a7a', { ang: 1.57, w: 1.3, seed: 6 }); T.metal(c, T.oval(0, -181, 4.6), T.brass, { w: 1 }); for (const y of [-128, -92]) T.rope(c, [-5, y + 1, 0, y - 1.6, 5, y + 1], 3); T.wood(c, T.poly(-43, -124, 42, -126, 44, -95, -42, -93), '#d9c5a0', { w: 1.5, seed: 7, mark: () => Q.lines(c, [[-42, -109, 43, -110]], 1, 'rgba(74,50,38,0.6)', { a: 0, b: 0 }) }); T.text(c, m + ' m', 0, -109, 22, '#7a2f24', { max: 72 }); for (const [x, y] of [[-37, -119], [37, -121], [-36, -98], [38, -100]]) T.metal(c, T.oval(x, y, 1.7), T.iron, { w: 0.5 }); }, 1.9);
@@ -127,10 +150,10 @@ const TTHKH = (() => {
   function ground(st) {
     const ph = st.ph, cam = st.cam.x, V = Cam.view(), x0 = cam + V.x - 30, x1 = cam + V.x + V.w + 30, t = G.clock, gyOf = x => tthWrightGround(ph, x);
     if (x0 < 320) { TTX.plume(t, 62, K.ground - 152, 0.42, 'white', 9, 1.5); put(shed(), 20, K.ground + 1); Lumen.lamp(170, K.ground - 40, 74, '#ffc27a', 0.34); }
-    for (const q of sand(ph)) if (q.s.to > x0 && q.s.from < x1) q.s.draw({ x: st.cam.x, y: 0, w: W, h: H });
+    sand(ph, x0, x1, t);
     for (const r of ph.rails) { if (r.x1 < x0 || r.x0 > x1) continue; const y = K.ground - K.rail.h; let i = 0; for (let x = r.x0 + 14; x < r.x1; x += 44) put(sleeper(i++ & 1), x, y + 5); ctx.save(); ctx.beginPath(); ctx.rect(r.x0, y - 8, r.x1 - r.x0, 30); ctx.clip(); for (let x = r.x0; x < r.x1; x += 120) put(railBit(), x, y); ctx.restore(); bare(c => Q.lines(c, [[r.x0, y - 2.4, r.x0, y + 7.6], [r.x1, y - 2.4, r.x1, y + 7.6]], 1.4, INK, { a: 0, b: 0, wob: 0 })); }
     if (x0 < 700) { const go = ph.mode !== 'rail' || ph.v > 60; man(1, 196, K.ground + 3 - (go ? Math.abs(Math.sin(t * 7)) * 8 : 0), go ? 'cheer' : 'point'); man(0, 238, K.ground + 4 - (go ? Math.abs(Math.sin(t * 7 + 1)) * 8 : 0), go ? 'up' : 'idle'); dog(284, K.ground + 4, t, go); }
-    for (const f of ph.flags) { if (f.x < x0 - 60 || f.x > x1 + 60) continue; const gy = gyOf(f.x), pop = f.got ? Math.max(0, 1 - (ph.t - f.t) * 3) : 0; put(flagPole(82), f.x, gy); TTX.flutter(flagCloth(f.m, f.got), f.x + 1, gy - 68 - pop * 9, t + f.x * 0.01, 5, { v: 6.4, k: 1 + pop * 0.16 }); }
+    for (const f of ph.flags) { if (f.x < x0 - 60 || f.x > x1 + 60) continue; const gy = gyOf(f.x), pop = f.got ? Math.max(0, 1 - (ph.t - f.t) * 3) : 0; put(flagPole(82), f.x, gy); flag(f, gy, pop, t); }
     if (ph.goalX < 1e8 && ph.goalX > x0 - 90 && ph.goalX < x1 + 90) { const gx = ph.goalX, gy = gyOf(gx); put(mast(K.flights[ph.flight].m), gx, gy); TTX.flutter(streamer(), gx + 2, gy - 164, t, 7, { v: 6 }); }
     const P0 = ph.photo; if (P0 && P0.x > x0 - 90 && P0.x < x1 + 90) { const px = P0.x, gy = gyOf(px); man(-1, px + 36, gy + 5, P0.done && P0.ok ? 'cheer' : 'point', -1); TTX.shade(px, gy + 5, 46, 0.22); put(camera(), px, gy + 5); if (P0.flash > 0) { const u = cl(P0.flash * 2, 0, 1); TTX.rays(px - 50, gy - 62, 16 + (1 - u) * 40, t, u, 14, '#fffbe6'); TTX.glint(px - 50, gy - 62, 22 * u); for (let i = 0; i < 4; i++) puff(px - 52 - i * 5, gy - 74 - (1 - u) * 34 - i * 7, 9 + (1 - u) * 10, u * 0.8, 'white', i); Lumen.lamp(px - 50, gy - 62, 220, '#fff6dc', 0.8 * u); if (P0.ok && ph._card == null) ph._card = t; } else if (!P0.done) TTX.point(px + 2, gy - 104, '#e8c46a', t); }
     if (P0 && !(P0.flash > 0) && !P0.done) ph._card = null;
@@ -293,7 +316,7 @@ const TTHKH = (() => {
   // all that shows up in the course of the era, for the background painters
   function pictures(st) {
     for (let i = 1; i < 5; i++) Backdrop.get('ttxKitty' + i); for (let v = 0; v < 6; v++) gullPic(v); for (let v = 0; v < 2; v++) { sleeper(v); dogPic(v); bagArt(v); bubble(v); engine(v); cylinder(v); } for (let v = 0; v < 4; v++) { photoArt(v); mast(K.flights[v].m); for (const tone of ['dust', 'soot', 'steam', 'white']) puff(-999, 0, 5, 1, tone, v); }
-    for (const f of st && st.ph && st.ph.flags || []) { flagCloth(f.m, false); flagCloth(f.m, true); } for (const f of [shed, railBit, tailPic, camera, streamer, chute, frame, front, nose, blade, wheel, bell, saddle, cradleBack, cradle]) f(); flagPole(82); levelArt(152, K.tilt.level, K.tilt.over);
+    for (const q of [false, true]) { flagCloth(q); for (const l of '0123456789m') flagFig(l, q); } for (const f of [shed, railBit, tailPic, camera, streamer, chute, frame, front, nose, blade, wheel, bell, saddle, cradleBack, cradle]) f(); flagPole(82); sandStrip(); for (const k in HOW) for (let i = 0; i < HOW[k]; i++) lieArt(k, i); levelArt(152, K.tilt.level, K.tilt.over);
     for (const [k, o] of PPL) for (const pose of ['cheer', 'up', 'point', 'idle']) TTX.person(k, Object.assign({}, o, { pose })); for (const pose of ['cheer', 'point']) TTX.person('wrPho', Object.assign({}, PHO, { pose })); for (const q of ['#c8503c', '#f0c860', '#e2c98e', '#e07a3c', '#e8c46a']) TTX.pointArt(q); TTX.gear(10, 12, T.brass, 5);
   }
   return { backdrop, ground, obs, flyer, gust, grabRing, top, hud, pictures };

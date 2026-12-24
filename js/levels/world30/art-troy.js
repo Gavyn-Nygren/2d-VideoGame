@@ -366,8 +366,8 @@ const TTHY = (() => {
   // what only shows later in the era: the background painters paint it before it is needed
   function pictures(st) {
     for (const f of [moonArt, haloArt, ship, () => lantern(0), () => lantern(1), cityWall, merlon, tower, torchArt, () => passage(0), () => passage(1), archA, archG, () => stele(0), () => stele(1), () => stele(2), plank, hole, gongPost, gong, spear, () => ribbon(0), () => ribbon(1), () => pebble(0), () => pebble(1), hall, brazier, star, doorLamp, hook, dark, legs, wheel, body, lamp, drum, lever, lid, garland, fillet, watch, () => footing(270), () => footing(64)]) f();
-    for (let i = 0; i < 2; i++) { oliveArt(i); cypress(i); camp(i); shield(i); } for (let i = 0; i < 5; i++) wash(i); for (const o of [{ pose: 'idle' }, { pose: 'point' }, { pose: 'pull', step: 1 }, { pose: 'pull', step: -1 }, { pose: 'cheer' }, { pose: 'idle', sleep: true }]) person('troj', Object.assign({}, TROJ, { step: 0, sleep: false }, o));
-    const ph = st && st.ph, c = ph && ph.c; if (c && c.houses) { for (const h of c.houses) house(h); for (const g of c.guards) if (g.perch === 'col') pillar(Math.round(tthTroyGy(ph, g.x) - g.py)); } Backdrop.get('ttxShore'); Backdrop.get('ttxTown');
+    for (let i = 0; i < 2; i++) { oliveArt(i); cypress(i); camp(i); shield(i); } for (let i = 0; i < 5; i++) wash(i); for (const o of [{ pose: 'idle' }, { pose: 'point' }, { pose: 'pull', step: 1 }, { pose: 'pull', step: -1 }, { pose: 'cheer' }, { pose: 'idle', sleep: true }, { pose: 'point', sleep: true }, ...['idle', 'point'].flatMap(pose => [{ pose, step: 1 }, { pose, step: -1 }])]) person('troj', Object.assign({}, TROJ, { step: 0, sleep: false }, o)); TTX.crowdArt(FOLK);
+    const ph = st && st.ph, c = ph && ph.c; if (c) (ph.land || (ph.land = build(ph))).walk(); if (c && c.houses) { for (const h of c.houses) house(h); for (const g of c.guards) if (g.perch === 'col') pillar(Math.round(tthTroyGy(ph, g.x) - g.py)); } Backdrop.get('ttxShore'); Backdrop.get('ttxTown');
   }
   return { backdrop, drawBack, draw, top, hud, pictures };
 })();

@@ -16,7 +16,7 @@
      TPen.skin(c, P, col, o)
    Small things: TPen.rivet, rope, gem, numeral (I V X cut with a chisel), text (a word painted with a brush)
      TPen.man(c, o)              a person, feet at (0, 0), facing right (see there)
-     TPen.flame(v), TPen.puff(v, tone)      a tongue of fire, a head of smoke: pictures */
+   Fire, smoke, people, portals and clocks: time-art.js */
 'use strict';
 
 const TPen = {

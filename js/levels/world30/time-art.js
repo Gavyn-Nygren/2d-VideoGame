@@ -14,7 +14,7 @@
      TTX.flame(x, y, h, t, k, o)     one tongue of fire, its foot at (x, y)     TTX.fire(x, y, w, h, t)  a whole fire with its light
      TTX.puff(x, y, r, a, tone, k)   one head of smoke or dust: tone 'white' 'dust' 'soot' 'steam' 'water' 'moon', k = which one
      TTX.plume(t, x, y, s, tone, n, lean)  smoke that boils up out of something      TTX.pool(x0, x1, y, h, kind, cam)  tar, lava
-     TTX.land([slopes])              painted land in several pieces (Slope.make fields): .draw(cam)
+     TTX.land([slopes])              painted land in several pieces (Slope.make fields): .draw(cam), .walk() for pictures()
      TTX.shade(x, y, w, a)           the soft shadow under a thing      TTX.pill(x, y, w, h)  the card an era's own HUD stands on
      TTX.flutter(sp, x, y, t, amp, o) a flag, held at its left edge      TTX.pips(x, y, n, full, col)    hits left, as small enamel studs
      TTX.arrow(x, y, t)              the gold help arrow, pointing down
@@ -292,7 +292,7 @@ const TTX = (() => {
   function puff(x, y, r, a = 1, tone = 'white', k = 0) { if (a <= 0.01 || r < 0.5) return; const g = ctx.globalAlpha; ctx.globalAlpha = g * Math.min(1, a); put(puffArt(((Math.round(k) % 4) + 4) % 4, tone), x, y, r / 20, (k % 7) * 0.5, k & 1 ? -1 : 1); ctx.globalAlpha = g; }
   // smoke that boils up out of something and drifts off with the wind
   function plume(t, x, y, s, tone, n = 8, lean = 1) { for (let i = 0; i < n; i++) { const u = (t * 0.035 + i / n) % 1; puff(x + (u * u * 130 * lean + Math.sin(u * 7 + i) * 7) * s, y - u * 165 * s, (15 + 48 * u) * s, 0.94 * Math.min(1, u * 9) * Math.min(1, (1 - u) * 2.4), tone, i); } }
-  function lands(list) { const L = list.map(q => Slope.make(q)); return { L, draw(cam, k = 1) { const v = { x: cam.x, y: cam.y, w: W, h: H }; for (const q of L) if (q.x1 > v.x - 40 && q.x0 < v.x + W + 40) q.draw(v, k); } }; }
+  function lands(list) { const L = list.map(q => Slope.make(q)); return { L, draw(cam, k = 1) { const v = { x: cam.x, y: cam.y, w: W, h: H }; for (const q of L) if (q.x1 > v.x - 40 && q.x0 < v.x + W + 40) q.draw(v, k); }, walk() { for (const q of L) for (let x = Math.max(q.x0, q.from), e = Math.min(q.x1, q.to); x < e; x += W) q.draw({ x, y: 0, w: W, h: H }, 1); } }; }   // (walk: for the painters, from end to end)
   function shade(x, y, w, a = 0.26) { for (const [k, q] of [[1, 0.5], [0.66, 0.7]]) { ctx.fillStyle = 'rgba(30,20,26,' + a * q + ')'; ctx.beginPath(); ctx.ellipse(x, y + 1, w / 2 * k, Math.min(9, w * 0.07 + 2) * k, 0, 0, TAU); ctx.fill(); } }
   function pill(x, y, w, h) { Quill.tag(x, y, w, h); }
   // water, tar or lava between x0 and x1, as deep as h, its level at y (js/quill-things.js). cam: this level moves its own camera
@@ -318,14 +318,14 @@ const TTX = (() => {
   // one box of the era strip: 0 to come, 1 done, 2 now
   const slotArt = k => T.sp('slot' + k, 40, 40, 20, 20, c => { const P = T.box(-14, -14, 28, 28, 3); Quill.fill(c, P, ['#241d1c', '#4a3a2a', '#6b4d26'][k]); Quill.shade(c, P, '#120c0e', { seed: 3 + k, k: 0.45, a: 0.4, gap: 2.6 }); if (k === 2) { T.metal(c, Quill.path(g => { g.rect(-15.5, -15.5, 31, 31); g.rect(-12.6, 12.6, 25.2, -25.2); }), T.brass, { w: 0.9, shade: 0.2 }); } else Quill.ink(c, P, 1.1, k ? '#a98a52' : '#5f5248', { seed: 2, wob: 0.2 }); }, 2.4);
   const slot = (x, y, w, k) => put(slotArt(k), x, y, w / 28);
-  const tick = (x, y, k) => put(T.sp('tick', 20, 20, 10, 10, c => { for (const [w, col] of [[4.6, '#1c1512'], [2.6, '#a9cf6a']]) Quill.line(c, [-6, -0.6, -2, 4, 6, -6], w, col, { a: 0.05, b: 0.15, wob: 0.2 }); }, 2.4), x, y, k);
+  const tickArt = () => T.sp('tick', 20, 20, 10, 10, c => { for (const [w, col] of [[4.6, '#1c1512'], [2.6, '#a9cf6a']]) Quill.line(c, [-6, -0.6, -2, 4, 6, -6], w, col, { a: 0.05, b: 0.15, wob: 0.2 }); }, 2.4), tick = (x, y, k) => put(tickArt(), x, y, k);
   // the last two eras have no treasure: a cracked clock, the finish flag
   const icon = phase => T.sp('ico' + phase, 30, 30, 15, 15, c => {
     if (phase === 'finale') { dialArt(c, 10, { num: 0 }); Quill.lines(c, [[0, 0, 0, -6], [0, 0, 4, 2]], 1.6, INK, { wob: 0, a: 0, b: 0.2 }); Quill.lines(c, [[-8, -4, -3, -1.6, -5, 2.6, 0, 5, -1, 9]], 1.5, '#a8322a', { wob: 0.2 }); return; }
     QB.limb(c, [-8, 11, -7.6, 0, -8, -10], 2, 1.7, '#8a6238', 3); const F = T.P([[-7, -9.6], [0, -7.4, 9.6, -9.4], [8.4, -4, 9.8, 2.4], [0, 4, -7, 2.4]]); Quill.fill(c, F, '#efe4c6'); c.save(); F.on(c); c.clip(); c.fillStyle = '#2a2024'; for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) if ((a + b) & 1) c.fillRect(-7 + a * 4.2, -9.8 + b * 4.2, 4.2, 4.2); c.restore(); Quill.ink(c, F, 1.1, INK, { seed: 2, wob: 0.1 });
   }, 2.6);
   // a point of light on something polished
-  const glint = (x, y, r) => { if (r > 0.4) put(T.sp('glint', 24, 24, 12, 12, c => { const P = Quill.path(g => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i & 1 ? 1.7 : i % 4 ? 7 : 10; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); }); Quill.fill(c, P, '#fffbe6'); }, 2.4), x, y, r / 10); };
+  const glintArt = () => T.sp('glint', 24, 24, 12, 12, c => { const P = Quill.path(g => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i & 1 ? 1.7 : i % 4 ? 7 : 10; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); }); Quill.fill(c, P, '#fffbe6'); }, 2.4), glint = (x, y, r) => { if (r > 0.4) put(glintArt(), x, y, r / 10); };
   // strokes of light round something won, and round something that wants to be picked up
   const rays = (x, y, r, t, a = 1, n = 12, col = '#fbe3a0') => { if (a > 0.02) Quill.bare(() => { const L = []; for (let i = 0; i < n; i++) { const b = i / n * TAU + t * 0.4, k = r * (1 + 0.1 * Math.sin(t * 6 + i * 2)), l = r * (i & 1 ? 0.28 : 0.5); L.push([x + Math.cos(b) * k, y + Math.sin(b) * k, x + Math.cos(b) * (k + l), y + Math.sin(b) * (k + l)]); } const w = clamp(r * 0.09, 1.6, 4.4); Quill.lines(ctx, L, w * 1.9, 'rgba(70,40,20,' + 0.6 * a + ')', { wob: 0, a: 0.2, b: 0.5 }); Quill.lines(ctx, L, w, rgbaOf(hexOf(col), a), { wob: 0, a: 0.2, b: 0.5 }); }); };
 
@@ -340,7 +340,8 @@ const TTX = (() => {
   const point = (x, y, col, t, k = 1) => put(pointArt(col), x, y - Math.abs(Math.sin(t * 4.6)) * 6, k);
   // where something is wanted: a ring of short strokes that turns, with a point over it
   function want(x, y, r, col, t, o = {}) { Quill.bare(() => { const c = ctx, n = Math.max(6, Math.round(r * 0.6)), q = o.q || 1; c.save(); c.lineCap = 'round'; for (const [w, cc] of [[4.6, 'rgba(28,21,18,0.85)'], [2.4, col]]) { c.strokeStyle = cc; c.lineWidth = w; c.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * TAU + t * 0.9, b = a + TAU / n * 0.52; for (let k = 0; k <= 3; k++) { const e = a + (b - a) * k / 3, X = x + Math.cos(e) * r, Y = y + Math.sin(e) * r * q; if (k) c.lineTo(X, Y); else c.moveTo(X, Y); } } c.stroke(); } c.restore(); }); if (o.point !== 0) point(x, y - r * (o.q || 1) - 14, col, t); }
-  function pips(x, y, n, full, col) { for (let q = 0; q < n; q++) { const X = x + (q - (n - 1) / 2) * 13, on = q < full; put(T.sp('pip' + (on ? col : 'off'), 14, 14, 7, 7, c => { T.metal(c, T.oval(0, 0, 5.4), T.brass, { w: 1 }); if (on) T.gem(c, 0, 0, 3.6, hexOf(qMix(col, '#5a3a30', 0.2))); else Quill.fill(c, T.oval(0, 0, 3.5), '#2a1f22'); }, 2.4), X, y); } }
+  const pipArt = (on, col) => T.sp('pip' + (on ? col : 'off'), 14, 14, 7, 7, c => { T.metal(c, T.oval(0, 0, 5.4), T.brass, { w: 1 }); if (on) T.gem(c, 0, 0, 3.6, hexOf(qMix(col, '#5a3a30', 0.2))); else Quill.fill(c, T.oval(0, 0, 3.5), '#2a1f22'); }, 2.4);
+  function pips(x, y, n, full, col) { for (let q = 0; q < n; q++) put(pipArt(q < full, col), x + (q - (n - 1) / 2) * 13, y); }
   const arrowArt = () => T.sp('arrow', 60, 64, 30, 32, c => { const A0 = T.P([[-8, -25], [0, -22, 8, -25], [8.6, -2], [20, -4], [10, 10, 0, 24], [-10, 10, -20, -4], [-8.6, -2]]); T.metal(c, A0, T.gold, { w: 2.2, mark: () => { Quill.lines(c, [[-5, -20, -5, 1], [-13, 0, 0, 17, 13, 0]], 1.2, 'rgba(90,52,20,0.8)', {}); T.gem(c, 0, -13, 2.6, '#8d322e'); } }); });
   function arrow(x, y, t) { put(arrowArt(), x, y + Math.sin(t * 6) * 5, 1); }
 
@@ -350,6 +351,12 @@ const TTX = (() => {
   // a row of people who bob, clap and wave: list = [[key, folk options], ...]; o: { step, k: size, bob, cheer: 0..1 }
   function crowd(list, x0, x1, y, t, o = {}) { const st = o.step || 24, n = Math.floor((x1 - x0) / st); for (let i = 0; i <= n; i++) { const h = hash(i + Math.round(x0), 77 + (o.seed || 0)), [k, q] = list[h % list.length], up = (o.cheer || 0) > (h >> 5) % 100 / 100, a = Math.abs(Math.sin(t * (up ? 7 : 2.4) + h)); put(person(k, Object.assign({}, q, { pose: up ? (h >> 9 & 1 && a > 0.5 ? 'up' : 'cheer') : a > 0.6 ? 'clap' : 'idle' })), x0 + i * st + h % 9 - 4, y - a * (up ? 7 : 1.6) * (o.bob || 1) + (h >> 12) % 5, o.k || 1, 0, h >> 3 & 1 ? -1 : 1); } }
   // what the pages of every era need sooner or later: asked of the background painters while the first card is up
-  function pictures() { for (const k of ['fist', 'open', 'point']) for (const f of [0, 1]) armP(f, k); tache(0); tache(1); thigh(); shin(); boot(); hat(); face(); nose(); brow(); monocle(); torso(); hull(); nozzle(); seat(); pane(); claw(); rim(); swirl(0); swirl(1); for (const k in LOOT) loot(k); for (let v = 0; v < 4; v++) { jetArt(v); flameArt(v); puffArt(v, 'steam'); } for (const r of [8, 16, 40]) dial(r); arrowArt(); }
-  return { back, home, folk, person, crowd, flame, fire, puff, plume, land: lands, shade, pill, pool, bubble, hint, badge, slot, tick, icon, glint, rays, flutter, cord, rope, point, pointArt, want, pips, arrow, put, thief, portal, warp, loot, glow, clock, dial, dialArt, gear, gearArt, rim, swirl, spr, lin, rad, ink, poly, disc, pictures, homeArt: () => { tower(); for (let i = 0; i < 4; i++) starArt(i); }, P, INK };
+  function pictures() { for (const k of ['fist', 'open', 'point']) for (const f of [0, 1]) armP(f, k); tache(0); tache(1); thigh(); shin(); boot(); hat(); face(); nose(); brow(); monocle(); torso(); hull(); nozzle(); seat(); pane(); claw(); rim(); swirl(0); swirl(1); for (const k in LOOT) loot(k); for (let v = 0; v < 4; v++) { jetArt(v); flameArt(v); puffArt(v, 'steam'); } for (const r of [8, 16, 40]) dial(r); arrowArt();
+    for (const k of [0, 1, 2]) slotArt(k); tickArt(); glintArt(); icon('finale'); icon('race'); pipArt(false); for (const p of [0, 1]) { pipArt(true, PCOL[p]); pointArt(PCOL[p]); }
+    // smoke, dust and sparks can turn up in any era: the puffs of this file, and js/fx.js's own (DPEN.puffOf)
+    for (const tone in TONE) for (let v = 0; v < 4; v++) puffArt(v, tone); for (const K of [DPEN.FIRE, DPEN.ASH, DPEN.STEAM, DPEN.SNOW, DPEN.DUST, DPEN.SOIL]) for (let i = 0; i < 6; i++) QWater.lump(i, K);
+  }
+  // the same people in every pose of a crowd()
+  const crowdArt = list => { for (const [k, q] of list) for (const pose of ['up', 'cheer', 'clap', 'idle']) person(k, Object.assign({}, q, { pose })); };
+  return { back, home, folk, person, crowd, flame, fire, puff, plume, land: lands, shade, pill, pool, bubble, hint, badge, slot, tick, icon, glint, rays, flutter, cord, rope, point, pointArt, want, pips, arrow, put, thief, portal, warp, loot, glow, clock, dial, dialArt, gear, gearArt, rim, swirl, spr, lin, rad, ink, poly, disc, pictures, crowdArt, homeArt: () => { tower(); for (let i = 0; i < 4; i++) starArt(i); homeLand(TTH.endGround).draw({ x: 0, y: 0, w: W, h: H }, 1); }, P, INK };
 })();

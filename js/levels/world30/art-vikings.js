@@ -315,6 +315,18 @@ const TTHV = (() => {
       if (pass === 1 && h.spot > 0 && (h.kind === 'berg' ? h.lane === l : l === h.lane)) TTX.want(sx + h.w / 2, tthVikLaneY(l) - (h.kind === 'berg' ? h.hh * 0.5 : 90), 36 + (1 - cl(h.spot, 0, 1)) * 24, '#ffe2a0', ph.t, { q: cl(h.spot, 0, 1), point: 0 });
     }
   }
+  // the ship and the sea for other pictures (the menu preview): (0, 0) = the stern on the waterline; crew() draws whoever is aboard
+  const card = {
+    ship(t, crew) {
+      const C1 = TTHVIK, mx = C1.mastX, dy = C1.deckY, top = dy - C1.mastH; blitSprite(rig(), 0, 0); put(sailPic(), mx, top + 22, 0, 1 + Math.sin(t * 4) * 0.015, 1); put(wimpel(Math.floor(t * 9) % 4), mx, top - 5, 0, -1, 1); blitSprite(inside(), 0, 0);
+      crew(dy); put(nest(), mx + 7, top + 2); blitSprite(hull(), 0, 0); put(steer(), 3, -24, 0.12);
+    },
+    lamps(t) { for (const [x, y] of [[4, -97], [240, -58]]) put(lampPic(), x, y, Math.sin(t * 2.4 + x) * 0.12); },
+    oars(t) { for (const x of [82, 184]) oar(x, (t * 0.9) % 1, 1); },
+    // waves of sea m, their crests near y, from x 0 to w; d: how far they have run
+    sea(m, d, y, w, t) { const s = strip(m), k = s.width / (TILE + 4); if (none(s)) return; for (let x = -mod(d, TILE); x < w; x += TILE) for (let u = 0; u < TILE; u += 24) if (x + u > -24 && x + u < w) ctx.drawImage(s, (u + 2) * k, 0, 24.8 * k, s.height, x + u, y - 12 + Math.sin((x + u + d) * 0.021 + t * 1.6) * 5, 24.8, STRIP); },
+    spray(x, y, r, i, a) { foam(x, y, r, i, 1, a); },
+  };
   function jets(ph, l) { const m = main(ph), t = ph.t; for (const h of ph.humps) if (h.kind === 'jet' && h.lane === l && h.sx > -130 && h.sx < W + 130) { const y = tthVikLaneY(l), k = h.hit ? 0.7 : 1; put(claw(m), h.sx, y + 2 + Math.sin(t * 9) * 1.5, 0, 1.02, 1.02 * k); for (let i = 0; i < 9; i++) foam(h.sx - 86 + i * 22, y + 21 + Math.sin(t * 6 + i * 2) * 2, 12 - i * 0.7, i + 3, m, 0.95); for (let i = 0; i < 6; i++) { const q = mod(t * 1.6 + i / 6, 1); foam(h.sx - 78 - q * 26 + (i & 1) * 9, y + 6 - Math.sin(q * 3) * 16, 13 * (1 - q * 0.5), i, m, 1 - q); } } }
   function draw(st) { const ph = st.ph, on = cl(Math.round(ph.lanePos), 0, 2); for (let l = 0; l < 3; l++) { hazards(ph, l, 0); if (l === on) ship(st); hazards(ph, l, 1); jets(ph, l); } rain(ph); }
   // three white ripples: here a wave will come
@@ -343,9 +355,10 @@ const TTHV = (() => {
     if (ph.swamped) text('Swamped! Bail!', bx + bw / 2, gy + gh / 2 + 0.5, 12 * z, C.paper, 'center', 'body'); else if (wv > C1.slowFrom + 0.04) text('Heavy: slow', bx + bw / 2, gy + gh / 2 + 0.5, 11 * z, C.paper, 'center', 'body');
   }
   function pictures() {
+    WINTER._aur(0); WINTER._aur(1); QWater.sheet(32, FALL); QWater.veil(32, FALL);
     for (const n of NAMES) Backdrop.get(n); for (let i = 0; i < 5; i++) { strip(i); claw(i); for (let k = 0; k < 6; k++) QWater.lump(k, K[i]); } for (let k = 0; k < 6; k++) QWater.lump(k, FALL); for (let i = 0; i < 3; i++) { boltArt(i); bergArt(i); } for (let i = 0; i < 4; i++) { fogPic(i); wisp(i); } for (let i = 0; i < 4; i++) { shieldPic(i); wimpel(i); puff(-999, 0, 5, 1, 'white', i); }
     for (const f of [loopBack, loopFront, coilArt, headArt, skerry, flukes, inside, hull, steer, oarPic, rig, sailPic, rolled, nest, lampPic, drumPic, squallPic, fleet, ripple, drumTop]) f(); for (const f of [0, 1]) { pail(f); raven(f); } for (const p of ['cheer', 'point', 'idle']) leifPic(p); for (const p of ['cheer', 'point', 'idle']) for (const i of [0, 1]) crewPic(i, p); for (const p of ['cheer', 'clap', 'up', 'idle']) drummer(p); TTX.pointArt('#f0d696'); TTX.pointArt('#e0563e');
   }
-  return { backdrop, sea, draw, top, hud, pictures };
+  return { backdrop, sea, draw, top, hud, pictures, card };
 })();
 const tthVikBackdrop = st => TTHV.backdrop(st), tthVikDrawBack = st => TTHV.sea(st.ph), tthVikDraw = st => TTHV.draw(st), tthVikDrawTop = st => TTHV.top(st), tthVikHud = st => TTHV.hud(st);
