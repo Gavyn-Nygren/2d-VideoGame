@@ -83,7 +83,7 @@ function pw3Hand(R) {
   if (!h) {
     if (M.list.length >= M.max) return; const kept = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pipbo:')) kept[k] = localStorage.getItem(k); } } catch (e) { /* storage unavailable */ }
     try { h = { w: new Worker('js/painter-worker.js') }; } catch (e) { M.off = true; return; }
-    h.w.onerror = e => { M.off = true; pw3Rest(); console.warn('Cards: ' + e.message + '. The page paints them itself.'); }; h.w.onmessage = e => pw3Hear(h, e.data); h.w.postMessage({ load: Painters.scripts(R.world), kept, world: R.world }); M.list.push(h);
+    h.w.onerror = e => { M.off = true; pw3Rest(); console.warn('Cards: ' + e.message + '. The page paints them itself.'); }; h.w.onmessage = e => pw3Hear(h, e.data); h.w.postMessage({ load: Painters.scripts(R.world), kept, world: R.world }); Painters.letters().then(fonts => h.w.postMessage({ fonts })); M.list.push(h);
   }
   h.R = R; R.hand = h; h.gen = 'card' + ++M.gen; h.at = performance.now(); h.w.postMessage({ go: { gen: h.gen, world: R.world, name: R.name, w: W, h: H } }); if (!M.tick) M.tick = setInterval(pw3Tidy, 4000);
 }

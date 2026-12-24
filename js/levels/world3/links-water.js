@@ -11,7 +11,9 @@
 
 const LKW = {
   DEPTH: [0.035, 0.07, 0.115, 0.17, 0.24, 0.33, 0.44, 0.58, 0.76, 0.96],
-  pic(key, w, h, ox, oy, fn, k) { return artSprite('lkw' + key, w, h, ox, oy, c => LKW_PENS[fn[0]](c, ...fn.slice(1)), k); },
+  // While the next weather's water is still being painted, the water that was there stays: OLD holds the last one shown.
+  OLD: wipeable({}),
+  pic(key, w, h, ox, oy, fn, k) { const sp = artSprite('lkw' + key, w, h, ox, oy, c => LKW_PENS[fn[0]](c, ...fn.slice(1)), k), o = key.replace(/\d+$/, ''); if (sp !== Quill.none) return this.OLD[o] = sp; const old = this.OLD[o]; return old && old.width ? old : sp; },
   sea(K, key, hy, seaY, cam, t, sun, things = []) {
     const bot = Math.max(H, 0) + 2, z0 = Cam.z, hh = Math.max(120, Math.min(seaY, bot + 260) - hy); if (hy > H) return; ctx.drawImage(this.pic('sheet' + key, 480, 270, 0, 0, ['sheet', K, 480, 270], 2), 0, hy, W, Math.max(bot - hy, hh)); let n = 0; const upto = p => { while (n < things.length && things[n][0] <= p) things[n++][1](); };
     this.DEPTH.forEach((p, i) => { upto(p); const s = (1 + (z0 - 1) * p) * (0.5 + 0.5 * p), w = 760, y = hy + (seaY - hy) * p + Math.sin(t * (1.3 - p * 0.4) + i * 1.9) * 2.6 * p, up = 6 + 12 * p, h = 44 + 150 * p; if (y - up * s > H || y + h * s < 0) return; const sp = this.pic('row' + i + key, w, h + up, 0, up, ['row', K, p, w, h, i], 1.6), W1 = w * s; let x = -((((cam * p * (1 + (z0 - 1) * p) - t * (3 + 13 * p) * (i & 1 ? 1 : 0.6) + i * 211) % W1) + W1) % W1); ctx.imageSmoothingEnabled = true; for (; x < W; x += W1) ctx.drawImage(sp, x, y - up * s, W1 + 0.5, (h + up) * s); }); upto(9);

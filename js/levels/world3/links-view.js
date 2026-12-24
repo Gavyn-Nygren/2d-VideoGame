@@ -15,12 +15,12 @@ function lkPiece(C, i, j) {   // (drawn by hand: links-drawn.js)
   const S = LK_CH, k = Math.min(Pictures.finest, Math.max(1, canvas.width / W * 1.13)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S;
   c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); LKD.piece(c, C, x0, y0, S); return cv;
 }
-// later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
+// (size 1: the ground on the screen comes before everything else.) later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
 function lkGet(C, i, j, later) {
   const id = i * 1000 + j, S = LK_CH, pen = Quill.on(); let p = LKV.map.get(id);
   if (!p) {
     if (pen && !LKD.any(C, i * S, j * S, S)) p = { none: true };
-    if (!p && pen && !Quill._whole) { p = Painters.ask(['lk', i, j, canvas.width].join('|'), () => lkPiece(C, i, j), null, later); if (p === true || !p && Quill.later()) return null; }
+    if (!p && pen && !Quill._whole) { p = Painters.ask(['lk', i, j, canvas.width].join('|'), () => lkPiece(C, i, j), null, later, 1); if (p === true || !p && Quill.later()) return null; }
     if (!p) p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > LKV.most) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); }
   } p.used = ++LKV.n; return p;
 }
@@ -29,6 +29,13 @@ function lkLands(st) {
   const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (p && !p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
   // while nobody is looking there yet: the next pieces of this hole, one a frame
   if (!made && LKV.map.size < 28 && !st.card) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d, true); return; } }
+}
+
+// A sky over the whole screen. Until a painter in the background has it, its bare colours are there: without anything the last
+// frame would show through, and light added on top of it would grow brighter with every frame.
+function lkSky(sp, stops) {
+  if (sp !== Quill.none) { blitSprite(sp, 0, 0); return; }
+  const g = ctx.createLinearGradient(0, 0, 0, H); for (const [k, col] of stops) g.addColorStop(k, Quill.tone(col)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 
 /* ---------- props: painted once, set along the course ---------- */

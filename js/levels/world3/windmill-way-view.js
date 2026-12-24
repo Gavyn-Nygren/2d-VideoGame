@@ -96,8 +96,8 @@ function wmBackdrop(st) {
   const hy = 300 + clamp((1000 - Cam.cy) * 0.05, -26, 40), gy = Math.max(hy + 70, Cam.sy(1190)), Z = p => 1 + (Cam.z - 1) * p, at = (x, p) => W / 2 + (x - cam) * p * Z(p), foot = p => hy + (gy - hy) * p;
   const mx = (a, b, c) => Brush.mix(Brush.mix(a, b, S), c, Q);
   Lumen.look({ day: 1.12 - 0.27 * S - 0.12 * Q - 0.1 * inn, dayCol: mx('#fffaf0', '#b4c0e6', '#ffdcb0'), sunCol: mx('#fff4d2', '#cfd8f4', '#ffb568'), sun: [700 - 500 * Q, 90 + 80 * Q], rays: 0.12 + 0.16 * Q, soft: 0.35, haze: 0.06, mist: 0.05 * S, shadow: 0.42, rim: 0.34 + 0.2 * Q, bevel: 0.3, deep: 0.18, bloom: 0.2, bloomAt: 0.9, sat: 1.1 - 0.14 * S, contrast: 1.05, vignette: 0.14 + 0.14 * S, shadowTint: '#2f3a78', lightTint: '#ffe8bc' });
-  const sky = k => artSprite('wmSky' + k, W, H, 0, 0, c => Brush.sky(c, W, H, WM_SKY[k], { seed: k.length, streaks: k === 'storm' ? 0 : 3 }));
-  blitSprite(sky('day'), 0, 0); for (const [k, a] of [['storm', S], ['gold', Q]]) if (a > 0.01) { ctx.globalAlpha = Math.min(1, a); blitSprite(sky(k), 0, 0); ctx.globalAlpha = 1; }
+  const sky = k => lkSky(artSprite('wmSky' + k, W, H, 0, 0, c => Brush.sky(c, W, H, WM_SKY[k], { seed: k.length, streaks: k === 'storm' ? 0 : 3 })), WM_SKY[k]);
+  sky('day'); for (const [k, a] of [['storm', S], ['gold', Q]]) if (a > 0.01) { ctx.globalAlpha = Math.min(1, a); sky(k); ctx.globalAlpha = 1; }
   if (Q > 0.05) wmRainbow(Q, hy);
   // the sun, then clouds as big as towns: white, lead or gold
   if (S < 0.9) { ctx.globalAlpha = 1 - S; const q = artSprite('wmSun' + (Q > 0.5 ? 1 : 0), 300, 300, 150, 150, c => TEE_BAY.sun(c, Q > 0.5 ? 1 : 0)); blitSprite(q, 700 - 500 * Q, 90 + 80 * Q); ctx.globalAlpha = 1; }

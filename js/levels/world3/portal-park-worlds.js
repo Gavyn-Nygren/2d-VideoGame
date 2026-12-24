@@ -101,7 +101,7 @@ function dpStrip(k, x0, y) { const w = DP_PIC[k][1]; for (let x = -dpMod(x0, w);
 function dpBackdrop(st) {
   const Q = st.dpWipe; if (Q && !Q.snap) { const cv = st.dpSnap || (st.dpSnap = document.createElement('canvas')); if (cv.width !== canvas.width || cv.height !== canvas.height) { cv.width = canvas.width; cv.height = canvas.height; } cv.getContext('2d').drawImage(st.card || canvas, 0, 0, cv.width, cv.height); Q.snap = true; Q.n = lostN; }
   dpAhead(st); const t = G.clock, V = Cam.view(), mid = Cam.x + V.w / 2, z = dpZone(mid), cam = mid - DP_O[z], cy = Cam.cy, up = y => (1150 - cy) * y; // (up: how far a layer sinks as the camera climbs)
-  Lumen.look(DP_LOOK[z]); st.windK = [0.8, 0.5, 0.7, 1, 0.5, 0.2][z]; st.dpZ = z; blitSprite(dpPic('sky' + z), 0, 0); DP_LIVE[z](t, cam, up, st); return true;
+  Lumen.look(DP_LOOK[z]); st.windK = [0.8, 0.5, 0.7, 1, 0.5, 0.2][z]; st.dpZ = z; lkSky(dpPic('sky' + z), DP_SKY[z]); DP_LIVE[z](t, cam, up, st); return true;
 }
 const DP_LIVE = [
   (t, cam, up) => { // the sky garden

@@ -314,6 +314,9 @@ function lkCam(st, dt) {
 }
 const H_ = H; // (H is a hole in here)
 
+// the courses' pictures are small on the screen but slow to paint (a stall, a view through a door), so all of them are left to
+// the painters in the background, also those that js/painters.js would have the page paint at once
+function lkHands(fn) { const was = Painters.SMALL; Painters.SMALL = 0; try { return fn(G.mst); } finally { Painters.SMALL = was; } }
 MODES.links = {
   medals: { bronze: 'Reach the last flag', goals: [] },
   medalValues() { const s = G.mst; return { strokes: lkTotal(s), stars: s.stars }; },
@@ -324,7 +327,7 @@ MODES.links = {
   },
   step(dt) { lkStep(G.mst, dt); },
   stats() { const s = G.mst; return s.C ? [['Strokes', lkTotal(s) + ' (par ' + s.C.holes.reduce((a, h) => a + h.par, 0) + ')'], ['Stars', s.stars + ' of ' + s.C.starsAt.length], ['Perfect hits', s.perfects], ...(s.C.sea ? [['Longest skip', s.skipsBest]] : [])] : []; },
-  backdrop() { return lkBackdrop(G.mst); }, back() { lkBack(G.mst); }, draw() { lkDraw(G.mst); }, drawTop() { lkTop(G.mst); }, hud() { lkHud(G.mst); },
+  backdrop() { return lkHands(lkBackdrop); }, back() { lkHands(lkBack); }, draw() { lkHands(lkDraw); }, drawTop() { lkHands(lkTop); }, hud() { lkHud(G.mst); },
 };
 const lkTotal = s => s.strokes.reduce((a, v) => a + v, 0);
 Object.assign(Sfx.extra, {
