@@ -8,7 +8,7 @@
    one is in front and not too far, or sand is kicked when they are close behind.
    It reads the stage and both riders. Never the other player's keys. */
 (() => {
-  const SK = { easy: { see: 0.5, react: 0.55, miss: 0.6, spit: 0.12, dive: 0.12, nap: 0.6 }, normal: { see: 0.8, react: 0.34, miss: 0.3, spit: 0.35, dive: 0.4, nap: 0.46 }, hard: { see: 1.5, react: 0.11, miss: 0.04, spit: 1.2, dive: 1, nap: 0.04 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
+  const SK = { easy: { see: 0.5, react: 0.55, miss: 0.6, spit: 0.12, dive: 0.12, nap: 0.6 }, normal: { see: 0.8, react: 0.34, miss: 0.3, spit: 0.35, dive: 0.4, nap: 0.46 }, hard: { see: 1.1, react: 0.21, miss: 0.16, spit: 0.9, dive: 0.85, nap: 0.24 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   // [dive from, dive until, jump at] in seconds from now
   const PLANS = [[9, 9, 9], [0, 0.25, 9], [0, 0.6, 9], [0, 1.2, 9], [0.3, 0.9, 9], [9, 9, 0], [0.5, 1.3, 0], [9, 9, 0.15], [0.7, 1.4, 0.15], [9, 9, 0.35]];
   const DT = 1 / 60;
