@@ -426,7 +426,7 @@ const Terra = {
     const cols = [t.grass2, tMix(t.grass, t.grass2, 0.4), t.grass];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const h = hash(x * 31 + 5, y * 7 + 2); if (h % 5 || !this.solid(x, y) || tile(x, y - 1) !== '.' || (t.by && this.zone(t, Math.floor(x / this.CW)).top !== 'grass')) continue;
-      const X = x * T + 6 + (h >>> 5) % 18, Y = y * T; if (Pools.list.some(q => q.kind !== 'water' && X > q.x && X < q.x + q.w && q.y < Y && q.y + q.h > Y)) continue; // (nothing grows in lava or wet concrete)
+      const X = x * T + 6 + (h >>> 5) % 18, Y = y * T;
       let push = 0; for (const p of G.players) if (p.alive) { const d = X - (p.x + p.w / 2); if (Math.abs(d) < 20 && Math.abs(p.y + p.h - Y) < 14) push += (d >= 0 ? 1 : -1) * (1 - Math.abs(d) / 20) * 9; }
       const sway = Math.sin(clock * 1.7 + X * 0.03) * 1.8 + Math.sin(clock * 3.1 + X * 0.11) * 0.7 + push;
       for (let i = 0; i < 5; i++) { const L = 8 + ((h >>> (i * 3)) % 6), dx = (i - 2) * 2.1, lean = (i - 2) * 1.7 + sway; ctx.fillStyle = cols[(i + (h >>> 9)) % 3]; ctx.beginPath(); ctx.moveTo(X + dx - 1.4, Y + 1); ctx.quadraticCurveTo(X + dx + lean * 0.25, Y - L * 0.6, X + dx + lean, Y - L); ctx.quadraticCurveTo(X + dx + 1 + lean * 0.2, Y - L * 0.4, X + dx + 1.5, Y + 1); ctx.closePath(); ctx.fill(); }

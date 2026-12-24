@@ -39,7 +39,7 @@ const BY_LAND = Land.make(312, 27, m => {
     cam: { zoom: 1.2, min: 0.7, look: 70, pad: [190, 62], y: 0.5, leash: false },
     theme: { scene: 'blocktown', terrain: { base: 'meadow', pure: true, col: '#94694a', col2: '#6f4d38', deep: '#33232a', stone: '#a89a86', grass: '#8d9548', grass2: '#525c30', flowers: ['#efe4c6', '#d9a544'],
       // the old quay on both sides of the dock and the piers in it, and the rampart of the Big Wall, are masons' work
-      by: [[80, BY.masonry], [96, {}], [144, BY.masonry], [192, {}]] }, water: { top: '#b9c7b2', mid: '#5f7f7c', deep: '#27403f', foam: '#e9ead6' }, look: { day: 1, dayCol: '#fff3dc', sunCol: '#ffe9b0', rays: 0.24, mist: 0.05, bloom: 0.2 } },
+      joint: true, by: [[80, BY.masonry], [96, {}], [144, BY.masonry], [192, {}]] }, water: { top: '#b9c7b2', mid: '#5f7f7c', deep: '#27403f', foam: '#e9ead6' }, look: { day: 1, dayCol: '#fff3dc', sunCol: '#ffe9b0', rays: 0.24, mist: 0.05, bloom: 0.2 } },
     music: 'blocks',
     tip: 'Bo drives the crane and drops bricks. Pip crosses the building site on them!',
     jobs: {
@@ -48,7 +48,7 @@ const BY_LAND = Land.make(312, 27, m => {
     },
     job: ['runner', 'crane'],
     signs: [
-      { x: 5.4 * T, y: BY.gy, text: 'Crane this way', post: true, size: 15 }, { x: 21.6 * T, y: BY.gy, text: 'Fresh concrete\nDo not swim', post: true }, { x: 64.4 * T, y: BY.gy, text: 'Watch out for\nnibblers', post: true },
+      { x: 5 * T, y: BY.gy, text: 'Crane this way', post: true, size: 15 }, { x: 21.6 * T, y: BY.gy, text: 'Fresh concrete\nDo not swim', post: true }, { x: 64.4 * T, y: BY.gy, text: 'Watch out for\nnibblers', post: true },
       { x: 100.6 * T, y: BY.gy, text: 'Wrecking ball!\nWhen it bounces, hop over', post: true }, { x: 147.9 * T, y: BY.gy, text: 'Bucket stop', post: true, size: 16 }, { x: 195.2 * T, y: BY.gy, text: 'Do not feed\nthe digger', post: true }, { x: 267.2 * T, y: BY.gy, text: 'New town hall\nNeeds a roof', post: true },
     ],
   });
@@ -122,7 +122,7 @@ MODES.brickyard = {
     // the two wrecking cranes stand behind the road, their booms hold the balls
     for (const b of BY.ball) P('back', b.x / T, 2 * T, [-24, -14, 372, gy - 2 * T + 12], 'wreck', c => A.wrecker(c, gy + 3 - 2 * T, 1));
     // pits: boards behind the concrete, a timber lip on both sides
-    for (const [a, b] of BY.pits) { const w = (b - a + 1) * T; P('back', a, gy, [-6, -2, w + 6, 2 * T + 8], 'form' + w, c => A.formwork(c, w, 2 * T + 6, w % 7)); P('mid', a, gy, [-34, -14, w + 34, 2 * T + 6], 'lip' + w, c => A.lip(c, w)); }
+    for (const [a, b] of BY.pits) { const w = (b - a + 1) * T; P('back', a, gy, [-6, -2, w + 6, 2 * T + 8], 'form' + w, c => A.formwork(c, w, 2 * T + 6, w % 7)); P('mid', a, gy, [-34, -14, w + 34, 2 * T + 6], 'lip' + w, c => A.lip(c, w)); P('front', a, gy, [-6, 74, w + 6, 92], 'bed' + w, c => A.bed(c, w)); }
     // the dock
     const [q0, q1] = BY.shaft, n = 4, w = (q1 - q0 + 1) * T / n; for (let k = 0; k < n; k++) P('back', q0 + k * w / T, gy, [-20, -26, w + (k === n - 1 ? 2 : 0), 8 * T], 'quay' + k, c => A.quay(c, w, 8 * T, k, 5 * T)); P('back', q1 + 1, gy, [-20, -26, 20, 8 * T], 'quayend', c => { c.save(); c.beginPath(); c.rect(-20, -30, 20, 9 * T); c.clip(); A.quay(c, 40, 8 * T, 4, 5 * T); c.restore(); });
     for (const [x, d] of [[155.6, 1], [181.4, -1]]) P('back', x, 24 * T + 2, [-60, -44, 60, 14], 'boat' + d, (c, t) => { const sp = artSprite('byboat', 120, 60, 60, 44, z => A.boat(z)); c.save(); c.translate(0, Math.sin(t * 1.3 + x) * 2); c.rotate(Math.sin(t * 0.9 + x) * 0.03); c.scale(d, 1); blitSprite(sp, 0, 0); c.restore(); }, { live: true });

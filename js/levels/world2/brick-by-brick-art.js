@@ -108,6 +108,12 @@ const BYart = {
   },
   // the timber lip on both sides of a pit, over the turf's edge
   lip(c, w) { for (const [x, s] of [[-9, 1], [w + 9, -1]]) { QB.beam(c, x, 62, x, -7, 10, '#a07d52', 3 + s); QB.beam(c, x - s * 20, 1, x + s * 7, 1, 8, '#a8855a', 6 + s); } },
+  // the gravel the concrete is poured on
+  bed(c, w) {
+    const R = Brush.rng(w * 7 + 5), ink = Quill.inkOf('#5a4a3a'), P = Quill.path(g => { g.moveTo(-3, 78); g.lineTo(w + 3, 78); g.lineTo(w + 3, 86); for (let x = w; x > 0; x -= 14) g.lineTo(x, 87 + R(-2, 2.5)); g.lineTo(-3, 86); g.closePath(); }); Quill.fill(c, P, '#7d7061');
+    for (let x = 0; x < w - 2; x += R(5, 9)) { const y = R(80, 86), r = R(1.8, 3.6), S = Quill.path(g => g.ellipse(x + 2, y, r, r * 0.72, R(-0.4, 0.4), 0, 6.3)); Quill.fill(c, S, qMix(['#a3988a', '#8b8177', '#b0a08a', '#77706c'][Math.floor(R(0, 4))], '#7d7061', R(0, 0.3))); Quill.ink(c, S, 0.5, ink, { seed: Math.round(x) }); }
+    Quill.line(c, [[-3, 78.4], [w * 0.3, 78], [w * 0.7, 78.8], [w + 3, 78.2]], 1.1, ink, { seed: w });
+  },
 
   /* ----- the machines that bite ----- */
   // a nibbler: a clockwork tin rat, all teeth. step 0 or 1, open 0..3
@@ -177,4 +183,4 @@ const BYart = {
   // a hex bolt of brass, a little turned
   bolt(c) { c.save(); c.rotate(0.62); const S = Quill.path(g => { g.moveTo(-2.9, -2); g.lineTo(-2.9, 9.4); g.lineTo(-1.6, 11); g.lineTo(1.6, 11); g.lineTo(2.9, 9.4); g.lineTo(2.9, -2); g.closePath(); }); Quill.fill(c, S, '#c7903a'); c.fillStyle = 'rgba(255,240,196,0.75)'; c.fillRect(0.4, -1, 1.3, 11); Quill.lines(c, [1.6, 3.6, 5.6, 7.6, 9.4].map(y => [-3.3, y + 0.9, 3.3, y - 0.7]), 1, '#6b4218', { a: 0, b: 0 }); Quill.ink(c, S, 1.1, '#4a2c14', {}); const H2 = Quill.path(g => { g.moveTo(-8, -4.6); g.lineTo(-6.6, -9.6); g.lineTo(6.6, -9.6); g.lineTo(8, -4.6); g.lineTo(6.6, -1.4); g.lineTo(-6.6, -1.4); g.closePath(); }); Quill.fill(c, H2, '#dfa83f'); c.fillStyle = '#8a5a1e'; c.beginPath(); c.moveTo(-8, -4.6); c.lineTo(-6.6, -9.6); c.lineTo(-3.4, -9.6); c.lineTo(-3.8, -1.4); c.lineTo(-6.6, -1.4); c.fill(); c.fillStyle = '#ffe9a8'; c.beginPath(); c.moveTo(3.4, -9.6); c.lineTo(6.6, -9.6); c.lineTo(8, -4.6); c.lineTo(4, -4.8); c.fill(); Quill.lines(c, [[-3.4, -9.4, -3.8, -1.6], [3.4, -9.4, 3.8, -1.6]], 0.9, '#4a2c14', { a: 0, b: 0 }); Quill.ink(c, H2, 1.3, '#4a2c14', { seed: 2 }); c.fillStyle = 'rgba(255,252,232,0.9)'; c.beginPath(); c.ellipse(4.2, -8, 1.7, 0.8, 0.1, 0, 6.3); c.fill(); c.restore(); },
 };
-Quill.pens(BYart, ['cell', 'crack', 'cab', 'trolley', 'rail', 'pylon', 'hook', 'bucket', 'wrecker', 'ball', 'quay', 'gateFrame', 'shutter', 'button', 'formwork', 'lip', 'nib', 'digger', 'jaw', 'tread', 'wheel', 'eye', 'brow', 'roof', 'bearers', 'mixer', 'hall', 'flagpole', 'bolt', 'chalk', 'boat', 'lantern', 'chain', 'hammer']);
+Quill.pens(BYart, ['bed', 'cell', 'crack', 'cab', 'trolley', 'rail', 'pylon', 'hook', 'bucket', 'wrecker', 'ball', 'quay', 'gateFrame', 'shutter', 'button', 'formwork', 'lip', 'nib', 'digger', 'jaw', 'tread', 'wheel', 'eye', 'brow', 'roof', 'bearers', 'mixer', 'hall', 'flagpole', 'bolt', 'chalk', 'boat', 'lantern', 'chain', 'hammer']);
