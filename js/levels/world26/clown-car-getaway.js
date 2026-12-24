@@ -122,9 +122,11 @@ MODES.clowncar = {
   /* ---------- Pip: the car ---------- */
   drive(st, i, jump, dt) {
     const c = st.c, D = st.D, x0 = D.x, y0 = D.y; D.gas = i.right ? 1 : 0; if (st.fall) { this.lift(st, dt); return; }
+    // (a hop pressed a little too early waits for the wheels to land, one pressed just after the edge still counts)
+    D.want = jump ? 0.2 : Math.max(0, (D.want || 0) - dt); D.coy = D.on ? 0.17 : Math.max(0, (D.coy || 0) - dt); jump = D.want > 0 && D.coy > 0; if (jump) { D.want = 0; D.coy = 0; if (!D.on) { D.on = true; D.vy = 0; } }
     if (D.on) {
       const f = ccAt(c, D.x), k = 1 / Math.sqrt(1 + f.m * f.m); let ax = 760 * f.m * k * k; if (st.auto) ax += (st.auto - D.vx) * 2; else if (i.right) ax += (CC.gas - D.vx) * (D.vx < CC.gas ? 1.9 : 0.5); else if (i.left) ax += D.vx > 0 ? -1000 : (-130 - D.vx) * 3; else ax += -D.vx * 1.1 - Math.sign(D.vx) * 60; if (Math.abs(D.vx) < 14 && !i.right && !i.left && !st.auto) { ax = 0; D.vx = 0; }
-      D.vx = clamp(D.vx + ax * dt, -130, CC.top); D.vy = D.vx * f.m;
+      D.vx = clamp(D.vx + ax * dt, -130, CC.top); D.vy = jump && ccPit(c, D.x) ? 0 : D.vx * f.m;
       if (jump) { D.on = false; D.air = 0; D.vy = Math.min(D.vy, 60) - CC.hop; D.sv = -80; Sfx.play('ccBoing', 0.8); FX.dust(D.x - 40, D.y, -1, 6); FX.dust(D.x + 40, D.y, -1, 6); }
       else { const x1 = D.x + D.vx * dt, y1 = ccPit(c, x1) ? Infinity : ccH(c, x1); if (y1 > D.y + D.vy * dt + 9 || (D.vx * D.vx * f.c > CC.g * 1.05 && D.vx > 200)) { D.on = false; D.air = 0; if (y1 === Infinity) D.vy = Math.min(D.vy, D.vx * ccAt(c, x0 - 8).m); } }
     } else { D.air += dt; D.vy = Math.min(1000, D.vy + CC.g * (st.moonlit ? 0.62 : 1) * dt); if (i.right && D.vx < CC.gas) D.vx += 300 * dt; if (i.left && D.vx > 60) D.vx -= 420 * dt; }
@@ -141,7 +143,8 @@ MODES.clowncar = {
     // the springs, the lean and the wheels
     D.sv += (-D.sp * 260 - D.sv * 11) * dt; D.sp = clamp(D.sp + D.sv * dt, -9, 16); const m = D.on ? ccAt(c, D.x).m : clamp(D.vy / Math.max(300, D.vx) * 0.7, -0.5, 0.6); D.rot += (Math.atan(m) - D.rot) * Math.min(1, dt * (D.on ? 13 : 4)); D.roll += D.vx * dt / 15;
   },
-  pit(st) { const D = st.D; if (st.fall) return; G.falls++; st.n.bonk++; const c = st.c, g = c.gaps, k = D.x > g[g.length - 1][0] - 60 ? 1 : D.x < g[0][1] + 60 ? 0 : -1; if (k >= 0) { D.safe = c.back[k]; for (const t of c.T) if (t.kind === 'boost' && t.x > D.safe) t.st = 0; } st.fall = { t: 0, x: D.x, y: D.y }; this.lose(st, 1); Sfx.play('ccPop'); FX.word('Whoops!', D.x, D.y - 260, '#ffe7a8', 34); },
+  pit(st) { const D = st.D; if (st.fall) return; G.falls++; st.n.bonk++; const c = st.c, g = c.gaps, k = D.x > g[g.length - 1][0] - 60 ? 1 : D.x < g[0][1] + 60 ? 0 : -1; if (k >= 0) { D.safe = c.back[k]; for (const t of c.T) if (t.kind === 'boost' && t.x > D.safe) t.st = 0; } st.fall = { t: 0, x: D.x, y: D.y }; st.tries = st.tries && Math.abs(st.tries.x - D.x) < 500 ? { x: D.x, n: st.tries.n + 1 } : { x: D.x, n: 1 }; if (k < 0 && st.tries.n > 2) { const q = ccPit(c, D.x) || g.find(z => z[0] > D.safe); if (q) D.safe = q[1] + 130; } // (the third time the balloons carry them over)
+    this.lose(st, 1); Sfx.play('ccPop'); FX.word('Whoops!', D.x, D.y - 260, '#ffe7a8', 34); },
   // out of a pit: a bunch of balloons brings the car back to the edge
   lift(st, dt) { const D = st.D, f = st.fall; f.t += dt; const u = clamp(f.t / 1.5, 0, 1), e = u * u * (3 - 2 * u), y1 = ccH(st.c, D.safe); D.x = f.x + (D.safe - f.x) * e; D.y = f.y + (y1 - f.y) * Math.min(1, e * 1.1) - Math.sin(u * 3.1416) * 130; D.vx = D.vy = 0; D.rot = Math.sin(f.t * 5) * 0.08 * (1 - u); D.on = false; if (u >= 1) { st.fall = null; D.y = y1; D.on = true; D.sv = 200; Sfx.play('ccBoing', 0.7); } },
   honk(st) {

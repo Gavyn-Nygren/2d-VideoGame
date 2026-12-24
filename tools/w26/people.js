@@ -21,7 +21,7 @@
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
-// (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
+// (90 s beside somebody who is away, stays behind or only follows the hints). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
 // than about 8 looks like trembling.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -64,7 +64,7 @@ else { const S = opt('styles', 'good,slow,waiter,wander,rusher,mixed'), seeds = 
           q.tap += DT; if (q.tap > (q.beat ? 0.14 : q.gap || 0.16)) { q.tap = 0; q.beat = !q.beat; q.gap = 0.1 + R() * 0.3; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
           const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
           if (Math.abs(me.x - (q.xx || 0)) > 1.5) { q.dd = me.x < q.xx ? 1 : 0; q.xx = me.x + (q.dd ? 1.4 : -1.4); }
-          for (const [key, text] of keys) { const x = String(key) === 'left,right' ? (me.x < (q.xx || 0) ? 'left' : 'right') : [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
+          for (const [key, text] of keys) { const x = String(key) === 'left,right' ? (me.x < (q.xx || 0) ? 'left' : 'right') : [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n !== 'jump' && /let go/i.test(text) ? false : n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
           if (!o.left && !o.right && !(st.R && st.R[as] && st.R[as].s === 'air')) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (!keys.length || q.still > 1.5) o.right = Math.sin(G.time * 0.9) > -0.6; }
           if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
         }
@@ -112,7 +112,7 @@ else { const S = opt('styles', 'good,slow,waiter,wander,rusher,mixed'), seeds = 
     }, { code, style, as, seed, maxT: +opt('max', 420), skill, quick, from: opt('from', ''), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.ok) times.push(r.t); if (r.versus) { const w = (r.versus.startsWith('Pip') ? 0 : 1) === as ? 1 : 0, k = style + ' v ' + skill; (wins[k] = wins[k] || [0, 0])[1 - w]++; }
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/^(away|tail|reader)$/.test(style) ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.ok) times.push(r.t); if (r.versus) { const w = (r.versus.startsWith('Pip') ? 0 : 1) === as ? 1 : 0, k = style + ' v ' + skill; (wins[k] = wins[k] || [0, 0])[1 - w]++; }
     if (loud || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} falls ${r.falls} ${r.drops ? '(' + r.drops + ') ' : ''}${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   } await page.close(); }));
   times.sort((a, b) => a - b); if (Object.keys(wins).length) console.log('the person won (of): ' + Object.entries(wins).map(([k, [a, b]]) => `${k} ${a}/${a + b}`).join(', '));
