@@ -495,7 +495,7 @@
   const CAPS = ['#96483f', '#75677f', '#6d7a4c', '#a8693a'];
   const WARM = [[0, 'gnarl', [-270, -760, 280, 44], c => A().things.gnarl(c), 1.1], [2000, 'harv', [-350, -362, 204, 12], c => A().things.harvester(c), 1.1], [2600, 'reel', [-108, -108, 108, 108], c => A().things.reel(c, 78), 1.2], [18000, 'shr0', [-116, -78, 116, 640], c => A().things.shroom(c, { col: CAPS[0] }), 1], [18100, 'shr1', [-116, -78, 116, 640], c => A().things.shroom(c, { col: CAPS[1] }), 1], [18200, 'shr2', [-116, -78, 116, 640], c => A().things.shroom(c, { col: CAPS[2] }), 1], [18300, 'shr3', [-116, -78, 116, 640], c => A().things.shroom(c, { col: CAPS[3] }), 1], [21500, 'crib', [-150, -556, 150, 12], c => A().things.crib(c), 1.1], [33000, 'gate', [-280, -812, 280, 14], c => A().gate(c), 1.1]];
   function warm(st) { // the next scene and the big pictures are painted ahead of time, one now and then
-    st.wt = (st.wt || 0) + 1; if (st.wt % 24) return; ctx.save(); ctx.globalAlpha = 0; try { for (const w of WARM) if (st.x >= w[0] && st.x < w[0] + 9000 && !Lens._pics.has('pp' + w[1])) { put(w[1], 0, 0, w[2], w[3], w[4]); return; } const i = ROOFS.findIndex((r, n) => r[0] > st.x && r[0] < st.x + 2600 && !Lens._pics.has('pprf' + n)); if (i >= 0) { roofs(st, { x: ROOFS[i][0], w: 40 }); return; } const k = part(st.x + 2600); if (!Lens._pics.has('ppsky' + k)) { put('sky' + k, 0, 0, [-60, -60, 1020, 640], c => A().sky(c, k), 1); put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1); } } finally { ctx.restore(); }
+    st.wt = (st.wt || 0) + 1; if (st.wt % 24 || Painters.on) return; ctx.save(); ctx.globalAlpha = 0; try { for (const w of WARM) if (st.x >= w[0] && st.x < w[0] + 9000 && !Lens._pics.has('pp' + w[1])) { put(w[1], 0, 0, w[2], w[3], w[4]); return; } const i = ROOFS.findIndex((r, n) => r[0] > st.x && r[0] < st.x + 2600 && !Lens._pics.has('pprf' + n)); if (i >= 0) { roofs(st, { x: ROOFS[i][0], w: 40 }); return; } const k = part(st.x + 2600); if (!Lens._pics.has('ppsky' + k)) { put('sky' + k, 0, 0, [-60, -60, 1020, 640], c => A().sky(c, k), 1); put('cl' + k, 0, 0, [-200, -200, 200, 60], c => A().cloud(c, k), 1); } } finally { ctx.restore(); }
   }
   // close to the glass: corn, fern and fence tops along the very bottom
   function front(st) { if (st.x > LIP - 400 || st.x > WEDGE - 500 && st.x < LOG + 300) return; Lens.layer(1.35, 0, 0, v => { const w = 560; for (let i = Math.floor((v.x - 300) / w); i * w < v.x + v.w; i++) { const x = i * w + (i * 137) % 260, wx = x / 1.35 + 125, k = part(wx); if (k !== 1) continue; put('ft' + k + (i % 2), x, v.y + v.h + 58, [-150, -150, 170, 10], c => { const r = Brush.rng(k * 9 + i % 2 + 2); for (let q = 0; q < 12; q++) A().corn(c, -130 + q * 24, 14, r(84, 132), r, ['#33261e', '#3f2f22', '#2a1f1a']); }, 0.8); } }, 1); }
@@ -529,6 +529,10 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K().hide(st); },
+    pictures() { // the background painters (js/painters.js) go along the whole way once and write down what is to be seen there
+      const st = G.mst; if (!st.items) return; const look = () => { frame(st, 1, true); ctx.save(); backdrop(st); ctx.restore(); draw(st); }; st.state = 'go'; for (let x = 0; x <= LIP; x += 420) { st.x = x; st.y = rest(x); st.k = part(x); st.cam = null; st.v = 340; look(); } st.harv = { D: 640, t: 1, on: true }; st.x = HARV[0]; st.y = rest(st.x); look(); st.harv = null;
+      for (const it of st.items) if (Math.abs(it.x - LIP) > 400) it.done = it.gone = true; for (const T of [0.2, 2, 5]) { st.state = 'end'; st.sT = T; st.x = GATE; st.y = STREET - 480; st.heap = 1; st.lit = 1; look(); }
+    },
     drawTop() { K().unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
     stats() {

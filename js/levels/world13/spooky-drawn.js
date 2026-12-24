@@ -14,6 +14,8 @@
    The second half gives SPOOK's painters (pumpkins, houses, trees, stones, ghosts, ...) their hand-drawn versions. */
 'use strict';
 
+WORLDS[12].kits = ['world31/shrunk-kit.js'];   // (the background painters load it too: 13-1 and 13-3 use its help messages)
+
 const HOLLOW = (() => {
   const H = {}, TAU = Math.PI * 2, rng = Brush.rng; let toned = false;
   H.over = (kit, set) => { for (const k in set) { const was = kit[k], pen = set[k]; kit[k] = function (c, ...a) { if (!Quill.on()) return was.call(kit, c, ...a); const u = Quill.pure, t = toned; toned = !u; Quill.pure = true; try { return pen.call(kit, Quill.raw(c), ...a); } finally { Quill.pure = u; toned = t; } }; } return kit; };
