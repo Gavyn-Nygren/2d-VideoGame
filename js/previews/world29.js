@@ -17,8 +17,32 @@ function pw29Stage(v, x, y, w, fn) {
 }
 // On the menus the pictures are painted a few at a time (Quill.later): until all of this moment's are there, its scenery stands in
 function pw29Whole(v, scene, fn) { const was = PV.busy; PV.busy = false; fn(); if (PV.busy) { v.scene(...scene); return; } PV.busy = was; }
+// A card on the world's page: while something of a moment is still missing it stands still and shows its last whole picture
+// (first of all the scenery, with a turning star), never a sky without heroes. One waiting card paints in each frame, by
+// turns: the time a frame may take (PV.until) was used up by the first card, and the others never came to it.
+const pw29Q = { n: 0, frame: -1, who: 0, want: [] };
+function pw29Card(name, spec) {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop, me = pw29Q.n++; pw29Q.want[me] = true;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now(), Q = pw29Q;
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw29 && v.pw29.name === name ? v.pw29 : (v.pw29 = { name, lag: 0, at: 0.25, last: null, from: now }), until = PV.until, was = PV.busy;
+    if (Q.frame !== PV.last) { Q.frame = PV.last; for (let k = 1; k <= Q.n; k++) if (Q.want[(Q.who + k) % Q.n]) { Q.who = (Q.who + k) % Q.n; break; } }
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at; it starts just after the dark moment, and no dark picture is kept)
+    PV.until = Q.who === me ? now + 7 : 0; PV.busy = false; const u = v.t = mod(t - h.lag); let missing; try { draw(v, u); } finally { missing = Q.want[me] = PV.busy; PV.busy = was || missing; PV.until = until; }
+    if (!missing) {
+      h.at = -1; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+      if (h.last && v.pw29f > 0.04) return; if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else { c.translate(v.W / 2, v.H / 2); c.rotate(now / 260); c.beginPath(); for (let i = 0; i < 8; i++) { const r = i & 1 ? 4.6 : 15, a = i * Math.PI / 4; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.lineJoin = 'round'; c.fillStyle = '#dfe5e6'; c.strokeStyle = '#1d2430'; c.lineWidth = 2.4; c.stroke(); c.fill(); c.beginPath(); c.arc(0, 0, 2.2, 0, 6.3); c.fillStyle = '#1d2430'; c.fill(); }
+    c.restore();
+  } }));
+}
 // it grows dark for a moment between two scenes, and where the loop starts again
-function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cuts.map(q => 1 - Math.abs(t - q) / 0.15), 1 - t / 0.2, 1 - (loop - t) / 0.2); if (f > 0) { v.ctx.fillStyle = `rgba(${col},${Math.min(1, f).toFixed(3)})`; v.ctx.fillRect(0, 0, v.W, v.H); } }
+function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cuts.map(q => 1 - Math.abs(t - q) / 0.15), 1 - t / 0.2, 1 - (loop - t) / 0.2); v.pw29f = f; if (f > 0) { v.ctx.fillStyle = `rgba(${col},${Math.min(1, f).toFixed(3)})`; v.ctx.fillRect(0, 0, v.W, v.H); } }
 
 // ----- BEGIN 29-1 Rooftop Moonlight Run -----
 // Three shots of the level's own art: hook to hook over the lantern street, lighting the town; the firework works go up
@@ -27,10 +51,10 @@ function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cu
   const put = (v, sp, x, y, k, r = 0) => { const c = v.ctx; c.save(); c.translate(x, y); c.rotate(r); c.scale(k, k); v.game(() => blitSprite(sp, 0, 0)); c.restore(); }, man = (v, id, x, y, o) => v.game(() => NJA.hero(id, x, y, Object.assign({ s: 0.62, face: 1 }, o))), ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
   const rope = (v, id, x0, y0, x1, y1) => v.game(() => NJA.cord(x0, y0, x1, y1, 0, 1.2, id ? '#a9c4dc' : '#ecc9a0'));
   const D = 176, HY = 28, L = 66, at = u => { const i = Math.floor(u), f = u - i; if (f < 0.58) { const a = -0.95 + 1.9 * ease(f / 0.58); return { x: i * D + Math.sin(a) * L, y: HY + Math.cos(a) * L, a, i }; } const k = (f - 0.58) / 0.42, X = Math.sin(0.95) * L; return { x: i * D + X + (D - 2 * X) * k, y: HY + Math.cos(0.95) * L - Math.sin(k * Math.PI) * 20, spin: k * 6.283 }; };
-  definePreview('Rooftop Moonlight Run', {
+  pw29Card('Rooftop Moonlight Run', {
     blurb: 'Hook from roof to roof, light the whole town, and jump off the falling pagoda!',
     loop: 9, still: 1.05,
-    draw(v, t) {
+    draw(v, t) { pw29Whole(v, t < 3.2 ? ['rfTown', 60 + t * 40, { y: 4 }] : t < 6 ? ['rfWorks', 200 + (t - 3.2) * 120, { y: 4 }] : ['rfMoon', 700 + (t - 6) * 6, { y: 0 }], () => {
       const c = v.ctx;
       if (t < 3.2) { // over the lantern street
         const u = 0.12 + t * 0.78, off = at(u).x * 0.25 + u * D * 0.75 - 150; v.scene('rfTown', off * 0.7, { y: 4 }); c.save(); c.translate(-off, 0);
@@ -51,7 +75,7 @@ function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cu
         put(v, ROOF.house({ k: 'ridge', w: 480, h: 14, part: 4, v: 1 }), 262, 146, 0.42); if (go) for (const id of [1, 0]) { const g = clamp(go * 1.12 - id * 0.12, 0, 1), x = v.lerp(172, 284 + (id ? -8 : 12), g), y = v.lerp(84, 146, g * g) - Math.sin(g * Math.PI) * 46; man(v, id, x, y, g < 1 ? { grounded: false, rot: g * 6.283, mood: 'wow', tails: 1 } : { pose: 'cheer', mood: 'joy' }); }
         if (u > 0.45 && q < 2.1) v.label('JUMP!', 60, 40, 24, '#f2cf7c'); if (q > 2.35) v.game(() => { for (let i = 0; i < 3; i++) NJA.firework(clamp((q - 2.35) * 1.4 - i * 0.12, 0, 1), 70 + i * 74, 44 + (i & 1) * 22, 36, ['#e6b84e', '#8fb4c4', '#c9707a'][i], i); });
       }
-      pw29Dark(v, t, [3.2, 6], 9);
+      }); pw29Dark(v, t, [3.2, 6], 9);
     },
   });
 }
@@ -94,7 +118,7 @@ function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cu
       st.fly = { t: 2 + t, x, y, rot: Math.sin(t * 2) * 0.08 - 0.05 }; st.clock = 2 + t; for (const h of st.h) place(h, x + (h.id ? 22 : -22), y + 134, {}); S().flight(st, 2 + t);
     });
   };
-  definePreview('Shadow Sneak', {
+  pw29Card('Shadow Sneak', {
     blurb: 'Throw a pebble, pop a basket on his head, grab the golden scroll, then RUN!',
     loop: 8.8, still: 2.6,
     draw(v, t) {
@@ -109,7 +133,7 @@ function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cu
 // The level itself, small (MODES.rickshaw.demo): down Market Hill past a stall and a melon cart, Bo cuts a crow's star
 // back, and a hop over the crates.
 {
-  definePreview('Runaway Rickshaw', {
+  pw29Card('Runaway Rickshaw', {
     blurb: 'No brakes! One steers a cart of dumplings down the hill, the other cuts throwing stars from its roof.',
     loop: 6.9, still: 4.05,
     draw(v, t) {
@@ -155,7 +179,7 @@ function pw29Dark(v, t, cuts, loop, col = '20,24,38') { const f = Math.max(...cu
     p.gold = 0; p.glint = 0; swing(p, t, C); toss(b, t, 0.18); b.dizzy = hurt && t < 3.6 ? 1 : 0; st.res = t > E ? { winner: 0 } : null; st.stars = [star(872, 446, 0.18, C, t, 1), star(446, 900, C, D, t, 0, { blaze: true, bounces: 3 })].filter(Boolean); show(v, st, 'njaSummit', t);
     if (t > C && t < D) v.label('Perfect!', sx(410), sy(FL - 122), 16, '#f2cf7c'); if (t > E) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; v.star(sx(920) + Math.cos(a) * 17, sy(FL - 118) + Math.sin(a) * 4, 3.4, '#e6b84e'); }
   };
-  definePreview('Throwing Star Duel', {
+  pw29Card('Throwing Star Duel', {
     blurb: 'Duck it, hop it or bat it back! Throwing stars through bamboo, paper walls and a dragon.',
     loop: 9.7, still: 7.35,
     draw(v, t) {
