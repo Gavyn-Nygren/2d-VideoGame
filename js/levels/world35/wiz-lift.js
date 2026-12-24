@@ -376,6 +376,7 @@ function wizLiftPlan(st) {
   out[ph.ride] = goal ? Object.assign({ why: goal.kind }, goal) : { why: 'wait' };
   // the lifter: where the slab should be (its top under the rider's goal), or climb when the stairs are open
   if (ph.open[k] && !(lf.grounded && lf.ground && Math.abs(lf.ground.y0 - wizLiftBase(k + 1)) < 2)) out[ph.lift] = { why: 'climb', x: 100, y: wizLiftBase(k + 1) };
+  else if (lf.grounded && lf.ground && lf.ground.slab) out[ph.lift] = { why: 'off', x: 70 };   // (nobody can lift the slab they stand on)
   else if (goal && goal.kind !== 'wait') {
     const s = wizLiftActive(ph), tr = K.tracks[s.i], w = K.slab.w;
     const off = rd.grounded && !(rd.ground && rd.ground.slab) && !(goal.kind === 'switch' && rd.grounded && Math.abs(rd.y + rd.h - goal.y) < 4);
@@ -414,6 +415,7 @@ function wizLiftPlan(st) {
 function wizLiftHints(st) {
   const ph = st.ph, lf = G.players[ph.lift], rd = G.players[ph.ride];
   if (ph.t < 2.5 && !ph.hinted) { ph.hinted = true; wizHint(st, ph.lift, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' }); wizHint(st, ph.ride, 'Grab books: ' + wizKey(ph.ride, 'act'), { life: 4, cpu: 'I\'ll ride!' }); }
+  if (lf.ground && lf.ground.slab) { if ((ph.offT = (ph.offT || 0) + DT) > 3 && !st.hints[ph.lift]) { ph.offT = 0; wizHint(st, ph.lift, 'Step off the slab, then lift it!', { life: 2.5, cpu: 'Hopping off!' }); } } else ph.offT = 0;
   if (ph.tired && !st.hints[ph.lift]) wizHint(st, ph.lift, 'Out of puff! Rest a moment...', { life: 1.5, cpu: 'Catching my breath!' });
 }
 function wizLiftCam(st, dt) {

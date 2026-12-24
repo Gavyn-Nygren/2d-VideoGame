@@ -64,7 +64,7 @@
               (only they can help themselves now), walks through, and casts DOOR at the eye
      round 3  the thunderpuff gallops in: ride it, feed it a pepper pod at the gate of arms (it charges through), and
               toss the leftover Brew into the eye at the top of its leap
-   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps stop melting and round 2's doors last 1.8x.
+   EYE GOLD: after WIZEXAM.eyeGoldT (20) s at one eye, round 1's steps stop melting, round 2's doors last 1.8x, round 3's bottle flies by itself.
    ALL TEN SPELLS (mode 'clash', ph.cl): the Blot swells up for one last wave. Side by side they take turns, one spell each,
    all ten from the school day; each pushes it back and makes it smaller, then both hold the action together. It shrinks to a
    small embarrassed puddle with big eyes, burps out the armchair, and she pops it in a jar: "It can be the school pet."
@@ -160,16 +160,19 @@ const WIZEX_FF = {
     const iced = x => { if (x < o.x0 || x >= o.x1) return true; const i = Math.floor((x - o.x0) / WIZFF.tile); return o.ice[i] > 0.6; };
     let PA, PB;
     const ax = wizExCx(A), bx = wizExCx(B);
+    // the RUNNER is still on the near side and the ice in front of them is gone: the WAND comes back and lays it anew
+    const bare = [10, 50, 90, 130].some(d => bx < o.x1 - d && !iced(Math.max(bx, o.x0) + d)), back = !across(B) && bare && ax > Math.max(bx + 90, o.x0 + 44) ? { why: 'frost', x: bx < o.x0 ? o.x0 + 6 : bx + 46, dead: 4, hold: true, say: 'Freeze the bridge again: hold ' + wizExKey(A.id, 'act') + '!' } : null;
     if (th.off) {
       // (the thorns are gone; whoever is still on the near side crosses on fresh ice: the FROST player lays it)
       const [GA, GB] = wizExGoOn(g);
       PA = across(A) ? GA : { why: 'frost', x: o.x1 + 50, hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
       PB = across(B) ? (across(A) ? GB : { why: 'wait', x: o.x1 + 60 }) : { why: 'cross', x: iced(bx + 26) && ax > bx ? o.x1 + 40 : Math.min(bx, o.x0 - 20) };
-      return [PA, PB];
+      return [back || PA, PB];
     }
     if (!across(B)) {
       // FROST walks just ahead of FLAME, laying the bridge (the ice runs out after 5 s: the bridge is laid fresh for them)
       PA = { why: 'frost', x: clamp(bx + 70, o.x0 - 6, o.x1 + 50), hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
+      if (back) PA = back;
       // (FLAME crosses right behind FROST, never ahead of the new ice)
       if (bx > o.x0 - 4) PB = { why: 'cross', x: ax > o.x1 + 6 ? (iced(bx + 26) ? o.x1 + 40 : bx) : Math.min(ax - 26, iced(bx + 26) ? o.x1 + 40 : bx), say: 'Stay right behind your partner on the ice!' };
       else PB = { why: 'wait', x: iced(o.x0 + 10) && iced(o.x0 + 50) && ax > bx + 20 ? o.x1 + 40 : o.x0 - 30, say: 'Cross on the ice right behind your partner!' };
@@ -636,7 +639,7 @@ const WIZEX_DOOR = {
     const K = WIZPO, F = WIZEXAM.floor, life = K.life * (g.gold ? 2 : 1);
     if (g.outD) { g.inD.t -= dt; if (g.inD.t <= 0) { g.inD = g.outD = null; Sfx.play('wizPoClear'); } }
     g.inside = Math.max(0, g.inside - dt); g.saidNot = Math.max(0, g.saidNot - dt);
-    const onL = this.onLadder(g, A), up = wizUp(A), dn = !!A.input.down;
+    const onL = this.onLadder(g, A);
     const reach = this.reach(g, A), q0 = this.selQ(g, A, reach);
     const eu = wizExEdge(g.edge, A, 'up'), ed = wizExEdge(g.edge, A, 'down');
     if (!onL && reach.length) {
@@ -647,16 +650,24 @@ const WIZEX_DOOR = {
     if (A.pendingAct) this.stamp(st, g, A, life);
     A.pendingAct = false;
     const S = g.prev.concat(this.solids(g));
-    if (onL && (up || dn)) {
-      A.vx = 0; A.vy = 0; A.x = g.ladder - A.w / 2; A.y += (up ? -1 : 1) * K.climb * dt; A.grounded = false; A.ground = null;
-      if (wizExFeet(A) <= g.land.y0) { A.y = g.land.y0 - A.h; A.x = g.land.x0 + 2; A.grounded = true; A.ground = g.land; }
-      if (wizExFeet(A) > F) { A.y = F - A.h; A.grounded = true; }
-    } else if (onL && !A.grounded && wizExFeet(A) < F - 2) { A.vx = 0; A.vy = 0; }
-    else wizBody(A, dt, S, { ctl: WIZEX_NOJUMPDOWN });
+    // (both can climb it: a RUNNER who dropped off the landing again needs it as well)
+    const climb = p => {
+      if (!this.onLadder(g, p)) return false;
+      const up = wizUp(p), dn = !!p.input.down;
+      if (up || dn) {
+        p.pendingJump = false; p.vx = 0; p.vy = 0; p.x = g.ladder - p.w / 2; p.y += (up ? -1 : 1) * K.climb * dt; p.grounded = false; p.ground = null;
+        if (wizExFeet(p) <= g.land.y0) { p.y = g.land.y0 - p.h; p.x = g.land.x0 + 2; p.grounded = true; p.ground = g.land; }
+        if (wizExFeet(p) > F) { p.y = F - p.h; p.grounded = true; }
+        return true;
+      }
+      if (!p.grounded && wizExFeet(p) < F - 2) { p.vx = 0; p.vy = 0; return true; }
+      return false;
+    };
+    if (!climb(A)) wizBody(A, dt, S, { ctl: WIZEX_NOJUMPDOWN });
     if (B.pendingAct && !g.roped && Math.abs(wizExCx(B) - g.rope) < 24 && B.grounded && B.ground === g.land) { g.roped = true; Sfx.play('wizPoRope'); wizPop(st, g.rope, g.land.y0 - 60, 'The ladder drops!', '#ffd23f', 16); }
     B.pendingAct = false;
     const vx0 = B.vx;
-    wizBody(B, dt, S);
+    if (!climb(B)) wizBody(B, dt, S);
     if (g.inD && g.outD) for (const k of ['inD', 'outD']) { const q = g[k].q; if (Math.abs(wizExCx(A) - q.x) < 10 && Math.abs(wizExFeet(A) - q.y) < 4 && g.saidNot <= 0) { g.saidNot = 1.5; wizPop(st, q.x, q.y - 56, 'Not you, dear!', '#ffffff', 14); } }
     if (g.inD && g.outD && g.inside <= 0) {
       const q = g.inD.q;
@@ -673,7 +684,7 @@ const WIZEX_DOOR = {
       ax = wizExCx(A), bx = wizExCx(B), stand = g.x + 400;
     if (g.roped) {
       const PA = onLand(A) || ax > g.land.x1 ? { why: 'go', x: g.x + g.w + 20 } : this.onLadder(g, A) ? { why: 'climb', x: g.ladder, up: true, say: 'Climb the ladder: ' + wizExKey(A.id, 'up') } : { why: 'ladder', x: g.ladder, dead: 4, say: 'Climb the ladder: ' + wizExKey(A.id, 'up') };
-      const PB = onLand(A) || ax > g.land.x1 ? { why: 'go', x: g.x + g.w + 56 } : { why: 'wait', x: g.land.x1 - 30 };
+      const PB = !onLand(B) && bx < g.land.x0 + 8 ? (this.onLadder(g, B) ? { why: 'climb', x: g.ladder, up: true } : { why: 'ladder', x: g.ladder, dead: 4, say: 'Climb the ladder: ' + wizExKey(B.id, 'up') }) : onLand(A) || ax > g.land.x1 ? { why: 'go', x: g.x + g.w + 56 } : { why: 'wait', x: g.land.x1 - 30 };
       return [PA, PB];
     }
     if (!onLand(B) && bx > g.land.x1 - 4) return [{ why: 'wait', x: stand }, { why: 'back', x: g.rope, hop: true, say: 'Climb back up the rubble to the rope!' }];
@@ -1272,7 +1283,7 @@ function wizExEyeStep(st, dt) {
   if (lifting && !ph.eyeOpen) Sfx.play('wizSpell_lift');
   ph.eyeOpen = lifting;
   // (a long fight at the eye: gold help, the ice steps or the doors last much longer)
-  if (ph.modeT > WIZEXAM.eyeGoldT && ph.round < 2 && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ph.round ? 'Gold chalk! Your doors last much longer.' : 'Gold frost! New ice steps never melt now.')) ph.eyeGold = true;
+  if (ph.modeT > WIZEXAM.eyeGoldT && !ph.eyeGold && wizGoldOnce(st, 'eye' + ph.round, ['Gold frost! New ice steps never melt now.', 'Gold chalk! Your doors last much longer.', 'Gold bottle! It flies into the open eye all by itself.'][ph.round])) ph.eyeGold = true;
   L.pendingAct = false; L.shield = !lOn && !!L.input.act && ph.down[L.id] <= 0; S.shield = false;
   wizExPies(st, dt, L, lifting);
   const sol = wizExHallSolids(ph);
@@ -1374,7 +1385,7 @@ function wizExR3(st, dt, S, sol) {
   u.t += dt;
   const win0 = arms - K.win[0] - (ph.goldPepper ? 120 : 0), win1 = arms - K.win[1];
   const press = S.pendingAct; S.pendingAct = false;
-  if (press && u.rider) {
+  if ((press || ph.eyeGold && ph.eyeOpen && u.mode === 'leap' && u.bottle && Math.abs(u.vy) < 200) && u.rider) {   // (gold bottle: at the top of the leap, without a press)
     if (u.mode === 'run' && !u.fed) {
       if (u.x >= win0) { u.fed = true; u.mode = 'charge'; Sfx.play('wizBeastMunch'); Sfx.play('wizBeastHup'); wizPop(st, u.x, F - 140, 'Pepper! CHARGE!', '#ff5a3a', 20); }
       else wizPop(st, u.x, F - 140, 'Not yet: at the arms!', '#ffffff', 14);

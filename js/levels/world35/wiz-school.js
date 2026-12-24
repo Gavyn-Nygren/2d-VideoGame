@@ -754,7 +754,9 @@ function wizBody(p, dt, solids, o = {}) {
     else if (!r.one && p.vy < 0 && p.y < r.y1 && top0 >= r.y1 - 2) { p.y = r.y1; p.vy = 0; p.jumping = false; }
     else if (!r.one && p.y + p.h > r.y0 + 0.5 && p.y < r.y1 - 0.5 && p.x + p.w > r.x0 + 0.5 && p.x < r.x1 - 0.5) {   // inside (a mover pushed in): out the short way
       const up = p.y + p.h - r.y0, dn = r.y1 - p.y;
-      if (up < dn) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; } else { p.y = r.y1; p.vy = Math.max(0, p.vy); }
+      // (never down into the floor: an ink wave that freezes round somebody lifts them, it does not press them through the ground)
+      const below = up >= dn && solids.some(q => q !== r && !q.off && !q.one && p.x + p.w > q.x0 + 0.5 && p.x < q.x1 - 0.5 && r.y1 + p.h > q.y0 + 0.5 && r.y1 < q.y1 - 0.5);
+      if (up < dn || below) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; } else { p.y = r.y1; p.vy = Math.max(0, p.vy); }
     }
   }
   // still standing (snap down onto a ground that sank a little)
@@ -762,6 +764,8 @@ function wizBody(p, dt, solids, o = {}) {
   p.ground = ground; p.grounded = !!ground; p.tileGround = !!ground; p.onPartner = false; p.onOneWay = !!(ground && ground.one);
   if (p.grounded && !was && p.lastVy > 260) { p.sx = 1.25; p.sy = 0.78; puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)'); Sfx.play('land'); }
   p.lastVy = p.grounded ? 0 : p.vy;
+  // a net under every class: nobody falls for ever
+  if (p.grounded) p.firm = [p.x, p.y]; else if (p.firm && p.y > p.firm[1] + 1600) { [p.x, p.y] = p.firm; p.y -= 4; p.vx = p.vy = 0; }
   return ground;
 }
 // players stand and land with no input (cards, cutscenes)

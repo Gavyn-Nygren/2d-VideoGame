@@ -162,6 +162,7 @@ function wizSizePlan(st) {
   const end = ph.solids.find(r => r.kind === 'bookend' && !r.off); if (end && zcx > end.x1) zx = Math.max(zx, end.x1 + z.w / 2 + 3);   // (not into the book end that has shut behind them)
   if (pc.kind === 'bunny') zx = clamp(b.size < 3 && b.mode !== 'run' && !held ? b.x + Math.sign(b.x - scx) * 100 : scx - 110, pc.x0 + 30, pc.x1 - 40);   // (a small one: from the other side)
   if (pc.kind === 'door') zx = pc.x - 20;
+  if (pc.flag != null) zx = Math.max(zx, Math.min(zcx, pc.flag - 80, scx + 380));   // (a partner who walks back is not followed past the start of this piece)
   out[ph.zap] = { why, tap, need: what, hold, x: zx };
   // the SIZER
   let S = { why: 'wait', x: scx, need };

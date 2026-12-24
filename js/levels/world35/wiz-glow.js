@@ -272,7 +272,7 @@ function wizGlowStep(st, dt) {
   wizGlowHints(st);
 }
 function wizGlowSolids(st) {
-  return st.ph.solids.concat([{ x0: st.cam.x - 40, y0: -400, x1: st.cam.x + 2, y1: 800, kind: 'edge' }, { x0: st.cam.x + W - 2, y0: -400, x1: st.cam.x + W + 40, y1: 800, kind: 'edge' }]);
+  return st.ph.solids.concat([{ x0: st.cam.x - 9e4, y0: -400, x1: st.cam.x + 2, y1: 800, kind: 'edge' }, { x0: st.cam.x + W - 2, y0: -400, x1: st.cam.x + 9e4, y1: 800, kind: 'edge' }]);
 }
 function wizGlowDrips(st, dt) {
   const ph = st.ph, K = WIZGLOW, lt = G.players[ph.light];

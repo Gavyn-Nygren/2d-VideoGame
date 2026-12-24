@@ -502,7 +502,8 @@ function wizCaulSolids(st, p) {
   for (const r of ph.solids) { if (r.x0 > x + 160) break; if (r.x1 > x - 160) out.push(r); }
   for (const q of ph.rafts) { const f = wizCaulFloor(q.x); out.push({ x0: q.x - 25, y0: f - 44, x1: q.x + 25, y1: f + 4, kind: 'raft', src: q, dx: q.dx, dy: q.dy }); }
   for (const d of ph.doors) if (!d.open) out.push({ x0: d.x - 24, y0: -5000, x1: d.x + 300, y1: 9000, kind: 'door' });
-  out.push({ x0: st.cam.x - 40, y0: -5000, x1: st.cam.x + 150, y1: 9000, kind: 'edge' }, { x0: st.cam.x + 928, y0: -5000, x1: st.cam.x + 1100, y1: 9000, kind: 'edge' });
+  // (very wide: whoever is left behind is pushed back into the picture, never out on its far side)
+  out.push({ x0: st.cam.x - 9e4, y0: -5000, x1: st.cam.x + 150, y1: 9000, kind: 'edge' }, { x0: st.cam.x + 928, y0: -5000, x1: st.cam.x + 9e4, y1: 9000, kind: 'edge' });
   return out;
 }
 function wizCaulHints(st) {

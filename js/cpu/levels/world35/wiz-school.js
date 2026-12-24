@@ -132,6 +132,11 @@ cpuBrain('wizschool', {
       if (bst.sub.nav) bst.sub.nav = null;
       return {};
     }
+    // no dithering on the ground: turning round again takes a moment (a plan's spot can hop from one side to the other between two steps)
+    const dir = out.right ? 1 : out.left ? -1 : 0;
+    bst.turnT = (bst.turnT || 0) - dt;
+    if (dir && bst.dir && dir !== bst.dir && bst.turnT > 0 && p.grounded) out.left = out.right = false;
+    else if (dir) { if (dir !== bst.dir) bst.turnT = 0.32; bst.dir = dir; }
     // a jump key held down on the ground does nothing (its press was eaten): let go for a moment and press again
     // (`held`: classes where holding it is the job, such as raising the wand)
     if (out.jump === true && !out.held && p.grounded) { if ((bst.downT = (bst.downT || 0) + dt) > 0.4) { out.jump = false; if (bst.downT > 0.5) bst.downT = 0; } } else bst.downT = 0;

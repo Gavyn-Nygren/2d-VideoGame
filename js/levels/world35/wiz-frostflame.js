@@ -405,6 +405,9 @@ function wizFFPlan(st) {
   // somebody fell off (or never got up) an ice house ledge they still need: back to its geyser
   const gp = wizFFGeyserPc(ph);
   if (gp) pc = gp;
+  // somebody is back before a pool they had crossed (its ice is long gone): bridge that one again
+  const bk = !gp && ph.pieces.find(q => q.pool && q !== pc && q.pool.x1 < (pc.flag || 1e9) && Math.max(fcx, lcx) < q.pool.x1 + 20 && Math.min(fcx, lcx) < q.pool.x1 - 4);
+  if (bk) pc = bk;
   let A = { why: 'walk', x: fcx + 200 }, B = { why: 'walk', x: lcx + 200 };   // A: FROST, B: FLAME
   const near = Math.abs(fcx - lcx) < 90;
   switch (pc.kind) {
@@ -474,6 +477,8 @@ function wizFFPlan(st) {
     }
     case 'door': A = { why: 'door', x: pc.x - 20 }; B = { why: 'door', x: pc.x - 30 }; break;
   }
+  // (a partner who walks back is not followed past the start of this piece)
+  if (pc.flag != null) { if (A.why === 'follow' || A.why === 'wait') A.x = Math.max(A.x, Math.min(fcx, pc.flag - 60, lcx + 380)); if (B.why === 'follow') B.x = Math.max(B.x, Math.min(lcx, pc.flag - 60, fcx + 380)); }
   out[ph.frost] = A; out[ph.flame] = B;
   return out;
 }

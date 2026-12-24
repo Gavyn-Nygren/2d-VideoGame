@@ -28,6 +28,7 @@ function wizLiftBrainLifter(bst, p, out, S, P) {
     if (bst.jumpT > 0) out.jump = true;
     return wizBrainHop(bst, out, p);   // (the slab lies in the way: over it)
   }
+  if (P.why === 'off') { out.left = true; return wizBrainHop(bst, out, p); }
   if (P.why !== 'lift' && P.why !== 'fetch') return out;
   const s = ph.slabs[P.slab], rd = G.players[ph.ride];
   // a rider in mid-air: keep the slab where it is (let it sink a hair at most)
