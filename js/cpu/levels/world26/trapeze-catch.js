@@ -2,10 +2,12 @@
    On a platform: run and jump to the next bar when it swings close. On a bar: push with the swing until the bar glows
    (the mode's own aim() says that letting go now arrives) and let go. Ahead of the friend: hang by the knees, lean towards
    them and hold the action; with the friend in hand swing on, and let go of the action on the glow. In the air: steer to
-   the target, and roll one flip when there is time for it. */
+   the target, and roll one flip when there is time for it. It never goes to sleep: whoever has got across first has nothing
+   to press until the computer is there too (and alone it gets no further than the first far bar). */
 'use strict';
 
 cpuBrain('trapeze', {
+  noIdleStop: true,
   think(st, p, o, dt, info) {
     const M = MODES.trapeze, S = G.mst, r = S.R[p.id], q = S.R[o.id], TZ = M.test.TZ, out = {}, x = cpuCx(p), run = d => { out[d > 0 ? 'right' : 'left'] = true; return out; }, to = (X, tol = 6) => { if (Math.abs(X - x) > tol) run(X - x); return out; };
     if (!p.alive || S.bow || S.curtain < 0.7) return out;

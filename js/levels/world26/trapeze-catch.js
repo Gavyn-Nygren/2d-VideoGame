@@ -16,6 +16,7 @@
 
 const TZ = {
   L: 190, w2: 7.2, P: 2.4, gF: 800, HK: 38, HL: 64,           // rope, swing speed squared, push, soft gravity, hands under a knee-hang, a held friend's middle
+  swing: 3,                                                   // no swing to and fro takes longer than this (s): a press that waits this long meets the next glow
   boost: 1.25, kick: 60, hop: 140, steer: 120, grabR: 40, catchR: 104,
   floor: 62 * T, deckY: 44 * T, topY: 15 * T, netY: 1690,
   decks: [[0, 690], [1530, 1770], [4290, 4530], [7050, 7260]],
@@ -127,10 +128,10 @@ MODES.trapeze = {
       const r = st.R[p.id], k = this.press(st, p); r.t += dt; r.cd = Math.max(0, r.cd - dt); r.hot = Math.max(0, r.hot - dt); r.px = p.x + 11; r.wait = r.s === 'foot' ? (r.wait || 0) + dt : 0; const live = !st.bow;
       if (r.s === 'bar') {
         const b = r.b, o = b.held === null ? null : st.R[b.held];
-        if (o) { if (live && o.t > 0.3 && (k.off || (k.act && !r.holdOn) || k.jump)) r.want = 1.4; if (r.act) r.holdOn = true; }
-        else if (live && r.t > 0.18 && (k.jump || (k.act && !this.ahead(st, r)))) r.want = r.t > 8 ? 2.4 : 0.32 + 0.6 * this.help(r); // (whoever has missed the moment for long gets the next one)
+        if (o) { if (live && o.t > 0.3 && (k.off || (k.act && !r.holdOn) || k.jump)) r.want = o.t > 6 ? TZ.swing : 1.4; if (r.act) r.holdOn = true; }
+        else if (live && r.t > 0.18 && (k.jump || (k.act && !this.ahead(st, r)))) r.want = r.t > 8 ? TZ.swing : 0.32 + 0.6 * this.help(r); // (whoever has missed the moment for long gets the next one, a whole swing later)
         if (r.want > 0 && live) this.letGo(st, o || r, b, r, !!o, dt);
-      } else if (r.s === 'held' && live) { if (r.t > 0.3 && k.jump) r.want = 0.9; if (r.want > 0) this.letGo(st, r, r.b, r, true, dt); } else { r.want = 0; if (r.s === 'foot' && !p.grounded && !(r.cd > 0)) this.leap(st, p, r, dt); }
+      } else if (r.s === 'held' && live) { if (r.t > 0.3 && k.jump) r.want = r.t > 6 ? TZ.swing : 0.9; if (r.want > 0) this.letGo(st, r, r.b, r, true, dt); } else { r.want = 0; if (r.s === 'foot' && !p.grounded && !(r.cd > 0)) this.leap(st, p, r, dt); }
       if (r.s === 'air') {
         const f = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), S = r.up ? 230 : TZ.steer; r.vx = approach(r.vx, r.vx0 + (r.past ? 0 : f * S), 420 * dt); if (r.hot > 0.7) r.vx *= 1 - dt * 0.9;
         p.vx = r.vx; p.carryVx = r.vx; p.vy = r.vy - (PHYS.g - TZ.gF) * dt; p.jumping = false; p.coyote = 0; p.grounded = false; p.dropT = p.input.down && r.vy < 0 ? 0.05 : p.dropT;
@@ -157,8 +158,8 @@ MODES.trapeze = {
     who.want -= dt; if (b.ok || b.late > 0 && b.w * b.dir > 0) { who.want = 0; this.release(st, r, b, thrown ? TZ.HL : 26, thrown); }
     else if (who.want <= 0 && !thrown && who.t < 8 && b.w * b.dir > 0.3 && this.help(who) < 0.7) this.release(st, r, b, 26, false);
   },
-  // 0 .. 1: grows with every fall at the same place, over when one gets on
-  help(r) { return Math.min(1, (r.fails || 0) / 4); },
+  // 0 .. 1: grows with every fall at the same place, over when one gets on; whoever falls a lot keeps a part of it
+  help(r) { return Math.min(1, (r.fails || 0) / 4 + Math.min(0.45, Math.max(0, (r.falls || 0) - 3) * 0.045)); },
   release(st, r, b, d, thrown) {
     const p = G.players[r.id], q = G.players[b.by], a = this.aim(st, r, b, d, thrown), [vx, vy] = this.fling(b, d, thrown); if (thrown) { b.held = null; const c = st.R[b.by]; c.holdOn = false; c.t = 0; c.ox = q.x; c.oy = q.y; } else { b.by = null; b.held = null; }
     Object.assign(r, { s: 'air', b: null, from: b, t: 0, vx, vx0: vx, vy, spin: 0, flips: 0, cd: 0.45, cdBar: b, up: false, thrown, aimed: a, hoops: 0, want: 0, mag: 0, past: false }); p.vx = vx; p.vy = vy; p.face = Math.sign(vx) || p.face; b.cd = 0.5;
@@ -219,7 +220,7 @@ MODES.trapeze = {
   // too low: the net throws you back, or (no net) an emergency bunch of balloons carries you up
   fallCheck(st, p, r) {
     const high = r.last && (r.last.up || (r.last.deck && r.last.y < 30 * T)), y = high ? TZ.topY + 330 : TZ.netY; if (p.y + 20 < y || !r.last || (!high && p.x > 7262)) return;
-    G.falls++; r.fails = (r.fails || 0) + 1; Object.assign(r, { s: 'boing', want: 0, t: 0, x0: p.x, y0: p.y, bal: high, spin: 0, tuck: false, vx: r.vx || p.vx }); p.vx = p.vy = 0; p.gaze = null;
+    G.falls++; r.fails = (r.fails || 0) + 1; r.falls = (r.falls || 0) + 1; Object.assign(r, { s: 'boing', want: 0, t: 0, x0: p.x, y0: p.y, bal: high, spin: 0, tuck: false, vx: r.vx || p.vx }); p.vx = p.vy = 0; p.gaze = null;
     if (high) { Sfx.play('tzPop'); FX.smoke(p.x + 11, p.y, 10, 'rgba(255,255,255,0.85)', 14); FX.word('Phew!', p.x + 11, p.y - 60, '#fff3c4', 20); } else { Sfx.play('tzBoing'); st.dent = { x: p.x + 11, t: 0 }; FX.word('Boing!', p.x + 11, p.y - 30, '#fff3c4', 22); FX.dust(p.x + 11, TZ.netY, 0, 8, 'rgba(255,250,230,0.8)'); }
   },
   boingStep(st, p, r, dt) {
