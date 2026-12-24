@@ -41,21 +41,12 @@ const CANOE_LOOKS = {
 const CANOE_ACROSS = 25, CANOE_ALONG = 20, CANOE_LONG = 400;
 const canoeSharp = n => Math.max(1, n / Math.max(1, Math.min(Pictures.finest, canvas.width / W)));   // (as sharp on a small screen as on a big one: it is seen from very near)
 const canoeEach = (x, y, rx, ry, w, fn) => { for (const a of w ? [-w, 0, w] : [0]) for (const b of [-CANOE_LONG, 0, CANOE_LONG]) if (x + a + rx > -2 && x + a - rx < (w || 1e9) + 2 && y + b + ry > -2 && y + b - ry < CANOE_LONG + 2) fn(x + a, y + b); };
-/* The river is two kilometres long and every stretch of it has its own trees, cliffs and water, far too much to keep at once. So
-   its big pictures come and go: canoeKeep() keeps what was shown or asked for not long ago, canoeAhead() asks the painters in the
-   background (js/painters.js) for what comes up in the next half minute. Small ones (animals, fruit, the canoe) are artSprites. */
-const CanoePics = { map: new Map(), px: 0, most: 9e7, tick: 0 };
-KEPT.push(() => { for (const p of CanoePics.map.values()) Pictures.free(p.cv); CanoePics.map.clear(); CanoePics.px = 0; }); Pictures.stores.push(() => CanoePics.px);
-// a picture as artSprite makes them. k: how sharp, 1 as an artSprite. later: it is not in the picture yet
-function canoeKeep(key, w, h, ox, oy, paint, k = 1, later = false) {
-  const s2 = Math.max(1, k > 1 ? Pictures.scale(k) : Pictures.scale(1) * k), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), id = 'L|cn|' + key + '|' + s2, M = CanoePics, had = M.map.get(id); if (had) { had.at = M.tick; return had.cv; }
-  const make = () => { const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2), cv = document.createElement('canvas'); cv.width = Math.ceil(px + (w - ox) * s2); cv.height = Math.ceil(py + (h - oy) * s2); const c = cv.getContext('2d'); c.translate(px, py); c.scale(s2, s2); Quill.whole(() => Quill.with(() => paint(Quill.wrap(c)))); cv.px = px; cv.py = py; cv.k = s2 / sc; return cv; };
-  let cv = Quill._whole ? false : Painters.ask(id, make, null, later, w * h * s2 * s2); if (cv === true || !cv && (later || Quill.later())) return Quill.none; if (!cv) { const t0 = performance.now(); cv = make(); Painters.spare -= performance.now() - t0; }
-  Pictures.still(cv); M.map.set(id, { cv, at: M.tick }); M.px += cv.width * cv.height; if (M.px > M.most) for (const [q, p] of [...M.map].sort((a, b) => a[1].at - b[1].at)) { if (M.px <= M.most * 0.85 || M.tick - p.at < 240) break; M.px -= p.cv.width * p.cv.height; Pictures.free(p.cv); M.map.delete(q); } return cv;
-}
+/* The river is two kilometres long and every stretch of it has its own trees, cliffs and water, far too much to keep at once:
+   its big pictures come and go (JK.keep), canoeAhead() asks for what comes up in the next half minute. */
+const canoeKeep = (key, ...a) => JK.keep('cn|' + key, ...a);
 // once a frame: what the next 340 m need, and what the start needs, for whoever starts again
 function canoeAhead(st) {
-  const M = CanoePics, C0 = st.C, z = st.c.z; M.tick++; if (Painters.on === false && !G.manual && !Quill.on()) return; if (!st.want || Math.abs(z - st.wantZ) > 24) {
+  const C0 = st.C, z = st.c.z; JKept.tick++; if (Painters.on === false && !G.manual && !Quill.on()) return; if (!st.want || Math.abs(z - st.wantZ) > 24) {
     st.wantZ = z; const seen = new Set(), L = st.want = [], put = (id, fn) => { if (!seen.has(id)) { seen.add(id); L.push(fn); } }, near = (a, b) => { C0.Z.forEach((Z, i) => { const e = C0.Z[i + 1] ? C0.Z[i + 1].z : C0.n, k = Z.k; if (Z.z > b || e < a) return; put('z' + k, () => { for (const w in CANOE_SHEETS) canoeSheet(k, w, true); canoeSkyPic(k, true); if (k !== 'cave' && k !== 'fall') canoeFarPic(k, true); for (let n = 0; n < 4; n++) canoeWakePic(n, k, true); if (k === 'cave') { canoeMouthPic(true); for (let v = 0; v < 3; v++) canoeRingPic(v, true); } if (k === 'run') canoeValleyPic(true); if (k === 'fall') canoeLagoonPic(true); }); });
       for (const o of C0.N) if (o.z > a && o.z < b && o.k === 'torch') put('tiki', () => canoePic('tiki', 0, 'temple', true)); else if (o.z > a && o.z < b && CANOE_ART[o.k]) { const k = canoeZone(C0, o.z).k; put(o.k + o.v + k, () => canoePic(o.k, o.v, k, true)); if (o.k === 'spire') for (let v = 0; v < 3; v++) put('crag' + v + k, () => canoePic('crag', v, k, true)); }
       for (const o of C0.O) if (o.z > a && o.z < b) { const k = canoeZone(C0, o.z).k, n = Math.round(o.z), use = (w, v) => put(w + v + k, () => canoePic(w, v, k, true)); if (o.k === 'rock' || o.k === 'boulder') use(o.look === 'column' ? 'column' : o.look === 'crys' ? 'crys' : 'boulder', o.look === 'column' ? n % 4 : n % 3); if (o.k === 'boulder') { use('boulder', 0); use('boulder', 1); use('boulder', 2); } if (o.look === 'root' || o.look === 'trunk') { use('root', 0); use('trunk', 0); use('crag', 1); } if (o.k === 'low') use(o.look === 'stal' ? 'stal' : o.look === 'trunk' ? 'trunk' : 'bough', 0); if (o.k === 'log') use('log', 0); if (o.k === 'arch') use('arch', 0); if (o.k === 'ledge') use('bush', 0); if (o.k === 'whirl') put('wh' + k, () => { canoeWhirlPic(0, k, true); canoeWhirlPic(1, k, true); }); }

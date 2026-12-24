@@ -176,6 +176,25 @@ const JK = {
 };
 Quill.pens(JK, ['broad', 'banana', 'nana', 'monstera', 'heliconia', 'bromel', 'plant', 'vine', 'giant', 'glyph', 'column', 'idolHead', 'pyramid']);
 
+/* ---------- big pictures that come and go ----------
+   A river of two kilometres or a cliff 9000 px high is far too much to keep at once. JK.keep() hands out a picture as artSprite
+   does and lets go of what nobody has asked for in a while. Ask for what comes up next with later = true: the painters in the
+   background (js/painters.js) get to it first, and nothing is painted on the page. The level counts JKept.tick once a frame. */
+const JKept = { map: new Map(), px: 0, most: 9e7, tick: 0 };
+KEPT.push(() => { for (const p of JKept.map.values()) Pictures.free(p.cv); JKept.map.clear(); JKept.px = 0; }); Pictures.stores.push(() => JKept.px);
+// w, h, ox, oy, paint: as artSprite. k: how sharp, 1 as an artSprite, less for what is far or soft
+JK.keep = (key, w, h, ox, oy, paint, k = 1, later = false) => {
+  const s2 = Math.max(1, k > 1 ? Pictures.scale(k) : Pictures.scale(1) * k), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), id = 'L|' + key + '|' + s2, M = JKept, had = M.map.get(id); if (had) { had.at = M.tick; return had.cv; }
+  const make = () => {
+    const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2), cv = document.createElement('canvas'); cv.width = Math.ceil(px + (w - ox) * s2); cv.height = Math.ceil(py + (h - oy) * s2); const c = cv.getContext('2d'); c.translate(px, py); c.scale(s2, s2);
+    Quill.whole(() => Quill.with(() => paint(Quill.wrap(c)))); cv.px = px; cv.py = py; cv.k = s2 / sc; return cv;
+  };
+  let cv = Quill._whole ? false : Painters.ask(id, make, null, later, w * h * s2 * s2); if (cv === true || !cv && (later || Quill.later())) return Quill.none; if (!cv) { const t0 = performance.now(); cv = make(); Painters.spare -= performance.now() - t0; }
+  Pictures.still(cv); M.map.set(id, { cv, at: M.tick }); M.px += cv.width * cv.height;
+  if (M.px > M.most) for (const [q, p] of [...M.map].sort((a, b) => a[1].at - b[1].at)) { if (M.px <= M.most * 0.85 || M.tick - p.at < 240) break; M.px -= p.cv.width * p.cv.height; Pictures.free(p.cv); M.map.delete(q); }
+  return cv;
+};
+
 /* ---------- live things: every frame, on the game's own ctx ---------- */
 Object.assign(JK, {
   // a kept picture (artSprite) put down at (x, y), turned and scaled about its origin
