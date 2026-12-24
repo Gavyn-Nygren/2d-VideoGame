@@ -386,10 +386,10 @@ const LEVELS = [
     switches: {} },
   /* ===== World 7 (Castle Quest, team + versus finale): add the level defs here, in order 7-1 Cannon Crew, 7-2 Seesaw Climb, 7-3 Laser Vault, 7-4 Bumper Cars =====
      world: 6 — see API.md. */
-  { name: 'Cannon Crew', world: 6, kind: 'team', mode: 'cannon' },   // (the rest is in js/levels/world7/cannon-crew.js)
-  { name: 'Seesaw Climb', world: 6, kind: 'team', mode: 'seesaw' },
-  { name: 'Laser Vault', world: 6, kind: 'team', mode: 'moonvault' },   // (the rest is in js/levels/world7/laser-vault.js)
-  { name: 'Bumper Cars', world: 6, kind: 'versus', mode: 'bumper', ownStep: true,
+  { name: 'Cannon Crew', world: 6, drawn: true, kind: 'team', mode: 'cannon' },   // (the rest is in js/levels/world7/cannon-crew.js)
+  { name: 'Seesaw Climb', world: 6, drawn: true, kind: 'team', mode: 'seesaw' },
+  { name: 'Laser Vault', world: 6, drawn: true, kind: 'team', mode: 'moonvault' },   // (the rest is in js/levels/world7/laser-vault.js)
+  { name: 'Bumper Cars', world: 6, drawn: true, kind: 'versus', mode: 'bumper', ownStep: true,
     match: { bestOf: 7, roundTime: 60 },
     act: { label: 'boost', padGlyph: 'a' },   // padGlyph: the intro card names A on a controller (see the note in mode.js)
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive',
