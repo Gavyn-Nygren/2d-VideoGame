@@ -47,7 +47,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
   let bad = 0;
   for (const [part, style, as, seed] of jobs) {
     // a new page for every run: nothing is left over from the one before, so a run repeats exactly
-    errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
+    errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0), { timeout: 90000 });
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
     const r = await page.evaluate(async ({ part, style, as, seed, maxT, skill, trace, shots, words, peek }) => {
       const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.colossus.test, i = T.index(), R = Math.random;
@@ -56,7 +56,8 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
       const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode;
       // what the hints say, for the reader
       let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text, o) { if (k === as) { hints.push([key, text]); if (words) { const w = [].concat(key).join('+') + ' ' + text; said[w] = (said[w] || 0) + 1; } } return was.apply(this, arguments); };
-      const said = {}, wasP = HUD.point, mineX = () => me.x + me.w / 2; HUD.point = function (x, y, o = {}) { if (o.id === undefined || o.id === as) hints.push(['>', x, y]); return wasP.apply(this, arguments); };
+      const said = {}, wasP = HUD.point, mineX = () => me.x + me.w / 2; HUD.point = function (x, y, o = {}) { if (o.id === undefined || o.id === as) hints.push(['>', x, y, o.text || '']); return wasP.apply(this, arguments); };
+      const wasI = IS.point; IS.point = function (x, y, o = {}) { const n = hints.length; wasI.apply(this, arguments); if (hints.length > n) hints[n] = ['>', x, y, o.text || '']; }; // (where it is for the hero's own feet, also on the swinging leg)
       const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' }, q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, kind: style, knext: 0 };
       function person() {
         if (st.idle && !HOLD[style] && !(style === 'away' && q.pause > 0) && (q.nudge = (q.nudge || 0) + DT) > 2.5) { if (q.nudge > 2.8) q.nudge = 0; return { left: true }; } // (they read what it says)
@@ -68,7 +69,11 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
           const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
           for (const [key, text] of keys) { const many = Array.isArray(key); for (const x of [].concat(key)) { const n = x === 'hop' ? 'jump' : x; o[n] = many ? n === 'act' || q.beat : n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; } }
           if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (!keys.length || q.still > 1.5 && !keys.some(h => /hold/i.test(h[1]))) o.right = Math.sin(G.time * 0.9) > -0.6; }
-          if (goal && goal[2] < me.y - 40 && Math.abs(arrow) < 150) o.jump = q.beat || me.vy < 0;
+          if (goal && goal[2] < me.y - 40 && Math.abs(arrow) < 150 && !(/stay|wait/i.test(goal[3]) && Math.abs(arrow) < 30)) { o.jump = me.grounded ? q.beat : me.vy < 0; if (!me.grounded && Math.abs(arrow) > 8) o[arrow > 0 ? 'right' : 'left'] = true; }
+          // (anyone jumps a gap they are about to walk into)
+          const dir = o.right ? 1 : o.left ? -1 : 0, S = st.ph.solids, fx = me.x + me.w / 2 + dir * 26, fy = me.y + me.h, floor = (x, up, down) => S.some(r => !r.off && x > r.x0 && x < r.x1 && (r.slope ? Math.min(r.ya, r.yb) : r.y0) > fy - up && (r.slope ? Math.min(r.ya, r.yb) : r.y0) < fy + down);
+          if (dir && me.grounded && S && !floor(fx, 30, 60) && (floor(fx + dir * 60, 70, 130) || floor(fx + dir * 110, 70, 130))) q.leap = 0.35;
+          if ((q.leap -= DT) > 0) o.jump = true;
           if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
         }
         const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];

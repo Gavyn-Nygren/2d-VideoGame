@@ -207,10 +207,10 @@ function ironLegBlocks(st, dt) {
     }
     if (b.braced >= 0) b.wedge = 1.2; else if ((b.wedge = (b.wedge || 0) - dt) > 0 && was >= 0) b.braced = was;
     if (b.braced >= 0 && !b.bracedWas) { Sfx.play('ironlegBlockBrace'); ironStats(st).braces++; }
-    // braced from the downhill side while upright: the bracer shoves it home and walks with it
+    // braced while upright: the bracer shoves it home (or, from its uphill side, hauls it) and walks with it
     if (b.braced >= 0 && !ph.swinging && b.x > b.rest) {
-      const bp = G.players[b.braced];
-      if (bp.x + bp.w / 2 > b.x + b.w / 2) { const m = Math.min(110 * dt, b.x - b.rest); b.x -= m; bp.x -= m; }
+      const bp = G.players[b.braced], m = Math.min(110 * dt, b.x - b.rest);
+      b.x -= m; bp.x -= m;
     }
     b.bracedWas = b.braced >= 0;
     // the clamp lever on the ledge above: anyone up there pressing the action beside it locks the block at rest

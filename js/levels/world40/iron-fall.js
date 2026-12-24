@@ -378,7 +378,7 @@ function ironFallAsks(st) {
       return b && (!c || b < c) ? ['jump', 'Hop!'] : c ? ['down', 'Duck!'] : null;
     }
     if (w === 'plate') return Math.abs(cx - q.x) > 28 ? pt(q.x, p.ground ? p.ground.y0 - 30 : p.y, 'Spring plate') : null;
-    if (w === 'pump') return pt(q.x, P.launch.y - 40, 'Jump on the pump');
+    if (w === 'pump') return p.grounded && Math.abs(cx - q.x) < 56 && p.ground !== P.launch.pumpS ? ['jump', 'Onto the pump!'] : pt(q.x, P.launch.y - 40, 'Jump on the pump');
     if (w === 'throw') return Math.abs(cx - q.x) > 38 ? pt(q.x, P.launch.toY - 96, 'Chain') : ['act', 'Throw the chain'];
     if (w === 'valve' || w === 'ride' || w === 'off') return IS.liftAsk(st, id, q);
     if (w === 'knee') { const J = ph.jump; return J.st === 'go' ? ['jump', 'Together!'] : J.st === 'off' && Math.abs(cx - q.x) > 60 ? pt(q.x, ph.plats.knee.y0 - 40 - id * 52, 'To the edge') : null; }

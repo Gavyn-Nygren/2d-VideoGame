@@ -21,7 +21,7 @@
    0.9 s). The flag bounces between the words: three action taps each on a bounce (inside tapWin) escape (the pinner is
    thrown off, flat 0.5 s); a tap off the beat starts the three over. THREE! takes the round.
    A ROUND is capped at 40 s: the fuller bar wins; equal bars go to a SLAM-OFF (the next knock or pin wins; after 20 s
-   of slam-off the round is played again). The loser of a round wears the gold thimble for the first 10 s of the next.
+   of slam-off whoever slammed more often this round takes it; the same again, and the round is played again). The loser of a round wears the gold thimble for the first 10 s of the next.
    First to 2 rounds is the Thumb champ: the part (and the level) ends with the ending (IRON_END, below).
    =================================================================================================================== */
 
@@ -44,7 +44,7 @@ function ironThumbSetup(st) {
 }
 function ironThumbRound(st, first) {
   const ph = st.ph, K = IRONTHUMB;
-  ph.th = [0, 1].map(id => ({ id, s: 'up', t: 0, lean: 0, tuckT: 0, jukeCd: 0, stam: K.stam, ang: 0, sink: 0, knocks: 0, lost: [] }));
+  ph.th = [0, 1].map(id => ({ id, s: 'up', t: 0, lean: 0, tuckT: 0, jukeCd: 0, stam: K.stam, ang: 0, sink: 0, knocks: 0, slams: 0, restT: 0, lost: [] }));
   ph.mode = 'ready'; ph.mt = 0; ph.rt = 0; ph.slamOff = false; ph.sT = 0; ph.pin = null; ph.escN = 0; ph.winner = -1;
   if (!first) ironNews(st, 'Round ' + ph.round + '!' + (ph.thimble >= 0 ? ' ' + NAMES[ph.thimble] + ' wears the gold thimble: knocks count double for 10 s.' : ''), ph.thimble >= 0, 3.4);
 }
@@ -96,14 +96,18 @@ function ironThumbStep(st, dt) {
       const a = ph.th[0].stam, b = ph.th[1].stam;
       if (a !== b) { ironThumbSay(st, 'TIME!', 480, 180, 34); ironThumbRoundWon(st, a > b ? 0 : 1, 'on time'); }
       else { ph.slamOff = true; ph.sT = 0; ironNews(st, 'SLAM-OFF! The next knock wins the round.', true, 3); ironThumbSay(st, 'SLAM-OFF!', 480, 180, 34, 'red'); Sfx.play('ironthumbGo'); }
-    } else if (ph.slamOff && (ph.sT += dt) >= K.slamOff) { ironNews(st, 'Nobody landed one! Round ' + ph.round + ' again.', false, 3); ironThumbRound(st, false); }
+    } else if (ph.slamOff && (ph.sT += dt) >= K.slamOff) {
+      const a = ph.th[0].slams, b = ph.th[1].slams;
+      if (a !== b) { ironThumbSay(st, 'TIME!', 480, 180, 34); ironThumbRoundWon(st, a > b ? 0 : 1, 'for trying harder'); }
+      else { ironNews(st, 'Nobody landed one! Round ' + ph.round + ' again.', false, 3); ironThumbRound(st, false); }
+    }
   }
   ironThumbAnim(st, dt);
 }
 // one thumb's controls and timers (not during a pin)
 function ironThumbControl(st, p, dt) {
   const ph = st.ph, K = IRONTHUMB, h = ph.th[p.id], i = p.input, toward = p.id ? i.left : i.right, away = p.id ? i.right : i.left;
-  h.t += dt; h.jukeCd = Math.max(0, h.jukeCd - dt);
+  h.t += dt; h.restT += dt; h.jukeCd = Math.max(0, h.jukeCd - dt);
   if (h.s !== 'tuck') h.tuckT = Math.max(0, h.tuckT - dt);
   if (h.s === 'up' || h.s === 'rear' || h.s === 'tuck') h.lean = clamp(h.lean + ((toward ? 1 : 0) - (away ? 1 : 0)) * K.leanV * dt, -K.lean, K.lean);
   const act = p.pendingAct, juke = p.pendingJump || (i.up && !h.upWas);
@@ -111,7 +115,7 @@ function ironThumbControl(st, p, dt) {
   const go = (s) => { h.s = s; h.t = 0; };
   switch (h.s) {
     case 'up':
-      if (act) { go('rear'); Sfx.play('ironthumbRear'); }
+      if (act) { go('rear'); h.slams++; h.restT = 0; Sfx.play('ironthumbRear'); }
       else if (juke && h.jukeCd <= 0) { go('juke'); Sfx.play('ironthumbJuke'); }
       else if (i.down) { go('tuck'); Sfx.play('ironthumbTuck'); }
       break;
@@ -228,8 +232,8 @@ function ironThumbAsks(st) {
     if (P) return P.b === id ? ['act', 'Tap as each ring closes!'] : null;
     if (h.s !== 'up') return h.s === 'tuck' && h.tuckT > K.tuckMax - 0.5 ? ['down', 'Let go, or it cramps!'] : null;
     if (o.s === 'rear') return ['jump', 'Juke!'];
-    if ((o.s === 'flat' || o.s === 'cramp' || o.stam <= 0) && ironThumbGap(ph) <= K.reach) return ['act', 'Pin it!'];
-    return ph.round === 1 && ph.rt < 7 ? ['act', 'Slam'] : null;
+    if (o.s === 'flat' || o.s === 'cramp' || o.stam <= 0) return ironThumbGap(ph) <= K.reach ? ['act', 'Pin it!'] : [id ? 'left' : 'right', 'Lean in!'];
+    return ph.round === 1 && ph.rt < 7 || h.restT > 8 ? ['act', 'Slam'] : null;
   });
 }
 function ironThumbHero(st, p) {
