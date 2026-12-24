@@ -135,9 +135,17 @@ MODES.whiteout = {
   },
   throwFlare(st, p) {
     const [x, y] = this.mid(p), q = this.aim(st, p); let vx = p.face * 440, vy = -270; const g = 760;
-    if (q) { const lead = q.lump ? 0.22 : 0, tx = q.x, ty = q.y + lead * (q.lump ? q.lump.vy : 0), t = clamp(Math.hypot(tx - x, ty - y) / 640, 0.16, 0.8); vx = (tx - x) / t; vy = (ty - y) / t - g * t / 2; p.face = vx < 0 ? -1 : 1; }
+    if (q) { const lead = q.lump ? 0.22 : 0, tx = q.x, ty = q.y + lead * (q.lump ? q.lump.vy : 0), t0 = clamp(Math.hypot(tx - x, ty - y) / 640, 0.16, 0.8); let t = t0; if (!q.lump) for (let k = 0; k < 9; k++) if (this.reaches(q, x + p.face * 12, y - 6, (tx - x) / (t0 + k * 0.12), (ty - y) / (t0 + k * 0.12) - g * (t0 + k * 0.12) / 2, g)) { t = t0 + k * 0.12; break; } vx = (tx - x) / t; vy = (ty - y) / t - g * t / 2; p.face = vx < 0 ? -1 : 1; }
     st.flares.push({ x: x + p.face * 12, y: y - 6, vx, vy, g, t: 9, stuck: false, a: 0, aim: q || null }); if (st.flares.length > 4) st.flares.shift();
     st.shotT = 0.55; st.kickT = 0.18; Sfx.play('bzFlare'); FX.flash(x + p.face * 18, y - 5, 20, '#ffd9a0', 0.1); FX.sparks(x + p.face * 16, y - 6, 7, '#ffb057', p.face > 0 ? -0.3 : 3.44, 0.4, 260);
+  },
+  // does a throw get there, or does a ledge stop it on the way? (from right below the arc has to be higher)
+  reaches(q, x, y, vx, vy, g) {
+    for (let i = 0; i < 110; i++) {
+      vy += g / 60; x += vx / 60; y += vy / 60; if (q.ice ? x > q.ice.x * T - 8 && x < (q.ice.x + q.ice.w) * T + 8 && y > q.ice.y * T && y < (q.ice.y + q.ice.h) * T : Math.hypot(x - q.x, y - q.y) < q.r) return true;
+      const ch = tile(Math.floor(x / T), Math.floor(y / T)); if (ch === '#' || ch === '%') return false;
+    }
+    return false;
   },
   touch(st, f) {
     for (const q of this.targets(st)) {
@@ -194,12 +202,14 @@ MODES.whiteout = {
     if (bo.pendingAct) { bo.pendingAct = false; if (bo.alive && st.pickT <= 0 && bo.stun <= 0) this.swing(st, bo); }
     // the gusts at the station: crouch, or be blown back
     if (st.part === 6 && !st.lit) {
-      st.gustT -= dt; const cyc = st.gustT < -1.7 ? (st.gustT = 3.1) : st.gustT, blow = cyc < 0 ? 1 : 0; if (cyc < 0.8 && cyc + dt >= 0.8) Sfx.play('bzWind'); st.gust = approach(st.gust, blow, dt * 4);
+      const b = Math.min(5, st.blown || 0); st.gustT -= dt; const cyc = st.gustT < -1.7 + b * 0.14 ? (st.gustT = 3.1 + b * 0.5) : st.gustT, // (longer lulls after every fall into the pits)
+        blow = cyc < 0 ? 1 : 0; if (cyc < 0.8 && cyc + dt >= 0.8) Sfx.play('bzWind'); st.gust = approach(st.gust, blow, dt * 4);
       if (st.gust > 0.3) for (const p of ps) if (p.alive && p.x > (S + 5) * T && p.x < (S + 27.4) * T && p.y > (BZ.gy - 5) * T && !(p.input.down && p.grounded)) { p.vx = Math.max(-250, p.vx - 2300 * st.gust * dt); }
       for (const p of ps) if (p.alive && p.input.down && p.grounded && st.gust > 0.05) p.vx *= 0.8;
     } else st.gust = approach(st.gust, 0, dt * 2);
     // the lift: up when both are on it, down again when nobody is
     // (it goes up with both, or with one whose partner is up there already: somebody may have fallen down again)
+    for (const p of ps) if (p.alive && p.grounded && p.onMover !== st.plat && p.y + p.h - st.plat.y > 0 && p.y + p.h - st.plat.y < 12 && ((p.input.right && Math.abs(p.x + p.w - st.plat.x) < 4) || (p.input.left && Math.abs(st.plat.x + st.plat.w - p.x) < 4))) { p.y = st.plat.y - p.h - 0.5; p.x += p.input.right ? 3 : -3; } // (one step up, no jump needed)
     const m = st.plat, up = (BZ.gy - 12) * T, dn = BZ.gy * T - 8; if (st.gear) { const both = ps.some((p, k) => m.on[k]) && ps.every((p, k) => m.on[k] || (p.alive && p.y + p.h < up + 40)), none = !m.on[0] && !m.on[1], low = ps.some((p, k) => !m.on[k] && (!p.alive || p.y > up + 40)); const v = both ? -120 : (none || m.y > up + 1) && low && !ps.some(p => p.alive && p.x > m.x - 20 && p.x < m.x + m.w && p.y > m.y) ? 150 : 0; Movers.to(m, m.x, clamp(m.y + v * dt, up, dn)); st.liftV = v; }
   },
 
@@ -364,7 +374,7 @@ MODES.whiteout = {
     }
     st.flares = st.flares.filter(f => f.t > 0);
   },
-  onKill(p) { const st = G.mst, L = G.level; void p; for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
+  onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) st.blown = (st.blown || 0) + 1; for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
 };
 
 /* ---------- what the picture tells them ---------- */
@@ -388,9 +398,10 @@ Object.assign(MODES.whiteout, {
       if (st.gustT < 0.8 && !st.lit) ps.forEach((p, k) => { if (p.alive && p.x > (S + 5) * T && p.x < (S + 27) * T && p.y > (G0 - 5) * T) HUD.prompt(k, 'down', 'Duck!'); });
       const l = st.lamps.find(z => !z.on && near(pip, z.x, z.y, 400) && z.x > S * T); if (l && st.gustT > 0.8) HUD.prompt(0, 'act', 'Light the lamp');
       if (!st.gear && pip.x > (S + 26) * T && !st.ice.find(z => z.x === S + 28).hp) HUD.prompt(0, 'act', 'Thaw the winch');
-      if (st.gear && pip.y > (G0 - 6) * T && bo.y > (G0 - 6) * T) ps.forEach((p, k) => { if (!st.plat.on[k] && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });
+      if (st.gear && !st.lit) ps.forEach((p, k) => { if (!st.plat.on[k] && p.alive && p.y > (G0 - 6) * T && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });
       if (st.bIce > 0 && bo.y < (G0 - 11) * T) { if (near(bo, (S + 46) * T, (G0 - 12.5) * T, 90)) HUD.prompt(1, 'act', 'Free the beacon'); else HUD.point((S + 46) * T, (G0 - 17) * T, { id: 1 }); }
-      if (st.bIce <= 0 && !st.lit) HUD.prompt(0, 'act', 'Light it!');
+      if (st.bIce <= 0 && !st.lit) { if (near(pip, (S + 46) * T, (G0 - 12) * T - 76, 440)) HUD.prompt(0, 'act', 'Light it!'); else if (pip.y < (G0 - 11) * T) HUD.point((S + 43) * T, (G0 - 15) * T, { id: 0 }); }
+      const d = G.level.door; if (st.lit > 3 && d) ps.forEach((p, k) => { if (p.alive && Math.abs(p.x + p.w / 2 - d.x - d.w / 2) > 40) HUD.point(d.x + d.w / 2, d.y - 26, { id: k }); });
     }
   },
 });
