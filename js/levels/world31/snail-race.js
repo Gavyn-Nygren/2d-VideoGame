@@ -25,7 +25,7 @@
    Everything the rules use comes from st.t and K.hash, never Math.random. MODES.snailrace.plan(st, id) feeds the prompts
    and the brain. Drawing: snail-pen.js. */
 (() => {
-  const K = SHRUNK, COLS = 280, ROWS = 36;
+  const K = SHRUNK, COLS = 292, ROWS = 36; // (room behind the longest finish, so that the winner runs out inside the picture)
   const SR = {
     tap: 44, vMax: 330, drag: 0.82, drag0: 10, line: 205, goldLine: 240, nerveT: 0.5, goldNerve: 0.8, calm: 0.7,
     hideT: 1.05, bonkT: 0.75, munchT: 0.5, leafT: 3.5, leafUp: 45, dew: 60, rowT: 0.2, startX: 190, g: 920,
@@ -105,6 +105,7 @@
         matchRoundEnd(w, w < 0 ? 'A photo finish: dead heat!' : gap < 70 ? NAMES[w] + ' wins by a feeler!' : NAMES[w] + '\'s snail crossed the line first!');
       }
     }
+    if (st.res && Math.abs(A.x - B.x) > 880) { const P = A.x > B.x ? A : B; Cam.shot = { x: P.x - 740, y: Y(P.x) - 400, w: 1100, h: 619, t: 0.2 }; } // (too far apart for one picture: the winner is in it)
     K.tickFx(st, dt); mirror(st);
   }
   // the slime each snail leaves behind: pieces of path { x0, x1, row, t }
@@ -242,7 +243,8 @@
       for (const P of st.pl) if (Math.abs(P.x - d.x) < 50 && Math.abs(P.ry - d.row) < 0.6 && Y(P.x) - P.y < 50 && !P.taxi && !P.rolling && P.safe <= 0) { P.air = true; P.airT = 0; P.vy = -215; P.v *= 0.42; P.nerve = 0; P.wob = 0.6; P.safe = 1; st.stat.bonks[P.id]++; K.pop(st, P.x, P.y - 90, 'SPLOSH!', '#bfeaff', 24); rumble(P.id, 0.3, 0.5, 140); }
     }
   }
-  // ---------- the gardener's boot: a shadow, then the whole garden jumps
+  // ---------- the gardener's boot: a shadow, then the whole garden jumps. It lies and lands as the ground lies there
+  const tilt = b => Math.atan((Y(b.x + 110) - Y(b.x - 110)) / 220);
   function boot(st, b, dt) {
     const top = Math.max(st.pl[0].x, st.pl[1].x);
     if (b.t < 0) { if (top > b.x - 300) { b.t = 0; K.msg(st, 'The gardener! Stay out of the shadow!', '#ffd84a', 2.2); Sfx.play('snailraceBootUp'); } return; }
@@ -292,7 +294,7 @@
     raw.lineCap = 'round'; for (const P of st.pl) for (const q of P.slime) { const age = st.t - q.t, a = Math.max(q.x0, V.x - 20, q.x1 - 900), b = Math.min(q.x1, V.x + V.w + 20); if (age > 5 || b <= a) continue; const k = 1 - age / 5; for (const [w, col, dy] of [[13, `rgba(44,60,58,${0.24 * k})`, 0.6], [9.6, `rgba(206,226,208,${0.36 * k})`, 0], [2, `rgba(255,255,244,${0.75 * k})`, -2.6]]) { raw.strokeStyle = col; raw.lineWidth = w; raw.beginPath(); for (let x = a; x < b; x += 18) raw.lineTo(x, Y(x) + rowY(q.row) + dy + Math.sin(x * 0.05) * 0.8); raw.lineTo(b, Y(b) + rowY(q.row) + dy); raw.stroke(); } }
     const see = c.items.filter(q => inView(q.x, 200));
     for (const d of st.drops) Q.plop(d.x, Y(d.x) + rowY(d.row), 1 - d.t / 1.05);
-    for (const b of st.boots) if (b.t >= 0 && b.t < 1.7) BIRDQ.target(b.x + 26, Y(b.x) + 6, 138, b.t / 1.7, true, Math.min(1, b.t * 3));
+    for (const b of st.boots) if (b.t >= 0 && b.t < 1.7) turned(b.x + 26 * Math.cos(tilt(b)), Y(b.x) + 6 + 26 * Math.sin(tilt(b)), tilt(b), () => BIRDQ.target(0, 0, 138, b.t / 1.7, true, Math.min(1, b.t * 3)));
     for (const q of see) if (q.kind === 'spider') blitSprite(p.stalk(), q.x - 58, Y(q.x - 58) + BACK + 8);
     // from the far path to the near one, so nearer things stand in front
     for (let r = 0; r < 3; r++) {
@@ -301,7 +303,7 @@
       for (const q of see) if (q.kind === 'bug' && Math.round(clamp(bugRow(q, t), 0, 2)) === r) bug(q, t);
       for (const P of st.pl) if (Math.round(P.ry) === r) drawSnail(st, P, t);
     }
-    for (const b of st.boots) if (b.t > 0.9 && b.t < 3.2) { const u = b.t < 1.7 ? Math.pow(clamp((1.7 - b.t) / 0.8, 0, 1), 0.6) : b.t < 2.4 ? 0 : (b.t - 2.4) / 0.8; turned(b.x - 20, Y(b.x) + 36 - u * u * 900 - u * 60, -0.1 * u, () => { blitSprite(p.boot(), 0, 0); for (const k of [3, 2, 1, 0]) blitSprite(p.leg(!k), -23, -806 - k * 298); }); }
+    for (const b of st.boots) if (b.t > 0.9 && b.t < 3.2) { const u = b.t < 1.7 ? Math.pow(clamp((1.7 - b.t) / 0.8, 0, 1), 0.6) : b.t < 2.4 ? 0 : (b.t - 2.4) / 0.8; turned(b.x - 20, Y(b.x) + 36 - 20 * Math.tan(tilt(b)) - u * u * 900 - u * 60, tilt(b) * (1 - u) - 0.1 * u, () => { blitSprite(p.boot(), 0, 0); for (const k of [3, 2, 1, 0]) blitSprite(p.leg(!k), -23, -806 - k * 298); }); }
     for (const d of st.drops) blitSprite(p.drop(), d.x, Y(d.x) + rowY(d.row) - 20 - d.t / 1.05 * 760);
   }
   // the blade that carries the dew over a jump, rooted at the back of the track

@@ -14,6 +14,21 @@
 
 const GQ = {
   T: c => QB.T(c),
+  // where a piece of land ends in the open: the torn edge of its earth from y0 down to y1 at x, open on the side s (1 right,
+  // -1 left), with the stones, clods and roots that stick out of it. t: the land's Terra.look; o: { seed, out: how far it leans out }
+  bank(c, x, y0, y1, s, t, o = {}) {
+    const n1 = Quill.n1, sd = o.seed || 1, out = o.out || 15, ink = hexOf(Quill.inkOf(hexOf(tMix(t.col, t.deep, 0.5)), 0)), at = y => x + s * (out * 0.4 + n1(sd, y * 0.019) * out * 0.5 + n1(sd + 3, y * 0.08) * out * 0.26) * clamp((y - y0) / 26, 0.1, 1), dark = y => clamp((y - y0) / 340, 0, 0.72), tone = y => tMix(tMix(t.col, t.deep, dark(y)), tMix(t.stone || t.col, '#17140e', 0.66), clamp((y - y0 - 110) / 150, 0, 1)), E = []; for (let y = y0; y < y1; y += 7) E.push(at(y), y); E.push(at(y1), y1);
+    const P = Quill.path(g => { g.moveTo(x - s * 34, y0); for (let i = 0; i < E.length; i += 2) g.lineTo(E[i], E[i + 1]); g.lineTo(x - s * 34, y1); g.closePath(); }), lo = Math.min(x - s * 34, x + s * out * 1.6), wd = 34 + out * 1.6; let k = Quill.cut(c, P);
+    const g = k.createLinearGradient(0, y0, 0, y1); for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, hexOf(tone(y0 + (y1 - y0) * i / 8))); k.fillStyle = g; k.fillRect(lo - 2, y0 - 2, wd + 4, y1 - y0 + 4);
+    for (const [u, v, cols] of [[y0, Math.min(y1, y0 + 190), [tMix(t.col, t.stone || t.col, 0.4), t.col2, t.deep]], [y0 + 170, y1, [tMix(t.stone || t.col, '#17140e', 0.5), tMix(t.stone || t.col, '#17140e', 0.85)]]]) if (v > u) Quill.dabs(k, [lo, u, wd, v - u], cols.map(hexOf), Math.round((v - u) / 9), { size: [12, 34], a: 0.28, ang: 1.4, turn: 0.4, seed: sd }); Quill.hatch(k, [lo, y0, wd, y1 - y0], { ang: s > 0 ? -0.9 : 2.2, gap: 4.4, len: 12, w: 1, col: ink, a: 0.55, dens: X => clamp(1 - Math.abs(X - x) / 34, 0.1, 0.85), seed: sd });
+    k.globalCompositeOperation = 'destination-in'; const f = k.createLinearGradient(x - s * 34, 0, x - s * 6, 0); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, '#000'); k.fillStyle = f; k.fillRect(lo - 4, y0 - 4, wd + 8, y1 - y0 + 8); k.globalCompositeOperation = 'source-over'; c = Quill.glue(k); Quill.line(c, E, 2.6, ink, { smooth: true, a: 0, b: 0, seed: sd, wob: 0.4 });
+    for (let j = Math.floor(y0 / 46); j * 46 < y1; j++) { const R = Brush.rng(((j * 37 + sd * 11) & 4095) + 3), y = j * 46 + R(4, 40), r = R(5, 11); if (y < y0 + 24 || y > y1 - r) continue; const X = at(y) - s * r * R(0.1, 0.7), dk = dark(y);
+      if (R() < 0.62) QLand.stone(c, X, y, r, hexOf(tMix(t.stone || t.col, t.deep, dk * 0.8)), (j * 131 + sd * 17) & 0xffff, t); else { const l = R(26, 62), q = [X - s * 8, y - 6, X + s * l * 0.32, y + R(-4, 6), X + s * l * 0.46, y + l * 0.5, X + s * l * R(0.2, 0.5), y + l], col = hexOf(tMix('#9a7c58', t.deep, dk * 0.8)); QB.limb(c, q, R(3.4, 5.6), 1, col, j & 63); if (R() < 0.6) QB.limb(c, [X + s * l * 0.36, y + l * 0.2, X + s * l * 0.66, y + l * 0.34, X + s * l * 0.6, y + l * 0.7], 2.4, 0.8, col, (j & 63) + 5); } }
+  },
+  // Slope.make for a piece of land that shows its end: over it come the painters in B, each (c, t)
+  banked(o, B) { const t = Terra.look(typeof o.look === 'string' ? { base: o.look } : o.look); return Slope.make(Object.assign({}, o, { paint(c, a, b, lo, hi) { Slope.paint(c, Object.assign({}, this, { paint: null, t }), a, b, lo, hi); for (const f of B) f(Quill.raw(c), t); } })); },
+  // FX.splash on the ground: its drops are gone when they have come down again, they don't rain on through the earth
+  splash(x, y, k, col) { const A = G.particles, n = A.length; FX.splash(x, y, k, col); for (let i = n; i < A.length; i++) if (A[i].kind === 'drop' && A[i].vy < 0) A[i].life = Math.min(A[i].life, -2 * A[i].vy / A[i].grav + 0.03); },
   ink: c => hexOf(QB.ink(c)),
   // ---------- what leaves, blades and petals are made of. Everything is laid out along the middle line, so nothing is clipped
   strap(c, q, w, col, o = {}) {

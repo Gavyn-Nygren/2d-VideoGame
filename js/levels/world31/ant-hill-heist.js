@@ -76,7 +76,7 @@
     const live = G.introT <= 0 && !st.waiting && st.state === 'go' && !st.grab && !st.fall;
     if (!st.waiting) st.clock += dt; st.calm = Math.max(0, st.calm - dt); cr.shake = Math.max(0, cr.shake - dt); cr.squash = Math.max(0, cr.squash - dt * 5); cr.wet = Math.max(0, cr.wet - dt);
     for (let i = HALLS.length - 1; i >= 0; i--) if (cr.x >= HALLS[i].x - 1) { if (st.hall !== i && i > st.hall) { st.was = st.hall < 0 ? null : HALLS[st.hall].scene; st.hall = i; st.mix = 0; HUD.chapter(HALLS[i].title, HALLS[i].sub); if (i === 4) flood(st); } break; }
-    st.mix = Math.min(1, st.mix + dt * 0.8);
+    st.mix = Math.min(1, st.mix + dt * 0.6);
     if (st.up) spout(st, dt, live); else if (!st.waiting && !st.fall && !st.grab) carry(st, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     if (!st.waiting) guards(st, dt, live);
@@ -104,7 +104,7 @@
       if (live && !cr.air && one && !both && !down2) { cr.drag += dt; if (cr.drag > S.dragNoise) { cr.drag = 0; st.stats.scrapes++; noise(st, cr.x - one * 60, 1); Sfx.play('antheistScrape'); K.pop(st, cr.x, cr.y - 130, 'Scraaape...', '#ffd0a0', 17); FX.dust(cr.x - one * 60, F(cr.x - one * 60), -one, 6); } } else if (both) cr.drag = 0;
       if (Math.abs(cr.vx) > 90 && !cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.17; st.foot = !st.foot; FX.dust(cr.x + (st.foot ? 42 : -42), F(cr.x) + 8, -1, 1); } }
     } else if (sled) {
-      const want = S.slide + slope(cr.x) * 330; cr.vx += (want - cr.vx) * Math.min(1, dt * 1.7); if (!cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.045; FX.dust(cr.x - 60, F(cr.x - 60) + 6, -1, 2); FX.splash(cr.x - 64, F(cr.x - 64), 0.12, '#bfe6f8'); } }
+      const want = S.slide + slope(cr.x) * 330; cr.vx += (want - cr.vx) * Math.min(1, dt * 1.7); if (!cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.045; FX.dust(cr.x - 60, F(cr.x - 60) + 6, -1, 2); GQ.splash(cr.x - 64, F(cr.x - 64), 0.12, '#bfe6f8'); } }
     } else { const pd = Math.max(0, cr.push[0]) + Math.max(0, cr.push[1]); cr.vx += (S.boat + pd * 62 - cr.vx) * Math.min(1, dt * 1.8); if (pd && !cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.34; st.foot = !st.foot; FX.splash(cr.x + (st.foot ? 60 : -60), LAKE, 0.3); Sfx.play('antheistPaddle'); } } }
     let nx = clamp(cr.x + cr.vx * dt, 200, SH0 + 160);
     // what is in the way
@@ -218,12 +218,12 @@
       // (up: room above the path for what stands on the bank behind it)
       floor: Slope.make({ f: x => F0(x) - up, to: SH1, depth: 330 + up, id: 'anf', paint: (c, a, b, lo, hi) => ANTQ.floor(c, a, b, lo, hi, { f: F0, halls: HALLS, holes, busy }) }),
       roof: Slope.make({ f: x => roof(x) - 300, to: 18000, depth: 440, id: 'anr', paint: (c, a, b, lo, hi) => ANTQ.roof(c, a, b, lo, hi, { r: roof, halls: HALLS, holes: [[6180, 62], [6400, 62]] }) }),
-      back: Slope.make({ f: () => TOP + 4, from: SH0 - 12, to: SH1 + 12, depth: 1290, id: 'anb', paint: (c, a, b, lo, hi) => ANTQ.chimney(c, a, b, lo, hi, TOP + 4) }),
+      back: Slope.make({ f: () => TOP - 46, from: SH0 - 110, to: SH1 + 12, depth: 1560, id: 'anb', paint: (c, a, b, lo, hi) => ANTQ.chimney(c, a, b, lo, hi, TOP + 4, SH0, roof(SH0)) }),
       left: Slope.make({ f: hillTop, from: 18000, x1: SH0, depth: 1300, id: 'anl', paint(c, a, b, lo, hi) { // the hill in the garden, the tunnel under it
         const q = this, under = d => { c.beginPath(); for (let x = a; x <= b + 6; x += 6) c.lineTo(x, roof(x) + d); c.lineTo(b + 6, hi + 20); c.lineTo(a, hi + 20); c.closePath(); }; Slope.paint(c, Object.assign({}, q, { paint: null, look: grass, t: Terra.look(grass) }), a, b, lo, hi); c.save(); c.globalCompositeOperation = 'destination-out'; under(0); c.fill(); c.restore();
-        const cv = document.createElement('canvas'); cv.width = c.canvas.width; cv.height = c.canvas.height; const d = cv.getContext('2d'), m = Quill.raw(c).getTransform(), y0 = Math.min(roof(a), roof(b)); d.setTransform(m); ANTQ.roof(d, a, Math.min(b, SH0), y0 - 330, hi, { r: roof, halls: HALLS }); d.setTransform(m); d.globalCompositeOperation = 'destination-in'; const g = d.createLinearGradient(0, y0 - 300, 0, y0 - 110); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); d.fillStyle = g; d.fillRect(a - 30, y0 - 340, b - a + 60, hi - y0 + 400); d.clearRect(SH0, y0 - 340, 100, hi - y0 + 400); const k = Quill.raw(c); k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.drawImage(cv, 0, 0); k.restore();
+        const cv = document.createElement('canvas'); cv.width = c.canvas.width; cv.height = c.canvas.height; const d = cv.getContext('2d'), m = Quill.raw(c).getTransform(), y0 = Math.min(roof(a), roof(b)); d.setTransform(m); ANTQ.roof(d, a, Math.min(b, SH0), y0 - 330, hi, { r: roof, halls: HALLS }); d.setTransform(m); d.globalCompositeOperation = 'destination-in'; const g = d.createLinearGradient(0, y0 - 300, 0, y0 - 110); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); d.fillStyle = g; d.fillRect(a - 30, y0 - 340, b - a + 60, hi - y0 + 400); d.clearRect(SH0, y0 - 340, 100, hi - y0 + 400); const k = Quill.raw(c); k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.drawImage(cv, 0, 0); k.restore(); if (b > SH0 - 60) GQ.bank(k, SH0, TOP + 22, roof(SH0) + 6, 1, Terra.look(grass), { seed: 3 });
       } }),
-      right: Slope.make({ f: F, x0: SH1, depth: x => (x < 19440 ? 1590 : 430), look: grass, id: 'anh' }),
+      right: GQ.banked({ f: F, x0: SH1, depth: x => (x < 19440 ? 1590 : 430), look: grass, id: 'anh' }, [(c, t) => GQ.bank(c, SH1, TOP + 22, 3640, -1, t, { seed: 6 })]),
     };
   })());
 
@@ -240,16 +240,17 @@
   function backdrop(st) {
     // the hall behind the tunnel, faded from one to the next; the garden once they are out
     if (Quill.scouting) for (const n of ['antHall', 'antNursery', 'antQueen', 'antFlood', 'gdnSunset']) Backdrop.get(n);
-    const cr = st.cr, V = Cam.view(), out = cr.x < SH0 ? 0 : clamp((TOP + 260 - (V.y + V.h * 0.6)) / 260, 0, 1), t = reduceMotion ? 0 : G.clock, show = (name, a) => {
-      if (a <= 0) return; const b = Backdrop.get(name), camX = V.x; ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); const fy = clamp(((lakeBed(cr.x) ? LAKE : F0(cr.x)) - V.y) * (H / V.h) - 330, -70, 150);
+    const cr = st.cr, V = Cam.view(), out = cr.x < SH0 ? 0 : clamp((TOP + 260 - (V.y + V.h * 0.6)) / 260, 0, 1), yG = cr.x < SH0 ? -1 : (TOP + 8 - V.y) * H / V.h, t = reduceMotion ? 0 : G.clock, show = name => {
+      const b = Backdrop.get(name), camX = V.x; ctx.drawImage(b.sky, 0, 0, W, H); const fy = clamp(((name === 'gdnSunset' ? TOP : lakeBed(cr.x) ? LAKE : F0(cr.x)) - V.y) * (H / V.h) - 330, -70, 150);
       if (name === 'gdnSunset') { for (const q of b.clouds) if (q.cv !== Quill.none) ctx.drawImage(q.cv, ((q.x - camX * q.par) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9, q.w, q.h); }
-      b.layers.forEach((q, k) => { if (q.cv === Quill.none) return; const w = q.w, s = 1.12 + q.L.par * 0.3, up = q.L.tall || 0, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 20 - up * s, w * s + 0.6, (H + up) * s); if (b.S.live && a === 1) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 20 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); ctx.globalAlpha = 1;
+      b.layers.forEach((q, k) => { if (q.cv === Quill.none) return; const w = q.w, s = 1.12 + q.L.par * 0.3, up = q.L.tall || 0, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 20 - up * s, w * s + 0.6, (H + up) * s); if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 20 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } });
     };
-    if (out < 1) { const name = HALLS[Math.max(0, st.hall)].scene; if (st.was && st.mix < 1) show(st.was, 1); show(name, st.was ? st.mix : 1); } if (out > 0) show('gdnSunset', out); st.out = out;
+    const name = HALLS[Math.max(0, st.hall)].scene; st.out = out; // (over the turf the garden, under it the hall)
+    if (yG < H) { if (st.was && st.mix < 1) GARD.sweep(() => show(st.was), () => show(name), st.mix); else show(name); } if (yG > 0) { ctx.save(); ctx.beginPath(); ctx.rect(-20, -20, W + 40, yG + 20); ctx.clip(); show('gdnSunset'); ctx.restore(); }
   }
   function draw(st) {
     const V = Cam.view(), t = st.clock, cr = st.cr, c = st.c, see = (x, m = 160) => x > V.x - m && x < V.x + V.w + m, L = lands();
-    if (V.x + V.w > SH0 - 20) { L.back.draw(); }
+    if (V.x + V.w > SH0 - 120) { L.back.draw(); if (st.state === 'end') brim(st); }
     if (see(8200, 500) || see(7450, 700)) queen(st, t);
     // the parade walks along the back edge
     if (V.x < 6000 && V.x + V.w > 4500) for (let i = 0; i < 9; i++) { const u = (i * 158 + t * S.walk * 0.86) % 1422, x = 4640 + u, a = clamp(Math.min(u, 1422 - u) / 70, 0, 1); if (!see(x)) continue; ctx.globalAlpha = a; const y = F(x) - 11; antLive('worker', x, y, 0.92, 1, t * 11 + i, true, false, i); blitSprite(P().load(i % 6), x - 4, y - 38); ctx.globalAlpha = 1; }
@@ -270,8 +271,8 @@
     for (const q of c.insp) if (see(q.x, 260)) { const y = F(q.x) - 14, sw = Math.sin(t * 1.4 + q.x) * 16; shade(q.x, y + 13, 50, 6); blitSprite(P().seat(), q.x, y); beam(q.x + 56, y - 84, q.x + sw, S.inspR * 0.86, F(q.x), q.sus, 0.75); antLive('soldier', q.x - 6, y - 30, 1.1, 1, 0, false); lampAt(q.x + 56, y - 84, t); mark(q.x, y - 156, q.sus); }
     for (const s of c.shafts) if (see(s.x, 160)) {
       const top = roof(s.x), y = F(s.x), on = marching(st, s), warn = marchSoon(st, s), k = raw();
-      if (warn || on) { k.lineCap = 'round'; for (const [d, w, al] of [[0, 3, 0.95], [5, 1.4, 0.6]]) { k.strokeStyle = 'rgba(244,120,72,' + al * (0.55 + 0.4 * Math.sin(t * 14)) + ')'; k.lineWidth = w; k.beginPath(); k.ellipse(s.x, y + 4, S.shaftR - d, 13 - d * 0.5, 0, 0, 6.3); k.stroke(); } if (warn) { if (st.tromp !== s || t - (st.trompT || 0) > 1.6) { st.tromp = s; st.trompT = t; Sfx.play('antheistDrum'); } text('TROMP TROMP', s.x, top + 50 + Math.abs(Math.sin(t * 12)) * -6, 24, '#ffcf8a', 'center'); FX.dust(s.x + Math.sin(t * 40) * 40, top + 14, 0, 1); } }
-      if (on) { const u = ((t + s.ph) % s.per) / s.dur; for (let i = 0; i < 6; i++) { const v = u * 6.4 - i * 0.8; if (v < 0 || v > 2) continue; const yy = v < 1 ? top - 90 + (y - top + 82) * v * v : y - 8, xx = v < 1 ? s.x + (i & 1 ? 16 : -16) : s.x + (i & 1 ? 1 : -1) * (v - 1) * 54; ctx.globalAlpha = clamp(Math.min((2 - v) * 3, v * 5), 0, 1); ctx.save(); ctx.translate(xx, yy); if (v < 1) ctx.rotate(Math.PI / 2); antLive('soldier', 0, 0, 0.72, i & 1 || v < 1 ? 1 : -1, t * 18 + i, true); ctx.restore(); ctx.globalAlpha = 1; } } mark(s.x, top + 96, s.sus);
+      if (warn || on) { k.lineCap = 'round'; for (const [d, w, al] of [[0, 3, 0.95], [5, 1.4, 0.6]]) { k.strokeStyle = 'rgba(244,120,72,' + al * (0.55 + 0.4 * Math.sin(t * 14)) + ')'; k.lineWidth = w; k.beginPath(); k.ellipse(s.x, y + 4, S.shaftR - d, 13 - d * 0.5, 0, 0, 6.3); k.stroke(); } if (warn) { if (st.tromp !== s || t - (st.trompT || 0) > 1.6) { st.tromp = s; st.trompT = t; Sfx.play('antheistDrum'); } text('TROMP TROMP', s.x, Math.max(top + 50, V.y + 92 * V.h / H) + Math.abs(Math.sin(t * 12)) * -6, 24, '#ffcf8a', 'center'); FX.dust(s.x + Math.sin(t * 40) * 40, top + 14, 0, 1); } }
+      if (on) { const u = ((t + s.ph) % s.per) / s.dur; for (let i = 0; i < 6; i++) { const v = u * 6.4 - i * 0.8; if (v < 0 || v > 2) continue; const yy = v < 1 ? top - 90 + (y - top + 82) * v * v : y - 8, xx = v < 1 ? s.x + (i & 1 ? 16 : -16) : s.x + (i & 1 ? 1 : -1) * (v - 1) * 54; ctx.globalAlpha = clamp(Math.min((2 - v) * 3, v * 5), 0, 1); ctx.save(); ctx.translate(xx, yy); if (v < 1) ctx.rotate(Math.PI / 2); antLive('soldier', 0, 0, 0.72, i & 1 || v < 1 ? 1 : -1, t * 18 + i, true); ctx.restore(); ctx.globalAlpha = 1; } } mark(s.x, Math.max(top + 96, V.y + 138 * V.h / H), s.sus);
     }
     // lantern guards on the roof
     for (const q of c.ants) if (see(q.x, 240)) { const y = roof(q.x) + 5, lx = q.x + q.face * 56, ly = y + 66, sw = Math.sin(q.t * 4) * 3, f = q.fool > 0; if (!f) beam(lx + sw, ly + 4, q.x + q.face * S.ahead, S.light * (st.gold ? 0.62 : 1), F(q.x + q.face * S.ahead), q.sus); thread([q.x + q.face * 54, y + 32, lx + sw, ly - 18], 1.6, '#c8a878'); lampAt(lx + sw, ly, t, f); antLive('soldier', q.x, y, 1.08, q.face, q.t * 9, q.pause <= 0 && !(q.sus > 0.05), true); if (f && q.fool < S.foolT - 1.3) { ctx.globalAlpha = clamp(Math.min(q.fool, S.foolT - 1.3 - q.fool) * 3, 0, 1); text('la la la', q.x, y + 112 + Math.sin(t * 5) * 3, 22, '#e4f4cc', 'center'); ctx.globalAlpha = 1; } mark(q.x + q.face * 6, y + 114, q.sus); }
@@ -294,7 +295,7 @@
     if (q.k === 'R') { if (q.off) return; put(P().root(q.i % 3, sceneAt(q.x)), q.x, gy + 4, 1, Math.atan(slope(q.x))); }
     else if (q.k === 'G') { // somebody lives down there
       const m = (q.x + q.x1) / 2, y = F0(m) + 58, b = (t + q.i) % 3.4 < 0.14 ? 0.1 : 1, look = clamp((st.cr.x - m) / 160, -1, 1) * 3.4; for (const s of [-1, 1]) { c.fillStyle = '#e8d49a'; c.beginPath(); c.ellipse(m + s * 13, y, 8, 9 * b, 0, 0, 6.3); c.fill(); if (b === 1) { c.fillStyle = '#1a0f1c'; c.beginPath(); c.arc(m + s * 13 + look, y - 1, 4.2, 0, 6.3); c.fill(); c.fillStyle = '#fff6e0'; c.beginPath(); c.arc(m + s * 13 + look + 1.4, y - 2.6, 1.3, 0, 6.3); c.fill(); c.strokeStyle = '#0c0a10'; c.lineWidth = 3; c.beginPath(); c.moveTo(m + s * 5, y - 7 + s * 1.5); c.quadraticCurveTo(m + s * 13, y - 12, m + s * 22, y - 6); c.stroke(); } }
-      if (st.water && zoneAt(q.x) !== 'queen') { const Y = x => y + 34 + Math.sin(x * 0.07 + t * 5) * 4; c.save(); c.globalAlpha = 0.86; const g = c.createLinearGradient(0, y + 26, 0, y + 200); g.addColorStop(0, k.mid); g.addColorStop(1, k.deep); c.fillStyle = g; c.beginPath(); c.moveTo(q.x + 14, y + 240); for (let x = q.x + 14; x <= q.x1 - 14; x += 8) c.lineTo(x, Y(x)); c.lineTo(q.x1 - 14, y + 240); c.fill(); c.restore(); for (let x = q.x + 24; x < q.x1 - 16; x += 22) QWater.foam(x + Math.sin(t * 3 + x) * 4, Y(x), 8 + (x % 5), Math.round(x) % 6, k, 0.95, t + x); }
+      if (st.water && zoneAt(q.x) !== 'queen') { const Y = x => y + 34 + Math.sin(x * 0.07 + t * 5) * 4; c.save(); c.globalAlpha = 0.86; const g = c.createLinearGradient(0, y + 26, 0, y + 200); g.addColorStop(0, k.mid); g.addColorStop(1, k.deep); c.fillStyle = g; const l = ANTQ.holeSide(q.x, 1, 3.5), r = ANTQ.holeSide(q.x1, -1, 3.5), y0 = F0(m); c.beginPath(); for (let x = l; x < r; x += 8) c.lineTo(x, Y(x)); c.lineTo(r, Y(r)); for (let i = 4; i < 11; i += 0.5) c.lineTo(ANTQ.holeSide(q.x1, -1, i), y0 + i * 26); for (let i = 10.5; i >= 4; i -= 0.5) c.lineTo(ANTQ.holeSide(q.x, 1, i), y0 + i * 26); c.fill(); c.restore(); for (let x = l + 9; x < r - 4; x += 22) QWater.foam(x + Math.sin(t * 3 + x) * 4, Y(x), 8 + (x % 5), Math.round(x) % 6, k, 0.95, t + x); }
     }
     else if (q.k === 'H') { const u = q.sw === undefined ? 0 : Math.max(0, 1 - (t - q.sw)) * Math.sin((t - q.sw) * 13) * 0.16; ctx.save(); ctx.translate(q.x, gy - 78 - 430); ctx.rotate(u + Math.sin(t * 1.5 + q.i) * 0.012); ctx.translate(0, 430); blitSprite(P().hang(q.i % 3), 0, 0); ctx.restore(); }
     else if (q.k === 'B') { // a pond skater, legs wide on the water
@@ -307,10 +308,14 @@
     if (!r && st.cr.x > 6600) { const m = queenAt(st), k = st.gold ? 0.62 : 1; beam(hx + 26, hy + 4, m, S.queenR * k, F(m), st.queen ? st.queen.sus : 0, 1.05, 10); if (st.queen) mark(hx, hy - 150, st.queen.sus); Lumen.lamp(hx, hy, 260, '#ffe2a0', 0.7); }
     if (!r) text('z', x - 40 + Math.sin(t) * 8, y - 290 - (t * 16) % 40, 40, '#f0f0e4', 'center');
   }
+  const brimAt = e => x => TOP + 20 + Math.sin(x * 0.05 + e * 5) * 4;
+  function brim(st) { // the chimney is full of water when it is over
+    const c = raw(), k = ANTQ.K, Y = brimAt(st.endT), g = c.createLinearGradient(0, TOP + 10, 0, TOP + 260); g.addColorStop(0, k.mid); g.addColorStop(1, k.deep); c.fillStyle = g; c.beginPath(); for (let x = SH0 - 12; x <= SH1 + 12; x += 12) c.lineTo(x, Y(x)); c.lineTo(SH1 + 12, TOP + 700); c.lineTo(SH0 - 12, TOP + 700); c.closePath(); c.fill();
+  }
   function royal(st) { // the end: she comes up out of her hill, and the baby is home
-    const e = st.endT, u = clamp((e - 0.5) / 0.7, 0, 1), up = Math.sin(Math.min(1, u) * Math.PI * 0.5) * 1.05, hx = (SH0 + SH1) / 2, hy = TOP + 120 - up * 210 + Math.sin(e * 3) * 4, c = raw(), k = ANTQ.K, Y = x => TOP + 20 + Math.sin(x * 0.05 + e * 5) * 4;
+    const e = st.endT, u = clamp((e - 0.5) / 0.7, 0, 1), up = Math.sin(Math.min(1, u) * Math.PI * 0.5) * 1.05, hx = (SH0 + SH1) / 2, hy = TOP + 120 - up * 210 + Math.sin(e * 3) * 4, c = raw(), k = ANTQ.K, Y = brimAt(e);
     ctx.save(); c.beginPath(); c.moveTo(SH0 + 6, TOP - 700); for (let x = SH0 + 6; x <= SH1 - 6; x += 12) c.lineTo(x, x === SH0 + 6 ? TOP - 700 : Y(x)); c.lineTo(SH1 - 6, TOP - 700); c.closePath(); c.save(); c.clip(); ctx.translate(hx, hy); if (e > 0.4) { blitSprite(ANTQ.bust(), 0, 34); blitSprite(ANTQ.queenHead(), 0, 0); ANTQ.face('happy', 0.5, e); } c.restore(); ctx.restore();
-    c.fillStyle = k.mid; c.beginPath(); for (let x = SH0 + 3; x <= SH1 - 3; x += 12) c.lineTo(x, Y(x)); c.lineTo(SH1 - 3, TOP + 70); c.lineTo(SH0 + 3, TOP + 70); c.closePath(); c.fill(); for (let i = 0; i < 13; i++) { const x = SH0 + 18 + i * 25.4; QWater.foam(x, Y(x) + 2, 14 + (i % 3) * 4, i, k, 1, Math.sin(e * 3 + i) * 0.4); }
+    for (let i = 0; i < 13; i++) { const x = SH0 + 18 + i * 25.4; QWater.foam(x, Y(x) + 2, 14 + (i % 3) * 4, i, k, 1, Math.sin(e * 3 + i) * 0.4); }
     if (e > 2) for (let i = 0; i < 5; i++) { const v = ((e - 2) * 0.6 + i * 0.2) % 1; ctx.globalAlpha = Math.min(1, (1 - v) * 1.6); put(P().heart(), hx + 74 + Math.sin(i * 2.4 + v * 4) * 40, hy - 70 - v * 90, 0.62 + i * 0.07, Math.sin(v * 5 + i) * 0.2); ctx.globalAlpha = 1; }
     for (const [dx, d] of [[255, 1.9], [345, 2.2], [430, 2.4]]) if (e > d) { const q = clamp((e - d) * 2.4, 0, 1), x = st.cr.x + dx * 0.9 + (1 - q) * 160; antLive('worker', x, F(x) + 4 - Math.abs(Math.sin(e * 7 + dx)) * (q >= 1 ? 12 : 0), 0.85, -1, e * 14, q < 1, false, Math.round(dx / 90)); }
   }
@@ -318,7 +323,7 @@
   function crumb(st, t) {
     const cr = st.cr, sled = (st.zone === 'slide' || st.zone === 'lake' || st.up) && st.state !== 'end' && !(st.grab), foot = !sled, sh = cr.shake > 0 ? Math.sin(t * 70) * 3 : 0, cx = cr.x + sh, hid = foot && cr.frozen[0] && cr.frozen[1], fall = st.fall;
     const he = (id, x, y, o) => { const ph = Object.assign({}, G.players[id], { x: x - PW / 2, y: y - PH, sx: 1, sy: 1, stun: 0, grounded: true, alive: true, face: 1, vy: 0 }, o); ctx.save(); ctx.translate(x, y); ctx.scale(1.22, 1.22); ctx.translate(-x, -y); drawPlayer(ph); ctx.restore(); };
-    if ((!st.up || st.state === 'end') && !lakeBed(cr.x)) shade(cx, ground(st, cr.x) + 9, 78, 9, cr.tilt, 0.4);
+    if ((!st.up || st.state === 'end') && !lakeBed(cr.x)) { const h = st.c.things.find(q => q.k === 'G' && q.x < cx + 84 && q.x1 > cx - 84); if (h) { ctx.save(); ctx.beginPath(); ctx.rect(cx - 200, cr.y - 300, 400, 900); ctx.rect(h.x + 4, cr.y - 300, h.x1 - h.x - 8, 900); ctx.clip('evenodd'); } shade(cx, ground(st, cr.x) + 9, 78, 9, cr.air ? Math.atan(slope(cr.x)) : cr.tilt, 0.4); if (h) ctx.restore(); } // (no shadow in the air over a hole)
     if (fall) thread([cx, cr.y - 60, cx, roof(cr.x)], 1.6, '#f0ead8');
     const cy = cr.y - 26 - cr.carry - (foot ? Math.abs(Math.sin(cx * 0.045)) * 3 * (Math.abs(cr.vx) > 30 ? 1 : 0) : 0), lift = [0, 1].map(id => (foot && !hid ? (st.clock - cr.hopT[id] < 0.25 ? -7 : cr.frozen[id] ? 12 : 0) : 0));
     if (st.state === 'end') for (const id of [0, 1]) { const x = cx + (id ? 108 : -108); he(id, x, F(x) + 8 - Math.abs(Math.sin(st.endT * 6 + id)) * 14, { pose: 'cheer', vx: 0, mood: 'happy', face: id ? -1 : 1 }); }

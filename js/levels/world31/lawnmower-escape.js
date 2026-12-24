@@ -75,7 +75,7 @@
     if (!st.waiting) { st.clock += dt; st.t += dt; }
     const at = st.state === 'fling' || st.state === 'end' ? DASH : st.sk && !st.sk.eaten ? st.sk.x : st.state === 'go' ? lead(st) : 0;
     for (let i = PARTS.length - 1; i >= 0; i--) if (at >= PARTS[i].x) { if (i > st.part && !(i === 4 && st.state === 'skate')) { st.was = st.part < 0 ? null : PARTS[st.part].scene; st.part = i; st.mix = 0; st.since = 0; st.gold = false; HUD.chapter(PARTS[i].title, PARTS[i].sub); } break; }
-    st.mix = Math.min(1, st.mix + dt * 0.8);
+    st.mix = Math.min(1, st.mix + dt * 0.6);
     if (!st.waiting) {
       if (st.state === 'go') { for (const h of st.h) walk(st, h, dt, live); if (live) things(st, dt); if (live) mower(st, dt); } else if (st.state === 'wake') wake(st, dt); else if (st.state === 'skate') skate(st, dt, live); else if (st.state === 'crash') crash(st, dt); else if (st.state === 'under') under(st, dt, live); else if (st.state === 'fling') fling(st, dt); else finale(st, dt);
       if (live) take(st);
@@ -167,7 +167,7 @@
     const p = st.h[0], tip = free(p) && !p.air && Math.abs(p.x - (ROCK - 322)) < 36 && p.y > F(p.x) - 20; sp.on = tip && (sp.b > 0.94 || sp.off === st.clock) ? sp.on + dt : 0;
     if (tip && sp.on > 0 && (sp.off === st.clock || sp.on > 1)) { if (sp.off !== st.clock) { sp.off = st.clock; sp.from = 1; Sfx.play('mowBoing'); b.hold = 0; b.at = null; sp.b = sp.was = 0; } sp.on = 0; send(p, ROCK - 20, rockTop(ROCK - 20), 0.85, 190); Sfx.play('mowWhee', 0); K.pop(st, p.x, p.y - 120, 'BOING!', '#c8ff9a', 34); FX.leaves(ROCK - 300, F(ROCK - 300) - 20, 9); }
     if (!rock.done && st.kite && st.h.every(h => h.x > ROCK + 40)) { rock.done = st.clock; st.since = 0; st.gold = false; }
-    if (st.part === 2) JETS.forEach((x, i) => { const a = jetAt(st, i); if (a > 0.06) { for (const h of st.h) if (free(h) && !h.fl && Math.abs(h.x - x) < 36) { trip(st, h, -270, 'SPLASH!', 'wet'); FX.splash(h.x, h.y, 1); Sfx.play('mowSplash'); } if (((st.clock * 14) | 0) !== (((st.clock - dt) * 14) | 0) && Cam.see(x, F(x), 100)) FX.splash(x, F(x), 0.25); } if (a > 0 && a < dt * 1.5 && Cam.see(x, F(x), 200)) Sfx.play('mowJet'); });
+    if (st.part === 2) JETS.forEach((x, i) => { const a = jetAt(st, i); if (a > 0.06) { for (const h of st.h) if (free(h) && !h.fl && Math.abs(h.x - x) < 36) { trip(st, h, -270, 'SPLASH!', 'wet'); GQ.splash(h.x, h.y, 1); Sfx.play('mowSplash'); } if (((st.clock * 14) | 0) !== (((st.clock - dt) * 14) | 0) && Cam.see(x, F(x), 100)) GQ.splash(x, F(x), 0.25); } if (a > 0 && a < dt * 1.5 && Cam.see(x, F(x), 200)) Sfx.play('mowJet'); });
     if (st.m.mode === 'stall') STEAM.forEach((d, i) => { const a = steamAt(st, i), x = STOP - d; if (a > 0.06) for (const h of st.h) if (free(h) && Math.abs(h.x - x) < 30 && over(st, h)) { trip(st, h, -230, 'HOT!', 'hot'); Sfx.play('mowSteam'); } if (a > 0 && a < dt * 1.5) Sfx.play('mowSteam'); });
     for (const q of st.c.bees) q.y = q.y0 + Math.sin(st.clock * 1.7 + q.i * 2) * 46;
     if (!st.sk && st.h.some(h => h.in) && st.m.x > SKATE - 170) { st.h.forEach(h => { h.fly = null; h.in = true; h.inv = 1; }); ride0(st); }
@@ -211,7 +211,7 @@
   }
 
   /* ---------- the roller skate ---------- */
-  function ride0(st) { st.sk = { x: SKATE, y: L(SKATE), vx: 120, vy: 0, air: false, turn: 0, rot: 0, bump: 0, crunch: 0 }; to(st, 'skate'); Sfx.play('mowGo'); K.pop(st, SKATE, L(SKATE) - 270, 'GO GO GO!', '#ffe07a', 38); }
+  function ride0(st) { st.sk = { x: SKATE, y: L(SKATE), vx: 120, vy: 0, air: false, turn: 0, rot: 0, bump: 0, crunch: 0 }; to(st, 'skate'); Sfx.play('mowGo'); K.pop(st, SKATE + 290, L(SKATE) - 200, 'GO GO GO!', '#ffe07a', 38); }
   const seat = (sk, id) => { const c = Math.cos(sk.rot), s = Math.sin(sk.rot), X = id ? -64 : 62, Y = id ? -228 : -112; return [sk.x + X * c - Y * s, sk.y + X * s + Y * c]; };
   function skate(st, dt, live) {
     const sk = st.sk, m = st.m; sk.bump = Math.max(0, sk.bump - dt); sk.crunch = Math.max(0, sk.crunch - dt); m.t += dt;
@@ -308,17 +308,17 @@
       Slope.make({ f: L, to: HILL, look: 'meadow', id: 'mw1', depth: 340, deco: dc('#6fbf50', '#5aae48', '#f2ead6') }),
       Slope.make({ f: L, from: HILL, to: SPRAY, look: { base: 'meadow', grass: '#93d852', grass2: '#4a9a3c' }, id: 'mw2', depth: 340, deco: dc('#84cc50', '#62b048', '#e8c860') }),
       Slope.make({ f: low, from: SPRAY, to: W1 + 40, look: { base: 'meadow', grass: '#6cc45a', grass2: '#2a7a4a' }, id: 'mw3', depth: 340, deco: dc('#5ab25a', '#4aa05a', '#d8dcea') }),
-      Slope.make({ f: F, x0: W1 - 5, to: CRASH - 60, look: { base: 'meadow', stone: '#c4b6a4', grass: '#a2b45a', grass2: '#66783c' }, id: 'mw4', depth: 420, deco: dc('#94ac50', '#7f9c48', null) }),
+      GQ.banked({ f: F, x0: W1 - 5, to: CRASH - 60, look: { base: 'meadow', stone: '#c4b6a4', grass: '#a2b45a', grass2: '#66783c' }, id: 'mw4', depth: 420, deco: dc('#94ac50', '#7f9c48', null) }, [(c, t) => GQ.bank(c, W1, WT + 6, 1010, -1, t, { seed: 4, out: 12 })]),
       Slope.make({ f: F, from: CRASH - 60, to: DASH, look: { base: 'meadow', grass: '#66a848', grass2: '#2f6a3a' }, id: 'mw5', depth: 400, deco: dc('#5a9c44', '#4a8a40', null) }),
       Slope.make({ f: F, from: DASH, x1: POOL - 12, look: { base: 'meadow', grass: '#7fd45a', grass2: '#3a9a4a' }, id: 'mw6', depth: 420, deco: dc('#70c850', '#56b04c', '#f2ead6') }),
     ]);
   }
   function backdrop(st) {
     const V = Cam.view(), t = reduceMotion ? 0 : G.clock, fy = clamp((L(V.x + V.w / 2) - V.y) * (H / V.h) - 410, -60, 110);
-    const show = (name, a) => { if (a <= 0) return; const b = Backdrop.get(name), camX = V.x; ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * 4) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9, q.w, q.h);
-      b.layers.forEach((q, k) => { const w = q.w, s = 1.06 + q.L.par * 0.2, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 14, w * s + 0.6, H * s); if (b.S.live && a === 1) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 14 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); ctx.globalAlpha = 1; };
+    const show = name => { const b = Backdrop.get(name), camX = V.x; ctx.drawImage(b.sky, 0, 0, W, H); for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * 4) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9, q.w, q.h);
+      b.layers.forEach((q, k) => { const w = q.w, s = 1.06 + q.L.par * 0.2, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 14, w * s + 0.6, H * s); if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 14 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); };
     if (Quill.scouting) for (const q of PARTS) Backdrop.get(q.scene); // (the painters do the later views in time)
-    const name = PARTS[Math.max(0, st.part)].scene; if (st.was && st.mix < 1) show(st.was, 1); show(name, st.was ? st.mix : 1);
+    const name = PARTS[Math.max(0, st.part)].scene; if (st.was && st.mix < 1) GARD.sweep(() => show(st.was), () => show(name), st.mix); else show(name);
   }
   // blades of a wall of grass: they lean over when Bo pulls, and fall one by one
   function clump(st, q, t) {
@@ -335,7 +335,7 @@
     const y = F(q.x) + 4, x = q.x + 26, sq = q.bend, since = t - q.hit, j = since < 0.2 ? Math.sin(since * 70) * 3 : 0, ty = WT + 62, c = raw();
     if (!q.done) {
       MOWQ.hose(c, [x + j, y + 5, x + j, y - 60, x + j, y - 118, x + 6, ty + 30, x + 30, ty + 6, W0 - 30, ty, W0 + 6, ty], 38);
-      if (sq > 0.05) { const w = 24 + sq * 22 + Math.sin(t * 20) * 2, B = Quill.path(g => g.ellipse(x + j, y - 122, w, 46, 0, 0, 6.3)); Quill.fill(c, B, '#5f9068'); Quill.ink(c, B, 3, '#1c3428', { seed: 3 }); Quill.lines(c, [[x - w * 0.6, y - 150, x - w * 0.8, y - 122, x - w * 0.55, y - 94], [x - w * 0.34, y - 156, x - w * 0.46, y - 122, x - w * 0.3, y - 88]], 2, 'rgba(24,46,38,0.7)', { smooth: true }); Quill.lines(c, [[x + w * 0.44, y - 150, x + w * 0.6, y - 130, x + w * 0.56, y - 108]], 6, 'rgba(238,246,214,0.75)', { smooth: true, a: 0.4, b: 0.4 }); }
+      if (sq > 0.05) { MOWQ.bulge(c, x + j, y - 76, 42, 44 + sq * 46 + Math.sin(t * 20) * 3, 38); }
       const cut = 1 - q.hp / q.max; if (cut > 0) { const S = Quill.path(g => g.ellipse(x - 14, y - 38, 7 + 13 * cut, 5, 0, 0, 6.3)); Quill.fill(c, S, '#14282a'); Quill.ink(c, S, 2, '#0f1f1c', {}); for (let i = 0; i < 6; i++) { const u = (t * 2.6 + i / 6) % 1; QWater.foam(x - 24 - u * 78 * cut, y - 38 - Math.sin(u * 3) * 34 + u * 34, 4 + 6 * u, i, MOWQ.K, 1 - u, i); } }
     } else {
       MOWQ.hose(c, [x - 2, y + 6, x + 4, y - 4, x + 18, y - 13, JET, y - 22], 38); put(Q.nozzle(), JET + 2, y - 26); const sw = Math.sin(t * 3) * 14; MOWQ.hose(c, [W0 + 6, ty, W0 - 30, ty + 1, x + 52, ty + 12, x + 38 + sw * 0.4, ty + 44, x + 32 + sw, ty + 96], 38); put(Q.nozzle(), x + 32 + sw, ty + 98, 1, 3.14 + sw * 0.01);
@@ -377,6 +377,7 @@
       for (let i = 0; i < 9; i++) { const u = (t * 0.55 + i / 9) % 1, y = WL - u * 480, a = t * 3 + i * 2.1; ctx.globalAlpha = Math.min(1, Math.sin(u * Math.PI) * 1.8); put(Q.petal(i), x + Math.sin(a) * (44 + u * 34), y - 14, 0.7 + 0.2 * Math.cos(a), a); } ctx.globalAlpha = 1; }
   }
   function wall(st, V) {
+    if (st.c.bricks[9].off && V.x < W1 + 20 && V.x + V.w > W1 - 60) put(Q.teeth(), W1, WT + 20); // (what is left of it in the earth behind it)
     for (const q of st.c.bricks) { if (q.off || q.x > V.x + V.w + 40 || q.x + 256 < V.x - 40) continue; const n = NOTCH.filter(w => w[1] > q.x && w[0] < q.x + 256); ctx.save(); if (n.length) { ctx.beginPath(); ctx.rect(q.x - 30, WT - 80, 320, 460); for (const w of n) MOWQ.jag(w[1] - w[0]).forEach(([x, y], i) => (i ? ctx.lineTo(w[0] + x, WT + y) : ctx.moveTo(w[0] + x, WT + y))); ctx.clip('evenodd'); } blitSprite(MOWA.bricks(q.i), q.x, WT + 20); ctx.restore(); }
     for (const w of NOTCH) if (w[1] > V.x - 40 && w[0] < V.x + V.w + 40 && !st.c.bricks.some(q => q.off && q.x + 256 > w[0] && q.x < w[1])) put(Q.notch(w[1] - w[0]), w[0], WT);
   }
@@ -449,7 +450,7 @@
     const y = F(x), on = S.jetT - S.jetOn, warn = a > -0.6 && a <= 0 ? (a + 0.6) / 0.6 : 0; if (a <= 0) { put(Q.puddle(), x, y + 5); const L2 = []; for (const k of [0, 1, 2]) { const u = (t * (0.7 + warn) + k / 3) % 1, w = 10 + u * 30; if (u < 0.85) L2.push([x - w, y + 5, x - w * 0.7, y + 5 - w * 0.12, x, y + 5 - w * 0.17, x + w * 0.7, y + 5 - w * 0.12, x + w, y + 5, x + w * 0.7, y + 5 + w * 0.1, x, y + 5 + w * 0.14, x - w * 0.7, y + 5 + w * 0.1, x - w, y + 5]); } lines(L2, 1.6 + warn, `rgba(250,248,236,${0.55 + 0.45 * warn})`, { a: 0, b: 0 }); for (let k = 0; k < 7 * warn; k++) { const u = (t * 2.4 + k / 7) % 1; put(P().dew(), x + Math.sin(k * 5) * 30, y - 330 * (1 - u), 0.4); } if (a < -0.24) return; }
     const tx = TAPS[TAP(i)], sd = x > tx ? 1 : -1, x0 = tx + 46 * sd, y0 = F(tx) - 104, x1 = x, y1 = y + 4, h = 420, N = 22, P2 = [], at0 = u => [x0 + (x1 - x0) * (0.25 * u + 0.75 * u * u * (3 - 2 * u)), y0 + (y1 - y0) * u - 4 * h * u * (1 - u)]; let len = 0; for (let k = 0; k <= N; k++) { const p = at0(k / N); if (k) len += Math.hypot(p[0] - P2[k - 1][0], p[1] - P2[k - 1][1]); P2.push([p[0], p[1], len]); }
     const at = (s, off) => { let k = 1; while (k < N && P2[k][2] < s) k++; const A = P2[k - 1], B = P2[k], f = clamp((s - A[2]) / (B[2] - A[2] || 1), 0, 1.2), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1; return [A[0] + dx * f - dy / l * off, A[1] + dy * f + dx / l * off]; }, s1 = len * clamp((a + 0.24) / 0.32, 0, 1), s0 = len * (a > on - 0.2 ? clamp(1 - (on - a) / 0.2, 0, 1) : 0);
-    put(Q.puddle(), x, y + 5, 1.2); if (s1 - s0 > 20) QWater.stream(at, s => 9 + 11 * Math.pow(s / len, 1.5) + Math.sin(s * 0.03 - t * 9) * 1.2, s0, s1, t * 1.5, MOWQ.K, {}); const D = []; for (let k = 0; k < 16; k++) { const v = (t * 1.3 + k / 16) % 1, s = len * v; if (s < s0 || s > s1) continue; const p = at(s, (k % 2 ? 1 : -1) * (14 + 26 * v)); D.push([p[0], p[1], p[0] + (x1 - x0) * 0.012, p[1] + (v > 0.5 ? 13 : -9)]); } lines(D, 4, '#33525a', { a: 0.5, b: 0 }); lines(D, 2.2, '#eef3ea', { a: 0.5, b: 0 });
+    put(Q.puddle(), x, y + 5, 1.2); if (s1 - s0 > 20) MOWQ.gush(at, s => 9 + 11 * Math.pow(clamp(s / len, 0, 1), 1.5) + Math.sin(s * 0.03 - t * 9) * 1.2, s0, s1, len, t * 1.5); const D = []; for (let k = 0; k < 16; k++) { const v = (t * 1.3 + k / 16) % 1, s = len * v; if (s < s0 || s > s1) continue; const p = at(s, (k % 2 ? 1 : -1) * (14 + 26 * v)); D.push([p[0], p[1], p[0] + (x1 - x0) * 0.012, p[1] + (v > 0.5 ? 13 : -9)]); } lines(D, 4, '#33525a', { a: 0.5, b: 0 }); lines(D, 2.2, '#eef3ea', { a: 0.5, b: 0 });
     if (a > 0.06 && a < on) for (let k = 0; k < 9; k++) { const v = (t * 1.9 + k / 9) % 1, q = k / 8 - 0.5; QWater.foam(x + q * 44 * (1 + v * 1.7), y + 3 - Math.sin(v * 3.1) * (14 + k % 3 * 10), 7 + 10 * Math.sin(v * 3.1), k, MOWQ.K, Math.min(1, (1 - v) * 3), k + v); } Lumen.lamp(x, y - 60, 130, '#e8f4ee', 0.3);
   }
   function vent(x, y, a, t) { // a slot in its back that blows steam: it glows and mutters first

@@ -7,12 +7,22 @@
      gdnHedge    under the great hedge                      gdnSunset  sunflowers and gnomes, the sun going down
      mowHill     the dandelion hill                         mowTerrace the terrace with its pots after a shower
      mowPool     deck chairs by the pond
-   GARD.border(c, w, R, p, f, o)  plants a bed along the line f: clumps of one flower each, as a gardener would, leaves between them */
+   GARD.border(c, w, R, p, f, o)  plants a bed along the line f: clumps of one flower each, as a gardener would, leaves between them
+   GARD.sweep(from, to, u)        one view in the place of another, u 0..1: the next one comes in from the right, side by side with the
+                                  old one, never through it */
 'use strict';
 
 WORLDS[30].kits = ['backdrops/world1-drawn.js']; // (the painters in the background need DrawnKit too)
 
 const GARD = {
+  // only the strip where the two meet is painted twice: there the old view, on a sheet of its own, thins out sideways
+  _veil: null, _pen: null, sweep(from, to, u) {
+    if (u <= 0) return from(); if (u >= 1) return to(); const S = 300, HH = canvas.height / canvas.width * W, k = canvas.width / W, snap = x => Math.round(x * k) / k, x0 = snap(W - u * (W + S)), x1 = snap(x0 + S), side = (a, b, fn) => { a = Math.max(-20, a); b = Math.min(W + 20, b); if (b <= a) return; ctx.save(); ctx.beginPath(); ctx.rect(a, -20, b - a, HH + 40); ctx.clip(); fn(); ctx.restore(); };
+    side(-20, x0 + 6, from); side(x0 + 3, W + 20, to); // (a little over each other: no hairline where they meet)
+    const w = Math.round((x1 - x0) * k), h = Math.ceil(HH * k); let v = this._veil; if (!v) v = this._veil = document.createElement('canvas'); if (v.width !== w || v.height !== h) { v.width = w; v.height = h; this._pen = Pictures.tend(v.getContext('2d')); }
+    const g = this._pen, was = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.setTransform(k, 0, 0, k, -x0 * k, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = was.imageSmoothingQuality; g.save(); ctx = g; try { from(); } finally { ctx = was; g.restore(); }
+    const l = g.createLinearGradient(0, 0, w, 0); for (let i = 0; i <= 8; i++) { const q = i / 8; l.addColorStop(q, `rgba(0,0,0,${1 - q * q * (3 - 2 * q)})`); } g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; g.fillStyle = l; g.fillRect(0, 0, w, h); ctx.drawImage(v, x0, 0, w / k, h / k);
+  },
   // o: { set: [[kind, how many in a clump, [lowest, highest], [colours], stem?]...], every: px between clumps, leaf: [...], fill: [height of the grass between], rows, seed }
   border(c, w, R, p, f, o) {
     const L = [], S = o.set, n = Math.max(1, Math.round(w / o.every)), q0 = R.int(0, 9); for (let i = 0; i < n; i++) {
@@ -86,6 +96,7 @@ const GARD = {
   // butterflies: two pairs of wings that really fold
   flutter(t, n, par, y0, y1, cols = this.WINGS, s = 1) { for (let i = 0; i < n; i++) { const x = ((i * 287 + t * (16 + i * 5) + Math.sin(t * 0.8 + i) * 40 - (G.camX || 0) * par) % 1120 + 1120) % 1120 - 70, y = y0 + (i * 97) % (y1 - y0) + Math.sin(t * 1.5 + i * 2) * 30, col = cols[i % cols.length], sp = this.wing(col), f = Math.abs(Math.sin(t * 9 + i)) * 0.86 + 0.14; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 1.2 + i) * 0.3); ctx.scale(s, s); for (const d of [-1, 1]) { ctx.save(); ctx.scale(d * f, 1); blitSprite(sp, 0, 0); ctx.restore(); } const r = Quill.raw(ctx); r.fillStyle = '#3a2c26'; r.beginPath(); r.ellipse(0, 1, 1.3, 7, 0, 0, 6.3); r.fill(); ctx.restore(); } },
 };
+KEPT.push(() => { if (GARD._veil) { Pictures.free(GARD._veil); GARD._veil = null; } });
 
 (() => {
   const K = DrawnKit, B = GARD, sky = (stops, o) => (c, w, h) => K.pure(() => QB.sky(c, w, h, stops, o))(), DAY = { lite: '#fffaec', mid: '#e6e5d9', dark: '#aeb9b8' };
