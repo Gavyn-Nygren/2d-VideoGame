@@ -143,7 +143,7 @@
 
     Backdrop.scene('w34gold', {
       sky: SeaPen.sky([[0, '#5a8aa2'], [0.28, '#9dbab4'], [0.46, '#e2d8ae'], [0.58, '#f2cf92'], [1, '#e9c48f']], { sun: [700, 316, 34, '#fbe3a4'], seed: 34 }),
-      clouds: { n: 7, y: [60, 210], w: [140, 330], speed: 8, par: 0.04, pal: { lite: '#fff3d8', mid: '#ecd2b0', dark: '#a698a0' } },
+      clouds: { paint: NordPen.cloud, n: 7, y: [60, 210], w: [140, 330], speed: 8, par: 0.04, pal: { lite: '#fff3d8', mid: '#ecd2b0', dark: '#a698a0' } },
       layers: [
         { par: 0.04, w: 1.5, paint: at(0.46, (c, w, h) => { QB.range(c, w, h, { base: 340, amp: 176, n: 7, col: '#8f9fa6', lite: '#f0d9b0', dark: '#6f8190', haze: '#ecd6ac', snow: '#fbf1de', snowTo: 0.5, seed: 9 }); SeaPen.far(c, w, h, 334, P.gold, 3, [w * 0.48, '#fff2c8', 56]); }) },
         { par: 0.11, w: 1.8, paint: at(0.26, (c, w, h, R, p) => {
@@ -159,7 +159,7 @@
     });
     Backdrop.scene('w34open', {
       sky: SeaPen.sky([[0, '#4a5278'], [0.24, '#80708e'], [0.42, '#cb8f86'], [0.54, '#eeae7a'], [0.62, '#f5cd92'], [1, '#dba586']], { sun: [640, 322, 42, '#fbd99a'], seed: 44 }),
-      clouds: { n: 9, y: [70, 280], w: [160, 420], speed: 14, par: 0.05, pal: { lite: '#f8cfa0', mid: '#c98a86', dark: '#645a7c' } },
+      clouds: { paint: NordPen.cloud, n: 9, y: [70, 280], w: [160, 420], speed: 14, par: 0.05, pal: { lite: '#f8cfa0', mid: '#c98a86', dark: '#645a7c' } },
       layers: [
         { par: 0.04, w: 1.5, paint: at(0.42, (c, w, h, R, p) => { SeaPen.far(c, w, h, 334, P.open, 5, [w * 0.45, '#ffe6b0', 50]); SeaPen.coast(c, w, 335, [[0.14, 150, 40, '#9a8292'], [0.78, 190, 52, '#947d8e'], [0.9, 120, 34, '#a48a94']], p, 4); }) },
         { par: 0.12, w: 1.8, paint: at(0.2, (c, w, h, R, p) => {
@@ -171,7 +171,7 @@
     });
     Backdrop.scene('w34ice', {
       sky: SeaPen.sky([[0, '#4c86a8'], [0.3, '#8ab8c6'], [0.5, '#cde0da'], [0.62, '#f2ead2'], [1, '#dfe6da']], { sun: [250, 250, 32, '#fdf3cc'], seed: 84 }),
-      clouds: { n: 6, y: [60, 200], w: [140, 340], speed: 10, par: 0.04, pal: { lite: '#ffffff', mid: '#dce8ea', dark: '#9db6c4' } },
+      clouds: { paint: NordPen.cloud, n: 6, y: [60, 200], w: [140, 340], speed: 10, par: 0.04, pal: { lite: '#ffffff', mid: '#dce8ea', dark: '#9db6c4' } },
       layers: [
         { par: 0.04, w: 1.5, paint: at(0.44, (c, w, h) => { QB.range(c, w, h, { base: 340, amp: 188, n: 8, col: '#8fb0c0', lite: '#ffffff', dark: '#6f95aa', haze: '#dfe8e0', snow: '#ffffff', snowTo: 0.9, seed: 29 }); SeaPen.far(c, w, h, 334, P.ice, 9, [w * 0.18, '#ffffff', 46]); }) },
         { par: 0.1, w: 1.8, paint: at(0.24, (c, w, h, R, p) => { // the front of a glacier, broken into towers
@@ -186,7 +186,7 @@
     const lost = (c, w, y0, y1, col) => { SeaPen.mist(c, w, y0 - 60, y1, col, 0.9); const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = g; c.fillRect(0, y0, w, H); c.globalCompositeOperation = 'source-over'; };   // their feet are lost in the fog
     Backdrop.scene('w34fog', {
       sky: SeaPen.sky([[0, '#1c2f44'], [0.3, '#3a5868'], [0.52, '#7497a0'], [0.64, '#a9c4c2'], [1, '#8fb0b2']], { moon: [300, 132, 32, '#eef2e4'], stars: 110, seed: 54 }),
-      clouds: { n: 7, y: [150, 300], w: [200, 420], speed: 12, par: 0.05, pal: { lite: '#a9c2c4', mid: '#71919a', dark: '#3f5c6c' } },
+      clouds: { paint: NordPen.cloud, n: 7, y: [150, 300], w: [200, 420], speed: 12, par: 0.05, pal: { lite: '#a9c2c4', mid: '#71919a', dark: '#3f5c6c' } },
       layers: [
         { par: 0.05, w: 1.5, paint: at(0.5, (c, w, h) => SeaPen.far(c, w, h, 334, P.fog, 4, [w * 0.2, '#eef2e4', 40])) },
         { par: 0.06, w: 1.5, paint: at(0.5, (c, w, h, R, p) => { stacks(c, w, 350, R, p, 9, 200, '#7f9698', 3); lost(c, w, 236, 346, '#a9c4c2'); }) },
@@ -196,7 +196,7 @@
     });
     Backdrop.scene('w34storm', {
       sky: SeaPen.sky([[0, '#141c24'], [0.3, '#2b3f46'], [0.5, '#4f6c6a'], [0.62, '#8aa394'], [1, '#6d8a84']], { seed: 64 }),
-      clouds: { n: 14, y: [10, 230], w: [260, 560], speed: 60, par: 0.05, pal: { lite: '#82968f', mid: '#3f5355', dark: '#182229' } },
+      clouds: { paint: NordPen.cloud, n: 14, y: [10, 230], w: [260, 560], speed: 60, par: 0.05, pal: { lite: '#82968f', mid: '#3f5355', dark: '#182229' } },
       layers: [
         { par: 0.05, w: 1.6, paint: at(0.34, (c, w, h, R, p) => { for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w; p(x, 190, X => SeaPen.squall(c, X, 110, 338, 240, '#2b3b42', i)); } SeaPen.far(c, w, h, 334, P.storm, 7, [w * 0.52, '#e2ece1', 40]); for (const [u, s, hh] of [[0.22, 90, 150], [0.29, 54, 92], [0.8, 110, 120]]) p(u * w, s, X => SeaPen.stack(c, X, 342, s, hh, { col: '#4c5858', leaf: null, seed: u * 60 | 0, haze: '#6d8a84', sea: P.storm })); }) },
         { par: 0.13, w: 1.8, paint: at(0.12, (c, w) => { const cv = document.createElement('canvas'); cv.width = Math.ceil(w); cv.height = 230; SeaPen.strip(cv.getContext('2d'), w, 230, P.storm, 9, { rows: [[10, 100, 6], [32, 210, 26], [66, 260, 30], [108, 300, 30], [160, 340, 30]], foam: 1, lace: 0.6 }); c.drawImage(cv, 0, 334); }) },
@@ -208,7 +208,7 @@
         const M = D.ell(x, y, r, r); D.form(c, M, '#e6e6d8', { w: 1.6, ink: '#5c6f88', shade: 0.4, k: 0.4, seed: 4 }); D.inside(c, M, () => { const R = Brush.rng(8); for (const [dx, dy, k] of [[-44, -30, 44], [30, 26, 36], [-20, 60, 34], [64, -44, 26]]) { const q = []; for (let i = 0; i < 10; i++) { const a = i * 0.628; q.push(x + dx + Math.cos(a) * k * R(0.7, 1.3), y + dy + Math.sin(a) * k * R(0.5, 0.9)); } Quill.fill(c, D.blob(q), 'rgba(150,166,182,0.42)'); } for (const [dx, dy, k] of [[-70, 30, 16], [20, -74, 14], [-52, -76, 11], [74, 40, 15], [6, -18, 10], [-6, 92, 12], [52, 78, 8], [-92, -20, 8]]) { Quill.fill(c, D.ell(x + dx, y + dy, k, k * 0.86), 'rgba(168,180,190,0.5)'); Quill.lines(c, [[x + dx - k, y + dy, x + dx - k * 0.6, y + dy - k * 0.7, x + dx + k * 0.3, y + dy - k * 0.84]], 1.6, 'rgba(92,111,136,0.7)', { smooth: true }); Quill.lines(c, [[x + dx - k * 0.3, y + dy + k * 0.84, x + dx + k * 0.6, y + dy + k * 0.6, x + dx + k, y + dy]], 1.8, 'rgba(255,255,246,0.9)', { smooth: true }); } });
       }),
       liveSky(t) { FORT.aurora(t, 0.5); },
-      clouds: { n: 6, y: [316, 344], w: [160, 330], speed: 6, par: 0.04, pal: { lite: '#bccbd8', mid: '#6d87a4', dark: '#35496c' } },
+      clouds: { paint: NordPen.cloud, n: 6, y: [316, 344], w: [160, 330], speed: 6, par: 0.04, pal: { lite: '#bccbd8', mid: '#6d87a4', dark: '#35496c' } },
       layers: [
         { par: 0.04, w: 1.5, paint: at(0.4, (c, w, h) => { QB.range(c, w, h, { base: 342, amp: 120, n: 8, col: '#4a6488', lite: '#a9c0d0', dark: '#2f4468', haze: '#7f9fb8', snow: '#e4edf0', snowTo: 0.7, seed: 19 }); SeaPen.far(c, w, h, 334, P.moon, 6, [w * 0.45, '#f2f6f0', 70]); }) },
         { par: 0.11, w: 1.8, paint: at(0.2, (c, w, h, R, p) => { for (const [u, W2, H2, s] of [[0.2, 180, 120, 5], [0.06, 250, 210, 3], [0.7, 230, 160, 7], [0.86, 280, 236, 9]]) p(u * w, W2 * 0.6, X => { wall(c, X, 366, W2, H2, { col: '#5c6f86', leaf: '#5d7468', seed: s, haze: '#86a4b8', pine: 22, tree: '#3f5a5c', fall: s === 9 ? 1 : 0, water: P.moon }); for (let i = 0; i < 14; i++) QB.tree(c, X + (i - 6.5) * W2 * 0.07, 368, 16 + i * 5 % 18, { leaf: '#3f5a5c', trunk: '#3a3a44' }, i, 'pine'); SeaPen.wash(c, X, 367, W2 * 1.08, P.moon, s, 0, 1); });

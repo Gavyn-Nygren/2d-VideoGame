@@ -19,14 +19,15 @@ const SS = {
   // how high the waves go, eased from one spot to the next; the giants on top of that: middle, half width, height
   AMP: [[0, 6], [900, 12], [2400, 46], [6200, 64], [8600, 98], [18800, 100], [20600, 62], [31800, 66], [33200, 118], [41200, 120], [43600, 60], [44300, 22], [46500, 40], [52600, 38], [53500, 8], [54600, 8], [55400, 60], [58000, 128], [66600, 128], [68200, 24], [69000, 9], [72000, 9]],
   GIANT: [[34250, 760, 170], [36650, 860, 230], [39450, 950, 300], [42700, 1350, 560]],
+  DRAW: 0.28, // how long Bo holds the button until the bow is drawn
   // x, what: r rock, w wreck, a arch, l low loop of the serpent, h high loop, B bite (how many hits), T tail, S spit (how many),
   // c crabs, W a wave over the deck, L a beacon to light (1: the lighthouse), G a gland, u bubbles, f a raft of fireworks,
   // o a shield in the water, y flying fish
   EV: [
     [1100, 'y', 3], [2350, 'r', 0], [3300, 'o'], [3700, 'big'], [4650, 'r', 1], [5250, 'B', 1],
-    [7400, 'l'], [8300, 'y', 4], [8900, 'S', 3], [10200, 'h'], [11000, 'r', 2], [11600, 'T'], [12800, 'l'], [13400, 'W'], [14000, 'B', 1], [15500, 'h'], [16300, 'l'], [16900, 'o'], [17200, 'S', 3], [18300, 'T'], [19200, 'B', 2],
+    [7400, 'l'], [8100, 'S', 3], [9100, 'y', 4], [10200, 'h'], [11000, 'r', 2], [11600, 'T'], [12800, 'l'], [13400, 'W'], [14000, 'B', 1], [15500, 'h'], [16300, 'l'], [16900, 'o'], [17200, 'S', 3], [18300, 'T'], [19200, 'B', 2],
     [21000, 'L'], [21900, 'r', 1], [22500, 'c', 2], [23400, 'a'], [24100, 'L'], [24900, 'r', 0], [25600, 'r', 2], [26100, 'y', 4], [26900, 'L'], [27600, 'w'], [28100, 'B', 1], [29300, 'a'], [29900, 'L'], [30300, 'c', 3], [30900, 'r', 1], [31650, 'L', 1],
-    [33100, 'W'], [33700, 'T'], [35200, 'l'], [35700, 'o'], [36000, 'S', 4], [37500, 'W'], [38200, 'h'], [38700, 'B', 2], [40500, 'T'], [41050, 'o'],
+    [33100, 'W'], [33700, 'T'], [35200, 'l'], [35700, 'o'], [36000, 'S', 3], [37500, 'W'], [38200, 'h'], [38700, 'B', 2], [40500, 'T'], [41050, 'o'],
     [45500, 'G'], [46100, 'u'], [46800, 'w'], [47500, 'G'], [48100, 'c', 3], [48900, 'u'], [49500, 'G'], [50300, 'hermit'], [50900, 'w'], [51300, 'G'], [51900, 'u'], [52600, 'G'],
     [58900, 'f'], [60100, 'f'], [61300, 'f'], [62500, 'f'], [63700, 'f'], [64900, 'f'], [66100, 'f'],
   ],
@@ -59,7 +60,7 @@ Object.assign(Sfx.extra, {
   ssSnap() { this.noise(0.09, { f: 3000, to: 700, vol: 0.28 }); this.tone(160, 0.14, 'square', 0.08, 60); this.tone(900, 0.05, 'square', 0.04, 300); },
   ssCrack() { this.noise(0.2, { f: 2400, to: 300, vol: 0.22 }); for (let i = 0; i < 4; i++) this.tone(260 + i * 90, 0.05, 'square', 0.03, 130, i * 0.03); this.tone(700, 0.16, 'triangle', 0.04, 300); },
   ssPearl(n) { const f = 880 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][(n || 0) % 8] / 12); this.tone(f, 0.07, 'triangle', 0.035); this.tone(f * 2, 0.12, 'sine', 0.02, null, 0.03); },
-  ssScale() { [784, 988, 1319, 1568].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.045, null, i * 0.045)); },
+  ssScale(n = 0) { [784, 988, 1319, 1568].forEach((f, i) => this.tone(f * 2 ** (n / 6), 0.12, 'triangle', 0.045, null, i * 0.045)); },
   ssFire() { this.noise(0.8, { f: 300, to: 1500, vol: 0.16 }); this.tone(196, 0.5, 'triangle', 0.05, 392); this.tone(294, 0.6, 'triangle', 0.04, 587, 0.06); },
   ssGulp() { this.tone(320, 0.5, 'sine', 0.12, 60); this.tone(180, 0.3, 'sine', 0.1, 420, 0.5); this.noise(0.6, { f: 500, to: 100, vol: 0.16 }); },
   ssHic(n) { const f = 200 + (n || 0) * 34; this.tone(f, 0.12, 'sine', 0.12, f * 2.4); this.noise(0.12, { f: 600, to: 1800, vol: 0.1 }); this.tone(f * 0.5, 0.3, 'sine', 0.08, f * 0.3, 0.14); },
@@ -75,7 +76,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.serpentchase = {
-  medals: { bronze: 'Bring the ship home', goals: [{ key: 'pearls', gold: 165, silver: 110, more: true, word: 'pearl' }, { key: 'glow', gold: 13, silver: 7, more: true, word: 'golden scale' }, { key: 'lost', gold: 4, silver: 11, word: 'lost shield', plural: 'shields lost' }] },
+  medals: { bronze: 'Bring the ship home', goals: [{ key: 'pearls', gold: 165, silver: 110, more: true, word: 'pearl' }, { key: 'glow', gold: 12, silver: 4, more: true, word: 'golden scale' }, { key: 'lost', gold: 4, silver: 15, word: 'lost shield', plural: 'shields lost' }] },
   medalValues() { const s = G.mst; return { pearls: s.got, glow: s.glow, lost: s.lostN }; },
   stats() { const s = G.mst; return [['Pearls', s.got + ' of ' + s.so.length], ['Golden scales', s.glow + ' of ' + s.glowN], ['Shields lost', s.lostN + (G.falls ? ', and ' + G.falls + ' dunkings' : '')]]; },
 
@@ -148,14 +149,14 @@ MODES.serpentchase = {
     const b = st.b, s = st.s, out = [], add = (x, y, pr, ref, r = 26) => { const d = x - b.x; if (d > -760 && d < 900) out.push({ x, y, pr, ref, r, d: Math.hypot(d, y - b.y) }); };
     if (s.mode === 'bite' && s.t > 0.7 && s.t < s.T + 0.2 && !s.ow) add(s.mx, s.my, 9, { k: 'mouth' }, 40); if (s.mode === 'tail' && s.t > 0.7 && s.t < 2.7 && !s.ow) add(s.gx, s.gy, 8, { k: 'tail' }); if (s.mode === 'spit' && s.t > 0.8 && !s.ow) add(s.mx, s.my, 5, { k: 'spitter' }, 40);
     for (const g of st.globs) if (!g.hit && g.t > 0.25) add(g.x, g.y, 7, { k: 'glob', g }, 24);
-    for (const e of st.ev) if (Math.abs(e.x - b.x) < 1000) { if (e.t === 'L' && !e.lit) add(e.x, this.fireY(e), 6, { k: 'beacon', e }); if (e.t === 'G' && !e.hit) add(e.x, SS.SL - 330 + 118, 6, { k: 'gland', e }); if (e.t === 'f' && !e.lit) add(e.x, this.h(e.x) - 30, 6, { k: 'raft', e }); if (e.gl && e.up > 0.7 && !e.sink) for (const q of e.gl) if (!q.hit) { const [x, y] = this.glowAt(e, q); if (x > b.x - 300) add(x, y, 4, { k: 'glow', e, q }); } }
+    for (const e of st.ev) if (Math.abs(e.x - b.x) < 1000) { if (e.t === 'L' && !e.lit) add(e.x, this.fireY(e), 6, { k: 'beacon', e }); if (e.t === 'G' && !e.hit) add(e.x, SS.SL - 330 + 118, 6, { k: 'gland', e }); if (e.t === 'f' && !e.lit) add(e.x, this.h(e.x) - 30, 6, { k: 'raft', e }); if (e.gl && e.up > 0.7 && !e.sink) for (const q of e.gl) if (!q.hit && !q.due) { const [x, y] = this.glowAt(e, q); if (x > b.x - 300) add(x, y, 4, { k: 'glow', e, q }); } }
     if (!out.length) return null; const f = G.players[1].face || 1; return out.sort((p, q) => q.pr - p.pr || (p.d - (Math.sign(p.x - b.x) === f ? 140 : 0)) - (q.d - (Math.sign(q.x - b.x) === f ? 140 : 0)))[0];
   },
   glowAt(e, q) { const L = this.loopOf(e), a = Math.PI * q.u, R = L.r + 2; return [e.x - Math.cos(a) * (L.w / 2 + R * 0.4), L.y - Math.sin(a) * (L.H + R * 0.5)]; },
   loopOf(e) { const hi = e.t === 'h', H0 = hi ? 430 : 92, y = this.h(e.x) + 34 + (1 - e.up) * (H0 + 90) + (e.sink || 0) * 420; return { w: hi ? 640 : 300, H: H0, r: hi ? 54 : 40, y }; },
   fireY(e) { return (e.n ? SS.SL - 640 : this.h(e.x) - 226) + 6; },
   shoot(st, d) {
-    const o = st.o, [x, y] = this.boAt(st), q = d >= 0.34 ? o.aim : null, f = G.players[1].face || 1; o.cool = 0.16; Sfx.play('ssShot'); const X = q ? q.x : x + f * 520, Y = q ? q.y : y + (d < 0.34 ? 260 : -40);
+    const o = st.o, [x, y] = this.boAt(st), q = d >= SS.DRAW ? o.aim : null, f = G.players[1].face || 1; o.cool = 0.16; Sfx.play('ssShot'); const X = q ? q.x : x + f * 520, Y = q ? q.y : y + (d < SS.DRAW ? 260 : -40);
     st.arrows.push({ x0: x, y0: y, x, y, t: 0, T: clamp(Math.hypot(X - x, Y - y) / 1900, 0.12, 0.5), tx: X, ty: Y, ref: q && q.ref, fire: st.part === 2 || st.part === 5, flip: Math.sign(X - x) || 1 });
   },
   where(st, r) { const s = st.s; if (r.k === 'mouth' || r.k === 'spitter') return [s.mx, s.my]; if (r.k === 'tail') return [s.gx, s.gy]; if (r.k === 'glob') return [r.g.x, r.g.y]; if (r.k === 'beacon') return [r.e.x, this.fireY(r.e)]; if (r.k === 'gland') return [r.e.x, SS.SL - 212]; if (r.k === 'raft') return [r.e.x, this.h(r.e.x) - 30]; return this.glowAt(r.e, r.q); },
@@ -168,7 +169,10 @@ MODES.serpentchase = {
     else if (r.k === 'beacon' && !r.e.lit) this.light(st, r.e);
     else if (r.k === 'gland' && !r.e.hit) { r.e.hit = 0.01; st.hic = 1.2; st.hicN = (st.hicN || 0) + 1; hit(0.9, '#e8ff9a'); Sfx.play('ssHic', st.hicN); FX.splash(x, y, 2, '#e8ff8a'); FX.word('Hic!', x, y - 60, '#f4ffb0', 34); fxShake(0.3); for (let i = 0; i < 4; i++) st.fish.push({ x: x + 40 + i * 50, y: SS.SL - 60, vx: st.b.vx * 0.9 + i * 24, vy: -640 - i * 30, t: 0, k: 'pearl' }); }
     else if (r.k === 'raft' && !r.e.lit) { r.e.lit = 0.01; Sfx.play('ssFire'); hit(0.6, '#ffb84a'); }
-    else if (r.k === 'glow' && !r.q.hit) { r.q.hit = true; st.glow++; hit(0.7, '#ffe27a'); Sfx.play('ssScale'); FX.shards(x, y, 10, ['#ffd447', '#fff6c8', '#f0902a']); if (st.glow < 4) FX.word('A golden scale!', x, y - 50, '#ffe27a', 20); }
+    else if (r.k === 'glow' && !r.q.hit) { // off a golden scale the arrow leaps on to the next one of the same coil: one good shot rings the whole arch
+      r.q.hit = true; st.glow++; hit(0.7, '#ffe27a'); const left = r.e.gl.filter(q => !q.hit && !q.due), n = left.sort((p, q) => Math.abs(p.u - r.q.u) - Math.abs(q.u - r.q.u))[0]; Sfx.play('ssScale', r.e.gl.length - 1 - left.length);
+      if (n) { n.due = true; st.arrows.push({ hop: 70, x0: x, y0: y, x, y, t: 0, T: 0.22, tx: x, ty: y, ref: { k: 'glow', e: r.e, q: n }, fire: a.fire, flip: 1 }); } else if (r.e.gl.length > 1) FX.word('Ting, ting, ting!', x, y - 60, '#ffe27a', 24);
+      FX.shards(x, y, 10, ['#ffd447', '#fff6c8', '#f0902a']); if (st.glow < 4) FX.word('A golden scale!', x, y - 50, '#ffe27a', 20); }
   },
   light(st, e, self) { e.lit = 0.01; Sfx.play('ssFire'); FX.sparks(e.x, this.fireY(e) - 10, 16, '#ffc46a'); Lumen.flash('#ffb84a', 0.3); if (!self) { FX.word(e.n ? 'Light!' : 'Lit!', e.x, this.fireY(e) - 80, '#ffd890', 28); st.lit = (st.lit || 0) + 1; } if (e.n) { st.tower = { t: 0, x: e.x }; } },
 
@@ -260,7 +264,7 @@ Object.assign(MODES.serpentchase, {
 
   things(st, dt) {
     const b = st.b, o = st.o, h = this.h; if (st.safe > 0) st.safe -= dt;
-    for (const a of st.arrows) { a.t += dt; const u = Math.min(1, a.t / a.T); if (a.ref) [a.tx, a.ty] = this.where(st, a.ref); a.x0 += b.vx * dt * (1 - u); const px = a.x, py = a.y; a.x = a.x0 + (a.tx - a.x0) * u; a.y = a.y0 + (a.ty - a.y0) * u - Math.sin(u * 3.1416) * 26; a.rot = Math.atan2(a.y - py, a.x - px); if (a.fire && Math.random() < dt * 60) FX.sparks(a.x, a.y, 1, '#ffb84a', null, 0, 60); if (u >= 1) { a.end = true; if (a.ref) this.strike(st, a); else if (a.y > h(a.x) - 30) FX.splash(a.x, h(a.x), 0.5, '#ffffff'); } } st.arrows = st.arrows.filter(a => !a.end);
+    for (const a of st.arrows) { a.t += dt; const u = Math.min(1, a.t / a.T); if (a.ref) [a.tx, a.ty] = this.where(st, a.ref); if (!a.hop) a.x0 += b.vx * dt * (1 - u); const px = a.x, py = a.y; a.x = a.x0 + (a.tx - a.x0) * u; a.y = a.y0 + (a.ty - a.y0) * u - Math.sin(u * 3.1416) * (a.hop || 26); a.rot = Math.atan2(a.y - py, a.x - px); if (a.fire && Math.random() < dt * 60) FX.sparks(a.x, a.y, 1, '#ffb84a', null, 0, 60); if (u >= 1) { a.end = true; if (a.ref) this.strike(st, a); else if (a.y > h(a.x) - 30) FX.splash(a.x, h(a.x), 0.5, '#ffffff'); } } st.arrows = st.arrows.filter(a => !a.end);
     for (const c of st.chips) { c.t += dt; c.vy += 1200 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; if (c.y > h(c.x) && !c.wet) { c.wet = true; FX.splash(c.x, h(c.x), 0.6, '#ffffff'); } } st.chips = st.chips.filter(c => c.y < h(c.x) + 120);
     // crabs leap out of the sea and over the bow, get up, and go for Pip's toes
     st.jamBy = null; for (const c of st.crabs) { c.t += dt; if (c.gone) { c.gone += dt; c.vy += 1500 * dt; c.x += c.vx * dt; c.y += c.vy * dt; continue; } if (!c.on) { if (c.t < 0) continue; if (!c.out) { c.out = true; const x = b.x + 236; FX.splash(x, h(x), 0.9, '#ffffff'); } const u = Math.min(1, c.t / 0.95); c.rx = 236 + (c.to - 236) * u; c.h = -60 * (1 - u) + Math.sin(u * 3.1416) * 170; if (u >= 1) { c.h = 0; c.on = true; c.lazy = 0.5; Sfx.play('ssPinch'); } continue; } if (c.lazy > 0) { c.lazy -= dt; continue; } if (c.rx > -118) c.rx -= dt * 62; else { st.jamBy = c; c.nip = (c.nip || 0) - dt; if (c.nip <= 0) { c.nip = 1.5; st.jam = 0.6; Sfx.play('ssPinch'); const [x, y] = this.at(st, -132, -84); FX.word('Ouch!', x, y - 40, '#ff9a7a', 22); } } } st.crabs = st.crabs.filter(c => !(c.gone > 1.4)); if (st.sunk) st.crabs = [];
@@ -313,12 +317,12 @@ Object.assign(MODES.serpentchase, {
 /* ---------- what stands on the screen (the pictures: chase-draw.js) ---------- */
 Object.assign(MODES.serpentchase, {
   hud() {
-    const st = G.mst, b = st.b, o = st.o; HUD.count(0, () => NORSE.put('pearl1', 0, 0, { s: 0.86 }), st.got, st.so.length); HUD.count(1, () => NORSE.put('glow', 0, 0, { s: 0.52 }), st.glow, st.glowN); if (G.mode !== 'play' || st.win || st.sunk || st.gulp) return;
+    const st = G.mst, b = st.b, o = st.o; HUD.count(0, () => NORSE.put('pearl1', 0, 0, { s: 0.86 }), st.got, st.so.length); HUD.count(1, () => NORSE.put('glowhud', 0, 0, { s: 0.5 }), st.glow, st.glowN); if (G.mode !== 'play' || st.win || st.sunk || st.gulp) return;
     const [px, py] = this.at(st, -134, -140), [bx, by] = this.boAt(st), pip = [px, py + 16], bo = [bx, by - 28], P = (id, w, s) => HUD.prompt(id, w, s, { at: id ? bo : pip }), slow = st.tries > 1, h = this.h, s = st.s;
     if (st.haul) { const q = st.haul; if (!q.out && q.t > 0.5) { P(0, 'act', 'Pull!'); P(1, 'act', 'Pull!'); HUD.meter(b.x + 40, b.y - 300, 220, q.k, '#ffd447'); } return; }
     const rock = st.ev.find(e => 'rwl'.includes(e.t) && !e.done && e.x > b.x + 40 && e.x - b.x < 420), sl = (h(b.x + 60) - h(b.x - 20)) / 80;
     if (rock && b.on && (st.told.hop || 0) < 99 && (b.x < 13000 || slow)) P(0, 'jump', 'Hop!'); else if (b.x < 6000 || slow && b.x < 12000) { if (b.on && sl > 0.12) P(0, 'act', 'Hold: down the wave'); else if (b.on && sl < -0.12 && b.held) P(0, 'act', 'Let go: fly!'); }
-    if (st.wash && st.wash.t < 0.35 && o.on) P(1, 'jump', 'Jump the wave!'); else if (st.jamBy) { const [x, y] = this.at(st, st.jamBy.rx, -90); HUD.point(x, y, { id: 1, text: 'Kick it off!' }); } else if (st.crabs.some(c => c.on && Math.abs(c.rx - o.rx) < 56)) P(1, 'act', 'Kick!'); else if (o.aim && o.draw < 0 && (o.aim.pr >= 6 && (b.x < 15000 || slow) || (st.told['n' + o.aim.ref.k] || 0) < 1)) { P(1, 'act', o.aim.ref.k === 'mouth' ? 'Hold, let go!' : { beacon: 'Light it!', gland: 'Tickle it!', raft: 'Light it!', tail: 'Shoot!', glob: 'Shoot!' }[o.aim.ref.k] || 'Shoot!'); } else if (o.draw > 0.34 && b.x < 15000) P(1, 'act', 'Let go!');
+    if (st.wash && st.wash.t < 0.35 && o.on) P(1, 'jump', 'Jump the wave!'); else if (st.jamBy) { const [x, y] = this.at(st, st.jamBy.rx, -90); HUD.point(x, y, { id: 1, text: 'Kick it off!' }); } else if (st.crabs.some(c => c.on && Math.abs(c.rx - o.rx) < 56)) P(1, 'act', 'Kick!'); else if (o.aim && o.draw < 0 && (o.aim.pr >= 6 && (b.x < 15000 || slow) || (st.told['n' + o.aim.ref.k] || 0) < 1)) { P(1, 'act', o.aim.ref.k === 'mouth' ? 'Hold, let go!' : { beacon: 'Light it!', gland: 'Tickle it!', raft: 'Light it!', tail: 'Shoot!', glob: 'Shoot!' }[o.aim.ref.k] || 'Shoot!'); } else if (o.draw > SS.DRAW && b.x < 15000) P(1, 'act', 'Let go!');
     // what is coming, at the edge of the picture
     const V = Cam.view(), R = V.x + V.w; for (const e of st.ev) if (!e.done && 'rwlh'.includes(e.t) && e.x > R && e.x < R + 520) this.warn(e.t === 'h' ? 'duck' : 'hop', Cam.sy(h(e.x) - 40), (e.x - R) / 520);
   },
