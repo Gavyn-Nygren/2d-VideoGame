@@ -518,6 +518,11 @@
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
+    // up on a tower, near the bars at the top of the screen, a bubble hangs under the hero
+    bubblePos(p) {
+      const bars = Math.abs(Cam.sx(cpuCx(p)) - W / 2) > 250 ? 46 : G.mst && G.mst.phase === 'build' ? 128 : 86;
+      const under = Cam.sy(p.y - 46) < bars; return { x: cpuCx(p), y: under ? p.y + Math.max(0, bars + 6 - Cam.sy(p.y + p.h + 12)) / Cam.z : p.y, under };
+    },
     think(S, p, o, dt, info) {
       const out = {};
       const st = info.mst;
