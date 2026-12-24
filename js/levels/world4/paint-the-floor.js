@@ -265,7 +265,7 @@ MODES.paint = {
     this.splash(cx, ty, half, p.id, K.rowTol); this.fling(cx, o.y + 6, p.id, 7, 300);
     st.stats.headSplats[p.id]++; st.stats.splats[p.id]++;
     st.dive[p.id] = 0; st.cool[p.id] = this.coolFor(p.id); st.dive[o.id] = 0; o.sx = 1.5; o.sy = 0.45;
-    ptfSplash(st, cx, ty * T, half, p.id, 2, false); FX.word('SPLAT!', cx, o.y - 16, PCOL[p.id], 30);
+    ptfSplash(st, cx, ty * T, half, p.id, 2, false); W4.word('SPLAT!', cx, o.y - 16, PCOL[p.id], 30);
     Sfx.play('paintHeadSplat', p.id); hitStop(0.09); Cam.punch(0.1);
     rumble(o.id, 0.9, 0.5, 220);
   },
@@ -308,7 +308,7 @@ MODES.paint = {
   },
   ring(p, b) {
     const st = G.mst, K = st.K; b.cool = K.bellCool; b.k = p.id; b.v = (p.vx || p.face) > 0 ? 7 : -7; st.stats.toys[p.id]++;
-    st.rings.push({ x: b.x, y: b.y, r: 0, k: p.id }); Sfx.play('paintBell', p.id); FX.word('DONG!', b.x, b.y - 46, C.gold, 30); Cam.punch(0.06); rumble(p.id, 0.5, 0.6, 260);
+    st.rings.push({ x: b.x, y: b.y, r: 0, k: p.id }); Sfx.play('paintBell', p.id); W4.word('DONG!', b.x, b.y - 46, C.gold, 30); Cam.punch(0.06); rumble(p.id, 0.5, 0.6, 260);
     if (p.vy < 0) p.vy *= 0.3;
   },
   stepRings(dt) {
@@ -380,7 +380,7 @@ MODES.paint = {
     this.splash(b.x, Math.floor(b.y / T), K.megaR, k, K.megaRows); this.fling(b.x, b.y, k, 16, 520);
     st.stats.buckets[k]++; st.bucketGot = k; st.bucket = null;
     st.fx.push({ kind: 'tip', x: b.x, y: b.y, k, t0: G.time });
-    ptfMega(st, b.x, b.y, K.megaR, k); FX.word('MEGA SPLASH!', b.x, b.y - 60, C.gold, 34);
+    ptfMega(st, b.x, b.y, K.megaR, k); W4.word('MEGA SPLASH!', b.x, b.y - 60, C.gold, 34);
     Sfx.play('paintMega', k);
     rumble(k, 0.6, 0.8, 300);
   },
@@ -405,7 +405,7 @@ MODES.paint = {
         st.stats.comebacks[k]++;
         // the chime, buzz and gold word: once a round (later switch-ons only glow and sparkle)
         if (!st.cbShown[k]) {
-          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120); FX.word('SUPER PAINT!', p.x + p.w / 2, p.y - 34, C.gold, 24);
+          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120); W4.word('SUPER PAINT!', p.x + p.w / 2, p.y - 34, C.gold, 24);
           // never splatted yet? Super Paint only comes from splats, so show how right now (uses one of the 2 hints)
           if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && paintTips(k)) { st.hintSplat[k]++; st.hintRd[k] = m.round; st.tip = { k, t0: G.time, life: 2.8, text: 'Splat!' }; }
         }
@@ -452,7 +452,7 @@ MODES.paint = {
       const ri = st.rolls.findIndex(r => G.time - r.t0 > 0.3 && rectHit(p, r.x - 14, r.y - 30, 28, 30));
       if (ri >= 0) {
         const r = st.rolls[ri]; st.rolls.splice(ri, 1); st.rollHeld[k] = K.rollT; st.rollAt = Math.min(st.rollAt, st.roundT + K.rollGap); st.stats.rollers[k]++;
-        FX.word('PAINT ROLLER!', cx, p.y - 34, PCOL[k], 24); FX.ring(r.x, r.y - 14, 40, '#ffffff', 5, 0.3); FX.splash(r.x, r.y - 14, 0.8, PCOL[k]);
+        W4.word('PAINT ROLLER!', cx, p.y - 34, PCOL[k], 24); FX.ring(r.x, r.y - 14, 40, '#ffffff', 5, 0.3); FX.splash(r.x, r.y - 14, 0.8, PCOL[k]);
         Sfx.play('paintRoller', k);
         rumble(k, 0.2, 0.4, 120);
       }

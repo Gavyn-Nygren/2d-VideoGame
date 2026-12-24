@@ -8,6 +8,7 @@
      W4.loop(q), W4.tube(c, q, w0, w1, col, o)   a closed smooth shape through points; a limb, rope or trunk along a curve, shaded
      W4.rope(c, q, w, col)      a twisted rope along points
      W4.look(dt)                which way the players look: no flicker when they brake or step back a little
+     W4.midX(x, str, size), W4.word(str, x, y, col, size)   words beside a player, never cut off at the edge of the screen
      W4.scout(mode, later) shows the background painters all five places of a level and what comes later in a round
      W4.slab(c, x, y, w, h, col, seed, o)        one dressed stone or board end with worn corners, light on its top
    All painters take the plain context and colours as they are (Quill.pens). */
@@ -48,6 +49,11 @@ const W4 = {
       p.face = L.dir[k];
     }
   },
+  // words that pop up beside a player near the edge of the screen are moved in as far as they need to be read: midX for the
+  // middle of a word on the screen, word() for FX.word (drawn in the level)
+  half(str, size) { return String(str).length * size * 0.31 + 14; },
+  midX(x, str, size) { const h = Math.min(W / 2, W4.half(str, size)); return clamp(x, h, W - h); },
+  word(str, x, y, col, size) { const h = W4.half(str, size), l = Cam.x + h, r = Cam.x + W / Cam.z - h; FX.word(str, l < r ? clamp(x, l, r) : x, y, col, size); },
   pic(key, w, h, ox, oy, fn, k) { return QThings.pic('w4' + key, w, h, ox, oy, fn, k); },
   loop(q) { const e = Quill.curve(q, true); return Quill.path(g => { g.moveTo(e[0], e[1]); for (let i = 2; i < e.length; i += 2) g._add(e[i], e[i + 1], 0); g.closePath(); }); },
   poly(q) { return Quill.path(g => { g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); }); },

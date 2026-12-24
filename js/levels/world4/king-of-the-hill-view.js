@@ -348,7 +348,7 @@ Object.assign(MODES.koth, {
     const st = G.mst, m = G.match; if (!st.pl || !m) return; const big = hudBig();
     kothMeters(st, big);
     if (m.phase === 'live' && m.round === 1) for (const p of G.players) if (!st.megas[p.id] && m.roundT > 1 && m.roundT < 9) HUD.prompt(p.id, 'act', m.roundT < 4.5 ? 'Punch' : 'Hold: MEGA punch');
-    for (const q of st.pops) { const f = q.t / q.life, a = clamp((q.life - q.t) / 0.25, 0, 1), sc = (q.big ? (q.t < 0.15 ? 0.4 + 0.6 * (q.t / 0.15) * 1.15 : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; bigText(q.txt, clamp(Cam.sx(q.x), 80, W - 80), clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f, q.size, q.col, sc); ctx.restore(); }
+    for (const q of st.pops) { const f = q.t / q.life, a = clamp((q.life - q.t) / 0.25, 0, 1), sc = (q.big ? (q.t < 0.15 ? 0.4 + 0.6 * (q.t / 0.15) * 1.15 : 1 + 0.15 * Math.max(0, 1 - (q.t - 0.15) / 0.1)) : 1) * (big ? 1.3 : 1); ctx.save(); ctx.globalAlpha = a; bigText(q.txt, W4.midX(Cam.sx(q.x), q.txt, q.size * sc), clamp(Cam.sy(q.y), 112, H - 30) - q.rise * f, q.size, q.col, sc); ctx.restore(); }
   },
 });
 // two bars either side of the clock: seconds on the hill
