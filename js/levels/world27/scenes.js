@@ -27,6 +27,11 @@ PICKUP_ART.bolt = (c, t) => Quill.bare(() => { ctx.save(); ctx.rotate(Math.sin(t
 
 /* ---------- painters ---------- */
 const P27 = {
+  // what moves in the backgrounds (cogs, rotors, crowds) has small pictures of its own: names them for the painters in the
+  // background, so that a new hall doesn't stop play for a moment (called from `pictures()`)
+  lively(names) {
+    const at = () => ({ x: W / 2, y: 200, on: true }); for (const n of names) { const S = SCENES[n]; if (!S) continue; try { if (S.liveSky) S.liveSky(0); for (let k = 0; k < S.layers.length; k++) if (S.live) S.live(0, k, at); } catch (e) { console.warn('painter: lively ' + n + ': ' + e.message); } }
+  },
   flash: 0,
   // sheet metal, lit from above
   sheet(c, x, y, w, h, col, r = 3) { IW.skin(c, IW.box(x, y, w, h, Math.min(r, w * 0.3, h * 0.3)), col, { vol: h < 42 && h < w * 0.4 ? 'y' : w < 42 && w < h * 0.4 ? 'x' : 'flat', seed: 1 + (Math.round(Math.abs(x) + w * 3 + h) & 63) }); },
