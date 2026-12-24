@@ -1259,12 +1259,12 @@ function wizDrawTalk(st) {
     const { fs, tw, th, side, bx, by, mx, my } = sb, a = clamp(Math.min(st.say.t / 0.12, (st.say.life - st.say.t) / 0.25), 0, 1);
     ctx.font = wizLilita(fs);
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    rr(bx - tw / 2, by - th / 2, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    const ex = bx - side * (tw / 2 - 2);
-    ctx.beginPath(); ctx.moveTo(ex, by - 7); ctx.lineTo(mx, my); ctx.lineTo(ex, by + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillRect(ex - side * 4 - 2, by - 6, 4, 12);
-    text(st.say.text, bx, by + 1, fs, C.ink, 'center');
+    // (a slip of cream paper with a pen line round it, its tail in one piece with it)
+    const ex = bx - side * (tw / 2 - 1), x0 = bx - tw / 2, x1 = bx + tw / 2, y0 = by - th / 2, y1 = by + th / 2, q = Math.min(11, th * 0.36), P = Quill.path(g => {
+      g.moveTo(x0 + q, y0); g.quadraticCurveTo(bx, y0 - 2, x1 - q, y0); g.quadraticCurveTo(x1, y0, x1, y0 + q); if (side < 0) { g.lineTo(x1, by - 6); g.quadraticCurveTo((ex + mx) / 2, by - 3, mx, my); g.quadraticCurveTo((ex + mx) / 2, by + 5, x1, by + 7); } g.lineTo(x1, y1 - q); g.quadraticCurveTo(x1, y1, x1 - q, y1);
+      g.quadraticCurveTo(bx, y1 + 2, x0 + q, y1); g.quadraticCurveTo(x0, y1, x0, y1 - q); if (side > 0) { g.lineTo(x0, by + 7); g.quadraticCurveTo((ex + mx) / 2, by + 5, mx, my); g.quadraticCurveTo((ex + mx) / 2, by - 3, x0, by - 6); } g.lineTo(x0, y0 + q); g.quadraticCurveTo(x0, y0, x0 + q, y0); g.closePath(); });
+    ctx.save(); ctx.translate(1.5, 3); Quill.fill(ctx, P, 'rgba(24,14,16,0.3)'); ctx.restore(); Quill.fill(ctx, P, '#f3ead2'); Quill.ink(ctx, P, 2, '#2a1f1a', { seed: 4, wob: 0.1 });
+    text(st.say.text, bx, by + 1, fs, '#33241c', 'center');
     ctx.restore();
   }
 }
@@ -1374,15 +1374,14 @@ function wizSlotPos(i) { const B = wizStripBox(); return { x: B.x0 + 12 + i * (B
 function wizDrawStrip(st) {
   const B = wizStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
   ctx.save(); if (wizUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(12,16,24,0.62)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
+  Quill.tag(B.x0, B.y0, B.w, B.h);
   text(end ? 'Graduation night' : st.cls.where + (st.cls.spellName ? ' · ' + st.cls.spellName : ''), W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : wizCall(wizPh(st), 'progress', st);
   for (let i = 0; i < WIZ_ORDER.length; i++) {
     const sp = wizSlotPos(i), x = sp.x - B.sw / 2, y = sp.y - B.sw / 2, done = end || i < cur, now = !end && i === cur;
     const won = st.stars[i] || (end && i === WIZ_STARN - 1), flying = st.fly && st.fly.i === i && st.fly.t < 1.9;
-    ctx.fillStyle = now ? 'rgba(246,211,122,0.26)' : done ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)'; rr(x, y, B.sw, B.sw, 7); ctx.fill();
-    if (now) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, B.sw, B.sw, 7); ctx.stroke(); }
+    ctx.fillStyle = now ? 'rgba(246,211,122,0.24)' : done ? 'rgba(255,240,206,0.12)' : 'rgba(18,10,8,0.28)'; rr(x + 1, y + 1, B.sw - 2, B.sw - 2, 4); ctx.fill();
+    if (now) { ctx.strokeStyle = '#d9b05a'; ctx.lineWidth = 1.8; rr(x + 1, y + 1, B.sw - 2, B.sw - 2, 4); ctx.stroke(); }
     ctx.save(); if (!won && !now) ctx.globalAlpha *= 0.28; if (flying) ctx.globalAlpha *= 0.25;
     wizDrawSpellIcon(WIZ_ORDER[i], sp.x, sp.y - (now && prog ? 2 : 0), B.sw * 0.36);
     ctx.restore();
@@ -1450,9 +1449,9 @@ function wizDrawHeads(st, rightBox, newsBox) {
     const pl = place(bx - bw / 2, bw, bh, k), y0 = pl.y;
     if (pl.under && st.hints[k.p.id] && !cpuBox[k.p.id]) { placed.pop(); [k.top, k.below] = was; continue; }
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = PCOL[k.p.id]; rr(bx - bw / 2, y0, bw, bh, bh / 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-    text(word, bx, y0 + bh / 2 + 0.5, fs, '#ffffff', 'center', 'body');
+    ctx.fillStyle = Quill.tone(PCOL[k.p.id]); ctx.beginPath(); ctx.moveTo(bx - bw / 2 + 3, y0 + 0.6); ctx.lineTo(bx + bw / 2 - 2, y0); ctx.lineTo(bx + bw / 2 + 0.6, y0 + bh * 0.5); ctx.lineTo(bx + bw / 2 - 3, y0 + bh); ctx.lineTo(bx - bw / 2 + 2, y0 + bh - 0.6); ctx.lineTo(bx - bw / 2, y0 + bh * 0.46); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#241916'; ctx.lineWidth = 1.7; ctx.lineJoin = 'round'; ctx.stroke();
+    text(word, bx, y0 + bh / 2 + 0.5, fs, '#fff8e6', 'center', 'body');
     ctx.restore();
   }
   for (const k of heads) {
@@ -1463,9 +1462,9 @@ function wizDrawHeads(st, rightBox, newsBox) {
     const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
     const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
-    rr(cx - tw / 2, top, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.beginPath();
+    const hc = h.gold ? '#d9b05a' : Quill.tone(PCOL[k.p.id]);
+    Quill.tag(cx - tw / 2, top, tw, th); ctx.strokeStyle = hc; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - tw / 2 + 7, top + (pl.under ? 1.4 : th - 1.4)); ctx.lineTo(cx + tw / 2 - 7, top + (pl.under ? 1.4 : th - 1.4)); ctx.stroke();
+    ctx.fillStyle = hc; ctx.beginPath();
     if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
     else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
     ctx.closePath(); ctx.fill();
@@ -1476,7 +1475,8 @@ function wizDrawHeads(st, rightBox, newsBox) {
 }
 // the class change: two tall classroom doors swing shut over the screen (k = 0 open .. 1 shut), with a brass ring each
 function wizDrawWipe(k) { WZA.doors(k); }
-function wizHud(st) {
+const wizHud = st => Quill.bare(() => wizHudOn(st));   // (words, keys and signs: no ink laid over them)
+function wizHudOn(st) {
   const ph = wizPh(st), big = wizBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
   // the classroom doors swing shut at the end of a class, and open on the next one (under the HUD)
   if (cut && cut.shut) wizDrawWipe(clamp((cut.t - 2.6) / 1.1, 0, 1));
@@ -1497,8 +1497,7 @@ function wizHud(st) {
   if (newsBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = newsBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1) * (wizUnder(x0, y0, x1, newsBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke(); }
+    Quill.tag(x0, y0, w, nh);
     text(n.text, W / 2, y0 + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
     ctx.restore();
   }
@@ -1507,8 +1506,7 @@ function wizHud(st) {
   if (noteBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = noteBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = noteBox.a * (G.introT <= 0 && wizUnder(x0, y0, x1, noteBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke();
+    Quill.tag(x0, y0, w, nh);
     text(st.cpNote.text, W / 2, y0 + nh / 2 + 0.5, nfs, C.gold, 'center', 'body');
     ctx.restore();
   }
