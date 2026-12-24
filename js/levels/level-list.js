@@ -362,7 +362,7 @@ const LEVELS = [
     },
     theme: { scene: 'pizza1', skyTop: '#f6b36c', skyBot: '#ffe3b0', stone: '#b98a63', stoneLight: '#cfa27a', stoneEdge: '#7d5638', grass: '#e2d3b4', grassDark: '#b39c78', rope: '#e4572e' }, switches: {}, signs: [], map: ['12'] },
   // 5-3: sliding puzzles in ice caves with fast rides between them. The map is made in world5/ice-slide-map.js, the rules are in ice-slide.js.
-  { name: 'Ice Slide', drawn: true, world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', loadScene: 'ice1', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
+  { name: 'Ice Slide', drawn: true, world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, noTiles: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', loadScene: 'ice1', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
     cam: { zoom: 1.1, min: 0.78, look: 0, pad: [190, 130], leash: false, y: 0.56 },
     legend: { down: 'duck, drop, hold to go back', padDown: 'down ducks, drops, hold to go back' }, // no act button: "go back" is hold ▼ for 1 s
     howTo: [

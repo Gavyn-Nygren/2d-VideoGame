@@ -89,11 +89,11 @@ const InkLand = {
   // stretches of the outline one can stand on: [[x, y], ...] each, left to right
   tops(P, steep = 0.5) { const out = []; for (const r of P.runs) { let q = null; for (const s of r) { if (-s.ny > steep) { if (!q) out.push(q = [[s.x0, s.y0]]); q.push([s.x1, s.y1]); } else q = null; } } return out; },
   // snow on land: a thick quilt with lobes that hang over, blue in its shade, ink under it. pts: [[x, y], ...] left to right
-  // o: { d: how thick, open: [left, right]: it goes on beyond that end, white, mid, shade, ink }
+  // o: { d: how thick, open: [left, right]: it goes on beyond that end, thin: how long it takes to thin out at an end (14 px), white, mid, shade, ink }
   snow(c, pts, o = {}) {
     const d = o.d || 13, n = Quill.n1, x0 = pts[0][0], x1 = pts[pts.length - 1][0], sd = o.seed || 3, white = o.white || '#f7f5ee', mid = o.mid || '#d5e1e8', shade = o.shade || '#93aec4', ink = o.ink || '#2b3a4a', V = Quill.sight(c); if (x1 - x0 < 4) return;
     const Y = x => { let i = 0, j = pts.length - 1; while (j - i > 1) { const m = (i + j) >> 1; if (pts[m][0] <= x) i = m; else j = m; } const a = pts[i], b = pts[j]; return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / Math.max(0.01, b[0] - a[0]), 0, 1); };
-    const end = x => Math.min(o.open && o.open[0] ? 1 : clamp((x - x0) / 14, 0, 1), o.open && o.open[1] ? 1 : clamp((x1 - x) / 14, 0, 1)), low = x => { const e = end(x), w = Math.abs(Math.sin(x * 0.052 + 1.3 * n(sd, x * 0.021))); return d * (0.34 + 0.4 * w + 0.32 * (n(sd + 4, x * 0.045) * 0.5 + 0.5)) * Math.sqrt(e * (2 - e)); };
+    const thin = o.thin || 14, end = x => Math.min(o.open && o.open[0] ? 1 : clamp((x - x0) / thin, 0, 1), o.open && o.open[1] ? 1 : clamp((x1 - x) / thin, 0, 1)), low = x => { const e = end(x), w = Math.abs(Math.sin(x * 0.052 + 1.3 * n(sd, x * 0.021))); return d * (0.34 + 0.4 * w + 0.32 * (n(sd + 4, x * 0.045) * 0.5 + 0.5)) * Math.sqrt(e * (2 - e)); };
     const a = Math.max(x0, V[0] - 30), b = Math.min(x1, V[2] + 30); if (b <= a) return; const xs = [a]; for (let x = Math.ceil((a + 0.5) / 5) * 5; x < b - 0.5; x += 5) xs.push(x); xs.push(b);
     const band = (f0, f1) => { c.beginPath(); xs.forEach((x, i) => (i ? c.lineTo(x, Y(x) + f0(x)) : c.moveTo(x, Y(x) + f0(x)))); for (let i = xs.length - 1; i >= 0; i--) c.lineTo(xs[i], Y(xs[i]) + f1(xs[i])); c.closePath(); c.fill(); }, up = x => -1.4 * end(x);
     c.fillStyle = Brush.a(ink, 0.24); band(up, x => low(x) + 5 * end(x)); c.fillStyle = shade; band(up, low); c.fillStyle = mid; band(up, x => low(x) * 0.8 - 1); c.fillStyle = white; band(up, x => low(x) * 0.5 - 0.4 + n(sd + 9, x * 0.09) * 1.2);
