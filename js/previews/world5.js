@@ -15,45 +15,54 @@ function pw5Veil(v, a, col) {
 }
 
 /* ---------- 5-1 Two-Seat Car ---------- */
-// a picture from the game's own painters, on the preview's canvas: (x, y) is where its foot stands
-function pw5Pic(v, sp, x, y, s = 1, rot = 0) {
-  const k = _spriteScale * (sp.k || 1), c = v.ctx; c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s, s); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(sp, -sp.px / k, -sp.py / k, sp.width / k, sp.height / k); c.restore();
+// the trip itself (js/levels/world5/two-seat-car*.js), built once for the preview and looked at from above
+let pw5TripKeep = null;
+function pw5TripPart() {
+  if (pw5TripKeep) return pw5TripKeep;
+  const keep = [G.mst, G.players, G.spawnPts], st = {};
+  try { G.mst = st; G.players = [0, 1].map(id => ({ id, x: 0, y: 0, w: PW, h: PH })); MODES.car.setup(st, null); tripReset(); } finally { [G.mst, G.players, G.spawnPts] = keep; }
+  st.snacks = st.snacks.filter(q => q.kind !== 9); return pw5TripKeep = st;
 }
-const pw5Prop = (v, key, n, x, y, s) => { const A = TP_ART[key], b = A.b; pw5Pic(v, artSprite('TP' + key + n, b[0] + b[2], b[1] + b[3], b[0], b[1], c => A.paint(c, n), 1.3), x, y, s); };
-// their car with both of them in it, driving right
-function pw5Car(v, x, y, o = {}) {
-  const s = o.s || 1, c = v.ctx; if (!o.air) { c.fillStyle = 'rgba(24,18,48,0.28)'; v.rr(x - 30 * s, y - 8 * s, 58 * s, 22 * s, 8 * s); c.fill(); }
-  c.save(); c.translate(x, y); c.rotate(o.rot || 0); pw5Pic(v, tripCarSprite('trip', o.d || 0, TRIP_CAR.trip.col), 0, 0, s); v.hero(0, -2 * s, -9 * s, { s: 0.7 * s, face: 1, mood: o.mood }); v.hero(1, -8 * s, 0, { s: 0.7 * s, face: 1, mood: o.mood });
-  c.fillStyle = '#ffcf4a'; v.rr(-24 * s, -2 * s, 36 * s, 11 * s, 3 * s); c.fill(); c.fillStyle = '#e0a52e'; c.fillRect(-23 * s, 5 * s, 34 * s, 4 * s); c.restore();
+// its land and road in pieces, each a kept picture
+const pw5TripGround = (i, j) => artSprite('pw5trip' + i + '|' + j, TRIP_CH + 2, TRIP_CH + 2, 0, 0, c => { if (i >= 0 && j >= 0) c.drawImage(tripPiece(i, j, 1.15), 0, 0, TRIP_CH + 0.5, TRIP_CH + 0.5); });
+// round (cx, cy), k = how big; night = 0..1; fn(st) sets the car and the rest before it is drawn
+function pw5Trip(v, cx, cy, k, night, fn) {
+  const c = v.ctx, st = pw5TripPart(), keep = [G.mst, G.players, Lumen.lamp, Lumen.warp, Cam.view, Cam.z, Cam.see, TA.now], V = { x: cx - 160 / k, y: cy - 90 / k, w: 320 / k, h: 180 / k };
+  try {
+    G.mst = st; G.players = [0, 1].map(id => ({ id, x: 0, y: 0, w: PW, h: PH, alive: true })); Lumen.lamp = Lumen.warp = () => {}; Cam.view = () => V; Cam.z = 1; Cam.see = (x, y, m = 0) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m; TA.now = { dark: night, sunny: 1 - night, glit: night > 0.5 ? ['#cfe0ff', 0.6] : ['#ffffff', 0.7] };
+    st.t = v.t; fn(st);
+    v.game(() => {
+      c.save(); c.translate(160, 90); c.scale(k, k); c.translate(-cx, -cy); let sea = false; const S = TRIP_CH;
+      for (let j = Math.floor(V.y / S); j * S < V.y + V.h; j++) for (let i = Math.floor(V.x / S); i * S < V.x + V.w; i++) { if (i < 0 || j < 0) continue; if (tripWash(i, j).sea) sea = true; blitSprite(pw5TripGround(i, j), i * S, j * S); }
+      if (sea) tripWaves(st, V); tripBridgeBack(st); const car = st.car;
+      if (night) { // the light of the evening over the land; the lamps shine into it
+        c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = qMix('#ffffff', '#8b96c4', night); c.fillRect(V.x, V.y, V.w, V.h); c.globalCompositeOperation = 'lighter';
+        const lamp = (x, y, r, col) => { c.save(); c.translate(x, y); c.scale(r / 60, r / 60); c.drawImage(softPuff(col), -60, -60, 120, 120); c.restore(); }; lamp(car.x + Math.cos(car.a) * 110, car.y - car.z * TRIP_UP, 105, 'rgba(255,214,130,0.42)'); for (const q of [[5572, 3456], [5048, 3456], [5572, 3690], [5048, 3690]]) lamp(q[0], q[1] - 40, 110, 'rgba(255,196,110,0.34)'); c.restore();
+      }
+      tripDraw(st); if (car.air > 0) tripDrawCar(st); c.restore();
+    });
+  } finally { [G.mst, G.players, Lumen.lamp, Lumen.warp, Cam.view, Cam.z, Cam.see, TA.now] = keep; }
 }
-function pw5Road(v, key, land, tar, o = {}) {
-  pw5Pic(v, artSprite('pw5r' + key, 640, 190, 0, 0, c => {
-    c.fillStyle = land; c.fillRect(0, 0, 640, 190); for (let i = 0; i < 420; i++) { const x = v.rand(i) * 640, y = v.rand(i + 999) * 190; c.strokeStyle = i & 1 ? 'rgba(255,255,220,0.35)' : 'rgba(30,70,40,0.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 1.5, y - 4); c.moveTo(x + 2, y); c.lineTo(x + 4, y - 3.4); c.stroke(); if (i % 9 === 0) { c.fillStyle = ['#ffffff', '#ffe25a', '#ff9fc2'][i % 3]; c.beginPath(); c.arc(x, y, 1.5, 0, 7); c.fill(); } }
-    c.fillStyle = o.kerb || '#c3ad7c'; c.fillRect(0, 78, 640, 78); c.fillStyle = tar; c.fillRect(0, 86, 640, 62); for (let i = 0; i < 260; i++) { c.fillStyle = i & 1 ? 'rgba(255,255,255,0.13)' : 'rgba(20,14,40,0.16)'; c.fillRect(v.rand(i + 50) * 640, 87 + v.rand(i + 70) * 59, 1.4, 1.2); } c.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 16; i++) c.fillRect(i * 40, 115.6, 22, 2.8);
-  }, 1.4), -(o.x || 0) % 320, 0);
-}
-// a farm road with sheep in the way: a honk clears it; then the city at night and a jump over the open bridge
+// sheep on the farm road, a honk clears it; then, in the evening, the turbo and a jump over the open bridge
 definePreview('Two-Seat Car', {
   blurb: 'One of you steers, the other has the pedals. A long road trip, from morning to night!',
-  loop: 7.2, still: 1.5,
+  loop: 8, still: 1.5,
   draw(v, t) {
-    const c = v.ctx, two = t > 3.5, u = two ? t - 3.5 : t;
-    if (!two) {
-      const go = u < 1 ? u * 46 : u < 2 ? 46 + (u - 1) * 6 : 52 + (u - 2) * (u - 2) * 90, x = go * 1.4; pw5Road(v, 'day', '#9acc58', '#a39788', { x });
-      for (const [k, n, px, py, s] of [['barn', 0, 40, 66, 0.44], ['tree', 0, 128, 70, 0.5], ['cow', 0, 176, 62, 0.7], ['mill', 0, 246, 74, 0.6], ['tree', 7, 318, 68, 0.52], ['cow', 1, 380, 66, 0.7], ['sunfl', 0, 432, 74, 0.8], ['tree', 2, 486, 70, 0.5]]) { pw5Prop(v, k, n, px - x * 0.98, py, s); if (k === 'mill') pw5Pic(v, artSprite('tripSails', 130, 130, 65, 65, c => Brush.sails(c, 0, 0, 62, '#fff7e6', 0), 1.3), px - x * 0.98, py - 87 * s, s, t * 0.55); }
-      const run = u > 1.35 ? (u - 1.35) * 150 : 0; for (let i = 0; i < 6; i++) { const X = 236 + (i % 2) * 24 - x + 68, Y = 96 + i * 13 + u * 7 + run; if (Y < 230 && X > -30) pw5Pic(v, tripAnimal('sheep', 0, Math.sin(t * 14 + i) > 0 ? 1 : 0), X, Y - (run ? Math.abs(Math.sin(t * 14 + i)) * 7 : 0), 0.86); }
-      const cx = 96 + (u > 2 ? (u - 2) * 60 : 0); pw5Car(v, cx, 128 + Math.sin(t * 30) * 0.4, { s: 1.05, mood: u > 1.2 && u < 1.8 ? 'grit' : 'happy' });
-      if (u > 1.1 && u < 1.75) for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(255,246,200,' + (0.9 - i * 0.2) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(cx + 22, 118, 16 + i * 10 + (u - 1.1) * 26, -0.55, 0.55); c.stroke(); } if (u > 1.1 && u < 2) v.label('HONK!', cx + 6, 78, 17, v.c.gold);
-      pw5Prop(v, 'rail', 0, 60 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 114 - x, 176, 0.9); pw5Prop(v, 'bale', 1, 200 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 300 - x, 176, 0.9); pw5Prop(v, 'rail', 0, 354 - x, 176, 0.9);
+    if (t < 4) {
+      const k = 0.62, s0 = pw5TripPart().mobs.find(m => m.kind === 'sheep').s, go = t < 1 ? t * 130 : t < 1.9 ? 130 + v.ease.out(v.seg(t, 1, 1.9)) * 34 : 164 + (t - 1.9) * (t - 1.9) * 88, s = s0 - 262 + go, q = tripAt(s), at = tripAt(s0 - 60 + v.ease.inOut(v.seg(t, 2.2, 4)) * 150);
+      pw5Trip(v, at.x, at.y - 6, k, 0, st => {
+        Object.assign(st.car, tripCar(s, 14)); Object.assign(st.car, { v: t < 1 ? 130 : t > 2 ? 180 : 20, bump: 0, boost: 0, air: 0, z: 0, squash: 0 }); st.car.a += 0.02 * Math.sin(t * 3); st.lift = 0; st.bell = false;
+        const m = st.mobs.find(m => m.s === s0), run = Math.max(0, t - 1.42); m.go = true; m.done = false; m.run = run > 0 ? 1 : 0; for (const o of st.mobs) if (o !== m) o.done = true;
+        m.list.forEach((a, i) => { const l = -52 + (i * 37 % 104) + t * 6 + run * (120 + i * 9), p = tripPos(s0 - 34 + (i * 53 % 88), l); a.x = p.x; a.y = p.y; a.l = l; a.f = 1; a.moving = true; a.hop = run > 0 && run < 0.5 ? 0.5 - run : 0; });
+      });
+      const X = 160 + (q.x - at.x) * k, Y = 90 + (q.y - at.y + 6) * k; if (t > 1.2 && t < 1.95) { const u = t - 1.2, c = v.ctx; for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(255,244,200,' + Math.max(0, 0.95 - i * 0.2 - u * 0.7) + ')'; c.lineWidth = 2.6; c.beginPath(); c.arc(X + 16, Y - 4, 16 + i * 10 + u * 30, q.a - 0.55, q.a + 0.55); c.stroke(); } v.label('HONK!', X - 4, Y - 52, 17, v.c.gold); }
     } else {
-      const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#141c44'); g.addColorStop(1, '#223468'); c.fillStyle = g; c.fillRect(0, 0, 320, 180); for (let i = 0; i < 30; i++) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.6 * Math.abs(Math.sin(t * 2 + i))) + ')'; c.fillRect(v.rand(i) * 320, v.rand(i + 40) * 60, 1.4, 1.4); }
-      for (const [n, px, s] of [[0, 34, 0.42], [9, 104, 0.36], [2, 262, 0.4], [6, 326, 0.42]]) pw5Prop(v, 'block', n, px, 122, s); c.fillStyle = 'rgba(16,22,58,0.35)'; c.fillRect(0, 0, 320, 122);
-      c.fillStyle = '#17508a'; c.fillRect(0, 122, 320, 60); for (let i = 0; i < 16; i++) { c.fillStyle = i % 3 ? 'rgba(160,210,255,0.35)' : 'rgba(255,214,130,0.6)'; c.fillRect((v.rand(i) * 340 + t * 8) % 330 - 8, 130 + v.rand(i + 9) * 46, 14, 1.6); }
-      const half = (x, d) => { c.save(); c.translate(x, 122); c.rotate(-0.42 * d); c.fillStyle = '#c9503f'; c.fillRect(d > 0 ? 0 : -72, 0, 72, 9); c.fillStyle = '#5b6178'; c.fillRect(d > 0 ? 0 : -72, -4, 72, 5); c.fillStyle = '#ffd447'; c.fillRect(d > 0 ? 64 : -72, -4, 8, 13); c.restore(); }; c.fillStyle = '#5b6178'; c.fillRect(0, 118, 48, 6); c.fillRect(272, 118, 48, 6); c.fillStyle = '#8f8aa0'; c.fillRect(0, 124, 48, 60); c.fillRect(272, 124, 48, 60); half(48, 1); half(272, -1);
-      const k = u / 3.7, a = v.seg(k, 0, 0.2), j = v.seg(k, 0.2, 0.62), l = v.seg(k, 0.62, 0.9), X = a < 1 ? v.lerp(-40, 50, a) + 0 : j < 1 ? v.lerp(50, 232, j) : v.lerp(232, 360, l), up = a < 1 ? 0 : j < 1 ? 26 * Math.min(1, j * 4) * (1 - 0 * j) + 58 * 4 * j * (1 - j) * 0.62 : 26 * (1 - v.clamp(l * 3, 0, 1)), rot = a < 1 ? 0 : j < 1 ? v.lerp(-0.42, 0.42, j) : 0.42 * (1 - v.clamp(l * 3, 0, 1));
-      for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? 'rgba(255,170,70,0.8)' : 'rgba(255,240,170,0.9)'; c.beginPath(); c.arc(X - 28 - i * 8, 108 - up + Math.sin(t * 30 + i) * 2, 6 - i * 0.8, 0, 7); if (k < 0.5) c.fill(); } pw5Car(v, X, 112 - up, { s: 0.95, rot, air: 1, mood: j > 0 && j < 1 ? 'wow' : 'joy' }); if (j > 0.05 && j < 0.95) v.label('TURBO!', 160, 30, 20, v.c.gold);
+      const u = t - 4, k = 0.56, st0 = pw5TripPart(); st0.lift = 1; const w = tripLeafW(st0), a = 5540 - w, b = 5080 + w, h = tripLeafZ(st0, w), T1 = 1.25, T2 = 2.55; // the two ends of the open halves; when it takes off and lands
+      const x = u < T1 ? v.lerp(5820, a, Math.pow(u / T1, 1.25)) : u < T2 ? v.lerp(a, b - 34, (u - T1) / (T2 - T1)) : b - 34 - (u - T2) * 300, f = v.clamp((u - T1) / (T2 - T1), 0, 1), fly = f > 0 && f < 1, z = fly ? v.lerp(h, tripLeafZ(st0, w - 34), f) + 4 * 58 * f * (1 - f) : x > 5310 ? tripLeafZ(st0, 5540 - x) : x > 5080 ? tripLeafZ(st0, x - 5080) : 0;
+      pw5Trip(v, v.lerp(5400, 5250, v.ease.inOut(v.seg(u, 0.5, 3.2))), 3532, k, 0.8, st => { for (const o of st.mobs) o.done = true; st.bell = true; st.bridgeT = 5 + u; Object.assign(st.car, { x, y: 3584, a: Math.PI, va: Math.PI, s: tripS('bridge'), l: 0, z, v: 330, air: fly ? 0.3 : 0, boost: u > 0.45 && u < 2.1 ? 1 : 0, squash: u > T2 ? Math.max(0, 1 - (u - T2) * 3.4) : 0, lean: fly ? Math.cos(f * 3.14) * 1.4 : 0, sink: 0, spin: 0, wheel: 0, bump: 0 }); });
+      if (u > 0.6 && u < 2.1) v.label('TURBO!', 160, 30, 20, v.c.gold);
     }
-    pw5Veil(v, 1 - v.seg(t, 0, 0.18) + v.seg(t, 3.34, 3.5) * (t < 3.5 ? 1 : 0) + (t >= 3.5 ? 1 - v.seg(t, 3.5, 3.68) : 0) + v.seg(t, 7.02, 7.2), '#1c1e26');
+    pw5Veil(v, 1 - v.seg(t, 0, 0.18) + v.seg(t, 3.84, 4) * (t < 4 ? 1 : 0) + (t >= 4 ? 1 - v.seg(t, 4, 4.18) : 0) + v.seg(t, 7.82, 8), '#1c1e26');
   },
 });
 
