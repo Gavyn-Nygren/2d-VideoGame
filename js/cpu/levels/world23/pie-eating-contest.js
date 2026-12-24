@@ -6,11 +6,11 @@
      to dive in, ▲ to spit a stone. It sees what is on the screen: the pies, its breath, whether your face is up.
      Every dive it picks how little breath it dares to come up with. Hard dares nearly everything and seldom runs out, Normal
      comes up earlier, Easy much earlier and now and then forgets to breathe at all. Easy also aims badly at flying pies,
-     lets its tower lean further before it pushes, and seldom spits. When it is well ahead, it takes longer and longer rests, so
-     that a beginner stays in the match. */
+     lets its tower lean further before it pushes, and seldom spits. When it is ahead, it takes longer rests (Normal shorter ones),
+     so that a beginner stays in the match. */
   const SK = {
     easy: { stop: 0.73, sd: 0.12, go: 0.99, forget: 0.2, aim: 48, late: 0.28, miss: 0.6, spit: 0.14, duck: 0, lean: 0.22, calm: 0.08, think: 1.2, rest: 5, ease: 3 },
-    normal: { stop: 0.32, sd: 0.08, go: 0.95, forget: 0.05, aim: 24, late: 0.12, miss: 0.22, spit: 0.6, duck: 0.35, lean: 0.14, calm: 0.13, think: 0.4, rest: 0.7, ease: 0 },
+    normal: { stop: 0.38, sd: 0.08, go: 0.96, forget: 0.06, aim: 26, late: 0.14, miss: 0.26, spit: 0.5, duck: 0.35, lean: 0.15, calm: 0.13, think: 0.5, rest: 0.9, ease: 1 },
     hard: { stop: 0.27, sd: 0.07, go: 0.94, forget: 0.045, aim: 17, late: 0.08, miss: 0.15, spit: 1.1, duck: 0.55, lean: 0.12, calm: 0.14, think: 0.32, rest: 0.54, ease: 0 },
   };
   const skOf = s => (s.stop ? s : s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.5, LIKE = { gold: 2.4, chilli: 0.9, soap: 0 };
@@ -23,7 +23,11 @@
     bubbleHidden: true,
     bubblePos(p) { const st = G.mst; return st && st.e ? { x: st.e[p.id].x, y: PIE.mouthY(st, st.e[p.id]) - st.R.sc * 24 } : { x: p.x, y: p.y }; },
     reset(S) { S.e = null; },
-    think(S, p, o, dt, info) { const out = this.plan(S, p, o, dt, info), E = info.mst && info.mst.e && info.mst.e[p.id]; if (E && !E.tw) { if (E.x <= E.lo + 1) delete out.left; if (E.x >= E.hi - 1) delete out.right; } return out; },
+    think(S, p, o, dt, info) { const out = this.plan(S, p, o, dt, info), E = info.mst && info.mst.e && info.mst.e[p.id]; 
+      if (E && !E.tw) { if (E.x <= E.lo + 1) delete out.left; if (E.x >= E.hi - 1) delete out.right;
+        const d = (out.right ? 1 : 0) - (out.left ? 1 : 0); S.dirT = (S.dirT || 0) + dt; if (d && d !== S.dir) { if (S.dir && S.dirT < 0.22) { delete out.left; delete out.right; } else { S.dir = d; S.dirT = 0; } } } // (nobody turns round faster than that)
+      return out;
+    },
     plan(S, p, o, dt, info) {
       const out = {}, st = info.mst, P = PIE; if (!st || !st.e) return out; const me = st.e[p.id], ot = st.e[1 - p.id], sk = skOf(info.skill), m = G.match, R = st.R, ease = (sk.ease || 0) * clamp(((me.pts - ot.pts) / R.goal - 0.01) / 0.13, 0, 1);
       if (S.e !== me) { S.e = me; S.stop = sk.stop; S.rest = 0.1 + Math.min(1.2, sk.rest) * Math.random(); S.x = null; S.t = 0; S.f = null; S.said = 0; S.aimed = {}; S.dry = 0; }
@@ -40,7 +44,8 @@
         const T = me.tw; if (!T || T.fall || T.n <= 0) { S.held = false; return out; } const e = T.th + T.om * 0.55; if (Math.abs(e) > (S.push ? sk.lean * 0.4 : sk.lean)) { S.push = 1; if (e > 0) out.left = true; else out.right = true; } else S.push = 0;
         if (S.held) { if (me.air < S.stop || Math.abs(e) > sk.lean + 0.17) { S.held = false; S.rest = 0.05 + sk.rest * Math.random() + ease * 0.4; } else out.act = true; } else { spit(); if (S.rest <= 0 && me.air > sk.go * 0.8 && Math.abs(e) < sk.calm + clamp(-S.rest - 0.8, 0, 3) * 0.06) { dive(); out.act = true; } } return out;
       }
-      if (deep) { const q = under; if (!q || me.air < S.stop) { S.held = false; S.x = null; S.rest = 0.04 + sk.rest * Math.random() + ease; if (ease > 1.4 && q) cpuSay(p, 'Phew. A short break.'); return out; } out.act = true; if (R.k === 'last' && Math.abs(me.x - P.CX) > 14) { if (me.x > P.CX) out.left = true; else out.right = true; } else if (P.mean(q, me.x, 24) < (R.k === 'giant' ? 22 : 13)) { const l = P.mean(q, me.x - 46, 26), r = P.mean(q, me.x + 46, 26); if (Math.max(l, r) < 4 && P.top(q, me.x) < 5) { S.held = false; out.act = false; S.x = null; return out; } if ((S.gnaw = (S.gnaw || 0) - dt) <= 0) { S.gnaw = 0.32; const w = q.x + (S.off || 0) - me.x; S.side = R.k === 'ride' && q === S.offQ && Math.abs(w) > 12 && P.mean(q, q.x + S.off, 26) > 6 ? Math.sign(w) : l > r + 2 ? -1 : r > l + 2 ? 1 : 0; } if (S.side < 0) out.left = true; else if (S.side > 0) out.right = true; } if (R.k === 'ride' && (Math.abs(q.x - P.CX) > 372 || q.kind === 'soap')) { S.held = false; out.act = false; } return out; }
+      if (deep) { const q = under; if (!q || me.air < S.stop) { S.held = false; S.x = null; S.rest = 0.04 + sk.rest * Math.random() + ease; if (ease > 1.4 && q) cpuSay(p, 'Phew. A short break.'); return out; } out.act = true; if (R.k === 'last' && Math.abs(me.x - P.CX) > 14) { if (me.x > P.CX) out.left = true; else out.right = true; } else if (P.mean(q, me.x, 24) < (R.k === 'giant' ? 22 : 13)) { const by = R.k === 'giant' && Math.abs(ot.x - me.x) < 84 ? Math.sign(ot.x - me.x) : 0, l = by < 0 ? 0 : P.mean(q, me.x - 46, 26), r = by > 0 ? 0 : P.mean(q, me.x + 46, 26); // (not towards somebody right beside it)
+        if (Math.max(l, r) < 4 && P.top(q, me.x) < 5) { S.held = false; out.act = false; S.x = null; return out; } if ((S.gnaw = (S.gnaw || 0) - dt) <= 0) { S.gnaw = 0.32; const w = q.x + (S.off || 0) - me.x; S.side = R.k === 'ride' && q === S.offQ && Math.abs(w) > 12 && P.mean(q, q.x + S.off, 26) > 6 ? Math.sign(w) : l > r + 2 ? -1 : r > l + 2 ? 1 : 0; } if (S.side < 0) out.left = true; else if (S.side > 0) out.right = true; } if (R.k === 'ride' && (Math.abs(q.x - P.CX) > 372 || q.kind === 'soap')) { S.held = false; out.act = false; } return out; }
       S.held = false; spit(); S.full = me.air > 0.99 ? (S.full || 0) + dt : 0; if (S.full > 2 + ease) S.rest = 0; const ready = S.rest <= 0 && me.air > sk.go; S.idle = ready ? (S.idle || 0) + dt : 0; // (kept from the best spot for a while, by somebody who leans on it: then it eats where it stands)
       if (S.idle > (R.k === 'storm' ? 3 : 1.3) && under && under.kind !== 'soap' && !under.back && P.mean(under, me.x, 24) > 14) { S.idle = 0; dive(); out.act = true; return out; }
 
@@ -52,6 +57,8 @@
         if ((d < 10 || d < 30 && P.mean(b, me.x, 24) >= 7) && ready && !b.back && under === b) { dive(); out.act = true; } } else go(P.CX + (me.k ? 100 : -100), 40); return out; }
       const q = R.k === 'dunk' ? st.pies.find(z => z.k === me.k) : st.pies[0]; if (!q || q.slide) return out;
       if (S.x === null || S.t <= 0) { S.t = sk.think * (2 + Math.random()); if (R.k === 'last') S.x = P.CX + (me.k ? 6 : -6); else if (R.k === 'giant') { S.x = spot(q, me.x, me.lo, me.hi, 0.14, X => { let n = Math.abs(ot.x - X) < 100 ? 40 : 0; for (const s of st.bake) if (!s.got) { const d = Math.abs(s.x - X); if (d < 34) n -= s.k === 'gold' ? 46 : s.k === 'birds' ? (sk.miss < 0.3 ? -50 : 0) : s.k === 'air' ? 14 : 6; } return n; }); } else S.x = spot(q, me.x, me.lo, me.hi, 0.02); S.x += gauss() * sk.aim * 0.25; }
+      // (the best spot is behind somebody who stands at the very end, where nobody gets past: then the best one on its own side)
+      if (R.k === 'giant' && Math.abs(ot.x - me.x) < 84 && (S.x - me.x) * (ot.x - me.x) > 0 && (ot.x < me.x ? ot.x - me.lo : me.hi - ot.x) < 80) S.x = (ot.x < me.x ? spot(q, me.x, me.x, me.hi, 0.14) : spot(q, me.x, me.lo, me.x, 0.14)) || me.x;
       const near = R.k === 'last' ? 70 : 12; if (go(S.x, 9) < near && ready) { if (under) { dive(); out.act = true; } else S.x = spot(q, me.x, me.lo, me.hi, 0.02); } return out; // (nothing there: look again, and closely)
     },
   });

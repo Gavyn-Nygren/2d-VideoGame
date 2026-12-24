@@ -138,7 +138,7 @@ const PIE = {
   // ---------- the turning table: pies on a ring; only those in front can be eaten
   ring(st, dt) {
     const G0 = st.ring; G0.t += dt; if (G0.turn > 0) { G0.turn -= dt; if (G0.turn <= 0) { G0.dir *= -1; G0.t = 0; Sfx.play('pieBell'); } } else if (G0.t > 8.5) { G0.turn = 0.9; Sfx.play('pieBell'); FX.word('OTHER WAY!', this.CX + 215, this.TY - 232, '#ffe27a', 34); } const w = (0.42 + Math.min(0.16, st.rt * 0.005)) * G0.dir * (G0.turn > 0 ? Math.max(0, G0.turn - 0.4) * 2 : Math.min(1, G0.t * 2 + 0.05)); G0.w += (w - G0.w) * Math.min(1, dt * 5); G0.a += G0.w * dt;
-    for (const q of st.pies) { const a = q.a + G0.a, s = Math.sin(a); q.vx = -Math.sin(a) * this.RX * G0.w; q.x = this.CX + Math.cos(a) * this.RX; q.s = s; q.y = (s - 1) * 74; q.z = 0.74 + 0.26 * s; q.back = s < 0.42; if (s < -0.5 && (q.left < 0.2 || q.used)) { const k = st.fresh++; Object.assign(q, this.pie(['blue', 'cherry', 'soap', 'custard', 'gold', 'lime', 'chilli', 'cream', 'soap', 'apple'][k % 10], q.x, 170, 46, { a: q.a, back: true, s, z: q.z, y: q.y }), { used: 0 }); } }
+    for (const q of st.pies) { const a = q.a + G0.a, s = Math.sin(a); q.vx = -Math.sin(a) * this.RX * G0.w; q.x = this.CX + Math.cos(a) * this.RX; q.s = s; q.y = (s - 1) * 74; q.z = 0.74 + 0.26 * s; q.back = s < 0.42; if (s > 0.9 && q.kind === 'soap') q.used = 1; /* (a soap that nobody fell for leaves too, or in the end there would be nothing but soap) */ if (s < -0.5 && (q.left < 0.2 || q.used)) { const k = st.fresh++; Object.assign(q, this.pie(['blue', 'cherry', 'soap', 'custard', 'gold', 'lime', 'chilli', 'cream', 'soap', 'apple'][k % 10], q.x, 170, 46, { a: q.a, back: true, s, z: q.z, y: q.y }), { used: 0 }); } }
   },
 };
 
