@@ -73,7 +73,7 @@ MODES.curling = {
   aboard(st, x, y, col) { st.fly.push({ x, y, t: 0, i: st.n, col }); st.n++; st.run = st.T - (st.lastP || 0) < 1.6 ? (st.run || 0) + 1 : 0; st.lastP = st.T; Sfx.play('cuPeng', st.run); FX.word('+1', x, y - 34, '#ffe08a', 20); },
 
   step(dt) {
-    const st = G.mst, s = st.s; st.T += dt; st.t += dt; const k = cuPart(s.x); if (k !== st.part) { st.part = k; const q = CU.parts[k]; if (q.title) HUD.chapter(q.title, q.sub); if (k >= 2) st.safe = CU.parts[k].x + 60; if (k === 4) { st.crack = s.x - 620; Sfx.play('cuCrack'); } if (k === 5) st.crack = -1; }
+    const st = G.mst, s = st.s; st.T += dt; st.t += dt; const k = s.air ? 6 : cuPart(s.x); if (k !== st.part) { st.part = k; const q = CU.parts[k]; if (q.title) HUD.chapter(q.title, q.sub); if (k >= 2) st.safe = CU.parts[k].x + 60; if (k === 4) { st.crack = s.x - 620; Sfx.play('cuCrack'); } if (k === 5) st.crack = -1; }
     this[st.ph](st, dt); if (G.mode !== 'play') return;
     for (const q of st.items) if (q.slide > 0) { q.slide -= dt; q.cool -= dt; q.x += q.vx * dt; q.y = clamp(q.y + q.vy * dt, cuMid(q.x) - cuHalf(q.x) + 20, cuMid(q.x) + cuHalf(q.x) - 20); q.vx *= Math.exp(-dt * 0.8); q.vy *= Math.exp(-dt * 2); } else if (q.cool > 0) q.cool -= dt;
     const l = st.trail[st.trail.length - 1]; if (!s.gone && (!l || s.x - l[0] > 13)) { st.trail.push([s.x, s.y, s.z]); if (st.trail.length > 60) st.trail.shift(); } for (const f of st.fly) f.t += dt; st.fly = st.fly.filter(f => f.t < 0.5); for (const d of st.decal) d.t += dt; st.decal = st.decal.filter(d => d.t < 5); s.wob = Math.max(0, s.wob - dt);
@@ -156,7 +156,7 @@ MODES.curling = {
       if (s.x > CU_JUMP) { s.air = true; s.t0 = st.T; s.y0 = s.y; s.x0 = s.x; Sfx.play('whoosh'); FX.word('WHEEEE!', s.x, s.y - 130, '#ffe08a', 44); Cam.punch(0.06); st.party = 1; if (!G.manual) G.slow = 0.62; }
     } else {
       s.vx = 500; const u = (s.x - s.x0) / (CU_LAND - s.x0); s.z = Math.max(0, 4 * 330 * u * (1 - u)); s.y += (cuMid(CU_LAND) - s.y) * Math.min(1, dt * 1.4); s.rot += dt * 2.2; if (u > 0.6) G.slow = 1; if (st.T % 0.05 < dt) FX.sparks(s.x - 40, s.y - s.z, 2, ['#8fffd8', '#ffd76a', '#ff9ae0'][(Math.random() * 3) | 0], 3.14, 0.6, 200);
-      if (u >= 1) { G.slow = 1; s.air = false; s.z = 0; s.vx = 200; s.vy = 0; st.ph = 'slide'; st.part = 7; const q = CU.parts[7]; HUD.chapter(q.title, q.sub); FX.boom(s.x, s.y, 0.4); FX.smoke(s.x, s.y, 26, 'rgba(255,255,255,0.95)', 18); fxShake(0.8); Sfx.play('cuHit', 1.3); s.wob = 0.8; st.h.forEach((h, i) => { h.z = 0; h.hop = 0; h.x = s.x + 60; h.y = s.y + (i ? 60 : -60); h.vx = 420; h.vy = i ? 140 : -140; }); return; }
+      if (u >= 1) { G.slow = 1; s.air = false; s.z = 0; s.vx = 200; s.vy = 0; st.ph = 'slide'; FX.boom(s.x, s.y, 0.4); FX.smoke(s.x, s.y, 26, 'rgba(255,255,255,0.95)', 18); fxShake(0.8); Sfx.play('cuHit', 1.3); s.wob = 0.8; st.h.forEach((h, i) => { h.z = 0; h.hop = 0; h.x = s.x + 60; h.y = s.y + (i ? 60 : -60); h.vx = 420; h.vy = i ? 140 : -140; }); return; }
     }
     s.x += s.vx * dt; if (!s.air) s.y += s.vy * dt;
   },
@@ -164,7 +164,7 @@ MODES.curling = {
   finish(st, dt) {
     const s = st.s; if (st.end) return; if (s.x > CU_HOUSE + 330) s.vx *= Math.exp(-dt * 3); if (s.vx > 5) return; s.vx = s.vy = 0; const d = cuDist(s.x, s.y, CU_HOUSE, CU.Y), r = d < 34 ? 0 : d < 92 ? 1 : d < 160 ? 2 : d < 232 ? 3 : 4, w = ['ON THE BUTTON!', 'In the red!', 'In the white!', 'In the blue!', 'Just outside!'][r], b = [8, 5, 3, 2, 0][r]; st.stop = ['On the button', 'Red ring', 'White ring', 'Blue ring', 'Outside'][r]; st.end = 0.001; st.ph = 'party'; st.t = 0; FX.word(w, s.x, s.y - 120, '#ffe08a', 44); Sfx.play('cuStrike'); if (r < 4) { Lumen.flash('#ffe9a8', 0.3); FX.ring(s.x, s.y, 220, '#ffe9a8', 10, 0.6); } for (let i = 0; i < b; i++) { const a = i * 0.785 + 0.4; st.items.push({ k: 'pen', x: s.x + Math.cos(a) * 230, y: s.y + Math.sin(a) * 104, vx: -Math.cos(a) * 260, vy: -Math.sin(a) * 150, slide: 1.4, cool: 0.45 + i * 0.1, col: i % 6 }); }
   },
-  party(st, dt) { const s = st.s; this.things(st, dt); st.end += dt; st.party = 1; st.h.forEach((h, i) => { h.sweep = 0; h.x += (s.x + (i ? 110 : -110) - h.x) * Math.min(1, dt * 3); h.y += (s.y + 26 - h.y) * Math.min(1, dt * 3); h.vx = h.vy = 0; h.face = i ? -1 : 1; h.ph += dt * 6; }); if (st.end % 0.25 < dt) confetti(s.x - 200 + Math.random() * 400, s.y - 240); if (st.end > 3.6) levelClear(); },
+  party(st, dt) { const s = st.s; this.things(st, dt); st.end += dt; st.party = 1; st.side = st.side || (st.h[0].x < st.h[1].x ? [-1, 1] : [1, -1]); st.h.forEach((h, i) => { /* one on each side of the stone, round the front of it if need be */ const d = st.side[i], x = s.x + d * 110, over = (h.x - s.x) * d < 70; h.sweep = 0; h.x += clamp((x - h.x) * 3, -260, 260) * dt; h.y += clamp((s.y + (over ? 92 : 26) - h.y) * (over ? 7 : 3), -300, 300) * dt; h.vx = h.vy = 0; h.face = -d; h.ph += dt * 6; }); if (st.end % 0.25 < dt) confetti(s.x - 200 + Math.random() * 400, s.y - 240); if (st.end > 3.6) levelClear(); },
 
   cam(st, k) { const s = st.s, ride = st.ph === 'ride', last = st.part === 7; let z = ride ? (s.air ? 0.82 : 0.94) : last ? 0.88 : 1.06, x = s.x + (ride ? 240 : st.ph === 'push' ? 170 : last ? 130 : 205), y = cuMid(s.x + 120) - (ride && s.air ? 70 + s.z * 0.5 : 88); if (s.gone) x = s.gx + 205; if (last) y = CU.Y - 106; if (st.ph === 'party') { x = s.x; y = s.y - 96; z = 1.1; } GAMES.look(x, y, z, k); },
 };
@@ -173,9 +173,9 @@ MODES.curling = {
 // Drawn by hand: the river and its banks in curling-land.js (CUL), what stands and slides there in curling-art.js (CUD), the far
 // country in winter-land.js. The hour goes from a golden afternoon in the village to the night of the feast
 const CU_AIR = [
-  { sky: [[0, '#56708f'], [0.1, '#a79fa4'], [0.2, '#e6b48e'], [0.32, '#f3d3a0'], [1, '#f0dcb8']], o: { sun: [742, 92, 24, '#ffe0a0'], seed: 5 }, below: '#bcaeb4', look: { day: 1, dayCol: '#fff0de', sun: [700, 90], sunCol: '#ffd9a0', rays: 0.14 } },
-  { sky: [[0, '#40567a'], [0.1, '#8f8a9c'], [0.21, '#d59c84'], [0.33, '#efc494'], [1, '#e8cfae']], o: { sun: [742, 132, 24, '#ffd08a'], stars: 14, seed: 5 }, below: '#a9a0ac', look: { day: 0.96, dayCol: '#ffe9da', sun: [700, 120], sunCol: '#ffc890', rays: 0.12 } },
-  { sky: [[0, '#16263a'], [0.14, '#2f5068'], [0.3, '#6d93a0'], [1, '#a3b7b0']], o: { stars: 90, moon: [770, 62, 25, '#f2f4ea'], seed: 7 }, below: '#5d7f8a', look: { day: 0.82, dayCol: '#c8dcec', rays: 0.05 } },
+  { sky: [[0, '#56708f'], [0.1, '#a79fa4'], [0.2, '#e6b48e'], [0.32, '#f3d3a0'], [1, '#f0dcb8']], o: { sun: [742, 112, 24, '#ffe0a0'], seed: 5 }, below: '#bcaeb4', look: { day: 1, dayCol: '#fff0de', sun: [700, 90], sunCol: '#ffd9a0', rays: 0.14 } },
+  { sky: [[0, '#40567a'], [0.1, '#8f8a9c'], [0.21, '#d59c84'], [0.33, '#efc494'], [1, '#e8cfae']], o: { sun: [742, 112, 24, '#ffd08a'], stars: 14, seed: 5 }, below: '#a9a0ac', look: { day: 0.96, dayCol: '#ffe9da', sun: [700, 120], sunCol: '#ffc890', rays: 0.12 } },
+  { sky: [[0, '#16263a'], [0.14, '#2f5068'], [0.3, '#6d93a0'], [1, '#a3b7b0']], o: { stars: 90, moon: [196, 62, 25, '#f2f4ea'], seed: 7 }, below: '#5d7f8a', look: { day: 0.82, dayCol: '#c8dcec', rays: 0.05 } },
   { sky: [[0, '#2c2c40'], [0.12, '#6b5560'], [0.24, '#b77c62'], [0.36, '#e0a878'], [1, '#d8b08c']], o: { stars: 20, seed: 9 }, below: '#8b7f86', look: { day: 0.9, dayCol: '#f6e0d2', rays: 0.05 } },
   { sky: [[0, '#0f1c30'], [0.16, '#25506a'], [0.32, '#6fa3ac'], [1, '#a9c5c8']], o: { stars: 190, moon: [180, 58, 25, '#f2f4ea'], seed: 8 }, below: '#6f98a8', look: { day: 0.84, dayCol: '#cfe6f0', rays: 0.05 } },
   { sky: null, below: '#1d2b4a', look: { day: 0.76, dayCol: '#c6d8f2', rays: 0 } },
@@ -183,6 +183,8 @@ const CU_AIR = [
   { sky: [[0, '#141a34'], [0.16, '#333f64'], [0.32, '#8a86a0'], [1, '#b7a9ac']], o: { stars: 170, seed: 4 }, below: '#8c93aa', look: { day: 0.9, dayCol: '#e2e2f4', rays: 0.05 } },
 ];
 const cuArt = (key, w, h, ox, oy, paint, k = 1.4) => artSprite('cu' + key, w, h, ox, oy, paint, k), cuPut = (sp, x, y, r = 0, sx = 1, sy = sx) => { ctx.save(); ctx.translate(x, y); if (r) ctx.rotate(r); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(sp, 0, 0); ctx.restore(); };
+// the cliffs the cave lies between, and where (and over how many px) one far country takes the place of the one before
+const CU_CAVE = [CU.parts[5].x - 60, CU.parts[6].x + 40], CU_TURN = CU.parts.map((q, i) => (i === 7 ? [21900, 1100] : [q.x, 600]));
 // the far edge of the far bank
 const cuBack = x => cuMid(x) - cuHalf(x) - 58 - 9 * Math.sin(x / 170) - 6 * Math.sin(x / 67 + 1);
 // what stands on the banks, laid out once from the start to the end so that nothing stands in anything else: a thin row of firs at
@@ -191,9 +193,9 @@ const CU_BANK = [
   [['chalet', 4], ['stall', 2.4], ['sledge', 1], ['fence', 1.4], ['pine', 2]], [['chalet', 4], ['stall', 1.6], ['sledge', 1.2], ['fence', 1.4], ['pine', 2.4]], [['pine', 11], ['deer', 1.5], ['logs', 1.2], ['rock', 1.6], ['bush', 1.4]], [['works', 2], ['crane', 1.7], ['row', 1.8], ['rough', 2], ['crates', 1.6], ['pine', 1]],
   [['hut', 3], ['boat', 1.8], ['blocks', 2], ['ices', 1.2], ['pine', 2.4]], [['crystal', 4], ['stala', 6], ['rock', 2]], [['falls', 2], ['pine', 6], ['rock', 2]], [['pine', 5], ['fence', 1.4], ['chalet', 1.2]],
 ];
-const CU_WIDE = { chalet: 74, stall: 52, sledge: 48, ices: 48, fence: 76, pine: 26, deer: 34, logs: 40, rock: 36, bush: 28, works: 118, crane: 40, row: 60, rough: 58, crates: 46, hut: 56, boat: 82, blocks: 74, crystal: 38, stala: 30, falls: 66 };
+const CU_WIDE = { chalet: 74, stall: 52, sledge: 48, ices: 48, fence: 76, pine: 26, deer: 34, logs: 40, rock: 36, bush: 28, works: 118, crane: 40, row: 60, rough: 58, crates: 46, hut: 56, boat: 82, blocks: 74, crystal: 38, stala: 30, falls: 128 };
 const cuThings = () => {
-  if (cuThings.list) return cuThings.list; const R = Brush.rng(21), L = [], up = x => cuMid(x) - cuHalf(x), lo = x => cuMid(x) + cuHalf(x), stand = [CU_HOUSE - 930, CU_HOUSE + 930], gap = (x, w) => (x + w > CU_JUMP - 50 && x - w < CU_LAND - 150) || (x + w > stand[0] && x - w < stand[1]), balls = cuBuild().filter(q => q.k === 'ball').map(q => q.x), chute = (x, w) => balls.some(b => Math.abs(b - x) < w + 46), add = (kind, x, y, o) => L.push(Object.assign({ kind, x, y, v: R.int(0, 6), r: R() }, o)), end = CU.end + 1500;
+  if (cuThings.list) return cuThings.list; const R = Brush.rng(21), L = [], up = x => cuMid(x) - cuHalf(x), lo = x => cuMid(x) + cuHalf(x), stand = [CU_HOUSE - 930, CU_HOUSE + 930], gap = (x, w) => (w > 40 && CU_CAVE.some(c => Math.abs(x - c) < 150 + w)) || (x + w > CU_JUMP - 50 && x - w < CU_LAND - 150) || (x + w > stand[0] && x - w < stand[1]), balls = cuBuild().filter(q => q.k === 'ball').map(q => q.x), chute = (x, w) => balls.some(b => Math.abs(b - x) < w + 46), add = (kind, x, y, o) => L.push(Object.assign({ kind, x, y, v: R.int(0, 6), r: R() }, o)), end = CU.end + 1500;
   for (let x = -300; x < end; x += R(34, 110)) { const k = cuPart(Math.max(0, x)); if (k === 5 || gap(x, 30) || (k !== 2 && k !== 6 && R() < 0.4)) continue; add('pine', x, up(x) - 53, { s: R(0.42, 0.72) }); }
   let x = -300, was = ''; while (x < end) { const W2 = CU_BANK[cuPart(Math.max(0, x))]; let sum = 0; for (const q of W2) sum += q[1]; let u = R(0, sum), kind = W2[0][0]; for (const q of W2) if ((u -= q[1]) <= 0) { kind = q[0]; break; } if (kind === was && !['pine', 'stala', 'crystal', 'chalet', 'hut'].includes(kind)) kind = 'pine'; if (cuPart(Math.max(0, x)) === 5 && kind === 'pine') kind = 'stala'; const w = CU_WIDE[kind]; x += w; if (gap(x, w + (kind === 'crane' ? 70 : 0)) || chute(x, w)) { x += 30; continue; } add(kind, x, up(x) - (kind === 'pine' ? R(34, 46) : kind === 'deer' || kind === 'bush' ? R(26, 40) : 37), { s: kind === 'pine' ? R(0.62, 1.1) : 1, flip: R() < 0.5 }); was = kind; x += w + (kind === 'crane' ? 84 : R(2, 34)); }
   for (x = -240; x < end; x += R(90, 250)) { const k = cuPart(Math.max(0, x)); if (chute(x, 40) || (x > CU_JUMP - 90 && x < CU_LAND - 120)) continue; if (k === 5) { if (R() < 0.6) add('folk', x, up(x) - 19, { n: R.int(1, 2), p: true }); continue; } if (R() < (k === 2 || k === 6 ? 0.16 : 0.3)) add('lamp', x, up(x) - 19); else if (k !== 2 && k !== 6 || R() < 0.5) add('folk', x, up(x) - 18, { n: k === 2 || k === 6 ? R.int(1, 2) : R.int(2, 4), p: k === 4 && R() < 0.7 }); }
@@ -202,10 +204,18 @@ const cuThings = () => {
 };
 
 Object.assign(MODES.curling, {
+  // The countries far away take turns (WINTER.turn). The cave is a place of its own, between two cliffs that stand on the bank
   backdrop() {
-    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = cuPart(Math.max(0, x)), n = CU.parts[k + 1], f = n ? clamp((x - n.x + 420) / 420, 0, 1) : 0;
-    if (st.look !== k) { st.look = k; Lumen.look(CU_AIR[k].look); }
-    ctx.save(); this.tilt(true); this.scene(k, t, 1); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); ctx.save(); this.tilt(true);
+    const at = this.caveAt(true), x = Cam.cx, l = clamp(at[0], 0, W), r = clamp(at[1], 0, W), cut = (a, b, fn) => { if (b <= a) return; ctx.save(); ctx.beginPath(); ctx.rect(a <= 0 ? -W : a, -H, (b >= W ? 2 * W : b) - (a <= 0 ? -W : a), 3 * H); ctx.clip(); fn(); ctx.restore(); };
+    if (r <= l) this.country(x, t); else { cut(0, l, () => this.country(Math.min(x, CU_CAVE[0]), t)); cut(r, W, () => this.country(Math.max(x, CU_CAVE[1]), t)); cut(l, r, () => this.scene(5, t, 1)); WINTER.light(CU_AIR[l > 0 ? 4 : 6].look, CU_AIR[5].look, (r - l) / W); } ctx.restore(); return true;
+  },
+  // where the cave begins and ends on the screen (far: in the leaning picture of what is far away)
+  caveAt(far) { const st = G.mst, X = Cam.sx(st.s.x), k = far && Math.abs(st.tl || 0) >= 0.002 ? 1.12 : 1; return CU_CAVE.map(x => X + (Cam.sx(x) - X) / k); },
+  country(x, t) {
+    let k = 0; while (k < 7 && x >= CU_TURN[k + 1][0]) k++; if (k === 5) k = 6; const n = k === 4 ? null : CU_TURN[k + 1], f = n ? clamp((x - n[0]) / n[1] + 1, 0, 1) : 0; WINTER.light(CU_AIR[k].look, n && CU_AIR[k + 1].look, f);
+    if (f <= 0) { this.scene(k, t, 1); return; } const q = WINTER.turn(f, 190); this.scene(k, t, 1, 1); ctx.globalAlpha = q.sky; this.scene(k + 1, t, q.sky, 1); ctx.globalAlpha = 1; if (k === 0) { this.scene(1, t, 1, 2); return; } // (the village stays, only its evening comes)
+    this.scene(k, t, 1, 2, q.out); this.scene(k + 1, t, 1, 2, q.in);
   },
   // (only a painter in the background calls this, js/painter-worker.js: once down the whole river, so nothing is left to paint during play)
   pictures() {
@@ -214,10 +224,11 @@ Object.assign(MODES.curling, {
   },
   // on the falls the whole picture leans downhill, about the stone
   tilt(screen) { const st = G.mst, a = st.ph === 'ride' ? 0.085 * Math.min(1, st.t) * (st.s.air ? clamp(1 - (st.T - st.t0) * 1.4, -0.25, 1) : 1) : 0; if (!Quill.scouting) st.tl = (st.tl || 0) + (a - (st.tl || 0)) * (screen ? 0.08 : 0); if (Math.abs(st.tl || 0) < 0.002) return; const X = screen ? Cam.sx(st.s.x) : st.s.x, Y = screen ? Cam.sy(st.s.y - st.s.z) : st.s.y - st.s.z; ctx.translate(X, Y); ctx.rotate(st.tl); if (screen) ctx.scale(1.12, 1.12); ctx.translate(-X, -Y); },
-  scene(k, t, a) {
-    const A = CU_AIR[k], cy = CU.Y - 90, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('cu' + key, Object.assign({ cy, w: 1500, h: 380, seed: 5 + k, below: A.below }, o), paint);
-    if (A.sky) { const sky = GAMES.pic('cuSky' + k, W, H, 1, c => WINTER.sky(c, W, H, A.sky, A.o)); if (!sky.wait) ctx.drawImage(sky, 0, 0, W, H); else if (a === 1) { ctx.fillStyle = A.sky[2][1]; ctx.fillRect(0, 0, W, H); } } else if (a === 1) { ctx.fillStyle = '#16213c'; ctx.fillRect(0, 0, W, H); }
-    if (k === 4 || k === 6) WINTER.aurora(t, 124, 130, { a: 0.62 * own, x: Cam.cx * 0.05 }); ctx.globalAlpha = own; if (k === 7) { GAMES.fireworks(G.mst.party ? t * 1.2 : t * 0.7, G.mst.ph === 'party' ? 5 : 2, [80, 16, W - 160, 60]); ctx.globalAlpha = own; }
+  // which: 1 only the sky, 2 only the land, dy px lower than it should be. Else both
+  scene(k, t, a, which = 3, dy = 0) {
+    const A = CU_AIR[k], cy = CU.Y - 90, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('cu' + key, Object.assign({ cy, w: 1500, h: 380, seed: 5 + k, below: A.below }, o, { y: o.y + dy }), paint);
+    if (which & 1) { if (A.sky) { const sky = GAMES.pic('cuSky' + k, W, H, 1, c => WINTER.sky(c, W, H, A.sky, A.o)); if (!sky.wait) ctx.drawImage(sky, 0, 0, W, H); else if (a === 1) { ctx.fillStyle = A.sky[2][1]; ctx.fillRect(0, 0, W, H); } } else if (a === 1) { ctx.fillStyle = '#16213c'; ctx.fillRect(0, 0, W, H); }
+    if (k === 4 || k === 6) WINTER.aurora(t, 124, 130, { a: 0.62 * own, x: Cam.cx * 0.05 }); ctx.globalAlpha = own; if (k === 7) { GAMES.fireworks(G.mst.party ? t * 1.2 : t * 0.7, G.mst.ph === 'party' ? 5 : 2, [80, 16, W - 160, 60]); ctx.globalAlpha = own; } } if (!(which & 2)) return;
     const fells = [['#a08c98', '#e6c0a4', '#7d7488', '#e4b48e', '#f7dfc4'], null, ['#4b6b7c', '#7d9aa5', '#34525f', '#7c9aa0', '#b9cbd0'], ['#7a5f64', '#c08c74', '#574650', '#c08a6c', '#d9b8a2'], ['#4c7488', '#8fb2ba', '#335a6e', '#7fa6b0', '#c4dade'], null, ['#4f7490', '#93b4c4', '#365872', '#7fa2b4', '#cfe0e6'], ['#5e6684', '#9a9cb4', '#444c6c', '#8a86a0', '#d2d2de']][k === 1 ? 0 : k];
     if (fells) S('M' + (k === 1 ? 0 : k), { par: 0.05, y: -120, vy: 0.08, x: k * 210 }, (c, w, h) => WINTER.fells(c, w, h, { base: 292, amp: k === 4 ? 140 : 190, n: 5, col: fells[0], lite: fells[1], dark: fells[2], haze: fells[3], snow: fells[4], seed: 21 + k, air: 0.4 }));
     if (k < 2) S('T0', { par: 0.16, y: -128, vy: 0.17 }, (c, w, h, R, p) => { const f = Brush.ridge(5, w, 232, 34, 3); WINTER.slope(c, w, h, f, { top: '#d8c6c0', bot: '#bcaeb4', rim: '#f6e6d2', line: '#6d6478' }); WINTER.village(c, w, f, R, p, { leaf: '#6d7468', snow: '#ecdfd4', church: 0.42, n: 24, trees: 74, d: 96, tall: 128 }); });
@@ -251,7 +262,7 @@ Object.assign(MODES.curling, {
 
   // everything on the banks between x0 and x1, as things to be drawn back to front: [y, draw]
   bank(st, x0, x1, out) {
-    const t = reduceMotion ? 0 : G.clock; for (const q of cuThings()) { if (q.x < x0 - 170) continue; if (q.x > x1 + 170) break; out.push([q.y, () => this.prop(q, st, t)]); }
+    const t = reduceMotion ? 0 : G.clock; CU_CAVE.forEach((x, i) => { if (x > x0 - 260 && x < x1 + 260) out.push([-1e4, () => { const o = i ? 1 : -1, sl = (cuBack(x + o * 190) - cuBack(x - o * 50)) / o / 240; ctx.save(); ctx.transform(1, sl, 0, 1, x, cuBack(x - o * 50) + o * 50 * sl + 13); if (i) ctx.scale(-1, 1); blitSprite(cuArt('Clf' + i, 520, 400, 260, 370, c => CUD.cliff(c, i), 1.6), 0, 0); ctx.restore(); }]); }); for (const q of cuThings()) { if (q.x < x0 - 170) continue; if (q.x > x1 + 170) break; out.push([q.y, () => this.prop(q, st, t)]); }
     for (const q of st.items) if (q.k === 'ball' && q.x > x0 - 90 && q.x < x1 + 90) out.push([cuMid(q.x) - cuHalf(q.x) - 14, () => this.chute(q, st, t)], [cuMid(q.x) + cuHalf(q.x) + 24, () => cuPut(this.clod(q.o * 10 | 0), q.x, cuMid(q.x) + cuHalf(q.x) + 26, 0, 1.5)]);
     if (x1 > CU_HOUSE - 960) for (let i = -3; i < 3; i++) { const x = CU_HOUSE + i * 300; if (x + 310 > x0 && x < x1) out.push([cuBack(x) + 20, () => this.stand(st, x, i, t)]); }
   },
@@ -286,7 +297,7 @@ Object.assign(MODES.curling, {
     else if (kind === 'blocks') cuPut(cuArt('Blk' + (v & 1), 160, 100, 66, 80, c => CUD.blocks(c, v & 1)), x, y + 4);
     else if (kind === 'crystal') { const col = ['#7fb2c6', '#8fa6cc', '#9fc4b8', '#b49ac0'][v & 3]; cuPut(cuArt('Cry' + (v & 3), 130, 120, 65, 104, c => WINTER.crystal(c, 0, 0, 84, col, v)), x, y + 4, 0, s); Lumen.lamp(x, y - 34 * s, 120 * s + 20, ['#8fd8f0', '#a5b8f0', '#9ff0d4', '#e0b0ec'][v & 3], 0.8); }
     else if (kind === 'stala') cuPut(cuArt('Stl' + v, 90, 150, 45, 138, c => CUD.stala(c, v)), x, y + 4, 0, s * f, s);
-    else if (kind === 'falls') cuPut(cuArt('Fal' + (v & 3), 210, 220, 105, 204, c => WINTER.falls(c, 0, 0, 96 + (v & 3) * 8, 150 + (v & 3) * 10, v)), x, y + 2);
+    else if (kind === 'falls') cuPut(cuArt('Fal' + (v & 3), 380, 226, 190, 206, c => WINTER.falls(c, 0, 0, 96 + (v & 3) * 8, 150 + (v & 3) * 10, v)), x, y + 2);
     else if (kind === 'lamp') { cuPut(cuArt('Lam', 50, 116, 25, 104, c => WINTER.lantern(c, 0, 0, 88)), x, y); Lumen.lamp(x, y - 74, 180, '#ffcf80', 0.8); }
     else if (kind === 'back') for (let i = 0; i < q.n; i++) { const X = x + i * 30, b = reduceMotion ? 0 : Math.max(0, Math.sin(t * 5 + i * 2 + x)) * (st.party ? 7 : 2); if ((v + i) % 5 < 3) WINTER.penguin(X, y + (i & 1) * 3 - b, 1.35, { col: (v + i) % 6, pose: 'back' }); else WINTER.fan(X, y + 4 + (i & 1) * 3 - b, 1, { kind: (v + i * 2) % 6, back: true, up: st.party && (v + i) & 1, col: (v + i) % 6 }); }
     else { // people of the village and penguins, on their feet as the stone comes by
@@ -348,9 +359,9 @@ Object.assign(MODES.curling, {
   broom(x0, y0, x1, y1, id, on) { cuPut(cuArt('Brm' + id, 40, 70, 20, 58, c => CUD.broom(c, id ? '#3f6d94' : '#b0533a', 50), 2), x0, y0, (Math.atan2(y1 - y0, x1 - x0) + 1.571) * (on ? 0.82 : 1)); },
 
   drawTop() {
-    GAMES.front(); const t = reduceMotion ? 0 : G.clock, k = cuPart(Math.max(0, Cam.cx)); if (k !== 5) WINTER.snow(t, k === 2 ? 130 : k === 6 ? 150 : 80, 0.8, k === 6 ? 330 : 36);
+    GAMES.front(); const t = reduceMotion ? 0 : G.clock, k = cuPart(Math.max(0, Cam.cx)); const [l, r] = this.caveAt(), a = l < W && r > 0 ? (l > 0 ? [-9, l] : r < W ? [r, W + 9] : null) : [-9, W + 9]; if (a) { ctx.save(); ctx.beginPath(); ctx.rect(a[0], -9, a[1] - a[0], H + 18); ctx.clip(); WINTER.snow(t, k === 2 ? 130 : k === 6 ? 150 : 80, 0.8, k === 6 ? 330 : 36); ctx.restore(); } // (none in the cave)
     // the cave's roof hangs into the picture, from its mouth to where the sky opens again
-    Quill.bare(() => { const a = CU.parts[5].x - 60, b = CU.parts[6].x + 40, X0 = (a - Cam.x) * Cam.z, X1 = (b - Cam.x) * Cam.z; if (X0 > W + 120 || X1 < -120) return; const sp = GAMES.pic('cuRoof', 960, 150, 1, (c, w, h) => CUD.roof(c, w, h)), o = ((-Cam.cx * 1.25) % 960 + 960) % 960, l = Math.max(0, X0), r = Math.min(W, X1); if (!sp.wait) for (let x = o - 960; x < W; x += 960) { const p = Math.max(l, x), q = Math.min(r, x + 960), f = sp.width / 960; if (q > p) ctx.drawImage(sp, (p - x) * f, 0, (q - p) * f, sp.height, p, -34, q - p, 150); } for (const x of [X0, X1]) if (x > -160 && x < W + 160) cuPut(cuArt('Mou', 260, 210, 130, 60, c => CUD.mouth(c), 1.2), x, 0); });
+    Quill.bare(() => { const [X0, X1] = this.caveAt(); if (X0 > W + 120 || X1 < -120) return; const sp = GAMES.pic('cuRoof', 960, 150, 1, (c, w, h) => CUD.roof(c, w, h)), o = ((-Cam.cx * 1.25) % 960 + 960) % 960, l = Math.max(0, X0), r = Math.min(W, X1); if (!sp.wait) for (let x = o - 960; x < W; x += 960) { const p = Math.max(l, x), q = Math.min(r, x + 960), f = sp.width / 960; if (q > p) ctx.drawImage(sp, (p - x) * f, 0, (q - p) * f, sp.height, p, -34, q - p, 150); } for (const x of [X0, X1]) if (x > -160 && x < W + 160) cuPut(cuArt('Mou', 260, 210, 130, 60, c => CUD.mouth(c), 1.2), x, 0); });
   },
   hud() {
     const st = G.mst, s = st.s; if (G.mode !== 'play') return; HUD.count(0, (c, x, y) => { ctx.save(); ctx.translate(x, y + 10); ctx.scale(0.74, 0.74); WINTER.penguin(0, 0, 1, { col: 1, pose: 'flap' }); ctx.restore(); }, st.n); if (st.strikes) HUD.count(1, (c, x, y) => Quill.bare(() => cuPut(cuArt('Pin_0', 60, 80, 30, 70, d => WINTER.snowman(d, 0, 0, 52, 0), 2), x, y + 12, 0, 0.46)), st.strikes);

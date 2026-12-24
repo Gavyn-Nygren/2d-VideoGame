@@ -23,6 +23,8 @@ const sjG = x => { if (x < 28200) return sjBase(x); if (x <= SJ.lip) { const u =
 const sjRamp = x => { for (const r of SJ.ramps) if (x >= r[0] && x <= r[1]) { const u = (x - r[0]) / (r[1] - r[0]); return [r, sjG(x) - r[2] * u * u * (1.25 - 0.25 * u)]; } return null; };
 // the ground itself: where the big hill's timber ramp stands on it, it runs on underneath
 const SJ_RISE = SJ.lip - 720, SJ_R0 = sjG(SJ_RISE), sjLand = x => (x > SJ_RISE && x <= SJ.lip ? SJ_R0 + (SJ_LIP + 170 - SJ_R0) * Math.pow((x - SJ_RISE) / 720, 1.4) : sjG(x));
+// the bank in front of the run at the bottom of the hill, where the fans stand: it swells up out of the hill, so that it has no end wall
+const sjFront = x => sjG(x) + 74 + 700 * Math.pow(clamp((SJ.flat - 330 - x) / 530, 0, 1), 2);
 const sjPipG = x => { const r = sjRamp(x); return r ? r[1] : sjG(x); };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Ski Jump'); for (const k of ['rooms', 'jobSwap', 'jobOf', 'ownHUD', 'legend']) delete LV[k];
@@ -160,8 +162,8 @@ MODES.skijump = {
 
   cam(st, k) {
     Cam.box = { x: 0, y: 0, w: SJ.end + 900, h: sjG(SJ.end) + 420 }; const p = st.p, b = st.b, big = st.part === 4 && (p.big || b.big); if (st.slowT && st.T - st.slowT > 0.75) { G.slow = 1; st.slowT = 0; }
-    const g = big ? Math.max(p.y, b.y) + 60 : sjG((p.x + b.x) / 2), hi = Math.min(p.y - 40, g - 190), span = Math.max(g - hi + (big ? 330 : 235), Math.abs(p.x - b.x) + 480), z = clamp(H / span, 0.56, 0.98), lx = st.end ? 0 : clamp((p.vx + b.vx) / 2, 0, 420) * 0.62; const wide = st.end ? st.jx + 480 - Math.min(st.lead.x - 112, st.tail.x) : 0, ez = clamp(W / wide, 0.56, 1.2);
-    GAMES.look(st.end ? st.jx + 350 - (wide - 20) / 2 : (p.x + b.x) / 2 + lx, st.end ? g - (H / ez) * 0.2 : (hi + g) / 2 + (big ? 20 : -16), st.end ? ez : z, st.end ? 3.4 : k);
+    const g = big ? Math.max(p.y, b.y) + 60 : sjG((p.x + b.x) / 2), hi = Math.min(p.y - 40, g - 190), span = Math.max(g - hi + (big ? 330 : 235), Math.abs(p.x - b.x) + 480), run = st.av > 0 && !st.end, /* (from the avalanche: it has to be in the picture, close behind them) */ z = clamp(H / span, 0.56, run ? 0.76 : 0.98), lx = st.end ? 0 : clamp((p.vx + b.vx) / 2, 0, 420) * (run ? 0.12 : 0.62); const wide = st.end ? st.jx + 590 - Math.min(st.lead.x - 112, st.tail.x) : 0, ez = clamp(W / wide, 0.56, 1.2);
+    GAMES.look(st.end ? st.jx + 460 - (wide - 20) / 2 : (p.x + b.x) / 2 + lx, st.end ? g - (H / ez) * 0.27 : (hi + g) / 2 + (big ? 20 : -16), st.end ? ez : z, st.end ? 3.4 : k);
   },
 };
 
@@ -183,17 +185,18 @@ const SJ_BANK = [[['chalet', 4.4], ['pine', 4], ['lamp', 2.2], ['snowman', 1], [
 
 Object.assign(MODES.skijump, {
   backdrop() {
-    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n ? clamp((x - n.x + 420) / 420, 0, 1) : 0;
-    if (st.look !== k) { st.look = k; Lumen.look(SJ_AIR[k].look); } ctx.save(); this.scene(k, t, 1); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n && SJ_AIR[k + 1] ? clamp((x - n.x) / 1000 + 1, 0, 1) : 0; WINTER.light(SJ_AIR[k].look, f && SJ_AIR[k + 1].look, f);
+    ctx.save(); if (f <= 0) this.scene(k, t, 1); else { const q = WINTER.turn(f, 460); this.scene(k, t, 1, false, 1); ctx.globalAlpha = q.sky; this.scene(k + 1, t, q.sky, false, 1); ctx.globalAlpha = 1; this.scene(k, t, 1, false, 2, q.out); this.scene(k + 1, t, 1, false, 2, q.in); } ctx.restore(); return true;
   },
   // (only a painter in the background calls this, js/painter-worker.js: once down the whole run, so nothing is left to paint during play)
   pictures() {
     for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); const st = G.mst; for (let x = 0; x < SJ.end; x += 800) { Cam.x = x; Cam.y = sjBase(x) - 340; G.clock = x / 800 * 0.4; this.paint(); }
     for (let k = 0; k < 3; k++) { this.steam(k); WINTER.puffs(k); } this.heap(0, 0); st.jx = SJ.flat + 200; st.end = 1; st.met = 0.1; for (const c of [0, 0.5]) { G.clock = c; Cam.x = SJ.flat - 100; this.paint(); }
   },
-  scene(k, t, a, all) {
-    const A = SJ_AIR[k], cy = sjBase(Cam.cx) - 150, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('sj' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 + k, below: A.below }, o), paint), sky = GAMES.pic('sjSky' + k, W, H, 1, c => WINTER.sky(c, W, H, A.sky, A.o)); if (!sky.wait) ctx.drawImage(sky, 0, 0, W, H); else if (a === 1) { ctx.fillStyle = A.sky[2][1]; ctx.fillRect(0, 0, W, H); }
-    if (k === 2 || (k === 0 && a === 1)) WINTER.aurora(t, k ? 230 : 170, 210, { a: (k ? 0.75 : 0.3) * own, x: Cam.cx * 0.05 }); ctx.globalAlpha = own; if (SJ_CLOUD[k]) { GAMES.clouds(SJ_CLOUD[k], k === 3 ? 7 : 5, 40, 200, 0.06, k === 3 ? 520 : 400, 0.95 * own, t, { cy: Cam.cy, v: k === 3 ? 34 : 6, seed: 4 + k }); ctx.globalAlpha = own; }
+  // which: 1 only the sky, 2 only the land, dy px lower than it should be. Else both
+  scene(k, t, a, all, which = 3, dy = 0) {
+    const A = SJ_AIR[k], cy = sjBase(Cam.cx) - 150, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('sj' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 + k, below: A.below }, o, { y: o.y + dy }), paint); if (which & 1) { const sky = GAMES.pic('sjSky' + k, W, H, 1, c => WINTER.sky(c, W, H, A.sky, A.o)); if (!sky.wait) ctx.drawImage(sky, 0, 0, W, H); else if (a === 1) { ctx.fillStyle = A.sky[2][1]; ctx.fillRect(0, 0, W, H); }
+    if (k === 2 || (k === 0 && a === 1)) WINTER.aurora(t, k ? 230 : 170, 210, { a: (k ? 0.75 : 0.3) * own, x: Cam.cx * 0.05 }); ctx.globalAlpha = own; if (SJ_CLOUD[k]) { GAMES.clouds(SJ_CLOUD[k], k === 3 ? 7 : 5, 40, 200, 0.06, k === 3 ? 520 : 400, 0.95 * own, t, { cy: Cam.cy, v: k === 3 ? 34 : 6, seed: 4 + k }); ctx.globalAlpha = own; } } if (!(which & 2)) return;
     if (k === 0) {
       S('M0', { par: 0.05, y: 30, vy: 0.05 }, (c, w, h) => WINTER.fells(c, w, h, { base: 352, amp: 240, n: 4, col: '#6b8098', lite: '#a7b3c0', dark: '#4f637c', haze: '#a3a4a8', snow: '#dfe3e4', seed: 11, air: 0.4 }));
       S('N0', { par: 0.11, y: 86, vy: 0.1, x: 400 }, (c, w, h) => WINTER.fells(c, w, h, { base: 340, amp: 170, n: 6, col: '#5f748d', lite: '#94a4b5', dark: '#46596f', haze: '#8f9cad', snow: '#cdd6dc', seed: 32, air: 0.3 }));
@@ -207,7 +210,7 @@ Object.assign(MODES.skijump, {
     if (k === 2) {
       S('M2', { par: 0.05, y: 20, vy: 0.05 }, (c, w, h) => WINTER.fells(c, w, h, { base: 370, amp: 250, n: 5, col: '#5b86a2', lite: '#a3c4d0', dark: '#3d6684', haze: '#8db0be', snow: '#d5e6ea', seed: 13, air: 0.35 }));
       S('C1', { par: 0.2, y: 16, vy: 0.16, h: 560 }, (c, w, h, R, p) => { for (let i = 0; i < 12; i++) { const x = (i + R()) * w / 12, bw = R(120, 240), bh = R(190, 370); p(x, 150, X => WINTER._air(0.25, () => WINTER.berg(c, X, 470, bw, bh, i, { lite: '#c3dbe2', mid: '#86aec2', dark: '#5684a0' }))); } const f = Brush.ridge(12, w, 456, 12, 3); WINTER.slope(c, w, h, f, { top: '#a4c0cc', bot: '#7ba0b4', rim: '#d5e5e8', line: '#3f667f' }); });
-      S('C2', { par: 0.44, y: 30, vy: 0.34, h: 600, x: 300 }, (c, w, h, R, p) => { for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) * w / 4, fw = R(90, 130), fh = R(260, 370); p(x, 150, X => WINTER.falls(c, X, 500, fw, fh, i)); } for (let i = 0; i < 11; i++) { const x = R(0, w), bw = R(90, 190), bh = R(90, 210); p(x, 110, X => WINTER.berg(c, X, 508, bw, bh, i + 20)); } const f = Brush.ridge(14, w, 494, 12, 3); WINTER.slope(c, w, h, f, { top: '#b7cfd8', bot: '#7ba0b4', rim: '#e4eeee', line: '#3f667f', seed: 7 }); });
+      S('C2', { par: 0.44, y: 30, vy: 0.34, h: 600, x: 300 }, (c, w, h, R, p) => { for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) * w / 4, fw = R(90, 130), fh = R(260, 370); p(x, 200, X => WINTER.falls(c, X, 500, fw, fh, i)); } for (let i = 0; i < 11; i++) { const x = R(0, w), bw = R(90, 190), bh = R(90, 210); p(x, 110, X => WINTER.berg(c, X, 508, bw, bh, i + 20)); } const f = Brush.ridge(14, w, 494, 12, 3); WINTER.slope(c, w, h, f, { top: '#b7cfd8', bot: '#7ba0b4', rim: '#e4eeee', line: '#3f667f', seed: 7 }); });
     }
     if (k === 3) {
       S('M3', { par: 0.05, y: 10, vy: 0.05 }, (c, w, h) => WINTER.fells(c, w, h, { base: 390, amp: 300, n: 4, col: '#7d7c92', lite: '#b9aeb4', dark: '#5d5e78', haze: '#a99ea6', snow: '#e2d9d8', seed: 14, air: 0.35 }));
@@ -222,12 +225,12 @@ Object.assign(MODES.skijump, {
     }
   },
   // what stays the same all along: the ground and the bank, made once
-  ground(st) { return st.ground || (st.ground = { land: WINTER.land('sjL', { f: sjLand, ice: [[13900, 20700]], gaps: st.items.filter(q => q.k === 'gap'), depth: 480 }), bank: WINTER.bank('sjB', { f: sjBank, depth: 130, tone: 0.45 }), front: WINTER.bank('sjF', { f: x => sjG(x) + 74, depth: 420, tone: 0.1, x0: SJ.flat - 560, fill: true }) }); },
+  ground(st) { return st.ground || (st.ground = { land: WINTER.land('sjL', { f: sjLand, ice: [[13900, 20700]], gaps: st.items.filter(q => q.k === 'gap'), depth: 480 }), bank: WINTER.bank('sjB', { f: sjBank, depth: 130, tone: 0.45 }), front: WINTER.bank('sjF', { f: sjFront, depth: 420, tone: 0.1, x0: SJ.flat - 860, fill: true }) }); },
   ways(st, x0, x1) { // the cable ways: huts, masts, the cable from one to the next
     for (const w of SJ.ways) {
-      if (w[1] - 300 > x1 || w[3] + 300 < x0) continue; const q = st.items.find(o => o.k === 'cab' && o.x0 === w[0]), Y = x => q.y0 - 62 + (x - q.x0) * 0.07, P = [[w[1] + 6, sjBank(w[1]) - 74], ...w[2].map(x => [x, Y(x)]), [w[3] - 6, sjBank(w[3]) - 74]];
+      if (w[1] - 300 > x1 || w[3] + 300 < x0) continue; const q = st.items.find(o => o.k === 'cab' && o.x0 === w[0]), Y = x => q.y0 - 62 + (x - q.x0) * 0.07, wh = [w[1] + 44, w[3] - 40], P = [[wh[0], sjBank(w[1]) - 214], ...w[2].map(x => [x, Y(x)]), [wh[1], sjBank(w[3]) - 214]];
       for (const x of w[2]) { const h = sjBank(x) + 6 - Y(x); sjPut(sjArt('Mast', 110, 330, 55, 318, c => SJD.mast(c), 1.6), x, sjBank(x) + 6, 0, 0.9, h / 307); } for (let i = 1; i < P.length; i++) GAMES.cord(ctx, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], 3, 2.4, '#4b515a');
-      for (const x of [w[1], w[3]]) { sjPut(sjArt('Stn', 290, 210, 125, 190, c => SJD.station(c)), x, sjBank(x) + 8); Lumen.lamp(x, sjBank(x) - 40, 140, '#ffc070', 0.5); }
+      for (const i of [0, 1]) { const x = i ? w[3] : w[1]; sjPut(sjArt('Whl', 110, 270, 55, 250, c => SJD.wheel(c), 1.6), wh[i], sjBank(x) + 8); sjPut(sjArt('Stn', 290, 210, 125, 190, c => SJD.station(c)), x, sjBank(x) + 8); Lumen.lamp(x, sjBank(x) - 40, 140, '#ffc070', 0.5); }
     }
   },
   gap(q) { // the bridge over a crevasse: standing on its end until the bell rings, then down with a bang
@@ -237,11 +240,16 @@ Object.assign(MODES.skijump, {
   hill(st, x0, x1) { // the big hill: the table at its lip, a row of twigs and a sign for every few metres, the judges at the bottom
     const L = SJ.lip, a = SJ_RISE, w = L - a, y0 = SJ_LIP - 130; if (a < x1 && L + 40 > x0) { sjPut(sjArt('Lip', w + 60, 420, 20, 0, c => { c = Quill.raw(c); c.translate(0, 0); SJD.ramp(c, w, u => sjLand(a + u * w) - y0, u => sjG(a + u * w) - y0, 8); }), a, y0); for (const i of [4, 6]) Lumen.lamp(a + w * i / 9, sjG(a + w * i / 9) - 44, 130, '#ffcf80', 0.5); }
     for (let i = 0; i < 9; i++) { const x = L + 1100 + i * 260; if (x < x0 - 80 || x > x1 + 80) continue; const m = Math.round((x - L) / 21), s = Slope.slope(sjG, x); sjPut(sjArt('Twg' + (i === 6 ? 1 : 0), 60, 40, 30, 14, c => { c = Quill.raw(c); for (let j = 0; j < 9; j++) QB.limb(c, [-24 + j * 5, 4 + (j % 3) * 2, -10 + j * 5, 12 + (j % 2) * 6], 2, 1, i === 6 ? '#8c4034' : '#3f5a4a', j); }), x, sjG(x), s); sjPut(sjArt('Sig' + m, 90, 90, 45, 74, c => SJD.sign(c, m + ' m', i === 6)), x + 26, sjBank(x + 26) + 3); }
-    if (st.jx) { const X = st.jx + 175, Y = sjBank(X) + 6; for (let i = 0; i < 3; i++) GAMES.judge(ctx, i, X - 108 + i * 108, Y - 96, 1.2, st.met && st.end - st.met > 0.55 + i * 0.4 ? { str: String([10, 9.5, 10][i]) } : null, G.clock); sjPut(sjArt('Box', 360, 170, 180, 154, c => { c = Quill.raw(c); c.translate(-165, -150); SJD.box(c); }), X, Y); }
+  },
+  // the judges' stand comes up from behind the bank where the two have landed, on posts as long as the hill needs them there
+  stand(st, t) {
+    if (!st.jx) return; const u = clamp(st.end / 0.55, 0, 1) - 1, up = 1 + 2.4 * u * u * u + 1.4 * u * u, X = st.jx + 175, Y0 = Math.min(sjBank(X) + 6, sjBank(X - 165) + 62), Y = Y0 + (1 - up) * 380;
+    for (let i = 0; i < 3; i++) GAMES.judge(ctx, i, X - 108 + i * 108, Y - 96, 1.2, st.met && st.end - st.met > 0.55 + i * 0.4 ? { str: String([10, 9.5, 10][i]) } : null, G.clock);
+    for (const d of [-150, 0, 150]) { const h = sjBank(X + d) + 16 - Y0 + 60; sjPut(sjArt('Leg', 60, 230, 30, 216, c => SJD.leg(c)), X + d, Y + h - 60, 0, 1, h / 200); } sjPut(sjArt('Box', 360, 170, 180, 154, c => { c = Quill.raw(c); c.translate(-165, -150); SJD.box(c); }), X, Y);
   },
   // in front of the run at the bottom of the hill: a fence with bunting and rows of fans who stand in the snow and look up
   front(st, x0, x1, t) {
-    const A = SJ.flat - 480, D = 92, y = x => sjG(x) + 74; if (x1 < A - 80) return; const party = st.end > 0, low = Cam.y + H / Cam.z; this.ground(st).front.draw();
+    const A = SJ.flat - 400, D = 92, y = sjFront; if (x1 < A - 80) return; const party = st.end > 0, low = Cam.y + H / Cam.z; this.ground(st).front.draw();
     for (let i = Math.ceil(A / D); i * D < x1 + D; i++) { const x = i * D; if (x < x0 - D) continue; ctx.save(); ctx.transform(1, (y(x + D) - y(x)) / D, 0, 1, x, y(x)); blitSprite(sjArt('Fen' + (i & 1), 112, 90, 8, 58, c => { c = Quill.raw(c); for (const yy of [-34, -16]) QB.beam(c, 0, yy, D + 2, yy, 6.4, '#94694a', yy + i % 2); QB.beam(c, 0, -50, 0, 8, 10, '#80583e', 3 + (i & 1)); GPen.bunting(c, 0, -46, D, -46, 9, i & 1 ? ['#b0483a', '#cf9a3c', '#4f7f9e'] : ['#cf9a3c', '#4f7f9e', '#e8dcc0'], 5); c.translate(0, -50); WINTER.cap(c, -7, 7, 3, 5); c.translate(0, 56); WINTER.drift(c, 0, 0, 40, 9, 4); }), 0, 0); ctx.restore(); }
     for (let r = 0; r < 7; r++) { const g = 52 + r * 4, s = 1.25 + r * 0.12; for (let i = Math.floor((Math.max(x0, A) - 50) / g); i * g < x1 + 60; i++) { const h = hash(i, 61 + r), x = i * g + h % 17 + (r & 1) * 24; if (x < A + 40 || h % 9 === 0) continue; const Y = y(x) + 64 + r * 50 + (h >>> 5) % 9; if (Y - 80 > low) continue; const up = party || (h >>> 13) % 3 === 0, b = reduceMotion ? 0 : Math.abs(Math.sin(t * (party ? 8 : 4.4) + (h % 63) / 10)) * (party ? 13 : 5) * (up ? 1 : 0.3), c = (h >>> 9) % 6; if ((h >>> 16) % 10 < 4) WINTER.penguin(x, Y - b, s * 1.35, { col: c, pose: 'back' }); else WINTER.fan(x, Y - b, s * 0.95, { kind: (h >>> 18) % 6, up, back: true, col: c }); } }
   },
@@ -266,8 +274,8 @@ Object.assign(MODES.skijump, {
   paint() {
     const st = G.mst, p = st.p, b = st.b, t = reduceMotion ? 0 : G.clock, z = Cam.z, x0 = Cam.x - 60, x1 = Cam.x + W / z + 60, on = (q, m) => q.x > x0 - m && q.x < x1 + m, g = this.ground(st); if (G.mode === 'play' && !Quill.scouting) for (const [o, tr, ok] of [[p, st.track[0], p.ph === 'ski'], [b, st.track[1], !b.air && !b.fall && !b.big]]) if (ok && !(tr[tr.length - 1] > o.x - 12)) { tr.push(o.x); if (tr.length > 90) tr.shift(); }
     // on the bank behind the run: what belongs to the place
-    const D = 84; for (let i = Math.floor((x0 - 260) / D); i * D < x1 + 260; i++) { const h = hash(i, 91), x = i * D + h % 34, k = sjPart(Math.max(0, x)); if (st.jx && x > st.jx - 90 && x < st.jx + 430) continue; const L = SJ_BANK[k]; let sum = 0; for (const q of L) sum += q[1]; let u = ((h >>> 6) % 1000) / 1000 * sum, kind = L[0][0]; for (const q of L) { if ((u -= q[1]) <= 0) { kind = q[0]; break; } } const big = kind === 'chalet' || kind === 'berg'; if (big && i % 3) kind = k === 2 ? 'crystal' : 'pine'; if (!this.free(x, big ? 130 : 46) || st.items.some(q => (q.k === 'gap' && Math.abs(q.x - x) < q.w + 60) || (q.k === 'arch' && Math.abs(q.x - x) < 300) || (q.k === 'bell' && Math.abs(q.x + 46 - x) < 50))) continue; this.prop(kind, x, sjBank(x), (h >>> 16) % 7, h, t, st); }
-    this.ways(st, x0, x1); for (const q of st.items) if (q.k === 'tree' && on(q, 200)) this.item(q, st, t, -1); g.bank.draw(); for (const q of st.items) if (q.k === 'cab' && on(q, 200)) this.item(q, st, t, -1);
+    const D = 84; for (let i = Math.floor((x0 - 260) / D); i * D < x1 + 260; i++) { const h = hash(i, 91), x = i * D + h % 34, k = sjPart(Math.max(0, x)); const L = SJ_BANK[k]; let sum = 0; for (const q of L) sum += q[1]; let u = ((h >>> 6) % 1000) / 1000 * sum, kind = L[0][0]; for (const q of L) { if ((u -= q[1]) <= 0) { kind = q[0]; break; } } const big = kind === 'chalet' || kind === 'berg'; if (big && i % 3) kind = k === 2 ? 'crystal' : 'pine'; if (!this.free(x, big ? 130 : 46) || st.items.some(q => (q.k === 'gap' && Math.abs(q.x - x) < q.w + 60) || (q.k === 'arch' && Math.abs(q.x - x) < 300) || (q.k === 'bell' && Math.abs(q.x + 46 - x) < 50))) continue; /* (who stands where the judges come up ducks behind the bank) */ const duck = st.jx && x > st.jx - 50 && x < st.jx + 400 && !/pine|lamp|bush|rock|flag/.test(kind) ? clamp(st.end / 0.3, 0, 1) : 0; if (duck < 1) this.prop(kind, x, sjBank(x) + duck * duck * 130, (h >>> 16) % 7, h, t, st); }
+    this.ways(st, x0, x1); for (const q of st.items) if (q.k === 'tree' && on(q, 200)) this.item(q, st, t, -1); this.stand(st, t); g.bank.draw(); for (const q of st.items) if (q.k === 'cab' && on(q, 200)) this.item(q, st, t, -1);
     for (const q of st.items) if (q.k === 'arch' && on(q, 320)) this.item(q, st, t, -1); g.land.draw(); this.marks(st, x0);
     for (const r of SJ.ramps) if (r[1] + 60 > x0 && r[0] - 20 < x1) this.ramp(r); if (x1 > SJ.lip - 1100) this.hill(st, x0, x1); Lumen.mark(); for (const q of st.items) if (q.k === 'gap' && on(q, 300)) this.gap(q);
     for (const q of st.items) if (q.k !== 'tree' && q.k !== 'cab' && q.k !== 'arch' && on(q, 90)) this.item(q, st, t, -1);
@@ -280,12 +288,12 @@ Object.assign(MODES.skijump, {
   item(q, st, t, half) {
     const x = q.x, g = sjG(x);
     if (q.k === 'ring') { // it hangs from paper balloons, tied to a peg in the snow. Over the big hill Bo's hangs under Pip's, and both stay
-      const pop = q.got ? st.T - q.got : -1, duo = q.duo !== undefined, up = pop > 0 && !duo ? pop * pop * 300 : 0, a = pop > 0 && !duo ? clamp(1.5 - pop, 0, 1) : q.miss ? 0.55 : 1; if (a <= 0) return; const sway = Math.sin(t * 1.1 + x) * 0.03, y = q.y - up, col = q.miss ? '#8f8a86' : pop > 0 && duo ? '#e6d6a4' : q.id ? '#4f86b4' : '#d99a3c';
-      if (half < 0) { ctx.save(); ctx.globalAlpha = a; if (pop < 0 || duo) { if (!duo || q.id) GAMES.cord(ctx, x, y + q.r + 4, x + 16, sjBank(x + 16) + 8, 5, 1, '#6a5444'); if (duo && q.id) for (const d of [-9, 9]) GAMES.cord(ctx, x - 20 + d, y - 170 + q.r + 4, x + d * 0.6, y - q.r - 4, 1, 1, '#6a5444'); } if (!duo || !q.id) sjPut(sjArt('Lif' + q.id, 110, 130, 55, 120, c => SJD.lift(c, q.id)), x, y - q.r - 3, sway, q.r / 50); ctx.restore(); }
+      const pop = q.got ? st.T - q.got : -1, duo = q.duo !== undefined, up = pop > 0 && !duo ? pop * pop * 300 : duo && st.end ? st.end * st.end * 260 : 0, /* (at the end their balloons take them away) */ a = pop > 0 && !duo ? clamp(1.5 - pop, 0, 1) : q.miss ? 0.55 : 1; if (a <= 0) return; const sway = Math.sin(t * 1.1 + x) * 0.03, y = q.y - up, col = q.miss ? '#8f8a86' : pop > 0 && duo ? '#e6d6a4' : q.id ? '#4f86b4' : '#d99a3c';
+      if (half < 0) { ctx.save(); ctx.globalAlpha = a; if (pop < 0 || duo) { if ((!duo || q.id) && !st.end) GAMES.cord(ctx, x, y + q.r + 4, x + 16, sjBank(x + 16) + 8, 5, 1, '#6a5444'); if (duo && q.id) for (const d of [-9, 9]) GAMES.cord(ctx, x - 20 + d, y - 170 + q.r + 4, x + d * 0.6, y - q.r - 4, 1, 1, '#6a5444'); } if (!duo || !q.id) sjPut(sjArt('Lif' + q.id, 110, 130, 55, 120, c => SJD.lift(c, q.id)), x, y - q.r - 3, sway, q.r / 50); ctx.restore(); }
       GAMES.hoop(x, y, q.r * (pop > 0 ? 1 + (duo ? Math.max(0, 0.2 - pop) : Math.min(0.3, pop) * 0.5) : 1), col, half, t, { tall: true, a }); if (half < 0 && pop < 0 && !q.miss) Lumen.lamp(x, q.y, 110, q.id ? '#a9ccec' : '#ffdca0', 0.4); return;
     }
     if (q.k === 'arch') { const a = g - (q.y + q.g), b = g - (q.y - q.g), n = Math.ceil(b + 150); sjPut(sjArt('Gat' + q.x, 520, n + 30, 260, n, c => SJD.gate(c, a, b)), x, g + 2); Lumen.lamp(x, q.y, 120, '#a5dcee', 0.35); return; }
-    if (q.k === 'star') { if (q.got) return; const w = Math.cos(t * 2.4 + x * 0.02), y = q.y + Math.sin(t * 2.4 + x * 0.013) * 4; sjPut(sjArt('Str' + (q.id || 0), 40, 40, 20, 20, c => SJD.star(c, q.id), 2.4), x, y, Math.sin(t * 1.7 + x) * 0.12, 0.45 + 0.55 * Math.abs(w), 1); }
+    if (q.k === 'star') { if (q.got || st.end > 0.4) return; const w = Math.cos(t * 2.4 + x * 0.02), y = q.y + Math.sin(t * 2.4 + x * 0.013) * 4; sjPut(sjArt('Str' + (q.id || 0), 40, 40, 20, 20, c => SJD.star(c, q.id), 2.4), x, y, Math.sin(t * 1.7 + x) * 0.12, 0.45 + 0.55 * Math.abs(w), 1); }
     else if (q.k === 'ice') { if (q.got) return; Lumen.lamp(x, g - 24, 100, '#9fe0f4', 0.55); sjPut(sjArt('Ice', 90, 90, 45, 74, c => WINTER.crystal(c, 0, 0, 60, '#6fb6d2', 3), 2), x, g + 5); }
     else if (q.k === 'log') sjPut(sjArt('Log' + (q.art & 1), 110, 70, 55, 58, c => SJD.logs(c, q.art & 1), 2), x, g + 4, Slope.slope(sjG, x) + (q.hit && st.T - q.hit < 0.4 ? Math.sin((st.T - q.hit) * 40) * 0.08 : 0));
     else if (q.k === 'bear') { const up = q.up && st.T - q.up < 1.6, br = Math.sin(t * 2 + x) * 0.015; sjPut(sjArt('Bea' + (up ? 1 : 0), 150, 130, 74, 118, c => SJD.bear(c, up), 2), x, g + 4, Slope.slope(sjG, x) * 0.7, 1 - br * 0.6, 1 + br); if (!q.up) for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = Math.min(1, (1 - u) * 1.6, u * 6) * 0.9; text('z', x + 50 + u * 24 + Math.sin(u * 7) * 5, g - 38 - u * 44, 13 + u * 12, '#f4efe0', 'center'); ctx.globalAlpha = 1; } }

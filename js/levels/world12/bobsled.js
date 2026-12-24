@@ -72,7 +72,7 @@ MODES.bobsled = {
   medals: { bronze: 'Reach the stadium', goals: [{ key: 'gems', gold: 300, silver: 200, more: true, word: 'crystal' }] },
   medalValues() { return { gems: G.mst.gems }; },
   stats() { const st = G.mst; return [{ label: 'Crystals', value: String(st.gems) }, { label: 'Your time', value: st.time.toFixed(2) + ' s' }, { label: 'Crashes', value: String(st.crashes) }, { label: 'Snowball hits', value: String(st.bops) }]; },
-  setup(st) { const T = SLD_ALL.get(); GAMES.hide(); Object.assign(st, { T: 0, tr: T, items: T.items.map(q => Object.assign({}, q)), gems: 0, crashes: 0, bops: 0, time: 0, ph: 'push', part: -1, balls: [], loose: [], fails: {}, chain: 0, chT: 0, end: 0, push: [[-9, 0], [-9, 0]], yeti: null, roll: 0, cam: 0, shake: 0 }); st.b = { z: 8, v: 2.6, a: 0, w: 0, hop: [9, 9], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: 0, ch: 0, drift: 0, air: 0, crash: 0, in: [0, 0], lean: [0, 0], safe: 0, tilt: 0, kick: 0 }; for (const b of T.bends) b.c = 0; GAMES.look(W / 2, H / 2, 1, Infinity); },
+  setup(st) { const T = SLD_ALL.get(); GAMES.hide(); Object.assign(st, { T: 0, tr: T, items: T.items.map(q => Object.assign({}, q)), gems: 0, crashes: 0, bops: 0, time: 0, ph: 'push', part: -1, balls: [], loose: [], fails: {}, chain: 0, chT: 0, end: 0, push: [[-9, 0], [-9, 0]], yeti: null, roll: 0, cam: 0, shake: 0 }); st.b = { z: 8, v: 2.6, a: 0, w: 0, hop: [9, 9], ask: [-9, -9], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: 0, ch: 0, drift: 0, air: 0, crash: 0, in: [0, 0], lean: [0, 0], safe: 0, tilt: 0, kick: 0 }; for (const b of T.bends) b.c = 0; GAMES.look(W / 2, H / 2, 1, Infinity); },
   lean(st) { const b = st.b; return b.lean[0] * (b.dizzy[0] > 0 ? 0 : 1) + b.lean[1] * (b.dizzy[1] > 0 ? 0 : 1); },
   step(dt) {
     const st = G.mst, b = st.b, T = st.tr, P = G.players; st.T += dt; Cam.box = { x: 0, y: 0, w: W, h: H }; GAMES.look(W / 2, H / 2, 1, 5); st.chT -= dt; if (st.chT < 0) st.chain = 0; b.cd = Math.max(0, b.cd - dt); b.kick = Math.max(0, b.kick - dt * 3); st.shake = Math.max(0, st.shake - dt * 2.4);
@@ -80,6 +80,7 @@ MODES.bobsled = {
     const k = sldPart(b.z); if (k !== st.part) { st.part = k; const Q = SLD.parts[k]; HUD.chapter(Q.title, Q.sub); }
     if (!st.woke && b.z > SLD.parts[3].z + 106 && b.z < SLD.parts[4].z - 200) { st.woke = 1; this.wake(st); }
     if (st.ph === 'push') this.push(st, dt); else if (st.ph === 'end') this.finish(st, dt); else if (b.crash > 0) this.crashed(st, dt); else this.ride(st, dt);
+    if (st.ph !== 'push') this.balls(st, dt); // (also in a crash and past the finish: a snowball never stops in the air)
     for (const p of P) p.pendingJump = p.pendingAct = false; this.loose(st, dt); if (!st.end) st.time += dt; sldView(st); P.forEach((p, i) => { const [x, y] = SV.at(b.z - 0.7 + (i ? 0 : 1.2), b.a, 1.4 + sldHopH(b.hop[i])); GAMES.at(i, x + (st.ph === 'push' && !b.in[i] ? (i ? 78 : -78) : 0), y); }); // (beside the sled while they push)
   },
   idle() { const st = G.mst; Cam.box = { x: 0, y: 0, w: W, h: H }; GAMES.look(W / 2, H / 2, 1, Infinity); sldView(st); },
@@ -106,7 +107,10 @@ MODES.bobsled = {
     if (b.tub && !tube && Math.abs(b.a) > 0.8) { b.air = b.air0 = 1; b.fall = 1; const [x, y] = SV.at(b.z, b.a, 1); FX.word('Wheee!', x, y, '#ffe08a', 34); Sfx.play('sldBig'); } // out of the tunnel upside down: a somersault back onto the ice
     b.tub = tube;    if (!tube && Math.abs(b.a) > SLD.lip + 0.14 && b.air <= 0) { this.crash(st, 'Over the top!'); return; }
     // hops, each their own end
-    P.forEach((p, i) => { if (p.pendingJump && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } }); const h = b.air > 0 ? this.airH(b) : 0;
+    P.forEach((p, i) => { if (p.pendingJump) b.ask[i] = st.T; if (p.pendingJump && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } });
+    // whoever has missed the same log or gap three times only has to jump somewhere on the way to it: the hop comes by itself, just in time
+    for (const q of st.items) { if (q.z > b.z + 30) break; if (q.hit || q.z < b.z || !(st.fails[q.z] > 2) || (q.k !== 'log' && q.k !== 'gap')) continue; if (q.z - b.z < b.v * 0.2) [0, 1].forEach(i => { if (st.T - b.ask[i] < 3.2 && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } }); }
+    const h = b.air > 0 ? this.airH(b) : 0;
     if (P[0].pendingAct && b.cd <= 0 && b.dizzy[0] <= 0) this.throwBall(st);
     for (const q of st.items) {
       if (q.z > b.z + 60) break; if (q.z < b.z - 40 || q.hit) continue; if (q.k === 'pen') q.a = q.a0 + Math.sin(st.T * q.w + q.z) * 0.72; const d = Math.abs(tube ? sldWrap(b.a - q.a) : b.a - q.a) * SLD.R, on = q.z > z0 && q.z <= b.z;
@@ -121,7 +125,7 @@ MODES.bobsled = {
         q.hit = st.T; const [x, y] = SV.at(q.z, q.a, 1); if (q.k === 'ice') { this.crash(st, 'Crack!'); FX.shards(x, y, 18, ['#dff6ff', '#8fd8f4', '#ffffff'], 420); Sfx.play('sldIce'); return; } if (q.k === 'pen') { FX.word('Squeak!', x, y - 50, '#ffffff', 22); q.fly = st.T; b.v *= 0.85; Sfx.play('sldYelp'); continue; }
         this.burst(x, y, 1.4); b.v *= 0.5; b.boost = 0; b.dizzy[0] = Math.max(b.dizzy[0], 0.5); FX.word(q.k === 'roll' ? 'Splat!' : 'Flump!', x, y - 70, '#ffffff', 28); this.lose(st, 2); Sfx.play('sldPuff'); fxShake(0.25); b.snow = st.T; for (const i of [0, 1]) rumble(i, 0.5, 0.5, 160); }
     }
-    for (const q of st.items) if (q.k === 'roll' && !q.hit) { q.z += b.v * 0.55 * dt; q.a += Math.sin(st.T * 2 + q.s) * 0.1 * dt; if (q.z < b.z - 12) q.hit = -1; } this.balls(st, dt); if (st.yeti) this.yeti(st, dt);
+    for (const q of st.items) if (q.k === 'roll' && !q.hit) { q.z += b.v * 0.55 * dt; q.a += Math.sin(st.T * 2 + q.s) * 0.1 * dt; if (q.z < b.z - 12) q.hit = -1; } if (st.yeti) this.yeti(st, dt);
     if (b.z >= SLD.fin) { st.ph = 'end'; st.end = 0.001; st.stopV = b.v; Sfx.play('sldBig'); FX.word('FINISH!', W / 2, 170, '#ffe08a', 48); for (let i = 0; i < 5; i++) confetti(120 + i * 180, 120); Lumen.flash('#ffffff', 0.25); }
   },
   airH(b) { const u = 1 - b.air / (b.air0 || 1.3); return 4 * 3.1 * u * (1 - u); },
@@ -143,8 +147,9 @@ MODES.bobsled = {
   // ----- the Yeti: rides ahead on a slab of ice and throws. Ten hits and he has had enough
   wake(st) { st.yeti = { z: st.b.z + 70, a: 0, hp: 10, t: 0, thr: 2.6, on: 0, wind: 0, hurt: 0, safe: 0 }; Sfx.play('sldRoar'); fxShake(0.5); },
   yeti(st, dt, quiet) {
-    const y = st.yeti, b = st.b; y.t += dt; y.hurt = Math.max(0, y.hurt - dt); y.safe = Math.max(0, y.safe - dt); if (y.hp <= 0) { y.gone = (y.gone || 0) + dt; y.z += 46 * dt; if (y.gone > 2.6) st.yeti = null; return; } if (y.t > 1.2 && !y.on) { y.on = 1; FX.word('ROAAAR!', W / 2, 116, '#bfe9ff', 44); Sfx.play('sldRoar'); fxShake(0.4); }
-    const far = b.z > SLD.parts[4].z - 150; if (far) { y.on = 0; y.z += (b.v + 26) * dt; if (y.z > b.z + 120) st.yeti = null; return; } y.z += (b.v + (b.z + 17.5 + Math.sin(y.t * 0.9) * 3 - y.z) * 1.6) * dt; y.z = Math.max(y.z, b.z + 11); y.a = Math.sin(y.t * 0.8) * 0.5;
+    const y = st.yeti, b = st.b; y.t += dt; y.hurt = Math.max(0, y.hurt - dt); y.safe = Math.max(0, y.safe - dt); if (y.hp <= 0) { y.gone = (y.gone || 0) + dt; y.z += 46 * dt; if (y.gone > 2.6) st.yeti = null; return; } if (!y.off && b.z > SLD.parts[4].z - 150) { y.off = 1; y.on = y.wind = 0; FX.word('Hrmpf!', W / 2, 116, '#bfe9ff', 34); Sfx.play('sldRoar'); } // nobody beat him: he has had his fun and rides away
+    if (y.off) { y.z += (b.v + 26) * dt; if (y.z > b.z + 120) st.yeti = null; return; } if (y.t > 1.2 && !y.on) { y.on = 1; FX.word('ROAAAR!', W / 2, 116, '#bfe9ff', 44); Sfx.play('sldRoar'); fxShake(0.4); }
+    y.z += (b.v + (b.z + 17.5 + Math.sin(y.t * 0.9) * 3 - y.z) * 1.6) * dt; y.z = Math.max(y.z, b.z + 11); y.a = Math.sin(y.t * 0.8) * 0.5;
     if (!quiet && y.on) { y.thr -= dt; y.wind = clamp(1 - y.thr / 0.65, 0, 1); if (y.thr <= 0) { const near = st.items.some(q => (q.k === 'gap') && q.z > b.z - 5 && q.z < b.z + 75); y.thr = 1.5 + (y.t * 7 % 1) * 0.5; y.wind = 0; if (!near) { const q = { k: 'roll', s: y.t, z: y.z - 1.5, a: clamp(b.a * 0.7 + Math.sin(y.t * 3) * 0.2, -0.75, 0.75), hit: 0 }; const i = st.items.findIndex(p => p.z > q.z); st.items.splice(i < 0 ? st.items.length : i, 0, q); Sfx.play('sldThrow'); } } }
   },
   bop(st, x, y) { const Y = st.yeti; if (Y.hp <= 0) return; if (Y.safe > 0) { FX.word('Blocked', x, y - 40, '#b8d4f0', 18); return; } Y.hp--; Y.hurt = 0.45; Y.safe = 1.35; this.gain(st, 2); FX.word(['Bop!', 'Hey!', 'Ow!', 'Bonk!'][Y.hp & 3], x, y - 50, '#ffffff', 26); if (Y.hp <= 0) { this.gain(st, 15); Sfx.play('sldYelp'); Sfx.play('sldBig'); FX.word('YETI DOWN!', W / 2, 160, '#ffe08a', 44); Lumen.flash('#dff4ff', 0.3); fxShake(0.5); st.b.look = [1.4, 1.4]; for (let i = 0; i < 3; i++) confetti(300 + i * 180, 160); } },

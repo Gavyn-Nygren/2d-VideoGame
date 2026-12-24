@@ -50,7 +50,7 @@
   }
 
   cpuBrain('skijump', {
-    reset(b) { b.rest = false; b.lead = 0; },
+    reset(b) { b.rest = false; b.lead = b.go = b.goT = 0; },
     think(b, p, o, dt) { const st = G.mst, out = {}; if (!st.p || st.end) return out; return p.id ? this.bo(b, st, out, dt) : this.pip(b, st, out, dt); },
     pip(b, st, out, dt) {
       const p = st.p, c = st.b, T = CPU.last[0]; b.fl = Math.max(0, (b.fl || 0) - dt); if (p.home || p.ph === 'ball') { b.keys = null; return out; }
@@ -76,7 +76,10 @@
       const p = st.p, c = st.b, T = CPU.last[1]; if (c.home || c.fall > 0) return out;
       if (c.big) { const me = st.items.find(q => q.id === 1 && !q.got && !q.miss && q.x > c.x + 14), y = me ? me.y + 24 : c.y + 60, t = me ? (me.x - c.x) / Math.max(200, c.vx) : 0.6; const at = c.y + Math.max(c.vy, 0) * t * 0.5 + (c.vy < 0 ? c.vy * 0.25 : 0) + 160 * t; if (at > y && c.vy > -240) out.act = true; const dx = p.x - c.x; if (dx > 30) out.right = true; else if (dx < -40) out.left = true; return out; }
       // drive to where Pip is about to be
-      const fly = p.ph === 'fly', want = p.x - SJ.fan + (fly ? p.vx * 0.12 : p.ph === 'ball' ? 40 : 30), dx = want - c.x, ramp = sjRamp(p.x + 40); if (c.vx < (fly ? p.vx : Math.max(p.vx, 60)) + dx * 2.6 - 12) out.right = true; else if (c.vx > p.vx + dx * 2.6 + 60) out.left = true;
+      const fly = p.ph === 'fly', want = p.x - SJ.fan + (fly ? p.vx * 0.12 : p.ph === 'ball' ? 40 : 30), dx = want - c.x, ramp = sjRamp(p.x + 40); {
+        // (from one way to the other it first rolls for a moment: a Pip who does not know where to go would have it tremble)
+        let go = c.vx < (fly ? p.vx : Math.max(p.vx, 60)) + dx * 2.6 - 12 ? 1 : c.vx > p.vx + dx * 2.6 + 60 ? -1 : 0; b.goT = (b.goT || 0) + dt; if (go && b.go && go !== b.go && b.goT < 0.32) go = 0; if (go) { b.go = go; b.goT = 0; } if (go > 0) out.right = true; else if (go < 0) out.left = true;
+      }
       if (p.x < 420 && c.x < p.x + 200) out.right = true;
       // hop: logs, bears, open cracks
       for (const q of st.items) { if (q.x < c.x - 200) continue; if (q.x > c.x + 420) break; if (c.air || T.jump || c.stun > 0) break; if (q.k === 'log' || q.k === 'bear') { const d = q.x - q.w - 26 - c.x; if (d > -10 && d < c.vx * 0.1 + 10) out.jump = true; if (d > -10 && d < 240 && c.vx < 300) { out.right = true; out.left = false; } /* (too slow and it comes down on it) */ } else if (q.k === 'gap' && !(q.down > 0) && !q.bridge) { const d = q.x - q.w - c.x; if (d > -40 && d < c.vx * 0.1 + 10) out.jump = true; } else if (q.k === 'gap' && q.bridge && !(q.down > 0)) { const d = q.x - q.w - c.x; if (d < 60 && d > 0 && !st.items.some(e => e.of === q && e.x > p.x)) { out.jump = d < 14; } } }
