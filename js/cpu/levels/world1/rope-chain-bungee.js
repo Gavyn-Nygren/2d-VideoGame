@@ -137,5 +137,6 @@
   }
   function fly(p) { const f = G.mst.fly, out = {}; if (f.st !== 'fly') return out; const q = Pickups.list.find(q => !q.by && q.x > f.x + 20 && q.x > BC.cliff + 50); if (q) { const d = q.y - (f.y + 26 + 86); if (d > 14) out.down = true; else if (d < -14) out.jump = true; } if (p.id) return { left: Math.sin(G.mst.t * 2) > 0.7, down: out.down, jump: out.jump }; return out; }
 
-  cpuBrain('bigclimb', { think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? bungee(st, p, o, dt, info) : summit(st, p, o, dt, info); } });
+  // noIdleStop: whoever holds the rope has nothing to press, and is not away
+  cpuBrain('bigclimb', { noIdleStop: true, think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? bungee(st, p, o, dt, info) : summit(st, p, o, dt, info); } });
 })();

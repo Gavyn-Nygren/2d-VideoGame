@@ -50,7 +50,7 @@
     if (x > 131.8) return go(st, p, 135 + p.id * 1.4, 22, 8);
     if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, st.to === undefined ? mid(0) : st.to, 4); return out; }
     const beat = left > 0.3 && left < 0.42; // hop now and it has swapped by the time you land
-    if (k < 0) { if (o.alive && !far(o)) return go(st, p, 112, 22, 8); if (x < 114.1) { go(st, p, 114.4, 22, 5); return go(st, p, 114.4, 22, 5); } const y = 21; if (left > 0.3 && left < 0.45 && G2[y][g[0][0]] !== me) { st.to = mid(0); out.jump = true; out.right = true; } return out; }
+    if (k < 0) { if (o.alive && !far(o)) return go(st, p, 112, 22, 8); if (x < 114.1 && !(x > 113.4 && cpuBeside(p, o, 114.4 * T))) return go(st, p, 114.4, 22, 5); const y = 21; if (left > 0.3 && left < 0.45 && G2[y][g[0][0]] !== me) { st.to = mid(0); out.jump = true; out.right = true; } return out; }
     if (k === 3) { st.to = 133.4 * T; out.right = true; out.jump = !CPU.last[p.id].jump; return out; }
     cpuSteer(out, p, mid(k) + 9, 5); if (beat) { st.to = mid(k + 1); out.right = true; out.jump = true; } return out;
   }
@@ -87,6 +87,7 @@
   }
 
   cpuBrain('twocolors', {
+    noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, x = N(p), out = {}; if (M.end) return out;

@@ -17,8 +17,6 @@
                                    that draw players somewhere other than p.x / p.y (cars, a floe...)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
-     riding(o)                     optional: true while the person only rides along and has nothing to press (the balloon
-                                   of 1-1): the computer goes on for as long as that takes
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
                                    bubblePos may return null to hide a bubble.
@@ -117,7 +115,6 @@ function cpuCall(b, name, args) {
 // the person has pressed nothing for longer than this level's idle stop (never, with brain.noIdleStop)
 function cpuPartnerAway(id, brain = cpuBrainFor(G.level && G.level.def)) {
   if (brain && brain.noIdleStop) return false;
-  if (brain && brain.riding && brain.riding(G.players[id])) return false;
   return CPU.idle[id] > ((brain && brain.idleStop) || CPU.idleStop);
 }
 // once per physics step, before anything moves

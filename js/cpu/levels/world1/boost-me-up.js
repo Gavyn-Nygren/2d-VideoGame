@@ -104,6 +104,7 @@
   }
 
   cpuBrain('boostmeup', {
+    noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, x = N(p), f = feet(p) / T, ox = o.alive ? N(o) : st.ox || x, of = o.alive ? feet(o) / T : st.of || f, out = {}; st.ox = ox; st.of = of;
