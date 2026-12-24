@@ -5,6 +5,8 @@
    'castledusk*' the castle town at sunset, seen from its roofs (7-2) */
 'use strict';
 WORLDS[6].kits = ['backdrops/world1-drawn.js'];
+// for a level's pictures() hook (js/painters.js): all that these scenes are made of
+const castleSkies = names => { for (const n of names) { const S = Backdrop.def(n); Backdrop.get(n); if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); } };
 
 const CSCN = {
   ink: col => hexOf(Quill.inkOf(col, Quill.air)),

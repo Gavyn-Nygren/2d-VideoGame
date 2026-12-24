@@ -53,7 +53,7 @@ const SEESAW_LAND = Land.make(297, 100, m => {
   Object.assign(LV, SEESAW_LAND, {
     mode: 'seesaw', big: true, respawn: 'safe', recordName: 'Seesaw Climb 2', switches: {},
     cam: { zoom: 1.35, min: 0.72, look: 100, pad: [160, 105], y: 0.6 },
-    theme: { scene: 'castledusk', terrain: { base: 'castle', cut: 'masonry', pure: true, cutting: { row: 21, plain: true, gone: 0, weeds: 0.05, moss: '#66753f' }, walls: { castle: { cut: 'masonry', pure: true, cutting: { row: 25, gone: 0, weeds: 0.012, moss: '#55613a' }, col: '#a3917a', col2: '#85745f', deep: '#2c2226', stone: '#b9a68a' } }, col: '#a3937b', col2: '#85755f', deep: '#33282a', stone: '#c4b394', grass: '#cbbb99', grass2: '#8d7b5f', under: '' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#33222e', rays: 0.3 } },
+    loadScene: 'castledusk', theme: { scene: 'castledusk', terrain: { base: 'castle', cut: 'masonry', pure: true, cutting: { row: 21, plain: true, gone: 0, weeds: 0.05, moss: '#66753f' }, walls: { castle: { cut: 'masonry', pure: true, cutting: { row: 25, gone: 0, weeds: 0.012, moss: '#55613a' }, col: '#a3917a', col2: '#85745f', deep: '#2c2226', stone: '#b9a68a' } }, col: '#a3937b', col2: '#85755f', deep: '#33282a', stone: '#c4b394', grass: '#cbbb99', grass2: '#8d7b5f', under: '' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#33222e', rays: 0.3 } },
     tip: 'Jump on the high end to send your partner flying!',
     howTo: ['One stands on the low end, the other jumps on the high end.', 'Jump at the moment of the BOING to fly even higher.', 'On the sliding plank: both to the back to hop, both to the front to duck.'],
     signs: [

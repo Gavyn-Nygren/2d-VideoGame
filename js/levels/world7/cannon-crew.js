@@ -321,6 +321,7 @@ MODES.cannon = {
   },
 
   onKill(p) { const st = G.mst; st.hero[p.id].carry = null; G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tor.x + 120 + p.id * 40, y: st.tor.y - 176 - PH - 20 }; },
+  pictures() { for (const b of RUIN.list) for (const q of SIEGEA.holes(b)) SIEGEA.lit(q); castleSkies(G.level.def.scenes); },
   backdrop() { return SIEGEA.backdrop(G.mst); }, back() { SIEGEA.back(G.mst); }, draw() { SIEGEA.draw(G.mst); }, drawTop() { SIEGEA.top(G.mst); }, hud() { SIEGEA.hud(G.mst); },
 };
 // how far (x, y) is from the line (x0, y0) - (x1, y1)
@@ -331,7 +332,7 @@ const cannonFx = (k, o) => { if (typeof siegeFx === 'function') siegeFx(k, o); }
   const LV = LEVELS.find(l => l.name === 'Cannon Crew'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'map']) delete LV[k];
   Object.assign(LV, CANNON_LAND, {
     mode: 'cannon', big: true, respawn: 'safe', recordName: 'Cannon Crew 2', switches: {}, signs: [], noFalls: true, tagLift: 18, stomp: false, outfit: 'cannoneers',
-    cam: { zoom: 1.1, min: 0.6, look: 0, pad: [120, 90], leash: false }, act: { label: 'fire / swat' }, scenes: ['siegemorning', 'siegenoon', 'siegegold', 'siegesky'],
+    cam: { zoom: 1.1, min: 0.6, look: 0, pad: [120, 90], leash: false }, act: { label: 'fire / swat' }, scenes: ['siegemorning', 'siegenoon', 'siegegold', 'siegesky'], loadScene: 'siegemorning',
     theme: { scene: 'siegemorning', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.2, bloom: 0.34 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump, aim up <kbd>S</kbd> aim down', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump, aim up <kbd>↓</kbd> aim down', pad: 'stick: run, aim, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> fire / swat,' },
     tip: 'One aims and fires, the other feeds the cannon. Knock down every flag!',

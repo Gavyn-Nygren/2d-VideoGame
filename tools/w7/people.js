@@ -16,15 +16,17 @@
 // Usage: node tools/w7/people.js 7-1[,7-2,7-3,7-4] [good,slow,...|all] [--seeds=1,2] [--me=0|1|both] [--max=900] [--jobs=3]
 //        [--skill=easy|normal|hard] (7-4: the opponent) [--trace=S] [--from=s --to=s] (where both are, every S seconds)
 //        [--shots=dir --at=20,31.5] (pictures at those seconds, one run) [--stuck=45] [--quiet]
+//        [--draw=0.25] (the picture is really drawn, small, every so many seconds of the game: finds errors of the drawing, and rules
+//        that wrongly depend on what was drawn)
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const plain = args.filter(a => !a.startsWith('--')), ALL = ['good', 'slow', 'wait', 'wander', 'rush', 'crowd'];
 const codes = (plain[0] || '7-1').split(','), kinds = !plain[1] || plain[1] === 'all' ? ALL : plain[1].split(','), seeds = opt('seeds', '1').split(',').map(Number), who = opt('me', 'both'), max = +opt('max', 900);
-const skill = opt('skill', 'normal'), trace = +opt('trace', 0), from = +opt('from', 0), to = +opt('to', 1e9), shots = opt('shots', ''), at = opt('at', '').split(',').filter(Boolean).map(Number), stuck = +opt('stuck', 45), quiet = args.includes('--quiet');
+const skill = opt('skill', 'normal'), trace = +opt('trace', 0), from = +opt('from', 0), to = +opt('to', 1e9), shots = opt('shots', ''), at = opt('at', '').split(',').filter(Boolean).map(Number), stuck = +opt('stuck', 45), quiet = args.includes('--quiet'), draw = +opt('draw', 0);
 
 // runs in the page
-function start({ code, kind, seed, me, skill, stuck }) {
+function start({ code, kind, seed, me, skill, stuck, draw }) {
   window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
   let s0 = (seed * 7919 + me * 31) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
   let r1 = (seed * 104729 + me * 977 + kind.length * 13) >>> 0 || 1; const R = () => { r1 ^= r1 << 13; r1 >>>= 0; r1 ^= r1 >> 17; r1 ^= r1 << 5; r1 >>>= 0; return r1 / 4294967296; };
@@ -60,7 +62,7 @@ function start({ code, kind, seed, me, skill, stuck }) {
   window.__go = (until, trace, a, b) => {
     const dt = P.DT, lines = [];
     for (; window.__t < until && G.mode === 'play';) {
-      const p = G.players[me], o = G.players[1 - me], was = p.alive, wasO = o.alive; cpuApply(p, person(p, o, dt)); P.step(dt); G.clock += dt; window.__t += dt; const t = window.__t, i = o.input, away = P.CPU.idle[me] > 30;
+      const p = G.players[me], o = G.players[1 - me], was = p.alive, wasO = o.alive; cpuApply(p, person(p, o, dt)); P.step(dt); G.clock += dt; window.__t += dt; const t = window.__t; if (draw && Math.floor(t / draw) !== Math.floor((t - dt) / draw)) render(1 / 60); const i = o.input, away = P.CPU.idle[me] > 30;
       if (was && !p.alive) log.falls[me]++; if (wasO && !o.alive) log.falls[1 - me]++; G.players.forEach((q, k) => { log.gone[k] = q.alive || G.level.def.mode === 'bumper' ? 0 : log.gone[k] + dt; if (log.gone[k] > 6 && log.gone[k] - dt <= 6) note('gone', k ? 'Bo' : 'Pip'); });
       const f = far(G.mst); if (f !== log.best) { const g = t - log.bestT - log.idle; if (g > log.gap) { log.gap = g; log.gapAt = log.bestT; log.gapWhat = log.best; } log.best = f; log.bestT = t; log.idle = 0; log.told = 0; } else if (M.rest > 0) log.idle += dt; else if (t - log.bestT - log.idle > stuck && !log.told) { log.told = 1; note('STUCK', f + (say[1 - me] && say[1 - me].t > 0 ? ' says "' + say[1 - me].text + '"' : '')); }
       const b0 = say[1 - me]; if (b0 && b0.t > 0 && b0 !== log.b0) { log.b0 = b0; log.says[b0.text] = (log.says[b0.text] || 0) + 1; }
@@ -76,8 +78,8 @@ function start({ code, kind, seed, me, skill, stuck }) {
 (async () => {
   const browser = await chromium.launch(), all = [];
   const run = async (code, kind, seed, me) => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), errs = [], t0 = Date.now(); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { if (m.type() === 'error' || /Lighting is off|not defined/.test(m.text())) errs.push(m.text().slice(0, 300)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); await page.evaluate(start, { code, kind, seed, me, skill, stuck });
+    const page = await browser.newPage({ viewport: draw ? { width: 640, height: 360 } : { width: 1280, height: 720 } }), errs = [], t0 = Date.now(); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { if (m.type() === 'error' || /Lighting is off|not defined/.test(m.text())) errs.push(m.text().slice(0, 300)); });
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); await page.evaluate(start, { code, kind, seed, me, skill, stuck, draw });
     const name = `${code} ${kind.padEnd(6)} ${me ? 'Bo ' : 'Pip'} s${String(seed).padEnd(3)}`;
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const s of at) { const d = await page.evaluate(s => { window.__go(s, 0); return window.__draw(); }, s); fs.writeFileSync(path.join(shots, `${code}-${kind}-${me}-s${seed}-${s}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } }
     let r; for (let s = 15; s <= max; s += 15) { r = await page.evaluate(([s, tr, a, b]) => window.__go(s, tr, a, b), [s, trace, from, to]); if (r.lines.length) console.log(r.lines.join('\n')); if (r.mode !== 'play' || trace && s > to) break; }

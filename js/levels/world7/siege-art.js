@@ -111,6 +111,7 @@ const SIEGEA = {
     // the stones next to the hole: broken edges, light on top of what is left
     c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(39,29,27,0.6)'; c.fillRect(s.x - 3, s.y - 3, s.w + 6, 3.4); c.fillRect(s.x - 3.4, s.y, 3.6, s.h); c.fillRect(s.x + s.w - 0.2, s.y, 3.6, s.h); c.fillStyle = 'rgba(255,246,220,0.6)'; c.fillRect(s.x, s.y + s.h, s.w, 2); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 6; i++) { const h = hash(s.i, i), x = s.x + (h % 100) / 100 * s.w, y = i & 1 ? s.y : s.y + s.h; circleOn(c, x, y, 1.2 + (h >>> 8) % 20 / 10); c.fill(); } c.restore();
   },
+  lit([x0, x1, u0, u1]) { return CPEN.sp('room' + Math.round(x1 - x0) + '_' + Math.round(u1 - u0), x1 - x0 + 4, u1 - u0 + 4, 2, 2, c => this.room(c, x1 - x0, u1 - u0)); },
   // a candle-lit room seen through an opening w x h: its far wall, beams, a shelf
   room(c, w, h) {
     const ink = CPEN.INK, g = c.createRadialGradient(w * 0.6, h * 0.62, 2, w * 0.55, h * 0.6, Math.max(w, h) * 0.8); g.addColorStop(0, '#f2c878'); g.addColorStop(0.45, '#b5713c'); g.addColorStop(1, '#4a2a22'); c.fillStyle = g; c.fillRect(-2, -2, w + 4, h + 4); Quill.dabs(c, [0, 0, w, h], ['#d99a55', '#6b3c26'], 10, { size: [w * 0.2, w * 0.6], a: 0.3, seed: 3 }); const L = []; for (let y = 6; y < h; y += 7) for (let x = (y % 2) * 5; x < w; x += 11) L.push([x, y, x + 8, y + 0.4]); Quill.lines(c, L, 0.6, 'rgba(60,30,20,0.4)', {});
@@ -121,7 +122,7 @@ const SIEGEA = {
     if (!Cam.see(b.x + b.w / 2, b.y - b.h / 2, 420)) { if (!b.full && Cam.see(b.x + b.w / 2, b.y - b.h / 2, 1600)) this.build(b, 'soon'); return; } this.sync(b); if (!b.full) return; const B = b.box, X = b.x + B.x, Y = b.y + B.y; ctx.save(); if (b.fly && st.keep.rot) { ctx.translate(b.x + 138, b.y - 110); ctx.rotate(st.keep.rot); ctx.translate(-b.x - 138, -b.y + 110); }
     // what shows through the windows: a warm room
     for (const q of this.holes(b)) { const [x0, x1, u0, u1] = q; if (q.n === undefined) q.n = b.stones.filter(s => s.x < x1 + 8 && s.x + s.w > x0 - 8 && -s.y > u0 - 8 && -(s.y + s.h) < u1 + 8); let n = 0; for (const s of q.n) if (s.on) n++; if (n < q.n.length * 0.6) continue; if (b.kind === 'belfry' && u0 > 150 || b.kind === 'gate' || b.kind === 'stout') { ctx.fillStyle = '#3a2c44'; ctx.globalAlpha = 0.9; ctx.fillRect(b.x + x0 - 1, b.y - u1 - 1, x1 - x0 + 2, u1 - u0 + 2); ctx.globalAlpha = 1; continue; }
-      blitSprite(CPEN.sp('room' + Math.round(x1 - x0) + '_' + Math.round(u1 - u0), x1 - x0 + 4, u1 - u0 + 4, 2, 2, c => this.room(c, x1 - x0, u1 - u0)), b.x + x0, b.y - u1); if (Lumen.on()) Lumen.lamp(b.x + (x0 + x1) / 2, b.y - (u0 + u1) / 2, 46, '#ffb85a', 0.3); }
+      blitSprite(this.lit(q), b.x + x0, b.y - u1); if (Lumen.on()) Lumen.lamp(b.x + (x0 + x1) / 2, b.y - (u0 + u1) / 2, 46, '#ffb85a', 0.3); }
     if (b.kind === 'belfry') this.bell(st); if (b.dk) ctx.drawImage(b.dk, X + 3.4, Y - 2.6, B.w, B.h); ctx.drawImage(b.cur || b.full, X, Y, B.w, B.h); ctx.restore();
   },
 };
@@ -134,7 +135,9 @@ Object.assign(SIEGEA, {
   ],
   backdrop(st) {
     if (!st.tor) return false; const N = ['siegemorning', 'siegenoon', 'siegenoon', 'siegegold', 'siegesky'], i = st.stop || 0, j = Math.min(4, i + 1); let u = 0; if (st.phase === 'walk') u = clamp(((st.tor.x - CANNON_STOPS[i].x) / (CANNON_STOPS[j].x - CANNON_STOPS[i].x) - 0.4) / 0.34, 0, 1);
-    Backdrop.draw(N[i]); if (u > 0 && N[j] !== N[i]) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[j]); ctx.restore(); } const q = this.LOOKS[u > 0.5 ? j : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
+    Backdrop.draw(N[i]); if (u > 0 && N[j] !== N[i]) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[j]); ctx.restore(); }
+    if (G.mode !== 'play') Backdrop._up.clear(); // (the sky of the next stop is not waited for before the start: the painters do it while the first one is played)
+    const q = this.LOOKS[u > 0.5 ? j : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
   },
   back(st) { // the castle in the sky is behind everything while it is far off
   },

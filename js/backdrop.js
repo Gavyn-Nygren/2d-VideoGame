@@ -65,20 +65,20 @@ const Backdrop = {
   },
   // A hand-drawn level: the painters in the background (js/painters.js) paint its scenes. True while they are at it (what is
   // there already shows), false if the page has to do it
-  sent(n) {
+  sent(n, later) {
     if (!n.parts) { n.parts = this.parts(n.b = Object.assign(n.b, { clouds: [], layers: [], front: [] }), n.b.S, n.b.sc); }
-    for (const p of n.parts) if (!p.there) { const cv = Painters.ask('B|' + n.k + '|' + p.id, p.make); if (cv === false) { this.job = null; return false; } if (cv !== true) { p.set(cv); p.there = true; } }
+    for (const p of n.parts) if (!p.there) { const cv = Painters.ask('B|' + n.k + '|' + p.id, p.make, null, later); if (cv === false) { this.job = null; return false; } if (cv !== true) { p.set(cv); p.there = true; } }
     if (n.parts.every(p => p.there)) this.finish(n); else this.job = n; return true;
   },
   // A level that goes from scene to scene lists them in the order they come (def.scenes: ['reef', 'kelp', 'trench']): while
   // one is up, the one after it and the one before it are painted, a layer every few frames, so walking into it never hitches
   warm() {
     const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title') return;
-    if (this.job) { if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
+    if (this.job) { const J = this.job; if (J.warm && Painters.on) { if (this.sent(J, true)) return; this.job = this.begin(J.warm, J.k); } if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
-      this._warmed[k] = performance.now(); this.job = this.begin(n, k); return;
+      this._warmed[k] = performance.now(); this.job = Object.assign(this.begin(n, k), { warm: n }); return;   // (by the painters in the background, or here if they don't know it)
     }
   },
   // where a layer sits: it slides with the camera, sinks as the camera climbs, and grows a little when it comes close

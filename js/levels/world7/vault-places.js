@@ -63,7 +63,8 @@ const VLTP = {
   },
   // a wall whose own corner sits at (ox, oy); [x0, y0, x1, y1]: the part of the map that is wanted
   wall(id, w, h, ox, oy, box, sh, paint, col, skip) {
-    const C = this.C, i0 = Math.max(0, Math.floor((box[0] - ox) / C)), i1 = Math.min(Math.ceil(w / C) - 1, Math.floor((box[2] - ox) / C)), j0 = Math.max(0, Math.floor((box[1] - oy) / C)), j1 = Math.min(Math.ceil(h / C) - 1, Math.floor((box[3] - oy) / C)), m = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
+    const C = this.C, i0 = Math.max(0, Math.floor((box[0] - ox) / C)), i1 = Math.min(Math.ceil(w / C) - 1, Math.floor((box[2] - ox) / C)), j0 = Math.max(0, Math.floor((box[1] - oy) / C)), j1 = Math.min(Math.ceil(h / C) - 1, Math.floor((box[3] - oy) / C)), m = ctx.imageSmoothingEnabled;
+    if (Quill.scouting) { for (let j = 0; j * C < h; j++) for (let i = 0; i * C < w; i++) this.tile(id, i, j, sh, paint); return; }   // (the painters get to know all of it) ctx.imageSmoothingEnabled = true;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const X = ox + i * C, Y = oy + j * C; if (skip && skip(X, Y, X + C, Y + C)) continue; const p = this.tile(id, i, j, sh, paint); if (p) ctx.drawImage(p.cv, X - 1, Y - 1, C + 2, C + 2); else if (col) { ctx.fillStyle = col; ctx.fillRect(X, Y, Math.min(C, w - i * C), Math.min(C, h - j * C)); } }
     if (!skip) for (const i of [i0 - 1, i1 + 1]) if (i >= 0 && i * C < w) for (let j = j0; j <= j1; j++) this.tile(id, i, j, sh, paint, true); ctx.imageSmoothingEnabled = m;
   },

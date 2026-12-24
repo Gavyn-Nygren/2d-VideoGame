@@ -44,7 +44,7 @@ const VLT_LAND = Land.make(560, 60, m => {
   const LV = LEVELS.find(l => l.name === 'Laser Vault'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'map']) delete LV[k];
   Object.assign(LV, VLT_LAND, {
     mode: 'moonvault', big: true, respawn: 'safe', recordName: 'Laser Vault 2', switches: {}, signs: [], noFalls: true, passPartners: true, stomp: false, outfit: 'burglars',
-    cam: { zoom: 1.4, min: 0.74, look: 90, pad: [170, 110], y: 0.76 }, act: { label: 'raise' }, scenes: ['vltroof', 'vltmoat'],
+    cam: { zoom: 1.4, min: 0.74, look: 90, pad: [170, 110], y: 0.76 }, act: { label: 'raise' }, scenes: ['vltroof', 'vltmoat'], loadScene: 'vltroof',
     theme: { scene: 'vltroof', motes: '', life: '', stoneLook: '', terrain: { base: 'castle', body: 'blocks', col: '#535f60', col2: '#424c4e', deep: '#191b20', stone: '#75827f', top: 'slab', grass: '#b8974f', grass2: '#7d6434', under: '' }, look: { rays: 0.05 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> duck', pad: 'stick: run, duck, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
     tip: 'Pip\'s lamp shows the hidden lasers. Bo\'s mirror sends light and lasers back.',
@@ -122,7 +122,7 @@ MODES.moonvault = {
     const targets = [...st.eyes.filter(e => !e.done), ...st.locks.filter(l => !l.done)]; for (const b of st.beams) if (b.hitM && b.on && b.pts.length > 2) { const [x0, y0] = b.pts[1], [x1, y1] = b.pts[2], l = Math.hypot(x1 - x0, y1 - y0) || 1; for (const e of b.lion ? [{ x: b.x, y: b.y }] : targets) see(off(x0, y0, (x1 - x0) / l, (y1 - y0) / l, e.x, e.y) * 0.5, -(p.face || 1)); } if (st.fan && st.fan.dir && st.fan.ref.length) for (const e of targets) if (e.kind === 'owl') see(off(st.fan.hx, st.fan.hy, st.fan.dir[0], st.fan.dir[1], e.x, e.y) * 0.5, -(p.face || 1)); return best;
   },
   lampAt(p, h) { const f = p.face || 1, a = -h.tilt * Math.PI / 180, y = p.y + p.h - (h.duck ? 9 : 17); return { x: vltCx(p) + f * 15, y, a: f > 0 ? a : Math.PI - a }; },
-  setMirror(st) { const p = G.players[1], h = st.hero[1], m = st.mir, f = p.face || 1, a = h.tilt * Math.PI / 180; m.on = h.hold && p.alive && h.caught <= 0 && !p.hide; m.nx = f * Math.cos(a); m.ny = -Math.sin(a); m.x = vltCx(p) + m.nx * VLT.mirror.off; m.y = p.y + 6 + m.ny * VLT.mirror.off; },
+  setMirror(st) { const p = G.players[1], h = st.hero[1], m = st.mir, f = p.face || 1, a = h.tilt * Math.PI / 180; m.on = h.hold && p.alive && h.caught <= 0 && !h.vase; m.nx = f * Math.cos(a); m.ny = -Math.sin(a); m.x = vltCx(p) + m.nx * VLT.mirror.off; m.y = p.y + 6 + m.ny * VLT.mirror.off; },
 
   rope(st, p, h, dt) {
     const i = p.input, R = VLT.rope, s = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (h.zapT > 0) { h.sv += Math.sin(st.clock * 30) * 30; } else h.sv += s * 760 * dt; h.sv += -h.sx * 7.5 * dt; h.sv *= Math.exp(-2.1 * dt); h.sx = clamp(h.sx + h.sv * dt, -R.swing, R.swing); if (Math.abs(h.sx) >= R.swing) h.sv *= -0.3; if (s) p.face = s;
@@ -223,6 +223,7 @@ MODES.moonvault = {
     if (x > 62.4 * t && x < 84 * t) { if (!st.doors.owl) Cam.show(61 * t, 14.6 * t, 34 * t * 1.03, 34 * t * 1.03 * H / W, 0.35); else f.zoom = 1.2; } else if (x > 85 * t && x < 108 * t) f.zoom = 1.18; else if (x > 121 * t && x < 183 * t) f.zoom = 1.2; else if (x > 183.6 * t && x < 211 * t) Cam.show(182.6 * t, 14.2 * t, 32.4 * t * 1.03, 32.4 * t * 1.03 * H / W, 0.35); else if (x > 211 * t) f.zoom = 1.12;
   },
   onKill(p) { const h = G.mst.hero[p.id]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: h.cp || 390, y: VLT.fl - PH - 6 }; },
+  pictures() { VLTA.pictures(G.mst); },
   backdrop() { return VLTA.backdrop(G.mst); }, back() { VLTA.back(G.mst); }, draw() { VLTA.draw(G.mst); }, drawTop() { VLTA.top(G.mst); }, hud() { VLTA.hud(G.mst); },
 };
 const vltFx = (k, o) => { if (typeof vltShow === 'function') vltShow(k, o); };

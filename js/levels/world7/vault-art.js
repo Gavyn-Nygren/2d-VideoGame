@@ -18,6 +18,19 @@ const VLTA = {
   F(c, pts, col, o) { return VLTK.F(c, pts, col, o); },
   see(x, y, m = 80) { return Cam.see(x, y, m); },
 
+  // for the painters in the background: what shows later than the first look at the level (js/painters.js)
+  pictures(st) {
+    castleSkies(G.level.def.scenes); const was = Object.assign({}, st), V = { x: 7400, y: 600, w: 7800, h: 1400 }, B = { x: 8000, y: vltRoad(8000) - VLT.gem.r, a: 0, vx: 200, hop: 0 };
+    for (const r of this.road) r.draw(V); VLTD.draw(V, 1200, 0); Object.assign(st, { ball: B, part: 'ride' }); this.ride(st, 0, V, () => true); this.outside(st, 0, V);
+    // the rooms as they live, and who is in them
+    for (const id in VLTP.rooms) { const m = VLTP.rooms[id], [x0, y0, x1, y1] = m.r.map(v => v * T), w = 1200, q = { w, h: 900, F: 800, C: 0, u: X => X * T - x0 }; if (m.live) m.live(0, y1, () => true); for (const L of m.far) if (L.live) L.live(0, q); }
+    for (const id of VLTD.ids) for (const L of VLTD.set[id].walls) if (L.live) L.live(0, 660, () => true);
+    st.part = 'vault'; st.ball = null; const cam = Object.assign({}, Cam); for (let x = 0; x < 244 * T; x += 800) { Object.assign(Cam, { x, y: 640, z: 1 }); this.back(st); this.draw(st); this.top(st); } Object.assign(Cam, cam);
+    for (const k of ['off', 'aim', 'fire', 'hit']) VLTC.owl({ x: 9000, y: 900, s: k, t: 0.5, a: 0 }, 0);
+    for (const cap of [0, 1]) for (const s of ['walk', 'sleep', 'blind', 'proud', 'grab']) for (const see of [0, 1]) VLTC.watchman({ x: 3000, y: 960, dir: 1, s, t: 1, seed: 1, see: [see, 0], ph: 0, cap }, 0);
+    for (const k in st) if (!(k in was)) delete st[k]; Object.assign(st, was);
+  },
+
   /* ---------- behind everything ---------- */
   backdrop(st) {
     const V = Cam.view(), out = st.part === 'fly' || st.part === 'float', x = V.x + V.w / 2, pl = out || V.x + V.w > 14960 && st.part === 'ride' ? 'out' : st.ball ? st.ball.x > 247 * T ? 'ride' : 'gold' : V.y < 130 ? 'roof' : x < 61 * T ? 'hall' : x < 84 * T ? 'owl' : x < 108 * T ? 'wax' : x < 183 * T ? 'watch' : x < 208 * T ? 'door' : 'gold'; if (pl !== this.place) { this.place = pl; Lumen.look(VLT_LOOK[pl]); }
