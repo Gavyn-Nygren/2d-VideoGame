@@ -13,6 +13,9 @@
        swings at the air now and then. Normal and Hard wait out the moment after a hit when the other hero can't be hit (they
        flicker). It keeps away from the roof's ends unless it's chasing someone there.
      BLOCKING: when a punch is coming that would land it may hold ▼ (Easy 4%, Normal 20%, Hard 45% of punches; less on Easy and Normal while it leads).
+     SOMEBODY WHO ONLY HAMMERS THE BUTTON (4 or more punches in 2 seconds, S.log): Normal and Hard see through that, block more and
+       longer (SKILL.cover) and hit back while the other one is open after a blocked punch (B.open). Without it hammering won
+       nearly every match, on Hard too.
      WHAT SWEEPS THROUGH: it ducks under the wrecking ball (plan.duck: Easy 55%, Normal 85%, Hard always) and gets down from
        the ledges when a low signal comes (plan.lane; Easy only half the time).
      POWER-UPS: it goes for a power-up that has landed when it is closer than the other hero (Hard also races for it
@@ -22,13 +25,13 @@
   // how good it is: react = seconds before it punches, block = how often it guards, rest = [how often, how long] it steps back after
   // a punch, duck = how often it minds what sweeps through, orb = how often it goes for a power
   const SKILL = {
-    easy: { react: 0.72, block: 0.04, rest: [0.95, 1.6], duck: 0.5, orb: 0.35, late: 0.3 },
-    normal: { react: 0.31, block: 0.2, rest: [0.55, 0.7], duck: 0.8, orb: 0.75, late: 0.1 },
-    hard: { react: 0.14, block: 0.45, rest: [0.2, 0.4], duck: 1, orb: 1, late: 0.05 },
+    easy: { react: 0.72, block: 0.04, cover: 0.1, rest: [0.95, 1.6], duck: 0.5, orb: 0.35, late: 0.3 },
+    normal: { react: 0.31, block: 0.2, cover: 0.7, rest: [0.55, 0.7], duck: 0.8, orb: 0.75, late: 0.1 },
+    hard: { react: 0.14, block: 0.45, cover: 0.8, rest: [0.2, 0.4], duck: 1, orb: 1, late: 0.05 },
   };
   const R = Math.random;
   cpuBrain('punchout', {
-    reset(S) { Object.assign(S, { react: 0, blockT: 0, seen: -1, orbSeen: null, orbWant: false, hz: null, hzOk: false, wander: 0, wanderT: 3 + R() * 4, airT: 0, swingT: 2, dir: 0, keep: 0, rest: 0, side: 0, swung: -1 }); },
+    reset(S) { Object.assign(S, { react: 0, blockT: 0, seen: -1, orbSeen: null, orbWant: false, hz: null, hzOk: false, wander: 0, wanderT: 3 + R() * 4, airT: 0, swingT: 2, dir: 0, keep: 0, rest: 0, side: 0, swung: -1, log: [], time: 0, blocked: 0, counter: false }); },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.f || info.frozen) return out;
@@ -36,6 +39,9 @@
       // (Easy and Normal take it a little easier while they lead, so that a slower player gets into the match, too)
       const won = G.match && G.match.wins || [0, 0], lead = hard ? 0 : clamp(won[p.id] - won[1 - p.id], 0, 2), sk = lead ? { ...base, react: base.react * (1 + 0.3 * lead), block: base.block / (1 + lead), rest: [Math.min(0.95, base.rest[0] + 0.15 * lead), base.rest[1] + 0.35 * lead] } : base;
       const pl = M().plan(st, p.id), A = pl.me, B = pl.them, PO = pl.PO, L = PO.L, Rr = PO.R;
+      S.time += dt; while (S.log.length && S.log[0] < S.time - 2) S.log.shift();
+      if (st.stat.swings[B.id] !== S.heard) { S.heard = st.stat.swings[B.id]; S.log.push(S.time); }
+      const hammer = S.log.length >= 4;
       if (A.out || A.hurt > 0) { S.react = 0; S.dir = 0; S.keep = 0; return out; }
       const go = d => { if (d > 0) out.right = true; else if (d < 0) out.left = true; };
       // 1. off the end of the roof: back to the middle
@@ -52,10 +58,12 @@
       const low = pl.lane && S.hzOk, ledge = pl.plats.find(k => Math.abs(k.y - A.y) < 3 && A.x >= k.x0 - 6 && A.x <= k.x1 + 6);
       if (low && A.grounded && A.y < PO.GY - 20) { if (!S.dir) S.dir = ledge ? (A.x - ledge.x0 < ledge.x1 - A.x ? -1 : 1) : A.x < W / 2 ? 1 : -1; go(S.dir); return out; }
       // 2. blocking a punch that's coming
+      if (st.stat.blocks[A.id] !== S.blocked) { S.blocked = st.stat.blocks[A.id]; if (S.blockT > 0) { S.blockT = Math.min(S.blockT, 0.05); S.counter = hammer || hard; } }
+      if (B.open <= 0) S.counter = false;
       if (S.blockT > 0) { S.blockT -= dt; if (A.grounded) { out.down = true; return out; } }
       if (pl.theyWind && A.grounded) {
         const n = st.stat.swings[B.id];
-        if (S.seen !== n) { S.seen = n; if (R() < sk.block) { S.blockT = 0.28; S.dir = 0; out.down = true; return out; } }
+        if (S.seen !== n) { S.seen = n; if (R() < (hammer ? sk.cover : sk.block)) { S.blockT = 0.28; S.dir = 0; out.down = true; return out; } }
       }
       // 3. after a punch of its own: a step back and a breath, now and then
       const mine = st.stat.swings[A.id];
@@ -97,7 +105,7 @@
         S.dir = snug ? 0 : to; S.keep = 0.1;
         if (!pl.facing) { if (A.punch < 0) { go(to); return out; } }
         else if (A.punch < 0 && (easy || B.safe < 0.1)) {
-          S.react += dt; S.aim = S.aim || sk.react * (0.7 + R() * 0.6);
+          S.react += dt; if (S.counter && S.react > 0.06) S.react = 9; S.aim = S.aim || sk.react * (0.7 + R() * 0.6);
           if (S.react >= S.aim) { out.act = 'tap'; S.react = 0; S.aim = 0; }
         }
       } else if (!pl.inReach) S.react = Math.max(0, S.react - dt);

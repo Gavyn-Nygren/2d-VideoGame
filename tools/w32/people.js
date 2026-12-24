@@ -21,7 +21,7 @@
 //   ahead   runs on alone and never looks back
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, krj (right and jump), kra (right and button) hold theirs down
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
-//   masher  presses anything (it needn't finish, but nothing may break)
+//   masher  presses anything (it needn't finish, but nothing may break)      hammer  (32-4) runs at the other one and never stops punching
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s (90 s beside a holder, or
 // somebody who is away or stays behind; the break the level takes while nobody presses anything doesn't count). "turned" is how often the
 // computer went the other way (5 px or more) within 4 s: more than about 8 looks like trembling. "out of the picture" is the longest time that
@@ -47,7 +47,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
   let hints = []; const said = new Map(), keyWas = K.key, prompterWas = K.prompter, note = s => { if (s) said.set(s, (said.get(s) || 0) + 1); };
   K.key = (id, w) => '<' + w + '>'; K.prompter = s => { const q = prompterWas(s); return { say(id, str, x, y, col, pulse, tx) { if (str) { note((id ? 'Bo: ' : 'Pip: ') + str); if (id === as) hints.push(str); } return q.say(id, str, x, y, col, pulse, tx); } }; };
   const read = () => { hints = []; const c = ctx, page = K.page, book = K.book.draw; ctx = Quill.none.getContext('2d'); K.book.draw = () => 0; try { M.hud(); } catch (e) { console.error('hud', e.stack); } finally { ctx = c; K.book.draw = book; K.page = page; } if (st.msg) note('- ' + (st.msg.text || st.msg)); return hints; };
-  const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, ahead: 0.14 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
+  const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, ahead: 0.14, hammer: 0.1 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
   const PAUSE = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], ahead: [20, 1] }, q = { late: [], pause: 0, next: 3 + R() * 6, kind: style, knext: 0, tap: 0, out: {}, snext: 4 + R() * 5, stray: 0, rnext: 3 + R() * 4, rush: 0, x0: 0, still: 0, eye: 0.5 };
   // in 32-4 a person fights as people do: walks up, hits a few times, jumps about, guards now and then, and sees everything late
   const fight = { seen: [], tap: 0, jt: 0, hold: 0, dir: 0, guard: 0, bold: 0.4 + R() * 0.6, want: false, orb: null, hz: null, duck: false, dmg: 0 };
@@ -80,6 +80,10 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
       // (nothing written: on to the right; at a wall one jumps)
     }
     const held = q.pause > 0 || q.stray > 0 && k === 'tail'; if (st.waiting && !held) return { act: true };   // ("Taking a break... press anything to go on")
+    if (st.f && k === 'hammer') { // straight at the other one, hitting the key as fast as it goes; back when off the roof
+      const A = st.f[as], B = st.f[1 - as], ar = st.ar, off = A.x < ar.L + 14 ? 'right' : A.x > ar.R - 14 ? 'left' : ''; q.tap -= DT; if (q.tap <= 0) q.tap = 0.13 + R() * 0.05; q.snext -= DT; if (q.snext <= 0) q.snext = 0.45 + R() * 0.5;
+      const o = { act: q.tap > 0.08, jump: q.snext < 0.12 && (off ? !A.grounded || A.y > ar.GY : B.y < A.y - 50) }; if (off) o[off] = true; else if (Math.abs(B.x - A.x) > 26) o[B.x > A.x ? 'right' : 'left'] = true; return o;
+    }
     if (st.f && !['rusher', 'holder', 'chaos', 'tail'].includes(k)) { const w = { good: 1, slow: 1, wander: 1, waiter: 1 }[k] ? brawl(k) : brawl('good'), [ev, ln] = PAUSE[k] || [15, 0.8]; q.next -= DT; if (q.next <= 0) { q.pause = ln * (0.5 + R()); q.next = q.pause + ev * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; } return w; }
     const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: versus ? 0.6 : 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
     q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: L.act, down: L.down, up: L.up };

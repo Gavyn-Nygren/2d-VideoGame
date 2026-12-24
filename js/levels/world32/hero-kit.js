@@ -142,7 +142,9 @@ const HEROCITY = (() => {
         const fs = big ? 17 : 13, str = String(q.s).toUpperCase();
         ctx.font = CK.body(fs);
         const w = ctx.measureText(str).width + 22, h = fs + 14, hx = Lens.sx(q.from.x - cx), hy = Lens.sy(q.from.y - cy) - (q.from.tall || 108) * Lens.zz;
-        const x = clamp(hx - w / 2, 16, W - w - 16), y = clamp(hy - h, 90, H - 120);
+        const x = clamp(hx - w / 2, 16, W - w - 16), y0 = clamp(hy - h, 90, H - 120); let up = 0;
+        for (let k = 0; k < 2; k++) for (const b of saidNow(st)) if (Math.abs(b.x - x - w / 2) < (b.w + w) / 2 + 4 && Math.abs(b.y - 7 - y0 + up - h / 2) < (b.h - 14 + h) / 2 + 4) up = Math.min(y0 - 72, y0 + h - (b.y - b.h / 2) + 6); // (it makes room for the heroes' hints)
+        q.up = q.up === undefined ? up : q.up + (up - q.up) * 0.25; const y = y0 - q.up;
         ctx.globalAlpha = a; ctx.save(); ctx.translate(hx, hy); ctx.scale(pop, pop); ctx.translate(-hx, -hy);
         K.balloon(x, y, w, h, hx, { sh: 3 });
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, x + w / 2, y + h / 2 + 1);

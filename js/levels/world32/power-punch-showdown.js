@@ -39,7 +39,7 @@
     GY: 440, L: 120, R: 840, g: 1700, jumpV: 640, airV: 540, runV: 230, fastV: 350, acc: 1900, accAir: 1100,
     maxFall: 820, flyUp: 1500, flyMax: 260, flyFall: 150, hw: 11, bh: 26,
     windT: 0.07, hitT: 0.17, punchT: 0.32, fastPunch: 0.22, reach: 48, giantReach: 78, dmg: 9, giantDmg: 14,
-    kb0: 120, kbK: 3.2, kbMax: 920, up0: 170, upK: 2.4, stun0: 0.18, stunK: 0.004, blockK: 0.2, safeT: 0.3,
+    kb0: 120, kbK: 3.2, kbMax: 920, up0: 170, upK: 2.4, stun0: 0.18, stunK: 0.004, blockK: 0.2, openT: 0.45, safeT: 0.3,
     powT: 7, shieldT: 10, powLife: 9, powFirst: [5, 7], powNext: [7, 10], outY: 640, roundTime: 45, winBy: 5,
     hzFirst: 6, hzNext: [6.5, 9], hzWarn: 1.35, sigY: [292, 358], sigV: 1050, ballT: 1.7, ballL: 548, ballR: 38, ballTop: -164, hzDmg: 10,
   };
@@ -78,7 +78,7 @@
     const w = info.wins || [0, 0];
     st.f = [0, 1].map(id => ({
       id, x: id ? 640 : 320, y: PO.GY, vx: 0, vy: 0, face: id ? -1 : 1, grounded: true, jumps: 1, dmg: 0, hurt: 0,
-      punch: -1, hitDone: false, safe: 0, block: false, on: null, pow: null, powT: 0, shield: 0, sq: 0, flash: 0, out: false, fx: 0,
+      punch: -1, hitDone: false, safe: 0, block: false, open: 0, on: null, pow: null, powT: 0, shield: 0, sq: 0, flash: 0, out: false, fx: 0,
       gold: info.suddenDeath || st.noHelp ? false : w[1 - id] - w[id] >= 1,
     }));
     for (const F of st.f) if (F.gold) F.shield = 2; // (2 = the gold shield: it lasts until it is hit)
@@ -123,6 +123,7 @@
     if (F.grounded && F.on) { F.x += F.on.mx; F.y = F.on.y; } // (riding a ledge that drifts)
     if (F.sq > 0) F.sq = Math.max(0, F.sq - dt * 4);
     if (F.flash > 0) F.flash -= dt;
+    if (F.open > 0) F.open -= dt;
     if (F.hurt > 0) F.hurt -= dt;
     if (F.safe > 0) F.safe -= dt;
     if (F.pow) { F.powT -= dt; if (F.powT <= 0) { if (F.pow === 'shield' && F.shield === 1) F.shield = 0; F.pow = null; Sfx.play('punchoutFade', F.id); } }
@@ -130,7 +131,7 @@
     // punching
     if (F.punch >= 0) { F.punch += dt; if (F.punch >= (F.pow === 'speed' ? PO.fastPunch : PO.punchT)) F.punch = -1; }
     F.block = ok && F.grounded && i.down && F.punch < 0;
-    if (act && F.punch < 0 && !F.block) { F.punch = 0; F.hitDone = false; Sfx.play('punchoutSwing', F.id); st.stat.swings[F.id]++; }
+    if (act && F.punch < 0 && !F.block && F.open <= 0) { F.punch = 0; F.hitDone = false; Sfx.play('punchoutSwing', F.id); st.stat.swings[F.id]++; }
     // moving
     const want = F.block ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0);
     if (want && F.punch < 0) F.face = want;
@@ -206,16 +207,16 @@
     }
     if (B.block && (B.x - A.x) * B.face < 0) {
       const d = (giant ? PO.giantDmg : PO.dmg) * PO.blockK;
-      B.dmg += d; B.vx = A.face * 120; A.vx = -A.face * 90; B.flash = 0.1;
+      B.dmg += d; B.vx = A.face * 70; A.vx = -A.face * 150; B.flash = 0.1; A.open = PO.openT; // (whose punch is blocked can't punch again at once: the blocker's chance)
       st.stat.blocks[B.id]++;
       Sfx.play('punchoutBlock'); K.spark(st, fx, fy, 6, ['#bfe6ff', '#ffffff']);
-      clearBursts(st, B.x); K.pop(st, B.x, B.y - 74, 'BLOCK!', '#bfe6ff', 18);
+      clearBursts(st, B.x); K.pop(st, B.x, B.y - (st.stat.blocks[B.id] < 4 && !K.quiet(B.id) ? 112 : 74), 'BLOCK!', '#bfe6ff', 18); // (above the hint to hit back)
       return;
     }
     B.dmg += giant ? PO.giantDmg : PO.dmg;
     const kb = Math.min(PO.kbMax, (PO.kb0 + B.dmg * PO.kbK) * (giant ? 1.25 : 1) * st.ar.P.kb);
     B.vx = A.face * kb; B.vy = -(PO.up0 + B.dmg * PO.upK) * (giant ? 1.15 : 1); B.grounded = false;
-    B.hurt = PO.stun0 + B.dmg * PO.stunK; B.safe = B.hurt + PO.safeT; B.jumps = 1; B.punch = -1; B.block = false; B.flash = 0.18; B.face = -A.face;
+    B.hurt = PO.stun0 + B.dmg * PO.stunK; B.safe = B.hurt + PO.safeT; B.jumps = 1; B.punch = -1; B.block = false; B.open = 0; B.flash = 0.18; B.face = -A.face;
     st.stat.hits[A.id]++;
     clearBursts(st, fx); st.bursts.push({ x: fx, y: fy, s: st.pops.some(q => q.t < 0.8 && Math.abs(q.x - fx) < 170) ? '' : giant ? 'KA-POW!' : ['POW!', 'BAM!', 'WHAM!', 'BIFF!'][st.stat.hits[A.id] % 4], t: 0, big: giant, rot: (Math.random() - 0.5) * 0.5 });
     if (st.bursts.length > 4) st.bursts.shift();
@@ -438,9 +439,9 @@
     if (fly) for (let k = 0; k < 4; k++) { const u = (t * 3 + k / 4) % 1; ctx.globalAlpha = 1 - u; circle(Math.sin(t * 23 + k * 2) * 3 - F.vx * 0.02 * u, 3 + u * 26, 5.5 - u * 3.4); K.inkFill('#f6efdc', 1.2); } ctx.globalAlpha = 1;
     // the gloves: up in front of the chest, high when blocking, straight out when punching; running and falling they swing by themselves
     const pv = F.punch >= 0 ? F.punch : -1, ext = pv < 0 ? 0 : pv < PO.windT ? -0.5 * (pv / PO.windT) : pv < PO.hitT ? 1 : Math.max(0, 1 - (pv - PO.hitT) / 0.12), b1 = Math.sin(t * 7 + F.id * 2) * 1.2, b2 = Math.cos(t * 7 + F.id * 2) * 1.2, run = F.grounded && Math.abs(F.vx) > 40, big = giant ? 1.75 : 1;
-    let near = null, off = null; if (F.block) { near = [f * 11.5, -13]; off = [f * 15.5, -20]; } else if (pv >= 0) { near = [f * (13 + (ext > 0 ? ext * (far - 19) : ext * 16)), -10 - Math.max(0, ext) * 1.5]; off = [f * 11, -18]; } else if (fly) { near = [f * 19, -20 + b1]; off = [-f * 13, -7 + b2]; } else if (F.hurt <= 0 && !run && F.grounded) { near = [f * 12, -7.5 + b1]; off = [f * 17.5, -19.5 + b2]; }
+    let near = null, off = null; if (F.block) { near = [f * 11.5, -13]; off = [f * 15.5, -20]; } else if (F.open > 0.08 && F.hurt <= 0) { near = [-f * 9, -23 + b1]; off = [f * 6, -27 + b2]; } else if (pv >= 0) { near = [f * (13 + (ext > 0 ? ext * (far - 19) : ext * 16)), -10 - Math.max(0, ext) * 1.5]; off = [f * 11, -18]; } else if (fly) { near = [f * 19, -20 + b1]; off = [-f * 13, -7 + b2]; } else if (F.hurt <= 0 && !run && F.grounded) { near = [f * 12, -7.5 + b1]; off = [f * 17.5, -19.5 + b2]; }
     const hands = near && !won ? (f > 0 ? [off, near] : [near, off]) : null, hot = pv >= PO.windT && pv < PO.hitT + 0.04;
-    const rot = F.hurt > 0 ? f * -0.35 * Math.min(1, F.hurt * 4) : hot ? f * 0.14 : ext < 0 ? f * 0.2 * ext : fly ? clamp(F.vx / 700, -0.4, 0.4) : 0, sy = F.block ? 0.88 : F.sq > 0 ? 1 - F.sq * 0.18 : 1;
+    const rot = F.hurt > 0 ? f * -0.35 * Math.min(1, F.hurt * 4) : F.open > 0 ? f * -0.26 * Math.min(1, F.open * 5) : hot ? f * 0.14 : ext < 0 ? f * 0.2 * ext : fly ? clamp(F.vx / 700, -0.4, 0.4) : 0, sy = F.block ? 0.88 : F.sq > 0 ? 1 - F.sq * 0.18 : 1;
     if ((F.flash > 0 && Math.sin(t * 60) > 0) || (F.safe > 0 && F.hurt <= 0 && Math.sin(t * 40) > 0)) ctx.globalAlpha = 0.55;
     if (hot) Art.smear(f * 8, f * (far - 8), -17, giant ? 12 : 7);
     K.suit(F.id, 0, 0, { face: f, rot, sy, kit: 'champ', vx: F.grounded ? F.vx : 0, vy: F.vy, air: !F.grounded, capeV: clamp(Math.abs(F.vx) / 300 + (F.grounded ? 0 : 0.4), 0, 1), stun: F.hurt > 0.12, arms: won ? 'up' : null, hands, fist: f > 0 ? [big, big * (ext > 0 ? 1.12 : 1)] : [big * (ext > 0 ? 1.12 : 1), big], mood: won ? 'happy' : F.hurt > 0 ? null : F.block || pv >= 0 ? 'fierce' : null, glow: P ? P.col : F.gold && F.shield ? '#efbd48' : null });
@@ -497,6 +498,7 @@
         if (pl.off && !F.grounded) { s = 'Jump back! ' + K.key(F.id, 'up') + ' ' + K.key(F.id, 'up'); pulse = true; for (const b of st.bursts) if (b.t > 0.2 && Math.abs(b.x - F.x) < 190) b.s = ''; }
         else if (pl.duck && F.grounded) { s = 'Duck! Hold ' + K.key(F.id, 'down'); pulse = true; }
         else if (pl.lane && F.y < PO.GY - 20) { s = 'Get down!'; pulse = true; }
+        else if (st.f[1 - F.id].open > 0.1 && pl.inReach && st.stat.blocks[F.id] < 4) { s = 'Now hit back! ' + K.key(F.id, 'act'); pulse = true; }
         else if (quiet) s = null;
         else if (pl.theyWind && !F.block && st.stat.blocks[F.id] < 2) { s = 'Block! Hold ' + K.key(F.id, 'down'); pulse = true; }
         else if (pl.inReach && pl.facing && F.punch < 0 && st.stat.hits[F.id] < 4) s = 'Punch! ' + K.key(F.id, 'act');
@@ -533,7 +535,7 @@
       bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> block',
       pad: 'stick runs, down blocks, <span data-glyph="a"></span> jumps,',
     },
-    tip: 'Punch with the action, hold ▼ to block, jump twice to get back up. Grab the power-ups! Knock your rival over the edge to win the round. Every round is somewhere new.',
+    tip: 'Punch with the action. Hold ▼ to block, then hit back at once: they are wide open. Jump twice to get back up. Grab the power-ups! Knock your rival over the edge to win the round. Every round is somewhere new.',
     switches: {}, signs: [],
     map: K.stubMap(),
   };
