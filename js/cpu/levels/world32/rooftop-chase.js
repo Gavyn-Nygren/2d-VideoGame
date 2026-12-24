@@ -51,6 +51,8 @@
       const mate = st.run[o.id];
       S.still = mate.st === 'run' && mate.grounded && Math.abs(mate.vx) < 30 ? (S.still || 0) + dt : 0;
       if (dir < 0 && me.grounded && S.still < 1.2 && st.c.gaps.some(g => g.a < me.x && g.b > job.x && g.a > mate.x)) { dir = 0; out.left = false; }
+      // far ahead of the partner: wait for them
+      if (dir > 0 && me.grounded && !job.over && me.x - mate.x > 400) { dir = 0; out.right = false; }
       if (job.act === 'tap') out.act = 'tap';
       else if (job.act) out.act = true;
       if (me.grounded && (dir && needJump(st, me, dir) || M().pipeIn(st, me, me.vx) < 0.13)) out.jump = 'tap';

@@ -117,7 +117,7 @@
     if (live) power(st, dt);
     if (st.state === 'air') { if (!st.waiting) airStep(st, dt); } else for (const r of st.run) runner(st, r, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { swingStep(st, dt); apart(st, dt); drones(st, dt); pipes(st, dt); jewels(st); leash(st); goal(st); }
+    if (live) { swingStep(st, dt); apart(st, dt); drones(st, dt); pipes(st, dt); jewels(st); leash(st, dt); goal(st); }
     if (st.net) netStep(st, dt);
     if (st.state !== 'air') thief(st, dt);
     if (st.state === 'end') endStep(st, dt);
@@ -444,11 +444,12 @@
       }
     }
   }
-  function leash(st) {
+  // (whoever is far ahead comes to a stop; never in the middle of a jump over a gap, and nobody is pulled back)
+  function leash(st, dt) {
     const [a, b] = st.run;
     if (a.st !== 'run' || b.st !== 'run') return;
     const front = a.x > b.x ? a : b, back = front === a ? b : a;
-    if (front.x - back.x > S.leash) { front.x = back.x + S.leash; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
+    if (front.x - back.x > S.leash && (front.grounded || roofAt(st.c, front.x))) { front.x -= Math.max(0, front.vx) * dt; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
   }
   function goal(st) {
     const c = st.c;
@@ -730,7 +731,12 @@
     // (a small gap ahead: on the first roofs, and for whoever fell into one)
     for (const id of [0, 1]) if (!said[id] && !sw) { const r = st.run[id], g = r.st === 'run' && r.grounded && (first || r.fell > G.time) && Math.abs(r.vx) > 40 && st.c.gaps.find(q => !q.wide && (r.vx > 0 ? q.a - r.x > -6 && q.a - r.x < 120 : r.x - q.b > -6 && r.x - q.b < 120)); if (g) { P.say(id, 'Jump! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); said[id] = true; } }
     // (against a wall: up it, or back into the fan that blows them up)
-    for (const id of [0, 1]) if (!said[id] && st.run[id].push > 0.5 && !sw) { const r = st.run[id], f = viaFan(st, r, r.x + r.face * 400); P.say(id, f ? 'Into the fan! ' + K.key(id, f.x > r.x ? 'right' : 'left') : 'Jump up! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); said[id] = true; }
+    // (the way back to the fan stays on the screen until they are in it: it used to go at their first step)
+    for (const id of [0, 1]) if (!said[id] && !sw) {
+      const r = st.run[id], N = st.c.b.find(b => b.x0 > r.x && b.x0 - r.x < 400), to = r.toFan; if (to && (G.time > to.until || G.time < to.until - 9 || !r.grounded || Math.abs(r.y - to.f.y) > 1 || !N || r.x < to.f.x - 60)) r.toFan = null;
+      if (r.push > 0.5) { const f = viaFan(st, r, r.x + r.face * 400); if (f) r.toFan = { f, until: G.time + 8 }; else { P.say(id, 'Jump up! ' + K.key(id, 'up'), sx(r), sy(r), C.gold, true); said[id] = true; continue; } }
+      if (r.toFan) { P.say(id, 'Into the fan! ' + K.key(id, r.toFan.f.x > r.x ? 'right' : 'left'), sx(r), sy(r), C.gold, true); said[id] = true; }
+    }
     if (!said[Wn]) {
       let s = null, col = C.gold, pulse = false;
       if (sw && sw.state === 'swing') { s = sw.good ? 'Let go! ' + K.key(Wn, 'act') : null; pulse = sw.good; }

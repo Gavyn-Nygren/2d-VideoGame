@@ -4,7 +4,7 @@
 // make no sense.
 //
 //   node tools/w32/people.js <32-1|32-2|32-3|32-4> [--styles=good,slow,…] [--as=0,1] [--seeds=1,2 or 1-20] [--runs=good0s1,slow1s2]
-//        [--max=420] [--skill=easy|normal|hard (the opponent in 32-4)] [--jobs=3 (pages side by side)] [--trace=2] [--words] [--shots=dir] [--throw=8 (32-2, 32-3)]
+//        [--max=420] [--skill=easy|normal|hard (the opponent in 32-4)] [--jobs=3 (pages side by side)] [--trace=2] [--words] [--shots=dir] [--throw=8 (32-2, 32-3)] [--real --pace=2 (over http with loading screen, painters, light and its own clock)]
 // --shots draws the level (so an error in the drawing counts too) and saves a sheet of small pictures per run; without it nothing is
 // drawn and a run takes about a second. With --trace, --plan adds what the level's plan() tells the two to do. --words lists what was written on the screen, --quiet prints only the runs with a fault.
 //
@@ -32,10 +32,12 @@ const list = [], span = s => s.split(',').flatMap(q => { const m = /^(\d+)-(\d+)
 if (opt('runs', '')) for (const r of opt('runs', '').split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
 else for (const s of span(opt('seeds', '1'))) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, s]);
 
-const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, words, thrown }) => {
+const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, words, thrown, real }) => {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, versus = P.LEVELS[i].kind === 'versus';
-  window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
-  G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
+  const raf = window.requestAnimationFrame.bind(window); let fast = 1; window.requestAnimationFrame = real ? f => raf(t => f(t * fast)) : () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = !real; P.K3D.noRender = true; if (!real) document.getElementById('overlay').style.display = 'none';
+  G.manual = !real; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i];
+  // --real: the finished game over http: loading screen, ready card, background painters, light, its own clock (--pace=2: twice as fast)
+  let opened = 0; if (real) { const t = performance.now(); if (typeof cpuApplyCfg === 'function') cpuApplyCfg(); Loading.open(i); while ((G.mode !== 'ready' || Loading.on) && performance.now() - t < 60000) await new Promise(r => setTimeout(r, 50)); opened = Math.round(performance.now() - t) / 1000; await new Promise(r => setTimeout(r, 400)); window.pollInput = () => 0; readyGo(); } else P.loadLevel(i);
   const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode, st = G.mst, K = HEROCITY, them = () => st.run || st.f || [], at = id => (them()[id] ? them()[id].x : G.players[id].x), up = id => (them()[id] ? them()[id].y : G.players[id].y);
   if (brain.reset) brain.reset(mine);
   // what the hints say (the balloons of HEROCITY.prompter), for the reader; and every line on the screen, for --words
@@ -114,12 +116,24 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
     best.clear(); q.tlog = (q.tlog || []).concat((n * DT).toFixed(0) + 's k' + st.k + ' ' + st.run.map(r => Math.round(r.x)) + (roof ? '' : ' bus ' + Math.round(st.bus.x)));
   };
   const best = new Set(), parts = []; let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, part = -1, breaks = 0; const turns = [], lines = [], steps = Math.round(maxT / DT);
+  function photo() { const sec = Math.round(n * DT); if (sec !== photo.at && sec % shots.every === shots.off && shot < 36) { photo.at = sec; pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
   const pics = shots ? Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }) : null, pc = pics && pics.getContext('2d'); let shot = 0, after = 0; // (after: the end is watched for four seconds, too)
   const on = () => n < steps && (G.mode === 'play' || G.mode === 'clear' && after < 480);
-  while (on()) {
+  let halts = 0, longest = 0;
+  if (real) {                                                                       // the game's own loop runs; the person's keys go in before each of its steps
+    const own = window.step, draw = window.render; let was = 0;
+    window.step = d => { __step = true; if (G.mode === 'play') cpuApply(me, person() || {}); own(d); n++; if (G.mode === 'play') watch(); __step = false; };
+    window.render = d => { const t = performance.now(); if (was && G.mode === 'play' && t - was > 150) { halts++; longest = Math.max(longest, Math.round(t - was)); } was = t; draw(d); };
+    fast = real.pace; const t0 = performance.now(); while (n < steps && G.mode === 'play' && performance.now() - t0 < 2e6) { await new Promise(r => setTimeout(r, 80)); if (shots) photo(); } await new Promise(r => setTimeout(r, 3000 / fast));
+  } else while (on()) {
     for (let k = 0; k < 120 && on(); k++, n++) {
       cpuApply(me, G.mode === 'play' ? person() || {} : {}); G.freeze = Math.max(0, (G.freeze || 0) - DT); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
-      if (G.mode !== 'play') { after++; continue; }
+      if (G.mode !== 'play') { after++; continue; } watch();
+    }
+    if (shots) { __step = false; P.render(1 / 30); __step = true; photo(); }
+    await new Promise(r => setTimeout(r, 0));
+  }
+  function watch() {
       if (thrown && n % Math.round(thrown / DT) === 0) toss();
       if (st.waiting) { since++; breaks += DT; } const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
       if (st.k !== undefined && st.k !== part) { part = st.k; parts.push(Math.round(n * DT)); }
@@ -130,15 +144,17 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
       if (words && n % 30 === 0) read();
       if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(them().map(z => [z.st || z.pow || '', Math.round(z.x), Math.round(z.y)])) + ' ' + JSON.stringify(read()) + ' ' + JSON.stringify(CPU.bubbles.filter(b => b && b.t > 0).map(b => b.text)) + ' me ' + Object.keys(CPU.last[as]).filter(w => CPU.last[as][w]) + ' pc ' + Object.keys(l).filter(w => l[w]) + (plan && M.plan && !versus ? ' plan ' + JSON.stringify(M.plan(st), (k, v) => (k === 'O' || k === 'G' || k === 'L' || k === 'plats' ? undefined : typeof v === 'number' ? Math.round(v) : v)) : ''));
     }
-    if (shots) { __step = false; P.render(1 / 30); __step = true; const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
-    await new Promise(r => setTimeout(r, 0));
-  }
-  if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); K.key = keyWas; K.prompter = prompterWas; __step = false; const res = G.results[i];
-  return { ok: !!res, t: Math.round((n - after) * DT), parts, breaks: Math.round(breaks), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && !versus && res.medal && res.medal.values, versus: res && versus ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', won: res && versus ? res.winner === as : null,
+  if (shots && !real) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); K.key = keyWas; K.prompter = prompterWas; __step = false; const res = G.results[i];
+  return { real: real && `opened after ${opened.toFixed(1)} s, frames over 150 ms ${halts}${halts ? ' (longest ' + longest + ')' : ''}, painters ${Painters.on ? 'on' : 'off'}${Painters.broken ? ' BROKEN' : ''}`, ok: !!res, t: Math.round((n - after) * DT), parts, breaks: Math.round(breaks), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && !versus && res.medal && res.medal.values, versus: res && versus ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', won: res && versus ? res.winner === as : null,
     stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], tossed: q.tlog && q.tlog.length + 'x, last ' + q.tlog[q.tlog.length - 1], end: far() + ' ' + JSON.stringify(them().map(z => [z.st, Math.round(z.x), Math.round(z.y || 0)])), lines, said: words ? [...said] : [], pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
 };
 
+const serve = () => new Promise(done => {
+  const root = path.resolve(__dirname, '../..'), type = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  const srv = require('http').createServer((q, r) => { const f = path.join(root, path.normalize(decodeURIComponent(q.url.split('?')[0]))); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': type[path.extname(f)] || 'application/octet-stream' }); r.end(e ? '' : d); }); }).listen(0, '127.0.0.1', () => done(srv));
+});
 (async () => {
+  const real = has('real') ? { pace: +opt('pace', 1) } : null, server = real && await serve();
   const browser = await chromium.launch(shots ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}); let bad = 0, won = 0, over = 0; const todo = list.slice(), all = new Map(), tally = {};
   const lane = async () => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errors = [];
@@ -151,18 +167,18 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, plan, shots, wo
     while (todo.length) {
       const [style, as, seed] = todo.shift();
       // a new page for every run: nothing is left over from the one before, so a run repeats exactly
-      errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
+      errors.length = 0; const t0 = Date.now(); await page.goto((real ? `http://127.0.0.1:${server.address().port}/index.html` : 'file://' + path.resolve(__dirname, '../..', 'index.html')) + '?lumen=' + (shots || real ? 1 : 0));
       await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), plan: has('plan'), words: has('words'), thrown: +opt('throw', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
+      const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), plan: has('plan'), words: has('words'), thrown: +opt('throw', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null, real });
       if (r.lines.length) console.log(r.lines.join('\n')); for (const [s, k] of r.said) all.set(s, (all.get(s) || 0) + k); if (r.won !== null) { over++; won += r.won; }
       if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
       const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : style === 'holder' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
       const T = tally[style] || (tally[style] = { n: 0, t: 0, still: 0, turned: 0, stall: 0, medals: {} }); T.n++; T.t += r.t; T.still = Math.max(T.still, r.idleMax); T.turned = Math.max(T.turned, r.shake); T.stall = Math.max(T.stall, r.stall); T.medals[r.medal || r.versus.split(' ')[0] || 'open'] = (T.medals[r.medal || r.versus.split(' ')[0] || 'open'] || 0) + 1;
-      if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${r.tossed ? 'thrown ' + r.tossed + ' ' : ''}${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+      if (wrong || !has('quiet')) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} parts at ${r.parts.join('/')} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.breaks ? ', breaks ' + r.breaks + ' s' : ''} | ${r.real ? r.real + ' | ' : ''}${r.tossed ? 'thrown ' + r.tossed + ' ' : ''}${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(list.length, +opt('jobs', shots ? 1 : 3)) }, lane));
+  await Promise.all(Array.from({ length: Math.min(list.length, +opt('jobs', shots || real ? 1 : 3)) }, lane));
   if (list.length > 6) for (const s in tally) { const T = tally[s]; console.log('  ' + s.padEnd(7) + ` ${T.n} runs, ${Math.round(T.t / T.n)} s on average, most: no headway ${T.stall} s, computer still ${T.still} s, turned ${T.turned}x; ${JSON.stringify(T.medals)}`); }
   if (all.size) console.log([...all].sort((a, b) => b[1] - a[1]).map(([s, k]) => '  ' + String(k).padStart(5) + '  ' + s).join('\n'));
-  console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault${over ? `; the person won ${won} of ${over}` : ''}`); await browser.close(); process.exitCode = bad ? 1 : 0;
+  console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault${over ? `; the person won ${won} of ${over}` : ''}`); await browser.close(); if (server) server.close(); process.exitCode = bad ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });

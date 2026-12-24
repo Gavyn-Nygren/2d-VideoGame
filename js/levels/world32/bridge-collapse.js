@@ -102,7 +102,7 @@
     if (st.state === 'sling' && !st.waiting) slingStep(st, dt);
     else if (st.state !== 'end' || !st.sl) for (const r of st.run) runner(st, r, dt, live);
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
-    if (live) { spanStep(st, dt); badges(st); leash(st); goal(st); }
+    if (live) { spanStep(st, dt); badges(st); leash(st, dt); goal(st); }
     else if (st.span && st.state !== 'go') st.span = null;
     busStep(st, dt);
     if (st.state === 'end') endStep(st, dt);
@@ -365,11 +365,12 @@
     }
   }
   function got(st, q) { q.got = true; st.badge++; Sfx.play('cityPop', 1 + (st.badge % 5) * 0.06); K.spark(st, q.x, q.y, 8, ['#f3d68c', '#ffffff']); }
-  function leash(st) {
+  // (whoever is far ahead comes to a stop; nobody is pulled back)
+  function leash(st, dt) {
     const [a, b] = st.run;
     if (a.st !== 'run' || b.st !== 'run') return;
     const front = a.x > b.x ? a : b, back = front === a ? b : a;
-    if (front.x - back.x > S.leash) { front.x = back.x + S.leash; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
+    if (front.x - back.x > S.leash) { front.x -= Math.max(0, front.vx) * dt; front.vx = Math.min(front.vx, 0); K.hintOnce(st, 'leash' + front.id + st.k, front.id, 'Wait for ' + NAMES[back.id] + '!'); }
   }
   function goal(st) {
     const c = st.c, b = st.bus;
