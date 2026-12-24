@@ -35,6 +35,8 @@
   // a plank way on brackets let into the wall
   const walk = (c, x0, x1, y, s, wood, seed) => { for (let x = x0 + s * 0.3; x < x1; x += s * 0.95) { QB.beam(c, x, y + s * 0.5, x + s * 0.24, y + s * 0.06, s * 0.09, mix(wood, '#2a2024', 0.25), seed + x); QB.beam(c, x, y + s * 0.02, x, y - s * 0.34, s * 0.06, mix(wood, '#2a2024', 0.1), seed + x + 1); } QB.beam(c, x0, y - s * 0.33, x1, y - s * 0.31, s * 0.05, wood, seed + 4); QB.boards(c, x0, y, x1 - x0, s * 0.12, mix(wood, '#e2c08a', 0.1), seed, { row: s * 0.12 }); };
 
+  Object.assign(A, { mouth, ladder, walk, room, shaft, pool, haze }); // (the shaft of 39-1 is built of the same)
+
   /* ---------- the old mine ---------- */
   place('c39mine', {
     sky(c0, w, h) { const c = raw(c0), u = Quill.pure; Quill.pure = true; room(c, w, h, [[0, '#1d1719'], [0.4, '#47352c'], [0.7, '#86643f'], [1, '#33251f']], [[0.68, 0.52, 430, '#f0c07c', 0.5], [0.16, 0.44, 300, '#b98550', 0.34]], ['#5a4334', '#2b2020', '#9a744c', '#3d2d28'], 5); shaft(c, w * 0.7, -10, h * 0.7, 40, 120, -110, '#ffe2ae', 0.45); Quill.pure = u; },

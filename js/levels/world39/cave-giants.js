@@ -99,6 +99,7 @@
     const lay = () => { if (up.length < 4) { up.length = low.length = 0; return; } const P = Quill.path(g => { up.forEach(p => g.lineTo(p[0], p[1])); low.slice().reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); }), b = P.box(); Quill.fill(c, P, col); const g = Quill.cut(c, P); Quill.dabs(g, b, ['#a9bd68', '#4f6d3c', '#8fa657'], Math.round(up.length * 2.4), { size: [5, 14], ang: 1.4, turn: 0.6, a: 0.7, seed }); const L = []; for (const [x, y] of low) for (let k = 0; k < 3; k++) { const X = x + R(-4, 4), Y = y - R(0, 9); L.push([X, Y - 4, X + R(-1, 1), Y + 2]); } Quill.lines(g, L, 1, a_(ink, 0.6), { wob: 0.2, seed }); Quill.glue(g); Quill.ink(c, P, 1.2, ink, { seed, wob: 0.5 }); const T = []; for (const [x, y] of up) if (R() < 0.6) T.push([x, y + 1, x + R(-3, 3), y - R(3, 8)]); Quill.lines(c, T, 1.1, mix(col, '#d8dc96', 0.3), { a: 0, b: 0.8, wob: 0.1 }); up.length = low.length = 0; };
     for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = top(x); if (R() < 0.12) run = !run; if (!run || y === null) { lay(); continue; } up.push([x, y - 1.5]); low.push([x, y + (5 + Math.pow(R(), 1.6) * 24) * (0.5 + much)]); } lay();
   };
+  A.mossOn = mossOn;
   // a block from its corners: hewn, chipped and cracked, mossy on top. It is a rounded thing with weight, light from the upper right
   A.stone = (c, pts, seed = 1, o = {}) => {
     const u = Quill.pure; Quill.pure = true; c = Quill.raw(c); try {
