@@ -82,7 +82,7 @@ const hillY = (k, X) => { const h = HILLS[k]; return h.base + Math.sin(X * h.f1 
 let _bg = { key: '' };
 LOST.push(() => { _bg = { key: '' }; });
 function bgLayers() {
-  const L = G.level, sc = Math.max(1, Math.min(3, canvas.width / W));
+  const L = G.level, sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   const levelW = L ? (L.cols || COLS) * T : W, maxCam = Math.max(0, levelW - W);
   const kit = sceneKit();
   const key = [C.skyTop, C.skyBot, C.sun, C.sunGlow, C.hillFar, C.hillNear, maxCam, sc, kit].join('|');
@@ -184,7 +184,7 @@ function drawBackground() {
 // a cloud is drawn once per size into a picture and copied onto whole pixels after that
 function drawCloud(x, y, s) {
   if (artPlain()) return drawCloudPlain(x, y, s);
-  const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
+  const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - sc) > 1e-6) return paintCloud(ctx, x, y, s);
   const sp = artSprite('cloud' + s, 92 * s, 58 * s, 23 * s, 33 * s, c => paintCloud(c, 0, 0, s));
   blitSprite(sp, x, y);
@@ -229,7 +229,7 @@ let _spriteScale = 0;
 // k (optional, above 1) paints the picture k times sharper than the screen, for art that is drawn scaled up or under
 // a zooming camera; such a picture is always copied with a scaled, smoothed drawImage. Without k nothing changes.
 function artSprite(key, w, h, ox, oy, paint, k) {
-  const sc = Math.max(1, Math.min(3, canvas.width / W)), kk = k > 1 ? k : 1, s2 = sc * kk;
+  const sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)), kk = k > 1 ? k : 1, s2 = Pictures.scale(kk);
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   if (kk !== 1) key += '|x' + kk;
   const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
@@ -239,14 +239,14 @@ function artSprite(key, w, h, ox, oy, paint, k) {
       // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
       const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2), cv = document.createElement('canvas'); cv.width = Math.ceil(px + (w - ox) * s2); cv.height = Math.ceil(py + (h - oy) * s2);
       const c = cv.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
-      cv.px = px; cv.py = py; cv.k = kk; return cv;
+      cv.px = px; cv.py = py; cv.k = s2 / sc; return cv; // (sc * cv.k: its pixels for one of the game's)
     };
     // (a hand-drawn level: the painters in the background have it or are at it, js/painters.js. Without them, while the level is
     // just opening or if this is not in the picture yet, it is painted a frame or two later)
     if (drawn && !Quill._whole) { sp = Painters.ask(key, make, null, false, w * h * s2 * s2); if (sp === true) return Quill.none; }
     if (!sp) { if (drawn && Quill.later()) return Quill.none; const t = drawn ? performance.now() : 0; sp = make(); if (drawn) Painters.spare -= performance.now() - t; }
     if (_sprites.size > 3000) _sprites.clear();
-    _sprites.set(key, sp);
+    _sprites.set(key, Pictures.still(sp));
   }
   return sp;
 }
@@ -293,7 +293,7 @@ const STONE_CHUNK = 16, _chunks = new Map();
 KEPT.push(_sprites, _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
-  const m = ctx.getTransform(), sc = Math.max(1, Math.min(3, canvas.width / W));
+  const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
   if (m.b !== 0 || m.c !== 0 || Math.abs(m.a - sc) > 1e-6 || Math.abs(m.d - sc) > 1e-6) return false;
   if (sc !== _spriteScale) { _sprites.clear(); _spriteScale = sc; }
   const look = stoneLook(), theme = look + C.stone + C.stoneLight + C.stoneEdge + C.grass + C.grassDark + '|' + sc;
@@ -1987,6 +1987,7 @@ function drawSigns(L, over) {
 }
 
 function render(dt) {
+  Pictures.frame++;
   if (K3D.proofOn) { K3D.proofFrame(dt); return; } // the 3D look-proof page (?k3dproof)
   const L = G.level;
   if (L && L.def.view3d && G.mode !== 'title') { render3d(dt); return; } // a 3D level (World 41 on)

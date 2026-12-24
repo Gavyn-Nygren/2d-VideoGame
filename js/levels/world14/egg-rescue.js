@@ -38,7 +38,7 @@ CK.ink = a => 'rgba(20,20,40,' + a + ')';
   };
   CK.pic = (key, w, h, ox, oy, paint, x, y) => {
     if (painting || onDepth) { ctx.save(); ctx.translate(x, y); paint(); ctx.restore(); return; }
-    const sc = Math.max(1, Math.min(3, canvas.width / W));
+    const sc = Pictures.scale();
     if (sc !== scale) { pics.clear(); scale = sc; }
     let sp = pics.get(key);
     if (sp) { pics.delete(key); pics.set(key, sp); }

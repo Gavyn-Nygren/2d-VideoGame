@@ -66,11 +66,11 @@ function lkTurf(c, C, L, M, a, b) {
   }
 }
 function lkPiece(C, i, j) {
-  const S = LK_CH, k = Quill.on() ? Math.min(3, Math.max(1, canvas.width / W * 1.13)) : Math.min(2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
+  const S = LK_CH, k = Quill.on() ? Math.min(Pictures.finest, Math.max(1, canvas.width / W * 1.13)) : Math.min(Pictures.room > 1 ? 4 : 2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
   if (Quill.on()) { LKD.piece(c, C, x0, y0, S); return cv; }   // (drawn by hand: links-drawn.js)
   for (const L of C.lands) if (L.x1 > x0 - 40 && L.x0 < x0 + S + 40) { any = true; lkPaintLand(c, C, L, x0, y0, S); } if (!any) return { none: true };
   for (const h of C.holes) if (h.cup > x0 - 40 && h.cup < x0 + S + 40) { c.fillStyle = 'rgba(20,40,20,0.35)'; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup + 5, 7.5, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, h.cy - 8, 0, h.cy + 26); g.addColorStop(0, '#1b2b22'); g.addColorStop(1, '#0d1512'); c.fillStyle = g; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.quadraticCurveTo(h.cup, h.cy + 30, h.cup - LK.cup, h.cy + 24); c.closePath(); c.fill(); c.strokeStyle = '#f7f3e4'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(h.cup - LK.cup, h.cy + 24); c.lineTo(h.cup - LK.cup, h.cy - 2); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.stroke(); }
-  return cv;
+  return Pictures.still(cv);
 }
 // later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
 function lkGet(C, i, j, later) {
