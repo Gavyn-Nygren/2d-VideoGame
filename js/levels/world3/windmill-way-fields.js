@@ -1,6 +1,6 @@
 /* Pip & Bo - Level 3-3 Windmill Way, its painters (WMF): tulips and their fields, the far horizon, the canal and its banks, the
    quays of the town, the shelf of the storm. All of it is painted by hand (js/quill*.js) once and kept; how the level puts it
-   together is windmill-way-view.js, the mills and houses are windmill-way-town.js. */
+   together, the mills and the houses are in windmill-way-view.js. */
 'use strict';
 
 // the water at three hours: the morning, under the storm, in the evening light (LKW, links-water.js)
