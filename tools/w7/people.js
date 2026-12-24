@@ -37,7 +37,7 @@ function start({ code, kind, seed, me, skill, stuck }) {
   const person = (p, o, dt) => {
     const brain = P.CPU.brains[G.level.def.mode], bub = P.CPU.bubbles[p.id], info = Object.assign(cpuInfo(p), { partnerCpu: window.__plan, partnerIdle: 0, skill: 1 }); let out = {};
     try { out = brain.think(M.own, p, o, dt, info) || {}; } catch (e) { if (!log.brainErr) { log.brainErr = 1; note('person brain ' + e.message); } } P.CPU.bubbles[p.id] = bub;
-    out = Object.assign({}, out); const any = out.left || out.right || out.jump || out.act || out.down || out.up; M.calm = any ? M.calm : K.lag * (0.6 + R()); if (any && M.calm > 0) { M.calm -= dt; out = {}; } // (after standing still: a moment until the fingers move)
+    out = Object.assign({}, out); const any = out.left || out.right || out.jump || out.act || out.down || out.up; M.quiet = any ? 0 : (M.quiet || 0) + dt; if (M.quiet > 0.5 && !(M.calm > 0)) M.calm = K.lag * (0.6 + R()); if (M.calm > 0) { if (any) M.go = 1; if (out.act) M.late = 'act'; if (out.jump) M.late = 'jump'; if (M.go) M.calm -= dt; out = {}; if (M.calm <= 0) { M.go = 0; if (M.late) out[M.late] = true; M.late = ''; } } // (after standing still: a moment until the fingers move)
     const ground = p.grounded || !p.alive || G.level.def.mode === 'bumper';
     if (M.rest > 0) { M.rest -= dt; log.rests += dt; return {}; }
     if (ground && R() < K.rest * dt) { M.rest = 0.6 + R() * (K.len || 1.6); return {}; } if (ground && R() < K.long * dt) { M.rest = 8 + R() * 14; return {}; }
