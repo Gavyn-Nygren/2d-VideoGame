@@ -48,8 +48,8 @@ const BMUart = {
     for (let i = 0; i < w / 80; i++) { const x = R(0.1, 0.9) * w, y = 30 + R(4, 16); Quill.line(c, [x, 12, x + 1.4, y - 8, x, y + 1], 1.7, '#3f2d22', { a: 0, b: 0, smooth: true }); QThings.fruit(c, x, y + 8, 8.4, R.pick(['#b8432e', '#c25a31', '#a53a2c']), i % 2); }
   },
   // the limb from the trunk out to a bough beside it: len across, drop = how much lower it leaves the trunk
-  limb(c, len, drop) {
-    const R = Brush.rng(Math.round(len) + 3), P = u => [len * u, drop + (14 - drop) * u * u * (3 - 2 * u) + Math.sin(u * 7 + len) * 2], q = []; for (let i = 0; i <= 7; i++) q.push(...P(i / 7)); QB.limb(c, q, 40, 19, BMUart.bark[0], Math.round(len) & 63, { gnarl: 1.2 });
+  limb(c, len, drop, thick = 40) {
+    const R = Brush.rng(Math.round(len) + 3), P = u => [len * u, drop + (14 - drop) * u * u * (3 - 2 * u) + Math.sin(u * 7 + len) * 2], q = []; for (let i = 0; i <= 7; i++) q.push(...P(i / 7)); QB.limb(c, q, thick, 19, BMUart.bark[0], Math.round(len) & 63, { gnarl: 1.2 });
     for (let i = 0; i < len / 9; i++) { const u = R(0, 0.96), [x, y] = P(u), t = y - (20 - 10 * u) * 0.92; for (const [col, m] of [['#4d5a2e', 6], ['#73803b', 6], ['#a0a553', 3]]) { c.fillStyle = col; c.beginPath(); for (let k = 0; k < m; k++) QB.leafTo(c, x + R(-7, 7), t + R(-1, 3), R(3, 6), R(0.2, 2.9) * (k % 3 ? 1 : -1), 0.5); c.fill(); } }
   },
   // an arm of the tree that carries a heap of leaves w to the right of the trunk and h higher: thick where it leaves the trunk,
@@ -82,7 +82,13 @@ const BMUart = {
     }
     c.fillStyle = 'rgba(38,20,28,0.42)'; c.fillRect(0, 0, 1290, 14); c.restore(); Quill.line(c, [0, 4, 1, 60, 0, 126], 2.2, ink, { a: 0, b: 0, seed: 4 }); BMUart.turf(c, -4, 1294, 6, 9); QB.grass(c, -2, 1290, () => 1, 10, ['#6a7134', '#8c9440', '#c9b95c'], 6);
   },
-  lowBough(c, w, seed, dir) { const R = Brush.rng(seed); c.save(); c.translate(dir > 0 ? w + 52 : -52, 0); c.scale(-dir, 1); BMUart.limb(c, 66, 6); c.restore(); c.save(); c.beginPath(); c.rect(-40, -10, w + 80, 42); c.clip(); BMUart.bough(c, w, dir > 0 ? 1 : -1, seed, true); c.restore(); BMUart.leavesAt(c, w, R); },
+  lowLimb(c, w, dir) { c.save(); c.translate(dir > 0 ? w + 52 : -52, 0); c.scale(-dir, 1); BMUart.limb(c, 66, 9, 31); c.restore(); },
+  // the arm a beehive hangs from: out of the trunk at (x0, y0), up and out past (0, 8), where the rope is tied
+  hiveArm(c, x0, y0) {
+    const d = -Math.sign(x0), col = QB.pal({}).trunk, q = [x0, y0, x0 * 0.62, y0 * 0.62, 0, 8, d * 34, -5]; for (const [x, y, a, b, w] of [[x0 * 0.45, y0 * 0.45, x0 * 0.45 + d * 34, y0 * 0.45 - 6, 6], [d * 10, 4, d * 26, -30, 5]]) QB.limb(c, [x, y, (x + a) / 2, (y + b) / 2 + 3, a, b], w, 1.6, col, 5);
+    QB.limb(c, q, 15, 5, col, 9, { gnarl: 1.1 }); const R = Brush.rng(Math.round(y0 + x0)); for (const [x, y, n] of [[d * 38, -8, 11], [x0 * 0.45 + d * 36, y0 * 0.45 - 8, 8], [d * 27, -32, 7]]) for (let i = 0; i < n; i++) QB.leaf(c, x + R(-9, 9), y + R(-8, 9), R(11, 19), R(0, 6.28), R.pick(['#8a9440', '#9ba34a', '#6f7d38', '#5c6a30']));
+  },
+  lowBough(c, w, seed, dir) { const R = Brush.rng(seed); c.save(); c.beginPath(); c.rect(-40, -10, w + 80, 42); c.clip(); BMUart.bough(c, w, dir > 0 ? 1 : -1, seed, true); c.restore(); BMUart.leavesAt(c, w, R); },
   leavesAt(c, w, R) { for (let i = 0; i < 14; i++) { const e = i & 1; QB.leaf(c, e * w + (e ? 1 : -1) * R(-8, 8), R(4, 22), R(11, 20), (e ? 0 : 3.14) + R(-0.9, 0.9), R.pick(['#8a9440', '#9ba34a', '#6f7d38'])); } },
   brambles(c, w, seed, front) {
     // origin: on the ground, w wide, up to 34 high
@@ -239,4 +245,4 @@ const BMUart = {
     g.drawImage(body, -90, -158, 210, 170); g.save(); g.translate(22, -72); g.rotate(-0.1 - wa); g.scale(1 + 0.3 * f, 1); g.drawImage(wing, -26, -34, 130, 90); g.restore();
   },
 };
-Quill.pens(BMUart, ['trunk', 'flare', 'turf', 'bough', 'limb', 'arm', 'leaves', 'wall', 'rootMound', 'lowBough', 'leavesAt', 'brambles', 'hive', 'boots', 'nest', 'cloudFloor', 'stripe', 'catHead', 'catPaw', 'catBody', 'catSleep', 'catFace', 'tail', 'hollow']);
+Quill.pens(BMUart, ['trunk', 'flare', 'turf', 'bough', 'limb', 'arm', 'leaves', 'wall', 'rootMound', 'lowLimb', 'hiveArm', 'lowBough', 'leavesAt', 'brambles', 'hive', 'boots', 'nest', 'cloudFloor', 'stripe', 'catHead', 'catPaw', 'catBody', 'catSleep', 'catFace', 'tail', 'hollow']);

@@ -110,8 +110,10 @@ MODES.boostmeup = {
     P('mid', 11 * T, 111 * T, [-14, -12, 76, 34], 'stump', c => { Brush.boards(c, 0, 0, 60, 30, '#a8703f', 3, { up: true, row: 12 }); c.fillStyle = '#5b3a24'; c.fillRect(-2, 6, 64, 4); c.fillRect(-2, 21, 64, 4); c.fillStyle = '#d9a566'; rrOn(c, -4, -3, 68, 7, 3); c.fill(); });
     P('mid', BMU.wall[0] * T, my, [-14, -22, 166, 126], 'wall', art.wall);
     // Bramble Lane: old leaning trees, hives on their boughs
-    tr(35.2, 112, 230, 8, G3); tr(41.7, 112, 290, 21, G1); tr(51.6, 112, 280, 14, G2); tr(47, 112, 210, 5, G3); tr(53.6, 112, 250, 9, G3); tr(61.6, 112, 290, 16, G1); tr(66, 112, 220, 4, G2);
-    for (const [i, h] of BMU.hives.entries()) P('back', h.x, 104.8 * T, [-90, -30, 120, 60], 'hb' + i, c => { c.save(); c.translate(i ? 64 : -46, 0); if (i) c.scale(-1, 1); BMUart.limb(c, i ? 84 : 66, 26); c.restore(); BMUart.leavesAt(c, 30, Brush.rng(i + 3)); });
+    // (the low boughs grow out of three stout old trunks: the limb first, so that the trunk stands in front of where it begins)
+    const old = pal => Object.assign({ girth: 1.75 }, pal); for (const [x, w] of BMU.low) P('back', x * T, 110 * T, [-90, -40, w * T + 90, 50], 'lowl' + x, c => art.lowLimb(c, w * T, x === 55 ? -1 : 1));
+    tr(35.2, 112, 230, 8, G3); tr(47, 112, 210, 5, G3); tr(41.7, 112, 290, 21, old(G1)); tr(51.7, 112, 280, 14, old(G2)); tr(53.3, 112, 250, 9, old(G3)); tr(61.6, 112, 290, 16, G1); tr(66, 112, 220, 4, G2);
+    for (const [i, h] of BMU.hives.entries()) { const x0 = (i ? 61.6 : 41.7) * T - h.x; P('back', h.x, 104.8 * T, [-130, -50, 130, 140], 'hb' + i, c => art.hiveArm(c, x0, 112 * T - 104.8 * T - 96)); }
     for (const [x, w] of BMU.low) P('mid', x * T, 110 * T, [-90, -50, w * T + 90, 44], 'low' + x, c => art.lowBough(c, w * T, x, x === 55 ? -1 : 1));
     P('mid', BMU.stone[0] * T, 112 * T, [-14, -40, 46, 8], 'stone', c => Brush.stones(c, 0, -30, 30, 32, '#a8988c', 4, { round: true, moss: 1.5, row: 15 }));
     for (let i = 0; i < 6; i++) { const w = (BMU.lane[1] - BMU.lane[0] + 1) * T / 6; P('mid', BMU.lane[0] * T + i * w, gy + 2, [-24, -50, w + 60, 8], 'br' + i, c => art.brambles(c, w, 11 + i, false)); P('front', BMU.lane[0] * T + i * w, gy + 5, [-24, -40, w + 60, 8], 'brf' + i, c => art.brambles(c, w, 31 + i, true)); }
