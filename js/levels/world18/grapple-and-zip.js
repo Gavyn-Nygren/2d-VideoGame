@@ -205,8 +205,9 @@ function gzipHero(st, q, dt) {
   }
 }
 function gzipLose(st, q) { q.s = 'gone'; q.t = 0; st.oops++; const n = Math.min(3, st.coins); st.coins -= n; Sfx.play('gzipFall', gzipP(q.k)); const sea = gzipSeaY(q.x); if (q.y > sea - 40) FX.splash(q.x, sea, 2, '#e8f0e6'); FX.word('Whoops!', clamp(q.x, st.cam.x0 + 60, st.cam.x1 - 60), st.cam.y1 - 40, '#fff2c8', 26); }
-function gzipBack(st) { // both down: back to the last deck they stood on
-  const s = st.C.S[st.cp.id]; st.q.forEach((q, i) => { Object.assign(q, { s: 'air', x: clamp(st.cp.x - 20 + i * 40, s.x0 + 20, s.x1 - 20), y: gzipY(st, s, st.cp.x) - 150, vx: 0, vy: 0, t: 0, stun: 0, safe: 1.4, a: 0, last: -1 }); }); for (const o of st.C.O) if (o.x > st.cp.x) st.ob[o.i] = 0; for (const b of st.C.S) if (b.k === 'bridge' && b.x1 > st.cp.x) { delete st.crum[b.id]; delete st.crumOn; } if (st.fires) st.fires.x = Math.min(st.fires.x, st.cp.x - 260); FX.dust(st.cp.x, gzipY(st, s, st.cp.x), 0, 10); Sfx.play('gzipTwang');
+const gzipShut = (st, s) => Object.values(st.gates).find(g => g.s === 'up' && g.at > s.x0 && g.at < s.x1); // the ring on surface s that hasn't given yet
+function gzipBack(st) { // both down: back to the last deck they stood on, and never past a ring there that still has to be pulled
+  const s = st.C.S[st.cp.id], sl = st.gates.sling; if (sl && sl.s !== 'up' && sl.at > s.x0 && sl.at < s.x1) Object.assign(sl, { s: 'up', pr: 0, t: 0, n: 0 }); const g = gzipShut(st, s); if (g) st.cp.x = Math.min(st.cp.x, g.at - 70); st.q.forEach((q, i) => { Object.assign(q, { s: 'air', x: clamp(st.cp.x - 20 + i * 40, s.x0 + 20, s.x1 - 20), y: gzipY(st, s, st.cp.x) - 150, vx: 0, vy: 0, t: 0, stun: 0, safe: 1.4, a: 0, last: -1 }); }); for (const o of st.C.O) if (o.x > st.cp.x) st.ob[o.i] = 0; for (const b of st.C.S) if (b.k === 'bridge' && b.x1 > st.cp.x) { delete st.crum[b.id]; delete st.crumOn; } if (st.fires) st.fires.x = Math.min(st.fires.x, st.cp.x - 260); FX.dust(st.cp.x, gzipY(st, s, st.cp.x), 0, 10); Sfx.play('gzipTwang');
 }
 /* ---------- what sits on the way ---------- */
 const GZIP_WORD = { gull: 'Squawk!', bat: 'Eek!', fish: 'Pooh!', lamp: 'Clonk!', yard: 'Bonk!' };
@@ -320,10 +321,10 @@ function gzipCam(st, dt, snap) {
 MODES.grapple = {
   medals: { bronze: 'Get the chest back', goals: [{ key: 'coins', gold: 300, silver: 180, more: true, word: 'coin' }, { key: 'time', gold: 190, silver: 270 }, { key: 'bumps', gold: 12, silver: 22, word: 'bump' }] },
   medalValues() { const s = G.mst; return { coins: s.coins, bumps: s.bumps }; },
-  stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Swings', String(s.swings)], ['Shooed away', String(s.shoos)], ['Pulled up by a friend', String(Math.floor(s.oops))]]; },
+  stats() { const s = G.mst; return [{ label: 'Coins', value: String(s.coins) }, { label: 'Swings', value: String(s.swings) }, { label: 'Shooed away', value: String(s.shoos) }, { label: 'Pulled up by a friend', value: String(Math.floor(s.oops)) }]; },
   setup(st, L) { for (const row of L.grid) row.fill('.'); Object.assign(st, gzipFresh(+MODES.grapple.testX || 0)); for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); gzipCam(st, 0, true); },
   step(dt) { gzipTick(G.mst, dt); },
-  test: { on: gzipOn, y: gzipY, x: gzipX, aim: gzipAim, ring: gzipRing, qy: gzipQueenY },
+  test: { on: gzipOn, y: gzipY, x: gzipX, aim: gzipAim, shut: gzipShut, ring: gzipRing, qy: gzipQueenY },
 };
 /* ---------- what the screen says ---------- */
 function gzipHud(st) {

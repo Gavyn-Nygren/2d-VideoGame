@@ -213,7 +213,7 @@ function rshipThings(st, dt) {
 }
 function rshipFire(st, c) {
   c.fuse = 0; c.hot = 1.15; c.kick = 1; st.fired++; const s = st.s, kr = st.kr; Sfx.play('rshipCannon', c.by ? 1.1 : 0.95); fxShake(0.22); Cam.kick(0, 6); s.va += c.u < 0 ? -0.12 : 0.12; rshipFx(st, c.u, 60, (x, y) => { FX.flash(x, y, 60, '#ffe9a0'); FX.smoke(x, y, 9, 'rgba(240,236,230,0.85)', 17); FX.sparks(x, y, 9, '#ffd447', -1.57, 0.7, 360); });
-  const b = { u: c.u, by: c.by, t: 0, T: 0.4 }; if (kr) { b.kr = 1; if (kr.s === 'gulp') { const o = st.cn.find(q => q !== c); c.shot = kr.t; if (o.shot !== undefined && c.shot - o.shot < 0.6) kr.full = 1; b.T = 0.3; } else b.hit = Math.abs(kr.x - c.u) < 96 && kr.s === 'fight'; }
+  const b = { u: c.u, by: c.by, t: 0, T: 0.4 }; if (kr) { b.kr = 1; if (kr.s === 'gulp') { const o = st.cn.find(q => q !== c); c.shot = kr.t; if (o.shot !== undefined && c.shot - o.shot < 0.6 + Math.min(0.9, kr.t * 0.03)) kr.full = 1; b.T = 0.3; } else b.hit = Math.abs(kr.x - c.u) < 96 && kr.s === 'fight'; }
   else { let best = 74; for (const t of st.C.T) { const T = st.tg[t.seed], d = T.hit ? 999 : Math.abs(rshipFar(st, t.x) - s.x - c.u); if (d < best && s.x > 11000) { best = d; b.tg = t; } } }
   st.shots.push(b);
 }
@@ -287,7 +287,7 @@ function rshipFresh(at) { // everything the voyage keeps track of, for a ship at
 MODES.runship = {
   medals: { bronze: 'Bring her home', goals: [{ key: 'coins', gold: 150, silver: 90, more: true, word: 'coin' }, { key: 'time', gold: 210, silver: 280 }, { key: 'hits', gold: 13, silver: 22, word: 'hole in the ship', words: 'holes in the ship' }] },
   medalValues() { const s = G.mst; return { coins: s.coins, hits: s.hits }; },
-  stats() { const s = G.mst; return [['Coins', String(s.coins)], ['Big leaps', String(s.leaps)], ['Holes hammered shut', String(s.fixed)], ['Good shots', s.bops[0] + ' and ' + s.bops[1]]]; },
+  stats() { const s = G.mst; return [{ label: 'Coins', value: String(s.coins) }, { label: 'Big leaps', value: String(s.leaps) }, { label: 'Holes hammered shut', value: String(s.fixed) }, { label: 'Good shots', values: s.bops.slice() }]; },
   setup(st, L) {
     for (const row of L.grid) row.fill('.'); const at = +MODES.runship.testX || 520; Object.assign(st, rshipFresh(at));
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); st.s.y = rshipSea(st, at); rshipCam(st, 0, true);

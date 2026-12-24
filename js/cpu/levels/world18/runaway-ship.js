@@ -10,7 +10,8 @@ cpuBrain('runship', {
     const lag = 0.03 + (1 - info.skill) * 0.16, last = CPU.last[p.id], s = M.s, kr = M.kr;
     // which cannon: when the other has been standing at mine for a moment and theirs is empty, I take theirs
     if (st.ci === undefined) st.ci = p.id; const near = (h, i, r) => Math.abs(h.u - M.cn[i].u) < r;
-    if (cpuFor(st, 'swap', M.guns && near(b, st.ci, 60) && !near(b, 1 - st.ci, 120), dt) > (near(q, st.ci, 40) ? 1.2 : 0.6)) { st.ci = 1 - st.ci; st._for_swap = 0; }
+    // (every time a little less in a hurry, and not both alike: two who make way for each other in step never get anywhere)
+    if (cpuFor(st, 'swap', M.guns && near(b, st.ci, 60) && !near(b, 1 - st.ci, 120), dt) > (near(q, st.ci, 40) ? 1.2 : 0.6) * (1 + Math.min(5, st.swaps || 0) * (0.25 + 0.45 * p.id))) { st.ci = 1 - st.ci; st._for_swap = 0; st.swaps = (st.swaps || 0) + 1; }
     const ci = st.ci, cn = M.cn[ci], cn2 = M.cn[1 - ci]; let want = cn.u, act = false, urgent = false, busy = false;
     // where to be
     if (M.sky) want = p.id ? 90 : -60;

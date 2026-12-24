@@ -14,6 +14,8 @@ cpuBrain('grapple', {
     if (q.s === 'pull') { out.act = true; if (q.t > 1.2 && b.s !== 'pull') cpuSay(p, 'Pull with me!', 5); return out; } if (q.s === 'hook') { out.act = true; return out; } if (q.s === 'tail' || q.s === 'gone' || q.s === 'cling' || q.s === 'out') return out;
     const s = q.s === 'air' ? null : M.C.S[q.on], ahead = M.q[p.id].x - b.x; out.right = true;
     if (q.aim && q.aim.gate) { const g = q.aim.gate; if (Math.abs(b.x - q.x) < 420 || g.pr > 0) { out.act = true; } if (q.x > g.at - 60) delete out.right; return out; }
+    // past a ring that both have to pull: back to it, never over the edge
+    const shut = X.shut(M, s || M.C.S[M.cp.id]); if (shut && q.x > shut.at + 40 && (s ? s.k === 'deck' : true)) { delete out.right; out.left = true; return out; }
     if (M.ei === 0 && M.t < 2.6) { delete out.right; return out; }
     if (M.masts[2].s === 'up' && q.s === 'run' && s.m === 2) { delete out.right; if (q.x < 40900 + p.id * 40) out.right = true; else if (q.x > 40960 + p.id * 40) out.left = true; return out; }
     if (M.t < 2.4) { delete out.right; return out; }
