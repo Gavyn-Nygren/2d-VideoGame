@@ -34,7 +34,7 @@
     };
     if (up(o)) return ride();
     const oWinch = o.alive && Math.abs(N(o) - lo) < 1.4 && !m.on[o.id]; st.oW = oWinch ? 1.2 : (st.oW || 0) - dt;
-    if (!m.on[o.id] && (info.partnerCpu ? p.id === 0 : st.oW > 0 && o.input.act || m.on[p.id])) return ride();
+    if (!m.on[o.id] && (info.partnerCpu ? info.first : st.oW > 0 && o.input.act || m.on[p.id])) return ride();
     stand(p, lo, out, 7); const near = Math.abs(N(p) - lo) < 0.9; if (near) out.act = m.on[o.id];
     if (cpuFor(st, 'low', near && !m.on[o.id], dt) > 1.4) cpuSay(p, 'Get on, I’ll wind!', 2.2);
     return out;
@@ -50,7 +50,7 @@
       if (x < 143 && x > 131 && M.drums[0].ph === 'up') { if (x < 141.5) return run(p, out); out.right = true; if (ox < 141 && cpuFor(st, 'col', true, dt) > 1.5) cpuSay(p, 'Help me push!', 2); return out; }
       if (x < 143.6 && x > 131 && M.drums.some(d => d.ph === 'fall')) return p.x + p.w > 142 * T ? { left: true } : {};
       if (x > 412.5) { // aboard: the rope nobody has
-        const mine = info.partnerCpu ? p.id : Math.abs(ox - (M.ship.x + 3 * T) / T) < 4 ? 1 : 0, j = M.cut[mine] < 1 ? mine : 1 - mine, rx = MODES.pompeii.ropeX(M, j) / T;
+        const mine = info.partnerCpu ? (info.first ? 0 : 1) : Math.abs(ox - (M.ship.x + 3 * T) / T) < 4 ? 1 : 0, j = M.cut[mine] < 1 ? mine : 1 - mine, rx = MODES.pompeii.ropeX(M, j) / T;
         if (M.away || M.cut[j] >= 1) return out; stand(p, rx, out, 9); if (Math.abs(x - rx) < 1) out.act = true; return out;
       }
       const R = M.raft; if (x > 268.6 && x < 401 && (R.on[p.id] || R.ride[p.id])) { // on the raft: near the front, hop the beams; at a dam to the back

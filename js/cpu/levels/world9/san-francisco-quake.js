@@ -17,7 +17,7 @@
       out.act = true; if (cpuFor(st, 'come', true, dt) > 0.6) cpuSay(p, 'Come over, I’ve got it!', 2); } return out; }
     const cross = () => { if (q.up > 0.93) { out.right = true; return out; } go(q.x0 - 14); if (cpuFor(st, 'ask', oh.g && !q.was, dt) > 2.2) cpuSay(p, 'Hold the rope!', 2); return out; };
     if (them) return cross(); cpuFor(st, 'come', false, dt);
-    if (q.hold === 1 - p.id) st.goT = 1.2; else st.goT = (st.goT || 0) - dt; if (h.g && (info.partnerCpu ? p.id === 0 : st.goT > 0)) return cross();
+    if (q.hold === 1 - p.id) st.goT = 1.2; else st.goT = (st.goT || 0) - dt; if (h.g && (info.partnerCpu ? info.first : st.goT > 0)) return cross();
     if (!near) return null; if (go(q.ropes[0])) { out.act = true; if (cpuFor(st, 'go', true, dt) > 0.5) cpuSay(p, 'Go, I’ll hold it!', 2.2); } return out;
   }
 
