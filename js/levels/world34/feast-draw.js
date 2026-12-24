@@ -7,7 +7,7 @@
   // something live in its own colours, whatever the pen of the level does
   const live = fn => { const c = raw(); c.save(); c.lineCap = c.lineJoin = 'round'; fn(c); c.restore(); };
   // mead that flies, and the colours of all the dust, snow and burps of this level: the pen draws them (SeaPen.fx), the painters get them ready
-  const MEAD = { deep: '#8a5320', mid: '#c98a34', lite: '#e8b860', foam: '#fdf0cf', line: '#4a2a16', dark: '#5a3010' }, PUFFS = () => [SeaPen.spray(MEAD), ...['200,220,255,0.7', '190,230,150,0.7', '190,230,150,0.6', '255,240,214,0.85', '210,225,255,0.7', '210,225,255,0.8', ...[0.5, 0.6, 0.7, 0.8].map(a => '255,230,190,' + a)].map(q => 'rgba(' + q + ')')];
+  const MEAD = { deep: '#8a5320', mid: '#c98a34', lite: '#e8b860', foam: '#fdf0cf', line: '#4a2a16', dark: '#5a3010' }, PUFFS = () => [SeaPen.spray(MEAD), SeaPen.FIRE, SeaPen.SOOT, SeaPen.SMOKE, ...['200,220,255,0.7', '190,230,150,0.7', '190,230,150,0.6', '255,240,214,0.85', '210,225,255,0.7', '210,225,255,0.8', ...[0.5, 0.6, 0.7, 0.8].map(a => '255,230,190,' + a)].map(q => 'rgba(' + q + ')')];
   // a rope from a to b: s how thick
   const rope = (x0, y0, x1, y1, w = 5) => live(c => { for (const [d, col, k] of [[2.4, INK, 0], [0, '#b9976a', 0], [-w * 0.55, '#dcc395', w * 0.16]]) { c.strokeStyle = col; c.lineWidth = Math.max(1, w + d); c.beginPath(); c.moveTo(x0 + k, y0); c.lineTo(x1 + k, y1); c.stroke(); } c.strokeStyle = 'rgba(58,38,26,0.65)'; c.lineWidth = 1.1; c.beginPath(); const n = Math.hypot(x1 - x0, y1 - y0) / 7; for (let i = 0; i < n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; c.moveTo(x - w * 0.45, y + 2); c.lineTo(x + w * 0.45, y - 2); } c.stroke(); });
 
@@ -48,7 +48,11 @@
       const st = G.mst, V = Cam.view(), up = 411 - (MH.FY - V.y) * Cam.z; HALL.scenes(); ctx.save(); ctx.translate(0, -up); if (st.cold < 0.99) Backdrop.draw('w34hall'); if (st.cold > 0.01) { ctx.globalAlpha = st.cold; Backdrop.draw('w34cold'); } ctx.restore(); return true;
     },
     // everything that comes later, for the painters in the background
-    pictures() { HALL.scenes(); if (Quill.scouting) for (const n of ['w34hall', 'w34cold']) Backdrop.get(n); for (const k in HALL.P) HALL.sprite(k); for (let i = 0; i < 4; i++) NORSE.sprite('shield' + i); SeaPen.lumps(...PUFFS()); },
+    pictures() {
+      // (in the order the painters should take them: the first fight begins two seconds after the start)
+      for (const p of ['r0', 'r1', 'nm', 's0', 's1', 'st', 'th', 'ow']) for (let i = 0; i < 8; i++) HALL.sprite(`v${i}-${p}`); SeaPen.lumps('rgba(255,230,190,0.7)');
+      HALL.scenes(); if (Quill.scouting) for (const n of ['w34hall', 'w34cold']) Backdrop.get(n); for (const k in HALL.P) HALL.sprite(k); for (let i = 0; i < 4; i++) NORSE.sprite('shield' + i); SeaPen.lumps(...PUFFS()); SeaPen.flash(0, 0, 1, 0);
+    },
     draw() {
       const st = G.mst, t = G.clock, V = Cam.view(), on = (x, r) => x > V.x - r && x < V.x + V.w + r; ctx.lineCap = ctx.lineJoin = 'round'; this.behind(st, t, V, on); this.floor(st, t, V); this.marks(st, t); Lumen.mark(); const L = [], add = (z, f) => L.push([z, f]);
       for (const v of st.vk) if (v.z >= -0.02 && on(v.x, 260)) add(v.z, () => this.vik(st, v, t)); st.pl.forEach((p, id) => add(p.z + 0.001, () => this.cookPic(st, id, t))); for (const f of st.fl) add(f.z, () => { this.shade(f.x, f.z, 15, f.h); HALL.put('fd' + f.k, f.x, MH.Y(f.z) - f.h - 12, { s: 0.8 * MH.S(f.z), a: f.t > 13 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 9)) : 1 }); });

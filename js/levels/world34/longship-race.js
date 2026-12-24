@@ -282,7 +282,7 @@
 
   Object.assign(MODES.longshiprace, {
     // everything that only shows in a later round, for the painters in the background
-    pictures() { N.pictures(['gold', 'ice', 'storm', 'moon']); N.swirl(); if (Quill.scouting) Backdrop.get('w34open'); for (const n of ['gold', 'ice', 'storm', 'moon']) QWater.sheet(32, SeaPen.spray(NordPen.P[n])); QWater.sheet(80, SeaPen.spray(NordPen.P.storm)); },
+    pictures() { N.pictures(['gold', 'ice', 'storm', 'moon'], [...[0, 1, 2, 3, 4].flatMap(i => [`crew${i}fear`, `crew${i}joy`]), 'puffin!', 'whale', 'gooseSit', 'goose0', 'goose1', 'herring', 'fish', 'horn', 'tok0', 'tok1', 'sail-pip', 'sail-bo', 'floe']); N.swirl(); if (Quill.scouting) Backdrop.get('w34open'); for (const n of ['gold', 'ice', 'storm', 'moon']) QWater.sheet(32, SeaPen.spray(NordPen.P[n])); QWater.sheet(80, SeaPen.spray(NordPen.P.storm)); },
     backdrop() {
       const st = G.mst; if (!st.P) return true; const S = st.sea, t = st.clock, was = Cam.y, y0 = S.whirl ? Cam.sy(LR.CY - 262) : Cam.sy(LR.LY[0]); Cam.y = Cam.mapH() - H / Cam.z - 20; ctx.save(); ctx.translate(0, y0 - (S.whirl ? 372 : 448)); Backdrop.draw('w34' + S.look); ctx.restore(); Cam.y = was;
       for (const q of st.bolts) if (q.t < 0.34 && (q.t * 20 | 0) % 3 !== 1) MODES.serpentchase.bolt(q); if (S.whirl) return true;

@@ -303,8 +303,15 @@ const NORSE = (() => {
     Quill.lines(c, [[-26, -50, -30, -36, -25, -24], [18, -50, 22, -38, 18, -28, 23, -20], [36, 24, 40, 38, 34, 50]], 3.4, e, { smooth: true, a: 0, b: 0.5 }); Quill.lines(c, [[-26, -50, -30, -36, -25, -24], [18, -50, 22, -38, 18, -28, 23, -20], [36, 24, 40, 38, 34, 50]], 2.2, '#75803f', { smooth: true, a: 0, b: 0.5 }); Quill.lines(c, [[-9, -88, -18, -84, -24, -74, -20, -64]], 5, e, { smooth: true, a: 0, b: 0 }); Quill.lines(c, [[-9, -88, -18, -84, -24, -74, -20, -64]], 3.2, '#b99a6a', { smooth: true, a: 0, b: 0 }); N.gleam(c, [4, -60, 5, -30], 1.6, 0.35);
   });
 
-  // every picture there is, and these seas: for a level's pictures() (js/painters.js)
-  A.pictures = seas => { for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k); for (const n of seas) for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.SMOKE, SeaPen.FIRE); SeaPen.flash(0, 0, 40); for (let i = 0; i < 5; i++) SeaPen.coinPic(i); if (Quill.scouting) for (const n of seas) if (SCENES['w34' + n]) Backdrop.get('w34' + n); };
+  // every picture there is, and these seas: for a level's pictures() (js/painters.js). The painters take them in this order, and a
+  // slow computer is still at it while one plays: soon = what shows in the first half minute, then the seas and skies as they
+  // come (a sky that is missing is a hole in the picture, a small thing the page paints itself), then all the rest
+  A.pictures = (seas, soon = []) => {
+    for (const k of soon) A.sprite(k); SeaPen.lumps(SeaPen.spray(N.P[seas[0]]), SeaPen.SMOKE); SeaPen.flash(0, 0, 40);
+    for (const n of seas) { for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); if (Quill.scouting && SCENES['w34' + n]) Backdrop.get('w34' + n); }
+    for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k);
+    for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.FIRE); for (let i = 0; i < 5; i++) SeaPen.coinPic(i);
+  };
 
   /* ---------- sailing: how a ship runs over the waves (34-1, 34-4) ----------
      b { x, y, vx, vy, on, air }: the spot where the keel meets the water. held = the sail is dropped: it plunges, races down

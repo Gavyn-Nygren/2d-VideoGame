@@ -156,6 +156,10 @@
       Props.draw('front'); if (!(st.part >= 6 && !st.win)) NORSE.snow(V, G.clock * (st.ram.on ? 1.8 : 1) + 7);
     },
     // everything that shows only later: the painters get to it in good time
-    pictures() { F.scenes(); if (Quill.scouting) for (const n of ['w34shore', 'w34keep']) Backdrop.get(n); for (const k in F.P) F.sp(k); SeaPen.lumps(SeaPen.spray(D.P.ice)); },
+    pictures() {
+      // (in the order the painters should take them. What stands in the level is a prop and has its picture already: not twice)
+      const stands = new Set(Props.list.map(q => q.key)); for (const k of ['fr0', 'fr1', 'fr2', 'arrow', 'stuck', 'held', 'axe', 'shield']) F.sp(k); SeaPen.lumps(IFR.dust, 'rgba(191,210,219,0.75)'); F.scenes(); if (Quill.scouting) for (const n of ['w34shore', 'w34keep']) Backdrop.get(n); for (const k in F.P) if (!stands.has('fo' + k)) F.sp(k);
+      SeaPen.lumps(SeaPen.spray(D.P.ice), SeaPen.FIRE, SeaPen.SOOT, SeaPen.SMOKE); SeaPen.flash(0, 0, 1, 0);
+    },
   });
 })();
