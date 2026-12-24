@@ -698,7 +698,8 @@ Object.assign(MODES.glacier, {
   wave: (x, t) => Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.1) * 3,
   // a body of water with its top along f(x): cols from the top down, and the swell of the brush in it
   water(f, a, b, bot, cols, depth, k, al, dx, S) {
-    ctx.beginPath(); ctx.moveTo(a, bot); for (let x = a; x <= b + 14; x += 14) ctx.lineTo(x, f(x)); ctx.lineTo(b + 14, bot); ctx.closePath(); ctx.fillStyle = W9.g(ctx, 0, S, 0, S + depth, ...cols); ctx.fill(); const cv = ICEPart.swell(k); if (al && !cv.wait) { ctx.save(); ctx.clip(); ctx.globalAlpha *= al; const z = cv.width / 490; for (let x = Math.floor((a - dx) / 480) * 480 + dx; x < b; x += 480) ctx.drawImage(cv, 0, 0, 481 * z, cv.height, x, S - 4, 481, 340); ctx.restore(); }
+    ctx.beginPath(); ctx.moveTo(a, bot); for (let x = a; x <= b + 14; x += 14) ctx.lineTo(x, f(x)); ctx.lineTo(b + 14, bot); ctx.closePath(); ctx.fillStyle = W9.g(ctx, 0, S, 0, S + depth, ...cols); ctx.fill(); const cv = ICEPart.swell(k); if (al && !cv.wait) { ctx.save(); ctx.clip(); ctx.globalAlpha *= al; const z = cv.width / 490, m = ctx.getTransform(), px = x => (Math.round(x * m.a + m.e) - m.e) / m.a; // (it is see-through: the tiles meet on a whole pixel of the screen, an overlap would show as a line)
+      for (let x = Math.floor((a - dx) / 480) * 480 + dx; x < b; x += 480) { const l = px(x); ctx.drawImage(cv, 0, 0, 480 * z, cv.height, l, S - 4, px(x + 480) - l, 340); } ctx.restore(); }
     const L = []; for (let x = Math.floor(a / 16) * 16; x <= b + 16; x += 16) L.push(x, f(x)); return L;
   },
   crest(L, ink, lite) { const o = { a: 0, b: 0, wob: 0.4, seed: 3 }; Quill.line(ctx, L.map((v, i) => v + (i & 1 ? 2.6 : 0)), 3, lite, o); Quill.line(ctx, L, 1.7, ink, o); },
