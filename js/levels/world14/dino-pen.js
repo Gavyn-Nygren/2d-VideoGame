@@ -9,8 +9,10 @@
                                               scales, hatching in the shadow, ink. o: { belly, bellyP: path, marks: [[col, how
                                               strong, g => paint in black], ...], scale: size (0 = none), flow: which way it lies,
                                               folds, lumps, edges: [[from, to], ...] = ink only between these points of the shape
-                                              (where it goes on into the next part it has no line), w, seed }
+                                              (where it goes on into the next part it has no line), or
+                                              fade: [[x, y, r], ...] = there it goes on into the next part: no line and no rounding off, w, seed }
      DPEN.pic(key, box, paint, k)             a part as a kept picture, box = [left, up, right, down] round its joint
+     DPEN.k(z)                                how sharp a picture has to be that is drawn z times as big in this level
      DPEN.put(c, pic, x, y, turn, sx, sy)     laid down at a joint
      DPEN.limb(c, pic, len, a, b, w)          stretched from joint a to joint b (it was painted hanging down from 0, 0, len long)
      DPEN.tube(c, pts, col, o)                a neck or tail that bends as it likes, [[x, y, r], ...]: its hide is painted once and
@@ -36,9 +38,9 @@ const DPEN = {
   // ----- weight
   mask(P, box, n, paint) { const w = Math.max(3, Math.ceil(box[2] * n)), h = Math.max(3, Math.ceil(box[3] * n)), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', { willReadFrequently: true }); g.setTransform(n, 0, 0, n, -box[0] * n, -box[1] * n); g.fillStyle = g.strokeStyle = '#000'; g.lineCap = g.lineJoin = 'round'; if (P) { P.on(g); g.fill(); } if (paint) paint(g); const d = g.getImageData(0, 0, w, h).data, A = new Float32Array(w * h); for (let i = 0; i < A.length; i++) A[i] = d[i * 4 + 3] / 255; return { A, w, h }; },
   volume(P, o = {}) {
-    const b = P.box(), pad = 3, box = [b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2], n = o.n || clamp(300 / Math.max(b[2], b[3]), 0.4, 2.2), M = this.mask(P, box, n), { A, w, h } = M, m = Math.min(b[2], b[3]) * n, Z = new Float32Array(w * h), round = o.round === undefined ? 1 : o.round;
+    const b = P.box(), J = o.fade || [], pad = 3 + (J.length ? Math.max(...J.map(q => q[2])) * 0.9 : 0), box = [b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2], n = o.n || clamp(300 / Math.max(b[2], b[3]), 0.4, 2.2), M = this.mask(P, box, n), { A, w, h } = M, U = J.length ? this.mask(P, box, n, g => { for (const [x, y, r] of J) { g.beginPath(); g.arc(x, y, r * 0.8, 0, 6.3); g.fill(); } }).A : A, m = Math.min(b[2], b[3]) * n, Z = new Float32Array(w * h), round = o.round === undefined ? 1 : o.round;
     // blown up: the more a place lies inside, whichever distance one looks from, the higher it stands
-    for (const [r, k] of [[0.06, 0.5], [0.14, 0.9], [0.28, 1.4]]) { const B = QForm.blur(A.slice(), w, h, Math.max(1, m * r)); for (let i = 0; i < Z.length; i++) if (A[i] > 0.02) { const v = clamp(B[i] * 2 - 1, 0, 1); Z[i] += Math.sqrt(1 - (1 - v) * (1 - v)) * m * r * k * 1.9; } }
+    for (const [r, k] of [[0.06, 0.5], [0.14, 0.9], [0.28, 1.4]]) { const B = QForm.blur(U.slice(), w, h, Math.max(1, m * r)); for (let i = 0; i < Z.length; i++) if (U[i] > 0.02) { const v = clamp(B[i] * 2 - 1, 0, 1); Z[i] += Math.sqrt(1 - (1 - v) * (1 - v)) * m * r * k * 1.9; } }
     for (const [x, y, rx, ry, a = 0, up = 0.4] of o.lumps || []) { const co = Math.cos(a), si = Math.sin(a), R = Math.max(rx, ry) * n * 1.05, X = (x - box[0]) * n, Y = (y - box[1]) * n, k = Math.min(rx, ry) * n * up; for (let j = Math.max(0, Math.floor(Y - R)); j <= Math.min(h - 1, Y + R); j++) for (let i = Math.max(0, Math.floor(X - R)); i <= Math.min(w - 1, X + R); i++) { const dx = i - X, dy = j - Y, u = (dx * co + dy * si) / (rx * n), v = (dy * co - dx * si) / (ry * n), d = u * u + v * v; if (d < 1) Z[j * w + i] += k * Math.sqrt(1 - d) * (1 - d * 0.35); } }
     if (o.folds) { const F = this.mask(null, box, n, g => { for (const q of o.folds) { g.lineWidth = o.foldW || 2; g.beginPath(); const e = Quill.curve(q); g.moveTo(e[0], e[1]); for (let i = 2; i < e.length; i += 2) g.lineTo(e[i], e[i + 1]); g.stroke(); } }).A; const B = QForm.blur(F, w, h, Math.max(1, n * 0.9)); for (let i = 0; i < Z.length; i++) Z[i] -= B[i] * n * (o.foldD || 3); }
     QForm.blur(Z, w, h, Math.max(1, n * 0.8)); const V = new Float32Array(w * h).fill(-1);
@@ -76,11 +78,19 @@ const DPEN = {
     const gap = o.gap || clamp(m * 0.055, 1.9, 4.6), dk = o.hatch === undefined ? 0.55 : o.hatch; if (dk) { Quill.hatch(c, b, { ang: o.ang === undefined ? -0.95 : o.ang, gap, len: clamp(m * 0.3, 5, 24), w: clamp(gap * 0.27, 0.5, 1.2), col: ink, a: dk, dens: (X, Y) => { const v = H.at(X, Y); return v < 0 ? 0 : clamp((0.46 - v) * 2.7, 0, 1); }, seed: sd + 4 }); if (m > 24) Quill.hatch(c, b, { ang: (o.ang === undefined ? -0.95 : o.ang) + 1.1, gap: gap * 1.2, len: clamp(m * 0.22, 5, 16), w: clamp(gap * 0.22, 0.5, 1), col: ink, a: dk * 0.8, dens: (X, Y) => { const v = H.at(X, Y); return v < 0 ? 0 : clamp((0.26 - v) * 3.4, 0, 1); }, seed: sd + 9 }); }
     if (o.folds) { Quill.lines(c, o.folds, clamp(m * 0.02, 0.7, 1.8), rgbaOf(hexOf(ink), 0.72), { smooth: true, wob: 0.15, a: 0.25, b: 0.35 }); Quill.lines(c, o.folds.map(q => q.map((v, i) => v + (i & 1 ? -1.3 : 0.9) * clamp(m * 0.02, 0.6, 1.6))), clamp(m * 0.014, 0.5, 1.2), rgbaOf(hexOf(R[5]), 0.5), { smooth: true, wob: 0.15, a: 0.25, b: 0.35 }); }
     c = Quill.glue(c); if (o.edges === 0) return H; const w = o.w || clamp(0.75 + Math.sqrt(m) * 0.13, 0.9, 2.6);
-    if (o.edges) o.edges.forEach(([i, j], k) => this.edge(c, P, i, j, w, ink, sd + k)); else Quill.ink(c, P, w, ink, { seed: sd, wob: clamp(m * 0.007, 0.08, 0.35) }); return H;
+    const wob = clamp(m * 0.007, 0.08, 0.35);
+    if (o.edges) o.edges.forEach(([i, j], k) => this.edge(c, P, i, j, w, ink, sd + k)); else if (o.fade) this.fading(c, b, o.fade, g => Quill.ink(g, P, w, ink, { seed: sd, wob })); else Quill.ink(c, P, w, ink, { seed: sd, wob }); return H;
   },
+  // what paint() draws in a box, melting away round some spots [[x, y, r], ...] (an outline where one part goes on into the next)
+  fading(c, b, spots, paint) {
+    const B = [b[0] - 8, b[1] - 8, b[2] + 16, b[3] + 16], g = this.raw(Quill.cut(c, Quill.path(q => q.rect(...B)))); paint(g); g.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r] of spots) { const k = g.createRadialGradient(x, y, r * 0.45, x, y, r); k.addColorStop(0, 'rgba(0,0,0,1)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2); } g.globalCompositeOperation = 'source-over'; Quill.glue(g);
+  },
+  raw: c => c._c || c,
 
   // ----- parts
-  pic(key, [l, u, r, d], paint, k) { return artSprite('dp' + key, r - l, d - u, -l, -u, c => { const p = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = p; } }, k || (Cam.on ? Math.max(1.01, Cam.art()) : 1)); },
+  k(z = 1) { return Math.max(1.01, (Cam.on ? Cam.art() : 1) * z); },
+  pic(key, [l, u, r, d], paint, k) { return artSprite('dp' + key, r - l, d - u, -l, -u, c => { const p = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = p; } }, k || this.k()); },
   put(c, sp, x = 0, y = 0, a = 0, sx = 1, sy = sx) { const s = _spriteScale * sp.k; c.save(); c.translate(x, y); if (a) c.rotate(a); if (sx !== 1 || sy !== 1) c.scale(sx, sy); c.drawImage(sp, -sp.px / s, -sp.py / s, sp.width / s, sp.height / s); c.restore(); },
   limb(c, sp, len, a, b, w = 1) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; this.put(c, sp, a[0], a[1], Math.atan2(b[1] - a[1], b[0] - a[0]) - 1.5708, w, d / len); },
   // where the knee is, between a hip and a foot. bend: 1 or -1, which way
@@ -117,7 +127,7 @@ const DPEN = {
   },
   _pat: new Map(),
   // hatching as a pattern, to lay a live shadow with
-  hatchPat(c, col, k) { const key = col + k; let p = this._pat.get(key); if (p) return p; const s = 3, cv = document.createElement('canvas'), n = 48; cv.width = cv.height = n * s; const g = cv.getContext('2d'); g.scale(s, s); const R = Brush.rng(8); g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < 40; i++) { const x = R(0, n), y = R(0, n), l = R(6, 12), a = -0.95 + R(-0.06, 0.06); g.lineWidth = R(0.5, 1.15) * k; for (const X of [-n, 0, n]) for (const Y of [-n, 0, n]) { g.beginPath(); g.moveTo(x + X - Math.cos(a) * l / 2, y + Y - Math.sin(a) * l / 2); g.lineTo(x + X + Math.cos(a) * l / 2, y + Y + Math.sin(a) * l / 2); g.stroke(); } } p = c.createPattern(cv, 'repeat'); p.setTransform(new DOMMatrix([1 / s, 0, 0, 1 / s, 0, 0])); this._pat.set(key, p); return p; },
+  hatchPat(c, col, k) { const key = col + k; let p = this._pat.get(key); if (p) return p; const s = 3, cv = document.createElement('canvas'), n = 48; cv.width = cv.height = n * s; const g = cv.getContext('2d'); g.scale(s, s); const R = Brush.rng(8); g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < 120; i++) { const x = R(0, n), y = R(0, n), l = R(3.4, 7), a = -0.95 + R(-0.06, 0.06); g.lineWidth = R(0.26, 0.6) * k; for (const X of [-n, 0, n]) for (const Y of [-n, 0, n]) { g.beginPath(); g.moveTo(x + X - Math.cos(a) * l / 2, y + Y - Math.sin(a) * l / 2); g.lineTo(x + X + Math.cos(a) * l / 2, y + Y + Math.sin(a) * l / 2); g.stroke(); } } p = c.createPattern(cv, 'repeat'); p.setTransform(new DOMMatrix([1 / s, 0, 0, 1 / s, 0, 0])); this._pat.set(key, p); return p; },
   tube(c, pts, col, o = {}) {
     // o: { belly, stripe, spot, n, u0, u1 (which part of the hide), cap: [0, 1] ink round the ends too, w }
     const S = DINO.spline(pts, o.n || 26), N = S.length, L = [], Rr = []; let len = 0; const D = [0];
@@ -134,4 +144,11 @@ const DPEN = {
     const l1 = f(L), r1 = f(Rr); if (cap[1]) { const e = S[N - 1], a = Math.atan2(L[N - 1][1] - e[1], L[N - 1][0] - e[0]); for (let i = 1; i < 6; i++) l1.push(e[0] + Math.cos(a + i * 0.5236) * e[2], e[1] + Math.sin(a + i * 0.5236) * e[2]); l1.push(...r1.slice(-2)); } if (cap[0]) { const e = S[0], a = Math.atan2(L[0][1] - e[1], L[0][0] - e[0]), q = []; for (let i = 5; i > 0; i--) q.push(e[0] + Math.cos(a - i * 0.5236) * e[2], e[1] + Math.sin(a - i * 0.5236) * e[2]); l1.unshift(...r1.slice(0, 2), ...q); }
     Quill.line(c, l1, lw, ink, { seed: 3, wob: 0.14, a: 0.02, b: 0.03, side: side(1) }); Quill.line(c, r1, lw, ink, { seed: 5, wob: 0.14, a: 0.02, b: 0.03, side: side(-1) }); return S;
   },
+  // a skin stretched between two lines of points of the same number (the web of a wing): the picture `sp`, W2 x H big, in slices
+  web(c, sp, A, B, W2, H) {
+    if (sp.width < 2) return; const hs = _spriteScale * sp.k, N = A.length, m = c.getTransform(), sl = W2 / (N - 1), ov = 0.2;
+    for (let i = 0; i < N - 1; i++) { const a = A[i], b = A[i + 1], d = B[i], e = B[i + 1]; c.setTransform(m); c.transform((b[0] + e[0] - a[0] - d[0]) / 2 / sl, (b[1] + e[1] - a[1] - d[1]) / 2 / sl, (d[0] + e[0] - a[0] - b[0]) / 2 / H, (d[1] + e[1] - a[1] - b[1]) / 2 / H, (a[0] + b[0] + d[0] + e[0]) / 4, (a[1] + b[1] + d[1] + e[1]) / 4); const s0 = clamp(i * sl - sl * ov, 0, W2 - sl * (1 + ov * 2)); c.drawImage(sp, s0 * hs, 0, sl * (1 + ov * 2) * hs, sp.height, s0 - (i + 0.5) * sl, -H * 0.54, sl * (1 + ov * 2), H * 1.08); } c.setTransform(m);
+  },
+  // n points along a smooth line through some points, the same distance apart
+  along(P, n) { const e = Quill.curve(P.flatMap(p => [p[0], p[1]])), D = [0]; for (let i = 2; i < e.length; i += 2) D.push(D[D.length - 1] + Math.hypot(e[i] - e[i - 2], e[i + 1] - e[i - 1])); const L = D[D.length - 1], o = []; let k = 1; for (let i = 0; i < n; i++) { const v = L * i / (n - 1); while (k < D.length - 1 && D[k] < v) k++; const f = clamp((v - D[k - 1]) / (D[k] - D[k - 1] || 1), 0, 1); o.push([e[k * 2 - 2] + (e[k * 2] - e[k * 2 - 2]) * f, e[k * 2 - 1] + (e[k * 2 + 1] - e[k * 2 - 1]) * f]); } return o; },
 };
