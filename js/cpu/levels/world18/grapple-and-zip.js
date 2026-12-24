@@ -4,13 +4,14 @@
 'use strict';
 
 cpuBrain('grapple', {
+  bubbleHidden: true, bubblePos(p) { const q = G.mst && G.mst.q && G.mst.q[p.id]; return q ? { x: q.x, y: q.y - 46 } : null; }, // (the level draws them itself)
   think(st, p, o, dt, info) {
     const M = G.mst, X = MODES.grapple.test, q = M.q[p.id], b = M.q[1 - p.id], out = {}, lag = 0.02 + (1 - info.skill) * 0.12, last = CPU.last[p.id]; if (M.done || q.stun > 0) return out;
     if (q.s === 'bird') { const r = M.ride; if (!r) return out; if (r.heave && r.heave.t > 0.6 + lag * 3 && !(r.heave.on & (1 << p.id))) { const person = !cpuOn(1 - p.id); if (!last.act && (!person || r.heave.on || r.heave.t > 0.9)) out.act = true; }
       const n = M.C.ride.O.find(k => k.x > q.x - 50 && k.x < q.x + 420 - lag * 700); if (n) { if (n.k === 'needle') { if (q.y > n.y - 34) out.up = true; } else if (q.y - 20 < n.y + 66) out.down = true; } else { const c = M.C.C.find(c => c.x > q.x + 20 && c.x < q.x + 200 && !M.got[c.i]); if (c) { if (c.y < q.y - 44) out.up = true; else if (c.y > q.y + 4) out.down = true; } } return out; }
     if (q.s === 'fly') { if (M.ride && M.ride.t > -0.3 && !last.act) out.act = true; return out; }
     if (q.s === 'swing') { out.act = q.th < 0.62 + lag * 1.6 || q.vx <= 0; if (q.vx >= 0) out.right = true; return out; }
-    if (q.s === 'pull') { out.act = true; return out; } if (q.s === 'hook') { out.act = true; return out; } if (q.s === 'tail' || q.s === 'gone' || q.s === 'cling' || q.s === 'out') return out;
+    if (q.s === 'pull') { out.act = true; if (q.t > 1.2 && b.s !== 'pull') cpuSay(p, 'Pull with me!', 5); return out; } if (q.s === 'hook') { out.act = true; return out; } if (q.s === 'tail' || q.s === 'gone' || q.s === 'cling' || q.s === 'out') return out;
     const s = q.s === 'air' ? null : M.C.S[q.on], ahead = M.q[p.id].x - b.x; out.right = true;
     if (q.aim && q.aim.gate) { const g = q.aim.gate; if (Math.abs(b.x - q.x) < 420 || g.pr > 0) { out.act = true; } if (q.x > g.at - 60) delete out.right; return out; }
     if (M.ei === 0 && M.t < 2.6) { delete out.right; return out; }
