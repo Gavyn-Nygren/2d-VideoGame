@@ -442,7 +442,7 @@
   /* ---------- the camera ---------- */
   function cam(st, dt) {
     const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs), q = st.sl;
-    let want = Math.max(mid - W * 0.42, lead - W + 160); want = Math.min(want, back - 120); want = clamp(want, 0, st.c.endX + 360 - W);
+    let want = Math.max(mid - W * 0.42, lead - W + 160); want = K.follow(st, Math.min(want, back - 120)); want = clamp(want, 0, st.c.endX + 360 - W);
     if (q) want = q.ph === 'fly' ? st.bus.x - W * 0.42 : q.px - W * 0.56;
     st.cam.x = q && q.ph === 'fly' && dt < 1 ? K.lerp(st.cam.x, want, Math.min(1, dt * 9)) : K.lerp(st.cam.x, want, Math.min(1, dt * 5));
   }

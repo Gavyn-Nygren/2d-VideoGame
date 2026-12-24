@@ -56,6 +56,7 @@
                                      AFTER THAT THIEF!", from the stretch's `narr`) top left (the defs set ownPills)
      K.counter(st, tm, n)            the timer / collectable caption box top right; returns its left x
      K.card(x, y, w, h)              a cream paper box with an ink outline and a hard shadow (dials, meters, cards)
+     K.follow(st, want)              the camera's x, so that the person beside the computer stays in the picture
      K.lost(st, key, secs)           true when key (how far the pair are) has stayed the same for secs: time to show the hints again
      K.talk(st, at)                  the computer partner's lines as comic balloons, after the prompts
      K.meter, K.drawMsg, K.prompter   as SHRUNK's, comic look: the player card has a header strip in the
@@ -343,6 +344,8 @@ const HEROCITY = (() => {
     ctx.restore();
   };
   // nobody has got any further for a while (key = how far they are): the hints a player no longer needs come back
+  // somebody who plays with the computer always sees their own hero, however far the two are apart
+  K.follow = (st, want) => { const on = st.run.filter(r => !K.quiet(r.id)); return on.length === 1 ? clamp(want, on[0].x - W + 170, on[0].x - 110) : want; };
   K.lost = (st, key, secs = 6) => { const l = st.lost || (st.lost = { key, t: G.time }); if (l.key !== key || G.time < l.t) { l.key = key; l.t = G.time; } return G.time - l.t > secs; };
   // prompts over the players: say(id, str, x, y, col, pulse, tx) with screen px; white speech balloons with a tail pointing at
   // the hero (a hint balloon has a thin inner line in the player's colour). The placement is SHRUNK's: no overlaps, on screen.

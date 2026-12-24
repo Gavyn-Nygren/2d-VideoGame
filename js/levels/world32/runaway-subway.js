@@ -376,7 +376,7 @@
   /* ---------- the camera ---------- */
   function cam(st, dt) {
     const mid = (st.run[0].x + st.run[1].x) / 2, F = nose(st), front = (st.state === 'push' && st.lt > 0.9) || st.state === 'end';
-    const want = front ? F - W * 0.42 : st.state === 'leap' ? F - W * 0.68 : clamp(mid - W * 0.42, 0, Math.max(0, st.len + 90 - W));
+    const want = front ? F - W * 0.42 : st.state === 'leap' ? F - W * 0.68 : clamp(K.follow(st, Math.min(mid - W * 0.42, Math.min(st.run[0].x, st.run[1].x) - 110)), 0, Math.max(0, st.len + 90 - W));
     st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * (front ? 3 : 5)));
   }
   // where the lens looks: close on the two of them with room ahead, wider in the leap, right up to the cab for the push

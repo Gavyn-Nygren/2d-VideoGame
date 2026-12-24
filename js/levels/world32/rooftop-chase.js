@@ -531,7 +531,7 @@
   function cam(st, dt) {
     const xs = st.run.map(r => r.x), mid = (xs[0] + xs[1]) / 2, lead = Math.max(...xs), back = Math.min(...xs), a = st.air;
     let want = Math.max(mid - W * 0.4, lead - W + 180);
-    want = Math.min(want, back - 110);
+    want = K.follow(st, Math.min(want, back - 110));
     want = clamp(want, 0, st.c.endX + 420 - W);
     if (a) want = a.ph === 'ride' ? a.x - W * 0.6 : a.ph === 'end' ? a.x - W * 0.5 : a.x - W * 0.66;
     st.cam.x = K.lerp(st.cam.x, want, Math.min(1, dt * (a && a.ph === 'ride' ? 7 : 5)));
