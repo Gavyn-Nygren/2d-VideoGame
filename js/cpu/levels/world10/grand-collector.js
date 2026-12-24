@@ -63,7 +63,7 @@
     };
     if (person(o) && p.grounded && !p.onMover && cpuFeet(o) - feet > 300 && o.alive && !G0.birds.length) { cpuSay(p, 'I will wait for you!', 1.8); return {}; }
     for (const q of b.bugs) if (!q.dead && p.grounded && Math.abs(q.y - feet) < 6 && Math.abs(q.x - cx) < 66 && (q.x - cx) * (p.vx || q.x - cx) > 0) { cpuSteer(out, p, q.x, 2); return tap(p, out); }
-    if (b.lift) { if (p.onMover === b.hand) { if (cpuFor(st, 'hand', person(o) && o.onMover !== b.hand, dt) > 2) cpuSay(p, 'Hop on his hand!', 2.4); return go(p, id ? 640 : 560, 10); } if (p.grounded) st.at = feet; if (st.at < 27 * T + 4) return b.lift < 1 ? go(p, id ? 838 : 362, 6) : leap(478, 722, B.hand); }
+    if (b.lift) { if (p.onMover === b.hand) return go(p, id ? 640 : 560, 10); if (p.grounded) st.at = feet; if (st.at < 27 * T + 4) return b.lift < 1 ? go(p, id ? 838 : 362, 6) : leap(478, 722, B.hand); }
     // which step am I on, and what is next?
     let i = way.findIndex(q => typeof q !== 'string' && q[2] * T < (p.grounded ? feet - 8 : (st.at || feet) - 8)); if (p.grounded) st.at = feet; if (i < 0) return go(p, id ? 640 : 560, 8); if (typeof way[i - 1] === 'string') i--;
     const k = up, H2 = B.hatch[k], fl = k ? 30 * T : 59 * T; if (!b.open[k] && Math.abs((p.grounded ? feet : st.at || feet) - fl) < 8) { const x = H2.x[id]; out = go(p, x + (k ? 0 : p.grounded ? -b.belt * 2 : 0), 7); if (p.grounded && Math.abs(cx - x) < 12 && Math.abs(p.vx) < 90) { tap(p, out); } return rise(p, out); }
@@ -107,10 +107,10 @@
   const PART = [vault, hall, climb, belly, sky, hill];
   let lift = 0;
   cpuBrain('collector', {
-    // what it says stands above the person's button hint, not under it, when the two are side by side; and in his belly it
-    // says nothing while it flies through the pepper
+    // what it says stands above the person's button hint, not under it, when the two are side by side; and it says
+    // nothing while the fists come down (the two run apart then) or while it flies through the pepper
     bubblePos(p) {
-      if (G.mst.r === 3 && !p.grounded && !p.onMover) return null;
+      const M = G.mst; if ((M.r === 1 && (M.h.ph === 'lock' || M.h.ph === 'slam')) || (M.r === 3 && !p.grounded && !p.onMover)) return null;
       const x = cpuCx(p), sx = Cam.sx(x), sy = Cam.sy(p.y), z = Cam.sy(p.y + 1) - sy || 1, q = HUD.tags.find(q => q.id !== p.id && q.x0 < sx + 72 * z && q.x1 > sx - 72 * z && q.y0 < sy - 12 && q.y1 > sy - 58 * z);
       lift = approach(lift, q ? Math.max(0, (sy - q.y0) / z - 10) : 0, 9); return { x, y: p.y - lift };
     },
