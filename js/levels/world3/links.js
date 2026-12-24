@@ -268,7 +268,7 @@ function lkStep(st, dt) {
     for (const r of C.rings) if (st.rung[r.i] !== st.strokes[st.hole] && Math.hypot(b.x - r.x, b.y - r.y) < 34) { st.rung[r.i] = st.strokes[st.hole]; b.fuel = 1.5; b.vx *= 1.12; b.vy = b.vy < 0 ? b.vy * 1.12 : b.vy * 0.8; Sfx.play('ring'); FX.ring(r.x, r.y, 60, '#ffd76a', 6, 0.4); }
     if (Math.hypot(b.x - ox, b.y - oy) > 3.4 && (G.tickN & 1)) st.trail.push([b.x, b.y, st.t]);
     if (st.C.live) st.C.live(st, dt);
-    if (k === 'cup') lkSunk(st); else if (k === 'water' || k === 'out') lkMiss(st, k); else if (k === 'rest') { st.miss = 0; if (st.strokes[st.hole] >= LK.maxS) lkSunk(st, 'pick'); else { const dr = st.strokes[st.hole] > st.H.par && lkFree(st, b.x); if (dr) { lkDrop(st, dr); lkWalk(st); FX.smoke(st.b.x, st.b.y, 7); } else lkWalk(st); } }
+    if (k === 'cup') lkSunk(st); else if (k === 'water' || k === 'out') lkMiss(st, k); else if (k === 'rest') { st.miss = 0; if (st.strokes[st.hole] >= LK.maxS) lkSunk(st, 'pick'); else { const past = lkPast(st), dr = past || !st.near && st.strokes[st.hole] > st.H.par && lkFree(st, b.x); if (dr) { lkDrop(st, dr, past ? 'Too far! Back to the green' : ''); lkWalk(st); FX.smoke(st.b.x, st.b.y, 7); } else lkWalk(st); } }
   } else if (st.phase === 'walk') {
     const q = st.hop; q.t += dt; const k = Math.min(1, q.t / q.dur), e = k * k * (3 - 2 * k); st.golfer = { x: q.fx + (q.to.x - q.fx) * e, y: q.fy + (q.to.y - q.fy) * e - Math.sin(Math.PI * k) * q.h, face: q.to.x >= q.fx ? 1 : -1, air: 1 }; if (k >= 1) { st.golfer = q.to; st.phase = 'aim'; st.pt = 0; FX.dust(q.to.x, q.to.y, 0, 6); Sfx.play('lkLand'); }
   } else if (st.phase === 'miss') {
@@ -289,8 +289,12 @@ function lkPredict(st) {
   st.pred = { now: st.charging || st.phase === 'swing' ? run(st.power) : null, far: st.predFar && st.predKey === st.aim + '|' + st.lean ? st.predFar : run(st.putt ? 0.6 : 1) }; st.predFar = st.pred.far; st.predKey = st.aim + '|' + st.lean; return st.pred;
 }
 // stuck in front of the hard spot of a hole (three misses there, or more hits than par): the ball is put down behind it
-function lkFree(st, x) { return st.H.drop.find(d => d > x + 40 && d < st.H.cup); }
-function lkDrop(st, x) { const y = st.C.topAt(x); st.miss = 0; lkAt(st, x, y - LK.r); FX.word('A free drop!', x, y - 60, LK_GOLD, 20); }
+// the next free drop on the way: behind the hole's hard spots, and in the end on the near edge of the green
+function lkFree(st, x) { return st.H.drop.find(d => d > x + 40 && d < st.H.cup) || (lkEdge(st, -1) > x + 40 ? lkEdge(st, -1) : undefined); }
+const lkEdge = (st, side) => { const H = st.H, g = H.land.surf.find(([a, b, k]) => k === 'green' && H.cup > a && H.cup < b); return !g ? H.cup + side * 120 : side < 0 ? Math.max(g[0] + 24, H.cup - 190) : Math.min(g[1] - 24, H.cup + 190); };
+// a ball that has run past the green into the next hole, or that can't get back from over there, is brought back to the green
+function lkPast(st) { const C = st.C, H = st.H, N = C.holes[st.hole + 1], x = st.b.x, end = H.end || (N ? N.tee - 60 : C.w); return x > end || x > H.cup + 420 && st.strokes[st.hole] > H.par ? lkEdge(st, 1) : 0; }
+function lkDrop(st, x, word) { const y = st.C.topAt(x, st.H.drop.includes(x) ? -1e9 : st.H.cy - 40); st.miss = 0; lkAt(st, x, y - LK.r); FX.word(word || 'A free drop!', x, y - 60, LK_GOLD, 20); }
 function lkCam(st, dt) {
   const C = st.C, b = st.b, H = st.H, t = st.camAt || (st.camAt = { x: H.cup, y: H.cy - 90, z: 0.95 }); let x, y, z, r = 4;
   if (st.look && (st.phase === 'aim')) { // a look at the flag first, then back along the hole

@@ -33,7 +33,7 @@ const WM_MILL = { x: 5455, l: y => 5120 + (1180 - y) * 0.166, r: y => 5800 - (11
 linksCourse('Windmill Way', {
   golfer: 0, w: WMW.w, h: WMW.h, sea: wmSea, cart: 'tandem', suit: 'cheese', spinFrom: 1, golferSays: 'I call the wind, you hold on!',
   mach: { word: 'wind', tank: 3.6, fill: 2, col: '#dfeefc', icon(c, on) { c.strokeStyle = on ? '#ffffff' : '#c5dcf0'; c.lineWidth = 2.6; c.lineCap = 'round'; for (const [y, l] of [[-5, 7], [0, 10], [5, 5]]) { c.beginPath(); c.moveTo(-9, y); c.lineTo(l - 5, y); c.arc(l - 5, y - 3, 3, 1.57, -1.8, true); c.stroke(); } } },
-  trick: { word: 'grab' },
+  trick: { word: 'grab' }, holds: true,
   mats: {
     polder: { lite: '#a87a52', mid: '#7d5640', dark: '#4c3536', deep: '#2f2230', seam: '#5e4038', blocks: 0.25, soil: '#5f4032', lip: 17, turf: { lite: '#a6da5a', mid: '#79bf47', dark: '#418a3c', green: '#62c468', greenLite: '#9be78c', sand: '#ecd79c', sandLite: '#fbefc4', flowers: ['#f0483a', '#ffcf3f', '#ff8fb8', '#ffffff'] } },
     dyke: { lite: '#a9aebb', mid: '#7c8296', dark: '#4b4f68', deep: '#2f3048', seam: '#565b74', blocks: 1, bw: 62, bh: 38, soil: null, lip: 17, turf: { lite: '#a6da5a', mid: '#79bf47', dark: '#418a3c', green: '#62c468', greenLite: '#9be78c', sand: '#ecd79c', sandLite: '#fbefc4', flowers: ['#ffffff', '#ffcf3f'] } },
@@ -145,7 +145,7 @@ Object.assign(Sfx.extra, {
 {
   const LV = LEVELS.find(l => l.name === 'Windmill Way');
   Object.assign(LV, {
-    mode: 'links', ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.5, leash: false }, recordName: 'Windmill Way 2', map: lkMap(WMW.w, WMW.h),
+    mode: 'links', drawn: true, ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.5, leash: false }, recordName: 'Windmill Way 2', map: lkMap(WMW.w, WMW.h),
     act: { label: 'swing', labels: ['swing, wind', 'grab'] }, tip: 'Bo grabs the sails, Pip calls the wind, and off they go. Mind the storm!',
     jobs: {
       golfer: { title: 'Golfer', act: 'swing, wind', legend: '<kbd>A</kbd><kbd>D</kbd> aim <kbd>F</kbd> hold, let go to swing <kbd>S</kbd> stop the swing', howTo: ['While Bo hangs on a sail, hold the same button: the wind spins it faster.'] },

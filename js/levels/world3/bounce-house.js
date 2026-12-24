@@ -75,11 +75,11 @@ linksCourse('Bounce House', {
     C.land({ mat: 'lawn', pts: [[5698, 1268], [5722, 1240], [5800, 1238], [5860, 1236], [6360, 1236], [6700, 1240], [6900, 1250], [7300, 1262], [8000, 1262], [8424, 1254]], surf: [[5840, 5900, 'rough'], [5930, 6240, 'green'], [6500, 6640, 'tee'], [7180, 7330, 'rough'], [7600, 7760, 'rough'], [8030, 8130, 'rough']] });
     C.land({ mat: 'lawn', pts: [[8420, 880], [8500, 874], [8900, 874], [8960, 890], [9060, 1010], [9160, 1170], [9250, 1240], [9330, 1250], [9720, 1250], [10460, 1250], [11200, 1250], [11892, 1250]], surf: [[8420, 8470, 'rough'], [8500, 8850, 'green'], [8960, 9200, 'rough'], [9370, 9500, 'tee'], [9720, 10460, 'cloth'], [10640, 10930, 'green'], [11260, 11400, 'tee'], [11480, 11570, 'rough']] });
     BH_CAKE.forEach(([x0, x1, y], i) => C.land({ mat: 'cake', side: 'cloth', base: i < 2 ? 'cloth' : 'fair', tier: i, rough: 0, bot: i ? BH_CAKE[i - 1][2] + 4 : 1254, pts: [[x0, y], [x1, y]], surf: i === 2 ? [[12262, 12560, 'green']] : [] })); C.land({ mat: 'lawn', pts: [[11886, 1252], [12912, 1252]], base: 'cloth' }); C.land({ mat: 'lawn', pts: [[12905, 1250], [13250, 1240]] });
-    C.hole({ name: 'The Air Lawn', sub: 'Dive onto the cushions', par: 3, tee: 265, cup: 1540, y: 1250 });
-    C.hole({ name: 'Duck Pond', sub: 'Bounce on their backs', par: 3, tee: 1955, cup: 3520, y: 1246, cy: 1206, ride: [[3650, 1206], [3890, 1206], [3892, 1190], [3904, 640], [3930, 604], [4076, 604]] });
+    C.hole({ name: 'The Air Lawn', sub: 'Dive onto the cushions', par: 3, tee: 265, cup: 1540, y: 1250, drop: [1330] });
+    C.hole({ name: 'Duck Pond', sub: 'Bounce on their backs', par: 3, tee: 1955, cup: 3520, y: 1246, cy: 1206, drop: [3390], ride: [[3650, 1206], [3890, 1206], [3892, 1190], [3904, 640], [3930, 604], [4076, 604]] });
     C.hole({ name: 'The Big Slide', sub: 'Down, and over the moat', par: 3, tee: 4170, cup: 6090, y: 604, cy: 1236, drop: [5820] });
     C.hole({ name: 'Cannon Row', sub: 'Drop in, then fire', par: 3, tee: 6575, cup: 8680, y: 1240, cy: 874, drop: [8230] });
-    C.hole({ name: 'Pinball Palace', sub: 'Eight bumps open the door', par: 3, tee: 9440, cup: 10790, y: 1250 });
+    C.hole({ name: 'Pinball Palace', sub: 'Eight bumps open the door', par: 3, tee: 9440, cup: 10790, y: 1250, drop: [10640] });
     C.hole({ name: 'The Birthday Cake', sub: 'All the way to the top', par: 3, tee: 11330, cup: 12410, y: 1250, cy: 620, drop: [11700] });
     // the palace's walls, its slopes, and the awning by the way out
     const P = BHP; C.wall([[P.x0, P.floor], [P.x0, P.inn[1]]], 'cloth', 14); C.wall([[P.x0, P.inn[0]], [P.x0, P.top], [P.x1, P.top], [P.x1, P.out[0]]], 'cloth', 14); C.wall([[P.x1, P.door], [P.x1, P.floor]], 'cloth', 14); C.wall([[P.x0 + 8, 1000], [BH_FLIPS[0].x, BH_FLIPS[0].y]], 'soft', 11); C.wall([[P.x1 - 8, 1000], [BH_FLIPS[1].x, BH_FLIPS[1].y]], 'soft', 11); C.wall([[P.x1 + 4, P.door], [10580, 1040]], 'soft', 8); C.wall([[P.x0, 1176], [P.pop[0] - 70, 1246]], 'soft', 6); C.wall([[P.x1, 1176], [P.pop[0] + 70, 1246]], 'soft', 6);
@@ -160,7 +160,7 @@ Object.assign(Sfx.extra, {
 {
   const LV = LEVELS.find(l => l.name === 'Bounce House');
   Object.assign(LV, {
-    mode: 'links', ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.5, leash: false }, recordName: 'Bounce House 2', map: lkMap(BHW.w, BHW.h),
+    mode: 'links', drawn: true, ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.5, leash: false }, recordName: 'Bounce House 2', map: lkMap(BHW.w, BHW.h),
     act: { label: 'swing', labels: ['dive', 'swing, pump'] }, tip: 'Pip dives, Bo pumps, and the cushions do the rest. All through the fair to the top of the cake!',
     jobs: {
       golfer: { title: 'Golfer', act: 'swing, pump', legend: '<kbd>A</kbd><kbd>D</kbd> aim <kbd>F</kbd> hold, let go to swing <kbd>S</kbd> stop the swing', howTo: ['While Pip flies, the same button is the air pump: press it just as Pip lands on a cushion.', 'It also fires the cannons and flips the flippers.'] },

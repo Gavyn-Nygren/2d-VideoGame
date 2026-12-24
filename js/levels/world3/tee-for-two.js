@@ -84,7 +84,7 @@ Object.assign(Sfx.extra, {
 {
   const LV = LEVELS.find(l => l.name === 'Tee for Two');
   Object.assign(LV, {
-    mode: 'links', ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.6, leash: false }, recordName: 'Tee for Two 2', map: lkMap(TEE.w, TEE.h),
+    mode: 'links', drawn: true, ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.6, leash: false }, recordName: 'Tee for Two 2', map: lkMap(TEE.w, TEE.h),
     act: { label: 'swing', labels: ['swing, water', 'parasol'] }, tip: 'Pip swings the club, Bo is the ball. Six flags along the bay, all the way to the lighthouse.',
     jobs: {
       golfer: { title: 'Golfer', act: 'swing, water', legend: '<kbd>A</kbd><kbd>D</kbd> aim <kbd>F</kbd> hold, let go to swing <kbd>S</kbd> stop the swing', howTo: ['While Bo flies, hold the same button for the sprinklers.'] },
