@@ -19,6 +19,7 @@
     return D.x + (D.on ? D.s : D.vx) * 0.75 + (q.H(c, D.x) - D.y) * 0.2 - pen;
   }
   cpuBrain('camelrace', {
+    noIdleStop: true, // (it is a race: the camels run on, so the other rider rides on as well)
     think(st, p, o, dt, info) {
       const S = G.mst, q = MODES.camelrace.test, out = {}; if (!S.R || S.over) return out; const D = S.R[p.id], O = S.R[1 - p.id], sk = skOf(info.skill), c = S.c; if (D.whirl) return out;
       st.t = (st.t || 0) - dt; st.age = (st.age || 0) + dt;
