@@ -343,7 +343,7 @@
       // the other skater leans on it and pushes it along (it wants one way and goes the other): it slips off to the side
       // where the puck is, instead of being ploughed round the rink
       const op = st.sk[o.id], ox = op.x - me.x, oy = op.y - me.y, od = Math.hypot(ox, oy) || 1, wx = (out.right ? 1 : 0) - (out.left ? 1 : 0), wy = (out.down ? 1 : 0) - (out.up ? 1 : 0);
-      if (pushing && me.puck < 0 && od < 2 * st.P.r + 8 && (wx * ox + wy * oy) / od > 0.2 && me.vx * wx + me.vy * wy < 15) S.leanT = (S.leanT || 0) + dt; else S.leanT = Math.max(0, (S.leanT || 0) - dt * 2);
+      if (pushing && me.puck < 0 && od < 2 * st.P.r + 8 && (wx * ox + wy * oy) / od > 0.2 && me.vx * wx + me.vy * wy < 15) S.leanT = (S.leanT || 0) + dt; else if (pushing || od > 2 * st.P.r + 30) S.leanT = Math.max(0, (S.leanT || 0) - dt * 2);
       if (S.leanT > 0.35 && !(S.unstickT > 0)) {
         const q = st.pucks.find(k => !(k.inNet >= 0) && !(k.sunk > 0)) || { x: me.x + wx * 99, y: me.y + wy * 99 }, ways = [-1, 1].map(k => legal(me.x - oy / od * k * 78 + ox / od * 10, me.y + ox / od * k * 78 + oy / od * 10)), far = w => Math.hypot(w.x - q.x, w.y - q.y) * 0.6 - Math.hypot(w.x - me.x, w.y - me.y);
         S.unstick = far(ways[0]) < far(ways[1]) ? ways[0] : ways[1]; S.unstickT = 0.45; S.leanT = 0;
@@ -368,10 +368,10 @@
         cpuSay(p, mine ? 'Woohoo!' : 'Nice shot!', 1.6);
       }
       S.goals = st.goals.slice();
-      if (info.frozen || st.phase !== 'play') { S.startT = 0.15 + (1 - info.skill) * 0.3; S.slapPlan = null; return out; }
+      if (info.frozen || st.phase !== 'play') { S.startT = 0.15 + (1 - info.skill) * 0.3; S.slapPlan = null; S.freeT = 0; return out; }
       if ((S.startT = (S.startT || 0) - dt) > 0) return out;
       if (sk.hesitate && me.puck < 0 && (S.pauseT = (S.pauseT || 0) - dt) <= 0 && Math.random() < sk.hesitate * dt) S.pauseT = 0.3 + Math.random() * 0.4;
-      if (S.pauseT > 0 && me.puck < 0) return out;
+      if (S.pauseT > 0 && me.puck < 0 && !(S.freeT > 5)) return out;
       // what it sees (a little late)
       const lag = sk.lag;
       const view = cpuLag(S, 'op', { x: op.x, y: op.y, vx: op.vx, vy: op.vy, a: op.a, puck: op.puck }, lag);
@@ -397,12 +397,13 @@
         const threat = Math.hypot(carried.x - R.gl[me.id], carried.y - R.cy);
         if (threat < 380 || ft > 0.9) free = null; else carried = null;
       }
-      if (!carried) { S.back = null; S.roundT = S.shutT = 0; }
+      if (st.pucks.some(q => q.carrier >= 0)) S.freeT = 0; if (!carried) { S.back = null; S.roundT = S.shutT = 0; }
       if (carried) defend(S, out, st, P, me, carried, view, sk, info);
       else if (free) {
         // a slow chaser on easy, now and then
-        chase(S, out, st, P, me, free, sk);
-        if (sk.chase < 1 && Math.random() > sk.chase) out.left = out.right = out.up = out.down = false;
+        // (a puck that nobody has had for a while: it hurries, or a slow computer and a lost person leave it lying for a quarter of a minute)
+        S.freeT = (S.freeT || 0) + dt; const hurry = sk.chase + Math.max(0, S.freeT - 4) * 0.2; chase(S, out, st, P, me, free, sk);
+        if (hurry < 1 && Math.random() > hurry) out.left = out.right = out.up = out.down = false;
       } else {
         const t = legal((R.gl[me.id] + R.cx) / 2, R.cy);
         skateTo(out, me, t.x, t.y, false);
