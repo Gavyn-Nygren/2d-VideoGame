@@ -1,0 +1,45 @@
+{
+  "name": "pip-and-bo",
+  "productName": "Pip and Bo",
+  "version": "1.0.0",
+  "description": "Pip & Bo as a Windows program, with the whole game inside (no internet needed).",
+  "author": "Gavyn Nygren",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "game": "node collect-game.js",
+    "start": "node collect-game.js && electron .",
+    "installer": "node collect-game.js && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/almendra": "5.3.1",
+    "@fontsource/atkinson-hyperlegible": "5.3.1",
+    "@fontsource/bangers": "5.3.1",
+    "@fontsource/comic-neue": "5.3.1",
+    "@fontsource/lilita-one": "5.3.1",
+    "@fontsource/overlock": "5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.gavyn-nygren.pip-and-bo",
+    "productName": "Pip and Bo",
+    "directories": { "buildResources": "assets", "output": "dist" },
+    "publish": null,
+    "files": ["main.js", "preload.js", "selftest.js", "game/**/*", "!node_modules"],
+    "compression": "maximum",
+    "electronLanguages": ["en-US"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "assets/icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pip and Bo",
+      "uninstallDisplayName": "Pip and Bo",
+      "differentialPackage": false,
+      "artifactName": "Pip-and-Bo-Setup.exe"
+    }
+  }
+}
