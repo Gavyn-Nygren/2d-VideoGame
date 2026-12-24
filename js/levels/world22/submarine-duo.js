@@ -33,33 +33,33 @@ SUBD.makeLand = () => {
   F.push([11090, 3300], [11300, 3390], [11700, 3420], [12800, 3416], [13120, 3350], [13230, 3100], [13170, 2600], [13250, 2100], [13180, 1600], [13260, 1100], [13200, 700], [13290, 380], [13420, 190], [13700, 120]);
   isle.push([11060, 3140], [11110, 2960], [11050, 2500], [11130, 2000], [11060, 1600], [11140, 1250], [11070, 900], [11110, 560], [11030, 330], [10800, 236], [9600, 150], [8200, 120], [7000, 150], [6400, 226]);
   const arch = (x, y, w, h, t) => [[x - w / 2 - t, y + 60], [x - w / 2 - t * 0.9, y - h * 0.5], [x - w * 0.3, y - h - t * 0.8], [x + w * 0.1, y - h - t], [x + w * 0.44, y - h * 0.8 - t * 0.4], [x + w / 2 + t * 0.8, y - h * 0.4], [x + w / 2 + t, y + 60], [x + w / 2, y + 50], [x + w * 0.45, y - h * 0.4], [x + w * 0.2, y - h * 0.86], [x - w * 0.2, y - h * 0.9], [x - w * 0.46, y - h * 0.45], [x - w / 2, y + 50]];
-  return Crag.make({
+  // the sea stack in the forest stands on the sea bed; one swims over its top
+  const stack = [[4940, 1090], [4984, 930], [4966, 760], [4998, 632], [5076, 558], [5152, 606], [5172, 730], [5158, 900], [5216, 1090]];
+  return DEEP.ground(Crag.make({
     key: 'subduo', floor: F, wob: 6, zoom: 1.2, seed: 8,
-    rocks: [isle, arch(1560, 890, 210, 250, 52), arch(2250, 890, 230, 280, 60), [[2950, 330], [3040, 262], [3190, 246], [3330, 300], [3360, 420], [3270, 520], [3200, 588], [3110, 590], [3040, 500], [2960, 430]], [[4980, 640], [5070, 560], [5160, 600], [5150, 700], [5060, 740], [4990, 710]]],
-    pal(x, y) {
-      const deep = clamp((y - 1050) / 900, 0, 1), k = clamp((x - 3300) / 400, 0, 1), basin = x > 11050, m = (a, b, u) => tMix(a, b, u), hot = y > 2900 ? clamp(1 - Math.abs(x - 8700) / 900, 0, 1) : 0, col = m(m(m('#b5838c', '#6f8a78', k), basin ? '#4c6684' : '#47508a', deep), '#7a4458', hot);
-      return { col, deep: m('#3a2c4e', '#141a3c', deep), stone: m(m('#e0a898', '#94a886', k), basin ? '#7d9ab0' : '#6d78b8', deep), rim: m(m('#fff2c8', '#a8c8ff', deep), '#ffb07a', hot), top: y < 330 ? '#7fc45a' : m(m('#f2dca2', '#c9d08a', k), basin ? '#b4c4b8' : '#7f8fc8', deep), top2: y < 330 ? '#4f9a48' : m(m('#d8b57a', '#8fa866', k), basin ? '#7f98a0' : '#56639c', deep), cover: y < 330 ? 13 : 10 };
-    },
+    rocks: [isle, arch(1560, 890, 210, 250, 52), arch(2250, 890, 230, 280, 60), [[2950, 330], [3040, 262], [3190, 246], [3330, 300], [3360, 420], [3270, 520], [3200, 588], [3110, 590], [3040, 500], [2960, 430]], stack],
     grow: [
-      SEA.grow(['stag', 'fan', 'brain', 'tube', 'table', 'lettuce', 'anemone'], 46, [26, 72], { to: 3340, y0: 420, y1: 1000 }),
-      SEA.grow(['star', 'shell', 'urchin', 'grass', 'anemone'], 60, [14, 24], { to: 3340, y0: 420 }),
-      SEA.grow(['grass', 'brain', 'fan', 'lettuce', 'shell', 'anemone'], 58, [22, 46], { from: 3340, to: 5560, y1: 1140, y0: 420 }),
-      SEA.grow(['stag', 'tube', 'fan', 'lettuce', 'anemone', 'brain'], 40, [18, 44], { up: -0.25, to: 3380, y0: 420, y1: 1000 }), SEA.grow(['stag', 'tube', 'fan'], 90, [20, 40], { up: 0.05, from: 3380, to: 5500, y0: 420, y1: 1000 }),
-      SEA.grow(['crystal'], 120, [22, 52], { up: 0.1, from: 5500, to: 11000, y0: 1350 }), SEA.grow(['crystal'], 170, [20, 46], { up: -0.5, from: 5500, to: 10900, y0: 1300 }),
-      SEA.grow(['bones', 'barnacle', 'urchin', 'tube'], 150, [20, 44], { from: 5600, to: 11000, y0: 1300 }),
-      SEA.grow(['stag', 'fan', 'table', 'tube', 'grass', 'star', 'anemone'], 74, [22, 56], { from: 11080, y0: 2800, cols: ['#5f9ad0', '#6fb8c4', '#8f8fe0', '#5fc4b0', '#c48fd0'] }),
-      SEA.grow(['stag', 'tube', 'fan', 'brain'], 130, [22, 44], { up: 0.12, from: 11000, y0: 420, y1: 2800 }),
-      { every: 150, up: 0.7, s: [90, 170], box: 1.5, y1: 330, from: 6300, paint(c, s, R) { SUBart.palm(c, s, R); } },
-      { every: 40, up: 0.6, s: [18, 40], box: 1.5, y1: 330, paint(c, s, R) { Brush.bush(c, 0, 4, s, { leaf: R.pick(['#4f9a48', '#6fb84e', '#3f8a52']) }, R.int(1, 99)); } },
+      SEA.grow(['stag', 'fan', 'brain', 'tube', 'table', 'lettuce', 'anemone', 'barrel', 'finger'], 46, [28, 78], { to: 3340, y0: 420, y1: 1000 }),
+      SEA.grow(['star', 'shell', 'urchin', 'grass', 'whip', 'feather'], 60, [16, 28], { to: 3340, y0: 420 }),
+      SEA.grow(['grass', 'weed', 'brain', 'fan', 'lettuce', 'finger', 'shell'], 58, [24, 50], { from: 3340, to: 5560, y1: 1140, y0: 420 }),
+      SEA.grow(['stag', 'tube', 'fan', 'whip', 'finger'], 46, [18, 44], { up: -0.25, to: 3380, y0: 420, y1: 1000 }), SEA.grow(['tube', 'fan', 'whip'], 90, [20, 40], { up: 0.05, from: 3380, to: 5500, y0: 420, y1: 1000 }),
+      SEA.grow(['pen'], 120, [26, 58], { from: 5500, to: 11000, y0: 1350 }), SEA.grow(['whip', 'fan', 'tube'], 210, [20, 46], { up: -0.5, from: 5500, to: 10900, y0: 1300, cols: ['#7f8fc0', '#8a6fa8', '#5f8fa8'] }),
+      SEA.grow(['bones', 'urchin', 'feather', 'barnacle'], 150, [22, 48], { from: 5600, to: 8000, y0: 1300 }), SEA.grow(['vent', 'vent', 'urchin', 'bones'], 96, [22, 52], { from: 8000, to: 9500, y0: 1300 }), SEA.grow(['bones', 'pen', 'barnacle'], 140, [24, 50], { from: 9500, to: 11000, y0: 1300 }),
+      SEA.grow(['stag', 'fan', 'table', 'tube', 'grass', 'star', 'anemone', 'barrel'], 74, [24, 60], { from: 11080, y0: 2800, cols: ['#6f97b4', '#6fa8a4', '#8a86b8', '#5f9a90', '#a884ac'] }),
+      SEA.grow(['stag', 'tube', 'fan', 'brain', 'whip'], 130, [22, 46], { up: 0.12, from: 11000, y0: 420, y1: 2800 }),
+      { every: 150, up: 0.7, s: [100, 180], box: 1.5, y1: 330, from: 6300, stand: true, behind: true, paint(c, s, R) { QB.tree(Quill.raw(c), 0, 8, s, { leaf: R.pick(['#6d8a42', '#7f9648']), trunk: '#7a6048' }, R.int(1, 99), 'palm'); } },
+      { every: 40, up: 0.6, s: [18, 40], box: 1.7, y1: 330, stand: true, paint(c, s, R) { if (R() < 0.6) QB.fern(Quill.raw(c), 0, 3, s, { leaf: R.pick(['#66853c', '#7a9444', '#55763c']) }, R.int(1, 99)); else QB.bush(Quill.raw(c), 0, 4, s, { leaf: R.pick(['#6d8a42', '#5a7a3a']) }, R.int(1, 99)); } },
     ],
-  });
+  }), (x, y) => (y < 326 ? 'islet' : x < 3300 ? 'reef' : x < 5600 && y < 1180 ? 'kelp' : x > 11050 ? 'basin' : y > 2900 && Math.abs(x - 8750) < 760 ? 'hot' : 'trench'));
 };
+// where a weed at x has its foot: on the sea bed, or on the stack
+SUBD.foot = x => { let y = SUBD.land.y(x); if (x > 4984 && x < 5172) for (const e of SUBD.land.edge) if (e.ny < -0.3 && e.y > 500 && e.y < y && Math.abs(e.x - x) < 14) y = e.y; return y; };
 
 (() => {
   const LV = LEVELS.find(l => l.name === 'Submarine Duo');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(Math.ceil(SUBD.W / T), Math.ceil(SUBD.H / T), m => { m.put(19, 5, '1'); m.put(18, 5, '2'); }), {
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
     cam: { zoom: 1.24, min: 0.6, look: 110, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
       pilot: { title: 'Pilot', act: 'turbo', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer the sub', howTo: ['A turbo burst smashes through cracked walls.'] },
@@ -122,7 +122,7 @@ Object.assign(SUBD, {
       clams: [[1880, 0], [2600, 1.2], [3560, 0.4], [4250, 0.9]].map(([x, f]) => ({ x, y: L.y(x) - 4, f, open: 0, pearl: true, snapT: 0 })),
       plug: { kind: 'plug', x: 3158, y: 650, a: 0, strain: 0, need: 1.5, done: false, r: 62, vx: 0, vy: 0, gone: 0 },
       knots: [[3890, 660], [4400, 850], [5110, 500]].map(([x, y], i) => ({ kind: 'knot', x, y, strain: 0, need: 0.75, done: false, open: 0, i, pull: 0 })),
-      eels: [[4660, 772, -1.5], [4240, 992, -1.35], [5060, 742, 1.6], [7330, 0, -1.5], [8960, 0, 1.6]].map(([x, y, a], i) => { const q = S.cave(x); return { x, y: y || (a < 0 ? q.c + q.h + 6 : q.c - q.h + 4), a, out: 0, wait: 1 + i * 0.7, st: 'in', t: 0, hx: x, hy: y }; }),
+      eels: [[4660, 772, -1.5], [4240, 992, -1.35], [4980, 770, 3.1], [7330, 0, -1.5], [8960, 0, 1.6]].map(([x, y, a], i) => { const q = S.cave(x); return { x, y: y || (a < 0 ? q.c + q.h + 6 : q.c - q.h + 4), a, out: 0, wait: 1 + i * 0.7, st: 'in', t: 0, hx: x, hy: y }; }),
       walls: [wall(5835, 1140, 300, true), cw(7900), cw(9560)],
       anglers: [[6030, 1640, -1], [5680, 1960, 1], [6040, 2290, -1], [5680, 2650, 1], [6040, 2930, -1]].map(([x, y, f]) => ({ x, y, x0: x, y0: y, vx: 0, vy: 0, face: f, scare: 0, bite: 0, t: Math.random() * 5, lure: null })),
       things: [thing('barrel', 6900, 0), thing('puffer', 7420, 0), thing('barrel', 8260, 0), thing('puffer', 8700, 0), thing('barrel', 9180, 0), thing('puffer', 9760, 0), thing('barrel', 10130, 0)].map((o, i) => { const q = S.cave(o.x); o.y = o.kind === 'barrel' ? q.c + q.h - 40 : q.c + (i % 3 - 1) * 50; o.home = [o.x, o.y]; return o; }),
@@ -484,7 +484,7 @@ const SUBDraw = {
   },
   // a curtain of kelp, tied with a glowing knot
   curtain(k, st, t) {
-    const L = SUBD.land, e = k.open * k.open * (3 - 2 * k.open), hold = st.claw.hold === k ? k.strain : 0; for (let i = 0; i < 9; i++) { const u = i - 4, x = k.x + u * 13 * (1 - e) + Math.sign(u || (i & 1 ? 1 : -1)) * e * (110 + Math.abs(u) * 26), y1 = L.y(x) + 12, y0 = SUBD.sea + 12, P = []; for (let j = 0; j <= 16; j++) { const v = j / 16, y = y1 + (y0 - y1) * v, pinch = (1 - e) * Math.exp(-(((y - k.y) / 70) ** 2)); P.push([x + (k.x - x) * pinch * 0.86 - hold * 40 * Math.exp(-(((y - k.y) / 120) ** 2)) + Math.sin(t * 0.9 + i + v * 5) * 7 * (1 - pinch), y]); }
+    const L = SUBD.land, e = k.open * k.open * (3 - 2 * k.open), hold = st.claw.hold === k ? k.strain : 0; for (let i = 0; i < 9; i++) { const u = i - 4, x = k.x + u * 13 * (1 - e) + Math.sign(u || (i & 1 ? 1 : -1)) * e * (110 + Math.abs(u) * 26), y1 = SUBD.foot(x) + 12, y0 = SUBD.sea + 12, P = []; for (let j = 0; j <= 16; j++) { const v = j / 16, y = y1 + (y0 - y1) * v, pinch = (1 - e) * Math.exp(-(((y - k.y) / 70) ** 2)); P.push([x + (k.x - x) * pinch * 0.86 - hold * 40 * Math.exp(-(((y - k.y) / 120) ** 2)) + Math.sin(t * 0.9 + i + v * 5) * 7 * (1 - pinch), y]); }
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const pal = [['#174f3a', '#3f9a56', '#a8d862'], ['#1b5a44', '#57ad58', '#c4e27a'], ['#14463e', '#2f8a5c', '#8fce66']][i % 3]; ctx.strokeStyle = pal[0]; ctx.lineWidth = 9; ctx.beginPath(); P.forEach(p => ctx.lineTo(p[0], p[1])); ctx.stroke(); ctx.strokeStyle = pal[1]; ctx.lineWidth = 5.4; ctx.stroke(); ctx.fillStyle = pal[1]; ctx.beginPath(); P.forEach(([a, b], j) => { if (j < 1 || j > 15) return; const d = (j + i) & 1 ? 1 : -1, l = 30 + (i * 7 + j * 5) % 12; ctx.moveTo(a, b); ctx.quadraticCurveTo(a + d * l * 0.5, b - 15, a + d * l, b - 5 + Math.sin(t * 1.4 + j) * 4); ctx.quadraticCurveTo(a + d * l * 0.5, b + 6, a, b + 4); }); ctx.fill(); ctx.strokeStyle = pal[2]; ctx.lineWidth = 1.6; ctx.beginPath(); P.forEach(p => ctx.lineTo(p[0] + 1.4, p[1])); ctx.stroke(); }
     if (!k.done) { const x = k.x - hold * 40, y = k.y, g = ctx.createRadialGradient(x, y, 4, x, y, 60); g.addColorStop(0, 'rgba(240,255,170,0.7)'); g.addColorStop(1, 'rgba(220,255,140,0)'); ctx.fillStyle = g; ctx.fillRect(x - 60, y - 60, 120, 120); for (const [w, col] of [[17, '#3f5a1c'], [11, '#e8d85a'], [3.4, '#fffbd0']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(x - 11, y - 2, 12, 9, 0.5, 0, 6.3); ctx.moveTo(x + 23, y - 2); ctx.ellipse(x + 11, y - 2, 12, 9, -0.5, 0, 6.3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 24, y + 5); ctx.lineTo(x + 24, y + 5); ctx.stroke(); } if (st.claw.hold === k) HUD.meter(x, y - 44, 70, k.strain, '#ffd76a'); }
   },

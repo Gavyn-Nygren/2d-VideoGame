@@ -2116,7 +2116,7 @@ const LEVELS = [
   // carries Glimmer the lantern fish and flashes, Bo works the grabby claw, all the way. WRECK is the plan of the ship.
   // The map is only its size and the two starts.
   { name: 'Shipwreck Lights', world: 21, kind: 'team', mode: 'shipwreck', recordName: 'Shipwreck Lights 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['sea-wreck'],
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['sea-wreck'],
     cam: { zoom: 1.25, min: 0.5, look: 0, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
       lantern: { title: 'Lantern', act: 'flash', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim', howTo: ['Bo can only grab what your fish lights up.'] },
