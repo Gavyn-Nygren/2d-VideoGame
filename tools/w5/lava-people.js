@@ -98,10 +98,10 @@ const maxT = +opt('max', 900), trace = opt('trace', ''), humanIs = opt('human-is
       for (let i = 0; i < 480 && G.mode !== 'play'; i++) P.step(P.DT);
       P.CPU.filter = null; B.think = think0;
       const res = G.results[i], st = G.mst;
-      return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, towers: (st.partT || []).map(x => Math.round(x)), stuck, spots, flips, at, close: Math.round(close) };
+      return { done: !!res, time: res ? Math.round(res.time) : null, room: st.sec, ouches: st.ouches, hooked: st.hooked || 0, towers: (st.partT || []).map(x => Math.round(x)), stuck, spots, flips, at, close: Math.round(close) };
     }, { hum, hid, seed, maxT, trace: trace.split(',').map(Number) });
     const bugs = watch ? await watch.take(page) : []; if (watch) console.log(`${r.done && !bugs.length ? 'CLEAN' : 'BUG  '} 5-4 ${bugs.long} ${bugs.join(' | ')}`);
-    console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, part ' + (r.room + 1)}  ouches ${r.ouches}  parts ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s (${r.at})${errs.length ? '  ERR ' + errs[0] : ''}`);
+    console.log(`${hum.padEnd(5)} person=${['Pip', 'Bo'][hid]} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, part ' + (r.room + 1)}  ouches ${r.ouches}  hooked plates ${r.hooked}  parts ${r.towers.join('/')}  closest ${r.close}px  stuck ${r.stuck}  key flips ${r.flips}/s (${r.at})${errs.length ? '  ERR ' + errs[0] : ''}`);
     if (args.includes('--where') || trace) for (const q of r.spots) console.log('      ' + q);
   }
   await page.close();

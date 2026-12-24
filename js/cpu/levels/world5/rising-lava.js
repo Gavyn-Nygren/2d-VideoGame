@@ -225,7 +225,7 @@
       if (info.partnerCpu || lavaNear || (st.polite[b.ch] || 0) >= LV_K.politeMax) return false;
       if (!o.alive) return true; // (an ouch: wait to see where they pop back)
       // (standing on their hold plate: they hold my steps for me and can't come before I have pressed)
-      if (S.buttons.some(q => q.hold && q.down && q.owner === o.id && MODES.lava.standingOn(o, q.c, q.r))) return false;
+      if (S.buttons.some(q => q.hold && q.down && !q.hook && q.owner === o.id && MODES.lava.standingOn(o, q.c, q.r))) return false;
       const cells = S.groups[b.group].cells, low = Math.max(...cells.map(cl => cl.r));
       // (standing still up level with them, not under them: waiting for me. Not while they still climb up to that level
       //  or stand under the new steps: those make a low ceiling over the way up)
@@ -257,7 +257,7 @@
       return { c: b.c, r: b.r, kind: 'press' }; // (nowhere to wait on my side: just press it)
     }
     // 2. my hold plates the partner still needs
-    j = cat(S.buttons.filter(b => b.sec === S.sec && b.owner === k && b.hold && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
+    j = cat(S.buttons.filter(b => b.sec === S.sec && b.owner === k && b.hold && !b.hook && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
     if (j) return j;
     // 3. my star, then the door
     const D0 = S.secs[S.sec].seal, chained = D0 && D0.ride && !S.hatchOpen;
