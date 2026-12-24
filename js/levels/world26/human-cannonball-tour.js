@@ -552,7 +552,7 @@ Object.assign(MODES.cannonball, {
 });
 
 const HC_DEF = Object.assign({
-  name: 'Human Cannonball Tour', world: 25, kind: 'team', mode: 'cannonball', ownStep: true, big: true, recordName: 'Human Cannonball Tour 2',
+  name: 'Human Cannonball Tour', world: 25, kind: 'team', mode: 'cannonball', ownStep: true, big: true, recordName: 'Human Cannonball Tour 2', drawn: true,
   cam: { zoom: 1.05, min: 0.6, look: 0, pad: [190, 70], y: 0.5, leash: false }, theme: { terrain: 'w26verge', scene: 'w26gold', sun: 'rgba(255,240,200,0)' }, scenes: ['w26gold', 'w26camp', 'w26clouds', 'w26show'],
   act: { label: 'burst', labels: ['burst', 'heave'] },
   jobs: {

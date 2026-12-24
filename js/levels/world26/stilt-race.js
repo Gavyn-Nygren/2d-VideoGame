@@ -484,7 +484,7 @@ Object.assign(MODES.stiltrace, {
 });
 
 const SR_DEF = Object.assign({
-  name: 'Stilt Race', world: 25, kind: 'versus', mode: 'stiltrace', ownStep: true, big: true, tagLift: 26, recordName: 'Stilt Race 2',
+  name: 'Stilt Race', world: 25, kind: 'versus', mode: 'stiltrace', ownStep: true, big: true, tagLift: 26, recordName: 'Stilt Race 2', drawn: true,
   cam: { zoom: 1.05, min: 0.5, look: 0, pad: [190, 120], y: 0.5, leash: false }, theme: { terrain: 'w26verge', scene: 'w26parade', sun: 'rgba(255,240,200,0)' }, scenes: SR_STAGES.map(S => S.scene),
   match: { bestOf: 5, roundTime: SR.roundTime }, act: { label: 'whack' },
   legend: { pip: '<kbd>W</kbd> grow <kbd>S</kbd> shrink <kbd>A</kbd><kbd>D</kbd> lean', bo: '<kbd>↑</kbd> grow <kbd>↓</kbd> shrink <kbd>←</kbd><kbd>→</kbd> lean', pad: '▲ grows, ▼ shrinks, ◀ ▶ lean,' },

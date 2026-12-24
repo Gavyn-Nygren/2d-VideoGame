@@ -545,7 +545,7 @@ Object.assign(MODES.clowncar, {
 });
 
 const CC_DEF = Object.assign({
-  name: 'Clown Car Getaway', world: 25, kind: 'team', mode: 'clowncar', ownStep: true, big: true, recordName: 'Clown Car Getaway 2',
+  name: 'Clown Car Getaway', world: 25, kind: 'team', mode: 'clowncar', ownStep: true, big: true, recordName: 'Clown Car Getaway 2', drawn: true,
   cam: { zoom: 1.12, min: 0.6, look: 0, pad: [200, 110], y: 0.56, leash: false }, theme: { terrain: 'w26saw', scene: 'w26top', sun: 'rgba(255,240,200,0)' }, scenes: ['w26top', 'w26fair', 'w26town', 'w26roofs', 'w26night'],
   act: { label: 'honk', labels: ['honk', 'throw'] },
   jobs: {

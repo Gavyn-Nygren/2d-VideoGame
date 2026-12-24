@@ -30,7 +30,7 @@ const TZ_LAND = Land.make(300, 66, m => {
   m.wall(0, 28, 11, 16, 'C'); m.put(4, 43, '1'); m.put(6, 43, '2'); 
 });
 const TZ_DEF = Object.assign({
-  name: 'Trapeze Catch', world: 25, kind: 'team', mode: 'trapeze', big: true, passPartners: true, recordName: 'Trapeze Catch 2',
+  name: 'Trapeze Catch', world: 25, kind: 'team', mode: 'trapeze', big: true, passPartners: true, recordName: 'Trapeze Catch 2', drawn: true,
   cam: { zoom: 1.24, min: 0.6, look: 40, pad: [210, 165], y: 0.52, leash: false },
   theme: { terrain: 'w26saw', scene: 'w26top', sun: 'rgba(255, 244, 200, 0)' },
   act: { label: 'catch' },
