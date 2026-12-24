@@ -98,16 +98,14 @@ function gravCourse() {
   const LV = LEVELS.find(l => l.name === 'Gravity Flip Station');
   for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map']) delete LV[k];
   Object.assign(LV, Land.make(1090, GRAV.WH / 30, m => { m.put(6, 93, '1'); m.put(8, 93, '2'); }), {
-    big: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Gravity Flip Station 2', act: { label: 'flip' },
+    big: true, drawn: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Gravity Flip Station 2', act: { label: 'flip' },
     cam: { zoom: 1.34, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
-    theme: { scene: 'giant', terrain: 'metal', skyTop: '#07101c', skyBot: '#1c3a4a', sun: 'rgba(0,0,0,0)', look: { day: 0.82, dayCol: '#eaf2ff', sun: [700, 60], sunCol: '#fff0d8', sunOff: false, rays: 0, haze: 0, shadow: 0.28, soft: 0.12, rim: 0.5, bloom: 0.26, vignette: 0.42, shadowTint: '#0a1a30', lightTint: '#fff4e2', sat: 1.12, contrast: 1.08 } },
+    theme: { scene: 'giant', terrain: 'metal', skyTop: '#0c0f18', skyBot: '#26443f', sun: 'rgba(0,0,0,0)', look: { day: 0.86, dayCol: '#e9e8e2', sun: [700, 60], sunCol: '#fff0d8', sunOff: false, rays: 0, haze: 0, shadow: 0.24, soft: 0.15, rim: 0.45, bloom: 0.2, vignette: 0.36, shadowTint: '#17161f', lightTint: '#fff2de', sat: 1.02, contrast: 1.04 } },
     tip: 'You can’t flip yourself. Watch your friend and flip them over whatever comes. Hold down to call for a flip.',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> flip Bo’s gravity <kbd>S</kbd> ask for a flip', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> flip Pip’s gravity <kbd>↓</kbd> ask for a flip' },
     signs: [], switches: {},
   });
 })();
-
-PICKUP_ART.starbit = (c, t) => { c.save(); c.rotate(Math.sin(t * 1.6) * 0.3); for (const [r, q, col] of [[10.6, 0.5, '#5a3208'], [9, 0.5, '#ffb42e'], [6.2, 0.5, '#ffe27a']]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, k = i & 1 ? r * q : r; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); } c.closePath(); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-2.4, -2.6, 2.4, 1.3, -0.7, 0, 6.3); c.fill(); c.restore(); };
 
 Object.assign(Sfx.extra, {
   gvUp(p, id) { const f = id ? 260 : 330; this.tone(f, 0.22, 'triangle', 0.075, f * 2.6); this.tone(f * 2, 0.14, 'sine', 0.03, f * 4, 0.03); this.noise(0.12, { f: 1400, to: 3200, vol: 0.02 }); },
@@ -279,7 +277,7 @@ MODES.gravflip = {
     if (c.u < 1 && live.some(h => h.x > o.x0 + 120)) { if (!c.u) { Sfx.play('gvTram'); } c.u = Math.min(1, c.u + dt / 1.3); }
     if (c.u > 0.9) c.a += this.armW(st) * dt; const p = o.pairs[c.pair]; if (!p) return; // (a plate stays lit for a moment after you leave it)
     for (const q of p) { const h = H.find(k => this.onPlate(k, q)); if (h) { if (!(q.lat > 0)) { Sfx.play('gvPlate'); FX.glint(q.x, q.y - q.s * 8, '#a8f4ff'); } q.by = h.id; q.lat = 2.2; } else q.lat = Math.max(0, (q.lat || 0) - dt); q.dn = q.lat > 0; }
-    if (p[0].dn && p[1].dn && p[0].by !== p[1].by) { c.t += dt / 0.4; if (c.t >= 1) { c.t = 0; c.pair++; Sfx.play('gvVent'); fxShake(0.35); hitStop(0.06); Lumen.flash('#a8f0ff', 0.3); FX.ring(o.x, o.y, 230, '#8ff7e6', 8, 0.6); FX.smoke(o.x, o.y - 80, 14, 'rgba(230,240,255,0.7)', 18); FX.word(['Vent 1!', 'Vent 2!', 'Uh-oh.'][c.pair - 1], o.x, o.y - 120, '#a8f4ff', 34); if (c.pair >= 3) { st.melt = 0.001; Sfx.play('gvAlarm'); HUD.say('It is too late. Get out of here!', 2.6); } } } else c.t = Math.max(0, c.t - dt * 1.5);
+    if (p[0].dn && p[1].dn && p[0].by !== p[1].by) { c.t += dt / 0.4; if (c.t >= 1) { c.t = 0; c.pair++; Sfx.play('gvVent'); fxShake(0.35); hitStop(0.06); Lumen.flash('#a8f0ff', 0.3); FX.ring(o.x, o.y, 230, '#8ff7e6', 8, 0.6); FX.smoke(o.x, o.y - 80, 14, 'rgba(206,196,178,0.6)', 18); FX.word(['Vent 1!', 'Vent 2!', 'Uh-oh.'][c.pair - 1], o.x, o.y - 120, '#a8f4ff', 34); if (c.pair >= 3) { st.melt = 0.001; Sfx.play('gvAlarm'); HUD.say('It is too late. Get out of here!', 2.6); } } } else c.t = Math.max(0, c.t - dt * 1.5);
   },
   fireStep(st, dt, live) {
     const f = st.fire; if (!f || !f.on) return; const C = st.C, slow = Math.min(...live.map(h => h.x)), gap = slow - f.x; f.t += dt; const bay = slow > C.bay.x0 - 160;
