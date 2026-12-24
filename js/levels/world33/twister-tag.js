@@ -260,7 +260,7 @@
   defineOutfit('w33twist', { pip: [['pilotcap', { col: '#8a5a32', lens: '#ffe9a0', scarf: '#f6f0dc' }], ['belt', { col: '#5b3a24' }]], bo: [['swimcap', { col: '#7fd0b4' }], ['scarf', { col: '#fff4dc' }]] });
   STORMCHASE.defs.twistertag = {
     name: 'Twister Tag', recordName: 'Twister Tag 2', drawn: true, loadScene: 'w33farm', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true, outfit: 'w33twist',
-    big: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 120], leash: false, y: 0.5 },
+    big: true, noTiles: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 120], leash: false, y: 0.5 },
     match: { bestOf: 5, roundTime: TT.roundTime },
     act: { label: 'dash' }, tagLift: 10,
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin around', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> spin around', pad: 'stick spins around,' },

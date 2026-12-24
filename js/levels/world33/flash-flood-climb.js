@@ -275,7 +275,7 @@ MODES.floodclimb = {
   },
   trestle(st, dt) {
     const t = st.tr, ps = G.players, live = ps.filter(p => p.alive), L = G.level, r = FF.row(72); if (st.cp < 6 || st.cp > 7) return;
-    if (!t.on) { if (st.cp === 6 && live.length && live.every(p => p.x > 110 * T && this.hOf(p) > 70)) { t.on = true; t.x = 105 * T; Sfx.play('ffBreak'); Sfx.play('ffRumble'); fxShake(0.4); HUD.chapter('Run!', 'The trestle is going'); st.part = Math.max(st.part, 5); } return; }
+    if (!t.on) { if (st.cp === 6 && live.length && live.every(p => p.x > 110 * T && this.hOf(p) > 70)) { t.on = true; t.x = 105 * T; Sfx.play('ffBreak'); Sfx.play('ffRumble'); fxShake(0.4); HUD.chapter('Run!', 'The trestle is going', { y: 418 }); st.part = Math.max(st.part, 5); } return; }
     if (t.x > 150 * T) return; const tail = live.length ? Math.min(...live.map(p => p.x)) : t.x, was = Math.floor(t.x / T); t.x += clamp(130 + (tail - t.x - 150) * 0.7, 90, 300) * this.mercy(st) * dt; for (let c = was; c < Math.floor(t.x / T); c++) if (c >= FF.tr[0] && c <= FF.tr[1] && L.grid[r][c] === '%') { L.grid[r][c] = '.'; st.chunks.push({ kind: 'plank', x: (c + 0.5) * T, y: FF.y(72) + 6, vx: (hash(c, 3) % 60) - 30, vy: -40, a: 0, va: (hash(c, 5) % 7) - 3, t: 0, n: c }); if (c % 3 === 0) { Sfx.play('ffBreak'); fxShake(0.18); } const q = st.blocks.find(b => b.kind === 'cart' && b.hp > 0 && c >= b.x); if (q) { q.hp = 0; this.block(q, '.'); st.chunks.push({ kind: 'cart', x: q.x * T + 30, y: FF.y(72) - 26, vx: 20, vy: -60, a: 0, va: 1, t: 0, n: 0 }); } FX.dust((c + 0.5) * T, FF.y(72), 0, 4); }
   },
   // the dam goes: a crack runs along it behind them and every stretch it reaches slides away
@@ -287,8 +287,8 @@ MODES.floodclimb = {
   },
   heliStep(st, dt) {
     const h = st.heli, a = st.sw[0], b = st.sw[1]; if (st.part < 7) return; if (Math.floor(h.t * 9) !== Math.floor((h.t - dt) * 9) && Math.abs(G.players[0].x - h.x) < 700) Sfx.play('ffChop');
-    if (!st.win) { h.x = FF.heli.x * T + Math.sin(h.t * 0.9) * 10; h.y = FF.y(FF.heli.h) + Math.sin(h.t * 1.7) * 7; if (a && b && a.i === 9 && b.i === 9) { st.win = 0.01; Sfx.play('ffDam'); Sfx.play('roundWin'); fxShake(0.9); HUD.chapter('Up and away!'); } return; }
-    st.win += dt; const k = Math.min(1, st.win / 1.4); h.x += 70 * k * dt; h.y -= 86 * k * dt; if (st.win > 4.2 && !st.over) { st.over = true; levelClear(); }
+    if (!st.win) { h.x = FF.heli.x * T + Math.sin(h.t * 0.9) * 10; h.y = FF.y(FF.heli.h) + Math.sin(h.t * 1.7) * 7; if (a && b && a.i === 9 && b.i === 9) { st.win = 0.01; Sfx.play('ffDam'); Sfx.play('roundWin'); fxShake(0.9); HUD.chapter('Up and away!', '', { y: 452 }); HUD.line = null; } return; }
+    st.win += dt; const k = Math.min(1, st.win / 1.4); h.x -= 80 * k * dt; h.y -= 86 * k * dt; if (st.win > 4.2 && !st.over) { st.over = true; levelClear(); }
   },
   mood(st, dt) {
     const ps = G.players, W = st.W, pt = st.part; ps.forEach((p, k) => { p.pose = null; p.hands = null; const s = st.sw[k]; if (s) p.pose = 'hang'; else if (st.up[k]) p.pose = 'climb'; if (p.pose) p._poseT = undefined; const y = this.surf(st, p.x); p.mood = st.win ? 'happy' : st.fly || st.gey.on ? 'wow' : p.y + p.h > y - 130 || (W.mode === 'front' && p.x - W.front < 220) || pt === 5 || pt === 7 ? 'scared' : null; });

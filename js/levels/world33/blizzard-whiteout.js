@@ -250,7 +250,7 @@ MODES.whiteout = {
     // what it has thrown and what falls from the roof
     for (const b of y.balls) { b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 7; const hit = live.find(p => Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 30); if (hit || b.y > gy - 14 || b.x < 124 * T) { b.done = true; FX.shards(b.x, b.y, 14, ['#ffffff', '#cfe2f7'], 300); FX.dust(b.x, b.y, 0, 10, '#ffffff'); Sfx.play('stomp'); if (hit) this.bump(hit, b.vx < 0 ? -1 : 1, 330); } } y.balls = y.balls.filter(b => !b.done);
     for (const s of y.ices) { s.t += dt; if (s.t > 0.75) { s.v += 1500 * dt; s.y += s.v * dt; const hit = live.find(p => Math.abs(p.x + p.w / 2 - s.x) < 20 && Math.abs(p.y - s.y) < 34); if (hit || s.y > gy - 10) { s.done = true; FX.shards(s.x, Math.min(s.y, gy), 10, ['#dff3ff', '#8fcaf4', '#ffffff'], 280); Sfx.play('bzPick'); if (hit) this.bump(hit, hit.x < s.x ? -1 : 1, 230); } } else if (Math.random() < dt * 20) FX.dust(s.x, 28 * T + 6, 0, 1, '#ffffff'); } y.ices = y.ices.filter(s => !s.done);
-    if (y.mode === 'sleep') { y.head = Math.sin(G.time * 1.6) * 2; arm(0.15, -0.15); y.jaw = 0; if (live.some(p => p.x > 127 * T)) { y.mode = 'wake'; y.t = 0; Cam.show(138 * T, 27 * T, 24 * T, 15.6 * T, 1.9); Cam.lock({ x: 120.4 * T, y: 25.6 * T, w: 40.4 * T, h: 18.4 * T }); Sfx.play('bzRoar', 1.3); } return; }
+    if (y.mode === 'sleep') { y.head = Math.sin(G.time * 1.6) * 2; arm(0.15, -0.15); y.jaw = 0; if (live.some(p => p.x > 127 * T)) { y.mode = 'wake'; y.t = 0; Cam.show(125 * T, 25.6 * T, 35.8 * T, 18.4 * T, 1.9); Cam.lock({ x: 120.4 * T, y: 25.6 * T, w: 40.4 * T, h: 18.4 * T }); Sfx.play('bzRoar', 1.3); } return; }
     if (y.mode === 'wake') { look(-1); arm(y.t > 0.5 ? 2.5 : 0.3, y.t > 0.5 ? -2.5 : -0.3); y.jaw = y.t > 0.6 && y.t < 1.7 ? 1 : 0; if (y.t > 0.62 && !y.roared) { y.roared = true; Sfx.play('bzRoar'); fxShake(0.4); HUD.chapter('The Yeti’s Cave', 'Dazzle it, then break the ice pillars'); } if (y.t > 1.9) { y.mode = 'idle'; y.t = 0; } return; }
     // too close: a sweep of its arm
     if (!['dazzle', 'end', 'gone'].includes(y.mode)) { const c = live.find(p => p.x + p.w > y.x - (st.pill[1].hp > 0 ? 292 : 150)); y.close = c ? (y.close || 0) + dt : 0; if (y.close > 0.5) { y.close = -0.8; y.swat = 0.5; for (const p of live) if (p.x + p.w > y.x - 310) this.bump(p, -1, 470); fxShake(0.3); Sfx.play('whoosh'); Sfx.play('bzRoar', 1.5); FX.dust(y.x - 150, gy, -1, 14, '#ffffff'); } }
@@ -262,7 +262,7 @@ MODES.whiteout = {
     else if (y.mode === 'dazzle') { look(-0.2); y.head = Math.sin(G.time * 16) * 5; arm(2.62, -2.62, 14); y.jaw = 0.6; if (Math.random() < dt * 8) FX.sparks(y.x - 30, gy - 250, 2, '#ffc06a'); if (y.t > 4.2) { y.mode = 'shield'; y.t = 0; y.head = 0; } }
     else if (y.mode === 'shield') { look(-0.6); arm(2.35, -0.3, 8); y.jaw = 0.2; if (y.t > 1.9) { y.mode = 'idle'; y.t = 0.4; } }
     else if (y.mode === 'end') { // the roof comes in
-      arm(2.9, -2.9, 12); look(0); y.jaw = 1; y.lift = 0; if (y.t < 1.5) { if (Math.random() < dt * 26) { const x = (126 + Math.random() * 30) * T; FX.shards(x, 28 * T + 8, 3, ['#dff3ff', '#8fcaf4', '#ffffff'], 120); fxShake(0.12); } if (!y.show) { y.show = true; Cam.show(140 * T, 27 * T, 22 * T, 15.6 * T, 2.4); Sfx.play('bzRumble'); } }
+      arm(2.9, -2.9, 12); look(0); y.jaw = 1; y.lift = 0; if (y.t < 1.5) { if (Math.random() < dt * 26) { const x = (126 + Math.random() * 30) * T; FX.shards(x, 28 * T + 8, 3, ['#dff3ff', '#8fcaf4', '#ffffff'], 120); fxShake(0.12); } if (!y.show) { y.show = true; { const x = clamp(Math.min(...live.map(p => p.x)) / T - 3, 121, 139); Cam.show(x * T, 25.6 * T, (161 - x) * T, 18.4 * T, 2.4); } /* (the two of them stay in the picture) */ Sfx.play('bzRumble'); } }
       if (y.t > 1.5 && !y.buried) { y.buried = true; Sfx.play('bzBreak'); Sfx.play('bzRumble'); fxShake(0.7); Lumen.flash('#e8f4ff', 0.5); for (let i = 0; i < 9; i++) FX.shards(y.x - 110 + i * 28, 33 * T, 12, ['#dff3ff', '#8fcaf4', '#ffffff'], 520); FX.dust(y.x, gy, 0, 40, '#ffffff'); const q = st.ice.find(z => z.kind === 'roof'); q.hp = 0; this.block(q, '.'); FX.word('CRRRASH!', y.x, 33 * T, '#ffffff', 40); }
       if (y.t > 2.7 && !y.woke) { y.woke = true; Sfx.play('bzRoar', 0.8); fxShake(0.5); HUD.chapter('Avalanche!', 'Get on the sled'); Cam.lock(null); st.av.on = true; st.av.x = 116 * T; st.av.t = 0; }
       if (y.t > 3.4) y.mode = 'gone'; }
@@ -383,7 +383,7 @@ MODES.whiteout = {
     }
     st.flares = st.flares.filter(f => f.t > 0);
   },
-  onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) st.blown = (st.blown || 0) + 1; for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
+  onKill(p) { const st = G.mst, L = G.level; if (st.part === 6 && p.y > (BZ.gy + 1) * T) { st.blown = (st.blown || 0) + 1; st.pit = st.pit || [0, 0]; st.pit[p.id]++; } for (const h of st.holes) L.grid[42][h.c] = '%'; st.holes = []; st.whale.mode = 'swim'; st.whale.t = -1.4; },
 };
 
 /* ---------- what the picture tells them ---------- */
@@ -405,6 +405,7 @@ Object.assign(MODES.whiteout, {
     if (st.av.on && !q.done) ps.forEach((p, k) => { if (!(st.aboard && st.aboard[k])) HUD.point(BZ.sledX, 40.4 * T, { id: k }); });
     if (st.part === 6) {
       if (st.gustT < 0.8 && !st.lit) ps.forEach((p, k) => { if (p.alive && p.x > (S + 5) * T && p.x < (S + 27) * T && p.y > (G0 - 5) * T) HUD.prompt(k, 'down', 'Duck!'); });
+      if (st.gustT > 0.8 && st.pit) ps.forEach((p, k) => { if (st.pit[k] && p.alive && p.grounded) for (const c of [S + 11, S + 19]) if (c * T - p.x - p.w < 84 && c * T - p.x > 6) HUD.prompt(k, 'jump', 'Jump over!'); }); // (for whoever has been down there)
       const l = st.lamps.find(z => !z.on && near(pip, z.x, z.y, 400) && z.x > S * T); if (l && st.gustT > 0.8) HUD.prompt(0, 'act', 'Light the lamp');
       if (!st.gear && pip.x > (S + 26) * T && !st.ice.find(z => z.x === S + 28).hp) HUD.prompt(0, 'act', 'Thaw the winch');
       if (st.gear && !st.lit) ps.forEach((p, k) => { if (!st.plat.on[k] && p.alive && p.y > (G0 - 6) * T && p.x > (S + 24) * T) HUD.point((S + 32.5) * T, G0 * T - 20, { id: k }); });

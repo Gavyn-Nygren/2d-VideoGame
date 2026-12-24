@@ -132,7 +132,7 @@ MODES.tornadorun = {
     }
     if (!b.on) {
       b.air += dt; b.vy += AL.G * dt; const y0 = b.y; b.y += b.vy * dt; void y0;
-      const hole = g && b.x < g[1] - 62 && b.x > g[0] + 10; if (!hole && b.vy > 0 && b.y >= r && b.y < r + (g ? 60 : 150)) { const k = clamp(b.vy / 760, 0.4, 1.6); b.y = r; b.on = true; b.hopped = false; b.sv = 10 * k; b.air = 0; b.twirl = 0; Sfx.play('trLand', k); FX.dust(b.x - 90, r, -1, 7); FX.dust(b.x + 80, r, 1, 7); Cam.kick(0, 7 * k); if (k > 1.1) fxShake(0.3); }
+      const hole = g && b.x < g[1] - 62 && b.x > g[0] + 10; if (!hole && b.vy > 0 && b.y >= r && b.y < r + (g ? 60 : 150)) { const k = clamp(b.vy / 760, 0.4, 1.6); b.y = r; b.on = true; st.drop = false; b.hopped = false; b.sv = 10 * k; b.air = 0; b.twirl = 0; Sfx.play('trLand', k); FX.dust(b.x - 90, r, -1, 7); FX.dust(b.x + 80, r, 1, 7); Cam.kick(0, 7 * k); if (k > 1.1) fxShake(0.3); }
       else if (b.y > r + 60) { // (its nose against the far bank: down between the two sides)
         const q = g || AL.gap(b.x - 120) || AL.gap(b.x + 60); if (q) { const m = (q[0] + q[1]) / 2 + 14; if (!b.hit) { b.hit = 1; Sfx.play('stormThud'); Cam.kick(8, 0); FX.dust(q[1], b.y - 40, -1, 8); } b.vx *= Math.exp(-dt * 9); b.x += (Math.min(b.x, m) - b.x) * Math.min(1, dt * 14); }
         if (b.y > r + 170 && !st.lost) { FX.splash ? GALE.splash(b.x, r + 118, 1.6) : 0; this.lose(st, true); }
@@ -149,9 +149,10 @@ MODES.tornadorun = {
     if (L.t > 1.05) this.restart(st, st.cp);
   },
   restart(st, i) {
-    const b = st.b, x = AL.cps[i]; Object.assign(b, { x, y: AL.road(x) - 330, vx: 380, vy: 320, on: false, rot: -0.1, rv: 0, turbo: 0, cd: 0, twirl: 0, air: 1, want: 0, hopped: true }); Object.assign(st.o, { stun: 0, sw: 0, on: true, vy: 0, run: 0 }); b.hit = 0; st.o.y = this.deckY(st); st.gap = 390; st.tx = x - 390; st.lost = null; st.air = []; st.veil = 1;
+    const b = st.b, x = AL.cps[i]; Object.assign(b, { x, y: AL.road(x) - 330, vx: 380, vy: 320, on: false, rot: -0.1, rv: 0, turbo: 0, cd: 0, twirl: 0, air: 1, want: 0, hopped: true }); Object.assign(st.o, { stun: 0, sw: 0, on: true, vy: 0, run: 0 }); b.hit = 0; st.o.y = this.deckY(st); st.gap = 390; st.tx = x - 390; st.lost = null; st.air = []; st.veil = 1; st.drop = false;
     for (const e of st.ev) if (e.x > x - 60) { e.done = false; e.v = null; e.fall = 0; e.thrown = false; e.sure = false; } for (const q of st.land) if (q.x > x - 300) q.rip = 0; if (st.train && x < 20800) st.train = null;
-    Cam.cx = x + 120; Cam.cy = AL.road(x) - 150; Cam.lx = 200; Cam.place(); G.players.forEach((p, k) => { Cam.foot[k] = AL.road(x); });
+    // (out of the storm's eye: its box and its nearness are let go first, or the first pictures of the road show another place)
+    Cam.lock(null); if (Cam.cfg.zoom > 0.98) Cam.cfg.zoom = Cam.cfg.min = Cam._z = 0.85; Cam.cx = x + 120; Cam.cy = AL.road(x) - 150; Cam.lx = 200; Cam.place(); G.players.forEach((p, k) => { Cam.foot[k] = AL.road(x); });
   },
 
   // ---------- Bo, on the roof
@@ -159,7 +160,7 @@ MODES.tornadorun = {
     const o = st.o, b = st.b, p = G.players[1], inp = o.stun > 0 || st.lost ? {} : p.input, float = st.sky ? 0.32 : 1; if (o.stun > 0) o.stun -= dt; if (o.sw > 0) o.sw -= dt; if (o.cd > 0) o.cd -= dt;
     const v = ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 205; o.run += (v - o.run) * Math.min(1, dt * (o.stun > 0 ? 3 : 16)); if (v) p.face = Math.sign(v); o.rx = clamp(o.rx + o.run * dt, -128, 14); const was = o.deck === undefined ? this.deckY(st) : o.deck, dy = this.deckY(st), dv = clamp((dy - was) / dt, -1200, 1200); o.deck = dy;
     if (p.pendingJump) { p.pendingJump = false; o.want = 0.12; } if (o.want > 0) { o.want -= dt; if (o.on && o.stun <= 0) { o.on = false; o.vy = st.sky ? dv * 0.6 - 190 : Math.min(dv, 0) * 0.75 - 620; o.want = 0; Sfx.play('jump', 1); } }
-    if (o.on) { o.y = dy; o.vy = dv; } else { if (o.vy < -200 && !inp.jump && o.stun <= 0 && !st.sky) o.vy += 1500 * dt; o.vy += 1700 * float * dt; o.y += o.vy * dt; if (o.y >= dy && o.vy >= dv - 60) { o.y = dy; if (!o.on) Sfx.play('land'); o.on = true; } }
+    if (o.on) { o.y = dy; o.vy = dv; } else { if (o.vy < -200 && !inp.jump && o.stun <= 0 && !st.sky) o.vy += 1500 * dt; o.vy += 1700 * float * dt; o.y += o.vy * dt; if (st.sky && o.y < AL.eye.y - 96) { if (o.vy < 0) o.vy -= o.vy * Math.min(1, dt * 10); if (o.y < AL.eye.y - 142) { o.y = AL.eye.y - 142; o.vy = Math.max(0, o.vy); } } /* (he stays in the picture, sign and all) */ if (o.y >= dy && o.vy >= dv - 60) { o.y = dy; if (!o.on) Sfx.play('land'); o.on = true; } }
     if (p.pendingAct) { p.pendingAct = false; if (o.cd <= 0 && o.stun <= 0) { o.sw = 0.24; o.cd = 0.36; Sfx.play('trSwing'); } }
   },
   // throw something at the roof
@@ -244,10 +245,10 @@ MODES.tornadorun = {
   },
   above(st) { const E = AL.eye, b = st.b; st.flow = 'sky'; st.flowT = 0; st.sky = { t: 0, so: [] }; st.eye = null; Object.assign(b, { x: E.x - 150, y: E.y + 400, vx: 60, vy: 0, rot: -0.35, twirl: 0, turbo: 0.6, cd: 0 }); for (let i = 0; i < 12; i++) { const a = Math.PI * (0.06 + 0.88 * i / 11), q = { x: E.x - Math.cos(a) * 245 + 20, y: E.y + 118 - Math.sin(a) * 260, by: 0, sky: true }; st.sky.so.push(q); } st.so.push(...st.sky.so); st.o.y = this.deckY(st); st.o.deck = undefined; Cam.cx = E.x; Cam.cy = E.y; Cam.place(); Sfx.play('trOut'); },
   aloft(st, dt) {
-    const b = st.b, E = AL.eye, s = st.sky, p = G.players[0], inp = p.input; s.t += dt; const u = s.t, y0 = b.y, x0 = b.x; b.y = E.y + 400 - 420 * u + 97 * u * u; b.x = clamp(b.x + (62 + ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 130) * dt, E.x - 300, E.x + 300); b.vx = (b.x - x0) / dt; b.vy = (b.y - y0) / dt; b.rot += (clamp(b.vy / 1500, -0.3, 0.42) - b.rot) * Math.min(1, dt * 3); b.spin += dt * 3; if (b.turbo > 0) b.turbo -= dt; G.players.forEach(q => { q.pendingAct = false; }); p.pendingJump = false;
+    const b = st.b, E = AL.eye, s = st.sky, p = G.players[0], inp = p.input; s.t += dt; const u = s.t, y0 = b.y, x0 = b.x; b.y = E.y + 430 - 420 * u + 97 * u * u; b.x = clamp(b.x + (62 + ((inp.right ? 1 : 0) - (inp.left ? 1 : 0)) * 130) * dt, E.x - 300, E.x + 300); b.vx = (b.x - x0) / dt; b.vy = (b.y - y0) / dt; b.rot += (clamp(b.vy / 1500, -0.3, 0.42) - b.rot) * Math.min(1, dt * 3); b.spin += dt * 3; if (b.turbo > 0) b.turbo -= dt; G.players.forEach(q => { q.pendingAct = false; }); p.pendingJump = false;
     const [hx, hy] = this.boAt(st); for (const q of s.so) if (!q.by && ((Math.abs(q.x - b.x) < 150 && q.y > b.y - 140 && q.y < b.y + 20) || Math.hypot(q.x - hx, q.y - hy) < 46)) this.pop(st, q);
     st.veil = u > 4 ? clamp((u - 4) / 0.5, 0, 1) : clamp(1 - u / 0.4, 0, 1);
-    if (u > 4.6) { st.flow = 'road'; st.sky = null; for (const q of s.so) if (!q.by) q.by = 2; st.cp = AL.cps.indexOf(40300); this.restart(st, st.cp); b.y = AL.road(b.x) - 620; b.vy = 260; st.gap = 400; st.tries = 0; HUD.chapter('Home!', 'It is raining everything'); Sfx.play('trHonk'); }
+    if (u > 4.6) { st.flow = 'road'; st.sky = null; for (const q of s.so) if (!q.by) q.by = 2; st.cp = AL.cps.indexOf(40300); this.restart(st, st.cp); b.y = AL.road(b.x) - 620; b.vy = 260; st.drop = true; st.gap = 400; st.tries = 0; HUD.chapter('Home!', 'It is raining everything'); Sfx.play('trHonk'); }
   },
 
   // ---------- the tick
@@ -268,9 +269,9 @@ MODES.tornadorun = {
   idle(dt) { const st = G.mst; if (st.b) this.seat(st, dt); },
   // chapters, light, the camera
   events(st) {
-    const x = st.b.x, k = st.flow === 'road' || st.flow === 'up' ? AL.part(x) : -1; if (k >= 0 && k !== st.part) { st.part = k; const N = [['Tornado Alley', 'Keep ahead of it!'], ['Into the corn', 'The road is gone'], ['The long trestle', 'Mind the holes'], ['Main Street', 'Nobody is home'], null][k]; if (N) HUD.chapter(...N); }
+    const x = st.b.x, k = st.flow === 'road' || st.flow === 'up' ? AL.part(x) : -1; if (k >= 0 && k !== st.part) { st.part = k; const N = [['Tornado Alley', 'Keep ahead of it!'], ['Into the corn', 'The road is gone'], ['The long trestle', 'Mind the holes'], ['Main Street', 'Look out above'], null][k]; if (N) HUD.chapter(...N); }
     const L = st.flow === 'eye' ? 'eye' : st.flow === 'sky' ? 'above' : AL.PARTS[Math.max(0, k)][1]; if (st.look !== L) { st.look = L; Lumen.look(ALLEY.LOOK[L].light); }
-    const f = Cam.cfg; f.leash = false; if (st.flow === 'eye' || st.flow === 'sky') { const E = AL.eye; f.zoom = f.min = 1; Cam.lock({ x: E.x - W / 2, y: E.y - H / 2, w: W, h: H }); } else { Cam.lock(null); const z = st.b.x > 48200 ? 0.98 : st.wide > 0 ? 0.62 : 0.85; f.zoom += (z - f.zoom) * 0.02; f.min = f.zoom; f.look = st.b.x > 48200 ? 30 : 142; Cam.lead = st.b.x > 48500 ? { x: Math.min(49430, st.b.x + 700), y: AL.R - 60 } : null; f.y = 0.66; }
+    const f = Cam.cfg; f.leash = false; if (st.flow === 'eye' || st.flow === 'sky') { const E = AL.eye; f.zoom = f.min = 1; Cam.lock({ x: E.x - W / 2, y: E.y - H / 2, w: W, h: H }); } else { Cam.lock(null); const z = st.b.x > 48200 ? 0.98 : st.wide > 0 ? 0.62 : 0.85; f.zoom += (z - f.zoom) * 0.02; f.min = f.zoom; f.look = st.b.x > 48200 ? 30 : 142; Cam.lead = st.drop ? { x: st.b.x + 60, y: AL.road(st.b.x) } : st.b.x > 48500 ? { x: Math.min(49430, st.b.x + 700), y: AL.R - 60 } : null; f.y = 0.66; }
   },
   // the engine's two heroes sit where the drawing puts them (the camera, the HUD and the arrows go by them)
   seat(st) {
@@ -301,7 +302,7 @@ Object.assign(MODES.tornadorun, {
   pictures() {
     const st = G.mst, air = new Set(['plank', 'tin', 'tyre', 'hen', 'crate', 'chair', 'sheep', 'mailbox', 'pumpkin', 'duck', 'bike', 'fence', 'car0', 'car1', 'rowboat', 'cow', 'boxcar0', 'boxcar1', 'boxcar2', 'bath', 'house', 'hay', 'tree']), add = (k, v) => { if (TAG.K[k] && k !== 'corn') air.add(k + (v || 0) % (TAG.K[k].v || 1)); };
     for (const q of st.land) add(q.k, q.v); for (const e of st.ev) add(e.k, 0); for (const q of air) { const [, k, v] = /^([a-z]+)(\d*)$/.exec(q); for (const up of [true, false]) TAG.sprite(k, +v || 0, up); }
-    ALLEY.ready(); ALLEY.track(); for (const n of ['farm', 'corn', 'rail', 'main']) ALLEY.lid(n); TAG.sprite('engine'); FUNNEL.ready('storm', true); FUNNEL.ready('bo'); GALE.folk.all(); for (let i = 0; i < 8; i++) GALE.scrap(i);
+    ALLEY.ready(); ALLEY.track(); for (const n of ['farm', 'corn', 'rail', 'main', 'home']) ALLEY.lid(n); TAG.sprite('engine'); FUNNEL.ready('storm', true); FUNNEL.ready('bo'); GALE.folk.all(); for (let i = 0; i < 8; i++) GALE.scrap(i);
     const dust = Object.values(this.TOR).map(o => o.dust).concat('rgba(230,214,190,0.85)', '#d9dcd8', '#e2c4bc'); for (const c of dust) for (let i = 0; i < 5; i++) GALE.puff(i, GALE.dust(c)); GALE.softs(dust.concat('rgba(255,220,180,0.8)', 'rgba(183,185,178,0.75)', 'rgba(110,100,112,0.65)', 'rgba(70,62,78,0.7)')); ALLEY.eye(0, 1, 0);
     GALE.scout(this, ['w33corn', 'w33rail', 'w33main', 'w33home', 'w33above'], see => see({ b: Object.assign({}, st.b, { x: 48900 }) }, 49240, AL.land(49240) - 160));
   },
@@ -346,7 +347,7 @@ Object.assign(MODES.tornadorun, {
     for (const [a, b, kind] of AL.IN) if (kind !== 'barn' && x > a - 700 && x < b + 100 && V.x < b + 30 && V.x + V.w > a) { ctx.beginPath(); ctx.rect(V.x - 50, V.y - 50, Math.max(0, a - V.x + 40), V.h + 100); ctx.rect(b, V.y - 50, Math.max(0, V.x + V.w + 50 - b), V.h + 100); ctx.clip(); }
     const k = d ? clamp(1 - d / 3.6, 0, 1) : 1, grow = st.part === 0 && st.b.x < 2000 ? clamp((st.t - 0.4) / 2.2, 0, 1) : 1, foot = o.foot * (0.3 + 0.7 * k) * (0.25 + 0.75 * grow), top = o.top * (0.35 + 0.65 * k), lift = grow < 1 ? (1 - grow) * (1 - grow) * this.H * 0.9 : d ? (1 - k) * 260 : 0, F = Object.assign({}, o, { foot, top, snake: d ? 60 + d * 20 : 22, spin: 1.35, wide: true });
     // the lid of cloud it hangs from
-    if (V.y < y - this.H + 260) { const sp = ALLEY.lid(name === 'home' ? 'corn' : name), cx = x + o.lean, cy = y - this.H; for (const [e, m, dx] of [[-1, 0.92, 60], [1, 1, 0]]) { ctx.globalAlpha = k * (e < 0 ? 0.85 : 1); GALE.put(sp, cx + dx * Math.sin(t * 0.7) + 14 * Math.sin(t * 0.9 * e), cy + 8 - (e < 0 ? 46 : 0), m, 0, e * m * (1 + 0.03 * Math.sin(t * 1.3))); } ctx.globalAlpha = 1; }
+    if (V.y < y - this.H + 260) { const sp = ALLEY.lid(name), cx = x + o.lean, cy = y - this.H; for (const [e, m, dx] of [[-1, 0.92, 60], [1, 1, 0]]) { ctx.globalAlpha = k * (e < 0 ? 0.85 : 1); GALE.put(sp, cx + dx * Math.sin(t * 0.7) + 14 * Math.sin(t * 0.9 * e), cy + 8 - (e < 0 ? 46 : 0), m, 0, e * m * (1 + 0.03 * Math.sin(t * 1.3))); } ctx.globalAlpha = 1; }
     for (const q of st.land) if (q.rip) { const p = this.orbit(st, q, q.rip); if (p.a > 0 && !p.front) this.thing(q, p); }
     ctx.save(); if (lift) { ctx.beginPath(); ctx.rect(V.x - 60, V.y - 60, V.w + 120, y - lift - V.y + 60); ctx.clip(); } ctx.globalAlpha = k; FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 1.7 })); FUNNEL.draw(x, y, this.H, t, F); FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 2, front: true })); ctx.restore();
     if (grow > 0.7 && k > 0.2) { ctx.globalAlpha = k; FUNNEL.skirt(x, y + 14, foot * 1.5, t, { col: o.dust, n: 15, k: 1.5 }); }
@@ -410,7 +411,7 @@ Object.assign(MODES.tornadorun, {
   },
   // Twister Diner, where the road ends
   finish(st, t) {
-    const x = 49240, y = AL.land(x) - 6; ALLEY.put('diner', x + 300, y - 6); Lumen.lamp(x + 300, y - 180, 260, '#ffd890', 0.6); for (const [k, d, v] of [['pickup', -470, 0], ['car', -350, 1]]) TAG.draw(k, x + d, y + 2, { s: 0.9, v }); for (let i = 0; i < 11; i++) GALE.folk(i, x - 60 + i * 42 + (i % 2) * 12, y + 6 + (i % 3) * 3, t); ALLEY.put('welcome', x - 6, y);
+    const x = 49240, y = AL.land(x) - 6; ALLEY.put('diner', x + 300, y - 6); Lumen.lamp(x + 300, y - 180, 260, '#ffd890', 0.6); for (const [k, d, v] of [['pickup', -470, 0], ['car', -350, 1]]) TAG.draw(k, x + d, AL.land(x + d) - 19, { s: 0.8, v }); /* (parked on the grass beyond the road: the bus has to get past) */ for (let i = 0; i < 11; i++) GALE.folk(i, x - 60 + i * 42 + (i % 2) * 12, y + 6 + (i % 3) * 3, t); ALLEY.put('welcome', x - 6, y);
   },
   drawEye(st, t) {
     const y = st.eye, E = AL.eye, wreck = front => { for (const w of [...y.w].sort((a, b) => a.z - b.z)) { if (w.z > 0.35 !== front || w.x === undefined) continue; const s = (0.42 + (w.z + 1) * 0.42) * (w.k === 'cow' ? 1.5 : 1.12); TAG.draw(w.k, w.x, w.Y + 10, { s, rot: Math.sin(w.r) * 0.5 + w.r * 0.25, a: w.z < 0 ? 0.6 + 0.4 * (w.z + 1) : 1 }); } };
@@ -452,7 +453,7 @@ Object.assign(MODES.tornadorun, {
   hud() {
     const st = G.mst, b = st.b; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); PICKUP_ART.sonde(c, 0); c.restore(); }, st.got, this.total()); HUD.count(1, c => { c.save(); c.translate(0, 9); c.scale(0.9, 0.9); ALLEY.icon(c, 'h-pig'); c.restore(); }, st.saved.length, 9); if (G.mode !== 'play' || st.win || st.lost) return;
     const pip = [this.at(st, 57, -46)[0], this.at(st, 57, -112)[1]], P = (id, w, s) => HUD.prompt(id, w, s, id ? {} : { at: pip }), slow = st.tries > 1;
-    if (st.flow === 'eye') { const y = st.eye; if (y.n >= 6 && !y.out && y.lit[5].t > 0.8) P(0, 'act', 'Turbo!'); else if (st.flowT < 6) P(0, ['left', 'right', 'up', 'down'], 'Steer'); if (y.orb && y.orb.t > 0.5 && y.n < 3) P(1, 'act', 'Bat it!'); return; } if (st.flow !== 'road') return;
+    if (st.flow === 'eye') { const y = st.eye; if (y.n >= 6 && !y.out && y.lit[5].t > 0.8) P(0, 'act', 'Turbo!'); else if (st.flowT < 6) HUD.prompt(0, ['left', 'right', 'up', 'down'], 'Steer', { at: this.at(st, 128, -62) }); /* (over the bonnet: over the cab it lay on Bo) */ if (y.orb && y.orb.t > 0.5 && y.n < 3) P(1, 'act', 'Bat it!'); return; } if (st.flow !== 'road') return;
     const next = (k, d) => st.ev.find(e => e.t === k && !e.done && e.x > b.x + 40 && e.x - b.x < d), seen = k => (st.told['n' + k] || 0) < 2 || slow, o = next('o', 360), g = next('g', 520), s = next('s', 420), gp = AL.gaps.find(q => q[0] > b.x && q[0] - b.x < 300 && !(q[0] === 26704 || q[0] === 47304)), pile = next('p', 700);
     if (g && b.cd <= 0 && b.turbo <= 0) P(0, 'act', 'Turbo!'); else if ((o || gp) && b.on && (b.x < 13000 || slow)) P(0, 'jump', gp ? 'Hop over!' : 'Hop'); else if (b.x > 46750 && b.x < 47250 && b.turbo <= 0) P(0, 'act', 'Turbo!');
     const q = st.air.find(a => !a.bat); if (q && q.kind === 'pet') { if (st.saved.length < 3) { const [x, y] = this.at(st, q.rx, -AL.roof - 56); HUD.point(x, y, { id: 1, text: 'Catch!' }); } } else if (q && q.t / q.T > 0.62 && (b.x < 9000 || slow || pile)) P(1, 'act', pile ? 'Hit the logs!' : 'Swing!'); else if (s && (b.x < 17500 || slow)) P(1, 'jump', 'Jump!'); void seen;
