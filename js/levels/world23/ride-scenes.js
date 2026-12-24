@@ -5,7 +5,7 @@
 'use strict';
 
 (() => {
-  const X = FARMbg, F = FARM, D = DrawnKit, sky = (stops, o) => (c, w, h) => D.pure(() => { const q = typeof o === 'function' ? o(w, h) : o; QB.sky(c, w, h, stops, q); if (q.moon) { c.save(); c.translate(q.moon[0], q.moon[1]); F.moon(c, q.moon[2] * 1.03); c.restore(); } })();
+  const X = FARMbg, F = FARM, D = DrawnKit, sky = X.sky;
   // telegraph poles along f, with their wires
   const poles = (c, w, f, s, col, n) => { for (let i = 0; i <= n; i++) { const x = i / n * w, y = f(x % w) + 6; QB.beam(c, x, y, x, y - s, s * 0.05, col, 5); QB.beam(c, x - s * 0.17, y - s * 0.9, x + s * 0.17, y - s * 0.9, s * 0.04, col, 6); for (const d of [-0.14, 0.14]) { const x1 = (i + 1) / n * w, q = []; for (let k = 0; k <= 8; k++) { const u = k / 8; q.push(x + (x1 - x) * u + d * s, (y - s * 0.92) * (1 - u) + (f(x1 % w) + 6 - s * 0.92) * u + Math.sin(u * 3.1416) * s * 0.14); } Quill.line(c, q, 1.1, '#262a30', { smooth: true, a: 0, b: 0, wob: 0 }); } } };
 
