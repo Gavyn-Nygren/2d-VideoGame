@@ -37,7 +37,8 @@
   function flats(st, p, o, M) {
     const x = N(p), W0 = M.wave, R = TIDE.rocks, wait = x > N(o) + 9; // (not without the other: wait behind a rock till they come)
     if (wait && cpuFor(st, 'alone', true, DT) > 2) cpuSay(p, N(o) < 60 ? 'Over here!' : 'Come on, I’ll wait!', 7); if (!wait) st._for_alone = 0; if (wait && x > 57 && x < 65.4 && feet(p) < 21 * T) return mv(st, p, x < 60 ? 59 : 64.6, 8);
-    if (x < 63.2 && feet(p) > (x > 60 ? 11.2 : 15) * T && [61, 62].some(c => tile(c, 19) === '%' || tile(c, 18) === '%')) return p.id ? mv(st, p, 59, 8) : { right: true, act: true }; // (also from on top of the sand in the cleft) if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) { if (N(o) < 84 && (W0.x !== null ? W0.x < o.x : W0.next > 3)) cpuSay(p, 'It’s calm: run!', 5); return mv(st, p, p.id ? 98 : 96); }
+    if (x < 63.2 && feet(p) > (x > 60 ? 11.2 : 15) * T && [61, 62].some(c => tile(c, 19) === '%' || tile(c, 18) === '%')) return p.id ? mv(st, p, 59, 8) : { right: true, act: true }; // (also from on top of the sand in the cleft)
+    if (x < 60) return crab(st, p, mv(st, p, 64.4)); if (x > 92) { if (N(o) < 84 && (W0.x !== null ? W0.x < o.x : W0.next > 3)) cpuSay(p, 'It’s calm: run!', 5); return mv(st, p, p.id ? 98 : 96); }
     const calm = W0.x !== null ? W0.x < p.x - 30 : (W0.next === undefined || W0.next > 2.1), next = R.find(r => r - 0.8 > x + 0.3), here = R.find(r => x > r - 2.2 && x < r);
     if (p.pendingAct) return {}; if (calm && !(wait && here)) return crab(st, p, mv(st, p, next ? next - 0.9 : 96)); if (here) return mv(st, p, here - 0.9, 8); if (R.some(r => x > r - 0.4 && x < r + 2.4 && feet(p) < 17.4 * T)) return {};
     const back = R.filter(r => r < x).pop(), t = W0.x !== null ? (W0.x - p.x) / 430 : Math.max(0, W0.next) + (92 * T - p.x) / 430; if (next && (next - x) * T / 200 < t) return mv(st, p, next - 0.9, 8); if (back) return mv(st, p, back + 1, 8); return mv(st, p, next ? next - 0.9 : 94);

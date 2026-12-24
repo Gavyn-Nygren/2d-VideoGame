@@ -131,6 +131,11 @@ MODES.tidedig = {
         g[y][x] = '.'; g[y + 1][x] = '%'; st.drop[x + ',' + (y + 1)] = G.time; if (g[y + 2] && g[y + 2][x] !== '.') { FX.dust((x + 0.5) * T, (y + 2) * T - 3, 0, 2, 'rgba(226,200,150,0.7)'); if (!(st.thudT > G.time)) { st.thudT = G.time + 0.12; Sfx.play('tpDig', 0.6); } }
       }
     }
+    // Bo can't dig. If the sand in the cleft lies so low that nobody can climb out and Bo has dropped in, or if Bo stands before it
+    // and Pip went over the top, it runs out at its foot by itself
+    const [a, b, y0, y1] = TIDE.arch, [pip, bo] = G.players, N = p => (p.x + p.w / 2) / T, x = N(bo), feet = (bo.y + bo.h) / T, left = [a, b].filter(c => g[y1][c] === '%'); let top = y1; for (const c of left) while (top > y0 && g[top - 1][c] === '%') top--;
+    const shut = left.length && bo.alive && (x > a && x < b + 1 ? feet > y0 + 0.1 && top > y0 + 3 : x > a - 2.4 && x < a && feet > y0 + 3 && N(pip) > b + 1.6);
+    st.ebb = shut ? (st.ebb || 0) + dt : 0; if (st.ebb > 1.2) { st.ebb -= 0.3; for (const c of left) this.loose(c, y1, 3); Sfx.play('tpDig', 0.5); }
     for (const c of st.clods) { c.vy += 1100 * dt; c.y += c.vy * dt; const on = G.players.some(p => p.alive && Math.abs(p.x + p.w / 2 - c.x) < 24 && c.y > p.y - 10 && c.y < p.y + p.h), deep = F ? F.by - 6 : 1e9; if (on || c.y > deep) { c.dead = true; Sfx.play('tpDig', 0.7); FX.shards(c.x, c.y, 9, ['#e6cd98', '#c9a468', '#f3e2b8'], 200); FX.dust(c.x, c.y, 0, 4, 'rgba(226,200,150,0.8)'); if (F && !on) F.leak = Math.min(0.94, F.leak + 0.012); } } st.clods = st.clods.filter(c => !c.dead);
   },
   // ---------- the bucket
@@ -259,10 +264,10 @@ MODES.tidedig = {
     const b = st.bas; b.vis = b.vis === undefined ? b.d : b.vis + clamp(b.d - b.vis, -90 * dt, 42 * dt); b.pool.y = b.floor * T - b.vis; b.pool.h = b.vis; const row = Math.floor((b.pool.y + 8) / T), open = x => [0, 1, 2, 3, 4].some(i => row + i > 13 && row + i < 19 && tile(x, row + i) === '.'); b.pool.w = (6 + (open(48) ? 1 : 0) + (open(48) && open(49) ? 1 : 0)) * T;
     // the wreck: leaks run until a board is on them
     const H0 = st.hold; if (st.whoosh) { H0.d = Math.max(0, H0.d - dt * 260); if (st.at === 4) for (const p of ps) if (p.x > 101 * T && p.y > 20 * T && p.y < 30 * T) p.x += clamp(104.5 * T - p.x - 11, -160 * dt, 160 * dt); } else if (st.at === 4) { for (const q of st.leaks) { q.fix = Math.max(0, (q.fix || 0) - dt); if (!q.fix) { H0.d = Math.min(188, H0.d + dt * 8); if (Math.random() < dt * 26) fxAdd({ kind: 'drop', x: q.x * T, y: q.y * T, vx: 60 + Math.random() * 70, vy: -30, life: 0.6, col: '#bff0ff', size: 4, grav: 700 }); } } } H0.pool.y = H0.floor * T - H0.d; H0.pool.h = H0.d;
-    // the flats: a wave from the right
-    if (st.at === 3) { const inF = ps.some(p => p.x > 62 * T && p.x < 92 * T); if (W0.x === null) { if (inF) { W0.next = (W0.next === undefined ? 2.6 : W0.next) - dt; if (W0.next < 1.3 && !W0.warn) { W0.warn = true; Sfx.play('tpWave'); HUD.say('A big wave!', 1.2); } if (W0.next <= 0) { W0.x = 92 * T; W0.warn = false; W0.next = 5; } } } else {
+    // the flats: a wave from the right (whoever has been washed away gets a longer calm)
+    if (st.at === 3) { const inF = ps.some(p => p.x > 62 * T && p.x < 92 * T); if (W0.x === null) { if (inF) { W0.next = (W0.next === undefined ? 2.6 : W0.next) - dt; if (W0.next < 1.3 && !W0.warn) { W0.warn = true; Sfx.play('tpWave'); HUD.say('A big wave!', 1.2); } if (W0.next <= 0) { W0.x = 92 * T; W0.warn = false; W0.next = 5 + Math.min(3, (W0.hits || 0) * 0.75); } } } else {
       const was = W0.x; W0.x -= 430 * dt; for (const r of TIDE.rocks) if (was > (r + 2) * T && W0.x <= (r + 2) * T) { FX.splash((r + 1) * T, 17 * T, 2); fxShake(0.12); Sfx.play('splash'); } if (Math.random() < dt * 60) fxAdd({ kind: 'drop', x: W0.x, y: gy - 50, vx: -200, vy: -120 - Math.random() * 120, life: 0.6, col: '#e8fcff', size: 4, grav: 800 });
-      for (const p of ps) { const x = (p.x + 11) / T; if (p.alive && Math.abs(p.x + 11 - W0.x) < 24 && p.y + p.h > gy - 50 && !TIDE.rocks.some(r => x > r - 2.4 && x < r + 0.2)) { this.ouch(st, p, -430, -210, 0.7); Pools.wave(p.x, 100); } } if (W0.x < 65 * T) { W0.x = null; FX.splash(64.4 * T, gy - 20, 1.4); } } }
+      for (const p of ps) { const x = (p.x + 11) / T; if (p.alive && Math.abs(p.x + 11 - W0.x) < 24 && p.y + p.h > gy - 50 && !TIDE.rocks.some(r => x > r - 2.4 && x < r + 0.2)) { this.ouch(st, p, -430, -210, 0.7); Pools.wave(p.x, 100); W0.hits = (W0.hits || 0) + 1; } } if (W0.x < 65 * T) { W0.x = null; FX.splash(64.4 * T, gy - 20, 1.4); } } }
   },
   onKill() {},
 
