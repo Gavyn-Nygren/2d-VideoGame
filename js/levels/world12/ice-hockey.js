@@ -598,7 +598,12 @@ const HK_FAR = [[30, -1], [62, 3], [94, -1], [226, 0], [330, -1], [362, 2], [394
 
 Object.assign(MODES.hockey, {
   looks: HK_AIR.map(q => q.look),
-  pictures() { for (let k = 0; k < 5; k++) { for (const w of ['land', 'iceAndWall', 'near']) hkBig(k, w); this.scene(k, 0); } },
+  // (only a painter in the background calls this, js/painter-worker.js: a look at all five rinks, at rest and after a goal, so
+  // nothing is left to paint when one of them opens)
+  pictures() {
+    for (let k = 0; k < 5; k++) { for (const w of ['land', 'iceAndWall', 'near']) hkBig(k, w); this.scene(k, 0); }
+    G.match = G.match || { wins: [0, 0], phase: 'live' }; for (const n of [1, 2, 3, 4, 5, 1]) { this.resetRound(n); const st = G.mst; for (const hop of [0, 1]) { st.hop = hop; for (const b of st.bots) b.happy = hop; if (n === 4) st.whale = { up: 1, side: 1 }; for (let i = 0; i < 4; i++) { G.clock = i * 0.7; this.draw(); } } st.hop = 0; }
+  },
   backdrop() {
     const st = G.mst; if (!st.sk) return false; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const k = st.ai;
     if (st.lit !== k) { st.lit = k; Lumen.look(this.looks[k]); } this.scene(k, reduceMotion ? 2 : G.clock); return true;
@@ -707,7 +712,7 @@ Object.assign(MODES.hockey, {
     const gold = sk.lucky ? 1 : 0, stick = () => { const a = Math.atan2(by - top[1], bx - top[0]), len = Math.hypot(bx - top[0], by - top[1]), w = cs < 0 ? -1 : 1; ctx.save(); ctx.translate(top[0], top[1]); ctx.rotate(a); ctx.scale(Math.max(0.3, len / 60), 1); blitSprite(hkArt('Stk' + id + gold, 74, 14, 6, 7, c => HKD.stick(c, id, gold), 2.2), 0, 0); ctx.restore(); hkPut(hkArt('Bld' + gold, 34, 20, 9, 11, c => HKD.blade(c, gold), 2.2), bx, by - 2, up ? a * 0.5 * w : Math.sin(sk.a) * 0.34 * w, w * Math.max(0.55, Math.abs(cs)), 1); };
     const back = up || Math.sin(sk.a) < -0.2; if (back) stick(); if (!sk.z) hkPut(hkArt('Skt', 44, 14, 22, 8, c => HKD.skates(c), 2.2), x, y0 + 1, 0, face, 1); GAMES.hero(id, x, y, o); if (!back) stick();
     if (sk.ice > 0) { ctx.globalAlpha = Math.min(1, sk.ice); hkPut(hkArt('Cap', 44, 40, 22, 24, c => HKD.frozen(c), 2), x, y - 60, rot + Math.sin(t * 30) * 0.05); ctx.globalAlpha = 1; }
-    if (sk.charge > 0.12 && st.live) { HUD.meter(x, y - 74, 46, c, c >= (hockeyP().fireK || 0.7) ? '#e0702e' : C.gold); if (c >= 0.72) Lumen.lamp(bx, by, 90, '#ff9a3a', 0.7); }
+    if (sk.charge > 0.12 && st.live) { HUD.meter(x, y - 88, 46, c, c >= (hockeyP().fireK || 0.7) ? '#e0702e' : C.gold); if (c >= 0.72) Lumen.lamp(bx, by, 90, '#ff9a3a', 0.7); }
     if (gold && Math.random() < 0.05 && st.live) FX.glint(bx, by + 300, '#ffe9a0', 7);
   },
   drawTop() { const st = G.mst; if (!st.sk) return; Quill.bare(() => { ctx.save(); GAMES.front(); const k = st.ai; if (k === 0) WINTER.snow(G.clock, 46, 0.55, 20); else if (k === 1) WINTER.snow(G.clock, 60, 0.5, 30); else if (k === 2) WINTER.snow(G.clock, 80, 0.6, -30); else if (k === 3) WINTER.snow(G.clock, 24, 0.4, 70); ctx.restore(); }); },

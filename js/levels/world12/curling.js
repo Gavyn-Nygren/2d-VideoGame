@@ -207,7 +207,11 @@ Object.assign(MODES.curling, {
     if (st.look !== k) { st.look = k; Lumen.look(CU_AIR[k].look); }
     ctx.save(); this.tilt(true); this.scene(k, t, 1); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
   },
-  pictures() { for (let k = 0; k < 8; k++) this.scene(k, 0, 1); GAMES.pic('cuWater', 360, 470, 1, (c, w, h) => CUD.water(c, w, h)); GAMES.pic('cuValley', 860, 700, 1, (c, w, h) => CUD.valley(c, w, h)); },
+  // (only a painter in the background calls this, js/painter-worker.js: once down the whole river, so nothing is left to paint during play)
+  pictures() {
+    const st = G.mst; for (let k = 0; k < 8; k++) this.scene(k, 0, 1); for (let x = 0; x < CU.end; x += 800) { Cam.x = x; Cam.y = cuMid(x) - 300; G.clock = x / 800 * 0.4; this.draw(); }
+    st.crack = CU.parts[4].x + 900; Cam.x = CU.parts[4].x; Cam.y = cuMid(Cam.x) - 300; this.draw(); GAMES.pic('cuWater', 360, 470, 1, (c, w, h) => CUD.water(c, w, h)); GAMES.pic('cuValley', 860, 700, 1, (c, w, h) => CUD.valley(c, w, h));
+  },
   // on the falls the whole picture leans downhill, about the stone
   tilt(screen) { const st = G.mst, a = st.ph === 'ride' ? 0.085 * Math.min(1, st.t) * (st.s.air ? clamp(1 - (st.T - st.t0) * 1.4, -0.25, 1) : 1) : 0; if (!Quill.scouting) st.tl = (st.tl || 0) + (a - (st.tl || 0)) * (screen ? 0.08 : 0); if (Math.abs(st.tl || 0) < 0.002) return; const X = screen ? Cam.sx(st.s.x) : st.s.x, Y = screen ? Cam.sy(st.s.y - st.s.z) : st.s.y - st.s.z; ctx.translate(X, Y); ctx.rotate(st.tl); if (screen) ctx.scale(1.12, 1.12); ctx.translate(-X, -Y); },
   scene(k, t, a) {
@@ -338,7 +342,7 @@ Object.assign(MODES.curling, {
     if (ride || h.on !== false) { o.air = false; o.vx = 0; o.hands = ride ? (id ? [[-15, -26 + Math.sin(t * 13) * 2], [13, -30 + Math.sin(t * 11) * 3]] : [[-13, -30 + Math.sin(t * 12) * 3], [15, -26 + Math.sin(t * 10) * 2]]) : [[-14, -30], [14, -30]]; o.face = 1; GAMES.hero(id, x, y, o); return; }
     if (won) { o.pose = 'cheer'; GAMES.hero(id, x, y - Math.abs(Math.sin(t * 6 + id)) * 12, o); return; }
     if (h.sweep) { const k = Math.sin(h.ph) * 8, hx = x + 36 + k, hy = h.y + 4 - k * 0.25; o.hands = [[7, -9], [14, -15]]; o.gaze = [0.8, 0.5]; o.rot = 0.13; GAMES.hero(id, x, y, o); this.broom(hx, hy, x + 4, h.y - 34, id, true); } else { this.broom(x - h.face * 8, h.y - 6, x - h.face * 26, h.y - 50, id); GAMES.hero(id, x, y, o); }
-    if (up > 60 && live && !Quill.scouting && Math.random() < 0.16) FX.smoke(x - Math.sign(h.vx) * 9, h.y + 2, 1, 'rgba(255,255,255,0.7)', 4); if (live && (h.arm < 0.98 || h.tired > 0)) HUD.meter(x, h.y - 56, 36, h.arm, h.tired > 0 ? '#d0553a' : PCOL[id]);
+    if (up > 60 && live && !Quill.scouting && Math.random() < 0.16) FX.smoke(x - Math.sign(h.vx) * 9, h.y + 2, 1, 'rgba(255,255,255,0.7)', 4); if (live && (h.arm < 0.98 || h.tired > 0)) HUD.meter(x, h.y - 70, 36, h.arm, h.tired > 0 ? '#d0553a' : PCOL[id]);
   },
   // its head at (x0, y0), the stick towards (x1, y1). On the ice (on) the head lies flat
   broom(x0, y0, x1, y1, id, on) { cuPut(cuArt('Brm' + id, 40, 70, 20, 58, c => CUD.broom(c, id ? '#3f6d94' : '#b0533a', 50), 2), x0, y0, (Math.atan2(y1 - y0, x1 - x0) + 1.571) * (on ? 0.82 : 1)); },

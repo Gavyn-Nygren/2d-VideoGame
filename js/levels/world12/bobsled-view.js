@@ -38,7 +38,7 @@ const SLD_SHEETS = {
   wall1: [800, 560, 40, '#8f867e', (c, w, h) => BSL.wall(c, w, h)], floor0: [700, 1000, 40, '#2f5a6c', (c, w, h) => BSL.pit(c, w, h, 0)], floor1: [1120, 1200, 40, '#d6d4d0', (c, w, h) => BSL.pit(c, w, h, 1)],
 };
 // (as many px a metre as the sled is seen at, and never more than the painting has)
-const sldSheet = name => { const [w, h, m, , paint] = SLD_SHEETS[name], sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)); return GAMES.pic('bs' + name, w, h, Math.min(1, 40 * sc / m, 2048 / Math.max(w, h) * 2) / sc, paint); };
+const sldSheet = name => { const [w, h, m, , paint] = SLD_SHEETS[name], sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W)); return GAMES.pic('bs' + name, w, h, Math.min(1, 40 * sc / m, 2048 / Math.max(w, h) * 2) / sc, paint, true); };
 // a thing that stands somewhere: its picture (px of the painting to a metre: m)
 const SLD_ART = {};
 const sldArt = key => { const q = SLD_ART[key]; const sp = artSprite('bs' + key, q[0], q[1], q[2], q[3], c => q[6](c), q[5]); sp.m = q[4]; sp.w0 = q[0]; sp.h0 = q[1]; sp.x0 = q[2]; sp.y0 = q[3]; return sp; };
@@ -49,7 +49,7 @@ const BSG = {
   gl: null, cv: null, dead: false,
   start() {
     if (this.dead || this.gl) return !this.dead; const cv = document.createElement('canvas'); cv.width = 16; cv.height = 9; let gl = null; try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: canvas.width < 2400, depth: true, stencil: false }); } catch (e) { /* none */ }
-    if (!gl) { this.dead = true; return false; } cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cv === cv) this.gl = this.cv = null; });
+    if (!gl || !gl.createProgram) { this.dead = true; return false; } /* (a painter, js/painter-worker.js, has none) */ cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (this.cv === cv) this.gl = this.cv = null; });
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('bobsled: ' + gl.getShaderInfoLog(s)); return s; }, p = gl.createProgram();
     // P: metres from the camera (right, down, ahead), or in flat mode px of the screen and the depth. T: where on the sheet. C: tint, lamp light. F: the air
     gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es

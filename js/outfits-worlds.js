@@ -190,22 +190,7 @@ defineOutfit('javelinriders', { // Javelin Throw: goggles and scarves, for they 
 });
 
 /* ---------- World 12 Winter Games ---------- */
-defineOutfit('curlers', { // Curling
-  pip: [['beanie', { col: '#c8202a', trim: '#fff', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#c8202a', top: -8, stripes: '#fff' }]],
-  bo: [['beanie', { col: '#2b3a8a', trim: '#fff', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#2b3a8a', top: -8, stripes: '#fff' }]],
-});
-defineOutfit('sledders', { // Bobsled, Ski Jump
-  pip: [['helmet', { col: '#c8202a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }]],
-  bo: [['helmet', { col: '#2b3a8a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.6)' }]],
-});
-defineOutfit('skijumpers', { // Ski Jump: Pip on skis, Bo at the fan
-  pip: [['beanie', { col: '#c8202a', trim: '#fff', pom: true }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }], ['shirt', { col: '#fff', top: -7, stripes: '#c8202a' }]],
-  bo: [['earmuffs', { col: '#ffd23f', band: '#fff' }], ['goggles', { up: true, ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.8)' }], ['scarf', { col: '#7dffb0', stripe: '#fff' }]],
-});
-defineOutfit('hockey', { // Ice Hockey
-  pip: [['helmet', { col: '#fff', stripe: 'own' }], ['cage', {}], ['shirt', { col: 'own', top: -9, number: 9, numCol: '#fff' }]],
-  bo: [['helmet', { col: '#2b2840', stripe: 'own' }], ['cage', {}], ['shirt', { col: 'own', top: -9, number: 4, numCol: '#fff' }]],
-});
+// (curlers, sledders, skijumpers and hockey are painted by hand: js/levels/world12/winter-outfits.js)
 
 /* ---------- World 13 Spooky Hollow: Halloween costumes ---------- */
 defineOutfit('halloween', {

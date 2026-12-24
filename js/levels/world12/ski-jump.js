@@ -185,7 +185,11 @@ Object.assign(MODES.skijump, {
     const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T) this.cam(st, Infinity); const x = Cam.cx, k = sjPart(x), n = SJ.parts[k + 1], f = n ? clamp((x - n.x + 420) / 420, 0, 1) : 0;
     if (st.look !== k) { st.look = k; Lumen.look(SJ_AIR[k].look); } ctx.save(); this.scene(k, t, 1); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t, f); } ctx.restore(); return true;
   },
-  pictures() { for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); },
+  // (only a painter in the background calls this, js/painter-worker.js: once down the whole run, so nothing is left to paint during play)
+  pictures() {
+    for (let k = 0; k < 5; k++) this.scene(k, 0, 1, true); const st = G.mst; for (let x = 0; x < SJ.end; x += 800) { Cam.x = x; Cam.y = sjBase(x) - 340; G.clock = x / 800 * 0.4; this.paint(); }
+    for (let k = 0; k < 3; k++) { this.steam(k); WINTER.puffs(k); } this.heap(0, 0); st.jx = SJ.flat + 200; st.end = 1; st.met = 0.1; for (const c of [0, 0.5]) { G.clock = c; Cam.x = SJ.flat - 100; this.paint(); }
+  },
   scene(k, t, a, all) {
     const A = SJ_AIR[k], cy = sjBase(Cam.cx) - 150, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('sj' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 + k, below: A.below }, o), paint), sky = GAMES.pic('sjSky' + k, W, H, 1, c => WINTER.sky(c, W, H, A.sky, A.o)); if (!sky.wait) ctx.drawImage(sky, 0, 0, W, H); else if (a === 1) { ctx.fillStyle = A.sky[2][1]; ctx.fillRect(0, 0, W, H); }
     if (k === 2 || (k === 0 && a === 1)) WINTER.aurora(t, k ? 230 : 170, 210, { a: (k ? 0.75 : 0.3) * own, x: Cam.cx * 0.05 }); ctx.globalAlpha = own; if (SJ_CLOUD[k]) { GAMES.clouds(SJ_CLOUD[k], k === 3 ? 7 : 5, 40, 200, 0.06, k === 3 ? 520 : 400, 0.95 * own, t, { cy: Cam.cy, v: k === 3 ? 34 : 6, seed: 4 + k }); ctx.globalAlpha = own; }
@@ -313,7 +317,7 @@ Object.assign(MODES.skijump, {
     const S = 1.28, x = p.x, y = p.y; if (p.ph !== 'ball' && !p.home) { const g = sjPipG(x), d = g - y; if (d < 420) { ctx.fillStyle = `rgba(40,52,78,${0.34 * (1 - d / 430)})`; ctx.beginPath(); ctx.ellipse(x, g + 2, 26 * (1 - d / 700), 4.4, Math.atan((sjPipG(x + 5) - sjPipG(x - 5)) / 10), 0, 6.3); ctx.fill(); } }
     if (p.ph === 'ball') { ctx.save(); ctx.translate(x, y - 22); ctx.rotate(p.spin); GAMES.hero(0, 0, 24, { s: S, shade: false, mood: 'scared', stun: true, vx: 0, face: 1, hands: [[-19, -20], [19, -20]] }); blitSprite(sjArt('Sbl', 64, 64, 32, 32, c => SJD.snowball(c), 2), 0, 4); ctx.restore(); return; }
     if (p.home && st.out) { // on his feet: he skids over, then jumps for joy with his skis stuck in the snow behind him
-      const hop = st.met ? Math.abs(Math.sin(t * 7 + 1)) * 16 : 0; if (st.met) for (const [d, a] of [[-40, -0.16], [-30, 0.1]]) { ctx.save(); ctx.translate(x + d, y + 4); ctx.rotate(a); this.ski(0, -34, 74, -1.571); ctx.restore(); } else { this.ski(x + 2, y, 84, 0, '#8c3a30'); this.ski(x - 3, y + 2, 84, 0); }
+      const hop = st.met ? Math.abs(Math.sin(t * 7 + 1)) * 16 : 0; if (st.met) { for (const [d, a] of [[-40, -0.16], [-30, 0.1]]) { ctx.save(); ctx.translate(x + d, y + 4); ctx.rotate(a); this.ski(0, -34, 74, -1.571); ctx.restore(); } sjPut(sjArt('Stuck', 60, 22, 30, 16, c => WINTER.drift(Quill.raw(c), 0, 3, 46, 10, 4), 2), x - 36, y + 4); } else { this.ski(x + 2, y, 84, 0, '#8c3a30'); this.ski(x - 3, y + 2, 84, 0); }
       GAMES.hero(0, x, y - hop, { s: S * 1.06, shade: false, mood: 'happy', face: st.lead === p ? -1 : 1, vx: 0, rot: p.run ? -0.2 : 0, hands: [[-15, -31 + Math.sin(t * 9) * 3], [15, -31 - Math.sin(t * 9) * 3]] }); return;
     }
     if (p.home) { ctx.save(); ctx.translate(x, y + 8); GAMES.hero(0, 0, 0, { s: S, shade: false, mood: 'happy', face: 1, hands: [[-14, -30 + Math.sin(t * 9) * 3], [14, -30 - Math.sin(t * 9) * 3]] }); ctx.restore(); this.heap(x, y); for (const [d, a] of [[-34, -0.5], [36, 0.45]]) { ctx.save(); ctx.translate(x + d, y); ctx.rotate(a); this.ski(0, -30, 60, 1.571); ctx.restore(); } return; }

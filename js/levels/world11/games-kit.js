@@ -54,12 +54,13 @@ const GAMES = {
   // A level paints what later parts of it need ahead of time in a hook  pictures() : call GAMES.pic, sky, strip ... for all of it.
   // The store lets the oldest go when it holds more than MOST pixels, never one that was on the screen a moment ago
   MOST: 1.6e8, _px: 0, _seen: 0, _frame: 0, _blanks: new Map(),
-  pic(key, w, h, res, paint) {
+  // first: what the whole view stands on, painted before anything smaller
+  pic(key, w, h, res, paint, first) {
     const drawn = Quill.on(), P = typeof Pictures === 'undefined' ? null : Pictures, sc = Math.max(1, Math.min(P ? P.finest : 2.5, canvas.width / W)) * res, k = (drawn ? 'Q|' : '') + key + '|' + canvas.width; let cv = this._pics.get(k);
     if (this._seen !== Quill._until) { this._seen = Quill._until; this._frame++; }
     if (cv) { this._pics.delete(k); this._pics.set(k, cv); cv.used = this._frame; return cv; }
     const make = () => { const o = document.createElement('canvas'); o.width = Math.ceil(w * sc); o.height = Math.ceil(h * sc); o.W = w; o.H = h; const c = o.getContext('2d'); c.scale(sc, sc); if (drawn) Quill.whole(() => paint(Quill.wrap(c), w, h)); else paint(c, w, h); return o; };
-    if (drawn && !Quill._whole) { cv = Painters.ask('G|' + k, make, null, Quill.scouting, w * h * sc * sc); if (cv === true || !cv && Quill.later()) return this.blank(w, h); }
+    if (drawn && !Quill._whole) { cv = Painters.ask('G|' + k, make, null, Quill.scouting, first ? Painters.SMALL + 1 : w * h * sc * sc); if (cv === true || !cv && Quill.later()) return this.blank(w, h); }
     if (!cv) cv = make();
     if (P) P.still(cv); this.keep(k, cv); return cv;
   },

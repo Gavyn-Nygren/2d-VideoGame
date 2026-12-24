@@ -6,15 +6,16 @@
 /* ---------- shared bits for World 12 (every top-level name starts with pw12) ---------- */
 // the level's own picture of st, seen by a camera at (x, y) with zoom z, t seconds into it. On the menus its pictures are painted
 // a few at a time (Quill.later): until one is there it is left out, and the card is drawn again (PV.busy)
+const PW12_WEAR = { curling: 'curlers', bobsled: 'sledders', skijump: 'skijumpers', hockey: 'hockey' };
 function pw12Show(v, mode, st, cam, t) {
-  const c = v.ctx, M = MODES[mode], was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z, cx: Cam.cx, cy: Cam.cy }, keep = [G.mst, G.mode, G.match, G.clock, Lumen.lamp, Lumen.look, Lumen.mark, Quill.opens, Quill._until, Quill._made, Quill._wait], own = Object.getOwnPropertyDescriptor(GAMES, 'pic').value;
+  const c = v.ctx, M = MODES[mode], was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z, cx: Cam.cx, cy: Cam.cy }, keep = [G.mst, G.mode, G.match, G.clock, Lumen.lamp, Lumen.look, Lumen.mark, Quill.opens, Quill._until, Quill._made, Quill._wait, G.level], own = Object.getOwnPropertyDescriptor(GAMES, 'pic').value;
   c.save(); c.imageSmoothingQuality = 'high'; c.scale(v.W / W, v.W / W); v.game(() => {
     try {
-      G.mst = st; G.mode = 'preview'; G.match = null; G.clock = t; Lumen.lamp = Lumen.look = Lumen.mark = () => {}; if (cam) Object.assign(Cam, { on: true, x: cam[0] - W / 2 / cam[2], y: cam[1] - H / 2 / cam[2], z: cam[2], cx: cam[0], cy: cam[1] });
+      st.outfit = PW12_WEAR[mode]; G.level = G.level || { def: {} }; G.mst = st; G.mode = 'preview'; G.match = null; G.clock = t; Lumen.lamp = Lumen.look = Lumen.mark = () => {}; if (cam) Object.assign(Cam, { on: true, x: cam[0] - W / 2 / cam[2], y: cam[1] - H / 2 / cam[2], z: cam[2], cx: cam[0], cy: cam[1] });
       GAMES.pic = (key, w, h, res, paint) => own.call(GAMES, 'pv' + key, w, h, res * 0.45, paint); /* (a card is small: so are its big paintings) */ Quill.opens = !!PV.paced; Quill._until = PV.until; Quill._made = 2; Quill._wait = 0; M.backdrop();
       if (cam) { ctx.save(); ctx.scale(cam[2], cam[2]); ctx.translate(-Cam.x, -Cam.y); } M.draw(); if (M.drawTop) M.drawTop(); if (cam) ctx.restore();
       if (Quill._wait) PV.busy = true;
-    } finally { [G.mst, G.mode, G.match, G.clock, Lumen.lamp, Lumen.look, Lumen.mark, Quill.opens, Quill._until, Quill._made, Quill._wait] = keep; GAMES.pic = own; Object.assign(Cam, was); }
+    } finally { [G.mst, G.mode, G.match, G.clock, Lumen.lamp, Lumen.look, Lumen.mark, Quill.opens, Quill._until, Quill._made, Quill._wait, G.level] = keep; GAMES.pic = own; Object.assign(Cam, was); }
   }); c.restore();
 }
 // several short pieces one after another, a puff of snow over each cut: fn(n, seconds into piece n)
@@ -58,7 +59,7 @@ definePreview('Bobsled', {
   blurb: 'One long ice run down the mountain. Lean the same way, leap together, and mind the Yeti!',
   loop: 8.8, still: 5.4,
   draw(v, t) {
-    const keep = [SV.sp, SLD.N]; pw12Cuts(v, t, 2.2, 4, (n, u) => { try { SLD.N = 56; SV.st = null; SV.sp = []; SV.yaw = n * 2; pw12Show(v, 'bobsled', pw12Sled.moment(v, n, u), null, t); } finally { [SV.sp, SLD.N] = keep; SV.st = null; } });
+    const keep = [SV.sp, SLD.N]; pw12Cuts(v, t, 2.2, 4, (n, u) => { try { SLD.N = 56; SV.st = null; SV.sp = []; SV.yaw = n * 2; pw12Show(v, 'bobsled', pw12Sled.moment(v, n, u), null, t); v.ctx.save(); v.ctx.globalCompositeOperation = 'multiply'; v.ctx.fillStyle = '#d3dee8'; v.ctx.fillRect(0, 0, v.W, v.H); v.ctx.restore(); /* (a card has no evening light) */ } finally { [SV.sp, SLD.N] = keep; SV.st = null; } });
   },
 });
 
