@@ -100,7 +100,7 @@
   function hero(st, h, dt, live) {
     const p = G.players[h.id], o = st.h[1 - h.id], run = st.state === 'run', can = live && h.bask <= 0 && h.trip <= 0 && st.state !== 'cat' && !(st.koi && st.koi.t > 0 && !st.koi.off), i = can ? p.input : NO_INPUT;
     h.inv = Math.max(0, h.inv - dt); h.kickCd = Math.max(0, h.kickCd - dt); h.trip = Math.max(0, h.trip - dt);
-    if (h.bask > 0) { h.bask -= dt; h.x += Math.sin(st.clock * 7 + h.id) * 26 * dt; if (h.bask <= 0) { K.poof(st, h.x, h.y - 20, 12); FX.smoke(h.x, h.y - 20, 8, 'rgba(210,220,240,0.8)', 12); const pad = h.x > MA && h.x < MB ? Math.max(0, ...SPOTS.filter(q => q[1] === 'pad' && q[0] < h.x - 40).map(q => q[0])) : 0; h.x = Math.max(st.cp, h.cp || 0, pad) + (h.id ? -26 : 22); h.y = h.x > MA && h.x < MB ? WY + 26 : floorAt(h.x); h.vx = h.vy = 0; h.swim = h.air = false; h.sus = 0; h.breath = S.air; h.inv = 1; FX.smoke(h.x, h.y - 20, 8, 'rgba(210,220,240,0.8)', 12); Sfx.play('ninjaPoof'); } return; }
+    if (h.bask > 0) { h.bask -= dt; h.x += Math.sin(st.clock * 7 + h.id) * 26 * dt; if (h.bask <= 0) { K.poof(st, h.x, h.y - 20, 12); FX.smoke(h.x, h.y - 20, 8, 'rgba(210,220,240,0.8)', 12); h.x = Math.max(st.cp, h.cp || 0, h.home) + (h.id ? -26 : 22); h.y = h.x > MA && h.x < MB ? WY + 26 : floorAt(h.x); h.vx = h.vy = 0; h.swim = h.air = false; h.sus = 0; h.breath = S.air; h.inv = 1; FX.smoke(h.x, h.y - 20, 8, 'rgba(210,220,240,0.8)', 12); Sfx.play('ninjaPoof'); } return; }
     if (st.koi && st.koi.t > 0 && !st.koi.off) return;
     const press = can && p.pendingJump, act = can && p.pendingAct, dir = (i.right ? 1 : 0) - (i.left ? 1 : 0);
     if (!run && h.x > MA + 4 && h.x < MB - 6) { swim(st, h, i, dir, act, dt); return; } if (h.swim) { h.swim = false; h.air = false; FX.splash(h.x, WY, 0.8); }
@@ -111,7 +111,7 @@
     if (press && !h.air && !h.duck) { h.air = true; h.vy = -S.jump; h.jumpT = st.clock; st.stats.hops++; Sfx.play('sneakHop', h.id); FX.dust(h.x, h.y, 0, 3); }
     let nx = h.x + h.vx * dt;
     // what stops them
-    if (!run && st.state === 'go') { nx = clamp(nx, 700, o.bask > 0 ? 1e9 : Math.max(h.x, o.x + S.leash)); nx = Math.max(nx, Math.min(h.x, o.x - S.leash)); if (st.gate < 1 && nx > GATE - 40 && h.x < GATE) { nx = GATE - 40; h.push = st.clock; } if (h.x > HX - 30 && nx < HX) nx = HX; if (!(st.mon && st.mon.t > 1.9) && nx > 7480 && h.x < VX) nx = 7480; nx = Math.min(nx, END - 70); if (h.x > VX && nx < VX + 30 && st.mon) nx = VX + 30; }
+    if (!run && st.state === 'go') { nx = clamp(nx, 700, o.bask > 0 && h.x < MA ? 1e9 : Math.max(h.x, o.x + S.leash)); nx = Math.max(nx, Math.min(h.x, o.x - S.leash)); if (st.gate < 1 && nx > GATE - 40 && h.x < GATE) { nx = GATE - 40; h.push = st.clock; } if (h.x > HX - 30 && nx < HX) nx = HX; if (!(st.mon && st.mon.t > 1.9) && nx > 7480 && h.x < VX) nx = 7480; nx = Math.min(nx, END - 70); if (h.x > VX && nx < VX + 30 && st.mon) nx = VX + 30; }
     h.x = nx; const ny = floorAt(h.x, run), gap = run && st.back.some(q => q.k === 'G' && h.x > q.x + 14 && h.x < q.x1 - 14);
     if (h.air || gap) { if (!h.air) { h.air = true; h.vy = 0; } h.vy += S.g * dt; h.y += h.vy * dt; if (!gap && h.y >= ny && h.vy > 0) { if (h.y > ny + 60) { h.y = ny; } h.y = ny; h.air = false; h.vy = 0; h.land = st.clock; FX.dust(h.x, ny, 0, 3); Sfx.play('sneakLand'); creak(st, h); } if (gap && h.y > WY) { h.y = WY; h.air = true; h.vy = -720; h.vx = -430; h.wet = st.clock; st.stats.bumps++; FX.splash(h.x, WY, 2.4); Sfx.play('sneakSplash'); K.pop(st, h.x, WY - 90, 'Thanks, koi!', '#c4f0ff', 24); st.koiUp = { x: h.x, t: st.clock }; } }
     else { h.y = ny; if (Math.abs(h.vx) > 30) creak(st, h); }
@@ -126,7 +126,7 @@
     if (act && h.kickCd <= 0) { h.kick = S.kickT; h.kickCd = S.kickCd; Sfx.play('sneakKick'); FX.bubbles(h.x - h.face * 16, h.y - 20, 6); } h.kick = Math.max(0, h.kick - dt); if (dir) h.face = dir;
     h.vx = approach(h.vx, h.kick > 0 ? h.face * S.kick : dir * S.swim, dt * 700); const top = WY + 26, d = h.y - top, under = d > 16;
     const down = i.down && h.breath > 0; h.vy = approach(h.vy, down ? 210 : h.breath <= 0 ? -260 : -150, dt * 720); h.y += h.vy * dt; if (h.y <= top) { h.y = top; if (h.vy < 0) h.vy = 0; } if (h.y > WY + S.depth) { h.y = WY + S.depth; if (h.vy > 0) h.vy = 0; }
-    { const o = st.h[1 - h.id]; let nx = Math.min(h.x + h.vx * dt, o.bask > 0 ? 1e9 : Math.max(h.x, o.x + S.leash)); nx = Math.max(nx, Math.min(h.x, o.x - S.leash)); h.x = clamp(nx, MA + 30, GRILLE - 60); }   // (both stay in the picture)
+    { const o = st.h[1 - h.id]; let nx = Math.min(h.x + h.vx * dt, Math.max(h.x, o.x + S.leash)); nx = Math.max(nx, Math.min(h.x, o.x - S.leash)); h.x = clamp(nx, MA + 30, GRILLE - 60); }   // (both stay in the picture)
     if (under) { if (h.breath > 0 && (h.breath -= dt) <= 0) { h.breath = 0; Sfx.play('sneakGulp'); K.pop(st, h.x, h.y - 60, 'Air!', '#c4f0ff', 22); } if (Math.random() < dt * 4) FX.bubbles(h.x + h.face * 12, h.y - 30, 1); } else h.breath = Math.min(S.air, h.breath + dt * 6);
     if (!under) for (const [sx, k] of SPOTS) if (k === 'pad' && Math.abs(h.x - sx) < SPOT_W[k] / 2) { h.hid = k; h.hidX = sx; } h.under = under;
   }
@@ -168,12 +168,15 @@
   function hunt(st, g, dt) {
     const h = st.h[g.tgt], d = h.x - g.x; g.t -= dt; g.w += dt * 16; const give = why => { g.state = 'look'; g.t = 1.6; g.tgt = null; st.stats.escapes++; K.pop(st, g.x, G0(g.x) - 130, why, '#d9ffd0', 22); Sfx.play('sneakHm'); };
     if (h.bask > 0) { g.state = 'back'; return; } if ((h.hid && Math.abs(d) > 74) || h.swim) { g.lost += dt; if (g.lost > 0.25) { give('Where did they go?'); return; } } else g.lost = 0; if (g.t <= 0 || g.x > GATE - 60 && h.x > GATE - 20 || Math.abs(d) > 560) { give('Bah!'); return; }
-    if (g.lost <= 0) { g.face = d > 0 ? 1 : -1; g.x = clamp(g.x + g.face * S.chase * dt, 1000, GATE - 56); } if (Math.abs(d) < 30 && Math.abs(h.y - G0(g.x)) < 54) { g.state = 'back'; const n = st.stats.caught; gotcha(st, h, 'GOTCHA!'); if (st.stats.caught > n) tire(st, g); }
+    if (g.lost <= 0) { g.face = d > 0 ? 1 : -1; g.x = clamp(g.x + g.face * S.chase * dt, 1000, GATE - 56); } if (Math.abs(d) < 30 && Math.abs(h.y - G0(g.x)) < 54) { g.state = 'back'; const n = st.stats.caught; gotcha(st, h, 'GOTCHA!', g); if (st.stats.caught > n) tire(st, g); }
   }
   // all that running makes a guard sleepy: after the fourth catch he nods off for a while, so nobody can be stuck at him for ever
   function tire(st, g) { g.got = (g.got || 0) + 1; if (g.got < 4) return; g.got = 2; g.state = 'dizzy'; g.nap = true; g.t = 9; g.sus = 0; K.pop(st, g.x, G0(g.x) - 150, 'So... much... running...', '#d9ffd0', 22); Sfx.play('sneakSnore'); }
-  function gotcha(st, h, word) {
-    if (h.bask > 0 || h.inv > 0) return; h.bask = S.gotchaT; h.vx = 0; h.sus = 0; h.air = false; if (!h.swim) h.y = floorAt(h.x); st.stats.caught++; st.since++; if (h.id === 0) st.aim = -1; Sfx.play('sneakGotcha'); K.pop(st, h.x, h.y - 110, word, '#ff9a80', 30); FX.hit(h.x, h.y - 40, { k: 0.8 }); rumble(h.id, 0.6, 0.6, 260);
+  // whoever is caught comes back close by, or the other one is out of the picture: in the garden in the last hiding place before
+  // that guard, in the moat under the last lily pad, in the hall a few steps back
+  const homeOf = (h, g) => { const x = g ? Math.min(h.x, g.home) : h.x; return h.x > HX ? Math.min(h.x, Math.max(HX + 80, h.x - 260)) : Math.max(0, ...SPOTS.filter(q => (q[1] === 'pad') === h.x > MA && q[0] < x - 40).map(q => q[0])); };
+  function gotcha(st, h, word, g) {
+    if (h.bask > 0 || h.inv > 0) return; h.bask = S.gotchaT; h.home = homeOf(h, g); h.vx = 0; h.sus = 0; h.air = false; if (!h.swim) h.y = floorAt(h.x); st.stats.caught++; st.since++; if (h.id === 0) st.aim = -1; Sfx.play('sneakGotcha'); K.pop(st, h.x, h.y - 110, word, '#ff9a80', 30); FX.hit(h.x, h.y - 40, { k: 0.8 }); rumble(h.id, 0.6, 0.6, 260);
     if (st.since >= 2 && st.gold <= 0) { st.gold = 40; K.goldHelp(st, h.x > HX && h.x < VX ? 'Gold tea: they look up slower now!' : 'A gold cloud: their lanterns reach less far!'); }
   }
   const softer = st => (st.gold > 0 ? Math.max(0.4, S.cone - 0.12 * Math.max(0, st.since - 2)) : 1);   // (whoever is caught again and again is helped more each time)
@@ -192,7 +195,7 @@
   /* ---------- what happens on the way ---------- */
   function story(st, dt, live) {
     const [a, b] = st.h, both = f => f(a) && f(b) && a.bask <= 0 && b.bask <= 0;
-    if (st.gate < 1 && both(h => h.x > GATE - 125 && h.x < GATE)) { if (!st.gate) Sfx.play('sneakGate'); st.gate = Math.min(1, st.gate + dt / 0.9); if (st.gate === 1) { fxShake(0.12); K.pop(st, GATE, G0(GATE) - 170, 'It opens!', '#fff0b0', 24); } } else if (st.gate < 1) st.gate = Math.max(0, st.gate - dt);
+    if (st.gate < 1 && both(h => h.x > GATE - 125 && h.x < GATE)) { if (!st.gate) Sfx.play('sneakGate'); st.gate = Math.min(1, st.gate + dt / 0.9); if (st.gate === 1) { for (const h of st.h) h.cp = Math.max(h.cp || 0, 3150); fxShake(0.12); K.pop(st, GATE, G0(GATE) - 170, 'It opens!', '#fff0b0', 24); } } else if (st.gate < 1) st.gate = Math.max(0, st.gate - dt);
     if (!st.koi && both(h => h.swim && Math.abs(h.x - KOI) < 190)) { st.koi = { t: 0, x: KOI, y: WY + 150, from: st.h.map(h => [h.x, h.y]) }; Sfx.play('sneakKoi'); K.pop(st, KOI, WY - 40, 'Hold on!', '#ffe0a0', 30); }
     if (st.koi) koi(st, dt);
     if (!st.mon && both(h => Math.abs(h.x - LAMP) < 118 && st.clock - h.jumpT < 1)) { st.mon = { t: 0 }; Sfx.play('sneakRoar'); fxShake(0.5); Cam.punch(0.08); K.pop(st, LAMP - 40, HY - 300, 'RAAAWR!', '#ffcf5a', 46); for (const h of st.h) rumble(h.id, 0.8, 0.8, 400); }
@@ -268,10 +271,11 @@
     if (!id && st.aim >= 0 && st.aimD) return { act: 'throw', x: h.x, dist: st.aimD };
     if (hunter) { const s = SPOTS.filter(q => q[1] !== 'pad' && inReach(q) && Math.abs(q[0] - hunter.x) > 60 && (q[0] - h.x) * (h.x - hunter.x) > -30).sort((a, b) => Math.abs(a[0] - h.x) - Math.abs(b[0] - h.x)); return { act: 'hide', x: s.length ? s[0][0] : h.x + (h.x > hunter.x ? 200 : -200) }; }
     const oh = chasedBy(st, 1 - id); if (oh && Math.abs(oh.x - h.x) < 420) return id ? { act: 'save', x: oh.x, bop: basketTarget(st, h) === oh } : { act: 'save', x: h.x, hit: oh };
-    const rear = Math.min(h.x, o.x) - 50, left = st.guards.filter(g => !g.basket && g.state !== 'chase' && Math.max(g.x, g.home) > rear)   /* (one they slipped past is left alone) */.sort((a, b) => a.home - b.home), g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
+    const rear = Math.min(h.x, o.x) - 50, left = st.guards.filter(g => !g.basket && g.state !== 'chase' && Math.max(g.x, g.home) > rear)   /* (one they slipped past is left alone) */.sort((a, b) => a.home - b.home); let g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
     if (id && basketTarget(st, h)) return { act: 'bop', x: h.x, bop: true, g };
+    if (id && h.x > o.x) g = left.filter(q => q.x < h.x - 8 && q.x > o.x).pop() || g;   // (Bo is past somebody Pip still has in front: back, to the nearest one first, from behind)
     // the other one is past him already: Bo lets him look, meows and walks by; Pip slips by while he sleeps (Bo comes back with a basket)
-    if (o.bask <= 0 && o.x > g.x + 30 && h.x < g.x) { const d = g.x - h.x, naps = g.state === 'dizzy' && g.nap; if (id ? g.fool > (d + 24) / S.walk : naps && g.t > (d + 60) / S.walk && ahead(st, h.x, g.x + 60)) return { act: 'go', x: g.x + 60, g }; if (id && !naps && st.meow <= 0 && awake(g) && d < 320) return d < S.see && (g.sus > 0.1 || g.state === 'look') ? { act: 'meow', x: h.x, g } : { act: 'go', x: g.x, g, bold: true }; }
+    if (o.bask <= 0 && o.x > g.x + 8 && h.x < g.x) { const d = g.x - h.x, naps = g.state === 'dizzy' && g.nap; if (id ? g.fool > (d + 24) / S.walk : naps && g.t > (d + 60) / S.walk && ahead(st, h.x, g.x + 60)) return { act: 'go', x: g.x + 60, g }; if (id && !naps && st.meow <= 0 && awake(g) && d < 320) return d < S.see && (g.sus > 0.1 || g.state === 'look') ? { act: 'meow', x: h.x, g } : { act: 'go', x: g.x, g, bold: true }; }
     if (id) { if (ahead(st, h.x, 0, g)) return { act: 'sneak', x: g.x, g }; }
     const inSpot = spotAt(h.x, 8), reach = inSpot && g.home + 110 - inSpot <= S.pMax - 10;   // (from the middle of a hiding place: a step to the side changes nothing)
     if (!id && st.aim < 0 && !st.peb.some(q => q.lure) && reach && Math.abs(o.x - g.x) < 390 && o.x < g.x && 'stand patrol turn'.includes(g.state) && st.pouch > 0) { for (const d of [90, 130, 170, 210]) { const X = g.x + d, D = X - h.x; if (D < S.pMin || D > S.pMax) continue; const tA = (D - S.pMin) / (S.pMax - S.pMin) * S.aimT; const L = { x: X, t: tA + S.flyT + 0.05 }; /* let go a bit late it must work too: else the next guard hears it as well, and both come */ const far = { x: X + 65, t: L.t + 0.14 }; if ([0.25, 0.8].every(w => ahead(st, o.x, 0, g, L, tA + S.flyT + w) && ahead(st, o.x, 0, g, far, tA + S.flyT + 0.14 + w))) return { act: 'throw', x: h.x, dist: D, g }; } }
