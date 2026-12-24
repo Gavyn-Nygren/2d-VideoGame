@@ -278,7 +278,7 @@ MODES.tramrun = {
   plan(st, id) {
     const out = { z: 0, x: 0, act: false, jump: false, k: '' }; if (st.flow === 'surf') { if (!id && !st.near) { const x = st.hd.x; out.act = !st.sj && TR.SURF.some(q => x > q - 300 && x < q - 180); out.k = 'hop'; } else { out.act = !!st.near; out.k = 'brake'; } return out; } if (st.flow !== 'drive') return out; const H = st.hd;
     if (id === 0) {
-      const X = H.x, i = TR.LN.findIndex(q => q[0] > X), [ax, , k] = TR.LN[i - 1], [bx] = TR.LN[i]; if (k === 'L' && X < ax + 420 && st.ln !== ax && (st.box > 5 || H.turn)) { if (Math.abs(H.a) > 5.9) st.ln = ax; H.turn = 1; out.z = -1; out.k = 'loop'; return out; } if (H.a < -1.75) { out.z = -1; return out; }
+      const X = H.x, i = TR.LN.findIndex(q => q[0] > X), [ax, , k] = TR.LN[i - 1], [bx] = TR.LN[i]; if (k === 'L' && X < ax + 420 && st.ln !== ax && (st.box > 5 || H.turn)) { if (!H.turn) st.ln0 = st.loops; if (Math.abs(H.a) > 5.9 || st.loops > st.ln0) { st.ln = ax; H.turn = 0; return out; } /* (once round is enough, also for somebody who lets go late) */ H.turn = 1; out.z = -1; out.k = 'loop'; return out; } if (H.a < -1.75) { out.z = -1; return out; }
       if (k === 'F' && st.lf !== ax) { const ty = TR.G0 - TR.line(X); if (H.m === 'air' && (H.vy > 60 && H.y > ty - 30 || X > bx - 60)) st.lf = ax; else { out.act = true; out.k = 'fly'; return out; } }
       const d = 150, ty = TR.G0 - TR.line(X + d), w = clamp(Math.atan2(ty - H.y, d), -1.2, 1.1), e = w - H.a; out.z = e > 0.09 ? 1 : e < -0.09 ? -1 : 0; out.k = 'line'; return out;
     }
