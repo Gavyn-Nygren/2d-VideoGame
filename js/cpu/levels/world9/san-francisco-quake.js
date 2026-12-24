@@ -26,11 +26,15 @@
   // up through the hotel: to the foot of the stairs, over what rolls
   function climb(M, p, h, oh, st, info, dt) {
     const out = {}, [x, y] = MODES.quake.local(M, h.x, h.y), g = h.g; if (!g) { out.jump = h.vy < 0; const d = st.dir || 0; if (d) out[d < 0 ? 'left' : 'right'] = true; return out; }
-    // the other one is back before the second plank: down again to hold the rope
-    const lost = !M.fall && !oh.out && MODES.quake.local(M, oh.x, oh.y), need = lost && lost[1] > -2 * SFQ.hotel.h - 30 && lost[0] < SFQ.plank2[1] - 20, above = g.k > 2 || g.k === 2 && g.kind !== 'floor';
-    // or it is still behind the wardrobe, which takes two: all the way down
-    if (lost && !M.robe.gone && g.k >= 2 && lost[1] > -1.6 * SFQ.hotel.h && cpuFor(st, 'robe', true, dt) > 1) { out.down = true; if (g.k === 2) cpuSay(p, 'Coming back for you!', 3); return out; }
-    if (above && need && cpuFor(st, 'need', true, dt) > 1) { if (g.kind === 'stair') { out[g.k === 2 ? 'right' : 'down'] = true; return out; } const d = 540 - x; if (Math.abs(d) > 16) { out[d < 0 ? 'left' : 'right'] = true; hop(M, p, g.k, x, Math.sign(d), out); } else { out.down = true; cpuSay(p, 'Coming back for you!', 3); } return out; } if (!need) cpuFor(st, 'need', false, dt);
+    // the other one is back before the second plank: down the stairs again to hold the rope
+    const H = SFQ.hotel.h, lost = !M.fall && !oh.out && MODES.quake.local(M, oh.x, oh.y), need = lost && lost[1] > -2 * H - 30 && lost[0] < SFQ.plank2[1] - 20 && (g.k > 2 || g.k === 2 && g.kind === 'stair'); st.back2 = need ? (st.back2 || 0) + dt : Math.max(0, Math.min(1.5, st.back2 || 0) - dt);
+    if (st.back2 > 1 && (g.k > 2 || g.k === 2 && g.kind === 'stair')) {
+      // straight down through the floors where no stairs are in the way, and the last stairs on foot: they end by the far rope
+      cpuSay(p, 'Coming back for you!', 3); let d = 1; if (g.kind === 'stair') { d = g.up ? -1 : 1; if (g.k !== 2 && x > 70 && x < 510) d = 0; } else if (g.kind === 'roof' || g.k > 3) d = Math.abs(300 - x) > 14 ? Math.sign(300 - x) : 0;
+      st.dir = d; if (d) out[d < 0 ? 'left' : 'right'] = true; else out.down = true; if (g.kind === 'floor' && d) hop(M, p, g.k, x, d, out); return out;
+    }
+    // two floors ahead: far enough (a person may be slow, or have slid down again)
+    if (lost && !info.partnerCpu && g.kind === 'floor' && g.k > 2 && lost[1] - y > 1.5 * H) { if (cpuFor(st, 'up', true, dt) > 1.5) cpuSay(p, 'Up here!', 2); if (Math.abs(x - 290) > 40) { const d = st.dir = Math.sign(290 - x); out[d < 0 ? 'left' : 'right'] = true; hop(M, p, g.k, x, d, out); } return out; }
     if (g.kind === 'stair') { st.dir = g.up ? 1 : -1; out[g.up ? 'right' : 'left'] = true; return out; }
     if (g.kind === 'roof') { st.dir = 0; if (M.fall) return out; to(out, h, SFQ.hotel.x + 190 + p.id * 50, 12); return out; }
     const k = g.k === undefined ? 0 : g.k, s = M.stairs[k], up = s.b > s.a ? 1 : -1, past = st.past = (x - s.a) * up > (st.past ? -1 : 6), dir = past ? -up : (st.back > 0 && k !== 1 ? -up : up), [ox, oy] = MODES.quake.local(M, oh.x, oh.y);

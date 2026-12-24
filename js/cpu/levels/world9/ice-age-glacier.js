@@ -27,7 +27,7 @@
 
   function fall(M, p, h, oh, info) {
     const out = {}, F = ICE.fall, x = h.x - F.x, y = h.y - F.y, r = F.rows.find(r => r[0] > y - 20), left = info.partnerCpu ? info.first : h.x < oh.x; let X = r ? (left ? r[1] + 6 : r[2] - 6) : 0; if (r && r[2] - r[1] > 280) X = left ? r[1] + 14 : r[2] - 14;
-    const t = F.iced.find(q => y > q[1] - 420 && y < q[1] + q[3] && Math.abs((Math.abs(X - x) > 60 ? x : X) - q[0]) < q[2] + 36); if (t) X = x < t[0] ? t[0] - t[2] - 44 : t[0] + t[2] + 44; if (Math.abs(X) > F.w - 20) X = t ? (t[0] > 0 ? t[0] - t[2] - 44 : t[0] + t[2] + 44) : clamp(X, 20 - F.w, F.w - 20); to(out, X - x, 12); return out;
+    const t = F.iced.find(q => { const ty = MODES.glacier.towerY(M, q) - F.y; return y > ty - 420 && y < ty + q[3] && Math.abs((Math.abs(X - x) > 60 ? x : X) - q[0]) < q[2] + 36; }); if (t) X = x < t[0] ? t[0] - t[2] - 44 : t[0] + t[2] + 44; if (Math.abs(X) > F.w - 20) X = t ? (t[0] > 0 ? t[0] - t[2] - 44 : t[0] + t[2] + 44) : clamp(X, 20 - F.w, F.w - 20); to(out, X - x, 12); return out;
   }
 
   cpuBrain('glacier', {

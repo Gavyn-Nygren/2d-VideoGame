@@ -33,7 +33,7 @@ const max = +opt('max', 400), draw = args.includes('--draw'), log = +opt('log', 
       let s0 = (seed * 7919 + human * 101 + style.length * 13) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
       const P = window.__pipbo, G = P.G, R = (a, b) => a + (b - a) * Math.random(), lv = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); G.manual = true; P.CPU.errs.clear(); G.cpuOn = [human === 1, human === 0]; delete G.results[lv]; P.loadLevel(lv); G.introT = 0;
       const H = G.players[human], A = G.players[1 - human], brain = CPU.brains[cpuBrainKey(G.level.def)], dt = P.DT, mem = {}, K = { good: { lag: 0.06, rest: 0.05, len: [0.4, 1.2] }, slow: { lag: 0.12, rest: 0.2, len: [1, 4], bits: 1 }, wander: { lag: 0.08, rest: 0.08, len: [0.5, 2], odd: 0.14 }, rush: { lag: 0.05, rest: 0, len: [0, 0] }, away: { lag: 0.08, rest: 0.03, len: [8, 14] }, masher: { lag: 0.06, rest: 0.03, len: [0.5, 1.5], mash: 1 }, lost: { lag: 0.1, rest: 0.08, len: [0.5, 1.5], lost: 1 } }[style];
-      const M = { rest: style === 'away' ? 9 : 0.6, odd: 0, dir: 1, q: [], first: Math.random() < 0.5, flip: R(12, 30), last: {}, still: 0, go: 0, told: 0 };
+      const M = { rest: style === 'away' ? 9 : 0.6, odd: 0, dir: 1, q: [], first: Math.random() < 0.5, flip: R(12, 30), mem, last: {}, still: 0, go: 0, told: 0 };
       const pos = p => { const h = G.mst.h && G.mst.h[p.id]; return h ? { x: h.x, y: h.y, out: !!(h.out || h.hang) } : { x: p.x + 11, y: p.y + p.h, out: !p.alive }; };
       const person = () => {
         M.flip = M.last.act ? Math.max(3, M.flip) : M.flip - dt; if (M.flip < 0) { // (nobody lets go of a rope to change jobs)
@@ -52,7 +52,7 @@ const max = +opt('max', 400), draw = args.includes('--draw'), log = +opt('log', 
       };
       // how far they are: along, and up or down where the way goes there
       const far = p => { const q = pos(p), st = G.mst; if (st.surf) return st.surf.X + st.surf.s; if (code === '9-1') return q.x + (q.x > 40 * T && q.x < 60 * T || q.x > 172 * T && q.x < 190 * T ? Math.max(0, (code && 28 * T - q.y)) : 0); if (code === '9-2') return q.x < 3650 ? q.x : st.fall ? 5000 + q.x : 3650 + Math.max(0, 900 - q.y) * 1.2; if (code === '9-3') return st.part === 'fall' ? q.x + q.y : st.part === 'whale' ? q.x + 9000 : q.x; return q.x + Math.max(0, code === '9-4' && q.x > 5200 && q.x < 5600 ? (560 - q.y) : 0); };
-      const long = 'good,rush'.includes(style) ? 14 : 22, out = { log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
+      const long = 'good,rush'.includes(style) ? 14 : style === 'masher' ? 40 : 24, out = { log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
       const steps = Math.round(max / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
       try {
         for (let i = 0; i < steps && G.mode === 'play'; i++) {
