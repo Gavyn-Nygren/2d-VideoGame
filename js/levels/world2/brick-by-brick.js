@@ -94,7 +94,7 @@ MODES.brickyard = {
       cab: { x: 9 * T, y: BY.gy - 8, v: 0, in: false, up: 0, sw: 0, sv: 0 }, piece: null, next: 'O', bag: [], wait: 0.6, prev: {},
       balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, ham: 0, hamCd: 0,
       bucket: { m: Movers.add({ kind: 'bucket', x: 0, y: 0, w: 104, h: 12, off: true }), y: 8 * T, on: false, k: 0 }, gate: 0, pressed: false,
-      dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
+      dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0, kind: 0, pit: 2 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
     });
     st.next = this.deal(st); const L = (n, x0, y0, x1, y1, up) => Pickups.line('hexbolt', n, x0 * T, y0 * T, x1 * T, y1 * T, up);
     L(3, 28, 17.4, 33.5, 17.4, 50); L(5, 48, 17.4, 58.5, 17.4, 60); L(3, 71, 14.4, 77, 11.6, 0); L(4, 84, 8.8, 92, 8.8, 0); L(2, 105, 16.6, 119, 16.6, 0); L(2, 124.6, 16.6, 138, 16.6, 0); L(4, 154, 14, 160.8, 10.4, 30); L(3, 164, 13.4, 168.4, 15.4, 0); L(4, 172, 10.4, 184, 13, 40); for (const [a, b] of BY.pits.slice(2)) L(3, a + 2, 17.2, b - 1, 17.2, 40);
@@ -137,6 +137,11 @@ MODES.brickyard = {
   fits(cells, x, y) { return cells.every(([a, b]) => !this.solid(x + a, y + b)); },
   turned(cells, n) { return cells.map(([a, b]) => [n - 1 - b, a]); },
   land(cells, x, y) { let r = y; while (r < 27 && this.fits(cells, x, r + 1)) r++; return r; },
+  // where a brick comes to rest: one that would hang over the edge of the Big Wall slides off and comes down beside it: [column, row]
+  rest(cells, x, y) {
+    const r = this.land(cells, x, y), e = BY.wall.x0, over = cells.filter(([a]) => x + a < e); if (x < e - 4 || !over.length || over.length === cells.length || over.some(([a, b]) => this.solid(x + a, r + b + 1))) return [x, r];
+    const k = Math.max(...cells.map(c => c[0])) + x - e + 1; return this.fits(cells, x - k, r) ? [x - k, this.land(cells, x - k, r)] : [x, r];
+  },
   put(st, q) {
     const has = (a, b) => q.cells.some(c => c[0] === a && c[1] === b); q.id = st.dropped;
     for (const [a, b] of q.cells) { const x = q.x + a, y = q.row + b; if (y < 0) continue; G.level.grid[y][x] = '%'; st.cell[this.key(x, y)] = { col: q.col, m: (has(a, b - 1) ? 1 : 0) | (has(a + 1, b) ? 2 : 0) | (has(a, b + 1) ? 4 : 0) | (has(a - 1, b) ? 8 : 0), hp: 2, off: 0, id: q.id }; FX.dust((x + 0.5) * T, (y + 1) * T, 0, 2); }
@@ -156,6 +161,10 @@ MODES.brickyard = {
       const held = {}, cols = {}; for (let a = x - 5; a <= x + 5; a++) for (let r = 0; r < 27; r++) { const o = st.cell[this.key(a, r)]; if (!o) continue; (cols[o.id] = cols[o.id] || new Set()).add(a); const u = st.cell[this.key(a, r + 1)]; if (r === 26 || (u ? u.id !== o.id : this.solid(a, r + 1))) held[o.id] = true; }
       const id = Object.keys(cols).find(i => !held[i]); if (!id) return; for (const a of cols[id]) this.settle(st, a);
     }
+  },
+  // a brick that comes down on the builder breaks on the hard hat (nobody ends up inside one)
+  hardHat(st) {
+    const p = this.run; if (!p.alive) return; for (let y = Math.floor((p.y + 5) / T); y <= Math.floor((p.y + p.h - 5) / T); y++) for (let x = Math.floor((p.x + 5) / T); x <= Math.floor((p.x + p.w - 5) / T); x++) if (st.cell[this.key(x, y)]) { this.hit(st, x, y, 9); FX.word('Bonk!', this.mid(p), p.y - 30, '#ffe08a', 20); fxShake(0.1); return; }
   },
   // everything in this column drops as far as it can
   settle(st, x) {
@@ -182,7 +191,7 @@ MODES.brickyard = {
       if (!st.piece) { st.wait -= dt; if (st.wait <= 0) { const k = BY.kinds[st.next]; st.piece = { kind: st.next, cells: k[0].map(q => q.slice()), n: k[1], col: k[2], a: 0 }; st.next = this.deal(st); Sfx.play('byNew'); } }
       const q = st.piece; if (q) {
         q.a = Math.min(1, q.a + dt * 5); q.spin = Math.max(0, (q.spin || 0) - dt * 9); if (edge) { q.cells = this.turned(q.cells, q.n); q.spin = 1; Sfx.play('byTurn'); }
-        const col = this.colOf(st); q.x = col; q.top = Math.round((c.y + 62) / T); q.fit = this.fits(q.cells, col, q.top); q.row = q.fit ? this.land(q.cells, col, q.top) : null;
+        const col = this.colOf(st); q.x = col; q.top = Math.round((c.y + 62) / T); q.fit = this.fits(q.cells, col, q.top) && !q.cells.some(([a]) => col + a > 265 && col + a < 293); /* (not where the roof waits, nor on the hall) */ q.row = null; if (q.fit) [q.x, q.row] = this.rest(q.cells, col, q.top);
         if (dn && q.a >= 1) { if (q.fit) { st.fall.push({ cells: q.cells, n: q.n, col: q.col, x: col, y: c.y + 62, v: 260, row: 0 }); st.piece = null; st.wait = st.part === 5 ? 0.28 : 0.5; st.dropped++; Sfx.play('byDrop'); } else { q.no = 0.3; Sfx.play('bonk'); } }
         if (q.no) q.no = Math.max(0, q.no - dt);
       }
@@ -192,10 +201,11 @@ MODES.brickyard = {
   colOf(st) { const q = st.piece, xs = q.cells.map(c => c[0]), a = Math.min(...xs), b = Math.max(...xs); return Math.round(st.cab.x / T - (a + b + 1) / 2); },
   fallStep(st, dt) {
     const r = this.run; st.fall = st.fall.filter(q => {
+      if (q.ox) { q.ox = Math.max(0, q.ox - 260 * dt); return true; } // (sliding off the wall)
       q.v = Math.min(980, q.v + 2300 * dt); const ny = q.y + q.v * dt; let row = Math.floor(ny / T);
       // onto the digger's head
       const D = st.dig; if (D.mode === 'chase' && q.cells.some(([a, b]) => (q.x + a + 0.5) * T > D.x - 120 && (q.x + a + 0.5) * T < D.x + 150 && ny + (b + 1) * T > D.y - 176)) { D.stun = 1.7; D.v = 0; Sfx.play('byClang'); fxShake(0.3); FX.word('BONK!', D.x + 60, D.y - 230, '#ffe08a', 28); FX.shards((q.x + 1) * T, D.y - 180, 24, [q.col, '#fff'], 320); return false; }
-      if (!this.fits(q.cells, q.x, row + 1)) { let y = row; while (y > 0 && !this.fits(q.cells, q.x, y)) y--; q.row = y; const hitR = r.alive && q.cells.some(([a, b]) => rectHit(r, (q.x + a) * T + 2, (y + b) * T + 2, T - 4, T - 4)); if (hitR) this.squash(st, r); this.put(st, q); return false; }
+      if (!this.fits(q.cells, q.x, row + 1)) { let y = row; while (y > 0 && !this.fits(q.cells, q.x, y)) y--; const [nx] = this.rest(q.cells, q.x, y); if (nx !== q.x) { q.ox = (q.x - nx) * T; q.x = nx; q.y = y * T; q.v = 120; Sfx.play('byThud'); return true; } q.row = y; const hitR = r.alive && q.cells.some(([a, b]) => rectHit(r, (q.x + a) * T + 2, (y + b) * T + 2, T - 4, T - 4)); if (hitR) this.squash(st, r); this.put(st, q); return false; }
       q.y = ny; if (r.alive && q.cells.some(([a, b]) => rectHit(r, (q.x + a) * T + 5, ny + b * T + 5, T - 10, T - 10))) { if (r.grounded) this.squash(st, r); else { r.vy = Math.max(r.vy, q.v * 0.8); } }
       return true;
     });
@@ -245,10 +255,10 @@ MODES.brickyard = {
     if (D.mode === 'under') { if (st.part === 5) { D.mode = 'rise'; D.t = 0; Sfx.play('byRoar'); Cam.show(182 * T, 4 * T, 34 * T, 19 * T, 2.1); } return; }
     if (D.mode === 'rise') { const u = clamp(D.t / 1.5, 0, 1); D.y = 30 * T + (BY.gy - 30 * T) * (1 - Math.pow(1 - u, 3)); D.x = 187 * T; fxShake(0.12); if (Math.random() < dt * 60) FX.shards(191 * T, BY.gy, 2, ['#c98f58', '#a56d42', '#e6b872'], 260); if (D.t > 1.5 && !D.r) { D.r = true; D.jaw = 1; Sfx.play('byRoar'); fxShake(0.5); FX.ring(D.x + 110, D.y - 120, 220, '#ffffff', 6, 0.6); } if (D.t > 2.3) { D.mode = 'chase'; D.t = 0; } return; }
     if (D.mode === 'chase') {
-      const [pa, pb] = BY.pits[5], front = D.x + 135, gap = x - front; D.stun = Math.max(0, D.stun - dt); const want = D.stun > 0 ? 0 : clamp(74 + gap * 0.16, 62, 210); D.v += (want - D.v) * Math.min(1, dt * 3); D.x += D.v * dt; st.eng = (st.eng || 0) - dt; if (st.eng <= 0) { st.eng = 0.14; Sfx.play('byEngine'); } if (Math.random() < dt * 9) FX.smoke(D.x - 92, D.y - 206, 1, 'rgba(70,70,90,0.5)', 12);
+      const [pa, pb] = BY.pits[5], front = D.x + 135, gap = x - front; D.stun = Math.max(0, D.stun - dt); const pit = BY.pits.findIndex(q => x < q[1] * T); if (pit > D.pit) { D.pit = pit; D.kind = Math.max(0, D.kind - 1); } const want = D.stun > 0 ? 0 : clamp(44 + gap * 0.19, 46, 210) * (1 - D.kind * 0.15); /* (it takes its time after every bite, less so with every pit they get over) */ D.v += (want - D.v) * Math.min(1, dt * 3); D.x += D.v * dt; st.eng = (st.eng || 0) - dt; if (st.eng <= 0) { st.eng = 0.14; Sfx.play('byEngine'); } if (Math.random() < dt * 9) FX.smoke(D.x - 92, D.y - 206, 1, 'rgba(70,70,90,0.5)', 12);
       if (D.v > 20 && Math.random() < dt * 20) FX.dust(D.x - 120 + Math.random() * 180, D.y, -1, 1); if (D.v > 20 && D.t % 0.9 < dt) D.jaw = 1;
       for (let c = Math.floor((D.x - 40) / T); c <= Math.floor((D.x + 120) / T); c++) for (let y = BY.g - 7; y < BY.g; y++) if (st.cell[this.key(c, y)]) { this.hit(st, c, y, 2); D.jaw = 1; if (Math.random() < 0.3) Sfx.play('byChomp'); }
-      if (r.alive && x < front - 8 && this.feet(r) > D.y - 190) { D.jaw = 1; Sfx.play('byChomp'); FX.word('CHOMP!', x, r.y - 40, '#ffb3a0', 30); kill(r); D.x = Math.max(187 * T, Math.min(D.x, (G.safe[0] ? G.safe[0].x : x) - 135 - 11 * T)); D.v = 0; D.stun = Math.max(D.stun, 1.2); }
+      if (r.alive && x < front - 8 && this.feet(r) > D.y - 190) { D.jaw = 1; Sfx.play('byChomp'); FX.word('CHOMP!', x, r.y - 40, '#ffb3a0', 30); kill(r); D.kind = Math.min(4, D.kind + 1); D.x = Math.max(187 * T, Math.min(D.x, (G.safe[0] ? G.safe[0].x : x) - 135 - (10 + D.kind * 2) * T)); D.v = 0; D.stun = Math.max(D.stun, 1.2); }
       if (x > (pb + 1.4) * T && r.grounded) D.go = true; if (D.go) D.v = Math.max(D.v, 230); if (D.x > (pa + 5) * T) { if (D.go) { D.mode = 'sink'; D.t = 0; Pools.list.filter(q => q.kind === 'concrete')[5].glub = true; Sfx.play('byRoar'); fxShake(0.5); FX.word('Uh oh.', D.x + 60, D.y - 240, '#ffffff', 26); for (let i = 0; i < 6; i++) Pools.splash((pa + 1 + i * 2) * T, Pools.list[5], 1.8); } else { D.x = (pa + 5) * T; } }
       return;
     }
@@ -266,7 +276,7 @@ MODES.brickyard = {
   pre(dt) { const st = G.mst; this.craneStep(st, dt); this.digStep(st, dt); if (st.roof.done) this.endStep(st, dt); },
   endStep(st, dt) { const R = st.roof, was = R.done; R.done += dt; st.fire -= dt; if (st.fire <= 0) { st.fire = 0.22; const V = Cam.view(), x = V.x + (0.1 + Math.random() * 0.8) * V.w, y = V.y + (0.1 + Math.random() * 0.35) * V.h, c = BlockKit.cols[Math.random() * 8 | 0]; FX.sparks(x, y, 34, [c, '#ffffff'], null, 0, 380); FX.ring(x, y, 90, c, 4, 0.5); Lumen.flash && Lumen.flash(c, 0.1); Sfx.play('byFire'); } for (const p of G.players) heroPose(p.id, 'cheer'); if (was < 1.4 && R.done >= 1.4) { const c = (BY.hall[0] + BY.hall[1] + 1) / 2 * T; confetti(c - 60, 6 * T); confetti(c + 60, 6 * T); } if (R.done > 3.9) levelClear(); },
   step(dt) {
-    const st = G.mst, r = this.run, x = this.mid(r) / T; st.t += dt; Pickups.step(); this.fallStep(st, dt); this.hammerStep(st, dt); this.nibStep(st, dt); if (x > 92 && x < 146) this.ballStep(st, dt); this.gateStep(st, dt); if (st.flat) { st.flat.t -= dt; if (st.flat.t <= 0) st.flat = null; }
+    const st = G.mst, r = this.run, x = this.mid(r) / T; st.t += dt; Pickups.step(); this.fallStep(st, dt); this.hammerStep(st, dt); this.nibStep(st, dt); this.hardHat(st); if (x > 92 && x < 146) this.ballStep(st, dt); this.gateStep(st, dt); if (st.flat) { st.flat.t -= dt; if (st.flat.t <= 0) st.flat = null; }
     Pools.step({ onIn: (p, q) => { if (p.id) return; Pools.splash(this.mid(p), q, 1.3); if (q.kind === 'concrete') FX.word('Splorch!', this.mid(p), q.y - 34, '#e8ebf2', 22); kill(p); } }); if (G.mode !== 'play') return;
     const part = !st.cab.in ? 0 : st.part < 1 ? 1 : st.part; if (part !== st.part) { st.part = part; HUD.chapter('Wet Concrete', 'Drop bricks to make a way across'); }
     if (r.alive && r.grounded) {
@@ -302,7 +312,7 @@ MODES.brickyard = {
     this.drawDigger(st, t);
     // the bricks
     const g = G.level.grid; for (let y = Math.min(26, Math.ceil((V.y + V.h) / T)); y >= Math.max(0, Math.floor(V.y / T) - 1); y--) for (let x = Math.max(0, Math.floor(V.x / T)); x <= Math.min(311, Math.ceil((V.x + V.w) / T)); x++) { const q = st.cell[this.key(x, y)]; if (!q) continue; const dx = q.shake ? Math.sin(t * 70) * 2 * q.shake * 4 : 0; blitSprite(this.cellPic(q.col, q.m), x * T + dx, y * T + q.off); if (q.hp < 2) blitSprite(this.sprite('crack', 34, 36, 2, 3, c => art.crack(c)), x * T + dx, y * T + q.off); }
-    for (const q of st.fall) { this.pieceAt(q.cells, q.col, q.x * T, q.y); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; for (const [a, b] of q.cells) if (!q.cells.some(z => z[0] === a && z[1] === b - 1)) for (const o of [8, 22]) { ctx.beginPath(); ctx.moveTo((q.x + a) * T + o, q.y + b * T - 8); ctx.lineTo((q.x + a) * T + o, q.y + b * T - 8 - Math.min(60, q.v * 0.07)); ctx.stroke(); } }
+    for (const q of st.fall) { this.pieceAt(q.cells, q.col, q.x * T + (q.ox || 0), q.y); if (q.ox) continue; ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2; for (const [a, b] of q.cells) if (!q.cells.some(z => z[0] === a && z[1] === b - 1)) for (const o of [8, 22]) { ctx.beginPath(); ctx.moveTo((q.x + a) * T + o, q.y + b * T - 8); ctx.lineTo((q.x + a) * T + o, q.y + b * T - 8 - Math.min(60, q.v * 0.07)); ctx.stroke(); } }
     // the shutter and its button
     if (st.gate < 1 && Cam.see(174 * T, 11 * T, 300)) { const [x, y0, y1] = BY.shutter, h = (y1 - y0) * T; ctx.strokeStyle = '#2a1f1a'; ctx.lineWidth = 2; ctx.beginPath(); for (const s of [13, 47]) { ctx.moveTo(x * T + s, y0 * T - 42); ctx.lineTo(x * T + s, y0 * T + h * st.gate); } ctx.stroke(); ctx.save(); ctx.beginPath(); ctx.rect(x * T - 4, y0 * T - 4, 68, h + 4); ctx.clip(); blitSprite(this.sprite('shut', 64, h + 6, 2, 2, q => art.shutter(q, h)), x * T, y0 * T + h * st.gate); ctx.restore(); }
     if (Cam.see(168.5 * T, 17 * T, 100)) blitSprite(this.sprite('btn' + (st.pressed ? 1 : 0), 50, 30, 25, 26, q => art.button(q, st.pressed)), 168.5 * T, BY.plinth[2] * T);
