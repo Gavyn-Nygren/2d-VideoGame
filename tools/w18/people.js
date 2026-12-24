@@ -19,7 +19,8 @@
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
-// (90 s beside somebody who is away or stays behind).
+// (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
+// than about 8 looks like trembling.
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -81,12 +82,13 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
       }
       // how far they are, as one string per level: when it hasn't changed for long, nobody gets anywhere
       const st = G.mst, far = { runship: () => [Math.floor(st.s.x / 60), st.kr && st.kr.hits, st.kr && st.kr.s, st.done ? 1 : 0].join(), grapple: () => [Math.floor(Math.max(st.q[0].x, st.q[1].x) / 60), Math.floor(Math.min(st.q[0].x, st.q[1].x) / 60), Math.floor(((st.ride && st.ride.x) || 0) / 60)].join(), tidedig: () => [st.at, Math.floor(Math.max(...G.players.map(p => p.x)) / 60), Math.floor(((st.pit && st.pit.d) || 0) * 2), Math.floor(((st.bas && st.bas.d) || 0) / 15), Math.floor(((st.hold && st.hold.d) || 0) * 2), st.flood && st.flood.layer, st.k && st.k.hp, st.k && st.k.s, st.chest ? 1 : 0].join(), plankduel: () => [G.match.round, G.match.wins, st.stat.bonks, st.stat.blocks].join() }[G.level.def.mode];
-      const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = ''; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
+      const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
           cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
           const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
+          const X = st.q ? (st.q[1 - as].u !== undefined ? st.q[1 - as].u : st.q[1 - as].x) : pal.x, d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
           for (const p of G.players) if (!isFinite(p.x + p.y) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
           if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(st.q ? st.q.map(z => [z.s, Math.round(z.u !== undefined ? z.u : z.x), Math.round(z.h || z.y || 0)]) : G.players.map(z => [Math.round(z.x), Math.round(z.y)])));
         }
@@ -95,12 +97,12 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
         await new Promise(r => setTimeout(r, 0));
       }
       if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i];
-      return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && res.kind !== 'versus' && res.medal && res.medal.values, versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), where, idleMax: Math.round(idleMax), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(st.q ? st.q.map(z => [z.s, Math.round(z.x), Math.round(z.y || 0)]) : G.players.map(z => [Math.round(z.x), Math.round(z.y)])), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+      return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: res && res.kind !== 'versus' && res.medal && res.medal.values, versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(st.q ? st.q.map(z => [z.s, Math.round(z.x), Math.round(z.y || 0)]) : G.players.map(z => [Math.round(z.x), Math.round(z.y)])), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
     }, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
-    console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault`); await browser.close(); process.exitCode = bad ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });

@@ -30,7 +30,7 @@
     const x = N(p), full = M.bas.vis > 10.3 * T, on = p.onMover === M.raft; if (p.id && !full && x > 47.6 && (feet(p) < 13.4 * T || x > 50.5) && N(o) < 47.6) return mv(st, p, 44); /* (up too soon: the other one still needs water) */ if (x > 47.6 && feet(p) < 13.4 * T) { const wait = x > 53 && N(o) < 47.6; if (wait) cpuSay(p, 'Up here!', 7); return crab(st, p, mv(st, p, wait ? 54 : 63)); }
     if (x > 47.2 && x < 50.5 && feet(p) > 13.4 * T) return { left: true, jump: p.coyote > 0 && !p.grounded && x > 47.5 && !was(p).jump || p.vy < 0 };
     if (full) { if (x < 41) return mv(st, p, 44, 8); const out = { right: true }; if (feet(p) > 13 * T + 4 && x > 45.4) out.jump = p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0; else if (p.coyote > 0 && !p.grounded) out.jump = !was(p).jump; return out; }
-    if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } if (on && !full && cpuFor(st, 'dry', M.bas.d === st.basD, dt) > 5) cpuSay(p, 'More water, please!', 7); st.basD = M.bas.d; return mv(st, p, 45.6, 8); }
+    if (!p.id) { if (x < 41.6) return mv(st, p, 45, 8); const c = M.bas.d > 10.3 * T && M.bas.vis > 9.4 * T ? 0 : [48, 49].find(q => tile(q, Math.floor((feet(p) - 4) / T)) === '%'); if (c && on) { const out = mv(st, p, c - 0.4, 3); out.jump = false; if (x > 46) { out.right = true; out.act = true; } return out; } if (on && !full && cpuFor(st, 'dry', M.bas.d === st.basD, dt) > 5) cpuSay(p, 'More water, please!', 7); st.basD = M.bas.d; const more = on && [16, 17, 18].some(y => y * T < feet(p) && (tile(48, y) === '%' || tile(49, y) === '%')); return mv(st, p, more ? 47.2 : 45.6, 8); } // (there is more to dig as the raft goes up: stay beside it)
     if (x > 41.8) return { left: true, jump: p.grounded || p.coyote > 0 ? !was(p).jump : p.vy < 0 }; // (got in too soon: out again on the left, up the ledges or off the raft)
     if (M.bas.d > 10.3 * T) return mv(st, p, 41.2, 6); if (Math.abs(x - 38) > 0.24) return mv(st, p, 38, 4); if (!M.bucket) cpuSay(p, 'Going up!', 4); return M.bucket ? pour(p, 1) : tap(p, {});
   }
@@ -64,8 +64,8 @@
     const F = M.flood, x = N(p), C2 = F.claw; if (F.t < 1.2 || F.fly !== undefined) return {};
     if (C2 && C2.t < 1.25 && Math.abs(cpuCx(p) - C2.x) < 58) return mv(st, p, C2.s ? 135.4 : 138.6, 6);
     if (p.id) { const out = mv(st, p, C2 ? (C2.s ? 135.6 : 138.6) : 138, 10); if (F.leak > 0.2) tap(p, out); out.jump = false; return out; }
-    if (F.layer === undefined || !F.left) return mv(st, p, C2 ? (C2.s ? 135.6 : 138.6) : 136.4, 8); let b = null; for (let c = 134; c < 140; c++) for (const y of [1, 0]) if (tile(c, F.layer + y) === '%') { const d = Math.abs(c + 0.5 - x) + (y ? 0 : 0.3) + (C2 && Math.abs((c + 0.5) * T - C2.x) < 50 ? 6 : 0); if (!b || d < b.d) b = { c, d }; break; }
-    if (!b) return {}; const out = mv(st, p, clamp(b.c + 0.5, 134.8, 139.2), 5); out.jump = false; out.act = true; return out;
+    if (F.layer === undefined || !F.left) return mv(st, p, C2 ? (C2.s ? 135.6 : 138.6) : 136.4, 8); let b = null; for (let c = 134; c < 140; c++) for (const y of [1, 0]) if (tile(c, F.layer + y) === '%') { const d = Math.abs(c + 0.5 - x) + (y ? 0 : 0.3) + (C2 && Math.abs((c + 0.5) * T - C2.x) < 50 ? 6 : 0) - (c === st.col ? 0.7 : 0); if (!b || d < b.d) b = { c, d }; break; }
+    if (!b) return {}; st.col = b.c; /* (one block at a time, no dithering between two) */ const out = mv(st, p, clamp(b.c + 0.5, 134.8, 139.2), 5); out.jump = false; out.act = true; return out;
   }
   function king(st, p, o, M) {
     const k = M.k, cx = cpuCx(p), x = N(p), d = Math.sign(cx - k.x) || 1; if (M.done) { const D = G.level.door; return x > TIDE.gate - 2 && !M.gateU ? {} : mv(st, p, (D.x + D.w / 2 + (p.id ? 9 : -9)) / T, 4); }
