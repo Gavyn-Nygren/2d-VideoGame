@@ -97,7 +97,7 @@ const Quill = {
   waits() { this._wait++; },
   later() { if (!(this.opens || this.scouting) || this._whole || !this.over() || this._made++ < (this.scouting ? 1 : 2)) return false; this._wait++; return true; },
   opening() {   // render() calls this at the start of every frame
-    const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
+    Painters.tick(); const now = performance.now(); if (this._for !== G.level) { this._for = G.level; this._from = now; this.opens = this.on() && !G.manual; this._wait = 1; this._spots = null; }
     if (this.opens && (!this._wait || now - this._from > 6000)) this.opens = false; this._wait = this._made = 0; this._until = now + 26;
   },
   // ----- and then the rest of it, before anybody gets there. The level's own drawing hooks run for a stretch that is not in the
@@ -107,7 +107,7 @@ const Quill = {
   scouting: false, _spots: null, _sky: false, _n: 0,
   coming(k) { return this.scouting ? 1 : k; },   // how far something has come that fades in later (a dawn): all the way, for a scout
   ahead() {
-    if (this.opens || G.manual || !Cam.on || !G.lmode || (G.mode !== 'ready' && G.mode !== 'play') || !this.on()) return;
+    Painters.end(); if (Painters.on || this.opens || G.manual || !Cam.on || !G.lmode || (G.mode !== 'ready' && G.mode !== 'play') || !this.on()) return;
     const card = G.mode === 'ready', V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min; if (!card && ++this._n % 8) return;
     if (!this._spots) { this._spots = []; for (let y = 0; y < Cam.mapH(); y += h) for (let x = 0; x < Cam.mapW(); x += w) this._spots.push([x, y]); this._sky = true; }
     let best = this._sky ? 0 : -1, near = this._sky ? 0 : card ? Infinity : 1500; this._spots.forEach(([x, y], i) => { const d = Math.hypot(x + w / 2 - V.x - V.w / 2, y + h / 2 - V.y - V.h / 2); if (d < near) { near = d; best = i; } });
