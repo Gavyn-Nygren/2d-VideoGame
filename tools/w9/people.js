@@ -9,6 +9,9 @@
 //   masher   presses jump and the action all the time
 //   lost     does nothing at a place for two, until a speech bubble has said for a while what to do
 //   chaos    plays on, but every few seconds presses anything at all for a while: a small child has the controller
+//   tail     hangs back: lets the other one go a good way ahead before it follows
+//   hold     keeps the key to the right down all the time, whatever happens (lets go only for a job)
+//   quit     puts the controller down for good when the last part begins
 // Which of two jobs the person takes (hold or cross, high or low road) is thrown for every few seconds.
 // One line per run: time, falls of the person and of the computer, and what looked wrong:
 //   STUCK    neither came any further for a long time although the person was playing       LEFT  far apart for long
@@ -20,7 +23,7 @@
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const codes = (args.find(a => !a.startsWith('--')) || '9-1,9-2,9-3,9-4').split(','), styles = opt('styles', 'good,slow,wander,rush,away,masher,lost,chaos').split(','), seeds = opt('seeds', '1').split(',').map(Number), as = opt('as', '0,1').split(',').map(Number);
+const codes = (args.find(a => !a.startsWith('--')) || '9-1,9-2,9-3,9-4').split(','), styles = opt('styles', 'good,slow,wander,rush,away,masher,lost,chaos,tail,hold,quit').split(','), seeds = opt('seeds', '1').split(',').map(Number), as = opt('as', '0,1').split(',').map(Number);
 const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--draw') || !!shots, log = +opt('log', 0), show = opt('show', '');
 
 (async () => {
@@ -34,7 +37,7 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       let s0 = (seed * 7919 + human * 101 + style.length * 13) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
       const P = window.__pipbo, G = P.G, R = (a, b) => a + (b - a) * Math.random(), lv = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); G.manual = true; P.CPU.errs.clear(); G.cpuOn = [human === 1, human === 0]; delete G.results[lv]; P.loadLevel(lv); G.introT = 0;
-      const H = G.players[human], A = G.players[1 - human], brain = CPU.brains[cpuBrainKey(G.level.def)], dt = P.DT, mem = {}, K = { good: { lag: 0.06, rest: 0.05, len: [0.4, 1.2] }, slow: { lag: 0.12, rest: 0.2, len: [1, 4], bits: 1 }, wander: { lag: 0.08, rest: 0.08, len: [0.5, 2], odd: 0.14 }, rush: { lag: 0.05, rest: 0, len: [0, 0] }, away: { lag: 0.08, rest: 0.03, len: [8, 14] }, masher: { lag: 0.06, rest: 0.03, len: [0.5, 1.5], mash: 1 }, lost: { lag: 0.1, rest: 0.08, len: [0.5, 1.5], lost: 1 }, chaos: { lag: 0.08, rest: 0.04, len: [0.5, 2], wild: 0.16 } }[style];
+      const H = G.players[human], A = G.players[1 - human], brain = CPU.brains[cpuBrainKey(G.level.def)], dt = P.DT, mem = {}, K = { good: { lag: 0.06, rest: 0.05, len: [0.4, 1.2] }, slow: { lag: 0.12, rest: 0.2, len: [1, 4], bits: 1 }, wander: { lag: 0.08, rest: 0.08, len: [0.5, 2], odd: 0.14 }, rush: { lag: 0.05, rest: 0, len: [0, 0] }, away: { lag: 0.08, rest: 0.03, len: [8, 14] }, masher: { lag: 0.06, rest: 0.03, len: [0.5, 1.5], mash: 1 }, lost: { lag: 0.1, rest: 0.08, len: [0.5, 1.5], lost: 1 }, chaos: { lag: 0.08, rest: 0.04, len: [0.5, 2], wild: 0.16 }, tail: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] }, hold: { lag: 0.05, rest: 0, len: [0, 0] }, quit: { lag: 0.08, rest: 0.04, len: [0.4, 1.2] } }[style];
       const M = { rest: style === 'away' ? 9 : 0.6, odd: 0, dir: 1, q: [], first: Math.random() < 0.5, flip: R(12, 30), mem, last: {}, still: 0, go: 0, told: 0 };
       const pos = p => { const h = G.mst.h && G.mst.h[p.id]; return h ? { x: h.x, y: h.y, out: !!(h.out || h.hang) } : { x: p.x + 11, y: p.y + p.h, out: !p.alive }; };
       const person = () => {
@@ -45,6 +48,9 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
         if (M.rest > 0) { M.rest -= dt; M.busy = false; o = {}; } else if (calm && Math.random() < K.rest * dt) M.rest = R(...K.len);
         else if (M.odd > 0) { M.odd -= dt; M.busy = false; o = { left: M.dir < 0, right: M.dir > 0, jump: M.oj && M.odd % 0.8 < 0.3 }; } else if (K.odd && calm && Math.random() < K.odd * dt) { M.odd = R(0.4, 2.2); M.dir = Math.random() < 0.7 ? -1 : 1; M.oj = Math.random() < 0.5; }
         if (K.wild) { if (M.wild > 0) { M.wild -= dt; M.busy = false; M.wn = (M.wn || 0) - dt; if (M.wn < 0) { M.wn = R(0.1, 0.9); const q = Math.random; M.wo = { left: q() < 0.4, right: q() < 0.4, up: q() < 0.2, down: q() < 0.25, jump: q() < 0.45, act: q() < 0.4 }; } o = Object.assign({}, M.wo); } else if (Math.random() < K.wild * dt) M.wild = R(1, 5); }
+        if (style === 'tail') { const gap = pos(A).x - pos(H).x; M.tl = gap > 60 && gap < 340 && calm && !o.act ? (M.tl || 0) + dt : 0; if (M.tl > 0 && M.tl < 3.5) { M.busy = false; o = {}; } }
+        if (style === 'hold' && !o.act && !o.left) o.right = true;
+        if (style === 'quit' && (M.quit = M.quit || { '9-1': () => H.x > 415 * T && H.grounded, '9-2': () => G.mst.car.go > 1, '9-3': () => G.mst.part === 'whale', '9-4': () => G.mst.surf }[code]())) { M.busy = false; o = {}; }
         if (K.bits && calm && G.time % 3 > 2.4) { delete o.left; delete o.right; } // (walks in short bits)
         if (style === 'rush') { const q = pos(H); if (q.out) M.calm = 5; M.calm = (M.calm || 0) - dt; M.still = idle && M.calm < 0 ? M.still + dt : 0;  if (M.still > 0.5) M.go = 0.9; if (M.go > 0) { M.go -= dt; o.right = true; delete o.left; if (Math.abs(H.vx) < 20 && G.time % 0.5 < 0.25) o.jump = true; } }
         if (K.mash) { M.mj = (M.mj || 0) - dt; if (M.mj < -0.12) M.mj = R(0.4, 1.8); if (M.mj < 0 && H.grounded) o.jump = !o.jump; M.ma = (M.ma || 0) - dt; if (M.ma < -0.15) M.ma = R(0.3, 1.1); if (M.ma < 0) o.act = true; }

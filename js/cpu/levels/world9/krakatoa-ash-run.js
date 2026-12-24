@@ -81,7 +81,8 @@
     // Pip stayed on the other side of the hot river, or went back there: Bo cools a way back and fetches them
     const left = S.lava.find(l => h.y > 300 && h.x >= l.x1 - 4 && h.x < l.x1 + 420 && oh.x > l.x0 - 700 && oh.x < l.x1 - 60 && h.x - oh.x > 320); if (cpuFor(st, 'fetch', left && !oh.out, dt) > 1.5) { const c = left.c, n = c.length; if (st._for_fetch < 3) cpuSay(p, 'Wait, I’ll get you!', 2.4); if (h.x > left.x1 + 40) { out.left = true; return out; } out.act = h.face < 0; if (h.face > 0 || Math.min(c[n - 1], c[n - 2], c[n - 3]) > 0.7) out.left = true; return out; }
     const past = S.lava.find(l => h.x >= l.x1 - 4 && h.x < l.x1 + 120 && oh.x < l.x1 + 26 && oh.x > l.x0 - 60); if (past) { if (h.x < past.x1 + 62) { out.right = true; return out; } const i = Math.floor((oh.x - past.x0) / ASH.cell); if (!oh.out && past.c[Math.max(0, i)] < 0.75) { face(-1); out.act = h.face < 0; } return out; }
-    const X = Math.min(oh.x + (S.part === 3 ? (S.blast ? 900 : -40) : -56), S.part === 3 ? ASH.boat - 30 : 1e9); if (S.rains && S.rains.some(r => h.x > r.x0 - 60 && h.x < r.x1 + 20) && Math.abs(oh.x - h.x) < 60) return out;
+    let X = Math.min(oh.x + (S.part === 3 ? (S.blast ? 900 : -40) : -56), S.part === 3 ? ASH.boat - 30 : 1e9); const wet = S.lava.find(l => X > l.x0 - 10 && X < l.x1 + 24 && h.x > l.x1 - 6); if (wet) X = wet.x1 + 24; // (beside Pip, but not back on to the lava)
+    if (S.rains && S.rains.some(r => h.x > r.x0 - 60 && h.x < r.x1 + 20) && Math.abs(oh.x - h.x) < 60) return out;
     const on = walk(st, S, p, h, out, X, 14); if (!on && !info.partnerCpu && X > h.x + 200 && cpuFor(st, 'dark', true, dt) > 3) { st._for_dark = -9; cpuSay(p, 'The flower is shut. Bring the light!', 2.6); } if (S.part === 3 && h.g === 'boat') delete out.jump; return out;
   }
   // fireflies asleep within reach of the fan
