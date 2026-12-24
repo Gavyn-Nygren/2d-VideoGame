@@ -14,9 +14,9 @@
 WORLDS[16].kits = ['backdrops/world1-drawn.js'];   // (DrawnKit, for the painters in the background: js/painters.js)
 
 Object.assign(TERRAINS, {
-  w17temple: { body: 'rock', cut: 'masonry', pure: true, col: '#8f8b72', col2: '#6e6b58', deep: '#2a2a26', stone: '#b7b296', top: 'grass', grass: '#7f9146', grass2: '#4a5d30', flowers: ['#efe2c0', '#c98a4a'], under: 'roots' },
-  w17wall: { body: 'rock', cut: 'masonry', pure: true, col: '#5f6a5c', col2: '#495348', deep: '#1c2422', stone: '#82897a', grass: '#66794a', grass2: '#3f5232', top: 'none', flowers: [], under: '' },
-  w17gold: { body: 'rock', cut: 'masonry', pure: true, col: '#b48d55', col2: '#8c6a3f', deep: '#35261f', stone: '#d9bd85', top: 'grass', grass: '#97964a', grass2: '#5f6530', flowers: [], under: 'roots' },
+  w17temple: { body: 'rock', cut: 'masonry', cutting: { gone: 0 }, pure: true, col: '#8f8b72', col2: '#6e6b58', deep: '#2a2a26', stone: '#b7b296', top: 'grass', grass: '#7f9146', grass2: '#4a5d30', flowers: ['#efe2c0', '#c98a4a'], under: 'roots' },
+  w17wall: { body: 'rock', cut: 'masonry', cutting: { gone: 0 }, pure: true, col: '#5f6a5c', col2: '#495348', deep: '#1c2422', stone: '#82897a', grass: '#66794a', grass2: '#3f5232', top: 'none', flowers: [], under: '' },
+  w17gold: { body: 'rock', cut: 'masonry', cutting: { gone: 0 }, pure: true, col: '#b48d55', col2: '#8c6a3f', deep: '#35261f', stone: '#d9bd85', top: 'grass', grass: '#97964a', grass2: '#5f6530', flowers: [], under: 'roots' },
   w17earth: { body: 'earth', pure: true, col: '#7d5f42', col2: '#5b432f', deep: '#261d1b', stone: '#969078', top: 'grass', grass: '#82974a', grass2: '#46602f', flowers: ['#d9713f', '#e2b64c', '#f1e6cb', '#b85a4a'], under: 'roots' },
   w17cliff: { body: 'rock', cut: 'cliff', pure: true, col: '#7f7a69', col2: '#5e5a4e', deep: '#23262a', stone: '#a5a08a', top: 'grass', grass: '#829a4c', grass2: '#456233', flowers: ['#e2b64c', '#f1e6cb', '#c9705a'], under: 'roots' },
 });

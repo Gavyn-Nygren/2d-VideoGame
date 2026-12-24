@@ -566,9 +566,11 @@ const canoeLagoonPic = later => canoeKeep('lagoon', 860, 400, 430, 392, c => Dra
 // falling: the lagoon from far above comes up at them between the cliffs: jungle, a ring of sand, shallows, deep water, and the
 // boil of foam where the falls land
 function canoeFallBack(st, e) {
-  const t = G.clock, d = Math.max(7, st.C.foot - e.z + 3), hy = e.hy, m = CANOE.F / d, X = 480 - e.x * m; canoeSkyDraw(st, e, 'lagoon', 1); ctx.fillStyle = '#c79e6c'; ctx.fillRect(0, hy, 960, 540 - hy);
-  const sp = canoeLagoonPic(); if (sp !== Quill.none) ctx.drawImage(sp, X - 430 * m / 10, hy + 3 - 392 * m / 10, 860 * m / 10, 400 * m / 10);
-  _cnK = CANOE_LOOKS.fall.water; for (let i = 0; i < 20; i++) { const u = i / 19 * 2 - 1, r = (1.8 + 0.8 * Math.sin(t * 7 + i * 2.1)) * m; QWater.foam(X + u * 8 * m, hy - 0.3 * m, Math.max(1.6, r), i, _cnK); }
+  // Y: how high in the picture the face of the falls ends. The lagoon begins there
+  const t = G.clock, dz = clamp(st.C.foot - e.z, 3, CANOE.far); let Y = 540; for (let q = Math.max(2, dz - 14); q <= dz; q += 1) Y = Math.min(Y, e.hy + (e.y - canoeSurf(st, e.z + q)) * CANOE.F / q);
+  const d = Math.max(7, st.C.foot - e.z + 3), hy = e.hy, m = CANOE.F / d, X = 480 - e.x * m; canoeSkyDraw(st, e, 'lagoon', 1); ctx.fillStyle = '#c79e6c'; ctx.fillRect(0, hy, 960, 540 - hy);
+  const sp = canoeLagoonPic(); if (sp !== Quill.none) ctx.drawImage(sp, X - 430 * m / 10, Y + 3 - 392 * m / 10, 860 * m / 10, 400 * m / 10);
+  _cnK = CANOE_LOOKS.fall.water; for (let i = 0; i < 20; i++) { const u = i / 19 * 2 - 1, r = (1.8 + 0.8 * Math.sin(t * 7 + i * 2.1)) * m; QWater.foam(X + u * 8 * m, Y - 0.3 * m, Math.max(1.6, r), i, _cnK); }
 }
 function canoeKingDraw(st, e, k, cx, s, t) {
   const C0 = st.C, z = e.z + CANOE.F / s, yy = canoeA(C0.y, z), x = cx + k.x * s, Y = e.hy + (e.y - yy) * s, u = k.s === 'rise' ? clamp(k.t / 1.1, 0, 1) : 1, flee = k.s === 'flee', q = s / 21.5, off = k.over ? k.over * k.over * 16 * s : 0, away = k.s === 'logs' || k.s === 'wave', bob = Math.sin(t * 2.6) * 0.06 * s, K = _cnK = CANOE_LOOKS[canoeZone(C0, z).k].water;

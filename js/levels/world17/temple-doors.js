@@ -335,7 +335,9 @@ MODES.temple = {
   },
   drawSun(st, ry) {
     const x = 225.5 * T, y = ry - 150, k = st.done ? 1 : st.sun, s = st.snake; ctx.strokeStyle = 'rgba(255,214,120,0.95)'; ctx.lineWidth = 5; ctx.lineCap = 'round'; if (k > 0.01) { ctx.beginPath(); ctx.arc(x, y, 72, -1.571, -1.571 + 6.283 * k); ctx.stroke(); } JK.put(this.pic('hand', 30, 100, 15, 82, TDart.hand), x, y, k * 6.2832); Lumen.lamp(x, y, 150 + 80 * k, '#ffd873', 0.4 + 0.6 * k);
-    if (k > 0.05 || st.done) { const a = st.done ? Math.max(0.12, 0.6 - (st.gate || 0) * 0.5) : 0.1 + 0.26 * k; ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(x, y, s.x, s.y); g.addColorStop(0, `rgba(255,236,160,${a})`); g.addColorStop(1, `rgba(255,220,120,${a * (st.done ? 1 : k)})`); ctx.fillStyle = g; const u = st.done ? 1 : k, ex = x + (s.x + 20 - x) * u, ey = y + (s.y - y) * u; ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(ex, ey - 52 * u - 6); ctx.lineTo(ex, ey + 52 * u + 6); ctx.lineTo(x, y + 12); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    if (k > 0.05 || st.done) { const a = st.done ? Math.max(0.12, 0.6 - (st.gate || 0) * 0.5) : 0.1 + 0.26 * k; ctx.save(); ctx.globalCompositeOperation = 'lighter'; // (it thins out towards its end: a cut edge would lie across the snake's face)
+      const u = st.done ? 1 : k, ex = x + (s.x - 70 - x) * u, ey = y + (s.y - y) * u, g = ctx.createLinearGradient(x, y, ex, ey), b = a * (st.done ? 1 : 0.3 + 0.7 * k); g.addColorStop(0, `rgba(255,236,160,${a})`); g.addColorStop(0.55, `rgba(255,222,124,${b * 0.9})`); g.addColorStop(0.8, `rgba(255,220,120,${b * 0.5})`); g.addColorStop(1, 'rgba(255,220,120,0)'); ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x, y - 12); ctx.lineTo(ex, ey - 62 * u - 6); ctx.lineTo(ex, ey + 62 * u + 6); ctx.lineTo(x, y + 12); ctx.closePath(); ctx.fill(); ctx.restore(); }
   },
   drawDisc(st) {
     const m = st.disc; if (st.trap === 'disc' || st.trap === 'geyser' || (st.trap === 'out' && m.y < 26 * T)) {
