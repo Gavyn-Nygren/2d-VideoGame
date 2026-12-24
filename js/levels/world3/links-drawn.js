@@ -6,6 +6,7 @@
    A course says what its ground is made of in  mats[name].pen:
      { kind: 'earth' | 'cliff' | 'masonry' | 'boards' | a painter(c, mass, x0, y0, x1, y1), cut: {...} for js/quill-rock.js,
        col, col2, deep, stone: colours, layers: how deep each layer of the soil goes (QRock.LAYERS), sink: how dark it gets, 0..1,
+       inside(c, mass, x0, y0, S): what lies in it (pipes, bones), painted before the turf,
        hang: 'roots' | 'stalactites' | 'icicles' below an island or a roof, wall: false for no weeds on its walls,
        tops: { fair, rough, green, tee, sand, wood, stone ... } }, what grows or lies on it, for each kind of ground (LK_SURF):
          { as: 'grass', leaf, dark, h: how tall, stripe: 0..1 how clearly it is mown in stripes, flowers: [...] }
@@ -64,6 +65,7 @@ const LKD = {
         const H1 = [], lite = rgbaOf(hexOf(qMix(t.col, '#ffe6b8', 0.5)), 0.5), dark = rgbaOf(hexOf(t.deep), 0.4); for (const [w, s] of walls) { g.fillStyle = s > 0 ? lite : dark; for (const k of s > 0 ? [1] : [1, 0.55]) { g.beginPath(); for (let i = 0; i < w.length; i += 2) g.lineTo(w[i] + s * 3, w[i + 1]); for (let i = w.length - 2; i >= 0; i -= 2) g.lineTo(w[i] - s * (s > 0 ? 3.4 + 2.4 * this.n(5, w[i + 1] * 0.07) : 13 + 6 * this.n(9, w[i + 1] * 0.05)) * k, w[i + 1]); g.closePath(); g.fill(); } if (s < 0) for (let i = 0; i < w.length - 2; i += 2) for (let j = 0; j < 2; j++) { const h = hash(Math.round(w[i + 1]) + j, m.id * 5 + 1); if (h % 7 === 0) continue; const X = w[i], Y = w[i + 1] + j * 4.5, l = 9 + h % 12; H1.push([X - 1, Y + l * 0.55, X + l * 0.5, Y, X + l, Y - l * 0.7]); } }
         if (walls.under) { const q = walls.under; g.fillStyle = dark; for (const k of [1, 0.5]) { g.beginPath(); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1] + 4); for (let i = q.length - 2; i >= 0; i -= 2) g.lineTo(q[i], q[i + 1] - (26 + 9 * this.n(4, q[i] * 0.04)) * k); g.closePath(); g.fill(); } for (let i = 0; i < q.length - 2; i += 2) for (let j = 0; j < 2; j++) { const h = hash(Math.round(q[i] / 9) * 2 + j, m.id * 3 + 7); if (h % 6 === 0) continue; const X = q[i] - j * 4.5, l = 9 + h % 13; H1.push([X - l * 0.4, q[i + 1] + 1, X, q[i + 1] - l * 0.6, X + l * 0.55, q[i + 1] - l * 1.2]); } }
         Quill.lines(g, H1, 1, rgbaOf(ink, 0.5), { wob: 0.2, seed: 4, a: 0, b: 0.7 });
+        if (p.inside) p.inside(g, m, x0, y0, S);
       } Quill.glue(g);
       // (two kinds of ground that meet: the joint between them, drawn by the one on the right)
       if (m.jl !== null && !m.un && m.x0 > a && m.x0 < b) { const w = []; for (let y = Math.max(m.y(m.x0), m.jl) + 16; y < y0 + S + 20; y += 11) w.push(m.x0 + this.n(m.id + 31, Math.round(y / 11) * 0.37) * 1.6, y); if (w.length > 5) { Quill.line(c, w, 5, rgbaOf(hexOf(t.deep), 0.35), { a: 0.02, b: 0.02, seed: m.id + 2, wob: 0.6 }); Quill.line(c, w, 1.9, ink, { a: 0.02, b: 0.02, seed: m.id + 1, wob: 0.4 }); } }
@@ -143,6 +145,7 @@ const LKD = {
       N.push([(a * 3 + b) / 4 + k * 0.6, f(a) - lip(a) * 0.62], [(a + b * 3) / 4 + k * 0.6, f(b) - lip(b) * 0.62]); Quill.ink(c, E, 1.1, ink, { seed: h & 255, wob: 0.2 }); Quill.ink(c, P, 1.1, ink, { seed: h & 127, wob: 0.2 }); }
     Quill.lines(c, G, 0.75, rgbaOf(ink, 0.5), { smooth: true, wob: 0.4, seed: 3 }); c.fillStyle = ink; c.beginPath(); for (const [x, y] of N) if (x > p && x < q) { c.moveTo(x + 1, y); c.arc(x, y, 1, 0, 6.3); } c.fill(); this.crest(c, o, K, p, q, K.lite);
   },
+  cloth() {},   // (a mat's own `over` paints it)
   // flagstones
   slab(c, o, K, p, q, x0, x1) {
     const { f, lip } = o, w = K.w || 38, th = K.thick || 11, ink = K.ink, at = i => (i * w <= x0 ? x0 : i * w >= x1 ? x1 : i * w + (hash(i, 53) % 100 / 100 - 0.5) * w * 0.36), C1 = [], W = [];
