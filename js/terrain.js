@@ -376,6 +376,8 @@ const Terra = {
   // ----- the wall behind (def.back)
   backAt(x, y) { const b = G.level.def.back, r = b && b[clamp(y, 0, b.length - 1)]; const ch = r && r[clamp(x, 0, r.length - 1)]; return ch && ch !== '.' && ch !== ' ' ? ch : ''; },
   drawBack() { if (G.level.def.back && !artPlain()) this.draw(true); },
+  // the inside of a piece, in steps where its painter has any (js/quill-land.js)
+  *bodySteps(c, t, a, e, b, f, S) { this.body(c, t, a, e, b, f, S); },
   *paintBack(c, X0, Y0) {
     const B = (x, y) => !!this.backAt(x, y), a = X0 - 2, b = X0 + this.CW + 1, e = Y0 - 2, f = Y0 + this.CH + 1, kinds = new Set();
     for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) { const k = this.backAt(x, y); if (k) kinds.add(k); }
@@ -385,7 +387,7 @@ const Terra = {
       for (const n of ['col', 'col2', 'stone']) t[n] = hexOf(t[n]);
       c.save(); this.outline(c, a, e, b, f, (x, y) => this.backAt(x, y) === k, 8, 1.5); c.clip();
       c.fillStyle = t.col; c.fillRect(a * T, e * T, (b - a + 1) * T, (f - e + 1) * T);
-      this.body(c, t, a, e, b, f, B); c.restore();
+      yield* this.bodySteps(c, t, a, e, b, f, B); c.restore();
       // it falls into shadow just inside its rim
       const dk = hexOf(t0.deep); for (let y = e; y <= f; y++) for (let x = a; x <= b; x++) if (this.backAt(x, y)) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) if (!this.backAt(x + dx, y + dy)) {
         const X = x * T, Y = y * T, D = 15, x2 = dx > 0 ? X + T - D : X, y2 = dy > 0 ? Y + T - D : Y, g = c.createLinearGradient(dx > 0 ? X + T : X, dy > 0 ? Y + T : Y, dx > 0 ? X + T - D : dx < 0 ? X + D : X, dy > 0 ? Y + T - D : dy < 0 ? Y + D : Y);

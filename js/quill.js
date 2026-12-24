@@ -156,7 +156,7 @@ const Quill = {
       const d = wob ? this.n1(seed + 9, s * 0.085) * wob + this.n1(seed + 5, s * 0.31) * wob * 0.4 : 0, x = pts[i * 2] - ty * d, y = pts[i * 2 + 1] + tx * d;
       L[i * 2] = x - ty * k; L[i * 2 + 1] = y + tx * k; Rr[i * 2] = x + ty * k; Rr[i * 2 + 1] = y - tx * k;
     }
-    c.moveTo(L[0], L[1]); for (let i = 1; i < n; i++) c.lineTo(L[i * 2], L[i * 2 + 1]); for (let i = n - 1; i >= 0; i--) c.lineTo(Rr[i * 2], Rr[i * 2 + 1]); c.closePath();
+    c.moveTo(L[0], L[1]); for (let i = 1; i < n; i++) c.lineTo(L[i * 2], L[i * 2 + 1]); for (let i = n - 1; i >= 0; i--) c.lineTo(Rr[i * 2], Rr[i * 2 + 1]);   // (no closePath: filling closes it, and closePath gets slower with every stroke that is in the path)
   },
   // points close enough together for the weight to change along a straight line
   dense(q, step) { const o = [q[0], q[1]]; for (let i = 2; i < q.length; i += 2) { const x0 = q[i - 2], y0 = q[i - 1], x1 = q[i], y1 = q[i + 1], l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.min(60, Math.ceil(l / step))); for (let k = 1; k <= n; k++) o.push(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n); } return o; },
@@ -201,8 +201,11 @@ const Quill = {
   },
   // ----- the brush
   // the mark of a dry brush, in one colour
+  // (shades that nobody can tell apart share one: painting a new mark takes far longer than using it)
+  _near: new Map(),
   stamp(col, v) {
-    const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 260) this._stamps.clear();
+    let n = this._near.get(col); if (!n) { const q = (qRgba(col) || [128, 128, 128, 1]).slice(0, 3).map(k => Math.min(255, Math.round(k / 7) * 7)); n = `rgb(${q[0]},${q[1]},${q[2]})`; if (this._near.size > 4000) this._near.clear(); this._near.set(col, n); } col = n;
+    const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 600) this._stamps.clear();
     s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5), q = qRgba(col) || [128, 128, 128, 1], rgb = q[0] + ',' + q[1] + ',' + q[2];
     for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(${rgb},${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(${rgb},${a})`); g.addColorStop(R(0.5, 0.8), `rgba(${rgb},${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(${rgb},0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
     this._stamps.set(key, s); return s;

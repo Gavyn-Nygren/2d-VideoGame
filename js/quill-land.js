@@ -183,5 +183,6 @@ const QLand = {
   const swap = (k, fn) => { const old = Terra[k]; Terra[k] = function (...a) { if (!Quill.on()) return old.apply(this, a); const u = Quill.pure; Quill.pure = true; try { return fn.apply(this, a); } finally { Quill.pure = u; } }; };
   QLand._body = Terra.body; for (const k of ['paint', 'under', 'strip', 'live']) swap(k, QLand[k]);
   const look = Terra.look, id = Terra.id, zone = Terra.zone; Terra.look = function (n) { const w = n !== undefined && Quill.on() && C.terrain && C.terrain.walls && C.terrain.walls[n], t = look.call(this, w ? Object.assign({ base: n }, w) : n); return Quill.on() ? QLand.look(t) : t; }; Terra.id = function (t) { return id.call(this, t) + (Quill.on() ? '|Q' : ''); };
+  Terra.bodySteps = function* (c, t, a, e, b, f, S) { if (Quill.on()) yield* QLand.body(c, t, a, e, b, f, S); else this.body(c, t, a, e, b, f, S); };
   Terra.body = function (c, t, a, e, b, f, S, top) { if (!Quill.on()) return QLand._body.call(this, c, t, a, e, b, f, S); for (const _ of QLand.body(c, t, a, e, b, f, S, null, top)); }; // (the wall behind)
 }

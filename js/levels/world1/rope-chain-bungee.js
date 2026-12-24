@@ -53,7 +53,7 @@ const BC_LAND = Land.make(500, 74, m => {
       { x: 86.6 * T, y: 39 * T, text: 'Hold your friend\nout for the crank', post: true },
       { x: 156 * T, y: 31 * T, text: 'Jump at the bottom\nof a bounce', post: true },
       { x: 180.6 * T, y: 28 * T, text: 'Walk apart, then\njump: TWANG!', post: true },
-      { x: 248 * T, y: 17 * T, text: 'Please do not\nring the bell', post: true },
+      { x: 247.4 * T, y: 17 * T, text: 'Please do not\nring the bell', post: true },
     ],
   });
 })();
