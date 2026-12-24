@@ -14,13 +14,15 @@
   const go = (p, x, tol = 5) => { const out = {}; cpuSeek(out, p, x, tol); return out; };
   // to x, and then stand still there: it sets off again only when x has moved on by `slack`
   const stay = (st, p, x, tol = 8, slack = 34) => { const d = Math.abs(x - cpuCx(p)); if (st.still && d < slack && Math.abs(p.vx) < 60) return {}; st.still = d <= tol && Math.abs(p.vx) < 60; return st.still ? {} : go(p, x, tol); };
+  // words, and what they are for: once that is no longer so (the flower is taken, the ring is held) they go
+  const fits = [null, null], say = (p, text, secs, ok) => { cpuSay(p, text, secs); const b = CPU.bubbles[p.id]; if (b && b.text === text) { const r = G.mst.r; fits[p.id] = () => G.mst && G.mst.r === r && ok(); } };
   // hold a jump that is still going up
   const rise = (p, out) => { if (!p.grounded && p.vy < 0) out.jump = true; return out; };
 
   // ---------- 0: run!
   function vault(st, p, o, G0, dt) {
     const V = GC.vault, v = G0.v, m = M(), cx = cpuCx(p), feet = cpuFeet(p); if (v.held && v.held.id === p.id) return {};
-    if (v.ph === 'sneak') { if (p.id && !person(o)) return cpuCx(o) < cx ? {} : go(p, Math.min(cpuCx(o) - 40, 13 * T), 8); if (person(o)) { const near = cpuCx(o) > 12 * T; if (cpuFor(st, 'sneak', near, dt) > 4 || G0.t > 12) cpuSay(p, 'Jump up and take the flower!', 2.4); if (st._for_sneak < 9 && G0.t < 26) return stay(st, p, Math.min(cpuCx(o) + 76, 14 * T), 10, 30); } const out = go(p, V.case, 6); if (p.grounded && ((Math.abs(cx - V.case) < 74 && feet > 18 * T) || navPartnerAhead(p, 1))) tap(p, out); return rise(p, out); }
+    if (v.ph === 'sneak') { if (p.id && !person(o)) return cpuCx(o) < cx ? {} : go(p, Math.min(cpuCx(o) - 40, 13 * T), 8); if (person(o)) { const near = cpuCx(o) > 12 * T; if (cpuFor(st, 'sneak', near, dt) > 4 || G0.t > 12) say(p, 'Jump up and take the flower!', 2.4, () => v.ph === 'sneak'); if (st._for_sneak < 9 && G0.t < 26) return stay(st, p, Math.min(cpuCx(o) + 76, 14 * T), 10, 30); } const out = go(p, V.case, 6); if (p.grounded && ((Math.abs(cx - V.case) < 74 && feet > 18 * T) || navPartnerAhead(p, 1))) tap(p, out); return rise(p, out); }
     const out = { right: true }; if (v.ph === 'wake') return go(p, 24 * T, 10);
     // never out of the picture: while he is still far behind it waits for the other one
     if (person(o) && cx - cpuCx(o) > 300 && cx - v.fx > 420 && p.grounded && !v.slams.some(s => Math.abs(s.x - cx) < 110)) return { left: cx - cpuCx(o) > 420 };
@@ -43,7 +45,7 @@
     if (h.ph === 'wind' || h.ph === 'clap') { out = go(p, 600 + side * 120, 8); if (h.ph === 'clap') for (const q of h.hands) { const d = (cx - q.x) * (q.k ? -1 : 1); if (d > 0 && d < 158 && p.grounded) tap(p, out); } return rise(p, out); }
     if (h.ph === 'lock' || h.ph === 'slam') { if (cpuFor(st, 'lock', true, dt) > (person(o) ? 0.14 : 0.06)) { const [a, b] = h.hands, mid = (a.lx + b.lx) / 2, apart = Math.abs(a.lx - b.lx) > 130, q = h.hands[p.id], s = apart ? (Math.sign(cx - q.lx) || side) : side; let x = apart ? q.lx + s * 110 : mid + s * 175; if (x < 45 || x > 1155) x = q.lx - s * 120; out = go(p, x, 8); if (navPartnerAhead(p, Math.sign(x - cx))) tap(p, out); } return rise(p, out); }
     cpuFor(st, 'lock', false, dt); for (const w of h.waves) { const d = (cx - w.x) * w.d; if (d > 0 && d < 66 && low && p.grounded) return tap(p, out); }
-    const c = person(o) ? clamp(ox, 220, 980) : clamp((cx + ox) / 2, 260, 940); if (person(o)) { if (!st.by || Math.abs(ox - cx) > 90) st.by = side; out = stay(st, p, c + st.by * 40, 7, 26); } else out = go(p, c + side * 20, 6); if (h.ph === 'hover' || h.ph === 'rest') cpuSay(p, 'Stand by me!', 0.9); if (p.grounded && !low && Math.abs(ox - cx) < 60) out.down = false; return rise(p, out);
+    const c = person(o) ? clamp(ox, 220, 980) : clamp((cx + ox) / 2, 260, 940); if (person(o)) { if (!st.by || Math.abs(ox - cx) > 90) st.by = side; out = stay(st, p, c + st.by * 40, 7, 26); } else out = go(p, c + side * 20, 6); if (h.ph === 'hover' || h.ph === 'rest') say(p, 'Stand by me!', 0.9, () => h.ph === 'hover' || h.ph === 'rest'); if (p.grounded && !low && Math.abs(ox - cx) < 60) out.down = false; return rise(p, out);
   }
 
   // ---------- 2: up. Each side has its own way: [first tile, last tile, row]
@@ -51,9 +53,10 @@
   WAY.push(WAY[0].map(q => (typeof q === 'string' ? q : [39 - q[1], 39 - q[0], q[2]])));
   function climb(st, p, o, G0, dt) {
     const B = GC.body, b = G0.b, cx = cpuCx(p), feet = cpuFeet(p), up = b.open[0] ? 1 : 0; let out = {}; if (b.go) return go(p, p.id ? 640 : 560, 14);
-    if (G0.holds[p.id]) { if (!G0.holds[1 - p.id] && person(o)) cpuSay(p, 'Grab the other ring!', 2.4); return {}; }
-    // which side? Where it can cross over (at the start, on the belt, on the button, on his collar) it takes the one the person left free
-    if (st.side === undefined) st.side = p.id; if (person(o)) { const h = G0.holds[o.id], ox = cpuCx(o), free = h ? 1 - h.i : Math.abs(ox - 600) > 70 ? (ox < 600 ? 1 : 0) : st.side, cross = p.grounded && [77, 59, 44, 35, 30].some(r => Math.abs(feet - r * T) < 4 || r === 77 && feet > 77 * T); if (cross && free !== st.side && (h || cpuFor(st, 'free' + free, true, dt) > 0.6)) st.side = free; if (free === st.side) cpuFor(st, 'free' + (1 - free), false, dt); }
+    if (G0.holds[p.id]) { if (!G0.holds[1 - p.id] && person(o)) say(p, 'Grab the other ring!', 2.4, () => G0.holds[p.id] && !G0.holds[1 - p.id]); return {}; }
+    // which side? Where it can cross over (at the start, on the belt, on the button, on his collar) it takes the one the person left
+    // free, and the ring that nobody holds, whoever holds the other one
+    if (st.side === undefined) st.side = p.id; if (person(o) || G0.holds[o.id]) { const h = G0.holds[o.id], ox = cpuCx(o), free = h ? 1 - h.i : Math.abs(ox - 600) > 70 ? (ox < 600 ? 1 : 0) : st.side, cross = p.grounded && [77, 59, 44, 35, 30].some(r => Math.abs(feet - r * T) < 4 || r === 77 && feet > 77 * T); if (cross && free !== st.side && (h || cpuFor(st, 'free' + free, true, dt) > 0.6)) st.side = free; if (free === st.side) cpuFor(st, 'free' + (1 - free), false, dt); }
     const id = st.side, way = WAY[id];
     // the duster: over it
     const s = b.swat; if (s && s.t > 1.05 && feet > s.y - 74 && p.y < s.y - 4) { const d = (cx - s.x) * s.d; if (d > 0 && d < 262) { if (p.grounded) return tap(p, out); return rise(p, out); } if (d > 0 && p.grounded) return {}; }
@@ -61,7 +64,7 @@
       const x = clamp(st.tx || cx, l + 18, r - 18), near = clamp(cx, l + 14, r - 14); if (!p.grounded) { cpuSeek(out, p, Math.abs(cx - near) < 2 ? near : near + Math.sign(near - cx) * 12, 3); return rise(p, out); }
       const d = near - cx, edge = !'#='.includes(MODES.collector.at(cx + Math.sign(d) * 14, feet + 3)) && !(p.onMover && cx + Math.sign(d) * 14 > p.onMover.x && cx + Math.sign(d) * 14 < p.onMover.x + p.onMover.w); if (Math.abs(d) < 74 || edge) { cpuSteer(out, p, near, 3); return tap(p, out); } cpuSteer(out, p, near, 3); return out;
     };
-    if (person(o) && p.grounded && !p.onMover && cpuFeet(o) - feet > 300 && o.alive && !G0.birds.length) { cpuSay(p, 'I will wait for you!', 1.8); return {}; }
+    if (person(o) && p.grounded && !p.onMover && cpuFeet(o) - feet > 300 && o.alive && !G0.birds.length) { say(p, 'I will wait for you!', 1.8, () => cpuFeet(o) - cpuFeet(p) > 170); return {}; }
     for (const q of b.bugs) if (!q.dead && p.grounded && Math.abs(q.y - feet) < 6 && Math.abs(q.x - cx) < 66 && (q.x - cx) * (p.vx || q.x - cx) > 0) { cpuSteer(out, p, q.x, 2); return tap(p, out); }
     if (b.lift) { if (p.onMover === b.hand) return go(p, id ? 640 : 560, 10); if (p.grounded) st.at = feet; if (st.at < 27 * T + 4) return b.lift < 1 ? go(p, id ? 838 : 362, 6) : leap(478, 722, B.hand); }
     // which step am I on, and what is next?
@@ -83,8 +86,8 @@
     st.thrown = false; st.floor = feet > K.fy - 4; if (st.floor) { // on the floor: up onto the low end, or onto the middle
       const x = K.px + side * (c.side === side ? K.arm : 90); out = go(p, x, 8); if (Math.abs(cx - x) < 20 || navPartnerAhead(p, Math.sign(x - cx))) tap(p, out); return out; }
     if (!on) { out = go(p, ex, 6); if (p.onMover === c.mid ? c.side !== side && Math.abs(cx - K.px) > 70 : navPartnerAhead(p, side)) tap(p, out); return out; }
-    out = go(p, ex, 6); const oe = c.ends[side < 0 ? 1 : 0]; if (c.side !== side && Math.abs(cx - ex) < 40) { if (o.onMover === oe && Math.abs(cpuCx(o) - (oe.x + 74)) < 62) return tap(p, out); if (person(o)) cpuSay(p, 'Stand on the other end!', 2); }
-    else if (person(o) && cpuFor(st, 'low', o.onMover === oe && o.grounded, dt) > 1.6) cpuSay(p, 'Jump up and land hard!', 2); else if (person(o) && o.onMover !== oe && cpuFor(st, 'off', true, dt) > 3) cpuSay(p, 'Get on the other end!', 2); if (o.onMover === oe) cpuFor(st, 'off', false, dt); return out;
+    out = go(p, ex, 6); const oe = c.ends[side < 0 ? 1 : 0]; if (c.side !== side && Math.abs(cx - ex) < 40) { if (o.onMover === oe && Math.abs(cpuCx(o) - (oe.x + 74)) < 62) return tap(p, out); if (person(o)) say(p, 'Stand on the other end!', 2, () => c.ph === 'play' && o.onMover !== oe); }
+    else if (person(o) && cpuFor(st, 'low', o.onMover === oe && o.grounded, dt) > 1.6) say(p, 'Jump up and land hard!', 2, () => c.ph === 'play' && c.side === side); else if (person(o) && o.onMover !== oe && cpuFor(st, 'off', true, dt) > 3) say(p, 'Get on the other end!', 2, () => c.ph === 'play' && o.onMover !== oe); if (o.onMover === oe) cpuFor(st, 'off', false, dt); return out;
   }
 
   // ---------- 4: steer
@@ -99,22 +102,24 @@
   function hill(st, p, o, G0, dt) {
     const K = GC.hill, e = G0.e, id = p.id, cx = cpuCx(p); if (e.ph === 'boom' || e.ph === 'swell' || e.ph === 'roll') return {};
     const taken = G0.holds[1 - id] ? G0.holds[1 - id].i : -1, i = G0.holds[id] ? G0.holds[id].i : taken >= 0 ? 1 - taken : e.crank[0] >= 1 ? 1 : e.crank[1] >= 1 ? 0 : person(o) ? (Math.abs(cpuCx(o) - K.rings[0][0]) < Math.abs(cpuCx(o) - K.rings[1][0]) ? 1 : 0) : st.side === undefined ? id : st.side, [rx] = K.rings[i];
-    const hang = G0.holds[id]; if (hang) { const j = e.junk.find(j => j.x < cx && cx - j.x < 78 && Math.abs(p.y + 13 - j.y) < 34); if (j && e.crank[i] < 1) return { down: true }; if (e.crank[i] >= 1 && e.crank[1 - i] < 1 && taken < 0 && cpuFor(st, 'done', true, dt) > 2.5) { cpuSay(p, 'Now the other lever!', 2); } return {}; }
-    if (e.crank[i] >= 1 && taken < 0 && person(o)) cpuSay(p, 'Grab that lever!', 2); const out = e.crank[i] >= 1 && p.grounded ? stay(st, p, rx - 30, 12, 40) : go(p, rx - (p.grounded ? 14 * e.suck : 0), 9), j = e.junk.find(j => j.x < cx && cx - j.x < 92 && j.y > K.fy - 40 && j.x > -30); if (p.grounded && (j || (Math.abs(cx - rx) < 26 && !(e.junk.some(q => q.x < rx && rx - q.x < 210 && Math.abs(q.y - K.rings[i][1] - 13) < 40))))) return tap(p, out);
+    const hang = G0.holds[id]; if (hang) { const j = e.junk.find(j => j.x < cx && cx - j.x < 78 && Math.abs(p.y + 13 - j.y) < 34); if (j && e.crank[i] < 1) return { down: true }; if (e.crank[i] >= 1 && e.crank[1 - i] < 1 && taken < 0 && cpuFor(st, 'done', true, dt) > 2.5) { say(p, 'Now the other lever!', 2, () => e.ph === 'suck' && !G0.holds[1 - id] && e.crank[1 - i] < 1); } return {}; }
+    if (e.crank[i] >= 1 && taken < 0 && person(o)) say(p, 'Grab that lever!', 2, () => e.ph === 'suck' && !G0.holds[1 - id] && e.crank[1 - i] < 1); const out = e.crank[i] >= 1 && p.grounded ? stay(st, p, rx - 30, 12, 40) : go(p, rx - (p.grounded ? 14 * e.suck : 0), 9), j = e.junk.find(j => j.x < cx && cx - j.x < 92 && j.y > K.fy - 40 && j.x > -30); if (p.grounded && (j || (Math.abs(cx - rx) < 26 && !(e.junk.some(q => q.x < rx && rx - q.x < 210 && Math.abs(q.y - K.rings[i][1] - 13) < 40))))) return tap(p, out);
     if (p.grounded && navPartnerAhead(p, out.right ? 1 : out.left ? -1 : 0)) tap(p, out); return rise(p, out);
   }
 
   const PART = [vault, hall, climb, belly, sky, hill];
-  let lift = 0;
+  let lift = 0, under = false;
   cpuBrain('collector', {
     // what it says stands above the person's button hint, not under it, when the two are side by side; and it says
-    // nothing while the fists come down (the two run apart then) or while it flies through the pepper
+    // nothing while the fists come down (the two run apart then) or while it flies through the pepper. High up in the
+    // picture, where the case with the nine pieces is, it hangs under the partner
     bubblePos(p) {
       const M = G.mst; if ((M.r === 1 && (M.h.ph === 'lock' || M.h.ph === 'slam')) || (M.r === 3 && !p.grounded && !p.onMover)) return null;
       const x = cpuCx(p), sx = Cam.sx(x), sy = Cam.sy(p.y), z = Cam.sy(p.y + 1) - sy || 1, q = HUD.tags.find(q => q.id !== p.id && q.x0 < sx + 72 * z && q.x1 > sx - 72 * z && q.y0 < sy - 12 && q.y1 > sy - 58 * z);
-      lift = approach(lift, q ? Math.max(0, (sy - q.y0) / z - 10) : 0, 9); return { x, y: p.y - lift };
+      lift = approach(lift, q ? Math.max(0, (sy - q.y0) / z - 10) : 0, 9); under = sx > 230 && sx < 730 && sy - (44 + lift) * z < (under ? 64 : 48); return under ? { x, y: p.y, under } : { x, y: p.y - lift };
     },
     think(st, p, o, dt) {
+      const w = CPU.bubbles[p.id]; if (w && w.t > 0.25 && fits[p.id] && !fits[p.id]()) w.t = 0.25;
       const G0 = G.mst; if (!p.alive || !G0 || G0.r === undefined || G0.birds.some(b => b.id === p.id)) return {};
       // never in the person's way, never on their head: it runs on ahead of them, or gets down
       if (person(o) && !G0.holds[p.id]) { const d = cpuCx(p) - cpuCx(o), s = Math.sign(d) || 1, push = o.input.right ? 1 : o.input.left ? -1 : 0, on = p.onPartner && !p.tileGround && !p.onMover; if (cpuFor(st, 'on', on, dt) > 0.15) { const back = o.vx > 30 ? -1 : o.vx < -30 ? 1 : s; return { left: back < 0, right: back > 0 }; } if (cpuFor(st, 'way', p.grounded && push === s && Math.abs(d) < 34 && Math.abs(p.y - o.y) < 18, dt) > 0.12) { const out = { left: s < 0, right: s > 0 }; return st._for_way > 0.6 ? tap(p, out) : out; } }

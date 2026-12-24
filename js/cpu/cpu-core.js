@@ -19,7 +19,7 @@
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
-                                   bubblePos may return null to hide a bubble.
+                                   bubblePos may return null to hide a bubble; { x, y, under: true } hangs it under the hero.
      think(st, p, o, dt, info)     every step while a level is playing (also during intro cards, countdowns and banners,
                                    when presses are ignored anyway). Returns { left, right, jump, down, up, act } (and act2 / act3 in levels with def.act2 / def.act3).
                                    jump / act may be true (held), false, or 'tap' (a fresh press: pressed this step if it
@@ -327,12 +327,13 @@ function cpuDraw() {
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     const tw = ctx.measureText(b.text).width, w = tw + (big ? 22 : 16), h = big ? 30 : 22;
     const V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
-      y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
+      und = !!at.under, y = clamp(und ? at.y + p.h + 12 : at.y - 22 - h, V.y + 4, V.y + V.h - h - 4); // (under: no room above, so it hangs under the hero, its tail up)
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
     rr(x, y, w, h, 10); ctx.fill(); ctx.stroke();
     const tx = clamp(px, x + 10, x + w - 10);
-    ctx.beginPath(); ctx.moveTo(tx - 5, y + h - 1); ctx.lineTo(tx + 5, y + h - 1); ctx.lineTo(tx, y + h + 6); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(tx - 5, y + h); ctx.lineTo(tx, y + h + 6); ctx.lineTo(tx + 5, y + h); ctx.stroke();
+    const ty = und ? y : y + h, d = und ? -1 : 1;
+    ctx.beginPath(); ctx.moveTo(tx - 5, ty - d); ctx.lineTo(tx + 5, ty - d); ctx.lineTo(tx, ty + d * 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx - 5, ty); ctx.lineTo(tx, ty + d * 6); ctx.lineTo(tx + 5, ty); ctx.stroke();
     ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(b.text, x + w / 2, y + h / 2 + 0.5);
     ctx.restore();

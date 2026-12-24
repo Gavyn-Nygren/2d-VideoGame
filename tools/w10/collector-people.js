@@ -9,6 +9,7 @@
 //   swaps    always plays on the side of the computer: its rings, its end of the see-saw, its lever
 //   mashes   presses jump and down all the time and turns round for no reason
 //   lost     does nothing useful in a place until the computer or 20 seconds have told them what to do
+//   chaos    presses anything at all for the first 25 seconds of every place, and has to get home from wherever that ends
 //   mix      another style every 15 seconds
 // Usage: node tools/w10/collector-people.js [--styles=good,slow] [--people=0,1] [--seeds=1,2] [--max=900] [--trace=1]
 //                                           [--from=<room 0-5>] [--shots=<folder> --every=<seconds>] [--runs=10]
@@ -19,7 +20,7 @@
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const root = path.resolve(__dirname, '../..'), ALL = ['good', 'slow', 'waits', 'wanders', 'rushes', 'swaps', 'mashes', 'lost', 'mix'];
+const root = path.resolve(__dirname, '../..'), ALL = ['good', 'slow', 'waits', 'wanders', 'rushes', 'swaps', 'mashes', 'lost', 'chaos', 'mix'];
 const styles = opt('styles', ALL.join(',')).split(','), people = opt('people', '0,1').split(',').map(Number), seeds = opt('seeds', '1').split(',').map(Number);
 const max = +opt('max', 900), trace = +opt('trace', 0), from = +opt('from', 0), shots = opt('shots', ''), every = +opt('every', 10), runs = +opt('runs', 0);
 
@@ -34,7 +35,7 @@ const play = async ({ style, human, seed, max, trace, from, shots, every, n0 }) 
     const C = MODES.collector; if (!C.__count) { C.__count = [0, 0]; for (const k of ['bonk', 'bird']) { const f = C[k]; C[k] = function (st, p, ...a) { const n = st.bonks, r = f.call(this, st, p, ...a); if (st.bonks > n) { const S = window.__run; S.by = S.by || {}; const w = st.r + (k === 'bird' ? ' fell' : ' ' + (a[2] || '')); (S.by[w] = S.by[w] || [0, 0])[p.id === S.human ? 0 : 1]++; } return r; }; } } S.human = human;
   }
   const S = window.__run, H = G.players[human], A = G.players[1 - human], brain = P.CPU.brains.collector, R = Math.random, fault = s => { if (S.faults.length < 12 && !S.faults.includes(s)) S.faults.push(s); };
-  const lag = { good: 0.14, slow: 0.24, waits: 0.16, wanders: 0.16, rushes: 0.12, swaps: 0.14, mashes: 0.14, lost: 0.2 }, until = shots ? S.n + Math.round(every / DT) : S.n + 3000;
+  const lag = { good: 0.14, slow: 0.24, waits: 0.16, wanders: 0.16, rushes: 0.12, swaps: 0.14, mashes: 0.14, lost: 0.2, chaos: 0.14 }, until = shots ? S.n + Math.round(every / DT) : S.n + 3000;
   while (S.n < max / DT && S.n < until && G.mode === 'play') {
     window.__inStep = true; const t = S.n * DT, st = G.mst; S.n++; if ((G.room || 0) !== S.room) { S.rooms.push(Math.round(t - S.t0)); S.t0 = t; S.room = G.room || 0; S.hs = {}; S.q = [0, {}]; S.told = false; }
     if (style === 'mix' && t > S.subT) { S.subT = t + 15; S.sub = ['good', 'slow', 'waits', 'wanders', 'rushes', 'swaps', 'mashes', 'lost'][Math.floor(R() * 8)]; } const m = style === 'mix' ? S.sub : style, inRoom = t - S.t0;
@@ -43,11 +44,12 @@ const play = async ({ style, human, seed, max, trace, from, shots, every, n0 }) 
     const free = st.holds && st.holds[1 - human] && st.b ? 1 - st.holds[1 - human].i : -1; if (free >= 0 && (m !== 'swaps' || inRoom > 40)) hs.side = free;
     let out = {}; try { out = brain.think(hs, H, A, DT, {}) || {}; } catch (e) { fault('the brain threw for the person: ' + e.message); } if (t >= S.q[0]) { if (st.v && st.v.ph === 'sneak') { const cx = H.x + H.w / 2, d = 540 - cx; out = { right: d > 5, left: d < -5, jump: Math.abs(d) < 70 && H.grounded || H.vy < 0 }; } S.q = [t + lag[m] * (0.6 + 0.8 * R()), out]; } out = Object.assign({}, S.q[1]);
     const bub = P.CPU.bubbles[A.id], said = bub && bub.t > 0 ? bub.text : ''; if (said && S.said[S.said.length - 1] !== said) S.said.push(said); if (said) S.told = true;
-    if (S.stop > 0) { S.stop -= DT; out = {}; }
+    if (m === 'chaos' && inRoom < 25) { if (!(S.cT > t)) { S.cT = t + 0.1 + R() * R() * 1.6; S.ck = { left: R() < 0.4, right: R() < 0.5, jump: R() < 0.4, down: R() < 0.12 }; } out = Object.assign({}, S.ck); }
+    else if (S.stop > 0) { S.stop -= DT; out = {}; }
     else if (S.way > 0) { S.way -= DT; out = { left: S.wdir < 0, right: S.wdir > 0, jump: R() < 0.03 }; }
     else {
-      S.next -= DT; if (S.next <= 0) { S.next = { good: 9, slow: 3, waits: 14, wanders: 4, rushes: 99, swaps: 9, mashes: 8, lost: 12 }[m] * (0.6 + R() * 0.8); S.stop = { good: 0.4, slow: 1 + 2 * R(), waits: 4 + 3 * R(), wanders: 0.3, rushes: 0, swaps: 0.4, mashes: 0.3, lost: 2 }[m]; }
-      S.wnext -= DT; if (S.wnext <= 0) { S.wnext = { good: 20, slow: 14, waits: 20, wanders: 4, rushes: 7, swaps: 20, mashes: 5, lost: 9 }[m] * (0.6 + R() * 0.8); S.way = { good: 0.3, slow: 0.5, waits: 0.5, wanders: 0.8 + R() * 1.4, rushes: 0.5, swaps: 0.3, mashes: 0.4, lost: 1.2 }[m]; S.wdir = R() < 0.5 ? -1 : 1; }
+      S.next -= DT; if (S.next <= 0) { S.next = { good: 9, slow: 3, waits: 14, wanders: 4, rushes: 99, swaps: 9, mashes: 8, lost: 12, chaos: 9 }[m] * (0.6 + R() * 0.8); S.stop = { good: 0.4, slow: 1 + 2 * R(), waits: 4 + 3 * R(), wanders: 0.3, rushes: 0, swaps: 0.4, mashes: 0.3, lost: 2, chaos: 0.4 }[m]; }
+      S.wnext -= DT; if (S.wnext <= 0) { S.wnext = { good: 20, slow: 14, waits: 20, wanders: 4, rushes: 7, swaps: 20, mashes: 5, lost: 9, chaos: 20 }[m] * (0.6 + R() * 0.8); S.way = { good: 0.3, slow: 0.5, waits: 0.5, wanders: 0.8 + R() * 1.4, rushes: 0.5, swaps: 0.3, mashes: 0.4, lost: 1.2, chaos: 0.3 }[m]; S.wdir = R() < 0.5 ? -1 : 1; }
       if (m === 'waits' && inRoom < 8 && !(S.room === 0 && st.v && st.v.ph === 'run')) out = {};
       if (m === 'lost' && !S.told && inRoom < 20) { S.lw = S.lw > t ? S.lw : (S.ld = [-1, 0, 1][Math.floor(R() * 3)], t + 0.5 + R()); out = { left: S.ld < 0, right: S.ld > 0, jump: R() < 0.02 }; }
       if (m === 'slow' && !out.jump && H.grounded && (S.n % 60) > 40) { out.left = out.right = false; }
