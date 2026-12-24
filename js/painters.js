@@ -23,7 +23,7 @@
 
 const Painters = {
   SMALL: 6e4, SPARE: 10, spare: 0,
-  on: false, broken: false, hands: [], tasks: new Map(), list: [], ready: new Map(), box: [], now: [], soon: [], first: [], next: [], gen: 0, listed: false, wait: 0, nearby: 0, fails: 0, _sig: '', _world: -1, _at: 0, _from: 0, _idle: 0, _next: 0, _turn: 0,
+  on: false, broken: false, hands: [], tasks: new Map(), list: [], ready: new Map(), box: [], now: [], soon: [], first: [], next: [], gen: 0, listed: false, wait: 0, nearby: 0, _here: 0, _near: 0, fails: 0, _sig: '', _world: -1, _at: 0, _from: 0, _idle: 0, _next: 0, _turn: 0,
   can: typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof document !== 'undefined' && location.protocol !== 'file:',
 
   // Is something of what is on the screen still being painted? busy(true): or of what is just outside it. For a loading screen
@@ -39,6 +39,7 @@ const Painters = {
     if (t.state === 'no') return false;
     if (t.state === 'done') t.state = 'new';   // (the store has let go of it)
     if (size < this.SMALL && !later && this.spare > 0 && (t.state === 'new' || t.state === 'unknown')) { t.state = 'done'; return false; }
+    if (later) this._near++; else this._here++;   // (also what a painter is at right now)
     t.size = size; if (t.state === 'new') (later ? this.soon : this.now).push(t);
     return true;
   },
@@ -106,6 +107,6 @@ const Painters = {
     for (let k = 0; k < 2; k++) for (const h of this.hands) if (h.jobs.length <= k) { const t = pick(); if (!t) return; if (!h.jobs.length) h.at = performance.now(); t.state = 'sent'; h.jobs.push(t); h.w.postMessage({ paint: { gen: this.gen, key: t.key, args: t.args } }); }
   },
   // once a frame, after everything has asked: that is what is wanted from now on, the ground first, then small before big
-  end() { const n = t => (t.args ? 0 : t.size); this.first = this.now.sort((a, b) => n(a) - n(b)); this.next = this.soon; this.wait = this.first.length; this.nearby = this.next.length; this.now = []; this.soon = []; this.give(); },
+  end() { const n = t => (t.args ? 0 : t.size); this.first = this.now.sort((a, b) => n(a) - n(b)); this.next = this.soon; this.wait = this._here; this.nearby = this._near; this._here = this._near = 0; this.now = []; this.soon = []; this.give(); },
 };
 KEPT.push(Painters.ready);
