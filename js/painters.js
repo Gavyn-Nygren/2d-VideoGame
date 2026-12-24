@@ -15,6 +15,8 @@
         screen is asking for right now always goes first.
      3. Ground (js/terrain.js) and slopes (js/slope.js) are only painted near the picture: they pass `args`, or ask with a
         key that starts with 'L|'.
+     4. A level that paints its own skies and land for each of its parts (hook backdrop) asks for the later ones in a hook
+        pictures(): it runs once while the list is made.
    A store must ask with everything the picture depends on in its key. What a painter can't know (a door that has been
    opened, a tile that broke) has a key it does not know, and is painted on the page.
 
@@ -69,7 +71,7 @@ const Painters = {
   // joined into few files names the single ones in data-files.)
   scripts(world) {
     const all = []; for (const s of document.scripts) { const src = s.getAttribute('src'); if (s.dataset.files) all.push(...s.dataset.files.split(' ')); else if (src) all.push(src); }
-    const mine = world + 1, other = f => { const m = /\/world(\d+)(?:[/.-])/.exec(f); return m && +m[1] !== mine; };
+    const mine = world + 1, other = f => { const m = /\/world(\d+)(?:[/.-])/.exec(f); return m && +m[1] !== mine && !/world11\/games-/.test(f); };   // (the Games kit serves Worlds 9 and 12 too)
     return all.filter(f => !other(f) && !/js\/(cpu\/levels|previews|3d)\//.test(f)).map(f => new URL(f, document.baseURI).href);
   },
   stop() { for (const h of this.hands) h.w.terminate(); this.hands = []; this._sig = ''; this.tasks.clear(); this.ready.clear(); this.box = []; this.list = []; },
