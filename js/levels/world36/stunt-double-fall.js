@@ -243,7 +243,7 @@ MODES.stuntfall = {
         if (this.say(st, 'tow', 6)) { this.cry('This way!', up.x, up.y - 110, '#ffffff', 24); Sfx.play('sfLink'); } if (r.k === 'w') { up.wait = 0; this.through(st, r, up, false); up.on = null; up.vy = 260; }
         else { const to = (r.gaps ? r.gaps.map(q => q[0]) : [r.x0 - 40, r.x1 + 40]).map(x => x + r.dx).sort((p, q) => Math.abs(p - up.x) - Math.abs(q - up.x))[0]; up.tow = Math.sign(to - up.x) * (st.lift && st.lift.on ? 1.1 : 0.55); }
       }
-    } else { up.wait = 0; a.tow = b.tow = 0; } if (!up.wait) up.tow = 0; lo.tow = 0;
+    } else { up.wait = up.on && !lo.on ? up.wait || 0 : 0; a.tow = b.tow = 0; } if (!up.wait) up.tow = 0; lo.tow = 0;
     // one of them got round a sheet of glass: the one below tugs at the wire until it gives way
     if (up.on && up.on.k === 'g' && lo.y > up.on.y + 60 && !lo.on) { if ((up.tug = (up.tug || 0) + dt) > 1.6) { const r = up.on; up.tug = 0; up.on = null; this.through(st, r, up, false); up.y = r.y + 4; } } else up.tug = 0; if (D > 330 && !lo.on) { lo.y = up.y + 330; lo.vy = Math.min(lo.vy, Math.max(0, up.vy)); lo.hang = 1; }
     const dx = b.x - a.x; if (Math.abs(dx) > 640) { const f = (Math.abs(dx) - 640) * Math.sign(dx) * 6; a.vx += f * dt; b.vx -= f * dt; }
@@ -279,7 +279,7 @@ MODES.stuntfall = {
   blast(st, r) { st.boom = 0.01; Sfx.play('sfBoom'); FX.boom(SF.C, r.y - 240, 2.2); FX.boom(SF.C - 260, r.y - 200, 1.4); FX.boom(SF.C + 260, r.y - 200, 1.4); Lumen.flash('#ffb060', 0.5); fxShake(0.6); this.slow(st, 0.4, 0.4); for (const u of st.link ? [st.link] : st.P) u.vy = 620; st.lift = { y: SF.SH - 620, v: 0, t: 0, on: false }; },
   chase(st, dt) {
     const l = st.lift; if (!l || l.stop) { if (l) { l.stop += dt; } return; } l.t += dt; if (l.t < 0.9) return; if (!l.on) { l.on = true; Sfx.play('sfSnap'); this.cry('SNAP!', SF.C, Math.min(st.P[0].y, st.P[1].y) - 150, '#ffffff', 40); }
-    const top = Math.min(st.P[0].y, st.P[1].y), gap = top - 60 - l.y, slow = st.tries > 1 ? 40 : 0, want = gap > 600 ? 700 : gap > 250 ? 520 - slow : gap > 175 ? 404 - slow : gap > 105 ? 210 - slow : gap > 60 ? 100 : 50; l.v += (want - l.v) * Math.min(1, dt * 3); l.y += l.v * dt; if (Math.random() < dt * 26) for (const s of [-1, 1]) FX.sparks(SF.C + s * 236, l.y - 230 + Math.random() * 200, 2, '#ffd890', -1.57, 0.5, 260); if ((l.snd = (l.snd || 0) - dt) < 0) { l.snd = 0.36; Sfx.play('sfLift'); }
+    const top = Math.min(st.P[0].y, st.P[1].y), gap = top - 60 - l.y, slow = st.tries > 1 ? Math.min(230, st.tries * 26 - 12) : 0, want = gap > 600 ? 700 : gap > 250 ? 520 - slow : gap > 175 ? 404 - slow : gap > 105 ? 210 - slow * 0.6 : gap > 60 ? 100 : 50; l.v += (want - l.v) * Math.min(1, dt * 3); l.y += l.v * dt; if (Math.random() < dt * 26) for (const s of [-1, 1]) FX.sparks(SF.C + s * 236, l.y - 230 + Math.random() * 200, 2, '#ffd890', -1.57, 0.5, 260); if ((l.snd = (l.snd || 0) - dt) < 0) { l.snd = 0.36; Sfx.play('sfLift'); }
     if (l.y > SF.FA - 420) { l.y = SF.FA - 420; l.stop = 0.01; Sfx.play('sfDing'); this.cry('Ding!', SF.C, l.y - 360, '#fff2b0', 34); return; }
     if (gap < 8 && !st.cut) this.cutTake(st, 'Squashed!');
   },

@@ -12,6 +12,7 @@
      FILM.halo(x, y, s, t, half, { lit })   the same lying flat
      FILM.ramp(x0, y0, x1, y1, base, o)   a ramp of planks on a scaffold
      FILM.jet(x, y, h, t, col)   a pillar of stage fire FILM.beam(x, y, a, len, col, w)  a searchlight
+     FILM.along(v)               the word that was made last rides along at v px a second
      FILM.scenes()               the backdrops w36day, w36bay, w36air, w36night, w36blaze (once); FILM.LIGHT their light
    Everything is made up: the studio is Gigantic Pictures. */
 'use strict';
@@ -25,6 +26,9 @@ const FILM = (() => {
   const picture = (key, m) => { const q = P0[key], [l, u, r, b] = q.box; return artSprite((m === 1 ? 'fi-' : 'fs-') + key, (r - l) * m, (b - u) * m, -l * m, -u * m, c => { if (m !== 1) c.scale(m, m); if (q.pen) return A.pure(c, g => { g.lineCap = g.lineJoin = 'round'; q.paint(g); }); c.lineCap = c.lineJoin = 'round'; q.paint(c, TAG); }, m === 1 ? q.k : 1); };
   A.small = 0; A.sprite = key => picture(key, 1);
   A.put = (key, x, y, o = {}) => { const m = A.small || 1, sp = picture(key, m); if (m === 1 && !o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1) / m, (o.s || 1) * (o.sy || 1) / m); blitSprite(sp, 0, 0); ctx.restore(); };
+
+  // the word made last rides along with the picture at v px a second
+  A.along = v => { const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word' && v) Object.assign(w, { vx: v, drag: 0, vy: -40 }); };
 
   /* ---------- people: a cast of animals ---------- */
   const paint = (c, x, y, s, fn) => { c.save(); c.translate(x, y); if (s !== 1) c.scale(s, s); fn(); c.restore(); };

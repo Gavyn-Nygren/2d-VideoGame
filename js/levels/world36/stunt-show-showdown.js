@@ -283,6 +283,8 @@
     opening(st) { if (st.act) camera(st, 0, true); },
     backdrop() { const st = G.mst; if (st.act) Backdrop.draw('w36' + st.act.look); return true; },
     draw() { const st = G.mst; if (!st.P) return; ({ bike: drawBikes, dive: drawDive, plane: drawPlanes, bounce: drawBounce })[st.act.key](st); },
+    // where the name tags go: over the riders, pilots and jumpers, not where the camera looks
+    tagSpot(id) { const st = G.mst, P = st.P && st.P[id]; if (!P || !st.act) return {}; const [dx, up] = { bike: [10, 118], dive: [0, 96], plane: [0, 84], bounce: [0, 96] }[st.act.key] || [0, 100]; return { x: P.x + dx - PW / 2, y: P.y - up }; },
     drawTop() {
       const st = G.mst; if (!st.P) return; const t = st.clock, V = Cam.view(); if (st.act.look === 'blaze' || st.joy > 1.2 || st.end) for (let i = 0; i < 26; i++) { const x = V.x + ((i * 173 - t * (30 + i % 5 * 14)) % V.w + V.w) % V.w, y = V.y + ((i * 97 + t * (80 + i % 4 * 26)) % V.h); ctx.save(); ctx.translate(x, y); ctx.rotate(t * (2 + i % 3) + i); ctx.fillStyle = ['#ffd447', '#f0563a', '#5fc0a0', '#fff0d8', '#f08ab0'][i % 5]; ctx.fillRect(-4, -2.4, 8, 4.8); ctx.restore(); }
       if ((st.act.look === 'night' || st.act.look === 'blaze') && st.end && Math.random() < 0.1) { const x = V.x + rnd(0.12, 0.88) * V.w, y = V.y + rnd(0.12, 0.45) * V.h, c = ['#ff8a6a', '#ffd447', '#6affc0', '#7ac8ff', '#ff8ad8'][Math.random() * 5 | 0]; FX.sparks(x, y, 34, c, null, 6.3, 440); FX.sparks(x, y, 14, '#ffffff', null, 6.3, 240); FX.ring(x, y, 90, c, 3, 0.5); Lumen.flash(c, 0.1); Sfx.play('shBurst', Math.random() * 5 | 0); }

@@ -117,7 +117,7 @@ MODES.tramrun = {
   seat(st) { const [x, y] = this.at(st, st.S), b = this.roof(st, st.b.d, st.b.h); G.players.forEach((p, i) => Object.assign(p, { x: (i ? b[0] : x) - PW / 2, y: (i ? b[1] : y) - PH, vx: st.v, vy: 0, grounded: true, alive: true, hide: true, stun: 0, face: 1 })); st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
   // words that pop up: clear of the edges, the title and the counters
-  cry(text, x, y, col, size) { const V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), Y = Math.max(y, V.y + 84 + size), right = V.x + V.w - m - (Y < V.y + 210 ? 150 : 0); FX.word(text, clamp(x, V.x + m, right), Math.min(Y, V.y + V.h - 60), col, size); },
+  cry(text, x, y, col, size) { const V = Cam.view(), m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), Y = Math.max(y, V.y + 84 + size), right = V.x + V.w - m - (Y < V.y + 210 ? 150 : 0); FX.word(text, clamp(x, V.x + m + 40, right), Math.min(Y, V.y + V.h - 60), col, size); const st = G.mst; FILM.along(st.flow === 'drive' && !st.cut ? st.v * Math.cos(this.at(st, st.S)[2]) : 0); },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, ...a) { MODES.takeone.bits(st, ...a); },
   tick(st, X, Y) { st.streak = st.t - st.stT < 2.2 ? st.streak + 1 : 1; st.stT = st.t; Sfx.play('sfClear', (st.streak - 1) % 8); if (st.streak % 6 === 0) this.cry(['What a mess!', 'Beautiful!', 'On your left!', 'Keep rolling!'][(st.streak / 6 | 0) % 4], X, Y - 150, '#ffe27a', 28); },
@@ -172,6 +172,11 @@ MODES.tramrun = {
     // hats that blow off
     if (st.flow === 'drive' && (st.hatT -= dt) < 0) { st.hatT = 3.4 + Math.random() * 2.4; if (!st.riders.length) st.hats.push({ d: 110 + Math.random() * 90, h: 20, k: (Math.random() * 4) | 0, t: 0 }); }
     for (const q of st.hats) { q.t += dt; q.d += (70 + q.t * 16) * dt; q.h += (clamp(118 + Math.sin(q.t * 3) * 22, 0, 190) - q.h) * dt * 2.4; if (!q.got && Math.abs(q.d - b.d) < 44 && Math.abs(q.h - b.h - 46) < 56) { q.got = 1; const [x, y] = this.roof(st, q.d, q.h); this.star(st, x, y, 2); this.tick(st, x, y); FX.glint(x, y); if (this.say(st, 'hat', 12)) this.cry('My hat!', x, y - 60, '#ffffff', 26); } } st.hats = st.hats.filter(q => !q.got && q.d < TR.LEN + 260);
+  },
+  // the same stretch lost three times: the guests lend a hand and pass rails forward along the seats
+  lend(st, dt) {
+    if (st.tries < 3 || st.flow !== 'drive' || st.cut || st.box > 6 || st.b.carry || st.toss.length || (st.lendT = (st.lendT || 0) - dt) > 0) return; st.lendT = st.tries > 4 ? 0.75 : 1.3; if (this.last(st, true) < 0) return;
+    const d = 200, [x, y] = this.roof(st, d, 40); st.toss.push({ n: 2, d, t: 0, T: 0.4, x, y }); Sfx.play('trThrow'); if (this.say(st, 'lend', 9)) this.cry('Pass it along!', ...this.roof(st, 250, 150).slice(0, 2), '#ffffff', 26);
   },
   throw(st) { const b = st.b, [x, y] = this.roof(st, b.d, b.h + 60), T = 0.3 + b.d / 900; st.toss.push({ n: b.carry, d: b.d, t: 0, T, x, y }); b.carry = 0; Sfx.play('trThrow'); },
 
@@ -260,7 +265,7 @@ MODES.tramrun = {
     if (st.cut) { st.cut += dt; st.veilCol = '#120e18'; if (st.cut > 0.5) st.veil = Math.min(1, st.veil + dt * 5); if (st.cut > 0.95) this.rewind(st); this.film(st, dt); this.seat(st); return; }
     if (st.flow === 'start') { st.end += dt; if (st.end > 1.1 && this.say(st, 'ping')) { Sfx.play('trPing'); const [x, y] = this.roof(st, 60, 70); this.cry('PING!', x, y - 60, '#ffffff', 34); st.bits.push({ k: 'lever', x, y, vx: 90, vy: -520, r: 0, vr: 8, s: 1, t: 0, i: 0, end: 1.6, fl: 1e6 }); } if (st.end > 1.7) { st.v += (300 - st.v) * dt * 1.1; st.S += st.v * dt; if (st.S > st.HS - TR.LEAD) { st.flow = 'drive'; st.end = 0; this.cry('No more rails?!', this.at(st, st.S)[0] + 60, TR.G0 - 330, '#ffffff', 34); } } this.roofer(st, dt); }
     else if (st.flow === 'whirl') { this.whirl(st, dt); this.roofer(st, dt); } else if (st.flow === 'surf') { this.surf(st, dt); if (G.mode !== 'play') return; this.roofer(st, dt); this.things(st, dt); }
-    else { this.ride(st, dt); if (!st.cut) { this.roofer(st, dt); this.guests(st, dt); this.dino(st, dt); if (st.flow === 'drive') this.things(st, dt); const nx = this.at(st, st.S)[0]; TR.CPS.forEach((x, i) => { if (i > st.cp && nx > x) { st.cp = i; st.tries = 0; } }); if (st.v > 100 && (st.eng -= dt) < 0) { st.eng = 0.3; Sfx.play('chEngine', 0.7 + st.v / 1500); } } }
+    else { this.ride(st, dt); if (!st.cut) { this.roofer(st, dt); this.lend(st, dt); this.guests(st, dt); this.dino(st, dt); if (st.flow === 'drive') this.things(st, dt); const nx = this.at(st, st.S)[0]; TR.CPS.forEach((x, i) => { if (i > st.cp && nx > x) { st.cp = i; st.tries = 0; } }); if (st.v > 100 && (st.eng -= dt) < 0) { st.eng = 0.3; Sfx.play('chEngine', 0.7 + st.v / 1500); } } }
     setActWords(st.flow === 'surf' ? [st.near ? 'brake' : 'hop', 'brake'] : ['fly', st.b.d > TR.LEN - 92 ? 'haul' : 'throw']); this.places(st); this.film(st, dt); this.seat(st); for (const p of G.players) p.pendingAct = p.pendingJump = false;
   },
   places(st) { const L = TR.SETS[TR.set(this.at(st, st.S)[0] + 60)].k; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0 }, FILM.LIGHT[L] || {})); } },
