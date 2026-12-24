@@ -143,7 +143,11 @@ function sprinklePlNew(k) {
     pop: '', popT: 9, popCol: '#fff', joyT: 0, tilt: 0 };
 }
 function sprinklePop(st, k, text, col) { const s = st.pl[k]; s.pop = text; s.popCol = col || '#ffffff'; s.popT = 0; }
-function sprinkleWord(st, x, y, text, col) { st.vis.words.push({ x, y, text, col, t: 0 }); if (st.vis.words.length > 30) st.vis.words.shift(); }
+function sprinkleWord(st, x, y, text, col) { // a new word pushes up what still hangs in its place, so they never lie on top of each other
+  const W = st.vis.words, wide = w => w.text.length * (w.big ? 8 : 5); let low = { x, y, text, t: 0 };
+  for (let i = W.length - 1; i >= 0; i--) { const w = W[i], over = low.y - 22 * low.t / 0.9 - (w.y - 22 * w.t / 0.9), need = w.big ? 34 : 23; if (Math.abs(w.x - low.x) < wide(w) + wide(low) && over < need && over > -need) { w.y -= need - over; low = w; } }
+  W.push({ x, y, text, col, t: 0 }); if (W.length > 30) W.shift();
+}
 const sprinkleScore = s => s.basket.reduce((a, k) => a + SPRINKLE_KINDS[k].pts, 0);
 // the basket on top of a player's head
 function sprinkleBasket(st, k) {
