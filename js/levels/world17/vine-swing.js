@@ -110,7 +110,7 @@ function vineOff(q, gold) { // the velocity of letting go
 }
 function vineFly(b, inp, dt, wind) {
   const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), gl = inp.act && b.leaf > 0 && !inp.down; b.vx += dir * 330 * dt * (Math.sign(b.vx) === dir ? clamp((620 - Math.abs(b.vx)) / 200, 0, 1) : 1.3) + (wind || 0) * dt; b.vy += VINE.G * dt * (inp.down ? 1.9 : gl && b.vy > -60 ? 0.5 : 1);
-  if (gl) { b.leaf -= dt; if (b.vy > 130) b.vy += (130 - b.vy) * Math.min(1, dt * 9); } b.x += b.vx * dt; b.y += b.vy * dt; b.gl = gl && b.vy > -60; return b;
+  if (gl) { b.leaf -= dt; if (b.vy > 130) b.vy += (130 - b.vy) * Math.min(1, dt * 9); } if (b.y < 240 && b.vy < 0) b.vy *= 1 - Math.min(1, dt * (240 - b.y) / 22); /* (the leaves overhead slow a high flight down) */ b.x += b.vx * dt; b.y += b.vy * dt; b.gl = gl && b.vy > -60; return b;
 }
 // the vine this body touches now, or null (not the one it just left)
 function vineTouch(C, b, skip, reach = 24) {
@@ -139,6 +139,8 @@ function vineLet(st, q, o = {}) {
 }
 function vineSplash(st, x, k) { st.sp = st.sp.filter(q => st.t - q.t < 0.8); st.sp.push({ x, t: st.t, k }); for (let i = 0; i < 16 * k; i++) { const a = -1.57 + (Math.random() - 0.5) * 1.5, s = 140 + Math.random() * 300; fxAdd({ kind: 'drop', x: x + (Math.random() - 0.5) * 30, y: VINE.RY + 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.4, col: st.look.water.line, size: 2 + Math.random() * 2.4, grav: 1100 }); } }
 function vineWet(st, q) { q.mode = 'wet'; q.t = 0; q.wx = q.x; st.stat.wet[q.k]++; Sfx.play('vineSplash'); vineSplash(st, q.x, 1.5); fxShake(0.1); }
+// the vine a little behind the leader
+const vineBehind = (C, q) => C.main.filter(v => v.x < q.x - 330 && v.cut <= 0).pop() || C.V[0];
 function vineTick(st, dt, live) {
   const C = st.C, tw = st.tw, ps = G.players; st.live = live; st.t += dt;
   // the wind: a gust every four seconds, mostly from behind
@@ -167,13 +169,16 @@ function vineTick(st, dt, live) {
       // Coco the capybara comes up under you and throws you to the next vine
       q.y = VINE.RY + 26 - Math.sin(Math.min(1, q.t / 0.75) * 3.14) * -26; if (q.t > 0.72) { const past = q.x + 40, v = (C.V.find(v => !v.high && v.x > past && v.cut <= 0.8) || C.gold), T1 = clamp((v.x - q.x) / 420, 0.8, 1.25), tx = v.x, ty = v.y + v.len * 0.8; q.y = VINE.RY - 20; q.toss = { v: past > C.gold.x ? C.gold : v, T: T1 }; const V2 = q.toss.v, X = V2.x, Y = V2.y + V2.len * 0.8, T2 = past > C.gold.x ? 1.35 : T1; q.toss.T = T2; q.vx = (X - q.x) / T2; q.vy = (Y - q.y - 0.5 * VINE.G * T2 * T2) / T2; q.mode = 'fly'; q.t = 0; q.last = null; q.skipT = 0; q.from = q.x; Sfx.play('vineBoing', 0.8); vineSplash(st, q.x, 1.1); FX.word('Hup!', q.x, VINE.RY - 70, '#bff0ff', 22); }
     } else if (q.mode === 'monkey') { const m = q.m, u = Math.min(1, q.t / 0.5); m.f = u < 0.55 ? -Math.sin(u / 0.55 * 1.57) * 1.1 : -1.1 + 2.1 * Math.pow((u - 0.55) / 0.45, 2); const e = Math.min(1, q.t / 0.12); q.x += (m.x + Math.sin(m.f) * 144 - q.x) * e; q.y += (m.y - 88 + Math.cos(m.f) * 144 - q.y) * e; if (q.t > 0.5) { m.f = 0; m.who = -1; m.t = 0; q.mode = 'fly'; q.t = 0; q.vx = 760; q.vy = -520; q.from = q.x; q.last = null; q.skipT = 0; q.leaf = 1; Sfx.play('vineMonkey'); Sfx.play('vineCrack', 0.8); FX.word('Special delivery!', q.x, q.y - 60, '#ffd447', 22); FX.ring(q.x, q.y, 60, '#ffd447', 6, 0.35); } }
-    else if (q.mode === 'taxi') { const u = Math.min(1, q.t / 1.15), e = u * u * (3 - 2 * u); q.x = q.tx0 + (q.tx1 - q.tx0) * e; q.y = q.ty0 + (q.ty1 - q.ty0) * e - Math.sin(u * 3.14) * 150; if (u >= 1) { q.mode = 'fly'; q.t = 0; q.vx = 360; q.vy = -60; q.last = null; q.skipT = 0; q.from = q.x; } }
+    else if (q.mode === 'taxi') { // the toucan heads for the race as it is now, not as it was when it took off
+      const v = vineBehind(C, st.q[1 - k]), u = Math.min(1, q.t / 1.05), e = u * (1.6 - 0.6 * u * u), n = Math.min(1, dt * 6); q.tx1 += (v.x - 90 - q.tx1) * n; q.ty1 += (v.y + v.len * 0.66 - q.ty1) * n; q.x = q.tx0 + (q.tx1 - q.tx0) * e; q.y = q.ty0 + (q.ty1 - q.ty0) * e - Math.sin(u * 3.14) * 150;
+      if (u >= 1 && Math.abs(v.x - 90 - q.tx1) < 50) { q.mode = 'fly'; q.t = 0; q.vx = 360; q.vy = -60; q.last = null; q.skipT = 0; q.from = q.x; }
+    }
     else if (q.mode === 'land') { q.vx = q.vx > 260 ? q.vx * (1 - dt * 3) : 260; if (q.x < C.goal.drum - 44) q.x += q.vx * dt; else if (!q.drum) { q.drum = 1; st.drumT = 1; Sfx.play('vineDrum'); fxShake(0.35); FX.ring(C.goal.drum, C.goal.y - 50, 150, '#ffd447', 9, 0.6); for (let i = 0; i < 24; i++) fxAdd({ kind: 'leaf', x: C.goal.drum + (Math.random() - 0.5) * 500, y: C.goal.y - 330 - Math.random() * 80, vx: (Math.random() - 0.5) * 80, vy: 30, life: 2.4, col: ['#ffd447', '#7fd45a', '#ff8a6b'][i % 3], size: 7, grav: 60, vr: 3 }); } }
     // bananas: five make a gold whip
     if (q.mode === 'fly' || q.mode === 'swing') for (const n of C.N) if (!n.off && Math.hypot(n.x - q.x, n.y - q.y - 14) < 38) { n.off = 1; st.stat.nana[k]++; Sfx.play('vineNana', 1 + q.nana * 0.12); FX.glint && FX.glint(n.x, n.y); fxAdd({ kind: 'star', x: n.x, y: n.y, vx: 0, vy: -60, life: 0.4, col: '#ffd447', size: 9, grav: 0 }); if (!q.gold && ++q.nana >= 5) { q.gold = true; Sfx.play('vineSkip', 1.2); FX.word('Gold whip ready!', q.x, q.y - 64, '#ffd447', 22); } }
     if (q.mode === 'fly') st.fly[k] = Math.max(st.fly[k], q.x - q.from); q.best = Math.max(q.best, q.x); if (q.mode === 'fly' && Math.hypot(q.vx, q.vy) > 560) { q.trail.push([q.x, q.y + 16]); if (q.trail.length > 16) q.trail.shift(); } else if (q.trail.length) q.trail.splice(0, 2);
     // far behind: a toucan brings you up to the race
-    if (live && lead - q.x > 1360 && q.mode !== 'taxi' && q.mode !== 'wet' && q.mode !== 'monkey') { const ahead = st.q[1 - k], v = [...C.main].reverse().find(v => v.x < ahead.x - 330) || C.V[0]; if (q.mode === 'swing') { q.v.a = q.a; } q.v = null; q.toss = null; q.mode = 'taxi'; q.t = 0; q.tx0 = q.x; q.ty0 = q.y; q.tx1 = v.x - 90; q.ty1 = v.y + v.len * 0.66; Sfx.play('vineToucan'); st.stat.taxi[k]++; }
+    if (live && lead - q.x > 1200 && q.mode !== 'taxi' && q.mode !== 'wet' && q.mode !== 'monkey') { const v = vineBehind(C, st.q[1 - k]); if (q.mode === 'swing') { q.v.a = q.a; } q.v = null; q.toss = null; q.mode = 'taxi'; q.t = 0; q.tx0 = q.x; q.ty0 = q.y; q.tx1 = v.x - 90; q.ty1 = v.y + v.len * 0.66; Sfx.play('vineToucan'); st.stat.taxi[k]++; }
     q.nope = Math.max(0, (q.nope || 0) - dt); p.x = q.x - 11; p.y = q.y; p.vx = q.vx; p.vy = q.vy;
   });
   // two bodies, one sky
@@ -183,8 +188,12 @@ function vineTick(st, dt, live) {
   st.drumT = Math.max(0, (st.drumT || 0) - dt); vineCam(st);
 }
 function vineCam(st, snap) {
-  const [a, b] = st.q, C = st.C, x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(Math.max(X1 - X0, (Math.abs(a.y - b.y) + 260) / 0.5625), 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 280, 860), y = clamp(Math.min(cy - h * 0.5, Math.max(0, Math.min(a.y, b.y) - 90)), 0, VINE.rows * T - h);
-  Cam.show(clamp((X0 + X1) / 2 - w / 2, 60, VINE.cols * T - w), y, w, h, 0.4); if (snap) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
+  // where both will be in a moment (the camera needs that moment to get there)
+  const C = st.C, at = st.q.map(q => { const u = snap || !['fly', 'swing', 'taxi', 'land'].includes(q.mode) ? 0 : 0.18; return { x: q.x + (q.vx || 0) * u, y: Math.min(VINE.RY + 26, q.y + (q.mode === 'fly' ? q.vy * u : 0)) }; }), [a, b] = at;
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(Math.max(X1 - X0, (Math.abs(a.y - b.y) + 260) / 0.5625), 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 280, 860), y = clamp(Math.min(cy - h * 0.5, Math.max(0, Math.min(a.y, b.y) - 90)), 0, VINE.rows * T - h);
+  Cam.show(clamp((X0 + X1) / 2 - w / 2, 60, VINE.cols * T - w), y, w, h, 0.4); if (snap) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); return; }
+  // whatever the two do, neither of them leaves the picture
+  const [p, q] = st.q, l = Math.min(p.x, q.x) - 60, r = Math.max(p.x, q.x) + 110, t = Math.max(0, Math.min(p.y, q.y) - 105), d = Math.max(p.y, q.y) + 60; Cam._z = Math.min(Cam._z, Math.max(0.5, Math.min(W / (r - l), H / (d - t)))); const vw = W / Cam._z / 2, vh = H / Cam._z / 2; Cam.cx = clamp(Cam.cx, Math.min(r - vw, l + vw), Math.max(r - vw, l + vw)); Cam.cy = clamp(Cam.cy, Math.min(d - vh, t + vh), Math.max(d - vh, t + vh));
 }
 
 MODES.vine = {
