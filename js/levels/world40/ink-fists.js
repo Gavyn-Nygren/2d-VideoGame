@@ -43,7 +43,33 @@ const IFS = {
     let x = -30; while (x < 484) { const l = R(40, 66), P = IW.box(x + 0.5, R(-0.4, 0.5), l - 1, 11, 1.4); IW.body(c, P); IW.wash(c, P, R.pick(['#a57c60', '#94705c', '#b38a68', '#8d6a58']), { seed: x + 99 | 0, bloom: 0 }); IW.lines(c, [[x + 4, 3.6, x + l * 0.5, 4.2, x + l - 4, 3.4], [x + 6, 7.4, x + l * 0.7, 7.6]], 0.6, 'rgba(50,30,40,0.55)'); IW.pen(c, P, 1.3, { seed: x + 40 | 0 }); x += l; } IW.white(c, [[0, 1.4, 200, 1.2], [230, 1.4, 470, 1.4]], 1.2, 0.6); const A = IW.box(-6, 10.5, 492, 14, 1); IR.plate(c, A, '#8a7f86', { riv: 0, seed: 5 + k, d: 5, w: 1.8, rust: 0.6 }); IR.row(c, 8, 17.5, 476, 17.5, 26, 2.1, IR.col.iron, k);
     if (k === 0) IR.sign(c, 236, 56, 110, 28, ['PORT SIDE'], { seed: 5 }); if (k === 3) IR.sign(c, 250, 56, 140, 28, ['STARBOARD SIDE'], { seed: 7 }); for (const u of k === 0 ? [90, 400] : k === 3 ? [80, 420] : [130, 350]) { IR.plate(c, IW.poly([u - 6, 26, u + 6, 26, u + 12, 38, u - 12, 38]), IR.col.green, { riv: 0, d: 3, w: 1.6 }); Quill.fill(c, IW.ell(u, 42, 6, 6.6), '#ffe49a'); IW.pen(c, IW.ell(u, 42, 6, 6.6), 1.3, {}); } }, 1.25); },
   // the breastbone, the sternum plate on it, and the chest hatch that the three locks hold shut
-  bone() { return IW.sp('breastbone', 520, 260, 260, 220, c => { const I = IR.col; for (const s of [-1, 1]) { const P = IW.path(g => { g.moveTo(s * 214, -176); g.lineTo(s * 180, -176); g.quadraticCurveTo(s * 40, -150, s * 22, -12); g.lineTo(s * 22, -96); g.lineTo(s * 26, -176); g.closePath(); }); IR.plate(c, IW.path(g => { g.moveTo(s * 216, -174); g.quadraticCurveTo(s * 66, -140, s * 20, -8); g.lineTo(s * 20, -52); g.quadraticCurveTo(s * 60, -140, s * 150, -174); g.closePath(); }), '#8f7f78', { riv: 15, r: 2, in: 7, seed: 5 + s, d: 9, rust: 0.7 }); void P; } IR.plate(c, IW.box(-22, -176, 44, 180, 2), '#7a7484', { riv: 16, r: 2.4, in: 8, seed: 8, d: 12, rust: 1 }); IR.plate(c, IW.box(-34, -20, 68, 24, 3), I.brass, { riv: 14, r: 2, in: 7, seed: 4, d: 6 }); IR.gauge(c, 0, -112, 15, { needle: 0.8, seed: 3 }); }, 1.3); },
+  bone() {
+    return IW.sp('breastbone', 520, 260, 260, 220, c => {
+      const I = IR.col, col = '#8d5f52';
+      for (const s of [-1, 1]) {   // the ribs that spread from its foot out to the plate's ends
+        const P = IW.path(g => { g.moveTo(s * 216, -174); g.quadraticCurveTo(s * 66, -140, s * 20, -8); g.lineTo(s * 20, -52); g.quadraticCurveTo(s * 60, -140, s * 150, -174); g.closePath(); });
+        IR.plate(c, P, '#8f7f78', { riv: 15, r: 2, in: 7, seed: 5 + s, d: 9, rust: 0.7 });
+      }
+      // the column itself: nobody walks past it, so it stands well clear of the wall behind, with its shade on it
+      Quill.fill(c, IW.poly([-46, -174, -20, -174, -20, 0, -40, 0]), 'rgba(34,26,56,0.42)');
+      IR.plate(c, IW.box(-21, -176, 42, 180, 2), col, { riv: 0, seed: 8, d: 15, rust: 0.8, w: 2.8 });
+      for (const x of [-13, 13]) IR.rivets(c, [x, -138, x, -118, x, -74, x, -40], 2.4);
+      IW.white(c, [[-15, -166, -15.6, -96], [-15, -78, -15.4, -40]], 2, 0.7);
+      for (const [y, h, w] of [[-172, 22, 62], [-100, 14, 52], [-26, 28, 70]]) IR.plate(c, IW.box(-w / 2, y, w, h, 3), I.brass, { riv: 13, r: 2, in: 6, seed: 4 + w, d: 7, w: 2.4 });
+    }, 1.3);
+  },
+  // the shutter across the plate: it stands until the first lock is off, then it drops into the plate
+  gate() {
+    return IW.sp('chestgate', 80, 170, 40, 150, c => {
+      const I = IR.col, H = 146;
+      for (const x of [-20, 0, 20]) {
+        const P = IW.poly([x - 5, -H, x + 5, -H, x + 5, -12, x, 4, x - 5, -12]);
+        IR.plate(c, P, x ? '#7c7f90' : '#8a8c9a', { riv: 0, seed: 3 + x, d: 4, rust: 0.6, w: 2 });
+      }
+      for (const y of [-128, -82, -36]) IR.plate(c, IW.box(-30, y, 60, 11, 2), '#75788a', { riv: 20, r: 2.2, in: 5, seed: y, d: 4, rust: 0.5, w: 2 });
+      IR.sign(c, 0, -66, 58, 22, ['SHUT'], { seed: 6 });
+    }, 1.3);
+  },
   sternum(open) { return IW.sp('sternum' + (open ? 1 : 0), 500, 60, 30, 14, c => { const w = 440, P = IW.box(0, 0, w, 20, 3); IR.plate(c, P, '#8f8a94', { riv: 18, r: 2, in: 9, seed: 6, d: 6, rust: 0.7, w: 2.2 }); IW.white(c, [[6, 1.8, 140, 1.6], [300, 1.8, 432, 1.6]], 1.6, 0.8); const g = Quill.cut(c, IW.box(146, -2, 148, 26)); for (let i = -1; i < 12; i++) Quill.fill(g, IW.poly([146 + i * 14, 22, 156 + i * 14, -2, 163 + i * 14, -2, 153 + i * 14, 22]), 'rgba(48,36,48,0.85)'); if (open) { Quill.fill(g, IW.box(154, -2, 132, 26), '#2a1c28'); IW.wash(g, IW.box(154, 2, 132, 22), '#e0752e', { a: 0.9, to: '#2a1c28', dir: [0, 24, 0, -4], bloom: 0 }); } Quill.glue(g); IW.pen(c, IW.box(146, 0, 148, 20, 2), 1.8, {}); for (const s of [0, 1]) IR.plate(c, IW.box(s ? 288 : 138, -4, 14, 12, 2), IR.col.brass, { riv: 0, d: 3, w: 1.6 }); }, 1.3); },
   door() { return IW.sp('chestdoor', 90, 150, 12, 8, c => { const P = IW.box(-8, 0, 16, 128, 3); IR.plate(c, P, '#8f8a94', { riv: 0, seed: 6, d: 5, w: 2 }); IR.wheel(c, 14, 70, 15, IR.col.red, { seed: 3 }); }, 1.25); },
   // a padlock, 100 wide; k: how many cracks it has (3: burst)
@@ -68,6 +94,7 @@ const IFS = {
     // shoulders, arms at rest, the head
     this.shoulders(st, false); const lx = clamp((E.x - ex) / 420, -1, 1), sh = E.st === 'rise' || E.st === 'stuck' ? 0.62 : E.st === 'dazed' ? 0.4 : E.st === 'done' ? 0.75 : E.st === 'wake' ? 1 - clamp(E.t - 0.3, 0, 0.9) : Math.sin(G.clock * 0.9) > 0.985 ? 0.9 : 0.12; GT.face(ex, ey + Math.sin(G.clock * 0.8) * 2, lx, 0.8, sh, E.st === 'rise' || E.st === 'stuck' ? 1 : 0, lx * -0.045 + (E.st === 'dazed' ? Math.sin(G.clock * 30) * 0.02 : 0)); for (const s of [-1, 1]) IW.put(this.perch(s), ex + s * 200, ey);
     for (let k = 0; k < 4; k++) if (IS.seen(k * 480, k * 480 + 480)) IW.put(this.wall(k), k * 480, 0); IW.put(this.bone(), 960, 0); this.chains(st);
+    { const d = ph.gateT * ph.gateT * 420; if (d < 150) { ctx.save(); ctx.beginPath(); ctx.rect(K.gate - 60, K.plateY - 200, 120, 204); ctx.clip(); IW.put(this.gate(), K.gate, K.plateY + 2 + d); ctx.restore(); } }
     IW.put(this.sternum(ph.hatch ? 1 : 0), K.plate[0], K.plateY); if (ph.hatch) { const a = Math.min(1, ph.hatch.t * 2.4), w = a < 1 ? 0 : Math.sin(ph.hatch.t * 7) * Math.exp(-ph.hatch.t * 1.6) * 0.3; IW.put(this.door(), 1028, K.plateY + 14, 1.57 * (1 - a) + w); }
     for (let k = 0; k < 4; k++) if (IS.seen(k * 480, k * 480 + 480)) IW.put(this.deck(k), k * 480, 0);
     for (const lk of ph.locks) { const n = lk.done ? 3 : Math.min(3, lk.cracks); IW.put(this.lock(n), lk.x, lk.y + 1, 0, lk.done ? 0.9 : 1); }

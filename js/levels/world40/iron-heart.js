@@ -59,7 +59,7 @@ function ironHeartSetup(st, L) {
   ph.first = L.def.first || 0;
   ph.t = 0; ph.tickN = 0; ph.tickT = 0; ph.leg = 0;
   ph.lever = [1, 1, 1, 1];
-  ph.aboard = [false, false]; ph.fresh = false;
+  ph.aboard = [false, false]; ph.fresh = null;
   const g = ironHeartLeg(0);
   ph.car = { x: g.xd, y: g.y0, fx: g.xd, fy: g.y0, tx: g.xd, ty: g.y0, mt: 1, mode: 'board', ahead: [], hist: [], at: null, end: null, j: 0, wait: 0 };
   ph.carSolid = { x0: 0, y0: 0, x1: 0, y1: 0, one: true, kind: 'car' };
@@ -139,14 +139,15 @@ function ironHeartTick(st) {
   c.fx = c.x; c.fy = c.y; c.tx = c.x; c.ty = c.y;
   if (c.mode === 'board') {
     if (ph.leg >= 4) return;   // it has done its last run
-    const who = [0, 1].find(id => ph.aboard[id]);
-    if (who != null && !ph.fresh) { c.mode = 'run'; c.rider = who; c.ahead = ironHeartSteps({ x: c.x, y: c.y }, { x: c.x, y: ironHeartLeg(ph.leg).rows[1] }, []); c.ahead[c.ahead.length - 1].j = 1; c.hist = []; c.jDone = 0; Sfx.play('ironheartPlatformRoll'); }
+    const both = ph.aboard[0] && ph.aboard[1], who = [0, 1].find(id => ph.aboard[id] && ph.fresh !== id);
+    // (with both on board nobody would work the lever: it waits until one steps off)
+    if (who != null && !both) { c.mode = 'run'; c.rider = who; c.ahead = ironHeartSteps({ x: c.x, y: c.y }, { x: c.x, y: ironHeartLeg(ph.leg).rows[1] }, []); c.ahead[c.ahead.length - 1].j = 1; c.hist = []; c.jDone = 0; Sfx.play('ironheartPlatformRoll'); }
     return;
   }
   if (c.mode === 'back') {
     // running back to the dock: three stops a tick
     for (let i = 0; i < 3 && c.hist.length; i++) { const q = c.hist.pop(); c.tx = q.x; c.ty = q.y; }
-    if (!c.hist.length) { c.mode = 'board'; c.ahead = []; c.at = null; c.jDone = 0; ph.fresh = false; }
+    if (!c.hist.length) { c.mode = 'board'; c.ahead = []; c.at = null; c.jDone = 0; ph.fresh = null; }
     return;
   }
   if (c.mode !== 'run') return;
@@ -201,7 +202,7 @@ function ironHeartCrushNow(st) {
 function ironHeartGoldNow(st) { ironGoldOnce(st, 'heart', 'Gold help! The right rail glows, and the carriage waits for it.'); }
 function ironHeartArrive(st) {
   const ph = st.ph, c = ph.car;
-  ph.leg++; c.mode = 'board'; c.ahead = []; c.hist = []; c.at = null; ph.fresh = true;
+  ph.leg++; c.mode = 'board'; c.ahead = []; c.hist = []; c.at = null; ph.fresh = c.rider;
   ironCelebrate(st, 0.4); Sfx.play('ironheartLeverNotch');
   if (ph.leg >= 4) { ph.core.st = 'on'; ironNews(st, 'The gear heart! One on the pedal, one on the nut.'); return; }
   ironNext(st);
@@ -223,8 +224,8 @@ function ironHeartAboard(st) {
       if (p.vy >= 0 && p.y + p.h > c.y - 1 && p.y + p.h < c.y + 40) { p.y = c.y - p.h; p.vy = 0; p.grounded = true; p.ground = ph.carSolid; }
     }
   }
-  // after an arrival (or a run back) the carriage only goes again once someone new has stepped on
-  if (ph.fresh && c.mode === 'board' && !ph.aboard.some(Boolean)) ph.fresh = false;
+  // after an arrival the carriage doesn't take the same rider on until they have stepped off once
+  if (ph.fresh != null && c.mode === 'board' && !ph.aboard[ph.fresh]) ph.fresh = null;
 }
 /* --- the levers: hold the action in the booth, up / down picks the rail --- */
 function ironHeartLever(st) {

@@ -5,9 +5,9 @@
 //
 // Usage: node tools/w40/people.js [--part=chase|leg|fists|boiler|heart|brain|fall|thumbs[,...]] [--styles=good,slow,...] [--as=0,1]
 //                                 [--seeds=1,2] [--max=1500] [--skill=easy|normal|hard]  (the opponent in Part 8)  [--trace=2]
-//                                 [--runs=good0s1,slow1s2] [--shots=dir] [--every=8] [--words]
+//                                 [--runs=good0s1,slow1s2] [--shots=dir] [--every=8] [--words] [--peek="ph.car"]
 // Without --part the whole adventure is played from the first page to the results; with it only that part (a run ends when its
-// page turns). --words lists what was written over the person's head.
+// page turns). --words lists what was written over the person's head, --peek shows something of the level at the end.
 // --shots draws the level once a simulated second (so an error in the drawing counts too) and saves a sheet of small
 // pictures per run. Without it nothing is drawn and a run takes a few seconds.
 //
@@ -49,7 +49,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
     // a new page for every run: nothing is left over from the one before, so a run repeats exactly
     errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-    const r = await page.evaluate(async ({ part, style, as, seed, maxT, skill, trace, shots, words }) => {
+    const r = await page.evaluate(async ({ part, style, as, seed, maxT, skill, trace, shots, words, peek }) => {
       const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.colossus.test, i = T.index(), R = Math.random;
       window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
       G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; CPU.cfg.skill = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; T.jump(part || 0, { intro: !part }); G.cpuOn = as ? [true, false] : [false, true];
@@ -103,12 +103,13 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         await new Promise(r => setTimeout(r, 0));
       }
       HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i], m = MODES.colossus.medalValues(), s = st.stats;
-      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(k => k.join(' ')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
-    }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 1500), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
+      return { ok: !!res || !!part && st.phaseNo !== no0, t: Math.round(n * DT), medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: `${Math.round(m.time)}s ${m.clangs} Clangs${part ? '' : ' (' + s.phaseT.map(Math.round).join(' ') + ')'} ${s.thumbs && s.thumbs.champ != null && !part ? 'champ ' + s.thumbs.champ : ''}`, kinds: Object.entries(s.kinds).map(k => k.join(' ')).join(', '), wound, said, stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify(G.players.map(z => [Math.round(z.x), Math.round(z.y)])), peek: peek && JSON.stringify(new Function('st', 'ph', 'return ' + peek)(st, st.ph)), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+    }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 1500), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${part || 'all'}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
     console.log(`${part || 'all'} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? 'done' : 'open'} ${r.t}s ${r.medal || ''} ${r.stats} [${r.kinds}] | wound down ${r.wound}x, no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    if (r.peek) console.log('   ' + r.peek);
     if (args.includes('--words')) console.log('   ' + Object.entries(r.said).map(([w, n]) => `${w} (${n})`).join(', '));
   }
   console.log(`${jobs.length - bad} of ${jobs.length} runs without a fault`); await browser.close(); process.exitCode = bad ? 1 : 0;

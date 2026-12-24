@@ -26,7 +26,7 @@
    where a slam will land.   Rivets: 8.   Stats (st.stats.fists): slams, pulls, mice.
    Names: ironFist* / IRONFIST*, sounds ironfist*. */
 const IRONFIST = {
-  W: 1920, camY: -470, plateY: -190, plate: [740, 1180], pillar: [940, 980],
+  W: 1920, camY: -470, plateY: -190, plate: [740, 1180], pillar: [940, 980], gate: 1076,
   eye: { x: 960, y: -392, v: 560, vStuck: 320, hold: 0.8, near: 40, see: 36 },
   rise: 1.3, goldRise: 1.8, hitR: 56, crackR: 40, snapR: 74, stuck: 4.2, goldStuck: 7, goldHold: 3, pullT: 1.5, tellT: 0.8, sweepV: 820, cool: 1.0, taunt: 3.0,
   fist: { hw: 50, h: 90 }, elbowW: 80, elbowUp: 150,
@@ -58,7 +58,7 @@ function ironFistSetup(st, L) {
   ph.eye = { st: 'wake', t: 0, x: K.locks[0].x, tgt: -1, holdT: 0, sx: 0, sy: 0, side: 1, fx: 0, fy: 0, lift: 0, pulled: false, pull: [0, 0], said: 0 };
   ph.taunt = [0, 0]; ph.moved = [-1, -1]; ph.tauntCd = [0, 0]; ph.lockOn = -1; ph.onLockT = 0;
   ph.mice = []; ph.miceT = 3; ph.soot = []; ph.sootT = 4;
-  ph.arm = null; ph.limp = [];
+  ph.arm = null; ph.limp = []; ph.gateT = 0;
   st.cam = { x: 0, y: K.camY };
   G.players.forEach((p, k) => Object.assign(p, { x: 120 + k * 50 - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   ironRivetsSetup(st, K.rivets);
@@ -73,6 +73,8 @@ function ironFistBuild(ph) {
   S.push({ x0: -60, y0: -900, x1: 0, y1: 80, kind: 'wall' }, { x0: K.W, y0: -900, x1: K.W + 60, y1: 80, kind: 'wall' });
   S.push({ x0: K.pillar[0], y0: K.plateY, x1: K.pillar[1], y1: 0, kind: 'pillar' });
   S.push({ x0: K.plate[0], y0: K.plateY, x1: K.plate[1], y1: K.plateY + 20, kind: 'plate' });
+  // (until the first lock is off: from the far ledge there would be no way back to it)
+  if (!ph.li) S.push({ x0: K.gate - 26, y0: -900, x1: K.gate + 26, y1: K.plateY, kind: 'gate' });
   ph.base = S;
   ph.solids = S.slice();
 }
@@ -108,6 +110,7 @@ function ironFistStep(st, dt) {
   }
   ironFistTaunts(st);
   ironFistEye(st, dt);
+  if (ph.li && ph.gateT < 1) { if (!ph.gateT) Sfx.play('ironfistHatchDrop'); ph.gateT += dt; }
   for (const p of ps) ironBody(p, dt, ph.solids, { partner: true });
   ironTrack(st);
   ironFistMice(st, dt);
@@ -287,8 +290,8 @@ function ironFistLockDone(st) {
     // the arm drops limp across to the sternum plate: the bridge up to it
     const side = lk.sides[0], to = side > 0 ? [K.plate[0], K.plateY] : [K.plate[1], K.plateY];
     ph.limp.push(ironFistArm(lk.x, lk.y, side, lk.len, to));
-    ironFistSolids(ph);
     ph.li++;
+    ironFistBuild(ph); ironFistSolids(ph);
     E.st = 'back'; E.t = -1; E.tgt = -1; ph.lockOn = -1;
     ironNext(st);
     ironNews(st, lk.i === 0 ? 'One lock down! The limp arm is a bridge.' : 'Two down! Up the arm to the last lock.');
@@ -388,7 +391,7 @@ function ironFistPlan(st) {
   const side = E.st === 'rise' || E.st === 'stuck' || E.st === 'dazed' ? E.side : lk.sides[lk.cycle % lk.sides.length];
   for (const id of [0, 1]) {
     const p = ps[id], cx = p.x + p.w / 2;
-    const r = ironFistRoute(ph, p, lk.zone);
+    const r = ph.arm && ph.arm.solids.includes(p.ground) ? null : ironFistRoute(ph, p, lk.zone);
     if (r != null) { out[id] = { why: 'go', x: r, say: lk.i === 0 ? null : 'Up the limp arm, onto the next lock!' }; continue; }
     if (E.st === 'tell' || E.st === 'sweep') { out[id] = { why: 'dodge', x: cx, say: 'Jump the fist!' }; continue; }
     if (E.st === 'stuck' || E.st === 'dazed') {
@@ -422,7 +425,7 @@ function ironFistAsks(st) {
     const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, lk = ph.hatch ? null : ironFistLock(ph), pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
     if (!p.alive) return null;
     if (w === 'hatch') return p.y + p.h > K.plateY + 10 || Math.abs(cx - 960) > 60 ? pt(940 + id * 40, K.plateY - 30, 'In here') : null;
-    if (w === 'go') return lk.i ? pt(lk.i === 1 ? 1000 : 960, lk.i === 1 ? -300 : K.plateY - 130, 'Next lock') : null;
+    if (w === 'go') return lk.i ? pt(lk.i === 1 ? 1000 : 960, lk.i === 1 ? -300 : K.plateY - 130, 'Next lock') : pt(lk.x + 92, lk.y - 60, 'This lock first');
     if (w === 'dodge') { const d = (cx - E.fx) * -E.side; return E.st === 'sweep' && d > 0 && d < 260 ? ['jump', 'Jump!'] : null; }
     if (w === 'lure') return Math.abs(cx - lk.x) > K.snapR - 18 || p.y + p.h < lk.y - 60 ? pt(lk.x, lk.y - 136, 'Taunt it here') : E.tgt === id && ph.lockOn === id ? null : E.st === 'hunt' || E.st === 'back' ? ['act', 'Taunt!'] : null;
     if (w === 'clear') return Math.abs(cx - E.sx) < K.hitR + 24 ? [q.x < cx ? 'left' : 'right', 'Get off!'] : null;
