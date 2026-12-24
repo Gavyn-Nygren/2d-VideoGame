@@ -55,7 +55,7 @@ function bhScenery(C) {
   many('bhBush', [[9080, 1, 0.9], [9210, 0, 0.8]]); put('bhStall', 9290, 1, 0.92); put('bhSign', 9402, 4, 0.9); put('bhCrowd', 9560, 9, 1, { m: 5 }); put('bhLamp', 9476, 0, 1); put('bhMan', 9670, 3, 0.9);
   // the way to the cake
   put('bhLights', 10560, 0, 1, { w: 330 }); put('bhStall', 10680, 2, 0.92); put('bhCrowd', 10860, 10, 1, { m: 4 }); put('bhMan', 10985, 0, 1); put('bhStall', 11130, 3, 0.92); put('bhSign', 11262, 5, 0.9); put('bhLamp', 11225, 0, 1); put('bhTree', 11360, 1, 1); put('bhCrowd', 11450, 11, 1.05, { m: 5 }); put('bhLamp', 11560, 0, 1); put('bhFan', 11730, 0, 0.9); put('bhCrowd', 13010, 12, 1.05, { m: 5 }); put('bhMan', 13130, 4, 1); put('bhLamp', 12940, 0, 1);
-  BH_CAKE.forEach(([x0, x1, y], i) => { const n = [9, 6, 0][i]; for (let k = 0; k < n; k++) { const x = x0 + 40 + (x1 - x0 - 80) * k / (n - 1); if (i < 2 && x > BH_CAKE[i + 1][0] - 26 && x < BH_CAKE[i + 1][1] + 26) continue; if (BH_PADS.some(q => Math.abs(q.x - x) < q.w + 14 && Math.abs(q.y - y) < 20)) continue; put('bhCandle', x, k, 1, { at: y, dy: 8, tier: i }); } }); for (const x of [12236, 12330, 12470, 12566]) put('bhCandle', x, Math.round(x / 90), 1.15, { at: 620, dy: 9, tier: 2 });
+  BH_CAKE.forEach(([x0, x1, y], i) => { const n = [9, 6, 0][i]; for (let k = 0; k < n; k++) { const x = x0 + 40 + (x1 - x0 - 80) * k / (n - 1); if (i < 2 && x > BH_CAKE[i + 1][0] - 26 && x < BH_CAKE[i + 1][1] + 26) continue; if (BH_PADS.some(q => Math.abs(q.x - x) < q.w + 14 && Math.abs(q.y - y) < 20)) continue; put('bhCandle', x, k, 1, { at: y, dy: 8, tier: i }); } }); for (const x of [12236, 12330, 12470, 12566]) put('bhCandle', x, Math.round(x / 90), 1.15, { at: BH_CAKE[2][2], dy: 9, tier: 2 });
 }
 
 /* ---------- what the ground is made of ---------- */
@@ -213,7 +213,7 @@ function bhFront(st) {
 }
 function bhLive(st, dt) {
   const w = st.w, b = st.b; if (w.on && !st.blew) { st.blew = 1; Sfx.play(st.hole === 4 && b.x > BHP.x0 && b.x < BHP.x1 ? 'bhFlip' : 'bhPump'); if (st.hole === 4) st.flips = (st.flips || 0) + 1; } if (!w.on) st.blew = 0;
-  if (st.hole === 5) { const k = b.y < 640 && b.x > 12200 && b.x < 12600 ? 3 : b.y < 850 && b.x > 12040 ? 2 : b.y < 1060 && b.x > 11880 ? 1 : 0; if (b.ground && k > (st.tier || 0)) { st.tier = k; st.joyT = st.t; bhSalvo(st, 2 + k); FX.word(['', 'First tier!', 'Second tier!', 'The top!'][k], b.x, b.y - 60, LK_GOLD, 26); } }
+  if (st.hole === 5) { const k = 3 - [2, 1, 0].findIndex(i => b.x > BH_CAKE[i][0] - 10 && b.x < BH_CAKE[i][1] + 10 && b.y < BH_CAKE[i][2] + 20) & 3; if (b.ground && k > (st.tier || 0)) { st.tier = k; st.joyT = st.t; bhSalvo(st, 2 + k); FX.word(['', 'First tier!', 'Second tier!', 'The top!'][k], b.x, b.y - 60, LK_GOLD, 26); } }
   if (st.w.v[4] >= BHP.need) { if (!st.doorK) { st.doorK = 0.01; st.joyT = st.t; Sfx.play('lkFanfare'); FX.word('The door is open!', BHP.cx, 940, LK_GOLD, 40); bhSalvo(st, 3); } st.doorK = Math.min(1, st.doorK + dt * 2.4); }
   if (st.gunT === st.t || st.fireT === st.t) st.joyT = st.t;
 }

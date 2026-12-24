@@ -10,15 +10,18 @@
 //   wait     the longest the computer kept the person waiting for a swing (seconds between "the ball lies still" and the hit)
 //   flips    how often the computer ball turned round from one puff to the opposite one, a flight (it should look calm)
 // Usage: node tools/w3/golf-people.js [3-1,3-2,3-3,3-4] [good,new,slow,fidget,idle] [--as=pip|bo|both] [--seeds=1,2] [--max=600] [--log] [--shots: every swing: from, aim, power, lean, how it ended]
+//   --draw[=1.5]: also draw a full picture, lit, every so many seconds of play, so that art that throws or a light that goes out shows up. --pics=<dir> keeps them (small)
 'use strict';
 const path = require('path'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, pos = args.filter(a => !a.startsWith('--'));
 const codes = (pos[0] || '3-1,3-2,3-3,3-4').split(','), kinds = (pos[1] || 'good,new,slow,fidget,idle').split(','), seeds = opt('seeds', '1,2').split(',').map(Number), as = opt('as', 'both') === 'both' ? [0, 1] : [opt('as') === 'bo' ? 1 : 0], max = +opt('max', 600), root = path.resolve(opt('root', path.join(__dirname, '..', '..')));
+const draw = args.some(a => a.startsWith('--draw')) ? +opt('draw', 1.5) : 0, pics = opt('pics', '');
 (async () => {
-  const browser = await chromium.launch(), all = [];
+  if (pics) require('fs').mkdirSync(pics, { recursive: true });
+  const browser = await chromium.launch(draw ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}), all = [];
   const run = async (code, kind, me, seed) => {
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } }), errs = []; page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 300)));
-    await page.goto('file://' + path.join(root, 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+    const page = await browser.newPage({ viewport: { width: 640, height: 360 } }), errs = []; page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => (m.type() === 'error' || m.type() === 'warning' && !/GPU stall|willReadFrequently/.test(m.text())) && !/ERR_|Failed to load resource/.test(m.text()) && errs.push(m.text().slice(0, 300)));
+    await page.goto('file://' + path.join(root, 'index.html') + (draw ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
     await page.evaluate(({ code, kind, me, seed }) => {
       window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
       const rng = q => () => { q ^= q << 13; q >>>= 0; q ^= q >> 17; q ^= q << 5; q >>>= 0; return q / 4294967296; }; Math.random = rng((seed * 7919) >>> 0 || 1); const R = rng((seed * 104729 + 17) >>> 0), U = (a, b) => a + R() * (b - a);
@@ -57,7 +60,14 @@ const codes = (pos[0] || '3-1,3-2,3-3,3-4').split(','), kinds = (pos[1] || 'good
         } const s = G.mst; return { mode: G.mode, t: G.time, hole: s.hole + 1, phase: s.phase, stars: s.stars, hits: s.strokes.reduce((a, v) => a + v, 0), falls: G.falls, perfects: s.perfects };
       };
     }, { code, kind, me, seed });
-    let r; for (let s = 30; s <= max; s += 30) { r = await page.evaluate(s => window.__go(s), s); if (r.mode !== 'play') break; }
+    let r, n = 0; for (let s = draw || 30; s <= max; s += draw || 30) {
+      r = await page.evaluate(s => window.__go(s), s);
+      if (draw) { // (a picture that is one colour all over is a fault as well)
+        const q = await page.evaluate(keep => { const P = window.__pipbo, cv = document.getElementById('game'), o = document.createElement('canvas'), W = keep ? 640 : 64, H = keep ? 360 : 36; for (let i = 0; i < 15; i++) P.updateParticles(0.1); P.render(1 / 60); o.width = W; o.height = H; const g = o.getContext('2d'); g.drawImage(cv, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data, seen = new Set(); for (let i = 0; i < d.length; i += 388) seen.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4); return { seen: seen.size, lit: Lumen.on(), jpg: keep ? o.toDataURL('image/jpeg', 0.8).slice(23) : '' }; }, !!pics && n % 5 === 0);
+        if (q.seen < 5) errs.push('an empty picture at ' + s + ' s'); if (!q.lit) errs.push('the light is off at ' + s + ' s'); if (q.jpg) require('fs').writeFileSync(path.join(pics, `${code}-${kind}-${me ? 'bo' : 'pip'}-${seed}-${String(n).padStart(3, '0')}.jpg`), Buffer.from(q.jpg, 'base64')); n++;
+      }
+      if (r.mode !== 'play') break;
+    }
     const L = await page.evaluate(() => { const st = __pipbo.G.mst; return Object.assign(window.__log, { job: st.C.golfer }); }), job = L.job === me ? 'swings ' : 'is ball', a = { code, kind, me, seed, r, L, job }; all.push(a);
     console.log(`${code} ${kind.padEnd(6)} ${me ? 'Bo ' : 'Pip'} ${job} s${seed} ${r.mode === 'play' ? 'NOT DONE hole ' + r.hole + ' ' + r.phase : 'done'} ${r.t.toFixed(0)}s hits ${r.hits} falls ${r.falls} stars ${r.stars} perfect ${r.perfects} | ${L.holes.join(' ')}${L.picks.length ? ' | PICKED UP ' + L.picks : ''}${L.waits.length ? ' | wait max ' + L.wait.toFixed(1) + ' mean ' + (L.waits.reduce((a, v) => a + v, 0) / L.waits.length).toFixed(1) : ' | flips ' + (L.flips / L.flights).toFixed(1)}${args.includes('--log') ? ' | says ' + Object.keys(L.talk).join(' / ') : ''}${errs.length ? ' ERR ' + errs[0] : ''}${args.includes('--shots') ? '\n   ' + (L.shots || []).join('\n   ') : ''}`); await page.close();
   };
