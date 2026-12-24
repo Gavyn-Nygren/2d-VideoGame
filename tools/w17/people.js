@@ -15,6 +15,7 @@
 //        [--shots=<folder> --every=10: with the light on, a picture of the screen every 10 s of play]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
 // minute) and every spot where it stood in the same place for more than 12 s while the person was playing. --turns: where it turned round like that.
+// --unseen: when a hero was out of the picture for more than 0.8 s.
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -112,12 +113,13 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       // the computer talks, as it does beside a person
       const say = window.__say || (window.__say = window.cpuSay); window.cpuSay = (...a) => { const on = G.cpuOn; G.cpuOn = [hid !== 0, hid !== 1]; say(...a); G.cpuOn = on; };
       delete G.results[i]; P.loadLevel(i); G.introT = 0; window.__noTiles = ['haytractor', 'pigherd', 'hotdog'].includes(mode);   // (levels whose ground is a curve have no tiles to look at)
-      const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
+      const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], away = [{ t: 0 }, { t: 0 }], unseen = [], NAMES = ['Pip', 'Bo'], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 480 && G.mode === 'play'; k++, n++) {
           P.step(DT); G.clock += DT; if (every && P.updateParticles) P.updateParticles(DT); if (draw && n % Math.round(draw / DT) === 0) P.render(every ? draw : undefined); const now = n * DT, last = P.CPU.last[C.id] || {}, d = last.left ? -1 : last.right ? 1 : 0, b = P.CPU.bubbles[C.id];
           if (b && b.t > 0) said.add(b.text);
           G.players.forEach((p, k) => { if (up[k] && !p.alive) { const x = Math.round(cx(p) / T / 5) * 5; drops[k][x] = (drops[k][x] || 0) + 1; } up[k] = p.alive; });
+          { const V = Cam.view(); G.players.forEach((p, k) => { const gone = p.alive && !p.hide && (cx(p) < V.x || cx(p) > V.x + V.w || p.y + p.h < V.y || p.y > V.y + V.h), q = away[k]; if (gone) { if (!q.t) q.from = now; q.t += DT; } else { if (q.t > 0.8) unseen.push(`${NAMES[k]} out of the picture for ${q.t.toFixed(1)} s from ${q.from.toFixed(0)} s on, at ${Math.round(cx(p) / T)},${Math.round(p.y / T)}`); q.t = 0; } }); }
           if (d && C.grounded) { if (dir && d !== dir && now - dirT < 0.25) { turns++; const w = Math.round(cx(C) / T) + ',' + Math.round((C.y + C.h) / T); where[w] = (where[w] || 0) + 1; } dir = d; dirT = now; }
           if (n % 60 === 0) sum = (sum * 31 + Math.round(G.players[hid].x * 7 + G.players[hid].y * 3 + (G.mst.c ? G.mst.c.x * 900 : 0))) % 1000000007;
           if (Math.hypot(C.x - ax, C.y - ay) > 26) { if (still > 12) spots.push(`${(now - still).toFixed(0)}-${now.toFixed(0)} s at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}, person at ${at().split(' | ')[hid]}`); ax = C.x; ay = C.y; still = 0; } else still += DT;
@@ -128,12 +130,12 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       }
       if (still > 12) spots.push(`from ${(n * DT - still).toFixed(0)} s on at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}`);
       P.CPU.filter = null; B.think = think; const res = G.results[i];
-      return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), where, sum, said: [...said] };
+      return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), where, sum, unseen, said: [...said] };
     }, { mode, style, hid, seed, maxT, log, expr, draw, every });
     console.log(`${mode.padEnd(10)}${style.padEnd(6)} person ${['Pip', 'Bo '][hid]} s${seed} ` + (r.time ? `CLEARED ${r.time} s` : `NOT DONE, at the end ${r.at}`) + `, falls ${r.falls} (person ${JSON.stringify(r.drops[hid]).replace(/"/g, '')}, computer ${JSON.stringify(r.drops[1 - hid]).replace(/"/g, '')}), jitter ${r.jitter.toFixed(1)}` + (errs.length ? '  ERR ' + errs[0].slice(0, 200) : ''));
     runs++; if (r.time && !errs.length) cleared++; ways.add(mode + style + hid + r.sum);
     if (args.includes('--turns')) console.log('   turns: ' + Object.entries(r.where).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => v + ' at ' + k).join(', '));
-    for (const l of [...r.spots.map(q => 'stood still ' + q), ...r.out]) console.log('   ' + l);
+    for (const l of [...r.spots.map(q => 'stood still ' + q), ...(args.includes('--unseen') ? r.unseen : []), ...r.out]) console.log('   ' + l);
     if (args.includes('--said')) console.log('   says: ' + r.said.join(' / '));
   }
   console.log(`${cleared} of ${runs} runs cleared without an error, ${ways.size} different ones`);
