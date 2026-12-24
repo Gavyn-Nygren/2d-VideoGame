@@ -87,6 +87,7 @@ function showTitle() {
             <button class="ghost ts-btn" type="button" data-act="howto">How to play</button>
             <button class="ghost ts-btn" type="button" data-act="settings">Settings</button>
           </div>
+          ${window.pipboApp ? '<button class="ghost ts-btn" type="button" data-act="quit">Quit game</button>' : ''/* (the Windows program, desktop/) */}
           <p class="ts-press" aria-hidden="true"><span class="kb-only">Press <kbd>Enter</kbd> to start</span><span class="pad-only">Press <span data-glyph="a"></span> to start</span></p>
         </div>
       </div>
@@ -240,6 +241,7 @@ overlay.addEventListener('click', e => {
     else { Home.from = 'title'; showWorlds(store.get('lastWorld')); }
   }
   else if (a === 'howto') showHowTo();
+  else if (a === 'quit') window.pipboApp.quit();
   else if (a === 'howto-back') { showTitle(); const h = overlay.querySelector('[data-act="howto"]'); if (h) h.focus({ preventScroll: true }); }
   else if (a === 'openworld') showWorld(+b.dataset.w);
   else if (a === 'wpage') showWorldPage(+b.dataset.p, +b.dataset.p < Home.page ? -1 : 1);

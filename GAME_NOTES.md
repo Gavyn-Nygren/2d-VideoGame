@@ -1003,6 +1003,14 @@ Gavyn asked for a new title and home screen where every world can be picked and 
 - `node tools/bundle.js` (needs only Node) writes `build/pip-and-bo.html`, one self-contained file that is not committed (handy for sharing offline; the demo no longer uses it). Like `index.html`, it is the page body without the outer html/head/body tags, which the publisher adds.
 - Then push to `main` here and update the README's world list and this file.
 
+### The Windows program (desktop/, Dec 2026)
+Gavyn (2026-12-23): "I think this is too much for the browser to handle can you give it to me as a file instead?"
+- **What it is:** the same game in its own full-screen window (Electron, which is Chrome's engine without the browser around it), with every file and font inside. It picks the faster graphics chip on a laptop that has two, keeps using the graphics chip after it restarts, and keeps the screen awake for controller play. It draws at the same speed as Chrome on the same chip, so a slow level is slow there too: fix the level.
+- **How it is made:** `.github/workflows/windows-app.yml` builds the installer on every push to `main` that touches the game, installs it on a Windows machine, plays three levels, and only then replaces the download at https://github.com/Gavyn-Nygren/2d-VideoGame/releases/latest/download/Pip-and-Bo-Setup.exe. Nothing to do by hand. An installed game does not update itself; run the new installer over it (medals stay).
+- **When you change the game:** it works by itself as long as every file is under `css/` or `js/` and nothing is fetched from the internet. A new Google font in `index.html` also needs its `@fontsource` package in `desktop/package.json` (the build says so when it is missing).
+- `window.pipboApp` exists only in the program (`desktop/preload.js`); the title shows its Quit game button by it. Saves live under the address `pipbo://game/`: never change it, or everybody's medals are gone.
+- **Try it:** in `desktop/`, `npm ci`, then `npm start`. `"Pip and Bo.exe" --selftest=C:\some\folder --levels=1-1,5-2 --secs=5` plays those levels, saves a picture of each and `report.json` (graphics chip, frames a second, errors) in the folder, and quits.
+
 ## Open questions for Gavyn
 - 30-1 The Time Thief: the whole level is about 24 minutes for a very good pair and 30-45 for most people (checkpoints save every era). Is that the size you wanted, or should some eras be shorter?
 - 30-1 Portal Race Home is best of 3, so a 2-0 win never shows race 3 (rooftops, Kitty Hawk, the Time Tunnel). Always run all 3 races?
