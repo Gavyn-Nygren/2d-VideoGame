@@ -5,6 +5,7 @@
      A.prompt(st, id, x, y, what, str)                       a prompt over an agent
      A.noise(k, icon, flash, o)                              the slim alert meter under the clock
      A.pic(key, x, y, box, paint, k)                         Lens.pic for a painter that uses the kit: bare pen, own colours
+     A.bare(paint)                                           the same painter, bare and in its own colours (for Lens._get)
      A.pics(list)                                            asks for pictures ahead: [[key, box, paint, k], ...] */
 'use strict';
 
@@ -12,6 +13,7 @@ SPY.art = (() => {
   const A = {};
   // (Quill.pure: the colours of World 38 are mixed for this look already and are not toned once more)
   const pure = fn => c => { const was = Quill.pure; Quill.pure = true; c.lineCap = 'round'; try { fn(c); } finally { Quill.pure = was; } };
+  A.bare = pure;
   A.pic = (key, x, y, box, paint, k = 1.6) => Lens.pic(key, x, y, box, pure(paint), k);
   A.strip = (key, x0, y0, h, len, w, paint, o) => Lens.strip(key, x0, y0, h, len, w, (c, a, b) => pure(g => paint(g, a, b))(c), o);
   A.pics = L => { for (const [key, box, paint, k] of L) A.pic(key, 0, 0, box, paint, k); };

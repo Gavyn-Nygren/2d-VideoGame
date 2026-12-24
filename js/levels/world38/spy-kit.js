@@ -6,8 +6,8 @@
    glass tower and cut in through a window; 38-2 they cross the laser vault and swap the diamond for a snow globe (the
    alarm goes off anyway); 38-3 they slip down through the air vents in the dark with the diamond in a briefcase;
    38-4 they take Count Zero's own speedboat across the harbour to the agency's seaplane.
-   The look is a 1960s spy film: deep teal night, warm window light, red lasers, brass and white gadgets. No purple in
-   the HUD or cards (Gavyn's menu rule): panels here are charcoal. Not a toddler world (Gavyn): the climb is very high,
+   The look is a page from an old spy novel (drawn by hand since Dec 2026, noir.js): deep blue night, warm lamps, red
+   beams, brass, oak. No purple in the HUD or cards (Gavyn's menu rule): panels here are charcoal. Not a toddler world (Gavyn): the climb is very high,
    the alarm is loud, the vent robot has red eyes in the dark, the boats really chase. Nobody gets hurt on screen: a
    failure is a dangle on the rope, a comic zap with frizzed hair, a broom banging the vent, a splash, or a restart.
    The players-and-keys, effects and message helpers are World 31's SHRUNK kit (same names and arguments: its header is
@@ -30,20 +30,9 @@
    Shared alert meter (every level has one under its own name: Spotted, Alarm, Noise, Chase)
      K.alertBar(x, y, w, frac, o)       a HUD bar with an icon (o.icon 'eye' | 'bell' | 'ear' | 'hat'), o.label, o.flash.
    Props and people (draw in whatever space the canvas is in)
-     K.zero(x, y, o)                    a Zero goon (round, bowler hat, dark glasses, a white 0 on the tie), feet at x, y.
-                                        o: s, face, pose 'stand' | 'walk' | 'look' | 'startle' | 'fist' | 'lean',
-                                        t (walk clock), torch (a torch beam the way he faces), broom, net.
-     K.briefcase(x, y, s, o)            the diamond's briefcase, bottom middle at x, y. o.open 0..1 (the glow spills out),
-                                        o.rot, o.gold (how much the seams glow, default 1).
-     K.laser(x0, y0, x1, y1, o)         a red beam with a glow and a sparkle where it ends. o: w, a, col, dim, hum 0..1.
+     K.zero, K.briefcase, K.laser, K.intel, A.ring: in spy-things.js (drawn by hand)
      K.radioIcon(x, y, s, t)            Control's little radio waves.
-     K.intel(kind, x, y, s, t)          a collectable: 'envelope', 'card', 'gem', 'reel', 'bottle'.
      K.strobe(a)                        the red alarm wash over the whole screen (a 0..1).
-   Scenery (no transform)
-     K.nightSky(t, o)                   deep teal night sky with stars and a moon. o.moonX, o.moonY, o.dim.
-     K.skyline(cx, cy, t, o)            the city at night with parallax (cx, cy camera), lit windows. o.y (horizon),
-                                        o.par (0.15), o.far (a second, dimmer row), o.harbour (water and reflections).
-     K.searchBeam(x0, y0, x1, y1, w, a) a soft searchlight beam from (x0, y0) to a spot at (x1, y1).
    Sounds (Sfx.play('spyRadio')): spyRadio (Control's blip), spyIntel (a collectable), spyHelp (K.goldHelp), spyAlarm,
      spyHey (a Zero's "Hey!"), spyGrumble, spySting (the stretch-clear four-note hook), spyCheer, spyThud. Levels add their
      own as Sfx.extra.<mode>Name, named for what they are so the texture layers apply.
@@ -58,7 +47,7 @@ const SPY = (() => {
   for (const k of ['FONT', 'lerp', 'smooth', 'hash', 'mmss', 'stubMap', 'BREAK', 'quiet', 'track', 'both', 'idle', 'actLabels',
     'hide', 'unhide', 'place', 'fx', 'pop', 'part', 'spark', 'confetti', 'dust', 'poof', 'hint', 'hintOnce', 'msg', 'tickFx', 'star',
     'drawParts', 'drawPops', 'chip', 'meter', 'medal', 'helpLine', 'drawMsg', 'hero']) K[k] = S[k];
-  const TAU = Math.PI * 2, H_ = K.hash, FONT = K.FONT;
+  const TAU = Math.PI * 2, FONT = K.FONT;
   const COL = K.COL = {
     night: '#0b2430', nightHi: '#164454', teal: '#1f6a78', glass: '#1d4b5c', glassHi: '#3f8396', mullion: '#9fb6be', warm: '#ffcf6a',
     warmHi: '#fff1c0', brass: '#d8a640', brassDark: '#8a6420', laser: '#ff2a3a', laserGlow: 'rgba(255,60,70,0.35)', green: '#5dff9a',
@@ -124,7 +113,7 @@ const SPY = (() => {
 
   /* ---------- the mission story ---------- */
   K.STORY = {
-    spyclimb: 'Agents, the diamond is on floor 40. The front door is not an option.',
+    spyclimb: 'Agents, the diamond is in the vault, right under the roof. The front door is not an option.',
     spyvault: 'You\'re in. Nobody has ever crossed that vault. Until tonight.',
     spyvents: 'That was the alarm. New plan: go down. Quietly.',
     spyboat: 'Boathouse, now. The seaplane is waiting past the breakwater.',
@@ -180,143 +169,7 @@ const SPY = (() => {
     K.meter(bx, y + h / 2 - 5 * z, bw, 10 * z, frac, frac > 0.7 ? '#ff5a5a' : frac > 0.4 ? '#ffb347' : '#8fe3b0');
   };
 
-  /* ---------- props and people ---------- */
-  // a Zero goon: round body, bowler hat, dark glasses, a white 0 on the tie
-  K.zero = (x, y, o = {}) => {
-    const s = o.s || 1, f = o.face || 1, t = o.t || 0, pose = o.pose || 'stand';
-    ctx.save(); ctx.translate(x, y); ctx.scale(s * f, s);
-    const walk = pose === 'walk' ? Math.sin(t * 9) : 0, jump = pose === 'startle' ? -6 : 0;
-    // legs
-    ctx.fillStyle = COL.ink; ctx.fillRect(-8 + walk * 2, -12, 6, 12); ctx.fillRect(2 - walk * 2, -12, 6, 12);
-    ctx.fillStyle = '#0a0c0e'; ctx.fillRect(-9 + walk * 2, -3, 8, 3); ctx.fillRect(2 - walk * 2, -3, 8, 3);
-    ctx.translate(0, jump);
-    // round body in a dark suit, white shirt front, tie with a 0
-    ctx.fillStyle = COL.zeroSuit; ctx.beginPath(); ctx.ellipse(0, -26, 15, 17, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#f2f2f2'; ctx.beginPath(); ctx.moveTo(-5, -40); ctx.lineTo(5, -40); ctx.lineTo(0, -22); ctx.fill();
-    ctx.fillStyle = '#a8262e'; ctx.beginPath(); ctx.moveTo(-2, -39); ctx.lineTo(2, -39); ctx.lineTo(3, -25); ctx.lineTo(0, -21); ctx.lineTo(-3, -25); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, -30, 1.2, 1.8, 0, 0, TAU); ctx.stroke();
-    // arms
-    ctx.strokeStyle = COL.zeroSuit; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    const arm = pose === 'fist' ? [[-12, -32, -18, -46 + Math.sin(t * 16) * 3], [12, -32, 16, -22]] : pose === 'startle' ? [[-12, -32, -20, -44], [12, -32, 20, -44]] :
-      pose === 'look' ? [[-12, -32, -16, -20], [12, -32, 8, -44]] : [[-12, -32, -15 - walk * 3, -18], [12, -32, 15 + walk * 3, -18]];
-    for (const a of arm) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(a[2], a[3]); ctx.stroke(); }
-    ctx.fillStyle = '#f0c8a0'; for (const a of arm) { circle(a[2], a[3], 3); ctx.fill(); }
-    // head
-    ctx.fillStyle = '#f0c8a0'; circle(0, -48, 9); ctx.fill();
-    ctx.fillStyle = '#0c0e10'; rr(-7, -51, 14, 5, 2); ctx.fill(); // dark glasses
-    if (pose === 'startle') { ctx.fillStyle = '#ffffff'; circle(-3, -49, 1.4); ctx.fill(); circle(4, -49, 1.4); ctx.fill(); }
-    ctx.strokeStyle = '#7a4a3a'; ctx.lineWidth = 1.2; ctx.beginPath();
-    if (pose === 'fist' || pose === 'startle') ctx.arc(1, -42, 2.6, 0, Math.PI, true); else ctx.arc(1, -44, 2.4, 0.2, Math.PI - 0.2); ctx.stroke();
-    // bowler hat
-    ctx.fillStyle = '#111316'; ctx.beginPath(); ctx.ellipse(0, -55, 12, 2.6, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(0, -57, 8, 7, 0, Math.PI, TAU); ctx.fill(); ctx.fillRect(-8, -57, 16, 2);
-    if (o.torch) {
-      ctx.fillStyle = '#c8c8c8'; ctx.fillRect(15, -22, 6, 3);
-      const gl = ctx.createLinearGradient(20, -20, 120, -20); gl.addColorStop(0, 'rgba(255,240,180,0.55)'); gl.addColorStop(1, 'rgba(255,240,180,0)');
-      ctx.fillStyle = gl; ctx.beginPath(); ctx.moveTo(21, -21); ctx.lineTo(120, -50); ctx.lineTo(120, 10); ctx.closePath(); ctx.fill();
-    }
-    if (o.broom) { ctx.strokeStyle = '#9a6a3a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(14, -20); ctx.lineTo(10, -78); ctx.stroke(); ctx.fillStyle = '#d8b060'; ctx.fillRect(4, -88, 12, 10); }
-    if (o.net) { ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, -30); ctx.lineTo(40, -50); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(48, -54, 10, 0, TAU); ctx.stroke(); }
-    ctx.restore();
-  };
-  // the briefcase with the Sunrise Diamond: black leather, brass corners, gold light at the seams
-  K.briefcase = (x, y, s = 1, o = {}) => {
-    ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale(s, s);
-    const gl = o.gold == null ? 1 : o.gold, pulse = 0.6 + 0.4 * Math.sin(G.clock * 3);
-    if (gl > 0) { ctx.fillStyle = 'rgba(255,214,90,' + (0.22 * gl * pulse) + ')'; circle(0, -8, 18); ctx.fill(); }
-    ctx.fillStyle = '#1a1c20'; rr(-13, -17, 26, 17, 3); ctx.fill();
-    ctx.strokeStyle = '#2c3036'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5, -17); ctx.lineTo(-5, -21); ctx.lineTo(5, -21); ctx.lineTo(5, -17); ctx.stroke();
-    ctx.fillStyle = COL.brass; for (const [cx, cy] of [[-13, -17], [11, -17], [-13, -2], [11, -2]]) ctx.fillRect(cx, cy, 2, 2);
-    ctx.fillRect(-2, -12, 4, 3);
-    ctx.fillStyle = 'rgba(255,214,90,' + (0.55 + 0.45 * pulse) * gl + ')'; ctx.fillRect(-12, -9.8, 24, 1.1);
-    if (o.open) { const a = o.open; ctx.fillStyle = 'rgba(255,230,140,' + 0.8 * a + ')'; ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(12, -10); ctx.lineTo(30, -40 * a - 10); ctx.lineTo(-30, -40 * a - 10); ctx.closePath(); ctx.fill(); }
-    ctx.restore();
-  };
-  // a red laser beam with a soft glow and a sparkle where it lands
-  K.laser = (x0, y0, x1, y1, o = {}) => {
-    const a = o.a == null ? 1 : o.a, w = o.w || 2.2, dim = o.dim ? 0.35 : 1;
-    ctx.save(); ctx.lineCap = 'round';
-    ctx.globalAlpha = a * dim * 0.5; ctx.strokeStyle = o.glow || COL.laserGlow; ctx.lineWidth = w * 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.globalAlpha = a * dim; ctx.strokeStyle = o.col || COL.laser; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,220,220,' + 0.8 * a * dim + ')'; ctx.lineWidth = w * 0.4; ctx.stroke();
-    if (o.spark !== false) { const r = 3 + Math.sin(G.clock * 20 + x1) * 1.2; ctx.fillStyle = 'rgba(255,200,200,' + a * dim + ')'; K.star(x1, y1, r + 2, r * 0.4, G.clock * 3); ctx.fill(); }
-    ctx.restore();
-  };
-  // the collectables
-  K.intel = (kind, x, y, s = 1, t = 0) => {
-    ctx.save(); ctx.translate(x, y + Math.sin(t * 3 + x) * 1.5); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(255,240,170,0.25)'; circle(0, 0, 13); ctx.fill();
-    if (kind === 'envelope') {
-      ctx.fillStyle = COL.cream; rr(-9, -6, 18, 12, 2); ctx.fill(); ctx.strokeStyle = '#a89870'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(0, 1); ctx.lineTo(9, -6); ctx.stroke();
-      ctx.fillStyle = '#c8323a'; circle(0, 1, 2.2); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(-11, -8, 6, 2.4); // the tape
-    } else if (kind === 'card') {
-      ctx.fillStyle = '#f2f2f2'; rr(-8, -11, 16, 22, 2); ctx.fill(); ctx.fillStyle = COL.brass; ctx.fillRect(-8, -5, 16, 4); ctx.fillStyle = '#2a7a5a'; ctx.fillRect(-5, 3, 10, 2);
-    } else if (kind === 'gem') {
-      ctx.fillStyle = '#7ee0ff'; ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-4, -8); ctx.lineTo(4, -8); ctx.lineTo(8, -3); ctx.lineTo(0, 9); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.moveTo(-4, -8); ctx.lineTo(0, -3); ctx.lineTo(4, -8); ctx.fill();
-    } else if (kind === 'reel') {
-      ctx.fillStyle = '#c8ccd2'; circle(0, 0, 8); ctx.fill(); ctx.fillStyle = '#4a5058'; for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + t; circle(Math.cos(a) * 4, Math.sin(a) * 4, 2); ctx.fill(); } circle(0, 0, 1.6); ctx.fill();
-      ctx.fillStyle = '#3a2a20'; ctx.fillRect(6, -2, 8, 4);
-    } else {
-      ctx.fillStyle = 'rgba(150,230,190,0.85)'; rr(-5, -8, 10, 16, 4); ctx.fill(); ctx.fillStyle = '#8a6a3a'; ctx.fillRect(-2.5, -12, 5, 4); ctx.fillStyle = COL.cream; ctx.fillRect(-3, -4, 6, 8);
-    }
-    ctx.restore();
-  };
   K.strobe = a => { if (a <= 0) return; ctx.fillStyle = 'rgba(255,30,40,' + 0.28 * a + ')'; ctx.fillRect(0, 0, W, H); };
-
-  /* ---------- scenery ---------- */
-  K.nightSky = (t, o = {}) => {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#061820'); g.addColorStop(0.6, COL.night); g.addColorStop(1, '#174a58');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 70; i++) { const x = H_(i * 3.1) * W, y = H_(i * 7.7) * H * 0.7, tw = 0.4 + 0.6 * Math.abs(Math.sin(t * (0.5 + H_(i) * 1.5) + i)); ctx.fillStyle = 'rgba(255,255,240,' + 0.5 * tw * (1 - (o.dim || 0)) + ')'; ctx.fillRect(x, y, 1.6, 1.6); }
-    const mx = o.moonX == null ? 820 : o.moonX, my = o.moonY == null ? 80 : o.moonY;
-    ctx.fillStyle = 'rgba(255,250,220,0.18)'; circle(mx, my, 54); ctx.fill();
-    ctx.fillStyle = '#f6f0d6'; circle(mx, my, 30); ctx.fill();
-    ctx.fillStyle = 'rgba(200,190,160,0.5)'; circle(mx - 9, my - 6, 6); ctx.fill(); circle(mx + 8, my + 9, 4); ctx.fill();
-  };
-  // the city at night: towers with lit windows, parallax with the camera
-  K.skyline = (cx, cy, t, o = {}) => {
-    const base = o.y == null ? 430 : o.y, par = o.par == null ? 0.15 : o.par;
-    const rows = o.far === false ? [[par, 1]] : [[par * 0.5, 0.55], [par, 1]];
-    for (const [pp, lit] of rows) {
-      const off = cx * pp, oy = cy * pp, span = 1400;
-      for (let i = -2; i < 26; i++) {
-        const seed = i * 13.7 + pp * 100, bw = 40 + H_(seed) * 70, bh = 70 + H_(seed + 1) * (lit < 1 ? 160 : 230);
-        let x = i * 70 - (off % span); x = ((x % span) + span) % span - 120;
-        if (x > W + 60) continue;
-        const y = base - bh - oy * 0.3, bc = lit < 1 ? '#0f3440' : '#0a2a34';
-        ctx.fillStyle = bc; ctx.fillRect(x, y, bw, base - y + 400);
-        // a moonlit left edge, a darker right side, a setback or a spire on some
-        ctx.fillStyle = lit < 1 ? 'rgba(120,200,220,0.08)' : 'rgba(140,210,230,0.12)'; ctx.fillRect(x, y, 2, base - y);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x + bw * 0.7, y, bw * 0.3, base - y);
-        const roof = H_(seed + 7);
-        if (roof > 0.7) { ctx.fillStyle = bc; ctx.fillRect(x + bw * 0.2, y - 18, bw * 0.6, 18); ctx.fillRect(x + bw / 2 - 1, y - 40, 2, 22); }
-        else if (roof > 0.45) { ctx.fillStyle = bc; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + bw / 2, y - 22); ctx.lineTo(x + bw, y); ctx.closePath(); ctx.fill(); }
-        else if (roof > 0.25) { ctx.fillStyle = bc; ctx.fillRect(x + 6, y - 10, 12, 10); }
-        for (let wy = y + 8; wy < base - 6; wy += 12) for (let wx = x + 6; wx < x + bw - 6; wx += 10) {
-          const h = H_(wx * 0.37 + wy * 1.13 + seed);
-          if (h > 0.62) { ctx.fillStyle = 'rgba(255,207,106,' + (0.35 + 0.5 * h) * lit + ')'; ctx.fillRect(wx, wy, 4, 6); }
-        }
-        if (H_(seed + 5) > 0.8) { ctx.fillStyle = Math.sin(t * 3 + i) > 0 ? '#ff4a4a' : '#5a1a1a'; ctx.fillRect(x + bw / 2 - 1, y - 8, 3, 3); }
-      }
-    }
-    if (o.harbour) {
-      const wy = base;
-      const g = ctx.createLinearGradient(0, wy, 0, H); g.addColorStop(0, '#0d3542'); g.addColorStop(1, '#061a22');
-      ctx.fillStyle = g; ctx.fillRect(0, wy, W, H - wy);
-      for (let k = 0; k < 40; k++) { const x = (H_(k) * W + t * 10 * (k % 3)) % W, y = wy + 4 + H_(k + 9) * (H - wy); ctx.fillStyle = 'rgba(255,207,106,' + 0.25 * H_(k + 3) + ')'; ctx.fillRect(x, y, 10 + H_(k + 5) * 20, 1.5); }
-      for (let k = 0; k < 24; k++) { const x = (H_(k + 40) * W - t * 14 * (1 + k % 2)) % W, y = wy + 10 + H_(k + 50) * (H - wy - 10); ctx.fillStyle = 'rgba(160,220,235,0.12)'; ctx.fillRect((x + W) % W, y, 16 + H_(k + 60) * 24, 1); }
-      ctx.fillStyle = 'rgba(160,220,235,0.18)'; ctx.fillRect(0, wy, W, 1.5);
-    }
-  };
-  K.searchBeam = (x0, y0, x1, y1, w, a = 1) => {
-    const ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0);
-    ctx.save(); ctx.translate(x0, y0); ctx.rotate(ang);
-    const g = ctx.createLinearGradient(0, 0, len, 0); g.addColorStop(0, 'rgba(255,250,210,' + 0.05 * a + ')'); g.addColorStop(1, 'rgba(255,250,210,' + 0.22 * a + ')');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(len, -w); ctx.lineTo(len, w); ctx.lineTo(0, 4); ctx.closePath(); ctx.fill();
-    ctx.restore();
-  };
 
   /* ---------- outfits (Gavyn's rule: one per level; Pip stays orange and Bo blue) ---------- */
   // st.spyLook[id] (if a level sets it) carries the messy states: { crooked, frizz, dust, drip, web }
