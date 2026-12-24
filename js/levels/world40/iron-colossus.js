@@ -81,9 +81,9 @@
    story line. Medal (js/medals.js): play time without idle waits and without Part 8, and team Clangs.
    CHECKPOINTS (store key 'iron:cp'; World 30's 'tth:cp' and World 35's 'wiz:cp' are never touched).
    TEST HOOK. window.__pipbo.MODES.colossus.test: jump(k, { seed, intro }), st(), ph(), phase(), calm(), done(o),
-   ending(), clang(id, o), seed(n), index(), stub(phase), cp(on), cpGet(), cpClear().
-     node tools/w40/play.js <part|all> [--who=pair|noisy|idle|kid] [--seeds=1,2,3]
-     node tools/w40/shot.js <part> <seconds> out.png    node tools/w40/people.js [--runs=10]
+   ending(), clang(id, o), seed(n), index(), cp(on), cpGet(), cpClear().
+     node tools/w40/people.js [--part=leg] [--styles=good,slow,...] [--seeds=1,2]   beside a simulated person, faults listed
+     node tools/w40/shot.js <part> <seconds> out.png    node tools/w40/look.js out.jpg 400 300 2 'IW.put(...)' (one picture)
    ====================================================================================================================== */
 
 const IRON = {

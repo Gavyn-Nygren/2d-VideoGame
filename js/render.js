@@ -1370,7 +1370,7 @@ function drawBungee() {
 }
 function drawPlayer(p) {
   if (!p.alive || p.hide) return;
-  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
+  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: World 32, which has its own look)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
   const cx = p.x + p.w / 2, by = p.y + p.h;
@@ -2063,7 +2063,7 @@ function render(dt) {
   ctx.restore();
   Quill.ahead();
 }
-// Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
+// World 32 keeps the plain dots and slips of paper (drawParticles is in js/fx.js)
 function drawParticlesPlain() {
   for (const q of G.particles) {
     ctx.globalAlpha = clamp(q.life / q.max, 0, 1);

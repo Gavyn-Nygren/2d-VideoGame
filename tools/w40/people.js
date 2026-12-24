@@ -25,7 +25,7 @@
 //           from beginning to end (those needn't finish a level that takes two, and headway is only watched for the others)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
-// (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
+// (more beside somebody who is away, stays behind, stands in the way or walks off with a key held down). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
 // than about 8 looks like trembling.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -129,7 +129,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
     }, { part, style, as, seed, maxT: +opt('max', part ? 420 : 2000), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words: args.includes('--words'), peek: opt('peek', ''), toss: +opt('toss', 0), shots: shots ? { every: +opt('every', part ? 5 : 16), off: seed % Math.min(3, +opt('every', part ? 5 : 16)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${part || 'all'}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/^(away|tail|rusher)$/.test(style) ? 90 : /^(front|mixed)$/.test(style) ? 65 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/^(away|tail|rusher|holder)$/.test(style) ? 90 : /^(front|mixed)$/.test(style) ? 65 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
     console.log(`${part || 'all'} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? 'done' : 'open'} ${r.t}s ${r.medal || ''} ${r.stats} [${r.kinds}] | wound down ${r.wound}x, no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
     if (r.peek) console.log('   ' + r.peek);
     if (args.includes('--words')) console.log('   ' + Object.entries(r.said).map(([w, n]) => `${w} (${n})`).join(', '));

@@ -5,12 +5,12 @@
    It has noticed you. Make it punch itself. A wide stage on the Colossus's chest (two screens, the camera slides
    sideways): the chest ledge, split in two by the breastbone pillar, and the sternum plate above it. Its head leans in
    at the top with the LANTERN EYE; Superhero City at dusk goes by far below, mirrored in its glass towers.
-   THE EYE (the spotlight): a cone of bare paper that hunts a hero in the live lock's zone. A taunt LOCKS it on: it
+   THE EYE (the spotlight): a cone of lamplight that hunts a hero in the live lock's zone. A taunt LOCKS it on: it
    follows the last hero to taunt until they leave the zone (a partner walking about never steals it); with no taunt
    it drifts after whoever moved last but never narrows. Held on the taunter `hold` s (a rust ring closes round the
    pool), it NARROWS: a fist rises (`rise` s, a "skree..." and its shadow) and slams where that hero stood when it
    narrowed (anywhere within `snapR` of the lock snaps to the lock): KLANG. Under it (within `hitR`) is a Clang.
-   A yellow arrow over the lock ("PIP: TAUNT HERE!") and over the elbow ("BO: HOLD HERE TO PULL!") name the jobs.
+   Until the pair has done it twice a hint shows each hero where to go and what to press (ironFistAsks).
    THE THREE CHEST LOCKS. A slam within `crackR` of a lock cracks it (three cracks break it). After a slam the fist is
    STUCK for `stuck` s: its forearm is a ramp up to the elbow, and a hero holding the action on the elbow for `pullT` s
    pulls the elbow pin a third of the way out. The eye stays on its target the whole time it is stuck, and anyone it
@@ -18,8 +18,10 @@
    and off the arm) and one is the PULLER (wait beside the lock on the arm's side, run up the arm the moment it lands).
    Nobody can do both. No pull in time: the fist pulls back and SWEEPS the zone at floor height (jump it).
    A lock is done when it has three cracks and three pulls: its arm drops LIMP across the gap, the bridge to the next
-   one. Decoy and puller stay the same all the way. Lock 1 (left ledge): the right fist. Lock 2 (right ledge): the left fist. Lock 3 (on the
-   sternum plate): both its arms hang limp now, so a pair of red spare ones unfolds and takes turns. Then the chest hatch falls open: both jump in.
+   one, and the weight on its chain drops: it stands under the plate's end, a step up for whoever is below (`weight`).
+   A shutter (`gate`) keeps the plate shut until lock 1 is off. Decoy and puller stay the same all the way.
+   Lock 1 (left ledge): the right fist. Lock 2 (right ledge): the left fist. Lock 3 (on the sternum plate): both its arms
+   hang limp now, so a pair of red spare ones unfolds and takes turns. Then the chest hatch falls open: both jump in.
    From lock 2 Tick drops WIND-UP MICE (they trip you; land on one to wind it down). At lock 3 the chimney coughs SOOT
    clouds over the plate for 3 s (they only hide things; the eye's light still cuts through).
    GOLD HELP after IRON.goldAfter misses (Clangs, sweeps): the fist stays stuck `goldStuck` s, and a gold ring shows
@@ -73,10 +75,10 @@ function ironFistBuild(ph) {
   S.push({ x0: -60, y0: -900, x1: 0, y1: 80, kind: 'wall' }, { x0: K.W, y0: -900, x1: K.W + 60, y1: 80, kind: 'wall' });
   S.push({ x0: K.pillar[0], y0: K.plateY, x1: K.pillar[1], y1: 0, kind: 'pillar' });
   S.push({ x0: K.plate[0], y0: K.plateY, x1: K.plate[1], y1: K.plateY + 20, kind: 'plate' });
-  // (until the first lock is off: from the far ledge there would be no way back to it)
   // the weight that hung on a lock's chain stands under the plate's end once the lock is off: a step up to it, whoever
   // is down there and however far away the other one is
   for (const i of [0, 1]) if (ph.locks[i].done) S.push({ x0: K.weight.x[i], y0: -K.weight.h, x1: K.weight.x[i] + K.weight.w, y1: 0, kind: 'weight' });
+  // (until the first lock is off: from the far ledge there would be no way back to it)
   if (!ph.li) S.push({ x0: K.gate - 26, y0: -900, x1: K.gate + 26, y1: K.plateY, kind: 'gate' });
   ph.base = S;
   ph.solids = S.slice();
