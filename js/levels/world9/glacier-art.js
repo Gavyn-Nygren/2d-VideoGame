@@ -353,7 +353,7 @@ const ICEPart = {
   spruce(c, x, y, s, col, snow, seed) { const R = Brush.rng(seed), n = 5; c.fillStyle = hexOf(qMix(col, '#2a1c28', 0.4)); c.fillRect(x - s * 0.025, y - s * 0.16, s * 0.05, s * 0.18); for (let i = 0; i < n; i++) { const Y = y - s * (0.1 + i * 0.17), w = s * (0.27 - i * 0.046), h = s * 0.27, q = []; for (let j = -3; j <= 3; j++) q.push(x + j / 3 * w, Y - (j & 1 ? s * 0.035 : 0) + R(-0.01, 0.02) * s - (1 - Math.abs(j) / 3) * s * 0.02); c.fillStyle = hexOf(qMix(col, '#141a30', R(0, 0.25) + (i === 0 ? 0.16 : 0))); c.beginPath(); c.moveTo(x, Y - h); for (let j = q.length - 2; j >= 0; j -= 2) c.lineTo(q[j], q[j + 1]); c.fill(); c.fillStyle = snow; c.beginPath(); c.moveTo(x, Y - h); c.lineTo(x + w * 0.86, Y - s * 0.02); c.quadraticCurveTo(x + w * 0.4, Y - s * 0.06, x + w * 0.1, Y - h * 0.34); c.quadraticCurveTo(x - w * 0.2, Y - h * 0.24, x - w * 0.5, Y - s * 0.05); c.closePath(); c.fill(); } },
   SKY: [[[0, '#47709e'], [0.3, '#8aa6c6'], [0.52, '#d6bfcc'], [0.68, '#f6cdb6'], [0.84, '#fbe0ac']], [[0, '#43427c'], [0.24, '#7c5684'], [0.44, '#cf7678'], [0.62, '#f29a62'], [0.8, '#fbcb74']], [[0, '#2a2654'], [0.26, '#642f66'], [0.48, '#b8425a'], [0.66, '#ea6c4c'], [0.82, '#f9b05c']], [[0, '#2a2654'], [0.26, '#642f66'], [0.48, '#b8425a'], [0.66, '#ea6c4c'], [0.82, '#f9b05c']], [[0, '#0b1130'], [0.34, '#172450'], [0.6, '#2e4076'], [0.8, '#5a578c'], [1, '#8f6c8c']]],
   sky(i) { return GAMES.pic('iceSky' + i, W, H, 1, W9.pen(c => QB.sky(c, W, H, this.SKY[i], { seed: 3 + i, stars: i === 4 ? 210 : i === 3 || i === 2 ? 26 : 0 }))); },
-  sun() { return GAMES.pic('iceSun', 460, 460, 1, W9.pen(c => QB.orb(c, 230, 230, 31, '#ffe6ae'))); }, moon() { return GAMES.pic('iceMoon', 360, 360, 1.2, W9.pen(c => QB.orb(c, 180, 180, 29, '#f2efe0', true))); },
+  sun() { return GAMES.pic('iceSun', 460, 460, 1, W9.pen(c => QB.orb(c, 230, 230, 31, '#ffe6ae'))); }, moon() { return GAMES.pic('iceMoon', 480, 480, 1.2, W9.pen(c => QB.orb(c, 240, 240, 29, '#f2efe0', true))); },
   // the colours of a layer by day and in the evening: range, hill, spruces, snow on them, what is under it
   LAND: [[{ col: '#98a5ca', haze: '#eccdd0', lite: '#e6d6dc', dark: '#7a87b6', snow: '#fff8f0' }, { col: '#8597bf', haze: '#d3c2dc', lite: '#cfcbe0', dark: '#64789f', snow: '#fdf6f2', top: '#dfe2f0', bot: '#a9b7da', rim: '#fff8f0', wood: '#5f7896', cap: '#e8ecf6', end: '#a9b7da' }, { top: '#eeecf2', bot: '#8b9fc8', rim: '#ffffff', wood: '#466a72', cap: '#f6f6f6', end: '#8b9fc8' }],
     [{ col: '#8f5a86', haze: '#f0907c', lite: '#f6a27c', dark: '#6a4480', snow: '#ffc69a' }, { col: '#6e4478', haze: '#cc7078', lite: '#ea8a6c', dark: '#4e3468', snow: '#f8b08c', top: '#cc8088', bot: '#7a4a78', rim: '#ffc09a', wood: '#583a66', cap: '#eaa090', end: '#7a4a78' }, { top: '#eca488', bot: '#54386c', rim: '#ffd0a6', wood: '#46345a', cap: '#f0ac92', end: '#54386c' }]],
@@ -400,4 +400,296 @@ const ICEPart = {
   },
   // the northern light: one curtain, 700 px long, hung from its foot at y = 230. Drawn in slices, so that it waves
   veil(k) { return GAMES.pic('iceVeil' + k, 700, 250, 0.8, W9.pen((c, w, h) => { const [top, col, foot] = [['#6a58c8', '#4fd8a8', '#c4ffdc'], ['#3f78cc', '#4cc8c0', '#bff6ee'], ['#b058b0', '#7a86dc', '#d6d4ff']][k], R = Brush.rng(k + 3); for (let i = 0; i < 230; i++) { const x = R(0, w), l = R(70, 210) * (0.6 + 0.4 * Math.sin(x * 0.02 + k)), wd = R(4, 15), g = c.createLinearGradient(0, h - 14 - l, 0, h - 8), a = R(0.05, 0.2) * Math.sin(clamp(x / w, 0, 1) * 3.14); g.addColorStop(0, rgbaOf(top, 0)); g.addColorStop(0.45, rgbaOf(top, a * 0.7)); g.addColorStop(0.88, rgbaOf(col, a * 1.5)); g.addColorStop(0.97, rgbaOf(foot, a * 1.9)); g.addColorStop(1, rgbaOf(foot, 0)); c.fillStyle = g; c.fillRect(x - wd / 2, 0, wd, h); } })); },
+
+  // ---------- where the glacier has gone
+  // a field of broken blocks far down where the ice has fallen, 1200 px that repeat and 460 deep, lost in powder further below
+  rubble(c, w, h, k) {
+    const K = ICE_TONE[k], R = Brush.rng(31 + k), all = (x, r, f) => { for (const d of [-w, 0, w]) if (x + d + r > -4 && x + d - r < w + 18) f(x + d); };
+    for (let row = 0; row < 4; row++) for (let i = 0, n = 13 - row; i < n; i++) {
+      const x = (i + R(0.1, 0.9)) * w / n, y = 34 + row * 74 + R(-18, 22), W0 = R(54, 96) * (1 + row * 0.16), D = R(110, 170), a = R(-0.42, 0.42) * (i % 3 ? 1 : 1.9), sd = row * 20 + i, col = hexOf(qMix(K.ice[1 + (sd % 3)], K.dark, 0.12 + row * 0.05));
+      all(x, 150, X => { c.save(); c.translate(X, y); c.rotate(a); const q = W0 / 2; Quill.form(c, W9.P([-q, 0, q, -3, q * 0.9, D, -q * 0.84, D]), col, { seed: sd, per: 90, w: 1.6, ink: K.ink, size: [20, 60], shade: 0.5 }); Quill.fill(c, W9.P([-q, 0, -q * 0.5, 2, -q * 0.44, D, -q * 0.84, D]), rgbaOf(K.dark, 0.3)); this.split(c, -q * 0.2, 14, D * 0.6, 1.4, sd, K, 1.4);
+        const S = this.round([-q - 4, 5, -q, -9, -q * 0.3, -15, q * 0.5, -14, q + 3, -8, q + 5, 4, q * 0.5, 9, 0, 5, -q * 0.6, 11]); Quill.fill(c, S, W9.g(c, 0, -16, 0, 12, K.snow, K.mid)); Quill.ink(c, S, 1.2, K.ink, { seed: sd, wob: 0.4 }); c.restore(); });
+    }
+    c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = W9.g(c, 0, 0, 0, h, rgbaOf(K.low, 0.3), rgbaOf(K.low, 0.62), hexOf(K.low), hexOf(K.low)); c.fillRect(0, 0, w + 14, h); c.restore(); c.fillStyle = W9.g(c, 0, h - 150, 0, h - 40, rgbaOf(K.low, 0), hexOf(K.low)); c.fillRect(0, h - 150, w + 14, 150);
+  },
+  // powder snow in clouds: k 0 by day, 1 in the cave, 2 in the evening, 3 spray at night; n 0 .. 4
+  POWDER: [{ lite: '#ffffff', mid: '#dbe3f0', dark: '#a3b4d6', ink: '#5a6f96' }, { lite: '#c8eef2', mid: '#7fc4da', dark: '#3f86b4', ink: '#1f4c7c' }, { lite: '#fff0dc', mid: '#f0bfae', dark: '#b07c9c', ink: '#6a4470' }, { lite: '#e6f2fc', mid: '#a4c2e6', dark: '#5c84bc', ink: '#24407c' }],
+  puff(k, n) { return GAMES.art('icePuff' + k + (n % 5), 230, 230, W9.pen(c => { c.translate(115, 112); W9.puff(c, n % 5, this.POWDER[k]); }), 1); },
+  powder(k, n, x, y, r, a = 1, turn = 0) { if (r < 1 || a <= 0) return; const s = this.puff(k, n), g = ctx.globalAlpha; ctx.save(); ctx.globalAlpha = g * a; ctx.translate(x, y); if (turn) ctx.rotate(turn); if (n & 1) ctx.scale(-1, 1); ctx.drawImage(s, -r, -r, r * 2, r * 2); ctx.restore(); },
+  // ---------- the two ends of the cave
+  // the front of the glacier over the hole: frozen water, its open side on the left. 0, 0 is where it meets the roof, 560 high
+  front(c, k) {
+    c.save(); c.translate(-30, -560); this.falls(c, 380, k, 11, 20); c.restore(); c.save(); c.globalCompositeOperation = 'destination-out'; c.fillStyle = W9.g(c, 150, 0, 345, 0, 'rgba(0,0,0,0)', '#000'); c.fillRect(150, -570, 220, 920); c.beginPath(); c.moveTo(-60, 400); for (let x = -60; x <= 380; x += 10) c.lineTo(x, -6 + Quill.n1(3, x * 0.04) * 9); c.lineTo(380, 400); c.fillStyle = '#000'; c.fill(); c.restore();
+    this.fringe(c, 14, 130, x => -14 + Quill.n1(3, x * 0.04) * 9, 118, k, 5); this.fringe(c, 6, 240, x => -14 + Quill.n1(3, x * 0.04) * 9, 60, k, 7);
+  },
+  // the far edge of the hole: a rim of ice from the roof (0) to the floor (360), the light of outside on the left
+  rim(c, k) {
+    const K = ICE_TONE[1], O = ICE_TONE[k], P = this.round([-24, -20, -8, 60, -2, 170, -10, 290, -26, 372, 104, 372, 60, 310, 34, 220, 32, 130, 62, 50, 120, -20]), q = Quill.cut(c, P); this.cups(q, [-30, -24, 156, 400], () => 14, x => 0.86 - (x + 20) / 190, K, 6); q.globalCompositeOperation = 'source-atop'; q.fillStyle = W9.g(q, -24, 0, 44, 0, rgbaOf(O.snow, 0.75), rgbaOf(O.mid, 0.2), 'rgba(0,0,0,0)'); q.fillRect(-30, -24, 160, 400); Quill.glue(q); Quill.ink(c, P, 1.7, K.ink, { seed: 2, wob: 0.6 });
+  },
+  // a handful of icicles as they hang from the roof
+  hang(c, k) { this.fringe(c, -52, 52, x => Math.abs(x) * 0.05, [58, 92, 74][k], 1, 11 + k * 7); },
+  // a snowy owl on the wing, wings up (0) or down (1)
+  owlFly(c, k) { const ink = '#33344a', F = (q, col, o) => Quill.form(c, this.round(q), col, Object.assign({ per: 12, w: 1.2, ink, cross: false, size: [5, 13] }, o)); const w = s => (k ? [4 * s, -4, 18 * s, 2, 34 * s, 16, 26 * s, 17, 14 * s, 12, 3 * s, 4] : [4 * s, -3, 16 * s, -20, 34 * s, -30, 31 * s, -18, 18 * s, -4, 4 * s, 4]); F(w(-1), '#dfe2ea'); F(w(1), '#f3f1ee'); F([-6, -7, 0, -10, 6, -7, 6, 4, 3, 13, -3, 13, -6, 4], '#f6f3ee'); c.fillStyle = '#e9b23c'; c.beginPath(); c.arc(-2.6, -4.6, 1.7, 0, 6.3); c.arc(2.6, -4.6, 1.7, 0, 6.3); c.fill(); c.fillStyle = ink; c.beginPath(); c.arc(-2.6, -4.6, 0.9, 0, 6.3); c.arc(2.6, -4.6, 0.9, 0, 6.3); c.fill(); Quill.lines(c, [[0, -4, 0, -1.6], [-3, 3, -1, 5], [1, 4, 3, 6], [-2, 8, 0, 9.6]], 1, ink, {}); },
+  // foam, as the pen draws it: a scalloped patch w wide on the water
+  foam(c, w, k) { const [a, b, ink] = k ? ['#eef6ff', '#a4c2e6', '#24407c'] : ['#fff0dc', '#e0a08c', '#6a3458'], q = [], R = Brush.rng(4), n = Math.round(w / 7); q.push(-w / 2, 2); for (let i = 1; i < n; i++) q.push(-w / 2 + w * i / n, -Math.sin(i / n * 3.14) * 6 * R(0.5, 1.5) + (i & 1 ? 2.4 : -1)); q.push(w / 2, 2); for (let i = n - 1; i > 0; i--) q.push(-w / 2 + w * i / n, 3 + Math.sin(i / n * 3.14) * 4 * R(0.6, 1.3)); const P = this.round(q); Quill.fill(c, P, W9.g(c, 0, -7, 0, 7, a, a, b)); Quill.ink(c, P, 1, ink, { seed: 2, wob: 0.3 }); Quill.lines(c, [[-w * 0.3, 1, -w * 0.18, -1.6, -w * 0.05, 1], [w * 0.08, 0, w * 0.2, -2, w * 0.3, 1]], 0.9, rgbaOf(ink, 0.6), { smooth: true }); },
+  // a piece of ice that tumbles along
+  chip(c, k) { const K = ICE_TONE[3], q = [[-13, -6, -3, -13, 12, -7, 9, 7, -4, 12], [-10, -9, 8, -12, 13, 4, 0, 11, -12, 5], [-8, -12, 10, -8, 8, 10, -9, 9]][k]; Quill.form(c, W9.P(q), K.ice[1], { per: 14, w: 1.5, ink: K.ink, seed: k }); Quill.fill(c, W9.P([q[0], q[1], q[2], q[3], 0, 0]), 'rgba(255,255,255,0.75)'); Quill.lines(c, [[q[0], q[1], 0, 0, q[4], q[5]], [0, 0, q[6], q[7]]], 1, rgbaOf(K.ink, 0.7), {}); },
+  // a sheet of birch bark, turned up in front: what they slide on
+  bark(c, k) { const col = ['#d9c3a0', '#c9a884'][k], P = this.round([-27, -1, -22, -3.4, 0, -2.6, 16, -3, 24, -8, 30, -15, 32.6, -13, 29, -3, 21, 4, 8, 6.4, -14, 6.4, -26, 4]); Quill.form(c, P, col, { per: 24, w: 1.5, ink: '#2a1a1c', size: [8, 20], seed: k, mark: () => { const L = []; for (let i = 0; i < 9; i++) L.push([-22 + i * 5.4, -0.6 + (i % 3) * 2, -18.6 + i * 5.4, -0.8 + (i % 3) * 2]); Quill.lines(c, L, 1.2, 'rgba(58,34,30,0.75)', {}); } }); Quill.line(c, [-25, -1.6, 0, -1, 16, -1.4, 24, -6, 29, -13], 1.4, 'rgba(255,246,226,0.9)', { smooth: true }); Quill.lines(c, [[18, -4.6, 21, 4], [22, -7, 25.4, 1]], 1.7, '#8a4a34', {}); },
 };
+
+// ---------- how the level is drawn
+Object.assign(MODES.glacier, {
+  sp: (k, b, f) => artSprite('icex' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], W9.pen(f), Math.max(1.01, Cam.art())),
+  put(s, x, y, a = 0, sx = 1, sy = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(s, 0, 0); ctx.restore(); },
+  // the long pictures: [width, height, sharpness, painter]. Those that repeat after 1200 px are painted a little wider
+  big(k) {
+    const A = ICEPart, B = { Ground0: [1214, 740, 1, c => A.body(c, 1200, 740, 0)], Ground1: [1214, 740, 1, c => A.body(c, 1200, 740, 1)], Ground2: [1214, 740, 1, c => A.body(c, 1200, 740, 2)], Rubble0: [1214, 460, 0.8, c => A.rubble(c, 1200, 460, 0)], Rubble1: [1214, 460, 0.8, c => A.rubble(c, 1200, 460, 1)], Rubble2: [1214, 460, 0.8, c => A.rubble(c, 1200, 460, 2)],
+      Vault: [1214, 440, 1, c => A.vault(c, 1200, 440)], Chasm0: [260, 620, 1, c => A.chasm(c, 260, 620, 0)], Chasm1: [260, 620, 1, c => A.chasm(c, 260, 620, 1)], Shelf900: [930, 110, 1.1, c => { c.translate(14, 8); A.shelf(c, 900); }], Shelf860: [890, 110, 1.1, c => { c.translate(14, 8); A.shelf(c, 860); }], Front: [430, 720, 1, c => { c.translate(70, 562); A.front(c, 3); }], Rim2: [160, 400, 1, c => { c.translate(32, 22); A.rim(c, 2); }], Rim3: [160, 400, 1, c => { c.translate(32, 22); A.rim(c, 3); }],
+      Wall: [430, 900, 1.1, c => A.falls(c, 430, 3, 5, 24)], Shore: [1140, 480, 1.1, c => { c.translate(38, 72); A.shore(c); }] }[k]; return GAMES.pic('iceB' + k, B[0], B[1], B[2], W9.pen(B[3]));
+  },
+  lay(k, x, y, w, h) { const cv = this.big(k); if (!cv.wait) ctx.drawImage(cv, x, y, w, h); },
+  // pictures of the later parts, asked for in good time
+  pictures() {
+    const A = ICEPart; for (const i of [0, 1, 2, 3, 4]) A.sky(i); A.sun(); A.moon(); for (const k of [0, 1]) { for (const L of [0, 1, 2]) A.strip(L, k); A.water(k); A.coast(k); A.swell(k); } A.hall(); A.pillars(); for (const k of [0, 1, 2]) A.veil(k); for (const k of ['Ground0', 'Ground1', 'Ground2', 'Rubble0', 'Rubble1', 'Rubble2', 'Vault', 'Chasm0', 'Chasm1', 'Shelf900', 'Shelf860', 'Front', 'Rim2', 'Rim3', 'Wall', 'Shore']) this.big(k); for (const k of [0, 1, 2, 3]) for (let n = 0; n < 5; n++) A.puff(k, n);
+  },
+
+  draw() {
+    const st = G.mst; if (!st.h) return; const t = reduceMotion ? 0 : G.clock, V = Cam.view(), a = V.x - 30, b = V.x + V.w + 30, K = ICE.track, wet = st.part === 'whale';
+    Quill.bare(() => { if (b > K.mouth - 300 && a < K.edge + 80) this.caveBack(st, t, V, a, b); if (st.part === 'fall' || b > K.edge - 60 && !wet) this.fallBack(st, t, V); this.behind(st, t, a, b); }); Lumen.mark();
+    Quill.bare(() => {
+      if (!wet && (st.part !== 'fall' || a < K.edge + 160)) this.ice(st, t, V, a, b); if (wet || V.y + V.h > ICE.sea - 60) this.sea(st, t, V); if (st.part === 'fall') this.fallFront(st, t, V);
+      if (st.part === 'herd' || a < K.mouth + 200 && b > K.herd - 300) this.herdDraw(st, t, a, b); if (st.kid.go || st.part === 'slide') this.kid(st, t); this.gems(st, t, V, a, b);
+      if (wet) this.whaleDraw(st, t); this.ropeDraw(st, t); if (st.crack && st.part === 'slide' || st.part === 'fall') this.boards(st, t);
+    }); this.heroes(st, t); if (st.dive) Quill.bare(() => this.under(st, t, V));
+  },
+  gems(st, t, V, a, b) { for (const q of st.gems) if (!q.t && q.X > a && q.X < b && Math.abs(q.Y - V.y - V.h / 2) < V.h) { const k = q.big ? 2 : (q.X / 260 | 0) % 2, z = Math.sin(t * 3 + q.X * 0.01) * 0.1 + (q.big ? 1.5 : 1); this.put(this.sp('gem' + k, [-26, -26, 26, 26], c => ICEPart.gem(c, ['#5fd0ec', '#ec8cc0', '#f0bc58'][k])), q.X, q.Y + Math.sin(t * 2.4 + q.X * 0.02) * 2.4, 0, z, z); } },
+
+  // ----- the ice. Behind them it breaks into blocks of 96 px that go down
+  BLOCK: 96,
+  sunk(st, x) { const x0 = Math.floor(x / this.BLOCK) * this.BLOCK, d = st.back - x0 - this.BLOCK; return d > 0 ? d * d * 0.0016 * (0.7 + (hash(Math.floor(x / this.BLOCK), 7) % 60) / 100) : 0; },
+  // which ice it is at x: how much of it is the cave's, how much the evening's
+  tone: (st, x) => [clamp((x - ICE.track.mouth + 90) / 330, 0, 1), st.part === 'slide' && !st.cave ? clamp(st.look, 0, 1) : 1],
+  ice(st, t, V, a, b) {
+    const K = ICE.track, bot = V.y + V.h + 40, B = this.BLOCK, tex = [0, 1, 2].map(k => this.big('Ground' + k)), E = K.edge + 60, herd = x => x > K.herd + 330 && x < K.mouth + 40; b = Math.min(b, E);
+    // far down behind them: what has already gone
+    if (st.back > a - 60) { const [m, e] = this.tone(st, Math.max(a, st.back - 200)), k = m > 0.5 ? 1 : e > 0.5 ? 2 : 0, cv = this.big('Rubble' + k), x1 = Math.min(b, st.back + B); if (!cv.wait) { const z = cv.width / 1214; for (let x = Math.floor(a / 40) * 40; x < x1; x += 40) { const y = ICE.y(x) + 150, y2 = ICE.y(x + 40) + 150, w = Math.min(40, x1 - x); if (y > bot) continue; ctx.save(); ctx.transform(1, (y2 - y) / 40, 0, 1, x, y); ctx.drawImage(cv, ((x % 1200) + 1200) % 1200 * z, 0, (w + 1) * z, cv.height, 0, 0, w + 1, 460); ctx.fillStyle = ICE_TONE[k].low; ctx.fillRect(0, 458, w + 1, Math.max(0, bot - y - 420)); ctx.restore(); } } }
+    for (const g of K.gaps) if (g[1] > a - 40 && g[0] < b + 40) this.crack(st, g, bot);
+    let last = 0; for (let i = Math.floor(a / B); i * B < b; i++) {
+      const x0 = i * B, h = hash(i, 7), dy = this.sunk(st, x0), d = Math.max(0, st.back - x0 - B), was = i * B === Math.floor(a / B) * B ? this.sunk(st, x0 - B) : last; last = dy; if (dy > 900) continue; ctx.save(); if (dy) { ctx.translate(x0 + B / 2, ICE.y(x0) + dy); ctx.rotate(((h % 9) - 4) * 0.0011 * Math.min(260, d)); ctx.translate(-x0 - B / 2, -ICE.y(x0)); }
+      const shake = st.run && herd(x0) && d < 1 && x0 < st.back + 420 ? Math.sin(t * 46 + i) * 1.4 : 0; if (shake) ctx.translate(0, shake); const [, e] = this.tone(st, x0), base = e >= 1 ? 2 : 0;
+      for (let x = x0; x < x0 + B && x < E; x += 12) {
+        const y = ICE.y(x), sl = (ICE.y(x + 12) - y) / 12, m = this.tone(st, x + 6)[0], hh = Math.min(740, bot - y + 280); if (this.gapAt(x + 6) || y - 18 > bot) continue; ctx.save(); ctx.transform(1, sl, 0, 1, x, y - 18);
+        const slice = k => { const cv = tex[k], z = cv.width / 1214; if (!cv.wait) ctx.drawImage(cv, ((x % 1200) + 1200) % 1200 * z, 0, 13 * z, hh * z, 0, 0, 13, hh); else { ctx.fillStyle = ICE_TONE[k].ice[1]; ctx.fillRect(0, 18, 13, hh); } }; if (m < 1) { slice(base); if (!base && e > 0) { ctx.globalAlpha = e; slice(2); ctx.globalAlpha = 1; } } if (m > 0) { ctx.globalAlpha = m; slice(1); ctx.globalAlpha = 1; } ctx.restore();
+      }
+      const k = this.tone(st, x0 + 48)[0] > 0.5 ? 1 : e > 0.5 ? 2 : 0; if (was - dy > 6 && !this.gapAt(x0 - 6)) { ctx.globalAlpha = clamp((was - dy) / 40, 0, 1); this.put(this.wall(k, i & 1), x0, ICE.y(x0), 0, -1, 1); ctx.globalAlpha = 1; } if (dy > 20 && !this.gapAt(x0 + B + 6) && x0 + B < E) this.put(this.wall(k, 1 - (i & 1)), x0 + B, ICE.y(x0 + B)); ctx.restore();
+    }
+    if (E > a - 60 && E < V.x + V.w + 60) this.put(this.wall(1, 0), E - 1, ICE.y(E)); // where the glacier ends
+    for (const [x0, x1] of K.gaps) if (x1 > a - 60 && x0 < b + 60) for (const [x, s] of [[x0, 1], [x1, -1]]) { const y = this.sunk(st, x - s * 6); if (y < 300) this.put(this.wall(this.tone(st, x)[0] > 0.5 ? 1 : 0, s > 0 ? 0 : 1), x, ICE.y(x) + y, 0, s, 1); }
+    for (const q of K.high) if (q.x1 > a && q.x0 < b) this.highRoad(st, q); for (const [x0, x1] of K.ici) if (x1 > a - 90 && x0 < b + 90) this.arch(st, x0, x1); this.rocks(st, t, a, b);
+  },
+  wall(k, j) { return this.sp('wall' + k + j, [-16, -6, 50, 746], c => ICEPart.cut(c, 740, k, 1 + j * 2)); },
+  // a crack: behind it the far wall goes down into the dark
+  crack(st, [x0, x1], bot) {
+    const k = this.tone(st, x0)[0] > 0.5 ? 1 : 0, y0 = ICE.y(x0), w = x1 - x0, cv = this.big('Chasm' + k), sy = Math.max(this.sunk(st, x0 - 6), 0), al = clamp(1 - sy / 160, 0, 1); if (!al) return; ctx.save(); ctx.globalAlpha = al; ctx.transform(1, (ICE.y(x1) - y0) / w, 0, 1, x0, y0 - 2); if (!cv.wait) ctx.drawImage(cv, 0, 0, cv.width * w / 260, cv.height, 0, 0, w, 620); ctx.fillStyle = '#0a1230'; ctx.fillRect(0, 618, w, Math.max(0, bot - y0 - 560)); ctx.restore(); Lumen.lamp((x0 + x1) / 2, Math.max(y0, ICE.y(x1)) + 190, 190, k ? '#4fc8f4' : '#7fc8ff', 0.36 * al);
+  },
+  // the upper way in the cave: old ice on columns that stand on the lower way
+  highRoad(st, q) {
+    const w = q.x1 - q.x0, cv = this.big('Shelf' + Math.round(w)), n = Math.round(w / 210), dy = Math.max(0, st.back - q.x0 - 500) * 0.9; if (dy > 700) return; const col = this.sp('col', [-40, -174, 40, 8], c => ICEPart.column(c, 62, 170, 1, 4)); ctx.save(); if (dy) ctx.translate(0, dy);
+    for (let i = 0; i < n; i++) { const x = q.x0 + (i + 0.5) * w / n + (hash(i, 5) % 50) - 25; if (this.gapAt(x - 24) || this.gapAt(x + 24)) continue; const yb = ICE.y(x) + 6, h = yb - q.y(x) - 12; this.put(col, x, yb, 0, 1, h / 170); }
+    if (!cv.wait) { const z = cv.width / (w + 30); for (let x = -14; x < w + 16; x += 15) { const X0 = clamp(x, 0, w), X1 = clamp(x + 15, 0, w), y = q.y(q.x0 + X0), sl = X1 > X0 ? (q.y(q.x0 + X1) - y) / (X1 - X0) : 0; ctx.save(); ctx.transform(1, sl, 0, 1, q.x0 + x, y - (X0 - x) * sl - 8); ctx.drawImage(cv, (x + 14) * z, 0, 16 * z, cv.height, 0, 0, 16, 110); ctx.restore(); } }
+    ctx.restore(); for (const u of [0.02, 0.98]) { const x = q.x0 + w * u; Lumen.lamp(x, q.y(x) - 10, 90, '#8fecff', 0.3); }
+  },
+  // a low place: belly down
+  arch(st, x0, x1) { const w = x1 - x0, k = this.tone(st, x0)[0] > 0.5 ? 1 : 0, dy = this.sunk(st, x0); if (dy > 800) return; this.put(this.sp('arch' + k + Math.round(w), [-78, -226, w + 80, 16], c => ICEPart.arch(c, w, k)), x0, ICE.y(x0) + 2 + dy, Math.atan2(ICE.y(x1) - ICE.y(x0), w)); },
+  rocks(st, t, a, b) {
+    const A = ICEPart; for (const r of st.rocks) {
+      if (r.x < a - 80 || r.x > b + 80 || r.hit > 0 && r.k !== 1) continue; const dy = this.sunk(st, r.x), y = ICE.y(r.x) + 3 + dy, s = Math.atan2(ICE.y(r.x + 20) - ICE.y(r.x - 20), 40), br = r.k === 1 ? Math.sin(t * 1.8) * 0.02 : 0; if (dy > 800) continue;
+      this.put(this.sp('rock' + r.k, [-84, -76, 84, 16], c => (r.k === 0 ? (A.boulder(c, 72, 34, 5), A.drift(c, -56, 56, 0, 4, 7)) : r.k === 1 ? A.rhino(c) : A.cluster(c, 50, '#6cc8e0', 5))), r.x, y - (r.hit && r.hit < 0.5 ? Math.sin(r.hit * 6.28) * 22 : 0), s, 1 + br, 1 - br); if (r.k === 2) Lumen.lamp(r.x, y - 24, 120, '#5fd8f0', 0.6);
+      if (r.k === 1 && !r.hit) for (let i = 0; i < 2; i++) { const u = (t * 0.4 + i / 2) % 1; ctx.globalAlpha = Math.sin(u * 3.14) * 0.9; ctx.fillStyle = '#2c3a58'; ctx.font = `700 ${12 + u * 9}px Fredoka, sans-serif`; ctx.fillText('z', r.x + 62 + u * 22, y - 30 - u * 34); ctx.globalAlpha = 1; }
+    }
+  },
+
+  // ----- what stands on the snow at the side of the way: the camp they leave, spruces, rocks, bones, owls
+  tent(k) { return this.sp('tent' + k, [-90, -152, 90, 18], c => ICEPart.tent(c, [1, 4, 7][k])); },
+  pine(k) { return this.sp('pine' + k, [-74, -[176, 140, 200][k] - 8, 74, 14], c => ICEPart.pine(c, [170, 134, 194][k], 3 + k)); },
+  folk(k, pose) { return this.sp('folk' + k + pose, [-34, -76, 38, 8], c => ICEPart.folk(c, k, pose)); },
+  behind(st, t, a, b) {
+    const A = ICEPart, K = ICE.track, on = (s, x, dy = 0, z = 1, zy = Math.abs(z)) => { if (x < a - 130 || x > b + 130) return 0; const d = this.sunk(st, x); if (d < 900) this.put(s, x, ICE.y(x) + 5 + dy + d, d ? ((hash(x | 0, 3) % 9) - 4) * 0.0008 * Math.min(260, d) : 0, z, zy); return d < 900; };
+    if (a < 700) { on(this.pine(2), 330, -2, 0.86); on(this.pine(0), 398, -4, -0.8); on(this.tent(0), 62, 0, 1.02); on(this.tent(1), 268, -3, -0.74); on(this.sp('rack', [-60, -70, 62, 12], c => A.rack(c)), 420, 2, 0.9); this.hearth(st, 156, 500, t, 0.86); }
+    if (b > 960 && a < 1400) on(this.sp('painted', [-172, -200, 166, 16], c => A.painted(c)), 1150, 4, 0.8);
+    if (st.part === 'slide' && !st.cave || a < K.herd + 500) for (let i = Math.max(0, Math.floor(a / 150) - 1); i * 150 < b + 100; i++) {
+      const h = hash(i, 11), x = i * 150 + h % 100; if (x < 520 || Math.abs(x - 1150) < 210 || x > K.herd - 40) continue; let clear = true; for (const d of [-60, 0, 60]) if (this.gapAt(x + d)) clear = false; for (const [q0, q1] of K.ici) if (x > q0 - 130 && x < q1 + 130) clear = false; if (!clear) continue; const k = h % 9, z = 0.74 + (h >>> 5) % 40 / 90, f = h & 64 ? 1 : -1;
+      if (k < 5) { on(this.pine(k % 3), x, 2, f * z, z); if (k === 1) on(this.pine(1), x + 44, 5, z * 0.72); } else if (k === 5) on(this.sp('bones', [-92, -96, 126, 16], c => { A.bones(c); A.drift(c, -84, 120, 0, 4, 9); }), x, 2, 0.92); else if (k < 8) { const w = k === 6 ? 96 : 62, hh = k === 6 ? 62 : 38; if (on(this.sp('big' + k, [-70, -90, 70, 14], c => { A.boulder(c, w, hh, k); A.drift(c, -w * 0.7, w * 0.7, 0, k, 7); }), x, 2, f)) this.owl(st, i, x, ICE.y(x) + this.sunk(st, x) - hh - 1, t); }
+    }
+  },
+  // a snowy owl sits there until they come near, then it is off
+  owl(st, i, x, y, t) {
+    const o = (st.owls = st.owls || {}), near = Math.max(st.h[0].x, st.h[1].x); if (!o[i] && (near > x - 330 || st.back > x - 200)) o[i] = st.T; const u = o[i] ? st.T - o[i] : 0; if (u > 3) return; if (!u) return this.put(this.sp('owl', [-14, -28, 16, 5], c => ICEPart.owl(c)), x, y);
+    const w = Math.sin(u * 15) > 0 ? 0 : 1; this.put(this.sp('owlFly' + w, [-40, -36, 40, 22], c => ICEPart.owlFly(c, w)), x + u * 330 + u * u * 40, y - 20 - u * 150 + Math.sin(u * 15) * 5, 0.12, 1 - u * 0.12, 1 - u * 0.12);
+  },
+  // stones and logs, and flames that live
+  hearth(st, x, y, t, s = 1) {
+    const d = x < st.back + 100 ? this.sunk(st, x) : 0; if (d > 60) return; y += d; this.put(this.sp('hearth', [-46, -26, 46, 12], c => ICEPart.hearth(c)), x, y, 0, s, s); ctx.save(); ctx.translate(x, y - 6 * s); ctx.scale(s, s); const F = (w, h, p, col) => { const q = Math.sin(t * 9 + p) * 5, r = Math.sin(t * 13 + p * 2) * 4, P = ICEPart.round([-w, 0, -w * 1.02, -h * 0.3, -w * 0.5 + r * 0.4, -h * 0.52, -w * 0.56, -h * 0.8 + r, q * 0.4, -h * 0.6, q, -h + r, w * 0.42, -h * 0.62, w * 0.62 - r * 0.3, -h * 0.74 - r, w * 0.7, -h * 0.4, w * 1.04, -h * 0.24, w * 0.9, 0, 0, 4]); Quill.fill(ctx, P, col); return P; };
+    const P = F(22, 60, 0, '#e8642c'); F(15, 44, 1, '#f6a23c'); F(8, 25, 2, '#ffeaa8'); Quill.ink(ctx, P, 1.5, '#7a2a1a', { wob: 0 }); const L = []; for (let i = 0; i < 7; i++) { const u = (t * 0.6 + i / 7) % 1, X = Math.sin(i * 3 + u * 5) * 18; L.push([X, -46 - u * 78, X + 2.4, -50 - u * 78]); } Quill.lines(ctx, L, 2, 'rgba(255,196,110,0.9)', { wob: 0 }); for (let i = 0; i < 5; i++) { const u = (t * 0.22 + i / 5) % 1; ICEPart.powder(0, i, Math.sin(u * 4 + i) * 10 + u * 24, -62 - u * 120, 6 + u * 24, Math.sin(u * 3.14) * 0.42, u); } ctx.restore(); Lumen.lamp(x, y - 34 * s, 260 * s, '#ffa050', 1);
+  },
+
+  // ----- the herd, and everybody else who runs from the breaking plain
+  herdDraw(st, t, a, b) {
+    const H = ICE.herd, lead = st.ms[H.n - 1], gone = st.run ? lead.x - (ICE.track.herd + 60 + (H.n - 1) * H.gap) : 0, go = lead.v > 60 ? 1 : 0;
+    if (st.part === 'herd') for (let i = 0; i < 13; i++) { const x = ICE.track.herd - 260 + i * 176 + (i * 53) % 70 + gone * (0.985 + (i % 4) * 0.01), k = [0, 2, 1, 0, 1, 2, 0][i % 7]; if (x < a - 60 || x > b + 60) continue; const g = Math.floor(t * 11 + i * 1.7) & 3, y = ICE.y(x) - 3 - (go ? Math.abs(Math.sin(t * 8.6 + i * 1.7)) * 9 : 0); this.put(this.beast(k, go ? g : -1), x, y, go ? Math.sin(t * 8.6 + i * 1.7) * 0.05 : 0, 1.16, 1.16); }
+    for (const m of st.ms) if (m.gone && m.gone < 3) { const u = Math.min(1, m.gone / 2.4), z = 1 - u * 0.42; ctx.globalAlpha = clamp((3 - m.gone) * 2, 0, 1); this.mammoth(m.x, ICE.y(m.x) - u * 46, ICE.y(m.x) - u * 46 - m.top * z, (m.gait || 0), t + m.ph, m.i % 3, z, {}); ctx.globalAlpha = 1; }
+    for (const m of st.ms) if (!m.gone && m.x > a - 220 && m.x < b + 220) this.mammoth(m.x, ICE.y(m.x), m.y - m.top, m.gait || 0, t + m.ph, m.i % 3, 1, { knees: !st.run ? 1 : clamp(1 - st.run, 0, 1), tired: m.tired, call: st.home || st.run < 1.2 && st.run ? 1 : st.run ? 0 : 0.62 + Math.sin(t * 1.3 + m.ph) * 0.12 });
+    if (st.part === 'herd' && st.run) for (let i = 0; i < 5; i++) { const x = ICE.track.herd + 40 + i * 390 + gone * 1.01; if (x < a - 60 || x > b + 60) continue; const u = (t * 2.3 + i * 0.37) % 1, y = ICE.y(x) + 9; if (i & 1) this.put(this.sp('hare', [-14, -44, 16, 6], c => ICEPart.hare(c)), x, y - (go ? Math.sin(u * 3.14) * 26 : 0), go ? 0.5 - u * 0.7 : 0); else this.put(this.sp('fox' + (go ? 1 : 0), [-46, -34, 34, 6], c => ICEPart.fox(c, go ? 1 : 0)), x, y - (go ? Math.abs(Math.sin(t * 12 + i)) * 6 : 0), go ? Math.sin(t * 12 + i) * 0.07 : 0); }
+  },
+  beast(k, r) { return this.sp('beast' + k + r, [-56, -100, 62, 8], c => ICEPart.beast(c, k, r)); },
+  /* a grown one: gy = the ground under it, by = its back, gait = how far its legs have walked, W = which coat, s = its size (less than 0:
+     it looks left). o: knees 1 it kneels, call 0..1 the trunk goes up, tired */
+  mammoth(x, gy, by, gait, t, W, s, o = {}) {
+    const A = ICEPart, C = A.WOOL[W], kn = o.knees || 0, tall = (gy - by) / Math.abs(s), leg = [0, 1].map(f => this.sp('leg' + W + f, [-28, -18, 28, 72], c => A.leg(c, C, f))); ctx.save(); ctx.translate(x, by); ctx.scale(s, Math.abs(s));
+    const step = (lx, ph, far) => { const g = Math.sin(gait + ph), lift = Math.max(0, Math.cos(gait + ph)) * 13; this.put(leg[far], lx, 78 - lift + kn * 4, g * 0.4 * (1 - kn), 1, Math.max(0.14, (tall - 78 - (far ? 3 : 0)) / 66)); }; this.put(this.sp('tusk', [-12, -14, 96, 66], c => A.tusk(c, 1)), 111, 40, 0, 0.94, 0.94); step(-44, 3.1, 1); step(80, 5.3, 1); step(-70, 0, 0); step(54, 2.2, 0);
+    const tl = Math.sin(t * 5) * 9; Quill.line(ctx, [-104, 26, -121, 42, -120 + tl * 0.4, 68], 7, '#24141a', { smooth: true, a: 0, b: 0.3, wob: 0 }); Quill.line(ctx, [-104, 26, -121, 42, -120 + tl * 0.4, 68], 5, hexOf(C[2]), { smooth: true, a: 0, b: 0.3, wob: 0 }); const T = []; for (let i = -2; i < 3; i++) T.push([-120 + tl * 0.4, 62, -121 + tl * 0.5 + i * 2.4, 74, -121 + tl * 0.7 + i * 3.6, 88]); Quill.lines(ctx, T, 2.6, '#24141a', { smooth: true, wob: 0 });
+    blitSprite(this.sp('mam' + W, [-126, -68, 152, 140], c => A.mammoth(c, C, 3 + W * 4)), 0, 0); if (o.tired) { const D = []; for (let i = 0; i < 3; i++) { const u = (t * 1.3 + i / 3) % 1; D.push([84 - u * 26, -44 - u * 20, 80 - u * 28, -50 - u * 22]); } Quill.lines(ctx, D, 3, 'rgba(214,236,255,0.95)', { wob: 0 }); }
+    const up = o.call ? o.call * 0.9 + (o.call === 1 ? Math.sin(t * 14) * 0.06 : 0) : 0; A.trunk(127, 36, 100, 30, Math.sin(t * 2.2 + gait * 0.5) * 0.7, up, C); this.put(this.sp('tusk', [-12, -14, 96, 66], c => A.tusk(c, 1)), 100, 46); if (up > 0.7 && o.call === 1) for (let i = 0; i < 3; i++) { const u = (t * 1.6 + i / 3) % 1; A.powder(0, i, 186 + u * 44, -34 - u * 26, 5 + u * 15, (1 - u) * 0.6); } ctx.restore();
+  },
+  calf(x, by, gait, t, s, o = {}) {
+    const A = ICEPart; ctx.save(); ctx.translate(x, by); if (o.rot) ctx.rotate(o.rot); ctx.scale(s, Math.abs(s)); const leg = [0, 1].map(f => this.sp('kleg' + f, [-12, -8, 12, 29], c => A.calfLeg(c, A.KIDW, f))), step = (lx, ph, far) => (o.sit ? this.put(leg[far], lx, 34, lx > 0 ? -1.1 : 1.1, 1, 0.8) : this.put(leg[far], lx, 37 - Math.max(0, Math.cos(gait + ph)) * 5, Math.sin(gait + ph) * 0.5));
+    step(-14, 3.1, 1); step(20, 5.3, 1); if (!o.sit) { step(-26, 0, 0); step(8, 2.2, 0); } const tl = Math.sin(t * 7) * 4; Quill.line(ctx, [-41, 10, -48, 14, -50 + tl * 0.4, 24], 3.6, '#2a181c', { smooth: true, a: 0, b: 0.3, wob: 0 }); blitSprite(this.sp('calf', [-50, -34, 62, 48], c => A.calf(c, A.KIDW)), 0, 0); if (o.sit) { step(-26, 0, 0); step(8, 2.2, 0); }
+    A.trunk(48, 14, 40, 12, Math.sin(t * 2.6) * 0.8, o.call ? 0.86 + Math.sin(t * 12) * 0.07 : 0, A.KIDW); this.put(this.sp('ktusk', [-6, -6, 26, 18], c => A.tusk(c, 0.17)), 40, 19); ctx.restore();
+  },
+  kid(st, t) {
+    const k = st.kid, slide = st.part === 'slide' && !st.cave && st.crack; if (st.cave || st.part === 'fall' || st.part === 'whale' || !Cam.see(k.x, k.y, 120)) return; if (!slide) return this.calf(k.x, k.y - 61, st.run ? t * 13 : 0, t, 1, { call: st.run && st.run < 2 });
+    this.calf(k.x, k.y - 44, 0, t, 1, { sit: 1, call: 1, rot: Math.atan2(ICE.y(k.x + 14) - ICE.y(k.x - 14), 28) + (k.air ? -0.25 : Math.sin(t * 7) * 0.04) }); if (!k.air) for (let i = 0; i < 4; i++) { const u = (t * 2.4 + i / 4) % 1; ICEPart.powder(0, i, k.x - 34 - u * 46, k.y - 6 - Math.sin(u * 3.14) * 18, 6 + u * 13, (1 - u) * 0.8); }
+  },
+
+  // ----- the two on their sheets of bark, and the rope
+  slope(st, h) { const q = h.g === 'high' ? ICE.track.high.find(q => h.x > q.x0 && h.x < q.x1) || { y: ICE.y } : { y: ICE.y }; return Math.atan2(q.y(h.x + 9) - q.y(h.x - 9), 18); },
+  boards(st, t) {
+    if (st.part === 'fall') return; st.h.forEach((h, i) => { if (h.hang) return; h.rot = h.g ? h.rot + (this.slope(st, h) - h.rot) * 0.4 : h.rot + (clamp(h.vy / 900, -0.4, 0.5) - h.rot) * 0.12; if (h.tum) this.put(this.sp('ball', [-32, -32, 32, 32], c => { const A = ICEPart, P = A.round([-24, -4, -20, -18, -6, -26, 11, -24, 24, -11, 25, 6, 15, 21, -2, 25, -18, 18]); Quill.form(c, P, '#f4f2f0', { per: 30, w: 1.6, ink: '#2c3a58', size: [8, 22] }); }), h.x, h.y - 20, h.tum * 16);
+      this.put(this.sp('bark' + i, [-34, -20, 38, 12], c => ICEPart.bark(c, i)), h.x, h.y - 4, h.rot, 1.15, 1.15); if (h.g && h.run > 200) for (let k = 0; k < 4; k++) { const u = (t * 2.6 + k / 4 + i * 0.3) % 1; ICEPart.powder(st.cave ? 1 : 0, k + i, h.x - 26 - u * 52, h.y - 4 - Math.sin(u * 3.14) * (h.belly > 0.4 ? 26 : 15), 5 + u * 13, (1 - u) * 0.75); } });
+  },
+  heroes(st, t) {
+    st.h.forEach((h, i) => {
+      const o = st.h[1 - i]; let rot = 0, pose = '', hands = null, mood = null, y = h.y, face = h.face; const board = st.crack && st.part === 'slide' && !h.hang;
+      if (board) { rot = h.rot; if (h.belly > 0.4) { rot += 1.2 * h.belly; y += 1; hands = [[-7, -36], [8, -38]]; } else hands = h.g ? [[-15, -17 + Math.sin(t * 6 + i) * 2], [15, -20 - Math.sin(t * 6 + i) * 2]] : [[-15, -30], [15, -32]]; if (h.tum) { rot = h.tum * 16; mood = 'sad'; } y -= 6; }
+      if (h.hang) { pose = 'hang'; mood = 'scared'; rot = Math.sin(t * 6) * 0.22; hands = [[-3, -40], [4, -42]]; if (st.part === 'herd') rot = -1.25; } else if (o.hang) { rot = -0.35 * (o.x > h.x ? -1 : 1); face = o.x > h.x ? 1 : -1; hands = [[face * 9, -16 + Math.sin(t * 13) * 2], [face * 14, -14 + Math.sin(t * 13) * 2]]; mood = 'fierce'; }
+      if (st.part === 'fall') { rot = st.off < 0.9 ? h.vy / 900 : h.rot * 1.6 + Math.sin(t * 5 + i * 2) * 0.1; hands = [[-15, -31 + Math.sin(t * 19 + i) * 3], [15, -31 - Math.sin(t * 19 + i) * 3]]; mood = h.stun ? 'sad' : 'wow'; Quill.bare(() => { const L = []; for (let k = 0; k < 4; k++) { const X = h.x + (k - 1.5) * 13, Y = h.y - 70 - ((t * 700 + k * 40) % 70); L.push([X, Y, X, Y - 40]); } Quill.lines(ctx, L, 2, 'rgba(255,250,244,0.6)', { wob: 0 }); }); }
+      if (st.dive && st.dive < 1.5) { pose = 'swim'; rot = Math.sin(t * 3 + i) * 0.2; } if (st.whale.leap) { hands = [[-13, -34], [13, -36]]; mood = 'happy'; } if (st.end) { pose = 'cheer'; mood = 'happy'; hands = null; }
+      if (!h.out) GAMES.hero(i, h.x, y, { s: ICE.S, rot, face, pose, hands, mood, vx: board ? 0 : h.g && st.part !== 'fall' ? h.run : 0, vy: h.vy, air: !h.g || board, stun: h.stun > 0, shade: !!h.g });
+    });
+  },
+  ropeDraw(st, t) {
+    const [a, b] = st.h, ax = a.x, ay = a.y - (a.belly > 0.5 ? 12 : 21), bx = b.x, by = b.y - (b.belly > 0.5 ? 12 : 21), slack = clamp(1 - Math.hypot(ax - bx, ay - by) / ICE.rope, 0, 1), tau = st.taut, lit = st.T - st.rowT < 0.25, mx = (ax + bx) / 2, my = (ay + by) / 2 + slack * 62 * (st.part === 'fall' ? -1 : 1) + Math.sin(t * 34) * tau * 2.6, P = [], floor = x => ((st.part === 'slide' || st.part === 'herd') && !this.gapAt(x) ? ICE.y(x) - 2 : 1e9);
+    for (let i = 0; i <= 18; i++) { const u = i / 18, v = 1 - u, x = v * v * ax + 2 * u * v * mx + u * u * bx; P.push(x, Math.min(floor(x), v * v * ay + 2 * u * v * (my * 2 - (ay + by) / 2) + u * u * by)); } const hung = a.hang || b.hang, o = { a: 0, b: 0, wob: 0 };
+    if (lit) { Quill.line(ctx, P, 12, 'rgba(190,244,255,0.45)', o); Lumen.lamp(mx, my, 150, '#9ff0ff', 0.6); } Quill.line(ctx, P, 6, '#2e1c1a', o); Quill.line(ctx, P, 4.2, tau > 0.6 || hung ? '#e8bc78' : '#c89a5e', o); const L = []; for (let i = 0; i < 36; i += 2) for (const k of [0.25, 0.75]) { const x = P[i] + (P[i + 2] - P[i]) * k, y = P[i + 1] + (P[i + 3] - P[i + 1]) * k, q = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + 0.9; L.push([x - Math.cos(q) * 2.6, y - Math.sin(q) * 2.6, x + Math.cos(q) * 2.6, y + Math.sin(q) * 2.6]); } Quill.lines(ctx, L, 1.2, 'rgba(74,42,30,0.85)', o);
+  },
+});
+
+// ----- the sky and the land, the cave, the ice fall, the sea
+Object.assign(MODES.glacier, {
+  // the evening goes by: st.look 0 day, 1 gold, 2 and 3 crimson, 4 night
+  backdrop() {
+    const st = G.mst, t = reduceMotion ? 0 : G.clock, A = ICEPart; if (!st.h) return true; const L = st.look || 0, i0 = Math.min(4, Math.floor(L)), f = L - i0, S = A.SKY[i0], full = (cv, al) => { if (cv.wait || al <= 0) return; ctx.globalAlpha = al; ctx.drawImage(cv, -1, -1, W + 2, H + 2); ctx.globalAlpha = 1; }; if (A.sky(i0).wait) { ctx.fillStyle = W9.g(ctx, 0, 0, 0, H, S[0][1], S[2][1], S[4][1]); ctx.fillRect(-1, -1, W + 2, H + 2); } full(A.sky(i0), 1); if (f > 0.01) full(A.sky(i0 + 1), f);
+    const night = clamp(L - 3.15, 0, 0.85) / 0.85, land = 1 - clamp((L - 1.4) / 0.5, 0, 1), hz = st.part === 'whale' || st.part === 'fall' ? clamp((ICE.sea - Cam.y) * Cam.z - 34, 210, 500) : 470, g = Math.min(L, 3), disc = (cv, x, y, w, al) => { if (cv.wait || al <= 0) return; ctx.globalAlpha = al; ctx.drawImage(cv, x - w / 2, y - w / 2, w, w); ctx.globalAlpha = 1; };
+    if (night > 0) { Quill.bare(() => { for (let i = 0; i < 26; i++) { const h = hash(i, 5), x = (h % 997) / 997 * W, y = ((h >>> 10) % 331) / 331 * 300, s = 1 + (h >>> 20) % 10 / 9; ctx.fillStyle = `rgba(255,246,222,${night * (0.35 + 0.35 * Math.sin(t * (1 + i % 3) + i))})`; ctx.fillRect(x, y - s * 1.6, s * 0.6, s * 3.2); ctx.fillRect(x - s * 1.3, y - s * 0.3, s * 3.2, s * 0.6); } }); this.aurora(t, night); disc(A.moon(), 170, 100, 480, night); }
+    if (night < 1) disc(A.sun(), 690 - g * 70, L > 2 ? hz + 4 - clamp((ICE.sea - Cam.cy) / 7300, 0, 1) * 70 + night * 90 : 236 + g * 40, 460 * (0.94 + g * 0.24), 1 - night);
+    if (!this._pal) this._pal = [{ id: 'iceA', lite: '#fdf0e4', mid: '#dfc3cc', dark: '#9d96bc' }, { id: 'iceB', lite: '#fbbf8c', mid: '#cf7078', dark: '#74487a' }]; if (night < 1) GAMES.clouds(this._pal[L > 0.6 ? 1 : 0], 7, 40, 210, 0.03, 230, 0.9 * (1 - night), t, { cy: Cam.cy, v: 5 });
+    if (L > 1.9) this.farSea(st, t, hz, night); if (land <= 0) return true; const dusk = clamp(L, 0, 1), set = (k, al) => { ctx.globalAlpha = al * land; A.strip(0, k); A.strip(1, k); const q = A.strip(2, k); if (k && q && st.part === 'herd' && st.run) this.farHerd(st, t, q); ctx.globalAlpha = 1; }; if (dusk < 1) set(0, 1); if (dusk > 0) set(1, dusk); return true;
+  },
+  // the rest of the plain runs too, far off in the evening light
+  farHerd(st, t, q) { for (let i = 0; i < 9; i++) { const X = ((st.run * 26 + i * 137 + 900) % 1300) - 160, Y = q.y + 134 + (i % 3) * 15, r = Math.floor(t * 9 + i * 1.7) & 3; this.put(this.sp('dusk' + i % 3 + r, [-56, -100, 62, 8], c => { ICEPart.beast(c, i % 3, r); c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(122,58,96,0.5)'; c.fillRect(-60, -100, 130, 120); c.restore(); }), X, Y - Math.abs(Math.sin(t * 7 + i * 1.7)) * 5, 0, 0.6, 0.6); } },
+  // the northern light: three curtains that wave
+  aurora(t, al) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let k = 0; k < 3; k++) { const cv = ICEPart.veil(k); if (cv.wait) continue; const z = cv.width / 700, n = 50; for (let i = 0; i < n; i++) { const u = i / n, x = 120 + u * 940 - k * 80, y = 236 + k * 30 + Math.sin(u * 5 + t * 0.22 + k * 2) * 44 + Math.sin(u * 13 - t * 0.3) * 12, h = 230 + Math.sin(u * 9 + t * 0.7 + k) * 50; ctx.globalAlpha = al * [1, 0.8, 0.7][k] * (0.74 + 0.26 * Math.sin(t * 1.3 + i * 0.5 + k)); ctx.drawImage(cv, i * 14 * z, 0, 14.6 * z, cv.height, x, y - h, 19.6, h); } } ctx.restore(); },
+  // water to the horizon, the sun or the moon lying on it, a coast of ice far away
+  farSea(st, t, hz, night) {
+    const A = ICEPart, on = clamp(((st.look || 0) - 1.9) * 4, 0, 1); for (const [k, al] of [[0, 1], [1, night]]) if (al > 0) { const w = A.water(k), c = A.coast(k), x = -(((Cam.cx * 0.02) % 1500) + 1500) % 1500; ctx.globalAlpha = on * al; if (!c.wait) for (let i = 0; i < 2; i++) ctx.drawImage(c, x + i * 1500, hz - 133, 1501, 150); if (w.wait) { ctx.fillStyle = k ? '#34508a' : '#b04e68'; ctx.fillRect(-1, hz, W + 2, H - hz + 2); } else ctx.drawImage(w, -16, hz, W + 32, 420); }
+    ctx.globalAlpha = 1; const lx = night > 0.5 ? 170 : 480, L = []; for (let i = 0; i < 30; i++) { const u = i / 30, y = hz + 3 + u * u * (H - hz), w = (16 + u * 96) * (0.6 + 0.4 * Math.sin(t * 2 + i * 1.7)), x = lx + Math.sin(t * 0.8 + i * 2.3) * (4 + u * 26); L.push([x - w / 2, y, x, y - 1 - u * 2, x + w / 2, y]); } Quill.bare(() => Quill.lines(ctx, L, i => 1.6 + i / 12, night > 0.5 ? `rgba(226,234,255,${0.6 * on})` : `rgba(255,226,160,${0.72 * on})`, { smooth: true, a: 0.5, b: 0.5, wob: 0.3 }));
+  },
+
+  // ----- the blue cave: a deep hall behind the way, seen between the mouth and the edge
+  caveBack(st, t, V, a, b) {
+    const K = ICE.track, A = ICEPart, x0 = Math.max(a, K.mouth + 60), x1 = Math.min(b, K.edge - 30), see = x => x > a - 420 && x < b + 420; if (x1 > x0) {
+      ctx.save(); ctx.beginPath(); for (let x = x0; x <= x1 + 20; x += 20) ctx.lineTo(Math.min(x, x1), this.roof(Math.min(x, x1)) - 14); for (let x = x1; x >= x0 - 20; x -= 20) ctx.lineTo(Math.max(x, x0), Math.max(ICE.y(x) + 60, V.y + V.h + 20)); ctx.closePath(); ctx.clip(); ctx.save(); GAMES.front(); ctx.fillStyle = '#16385f'; ctx.fillRect(-1, -1, W + 2, H + 2); A.hall(); A.pillars();
+      if (!reduceMotion) { const L = []; for (let i = 0; i < 26; i++) { const h = hash(i, 9), X = (((h % 1000) - Cam.cx * 0.3 + t * 6) % 1000 + 1000) % 1000 - 20, Y = (h >>> 10) % 520 + Math.sin(t + i) * 12, r = 1.4 + Math.sin(t * 2 + i * 1.3); if (r > 0.3) L.push([X - r * 1.7, Y, X + r * 1.7, Y], [X, Y - r * 1.7, X, Y + r * 1.7]); } Quill.lines(ctx, L, 1.3, 'rgba(220,250,255,0.8)', { wob: 0 }); } ctx.restore();
+      if (a < K.mouth + 620) { ctx.fillStyle = W9.g(ctx, K.mouth + 60, 0, K.mouth + 620, 0, 'rgba(255,190,150,0.42)', 'rgba(255,160,150,0.1)', 'rgba(255,150,130,0)'); ctx.fillRect(K.mouth + 60, V.y, 560, V.h); } if (b > K.edge - 700) { ctx.fillStyle = W9.g(ctx, K.edge - 700, 0, K.edge - 30, 0, 'rgba(230,110,90,0)', 'rgba(236,110,90,0.12)', 'rgba(250,150,110,0.42)'); ctx.fillRect(K.edge - 700, V.y, 670, V.h); } ctx.restore();
+      if (b > K.mouth + 560 && a < K.mouth + 900) { const x = K.mouth + 720; this.put(this.sp('paintedC', [-172, -200, 166, 16], c => A.painted(c)), x, ICE.y(x) + 6 + this.sunk(st, x), 0, 0.8, 0.8); Lumen.lamp(x, ICE.y(x) - 80, 190, '#ffc890', 0.5); }
+      for (let i = Math.floor(x0 / 420); i * 420 < x1; i++) { const x = i * 420 + hash(i, 3) % 160, d = this.sunk(st, x); if (x < K.mouth + 200 || Math.abs(x - K.mouth - 720) < 200 || x > K.edge - 160 || d > 700 || this.gapAt(x) || this.gapAt(x + 60) || this.gapAt(x - 60)) continue; const k = hash(i, 8) % 3, s = 0.8 + hash(i, 4) % 50 / 90; this.put(this.sp('clus' + k, [-84, -116, 84, 14], c => A.cluster(c, 86, ['#6cc8e0', '#d88ac0', '#8fa2ec'][k], k + 4)), x, ICE.y(x) + 9 + d, 0, s, s); Lumen.lamp(x, ICE.y(x) - 46 + d, 210, ['#5fe0f8', '#ff8ad4', '#98a4ff'][k], 0.7); }
+    }
+    for (const [x, s, k] of [[K.mouth + 60, 1, 2], [K.edge - 34, -1, 3]]) if (see(x)) { const cv = this.big('Rim' + k), yr = this.roof(x) - 26, h = ICE.y(x) + 10 - yr; if (!cv.wait) { ctx.save(); ctx.translate(x, yr); ctx.scale(s, h / 356); ctx.drawImage(cv, -32, -22, 160, 400); ctx.restore(); } }
+    // the roof: the glacier itself, up to the sky
+    const r0 = Math.max(a, K.mouth + 24), r1 = Math.min(b, K.edge - 24), tex = this.big('Vault'); if (r1 > r0) { const z = tex.width / 1214; for (let x = Math.floor(r0 / 12) * 12; x < r1; x += 12) { const y = this.roof(x), sl = (this.roof(x + 12) - y) / 12, X = Math.max(x, r0) - x, w = Math.min(13, r1 - x) - X; if (w <= 0 || y + 60 < V.y) continue; ctx.save(); ctx.transform(1, sl, 0, 1, x, y - 416); if (y - 414 > V.y) { ctx.fillStyle = '#12305a'; ctx.fillRect(X, V.y - y + 380, w, y - 410 - V.y + 40); } if (!tex.wait) ctx.drawImage(tex, (((x % 1200) + 1200) % 1200 + X) * z, 0, w * z, tex.height, X, 0, w, 440); ctx.restore(); }
+      for (let i = Math.floor(r0 / 118); i * 118 < r1; i++) { const x = i * 118 + hash(i, 6) % 60; if (x < K.mouth + 260 || x > K.edge - 260 || st.drops.some(d => Math.abs(d.x - x) < 80)) continue; this.put(this.sp('hang' + (hash(i, 2) % 3), [-64, -8, 64, 150], c => A.hang(c, hash(i, 2) % 3)), x, this.roof(x) - 3, Math.atan((this.roof(x + 20) - this.roof(x - 20)) / 40), i & 1 ? -1 : 1, 0.8 + (hash(i, 7) % 40) / 90); } }
+    for (const [x, s] of [[K.mouth + 24, 1], [K.edge - 24, -1]]) if (see(x)) { const cv = this.big('Front'); if (!cv.wait) { ctx.save(); ctx.translate(x, this.roof(x) + 12); ctx.scale(s, 1); ctx.drawImage(cv, -70, -562, 430, 720); ctx.restore(); } }
+  },
+
+  // ----- over the edge: walls of frozen water, towers of ice that come down with them, the sea far below
+  fallBack(st, t, V) {
+    const F = ICE.fall, A = ICEPart, on = st.part === 'fall' ? clamp(st.off / 0.7, 0, 1) : st.dive && st.dive < 0.5 ? 1 : 0, bot = (ICE.sea - Cam.y) * Cam.z; if (V.x > F.x + 1500) return;
+    if (on > 0) { ctx.save(); GAMES.front(); if (bot < H) { ctx.beginPath(); ctx.rect(-1, -1, W + 2, Math.max(0, bot) + 1); ctx.clip(); } ctx.globalAlpha = on; for (const [k, par, off, w] of [[1, 0.35, 215, 330], [0, 0.62, 330, 300]]) for (const s of [-1, 1]) GAMES.vstrip('iceV' + k + s, { par, px: par, w, h: 900, seed: 3, x: F.x * par + (s < 0 ? -off - w : off) }, W9.pen(c => { if (s < 0) { c.translate(w, 0); c.scale(-1, 1); } A.falls(c, w, 4, 6 + k * 2 + s, 20, 0.8); c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = k ? 'rgba(232,140,130,0.44)' : 'rgba(200,120,140,0.2)'; c.fillRect(-4, -4, w + 8, 910); c.restore(); })); ctx.restore(); }
+    this.cliffs(st, V, 1);
+  },
+  // the walls right beside them (s: -1 the glacier's own edge on the left, 1 the one across)
+  cliffs(st, V, s) {
+    const F = ICE.fall, top = s < 0 ? ICE.track.end[1] + 60 : F.y + 330, y1 = Math.min(ICE.sea + 40, V.y + V.h + 20), cv = this.big('Wall'), night = clamp((st.look || 0) - 3.15, 0, 1); if (cv.wait || top > y1 || s > 0 && st.part === 'whale' && !(st.dive && st.dive < 0.4)) return; const z = cv.height / 900;
+    for (let k = Math.max(0, Math.floor((V.y - 20 - top) / 900)); top + k * 900 < y1; k++) { const y = top + k * 900, h = Math.min(900, y1 - y); ctx.save(); ctx.translate(F.x + s * (F.w + 8), y); ctx.scale(s, 1); if (s < 0 && !k) for (let i = 0; i < 26; i++) { ctx.globalAlpha = (i + 1) / 27; ctx.drawImage(cv, 0, i * 10 * z, cv.width, 10 * z, 0, i * 10, 430, 10); } ctx.globalAlpha = 1; const y0 = s < 0 && !k ? 260 : 0; if (h > y0) ctx.drawImage(cv, 0, y0 * z, cv.width, (h - y0) * z, 0, y0, 430, h - y0 + 0.6); if (night > 0.02) { ctx.fillStyle = W9.g(ctx, 0, 0, 190, 0, `rgba(30,40,110,${0.12 * night})`, `rgba(16,22,74,${0.6 * night})`); } ctx.restore(); }
+  },
+  fallFront(st, t, V) {
+    const F = ICE.fall, A = ICEPart; this.cliffs(st, V, -1);
+    F.iced.forEach((q, i) => { const x = F.x + q[0], y = this.towerY(st, q); if (y > V.y + V.h + 120 || y + q[3] < V.y - 140) return; for (let k = 0; k < 9; k++) { const u = (t * 1.3 + k / 9) % 1; A.powder(2, k, x + ((k * 5) % 9 - 4) * q[2] * 0.2, y + 26 - u * 130, 16 + u * 30, Math.min(1, u * 5) * (1 - u) * 0.95, u); } this.put(this.sp('tower' + i, [-q[2] - 34, -56, q[2] + 34, q[3] + 110], c => A.serac(c, q[2], q[3], 3 + i)), x, y, Math.sin(t * 1.4 + i) * 0.022); });
+    if (st.off < 0.6) return; for (let i = 0; i < 9; i++) { const h = hash(i, 31), sp = 0.25 + (h % 50) / 100, y = V.y + ((((h >>> 6) % 1300) - V.y * sp) % 1300 + 1300) % 1300 - 120, x = F.x - F.w + (h >>> 9) % (F.w * 2), z = 0.5 + (h >>> 4) % 18 / 14; this.put(this.sp('chip' + i % 3, [-18, -18, 18, 18], c => A.chip(c, i % 3)), x, y, t * (1 + i % 3) + i, z, z); }
+  },
+
+  // ----- the sea, the whale, the fire on the beach
+  wave: (x, t) => Math.sin(x * 0.012 + t * 1.6) * 6 + Math.sin(x * 0.031 - t * 2.1) * 3,
+  // a body of water with its top along f(x): cols from the top down, and the swell of the brush in it
+  water(f, a, b, bot, cols, depth, k, al, dx, S) {
+    ctx.beginPath(); ctx.moveTo(a, bot); for (let x = a; x <= b + 14; x += 14) ctx.lineTo(x, f(x)); ctx.lineTo(b + 14, bot); ctx.closePath(); ctx.fillStyle = W9.g(ctx, 0, S, 0, S + depth, ...cols); ctx.fill(); const cv = ICEPart.swell(k); if (!cv.wait) { ctx.save(); ctx.clip(); ctx.globalAlpha *= al; const z = cv.width / 490; for (let x = Math.floor((a - dx) / 480) * 480 + dx; x < b; x += 480) ctx.drawImage(cv, 0, 0, 481 * z, cv.height, x, S - 4, 481, 340); ctx.restore(); }
+    const L = []; for (let x = Math.floor(a / 16) * 16; x <= b + 16; x += 16) L.push(x, f(x)); return L;
+  },
+  crest(L, ink, lite) { const o = { a: 0, b: 0, wob: 0.4, seed: 3 }; Quill.line(ctx, L.map((v, i) => v + (i & 1 ? 2.6 : 0)), 3, lite, o); Quill.line(ctx, L, 1.7, ink, o); },
+  sea(st, t, V) {
+    const S = ICE.sea, A = ICEPart, n = clamp((st.look || 0) - 3.1, 0, 0.9) / 0.9, a = V.x - 20, b = V.x + V.w + 20, bot = V.y + V.h + 20, mix = (p, q) => Brush.mix(p, q, n), k = n > 0.5 ? 1 : 0, deep = st.dive ? 1 : 0, ink = mix('#4a2348', '#14234e'), lite = mix('#ffc4a4', '#c4dcf6'); if (bot < S - 30) return;
+    for (let j = 0; j < 2; j++) { const y = S - 20 + j * 11, L = this.water(x => y + this.wave(x * (1.4 - j * 0.2) + j * 90, t * 0.8), a, b, bot, [mix(['#c8606c', '#ac4a66'][j], ['#4a62a8', '#3a5598'][j]), mix('#7a3462', '#26407c')], 260, k, 0.6, (j ? 1 : -1) * t * 9, y); this.crest(L, ink, rgbaOf(hexOf(lite), 0.6)); }
+    const M = this.water(x => S + this.wave(x, t), a, b, bot, [mix('#a03e62', '#30609e'), mix('#5c2a62', deep ? '#1d5288' : '#1c3470'), mix('#2a1a4a', deep ? '#123060' : '#0d1840')], deep ? 620 : 380, k, 0.9, t * 16, S); this.crest(M, ink, lite);
+    const L = []; if (n < 0.5) for (let i = 0; i < 24; i++) { const u = i / 24, y = S + 8 + u * 230, w = (60 + u * 170) * (0.55 + 0.45 * Math.sin(t * 2.4 + i * 1.9)), x = ICE.fall.x - 40 + Math.sin(t + i * 2.3) * (8 + u * 40); L.push([x - w / 2, y, x, y - 3, x + w / 2, y]); } Quill.lines(ctx, L, 3, 'rgba(255,196,130,0.6)', { smooth: true, a: 0.5, b: 0.5, wob: 0.3 });
+    for (let i = Math.floor(a / 190); i * 190 < b; i++) { const h = hash(i, 19), x = i * 190 + h % 140, z = 0.5 + (h >>> 6) % 40 / 60, y = S + 2 + this.wave(x, t); if (st.part === 'whale' && ICE.whale.bergs.some(q => Math.abs(ICE.fall.x + q - x) < 210) || x > ICE.shore - 90) continue; const rot = Math.sin(t * 1.1 + i) * 0.05, tone = k ? 0 : 3; this.put(h % 3 ? this.sp('floe' + tone + h % 2, [-56, -16, 56, 14], c => A.floe(c, 48, tone, 2 + h % 2)) : this.sp('small' + tone, [-60, -70, 60, 34], c => A.berg(c, 46, 48, 6, tone)), x, y, rot, z, z); if (st.part === 'whale' && h % 5 === 1) this.put(this.sp('seal', [-40, -28, 38, 6], c => A.seal(c)), x, y - 7 * z, rot, 0.8, 0.8); else if (st.part === 'whale' && h % 5 === 3) for (const d of [-14, 6]) this.put(this.sp('auk' + (d > 0 ? 1 : 0), [-16, -42, 18, 6], c => A.auk(c, d > 0 ? 1 : 0)), x + d, y - 7 * z, rot, d > 0 ? -0.8 : 0.8, 0.8); }
+    if (deep) this.fishes(st, t, S); if (st.part === 'whale' && b > ICE.shore - 60) this.shore(st, t);
+  },
+  // under water: rays of light, and the shoals
+  fishes(st, t, S) {
+    for (let i = 0; i < 9; i++) { const x = st.whale.x - 620 + i * 150 + Math.sin(t * 0.5 + i) * 30; ctx.fillStyle = W9.g(ctx, 0, S, 0, S + 480, 'rgba(170,220,250,0.2)', 'rgba(150,210,250,0)'); ctx.beginPath(); ctx.moveTo(x, S + 6); ctx.lineTo(x + 46, S + 6); ctx.lineTo(x - 60, S + 500); ctx.lineTo(x - 150, S + 500); ctx.fill(); }
+    for (let i = 0; i < 22; i++) { const h = hash(i, 17), d = i % 2 ? 1 : -1, x = st.whale.x + (((h % 1300) + t * 70 * d) % 1300 + 1300) % 1300 - 650, y = S + 120 + (h >>> 8) % 330 + Math.sin(t * 2 + i) * 6, z = 0.42 + (h >>> 5) % 10 / 30; this.put(this.sp('fish' + i % 3, [-44, -24, 36, 18], c => ICEPart.fish(c, i % 3)), x, y, Math.sin(t * 6 + i) * 0.06, z * d, z); }
+  },
+  // the fire on the snow by the sea, and everybody who ran with them
+  shore(st, t) {
+    const S = ICE.sea, x0 = ICE.shore, y = S - 40, hop = st.end ? 1 : 0, up = q => -Math.abs(Math.sin(t * 6 + q)) * 12 * hop, at = (s, x, dy = 0, z = 1) => this.put(s, x0 + x, y - (x - 200) * 0.017 + dy, 0, z, Math.abs(z)); this.lay('Shore', x0 - 38, S + 4 - 72, 1140, 480);
+    at(this.pine(0), 640, 0, 0.9); at(this.pine(2), 905, -2, 1.02); at(this.pine(1), 992, 0, 1); at(this.tent(0), 452, -2); at(this.tent(2), 700, 0, -0.84); for (const [x, z, k] of [[826, 0.9, 1], [578, 1, 2]]) this.mammoth(x0 + x, y - 2, y - 2 - 146 * z + up(x), 0, t + x, k, -z, { call: hop });
+    at(this.sp('rack', [-60, -70, 62, 12], c => ICEPart.rack(c)), 372, 0, 0.84); for (const [k, x] of [[0, 402], [1, 142], [4, 116], [2, 498], [3, 524]]) at(this.folk(k, hop ? 2 : Math.sin(t * 2 + k) > 0.2 ? 1 : 0), x, 2 + up(k), x > 300 ? -1.08 : 1.08); at(this.sp('dog', [-36, -52, 32, 6], c => ICEPart.dog(c)), 430, 3 + up(9) * 0.6, -1); this.hearth(st, ICE.camp, y, t, 1.2); this.calf(x0 + 66, y - 58 + up(3) * 2, 0, t, 1, { call: 1 }); Lumen.lamp(ICE.camp, y - 60, 480, '#ffa858', 0.8);
+  },
+  whaleDraw(st, t) {
+    const w = st.whale, S = ICE.sea, A = ICEPart, F = ICE.fall, V = Cam.view(), a = V.x - 10, b = V.x + V.w + 10;
+    for (const [j, g] of ICE.whale.bergs.entries()) { const x = F.x + g, spr = this.sp('berg' + j, [-170, -190, 170, 100], c => A.berg(c, 136, [150, 128, 160][j], [6, 9, 12][j], 0)); if (!Cam.see(x, S, 290)) continue; if (st.broke && st.broke[g]) { st.brokeT = st.brokeT || {}; const u = Math.min(1, (st.T - (st.brokeT[g] = st.brokeT[g] || st.T)) * 0.7); for (const s of [-1, 1]) { ctx.save(); ctx.translate(x + s * u * 90, S + 14 + u * 60); ctx.rotate(s * u * 0.6); ctx.beginPath(); ctx.moveTo(0, -200); for (let i = 0; i < 11; i++) ctx.lineTo((i & 1 ? 9 : -7) * (1 + i % 3 * 0.4), -200 + i * 30); ctx.lineTo(s * 180, 100); ctx.lineTo(s * 180, -200); ctx.clip(); blitSprite(spr, 0, 0); ctx.restore(); } } else this.put(spr, x, S + 12 + Math.sin(t * 1.2 + g) * 4, Math.sin(t * 0.9 + g) * 0.02); }
+    const sw = Math.sin(t * (w.leap ? 9 : 3)), fin = this.sp('fin', [-96, -12, 30, 116], c => A.fin(c)); ctx.save(); ctx.translate(w.x, w.y - 74); ctx.rotate(w.a); this.put(this.sp('fluke', [-124, -84, 44, 74], c => A.fluke(c)), -286, 42, sw * 0.24); this.put(fin, 70, 104, 0.5 + sw * 0.2, 0.7, 0.8); blitSprite(this.sp('whale', [-312, -14, 308, 180], c => A.whale(c)), 0, 0); this.put(fin, 110, 104, -0.1 - sw * 0.3);
+    const sp = (t * 0.36) % 1; if (!st.dive && !w.leap && sp < 0.6) { for (let i = 0; i < 12; i++) { const u = sp * 2.6 - i * 0.07; if (u > 0 && u < 1) A.powder(3, i, 150 + ((i * 5) % 9 - 4) * 11 * u, -Math.sin(u * 2.2) * 118, 9 + u * 21, Math.min(1, (1 - u) * 2.2), u); } const L = []; for (let i = 0; i < 30; i++) { const u = sp * 3 - i / 30 * 0.7, h = hash(i, 47); if (u <= 0 || u >= 1) continue; const vx = ((h % 100) / 50 - 1) * 52, vy = 280 + (h >>> 8) % 90, x = 150 + vx * u, y = -vy * u + 290 * u * u; L.push([x, y, x - vx * 0.03, y + (vy - 580 * u) * 0.03]); } Quill.lines(ctx, L, 2.8, 'rgba(236,247,255,0.92)', { wob: 0 }); } ctx.restore(); if (st.dive && st.dive < 1.5) return;
+    // the water in front of it, and the foam it pushes
+    const f = x => S + 12 + this.wave(x + 50, t * 1.1), g = ctx.globalAlpha; ctx.globalAlpha = st.dive ? clamp(1 - (w.y - S - 50) / 150, 0, 1) : 1; const L = this.water(f, a, b, V.y + V.h + 10, ['rgba(58,108,176,0.62)', 'rgba(22,42,102,0.94)', 'rgba(12,22,62,0.98)'], 240, 1, 0.9, -t * 24, S + 8); this.crest(L, 'rgba(16,30,72,0.85)', 'rgba(206,226,250,0.85)'); ctx.globalAlpha = g;
+    if (!w.leap && w.y < S + 90) { const v = clamp((w.vx || 0) / 330, 0, 1), foam = this.sp('foam', [-40, -14, 40, 14], c => A.foam(c, 70, 1)); for (let i = 0; i < 11; i++) { const x = w.x - 290 + i * 57 - ((t * 60 * v + i * 23) % 57); this.put(foam, x, f(x) + 2, Math.sin(t * 2 + i) * 0.06, i & 1 ? -1 : 1, 0.85 + Math.sin(t * 5 + i) * 0.2); } if (v > 0.1) for (let i = 0; i < 6; i++) { const u = (t * 1.3 + i / 6) % 1; A.powder(3, i, w.x + 292 - u * 56, S + 6 - Math.sin(u * 3.14) * (22 + (i % 3) * 9), 8 + u * 13, (1 - u) * v); } }
+    if (w.arm || st.next) { const X = F.x + (st.next || w.arm), D = []; for (let i = 0; i < 9; i++) { const u = i / 8, x = w.x + 180 + u * (X + 130 - w.x), y = S - 60 - Math.sin(u * 3.14) * 190; if (x >= w.x + 180 && Math.sin(t * 9 - i) > -0.4) D.push([x - 5, y + 2, x + 5, y - 2]); } Quill.lines(ctx, D, 5, 'rgba(255,255,255,0.8)', { wob: 0, a: 0.2, b: 0.2 }); }
+  },
+  under(st, t, V) { if (st.dive >= 1.5) return; ctx.fillStyle = `rgba(30,96,160,${0.2 * clamp(st.dive * 3, 0, 1)})`; ctx.fillRect(V.x, ICE.sea + 6, V.w, V.h); const L = []; for (let i = 0; i < 34; i++) { const h = hash(i, 23), u = (t * (0.4 + (h % 40) / 100) + i / 34) % 1, x = st.whale.x + (i < 20 ? (i % 2 ? 50 : -50) + (h % 60) - 30 : (h % 700) - 350) + Math.sin(u * 9 + i) * 7, y = ICE.sea + 260 - u * 250, r = 2 + (h >>> 6) % 5, q = []; for (let j = 0; j <= 7; j++) q.push(x + Math.cos(j * 0.9) * r, y + Math.sin(j * 0.9) * r); L.push(q); } Quill.lines(ctx, L, 1.5, 'rgba(230,248,255,0.9)', { smooth: true, a: 0, b: 0, wob: 0 }); },
+
+  // ----- close to the eye: the icicles that let go, powder snow, snowflakes
+  drawTop() {
+    const st = G.mst; if (st.h) Quill.bare(() => this.near(st, reduceMotion ? 0 : G.clock));
+  },
+  near(st, t) {
+    const A = ICEPart, V = Cam.view(); for (const [i, d] of st.drops.entries()) {
+      const y = this.roof(d.x); if (d.done || !Cam.see(d.x, y, 300)) continue; const shake = d.t >= 0 && d.t < 0.75, X = d.x + (shake ? Math.sin(t * 70) * 2.6 : 0); if (d.t >= 0) { const gy = ICE.y(d.x), q = 0.5 + 0.5 * Math.sin(t * 20), L = []; for (let j = 0; j < 4; j++) L.push([d.x - 26 + j * 14, gy + 2, d.x - 20 + j * 14, gy - 2]); ctx.fillStyle = `rgba(12,24,64,${0.24 + 0.14 * q})`; ctx.beginPath(); ctx.ellipse(d.x, gy - 1, 26, 5, 0, 0, 6.3); ctx.fill(); }
+      this.put(this.sp('drop' + i % 2, [-28, -6, 28, 92], c => A.icicle(c, 42, 82, 1, 2 + i % 2)), X, y - 4 + d.y); if (shake) { Quill.lines(ctx, [-1, 1].flatMap(s => [[d.x + s * 26, y + 8, d.x + s * 32, y + 17, d.x + s * 27, y + 24, d.x + s * 34, y + 34], [d.x + s * 37, y + 6, d.x + s * 42, y + 15, d.x + s * 38, y + 22]]), 2.4, `rgba(236,252,255,${0.55 + 0.45 * Math.sin(t * 24)})`, { wob: 0 }); for (let j = 0; j < 4; j++) { const u = (t * 2 + j / 4) % 1; A.powder(1, j, d.x + (j - 1.5) * 13, y + 6 + u * 60, 4 + u * 7, 1 - u); } }
+    }
+    if (st.crack && st.part !== 'fall' && st.part !== 'whale' && !reduceMotion) { const x = st.back, k = st.cave ? 1 : st.part === 'herd' || st.look > 0.6 ? 2 : 0; if (x > V.x - 300 && x < V.x + V.w) for (let i = 0; i < 18; i++) { const u = (t * 0.6 + i / 18) % 1, h = hash(i, 9); A.powder(k, i, x + (h % 190) - 130 - u * 60, ICE.y(x) + 60 - u * 190 + (h >>> 7) % 60, 24 + u * 62, Math.min(1, u * 6) * (1 - u) * 1.1, (h % 7) * 0.2 + u * 0.7); } }
+    if (st.part === 'herd' && st.run && !reduceMotion) for (const m of st.ms) if (!m.gone && m.v > 60) for (let i = 0; i < 4; i++) { const u = (t * 1.5 + i / 4 + m.ph) % 1; A.powder(2, i, m.x - 60 + (i % 2) * 110 - u * 70, m.y - 2 - u * 24, 9 + u * 19, (1 - u) * 0.85, u); } if (reduceMotion) return; GAMES.front(); const L = [];
+    if (st.part === 'fall') { for (let i = 0; i < 26; i++) { const h = hash(i, 41), sp = 1.2 + (h % 60) / 80, y = ((((h >>> 5) % 700) - Cam.cy * sp) % 700 + 700) % 700 - 80, x = (h >>> 9) % W, l = 40 + (h >>> 3) % 60; L.push([x, y, x, y + l]); } return Quill.lines(ctx, L, 1.8, 'rgba(255,244,240,0.3)', { wob: 0 }); } if (st.cave && Cam.cx > ICE.track.mouth + 300 && st.part === 'slide' || st.dive) return;
+    const n = st.part === 'whale' ? 26 : 54, v = st.part === 'herd' ? 330 : 190; for (const big of [0, 1]) { ctx.fillStyle = `rgba(255,255,255,${big ? 0.8 : 0.6})`; ctx.beginPath(); for (let i = big; i < n; i += 2) { const h = hash(i, 3), d = (big ? 0.9 : 0.4) + (h % 60) / 110, x = ((((h >>> 4) % 1000) - Cam.cx * 0.5 * d - t * (st.crack && st.part !== 'whale' ? v * d : 20)) % 1000 + 1000) % 1000 - 20 + Math.sin(t * 2 + i) * 6, y = ((((h >>> 12) % 600) + t * 60 * d - Cam.cy * 0.5 * d) % 600 + 600) % 600 - 20, r = 0.8 + d * 1.5; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.3); } ctx.fill(); }
+  },
+});
