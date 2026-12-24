@@ -21,8 +21,10 @@ const FILM = (() => {
   A.add = (key, box, paint, k = 1.2) => { P0[key] = { box, paint, k }; };
   const pen = A.pen = (key, box, paint, k = 1.2) => { P0[key] = { box, paint, k, pen: true }; };
   A.pure = (c, fn) => { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } };
-  A.sprite = key => { const q = P0[key], [l, u, r, b] = q.box; return artSprite('fi-' + key, r - l, b - u, -l, -u, c => { if (q.pen) return A.pure(c, g => { g.lineCap = g.lineJoin = 'round'; q.paint(g); }); c.lineCap = c.lineJoin = 'round'; q.paint(c, TAG); }, q.k); };
-  A.put = (key, x, y, o = {}) => { const sp = A.sprite(key); if (!o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1), (o.s || 1) * (o.sy || 1)); blitSprite(sp, 0, 0); ctx.restore(); };
+  // (A.small: painted at that part of its size, for the cards on the World 36 page)
+  const picture = (key, m) => { const q = P0[key], [l, u, r, b] = q.box; return artSprite((m === 1 ? 'fi-' : 'fs-') + key, (r - l) * m, (b - u) * m, -l * m, -u * m, c => { if (m !== 1) c.scale(m, m); if (q.pen) return A.pure(c, g => { g.lineCap = g.lineJoin = 'round'; q.paint(g); }); c.lineCap = c.lineJoin = 'round'; q.paint(c, TAG); }, m === 1 ? q.k : 1); };
+  A.small = 0; A.sprite = key => picture(key, 1);
+  A.put = (key, x, y, o = {}) => { const m = A.small || 1, sp = picture(key, m); if (m === 1 && !o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1) / m, (o.s || 1) * (o.sy || 1) / m); blitSprite(sp, 0, 0); ctx.restore(); };
 
   /* ---------- people: a cast of animals ---------- */
   const paint = (c, x, y, s, fn) => { c.save(); c.translate(x, y); if (s !== 1) c.scale(s, s); fn(); c.restore(); };
