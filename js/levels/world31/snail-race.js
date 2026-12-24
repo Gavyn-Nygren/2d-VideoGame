@@ -557,7 +557,7 @@
 
   /* ---------- the level ---------- */
   SHRUNK.defs.snailrace = {
-    name: 'Snail Race', world: 30, kind: 'versus', mode: 'snailrace', ownStep: true, big: true,
+    name: 'Snail Race', world: 30, drawn: true, kind: 'versus', mode: 'snailrace', ownStep: true, big: true,
     cam: { zoom: 1.2, min: 0.62, look: 130, pad: [210, 165], y: 0.57, leash: false },
     match: { bestOf: 5, roundTime: SR.roundTime }, act: { label: 'go' }, tagLift: 40,
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> steer', bo: '<kbd>↑</kbd><kbd>↓</kbd> steer', pad: 'stick steers,' },

@@ -447,7 +447,7 @@
 
   /* ---------- the level ---------- */
   SHRUNK.defs.birddash = {
-    name: 'Bird Attack Dash', recordName: 'Bird Attack Dash 2', world: 30, kind: 'team', mode: 'birddash', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['berry', 'leaf'] },
+    name: 'Bird Attack Dash', recordName: 'Bird Attack Dash 2', world: 30, drawn: true, kind: 'team', mode: 'birddash', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['berry', 'leaf'] },
     cam: { zoom: 1.2, min: 0.72, look: 70, pad: [170, 130], y: 0.8, leash: false },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck <kbd>F</kbd> throw a berry',

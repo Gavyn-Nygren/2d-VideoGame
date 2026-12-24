@@ -407,7 +407,7 @@
 
   /* ---------- the level ---------- */
   SHRUNK.defs.antheist = {
-    name: 'Ant Hill Heist', recordName: 'Ant Hill Heist 2', world: 30, kind: 'team', mode: 'antheist', ownStep: true, ownHUD: true, noFalls: true, big: true,
+    name: 'Ant Hill Heist', recordName: 'Ant Hill Heist 2', world: 30, drawn: true, kind: 'team', mode: 'antheist', ownStep: true, ownHUD: true, noFalls: true, big: true,
     cam: { zoom: 1.34, min: 0.86, look: 120, pad: [180, 120], y: 0.62, leash: false },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> carry <kbd>S</kbd> hide <kbd>W</kbd> hop',

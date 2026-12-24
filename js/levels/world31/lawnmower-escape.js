@@ -478,7 +478,7 @@
 
   /* ---------- the level ---------- */
   SHRUNK.defs.mowrun = {
-    name: 'Lawnmower Escape', recordName: 'Lawnmower Escape 2', world: 30, kind: 'team', mode: 'mowrun', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['slash', 'bend'] },
+    name: 'Lawnmower Escape', recordName: 'Lawnmower Escape 2', world: 30, drawn: true, kind: 'team', mode: 'mowrun', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['slash', 'bend'] },
     cam: { zoom: 1.25, min: 0.66, look: 90, pad: [150, 120], y: 0.79, leash: false },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> duck <kbd>F</kbd> slash with the thorn',
