@@ -59,6 +59,11 @@ IRON_BRAINS.chase = {
       }
     }
     if (x != null) ironBrainSeek(out, p, x, 6);
+    // not right on top of the partner for long: it falls back a step (a step aside when they stand still)
+    const gap = cx - cpuCx(o);
+    bst.near = P.why === 'run' && o.alive && p.grounded && Math.abs(gap) < (bst.ease ? 40 : 26) ? (bst.near || 0) + dt : 0;
+    bst.ease = bst.near > 0.35 + p.id * 0.3;
+    if (bst.ease) { out.left = out.right = false; if (Math.abs(o.vx) < 40) out[gap < 0 || gap === 0 && p.id ? 'left' : 'right'] = true; }
     if (hold === 'act') out.act = true;
     return ironChaseCpuJumps(bst, p, ph, out, gy);
   },

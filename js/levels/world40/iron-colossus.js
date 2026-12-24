@@ -24,10 +24,10 @@
      thumbs  Thumb War          dawn   versus, best of 3 (the two giant hands; Tick referees)
 
    FILES. This file is the CORE: the level entry (IRON_DEF; world.js adds World 40), MODES.colossus, the IRON_PHASES
-   registry (a working stub per part), Tick (state and poses), the shared two-hero helpers (the steam lift), soft fails
+   registry, Tick (state and poses), the shared two-hero helpers (the steam lift), soft fails
    (Clangs), gold help, rivets, sound words and impact frames, news / hint / megaphone lines, per-role act labels, the idle
    wait (the giant winds down), part changes (a page turn), checkpoints, the ending, stats and the test hook. Each part's
-   rules live in iron-<part>.js, which REPLACES its stub: IRON_PHASES.<part> = { ... }. How the picture is put together:
+   rules live in iron-<part>.js: IRON_PHASES.<part> = { ... }. How the picture is put together:
    iron-stage.js (IS). The pictures: ink-kit.js (IW, the washes and the pen), ink-iron.js (IR, plates, pipes, gauges),
    ink-land.js (IL, skies and land), ink-common.js (IC, words, pages, lifts, cores, Tick), ink-giant.js (GT, the Colossus) and
    one file a part (chase ICH, leg ILG, fists IFS, boiler IBO, heart IHE, brain ILA in ink-lamp.js, the meadow IM, fall IFA,
