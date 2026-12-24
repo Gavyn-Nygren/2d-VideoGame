@@ -4,7 +4,8 @@
    Whoever wears the crown fills their bar: 12 seconds of wearing it wins the round (at the bell: whoever wore it longer).
    The crown never stays long: after 5 seconds on one head it hops off by itself, so a round is never just one grab.
    Stomp the wearer to steal it. ▼ in the air is a SLAM: straight down and fast, a stomp if it lands on a head, and near
-   enough it shakes the crown loose. The rooms' own trouble knocks the crown loose too. A loose crown bounces about.
+   enough it shakes the crown loose. The rooms' own trouble knocks the crown loose too. A loose crown bounces about, and
+   when nobody fetches it for 6 seconds it hops on by itself.
 
    Every round is another room with another crown and another danger (CROWN.rooms):
      1 The Gate Yard    the Heavy Crown (slow, low jumps)      guns that aim at the wearer; kettledrums; a drawbridge
@@ -102,6 +103,8 @@ MODES.crownkeep = {
     const c = st.cr, light = st.room.crown.kind === 'feather'; c.inv = Math.max(0, c.inv - dt); c.lock[0] -= dt; c.lock[1] -= dt; c.spin += dt * c.vx * 0.05;
     if (c.fly > 0) { c.fly += dt / 1.1; const u = clamp(c.fly, 0, 1), e = u * u * (3 - 2 * u); c.x = c.fx + (st.room.at[0] - c.fx) * e; c.y = c.fy + (150 - c.fy) * e - Math.sin(u * 3.14) * 90; if (u >= 1) { c.fly = 0; c.vy = 0; } return; }
     if (c.by !== null) { const p = G.players[c.by]; c.x = p.x + PW / 2; c.y = p.y + PH - PH * p.sy - 9; return; }
+    // nobody comes for it: it gets bored and hops off towards the middle
+    c.idle = Math.abs(c.vx) + Math.abs(c.vy) < 60 ? (c.idle || 0) + dt : 0; if (c.idle > 6) { c.idle = 0; c.vx = (c.x < 600 ? 1 : -1) * (120 + Math.random() * 120); c.vy = light ? -260 : -480; c.y -= 2; Sfx.play('ckLoose'); FX.sparks(c.x, c.y, 8, '#ffe08a'); }
     c.vy = Math.min(c.vy + CROWN.G * (light ? 0.35 : 1) * dt, light ? 130 : 700); if (light) c.vx += Math.cos(st.t * 3) * 260 * dt;
     let nx = c.x + c.vx * dt; if (this.at(nx + Math.sign(c.vx) * 11, c.y) === '#' || nx < 24 || nx > CROWN.cols * T - 24) { c.vx *= -0.6; nx = c.x; } c.x = nx;
     const y0 = c.y + 9, y1 = y0 + c.vy * dt; let top = null; if (c.vy > 0) { const ty = Math.floor(y1 / T), ch = this.at(c.x, y1); if ((ch === '#' || ch === '=') && y0 <= ty * T + 2) top = ty * T; for (const m of Movers.list) if (!m.off && c.x > m.x && c.x < m.x + m.w && y0 <= m.y + 5 && y1 >= m.y) top = m.y; }

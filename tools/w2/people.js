@@ -86,6 +86,37 @@ const LEVELS_OF = {
       at: () => 'court ' + (G.mst.c + 1) + ', his lamps ' + G.mst.his + ', ' + G.mst.ph, end: () => ({}),
     };
   },
+  '2-4': ({ P, G, R, r, K, M, S, bad, seat }) => {
+    // the person knows their way about the planks (the path finder's), but sees late, jumps a little off and loses heart now and then
+    const N = {}, spots = () => { const g = G.level.grid, L = []; for (let y = 2; y < CROWN.rows - 1; y++) for (let x = 0; x < CROWN.cols; x++) if (g[y][x] === '.' && g[y - 1][x] === '.' && (g[y + 1][x] === '#' || g[y + 1][x] === '=')) L.push({ x: x * 30 + 15, f: (y + 1) * 30 }); return L; }, mid = p => p.x + p.w / 2, feet = p => p.y + p.h;
+    let still = 0, sx = 0, sy = 0, lone = 0, lx = 0, ly = 0, round = 0, rT = 0, box = null; S.note.rounds = ''; S.note.still = 0; S.note.about = 0;
+    return {
+      see: () => { const st = G.mst, o = G.players[1 - seat], c = st.cr; return { c: { x: c.x, y: c.y, vx: c.vx, by: c.by, fly: c.fly }, o: { x: mid(o), f: feet(o), vx: o.vx, g: o.grounded }, z: st.zones.map(z => ({ ...z })), slime: st.cellar ? st.cellar.warn || st.cellar.up > 0 : 0 }; },
+      act(p, s, dt) {
+        const st = G.mst, o = {}; if (!s || !p.alive || p.stun > 0 || G.match.phase !== 'live') return o; const x = mid(p), f = feet(p), k = st.room.crown, mine = st.cr.by === seat, y1 = s.slime ? 425 : 582; CPU.last[seat] = { jump: !!M.was }; const done = q => { M.was = !!q.jump; return q; };
+        const opt = { tol: 6 + K.err * 0.4, c0: 0, c1: 39, r0: 0, r1: 21, run: mine ? k.run : 1, jump: mine ? k.jump : 1 }; if (st.r === 0) opt.pads = this.pads || (this.pads = new Map(CROWN.rooms[0].pads.map(([a, b, v]) => [b * 40 + a, v]))); if (st.cellar) { opt.avoid = (tx, ty) => (ty + 1) * 30 > y1; opt.key = 'p' + y1; }
+        const nav = (X, F) => { if (p.onMover && !p.tileGround) { const q = {}; if (F > f + 40 && p.onMover.thin) q.down = true; else { if (Math.abs(X - x) > 5) q[X > x ? 'right' : 'left'] = true; if (F < f - 30 || Math.abs(X - x) > 40) q.jump = !M.was; } return q; } return cpuNav(N, p, X, F, opt); };
+        if (K.wander) { M.wt = (M.wt || 0) - dt; if (M.wt <= 0) { M.wt = r(1.5, 5); M.ws = R() < 0.5 ? null : spots()[(R() * spots().length) | 0]; } if (M.ws && !mine) return done(nav(M.ws.x, M.ws.f)); }
+        // out of the way of trouble, when it is seen in time
+        for (const z of s.z) { if (!(x > z.x0 - 14 && x < z.x1 + 14 && f > z.y0 + 2 && f < z.y1 + 24)) continue; const id = st.r + '|' + z.x0 + '|' + z.t0 + '|' + z.y0; if (M.zi !== id) { M.zi = id; M.zok = R() < (K.silly > 0.1 ? 0.3 : K.rush ? 0.5 : 0.75); } if (!M.zok) continue; if (z.x1 - z.x0 < 300) { o[x < (z.x0 + z.x1) / 2 ? 'left' : 'right'] = true; return done(o); } if (k.kind === 'frog' && mine) break; const q = spots().filter(q => !(q.f > z.y0 + 2 && q.f < z.y1 + 24)).sort((a, b) => Math.abs(a.x - x) + Math.abs(a.f - f) * 1.4 - Math.abs(b.x - x) - Math.abs(b.f - f) * 1.4)[0]; if (q) return done(nav(q.x, q.f)); }
+        if (s.c.by === null) { const X = s.c.fly ? 600 : s.c.x; if (Math.abs(X - x) < 34 && s.c.y < f - 40 && s.c.y > f - 130 && p.grounded) { o.jump = !M.was; return done(o); } if (!p.grounded && Math.abs(X - x) < 90) { if (Math.abs(X - x) > 6) o[X > x ? 'right' : 'left'] = true; o.jump = p.vy < 0; return done(o); } return done(nav(clamp(X, 40, 1160), MODES.crownkeep.under(clamp(X, 40, 1160), Math.max(s.c.y, 90)))); }
+        if (mine) { M.pt = (M.pt || 0) - dt; if (!M.ps || M.pt <= 0) { M.pt = r(0.7, 2) + (K.rest > 0.1 ? 1 : 0); const L = spots().filter(q => !(q.f > y1)); let b = -1e9; for (let i = 0; i < 12; i++) { const q = L[(R() * L.length) | 0], v = Math.min(500, Math.hypot(q.x - s.o.x, q.f - s.o.f)) - 0.4 * Math.hypot(q.x - x, q.f - f) + r(0, 200); if (v > b) { b = v; M.ps = q; } } } const q = nav(M.ps.x, M.ps.f); if (k.kind === 'feather' && p.vy > 0 && !p.grounded && R() < 0.98) q.jump = true; if (k.kind === 'rocket' && !p.grounded && p.vy > 0 && st.boost[seat] && R() < dt * 4) q.jump = !M.was; return done(q); }
+        // after the wearer: level with them, over them, down
+        const dx = s.o.x - x, dy = s.o.f - f; if (!p.grounded) { if (M.fly) { if (Math.abs(dx + M.off) > 8) o[dx + M.off > 0 ? 'right' : 'left'] = true; o.jump = p.vy < 0; if (dy > 40 && dy < 320 && Math.abs(dx) < K.tol + 6 && p.vy > -160 && !st.slam[seat]) o.down = R() < 0.4; return done(o); } return done(nav(s.o.x, s.o.f)); } M.fly = false;
+        const F = s.o.g ? s.o.f : MODES.crownkeep.under(clamp(s.o.x, 20, 1180), s.o.f); if (Math.abs(F - f) > 45 || Math.abs(dx) > 150) return done(nav(s.o.x, F)); o[dx > 0 ? 'right' : 'left'] = true; if (Math.abs(dx) < 90) { o.jump = !M.was; if (o.jump) { M.fly = true; M.off = r(-1, 1) * K.err * 1.6; } } return done(o);
+      },
+      watch(dt) {
+        const st = G.mst, m = G.match, c = st.cr, q = G.players[1 - seat]; if (m.history.length !== round) { round = m.history.length; S.note.rounds += (round > 1 ? ' ' : '') + (m.history[round - 1].winner === seat ? 'person' : m.history[round - 1].winner < 0 ? 'nobody' : 'computer') + ' ' + Math.round(rT) + 's'; rT = 0; } if (m.phase !== 'live') { still = lone = 0; box = null; return; } rT += dt; if (rT > 66) bad('a round went on for ' + Math.round(rT) + ' s in ' + st.room.name);
+        // the computer asleep on its feet, or hanging about in one place far from the crown
+        if (Math.abs(q.x - sx) > 5 || Math.abs(q.y - sy) > 5 || q.stun > 0 || !q.alive) { sx = q.x; sy = q.y; still = 0; } still += dt; S.note.still = Math.round(10 * Math.max(S.note.still, still)) / 10; if (still > 3.5 && still - dt <= 3.5) bad('the computer stood still for 3.5 s in ' + st.room.name + ' at ' + Math.round(q.x) + ',' + Math.round(q.y) + (c.by === q.id ? ', wearing the crown' : ', the crown at ' + Math.round(c.x) + ',' + Math.round(c.y) + (c.by === null ? ' loose' : '')) + ', the person at ' + Math.round(G.players[seat].x) + ',' + Math.round(G.players[seat].y));
+        const far = c.by !== q.id && Math.hypot(c.x - q.x, c.y - q.y) > 170; if (!box || !far || Math.abs(q.x - box.x) > 110 || Math.abs(q.y - box.y) > 110) box = { x: q.x, y: q.y, t: 0 }; box.t += dt; S.note.about = Math.round(10 * Math.max(S.note.about, box.t)) / 10; if (box.t > 8 && box.t - dt <= 8) bad('the computer hung about for 8 s in ' + st.room.name + ' at ' + Math.round(q.x) + ',' + Math.round(q.y) + ', the crown at ' + Math.round(c.x) + ',' + Math.round(c.y));
+        // a crown nobody can get, or anybody out of the room
+        if (c.by !== null || c.fly || Math.abs(c.x - lx) > 6 || Math.abs(c.y - ly) > 6) { lx = c.x; ly = c.y; lone = 0; } lone += dt; if (lone > 14) bad('the crown lay about for 14 s in ' + st.room.name + ' at ' + Math.round(c.x) + ',' + Math.round(c.y));
+        for (const p of G.players) if (p.alive && (p.x < -60 || p.x > 1260 || p.y > 740 || p.y < -500)) bad('somebody left the room ' + st.room.name + ' at ' + Math.round(p.x) + ',' + Math.round(p.y)); if (!st.room.open) for (const p of G.players) if (p.alive && (p.x < 26 || p.x + p.w > 1174)) bad('somebody stood in the wall of ' + st.room.name); if (![c.x, c.y].every(Number.isFinite)) bad('the crown position went wrong');
+      },
+      at: () => 'round ' + (G.match.history.length + 1) + ', ' + G.mst.score.map(v => v.toFixed(1)).join(' to '), end: () => ({}),
+    };
+  },
 };
 
 (async () => {
