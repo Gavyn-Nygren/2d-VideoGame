@@ -57,7 +57,7 @@
         if (dir && st.toks.some(q => !q.got && q.roof === roof && (q.y < me.y - 60) && (q.x - me.x) * dir > 8 && (q.x - me.x) * dir < 40)) out.jump = 'tap';
       }
       if (!info.partnerCpu) {
-        if (zoom && pl.stage === 'pull' && !pl.ready) cpuSay(p, 'Stand over my lever and catch the girder!', 1.4);
+        if (zoom && pl.stage === 'pull' && !pl.ready) cpuSay(p, 'Stand over my lever and catch the ' + HEROCITY.subwayArt.LOAD[st.k] + '!', 1.4);
         else if (!zoom && pl.ready && pl.L && !st.run[st.zoom].pulling && Math.abs(st.run[st.zoom].x - pl.L.x) < 30) cpuSay(p, 'I\'m under it! Pull!', 1.2);
         else if (zoom && st.beam && st.beam.state !== 'held') cpuSay(p, 'Catch it!', 1.0);
         else if (!zoom && st.beam && st.beam.state === 'held') cpuSay(p, 'Got it! Keep pulling!', 1.2);

@@ -13,7 +13,7 @@
      its side. Stand at the next one (it glows) and HOLD the action to haul it down: a ring fills (S.pullT). Junk rushes at the
      speedster (crates, crabs, hydrants, fish boxes): jump it, or "Oof!" (a bump: back a step, and the lever creeps up again).
    BO, THE STRONG HERO, all level long: rides on the roof (◀ ▶, ▲). Pulling a brake shakes something big loose over that car: a
-     girder, an anchor, a giant donut, a cargo box. A red "!" and a shadow show where, about a second before it drops. Stand
+     girder, a hatch lid, a giant donut, a cargo box. A red "!" and a shadow show where, about a second before it drops. Stand
      under it and HOLD the action to catch it, and keep holding until the lever clunks home: then it is heaved off the train.
      Missed, or let go too soon: a Dent, the jolt knocks the lever up. Things sweep low over the roof (pipes, the arms of an
      octopus, signal arms, crane hooks): hold ▼ to duck, or "Bonk!" (they clang off a load that is up). None start while a load is up.
@@ -548,7 +548,7 @@
       else if (Z.pulling) s = st.beam && st.beam.state !== 'held' ? 'Keep pulling!' : (st.k ? known : st.levers[0].done) ? null : 'Pull! Keep holding ' + K.key(Zn, 'act');
       else if (pl.stage === 'pull' && pl.zoom.act) { s = 'Hold ' + K.key(Zn, 'act') + (known ? '' : ' to pull the brake'); pulse = true; }
       else if (pl.stage === 'pull' && !pl.ready) s = 'Wait for ' + NAMES[Rn] + ' above you';
-      else if (pl.stage === 'pull' && !known) s = 'Let the crate go by';
+      else if (pl.stage === 'pull' && !known) s = 'Let it go by first';
       else if (pl.L && Math.abs(Z.x - pl.L.x) > S.leverR - 6 && !known) s = 'To the red lever ' + K.key(Zn, pl.L.x > Z.x ? 'right' : 'left');
       P.say(Zn, s, sx(Z), sy(Z), C.gold, pulse);
     }
