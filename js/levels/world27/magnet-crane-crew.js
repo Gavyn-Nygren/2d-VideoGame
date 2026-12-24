@@ -83,7 +83,7 @@ MODES.magcrane = {
     for (let x = 60; x < MC.cols * T; x += 480) P('back', x, 40, [-40, -44, 40, F - 34], 'post', c => P27.post(c, F - 40));
     for (let x = 0; x < MC.cols * T; x += 480) P('back', x, 40, [0, -44, 480, 40], 'rail', c => P27.rail(c, 480));
     // heaps, tyre piles, floodlights
-    [[210, 260, 120, 1], [760, 300, 150, 2], [1650, 240, 100, 3], [2230, 250, 170, 4], [2600, 230, 130, 5], [3180, 260, 120, 6], [3560, 230, 150, 7], [3960, 220, 100, 8], [4760, 320, 170, 9], [5250, 260, 130, 1], [5700, 300, 150, 2], [6100, 250, 110, 4], [6620, 300, 160, 6], [7080, 260, 120, 3], [7480, 240, 150, 5], [7830, 300, 130, 9], [8260, 260, 170, 2], [8720, 300, 140, 8]].forEach(([x, w, h, s]) => P('back', x, F, [-w / 2 - 34, -h - 34, w / 2 + 34, 14], 'heap' + s + w, c => { const u = Quill.pure; Quill.pure = true; P27.heap(c, -w / 2, 4, w, h, s, pal); Quill.pure = u; }));
+    [[210, 260, 120, 1], [760, 300, 150, 2], [1650, 240, 100, 3], [2230, 250, 170, 4], [2600, 230, 130, 5], [3180, 260, 120, 6], [3560, 230, 150, 7], [3960, 220, 100, 8], [4760, 320, 170, 9], [5250, 260, 130, 1], [5700, 300, 150, 2], [6100, 250, 110, 4], [6620, 300, 160, 6], [7080, 260, 120, 3], [7480, 240, 150, 5], [7830, 300, 130, 9], [8260, 260, 170, 2], [8720, 300, 140, 8]].forEach(([x, w, h, s]) => P('back', x, F, [-w / 2 - 34, -h - 34, w / 2 + 34, 14], 'heap' + [s, w, h].join('_'), c => { const u = Quill.pure; Quill.pure = true; P27.heap(c, -w / 2, 4, w, h, s, pal); Quill.pure = u; }));
     for (const [x, s] of [[1120, 1], [1690, 2], [2930, 3], [4660, 1], [6050, 2], [7400, 3], [8840, 1]]) P('back', x, F, [-60, -100, 66, 6], 'tyres' + s, c => P27.mcTyres(c, s));
     for (const x of this.MASTS) P('back', x, F, [-44, -300, 44, 4], 'mast', c => P27.mast(c, 262));
     P('mid', MC.socket, F, [-78, -64, 78, 8], 'socket', c => P27.mcSocket(c)); P('mid', MC.pipe, 40, [-50, -20, 50, 116], 'pipe', c => P27.mcChute(c)); P('back', 60, F, [-60, -256, 130, 6], 'office', c => P27.mcOffice(c));
@@ -335,7 +335,8 @@ MODES.magcrane = {
     const st = G.mst, n = st.told; HUD.count(0, c => PICKUP_ART.bolt(c, 0), Pickups.got, Pickups.total); if (st.part === 2) HUD.count(1, () => blitSprite(IW.sp('hudBat', 20, 24, 10, 12, c => { c.scale(0.22, 0.22); c.translate(-36, -36); P27.battery(c, 72, 72); }, 3), 0, 0), st.ring, 3); else if (st.part === 4) HUD.count(1, () => blitSprite(IW.sp('hudGas', 20, 24, 10, 12, c => { c.scale(0.33, 0.33); c.translate(-23, -29); P27.gas(c, 46, 58); }, 3), 0, 0), st.fed, 3); if (G.mode !== 'play' || st.win) return;
     // the hints of a job stop after a while, and come back when the crew gets no further
     const once = (k, id, f, lim = 420) => { if ((n[k] || 0) < lim || st.clock - st.newT > 9) { n[k] = (n[k] || 0) + 1; f(); } }, w = this.rider(st) ? 1 : 0, M = st.M, h = st.held;
-    const say = (k, id, key, text, lim) => once(k, id, () => HUD.prompt(id, key, text), lim), at = (x, y, o = {}) => HUD.point(x, y, o);
+    const say = (k, id, key, text, lim) => once(k, id, () => HUD.prompt(id, key, text, id ? {} : { flip: 56, under: true }), lim),   // (Pip's cab runs right under the clock: their tags hang below it)
+      at = (x, y, o = {}) => HUD.point(x, y, o);
     if (G.time < 6) say('drive', 0, ['left', 'right'], 'Drive');
     if (!w && !st.fly && !(st.part === 2 && (st.inRing || st.warn > 1))) { this.hopOn(st, say, at); return; }
     // to a thing: over it, down, grab; or with it to a place: down, let go
