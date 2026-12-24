@@ -310,4 +310,4 @@ function rshipShow(st, cam, t, scene) {
   const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
   try { rshipBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); rshipDraw(st); rshipTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
 }
-Object.assign(MODES.runship, { backdrop() { if (artPlain()) return false; return rshipBackdrop(G.mst); }, draw() { rshipDraw(G.mst); }, drawTop() { rshipTop(G.mst); SeaPen.fx(); }, hud() { rshipHud(G.mst); } });
+Object.assign(MODES.runship, { backdrop() { if (artPlain()) return false; return rshipBackdrop(G.mst); }, draw() { rshipDraw(G.mst); }, drawTop() { rshipTop(G.mst); SeaPen.fx(); rshipLater(); }, hud() { rshipHud(G.mst); } });

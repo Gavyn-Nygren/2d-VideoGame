@@ -30,8 +30,8 @@ function rshipLay([tex, w, h], f, off, sc, a = 1, x0 = 0, x1 = 960, bottom = 548
 // something half seen through (the water in front of the hull) is painted whole on a sheet of its own first. top: nothing lies above it
 const _rshipCv = []; let _rshipDeep = 0;
 function rshipGlass(a, fn, top = -1e9) {
-  const g = ctx, W1 = g.canvas.width, H1 = g.canvas.height, m = g.getTransform(), y0 = Math.max(0, Math.floor(m.d * top + m.f)); if (y0 >= H1) return; const cv = _rshipCv[_rshipDeep] || (_rshipCv[_rshipDeep] = document.createElement('canvas')); if (cv.width !== W1 || cv.height !== H1) { cv.width = W1; cv.height = H1; }
-  const c = Pictures.tend(cv.getContext('2d')); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, y0, W1, H1 - y0); c.setTransform(m); ctx = c; _rshipDeep++; try { fn(); } finally { ctx = g; _rshipDeep--; } ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= a; ctx.drawImage(cv, 0, y0, W1, H1 - y0, 0, y0, W1, H1 - y0); ctx.restore();
+  const g = ctx, W1 = g.canvas.width, H1 = g.canvas.height, m = g.getTransform(), y0 = Math.max(0, Math.floor(m.d * top + m.f)); if (y0 >= H1) return; let cv = _rshipCv[_rshipDeep]; if (!cv) { cv = _rshipCv[_rshipDeep] = document.createElement('canvas'); Pictures.tend(cv.getContext('2d')); } if (cv.width !== W1 || cv.height !== H1) { cv.width = W1; cv.height = H1; }
+  const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, y0, W1, H1 - y0); c.setTransform(m); ctx = c; _rshipDeep++; try { fn(); } finally { ctx = g; _rshipDeep--; } ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= a; ctx.drawImage(cv, 0, y0, W1, H1 - y0, 0, y0, W1, H1 - y0); ctx.restore();
 }
 const RSHIP_FADE = [[3300, 3950], [10450, 11100], [16150, 16900]];
 function rshipPal(st) { // which look, and how far into the next one
@@ -152,6 +152,7 @@ function rshipGun(st, c, t) {
   if (c.fuse) SeaPen.flash(6, -18, 9 + Math.random() * 5); if (hot && !gold) for (let i = 0; i < 4; i++) { const q = (t * 0.7 + i / 4) % 1; SeaPen.puff(Math.sin(t * 2 + i) * 4 + q * 10, -72 - q * 44, 17, q, i, SeaPen.SMOKE, clamp(c.hot, 0, 1)); } ctx.restore();
 }
 function rshipBarrel(b, t) { if (b.gun) rshipPut(rshipSp('loose', 130, 72, 74, 62, c => RSART.loose(c)), 0, 0, 1, Math.sin(t * 24) * 0.02, b.vu < 0 ? -1 : 1); else rshipPut(rshipSp('cask', 42, 42, 21, 21, c => SeaPen.caskHead(c, 18)), 0, -17, 1, b.a); }
+const rshipMop = k => rshipSp('mop' + k, 60, 74, 30, 62, c => RSART.mop(c, k)), rshipHammer = () => rshipSp('hammer', 40, 46, 14, 37, c => RSART.hammer(c));
 // who is where: on deck they stand in the ship's own measure
 function rshipHero(st, q, t) {
   const p = G.players[q.k], deck = q.s === 'deck', sky = !!st.sky, kr = st.kr, D = { alive: true, shadeKeep: 1, noShade: true, stun: 0 };
@@ -159,8 +160,8 @@ function rshipHero(st, q, t) {
   if (q.sq > 0) { sx *= 1 + q.sq * 0.18; sy *= 1 - q.sq * 0.2; } sx *= 1.28; sy *= 1.28; // (a little larger than life, so that they stay the clearest thing on a big ship)
   const o = Object.assign({}, p, D, { x: -11, y: -26, vx: run ? q.vu : 0, vy: q.h > 0 ? -q.vh : 0, grounded: q.h <= 0 && deck, tileGround: q.h <= 0 && deck, face: q.face, mood, pose, hands, rot, sx, sy, runPhase: p.runPhase });
   ctx.save(); if (deck) ctx.translate(q.u, -rshipDeck(q.u) - q.h); else { ctx.translate(q.x, q.y + 12); if (q.s !== 'sea' || !q.wet) o.rot = q.rot || (q.s === 'toss' || q.s === 'fall' ? q.t * 9 : 0); o.grounded = false; o.mood = q.s === 'out' && q.landed ? 'joy' : 'wow'; if (q.s === 'out' && q.landed) { o.pose = 'cheer'; o.rot = 0; o.grounded = true; o.tileGround = true; ctx.translate(0, -Math.abs(Math.sin(t * 6 + q.k)) * 8); } }
-  const swing = q.sw > 0 ? clamp(q.sw / 0.22, 0, 1) : -1, tool = deck && q.flat <= 0 && q.stun <= 0; if (tool && swing >= 0) { const a = q.face * (-2.1 + swing * 3.1), gx = q.face * 6, gy = -14; rshipPut(rshipSp('mop' + q.k, 60, 74, 30, 62, c => RSART.mop(c, q.k)), gx, gy, 1.05, a); const L = []; for (const r of [40, 48, 55]) { const e = []; for (let i = 0; i <= 8; i++) { const v = -1.57 + q.face * -2.1 + (a + q.face * 2.1) * (0.35 + 0.65 * i / 8); e.push(gx + Math.cos(v) * r, gy + Math.sin(v) * r); } L.push(e); } Quill.lines(ctx, L, 3.4, `rgba(247,240,220,${0.7 * (1 - swing)})`, { smooth: true, wob: 0, a: 0.9, b: 0.1 }); }
-  if (tool && (q.at === 'hole' || q.ham > 0)) { const a = q.ham > 0 ? 0.9 - q.ham * 9 : -0.6; rshipPut(rshipSp('hammer', 40, 46, 14, 37, c => RSART.hammer(c)), q.face * 13, -11, 1, a * q.face, q.face); }
+  const swing = q.sw > 0 ? clamp(q.sw / 0.22, 0, 1) : -1, tool = deck && q.flat <= 0 && q.stun <= 0; if (tool && swing >= 0) { const a = q.face * (-2.1 + swing * 3.1), gx = q.face * 6, gy = -14; rshipPut(rshipMop(q.k), gx, gy, 1.05, a); const L = []; for (const r of [40, 48, 55]) { const e = []; for (let i = 0; i <= 8; i++) { const v = -1.57 + q.face * -2.1 + (a + q.face * 2.1) * (0.35 + 0.65 * i / 8); e.push(gx + Math.cos(v) * r, gy + Math.sin(v) * r); } L.push(e); } Quill.lines(ctx, L, 3.4, `rgba(247,240,220,${0.7 * (1 - swing)})`, { smooth: true, wob: 0, a: 0.9, b: 0.1 }); }
+  if (tool && (q.at === 'hole' || q.ham > 0)) { const a = q.ham > 0 ? 0.9 - q.ham * 9 : -0.6; rshipPut(rshipHammer(), q.face * 13, -11, 1, a * q.face, q.face); }
   drawPlayer(o); if (q.s === 'sea' && q.wet) for (let i = 0; i < 5; i++) QWater.foam((i - 2) * 10, 1 - Math.abs(Math.sin(t * 6 + i)) * 3, 8, i, SeaPen.P[RSHIP_LOOKS[rshipPal(st)[0]].sea]); ctx.restore();
 }
 
@@ -238,10 +239,11 @@ function rshipArm(st, a, t, front) { // in the ship's measure
 }
 
 /* ---------- putting it together ---------- */
+const rshipBurnt = T => rshipSp('burnt' + T.seed % 3, 170, 280, 85, 30, c => RSART.burnt(c, T.seed % 3), 1.1);
 const rshipTowerSp = T => rshipSp('tower' + T.k + T.seed % 3, 176, 380, 88, 100, c => RSART.tower(c, T.k, T.seed % 3), 1.1);
 function rshipMid(st, V, z, climb, t) { // screen px: the towers of Cannon Cliffs, and the shots that fly there
   const s = st.s, lift = climb * 0.5; if (s.x > 9800 && s.x < 16600) for (const T of st.C.T) { const q = st.tg[T.seed], sx = Cam.sx(rshipFar(st, T.x)), k = z * 0.86; if (sx < -120 || sx > 1080) continue; const y = T.y + lift, hit = q.hit > 0 ? q.hit : 0; ctx.save(); ctx.translate(sx, y); ctx.scale(k, k);
-    if (hit > 0) { rshipPut(rshipSp('burnt' + T.seed % 3, 170, 280, 85, 30, c => RSART.burnt(c, T.seed), 1.1), 0, 30); const f = Math.min(1, hit / 0.9); if (f < 1) { ctx.save(); ctx.translate(f * 40, f * f * 190); ctx.rotate(f * 1.7); ctx.beginPath(); ctx.rect(-60, -80, 120, 112); ctx.clip(); rshipPut(rshipTowerSp(T), 0, 0); ctx.restore(); } SeaPen.burst(0, 6, 86, hit / 1.5, 11, SeaPen.SMOKE, 0.95, T.seed); if (T.k === 'store') SeaPen.burst(0, -20, 130, hit / 0.8, 12, SeaPen.FIRE, 1, 2); if (hit < 0.2) SeaPen.flash(0, 0, 44 + hit * 200, 1 - hit * 4);
+    if (hit > 0) { rshipPut(rshipBurnt(T), 0, 30); const f = Math.min(1, hit / 0.9); if (f < 1) { ctx.save(); ctx.translate(f * 40, f * f * 190); ctx.rotate(f * 1.7); ctx.beginPath(); ctx.rect(-60, -80, 120, 112); ctx.clip(); rshipPut(rshipTowerSp(T), 0, 0); ctx.restore(); } SeaPen.burst(0, 6, 86, hit / 1.5, 11, SeaPen.SMOKE, 0.95, T.seed); if (T.k === 'store') SeaPen.burst(0, -20, 130, hit / 0.8, 12, SeaPen.FIRE, 1, 2); if (hit < 0.2) SeaPen.flash(0, 0, 44 + hit * 200, 1 - hit * 4);
       if (hit > 1) for (let i = 0; i < 3; i++) { const u = (t * 0.3 + i / 3) % 1; SeaPen.puff(-6 + u * 40, 10 - u * 90, 24, u, i, SeaPen.SOOT, 0.7); } if (q.word && hit < 1.3) { ctx.save(); ctx.translate(0, -70 - hit * 40); ctx.scale(1 / k, 1 / k); ctx.font = '900 ' + (T.k === 'store' ? 34 : 24) + 'px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2c1c18'; ctx.globalAlpha = clamp((1.3 - hit) * 2.4, 0, 1); ctx.strokeText(q.word, 0, 0); ctx.fillStyle = '#f6e6be'; ctx.fillText(q.word, 0, 0); ctx.restore(); } }
     else { rshipPut(rshipSp('staff', 8, 52, 4, 50, c => Quill.line(c, [0, 0, 0, -48], 3.4, '#3a2c24', { a: 0, b: 0.2 })), T.k === 'flag' ? -30 : 0, -58); SeaPen.flagAt(T.k === 'flag' ? -30 : 0, -104, 32, 15, T.k === 'gun' ? '#2f3338' : '#c79a48', t, T.seed, T.k === 'gun' ? 'skull' : '', 1); rshipPut(rshipTowerSp(T), 0, 0); if (T.k === 'gun') { SeaPen.crab(18, -62 + Math.abs(Math.sin(t * 5 + T.seed)) * -2, 11, t + T.seed, { up: q.flash > 0 }); if (q.flash > 0) { SeaPen.flash(0, 2, 30, clamp(q.flash * 5, 0, 1)); SeaPen.puff(0, 0, 40, clamp(1 - q.flash * 3, 0.05, 0.9), 2); } } else if (T.k === 'flag') { ctx.save(); ctx.globalAlpha = 0.3 + 0.2 * Math.sin(t * 5); ctx.drawImage(softPuff('#f7d27c'), -36, -36, 72, 72); ctx.restore(); } } ctx.restore(); }
   if (st.guns && !st.kr) for (const c of st.cn) rshipRing(st, c, Cam.sx(s.x + c.u), t, z, lift);
@@ -323,4 +325,19 @@ function rshipTop(st) {
   if (st.zn.k === 'sea' || st.zn.k === 'cove') for (let i = 0; i < 2; i++) { const q = (t * 0.42 + i * 0.16) % 1.7, x = s.x + 372 + i * 70 + (q - 0.5) * 210; if (q < 1 && !s.air && !st.whale && x < RSHIP.shore) { const y = rshipSea(st, x) + 34 - Math.sin(q * 3.14) * 78; if (q < 0.94) rshipPut(rshipDolphin(), x, y, 0.8, -0.9 + q * 1.8); if (q < 0.16 || q > 0.84) for (let j = -2; j < 3; j++) SeaPen.foam(x + j * 10, rshipSea(st, x) + 20 - (3 - Math.abs(j)) * 4, 11, j + 2, W1); } }
   if (storm && !reduceMotion) { const L = []; for (let i = 0; i < 90; i++) { const h = hash(i, 3) >>> 0, q = (t * (1.7 + (h % 7) * 0.1) + (h % 100) / 100) % 1, x = V.x + ((h >>> 3) % 1000) / 1000 * V.w * 1.3 - q * V.w * 0.2, y = V.y + q * V.h * 1.1 - 30, l = 26 + h % 30; L.push([x, y, x - l * 0.25, y + l]); } Quill.lines(ctx, L, i => 1 + (i % 3) * 0.5, 'rgba(214,226,230,0.5)', { a: 0.7, b: 0.1, wob: 0 }); }
   if (st.sky) { const L = []; for (let i = 0; i < 16; i++) { const h = hash(i, 8) >>> 0, q = (t * 1.6 + (h % 100) / 100) % 1, x = V.x + V.w * (1.1 - q * 1.3), y = V.y + (h >>> 4) % 1000 / 1000 * V.h; L.push([x, y, x + 70 + h % 60, y - (0.5 - st.sky.t / RSHIP_SKY) * 60]); } Quill.lines(ctx, L, i => 1.4 + i % 3, 'rgba(255,248,230,0.5)', { a: 0.1, b: 0.9, wob: 0 }); }
+}
+// what the voyage brings later, for the painters in the background (SeaPen.later)
+function rshipLater() {
+  SeaPen.later((show, soon) => {
+    const at = (x, o) => { const st = Object.assign(rshipFresh(x), o); st.s.y = rshipSea(st, x); show(st, () => rshipCam(st, 0, true)); return st; }, kr = o => Object.assign({ s: 'fight', t: 1, x: -30, hits: 2, next: 9, n: 0, bump: 0 }, o), P = SeaPen.P, F = k => SeaPen.spray(P[k]);
+    at(520); soon(() => { for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); SeaPen.flash(0, 0, 40); SeaPen.ball(0, 0, 9); SeaPen.polly(0, 0, 0.1, true); SeaPen.lumps(SeaPen.SMOKE); });
+    at(3600, { barrels: [{ u: 40, h: 0, a: 0 }], holes: [{ u: 90, n: 1 }], patch: [20] }); soon(() => { for (const k of [0, 1]) rshipPut(rshipMop(k), 0, 0); rshipPut(rshipHammer(), 0, 0); rshipPut(rshipDolphin(), 0, 0); SeaPen.lumps(F('open')); });
+    at(7000, { whale: { t: 5, blow: 1, x: 7100 } }); soon(() => { QWater.sheet(80, P.open); SeaPen.lumps(P.open); });
+    // Cannon Cliffs: the towers whole and burnt out
+    at(10800); for (const x of [11400, 13000, 14600, 15600]) at(x, { guns: true }); soon(() => { for (const T1 of rshipCourse().T) { rshipTowerSp(T1); rshipBurnt(T1); } SeaPen.lumps(F('gold'), SeaPen.FIRE, SeaPen.SOOT, P.gold); QWater.sheet(32, P.gold); });
+    at(16500); at(18500, { rain: true, barrels: [{ gun: true, u: 0, h: 0, vu: 90 }] }); soon(() => { QWater.sheet(32, P.gale); SeaPen.lumps(F('gale'), P.gale); });
+    at(21000, { rain: true, mast: { s: 'broken', t: 3 } }); at(21500, { rain: true, gw: { on: 1, d: 340, t: 3, n: 0.6 } });
+    at(22500, { guns: true, rain: true, kr: kr() }); at(22500, { guns: true, rain: true, kr: kr({ s: 'gulp' }) }); soon(() => { for (const hot of [0, 1]) SeaPen.armPic(hot); QWater.sheet(32, P.kraken); SeaPen.lumps(F('kraken'), P.kraken); });
+    for (const x of [23200, 24600]) at(x, { edge: 200, sky: { t: 2.6, x0: 22600, y0: RSHIP.SEA, n: 0 }, kr: kr({ s: 'gone' }) }); for (const x of [29000, RSHIP.shore]) at(x, { kr: kr({ s: 'gone' }) }); soon(() => SeaPen.lumps(F('dawn'), '#ffe6b0', '#ffe08a'));
+  });
 }

@@ -185,6 +185,6 @@ MODES.plankduel = {
   // ---------- pictures
   backdrop() { if (artPlain()) return false; return pduelBack(G.mst); },
   draw() { pduelDraw(G.mst); },
-  drawTop() { pduelTop(G.mst); },
+  drawTop() { pduelTop(G.mst); pduelLater(); },
   hud() { pduelHud(G.mst); },
 };

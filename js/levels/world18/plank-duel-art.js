@@ -262,9 +262,11 @@ function pduelArrive(st, q) {
 function pduelPerch(st) { // where she sits: the longboat's masthead, the cargo boom, the spreader, the mizzen yard, the crow's nest
   const P = st.P, k = P.key; if (k === 'plank') return pduelPos(st, 0, 174); if (k === 'deck') return [1800, 1423]; if (k === 'swing') { const m = P.a * 0.5; return [P.x + Math.sin(P.a) * 176 + Math.cos(m) * 50, P.y - Math.cos(P.a) * 176 + Math.sin(m) * 50 - 9]; } if (k === 'kegs') return [2640, 1130]; return [P.x + Math.sin(P.a) * 162 - 28, P.y - Math.cos(P.a) * 162, -1];
 }
+const pduelGrip = k => pduelSp('grip' + k, 34, 34, 17, 18, c => PDART.grip(c, k ? '#6b94b8' : '#d9743f'), 2);
+const pduelScroll = w => pduelSp('scroll' + w, w + 16, 56, w / 2 + 8, 28, c => PDART.scroll(c, w), 2);
 function pduelPolly(st) {
   const s = st.polly, [x, y, f = 1] = pduelPerch(st), talk = s.t < 1.5 && s.say; ctx.save(); ctx.translate(x, y); ctx.scale(1.25 * f, 1.25); SeaPen.polly(0, -14, st.t, !!talk); ctx.restore(); if (!talk) return;
-  const k = Math.min(1, s.t * 9, (1.5 - s.t) * 6); ctx.save(); ctx.font = '700 21px Almendra, serif'; const w = Math.ceil((ctx.measureText(s.say).width + 34) / 12) * 12, V = Cam.view(), X = clamp(x + 34 + w / 2, V.x + w / 2 + 8, V.x + V.w - w / 2 - 8), Y = Math.max(y - 52, V.y + 74); ctx.translate(X, Y); ctx.scale(k, k); ctx.fillStyle = '#eadbb4'; ctx.strokeStyle = PDART.INK; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-w / 2 + 14, 15); ctx.lineTo(-w / 2 - 6, 30); ctx.lineTo(-w / 2 + 32, 17); ctx.fill(); ctx.stroke(); blitSprite(pduelSp('scroll' + w, w + 16, 56, w / 2 + 8, 28, c => PDART.scroll(c, w), 2), 0, 0); ctx.fillStyle = '#3a241c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.say, 0, 1); ctx.restore();
+  const k = Math.min(1, s.t * 9, (1.5 - s.t) * 6); ctx.save(); ctx.font = '700 21px Almendra, serif'; const w = Math.ceil((ctx.measureText(s.say).width + 34) / 12) * 12, V = Cam.view(), X = clamp(x + 34 + w / 2, V.x + w / 2 + 8, V.x + V.w - w / 2 - 8), Y = Math.max(y - 52, V.y + 74); ctx.translate(X, Y); ctx.scale(k, k); ctx.fillStyle = '#eadbb4'; ctx.strokeStyle = PDART.INK; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(-w / 2 + 14, 15); ctx.lineTo(-w / 2 - 6, 30); ctx.lineTo(-w / 2 + 32, 17); ctx.fill(); ctx.stroke(); blitSprite(pduelScroll(w), 0, 0); ctx.fillStyle = '#3a241c'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.say, 0, 1); ctx.restore();
 }
 const pduelShark = o => SeaPen.sp('dshark' + (o ? 1 : 0), 210, 130, 105, 62, c => SeaPen.shark(c, o), 1.7);
 function pduelSharks(st, V, front) {
@@ -306,7 +308,7 @@ function pduelTop(st) { // the sea in front, sharks, rain
 function pduelHud(st) {
   const m = G.match; if (!st.q || !m) return; const live = m.phase === 'live', P = st.P;
   if (live) st.q.forEach((q, k) => { // hands left to hang on with, golden cutlasses
-    const X = k ? W - 24 : 24, d = k ? -1 : 1, n = q.saves; ctx.fillStyle = 'rgba(24,22,22,0.62)'; rr(k ? X - (st.gold ? 116 : 72) : X - 8, H - 48, st.gold ? 124 : 80, 36, 8); ctx.fill(); for (let i = 0; i < 2; i++) { ctx.globalAlpha = i < n ? 1 : 0.22; pduelPut(pduelSp('grip' + k, 34, 34, 17, 18, c => PDART.grip(c, k ? '#6b94b8' : '#d9743f'), 2), X + d * (16 + i * 30), H - 29, 1, 0, d); ctx.globalAlpha = 1; } if (st.gold) pduelPut(pduelSp('sw' + k + 'g', 72, 30, 22, 15, c => PDART.sword(c, k ? '#5b86ad' : '#c96a3a', 1), 2.6), X + d * 78, H - 27, 0.8 + 0.05 * Math.sin(G.clock * 8), 0, d);
+    const X = k ? W - 24 : 24, d = k ? -1 : 1, n = q.saves; ctx.fillStyle = 'rgba(24,22,22,0.62)'; rr(k ? X - (st.gold ? 116 : 72) : X - 8, H - 48, st.gold ? 124 : 80, 36, 8); ctx.fill(); for (let i = 0; i < 2; i++) { ctx.globalAlpha = i < n ? 1 : 0.22; pduelPut(pduelGrip(k), X + d * (16 + i * 30), H - 29, 1, 0, d); ctx.globalAlpha = 1; } if (st.gold) pduelPut(pduelSp('sw' + k + 'g', 72, 30, 22, 15, c => PDART.sword(c, k ? '#5b86ad' : '#c96a3a', 1), 2.6), X + d * 78, H - 27, 0.8 + 0.05 * Math.sin(G.clock * 8), 0, d);
   });
   if (live && !G.demo) st.q.forEach((q, k) => {
     const o = st.q[1 - k], at = [q.x, q.y - 76], n = st.stat, near = Math.abs(o.u - q.u) < 130; if (st.lock) return HUD.prompt(k, 'act', 'Tap tap tap!', { at }); if (q.s === 'hang') return HUD.prompt(k, 'hop', 'Climb!', { at: [q.x, q.y - 100] }); if (q.s !== 'stand' || q.stun > 0) return;
@@ -319,4 +321,17 @@ function pduelHud(st) {
 function pduelShow(st, cam, t, scene, over) {
   const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
   try { pduelBack(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); pduelDraw(st); pduelTop(st); if (over) over(); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
+}
+
+// the rounds to come, for the painters in the background (SeaPen.later)
+function pduelLater() {
+  const st0 = G.mst; if (!st0.P) return; SeaPen.later((show, soon) => {
+    // a round as it is fought: at(place, how much is left to stand on, what else is going on there)
+    const at = (key, E, o = {}, P = {}) => { const st = Object.assign({}, st0, { P: Object.assign(pduelPlace(key), P), q: [0, 1].map(k => pduelNew(k, 2)), n: PDUEL_ORDER.indexOf(key) + 1, sea: PDUEL_PLACES[key].sea, look0: null, demo: (n, f) => SeaPen.scene(n, f), intro: 9, lost: -1, lock: null, wet: null, fly: [] }, o); if (E) st.P.E = E; for (const q of st.q) [q.x, q.y] = pduelPos(st, q.u, 0); show(st, () => pduelCam(st, 0, true)); };
+    // what the two of them do from the first bell on
+    soon(() => { for (const gold of [false, true]) { const st = Object.assign({}, st0, { gold, lock: null }); for (const k of [0, 1]) for (const s of gold ? ['wind'] : ['wind', 'charge']) pduelHero(st, Object.assign(pduelNew(k, 1), { sw: { s, t: 0.1, w: 0.3, h: 'hi', kind: 'cut' } })); } for (const k of [0, 1]) { pduelGrip(k); pduelShark(k); } SeaPen.polly(0, 0, 0.1, true); SeaPen.flash(0, 0, 40); SeaPen.lumps(SeaPen.SMOKE); });
+    soon(() => { for (let w = 72; w <= 204; w += 12) pduelScroll(w); }); for (const E of [254, 208, 162, 130]) at('plank', E);
+    at('deck', 0, {}, { balls: [{ d: 1, h: 'lo', t: 0.5, wait: 1, u: -440, v: 800, y: 17 }, { d: -1, h: 'hi', t: 2, wait: 1, u: 100, v: -800, y: 68 }] }); soon(() => { for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); SeaPen.lumps(SeaPen.spray(rshipWater('pdGold')), SeaPen.spray(SeaPen.SMOKE), 'rgba(224,210,184,0.9)', '#cbb48a'); });
+    at('swing'); at('kegs', 0, { lid: 0.3 }, { kegs: [{ u: 0, h: 20, a: 0, f: 3 }] }); soon(() => SeaPen.lumps(SeaPen.SOOT, SeaPen.FIRE, SeaPen.spray(SeaPen.SOOT))); at('mast'); for (const E of [264, 228, 192, 156]) at('mast', E); soon(() => { for (const n of ['pdDusk', 'pdFire', 'pdStorm']) SeaPen.lumps(rshipWater(n), SeaPen.spray(rshipWater(n))); });
+  });
 }

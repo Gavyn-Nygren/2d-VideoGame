@@ -262,6 +262,8 @@ const GZART = {
   // one leg, tucked back, the foot closed round what it holds. 0, 0 = the hip
   qleg(c) { const K = this.Q; QB.limb(c, [-6, -12, 0, 10, 2, 32], 15, 8, K.leg, 3, { gnarl: 0.2 }); const F = Quill.path(g => { g.moveTo(-3, 28); g.lineTo(7, 28); g.lineTo(18, 40); g.lineTo(11, 43); g.lineTo(5, 41); g.lineTo(-1, 45); g.lineTo(-6, 41); g.lineTo(-14, 42); g.closePath(); }); Quill.form(c, F, K.leg, { w: 1.7, seed: 4, shade: 0.4 }); Quill.lines(c, [[1, 31, 14, 40], [1, 31, 2, 43], [0, 31, -10, 41]], 1.1, rgbaOf(K.ink, 0.7), {}); Quill.lines(c, [[18, 40, 21, 44], [-1, 45, 0, 49], [-14, 42, -17, 46]], 2.2, K.ink, { a: 0, b: 0.8 }); },
 };
+const gzipChestSp = open => gzipSp(open ? 'chesto' : 'chestc', 120, 110, 60, 94, c => SeaPen.chest(c, 0, 0, 84, open), 1.6);
+const gzipSootSp = () => gzipSp('soot', 40, 44, 20, 38, c => { const L = []; for (const [x0, y0, r, i] of [[-7, -26, 6, 1], [8, -19, 5, 2], [-4, -11, 4.6, 3], [5, -32, 4.4, 4]]) for (let j = -3; j < 4; j++) { const h = Math.sqrt(1 - j * j / 12) * r; L.push([x0 + j * r * 0.3 - h * 0.5, y0 + h * 0.8, x0 + j * r * 0.3 + h * 0.5, y0 - h * 0.8]); void i; } Quill.lines(c, L, 1.7, 'rgba(34,28,28,0.85)', {}); }, 1.8); // (soot on a face)
 const gzipThing = k => gzipSp('o' + k, 116, 136, 54, 60, c => GZART[k](c), 1.6);
 
 /* ---------- the powder caves: their roof and their floor, 600 px at a time ---------- */
@@ -309,9 +311,10 @@ GZART.mid = (c, k, i) => {
   } finally { Quill.air = air; }
 };
 // how far things at x, y seem to be when they stand further off (par 0..1): their place on the screen in level px round the camera's middle
+const gzipMidSp = (k, i) => gzipSp('mid' + k + i, 640, 900, 320, k === 'fleet' ? 180 : 270, c => GZART.mid(c, k, i), 0.9);
 function gzipMid(st, k, a, par) {
   const V = Cam.view(), cx = V.x + V.w / 2, cy = V.y + V.h / 2, step = k === 'fleet' ? 900 : k === 'ride' ? 1050 : k === 'caves' ? 620 : k === 'wreck' ? 900 : 760, z = Cam.z, [x0, x1] = { cliffs: [-400, 9500], fleet: [10100, 17000], bridges: [17900, 23700], ride: [30400, 36300], wreck: [37300, 42700], caves: [24100, 29100] }[k] || [0, 0]; if (!x1) return;
-  ctx.save(); ctx.globalAlpha *= a; for (let i = Math.max(0, Math.floor((cx - 520 / par / z * 1.4 - x0) / step)); ; i++) { const h = hash(i, k.length + 3), X = x0 + i * step + h % 240, sx = 480 + (X - cx) * par * z; if (X > x1 || sx > 1240) break; if (sx < -280) continue; const Y = k === 'fleet' ? GZIP.SEA - 30 - 330 : k === 'wreck' ? gzipSeaY(X) - 560 : gzipWay(X) + 110 + h % 220 + (k === 'ride' ? 90 : k === 'caves' ? 60 : 0), sy = 270 + (Y - cy) * par * z + (k === 'fleet' ? 26 : 0); gzipPut(gzipSp('mid' + k + i % 5, 640, 900, 320, k === 'fleet' ? 180 : 270, c => GZART.mid(c, k, i % 5), 0.9), sx, sy, par * z * 1.14); } ctx.restore();
+  ctx.save(); ctx.globalAlpha *= a; for (let i = Math.max(0, Math.floor((cx - 520 / par / z * 1.4 - x0) / step)); ; i++) { const h = hash(i, k.length + 3), X = x0 + i * step + h % 240, sx = 480 + (X - cx) * par * z; if (X > x1 || sx > 1240) break; if (sx < -280) continue; const Y = k === 'fleet' ? GZIP.SEA - 30 - 330 : k === 'wreck' ? gzipSeaY(X) - 560 : gzipWay(X) + 110 + h % 220 + (k === 'ride' ? 90 : k === 'caves' ? 60 : 0), sy = 270 + (Y - cy) * par * z + (k === 'fleet' ? 26 : 0); gzipPut(gzipMidSp(k, i % 5), sx, sy, par * z * 1.14); } ctx.restore();
 }
 // rows of waves between the horizon and the ships; sea: how deep in the level the water lies
 function gzipSea(st, k, a) {
@@ -411,7 +414,7 @@ function gzipGuy(st, q, t) {
   const o = Object.assign({}, p, D, { x: -11, y: -26, vx: run ? q.vx : 0, vy: air ? q.vy : 0, grounded: !air, tileGround: !air, face: q.face, mood, pose, hands, rot: 0, sx, sy });
   if (s === 'run' && on) { ctx.fillStyle = 'rgba(30,18,22,0.28)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 19, 4, 0, 0, 6.3); ctx.fill(); }
   ctx.save(); if (piv) { ctx.translate(x, y - (s === 'swing' || s === 'bird' ? 34 : 44)); ctx.rotate(rot); ctx.translate(0, 45); } else { ctx.translate(x, y); if (rot) { ctx.translate(0, -18); ctx.rotate(rot); ctx.translate(0, 18); } } drawPlayer(o);
-  if (q.sock > 0) { ctx.save(); ctx.translate(-6, -52); ctx.rotate(0.24); ctx.scale(0.8, 0.8); blitSprite(gzipThing('fish'), 0, 0); ctx.restore(); } if (q.soot > 0) { ctx.globalAlpha = Math.min(0.8, q.soot * 0.5); blitSprite(gzipSp('soot', 40, 44, 20, 38, c => { const L = []; for (const [x0, y0, r, i] of [[-7, -26, 6, 1], [8, -19, 5, 2], [-4, -11, 4.6, 3], [5, -32, 4.4, 4]]) for (let j = -3; j < 4; j++) { const h = Math.sqrt(1 - j * j / 12) * r; L.push([x0 + j * r * 0.3 - h * 0.5, y0 + h * 0.8, x0 + j * r * 0.3 + h * 0.5, y0 - h * 0.8]); void i; } Quill.lines(c, L, 1.7, 'rgba(34,28,28,0.85)', {}); }, 1.8), 0, 0); ctx.globalAlpha = 1; }
+  if (q.sock > 0) { ctx.save(); ctx.translate(-6, -52); ctx.rotate(0.24); ctx.scale(0.8, 0.8); blitSprite(gzipThing('fish'), 0, 0); ctx.restore(); } if (q.soot > 0) { ctx.globalAlpha = Math.min(0.8, q.soot * 0.5); blitSprite(gzipSootSp(), 0, 0); ctx.globalAlpha = 1; }
   if (s === 'rope') gzipHookAt(0, -52, Math.PI, 1.25); ctx.restore();
   if ((s === 'run' || s === 'air') && q.sw <= 0) { ctx.save(); ctx.translate(x - q.face * 14, y - 16); ctx.rotate(q.face * -0.5); gzipHookAt(0, -10, 0, 0.9); ctx.restore(); }
   if (q.soot > 1) for (let i = 0; i < 3; i++) { const u = (t * 1.3 + i / 3) % 1; SeaPen.puff(x - 6 + i * 5, y - 40 - u * 34, 12, u, i + q.k * 3, SeaPen.SOOT, 0.7); } if (q.sock > 0) gzipStink(x - 14, y - 44, t, 3);
@@ -478,7 +481,7 @@ function gzipDraw2(st) {
   for (const q of st.q) if (q.s === 'bird') gzipLines(st, q, t); // (tied to her ankles: behind the wing and the chest)
   const n = st.qn, c = st.chest, back = n.s === 'sulk'; if (n.s !== 'come' || n.t > 1.05) if (!back && see(n.x, 420)) gzipSquawk(n, t, 1.06, { fast: n.s === 'ride' && st.ride && st.ride.heave }); if (back && st.done > 0.5) { const s = st.C.S.find(s => s.art === 'home'); gzipSquawk({ x: 42400, y: s.y0 - 76 + Math.sin(t * 5) * 2, a: 0, open: 0, sad: 1 }, t, 0.95, { sit: 1, flip: 1 }); }
   if (st.done && c.open) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(softPuff('#f3cf7c'), 41925, 1170, 360, 360); ctx.restore(); }
-  if (c.s !== 'deck' && c.s !== 'gone') { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a || 0); blitSprite(gzipSp(c.open ? 'chesto' : 'chestc', 120, 110, 60, 94, k => SeaPen.chest(k, 0, 0, 84, c.open ? 1 : 0), 1.6), 0, 0); ctx.restore(); }
+  if (c.s !== 'deck' && c.s !== 'gone') { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a || 0); blitSprite(gzipChestSp(c.open ? 1 : 0), 0, 0); ctx.restore(); }
   for (const q of st.q) if (q.s !== 'bird') gzipLines(st, q, t); for (const q of [...st.q].reverse()) gzipGuy(st, q, t); gzipBridges(st, V, t, 1);
 }
 function gzipTop(st) {
@@ -506,4 +509,14 @@ function gzipShow(st, cam, t, scene) {
   const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); st.cam = Object.assign(st.cam || {}, { cx: cam.x, cy: cam.y }); G.clock = t; st.t = t; st.demo = scene;
   try { gzipBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); gzipDraw2(st); gzipTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
 }
-Object.assign(MODES.grapple, { backdrop() { if (artPlain()) return false; return gzipBackdrop(G.mst); }, draw() { gzipDraw2(G.mst); }, drawTop() { gzipTop(G.mst); } });
+// what the chase brings later, for the painters in the background (SeaPen.later)
+function gzipLater() {
+  SeaPen.later((show, soon) => {
+    const at = (x, k) => { const st = gzipFresh(x); show(st, () => { gzipCam(st, 0, true); Object.assign(st.cam, { cx: x, x0: x - 600, x1: x + 600 }); Cam.x = x - W / 2 / Cam.z; Cam.y = gzipWay(x) - 90 - H / 2 / Cam.z; }); if (k) soon(() => { for (let i = 0; i < 5; i++) gzipMidSp(k, i); }); }, dust = (...L) => soon(() => SeaPen.lumps(...L));
+    // the Queen, through a whole beat of her wings, and sulking at the end
+    at(0, 'cliffs'); soon(() => { for (let i = 0; i < 12; i++) gzipSquawk({ x: 0, y: 0, a: 0, open: 1, chest: true }, i / 12 * 0.873, 1); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); SeaPen.flash(0, 0, 40); }); dust(SeaPen.SMOKE, '#fff6e0');
+    at(9700); at(13000, 'fleet'); soon(() => rshipDolphin()); at(17700); at(20500, 'bridges'); at(23000); at(26500, 'caves'); dust(SeaPen.FIRE, SeaPen.SOOT, SeaPen.spray(SeaPen.SOOT)); at(29300); at(31000); at(33000, 'ride'); at(36800); at(39500, 'wreck'); dust('#e6d6ba'); at(42200);
+    soon(() => { for (const k of [0, 1]) gzipChestSp(k); gzipThing('yard'); gzipThing('fish'); gzipThing('batUp'); gzipSootSp(); gzipSquawk({ x: 0, y: 0, a: 0, open: 0, sad: 1 }, 0, 1, { sit: 1 }); });
+  });
+}
+Object.assign(MODES.grapple, { backdrop() { if (artPlain()) return false; return gzipBackdrop(G.mst); }, draw() { gzipDraw2(G.mst); }, drawTop() { gzipTop(G.mst); gzipLater(); } });

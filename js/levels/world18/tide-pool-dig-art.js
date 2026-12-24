@@ -19,6 +19,7 @@ const TPART = {
     const L = [], H1 = []; for (const [y, a, s] of [[13, 2.2, 0.4], [41, 1.6, 2.2], [68, 2.6, 4]]) { const f = x => y + Math.sin(x / 90 * 6.283 + s) * a + Math.sin(x / 90 * 12.566 + s * 2) * a * 0.4; for (let x = -4; x < 90; x += 31) if (R() < 0.8) { const q = [], h = []; for (let i = 0; i <= 5; i++) { q.push(x + i * 5, f(x + i * 5)); h.push(x + i * 5, f(x + i * 5) + 1.6); } L.push(q); H1.push(h); } }
     const P = []; for (let i = 0; i < 170; i++) P.push([R(0, 90), R(0, 90), R(0.35, 1), R() < 0.55 ? 'd' : 'l']); all((X, Y) => { Quill.lines(c, L.map(q => q.map((v, i) => v + (i & 1 ? Y : X))), 0.9, rgbaOf(S.deep, 0.42), { smooth: true, wob: 0 }); Quill.lines(c, H1.map(q => q.map((v, i) => v + (i & 1 ? Y : X))), 1.1, rgbaOf('#fff3d2', 0.5), { smooth: true, wob: 0 }); for (const k of ['d', 'l']) { c.fillStyle = k === 'd' ? rgbaOf(S.deep, 0.5) : 'rgba(255,246,220,0.75)'; c.beginPath(); for (const [x, y, r, g] of P) if (g === k) { c.moveTo(X + x + r, Y + y); c.arc(X + x, Y + y, r, 0, 6.3); } c.fill(); } for (const [x, y, r] of [[22, 28, 3], [66, 53, 3.8], [40, 80, 2.4], [81, 20, 2]]) { const Q = SeaPen.blob([X + x - r, Y + y, X + x - r * 0.4, Y + y - r * 0.7, X + x + r * 0.7, Y + y - r * 0.5, X + x + r, Y + y + r * 0.2, X + x, Y + y + r * 0.6]); Quill.fill(c, Q, '#a3907a'); c.fillStyle = 'rgba(255,240,210,0.5)'; c.beginPath(); c.ellipse(X + x + r * 0.2, Y + y - r * 0.25, r * 0.5, r * 0.2, 0, 0, 6.3); c.fill(); Quill.ink(c, Q, 0.7, S.ink, { wob: 0 }); } SeaPen.shell(c, X + 57, Y + 32, 4, '#e0c0a4', 3); });
   },
+  sandSp(m, a, b) { return this.sp('sand' + m + a + b, 38, 38, 4, 4, this.cell(m, a, b)); }, boardSp(i, broken) { return this.sp('board' + i + (broken ? 'c' : ''), 38, 44, 4, 4, this.board(i, broken)); },
   // one cell of it. m: which sides are open (1 up, 2 right, 4 down, 8 left); (a, b): where in the picture it lies
   cell(m, a, b) { return c => {
     const S = this.SAND, U = m & 1, Rr = m & 2, D = m & 4, L = m & 8, r = 9, n = (k, v) => Quill.n1(k, v * 0.17), top = x => (U ? 0.6 + n(a + 3, x) * 0.9 * Math.sin(clamp(x / 30, 0, 1) * 3.14) : -1.2), bot = x => (D ? 29 - Math.abs(n(a + 9, x * 2.2)) * 3.4 * Math.sin(clamp(x / 30, 0, 1) * 3.14) : 31.2), lf = y => (L ? 1 + n(b + 5, y) * 1.4 * Math.sin(clamp(y / 30, 0, 1) * 3.14) : -1.2), rt = y => (Rr ? 29 + n(b + 7, y) * 1.4 * Math.sin(clamp(y / 30, 0, 1) * 3.14) : 31.2);
@@ -312,7 +313,7 @@ Object.assign(MODES.tidedig, {
     const x0 = Math.max(0, Math.floor(V.x / T) - 1), x1 = Math.min(L.cols - 1, Math.ceil((V.x + V.w) / T)), y0 = Math.max(0, Math.floor(V.y / T)), y1 = Math.min(L.rows - 1, Math.ceil((V.y + V.h) / T) + 1), so = (x, y) => '#%W'.includes(tile(x, y)), spill = sp('spill', 36, 26, 7, 21, c => A.spill(c));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (g[y][x] === '%') {
       const key = x + ',' + y, B = TIDE.boards(x, y), was = st.drop[key], dy = was === undefined ? 0 : Math.min(0, (G.time - was) / 0.065 - 1) * T, m = (so(x, y - 1) ? 0 : 1) | (so(x + 1, y) ? 0 : 2) | (so(x, y + 1) || B ? 0 : 4) | (so(x - 1, y) ? 0 : 8), a = x % 3, b = y % 3; if (was !== undefined && !dy) delete st.drop[key];
-      blitSprite(sp('sand' + m + a + b, 38, 38, 4, 4, A.cell(m, a, b)), x * T, y * T + dy); if (B) blitSprite(sp('board' + x % 3 + (st.crack[key] ? 'c' : ''), 38, 44, 4, 4, A.board(x % 3, st.crack[key])), x * T, y * T);
+      blitSprite(A.sandSp(m, a, b), x * T, y * T + dy); if (B) blitSprite(A.boardSp(x % 3, st.crack[key]), x * T, y * T);
       if (!dy && tile(x, y + 1) === '#') { if (m & 2 && tile(x + 1, y + 1) === '#') put(spill, (x + 1) * T, (y + 1) * T); if (m & 8 && tile(x - 1, y + 1) === '#') put(spill, x * T, (y + 1) * T, 1, 0, -1); }
     }
     for (const c of st.clods) put(sp('clod', 34, 30, 17, 15, c2 => { const P = SeaPen.blob([-13, 2, -10, -9, 1, -12, 12, -7, 14, 3, 4, 11, -8, 10]); c2.save(); P.on(c2); c2.clip(); A.grain(c2, -40, -40); c2.restore(); Quill.shade(c2, P, A.SAND.ink, { a: 0.5 }); Quill.ink(c2, P, 1.4, A.SAND.ink, { seed: 3 }); }), c.x, c.y, 1, c.y * 0.02);
@@ -370,7 +371,21 @@ Object.assign(MODES.tidedig, {
     const F = st.flood, m = st.boat; if (F && st.at === 6 && F.leak > 0.02) { const h = F.leak * 17, K = SeaPen.P.kraken, q = []; for (let i = 0; i <= 14; i++) q.push(m.x + 9 + i * 9.43, m.y + 2 - h + Math.sin(t * 5 + i * 0.9) * 1.3); ctx.fillStyle = rgbaOf(K.mid, 0.72); ctx.beginPath(); ctx.moveTo(m.x + 9, m.y + 2); for (let i = 0; i < q.length; i += 2) ctx.lineTo(q[i], q[i + 1]); ctx.lineTo(m.x + 141, m.y + 2); ctx.fill(); Quill.lines(ctx, [q], 1.8, K.foam, { smooth: true, a: 0, b: 0, wob: 0 }); }
     // Polly, who has the map
     const at = st.at === 0 ? [12.35, 20 * T - 65] : st.at < 3 ? [38.25, 16 * T - 90] : st.at === 3 ? [87.75, 20 * T - 99] : st.at === 4 ? [95.06, 20 * T - 58] : st.done ? [202, 20 * T - 40] : null; if (at && Cam.see(at[0] * T, at[1], 80)) SeaPen.polly(at[0] * T, at[1], t, t % 5 < 1.2);
-    SeaPen.fx();
+    SeaPen.fx(); this.later();
+  },
+  // what the dig brings later, for the painters in the background (SeaPen.later)
+  later() {
+    const st0 = G.mst, A = TPART, gy = TIDE.gy; SeaPen.later((show, soon) => {
+      const at = (x, y, o) => show(Object.assign({}, st0, o), () => { Cam.x = x * T - W / 2 / Cam.z; Cam.y = y * T - H / 2 / Cam.z; }), king = (o, more = {}) => at(172, 16, Object.assign({ k: Object.assign({}, st0.k, { x: 172 * T, y: gy, s: 'walk', sink: 0, t: 0.4 }, o) }, more));
+      soon(() => { SeaPen.polly(0, 0, 0.1, true); SeaPen.lumps('rgba(218,205,188,0.75)', SeaPen.SMOKE, 'rgba(226,200,150,0.8)', SeaPen.P.day, SeaPen.spray(SeaPen.P.day)); });
+      at(16, 18, { bucket: 1, clods: [{ x: 16 * T, y: gy }], blobs: [{ x: 16 * T, y: gy, vx: 9, vy: 1 }], chest: { x: 16 * T, y: gy, open: false } }); king({ s: 'steal' });
+      soon(() => { for (let m = 0; m < 16; m++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) A.sandSp(m, a, b); for (let i = 0; i < 3; i++) A.boardSp(i, true); });
+      soon(() => { const w = Object.assign({}, Quill.WATER.water, G.level.def.theme.water), K = { deep: w.deep, mid: w.mid, lite: w.top, foam: w.foam, line: w.line }; QWater.dark(K); for (let i = 0; i < 4; i++) QWater.bed(i, K); });
+      at(80, 16, { at: 3, wave: { t: 0, x: 80 * T, foam: 0 } }); at(97, 16, { at: 3, leaks: st0.leaks.map(q => Object.assign({}, q, { fix: 3 })) });
+      soon(() => { QWater.sheet(80, QWater.FALL); QWater.veil(80, QWater.FALL); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); SeaPen.flash(0, 0, 40); }); for (const x of [106, 120]) at(x, 34, { at: 6, cave: Object.assign({}, st0.cave, { y: 0 }) });
+      soon(() => { QWater.sheet(80, A.EVE); SeaPen.lumps(A.EVE, SeaPen.spray(A.EVE), SeaPen.spray(SeaPen.P.gold)); }); at(137, 8, { at: 6 }); at(150, 14, { at: 6 });
+      for (const s of ['raise', 'stuck', 'sleep']) king({ s, side: 1, tx: 176 * T, up: [0, s === 'stuck' ? -1 : 1] }); king({ s: 'daze', dig: 0.6, ds: 1, tilt: 1 }); king({ s: 'burrow', sink: 1 }); king({ s: 'daze' }, { done: 1, chest: { x: 172 * T, y: gy, open: true } }); at(TIDE.gate, 14, { gateU: 0.5 });
+    });
   },
   lightUp(st) { const cx = Cam.x + W / Cam.z / 2, cy = Cam.y + H / Cam.z / 2; SeaPen.light(st, TP_LIGHT[cx < 93 * T && st.at < 6 ? 'day' : cx > 143 * T || st.at >= 7 ? 'eve' : cy < 30 * T && cx < 111 * T ? 'hold' : 'cave']); },
 });

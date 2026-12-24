@@ -22,6 +22,17 @@ const SeaPen = {
     dusk: { foam: '#f3d8bb', lite: '#c99c86', mid: '#866f7c', deep: '#4c4c66', dark: '#292c46', line: '#1d1c30' },
     night: { foam: '#c9d4d2', lite: '#7d95a2', mid: '#475f78', deep: '#273a55', dark: '#141f37', line: '#0c1424' },
   },
+  // What a level shows only later (the next sky, the kraken, a hole in the deck) the painters in the background can't find by
+  // looking through the level as it begins; the page would have to stop and paint it in the middle of play. So a level's
+  // drawTop hands those moments in: fn(show, soon). show(st, cam) looks once at the level as st has it, after cam() has set the
+  // camera; soon(f) just runs f, which asks for pictures. Only a painter does any of this. Test: tools/w18/ahead.js
+  later(fn) {
+    if (!Quill.scouting || !Painters.on || this._told === G.level) return; this._told = G.level; const M = G.lmode, st = G.mst, was = { x: Cam.x, y: Cam.y, z: Cam.z };
+    const soon = f => { ctx.save(); try { f(); } catch (e) { console.warn('painter: a later moment: ' + e.message); } ctx.restore(); };
+    soon(() => fn((s, cam) => { G.mst = s; soon(cam); for (const k of ['backdrop', 'back', 'draw', 'drawTop']) if (M[k]) soon(() => M[k]()); }, soon)); G.mst = st; Object.assign(Cam, was);
+  },
+  // all six lumps of foam, dust or smoke in each of these colours
+  lumps(...list) { for (const K of list) for (let i = 0; i < 6; i++) QWater.lump(i, typeof K === 'string' ? this.dye(K) : K); },
   // a picture painted once with the pen; colours are taken as given
   sp(key, w, h, ox, oy, fn, k = 1.4) { return artSprite('sea' + key, w, h, ox, oy, c => { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } }, k); },
   put(sp, x, y, k = 1, a = 0, kx = 1) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (k !== 1 || kx !== 1) ctx.scale(k * kx, k); blitSprite(sp, 0, 0); ctx.restore(); },
