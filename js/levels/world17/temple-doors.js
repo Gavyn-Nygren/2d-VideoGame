@@ -148,8 +148,9 @@ MODES.temple = {
   wellStep(st, dt) {
     const ps = G.players, L = G.level, W2 = st.well, feet = p => p.y + p.h, inn = p => p.x > 146 * T && p.x < 153 * T;
     if (st.trap === 'set') { if (ps.every(p => p.alive && p.grounded && p.x > 147 * T && p.x + p.w <= 153 * T + 1 && p.y < 25 * T)) { st.trap = 'grab'; st.trapT = 0; Sfx.play('tdStone'); } return; }
-    if (st.trap === 'grab') { st.trapT += dt; if (st.trapT > 0.25 && st.trapT < 1) { fxShake(0.12); if (Math.random() < dt * 30) FX.dust((147 + Math.random() * 6) * T, TD.gy, 0, 2); } if (st.trapT > 0.95) { st.trap = 'fall'; st.trapT = 0; this.floor(st, 1); for (let i = 0; i < 6; i++) FX.shards((147.5 + i) * T, TD.gy + 14, 5, ['#a59c6c', '#d8cf9c', '#5d5a42'], 240); Sfx.play('tdThud'); fxShake(0.4); FX.word('Whoops!', 150 * T, TD.gy - 40, '#ffd447', 26); ps.forEach(p => { p.vx = 0; p.stun = 0.2; }); } return; }
-    if (st.trap === 'fall') { st.trapT += dt; L.sw.I.keep = L.sw.K.keep = 0.3; ps.forEach((p, i) => { if (p.alive && feet(p) > 25 * T && feet(p) < 41 * T) { p.x += clamp((148.7 + i * 1.8) * T - p.x, -120 * dt, 120 * dt); p.vy = Math.min(p.vy, 760); } }); if (st.trapT > 0.4 && ps.every(p => p.alive && feet(p) > 40.4 * T && p.grounded)) { st.trap = 'climb'; st.trapT = 0; this.floor(st, 2); L.sw.I.keep = L.sw.K.keep = 0; st.well.y = 44 * T; st.best = 0; Cam.kick(0, 10); HUD.chapter('The Flooding Well', 'Hold the hatch, climb, then the other way round'); } return; }
+    if (st.trap === 'grab') { // the stones only give way under both: whoever runs back off them holds everything up
+      const both = ps.every(p => p.alive && p.x > 147 * T && p.x + p.w <= 153 * T + 1 && p.y < 25 * T); st.trapT = both ? st.trapT + dt : Math.min(st.trapT + dt, 0.2); if (st.trapT > 0.25 && st.trapT < 1) { fxShake(0.12); if (Math.random() < dt * 30) FX.dust((147 + Math.random() * 6) * T, TD.gy, 0, 2); } if (st.trapT > 0.95) { st.trap = 'fall'; st.trapT = 0; this.floor(st, 1); for (let i = 0; i < 6; i++) FX.shards((147.5 + i) * T, TD.gy + 14, 5, ['#a59c6c', '#d8cf9c', '#5d5a42'], 240); Sfx.play('tdThud'); fxShake(0.4); FX.word('Whoops!', 150 * T, TD.gy - 40, '#ffd447', 26); ps.forEach(p => { p.vx = 0; p.stun = 0.2; }); } return; }
+    if (st.trap === 'fall') { st.trapT += dt; L.sw.I.keep = L.sw.K.keep = 0.3; ps.forEach((p, i) => { if (p.alive && feet(p) <= 25 * T) { p.vx = 0; p.stun = Math.max(p.stun, 0.1); p.x = clamp(p.x, 147 * T + 2, 153 * T - p.w - 2); } if (p.alive && feet(p) > 25 * T && feet(p) < 41 * T) { p.x += clamp((148.7 + i * 1.8) * T - p.x, -120 * dt, 120 * dt); p.vy = Math.min(p.vy, 760); } }); if (st.trapT > 0.4 && ps.every(p => p.alive && feet(p) > 40.4 * T && p.grounded)) { st.trap = 'climb'; st.trapT = 0; this.floor(st, 2); L.sw.I.keep = L.sw.K.keep = 0; st.well.y = 44 * T; st.best = 0; Cam.kick(0, 10); HUD.chapter('The Flooding Well', 'Hold the hatch, climb, then the other way round'); } return; }
     if (st.trap === 'climb') {
       st.trapT += dt; const low = Math.max(...ps.map(p => (p.alive ? feet(p) : 0))), all = r => ps.every(p => p.alive && p.grounded && feet(p) <= r * T + 2); if (st.best < 1 && all(36)) st.best = 1; if (st.best < 2 && all(30)) st.best = 2;
       const gap = W2.y - low, v = st.trapT < 1.2 ? 26 : clamp(13 + gap * 0.075, 12, 38); W2.y = Math.max(24 * T + 24, W2.y - v * dt); W2.h = 42 * T - W2.y; if (Math.random() < dt * 8) FX.bubbles((145.5 + Math.random() * 9) * T, W2.y + 20, 1); st.gurT = (st.gurT || 0) - dt; if (st.gurT <= 0) { st.gurT = 1.6; Sfx.play('tdSlither'); }
@@ -279,7 +280,7 @@ MODES.temple = {
     // floors that move
     for (const m of st.slab) { const sh = m.t > 0 && m.t < 0.5 && !st.held ? Math.sin(G.clock * 60) * 1.6 : 0; JK.put(pic('post', 64, 250, 32, 6, c => JK.column(c, 0, 0, 240, 38, '#7f8a6e', 11, { moss: 1.3, band: 1 })), m.x + 45 + sh, m.y + 18); if (st.froz < 0.99) JK.put(pic('slab', 96, 36, 3, 8, c => TDart.sinker(c)), m.x + sh, m.y); if (st.froz > 0.01) { ctx.globalAlpha = st.froz; JK.put(pic('slabL', 96, 36, 3, 8, c => TDart.sinker(c, 1)), m.x, m.y); ctx.globalAlpha = 1; Lumen.lamp(m.x + 45, m.y + 11, 80, '#a8ffd8', 0.4 * st.froz); } }
     const loose = (x, y, dy = 0) => { const k = x > 156 ? 1 : 0; JK.put(pic('loose' + k + x % 3, 38, 42, 4, 10, c => TDart.loose(c, x % 3, k)), x * T, y * T + dy); };
-    if (st.trap === 'set' || st.trap === 'grab') for (let x = TD.trap[0]; x <= TD.trap[1]; x++) loose(x, 24, st.trap === 'grab' ? Math.sin(G.clock * 70 + x) * 1.6 : 0);
+    if (st.trap === 'set' || st.trap === 'grab') for (let x = TD.trap[0]; x <= TD.trap[1]; x++) loose(x, 24, st.trap === 'grab' && st.trapT > 0.2 ? Math.sin(G.clock * 70 + x) * 1.6 : 0);
     // the bridge: two leaves that hang down the walls of the gap until somebody stands on the stone
     if (Cam.see(190 * T, ry, 300)) { const a = (1 - st.bridge) * 1.52, s = pic('leaf', 136, 28, 10, 6, TDart.leaf); JK.put(s, 186 * T, ry + 1, a); JK.put(s, 194 * T, ry + 1, -a, -1, 1); }
     this.drawWell(st); if (st.chase !== 'sleep') this.drawSnake(st);
@@ -370,7 +371,7 @@ MODES.temple = {
     const st = G.mst, L = G.level, ps = G.players; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.banana(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
     const near = (a, b) => ps.every(p => p.alive && p.x > a * T && p.x < b * T);
     if (!st.pawed) { if (L.sw.A.on) st.pawed = true; else if (near(24, 36)) HUD.point(29.5 * T, 23 * T, { text: 'Stand here' }); }
-    if (st.trap === 'set' && ps.some(p => p.x > 141 * T)) HUD.point(150 * T, 21.2 * T, { text: 'Both of you?' });
+    if ((st.trap === 'set' || st.trap === 'grab' && st.trapT <= 0.2) && ps.some(p => p.x > 141 * T)) HUD.point(150 * T, 21.2 * T, { text: 'Both of you?' });
     if (st.trap === 'disc' && !(st.disc.on[0] && st.disc.on[1])) HUD.point(150 * T, 23.4 * T, { text: 'Both on' });
     if (st.chase === 'rear') for (const pl of L.plates) if (pl.letter === 'g' && !pl.down) HUD.point((pl.x + 0.5) * T, 15 * T, {});
   },

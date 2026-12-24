@@ -20,7 +20,7 @@
   function goes(st, p, o, pl, dt, info) {
     if (info.partnerCpu) return p.id === 0;
     const on = q => q.alive && Math.abs(cpuCx(q) - (pl.x + 0.5) * T) < 34 && feet(q) > pl.y * T - 34, me = on(p), them = on(o); if (st.gk !== pl) { st.gk = pl; st.goes = false; }
-    if (cpuFor(st, 'both', me && them && Math.abs(o.vx) < 60, dt) > 2.2 && !st.goes) { st.goes = true; cpuSay(p, 'You hold it, I’ll go!', 2); }
+    if (cpuFor(st, 'both', me && them, dt) > (p.x > o.x ? 1.2 : 2.2) && !st.goes) { st.goes = true; cpuSay(p, 'You hold it, I’ll go!', 2); }
     if (cpuFor(st, 'they', them && !me, dt) > 0.15) st.goes = true; else if (cpuFor(st, 'none', !them, dt) > 1.2) st.goes = false; return st.goes;
   }
   // one holds on this side while the other goes through, then the same from the far side

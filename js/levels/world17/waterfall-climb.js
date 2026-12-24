@@ -115,11 +115,13 @@ function vfallTick(st, dt) {
         } else q.vx = q.vy = 0;
       }
     } else if (q.s === 'stand') {
-      const l = q.l; q.vx += clamp(dx * 214 - q.vx, -1700 * dt, 1700 * dt); const nx = q.x + q.vx * dt; if (!far(nx, q.y)) q.x = nx; else q.vx = 0; q.y = l.y - VFALL.foot; if (load && o.hang > 60 && dx) q.x -= q.vx * dt * 0.5;
+      const l = q.l; q.vx += clamp(dx * 214 - q.vx, -1700 * dt, 1700 * dt); let nx = q.x + q.vx * dt; if (st.blast) nx = clamp(nx, l.x0 + 14, l.x1 - 14); if (!far(nx, q.y)) q.x = nx; else q.vx = 0; q.y = l.y - VFALL.foot; if (load && o.hang > 60 && dx) q.x -= q.vx * dt * 0.5;
       if ((hop || up && q.at > 0.25) && !q.brace) { q.s = 'air'; q.vy = -580; q.l = null; q.at = 0; q.sq = 0.6; Sfx.play('vfallLeap', vfallP(q.k)); } else if (q.x < l.x0 - 4 || q.x > l.x1 + 4) { q.s = 'air'; q.l = null; q.vy = 0; q.at = 0; } else if (dn && hop) { q.s = 'air'; q.l = null; q.vy = 60; q.y += 6; }
     } else if (q.s === 'air' || q.s === 'glide') {
-      if (q.s === 'glide') { q.vx += clamp(dx * 280 - q.vx, -900 * dt, 900 * dt); q.vy += clamp((dn ? 250 : up ? 92 : 138) - q.vy, -900 * dt, 900 * dt); if (q.x < 330) q.vx = Math.max(q.vx, 60); if (q.x > 1170) q.vx = Math.min(q.vx, -60); }
+      if (q.s === 'glide') { q.vx += clamp(dx * 280 - q.vx, -900 * dt, 900 * dt); q.vy += clamp((dn ? 250 : up ? 92 : 138) - q.vy, -900 * dt, 900 * dt); }
       else { q.vx += clamp(dx * 268 - q.vx, -760 * dt, 760 * dt) * (q.stun > 0 ? 0.2 : 1); q.vy = Math.min(q.vy + VFALL.g * dt, 680); }
+      // on the summit the wind keeps everybody over the rock, also after a bounce off the toad
+      if (st.blast) { if (q.x < 330) q.vx = Math.max(q.vx, 60); if (q.x > 1170) q.vx = Math.min(q.vx, -60); }
       const y0 = q.y; q.x += q.vx * dt; q.y += q.vy * dt; const g = q.s === 'air' && q.at > 0.1 && q.stun <= 0 && vfallCatch(st, q); if (g) vfallGrip(st, q, g);
       else { if (q.vy > 0) for (const l of C.ledges) if (q.x > l.x0 - 6 && q.x < l.x1 + 6 && y0 + VFALL.foot <= l.y + 1 && q.y + VFALL.foot >= l.y) { q.y = l.y - VFALL.foot; q.s = 'stand'; q.l = l; q.no = null; q.at = 0; q.sq = clamp(q.vy / 600, 0.3, 1); q.vy = 0; if (l.camp === 5 && !st.land[q.k]) st.land[q.k] = 1; FX.dust(q.x, l.y, 0, 5, 'rgba(255,255,255,0.6)'); break; }
         if (q.s === 'air' && !st.blast && vfallOn(o)) { const d = Math.hypot(q.x - o.x, q.y - o.y); if (d > VFALL.L) { const v = Math.hypot(q.vx, q.vy); q.s = 'hang'; q.hang = VFALL.L; q.at = 0; Sfx.play('vfallYank'); if (o.brace) { st.saves++; FX.word('Got you!', o.x, o.y - 42, PCOL[o.k], 22); } else { if (v > 330 && o.s === 'grip') { o.y = Math.min(o.p.y1 - 9, o.y + 20); FX.leaves(o.x, o.y, 6); } o.sq = 1; } } }
@@ -152,7 +154,7 @@ function vfallTick(st, dt) {
 }
 function vfallThrow(q, x, y, T1, how, then) { Object.assign(q, { s: 'fly', p: null, l: null, f: { x0: q.x, y0: q.y, x1: x, y1: y, t: 0, T: T1, how, then }, vx: 0, vy: 0, stun: 0, brace: false }); }
 function vfallFly(st, q, dt) {
-  const f = q.f; f.t += dt; const u = clamp(f.t / f.T, 0, 1);
+  const f = q.f; if (f.how === 'none') return; f.t += dt; const u = clamp(f.t / f.T, 0, 1);
   if (f.how === 'gulp') { q.x = st.toad.x + (q.k ? 16 : -16); q.y = st.toad.y - 60; if (u >= 1) f.then(); return; }
   const e = f.how === 'carry' ? u * u * (3 - 2 * u) : u, x = f.x0 + (f.x1 - f.x0) * e, y = f.y0 + (f.y1 - f.y0) * e - Math.sin(u * 3.14) * (f.how === 'carry' ? 60 : 130); q.vx = (x - q.x) / dt; q.vy = (y - q.y) / dt; q.x = x; q.y = y;
   if (u >= 1) { q.vx = q.vy = 0; q.safe = 1.2; q.at = 0; q.no = null; const P = vfallCatch(st, q); if (P) vfallGrip(st, q, P); else { q.s = 'air'; } }
@@ -204,6 +206,8 @@ function vfallTop(st, dt) {
   // the toad comes up too, and lands first
   if (T1.s === 'fly') { T1.t += dt; const u = clamp((b - 0.05) / (T2 + 1.5), 0, 1), X1 = 560; T1.open = 1; if (u < 0.55) { const w = e(u / 0.55); T1.h = 6480 + (8030 - 6480) * w; T1.x += (x0 - T1.x) * dt * 5; } else { const w = (u - 0.55) / 0.45; T1.h = 8030 - (8030 - 7300) * w * w; T1.x += (X1 - T1.x) * dt * 3; } T1.y = vfallY(T1.h); T1.rot = u * 9.42; if (u >= 1) { T1.s = 'belly'; T1.t = 0; T1.x = X1; T1.rot = 0; T1.sq = 1; Sfx.play('vfallCrash'); Sfx.play('vfallBoing'); fxShake(0.4); FX.dust(X1, vfallY(7300), 0, 16, 'rgba(255,240,220,0.8)'); } }
   if (T1.s === 'belly') { T1.t += dt; T1.sq = Math.max(0, (T1.sq || 0) - dt * 2.4); const top1 = vfallY(7300) - 88; for (const q of Q) if ((q.s === 'air' || q.s === 'glide' || q.s === 'stand') && Math.abs(q.x - T1.x) < 92 && q.y + VFALL.foot > top1 && q.y < vfallY(7300) && (q.vy >= 0)) { q.s = 'air'; q.l = null; q.at = 0; q.vy = -900; q.y = top1 - VFALL.foot - 1; T1.sq = 1; Sfx.play('vfallBoing'); FX.ring(q.x, top1, 60, '#fff0a0', 5, 0.3); } else if (q.s === 'glide' && vfallH(q.y) < 7345) q.s = 'air'; }
+  // nobody is lost below the summit: a gust carries them back up
+  for (const q of Q) if (q.s === 'air' && vfallH(q.y) < 7180 && b > T2 + 0.5) { vfallThrow(q, clamp(q.x, 420, 1080), vfallY(7520), 0.9, 'carry'); FX.leaves(q.x, q.y, 8); Sfx.play('vfallLeap', vfallP(q.k)); }
   // the sun gong
   const g = st.gong; g.sw = Math.max(0, g.sw - dt); for (const q of Q) if (!g.hit[q.k] && q.s === 'air' && st.toad.s === 'belly' && Math.hypot(q.x - 800, q.y - vfallY(7300 + 250)) < 76) { g.hit[q.k] = 1; g.sw = 1.6; Sfx.play('vfallGong', g.hit[0] && g.hit[1] ? 1 : 0); fxShake(0.25); FX.hit(800, vfallY(7550), { k: 1.1 }); FX.ring(800, vfallY(7550), 150, PCOL[q.k], 10, 0.5); FX.word('GONNNG!', 800, vfallY(7660), PCOL[q.k], 30); q.vx = -q.vx * 0.4; if (g.hit[0] && g.hit[1]) { st.won = 0.001; Sfx.play('win'); } }
   if (st.won) { st.won += dt; if ((st.fw -= dt) < 0) { st.fw = 0.3; const x = 780 + (Math.random() - 0.5) * 760, y = vfallY(7560) - Math.random() * 190, c = ['#ffd447', '#ff8f6a', '#7fe0c8', '#ff9fd0'][Math.floor(Math.random() * 4)]; FX.ring(x, y, 80, c, 5, 0.5); FX.sparks(x, y, 20, c, null, 0, 320); FX.leaves(x, y, 6, ['#ff9fd0', '#ffd447', '#ffffff']); Sfx.play('pop'); } for (const q of Q) if (q.s === 'stand' || q.s === 'air') { q.x += (800 + (q.k ? 38 : -38) - q.x) * Math.min(1, dt * 5); q.face = q.k ? -1 : 1; } for (const q of Q) if (q.s === 'stand' && st.won > 0.9 && st.won < 2.6 && q.at > 0.12 + q.k * 0.1) { q.s = 'air'; q.vy = -430; q.at = 0; } if (st.won > 3.1 && !st.over) { st.over = 1; levelClear(); } }
