@@ -11,7 +11,10 @@
 
 const SK = {
   gy: 84 * T, cx: 32 * T, FH: 78, W: 240, mark: 90, cord: 58, mast: 372,
+  // the street the tower grows out of: [across, width, height, roof, how]
+  houses: [[-905, 168, 236, 'hip', { kind: 'render', wall: '#d2bd92', shutter: '#5b7a72' }], [-742, 150, 312, 'steps', { kind: 'brick', wall: '#9a5546', arch: 1, shop: '#4f7a72' }], [-588, 142, 246, 'mansard', { kind: 'render', wall: '#d8c7a4', shutter: '#6a6f5a', shop: '#a8503f' }], [-436, 148, 330, 'clock', { kind: 'brick', wall: '#a5614b', arch: 1 }], [-296, 122, 206, 'garden', { kind: 'stone', wall: '#c3aa7c', shop: '#5f7a4c' }], [236, 128, 222, 'flat', { kind: 'stone', wall: '#b8ab96', shop: '#b58a3e' }], [372, 138, 300, 'hip', { kind: 'brick', wall: '#9a5546', arch: 1 }], [516, 134, 240, 'dome', { kind: 'render', wall: '#cdb98f', shop: '#4f6f86' }], [672, 162, 326, 'steps', { kind: 'stone', wall: '#c3aa7c' }], [838, 152, 226, 'mansard', { kind: 'brick', wall: '#ab6c50', shop: '#5f7a4c' }]],
   hat: 262,                       // how long the cords of the hat shop are: it has to pass over Bertie's head
+  lamps: [-820, -590, -232, 292, 666],   // where they stand in the street
   up: -170,                       // how high over the roof he holds his face
   last: 21,                       // storeys when the star goes on
   apeAt: 14,                      // Bertie comes when this many are up
@@ -71,12 +74,12 @@ MODES.skytower = {
     this.next(st); this.dress(); Cam.lock({ x: 0, y: 14, w: 64 * T, h: 90 * T - 14 });
   },
   dress() {
-    const K = TownKit, P = (x, y, box, key, paint) => Props.add('back', SK.cx + x, SK.gy + y, box, 'sk' + key, c => DrawnKit.at(0.05, () => paint(Quill.raw(c)))());
+    const K = TownKit, P = (x, y, box, key, paint, l = 'back') => Props.add(l, SK.cx + x, SK.gy + y, box, 'sk' + key, c => DrawnKit.at(0.05, () => paint(Quill.raw(c)))());
     P(0, 0, [-1010, -8, 1010, 212], 'road', c => SKart.road(c, 2010));
-    // the street the tower grows out of: [across, width, height, roof, how]
-    [[-905, 168, 236, 'hip', { kind: 'render', wall: '#d2bd92', shutter: '#5b7a72' }], [-742, 150, 312, 'steps', { kind: 'brick', wall: '#9a5546', arch: 1, shop: '#4f7a72' }], [-588, 142, 246, 'mansard', { kind: 'render', wall: '#d8c7a4', shutter: '#6a6f5a', shop: '#a8503f' }], [-436, 148, 330, 'clock', { kind: 'brick', wall: '#a5614b', arch: 1 }], [-296, 122, 206, 'garden', { kind: 'stone', wall: '#c3aa7c', shop: '#5f7a4c' }], [236, 128, 222, 'flat', { kind: 'stone', wall: '#b8ab96', shop: '#b58a3e' }], [372, 138, 300, 'hip', { kind: 'brick', wall: '#9a5546', arch: 1 }], [516, 134, 240, 'dome', { kind: 'render', wall: '#cdb98f', shop: '#4f6f86' }], [672, 162, 326, 'steps', { kind: 'stone', wall: '#c3aa7c' }], [838, 152, 226, 'mansard', { kind: 'brick', wall: '#ab6c50', shop: '#5f7a4c' }]].forEach(([x, w, h, roof, o], i) => P(x, 0, [-w * 0.85, -h - w * 1.05, w * 0.7, 8], 'house' + i, c => K.building(c, 0, 0, w, h, Object.assign({ roof, lit: 0.05 }, o), i + 61)));
+    SK.houses.forEach(([x, w, h, roof, o], i) => P(x, 0, [-w * 0.85, -h - w * 1.05, w * 0.7, 8], 'house' + i, c => K.building(c, 0, 0, w, h, Object.assign({ roof, lit: 0.05 }, o), i + 61)));
+    SK.houses.forEach(([x, w, h, roof, o], i) => P(x, 0, [-w * 0.55, -h - 8, w * 0.55, 4], 'evening' + i, c => SKart.evening(c, w, h, Object.assign({ roof }, o), i + 61), 'evening'));
     for (const [x, s, kd] of [[-668, 96, 'ball'], [-515, 84, 'box'], [-366, 104, 'tiers'], [462, 92, 'cone'], [594, 100, 'box'], [754, 88, 'ball']]) P(x, 13, [-60, -118, 60, 10], 'tree' + s, c => K.topiary(c, 0, 0, s, { leaf: s % 3 ? '#66803f' : '#73893f' }, kd, s));
-    for (const x of [-820, -590, -232, 292, 666]) P(x, 18, [-26, -128, 26, 8], 'lamp', c => K.lamp(c, 0, 0, 112, '#f0d99c'));
+    for (const x of SK.lamps) P(x, 18, [-26, -128, 26, 8], 'lamp', c => K.lamp(c, 0, 0, 112, '#f0d99c'));
     P(SK.mast, 10, [-96, -76, 96, 14], 'foot', c => SKart.foot(c)); P(-160, 14, [-46, -46, 46, 10], 'bricks', c => K.brickStack(c, 0, 0, 38, '#a9604a', 4)); P(158, 14, [-60, -56, 60, 10], 'barrow', c => K.barrow(c, 0, 0, 50)); P(0, 2, [-190, -16, 190, 20], 'shade', c => QB.shadow(c, 0, 2, 150, 0.5));
   },
 
@@ -177,7 +180,7 @@ MODES.skytower = {
   timber(st) { const w = Math.sign(st.X[st.n - 1]); Sfx.play('skCreak'); Sfx.play('skCrumble'); fxShake(0.6); FX.word('TIMBER!', this.tx(st), this.ry(st) - 130, '#ffb3a0', 42); G.falls++; for (let i = 0; i < 2 && st.n > 2; i++) { const k = st.n - 1; st.debris.push({ id: st.ids[k], x: this.floorX(st, k), y: SK.gy - (k + 0.5) * 78, vx: w * (170 + i * 40), vy: -200 - i * 60, r: 0, vr: w * (1.3 + i * 0.5) }); st.X.pop(); st.ids.pop(); st.n--; } st.jv += w * 200; st.t = -0.9; },
   milestones(st) {
     const say = (a, b) => HUD.chapter(a, b), n = st.n, at = k => n >= k && !(st.said = st.said || {})[k] && (st.said[k] = true); if (n === 2 && at(2)) return;
-    if (at(5)) HUD.say('Trampolines! Hold jump to go higher', 2.6); else if (at(7)) { say('Windy Heights', 'Mind the gusts'); Lumen.look({ dayCol: '#fdfaff', rays: 0.36 }); } else if (at(10)) { say('Thunderhead', 'Keep away from the sparks'); Lumen.look({ day: 1, dayCol: '#e2e4f0', sunCol: '#cfd8ee', rays: 0.05, mist: 0.06, mistCol: '#8f96b4' }); } else if (at(13)) HUD.say('Hold jump to ride the wind', 2.4); else if (at(15)) { say('Among the Stars', 'Everything floats a little up here'); Lumen.look({ day: 0.96, dayCol: '#e6e8f6', sunCol: '#dfe4f4', sun: [770, 130], rays: 0.06, mist: 0, bloom: 0.34, shadowTint: '#1c2140' }); } else if (at(SK.last)) say('The Star', 'Put it on top');
+    if (at(5)) HUD.say('Trampolines! Hold jump to go higher', 2.6); else if (at(7)) { say('Windy Heights', 'Mind the gusts'); Lumen.look({ dayCol: '#fdfaff', rays: 0.36 }); } else if (at(10)) { say('Thunderhead', 'Keep away from the sparks'); Lumen.look({ day: 1.2, dayCol: '#f2f2f4', sunCol: '#cfd8ee', rays: 0.05, mist: 0.06, mistCol: '#8f96b4' }); } else if (at(13)) HUD.say('Hold jump to ride the wind', 2.4); else if (at(15)) { say('Among the Stars', 'Everything floats a little up here'); Lumen.look({ day: 1.16, dayCol: '#f0f1f6', sunCol: '#dfe4f4', sun: [770, 130], rays: 0.06, mist: 0, bloom: 0.34, shadowTint: '#1c2140' }); } else if (at(SK.last)) say('The Star', 'Put it on top');
   },
 
   // ---------- wind (floors 7 to 9)
@@ -255,7 +258,12 @@ MODES.skytower = {
   auto(i) { const [k, col] = [[3, '#9c5a3e'], [0, '#a5483a'], [2, '#4f7a72'], [1, '#5f6f86'], [0, '#b08d4a']][i]; return this.sprite('auto' + i, 236, 110, 118, 98, c => SKart.auto(c, k, col)); },
 
   backdrop() { const st = G.mst, V = Cam.view(); SkyTowerDrawn.draw(Math.max(0, SK.gy + 150 - (V.y + V.h)), { eve: st.eve, storm: st.storm }); return true; },
-  back() { Props.draw('back'); },
+  back() { Props.draw('back'); this.dusk(-620, -300, 26); const e = Quill.coming(G.mst.eve); if (e > 0) { ctx.globalAlpha = e; Props.draw('evening'); ctx.globalAlpha = 1; } },
+  // when the night comes (at the end) the street goes blue as well, and its lamps are lit
+  dusk(y0, y1, y2) {
+    const e = G.mst.eve, V = Cam.view(), c = Quill.raw(ctx); if (!e || V.y + V.h < SK.gy + y0) return; c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = e; const g = c.createLinearGradient(0, SK.gy + y0, 0, SK.gy + y1); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#58648e'); c.fillStyle = g; c.fillRect(V.x - 2, SK.gy + y0, V.w + 4, y2 - y0); c.restore();
+    if (y0 < 0) { c.save(); c.globalCompositeOperation = 'lighter'; for (const x of SK.lamps) { const X = SK.cx + x, Y = SK.gy - 79; Lumen.lamp(X, Y, 170, '#ffd98a', 0.9 * e); for (const [r, a] of [[78, 0.3], [15, 0.95]]) { const g2 = c.createRadialGradient(X, Y, 1, X, Y, r); g2.addColorStop(0, `rgba(255,214,130,${a * e})`); g2.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g2; c.fillRect(X - r, Y - r, r * 2, r * 2); } } c.restore(); }
+  },
   draw() {
     if (Quill.scouting) this.scout(); const st = G.mst, t = G.clock, V = Cam.view(), r = this.ry(st), top = this.tx(st), end = st.mode === 'end', c = Quill.raw(ctx), mx = SK.cx + SK.mast, J = st.jy || r - 330;
     // the crane: its mast goes from the ground to the arm, and grows with the tower
@@ -266,7 +274,7 @@ MODES.skytower = {
     if (st.ape) this.drawApe(st, t, false); else if (st.friend) this.drawFriend(st, t, false);
     // the floors that are in the picture
     const k0 = Math.max(0, Math.floor((SK.gy - V.y - V.h) / SK.FH) - 1), k1 = Math.min(st.n - 1, Math.ceil((SK.gy - V.y) / SK.FH)); for (let k = k0; k <= k1; k++) { const lit = end ? st.lit > k : st.n > 10, x = this.floorX(st, k), y = SK.gy - (k + 1) * SK.FH; this.storey(st.ids[k], x, y, t, k >= st.n - 5 ? st.joy : 0, lit, 0, k >= st.n - 2 ? st.sq : 0, Cam.z > 0.4); if (lit && (end || k % 2 === 0)) Lumen.lamp(x, y + 42, 150, '#ffd98a', end ? 0.55 : 0.3); }
-    if (V.y + V.h > SK.gy - 40) this.cars(t);
+    if (V.y + V.h > SK.gy - 40) { this.cars(t); this.dusk(26, 27, 220); }
     if (st.star) { this.storey('star', top, r - 94, t, 0, true); if (st.lit > SK.last - 2) this.beacon(top, r - 156, t); }
     else SKart.roof(this.roofOf(st), top, r, t, false, st.ids[st.n - 1]);
     // the marks, the load on its hook, and the driver
