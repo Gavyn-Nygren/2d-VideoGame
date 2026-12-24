@@ -58,7 +58,7 @@ LEVELS.push(
   // Pip and Bo are the two ends of one slinky, walking down a whole house. The mode builds it all (SLK.course).
   Object.assign({ name: 'Slinky Stairs', world: 23, kind: 'team', mode: 'slinky', recordName: 'Slinky Stairs 2',
     drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
-    cam: { zoom: 1.2, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
+    cam: { zoom: 1.3, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
     act: { label: 'flip' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer in the air', bo: '<kbd>←</kbd><kbd>→</kbd> steer in the air', pad: 'stick ◀ ▶ steer in the air,' },
     tip: 'You are the two ends of one slinky! Whoever is behind flips over. Flip just as your partner lands for a perfect one.',

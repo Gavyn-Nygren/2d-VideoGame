@@ -51,7 +51,7 @@ const SLK = {
   level(e, y) { return (-e.vy + Math.sqrt(Math.max(0, e.vy * e.vy + 2 * this.G * (y - e.y)))) / this.G; },
   flip(st, e) {
     const n = st.e[1 - e.id], ago = Math.min(n.on, e.bufA === undefined ? 9 : e.bufA), good = ago < 0.14 && st.flips > 0; st.flips++; st.last = e.id; e.p0 = e.p; e.buf = 0; e.bufA = undefined; e.t = 0; if (good) { st.combo++; st.perf++; st.best = Math.max(st.best, st.combo); } else st.combo = 0; const run = st.combo >= 5; e.run = run;
-    Sfx.play(good ? 'slBoing' : 'slFlop', 1 + Math.min(8, st.combo) * 0.06); if (good) { FX.ring(e.x, e.y - 10, 34, run ? '#e0a090' : '#f2cf6a', 4, 0.28); if (st.combo === 5) { FX.word('RAINBOW RUN!', n.x, n.y - 168, '#f2cf6a', 30); Sfx.play('slRun'); } else if (st.combo < 5 || st.combo % 5 === 0) FX.word('Perfect!', n.x, n.y - 156, '#fff6e0', 18); }
+    Sfx.play(good ? 'slBoing' : 'slFlop', 1 + Math.min(8, st.combo) * 0.06); if (good) { FX.ring(e.x, e.y - 10, 34, run ? '#e0a090' : '#f2cf6a', 4, 0.28); if (st.combo === 5) { FX.word('RAINBOW RUN!', n.x, n.y - 168, '#f2cf6a', 30); Sfx.play('slRun'); } else if (st.combo < 5 || st.combo % 5 === 0) FX.word('Perfect!', n.x, st.flips < 7 ? n.y + 46 : n.y - 156, '#fff6e0', 18); }
     if (n.st === 'hook' || e.st === 'hook') { const hx = n.st === 'hook' ? n.hk.x : n.x, hy = n.st === 'hook' ? n.hk.y : n.y - 40, dx = e.x - hx, dy = e.y - 38 - hy; if (n.st === 'hook') { e.st = 'swing'; e.hx = hx; e.hy = hy; e.r = clamp(Math.hypot(dx, dy), 70, 170); e.a = Math.atan2(dy, dx); if (e.a <= 0) e.a = Math.PI; e.a0 = e.a; if (e.hk) e.hk.sw = 1; e.hk = null; e.T = good ? 0.52 : 0.62; return; } if (e.hk) e.hk.sw = 1; e.hk = null; }
     const v = good ? (run ? 540 : 515) : 465, reach = good ? (run ? 172 : 152) : 110, dy = Math.max(0, n.y + 30 - e.y), T = (v + Math.sqrt(v * v + 2 * this.G * dy)) / this.G; e.st = 'air'; e.p = null; e.vy = -v; const aim = x => { e.vx = e.base = clamp((x - e.x) / T, 60, 640); }; aim(n.x + reach); if (this.meet(st, n.p) && e.p0 !== n.p) aim(clamp(n.x + reach, n.p.x0 + 14, Math.max(n.p.x0 + 20, Math.min(n.p.x1 - 30, n.x + 60)))); // (where both must stand: next to the partner)
     // whoever stands near the edge gives the partner enough reach for the next step; after a miss or two a little more than enough
@@ -87,7 +87,7 @@ MODES.slinky = {
   },
   end(st, e, dt) {
     const S = SLK, n = st.e[1 - e.id], P = G.players[e.id], s = (P.input.right ? 1 : 0) - (P.input.left ? 1 : 0); e.on += dt; e.t += dt; e.sq = Math.max(0, e.sq - dt * 4.5); if (e.buf > 0) { e.buf -= dt; e.bufA += dt; if (e.buf <= 0) e.bufA = undefined; }
-    if (st.goal !== 'charge' && SEA.pressed(P)) { if (S.held(e) && S.held(n)) { if (S.back(st) === e && !S.stay(st)) S.flip(st, e); else { e.sq = 0.5; Sfx.play('slNo'); } } else if (S.held(e)) { e.buf = 0.3; e.bufA = 0; } }
+    if (st.goal !== 'charge' && TOY.pressed(P)) { if (S.held(e) && S.held(n)) { if (S.back(st) === e && !S.stay(st)) S.flip(st, e); else { e.sq = 0.5; Sfx.play('slNo'); } } else if (S.held(e)) { e.buf = 0.3; e.bufA = 0; } }
     if (e.st === 'on') {
       const p = e.p; if (p.off || e.x > p.x1 + 14) { e.st = 'air'; e.p = null; e.vx = e.base = 0; e.vy = 0; e.T = 0.8; e.fell = 1; return; } e.y = p.y + p.dip; if (s && st.goal !== 'charge') { const x0 = e.x; e.x = clamp(e.x + s * 105 * dt, p.x0 + 5, p.x1 - 5); if (Math.abs(e.x - n.x) > S.LEN - 25 && Math.abs(e.x - n.x) > Math.abs(x0 - n.x)) e.x = x0; if (p.kind === 'key') { /* (keys are narrow: a shuffle can cross them) */ const q = st.plats.find(o => o !== p && o.y === p.y && e.x + s * 9 >= o.x0 && e.x + s * 9 <= o.x1); if (q) { e.p = q; } } e.walk = 0.12; } e.walk = Math.max(0, (e.walk || 0) - dt); e.face = s || 1; if (e.buf > 0 && S.held(n) && S.back(st) === e && !S.stay(st)) S.flip(st, e); return;
     }
@@ -122,7 +122,7 @@ MODES.slinky = {
   // down the banister: both ride it, one behind the other, and each hops over what is on the rail
   slide(st, dt) {
     const S = SLK, K = st.K, s = st.sl, E = st.e, top = 330 + 290 * clamp((s.x - K.r0) / 5200, 0, 1); s.t += dt; s.v += clamp(top - s.v, -400 * dt, 210 * dt); s.x += s.v * dt; const sl = (S.rail(K, s.x + 20) - S.rail(K, s.x - 20)) / 40; s.a = Math.atan(sl); if (s.nz === undefined || (s.nz -= dt) < 0) { s.nz = 0.32; Sfx.play('slSlide', 0.7 + s.v / 900); }
-    E.forEach((e, k) => { const P = G.players[k], off = k === s.fr ? 34 : -34, up = SEA.pressed(P) || ((P.input.jump || P.input.up) && !e.uw); e.uw = !!(P.input.jump || P.input.up); if (up && e.h <= 0) { e.vh = 560; Sfx.play('slHop', k ? 0.9 : 1.15); FX.dust(s.x + off, S.rail(K, s.x + off), -1, 3); } else if (up) e.buf = 0.12; if (e.buf > 0) { e.buf -= dt; if (e.h <= 0) { e.vh = 560; e.buf = 0; Sfx.play('slHop', k ? 0.9 : 1.15); } } if (e.h > 0 || e.vh > 0) { e.vh -= 1800 * dt; e.h = Math.max(0, e.h + e.vh * dt); if (e.h <= 0) { e.vh = 0; e.sq = 0.8; Sfx.play('slLand', 1.4); } } e.sq = Math.max(0, e.sq - dt * 4); e.hurt = Math.max(0, (e.hurt || 0) - dt); const x0 = e.x; e.x = s.x + off; e.y = S.rail(K, e.x) - 8 - e.h; e.rot = s.a + (e.hurt > 0 ? Math.sin(e.hurt * 26) * 0.4 : 0);
+    E.forEach((e, k) => { const P = G.players[k], off = k === s.fr ? 34 : -34, up = TOY.pressed(P) || ((P.input.jump || P.input.up) && !e.uw); e.uw = !!(P.input.jump || P.input.up); if (up && e.h <= 0) { e.vh = 560; Sfx.play('slHop', k ? 0.9 : 1.15); FX.dust(s.x + off, S.rail(K, s.x + off), -1, 3); } else if (up) e.buf = 0.12; if (e.buf > 0) { e.buf -= dt; if (e.h <= 0) { e.vh = 560; e.buf = 0; Sfx.play('slHop', k ? 0.9 : 1.15); } } if (e.h > 0 || e.vh > 0) { e.vh -= 1800 * dt; e.h = Math.max(0, e.h + e.vh * dt); if (e.h <= 0) { e.vh = 0; e.sq = 0.8; Sfx.play('slLand', 1.4); } } e.sq = Math.max(0, e.sq - dt * 4); e.hurt = Math.max(0, (e.hurt || 0) - dt); const x0 = e.x; e.x = s.x + off; e.y = S.rail(K, e.x) - 8 - e.h; e.rot = s.a + (e.hurt > 0 ? Math.sin(e.hurt * 26) * 0.4 : 0);
       for (const q of K.knobs) if (!(q.by || (q.by = [0, 0]))[k] && x0 <= q.x && e.x > q.x) { q.by[k] = 1; if (e.h < 24) { e.hurt = 0.6; e.vh = 300; s.v *= 0.62; st.oops++; q.hit = 1; Sfx.play(q.k === 'vase' && !q.gone ? 'slCrash' : 'jbBonk'); FX.word(q.k === 'vase' && !q.gone ? 'CRASH!' : 'BONK!', q.x, e.y - 60, '#f4ecd8', 22); fxShake(0.1); rumble(k, 0.5, 0.4, 160); if (q.k === 'vase' && !q.gone) { q.gone = 1; FX.shards(q.x, e.y - 14, 14, ['#3f5f86', '#dcdccf', '#6f86a0'], 320); } } else Sfx.play('slHopOk'); } });
     for (const q of K.knobs) q.hit = Math.max(0, q.hit - dt * 2); if (Math.random() < dt * 30) FX.sparks(s.x - 40, S.rail(K, s.x - 40), 1, '#f2cf6a', 3.4, 0.4, 160);
     if (s.x > K.r1 - 40) { st.phase = 'go'; st.safe = st.plats.find(p => p.x0 > K.r1).n;  E.forEach((e, k) => { e.st = 'air'; e.up = 1; e.vy = -520; e.vx = e.base = 470 + (k === s.fr ? 30 : -10); e.T = 1; e.t = 0; e.h = 0; }); st.sl = null; Sfx.play('jbWhoosh'); FX.word('WAHOOO!', K.r1, S.rail(K, K.r1) - 130, '#f2cf6a', 36); }
@@ -134,6 +134,14 @@ MODES.slinky = {
   medals: { bronze: 'Splash into the pool', goals: [{ key: 'time', gold: 200, silver: 330 }, { key: 'stars', gold: 0.7, silver: 0.4, more: true, pct: true, word: 'the stars' }] },
   medalValues() { const st = G.mst; return { time: G.time, stars: st.got / st.starN }; },
   stats() { const st = G.mst; return `${Math.min(st.got, st.starN)} of ${st.starN} stars, best run of ${st.best} perfect ${st.best === 1 ? 'flip' : 'flips'}`; },
+  // what comes later (js/painters.js): the hatch as it opens, the bread, the vacuum cleaner awake and dizzy, the butterflies
+  pictures() {
+    const K = SLK.course().K, vac = o => [K.vac, 4600, 0.5, st => { Object.assign(st.vac, { on: 1, x: K.vac, y: 4700 }, o); }];
+    TOY.later(this, [
+      [K.hatch.x0 + 100, K.hatch.y, 0.6, st => { st.hatch.st = 'creak'; }], [K.hatch.x0 + 100, K.hatch.y, 0.6, st => { st.hatch.t = 0.2; for (const p of st.plats) if (p.kind === 'hatch') p.off = true; }],
+      [K.toast.x0 + 60, K.toast.y - 100, 0.6, st => { st.toast.t = 0.2; }], vac(), vac({ nap: 1 }), vac({ bonk: 1 }), [K.pool, K.poolY - 200, 0.5, st => { st.room = 4; }],
+    ]);
+  },
   backdrop() { return SLKDraw.back(G.mst); },
   draw() { SLKDraw.draw(G.mst); },
   drawTop() { SLKDraw.top(G.mst); },

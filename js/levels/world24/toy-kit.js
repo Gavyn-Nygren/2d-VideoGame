@@ -303,10 +303,27 @@ const TOY = {
     const arm = pen('arm', l + 20, 90, l + 10, 45, c => { this.hair(c, [[4, -26], [-120, -31, -300, -34], [-l, -40], [-l, 40], [-300, 34, -120, 31, 4, 26]], M, () => 0.1, 6, { step: 10, out: 3, l0: 10, l1: 24, w: 2, per: 34, ink: 2.4, mark: () => { for (let i = 0; i < 11; i++) for (const d of [-1, 1]) Quill.line(c, [-44 - i * 50, d * 36, -34 - i * 50, d * 20, -40 - i * 50, d * 5], 12, rgbaOf(D, 0.8), { smooth: true, a: 0.1, b: 0.6, wob: 1.5, seed: i }); } }); }), S = Math.min(l, L / k + 8); ctx.save(); ctx.beginPath(); ctx.rect(-S, -50, S + 10, 100); ctx.clip(); blitSprite(arm, 0, 0); ctx.restore();
     blitSprite(pen('hand', 100, 100, 40, 50, c => { this.hair(c, [[-22, -27], [8, -40, 34, -30], [48, -16, 47, 0], [48, 16, 34, 30], [8, 40, -22, 27], [-30, 0, -22, -27]], T, () => 0, 8, { step: 8, out: 2.4, l0: 8, l1: 17, w: 1.8, per: 24, ink: 2.4, shade: 0.34, dark: q('#a08a6a') }); for (const d of [-1, 0, 1]) { this.L(c, [46 - Math.abs(d) * 4, d * 14 + (d ? 0 : 0), 30, d * 13, 20, d * 11], 2.4, q('#201816'), { a: 0.05, b: 0.6 }); } for (const d of [-1.5, -0.5, 0.5, 1.5]) this.F(c, [[42 - Math.abs(d) * 3, d * 14 - 3], [54 - Math.abs(d) * 3, d * 14 - 1, 58 - Math.abs(d) * 4, d * 14 + 3], [50 - Math.abs(d) * 3, d * 14 + 4, 42 - Math.abs(d) * 3, d * 14 + 3]], q('#e6dcc6'), { w: 1.2, shade: 0 }); }), 0, 0); ctx.restore();
   },
-  // (left of the old kit, for painters that still fill plain shapes)
-  g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
-  rg(c, x, y, r, ...s) { const g = c.createRadialGradient(x, y, 0, x, y, r); s.forEach((q, i) => g.addColorStop(i / (s.length - 1), q)); return g; },
-  ink: m => tMix(m, '#1f1430', 0.62),
-  shape(c, f, fill, edge, w = 3) { c.lineJoin = 'round'; c.lineCap = 'round'; f(); c.strokeStyle = edge; c.lineWidth = w * 2; c.stroke(); f(); c.fillStyle = fill; c.fill(); },
+  // for a mode's hook pictures(): what shows up only later is painted by the painters in the background as well, so that nothing is
+  // painted in the middle of play. M: the mode (its drawing hooks are used); views: [x, y, zoom, set(st)]: set changes a copy of the state
+  later(M, views) {
+    if (!Quill.scouting || !Painters.on) return; const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object' || o instanceof Path2D) return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
+    try { for (const [x, y, z, set] of views) { const st = G.mst = copy(was[0]); G.clock = 0.3; Object.assign(Cam, { x: x - W / z / 2, y: y - H / z / 2, z, cx: x, cy: y }); if (set) set(st); for (const k of ['back', 'draw', 'drawTop']) if (M[k]) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: later: ' + k + ': ' + e.message); } } }
+    finally { [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
+  },
+  // ---------- helpers for levels that move and paint their heroes themselves
+  // the clock and one number at the top right
+  chip(label, v) { const big = hudBig() ? 1.25 : 1, s = `${fmtTime(G.time)}   ${label} ${v}`; ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(s).width + 28 * big; pill(W - HUD.right, 12, w, 28 * big, 'right'); ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; text(s, W - HUD.right - 14 * big, 12 + 14.5 * big, 14 * big, C.paper, 'right', 'body'); },
+  // night (k 0..1) with holes [[x, y, r], ...] of light in it: the light pass does it, or a veil with holes without one
+  dark(k, holes, col = '#040a1c') {
+    if (k <= 0.01) return; if (Lumen.on()) { Lumen.look({ day: 1 - k * 0.86, rays: 0.5 * (1 - k), caustics: 0.13 * (1 - k), bloom: 0.34 + k * 0.1 }); for (const [x, y, r, c, q] of holes) Lumen.lamp(x, y, r, c || '#fff0c0', q || 1.2); return; }
+    const n = 4, w = W / n, h = H / n, cv = this._dk || (this._dk = document.createElement('canvas')); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.fillStyle = rgbaOf(col, 0.9 * k); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of holes) { const X = Cam.sx(x) / n, Y = Cam.sy(y) / n, q = r * (Cam.on ? Cam.z : 1) / n; if (X < -q || X > w + q || Y < -q || Y > h + q) continue; const g = c.createRadialGradient(X, Y, 0, X, Y, q); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.4, 'rgba(0,0,0,0.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(X - q, Y - q, q * 2, q * 2); }
+    ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, W, H); ctx.restore();
+  },
+  pressed(p) { if (!p.pendingAct) return false; p.pendingAct = false; return true; },
+  // paints a backdrop as if the ground were at y
+  horizon(y, fn) { const m = Cam.mapH; Cam.mapH = () => y; try { fn(); } finally { Cam.mapH = m; } },
+  // hides both heroes from the shared drawing, which paints them where the level does not want them
+  veil(on) { const st = G.mst; if (on) { st._al = G.players.map(p => p.alive); for (const p of G.players) p.alive = false; } else if (st._al) { G.players.forEach((p, k) => { p.alive = st._al[k]; }); st._al = null; } },
+  hero(id, x, y, o = {}) { const p = G.players[id], q = Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: true, stun: 0, face: 1 }, o); ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.scale) ctx.scale(o.scale, o.scale); drawPlayer(q); ctx.restore(); },
 };
 Quill.pens(TOY, ['wood', 'shelf', 'block', 'tower', 'boat', 'book', 'flat', 'books', 'domino', 'star', 'pencil', 'crayon', 'ruler', 'marble', 'piece', 'yoyo', 'teddy', 'bunny', 'robot', 'duck', 'dino', 'car', 'drum', 'clock', 'globe', 'plant', 'lamp', 'mug', 'rocket', 'kite', 'balloon']);

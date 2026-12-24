@@ -80,7 +80,7 @@ const RAIL = {
 
   // ---------- Bo lays the track
   layer(st, dt) {
-    const q = st.truck, P = G.players[1], I = P.input; q.t += dt; q.cd = Math.max(0, q.cd - dt); q.sp += (q.v - q.sp) * Math.min(1, dt * 8); const press = SEA.pressed(P);
+    const q = st.truck, P = G.players[1], I = P.input; q.t += dt; q.cd = Math.max(0, q.cd - dt); q.sp += (q.v - q.sp) * Math.min(1, dt * 8); const press = TOY.pressed(P);
     if (q.st === 'hop') { q.v = 0; return; } if (q.st !== 'go') return;
     const T = this.len(st), gap = T - st.tr.s, up = I.up || I.jump, down = I.down;
     if (q.diz > 0) {
@@ -159,13 +159,13 @@ const RAIL = {
     const tail = st.tr.s - this.trainLen(st), [tx, ty] = this.at(st, tail); for (const y of st.toys) { y.t += dt; if (y.st === 'wait' && tx > y.x - 30) { const near = Math.hypot(tx - y.x, ty - y.y) < 190; y.st = near ? 'on' : 'late'; y.t = 0; if (near) this.join(st, y, 1); else FX.word('Wait for me!', y.x, y.y - 110, '#f4ecd8', 20); } else if (y.st === 'late' && y.t > 2.6) { y.st = 'on'; this.join(st, y, 0); } }
   },
   join(st, y, near) {
-    const i = st.cars.length, [x0, y0] = near ? [y.x, y.y] : [this.at(st, this.carS(st, i))[0] - 200, this.at(st, this.carS(st, i))[1] - 460]; st.cars.push({ k: y.k, in: 0, x0, y0 }); Sfx.play('wtJoin'); if (near) { st.got += 5; for (let j = 0; j < 5; j++) FX.sparks(y.x, y.y - 40, 4, ['#ff7a6a', '#f2cf6a', '#7dd89f', '#5fb8ff'][j % 4]); }
+    const i = st.cars.length, [x0, y0] = near ? [y.x, y.y] : [this.at(st, this.carS(st, i))[0] - 200, this.at(st, this.carS(st, i))[1] - 460]; st.cars.push({ k: y.k, in: 0, x0, y0 }); Sfx.play('wtJoin'); if (near) { st.got += 5; for (let j = 0; j < 5; j++) FX.sparks(y.x, y.y - 40, 4, ['#d9705a', '#f2cf6a', '#8fb98a', '#7fa9c4'][j % 4]); }
     FX.word({ duck: 'QUACK!', robot: 'BEEP BEEP!', dino: 'RAWR!', sock: 'Finally!' }[y.k], y.x, y.y - 120, '#f2cf6a', 24);
   },
 
   // ---------- Pip on the roofs
   rider(st, dt) {
-    const p = st.pip, r = st.tr, P = G.players[0], I = P.input, L = this.trainLen(st) - 10, press = SEA.pressed(P), up = I.up || I.jump; p.wind = 0; p.kick = Math.max(0, (p.kick || 0) - dt);
+    const p = st.pip, r = st.tr, P = G.players[0], I = P.input, L = this.trainLen(st) - 10, press = TOY.pressed(P), up = I.up || I.jump; p.wind = 0; p.kick = Math.max(0, (p.kick || 0) - dt);
     if (st.fin === 'both') { const d = this.KEY - p.u; p.u += clamp(d, -200 * dt, 200 * dt); p.h = 0; p.face = 1; if (press) this.crank(st, 0); return; }
     if (p.diz > 0) { p.diz -= dt; p.u = Math.min(L, p.u + 150 * dt); p.h = Math.max(0, p.h + p.vh * dt); p.vh -= 1500 * dt; return; }
     const m = (I.left ? 1 : 0) - (I.right ? 1 : 0), key = Math.abs(p.u - this.KEY) < 30 && p.h < 4; p.duck = I.down && p.h <= 0 ? 1 : 0;
@@ -178,7 +178,7 @@ const RAIL = {
     if (!st.fin) for (const s of st.solid) if (!s.off && s.y1 < hy + 30 && hx > s.x0 && hx < s.x1 && hy > s.y0 && hy < s.y1 && s.k !== 'sofa') { p.diz = 0.7; p.vh = 260; p.h = Math.max(p.h, 1); st.pipBonk = (st.pipBonk || 0) + 1; Sfx.play('wtBonk', 1.3); FX.hit(hx, hy, { word: 'Bonk!' }); rumble(0, 0.3, 0.2, 120); break; }
   },
   // both on the key, in turns
-  crank(st, id) { if (st.last === id) { Sfx.play('wtNo'); return; } st.last = id; st.big = Math.min(1, st.big + 0.085); st.keyA = (st.keyA || 0) + 0.8; Sfx.play('wtCrank', 0.8 + st.big); G.players[id].say = null; const [x, y] = this.onTrain(st, this.KEY, 40); FX.sparks(x, y, 3, id ? '#5fb8ff' : '#ff9a5a'); rumble(id, 0.2, 0.1, 50); },
+  crank(st, id) { if (st.last === id) { Sfx.play('wtNo'); return; } st.last = id; st.big = Math.min(1, st.big + 0.085); st.keyA = (st.keyA || 0) + 0.8; Sfx.play('wtCrank', 0.8 + st.big); G.players[id].say = null; const [x, y] = this.onTrain(st, this.KEY, 40); FX.sparks(x, y, 3, id ? '#8db4d0' : '#e8a072'); rumble(id, 0.2, 0.1, 50); },
 
   // ---------- bunnies, butterflies, marbles, light things
   company(st, dt) {
@@ -235,7 +235,7 @@ const RAIL = {
     if (st.fin) st.ft = (st.ft || 0) + dt; const go = k => { st.fin = k; st.ft = 0; };
     if (st.fin === 'build' && q.st === 'go' && q.x > 21470) { q.st = 'hop'; q.t = 0; q.v = 0; q.loop = null; q.fall = 0; Sfx.play('wtNo'); FX.word('Out of track!', q.x, q.y - 80, '#f2cf6a', 28); }
     if (q.st === 'hop') { if (q.t > 0.9 && !q.leap) { q.leap = 1; Sfx.play('wtHop'); } if (q.t > 1.0) q.fall += dt; if (q.t > 2.3 && st.fin === 'build' && r.v < 4) { q.st = 'aboard'; st.big = 0; st.last = -1; go('both'); HUD.chapter('The Last Jump', 'Wind it up together, one after the other'); } }
-    if (st.fin === 'both') { st.big = Math.max(0, st.big - 0.05 * dt); if (SEA.pressed(G.players[1])) this.crank(st, 1); st.turn = (st.turn || 0) + dt; if (st.turn > 0.3) for (const k of [0, 1]) if (G.players[k].input.act && st.last !== k && st.turn > 0.3) this.crank(st, k); /* (whoever just holds the key turns it too, only slower) */ if (st.big >= 0.99) { go('go'); r.spring = 1; Sfx.play('wtWhistle'); HUD.title = null; FX.word('GO!', ...this.onTrain(st, 30, 120).slice(0, 2), '#f2cf6a', 54); fxShake(0.2); this.arc(st); } }
+    if (st.fin === 'both') { st.big = Math.max(0, st.big - 0.05 * dt); if (TOY.pressed(G.players[1])) this.crank(st, 1); st.turn = (st.turn || 0) + dt; if (st.turn > 0.3) for (const k of [0, 1]) if (G.players[k].input.act && st.last !== k && st.turn > 0.3) this.crank(st, k); /* (whoever just holds the key turns it too, only slower) */ if (st.big >= 0.99) { go('go'); r.spring = 1; Sfx.play('wtWhistle'); HUD.title = null; FX.word('GO!', ...this.onTrain(st, 30, 120).slice(0, 2), '#f2cf6a', 54); fxShake(0.2); this.arc(st); } }
     if (st.fin === 'go' && r.s > st.tipS) { go('fly'); Sfx.play('wtFly'); FX.word('WAHOOOOO!', q.x + 120, q.y - 160, '#f2cf6a', 44); }
     if (st.fin === 'fly' && r.s > st.landS + 30) { go('home'); r.v = Math.min(r.v, 430); Sfx.play('wtThud'); fxShake(0.2); FX.dust(22760, 1496, 0, 8); }
     if (st.fin === 'home') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (r.v < 2 && !st.homeT) { st.homeT = 0.001; Sfx.play('wtRing'); Sfx.play('wtWhistle'); confetti(23200, 1300); confetti(23400, 1260); } if (st.homeT) { st.homeT += dt; if (st.homeT > 1.6 && !st.wow) { st.wow = 1; Sfx.play('wtWow'); } if (st.homeT > 4.2 && !st.draw) { st.draw = 0.001; Sfx.play('wtCrayon'); } if (st.draw) st.draw += dt; if (st.draw > 3.6 && !st.won) { st.won = 1; levelClear(); } } }
@@ -274,6 +274,17 @@ MODES.windtrain = {
   medals: { bronze: 'Reach the moon lamp', goals: [{ key: 'time', gold: 210, silver: 340 }, { key: 'marbles', gold: 0.7, silver: 0.4, more: true, pct: true, word: 'the marbles' }] },
   medalValues() { const st = G.mst; return { time: G.time, marbles: Math.min(1, st.got / st.marbN) }; },
   stats() { const st = G.mst; return `${Math.min(st.got, st.marbN)} of ${st.marbN} marbles, ${st.loopN} ${st.loopN === 1 ? 'loop' : 'loops'}, ${Math.round(RAIL.len(st) / 34)} pieces of track`; },
+  // what comes later (js/painters.js): the towers under the track, the toys in the train, what flies about, the book, the puppy, the end
+  pictures() {
+    const dog = (k, o) => [11300, 2300, 0.4, st => { Object.assign(st.dog, { st: k, x: 11500, y: 2600, hy: -400, v: 300 }, o); }], all = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    TOY.later(this, [
+      [700, 2500, 0.4, st => { st.tkc = []; st.truck.v = 100; st.truck.diz = 1; st.pil = [...all(8, c => ({ x: 300 + c * 60, y: 2280, g: 2600, c, t: -9 })), ...all(2, c => ({ x: 900 + c * 60, y: 2100, g: 2600, c, t: -9 }))]; st.cars.push(...['duck', 'robot', 'dino', 'sock'].map(k => ({ k, in: 1 }))); st.fly = all(3, c => ({ u: c * 30, h: 40, c })); st.bun = [{ st: 'on', u: 10, sd: 0, t: 0 }]; }],
+      [700, 2500, 0.4, st => { st.tkc = []; for (const k of ['plank', 'cards', 'cups', 'domino', 'popcorn', 'balloon', 'wool', 'feather']) for (let c = 0; c < 8; c++) st.bits.push({ k, c, x: 500 + c * 40, y: 2500, a: 0, t: 0 }); st.loops.push({ x: 700, y: 2300 }); }],
+      [5160, 2400, 0.5, st => { st.fallS.st = 'down'; }], [7630, 1250, 0.5, st => { st.castle = 1; }],
+      dog('chase'), dog('chase', { hy: -150, bite: 1 }), dog('crouch'), dog('leap'), dog('bow'),
+      [22860, 1490, 0.5, st => { st.homeT = 3; st.fin = 'home'; }],
+    ]);
+  },
   backdrop() { return RAILdraw.backdrop(G.mst); },
   back() { RAILdraw.back(G.mst); },
   draw() { RAILdraw.draw(G.mst); },

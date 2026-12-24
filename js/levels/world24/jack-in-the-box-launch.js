@@ -104,7 +104,7 @@ const JACK = {
 
   // ---------- Pip
   pipStep(st, dt) {
-    const p = st.pip, b = st.box, q = G.players[0], s = JACK.stick(q), K = this.K, up = !!(q.input.jump || q.input.up), hop = up && !p.upWas; p.upWas = up; p.landT += dt; p.dizzy = Math.max(0, p.dizzy - dt); const act = SEA.pressed(q);
+    const p = st.pip, b = st.box, q = G.players[0], s = JACK.stick(q), K = this.K, up = !!(q.input.jump || q.input.up), hop = up && !p.upWas; p.upWas = up; p.landT += dt; p.dizzy = Math.max(0, p.dizzy - dt); const act = TOY.pressed(q);
     if (act && p.punch <= 0 && p.mode !== 'kite' && p.mode !== 'rocket' && p.mode !== 'zip') { p.punch = 0.3; p.hit = false; Sfx.play('jbPunch'); if (p.mode === 'free' && !p.ground) p.vx += p.face * 60; } p.punch = Math.max(0, p.punch - dt); if (p.punch > 0.08 && !p.hit) { this.punch(st); if (!p.hit) { /* (nothing on that side: is there something behind?) */ p.face *= -1; this.punch(st); if (!p.hit) p.face *= -1; } }
     if (p.mode === 'zip') { p.zip -= dt; const u = 1 - Math.max(0, p.zip) / 0.7; p.x += (b.x - p.x) * Math.min(1, dt * 9); p.y += (this.top(b) - 40 * Math.sin(u * 3.14) - p.y) * Math.min(1, dt * 9); if (p.zip <= 0 && b.out <= 0) this.mount(st); return; }
     if (p.mode === 'box') { p.x = b.x; p.y = this.top(b); p.vx = b.vx; p.vy = 0; p.airT = 0; if (s[0]) p.face = Math.sign(s[0]); if (hop && b.out <= 0 && b.pin <= 0) { p.mode = 'free'; p.vy = -470; p.vx = b.vx * 0.6 + s[0] * 120; p.ground = false; Sfx.play('jbHop', 1.3); } return; }
@@ -206,7 +206,7 @@ MODES.jackbox = {
     const J = JACK, K = J.K, D = J.Y - 200, r = st.rk, p = st.pip, b = st.box; r.t += dt; r.hurt = Math.max(0, r.hurt - dt);
     if (st.phase === 'count') { const n = Math.floor(r.t / 0.6); if (n !== r.n0) { r.n0 = n; if (n < 3) { J.say(st, String(3 - n), K.pad + 170, D - 250, '#e6b84a', 48); Sfx.play('jbTock', 0.8 + n * 0.2); } } b.x += (K.pad - 100 - b.x) * dt * 4; r.st = 'count'; if (r.t > 1.8) { st.phase = 'fly'; r.st = 'fly'; r.t = 0; r.v = 60; Sfx.play('jbLift'); fxShake(0.3); J.say(st, 'LIFT-OFF!', K.pad, D - 330, '#f4ecd8', 40); } return; }
     if (st.phase === 'fly') {
-      const s = J.stick(G.players[0]), q = G.players[1]; if (SEA.pressed(q)) { r.v = Math.min(330, r.v + 52); r.puff = 1; Sfx.play('jbPump', 0.8 + r.v / 400); FX.smoke(r.x, r.y + 20, 2); } r.puff = Math.max(0, (r.puff || 0) - dt * 4); r.v = Math.max(110, r.v - dt * 62); if (r.t < 1) r.v = Math.max(r.v, 150 * r.t); r.vx += (s[0] * 270 - r.vx) * Math.min(1, dt * 3.4); if (r.hurt > 0) r.vx *= 0.97; r.x = clamp(r.x + r.vx * dt, K.pad - 420, K.pad + 400); r.y -= r.v * dt * (r.hurt > 0 ? 0.3 : 1); r.a += (r.vx * 0.0011 + (r.hurt > 0 ? Math.sin(r.hurt * 20) * 0.3 : 0) - r.a) * Math.min(1, dt * 6); r.sm = (r.sm || 0) - dt; if (r.sm < 0) { r.sm = 0.05; FX.smoke(r.x - Math.sin(r.a) * 20, r.y + 14, 1, 'rgba(230,230,250,0.6)', 12); }
+      const s = J.stick(G.players[0]), q = G.players[1]; if (TOY.pressed(q)) { r.v = Math.min(330, r.v + 52); r.puff = 1; Sfx.play('jbPump', 0.8 + r.v / 400); FX.smoke(r.x, r.y + 20, 2); } r.puff = Math.max(0, (r.puff || 0) - dt * 4); r.v = Math.max(110, r.v - dt * 62); if (r.t < 1) r.v = Math.max(r.v, 150 * r.t); r.vx += (s[0] * 270 - r.vx) * Math.min(1, dt * 3.4); if (r.hurt > 0) r.vx *= 0.97; r.x = clamp(r.x + r.vx * dt, K.pad - 420, K.pad + 400); r.y -= r.v * dt * (r.hurt > 0 ? 0.3 : 1); r.a += (r.vx * 0.0011 + (r.hurt > 0 ? Math.sin(r.hurt * 20) * 0.3 : 0) - r.a) * Math.min(1, dt * 6); r.sm = (r.sm || 0) - dt; if (r.sm < 0) { r.sm = 0.05; FX.smoke(r.x - Math.sin(r.a) * 20, r.y + 14, 1, 'rgba(230,230,250,0.6)', 12); }
       for (const o of st.planets) if (!o.len && !o.bump && r.hurt <= 0 && Math.hypot(o.px - r.x, o.py - r.y + 120) < o.r + 62) { o.bump = 1; r.hurt = 0.8; r.vx = r.x < o.px ? -330 : 330; FX.hit(o.px, o.py, { word: 'BOINK!' }); Sfx.play('jbBonk', 0.8); fxShake(0.12); rumble(0, 0.5, 0.4, 200); rumble(1, 0.5, 0.4, 200); }
       if (r.y < 640) { st.phase = 'land'; r.st = 'land'; r.t = 0; r.x0 = r.x; r.y0 = r.y; r.a0 = r.a; } return;
     }
@@ -216,6 +216,16 @@ MODES.jackbox = {
   medals: { bronze: 'Find the lost teddy', goals: [{ key: 'time', gold: 200, silver: 330 }, { key: 'stars', gold: 0.5, silver: 0.25, more: true, pct: true, word: 'the stars' }] },
   medalValues() { const st = G.mst; return { time: G.time, stars: st.got / st.starN }; },
   stats() { const st = G.mst; return `${Math.min(st.got, st.starN)} of ${st.starN} stars, ${st.sup} super ${st.sup === 1 ? 'pop' : 'pops'}`; },
+  // what comes later (js/painters.js): pencils, marbles and blocks that fly off, the hung planets, the cat awake, the rocket's flight
+  pictures() {
+    const K = JACK.K, D = JACK.Y - 200, cat = (k, o) => [K.cat - 300, D - 100, 0.5, st => { Object.assign(st.cat, { st: k, t: 1, x: K.cat - 300 }, o); st.off = 1; st.dk = 1; }];
+    TOY.later(this, [
+      [3000, JACK.Y - 200, 0.5, st => { TOY.COL.forEach((col, i) => { st.pencils.push({ col, x: 2700 + i * 60, y: JACK.Y, a: 0 }, { ball: 1, col, x: 2700 + i * 60, y: JACK.Y, a: 0 }); st.fx.push({ k: 'pencil', col, x: 2700 + i * 60, y: JACK.Y - 200, a: 0, t: 0 }); }); st.planes.push({ x: 3000, y: JACK.Y - 300, a: 0 }); st.wool = Object.assign(st.wool, { x: 3000 }); st.kite.st = 'fly'; }],
+      [7440, D - 300, 0.4, st => { st.planets.forEach(q => { q.px = q.x; q.py = q.y; }); }], [K.pad, D - 1400, 0.3, st => { st.planets.forEach(q => { q.px = q.x; q.py = q.y; }); }],
+      cat('hunt', { paw: { st: 'up', x: K.cat + 100, y: D, t: 0.4 } }), cat('hunt', { ow: 1 }), cat('play'), cat('sleep'),
+      [K.pad, D - 200, 0.5, st => { st.rk.n = 3; }], [K.pad - 200, 500, 0.5, st => { st.phase = 'fly'; Object.assign(st.rk, { st: 'fly', x: K.pad, y: 700, n: 3, t: 0.2 }); }],
+    ]);
+  },
   backdrop() { return JACKDraw.back(G.mst); },
   draw() { JACKDraw.draw(G.mst); },
   drawTop() { JACKDraw.top(G.mst); },

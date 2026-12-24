@@ -115,7 +115,7 @@ const PFORT = {
     for (let i = 0; i < 4; i++) { const x = this.CX + this.side(q.k) * this.CUSH[i]; if (Math.abs(q.x - x) < (i === 2 ? 62 : 48)) return this.FY - 12 + Math.sin(st.rt * 1.5 + i * 1.9 + q.k) * 5; } return 9999;
   },
   move(st, q, dt, free) {
-    const p = G.players[q.k], I = p.input, g = this.gk(), press = !free && SEA.pressed(p), up = !free && !!(I.jump || I.up), ok = !free && q.stun <= 0, d = ok ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, bx = this.bx(q.k), gy = this.ground(st, q);
+    const p = G.players[q.k], I = p.input, g = this.gk(), press = !free && TOY.pressed(p), up = !free && !!(I.jump || I.up), ok = !free && q.stun <= 0, d = ok ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, bx = this.bx(q.k), gy = this.ground(st, q);
     for (const f of ['cd', 'want', 'stun', 'safe', 'thr', 'happy', 'sad']) q[f] = Math.max(0, q[f] - dt); const down = ok && !!I.down && q.gr;
     // hold the tower, or hide in the dark
     q.hide = down && st.R.k === 'dark' ? 1 : 0; q.hug = down && !q.hide && Math.abs(q.x - bx) < 112 ? 1 : 0; if (q.hug) this.steady(st, q, dt);
@@ -180,7 +180,7 @@ MODES.pillowfort = {
       const p = G.players[c.k], I = p.input, W = st.w[c.k], bx = F.bx(c.k), q = st.q[c.k]; c.wait -= dt; let top = F.top(); for (const b of W.b) if (b.im && b.kind !== 'king' && Math.abs(b.x - bx) < 130) top = Math.min(top, b.y - Math.max(b.hh, Math.abs(Math.sin(b.a)) * b.hw)); c.ty = top; c.y += (Math.max(150, top - 108) - c.y) * Math.min(1, dt * 7); if (!c.y0) { c.y0 = 1; c.y = top - 108; }
       if (c.i < c.n) {
         const d = (I.right ? 1 : 0) - (I.left ? 1 : 0); c.v += clamp(d * 300 - c.v, -2200 * dt, 2200 * dt); c.x = clamp(c.x + c.v * dt, bx - 130, bx + 130); q.x += clamp(c.x - F.side(c.k) * 10 - q.x, -300 * dt, 300 * dt); q.vx = c.v; const late = st.pt > 9.5 || (st.first >= 0 && st.pt - st.ft > 3.2);
-        if (c.wait <= 0 && (SEA.pressed(p) || late)) { const b = F.body(c.list[c.i], c.x, c.y + 34); b.vx = c.v * 0.35; b.vy = 60; b.c = c.k; b.n = c.i; W.b.push(b); c.i++; c.wait = late ? 0.32 : 0.42; c.pop = 0.3; c.px = c.x; c.py = c.y; Sfx.play('pfPop', 0.9 + c.i * 0.08); p.pendingAct = false; if (c.i >= c.n) c.wait = 0.5; }
+        if (c.wait <= 0 && (TOY.pressed(p) || late)) { const b = F.body(c.list[c.i], c.x, c.y + 34); b.vx = c.v * 0.35; b.vy = 60; b.c = c.k; b.n = c.i; W.b.push(b); c.i++; c.wait = late ? 0.32 : 0.42; c.pop = 0.3; c.px = c.x; c.py = c.y; Sfx.play('pfPop', 0.9 + c.i * 0.08); p.pendingAct = false; if (c.i >= c.n) c.wait = 0.5; }
       } else { q.vx = 0; if (!c.king && c.wait <= 0) { let T = null; for (const b of W.b) if (b.im && (!T || b.y - b.hh < T.y - T.hh)) T = b; const K = F.body('king', T.x, T.y - Math.max(T.hh, Math.abs(Math.sin(T.a)) * T.hw) - 90); K.vy = 60; K.c = c.k; W.b.push(K); c.king = 1; Sfx.play('pfTada', c.k ? 0.9 : 1); if (st.first < 0) { st.first = c.k; st.ft = st.pt; q.load = 'gold'; PFORT.say('FIRST! A GOLDEN PILLOW!', q.x, q.y - 120, '#ecc766', 26); } } }
       c.pop = Math.max(0, (c.pop || 0) - dt); if (Math.abs(q.vx) > 40) q.face = Math.sign(q.vx); else q.face = c.k ? -1 : 1; q.gr = 1; const gy = F.ground(st, q); q.y = gy > 9000 ? F.FY - 12 : gy;
     }
@@ -217,6 +217,14 @@ MODES.pillowfort = {
     this.pose(st); this.frame(st, dt);
   },
   stats() { const s = G.mst.stat; return [{ label: 'Pillows thrown', values: s.thrown }, { label: 'Hits on the tower', values: s.hits }, { label: 'Caught', values: s.caught }, { label: 'Fwumps', values: s.fwump }]; },
+  // what comes later (js/painters.js): all five stages with everything that is stacked and thrown there
+  pictures() {
+    const F = PFORT, D = FORTDraw, types = Object.keys(F.AMMO), at = f => [F.CX, 420, 0.7, f];
+    TOY.later({ draw() { Quill.bare(() => { for (const k of [0, 1]) { for (const m of [0, 1, 2]) D.kingPic(k, m); D.lumpPic(k, 0, 0, 1); for (const q of types) D.shot(q, 0, 0, 0, k, 0); } for (let c = 0; c < 12; c++) D.shot('laundry', 0, 0, 0, -1, 0, c); for (const q of ['gold', 'whale', 'sock', 'bomb']) D.paraPic(q); for (const col of [0, 1, 2]) D.feather({ col, x: 0, y: 0, a: 0, s: 1 }, 1); D.crown(0, 0, 0); D.quiltPic(); }); } }, [at()]);
+    TOY.later(this, F.ROUNDS.concat(F.LAST).flatMap(R => [0, 1, 2, 3].map(i => at(st => {
+      this.round(st, R); st.wt = 1; for (const k of [0, 1]) R.set.forEach((kind, j) => { const b = F.body(kind, F.bx(k), 300); b.c = k; b.n = (j + i) % 4; st.w[k].b.push(b); }); if (i % 2) { st.ph = 'fight'; st.gr = { ph: 'open', t: 1, n: 6 }; st.spout = 1; st.er = 5.8; st.q[0].stun = 1; st.q[1].hide = 1; }
+    }))));
+  },
   backdrop() { return typeof FORTDraw !== 'undefined' && FORTDraw.back(G.mst); },
   draw() { FORTDraw.draw(G.mst); },
   drawTop() { FORTDraw.top(G.mst); },
