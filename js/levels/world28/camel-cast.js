@@ -186,3 +186,18 @@ Object.assign(CARA, (() => {
   void LOOK; void inAir;
   return { camel, shadow, person, fennec, FOLKS: FOLK.length, croc, serpent, carpet, puffs, whirl, thorn, rock, date, scarab, gate, hall, leaner, foot, block };
 })());
+
+// Bo's cloth against sun and sand: it hangs down both sides, a double cord holds it, and its tail flies behind
+defineOutfitPart('headcloth', { layer: 'head', lift: 3, earsOver: true, draw(c, o, k) {
+  const g = c.g, col = k(o.col || '#efe2c0', c), st = k(o.stripe || '#2f8f7c', c), ink = o.ink || OF_INK, b = c.face >= 0 ? -1 : 1, w = Math.sin(c.t * 7) * 1.6;
+  g.beginPath(); g.moveTo(b * 9, -21); g.quadraticCurveTo(b * 17, -19 + w, b * 22, -13 + w * 1.6); g.lineTo(b * 19, -7 + w); g.quadraticCurveTo(b * 13, -11, b * 8, -9); g.closePath(); ofFillStroke(g, col, ink, 1.2);
+  g.strokeStyle = st; g.lineWidth = 1.3; g.beginPath(); g.moveTo(b * 13, -15.6 + w * 0.5); g.quadraticCurveTo(b * 17, -13 + w, b * 19.4, -9.6 + w); g.stroke();
+  g.beginPath(); g.moveTo(-13.4, -8); g.quadraticCurveTo(-14, -16, -12, -22); g.bezierCurveTo(-11.4, -31, 11.4, -31, 12, -22); g.quadraticCurveTo(14, -16, 13.4, -8); g.lineTo(9.8, -10); g.quadraticCurveTo(10.6, -16, 9.4, -21.4); g.quadraticCurveTo(0, -23.8, -9.4, -21.4); g.quadraticCurveTo(-10.6, -16, -9.8, -10); g.closePath();
+  g.save(); g.fillStyle = col; g.fill(); g.clip(); g.strokeStyle = st; g.lineWidth = 1.1; for (const x of [-12.2, 12.2]) { g.beginPath(); g.moveTo(x * 0.96, -20); g.quadraticCurveTo(x * 1.06, -14, x, -8); g.stroke(); } g.strokeStyle = 'rgba(90,60,30,0.3)'; g.lineWidth = 0.9; for (const x of [-5, 0.5, 5.5]) { g.beginPath(); g.moveTo(x, -28.6); g.quadraticCurveTo(x * 1.3, -26, x * 1.5, -23); g.stroke(); } g.restore();
+  g.strokeStyle = ink; g.lineWidth = 1.3; g.stroke();
+  for (const [y, h] of [[-24.6, 1.9], [-22.4, 1.9]]) { g.beginPath(); g.moveTo(-11.6, y); g.quadraticCurveTo(0, y - 3, 11.6, y); g.strokeStyle = ink; g.lineWidth = h + 1.1; g.stroke(); g.strokeStyle = st; g.lineWidth = h; g.stroke(); }
+} });
+defineOutfit('camelriders', { // a wound turban, and a cloth held by a cord
+  pip: [['turban', { col: '#fff', gem: '#e8483a' }], ['sash', { col: '#e8483a' }]],
+  bo: [['headcloth', {}], ['sash', { col: '#2fbf9f' }]],
+});

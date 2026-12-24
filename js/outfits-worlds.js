@@ -391,20 +391,17 @@ defineOutfit('boxrobots', { // Robot Rumble: home-made robot suits
 /* ---------- World 28 Pyramid Sands ---------- */
 defineOutfit('pyramid', {
   pip: [['pith', {}], ['vest', { col: '#c8b080' }], ['backpack', { col: '#8a5a32', roll: '#e8483a' }]],
-  bo: [['sunhat', { col: '#e8d6a8', band: '#2fbf9f' }], ['neckerchief', { col: '#fff4dc' }], ['belt', { col: '#8a5a32', buckle: '#2fbf9f', pouch: '#c8b080' }]],
+  bo: [['sunhat', { col: '#e8d6a8', band: '#2fbf9f', earsOver: true }], ['neckerchief', { col: '#fff4dc' }], ['belt', { col: '#8a5a32', buckle: '#2fbf9f', pouch: '#c8b080' }]],
 });
 defineOutfit('tombexplorers', { // Tomb Torch Explorers: felt hat and lamp helmet
   pip: [['fedora', { col: '#9a6a3a' }], ['scarf', { col: '#ffe9c0', stripe: '#e8483a' }], ['belt', { col: '#5a3418', buckle: '#ffd23f', pouch: '#8a5a32' }]],
-  bo: [['pith', { col: '#f4ead0', band: '#2fbf9f' }], ['neckerchief', { col: '#2fbf9f' }], ['backpack', { col: '#7a6a4a', roll: '#ffd23f' }]],
+  bo: [['pith', { col: '#f4ead0', band: '#2fbf9f', earsOver: true }], ['neckerchief', { col: '#2fbf9f' }], ['backpack', { col: '#7a6a4a', roll: '#ffd23f' }]],
 });
 defineOutfit('pharaohs', { // Sliding Stone Puzzle: the double crown and the striped headcloth
   pip: [['pschent', {}], ['collar', { cols: ['#ffd23f', '#2fbf9f', '#ffd23f', '#e8483a'] }]],
-  bo: [['nemes', { col: '#ffc53d', stripe: '#1f8f8a', gem: '#e8483a' }], ['collar', { cols: ['#ffd23f', '#fff4dc', '#2fbf9f', '#ffd23f'] }]],
+  bo: [['nemes', { col: '#ffc53d', stripe: '#1f8f8a', gem: '#2fbf9f' }], ['collar', { cols: ['#ffd23f', '#fff4dc', '#2fbf9f', '#ffd23f'] }]],
 });
-defineOutfit('camelriders', { // Camel Race
-  pip: [['turban', { col: '#fff', gem: '#e8483a' }], ['sash', { col: '#e8483a' }]],
-  bo: [['turban', { col: '#f2d07a', gem: '#2fbf9f' }], ['sash', { col: '#2fbf9f' }]],
-});
+// (28-4's camelriders: js/levels/world28/camel-cast.js)
 
 /* ---------- World 29 Ninja Dojo ---------- */
 defineOutfit('ninjas', {

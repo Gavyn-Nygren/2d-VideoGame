@@ -8,12 +8,13 @@
    These cards show the real level: a few moments of it, played by its own rules with the keys the two pressed (recorded with
    tools/w28/cards.js) and drawn by its own painters. A round of its own is lent to the game for as long as a frame takes. The pictures are
    painted small and kept apart, by the helpers in the background that World 3's cards have (pw3Hand and the rest in world3.js: a card R is
-   entered in their list PW3). Until everything is there the card shows three dots, then a still picture, then it plays.
+   entered in their list PW3). Until everything is there the card shows the land (`wait`) and three dots, then a still picture, then it plays.
    A clip = { at (where: read by the card's `begin`), seed, n (ticks), skip (ticks played before the card shows it), keys: 'ticks.Pip.Bo ...'
    (base 36, the bits of PW28_K) }. */
 const PW28_K = ['left', 'right', 'up', 'down', 'act', 'jump'];
 const PW28_SHOW = {
   'Camel Race': {
+    wait: 'cmdusk',
     begin(M, st, q) { // at: [stage, x, speed, how far off the great snake is]. Both on the sand, one a little behind the other
       const [stage, x, s, worm] = q.at, c = PW28_SHOW.stages[stage] || (PW28_SHOW.stages[stage] = {}); M.setup(st); G.match = { phase: 'live', round: stage + 1, wins: [0, 0] }; M.testStage = stage; try { M.resetRound(stage + 1, { wins: [0, 0] }); } finally { delete M.testStage; }
       if (c.land) Object.assign(st.c, c); else for (const k of ['land', 'deco', 'f']) c[k] = st.c[k]; // (the same land every time round: its pieces are painted once)
@@ -22,12 +23,13 @@ const PW28_SHOW = {
     draw(M) { M.backdrop(); Cam.apply(); M.back(); M.draw(); for (const p of G.players) drawPlayer(p); M.drawTop(); drawParticles(); },
   },
   'Tomb Torch Explorers': {
+    wait: 'brtombs',
     begin(M, st, q) { G.match = null; M.setup(st, G.level); M.from(st, q.at[0]); st.mark = 9; },
     draw(M, st) { const z = Lens.z, y = Lens.y, k = st.ride ? 1.1 : 1.16; Lens.z = z * k; Lens.y = y + (1 - 1 / k) * H / z * 0.3; ctx.save(); M.backdrop(); ctx.restore(); M.draw(); M.drawTop(); drawParticles(); TOMB.show.words(st); Lens.z = z; Lens.y = y; },
   },
   // this one runs on the game's own engine (tiles, stones, pickups), so it gets a level of its own each time
   'Sliding Stone Puzzle': {
-    engine: true,
+    engine: true, wait: 'ssdig',
     begin(M, st, q) {
       const [part, x] = q.at, { F2, F5, ROOF } = SSP, L = G.level = parseLevel(roomDef(LEVELS.find(l => l.name === 'Sliding Stone Puzzle'), 0)), done = (...ids) => { for (const id of ids) { const s = st.S.find(o => o.id === id), h = SSP.homes.find(o => o.id === id); M.put(s, '.'); Object.assign(s, { home: true, lit: 1, tx: h.x, ty: h.y - s.w, X: h.x * T, Y: (h.y - s.w) * T }); if (h.sink) { s.mode = 'sink'; s.sink = 1; s.m.off = true; } else { M.put(s, '%'); Movers.to(s.m, s.X, s.Y); } } }, stand = y => G.players.forEach((p, i) => Object.assign(p, { x: (x + 1.2 - i * 1.4) * T, y: y - PH, vx: 0, vy: 0, grounded: true, alive: true })); for (const l of [Movers, Pickups, Pools]) l.reset(); G.match = null; G.safe = [null, null]; G.spawnPts = L.spawns.map(o => ({ ...o })); M.setup(st, L); st.hello = true; st.crash = 9; st.part = 9;
       if (part === 'hall') { done('sun', 'eye'); stand(F2 * T); } else if (part === 'sand') { stand(F2 * T); }
@@ -96,11 +98,11 @@ function pw28Scout(R) {
 function pw28Show(v, name, t, still) {
   const R = pw28Card(name), c = v.ctx, now = performance.now(), veil = (col, a) => { if (a > 0.01) { c.save(); c.globalAlpha = Math.min(1, a); c.fillStyle = col; c.fillRect(0, 0, v.W, v.H); c.restore(); } }; R.seen = now;
   const at = q => { const [a, b] = pw28Draw(c, v.W, v.H, R, R.play, q, v); veil('#fff2d8', Math.max(1 - a / 0.22, 1 - b / 0.12)); }; if (!PV.paced) { at(t); return; } // (from one moment to the next: a quick flash)
-  const moves = R.last >= 0 && t !== R.last, help = Painters.can && !PW3_HANDS.off, dots = () => { veil('#241917', 1); for (let i = 0; i < 3; i++) v.fillCircle(v.W / 2 + (i - 1) * 13, v.H / 2, 3.4, Brush.a('#f3ead2', 0.14 + 0.2 * Math.max(0, Math.sin(now / 260 - i)))); }; R.last = t;
+  const moves = R.last >= 0 && t !== R.last, help = Painters.can && !PW3_HANDS.off, dots = () => { v.scene(R.show.wait, 200); veil('#241917', 0.25); for (let i = 0; i < 3; i++) v.fillCircle(v.W / 2 + (i - 1) * 13, v.H / 2, 3.4, Brush.a('#f3ead2', 0.14 + 0.2 * Math.max(0, Math.sin(now / 260 - i)))); }; R.last = t;
   if (R.done) { if (R.off === null) R.off = t - still; at((((t - R.off) % R.loop) + R.loop) % R.loop); return; }
   R.off = null; const others = help && R.whole && Object.values(PW3).some(q => !q.whole && !q.hand && now - q.seen < 500); if (R.whole && (!moves || others)) pw3Free(R); else pw3Hand(R); if (help && !R.hand && !R.whole) { dots(); PV.busy = true; return; } // (its turn will come. First a still picture for every card, then the rest)
   if (!R.whole && now - R.tried < 160) { dots(); PV.busy = true; return; } R.tried = now; // (looking what has come in is a whole picture's work: not in every frame)
-  const was = PV.busy; PV.busy = false; at(still); const sky = PV.busy; PV.busy = was; if (R.wait || sky) { if (!R.whole) dots(); PV.busy = true; } else if (!R.whole) { R.whole = true; R.since = now; } if (R.whole) { veil('#241917', 1 - (now - R.since) / 250); if (now - R.since < 260) PV.busy = true; }
+  const was = PV.busy; PV.busy = false; at(still); const sky = PV.busy; PV.busy = was; if (R.wait || sky) { if (!R.whole) dots(); PV.busy = true; } else if (!R.whole) { R.whole = true; R.since = now; } if (R.whole) { veil('#fff2d8', 1 - (now - R.since) / 250); if (now - R.since < 260) PV.busy = true; }
   if (moves && R.whole && (!help || R.hand)) for (let i = 0; i < 2 && !R.done && (!i || performance.now() < PV.until); i++) pw28Scout(R);
 }
 
