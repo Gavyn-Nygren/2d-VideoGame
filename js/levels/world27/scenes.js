@@ -27,6 +27,12 @@ PICKUP_ART.bolt = (c, t) => Quill.bare(() => { ctx.save(); ctx.rotate(Math.sin(t
 
 /* ---------- painters ---------- */
 const P27 = {
+  // FX.word that stays inside the picture and below the bars at its top (`st.bar`: how far those reach down, in px). What
+  // happens well outside the picture keeps its word there
+  say(str, x, y, col, size = 20) {
+    const z = Cam.z || 1, X = Cam.sx(x), Y = Cam.sy(y), m = 14 + String(str).length * size * z * 0.25; if (!Cam.on || X < -90 || X > W + 90 || Y < -220 || Y > H + 60) return FX.word(str, x, y, col, size);
+    const top = (G.mst.bar || 8) + size * z * 0.42 + 32 * z; FX.word(str, x + (clamp(X, m, W - m) - X) / z, y + (Math.max(Y, top) - Y) / z, col, size);
+  },
   // The painters in the background only know the scene the level opens with. This names the later ones for them (painted when
   // Backdrop.warm() asks for the next one), and the small pictures of what moves in them (cogs, rotors, crowds). Without it the
   // page paints a whole hall in the middle of play. Called from `pictures()`
