@@ -163,7 +163,7 @@ MODES.tandem = {
     const was = TDM.dip - b.fall, g = TDM.gap, y0 = tdmY(b.fx, b.d), zs = y0 - TDM_SEA - 95, on = u => was < u && was + dt >= u; b.fall -= dt; const T = was + dt, X = clamp(b.fx, g[0] + 130, g[1] - 130), w = st.whale;
     if (T < 1) { b.z = zs * T * T; b.x = b.fx + (X - b.fx) * T; b.roll = T * 1.3; }
     else if (T < 1.75) { const u = clamp((T - 1.25) / 0.5, 0, 1); b.z = zs + Math.sin(T * 9) * 5 + 175 * u; b.roll = Math.sin(T * 7) * 0.1; if (!w) st.whale = { x: X, u: 0, jet: 0 }; else { w.u = u; w.go = 1; } }
-    else { const u = clamp((T - 1.75) / 0.95, 0, 1); b.x = X + (g[1] + 90 - X) * u; b.z = (zs + 175) * (1 - u) + 1240 * u * (1 - u); b.roll = u * 6.283; }
+    else { const u = clamp((T - 1.75) / 0.95, 0, 1); b.x = X + (g[1] + 90 - X) * u; b.z = (zs + 175) * (1 - u) + 860 * u * (1 - u); b.roll = u * 6.283; }
     if (on(1)) { FX.splash(b.fx, TDM_SEA + 95, 4, '#d8e6e2'); this.say('SPLASH!', b.x, TDM_SEA - 60, '#dcebe6', 44, 1); Sfx.play('splash'); fxShake(0.6); } if (on(1.75)) { st.whale.jet = 1; this.say('Fwoosh!', b.x, TDM_SEA - 200, '#dcebe6', 34, 1); Sfx.play('sjBoing'); FX.splash(b.x, TDM_SEA - 80, 3, '#e8f0ec'); fxShake(0.3); }
     if (b.fall <= 0) { b.fall = 0; b.roll = 0; b.x = g[1] + 90; b.z = 0; b.vz = 330; b.z = 2; b.v = 300; b.safe = 2; Sfx.play('land'); FX.dust(b.x, tdmY(b.x, b.d), 0, 12); } b.y = tdmY(b.x, b.d);
   },
@@ -211,6 +211,6 @@ MODES.tandem = {
 
   cam(st, k) {
     Cam.box = { x: 0, y: 0, w: TDM.end + 900, h: TDM.Y0 + 900 }; const b = st.b, e = st.end > 0, big = b.big || b.fall > 0 ? 1 : 0, z = e ? 1.12 : big ? 0.84 : 0.98 - clamp((b.v - 420) / 300, 0, 1) * 0.09, gy = tdmHill(b.x + (e ? 0 : 130)) * 0.7 + tdmHill(b.x + 420) * (e ? 0 : 0.3) + (e ? tdmHill(b.x) * 0.3 : 0);
-    GAMES.look(b.x + (e ? 40 : 175 + b.v * 0.1), gy - 4 - clamp(b.z, 0, 260) * 0.25 - (big ? 50 : 0) + (b.fall > 0 ? 270 : 0), z, k);
+    GAMES.look(b.x + (e ? 40 : 175 + b.v * 0.1), gy - 4 - clamp(b.z, 0, 260) * 0.25 - (big ? 50 : 0) + (b.fall > 0 ? 320 : 0), z, k);
   },
 };

@@ -97,7 +97,7 @@ Object.assign(MODES.tandem, {
     for (let i = Math.floor((x0 - 340) / D); i * D < x1 + 60; i++) {
       const x = i * D, k = tdmPart(x + D / 2), h = hash(i, 17), y = Math.max(at(x), at(x + D)) + 90, near = TDM.parts.some(q => q.x && q.x - x > -260 && q.x - x < 520); if (x < -300 || k === 0 || k === 5) continue;
       if (k < 3) {
-        const old = k === 2; if ((h >>> 9) % 6 === 0) { const g = i & 1, cv = GAMES.pic('tm_garden' + (old ? 2 : 0) + g, D, 440, 1.25, c => TMpen.garden(Quill.raw(c), D, 440, (old ? 2 : 0) + g)); if (!cv.wait) ctx.drawImage(cv, x, y - 434, D, 440); continue; } const v = (i * 3 + (h >>> 4) % 2) % 10, tall = old ? 440 : 520, name = old ? 'timber' : 'town', cv = GAMES.pic('tm_' + name + v, D, tall, 1.25, c => TMpen[name](c, D, tall, v)); if (!cv.wait) ctx.drawImage(cv, x, y - tall + 6, D, tall);
+        const old = k === 2; if ((h >>> 9) % 6 === 0) { const g = i & 1, cv = GAMES.pic('tm_garden' + (old ? 2 : 0) + g, D + 140, 520, 1.25, c => { c = Quill.raw(c); c.translate(70, 80); TMpen.garden(c, D, 440, (old ? 2 : 0) + g); }); if (!cv.wait) ctx.drawImage(cv, x - 70, y - 514, D + 140, 520); continue; } const v = (i * 3 + (h >>> 4) % 2) % 10, tall = old ? 440 : 520, name = old ? 'timber' : 'town', cv = GAMES.pic('tm_' + name + v, D, tall, 1.25, c => TMpen[name](c, D, tall, v)); if (!cv.wait) ctx.drawImage(cv, x, y - tall + 6, D, tall);
         if (h % 3 !== 1) Lumen.lamp(x + 80, y - 140, 120, '#ffc88a', old ? 0.34 : 0.16);
         if (old && i % 3 === 0 && !near) { const ya = at(x) - 204, yb = at(x + D) - 220, m = (ya + yb) / 2 + 40; GPen.cord(ctx, x, ya, x + D, yb, 20, 1.8); for (let j = 1; j < 6; j++) { const u = j / 6, X = x + D * u, Y = (1 - u) * (1 - u) * ya + 2 * u * (1 - u) * m + u * u * yb; this.put('wash', X, Y + 2, 46, 50, 23, 8, [((j + i) % 5 + 5) % 5], { rot: Math.sin(t * 1.8 + X) * 0.09 }); } }
       } else if (k === 3) {
@@ -154,7 +154,7 @@ Object.assign(MODES.tandem, {
   // they missed the jump: the whale of the harbour comes up under them and blows them over to the other side
   deep(st, t) {
     const b = st.b, w = st.whale; if (w) { const sy = TDM_SEA + 95, up = w.u * 175, y = sy - up, cv = GAMES.pic('tmWhale', 680, 420, 1.1, c => { c = Quill.raw(c); c.translate(340, 12); DVpen.whale(c); }), s = 0.62, h = Math.min(400, (sy - y) / s + 14); if (w.u > 0.02 && !cv.wait) { ctx.drawImage(cv, 0, 0, cv.width, cv.height * h / 420, w.x - 340 * s, y - 12 * s, 680 * s, h * s); } if (w.jet > 0) for (let i = 0; i < 18; i++) { const u = (i / 18 + t * 2.2) % 1, X = 10 + u * u * 70, l = Math.min(1, w.jet * 3); QWater.foam(w.x + (i & 1 ? X : -X) + u * 60, y - u * 330 * l, 8 + u * 20, i, QWater.FALL, (1 - u * 0.5) * l); } QWater.splash(w.x, sy, 190 * Math.min(1, w.u * 2 + 0.2), t, QWater.FALL, { k: Math.min(1, w.u * 3) }); }
-    if (b.fall > 0) this.bike(b, null, st, t);
+    if (b.fall > 0) { this.bike(b, null, st, t); const T = TDM.dip - b.fall; if (T > 0.96 && T < 1.8) QWater.splash(b.x, TDM_SEA + 101, 120, t, QWater.FALL, { k: Math.min(1, (T - 0.96) * 6, (1.8 - T) * 4) }); }
   },
 
   item(q, st, t) {
