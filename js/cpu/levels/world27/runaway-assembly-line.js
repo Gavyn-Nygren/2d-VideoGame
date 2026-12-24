@@ -22,6 +22,11 @@
     const b = T.filter(t => t.kind === 'btn' && !t.st && t.x < P.x + 420 && t.x > P.x - 330).sort((a, b) => a.x - b.x)[0]; if (b && Math.abs(b.x - P.x) < 50 && (Math.sign(b.x - P.x) === P.face || Math.abs(b.x - P.x) < 26)) tap();
     let go = 1; if (b && b.x < P.x - 26 && on) go = -1; const stop = m.stop(st, P.who); if (on && P.x > stop - 90 && go > 0) go = P.x > stop - 60 ? -1 : 0; if (on && b && Math.abs(b.x - P.x) < 30 && !b.st) go = 0;
     if (!on) return air(S, st, P, out, segs, stop);
+    // on the other one's wheel (a high jump can end there): off it on the side from which the own line is in reach
+    if (on.kind === 'pad' && on.cog.who !== 2 && on.cog.who !== P.who) {
+      let best = null; for (const q of segs) if (q.kind !== 'pad' && m.solidNow(st, q) && q.y > P.y + 6) for (const d of [1, -1]) { const x = d > 0 ? on.x1 + 9 : on.x0 - 9, l = 240 * Math.sqrt(2 * (q.y - P.y) / ALINE.g), a = Math.max(q.x0 + 26, x - l), b = Math.min(q.x1 - 26, x + l); if (a < b && (!best || q.x0 + d > best.q.x0 + best.d)) best = { q, d }; }
+      if (best) { S.goal = best.q; out[best.d > 0 ? 'right' : 'left'] = true; } return;
+    }
     if (on.kind === 'pad') { const e = segs.find(q => q.kind !== 'pad' && q.x0 > on.cog.x + 20), c = on.cog; if (e && on.x1 > c.x + c.r * 0.55 && Math.abs(on.y - e.y) < 46 && e.x0 - on.x1 < 70) { out.right = true; S.goal = e; if (P.x > on.x1 - 14 && (on.y > e.y + 9 || e.x0 - on.x1 > 14)) out.jump = true; } else { const d = (on.x0 + on.x1) / 2 + 8 - P.x; if (Math.abs(d) > 14) out[d > 0 ? 'right' : 'left'] = true; } return; }
     if (go > 0) {
       const v = Math.max(120, P.vx), ahead = T.filter(t => t.x > P.x - 60);
@@ -60,7 +65,7 @@
     if (!best) { out.right = true; return; } const d = best.mx - best.x; if (d > 8) out.right = true; else if (d < -8) out.left = true;
   }
   function slide(S, st, P, out, info) {
-    const m = M(), s = P.on, T = m.around(st, P.x, 300), e = s.x1 - P.x, dt = info.dt; out.right = true; for (const t of T) { if (t.kind === 'btn' && !t.st && t.who === P.who && t.x - P.x < 66 && t.x - P.x > -20) { if (!(S.tap > 0)) { out.act = 'tap'; S.tap = 0.3; } } if (t.kind === 'tub' && !t.st && (t.who === 2 || t.who === P.who) && t.x - P.x > 0 && t.x - P.x < 92) out.jump = true; } if (e < 62 && P.x < st.c.slide.x1 - 60 && !m.near(st, P.x + 60, 20).some(q => q !== s && q.f && (q.who === 2 || q.who === P.who) && Math.abs(q.f(P.x) - P.y) < 30 && q.x0 <= s.x1 + 2)) out.jump = true;
+    const m = M(), s = P.on, T = m.around(st, P.x, 300), e = s.x1 - P.x, dt = info.dt; out.right = true; for (const t of T) { if (t.kind === 'btn' && !t.st && t.who === P.who && t.x - P.x < 66 && t.x - P.x > -20) { if (!(S.tap > 0)) { out.act = 'tap'; S.tap = 0.3; } } if (t.kind === 'tub' && !t.st && (t.who === 2 || t.who === P.who) && t.x - P.x > 0 && t.x - P.x < 92) out.jump = true; } if (e < 62 && s.x1 < st.c.slide.x1 - 60 && !m.near(st, P.x + 60, 20).some(q => q !== s && q.f && (q.who === 2 || q.who === P.who) && Math.abs(q.f(P.x) - P.y) < 30 && q.x0 <= s.x1 + 2)) out.jump = true;
   }
   cpuBrain('runbelt', {
     think(S, p, o, dt, info) {
