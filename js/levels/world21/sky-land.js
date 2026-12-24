@@ -205,3 +205,73 @@ SkyInk.city = (c, w, h, P, sd) => {
 };
 SkyInk.cityLights = (c, w, sd) => { c.fillStyle = 'rgba(255,214,128,0.95)'; for (const [x, hh, ww, k] of SkyInk.CITY(w, sd)) { if (k === 1 && hh < w * 0.5) { c.fillRect(x - hh * 0.05, -hh * 0.22, hh * 0.1, hh * 0.14); continue; } const n = Math.max(1, Math.round(hh / (ww * 1.6))); for (let i = 0; i < n; i++) c.fillRect(x + (i & 1 ? 0.12 : -0.14) * ww - ww * 0.07, 1 - hh * 0.72 * (0.28 + 0.62 * i / n) - ww * 0.48, ww * 0.14, ww * 0.26); } };
 Quill.pens(SkyInk, ['city', 'cityLights']);
+
+// a painter of the game's own kit (QB.tree, QB.house ...) with its colours taken as they are: SkyInk.qb(c, 'tree', x, y, ...)
+SkyInk.qb = (c, name, ...q) => QB[name](c, ...q); Quill.pens(SkyInk, ['qb']);
+
+// ---------- for a level that goes up through the sky, and for clouds that go by
+Object.assign(SkyLand, {
+  // From one stage of a climb to the next, e = 0..1. a, b: [set, look]; ua, ub: how far the land of each has sunk (px, times the
+  // strip's own up). Skies, clouds and lands melt into each other, the sun travels. (In draw() a new land rises from below, which
+  // is what a road does; somebody who climbs sees the old one sink and the new one come out of the clouds.)
+  climb(a, ua, b, ub, e, camX) {
+    if (e <= 0) b = null; else if (e >= 1) { a = b; ua = ub; b = null; } const A = this.LOOK[a[1]], B = b && this.LOOK[b[1]], t = reduceMotion ? 0 : G.clock, z0 = Cam.on ? Cam.z - 1 : 0, ga = ctx.globalAlpha, al = k => { ctx.globalAlpha = ga * clamp(k, 0, 1); }, same = b && a[0] === b[0], ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+    const row = (cv, off, dy, z) => { const w = cv.w * z, y = H - H * z + dy; if (y > H) return; let x = W / 2 + (-((off % cv.w + cv.w) % cv.w) - W / 2) * z; while (x > -20) x -= w; for (; x < W + 20; x += w) if (x + w > -20) ctx.drawImage(cv, x, y, w + 0.5, cv.h * z); };
+    ctx.save(); ctx.imageSmoothingEnabled = true; const sky = (q, k, K) => { const cv = this.pic(q[0], q[1], -1); al(k); if (cv) ctx.drawImage(cv, -14, -14, W + 28, H + 28); else { const g = ctx.createLinearGradient(0, 0, 0, H); for (const [u, col] of K.sky) g.addColorStop(u, col); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); } }; sky(a, 1, A); if (b) sky(b, e, B);
+    const orb = (q, k, x, y) => { const cv = k > 0.01 && this.pic(q[0], q[1], -3); if (cv) { al(k); ctx.drawImage(cv, x - cv.w / 2, y - cv.h / 2, cv.w, cv.h); } }, p = A.sun || A.moon, q = b && (B.sun || B.moon), kind = K => (K.sun ? 1 : K.moon ? 2 : 0);
+    if (!b) { if (p) orb(a, 1, p[0], p[1]); } else if (p && q && kind(A) === kind(B)) { const x = p[0] + (q[0] - p[0]) * e, y = p[1] + (q[1] - p[1]) * e; orb(a, Math.min(1, 2 - 2 * e), x, y); orb(b, e, x, y); } else { if (p) orb(a, 1 - ease(e * 1.6), p[0], p[1] + 200 * e); if (q) orb(b, ease(e * 1.8 - 0.8), q[0], q[1] + 150 * (1 - e)); }
+    const clouds = (u, k, K, up) => { const cv = K.cloud && this.pic(u[0], u[1], -2); if (cv) { al(k); row(cv, camX * 0.015 + t * 4, up * 0.02, 1); } }; clouds(a, b ? 1 - ease(e * 1.4 - 0.4) : 1, A, ua); if (b) clouds(b, ease(e * 1.4), B, ub);
+    const strip = ([set, look], i, k, up) => { const L = this.sets[set][i], z = 1 + z0 * Math.min(1, L.par) * 0.7, dy = up * (L.up === undefined ? L.par : L.up); if (k < 0.004 || H - H * z + dy > H) return; const cv = this.pic(set, look, i); al(k); if (cv) row(cv, camX * L.par, dy, z); };
+    if (!b) this.sets[a[0]].forEach((L, i) => strip(a, i, 1, ua)); else if (same) this.sets[a[0]].forEach((L, i) => { strip(a, i, 1, ua); strip(b, i, e, ub); }); else { this.sets[a[0]].forEach((L, i) => strip(a, i, 1 - ease(e * 1.5 - 0.5), ua)); this.sets[b[0]].forEach((L, i) => strip(b, i, ease(e * 1.5), ub)); }
+    ctx.restore();
+  },
+  // loose clouds that go by at a depth of their own (par), strewn by chance over the whole sky: name = whose colours (pal), n: how
+  // many of ten places have one, a: how solid. o: { cell: [w, h], size, tall, seed, foot, lit: (i, j) => 0..1 lightning inside }
+  PUFFS: [1, 0.66, 1.3, 0.5, 0.84],
+  puff(name, pal, k, size, o) { const w = size * this.PUFFS[k]; return artSprite('skPuff' + name + size + k, w * 1.3, w * 0.86, w * 0.65, w * 0.66, c => QB.cloud(Quill.raw(c), 0, 0, w, pal, k * 3 + (o.seed || 2), { foot: o.foot, tall: o.tall }), 1); },
+  puffs(name, pal, camX, camY, par, n, a, o = {}) {
+    if (a <= 0.01) return; const z = Cam.on ? 1 + (Cam.z - 1) * par : 1, [cw, ch] = o.cell || [340, 210], size = o.size || 240, X = camX * par + (reduceMotion ? 0 : G.clock * (o.drift || 0)), Y = camY * par, sd = o.seed || 2, m = size * 0.75; if (this.listing()) for (let k = 0; k < 5; k++) { this.puff(name, pal, k, size, o); if (o.lit) this.puff(name + 'L', o.litPal, k, size, o); }
+    Quill.bare(() => { ctx.save(); const ga = ctx.globalAlpha * a; ctx.scale(z, z); for (let j = Math.floor((Y - m) / ch); j <= (Y + H / z + m) / ch; j++) for (let i = Math.floor((X - m) / cw); i <= (X + W / z + m) / cw; i++) {
+      const h = hash(i * 7 + j * 131 + 5000, sd); if (h % 10 >= n) continue; const k = (h >>> 5) % 5, x = (i + 0.15 + ((h >>> 9) % 100) / 142) * cw - X, y = (j + 0.15 + ((h >>> 17) % 100) / 142) * ch - Y; ctx.globalAlpha = ga; blitSprite(this.puff(name, pal, k, size, o), x, y); const L = o.lit ? o.lit(i, j, h) : 0; if (L > 0.02) { ctx.globalAlpha = ga * L; blitSprite(this.puff(name + 'L', o.litPal, k, size, o), x, y); }
+    } ctx.restore(); });
+  },
+  // a layer of cloud right across the way, 1000 px of it, thick in the middle: one flies through. Origin: its middle
+  bank(name, pal) {
+    return artSprite('skBank' + name, 1000, 470, 0, 235, g => { const c = Quill.raw(g), w = 1000, p = (x, m, fn) => { for (const d of [-w, 0, w]) if (x + d > -m && x + d < w + m) fn(x + d); }, R = Brush.rng(name.length + 5), D = hexOf(qMix(pal.mid, pal.dark, 0.45)); const b = c.createLinearGradient(0, -90, 0, 130); b.addColorStop(0, rgbaOf(D, 0)); b.addColorStop(0.3, D); b.addColorStop(0.7, D); b.addColorStop(1, rgbaOf(D, 0)); c.fillStyle = b; c.fillRect(0, -90, w, 220);
+      for (let i = 0; i < 70; i++) { const x = R(0, w), y = R(-70, 150), l = R(120, 320); p(x, l, X => { c.save(); c.globalAlpha = R(0.25, 0.6); c.translate(X, y); c.drawImage(Quill.stamp(hexOf(i % 3 ? pal.dark : pal.mid), 1 + i % 4), -l / 2, -l * 0.07, l, l * 0.14); c.restore(); }); }
+      for (const [x, y, s, k] of [[90, -40, 330, 3], [380, -62, 400, 8], [690, -34, 350, 12], [930, -58, 300, 5], [230, 34, 420, 14], [560, 48, 460, 7], [850, 30, 400, 9], [40, 104, 360, 6], [400, 118, 380, 15], [730, 112, 420, 4]]) p(x, s * 0.7, X => QB.cloud(c, X, y, s, pal, k, { foot: y > 90 ? undefined : false })); }, 1);
+  },
+  banks(list, V, t, al) { for (const [y, name, pal] of list) { if (this.listing()) this.bank(name, pal); if (y < V.y - 240 || y > V.y + V.h + 240) continue; const sp = this.bank(name, pal), o = (reduceMotion ? 0 : t * 12) % 1000; ctx.save(); ctx.globalAlpha *= al(y); for (let x = Math.floor((V.x + o) / 1000) * 1000 - o; x < V.x + V.w; x += 999.6) blitSprite(sp, x, y); ctx.restore(); } },
+  // northern lights: two curtains that hang in folds and drift past each other. y: their lower hem on the screen
+  curtain(k) {
+    return artSprite('skAur' + k, 1500, 330, 0, 0, g => { const c = Quill.raw(g), R = Brush.rng(k * 9 + 3), hem = x => 236 + 32 * Math.sin(x * 6.2832 / 1500 * 2 + k * 2) + 17 * Math.sin(x * 6.2832 / 1500 * 5 + k) + 7 * Math.sin(x * 6.2832 / 1500 * 13), Q = [['#8fdcae', '#5fb8a6', '#5f7fb8'], ['#7fc8b8', '#5b9cb4', '#6f78b0']][k], px = 1 / (c.getTransform().a || 1), on = x => 0.45 + 0.55 * Math.max(0, Math.sin(x * 6.2832 / 1500 * 3 + k * 1.4 + 0.6)); c.globalCompositeOperation = 'lighter';
+      for (let x = 0; x < 1500; x += px) { const n = 0.5 + 0.45 * Quill.n1(k + 5, x * 0.045), f = on(x), l = (70 + 150 * n) * (0.55 + 0.45 * f), y = hem(x), q = c.createLinearGradient(0, y - l, 0, y + 50); q.addColorStop(0, rgbaOf(Q[2], 0)); q.addColorStop(0.3, rgbaOf(Q[2], 0.1 * f)); q.addColorStop(0.58, rgbaOf(Q[1], 0.2 * f)); q.addColorStop(0.76, rgbaOf(Q[0], 0.4 * f)); q.addColorStop(0.86, rgbaOf(Q[0], 0.15 * f)); q.addColorStop(1, rgbaOf(Q[0], 0)); c.fillStyle = q; c.fillRect(x, y - l, px, l + 50); }
+      for (let i = 0; i < 260; i++) { const x = R(0, 1500), y = hem(x), l = R(40, 150); c.save(); c.translate(x, y - l * 0.42); c.rotate(1.57 + R(-0.05, 0.05)); c.globalAlpha = R(0.05, 0.2) * Math.max(0.15, on(x) * 1.8 - 0.8); c.drawImage(Quill.stamp(Q[R() < 0.6 ? 0 : 1], R.int(1, 4)), -l / 2, -l * 0.05, l, l * 0.1); c.restore(); } }, 0.6);
+  },
+  aurora(t, y, a, camX = 0) { if (reduceMotion) t = 4; if (a <= 0.01) return; Quill.bare(() => { ctx.save(); const ga = ctx.globalAlpha * a; ctx.globalCompositeOperation = 'lighter'; for (const k of [0, 1]) { const sp = this.curtain(k), o = (((t * (k ? -5 : 7) + camX * (k ? 0.02 : 0.03) + k * 600) % 1500) + 1500) % 1500; ctx.globalAlpha = clamp(ga * (0.78 + 0.22 * Math.sin(t * 0.5 + k * 2)), 0, 1); for (let x = -o; x < W; x += 1500) blitSprite(sp, x, y - 240 + k * 46); } ctx.restore(); }); },
+  // water that falls off an isle into the open sky: it thins out on the way and is gone (QWater.fall ends in a splash). x, y: the
+  // edge, w wide, h: how far down one still sees it. Drawn on a loose sheet, so that its end can be brushed away
+  fall(x, y, w, h, t) {
+    const V = Cam.view(), m = ctx.getTransform(); if (x + w * 2 < V.x || x - w * 2 > V.x + V.w || y > V.y + V.h || y + h < V.y) return; const L = Math.floor(m.a * (x - w * 1.7) + m.e), T0 = Math.max(0, Math.floor(m.d * (y - 4) + m.f)), LW = Math.ceil(m.a * w * 3.4) + 1, LH = Math.min(canvas.height, Math.ceil(m.d * (y + h) + m.f)) - T0; if (LH < 2) return;
+    const cv = this._loose || (this._loose = document.createElement('canvas')); if (cv.width < LW || cv.height < LH) { cv.width = Math.max(cv.width, Math.ceil(LW / 64) * 64); cv.height = Math.max(cv.height, Math.ceil(LH / 128) * 128); } const g = this._pen || (this._pen = Pictures.tend(cv.getContext('2d'))), k = ctx;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = k.imageSmoothingQuality; g.setTransform(m.a, 0, 0, m.d, m.e - L, m.f - T0); ctx = g; try { QWater.fall(x, y, y + h + 60, w, t, QWater.FALL, { splash: false }); } finally { ctx = k; }
+    g.globalCompositeOperation = 'destination-in'; const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#000'); q.addColorStop(0.36, 'rgba(0,0,0,0.94)'); q.addColorStop(0.7, 'rgba(0,0,0,0.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - w * 2, y - 10, w * 4, h + 14); g.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(cv, 0, 0, LW, LH, L, T0, LW, LH); ctx.restore();
+  },
+  // For a mode's hook pictures(): the painters in the background see a level as it begins. Here it acts out for them what comes
+  // later, on a copy of its state. views: [x, y the middle of the picture, zoom, (st) => how things stand then, [clock, ...]]
+  later(M, views, hooks = ['backdrop', 'back', 'draw', 'drawTop']) {
+    if (!this.listing()) return; const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object') return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
+    try { for (const [x, y, z, set, clocks = [0.3]] of views) { const st = copy(was[0]); if (set) set(st); for (const t of clocks) { G.mst = st; G.clock = t; Object.assign(Cam, { x: x - W / z / 2, y: y - H / z / 2, z, cx: x, cy: y }); for (const k of hooks) if (M[k]) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: later: ' + k + ': ' + e.message); } } }
+    } finally { [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
+  },
+  // two lights of the game mixed (SkyLand.light), for Lumen.look
+  mixLight(a, b, e) { const p = this.light[a], q = this.light[b], o = {}; for (const n of new Set([...Object.keys(p), ...Object.keys(q)])) { const u = p[n] === undefined ? q[n] : p[n], v = q[n] === undefined ? p[n] : q[n]; o[n] = typeof v === 'number' ? u + (v - u) * e : Array.isArray(v) ? v.map((w, i) => u[i] + (w - u[i]) * e) : tMix(u, v, Math.round(e * 30) / 30); } return o; },
+});
+
+// the same lands for the loading screen (loadScene in a level's definition)
+SkyLand.scene = (name, set, look) => {
+  const K = SkyLand.LOOK[look], S = SkyLand.sets[set], as = (air, fn) => { const a = Quill.air, u = Quill.pure; Quill.pure = true; Quill.air = air; try { fn(); } finally { Quill.air = a; Quill.pure = u; } };
+  Backdrop.scene(name, { sky: c => as(0, () => SkyLand.sky(c, K)), clouds: { n: 6, y: [90, 240], w: [170, 330], pal: K.cloud, speed: 5 }, layers: S.map((L, i) => ({ par: L.par, w: L.w, paint: (c, w, h) => as(L.air || 0, () => SkyLand.land(c, [w, h], L, K, i, S.length)) })) });
+};
+SkyLand.scene('w21morning', 'valley', 'morning');
