@@ -77,11 +77,22 @@ const DOLDraw = {
     const hands = diz ? [[-11, -20 + Math.sin(ph * 2) * 3], [11, -20 - Math.sin(ph * 2) * 3]] : cheer ? [[-12, -29 + Math.sin(ph) * 2], [8, -7]] : D.zoomT > 0 ? [[10, -9], [13, -11]] : [[8, -7], [12, -8]];
     SEA.hero(k, q.x, q.y, { rot: q.a - (D.air ? 0 : fast * 0.12), scale: 0.98, pose: 'sit', face: 1, hands, mood: diz ? 'scared' : D.zoomT > 0 ? 'fierce' : D.happy > 0 || cheer ? 'happy' : inA && D.vy > 300 ? 'wow' : undefined, gaze: [0.8, D.air && D.vy > 150 ? 0.6 : -0.1], stun: D.stun > 0 ? 1 : 0 });
     DOLart.flipper(k, q, s, D.beat); ctx.restore();
+    if (D.bub) DEEP.put(ctx, this.big(), D.x, D.y - 12, Math.sin(t * 3) * 0.06, 1 + Math.sin(t * 9) * 0.025, 1 - Math.sin(t * 9) * 0.025); // (a big bubble carries whoever is stuck past the rock)
     // water streams off whoever has just come out
     if (inA && D.airT < 0.9) { const g = Quill.raw(ctx); g.fillStyle = rgbaOf(this.K(st.i).foam, 0.9); g.beginPath(); for (let i = 0; i < 14; i++) { const u = (t * 2.2 + i * 0.17) % 1, w = i / 13 - 0.5, X = D.x + Math.cos(D.a) * w * 120 - D.vx * u * 0.05, Y = D.y + Math.sin(D.a) * w * 120 + 16 + u * u * 46, r = 2.2 * (1 - u) * (1 - D.airT); if (r > 0.3) { g.moveTo(X + r, Y); g.ellipse(X, Y, r, r * 1.6, 0, 0, 6.3); } } g.fill(); }
     if (diz) for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; this.starAt(D.x + Math.cos(a) * 26, D.y - 48 + Math.sin(a) * 7, 0.5, 1); }
     // three zoom stars over the rider's head
     if (G.mode === 'play') { const y = D.y - 78, no = D.noStar > 0 ? Math.sin(D.noStar * 60) * 4 : 0; for (let i = 0; i < 3; i++) { const u = clamp(D.star - i, 0, 1); this.starAt(D.x - 22 + i * 22 + no, y - (i === 1 ? 4 : 0), u >= 1 ? 1 + 0.06 * Math.sin(t * 5 + i) : 0.88, u); } }
+  },
+  // the bubble that carries a dolphin and its rider past the rock
+  big() {
+    return DEEP.pic('drbub', [-88, -88, 88, 88], c => {
+      const r = 80, P = Quill.path(g => g.ellipse(0, 0, r, r * 0.97, 0, 0, 6.3)), g = c.createRadialGradient(16, -22, 14, 0, 0, r);
+      g.addColorStop(0, 'rgba(236,250,244,0.03)'); g.addColorStop(0.74, 'rgba(200,232,232,0.1)'); g.addColorStop(1, 'rgba(226,246,240,0.5)'); c.fillStyle = g; P.on(c); c.fill();
+      Quill.ink(c, P, 2.2, 'rgba(24,52,72,0.72)', { seed: 5, wob: 0.6 });
+      const arc = (R, a, b, w, col) => Quill.line(c, Array.from({ length: 9 }, (_, i) => [Math.cos(a + (b - a) * i / 8) * R, Math.sin(a + (b - a) * i / 8) * R]).flat(), w, col);
+      arc(71, 3.5, 4.5, 6, 'rgba(255,255,250,0.85)'); arc(71, 4.7, 4.95, 5, 'rgba(255,255,250,0.7)'); arc(72, 0.5, 1.5, 3, 'rgba(255,255,250,0.5)'); arc(64, 0.75, 1.3, 1.6, 'rgba(24,52,72,0.3)');
+    }, 1.5);
   },
   // a gilded star, filled from below: u 0..1
   starPic(c, lit) { const P = Quill.path(g => { for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, r = i & 1 ? 5.4 : 11; i ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); }); if (lit) { Quill.form(c, P, '#e6b23e', { w: 1.8, seed: 3, shade: 0.35 }); Quill.lines(c, [[0, -8.6, -1.6, -3.4, -7, -3]], 1.2, 'rgba(255,248,214,0.9)', { smooth: true, wob: 0 }); } else { Quill.fill(c, P, 'rgba(28,30,44,0.72)'); Quill.ink(c, P, 1.5, 'rgba(236,226,200,0.75)', { wob: 0.05 }); } },

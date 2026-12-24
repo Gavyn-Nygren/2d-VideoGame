@@ -149,10 +149,40 @@ Object.assign(SUBD, {
   },
   ringAt(st, i) { const w = st.wreck, r = st.rings[i], c = Math.cos(w.tilt), s = Math.sin(w.tilt); return [w.x + r[0] * c - r[1] * s, w.y + r[0] * s + r[1] * c]; },
 
+  // is there room for the sub in square (i, j) of the chart? (20 px squares, each looked at once)
+  room(i, j) {
+    const M = this._room || (this._room = new Map()), key = i * 1000 + j; let v = M.get(key); if (v !== undefined) return v; const x = i * 20 + 10, y = j * 20 + 10;
+    v = y > this.sea && x > 60 && y < 3700 && ![[-32, 5, 28], [34, 5, 28], [0, -30, 31]].some(b => this.land.hit(x + b[0], y + b[1], b[2])); M.set(key, v); return v;
+  },
+  // how many squares it is from everywhere around to way point k
+  chart(k) {
+    const C = this._chart || (this._chart = []); if (C[k]) return C[k]; const D = C[k] = new Map(), i0 = Math.floor(this.way[k][0] / 20), j0 = Math.floor(this.way[k][1] / 20); let ring = [];
+    for (let r = 1; r < 8 && !ring.length; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (this.room(i0 + a, j0 + b)) { D.set((i0 + a) * 1000 + j0 + b, 0); ring.push([i0 + a, j0 + b]); }
+    for (let n = 1; n < 130 && ring.length; n++) { const next = []; for (const [i, j] of ring) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const key = (i + a) * 1000 + j + b; if (!D.has(key) && this.room(i + a, j + b)) { D.set(key, n); next.push([i + a, j + b]); } } ring = next; }
+    return D;
+  },
+  // where to steer for way point k: there, or round whatever rock is in between (they may have drifted off, or a long way back)
+  toward(st, k) {
+    const s = st.sub, v = st.via; if (v && v.k === k && st.t >= v.t && st.t - v.t < 0.2) return v.p;
+    const open = (x, y) => { const dx = x - s.x, dy = y - s.y, d = Math.hypot(dx, dy); for (let q = 24; q < d; q += 16) if (!this.room(Math.floor((s.x + dx * q / d) / 20), Math.floor((s.y + dy * q / d) / 20))) return false; return true; };
+    let p = this.way[k], i = Math.floor(s.x / 20), j = Math.floor(s.y / 20); if (!open(...p)) {
+      // the chart that knows this place, and the square of it that is nearest
+      let D = null, b = 1e9; const at = (i, j) => { const d = D.get(i * 1000 + j); return d === undefined ? 1e9 : d; };
+      for (let m = k; m >= 0 && b === 1e9; m--) { D = this.chart(m); for (let r = 0; r < 7 && b === 1e9; r++) { let e = 1e9, c = null; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) { const d = at(i + x, j + y) + Math.hypot(x, y) * 3; if (d < e) { e = d; c = [i + x, j + y]; } } if (c) { [i, j] = c; b = at(i, j); p = [i * 20 + 10, j * 20 + 10]; } } }
+      for (let n = 0; n < 40 && b < 1e9 && b > 0; n++) { let to = null, d = b; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const e = at(i + x, j + y); if (e < d) { d = e; to = [i + x, j + y]; } } if (!to) break; [i, j] = to; b = d; const q = [i * 20 + 10, j * 20 + 10]; if (n > 2 && !open(...q)) break; p = q; }
+      const dx = p[0] - s.x, dy = p[1] - s.y, d = Math.hypot(dx, dy); if (d > 1 && d < 150) p = [s.x + dx / d * 150, s.y + dy / d * 150]; // (a direction to hold, not a spot to stop at)
+    }
+    st.via = { k, t: st.t, p }; return p;
+  },
   // what to do next: { sx, sy (where the sub should be), tx, ty (where the claw should be), act: 'grab' | 'drop', turbo, why }
   plan(st) {
     const out = this.next(st), c = st.claw.hold; // (hands full, and a job to do: away with the barrel first)
-    if (c && (c.kind === 'barrel' || c.kind === 'puffer') && ['plug', 'knot', 'anchor', 'bag'].includes(out.why)) Object.assign(out, { why: 'throw', act: 'drop', tx: st.sub.x - 120, ty: st.sub.y }); return out;
+    if (c && (c.kind === 'barrel' || c.kind === 'puffer') && ['plug', 'knot', 'anchor', 'bag'].includes(out.why)) Object.assign(out, { why: 'throw', act: 'drop', tx: st.sub.x - 120, ty: st.sub.y });
+    // beside the wreck, and the job is over it or behind it: up and over
+    const w = st.wreck, s = st.sub, dx = s.x - w.x, side = Math.sign(dx) || 1; if ((out.why === 'bag' || out.why === 'hook') && !w.lift && Math.abs(dx) > 412 && Math.abs(dx) < 620 && (out.sx - w.x) * side < 412) {
+      if (s.y > w.y - 300) { out.sx = w.x + side * 480; out.sy = w.y - 400; } else { out.sx = Math.max(-1, Math.min(1, (out.sx - w.x) / 300)) * 300 + w.x; out.sy = Math.min(out.sy, w.y - 340); }
+    }
+    return out;
   },
   next(st) {
     const s = st.sub, S = SUBD, way = S.way, out = { why: 'go' };
@@ -160,7 +190,7 @@ Object.assign(SUBD, {
     if (!st.plug.done && s.x > 2700) { const h = st.claw.hold === st.plug; return { why: h ? 'pull' : 'plug', sx: h ? 2700 : 2975, sy: h ? 650 : 632, tx: 3104, ty: 655, act: h ? '' : 'grab', turbo: h && st.plug.strain > 0.2 }; }
     for (const k of st.knots) if (!k.done && s.x > k.x - 360 && s.x < k.x + 80) { const h = st.claw.hold === k; return { why: h ? 'pull' : 'knot', sx: h ? k.x - 420 : k.x - 128, sy: k.y - 30, tx: k.x, ty: k.y, act: h ? '' : 'grab' }; }
     const q = st.sq;
-    if (q.mode === 'stuck' && !st.anchor.done) { const h = st.claw.hold === st.anchor; return { why: h ? 'pull' : 'anchor', sx: h ? 11600 : 11210, sy: h ? 3180 : 3150, tx: st.anchor.x, ty: st.anchor.y, act: h ? '' : 'grab', turbo: h }; }
+    if (q.mode === 'stuck' && !st.anchor.done && s.x > 10700) { const h = st.claw.hold === st.anchor; return { why: h ? 'pull' : 'anchor', sx: h ? 11600 : 11210, sy: h ? 3180 : 3150, tx: st.anchor.x, ty: st.anchor.y, act: h ? '' : 'grab', turbo: h }; }
     if (q.arm.st === 'hold') Object.assign(out, { tx: q.arm.x, ty: q.arm.y, act: 'grab', why: 'pinch' });
     const c = st.claw.hold; if (c && (c.kind === 'barrel' || c.kind === 'puffer')) Object.assign(out, { tx: s.x - 120, ty: s.y, act: 'drop', why: 'throw' });
     if (s.x > 11060 && st.anchor.done) {
@@ -170,7 +200,7 @@ Object.assign(SUBD, {
     }
     // along the way, or along the cave
     while (st.k < way.length - 1 && (Math.hypot(way[st.k][0] - s.x, way[st.k][1] - s.y) < 95 || (way[st.k][0] < s.x - 60 && st.k < 16))) st.k++;
-    if (s.x > 6000 && s.y > 2990) { const x = Math.min(11230, s.x + 190); out.sx = x; out.sy = x < 11010 ? S.cave(x).c   : 3150; } else { out.sx = way[st.k][0]; out.sy = way[st.k][1]; }
+    if (s.x > 6000 && s.y > 2990) { const x = Math.min(11230, s.x + 190); out.sx = x; out.sy = x < 11010 ? S.cave(x).c   : 3150; } else { const p = S.toward(st, st.k); out.sx = p[0]; out.sy = p[1]; }
     const w = st.walls.find(v => !v.broken); if (w) { if (w.up) { if (s.x > 5560 && s.y > 830 && s.y < 1130) { out.sx = 5835; out.sy = Math.abs(s.x - 5835) < 60 ? 1300 : 960; out.turbo = Math.abs(s.x - 5835) < 90 && s.y > 860; out.ram = out.turbo ? 'down' : ''; } } else if (s.x > w.x - 420 && s.x < w.x) { out.sx = w.x + 200; out.sy = w.y; out.turbo = s.x > w.x - 260; out.ram = out.turbo ? 'right' : ''; } }
     if (q.mode === 'chase' && q.arm.st === 'aim' && q.arm.t < 0.3) out.turbo = true;
     return out;

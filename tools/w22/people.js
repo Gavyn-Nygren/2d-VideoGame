@@ -20,7 +20,7 @@
 //   idle    never touches a key; kright, kleft, kup, kdown, kact hold theirs down from beginning to end (those needn't finish)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place or in rock, or makes no headway for 45 s
-// (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (8 px or more) within 4 s.
+// (90 s beside somebody who is away or stays behind, 75 s where a holder steers the submarine back and forth). "turned" is how often the computer went the other way (8 px or more) within 4 s.
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
@@ -32,7 +32,7 @@ if (runs) for (const r of runs.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.
 else for (const s of many(opt('seeds', '1'))) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, s]);
 
 // plays one run in the page
-async function play({ code, style, as, seed, maxT, skill, trace, words, shots, ask, watch }) {
+async function play({ code, style, as, seed, maxT, skill, trace, words, shots, ask, watch, back }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random;
   window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
   G.manual = true; G.time = 0; G.clock = 0; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; if (P.LEVELS[i].kind === 'versus') CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i];
@@ -94,11 +94,19 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
     dolphinrace: () => [G.match.round, G.match.wins, f(Math.max(st.pl[0].x, st.pl[1].x), 500), f(st.pl[as].x, 700)].join() }[mode];
   // somebody inside rock or outside the level
   const inRock = { subduo: () => { const h = SUBD.land.hit(st.sub.x, st.sub.y, 4); return h && 'the sub'; }, diverope: () => (st.phase === 'dock' || st.phase === 'drop' || st.phase === 'home' ? '' : ROPD.land.hit(st.bell.x, st.bell.y, 4) ? 'the bell' : ROPD.land.hit(st.pip.x, st.pip.y, 2) ? 'Pip' : ''), shipwreck: () => { for (const h of st.h) for (const L of WRECK.solids(st)) for (const b of L) if (h.x > b[0] + 5 && h.x < b[2] - 5 && h.y > b[1] + 5 && h.y < b[3] - 5) return 'a hero (' + b.map(Math.round) + ')'; return ''; }, dolphinrace: () => (st.pl.some(D => !D.tw && st.C.crag.hit(D.x, D.y, 1)) ? 'a dolphin' : '') }[mode];
+  // --back: every 15 to 30 s they find themselves on a spot where they were up to 25 s ago. Do they find the way again?
+  const been = []; let backAt = 15; const copy = v => JSON.parse(JSON.stringify(v)), putBack = () => {
+    const T = n * DT, busy = { subduo: () => st.phase !== 'go' || st.claw.hold || st.sub.air || /chase|wake|ram/.test(st.sq.mode) || st.sq.arm.st === 'hold' || st.wreck.lift, diverope: () => st.phase !== 'dive' || st.pip.hold, shipwreck: () => st.claw.on || /theft|finale|out/.test(st.stage) || st.arms.some(a => a.st === 'bo'), dolphinrace: () => true }[mode](); if (busy) return;
+    if (n % 60 === 0) been.push({ subduo: () => ({ sub: { x: st.sub.x, y: st.sub.y } }), diverope: () => copy({ bell: { x: st.bell.x, y: st.bell.y }, pip: { x: st.pip.x, y: st.pip.y }, rope: st.rope }), shipwreck: () => copy({ h: st.h.map(h => ({ x: h.x, y: h.y })) }) }[mode]());
+    if (T < backAt || been.length < 12) return; backAt = T + 15 + R() * 15; const q = been[Math.max(0, been.length - 4 - Math.floor(R() * 46))];
+    if (mode === 'subduo') Object.assign(st.sub, q.sub, { vx: 0, vy: 0 }); else if (mode === 'diverope') { Object.assign(st.bell, q.bell, { vx: 0, vy: 0 }); Object.assign(st.pip, q.pip, { vx: 0, vy: 0 }); st.rope.forEach((o, i) => Object.assign(o, copy(q.rope[i]))); } else { const w = R() * 3; q.h.forEach((o, i) => { if (Math.floor(w) !== i) Object.assign(st.h[i], o, { vx: 0, vy: 0 }); }); }
+    if (inRock()) backAt = T; else jumps.push(T.toFixed(0)); // (a door has shut there since: another spot)
+  }, jumps = [];
   const watching = watch && new Function('st', 'P', 'return ' + watch);
   const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, rock = 0, rockMax = 0, rockAt = ''; const turns = [], lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 7 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
   while (n < steps && G.mode === 'play') {
     for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
-      cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
+      if (back) putBack(); cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
       const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
       const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
       if (!race) { const X = body(1 - as).x, d = Math.abs(X - turn) < 8 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; } }
@@ -126,10 +134,10 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
   let bad = 0, wins = 0; const said = {};
   for (const [j, [style, as, seed]] of list.entries()) {
     errors.length = 0; const t0 = Date.now(); if (shots || j % 20 === 0) await open();
-    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 480), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words, ask: opt('eval', ''), watch: opt('watch', ''), shots: shots ? { every: +opt('every', 4), off: seed % Math.min(3, +opt('every', 4)) } : null });
+    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 480), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words, ask: opt('eval', ''), watch: opt('watch', ''), back: args.includes('--back'), shots: shots ? { every: +opt('every', 4), off: seed % Math.min(3, +opt('every', 4)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n')); for (const s in r.said) (said[s] = said[s] || []).push(style + as + '@' + r.said[s]);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' || style === 'nobtn' ? 90 : 45) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.won) wins++;
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'holder' && code === '22-1' ? 75 : /away|tail|nobtn/.test(style) ? 90 : 45) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.won) wins++;
     if (!args.includes('--brief') || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s (${r.where.slice(0, 40)}), computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   if (words) for (const s of Object.keys(said).sort()) console.log(`  ${s}   ${said[s].slice(0, 6).join(' ')}`);

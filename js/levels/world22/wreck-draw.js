@@ -185,12 +185,14 @@ const WRECKdraw = {
   // ---------- the buttons, where they are needed
   words(st) {
     if (st.stage === 'out' && st.stT < 2.6 || st.stage === 'theft' || G.mode !== 'play') return; const pl = WRECK.plan(st), K = WRECK, P = [0, 1].map(k => { const h = st.h[k], D = K.down(st); return K.at(st, h.x - D[0] * 26, h.y - D[1] * 26); }), far = (k, q) => Math.hypot(st.h[k].x - q.x, st.h[k].y - q.y), a = pl.pip, b = pl.bo, n = st.litOnce.size;
-    const pt = { lamp: n < 3 ? 'light it' : '', arm: 'flash it!', puffer: 'wake it', fuse: 'light the fuse', candles: 'light them', dazzle: 'dazzle him!', ink: 'clear it', lens: 'NOW!' }[a.why]; if (a.act && pt && far(0, a) < (a.why === 'dazzle' || a.why === 'ink' ? 1e9 : 190) && st.cool <= 0) HUD.prompt(0, 'act', pt, { at: P[0] });
+    const pt = { lamp: n < 3 ? 'light it' : '', arm: 'flash it!', puffer: 'wake it', fuse: 'light the fuse', candles: 'light them', dazzle: 'dazzle him!', ink: 'clear it', lens: 'NOW!' }[a.why]; if (a.act && pt && K.inFlash(st, a.why) && st.cool <= 0) HUD.prompt(0, 'act', pt, { at: P[0] });
     const g = K.can(st), c = st.claw; if (st.arms.some(q => q.st === 'bo')) { HUD.prompt(1, 'act', 'stuck! Pip, flash!', { at: P[1] }); return; }
     if (c.on) { if (c.on.kind === 'ball') { HUD.point(...K.at(st, K.mouth[0] - 6, K.mouth[1] - 20), { id: 1 }); HUD.prompt(1, 'act', 'keep holding', { at: P[1] }); } } else if (g) { const w = { jar: st.got < 9 ? 'pop' : '', pile: 'hold: pull', arm: 'tickle it!', winch: 'hold: wind', ball: 'hold: carry', windlass: st.chand.lit < st.chand.tier ? '' : 'hold: wind', bundle: 'snatch!', glim: 'hold: pull!', grate: 'hold: heave', crank: 'hold: wind' }[g.kind]; if (w) HUD.prompt(1, 'act', w, { at: P[1] }); }
+    // somebody who has gone back or stayed behind in another room sees the way on
+    for (const k of [0, 1]) { const w = K.lostWay(st, k); if (w) HUD.point(...K.at(st, w[0], w[1] - 30), { id: k }); }
     // an arrow over the next big thing while they are still on their way to it
     if (['pile', 'winch', 'ball', 'windlass', 'grate', 'crank'].includes(b.why) && !c.on && far(1, b) > 130) { const q = { pile: [1170, 2270], winch: K.winch, ball: [b.x, b.y + 40], windlass: [K.windlass[0], K.windlass[1] - 60], grate: [4120, b.y - 70], crank: [K.crank[0], K.crank[1] - 30] }[b.why]; HUD.point(...K.at(st, q[0], q[1]), { id: 1 }); }
-    if (['puffer', 'fuse', 'candles', 'lens'].includes(a.why) && far(0, a) > 130) { const q = { puffer: [2190, 2190], fuse: [K.fuse[0], K.fuse[1] - 26], candles: [1280, K.chandY(st) - 100], lens: [4120, 160] }[a.why]; HUD.point(...K.at(st, q[0], q[1]), { id: 0 }); }
+    if (['puffer', 'fuse', 'candles', 'lens'].includes(a.why) && (far(0, a) > 130 || !K.inFlash(st, a.why))) { const q = { puffer: [2190, 2190], fuse: [K.fuse[0], K.fuse[1] - 26], candles: [1280, K.chandY(st) - 100], lens: [4120, 160] }[a.why]; HUD.point(...K.at(st, q[0], q[1]), { id: 0 }); }
     if (st.stage === 'gun' && st.gun.done && st.h[0].x > 2000) HUD.point(...K.at(st, 1950, 1700), {});
   },
 };

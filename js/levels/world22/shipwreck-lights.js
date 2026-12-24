@@ -104,7 +104,7 @@ Object.assign(WRECK, {
   fresh() {
     const S = WRECK, fish = []; let n = 0; const jars = S.jars.map(([x, y, k, hang], i) => { for (let j = 0; j < k; j++) fish.push({ i: n++, x, y, vx: 0, vy: 0, st: 'jar', jar: i, t: 0, face: 1, a: 0 }); return { x, y, n: k, hang: !!hang, open: false, t: 0, i }; });
     return {
-      hideMarks: true, stage: 'out', t: 0, stT: 0, roll: 0.02, rollTo: 0.02, rollV: 0, time: 0, bonks: 0, got: 0, wow: 0,
+      hideMarks: true, stage: 'out', t: 0, stT: 0, lost: [0, 0], roll: 0.02, rollTo: 0.02, rollV: 0, time: 0, bonks: 0, got: 0, wow: 0,
       h: [{ x: 200, y: 2170, vx: 0, vy: 0, a: 0, face: 1, stun: 0, kick: 0 }, { x: 130, y: 2240, vx: 0, vy: 0, a: 0, face: 1, stun: 0, kick: 0 }],
       fish, jars, light: { x: 220, y: 2150, r: 150, vx: 0, vy: 0 }, flash: 0, cool: 0, glim: true, dot: 0, claw: { x: 160, y: 2240, on: null, t: 0, miss: 0, busy: 0 }, apart: 0, bubble: null,
       lamps: S.lamps.map(([x, y], i) => ({ x, y, i, room: S.roomAt(x, y), on: false, k: 0, t: 0 })), litOnce: new Set(),
@@ -152,6 +152,30 @@ Object.assign(WRECK, {
     return best;
   },
 
+  // the ship in squares of 24 px: 1 where a hero has room. Drawn up again when a door opens or something is cleared away
+  chart(st) {
+    const key = [st.pile.gone, st.gun.done, st.winch.open < 0.8, st.sn.st !== 'gone' && !st.doorOpen].join() + st.grates.map(g => +(g.k < 0.85)).join(''), C = this._chart || (this._chart = {}); if (C.key === key) return C;
+    const w = C.w = Math.ceil(this.W / 24), h = C.h = Math.ceil(this.H / 24), A = C.free = new Uint8Array(w * h).fill(1), m = 25; C.key = key; C.far = new Map();
+    for (const L of this.solids(st)) for (const b of L) for (let y = Math.max(0, Math.ceil((b[1] - m) / 24 - 0.5)); y < h && y * 24 + 12 < b[3] + m; y++) for (let x = Math.max(0, Math.ceil((b[0] - m) / 24 - 0.5)); x < w && x * 24 + 12 < b[2] + m; x++) A[y * w + x] = 0;
+    return C;
+  },
+  // the free square nearest to (x, y)
+  square(C, x, y) { const i = clamp(Math.floor(x / 24), 0, C.w - 1), j = clamp(Math.floor(y / 24), 0, C.h - 1); if (C.free[j * C.w + i]) return j * C.w + i; let b = -1, bd = 1e9; for (let a = -4; a < 5; a++) for (let e = -4; e < 5; e++) { const X = i + a, Y = j + e, d = Math.hypot(X * 24 + 12 - x, Y * 24 + 12 - y); if (X >= 0 && Y >= 0 && X < C.w && Y < C.h && C.free[Y * C.w + X] && d < bd) { bd = d; b = Y * C.w + X; } } return b; },
+  // the next bit of the way from (x, y) to (tx, ty): the target itself when nothing is in between, or as far as one can swim straight
+  route(st, x, y, tx, ty) {
+    const C = this.chart(st), w = C.w, A = C.free, open = (X, Y) => { const dx = X - x, dy = Y - y, d = Math.hypot(dx, dy); for (let q = 20; q < d - 12; q += 12) if (!A[Math.floor((y + dy * q / d) / 24) * w + Math.floor((x + dx * q / d) / 24)]) return false; return true; };
+    if (open(tx, ty)) return [tx, ty]; const to = this.square(C, tx, ty); let at = this.square(C, x, y); if (to < 0 || at < 0) return [tx, ty];
+    // how many squares it is from everywhere to there
+    let D = C.far.get(to); if (!D) { D = new Int16Array(w * C.h).fill(-1); D[to] = 0; const q = [to]; for (let n = 0; n < q.length; n++) for (const e of [1, -1, w, -w]) { const c = q[n] + e; if (c >= 0 && c < D.length && A[c] && D[c] < 0) { D[c] = D[q[n]] + 1; q.push(c); } } if (C.far.size > 60) C.far.clear(); C.far.set(to, D); }
+    if (D[at] < 0) return [tx, ty]; let p = [at % w * 24 + 12, Math.floor(at / w) * 24 + 12];
+    for (let n = 0; n < 40 && D[at] > 0; n++) { let c = -1, d = D[at]; for (const e of [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1]) { const z = at + e; if (D[z] >= 0 && D[z] < d && (Math.abs(e) === 1 || Math.abs(e) === w || A[at + (e > 0 ? w : -w)] && A[at + e - (e > 0 ? w : -w)])) { d = D[z]; c = z; } } if (c < 0) break; at = c; const q = [at % w * 24 + 12, Math.floor(at / w) * 24 + 12]; if (n > 1 && !open(q[0], q[1])) break; p = q; }
+    return p;
+  },
+  // the way on for a hero who has been in another room than the job for a while: the next doorway, or null
+  lostWay(st, k) {
+    const S = WRECK, h = st.h[k], q = S.plan(st)[k ? 'bo' : 'pip'], a = S.roomAt(h.x, h.y), b = S.roomAt(q.x, q.y); if (!b || a === b || /theft|finale|out/.test(st.stage)) { st.lost[k] = st.t; return null; }
+    return st.t - st.lost[k] > 5 ? S.route(st, h.x, h.y, q.x, q.y) : null;
+  },
   // what to do next, for the prompts and the computer: pip and bo each { x, y, act?: true | 'hold', why }
   plan(st) {
     const S = WRECK, P = { pip: {}, bo: {} }, set = (k, x, y, why, act) => { P[k] = { x, y, why, act }; }, far = (k, x, y) => Math.hypot(st.h[k].x - x, st.h[k].y - y);
@@ -269,16 +293,31 @@ Object.assign(WRECK, {
     // the gun's fuse
     const g = st.gun; if (g.fuse > 0) { g.fuse -= dt; if (Math.random() < dt * 40) FX.sparks(S.fuse[0], S.fuse[1] - 10 + (1 - g.fuse) * 8, 1, '#ffd23f'); if (g.fuse <= 0) S.boom(st); } g.kick = Math.max(0, g.kick - dt);
   },
+  // would a flash from here do this job? (the button shows only where it works)
+  inFlash(st, why) {
+    const S = WRECK, l = st.light, h = st.h[0], near = (x, y, r) => Math.min(Math.hypot(x - l.x, y - l.y), Math.hypot(x - h.x, y - h.y)) < r - 8, room = S.roomAt(h.x, h.y), sn = st.sn;
+    switch (why) {
+      case 'lamp': return st.lamps.some(m => !m.on && m.room === room && near(m.x, m.y, 190));
+      case 'arm': return st.arms.some(a => a.st !== 'in' && a.st !== 'ouch' && near(a.hx, a.hy, 235));
+      case 'puffer': return near(st.puffer.x, st.puffer.y, 260);
+      case 'fuse': return near(...S.fuse, 210);
+      case 'candles': return near(S.chand[0], S.chandY(st), 250);
+      case 'ink': return st.ink.some(q => !q.going && near(q.x, q.y, 250)) || st.puffs.some(q => !q.going && near(q.x, q.y, 220));
+      case 'dazzle': return near(sn.x, sn.y, 280);
+      case 'lens': return near(...S.lens, 120);
+    }
+    return false;
+  },
   flashNow(st) {
     const S = WRECK, l = st.light, room = S.roomAt(st.h[0].x, st.h[0].y), near = (x, y, r) => Math.hypot(x - l.x, y - l.y) < r || Math.hypot(x - st.h[0].x, y - st.h[0].y) < r, dot = !st.glim; st.flash = 1; st.cool = 0.85; Sfx.play('wrFlash'); Lumen.flash && Lumen.flash(dot ? '#bfe8ff' : '#ffe9a8', 0.2); FX.ring(l.x, l.y, 190, dot ? '#bff0ff' : '#ffe9a0'); FX.glint(l.x, l.y, '#ffffff', 16); let hit = false;
     for (const m of st.lamps) if (!m.on && m.room === room && near(m.x, m.y, 190) && st.stage !== 'theft') { m.on = true; m.t = st.t; st.litOnce.add(m.i); Sfx.play('wrLamp'); FX.sparks(m.x, m.y - 6, 8, '#ffd23f'); hit = true; }
     for (const a of st.arms) if (a.st !== 'in' && a.st !== 'ouch' && near(a.hx, a.hy, 235)) { S.ouch(st, a); hit = true; }
     const u = st.puffer; if (u.st === 'sleep' && near(u.x, u.y, 260)) { u.st = 'wake'; u.t = 0; Sfx.play('wrOuch'); hit = true; }
-    if (st.gun.ball && !st.gun.done && st.gun.fuse <= 0 && near(S.fuse[0], S.fuse[1], 170)) { st.gun.fuse = 1.25; Sfx.play('wrFuse'); hit = true; }
+    if (st.gun.ball && !st.gun.done && st.gun.fuse <= 0 && near(S.fuse[0], S.fuse[1], 210)) { st.gun.fuse = 1.25; Sfx.play('wrFuse'); hit = true; }
     const c = st.chand; if (st.stage === 'lift' && c.lit < c.tier && near(S.chand[0], S.chandY(st), 250)) { c.lit++; Sfx.play('wrLamp'); Sfx.play('wrRoom', 1 + c.lit * 0.2); const y = S.chandY(st); for (let i = 0; i < 6; i++) FX.sparks(S.chand[0] + (i - 2.5) * 40, y - 30, 3, '#ffd23f'); hit = true; }
     for (const q of st.ink) if (!q.going && near(q.x, q.y, 250)) { q.going = true; Sfx.play('wrClear'); FX.bubbles(q.x, q.y, 20); hit = true; } for (const q of st.puffs) if (!q.going && near(q.x, q.y, 220)) { q.going = true; Sfx.play('wrClear'); hit = true; }
     const sn = st.sn; if ((st.stage === 'chase' || st.stage === 'tug') && near(sn.x, sn.y, 280) && sn.b.length) { if (sn.b.length === 1 && st.stage === 'tug') { st.tug = Math.min(1, st.tug + 0.14); sn.daz = 1; } else if (sn.imm <= 0) { sn.daz = 1.9; sn.imm = 3.1; Sfx.play('wrDazzle'); FX.word('EEK!', sn.x, sn.y - 90, '#d8b8ff', 20); hitStop(0.05); } hit = true; }
-    if (st.stage === 'lamp' && st.lens.k >= 1 && st.lens.fill >= 1 && near(S.lens[0], S.lens[1], 90)) S.lightUp(st);
+    if (st.stage === 'lamp' && st.lens.k >= 1 && st.lens.fill >= 1 && near(S.lens[0], S.lens[1], 120)) S.lightUp(st);
     void hit;
   },
 
