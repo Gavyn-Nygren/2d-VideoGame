@@ -238,7 +238,7 @@
   const goalOf = (st, g) => { const s = need(g); if (s) return { n: s.n, x: s.s1, h: Math.max(s.h0 + 26, s.h - s.drop) }; return g.h < 3400 && !(st.sg && st.sg.gone) ? { n: 4, x: g.id ? 30 : -30, h: 3180 } : { n: 5, x: g.id ? 46 : -46, h: 5086 }; };
   const left = (st, g) => { const q = goalOf(st, g); return (5 - q.n) * 1e4 + Math.min(9e3, far(field(st, q.x, q.h), g.x, g.h) * GZ); };
   // on the far side already, the partner still has to come: this spot will do to hold them from
-  const lands = (g, o, s) => g.h - dist(g, o) > s.h0 - 6, holds = (st, g, o, s) => g.st === 'climb' && Math.abs(g.x - s.s2) < 86 && g.h > o.h + 44 && dist(g, o) < S.rope - 8 && lands(g, o, s), holdsNear = (st, g, o, s) => g.st === 'climb' && Math.abs(g.x - s.s1) < 60 && g.h - o.h > 84 && dist(g, o) < S.rope - 4;
+  const lands = (g, o, s) => g.h - dist(g, o) > s.h0 - 6, holds = (st, g, o, s) => g.st === 'climb' && Math.abs(g.x - s.s2) < 86 && g.h > o.h + 44 && dist(g, o) < S.rope - 8 && lands(g, o, s), holdsNear = (st, g, o, s) => g.st === 'climb' && (g.x - s.s1) * s.dir > -25 && (g.x - s.s1) * s.dir < 57 && g.h - o.h > 84 && dist(g, o) < S.rope - 4;
   function planNow(st) {
     const out = [0, 1].map(id => ({ id, x: st.ag[id].x, h: st.ag[id].h, act: false, why: '', dir: 0 })); if (st.state === 'ride') return planRide(st, out); if (st.state === 'cut') { for (const q of out) { q.x = q.id ? 62 : -62; q.h = DOME; q.act = Math.hypot(st.ag[q.id].x - q.x, st.ag[q.id].h - q.h) < 26; q.why = q.act ? 'cut' : 'spot'; } return out; } if (st.state !== 'go') return out;
     if (st.sg && st.sg.on) { for (const q of out) { q.act = true; q.why = 'sign'; } return out; }
