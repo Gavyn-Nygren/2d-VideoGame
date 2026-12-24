@@ -323,6 +323,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     H.prevAct = p.act;
     P.CPU.idle[me] = 0;
     P.step(dt);
+    G.clock += dt; // (words, prompts and all that moves in the pictures go by it)
     if (n % 30 === 0 && G.mode === 'play' && G.mst) {
       const live = !G.match || G.match.phase === 'live',
         V = Cam.view();

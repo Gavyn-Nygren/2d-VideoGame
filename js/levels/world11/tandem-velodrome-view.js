@@ -22,9 +22,11 @@ Object.assign(MODES.tandem, {
   // ---------- the pictures of the whole race, asked for while it opens
   pictures() {
     const st = G.mst, b = st.b, was = Object.assign({}, b), old = [st.look, st.yaw, st.whale], cam = [Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy];
-    try { for (let x = 380; x < TDM.fin + 900; x += 820) { b.x = x; b.y = tdmY(x, b.d); Cam.z = 0.9; Cam.cx = x + 200; Cam.cy = tdmHill(x + 200) - 10; Cam.x = Cam.cx - W / 1.8; Cam.y = Cam.cy - H / 1.8; if (Math.abs(x - TDM.gap[0]) < 420) st.whale = { x, u: 1 }; this.backdrop(); this.draw(); this.drawTop(); } }
+    try { for (let x = 380; x < TDM.fin + 900; x += 820) { b.x = x; b.y = tdmY(x, b.d); Cam.z = 0.9; Cam.cx = x + 200; Cam.cy = tdmHill(x + 200) - 10; Cam.x = Cam.cx - W / 1.8; Cam.y = Cam.cy - H / 1.8; if (Math.abs(x - TDM.gap[0]) < 420) st.whale = { x, u: 1 }; this.backdrop(); this.draw(); this.drawTop(); } this.dial(0, 0); for (let i = 0; i < 6; i++) QWater.foam(0, 0, 9, i, TM_FIZZ); for (let v = 0; v < 32; v++) this.fan(v >> 1, v & 1); }
     finally { Object.assign(b, was); [st.look, st.yaw, st.whale] = old; [Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = cam; }
   },
+  dial(x, y) { this.put('dial', x, y, 180, 38, 88, 17, [], { k: 2, own: 1 }); },
+  fan: (v, up) => GAMES.art('tm_fan' + v + up, 80, 100, c => { c = Quill.raw(c); GPen.fan(c, 40, 78, 2.5, Brush.rng(v * 37 + 5), up, 0); }, 1.4),   // one of sixteen people at the road, sitting (0) or with the arms up (1)
   // a small painting of TMpen with its own spot (ox, oy) on (x, y). own: the painter counts from the corner of the picture
   put(name, x, y, w, h, ox, oy, args = [], o = {}) { const cv = GAMES.art('tm_' + name + args.join('_'), w, h, c => { c = Quill.raw(c); if (!o.own) c.translate(ox, oy); TMpen[name](c, ...args); }, o.k || 1.5), s = o.s || 1; ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (s !== 1 || o.flip || o.sx) ctx.scale((o.flip ? -1 : 1) * s * (o.sx || 1), s); if (o.skew) ctx.transform(1, o.skew, 0, 1, 0, 0); ctx.drawImage(cv, -ox, -oy, w, h); ctx.restore(); },
   shade(x, y, w, a = 0.3) { ctx.fillStyle = `rgba(30,20,28,${a})`; ctx.beginPath(); ctx.ellipse(x - w * 0.1, y + 1, w, w * 0.19, 0, 0, 6.3); ctx.fill(); },
@@ -129,7 +131,7 @@ Object.assign(MODES.tandem, {
     for (let i = Math.floor((x0 - 60) / E); i * E < x1 + 60; i++) {
       const x = i * E, k = tdmPart(x + 75), h = hash(i, 71); if (k === 0 || k === 5 || bridge(x) || TDM.parts.some(q => q.x && q.x - x > -150 && q.x - x < 330) && 1) { if (k !== 0 && k !== 5 && !bridge(x) && i % 3 === 0) this.lampAt(st, x + 40, k); continue; }
       if (i % 3 !== 0 && !(h % 5 === 0)) { // two or three and more, on their toes when the bike is near
-        const n = 4 + (h & 1) + (h >>> 7) % 2, load = k === 3 && st.items.some(q => q.drop && Math.abs(q.x - 208 - x - 75) < 230); if (load) continue; for (let j = 0; j < n; j++) { const X = x + 18 + j * 114 / (n - 1) + (h >>> (j + 3)) % 9 - 4, near = Math.abs(X - st.b.x) < 700, up = near && Math.sin(t * 5 + X * 0.7) > 0.1 ? 1 : 0, v = ((h >>> j) + j * 5) % 16, cv = GAMES.art('tm_fan' + v + up, 80, 100, c => { c = Quill.raw(c); GPen.fan(c, 40, 78, 2.5, Brush.rng(v * 37 + 5), up, 0); }, 1.4); ctx.drawImage(cv, X - 40, tdmY(X, -0.16) - 90 - (up ? Math.abs(Math.sin(t * 7 + j)) * 5 : 0), 80, 100); }
+        const n = 4 + (h & 1) + (h >>> 7) % 2, load = k === 3 && st.items.some(q => q.drop && Math.abs(q.x - 208 - x - 75) < 230); if (load) continue; for (let j = 0; j < n; j++) { const X = x + 18 + j * 114 / (n - 1) + (h >>> (j + 3)) % 9 - 4, near = Math.abs(X - st.b.x) < 700, up = near && Math.sin(t * 5 + X * 0.7) > 0.1 ? 1 : 0, v = ((h >>> j) + j * 5) % 16, cv = this.fan(v, up); ctx.drawImage(cv, X - 40, tdmY(X, -0.16) - 90 - (up ? Math.abs(Math.sin(t * 7 + j)) * 5 : 0), 80, 100); }
         this.barrier(x, h);
       }
       if (i % 3 === 0) this.lampAt(st, x + 40, k);
@@ -216,7 +218,7 @@ Object.assign(MODES.tandem, {
   },
   // under the bike: the beat (Bo) and the three bottles; round the pedals: the ring that closes on the beat
   dials(st) {
-    const b = st.b, q = st.p, c = Quill.raw(ctx); if (st.end || b.fall > 0 || G.mode !== 'play') return; const y = b.y + 28, x = b.x - 4; this.put('dial', x, y, 180, 38, 88, 17, [], { k: 2, own: 1 });
+    const b = st.b, q = st.p, c = Quill.raw(ctx); if (st.end || b.fall > 0 || G.mode !== 'play') return; const y = b.y + 28, x = b.x - 4; this.dial(x, y);
     const u = q.ph - Math.floor(q.ph), next = q.foot === 1 ? 0 : 1, bx = x - 55; for (const s of [0, 1]) { const X = bx + (s ? 14 : -14), on = s === next || q.foot < 0, k = on ? 1.05 + (q.pop || 0) * 0.15 + (u < 0.2 ? 0.2 : 0) : 0.85, f = s ? 1 : -1; c.beginPath(); c.moveTo(X + 8 * k * f, y); c.lineTo(X - 5 * k * f, y - 8 * k); c.quadraticCurveTo(X - 3 * k * f, y, X - 5 * k * f, y + 8 * k); c.closePath(); c.fillStyle = on ? (u > 0.72 || u < 0.28 ? '#fff2d0' : '#7fa3c4') : 'rgba(240,226,190,0.24)'; c.fill(); if (on) { c.strokeStyle = '#1e1614'; c.lineWidth = 1.5; c.lineJoin = 'round'; c.stroke(); } }
     for (let i = 0; i < 3; i++) { const X = x + 2 + i * 30, f = clamp(b.fuel * 3 - i, 0, 1), full = f >= 1; if (f > 0) { c.fillStyle = full ? '#e0b44e' : '#8a6c3c'; c.beginPath(); c.roundRect(X - 10, y + 10 - 20 * f, 20, 20 * f, 4); c.fill(); } if (full) this.put('bottle', X, y + 11 - Math.max(0, Math.sin((b.pop || 0) * 3.14)) * 6, 40, 66, 20, 60, [], { s: 0.62, rot: 0.1 }); }
     const s = 1.24, cx = b.x - 20 * s, cy = b.y - b.z - 20 * s, e = 1 - u; if (b.crash <= 0 && b.z < 30 && !(b.tuck > 0.5)) { const ring = (r, w, col) => { c.strokeStyle = 'rgba(30,20,18,0.5)'; c.lineWidth = w + 1.8; c.beginPath(); c.arc(cx, cy, r, 0, 6.3); c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }; c.globalAlpha = 0.25 + 0.7 * u; ring(13 + e * 30, 1.8 + u * 1.6, '#f6e8c4'); c.globalAlpha = 1; if (u < 0.16) ring(13 + u * 40, 3, '#e8b448'); }

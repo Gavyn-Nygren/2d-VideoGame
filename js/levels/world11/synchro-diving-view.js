@@ -27,12 +27,20 @@ Object.assign(MODES.dive, {
       for (let k = 0; k < DV.dives.length; k++) {
         this.begin(st, k); st.name = false; const D = st.D, spots = [];
         if (D.ride) for (let x = 400; x < D.ride; x += 700) for (const y of [820, 1080]) spots.push([x, y, 0.86]); else for (let y = DV.top - 120; y < st.water + 420; y += 620) spots.push([600, y, 0.8]);
+        // (what stands between two views, torn tapes, and every beat of a wing or a fin)
+        if (k === 4) dvBuild(st, DV_ENCORE, st.water); for (const q of st.items) { this.item(st, q, 9, -1); if (q.k === 'flip') this.item(st, Object.assign({}, q, { done: true, ok: [0, 0] }), 9, -1); }
         for (const [x, y, z] of spots) { Cam.z = z; Cam.x = x - W / 2 / z; Cam.y = y - H / 2 / z; Cam.cx = x; Cam.cy = y; if (k === 4 && y > st.water - 700) st.whale = { x: 600, y: st.water - 300, t: 0 }; st.ph = 'fall'; if (D.ride) st.ph = 'ride'; this.backdrop(); this.draw(); this.drawTop(); }
       }
+      for (let i = 0; i < 8; i++) { for (const b of ['gull', 'bat']) this.beat(b, 0, 0, i / 8); this.put('jelly', 0, 0, 80, 110, 40, 40, [i / 8], { k: 2 }); for (const h of [0, 1]) this.put('dolphin', 0, 0, 190, 104, 100, 54, [h, i / 8], { k: 2 }); }
+      for (let i = 0; i < 3; i++) { this.put('warn', 0, 0, 136, 136, 68, 68, [i]); this.put('smoke', 0, 0, 50, 46, 25, 23, [i]); } this.put('rocket', 0, 0, 30, 76, 14, 32); for (const r of [6, 9.5, 20]) this.pearl(0, 0, r); for (let i = 0; i < 6; i++) QWater.foam(0, 0, 9, i, QWater.FALL); QWater.sheet(80, QWater.FALL); this.moonBay(); this.gauge();
     } finally { Object.assign(st, was); st.h.forEach((h, i) => Object.assign(h, hs[i])); st.look = -1; [Cam.x, Cam.y, Cam.z] = cam; Cam.cx = Cam.x + W / Cam.z / 2; Cam.cy = Cam.y + H / Cam.z / 2; }
   },
 
   // ---------- behind everything
+  moonBay: () => GAMES.pic('dvMoonBay', W, 300, 1, c => DVpen.bay(c, W, 300, ['#a8b0a4', '#54748a', '#2a485e'], { at: 700, seed: 8 })),
+  gauge: () => GAMES.pic('dvGauge', 40, 330, 1.6, q => { q = Quill.raw(q); q.translate(20, 22); DVpen.gauge(q, 270); }),
+  beat(name, x, y, f, o) { this.put(name, x, y, 100, 104, 48, 54, [f], Object.assign({ k: 2 }, o)); },
+  pearl(x, y, r) { const d = r > 15 ? 52 : r > 8 ? 26 : 20; this.put('pearl', x, y, d, d, d / 2, d / 2, [r], { k: 2.4 }); },
   puffs(st, n, y0, y1, par, w0, a, pal, seed) { // clouds between two heights
     const span = (y1 - y0) / n; for (let i = 0; i < n; i++) { const h = hash(i, seed), y = y0 + (i + (h % 97) / 97) * span, x = 600 + ((h >>> 7) % 1000 - 500) / 500 * 760 / par * 0.9, w = w0 * (0.7 + ((h >>> 17) % 100) / 140), [X, Y, z] = GAMES.far(x + (reduceMotion ? 0 : st.T * 7 * par), y, par), s = w * z * par, k = (h >>> 3) % 3; if (Y < -s * 0.4 || Y > H + s * 0.4 || X < -s || X > W + s) continue; ctx.globalAlpha = a; GAMES.puff(pal, k, X, Y, s); ctx.globalAlpha = 1; }
   },
@@ -82,7 +90,7 @@ Object.assign(MODES.dive, {
     GAMES.strip('dvCityM', { par: 0.12, w: 1700, h: 240, y: 118, vy: 0.32, cy: 900, seed: 41 }, (c, w, h, R, p) => { GAMES.city(c, w, h, R, p, { col: '#3f4c66', min: 40, max: 150, k: 0.26, haze: '#76868e', n: 30, air: 0.3 }); });
     GAMES.strip('dvBridge', { par: 0.24, w: 2100, h: 310, y: 82, vy: 0.5, cy: 900, seed: 4 }, (c, w, h) => DVpen.bridge(c, w, h));
     // the sea out to the skyline
-    const Y = Math.min(sy, H / 2 + (322 + (GAMES.spot(0.2, 0.5, 900)).y - H / 2) * Cam.z ** 0.3); if (sy > Y) { ctx.drawImage(GAMES.pic('dvMoonBay', W, 300, 1, c => DVpen.bay(c, W, 300, ['#a8b0a4', '#54748a', '#2a485e'], { at: 700, seed: 8 })), 0, Y, W, Math.max(40, sy - Y + 4)); this.glints(t, Y + 4, Math.max(10, sy - Y - 8), 46, 700, 1); }
+    const Y = Math.min(sy, H / 2 + (322 + (GAMES.spot(0.2, 0.5, 900)).y - H / 2) * Cam.z ** 0.3); if (sy > Y) { ctx.drawImage(this.moonBay(), 0, Y, W, Math.max(40, sy - Y + 4)); this.glints(t, Y + 4, Math.max(10, sy - Y - 8), 46, 700, 1); }
     GAMES.strip('dvBoatsM', { par: 0.45, w: 2300, h: 150, y: 214, vy: 0.75, cy: 900, seed: 18 }, (c, w, h, R, p) => { for (let i = 0; i < 9; i++) { const x = (i + R(0.2, 0.8)) * w / 9, s = R(0.6, 0.9), sd = R.int(1, 900); p(x, 90, X => { c.save(); c.translate(X, 122); c.scale(s, s); DVpen.boat(c, i % 3, sd); c.restore(); }); } });
     // below: two banks of weed, sliding at their own pace
     const D = H - sy; if (D <= 0) return; ctx.save(); ctx.beginPath(); ctx.rect(0, sy, W, D); ctx.clip(); const u = ctx.createLinearGradient(0, sy, 0, sy + 470); u.addColorStop(0, '#6ea4aa'); u.addColorStop(0.35, '#3a7488'); u.addColorStop(1, '#1c4256'); ctx.fillStyle = u; ctx.fillRect(0, sy, W, D);
@@ -187,10 +195,10 @@ Object.assign(MODES.dive, {
       const a = T - Math.max(...q.ok), u = 1.32 - 1.32 * Math.exp(-a * 3.2) * Math.cos(a * 5); this.put('tape', x0, y, w + 44, 70, 22, 4 + 0, [w, 1], { k: 1.5, rot: u }); ctx.save(); ctx.translate(x0 + w, y); ctx.rotate(-u); ctx.translate(-w, 0); this.put('tape', 0, 0, w + 44, 70, 22, 4, [w, 2], { k: 1.5 }); ctx.restore();
     }
     else if (q.k === 'star') { if (half > 0 || q.by) return; const s = Math.cos(t * 3 + q.x * 0.02 + q.y * 0.01), sp = QThings.pic('star', 26, 28, 13, 14, c => QThings.star(c), 2.6), w = Math.max(0.25, Math.abs(s)) * 1.7; ctx.save(); ctx.translate(q.x, q.y + Math.sin(t * 3 + q.y) * 2); ctx.scale(w, 1.7); ctx.drawImage(sp, -13, -14, 26, 28); ctx.restore(); }
-    else if (q.k === 'pearl') { if (half > 0 || q.by) return; const y = q.y + Math.sin(t * 2 + q.x) * 3; this.put('pearl', q.x, y, 26, 26, 13, 13, [9.5], { k: 2.4 }); if (hash(q.x | 0, 3) % 3 === 0) { const c = Quill.raw(ctx); c.strokeStyle = 'rgba(240,244,228,0.5)'; c.lineWidth = 1; c.beginPath(); c.arc(q.x + 13, y - 12 - (t * 20 + q.x) % 24, 2.6, 0, 6.3); c.stroke(); } }
+    else if (q.k === 'pearl') { if (half > 0 || q.by) return; const y = q.y + Math.sin(t * 2 + q.x) * 3; this.pearl(q.x, y, 9.5); if (hash(q.x | 0, 3) % 3 === 0) { const c = Quill.raw(ctx); c.strokeStyle = 'rgba(240,244,228,0.5)'; c.lineWidth = 1; c.beginPath(); c.arc(q.x + 13, y - 12 - (t * 20 + q.x) % 24, 2.6, 0, 6.3); c.stroke(); } }
     else if (half > 0) return;
     else if (q.k === 'gull' || q.k === 'bats') {
-      const bat = q.k === 'bats', v = Math.cos(T * q.w + q.y) * q.w, one = (x, y, s, p) => { const f = Math.floor(t * (bat ? 22 : 12) + p) % 8; this.put(bat ? 'bat' : 'gull', x, y, 100, 104, 48, 54, [f / 8], { s, flip: !bat && v < 0, rot: bat ? clamp(v * 0.12, -0.3, 0.3) : 0, k: 2 }); }; one(q.x, q.y, bat ? 1.05 : 1.2, q.x0); if (bat) { one(q.x - 38, q.y - 26 + Math.sin(t * 5) * 5, 0.62, 3); one(q.x + 40, q.y - 18 - Math.sin(t * 5) * 5, 0.56, 6); }
+      const bat = q.k === 'bats', v = Math.cos(T * q.w + q.y) * q.w, one = (x, y, s, p) => { const f = Math.floor(t * (bat ? 22 : 12) + p) % 8; this.beat(bat ? 'bat' : 'gull', x, y, f / 8, { s, flip: !bat && v < 0, rot: bat ? clamp(v * 0.12, -0.3, 0.3) : 0 }); }; one(q.x, q.y, bat ? 1.05 : 1.2, q.x0); if (bat) { one(q.x - 38, q.y - 26 + Math.sin(t * 5) * 5, 0.62, 3); one(q.x + 40, q.y - 18 - Math.sin(t * 5) * 5, 0.56, 6); }
     }
     else if (q.k === 'balloon') { if (!q.by) this.put('balloons', q.x, q.y + Math.sin(t * 2 + q.x) * 4, 90, 130, 44, 48, [], { s: 1.15, rot: Math.sin(t * 1.4 + q.x) * 0.06 }); }
     else if (q.k === 'rocket') this.rocket(st, q, t);
@@ -235,8 +243,8 @@ Object.assign(MODES.dive, {
     const q = st.clam; if (!q) return; const o = q.open, wait = !o && st.h.some(h => h.wet > 0.6), p = 0.5 + 0.5 * Math.sin(t * 5);
     // the shell. Light comes out of it when it waits for the two; a button of pearl on its lip glows for each who is there
     if (wait || o > 0) { const a = o > 0 ? 0.5 * o : 0.2 + p * 0.16; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const g0 = -1.57 + (i - 4) * 0.3 + Math.sin(t * 0.7 + i) * 0.05, l = 130 + (i % 3) * 34, w = 0.055 + (i % 2) * 0.03, g = c.createRadialGradient(q.x, q.y, 20, q.x, q.y, l); g.addColorStop(0, `rgba(255,236,190,${a})`); g.addColorStop(1, 'rgba(255,236,190,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + Math.cos(g0 - w) * l, q.y + Math.sin(g0 - w) * l); c.lineTo(q.x + Math.cos(g0 + w) * l, q.y + Math.sin(g0 + w) * l); c.fill(); } c.restore(); }
-    this.put('shell', q.x, q.y + 6, 170, 60, 85, 50, [false], { sy: -1 }); if (o > 0) { Lumen.lamp(q.x, q.y - 10, 240, '#ffe2b0', 0.7 * o); this.put('pearl', q.x, q.y - 6 - o * 12, 52, 52, 26, 26, [20], { k: 2.4 }); } this.put('shell', q.x, q.y + 6 - o * 34, 170, 90, 85, 80, [true], { sy: 1 - o * 0.45 });
-    st.h.forEach((h, i) => { const on = q.t[i] < 0.1 || o > 0, x = q.x - 30 + i * 60, y = q.y + 15; this.put('pearl', x, y, 20, 20, 10, 10, [6], { k: 2.4 }); if (on) { c.globalAlpha = 0.85; c.fillStyle = DV_COL[i][0]; c.beginPath(); c.arc(x, y, 5, 0, 6.3); c.fill(); c.globalAlpha = 1; Lumen.lamp(x, y, 70, PCOL[i], 0.9); } });
+    this.put('shell', q.x, q.y + 6, 170, 60, 85, 50, [false], { sy: -1 }); if (o > 0) { Lumen.lamp(q.x, q.y - 10, 240, '#ffe2b0', 0.7 * o); this.pearl(q.x, q.y - 6 - o * 12, 20); } this.put('shell', q.x, q.y + 6 - o * 34, 170, 90, 85, 80, [true], { sy: 1 - o * 0.45 });
+    st.h.forEach((h, i) => { const on = q.t[i] < 0.1 || o > 0, x = q.x - 30 + i * 60, y = q.y + 15; this.pearl(x, y, 6); if (on) { c.globalAlpha = 0.85; c.fillStyle = DV_COL[i][0]; c.beginPath(); c.arc(x, y, 5, 0, 6.3); c.fill(); c.globalAlpha = 1; Lumen.lamp(x, y, 70, PCOL[i], 0.9); } });
   },
   drawTop() {
     const st = G.mst, t = reduceMotion ? 0 : st.T; if (st.D.ride) { this.rideTop(st, t); this.curtain(st); return; }
@@ -289,6 +297,6 @@ Object.assign(MODES.dive, {
       if (st.water - h.y < 420 && h.vy > 0 && h.tuck < 0.5 && !(st.whale && !st.whale.up)) HUD.prompt(i, 'down', 'Head first!'); else for (const q of st.items) if (q.k === 'flip' && q.ok[i] === null && q.y - h.y < 150 && q.y - h.y > -60) { HUD.prompt(i, 'jump', 'Flip!'); break; }
     });
     // how far down they are: a knot for each on a rope at the left
-    if (!D.ride && st.ph === 'fall') { const y0 = 160, l = 270, x = 28, S = st.water, c = Quill.raw(ctx), cv = GAMES.pic('dvGauge', 40, 330, 1.6, q => { q = Quill.raw(q); q.translate(20, 22); DVpen.gauge(q, l); }); c.drawImage(cv, x - 20, y0 - 22, 40, 330); st.h.forEach((h, i) => { const u = clamp((h.y - DV.top) / (S - DV.top), 0, 1); DVpen.knot(c, x + (i ? 5 : -5), y0 + l * u, DV_COL[i][0]); }); }
+    if (!D.ride && st.ph === 'fall') { const y0 = 160, l = 270, x = 28, S = st.water, c = Quill.raw(ctx), cv = this.gauge(); c.drawImage(cv, x - 20, y0 - 22, 40, 330); st.h.forEach((h, i) => { const u = clamp((h.y - DV.top) / (S - DV.top), 0, 1); DVpen.knot(c, x + (i ? 5 : -5), y0 + l * u, DV_COL[i][0]); }); }
   },
 });
