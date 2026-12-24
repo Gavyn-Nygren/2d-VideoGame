@@ -8,7 +8,7 @@ name: Build the Windows app
 
 on:
   push:
-    branches: [main, claude/project-thread-9il9ui]
+    branches: [main]
     paths: ['index.html', 'css/**', 'js/**', 'desktop/**', '.github/workflows/windows-app.yml']
   workflow_dispatch:
 
