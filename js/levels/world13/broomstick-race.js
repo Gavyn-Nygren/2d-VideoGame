@@ -285,7 +285,7 @@ MODES.broom = {
     for (const r of G.tickN && st.R[0].y > st.R[1].y ? [st.R[1], st.R[0]] : st.R) this.riderDraw(st, r); for (const p of G.players) p.alive = false;   // (they sit on their brooms: painted above)
   },
   pictures() { // the background painters (js/painters.js) fly over all five courses once and write down what is to be seen there
-    const st = G.mst, was = { ...st }, scene = C.scene, cam = [Cam.x, Cam.y, Cam.z], M = SPOOK.manor; if (!st.R.length) return; M.reels(); for (let t = 0; t < 1; t += 0.05) SPOOK.patch.bat(0, 0, 14, t);
+    const st = G.mst, was = { ...st }, scene = C.scene, cam = [Cam.x, Cam.y, Cam.z], M = SPOOK.manor; if (!st.R.length || !Painters.on) return; M.reels(); for (let i = 0; i < 16; i++) M.ghost(0, 0, 30, (i % 8 + 0.5) / 7.4, { look: i < 8 ? 1 : -1 }); for (let t = 0; t < 1; t += 0.05) SPOOK.patch.bat(0, 0, 14, t);
     for (let k = 1; k <= 5; k++) { const c = st.c = broomCourse(k), w = W / Cam.cfg.min, h = H / Cam.cfg.min; st.k = k; C.scene = c.scene; Backdrop.draw(c.scene); Backdrop.soon(); st.land = BROOM_COURSES[k].land ? this.ground(k, c) : null; st.R = [0, 1].map(i => this.rider(i, c)); if (k < 5) for (const r of st.R) r[k === 1 ? 'pump' : k === 2 ? 'tow' : 'comet'] = 1; const spells = Object.keys(BROOM.hold);
       for (let x = 0; x < c.len + 500; x += w * 0.8) { Cam.z = Cam.cfg.min; Cam.x = x; Cam.y = clamp(c.path(x + w / 2) - h / 2, -900, 1e5); for (const r of st.R) { r.x = x + 300; r.y = Cam.y + 200 + r.id * 60; r.spell = spells[(Math.floor(x / w) + r.id) % 4]; } for (const f of ['back', 'draw', 'drawTop']) { ctx.save(); this[f](); ctx.restore(); } } }
     Object.assign(st, was); C.scene = scene; [Cam.x, Cam.y, Cam.z] = cam;

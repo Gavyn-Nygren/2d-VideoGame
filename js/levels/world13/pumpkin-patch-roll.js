@@ -530,8 +530,8 @@
     backdrop() { const st = G.mst; return st.items ? backdrop(st) : false; },
     draw() { const st = G.mst; if (!st.items) return; draw(st); K().hide(st); },
     pictures() { // the background painters (js/painters.js) go along the whole way once and write down what is to be seen there
-      const st = G.mst; if (!st.items) return; const look = () => { frame(st, 1, true); ctx.save(); backdrop(st); ctx.restore(); draw(st); }; st.state = 'go'; for (let x = 0; x <= LIP; x += 420) { st.x = x; st.y = rest(x); st.k = part(x); st.cam = null; st.v = 340; look(); } st.harv = { D: 640, t: 1, on: true }; st.x = HARV[0]; st.y = rest(st.x); look(); st.harv = null;
-      for (const it of st.items) if (Math.abs(it.x - LIP) > 400) it.done = it.gone = true; for (const T of [0.2, 2, 5]) { st.state = 'end'; st.sT = T; st.x = GATE; st.y = STREET - 480; st.heap = 1; st.lit = 1; look(); }
+      const st = G.mst; if (!st.items) return; for (const pose of ['wake', 'run', 'grab']) for (let i = 0; i < 18; i++) SPOOK.patch.straw(0, 0, { pose, seed: i % 3, t: Math.floor(i / 3) / 12.5 + 0.01 }); const look = () => { frame(st, 1, true); ctx.save(); backdrop(st); ctx.restore(); draw(st); }; st.state = 'go'; for (let x = 0; x <= LIP; x += 420) { st.x = x; st.y = rest(x); st.k = part(x); st.cam = null; st.v = 340; look(); } st.harv = { D: 640, t: 1, on: true }; st.x = HARV[0]; st.y = rest(st.x); look(); st.harv = null;
+      for (const it of st.items) if (Math.abs(it.x - LIP) > 400) it.done = it.gone = true; for (const T of [0.2, 2, 5]) { st.state = 'end'; st.sT = T; st.x = GATE; st.y = STREET - 480; st.heap = 1; st.lit = 1; look(); } st.flames = 0; look();
     },
     drawTop() { K().unhide(G.mst); },
     hud() { const st = G.mst; if (st.items) hud(st); },
