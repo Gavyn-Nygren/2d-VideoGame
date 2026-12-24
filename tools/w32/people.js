@@ -44,6 +44,24 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
   const read = () => { hints = []; const c = ctx, page = K.page, book = K.book.draw; ctx = Quill.none.getContext('2d'); K.book.draw = () => 0; try { M.hud(); } catch (e) { console.error('hud', e.stack); } finally { ctx = c; K.book.draw = book; K.page = page; } if (st.msg) note('- ' + (st.msg.text || st.msg)); return hints; };
   const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15, ahead: 0.14 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
   const PAUSE = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], ahead: [20, 1] }, q = { late: [], pause: 0, next: 3 + R() * 6, kind: style, knext: 0, tap: 0, out: {}, snext: 4 + R() * 5, stray: 0, rnext: 3 + R() * 4, rush: 0, x0: 0, still: 0, eye: 0.5 };
+  // in 32-4 a person fights as people do: walks up, hits a few times, jumps about, guards now and then, and sees everything late
+  const fight = { seen: [], tap: 0, jt: 0, hold: 0, dir: 0, guard: 0, bold: 0.4 + R() * 0.6, want: false, orb: null, hz: null, duck: false, dmg: 0 };
+  function brawl(k) {
+    const f = fight, A = st.f[as], B = st.f[1 - as], ar = st.ar, lag = LAG[k] + 0.1, sloppy = k === 'slow' ? 1.8 : k === 'good' ? 1 : 1.3, o = {};
+    f.seen.push([B.x, B.y, B.out]); const s = f.seen.length > lag / DT ? f.seen.shift() : f.seen[0]; while (f.seen.length > lag / DT) f.seen.shift();
+    f.tap -= DT; f.jt -= DT; f.hold -= DT; if (A.dmg > f.dmg) { f.dmg = A.dmg; if (R() < 0.25) f.guard = 0.3 + R() * 0.5; } f.dmg = A.dmg;
+    if (A.x < ar.L || A.x > ar.R) { o[A.x < ar.L ? 'right' : 'left'] = true; if (!A.grounded && A.vy > 60 && f.jt <= 0) { f.jt = 0.25 + R() * 0.2 * sloppy; o.jump = true; } if (f.jt > 0.2) o.jump = true; return o; }
+    if (st.orb !== f.orb) { f.orb = st.orb; f.want = R() < 0.6; } if (st.hz !== f.hz) { f.hz = st.hz; f.duck = R() < 0.65 / sloppy + 0.2; }
+    if (st.hz && st.hz.kind === 'ball' && f.duck && st.hz.warn <= 0 && Math.abs(st.hz.x - A.x) < 200) return { down: true };
+    if (f.guard > 0) { f.guard -= DT; return { down: true }; }
+    const goal = f.want && st.orb && Math.abs(st.orb.x - A.x) < 330 ? [st.orb.x, st.orb.y + 14, 0] : [s[0], s[1], 34], dx = goal[0] - A.x, dy = goal[1] - A.y, close = !s[2] && Math.abs(s[0] - A.x) < reachP(A) && Math.abs(s[1] - A.y) < 44;
+    if (f.hold <= 0) { f.hold = (0.12 + R() * 0.16) * sloppy; f.dir = Math.abs(dx) > goal[2] ? Math.sign(dx) : Math.sign(s[0] - A.x) !== A.face ? Math.sign(s[0] - A.x) : 0; if (s[2]) f.dir = 0; }
+    if (f.dir > 0) o.right = true; if (f.dir < 0) o.left = true;
+    if (f.jt <= 0 && (dy < -50 && Math.abs(dx) < 130 || R() < DT * 0.25)) { f.jt = 0.3 + R() * 0.3; } if (f.jt > 0.24) o.jump = true;
+    if (close && f.tap <= 0) f.tap = (0.2 + R() * 0.24) * sloppy; if (f.tap > 0.12 * sloppy) o.act = true;
+    return o;
+  }
+  const reachP = A => (A.pow === 'giant' ? 96 : 66);
   function person() {
     if (style === 'mixed') { q.knext -= DT; if (q.knext <= 0) { q.knext = 10 + R() * 15; q.kind = ['good', 'slow', 'waiter', 'wander', 'rusher', 'tail', 'chaos'][Math.floor(R() * 7)]; } } const k = q.kind;
     if (HOLD[k] !== undefined) return Object.fromEntries(HOLD[k].split(' ').filter(Boolean).map(n => [n, true]));
@@ -56,6 +74,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
       if (!line && (q.still < 6 || Math.sin(G.time) > 0.6)) o.right = true; if (o.right && q.still > 0.6) o.jump = q.beat; return o; // (nothing written: on to the right; at a wall one jumps)
     }
     const held = q.pause > 0 || q.stray > 0 && k === 'tail'; if (st.waiting && !held) return { act: true };   // ("Taking a break... press anything to go on")
+    if (st.f && !['rusher', 'holder', 'chaos', 'tail'].includes(k)) { const w = { good: 1, slow: 1, wander: 1, waiter: 1 }[k] ? brawl(k) : brawl('good'), [ev, ln] = PAUSE[k] || [15, 0.8]; q.next -= DT; if (q.next <= 0) { q.pause = ln * (0.5 + R()); q.next = q.pause + ev * (0.6 + R() * 0.8); } if (q.pause > 0) { q.pause -= DT; return {}; } return w; }
     const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: versus ? 0.6 : 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
     q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: L.act, down: L.down, up: L.up };
     // (a person sees a gap, a wall or a crate coming and jumps about in time, give or take: not the lag's length too late)
@@ -79,7 +98,7 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
     subway: () => [st.k, st.state, st.levers.filter(l => l.done).length, Math.floor(st.levers.reduce((n, l) => n + l.p, 0) * 6), Math.floor(st.left / 20), st.state === 'leap' ? Math.floor(st.lt) : 0, K.book.busy() ? 1 : 0].join(),
     bridge: () => [st.k, st.state, Math.floor(st.bus.x / 50), st.sl ? st.sl.ph + Math.floor(st.sl.t) + Math.floor(st.sl.pull * 5) : '', Math.floor(st.endT), K.book.busy() ? 1 : 0].join(),
     roofchase: () => [st.k, st.state, Math.max(...X()), Math.min(...X()), st.air ? st.air.ph + Math.floor(st.air.pull * 10) + Math.floor(st.air.tall / 6) : '', Math.floor(st.endT), K.book.busy() ? 1 : 0].join(),
-    punchout: () => [G.match.round, G.match.phase, Math.floor(st.t / 5)].join(),
+    punchout: () => { if (q.phase !== G.match.phase) { q.phase = G.match.phase; q.phases = (q.phases || 0) + 1; } return [q.phases, G.match.phase, Math.floor(st.t / 5)].join(); }, // (a tied round is played again under the same number)
   }[P.LEVELS[i].mode];
   const best = new Set(), parts = []; let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0, part = -1, breaks = 0; const turns = [], lines = [], steps = Math.round(maxT / DT);
   const pics = shots ? Object.assign(document.createElement('canvas'), { width: 1920, height: 1080 }) : null, pc = pics && pics.getContext('2d'); let shot = 0, after = 0; // (after: the end is watched for four seconds, too)
@@ -91,7 +110,8 @@ const play = async ({ code, style, as, seed, maxT, skill, trace, shots, words })
       if (st.waiting) { since++; breaks += DT; } const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
       if (st.k !== undefined && st.k !== part) { part = st.k; parts.push(Math.round(n * DT)); }
       const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up || st.waiting) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
-      const x = at(1 - as), d = Math.abs(x - turn) < 5 ? 0 : Math.sign(x - turn); if (d) turn = x; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
+      const x = at(1 - as), d = versus ? (l.right ? 1 : 0) - (l.left ? 1 : 0) : Math.abs(x - turn) < 5 ? 0 : Math.sign(x - turn); // (in a fight the punches throw it about: there its keys count)
+       if (d) turn = x; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
       for (const id of [0, 1]) if (!isFinite(at(id) + up(id)) || Math.abs(at(id)) > 1e5 || Math.abs(up(id)) > 1e4) odd = odd || `${id ? 'Bo' : 'Pip'} at ${at(id)},${up(id)} after ${(n * DT).toFixed(1)}s`;
       if (words && n % 30 === 0) read();
       if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(them().map(z => [z.st || z.pow || '', Math.round(z.x), Math.round(z.y)])) + ' ' + JSON.stringify(read()) + ' ' + JSON.stringify(CPU.bubbles.filter(b => b && b.t > 0).map(b => b.text)) + ' me ' + Object.keys(CPU.last[as]).filter(w => CPU.last[as][w]) + ' pc ' + Object.keys(l).filter(w => l[w]));
