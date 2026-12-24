@@ -46,14 +46,14 @@ const LAVA_CAST = {
   },
   fire(m) {
     if (m.sec !== G.mst.sec || m.now !== 2) return; const u = m.u, len = Math.min(1, u * 5) * m.reach * T, d = m.side ? -1 : 1, x0 = m.side ? (LAVA.off + 31) * T : (LAVA.off + 1) * T, y = m.r * T + T / 2, fade = u > 0.82 ? (1 - u) / 0.18 : 1, t = G.clock;
-    ctx.save(); ctx.globalAlpha = fade; for (const [k, col] of [[1, '#d8431f'], [0.72, '#ff8a2e'], [0.4, '#ffe08a']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, y - 6 * k); for (let i = 0; i <= 12; i++) { const q = i / 12, w = (7 + q * 9) * k * (1 - Math.pow(q, 6)); ctx.lineTo(x0 + d * len * q, y - w + Math.sin(t * 34 - q * 12 + k * 2) * 3 * q); } for (let i = 12; i >= 0; i--) { const q = i / 12, w = (7 + q * 9) * k * (1 - Math.pow(q, 6)); ctx.lineTo(x0 + d * len * q, y + w + Math.sin(t * 29 - q * 11 + k) * 3 * q); } ctx.fill(); }
-    ctx.restore(); for (const q of [0.25, 0.65, 0.95]) Lumen.lamp(x0 + d * len * q, y, 150, '#ff8a3c', 0.9 * fade); if (!reduceMotion && Math.random() < 0.5) FX.sparks(x0 + d * len * Math.random(), y, 1, '#ffb35c', m.side ? 3.14 : 0, 0.5, 260);
+    LAVA_FIRE.breath(x0, y, d, len, t, fade);
+    for (const q of [0.25, 0.65, 0.95]) Lumen.lamp(x0 + d * len * q, y, 150, '#ff8a3c', 0.9 * fade); if (!reduceMotion && Math.random() < 0.5) FX.sparks(x0 + d * len * Math.random(), y, 1, '#ffb35c', m.side ? 3.14 : 0, 0.5, 260);
   },
-  // the round stone: w wide, its top at 0
+  // the round stone: w wide, its top at 0. sun: 1 the sun stone, 2 the sun stone in the air (nothing for a shadow to fall on)
   disc(w, sun) {
-    return artSprite('lavadisc' + w, w + 48, 90, w / 2 + 24, 14, c0 => {
+    return artSprite('lavadisc' + w + (sun === 2 ? 'fly' : ''), w + 48, 90, w / 2 + 24, 14, c0 => {
       const c = Quill.raw(c0), col = sun ? '#c1975a' : '#a98f72', h = sun ? 38 : 28, ink = '#241619', p = { ink, lite: '#ffeec6' }, B = Quill.path(g => { g.moveTo(-w / 2 + 1, 6); g.lineTo(w / 2 - 1, 6); g.lineTo(w / 2 - 5, h - 9); g.quadraticCurveTo(w * 0.3, h + 3, 0, h + 4); g.quadraticCurveTo(-w * 0.3, h + 3, -w / 2 + 5, h - 9); g.closePath(); });
-      c.fillStyle = 'rgba(12,6,14,0.4)'; c.beginPath(); c.ellipse(-4, h + 2, w * 0.47, 8, 0, 0, 6.3); c.fill(); Quill.form(c, B, col, { size: [12, 40], per: 110, ink, seed: 4, shade: 0.5, w: 2 }); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, 'rgba(30,14,26,0.5)'); g.addColorStop(0.3, 'rgba(30,14,26,0)'); g.addColorStop(0.72, 'rgba(255,238,198,0.2)'); g.addColorStop(1, 'rgba(30,14,26,0.3)'); c.save(); B.on(c); c.clip(); c.fillStyle = g; c.fillRect(-w / 2, 0, w, h + 8); c.restore();
+      if (sun !== 2) { c.fillStyle = 'rgba(12,6,14,0.4)'; c.beginPath(); c.ellipse(-4, h + 2, w * 0.47, 8, 0, 0, 6.3); c.fill(); } Quill.form(c, B, col, { size: [12, 40], per: 110, ink, seed: 4, shade: 0.5, w: 2 }); const g = c.createLinearGradient(-w / 2, 0, w / 2, 0); g.addColorStop(0, 'rgba(30,14,26,0.5)'); g.addColorStop(0.3, 'rgba(30,14,26,0)'); g.addColorStop(0.72, 'rgba(255,238,198,0.2)'); g.addColorStop(1, 'rgba(30,14,26,0.3)'); c.save(); B.on(c); c.clip(); c.fillStyle = g; c.fillRect(-w / 2, 0, w, h + 8); c.restore();
       const n = Math.round(w / (sun ? 24 : 20)); for (let i = 0; i < n; i++) LAVA_INK.glyph(c, -w / 2 + (i + 0.5) * w / n, 8 + (h - 16) / 2, i % 4, sun ? 8 : 5, p, i & 1 ? LAVA_DYE.teal : LAVA_DYE.red, 0.85); Quill.carve(c, [[-w / 2 + 6, h - 9.5, 0, h - 6, w / 2 - 6, h - 9.5]], 1.2, ink, { lite: 'rgba(255,238,198,0.5)' });
       LAVA_INK.stones(c, Array.from({ length: Math.max(3, Math.round(w / 42)) }, (_, i, m = Math.max(3, Math.round(w / 42))) => [-w / 2 - 3 + (w + 6) * i / m, -1, -w / 2 - 3 + (w + 6) * (i + 1) / m, 8.6, i * 3 + (sun ? 1 : 0), 5]), Object.assign({}, LAVA_PAL[0], { col: sun ? '#d8b272' : '#cbb08a' }), { glyphs: 0, gap: 0.7, seed: 3 }); Quill.line(c, [-w / 2, 0, w / 2, 0], 1.6, 'rgba(255,248,226,0.85)', { wob: 0.3, a: 0, b: 0 }); if (sun) Quill.line(c, [-w * 0.3, 8, -w * 0.27, 17, -w * 0.31, 27, -w * 0.29, 36], 1.7, ink, { wob: 0.5, a: 0, b: 0.7 });
     }, 1.4);
@@ -97,7 +97,7 @@ const LAVA_CAST = {
   // a loose slab of old floor, n tiles wide
   slab(q, x, y, a = 0) {
     const n = q.c1 - q.c0 + 1, w = n * T; const sp = artSprite('lavaslab' + n + (q.seed % 3), w + 24, 64, 12, 8, c0 => {
-      const c = Quill.raw(c0), p = LAVA_PAL[3], ink = p.ink, h = InkLand.h, s = q.seed % 3; c.fillStyle = 'rgba(12,6,14,0.4)'; c.fillRect(-3, 27, w - 4, 8); const P = Quill.path(g => { g.moveTo(1, 4); g.lineTo(w - 1, 4); g.lineTo(w - 3, 22); for (let X = w - 9, i = 0; X > 8; X -= 15, i++) g.lineTo(X, 24 + 12 * h(i + s, n)); g.lineTo(3, 22); g.closePath(); }); Quill.form(c, P, '#8d6e68', { size: [12, 34], per: 110, ink, seed: 4 + s, shade: 0.6, w: 2 });
+      const c = Quill.raw(c0), p = LAVA_PAL[3], ink = p.ink, h = InkLand.h, s = q.seed % 3; const P = Quill.path(g => { g.moveTo(1, 4); g.lineTo(w - 1, 4); g.lineTo(w - 3, 22); for (let X = w - 9, i = 0; X > 8; X -= 15, i++) g.lineTo(X, 24 + 12 * h(i + s, n)); g.lineTo(3, 22); g.closePath(); }); c.save(); c.translate(-6, 8); P.on(c); c.fillStyle = 'rgba(12,6,14,0.36)'; c.fill(); c.restore(); Quill.form(c, P, '#8d6e68', { size: [12, 34], per: 110, ink, seed: 4 + s, shade: 0.6, w: 2 });
       const S = [], m = Math.max(2, Math.round(w / 52)); for (let i = 0; i < m; i++) S.push([w * i / m, 7, w * (i + 1) / m, 24, i * 3 + s, 11 + n]); LAVA_INK.stones(c, S, Object.assign({}, p, { col: '#a07c70', col2: '#7e6262', warm: ['#94756c', '#b08e7c'] }), { glyphs: 0.7, seed: 5 + s }); LAVA_INK.stones(c, [[-2, -1, w * 0.46, 8.4, 1, n], [w * 0.46, -1, w + 2, 8.4, 2, n]], Object.assign({}, p, { col: '#cfa888', col2: '#a8846f', warm: ['#d8b796'] }), { glyphs: 0, gap: 0.7, seed: 3 }); Quill.line(c, [0, 0.2, w, 0.2], 1.6, 'rgba(255,244,220,0.8)', { wob: 0.3, a: 0, b: 0 });
       // cracked nearly through: it will not hold for long
       const K = []; for (let i = 1; i < m; i++) { let X = w * i / m, Y = 0; const L = [X, Y]; for (let k = 0; k < 4; k++) { X += (h(i * 5 + k, n + s) - 0.5) * 13; Y += 7; L.push(X, Y); } K.push(L); } Quill.lines(c, K.map(L => L.map((v, i) => (i & 1 ? v : v + 1.8))), 1.2, 'rgba(255,220,180,0.5)', { wob: 0.4 }); Quill.lines(c, K, 2.2, ink, { wob: 0.5, a: 0, b: 0.5, seed: 4 }); }, 1.4);
@@ -201,9 +201,8 @@ Object.assign(MODES.lava, {
   },
   // a jet of lava from yb up to y, w wide, with a crown where it hits the stone
   geyser(x, y, w, yb, t) {
-    for (const [k, col] of [[1, '#c23c1e'], [0.8, '#f0702a'], [0.5, '#ffb648'], [0.22, '#fff0b8']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w / 2 * k, yb); for (let Y = yb; Y > y; Y -= 24) ctx.lineTo(x - w / 2 * k * (0.86 + 0.1 * Math.sin(Y * 0.05 + t * 19)) - 1, Y); ctx.lineTo(x - w * 0.56 * k, y); ctx.lineTo(x + w * 0.56 * k, y); for (let Y = y; Y < yb; Y += 24) ctx.lineTo(x + w / 2 * k * (0.86 + 0.1 * Math.sin(Y * 0.047 + t * 21 + 2)) + 1, Y); ctx.lineTo(x + w / 2 * k, yb); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,236,160,0.6)'; for (let i = 0; i < 12; i++) { const u = (t * 2.1 + i * 0.37) % 1; ctx.fillRect(x + Math.sin(i * 2.4) * w * 0.36, yb - u * (yb - y), 3, 34); }
-    for (let i = 0; i < 9; i++) { const u = (t * 1.7 + i / 9) % 1, d = i & 1 ? 1 : -1; ctx.fillStyle = i % 3 ? '#ff9a3d' : '#ffe08a'; circle(x + d * (w * 0.42 + u * (30 + i * 6)), y + 6 - Math.sin(u * 3.14) * 16 + u * u * 70, (1 - u) * 7 + 1); ctx.fill(); }
+    const F = LAVA_FIRE, m = reduceMotion ? 0 : 1; F.jet(x, y, yb, u => w * (0.38 + 0.1 * u * u * u), u => m * Math.sin(u * 5 + t * 6) * 3 * (1 - u), t); F.crown(x - w * 0.5, y + 6, x + w * 0.5, y + 6, 20, 9, t); F.crown(x - w * 0.42, y + 2, x - w * 0.6, y + 12, 15, 4, t * 1.2, 1, 20); F.crown(x + w * 0.42, y + 2, x + w * 0.6, y + 12, 15, 4, t * 1.2, 1, 30);
+    const L = []; for (let i = 0; i < 14; i++) { const q = F.h(i, 3), u = (t * (0.8 + q * 0.3) + i / 14) % 1, d = i & 1 ? 1 : -1, vx = d * (60 + q * 120), X = x + d * w * 0.44 + vx * u, vy = -150 - q * 90 + 900 * u; L.push([X, y + 6 - (150 + q * 90) * u + 450 * u * u, vx, vy, (1 - u * 0.6) * (3 + q * 4)]); } F.drops(L);
     Lumen.lamp(x, y + 70, 230, '#ff8a3c', 0.8); Lumen.lamp(x, y + 230, 240, '#ff7a30', 0.8);
   },
   drawTop() {
@@ -239,24 +238,20 @@ Object.assign(MODES.lava, {
     const gl = ctx.createLinearGradient(0, y0 - 250, 0, y0); gl.addColorStop(0, frozen ? 'rgba(120,200,240,0)' : 'rgba(255,110,40,0)'); gl.addColorStop(1, frozen ? 'rgba(120,200,240,0.2)' : `rgba(255,110,40,${warn ? 0.36 + 0.12 * Math.sin(t * 24) : 0.22})`); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gl; ctx.fillRect(x0, y0 - 250, x1 - x0, Math.min(250, bot - y0 + 250)); ctx.globalCompositeOperation = 'source-over';
     if (y0 - 20 >= bot) { Lumen.lamp(v.x + v.w / 2, y0 + 30, 420, '#ff7a30', 0.7); return; }
     if (!frozen) { for (let i = 0; i < 6; i++) Lumen.lamp(v.x + (i + 0.5) / 6 * v.w, y0 + 26, 175, '#ff8a40', 0.5 + 0.1 * Math.sin(t * 2 + i * 2)); Lumen.warp(v.x, y0 - 170, v.w, 176, warn ? 1.7 : 1, 'heat'); }
-    const amp = frozen ? 0.2 : warn ? 2.4 : 1, wave = x => y0 + m * amp * (4 * Math.sin(x * 0.034 + t * 1.5) + 2.4 * Math.sin(x * 0.083 - t * 2.3) + 1.2 * Math.sin(x * 0.19 + t * 3.1)) + (warn ? m * 2.4 * Math.sin(x * 0.5 + t * 53) : 0);
-    const g = ctx.createLinearGradient(0, y0 - 8, 0, y0 + 230); if (frozen) { g.addColorStop(0, '#a9d3e6'); g.addColorStop(0.12, '#6d95ae'); g.addColorStop(1, '#2f4660'); } else { g.addColorStop(0, '#ffd45c'); g.addColorStop(0.07, '#ff9a33'); g.addColorStop(0.24, '#e85a22'); g.addColorStop(0.6, '#a92f1c'); g.addColorStop(1, '#6a1c1c'); }
-    ctx.beginPath(); ctx.moveTo(x0, bot + 4); for (let x = x0; x <= x1; x += 9) ctx.lineTo(x, wave(x)); ctx.lineTo(x1, bot + 4); ctx.closePath(); ctx.fillStyle = g; ctx.fill(); ctx.save(); ctx.clip();
-    // rafts of crust drift over the glow, small ones on top, big dark ones below, each row at its own speed
+    // a tongue leaps up now and then: [where, how high, how wide, how far along, which one]
+    const F = LAVA_FIRE, leaps = []; if (!frozen && !reduceMotion) for (let i = 0; i < 5; i++) { const p = 2.7 + i * 0.6, u = ((t + i * 1.9) % p) / 1.1; if (u > 1) continue; const n = Math.floor((t + i * 1.9) / p); leaps.push([v.x + ((hash(n, i) >>> 0) % 1000) / 1000 * v.w, Math.sin(Math.min(1, u * 1.5) * 3.14) * (17 + i * 5) * (warn ? 1.7 : 1), 9 + i, u, n + i]); }
+    const amp = frozen ? 0.2 : warn ? 2.4 : 1, wave = x => { let y = y0 + m * amp * (4 * Math.sin(x * 0.034 + t * 1.5) + 2.4 * Math.sin(x * 0.083 - t * 2.3) + 1.2 * Math.sin(x * 0.19 + t * 3.1)) + (warn ? m * 2.4 * Math.sin(x * 0.5 + t * 53) : 0); for (const [X, h, w] of leaps) { const d = (x - X) / w; if (d > -4 && d < 4) y -= h * Math.exp(-d * d); } return y; };
+    const top = []; for (let x = x0; x <= x1; x += leaps.length ? 6 : 9) top.push(x, wave(x)); const P = Quill.path(g => { for (let i = 0; i < top.length; i += 2) g.lineTo(top[i], top[i + 1]); g.lineTo(x1, bot + 4); g.lineTo(x0, bot + 4); g.closePath(); });
+    // drops over the tongues, behind the lip; the bed, and on it rafts of crust: small ones on top, big dark ones below, each row at its own speed
+    const D = []; for (const [X, h, w, u, n] of leaps) for (let k = 0; k < 5; k++) { const d = (k - 2) * (13 + (n + k) % 3 * 4), vy = -190 - ((k * 7 + n) % 5) * 26 + 560 * u; D.push([X + d * u * 1.5, y0 + 4 - (190 + ((k * 7 + n) % 5) * 26) * u * 0.6 + 168 * u * u, d * 2, vy, (5.6 - Math.abs(k - 2)) * (1 - u * 0.45)]); } F.drops(D);
+    F.pool(P, x0, x1, y0 - 6, bot, frozen ? 0 : t * 9, frozen);
     for (let row = 0; row < 5; row++) {
-      const Y = y0 + 19 + row * (22 + row * 9), step = 62 + row * 26, n = Math.ceil(1250 / step), span = n * step; if (Y - 24 > bot) break;
-      for (let i = 0; i < n; i++) { const s = hash(i + row * 31, 3) >>> 0, x = ((i * step + s % Math.round(step * 0.7) + t * m * (11 - row * 2) * (row & 1 ? -1 : 1)) % span + span) % span + v.x - 60, y = Y + (s >>> 6) % (12 + row * 5) + m * 2.6 * Math.sin(t * 1.3 + i + row); if (x > x1 + 60) continue; blitSprite(LAVA_CAST.plate((s >>> 11) % 6, Math.min(2, row >> 1), frozen), x, y); }
+      const Y = y0 + 22 + row * (22 + row * 9), step = 74 + row * 28, n = Math.ceil(1250 / step), span = n * step; if (Y - 24 > bot) break;
+      for (let i = 0; i < n; i++) { const s = hash(i + row * 31, 3) >>> 0, x = ((i * step + s % Math.round(step * 0.7) + t * m * (11 - row * 2) * (row & 1 ? -1 : 1)) % span + span) % span + v.x - 60, y = Y + (s >>> 6) % (12 + row * 5) + m * 2.6 * Math.sin(t * 1.3 + i + row); if (x > x1 + 60 || s % 7 === 0) continue; blitSprite(LAVA_CAST.plate((s >>> 11) % 6, Math.min(2, row >> 1), frozen), x, y); }
     }
-    ctx.restore();
-    let crest = frozen ? '#e4fbff' : '#fff0a8'; if (frozen && st.freezeT < 1 && Math.floor(t * 8) % 2 === 0) crest = '#ffb347'; ctx.strokeStyle = crest; ctx.lineWidth = 4.5; ctx.lineJoin = 'round'; ctx.beginPath(); for (let x = x0; x <= x1; x += 9) ctx.lineTo(x, wave(x) + 1.5); ctx.stroke();
-    if (frozen) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; for (let x = Math.ceil(x0 / 130) * 130; x < x1; x += 130) { const y = wave(x) + 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 7, y + 11); ctx.lineTo(x - 4, y + 22); ctx.lineTo(x + 5, y + 36); ctx.moveTo(x + 7, y + 11); ctx.lineTo(x + 19, y + 17); ctx.stroke(); } }
-    // tongues that leap up now and then
-    else if (!reduceMotion) for (let i = 0; i < 5; i++) {
-      const p = 2.7 + i * 0.6, u = ((t + i * 1.9) % p) / 1.1; if (u > 1) continue; const n = Math.floor((t + i * 1.9) / p), x = v.x + ((hash(n, i) >>> 0) % 1000) / 1000 * v.w, h = Math.sin(Math.min(1, u * 1.5) * 3.14) * (15 + i * 5) * (warn ? 1.7 : 1), w = 11 + i;
-      ctx.beginPath(); for (let k = -10; k <= 10; k++) ctx.lineTo(x + k * w * 0.28, wave(x + k * w * 0.28) + 3 - h * Math.exp(-k * k * 0.09)); ctx.closePath(); ctx.fillStyle = '#ffa43c'; ctx.fill(); ctx.strokeStyle = crest; ctx.lineWidth = 3; ctx.beginPath(); for (let k = -10; k <= 10; k++) ctx.lineTo(x + k * w * 0.28, wave(x + k * w * 0.28) + 1.5 - h * Math.exp(-k * k * 0.09)); ctx.stroke();
-      for (let k = 0; k < 4; k++) { const d = (k - 1.5) * 13, Y = y0 - Math.sin(u * 3.14) * (34 + ((k * 7 + n) % 5) * 9) + 6; ctx.fillStyle = k & 1 ? '#ffd45c' : '#ff9a33'; circle(x + d * u * 1.5, Y, (3.8 - k * 0.5) * (1 - u * 0.5)); ctx.fill(); }
-    }
-    for (const b of st.bubbles) { const y = y0 + b.d; if (y > bot + 6) continue; ctx.fillStyle = '#ffb347'; circle(b.x, y, b.r); ctx.fill(); ctx.fillStyle = '#fff0b8'; circle(b.x - b.r * 0.3, y - b.r * 0.35, b.r * 0.38); ctx.fill(); }
+    for (const b of st.bubbles) { const y = y0 + b.d; if (y < bot + 6) F.bubble(b.x, y, b.r); }
+    F.crest(top, frozen, frozen ? (st.freezeT < 1 && Math.floor(t * 8) % 2 === 0 ? '#ffb347' : '#f2fbfa') : '#fff3bd');
+    if (frozen) { const K = []; for (let x = Math.ceil(x0 / 130) * 130; x < x1; x += 130) { const y = wave(x) + 3; K.push([x, y, x + 7, y + 11, x - 4, y + 22, x + 5, y + 36], [x + 7, y + 11, x + 19, y + 17]); } Quill.lines(F.c(), K, 2.6, '#f2fbfa', { seed: 2, wob: 0.3, a: 0, b: 0.8 }); Quill.lines(F.c(), K, 1.1, '#1f2f40', { seed: 2, wob: 0.3, a: 0, b: 0.8 }); }
     lavaEmbers(st);
   },
   stats() {
@@ -308,7 +303,7 @@ Object.assign(MODES.lava, {
     lavaCone(R, t);
     const w = R.half * 2, v = Cam.view(), y = R.Y + 34; if (R.mode !== 'up' || R.t > LAVA_RIDE.shake) lavaFountain(R, y, v, t, R.a);
     if (R.gustW) { const x = R.X + R.side * R.half * 0.75, k = R.gustW; ctx.fillStyle = '#ff9a3d'; ctx.beginPath(); ctx.ellipse(x, y + 14 - k * 20, 40 + k * 10, 16 + k * 22, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(x, y + 18 - k * 20, 24, 10 + k * 14, 0, 0, 6.3); ctx.fill(); Lumen.lamp(x, y, 170, '#ffb04a', k); }
-    const sh = R.mode === 'up' && R.t < LAVA_RIDE.shake && !reduceMotion ? Math.sin(t * 60) * 3 : 0; ctx.save(); ctx.translate(R.X + sh, R.Y); ctx.rotate(R.a); blitSprite(LAVA_CAST.disc(w - 4, true), 0, 0); ctx.restore();
+    const sh = R.mode === 'up' && R.t < LAVA_RIDE.shake && !reduceMotion ? Math.sin(t * 60) * 3 : 0; ctx.save(); ctx.translate(R.X + sh, R.Y); ctx.rotate(R.a); blitSprite(LAVA_CAST.disc(w - 4, R.mode === 'up' && R.t < LAVA_RIDE.shake ? true : 2), 0, 0); ctx.restore();
   },
   rideTop(R, t) {
     for (const g of R.gems) { const u = Math.min(1, g.t / 0.35), out = LAVA_RIDE.gemLife - g.t; if (g.x === undefined || (out < 1 && Math.floor(t * 12) % 2)) continue; ctx.save(); ctx.translate(g.x, g.y + Math.sin(t * 3 + g.u * 5) * 3 + (1 - u) * 60); ctx.scale(1.25 * u, 1.25 * u); PICKUP_ART.lavagem(ctx, t); ctx.restore(); }
@@ -321,72 +316,53 @@ Object.assign(MODES.lava, {
   // where the sea lies in the picture, and how far the beach still is
   flySea(R) { const t = R.t, K = LAVA_RIDE; return { y: R.Yf + 128 + (1 - Math.min(1, Math.pow(t / K.sea, 1.6))) * 520, bx: R.X + 36 + Math.max(0, K.beach - t) * 900, run: Math.min(t, K.beach) * 900 }; },
   flyDraw(R) {
-    const v = Cam.view(), t = G.clock, q = MODES.lava.flySea(R), x0 = v.x - 20, x1 = v.x + v.w + 20, bot = v.y + v.h + 10, K = LAVA_RIDE;
+    const v = Cam.view(), t = G.clock, F = LAVA_FIRE, q = MODES.lava.flySea(R), x0 = v.x - 20, x1 = v.x + v.w + 20, bot = v.y + v.h + 10, K = LAVA_RIDE, m = reduceMotion ? 0.2 : 1;
     if (R.t < 1) lavaCone(R, t);
     // the trail of smoke behind the stone
-    for (let i = 14; i > 0; i--) { const u = i / 14; lavaPuff(R.X - R.half + 20 - i * 30 * Math.min(1, R.t), R.Y + 18 - Math.sin(i * 0.9 + t * 2) * 6 + (R.t < K.sea ? i * 5 * (0.4 - R.t / K.sea * 1.4) : 0), 15 + i * 3.6, i < 4 && R.t < K.sea ? 1 : 2, 0.75 * (1 - u) * clamp((K.beach - R.t) * 1.2, 0, 1), i * 1.7); }
+    for (let i = 14; i > 0; i--) { const u = i / 14, X = R.X - R.half + 20 - i * 30 * Math.min(1, R.t), Y = R.Y + 18 - Math.sin(i * 0.9 + t * 2) * 6 + (R.t < K.sea ? i * 5 * (0.4 - R.t / K.sea * 1.4) : 0), r = 17 + i * 3.6, k = clamp((K.beach - R.t) * 1.2, 0, 1), hot = R.t < K.sea ? 1 - i / 7 : 0; lavaPuff(X, Y, r, 2, 0.95 * (1 - u) * k, i * 1.7); if (hot > 0) lavaPuff(X, Y + 2, r * 0.92, 1, 0.75 * hot * k, i * 1.7); }
     if (R.t < 1.1) { const y = R.Yf + 34 + R.t * R.t * 620; ctx.globalAlpha = clamp((1.1 - R.t) * 2, 0, 1); lavaFountain(R, y, v, t, 0); ctx.globalAlpha = 1; }
     if (q.y < bot) {
-      const g = ctx.createLinearGradient(0, q.y - 16, 0, bot); g.addColorStop(0, '#8fd0d8'); g.addColorStop(0.25, '#3fa3bd'); g.addColorStop(1, '#1f6d92'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, bot); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, q.y - 12 + Math.sin(x * 0.03 + q.run * 0.03 + t * 2) * 3); ctx.lineTo(x1, bot); ctx.fill();
-      ctx.lineWidth = 2; for (let i = 0; i < 26; i++) { const s = hash(i, 7) >>> 0, dy = 6 + (s % 100) * 1.6, sp = 1 + dy / 90, x = x0 + (((s >>> 8) % 1100 - q.run * sp) % 1100 + 1100) % 1100; if (q.y + dy > bot) continue; ctx.strokeStyle = `rgba(240,252,255,${0.25 + (i % 3) * 0.12})`; ctx.beginPath(); ctx.moveTo(x, q.y + dy); ctx.quadraticCurveTo(x + 18 * sp, q.y + dy - 4, x + 36 * sp, q.y + dy); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2.4; ctx.beginPath(); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, q.y - 12 + Math.sin(x * 0.03 + q.run * 0.03 + t * 2) * 3); ctx.stroke();
-      if (R.t > K.beach - 1.3) MODES.lava.beach(q.bx, q.y, bot, t);
+      const top = []; for (let x = x0; x <= x1; x += 12) top.push(x, q.y - 12 + m * Math.sin(x * 0.03 + q.run * 0.03 + t * 2) * 3); const P = Quill.path(g => { for (let i = 0; i < top.length; i += 2) g.lineTo(top[i], top[i + 1]); g.lineTo(x1, bot); g.lineTo(x0, bot); g.closePath(); }); LAVA_COAST.water(P, x0, x1, q.y - 14, bot, -q.run); Quill.line(F.c(), top.map((n, i) => (i & 1 ? n + 1.8 : n)), 2, 'rgba(255,246,222,0.8)', { a: 0, b: 0, wob: 0 }); Quill.line(F.c(), top, 1.3, 'rgba(24,58,76,0.8)', { a: 0, b: 0, wob: 0 });
+      // at this speed the waves are streaks
+      if (R.t < K.beach) { const L = []; for (let i = 0; i < 22; i++) { const s = hash(i, 7) >>> 0, dy = 12 + (s % 100) * 1.6, sp = 1 + dy / 90, x = x0 + (((s >>> 8) % 1100 - q.run * sp) % 1100 + 1100) % 1100; if (q.y + dy < bot) L.push([x, q.y + dy, x + 40 * sp, q.y + dy - 3, x + 84 * sp, q.y + dy]); } Quill.lines(F.c(), L, 2.2, 'rgba(246,243,230,0.5)', { smooth: true, wob: 0, a: 0.5, b: 0.6, each: true }); }
+      if (R.t > K.beach - 1.3) LAVA_COAST.beach(q.bx, q.y);
     }
-    if (R.t > K.sea && R.t < K.beach) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; for (let i = 0; i < 12; i++) { const u = (t * 2.4 + i / 12) % 1, near = R.Y + 30 > q.y - 30 ? 1 : 0; if (!near) break; circle(R.X + 100 - u * 260, q.y - 12 - Math.sin(u * 3.14) * (18 + i % 4 * 8), 3 + 4 * (1 - u)); ctx.fill(); } }
-    ctx.save(); ctx.translate(R.X, R.Y); ctx.rotate(R.a); blitSprite(LAVA_CAST.disc(R.half * 2 - 4, true), 0, 0); ctx.restore(); for (const p of G.players) { p.mood = R.t > K.beach ? 'happy' : R.t < K.sea ? 'wow' : 'happy'; if (R.t > K.beach) heroPose(p.id, 'cheer'); else heroPose(p.id, 'crouch'); }
+    // where it skips over the water: spray thrown up behind it
+    if (R.t > K.sea && R.t < K.beach && R.Y > q.y - 60) for (let i = 0; i < 16; i++) { const h = F.h(i, 13), u = (t * 2.2 + i / 16) % 1; QWater.foam(R.X + 104 - u * 290, q.y - 8 - Math.sin(u * 3.14) * (14 + h * 34), (5 + 9 * Math.sin(u * 2.6)) * (0.7 + h * 0.6), i, LAVA_COAST.SPRAY, 1 - u * u, i + u * 3); }
+    ctx.save(); ctx.translate(R.X, R.Y); ctx.rotate(R.a); blitSprite(LAVA_CAST.disc(R.half * 2 - 4, 2), 0, 0); ctx.restore(); for (const p of G.players) { p.mood = R.t > K.beach ? 'happy' : R.t < K.sea ? 'wow' : 'happy'; if (R.t > K.beach) heroPose(p.id, 'cheer'); else heroPose(p.id, 'crouch'); }
   },
   flyTop(R) {
-    const q = MODES.lava.flySea(R), v = Cam.view(), t = G.clock, bot = v.y + v.h + 10, K = LAVA_RIDE; if (q.y < bot && R.t > K.skips[2]) { // the water in front of the stone, thinner and thinner up the sand
-      const x0 = v.x - 10, xe = Math.min(q.bx, v.x + v.w + 10), wv = x => q.y + 9 + Math.sin(x * 0.05 + t * 2.4) * 2.4 - Math.max(0, x - q.bx + 90) * 0.12, wash = Math.sin(t * 1.7) * 9, g = ctx.createLinearGradient(0, q.y, 0, bot); g.addColorStop(0, 'rgba(120,206,212,0.5)'); g.addColorStop(0.4, 'rgba(50,156,184,0.72)'); g.addColorStop(1, 'rgba(31,109,146,0.86)');
-      const edge = d => { for (let x = x0; x <= xe; x += 10) ctx.lineTo(x, wv(x)); if (xe >= q.bx) ctx.bezierCurveTo(q.bx + 70 + d, q.y + 24, q.bx - 60 + d, q.y + 70, q.bx + 30 + d, q.y + 120), ctx.bezierCurveTo(q.bx + 90 + d, q.y + 160, q.bx + 60 + d, q.y + 210, q.bx + 190 + d, bot); };
-      ctx.beginPath(); ctx.moveTo(x0, bot); edge(wash + 16); ctx.fillStyle = 'rgba(150,110,70,0.35)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(x0, bot); edge(wash); ctx.fillStyle = g; ctx.fill(); ctx.beginPath(); edge(wash); ctx.strokeStyle = 'rgba(255,255,255,0.88)'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke(); ctx.beginPath(); edge(wash - 16); ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2.5; ctx.stroke();
-      for (let i = 0; i < 16; i++) { const u = (t * 0.8 + i / 16) % 1; ctx.fillStyle = `rgba(255,255,255,${0.7 * (1 - u)})`; circle(R.X - R.half + i * 17, wv(R.X - R.half + i * 17) + u * 5, 2 + 3 * u); ctx.fill(); }
+    const q = MODES.lava.flySea(R), v = Cam.view(), t = LAVA_FIRE.t(), bot = v.y + v.h + 10, K = LAVA_RIDE; if (q.y < bot && R.t > K.skips[2]) { // the water in front of the stone, thinner and thinner up the sand
+      const x0 = v.x - 10, xe = q.bx + 60, wash = Math.sin(t * 1.7) * 9, edge = d => { const L = [], w = x => q.y + 9 + Math.sin(x * 0.05 + t * 2.4) * 2.2; for (let x = x0; x < xe - 40; x += 12) L.push(x, w(x)); const px = xe - 40; for (let i = 0; i <= 16; i++) { const u = i / 16; L.push(px + (d + 30) * Math.min(1, u * 5) + u * 46 - Math.sin(u * 7.5 + 0.6) * 26 + 14, w(px) + (bot - w(px)) * Math.pow(u, 1.15)); } return L; };
+      const E = edge(wash), W2 = edge(wash + 15), P = Quill.path(g => { for (let i = 0; i < E.length; i += 2) g.lineTo(E[i], E[i + 1]); g.lineTo(x0, bot); g.closePath(); }), c = LAVA_FIRE.c(); c.fillStyle = 'rgba(112,78,56,0.36)'; c.beginPath(); for (let i = 0; i < W2.length; i += 2) c.lineTo(W2[i], W2[i + 1]); c.lineTo(x0, bot); c.fill();
+      LAVA_COAST.water(P, x0, xe + 120, q.y - 12, bot, -q.run);
+      // over the shallows one sees the sand
+      const S = edge(wash - 70); for (const [k, a] of [[1, 0.2], [0.55, 0.24]]) { c.fillStyle = `rgba(226,204,150,${a})`; c.beginPath(); for (let i = 0; i < E.length; i += 2) c.lineTo(E[i], E[i + 1]); for (let i = S.length - 2; i >= S.length - 34; i -= 2) c.lineTo(E[i] + (S[i] - E[i]) * k * (1 + 0.3 * Quill.n1(4, i * 0.3)), S[i + 1]); c.fill(); }
+      LAVA_COAST.foam(edge(wash - 20).slice(-30), 2.4, 6, 0.3); LAVA_COAST.foam(E, 5, 3);
+      for (let i = 0; i < 9; i++) { const u = (t * 0.7 + i / 9) % 1, X = R.X - R.half + 10 + i * (R.half * 2 - 20) / 8; if (X < xe - 60) QWater.foam(X, q.y + 8, (4 + 6 * Math.sin(u * 3.1)) * (1 - u * 0.4), i, LAVA_COAST.SPRAY, 1 - u, i); }
     }
     lavaEmbers(G.mst);
-  },
-  // the beach where the road trip parked
-  beach(x, y, bot, t) {
-    const g = ctx.createLinearGradient(0, y - 60, 0, bot); g.addColorStop(0, '#ffe7b0'); g.addColorStop(0.35, '#eec688'); g.addColorStop(1, '#c08a58');
-    const land = () => { ctx.beginPath(); ctx.moveTo(x - 420, bot); ctx.bezierCurveTo(x - 260, y + 120, x - 130, y + 40, x, y - 6); ctx.bezierCurveTo(x + 90, y - 34, x + 200, y - 30, x + 330, y - 40); ctx.quadraticCurveTo(x + 600, y - 60, x + 1000, y - 56); ctx.lineTo(x + 1000, bot); ctx.closePath(); };
-    land(); ctx.fillStyle = g; ctx.fill(); ctx.save(); land(); ctx.clip(); ctx.strokeStyle = 'rgba(190,130,80,0.28)'; ctx.lineWidth = 2.4; for (let i = 0; i < 9; i++) { const Y = y + 14 + i * 26; ctx.beginPath(); for (let X = x - 380; X < x + 700; X += 30) ctx.lineTo(X, Y + Math.sin(X * 0.021 + i * 1.8) * 7 - (X - x) * 0.05); ctx.stroke(); } for (let i = 0; i < 40; i++) { const s = hash(i, 11) >>> 0; ctx.fillStyle = ['#fff2d2', '#d98a70', '#a8794e'][i % 3]; circle(x - 200 + s % 800, y + 4 + (s >>> 9) % 160, 1.4 + (s >>> 5) % 3); ctx.fill(); } ctx.restore();
-    blitSprite(artSprite('lavabeach', 620, 330, 90, 280, c => { const R = Brush.rng(4); Brush.tree(c, 60, -10, 210, { leaf: '#4f9f5a', trunk: '#9a7048' }, 3, 'palm'); Brush.tree(c, 330, -26, 250, { leaf: '#5aa85c', trunk: '#9a7048' }, 8, 'palm');
-      // a little open car with bags on the back, a parasol and a towel
-      c.save(); c.translate(190, -18); c.fillStyle = 'rgba(90,60,40,0.25)'; c.beginPath(); c.ellipse(4, 2, 76, 8, 0, 0, 6.3); c.fill(); c.fillStyle = '#c23a34'; rrOn(c, -70, -36, 140, 28, 11); c.fill(); c.fillStyle = '#e8574a'; rrOn(c, -68, -37, 136, 15, 8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.5)'; rrOn(c, -60, -35, 116, 3, 1.5); c.fill(); c.fillStyle = '#7a4a34'; rrOn(c, -20, -46, 22, 14, 5); c.fill(); rrOn(c, 8, -46, 22, 14, 5); c.fill(); c.strokeStyle = '#d8ecf4'; c.lineWidth = 4; c.beginPath(); c.moveTo(34, -36); c.lineTo(24, -60); c.stroke(); c.fillStyle = '#c79650'; rrOn(c, -64, -52, 30, 17, 3); c.fill(); c.fillStyle = '#3f8f94'; rrOn(c, -58, -64, 22, 13, 3); c.fill(); c.fillStyle = '#ffe9a8'; circleOn(c, 66, -25, 5); c.fill(); for (const q of [-42, 42]) { c.fillStyle = '#2b2530'; circleOn(c, q, -9, 14); c.fill(); c.fillStyle = '#d9d4cc'; circleOn(c, q, -9, 7); c.fill(); } c.restore();
-      c.save(); c.translate(400, -22); c.rotate(0.12); c.fillStyle = '#e9e2d4'; c.fillRect(-2.4, -120, 4.8, 122); for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#fff6e6' : '#3f9fb0'; c.beginPath(); c.moveTo(0, -128); c.quadraticCurveTo(-66 + i * 22, -120, -72 + i * 24, -86); c.quadraticCurveTo(-60 + i * 24, -94, -48 + i * 24, -86); c.quadraticCurveTo(-44 + i * 22, -120, 0, -128); c.fill(); } c.restore();
-      for (let i = 0; i < 16; i++) { const X = R(-20, 480); c.fillStyle = R.pick(['#fff6e6', '#e8a08a', '#c79650']); circleOn(c, X, R(0, 22), R(1.6, 3.4)); c.fill(); } }), x + 150, y - 22); void t;
   },
 });
 // the colour of fire that is k hot
 function lavaFire(k) { return a => `rgba(255,${Math.round(150 + 80 * k)},70,${k * a})`; }
-function lavaEmbers(st) { for (const e of st.embers) { ctx.globalAlpha = clamp(e.life / e.max * 1.6, 0, 1); ctx.fillStyle = e.col; circle(e.x, e.y, e.size); ctx.fill(); } ctx.globalAlpha = 1; }
+function lavaEmbers(st) { const c = Quill.raw(ctx); for (const e of st.embers) { ctx.globalAlpha = clamp(e.life / e.max * 1.6, 0, 1); c.fillStyle = e.col; c.beginPath(); c.arc(e.x, e.y, e.size, 0, 6.3); c.fill(); } ctx.globalAlpha = 1; }
 // the fire fountain that carries the sun stone: out of the crater far below, spreading out under it, falling down round it.
 // a: the tilt of the stone it breaks on
 function lavaFountain(R, y, v, t, a) {
-  const cr = lavaCrater(R), yb = R.mode === 'up' ? Math.max(cr.y, Math.min(v.y + v.h + 40, R.y0 + 40)) : cr.y, x = R.X, w = R.half * 1.25, ta = Math.tan(a), len = Math.max(1, yb - y), m = reduceMotion ? 0.2 : 1;
-  // curtains of lava that run off both ends and fall away in arcs
-  for (const [s, from, far, fall, fat] of [[-1, 0.42, 150, 250, 0.7], [1, 0.42, 158, 236, 0.7], [-1, 0.62, 92, 190, 1], [1, 0.62, 84, 204, 1], [-1, 0.7, 40, 120, 0.7], [1, 0.7, 46, 132, 0.7]]) for (const [k, col] of [[1, '#a92f1c'], [0.7, '#e8622a'], [0.36, '#ffae44']]) {
-    const x0 = x + s * R.half * from, y0 = y + s * R.half * from * ta - 4, L = [], N = 16, seed = far; for (let i = 0; i <= N; i++) { const u = i / N, X = x0 + s * (u * far + 24 * Math.sin(Math.min(1, u * 3) * 1.57)) + m * Math.sin(u * 9 - t * 9 + seed) * 5 * u, Y = y0 - Math.sin(Math.min(1, u * 2.6) * 1.57) * far * 0.12 + u * u * fall, th = 15 * fat * k * Math.pow(1 - u, 0.7) * (1 + m * 0.34 * Math.sin(u * 24 - t * 17 + seed)); L.push([X, Y, th]); }
-    ctx.fillStyle = col; ctx.beginPath(); for (const [X, Y, th] of L) ctx.lineTo(X + s * th * 0.8, Y - th * 0.5); for (const [X, Y, th] of L.reverse()) ctx.lineTo(X - s * th * 0.8, Y + th * 0.5); ctx.fill();
-  }
-  for (const [k, col] of [[1, '#b8361c'], [0.84, '#ea6426'], [0.6, '#ff9e36'], [0.34, '#ffd45c'], [0.13, '#fff4c4']]) {
-    const at = (Y, s) => { const u = clamp((yb - Y) / len, 0, 1), e = u * u * u, ww = w * k * (0.36 + 0.2 * u + 0.46 * e) * (1 + m * (0.07 * Math.sin(Y * 0.045 + t * 17 + s) + 0.05 * Math.sin(Y * 0.1 + t * 27))); return x + s * ww * 0.6 + m * Math.sin(Y * 0.012 + t * 3) * 8 * (1 - u); };
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(at(yb, -1), yb); for (let Y = yb; Y > y + 20; Y -= 18) ctx.lineTo(at(Y, -1), Y); const l = at(y, -1), r = at(y, 1); ctx.lineTo(l, y + (l - x) * ta - 6); ctx.lineTo(r, y + (r - x) * ta - 6); for (let Y = y + 20; Y < yb; Y += 18) ctx.lineTo(at(Y, 1), Y); ctx.lineTo(at(yb, 1), yb); ctx.fill();
-  }
-  ctx.fillStyle = 'rgba(255,244,190,0.55)'; for (let i = 0; i < 16; i++) { const u = (t * 1.6 * m + i * 0.37) % 1; ctx.fillRect(x + Math.sin(i * 2.4) * w * 0.3 * (0.5 + u * 0.5), yb - u * len, 3.4, Math.min(40, u * len)); }
+  const F = LAVA_FIRE, cr = lavaCrater(R), yb = R.mode === 'up' ? Math.max(cr.y, Math.min(v.y + v.h + 40, R.y0 + 40)) : cr.y + 6, x = R.X, h = R.half, ta = Math.tan(a), m = reduceMotion ? 0.2 : 1, at = s => y + s * h * ta;
+  // curtains of lava that run off both ends and fall away in curves, the far ones first
+  for (const s of [-1, 1]) { F.arc(x + s * h * 0.52, at(s * 0.52) - 2, s, 104, 236, 15, t, 3 + s); F.arc(x + s * h * 0.78, at(s * 0.78) - 6, s, 62, 262, 19, t, 9 + s); }
+  // the jet leans to and fro and spreads out under the stone
+  F.jet(x, y + 4, yb, u => h * (0.3 + 0.1 * u + 0.36 * Math.pow(u, 4)), u => m * Math.sin(u * 4 + t * 3) * 7 * (1 - u) * u * 2, t, 520);
+  F.crown(x - h * 0.86, at(-0.86) + 4, x + h * 0.86, at(0.86) + 4, 26, 15, t); F.crown(x - 74, yb - 2, x + 74, yb - 2, 22, 11, t * 0.9, -1, 40);
   // drops that fly off where it breaks
-  for (let i = 0; i < 46; i++) { const u = (t * 0.85 * (0.8 + (i % 5) * 0.1) + i / 46) % 1, s = i & 1 ? 1 : -1, q = (hash(i, 3) >>> 0) % 100 / 100, X = x + s * (R.half * 0.7 + u * (80 + q * 190)), Y = y + s * R.half * 0.7 * ta + 8 - Math.sin(Math.min(1, u * 2.2) * 1.57) * (20 + q * 60) + u * u * 420; ctx.fillStyle = i % 3 === 0 ? '#ffe08a' : i % 3 === 1 ? '#ff9a3d' : '#d8481f'; circle(X, Y, (1 - u * 0.7) * (3 + q * 6)); ctx.fill(); }
-  Lumen.lamp(x, y + 60, 280, '#ff9340', 0.85); Lumen.lamp(x - R.half, y + 90, 180, '#ff7a30', 0.7); Lumen.lamp(x + R.half, y + 90, 180, '#ff7a30', 0.7); Lumen.lamp(x, y + 260, 260, '#ff7a30', 0.9);
+  const L = []; for (let i = 0; i < 40; i++) { const u = (t * 0.85 * m * (0.8 + (i % 5) * 0.1) + i / 40) % 1, s = i & 1 ? 1 : -1, q = F.h(i, 3), vx = s * (80 + q * 190), up = 90 + q * 150; L.push([x + s * h * 0.8 + vx * u, at(s * 0.8) + 6 - up * u + (420 + up) * u * u, vx, -up + 2 * (420 + up) * u, (1 - u * 0.6) * (3.4 + q * 6)]); } F.drops(L);
+  Lumen.lamp(x, y + 60, 280, '#ff9340', 0.85); Lumen.lamp(x - h, y + 90, 180, '#ff7a30', 0.7); Lumen.lamp(x + h, y + 90, 180, '#ff7a30', 0.7); Lumen.lamp(x, y + 260, 260, '#ff7a30', 0.9);
 }
 // the volcano seen from high above, at the bottom of the picture: where its crater lies now (world px)
 function lavaCrater(R) { const v = Cam.view(), k = R.mode === 'up' ? clamp((R.t - LAVA_RIDE.shake) / LAVA_RIDE.upTime, 0, 1) : 1, e = 1 - Math.pow(1 - k, 2); return { x: R.X, y: v.y + v.h - 74 + (1 - e) * 260 + (R.mode === 'fly' ? R.t * 120 : 0), k: e }; }
 function lavaCone(R, t) {
   const cr = lavaCrater(R), s = (1 + (1 - cr.k) * 0.8), dx = R.mode === 'fly' ? -R.t * 460 : 0, a = R.mode === 'fly' ? clamp(1 - R.t, 0, 1) : clamp(cr.k * 1.6 - 0.3, 0, 1); if (a <= 0) return;
-  const sp = artSprite('lavacone', 1100, 260, 550, 60, c => {
-    const R2 = Brush.rng(12), g = c.createLinearGradient(-420, 0, 420, 120); g.addColorStop(0, '#5a5676'); g.addColorStop(0.45, '#40395a'); g.addColorStop(1, '#6a5a78'); const side = () => { c.beginPath(); c.moveTo(-550, 200); c.bezierCurveTo(-330, 150, -190, 40, -128, 0); c.bezierCurveTo(-90, 22, 90, 22, 128, 0); c.bezierCurveTo(190, 40, 330, 150, 550, 200); c.closePath(); };
-    side(); c.fillStyle = g; c.fill(); c.save(); side(); c.clip(); for (let i = 0; i < 70; i++) { const u = i / 69, a0 = (u - 0.5) * 2, x0 = a0 * 128, x1 = a0 * 560, l = R2(0.5, 1); c.strokeStyle = R2() < 0.5 ? `rgba(160,160,200,${R2(0.08, 0.24)})` : `rgba(20,14,40,${R2(0.15, 0.4)})`; c.lineWidth = R2(2, 8); c.beginPath(); c.moveTo(x0, 14 - Math.abs(a0) * 12); c.quadraticCurveTo(x0 + (x1 - x0) * 0.3 * l, 90 * l, x1 * l, 200 * l); c.stroke(); }
-    for (const [x0, x1, l, w] of [[-84, -300, 150, 9], [-30, -90, 180, 13], [52, 150, 180, 10], [104, 330, 150, 8], [12, 20, 120, 6]]) for (const [q, col] of [[1, '#8e2c1e'], [0.62, '#f0702a'], [0.26, '#ffd070']]) { c.strokeStyle = col; c.lineWidth = w * q; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, 8); c.bezierCurveTo(x0 + (x1 - x0) * 0.2 + 14, l * 0.4, x0 + (x1 - x0) * 0.6 - 18, l * 0.55, x1, l); c.stroke(); }
-    c.restore(); // the rim and the lake of fire in it
-    c.fillStyle = '#7d7294'; c.beginPath(); c.ellipse(0, 0, 134, 27, 0, 0, 6.3); c.fill(); c.fillStyle = '#2a1c2c'; c.beginPath(); c.ellipse(0, 2, 118, 21, 0, 0, 6.3); c.fill(); const f = c.createRadialGradient(0, 6, 5, 0, 6, 104); f.addColorStop(0, '#fff0b0'); f.addColorStop(0.4, '#ffae44'); f.addColorStop(1, '#d8481f'); c.save(); c.beginPath(); c.ellipse(0, 2, 118, 21, 0, 0, 6.3); c.clip(); c.fillStyle = f; c.beginPath(); c.ellipse(0, 8, 104, 16, 0, 0, 6.3); c.fill(); for (let i = 0; i < 12; i++) { const b = R2(0, 6.28), q = R2(0.5, 0.95); c.fillStyle = 'rgba(90,30,30,0.6)'; c.beginPath(); c.ellipse(Math.cos(b) * 100 * q, 8 + Math.sin(b) * 14 * q, R2(6, 13), R2(2, 4), 0, 0, 6.3); c.fill(); } c.restore();
-  }, 1);
-  ctx.save(); ctx.globalAlpha = a; for (const d of [-1, 1]) for (let i = 0; i < 5; i++) { const u = (t * 0.12 + i / 5) % 1; lavaPuff(cr.x + dx + d * (120 + u * 210), cr.y - 6 - u * 90, 34 + u * 60, u < 0.3 ? 1 : 0, 0.6 * Math.sin(u * 3.14) * a, i); } ctx.translate(cr.x + dx, cr.y); ctx.scale(s, s); blitSprite(sp, 0, 0); ctx.restore(); Lumen.lamp(cr.x + dx, cr.y, 240, '#ff8a3c', 0.8 * a);
+  ctx.save(); ctx.globalAlpha = a; for (const d of [-1, 1]) for (let i = 0; i < 5; i++) { const u = (t * 0.12 + i / 5) % 1; lavaPuff(cr.x + dx + d * (128 + u * 230), cr.y - 4 - u * 80, 30 + u * 58, u < 0.3 ? 1 : 0, 0.8 * Math.sin(u * 3.14), i); } ctx.translate(cr.x + dx, cr.y); ctx.scale(s, s); blitSprite(LAVA_FIRE.cone(), 0, 0); ctx.restore(); Lumen.lamp(cr.x + dx, cr.y, 240, '#ff8a3c', 0.8 * a);
 }
