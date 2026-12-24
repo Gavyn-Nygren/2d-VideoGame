@@ -75,7 +75,7 @@ const IS = {
   word(q) {
     const k = q.t / q.life, s = (q.pop ? 0.55 + 0.45 * Math.min(1, q.t / 0.1) + 0.12 * Math.max(0, 1 - Math.abs(q.t - 0.12) / 0.08) : 1) + q.grow * Math.min(1, q.t / 0.25), a = Math.min(1, (q.life - q.t) / 0.25); if (a <= 0) return;
     let x = q.x, y = q.y - k * q.rise; const vw = W / Cam.z, vh = H / Cam.z, hw = Math.min(vw / 2 - 12, q.text.length * q.size * s * 0.44 + 14), hh = q.size * s;
-    if (!q.screen && x > Cam.x - 80 && x < Cam.x + vw + 80 && y > Cam.y - 80 && y < Cam.y + vh + 80) { x = clamp(x, Cam.x + hw + 12, Cam.x + vw - hw - 12); y = clamp(y, Cam.y + hh + 46 / Cam.z, Cam.y + vh - 24); }
+    if (!q.screen && x > Cam.x - 80 && x < Cam.x + vw + 80 && y > Cam.y - 80 && y < Cam.y + vh + 80) { y = clamp(y, Cam.y + hh + 46 / Cam.z, Cam.y + vh - 24); const side = y - hh * 0.75 < Cam.y + 110 / Cam.z ? 116 / Cam.z : 12; x = clamp(x, Cam.x + hw + 12, Math.max(Cam.x + hw + 12, Cam.x + vw - hw - side)); }
     IC.word(q.text, x, y, q.size * s, { rot: q.rot - (Cam.roll && !q.screen ? Cam.roll : 0), a, fill: q.fill });
   },
   print(st) {

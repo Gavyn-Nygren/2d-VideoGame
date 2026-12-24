@@ -439,7 +439,7 @@ function ironLegAsks(st) {
     if (p.ground && p.ground.kind === 'plate') return learn && !p.sliding ? ['right', 'Run!'] : null;
     const due = q.plate && ph.vents.find(v => v.plate === q.plate.i && (v.state !== 'idle' || (q.plate.vent === 1 ? ph.strides % 2 === 1 : ph.strides % 2 === 0)));
     if (w === 'ramp') {
-      const up = id && P[0].plate === q.plate && !cpuOn(0) ? 34 : 0;   // (two arrows on one spot: one label above the other)
+      const up = id && P[0].plate === q.plate && !cpuOn(0) ? 50 : 0;   // (two arrows on one spot: one label above the other)
       if (cx > q.plate.x0 + 6 || cx < q.x - 150) return pt(q.plate.x0 - 8, y - 66 - up, 'This way up');   // (its foot: whoever is past it stands under the ramp)
       if (due) return pt(q.plate.x0 + 62, y - 116 - up, 'Steam! Wait');
       if (ironLegRampOk(st, q.plate, cx)) return ['right', 'Run up!'];
