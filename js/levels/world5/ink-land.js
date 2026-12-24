@@ -6,7 +6,8 @@
      const land = InkLand.make({
        id: 'ice-land0',                 a name for its pictures, one per level and place
        shape: InkLand.of(crag)          or InkLand.loops([[[x, y], ...], ...]), closed, the land to the right of the way round
-       flat: '#334455'                  what shows while a piece is still being painted
+       flat: '#334455'                  what shows while a piece is still being painted (or a function of x, y)
+       busy: (X, Y, S) => true          there is something to paint in the piece at X, Y though no land is near it
        reach: 60                        how far things stick out of the outline, px
        x0, x1, y0, y1                   paint nothing beyond these
        next: () => [[shape, x0, x1]]    land that carries on from this one: its edges between x0 and x1 count for how dark
@@ -42,7 +43,7 @@ const InkLand = {
     const sig = canvas.width + '|' + (G.level ? G.level.def.name : ''); if (this.was !== sig) { for (const p of this.map.values()) Pictures.free(p); this.map.clear(); this.bare.clear(); this.was = sig; this.k = Math.min(Pictures.finest, Math.max(1, Math.ceil(canvas.width / W * 1.1 * 8) / 8)); }
     const V = view || Cam.view(), S = this.CH, m = 6, a = Math.max(V.x - m, L.x0), b = Math.min(V.x + V.w + m, L.x1), t = Math.max(V.y - m, L.y0), e = Math.min(V.y + V.h + m, L.y1); if (a >= b || t >= e) return; const i0 = Math.floor(a / S), i1 = Math.floor(b / S), j0 = Math.floor(t / S), j1 = Math.floor(e / S);
     const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true; let all = true;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const p = this.piece(L, i, j); if (p) ctx.drawImage(p, i * S - 1, j * S - 1, S + 2, S + 2); else if (p === undefined && !Quill.scouting) { all = false; ctx.save(); ctx.beginPath(); ctx.rect(Math.max(L.x0, i * S), Math.max(L.y0, j * S), Math.min(L.x1, i * S + S) - Math.max(L.x0, i * S), Math.min(L.y1, j * S + S) - Math.max(L.y0, j * S)); ctx.clip(); ctx.fillStyle = typeof L.flat === 'function' ? L.flat(i * S + S / 2) : L.flat; ctx.fill(L.shape.path); ctx.restore(); } }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const p = this.piece(L, i, j); if (p) ctx.drawImage(p, i * S - 1, j * S - 1, S + 2, S + 2); else if (p === undefined && !Quill.scouting) { all = false; ctx.save(); ctx.beginPath(); ctx.rect(Math.max(L.x0, i * S), Math.max(L.y0, j * S), Math.min(L.x1, i * S + S) - Math.max(L.x0, i * S), Math.min(L.y1, j * S + S) - Math.max(L.y0, j * S)); ctx.clip(); ctx.fillStyle = typeof L.flat === 'function' ? L.flat(i * S + S / 2, j * S + S / 2) : L.flat; ctx.fill(L.shape.path); ctx.restore(); } }
     ctx.imageSmoothingEnabled = sm;
     // what comes next, in the direction the picture is moving: the painters do a few of them, the page one a frame
     const w = L._v || (L._v = { x: V.x, y: V.y, dx: 0, dy: 0 }); w.dx += (clamp(V.x - w.x, -40, 40) - w.dx) * 0.2; w.dy += (clamp(V.y - w.y, -40, 40) - w.dy) * 0.2; w.x = V.x; w.y = V.y; if (!all || Quill.scouting || !Painters.on && this.busy === Pictures.frame) return;
@@ -52,7 +53,7 @@ const InkLand = {
   // a picture, null: nothing there, undefined: not painted yet
   piece(L, i, j, later) {
     const id = L.id + '|' + i + '|' + j; let p = this.map.get(id); if (p) { p.frame = Pictures.frame; return p; } if (this.bare.has(id)) return null; const S = this.CH;
-    if (!this.near(L.shape, i * S, j * S, S, L.reach).length && !this.solid(L.shape, (i + 0.5) * S, (j + 0.5) * S)) { this.bare.add(id); return null; }
+    if (!(L.busy && L.busy(i * S, j * S, S)) && !this.near(L.shape, i * S, j * S, S, L.reach).length && !this.solid(L.shape, (i + 0.5) * S, (j + 0.5) * S)) { this.bare.add(id); return null; }
     const k = this.k, far = !Quill._whole && Painters.ask('L|w5|' + id + '|' + k, () => this.paint(L, i, j, k), null, later); if (far === true || Quill.scouting) return undefined;
     p = far || this.paint(L, i, j, k); if (!Pictures.more(this.map.size, this.max)) { let old = null; for (const [q, v] of this.map) if (v.frame < Pictures.frame - 1 && (!old || v.frame < old[1].frame)) old = [q, v]; if (old) { this.map.delete(old[0]); Pictures.free(old[1]); } }
     p.frame = Pictures.frame; this.map.set(id, Pictures.still(p)); return p;
