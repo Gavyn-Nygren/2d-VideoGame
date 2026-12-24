@@ -765,7 +765,7 @@ function wizBody(p, dt, solids, o = {}) {
   if (p.grounded && !was && p.lastVy > 260) { p.sx = 1.25; p.sy = 0.78; puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)'); Sfx.play('land'); }
   p.lastVy = p.grounded ? 0 : p.vy;
   // a net under every class: nobody falls for ever
-  if (p.grounded) p.firm = [p.x, p.y]; else if (p.firm && p.y > p.firm[1] + 1600) { [p.x, p.y] = p.firm; p.y -= 4; p.vx = p.vy = 0; }
+  if (p.grounded) { p.firm = [p.x, p.y]; p.fell = 0; } else if ((p.fell = (p.fell || 0) + Math.max(0, p.vy * dt)) > 1600 && p.firm) { [p.x, p.y] = p.firm; p.y -= 4; p.vx = p.vy = p.fell = 0; }
   return ground;
 }
 // players stand and land with no input (cards, cutscenes)
@@ -915,6 +915,7 @@ function wizStartPhase(st, L) {
   st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? WIZ.arriveT : 0;
   st.hm = wizNewHm();
+  for (const p of G.players) { p.firm = p.ground = null; p.fell = 0; }   // (nothing of the class before)
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
   if (typeof def.look === 'number') applyTheme(def.look, def.theme);
   if (G.mode === 'play') setLegend(def.legend || LEVELS[G.levelIndex].legend || null);

@@ -221,7 +221,7 @@ function wizSizeSet(st, size) {
 function wizSizeZap(st) {
   const ph = st.ph, K = WIZSIZE, ps = G.players, z = ps[ph.zap], s = ps[ph.siz];
   const d = Math.hypot((s.x + s.w / 2) - (z.x + z.w / 2), (s.y + s.h / 2) - (z.y + z.h / 2));
-  const to = ph.armed === 'grow' ? 'giant' : ph.armed === 'shrink' ? 'tiny' : 'normal';
+  const to = ph.carry || ph.armed === 'grow' ? 'giant' : ph.armed === 'shrink' ? 'tiny' : 'normal';   // (up on the giant's head every zap keeps them big: nobody shrinks what carries them)
   ph.armed = null; ph.armT = 0; ph.zapT = 0;
   if (to === 'tiny' && wizSizeZapBunny(st)) return;
   ph.zapTo = { x: s.x + s.w / 2, y: s.y + s.h / 2, bun: false };

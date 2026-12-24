@@ -79,6 +79,8 @@ function wizFFSetup(st, L) {
     } else if (kind === 'geyser') {
       const ledgeY = F - K.ledge, lx = x + 260;
       S.push({ x0: lx, y0: ledgeY, x1: lx + 360, y1: F, kind: 'ledge' });
+      // (stairs of cut ice on the far side: whoever ran ahead can come back for the other one)
+      S.push({ x0: lx + 360, y0: F - 100, x1: lx + 408, y1: F, kind: 'icestep' }, { x0: lx + 408, y0: F - 50, x1: lx + 456, y1: F, kind: 'icestep2' });
       P.push({ kind: 'geyser', part, flag: x + 60, geyser: { x: x + 234, ice: 0, y: F - 90 }, ledgeY });
       P.push({ kind: 'icewall', part, flag: lx + 40, wall: icewall(lx + 200, ledgeY), y: ledgeY });
       x += 260 + 360 + 60;

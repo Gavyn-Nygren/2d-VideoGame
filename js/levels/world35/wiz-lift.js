@@ -201,6 +201,11 @@ function wizLiftStep(st, dt) {
     if (p.grounded) { ph.stand[k] = p.y + p.h; if (k === 1) ph.fromSlab = (p.ground && p.ground.slab) || null; }
     // a rider who wandered down to the floor below (the stairs, the ground): back up, as for a fall
     if (k === 1 && p.grounded && p.ground && !p.ground.slab && p.y + p.h > wizLiftBase(ph.floor) + 260) { ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); continue; }
+    // a rider on a ledge of the floor below, deeper than the slab can sink: nobody could ever fetch them there
+    if (k === 1) {
+      const a = wizLiftActive(ph), low = p.grounded && p.ground && !p.ground.slab && !ph.open[ph.floor] && p.y + p.h > Math.max(wizLiftLo(ph, a.i), a.y) + 60;
+      if (!low) ph.lowT = 0; else if ((ph.lowT = (ph.lowT || 0) + dt) > 2.5) { ph.lowT = 0; ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); wizHint(st, p.id, 'Up again: the slab waits up here!', { cpu: 'Oops, too low!', life: 2.4 }); continue; }
+    }
     const ref = ph.safe[k].slab ? ph.stand[k] : Math.min(ph.stand[k], ph.safe[k].y);
     if (!p.grounded && p.y + p.h > ref + K.fallBy) wizLiftFell(st, p, k);
   }

@@ -68,6 +68,7 @@ function wizShSetup(st, L) {
 }
 // both walk into hall g: it wakes up
 function wizShHall(st, g) {
+  st.ph.hallT = 0;
   const ph = st.ph;
   ph.gal = g; ph.base = WIZSH_HALLS[g].x; ph.shots = []; ph.bolts = []; ph.armors = ph.all.filter(a => a.hall === g); ph.bar = 1; ph.popped = false;
   wizNews(st, WIZSH_NEWS[g], false, 4.4); if (g) Sfx.play('wizDoor');
@@ -177,6 +178,8 @@ function wizShStep(st, dt) {
   ph.t += dt;
   if (st.idle) { wizShCoast(st, dt); return; }
   ph.zapT = Math.max(0, ph.zapT - dt); ph.hitT = Math.max(0, ph.hitT - dt); for (const g of ph.gates) if (g.off) g.t = Math.min(1, g.t + dt * 1.2);
+  // (more than a minute in one hall: the gold bubble comes without two falls)
+  if (!wizShWon(ph) && (ph.hallT = (ph.hallT || 0) + dt) > 70 && !ph.gold && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
   // --- the bubble ---
   const want = !!s.input.act && !ph.popped && !ph.done;
   if (want && !ph.on) Sfx.play('wizShUp');
@@ -445,7 +448,7 @@ WIZ_PHASES.shield = {
   roles(st) { const ph = st.ph; return [0, 1].map(id => (id === ph.sh ? 'Shield!' : 'Zap!')); },
   jobKeys(st) { return st.ph.sh === 1 ? ['zapper', 'shielder'] : ['shielder', 'zapper']; },
   legend(st) { const ph = st.ph, z = k => (k ? '<kbd>↑</kbd><kbd>↓</kbd> aim, then zap' : '<kbd>W</kbd><kbd>S</kbd> aim, then zap'); return { pip: ph.sh === 0 ? 'hold to shield' : z(0), bo: ph.sh === 1 ? 'hold to shield' : z(1), pad: 'shielder holds the action, zapper aims with up / down,' }; },
-  hudText(st) { return 'Hall ' + (st.ph.gal + 1) + ' of 4'; },
+  hudText(st) { const ph = st.ph, v = ph.alley; return 'Hall ' + (ph.gal + 1) + ' of 4' + (ph.gal === 2 && v.row >= 0 ? '   Row ' + (Math.min(2, v.row) + 1) + '/3' : ''); },
   progress(st) { const ph = st.ph; return { n: ph.gal + (ph.done ? 1 : 0), of: 4 }; },
   // the pictures: art-shield.js
   backdrop(st) { return WZSHIELD.backdrop(st); },
