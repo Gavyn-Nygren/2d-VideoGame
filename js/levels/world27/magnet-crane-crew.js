@@ -32,10 +32,10 @@ const MC_DEF = Object.assign({
   name: 'Magnet Crane Crew', world: 26, drawn: true, kind: 'team', mode: 'magcrane', big: true, passPartners: true, noFalls: false, recordName: 'Magnet Crane Crew 2',
   cam: { zoom: 0.92, min: 0.66, look: 50, pad: [240, 34], y: 0.5, leash: false },
   theme: { terrain: 'w27mud', scene: 'w27yard', sun: 'rgba(200, 220, 255, 0)' }, scenes: ['w27yard', 'w27morn'],
-  act: { label: 'magnet' },
+  act: { label: 'magnet', labels: ['horn', 'grab'] },
   jobs: {
-    crane: { title: 'Crane', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> chain up, down', howTo: ['The magnet swings: slow down in time, or use the swing.'] },
-    magnet: { title: 'Magnet', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump', howTo: ['Ride on the magnet. The action grabs, and again lets go. On foot it takes you back to the magnet.'] },
+    crane: { title: 'Crane', act: 'horn', legend: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> chain up, down', howTo: ['The magnet swings: slow down in time, or use the swing.'] },
+    magnet: { title: 'Magnet', act: 'grab', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump', howTo: ['Ride on the magnet. Grab again to let go. On foot, the same button takes you back.'] },
   },
   tip: 'Pip drives the crane, Bo rides the magnet. Grab it, swing it, smash it!',
   signs: [{ x: 14 * T, y: 20 * T, text: 'Car on the scale,\ngate goes up', post: true, size: 15 }, { x: 62.7 * T, y: 20 * T, text: 'Take a run-up!', post: true }, { x: 106.2 * T, y: 20 * T, text: 'Hold it in the ring', post: true, size: 16 }],
@@ -60,7 +60,6 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.magcrane = {
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive <kbd>W</kbd><kbd>S</kbd> chain up, down', bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> jump' },
   medals: { bronze: 'Send the crusher to sleep', goals: [{ key: 'time', gold: 200, silver: 320 }, { key: 'bolts', gold: 0.75, silver: 0.45, more: true, pct: true, word: 'bolts' }, { key: 'falls', gold: 3, silver: 8, word: 'mishap' }] },
   medalValues() { return { bolts: Pickups.got / Math.max(1, Pickups.total) }; },
   stats() { const n = G.mst.n; return [['Bolts', Pickups.got + ' of ' + Pickups.total], ['Crashes', n.crash], ['Snacks thrown', n.snack], ['Zapped', n.zap]]; },

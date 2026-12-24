@@ -9,6 +9,7 @@
 //        node tools/w27/people.js 27-3 --heap --styles=reader,slow [--step=30] [--only=ball:bale:-30]   each run begins at one job of the crane, with
 //            something else lying on the thing it needs (or on the scale, or on the socket) or right beside it, in every way; it ends as that job is done (90 s at most)
 // --fast keeps one page for all runs of a worker: three times as quick, for hundreds of runs with many seeds. Play a bad one again without it.
+// --two[=style] puts a second person (else: as slow as the first) in place of the computer: does everything still work for two people at one keyboard?
 // --back sets one of the two (the suit, a runner, Bo) back on a place where they stood before, again and again, whenever they have got somewhere since
 // --shots draws the level (light and all) four times a simulated second, so that an error in the drawing counts too, and
 // saves a sheet of small pictures per run. Without it nothing is drawn and a run takes a second or two.
@@ -40,11 +41,11 @@ else for (const s of opt('seeds', '1').split(',')) for (const st of opt('styles'
 const fast = args.includes('--fast'), heaped = args.includes('--heap'); if (heaped) for (const r of list.splice(0)) for (const [need, other] of [['car', 'bale'], ['car', 'ball'], ['ball', 'bale'], ['ball', 'car'], ['battery', 'bale'], ['battery', 'ball'], ['battery', 'car'], ['gas', 'bale'], ['scale', 'bale'], ['scale', 'ball'], ['socket', 'bale'], ['socket', 'ball'], ['socket', 'car']]) for (let dx = -120; dx <= 120; dx += +opt('step', 30)) if (!opt('only', '') || opt('only', '').split(',').includes([need, other, dx].join(':'))) list.push([...r, [need, other, dx]]);
 
 // runs in the page: one game from beginning to end
-async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, back }) {
+async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, back, two }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, versus = P.LEVELS[i].kind === 'versus';
   window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17 + style.charCodeAt(0)); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
-  G.manual = true; CPU.errs.clear(); CPU.st = [{}, {}]; CPU.last = [{}, {}]; CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = 1; CPU.cfg.human = as; G.cpuOn = as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
-  const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode, st = () => G.mst;
+  G.manual = true; CPU.errs.clear(); CPU.st = [{}, {}]; CPU.last = [{}, {}]; CPU.filter = null; CPU.skillOf = [null, null]; if (versus) CPU.skillOf[1 - as] = skill; CPU.cfg.players = two ? 2 : 1; CPU.cfg.human = as; G.cpuOn = two ? [false, false] : as ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i);
+  const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), M = G.lmode, st = () => G.mst;
   // where somebody is: at 27-1 both sit in the suit, at 27-3 Pip in the crane's cab
   const job = heap && lay(heap);
   // the crane at one of its jobs, with `other` let down dx beside the middle of what it needs; says when that job is done
@@ -59,15 +60,17 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, ba
   }
   const place = p => ({ '27-1': () => st().M.x, '27-2': () => st().H[p.id].x, '27-3': () => (p.id ? p.x + p.w / 2 : st().C.x), '27-4': () => st().R[p.id].x })[code]();
   // what the hints say, for the reader
-  let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text) { if (k === as) hints.push([key, text]); return was.apply(this, arguments); };
-  const wasP = HUD.point; HUD.point = function (x, y, o = {}) { if (o.col !== PCOL[1 - as]) hints.push(['>', x, y]); return wasP.apply(this, arguments); };
+  let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text) { hints.push([key, text, k]); return was.apply(this, arguments); };
+  const wasP = HUD.point; HUD.point = function (x, y, o = {}) { hints.push(['>', x, y, o.col]); return wasP.apply(this, arguments); };
   // how a person fights in 27-4 (the brain's own numbers, see SK there), whatever the computer's skill is made of; LAG comes on top
   const FIGHTER = { see: 0.62, miss: 0.14, rate: 2.7, lag: 0.17, duck: 0.4, big: 0.6, idle: 0.07, part: 0.9 };
   const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' };
   const EVERY = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8], tail: [15, 0.8], front: [15, 0.8] }; // [seconds between two breaks, seconds of a break]
-  const q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, held: 0, kind: style, knext: 0, pace: 0.6 + R() * 0.8, taps: 0.12 + R() * 0.1 };
+  // one person at the controls of hero `as`: what they press now, frame by frame
+  function human(as, style) {
+  const me = G.players[as], pal = G.players[1 - as], mine = {}, q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, held: 0, kind: style, knext: 0, pace: 0.6 + R() * 0.8, taps: 0.12 + R() * 0.1 };
   function reader() {
-    q.tap += DT; if (q.tap > q.taps) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = place(me); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
+    q.tap += DT; if (q.tap > q.taps) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints.filter(h => (h[0] === '>' ? h[3] !== PCOL[1 - as] : h[2] === as)); const x = place(me); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
     const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
     for (const [key, text] of keys) { if (code === '27-1' && /^let go/i.test(text)) continue; const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
     if (code === '27-3' && as && !st().fly && st().mm.on[1] && !keys.length) return {}; // (rides along)
@@ -97,6 +100,9 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, ba
     }
     return out;
   }
+  return person;
+  }
+  const person = human(as, style), second = two ? human(1 - as, two) : null;
   // how far they are, as one string per level: when nothing new has come for long, nobody gets anywhere
   const sum = (L, f) => L.reduce((n, x) => n + f(x), 0), far = { '27-1': s => [Math.floor(s.M.x / 70), s.B ? [s.B.ph, s.B.hp, s.B.m === 'show'].join('/') : '', s.fin ? 1 : 0].join(), '27-2': s => [Math.floor(Math.max(s.H[0].x, s.H[1].x) / 70), Math.floor(Math.min(s.H[0].x, s.H[1].x) / 70), s.R.parts, s.R.m].join(), '27-3': s => [s.part, sum(s.B, b => (b.gone ? 0 : 1 + Math.max(0, Math.round((b.hp || 0) / 10)))), sum(s.T, x => (x.dead ? 0 : 1)), s.ring, s.fed, s.power ? 1 : 0, s.plate ? 1 : 0, Math.floor(s.M.x / 300), s.win > 0].join(), '27-4': s => [G.match.round, G.match.wins, s.stat.hits, s.A.look].join() }[code];
   const where = () => code === '27-4' ? JSON.stringify(st().R.map(B => [B.m, Math.round(B.x), Math.round(B.y), B.hp])) : code === '27-3' ? `crane ${Math.round(st().C.x)} magnet ${Math.round(st().M.x)},${Math.round(st().M.y)} Bo ${Math.round(pal.id ? pal.x : me.x)},${Math.round(pal.id ? pal.y : me.y)}` : code === '27-1' ? `suit ${st().M.m} ${Math.round(st().M.x)},${Math.round(st().M.y)}${st().B ? ' BRUTE ' + st().B.m + ' hp ' + st().B.hp : ''}` : JSON.stringify(st().H.map(z => [z.m, Math.round(z.x), Math.round(z.y)]));
@@ -123,7 +129,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, ba
   };
   while (n < steps && G.mode === 'play' && !(job && job())) {
     for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
-      cpuApply(me, person() || {}); P.step(DT); G.clock += DT; watch(); if (back) { if (!ago.wait || !best.size || far(st()) !== ago.key && best.size > (ago.size || 0)) { if (ago.wait) { ago.wait = 0; ago.size = 0; } setBack(); if (ago.wait) ago.size = best.size; } }
+      cpuApply(me, person() || {}); if (second) cpuApply(pal, second() || {}); P.step(DT); G.clock += DT; watch(); if (back) { if (!ago.wait || !best.size || far(st()) !== ago.key && best.size > (ago.size || 0)) { if (ago.wait) { ago.wait = 0; ago.size = 0; } setBack(); if (ago.wait) ago.size = best.size; } }
       if (shots && n % 4 === 3) { __step = false; P.updateParticles(DT * 4); for (const h of [HUD.line, HUD.title]) if (h) h.t += DT * 4; if (n % 32 === 31) P.render(DT * 32); if (n * DT > next && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; next += shots; } __step = true; }
     }
     await new Promise(r => setTimeout(r, 0));
@@ -143,7 +149,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots, heap, ba
       let a = gen(1); const b = gen(12345); window.__step = false; window.__seed = n => { a = gen((n >>> 0) || 1); }; Math.random = () => (window.__step ? a() : b());
     });
     if (!old) await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0)); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', heap ? 90 : 420), heap, skill: opt('skill', 'normal'), trace: +opt('trace', 0), back: args.includes('--back'), shots: shots ? +opt('every', 5) : 0 }); if (!keep) await page.close();
+    const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', heap ? 90 : 420), heap, skill: opt('skill', 'normal'), trace: +opt('trace', 0), back: args.includes('--back'), two: args.includes('--two') ? style : opt('two', ''), shots: shots ? +opt('every', 5) : 0 }); if (!keep) await page.close();
     if (r.lines.length) console.log(r.lines.join('\n')); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (/away|tail/.test(style) ? 90 : code === '27-3' && !as && /rusher|holder|chaos/.test(style) ? 150 : style === 'holder' ? 60 : 40) && !free ? 'STALL at ' + r.stuck : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; done++;
     for (const k in r.falls) places[k] = (places[k] || 0) + r.falls[k]; const key = style + (r.versus ? '' : as); (sum[key] = sum[key] || []).push(r.versus ? r.versus.split(' ')[0] : r.t);

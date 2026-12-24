@@ -132,7 +132,6 @@ function alBuild() {
 }
 
 MODES.runbelt = {
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> slide', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> slide' },
   medals: { bronze: 'Get out of the factory', goals: [{ key: 'time', gold: 235, silver: 385 }, { key: 'gears', gold: 190, silver: 110, more: true, word: 'gear' }, { key: 'bumps', gold: 8, silver: 20, word: 'bump' }] },
   medalValues() { const s = G.mst; return { gears: s.n.gear, bumps: s.n.bump }; },
   stats() { const s = G.mst; return [['Gears', s.n.gear + ' of ' + s.c.gears], ['Buttons for each other', s.n.help], ['Tin robots', s.n.bot], ['Bumps', s.n.bump]]; },
@@ -839,5 +838,6 @@ const ALINE_DEF = Object.assign({
   name: 'Runaway Assembly Line', world: 26, drawn: true, kind: 'team', mode: 'runbelt', ownStep: true, big: true, recordName: 'Runaway Assembly Line 2',
   cam: { zoom: 1.15, min: 0.6, look: 0, pad: [190, 70], y: 0.5, leash: false }, scenes: ['w27press', 'w27foundry', 'w27clock', 'w27paint', 'w27falls', 'w27dock', 'w27high'], theme: { terrain: 'w27plate', scene: 'w27press', sun: 'rgba(255,240,200,0)' },
   act: { label: 'wrench', labels: ['wrench', 'wrench'] },
+  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> slide', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> slide' },
   tip: 'Two lines, one way out. Hit the buttons for each other and keep running!', switches: {}, signs: [],
 }, Land.make(ALINE.cols, ALINE.rows, m => { m.put(5, 24, '1'); m.put(8, 19, '2'); }));
