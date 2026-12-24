@@ -57,7 +57,7 @@
     tide(c, -380, -200, 4, 6); tide(c, 206, 380, 4, 7); SeaPen.wash(c, -296, 6, 210, FOAM, 3, 0, 1); SeaPen.wash(c, 298, 6, 206, FOAM, 5, 1, 1);
   }, 1.7);
   // a stone raven as high as a mountain, cut out of the cliff by somebody's great grandparents
-  rocky('raven', [-240, -720, 260, 90], 14, 84, c => {
+  rocky('raven', [-256, -720, 260, 90], 14, 84, c => {
     const col = '#958d80'; lump(c, [-226, 88, -218, -20, -188, -130, -150, -214, -40, -236, 80, -226, 150, -160, 178, -40, 190, 88], { col: '#837f76', seed: 41, bed: 38, wet: 0.22 });
     const B = D.d('M-150 -196 C-196 -320 -170 -460 -78 -560 C-66 -630 -26 -668 32 -668 C80 -668 108 -652 118 -634 C160 -632 206 -612 236 -566 C206 -566 160 -548 112 -550 C140 -470 146 -380 126 -300 C118 -250 108 -222 96 -200 C20 -176 -80 -174 -150 -196 Z'); SeaPen.rock(c, B, { col, seed: 44, bed: 44, wet: 0, w: 280 });
     // wing, breast, beak: deep cuts with a lit edge
@@ -82,7 +82,7 @@
   rocky('beacon', [-110, -270, 110, 70], 14, 66, c => { tower(c, 62, 190, 3); const L = [[34, -20, 24, -186], [46, -18, 36, -186]]; for (let i = 0; i < 13; i++) L.push([33.4 - i * 0.74, -30 - i * 12.4, 45.4 - i * 0.74, -29 - i * 12.4]); Quill.lines(c, L, 4, INK, { a: 0, b: 0 }); Quill.lines(c, L, 2.4, '#a17a52', { a: 0, b: 0 }); }); rocky('tower', [-190, -640, 190, 80], 14, 66, c => tower(c, 110, 540, 8), 1.2);
   pen('barrel', [-26, -30, 26, 36], c => { c.save(); c.rotate(-0.24); QB.barrel(c, 0, 22, 44, {}); c.restore(); });
   // a crab, seen from the front: one claw larger than the other
-  for (const f of [0, 1]) pen('crab' + f, [-52, -50, 54, 18], c => {
+  for (const f of [0, 1]) pen('crab' + f, [-54, -60, 56, 18], c => {
     const col = '#96422e', dk = '#6e3024', leg = (s, i) => D.tube([s * (11 + i * 3), -11, s * (21 + i * 5), -17 + i * 2 - (f ^ (i & 1)) * 3, s * (27 + i * 4.4), -1], u => 2.9 * (1 - u * 0.7)); for (const s of [-1, 1]) for (let i = 2; i >= 0; i--) D.form(c, leg(s, i), i & 1 ? col : dk, { w: 1.1, seed: i + 2 });
     for (const [s, k] of [[-1, 0.86], [1, 1.12]]) { const y = -27 - f * 3; D.form(c, D.tube([s * 14, -17, s * 22, -20, s * 25, y + 2], 3.4), col, { w: 1.2 }); c.save(); c.translate(s * 26, y); c.scale(s * k, k); D.form(c, D.d('M-6 2 C-12 -8 -4 -20 8 -18 C4 -14 4 -11 6 -8 C10 -12 14 -12 16 -8 C14 2 4 8 -6 2 Z'), '#a5502f', { w: 1.4, seed: 4 }); Quill.lines(c, [[2, -14, 4.6, -12], [8, -8, 7, -5.6], [11, -8.6, 10.4, -6]], 1, INK, {}); c.restore(); }
     D.form(c, D.d('M-21 -14 C-20 -26 -8 -29 0 -29 C8 -29 20 -26 21 -14 C18 -4 8 -1 0 -1 C-8 -1 -18 -4 -21 -14 Z'), col, { w: 1.7, seed: 5, shade: 0.6 }); const R = Brush.rng(3); c.fillStyle = 'rgba(236,196,150,0.75)'; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(R(-14, 14), R(-26, -13), R(0.7, 1.6), 0, TAU); c.fill(); } Quill.lines(c, [[-14, -10, -7, -7, 0, -8, 7, -7, 14, -10], [-4, -5, 0, -3.4, 4, -5]], 1.2, INK, { smooth: true });
