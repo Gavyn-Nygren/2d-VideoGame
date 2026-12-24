@@ -104,8 +104,8 @@ MODES.dragon = {
   other: h => G.mst.h[1 - h.k],
   mood(h, m, s = 1) { h.mood = m; h.moodT = s; },
   moods(st, m, s = 1) { for (const h of st.h) this.mood(h, m, s); },
-  word(w, x, y, col = '#ffffff', size = 26) { // all of it in the picture, below the clock
-    const V = Cam.view(), r = Math.min(V.w / 2 - 10, w.length * size * 0.34 + 14); if (y > V.y - 200 && x > V.x - 300 && x < V.x + V.w + 300) { x = clamp(x, V.x + r, V.x + V.w - r); y = Math.max(y, V.y + 74 / Cam.z + size); } FX.word(w, x, y, col, size); },
+  word(w, x, y, col = '#ffffff', size = 26, vx = 0) { // all of it in the picture, below the clock. vx: it keeps up with somebody who rides
+    const V = Cam.view(), r = Math.min(V.w / 2 - 10, w.length * size * 0.34 + 14); if (y > V.y - 200 && x > V.x - 300 && x < V.x + V.w + 300) { x = clamp(x, V.x + r, V.x + V.w - r); y = Math.max(y, V.y + 74 / Cam.z + size); } FX.word(w, x, y, col, size); const q = vx && G.particles[G.particles.length - 1]; if (q && q.kind === 'word') { q.vx = vx; q.drag = 0; } },
   shake: s => fxShake(s),
   mid: st => (st.h[0].x + st.h[1].x) / 2,
   slow(st, k, s) { G.slow = k; st.slowT = s; },
