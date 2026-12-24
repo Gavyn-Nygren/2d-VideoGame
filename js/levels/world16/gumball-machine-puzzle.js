@@ -19,7 +19,7 @@ const gmachArc = (x, y, r, a0, a1) => { const L = [], n = Math.ceil(Math.abs(a1 
 function gmachCourse() {
   const S = [], add = (k, p, o) => { const s = Object.assign({ k, p, i: S.length }, o); S.push(s); return s; }, rail = (p, o) => add('rail', gmachSmooth(p), o), deck = (p, o) => add('deck', p, o), wall = (p, o) => add('wall', p, o);
   // out of the globe, down to the seesaw
-  rail([[1480, 1400], [1444, 1486], [1360, 1526], [1230, 1540], [1090, 1506], [960, 1556], [860, 1562], [760, 1562]], { c: 0 }); wall([[760, 1562], [760, 1722]]); wall([[762, 1300], [762, 1500]], { post: 1 });
+  rail([[1480, 1400], [1444, 1486], [1360, 1526], [1230, 1540], [1090, 1506], [960, 1556], [860, 1562], [760, 1562]], { c: 0 }); wall([[1484, 1300], [1484, 1410]]); wall([[760, 1562], [760, 1722]]); wall([[762, 1300], [762, 1500]], { post: 1 });
   wall([[400, 1440], [400, 1800]]); deck([[230, 1440], [400, 1440]]); wall([[230, 1440], [230, 1792]]);
   // the chute to the sorter, the sorter's floor with its two bowls
   rail([[100, 1300], [96, 1500], [104, 1660], [140, 1790], [230, 1876], [400, 1936], [560, 1980], [680, 1968], [800, 2050], [900, 2140], [1010, 2186], [1100, 2190]], { c: 1 });
@@ -199,7 +199,7 @@ function gmachSort(st, dt) { // two flaps, eight gumballs, four bins
   if (O.s !== 'run') return; O.next -= dt; const fly = O.b.length;
   if (O.next <= 0 && O.n + fly < 8 && fly < 3) { if (!O.q.length) O.q.push(Math.floor(Math.random() * 4)); O.b.push({ c: O.q.shift(), t: 0 }); O.next = 3.2 - 0.17 * (O.n + fly); Sfx.play('gmachClack', 1, 0.8); }
   for (let i = O.b.length - 1; i >= 0; i--) { const b = O.b[i], was = b.t; b.t += dt; if (was < 0.95 && b.t >= 0.95) { b.a = O.f[0]; Sfx.play('gmachClack', 0.6); } if (was < 1.75 && b.t >= 1.75) { b.b = O.f[1]; Sfx.play('gmachClack', 0.6, 1.2); }
-    if (b.t > 2.45) { const n = (b.a > 0 ? 2 : 0) + (b.b > 0 ? 1 : 0), x = 1290 + n * 140; O.b.splice(i, 1); O.puff[n] = 1; if (n === b.c) { O.n++; O.bin[n]++; Sfx.play('gmachYes', O.n); FX.word(['Yum!', 'Nice!', 'Yes!', 'Yum!'][n], x, 1970, GMACH_BIN[n][0], 24); FX.sparks(x, 2010, 10, GMACH_BIN[n][0]); st.gold += 1; if (O.n >= 8) { O.s = 'open'; O.t = 0; Sfx.play('gmachPour'); FX.word('SORTED!', 1500, 1900, '#ffe27a', 44); fxShake(0.3); for (let k = 0; k < 4; k++) gmachDrop(st, 1290 + k * 140, 2010, 9, 60, 60); HUD.chapter('The Cogs', 'Mind the gap'); } } else { O.miss++; O.q.splice(Math.min(1, O.q.length), 0, b.c); Sfx.play('gmachNo'); FX.word('Wrong bin!', x, 1970, '#ffffff', 22); } } }
+    if (b.t > 2.45) { const n = (b.a > 0 ? 2 : 0) + (b.b > 0 ? 1 : 0), x = 1290 + n * 140; O.b.splice(i, 1); O.puff[n] = 1; if (n === b.c) { O.bad = 0; O.n++; O.bin[n]++; Sfx.play('gmachYes', O.n); FX.word(['Yum!', 'Nice!', 'Yes!', 'Yum!'][n], x, 1970, GMACH_BIN[n][0], 24); FX.sparks(x, 2010, 10, GMACH_BIN[n][0]); st.gold += 1; if (O.n >= 8) { O.s = 'open'; O.t = 0; Sfx.play('gmachPour'); FX.word('SORTED!', 1500, 1900, '#ffe27a', 44); fxShake(0.3); for (let k = 0; k < 4; k++) gmachDrop(st, 1290 + k * 140, 2010, 9, 60, 60); HUD.chapter('The Cogs', 'Mind the gap'); } } else { O.miss++; O.bad = (O.bad || 0) + 1; O.q.splice(Math.min(1, O.q.length), 0, O.bad > 1 ? (O.f[0] > 0 ? 2 : 0) + (O.f[1] > 0 ? 1 : 0) : b.c); /* (after two in a row one comes that fits the flaps as they are) */ Sfx.play('gmachNo'); FX.word('Wrong bin!', x, 1970, '#ffffff', 22); } } }
   for (let i = 0; i < 4; i++) O.puff[i] *= Math.exp(-dt * 4);
 }
 function gmachLift(st, dt) {
