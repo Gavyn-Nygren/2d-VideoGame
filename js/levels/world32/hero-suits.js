@@ -7,7 +7,7 @@
    Pip wears green, gold and a crimson cape (never blue or brown), Bo ink-blue, teal and gold (never orange or red).
      o: face, rot, s, sy, sx, vx (so the legs run), vy, air (in the air; else read from vy), stun, alpha, capeV (0 still .. 1 flat out),
         capeUp (the cape blows upwards, falling), arms ('up' | 'ready' | 'grip'), hands ([[x, y], [x, y]] body units, or true with arms),
-        pose, mood, gaze, tilt, glow (an aura colour), kit, vanish (the ghost's see-through look), who (whose walk it is: a portrait and a
+        pose, mood, gaze, tilt, glow (an aura colour), kit, vanish (the ghost's see-through look), fist ([left, right] how big a champion's gloves are), who (whose walk it is: a portrait and a
         running hero must not share one), noCape. */
 'use strict';
 
@@ -94,6 +94,12 @@
       const f = () => circle(0, -1.6, 5.1), col = full || hood ? c.suit : s.mid; if (!full && !hood) { const p = I.rec(f).s[0].p.filter((v, i, a) => a[i % 2 ? i : i + 1] < 1.4); tufts(p, 1.25, col, 5 + sd); } I.shape(f, col, { lw: 1.4, sh: 1.9, tone: false, sc: full || hood ? c.side : s.lo, wob: 0.1 });
       I.shape(() => { ctx.beginPath(); ctx.ellipse(sd * -0.4, -1.2, 2.8, 3, 0, 0, TAU); }, full ? c.side : hood ? I.lt(c.side, 0.3) : '#8d6f92', { lw: 0.7, sh: 1.3, tone: false, wob: 0 }); if (full) I.lines([[-5, -1.6, 5, -1.6], [0, -6.6, 0, 3.4]], 0.45, { a: 1, b: 1 });
     }), 0, 0);
+    // a champion's boxing glove, four times as large as life so that giant fists stay sharp: pointing right, the wrist at the left
+    const box = pic.bind(null, 'X' + key, 58, 50, 32, 25, () => {
+      const g = id ? '#e6b23c' : '#2f8f58', d = I.dk(g, 0.42); I.shape(() => { ctx.beginPath(); ctx.moveTo(-27, -9.5); ctx.quadraticCurveTo(-18, -12, -9, -10); ctx.lineTo(-9, 11); ctx.quadraticCurveTo(-18, 12.5, -27, 10); ctx.closePath(); }, '#f4ead0', { lw: 2.2, sh: 5, tone: false }); I.lines([[-22, -9, -22, 10.5], [-16, -10, -13, -3], [-13, -10, -16, -3], [-16, 1, -13, 8], [-13, 1, -16, 8]], 1.4, { a: 1, b: 1, col: '#8d6f4a' });
+      I.shape(() => { ctx.beginPath(); ctx.moveTo(-11, -9); ctx.bezierCurveTo(-8, -19, 10, -20, 17, -12); ctx.bezierCurveTo(24, -3, 22, 11, 11, 15); ctx.bezierCurveTo(2, 18, -9, 16, -12, 10); ctx.closePath(); }, g, { lw: 2.8, sh: 9, sc: d, cell: 3, in() { I.lines([[9, -15, 14, -6, 12, 4], [15, -9, 18, -2, 16, 5]], 1.5, { q: true, a: 0.2, b: 0.2 }); I.lines([[-4, -13, 3, -15.6, 9, -14]], 3, { q: true, a: 0, b: 0, col: 'rgba(255,252,230,0.85)' }); I.hatch(-10, 4, 30, 12, { ang: -0.8, gap: 3.6, len: 7, w: 1, d: 0.6 }); } });
+      I.shape(() => { ctx.beginPath(); ctx.moveTo(-9, -3); ctx.bezierCurveTo(-4, -9, 6, -9, 9, -4); ctx.bezierCurveTo(11, 0, 6, 3, 1, 2.4); ctx.bezierCurveTo(-3, 2, -7, 2, -9, -3); ctx.closePath(); }, I.lt(g, 0.12), { lw: 2, sh: 3.4, sc: d, tone: false });
+    });
     const big = kit === 'strong', gl = pic.bind(null, 'G' + key, 18, 18, 8, 9, () => {
       if (big) { // a gauntlet of plates
         I.shape(() => { ctx.beginPath(); ctx.moveTo(-6.4, -3.1); ctx.lineTo(-1.6, -2.7); ctx.lineTo(-1.6, 2.7); ctx.lineTo(-6.4, 3.3); ctx.closePath(); }, c.side, { lw: 0.9, sh: 1.2, tone: false }); I.lines([[-4.9, -2.9, -4.9, 3.1]], 1, { a: 1, b: 1, col: c.glove }); I.shape(() => { ctx.beginPath(); ctx.moveTo(-1.8, -2.9); ctx.quadraticCurveTo(0.6, -4.4, 3.2, -3.4); ctx.quadraticCurveTo(5.2, -2.4, 5, 0.3); ctx.quadraticCurveTo(4.8, 3.3, 1.8, 3.6); ctx.quadraticCurveTo(-1, 3.6, -1.9, 2.8); ctx.closePath(); }, c.glove, { lw: 1, sh: 1.8, tone: false, wob: 0.08 });
@@ -104,7 +110,7 @@
     S.limb = (x0, y0, x1, y1, _, w, end) => {
       const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, bx = (x0 + x1) / 2 - dy / l * Math.min(2.6, l * 0.16) * Math.sign(x0 || 1), by = (y0 + y1) / 2 + Math.abs(dx) / l * Math.min(2.6, l * 0.16), sl = bare ? s : { mid: full ? c.side : c.suit, lo: c.side, hi: I.lt(c.suit, 0.4) }, W1 = w + (big ? 1.5 : 0.5); ctx.lineCap = 'round';
       for (const [col, lw, o] of [[INK, W1 + 1.9, 0], [bare ? s.lo : sl.lo, W1, 0], [sl.mid, W1 * 0.62, -0.5], [sl.hi, W1 * 0.2, -1]]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0 + o * 0.9); ctx.quadraticCurveTo(bx, by + o * 0.9, x1, y1 + o * 0.6); ctx.stroke(); }
-      ctx.save(); ctx.translate(x1, y1); ctx.rotate(Math.atan2(y1 - by, x1 - bx)); if (dx < 0) ctx.scale(1, -1); ctx.scale(end / 2.7, end / 2.7); blitSprite(gl(), 0, 0); ctx.restore();
+      ctx.save(); ctx.translate(x1, y1); ctx.rotate(Math.atan2(y1 - by, x1 - bx)); if (dx < 0) ctx.scale(1, -1); const z = end / 2.7 * (bare ? 0.42 * (S.fist ? S.fist[x0 > 0 ? 1 : 0] : 1) : 1); ctx.scale(z, z); blitSprite(bare ? box() : gl(), 0, 0); ctx.restore();
     };
     S.foot = (x, y, rot, _, f) => {
       const sp = pic('F' + key, 22, 18, 9, 12, () => {
@@ -154,7 +160,7 @@
   const ANIM = {};
   K.suit = (id, x, y, o = {}) => {
     const s = o.s || 1, kit = o.kit || 'plain', art = artOf(id, kit), t = G.clock || 0, face = o.face || 1, a0 = ctx.globalAlpha, who = (o.who || 'L') + id, anim = ANIM[who] || (ANIM[who] = heroState()), vy = o.vy || 0, air = o.air === undefined ? Math.abs(vy) > 1 : o.air;
-    if (o.glow) K.aura(x, y - 13 * s, 24 * s, solid(o.glow), t);
+    if (o.glow) K.aura(x, y - 13 * s, 24 * s, solid(o.glow), t); art.fist = o.fist || null;
     const sy = o.sy || 1, sx = o.sx || (o.sy ? 2 - o.sy : 1), h = PH * sy, w = PW * sx; let hands = Array.isArray(o.hands) ? o.hands : null;
     if (o.arms === 'up') hands = [[-w / 2 - 1.5, -h - 9.5], [w / 2 + 1.5, -h - 9.5]]; else if (o.arms === 'ready') { const b = Math.sin(t * 7 + id) * 1.4; hands = [[-w / 2 - 6, -h - 2 + b], [w / 2 + 6, -h - 2 - b]]; }
     const p = { id, x: -PW / 2, y: -PH, w: PW, h: PH, vx: o.vx || 0, vy, face: o.face === 0 ? 0 : face, grounded: !air, sx, sy, stun: o.stun ? 1 : 0, blink: G.players[id] ? G.players[id].blink : 0, rot: o.rot || 0, pose: o.pose, hands, mood: o.mood, gaze: o.gaze, tilt: o.tilt, noShade: !o.shade, anim, art, stompSafe: 0,

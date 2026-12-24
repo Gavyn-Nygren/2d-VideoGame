@@ -126,7 +126,7 @@
       if (s) { st.lumps.push({ x: st.front, y: GY, vx: -20 - Math.random() * 40, vy: -40 - Math.random() * 90, r: 0, vr: (Math.random() - 0.7) * 5, t: 0, q: Math.random() }); if (Math.random() < 0.4) Sfx.play('bridgeCrack'); G.shake = Math.max(G.shake || 0, 0.12); }
     }
     for (const r of st.run) if (r.st === 'run' && r.x < st.front + 12) { r.safeX = safeAhead(st, st.front + 130); st.frontHold = 2.2; if (r.job === 'lift' && st.bus.held) { r.y = GY + 1; } fell(st, r); }
-    if (!st.bus.held && st.bus.x - 50 < st.front) { st.bus.x = safeAhead(st, st.front + 170); st.frontHold = 2.2; st.stats.slips++; st.rc.bad++; K.pop(st, st.bus.x, GY - 120, 'Saved the bus!', PCOL[st.str], 24); }
+    if (!st.bus.held && st.bus.x - 50 < st.front) { st.bus.x = safeAhead(st, st.front + 170); st.frontHold = 2.2; st.stats.slips++; st.rc.bad++; K.pop(st, st.bus.x, GY - 120, 'Saved the bus!', K.PCOL[st.str], 24); }
   }
   // solid, uncracked road at x or a bit further on
   function safeAhead(st, x) { for (let d = 0; d < 700; d += 10) { const a = segAt(st, x + d - 40), b = segAt(st, x + d + 40); if (a && a === b && !a.crack) return x + d; } return x; }
@@ -303,7 +303,7 @@
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = r.y; r.vx = 0; r.vy = 0; r.onSpan = false;
     r.rx1 = r.safeX;
     Sfx.play('shrunkSquee'); Sfx.play('cityBoing', 0.8);
-    K.pop(st, r.x, GY + 40, 'Gotcha!', PCOL[st.str], 26);
+    K.pop(st, r.x, GY + 40, 'Gotcha!', K.PCOL[st.str], 26);
     goldCheck(st);
   }
   function rescueStep(st, r, dt) {
@@ -343,7 +343,7 @@
     if (b.held) { b.x = T.x; b.y = T.y - S.bh * HS - 2 + (T.st === 'rescue' ? 0 : Math.sin(G.clock * 7) * 1.2); }
     else {
       // a bus left on a slab that crumbles falls: the rubber arm drags it back
-      if (!segAt(st, b.x)) { b.x = T.safeX; st.stats.slips++; K.pop(st, b.x, GY - 90, 'Saved the bus!', PCOL[st.str], 22); }
+      if (!segAt(st, b.x)) { b.x = T.safeX; st.stats.slips++; K.pop(st, b.x, GY - 90, 'Saved the bus!', K.PCOL[st.str], 22); }
     }
   }
   function badges(st) {

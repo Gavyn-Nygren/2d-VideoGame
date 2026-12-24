@@ -194,7 +194,7 @@
     st.beam = null; st.stats.caught++;
     R.st = 'run'; R.sq = 1;
     Sfx.play('subwayHeave');
-    K.pop(st, b.x, ROOF - 110, 'Heave!', PCOL[st.lift], 24);
+    K.pop(st, b.x, ROOF - 110, 'Heave!', K.PCOL[st.lift], 24);
     st.flying = { x: b.x, y: ROOF - 40, vx: 120, vy: -640, r: 0, t: 0 };
   }
   function beamStep(st, dt) {

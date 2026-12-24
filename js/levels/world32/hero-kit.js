@@ -298,7 +298,7 @@ const HEROCITY = (() => {
       const path = () => { ctx.beginPath(); for (const g of segs) { ctx.moveTo(g[0], g[1]); for (let k = 2; k < g.length; k += 2) ctx.lineTo(g[k], g[k + 1]); } };
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       ctx.strokeStyle = INK; ctx.lineWidth = 5.5 * s; path(); ctx.stroke();
-      ctx.strokeStyle = PCOL[id]; ctx.lineWidth = 3 * s; path(); ctx.stroke();
+      ctx.strokeStyle = K.PCOL[id]; ctx.lineWidth = 3 * s; path(); ctx.stroke();
       if (o.hands || kit === 'strong') for (const g of segs) {
         const hx = g[g.length - 2], hy = g[g.length - 1];
         if (kit === 'strong') gauntlet(hx, hy);
@@ -832,6 +832,7 @@ const HEROCITY = (() => {
     while (fs > 8 && ctx.measureText(str).width > w - 8) { fs -= 0.5; ctx.font = CK.body(fs); }
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, x + w / 2, y + h / 2 + 1);
   };
+  K.PCOL = ['#e07a4a', '#6a9cc8']; K.PLATE = ['#c4583a', '#40658f']; // Pip's and Bo's colours as this world prints them: for words, for name plates
   K.portrait = (id, x, y, q, kit, tilt) => {
     ctx.save(); ctx.translate(x + q / 2, y + q / 2); ctx.rotate(tilt);
     ctx.fillStyle = INK; ctx.fillRect(-q / 2 + 4, -q / 2 + 4, q, q);
@@ -840,7 +841,7 @@ const HEROCITY = (() => {
     ctx.fillStyle = id === 0 ? '#e8913c' : '#7fb8cf'; ctx.beginPath();
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + 0.2; ctx.moveTo(0, 6); ctx.lineTo(Math.cos(a - 0.1) * 80, 6 + Math.sin(a - 0.1) * 80); ctx.lineTo(Math.cos(a + 0.1) * 80, 6 + Math.sin(a + 0.1) * 80); }
     ctx.fill();
-    K.suit(id, 0, q * 0.62, { s: q / 33, face: id === 0 ? 1 : -1, capeV: 0.4, kit, who: 'P' });
+    K.suit(id, 0, q * 0.62, { s: q / 33, face: id === 0 ? 1 : -1, capeV: 0.4, kit, who: 'P', pose: kit === 'champ' ? 'none' : undefined });
     ctx.restore();
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(-q / 2, -q / 2, q, q);
     ctx.restore();
@@ -849,7 +850,7 @@ const HEROCITY = (() => {
     z = z || 1;
     const pw = Math.round(w * z), ph = Math.round(h * z), py = H - ph - 14, px = id === 0 ? 14 : W - 16 - pw;
     K.box(px, py, pw, ph, PAPER, { r: 3, sh: 5 });
-    ctx.save(); rr(px, py, pw, ph, 3); ctx.clip(); ctx.fillStyle = PCOL[id]; ctx.fillRect(px, py, pw, 24 * z); ctx.fillStyle = INK; ctx.fillRect(px, py + 24 * z - 1, pw, 2.5); ctx.restore();
+    ctx.save(); rr(px, py, pw, ph, 3); ctx.clip(); ctx.fillStyle = K.PLATE[id]; ctx.fillRect(px, py, pw, 24 * z); ctx.fillStyle = INK; ctx.fillRect(px, py + 24 * z - 1, pw, 2.5); ctx.restore();
     ctx.strokeStyle = INK; ctx.lineWidth = 2.5; rr(px, py, pw, ph, 3); ctx.stroke();
     const q = 50 * z, s = (NAMES[id] + ' · ' + job + (K.quiet(id) ? ' (computer)' : '')).toUpperCase();
     const nx = id === 0 ? px + q + 12 : px + 12 * z;
@@ -864,13 +865,13 @@ const HEROCITY = (() => {
   K.badge = (id, job, o = {}) => {
     const z = hudBig() ? 1.35 : 1, q = 44 * z, h = 26 * z, s = (NAMES[id] + ' · ' + job).toUpperCase(); let fs = 14 * z; ctx.font = K.disp(fs);
     const w = ctx.measureText(s).width + q + 24 * z, y = H - h - 18, x = id ? W - 18 - w : 18;
-    K.box(x, y, w, h, ['#c4583a', '#40658f'][id], { r: 3, sh: 4 }); K.word(s, id ? x + 12 * z : x + q + 10 * z, y + h / 2 + 1, fs, '#ffffff', { align: 'left', lw: 3.5 });
+    K.box(x, y, w, h, K.PLATE[id], { r: 3, sh: 4 }); K.word(s, id ? x + 12 * z : x + q + 10 * z, y + h / 2 + 1, fs, '#ffffff', { align: 'left', lw: 3.5 });
     if (o.meter !== undefined) { K.box(x + (id ? 0 : q * 0.6), y - 13 * z, w - q * 0.6, 11 * z, PAPER, { r: 3, sh: 2, lw: 2 }); K.meter(x + (id ? 3 : q * 0.6 + 3) + 1, y - 11 * z, w - q * 0.6 - 8, 7 * z, o.meter, o.col || '#2f8a80'); }
     K.portrait(id, id ? x + w - q + 4 : x - 4, y + h - q + 4, q, o.kit || K.JOBKIT[job] || null, id ? 0.06 : -0.06);
     return { x, y, w, h };
   };
   // something is coming from outside the picture: a small burst at the edge, in the colour of the hero it concerns
-  K.callout = (x, y, str, id, t) => { const r = 1 + 0.16 * Math.sin(t * 16); K.put('call' + str + id, x, y, [-26, -24, 26, 24], () => { ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU, q = k % 2 ? 13 : 18 + K.hash(k + id) * 4; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke(); ctx.lineJoin = 'miter'; ctx.fillStyle = PCOL[id]; ctx.fill(); K.word(str, 0, 1, 21, '#fff8e4', { lw: 4 }); }, 1.6, r); };
+  K.callout = (x, y, str, id, t) => { const r = 1 + 0.16 * Math.sin(t * 16); K.put('call' + str + id, x, y, [-26, -24, 26, 24], () => { ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU, q = k % 2 ? 13 : 18 + K.hash(k + id) * 4; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke(); ctx.lineJoin = 'miter'; ctx.fillStyle = K.PCOL[id]; ctx.fill(); K.word(str, 0, 1, 21, '#fff8e4', { lw: 4 }); }, 1.6, r); };
   K.meter = (x, y, w, h, frac, col, mark) => {
     ctx.fillStyle = '#ffffff'; rr(x, y, w, h, 3); ctx.fill();
     const fw = Math.max(h, w * clamp(frac, 0, 1));
@@ -928,7 +929,7 @@ const HEROCITY = (() => {
     return {
       say(id, str, x, y, col, pulse) {
         const hn = st.hints[id];
-        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, PCOL[id], 1); ctx.globalAlpha = 1; return; }
+        if (hn) { ctx.globalAlpha = clamp((hn.life - hn.t) / 0.3, 0, 1); balloon(id, hn.text, x, y, K.PCOL[id], 1); ctx.globalAlpha = 1; return; }
         if (K.quiet(id) || !str) return;
         balloon(id, str, x, y, null, pulse ? 1 + 0.06 * Math.sin(G.clock * 14) : 1);
       },

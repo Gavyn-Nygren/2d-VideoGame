@@ -198,7 +198,7 @@
     st.stats.slips++; st.rc.bad++;
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); r.rx1 = r.safeX; r.ry1 = r.safeY; r.vx = 0; r.vy = 0; r.inv = false;
     Sfx.play('roofchaseThwip'); Sfx.play('shrunkSquee');
-    K.pop(st, r.x, 420, 'Thwip! Caught!', PCOL[st.web], 24);
+    K.pop(st, r.x, 420, 'Thwip! Caught!', K.PCOL[st.web], 24);
     goldCheck(st);
   }
   function rescueStep(st, r, dt) {
@@ -340,7 +340,7 @@
         r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); r.rx1 = f.x0 + dx; r.ry1 = f.y0; r.vx = 0; r.vy = 0; r.inv = false;
       }
       Sfx.play('roofchaseThwip'); Sfx.play('shrunkSquee');
-      K.pop(st, Wb.x, 420, 'Too soon! Thwip!', PCOL[st.web], 24);
+      K.pop(st, Wb.x, 420, 'Too soon! Thwip!', K.PCOL[st.web], 24);
       goldCheck(st);
     }
   }
