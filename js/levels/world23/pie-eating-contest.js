@@ -162,8 +162,8 @@ MODES.pieeat = {
     const P = PIE, k = st.R.k, m = G.match, e = st.e; let cx = P.CX, top = P.TY - 335, w = 960; if (k === 'storm') { w = 1250; top = P.TY - 490; } else if (k === 'giant') { w = 1040; top = P.TY - 400; } else if (k === 'ride') { w = 1010; top = P.TY - 345; } else if (k === 'tower') { w = 1010; top = P.TY - 415; }
     if (k === 'storm') cx += clamp((e[0].x + e[1].x) / 2 - P.CX, -200, 200) * 0.22; else { const best = Math.max(e[0].pts, e[1].pts) / st.R.goal, z = clamp((best - 0.7) / 0.3, 0, 1) * 0.07; w *= 1 - z; top += w * 0.5625 * z * 0.75; cx += clamp((e[0].x + e[1].x) / 2 - P.CX, -90, 90) * 0.4 + Math.sin(st.wt * 0.31) * 8; }
     if (m && m.phase === 'ready' && m.t < 0.9) { const u = 1 - m.t / 0.9; w += 260 * u * u; top -= 150 * u * u; } let h = w * 0.5625;
-    // the end: the winner on one side of the banner, the one with the pie in the face on the other
-    if (m && (m.phase === 'end' || m.phase === 'over') && st.won >= 0 && m.t > 0.3) { const E = e[st.won], d = Math.abs(e[0].x - e[1].x), y = P.mouthY(st, E); if (d > 280) { cx = (e[0].x + e[1].x) / 2; w = clamp(d * 1.75, 640, 1080); } else { w = 640; cx = E.x + (E.x < e[1 - E.k].x || (E.x === e[1 - E.k].x && !E.k) ? 190 : -190); } h = w * 0.5625; top = y - h * 0.64; }
+    // the end: both faces close, above the banner
+    if (m && (m.phase === 'end' || m.phase === 'over') && st.won >= 0 && m.t > 0.3) { const E = e[st.won], d = Math.abs(e[0].x - e[1].x), y = P.mouthY(st, E); if (d > 280) { cx = (e[0].x + e[1].x) / 2; w = clamp(d * 1.75, 640, 1080); } else { w = 660; cx = (e[0].x + e[1].x) / 2; } h = w * 0.5625; top = y - h * (k === 'giant' ? 0.5 : 0.56); }
     const s = Cam.shot; const q = { x: cx - w / 2, y: top, w, h, t: 1 }; if (s && dt) { const u = Math.min(1, dt * 5); for (const f of ['x', 'y', 'w', 'h']) q[f] = s[f] + (q[f] - s[f]) * u; } Cam.shot = q;
   },
   // everything that moves by itself
@@ -205,9 +205,11 @@ MODES.pieeat = {
   // before the start and after the end; the loser gets one more pie, from the crowd
   idle(dt) {
     const st = G.mst, m = G.match; if (!st.e) return; PIEDraw.hold(st, dt); const rt = st.rt; this.world(st, dt); const end = m && (m.phase === 'end' || m.phase === 'over'); if (!end) st.rt = rt; for (const E of st.e) { PIE.step(st, E, dt, true); if (E.tw) PIE.tower(st, E, dt, true); }
-    if (end && st.won >= 0) { st.gag += dt; const L = st.e[1 - st.won]; if (st.gag - dt < 0.34 && st.gag >= 0.34) Sfx.play('pieFling'); if (st.gag - dt < 0.86 && st.gag >= 0.86) { L.stun = 0; PIE.smear(L, '#f3e9d4', 16); PIE.bonk(st, L, 'splat', 4); Sfx.play('pieSplat'); FX.shards(L.x, PIE.mouthY(st, L), 26, ['#f3e9d4', '#e0b84e', '#c58d4a'], 520); fxShake(0.08); } }
+    if (end && st.won >= 0) { st.gag += dt; const L = st.e[1 - st.won], Wn = st.e[st.won], need = st.R.sc * 25, d = L.x - Wn.x, s = d < 0 || (d === 0 && !L.k) ? -1 : 1; if (Math.abs(d) < need && st.R.k !== 'tower') { const v = 300 * dt; L.x = clamp(L.x + s * v, L.lo, L.hi); Wn.x = clamp(Wn.x - s * v * 0.5, Wn.lo, Wn.hi); } // (nobody stands in front of the winner)
+      if (st.gag - dt < 0.34 && st.gag >= 0.34) Sfx.play('pieFling'); if (st.gag - dt < 0.86 && st.gag >= 0.86) { L.stun = 0; PIE.smear(L, '#f3e9d4', 16); PIE.bonk(st, L, 'splat', 4); Sfx.play('pieSplat'); FX.shards(L.x, PIE.mouthY(st, L), 26, ['#f3e9d4', '#e0b84e', '#c58d4a'], 520); fxShake(0.08); } }
     this.shots(st, dt); this.pose(st); this.frame(st, dt);
   },
+  tagSpot(id) { const st = G.mst, E = st && st.e && st.e[id], p = G.players[id]; return E ? { x: E.x - p.w / 2, y: PIE.mouthY(st, E) - st.R.sc * (id ? 19 : 25) } : { x: p.x, y: p.y }; }, // (the name before a round: over the hat, not on it)
   stats() { const s = G.mst.stat; return [{ label: 'Pies eaten', values: s.pie.map(v => (v / 100).toFixed(Math.min(...s.pie) < 1000 ? 1 : 0)) }, { label: 'Stone hits', values: s.stones }, { label: 'Longest dive', values: s.long.map((v, k) => v.toFixed(1) + (k ? ' s' : '')) }, { label: 'Oops', values: s.oops }]; },
   backdrop() { return PIEDraw.back(G.mst); },
   draw() { PIEDraw.draw(G.mst); },

@@ -2216,7 +2216,7 @@ const LEVELS = [
   // each, pies kicked in by goats, one giant pie to dig in, a turning table and two towers. The map is only the two starts.
   { name: 'Pie-Eating Contest', world: 22, drawn: true, kind: 'versus', mode: 'pieeat',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['pie-noon', 'farm-corn', 'pie-barn', 'pie-ride', 'farm-fair', 'fair-gala'],
-    match: { bestOf: 5, roundTime: 60 },
+    match: { bestOf: 5, roundTime: 60, endY: 452 }, // (the banner of a round's end hangs over the crowd, not over the winner's face)
     cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
     act: { label: 'hold to munch' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> slide, <kbd>W</kbd> spit a stone', bo: '<kbd>←</kbd><kbd>→</kbd> slide, <kbd>↑</kbd> spit a stone', pad: 'stick ◀ ▶ slide, A spit a stone,' },
