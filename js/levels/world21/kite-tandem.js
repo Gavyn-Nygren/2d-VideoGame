@@ -33,7 +33,7 @@ const KT = {
   drafts: [[62, 5, 19], [126, 4, 18], [231, 4, 19], [286, 2, 13], [459, 4, 20], [503, 3, 18], [540, 4, 20]],   // warm air from the kilns' chimneys: [x, top, foot]
   wash: [[108, 114, 7], [121, 129, 9], [150, 158, 8], [162, 168, 12], [246, 252, 8], [447, 455, 9], [514, 520, 9]],
   crows: [[92, 12, 2], [137, 8, 3], [181, 8, 3], [243, 9, 3], [299, 6, 3], [351, 2, 3]],
-  bowls: [[307, 14], [324, 17], [334, 17], [352, 9], [370.7, 16.6]],           // fire bowls on a post: [x, y of its foot]
+  bowls: [[307, 14], [322.6, 18.3], [332.6, 18.8], [342.6, 18.8], [352, 9], [368.6, 17.8], [380.1, 18.8]],   // fire bowls on a post: [x, y of its foot]. One beside every lantern, in reach of the string
   lanterns: [[319, 19.5, 9], [329, 20, 9], [339, 20, 8], [365, 19, 8], [376.5, 20, 9]],                 // [middle, y at rest, y when it has risen]
   part: [[89, 'Laundry Market', 'Swoop through the washing'], [187, 'Mill Hill', 'Ride the sails up'], [298, 'Lantern Canal', 'Carry fire from the bowl to the lanterns']],
   ride: { x0: 562, x1: 673, v: 232 },
@@ -157,6 +157,7 @@ MODES.kite = {
   // the runner fell: the string holds, and up they come
   fell(st, wet) {
     const p = st.run; if (st.haul || st.phase === 'won') return; G.falls++; const s = st.phase === 'ride' ? null : st.safe || { x: 4 * T, y: 18 * T };
+    if (s) { st.miss = Math.abs(s.x - (st.missX || 0)) < 9 * T ? (st.miss || 0) + 1 : 1; st.missX = s.x; } // (the wind helps whoever misses the same roof again and again)
     st.haul = { t: 0, x: p.x, y: p.y, s: s && s.kind ? null : s, m: s && s.kind ? s : null }; st.hang = false; st.tan = 0; st.lift = KT.lift; Sfx.play(wet ? 'splash' : 'ktGrab'); if (wet) { FX.splash(p.x + 11, p.x > KT.ride.x0 * T - 200 ? KT.harbour : KT.water, 1.4); Pools.wave(p.x + 11, 320); } FX.word(wet ? 'Splash!' : 'Got you!', p.x + 11, p.y - 40, '#ffffff', 26); fxShake(0.25); rumble(p.id, 0.6, 0.3, 180);
   },
   bang(st, x, y, k = 1, quiet) { st.fw.push({ x, y, t: 0, r: 110 * k, col: ['#e58a56', '#e6c25c', '#7fc0b4', '#d99aa6', '#a9b6e0'][st.fw.length * 3 % 5], s: Math.floor(x) % 7 }); if (!quiet) Sfx.play('ktBang'); },
@@ -204,13 +205,13 @@ MODES.kite = {
       const kx = p.x + 40, ky = p.y - 150; st.vK[0] = (kx - K.x) * 4 + (st.phase === 'ride' ? st.dr.v : 0); st.vK[1] = (ky - K.y) * 4; if (u >= 1) { st.haul = null; p.offT = 0; st.safeT = 0.8; Sfx.play('land'); } return;
     }
     const can = p.alive && st.tan <= 0 && st.phase === 'fly', up = st.inK && (st.inK.up || st.inK.jump), was = st.hang;
-    if (p.grounded) { st.lift = Math.min(KT.lift, st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
+    if (p.grounded) { st.lift = Math.min(KT.lift * (st.miss > 2 ? 1.5 : 1), st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }
     st.hang = can && inp.act && (!p.grounded || (up && st.lift > 0.2)) && !(p.vy < -220 && !was);
     if (!st.hang) { st.hangT = 0; return; }
     if (!was) { Sfx.play('ktGrab'); FX.ring(p.x + 11, p.y - 6, 22, '#ffe08a', 2); }
     st.hangT += dt; st.inR = inp; p.input = KT_BLANK; p.pendingJump = false; p.pendingAct = false;
     const rise = up && st.lift > 0; if (rise) { st.lift -= dt; if (st.lift <= 0) FX.word('Out of wind!', p.x + 11, p.y - 24, '#dfe8ff', 17); }
-    const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink, tx = clamp((K.x - p.x) * 2.3, -238, 238); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;
+    const vy = rise ? -KT.rise : st.inK && st.inK.down ? 200 : KT.sink * (st.miss > 2 ? 0.6 : 1), tx = clamp((K.x - p.x) * 2.3, -238, 238); p.grounded = false; p.offT = 0.03; p.jumping = false; p.coyote = 0;
     p.vx = approach(p.vx, tx, 900 * dt); p.carryVx = p.vx; p.vy = approach(p.vy, vy, (p.vy > vy ? 1900 : 1500) * dt) - PHYS.g * dt; if (Math.abs(p.vx) > 30) p.face = p.vx > 0 ? 1 : -1;
   },
   // ---------- the dragon
@@ -419,7 +420,7 @@ MODES.kite = {
       const near = q.e - q.cx < 330; if (near && R.grounded && st.seen.fly !== q.i) HUD.prompt(R.id, ['jump', 'act'], 'Jump and hold'); if (!R.grounded && !st.hang && near) HUD.prompt(R.id, 'act', 'Hold!'); if (st.hang) { st.flown = q.i; } }
     if (st.hang && st.lift > 0.2 && R.y > (q ? q.y - 120 : 0) && !(st.inK && st.inK.up) && !K.input.up) HUD.prompt(K.id, 'jump', 'Pull up!');
     if (st.phase === 'fly' && st.wash.some(w => !w.off && w.x0 - K.x < 260 && w.x1 > K.x && w.i < 2) && st.cd <= 0) HUD.prompt(K.id, 'act', 'Swoop!'); if (st.crows.some(c => c.t > 0 && !c.out && Math.abs(c.x - K.x) < 170) && st.cd <= 0) HUD.prompt(K.id, 'act', 'Swoop!');
-    const l = st.lan.find(m => !(m.lit > 0) && m.x + 112 > R.x - 30 && m.x < R.x + 420); if (l && R.x > 300 * T && R.x < 384 * T) { if (st.fire > 0) HUD.point(l.x + 56, l.y - 4, { col: '#ffb04a' }); else { const b = KT.bowls.reduce((a, c) => (Math.abs(c[0] * T - K.x) < Math.abs(a[0] * T - K.x) ? c : a)); HUD.point(b[0] * T, b[1] * T - 150, { col: '#ffb04a' }); } }
+    const l = st.lan.find(m => !(m.lit > 0) && m.x + 112 > R.x - 30 && m.x < R.x + 420); if (l && R.x > 300 * T && R.x < 384 * T) { if (st.fire > 0) HUD.point(l.x + 56, l.y - 4, { col: '#ffb04a' }); else { const b = KT.bowls.reduce((a, c) => (Math.abs(c[0] * T - R.x - 60) < Math.abs(a[0] * T - R.x - 60) ? c : a)); HUD.point(b[0] * T, b[1] * T - 150, { col: '#ffb04a' }); } }
     if (d.st === 'ride' && d.up && d.wait) HUD.point(d.x - 130, d.y - 40, { text: 'Jump on!' });
     if (st.phase === 'ride') { for (const e of st.embers) if (e.t > 0) HUD.point(e.X, e.Y - 34, { id: R.id }); const g = st.gates.find(g => !g.done); if (g && g.x - d.x < 620) HUD.point(g.x, (g.a + g.b) / 2, { id: K.id }); }
     if (st.ropes.length) { const h = st.ropes.find(r => r.held); if (!h) { const r = st.ropes.filter(r => r.tied < 0).sort((a, b) => Math.hypot(a.x - K.x, a.y - K.y) - Math.hypot(b.x - K.x, b.y - K.y))[0]; if (r) HUD.point(r.x, r.y - 8, { id: K.id }); } else { const i = h.ring >= 0 ? h.ring : KT.rings.findIndex((x, j) => !st.ropes.some(q => q.tied === j)); HUD.point(KT.rings[i] * T, 15.6 * T, {}); if (h.ring >= 0 && Math.abs(R.x + 11 - KT.rings[i] * T) < 40) HUD.prompt(R.id, 'act', 'Hold: tie!'); } }
