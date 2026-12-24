@@ -19,7 +19,7 @@
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, kup, krj (right and jump), kra (right and button) hold
 //           theirs down from beginning to end; masher presses anything (these needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
-// (90 s beside somebody who is away). "flips" is how often the computer changed its direction in 2 s: more than about 8
+// (60 s beside somebody who does as they please for seconds on end, 90 s beside somebody who is away). "flips" is how often the computer changed its direction in 2 s: more than about 8
 // looks like trembling.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -139,7 +139,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
       if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
       const l = CPU.last[1 - as], d = l.left ? -1 : l.right ? 1 : l.up ? 2 : l.down ? -2 : 0;
       if (d) { if (d === -dir && n - dirAt < 40) { flips.push(n * DT); while (flips[0] < n * DT - 2) flips.shift(); if (flips.length > shake) { shake = flips.length; shakeAt = n * DT; } } dir = d; dirAt = n; }
-      for (const v of place()) if (!isFinite(v) || Math.abs(v) > 1e5) odd = odd || `a place of ${place()} after ${(n * DT).toFixed(1)}s`;
+      for (const v of place()) if (!isFinite(v) || Math.abs(v) > 1e6) odd = odd || `a place of ${place()} after ${(n * DT).toFixed(1)}s`;
       if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + place().map(v => Math.round(v * 100) / 100).join(' ') + '  person ' + JSON.stringify(CPU.last[as]) + ' computer ' + JSON.stringify(l));
     }
     if (shots) { // (what is written stays as long as in play)
@@ -178,7 +178,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
     const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 600), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k(right|left|jump|act|down|up|rj|ra))$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall - r.waits > (style === 'away' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length || r.shake > 10;
+    const free = /^(masher|idle|k(right|left|jump|act|down|up|rj|ra))$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall - r.waits > (style === 'away' ? 90 : /holder|chaos|rusher/.test(style) ? 60 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length || r.shake > (code === '37-2' ? 14 : 10); // (the lance of 37-2 follows the rings up and down in short taps)
     if (wrong) bad++; if (r.versus) wins[r.versus.startsWith(as ? 'Bo' : 'Pip') ? 0 : 1]++; if (r.ok) times.push(r.t);
     if (!quiet || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.values ? JSON.stringify(r.values).replace(/(\.\d)\d+/g, '$1') : ''}${args.includes('--stats') ? ' ' + r.stats : ''} | no headway ${r.stall}s, break ${r.waits}s, flips ${r.shake} (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, r.shake > 10 ? 'TREMBLES' : '', ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }

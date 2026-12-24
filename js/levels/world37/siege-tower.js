@@ -250,7 +250,7 @@
     // the stone behind
     const g = st.giant, d = st.tx + T.bar - 70 - g.x; g.x += (S.giant + clamp((d - 260) * 0.9, -30, 150) + (st.sT < 1.6 ? 60 : 0)) * dt; g.a += S.giant * dt / 78; if (Math.random() < dt * 5) { Sfx.play('siegetowerRumble'); Lens.kick(rnd(-2, 2), rnd(-3, 3)); } if (d < 26) { g.x -= 170; st.v += 150; st.tv += 0.9 * Math.max(0.2, gold); hurt(st, 1, st.tx - 60, gyAt(st.tx) - 60); if (st.state !== 'roll') return; }
     // it tips: Pip's weight holds it (every tower they lose makes the next one steadier, in the end it rights itself)
-    st.tv += (2.5 * st.tilt * gold + (c.knock > 0 ? 0 : c.x / 58 * 2.5 * Math.max(0.4, 1 - 0.07 * bad)) - 1.5 * st.tv) * dt; st.tilt += st.tv * dt; if (Math.abs(st.tilt) > S.tilt) { smashed(st); return; }
+    st.tv += (2.5 * st.tilt * gold + (c.knock > 0 ? 0 : c.x / 58 * 2.5 * Math.max(0.35, 1 - 0.1 * bad)) - 1.5 * st.tv) * dt; st.tilt += st.tv * dt; if (Math.abs(st.tilt) > S.tilt) { smashed(st); return; }
     if (Math.abs(st.tilt) > 0.3 && Math.random() < dt * 8) Sfx.play('siegetowerCreak');
     for (const it of st.items) {
       if (it.gone || it.x > st.tx + 200) continue;
