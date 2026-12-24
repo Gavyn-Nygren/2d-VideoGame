@@ -6,7 +6,6 @@
 'use strict';
 
 Object.assign(P26, {
-  LN: '#43243c',
   /* ---------- the net truck: 'back' (body), 'front' (what is before Bo), 'ring' and 'cloth' (the net, its middle at 0, 0) ---------- */
   truck(c, part) {
     const K = RING, RED = '#a8382e', ink = K.INK, gold = '#c8963a';

@@ -76,7 +76,6 @@ Object.assign(Sfx.extra, {
   hcWhistle() { this.tone(900, 0.8, 'sine', 0.035, 2200); this.noise(0.5, { f: 3000, to: 5000, vol: 0.025 }); },
   hcCrack(k = 1) { this.noise(0.35, { f: 1500, to: 120, vol: 0.2 * k }); this.tone(170, 0.3, 'sine', 0.12 * k, 60); for (let i = 0; i < 9; i++) this.noise(0.04, { f: 5200, to: 3000, vol: 0.045 * k }, 0.16 + i * 0.05 + Math.random() * 0.03); },
   hcFuse() { this.noise(0.5, { f: 4200, to: 3400, vol: 0.05 }); },
-  hcSplash() { this.noise(0.22, { f: 1600, to: 500, vol: 0.1 }); },
   hcCape() { this.noise(0.2, { f: 420, to: 900, vol: 0.07 }); },
   hcGoose() { for (let i = 0; i < 3; i++) this.tone(430 + (i % 2) * 80, 0.1, 'sawtooth', 0.045, 330, i * 0.11); },
   hcCheer(k = 1) { for (let i = 0; i < 6; i++) this.noise(0.9 + i * 0.12, { f: 850 + i * 250, to: 700 + i * 190, vol: 0.022 * k }); },

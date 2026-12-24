@@ -277,7 +277,7 @@ Object.assign(MODES.clowncar, {
       if (low && low.x < D.x + T0 * 0.95 && (W0.n > 3 || W0.pop)) once('low', 1, () => HUD.prompt(1, 'down', 'Duck!'), 900);
       if (gate) { if (D.x > gate.bx + 70) HUD.prompt(0, 'left', 'Back a bit'); else if (D.x < gate.bx - 90) HUD.prompt(0, 'right', 'Under the bell'); else HUD.prompt(1, 'down', W0.hold > 0.35 ? 'Let go!' : 'Hold it'); }
     }
-    if (st.cl.some(q => q.s === 'leap')) once('lean', 1, () => HUD.prompt(1, ['left', 'right'], 'Catch!'), 420); if (W0.bags && (st.R || st.K.on && !st.K.below && st.K.cream <= 0 && D.x - st.K.x < 640)) once('toss', 1, () => HUD.prompt(1, 'act', 'Throw!'), 700);
+    if (gate || low && low.x < D.x + T0 * 0.95) return; if (st.cl.some(q => q.s === 'leap')) once('lean', 1, () => HUD.prompt(1, ['left', 'right'], 'Catch!'), 420); if (W0.bags && (st.R || st.K.on && !st.K.below && st.K.cream <= 0 && D.x - st.K.x < 640)) once('toss', 1, () => HUD.prompt(1, 'act', 'Throw!'), 700);
   },
 });
 /* ---------- the pictures ---------- */
