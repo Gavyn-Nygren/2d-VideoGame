@@ -31,14 +31,16 @@ Object.assign(MODES.tandem, {
   // a long painting that lies along the road between a and b, its top oy px from the line d. It repeats from the spot `from` on
   along(cv, a, b, d, oy, o = {}) {
     if (cv.wait) return; const S = o.S || 40, w = o.w || cv.W, h = o.h || cv.H, sc = cv.width / w, from = o.from || 0, y = o.y || (x => tdmY(x, d) + oy); a = Math.max(a, Cam.x - S * 2); b = Math.min(b, Cam.x + W / Cam.z + S);
-    for (let x = from + Math.floor((a - from) / S) * S; x < b; x += S) { const p = Math.max(a, x), q = Math.min(b, x + S); if (q <= p) continue; const y0 = y(p), y1 = y(q); let u = (((p - from) % w) + w) % w; if (o.flip) u = w - u - (q - p); ctx.save(); ctx.transform(1, (y1 - y0) / (q - p), 0, 1, p, y0); const ww = q - p; if (o.flip) { ctx.translate(ww, 0); ctx.scale(-1, 1); } const more = o.flip ? 0 : Math.min(1, w - u - ww); ctx.drawImage(cv, Math.max(0, u * sc), 0, (ww + more) * sc, cv.height, 0, 0, ww + more, h); ctx.restore(); }
+    for (let x = from + Math.floor((a - from) / S) * S; x < b; x += S) { const p = Math.max(a, x), q = Math.min(b, x + S); if (q <= p) continue; const y0 = y(p), y1 = y(q); const ww = q - p; let u = (((p - from) % w) + w) % w; if (o.flip) u = w - u - ww; ctx.save(); ctx.transform(1, (y1 - y0) / ww, 0, 1, p, y0); if (o.flip) { ctx.translate(ww, 0); ctx.scale(-1, 1); } // (each piece reaches 1 px under the next, also where the painting starts again: no line between them)
+      const s0 = clamp(o.flip ? u - 1 : u, 0, w), s1 = clamp(o.flip ? u + ww : u + ww + 1, 0, w); ctx.drawImage(cv, s0 * sc, 0, (s1 - s0) * sc, cv.height, o.flip ? -1 : 0, 0, ww + 1, h); ctx.restore(); }
   },
 
   // ---------- behind everything
   backdrop() {
-    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T && !Quill.scouting) this.cam(st, Infinity); const x = Cam.cx + 260, k = tdmPart(x), n = TDM.parts[k + 1], f = n ? clamp((x - n.x + 260) / 260, 0, 1) : 0;
+    const st = G.mst, t = reduceMotion ? 0 : G.clock; if (G.mode !== 'play' && !st.T && !Quill.scouting) this.cam(st, Infinity); const x = Cam.cx + 260, k = tdmPart(x);
     if (st.look !== k) { st.look = k; if (!Quill.scouting) Lumen.look(TM_LOOKS[k]); } if (!Quill.scouting && !st.end) st.yaw = (st.yaw || 0) + st.curl * st.b.v * (G.mode === 'play' ? 0.005 : 0);
-    ctx.save(); this.scene(k, t); if (f > 0) { ctx.globalAlpha = f; this.scene(k + 1, t); } ctx.restore(); return true;
+    // the sky of the next part begins behind the far tower of its gate
+    const a = tdmPart(Cam.x - 130), b = tdmPart(Cam.x + W / Cam.z - 130), q = b > a ? (TDM.parts[b].x + 130 - Cam.x) * Cam.z : W; ctx.save(); for (const [i, x0, x1] of b > a ? [[a, 0, q], [b, q, W]] : [[b, 0, W]]) { ctx.save(); if (b > a) { ctx.beginPath(); ctx.rect(x0, 0, x1 - x0, H); ctx.clip(); } this.scene(i, t); ctx.restore(); } ctx.restore(); return true;
   },
   scene(k, t) {
     const st = G.mst, own = ctx.globalAlpha, cy = tdmHill(Cam.cx) - 4, yaw = st.yaw || 0, S = (key, o, paint) => GAMES.strip('tm' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 + k }, o, { x: (o.x || 0) - yaw * (0.4 + o.par) }), paint);
@@ -68,13 +70,16 @@ Object.assign(MODES.tandem, {
 
   // ---------- the road, and what is beside it
   road(st, x0, x1) {
-    const [ga, gb] = TDM.gap; for (let k = 0; k < 6; k++) {
-      const a = k ? TDM.parts[k].x : -900, b = k < 5 ? TDM.parts[k + 1].x : TDM.end + 900; if (b < x0 || a > x1) continue; const cv = GAMES.pic('tmRoad' + k, 1200, k === 3 ? 268 : 540, 1.15, (c, w) => TMpen.road(c, w, 540, k));
-      if (k !== 3) { this.along(cv, a, b, 0, -62); continue; }
+    const [ga, gb] = TDM.gap, lay = (k, a, b) => {
+      if (b < x0 || a > x1) return; const cv = GAMES.pic('tmRoad' + k, 1200, k === 3 ? 268 : 540, 1.15, (c, w) => TMpen.road(c, w, 540, k));
+      if (k !== 3) { this.along(cv, a, b, 0, -62); return; }
       const wall = GAMES.pic('tmWall', 1200, 260, 1.1, (c, w, h) => TMpen.quaywall(c, w, h)), sea = GAMES.pic('tmSea', 1200, 330, 1.1, (c, w, h) => TMpen.sea(c, w, h)), sy = x => TDM_SEA + tdmCurl(x);
-      for (const [p, q] of [[a, ga - TM_LEAF], [gb + TM_LEAF, b]]) { this.along(wall, p, q, 0, 203); this.along(cv, p, q, 0, -62); }
-      this.along(sea, a, b, 0, 0, { y: x => sy(x), from: Math.sin((reduceMotion ? 0 : G.clock) * 0.5) * 9 }); this.bridge(st, x0, x1);
-    }
+      for (const [p, q] of [[a, Math.min(b, ga - TM_LEAF)], [Math.max(a, gb + TM_LEAF), b]]) if (q > p) { this.along(wall, p, q, 0, 203); this.along(cv, p, q, 0, -62); }
+      this.along(sea, a, b, 0, 0, { y: x => sy(x), from: Math.sin((reduceMotion ? 0 : G.clock) * 0.5) * 9 });
+    };
+    // under a gate the old ground ends and the new one begins along the foot of its wall, which crosses the road at a slant
+    for (let k = 0; k < 6; k++) lay(k, k ? TDM.parts[k].x + 215 : -900, k < 5 ? TDM.parts[k + 1].x - 470 : TDM.end + 900); this.bridge(st, x0, x1);
+    for (let k = 1; k < 6; k++) { const X = TDM.parts[k].x, y = tdmY(X, 0); if (X + 215 < x0 || X - 470 > x1) continue; lay(k - 1, X - 470, X + 215); ctx.save(); ctx.beginPath(); ctx.moveTo(X + 230, y - 93); ctx.lineTo(X - 470, y + 511); ctx.lineTo(X + 230, y + 900); ctx.clip(); lay(k, X - 470, X + 216); ctx.restore(); this.put('sill', X + 122, y, 650, 520, 640, 10, [k], { k: 1.2 }); }
     for (const [p, q] of TDM.stairs) if (q > x0 && p < x1) for (let x = Math.max(p, p + Math.floor((x0 - p) / 42) * 42); x < Math.min(q, x1); x += 42) { const a = tdmY(x, 0) - 3, b = a + TDM.RH + 7; ctx.fillStyle = 'rgba(34,20,30,0.5)'; ctx.beginPath(); ctx.moveTo(x, a); ctx.lineTo(x + 13, a + 5); ctx.lineTo(x + 13, b + 5); ctx.lineTo(x, b); ctx.fill(); ctx.fillStyle = 'rgba(244,222,184,0.7)'; ctx.fillRect(x - 3, a, 3.6, b - a); ctx.fillStyle = 'rgba(40,24,28,0.8)'; ctx.fillRect(x + 0.6, a, 1.4, b - a); }
     // a chequered line across the road where the race begins and where it ends
     for (const X of [420, TDM.fin]) if (X > x0 - 60 && X < x1 + 60) for (let j = 0; j < 10; j++) for (let i = 0; i < 3; i++) { ctx.fillStyle = (i + j) & 1 ? 'rgba(240,230,204,0.92)' : 'rgba(40,30,32,0.88)'; ctx.fillRect(X + i * 14, tdmY(X, j / 10), 14.4, 19.4); }
@@ -85,17 +90,21 @@ Object.assign(MODES.tandem, {
     this.along(cv, a - TM_LEAF, a, 0, -62, { from: a - TM_LEAF }); this.along(cv, b, b + TM_LEAF, 0, -62, { from: b, flip: 1 });
     for (const [x, f] of [[a - TM_LEAF - 30, 0], [b + TM_LEAF + 30, 1]]) this.put('signal', x, tdmY(x, -0.1), 120, 236, f ? 90 : 30, 226, [], { flip: f });
   },
-  stands(st, x0, x1, t) { // the tiers of the hall, bent along with the road; a wave of arms runs through them
+  stands(st, x0, x1, t, k) { // the tiers of the hall, bent along with the road; a wave of arms runs through them
     const L = 944, cw = 59; for (let i = Math.floor(x0 / L); i * L < x1; i++) {
-      const X = i * L, k = tdmPart(clamp(X + 472, 0, TDM.end)); if (k !== 0 && k !== 5) continue; const v = i & 1, pic = up => GAMES.pic('tmStand' + v + (k ? 1 : 0) + (up ? 'b' : 'a'), L + 1, 280, 1.05, c => { c = Quill.raw(c); c.translate(0, 74); TMpen.stand(c, L, 206, up, v, k ? 0.02 : 0.1); }), A = pic(0), B = pic(1);
+      const X = i * L, v = i & 1, pic = up => GAMES.pic('tmStand' + v + (k ? 1 : 0) + (up ? 'b' : 'a'), L + 1, 280, 1.05, c => { c = Quill.raw(c); c.translate(0, 74); TMpen.stand(c, L, 206, up, v, k ? 0.02 : 0.1); }), A = pic(0), B = pic(1);
       this.along(A, X, X + L, 0, -266, { S: cw, from: X, w: L }); if (B.wait || reduceMotion) continue; const cheer = k || st.T < 5 ? 0.8 : 0.3;
       for (let j = 0; j < 16; j++) { const x = X + j * cw; if (x > x1 || x + cw < x0) continue; const n = i * 16 + j, wave = Math.sin(t * 2.1 - n * 0.22) > 0.86, hop = Math.sin(t * 8 + n * 2.4 + (n * n) % 7) > 1 - cheer * 1.4; if (wave || hop) this.along(B, x, x + cw, 0, -266, { S: cw, from: X, w: L }); }
     }
   },
+  // what stands beside the road changes behind the far tower of a gate
   sides(st, x0, x1, t) {
-    const at = (x, d = -0.3) => tdmY(x, d), D = 236, B = 208; this.stands(st, x0, x1, t);
+    const at = [-1e4, ...TDM.parts.slice(1).map(q => q.x + 130), 1e6]; for (let k = 0; k < 6; k++) { const a = Math.max(x0, at[k]), b = Math.min(x1, at[k + 1]); if (b <= a) continue; const cut = a > x0 || b < x1; if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(a, Cam.y - 50, b - a, H / Cam.z + 100); ctx.clip(); } this.side(st, a, b, t, k); if (cut) ctx.restore(); }
+  },
+  side(st, x0, x1, t, k) {
+    const at = (x, d = -0.3) => tdmY(x, d), D = 236, B = 208; if (k === 0 || k === 5) { this.stands(st, x0, x1, t, k); return; }
     for (let i = Math.floor((x0 - 340) / D); i * D < x1 + 60; i++) {
-      const x = i * D, k = tdmPart(x + D / 2), h = hash(i, 17), y = Math.max(at(x), at(x + D)) + 90, near = TDM.parts.some(q => q.x && q.x - x > -260 && q.x - x < 520); if (x < -300 || k === 0 || k === 5) continue;
+      const x = i * D, h = hash(i, 17), y = Math.max(at(x), at(x + D)) + 90, near = TDM.parts.some(q => q.x && q.x - x > -260 && q.x - x < 520); 
       if (k < 3) {
         const old = k === 2; if ((h >>> 9) % 6 === 0) { const g = i & 1, cv = GAMES.pic('tm_garden' + (old ? 2 : 0) + g, D + 140, 520, 1.25, c => { c = Quill.raw(c); c.translate(70, 80); TMpen.garden(c, D, 440, (old ? 2 : 0) + g); }); if (!cv.wait) ctx.drawImage(cv, x - 70, y - 514, D + 140, 520); continue; } const v = (i * 3 + (h >>> 4) % 2) % 10, tall = old ? 440 : 520, name = old ? 'timber' : 'town', cv = GAMES.pic('tm_' + name + v, D, tall, 1.25, c => TMpen[name](c, D, tall, v)); if (!cv.wait) ctx.drawImage(cv, x, y - tall + 6, D, tall);
         if (h % 3 !== 1) Lumen.lamp(x + 80, y - 140, 120, '#ffc88a', old ? 0.34 : 0.16);
@@ -213,8 +222,8 @@ Object.assign(MODES.tandem, {
     const s = 1.24, cx = b.x - 20 * s, cy = b.y - b.z - 20 * s, e = 1 - u; if (b.crash <= 0 && b.z < 30 && !(b.tuck > 0.5)) { const ring = (r, w, col) => { c.strokeStyle = 'rgba(30,20,18,0.5)'; c.lineWidth = w + 1.8; c.beginPath(); c.arc(cx, cy, r, 0, 6.3); c.stroke(); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }; c.globalAlpha = 0.25 + 0.7 * u; ring(13 + e * 30, 1.8 + u * 1.6, '#f6e8c4'); c.globalAlpha = 1; if (u < 0.16) ring(13 + u * 40, 3, '#e8b448'); }
   },
   drawTop() { // what stands right in front of the camera
-    GAMES.front(); const st = G.mst, t = reduceMotion ? 0 : G.clock, P = 1500, b = st.b, draw = (k, a) => { const cv = GAMES.pic('tm_near' + (k === 5 ? 0 : k), P, 170, 1, (c, w) => TMpen.near(Quill.raw(c), w, k)); if (cv.wait) return; const y = H - 136 + (st.end ? 70 : 0), o = ((-(Cam.cx + (st.yaw || 0)) * 1.5) % P + P) % P; ctx.globalAlpha = a; for (let x = o - P; x < W; x += P) if (x + P > 0) ctx.drawImage(cv, x, y, P + 1, 170); ctx.globalAlpha = 1; };
-    const x = Cam.cx + 60, k = tdmPart(x), n = TDM.parts[k + 1], f = n ? clamp((n.x - x) / 200, 0, 1) : 1, g = clamp((x - TDM.parts[k].x) / 200, 0, 1), br = x > TDM.gap[0] - 900 && x < TDM.gap[1] + 700 ? 0 : 1; if (br && !(b.fall > 0)) draw(k, Math.min(f, k ? g : 1));
+    GAMES.front(); const st = G.mst, t = reduceMotion ? 0 : G.clock, P = 1500, b = st.b, draw = (k, u) => { if (u <= 0) return; const cv = GAMES.pic('tm_near' + (k === 5 ? 0 : k), P, 170, 1, (c, w) => TMpen.near(Quill.raw(c), w, k)); if (cv.wait) return; const y = H - 136 + (st.end ? 70 : 0) + (1 - u * u * (3 - 2 * u)) * 150, o = ((-(Cam.cx + (st.yaw || 0)) * 1.5) % P + P) % P; for (let x = o - P; x < W; x += P) if (x + P > 0) ctx.drawImage(cv, x, y, P + 1, 170); };
+    const x = Cam.cx + 60, k = tdmPart(x), n = TDM.parts[k + 1], f = n ? clamp((n.x - x - 520) / 300, 0, 1) : 1, g = clamp((x - TDM.parts[k].x - 200) / 300, 0, 1), br = clamp(Math.max(TDM.gap[0] - 800 - x, x - TDM.gap[1] - 600) / 300, 0, 1); if (!(b.fall > 0)) draw(k, Math.min(f, k ? g : 1, br)); // (it sinks out of the picture before a gate and before the bridge)
     if (b && b.v > 520) { const a = clamp((b.v - 520) / 200, 0, 1), L = []; for (let i = 0; i < 16; i++) { const h = hash(i, 3), u = (t * (2 + h % 5 * 0.4) + h % 97 / 97) % 1, y = (h >>> 6) % H, X = W + 100 - u * (W + 300); L.push([X, y, X + 60, y - 1, X + 140, y]); } Quill.lines(Quill.raw(ctx), L, 1.6, `rgba(255,248,226,${0.34 * a})`, { a: 0.5, b: 0.5, wob: 0 }); }
     if (k === 4 && !reduceMotion) { for (let i = 0; i < 16; i++) { const h = hash(i, 15), X = (((h % 1000) * 1.1 - Cam.cx * 0.5 + Math.sin(t * 0.7 + i) * 40) % 1000 + 1000) % 1000 - 20, y = 130 + (h >>> 9) % 300 + Math.sin(t + i * 2) * 20; ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t * 3 + i * 1.3); ctx.drawImage(softPuff('#dce098'), X - 8, y - 8, 16, 16); ctx.fillStyle = '#f6f4cc'; circle(X, y, 1.4); ctx.fill(); } ctx.globalAlpha = 1; }
   },

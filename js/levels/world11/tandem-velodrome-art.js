@@ -185,7 +185,7 @@ Object.assign(TMpen, {
   },
   slabs(c, w, y0, y1, row, col, seed, o) { this.setts(c, w, y0, y1, row, row * 1.2, col, seed, Object.assign({ long: 2.6, round: 0.1 }, o)); },
   kerbstone(c, w, y, h, col, seed) { const n = Math.max(1, Math.round(w / 86)), P = Quill.path(() => {}), ink = hexOf(Quill.inkOf(col)); for (let i = 0; i < n; i++) { const x = i * w / n, Q2 = DVpen.poly(x + 0.6, y, x + w / n - 0.6, y, x + w / n - 0.6, y + h, x + 0.6, y + h); Quill.fill(c, Q2, qMix(col, i % 3 ? '#8a7a68' : '#e0ceaa', 0.2)); P.s.push(...Q2.s); } c.fillStyle = 'rgba(255,244,214,0.42)'; c.fillRect(0, y, w, 1.8); c.fillStyle = 'rgba(36,24,30,0.4)'; c.fillRect(0, y + h * 0.56, w, h * 0.44); Quill.ink(c, P, 1.1, ink, { seed, over: 0 }); },
-  strokes(c, w, y0, y1, n, cols, seed, o = {}) { const R = Brush.rng(seed); for (let i = 0; i < n; i++) { const l = R(...(o.len || [60, 190])), h = l * R(0.05, 0.12), x = R(0, w), y = R(y0, y1); c.globalAlpha = R(0.12, o.a || 0.3); for (const d of [-w, 0, w]) if (x + d + l > 0 && x + d - l < w) c.drawImage(Quill.stamp(R.pick(cols), 1 + i % 4), x + d - l / 2, y - h, l, h * 2); c.globalAlpha = 1; } },
+  strokes(c, w, y0, y1, n, cols, seed, o = {}) { const R = Brush.rng(seed); for (let i = 0; i < n; i++) { const l = R(...(o.len || [60, 190])), h = l * R(0.05, 0.12), x = R(0, w), y = R(y0, y1); const S = Quill.stamp(R.pick(cols), 1 + i % 4); c.globalAlpha = R(0.12, o.a || 0.3); for (const d of [-w, 0, w]) if (x + d + l > 0 && x + d - l < w) c.drawImage(S, x + d - l / 2, y - h, l, h * 2); c.globalAlpha = 1; } },
   road(c, w, h, k) {
     const R = Brush.rng(11 + k), ink = this.INK, wrap = (x, half, fn) => Brush.wrap(w, x, half, fn), all = (x0, x1, y0, y1, n) => Array.from({ length: n }, () => [R(x0, x1), R(y0, y1)]);
     if (k === 0 || k === 5) { // the wooden bowl: long narrow planks, the painted lines worn by tyres; at its rim a wall hung with cloth
@@ -205,7 +205,7 @@ Object.assign(TMpen, {
       this.kerbstone(c, w, 252, 14, '#b5a48e', 6); this.slabs(c, w, 265, h, 20, '#97857a', 7); this.strokes(c, w, 270, h, 60, ['#f0c898', '#4a3840'], 8, { a: 0.26 });
     } else if (k === 2) { // the old town: round cobbles, a runnel in the middle, moss
       this.slabs(c, w, 0, 56, 14, '#957f74', 5, { moss: 8 }); this.kerbstone(c, w, 55, 8, '#8a7a6c', 4); this.setts(c, w, 63, 253, 11.5, 17, '#94786a', 9, { round: 0.42, long: 1.3, moss: 26 }); this.strokes(c, w, 66, 250, 90, ['#e8b088', '#3a2c3c', '#b08a78'], 6, { a: 0.3 }); c.fillStyle = 'rgba(44,28,36,0.28)'; c.fillRect(0, 150, w, 12);
-      QB.stones(c, 0, 253, w, 30, '#8a766c', 5, { row: 15, moss: 0.5 }); this.kerbstone(c, w, 250, 8, '#a8957f', 8); this.setts(c, w, 283, h, 17, 26, '#7a645c', 12, { round: 0.42, long: 1.3, moss: 16 });
+      QB.stones(c, 0, 253, w, 30, '#8a766c', 5, { row: 15, moss: 0.5, flat: 1 }); this.kerbstone(c, w, 250, 8, '#a8957f', 8); this.setts(c, w, 283, h, 17, 26, '#7a645c', 12, { round: 0.42, long: 1.3, moss: 16 });
     } else if (k === 3) { // the quay: big worn blocks, the rail of the cranes, an edge of stone and the water behind it
       this.slabs(c, w, 0, 62, 20, '#7c7f86', 5, { long: 2.4 }); this.slabs(c, w, 62, 254, 27, '#757981', 9, { long: 2.8, moss: 6 }); this.strokes(c, w, 0, 250, 110, ['#c8d4d8', '#2c3446', '#5a6470'], 6, { a: 0.3 }); for (const y of [30, 40]) { c.fillStyle = '#2a2a2e'; c.fillRect(0, y - 1.4, w, 5); c.fillStyle = '#9aa0a4'; c.fillRect(0, y - 0.6, w, 1.8); }
       for (let i = 0; i < 4; i++) { const x = 150 + i * 300; c.strokeStyle = '#1e1c1e'; c.lineWidth = 4.6; c.beginPath(); c.ellipse(x, 236, 11, 5, 0, 0, 6.3); c.stroke(); c.strokeStyle = '#8b8074'; c.lineWidth = 2; c.stroke(); DVpen.bolt(c, x, 230, 3.4); } this.kerbstone(c, w, 250, 15, '#8f949a', 6); // (below it: quaywall and sea)
@@ -217,7 +217,7 @@ Object.assign(TMpen, {
     }
   },
   quaywall(c, w, h) { // what the quay stands on, from its edge down: big wet stones and oak piles
-    QB.stones(c, 0, 0, w, h, '#646c76', 8, { row: 24, moss: 0.8 }); for (let i = 0; i < 6; i++) QB.beam(c, 100 + i * 200, -6, 100 + i * 200, h, 14, '#4d4038', i); for (let i = 0; i < 3; i++) { const x = 200 + i * 400, L = [], N = Math.floor(h / 22); for (const d of [-13, 13]) L.push([x + d, 0, x + d, h]); for (let j = 0; j < N; j++) L.push([x - 13, 10 + j * 22, x + 13, 10 + j * 22]); Quill.lines(c, L, 5, this.INK, { a: 0, b: 0, each: true }); Quill.lines(c, L, 2.6, '#8a7466', { a: 0, b: 0, each: true }); }
+    QB.stones(c, 0, 0, w, h, '#646c76', 8, { row: 24, moss: 0.8, flat: 1 }); for (let i = 0; i < 7; i++) QB.beam(c, i * 200, -6, i * 200, h, 14, '#4d4038', i % 6); for (let i = 0; i < 3; i++) { const x = 300 + i * 400, L = [], N = Math.floor(h / 22); for (const d of [-13, 13]) L.push([x + d, 0, x + d, h]); for (let j = 0; j < N; j++) L.push([x - 13, 10 + j * 22, x + 13, 10 + j * 22]); Quill.lines(c, L, 5, this.INK, { a: 0, b: 0, each: true }); Quill.lines(c, L, 2.6, '#8a7466', { a: 0, b: 0, each: true }); }
     const g = c.createLinearGradient(0, 0, 0, 90); g.addColorStop(0, 'rgba(30,24,36,0)'); g.addColorStop(1, 'rgba(26,32,42,0.34)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   },
   sea(c, w, h) { // the water of the harbour in front of it, its rim torn
@@ -358,6 +358,11 @@ Object.assign(TMpen, {
   },
   rope(c, w) { // two posts and the rope between them that keeps the people off the road, w from post to post
     QB.beam(c, 0, 2, 0, -34, 6, '#7a5a40', 3); QB.ball(c, 0, -36, 4.2, '#b8924a', 2); const q = [0, -28, w * 0.25, -20, w * 0.5, -17, w * 0.75, -20, w, -28]; Quill.line(c, q, 5, '#2c201c', { smooth: true, a: 0, b: 0 }); Quill.line(c, q, 3, '#b0503e', { smooth: true, a: 0, b: 0 }); const T1 = []; for (let x = 8; x < w; x += 9) { const u = x / w, y = -28 + 4 * u * (1 - u) * 11; T1.push([x - 2, y + 1.6, x + 2, y - 1.6]); } Quill.lines(c, T1, 0.8, 'rgba(255,224,180,0.6)', {});
+  },
+  // the threshold of such a gate: the strip of ground under its wall, from its far end (0, 0) down to the left
+  sill(c, k) {
+    const wood = k === 1 || k === 5, col = ['', '#8d6540', '#93806f', '#8a6458', '#76826c', '#8d6540'][k], n = wood ? 5 : 14, R = Brush.rng(k + 40), at = (s, r) => [r - s * 1.158, s]; for (let i = 0; i < n; i++) { const a = i * 500 / n + 0.8, b = (i + 1) * 500 / n - 0.8, q = qMix(col, R.pick(['#e8d0a4', '#5a4a50', '#a8a098']), R(0.1, 0.34)), P = this.poly(...at(a, 0), ...at(b, 0), ...at(b, -34), ...at(a, -34)); Quill.fill(c, P, q); c.save(); P.on(c); c.clip(); Quill.dabs(c, P.box(), [qMix(q, '#fff0cc', 0.4), qMix(q, '#2b2230', 0.4)], 8, { size: [16, 40], a: 0.3, seed: i + 3 }); c.restore(); if (wood) { const G = []; for (let j = 1; j < 6; j++) G.push([...at(a + R(0, 12), -j * 6 + R(-1, 1)), ...at(b - R(0, 12), -j * 6 + R(-1, 1))]); Quill.lines(c, G, 1, 'rgba(50,30,24,0.5)', { wob: 0.8 }); for (const e of [a + 5, b - 5]) DVpen.bolt(c, ...at(e, -17), 2.6); } Quill.ink(c, P, 1.7, this.INK, { seed: i }); }
+    Quill.line(c, [...at(0, -2), ...at(500, -2)], 1.6, 'rgba(255,240,206,0.5)', { a: 0, b: 0 });
   },
   // a way through from one part of the town into the next, 520 x 920. The wall crosses the road at a slant: from its near tower (left
   // and low) to its far one (right and up, at the houses). Seen are its right side and its ends, which look at us. (d 0, 1: the kerbs)

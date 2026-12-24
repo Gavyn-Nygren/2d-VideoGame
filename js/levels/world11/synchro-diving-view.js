@@ -59,7 +59,7 @@ Object.assign(MODES.dive, {
   stadium(st, base, dim, t) {
     const y0 = -210, h = 560, w = 1500, q = GAMES.spot(0.5, 0.5, base), z = Cam.z, s = 1 + (z - 1) * 0.35, Y = H / 2 + (y0 + q.y - H / 2) * s, night = dim > 0.2; if (Y >= H) return;
     const X = W / 2 + (q.x - w / 2) * s; ctx.save(); ctx.translate(X, Y); ctx.scale(s, s);
-    GAMES.crowd('dvStand' + (night ? 'n' : 'd'), 0, 0, w, h, t, st.cheer, (c, up) => {
+    for (const x of X > 0 ? [0, -w] : X + w * s < W ? [0, w] : [0]) GAMES.crowd('dvStand' + (night ? 'n' : 'd'), x, 0, w, h, t, st.cheer, (c, up) => {
       Brush.boards(c, 0, 48, w, 16, night ? '#5c5a62' : '#9a7a62', 3, { row: 16 }); for (let i = 0; i < 9; i++) GAMES.bunting(c, i * w / 9, 48, (i + 1) * w / 9, 48, 14, ['#ff7f48', '#ffd447', '#639cff', '#f4f1ea', '#5fb56b'], 9);
       GAMES.stand(c, 0, 70, w, { rows: 14, rh: 30, s: 1.15, dim, step: night ? '#6c6a78' : '#a08474', up, seed: 5 }); DVpen.quay(c, w, 486, 74, night);
     }); ctx.restore();
@@ -93,7 +93,7 @@ Object.assign(MODES.dive, {
   gorge(st, t) {
     GAMES.sky('dvGorge', [[0, '#1c2740'], [0.4, '#40506e'], [0.72, '#7c7688'], [1, '#c09a94']], { stars: 220, seed: 17 });
     // the giant moon stands still however far they fall; it swells when the whale throws them at it
-    st.moonBig = st.moonBig || 0; const up = st.encore && st.whale && st.whale.up && st.h[0].vy < 500 && st.water - st.h[0].y > 900 ? 1 : 0; if (!Quill.scouting) st.moonBig += (up - st.moonBig) * 0.03; const r = 108 + st.moonBig * 74, mx = 480 - (Cam.cx - 600) * 0.05, my = 178 + st.moonBig * 60, cv = GAMES.pic('dvBigMoon', 720, 720, 1, c => DVpen.moon(c, 360, 360, 120)); ctx.drawImage(cv, mx - 3 * r, my - 3 * r, r * 6, r * 6); st.moonAt = [mx, my, r];
+    st.moonBig = st.moonBig || 0; const up = st.encore && st.whale && st.whale.up && st.h[0].vy < 500 && st.water - st.h[0].y > 900 ? 1 : 0; if (!Quill.scouting) st.moonBig += (up - st.moonBig) * 0.03; const r = 108 + st.moonBig * 74, mx = 480 - (Cam.cx - 600) * 0.05, my = 178 + st.moonBig * 60, cv = GAMES.pic('dvBigMoon', 720, 720, 1, c => { DVpen.moon(c, 360, 360, 120); const g = c.createRadialGradient(360, 360, 250, 360, 360, 358); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = g; c.fillRect(0, 0, 720, 720); c.globalCompositeOperation = 'source-over'; }); ctx.drawImage(cv, mx - 3 * r, my - 3 * r, r * 6, r * 6); st.moonAt = [mx, my, r];
     this.puffs(st, 12, DV.top - 700, st.water - 300, 0.2, 1500, 0.7, DV_CLOUD.g, 23);
     // the walls behind, and the falls between them
     for (const s of [0, 1]) for (const [p, X, w, a] of [[0.3, 236, 300, 'far'], [0.52, 70, 330, 'mid']]) {
@@ -109,6 +109,8 @@ Object.assign(MODES.dive, {
   // ---------- the shaft and what stands at its sides
   // one picture repeated down a wall in the level's own space
   wall(key, x, w, h, y0, y1, flip, paint, res = 1.3) { const cv = GAMES.pic(key, w, h, res, c => paint(c, w, h, (y, half, fn) => Brush.wrap(h, y, half, fn))), a = Math.max(y0, Cam.y), b = Math.min(y1, Cam.y + H / Cam.z); if (cv.wait) return; for (let y = y0 + Math.floor((a - y0) / h) * h; y < b; y += h) { const cut = Math.min(h, y1 - y); if (cut <= 0) break; ctx.save(); if (flip) { ctx.translate(x + w, y); ctx.scale(-1, 1); } else ctx.translate(x, y); ctx.drawImage(cv, 0, 0, cv.width, cv.height * cut / h, 0, 0, w, cut + 0.6); ctx.restore(); } },
+  // the picture reaches past the painted sides when the two are far apart: the same wall once more, turned round
+  wide(x) { return x < 600 ? Cam.x < x : Cam.x + W / Cam.z > x; },
   see(y, m = 160) { return y > Cam.y - m && y < Cam.y + H / Cam.z + m; },
   // a small painting of DVpen with its own spot (ox, oy) on (x, y); flip mirrors it
   put(name, x, y, w, h, ox, oy, args = [], o = {}) { const cv = GAMES.art('dv_' + name + args.join('_'), w, h, c => { c = Quill.raw(c); c.translate(ox, oy); DVpen[name](c, ...args); }, o.k || 1.6), s = o.s || 1; ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * s * (o.sx || 1), s * (o.sy || 1)); if (o.skew) ctx.transform(1, o.skew, 0, 1, 0, 0); ctx.drawImage(cv, -ox, -oy, w, h); ctx.restore(); },
@@ -121,7 +123,7 @@ Object.assign(MODES.dive, {
       for (let j = Math.max(1, a); j <= b; j++) { const y = DV.top + j * 200; if (j & 1) this.put('banner', x, y + 26, 156, 146, 78, 10, [(j >> 1) + s & 3]); else { this.put('lantern', x, y + 13, 30, 52, 15, 4, [0, 0, 1.2]); Lumen.lamp(x, y + 40, 170, '#ffd390', k ? 0.5 : 0.2); } }
       if (this.see(st.water, 120)) this.put('pier', x, st.water - 40, 210, 126, 105, 24, [], { flip: s });
     } else if (k === 2) for (const s of [0, 1]) this.house(st, s, y1, t);
-    else for (const s of [0, 1]) { this.wall('dvCliff', s ? DV.R + 26 : DV.L - 286, 260, 900, DV.top - 34, st.water + 70, s, (c, w, h, p) => { DVpen.cliff(Quill.raw(c), w, h, p, '#6a7084', 9, true); }, 1.5); if (this.see(DV.top - 100, 200)) this.put('cap', s ? DV.R + 292 : DV.L - 292, DV.top - 234, 280, 250, 8, 10, [], { flip: s }); }
+    else for (const s of [0, 1]) { const rock = (c, w, h, p) => { DVpen.cliff(Quill.raw(c), w, h, p, '#6a7084', 9, true); }; this.wall('dvCliff', s ? DV.R + 26 : DV.L - 286, 260, 900, DV.top - 34, st.water + 70, s, rock, 1.5); if (this.wide(s ? DV.R + 284 : DV.L - 284)) this.wall('dvCliff', s ? DV.R + 284 : DV.L - 544, 260, 900, DV.top - 34, st.water + 70, 1 - s, rock, 1.5); if (this.see(DV.top - 100, 200)) this.put('cap', s ? DV.R + 292 : DV.L - 292, DV.top - 234, 280, 250, 8, 10, [], { flip: s }); }
     this.boards(st, t);
     if (k === 4) { const z = Cam.z, m = st.moonAt; if (m) Lumen.lamp(Cam.x + m[0] / z, Cam.y + m[1] / z, m[2] * 2.1 / z, '#fff0d0', 0.3); }
     if (st.water - Cam.y < H / Cam.z + 260) this.jury(st, t);
@@ -156,8 +158,8 @@ Object.assign(MODES.dive, {
   },
   // the two houses on the way down to the harbour, with flags on iron arms
   house(st, s, y1, t) {
-    const Y = st.water - (s ? 2500 : 3100), x = s ? 976 : -76, w = 300; if (Cam.y + H / Cam.z < Y - 160) return; this.wall('dvHouse' + s, x, w, 480, Y, y1, false, (c, w, h) => { DVpen.facade(Quill.raw(c), w, h, s); });
-    if (this.see(Y, 200)) { this.put('roof', x - 15, Y + 1, 332, 152, 1, 149, [s]); Lumen.lamp(s ? 1070 : 130, Y - 40, 150, '#ffd390', 0.55); }
+    const Y = st.water - (s ? 2500 : 3100), x = s ? 976 : -76, w = 300, face = (c, w, h) => { DVpen.facade(Quill.raw(c), w, h, s); }; if (Cam.y + H / Cam.z < Y - 160) return; this.wall('dvHouse' + s, x, w, 480, Y, y1, false, face); if (this.wide(s ? x + w : x)) this.wall('dvHouse' + s, s ? x + w : x - w, w, 480, Y, y1, true, face);
+    if (this.see(Y, 200)) { if (this.wide(s ? x + w : x)) this.put('roof', s ? x + w * 2 + 15 : x + 15, Y + 1, 332, 152, 1, 149, [s], { flip: true }); this.put('roof', x - 15, Y + 1, 332, 152, 1, 149, [s]); Lumen.lamp(s ? 1070 : 130, Y - 40, 150, '#ffd390', 0.55); }
     for (let i = 0; i < 5; i++) { const y = Y + 250 + i * 560; if (this.see(y) && y < st.water - 200) this.put('arm', s ? x + 2 : x + w - 2, y, 76, 134, 8, 8, [i + s * 2 & 3], { flip: s }); } for (let i = 0; i < 9; i++) if (this.see(Y + 260 + i * 320)) Lumen.lamp(x + 150, Y + 260 + i * 320, 170, '#ffc880', 0.34);
   },
 
@@ -224,7 +226,7 @@ Object.assign(MODES.dive, {
   },
   fishes(t, n, seed, at) { for (let i = 0; i < n; i++) { const h = hash(i, seed), [x, y, d, s] = at(i, h); this.put('fish', x, y, 44, 26, 22, 13, [i % 5], { flip: d < 0, s, skew: Math.sin(t * 11 + i) * 0.1, k: 2 }); } },
   sea(st, t, kind) {
-    const S = st.water, X0 = Cam.x, X1 = Cam.x + W / Cam.z, b = Cam.y + H / Cam.z; if (S > b + 20) return; const c = Quill.raw(ctx), cv = GAMES.pic('dvUnder' + kind, 1200, 640, 1.4, q => DVpen.under(Quill.raw(q), 1200, 640, kind)); if (cv.wait) { c.fillStyle = DV_WATER[kind][1]; c.fillRect(X0, S, X1 - X0, b - S); } else { c.save(); c.globalAlpha = 0.95; c.drawImage(cv, -150, S, 1500, 700); c.globalAlpha = 1; c.restore(); }
+    const S = st.water, X0 = Cam.x, X1 = Cam.x + W / Cam.z, b = Cam.y + H / Cam.z; if (S > b + 20) return; const c = Quill.raw(ctx), cv = GAMES.pic('dvUnder' + kind, 1200, 640, 1.4, q => DVpen.under(Quill.raw(q), 1200, 640, kind)); if (cv.wait) { c.fillStyle = DV_WATER[kind][1]; c.fillRect(X0, S, X1 - X0, b - S); } else { c.save(); c.globalAlpha = 0.95; c.drawImage(cv, -150, S, 1500, 700); for (const x of [-150, 1350]) if (this.wide(x)) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(cv, x < 600 ? 0 : -1500, S, 1500, 700); c.restore(); } c.globalAlpha = 1; c.restore(); }
     // light that wanders over everything down there
     c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(232,236,200,0.13)'; c.lineWidth = 2.6; for (let j = 0; j < 5; j++) { c.beginPath(); for (let x = X0; x <= X1 + 14; x += 14) c.lineTo(x, S + 34 + j * 66 + Math.sin(x * 0.021 + t * 1.3 + j * 1.7) * 11 + Math.sin(x * 0.047 - t * 1.9 + j) * 6); c.stroke(); } c.restore();
     Lumen.warp(X0, S + 10, X1 - X0, Math.max(0, b - S), 1.2, 'water');
