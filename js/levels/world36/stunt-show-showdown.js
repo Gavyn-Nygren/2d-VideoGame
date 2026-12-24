@@ -33,12 +33,12 @@
   const SPOTS = [[0, 0], [0, -34], [0, -68], [1, 0], [-1, 0], [1, -36], [-1, -36], [1, 38], [-1, 38], [0, -102], [1, 76], [-1, 76], [1.6, 0], [-1.6, 0], [1.6, 44], [-1.6, 44], [0, -136], [0, -170], [0, -204], [0, 70], [0, 104], [0, -238]];
   const bodies = st => st.P.map(P => { const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], y = P.y - (P.back && st.act.key === 'bike' ? 84 : 0); return [P.x - B[0], y - B[1], P.x + B[2], y + B[3]]; });
   const word = (text, x, y, col, size) => {
-    const st = G.mst, V = Cam.view(), z = Cam.z, half = text.length * 0.27 * size, top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86, body = bodies(st);
-    const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !body.some(b => X + half > b[0] && X - half < b[2] && Y + size * 0.6 > b[1] && Y - size * 0.6 < b[3]) && !old.some(q => Math.abs(q.x - X) < q.str.length * 0.27 * q.size + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
+    const st = G.mst, V = Cam.view(), z = Cam.z, half = F.wide(text, size), top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86, body = bodies(st);
+    const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !body.some(b => X + half > b[0] && X - half < b[2] && Y + size * 0.6 > b[1] && Y - size * 0.6 < b[3]) && !old.some(q => Math.abs(q.x - X) < (q.half || F.wide(q.str, q.size)) + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
     x = clamp(x, V.x + half + 10, V.x + V.w - half - 10); y = Math.max(y, top + 1); const at = SPOTS.find(([a, b]) => free(x + a * side, y + b)) || [0, 0]; FX.word(text, x + at[0] * side, y + at[1], col, size);
     const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word' && st.act.key !== 'bounce') Object.assign(w, { half, cam: [Cam.cx, Cam.cy, z] });
   };
-  const gain = (st, P, n, what, x, y, big) => { if (st.end) return; P.pts += n; P.pop = 1; st.joy = Math.min(3, st.joy + 0.5 + n * 0.3); word((what ? what + ' ' : '') + '+' + n, x, y, big ? '#ffe27a' : PCOL[P.id], big ? 32 : 22); Sfx.play('shPoint', n); };
+  const gain = (st, P, n, what, x, y, big) => { if (st.end) return; P.pts += n; P.pop = 1; st.last = P.id; st.joy = Math.min(3, st.joy + 0.5 + n * 0.3); word((what ? what + ' ' : '') + '+' + n, x, y, big ? '#ffe27a' : PCOL[P.id], big ? 32 : 22); Sfx.play('shPoint', n); };
 
   /* ---------- 1 and 5: the bikes ---------- */
   // [run up to the lip, height of the ramp, how far it is to the landing, what stands there, height of the hoops]
@@ -204,7 +204,9 @@
     const w = info.wins || [0, 0], act = SS.ACTS[(n - 1) % 5]; Object.assign(st, { round: n, act, t: 0, end: null, joy: 0.4, a: {}, cam: null, jets: [] }); st.P = [0, 1].map(id => ({ id, pts: 0, pop: 0, gold: !(info.suddenDeath || st.noHelp) && w[1 - id] - w[id] >= 1 }));
     F.scenes(); Lumen.look(F.LIGHT[act.look]); act.init(st); camera(st, 0, true); Cam.reset();
   }
-  function finish(st) { if (st.end) return; const [a, b] = st.P, w = a.pts === b.pts ? -1 : a.pts > b.pts ? 0 : 1; st.end = { w, t: 0, cards: w < 0 ? null : [clamp(Math.round(6 + st.P[w].pts / 9), 6, 9), clamp(Math.round(7 + st.P[w].pts / 9), 7, 10), 10] }; st.joy = 3; if (w >= 0) { st.stat.wins[w]++; Sfx.play('shCheer'); Sfx.play('shWin'); } else Sfx.play('shDrum'); }
+  function finish(st) {
+    if (st.end) return; const [a, b] = st.P; if (a.pts === b.pts && st.last >= 0) { const P = st.P[st.last]; P.pts++; P.pop = 1; HUD.say('Level! The judges give ' + NAMES[P.id] + ' a point for the last trick', 3); } // (nobody rides a whole act again because of a tie)
+    const w = a.pts === b.pts ? -1 : a.pts > b.pts ? 0 : 1; st.end = { w, t: 0, cards: w < 0 ? null : [clamp(Math.round(6 + st.P[w].pts / 9), 6, 9), clamp(Math.round(7 + st.P[w].pts / 9), 7, 10), 10] }; st.joy = 3; if (w >= 0) { st.stat.wins[w]++; Sfx.play('shCheer'); Sfx.play('shWin'); } else Sfx.play('shDrum'); }
   function camera(st, dt, now) {
     const q = st.act.aim(st), y = z => (q.low ? q.low - H / z / 2 : q.y); if (!st.cam || now) st.cam = { x: q.x, y: y(q.z), z: q.z }; const c = st.cam, k = q.k || 5, f = Cam.cfg; // (low: the lower edge of the picture stands there)
     c.z += (q.z - c.z) * Math.min(1, dt * (q.z < c.z ? 6 : q.in || 2.4)); c.x += (q.x - c.x) * Math.min(1, dt * k * 1.3); c.y += (y(c.z) - c.y) * Math.min(1, dt * (q.low ? 14 : k));

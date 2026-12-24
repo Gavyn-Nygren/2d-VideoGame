@@ -43,18 +43,22 @@ const FILM = (() => {
     const X = [x], Y = [y]; for (const b of Z) { X.push(inX(b[0] - m - 4), inX(b[2] + m + 4)); Y.push(inY(b[1] - s - 4), inY(b[3] + s + 4)); }
     let far = 1e9, at = null; for (const a of X) for (const b of Y) { const d = Math.hypot(a - x, (b - y) * 1.4); if (d < far && !hit(a, b)) { far = d; at = [a, b]; } } return at;
   };
-  const box = q => [q.x - q.half, q.y - q.size * 0.62, q.x + q.half, q.y + q.size * 0.62];
+  const box = q => { const h = q.size * 0.62 + 7 / Cam.z; return [q.x - q.half, q.y - h, q.x + q.half, q.y + h]; }; // (a little air: js/fx.js moves words that nearly touch)
+  const meet = (a, b) => a[2] > b[0] && a[0] < b[2] && a[3] > b[1] && a[1] < b[3];
+  A.wide = (text, size) => { ctx.save(); ctx.font = size + 'px "Lilita One", sans-serif'; const w = ctx.measureText(text).width; ctx.restore(); return w / 2 + size * 0.12; }; // (half of its width, with the rim)
   A.pop = (text, x, y, col, size, tips = []) => {
-    const V = Cam.view(), z = 1 / Cam.z, half = Math.min(V.w * 0.4, text.length * size * 0.27 + 14), Z = A.tags(tips);
+    const V = Cam.view(), z = 1 / Cam.z, half = Math.min(V.w * 0.4, A.wide(text, size) + 10), Z = A.tags(tips);
     if (G.mst.cut) { Z.push(clapper()); for (let i = G.particles.length; i--;) if (G.particles[i].kind === 'word') G.particles.splice(i, 1); } // (the clapperboard: older words go, the new one stands beside it)
     for (const b of HUD.tags) Z.push([V.x + (b.x0 - 4) * z, V.y + (b.y0 - 4) * z, V.x + (b.x1 + 4) * z, V.y + (b.y1 + 4) * z]); for (const q of G.particles) if (q.cam) Z.push(box(q));
     x = clamp(x, V.x + half + 12, V.x + V.w - half - 12); y = clamp(y, V.y + 84 + size, V.y + V.h - 60); const at = room(x, y - 14, half, size * 0.62 + 14, Z); if (at) { x = at[0]; y = at[1] + 14; }
+    const own = box({ x, y, half, size }); for (let i = G.particles.length; i--;) if (G.particles[i].cam && meet(own, box(G.particles[i]))) G.particles.splice(i, 1); // (no free place: the news goes before what was said)
     fxAdd({ kind: 'word', str: String(text), x, y, vx: 0, vy: -58, life: 0.95, col, size, grav: 40, drag: 1.4, half, cam: [Cam.cx, Cam.cy, Cam.z] });
   };
   A.ride = (boxes = []) => {
-    const z = Cam.z, all = G.mst.cut ? [clapper()] : [...boxes]; for (const q of G.particles) if (q.cam) {
+    const z = Cam.z, old = [], all = G.mst.cut ? [clapper()] : [...boxes]; for (const q of G.particles) if (q.cam) {
       const [x, y, z0] = q.cam, k = z0 / z; q.x = Cam.cx + (q.x - x) * k; q.y = Cam.cy + (q.y - y) * k; const at = room(q.x, q.y, q.half, q.size * 0.62, all); if (at) { q.x += clamp(at[0] - q.x, -7, 7); q.y += clamp(at[1] - q.y, -7, 7); }
-      const V = Cam.view(); q.x = clamp(q.x, V.x + q.half + 10, V.x + V.w - q.half - 10); q.y = clamp(q.y, V.y + q.size + 6, V.y + V.h - 14); q.cam = [Cam.cx, Cam.cy, z]; all.push(box(q)); // (the next word keeps off this one)
+      const V = Cam.view(); q.x = clamp(q.x, V.x + q.half + 10, V.x + V.w - q.half - 10); q.y = clamp(q.y, V.y + q.size + 6, V.y + V.h - 14); q.cam = [Cam.cx, Cam.cy, z];
+      for (const o of old) if (meet(box(q), box(o))) o.life = Math.min(o.life, 0.06); old.push(q); all.push(box(q)); // (the next word keeps off this one; where it can't, this one goes)
     }
   };
 
