@@ -26,7 +26,7 @@
 const IRONLAMP = {
   fl: 150, top: 8, zone: [180, 780], mat: [470, 530], stepH: 75, grab: 26,
   arcsA: [250, 370, 610, 730], arcsB: [310, 420, 580, 680], perA: 2.2, perB: 1.5, tell: [0.35, 0.55], on: [0.55, 0.8],
-  warm: 1.2, goldWarm: 2.0, rest: { every: 6.5, quiet: 4 },
+  warm: 1.2, goldWarm: 2.0, idle: 14, rest: { every: 6.5, quiet: 4 },
   span: { every: 5, tell: 1, goldTell: 1.5, fall: 0.35, lie: 1.2, r: 18 },
   swap: { every: 9, warn: 1, len: 2.5 },
   claw: { every: 8, reach: 1.2, goldReach: 2.0, shut: 0.35, back: 0.6 },
@@ -88,6 +88,7 @@ function ironLampSetup(st, L) {
   ironRivetsSetup(st, K.rivets);
   const s = ironStats(st); Object.assign(s, { zaps: s.zaps || 0, plucks: s.plucks || 0, bonks: s.bonks || 0 });
   Object.assign(st.tick, { hidden: false, x: 672, y: K.core.seat[2], face: -1, pose: 'sit', s: 1.1, mood: 'cross' });
+  ph.room = [0, 960];
   ph.solids = [{ x0: -60, y0: 0, x1: 1020, y1: 90, kind: 'floor' }, { x0: -60, y0: -1800, x1: 0, y1: 90, kind: 'wall' }, { x0: 960, y0: -1800, x1: 1020, y1: 90, kind: 'wall' },
     { x0: -60, y0: -1800, x1: 1020, y1: -1720, kind: 'ceil' }];
   for (let q = 1; q <= K.top; q++) ph.solids.push({ x0: 0, x1: 960, y0: ironLampY(q), y1: ironLampY(q) + 14, one: true, kind: 'deck' });
@@ -183,14 +184,16 @@ function ironLampZaps(st) {
 // off from the rod, whoever takes hold of it is the holder
 function ironLampLeap(st, dt) {
   const ph = st.ph, K = IRONLAMP, near = (p, k, d) => p.alive && p.grounded && ironLampFloorOf(p) === k && Math.abs(p.x + p.w / 2 - ironLampRodX(k)) < d;
-  ph.awayT = near(G.players[ph.holder], ph.n, 70) ? 0 : ph.awayT + dt;
+  // (standing about beside it without ever holding it counts as walked off too: the other one comes and takes it)
+  ph.idleT = ph.rods[ph.n].held >= 0 ? 0 : (ph.idleT || 0) + dt;
+  ph.awayT = near(G.players[ph.holder], ph.n, 70) && ph.idleT < K.idle ? 0 : ph.awayT + dt;
   if (ph.awayT > 0.5 && ph.core.st === 'shut' && ph.rods[ph.n].held === 1 - ph.holder) { ph.holder = 1 - ph.holder; ph.awayT = 0; }
   if (ph.n >= K.top) return;
   // (somebody who dashed on through the lightning counts too, however far up)
   let k = 0; const dash = [G.players[1 - ph.holder], G.players[ph.holder]].find(p => (k = ironLampFloorOf(p)) > ph.n && near(p, k, 34));
   if (dash) {
     const from = ph.n;
-    ph.n = k; ph.holder = dash.id; ph.awayT = 0; ironNext(st); ironCelebrate(st, 0.3);
+    ph.n = k; ph.holder = dash.id; ph.awayT = ph.idleT = 0; ironNext(st); ironCelebrate(st, 0.3);
     ph.claw = { st: 'wait', t: 0, k: 0 };
     if (k === K.top) { ironNews(st, 'The top! Hold rod 9 so the bulb goes dead. ' + NAMES[1 - dash.id] + ': climb the chair!'); ironSay(st, 'NOT THE CHAIR. NOBODY SITS IN THE CHAIR.', 2.4, { caption: false }); }
     else if (k >= 4 && from < 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
@@ -353,7 +356,7 @@ function ironLampAsks(st) {
       if (!ok && ironLampInZone(cx)) return ironLampOnMat(cx) ? null : pt((K.mat[0] + K.mat[1]) / 2, y - 24, 'Safe mat');
       if (!ok) return null;
       if (p.ground && p.ground.kind === 'step') return ['jump', 'Up!'];
-      const [a, b] = ironLampStairs(f); return pt((a + b) / 2, y - 96, 'Up here');
+      const [a, b] = ironLampStairs(f); return !p.grounded && cx > a - 30 && cx < b + 30 ? null : pt((a + b) / 2, y - 96, 'Up here');
     }
     if (p.ground !== ph.seat) return p.grounded ? pt(K.core.bulb, K.core.bulbY - 74, 'The bulb') : null;
     return w === 'tug' ? [['act', 'left'], 'Hold: pull!', { under: true }] : ph.qs[K.top].held ? ['act', 'Hold: unscrew it', { under: true }] : ['act', 'Hold while ' + NAMES[1 - id] + ' is on rod 9', { under: true }];

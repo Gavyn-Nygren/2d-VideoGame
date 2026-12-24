@@ -119,8 +119,9 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
         return out;
        };
       }
-      // people sit at a keyboard, where up and jump are one key (js/input.js never sets input.up for it); --stick: a controller's stick
-      const keyboard = o => { if (stick || !o.up) return o; const k = Object.assign({}, o, { jump: o.up }); delete k.up; return k; };
+      // people press real keys, read by the game's own pollInput (js/input.js): on a keyboard up and jump are one key, which a
+      // press written straight into p.input once hid. --stick: a controller, whose stick has an up of its own
+      const NAMED = ['left', 'right', 'down', 'jump', 'act'], press = (id, o) => { if (stick) { cpuApply(G.players[id], o); return; } const w = Object.assign({}, o, { jump: o.jump || o.up }); for (const n of NAMED) { const key = BIND[id][n][0]; if (w[n]) keys.add(key); else keys.delete(key); } CPU.last[id] = w; };
       const person = someone(as, styleA), person2 = styleB ? someone(1 - as, styleB) : null;
       // how far they are, as one string per level: when it hasn't changed for long, nobody gets anywhere (strides and ticks
       // that count on by themselves are left out: they once hid a stop of three minutes)
@@ -152,7 +153,7 @@ const jobs = parts.flatMap(part => list.map(r => [part, ...r]));
       while (n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0)) {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play' && !(part && st.phaseNo !== no0); k++, n++) {
           if (toss) putBack();
-          { const a = person() || {}, b2 = person2 && (person2() || {}); cpuApply(G.players[as], keyboard(a)); if (b2) cpuApply(pal, keyboard(b2)); } P.step(DT); seen(); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
+          { const a = person() || {}, b2 = person2 && (person2() || {}); press(as, a); if (b2) press(1 - as, b2); if (!stick) pollInput(DT); } P.step(DT); seen(); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key) || st.part.versus) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; stallAt = n * DT; where = key; }
           if (st.idle && !wasIdle) wound++; wasIdle = st.idle; const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = pal.x, d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }

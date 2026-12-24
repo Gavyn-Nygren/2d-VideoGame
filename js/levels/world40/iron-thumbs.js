@@ -161,7 +161,7 @@ function ironThumbPinStart(st, a) {
   ph.pin = { a, b, t: 0, T, n: 0, good: 0, hit: [false, false, false], beats: [0.5, 1.5, 2.5].map(k => k * T / 3) };
   ph.th[a].s = 'pinning'; ph.th[b].s = 'pinned'; ph.th[a].t = ph.th[b].t = 0;
   Sfx.play('ironthumbSlam'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
-  ironThumbSay(st, 'PIN!', 480, 128, 44, 'red');
+  st.words = st.words.filter(q => q.key || q.y > 260); ironThumbSay(st, 'PIN!', 480, 128, 44, 'red');   // (KNOCK! of the same moment makes room)
 }
 // the count: ONE! TWO! THREE!, the flag bouncing between; three taps on the bounces escape
 function ironThumbPin(st, dt) {

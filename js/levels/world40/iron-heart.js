@@ -75,6 +75,7 @@ function ironHeartSetup(st, L) {
   ironRivetsSetup(st, rv);
   const s = ironStats(st); Object.assign(s, { crushes: s.crushes || 0, deads: s.deads || 0 });
   Object.assign(st.tick, { hidden: true });
+  ph.room = [0, 960];
   ph.solids = [{ x0: -60, y0: 0, x1: 1020, y1: 90, kind: 'floor' }, { x0: -60, y0: -2400, x1: 0, y1: 90, kind: 'wall' }, { x0: 960, y0: -2400, x1: 1020, y1: 90, kind: 'wall' }];
   for (let k = 1; k <= 4; k++) ph.solids.push({ x0: 0, x1: 960, y0: -K.lvl * k, y1: -K.lvl * k + 14, one: true, kind: 'catwalk' });
   // the booth floors are solid plate (holding the lever down must not drop anyone through the grating)

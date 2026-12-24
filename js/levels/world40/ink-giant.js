@@ -29,7 +29,7 @@ const GT = {
       IR.hatchway(c, 92, -122, 52, 66, '#8f8a80', { seed: 7, wheel: k ? I.green : I.red }); IR.ladder(c, 74, -168, -26, 16, '#5a5f68', 3);
       IR.gauge(c, 170, -52, 14, { needle: 0.3 + k * 0.3, seed: 3 });
       IR.pipe(c, [178, -30, 230, -48, 300, -44, 380, -52, 430, -40], 9, I.copper, { seed: 8, at: [0.25, 0.5, 0.75] });
-      IR.sign(c, 548, -56, 60, 34, [k ? 'RIGHT' : 'LEFT'], { rot: 0.03, seed: 3 + k, col: '#e8d9b0', ink: '#2f4a50' }); IR.sign(c, 306, -84, 66, 30, k ? ['MIND THE', 'HEEL'] : ['TICK & SONS', 'giants to order'], { rot: -0.05, seed: 8, small: !k });
+      IR.sign(c, 548, -56, 60, 34, [k ? 'RIGHT' : 'LEFT'], { rot: 0.03, seed: 3 + k, col: '#e8d9b0', ink: '#2f4a50' }); IR.sign(c, 306, -84, 86, 34, k ? ['MIND THE', 'HEEL'] : ['TICK & SONS', 'giants to order'], { rot: -0.05, seed: 8, small: !k });
       // the sole: a slab with an iron tyre and treads
       const sole = IW.path(g => { g.moveTo(-2, -30); g.lineTo(560, -30); g.bezierCurveTo(590, -34, 606, -30, 606, -18); g.bezierCurveTo(604, -8, 592, -3, 582, 0); g.lineTo(4, 0); g.bezierCurveTo(-8, -4, -8, -24, -2, -30); g.closePath(); });
       IR.plate(c, sole, '#5d5a5c', { riv: 0, seed: 14, d: 10, rust: 0.8, shade: 0.7, k: 0.55, len: 16 }); IW.white(c, [[8, -27, 300, -26.4, 560, -27]], 1.6, 0.6); IR.row(c, 10, -20, 590, -20, 22, 2.2, I.warm, 6);

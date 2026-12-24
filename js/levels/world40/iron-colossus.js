@@ -348,9 +348,12 @@ function ironHeads(p) {
   const top = o.y + (o.crouch ? o.h * 0.3 : 0);
   return [{ x0: o.x + 2, x1: o.x + o.w - 2, y0: top, y1: top + 6, one: true, head: true, dx: o.vx * DT, dy: 0, src: { dx: o.lastDx || 0, dy: o.lastDy || 0 } }];
 }
-// call once a tick after both bodies moved: remembers how far each moved (riders on heads go with them)
+// call once a tick after both bodies moved: remembers how far each moved (riders on heads go with them, but not when a
+// Clang sets the lower one down somewhere else: that once threw the rider through the wall of the head, for good).
+// ph.room: [left, right], the insides of a part's two walls: nobody ever stands behind them
 function ironTrack(st) {
-  for (const p of G.players) { const q = st.trk[p.id]; p.lastDx = q ? p.x - q.x : 0; p.lastDy = q ? p.y - q.y : 0; st.trk[p.id] = { x: p.x, y: p.y }; }
+  const R = st.ph.room; if (R) for (const p of G.players) if (p.x < R[0] - 1 || p.x + p.w > R[1] + 1) { p.x = clamp(p.x, R[0], R[1] - p.w); p.vx = 0; }
+  for (const p of G.players) { const q = st.trk[p.id], dx = q ? p.x - q.x : 0, dy = q ? p.y - q.y : 0, far = Math.abs(dx) > 14 || Math.abs(dy) > 14; p.lastDx = far ? 0 : dx; p.lastDy = far ? 0 : dy; st.trk[p.id] = { x: p.x, y: p.y }; }
 }
 // THE STEAM LIFT. o: { x0 (the plate's left edge), base (the floor's y at the foot), top (the wall top's y), low (the
 // low valve's x), high (the high valve's x) }. Its plate is a one-way solid (L.solid): put it in the part's solids.
@@ -579,7 +582,8 @@ function ironTick(st, dt) {
 }
 function ironStep(st, dt) {
   if (!st.tick) return;
-  if (st.cut && st.cut.kind === 'end') { ironEndStep(st, dt); if (G.mst === st) IS.look(st, dt); return; }
+  // (the shot: once the level is won the shared camera takes over for a second, and must not close in and cut the big words)
+  if (st.cut && st.cut.kind === 'end') { ironEndStep(st, dt); if (G.mst === st) { IS.look(st, dt); Cam.shot = { x: 0, y: 0, w: W, h: H, t: 9 }; } return; }
   ironTick(st, dt);
   // the next part (after the tick: a new part places the heroes itself)
   if (st.cut && st.cut.go && G.mst === st) { ironNextRoom(); return; }

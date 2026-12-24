@@ -64,7 +64,7 @@ const IFS = {
       const P = IW.path(g => { g.moveTo(-30, 0); g.lineTo(-30, -84); g.quadraticCurveTo(-30, -96, -20, -96); g.lineTo(20, -96); g.quadraticCurveTo(30, -96, 30, -84); g.lineTo(30, 0); g.closePath(); });
       IR.plate(c, P, '#6a6d80', { riv: 0, seed: 12, d: 13, rust: 0.7, w: 2.6 });
       for (const y of [-84, -18]) IR.plate(c, IW.box(-32, y, 64, 10, 2), IR.col.brass, { riv: 13, r: 1.8, in: 5, seed: y, d: 4, w: 1.9 });
-      IR.sign(c, 0, -46, 44, 26, ['2 TONS'], { seed: 9 });
+      IR.sign(c, 0, -46, 48, 40, ['2', 'TONS'], { seed: 9 });
       Quill.ink(c, IW.path(g => g.ellipse(0, -104, 11, 11, 0, 0, 6.3)), 7, IW.INK, { even: true, wob: 0 });
       Quill.ink(c, IW.path(g => g.ellipse(0, -104, 11, 11, 0, 0, 6.3)), 3.6, '#a9a8a4', { even: true, wob: 0 });
     }, 1.3);

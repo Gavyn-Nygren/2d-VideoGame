@@ -72,6 +72,7 @@ function ironFistSetup(st, L) {
 function ironFistBuild(ph) {
   const K = IRONFIST, S = [];
   S.push({ x0: -60, y0: 0, x1: K.W + 60, y1: 80, kind: 'floor' });
+  ph.room = [0, K.W];
   S.push({ x0: -60, y0: -900, x1: 0, y1: 80, kind: 'wall' }, { x0: K.W, y0: -900, x1: K.W + 60, y1: 80, kind: 'wall' });
   S.push({ x0: K.pillar[0], y0: K.plateY, x1: K.pillar[1], y1: 0, kind: 'pillar' });
   S.push({ x0: K.plate[0], y0: K.plateY, x1: K.plate[1], y1: K.plateY + 20, kind: 'plate' });
