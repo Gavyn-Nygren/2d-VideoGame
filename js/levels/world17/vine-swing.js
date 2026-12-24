@@ -190,10 +190,12 @@ function vineTick(st, dt, live) {
 function vineCam(st, snap) {
   // where both will be in a moment (the camera needs that moment to get there)
   const C = st.C, at = st.q.map(q => { const u = snap || !['fly', 'swing', 'taxi', 'land'].includes(q.mode) ? 0 : 0.18; return { x: q.x + (q.vx || 0) * u, y: Math.min(VINE.RY + 26, q.y + (q.mode === 'fly' ? q.vy * u : 0)) }; }), [a, b] = at;
-  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(Math.max(X1 - X0, (Math.abs(a.y - b.y) + 260) / 0.5625), 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 280, 860), y = clamp(Math.min(cy - h * 0.5, Math.max(0, Math.min(a.y, b.y) - 90)), 0, VINE.rows * T - h);
+  const near = st.won && !st.live ? 900 : 1e9, x1 = Math.max(a.x, b.x), x0 = Math.max(Math.min(a.x, b.x), x1 - near), last = x1 > C.gold.x - 260, X1 = Math.max(x1 + 390, last ? Math.min(C.goal.x + 250, x1 + 1150) : 0), X0 = x0 - 250, w = clamp(Math.max(X1 - X0, (Math.abs(a.y - b.y) + 260) / 0.5625), 1000, 1800), h = w * 0.5625, cy = clamp((a.y + b.y) / 2, 280, 860), y = clamp(Math.min(cy - h * 0.5, Math.max(0, Math.min(a.y, b.y) - 90)), 0, VINE.rows * T - h);
   Cam.show(clamp((X0 + X1) / 2 - w / 2, 60, VINE.cols * T - w), y, w, h, 0.4); if (snap) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); return; }
-  // whatever the two do, neither of them leaves the picture
-  const [p, q] = st.q, l = Math.min(p.x, q.x) - 60, r = Math.max(p.x, q.x) + 110, t = Math.max(0, Math.min(p.y, q.y) - 105), d = Math.max(p.y, q.y) + 60; Cam._z = Math.min(Cam._z, Math.max(0.5, Math.min(W / (r - l), H / (d - t)))); const vw = W / Cam._z / 2, vh = H / Cam._z / 2; Cam.cx = clamp(Cam.cx, Math.min(r - vw, l + vw), Math.max(r - vw, l + vw)); Cam.cy = clamp(Cam.cy, Math.min(d - vh, t + vh), Math.max(d - vh, t + vh));
+  // whatever the two do, neither of them leaves the picture. (Only the last leap, from the gold vine to the drum, can be wider than
+  // the widest picture: then it stays with the one who leaps, so that nobody lands out of
+  // sight, and closes in on the drum)
+  const [p, q] = st.q, r = Math.max(p.x, q.x) + 110, l = Math.max(Math.min(p.x, q.x) - 60, r - Math.min(W / 0.5, near + 170)), t = Math.max(0, Math.min(p.y, q.y) - 105), d = Math.max(p.y, q.y) + 60; Cam._z = Math.min(Cam._z, Math.max(0.5, Math.min(W / (r - l), H / (d - t)))); const vw = W / Cam._z / 2, vh = H / Cam._z / 2; Cam.cx = clamp(Cam.cx, Math.min(r - vw, l + vw), Math.max(r - vw, l + vw)); Cam.cy = clamp(Cam.cy, Math.min(d - vh, t + vh), Math.max(d - vh, t + vh));
 }
 
 MODES.vine = {
