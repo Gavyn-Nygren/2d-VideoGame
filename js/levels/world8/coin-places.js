@@ -151,7 +151,7 @@
       this.roll(() => { for (const k of [0, 1]) { const g = st.gain[k]; if (g.n < 2 || g.t > 1) continue; const big = Math.min(1.7, 1 + g.n / 36), pop = 1 + 0.35 * Math.max(0, 1 - g.t * 9); ctx.save(); ctx.globalAlpha = Math.min(1, (1 - g.t) * 4); ctx.translate(TX[k], 408 - g.t * 16); ctx.scale(big * pop, big * pop); text('+' + g.n, 1.4, 1.8, 22, 'rgba(26,14,18,0.9)', 'center'); text('+' + g.n, 0, 0, 22, g.n > 19 ? '#ffe2a0' : lt(SLOT_LAMP[k], 0.2), 'center'); ctx.restore(); } }); ctx.globalAlpha = 1;
     },
     hud(st) {
-      const m = G.match; if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const o = { at: coinPt(s.x, s.y - 58) }; if (s.st !== 'run') continue; if (st.stat.dashes[s.k] < 2 && s.sup) HUD.prompt(s.k, 'act', 'charge', o); else if (!s.sup && st.stat.stomps[s.k] < 2) HUD.prompt(s.k, 'act', 'stomp', o); }
+      const m = G.match; if (m && m.phase === 'live' && G.introT <= 0) for (const s of st.pl) { const o = { at: coinPt(s.x, s.y - 58), flip: 76 }; if (s.st !== 'run') continue; if (st.stat.dashes[s.k] < 2 && s.sup) HUD.prompt(s.k, 'act', 'charge', o); else if (!s.sup && st.stat.stomps[s.k] < 2) HUD.prompt(s.k, 'act', 'stomp', o); }
     },
   });
 }

@@ -5,8 +5,9 @@
 //   slow    0.28 s late, stops to look for 1 to 3 s every now and then
 //   wait    puts the controller down for 4 to 9 s now and then
 //   wander  goes the wrong way for a moment, jumps and presses for nothing
+//   lost    like that, but for 2 to 5 s at a time and mostly back the way they came
 //   rush    never waits for the other one and forgets about the brake half of the time
-// Usage: node tools/w8/palace-people.js <levels> [--kinds=good,slow,wait,wander,rush] [--seats=0,1] [--seeds=1] [--skills=easy,normal,hard]
+// Usage: node tools/w8/palace-people.js <levels> [--kinds=good,slow,wait,wander,lost,rush] [--seats=0,1] [--seeds=1] [--skills=easy,normal,hard]
 //        [--max=600] [--shots=dir [--every=12]] (a picture every so many seconds) [--jobs=3] [--trace='st => ...' [--tick=1]]
 // A run counts as bug free when it comes to its end without an error, nobody is ever stuck, and no number goes wrong. Reported:
 //   stall   the longest time without any step forward (the person's own rests left out), and where that was
@@ -14,7 +15,7 @@
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, list = (k, d) => opt(k, d).split(',');
-const levels = (args.find(a => !a.startsWith('--')) || '8-1,8-2,8-3,8-4').split(','), kinds = list('kinds', 'good,slow,wait,wander,rush'), seats = list('seats', '0,1').map(Number), seeds = list('seeds', '1').map(Number), skills = list('skills', 'normal'), max = +opt('max', 600), shots = opt('shots', ''), every = +opt('every', 12), trace = opt('trace', ''), tick = +opt('tick', 1);
+const levels = (args.find(a => !a.startsWith('--')) || '8-1,8-2,8-3,8-4').split(','), kinds = list('kinds', 'good,slow,wait,wander,lost,rush'), seats = list('seats', '0,1').map(Number), seeds = list('seeds', '1').map(Number), skills = list('skills', 'normal'), max = +opt('max', 600), shots = opt('shots', ''), every = +opt('every', 12), trace = opt('trace', ''), tick = +opt('tick', 1);
 const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
 (async () => {
   const browser = await chromium.launch(), all = [];
@@ -23,16 +24,18 @@ const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
     await page.evaluate(({ code, kind, seat, seed, skill, trace, tick }) => {
       window.requestAnimationFrame = () => 0; let s0 = (seed * 7919 + seat * 31 + kind.length * 977) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
-      const P = window.__pipbo, G = P.G, R = Math.random, me = seat, pc = 1 - seat, K = { good: { lag: 0.1, skill: 0.8, flub: 0.02 }, slow: { lag: 0.28, skill: 0.35, flub: 0.05, every: 7, rest: [1, 3] }, wait: { lag: 0.15, skill: 0.6, flub: 0.04, every: 13, rest: [4, 9] }, wander: { lag: 0.15, skill: 0.5, flub: 0.08, odd: 5 }, rush: { lag: 0.08, skill: 0.7, flub: 0.08, rush: true } }[kind]; if (/8-[24]/.test(code)) K.skill = Math.max(0.6, K.skill); // (against the computer the slowness is in the late keys and the rests)
+      const P = window.__pipbo, G = P.G, R = Math.random, me = seat, pc = 1 - seat, K = { good: { lag: 0.1, skill: 0.8, flub: 0.02 }, slow: { lag: 0.28, skill: 0.35, flub: 0.05, every: 7, rest: [1, 3] }, wait: { lag: 0.15, skill: 0.6, flub: 0.04, every: 13, rest: [4, 9] }, wander: { lag: 0.15, skill: 0.5, flub: 0.08, odd: 5 }, lost: { lag: 0.18, skill: 0.5, flub: 0.06, odd: 11, far: true }, rush: { lag: 0.08, skill: 0.7, flub: 0.08, rush: true } }[kind]; if (/8-[24]/.test(code)) K.skill = Math.max(0.6, K.skill); // (against the computer the slowness is in the late keys and the rests)
      
       const i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), L = window.__L = { t: 0, stall: 0, stallAt: '', since: 0, letgo: 0, bad: '', notes: [], rest: 0, said: {} }; G.manual = true; G.cpuOn = [me !== 0, me !== 1]; CPU.cfg.players = 1; CPU.cfg.human = me; CPU.cfg.skill = skill;
       const own = {}, Q = [], M = { rest: 0, next: K.every ? K.every * (0.5 + R()) : 1e9, odd: 0, oddNext: K.odd ? K.odd * (0.5 + R()) : 1e9, dir: 0, jump: 0, act: 0, noBrake: 0, nbNext: 2 }, last = CPU.last;
       const person = dt => {
         const p = G.players[me], brain = cpuBrainFor(G.level.def), out = brain.think(own, p, G.players[pc], dt, Object.assign(cpuInfo(p), { skill: K.skill, partnerCpu: !!K.rush })) || {}; let o = out; if (code !== '8-3') { Q.push(out); o = Q.length > K.lag * 120 ? Q.shift() : {}; } else { // (on ledges a late press is a fall: here a person looks before the jump, and misjudges one now and then)
           const own1 = p.grounded && !p.onMover; if (own1 && out.jump && M.look === undefined) M.look = K.lag * (1 + R() * 2.5); if (M.look > 0) { M.look -= dt; o = { act: out.act }; } else if (M.look !== undefined && !p.grounded) { M.look = undefined; M.cut = R() < K.flub ? 0.1 + R() * 0.2 : 0; } if (M.cut > 0) { M.cut -= dt; o = Object.assign({}, o, { jump: false, right: false, left: false }); }
+          // the three sevens: the press comes up to 1.4 times the lag late, so on a fast reel it often stops the picture after it
+          const jk = G.mst.jack; if (jk && jk.state === 'spin') { if (!jk.reels[me * 2].on) { if (out.act && M.late === undefined) M.late = K.lag * R() * 1.4; o = { act: M.late <= 0 }; if (M.late !== undefined && (M.late -= dt) < -0.2) M.late = undefined; } else M.late = undefined; }
         }
         M.next -= dt; if (M.next <= 0 && M.rest <= 0) { M.rest = K.rest[0] + R() * (K.rest[1] - K.rest[0]); M.next = M.rest + K.every * (0.6 + R() * 0.8); } if (M.rest > 0) { M.rest -= dt; L.rest = 1; o = {}; } else L.rest = 0;
-        M.oddNext -= dt; if (M.oddNext <= 0) { M.odd = 0.4 + R() * 1.1; M.oddNext = K.odd * (0.6 + R()); M.dir = R() < 0.5 ? -1 : 1; } if (M.odd > 0) { M.odd -= dt; o = { left: M.dir < 0, right: M.dir > 0, jump: R() < 0.02 || o.jump === true, act: o.act === true && R() < 0.98 }; } else if (K.odd && R() < 0.3 * dt) o = Object.assign({}, o, { jump: true }); else if (K.odd && R() < 0.2 * dt) o = Object.assign({}, o, { act: 'tap' });
+        M.oddNext -= dt; if (M.oddNext <= 0) { M.odd = K.far ? 2 + R() * 3 : 0.4 + R() * 1.1; M.oddNext = M.odd + K.odd * (0.6 + R()); M.dir = R() < (K.far ? 0.8 : 0.5) ? -1 : 1; } if (M.odd > 0) { M.odd -= dt; o = { left: M.dir < 0, right: M.dir > 0, jump: R() < 0.02 || o.jump === true, act: o.act === true && R() < 0.98 }; } else if (K.odd && R() < 0.3 * dt) o = Object.assign({}, o, { jump: true }); else if (K.odd && R() < 0.2 * dt) o = Object.assign({}, o, { act: 'tap' });
         if (K.rush && code === '8-3') { M.nbNext -= dt; if (M.nbNext <= 0) { M.noBrake = R() < 0.5; M.nbNext = 1 + R() * 2; } const st = G.mst; if (M.noBrake && !st.ride && st.jack.state !== 'spin') o = Object.assign({}, o, { act: false }); }
         if (o.jump === true && p.prevJump && p.grounded) { if ((M.stand = (M.stand || 0) + dt) > 0.12) { o = Object.assign({}, o, { jump: false }); M.stand = 0; } } else M.stand = 0; // (still on the ground: lets go and presses again)
         cpuApply(p, o);

@@ -47,7 +47,7 @@
       }
       if (p.onMover === st.tray) { cpuSteer(out, p, st.tray.x + 66 + k * 56, 6); if (o.onMover !== st.tray && cpuFor(M, 'tray', true, dt) > 2.5) cpuSay(p, 'Hop on the tray!', 2.4); return out; }
       // the three sevens
-      if (j.state === 'spin') { const r = j.reels[k * 2], u = ((r.pos % S.jack.n) + S.jack.n) % S.jack.n, b = st.brk[k]; if (M.miss === undefined) M.miss = 0; if (r.on) { if (r.pic === 'seven') out.act = true; } else if (!b.hot && b.lin > 0.7 && j.t > 0.8 && (u > 4.74 || u < 0.2)) out.act = true; return out; }
+      if (j.state === 'spin') { const r = j.reels[k * 2], u = ((r.pos % S.jack.n) + S.jack.n) % S.jack.n, b = st.brk[k]; if (j.lock) return out; if (r.on) { if (r.pic === 'seven') out.act = true; } else if (!b.hot && b.lin > 0.7 && j.t > 0.8 && (u > 4.74 || u < 0.2)) out.act = true; return out; }
       if (WAY[M.i].p && M.i === 19 && !st.flood) {
         const B = st.ball; if (j.state === 'won') { cpuSteer(out, p, (196.6 + k * 1.6) * T, 8); return out; } if (o.x < 180 * T && !info.partnerCpu && x > 186 * T) return out;
         const seat = B.x + (o.onMover === B ? (cx(o) > B.x + 36 ? 13 : 59) : k ? 57 : 15); // (beside the other one, not on their head)

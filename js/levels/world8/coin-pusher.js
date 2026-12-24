@@ -156,9 +156,10 @@ MODES.coin = {
   idle(dt) { const st = G.mst; if (!st.pl) return; if (G.match.phase === 'end') coinTick(dt, false); else coinSync(st); this.cam(false); },
   timeUp() { const [a, b] = G.mst.pts; if (G.mst.over) return; G.mst.over = 1; return a === b ? { winner: -1, reason: 'As full as each other!' } : { winner: a > b ? 0 : 1, reason: 'The fuller tank!' }; },
   cam(wide) {
-    // the whole shelf with both tanks and their counters, always: a little higher when somebody is up there, wider when it rocks
-    const st = G.mst, m = G.match, L = st.pl.filter(s => s.st !== 'out'), y0 = Math.min(COIN.bed, ...L.map(s => s.y)), x = L.length ? L.reduce((a, s) => a + s.x, 0) / L.length : COIN.mid; let w = 856, cx = COIN.mid + (x - COIN.mid) * 0.06, cy = 384 - Math.max(0, 226 - y0) * 0.6;
-    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1150; cx = COIN.mid; cy = 334; } else if (st.tilt * st.tilt > 0.01) { w = 960; cy = 380; } const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
+    // the whole shelf with both tanks and their counters, always: wider upwards when somebody is up there, and wider when it rocks
+    // (the counters under the tanks never leave the picture)
+    const st = G.mst, m = G.match, L = st.pl.filter(s => s.st !== 'out'), y0 = Math.min(COIN.bed, ...L.map(s => s.y)), x = L.length ? L.reduce((a, s) => a + s.x, 0) / L.length : COIN.mid; const up = Math.max(0, 226 - y0) * 0.9; let w = 856 + up * 1.78, cx = COIN.mid + (x - COIN.mid) * 0.06, cy = 384 - up / 2;
+    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1150; cx = COIN.mid; cy = 334; } else if (st.tilt * st.tilt > 0.01) { w = 1080; cy = 411; } else if (st.place === 'ship') { w += 34; cy += 3; } const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
   },
   backdrop() { const st = G.mst; if (!st || !st.pl) return true; if (!Cam.shot) { this.cam(true); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); } ctx.save(); Cam.apply(); COINA.scene(st); ctx.restore(); return true; },
   draw() { COINA.world(G.mst); for (const p of G.players) p.hide = true; },
