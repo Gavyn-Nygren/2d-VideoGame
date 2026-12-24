@@ -8,6 +8,7 @@
      W9.eave / slope       Roman roofs: the edge one stands on, and a pitch seen from the front
      W9.window, door, flowerBox, vine   what a house front has
      W9.planks / slab      boards, and a block of anything
+     W9.later(...)         for a mode's hook pictures(): what comes later in the level is painted in the background too
      W9.roman(...)         letters cut or painted with a brush: no computer font in the pictures
      W9.lava(...)          a lake or a stream of it with a crust of cooling plates, live
    The pictures are kept by GAMES.pic / artSprite like all others, so a restart of the graphics chip paints them again. */
@@ -17,6 +18,14 @@ const W9 = {
   P(pts, open) { return Quill.path(g => { for (let i = 0; i < pts.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, pts[i], pts[i + 1]); if (!open) g.closePath(); }); },
   // a box whose corners are a hair off, as a hand draws it
   box(x, y, w, h, seed = 1, k = 1) { const n = i => Quill.n1(seed, i * 7.3) * k; return this.P([x + n(1), y + n(2), x + w / 2, y + n(3) * 0.6, x + w + n(4), y + n(5), x + w + n(6), y + h + n(7), x + w / 2, y + h + n(8) * 0.6, x + n(9), y + h + n(10)]); },
+  /* For a mode's hook pictures(): the helpers that paint in the background look at the level as it begins, so what only comes later
+     (a whale, a ferry) would be painted in the middle of play. Here the level acts it out for them on a copy of its state. views:
+     [x, y the middle of the picture, zoom, (st) => how things stand then, [clock, ...] for what has several poses] */
+  later(M, views) {
+    if (!Quill.scouting || !Painters.on) return; const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object') return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
+    try { for (const [x, y, z, set, clocks = [0.3]] of views) { const st = copy(was[0]); set(st); for (const t of clocks) { G.mst = st; G.clock = t; Object.assign(Cam, { x: x - W / z / 2, y: y - H / z / 2, z, cx: x, cy: y }); for (const k of ['backdrop', 'back', 'draw', 'drawTop']) if (M[k]) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: later: ' + k + ': ' + e.message); } } }
+    } finally { [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
+  },
   g(c, x0, y0, x1, y1, ...s) { const g = c.createLinearGradient(x0, y0, x1, y1); s.forEach((v, i) => g.addColorStop(i / (s.length - 1), v)); return g; },
   in(c, P, fn) { c.save(); P.on(c); c.clip(); fn(); c.restore(); },
   inkOf: col => hexOf(qMix(col, '#1c1216', 0.76)),

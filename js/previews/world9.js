@@ -14,7 +14,7 @@ function pw9Stage(v, name, cam, go, heroes = () => {}) {
     let q = pw9Stages[name]; if (!q) { const def = LEVELS.find(l => l.name === name); G.level = { def, grid: def.map.map(r => r.split('')), cols: def.map[0].length, rows: def.map.length, sw: {}, plates: [] }; for (const k of kits) k.list = []; G.mst = {}; M.setup(G.mst, G.level); q = pw9Stages[name] = { L: G.level, st: G.mst, lists: kits.map(k => k.list) }; }
     G.level = q.L; G.mst = q.st; kits.forEach((k, i) => { k.list = q.lists[i]; }); go(q.st);
     Object.assign(Cam, { on: true, z: cam.z, x: cam.x - W / cam.z / 2, y: cam.y - H / cam.z / 2, cx: cam.x, cy: cam.y, _art: 1, cfg: Object.assign({}, q.L.def.cam) });
-    c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); if (M.back) M.back(); M.draw(); heroes(q.st); c.save(); M.drawTop(); c.restore(); c.restore();
+    c.save(); M.backdrop(); c.restore(); c.save(); c.scale(cam.z, cam.z); c.translate(-Cam.x, -Cam.y); if (M.back) M.back(); M.draw(); heroes(q.st); if (M.drawTop) { c.save(); M.drawTop(); c.restore(); } c.restore();
   } finally { GAMES.hero = hero; kits.forEach((k, i) => { k.list = old[i]; }); [G.mst, G.mode, G.level, Lumen.lamp, Lumen.look, Lumen.flash, HUD.meter, Pickups.got, Pickups.total] = keep; [Cam.on, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy, Cam._art, Cam.cfg] = cam0; } });
   c.restore();
 }

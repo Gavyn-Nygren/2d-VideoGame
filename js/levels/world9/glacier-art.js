@@ -488,6 +488,17 @@ Object.assign(MODES.glacier, {
   // pictures of the later parts, asked for in good time
   pictures() {
     const A = ICEPart; for (const i of [0, 1, 2, 3, 4]) A.sky(i); A.sun(); A.moon(); for (const k of [0, 1]) { for (const L of [0, 1, 2]) A.strip(L, k); A.water(k); A.coast(k); A.swell(k); } A.hall(); A.pillars(); for (const k of [0, 1, 2]) A.veil(k); for (const k of ['Ground0', 'Ground1', 'Ground2', 'Rubble0', 'Rubble1', 'Rubble2', 'Vault', 'Chasm0', 'Chasm1', 'Shelf900', 'Shelf860', 'Front2', 'Front3', 'Rim2', 'Rim3', 'Wall', 'Shore']) this.big(k); for (const k of [0, 1, 2, 3]) for (let n = 0; n < 5; n++) A.puff(k, n);
+    // what comes later: the herd runs, the cave, over the edge, the whale, the camp
+    const K = ICE.track, F = ICE.fall, S = ICE.sea, put = (st, x, y, o = {}) => st.h.forEach((h, i) => Object.assign(h, { x: x + i * 90 - 40, y }, o)), run = [0.1, 0.22, 0.34, 0.46, 0.7];
+    for (let k = 0; k < 3; k++) for (let r = -1; r < 4; r++) this.beast(k, r); for (let k = 0; k < 5; k++) for (let n = 0; n < 3; n++) this.folk(k, n); QWater.foam(0, 0, 9, 0, this.SEA); for (let n = 1; n < 6; n++) QWater.foam(0, 0, 9, n, this.SEA);
+    W9.later(this, [
+      [700, ICE.y(700), 1, st => { put(st, 700, ICE.y(700)); st.h[0].belly = st.h[1].tum = 1; st.crack = 9; for (let i = 0; i < 9; i++) (st.owls = st.owls || {})[i] = -0.45 - i * 0.07; for (const [i, q] of st.gems.entries()) Object.assign(q, { X: 460 + i % 9 * 50, Y: ICE.y(700) - 90, big: i & 1 }); }, [0.1, 0.3]],
+      ...[0, 900, 1800].map(d => [K.herd + d, ICE.y(K.herd + d) - 100, 0.87, st => { Object.assign(st, { part: 'herd', crack: 9, look: 1, run: 1 + d / 340, back: K.herd - 380 + d }); put(st, K.herd + d, ICE.y(K.herd + d) - 120); }, d ? [0.1] : run]),
+      ...F.iced.map(q => [F.x + q[0], F.y + q[1], 0.8, st => { Object.assign(st, { part: 'fall', off: 3, crack: 9, look: 3, cave: 1 }); put(st, F.x, F.y + q[1]); }]),
+      [F.x, S - 60, 0.95, st => { Object.assign(st, { part: 'whale', crack: 9, look: 3.2, dive: 0.4 }); Object.assign(st.whale, { x: F.x, y: S + 160 }); put(st, F.x, S + 90); }],
+      ...[0, ...ICE.whale.bergs].map((q, i) => [F.x + q + 60, S - 150, 0.8, st => { Object.assign(st, { part: 'whale', crack: 9, look: 4, next: 0, dive: 0 }); Object.assign(st.whale, { x: F.x + q, y: S - (i ? 120 : -30), vx: 330, leap: i ? 1 : 0 }); put(st, F.x + q, S - 80); }]),
+      [ICE.shore + 200, S - 170, 0.85, st => { Object.assign(st, { part: 'whale', crack: 9, look: 4, end: 2, dive: 0 }); Object.assign(st.whale, { x: ICE.shore - 100, y: S - 30, vx: 0 }); put(st, ICE.shore + 60, S - 60, { home: 1 }); }],
+    ]);
   },
 
   draw() {

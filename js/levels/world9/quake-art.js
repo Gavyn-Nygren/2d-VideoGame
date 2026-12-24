@@ -413,7 +413,17 @@ Object.assign(MODES.quake, {
   pet(k) { return this.sp('p' + k, [-32, -52, 32, 6], c => SFQPart.pet(c, k)); },
   lamp(x, y) { blitSprite(this.sp('lamp', [-16, -136, 16, 4], c => SFQPart.lampPost(c)), x, y); },
   // pictures of the later parts, asked for in good time
-  pictures() { for (const k of [0, 1]) SFQPart.sky(k); SFQPart.sun(); for (const L of [0, 1, 2]) SFQPart.strip(L); SFQPart.deep(); for (const k of ['dust', 'fire', 'smoke', 'steam']) for (let n = 0; n < 5; n++) SFQPart.puff(k, n); for (const k of ['In', 'Fr', 'Roof', 'Side', 'Tower', 'Ferry', 'Wharf', 'Town', 'Flat', 'Cliff']) this.big(k); for (const k of [0, 1, 2]) this.big('Block' + k); },
+  pictures() {
+    for (const k of [0, 1]) SFQPart.sky(k); SFQPart.sun(); for (const L of [0, 1, 2]) SFQPart.strip(L); SFQPart.deep(); for (const k of ['dust', 'fire', 'smoke', 'steam']) for (let n = 0; n < 5; n++) SFQPart.puff(k, n); for (const k of ['In', 'Fr', 'Roof', 'Side', 'Tower', 'Ferry', 'Wharf', 'Town', 'Flat', 'Cliff']) this.big(k); for (const k of [0, 1, 2]) this.big('Block' + k);
+    for (const k of ['cat', 'dog', 'parrot']) this.pet(k); for (const k of new Set([...G.mst.drops.map(q => q.k), 'lady', 'cop', 'baker', 'kid', 'goat', 'granny', 'cook', 'cat'])) for (const n of [0, 1]) this.folk(k, n); for (let n = 0; n < 6; n++) QWater.foam(0, 0, 9, n, SFQ_AIR.water);
+    // what comes later: the inside of the hotel, a hold on a plank, the car with its riders, and at sea
+    const H = SFQ.hotel, put = (st, x, y) => st.h.forEach((h, i) => Object.assign(h, { x: x + i * 80 - 40, y })), car = (x, o) => st => { Object.assign(st, { part: 4, quake: 40, fall: 4, down: 9, blanket: 1, sat: ['lady', 'kid', 'cat', 'cook', 'granny', 'cop', 'baker', 'goat'] }, o); Object.assign(st.car, { x, y: sfqHill2(x), go: 9, a: 0 }); put(st, x, sfqHill2(x) - 80); };
+    W9.later(this, [
+      ...[1, 3, 5].map(f => [H.x + H.w / 2, SFQ.y - f * H.h, 1, st => { Object.assign(st, { part: 1, quake: 14, face: 0 }); put(st, H.x + H.w / 2, SFQ.y - f * H.h); }, [0.1, 0.4]]),
+      [SFQ.gap[0] + 60, SFQ.y - 60, 1, st => { Object.assign(st, { part: 1, quake: 14 }); st.planks.forEach(q => { q.hold = 0; }); put(st, SFQ.gap[0] - 40, SFQ.y); }],
+      [7600, sfqHill2(7600) - 120, 1, car(7600, {}), [0.1, 0.5]], [SFQ.end - 200, sfqHill2(SFQ.end - 200) - 120, 0.85, car(SFQ.end - 200, {})], [SFQ.end + 560, SFQ.sea - 160, 0.85, car(SFQ.end + 560, { end: 2, sail: 1 })],
+    ]);
+  },
   big(k) {
     const A = SFQPart, B = { In: [660, 720, 1.25, c => { c.translate(30, 690); A.inside(c); A.floorsArt(c); }], Fr: [660, 720, 1.25, c => { c.translate(30, 690); A.front(c); }], Roof: [660, 170, 1.25, c => { c.translate(30, 130); A.roofArt(c); }], Side: [40, 700, 1.25, c => { c.translate(20, 690); A.bricks(c, -4, -SFQ.hotel.h * 6, 12, SFQ.hotel.h * 6, '#8f5444', 5, 7); W9.slab(c, -8, -672, 6, 672, '#e6d8bc', 2); }], Tower: [900, 740, 1.1, c => { c.translate(450, 730); A.ferryHouse(c); }], Ferry: [800, 510, 1.2, c => { c.translate(370, 365); A.ferry(c); }], Wharf: [264, 334, 1.2, c => { c.translate(4, 4); A.wharf(c); }], Town: [1240, 716, 0.9, c => A.town(c)], Flat: [414, 610, 1.1, c => A.block(c, 414, 3, true)], Cliff: [414, 610, 1.1, c => A.cliff(c, 414, 610)], Block0: [902, 624, 1.1, c => { c.translate(0, 14); A.block(c, 902, 0); }], Block1: [902, 624, 1.1, c => { c.translate(0, 14); A.block(c, 902, 1); }], Block2: [902, 624, 1.1, c => { c.translate(0, 14); A.block(c, 902, 2); }] }[k];
     return GAMES.pic('sfqB' + k, B[0], B[1], B[2], W9.pen(B[3]));
