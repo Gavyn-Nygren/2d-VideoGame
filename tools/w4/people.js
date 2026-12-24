@@ -62,7 +62,10 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
   const mash = (dt, some) => { const o = {}; for (const k of ['left', 'right', 'jump', 'down', 'act']) { M.hold[k] = (M.hold[k] || -between(0, 1.5)) - Math.sign(M.hold[k] || -1) * dt; if (Math.abs(M.hold[k]) < dt * 1.01) M.hold[k] = M.hold[k] > 0 ? -between(0.05, some) : between(0.05, rnd() < 0.2 ? 2.5 : 0.7); o[k] = M.hold[k] > 0; } return o; };
   const think = dt => {
     const p = me(), o = cpu(), info = Object.assign(cpuInfo(p), { skill: K.sk }); let w = {}; if (!NOBRAIN) { w = brain.think(own, p, o, dt, info) || {}; CPU.bubbles[who] = null; }
-    const v = {}; for (const k in CODE) v[k] = w[k] === 'tap' ? !(M.tapped && M.tapped[k]) : !!w[k]; M.tapped = v; Q.push([G.time, v]); while (Q.length > 1 && Q[1][0] <= G.time - K.lag) Q.shift(); return Object.assign({}, Q[0][1]);
+    const v = {}; for (const k in CODE) v[k] = w[k] === 'tap' ? !(M.tapped && M.tapped[k]) : !!w[k]; M.tapped = v; if (!NOBRAIN) CPU.last[who] = v; // (its brain asks which keys were down)
+    // only the hits come late: with every key late it missed each take-off by a step, walked to and fro in front of it and
+    // hardly ever got up a hill
+    Q.push([G.time, v.act]); while (Q.length > 1 && Q[1][0] <= G.time - K.lag) Q.shift(); return Object.assign({}, v, { act: Q[0][1] });
   };
   const person = dt => {
     const p = me(), o = cpu(), live = G.match && G.match.phase === 'live', st = G.mst;
@@ -84,7 +87,7 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
   };
 
   // ----- the watchers
-  const W0 = { still: 0, from: null, push: 0, px: 0, pushD: 0, flips: [], dir: 0, dead: [0, 0], wall: [0, 0], phase: '', pt: 0, out: [0, 0] }, count = { live: 0, moved: 0, acts: 0, was: false };
+  const W0 = { still: 0, from: null, push: 0, px: 0, pushD: 0, flips: [], dir: 0, dead: [0, 0], wall: [0, 0], phase: '', pt: 0, out: [0, 0] }, count = { live: 0, moved: 0, mine: 0, acts: 0, was: false };
   const solidAt = (x, y) => { const g = G.level.grid, c = g[Math.floor(y / T)]; return !!c && (c[Math.floor(x / T)] === '%' || c[Math.floor(x / T)] === '#'); };
   const RULES = {
     // on top alone you must be scoring; the melt throws you back within a moment
@@ -104,7 +107,7 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
       W0.out[k] = q.alive && (q.x < -40 || q.x > L.w * T + 20 || q.y > L.h * T + 60 || q.y < -500) ? W0.out[k] + dt : 0; if (W0.out[k] > 0.6) { W0.out[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is outside the map`, `${q.x | 0},${q.y | 0}`); }
       W0.wall[k] = q.alive && solidAt(q.x + q.w / 2, q.y + q.h / 2) ? W0.wall[k] + dt : 0; if (W0.wall[k] > 0.4) { W0.wall[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is inside a wall`, `${q.x | 0},${q.y | 0}`); }
       W0.dead[k] = m.phase === 'live' && !q.alive ? W0.dead[k] + dt : 0; if (W0.dead[k] > 5) { W0.dead[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is gone for 5 s of play`); } }
-    if (m.phase !== 'live') return; const I = p.input, d = I.left ? -1 : I.right ? 1 : 0, busy = p.stun > 0 || !p.alive || st.pl && st.pl[p.id] && st.pl[p.id].frozen, gone = M.gone > 0; count.live += dt; count.moved += Math.abs(p.vx) * dt; if (I.act && !count.was) count.acts++; count.was = I.act;
+    if (m.phase !== 'live') return; const I = p.input, d = I.left ? -1 : I.right ? 1 : 0, busy = p.stun > 0 || !p.alive || st.pl && st.pl[p.id] && st.pl[p.id].frozen, gone = M.gone > 0; count.live += dt; count.moved += Math.abs(p.vx) * dt; const h = me(); count.mine += Math.abs(h.vx) * dt; if (I.act && !count.was) count.acts++; count.was = I.act;
     if (d && d === W0.pushD && !busy && Math.abs(p.x - W0.px) < 3) { W0.push += dt; if (W0.push > 1.6) { W0.push = -20; const o = me(); bug('the computer pushes against something for 1.6 s', `at ${p.x | 0},${p.y | 0} ${d > 0 ? 'right' : 'left'}, the person at ${o.x | 0},${o.y | 0}` + film()); } } else { W0.push = Math.min(0, W0.push); if (!d || d !== W0.pushD || Math.abs(p.x - W0.px) >= 3) { W0.px = p.x; W0.pushD = d; } }
     // (what one sees of trembling: its face turns left and right)
     W0.film = (W0.film || []).slice(-90); if (window.__film) { const B = CPU.st[p.id], q = B.run || B.spot, w = B.nav && B.nav.cur, on = ['bucketGo', 'rollGo', 'toy', 'fin', 'airNav'].filter(k => B[k]).join(' '), t = (w ? `{${w.kind} ${w.from} to ${w.to} ${B.nav.status}} ` : B.nav ? `{${B.nav.status}} ` : '') + (on && on + ' ') + (q ? `[${q.kind || 'spot'} ${q.phase || ''} x ${Math.round(q.x0 || q.cx)}${q.x1 ? ' to ' + Math.round(q.x1) : ''} feet ${q.feet} worth ${(q.rate || q.sc || 0).toFixed(1)}]` : '[no plan]'); if (t !== W0.plan) W0.film.push(W0.plan = t); } W0.film.push(`${G.time.toFixed(2)}:${(p.x).toFixed(0)}/${Math.round(p.vx)}${I.left ? 'L' : ''}${I.right ? 'R' : ''}${I.act ? 'a' : ''}${I.jump ? 'j' : ''}${I.down ? 'd' : ''}${p.grounded ? '' : '^'}${p.face < 0 ? '<' : '>'}`);
@@ -151,7 +154,7 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
     } catch (e) { errs.push('run: ' + String(e.message || e).slice(0, 300)); }
     const bugs = await page.evaluate(() => window.__people ? __people.bugs : []).catch(() => []); await ctx.close().catch(() => {});
     const ok = !errs.length && !bugs.length, c = r.count || {}; all.push({ code, kind, seed, ok }); const reasons = (r.rounds || []).map(h => `${h.winner < 0 ? '=' : 'PB'[h.winner]}${h.secs | 0}`).join(' ');
-    console.log(`${ok ? 'ok ' : 'BUG'} ${code} ${kind.padEnd(6)} s${seed} ${w ? 'Bo ' : 'Pip'} against ${sk.padEnd(6)} | ${(r.mode === 'result' || r.mode === 'clear') ? (r.wins || []).join('-') : r.mode} in ${Math.round(r.t || 0)} s | rounds ${reasons} | computer ${Math.round((c.moved || 0) / (c.live || 1))} px/s, ${((c.acts || 0) / (c.live || 1) * 60).toFixed(0)} presses/min | load ${(load / 1000).toFixed(1)} s, all ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    console.log(`${ok ? 'ok ' : 'BUG'} ${code} ${kind.padEnd(6)} s${seed} ${w ? 'Bo ' : 'Pip'} against ${sk.padEnd(6)} | ${(r.mode === 'result' || r.mode === 'clear') ? (r.wins || []).join('-') : r.mode} in ${Math.round(r.t || 0)} s | rounds ${reasons} | person ${Math.round((c.mine || 0) / (c.live || 1))} px/s, computer ${Math.round((c.moved || 0) / (c.live || 1))} px/s, ${((c.acts || 0) / (c.live || 1) * 60).toFixed(0)} presses/min | load ${(load / 1000).toFixed(1)} s, all ${((Date.now() - t0) / 1000).toFixed(0)} s`);
     if (!flag('quiet')) { for (const b of bugs) console.log(`      ${b.t} s, round ${b.round}: ${b.what}${b.more ? ' (' + b.more + ')' : ''}`); } for (const e of [...new Set(errs)].slice(0, 6)) console.log('      ' + e.replace(/\n/g, ' '));
   };
   const jobs = codes.flatMap(c => kinds.flatMap(k => seeds.map(s => [c, k, s]))), work = async () => { while (jobs.length) await run(...jobs.shift()); }; await Promise.all(Array.from({ length: +opt('jobs', 3) }, work)); await browser.close(); srv.close();
