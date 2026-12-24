@@ -7,7 +7,7 @@
    their own way. Action on the ground = charge (a snow plough, and it knocks the other one over), in the air = stomp (coins fly
    up all round, most of them the way you hold). First to fill the tank wins the round, or the fuller tank at the bell.
    Every round is another machine: the Lucky Shelf, the Rocking Ship (ring the bell and the whole machine tips your way), Coin City
-   (towers of coins to knock down), the Prize Grotto (big golden balls) and Jackpot Mountain (it erupts).
+   (towers of coins to knock down), the Prize Shop (big golden balls) and Jackpot Mountain (it erupts).
    Coins are real bodies: circles that push each other by their positions (coinWorld). Heroes are circles in the same world.
    Everything is prefixed coin / COIN. Rule randomness only from MODES.coin.rand. */
 const COIN = {
@@ -22,7 +22,7 @@ const COIN_ROUNDS = {
   palace: { name: 'The Lucky Shelf', hint: 'Shove coins over your own edge!', P: {} },
   ship: { name: 'The Rocking Ship', hint: 'Ring the bell: the ship tips your way!', P: { bell: true, target: 120, sway: 0.035 } },
   city: { name: 'Coin City', hint: 'Knock the towers down towards your edge!', P: { towers: true, target: 110, start: 120, rate: 2.6 } },
-  toys: { name: 'The Prize Grotto', hint: 'A golden ball is worth eight coins!', P: { prizeAt: 0.6, prizeEvery: 2.8, prizeMax: 4, target: 110, start: 120, rate: 3 } },
+  toys: { name: 'The Prize Shop', hint: 'A golden ball is worth eight coins!', P: { prizeAt: 0.6, prizeEvery: 2.8, prizeMax: 4, target: 110, start: 120, rate: 3 } },
   mountain: { name: 'Jackpot Mountain', hint: 'It erupts! Get everything you can!', P: { rate: 9, erupt: 7, target: 170, start: 170, max: 340, period: 3.7, prizeEvery: 11 } },
   sudden: { place: 'mountain', name: 'The Giant Coin', hint: 'Roll it over your own edge!', P: { giant: true, prizeAt: 0.1, prizeEvery: 999, prizeR: 33, target: 999, start: 50, rate: 1, max: 120 } },
 };

@@ -160,7 +160,7 @@ function plkOutlet(st) {
   return out;
 }
 function plkLamps(st, b, dt) {
-  const H = st.hall, T = st.t - st.partT, R = T > 50 ? 48 : T > 28 ? 36 : 0; H.dry += dt; for (const q of st.M.lamps) { if (R && !q.on) q.r = R; // (a long wait: the last lamps swell)
+  const H = st.hall, T = st.t - st.partT, R = T > 28 ? 34 : 0; H.dry += dt; for (const q of st.M.lamps) { if (R && !q.on) q.r = R; // (a long wait: the last lamps swell)
     if (Math.abs(q.y - b.y) > 70 || (q.on && (b.y < q.y || b.aim && b.vy < 0))) continue; const v = plkHitCircle(b, q.x, q.y, q.r, 0.55); if (!v) continue; q.t = 1; if (!q.on) { q.on = 1; q.r = 25; H.lit++; H.dry = 0; st.n.lamps++; plkTix(st, 5, q.x, q.y + 34); plkFx('lamp', q); if (H.lit % 3 === 0 && H.lit < 9) { H.rain = 7; H.rainT = 0.2; plkFx('rain', {}); } if (H.lit === 9) { H.open = 0.01; plkTix(st, 100, 480, 2980, true); plkFx('crown', {}); } } else if (v > 60) plkFx('peg', { q: { x: q.x, y: q.y, col: q.i }, v }); }
   if (b.y > 3862) { if (H.open) return; st.n.misses++; b.state = 'pipe'; b.t = 0.95; b.to = plkOutlet(st); plkFx('pipein', b); }
 }
