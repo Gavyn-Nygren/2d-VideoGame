@@ -17,7 +17,7 @@ const SPWALK = {
   wing: { x: 2130, y: 545, n: 14, seg: 64, secs: 4.4 },
   sats: [{ x: 3250, y: 500, a: 0.4, w: 0.62, kind: 0 }, { x: 3585, y: 570, a: 0.3, w: -0.55, kind: 2 }, { x: 3915, y: 480, a: 0.5, w: 0.3, kind: 1 }], arm: 118,
   tug: { x1: 4790, y1: 470, secs: 5.4 },
-  plates: [[5040, 430], [5400, 520], [5730, 430], [6060, 530]], hail: { per: 7.2, warn: 3.6, on: 4.7 }, dir: [-0.8, 0.6],
+  plates: [[5040, 430], [5400, 520], [5730, 430], [6060, 530]], hail: { per: 8.6, warn: 4.8, on: 5.9 }, dir: [-0.8, 0.6],
   gun: { x: 6330, y: 610 },
   comet: { x0: 6560, x1: 15300, v: 450, r: 62 }, path: x => 540 + Math.sin((x - 6560) / 760) * 70 * clamp((x - 6560) / 900, 0, 1),
   ring: { x: 16060, y: 520, r: 83 },
@@ -85,7 +85,7 @@ MODES.spacewalk = {
     g(4905, 520); SPWALK.plates.forEach(([x, y], i) => { g(x - 83, y + 6, { shade: i + 1, a: 4.069 }); g(x - 29, y + 78, { shade: i + 1, a: 4.069 }); const nx = SPWALK.plates[i + 1]; if (nx) g((x - 29 + nx[0] - 83) / 2, (y + 78 + nx[1] + 6) / 2, { rock: i }); });
     const a5 = g(6165, 532, { sock: true }), b5 = g(6322, 510, { sock: true, shade: 5 });
     // 6 home: a net to land in, the ring
-    for (let i = 0; i < 6; i++) g(15560 + (i % 3) * 82, 455 + Math.floor(i / 3) * 110 + (i % 3) * 14, { net: true }); g(15838, 506); const a6 = g(0, 0, { host: 'ring', at: Math.PI, sock: true, live: true }), b6 = g(0, 0, { host: 'ring', at: 0, sock: true }); st.ring = { a: 0.5, w: 0.35 };
+    for (let i = 0; i < 6; i++) g(15560 + (i >> 1) * 82, 455 + (i % 2) * 110 + (i >> 1) * 14, { net: true }); g(15838, 506); const a6 = g(0, 0, { host: 'ring', at: Math.PI, sock: true, live: true }), b6 = g(0, 0, { host: 'ring', at: 0, sock: true }); st.ring = { a: 0.5, w: 0.35 };
     const C = (a, b, need, name, fire, ck) => { const q = { a, b, need, name, fire, ck, t: 0, done: false }; st.circ.push(q); return q; };
     C(a1, b1, 0.9, 'dusk', () => { st.lit.dusk = 0.01; st.crane.on = true; st.sunTo = 0.06; a2.live = true; });
     C(a2, b2, 0.9, 'hub', () => { st.lit.hub = 0.01; st.wing.on = true; st.sunTo = 0.2; });
@@ -116,13 +116,40 @@ MODES.spacewalk = {
     const R = Brush.rng(9); [[520, 300, 'glove'], [1150, 560, 'tool'], [2350, 360, 'mug'], [3400, 360, 'book'], [4350, 520, 'tool'], [15820, 330, 'mug']].forEach(([x, y, k], i) => P('back', x, y, [-26, -26, 26, 26], k, null, { live: true, paint: (c, t) => { c.translate(Math.sin(t * 0.3 + i) * 16, Math.cos(t * 0.24 + i * 2) * 12); c.rotate(t * 0.25 + i); blitSprite(SPWALKu.sp(k, 52, 52, 26, 26, q => art[k](q)), 0, 0); } }));
     for (let i = 0; i < 46; i++) { const x = R(2700, 6300), y = R(120, 980), s = R(5, 20); if (Math.abs(y - 520) < 190) continue; P('back', x, y, [-s * 1.2, -s * 1.2, s * 1.2, s * 1.2], 'deb' + i % 9, null, { live: true, paint: (c, t) => { const sp = SPWALKu.sp('deb' + i % 9, 50, 50, 25, 25, q => (i % 9 < 6 ? SPACE.rock(q, 20, i % 9 + 30) : SPACE.cell(q, -18, -11, 36, 22, i % 9, false))); c.scale(s / 20, s / 20); c.rotate(t * (0.1 + i % 5 * 0.06) + i); blitSprite(sp, 0, 0); } }); }
   },
-  solidList(st) { return [{ x: 70, y: 560, w: 400, h: 124 }, { x: 1650, y: 624, w: 260, h: 118 }, ...st.sats.map(s => ({ s, r: 36 })), ...SPWALK.plates.map(([x, y]) => ({ plate: true, x, y })), { x: SPWALK.gun.x - 110, y: SPWALK.gun.y, w: 220, h: 100 }]; },
+  // (the shields stop stones, not people: they float past in front, or the tether would hold them on the wrong side)
+  solidList(st) { return [{ x: 70, y: 560, w: 400, h: 124 }, { x: 1650, y: 624, w: 260, h: 118 }, ...st.sats.map(s => ({ s, r: 36 })), { x: SPWALK.gun.x - 110, y: SPWALK.gun.y, w: 220, h: 100 }]; },
 
   // ---------- holding on
   grab(st, h, g, auto) { h.g = g; h.auto = !!auto; h.stun = 0; h.adrift = 0; if (!auto) { Sfx.play('swHold'); FX.sparks(g.x, g.y, 5, '#fff2c0', null, 0, 160); } },
   letGo(st, h, push = 150) { const g = h.g; if (!g) return; h.g = null; h.auto = false; h.last = g; h.cd = 0.35; h.vx = g.vx + h.inX * push; h.vy = g.vy + h.inY * push; Sfx.play('swGo'); },
   free: h => !h.g,
   near(st, h) { let b = null, bd = SPWALK.reach; for (const g of st.grips) { if (g.off || g === h.last && h.cd > 0 || g === st.H[1 - h.id].g) continue; const d = SPWALKu.d(h, g); if (d < bd) { bd = d; b = g; } } return b; },
+
+  // ---------- the way on (the rings on the handles show it, and the computer partner follows it)
+  // past the socket the power has to go through next, or on the far arm of its satellite, where the tether never reaches
+  // the live one: come back first
+  past(c, g) { if (!c) return false; const L = SPWALK.TL - 7, d = SPWALKu.d; if (!this.same(g, c.b)) return g.n > c.b.n && !(c.b.s && g.s === c.b.s); return !!(c.b.s && c.a.s) && d(g, c.a.s) > L + d(c.a, c.a.s); },
+  // who is further on: the one with the smaller number goes next
+  rank(st, g) { const c = st.circ.find(q => !q.done); return this.past(c, g) ? -1 : (c && this.same(g, c.b) ? 1e6 : c && c.a.live && this.same(g, c.a) ? 1e5 : 0) + g.n; },
+  // the best handle for somebody whose friend holds `g`: the furthest one along the way that the tether reaches
+  next(st, g) {
+    const c = st.circ.find(q => !q.done), L = SPWALK.TL - 7, d = SPWALKu.d, top = c ? c.b.n + (c.b.s ? 1 : 0) : 1e9, wait = st.hail > 1.5; let b = null;
+    for (const q of st.grips) { const mate = q.host && q.host === g.host && (g.host === 'crane' || (g.s && g.s === q.s)); if (q.off || q === g || (q.n <= g.n && !mate) || q.n > top || this.past(c, q) || d(q, g) > L) continue; if (q.x > 4900 && q.x < 6400 && !q.shade && wait && st.circ[2].done && !st.circ[4].done) continue; if (!b || q.n > b.n) b = q; }
+    if (c && this.same(g, c.b)) { b = null; for (const w of st.grips) if (this.same(w, c.a) && d(w, g) < L + 6 && (!b || d(w, g) < d(b, g))) b = w; }
+    return b;
+  },
+  // both hold on: whose turn is it to let go? The one further back; if there is nothing for them, the one in front
+  turn(st) {
+    const [a, b] = st.H.map(h => h.g), c = st.circ.find(q => !q.done); if (!a || !b || c && this.closed(c, a, b)) return -1; const lo = this.rank(st, a) < this.rank(st, b) ? 0 : 1;
+    for (const i of [lo, 1 - lo]) { const own = st.H[i].g, t = this.next(st, st.H[1 - i].g); if (t && t !== own && this.rank(st, t) > this.rank(st, own)) return i; } return lo;
+  },
+  // a ring on the handle that somebody could go to now
+  guide(st, dt) {
+    const who = this.turn(st); for (const h of st.H) { const o = st.H[1 - h.id], m = h.mark || (h.mark = { g: null, k: 0 }), rides = h.g && o.g && h.g.host && h.g.host === o.g.host && (st.crane.dir || h.g.host === 'crane' && st.crane.u < 1 || h.g.host === 'wing' && st.wing.u < 1 || st.tug && st.tug.t < 1); let t = null; if (st.phase === 'walk' && !st.tow && o.g && !rides && (!h.g || who === h.id)) t = this.next(st, o.g); if (t === h.g) t = null; if (t !== m.g) { m.k = Math.max(0, m.k - dt * 5); if (m.k <= 0) m.g = t; } else m.k = t ? Math.min(1, m.k + dt * (h.g ? 1.2 : 4)) : 0; }
+  },
+  rings(st) {
+    for (const h of st.H) { const m = h.mark; if (!m || !m.g || m.k <= 0 || m.g.sock || !Cam.see(m.g.x, m.g.y, 60)) continue; const t = G.clock, r = 23 + Math.sin(t * 4) * 2, g = Quill.raw(ctx), col = h.id ? '#f0a860' : '#a9d8e6'; for (let i = 0; i < 3; i++) { const q = [], a = i * 2.094 - t * 0.8; for (let k = 0; k <= 6; k++) q.push(m.g.x + Math.cos(a + k * 0.21) * r, m.g.y + Math.sin(a + k * 0.21) * r); ctx.globalAlpha = 0.75 * m.k; Quill.line(g, q, 4.4, SPACE.INK, { a: 0.3, b: 0.3, wob: 0.1 }); ctx.globalAlpha = m.k; Quill.line(g, q, 2.4, col, { a: 0.3, b: 0.3, wob: 0.1 }); } ctx.globalAlpha = 1; Lumen.lamp(m.g.x, m.g.y, 60, col, 0.3 * m.k); }
+  },
 
   // where the handles are now (on the crane, the wing, the satellites, the ring)
   hosts(st, dt) {
@@ -206,7 +233,7 @@ MODES.spacewalk = {
       const o = H[1 - h.id], p = G.players[h.id]; h.cd -= dt; h.stun -= dt; h.jt -= dt; h.jet = 0;
       if (h.g) { h.fuel = Math.min(1, h.fuel + dt * 2.4); h.vx = h.g.vx; h.vy = h.g.vy; h.va = 0; if (h.auto) { if (p.input.act && h.press) h.auto = false; } else if (!p.input.act) this.letGo(st, h); if (h.g) continue; }
       // floating: the friend who holds on swings you, your jets help
-      const k = h.stun > 0 ? 0 : 1; if (o.g) { h.fuel = Math.min(1, h.fuel + dt * 0.7); h.vx += o.inX * 620 * dt; h.vy += o.inY * 620 * dt; }
+      const k = h.stun > 0 ? 0 : 1; if (o.g) { const u = (a, b) => (a * b < 0 ? 0.3 : 1) * 620 * dt; h.fuel = Math.min(1, h.fuel + dt * 0.7); h.vx += o.inX * u(o.inX, h.inX); h.vy += o.inY * u(o.inY, h.inY); } // (whoever flies has the last word on where to)
       if (k && (h.inX || h.inY) && h.fuel > 0) { h.fuel = Math.max(0, h.fuel - dt / 1.5); h.vx += h.inX * 440 * dt; h.vy += h.inY * 440 * dt; h.jet = 1; if (h.jt <= 0) { h.jt = 0.09; Sfx.play('swJet'); fxAdd({ kind: 'soft', x: h.x - h.inX * 14, y: h.y - h.inY * 14, vx: h.vx - h.inX * 170, vy: h.vy - h.inY * 170, life: 0.34, size: 4, grow: 9, col: 'rgba(214,238,255,0.6)', grav: 0 }); } }
       const pushed = h.inX || h.inY || (o.g && (o.inX || o.inY)), drag = Math.exp(-dt * (o.g ? (pushed ? 0.5 : 1.1) : 0.9)); h.vx *= drag; h.vy *= drag; const v = Math.hypot(h.vx, h.vy), M = 380; if (v > M) { h.vx *= M / v; h.vy *= M / v; } h.x += h.vx * dt; h.y += h.vy * dt;
       h.va *= Math.exp(-dt * 1.5); h.a += h.va * dt; if (h.stun <= 0) h.a += (clamp(h.vx / 420, -0.7, 0.7) - Math.atan2(Math.sin(h.a), Math.cos(h.a))) * Math.min(1, dt * 2.6);
@@ -226,7 +253,6 @@ MODES.spacewalk = {
     const hit = (nx, ny, e) => { h.x += nx * e; h.y += ny * e; const v = h.vx * nx + h.vy * ny; if (v < 0) { h.vx -= nx * v * 1.55; h.vy -= ny * v * 1.55; if (v < -90) { Sfx.play('bump'); h.va += (Math.random() - 0.5) * 5; } } };
     for (const s of st.solids) {
       if (s.s) { const dx = h.x - s.s.x, dy = h.y - s.s.y, d = Math.hypot(dx, dy) || 1; if (d < s.r + 13) hit(dx / d, dy / d, s.r + 13 - d); }
-      else if (s.plate) { const dx = h.x - s.x, dy = h.y - s.y, al = dx * 0.8 - dy * 0.6, ac = dx * 0.6 + dy * 0.8; if (Math.abs(ac) < 100 && Math.abs(al) < 34) { const k = Math.sign(al) || 1; hit(0.8 * k, -0.6 * k, 34 - Math.abs(al)); } }
       else { const qx = clamp(h.x, s.x, s.x + s.w), qy = clamp(h.y, s.y, s.y + s.h), dx = h.x - qx, dy = h.y - qy, d = Math.hypot(dx, dy); if (d < 13) { if (d > 0.01) hit(dx / d, dy / d, 13 - d); else hit(0, -1, 13 + h.y - s.y); } }
     }
   },
@@ -238,7 +264,7 @@ MODES.spacewalk = {
     for (const h of H) { const p = ps[h.id], i = p.input; h.press = p.pendingAct || (i.act && !h.was); h.was = i.act; h.inX = (i.right ? 1 : 0) - (i.left ? 1 : 0); h.inY = (i.down ? 1 : 0) - (i.jump ? 1 : 0); if (h.inX && h.inY) { h.inX *= 0.707; h.inY *= 0.707; } p.pendingAct = p.pendingJump = false; p.jumpBuf = 0; }
     this.machines(st, dt); this.hosts(st, dt);
     if (st.tow) this.towStep(st, dt); else if (st.phase === 'comet') this.cometStep(st, dt); else { this.walkStep(st, dt); if (st.phase === 'shoot') this.shootStep(st, dt); }
-    this.circuits(st, dt); this.hailStep(st, dt); if (st.gone) { st.gone.t += dt; st.gone.x += 420 * dt; st.gone.y -= (60 + st.gone.t * 130) * dt; if (st.gone.t > 6) st.gone = null; }
+    this.guide(st, dt); this.circuits(st, dt); this.hailStep(st, dt); if (st.gone) { st.gone.t += dt; st.gone.x += 420 * dt; st.gone.y -= (60 + st.gone.t * 130) * dt; if (st.gone.t > 6) st.gone = null; }
     for (const k in st.lit) st.lit[k] = Math.min(1, st.lit[k] + dt * 0.8); SPACE.sun = approach(SPACE.sun, st.sunTo, dt * (st.phase === 'dawn' ? 0.22 : 0.05)); if (Math.abs((st.dayAt || 0) - SPACE.sun) > 0.02) { st.dayAt = SPACE.sun; Lumen.look({ day: 0.8 + 0.24 * SPACE.sun, dayCol: Brush.mix('#dfe9ff', '#fff2e0', SPACE.sun), vignette: 0.4 - 0.12 * SPACE.sun }); }
     st.rope.sw *= Math.exp(-dt * 5);
     // where the game thinks they are
@@ -275,7 +301,7 @@ MODES.spacewalk = {
     if (Cam.see(SPWALK.ring.x, SPWALK.ring.y, 160)) { const r = SPWALK.ring, k = st.lit.dawn || 0, on = k > 0 ? 1 : 0; for (const o of Quill.scouting ? [0, 1] : [on]) put(sp('dock' + o, 200, 200, 100, 100, c => SPWALKart.dock(c, o)), r.x, r.y, st.ring.a); if (k) Lumen.lamp(r.x, r.y, 380, '#ffd98a', 0.42 * k); }
     // handles
     const next = st.circ.find(c => !c.done); for (const g of st.grips) { if (g.off || g.net || !Cam.see(g.x, g.y, 40)) continue; if (g.sock) { put(sp('sock' + (g.live ? 1 : 0), 42, 42, 21, 21, c => SPACE.socket(c, g.live)), g.x, g.y, g.a); Lumen.lamp(g.x, g.y, 70, g.live ? '#9fdcc8' : '#e08a4a', g.live ? 0.5 : 0.28 + 0.2 * Math.sin(t * 5)); if (next && (this.same(g, next.a) || this.same(g, next.b))) { ctx.strokeStyle = g.live ? '#bfe9d6' : '#f0b070'; ctx.lineWidth = 2.2; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(t * 4); const r = 25 + Math.sin(t * 4) * 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(g.x, g.y, r, t * 0.7 + i * 1.5708, t * 0.7 + i * 1.5708 + 1.05); ctx.stroke(); } ctx.globalAlpha = 1; } } else put(sp('grip', 40, 26, 20, 11, c => SPACE.grip(c)), g.x, g.y, g.a); }
-    Pickups.draw(); this.cometDraw(st); this.meteors(st); this.tether(st); for (const h of st.H) this.hero(st, h);
+    this.rings(st); Pickups.draw(); this.cometDraw(st); this.meteors(st); this.tether(st); for (const h of st.H) this.hero(st, h);
     if (st.phase === 'dawn') for (let i = 0; i < 6; i++) { const a = t * 0.5 + i * 1.047, k = clamp(st.end * 0.8 - i * 0.15, 0, 1), r = 900 - 580 * k * (2 - k); ctx.save(); ctx.translate(SPWALK.ring.x + Math.cos(a) * r, SPWALK.ring.y + Math.sin(a) * r * 0.98); ctx.rotate(Math.sin(t * 4 + i) * 0.25); SPACE.bleep(ctx, t + i); ctx.restore(); }
     if (st.tow) { const h = st.H; ctx.save(); ctx.translate((h[0].x + h[1].x) / 2 + 34, Math.min(h[0].y, h[1].y) - 54); SPACE.bleep(ctx, t); ctx.restore(); }
   },

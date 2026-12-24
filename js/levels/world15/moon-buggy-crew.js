@@ -42,12 +42,12 @@ function mbugCourse() {
   arc(6, 180, -130, 560, -120, 90); lip(330, 84); gap(250, 26); go(420, 20); flag(0);
   // ---------- 2. the Crater Sea: jumps, stones, the first hook, falling stars
   part('The Crater Sea', 'Low gravity. Big jumps.', -120); go(160); arc(6, 60, -90, 470, 130, 0); go(500, 230); go(170); arc(7, 420, -210, 1130, -300, 130); lip(620, 250); gap(410, 40); go(420, 30); moon(140, 0); go(260); rock(80); rock(230, 31); arc(4, 60, -150, 330, -150, 20); go(560, -20); bump(420, 52);
-  arc(4, -260, -110, -20, -150); flag(-60); go(140); mark('canA'); hook(415, -200); arc(6, 170, -60, 700, -80, -50); gap(880, 0); go(330, 20); moon(60, -150, 'post'); go(120); mark('met0'); go(420); arc(3, 0, -140, 190, -140, 20); bump(380, 60); go(300); arc(3, -60, -140, 160, -140, 20); bump(420, -60); go(240); mark('met1');
-  flag(-30); hook(400, -200); hook(930, -226); arc(5, 190, -50, 590, -60, -50); arc(5, 740, -80, 1130, -70, -40); mark('canB'); gap(1310, 20); go(430); rock(-60, 30);
+  arc(4, -260, -110, -20, -150); flag(-60); go(140); mark('canA'); hook(415, -200); arc(6, 170, -60, 700, -80, -50); gap(880, 0); go(330, 20); moon(60, -150, 'post'); go(120); mark('met0'); go(420); arc(3, 0, -140, 190, -140, 20); bump(380, 60); go(300); arc(3, -60, -140, 160, -140, 20); bump(420, -60); mark('met1'); go(240);
+  flag(-250); hook(400, -200); hook(930, -226); arc(5, 190, -50, 590, -60, -50); arc(5, 740, -80, 1130, -70, -40); mark('canB'); gap(1310, 20); go(430); rock(-60, 30);
   // ---------- 3. the caves
-  go(300); mark('mouth'); part('The Crystal Caves', 'Pull the plug!', -420); flag(-330); go(260); const cave0 = x; arc(8, 160, 40, 900, 590, 0); go(1280, 770); arc(4, -120, -110, 150, -110, 20); go(330); flag(-150);
+  go(300); mark('mouth'); part('The Crystal Caves', 'Pull the plug!', -420); flag(-330); go(260); const cave0 = x; arc(8, 160, 40, 900, 590, 0); go(1280, 770); arc(4, -120, -110, 150, -110, 20); go(330); flag(-250);
   // glowing caps over a pit of crystals
-  mark('mush'); for (const d of [330, 810, 1290]) C.mush.push({ x: x + d, y: y + 26, r: 74 }); arc(4, 40, -110, 290, -90, 70); arc(5, 410, -120, 730, -120, 130); arc(5, 890, -120, 1210, -120, 130); gap(1640, 0); go(300); moon(-90, 0); go(260);
+  mark('mush'); for (const d of [420, 890, 1340]) C.mush.push({ x: x + d, y: y + 26, r: 92 }); C.mush.forEach((m, i, L) => { m.to = i < L.length - 1 ? L[i + 1].x : x + 1770; }); arc(4, 70, -120, 360, -90, 70); arc(5, 500, -120, 810, -120, 130); arc(5, 970, -120, 1270, -120, 130); gap(1640, 0); go(300); moon(-90, 0); go(260);
   // the lake, under the cable
   flag(-160); mark('lake'); const L0 = x, LY = y; C.zip = { x0: x - 40, x1: x + 1980, y0: y - 236, y1: y - 206 }; C.teeth = [[x + 560, 1], [x + 980, -1], [x + 1390, 1], [x + 1700, -1]]; arc(4, 150, -20, 420, -10, 0); arc(3, 520, 8, 620, 8, 0); arc(4, 880, -130, 1090, -130, 24); arc(3, 1340, 14, 1450, 14, 0); arc(3, 1640, -126, 1770, -126, 10); gap(1960, 0); mark('shore');
   go(420); flag(-200); C.walls.push({ x: x + 220, y }); arc(4, 20, -70, 180, -70); go(560); moon(-110, 0); arc(4, 150, -70, 330, -70); C.walls.push({ x: x + 420, y }); go(700, 30); mark('vent'); const gx = x + 190, gy = y; go(330);
@@ -59,7 +59,7 @@ function mbugCourse() {
   // ---------- 5. the dust sea, on somebody's back
   const px = x, py = y; C.sea = { x0: px, x1: px + 3900, y: py + MBUG.SEA }; for (let i = 0; i < 6; i++) arc(4, 620 + i * 500, -120 - (i % 3) * 50, 900 + i * 500, -120 - (i % 3) * 50, 40); gap(3900, -30);
   // ---------- 6. the launch valley
-  mark('base'); part('Launch Valley', 'The rocket won’t wait', 60); go(420); flag(-60); go(200, 10); C.steam = [[x + 180, 0], [x + 520, 1.3]]; arc(3, 110, -170, 250, -170, 20); arc(3, 450, -190, 590, -190, 20); go(800); moon(-110, -150, 'post'); flag(-170); mark('crane'); hook(200, -205, { gx: x + 200, amp: 330, w: 1.05, crane: 1 }); arc(5, 180, -60, 760, -60, -40); gap(960, -20); go(400); flag(-100); mark('barrel');
+  mark('base'); part('Launch Valley', 'The rocket won’t wait', 60); go(420); flag(-60); go(200, 10); C.steam = [[x + 180, 0], [x + 520, 1.3]]; arc(3, 110, -170, 250, -170, 20); arc(3, 450, -190, 590, -190, 20); go(800); moon(-110, -150, 'post'); flag(-212); mark('crane'); hook(200, -205, { gx: x + 200, amp: 330, w: 1.05, crane: 1 }); arc(5, 180, -60, 760, -60, -40); gap(960, -20); go(400); flag(-100); mark('barrel');
   go(1150, -230); arc(4, -700, -180, -420, -220); arc(3, -260, -170, -90, -180); go(420); flag(-140); mark('ramp'); arc(6, 220, -100, 860, -330, -30); moon(120, 0); go(260); lip(860, 330); mark('lip'); C.rocket = { x: x + 560, y: y + 260 }; cliff(); start(x + 1500, y + 420, true); go(900);
   C.far = x; C.H = 3300;
 
@@ -128,7 +128,7 @@ MODES.buggy = {
   },
   course() { return this._C || (this._C = mbugCourse()); },
   setup(st) {
-    const C = this.course(); for (const f of C.flags) { f.on = false; f.t = 0; } // (the course is kept between plays, its flags start down)
+    const C = this.course(); for (const f of C.flags) { f.on = false; f.t = f.fell = 0; } // (the course is kept between plays, its flags start down)
     Object.assign(st, { C, T: 0, phase: 'run', land: this.land(C), b: this.fresh(C.at.pod.x - 60, C.at.pod.y - 40), k: null, crate: null, far: 0, ck: C.flags[0], wipe: 0, oops: 0, flips: 0, bites: 0, hits: 0, aboard: [], flying: [], part: -1, told: {}, near: { solid: [], rock: [] }, eaten: 0, tug: 0, stars: [], starT: 1.2, vent: 0, ride: null, blow: null, rocket: null, idle: 0 });
     st.k = this.arm(st.b); st.b.boot = 0.75; st.b.tank = 1;
     for (const [x, y] of C.cr) Pickups.add('mooncrystal', x, y, { only: 9 });
@@ -179,8 +179,8 @@ MODES.buggy = {
     }
     if (c.hop && (b.on || on || b.coy > 0) && b.hopT <= 0) { b.vx += si * M.HOP * 0.35; b.vy = Math.min(b.vy, 0) - M.HOP; b.hopT = 0.55; b.coy = 0; if (ev) ev.push(['hop']); }
     if (tie && c.dir) ax += c.dir * 270;
-    // caps throw it on to the next one; the vent carries it up
-    for (const m of st.mush) if (b.vy > 40 && Math.abs(b.x - m.x) < m.r + 34) { let hit = false; for (const s of [-1, 1]) { const wx = b.x + s * M.WX * co - M.WY * si, wy = b.y + s * M.WX * si + M.WY * co + M.R; if (Math.abs(wx - m.x) < m.r && wy > m.y - 6 && wy < m.y + 40) hit = true; } if (hit) { b.vy = -478; b.vx = clamp(b.vx, 268, 318) * (c.dir < 0 ? 0.6 : 1) + (m.x - b.x) * 0.35; b.w *= 0.2; ax = ay = al = 0; b.hopT = 0.4; if (ev) ev.push(['boing', m]); } }
+    // a cap throws it on to the next one, whichever way it was going (keys still steer in the air); the vent carries it up
+    for (const m of st.mush) if (b.vy > 40 && Math.abs(b.x - m.x) < m.r + 34) { let hit = false; for (const s of [-1, 1]) { const wx = b.x + s * M.WX * co - M.WY * si, wy = b.y + s * M.WX * si + M.WY * co + M.R; if (Math.abs(wx - m.x) < m.r && wy > m.y - 6 && wy < m.y + 40) hit = true; } if (hit) { const T = 956 / M.G; b.vy = -478; b.vx = (m.to - b.x) / T - c.dir * 45 * T; b.w *= 0.2; ax = ay = al = 0; b.hopT = b.coy = 0; if (ev) ev.push(['boing', m]); } }
     const V = st.C.gey; if (st.vent > 1 && Math.abs(b.x - V.x) < V.w / 2 + 40 && b.y > V.top - 40 && b.y < V.y + 10) { ay += clamp((-760 - b.vy) * 7, -4200, 0); ax += (V.x - b.x) * 9 - b.vx * 2.6; if (b.y < V.top + 60) { b.vx = Math.max(b.vx, 236); } }
     b.vx += ax * dt; b.vy += ay * dt; b.w += al * dt; b.w = clamp(b.w, -7, 7); { let v = Math.hypot(b.vx, b.vy); if (v > 1300) { b.vx *= 1300 / v; b.vy *= 1300 / v; v = 1300; } // (wedged between stones the springs must not shoot it across the moon)
       if (v > 600) { const q = 1 - (v - 600) / v * Math.min(1, dt * 2.6); b.vx *= q; b.vy *= q; } if (!on && !burning && !tie && Math.abs(b.vx) > M.VMAX) b.vx -= Math.sign(b.vx) * (Math.abs(b.vx) - M.VMAX) * Math.min(1, dt * 0.55); } b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; b.on = on;
@@ -190,13 +190,15 @@ MODES.buggy = {
     b.roof = roof && Math.cos(b.a) < 0.35 ? b.roof + dt : Math.max(0, b.roof - dt * 0.5); if (b.roof > 0.3) { b.roof = 0; b.vy = Math.min(b.vy, 0) - 250; b.w = -Math.sign(Math.sin(b.a) || 1) * 4.6; b.spun = -20; if (ev) ev.push(['right']); }
     if (tie) this.rope(b, tie, tie.L);
   },
+  // off a hook on the way up: the arm throws the buggy on
+  fling(b, x) { if (b.vx > 90 && b.x > x - 40 && b.vy < 160) { b.vx = clamp(b.vx * 1.15 + 60, 320, 570); b.vy = Math.min(b.vy * 1.06 - 24, -270); } else b.vy = Math.min(b.vy, b.vy * 1.06 - 24); },
   rope(b, A, L) {
     const P = this.pivot(b), dx = P.x - A.x, dy = P.y - A.y, d = Math.hypot(dx, dy); if (d <= L) return 0; const ux = dx / d, uy = dy / d, rx = P.x - b.x, ry = P.y - b.y, k = Math.min(d - L, 9); b.x -= ux * k; b.y -= uy * k;
     const vr = (b.vx - b.w * ry - A.vx) * ux + (b.vy + b.w * rx - A.vy) * uy; if (vr <= 0) return 0; const rn = rx * uy - ry * ux, j = vr / (1 + rn * rn / MBUG.I); b.vx -= ux * j; b.vy -= uy * j; b.w -= rn * j / MBUG.I * 0.4; return j;
   },
   // what the computer driver asks: where does this get me? plan: { dir, hop, burn, tilt } (secs from now, -1 never)
   sim(st, plan, secs, o = {}) {
-    const b = Object.assign({}, st.b, { wh: st.b.wh.map(w => ({ ...w })), ev: null }), dt = 1 / 60, C = st.C, x0 = b.x; let t = 0, dead = 0, hook = 0, roof = 0, air = 0; const tie = o.tie || null;
+    const b = Object.assign({}, st.b, { wh: st.b.wh.map(w => ({ ...w })), ev: null }), dt = 1 / 60, C = st.C, x0 = b.x; if (o.fling !== undefined) this.fling(b, o.fling); let t = 0, dead = 0, hook = 0, roof = 0, air = 0; const tie = o.tie || null;
     for (; t < secs; t += dt) {
       const c = { dir: tie && t < (o.free ?? 9) ? plan.dir : plan.tilt && !b.on && b.air > 0.2 ? plan.tilt : plan.dir, hop: plan.hop >= 0 && t >= plan.hop && t < plan.hop + dt * 1.5, burn: plan.burn >= 0 && t >= plan.burn && t < plan.burn + dt * 1.5, held: plan.hop >= 0 && t < plan.hop + 0.5 }; let q = null; if (tie && t < (o.free ?? 9)) { q = tie.fn(t); }
       this.body(st, b, c, dt, st.T + t, q); if (!b.on) air += dt; if (b.roof > 0.1) roof = 1; if (this.lost(st, b)) { dead = t + 0.001; break; }
@@ -223,13 +225,15 @@ MODES.buggy = {
       const l = Math.hypot(dx, dy) || 1, sp = M.CLAW * (H ? 0.8 : 1), e = Math.min(1, dt * (dx || dy ? 13 : 10)); k.vx += (dx / l * sp - k.vx) * e; k.vy += (dy / l * sp - k.vy) * e; k.ox += k.vx * dt; k.oy += k.vy * dt; let d = Math.hypot(k.ox, k.oy) || 1; if (d > M.LMAX) { k.ox *= M.LMAX / d; k.oy *= M.LMAX / d; } else if (d < M.LMIN) { k.ox *= M.LMIN / d; k.oy *= M.LMIN / d; }
       const h = st.land.hit(P.x + k.ox, P.y + k.oy, 10); if (h) { k.ox += h.nx * h.d; k.oy += h.ny * h.d; }
       // a claw wide open finds what is near it
-      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'hook' || q.k === 'ring' || q.k === 'zip' ? 60 : q.k === 'plug' ? 48 : q.k === 'moon' || q.k === 'cheese' ? 46 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (dd < bd && dd < (k.hungry > 0 ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
+      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'ring' ? 84 * this.kind(st) : q.k === 'hook' || q.k === 'zip' ? 62 * this.kind(st) : q.k === 'plug' ? 48 : q.k === 'moon' || q.k === 'cheese' ? 46 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (dd < bd && dd < (k.hungry > 0 ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
       else if (H && !act) this.letGo(st);
     }
     k.x = P.x + k.ox; k.y = P.y + k.oy; if (k.hold && !this.fixed(k.hold)) { const q = k.hold; q.x = k.x; q.y = k.y + q.r * 0.7; q.vx = b.vx + k.vx; q.vy = b.vy + k.vy; q.a += b.w * dt; }
     // whatever sparkles, it takes in passing; so does the buggy itself
     for (const q of st.near.gem) if (!q.by && (Math.hypot(q.x - k.x, q.y - k.y) < 33 || Math.abs(q.x - b.x) < 58 && q.y > b.y - 58 && q.y < b.y + 34)) this.gem(st, q);
   },
+  // a crew that keeps falling at the same place finds it a little easier each time
+  kind: st => 1 + 0.12 * Math.min(5, st.ck.fell || 0),
   fixed: q => q.k === 'hook' || q.k === 'zip' || q.k === 'plug' || q.k === 'ring',
   gem(st, q) { q.by = G.players[1]; Pickups.got++; FX.glint(q.x, q.y, '#d6fff6'); FX.sparks(q.x, q.y, 7, '#8ff7e6', null, 0, 190); Pickups._c = Pickups._t && G.time - Pickups._t < 1.2 ? Math.min(8, Pickups._c + 1) : 0; Pickups._t = G.time; Sfx.play('coin'); const b = st.b, was = Math.floor(b.tank); b.tank = Math.min(MBUG.TANK, b.tank + 0.17); if (Math.floor(b.tank) > was) { st.full = 1; } },
   grab(st, q) {
@@ -237,7 +241,7 @@ MODES.buggy = {
     k.hold = q; k.hungry = 0; FX.sparks(q.x, q.y, 8, '#ffe08a', null, 0, 160); if (this.fixed(q)) { k.L = clamp(Math.hypot(q.x - P.x, q.y - P.y), 90, MBUG.LMAX); if (q.k === 'zip') q.on = true; if (q.k === 'ring') this.caught(st); } else { q.live = true; q.held = true; }
   },
   letGo(st) {
-    const k = st.k, q = k.hold, b = st.b, W = st.worm; k.hold = null; if (!q) return; Sfx.play('mbLet'); if (q.k === 'zip') { q.on = false; return; } if (this.fixed(q)) { if (q.k === 'hook') q.sw = 1; b.vy = Math.min(b.vy, b.vy * 1.06 - 24); return; }
+    const k = st.k, q = k.hold, b = st.b, W = st.worm; k.hold = null; if (!q) return; Sfx.play('mbLet'); if (q.k === 'zip') { q.on = false; return; } if (this.fixed(q)) { if (q.k === 'hook') { q.sw = 1; this.fling(b, q.x); } return; }
     q.held = false; q.vx = b.vx + k.vx * 1.15 + k.ox * 0.9; q.vy = b.vy + k.vy * 1.1 - 90; const side = Math.sign(W.x - b.x);
     if (q.k === 'cheese') { const open = (W.m === 'chase' || W.m === 'pier' && W.up > 0.5) && Math.abs(W.x - b.x) < 1000, to = side > 0 ? k.vx > 60 || k.ox > -20 : k.vx < -60 || k.ox < 70; if (open && to) q.fly = { t: 0, x: q.x, y: q.y, d: clamp(Math.abs(W.x - q.x) / 900, 0.4, 0.85) }; q.live = true; }
   },
@@ -278,7 +282,7 @@ MODES.buggy = {
     else if (b.on && v > 120 && Math.random() < v / 5200) { const p = this.pt(b, -44, 32); FX.dust(p.x, p.y, -Math.sign(b.vx), 2, MBUGart.dust(st)); }
   },
   shatter(st, w) { w.on = false; st.near.t = 0; Sfx.play('mbSmash'); fxShake(0.4); hitStop(0.06); rumble && rumble(0, 0.8, 200); for (let i = 0; i < 7; i++) FX.shards(w.x, w.y - 30 - i * 42, 7, ['#ffd0f0', '#ff8ad0', '#ffffff', '#c86ae0'], 420); FX.ring(w.x, st.b.y, 150, '#ffd6f4', 6, 0.45); Lumen.flash('#ff9ae0', 0.4); },
-  oops(st) { if (st.wipe) return; st.oops++; st.wipe = 0.001; Sfx.play('mbOops'); if (this.onTop(st, st.b)) FX.word('No way on up here!', st.b.x, st.b.y - 90, '#bff4ff', 26); if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; st.zip.on = false; const b = st.b, L = st.C.lake; if (b.x > L.x0 && b.x < L.x1) { FX.splash(b.x, L.y, 2, '#9ff5ff'); Sfx.play('splash'); } },
+  oops(st) { if (st.wipe) return; st.oops++; st.ck.fell = (st.ck.fell || 0) + 1; st.wipe = 0.001; Sfx.play('mbOops'); if (this.onTop(st, st.b)) FX.word('No way on up here!', st.b.x, st.b.y - 90, '#bff4ff', 26); if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; st.zip.on = false; const b = st.b, L = st.C.lake; if (b.x > L.x0 && b.x < L.x1) { FX.splash(b.x, L.y, 2, '#9ff5ff'); Sfx.play('splash'); } },
   restore(st) {
     const C = st.C, f = st.ck, tank = st.b.tank, R = st.ride; let x = f.x, y = f.y - 44; const b = st.b = this.fresh(x, C.wy(x) - 44); b.tank = Math.max(1, tank); b.vy = 60; if (R && R.go && !R.end) { b.x = R.x - R.len * 0.45; b.y = this.spine(R, b.x, st.T) - 60; b.vx = R.v; b.vy = 0; } st.k = this.arm(b); st.zip.x = C.zip.x0; st.zip.v = 0; st.zip.on = false; st.stars = []; st.eaten = 0; b.ev = null;
     for (const q of st.rocks) if (q.x0 > b.x - 200) { Object.assign(q, { x: q.x0, y: q.y0, vx: 0, vy: 0, on: true, held: false, live: false }); } for (const q of st.cheese) if (q.x0 > b.x - 40 && !q.eaten) Object.assign(q, { x: q.x0, y: q.y0, vx: 0, vy: 0, on: true, held: false, live: false, fly: null }); st.barrels = []; st.barT = 1.4;
@@ -336,7 +340,7 @@ MODES.buggy = {
     else if (W.m === 'play') { const D = 2.7, u = W.t / D; if (W.t - dt <= 0.02) { W.x0 = b.x - 660; W.x1 = b.x + 1180; Sfx.play('mbRumble'); } if (u < 1) { const x = W.x0 + (W.x1 - W.x0) * u, y = wy(x) + 240 - Math.sin(u * Math.PI) * 640; W.a = mbugMix(W.a, Math.atan2(y - W.y, Math.max(1, x - W.x)), 0.2); W.x = x; W.y = y; W.jaw = 0.25 + 0.15 * Math.sin(st.T * 6); if (Math.random() < 0.4) fxAdd({ kind: 'dot', x: x - 60, y: y + 60, vx: 60, vy: 40, life: 1, col: '#ffd9a0', size: 2.4, grav: 300 }); } else if (W.t > D + 1.6) { W.t = 0; } if (b.x > S.x0 - 760 && (u >= 1 || W.t < 0.1)) this.toPier(st); }
     else if (W.m === 'pier') {
       if (full && W.t > 1.1 && W.yum <= 0.3) { W.m = 'dock'; W.t = 0; st.ride = { k: 'ride', x: S.x0 + 830, y: S.y, len: 900, v: 0, up: 0, go: false, leaps: [], t: 0 }; Sfx.play('mbRumble'); HUD.say('Drive on!', 2.4); return; } const c = 5.4, u = W.t % c, up = clamp(u < 1 ? 0 : u < 1.6 ? (u - 1) / 0.6 : u < 4.6 ? 1 : 1 - (u - 4.6) / 0.6, 0, 1); if (W.up < 0.1 && up >= 0.1) { Sfx.play('mbRoar'); FX.boom(W.x, S.y, 0.9); } W.up = up; W.x = S.x0 + 330 + 40 * Math.sin(W.t * 0.8); W.y = S.y + 240 - up * (2 - up) * 400 + Math.sin(W.t * 2.6) * 10; W.a = Math.PI + 0.12 + Math.sin(W.t * 1.7) * 0.08; W.jaw = W.yum > 0 ? 0.1 + 0.1 * Math.sin(st.T * 22) : up; W.trail = [];
-    } else if (W.m === 'dock') { if (st.ride) W.x = st.ride.x; }
+    } else if (W.m === 'dock') { if (st.ride) W.x = st.ride.x; else if (b.x < S.x0 + 60) this.toPier(st); } // (they are back on this side: it comes again)
     // the way it came is where its body is
     if (W.m !== 'dock' && W.m !== 'pier') { const q = W.trail[0]; if (!q || Math.hypot(q[0] - W.x, q[1] - W.y) > 9) W.trail.unshift([W.x, W.y]); if (W.trail.length > 110) W.trail.pop(); }
   },
@@ -345,7 +349,7 @@ MODES.buggy = {
     const R = st.ride, b = st.b, C = st.C, S = C.sea; R.t += dt; R.up = approach(R.up, 1, dt / 1.3); if (R.up < 1) st.shk = 0.3; const on = b.x > R.x - R.len + 130 && b.x < R.x && b.y > this.spine(R, b.x, st.T) - 90; if (!R.go) { if (on && R.up >= 1 && b.on) { R.go = true; R.t = 0; Sfx.play('mbYum'); HUD.chapter('Worm Ride', 'Stay on!'); R.next = 3.2; st.told.ride = 1; } return; }
     const end = S.x1 - 170; if (!R.end) { R.v = approach(R.v, R.x > end - 330 ? 130 : 440, dt * 260); R.next -= dt; if (R.next <= 0 && R.x < end - 1300) { R.next = 4.1; R.leaps.push([st.T + 0.55, 150 + R.leaps.length * 26]); Sfx.play('mbRumble'); } } R.x += R.v * dt; st.worm.x = R.x;
     if (R.leaps.length) { const [t0, h] = R.leaps[R.leaps.length - 1], u = (st.T - t0) / 1.7; if (st.T - dt < t0 && st.T >= t0) { Sfx.play('mbRoar'); } if (u > 1 && u - dt / 1.7 <= 1) { FX.splash(R.x - 40, S.y, 3, '#ffd9a0'); fxShake(0.25); } }
-    if (!R.end && R.x >= end) { R.end = 1; R.t = 0; R.v = 0; } if (R.end === 1) { R.v = 0; if (on && b.x > R.x - R.len * 0.75 || R.t > 6) { R.end = 2; R.t = 0; const tx = S.x1 + 200, t = 1.75, ty = C.wy(tx) - 46; b.vx = (tx - b.x) / t; b.vy = (ty - b.y - 0.5 * MBUG.G * t * t) / t; b.y -= 12; b.on = 0; b.w = 0; st.tossT = 0.5; if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; Sfx.play('mbPtui'); Sfx.play('mbYum'); fxShake(0.4); FX.word('WHEEE!', b.x, b.y - 80, '#ffe58a', 34); FX.boom(b.x, b.y + 40, 0.7); } }
+    if (!R.end && R.x >= end) { R.end = 1; R.t = 0; R.v = 0; } if (R.end === 1) { R.v = 0; if (on && b.x > R.x - R.len * 0.75 || R.t > 6) { R.end = 2; R.t = 0; for (const f of C.flags) if (f.x <= S.x1 + 400) f.on = true; st.ck = C.flags.filter(f => f.on).pop(); const tx = S.x1 + 200, t = 1.75, ty = C.wy(tx) - 46; b.vx = (tx - b.x) / t; b.vy = (ty - b.y - 0.5 * MBUG.G * t * t) / t; b.y -= 12; b.on = 0; b.w = 0; st.tossT = 0.5; if (st.k.hold && !this.fixed(st.k.hold)) st.k.hold.held = false; st.k.hold = null; Sfx.play('mbPtui'); Sfx.play('mbYum'); fxShake(0.4); FX.word('WHEEE!', b.x, b.y - 80, '#ffe58a', 34); FX.boom(b.x, b.y + 40, 0.7); } }
     if (R.end === 2 && R.t > 7) { R.up = Math.max(0, R.up - dt); if (R.t > 8.4) st.ride = null; }
   },
 

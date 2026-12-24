@@ -28,11 +28,19 @@
   const value = (o, goal, tram, n, bad = 0) => { if (o.dead) return -700 + o.dead * 300 - n * 14; let v = (goal ? -Math.abs(o.h.x - goal.x) * 1.1 + (o.h.g === goal.s ? 90 : 0) : tram ? -Math.abs(o.h.x - tram(o.t)) * 0.25 - (o.h.g === bad ? 260 : 0) : o.gain) + Math.min(6, o.bits) * 9 - n * 14; return v; };
 
   cpuBrain('gravflip', {
+    // a friend who gets nowhere is told which way (nobody is told what they are doing already)
+    tell(S, st, p, me, fr, G2, there) {
+      const M = MODES.gravflip, C = st.C; if (S.his[1] < 5 || fr.out || M.prog(st, fr) > M.prog(st, me) + 260 || fr.x > C.tube.x0 - 40 && fr.x < C.tube.x1) return;
+      if (G2) { const g = G2[1 - p.id]; if (there && Math.abs(g.x - fr.x) > 50) cpuSay(p, 'Onto the other plate!', 2.2); return; }
+      const best = d => Math.max(...FL.map(f => { const o = M.sim(st, fr, d, 1.5, f); return o.dead ? -1 : o.gain; })), r = best(1), l = best(-1); if (Math.max(r, l) > 40 && Math.abs(r - l) > 30) cpuSay(p, r > l ? 'Go right, I’ll flip you!' : 'Go left, I’ll flip you!', 2.2);
+    },
     noIdleStop: true,
     bubblePos(p) { const st = G.mst, h = st && st.H && st.H[p.id]; return h ? { x: h.x, y: h.y - 24 } : null; },
-    reset(S) { S.t = 0; S.dir = 0; S.jump = -1; S.wait = 0; S.lag = 0; },
+    reset(S) { S.mine = [0, 0]; S.his = [0, 0]; S.t = 0; S.dir = 0; S.jump = -1; S.wait = 0; S.lag = 0; },
     think(S, p, o, dt, info) {
       const st = info.mst, M = MODES.gravflip, out = {}; if (!st || !st.H || info.frozen || st.phase !== 'run' || st.wipe) return out; const me = st.H[p.id], fr = st.H[o.id], C = st.C, solo = !cpuOn(o.id); (st.want = st.want || [1, 1])[p.id] = S.dir;
+      // how long since either of us got on
+      for (const [k, h] of [['mine', me], ['his', fr]]) { const q = S[k] || (S[k] = [0, 0]), v = M.prog(st, h); if (v > q[0] + 30 || v < q[0] - 300) { q[0] = v; q[1] = 0; } else q[1] += dt; }
       S.t -= dt; S.jt = (S.jt || 0) - dt; if (S.hold > 0) S.hold -= dt; if (me.seat || st.melt && !st.melt2) return out;
       if (S.t <= 0) {
         S.t = 0.08; const G2 = goals(st, M, solo), T = st.tram, bad = T.up.warn ? -1 : T.lo.warn ? 1 : 0, onTram = h => h.x > C.tube.x0 - 40 && h.x < C.tube.x1 + 6 && !T.done, swim = h => h.x > C.float.x0 && h.x < C.float.x1, H1 = h => (swim(h) ? 1.75 : onTram(h) ? 1.3 : 1.25);
@@ -50,7 +58,8 @@
           const base = M.sim(st, me, d, H1(me), [], j, d === dirs[0] && to(goal, tx)); let v = value(base, goal, tq, 0, bad); if (!(base.dead && base.dead < trust)) for (const f of MY.slice(1)) { const q = M.sim(st, me, d, H1(me), f, j, d === dirs[0] && to(goal, tx)); v = Math.max(v, value(q, goal, tq, f.length, bad) - (solo ? 40 : 10)); } else v = -900 + base.dead * 300;
           if (j >= 0) v -= 9 + j * 10; if (d === 0 && !goal && tx === null) v -= far ? 0 : 20; if (d < 0 && !goal && tx === null) v -= 40; if (v > bv) { bv = v; best = [d, j, base]; }
         }
-        S.dir = best[0]; S.jump = best[1]; S.jt = best[1]; const b0 = best[2]; S.need = !!(b0.dead || b0.stuck > 0.4 || goal && goal.s !== me.g && Math.abs(goal.x - me.x) < 60);
+        S.dir = best[0]; S.jump = best[1]; S.jt = best[1]; const b0 = best[2]; const there = goal && goal.s === me.g && Math.abs(goal.x - me.x) < 60; S.need = !!(b0.dead || b0.stuck > 0.4 || goal && !there && Math.abs(goal.x - me.x) < 60 || S.mine[1] > 1.6 && !there && !far && tx === null);
+        if (solo) this.tell(S, st, p, me, fr, G2, there);
       }
       out.right = S.dir > 0; out.left = S.dir < 0; if (S.jump >= 0 && S.jt <= 0) { if (!me.held) { S.hold = 0.34; S.jump = -1; } else S.jump = -1; } out.jump = S.hold > 0;
       if (S.flip && !CPU.last[p.id].act) { out.act = true; S.flip = false; }

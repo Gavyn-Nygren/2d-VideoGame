@@ -23,7 +23,7 @@
     if (st.ride && b.x > C.sea.x0 - 20 && b.x < C.sea.x1) { const R = st.ride; if (R.end === 2) { return out; } const d = R.x - 400 - b.x, v = b.vx - (R.go ? R.v : 0); if (d > 30 && v < 170) out.right = true; else if (d < -30 && v > -120 || v > 200) out.left = true; else if (R.v > 60) out.right = v < 0; return out; }
     // a canyon with a hook: a good run, and off the edge as high as it goes
     for (const n of ['canA', 'canB', 'crane']) {
-      const e = C.at[n].x, d = e - b.x; if (d < -10 || d > 560) continue; if (n === 'crane') { const h = st.hooks[st.hooks.length - 1], w = h.h.w, t = Math.max(0, d) / 370 + 0.62, a = (st.T + t) * w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)), dirv = Math.sin(a); S.ok = x < e + 330 && dirv > -0.1; if (!S.ok && d > 250 && d < 420) { to(e - 330, 40); return out; } if (!S.ok && d < 250 && d > 170 && b.vx < 220) { to(e - 330, 40); return out; } }
+      const e = C.at[n].x, d = e - b.x; if (d < -10 || d > 560) continue; if (n === 'crane') { const h = st.hooks[st.hooks.length - 1], w = h.h.w, t = Math.max(0, d) / 370 + 0.62, a = (st.T + t) * w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)), dirv = Math.sin(a); S.ok = x < e + 330 && dirv > -0.1; if (!S.ok && d < 330 && (d > 150 || d > 60 && b.vx < 220)) { to(e - 205, 26); return out; } } // (past the steam, with room for a run)
       out.right = true; if (d < 46 && b.on) out.jump = !CPU.last[0].jump; else if (b.vy < 0) out.jump = true; return out;
     }
     // the last ramp
@@ -50,7 +50,7 @@
     const go = (x, y, near = 9) => { const dx = x - P.x - k.ox, dy = y - P.y - k.oy; if (dx > near) out.right = true; else if (dx < -near) out.left = true; if (dy > near) out.down = true; else if (dy < -near) out.up = true; return Math.hypot(dx, dy); };
     if (H && M.fixed(H)) {
       out.act = true; if (H.k === 'zip') { const z = st.zip, n = C.teeth.find(([x]) => x > z.x - 130); const L = z.x > C.zip.x1 - 260 ? 90 : n && n[0] - z.x < 420 ? (n[1] > 0 ? 198 : 60) : 130; if (k.L < L - 6) out.down = true; else if (k.L > L + 6) out.up = true; if (z.x > C.zip.x1 - 30 && b.x > C.zip.x1 - 60) out.act = false; }
-      else if (H.k === 'hook') { S.t -= dt; if (k.L > 150) out.up = true; if (S.t <= 0) { S.t = 0.05; S.rel = 0; if (b.vx > 60) { const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.4), nx = st.hooks.find(h => h.x > H.x + 120 && h.x - H.x < 700); if (!r.dead && r.gain > 60 || nx && r.hook && b.vy < 40 && b.x > H.x + 50) S.rel = 1; } } if (S.rel) { out.act = false; S.rel = 0; } }
+      else if (H.k === 'hook') { S.t -= dt; if (k.L > 150) out.up = true; if (S.t <= 0) { S.t = 0.05; S.rel = 0; if (b.vx > 60) { const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.4, { fling: H.x }), nx = st.hooks.find(h => h.x > H.x + 120 && h.x - H.x < 700); if (!r.dead && r.gain > 60 || nx && r.hook && b.vy < 40 && b.x > H.x + 50) S.rel = 1; } } if (S.rel) { out.act = false; S.rel = 0; } }
       return out;
     }
     if (H) { // something loose

@@ -93,8 +93,8 @@ const MBUGlive = {
   walls(st) { for (const w of st.walls) if (w.on && Cam.see(w.x, w.y - 150, 220)) { this.put(this.sp('wall', null, 160, 440, 80, 410, 1.2), w.x, w.y); const t = G.clock; for (let i = 0; i < 4; i++) { const u = (t * 0.5 + i * 0.25) % 1, k = Math.sin(u * 3.14), x = w.x + Math.sin(i * 9) * 16, y = w.y - 60 - i * 74, r = 8 * k; Quill.lines(ctx, [[x - r, y, x + r, y], [x, y - r, x, y + r]], 1.6, 'rgba(255,250,240,' + 0.9 * k + ')', { a: 0.9, b: 0.9 }); } Lumen.lamp(w.x, w.y - 90, 230, '#f0c0b8', 0.7); Lumen.lamp(w.x, w.y - 250, 220, '#f0c0b8', 0.6); } },
   mush(st) {
     for (const m of st.mush) if (Cam.see(m.x, m.y + 60, 460)) {
-      const q = m.hitT < 0.7 ? Math.sin(m.hitT * 26) * Math.exp(-m.hitT * 6) * 0.34 : Math.sin(G.clock * 2 + m.x) * 0.015, g = MOONland.gaps(st).find(e => e.m), f = g ? g.y + 238 + 14 * Math.sin(m.x * 0.011) : m.y + 400; this.put(this.sp('stalk', null, 100, 410, 50, 392, 1.2), m.x, f, q * 0.05, 1, (f - m.y - 24 - q * 20) / 384);
-      ctx.save(); ctx.translate(m.x, m.y); ctx.scale(1 + q * 0.6, 1 - q); blitSprite(this.sp('cap', null, 200, 90, 100, 20, 1.5), 0, 0); ctx.restore(); Lumen.lamp(m.x, m.y + 20, 240, '#f0b8a8', 0.6);
+      const q = m.hitT < 0.7 ? Math.sin(m.hitT * 26) * Math.exp(-m.hitT * 6) * 0.34 : Math.sin(G.clock * 2 + m.x) * 0.015, g = MOONland.gaps(st).find(e => e.m), f = g ? g.y + 238 + 14 * Math.sin(m.x * 0.011) : m.y + 400; this.put(this.sp('stalk', null, 100, 410, 50, 392, 1.2), m.x, f, q * 0.05, m.r / 80, (f - m.y - 24 - q * 20) / 384);
+      ctx.save(); ctx.translate(m.x, m.y); const k = m.r / 74; ctx.scale(k * (1 + q * 0.6), k * (1 - q)); blitSprite(this.sp('cap', null, 200, 90, 100, 20, 1.9), 0, 0); ctx.restore(); Lumen.lamp(m.x, m.y + 20, 240, '#f0b8a8', 0.6);
     }
   },
 };
