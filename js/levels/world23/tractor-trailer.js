@@ -62,8 +62,9 @@ const RIDE = {
   has(st, k) { return st.load.b.some(b => b.kind === k); },
   // words that pop up ride along with the picture; the same word not twice at a time, and small ones never more than three
   say(str, x, y, col, size) {
-    const V = Cam.view(), h = Math.min(V.w / 2, String(str).length * size * 0.31 + 14), st = G.mst, L = st.words = (st.words || []).filter(w => G.clock - w.t < 0.8 && G.clock >= w.t); if (L.some(w => w.str === str) || (size < 40 && L.length > 2)) return; L.push({ str, t: G.clock });
-    FX.word(str, clamp(x, V.x + h, V.x + V.w - h), Math.max(V.y + 96, y), col, size); const p = G.particles[G.particles.length - 1]; if (p && p.str === str && st.ph === 'drive') p.vx = clamp(st.v, 0, 560);
+    const V = Cam.view(), h = Math.min(V.w / 2, String(str).length * size * 0.31 + 14), st = G.mst, L = st.words = (st.words || []).filter(w => G.clock - w.t < 0.8 && G.clock >= w.t); if (L.some(w => w.str === str) || (size < 40 && L.length > 2)) return; x = clamp(x, V.x + h, V.x + V.w - h); y = Math.max(V.y + 96, y);
+    for (const w of L) if (Math.abs(x - V.x - w.x) < h + w.h && Math.abs(y - V.y - w.y) < (size + w.size) * 0.55) y = V.y + w.y + (size + w.size) * 0.55;   // (one below the other, not one on top of the other)
+    L.push({ str, t: G.clock, x: x - V.x, y: y - V.y, h, size }); FX.word(str, x, y, col, size); const p = G.particles[G.particles.length - 1]; if (p && p.str === str && st.ph === 'drive') p.vx = clamp(st.v, 0, 560);
   },
 
   // ---------- a place to come back to
