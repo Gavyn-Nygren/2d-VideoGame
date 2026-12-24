@@ -107,10 +107,10 @@
   function walk(st, h, dt, live) {
     const p = G.players[h.id], o = st.h[1 - h.id]; h.inv = Math.max(0, h.inv - dt); h.trip = Math.max(0, h.trip - dt); h.mess = Math.max(0, h.mess - dt); h.cool = Math.max(0, h.cool - dt);
     if (h.fly) return flying(st, h, dt); if (h.in) { h.x = SKATE + (h.id ? -64 : 62); h.y = F(SKATE) - (h.id ? 228 : 112); h.vx = h.vy = 0; h.air = false; h.face = 1; return; }
-    const can = live && h.trip <= 0, i = can ? p.input : NO_INPUT, press = can && p.pendingJump, act = can && p.pendingAct, dir = (i.right ? 1 : 0) - (i.left ? 1 : 0), up = !!(i.up || i.jump);
+    const can = live && h.trip <= 0, i = can ? p.input : NO_INPUT, press = can && p.pendingJump, act = can && (p.pendingAct || K.again(h, i.act, dt)), dir = (i.right ? 1 : 0) - (i.left ? 1 : 0), up = !!(i.up || i.jump);
     if (h.fl) return glide(st, h, dt, dir, up, !!i.down);
     if (h.jet) { h.x += (JET + (h.id ? 14 : -14) - h.x) * Math.min(1, dt * 9); h.y -= 420 * dt; h.air = true; h.vy = -300; if (h.y < WT - 40) { h.jet = false; send(h, W0 + 74 + (h.id ? 0 : 56), WT, 0.55, 50); Sfx.play('mowWhee', h.id); } return; }
-    if (h.climb) { h.vx = 0; h.air = false; h.x += (ROCK - RW + 2 - h.x) * Math.min(1, dt * 14); if (up) { h.y -= S.climb * dt; if ((h.stepT = (h.stepT || 0) - dt) <= 0) { h.stepT = 0.14; Sfx.play('mowStep'); } } else if (i.down) h.y += 200 * dt; if (h.y <= rockTop(ROCK - 118) + 4) { h.climb = false; h.x = ROCK - 118; h.y = rockTop(h.x); Sfx.play('mowLand', h.id); } if (h.y >= F(h.x)) { h.y = F(h.x); h.climb = false; } return; }
+    if (h.climb) { h.vx = 0; h.air = false; h.x += (ROCK - RW + 2 - h.x) * Math.min(1, dt * 14); if (up || (dir > 0 && !i.down)) { h.y -= S.climb * dt; if ((h.stepT = (h.stepT || 0) - dt) <= 0) { h.stepT = 0.14; Sfx.play('mowStep'); } } else if (i.down) h.y += 200 * dt; if (h.y <= rockTop(ROCK - 118) + 4) { h.climb = false; h.x = ROCK - 118; h.y = rockTop(h.x); Sfx.play('mowLand', h.id); } if (h.y >= F(h.x)) { h.y = F(h.x); h.climb = false; } return; }
     h.duck = !!i.down && !h.air; const q = near(st, h); // what is within reach
     if (h.id === 1) { const on = can && i.act && !h.air && q && q.k !== 'string'; if (on && !h.hold) Sfx.play('mowGrab'); h.hold = on ? h.hold + dt : 0; h.at = on ? q : null; if (on) h.face = q.k === 'rock' ? -1 : 1; }
     if (h.id === 0 && act) slash(st, h, q); if (h.id === 1 && act && q && q.k === 'rock' && h.y < L(ROCK) - 118 && !st.kite) knot(st);
@@ -123,7 +123,7 @@
     if (surf(st, nx, h.y) < h.y - 24) { nx = h.x; h.vx = 0; h.block = st.clock; } if (st.part < 4) nx = Math.min(nx, SKATE + 30); h.x = nx; const g = surf(st, h.x, h.y);
     if (h.air) { h.vy += S.g * dt; h.y += h.vy * dt; if (h.y >= g && h.vy > 0) { h.y = g; h.air = false; h.vy = 0; h.land = st.clock; FX.dust(h.x, g, 0, 3); if (over(st, h)) Sfx.play('mowTin'); } } else if (g > h.y + 13) { h.air = true; h.vy = 0; } else h.y = g;
     if (!h.air && Math.abs(h.vx) > 130) { h.stepT = (h.stepT || 0) - dt; if (h.stepT <= 0) { h.stepT = 0.17; FX.dust(h.x - 8 * h.face, h.y, -h.face, 1); } }
-    if (st.kite && !h.climb && !h.air && up && Math.abs(h.x - (ROCK - RW)) < 40 && h.y > F(h.x) - 6 && !st.rockOff) { h.climb = true; Sfx.play('mowGrab'); }
+    if (st.kite && !h.climb && !h.air && (up || dir > 0) && Math.abs(h.x - (ROCK - RW)) < (up ? 40 : 20) && h.y > F(h.x) - 6 && !st.rockOff) { h.climb = true; Sfx.play('mowGrab'); }
     if (gateOf(st, 'hose').done && Math.abs(h.x - JET) < 50 && h.y > WT) { h.jet = true; Sfx.play('mowWhee', h.id); FX.splash(h.x, h.y, 1.2); }
     if (st.part >= 3 && !st.sk && Math.abs(h.x - SKATE) < 46) { h.in = true; Sfx.play('mowHopIn', h.id); FX.dust(h.x, h.y, 0, 6); if (st.h[0].in && st.h[1].in) ride0(st); }
   }
@@ -215,9 +215,9 @@
   const seat = (sk, id) => { const c = Math.cos(sk.rot), s = Math.sin(sk.rot), X = id ? -64 : 62, Y = id ? -228 : -112; return [sk.x + X * c - Y * s, sk.y + X * s + Y * c]; };
   function skate(st, dt, live) {
     const sk = st.sk, m = st.m; sk.bump = Math.max(0, sk.bump - dt); sk.crunch = Math.max(0, sk.crunch - dt); m.t += dt;
-    for (const h of st.h) { const p = G.players[h.id]; h.cool = Math.max(0, h.cool - dt); h.mess = Math.max(0, h.mess - dt); if (!live) continue;
-      if (h.id && p.pendingAct && h.cool <= 0) { h.cool = 0.13; h.kick = st.clock; sk.vx = Math.min(sk.vx + S.kick * (sk.vx < 420 ? 1 : 0.35), 640); Sfx.play('mowKick'); FX.dust(sk.x - 90, sk.y, -1, 4); }
-      if (!h.id && p.pendingAct && h.cool <= 0) { h.cool = S.chop; h.slash = st.clock; h.side = !h.side; Sfx.play('mowSlash'); const q = st.c.ride.find(w => w.k === 'V' && !w.cut && w.x > sk.x + 20 && w.x - sk.x < 260); if (q) { q.cut = st.clock; st.stats.vines++; Sfx.play('mowChop', 4); FX.leaves(q.x, L(q.x) - 170, 22); K.pop(st, q.x, L(q.x) - 280, 'SLICE!', '#d8ff9a', 28); } }
+    for (const h of st.h) { const p = G.players[h.id]; h.cool = Math.max(0, h.cool - dt); h.mess = Math.max(0, h.mess - dt); if (!live) continue; const act = p.pendingAct || K.again(h, p.input.act, dt, 0.3);
+      if (h.id && act && h.cool <= 0) { h.cool = 0.13; h.kick = st.clock; sk.vx = Math.min(sk.vx + S.kick * (sk.vx < 420 ? 1 : 0.35), 640); Sfx.play('mowKick'); FX.dust(sk.x - 90, sk.y, -1, 4); }
+      if (!h.id && act && h.cool <= 0) { h.cool = S.chop; h.slash = st.clock; h.side = !h.side; Sfx.play('mowSlash'); const q = st.c.ride.find(w => w.k === 'V' && !w.cut && w.x > sk.x + 20 && w.x - sk.x < 260); if (q) { q.cut = st.clock; st.stats.vines++; Sfx.play('mowChop', 4); FX.leaves(q.x, L(q.x) - 170, 22); K.pop(st, q.x, L(q.x) - 280, 'SLICE!', '#d8ff9a', 28); } }
       if (p.pendingJump && !sk.air) { sk.air = true; sk.vy = -S.hop; h.hopT = st.clock; Sfx.play('mowJump', h.id); FX.dust(sk.x, sk.y, 0, 6); } }
     const slope = (L(sk.x + 30) - L(sk.x - 30)) / 60; sk.vx += ((S.ride + slope * 460) - sk.vx) * dt * S.drag; if (sk.bump > 0) sk.vx = Math.max(sk.vx, 170); sk.x += sk.vx * dt; sk.turn += sk.vx * dt / 26; const g = wheels(sk.x);
     if (sk.air) { sk.vy += S.sg * dt; sk.y += sk.vy * dt; if (sk.x > G0 && sk.x < G1 + 40 && sk.y > GW - 30 && sk.vy > 0) { sk.y = GW - 30; sk.vy = -760; sk.vx = Math.max(sk.vx * 0.85, 430); st.stats.dips++; Sfx.play('mowBigSplash'); Sfx.play('mowFrog'); FX.splash(sk.x, GW, 3); fxShake(0.4); K.pop(st, sk.x, GW - 260, 'SPLOSH!', '#bfe9ff', 40); } else if (sk.y >= g && sk.vy > 0) { const hard = sk.vy > 430; sk.y = g; sk.air = false; if (hard) { fxShake(0.24); Cam.kick(0, 9); } Sfx.play('mowClack'); FX.sparks(sk.x - 70, g, 7, '#ffd76a', -2.6, 0.5, 240); FX.dust(sk.x, g, 0, 8); sk.vy = 0; } } else if (sk.x > G0 && sk.x < G1 && !sk.leap) { sk.leap = st.clock; sk.air = true; sk.vy = -(470 + sk.vx * 0.68); Sfx.play('mowWhee', 0); Sfx.play('mowWhee', 1); Sfx.play('mowBoing'); FX.dust(sk.x - 60, L(G0) - 60, -1, 10); K.pop(st, sk.x, sk.y - 300, 'WHEEEE!', '#ffe07a', 46); } else if (g > sk.y + 4) { sk.air = true; sk.vy = 0; Sfx.play('mowWhee', 0); Sfx.play('mowWhee', 1); } else { sk.y = g; if (((sk.x / 122) | 0) !== (((sk.x - sk.vx * dt) / 122) | 0)) Sfx.play('mowClack'); }
@@ -277,7 +277,7 @@
     if (h.fl) { // the next dew of its own row, but not through a bee
       const q = st.c.dew.find((w, i) => !w.got && !w.sky && w.x > h.x + 24 && w.x > 5900 && w.x < P1 && (w.x - 5960) % 114 === (id ? 40 : 0)); let y = q ? q.y + 18 : 760; const b = st.c.bees.find(w => w.x > h.x - 20 && w.x - h.x < 190); if (b && Math.abs(b.y - y + 20) < 74) y = b.y + 20 + (b.y > 730 ? -80 : 84); out.up = h.x < LAND - 120 && h.y + h.vy * 0.16 > y; out.duck = h.x < LAND - 120 && h.y + h.vy * 0.2 < y - 26; if (st.clock - h.flT > 0.7 && h.x < P0 + 900) out.say = id ? ['down', 'Lower!', 'rise'] : ['jump', 'Hold to rise!', 'rise']; if (h.x > LAND - 200) out.dir = 1; return out;
     }
-    if (h.in || h.jet) return out; if (h.climb) { out.up = true; return out; }
+    if (h.in || h.jet) return out; if (h.climb) { out.up = true; if (h.y > L(ROCK) - 90) out.say = ['jump', 'Climb!', 'climb']; return out; }
     const hop = () => { if (h.air || !out.dir) return; for (const q of st.c.hops) { const d = (q.x - h.x) * out.dir; if (!q.off && d > 4 && d < 54) { out.jump = true; if ((st.did.hop || 0) < 4) out.say = ['jump', 'Hop!', 'hop']; } } if (NOTCH.some(q => (out.dir > 0 ? q[0] - h.x : h.x - q[1]) > -4 && (out.dir > 0 ? q[0] - h.x : h.x - q[1]) < 26)) out.jump = true; if (surf(st, h.x + out.dir * 14, h.y - 400) < h.y - 26 && surf(st, h.x + out.dir * 14, h.y) < h.y - 24) out.jump = true; };
     const g = st.c.gates.find(q => !q.done && q.x > h.x - (q.k === 'rock' ? 170 : 50)), rush = m.x > h.x - 190 && m.mode === 'hunt';
     if (g && g.x - h.x < 460 && (g.k !== 'lid' || m.mode === 'stall')) {

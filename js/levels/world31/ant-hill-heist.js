@@ -28,7 +28,7 @@
 (() => {
   const K = SHRUNK, TAU = Math.PI * 2, COLS = 700, ROWS = 126;
   const S = {
-    walk: 188, drag: 64, dragNoise: 0.5, noiseR: 340, half: 70, carry: 44, front: 1.1, g: 1250, hop1: 330, hop2: 500, hopWin: 0.32,
+    walk: 188, drag: 64, dragNoise: 0.5, noiseR: 340, half: 70, carry: 44, front: 1.1, g: 1250, hop1: 330, hop2: 500, hopWin: 0.5,
     light: 96, ahead: 46, susMove: 0.5, susStand: 1.6, foolT: 7, turn: 0.7, wakeT: 3.6, eyeR: 150, eyePer: 5.4, eyeWarn: 0.9, eyeOn: 1.25, shaftR: 74, inspR: 150,
     queenX: 7450, queenW: 520, queenR: 112, grabT: 1, calm: 1.4, slide: 455, boat: 250, idleWait: 12, goldT: 200, silverT: 330,
   };
@@ -99,7 +99,8 @@
     const both = cr.push[0] === cr.push[1] && cr.push[0] !== 0, one = cr.push[0] + cr.push[1], down2 = foot && (cr.frozen[0] || cr.frozen[1]);
     cr.carry = approach(cr.carry, foot ? (down2 ? (cr.frozen[0] && cr.frozen[1] ? 0 : 18) : S.carry) : 0, dt * 260);
     if (foot) {
-      const want = down2 ? 0 : both ? S.walk * cr.push[0] * (st.calm > 0 ? 1.1 : 1) : one ? S.drag * one : 0; cr.vx = approach(cr.vx, want, dt * (cr.air ? 620 : 900));
+      // (a hop of both together carries it on by itself: over the root or the hole, unless somebody pulls back)
+      const want = down2 ? 0 : cr.air && cr.big && cr.push[0] >= 0 && cr.push[1] >= 0 ? S.walk : both ? S.walk * cr.push[0] * (st.calm > 0 ? 1.1 : 1) : one ? S.drag * one : 0; cr.vx = approach(cr.vx, want, dt * (cr.air ? 620 : 900));
       if (live && !cr.air && one && !both && !down2) { cr.drag += dt; if (cr.drag > S.dragNoise) { cr.drag = 0; st.stats.scrapes++; noise(st, cr.x - one * 60, 1); Sfx.play('antheistScrape'); K.pop(st, cr.x, cr.y - 130, 'Scraaape...', '#ffd0a0', 17); FX.dust(cr.x - one * 60, F(cr.x - one * 60), -one, 6); } } else if (both) cr.drag = 0;
       if (Math.abs(cr.vx) > 90 && !cr.air) { st.stepT = (st.stepT || 0) - dt; if (st.stepT <= 0) { st.stepT = 0.17; st.foot = !st.foot; FX.dust(cr.x + (st.foot ? 42 : -42), F(cr.x) + 8, -1, 1); } }
     } else if (sled) {
@@ -113,6 +114,7 @@
         const h = ground(st, q.x) - cr.y; if (q.k === 'B' ? h > 26 : h > 30) { if (foot && cr.x < q.x && nx + S.half > q.x - 14) cr.over = q.i; continue; } if (foot && cr.over === q.i) continue;   // (its front end is over: the rest swings after it)
         if (foot) { if (cr.x < q.x && nx + S.half > q.x - 12) { nx = Math.min(cr.x, q.x - S.half - 12); if (cr.vx > 40) { cr.shake = 0.2; if (!cr.air) Sfx.play('shrunkThud'); } cr.vx = Math.min(cr.vx, 0); st.block = st.clock; } else if (cr.x > q.x && nx - S.half < q.x + 12 && cr.vx < 0) { nx = Math.max(cr.x, q.x + S.half + 12); cr.vx = 0; } }
         else if (Math.abs(nx - q.x) < 46 && cr.last !== q.i) { cr.last = q.i; cr.vx *= 0.52; cr.vy = -250; cr.air = true; cr.shake = 0.35; st.stats.bumps++; FX.hit(q.x - 20, ground(st, q.x) - 18, { k: 0.8 }); Sfx.play('antheistBump'); K.pop(st, cr.x, cr.y - 120, q.k === 'B' ? 'Oi!' : 'Oof!', '#ffffff', 22); rumble(0, 0.4, 0.5, 140); rumble(1, 0.4, 0.5, 140); if (q.k === 'R') { q.off = st.clock; FX.shards(q.x, F(q.x) - 18, 10, ['#8a6040', '#c09060', '#5a3c26'], 300); } }
+      } else if (q.k === 'G' && foot && !cr.air && !both && cr.x <= q.x + 10 && nx > q.x + 10) { nx = q.x + 10; cr.vx = 0; st.block = st.clock; // (one alone never drags it over the edge: the other one digs in their heels)
       } else if (q.k === 'G' && !cr.air && nx > q.x + 18 && nx < q.x1 - 18) {
         st.stats.falls++; st.fall = { t: 0, x: nx, y: cr.y, to: foot ? q.x - S.half - 40 : q.x1 + 90 }; Sfx.play('antheistFall'); K.pop(st, nx, cr.y - 120, foot ? 'Whoops!' : 'Whoa!', '#ffd0a0', 24); return;
       } else if (q.k === 'H') for (const id of [0, 1]) { const hx = nx + (id ? 28 : -28); if (cr.bonk[id] <= 0 && Math.abs(hx - q.x) < 16 && !cr.frozen[id] && ground(st, q.x) - cr.y < 90 && q['b' + id] === undefined) { q['b' + id] = 1; q.sw = st.clock; cr.bonk[id] = 1; cr.vx *= 0.72; st.stats.bumps++; FX.hit(hx, cr.y - 84, { k: 0.6 }); Sfx.play('antheistBonk'); K.pop(st, hx, cr.y - 130, 'BONK!', PCOL[id], 24); rumble(id, 0.4, 0.6, 160); } else if (Math.abs(hx - q.x) < 16 && cr.frozen[id] && q['d' + id] === undefined) { q['d' + id] = 1; q.sw = st.clock; st.stats.ducks++; } }
@@ -128,7 +130,7 @@
   function hop(st, id) {
     const cr = st.cr, o = 1 - id, late = st.clock - cr.hopT[o]; cr.hopT[id] = st.clock;
     if (!cr.air) { cr.air = true; cr.sl = zoneAt(cr.x) === 'slide' ? Math.max(0, cr.vx * slope(cr.x)) : 0; cr.vy = cr.sl - S.hop1 * (cr.sl ? 0.86 : 1); cr.hopper = id; cr.big = false; st.stats.hops++; Sfx.play('antheistHup', id); FX.dust(cr.x, cr.y + 6, 0, 4); }
-    else if (!cr.big && cr.hopper !== id && late < S.hopWin) { cr.big = true; if (zoneAt(cr.x) === 'slide') cr.vy -= (S.hop2 - S.hop1) * 0.86; else cr.vy = -Math.sqrt(Math.max(S.hop1 * S.hop1, S.hop2 * S.hop2 - 2 * S.g * Math.max(0, ground(st, cr.x) - cr.y))); st.stats.big++; Sfx.play('antheistHeave'); if (cr.x < 9000) K.pop(st, cr.x - 138, cr.y - 70, 'HUP!', '#ffe07a', 24); }
+    else if (!cr.big && cr.hopper !== id && late < S.hopWin) { cr.big = true; if (zoneAt(cr.x) !== 'slide' && zoneAt(cr.x) !== 'lake' && cr.push[0] >= 0 && cr.push[1] >= 0) cr.vx = Math.max(cr.vx, S.walk * 0.9); if (zoneAt(cr.x) === 'slide') cr.vy -= (S.hop2 - S.hop1) * 0.86; else cr.vy = -Math.sqrt(Math.max(S.hop1 * S.hop1, S.hop2 * S.hop2 - 2 * S.g * Math.max(0, ground(st, cr.x) - cr.y))); st.stats.big++; Sfx.play('antheistHeave'); if (cr.x < 9000) K.pop(st, cr.x - 138, cr.y - 70, 'HUP!', '#ffe07a', 24); }
   }
   const noise = (st, x, k) => { st.noise.push({ x, y: F(x), t: 0 }); for (const g of st.c.guards) if (Math.abs(g.x - x) < S.noiseR * k && g.awake <= 0) { g.awake = S.wakeT; g.said = false; Sfx.play('antheistWake'); K.pop(st, g.x, F(g.x) - 120, 'HUH?!', '#ffb0a0', 22); } };
 
