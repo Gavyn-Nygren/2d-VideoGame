@@ -340,18 +340,19 @@ function ironLampAsks(st) {
     const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, f = ironLampFloorOf(p), pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
     if (!p.alive || !w) return null;
     if (w === 'hold') {
-      if (f !== q.k || Math.abs(cx - q.x) > 60) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
+      if (f !== q.k || Math.abs(cx - q.x) > K.grab - 2) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
       if (C.k === q.k && (C.st === 'reach' || C.st === 'shut')) return ph.rods[q.k].held === id ? [q.k % 2 ? 'left' : 'right', 'The claw! Let go'] : null;
       return ph.rods[q.k].held === id ? null : ['act', 'Hold the rod'];
     }
-    if (w === 'dash') {
-      const y = ironLampY(f), ok = ironLampSafeQ(st, Math.min(f, ph.n)); if (f >= q.k) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
+    if (w === 'dash' || f < K.top) {   // up the stairs, floor by floor
+      const y = ironLampY(f), ok = ironLampSafeQ(st, Math.min(f, ph.n)); if (w === 'dash' && f >= q.k) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
       if (!ok && ironLampInZone(cx)) return ironLampOnMat(cx) ? null : pt((K.mat[0] + K.mat[1]) / 2, y - 24, 'Safe mat');
       if (!ok) return null;
+      if (p.ground && p.ground.kind === 'step') return ['jump', 'Up!'];
       const [a, b] = ironLampStairs(f); return pt((a + b) / 2, y - 96, 'Up here');
     }
     if (p.ground !== ph.seat) return p.grounded ? pt(K.core.bulb, K.core.bulbY - 74, 'The bulb') : null;
-    return w === 'tug' ? ['act', '+ left: pull!', { under: true }] : ph.qs[K.top].held ? ['act', 'Hold: unscrew it', { under: true }] : ['act', 'Hold while ' + NAMES[1 - id] + ' is on rod 9', { under: true }];
+    return w === 'tug' ? [['act', 'left'], 'Hold: pull!', { under: true }] : ph.qs[K.top].held ? ['act', 'Hold: unscrew it', { under: true }] : ['act', 'Hold while ' + NAMES[1 - id] + ' is on rod 9', { under: true }];
   });
 }
 // what the heroes do with their hands

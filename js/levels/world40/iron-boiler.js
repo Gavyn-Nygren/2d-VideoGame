@@ -7,6 +7,8 @@
    A long boiler corridor scrolling right: six VALVES (V0..V5), and between them five steam STRETCHES (S0..S4), a
    curtain of jets from the ceiling pipe to the grating. Valve k shuts the stretch on each side of it (k-1 and k)
    while a hero holds the action at its wheel. The jets come back `warm` s after letting go (a hiss first).
+   Stretches the pair is not at (somebody jumped past a valve, or was left behind), and all of them while nobody minds
+   the valve in turn, only PUFF: `puff.quiet` s of peace in every `puff.every`. So no shelter is ever a trap.
    PRESSURE: a held valve fills its dial in `red` s (gold `goldRed`). In the red it KICKS: the jets on its stretches
    blast for `kickT` s (a Clang for anyone in them) and the holder is knocked off. Letting go BLEEDS it (`bleed`/s):
    the jets come back for that moment, so the dasher waits in an ALCOVE (a little tin shelter with a striped roof: the steam breaks on it).
@@ -21,6 +23,7 @@ const IRONBOILER = {
   valves: [200, 880, 1560, 2240, 2920, 3600], zone: 80, grab: 30,
   red: 4, goldRed: 6.5, goldCap: 0.7, bleed: 0.7, warm: 0.9, goldWarm: 2.6, kickT: 1.2,
   alcoves: [0.33, 0.67], alcoveW: 64,
+  puff: { every: 3.4, quiet: 1.7 },
   core: { x: 3850, fx: 4110, wheel: 92, need: 2, every: 3.4, tell: 1.0, v: 420, h: 34, decay: 0.25 },
   rivets: [[400, -14], [700, -14], [1080, -14], [1380, -14], [1760, -14], [2060, -14], [2440, -14], [2740, -14]],
 };
@@ -40,9 +43,9 @@ const ironBoilerInAlcove = x => { const j = ironBoilerStretchAt(x); return j >= 
 function ironBoilerSetup(st, L) {
   const ph = st.ph, K = IRONBOILER;
   ph.first = L.def.first || 0;
-  ph.t = 0; ph.n = 0; ph.holder = ph.first;
+  ph.t = 0; ph.n = 0; ph.holder = ph.first; ph.awayT = 0;
   ph.valves = K.valves.map((x, i) => ({ i, x, p: 0, held: -1, kick: 0, spin: 0, heldWas: false }));
-  ph.jets = [0, 1, 2, 3, 4].map(j => ({ j, on: 1, offT: 0 }));   // on: 1 blowing, 0 shut; offT: how long shut / warming
+  ph.jets = [0, 1, 2, 3, 4].map(j => ({ j, on: 1, offT: 0, puffT: j * 1.3 }));   // on: 1 blowing, 0 shut; offT: how long shut / warming
   ph.core = { st: 'shut', prog: 0, t: 0, breath: { st: 'wait', t: 0, x: 0, dir: 1 }, lift: 0 };
   ph.safeX = [K.valves[0], K.valves[0]];
   st.cam = { x: 0, y: K.camY };
@@ -62,7 +65,7 @@ function ironBoilerStep(st, dt) {
   for (const p of ps) ironBody(p, dt, ph.solids, { partner: true });
   ironTrack(st);
   ironBoilerJets(st, dt);
-  ironBoilerLeap(st);
+  ironBoilerLeap(st, dt);
   ironBoilerCore(st, dt);
   ironBoilerCamera(st, dt);
   ironRivetsStep(st, dt);
@@ -102,8 +105,15 @@ function ironBoilerJets(st, dt) {
   for (const J of ph.jets) {
     const a = ph.valves[J.j], b = ph.valves[J.j + 1];
     const kick = a.kick > 0 || b.kick > 0, shut = !kick && (a.held >= 0 || b.held >= 0);
+    const puffs = J.j < ph.n - 1 || J.j > ph.n || ph.awayT > 2.5;
+    if (!puffs || shut || kick) J.puffT = 0;
     if (shut) { if (J.on && J.offT <= 0) Sfx.play('ironboilerJetOff'); J.on = 0; J.offT = ironBoilerWarm(st); }
     else if (kick) { J.on = 1; J.offT = 0; }
+    else if (puffs) {
+      const was = J.on, t = J.puffT % K.puff.every; J.puffT += dt;
+      J.on = t < K.puff.quiet ? 0 : 1; J.offT = J.on ? 0 : K.puff.quiet - t;
+      if (J.on !== was && Math.abs((ironBoilerStretch(J.j).a + ironBoilerStretch(J.j).b) / 2 - st.cam.x - W / 2) < 640) Sfx.play(J.on ? 'ironboilerJetHiss' : 'ironboilerJetOff');
+    }
     else if (J.offT > 0) { J.offT -= dt; if (J.offT <= 0) { J.on = 1; Sfx.play('ironboilerJetHiss'); } }
     else J.on = 1;
     if (!J.on) continue;
@@ -122,16 +132,28 @@ function ironBoilerJets(st, dt) {
     if (p.grounded && (ironBoilerInAlcove(cx) || ironBoilerStretchAt(cx) < 0)) ph.safeX[p.id] = cx;
   }
 }
-// the leapfrog: the dasher reached the next valve: it is theirs now
-function ironBoilerLeap(st) {
+// how long stretch j stays quiet from now on, in s (0: it blows)
+function ironBoilerQuiet(st, j) {
+  const ph = st.ph, J = ph.jets[j], v = ph.valves[ph.n];
+  if (J.on) return 0;
+  if (v && v.held >= 0 && v.kick <= 0 && (j === ph.n - 1 || j === ph.n)) return ironHasGold(st, 'boiler') ? 99 : (0.8 - v.p) * ironBoilerRedT(st) + 0.3;
+  return J.offT;
+}
+// the leapfrog: whoever reaches the next valve holds it from now on (as a rule the dasher; or one further on). And when
+// the holder has walked off, whoever takes hold of the valve is the holder
+function ironBoilerLeap(st, dt) {
   const ph = st.ph, K = IRONBOILER;
   if (ph.n > 5) return;
+  const mid = p => p.x + p.w / 2;
+  ph.awayT = Math.abs(mid(G.players[ph.holder]) - K.valves[ph.n]) < K.zone + 10 ? 0 : ph.awayT + dt;
+  if (ph.awayT > 0.5 && ph.valves[ph.n].held === 1 - ph.holder) { ph.holder = 1 - ph.holder; ph.awayT = 0; }
   const dash = G.players[1 - ph.holder];
   if (ph.n < 5) {
-    const nx = K.valves[ph.n + 1];
-    if (dash.alive && dash.grounded && Math.abs(dash.x + dash.w / 2 - nx) < 46) {
-      ph.n++; ph.holder = dash.id; ironNext(st); ironCelebrate(st, 0.3);
-      ironNews(st, ph.n === 5 ? 'Last valve! Hold it so ' + NAMES[1 - dash.id] + ' can get through.' : 'Valve ' + (ph.n + 1) + ' of 6! ' + NAMES[dash.id] + ' holds it, ' + NAMES[1 - dash.id] + ' runs past.');
+    const at = p => (p.alive && p.grounded ? K.valves.findIndex((x, k) => k > ph.n && Math.abs(mid(p) - x) < 46) : -1);
+    const who = [dash, G.players[ph.holder]].find(p => at(p) > 0);
+    if (who) {
+      ph.n = at(who); ph.holder = who.id; ph.awayT = 0; ironNext(st); ironCelebrate(st, 0.3);
+      ironNews(st, ph.n === 5 ? 'Last valve! Hold it so ' + NAMES[1 - who.id] + ' can get through.' : 'Valve ' + (ph.n + 1) + ' of 6! ' + NAMES[who.id] + ' holds it, ' + NAMES[1 - who.id] + ' runs past.');
     }
   } else if (dash.alive && dash.x + dash.w / 2 > K.valves[5] + K.zone + 20) {
     ph.n = 6; ironCelebrate(st, 0.5); ironNews(st, 'The core! Turn both wheels together.'); Sfx.play('ironboilerCageWheel');
@@ -185,6 +207,8 @@ function ironBoilerPlan(st) {
   }
   const h = ph.holder, d = 1 - h, v = ph.valves[ph.n];
   out[h] = { why: 'hold', x: v.x, hold: 'act', say: v.kick > 0 ? 'KICKED! Back on the valve.' : v.p > 0.75 ? 'Nearly red! Let go to bleed it.' : 'Hold ' + ironKey(h, 'act') + ' on the valve.' };
+  // the holder has been away from the valve for a while: the other one takes it over
+  if (ph.awayT > 5) { out[d] = { why: 'hold', x: v.x, hold: 'act', say: 'Nobody is on valve ' + (ph.n + 1) + '. Hold it!' }; return out; }
   const goal = ph.n < 5 ? K.valves[ph.n + 1] : K.valves[5] + K.zone + 60;
   const shut = ph.jets.some(J => !J.on && (J.j === ph.n - 1 || J.j === ph.n));
   out[d] = { why: 'dash', x: goal, say: shut ? (ph.n < 5 ? 'Steam off! Run to valve ' + (ph.n + 2) + '.' : 'Steam off! Run to the core.') : 'Wait for the steam to stop.' };
@@ -200,14 +224,14 @@ function ironBoilerAsks(st) {
       const b = c.breath, d = cx - b.x; if (b.st === 'go' && d < 0 && d > -170) return ['jump', 'Jump the flame!'];
       return Math.abs(cx - q.x) > K.grab ? pt(q.x, -92, 'This wheel') : ['act', c.turning && c.turning[id === ph.first ? 1 : 0] ? 'Hold: turn it' : 'Hold together!'];
     }
-    if (q.why === 'hold') {
+    if (q.why === 'hold' && Math.abs(cx - q.x) < K.zone + 10) {
       const v = ph.valves[ph.n]; if (Math.abs(cx - v.x) > K.grab) return pt(v.x, -206, 'This valve');
       return v.kick > 0 ? null : v.p > 0.75 && v.held === id && !ironHasGold(st, 'boiler') ? ['act', 'Let go!'] : v.held === id && v.p > 0.2 ? null : v.held < 0 && v.p > 0.35 ? null : ['act', 'Hold: stop the steam'];
     }
     // the runner: the next shelter while it blows, the valve once it is quiet
     const next = ironBoilerNextSpot(cx, q.x), j = ironBoilerStretchAt((cx + next) / 2), on = j >= 0 && ph.jets[j].on, v = ph.valves[Math.min(5, ph.n)];
     if (on) return ph.n > 1 || ironBoilerStretchAt(cx) >= 0 ? null : pt(cx, p.y - 26, 'Wait...');
-    return j < 0 || v.p > 0.62 && v.held >= 0 ? pt(next, ironBoilerInAlcove(next) ? -136 : -206, 'Next stop') : pt(q.x, -206, ph.n < 5 ? 'Run! Valve ' + (ph.n + 2) : 'Run!');
+    return j < 0 || v.p > 0.62 && v.held >= 0 ? pt(next, ironBoilerInAlcove(next) ? -136 : -206, 'Next stop') : pt(q.x, -206, q.why === 'hold' ? 'This valve' : ph.n < 5 ? 'Run! Valve ' + (ph.n + 2) : 'Run!');
   });
 }
 // the next place out of the steam on the way from x to the goal
