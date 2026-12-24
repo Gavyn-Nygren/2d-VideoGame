@@ -22,7 +22,7 @@
   pen('rocket', [-14, -34, 14, 34], c => { D.form(c, D.tube([0, 6, 1, 33], 1.6), '#75573f', { w: 0.8 }); D.form(c, D.poly([-7, -14, 7, -14, 6.4, 12, -6.4, 12]), '#dccfb2', { w: 1.2, seed: 3 }); D.form(c, D.poly([-10, -13, 0, -31, 10, -13]), '#a23f30', { w: 1.2, seed: 3 }); D.form(c, D.poly([-7, -3, 7, -4, 7, 2, -7, 3]), '#a23f30', { w: 0.8 }); }, 1.6);
   pen('slime', [-26, -20, 26, 30], c => { D.form(c, D.d('M-22 0 C-22 -14 -10 -18 0 -17 C12 -18 22 -12 22 0 C23 10 18 14 16 6 C14 0 11 4 11 14 C11 24 5 24 4 14 C3 6 -1 6 -2 12 C-3 18 -9 18 -9 10 C-10 2 -13 4 -14 12 C-16 20 -22 14 -22 0 Z'), '#8c9a4c', { w: 1.4, ink: '#2b3318', seed: 4 }); D.gleam(c, [-14, -8, -6, -13, 5, -12], 2.6, 0.8); }, 1.6);
   // painted shields that say what is coming: hop over it, or stay low
-  for (const k of ['hop', 'duck']) pen('warn-' + k, [-26, -26, 26, 26], c => { const E = D.ell(0, 0, 22, 22); D.form(c, E, '#c79a4a', { w: 1.8, seed: 3 }); Quill.ink(c, D.ell(0, 0, 20, 20), 3.4, '#5a5550', { even: true }); Quill.ink(c, D.ell(0, 0, 17.6, 17.6), 1, INK, { even: true }); for (let i = 0; i < 8; i++) Quill.fill(c, D.ell(Math.cos(i * 0.785 + 0.4) * 20, Math.sin(i * 0.785 + 0.4) * 20, 1.2), '#d8d2c4'); const q = k === 'hop' ? [-11, 8, -8, -6, 2, -9, 9, 2] : [-11, -7, -7, 6, 3, 8, 11, 0], e = k === 'hop' ? [3, 1, 14, 0, 10, 11] : [4, -2, 15, -8, 14, 5]; Quill.line(c, q, 4.6, '#2a1a14', { smooth: true, a: 0, b: 0 }); Quill.fill(c, D.poly(e), '#2a1a14'); }, 2);
+  for (const k of ['hop', 'duck', 'turn']) pen('warn-' + k, [-26, -26, 26, 26], c => { const E = D.ell(0, 0, 22, 22); D.form(c, E, '#c79a4a', { w: 1.8, seed: 3 }); Quill.ink(c, D.ell(0, 0, 20, 20), 3.4, '#5a5550', { even: true }); Quill.ink(c, D.ell(0, 0, 17.6, 17.6), 1, INK, { even: true }); for (let i = 0; i < 8; i++) Quill.fill(c, D.ell(Math.cos(i * 0.785 + 0.4) * 20, Math.sin(i * 0.785 + 0.4) * 20, 1.2), '#d8d2c4'); if (k === 'turn') { for (const s of [-1, 1]) { Quill.line(c, [0, s * 1.5, 0, s * 8], 4.6, '#2a1a14', { a: 0, b: 0 }); Quill.fill(c, D.poly([-7, s * 6.4, 7, s * 6.4, 0, s * 15]), '#2a1a14'); } return; } const q = k === 'hop' ? [-11, 8, -8, -6, 2, -9, 9, 2] : [-11, -7, -7, 6, 3, 8, 11, 0], e = k === 'hop' ? [3, 1, 14, 0, 10, 11] : [4, -2, 15, -8, 14, 5]; Quill.line(c, q, 4.6, '#2a1a14', { smooth: true, a: 0, b: 0 }); Quill.fill(c, D.poly(e), '#2a1a14'); }, 2);
   // banks of fog: streaks of the wide brush, a few curls of the pen
   for (let i = 0; i < 3; i++) pen('bank' + i, [-340, -110, 340, 110], c => {
     const R = Brush.rng(i * 7 + 5), env = x => Math.sqrt(Math.max(0, 1 - (x / 330) ** 2)); for (let j = 0; j < 90; j++) { const x = R(-290, 290), k = env(x), y = R(-0.8, 0.8) * 88 * k, l = R(90, 220) * k, h = R(12, 34) * k + 4, g = c.createRadialGradient(0, 0, 0, 0, 0, 1); const a = R(0.08, 0.2), col = R() < 0.5 ? '196,214,212' : '158,184,188'; g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.7, `rgba(${col},${a * 0.7})`); g.addColorStop(1, `rgba(${col},0)`); c.save(); c.translate(x, y); c.scale(l * 0.5, h); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); }
@@ -62,8 +62,7 @@
     name(st) { return SS.PARTS[Math.max(0, st.part)][1]; },
     // everything that shows only later, for the painters in the background
     pictures() {
-      for (const k in N.P) if (!/^(furl|crew.*!|puffin!)/.test(k)) N.sprite(k); for (const n of ['gold', 'open', 'fog', 'storm', 'belly', 'moon']) for (const s of ['back', 'front', 'far1', 'far2']) N.sea(n, s);
-      for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of ['gold', 'fog', 'storm', 'belly', 'moon']) SeaPen.lumps(SeaPen.spray(D.P[n])); SeaPen.lumps(SeaPen.SMOKE, SeaPen.FIRE); SeaPen.flash(0, 0, 40);
+      N.pictures(['gold', 'open', 'fog', 'storm', 'belly', 'moon']);
     },
     backdrop() {
       const st = G.mst, t = G.clock, n = this.name(st), V = Cam.view(), was = Cam.y; if (n === 'belly') { N.belly(t, V.x); return true; }
@@ -186,12 +185,12 @@
     },
 
     drawTop() {
-      const st = G.mst, t = G.clock, V = Cam.view(), n = this.name(st), k = st.part, q = D.P[n], rain = n === 'storm' ? 1 : n === 'fog' && st.b.x > 31000 ? clamp((st.b.x - 31000) / 1200, 0, 0.5) : 0;
-      if (rain) { const L = []; for (let i = 0; i < 110 * rain; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.8, x = V.x + (((i * 0.7549 % 1 * V.w - t * -300 * v) % V.w) + V.w) % V.w, y = V.y + ((i * 0.5698 % 1 * V.h + t * 1200 * v) % V.h); L.push([x, y, x + 8 * v, y + 32 * v]); } N.live(c => Quill.lines(c, L, i => 1 + (i % 3) * 0.5, 'rgba(214,226,222,0.46)', { a: 0.7, b: 0.1, wob: 0 })); }
+      const st = G.mst, t = G.clock, V = Cam.view(), n = this.name(st), k = st.part, rain = n === 'storm' ? 1 : n === 'fog' && st.b.x > 31000 ? clamp((st.b.x - 31000) / 1200, 0, 0.5) : 0;
+      if (rain) N.rain(V, t, rain);
       // spray the wind carries along (from behind), or little lights in the air of the belly
-      if (k < 4) { const L = [], sp = n === 'storm' ? 620 : 240; for (let i = 0; i < 24; i++) { const v = 0.6 + (i % 7) * 0.13, x = V.x + ((i * 211 + t * sp * v) % (V.w + 80)) - 40, y = V.y + ((i * 149 + Math.sin(t * 1.6 + i) * 46) % V.h + V.h) % V.h; L.push([x - 7 * v, y + 1, x + 5, y]); } N.live(c => Quill.lines(c, L, i => 1.6 + (i % 3) * 0.7, rgbaOf(q.foam, 0.5), { a: 0.1, b: 0.8, wob: 0 })); }
+      if (k < 4) N.spray(V, t, n, n === 'storm' ? 620 : 240);
       else if (k === 4) N.live(c => { for (let i = 0; i < 18; i++) { const z = hash(i, 9) >>> 0, x = V.x + ((z * 13 + t * 24) % V.w), y = V.y + ((z % 9973 * 7 - t * 34 * (0.5 + z % 5 * 0.1)) % V.h + V.h) % V.h, a = 0.5 + 0.4 * Math.sin(t * 3 + i); c.fillStyle = `rgba(214,214,130,${a * 0.3})`; c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); c.fillStyle = `rgba(244,240,190,${a})`; c.beginPath(); c.arc(x, y, 1.8, 0, TAU); c.fill(); } });
-      if (k < 2) for (let i = 0; i < 4; i++) { const x = V.x + ((i * 331 + t * (34 + i * 12)) % (V.w + 300)) - 150, y = V.y + 90 + i * 34 + Math.sin(t * 0.9 + i * 2) * 26; SeaPen.gullAt(x, y, 46 + i * 5, t * (0.5 + (i & 1) * 0.16) + i * 1.7); }
+      if (k < 2) N.gulls(V, t);
       if (st.fog > 0.02) this.mist(st, t, V); if (k === 4 && !st.haul) { ctx.save(); ctx.translate(V.x, V.y); ctx.scale(1 / Cam.z, 1 / Cam.z); N.ribs(t, V.x, [Cam.sx(st.b.x), 170 * Cam.z]); ctx.restore(); }
       if (st.veil > 0) SeaPen.bare(() => { ctx.globalAlpha = st.veil; ctx.fillStyle = st.veilCol; ctx.fillRect(V.x - 3000, V.y - 2000, V.w + 6000, V.h + 4000); ctx.globalAlpha = 1; });
     },
@@ -201,6 +200,6 @@
       const u = (t % 7) / 2.4; if (u < 1 && st.s.mode === 'lurk') { const k = Math.floor(t / 7), x = V.x + V.w * (0.62 + (hash(k, 2) >>> 0) % 30 / 100), y = SS.SL - 330 - (hash(k, 4) >>> 0) % 120, a = Math.sin(u * 3.14) * clamp(st.fog * 1.6, 0, 1); N.put('eyes', x, y, { a, sy: u % 0.4 < 0.03 ? 0.14 : 1 }); Lumen.lamp(x, y, 120, '#ffd447', 0.5 * a); }
     },
     // what is coming, at the edge of the picture
-    warn(k, y, u) { ctx.save(); ctx.globalAlpha *= clamp((1 - u) * 4, 0, 1); N.put('warn-' + k, W - 36, clamp(y, 100, H - 60), { s: 1.1 + 0.08 * Math.sin(G.clock * 14) }); ctx.restore(); },
+    warn: N.warn = (k, y, u) => { ctx.save(); ctx.globalAlpha *= clamp((1 - u) * 4, 0, 1); N.put('warn-' + k, W - 36, clamp(y, 100, H - 60), { s: 1.1 + 0.08 * Math.sin(G.clock * 14) }); ctx.restore(); },
   });
 })();

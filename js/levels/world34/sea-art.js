@@ -132,7 +132,7 @@ const NORSE = (() => {
   }, 1.6);
   A.OARS = [-104, -66, -28, 30, 68, 106];
   // the carved head on the stem, gilt and red in its grooves
-  const dragon = c => {
+  const dragon = A.dragon = c => {
     c.save(); c.translate(198, -166); c.rotate(-0.06); const oak = '#94643f', gilt = N.GILT, red = '#a23f30';
     // horns curl back behind the ear
     N.form(c, N.tube([-6, -18, -20, -36, -38, -40, -50, -30, -46, -19, -37, -22], u => 6 * (1 - u * 0.75)), gilt, { w: 1.4, seed: 2 }); N.form(c, N.tube([-10, -6, -28, -16, -42, -8, -38, 2], u => 5 * (1 - u * 0.7)), red, { w: 1.2, seed: 3 });
@@ -298,6 +298,9 @@ const NORSE = (() => {
     const F = N.d('M-52 6 Q-40 52 0 54 Q40 52 52 6 L58 28 Q40 0 32 14 L42 18 Q28 36 0 36 Q-28 36 -42 18 L-32 14 Q-40 0 -58 28 Z'); N.form(c, F, rust, { w: 2.2, ink: e, seed: 5, shade: 0.6 }); Quill.dabs(c, [-8, -60, 16, 100], ['#c08058', '#5a3224'], 12, { size: [6, 14], ang: 1.4, a: 0.5, seed: 4 }); for (const [x, y, r] of [[-3, -22, 3], [4, 4, 2.4], [-24, 43, 3.4], [22, 44, 2.6], [2, -44, 2.2]]) { N.form(c, N.ell(x, y, r, r * 0.8), '#cfc8b4', { w: 0.9 }); }
     Quill.lines(c, [[-26, -50, -30, -36, -25, -24], [18, -50, 22, -38, 18, -28, 23, -20], [36, 24, 40, 38, 34, 50]], 3.4, e, { smooth: true, a: 0, b: 0.5 }); Quill.lines(c, [[-26, -50, -30, -36, -25, -24], [18, -50, 22, -38, 18, -28, 23, -20], [36, 24, 40, 38, 34, 50]], 2.2, '#75803f', { smooth: true, a: 0, b: 0.5 }); Quill.lines(c, [[-9, -88, -18, -84, -24, -74, -20, -64]], 5, e, { smooth: true, a: 0, b: 0 }); Quill.lines(c, [[-9, -88, -18, -84, -24, -74, -20, -64]], 3.2, '#b99a6a', { smooth: true, a: 0, b: 0 }); N.gleam(c, [4, -60, 5, -30], 1.6, 0.35);
   });
+
+  // every picture there is, and these seas: for a level's pictures() (js/painters.js)
+  A.pictures = seas => { for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k); for (const n of seas) for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.SMOKE, SeaPen.FIRE); SeaPen.flash(0, 0, 40); };
 
   /* ---------- sailing: how a ship runs over the waves (34-1, 34-4) ----------
      b { x, y, vx, vy, on, air }: the spot where the keel meets the water. held = the sail is dropped: it plunges, races down
