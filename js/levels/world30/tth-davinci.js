@@ -151,7 +151,6 @@ const TTHVINCI_COURSE = [
 ];
 // stretch 3's ground, from its start: roofs, the river (with the old bridge), roofs again, then the piazza (from p0)
 const TTHVINCI_RIVER = { x0: 520, x1: 2700, b0: 1500, b1: 1900, p0: 6100 };
-const tthVinciSolo = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 
 /* ---------- the course: tokens -> obstacles, air zones, flocks, the trail, pages ---------- */
 function tthVinciCompile() {

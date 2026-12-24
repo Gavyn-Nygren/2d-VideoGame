@@ -162,13 +162,6 @@ function tthDinoSup(ph, x, w) {
 function tthDinoPitAt(ph, x, pad = 0) { for (const g of ph.pits) if (x > g.x0 - pad && x < g.x1 + pad) return g; return null; }
 // a body (centre x, feet y) is past obstacle o
 const tthDinoPast = (o, x, feet) => (o.kind === 'ledge' ? x > o.x0 + 4 && (feet <= o.top + 6 || x > o.x0 + 60) : x > o.x1 + 8);   // (the land up there goes down again further on)
-// the first thing in p's way (not smashed, not passed by p), or null
-function tthDinoNextFor(ph, p) {
-  const x = tthDinoCx(p), f = tthDinoFeet(p);
-  for (const o of ph.c.obs) if (!o.gone && !tthDinoPast(o, x, f)) return o;
-  return null;
-}
-
 /* ---------- moving on the height map (from 20-1's Slope Climb) ---------- */
 function tthDinoMoveX(ph, p, dx) {
   if (!dx) return;

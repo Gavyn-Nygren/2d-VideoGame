@@ -97,7 +97,6 @@ const TTHOLY_TAUNTS = ['Too slow, slowpokes!', 'My horse has a JET! Ha ha!', 'Ch
   'Giddy-up! Ha ha ha!', 'Mind the pottery!'];
 const tthOlyLaneY = ly => TTHOLY.laneY[0] + ly * TTHOLY.laneH;
 const tthOlyLapK = ph => TTHOLY.laps[Math.min(ph.lap, TTHOLY.laps.length - 1)];
-const tthOlyIsCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 // the action button in a hint: on touch it is named by its word ("the grab button")
 const tthOlyAct = (st, id) => (tthDev(id) === 'touch' ? 'the ' + (id === st.ph.driver ? 'gallop' : 'grab') + ' button' : tthKey(id, 'act'));
 // the hook's tip at full reach (world): where a branch is taken and where the wreath must swing to

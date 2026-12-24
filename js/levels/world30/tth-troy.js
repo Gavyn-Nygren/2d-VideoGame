@@ -123,7 +123,6 @@ const TTHTROY_STRETCHES = [
 const TTHTROY_LINES = ['I\'m taking the WHOLE horse!', 'Nobody knows if this horse was real...', '...so nobody will miss it! Ha!', 'Tick, tock, slowpokes!',
   'A horse on wheels? MINE!', 'Shhh! Hee hee hee.'];
 const TTHTROY_FACTS = ['The story of the wooden horse comes from Greek poems about 3,200 years old.', 'Nobody knows if the wooden horse really happened. What a prank, though!'];
-const tthTroySolo = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 
 /* ---------- the course: stretches -> guards, ramps, planks, gates, patrols, claws, bells, safe spots ---------- */
 function tthTroyCompile() {

@@ -153,7 +153,6 @@ function tthRaceTrack(i) {
   T.len = x;
   return T;
 }
-function tthRaceLapAt(T, x) { let i = 0; while (i < T.laps.length - 1 && x >= T.laps[i + 1].x0) i++; return i; }
 // the things near a runner: the next few from r.oi (the first one not yet well behind)
 function tthRaceNear(T, r, fn) {
   for (let i = r.oi; i < T.obs.length && i < r.oi + 4; i++) { const o = T.obs[i]; if (o.x0 > r.x + 900) break; if (fn(o, i) === false) break; }

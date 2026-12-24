@@ -109,9 +109,6 @@ const TTHWRIGHT = {
   // engine-outs in a flight (or sandAll in the era); floodings; gull / bag hits in a flight (or hitsAll in the era)
   gold: { wing: 2, wing2: 4, wingAll: 3, wingAll2: 5, sand: 2, sandAll: 3, flood: 2, hits: 2, hitsAll: 3, climbK: 1.3 },
 };
-const TTHWRIGHT_C = { skyTop: '#62b2e8', skyLow: '#d8eef4', sea: '#4c9cc6', seaLt: '#9fd6ea', far: '#efe3bd', mid: '#ecd7a0', sand: '#f4e1a4', sandLow: '#d9bb74', sandInk: '#9a7a3a',
-  grass: '#7c9a52', grassDk: '#4f6e3a', wood: '#b9824a', woodDk: '#7a4f27', cloth: '#fbf3dc', clothDk: '#d9caa2', iron: '#4a4f5c', prop: '#c98a4a',
-  gull: '#ffffff', gullWing: '#c9d3dc', beak: '#ff9a3c', bag: '#c9a26b', bagDk: '#93703f', chute: '#ff6b5a', gust: '#ff8a3d' };
 const TTHWRIGHT_NEWS = [
   '17 December 1903, Kitty Hawk. Hold right together to launch the Flyer!',
   'Flight 2: tall dunes and seagulls! The engine climbs and dives.',

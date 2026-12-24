@@ -1078,6 +1078,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
+  if (newsBox) placed.push([newsBox.x0, newsBox.y0, newsBox.x1 - newsBox.x0, newsBox.y1 - newsBox.y0]);
   st.taken = placed;   // (the pop words keep clear of these)
 }
 // the time warp: everything outside a shrinking (or growing) ring is the time tunnel

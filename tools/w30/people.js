@@ -11,7 +11,7 @@
 //   none    presses nothing but one short key every 9 s: the era must not go on by itself (and nothing may break)
 // The person plays Pip or Bo (--as=pip,bo). What a player would call a bug is looked for in every step:
 //   error / nan      the page threw, or a hero has no place        no way   nothing goes on for 60 s of play
-//   sleeps           the partner presses nothing for 12 s while the person plays and nothing goes on
+//   sleeps           the partner presses and says nothing for 12 s while the person plays and nothing goes on
 //   jitter           the partner turns round and round on the spot  apart    the partner is out of the picture for 6 s
 //   nobody there?    the Thief waits for a person who is playing
 //   same spot        a hero is bumped 5 times in one place          NOT DONE  the era is not over after --max seconds
@@ -19,7 +19,8 @@
 //        node tools/w30/people.js run [kinds] ...   the whole chase from the first era to the results card, with everything between;
 //        TRACE='(S, M) => { if (M.t > 33) console.log("T " + M.t) }' looks into it at every step (lines that begin with "T " are printed)
 //        --tail=jitter prints the last 90 steps before the first fault of that kind (MORE='S => ...' adds to each line)
-//        --words=dir reads along twice a second and names words that nobody can read (see tools/words-check.js)
+//        --words=dir reads along twice a second and names words that nobody can read (see tools/words-check.js); nothing is
+//        painted for it, which is far quicker: --pics paints and keeps a picture of each find in dir
 //        --draw=2 also paints a picture every 2 s (light on) and reports what goes wrong there; --shots=dir keeps them (--every=30)
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
@@ -71,7 +72,7 @@ function people({ era, kind, seat, seed, skill }) {
     if (S.idle && !W.idle && !['away', 'none', 'wait', 'lazy'].includes(kind)) bug('nobody there?', `the game thinks the person is gone, ${key}`); W.idle = S.idle;
     if (kind !== 'none' && M.t - W.at > 60) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
     // the partner: asleep, or turning round and round
-    { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
+    { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down || (b => b && b.t > 0)(CPU.bubbles[o.id])) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
     if (window.__tail) { const k = q => (i => (i.left ? 'L' : '') + (i.right ? 'R' : '') + (i.jump ? 'J' : '') + (i.act ? 'A' : '') + (i.down ? 'D' : ''))(q.input) + (q.face < 0 ? '<' : '>'); tail.push(`${M.t.toFixed(3)} partner ${at(o)} ${k(o)} v${Math.round(o.vx)} person ${at(p)} ${k(p)} v${Math.round(p.vx)} ${window.__more ? window.__more(S) : ''}`); if (tail.length > 90) tail.shift(); }
     const d = o.face; if (d && d !== W.face) { W.face = d; W.turns.push([M.t, o.x + S.cam.x]); } while (W.turns.length && M.t - W.turns[0][0] > 3) W.turns.shift();
     if (W.turns.length > 9 && !calm) { const x = W.turns.map(q => q[1]); if (Math.max(...x) - Math.min(...x) < 90) { bug('jitter', `partner ${at(o)}, person ${at(p)}, ${W.turns.length} turns in 3 s, ${key}`); W.turns = []; } }
@@ -103,13 +104,13 @@ async function reading(page, era, kind, seat, seed, t, seen) {
     const k = f.replace(/\d+/g, '#'), q = seen[k] || (seen[k] = { n: 0, last: -9 }); if (q.bad) continue;
     if (t - q.last > 0.8) q.n = 0; q.last = t; if (++q.n < 2) continue;
     q.bad = true; fs.mkdirSync(words, { recursive: true }); const file = `${era}-${kind}-${seat}-s${seed}-${Math.round(t)}.jpg`;
-    fs.writeFileSync(path.join(words, file), Buffer.from((await page.evaluate(() => document.getElementById('game').toDataURL('image/jpeg', 0.85))).split(',')[1], 'base64')); console.log(`WORDS ${f}  (${file})`);
+    if (args.includes('--pics')) fs.writeFileSync(path.join(words, file), Buffer.from((await page.evaluate(() => document.getElementById('game').toDataURL('image/jpeg', 0.85))).split(',')[1], 'base64')); console.log(`WORDS ${f}  (${file})`);
   }
 }
 (async () => {
   const browser = await chromium.launch(), all = [];
   const run = async (page0, era, kind, seat, seed) => {
-    const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; if (words) await page.addInitScript(require('../words-check.js').listen); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|threw|failed/i.test(t)) errs.push(t.slice(0, 260)); });
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; if (words) { await page.addInitScript(require('../words-check.js').listen); if (!args.includes('--pics')) await page.addInitScript(() => { const c = CanvasRenderingContext2D.prototype; for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'putImageData', 'clip']) c[k] = () => {}; }); } page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|threw|failed/i.test(t)) errs.push(t.slice(0, 260)); });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots) await page.evaluate(() => { window.__pics = true; }); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
     let r = { t: 0 }, next = every; const step = words ? 0.5 : draw || (shots ? every : 60), seen = {}, t0 = Date.now(); if (shots) fs.mkdirSync(shots, { recursive: true });
     for (let s = step; s <= max + step; s += step) { r = await page.evaluate(t => window.__go(t), Math.min(s, max)); if (words) await reading(page, era, kind, seat, seed, r.t, seen); if (draw || shots) { const pic = shots && r.t >= next - 0.01; if (pic) next += every; const d = await page.evaluate(q => window.__look(q), !!pic); if (pic) fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${String(Math.round(r.t)).padStart(4, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } if (r.over || r.t >= max) break; }
