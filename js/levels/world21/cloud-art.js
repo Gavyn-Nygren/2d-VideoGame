@@ -28,7 +28,8 @@ const CBart = {
 
   /* ---------- the whale ---------- */
   // origin: the middle of her back; she looks right
-  whale(c) {
+  // (wild: no meadow on her back, as 21-4 meets her)
+  whale(c, wild) {
     const D = '#1d2a36', S = Quill.path(g => { g.moveTo(-324, 68); g.bezierCurveTo(-290, 34, -264, 4, -214, 0); g.lineTo(196, 0); g.bezierCurveTo(262, 2, 326, 24, 350, 76); g.bezierCurveTo(362, 112, 344, 146, 306, 164); g.bezierCurveTo(226, 206, 60, 214, -64, 190); g.bezierCurveTo(-176, 166, -264, 122, -324, 98); g.closePath(); }), lg = c.createLinearGradient(0, 0, 0, 200); lg.addColorStop(0, '#7f98a4'); lg.addColorStop(0.34, '#546f82'); lg.addColorStop(0.72, '#374d61'); lg.addColorStop(1, '#263748'); Quill.fill(c, S, lg); const d = Quill.cut(c, S), R = Brush.rng(12);
     Quill.dabs(d, [-320, 4, 670, 120], ['#9db2b8', '#3f566a', '#6d8794', '#2f4254'], 230, { size: [16, 74], ang: 0.06, turn: 0.16, a: 0.28, seed: 4 });
     // the pale underside with its long pleats
@@ -43,6 +44,7 @@ const CBart = {
     for (const [x, y, r] of [[322, 48, 5], [302, 36, 4.4], [334, 66, 4.6], [312, 60, 3.6], [282, 26, 4], [292, 50, 3.4], [262, 34, 3], [330, 122, 4.4], [308, 134, 4], [284, 142, 3.4]]) QB.ball(c, x, y, r, y > 100 ? '#c9c4b2' : '#6d8693', 3); for (const [x, y] of [[272, 60], [-252, 54], [-206, 116], [92, 84], [-40, 118]]) for (let i = 0; i < 6; i++) { const X = x + R(-13, 13), Y = y + R(-9, 9), r = R(2.4, 4.8), K = WPen.disc(X, Y, r, r * 0.9); Quill.form(c, K, '#d8ceb8', { w: 0.9 }); Quill.fill(c, WPen.disc(X, Y, r * 0.42, r * 0.36), '#4a4246'); }
     // the socket of her eye, deep in folds
     const E = WPen.disc(240, 80, 15, 12); Quill.fill(c, E, '#33475a'); Quill.lines(c, [[222, 74, 232, 65, 246, 64, 260, 73], [220, 68, 232, 58, 248, 57, 264, 67], [224, 86, 236, 95, 250, 94, 259, 86], [222, 93, 236, 102, 252, 100]], 1.7, 'rgba(24,36,48,0.8)', { smooth: true, a: 0.5, b: 0.5 });
+    if (wild) { Quill.lines(c, [[-206, 6, 0, 8, 196, 6], [-150, 12, 10, 15, 150, 11]], 3, 'rgba(214,228,226,0.45)', { smooth: true, a: 0.3, b: 0.3 }); Quill.form(c, this.soft(-150, 2, -120, -14, -92, -20, -96, -6, -88, 3), '#4c6679', { w: 1.8 }); return; }
     // the meadow on her back: soil in the folds, turf over it
     const So = Quill.path(g => { g.moveTo(-236, 2); g.lineTo(230, 2); for (let x = 230; x > -236; x -= 14) g._add(x, 9 + 6 * Quill.n1(5, x * 0.05) + 3, 0); g.closePath(); }); Quill.fill(c, So, '#5d4a3a'); Quill.ink(c, So, 1.1, '#2c211c', { seed: 5 }); for (let i = 0; i < 9; i++) SkyInk.vine(c, -214 + i * 52 + R(-12, 12), 6, R(18, 46), SkyInk.ROCK.meadow, i + 3); SkyInk.turf(c, -238, 232, () => 0, SkyInk.ROCK.meadow, 7, { grass: 8, hang: 8, flowers: ['#e8dcc0', '#d2a548', '#c9785c'] });
   },
