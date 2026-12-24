@@ -58,40 +58,24 @@
   };
   // the page through the camera v; ink 0..1: how far the panel we go to is coloured in; fin 0..1: THE END
   function page(v, ink, fin) {
-    const n = B.n, ph = pageH(n), def = LEVELS[G.levelIndex], rs = rooms(), t = G.clock;
-    ctx.save();
-    // the desk under the page: a comic sunburst
-    ctx.fillStyle = '#1c3fa8'; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(t * 0.05); ctx.fillStyle = '#2e5fd8'; ctx.beginPath(); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.1) * 700, Math.sin(a - 0.1) * 700); ctx.lineTo(Math.cos(a + 0.1) * 700, Math.sin(a + 0.1) * 700); } ctx.fill(); ctx.restore();
+    const n = B.n, ph = pageH(n), def = LEVELS[G.levelIndex], rs = rooms(), t = G.clock, A = K.pageArt, all = rs.map((_, k) => spot(k));
+    ctx.save(); ctx.fillStyle = '#3a2219'; ctx.fillRect(0, 0, W, H);
     ctx.translate(W / 2, H / 2); ctx.scale(v.z, v.z); ctx.translate(-v.x, -v.y);
-    ctx.fillStyle = 'rgba(10,10,30,0.55)'; ctx.fillRect(12, 12, W, ph); ctx.fillStyle = '#efe3c4'; ctx.fillRect(5, 5, W, ph); ctx.fillStyle = K.PAPER; ctx.fillRect(0, 0, W, ph);
-    // the masthead
-    K.inkRect(MX, 16, W - MX * 2, 52, '#e8222e', 3); K.dotFadeX(16, 68, W * 0.45, W - MX, '#ff8a2a', 9, 0.7);
-    K.word(def.name + '!', MX + 18, 44, 38, '#ffe14a', { align: 'left', lw: 6, shadow: 3 });
-    K.box(W - MX - 172, 25, 158, 34, '#ffe14a', { sh: 3 }); K.word('Superhero City ' + levelCode(G.levelIndex), W - MX - 93, 43, 17, INK, { lw: 0 });
+    A.desk(ph); A.sheet(n, ph, all, def, levelCode(G.levelIndex));
     for (let k = 0; k < n; k++) {
-      const p = spot(k), done = B.shots[k] && (k !== B.k || ink > 0), cur = k === B.k;
-      ctx.fillStyle = INK; ctx.fillRect(p.x - 4, p.y - 4, PNW + 8, PNH + 8); ctx.fillStyle = '#fffdf4'; ctx.fillRect(p.x, p.y, PNW, PNH);
-      if (!done || (cur && ink < 1)) sketch(p.x, p.y, k);
-      if (done) { ctx.save(); ctx.beginPath(); if (cur && ink < 1) { const w = (PNW + 60) * ink; ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + w, p.y); ctx.lineTo(p.x + w - 60, p.y + PNH); ctx.lineTo(p.x, p.y + PNH); } else ctx.rect(p.x, p.y, PNW, PNH); ctx.clip(); ctx.drawImage(B.shots[k], p.x, p.y, PNW, PNH); ctx.restore(); }
+      const p = all[k], done = B.shots[k] && (k !== B.k || ink > 0), cur = k === B.k, w = (PNW + 60) * ink;
+      if (!done || (cur && ink < 1)) A.sketch(def.mode, k, p.x, p.y);
+      if (done) { ctx.save(); ctx.beginPath(); if (cur && ink < 1) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + w, p.y); ctx.lineTo(p.x + w - 60, p.y + PNH); ctx.lineTo(p.x, p.y + PNH); } else ctx.rect(p.x, p.y, PNW, PNH); ctx.clip(); ctx.drawImage(B.shots[k], p.x, p.y, PNW, PNH); ctx.restore(); }
       // the caption: hidden while the view is right inside the panel (the level has its own there)
       const a = clamp((1.75 - v.z) / 0.4, 0, 1); if (a > 0) {
-        ctx.globalAlpha = a; const s = String(rs[k].narr || rs[k].title || def.name).toUpperCase(); ctx.font = K.body(12, true); const w = ctx.measureText(s).width + 20;
-        if (k <= B.k || done) { K.box(p.x + 8, p.y + PNH - 30, Math.min(w, PNW - 16), 22, '#fff3a8', { sh: 2, lw: 2 }); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(s, p.x + 18, p.y + PNH - 18, PNW - 36); }
-        K.box(p.x + 8, p.y + 8, 28, 26, '#ffe14a', { sh: 2, lw: 2 }); K.word(String(k + 1), p.x + 22, p.y + 22, 19, INK, { lw: 0 }); ctx.globalAlpha = 1;
+        ctx.globalAlpha = a; const s = String(rs[k].narr || rs[k].title || def.name).toUpperCase(); ctx.font = K.body(12, true); const sw = ctx.measureText(s).width + 20;
+        if (k <= B.k || done) { K.box(p.x + 8, p.y + PNH - 30, Math.min(sw, PNW - 16), 22, '#fbeab0', { sh: 2, lw: 2 }); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(s, p.x + 18, p.y + PNH - 18, PNW - 36); }
+        K.box(p.x + 8, p.y + 8, 28, 26, '#f3c64c', { sh: 2, lw: 2 }); K.word(String(k + 1), p.x + 22, p.y + 22, 19, INK, { lw: 0 }); ctx.globalAlpha = 1;
       }
+      // the brush that colours it in, up and down along the wet edge
+      if (cur && done && ink > 0.02 && ink < 0.98) { const u = 0.5 + 0.5 * Math.sin(t * 19); A.brush(p.x + w - 60 * u, p.y + PNH * u, -0.55); }
     }
     if (fin > 0) { const s = clamp((fin - 0.6) / 0.3, 0, 1); if (s > 0) { ctx.save(); ctx.translate(W / 2, TOP + PNH + GAP / 2); ctx.scale(s * (1 + 0.03 * Math.sin(t * 5)), s); K.burst(0, 0, 'The end!', 2.1, -0.07); ctx.restore(); } }
     ctx.restore();
-  }
-  // a panel not drawn yet: blue pencil lines
-  function sketch(x, y, k) {
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, PNW, PNH); ctx.clip(); ctx.translate(x, y); ctx.strokeStyle = 'rgba(70,130,230,0.55)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
-    const r = i => K.hash(k * 31 + i), hx = PNW * (0.3 + r(1) * 0.4), hy = PNH * (0.34 + r(2) * 0.2);
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + r(3); ctx.moveTo(hx + Math.cos(a) * 30, hy + Math.sin(a) * 30); ctx.lineTo(hx + Math.cos(a) * 460, hy + Math.sin(a) * 460); }
-    for (let i = 0; i < 6; i++) { const bx = i * 76 + r(i + 5) * 20 - 10, bh = 40 + r(i + 9) * 90; ctx.rect(bx, PNH * 0.8 - bh, 52, bh); }
-    ctx.moveTo(0, PNH * 0.8); ctx.lineTo(PNW, PNH * 0.8);
-    for (const [px, s] of [[PNW * 0.38, 1], [PNW * 0.56, 1.05]]) { ctx.rect(px, PNH * 0.8 - 44 * s, 34 * s, 44 * s); ctx.moveTo(px + 14 * s, PNH * 0.8 - 28 * s); ctx.arc(px + 11 * s, PNH * 0.8 - 28 * s, 4, 0, 7); ctx.moveTo(px + 28 * s, PNH * 0.8 - 28 * s); ctx.arc(px + 24 * s, PNH * 0.8 - 28 * s, 4, 0, 7); }
-    ctx.stroke(); K.word('?', PNW * 0.84, PNH * 0.32, 74, 'rgba(70,130,230,0.5)', { lw: 0, rot: 0.1 }); ctx.restore();
   }
 })();
