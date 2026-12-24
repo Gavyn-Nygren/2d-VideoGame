@@ -221,6 +221,7 @@ function wizBroomStep(st, dt) {
       if (dx > -20 && dx < K.swat.r + 30 && Math.abs((o.y || 0) - (ph.y - 20)) < 140) { o.gone = true; o.goneT = 0; wizStats(st).swats++; wizPop(st, o.x, o.y - 20, 'Swat!', '#ffffff', 20); Sfx.play('wizBroomBonk'); break; }
     }
   }
+  wizNudge(st, ph.kick, ph.mode === 'wait', 2.5, 'Kick to take off! ' + wizKey(ph.kick, 'act'), { cpu: 'Hold on, here we go!' });
   if (ph.mode === 'wait') { ph.y = wizBroomGround(ph, ph.x) - 10; wizBroomSeat(st); wizBroomCam(st, dt); return; }
   // landing at a platform: the broom glides in by itself
   const nextPad = wizBroomPadX(ph.stretch + 1);

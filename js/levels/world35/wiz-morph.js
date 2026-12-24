@@ -391,7 +391,9 @@ function wizMorphStep(st, dt) {
     if (ropeP && o.rope && Math.abs(cx - o.rope) < WIZMORPH.ring && Math.abs(feet - o.pad.y) < 40) { o.ringT = ph.t; Sfx.play('wizMorphBell'); Cam.kick(0, 3); wizMorphOpen(st, o, 'Ding dong!'); }
   }
   // a garden gate falls shut behind the SHIFTER: nobody has to come back through three obstacles in the wrong shape
-  { const cx = sh.x + sh.w / 2, q = ph.obs.find(o => o.done && o.fence && o.fence.off && cx > o.fence.x1 + 40); if (q) { q.fence.off = false; q.shutT = ph.t; if (cx < q.fence.x1 + 500) Sfx.play('wizMorphRope'); } }
+  { const cx = sh.x + sh.w / 2, q = ph.obs.find(o => o.done && o.fence && o.fence.off && cx > o.fence.x1 + 40); if (q) { q.fence.off = false; q.shutT = ph.t; if (cx < q.fence.x1 + 500) Sfx.play('wizMorphRope'); }
+    // (somebody on the wrong side of a gate that is done with: it opens again)
+    const b = ph.obs.find(o => o.done && o.fence && !o.fence.off && cx < o.fence.x0 && cx > o.sx); if (b) { b.fence.off = true; b.openT = ph.t; } }
   wizMorphCam(st, dt);
   wizMorphHints(st);
 }

@@ -9,11 +9,13 @@
 //   tail    stays at the computer's heels for 8 to 20 s, then plays        lost   runs about, here and there, a third of the time
 //   holder  holds one key down for 8 to 20 s, then plays for a while       chaos  nothing but random keys for 6 to 14 s, then plays
 //   far     turns round and goes back a long way, 4 to 14 s, over whatever is there
+//   hints   goes where a player would, but presses the wand key only while a hint on the screen names it
 //   mix     another one of these every 8 to 20 s
 //   idle    presses nothing at all: the class must NOT end, and nobody may be hurt (needs no --max: 60 s are enough)
 // Usage: node tools/w35/people.js [class,class | all (each class by itself) | level (from start to finish)] [--styles=lag,slow] [--as=pip,bo]
 //        [--seeds=1,2] [--max=400 (s for each class)] [--jobs=3] [--draw=5 (draws every 5 s, to find faults in the pictures)]
 //        [--log=T0:T1:EVERY --expr="ph.mode" (st, ph; players in world px)] [--quiet (only the faults)] [--said]
+//        [--toss=25 (about every 25 s one of the two is set down somewhere in the picture where he stood before)]
 //        [--leaps (who was somewhere else from one step to the next, and what the picture said)]
 //        [--shots=<folder> --every=8 (pictures with the light on; needs --jobs=1 or 2)] [--at=g3 (exam)] [--root=<another copy>]
 // Every step is checked. FAULT: an error, a hero without a place, a class that does not end, a hero out of the picture for more than 4 s,
@@ -21,12 +23,12 @@
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, flag = k => args.includes('--' + k);
-const ORDER = ['broom', 'lift', 'cauldron', 'glow', 'morph', 'size', 'frostflame', 'shield', 'portal', 'beast', 'exam', 'duel'], ALL = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'away', 'mash', 'tail', 'lost', 'holder', 'chaos', 'far', 'mix'];
+const ORDER = ['broom', 'lift', 'cauldron', 'glow', 'morph', 'size', 'frostflame', 'shield', 'portal', 'beast', 'exam', 'duel'], ALL = ['good', 'lag', 'slow', 'stand', 'ahead', 'crowd', 'back', 'away', 'mash', 'tail', 'lost', 'holder', 'chaos', 'far', 'hints', 'mix'];
 const first = args.find(a => !a.startsWith('--')) || 'all', what = first === 'all' ? ORDER : first.split(','), styles = opt('styles', ALL.join(',')).split(','), seats = opt('as', 'pip,bo').split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', 400), draw = +opt('draw', 0), shots = opt('shots', ''), every = +opt('every', 8);
 const root = path.resolve(opt('root', path.join(__dirname, '..', '..'))), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0');
 
 // (runs in the page)
-function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps }) {
+function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps, toss }) {
   window.requestAnimationFrame = () => 0; for (const k of ['overlay', 'toast']) { const e = document.getElementById(k); if (e) e.style.display = 'none'; }
   const dice = s => { s = (s >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }, game = dice(seed * 7919 + 3), R = dice(seed * 104729 + seat * 77 + name.length * 13 + name.charCodeAt(0));
   Math.random = game; const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.wizschool.test, me = seat, KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'], whole = what === 'level';
@@ -43,6 +45,10 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
       if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : o.jump ? 0.28 : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
     }
     if (style === 'far') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 8 + R() * 14 : 4 + R() * 10; } return H.free ? o : { left: true, jump: (Math.abs(p.vx) < 20 || R() < 0.02) && Math.floor(H.t * 4) % 2 === 0, act: R() < 0.01 }; }
+    if (style === 'hints') {
+      const h = st.hints[me], out = Object.assign({}, o, { act: false }); if (!h || h.t < 0.35 || !h.text.includes(window.wizKey(me, 'act'))) { H.beat = 0; return out; }
+      H.beat = (H.beat || 0) + dt; out.act = /hold|then| and /i.test(h.text) ? o.act : H.beat % 0.45 < 0.1; return out;   // (more than one key, or a long press: as a look at the picture says)
+    }
     if (style === 'away') return H.off.some(([a, b]) => H.t > a && H.t < b) ? {} : o;
     if (style === 'slow') { if (H.pause > 0) { H.pause -= dt; return {}; } H.next -= dt; if (H.next <= 0) { H.pause = 2 + R() * 3; H.next = 6 + R() * 7; } return !o.act && !o.down && Math.floor(H.t * 10) % 3 === 2 ? Object.assign({}, o, { left: false, right: false }) : o; }
     if (style === 'ahead') {
@@ -80,9 +86,16 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
     const c = C(), k = P.CPU.last[c.id] || {}, d = k.left ? -1 : k.right ? 1 : 0; if (d && c.grounded) { if (W.dir && d !== W.dir && now() - W.dirT < 0.25) { W.turns.push([now(), c.x]); while (W.turns[0][0] < now() - 3) W.turns.shift(); if (W.turns.length > 8 && Math.max(...W.turns.map(q => q[1])) - Math.min(...W.turns.map(q => q[1])) < 60) { bug('trembles', `computer at ${place(c)}, person ${place(G.players[me])}`); W.turns = []; } } W.dir = d; W.dirT = now(); }
     const x = c.x + st.cam.x, y = c.y + st.cam.y; if (Math.hypot(x - W.ax, y - W.ay) > 26) { if (W.still > 12) L.notes.push(`${st.phase} ${(now() - W.t0 - W.still).toFixed(0)}-${(now() - W.t0).toFixed(0)} s: computer stood at ${Math.round(W.ax)},${Math.round(W.ay + c.h)}, person ${place(G.players[me])} (${style}) ${pre()}`); W.ax = x; W.ay = y; W.still = 0; } else W.still += DT;
   };
+  // (--toss: set down on a spot of this picture where the same hero stood before)
+  let tossT = 4; const throwOne = () => {
+    const st = G.mst, cam = st.cam; if (!W || st.cut || st.celebT > 0 || G.introT > 0) return; const S = W.spots || (W.spots = []);
+    if (n % 30 === 0) for (const p of G.players) if (p.grounded) { S.push([p.x + cam.x, p.y + cam.y, p.id]); if (S.length > 400) S.shift(); }
+    if ((tossT -= DT) > 0) return; tossT = toss * (0.5 + R()); const p = G.players[R() < 0.5 ? 0 : 1], l = S.filter(q => q[2] === p.id && q[0] > cam.x + 10 && q[0] < cam.x + 900 && q[1] > cam.y && q[1] < cam.y + 500), q = l[Math.floor(R() * l.length)];
+    if (q) { Object.assign(p, { x: q[0] - cam.x, y: q[1] - cam.y - 2, vx: 0, vy: 0, grounded: false }); W.at = null; }
+  };
   window.__go = secs => {
     const until = now() + secs; for (; now() < until && G.mode === 'play' && !(W && W.done && !whole) && now() - (W ? W.t0 : 0) < max; n++) {
-      P.step(DT); G.clock += DT; if (window.__pics) { for (const p of G.players) if (p.alive) P.heroAnim(p); if (n % 2) P.updateParticles(DT * 2); } watch(); if (draw && n % Math.round(draw / DT) === 0) P.render(1 / 60);
+      P.step(DT); G.clock += DT; if (toss) throwOne(); if (window.__pics) { for (const p of G.players) if (p.alive) P.heroAnim(p); if (n % 2) P.updateParticles(DT * 2); } watch(); if (draw && n % Math.round(draw / DT) === 0) P.render(1 / 60);
       const t = now() - W.t0; if (t >= log[0] && t <= log[1] && n % Math.round(log[2] / DT) === 0) { const st = G.mst, ph = st.ph; for (const p of G.players) { p.x += st.cam.x; p.y += st.cam.y; } let v; try { v = JSON.stringify(eval(expr)); } catch (e) { v = e.message; } for (const p of G.players) { p.x -= st.cam.x; p.y -= st.cam.y; } L.out.push(`${t.toFixed(1)} person ${place(G.players[me])} computer ${place(C())} ${ks(me)} ${ks(1 - me)} ${v}`); }
     }
     const end = G.mode !== 'play' || W.done && !whole, late = !end && now() - W.t0 >= max; return { t: now(), end, late, mode: G.mode, where: `${G.mst.phase} ${W.key}, person ${place(G.players[me])}, computer ${place(C())}`, sum: Math.round(G.players[0].x * 31 + G.players[1].x * 7 + G.players[0].y), bugs: L.bugs, notes: L.notes, leaps: L.leaps, out: L.out, cls: L.cls, said: [...said], errs: [...P.CPU.errs], oops: G.mst.stats.oops.concat(G.mst.stats.team) };
@@ -94,7 +107,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
   const run = async (W, cls, style, as, seed) => {   // (W: this worker's page, used again as long as nothing goes wrong)
     let page = W.page; const errs = W.errs || (W.errs = []); if (!page) { page = W.page = await browser.newPage({ viewport: { width: 960, height: 540 } }); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => (m.type() === 'error' || /Lighting is off|is not defined/.test(m.text())) && errs.push(m.text().slice(0, 300)));
     await page.goto('file://' + path.join(root, 'index.html') + (shots ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); if (shots) await page.waitForFunction(() => document.fonts.status === 'loaded'); } errs.length = 0;
-    await page.evaluate(people, { what: cls, style, seat: as === 'bo' ? 1 : 0, seed, max: style === 'idle' ? 60 : ['good', 'lag', 'slow'].includes(style) ? max : max * 1.6, draw, log, expr, at: opt('at', ''), leaps: flag('leaps') }); if (shots) await page.evaluate(() => { window.__pics = true; });
+    await page.evaluate(people, { what: cls, style, seat: as === 'bo' ? 1 : 0, seed, max: style === 'idle' ? 60 : ['good', 'lag', 'slow'].includes(style) ? max : max * 1.6, draw, log, expr, at: opt('at', ''), leaps: flag('leaps'), toss: +opt('toss', 0) }); if (shots) await page.evaluate(() => { window.__pics = true; });
     let r, i = 0; for (;;) { r = await page.evaluate(s => window.__go(s), shots ? every : 20); if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.evaluate(() => { for (let k = 0; k < 3; k++) window.__pipbo.render(1 / 30); }); await page.screenshot({ path: path.join(shots, `${cls}-${style}-${as}-s${seed}-${String(++i).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 82 }); } if (r.end || r.late) break; }
     const bugs = [...errs.slice(0, 3).map(e => 'error ' + e), ...r.errs.map(e => 'error in the computer ' + e), ...r.bugs]; if (style === 'idle') { if (r.end) bugs.push('ended all by itself'); if (r.oops.some(q => q)) bugs.push('hurt while nobody plays ' + r.oops); } else if (r.late) bugs.unshift('NOT DONE ' + r.where);
     all.push({ cls, bugs, key: r.sum + '|' + r.t }); if (bugs.length || shots || cls === 'level') { await page.close(); W.page = null; } for (const l of r.leaps) console.log(`leap ${style} ${as} s${seed} ` + l); if (flag('quiet') && !bugs.length) return;

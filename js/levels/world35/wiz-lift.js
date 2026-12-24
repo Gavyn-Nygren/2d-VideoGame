@@ -423,6 +423,11 @@ function wizLiftHints(st) {
   const ph = st.ph, lf = G.players[ph.lift], rd = G.players[ph.ride];
   if (ph.t < 2.5 && !ph.hinted) { ph.hinted = true; wizHint(st, ph.lift, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' }); wizHint(st, ph.ride, 'Grab books: ' + wizKey(ph.ride, 'act'), { life: 4, cpu: 'I\'ll ride!' }); }
   if (lf.ground && lf.ground.slab) { if ((ph.offT = (ph.offT || 0) + DT) > 3 && !st.hints[ph.lift]) { ph.offT = 0; wizHint(st, ph.lift, 'Step off the slab, then lift it!', { life: 2.5, cpu: 'Hopping off!' }); } } else ph.offT = 0;
+  // whoever has forgotten his key is told again: the rider beside a book or the woken switch, the lifter while the partner waits on the slab
+  const k = ph.floor, cx = rd.x + rd.w / 2, cy = rd.y + rd.h / 2, f = WIZLIFT_FLOORS[k], P = wizLiftPlan(st)[ph.lift], full = ph.got[k] >= WIZLIFT.need;
+  const sw = f && !ph.open[k] && full && Math.abs(cx - f.sw[0]) < 40 && Math.abs(rd.y + rd.h - wizLiftBase(k) + f.sw[1]) < 40;
+  wizNudge(st, ph.ride, sw || ph.books.some(b => !b.got && b.floor === k && Math.hypot(b.x - cx, b.y - cy) < WIZLIFT.grab), 1.5, (sw ? 'Press the switch: ' : 'Grab books: ') + wizKey(ph.ride, 'act'), { cpu: 'Got it!' });
+  wizNudge(st, ph.lift, !ph.held && !ph.tired && P && P.hold === 'act' && !(lf.ground && lf.ground.slab), 4, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' });
   if (ph.tired && !st.hints[ph.lift]) wizHint(st, ph.lift, 'Out of puff! Rest a moment...', { life: 1.5, cpu: 'Catching my breath!' });
 }
 function wizLiftCam(st, dt) {

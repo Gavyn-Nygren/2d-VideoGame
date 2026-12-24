@@ -603,7 +603,16 @@ function wizHelp(st, text, o = {}) {
 // a bubble over player id; in 1-player mode the computer's own bubble shows o.cpu (or nothing)
 function wizHint(st, id, text, o = {}) {
   if (typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id)) text = o.cpu || null;
-  if (text) st.hints[id] = { text, t: 0, life: o.life || WIZ.hintLife, gold: !!o.gold };
+  if (!text) return;
+  // (asked for again while it is still up: it stays, it does not start to come up anew in every step)
+  const h = st.hints[id], life = o.life || WIZ.hintLife; if (h && h.text === text) { h.life = Math.max(h.life, h.t + Math.min(life, 0.6)); return; }
+  st.hints[id] = { text, t: 0, life, gold: !!o.gold };
+}
+// a reminder for somebody who has had one thing to do for T seconds and has not done it (call it in every step; on: it is still to do)
+function wizNudge(st, id, on, T, text, o) {
+  const N = st.nudge || (st.nudge = [0, 0]);
+  N[id] = on ? N[id] + DT : 0; if (N[id] < T || st.hints[id]) return;
+  N[id] = 0; wizHint(st, id, text, o);
 }
 function wizPop(st, x, y, text, col = C.paper, size = 22) { const q = { x, y, text, col, size, vx: 0, t: 0 }; st.pops.push(q); return q; }   // (vx: it travels along with somebody fast)
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }

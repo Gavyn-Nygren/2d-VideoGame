@@ -161,17 +161,17 @@ const WIZEX_FF = {
     let PA, PB;
     const ax = wizExCx(A), bx = wizExCx(B);
     // the RUNNER is still on the near side and the ice in front of them is gone: the WAND comes back and lays it anew
-    const bare = [10, 50, 90, 130].some(d => bx < o.x1 - d && !iced(Math.max(bx, o.x0) + d)), back = !across(B) && bare && ax > Math.max(bx + 90, o.x0 + 44) ? { why: 'frost', x: bx < o.x0 ? o.x0 + 6 : bx + 46, dead: 4, hold: true, say: 'Freeze the bridge again: hold ' + wizExKey(A.id, 'act') + '!' } : null;
+    const bare = [10, 50, 90, 130].some(d => bx < o.x1 - d && !iced(Math.max(bx, o.x0) + d)), back = !across(B) && bare && ax > Math.max(bx + 90, o.x0 + 44) ? { why: 'frost', x: bx < o.x0 ? o.x0 + 6 : bx + 46, dead: 4, face: 1, hold: true, say: 'Freeze the bridge again: hold ' + wizExKey(A.id, 'act') + '!' } : null;
     if (th.off) {
       // (the thorns are gone; whoever is still on the near side crosses on fresh ice: the FROST player lays it)
       const [GA, GB] = wizExGoOn(g);
-      PA = across(A) ? GA : { why: 'frost', x: o.x1 + 50, hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
+      PA = across(A) ? GA : { why: 'frost', x: o.x1 + 50, face: 1, hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
       PB = across(B) ? (across(A) ? GB : { why: 'wait', x: o.x1 + 60 }) : { why: 'cross', x: iced(bx + 26) && ax > bx ? o.x1 + 40 : Math.min(bx, o.x0 - 20) };
       return [back || PA, PB];
     }
     if (!across(B)) {
       // FROST walks just ahead of FLAME, laying the bridge (the ice runs out after 5 s: the bridge is laid fresh for them)
-      PA = { why: 'frost', x: clamp(bx + 70, o.x0 - 6, o.x1 + 50), hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
+      PA = { why: 'frost', x: clamp(bx + 70, o.x0 - 6, o.x1 + 50), face: 1, hold: ax > o.x0 - 40 && ax < o.x1 + 30, say: 'Hold ' + wizExKey(A.id, 'act') + ' to freeze a bridge over the ink!' };
       if (back) PA = back;
       // (FLAME crosses right behind FROST, never ahead of the new ice)
       if (bx > o.x0 - 4) PB = { why: 'cross', x: ax > o.x1 + 6 ? (iced(bx + 26) ? o.x1 + 40 : bx) : Math.min(ax - 26, iced(bx + 26) ? o.x1 + 40 : bx), say: 'Stay right behind your partner on the ice!' };
@@ -179,7 +179,7 @@ const WIZEX_FF = {
     } else {
       const fx = th.x0 - 60;
       PB = { why: 'burn', x: fx, face: 1, hold: Math.abs(bx - fx) < 30 && B.face > 0, say: 'Hold ' + wizExKey(B.id, 'act') + ' to burn the thorns!' };
-      PA = across(A) ? { why: 'wait', x: th.x0 - 150 } : { why: 'frost', x: o.x1 + 50, hold: ax > o.x0 - 40 };
+      PA = across(A) ? { why: 'wait', x: th.x0 - 150 } : { why: 'frost', x: o.x1 + 50, face: 1, hold: ax > o.x0 - 40 };
     }
     return [PA, PB];
   },
@@ -1362,7 +1362,8 @@ function wizExR2(st, dt, S, sol) {
     if (onH || wizExNearEye(ph, S)) { if (ph.eyeOpen) wizExStrike(st, S); else wizPop(st, ph.eye.x, ph.eye.y - 56, 'It\'s shut! Hold the Lift!', '#ffffff', 15); }
     else if (ph.inD && ph.outD) { ph.inD = ph.outD = null; Sfx.play('wizPoClear'); wizPop(st, wizExCx(S), S.y - 24, 'Wiped!', '#ffffff', 14); }
     else if (!sel) wizPop(st, wizExCx(S), S.y - 24, 'No plate in reach!', '#ffffff', 14);
-    else if (!(ph.inD && ph.inD.q === sel)) {
+    else if (ph.inD && ph.inD.q === sel) { ph.inD = null; Sfx.play('wizPoClear'); wizPop(st, wizExCx(S), S.y - 24, 'Wiped!', '#ffffff', 14); }   // (the same plate again: a change of mind)
+    else {
       const door = { q: sel, t: life };
       if (!ph.inD) ph.inD = door; else { ph.outD = door; ph.inD.t = life; }
       const P = wizExPlates(ph)[sel]; wizStats(st).doors++; Sfx.play(ph.outD ? 'wizPoOut' : 'wizPoIn'); wizSparks(P.x, P.y - 20, 'door', 10);
