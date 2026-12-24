@@ -26,11 +26,21 @@
   const act = p => (S(p).m === 'pull' ? true : !CPU.last[p.id].act);
 
   // where a vine that nobody holds will hang in `t` seconds (somebody who just let go leaves it swinging wildly)
-  const willBe = (v, t) => { let th = v.th, om = v.om; const w2 = 1500 / v.L; if (v.by) return 1e9; for (let q = 0; q < t; q += 0.03) { om = (om + ((Math.sin((G.time + q) * Math.sqrt(w2) + v.i) * 0.26 - th) * 1.2 - w2 * Math.sin(th)) * 0.03) * 0.979; th = clamp(th + om * 0.03, -1.2, 1.2); } return v.x + Math.sin(th) * v.L; };
+  const swung = (v, w, q, dt) => { const w2 = 1500 / v.L; w.om = (w.om + ((Math.sin((G.time + q) * Math.sqrt(w2) + v.i) * 0.26 - w.th) * 1.2 - w2 * Math.sin(w.th)) * dt) * Math.exp(-0.7 * dt); w.th = clamp(w.th + w.om * dt, -1.2, 1.2); return v.x + Math.sin(w.th) * v.L; };
+  const willBe = (v, t) => { if (v.by) return 1e9; const w = { th: v.th, om: v.om }; let x = v.hx; for (let q = 0; q < t; q += 0.03) x = swung(v, w, q, 0.03); return x; };
+  // letting go of the vine `v` now: does the flight end at the vine `n`?
+  const meets = (v, n) => {
+    if (n.by) return false; const w = { th: n.th, om: n.om }, sp = v.om * v.L, dt = 1 / 60; let x = v.hx, y = v.hy + 1, vx = clamp(sp * Math.cos(v.th) * 1.05, -420, 420), vy = -sp * Math.sin(v.th) * 0.8 - 330;
+    for (let q = 0; q < 1.1; q += dt) {
+      const hx = swung(n, w, q, dt), hy = n.y + Math.cos(w.th) * n.L; if (Math.abs(x - hx) < 17 && Math.abs(y + 2 - hy) < 24) return true;
+      const d = x < hx - 4 ? 1 : x > hx + 4 ? -1 : 0; vx = approach(vx, d * PHYS.maxRun, (d ? PHYS.accA : PHYS.fricA) * dt); vy += PHYS.g * dt; x += vx * dt; y += vy * dt; if (y > TARPIT.gy) return false;
+    }
+    return false;
+  };
   // swing over a pit on the vines `list` (from left to right), landing past `far`
   function swing(st, p, list, edge, far) {
     const M = G.mst, s = S(p), out = {}, cx = cpuCx(p);
-    if (s.m === 'vine') { const v = s.v; out.right = v.om >= 0; out.left = !out.right; if (v.th > 0.72 && v.om > 0.25 && s.t > 0.4) { out.left = false; out.right = true; out.jump = !CPU.last[p.id].jump; } return out; }
+    if (s.m === 'vine') { const v = s.v; out.right = v.om >= 0; out.left = !out.right; const n = list.map(i => M.vines[i]).find(q => !q.torn && q.hx > v.hx + 40 && q !== v); if (n && s.t < 12 ? s.t > 0.4 && v.om > 0.1 && meets(v, n) : v.th > 0.72 && v.om > 0.25 && s.t > 0.4) { out.left = false; out.right = true; out.jump = !CPU.last[p.id].jump; } return out; }
     const next = list.map(i => M.vines[i]).find(v => !v.torn && v.hx > cx - 14 && !(s.last === v && s.cd > 0));
     if (!p.grounded) { if (cx > far - 150 || !next) { out.right = true; out.jump = p.vy < 0; return out; } return air(out, p, next.hx, 4); }
     if (cx < edge - 95) return go(st, p, (edge - 80) / T, 12);
