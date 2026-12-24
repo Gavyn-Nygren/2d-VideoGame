@@ -685,13 +685,13 @@ const ZFG = (() => {
    World 25 is added from here (not in the WORLDS literal and LEVELS list of level-list.js), so it lands after any
    worlds 22-24 that get built later, and never conflicts with them. World index 24. */
 WORLDS[24] = { name: 'Zombie Acres', blurb: 'Chop, dig and build a fort before the sun goes down. Then hold off the zombies, wave after wave!',
-  // an old farm in autumn, at nightfall
-  theme: { skyTop: '#151a33', skyBot: '#4a4870', hillFar: '#2a3246', hillNear: '#222a3a', sun: 'rgba(235, 235, 220, 0)', sunGlow: 'rgba(200, 210, 255, 0)',
+  // an old farm on a golden autumn evening (what shows of the sky until it is painted, too)
+  theme: { skyTop: '#6b99bb', skyBot: '#e9cf9a', hillFar: '#8f9aa0', hillNear: '#6f7442', sun: 'rgba(235, 235, 220, 0)', sunGlow: 'rgba(200, 210, 255, 0)',
     stone: '#5c3a24', stoneLight: '#7a5034', stoneEdge: '#3d2616', grass: '#5fae4a', grassDark: '#3a7a33', plank: '#a8743f', plankDark: '#6e4824', rope: '#d8c890', ropeDark: '#6a5a2a' } };
 
 LEVELS.push(
   // ----- BEGIN 25-1 Defend the Heart (mode 'zombiefort', js/levels/world25/) -----
-  { name: 'Defend the Heart', world: 24, kind: 'team', mode: 'zombiefort', ownHUD: true, noFalls: true, passPartners: true, noTime: true, noTiles: true, big: true, recordName: 'Defend the Heart 2', drawn: true,
+  { name: 'Defend the Heart', world: 24, kind: 'team', mode: 'zombiefort', ownHUD: true, noFalls: true, passPartners: true, noTime: true, noTiles: true, big: true, recordName: 'Defend the Heart 2', drawn: true, loadScene: 'zfroad',
     cam: { zoom: 1.3, min: 0.68, look: 0, leash: false, y: 0.6 },
     act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
