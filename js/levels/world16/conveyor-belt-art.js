@@ -369,6 +369,7 @@ function cbeltHud(st) {
   if (st.pw <= 0) { for (const q of st.q) { const l = C0.L.find(l => l.k === 'start' && l.c === q.k); if (q.lvr) { if (st.pull[q.k] < 1) HUD.prompt(q.k, 'act', 'Hold!', at(q, 26)); } else if (st.t > 1.4) HUD.point(l.x, l.y - 92, { id: q.k }); } return; }
   if (b.s === 'ride') { const o = C0.O.find(o => o.k !== 'gap' ? (o.hop || o.duck) && !st.ob[o.id] && o.x > b.x - 40 : o.x > b.x), d = o ? o.x - b.x : 1e9; if (o && d < (o.duck ? 330 : 360)) { st.tips = st.tips || {}; const k = o.duck ? 'duck' : 'hop', seen = st.tips[k] = st.tips[k] || {}; seen[o.id === undefined ? 'g' + o.x : o.id] = 1; if (Object.keys(seen).length < 6 || d < 0) for (const q of st.q) if (q.s === 'ball') HUD.prompt(q.k, o.duck ? 'down' : 'jump', o.duck ? 'Duck!' : 'Together!', at(q)); } return; }
   for (const q of st.q) {
+    if (q.miss && st.t - q.miss < 2.5 && Math.hypot(q.x - b.x, q.y - b.y) > CBELT.reach) HUD.point(b.x, b.y - b.R - 40, { id: q.k, text: 'Come closer' });   // (whoever ran on ahead and throws from there: an arrow over the ball)
     if (q.miss && st.t - q.miss < 0.8) { HUD.prompt(q.k, 'act', 'Too far', at(q)); continue; } if (q.lvr) { const l = q.lvr; HUD.prompt(q.k, 'act', { press: 'Hold it up!', flip: 'Turn it round!', lift: 'Hold!', flap: 'Raise it!' }[l.k] || 'Pull', at(q)); continue; }
     if (b.layer === 0 && st.sweets < 26) { if (q.stack.length >= 2 && Math.hypot(q.x - b.x, q.y - b.y) < CBELT.reach) HUD.prompt(q.k, 'act', 'Throw!', at(q)); else if (!q.moved) HUD.prompt(q.k, ['left', 'right'], 'Go!', at(q)); }
   }
