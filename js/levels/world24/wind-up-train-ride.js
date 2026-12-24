@@ -23,7 +23,7 @@ const RAIL = {
   // where a good track goes: the marbles lie along it and the computer follows it. A third number is a loop
   WAY: [[860, 2540], [1110, 2545, 1], [1370, 2410], [1620, 2520], [1840, 2440], [2080, 2530], [2350, 2350], [2660, 2500, 1], [2920, 2410], [3160, 2560], [3330, 2470], [3545, 2360], [3760, 2470], [3925, 2470], [4090, 2360], [4300, 2190], [4480, 2260], [4665, 2330], [4860, 2360], [5080, 2350], [5330, 2470], [5500, 2580],
     [5640, 2480], [5790, 2370], [5980, 2180], [6200, 1990], [6430, 1790], [6660, 1580], [6890, 1330], [7060, 1330], [7330, 1290], [7560, 1240], [7800, 1300], [7990, 1330], [8160, 1200], [8330, 1110], [8500, 1200], [8680, 1380, 1], [8960, 1360], [9120, 1480], [9300, 1840], [9480, 2220], [9640, 2440], [9820, 2540],
-    [10080, 2570], [10330, 2440], [10560, 2480], [10680, 2480], [10880, 2380], [11060, 2360], [11230, 2440], [11370, 2430], [11560, 2380], [11840, 2320], [12120, 2400], [12330, 2540], [12600, 2570], [12860, 2430], [13100, 2510], [13415, 2440], [13640, 2540, 1], [13920, 2570], [14330, 2480], [14560, 2280], [14860, 2230], [15160, 2330], [15350, 2440], [15560, 2550, 1], [15850, 2540], [16150, 2560], [16500, 2570],
+    [9960, 2560], [10190, 2455], [10340, 2436], [10560, 2480], [10680, 2480], [10880, 2380], [11060, 2360], [11230, 2440], [11370, 2430], [11560, 2380], [11840, 2320], [12120, 2400], [12330, 2540], [12600, 2570], [12860, 2430], [13100, 2510], [13415, 2440], [13640, 2540, 1], [13920, 2570], [14330, 2480], [14560, 2280], [14860, 2230], [15160, 2330], [15350, 2440], [15560, 2550, 1], [15850, 2540], [16150, 2560], [16500, 2570],
     [17160, 2180], [17920, 1700], [18200, 1650], [18520, 1570], [18840, 1660, 1], [19200, 1520], [19580, 1650], [19960, 1550], [20420, 1670], [20700, 1740], [21000, 1960], [21200, 1950], [21360, 1830], [21500, 1700]],
   MARB: [[900, 3150, 26], [3260, 5480, 22], [5700, 6900, 14], [7050, 8900, 16], [9080, 9760, 10], [10050, 12280, 20], [12650, 16350, 30], [16700, 20300, 26], [20700, 21440, 8]],
   // the toys that want to come along: [kind, x, y of what they stand on]
@@ -88,14 +88,16 @@ const RAIL = {
       if (q.back > 0) { q.diz = Math.max(q.diz, 0.2); st.tr.v = -260; st.tr.clunk = 0.2; const n = Math.min(q.back, Math.floor((gap - 96) / this.DS)); if (n > 0) { q.back -= n; this.unlay(st, n); } if (st.tr.s < this.trainLen(st) + 20) q.back = 0; }
       q.diz -= dt; q.v = 0; return;
     }
-    const far = st.fin === 'build', want = st.zone === 5 ? 305 : 325; let u = far ? 290 : clamp(st.tr.v + (want - gap) * 2.2, gap > 540 ? 0 : 135, 470); if (st.t < 0.9) u = 0; q.v = u; const ds = u * dt; if (ds <= 0) return;
+    q.steer = (down ? 1 : 0) - (up ? 1 : 0); const far = st.fin === 'build' || st.stopS, want = st.zone === 5 ? 305 : 325; let u = far ? 290 : clamp(st.tr.v + (want - gap) * 2.2, gap > 540 ? 0 : 135, 470); if (st.t < 0.9) u = 0; q.v = u; const ds = u * dt; if (ds <= 0) return;
     if (press && !q.loop) { if (q.cd > 0) Sfx.play('wtNo'); else if (this.room(st, q)) { q.loop = { x: q.x, y: q.y, a: q.a, g: 0, s0: T }; Sfx.play('wtLoop'); } else { Sfx.play('wtNo'); FX.word('No room!', q.x, q.y - 60, '#f4ecd8', 18); q.cd = 0.4; } }
     if (q.loop) {
       const l = q.loop; l.g = Math.min(1, l.g + ds / (6.2832 * this.LR + 30)); const [x, y] = this.loopAt(l.x, l.y, l.g), a = l.a, c = Math.cos(a), s = Math.sin(a), X = x - l.x, Y = y - l.y; q.x = l.x + X * c - Y * s; q.y = l.y + X * s + Y * c; q.a = a - l.g * 6.2832;
       if (l.g >= 1) { q.a = a; st.loops.push({ s0: l.s0, s1: T, sm: (l.s0 + T) / 2, x: l.x + 28, y: l.y - 92, done: 0 }); q.loop = null; q.cd = 0.9; st.ring.forEach(r => { if (Math.abs(r.x - l.x) < 190) r.done = 1; }); }
     } else {
       // where the nose points: up, down, or slowly back to level; it lifts by itself over the ground and under a ceiling
-      let tgt = up && !down ? -1.36 : down && !up ? 1.26 : 0, R = up || down ? this.R : 200; const H = this.TOP, g = this.under(st, q.x, q.y, 20) - H, hg = g - q.y, on = this.floor(st, q.x) - H, sl = Math.abs(on - g) < 2 ? this.slope(st, q.x) : 0, c = this.over(st, q.x, q.y) + 50, hc = q.y - c;
+      let tgt = up && !down ? -1.36 : down && !up ? 1.26 : 0, R = up || down ? this.R : 200; const to = st.plan && st.plan[1].to;
+      // (three bonks at the same spot: from now on it finds the way there by itself, whenever nobody steers)
+      if (!up && !down && to && q.x < (q.aid || 0)) { tgt = clamp(Math.atan2(to[1] - q.y, Math.max(20, to[0] - q.x)), -1.36, 1.26); R = this.R; } const H = this.TOP, g = this.under(st, q.x, q.y, 20) - H, hg = g - q.y, on = this.floor(st, q.x) - H, sl = Math.abs(on - g) < 2 ? this.slope(st, q.x) : 0, c = this.over(st, q.x, q.y) + 50, hc = q.y - c;
       if (hg < 3 && q.a >= sl - 0.06 && !up) { tgt = sl; R = 46; } else if (q.a > sl && hg < this.R * (1 - Math.cos(q.a - sl)) + 6) { tgt = Math.min(tgt, sl); R = this.R * 0.92; }
       if (hg > -2) for (const d of [30, 60, 90]) { const X = q.x + d * Math.cos(q.a); if (X > q.x + 4 && q.y + Math.sin(q.a) * d > this.floor(st, X) - H + 1 && Math.abs(on - g) < 400) { const s2 = this.slope(st, X); if (tgt > s2 - 0.12) { tgt = Math.min(tgt, s2 - 0.12); R = 80; } } }
       if (q.a < 0 && hc < this.R * (1 - Math.cos(q.a)) + 6) { tgt = Math.max(tgt, 0); R = this.R * 0.9; }
@@ -107,19 +109,29 @@ const RAIL = {
     }
     q.f += ds; while (q.f >= this.DS) { q.f -= this.DS; this.point(st, q.x - Math.cos(q.a) * q.f, q.y - Math.sin(q.a) * q.f, q.a); st.lay += this.DS; if (st.lay >= 32) { st.lay = 0; Sfx.play('wtClack', 0.92 + (st.tk.x.length / 4 % 3) * 0.07); } }
   },
-  room(st, q) { const y0 = q.y - 2 * this.LR - 46; if (Math.abs(q.a) > 0.75 || y0 < this.nodes(this.SKY, q.x)) return false; return !st.solid.some(s => !s.off && s.x0 < q.x + 160 && s.x1 > q.x - 110 && s.y0 < q.y - 14 && s.y1 > y0) && this.floor(st, q.x - 90) > q.y - 120 && this.floor(st, q.x + 130) > q.y - 60 && !(st.castle > 0.5 && Math.hypot(st.drag.x - q.x, st.drag.y - q.y + 90) < 190); },
+  room(st, q) { const y0 = q.y - 2 * this.LR - 46; if (q.x > 20330 || Math.abs(q.a) > 0.75 || y0 < this.nodes(this.SKY, q.x)) return false; return !st.solid.some(s => !s.off && s.x0 < q.x + 160 && s.x1 > q.x - 110 && s.y0 < q.y - 14 && s.y1 > y0) && this.floor(st, q.x - 90) > q.y - 120 && this.floor(st, q.x + 130) > q.y - 60 && !(st.castle > 0.5 && Math.hypot(st.drag.x - q.x, st.drag.y - q.y + 90) < 190); },
   // the layer runs into something solid: along it if it can, bonk if it is head on
   walls(st, q) {
     for (const s of st.solid) {
       if (s.off) continue; const L = q.x - (s.x0 - 24), T = q.y - (s.y0 - 11), B = s.y1 + 46 - q.y, E = s.x1 + 8 - q.x; if (L <= 0 || T <= 0 || B <= 0 || E <= 0) continue; const m = Math.min(L, T, B, E);
-      if (m === L) { if (Math.abs(q.a) > 0.86 && !(q.a > 0 && q.y > this.floor(st, q.x) - this.TOP - 12)) { /* (down along its side, but not into the corner on the ground: that is a bonk too) */ q.x = s.x0 - 24; q.a += clamp(Math.sign(q.a) * 1.52 - q.a, -0.05, 0.05); } else return this.bonk(st, s); } else if (m === T) { q.y = s.y0 - 11; q.a = Math.min(q.a, 0.02); } else if (m === B) { q.y = s.y1 + 46; q.a = Math.max(q.a, -0.02); } else q.x = s.x1 + 8;
+      if (m === L) { q.slide = st.t - (q.slideT || 0) < 0.1 ? (q.slide || 0) + st.t - q.slideT : 0; q.slideT = st.t;
+        // (whoever has bonked into it five times is led along it, up or down, whatever they press)
+        if (q.tries >= 5 && s === q.hit && Math.abs(q.x - q.tryX) < 500 && q.y < this.floor(st, q.x) - 20) { const up = this.wayY(st, s.x0) < q.y; q.x = s.x0 - 24; q.a += clamp((up ? -1.52 : 1.52) - q.a, -0.09, 0.09); q.led = st.t; continue; }
+        // up along its side as long as whoever steers wants that, down until they steer up. Down into the corner on the ground is a bonk too
+        if (Math.abs(q.a) > 0.86 && !(q.a > 0 && q.y > this.floor(st, q.x) - this.TOP - 12) && (q.slide < 0.4 || (q.a < 0 ? q.steer < 0 : q.steer >= 0))) { q.x = s.x0 - 24; q.a += clamp(Math.sign(q.a) * 1.52 - q.a, -0.05, 0.05); } else return this.bonk(st, s); } else if (m === T) { q.y = s.y0 - 11; q.a = Math.min(q.a, 0.02); } else if (m === B) { q.y = s.y1 + 46; q.a = Math.max(q.a, -0.02); } else q.x = s.x1 + 8;
     }
     if (st.castle > 0.5) { const d = st.drag, e = Math.hypot(q.x - d.x, q.y - 16 - d.y); if (e < d.r + 22 && q.x < d.x + 10) { d.snap = 0.5; return this.bonk(st, d); } }
     return false;
   },
   // (the same thing again: more track breaks off each time, until there is room to get over or under it)
   bonk(st, s) {
-    const q = st.truck, gap = this.len(st) - st.tr.s, x = q.x, y = q.y; q.diz = 0.6; q.hits++; q.t = 0; st.bonks++; q.same = s === q.hit && st.t - q.hitT < 6 ? q.same + 1 : 0; q.hit = s; q.hitT = st.t; const all = Math.min(448, 128 + 96 * q.same), n = Math.floor(clamp(gap - 96, 0, all) / this.DS); q.back = all / this.DS - n; if (gap < 150) { st.tr.v = -150; st.tr.clunk = 0.4; } this.unlay(st, n);
+    const q = st.truck, gap = this.len(st) - st.tr.s, x = q.x, y = q.y, T = st.tk.a; q.diz = 0.6; q.hits++; q.t = 0; st.bonks++;
+    q.same = s === q.hit && st.t - q.hitT < 6 ? q.same + 1 : 0; q.hit = s; q.hitT = st.t;
+    // how often about here: after three times the layer finds the way by itself when nobody steers, after five it is led past
+    if (!(st.t - q.tryT < 40) || Math.abs(x - q.tryX) > 500) { q.tryX = x; q.tries = 0; } q.tryT = st.t; if (++q.tries >= 3 && s) q.aid = (s.x1 || x) + 80;
+    // a steep end goes away as a whole, or it would only lead into the same wall again
+    let steep = 0; for (let i = T.length - 1; i > 0 && Math.cos(T[i]) < 0.7 && steep < 1500; i--) steep += this.DS;
+    const all = Math.max(Math.min(448, 128 + 96 * q.same), steep ? steep + 72 : 0), n = Math.floor(clamp(gap - 96, 0, all) / this.DS); q.back = all / this.DS - n; if (gap < 150) { st.tr.v = -150; st.tr.clunk = 0.4; } this.unlay(st, n);
     Sfx.play('wtBonk'); FX.hit(x + 16, y - 16, { word: s === st.drag ? 'SNAP!' : 'CLONK!' }); fxShake(0.16); rumble(1, 0.4, 0.3, 140); return true;
   },
   // the last n points of track break off and the layer stands at the new end
@@ -205,7 +217,7 @@ const RAIL = {
       if (d.d <= 4 && !d.cd && !d.bite) { d.bite = 1; d.bites++; Sfx.play('wtChomp'); FX.word('CHOMP!', tx, ty - 90, '#f4ecd8', 30); Cam.kick(-10, 0); d.mouth = 1; }
       if (d.bite) { d.d = 0; d.mouth = 1; if (p.diz <= 0 && p.u > L - 46 && (p.kick > 0 || p.u > L - 14)) { d.bite = 0; d.cd = 4; d.d = 60; d.push = 1; Sfx.play('wtBoop', 0.6); Sfx.play('wtYip'); FX.word('BOOP!', tx, ty - 80, '#f2cf6a', 30); FX.ring(tx, ty - 40, 40, '#f4ecd8', 4, 0.25); } }
       if (d.push) { d.d += 340 * dt; if (d.d > 380) d.push = 0; }
-      if (q.x > 14080 && !d.leapt && !d.bite) { d.leapt = 1; d.st = 'crouch'; d.t = 0; Sfx.play('wtWiggle'); FX.word('Wiggle wiggle...', d.x - 60, d.y - 360, '#f4ecd8', 20); }
+      if (!d.leapt && q.x > 14440) { d.leapt = 1; d.back = 1; } /* (too late to leap ahead of the layer: he stays behind) */ if (q.x > 14080 && !d.leapt && !d.bite) { d.leapt = 1; d.st = 'crouch'; d.t = 0; Sfx.play('wtWiggle'); FX.word('Wiggle wiggle...', d.x - 60, d.y - 360, '#f4ecd8', 20); }
       if (ex > 15480 && d.back && !d.ball) { d.ball = 1; d.t = 0; } if (d.ball && !d.bite) { d.d = Math.max(10, d.d - 200 * dt); d.push = 0; }
       if (d.ball && Math.abs(p.u - 32 - this.CAR) < 36 && p.kick > 0) { const [x, y] = this.onTrain(st, 32 + this.CAR, 10); d.st = 'fetch'; d.t = 0; d.bite = 0; d.x = tx; st.ballOut = { x, y, vx: -260, vy: -900, t: 0 }; st.cars[1].empty = 1; Sfx.play('wtKickBall'); FX.word('FETCH!', x, y - 110, '#c8d88a', 40); FX.hit(x, y - 10, {}); fxShake(0.14); }
       return;
@@ -219,11 +231,11 @@ const RAIL = {
 
   // ---------- the last jump
   ending(st, dt, ex) {
-    const q = st.truck, r = st.tr; if (!st.fin) { if (!st.stopS && q.x > 20470) { st.stopS = this.len(st) - 8; } if (st.stopS && q.st === 'go' && q.x > 20500) { st.fin = 'build'; } }
+    const q = st.truck, r = st.tr; if (!st.fin) { if (!st.stopS && q.x > 20470 && !q.loop) { st.stopS = this.len(st) - 8; } if (st.stopS && q.st === 'go' && q.x > 20500) { st.fin = 'build'; } }
     if (st.fin) st.ft = (st.ft || 0) + dt; const go = k => { st.fin = k; st.ft = 0; };
     if (st.fin === 'build' && q.st === 'go' && q.x > 21470) { q.st = 'hop'; q.t = 0; q.v = 0; q.loop = null; q.fall = 0; Sfx.play('wtNo'); FX.word('Out of track!', q.x, q.y - 80, '#f2cf6a', 28); }
     if (q.st === 'hop') { if (q.t > 0.9 && !q.leap) { q.leap = 1; Sfx.play('wtHop'); } if (q.t > 1.0) q.fall += dt; if (q.t > 2.3 && st.fin === 'build' && r.v < 4) { q.st = 'aboard'; st.big = 0; st.last = -1; go('both'); HUD.chapter('The Last Jump', 'Wind it up together, one after the other'); } }
-    if (st.fin === 'both') { st.big = Math.max(0, st.big - 0.05 * dt); if (SEA.pressed(G.players[1])) this.crank(st, 1); if (st.big >= 0.99) { go('go'); r.spring = 1; Sfx.play('wtWhistle'); HUD.title = null; FX.word('GO!', ...this.onTrain(st, 30, 120).slice(0, 2), '#f2cf6a', 54); fxShake(0.2); this.arc(st); } }
+    if (st.fin === 'both') { st.big = Math.max(0, st.big - 0.05 * dt); if (SEA.pressed(G.players[1])) this.crank(st, 1); st.turn = (st.turn || 0) + dt; if (st.turn > 0.3) for (const k of [0, 1]) if (G.players[k].input.act && st.last !== k && st.turn > 0.3) this.crank(st, k); /* (whoever just holds the key turns it too, only slower) */ if (st.big >= 0.99) { go('go'); r.spring = 1; Sfx.play('wtWhistle'); HUD.title = null; FX.word('GO!', ...this.onTrain(st, 30, 120).slice(0, 2), '#f2cf6a', 54); fxShake(0.2); this.arc(st); } }
     if (st.fin === 'go' && r.s > st.tipS) { go('fly'); Sfx.play('wtFly'); FX.word('WAHOOOOO!', q.x + 120, q.y - 160, '#f2cf6a', 44); }
     if (st.fin === 'fly' && r.s > st.landS + 30) { go('home'); r.v = Math.min(r.v, 430); Sfx.play('wtThud'); fxShake(0.2); FX.dust(22760, 1496, 0, 8); }
     if (st.fin === 'home') { st.dawn = Math.min(1, st.dawn + dt * 0.4); if (r.v < 2 && !st.homeT) { st.homeT = 0.001; Sfx.play('wtRing'); Sfx.play('wtWhistle'); confetti(23200, 1300); confetti(23400, 1260); } if (st.homeT) { st.homeT += dt; if (st.homeT > 1.6 && !st.wow) { st.wow = 1; Sfx.play('wtWow'); } if (st.homeT > 4.2 && !st.draw) { st.draw = 0.001; Sfx.play('wtCrayon'); } if (st.draw) st.draw += dt; if (st.draw > 3.6 && !st.won) { st.won = 1; levelClear(); } } }
@@ -247,7 +259,7 @@ const RAIL = {
   plan(st) {
     const p = st.pip, r = st.tr, q = st.truck, d = st.dog, L = this.trainLen(st), A = {}, B = {}; if (st.fin === 'both') { (st.last === 0 ? B : A).act = 'wind!'; if (st.last < 0) B.act = 'wind!'; return [A, B]; }
     if (!st.fin) { if (d.ball && d.st === 'chase') { A.u = 32 + this.CAR; A.why = 'ball'; A.word = 'kick the ball!'; } else if (d.bite) { A.u = L - 18; A.why = 'dog'; A.word = 'boop his nose!'; } else { const b = st.bun.find(o => o.st === 'on'), hush = d.st === 'sleep' && st.zone === 4 && this.at(st, r.s)[0] > 11300; if (!hush && r.spring < (b ? 0.3 : p.wind ? 0.98 : 0.5)) { A.u = this.KEY; A.why = 'key'; A.word = 'hold to wind'; } else if (b) { A.u = b.u; A.why = 'bunny'; A.word = 'boop!'; } else { const f = st.fly.find(o => o.t < 7.5); if (f) { A.u = f.w; A.why = 'fly'; A.word = 'jump!'; } else { A.u = this.KEY; A.why = 'key'; } } } }
-    if (q.st === 'go') { const o = st.ring.find(o => !o.done && o.x > q.x - 30 && o.x < q.x + 300); if (o) B.loop = o; let i = st.wi; const W = st.way; while (i < W.length - 1 && (W[i][0] - q.x) * (W[i + 1][0] - W[i][0]) + (W[i][1] - q.y) * (W[i + 1][1] - W[i][1]) < 0) i++; st.wi = i; let j = i; while (j < W.length - 1 && W[j][2] - W[i][2] < 96) j++; B.to = W[j]; B.now = W[i]; }
+    if (q.st === 'go') { const o = st.ring.find(o => !o.done && o.x > q.x - 30 && o.x < q.x + 300); if (o) B.loop = o; let i = st.wi; const W = st.way; while (i > 0 && W[i - 1][0] > q.x + 12) i--; /* (track broke off: the way goes on from there) */ while (i < W.length - 1 && (W[i][0] - q.x) * (W[i + 1][0] - W[i][0]) + (W[i][1] - q.y) * (W[i + 1][1] - W[i][1]) < 0) i++; st.wi = i; let j = i; while (j < W.length - 1 && W[j][2] - W[i][2] < 96) j++; B.to = W[j]; B.now = W[i]; }
     return [A, B];
   },
 };

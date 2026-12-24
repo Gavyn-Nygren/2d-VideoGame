@@ -206,6 +206,12 @@ const JACKDraw = {
     if (st.phase === 'fly') { if (st.rk.t < 5) { HUD.prompt(0, ['left', 'right'], 'steer', at(st.rk.x - 150, st.rk.y - 210)); HUD.prompt(1, 'act', 'pump! pump!', at(st.rk.x + 150, st.rk.y - 90)); } return; } if (st.phase !== 'go') return;
     if (g.x !== undefined && !g.wait && b.out <= 0) HUD.point(g.k === 'tower' || g.k === 'book' || g.k === 'marble' || g.k === 'drop' || g.k === 'wool' ? g.x + (g.back ? -50 : 50) : g.x, g.back ? g.y - 90 : g.y - 24, { id: 0 }); if (g.robot) HUD.point(st.robot.x, J.Y - 146, { id: 1 });
     const t0 = st.popped; if (t0 === undefined && st.t > 2) HUD.prompt(1, 'act', b.wind > 0.9 ? 'let go!' : 'hold to wind it up', at(b.x, b.y - 136)); if (t0 !== undefined && st.t - t0 < 7 && T) HUD.prompt(0, ['left', 'right'], 'steer', at(p.x, p.y - 46)); if (t0 !== undefined && st.t - t0 > 1.2 && st.t - t0 < 7 && b.x < 700) HUD.prompt(1, ['left', 'right'], 'drive', at(b.x, b.y + 60));
+    // nothing has got on for a while: say it plainly, to both
+    if (st.gt > 4.5 && p.mode !== 'kite' && b.out <= 0 && !(b.pin > 0) && !g.wait) {
+      const d = g.k === 'run' ? 99 : g.box === undefined ? 0 : g.box - b.x, high = (g.punch || g.touch) && g.y !== undefined ? J.top(b) - g.y : 0, far = p.mode === 'free' && !g.back && Math.abs(p.x - b.x) > 70;
+      if (Math.abs(d) > 44) { HUD.prompt(1, d > 0 ? 'right' : 'left', 'drive', at(b.x, b.y + 60)); if (g.k !== 'run') HUD.point(g.box, (J.roadY(st, g.box) || b.y) - 150, { id: 1 }); } else if (p.mode === 'box' && high > 60) HUD.prompt(1, 'act', b.wind >= J.windFor(high) - 0.05 ? 'let go!' : 'hold to wind it up', at(b.x, b.y - 136));
+      if (p.ground && far && high > 60) { HUD.prompt(0, b.x > p.x ? 'right' : 'left', 'back to the box', at(p.x, p.y - 46)); HUD.point(b.x, J.top(b) - 40, { id: 0 }); } else if (p.ground && p.mode === 'free' && !g.back && high > 60) HUD.prompt(0, up(0), 'hop on', at(p.x, p.y - 46));
+    }
     if (g.punch && !g.wait && Math.hypot(p.x - g.x, p.y - g.y) < 150 && p.punch <= 0) HUD.prompt(0, 'act', 'punch!', at(p.x, p.y - 46)); if (g.robot && Math.abs(st.robot.x - b.x) < 128) HUD.prompt(1, 'act', 'hold: wind the robot', at(b.x, b.y - 136)); if (st.part === 3 && b.ground && !b.pin) for (const s of st.road) if (s.kind === 'low' && s.x1 - b.x > 0 && s.x1 - b.x < 130 && s.x1 < 12500) HUD.prompt(1, up(1), 'hop!', at(b.x, b.y - 136));
   },
 };

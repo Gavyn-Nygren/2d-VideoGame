@@ -8,6 +8,7 @@
      the edge, so the partner's flip reaches across. On the banister it hops as a knob comes up; on the diving board it
      walks to the end and holds on. */
   cpuBrain('slinky', {
+    noIdleStop: true, // (it can only take its own turn anyway, so it never runs off alone)
     reset(S) { S.re = 0.06; S.tx = null; S.ft = 0; S.wait = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.e || info.intro) return out; const F = SLK, K = st.K, e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu, go = (d, m = 10) => { if (d > m) out.right = true; else if (d < -m) out.left = true; };
