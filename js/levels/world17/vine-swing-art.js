@@ -250,8 +250,8 @@ function vineStrand(Q, K, gold, leafy = 1) {
 }
 const vineBow = (x0, y0, mx, my, x1, y1, n = 9) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, a = 1 - u; return [a * a * x0 + 2 * a * u * mx + u * u * x1, a * a * y0 + 2 * a * u * my + u * u * y1]; });
 // a vine from its bough to the hand, then a loose tail
-function vineRope(v, K, gx, gy, tail, wob, tip = true) {
-  const Q = vineBow(v.x, v.y - 2, (v.x + gx) / 2 - wob, (v.y + gy) / 2 + Math.abs(wob) * 0.2, gx, gy); if (tail) Q.push(...vineBow(gx, gy, ...tail, 5).slice(1)); vineStrand(Q, K, v.gold); const [a, b] = Q.slice(-2); if (tip) { ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2); blitSprite(VPIC.tip(K, v.gold ? 1 : 0), 0, 0); ctx.restore(); }
+function vineRope(v, K, gx, gy, tail, wob, tip = true, via = null) { // via: the hands of somebody higher up on it
+  const [hx, hy] = via || [gx, gy], Q = vineBow(v.x, v.y - 2, (v.x + hx) / 2 - wob, (v.y + hy) / 2 + Math.abs(wob) * 0.2, hx, hy); if (via) Q.push([gx, gy]); if (tail) Q.push(...vineBow(gx, gy, ...tail, 5).slice(1)); vineStrand(Q, K, v.gold); const [a, b] = Q.slice(-2); if (tip) { ctx.save(); ctx.translate(b[0], b[1]); ctx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2); blitSprite(VPIC.tip(K, v.gold ? 1 : 0), 0, 0); ctx.restore(); }
 }
 // rings on the water round what stands or swims in it
 function vineRing(x, y, w, K, t, k = 1) {
@@ -291,17 +291,17 @@ function vineDraw(st) {
   // where somebody went in
   for (const q of st.sp) { const u = (st.t - q.t) / 0.8; if (u < 1) QWater.splash(q.x, wy + 12, 44 * q.k * (0.7 + u * 0.9), t, Object.assign({ foam: K.water.line }, K.water), { k: 1.3 * (1 - u) }); }
   // the riders, the one in front last
-  for (const q of st.q.slice().sort((a, b) => a.z - b.z)) if (q.mode !== 'wet') vineRider(st, q, K, t);
+  for (const q of st.q.slice().sort((a, b) => vineShare(st, a) - vineShare(st, b) || a.z - b.z)) if (q.mode !== 'wet') vineRider(st, q, K, t);
   // gusts: long strokes, and leaves that go with them
   if (st.wind) { const d = Math.sign(st.wind), a = Math.min(1, Math.abs(st.wind) / 260), L = [], xx = (i, v) => { const h = hash(i, 17); return V.x + (((h % 2000) + t * d * v) % (V.w + 400) + V.w + 400) % (V.w + 400) - 200; }; for (let i = 0; i < 24; i++) { const x = xx(i, 1500), y = V.y + (hash(i, 17) >> 9) % Math.round(V.h); L.push([x, y, x - d * 60, y - 10, x - d * 150, y + 6]); } Quill.lines(ctx, L, 2.6, `rgba(236,244,240,${0.5 * a})`, { smooth: true, wob: 0, a: 0.4, b: 0.6, each: true }); for (let i = 0; i < 9; i++) { ctx.save(); ctx.globalAlpha = a; ctx.translate(xx(i + 40, 900), V.y + (hash(i + 40, 17) >> 9) % Math.round(V.h)); ctx.rotate(t * 6 + i); blitSprite(P.leaf(K, i % 3, 0), -10, 0); ctx.restore(); } }
 }
 function vineRider(st, q, K, t) {
   const p = G.players[q.k], S = VINE.S, v = q.v, live = G.match.phase === 'live', you = !(cpuSolo() && cpuOn(q.k)); let rot = 0, pose = null, x = q.x, y = q.y, mood = null;
-  const o = st.q[1 - q.k]; if (q.mode === 'swing' && o.mode === 'swing' && o.v === v && Math.abs(o.x - q.x) < 40 && (q.r < o.r || q.r === o.r && (q.k + st.n) % 2)) { x -= Math.sin(q.a) * 62; y -= Math.cos(q.a) * 62; }
+  const o = st.q[1 - q.k], sh = vineShare(st, q), one = !!sh, up = q.up, lean = q.mode === 'swing' ? q.a : 0; if (up > 0.5 && q.mode !== 'wet') { x -= Math.sin(lean) * up; y -= Math.cos(lean) * up; } // (two on one vine: one above the other, and one rope runs through the hands of both)
   // how fast: three strokes behind them
   if (q.trail.length > 4) { const L = [], T1 = q.trail; for (const d of [-13, 0, 12]) { const Q = []; for (let i = d ? 3 : 0; i < T1.length; i += 3) Q.push(T1[i][0], T1[i][1] + d); if (Q.length > 4) L.push(Q); } Quill.lines(ctx, L, i => (i === 1 ? 6 : 3), q.shine > 0 ? 'rgba(255,214,110,0.8)' : 'rgba(255,248,226,0.62)', { smooth: true, wob: 0, a: 0.9, b: 0.1 }); }
   if (q.mode === 'swing') {
-    const crack = st.tw.snap && !v.gold && v.i ? q.load / st.tw.snap : 0, j = crack > 0.45 ? Math.sin(t * 60) * 2 * crack : 0, lag = -q.w * 0.09, tl = Math.max(26, v.len - q.r + 20); vineRope(v, K, x + j, y, [x + Math.sin(q.a + lag) * tl * 0.5, y + Math.cos(q.a + lag) * tl * 0.5, x + Math.sin(q.a + lag * 2.4) * tl, y + Math.cos(q.a + lag * 2.4) * tl], q.w * 8); blitSprite(VPIC.knot(K, v.gold ? 1 : 0), v.x, v.y);
+    const crack = st.tw.snap && !v.gold && v.i ? Math.max(q.load, o.mode === 'swing' && o.v === v ? o.load : 0) / st.tw.snap : 0, j = crack > 0.45 ? Math.sin(t * 60) * 2 * crack : 0, lag = -q.w * 0.09, tl = Math.max(26, v.len - q.r + 20); if (!(one && sh > 0)) vineRope(v, K, x + j, y, [x + Math.sin(q.a + lag) * tl * 0.5, y + Math.cos(q.a + lag) * tl * 0.5, x + Math.sin(q.a + lag * 2.4) * tl, y + Math.cos(q.a + lag * 2.4) * tl], q.w * 8, true, one ? [o.x - Math.sin(o.a) * o.up, o.y - Math.cos(o.a) * o.up] : null); blitSprite(VPIC.knot(K, v.gold ? 1 : 0), v.x, v.y);
     if (crack > 0.3) { const L = []; for (let i = 0; i < 5; i++) { const a = 0.4 + i * 1.3; L.push([v.x, v.y + 13, v.x + Math.cos(a) * 16 * crack, v.y + 13 + Math.sin(a) * 14 * crack]); } Quill.lines(ctx, L, 2.6, '#f4dcaa', { wob: 0.4 }); HUD.meter(x, y - 26, 46, 1 - crack, crack > 0.7 ? '#d9534a' : '#e0a045'); }
     rot = -q.a + q.w * 0.05; pose = 'hang'; mood = q.w > 2.6 ? 'happy' : crack > 0.6 ? 'scared' : null;
     // where letting go now would take them

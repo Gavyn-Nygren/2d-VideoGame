@@ -127,7 +127,7 @@ function vineSim(C, b0, skip, hold, wind, max = 2.4, dots) {
 
 /* ---------- playing ---------- */
 const vineP = k => (k ? 1.12 : 1);
-function vineNew(k, C, front) { const v = C.V[0]; return { k, mode: 'swing', v, last: null, a: -0.42, w: 0, r: vineRest(v), rv: 0, amp: 0.42, x: 0, y: 0, vx: 0, vy: 0, leaf: 1, nana: 0, gold: false, load: 0, t: 0, idx: 0, best: 0, z: front, spin: 0, pop: 0, cd: 0, trail: [], sq: 0, from: 0 }; }
+function vineNew(k, C, front) { const v = C.V[0]; return { k, mode: 'swing', v, last: null, a: -0.42, w: 0, r: vineRest(v), rv: 0, amp: 0.42, x: 0, y: 0, vx: 0, vy: 0, leaf: 1, nana: 0, gold: false, load: 0, t: 0, idx: 0, best: 0, z: front, spin: 0, pop: 0, cd: 0, trail: [], sq: 0, from: 0, up: 0 }; }
 const vineBits = st => [st.look.leaf, hexOf(qMix(st.look.leaf, '#f0dc8c', 0.42)), hexOf(qMix(st.look.leaf, '#1f3340', 0.3))]; // the colours of leaves that come loose
 function vineGrab(st, q, v) {
   const s = Math.sin(v.a), c = Math.cos(v.a), jump = v.x > q.from + 560 && !q.toss; q.r = clamp((q.x - v.x) * s + (q.y - 6 - v.y) * c, 90, v.len); q.a = v.a; q.w = (q.vx * c - q.vy * s) / q.r * 0.8; { const m = v.gold ? 1.1 : Math.sqrt(2 * VINE.g * (1 - Math.cos(1.45)) / q.r); q.w = clamp(q.w, -m, m); } q.rv = clamp(q.vx * s + q.vy * c, -320, 320) * 0.5; q.v = v; q.mode = 'swing'; q.load = 0; q.t = 0; q.leaf = 1; q.toss = null; q.sq = 1; v.a = 0; v.w = 0;
@@ -139,6 +139,10 @@ function vineLet(st, q, o = {}) {
 }
 function vineSplash(st, x, k) { st.sp = st.sp.filter(q => st.t - q.t < 0.8); st.sp.push({ x, t: st.t, k }); for (let i = 0; i < 16 * k; i++) { const a = -1.57 + (Math.random() - 0.5) * 1.5, s = 140 + Math.random() * 300; fxAdd({ kind: 'drop', x: x + (Math.random() - 0.5) * 30, y: VINE.RY + 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.4, col: st.look.water.line, size: 2 + Math.random() * 2.4, grav: 1100 }); } }
 function vineWet(st, q) { q.mode = 'wet'; q.t = 0; q.wx = q.x; st.stat.wet[q.k]++; Sfx.play('vineSplash'); vineSplash(st, q.x, 1.5); fxShake(0.1); }
+// two on one vine, close together: 1 for the upper one, -1 for the lower one, 0 if they don't share. The upper one is
+// drawn q.up px further up (it climbs there and slides back down)
+function vineShare(st, q) { const o = st.q[1 - q.k]; if (q.mode !== 'swing' || o.mode !== 'swing' || o.v !== q.v || Math.hypot(o.x - q.x, o.y - q.y) > 72) return 0; return q.r < o.r || q.r === o.r && (q.k + st.n) % 2 ? 1 : -1; }
+const VINE_UP = 62;
 // the vine a little behind the leader
 const vineBehind = (C, q) => C.main.filter(v => v.x < q.x - 330 && v.cut <= 0).pop() || C.V[0];
 function vineTick(st, dt, live) {
@@ -148,13 +152,14 @@ function vineTick(st, dt, live) {
   for (const v of C.V) { if (v.cut > 0) { v.cut -= dt; if (v.cut <= 0) { v.a = 0; v.w = 0; v.grow = 0; } } v.grow = Math.min(1, (v.grow === undefined ? 1 : v.grow) + dt * 3); v.w += (-(VINE.g / v.len) * Math.sin(v.a - 0.035 * Math.sin(st.t * 1.1 + v.sd)) - v.w * 1.1 + wind / v.len * 0.3) * dt; v.a += v.w * dt; }
   for (const b of C.B) b.sq = Math.max(0, b.sq - dt * 2.6);
   for (const m of C.M) m.t += dt;
+  for (const q of st.q) q.up += (Math.max(0, vineShare(st, q)) * VINE_UP - q.up) * Math.min(1, dt * 11);
   const lead = Math.max(...st.q.map(q => q.x));
   st.q.forEach((q, k) => {
     const p = ps[k], inp = live ? p.input : { left: false, right: false, down: false, act: false }, hop = live && p.pendingJump; p.pendingJump = false; p.pendingAct = false; q.t += dt; q.sq = Math.max(0, q.sq - dt * 4); q.shine = Math.max(0, (q.shine || 0) - dt); q.cd = Math.max(0, q.cd - dt);
     if (q.mode === 'swing') {
       const was = q.w; vineSwing(q, q.v, inp, dt, tw, wind); if (Math.sign(was) !== Math.sign(q.w) && Math.abs(q.a) > 0.6 && live) Sfx.play('vinePump', vineP(k)); q.vx = Math.cos(q.a) * q.w * q.r; q.vy = -Math.sin(q.a) * q.w * q.r;
       if (hop) { if (q.w > 0.25 || (q.w > -0.25 && q.a > 0.3)) vineLet(st, q); else { Sfx.play('vineNope', vineP(k)); q.nope = 0.9; } }
-      else if (tw.snap && !q.v.gold && q.v.i && live) { const L0 = q.load; q.load += dt; if (L0 < tw.snap * 0.45 && q.load >= tw.snap * 0.45) Sfx.play('vineCreak'); if (q.load > tw.snap) { const v = q.v; q.gold = false; vineLet(st, q, { quiet: 1 }); v.cut = 1.4; q.vx *= 0.75; q.vy = Math.min(q.vy, 0) * 0.5; Sfx.play('vineSnap'); FX.word('SNAP!', v.x, v.y + 60, '#ff8a5c', 28); FX.shards(v.x, v.y + 14, 9, ['#8a5a34', '#c98a4e', '#e8c080'], 260); FX.leaves(v.x, v.y + 60, 10, vineBits(st)); } }
+      else if (tw.snap && !q.v.gold && q.v.i && live) { const L0 = q.load; q.load += dt; if (L0 < tw.snap * 0.45 && q.load >= tw.snap * 0.45) Sfx.play('vineCreak'); if (q.load > tw.snap) { const v = q.v; for (const r of st.q) if (r.mode === 'swing' && r.v === v) { r.gold = false; vineLet(st, r, { quiet: 1 }); r.vx *= 0.75; r.vy = Math.min(r.vy, 0) * 0.5; } v.cut = 1.4; /* (with everybody on it) */ Sfx.play('vineSnap'); FX.word('SNAP!', v.x, v.y + 60, '#ff8a5c', 28); FX.shards(v.x, v.y + 14, 9, ['#8a5a34', '#c98a4e', '#e8c080'], 260); FX.leaves(v.x, v.y + 60, 10, vineBits(st)); } }
     } else if (q.mode === 'fly') {
       if (!q.toss) vineFly(q, inp, dt, wind); else { q.vy += VINE.G * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.gl = false; }
       if (inp.act && q.gl && !q.glSnd) { q.glSnd = 1; Sfx.play('vineGlide', vineP(k)); } if (!q.gl) q.glSnd = 0; q.skipT -= dt; q.spin += dt * (Math.hypot(q.vx, q.vy) > 700 ? 11 : 0); if (Math.hypot(q.vx, q.vy) <= 700) q.spin = 0;
@@ -181,8 +186,9 @@ function vineTick(st, dt, live) {
     if (live && lead - q.x > 1200 && q.mode !== 'taxi' && q.mode !== 'wet' && q.mode !== 'monkey') { const v = vineBehind(C, st.q[1 - k]); if (q.mode === 'swing') { q.v.a = q.a; } q.v = null; q.toss = null; q.mode = 'taxi'; q.t = 0; q.tx0 = q.x; q.ty0 = q.y; q.tx1 = v.x - 90; q.ty1 = v.y + v.len * 0.66; Sfx.play('vineToucan'); st.stat.taxi[k]++; }
     q.nope = Math.max(0, (q.nope || 0) - dt); p.x = q.x - 11; p.y = q.y; p.vx = q.vx; p.vy = q.vy;
   });
-  // two bodies, one sky
-  const [a, b] = st.q, d = Math.hypot(a.x - b.x, a.y - b.y); if (live && d < 34 && !a.cd && !b.cd && (a.mode === 'fly' || b.mode === 'fly') && ['fly', 'swing'].includes(a.mode) && ['fly', 'swing'].includes(b.mode) && !a.toss && !b.toss) {
+  // two bodies, one sky (but who lets go of a shared vine doesn't bump into the one who stays on it)
+  const [a, b] = st.q, d = Math.hypot(a.x - b.x, a.y - b.y), just = (q, o) => q.mode === 'fly' && q.t < 0.5 && q.last && (o.v === q.last || o.mode === 'fly' && o.last === q.last); if (live && a.mode === 'fly' && b.mode === 'fly' && d < 46 && !a.toss && !b.toss) { const s = a.y - a.up < b.y - b.up || a.y - a.up === b.y - b.up && a.z > b.z ? 1 : -1; a.y -= s * 80 * dt; b.y += s * 80 * dt; }
+  if (live && d < 34 && !just(a, b) && !just(b, a) && !a.cd && !b.cd && (a.mode === 'fly' || b.mode === 'fly') && ['fly', 'swing'].includes(a.mode) && ['fly', 'swing'].includes(b.mode) && !a.toss && !b.toss) {
     const dv = Math.hypot(a.vx - b.vx, a.vy - b.vy); if (dv > 170) { a.cd = b.cd = 0.9; Sfx.play('vineBonk'); FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2 + 14, { k: 0.7 }); FX.word('BONK!', (a.x + b.x) / 2, a.y - 50, '#ffffff', 24); st.stat.bonk[a.vx > b.vx ? 0 : 1]++; const A = [a.vx, a.vy], Bv = [b.vx, b.vy]; for (const [q, u] of [[a, Bv], [b, A]]) { if (q.mode === 'fly') { q.vx = u[0] * 0.8 + 60; q.vy = Math.min(u[1], 0) - 160; } else q.w = clamp(q.w + (u[0] - q.vx) / q.r * 0.8, -4, 5); } }
   }
   st.drumT = Math.max(0, (st.drumT || 0) - dt); vineCam(st);
@@ -205,11 +211,11 @@ MODES.vine = {
     const z = () => [0, 0]; st.stat = { skips: z(), nana: z(), wet: z(), boing: z(), lets: z(), mail: z(), taxi: z(), bonk: z() }; st.fly = [0, 0];
   },
   resetRound(n, info) {
-    const st = G.mst; st.twist = this.testTwist || st.order[Math.min(n, 5) - 1]; st.tw = VINE_TWISTS[st.twist]; st.look = VINE_LOOKS[st.tw.look]; G.level.def.scenes = [st.look.scene, VINE_LOOKS[VINE_TWISTS[st.order[Math.min(n, 4)]].look].scene]; st.C = vineCourse(st.tw, () => this.rand()); st.q = [0, 1].map(k => vineNew(k, st.C, (n + k) % 2)); st.t = 0; st.won = 0; st.drumT = 0; st.wind = 0; st.n = n; st.sp = [];
+    const st = G.mst; st.twist = this.testTwist || st.order[Math.min(n, 5) - 1]; st.tw = VINE_TWISTS[st.twist]; st.look = VINE_LOOKS[st.tw.look]; G.level.def.scenes = [st.look.scene, VINE_LOOKS[VINE_TWISTS[st.order[Math.min(n, 4)]].look].scene]; st.C = vineCourse(st.tw, () => this.rand()); st.q = [0, 1].map(k => vineNew(k, st.C, (n + k) % 2)); st.q[+!(n % 2)].up = VINE_UP; st.t = 0; st.won = 0; st.drumT = 0; st.wind = 0; st.n = n; st.sp = [];
     for (const q of st.q) { q.x = q.v.x + Math.sin(q.a) * q.r; q.y = q.v.y + Math.cos(q.a) * q.r; } for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); C.scene = st.look.scene; C.motes = st.tw.look === 'night' ? '' : 'pollen'; vineCam(st, true);
   },
   roundLines() { const w = G.mst.tw; return w ? [w.name, w.sub] : null; },
-  go() { const st = G.mst; for (const q of st.q) q.w = 0.4; },
+  go() { const st = G.mst; st.t0 = st.t; for (const q of st.q) q.w = 0.4; },
   step(dt) { vineTick(G.mst, dt, true); },
   idle(dt) {
     const st = G.mst, m = G.match; if (!st.q) return; for (const p of G.players) { p.pendingAct = false; p.pendingJump = false; } if (m.phase === 'end' || m.phase === 'over') return vineTick(st, dt, false);
@@ -233,5 +239,6 @@ function vineHud(st) {
   if (m.phase === 'live' || m.phase === 'end') { ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(x0 - 12, y - 7, w + 24, 14, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + w, y); ctx.stroke(); for (const v of C0.main) { ctx.fillStyle = v.gold ? C.gold : 'rgba(255,255,255,0.6)'; circle(x0 + u(v.x) * w, y, v.gold ? 4 : 2.4); ctx.fill(); } text('⚑', x0 + w + 1, y - 3, 17, C.gold, 'center'); for (const q of st.q.slice().sort((p, q2) => p.x - q2.x)) { const x = x0 + u(q.x) * w; ctx.fillStyle = 'rgba(16,18,24,0.9)'; circle(x, y, 9.5); ctx.fill(); ctx.fillStyle = PCOL[q.k]; circle(x, y, 7.6); ctx.fill(); ctx.fillStyle = '#ffffff'; for (const d of [-2.6, 2.6]) { circle(x + d, y - 1, 2); ctx.fill(); } ctx.fillStyle = '#1c1420'; for (const d of [-2, 3.2]) { circle(x + d, y - 1, 1); ctx.fill(); } } }
   st.q.forEach((q, k) => { const X = k ? W - 118 : 18, Y = H - 30; if (m.phase !== 'live') return; ctx.fillStyle = 'rgba(16,18,24,0.6)'; rr(X - 6, Y - 13, 112, 26, 13); ctx.fill(); for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(X + 12 + i * 20, Y); ctx.globalAlpha = q.gold || i < q.nana ? 1 : 0.25; const s = q.gold ? 1 + 0.12 * Math.sin(G.clock * 9 + i) : 0.9; ctx.scale(s, s); PICKUP_ART.banana(ctx, 0); ctx.restore(); } });
   // the first round teaches it
-  if (m.phase === 'live' && st.n <= 2) st.q.forEach((q, k) => { const lets = st.stat.lets[k]; if (lets > 4 || q.mode !== 'swing') return; const at = [q.x, q.y - 14]; if (q.amp < 0.75 && lets < 2) HUD.prompt(k, q.w >= 0 ? 'right' : 'left', 'Swing', { at }); else if (q.w > 0.5 && q.a > 0.35) HUD.prompt(k, 'hop', 'Let go!', { at }); });
+  if (m.phase === 'live' && st.n <= 2 && st.t - (st.t0 || 0) > 0.8) st.q.forEach((q, k) => { const lets = st.stat.lets[k]; if (lets > 4 || q.mode !== 'swing') return; const s = vineShare(st, q), at = s > 0 ? [q.x - Math.sin(q.a) * q.up, q.y - 14 - q.up] : s < 0 ? [q.x - 110, q.y + 62] : [q.x, q.y - 14]; // (two on one vine: over the upper one, beside the lower one)
+    if (q.amp < 0.75 && lets < 2) HUD.prompt(k, q.w >= 0 ? 'right' : 'left', 'Swing', { at }); else if (q.w > 0.5 && q.a > 0.35) HUD.prompt(k, 'hop', 'Let go!', { at }); });
 }
