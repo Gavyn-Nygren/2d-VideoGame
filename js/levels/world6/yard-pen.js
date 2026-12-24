@@ -21,7 +21,10 @@
 
 const YP = {
   ink: '#241b1f', wood: '#8a5d3c', dark: '#5b3d2c', metal: '#6f7480', brass: '#c59a48',
-  sp(key, b, paint, k = 0) { return artSprite('yp' + key, b[2] - b[0], b[3] - b[1], -b[0], -b[1], c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } }, k || (Cam.on ? Math.max(1.01, Cam.art()) : 1.01)); },
+  sp(key, b, paint, k = 0) {
+    const K = k || (Cam.on ? Math.max(1.01, Cam.art()) : 1.01); if (PV.paced === true && performance.now() > PV.until && !_sprites.has('Q|yp' + key + '|x' + K)) { PV.busy = true; return Quill.none; }   // (the preview cards on the menus: a few paintings a frame)
+    return artSprite('yp' + key, b[2] - b[0], b[3] - b[1], -b[0], -b[1], c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } }, K);
+  },
   pic(key, b, paint, x = 0, y = 0, k) { blitSprite(this.sp(key, b, paint, k), x, y); },
   put(sp, x, y, a = 0, sx = 1, sy = sx) { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); if (sx !== 1 || sy !== 1) ctx.scale(sx, sy); blitSprite(sp, 0, 0); ctx.restore(); },
   path(pts, open) { return Quill.path(g => { pts.forEach((p, i) => (!i ? g.moveTo(p[0], p[1]) : p.length > 4 ? g.bezierCurveTo(p[0], p[1], p[2], p[3], p[4], p[5]) : p.length > 2 ? g.quadraticCurveTo(p[0], p[1], p[2], p[3]) : g.lineTo(p[0], p[1]))); if (!open) g.closePath(); }); },
@@ -135,9 +138,13 @@ const YP = {
   on(c, fn) { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } },
   live(fn) { const u = Quill.pure; Quill.pure = true; try { return Quill.bare(fn); } finally { Quill.pure = u; } },
   // The painters in the background (js/painters.js) see a level once, as it stands when it opens. What comes later (another
-  // place, a prize, a face) they know nothing of, and the page would stop to paint it. fn shows them all of that: it runs
-  // once, only in a painter, from the start of draw()
-  show(st, fn) { if (st._shown || !Quill.scouting || typeof importScripts !== 'function') return; st._shown = true; try { fn(); } catch (e) { console.warn('painter: show: ' + e.message); } },
+  // place, a prize, a face) they know nothing of, and the page would stop to paint it. fn shows them all of that: call this
+  // at the start of draw(); it runs once, only in a painter, with the last of the looks (js/painter-worker.js) it takes at the level
+  show(st, fn) {
+    if (st._shown || !Quill.scouting || typeof importScripts !== 'function') return;
+    if (st._looks === undefined) { st._looks = 1; if (Cam.on) for (let y = 0; y < Cam.mapH(); y += H / Cam.cfg.min) for (let x = 0; x < Cam.mapW(); x += W / Cam.cfg.min) st._looks++; }
+    if (--st._looks > 0) return; st._shown = true; try { fn(); } catch (e) { console.warn('painter: show: ' + e.message); }
+  },
   bend(x0, y0, x1, y1, a, b, side) { const dx = x1 - x0, dy = y1 - y0, d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 1, a + b - 0.5), u = Math.atan2(dy, dx), h = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)) * side, x = x0 + Math.cos(u + h) * a, y = y0 + Math.sin(u + h) * a, ex = x0 + Math.cos(u) * d, ey = y0 + Math.sin(u) * d; return { x, y, a: u + h - Math.PI / 2, b: Math.atan2(ey - y, ex - x) - Math.PI / 2, ex, ey }; },
   crag(c, P, box, t, o = {}) {
     const [x, y, w, h] = box, ink = o.ink || QLand.ink(t); c = Quill.cut(c, P); for (const _ of QRock.cliff(c, t, x, y, x + w, y + h, Object.assign({ B: 60, W: 40 }, o))); // eslint-disable-line no-unused-vars

@@ -63,8 +63,13 @@ const RAILA = {
   spot(st, q, p, t) { if (q.done) return; const on = p.by >= 0, u = 0.5 + 0.5 * Math.sin(t * 5); ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1, 0.48); ctx.fillStyle = on ? 'rgba(168,196,112,0.32)' : `rgba(240,200,110,${0.14 + 0.16 * u})`; ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.fill(); ctx.globalAlpha *= on ? 1 : 0.65 + 0.35 * u; YP.put(YP.sp('rlspot' + (on ? 1 : 0), [-32, -32, 32, 32], c => { for (let i = 0; i < 9; i++) { const a = i * 0.698, L = []; for (let k = 0; k <= 6; k++) L.push(Math.cos(a + k * 0.075) * 27, Math.sin(a + k * 0.075) * 27); Quill.line(c, L, 5.4, YP.ink, { smooth: true, wob: 0.2, a: 0.05, b: 0.05 }); Quill.line(c, L, 3, on ? '#b9d07c' : '#f2cf7e', { smooth: true, wob: 0.2, a: 0.05, b: 0.05 }); } }), 0, 0, t * 0.5); ctx.restore(); },
 
   /* ---------- the picture ---------- */
+  // the whole country, and everybody in every mood (for the painters in the background: YP.show)
+  showAll(st) {
+    GROUNDA.draw({ x: 0, y: 0, w: 1e5, h: 720 }); for (const kind of Object.keys(YARD.KIND)) for (const side of [null, 0, 1]) for (const mood of ['happy', 'joy', 'scared']) YC.fan(kind, side, mood);
+    for (const k of ['fox', 'pig', 'cat', 'duck', 'bunny', 'frog', 'sheep', 'bear']) for (const glad of [true, false]) { RAILC.stand(k, 0, 0, 0.95, glad); RAILC.stand(k, 0, 0, 0.7, glad); } blitSprite(this.warnPic(), 0, 0);
+  },
   draw(st) {
-    if (!Cam.on || !st.trains) return; const V = Cam.view(), t = G.time || 0, L = [], see = (x, m) => x > V.x - m && x < V.x + V.w + m, put = (y, f) => L.push([y, f]); YP.live(() => RAILCAT.tail(V, t));
+    if (!Cam.on || !st.trains) return; YP.show(st, () => YP.live(() => this.showAll(st))); const V = Cam.view(), t = G.time || 0, L = [], see = (x, m) => x > V.x - m && x < V.x + V.w + m, put = (y, f) => L.push([y, f]); YP.live(() => RAILCAT.tail(V, t));
     YP.live(() => { for (const q of MINIS.flat) if (see(q.x, 200)) MINIS.pic(q); this.water(st, V, t); for (const q of st.bridges) if (see(q.x, 200)) this.bridge(st, q, t); this.rails(st, V, t); for (const q of st.bridges) if (see(q.x, 200)) for (const p of q.spots) this.spot(st, q, p, t); }); this.marks(st, V, t);
     for (const q of MINIS.list) { if (q.x + q.box[2] < V.x - 8 || q.x + q.box[0] > V.x + V.w + 8) continue; let f = 0; if (q.man === undefined) for (const p of G.players) { const X = rlyHX(p), Y = rlyHY(p); if (q.y > Y && X > q.x + q.box[0] - 8 && X < q.x + q.box[2] + 8 && Y - 8 > q.y + q.box[1] && Y - 78 < q.y) f = 1; } q.fade = approach(q.fade || 0, f, 0.09); // (what stands before a hero is seen through)
       put(q.y, q.man !== undefined ? () => MINIS.drawFolk(q, t) : () => { if (q.fade) { ctx.save(); ctx.globalAlpha = 1 - q.fade * 0.62; } MINIS.pic(q); if (q.live) q.live(t, q.x, q.y); if (q.fade) ctx.restore(); }); }

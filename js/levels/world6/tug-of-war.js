@@ -270,7 +270,7 @@ MODES.tug = {
   },
   // ---- after the players moved: rope, mud, crates, the loss check ----
   step(dt) {
-    if (!G.level.def.scenes && G.mst.t > 2) G.level.def.scenes = TUG.twists.map(q => 'tug' + q);
+    if (!Painters.on && !G.level.def.scenes && G.mst.t > 2) G.level.def.scenes = TUG.twists.map(q => 'tug' + q);
     const st = G.mst, K = st.K;
     st.ro += st.rv * dt; st.rv *= Math.exp(-dt / K.tau);
     if (st.t > K.spreadAt) {
@@ -476,9 +476,18 @@ MODES.tug = {
 
   // ---------------------------------------------------------------- drawing ----
   backdrop() { const st = G.mst; Backdrop.draw('tug' + ((st && st.place) || 'fair')); return true; },
+  // every place, the crews and the crowd in all their moods, the crates (for the painters in the background: YP.show)
+  showAll() {
+    const st = G.mst, w = st.place, fx = Object.assign({}, st.fx), crews = st.crew.map(c => c.map(q => Object.assign({}, q))), pose = (mode, o = {}) => { st.crew.forEach((c, k) => c.forEach((q, i) => Object.assign(q, crews[k][i], { mode, y: TUG.floorY, x: TUG.mid }))); Object.assign(st, { brace: [false, false], trip: [0, 0], whip: null, hold: [true, true] }, o); this.draw(); };
+    const all = ['fair', 'orchard', 'storm', 'snow', 'falls']; for (const p of [w, ...all.filter(q => q !== w)]) { st.place = p; this.backdrop(); this.draw(); this.drawTop(); st.fx.cheer = [1, 1]; pose('win'); st.fx.cheer = [0, 0]; pose('pull'); } st.place = w;
+    pose('fly'); pose('in'); pose('pull', { trip: [0.5, 0.5] }); pose('pull', { brace: [true, true], hold: [false, false] }); st.fx.pull = [1, 1]; pose('pull'); this.drawTop();
+    for (const type of ['spinach', 'drum', 'feather']) { this.drawCrate(st, { type, x: TUG.mid, y: 300, t: 1, landed: false }); this.drawCrate(st, { type, x: TUG.mid, y: 300, t: 1, landed: true, lt: 1 }); } this.drawFeather(TUG.mid, 300, 0, 1); st.drum = [1, 1]; this.drawTop(); this.track(st, true);
+    for (const kind of Object.keys(YARD.KIND)) for (const side of [0, 1]) for (const mood of ['happy', 'joy', 'scared']) YC.fan(kind, side, mood);
+    st.drum = [0, 0]; st.fx = fx; st.crew = crews; Object.assign(st, { brace: [false, false], trip: [0, 0], whip: null, hold: [true, true] });
+  },
   draw() {
-    const st = G.mst; if (!st.beat) return; const F = TUG.floorY, m = st.mud, place = st.place, X = TUG.mid, V = Cam.view(), deep = place === 'falls', t = reduceMotion ? 0 : G.clock;
-    const stand = wall => { for (const q of TUGart.props(place)) if (!!q.wall === wall && X + q.x + q.b[2] > V.x - 10 && X + q.x + q.b[0] < V.x + V.w + 10) YP.pic(q.k, q.b, q.f, X + q.x, F + q.y); };
+    const st = G.mst; if (!st.beat) return; YP.show(st, () => this.showAll()); const F = TUG.floorY, m = st.mud, place = st.place, X = TUG.mid, V = Cam.view(), deep = place === 'falls', t = reduceMotion ? 0 : G.clock;
+    const stand = wall => { for (const q of TUGart.props(place)) if (!!q.wall === wall && (Quill.scouting || X + q.x + q.b[2] > V.x - 10 && X + q.x + q.b[0] < V.x + V.w + 10)) YP.pic(q.k, q.b, q.f, X + q.x, F + q.y); };
     YP.live(() => { stand(false); this.crowd(st, V, t); stand(true); Lumen.mark(); if (deep) this.gorge(m, t); });
     // the ground, open where the pit is
     if (deep) {

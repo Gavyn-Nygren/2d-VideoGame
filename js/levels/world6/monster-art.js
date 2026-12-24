@@ -79,6 +79,7 @@ const FEEDA = {
   // on the road from one place to the next the new sky grows over the old one
   backdrop(st) {
     const N = ['feedgarden', 'feedpond', 'feedpass', 'feednight', 'feeddawn'], F = st.fin, w = st.wag && st.wag.m; let i = st.stop || 0, u = 0; if (st.phase === 'ride' && w) { const a = FEED_STOPS[i].x, b = FEED_STOPS[i + 1].x; u = clamp(((w.x - a) / (b - a) - 0.5) / 0.17, 0, 1); } if (F && F.dawn) i = 4;
+    G.level.def.scenes = Painters.on ? null : N;   // (the painters in the background know all five; without them the page paints the next one bit by bit)
     Backdrop.draw(N[i]); if (u > 0) { ctx.save(); ctx.globalAlpha = u; Backdrop.draw(N[i + 1]); ctx.restore(); } const L = [{ day: 1, sun: [700, 130], soft: 0.3 }, { day: 0.98, dayCol: '#fff0dc', sun: [470, 270], sunCol: '#ffce8a', lightTint: '#ffe8c4' }, { day: 0.84, dayCol: '#dfe8ff', sun: [480, -160], rays: 0, lightTint: '#e6eeff', shadowTint: '#1c2a66' }, { day: 0.8, dayCol: '#dbe4ff', sun: [220, 110], sunCol: '#cfe0ff', rays: 0, soft: 0.08, deep: 0.15, lightTint: '#e6ecff', shadowTint: '#141c4a' }, { day: 1, dayCol: '#fff0e0', sun: [190, 370], sunCol: '#ffd08a', lightTint: '#ffe8c8', soft: 0.08, deep: 0.2 }], q = L[u > 0.5 ? i + 1 : i]; if (st._look !== q) { st._look = q; Lumen.look(q); } return true;
   },
   /* ---------- behind the play space ---------- */
@@ -96,8 +97,20 @@ const FEEDA = {
   },
 
   /* ---------- the level ---------- */
+  // the five skies, every monster in every mood and what comes later on the road (for the painters in the background: YP.show)
+  showAll(st) {
+    const was = Object.assign({}, st), mon = st.mon.map(m => Object.assign({}, m)), all = () => true, V = { x: 0, y: 0, w: 1e5, h: 900 }, mood = (i, o) => { Object.assign(st.mon[i], mon[i], { up: 1 }, o); };
+    for (const n of ['feedgarden', 'feedpond', 'feedpass', 'feednight', 'feeddawn']) { Backdrop.draw(n); const S = Backdrop.def(n); if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); }
+    const F = { state: 'dish', t: 1, dish: 1, pile: [], tip: 0, wake: 1 }, moods = [{}, { grump: 80 }, { tan: 1 }, { happy: 1, open: 1 }, { chew: 1 }];
+    for (const s of [0, 1, 2, 3]) for (const phase of ['feed', 'ride']) { Object.assign(st, { stop: s, phase, t: 3, fin: null, friends: ['munch', 'slurp', 'cinder'].slice(0, s) }); this.things(st, V, 0, all); this.pads(st, 0, false); }
+    Object.assign(st, { stop: 1, phase: 'full', t: 9 }); st.mon[1].full = true; this.bridge(st, 0); st.stop = 0; st.phase = 'feed';
+    for (const o of moods) { mood(0, o); BEAST.munch(st.mon[0], st, 0); mood(1, o); BEAST.slurp(st.mon[1], st, 0); for (const eaten of [0, st.mon[2].need]) { mood(2, Object.assign({ eaten }, o)); BEAST.cinder(st.mon[2], st, 0); } for (const wake of [0, 1]) for (const dawn of [0, 1]) { st.fin = Object.assign({}, F, { wake, dawn }); mood(3, o); BEAST.grum(st.mon[3], st, 0); } }
+    Object.assign(st, { fin: null, fires: [{ x: 700, t: 1 }], crows: ['sit', 'in', 'off'].map(q => ({ x: 700, y: 500, s: q })), balls: [{ x: 700, y: 400, vx: -1, vy: 0 }], rocks: [15, 16, 17, 18, 19, 20, 21].map(r => ({ x: 8000, y: 300, r, t: 1 })), spots: Object.keys(FEED_CRUMB).concat('patty', 'cheese', 'tomato', 'sponge').map(type => ({ x: 700, y: 700, type, t: 0 })) });
+    this.things(st, V, 0, all); for (const k in DISH_H) { dishPic(k); dishLayer(k); } this._top(Object.assign({}, st, { stop: 1, phase: 'feed', mon: st.mon.map(m => Object.assign({}, m, { up: 1, want: 'apple', dive: 0 })), hero: [Object.assign({}, st.hero[1], { tray: Array(FEED.cap).fill('apple'), toss: 0 })] })); for (const m of st.mon) this.bar(st, m, 0); st.fin = Object.assign({}, F, { state: 'belly' }); this.belly(st, 0);
+    Object.assign(st, was); st.mon.forEach((m, i) => Object.assign(m, mon[i]));
+  },
   draw(st) {
-    if (!Cam.on || !st.mon) return; const V = Cam.view(), t = G.time || 0, see = (x, r) => x > V.x - r && x < V.x + V.w + r; this.roads(st).forEach(r => r.draw()); YP.live(() => this.things(st, V, t, see)); Pickups.draw(); this.aim(st, t);
+    if (!Cam.on || !st.mon) return; YP.show(st, () => YP.live(() => this.showAll(st))); const V = Cam.view(), t = G.time || 0, see = (x, r) => x > V.x - r && x < V.x + V.w + r; this.roads(st).forEach(r => r.draw()); YP.live(() => this.things(st, V, t, see)); Pickups.draw(); this.aim(st, t);
     for (const r of st.rocks) { const k = clamp(r.t / 0.7, 0, 1); if (r.t < 0) continue; FD.e(ctx, r.x, 660, 12 + k * 16, 4 + k * 2, `rgba(16,18,40,${0.16 + k * 0.34})`); if (r.t < 0.9) { ctx.strokeStyle = `rgba(214,96,64,${0.9 * Math.abs(Math.sin(r.t * 14))})`; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(r.x, 660, 24, 6, 0, 0, 7); ctx.stroke(); } }
   },
   things(st, V, t, see) {
