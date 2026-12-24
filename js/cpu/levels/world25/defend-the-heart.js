@@ -60,6 +60,7 @@
          Without a turret (the first waves) it lets them dig through and shoots them as they come in (a zombie at a
          wall that keeps getting fixed would never go, and the wave would never end).
        - the heart below 60 HP: heal it.
+       - ready to fire for half a second and still no shot (a hair off the line, a step out of reach): another spot (S.miss).
        - otherwise it keeps watch on top of its wall and shoots at what comes over the fields (or inside the wall, x 20,
          while the top isn't built); when nothing comes on its own side, it goes and helps on the other.
        - a zombie right next to it (they hurt and knock you back): it backs off, unless it is healthy and facing it.
@@ -72,7 +73,11 @@
      for the quickest way over the whole farm: walking and climbing where the map says so, and besides that a step dug to
      the side or down, a shaft up through the earth, a pillar of blocks underfoot and, shut in, a block of the fort taken
      back. It does the first piece of work on that way and looks again. The zombies' lane is a way round, never a place to
-     work. tools/w25/everywhere.js puts it on every spot of 43 messy farms.
+     work. tools/w25/everywhere.js puts it on every spot of 44 messy farms. With a turret in its hands it can dig but not
+     build: no short way home, and the turret goes up where it stands (setDown).
+     THE PERSON'S SIDE: when no wall stands there any more (walled) and ours does, theirs comes before our turrets, stone and
+     guns, from the edge or the floor of the hole if the ground is gone as well (tools/w25/mend.js).
+     OUT OF REACH: a wall that leans over inward can't be climbed; stepTo() builds a pillar beside it, to the watch or a crate.
      It talks in short bubbles in 1-player mode only, each line now and then at most ("I'll build the wall on this
      side!", "I'll help build your wall too!", "Ready! Stand by the heart and hold down", "One got in!", "Turret up!").
      Team brains always play at full skill. It never changes level state: it only presses buttons. */
@@ -220,10 +225,12 @@
         while (q.length) { const u = q.pop(); for (const v of rev[u]) if (!back[v]) { back[v] = 1; n++; q.push(v); } }
         return [back, n, home];
       };
+      // (how much ground: the places one can go to from there and come back from. A pit that everybody can fall into has little)
+      const ground = (back, home) => { const on = new Uint8Array(g.cells.length), q = [home.i]; let n = 1; on[home.i] = 1; while (q.length) for (const e of g.cells[q.pop()].edges) if (!on[e.to]) { on[e.to] = 1; q.push(e.to); if (back[e.to]) n++; } return n; };
       const rev = g.cells.map(() => []); for (const a of g.cells) for (const e of a.edges) rev[e.to].push(a.i);
-      const [back, n, home] = wayTo(RX(S, PLAN.heal), PLAN.guard[1]); // (before the heart: nobody can build there)
-      S.heart = { back, home }; S.open = null; let most = n;
-      if (M().heartRoom()) for (const c of [PLAN.guard, PLAN.watch, ...g.cells.filter((q, i) => i % 7 === 0).map(q => [RX(S, q.tx), q.ty])]) { const [b, m, h] = wayTo(...RC(S, c)); if (m > most) { most = m; S.open = { back: b, home: h }; } }
+      const [back, , home] = wayTo(RX(S, PLAN.heal), PLAN.guard[1]); // (before the heart: nobody can build there)
+      S.heart = { back, home }; S.open = null; let most = 0;
+      if (M().heartRoom()) for (const c of [PLAN.guard, PLAN.watch, ...g.cells.filter((q, i) => i % 7 === 0).map(q => [RX(S, q.tx), q.ty])]) { const [b, , h] = wayTo(...RC(S, c)), m = h ? ground(b, h) : 0; if (m > most) { most = m; S.open = { back: b, home: h }; } }
     }
     const at = S.open && !S.stay ? S.open : S.heart; S.back = at.back; S.home = at.home;
     return g;
@@ -307,17 +314,29 @@
   // it finds or digs its way home). A person beside it may have it, for a while; one on their side is theirs first as well.
   function crateJob(S, st, p, o, info, g, from) {
     if (st.phase === 'wave' || st.buildT < 7 || !st.crates.length) return null;
-    const dist = distFrom(g, from), on = S.job && S.job.key; let best = null;
+    const dist = distFrom(g, from), on = S.job && S.job.key; let best = null, high = [];
     for (const c of st.crates) {
       const cx = Math.floor(c.x / TT), key = 'crate' + cx; if (c.air || blocked(S, key)) continue;
-      if (info.partnerCpu ? !mine(S, cx) : on !== key && ((o.alive && c.t < 30 && Math.abs(cpuCx(o) - c.x) < 150) || (c.t < 18 && !mine(S, cx)))) continue;
-      let hit = null; for (const q of g.cells) if (Math.abs(q.tx - cx) <= 1 && Math.abs((q.ty + 1) * TT - c.y) < 31 && dist[q.i] < (hit ? hit.d : Infinity)) hit = { q, d: dist[q.i] };
+      if (info.partnerCpu ? !mine(S, cx) : on !== key && ((o.alive && c.t < 30 && Math.abs(cpuCx(o) - c.x) < 150) || (c.t < (st.wave === 1 ? 18 : 8) && !mine(S, cx)))) continue;
+      let hit = null; const by = g.cells.filter(q => Math.abs(q.tx - cx) <= 1 && Math.abs((q.ty + 1) * TT - c.y) < 31); for (const q of by) if (dist[q.i] < (hit ? hit.d : Infinity)) hit = { q, d: dist[q.i] };
+      if (!hit && by.length && c.y < ZF.ground * TT + 1) high = by; // (out of reach, on top of a wall or behind it)
       if (!hit) { if (!far[p.id] && !(S.look > G.time) && st.buildT > 14) { S.look = G.time + 11; wide[p.id] = G.time + 3; } continue; } // (off its map: a look at the whole farm, now and then)
       if (st.buildT > hit.d + (S.back[hit.q.i] ? 6 : 18) && (!best || hit.d < best.d)) best = { d: hit.d, q: hit.q, c, key };
     }
-    if (!best) return null;
+    if (!best) return high.length ? stepTo(S, st, p, g, from, high, 8) : null;
     if (far[p.id]) wide[p.id] = G.time + 3;
     say(S, p, "I'll get the crate!", 1.8); return { kind: 'fetch', tx: best.q.tx, ty: best.q.ty, f: 0, key: best.key, x: clamp(best.c.x, best.q.tx * TT + 9, best.q.tx * TT + 21) };
+  }
+
+  // a turret in our hands: put it in a turret spot, or, with no bracket to be had, on top of the wall or on the ground inside
+  // (it still shoots), and if not there either, anywhere outside the inner wall or beside it (in its hands it helps nobody,
+  // and there is no building with full hands)
+  function turretJob(S, st, list) {
+    for (const cells of [PLAN.turrets, PLAN.spare.filter(c => c[1] === 13 || isPl(cellAt(...RC(S, [c[0], c[1] + 1])))), ANY]) for (const c of cells) {
+      const [x, y] = RC(S, c), k = 'turret:' + x + ',' + y; if (!placeable(st, x, y) || blocked(S, k)) continue;
+      const j = poseFor(S, st, list, x, y, pr => pr.op === 'place'); if (j) { j.key = k; return j; }
+    }
+    return null;
   }
 
   function buildJob(S, st, p, o, info, g, from) {
@@ -332,25 +351,17 @@
       return null;
     };
     const carrying = st.carry[p.id];
-    // 1. a turret in our hands: put it in a turret spot
-    if (carrying && !help) {
-      const spots = PLAN.turrets.filter(c => { const [x, y] = RC(S, c); return placeable(st, x, y); });
-      const j = any(spots, pr => pr.op === 'place', false, 'turret');
-      if (j) return j;
-      // no bracket to be had: on top of the wall, or on the ground inside (it still shoots)
-      const k = any(PLAN.spare.filter(c => c[1] === 13 || isPl(cellAt(...RC(S, [c[0], c[1] + 1])))), pr => pr.op === 'place', false, 'turret');
-      if (k) return k;
-      // not there either: anywhere outside the inner wall, or beside it (in its hands it helps nobody, and there is no building with full hands)
-      const l = any(ANY.filter(c => placeable(st, ...RC(S, c))), pr => pr.op === 'place', false, 'turret');
-      if (l) return l;
-    }
+    // 1. a turret in our hands
+    if (carrying && !help) { const j = turretJob(S, st, list); if (j) return j; }
     if (help) {
       // helping a person: only the wall (no trees, pits, coins or turrets on their half)
       if (carrying || !materialLeft(st)) return null;
       const wantPl = (pr, x, y) => (pr.op === 'place' || pr.op === 'dig') && !isPl(cellAt(x, y));
       const missing = cs => cs.filter(c => !isPl(cellAt(...RC(S, c))));
       const low = [...PLAN.inner, ...PLAN.outer].every(c => c[1] > ZF.ground || isPl(cellAt(...RC(S, c))) || blocked(S, 'build:' + RC(S, c).join(',')));
-      return any(missing(PLAN.inner), wantPl, false, 'build') || any(missing(PLAN.outer), wantPl, false, 'build') ||
+      // (the ground at the foot of the wall is gone as well: from the edge of the hole on, or up from its floor. Not where the person stands)
+      const foot = []; if (!walled(S)) for (let y = ZF.ground; y < ZF.ground + 6; y++) for (let lx = 19; lx > 13; lx--) { const x = RX(S, lx); if (placeable(st, x, y) && !(o.alive && Math.abs(cpuCx(o) - x * TT - TT / 2) < TT * 1.5 && feetRow(o) >= ZF.ground - 1)) foot.push([lx, y]); }
+      return any(missing(PLAN.inner), wantPl, false, 'build') || any(missing(PLAN.outer), wantPl, false, 'build') || any(foot, pr => pr.op === 'place', false, 'floor') ||
         (low && !(o.alive && outside(S, o) && st.buildT > 15) ? any(missing(PLAN.top), wantPl, true, 'build') : null) || any(PLAN.inner.concat(PLAN.outer, PLAN.top).filter(c => { const q = cellAt(...RC(S, c)); return isPl(q) && q.hp < q.max - 0.01; }), pr => pr.op === 'fix' && pr.how === 'repair', false, 'fix');
     }
     // 2. heal the heart
@@ -518,9 +529,9 @@
       if (Math.abs(c.tx * TT + TT / 2 - z.px) > range) continue;
       const cx = c.tx * TT + TT / 2, feet = (c.ty + 1) * TT;
       for (const f of [-1, 1]) for (const low of [false, true]) {
-        if (!shotHits(st, cx, feet, f, low, z, range)) continue;
+        if (!shotHits(st, cx, feet, f, low, z, range) || (S.miss[c.tx + ',' + c.ty + ',' + f + low] || 0) > G.time) continue;
         const near = Math.abs(cx - z.px) < 55 && Math.abs(feet - z.py) < 45;
-        const cost = d + (near ? 4 : 0) + (low ? 0.1 : 0) + Math.abs(cx - z.px) / 2000;
+        const cost = d + (near ? 4 : 0) + (low ? 0.1 : 0) + (shotHits(st, cx - 5, feet, f, low, z, range) && shotHits(st, cx + 5, feet, f, low, z, range) ? 0 : 0.8) + Math.abs(cx - z.px) / 2000; // (rather where a step more or less makes no difference)
         if (!best || cost < best.cost) best = { kind: 'shoot', tx: c.tx, ty: c.ty, f, down: low, cost, z: z.id, key: 'shoot' };
       }
     }
@@ -538,7 +549,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a), wayHome: (...a) => wayHome(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.air = null; S.rel = 0; S.look = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.miss = {}; S.missT = 0; S.air = null; S.rel = 0; S.look = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.owe = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -639,7 +650,7 @@
     const list = stands(S, p, g, from, { anywhere: true }).filter(q => !near || q.d < near), mat = materialLeft(st) && !st.carry[p.id]; let best = null;
     for (const { c, d } of list) {
       const x = c.tx, y = c.ty; let open = 0, earth = 0, fort = 0; for (let r = y - 1; r >= 0; r--) { const q = wallAt(x, r); if (!q) { if (!earth && !fort) open++; } else if (isNat(q)) earth++; else fort++; }
-      if (fort) continue;
+      if (fort || st.carry[p.id]) continue; // (with a turret in its hands: only make room for it)
       const cost = d + 0.8 * earth + 2 * Math.max(0, y - ZF.ground - 2) + 3 * Math.max(0, Math.abs(PLAN.innerX - 2 - RX(S, x)) - 1);
       if (best && cost >= best.cost) continue;
       if (open >= 3 && mat && placeable(st, x, y) && !blocked(S, 'home:' + x)) best = { kind: 'air', tx: x, ty: y, cell: [x, y], op: 'place', cost, key: 'home:' + x };
@@ -652,16 +663,17 @@
   // The way home from anywhere: the quickest route over the whole farm out of what the walking map knows, and besides that a
   // step dug to the side or down, a shaft up through the earth, a pillar of blocks underfoot, and as the last resort a block
   // of the fort taken back. Gives the first thing to do on it that isn't walking; the rest is looked up again afterwards.
-  function wayHome(S, st, p, g, from) {
+  // (goal: another place to get to than home. gentle: only by building steps, nothing is dug up or taken down for it)
+  function wayHome(S, st, p, g, from, goal = S.back, gentle = false) {
     const W = ZF.cols, N = W * ZF.rows, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), todo = new Array(N), done = new Uint8Array(N), list = [];
-    const mats = st.carry[p.id] ? 0 : st.res.iron + st.res.stone + st.res.wood + st.res.dirt, room = M().room(p), shut = !!room, cave = shut && room.length >= 14;
+    const full = !!st.carry[p.id], mats = full ? 0 : st.res.iron + st.res.stone + st.res.wood + st.res.dirt, room = M().room(p), shut = !!room, cave = shut && room.length >= 14;
     const open = (x, y) => x > 1 && x < W - 2 && y >= 0 && y < ZF.bedRow && !wallAt(x, y), foot = (x, y) => { while (y + 1 < ZF.bedRow && !wallAt(x, y + 1)) y++; return y; };
     const to = (u, x, y, c, job) => { const v = y * W + x; if (cost[u] + c >= cost[v]) return; if (cost[v] === Infinity) list.push(v); cost[v] = cost[u] + c; prev[v] = u; todo[v] = job || null; };
     const digs = c => (c.k === 'stone' ? 1.3 : 0.6), start = from.ty * W + from.tx; cost[start] = 0; list.push(start); let end = -1;
     while (list.length) {
       let b = 0; for (let i = 1; i < list.length; i++) if (cost[list[i]] < cost[list[b]]) b = i;
       const u = list[b], x = u % W, y = (u / W) | 0, n = g.at.get(u); list[b] = list[list.length - 1]; list.pop(); done[u] = 1;
-      if (n && S.back[n.i]) { end = u; break; }
+      if (n && goal[n.i]) { end = u; break; }
       const real = !!n, lane = M().isLane(x);
       if (real) for (const e of n.edges) { const q = g.cells[e.to]; to(u, q.tx, q.ty, e.t || 0.2); }
       for (const f of [-1, 1]) {
@@ -670,7 +682,7 @@
           if (!side) { const d = foot(X, y); to(u, X, d, 0.2 + 0.05 * (d - y)); }
           for (let h = 1, tall = !!side; h < 21 && open(x, y - h); h++) { if (open(X, y - h) && wallAt(X, y - h + 1) && (tall || h < 4)) { to(u, X, y - h, 0.4 + 0.17 * h); break; } tall = tall && !!wallAt(X, y - h); }
         }
-        if (M().isLane(X)) continue;
+        if (gentle || M().isLane(X)) continue;
         const key = 'out:' + X + ',' + y, ok = (q, down) => !real || (pr => pr.x === X && (pr.op === q))(predict(st, x, y, f, down));
         if (isNat(side)) { if (!blocked(S, key) && ok('dig', false)) to(u, X, foot(X, y), digs(side) + 0.3, { kind: 'work', f, down: false, cell: [X, y], op: 'dig', key }); }
         else if (side && side.k !== 'bed' && shut && !blocked(S, key)) to(u, X, foot(X, y), 3, { kind: 'work', f, down: true, cell: [X, y], op: 'take', key, wall: true });
@@ -680,17 +692,17 @@
         }
       }
       // shut in, with a block of the fort right overhead (and none in front, that one would go first)
-      const lid = 'out:' + x + ',' + (y - 1), f0 = !wallAt(x - 1, y) ? -1 : !wallAt(x + 1, y) ? 1 : cave && y >= ZF.ground && isNat(wallAt(x - 1, y)) ? -1 : cave && y >= ZF.ground && isNat(wallAt(x + 1, y)) ? 1 : 0, over = f0 && shut && wallAt(x, y - 1);
+      const lid = 'out:' + x + ',' + (y - 1), f0 = gentle ? 0 : !wallAt(x - 1, y) ? -1 : !wallAt(x + 1, y) ? 1 : cave && y >= ZF.ground && isNat(wallAt(x - 1, y)) ? -1 : cave && y >= ZF.ground && isNat(wallAt(x + 1, y)) ? 1 : 0, over = f0 && shut && wallAt(x, y - 1);
       if (over && !isNat(over) && over.k !== 'bed' && !blocked(S, lid) && !(M().isPad(x, y) || M().inHeart(x, y))) {
         const job = { kind: 'work', f: f0, down: true, cell: [x, y - 1], op: 'take', key: lid }; to(u, x, y - 1, 3.5, job); for (const f of [-1, 1]) if (open(x + f, y - 1)) to(u, x + f, foot(x + f, y - 1), 3.5, job);
       }
       // up: earth overhead, at most three rows away
       let r = y - 1; while (r > y - 4 && open(x, r)) r--;
-      if (!lane && isNat(cellAt(x, r)) && !blocked(S, 'rise:' + x + ',' + y)) {
+      if (!gentle && !lane && isNat(cellAt(x, r)) && !blocked(S, 'rise:' + x + ',' + y)) {
         const job = { kind: 'up', cell: [x, r], op: 'dig', key: 'rise:' + x + ',' + y }; let c = 1, gap = 0, dug = 0;
         for (; r >= 0 && gap < 4; r--) {
-          const q = cellAt(x, r); if (wallAt(x, r) && !isNat(q)) break; if (wallAt(x, r)) { c += digs(q); dug++; gap = 0; if (y - r <= mats + dug) to(u, x, r, c + 0.9 * (y - r) + 0.4, job); continue; }
-          gap++; c += 0.15; if (y - r <= mats + dug) to(u, x, r, c + 0.9 * (y - r) + 0.4, job); // (it drops back, and piles blocks up the shaft)
+          const q = cellAt(x, r); if (wallAt(x, r) && !isNat(q)) break; if (wallAt(x, r)) { c += digs(q); dug++; gap = 0; if (!full && y - r <= mats + dug) to(u, x, r, c + 0.9 * (y - r) + 0.4, job); continue; }
+          gap++; c += 0.15; if (!full && y - r <= mats + dug) to(u, x, r, c + 0.9 * (y - r) + 0.4, job); // (it drops back, and piles blocks up the shaft)
           for (const f of [-1, 1]) if (open(x + f, r)) to(u, x + f, foot(x + f, r), c + 0.3, job);
         }
       }
@@ -706,22 +718,55 @@
     let job = null, at = -1; for (let v = end; v !== start; v = prev[v]) if (todo[v]) { job = todo[v]; at = prev[v]; }
     return job && Object.assign({ tx: at % W, ty: (at / W) | 0, f: 0, cost: cost[end] }, job);
   }
+  // no short way home with a turret in its hands (it can dig, but not build a step): the turret goes up here, as near to
+  // the wall as may be, where it shoots as well, and the hands are free
+  function setDown(S, st, p, g, from) {
+    let best = null;
+    for (const { c, d } of stands(S, p, g, from, { anywhere: true })) for (const f of [-1, 1]) for (const down of [false, true]) {
+      const pr = predict(st, c.tx, c.ty, f, down), k = 'turret:' + pr.x + ',' + pr.y; if (pr.op !== 'place' || !placeable(st, pr.x, pr.y) || blocked(S, k)) continue;
+      const cost = d + 0.3 * Math.abs(RX(S, pr.x) - PLAN.innerX) + 0.6 * Math.max(0, pr.y - ZF.ground + 1); if (!best || cost < best.cost) best = { kind: 'work', tx: c.tx, ty: c.ty, f, down, cell: [pr.x, pr.y], op: 'place', cost, key: k };
+    }
+    if (best) say(S, p, "I'll put the turret up here!", 1.8, 20);
+    return best;
+  }
+  // the places on top of this half's wall, for the watch, the usual one first: a wall may have grown higher, or lost its top
+  const tops = (S, cells) => cells.filter(c => { const x = RX(S, c.tx); return x > 13 && x < 19 && c.ty < 11 && isPl(cellAt(c.tx, c.ty + 1)); }).map(c => [c, Math.abs(RX(S, c.tx) - PLAN.watch[0]) + 0.6 * Math.abs(c.ty - PLAN.watch[1])]).sort((a, b) => a[1] - b[1]).map(q => q[0]);
+  // no way up there, for the wall leans over too far (somebody has built on): blocks underfoot beside it until there is one
+  function stepTo(S, st, p, g, from, cells, spare) {
+    if (st.carry[p.id] || st.buildT < 9 || !cells.length) return null;
+    const dist = distFrom(g, from), goal = new Uint8Array(g.cells.length); for (const c of cells) { if (dist[c.i] < Infinity) return null; if (S.back[c.i]) goal[c.i] = 1; }
+    const j = wayHome(S, st, p, g, from, goal, true); if (!j || j.cost > st.buildT - spare) return null;
+    say(S, p, "I'll build a step to get up there!", 2, 60); return j;
+  }
+  // does a wall shut this half: a column of blocks at least three high, on firm ground, anywhere between the lane and the heart?
+  function walled(S) {
+    for (let lx = 3; lx < 20; lx++) { let y = ZF.ground; while (y > ZF.ground - 4 && ZFK.zSolid(RX(S, lx), y)) y--; if (y === ZF.ground - 4) return true; }
+    return false;
+  }
   function choose(S, st, p, o, info, g, from) {
     if (S.job && S.job.kind === 'fetch' && S.job.key !== 'chest') { const j = crateJob(S, st, p, o, info, g, from); if (j) return j; }
-    if (!S.back[from.i]) { const j = wayHome(S, st, p, g, from) || homeJob(S, st, p, g, from); if (j) return j; if (!far[p.id]) { wide[p.id] = G.time + 12; S.planT = 0; return null; } S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
+    if (!S.back[from.i]) { const w = wayHome(S, st, p, g, from), full = st.carry[p.id], j = full && !(w && w.cost < 8) ? far[p.id] && (setDown(S, st, p, g, from) || w || homeJob(S, st, p, g, from)) : w || homeJob(S, st, p, g, from); if (j) return j; if (!far[p.id]) { wide[p.id] = G.time + 12; S.planT = 0; return null; } S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
     // in a tunnel with the way out blocked by somebody who won't move: straight up from here
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
     if (st.phase === 'wave') return waveJob(S, st, p, o, info, g, from);
     // a person stands by the heart holding ▼: join them
     if (S.human && o.alive && o.input.down && Math.abs(cpuCx(o) - M().HX) < 2.2 * TT && feetRow(o) === ZF.pads.row) return readyJob(S, stands(S, p, g, from));
-    const j = buildJob(S, st, p, o, info, g, from);
-    if (j) return j;
-    // with a person: when our half is done and theirs has no wall yet, help build it
-    if (S.human && st.buildT > (st.wave === 1 ? 25 : 9) && !st.carry[p.id]) {
+    const lend = () => {
       mapInfo(S.help, p);
       const k = buildJob(S.help, st, p, o, info, g, from);
-      if (k) { k.frame = S.help; say(S, p, k.key.startsWith('fix') ? "I'll patch up your side!" : "I'll help build your wall too!", 2.2, 200); return k; }
-    }
+      if (k) { k.frame = S.help; say(S, p, k.key.startsWith('fix') ? "I'll patch up your side!" : "I'll help build your wall too!", 2.2, 200); }
+      return k;
+    };
+    // with a person: our wall stands and theirs is gone. Theirs goes up again before anything else (they have the first
+    // seconds of the break for it), and is made thick before our half gets turrets, stone and better guns
+    const help = S.human && !S.open && !S.stay && !st.carry[p.id];
+    if (help && walled(S) && !walled(S.help) && st.buildT > 2.5 && st.buildT < (st.wave === 1 ? 70 : ZF.breakT - 5)) { S.owe = st.wave; const k = lend(); if (k) return k; }
+    const owe = help && S.owe === st.wave && st.buildT > 2.5, j = buildJob(S, st, p, o, info, g, from);
+    if (j && !(owe && /^(more|up|gun|buyturret)/.test(j.key))) return j;
+    // when our half is done, help with the rest of theirs
+    if (owe || (S.human && st.buildT > (st.wave === 1 ? 25 : 9) && !st.carry[p.id])) { const k = lend(); if (k) return k; }
+    if (j) return j;
+    { const k = stepTo(S, st, p, g, from, tops(S, g.cells), 4); if (k) return k; }
     if (S.human) { const k = spareTime(S, st, p, o, info, g, from); if (k) return k; }
     return readyJob(S, stands(S, p, g, from));
   }
@@ -767,20 +812,22 @@
         if (j) { j.key = 'fix:' + x + ',' + y; return j; }
       }
       // a dug-out block of the inner column: put it back (no zombie in the way)
-      for (const c of PLAN.inner) {
-        const [x, y] = RC(S, c);
-        if (isPl(cellAt(x, y)) || !placeable(st, x, y) || !materialLeft(st)) continue;
+      for (const c of st.carry[p.id] ? [] : PLAN.inner) {
+        const [x, y] = RC(S, c), k = 'build:' + x + ',' + y;
+        if (isPl(cellAt(x, y)) || !placeable(st, x, y) || !materialLeft(st) || blocked(S, k)) continue;
         const j = poseFor(S, st, list, x, y, pr => pr.op === 'place');
-        if (j) { j.key = 'build:' + x + ',' + y; return j; }
+        if (j) { j.key = k; return j; }
       }
     }
+    if (st.carry[p.id]) { const j = turretJob(S, st, list); if (j) return j; }
     if (healNow) { const j = padJob(S, list, RX(S, PLAN.heal), 'heal'); if (j) return j; }
     // keep watch: on top of the wall; over there when nothing comes on this side and the other has its hands full
     const load = m => st.zs.filter(z => z.hp > 0 && !z.hid && (z.px - M().HX) * m < 0).length, F = !load(S.m) && load(-S.m) > 2 && S.help ? S.help : S;
     // (a shot only just now from a step beside it: stay there a moment, for crows fly in and out again)
     const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 1.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
     if (st.inv[p.id] > 0) S.hitAt = G.time;
-    if (G.time - S.hitAt > 4) for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x }; }
+    if (G.time - S.hitAt > 4) for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x };
+      const t = tops(W, list.map(q => q.c)).find(q => !blocked(S, 'watch' + q.tx)); if (t) return { kind: 'guard', tx: t.tx, ty: t.ty, f: -W.m, key: 'watch' + t.tx }; }
     return Object.assign({ kind: 'guard', f: -S.m, key: 'guard' }, standBy(S, list, ...RC(S, PLAN.guard)));
   }
 
@@ -850,8 +897,10 @@
       if (at) {
         out.down = !!j.down;
         S.jobT = 0;
-        if (p.input.down === !!j.down && st.cd[k] <= 0 && shotHits(st, cpuCx(p), cpuFeet(p), p.face, !!j.down, z, 2000)) out.act = 'tap';
-        else if (st.cd[k] <= 0) { S.planT = 0; }
+        if (st.cd[k] > 0) { S.missT = 0; return out; }
+        if (p.input.down === !!j.down && shotHits(st, cpuCx(p), cpuFeet(p), p.face, !!j.down, z, gunOf(st, p).reach || 2000)) out.act = 'tap'; else S.planT = 0;
+        // (ready to fire, and still no shot: just off the line from here, or a step too far away. Another spot)
+        S.missT += DT; if (S.missT > 0.5) { S.missT = 0; S.miss[j.tx + ',' + j.ty + ',' + j.f + !!j.down] = G.time + 4; S.job = null; }
       } else opportunistic(S, st, p, out);
       return out;
     }
@@ -930,7 +979,7 @@
       // upgrades: only the planned ones
       return j.key.startsWith('up:') && tg.x === j.cell[0] && tg.y === j.cell[1];
     }
-    if (st.carry[pid]) return tg.op === 'place' && j.key.startsWith('turret') && tg.x === j.cell[0] && tg.y === j.cell[1];
+    if (st.carry[pid] && !((tg.op === 'dig' || tg.op === 'take') && j.key.startsWith('out'))) return tg.op === 'place' && j.key.startsWith('turret') && tg.x === j.cell[0] && tg.y === j.cell[1];
     const inPlan = (cells) => cells.some(q => RX(S, q[0]) === tg.x && q[1] === tg.y);
     if (tg.op === 'dig') {
       if (!isNat(c)) return false;
