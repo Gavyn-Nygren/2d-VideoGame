@@ -13,6 +13,9 @@ const BEAST = {
   steam(m, t, pts) { if (m.grump < 60 && !(m.tan > 0)) return; const k = m.tan > 0 ? 1 : (m.grump - 60) / 40; for (const [x, y, d] of pts) for (let i = 0; i < 3; i++) { const u = (t * 1.3 + i / 3) % 1; ctx.globalAlpha = 0.85 * k * (1 - u) * Math.min(1, u * 6); YP.put(this.puff(i), x + d * u * 40, y - u * 20, u * d, 0.35 + u * 0.7); } ctx.globalAlpha = 1; },
   // a flame: four tongues inside each other, the outer one with a pen line
   flame(x, y, h, t, a = 1) {
+    this._flame(ctx, x, y, h, t, a);
+  },
+  _flame(ctx, x, y, h, t, a) {
     ctx.save(); for (const [k, col] of [[1, '#b8381c'], [0.8, '#dc6a26'], [0.55, '#f0a83c'], [0.3, '#fbe6a4']]) { const H2 = h * k, w = H2 * 0.4, s = Math.sin(t * 11 + x) * H2 * 0.14, s2 = Math.sin(t * 17 + x * 2) * H2 * 0.09; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y + H2 * 0.08); ctx.bezierCurveTo(x - w * 1.35, y, x - w * 0.95 + s2, y - H2 * 0.42, x - w * 0.42 + s, y - H2 * 0.78); ctx.quadraticCurveTo(x - w * 0.2 + s * 0.4, y - H2 * 0.58, x + s * 0.6, y - H2 * 0.6); ctx.quadraticCurveTo(x + w * 0.24 + s, y - H2 * 0.8, x + s * 1.3 + w * 0.2, y - H2); ctx.bezierCurveTo(x + w * 0.9 + s, y - H2 * 0.62, x + w * 1.5, y - H2 * 0.16, x, y + H2 * 0.08); ctx.fill(); if (k === 1 && h > 13) { ctx.strokeStyle = 'rgba(60,18,16,0.8)'; ctx.lineWidth = clamp(h * 0.04, 0.8, 1.8); ctx.lineJoin = 'round'; ctx.stroke(); } } ctx.restore();
   },
   look(m, st, x, y) { return m.gz || this.gaze(m, st, x, y); },
@@ -171,7 +174,7 @@ Object.assign(BEAST, {
   // a ledge of rock from xa to xb with turf on it and what stands there
   grLedge(c, p, xa, xb, y, sd, put) {
     const w = xb - xa, f = x => y + Math.sin(x * 0.04 + sd) * 3 + Math.abs((x - (xa + xb) / 2) / w) * 9; put(f); const L = [[xa - 10, f(xa) + 5]]; for (let i = 0; i <= 6; i++) L.push([xa + w * i / 6, f(xa + w * i / 6)]); L.push([xb + 10, f(xb) + 6], [xb + 2, f(xb) + 22]); for (let i = 5; i > 0; i--) L.push([xa + w * i / 6 + (i & 1 ? 7 : -5), y + 26 + (i * 7 + sd * 5) % 17 + (i === 3 ? 12 : 0)]); L.push([xa - 3, f(xa) + 20]);
-    const P = YP.path(L); c.save(); c.globalCompositeOperation = 'source-atop'; c.translate(-7, 13); Quill.fill(c, P, rgbaOf(p.deep, 0.42)); c.translate(-4, 9); Quill.fill(c, P, rgbaOf(p.deep, 0.24)); c.restore(); Quill.hatch(c, [xa - 6, y + 26, w, 34], { ang: 1.2, gap: 5, len: 16, w: 1, col: p.deep, a: 0.6, dens: (X, Y) => clamp(1 - (Y - y - 26) / 30, 0, 0.8), seed: sd });
+    const P = YP.path(L); c.save(); c.globalCompositeOperation = 'source-atop'; c.translate(-7, 13); Quill.fill(c, P, rgbaOf(p.deep, 0.42)); c.translate(-4, 9); Quill.fill(c, P, rgbaOf(p.deep, 0.24)); c.restore(); c.save(); c.globalCompositeOperation = 'source-atop'; Quill.hatch(c, [xa - 6, y + 26, w, 34], { ang: 1.2, gap: 5, len: 16, w: 1, col: p.deep, a: 0.6, dens: (X, Y) => clamp(1 - (Y - y - 26) / 30, 0, 0.8), seed: sd }); c.restore();
     YP.crag(c, P, [xa - 14, y - 8, w + 28, 70], p, { B: 34, W: 30, seed: sd, w: 2.4, tuft: 0 }); QB.grass(c, xa - 8, xb + 8, x => f(x) + 3, 11, [qMix(p.leaf, p.deep, 0.4), p.leaf, p.lite], sd);
   },
   grBack(key) { const p = this.GR[key]; return YP.sp('grback' + key, [-420, -640, 580, 260], c => {

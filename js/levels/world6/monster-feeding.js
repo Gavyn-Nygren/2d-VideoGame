@@ -43,7 +43,7 @@ const FEED_LAND = Land.make(306, 36, m => {
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Monster Feeding'), FEED_LAND, {
-    mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, outfit: 'chefs', tagLift: 18,
+    drawn: true, mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, outfit: 'chefs', tagLift: 18,
     cam: { zoom: 1.15, min: 0.66, look: 40, pad: [200, 90], y: 0.74 }, act: { label: 'throw / feed' }, scenes: ['feedgarden', 'feedpond', 'feedpass', 'feednight', 'feeddawn'],
     theme: { scene: 'feedgarden', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.3, bloom: 0.4 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> action:' },
@@ -94,10 +94,10 @@ MODES.monster = {
     });
     for (const f of FEED_STOPS.slice(0, k0)) { const m = st.mon[FEED_STOPS.indexOf(f)]; m.full = true; m.eaten = m.need; st.friends.push(m.kind); }
     Movers.add({ kind: 'box', x: 716, y: 660, w: 68, h: 12 }); st.spoon = Movers.add({ kind: 'spoon', x: FEED.spoon - 62, y: 648, w: 124, h: 12 }); st.plate = Movers.add({ kind: 'plate', x: FEED.plate - 44, y: 576, w: 88, h: 12 }); st.pond = Pools.add({ x: 2730, y: 768, w: 990, h: 170, kind: 'water' });
-    const L = (n, x0, y0, x1, y1, up) => Pickups.line('cookie', n, x0, y0, x1, y1, up || 0);
+    const L = (n, x0, y0, x1, y1, up) => Pickups.line(feedThief(x0), n, x0, y0, x1, y1, up || 0);
     // cookies: on the way of the tray, and over the road of the three rides (h: how high over the deck)
-    L(3, 700, 630, 800, 630, 22); for (const x of [2822, 3070, 3318, 3570]) Pickups.add('cookie', x, 690); L(3, 5690, 440, 5770, 440, 18); L(3, 7860, 560, 7940, 560, 20);
-    const over = (x, h) => Pickups.add('cookie', x, feedRoad(x) - FEED.deck - feedLift(x) - h); for (const x of [860, 1420, 1840, 3560, 3860, 4300, 4420, 4860, 6240, 7050]) for (let i = 0; i < 3; i++) over(x + i * 46, 78 + (i === 1 ? 16 : 0));
+    L(3, 700, 630, 800, 630, 22); for (const x of [2822, 3070, 3318, 3570]) Pickups.add(feedThief(x), x, 690); L(3, 5690, 440, 5770, 440, 18); L(3, 7860, 560, 7940, 560, 20);
+    const over = (x, h) => Pickups.add(feedThief(x), x, feedRoad(x) - FEED.deck - feedLift(x) - h); for (const x of [860, 1420, 1840, 3560, 3860, 4300, 4420, 4860, 6240, 7050]) for (let i = 0; i < 3; i++) over(x + i * 46, 78 + (i === 1 ? 16 : 0));
     for (const [x, h] of FEED_BUMPS) if (h < 60) over(x + 96, 158); for (let i = 0; i < 5; i++) over(6640 + i * 60, 70 + Math.sin(i / 4 * Math.PI) * 34);
     G.players.forEach((p, k) => { p.x = k ? S.x + 450 : S.x + 120; p.y = (k ? S.y : S.y - FEED.deck) - PH; p.vx = p.vy = 0; p.face = 1; if (k && k0 === 1) { p.x = 2822 - 11; p.y = 752 - PH; } G.spawnPts[k] = { x: p.x, y: p.y }; });
     if (k0) this.enter(st); else HUD.chapter('The Garden Gate', 'Munch is in the way, and hungry');

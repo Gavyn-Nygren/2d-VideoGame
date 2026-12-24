@@ -68,6 +68,16 @@ const YP = {
     return H;
   },
 
+  // a clipped hedge or any mass of leaves over the balls B: leaf by leaf, lit like a coat. o: { l, seed, rose: [colours], n, flat, edge: the pen's rim }
+  topiary(c, B, box, ramp, o = {}) {
+    const [x0, y0, w, h] = box, l = o.l || 9, R = Brush.rng((o.seed || 1) + 31), T1 = this._tones(ramp), last = T1.length - 1, H = QForm.heap(B, box, clamp(9 / l, 0.5, 1.4), { mean: B.reduce((a, b) => a + b[2], 0) / B.length, big: 0.5, dim: 0.5, deep: 0.32, fine: 0.3, wide: 0.9, flat: o.flat, warp: [l * 0.8, l * 3] }); QForm.wash(c, H, T1.slice(0, 5), { seed: o.seed, grain: 0.07, rag: 1.1, soft: 0.3 });
+    const st = l * 0.62, G = T1.map(() => []), K = []; for (let y = y0 + h; y > y0; y -= st) for (let x = x0; x < x0 + w; x += st) { const X = x + R(-0.6, 0.6) * st, Y = y + R(-0.6, 0.6) * st, v = H.at(X, Y); if (v < 0) continue; const t = clamp(v * 1.1 + R(-0.2, 0.2) - 0.04, 0, 1); G[Math.round(t * last)].push([X, Y, l * R(0.7, 1.25), R(0, 6.28)]); }
+    G.forEach((L, i) => { c.fillStyle = T1[i]; c.beginPath(); for (const [X, Y, q, a] of L) { QB.leafTo(c, X, Y, q, a, 0.36); if (R() < 0.16 + (0.3 - i * 0.03)) K.push([X, Y, X + Math.cos(a) * q, Y + Math.sin(a) * q]); } c.fill(); }); Quill.lines(c, K, clamp(l * 0.08, 0.6, 1), rgbaOf(this.ink, 0.5), { wob: 0.1 });
+    const E = [], F = []; for (const [q, d, i] of QForm.creases(B, H, { min: 0.18, step: Math.max(2, l * 0.5), flat: o.flat })) { const b = B[i]; for (let k = 2; k < q.length; k += 2) { if (d < 0.5 && R() < 0.5) continue; const X = q[k], Y = q[k + 1], a = Math.atan2(Y - b[1], X - b[0]) + R(-0.8, 0.8), L = l * R(0.6, 1.1), n = a + 1.57; F.push([X, Y, L, a, clamp(0.55 - Math.sin(a) * 0.25 + Math.cos(a) * 0.2 + R(-0.15, 0.15), 0, 1)]); E.push([X, Y, X + Math.cos(a) * L * 0.5 + Math.cos(n) * L * 0.3, Y + Math.sin(a) * L * 0.5 + Math.sin(n) * L * 0.3, X + Math.cos(a) * L, Y + Math.sin(a) * L], [X, Y, X + Math.cos(a) * L * 0.5 - Math.cos(n) * L * 0.3, Y + Math.sin(a) * L * 0.5 - Math.sin(n) * L * 0.3, X + Math.cos(a) * L, Y + Math.sin(a) * L]); } } for (const [X, Y, L, a, t] of F) { c.fillStyle = T1[Math.round(t * last)]; c.beginPath(); QB.leafTo(c, X, Y, L, a, 0.5); c.fill(); } Quill.lines(c, E, o.w || 1.2, this.ink, { smooth: true, wob: 0.05 });
+    for (let i = 0; i < (o.n || 0); i++) { const X = R(x0 + w * 0.05, x0 + w * 0.95), Y = R(y0 + h * 0.08, y0 + h * 0.9); if (H.at(X, Y) < 0.2) continue; this.rose(c, X, Y, R(0.52, 0.78) * l, R.pick(o.rose), i); } return H;
+  },
+  rose(c, X, Y, r, col, i = 1) { for (const a of [0.4, 2.6]) QB.leaf(c, X, Y, r * 1.9, a, '#7c8f46'); this.form(c, this.oval(X, Y, r, r * 0.94), col, { seed: i, w: 1.1, size: [1, 4] }); Quill.lines(c, [[X - r * 0.5, Y, X, Y - r * 0.6, X + r * 0.5, Y, X, Y + r * 0.4, X - r * 0.2, Y], [X - r * 0.8, Y + r * 0.2, X, Y + r * 0.8, X + r * 0.8, Y + r * 0.1]], 0.9, 'rgba(70,20,30,0.75)', { smooth: true, wob: 0 }); },
+
   // ---------- parts of a beast
   horn(c, q, w0, w1, col, seed = 1, rings = 0.5) {
     const n = 18, [a, b, d, e] = q, at = u => { const v = 1 - u; return [v * v * v * a[0] + 3 * v * v * u * b[0] + 3 * v * u * u * d[0] + u * u * u * e[0], v * v * v * a[1] + 3 * v * v * u * b[1] + 3 * v * u * u * d[1] + u * u * u * e[1]]; }, L = [], M = [], K = []; for (let i = 0; i <= n; i++) { const u = i / n, [x, y] = at(u), [x1, y1] = at(Math.min(1, u + 0.02)), [x0, y0] = at(Math.max(0, u - 0.02)), l = Math.hypot(x1 - x0, y1 - y0) || 1, tx = (x1 - x0) / l, ty = (y1 - y0) / l, w = (w0 + (w1 - w0) * Math.pow(u, 0.85)) / 2 + (i & 1 && u < 0.9 ? w0 * 0.03 : 0); L.push([x - ty * w, y + tx * w]); M.push([x + ty * w, y - tx * w]); if (i && u < rings + 0.4) K.push([x - ty * w * 0.94, y + tx * w * 0.94, x + tx * w * 0.4, y + ty * w * 0.4, x + ty * w * 0.94, y - tx * w * 0.94]); }
@@ -121,6 +131,8 @@ const YP = {
     }), 0, 0);
   },
 
+  // paint into any picture with the bare pen, colours as given
+  on(c, fn) { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } },
   live(fn) { const u = Quill.pure; Quill.pure = true; try { return Quill.bare(fn); } finally { Quill.pure = u; } },
   bend(x0, y0, x1, y1, a, b, side) { const dx = x1 - x0, dy = y1 - y0, d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 1, a + b - 0.5), u = Math.atan2(dy, dx), h = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)) * side, x = x0 + Math.cos(u + h) * a, y = y0 + Math.sin(u + h) * a, ex = x0 + Math.cos(u) * d, ey = y0 + Math.sin(u) * d; return { x, y, a: u + h - Math.PI / 2, b: Math.atan2(ey - y, ex - x) - Math.PI / 2, ex, ey }; },
   crag(c, P, box, t, o = {}) {
