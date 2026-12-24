@@ -211,7 +211,7 @@ function bumperDrawTop() {
   bumperDrawCele(st);
   for (const c of st.cars) {
     if (c.honkT > 0) { const k = 1 - c.honkT / 0.5; ctx.globalAlpha = 1 - k; bigText('honk!', c.x, c.y - 66 - 16 * k, 14, '#ffffff'); ctx.globalAlpha = 1; }
-    if (c.popT < 1) { const k = c.popT; ctx.globalAlpha = 1 - k * k; bigText(c.pop, c.x, c.y - 74 - 34 * k, 20, c.popCol || '#fff', 1 + 0.35 * Math.max(0, 1 - k * 6)); ctx.globalAlpha = 1; }
+    if (c.popT < 1 && !(G.match && G.match.phase !== 'live') && !G.particles.some(q => q.kind === 'word' && Math.hypot(q.x - c.x, q.y - c.y + 80) < 110)) { const k = c.popT; ctx.globalAlpha = 1 - k * k; bigText(c.pop, c.x, c.y - 74 - 34 * k, 20, c.popCol || '#fff', 1 + 0.35 * Math.max(0, 1 - k * 6)); ctx.globalAlpha = 1; }
   }
   if (m && (m.phase === 'ready' || m.phase === 'count') || G.introT > 0) for (const c of st.cars) HUD.point(c.x, c.y - 72, { col: PCOL[c.id], id: c.id });
   if (m && m.phase === 'live' && m.roundT < 9 && m.round <= 2) for (const c of st.cars) if (!st.stat.boosts[c.id] && bumperSolid(c) && c.cd <= 0 && m.roundT > 1) HUD.prompt(c.id, 'act', 'Boost!', { at: [c.x, c.y - 66] });
@@ -235,6 +235,7 @@ function bumperHud() {
 /* ---------- effects ---------- */
 function bumperVisNew() { return { marks: [], balloons: [], kick: [], cheer: 0, cheerSide: -1, drake: { x: 720, tx: 720, open: 0, back: 0 } }; }
 function bumperVisTick(st, dt) {
+  if (G.match && (G.match.phase === 'end' || G.match.phase === 'over')) G.particles = G.particles.filter(q => q.kind !== 'word');   // (the card with the result says it all)
   const v = st.vis; if (!v) return; const age = (l, T1) => { for (const e of l) e.t += dt; return l.filter(e => e.t < T1); };
   v.marks = age(v.marks, 2.4); v.balloons = age(v.balloons, 2); v.kick = age(v.kick, 0.4); v.cheer = Math.max(0, v.cheer - dt); if (st.slowT > 0) { st.slowT -= dt; if (st.slowT <= 0) G.slow = 1; } if (st.arm) st.arm.hit += dt; for (const b of st.balls || []) if (b.hit > 0) b.hit -= dt;
   if (!st.cars) return; const D = v.drake, f = (st.fires || []).find(q => q.state === 'warn'), lead = f || st.cars[Math.floor(st.t / 4) % 2], P = bumperP(); D.tx = lead.x; D.x += (clamp(720 + (lead.x - 720) * 0.75, 480, 960) - D.x) * Math.min(1, dt * (f ? 3 : 1.2)); const u = f ? f.t / P.fireWarn : 0; D.back += ((f && u < 0.5 ? 1 : 0) - D.back) * Math.min(1, dt * 7); D.open += ((f && u > 0.45 ? 1 : 0) - D.open) * Math.min(1, dt * 11); if (f && u > 0.55 && !f.spat) { f.spat = true; Sfx.play('bumperSpit'); }
