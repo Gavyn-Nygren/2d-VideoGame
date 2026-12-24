@@ -252,7 +252,7 @@ MODES.collector = {
       for (const p of P) if (p.alive && p.grounded && Math.abs(this.feet(p) - K.fy) < 3 && c.vy[p.id] > 300) c.vy[p.id] = 0;
       if (c.n >= c.sacks.length) { c.ph = 'sneeze'; c.t = 0; Sfx.play('gcAah', 1); FX.word('Ah...', 600, 330, '#fff1c8', 40); }
     } else {
-      const at = s => c.t >= s && c.t - dt < s; if (at(0.9)) { Sfx.play('gcAah', 2.4); FX.word('AAAH...', 600, Cam.view().y + 190, '#fff1c8', 54); } if (at(1.9)) { Sfx.play('gcChoo'); fxShake(1); Lumen.flash('#ffffff', 0.7); FX.word('CHOOOO!', 600, 380, '#ffd447', 80); this.piece(st, 600, 560); }
+      const at = s => c.t >= s && c.t - dt < s; if (at(0.9)) { Sfx.play('gcAah', 2.4); FX.word('AAAH...', 600, Cam.view().y + 190, '#fff1c8', 54); } if (at(1.9)) { Sfx.play('gcChoo'); fxShake(1); Lumen.flash('#ffffff', 0.7); FX.word('CHOOOO!', 600, 380, '#ffd447', 80); this.piece(st, 600, 560); st.fly[st.fly.length - 1].y = 330; }
       for (const p of P) { const a = c.t * 5 + p.id * 3.14, k = clamp(c.t / 0.9, 0, 1); if (c.t < 1.9) { if (!c.from) c.from = P.map(q => [this.mid(q), q.y]); this.pin(p, c.from[p.id][0] + (600 + Math.cos(a) * 90 - c.from[p.id][0]) * k, c.from[p.id][1] + (560 + Math.sin(a) * 46 - c.from[p.id][1]) * k, 'cheer'); } else this.pin(p, 600 + Math.cos(a) * 60, 560 - (c.t - 1.9) * 1700, 'cheer'); } if (c.t > 2.15) this.leave(st, 'choo');
     }
     c.a = approach(c.a, c.side, dt * 14);
