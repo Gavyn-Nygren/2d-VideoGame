@@ -43,7 +43,7 @@
     if (h.ph === 'wind' || h.ph === 'clap') { out = go(p, 600 + side * 120, 8); if (h.ph === 'clap') for (const q of h.hands) { const d = (cx - q.x) * (q.k ? -1 : 1); if (d > 0 && d < 158 && p.grounded) tap(p, out); } return rise(p, out); }
     if (h.ph === 'lock' || h.ph === 'slam') { if (cpuFor(st, 'lock', true, dt) > (person(o) ? 0.14 : 0.06)) { const [a, b] = h.hands, mid = (a.lx + b.lx) / 2, apart = Math.abs(a.lx - b.lx) > 130, q = h.hands[p.id], s = apart ? (Math.sign(cx - q.lx) || side) : side; let x = apart ? q.lx + s * 110 : mid + s * 175; if (x < 45 || x > 1155) x = q.lx - s * 120; out = go(p, x, 8); if (navPartnerAhead(p, Math.sign(x - cx))) tap(p, out); } return rise(p, out); }
     cpuFor(st, 'lock', false, dt); for (const w of h.waves) { const d = (cx - w.x) * w.d; if (d > 0 && d < 66 && low && p.grounded) return tap(p, out); }
-    const c = person(o) ? clamp(ox, 220, 980) : clamp((cx + ox) / 2, 260, 940); if (person(o)) { if (!st.by || Math.abs(ox - cx) > 90) st.by = side; out = stay(st, p, c + st.by * 40, 7, 26); } else out = go(p, c + side * 20, 6); if (h.ph === 'hover' || h.ph === 'rest') cpuSay(p, 'Stand by me!', 1.6); if (p.grounded && !low && Math.abs(ox - cx) < 60) out.down = false; return rise(p, out);
+    const c = person(o) ? clamp(ox, 220, 980) : clamp((cx + ox) / 2, 260, 940); if (person(o)) { if (!st.by || Math.abs(ox - cx) > 90) st.by = side; out = stay(st, p, c + st.by * 40, 7, 26); } else out = go(p, c + side * 20, 6); if (h.ph === 'hover' || h.ph === 'rest') cpuSay(p, 'Stand by me!', 0.9); if (p.grounded && !low && Math.abs(ox - cx) < 60) out.down = false; return rise(p, out);
   }
 
   // ---------- 2: up. Each side has its own way: [first tile, last tile, row]
@@ -105,7 +105,13 @@
   }
 
   const PART = [vault, hall, climb, belly, sky, hill];
+  let lift = 0;
   cpuBrain('collector', {
+    // what it says stands above the person's button hint, not under it, when the two are side by side
+    bubblePos(p) {
+      const x = cpuCx(p), sx = Cam.sx(x), sy = Cam.sy(p.y), z = Cam.sy(p.y + 1) - sy || 1, q = HUD.tags.find(q => q.id !== p.id && q.x0 < sx + 72 * z && q.x1 > sx - 72 * z && q.y0 < sy - 12 && q.y1 > sy - 58 * z);
+      lift = approach(lift, q ? Math.max(0, (sy - q.y0) / z - 10) : 0, 9); return { x, y: p.y - lift };
+    },
     think(st, p, o, dt) {
       const G0 = G.mst; if (!p.alive || !G0 || G0.r === undefined || G0.birds.some(b => b.id === p.id)) return {};
       // never in the person's way, never on their head: it runs on ahead of them, or gets down
