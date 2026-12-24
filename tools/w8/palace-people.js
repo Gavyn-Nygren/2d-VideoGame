@@ -43,7 +43,7 @@ const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
       let was = '', held = null, tk = 0; const fn = trace ? (0, eval)(trace) : null; P.loadLevel(i);
       window.__go = until => {
         for (; L.t < until && (G.mode === 'play' || G.mode === 'ready');) {
-          const dt = P.DT; if (G.mode === 'ready') { document.getElementById('overlay').innerHTML = ''; readyGo(); } person(dt); P.step(dt); G.clock += dt; L.t += dt; const m = mark(), st = G.mst; if (m !== was) { was = m; L.since = 0; } else if (!L.rest) L.since += dt; if (L.since > L.stall) { L.stall = L.since; L.stallAt = `${L.t.toFixed(0)}s: ${m} ${G.players.map(p => (p.x / T).toFixed(1) + ',' + (p.y / T).toFixed(1)).join(' / ')}`; }
+          const dt = P.DT; if (G.mode === 'ready') { document.getElementById('overlay').innerHTML = ''; readyGo(); } person(dt); P.step(dt); P.updateParticles(dt); G.clock += dt; L.t += dt; const m = mark(), st = G.mst; if (m !== was) { was = m; L.since = 0; } else if (!L.rest) L.since += dt; if (L.since > L.stall) { L.stall = L.since; L.stallAt = `${L.t.toFixed(0)}s: ${m} ${G.players.map(p => (p.x / T).toFixed(1) + ',' + (p.y / T).toFixed(1)).join(' / ')}`; }
           for (const p of G.players) if (!isFinite(p.x + p.y + p.vx + p.vy)) L.bad = 'a number went wrong'; const b = CPU.bubbles[pc]; if (b && b.t > 0) L.said[b.text] = 1;
           if (code === '8-3') { const q = G.players[me].onMover, part = q && q.part, B = st.brk[pc]; if (part && part.who === pc && held === part && !B.on && !B.hot && G.players[pc].alive) L.letgo++; held = part && part.who === pc && B.on ? part : null; }
           if (fn && (tk -= dt) <= 0) { tk = tick; const s = fn(st, L); if (s) console.log('T ' + L.t.toFixed(1) + ' ' + s); }
