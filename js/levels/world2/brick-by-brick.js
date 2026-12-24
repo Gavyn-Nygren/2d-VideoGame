@@ -2,7 +2,7 @@
    and drops falling-block pieces; Pip crosses the site on whatever they turn into, and knocks away what is in the way.
    1 Wet Concrete        pits to bridge
    2 The Big Wall        steps up a wall, while little nibbler robots chew at them
-   3 The Wrecking Ball   it smashes across the road; a stack of bricks in its way is a shelter for a hit or two
+   3 The Wrecking Ball   it smashes across the road; bricks in its way take a hit or two and make it dizzy: hop over then
    4 The Bucket          Pip rides in the crane's bucket over a deep shaft, hops out to push a button, hops back in
    5 Chomper             a digger with a big mouth comes after Pip: bridge the pits fast, or drop a brick on its head
    6 Topping Out         fly the golden roof (and Pip) to the top of the new town hall
@@ -44,7 +44,7 @@ const BY_LAND = Land.make(312, 27, m => {
     job: ['runner', 'crane'],
     signs: [
       { x: 11.6 * T, y: BY.gy, text: 'Crane this way', post: true, size: 15 }, { x: 22 * T, y: BY.gy, text: 'Fresh concrete\nDo not swim', post: true }, { x: 64 * T, y: BY.gy, text: 'Watch out for\nnibblers', post: true },
-      { x: 100 * T, y: BY.gy, text: 'Wrecking ball!\nHide behind bricks', post: true }, { x: 146.5 * T, y: BY.gy, text: 'Bucket stop', post: true, size: 16 }, { x: 195 * T, y: BY.gy, text: 'Do not feed\nthe digger', post: true }, { x: 269.4 * T, y: BY.gy, text: 'New town hall\nNeeds a roof', post: true },
+      { x: 100 * T, y: BY.gy, text: 'Wrecking ball!\nWhen it bounces, hop over', post: true }, { x: 146.5 * T, y: BY.gy, text: 'Bucket stop', post: true, size: 16 }, { x: 195 * T, y: BY.gy, text: 'Do not feed\nthe digger', post: true }, { x: 269.4 * T, y: BY.gy, text: 'New town hall\nNeeds a roof', post: true },
     ],
   });
 })();
@@ -99,10 +99,10 @@ const BYart = {
   rail(c, w) { BlockKit.truss(c, 0, 0, w, 0, 22, '#ff8b3d'); c.fillStyle = '#7a3c1c'; c.fillRect(0, -14, w, 5); c.fillStyle = '#ffc089'; c.fillRect(0, -14, w, 1.6); },
   pylon(c, h) { BlockKit.truss(c, 0, 0, 0, -h, 26, '#ff8b3d'); BlockKit.brick(c, -34, 4, 68, 26, '#c9cfdd', 4, 5); BlockKit.truss(c, 0, -h + 60, 58, -h + 4, 10, '#ff8b3d'); BlockKit.truss(c, 0, -h + 60, -58, -h + 4, 10, '#ff8b3d'); },
   hook(c) { c.fillStyle = '#33364a'; rrOn(c, -11, -8, 22, 16, 4); c.fill(); this.stripes(c, -9, -6, 18, 12, '#ffcf33', '#33364a', 5); c.fillStyle = '#c0392b'; rrOn(c, -17, 7, 34, 8, 3); c.fill(); c.fillStyle = '#ff7a66'; c.fillRect(-15, 8, 30, 2); },
-  // the wrecking ball, a bit cross
-  ball(c, R) {
+  // the wrecking ball, a bit cross; dizzy after it ran into bricks
+  ball(c, R, dizzy) {
     const g = c.createRadialGradient(R * 0.35, -R * 0.4, R * 0.1, 0, 0, R * 1.1); g.addColorStop(0, '#aab3cc'); g.addColorStop(0.4, '#5f6885'); g.addColorStop(1, '#262b44'); c.fillStyle = '#1b1e33'; circleOn(c, 0, 0, R); c.fill(); c.fillStyle = g; circleOn(c, 0, 0, R - 2.4); c.fill(); const q = Brush.rng(4); for (let i = 0; i < 22; i++) { const a = q(0, 6.28), r = q(0.2, 0.85) * R; c.fillStyle = q() < 0.5 ? 'rgba(20,22,44,0.35)' : 'rgba(200,210,235,0.2)'; circleOn(c, Math.cos(a) * r, Math.sin(a) * r, q(1, 5)); c.fill(); }
-    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(s * R * 0.34, -R * 0.02, R * 0.2, R * 0.23, 0, 0, 6.3); c.fill(); c.fillStyle = '#1b1e33'; circleOn(c, s * R * 0.3, R * 0.04, R * 0.1); c.fill(); c.strokeStyle = '#1b1e33'; c.lineWidth = R * 0.12; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * R * 0.58, -R * 0.36); c.lineTo(s * R * 0.12, -R * 0.16); c.stroke(); } c.lineWidth = R * 0.09; c.beginPath(); c.arc(0, R * 0.62, R * 0.24, 3.6, 5.8); c.stroke();
+    for (const s of [-1, 1]) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(s * R * 0.34, -R * 0.02, R * 0.2, R * 0.23, 0, 0, 6.3); c.fill(); if (dizzy) { c.strokeStyle = '#1b1e33'; c.lineWidth = R * 0.08; c.lineCap = 'round'; for (const k of [-1, 1]) { c.beginPath(); c.moveTo(s * R * 0.34 - R * 0.1, -R * 0.02 - k * R * 0.11); c.lineTo(s * R * 0.34 + R * 0.1, -R * 0.02 + k * R * 0.11); c.stroke(); } continue; } c.fillStyle = '#1b1e33'; circleOn(c, s * R * 0.3, R * 0.04, R * 0.1); c.fill(); c.strokeStyle = '#1b1e33'; c.lineWidth = R * 0.12; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * R * 0.58, -R * 0.36); c.lineTo(s * R * 0.12, -R * 0.16); c.stroke(); } c.lineWidth = R * 0.09; c.beginPath(); c.arc(0, R * 0.62, R * 0.24, 3.6, 5.8); c.stroke();
     c.fillStyle = '#1b1e33'; rrOn(c, -R * 0.24, -R * 1.18, R * 0.48, R * 0.26, 4); c.fill();
   },
   bucket(c, front) {
@@ -155,7 +155,7 @@ MODES.brickyard = {
     Object.assign(st, {
       part: 0, t: 0, eve: 0, cell: {}, fall: [], dropped: 0, zone: 'blocks',
       cab: { x: 9 * T, y: BY.gy - 8, v: 0, in: false, up: 0, sw: 0, sv: 0 }, piece: null, next: 'O', bag: [], wait: 0.6, prev: {},
-      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0 })), nibs: [], nibT: 3, ham: 0, hamCd: 0,
+      balls: BY.ball.map(b => ({ x0: b.x, ph: b.ph, x: b.x, y: 0, hot: 0, cd: 0, dizzy: 0 })), nibs: [], nibT: 3, ham: 0, hamCd: 0,
       bucket: { m: Movers.add({ kind: 'bucket', x: 0, y: 0, w: 104, h: 12, off: true }), y: 8 * T, on: false, k: 0 }, gate: 0, pressed: false,
       dig: { mode: 'under', x: 184 * T, y: 30 * T, t: 0, jaw: 0, stun: 0, sink: 0, v: 0 }, roof: { m: Movers.add({ kind: 'roof', x: 274.6 * T - 80, y: BY.gy - 89, w: 160, h: 12, off: true }), on: false, done: 0, y: 0 }, fire: 0,
     });
@@ -265,10 +265,12 @@ MODES.brickyard = {
   },
 
   // ---------- the wrecking balls
+  // bricks make it dizzy: for a while it swings at half speed, which is the time to hop over the bricks and run
+  ballTurn(b, t) { const d = Math.min(t, b.dizzy); return BY.ballW * (d * 0.5 + t - d); }, // how far its swing gets in t seconds
   ballStep(st, dt) {
     const r = this.run; st.balls.forEach((b, i) => {
-      if (Math.abs(this.mid(r) - b.x0) > 26 * T && !Cam.see(b.x0, 10 * T, 500)) return; const was = Math.cos(b.ph); b.ph += BY.ballW * dt; b.cd -= dt; b.hot = Math.max(0, b.hot - dt * 3); const a = BY.ballA * Math.sin(b.ph), ox = b.x, py = 2 * T; b.x = b.x0 + Math.sin(a) * BY.ballL; b.y = py + Math.cos(a) * BY.ballL; b.a = a; const dir = Math.sign(b.x - ox); if (was * Math.cos(b.ph) < 0 && Cam.see(b.x, b.y, 300)) Sfx.play('byWhoosh');
-      const R = BY.ballR; if (b.cd <= 0) { let hit = 0; for (let y = Math.floor((b.y - R) / T); y <= Math.floor((b.y + R) / T); y++) for (let x = Math.floor((b.x - R) / T); x <= Math.floor((b.x + R) / T); x++) { if (!st.cell[this.key(x, y)]) continue; const nx = clamp(b.x, x * T, (x + 1) * T), ny = clamp(b.y, y * T, (y + 1) * T); if (Math.hypot(nx - b.x, ny - b.y) < R && hit < 3) { hit++; this.hit(st, x, y); } } if (hit) { b.ph = Math.PI - b.ph; b.cd = 0.25; b.hot = 1; Sfx.play('byBall'); fxShake(0.32); Cam.kick(dir * 8, 0); FX.boom(b.x + dir * R * 0.8, b.y, 0.5); FX.word('CRASH!', b.x, b.y - 70, '#ffe08a', 24); } }
+      if (Math.abs(this.mid(r) - b.x0) > 26 * T && !Cam.see(b.x0, 10 * T, 500)) return; const was = Math.cos(b.ph); b.ph += this.ballTurn(b, dt); b.dizzy = Math.max(0, b.dizzy - dt); b.cd -= dt; b.hot = Math.max(0, b.hot - dt * 3); const a = BY.ballA * Math.sin(b.ph), ox = b.x, py = 2 * T; b.x = b.x0 + Math.sin(a) * BY.ballL; b.y = py + Math.cos(a) * BY.ballL; b.a = a; const dir = Math.sign(b.x - ox); if (was * Math.cos(b.ph) < 0 && Cam.see(b.x, b.y, 300)) Sfx.play('byWhoosh');
+      const R = BY.ballR; if (b.cd <= 0) { let hit = 0; for (let y = Math.floor((b.y - R) / T); y <= Math.floor((b.y + R) / T); y++) for (let x = Math.floor((b.x - R) / T); x <= Math.floor((b.x + R) / T); x++) { if (!st.cell[this.key(x, y)]) continue; const nx = clamp(b.x, x * T, (x + 1) * T), ny = clamp(b.y, y * T, (y + 1) * T); if (Math.hypot(nx - b.x, ny - b.y) < R && hit < 3) { hit++; this.hit(st, x, y); } } if (hit) { b.ph = Math.PI - b.ph; b.cd = 0.25; b.hot = 1; b.dizzy = 1.8; Sfx.play('byBall'); fxShake(0.32); Cam.kick(dir * 8, 0); FX.boom(b.x + dir * R * 0.8, b.y, 0.5); FX.word('CRASH!', b.x, b.y - 70, '#ffe08a', 24); } }
       if (r.alive && r.stun <= 0 && Math.hypot(clamp(b.x, r.x, r.x + r.w) - b.x, clamp(b.y, r.y, r.y + r.h) - b.y) < R - 3) { const home = b.x0 - 6.6 * T; Sfx.play('byBall'); FX.hit(this.mid(r), r.y + 10, { k: 1.2, col: '#ffe08a' }); FX.word('POW!', this.mid(r), r.y - 30, '#ffb3a0', 28); fxShake(0.3); hitStop(0.06); r.stun = 0.75; r.vy = -520; r.vx = clamp((home - this.mid(r)) / 0.62, -640, 640); r.grounded = false; G.falls++; rumble(r.id, 0.8, 0.5, 200); }
     });
   },
@@ -315,7 +317,7 @@ MODES.brickyard = {
     const part = !st.cab.in ? 0 : st.part < 1 ? 1 : st.part; if (part !== st.part) { st.part = part; HUD.chapter('Wet Concrete', 'Drop bricks to make a way across'); }
     if (r.alive && r.grounded) {
       if (st.part === 1 && x > 62) { st.part = 2; HUD.chapter('The Big Wall', 'Build steps, and mind the nibblers'); Cam.show(60 * T, 2 * T, 36 * T, 20 * T, 2); }
-      if (st.part === 2 && x > 97) { st.part = 3; HUD.chapter('The Wrecking Ball', 'A stack of bricks can take a hit'); Cam.show(98 * T, 2 * T, 34 * T, 19 * T, 2.2); }
+      if (st.part === 2 && x > 97) { st.part = 3; HUD.chapter('The Wrecking Ball', 'Wait behind the bricks. When the ball bounces off, hop over!'); Cam.show(98 * T, 2 * T, 34 * T, 19 * T, 2.2); }
       if (st.part === 3 && x > 143) { st.part = 4; st.zone = 'bucket'; HUD.chapter('The Bucket', 'Lower it, hop in, hold on'); setJobs(['rider', 'lifter']); }
       if (st.part === 4 && x > 191.6 && !st.bucket.m.on[0]) { st.part = 5; st.zone = 'blocks'; st.bucket.on = false; st.bucket.m.off = true; st.wait = 0.2; setJobs(null); HUD.chapter('Chomper!', 'Run! Bricks on its head slow it down'); Lumen.look({ dayCol: '#ffe2c0', sunCol: '#ffd08a', lightTint: '#ffe6c4', shadowTint: '#3a2350' }); }
       if (st.part === 5 && st.dig.mode === 'sink' && st.dig.t > 3) { st.part = 6; st.zone = 'roof'; st.roof.m.off = false; HUD.chapter('Topping Out', 'Fly the golden roof to the top'); setJobs(['rider', 'lifter']); }
@@ -323,7 +325,13 @@ MODES.brickyard = {
     st.eve = approach(st.eve, st.part >= 6 ? 1 : st.part >= 5 ? 0.55 : 0, dt * 0.16); if (!st.roof.done) r.mood = st.part === 5 && st.dig.mode !== 'sink' ? 'scared' : null; this.drv.mood = st.dig.mode === 'rise' ? 'wow' : null;
   },
   // back on firm ground: never inside a brick, never next to the digger
-  onRespawn(p) { if (p.id) return; const st = G.mst; for (let k = 0; k < 14; k++) { const c0 = Math.floor(p.x / T), c1 = Math.floor((p.x + p.w - 0.1) / T), a = Math.floor(p.y / T), b = Math.floor((p.y + p.h - 0.1) / T); let bad = false; for (let y = a; y <= b; y++) for (let x = c0; x <= c1; x++) if (this.solid(x, y)) bad = true; if (!bad) break; p.y = a * T - p.h + (k ? 0 : 0); } },
+  onRespawn(p) {
+    if (p.id) return; const st = G.mst, D = st.dig;
+    // the bricks they last stood on are gone (or they were down in the concrete): the nearest place that still holds them
+    const row = c => { let y = 2; while (y < 27 && !this.solid(c, y)) y++; return y <= BY.g + 1 ? y : 0; }, c = Math.floor(this.mid(p) / T);
+    if (this.feet(p) > (BY.g + 1) * T + 4 || !row(Math.floor(p.x / T)) && !row(Math.floor((p.x + p.w - 0.1) / T))) for (let k = 0; k < 40; k++) { const q = [c - k, c + k].find(row); if (q === undefined) continue; p.x = (q + 0.5) * T - p.w / 2; p.y = row(q) * T - p.h; G.safe[0] = { x: p.x, y: p.y }; if (D.mode === 'chase') D.x = Math.max(187 * T, Math.min(D.x, p.x - 135 - 9 * T)); break; }
+    for (let k = 0; k < 14; k++) { const c0 = Math.floor(p.x / T), c1 = Math.floor((p.x + p.w - 0.1) / T), a = Math.floor(p.y / T), b = Math.floor((p.y + p.h - 0.1) / T); let bad = false; for (let y = a; y <= b; y++) for (let x = c0; x <= c1; x++) if (this.solid(x, y)) bad = true; if (!bad) break; p.y = a * T - p.h; }
+  },
 
   // ---------- drawing
   sprite(k, w, h, ox, oy, f) { return artSprite('by2' + k, w, h, ox, oy, f, Math.max(1.01, Cam.cfg.zoom)); },
@@ -334,7 +342,8 @@ MODES.brickyard = {
   draw() {
     const st = G.mst, t = G.clock, c = st.cab, V = Cam.view(), art = BYart; Props.draw('mid');
     // the second crane's balls
-    if (Cam.see(121 * T, 10 * T, 900)) for (const b of st.balls) { const py = 2 * T, L = Math.hypot(b.x - b.x0, b.y - py) || 1; ctx.strokeStyle = '#33364a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x0, py); ctx.lineTo(b.x, b.y - 40); ctx.stroke(); ctx.strokeStyle = '#a9b1c8'; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.moveTo(b.x0, py); ctx.lineTo(b.x, b.y - 40); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = 'rgba(30,24,50,0.22)'; ctx.beginPath(); ctx.ellipse(b.x, BY.gy - 1, Math.max(8, 44 - (BY.gy - b.y) * 0.08), 6, 0, 0, 6.3); ctx.fill(); this.place(this.sprite('ball', 96, 110, 48, 58, q => art.ball(q, BY.ballR)), b.x, b.y, -(b.a || 0) * 0.8, 1 + b.hot * 0.08, 1 - b.hot * 0.08); }
+    if (Cam.see(121 * T, 10 * T, 900)) for (const b of st.balls) { const py = 2 * T, L = Math.hypot(b.x - b.x0, b.y - py) || 1; ctx.strokeStyle = '#33364a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(b.x0, py); ctx.lineTo(b.x, b.y - 40); ctx.stroke(); ctx.strokeStyle = '#a9b1c8'; ctx.lineWidth = 2; ctx.setLineDash([7, 6]); ctx.beginPath(); ctx.moveTo(b.x0, py); ctx.lineTo(b.x, b.y - 40); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = 'rgba(30,24,50,0.22)'; ctx.beginPath(); ctx.ellipse(b.x, BY.gy - 1, Math.max(8, 44 - (BY.gy - b.y) * 0.08), 6, 0, 0, 6.3); ctx.fill(); const dz = b.dizzy > 0; this.place(this.sprite(dz ? 'ballDz' : 'ball', 96, 110, 48, 58, q => art.ball(q, BY.ballR, dz)), b.x, b.y, -(b.a || 0) * 0.8, 1 + b.hot * 0.08, 1 - b.hot * 0.08);
+      if (dz) for (let i = 0; i < 3; i++) { const a = G.time * 5 + i * 2.09; ctx.save(); ctx.translate(b.x + Math.cos(a) * 46, b.y - 50 + Math.sin(a) * 10); ctx.scale(0.8, 0.8); PICKUP_ART.star(ctx, G.time); ctx.restore(); } }
     // Chomper comes behind the bricks
     this.drawDigger(st, t);
     // the bricks
