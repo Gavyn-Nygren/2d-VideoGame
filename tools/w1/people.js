@@ -32,7 +32,8 @@ const root = path.resolve(opt('root', path.resolve(__dirname, '../..'))),
   t1 = +opt('t1', 1e9),
   show = opt('show', ''),
   look = opt('look', ''),
-  every = +opt('every', 4);
+  every = +opt('every', 4),
+  pace = +opt('pace', 1); // --look: how many times faster than a person's clock
 const KINDS = ['good', 'slow', 'kid', 'rush', 'pushy'];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
@@ -131,7 +132,7 @@ function serve() {
       Loading.open(o.i);
     }, { o });
     await page.waitForFunction(() => G.mode === 'ready' && !Loading.on, null, { timeout: 60000 });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(o.kind === 'rush' ? 600 : 2500); // (the card with the controls)
     await page.evaluate(({ o }) => {
       const step0 = step;
       Person.start(o);
@@ -142,25 +143,30 @@ function serve() {
         window.__inStep = false;
         Person.after(dt);
       };
-      window.requestAnimationFrame = f => ((window.__frame = f), 0);
+      window.__frames = [];
+      window.requestAnimationFrame = f => window.__frames.push(f);
       readyPress(o.human);
-      window.__now = performance.now();
+      window.__now = window.__t0 = performance.now();
+      window.__real = window.__now;
       window.__shots = [];
       window.__shotAt = 0;
       window.__waits = 0;
     }, { o });
-    await page.waitForFunction(() => !!window.__frame);
+    await page.waitForFunction(() => window.__frames.length > 0, null, { polling: 50 });
     let sheet = 0;
     for (;;) {
       const r = await page.evaluate(
-        async ({ every, max }) => {
+        async ({ every, max, pace }) => {
           const end = performance.now() + 5000;
           let over = 0;
           while (performance.now() < end) {
             window.__now = Math.max(window.__now + 50, 0);
-            window.__frame(window.__now);
+            for (const f of window.__frames.splice(0)) f(window.__now);
+            // never faster than the clock on the wall: the painters work beside the game
+            while (performance.now() - window.__real < (window.__now - window.__t0) / pace) await new Promise(q => setTimeout(q, 4));
             if (Painters.busy(false)) window.__waits++;
-            if (G.clock >= window.__shotAt) {
+            // (a picture a painter still works on is counted above: the sheets are for looking at finished ones)
+            if (G.clock >= window.__shotAt && (!Painters.busy(false) || G.clock > window.__shotAt + 1.5)) {
               window.__shotAt = G.clock + every;
               const c = document.createElement('canvas');
               c.width = 480;
@@ -182,10 +188,11 @@ function serve() {
             list.forEach((s, i) => c.getContext('2d').drawImage(s, (i % 4) * 480, Math.floor(i / 4) * 270));
             pic = c.toDataURL('image/jpeg', 0.85);
           }
-          return { rep, stop, pic, waits: window.__waits, light: Lumen.on === undefined ? '' : Lumen.on, painted: Painters.on };
+          return { rep, stop, pic, waits: window.__waits, light: !Lumen.dead, painted: Painters.on && !Painters.fails };
         },
-        { every, max },
+        { every, max, pace },
       );
+      if (flag('v')) console.log(`   ${r.rep.secs.toFixed(0)} s played, ${r.waits} frames waited for a painter`);
       if (r.pic) fs.writeFileSync(path.join(look, `${name}-${++sheet}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64'));
       if (r.stop) return Object.assign(r.rep, { waits: r.waits, light: r.light, painted: r.painted });
     }

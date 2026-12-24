@@ -30,7 +30,7 @@
     cpuFor(st, 'stand', false, dt); return hopOn(st, p, o, still(o) && near(o, spot, 12), dt);
   }
   // in the air, down onto their head. They walk on and it is over them already: along with them, or it trembles
-  function over(out, p, o) { if (Math.abs(o.vx) > 60 && near(p, cpuCx(o), 14) && Math.abs(p.vx - o.vx) < 80) out[o.vx > 0 ? 'right' : 'left'] = true; else cpuSeek(out, p, cpuCx(o), 2); }
+  function over(out, p, o) { const x = cpuCx(o); if (Math.abs(o.vx) > 60 && near(p, x, 14) && Math.abs(p.vx - o.vx) < 80) out[o.vx > 0 ? 'right' : 'left'] = true; else cpuSeek(out, p, x, 2); }
   // walk up to the partner and hop onto their head
   function hopOn(st, p, o, ok, dt) {
     const out = {}, dx = cpuCx(o) - cpuCx(p);
@@ -67,7 +67,7 @@
     // (the one below may walk on without a stop: along the bough with them, and off its end onto their head)
     if (b) { gone(b[1] + 60); const c = cpuCx(o); if (c > b[1] - (o.vx > 60 ? 34 : -8) && c < b[1] + 44) cpuSteer(out, p, c + Math.max(0, o.vx) * 0.06, 2); else cpuSteer(out, p, c > b[1] + 60 ? b[0] + 12 : Math.min(b[1] - 14, Math.max(c, b[0] + 14)), 4); return out; }   // (they are gone: wait where the hives don't reach)
     if (onHead(p, o)) { if (N(o) > 63.2) { out.right = true; out.jump = !CPU.last[p.id].jump; return out; } const q = low.find(b => b[0] - (p.x + p.w) > -4 && b[0] - (p.x + p.w) < 26); if (q && o.vx > 20) { st.hop = q; out.jump = true; out.right = true; } else st.hop = null; return out; }
-    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop && o.vx > 60) cpuSteer(out, p, cpuCx(o) + 14, 3); else if (st.hop) cpuSteer(out, p, st.hop[0] + 26, 4); else over(out, p, o); return out; }
+    if (!p.grounded) { out.jump = p.vy < 0; if (st.hop) { const x0 = st.hop[0] + 26, c = cpuCx(o); if (cpuCx(p) < x0 - 4 || (o.vx > 60 && c > cpuCx(p) + 4)) out.right = true; else cpuSeek(out, p, clamp(c, x0, Math.max(x0, st.hop[1] - 12)), 5); } else over(out, p, o); return out; }
     st.hop = null; if (N(o) > 63 || cpuCx(o) > L0 + 30) { gone(L0 + 60); return go(st, p, 31.8, gy, 6); }
     return hopOn(st, p, o, still(o), dt);
   }
