@@ -253,6 +253,7 @@ Object.assign(WestVista.LOOK, {
       for (const [x, s] of [[0.44, 1], [0.92, 4]]) p(x * w, 140, X => { for (const y of [200, 334]) { QB.beam(c, X - 84, y + 60, X + 84, y - 60, 8, '#4a352c', y); QB.beam(c, X - 84, y - 60, X + 84, y + 60, 8, '#543c31', y + 1); } for (const q of [-1, 1]) QB.beam(c, X + q * 86, h + 10, X + q * 82, 58, 18, q < 0 ? '#5f4638' : '#755642', 4 + q); QB.beam(c, X - 122, 54, X + 122, 54, 24, '#7d5c44', 7); for (const y of [196, 330]) { QB.boards(c, X - 104, y - 6, 208, 11, '#86644c', y, { row: 11, nails: 2 }); Quill.ink(c, WPen.box(X - 104, y - 6, 208, 11), 1.4, '#231714'); } GMA.ladder(c, X + 34, 64, h, 20); GMA.bolts(c, [[X - 82, 54], [X + 82, 54]], 3.4); c.save(); c.translate(X - 34, 190); c.scale(1.1, 1.1); West.folk(c, s, { k: s, up: 0.7 }); c.restore(); QB.barrel(c, X - 62, 324, 30, {}); QB.crate(c, X - 30, 324, 24, {}); c.save(); c.translate(X, 66); West.lantern(c); c.restore(); });
     }, lit(c, w, h, R, p, k) { for (const x of [0.44, 0.92]) p(x * w, 100, X => glow(c, X, 87, 96, '#ffc470', 0.7 * k)); } },
   ];
+  WestVista.scene('w19mine', 'gmGallery', 'gallery');
   /* the Stamp Mill: a row of furnaces in a brick wall; timber bents that carry the shaft, and the shaft drives the gears (they turn: GM_GEARS) */
   const MB = { col: '#7a4438', dark: '#54302e', deep: '#2a1618', stone: '#b07858' }, FI = 6;
   WestVista.sets.gmMill = [
