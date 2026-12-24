@@ -242,6 +242,9 @@ function ironLegPistons(st, dt) {
   const ph = st.ph, K = IRONLEG;
   for (const q of ph.pistons) {
     const on = side => G.players.filter(p => p.alive && p.grounded && p.ground === (side === 'a' ? q.sa : q.sb));
+    // (whoever crouches with a foot over the other piston draws it in: the rising one would lift them off their own)
+    for (const p of on('a')) if (p.input.down) p.x = Math.min(p.x, q.b - p.w - 1);
+    for (const p of on('b')) if (p.input.down) p.x = Math.max(p.x, q.a + q.w + 1);
     const pa = on('a').some(p => p.input.down), pb = on('b').some(p => p.input.down);
     let ta = q.h0, tb = q.h0;
     // locked: the near one stays up as a bridge to the ledge; the far one is a lift (down empty, up with someone on it)

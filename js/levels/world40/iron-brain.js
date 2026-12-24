@@ -100,9 +100,11 @@ function ironLampSetup(st, L) {
 /* --- the step --- */
 // down never drops through a deck here (the galleries are one-way only from below); the climber is held in place
 function ironLampCtl(p, dt) {
-  control(p, dt); p.dropT = 0;
-  const ph = G.mst && G.mst.ph;
-  if (ph && ph.core && ph.core.lock === p.id) p.vx = 0;
+  const ph = G.mst && G.mst.ph, real = p.input;
+  // both hands on the bulb: neither steps nor hops shake them loose (letting go of the button does)
+  if (ph && ph.core && ph.core.lock === p.id) { p.input = Object.assign({}, real, { left: false, right: false, jump: false, up: false }); p.pendingJump = false; p.vx = 0; }
+  try { control(p, dt); } finally { p.input = real; }
+  p.dropT = 0;
 }
 function ironLampStep(st, dt) {
   const ph = st.ph, ps = G.players;

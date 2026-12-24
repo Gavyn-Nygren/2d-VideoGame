@@ -37,7 +37,7 @@ IRON_BRAINS.leg = {
     if (w === 'climb' || w === 'hop') return ironLegCpuClimb(bst, p, o, P, ph, out, dt);
     if (w === 'brace') {
       const b = ph.blocks.find(q => q.from === ph.ledgeOf[p.id]);
-      if (b && cx < b.x + b.w + 4) { out.right = true; return ironBrainHop(bst, out, p); }   // over the block to its far side
+      if (b && (cx < b.x + b.w + 4 || p.ground === b.solid)) { out.right = true; return ironBrainHop(bst, out, p); }   // over the block to its far side
       ironLegNear(bst, out, p, P.x, 4);
       // close: lean into its side and hold the action
       if (p.grounded && b && Math.abs(cx - P.x) < 22) { out.act = true; out.right = false; out.left = cx > b.x + b.w / 2; }

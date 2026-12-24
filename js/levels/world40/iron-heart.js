@@ -352,7 +352,7 @@ function ironHeartAsks(st) {
     if (!p.alive || !w) return null;
     if (w === 'ctrl') { const y = ironHeartBooth(q.k).y; if (!p.inBooth) return pt(q.x, y - 128, 'Signal lever'); const need = ironHeartGold(st) ? Math.sign(q.need - ph.lever[q.k]) : 0; return need ? [['act', need < 0 ? 'up' : 'down'], 'This rail!'] : !p.input.act ? ['act', 'Hold the lever'] : ph.leg < 2 ? [['act', 'up', 'down'], 'Pick a rail'] : null; }
     if (w === 'board') return c.mode !== 'board' ? null : Math.abs(cx - q.x) > K.carHW ? pt(q.x, ironHeartLeg(ph.leg).y0 - 52, 'Get on') : null;
-    if (w === 'lift') { const l = ph.lifts[q.k]; return p.grounded && p.ground === l.solid ? null : pt(q.x, l.y - 132, l.st === 'down' ? 'Get on the lift' : 'Lift'); }
+    if (w === 'lift') { const l = ph.lifts[q.k]; return p.grounded && p.ground === l.solid ? pt(q.x, l.y - 132, 'Stay on') : pt(q.x, -K.lvl * q.k - 132, l.st === 'down' ? 'Get on the lift' : 'Wait for the lift'); }
     if (w === 'ride') { const g = ironHeartLeg(ph.leg), d = ironHeartPend(st, Math.max(1, ph.leg)); return ph.leg > 0 && !ironHeartGold(st) && Math.abs(c.x - d.px) < 6 && Math.abs(c.y - g.rows[g.L.j2]) < 6 && ph.tickT > 0.32 && ph.tickT < 0.66 ? ['jump', 'Jump!'] : null; }
     if (w === 'pedal') return p.ground !== ph.pedal && p.grounded ? pt(q.x, y4 - 62, 'Stand on the pedal') : core.tell ? ['jump', 'It bucks: jump!'] : null;
     if (w === 'nut') return Math.abs(cx - q.x) > 34 ? pt(q.x, y4 - 84, 'The nut') : ['act', core.turning ? 'Hold: unscrew it' : 'Hold while ' + NAMES[1 - id] + ' is on the pedal'];
