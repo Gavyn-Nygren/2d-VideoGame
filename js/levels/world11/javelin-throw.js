@@ -12,7 +12,7 @@
 
 const JV = {
   G: 1560, X0: 900, M: 40, goal: 10400, len: 12000, // ground line, foul line (px), px in a metre, the target (px from the line), map length
-  g: 420, drag: 0.00042, turn: 2.0, vmax: 900, skip: 300, climb: 230, run: [170, 345], back: 560, butts: [157, 490, 823],   // (butts: how high the three targets on the tower are)
+  g: 420, drag: 0.00042, turn: 2.0, vmax: 900, skip: 300, stall: 270, climb: 230, run: [170, 345], back: 560, butts: [157, 490, 823],   // (butts: how high the three targets on the tower are)
 };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Javelin Throw');
@@ -20,7 +20,7 @@ const JV = {
     big: true, drawn: true, cam: { zoom: 1.2, min: 0.5, leash: false }, map: GAMES.field(400, 60), noTiles: true, loadScene: 'summergames', recordName: 'Javelin Throw 2', match: { bestOf: 5, roundTime: 48 }, act: { label: 'gust' },
     theme: { look: { rays: 0.2, vignette: 0.28 } },
     tip: 'Throw it, hang on, and fly your javelin further than the other one!',
-    howTo: ['Diving makes speed, speed makes height. Left alone, the tip sinks.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],
+    howTo: ['Diving makes speed, speed makes height. Too slow, and it drops.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],
     legend: { pip: '<kbd>D</kbd> run <kbd>W</kbd> throw, nose up <kbd>S</kbd> nose down', bo: '<kbd>→</kbd> run <kbd>↑</kbd> throw, nose up <kbd>↓</kbd> nose down' },
   });
 })();
@@ -30,6 +30,7 @@ Object.assign(Sfx.extra, {
   jvGust() { this.noise(0.5, { f: 300, to: 2600, vol: 0.13 }); this.tone(300, 0.25, 'sine', 0.06, 900); },
   jvSkip(w) { this.noise(0.2, { f: w ? 1700 : 700, to: 300, vol: 0.12 }); this.tone(w ? 420 : 180, 0.12, 'triangle', 0.07, 90); },
   jvStick() { this.tone(110, 0.25, 'square', 0.07, 60); this.tone(330, 0.5, 'triangle', 0.05, 280); this.tone(345, 0.5, 'triangle', 0.04, 300); this.noise(0.12, { f: 500, to: 120, vol: 0.14 }); },
+  jvStall() { this.tone(330, 0.4, 'triangle', 0.045, 170); this.noise(0.35, { f: 700, to: 220, vol: 0.05 }); },
   jvBonk() { this.tone(200, 0.2, 'square', 0.05, 85); this.noise(0.14, { f: 900, to: 260, vol: 0.1 }); },
   jvZap() { this.noise(0.5, { f: 5200, to: 160, vol: 0.18 }); this.tone(60, 0.5, 'sawtooth', 0.07, 34); },
   jvBoing() { this.tone(260, 0.24, 'triangle', 0.08, 620); },
@@ -91,6 +92,8 @@ function jvAir(f, up, down, st, dt, t) {
   // the wind in front of the tower carries it to the nearest of the three straw targets
   const near = (f.x - JV.X0 - JV.goal + 640) / 600; if (near > 0) { f.y += (jvButt(f.y, 60) - f.y) * Math.min(1, dt * 12 * near); f.a -= f.a * Math.min(1, dt * 6 * near); }
   if (f.y < JV.G - 1120) f.a -= 2.6 * dt; f.v = clamp(f.v, 90, JV.vmax); f.x += Math.cos(f.a) * f.v * dt; f.y -= Math.sin(f.a) * f.v * dt;
+  // (too slow, and the air doesn't carry it any more: it drops until the nose goes down for speed. Without this, holding ▲ all the time hovers further than any real flight)
+  if (f.v < JV.stall) f.y += 260 * Math.min(1, (JV.stall - f.v) / 180) * dt;
 }
 
 MODES.javelin = {
@@ -145,6 +148,7 @@ MODES.javelin = {
     // tucked in behind the other: pulled along
     const bx = o.x - f.x; f.dr = o.ph === 'fly' && bx > 60 && bx < 520 && Math.abs(o.y - f.y) < 90 ? Math.min(1, f.dr + dt * 3) : Math.max(0, f.dr - dt * 3); if (f.dr) f.v += 95 * f.dr * dt; if (o.ph === 'fly' && bx > 500) f.v += Math.min(70, (bx - 500) * 0.1) * dt;   // (far behind: the wind helps)
     jvAir(f, (i.up || i.jump) && !f.bonk, i.down && !f.bonk, st, dt, st.T); if (f.bonk) f.a += (0.2 - f.a) * dt;
+    if (f.v > 235 || f.climb) f.slow = 0; else { const was = f.slow || 0; f.slow = was + dt; if (was < 0.25 && f.slow >= 0.25) { FX.word('Too slow!', f.x, f.y - 44, '#ffffff', 21); Sfx.play('jvStall'); } }
     for (const q of st.items) {
       if (q.x > f.x + 460) break; const dx = q.x - f.x, dy = q.y - f.y;
       if (q.k === 'ring') { if (!q.got[f.id] && f.x > q.x - 8 && dx > -60) { if (Math.abs(dy) < q.r + 14) { q.got[f.id] = st.T; f.v = Math.min(JV.vmax, f.v + 135); f.n++; st.stat.rings[f.id]++; FX.ring(q.x, q.y, 90, '#ffd76a', 7, 0.35); FX.sparks(q.x, q.y, 12, '#ffd76a', 0, 1.2, 320); Sfx.play('jvRing', f.n); rumble(f.id, 0.15, 0.3, 80); } else q.got[f.id] = -1; } }

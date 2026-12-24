@@ -4,11 +4,17 @@
 //   good   quick and careful          okay    like most people              slow    late, clumsy, takes long to begin
 //   dreamy stops for some seconds     wander  goes the wrong way now and then
 //   rush   holds down or forward and presses everything all the time        away    leaves for 40 s, then comes back
+//   mash   random keys, several at once        hold   one key held down all the time, another one in each run (--key=up)
+//   tap    holds right and taps jump three times a second
+//   idle   never touches a key: a match has to end all the same, a team level waits (that run is fine when nothing breaks)
 // Usage: node tools/w11/games-people.js [levels] [--styles=okay,slow] [--as=pip,bo] [--skill=easy|normal|hard|mix]
 //                                       [--runs=1] [--seed=1] [--draw=2] [--max=500] [--trace=S]
 //   --runs   runs for each style and side, each with other random numbers    --draw  paint the picture every that many seconds
 //   --one=N  the run with this number (#N in the list) again
 //   --shots=12,30 --out=folder   pictures at these seconds (--width=1920 for big ones)
+//   --every=2 --out=folder   a picture every 2 seconds (--from=20 --to=40: only between these)    --light  with the light on
+//   --do="MODES.hurdles.test = 'roofs'"   a line of code to run once the level is up (here: every race on the rooftops)
+//   --again=3   first starts the level over three times, somewhere in the middle, as with R
 //   --where  when somebody was out of the picture
 //   --ten    ten runs a level: every style once and good, okay, slow again, sides and skills by turns
 // A run is BAD when it does not end, stands still, logs an error, loses a runner to NaN or shows the person off the picture
@@ -20,7 +26,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2);
 const opt = (k, d) => {
   const a = args.find(x => x.startsWith('--' + k + '='));
-  return a ? a.split('=')[1] : d;
+  return a ? a.slice(k.length + 3) : d;
 };
 const codes = (args.find(a => !a.startsWith('--')) || '11-1,11-2,11-3,11-4').split(',');
 const ten = args.includes('--ten'),
@@ -30,6 +36,7 @@ const ten = args.includes('--ten'),
   seed0 = +opt('seed', 1),
   width = +opt('width', 960),
   shots = opt('shots', '').split(',').filter(Boolean).map(Number);
+for (let t = +opt('from', 0); +opt('every', 0) && t <= +opt('to', max); t += +opt('every', 0)) shots.push(Math.round(t * 100) / 100);
 
 const plan = [];
 for (const code of codes) {
@@ -47,7 +54,7 @@ for (const code of codes) {
 }
 
 // ----- in the page: one run
-async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
+async function run({ code, style, as, skill, seed, draw, max, trace, shots, first, key, again }) {
   const P = window.__pipbo,
     G = P.G,
     i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code),
@@ -63,6 +70,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
   G.cpuOn = me ? [true, false] : [false, true];
   delete G.results[i];
   P.loadLevel(i);
+  if (first) new Function(first)();
   const R = Math.random,
     gauss = () => (R() + R() + R() + R() - 2) / 0.58,
     dt = P.DT;
@@ -75,6 +83,10 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     wander: [0.3, 0.09, 0.2, 3],
     rush: [0.16, 0.12, 0.2, 0.2],
     away: [0.3, 0.08, 0.16, 40],
+    mash: [0.1, 0.1, 0.2, 0.5],
+    hold: [0.1, 0.1, 0.2, 0.5],
+    tap: [0.1, 0.1, 0.2, 0.5],
+    idle: [0.1, 0.1, 0.2, 1e9],
   }[style];
   const [lag, sig, miss, begin] = Q,
     H = G.players[me],
@@ -94,6 +106,9 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     return v;
   };
   const press = (key, at, hold = 0.1) => due.push([key, at, at + hold]);
+  const KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'],
+    held = key || KEYS[Math.floor(seed / 37) % 6],
+    down = {}; // (mash: which keys are down now)
   // ----- what the person wants to do in each level: keys to hold; single presses go through press()
   const want = {
     '11-1'(w) {
@@ -264,6 +279,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     pics = [],
     lines = [],
     S = { off: 0, offMe: 0, n: 0, still: 0, say: new Set(), at: {}, was: [0, 0], hit: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] };
+  const waits = /mash|hold|tap|idle/.test(style) && !G.match; // (nobody plays properly: a team level may wait for its second half)
   let where = -1e9,
     since = 0,
     n = 0;
@@ -277,8 +293,19 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     const st = G.mst;
     return code === '11-1' ? st.k * 1e5 + (st.ph === 'board' ? 0 : st.ph === 'ride' ? st.h[0].x : (st.encore ? 3e4 : 0) + st.t * 100) : code === '11-2' ? st.b.x + st.end * 100 : G.match.round * 1e5 + (code === '11-3' ? st.r[me].x + st.r[it].x + st.t : st.f[me].x + st.f[it].x + st.T * 3);
   };
+  let over = again ? 3 + R() * 60 : 0;
+  max += again * 60;
   for (; t < max && G.mode === 'play'; n++, t += dt) {
     const p = H.input;
+    if (again && t > over) {
+      again--;
+      over = t + 3 + R() * 60;
+      P.loadLevel(i);
+      if (first) new Function(first)();
+      seen.clear();
+      due.length = 0;
+      since = t;
+    }
     // looks away now and then; goes the wrong way now and then
     if (style === 'dreamy' || style === 'slow') {
       nextPause -= dt;
@@ -298,7 +325,15 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     pause -= dt;
     lost -= dt;
     const w = {};
-    if (pause <= 0) want(w);
+    if (style === 'mash') {
+      for (const k of KEYS) if (R() < dt * 5) down[k] = R() < 0.4;
+      Object.assign(w, down);
+    } else if (style === 'hold') w[held] = true;
+    else if (style === 'tap') {
+      w.right = true;
+      w.jump = t % 0.33 < 0.14;
+    }
+    else if (style !== 'idle' && pause <= 0) want(w);
     if (lost > 0) {
       w.left = lostDir < 0;
       w.right = lostDir > 0;
@@ -350,7 +385,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
       if (Math.abs(f - where) > 20) {
         where = f;
         since = t;
-      } else if (t - since > (style === 'away' ? 55 : style === 'slow' || style === 'dreamy' ? 25 : 16)) {
+      } else if (!waits && t - since > (style === 'away' ? 55 : style === 'slow' || style === 'dreamy' ? 25 : 16)) {
         bad.add('stands still since ' + since.toFixed(0) + ' s');
         break;
       }
@@ -363,6 +398,14 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
       for (const p of G.players) P.heroAnim(p);
       P.updateParticles(Math.min(draw, 0.25));
       P.render(Math.min(draw, 0.25));
+      window.__inStep = true;
+    }
+    if (shots.length && !draw && n % 8 === 0) {
+      // (words and sparks age by themselves, also when nothing is drawn between two pictures)
+      window.__inStep = false;
+      for (const p of G.players) P.heroAnim(p);
+      for (const q of [HUD.title, HUD.line]) if (q) q.t += dt * 8;
+      P.updateParticles(dt * 8);
       window.__inStep = true;
     }
     if (shots.includes(Math.round(t * 100) / 100) && !pics.some(q => q[0] === Math.round(t * 100) / 100)) {
@@ -383,7 +426,7 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
   window.__inStep = false;
   const res = G.results[i],
     st = G.mst || {};
-  if (!res && !bad.size) bad.add('not over after ' + max + ' s');
+  if (!res && !bad.size && !waits) bad.add('not over after ' + max + ' s');
   for (const e of P.CPU.errs) bad.add('brain: ' + e);
   const pc = v => Math.round((100 * v) / Math.max(1, S.n)) + '%';
   if (S.offMe / Math.max(1, S.n) > 0.04) bad.add('the person is off the picture ' + pc(S.offMe) + ' of the time');
@@ -397,7 +440,8 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
 }
 
 (async () => {
-  const b = await chromium.launch(),
+  const light = args.includes('--light'),
+    b = await chromium.launch(light ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}),
     p = await b.newPage({ viewport: { width, height: Math.round((width * 9) / 16) } }),
     errs = [];
   p.on('pageerror', e => errs.push(e.message.slice(0, 200)));
@@ -417,15 +461,15 @@ async function run({ code, style, as, skill, seed, draw, max, trace, shots }) {
     window.__seed = n => (seeded = gen(n >>> 0 || 1));
     Math.random = () => (window.__inStep ? seeded() : other());
   });
-  await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html');
+  await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html' + (light ? '?lumen=1' : ''));
   await p.waitForFunction(() => window.__pipbo && window.__pipbo.G);
   let fails = 0;
   const wins = {};
   for (const q of plan) {
     errs.length = 0;
     const w0 = Date.now(),
-      r = await p.evaluate(run, { ...q, draw, max, trace, shots });
-    for (const [t, d] of r.pics) fs.writeFileSync(path.join(opt('out', '.'), [q.code, q.style, q.as ? 'bo' : 'pip', t].join('-') + '.jpg'), Buffer.from(d.split(',')[1], 'base64'));
+      r = await p.evaluate(run, { ...q, draw, max, trace, shots, first: opt('do', ''), key: opt('key', ''), again: +opt('again', 0) });
+    for (const [t, d] of r.pics) fs.writeFileSync(path.join(opt('out', '.'), [q.code, q.style, q.as ? 'bo' : 'pip', String(t).padStart(6, '0')].join('-') + '.jpg'), Buffer.from(d.split(',')[1], 'base64'));
     if (errs.length) {
       r.ok = false;
       r.bad.push('errors: ' + [...new Set(errs)].slice(0, 3).join(' | '));
