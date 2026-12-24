@@ -297,6 +297,15 @@ Object.assign(MODES.tornadorun, {
   // the mouth of the tornado from above, in the sea of clouds
   hole(st, t) { const u = st.sky.t, k = clamp(1.15 - u * 0.12, 0.4, 1), s = GALE.swirl('bo'), X = W / 2 - 60 - u * 24, Y = 474 + u * 12; ctx.save(); ctx.translate(X, Y); ctx.scale(1, 0.27); const g = ctx.createRadialGradient(0, 0, 40, 0, 0, 400 * k); g.addColorStop(0, 'rgba(60,44,96,0.9)'); g.addColorStop(0.6, 'rgba(120,96,130,0.6)'); g.addColorStop(1, 'rgba(240,190,170,0)'); ctx.fillStyle = g; circle(0, 0, 400 * k); ctx.fill(); ctx.save(); ctx.rotate(t * 2.2); GALE.put(s, 0, 0, 330 * k / 119); ctx.restore(); ctx.restore(); const K = GALE.dust('#e2c4bc'); for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + t * 1.6, z = Math.sin(a); ctx.globalAlpha = 0.9; GALE.put(GALE.puff(i % 5, K), X + Math.cos(a) * 335 * k, Y + z * 90 * k + 14, (0.9 + z * 0.35) * k * 1.5, 0, (i & 1 ? 1 : -1) * (0.9 + z * 0.35) * k * 1.5); } ctx.globalAlpha = 1; },
 
+  // what only comes up later, for the background painters: whatever flies, each part's lid of cloud, the twisters, the eye, the sky above
+  pictures() {
+    const st = G.mst, air = new Set(['plank', 'tin', 'tyre', 'hen', 'crate', 'chair', 'sheep', 'mailbox', 'pumpkin', 'duck', 'bike', 'fence', 'car0', 'car1', 'rowboat', 'cow', 'boxcar0', 'boxcar1', 'boxcar2', 'bath', 'house', 'hay', 'tree']), add = (k, v) => { if (TAG.K[k] && k !== 'corn') air.add(k + (v || 0) % (TAG.K[k].v || 1)); };
+    for (const q of st.land) add(q.k, q.v); for (const e of st.ev) add(e.k, 0); for (const q of air) { const [, k, v] = /^([a-z]+)(\d*)$/.exec(q); for (const up of [true, false]) TAG.sprite(k, +v || 0, up); }
+    ALLEY.ready(); ALLEY.track(); for (const n of ['farm', 'corn', 'rail', 'main']) ALLEY.lid(n); TAG.sprite('engine'); FUNNEL.ready('storm', true); FUNNEL.ready('bo'); GALE.folk.all(); for (let i = 0; i < 8; i++) GALE.scrap(i);
+    const dust = Object.values(this.TOR).map(o => o.dust).concat('rgba(230,214,190,0.85)', '#d9dcd8', '#e2c4bc'); for (const c of dust) for (let i = 0; i < 5; i++) GALE.puff(i, GALE.dust(c)); GALE.softs(dust.concat('rgba(255,220,180,0.8)')); ALLEY.eye(0, 1, 0);
+    GALE.scout(this, ['w33corn', 'w33rail', 'w33main', 'w33home', 'w33above'], see => see({ b: Object.assign({}, st.b, { x: 48900 }) }, 49240, AL.land(49240) - 160));
+  },
+
   back() {
     const st = G.mst; if (st.flow === 'eye' || st.flow === 'sky') return; const V = Cam.view();
     if (st.train && V.x + V.w > 20000 && V.x < 27000) this.freight(st);

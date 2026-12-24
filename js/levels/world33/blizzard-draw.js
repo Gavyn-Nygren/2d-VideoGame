@@ -178,7 +178,7 @@ Object.assign(MODES.whiteout, {
 
   // ---------- pictures that only come up later: the painters get them while the first screen is still up
   pictures() {
-    BLIZ.ready(); BLIZ.noise(); for (const q of G.mst.ice) if (q.kind !== 'melt') for (let n = 0; n < (q.kind === 'pick' ? 4 : 1); n++) BLIZ.sprite(BLIZ.serac(q.w * T, q.h * T, 3 + q.x % 5, n)); for (let i = 0; i < 4; i++) { BLIZ.sheet(i); BLIZ.floe(i); } for (const s of [1, -1]) for (const i of [0, 1]) BLIZ.lip(s, i);
+    GALE.softs([]); BLIZ.ready(); BLIZ.noise(); for (const q of G.mst.ice) if (q.kind !== 'melt') for (let n = 0; n < (q.kind === 'pick' ? 4 : 1); n++) BLIZ.sprite(BLIZ.serac(q.w * T, q.h * T, 3 + q.x % 5, n)); for (let i = 0; i < 4; i++) { BLIZ.sheet(i); BLIZ.floe(i); } for (const s of [1, -1]) for (const i of [0, 1]) BLIZ.lip(s, i);
     GALE.scout(this, ['w33peaks', 'w33night'], see => { const X0 = BZ.x0, S = BZ.gx, G0 = BZ.gy; for (const [x, y] of [[24, 56], [46, 48], [70, 38], [90, 38], [112, 38], [140, 34], [164, 38]]) see({}, x * T, y * T); for (let d = 0; d < BZ.len; d += 900) see(st => ({ sled: Object.assign({}, st.sled, { on: true, d }) }), X0 + d, BZ.at(d) - 60, 0.98); for (const x of [6, 22, 40, 54]) see({ part: 6 }, (S + x) * T, (G0 - 8) * T); });
   },
 });
