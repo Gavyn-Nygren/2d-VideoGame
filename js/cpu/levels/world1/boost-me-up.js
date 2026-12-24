@@ -78,7 +78,7 @@
     if (o.alive && o.grounded && feet(o) < 94 * T) { if (cpuFor(st, 'down', true, dt) > 1.2) cpuSay(p, 'Come down, it takes two!', 2.2); return go(st, p, 95.2, 108, 8); }
     const M = G.mst, m = M.spring.m, out = {}, up = q => q.alive && (q.onMover === m || (feet(q) <= 102 * T + 3 && N(q) > 89 && N(q) < 100.5)), me = up(p), them = up(o);
     if (M.spring.whip > 0 || (p.vy < -700 && !p.grounded && !st.launch)) { if (N(p) > 100.6) out.left = true; return out; }
-    if (me) { st.launch = false; cpuSteer(out, p, m.x + (them ? (p.id ? 84 : 40) : 88), 5); if (!them && p.onMover === m && cpuFor(st, 'tip', true, dt) > 1) cpuSay(p, 'Jump on! It bends!', 2); return out; }
+    if (me) { const both = them || (o.alive && !o.grounded && feet(o) < m.y + 6 && Math.abs(cpuCx(o) - m.x - m.w / 2) < m.w / 2 + 12); /* (hopping about on it counts, or this one would run to and fro) */ st.launch = false; cpuSteer(out, p, m.x + (both ? (p.id ? 84 : 40) : 88), 5); if (!both && p.onMover === m && cpuFor(st, 'tip', true, dt) > 1) cpuSay(p, 'Jump on! It bends!', 2); return out; }
     if (them) { if (o.onMover !== m || M.spring.sag < 84) return go(st, p, 95.2, 108, 6); if (!p.grounded) { out.jump = p.vy < 0; cpuSteer(out, p, m.x + 36, 4); return out; } if (near(p, m.x + 24, 9)) { out.jump = !CPU.last[p.id].jump; return out; } return go(st, p, (m.x + 24) / T, 108, 5); }
     return boost(st, p, o, 92.6 * T, 92.6 * T, 108, true, dt, info);
   }
@@ -93,7 +93,7 @@
       if (!p.grounded || !(cpuFor(st, 'alone', o.alive && o.grounded && feet(o) > 94 * T, dt) > 1.2)) return go(st, p, 92 + p.id * 2, 93, 8);
       cpuSay(p, 'Wait, I’ll come down!', 2); return go(st, p, 92.6, 108, 8);
     }
-    if (i >= R.length - 1) { const out = {}; if (c.mode === 'climb' || c.mode === 'slip') { if (N(p) < 95) return go(st, p, 95.5, 46, 6); } cpuSteer(out, p, BMU.last.x + 215 + p.id * 62, 8); return out; }
+    if (i >= R.length - 1) { const out = {}; if (c.mode === 'climb' || c.mode === 'slip') { if (N(p) < 95) return go(st, p, 95.5, 46, 6); } cpuSteer(out, p, BMU.last.x + 215 + p.id * 62, 8); return cpuPast(st, p, out, dt); }
     if (!p.grounded && st.launch) return rideUp(st, p, o, st.tx, false, dt, st.tx, info);
     const n = R[i + 1], cur = R[Math.max(0, i)], tall = cur[2] - n[2] > 3, peg = M.pegs.find(g => g.y === n[2] * T && tall);
     // up there first: kick the ladder down

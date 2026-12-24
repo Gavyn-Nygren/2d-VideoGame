@@ -23,10 +23,10 @@
     const L = G.level, past = q => N(q) > k.past, me = past(p), them = !o.alive || past(o), near = plate(k.l, k.near), far = plate(k.l, k.far), open = L.sw[k.sw].on;
     const wait = () => (cpuBeside(p, o, k.wait * T) ? {} : go(st, p, k.wait, 25, 6));
     if (me && !them) { if (cpuFor(st, 'far' + k.l, onPl(p, far), dt) > 0.4) cpuSay(p, 'Come on through!', 1.6); return hold(st, p, far); }
-    if (!me && them) { if (open) return go(st, p, k.past + 1.5, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return wait(); }
+    if (!me && them) { if (open) return go(st, p, k.past + 1.6, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return wait(); }
     cpuFor(st, 'ask', false, dt);
     st.crossT = onPl(o, near) ? 1.5 : (st.crossT || 0) - dt;
-    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.5, 25, 8); return wait(); }
+    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.6, 25, 8); return wait(); }
     if (cpuFor(st, 'near' + k.l, onPl(p, near), dt) > 0.7) cpuSay(p, 'Go! I’ll hold it.', 2);
     return hold(st, p, near);
   }
@@ -120,7 +120,7 @@
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const x = N(p), ox = o.alive ? N(o) : st.ox || x, back = Math.min(x, ox); st.ox = ox;
-      if (back <= 41) return pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 33, far: 45, wait: 37.6, past: 41 });
+      if (back < 40.2) return pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 33, far: 45, wait: 37.6, past: 40.2 });   // (past the gate: it stands in column 39)
       if (back < 64.05) { // the bridge (its far bank begins at 64: whoever falls in comes back at its very edge). Let a fish go by
         const f = x > 52 && x < 63.6 && G.mst.fish.find(f => f.t > -0.45 && f.t < 1.3 && f.x > cpuCx(p) - 6 && f.x - cpuCx(p) < 74 && f.x - cpuCx(p) > 34); if (f && p.grounded) return {};
         return pair(st, p, o, dt, info, { l: 'b', sw: 'X', near: 49, far: 67, wait: 51.3, past: 64.05 });

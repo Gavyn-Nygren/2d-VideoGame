@@ -288,7 +288,7 @@ MODES.bigclimb = {
     Cam.lead = st.av.on && !st.fly ? { x: st.av.x + 30, y: x1 > 0 ? Math.min(...ps.map(p => p.y)) - 40 : 0 } : null;
     ps.forEach(p => { p.mood = !p.alive ? null : st.fly ? (st.fly.st === 'fly' || st.fly.st === 'hay' ? 'happy' : 'wow') : st.av.on || st.av.arm > 1.1 ? 'scared' : st.fling && st.fling.id === p.id ? 'wow' : !p.grounded && p.vy > 420 ? 'scared' : null; if (st.fling && st.fling.id === p.id || (st.fly && st.fly.st === 'fly')) heroPose(p.id, 'cheer'); });
   },
-  change(st, type, title, sub, len) { this.tie(type, len); st.swap = 1; Sfx.play('bcSwap'); if (type === 'chain') Sfx.play('bcLink'); const [a, b] = G.players, x = (this.mid(a) + this.mid(b)) / 2, y = (this.cy(a) + this.cy(b)) / 2; FX.ring(x, y, 110, '#ffe49a', 6, 0.5); for (const p of G.players) FX.sparks(this.mid(p), this.cy(p), 10, type === 'chain' ? '#e4e6f2' : '#ff8cc0'); HUD.chapter(title, sub); },
+  change(st, type, title, sub, len) { this.tie(type, len); st.fling = null; /* (someone thrown by the bungee may still be in the air) */ st.swap = 1; Sfx.play('bcSwap'); if (type === 'chain') Sfx.play('bcLink'); const [a, b] = G.players, x = (this.mid(a) + this.mid(b)) / 2, y = (this.cy(a) + this.cy(b)) / 2; FX.ring(x, y, 110, '#ffe49a', 6, 0.5); for (const p of G.players) FX.sparks(this.mid(p), this.cy(p), 10, type === 'chain' ? '#e4e6f2' : '#ff8cc0'); HUD.chapter(title, sub); },
 
   // ---------- drawing (the pictures are in rope-chain-bungee-art.js)
   back() { BCart.back(G.mst); }, cord() { BCart.cord(G.mst); }, draw() { BCart.draw(G.mst); }, drawTop() { BCart.top(G.mst); }, hud() { BCart.hud(G.mst); },
