@@ -159,6 +159,8 @@ MODES.tarpit = {
     Pools.wave(TARPITu.cx(p), 230); FX.splash(TARPITu.cx(p), q.y, 1, POOL_KINDS.tar.drop); Sfx.play('tpSplat'); FX.word('Stuck!', TARPITu.cx(p), q.y - 36, '#ffcf8a', 18);
   },
   // a word that takes the place of the one before it, so a quick row of them stays readable
+  // where a shout about the calf goes: over the ring that counts the pulls; at the bank the chapter's name is up there, so left of it
+  beside(st) { const c = st.calf, k = st.phase === 'cling'; return [c.x - (k ? 126 : 0), c.y - (k ? 142 : 168)]; },
   shout(...a) { if (this._word) this._word.life = Math.min(this._word.life, 0.06); this._word = fxAdd({ kind: 'word', str: String(a[0]), x: a[1], y: a[2], vx: 0, vy: -46, life: 0.95, col: a[3], size: a[4], grav: 40, drag: 1.4 }); },
   gulp(st, p) { const s = st.s[p.id]; FX.splash(TARPITu.cx(p), s.pool.y, 0.8, POOL_KINDS.tar.drop); FX.word('Bloop!', TARPITu.cx(p), s.pool.y - 24, '#e9d6ff', 20); Sfx.play('tpGulp'); if (st.rope && st.rope.to === p) st.rope = null; this.set(st, p, 'free'); kill(p); },
 
@@ -261,8 +263,8 @@ MODES.tarpit = {
     const was = h.t; h.t += dt; if (was < P && h.t >= P) Sfx.play('tpBeat');
     for (let i = 0; i < 2; i++) { const k = h.at[i]; if (k < 0) continue; const p = G.players[k]; if (st.acted[k] || (st.jumped[k] && false)) { if (h.t > P - 0.32) { if (!h.hit[i]) { h.hit[i] = true; Sfx.play('tpHeave'); FX.sparks(TARPITu.cx(p), p.y, 6, '#ffe08a', null, 0, 180); } } else if (h.t > 0.3) FX.word('Wait...', TARPITu.cx(p), p.y - 14, '#ffffff', 14); } }
     if ((h.hit[0] && h.hit[1]) || h.t >= P + 0.26) {
-      if (h.hit[0] && h.hit[1]) { h.k++; h.pull = 1; this.shout(['Heave!', 'And again!', 'She moves!', 'Nearly!', 'Heave!'][h.k % 5], st.calf.x, st.calf.y - (st.phase === 'cling' ? 214 : 168), '#ffcf5a', 26); Sfx.play('tpCry'); fxShake(0.16); Cam.punch(0.04); const q = Pools.list.find(q => st.calf.x > q.x && st.calf.x < q.x + q.w); if (q) { Pools.wave(st.calf.x, 360); FX.splash(st.calf.x, q.y, 1.4, POOL_KINDS.tar.drop); } if (h.k >= h.need) this.freed(st); }
-      else if (h.hit[0] || h.hit[1]) { h.pull = 0.4; this.shout(h.at[0] < 0 || h.at[1] < 0 ? 'Too heavy for one!' : 'Together!', st.calf.x, st.calf.y - (st.phase === 'cling' ? 214 : 168), '#ffffff', 17); }
+      if (h.hit[0] && h.hit[1]) { h.k++; h.pull = 1; this.shout(['Heave!', 'And again!', 'She moves!', 'Nearly!', 'Heave!'][h.k % 5], ...this.beside(st), '#ffcf5a', 26); Sfx.play('tpCry'); fxShake(0.16); Cam.punch(0.04); const q = Pools.list.find(q => st.calf.x > q.x && st.calf.x < q.x + q.w); if (q) { Pools.wave(st.calf.x, 360); FX.splash(st.calf.x, q.y, 1.4, POOL_KINDS.tar.drop); } if (h.k >= h.need) this.freed(st); }
+      else if (h.hit[0] || h.hit[1]) { h.pull = 0.4; this.shout(h.at[0] < 0 || h.at[1] < 0 ? 'Too heavy for one!' : 'Together!', ...this.beside(st), '#ffffff', 17); }
       h.t = 0; h.hit = [false, false];
     }
   },
