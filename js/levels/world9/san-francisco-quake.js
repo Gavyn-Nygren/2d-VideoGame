@@ -57,7 +57,9 @@ MODES.quake = {
     // what rolls about: [floor, x, half its width, height, kind]
     st.stuff = [[0, 300, 40, 44, 'piano'], [3, 150, 34, 34, 'tub'], [3, 270, 24, 40, 'cart'], [4, 430, 40, 44, 'piano'], [5, 200, 44, 30, 'bed']].map(([k, x, hw, h, kind], i) => ({ k, x, hw, h, kind, v: 0, i, t: 0 })); st.robe = { x: 176, v: 0, gone: 0, y: 0, vy: 0, push: 0 };
     st.car = { x: SFQ.hill + 306, v: 0, go: 0, ph: 0, a: 0, seg: seg(0, 0, 1, 0, { kind: 'car' }), jump: 0, vy: 0, y: 0 }; st.hill = seg(SFQ.hill, sfqHill2(SFQ.hill), SFQ.hill + 404, sfqHill2(SFQ.hill), { kind: 'hill' });
-    for (const [x, y, f, k] of [[1010, -70, -1, 'cat'], [1790, -80, -1, 'dog'], [2660, -74, -1, 'cat'], [470, -44, 0, 'cat'], [60, -40, 1, 'parrot'], [380, -42, 4, 'cat'], [60, -44, 3, 'dog'], [310, -46, 5, 'parrot'], [480, -44, 6, 'cat']]) st.pets.push({ x, y, f, k, by: -1, t: 0 });
+    // cats, dogs and parrots, each on something: trunks on the pavement, the stairs, the ball of the banister, the bath, the piano, the bed
+    const pet = (k, on, o) => st.pets.push(Object.assign({ k, on, i: st.pets.length, up: 0, by: -1, t: 0, hop: 1 }, o)); for (const [x, k] of [[1010, 'cat'], [1790, 'dog'], [2660, 'cat']]) { const n = st.slabs.findIndex(q => x < q.x1), w = st.slabs[n].hw * 2, s = n % 3 ? w * 0.5 : w * (n & 1 ? 0.28 : 0.8); st.slabs[n].trunk = s; pet(k, 'slab', { n, s, up: 45 }); }
+    pet('cat', 'room', { f: 0, x: 470, up: 41 }); pet('parrot', 'room', { f: 1, x: 36, up: 52 }); pet('dog', 'stuff', { n: 1, up: 22 }); pet('cat', 'stuff', { n: 3, dx: 6, up: 48 }); pet('parrot', 'stuff', { n: 4, dx: -43, up: 59 }); pet('cat', 'room', { f: 6, x: 446 });
     st.drops = SFQ.drops.map(([x, u], i) => ({ x, u, i, t: -1, k: ['lady', 'cook', 'cop', 'kid', 'goat', 'granny', 'cat', 'baker'][(i * 3 + (i >> 2)) % 8], done: 0, bx: x + u * 128 + SFQ.v * 1.35 * 0.96 + 26, by: sfqHill2(x) - 330 - (i % 3) * 26 })); st.total = st.pets.length + st.drops.length;
     st.h = [0, 1].map(i => ({ id: i, x: 150 - i * 60, y: 610, vx: 0, vy: 0, g: null, s: 0, run: 0, face: 1, co: 0, buf: 0, out: 0, stun: 0, hold: 0, push: 0, ph: 0, spin: 0, dropT: 0, safe: null, hot: 0 })); this.place(st, 0); for (const h of st.h) { h.g = st.slabs[1]; h.s = h.x - h.g.x0; } this.cam(st, Infinity);
   },
@@ -142,10 +144,26 @@ Object.assign(MODES.quake, {
     if (st.quake > 1.4) { const gap = last - st.tear, stop = last < SFQ.gap[1] - 4 ? SFQ.gap[0] - 260 : SFQ.gap[0] + 20, v = gap > 900 ? 420 : gap > 560 ? 235 : gap > 330 ? 140 : 70; st.tear = Math.min(stop, st.tear + v * dt); }
     this.planks(st, dt); this.stuffStep(st, dt); this.fallStep(st, dt); this.carStep(st, dt); this.place(st, dt); if (st.pop) { st.pop = 0; for (const h of st.h) if (h.g) { h.x = h.g.x0 + (h.g.x1 - h.g.x0) * clamp(h.s / 672, 0, 0.99); h.y = Math.min(h.y, this.top(h.g, h.x)) - 2; h.vy = -330; h.vx = h.run; h.g = null; } }
     const L = this.ground(st); for (const h of st.h) this.hero(st, h, dt, L);
-    // pets
-    for (const q of st.pets) { if (q.by >= 0) { q.t += dt; continue; } const w = q.f < 0 ? [q.x, sfqHill(q.x) + q.y] : st.fall ? null : this.at(st, q.x, -q.f * H.h + q.y); if (!w) continue; for (const h of st.h) if (!h.out && q.by < 0 && Math.hypot(h.x - w[0], h.y - 16 - w[1]) < 36) { q.by = h.id; q.w = w; this.saved(st, w[0], w[1] - 20, { cat: 'Mew!', dog: 'Woof!', parrot: 'Squawk!' }[q.k]); Sfx.play('sfqMew'); } }
+    this.petStep(st, dt);
     const at = c.go ? 4 : st.fall ? 3 : far > H.x + 20 ? 2 : far > SFQ.gap[0] - 260 ? 1 : 0; if (at > st.part) { st.part = at; HUD.chapter(...SFQ.parts[at]); }
     st.h.forEach((h, i) => { const p = G.players[i]; GAMES.at(i, h.x, h.y); p.vx = h.vx; p.vy = h.vy; p.grounded = !!h.g; p.alive = !h.out; }); const inn = !st.fall && st.h.some(h => { const [x, y] = this.local(st, h.x, h.y); return !h.out && x > -46 && x < H.w + 10 && y > SFQ.roof - 10; }); st.face = clamp((st.face === undefined ? 1 : st.face) + (inn ? -2.4 : 3) * dt, 0, 1); this.cam(st, 5);
+  },
+  // where a pet's feet are (and how what it stands on leans)
+  petAt(st, q) {
+    if (q.on === 'slab') { const g = st.slabs[q.n] || st.ledge, c = Math.cos(g.a), s = Math.sin(g.a); return [g.x0 + c * q.s + s * q.up, g.y0 + s * q.s - c * q.up, g.a]; }
+    if (q.on === 'hay') { const x = st.car.x - 262 - 46 + q.n * 17; return [x, sfqHill2(x) - 38, 0]; }
+    const z = st.stuff[q.n]; return [...(q.on === 'stuff' ? this.at(st, z.x + (q.dx || 0), -z.k * SFQ.hotel.h - q.up) : this.at(st, q.x, -q.f * SFQ.hotel.h - q.up)), st.fall ? st.ang : st.sway];
+  },
+  // a pet leaps on to the next stones when its own go down, and into the hay cart when the hotel falls; who touches one takes it along
+  petStep(st, dt) {
+    const leap = (q, on, n, o) => { q.w = this.petAt(st, q); q.t = 0; Object.assign(q, { on, n, up: 0, hop: 0 }, o); }; let hay = 0;
+    for (const q of st.pets) {
+      if (q.by >= 0) { q.t += dt; continue; } if (q.on === 'hay') hay++;
+      if (q.hop < 1) { q.hop = q.hop < 0 ? Math.min(0, q.hop + dt) : Math.min(1, q.hop + dt / (q.on === 'hay' ? 1.3 : 0.6)); if (q.hop === 1) FX.dust(...this.petAt(st, q).slice(0, 2), 0, 4); continue; }
+      if (st.fall && q.on !== 'hay') { hay++; leap(q, 'hay', hay, { hop: -0.12 - hay * 0.16, out: q.f === 6 }); continue; } if (q.on === 'hay') continue;
+      if (q.on === 'slab' && st.slabs[q.n] && st.slabs[q.n].ph === 'sink') { let n = q.n + 1; while (st.slabs[n] && st.slabs[n].ph === 'sink') n++; const g = st.slabs[n]; leap(q, 'slab', n, { s: g ? g.hw * 0.7 + q.i * 16 : 60 + q.i * 30 }); Sfx.play('sfqMew'); continue; }
+      const w = this.petAt(st, q); for (const h of st.h) if (!h.out && q.by < 0 && Math.hypot(h.x - w[0], h.y - w[1]) < 38) { q.by = h.id; q.t = 0; q.w = w; this.saved(st, w[0], w[1] - 36, { cat: 'Mew!', dog: 'Woof!', parrot: 'Squawk!' }[q.k]); Sfx.play('sfqMew'); }
+    }
   },
   saved(st, x, y, word) { st.saved++; FX.word(word, x, y - 20, '#ffe08a', 24); FX.sparks(x, y, 10, '#ffe08a', null, 0, 220); FX.glint(x, y); },
   planks(st, dt) {
