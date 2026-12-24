@@ -245,7 +245,16 @@ PPart.ROCK = {
   castle: { col: '#ab8a78', deep: '#44323e', stone: '#dcb692', rim: '#ffe6c4', soil: '#74503c', top: '#93984c', top2: '#6f7a3a', tuft: ['#64702f', '#93984c', '#ccba66'], cover: 12, tint: 0.16, flowers: ['#f0e2c2', '#d98a94', '#d2a548'] },
 };
 Object.assign(PPart, {
-  land(o, P) { const L = WestLand.crag(Crag.make(Object.assign({ pal: () => P, zoom: 1.12, dark: 0.62 }, o))); if (P.tuft) L.cover = PPart.turf; return L; },
+  land(o, P) { const L = WestLand.crag(Crag.make(Object.assign({ pal: () => P, zoom: 1.12, dark: 0.62 }, o))); if (P.tuft) L.cover = PPart.turf; L.piece = PPart.piece; return L; },
+  // a piece of the land (as WestLand.crag does it), but one with nothing in it takes no room, and one that the painters don't know of
+  // (over the sky, under the ground) is left alone until it really comes into the picture. this = the land
+  piece(cx, cy, sharp) {
+    const id = this.id(cx, cy, sharp), M = Crag.cache, CH = Crag.CH, old = M.get(id); if (old) { M.delete(id); M.set(id, old); return old; }
+    const make = () => { const cv = document.createElement('canvas'), n = Math.round((CH + 2) * sharp); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(cx * CH - 1) * sharp, -(cy * CH - 1) * sharp); if (!this.paint(c, cx * CH - 1, cy * CH - 1, CH + 2, sharp)) { cv.width = cv.height = 1; cv.none = 1; } return cv; };
+    const V = Cam.view(), later = cx * CH > V.x + V.w || (cx + 1) * CH < V.x || cy * CH > V.y + V.h || (cy + 1) * CH < V.y; let cv = Quill._whole ? false : Painters.ask('L|crag|' + id, make, null, later);
+    if (cv === true || !cv && (Quill.later() || later && Painters.on)) return { cv: Quill.none, empty: true }; if (!cv) cv = make();
+    const q = { cv, fresh: true, empty: !!cv.none }; Pictures.still(cv); if (!q.empty) { const full = [...M].filter(e => !e[1].empty); if (!Pictures.more(full.length, 40)) M.delete(full[0][0]); } M.set(id, q); return q;
+  },
   // turf along the upper edge of a Crag land. (Every blade is placed by its x, so the pieces of the land fit together.) this = the land
   turf(c, run) {
     const P = this.pal(run[0].x0, run[0].y0), [dk, md, lt] = P.tuft, K = P.cover, n1 = Quill.n1, soil = P.soil, ink = rgbaOf(hexOf(QB.ink(P.col)), 0.8), pts = run.map(s => [s.x0, s.y0, s.nx, s.ny]), z = run[run.length - 1]; pts.push([z.x1, z.y1, z.nx, z.ny]);
@@ -260,8 +269,10 @@ Object.assign(PPart, {
   },
   // how sharp Crag paints its pieces (js/crag.js): needed to ask for them before they come into the picture
   sharp(L) { return Math.ceil(Math.min(Pictures.room > 1 ? 4 : 2.6, Math.max(1, canvas.width / W * (L.o.zoom || 1))) * 4) / 4; },
-  // the painters in the background get the next pieces to do, cols of them from x on
-  ahead(L, x, cols, rows = [0, 1, 2]) { if (!L || !Painters.on) return true; const k = this.sharp(L), a = Math.floor(x / Crag.CH); let all = true; for (let i = 0; i < cols; i++) for (const j of rows) if (!Crag.cache.has(L.id(a + i, j, k))) { L.piece(a + i, j, k); all = false; } return all; },
+  // the painters in the background get the next pieces to do, cols of them from x on. True: all of them are there
+  ahead(L, x, cols, rows = [0, 1, 2]) { if (!L || !Painters.on) return true; const k = this.sharp(L), a = Math.floor(x / Crag.CH); let all = true; for (let i = 0; i < cols; i++) for (const j of rows) { const id = L.id(a + i, j, k), here = Crag.cache.has(id); if (here || Painters.tasks.has('L|crag|' + id)) L.piece(a + i, j, k); else continue; if (!here) all = false; } return all; },   // (asking for one that is there keeps it from being thrown away)
+  // every piece of a land, for the painters' list
+  all(L, len) { if (L) for (let x = -1; x <= Math.ceil((len + 900) / Crag.CH); x++) for (let y = -1; y < 4; y++) L.piece(x, y, this.sharp(L)); },
 });
 
 // the far sea of the storm: towers of cloud, a headland with a light, ships that run for the harbour

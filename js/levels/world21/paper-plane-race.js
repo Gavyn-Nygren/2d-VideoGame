@@ -109,9 +109,9 @@ const PP_RACES = [
     houses: [[-300, 800, 700, 0], [980, 600, 860, 2], [1760, 480, 690, 1], [3380, 540, 830, 3], [3920, 420, 640, 4], [5700, 480, 900, 0], [6180, 420, 740, 2], [8300, 600, 850, 1], [9080, 540, 720, 3]],
     rects: [[-400, 1100, 13000, 200, 'street'], [2760, 780, 620, 120, 'span', 4], [6600, 690, 740, 120, 'span', 1], [7700, 380, 170, 170, 'clock'], [7700, 830, 170, 280, 'clockfoot']],
     lofts: [[-60, 130, 74, 2], [1160, 150, 82, 4], [1960, 120, 70, 0], [3790, 128, 78, 1], [4060, 150, 84, 2], [5800, 140, 80, 3], [6250, 120, 70, 1], [8420, 150, 84, 3], [9180, 130, 72, 0]],   // [x, w, h, front] at the back of the roofs
-    build(c, A, R) {
+    build(c, A, R, five) {
       c.ups.push([2140, 560, 90, 690], [4200, 500, 90, 640], [1480, 700, 80, 860], [6420, 560, 90, 740], [9400, 560, 90, 720], [5000, 800, 130]);
-      A('wash', 700, R(720, 780), { w: 210 }); A('wash', 2330, 860, { w: 330 }); A('wash', 2360, R(560, 640), { w: 300 }); A('wash', 4440, 780, { w: 260 }); A('wash', 7430, R(600, 700), { w: 220 });
+      A('wash', 700, five(720, 780), { w: 210 }); A('wash', 2330, 860, { w: 330 }); A('wash', 2360, five(560, 640), { w: 300 }); A('wash', 4440, 780, { w: 260 }); A('wash', 7430, five(600, 700), { w: 220 });
       A('kite', 1560, R(560, 660), { col: 0, foot: 860 }); A('kite', 3620, R(500, 600), { col: 2, foot: 830 }); A('kite', 5960, R(560, 660), { col: 1, foot: 900 }); A('kite', 8640, R(520, 640), { col: 2, foot: 850 });
       A('dragon', 6300, R(560, 640), { at: 4150, wide: 1500 }); A('bell', 7785, 560, { });
       for (let i = 0; i < 6; i++) A('lantern', 6720 + i * 100, 932 + (i % 2) * 56, { hung: 810 }); for (let i = 0; i < 4; i++) A('bird', 8120 + i * 60, 560 + i * 46, { v: 110, at: 6700, amp: 12 });
@@ -130,10 +130,10 @@ const PP_RACES = [
       grow: [...ppGrow([[-400, 120], [470, 2540], [4760, 5880], [9340, 11080]], { every: 170, up: 0.88, box: 120, s: [54, 108], paint: (c, z, R) => West.cactus(c, z, R) }), ...ppGrow([[-400, 2560], [4740, 5900], [9320, 12600]], { every: 120, up: 0.8, box: 60, s: [15, 28], paint: (c, z, R) => (R() < 0.45 ? West.agave(c, z, R) : West.scrub(c, z, R)) }), ...ppGrow([[2900, 4640], [6300, 9000]], { every: 190, up: 0.8, box: 70, s: [20, 48], paint: (c, z, R) => PPart.shroom(c, z, R) }), ...ppStones(['#b9653f', '#c67a50'], [14, 28], 230),
         { every: 130, up: -0.72, box: 80, s: [26, 66], paint: (c, z, R) => PPart.tooth(c, z, R, '#9c5236') }] }),
     rects: [], caves: [[2860, 4640], [6240, 9040]],
-    build(c, A, R) {
+    build(c, A, R, five) {
       c.ups.push([2260, 700, 130], [4640, 640, 120], [7640, 700, 110], [10020, 700, 120], [900, 760, 120]);
       c.falls.push([2620, 90, 900], [5960, 90, 1070], [9240, 100, 1070]);
-      for (const x of [6560, 6820, 7080, 7340, 7900, 8200, 8480]) A('rock', x + R(-40, 40), 0, { s: R(56, 86), at: x - 760, roof: true });
+      for (const x of [6560, 6820, 7080, 7340, 7900, 8200, 8480]) A('rock', x + R(-40, 40), 0, { s: five(56, 86), at: x - 760, roof: true });
       A('bats', 3300, R(800, 860), {}); A('bats', 3950, R(740, 800), {}); A('bats', 8650, R(840, 900), {}); for (let i = 0; i < 3; i++) A('bird', 1300 + i * 130, 440 + i * 40, { amp: 18, vulture: true }); for (let i = 0; i < 3; i++) A('bird', 5300 + i * 130, R(380, 440), { amp: 18, vulture: true });
       A('kite', 9700, 420, { col: 0, foot: 520 });
       c.rings.push([760, 700], [1500, 880], [1800, 880], [1640, 460], [2420, 780], [3120, 820], [3560, 860], [4050, 780], [4850, 660], [5450, 820], [5420, 400], [6260, 860], [6900, 860], [7560, 700], [8050, 700], [8560, 860], [9060, 860], [9820, 820], [10400, 720]);
@@ -229,11 +229,13 @@ MODES.paperplane = {
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
     st.dark = -1; Lumen.look(SkyLand.light[def.sky[1]]); this.camera(st, 0, true); this.word('throw'); this.mirror(st);
   },
-  course(def, R) {
-    const c = { def, key: def.key, len: def.len, start: def.start, crag: def.crag ? PPart.land(Object.assign({ key: 'pp' + def.key, seed: 5, wob: 5 }, def.crag()), PPart.ROCK[def.key]) : null, legs: def.legs ? PPart.land({ key: 'ppL' + def.key, rocks: def.legs, seed: 8, wob: 6 }, PPart.ROCK[def.key + 'Far']) : null, sea: def.sea || null, rects: [], obs: [], rings: [], ups: [], falls: [], spouts: [], folk: [], stalls: [], crystals: [], buoys: [], lofts: [] };
+  // the rock of a race, and that of the pillars and islands far behind it
+  lands(def) { return { crag: def.crag ? PPart.land(Object.assign({ key: 'pp' + def.key, seed: 5, wob: 5 }, def.crag()), PPart.ROCK[def.key]) : null, legs: def.legs ? PPart.land({ key: 'ppL' + def.key, rocks: def.legs, seed: 8, wob: 6 }, PPart.ROCK[def.key + 'Far']) : null }; },
+  course(def, R, lands = this.lands(def)) {
+    const c = { def, key: def.key, len: def.len, start: def.start, crag: lands.crag, legs: lands.legs, sea: def.sea || null, rects: [], obs: [], rings: [], ups: [], falls: [], spouts: [], folk: [], stalls: [], crystals: [], buoys: [], lofts: [] };
     c.rects = [...(def.rects || []).map(([x, y, w, h, kind, v]) => ({ x, y, w, h, kind, v, hang: kind === 'wall' && v === 1, free: ['span', 'clock', 'viaduct', 'barn'].includes(kind) })), ...(def.houses || []).map(([x, w, y, k]) => ({ x, y, w, h: 1120 - y, kind: 'house', v: k }))];
-    def.build(c, (k, x, y, o) => c.obs.push(Object.assign({ k, x, y, ph: R(0, 6.28), amp: 0, id: c.obs.length, hit: 9, gone: false }, o)), R);
-    c.rings = c.rings.map(([x, y], i) => { const g = { x, y: y + Math.round(R(-2, 2)) * 7, i, got: [false, false], t: 9 }; g.hold = this.holder(c, g); return g; });
+    def.build(c, (k, x, y, o) => c.obs.push(Object.assign({ k, x, y, ph: R(0, 6.28), amp: 0, id: c.obs.length, hit: 9, gone: false }, o)), R, (a, b) => a + (b - a) * Math.min(4, Math.floor(R(0, 5))) / 4);
+    c.rings = c.rings.map(([x, y], i) => { const g = { x, y: y + Math.min(4, Math.floor(R(0, 5))) * 7 - 14, i, got: [false, false], t: 9 }; g.hold = this.holder(c, g); return g; });
     for (const o of c.obs) if (o.roof) o.y = c.crag.top(o.x) + 10;
     // things stand on the ground that is really there: mills, whoever holds a kite, the crowd, the catapult, the frame of a bell
     const low = (x, y) => this.ground(c, x, y); for (const o of c.obs) { if (o.k === 'mill' && !o.isle) o.foot = Math.max(...[-60, 0, 60].map(d => low(o.x + d, o.y))) + 3; if (o.k === 'kite') o.foot = low(o.x - 118, o.y - 40) + 1; if (o.k === 'bell' && c.key === 'castle') o.post = low(o.x + 106, o.y) + 2; }
@@ -470,15 +472,16 @@ Object.assign(MODES.paperplane, {
       if (q.kind === 'wall') { if (q.hang) this.at(q.x, q.y, () => put('ppKeep' + q.x, q.w + 56, q.h + 146, 28, 140, p => A.keep(p, q.w, q.h), 1.1)); else this.at(q.x, q.y, () => put('ppSill' + q.x, q.w + 50, q.h + 18, 25, 8, p => A.sill(p, q.w, q.h), 1.1)); }
     }
     for (const q of c.rects) if (q.kind === 'street') for (let x = Math.floor(V.x / 960) * 960; x < V.x + V.w; x += 960) blitSprite(artSprite('ppStreet', 962, 126, 1, 2, a => A.street(a), 1.1), x, q.y);
-    // pieces of the land that come next, and at the end of a race the first ones of the next
-    const x = V.x + V.w, a = A.ahead(c.crag, x, 5) && A.ahead(c.legs, x, 3, [1, 2]); if (a && V.x > c.len * 0.55 && Painters.on) { const n = PP_RACES[(PP_RACES.indexOf(c.def) + 1) % PP_RACES.length]; if (n.crag) { if (!this.next || this.next.def !== n) this.next = { def: n, land: PPart.land(Object.assign({ key: 'pp' + n.key, seed: 5, wob: 5 }, n.crag()), PPart.ROCK[n.key]) }; A.ahead(this.next.land, 0, 3); } }
+    // pieces of the land that come next, and as soon as those are there the first ones of the next race
+    if (!Painters.on) return; const x = V.x + V.w; if (!A.ahead(c.crag, x, 4) || !A.ahead(c.legs, x, 3, [1, 2]) || V.x < c.len * 0.3) return;
+    const n = PP_RACES[(PP_RACES.indexOf(c.def) + 1) % PP_RACES.length]; if (!this.next || this.next.def !== n) this.next = Object.assign({ def: n }, this.lands(n)); if (A.ahead(this.next.crag, 0, 3)) A.ahead(this.next.legs, 0, 3);
   },
   // one thing in the way
   thing(st, o, t) {
     const L = PP_HITS[o.k](o, st.rt), q = L[0], sh = o.hit < 0.5 ? Math.sin(o.hit * 50) * (0.5 - o.hit) * 14 : 0, A = PPart, put = (...a) => KTart.put(...a);
     if (o.k === 'mill') { for (let k = 0; k < 4; k++) this.at(o.x + sh, o.y, () => put('ppSail' + o.r, o.r + 22, 58, 12, 12, c => KTart.sail(c, o.r), 1.15), o.a + st.rt * o.v + k * 1.5708); this.at(o.x + sh, o.y, () => put('ktHub', 36, 36, 18, 18, c => KTart.hub(c), 1.3)); return; }
     if (o.k === 'balloon') { const z = 1 + sh * 0.006; this.at(q[0], q[1], () => put('ppBln' + o.pal, 140, 196, 70, 66, c => A.balloon(c, o.pal), 1.2), Math.sin(t * 0.6 + o.ph) * 0.03, z, 2 - z); return; }
-    if (o.k === 'bell') { if (o.y < 400 && G.mst.c.key === 'castle') { const h = o.post - o.y; this.at(o.x, o.y, () => put('ppBellPost', 200, h + 50, 50, 40, c => A.bellPost(c, h), 1.1)); } const a = Math.atan2(q[0] - o.x, q[1] - o.y); this.at(o.x, o.y, () => put('ppBell', 112, 122, 56, 6, c => { QB.beam(c, -22, 4, 22, 4, 9, '#5d4030', 3); Quill.lines(c, [[-9, 6, -7, 22], [9, 6, 7, 22]], 4, '#4a4042', { a: 0, b: 0 }); c.translate(0, 110); CBart.bell(c); }, 1.2), -a); return; }
+    if (o.k === 'bell') { if (o.y < 400 && G.mst.c.key === 'castle') { const h = o.post - o.y; this.at(o.x, o.y, () => put('ppBellPost', 200, h + 50, 50, 40, c => A.bellPost(c, h), 1.1)); } const a = Math.atan2(q[0] - o.x, q[1] - o.y); this.at(o.x, o.y, () => put('ppBell', 120, 122, 60, 6, c => { QB.beam(c, -22, 4, 22, 4, 9, '#5d4030', 3); Quill.lines(c, [[-9, 6, -7, 22], [9, 6, 7, 22]], 4, '#4a4042', { a: 0, b: 0 }); c.translate(0, 110); CBart.bell(c); }, 1.2), -a); return; }
     if (o.k === 'mast') { if (!o.second) { const h2 = o.ship === 1 ? 330 : 0, w = h2 ? 790 : 560; this.at(o.x + sh, o.y + 6 + Math.sin(t * 1.1 + o.ph) * 5, () => put('ppShip' + o.ship, w, o.h + 74, 224, o.h + 28, c => A.ship(c, o.ship, o.h, h2), 1.1), Math.sin(t * 0.9 + o.ph) * 0.018); for (let i = 0; i < 4; i++) Lumen.lamp(o.x - 84 + i * 50, o.y - 26, 56, '#f0b45c', 0.4); Lumen.lamp(o.x - 204, o.y - 104, 120, '#f0c878', 0.6); } return; }
     if (o.k === 'wash') {
       const [a, b] = o.ends, L1 = b[0] - a[0], n = Math.round(o.w / 30); for (const [x, pole] of o.ends) { if (pole) this.at(x, o.y + pole, () => put('ppPole' + Math.round(pole), 30, pole + 18, 15, pole + 12, c => KTart.post(c, pole), 1.15)); else Quill.bare(() => { ctx.strokeStyle = '#2e2426'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, o.y, 4, 0, 6.3); ctx.stroke(); }); }
@@ -493,7 +496,7 @@ Object.assign(MODES.paperplane, {
       for (let i = 14; i >= 1; i--) { const [x, y, a] = ppDragon(o, s, i), k = clamp(Math.round(i * 12 / 14), 1, 12); this.at(x, y, () => put('ktHoop' + k, 70, 116, 36, 64, c => KTart.hoop(c, k), 1.2), a + 3.1416, -0.66, 0.66); if (i % 4 === 0) Lumen.lamp(x, y, 84, '#f0b060', 0.3); }
       const [x, y, a] = ppDragon(o, s, 0); this.at(x, y, () => { this.at(18, 14, () => put('ktJaw', 112, 76, 26, 24, c => KTart.jaw(c), 1.3), 0.12 + Math.sin(t * 5) * 0.12); put('ktHead', 236, 214, 118, 120, c => KTart.head(c), 1.3); Quill.bare(() => { ctx.fillStyle = '#8a2c22'; circle(31, -27, 7.4); ctx.fill(); ctx.fillStyle = '#1c1014'; ctx.beginPath(); ctx.ellipse(31.6, -27, 3.2, 6.8, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fffbe8'; circle(34, -30.4, 2); ctx.fill(); }); }, a + 3.1416, -0.66, 0.66); Lumen.lamp(x, y, 120, '#f0905a', 0.4); return;
     }
-    if (o.k === 'rock') { if (o.gone || !q) return; this.at(q[0], q[1], () => put('ppRock' + o.id, 130, 130, 65, 65, c => { c.translate(0, o.s * 0.42); SkyInk.qb(c, 'rock', 0, 0, o.s * 1.1, { mid: '#a8573a' }, o.id + 1); }, 1.2), st.rt * 3 + o.id); return; }
+    if (o.k === 'rock') { if (o.gone || !q) return; this.at(q[0], q[1], () => put('ppRock' + o.s + '_' + o.id % 3, 150, 150, 75, 75, c => { c.translate(0, o.s * 0.42); SkyInk.qb(c, 'rock', 0, 0, o.s * 1.1, { mid: '#a8573a' }, o.id % 3 + 2); }, 1.2), st.rt * 3 + o.id); return; }
     if (o.k === 'whale') { if (!q) return; const w = ppWhale(o, ppAge(o, st.rt)); this.at(w.x, w.y, () => { this.at(-296, 80, () => put('cbTail', 142, 140, 104, 70, c => CBart.tail(c), 1.1), Math.sin(t * 6) * 0.2); put('ppWhale', 712, 244, 342, 22, c => CBart.whale(c, true), 1.1); this.at(240, 80, () => { put('cbEye', 28, 24, 14, 12, c => CBart.eye(c), 1.6); put('cbIris', 18, 18, 9, 9, c => CBart.iris(c), 1.6); }); }, w.a, o.s); return; }
     if (o.k === 'bolt') {
       const s = (st.rt + o.ph) % o.every, k = clamp(s / 1.25, 0, 1), on = s >= 1.25 && s < 1.45, P = SkyLand.LOOK.squall.cloud, hot = { lite: '#f3ead0', mid: '#aeb3b4', dark: '#4d5a68' }, warn = s < 1.25, cl = (n, p) => put('ppCloud' + n, 500, 330, 250, 190, c => QB.cloud(Quill.raw(c), 0, 40, 400, p, 5, { foot: false }), 1);
@@ -576,11 +579,19 @@ Object.assign(MODES.paperplane, {
     const st = G.mst, c = st.c; if (!c) return; const V = Cam.view(), t = reduceMotion ? 0 : G.clock;
     if (c.key === 'storm') Quill.bare(() => { for (const [n, col, w, sp] of [[70, 'rgba(206,218,222,0.34)', 1.7, 1], [30, 'rgba(232,238,236,0.4)', 2.4, 1.3]]) { ctx.strokeStyle = col; ctx.lineWidth = w / Cam.z; ctx.beginPath(); for (let i = 0; i < n; i++) { const h = hash(i, n), x = V.x + ((h % 1700 - t * 420 * sp - V.x * 0.6) % V.w + V.w) % V.w, y = V.y + ((h >>> 8) % 900 + t * 1100 * sp) % V.h; ctx.moveTo(x, y); ctx.lineTo(x - 11 * sp, y + 32 * sp); } ctx.stroke(); } });
   },
-  // for the painters in the background (js/painters.js): all five lands from end to end, this race's first
+  // for the painters in the background (js/painters.js): all five lands from end to end, this race's first. What a race leaves to
+  // chance (how high a ring hangs, a washing line or a kite) comes in five steps, so five courses show every picture there is.
   pictures() {
     if (!SkyLand.listing()) return; const st = G.mst, was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], i0 = Math.max(0, PP_RACES.indexOf(st.c.def)), rnd = this.rand, z = 0.8, w = W / z, h = H / z;
     SkyLand.soon(PP_RACES.map((r, i) => PP_RACES[(i0 + i) % PP_RACES.length].sky)); this.rand = () => 0.5;
-    try { for (let i = 0; i < PP_RACES.length; i++) { const def = PP_RACES[(i0 + i) % PP_RACES.length], c = i ? this.course(def, (a, b) => (a + b) / 2) : st.c, q = Object.assign({}, st, { c: i ? c : Object.assign({}, c, { obs: c.obs.map(o => Object.assign({}, o)) }), rt: 1.3, wash: [], lead: 0, dark: 0 }); for (const o of q.c.obs) if (o.at !== undefined) o.t0 = 0; q.pl = st.pl.map(P => Object.assign({}, P, { tr: [] })); G.mst = q; for (let x = def.start[0] - 200; x < def.len + 500; x += w * 0.8) for (const y of [H / z / 2, PP.H - h / 2]) { G.clock = 1; Object.assign(Cam, { x, y: y - h / 2, z, cx: x + w / 2, cy: y }); for (const k of ['back', 'draw']) { ctx.save(); try { this[k](); } catch (e) { console.warn('painter: paperplane ' + k + ': ' + e.message); } ctx.restore(); } } }
+    try {
+      for (let i = 0; i < PP_RACES.length; i++) {
+        const def = PP_RACES[(i0 + i) % PP_RACES.length], c = i ? this.course(def, (a, b) => (a + b) / 2) : st.c, q = Object.assign({}, st, { c: i ? c : Object.assign({}, c, { obs: c.obs.map(o => Object.assign({}, o)) }), rt: 1.3, wash: [], lead: 0, dark: 0 }); for (const o of q.c.obs) if (o.at !== undefined) o.t0 = 0; q.pl = st.pl.map(P => Object.assign({}, P, { tr: [] })); G.mst = q;
+        for (let x = def.start[0] - 200; x < def.len + 500; x += w * 0.8) for (const y of [H / z / 2, PP.H - h / 2]) { G.clock = 1; Object.assign(Cam, { x, y: y - h / 2, z, cx: x + w / 2, cy: y }); for (const k of ['back', 'draw']) { ctx.save(); try { this[k](); } catch (e) { console.warn('painter: paperplane ' + k + ': ' + e.message); } ctx.restore(); } }
+        PPart.all(c.crag, def.len); PPart.all(c.legs, def.len); if (def.key === 'castle' || def.key === 'valley') for (let k = 0; k < 5; k++) SkyLand.puff('pp' + def.key, SkyLand.LOOK[def.sky[1]].cloud, k, 230, { seed: 6 });
+        for (let k = 0; k < 5; k++) { const e = this.course(def, (a, b) => a + (b - a) * (k + 0.5) / 5, c); for (const g of e.rings) this.ring(q, g, 0, 0); for (const o of e.obs) if (o.k === 'wash' || o.k === 'rock') { o.t0 = 0; this.thing(q, o, 0); } }
+      }
+      for (let k = 0; k < 7; k++) for (const look of [-1, 0, 1]) SkyFolk.folk(ctx, 0, { k, look }); MODES.kite.farKites(() => ({ x: 480, y: 270, on: true }), 0, 0);
     } finally { this.rand = rnd; [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
   },
   hud() {

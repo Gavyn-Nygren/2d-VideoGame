@@ -337,7 +337,7 @@ MODES.kite = {
   },
   back() {
     const d = G.mst.dr, night = this.night(G.mst); if (d.st === 'under' || (d.st === 'ride' && d.wait)) this.drawDragon(G.mst, reduceMotion ? 0 : G.clock); Props.draw('back');
-    if (night > 0.02 || Quill.scouting) for (const [x, y, w, h, k, seed] of this.lofts) if (Cam.see(x, y - h / 2, w)) { ctx.save(); ctx.globalAlpha = night; blitSprite(artSprite('ktLoftL' + seed, w + 80, h + 6, w / 2 + 40, h, c => KTart.loft(c, w, h, k, seed, true)), x, y); ctx.restore(); }
+    if (night > 0.02 || Quill.scouting) for (const [x, y, w, h, k, seed] of this.lofts) if (Cam.see(x, y - h / 2, w)) { ctx.save(); ctx.globalAlpha = night; blitSprite(artSprite('ktLoftL' + seed, w + 80, h + 40, w / 2 + 40, h + 30, c => KTart.loft(c, w, h, k, seed, true)), x, y); ctx.restore(); }
     this.houses(night); for (const w of G.mst.wash) if (Cam.see((w.x0 + w.x1) / 2, w.y, (w.x1 - w.x0) / 2 + 60)) this.washing(w);
   },
   washing(w) {

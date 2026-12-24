@@ -93,7 +93,7 @@ MODES.cloudbridge = {
     const tr = (x, y, s, k, sd, p, l = 'back') => P(l, x, y + 0.1, [-s * 0.62, -s * 1.12, s * 0.62, 8], 'cbTree' + k + sd + s + p.leaf, c => ink(c, 'tree', 0, 0, s, p, sd, k), { sway: s > 90 ? 1 : 0.6 }), bu = (x, y, s, sd, p) => P('back', x, y + 0.1, [-s * 1.4, -s * 1.5, s * 1.4, 8], 'cbBush' + s + sd + p.leaf, c => ink(c, 'bush', 0, 0, s, p, sd)), rk = (x, y, s, sd, mid) => P('back', x, y + 0.1, [-s * 1.4, -s * 1.4, s * 1.4, 8], 'cbRock' + s + sd + mid, c => ink(c, 'rock', 0, 0, s, { mid }, sd)), sheep = (x, y, k) => P('mid', x, y, [-26, -38, 34, 4], 'cbSheep' + k, (c, t) => CBart.graze(t, k), { live: true });
     P('back', 3.6, 48.1, [-92, -160, 92, 10], 'cbHome', c => ink(c, 'house', 0, 0, 112, { wall: '#e2d2ac', roof: '#a05a42' }, 4)); tr(8.6, 48, 150, 'oak', 4, G2); tr(0.8, 48, 120, 'poplar', 2, G1); bu(6.6, 48, 24, 3, G1); bu(12, 48, 22, 5, G2);
     tr(30, 47, 170, 'oak', 6, G2); tr(37, 47, 92, 'birch', 3, G1); rk(32, 47, 24, 4, '#a39a88'); sheep(31.6, 47, 1); sheep(36.2, 47, 2);
-    P('back', 52.4, 38.4, [-70, -40, 70, 86], 'cbMill', c => KTart.tower(c, 80, 1)); P('back', 52.4, 38.4, [-90, -90, 90, 90], 'cbSails', (c, t) => { for (let k = 0; k < 4; k++) { ctx.save(); ctx.rotate(t * 0.6 + k * 1.5708); blitSprite(artSprite('cbSail', 96, 52, 8, 10, g => { g.scale(0.88, 0.88); KTart.sail(g, 92); }, 1.3), 0, 0); ctx.restore(); } blitSprite(artSprite('ktHub', 36, 36, 18, 18, g => KTart.hub(g), 1.3), 0, 0); }, { live: true }); tr(47.6, 41, 96, 'pine', 4, G1); tr(57.4, 41, 130, 'oak', 9, G1); bu(56, 41, 26, 7, G2); sheep(49.8, 41, 3);
+    P('back', 52.4, 38.4, [-70, -128, 70, 86], 'cbMill', c => KTart.tower(c, 80, 1)); P('back', 52.4, 38.4, [-90, -90, 90, 90], 'cbSails', (c, t) => { for (let k = 0; k < 4; k++) { ctx.save(); ctx.rotate(t * 0.6 + k * 1.5708); blitSprite(artSprite('cbSail', 96, 52, 8, 10, g => { g.scale(0.88, 0.88); KTart.sail(g, 92); }, 1.3), 0, 0); ctx.restore(); } blitSprite(artSprite('ktHub', 36, 36, 18, 18, g => KTart.hub(g), 1.3), 0, 0); }, { live: true }); tr(47.6, 41, 96, 'pine', 4, G1); tr(57.4, 41, 130, 'oak', 9, G1); bu(56, 41, 26, 7, G2); sheep(49.8, 41, 3);
     tr(77.4, 46, 150, 'dead', 3, S); bu(80.6, 46, 26, 9, S); rk(101.6, 46, 40, 5, '#7c7d80'); tr(104.4, 46, 130, 'dead', 6, S);
     tr(103, 16, 120, 'pine', 3, F); tr(107.4, 16, 84, 'pine', 5, F); rk(105.4, 16, 26, 2, '#93a0ac'); tr(120, 19, 110, 'pine', 7, F); P('back', 124.4, 19.1, [-40, -72, 40, 8], 'cbCairn', c => CBart.cairn(c));
     tr(139, 15, 96, 'pine', 9, F); rk(141.6, 15, 24, 8, '#93a0ac'); P('back', 157.4, 20.1, [-84, -96, 84, 10], 'cbIgloo', c => CBart.igloo(c)); tr(161.6, 20, 140, 'pine', 11, F); rk(165.4, 20, 30, 6, '#93a0ac'); P('mid', 168.6, 20, [-30, -124, 84, 10], 'cbStop', c => CBart.stop(c));
@@ -288,22 +288,23 @@ onRespawn(p) {
   },
   // what the painters in the background should know of besides the start
   pictures() {
-    if (!SkyLand.listing()) return; SkyLand.soon(Object.values(CB.sky)); const pads = (st, kind, x, y) => { for (const id of [0, 1]) { st.pads.push({ x: x * T + id * 150, y: y * T, w: CB.kinds[kind].w, kind, only: id, life: 4, max: 5, age: 1, dip: 0 }); st.fly.push({ x: x * T, y: (y - 3) * T, to: id }); } }, look = (st, i, k) => { st.part = i; st.look = st.from = k; st.lt = 1; };
+    if (!SkyLand.listing()) return; SkyLand.soon(Object.values(CB.sky)); for (const q of Object.values(CB.sky)) for (const f of [false, true]) this.sea(q[1], f); for (const k of [0, 1]) this.spout(k); const pads = (st, kind, x, y) => { for (const id of [0, 1]) { st.pads.push({ x: x * T + id * 150, y: y * T, w: CB.kinds[kind].w, kind, only: id, life: 4, max: 5, age: 1, dip: 0 }); st.fly.push({ x: x * T, y: (y - 3) * T, to: id }); } }, look = (st, i, k) => { st.part = i; st.look = st.from = k; st.lt = 1; };
     SkyLand.later(this, [
       [20 * T, 44 * T, 1, st => { st.bridge = 1; st.bt = 0.2; st.show = [1, 1]; st.puffs = [1.5, 1.5]; pads(st, 'soft', 18, 44); }], [90 * T, 38 * T, 1, st => { look(st, 1, 'storm'); st.bolt = 0.4; pads(st, 'storm', 86, 36); }], [90 * T, 8 * T, 1, st => { look(st, 1, 'storm'); }], [90 * T, 20 * T, 1, st => { look(st, 1, 'frost'); st.rung = true; st.up = 2; }], [122 * T, 12 * T, 1, st => { look(st, 2, 'frost'); st.gust.k = 1; pads(st, 'ice', 128, 12); }],
       ...[[2.3, ''], [3.2, ''], [0, 'warn']].map(([sp, dive]) => [CB.whale.x0 + 400, 18 * T, 0.9, st => { look(st, 3, 'gold'); const q = st.whale; q.st = 'ride'; q.dip = 0; q.off = false; q.x = CB.whale.x0 + 180; q.y = CB.whale.y; q.spout = sp; q.dive = dive; st.geese = [{ on: true, x: q.x + 500, y: q.y - 30, u: 0.1 }]; }]),
       [300 * T, 17 * T, 1, st => { look(st, 4, 'dusk'); st.front = 296 * T; pads(st, 'sun', 304, 14); }], [325 * T, 16 * T, 1, st => look(st, 4, 'dusk')], [(CB.home + 14) * T, 12 * T, 0.8, st => look(st, 4, 'dusk')],
     ]);
   },
+  sea(n, front) { return artSprite('cbFloor' + n + (front ? 'f' : 'b'), 1280, 440, 0, 116, c => CBart.floor(c, front ? 5 : 13, SkyLand.LOOK[n].cloud), 1); },
   // the sea of cloud this level falls into: one row behind the heroes, one in front. Its colours go with the light
   floor(front) {
     const st = G.mst, V = Cam.view(), y = CB.seaY(V.x + V.w * 0.5) + (front ? 58 : 6); if (y - 120 > V.y + V.h) return; const t = reduceMotion ? 0 : G.clock, o = front ? t * 9 : -t * 6, x0 = Math.floor((V.x - o) / 1280) * 1280 + o, Y = y + Math.sin(t * 0.7 + (front ? 2 : 0)) * 3;
-    const row = (k, al) => { if (al < 0.01) return; const n = CB.sky[k][1], sp = artSprite('cbFloor' + n + (front ? 'f' : 'b'), 1280, 440, 0, 116, c => CBart.floor(c, front ? 5 : 13, SkyLand.LOOK[n].cloud), 1); ctx.save(); ctx.globalAlpha *= al; for (let x = x0; x < V.x + V.w; x += 1279.6) blitSprite(sp, x, Y); ctx.restore(); };
+    const row = (k, al) => { if (al < 0.01) return; const n = CB.sky[k][1], sp = this.sea(n, front); ctx.save(); ctx.globalAlpha *= al; for (let x = x0; x < V.x + V.w; x += 1279.6) blitSprite(sp, x, Y); ctx.restore(); };
     if (st.lt < 1 && st.from !== st.look) row(st.from, Math.min(1, 2 - st.lt * 2)); row(st.look, st.from === st.look ? 1 : Math.min(1, st.lt * 2));
   },
   back() {
     Props.draw('back'); this.floor(false); const st = G.mst, [bx, by] = CB.tower.bell;
-    if (Cam.see(bx, by, 200)) { ctx.save(); ctx.translate(bx, by - 92); ctx.rotate(st.bellA); blitSprite(artSprite('cbClap', 20, 40, 10, 32, c => { Quill.line(c, [0, -30, 0, 0], 3, '#4a3626', { a: 0, b: 0 }); SkyInk.qb(c, 'ball', 0, 0, 7.4, '#6b4a2c', 3); }, 1.3), -st.bellA * 40, 98); blitSprite(artSprite('cbBell', 112, 112, 56, 100, c => CBart.bell(c), 1.4), 0, 92); ctx.restore(); if (!st.rung) Lumen.lamp(bx, by, 150, '#ffd27a', 0.5); }
+    if (Cam.see(bx, by, 200)) { ctx.save(); ctx.translate(bx, by - 92); ctx.rotate(st.bellA); blitSprite(artSprite('cbClap', 20, 40, 10, 32, c => { Quill.line(c, [0, -30, 0, 0], 3, '#4a3626', { a: 0, b: 0 }); SkyInk.qb(c, 'ball', 0, 0, 7.4, '#6b4a2c', 3); }, 1.3), -st.bellA * 40, 98); blitSprite(artSprite('cbBell', 120, 112, 60, 100, c => CBart.bell(c), 1.4), 0, 92); ctx.restore(); if (!st.rung) Lumen.lamp(bx, by, 150, '#ffd27a', 0.5); }
   },
   draw() {
     const st = G.mst, t = G.clock, z = reduceMotion ? 0 : 1, wf = st.whale.x > 215 * T; if (!wf) this.drawWhale(st, t);
@@ -337,12 +338,13 @@ onRespawn(p) {
   },
   // the whale without what stands on her; origin: the middle of her back
   whaleArt(t) { ctx.save(); ctx.translate(-296, 80); ctx.rotate(Math.sin(t * 1.5) * 0.2 * (reduceMotion ? 0 : 1)); blitSprite(artSprite('cbTail', 142, 140, 104, 70, c => CBart.tail(c), 1.32), 0, 0); ctx.restore(); blitSprite(artSprite('cbWhale', 712, 244, 342, 22, c => CBart.whale(c), 1.32), 0, 0); },
+  spout(k) { return artSprite('cbSpout' + k, 150, 190, 75, 184, c => CBart.spout(c, k), 1.3); },
   drawWhale(st, t) {
     const q = st.whale, x = q.x + q.w / 2, y = q.y, z = reduceMotion ? 0 : 1; if (q.st === 'away' || !Cam.see(x, y, 520)) return;
     ctx.save(); ctx.translate(x, y); blitSprite(artSprite('cbWhaleTop', 470, 150, 236, 138, c => CBart.whaleTop(c), 1.32), 0, 0); this.whaleArt(t);
     // her eye follows the heroes; she closes it before she dives
     const p = G.players[0], a = Math.atan2(p.y - y - 80, p.x - x - 240), lid = q.blink < 0 ? 1 : q.dive === 'warn' ? 0.62 : 0.3; ctx.save(); ctx.translate(240, 80); blitSprite(artSprite('cbEye', 28, 24, 14, 12, c => CBart.eye(c), 1.6), 0, 0); blitSprite(artSprite('cbIris', 18, 18, 9, 9, c => CBart.iris(c), 1.6), Math.cos(a) * 3.6, Math.sin(a) * 2.6); ctx.translate(0, -11); ctx.scale(1.02, lid); blitSprite(artSprite('cbLid', 34, 24, 17, 2, c => { c.translate(0, 14); CBart.lid(c); }, 1.6), 0, 0); ctx.restore();
-    if (q.spout > 2.7) { const u = (q.spout - 2.7) / 0.9, h = Math.sin(u * 3.14); ctx.save(); ctx.translate(150, -6); ctx.scale(0.8 + 0.2 * h, Math.max(0.05, h)); blitSprite(artSprite('cbSpout' + Math.floor(t * 9) % 2, 150, 190, 75, 184, c => CBart.spout(c, Math.floor(G.clock * 9) % 2), 1.3), 0, 0); ctx.restore(); } else if (q.spout > 2.1) Quill.bare(() => { for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? 'rgba(246,250,248,0.95)' : 'rgba(150,186,200,0.9)'; circle(141 + i * 6, -8 - Math.abs(Math.sin(t * 12 + i)) * 12, 2.6); ctx.fill(); } });
+    if (q.spout > 2.7) { const u = (q.spout - 2.7) / 0.9, h = Math.sin(u * 3.14); ctx.save(); ctx.translate(150, -6); ctx.scale(0.8 + 0.2 * h, Math.max(0.05, h)); blitSprite(this.spout(Math.floor(t * 9) % 2), 0, 0); ctx.restore(); } else if (q.spout > 2.1) Quill.bare(() => { for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? 'rgba(246,250,248,0.95)' : 'rgba(150,186,200,0.9)'; circle(141 + i * 6, -8 - Math.abs(Math.sin(t * 12 + i)) * 12, 2.6); ctx.fill(); } });
     ctx.restore(); Lumen.lamp(x + 37, y - 41, 110, '#ffcf7a', 0.5); void z;
   },
   drawTop() {
