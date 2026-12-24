@@ -84,23 +84,27 @@ const ZFG = (() => {
   }
 
   /* ---------- players: work ---------- */
-  // the closed room a hero stands in, as the list of its free cells: walls, earth or a roof on every side, so there is no way
+  // the closed room round cell `at`, as the list of its free cells: walls, earth or a roof on every side, so there is no way
   // out without taking a block away; null when it leads to the open sky
-  const rooms = [{}, {}];
-  function room(p) {
-    const st = G.mst, at = Math.floor((p.y + p.h - 1) / T) * CO + Math.floor((p.x + p.w / 2) / T), was = rooms[p.id];
-    if (was.st === st && was.at === at && was.ver === st.ver) return was.r;
-    const r = [at], seen = new Set(r); let open = false;
-    for (let i = 0; i < r.length && !open; i++) {
-      const x = r[i] % CO, y = (r[i] / CO) | 0; if (y <= ZF.ceilRow || x < 1 || x >= CO - 1) { open = true; break; }
+  function closed(at) {
+    const r = [at], seen = new Set(r);
+    for (let i = 0; i < r.length; i++) {
+      const x = r[i] % CO, y = (r[i] / CO) | 0; if (y <= ZF.ceilRow || x < 1 || x >= CO - 1) return null;
       for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.has(n) && !wallAt(n % CO, (n / CO) | 0)) { seen.add(n); r.push(n); }
     }
-    rooms[p.id] = { st, at, ver: st.ver, r: open ? null : r }; return rooms[p.id].r;
+    return r;
   }
+  // the one a hero stands in, and the one the heart stands in (looked up again when he has moved on or a block has changed)
+  const rooms = [{}, {}, {}], heartCell = H0.r1 * CO + H0.c0;
+  function roomOf(k, at) {
+    const st = G.mst, q = rooms[k]; if (q.st !== st || q.at !== at || q.ver !== st.ver) rooms[k] = { st, at, ver: st.ver, r: closed(at) };
+    return rooms[k].r;
+  }
+  const room = p => roomOf(p.id, Math.floor((p.y + p.h - 1) / T) * CO + Math.floor((p.x + p.w / 2) / T)), heartRoom = () => roomOf(2, heartCell);
   // walled in: in a hole of a few cells, or in a bigger room built above the ground (under it, jump and the action lead up)
   const shutIn = p => { const r = room(p); return !!r && (r.length < 14 || r[0] < ZF.ground * CO); };
   // is this hero shut in together with the heart?
-  const withHeart = p => { const r = room(p); return !!r && r.includes(H0.r1 * CO + H0.c0); };
+  const withHeart = p => { const r = heartRoom() && room(p); return !!r && r.includes(heartCell); };
   // ... and the block to take away then: the one in front, or the one overhead
   function wayOut(p) {
     const cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), fx = p.face > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1;
@@ -343,6 +347,8 @@ const ZFG = (() => {
   }
   function heartHit(st, dmg, z) {
     if (st.phase !== 'wave') return;
+    // (in the first waves it holds out for a while, however many are at it: time to run and help)
+    if (st.wave <= ZF.toughHeart.waves) { dmg = Math.min(dmg, st.bite); st.bite -= dmg; if (dmg <= 0) return; }
     st.heart = Math.max(0, st.heart - dmg); st.heartBy = z || st.heartBy;
     if (st.heartFlash <= 0) st.heartFlash = 0.3; // a blink now and then while it's being hit, not solid white
     if ((st.heartSfx -= DT) <= 0) { st.heartSfx = 0.5; Sfx.play('zombiefortHeart'); ZFE.bits(HX, HY - 44, 'crystal', 1, 120, 0, { s: 0.6, life: 4 }); }
@@ -592,7 +598,7 @@ const ZFG = (() => {
       st.trees = ZF.trees.map((col, i) => ({ col, row: ZF.surf[col] - 1, wood: ZF.treeWood, regrowT: 0, shake: 0, fall: 0, grow: 1, look: i }));
       st.chests = ZF.chests.map(b => Object.assign({ open: false, t: 0 }, b));
       st.phase = 'build'; st.wave = 1; st.buildT = ZF.grace; st.readyT = 0; st.waveT = 0; st.spec = zfWaveSpec(1); st.waveTotal = 0;
-      st.heart = ZF.heartMax; st.heartFlash = 0; st.heartSfx = 0; st.digSfx = 0; st.heartWarned = false; st.charge = 0; st.blasts = 0; st.blast = null;
+      st.heart = ZF.heartMax; st.bite = 0; st.heartFlash = 0; st.heartSfx = 0; st.digSfx = 0; st.heartWarned = false; st.charge = 0; st.blasts = 0; st.blast = null;
       st.res = { dirt: ZF.start.dirt, wood: ZF.start.wood, stone: ZF.start.stone, iron: ZF.start.iron }; st.coins = ZF.start.coins;
       st.gun = [0, 0]; st.carry = [null, null]; st.burst = [null, null]; st.newGun = [0, 0];
       st.php = [ZF.playerHp, ZF.playerHp]; st.inv = [0, 0]; st.calm = [9, 9]; st.hurtFlash = [0, 0]; st.downAt = [null, null];
@@ -648,6 +654,7 @@ const ZFG = (() => {
           const tg = target(p, h.op), need = tg.op === 'buy' ? ZF.holdBuy : ZF.holdBuild;
           if (h.t >= need && !h.done && h.t >= h.next) {
             if (!h.op) { h.op = tg.op; h.up = !!tg.up; }
+            if (tg.out && h.op === 'dig') h.op = tg.op; // (breaking out: through the earth and on through a block of the fort)
             if (h.op) {
               const ok = doHold(st, p, tg, h.op);
               if (ok) { st.did[k][h.op] = true; if (tg.up) st.did[k].up = true; if (tg.out) st.did[k].out = true; }
@@ -678,7 +685,7 @@ const ZFG = (() => {
         if (ps.every(p => atHeart(p) || outside(p))) { st.readyT += dt; if (st.readyT >= ZF.readyHold) st.buildT = 0; } else st.readyT = 0;
         if (st.buildT <= 0) startWave(st);
       } else if (st.phase === 'wave') {
-        st.waveT += dt;
+        st.waveT += dt; st.bite = Math.min(10, st.bite + (ZF.toughHeart.hp + ZF.toughHeart.more * st.wave) * dt);
         while (st.queue.length && st.queue[0].t <= st.waveT) {
           const e = st.queue.shift(), z = ZFZ.spawn(st, e.kind, e.side, e.under);
           if (z.boss) { st.show = { x: clamp(z.px - 330, 0, ZF.W - 660), y: 140, w: 660, h: 371, t: 1.6 }; }
@@ -712,7 +719,7 @@ const ZFG = (() => {
     quietClear() { return true; },
     resultTitle() { const n = G.mst.stats ? G.mst.stats.waves : 0; return 'You held ' + n + ' wave' + (n === 1 ? '' : 's') + '!'; },
     // for the computer brain and tests
-    target, shutIn, wayOut, room, withHeart, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
+    target, shutIn, wayOut, room, heartRoom, withHeart, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
   return { news, pop, heartHit, hurtPlayer, blastNeed, target, room, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };

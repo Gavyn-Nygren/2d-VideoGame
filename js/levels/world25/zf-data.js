@@ -30,7 +30,7 @@ const ZF = {
     crystal: { hp: 40, name: 'Crystal', coins: 14 },
     turret: { hp: 10, name: 'Turret' }, bed: { hp: Infinity, name: 'Bedrock' },
   },
-  heartMax: 100,
+  heartMax: 100, toughHeart: { waves: 8, hp: 10, more: 2 }, // (up to that wave zombies take at most hp + more * wave HP a second, all of them together)
   playerHp: 100, invuln: 0.9, regen: 5, regenAfter: 4, respawn: 4, knockV: 340, climbV: 185,
   // arm: extra HP of a bucket that has to go first. air: it flies
   zombies: {

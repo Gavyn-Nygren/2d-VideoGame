@@ -53,7 +53,7 @@
 
      WAVES:
        - the heart below 40 HP and coins for it: heal it first (Pip when both are computers; Bo when it gets very low).
-       - a zombie inside the fort: it picks a spot where its shot (straight, or 45° down with ▼) reaches the zombie with
+       - a zombie inside the fort, or on top of its wall: it picks a spot where its shot (straight, or 45° down with ▼) reaches the zombie with
          no block in the way and not too close, walks there and taps to shoot. Its own half first, then the other half.
        - otherwise, when its half has a turret: fix the wall while the turrets shoot the zombies digging at it (it
          stands at the fix spot and holds as soon as a zombie cracks a block), and put back dug-out inner blocks.
@@ -177,8 +177,12 @@
   const pitWanted = S => !isPl(cellAt(RX(S, 17), 15));
 
   /* ---------- the walking map (cpu-nav) ---------- */
-  // only the half we look after and the yard (the whole farm would make a big, slow map)
-  const navArea = p => (p.id === 0 ? { c0: 2, c1: 34, r0: 2, r1: 22, flow: true, brake: 1 } : { c0: 13, c1: 45, r0: 2, r1: 22, flow: true, brake: 1 });
+  // only the half we look after and the yard (the whole farm makes a big, slow map); all of it for somebody who has strayed
+  const HALF = [0, 1].map(k => ({ c0: k ? 13 : 2, c1: k ? 45 : 34, r0: 2, r1: 23, flow: true, brake: 1 })), ALL = { c0: 2, c1: 45, r0: 2, r1: 23, flow: true, brake: 1 }, far = [false, false];
+  function navArea(p) {
+    const a = HALF[p.id], c = Math.floor((p.x + p.w / 2) / TT), room = far[p.id] ? 6 : 2; far[p.id] = p.id ? c < a.c0 + room : c > a.c1 - room;
+    return far[p.id] ? ALL : a;
+  }
   function mapInfo(S, p) {
     const g = navGraph(p, navArea(p));
     if (!g.climbs) {
@@ -206,8 +210,8 @@
       };
       const rev = g.cells.map(() => []); for (const a of g.cells) for (const e of a.edges) rev[e.to].push(a.i);
       const [back, n, home] = wayTo(RX(S, PLAN.heal), PLAN.guard[1]); // (before the heart: nobody can build there)
-      S.heart = { back, home }; S.open = null; let most = 2 * n;
-      if (n < 120) for (const c of [PLAN.guard, PLAN.watch, [12, 13], [6, 13], [29, 13], [35, 13]]) { const [b, m, h] = wayTo(...RC(S, c)); if (m > most) { most = m; S.open = { back: b, home: h }; } }
+      S.heart = { back, home }; S.open = null; let most = n;
+      if (M().heartRoom()) for (const c of [PLAN.guard, PLAN.watch, ...g.cells.filter((q, i) => i % 7 === 0).map(q => [RX(S, q.tx), q.ty])]) { const [b, m, h] = wayTo(...RC(S, c)); if (m > most) { most = m; S.open = { back: b, home: h }; } }
     }
     const at = S.open && !S.stay ? S.open : S.heart; S.back = at.back; S.home = at.home;
     return g;
@@ -505,7 +509,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -531,11 +535,11 @@
       if (p.grounded && !S.stay && M().shutIn(p)) {
         S.job = null; say(S, p, "I'm walled in!", 1.8, 30);
         if (!M().wayOut(p)) { if (S.stT > 0.7) { S.outDir = -(S.outDir || p.face); S.stT = 0; } out[(S.outDir || p.face) < 0 ? 'left' : 'right'] = true; return out; } // (to the nearest wall first)
-        out.down = true; const tg = M().target(p); out.act = p.input.down && (tg.op === 'take' || tg.op === 'dig') && !(st.hold[p.id] && st.hold[p.id].done); return out;
+        out.down = true; const tg = M().target(p); const h = st.hold[p.id]; out.act = p.input.down && (tg.op === 'take' || tg.op === 'dig') && !(h && (h.done || (h.op && h.op !== tg.op && h.op !== 'dig'))); return out;
       }
       if (S.rest > 0) { S.rest -= dt; return idle(S, st, p, out); }
       const hold = st.hold[p.id];
-      const busy = S.job && S.job.holding && hold;
+      const busy = S.job && S.job.holding && hold && !(st.phase === 'wave' && hold.t > 1.2); // (in a wave it looks up from its work now and then)
       if ((S.planT <= 0 && !busy) || !S.job) {
         S.planT = 0.3;
         const nj = from ? choose(S, st, p, o, info, g, from) : S.job;
@@ -595,8 +599,57 @@
     for (const { c, d } of list) for (const f of [-1, 1]) { const pr = predict(st, c.tx, c.ty, f, false); if (pr.op === 'dig' && !blocked(S, 'out:' + pr.x + ',' + pr.y) && (!best || d < best.cost)) best = { kind: 'work', tx: c.tx, ty: c.ty, f, down: false, cell: [pr.x, pr.y], op: 'dig', cost: d, key: 'out:' + pr.x + ',' + pr.y }; }
     return best;
   }
+  // The way home from anywhere: the quickest route over the whole farm out of what the walking map knows, and besides that a
+  // step dug to the side or down, a shaft up through the earth, a pillar of blocks underfoot, and as the last resort a block
+  // of the fort taken back. Gives the first thing to do on it that isn't walking; the rest is looked up again afterwards.
+  function wayHome(S, st, p, g, from) {
+    const W = ZF.cols, N = W * ZF.rows, cost = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), todo = new Array(N), done = new Uint8Array(N), list = [];
+    const mats = st.carry[p.id] ? 0 : st.res.iron + st.res.stone + st.res.wood + st.res.dirt, shut = !!M().room(p);
+    const open = (x, y) => x > 0 && x < W - 1 && y >= 0 && y < ZF.bedRow && !wallAt(x, y), foot = (x, y) => { while (y + 1 < ZF.bedRow && !wallAt(x, y + 1)) y++; return y; };
+    const to = (u, x, y, c, job) => { const v = y * W + x; if (cost[u] + c >= cost[v]) return; if (cost[v] === Infinity) list.push(v); cost[v] = cost[u] + c; prev[v] = u; todo[v] = job || null; };
+    const digs = c => (c.k === 'stone' ? 1.3 : 0.6), start = from.ty * W + from.tx; cost[start] = 0; list.push(start); let end = -1;
+    while (list.length) {
+      let b = 0; for (let i = 1; i < list.length; i++) if (cost[list[i]] < cost[list[b]]) b = i;
+      const u = list[b], x = u % W, y = (u / W) | 0, n = g.at.get(u); list[b] = list[list.length - 1]; list.pop(); done[u] = 1;
+      if (n && S.back[n.i]) { end = u; break; }
+      const real = !!n, lane = M().isLane(x);
+      if (real) for (const e of n.edges) { const q = g.cells[e.to]; to(u, q.tx, q.ty, e.t || 0.2); }
+      for (const f of [-1, 1]) {
+        const X = x + f, side = X > 0 && X < W - 1 ? wallAt(X, y) : null; if (X < 1 || X >= W - 1) continue;
+        if (!real) { // (a place there will be only after the work: how one gets on from there, roughly)
+          if (!side) { const d = foot(X, y); to(u, X, d, 0.2 + 0.05 * (d - y)); }
+          for (let h = 1, tall = !!side; h < 21 && open(x, y - h); h++) { if (open(X, y - h) && wallAt(X, y - h + 1) && (tall || h < 4)) { to(u, X, y - h, 0.4 + 0.17 * h); break; } tall = tall && !!wallAt(X, y - h); }
+        }
+        if (M().isLane(X)) continue;
+        const key = 'out:' + X + ',' + y, ok = (q, down) => !real || (pr => pr.x === X && (pr.op === q))(predict(st, x, y, f, down));
+        if (isNat(side)) { if (!blocked(S, key) && ok('dig', false)) to(u, X, foot(X, y), digs(side) + 0.3, { kind: 'work', f, down: false, cell: [X, y], op: 'dig', key }); }
+        else if (side && shut && !blocked(S, key)) to(u, X, foot(X, y), 3, { kind: 'work', f, down: true, cell: [X, y], op: 'take', key });
+        else if (!side) {
+          const q = cellAt(X, y + 1), k = 'out:' + X + ',' + (y + 1); if (!q || q.k === 'bed' || q.k === 'turret' || blocked(S, k) || !ok(isNat(q) ? 'dig' : 'take', true)) continue;
+          to(u, X, foot(X, y + 1), isNat(q) ? digs(q) + 0.5 : 4, { kind: 'work', f, down: true, cell: [X, y + 1], op: isNat(q) ? 'dig' : 'take', key: k });
+        }
+      }
+      // up: earth overhead, at most three rows away
+      let r = y - 1; while (r > y - 4 && open(x, r)) r--;
+      if (!lane && isNat(cellAt(x, r)) && !blocked(S, 'rise:' + x + ',' + y)) {
+        const job = { kind: 'up', cell: [x, r], op: 'dig', key: 'rise:' + x + ',' + y }; let c = 1, gap = 0;
+        for (; r >= 0 && gap < 4; r--) {
+          const q = cellAt(x, r); if (wallAt(x, r) && !isNat(q)) break; if (wallAt(x, r)) { c += digs(q); gap = 0; continue; }
+          gap++; c += 0.15; for (const f of [-1, 1]) if (open(x + f, r)) to(u, x + f, foot(x + f, r), c + 0.3, job);
+        }
+      }
+      // ... or room there, and something to build with
+      if (open(x, y - 1) && !blocked(S, 'home:' + x) && placeable(st, x, y)) {
+        const job = { kind: 'air', cell: [x, y], op: 'place', key: 'home:' + x };
+        for (let h = 1; h <= mats && h < 14 && open(x, y - h) && open(x, y - h - 1); h++) to(u, x, y - h, 0.9 * h + 0.4, job);
+      }
+    }
+    if (end < 0) return null;
+    let job = null, at = -1; for (let v = end; v !== start; v = prev[v]) if (todo[v]) { job = todo[v]; at = prev[v]; }
+    return job && Object.assign({ tx: at % W, ty: (at / W) | 0, f: 0, cost: cost[end] }, job);
+  }
   function choose(S, st, p, o, info, g, from) {
-    if (!S.back[from.i]) { const j = homeJob(S, st, p, g, from); if (j) return j; }
+    if (!S.back[from.i]) { const j = wayHome(S, st, p, g, from) || homeJob(S, st, p, g, from); if (j) return j; S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
     // in a tunnel with the way out blocked by somebody who won't move: straight up from here
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
     if (st.phase === 'wave') return waveJob(S, st, p, o, info, g, from);
@@ -635,6 +688,8 @@
     const ours = inside.filter(z => mine(S, z.cx));
     const theirs = inside.filter(z => !mine(S, z.cx));
     const targets = ours.length ? ours : theirs;
+    // ... or the ones on top of a wall, about to climb in: from below, not by climbing up into their arms
+    if (!targets.length) targets.push(...st.zs.filter(z => z.hp > 0 && !z.hid && z.cy < ZF.ground - 3 && !inFort(z) && z.cx >= PLAN.innerX - 1 && z.cx <= ZF.cols - PLAN.innerX));
     if (targets.length) {
       // nearest the heart first
       targets.sort((a, b) => Math.abs(a.px - M().HX) - Math.abs(b.px - M().HX));
@@ -644,7 +699,7 @@
     // fix the wall while the turrets shoot the diggers
     if (turretsOnMySide(S, st) > 0) {
       const cracked = [];
-      st.cell.forEach((c, i) => { const x = i % ZF.cols, y = (i / ZF.cols) | 0; if (isPl(c) && c.hp < c.max - 0.01 && mine(S, x) && c.k !== 'turret') cracked.push([x, y, c.hp / c.max]); });
+      st.cell.forEach((c, i) => { const x = i % ZF.cols, y = (i / ZF.cols) | 0; if (isPl(c) && c.hp < c.max - 0.01 && mine(S, x) && RX(S, x) >= PLAN.innerX - 3 && c.k !== 'turret') cracked.push([x, y, c.hp / c.max]); });
       cracked.sort((a, b) => a[2] - b[2]);
       const fx = RX(S, PLAN.fixSpot[0]), tree = st.trees.find(q => q.col === fx);
       if (cracked.length && tree && M().treeUp(tree)) { const j = chopJob(S, list, fx); if (j) return j; }
@@ -665,7 +720,8 @@
     const load = m => st.zs.filter(z => z.hp > 0 && !z.hid && (z.px - M().HX) * m < 0).length, F = !load(S.m) && load(-S.m) > 2 && S.help ? S.help : S;
     // (a shot only just now from a step beside it: stay there a moment, for crows fly in and out again)
     const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 1.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
-    for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x }; }
+    if (st.inv[p.id] > 0) S.hitAt = G.time;
+    if (G.time - S.hitAt > 4) for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x }; }
     return Object.assign({ kind: 'guard', f: -S.m, key: 'guard' }, standBy(S, list, ...RC(S, PLAN.guard)));
   }
 
@@ -825,7 +881,7 @@
   // a pillar jump under way: ▼, the button and jump held until the block is in (the game puts it in the lowest free cell)
   function airStep(S, st, p, out) {
     const a = S.air, t = G.time - a.t0;
-    if (p.grounded && t > 0.12) { S.air = null; S.rel = 2; S.planT = 0; return {}; }
+    if (p.grounded && t > 0.12) { if (cellAt(a.x, a.r)) S.airTries[a.key] = 0; S.air = null; S.rel = 2; S.planT = 0; return {}; }
     if (t > 1.5) { S.air = null; S.rel = 2; return {}; }
     out.jump = true; out.down = true; out.act = !cellAt(a.x, a.r);
     if (out.act && t > ZF.holdBuild - 0.05 && !p.grounded) { const tg = M().target(p); if (tg.op === 'place' && (tg.x !== a.x || tg.y !== a.r)) out.act = false; } // (not there!)
