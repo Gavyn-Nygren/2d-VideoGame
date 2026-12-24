@@ -311,7 +311,9 @@
       if (w && w.phase !== 'wait' && sk.bell && !st.fin && MODES.paint.openSky(p)) {
         const m = K.wash.half + 16, a0 = w.xa - m, a1 = w.xa + K.wash.span + m, W0 = mst.cols * T;
         if (cx > a0 && cx < a1 && (w.phase === 'warn' || (cx - w.x) * w.dir > -80)) {
-          const l = a0 < 60 ? false : a1 > W0 - 60 ? true : cx < (a0 + a1) / 2; return { left: l, right: !l };
+          const l = a0 < 60 ? false : a1 > W0 - 60 ? true : cx < (a0 + a1) / 2, ahead = navPartnerAhead(p, l ? -1 : 1);
+          st.airNav = { x: l ? a0 - 10 : a1 + 10, feet, tol: 8 }; // (you in the way: over you, and on in the air)
+          return { left: l, right: !l, jump: ahead && hopOver(st, p, l ? -1 : 1, info) };
         }
       }
 
