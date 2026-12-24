@@ -1,5 +1,6 @@
 /* Pip & Bo - Level 5-3 Ice Slide: drawn with the pen (js/quill.js): what has been frozen into the mountain since long ago
-   (ICE_FROZEN; ice-slide-ink.js lays the ice over it), the snow that closes the way back, and the ledges of the penguins. */
+   (ICE_FROZEN; ice-slide-ink.js lays the ice over it), the snow that closes the way back, the ledges of the penguins, the
+   mouths of the mountain, the pillars under the pipes, water, and the bridges of ice. */
 'use strict';
 
 const ICE_PEN = {
@@ -97,6 +98,41 @@ Object.assign(ICE_INK, {
       for (let i = 0; i < 150; i++) { const y = R(-up - 20, 60), u = R(-1, 1), x = u * half(y, 1), q = clamp(0.5 + u * 0.55 + R(-0.2, 0.2), 0, 1); B.dab(x, y, 1.57 - u * clamp((y + 40) / 60, 0, 1) * 0.9 * (y < 4 ? -1 : 1), R(20, 46), 0.2, q > 0.68 ? P.lite : q > 0.36 ? P.body : P.deep, R.int(1, 4), 0.45); } B.done();
       for (let i = 0; i < 8; i++) { const u = -0.86 + i * 0.245, q = []; for (let y = -up - 20 + R(0, 24); y < 54 - R(0, 40); y += 7) q.push(u * half(y, 1), y); (i === 6 ? L : F).push(q); } Quill.lines(e, F, 1.1, Brush.a(P.ink, 0.55), { wob: 0.4, seed: 3 }); Quill.lines(e, L, 2.2, Brush.a(P.cap, 0.8), { wob: 0.4, seed: 4 }); Quill.glue(e); Quill.ink(c, O, 1.9, P.ink, { seed: sd, wob: 0.4 });
       this.icicles(c, -H2 + 6, H2 - 6, x => { let y = 60; while (y > 0 && half(y, x) < Math.abs(x) + 1) y -= 3; return y; }, 40, P, sd + 40); InkLand.snow(c, [[-H2 - 4, 0], [H2 + 4, 0]], Object.assign({ d: 11, seed: sd }, S));
+    }, 2);
+  },
+  /* ----- the end of the far wall where a ride goes into the mountain or comes out of it; 0 = the ground there ----- */
+  mouth(k) {
+    return artSprite('iceMouth' + k, 260, 520, 130, 470, c0 => {
+      const c = Quill.raw(c0), s = k ? -1 : 1, n1 = Quill.n1, x = ICE_RIDES[k].mouth, K = ICE_ROCK[k ? 1 : 0], P = icePal(x + s * 200), A = y => -s * (30 + 14 * Math.pow((y + 200) / 260, 2) + 7 * n1(4 + k, y * 0.04) + 9 * n1(9 + k, y * 0.013)), B = y => s * (44 + 34 * Math.pow((y + 190) / 250, 2) + 8 * n1(14 + k, y * 0.05) + 10 * n1(19 + k, y * 0.016)), J = y => A(y) + (B(y) - A(y)) * (0.56 + 0.1 * n1(24 + k, y * 0.03)), y0 = -468, y1 = 46;
+      const side = (f, h, w = 0) => Quill.path(g => { for (let y = y0; y <= y1; y += 7) (y > y0 ? g.lineTo(f(y), y) : g.moveTo(f(y), y)); for (let y = y1; y >= y0; y -= 7) g.lineTo(h(y) + w, y); g.closePath(); }), O = side(A, B), I = side(J, B), run = (f, d = 0) => { const q = []; for (let y = y0; y <= y1; y += 7) q.push(f(y) + d, y); return q; };
+      let e = Quill.cut(c, O); for (const q of QRock.cliff(e, K, -124, y0, 124, y1, { B: 62, W: 44, seed: 8 + k, tuft: 'snow', tufts: 0.6, lichen: false })) void q; Quill.lines(e, [run(A, s * 5)], 9, Brush.a(K.lite, 0.3), { wob: 0.3, a: 0, b: 0 }); Quill.glue(e); e = Quill.cut(c, I); this.ice(e, -124, y0, 124, y1, P); const g = e.createLinearGradient(0, 0, s * 90, 0); g.addColorStop(0, Brush.a(P.deep, 0)); g.addColorStop(1, Brush.a(P.deep, 0.5)); e.fillStyle = g; e.fillRect(-124, y0, 248, y1 - y0); Quill.glue(e);
+      Quill.lines(c, [run(J, -s * 3)], 6, 'rgba(18,20,34,0.3)', { wob: 0.3, a: 0, b: 0 }); Quill.lines(c, [run(J)], 1.8, '#1c2232', { wob: 0.6, seed: 3, a: 0, b: 0 }); Quill.ink(c, O, 2.2, K.ink, { seed: 5, wob: 0.6 });
+    }, 1.6);
+  },
+  /* ----- a pillar that carries one of the pipes, going down into the water; 0 = its top ----- */
+  pole(k) {
+    return artSprite('icePole' + k, 80, 800, 40, 10, c0 => {
+      const c = Quill.raw(c0), P = icePal(ICE_RIDES[k].x0 + 3000), n1 = Quill.n1, half = y => 7 + 5 * Math.pow(clamp(1 - y / 40, 0, 1), 2) + 9 * clamp(y / 780, 0, 1) + 1.6 * n1(3, y * 0.04), O = Quill.path(g => { for (let y = -8; y <= 786; y += 8) (y > -8 ? g.lineTo(-half(y), y) : g.moveTo(-half(y), y)); for (let y = 786; y >= -8; y -= 8) g.lineTo(half(y) + 1.2 * n1(8, y * 0.05), y); g.closePath(); }), R = Brush.rng(8), F = [], L = [], H2 = []; Quill.fill(c, O, P.body); const e = Quill.cut(c, O), B = Quill.brush(e);
+      for (let i = 0; i < 300; i++) { const y = R(-8, 786), u = R(-1, 1), q = clamp(0.5 + u * 0.6 + R(-0.15, 0.15), 0, 1); B.dab(u * half(y), y, 1.57 + R(-0.05, 0.05), R(26, 60), 0.12, q > 0.7 ? P.lite : q > 0.36 ? P.body : P.deep, R.int(1, 4), 0.5); } B.done(); for (const u of [-0.5, 0.05, 0.62]) for (let y = R(0, 30); y < 770; y += R(60, 190)) { const q = [], l = R(40, 130); for (let z = y; z < y + l; z += 8) q.push(u * half(z), z); (u > 0.5 ? L : F).push(q); } for (let y = 4; y < 780; y += 9) H2.push([-half(y), y, -half(y) * 0.45, y + 4]);
+      Quill.lines(e, H2, 0.8, Brush.a(P.ink, 0.4), { wob: 0.1, seed: 4, a: 0, b: 0.7 }); Quill.lines(e, F, 1, Brush.a(P.ink, 0.5), { wob: 0.3, seed: 3 }); Quill.lines(e, L, 1.8, Brush.a(P.cap, 0.75), { wob: 0.3, seed: 5 }); Quill.glue(e); Quill.ink(c, O, 1.7, P.ink, { seed: 6, wob: 0.3 });
+    }, 1.6);
+  },
+  ring() { return artSprite('iceRing', 90, 22, 45, 11, c0 => { const c = Quill.raw(c0), L = []; for (const [r, a, b] of [[20, 0.1, 2.9], [29, 0.5, 2.2], [27, 3.5, 5.6], [38, 0.9, 1.9]]) { const q = []; for (let u = a; u <= b; u += 0.15) q.push(Math.cos(u) * r, Math.sin(u) * r * 0.2); L.push(q); } Quill.lines(c, L.map(q => q.map((v, i) => v + (i & 1 ? 1.4 : 0))), 1.3, 'rgba(16,30,48,0.7)', { wob: 0.2 }); Quill.lines(c, L, 1.4, 'rgba(238,244,238,0.8)', { wob: 0.2 }); }, 2); },
+  /* ----- still water, 480 px wide and joining itself; 0 = its surface ----- */
+  water(col) {
+    return artSprite('iceWat' + col.join(''), 480, 306, 0, 0, c0 => {
+      const c = Quill.raw(c0), q = col.map(v => Quill.tone(v)), R = Brush.rng(17), g = c.createLinearGradient(0, 0, 0, 300); g.addColorStop(0, q[0]); g.addColorStop(0.22, q[1]); g.addColorStop(1, q[2]); c.fillStyle = g; c.fillRect(0, 0, 480, 306); const B = Quill.brush(c), put = (x, f) => { f(x); f(x - 480); f(x + 480); };
+      for (let i = 0; i < 190; i++) { const y = 306 * Math.pow(R(), 1.3), k = y / 306, x = R(0, 480), l = R(40, 110), m = k < 0.2 ? qMix(q[0], '#eef2e0', R(0, 0.3)) : k < 0.6 ? qMix(q[1], R() < 0.5 ? q[0] : q[2], R(0.1, 0.5)) : qMix(q[2], q[1], R(0, 0.4)), a = 1 + (i & 3), al = 0.4 * (1 - k * 0.6); put(x, X => B.dab(X, y, 0, l, 0.12, m, a, al)); } B.done();
+      const D = [], L = []; for (let i = 0; i < 44; i++) { const y = 9 + 180 * Math.pow(i / 44, 1.5), x = R(0, 480), l = R(14, 34) * (1 + y / 160), s = [[-l, 0.6], [-l * 0.4, -1.4], [0, 0], [l * 0.45, -1.1], [l, 0.8]]; put(x, X => (i % 3 ? D : L).push(s.flatMap(p => [X + p[0], y + p[1]]))); } Quill.lines(c, D, 1.2, 'rgba(16,30,48,0.55)', { smooth: true, wob: 0, a: 0.5, b: 0.5 }); Quill.lines(c, L, 1.5, 'rgba(238,244,230,0.55)', { smooth: true, wob: 0, a: 0.5, b: 0.5 });
+    }, 1.4);
+  },
+  /* ----- one slab of a bridge of ice: thick where the bridge rests on the rock, thin in its middle. 0 = the middle of its top ----- */
+  slab(k, i) {
+    const S = ICE_RIDES[k].slabs, s = S[i], w = s.x1 - s.x0; let a = i, b = i; while (a && Math.abs(S[a - 1].x1 - S[a].x0) < 2) a--; while (b < S.length - 1 && Math.abs(S[b + 1].x0 - S[b].x1) < 2) b++; const x0 = S[a].x0, x1 = S[b].x1, m = (s.x0 + s.x1) / 2;
+    return artSprite('iceSlab' + k + '|' + i, w + 60, 170, w / 2 + 30, 24, c0 => {
+      const c = Quill.raw(c0), P = ICE_TONES[4], n1 = Quill.n1, deep = x => 25 + 82 * Math.pow(Math.abs((x + m - (x0 + x1) / 2) / ((x1 - x0) / 2)), 2.3) + 5 * n1(6, (x + m) * 0.05) + 3 * n1(7, (x + m) * 0.15), end = (X, s2, y) => X + (Math.abs(X + m - x0) < 2 || Math.abs(X + m - x1) < 2 ? s2 * 10 : 5.5 * n1(Math.round(X + m) % 50 + 3, y * 0.075) + s2 * -0.5), hw = w / 2, dl = deep(-hw), dr = deep(hw);
+      const O = Quill.path(g => { g.moveTo(end(-hw, -1, 0), 0); g.lineTo(end(hw, 1, 0), 0); for (let y = 6; y < dr; y += 6) g.lineTo(end(hw, 1, y), y); for (let x = hw; x >= -hw; x -= 7) g.lineTo(x, deep(x)); for (let y = dl - 4; y > 0; y -= 6) g.lineTo(end(-hw, -1, y), y); g.closePath(); }), e = Quill.cut(c, O); Quill.fill(e, O, P.body); e.save(); e.translate(-m, 0); this.ice(e, s.x0 - 14, 0, s.x1 + 14, 120, P); e.restore(); const g = e.createLinearGradient(0, 0, 0, 110); g.addColorStop(0, 'rgba(255,255,255,0.2)'); g.addColorStop(0.3, 'rgba(255,255,255,0)'); g.addColorStop(1, Brush.a(P.deep, 0.7)); e.fillStyle = g; e.fillRect(-hw - 14, 0, w + 28, 120);
+      const H2 = []; for (let x = -hw; x < hw; x += 4.4) { const u = this.h(Math.round(x + m), 5); if (u < 0.8) H2.push([x, deep(x), x + 5, deep(x) - 6 - 12 * u]); } Quill.lines(e, H2, 0.9, Brush.a(P.ink, 0.5), { wob: 0.2, seed: 3, a: 0, b: 0.7 }); Quill.glue(e); Quill.ink(c, O, 1.9, P.ink, { seed: i + 3, wob: 0.4 }); this.icicles(c, -hw + 8, hw - 8, x => deep(x) - 1, 30, P, i + 11); InkLand.snow(c, [[-hw, 0], [hw, 0]], { d: 9, open: [true, true], seed: 4, white: P.cap, mid: '#c9e2e0', shade: '#7fb0c0', ink: P.ink });
     }, 2);
   },
 });

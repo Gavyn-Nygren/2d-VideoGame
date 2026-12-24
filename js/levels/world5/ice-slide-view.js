@@ -37,7 +37,7 @@ function icePts(seg, wob = 5, r = 8) { // the outline as points, px
 function icePath(loops) { const P = new Path2D(); for (const l of loops) { l.forEach((p, i) => (i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1]))); P.closePath(); } return P; }
 
 // what is frozen into the walls (ICE_FROZEN in ice-slide-ink.js): [what, tile x, tile y, how big]
-const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 11.2, 16.1, 1], ['cave', 17.6, 14.4, 0.98], ['bones', 27.6, 13.2, 0.8], ['junk', 4.6, 14.4, 0.95]], [['junk', 4, 10.8, 0.8], ['bones', 28, 11.4, 0.9], ['cave', 25.6, 11.4, 0.74]]];
+const ICE_INSIDE = [[], [['mammoth', 4.7, 11.35, 0.86], ['ship', 25, 15.5, 1.02], ['cave', 21.2, 5.6, 0]], [['bones', 11.2, 16.1, 1], ['cave', 17.6, 14.4, 0.98], ['bones', 27.6, 13.2, 0.8], ['junk', 4.6, 14.4, 0.95]], [['junk', 4, 10.8, 0.8], ['cave', 28.2, 11.6, 0.8]]];
 
 /* ---------- what is solid in a cave ---------- */
 function iceCaveSolid(k) { // (the walls, gate frames and way out are drawn on their own)
@@ -69,26 +69,19 @@ function iceLand(k) {
   if (R.roof) q.roof = ICE_INK.slope('roof', k, Crag.make({ key: 'iceR' + k, roofs: [R.roof], wob: 9, step: 20, zoom: 1, pal: () => ({ ...bankCol, col: Brush.mix(G0.col, G0.deep, 0.2), stone: G0.stone, rim: G0.rim, top: '' }), seed: 13 + k, grow: [{ every: 330, up: -0.4, box: 90, s: [34, 66], paint() {} }] }));
   return q;
 }
-// the packed ice you slide on: a shining track along the slope
 // where a ride goes into the mountain or comes out of it: the ragged end of the far wall
-function iceMouth(k) {
-  const R = ICE_RIDES[k], x = R.mouth, V = Cam.view(); if (!x || x < V.x - 160 || x > V.x + V.w + 160) return; const y1 = rideCurveY(k, x) + 30, y0 = y1 - 330, s = k ? -1 : 1, G0 = ICE_GROUND[k]; // s: which way the inside lies
-  blitSprite(artSprite('iceMouth' + k, 240, 400, 120, 360, c => {
-    const R2 = Brush.rng(5 + k), P = [], Q = []; for (let i = 0; i <= 12; i++) { const u = i / 12; P.push([-s * (16 + R2(0, 22) + 18 * Math.abs(u - 0.5) * 2), -340 + 370 * u]); Q.push([s * (34 + R2(0, 34) + 40 * Math.pow(Math.abs(u - 0.5) * 2, 2)), -340 + 370 * u]); }
-    const path = (A, B) => { c.beginPath(); A.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); B.slice().reverse().forEach(p => c.lineTo(p[0], p[1])); c.closePath(); }; const g = c.createLinearGradient(-s * 40, 0, s * 90, 0); g.addColorStop(0, G0.stone); g.addColorStop(0.35, G0.col); g.addColorStop(1, G0.deep); path(P, Q); c.fillStyle = g; c.fill(); c.save(); c.clip(); for (let i = 0; i < 16; i++) { const y = -330 + i * 23; c.fillStyle = Brush.a(i % 2 ? G0.rim : G0.deep, 0.16); c.beginPath(); c.moveTo(-s * 50, y); c.lineTo(s * R2(0, 60), y + R2(-14, 14)); c.lineTo(-s * 30, y + R2(14, 34)); c.fill(); } c.restore();
-    c.strokeStyle = Brush.a(G0.rim, 0.85); c.lineWidth = 3; c.lineJoin = 'round'; c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); for (let i = 1; i < 12; i += 2) { c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(P[i][0] + s * 9, P[i][1], 14, 5, s * 0.2, 0, 6.3); c.fill(); }
-  }, 1.6), x, y1);
-}
+function iceMouth(k) { const R = ICE_RIDES[k], x = R.mouth, V = Cam.view(); if (x && x > V.x - 160 && x < V.x + V.w + 160) blitSprite(ICE_INK.mouth(k), x, rideCurveY(k, x) + 30); }
+// the packed ice you slide on: a shining track along the slope (a slab of a bridge brings its own)
 function iceTrack(c, x0, x1, R) {
-  const V = Cam.view(), a = Math.max(c.x0, V.x - 20, x0), b = Math.min(c.x1, V.x + V.w + 20, x1); if (b <= a) return; const P = []; for (let x = a; x < b; x += 14) P.push([x, iceCurve(c, x)]); P.push([b, iceCurve(c, b)]);
-  const st = (dy, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + dy) : ctx.moveTo(p[0], p[1] + dy))); ctx.stroke(); }; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; st(4, 8, 'rgba(120,200,240,0.55)'); st(1.6, 4, '#c8f0ff'); st(0.2, 1.8, '#ffffff');
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; for (let x = Math.ceil(a / 46) * 46; x < b - 14; x += 46) { const h = hash(x, 3) >>> 0, l = 8 + h % 16, y = iceCurve(c, x), y2 = iceCurve(c, x + l); ctx.beginPath(); ctx.moveTo(x, y + 5); ctx.lineTo(x + l, y2 + 5); ctx.stroke(); }
+  const V = Cam.view(), a = Math.max(c.x0, V.x - 20, x0), b = Math.min(c.x1, V.x + V.w + 20, x1); if (b <= a) return; const P = []; for (let x = a; x < b; x += 14) P.push([x, iceCurve(c, x)]); P.push([b, iceCurve(c, b)]); const off = R ? x => R.slabs.some(s => x > s.x0 && x < s.x1) : () => false;
+  const st = (dy, lw, col) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); let on = false; for (const p of P) { if (off(p[0])) { on = false; continue; } on ? ctx.lineTo(p[0], p[1] + dy) : ctx.moveTo(p[0], p[1] + dy); on = true; } ctx.stroke(); }; ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; st(4, 8, 'rgba(120,200,240,0.55)'); st(1.6, 4, '#c8f0ff'); st(0.2, 1.8, '#ffffff');
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; for (let x = Math.ceil(a / 46) * 46; x < b - 14; x += 46) { if (off(x) || off(x + 24)) continue; const h = hash(x, 3) >>> 0, l = 8 + h % 16, y = iceCurve(c, x), y2 = iceCurve(c, x + l); ctx.beginPath(); ctx.moveTo(x, y + 5); ctx.lineTo(x + l, y2 + 5); ctx.stroke(); }
 }
 // Pip's and Bo's own pipes of ice
 function iceRails(R) {
-  const V = Cam.view(); for (const r of R.rails) { const c = r.c; if (c.x1 < V.x - 40 || c.x0 > V.x + V.w + 40) continue; const a = Math.max(c.x0, V.x - 30), b = Math.min(c.x1, V.x + V.w + 30), col = PCOL[r.who], P = []; for (let x = a; x < b; x += 14) P.push([x, iceCurve(c, x)]); P.push([b, iceCurve(c, b)]);
-    // poles of ice down into the dark
-    for (let x = Math.ceil(a / 190) * 190; x < b; x += 190) { const y = iceCurve(c, x) + 12, g = ctx.createLinearGradient(0, y, 0, y + 330); g.addColorStop(0, Brush.a('#a9d4ff', 0.85)); g.addColorStop(1, Brush.a('#33509c', 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y); ctx.lineTo(x + 13, y + 330); ctx.lineTo(x - 13, y + 330); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x - 4, y, 2, 150); }
+  const V = Cam.view(), k0 = ICE_RIDES.findIndex(q => q.name === R.name); for (const r of R.rails) { const c = r.c; if (c.x1 < V.x - 40 || c.x0 > V.x + V.w + 40) continue; const a = Math.max(c.x0, V.x - 30), b = Math.min(c.x1, V.x + V.w + 30), col = PCOL[r.who], P = []; for (let x = a; x < b; x += 14) P.push([x, iceCurve(c, x)]); P.push([b, iceCurve(c, b)]);
+    // they stand on pillars of ice in the water below
+    const wy = R.waterY((c.x0 + c.x1) / 2); ctx.save(); ctx.beginPath(); ctx.rect(V.x - 40, V.y - 40, V.w + 80, wy + 4 - V.y + 40); ctx.clip(); for (let x = Math.ceil(a / 190) * 190; x < b; x += 190) blitSprite(ICE_INK.pole(k0), x, iceCurve(c, x) + 12); ctx.restore(); for (let x = Math.ceil(a / 190) * 190; x < b; x += 190) blitSprite(ICE_INK.ring(), x, wy + 3);
     const st = (dy, lw, k) => { ctx.strokeStyle = k; ctx.lineWidth = lw; ctx.beginPath(); P.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1] + dy) : ctx.moveTo(p[0], p[1] + dy))); ctx.stroke(); }; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; st(11, 26, 'rgba(20,28,80,0.5)'); st(9, 21, Brush.dark(col, 0.5)); st(8, 16, Brush.mix(col, '#dff2ff', 0.24)); st(12, 7, Brush.a(Brush.dark(col, 0.3), 0.8)); st(4, 5, Brush.mix(col, '#ffffff', 0.62)); st(0.6, 2.4, '#ffffff');
     for (let x = Math.ceil(a / 120) * 120; x < b; x += 120) { const y = iceCurve(c, x), s = (iceCurve(c, x + 4) - y) / 4; ctx.save(); ctx.translate(x, y + 9); ctx.rotate(Math.atan(s)); ctx.fillStyle = Brush.mix(col, '#ffffff', 0.35); rr(-4, -10, 8, 21, 3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(-2.6, -9, 1.6, 17); ctx.restore(); }
   }
@@ -98,15 +91,17 @@ const iceHides = D => [D.x * T + (D.x > 6 ? 1 : -400), (D.x + D.w) * T - 1]; // 
 function iceOutsideCaves(fn) { // draw fn only where no cave picture is
   const V = Cam.view(); if (ICE_ROOMS.some(D => { const [a, b] = iceHides(D); return a < V.x - 9 && b > V.x + V.w + 9; })) return; ctx.save(); ctx.beginPath(); ctx.rect(V.x - 9, V.y - 9, V.w + 18, V.h + 18); for (const D of ICE_ROOMS) { const [a, b] = iceHides(D); if (b < V.x || a > V.x + V.w) continue; ctx.rect(a, V.y - 9, b - a, V.h + 18); } ctx.clip('evenodd'); fn(); ctx.restore();
 }
-function iceWaterDraw(x, y, w, h, col = ['#5fc4dc', '#1f6c9c', '#0b2f66']) { // still, dark water with a lit line
-  const t = G.clock, g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.a(col[0], 0.95)); g.addColorStop(0.25, Brush.a(col[1], 0.95)); g.addColorStop(1, col[2]); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y + h); for (let i = 0; i <= w; i += 10) ctx.lineTo(x + Math.min(i, w), y + Math.sin(i * 0.06 + t * 2) * 1.4 + Math.sin(i * 0.021 - t * 1.3) * 1.6); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.fill(); ctx.strokeStyle = 'rgba(235,255,255,0.85)'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let i = 0; i <= w; i += 10) ctx.lineTo(x + Math.min(i, w), y + Math.sin(i * 0.06 + t * 2) * 1.4 + Math.sin(i * 0.021 - t * 1.3) * 1.6); ctx.stroke(); for (let i = 0; i < w / 60; i++) { ctx.fillStyle = 'rgba(200,245,255,' + (0.14 + 0.12 * Math.sin(t * 1.4 + i)).toFixed(2) + ')'; ctx.fillRect(x + ((i * 67 + t * 6) % Math.max(1, w - 30)), y + 9 + (i * 13) % 26, 26, 2); }
+function iceWaterDraw(x, y, w, h, col = ['#5f9fa8', '#2c6480', '#143150']) { // still, dark water with a lit line
+  const c = Quill.raw(ctx), V = Cam.view(), t = G.clock, a = Math.max(x, V.x - 12), b = Math.min(x + w, V.x + V.w + 12), e = Math.min(y + h, V.y + V.h + 12), P = [], f = X => y + Math.sin(X * 0.06 + t * 2) * 1.4 + Math.sin(X * 0.021 - t * 1.3) * 1.6; if (a >= b || y > e) return; for (let X = Math.floor(a / 10) * 10; X <= b + 10; X += 10) P.push([clamp(X, a, b), f(clamp(X, a, b))]);
+  const path = d => { P.forEach((p, i) => (i ? c.lineTo(p[0], p[1] + d) : c.moveTo(p[0], p[1] + d))); }, sp = ICE_INK.water(col), W2 = 480, o = (t * 4) % W2; c.save(); c.beginPath(); path(0); c.lineTo(b, e); c.lineTo(a, e); c.closePath(); c.fillStyle = Quill.tone(col[2]); c.fill(); c.clip(); for (let X = Math.floor((a - o) / W2) * W2 + o; X < b; X += W2) blitSprite(sp, X, y); c.restore();
+  c.lineJoin = 'round'; c.strokeStyle = 'rgba(18,34,52,0.85)'; c.lineWidth = 1.8; c.beginPath(); path(0); c.stroke(); c.strokeStyle = 'rgba(240,246,236,0.8)'; c.lineWidth = 1.5; c.beginPath(); path(2.4); c.stroke();
 }
 
 /* ---------- moving parts of a cave ---------- */
 function iceGateDraw(L, ch) { // a grille of icicles in its colour, pulled up out of the way
   const sw = L.sw[ch], V = Cam.view(), t0 = sw.tiles[0], x = t0.x * T, ys = sw.tiles.map(t => t.y), y0 = Math.min(...ys) * T, y1 = (Math.max(...ys) + 1) * T; if (x < V.x - 40 || x > V.x + V.w) return; const col = ICE_GATE[ch], k = sw.anim * sw.anim * (3 - 2 * sw.anim), lift = (y1 - y0 - 9) * k;
-  ctx.save(); ctx.beginPath(); ctx.rect(x - 8, y0, T + 16, y1 - y0 + 2); ctx.clip(); ctx.translate(0, -lift);
-  for (const dx of [5, 15, 25]) { const g = ctx.createLinearGradient(x + dx - 4.5, 0, x + dx + 4.5, 0); g.addColorStop(0, Brush.mix(col, '#2c4a8c', 0.3)); g.addColorStop(0.35, '#ffffff'); g.addColorStop(1, Brush.mix(col, '#5f8fd0', 0.35)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + dx - 4.6, y0 - 2); ctx.lineTo(x + dx + 4.6, y0 - 2); ctx.lineTo(x + dx + 3.6, y1 - 13); ctx.lineTo(x + dx, y1 - 1); ctx.lineTo(x + dx - 3.6, y1 - 13); ctx.fill(); }
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 8, y0 - 6, T + 16, y1 - y0 + 8); ctx.clip(); ctx.translate(0, -lift);
+  for (const dx of [5, 15, 25]) { const g = ctx.createLinearGradient(x + dx - 4.5, 0, x + dx + 4.5, 0); g.addColorStop(0, Brush.mix(col, '#2c4a8c', 0.3)); g.addColorStop(0.35, '#ffffff'); g.addColorStop(1, Brush.mix(col, '#5f8fd0', 0.35)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + dx - 4.6, y0 - 8); ctx.lineTo(x + dx + 4.6, y0 - 8); ctx.lineTo(x + dx + 3.6, y1 - 13); ctx.lineTo(x + dx, y1 - 1); ctx.lineTo(x + dx - 3.6, y1 - 13); ctx.fill(); }
   for (let y = y0 + 14; y < y1 - 16; y += 28) { ctx.fillStyle = Brush.dark(col, 0.24); rr(x - 1, y, T + 2, 8, 3); ctx.fill(); ctx.fillStyle = col; rr(x - 1, y, T + 2, 5.4, 2.6); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x + 2, y + 1, T - 6, 1.4); } ctx.restore();
   if (!sw.on) Lumen.lamp(x + 15, (y0 + y1) / 2, 80, col, 0.2);
 }
@@ -131,7 +126,7 @@ function iceShelfDraw(x, y, l, r) { // clear ice you can hop up through
 }
 function iceThinDraw(st, k) {
   const D = ICE_ROOMS[k]; if (!D.thin.length) return; const now = st.mode === 'room' && st.k === k ? st.thin : null; let run = [];
-  const flush = () => { if (!run.length) return; const a = run[0][0] * T, y = run[0][1] * T; let x1 = run[run.length - 1][0] + 1; const m = D.map[run[0][1] - D.y + 1]; let c0 = run[0][0] - D.x, c1 = c0; while (m[c0 - 1] === 'w') c0--; while (m[c1 + 1] === 'w') c1++; iceWaterDraw((D.x + c0) * T - 5, y + 8, (c1 - c0 + 1) * T + 10, 86, ['#6fe0dc', '#1f7c9c', '#0a3a5c']); run = []; x1 = 0; return a; };
+  const flush = () => { if (!run.length) return; const a = run[0][0] * T, y = run[0][1] * T; let x1 = run[run.length - 1][0] + 1; const m = D.map[run[0][1] - D.y + 1]; let c0 = run[0][0] - D.x, c1 = c0; while (m[c0 - 1] === 'w') c0--; while (m[c1 + 1] === 'w') c1++; iceWaterDraw((D.x + c0) * T - 5, y + 8, (c1 - c0 + 1) * T + 10, 86, ['#6fb0ac', '#2c6c80', '#123c54']); run = []; x1 = 0; return a; };
   D.thin.forEach((q, i) => { if (run.length && (q[0] !== run[run.length - 1][0] + 1)) flush(); run.push(q); if (i === D.thin.length - 1) flush(); });
   D.thin.forEach(([tx, ty], i) => {
     const q = now && now[i], x = tx * T, y = ty * T, br = q && q.broken > 0, gr = br ? clamp(1 - q.broken / ISLIDE.freeze, 0, 1) : 1;
