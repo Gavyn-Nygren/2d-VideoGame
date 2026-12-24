@@ -34,7 +34,7 @@ Object.assign(MODES.hurdles, {
   say(r, str, size, col, rank = 1) { const st = G.mst; if (r.said && st.T - r.said[0] < 0.75 && rank <= r.said[1]) return; r.said = [st.T, rank]; FX.word(str, r.x + DSH.shear[r.id], Math.min(r.y, DSH.G) + DSH.lane[r.id] - (r.id ? 70 : 102), col || '#fff4d8', size); },   // (one word at a time for each of the two, Pip's higher up)
 
   // ---------- behind everything
-  backdrop() { const st = G.mst, t = reduceMotion ? 0 : G.clock; if (!st.r) return true; if (st.look !== st.id && !Quill.scouting) { st.look = st.id; Lumen.look(HD_LOOKS[st.id]); } this.scene(st, st.id, t); return true; },
+  backdrop() { const st = G.mst, t = reduceMotion ? 0 : G.clock; if (!st.r) return true; if (st.look !== st.id && !Quill.scouting) { st.look = st.id; Lumen.look(HD_LOOKS[st.id]); } if (G.mode !== 'play' && !st.T && !Quill.scouting) this.cam(st, Infinity); this.scene(st, st.id, t); return true; },
   scene(st, id, t) {
     const cy = DSH.G - 130, m = id === 'train' ? -(reduceMotion ? 0 : st.T) * 560 : 0, S = (key, o, paint) => GAMES.strip('hd' + key, Object.assign({ cy, w: 1500, h: 460, seed: 5 }, o, { x: (o.x || 0) + m * o.par }), paint), tree = (c, x, y, s, leaf, seed, kind) => Brush.tree(c, x, y, s, { leaf }, seed, kind);
     if (id === 'stadium') { // the sun goes down behind the town

@@ -17,7 +17,7 @@ const JV = {
 (() => {
   const LV = LEVELS.find(l => l.name === 'Javelin Throw');
   Object.assign(LV, {
-    big: true, drawn: true, cam: { zoom: 1.2, min: 0.5, leash: false }, map: GAMES.field(400, 60), noTiles: true, recordName: 'Javelin Throw 2', match: { bestOf: 5, roundTime: 48 }, act: { label: 'gust' },
+    big: true, drawn: true, cam: { zoom: 1.2, min: 0.5, leash: false }, map: GAMES.field(400, 60), noTiles: true, loadScene: 'summergames', recordName: 'Javelin Throw 2', match: { bestOf: 5, roundTime: 48 }, act: { label: 'gust' },
     theme: { look: { rays: 0.2, vignette: 0.28 } },
     tip: 'Throw it, hang on, and fly your javelin further than the other one!',
     howTo: ['Diving makes speed, speed makes height.', 'Feathers are gusts: shoot ahead and blow the other back.', 'Touch down flat and fast to skip off the ground.'],

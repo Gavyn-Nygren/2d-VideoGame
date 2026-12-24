@@ -39,7 +39,7 @@ const TDM_SEA = tdmHill(43000) + 247; // where the water of the harbour stands i
 (() => {
   const LV = LEVELS.find(l => l.name === 'Tandem Velodrome'); for (const k of ['rooms', 'jobSwap', 'jobOf', 'ownHUD', 'legend', 'roomWord']) delete LV[k];
   Object.assign(LV, {
-    big: true, cam: { zoom: 0.95, min: 0.4, leash: false }, map: GAMES.field(40, 24), noTiles: true, recordName: 'Tandem Velodrome 2', act: { label: 'fizz', labels: ['hop', 'fizz'] }, drawn: true,
+    big: true, cam: { zoom: 0.95, min: 0.4, leash: false }, map: GAMES.field(40, 24), noTiles: true, loadScene: 'summergames', recordName: 'Tandem Velodrome 2', act: { label: 'fizz', labels: ['hop', 'fizz'] }, drawn: true,
     theme: { look: { day: 0.96, dayCol: '#f6e4c8', bloom: 0.26, vignette: 0.2, soft: 0 } },
     tip: 'One bike, two seats. Out of the velodrome, through the town and back: catch all five!', howTo: ['Stars, a steady beat and riding close behind a rival fill the bottles.'],
     jobs: {

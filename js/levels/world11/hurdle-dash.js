@@ -19,7 +19,7 @@ const DSH = { G: 700, run: 400, gr: 2100, jump: 650, lane: [-36, 8], shear: [-7,
 (() => {
   const LV = LEVELS.find(l => l.name === 'Hurdle Dash');
   Object.assign(LV, {
-    big: true, cam: { zoom: 1.1, min: 0.5, leash: false }, map: GAMES.field(500, 34), noTiles: true, recordName: 'Hurdle Dash 2', match: { bestOf: 5, roundTime: 60 }, act: { label: 'dash' }, stomp: false,
+    big: true, cam: { zoom: 1.1, min: 0.5, leash: false }, map: GAMES.field(500, 34), noTiles: true, loadScene: 'summergames', recordName: 'Hurdle Dash 2', match: { bestOf: 5, roundTime: 60 }, act: { label: 'dash' }, stomp: false,
     drawn: true, theme: { look: { rays: 0.2, bloom: 0.3, vignette: 0.24, soft: 0 } },
     tip: 'Five races: a stadium, a street, the rooftops, a train and the grand final. First over the line!',
     howTo: ['Jump off the gold strip: a push and a bolt.', 'A bolt is a dash: it smashes hurdles and shoves the other.'],
