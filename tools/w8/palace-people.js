@@ -10,7 +10,8 @@
 // Usage: node tools/w8/palace-people.js <levels> [--kinds=good,slow,wait,wander,lost,rush] [--seats=0,1] [--seeds=1] [--skills=easy,normal,hard]
 //        [--max=600] [--shots=dir [--every=12]] (a picture every so many seconds) [--jobs=3] [--trace='st => ...' [--tick=1]]
 // A run counts as bug free when it comes to its end without an error, nobody is ever stuck, and no number goes wrong. Reported:
-//   stall   the longest time without any step forward (the person's own rests left out), and where that was
+//   stall   the longest time without any step forward (the person's own rests left out, and the time a lost
+//           one walks back and needs to be there again), and where that was
 //   let go  how often the computer let go of its brake while the person still stood on a part that it held (8-3)
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
@@ -34,8 +35,8 @@ const STALL = { '8-1': 30, '8-2': 40, '8-3': 30, '8-4': 60 };
           // the three sevens: the press comes up to 1.4 times the lag late, so on a fast reel it often stops the picture after it
           const jk = G.mst.jack; if (jk && jk.state === 'spin') { if (!jk.reels[me * 2].on) { if (out.act && M.late === undefined) M.late = K.lag * R() * 1.4; o = { act: M.late <= 0 }; if (M.late !== undefined && (M.late -= dt) < -0.2) M.late = undefined; } else M.late = undefined; }
         }
-        M.next -= dt; if (M.next <= 0 && M.rest <= 0) { M.rest = K.rest[0] + R() * (K.rest[1] - K.rest[0]); M.next = M.rest + K.every * (0.6 + R() * 0.8); } if (M.rest > 0) { M.rest -= dt; L.rest = 1; o = {}; } else L.rest = 0;
-        M.oddNext -= dt; if (M.oddNext <= 0) { M.odd = K.far ? 2 + R() * 3 : 0.4 + R() * 1.1; M.oddNext = M.odd + K.odd * (0.6 + R()); M.dir = R() < (K.far ? 0.8 : 0.5) ? -1 : 1; } if (M.odd > 0) { M.odd -= dt; o = { left: M.dir < 0, right: M.dir > 0, jump: R() < 0.02 || o.jump === true, act: o.act === true && R() < 0.98 }; } else if (K.odd && R() < 0.3 * dt) o = Object.assign({}, o, { jump: true }); else if (K.odd && R() < 0.2 * dt) o = Object.assign({}, o, { act: 'tap' });
+        M.next -= dt; if (M.next <= 0 && M.rest <= 0) { M.rest = K.rest[0] + R() * (K.rest[1] - K.rest[0]); M.next = M.rest + K.every * (0.6 + R() * 0.8); } if (M.back > 0) M.back -= dt; if (M.rest > 0) { M.rest -= dt; L.rest = 1; o = {}; } else L.rest = M.back > 0 ? 1 : 0;
+        M.oddNext -= dt; if (M.oddNext <= 0) { M.odd = K.far ? 2 + R() * 3 : 0.4 + R() * 1.1; M.oddNext = M.odd + K.odd * (0.6 + R()); if (K.far) M.back = M.odd * 2; M.dir = R() < (K.far ? 0.8 : 0.5) ? -1 : 1; } if (M.odd > 0) { M.odd -= dt; o = { left: M.dir < 0, right: M.dir > 0, jump: R() < 0.02 || o.jump === true, act: o.act === true && R() < 0.98 }; } else if (K.odd && R() < 0.3 * dt) o = Object.assign({}, o, { jump: true }); else if (K.odd && R() < 0.2 * dt) o = Object.assign({}, o, { act: 'tap' });
         if (K.rush && code === '8-3') { M.nbNext -= dt; if (M.nbNext <= 0) { M.noBrake = R() < 0.5; M.nbNext = 1 + R() * 2; } const st = G.mst; if (M.noBrake && !st.ride && st.jack.state !== 'spin') o = Object.assign({}, o, { act: false }); }
         if (o.jump === true && p.prevJump && p.grounded) { if ((M.stand = (M.stand || 0) + dt) > 0.12) { o = Object.assign({}, o, { jump: false }); M.stand = 0; } } else M.stand = 0; // (still on the ground: lets go and presses again)
         cpuApply(p, o);

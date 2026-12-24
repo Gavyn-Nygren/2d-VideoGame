@@ -232,11 +232,11 @@ MODES.slots = {
   },
   onKill(p) {
     const st = G.mst; if (st.ride && !st.ride.over) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tray.x + 40 + p.id * 60, y: st.tray.y - 60 }; p.trayBack = 1; return; }
-    // every fall makes the parts around it run a little slower; two falls far behind a partner who stands on firm ground, or three
-    // just behind, and one comes back next to them
+    // every fall makes the parts around it run a little slower; one fall a whole part behind the partner, two far behind or three
+    // just behind, and one comes back where the partner last stood on firm ground
     for (const m of st.parts) if (!m.ride && Math.abs((m.x || (m.x0 + m.x1) / 2) - p.x) < 340) m.ease = Math.max(0.55, (m.ease || 1) - 0.09);
     const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]), far = q ? q.x - p.x : 0;
-    if (!st.flood && o.alive && far > 90) { if ((n[p.id] += far > 700 ? 1.5 : 1) >= 3) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
+    if (!st.flood && far > 90) { if ((n[p.id] += far > 1100 ? 3 : far > 700 ? 1.5 : 1) >= 3) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
     if (!st.flood) return; const s = [[202, 17], [215, 17], [229, 17], [248, 15]].filter(q => q[0] * T <= Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x + 30 : 0)).pop() || [202, 17]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; st.flood.x = Math.min(st.flood.x, s[0] * T - 330);
   },
 
