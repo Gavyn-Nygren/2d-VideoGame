@@ -110,7 +110,7 @@ Object.assign(P26, {
   },
   // the bakery van, 280 long and 190 high, its nose to the right; the baker stands in the hatch at (74, -128)
   van(c) {
-    const R = RING, INK = R.INK; QB.shadow(c, 0, 1, 290, 0.4);
+    const R = RING, INK = R.INK; QB.shadow(c, 0, 1, 148, 0.4);
     for (const x of [-92, 88]) Quill.fill(c, R.ell(x, -22, 31), '#1f1618'); Quill.form(c, R.box(-140, -30, 280, 10), '#4d3a34', { w: 1.4 });
     // the box of the van: planks, painted cream and rose, a gold line
     Quill.form(c, Quill.path(g => { g.moveTo(-138, -22); g.lineTo(-138, -142); g.quadraticCurveTo(-138, -152, -128, -152); g.lineTo(40, -152); g.quadraticCurveTo(48, -152, 48, -144); g.lineTo(48, -22); g.lineTo(-62, -22); g.arc(-92, -22, 31, 0, 3.1416, true); g.closePath(); }), '#c9857a', { w: 2, ang: 1.57, seed: 4, mark: () => { for (let i = 1; i < 10; i++) Quill.line(c, [-138 + i * 18.6, -150, -138.6 + i * 18.6, -22], 1.1, 'rgba(70,32,32,0.6)', {}); Quill.dabs(c, [-138, -56, 186, 34], ['#7a4a3c', '#93584c'], 30, { size: [10, 30], ang: 0, a: 0.35 }); } });

@@ -11,6 +11,8 @@ TERRAINS.w26street = { body: 'rock', col: '#857b80', col2: '#675e69', deep: '#2b
 TERRAINS.w26lane = { body: 'earth', col: '#7a604e', col2: '#5e4a43', deep: '#241e2c', stone: '#9b8e85', top: 'dust', grass: '#b89b7e', grass2: '#8c7058', flowers: [], under: 'roots' };
 
 Object.assign(RING, {
+  // a balloon somebody let go, i = 0..4
+  stray(i) { return RING.sp('stray' + i, 24, 48, 12, 14, c => { Quill.line(c, [0, 8, 2, 18, -1, 30], 0.9, 'rgba(60,42,40,0.8)', { smooth: true }); Quill.form(c, RING.loop([0, 9, -6, 4, -7.6, -3, -4, -9, 0, -10.4, 4, -9, 7.6, -3, 6, 4]), ['#b04038', '#d29a3e', '#4f7f94', '#c07c80', '#71894c'][i], { w: 1, shade: 0.35 }); Quill.fill(c, RING.ell(3, -5.6, 1.6, 1), '#fff6e2'); }); },
   // the new sky comes in from the side where the old sun stands; the old land goes down behind the ground while the new one rises
   turn(A, B, u, o = {}) {
     const e = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, deep = o.deep || 300, a = Backdrop.get(A), b = Backdrop.get(B), t = reduceMotion ? 0 : G.clock, none = Quill.none, m = ctx.getTransform(), left = !!o.left;
@@ -110,7 +112,7 @@ Object.assign(P26, {
   },
   // a fair stall, 200 wide and about 200 high. kind: popcorn, balloons, floss, ducks, pies
   stall(c, kind, seed = 1) {
-    const K = RING, INK = K.INK, A = { popcorn: ['#a23a31', '#ead9b4'], balloons: ['#3f6a86', '#ead9b4'], floss: ['#b0707c', '#ead9b4'], ducks: ['#3f6f6a', '#e2cb92'], pies: ['#a8683a', '#ead9b4'] }[kind]; QB.shadow(c, 0, 0, 216, 0.36);
+    const K = RING, INK = K.INK, A = { popcorn: ['#a23a31', '#ead9b4'], balloons: ['#3f6a86', '#ead9b4'], floss: ['#b0707c', '#ead9b4'], ducks: ['#3f6f6a', '#e2cb92'], pies: ['#a8683a', '#ead9b4'] }[kind]; QB.shadow(c, 0, 0, 108, 0.36);
     // inside: the back wall, two shelves, whoever sells
     QB.boards(c, -86, -154, 172, 108, '#6b4838', seed + 5, { up: true, row: 14, nails: 0 }); { const g = c.createLinearGradient(0, -150, 0, -46); g.addColorStop(0, 'rgba(16,8,16,0.72)'); g.addColorStop(1, 'rgba(236,176,96,0.2)'); c.fillStyle = g; c.fillRect(-86, -154, 172, 108); } for (const y of [-112, -84]) QB.boards(c, -86, y, 172, 5, '#a8784a', y + 300, { row: 5, nails: 0 });
     const goods = (x, y, k) => {
@@ -135,7 +137,7 @@ Object.assign(P26, {
   ride(c, part, col = '#e6dac0') {
     const K = RING, INK = K.INK, G0 = '#c8963a';
     if (part === 'base') {
-      QB.shadow(c, 0, 6, 350, 0.36); Quill.form(c, K.loop([-160, -14, -110, -30, 0, -33, 110, -30, 160, -14, 158, -2, 110, 10, 0, 14, -110, 10, -158, -2]), '#7a2f30', { w: 1.8, ang: 0 }); const T = K.ell(0, -15, 158, 17.6); Quill.form(c, T, '#a67c52', { w: 1.3, ang: 0, mark: () => Quill.lines(c, [-9, -5, -1, 3, 7].map(d => [-156, -15 + d, 156, -15 + d]), 1, 'rgba(50,30,24,0.5)', {}) }); for (let i = 0; i < 21; i++) { const a = i / 20 * 3.1416, x = -Math.cos(a) * 156, y = -4 + Math.sin(a) * 14; if (i % 2) K.knob(c, x, y, 2.6); else Quill.form(c, K.ell(x, y, 4.4 * Math.max(0.4, Math.sin(a)), 3.8), '#3f6f6a', { w: 0.9, shade: 0.2 }); }
+      QB.shadow(c, 0, 6, 176, 0.36); Quill.form(c, K.loop([-160, -14, -110, -30, 0, -33, 110, -30, 160, -14, 158, -2, 110, 10, 0, 14, -110, 10, -158, -2]), '#7a2f30', { w: 1.8, ang: 0 }); const T = K.ell(0, -15, 158, 17.6); Quill.form(c, T, '#a67c52', { w: 1.3, ang: 0, mark: () => Quill.lines(c, [-9, -5, -1, 3, 7].map(d => [-156, -15 + d, 156, -15 + d]), 1, 'rgba(50,30,24,0.5)', {}) }); for (let i = 0; i < 21; i++) { const a = i / 20 * 3.1416, x = -Math.cos(a) * 156, y = -4 + Math.sin(a) * 14; if (i % 2) K.knob(c, x, y, 2.6); else Quill.form(c, K.ell(x, y, 4.4 * Math.max(0.4, Math.sin(a)), 3.8), '#3f6f6a', { w: 0.9, shade: 0.2 }); }
       Quill.form(c, K.box(-30, -170, 60, 156, 2), '#8a5a2c', { w: 1.6, ang: 1.57 }); for (let i = 0; i < 3; i++) { const x = -20 + i * 20, P = K.loop([x - 7, -58, x - 7, -128, x, -138, x + 7, -128, x + 7, -58]); Quill.form(c, P, '#9fb4b2', { w: 1.2, shade: 0.25, ang: 1.57 }); Quill.line(c, [x + 1, -122, x - 3, -80], 2, 'rgba(250,250,236,0.6)', {}); K.knob(c, x, -144, 2.6); } K.braid(c, -31, -154, 62, 5, G0); K.braid(c, -31, -48, 62, 5, G0); Quill.form(c, K.box(-34, -40, 68, 24, 2), '#3f6f6a', { w: 1.3 }); for (const x of [-18, 0, 18]) this.star(c, x, -28, 6, '#d9ae58'); return;
     }
     if (part === 'top') {
@@ -154,7 +156,7 @@ Object.assign(P26, {
   },
   // the high striker: 280 high
   striker(c) {
-    const K = RING; QB.shadow(c, 0, 0, 100, 0.36); QB.boards(c, -24, -268, 48, 262, '#963630', 4, { up: true, row: 24, nails: 0 }); Quill.ink(c, K.box(-24, -268, 48, 262), 1.7, K.INK, { seed: 2 }); Quill.form(c, K.box(-9, -258, 18, 238), '#ead9b4', { w: 1.1, ang: 1.57 }); Quill.lines(c, Array.from({ length: 22 }, (_, i) => [-9, -30 - i * 10.4, i % 5 ? -4 : 0, -30 - i * 10.4]), 1, K.INK, {}); Quill.line(c, [0, -256, 0, -22], 2.4, 'rgba(60,40,36,0.8)', { a: 0, b: 0 });
+    const K = RING; QB.shadow(c, 0, 0, 50, 0.36); QB.boards(c, -24, -268, 48, 262, '#963630', 4, { up: true, row: 24, nails: 0 }); Quill.ink(c, K.box(-24, -268, 48, 262), 1.7, K.INK, { seed: 2 }); Quill.form(c, K.box(-9, -258, 18, 238), '#ead9b4', { w: 1.1, ang: 1.57 }); Quill.lines(c, Array.from({ length: 22 }, (_, i) => [-9, -30 - i * 10.4, i % 5 ? -4 : 0, -30 - i * 10.4]), 1, K.INK, {}); Quill.line(c, [0, -256, 0, -22], 2.4, 'rgba(60,40,36,0.8)', { a: 0, b: 0 });
     for (let i = 0; i < 9; i++) for (const x of [-16.4, 16.4]) Quill.form(c, K.box(x - 4, -36 - i * 25, 8, 14, 1), ['#71894c', '#71894c', '#71894c', '#c8963a', '#c8963a', '#c8963a', '#b8653a', '#b8653a', '#7a2a2c'][i], { w: 0.8, shade: 0.3 }); for (const s of [-1, 1]) for (let i = 0; i < 13; i++) K.bulb(c, s * 25, -18 - i * 19.6, 2);
     Quill.form(c, K.loop([-21, -266, -20, -280, -11, -291, 0, -294, 11, -291, 20, -280, 21, -266]), '#c8963a', { w: 1.7, seed: 3 }); Quill.form(c, K.box(-24, -270, 48, 6, 2), '#8a5a2c', { w: 1.2 }); K.knob(c, 0, -297, 3.4); Quill.line(c, [8, -286, 14, -278], 2.6, 'rgba(255,244,210,0.8)', { smooth: true }); this.star(c, 0, -279, 8, '#8f322e'); QB.boards(c, -30, -12, 60, 12, '#7a5238', 6, { row: 12 }); Quill.form(c, K.ell(0, -13, 19, 4.6), '#4d4044', { w: 1.3 });
     // the hammer that leans on it
@@ -162,7 +164,7 @@ Object.assign(P26, {
   },
   // the tower with a slide round it: 330 high
   helter(c) {
-    const K = RING, wd = y => 62 + y / 270 * 31; QB.shadow(c, 0, 0, 184, 0.36); const P = K.poly(-62, 0, 62, 0, 31, -270, -31, -270); Quill.fill(c, P, '#ead9b4');
+    const K = RING, wd = y => 62 + y / 270 * 31; QB.shadow(c, 0, 0, 92, 0.36); const P = K.poly(-62, 0, 62, 0, 31, -270, -31, -270); Quill.fill(c, P, '#ead9b4');
     K.inside(c, P, () => { for (let i = 0; i < 11; i++) { const y0 = -i / 11 * 270, y1 = -(i + 1) / 11 * 270; if (!(i & 1)) Quill.fill(c, K.poly(-80, y0 + 6, 80, y0 - 6, 80, y1 - 6, -80, y1 + 6), '#c07a34'); } const L = []; for (let i = -5; i <= 5; i++) L.push([i * 12.4, 0, i * 6.2, -270]); Quill.lines(c, L, 1.1, 'rgba(50,30,26,0.6)', {}); Quill.dabs(c, [-62, -270, 124, 270], ['#8a5a30', '#fff2d0', '#6d4a30'], 60, { size: [14, 50], ang: -1.5, a: 0.24, seed: 3 }); const g = c.createLinearGradient(-62, 0, 62, 0); g.addColorStop(0, 'rgba(34,18,34,0.55)'); g.addColorStop(0.55, 'rgba(34,18,34,0)'); g.addColorStop(1, 'rgba(34,18,34,0.22)'); c.fillStyle = g; c.fillRect(-62, -270, 124, 270); }); Quill.shade(c, P, K.INK, { a: 0.4 }); Quill.ink(c, P, 1.8, K.INK, { seed: 4 });
     for (const y of [-92, -154, -216]) { QB.pane(c, 10, y - 18, 11, 17, '#f0bf62', '#5c3f30', 3, true); }
     { const D = K.loop([-15, 0, -15, -24, 0, -34, 15, -24, 15, 0]); Quill.form(c, D, '#231820', { w: 1.6 }); }
@@ -176,7 +178,7 @@ Object.assign(P26, {
 
   /* ---------- the country ---------- */
   hay(c, x, y, r) {
-    const K = RING; QB.shadow(c, x, y, r * 1.1, 0.36); const P = Quill.shaggy(K.ell(x, y - r, r, r), r * 0.16, r * 0.05, (x + r * 3) | 0, 0.6); Quill.form(c, P, '#c9a357', { w: clamp(r * 0.05, 0.8, 1.8), ang: (X, Y) => Math.atan2(Y - y + r, X - x) + 1.57, size: [r * 0.2, r * 0.6], mark: (b, ink) => { const L = [], S = []; for (let i = 0; i < 64; i++) { const a = i * 0.32, q = r * 0.94 * (1 - i / 68); S.push(x + Math.cos(a) * q, y - r + Math.sin(a) * q); } Quill.line(c, S, clamp(r * 0.04, 0.6, 1.4), rgbaOf(ink, 0.7), { smooth: true }); const R = Brush.rng(r | 0); for (let i = 0; i < 50; i++) { const a = R(0, 6.28), q = Math.sqrt(R()) * r, l = R(0.1, 0.24); L.push([x + Math.cos(a) * q, y - r + Math.sin(a) * q, x + Math.cos(a + l) * q, y - r + Math.sin(a + l) * q]); } Quill.lines(c, L, clamp(r * 0.035, 0.5, 1.2), i => (i & 1 ? '#efd28a' : '#7a5628'), {}); } });
+    const K = RING; QB.shadow(c, x, y, r * 1.1, 0.36); const P = Quill.shaggy(K.ell(x, y - r, r, r), r * 0.16, r * 0.05, (x + r * 3) | 0, 0.6); Quill.form(c, P, '#c9a357', { w: clamp(r * 0.05, 0.8, 1.8), ang: (X, Y) => Math.atan2(Y - y + r, X - x) + 1.57, size: [r * 0.2, r * 0.6], mark: (b, ink) => { const L = [], S = []; for (let i = 0; i < 64; i++) { const a = i * 0.32, q = r * 0.94 * (1 - i / 68); S.push(x + Math.cos(a) * q, y - r + Math.sin(a) * q); } Quill.line(c, S, clamp(r * 0.04, 0.6, 1.4), rgbaOf(ink, 0.7), { smooth: true }); const R = Brush.rng(r | 0); for (let i = 0; i < 50; i++) { const a = R(0, 6.28), q = Math.sqrt(R()) * r, l = R(0.1, 0.24); L.push([x + Math.cos(a) * q, y - r + Math.sin(a) * q, x + Math.cos(a + l) * q, y - r + Math.sin(a + l) * q]); } RING.lines(c, L, clamp(r * 0.035, 0.5, 1.2), i => (i & 1 ? '#efd28a' : '#7a5628'), {}); } });
   },
 });
 Quill.pens(P26, ['win', 'tiles', 'house', 'rail', 'awning', 'post', 'tent', 'stall', 'ride', 'striker', 'helter', 'hay']);
@@ -228,7 +230,7 @@ Backdrop.scene('w26fair', {
       const f = X => 296 - 66 * Math.max(0, Math.sin(X / 58)) - 20 * Math.sin(X / 31 + 1), u = (t * 95) % 700; for (let i = 0; i < 5; i++) { const X = u - i * 16; if (X < 4 || X > 514) continue; const q2 = at(1920 * 0.52 + X, f(X) - 5); if (!q2.on) continue; ctx.save(); ctx.translate(q2.x, q2.y); ctx.rotate(Math.atan2(f(X + 4) - f(X - 4), 8)); ctx.scale(q2.s, q2.s); blitSprite(RING.sp('train' + (i ? i % 2 : 'l'), 24, 22, 12, 15, c => { for (const d of [-3, 3]) RING.bust(c, d, -6, 4.4, RING.KINDS[(i * 3 + d + 9) % 10], { up: d > 0 }); Quill.form(c, RING.loop([-8, -4, 8, -4, 8, 3, -8, 3]), i ? '#3f6f6a' : '#c8963a', { w: 1 }); for (const d of [-4.6, 4.6]) Quill.fill(c, RING.ell(d, 4, 1.8), RING.INK); }, 1.3), 0, 0); ctx.restore(); }
     }
     if (k === 2) for (let i = 0; i < 5; i++) { // a balloon somebody let go
-      const u = (t * 0.03 + i * 0.2) % 1, q = at((i * 363 + Math.sin(t * 0.6 + i) * 16) % 1728, 400 - u * 460); if (!q.on) continue; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.sin(t * 1.2 + i) * 0.12); blitSprite(RING.sp('stray' + i, 24, 48, 12, 14, c => { Quill.line(c, [0, 8, 2, 18, -1, 30], 0.9, 'rgba(60,42,40,0.8)', { smooth: true }); Quill.form(c, RING.loop([0, 9, -6, 4, -7.6, -3, -4, -9, 0, -10.4, 4, -9, 7.6, -3, 6, 4]), ['#b04038', '#d29a3e', '#4f7f94', '#c07c80', '#71894c'][i], { w: 1, shade: 0.35 }); Quill.fill(c, RING.ell(3, -5.6, 1.6, 1), '#fff6e2'); }), 0, 0); ctx.restore(); }
+      const u = (t * 0.03 + i * 0.2) % 1, q = at((i * 363 + Math.sin(t * 0.6 + i) * 16) % 1728, 400 - u * 460); if (!q.on) continue; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(Math.sin(t * 1.2 + i) * 0.12); blitSprite(RING.stray(i), 0, 0); ctx.restore(); }
   },
 });
 

@@ -8,6 +8,7 @@
      RING.ell / poly / loop / box / inside shapes and "paint inside this shape"
      RING.tube(c, q, w0, w1, col, o)       a limb or a trunk along points; RING.rope(c, q, w, col) a twisted rope
      RING.live(c, q, w0, w1, col, o)       the same limb, cheap enough for every frame
+     RING.lines(c, list, w, col(i), o)     Quill.lines with a colour for every line (Quill.lines itself takes one colour)
      RING.bust(c, x, y, s, kind, o)        somebody in the audience from the belt up, the head s big round (x, y)
      RING.at(air, fn)                      a backdrop's painter with this much air in front of it
      RING.mist, RING.cloth, RING.tassels, RING.lettered, RING.wheel   see there
@@ -32,6 +33,9 @@ const RING = {
   at(air, fn) { return (c, w, h, R, p) => { const a = Quill.air, u = Quill.pure; Quill.air = air; Quill.pure = true; try { fn(c, w, h, R, p); } finally { Quill.air = a; Quill.pure = u; } }; },
   // a tone over what is painted so far, from y0 (none) to y1 (a)
   mist(c, w, y0, y1, col, a, a0 = 0, from = -600) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgbaOf(col, a0)); g.addColorStop(1, rgbaOf(col, a)); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(0, from, w, H - from); c.globalCompositeOperation = 'source-over'; },
+
+  // strokes that each have a colour of their own, col(i): laid colour by colour
+  lines(c, list, w, col, o) { const M = new Map(); list.forEach((q, i) => { const k = col(i); if (!M.has(k)) M.set(k, [[], []]); M.get(k)[0].push(q); M.get(k)[1].push(i); }); for (const [k, [L, I]] of M) Quill.lines(c, L, typeof w === 'function' ? i => w(I[i]) : w, k, o); },
 
   // ---------- limbs and ropes
   // the outline of a limb along a curve: w0 thick where it starts, w1 where it ends
