@@ -6,7 +6,8 @@
      - Getting up: cpuNav walks and hops up the steps, and rides the steam vents in the Steam Vents round. In Twin Peaks
        it goes where the sun goes; it steps off the old geyser before it blows, and out of the ring of a falling lava
        bomb (easy often misses both).
-     - On top alone: it stands a little toward your side of the summit, faces you and waits for you to come up.
+     - On top alone: it stands a little toward your side of the summit, faces you and waits for you to come up. While
+       you are far away it paces, hops and boxes the air.
      - Both on top, or you on top: it walks at you and punches. Right next to you it jabs; from a little farther it winds
        up a charged punch and lets go when you are in reach (the glove lunges forward for big ones). Against a glove
        that is puffed up (charging) or golden, it either hops over it or winds up its own (wind-ups shrug jabs off).
@@ -134,6 +135,16 @@
           // guard: a little toward your side of the summit, inside the zone
           const half = (x1 - x0) / 2, side = Math.sign(ocx - hx) || 1;
           tx = clamp(hx + side * sk.guard * half, x0 + 14, x1 - 14);
+          // nobody near: a king is no statue. It paces up and down, hops, boxes the air, until you come closer
+          if (meOn && !ov.on && p.grounded && Math.hypot(ocx - pcx, ov.y - p.y) > 170 && !(info.partnerIdle > KK.idlePause)) {
+            st.show = (st.show === undefined ? 1.4 : st.show) - dt;
+            if (st.show <= 0) {
+              st.show = 0.9 + Math.random() * 1.6; const r = Math.random(); st.paceX = null;
+              if (r < 0.45) st.paceX = x0 + 14 + Math.random() * Math.max(0, x1 - x0 - 28); else if (r < 0.75) st.jumpT = 0.05 + Math.random() * 0.1;
+              else if (!st.pm && st.rel <= 0 && s.hold < 0 && s.cd <= 0) { startPunch(st, 'jab'); out.act = true; }
+            }
+            if (st.paceX) tx = clamp(st.paceX, x0 + 14, x1 - 14);
+          } else { st.show = 1.4; st.paceX = null; }
         }
       }
       let mv;

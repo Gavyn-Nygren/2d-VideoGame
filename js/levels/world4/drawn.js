@@ -11,6 +11,7 @@
    All painters take the plain context and colours as they are (Quill.pens). */
 'use strict';
 
+WORLDS[3].kits = ['backdrops/world1-drawn.js'];   // its skies and hills are drawn with World 1's kit (DrawnKit): the background painters load that, too
 const W4_TEAM = [['#cf5a34', '#eeb079', '#8c3420', '#3f1814'], ['#3f70ae', '#a9c6de', '#274a80', '#14264a']];   // [mid, light, dark, deep]
 const W4 = {
   ink: '#2a1f1a',

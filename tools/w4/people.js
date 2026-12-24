@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// World 4 with one person against the computer, the way a person meets it: the page over http, the level opened from the
+// menus (loading screen, ready card), real key presses, a whole match to the result card. The game's clock is stepped here,
+// so a match takes seconds. Kinds of people:
+//   steady   plays sensibly, sees everything 0.1 s late, rests now and then
+//   slow     0.3 s late, stops to look for 1 to 3 s, plays like the Easy computer
+//   wander   strolls off to anywhere for seconds at a time, hops for nothing
+//   rush     always straight at the opponent (4-3: at the potato), hammering the action key
+//   camper   sits in one spot, often ducked, and only acts when something comes close
+//   newbie   tries every key for the first 15 s, then plays slowly, with odd presses in between
+//   masher   presses keys at random from start to end
+//   away     steady, but leaves the keyboard for 15 to 40 s once, and pauses once
+// It fails a run on: any error or warning in the console, a player outside the map, inside a wall or gone for too long, a
+// computer that pushes against something, trembles or stands about for seconds, a phase that never ends, a match without a
+// result, a rematch that does not start afresh, and the level's own rules in RULES below.
+// Usage: node tools/w4/people.js 4-1[,4-2...] [kinds|all] [--seeds=1,2] [--skill=easy|normal|hard|mix] [--who=0|1|mix]
+//        [--draw=30]     draw every 30th frame (0: never)   [--light] with the light on
+//        [--shots=dir --every=6]   a picture every 6 seconds of play, and of the result card
+//        [--film]   with "trembles": the computer's last second, frame by frame (time:x/speed, keys, ^ in the air)
+//        [--jobs=3] [--quiet] [--again=1] (how many of the runs go on into a rematch: 1 all, 0 none)
+'use strict';
+const path = require('path'), fs = require('fs'), http = require('http'), { chromium } = require('playwright'), args = process.argv.slice(2);
+const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, flag = k => args.includes('--' + k);
+const words = args.filter(a => !a.startsWith('--')), KINDS = ['steady', 'slow', 'wander', 'rush', 'camper', 'newbie', 'masher', 'away'];
+const codes = (words[0] || '4-1,4-2,4-3,4-4').split(','), kinds = !words[1] || words[1] === 'all' ? KINDS : words[1].split(',');
+const seeds = opt('seeds', '1').split(',').map(Number), skill = opt('skill', 'mix'), who = opt('who', 'mix'), draw = +opt('draw', 30), shots = opt('shots', ''), every = +opt('every', 6), again = +opt('again', 0.5);
+const root = path.resolve(__dirname, '..', '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+
+// ---------- in the page: the clock, the person, the watchers ----------
+function inPage({ code, kind, seed, skill, who, draw, every }) {
+  const P = window.__pipbo, G = P.G, CPU = P.CPU, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), def = P.LEVELS[i], T = P.T;
+  let s0 = (seed * 7919 + code.charCodeAt(2) * 131) >>> 0 || 1; const rnd = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
+  Math.random = rnd; const between = (a, b) => a + rnd() * (b - a), one = l => l[Math.floor(rnd() * l.length)];
+  const bugs = [], log = [], bug = (what, more = '') => { const k = what.replace(/[\d.]+/g, '#'); if (bugs.filter(b => b.k === k).length < 2) bugs.push({ k, t: +G.time.toFixed(1), round: G.match ? G.match.round : 0, what, more }); };
+  P.cpuSetCfg('players', 1); P.cpuSetCfg('human', who); P.cpuSetCfg('skill', skill); P.Sfx.muted = true;
+  const me = () => G.players[who], cpu = () => G.players[1 - who], B = P.BIND[who], CODE = { left: B.left[0], right: B.right[0], jump: B.jump[0], down: B.down[0], act: B.act[0] };
+  const down = new Set(), key = (c, on) => { if (on === down.has(c)) return; if (on) down.add(c); else down.delete(c); window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true, cancelable: true })); };
+  const tap = c => { key(c, true); key(c, false); }, letGo = () => { for (const c of [...down]) key(c, false); };
+  // ----- the clock: the game's own frame(), called by us (the picture is only painted now and then)
+  let now = performance.now(), n = 0; const fps = [60, 60, 60, 30, 120, 45][seed % 6], paint = render; const real = performance.now.bind(performance); performance.now = () => now; window.requestAnimationFrame = () => 1;
+  render = dt => { if (Loading.on ? n % 4 === 0 : G.mode === 'ready' ? n % 40 === 0 : G.mode !== 'play' || (draw && n % draw === 0)) paint(dt); };
+  // (without a graphics chip the painters wait for the page all the time: give them longer than a real page would)
+  const fail = Painters.fail; Painters.fail = function (why) { if (why !== 'no answer') { fail.call(this, why); return; } this._from = now; for (const h of this.hands) h.at = now; };
+  let r0 = real(); // (the real clock runs the loading screen: the painters work in real time)
+  const tick = () => { n++; const r = real(); now += Loading.on ? r - r0 : 1000 / fps * (rnd() < 0.004 ? 5 : 1); r0 = r; frame(now); };
+
+  // ----- the person
+  const K = { steady: { sk: 0.7, lag: 0.1, rest: 0.05, r: [0.3, 1.2] }, slow: { sk: 0.35, lag: 0.3, rest: 0.16, r: [1, 3] }, wander: { sk: 0.6, lag: 0.2, rest: 0.05, r: [0.5, 2], roam: 0.3 }, rush: { sk: 1, lag: 0.12, rest: 0, r: [0, 0] },
+    camper: { sk: 0.6, lag: 0.15, rest: 0, r: [0, 0] }, newbie: { sk: 0.35, lag: 0.3, rest: 0.1, r: [0.5, 2], odd: 0.2 }, masher: { sk: 0, lag: 0, rest: 0, r: [0, 0] }, away: { sk: 0.7, lag: 0.15, rest: 0.04, r: [0.3, 1] } }[kind];
+  const own = {}, Q = [], M = { rest: 0, roam: 0, rd: 0, hold: {}, gone: 0, goneAt: between(12, 45), pauseAt: between(8, 30), spot: null, hit: 0, last: {} };
+  const brain = CPU.brains[P.cpuBrainKey(def)];
+  // keys held for a while each, in any mixture
+  const mash = (dt, some) => { const o = {}; for (const k of ['left', 'right', 'jump', 'down', 'act']) { M.hold[k] = (M.hold[k] || -between(0, 1.5)) - Math.sign(M.hold[k] || -1) * dt; if (Math.abs(M.hold[k]) < dt * 1.01) M.hold[k] = M.hold[k] > 0 ? -between(0.05, some) : between(0.05, rnd() < 0.2 ? 2.5 : 0.7); o[k] = M.hold[k] > 0; } return o; };
+  const think = dt => {
+    const p = me(), o = cpu(), info = Object.assign(cpuInfo(p), { skill: K.sk }); let w = {}; if (kind !== 'masher') { w = brain.think(own, p, o, dt, info) || {}; CPU.bubbles[who] = null; }
+    const v = {}; for (const k in CODE) v[k] = w[k] === 'tap' ? !(M.tapped && M.tapped[k]) : !!w[k]; M.tapped = v; Q.push([G.time, v]); while (Q.length > 1 && Q[1][0] <= G.time - K.lag) Q.shift(); return Object.assign({}, Q[0][1]);
+  };
+  const person = dt => {
+    const p = me(), o = cpu(), live = G.match && G.match.phase === 'live', st = G.mst;
+    if (kind === 'masher') return mash(dt, 1.2);
+    let v = think(dt); if (!live) { M.spot = null; M.roam = 0; return rnd() < 0.5 ? {} : v; }
+    if (kind === 'away') { if (M.gone > 0) { M.gone -= dt; return {}; } if (G.time > M.goneAt && !M.left) { M.left = true; M.gone = between(15, 40); log.push('left at ' + G.time.toFixed(0)); } if (G.time > M.pauseAt && !M.paused) { M.paused = true; letGo(); tap('Escape'); if (G.mode !== 'paused') bug('Escape did not pause'); const t0 = G.time; for (let k = 0; k < 150; k++) tick(); if (G.time !== t0) bug('time went on in the pause'); tap('Escape'); if (G.mode !== 'play') bug('Escape did not go on after the pause', G.mode); } }
+    if (kind === 'newbie' && G.time < 15) return mash(dt, 1.8);
+    if (M.rest > 0) { M.rest -= dt; return {}; } if (rnd() < K.rest * dt) M.rest = between(...K.r);
+    if (K.odd && rnd() < K.odd * dt) { M.odd = between(0.2, 0.9); M.oddK = one(['left', 'right', 'jump', 'down', 'act']); } if (M.odd > 0) { M.odd -= dt; return { [M.oddK]: true }; }
+    if (K.roam) { if (M.roam <= 0 && rnd() < K.roam * dt) { M.roam = between(1, 4); M.rd = rnd() < 0.5 ? -1 : 1; } if (M.roam > 0) { M.roam -= dt; if (rnd() < 0.5 * dt) M.rd = -M.rd; return { left: M.rd < 0, right: M.rd > 0, jump: rnd() < 0.7 ? M.last.jump && rnd() < 0.96 : rnd() < 0.05, act: rnd() < 0.02 }; } }
+    if (kind === 'rush') { const pot = st.pots && st.pots[0], tx = pot && Math.sign(pot.x - 720) === Math.sign(p.x - 720) ? pot.x : o.x + 10, d = tx - (p.x + 10); M.hit -= dt; if (M.hit < -0.12) M.hit = between(0.08, 0.3); return { left: d < -6, right: d > 6, jump: (Math.abs(p.vx) < 5 || o.y < p.y - 30) && (G.time % 0.6 < 0.3), act: M.hit > 0 }; }
+    if (kind === 'camper') { const near = Math.hypot(o.x - p.x, o.y - p.y) < 130 || st.pots && st.pots.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 260) || st.balls && st.balls.some(b => Math.hypot(b.x - p.x, b.y - p.y) < 200); if (near) return v; M.spot = M.spot || p.x; if (rnd() < 0.05 * dt) M.spot = p.x + between(-200, 200); const d = M.spot - p.x; return { left: d < -14, right: d > 14, down: Math.abs(d) < 14 && G.time % 9 < 4, act: st.balls ? v.act : false }; }
+    return v;
+  };
+
+  // ----- the watchers
+  const W0 = { still: 0, from: null, push: 0, px: 0, pushD: 0, flips: [], dir: 0, dead: [0, 0], wall: [0, 0], phase: '', pt: 0, out: [0, 0] }, count = { live: 0, moved: 0, acts: 0, was: false };
+  const solidAt = (x, y) => { const g = G.level.grid, c = g[Math.floor(y / T)]; return !!c && (c[Math.floor(x / T)] === '%' || c[Math.floor(x / T)] === '#'); };
+  const RULES = {
+    // on top alone you must be scoring; the melt throws you back within a moment
+    koth(st, m, dt) { const w = RULES; for (const id of [0, 1]) { const p = G.players[id]; if (!isFinite(st.meter[id]) || st.meter[id] < 0 || st.meter[id] > st.target + 0.5) bug('hill time out of range', JSON.stringify(st.meter)); w['lava' + id] = p.y + p.h > st.lavaY + 30 ? (w['lava' + id] || 0) + dt : 0; if (w['lava' + id] > 1.2) { w['lava' + id] = 0; bug('a player stays in the lava', `${p.x | 0},${p.y | 0}`); } }
+      const on = [0, 1].map(k => MODES.koth.inZone(G.players[k]) && G.players[k].stun <= 0), solo = on[0] !== on[1] ? (on[0] ? 0 : 1) : -1; if (solo >= 0 && solo === w.solo) { w.soloT += dt; if (w.soloT > 3 && st.meter[solo] <= w.soloM + 0.5) bug('alone on top for 3 s without scoring', st.arena); if (w.soloT > 3) { w.soloT = 0; w.soloM = st.meter[solo]; } } else { w.solo = solo; w.soloT = 0; w.soloM = solo >= 0 ? st.meter[solo] : 0; } },
+    snow(st, m, dt) { const w = RULES; if (st.balls.length > 14) bug('too many snowballs', st.balls.length); for (const b of st.balls) if (!isFinite(b.x + b.y) || b.age > 9) bug('a snowball that never lands', `${b.x | 0},${b.y | 0} age ${b.age}`);
+      for (const id of [0, 1]) { const s = st.pl[id]; if (s.hits > s.need) bug('more hits than needed'); w['e' + id] = !s.frozen && s.hand <= 0 && !s.mega ? (w['e' + id] || 0) + dt : 0; if (w['e' + id] > 6) { w['e' + id] = 0; bug((id === who ? 'the person' : 'the computer') + ' has had no snowball for 6 s'); } } },
+    potato(st, m, dt) { const w = RULES; for (const q of st.pots) { if (!isFinite(q.x + q.y) || q.x < -200 || q.x > 1640 || q.y > 640) bug('the potato is outside the court', `${q.x | 0},${q.y | 0}`); } const q = st.pots[0], mv = q ? Math.hypot(q.vx || 0, q.vy || 0) : 99; w.sit = q && mv < 6 && !q.hover ? (w.sit || 0) + dt : 0; if (w.sit > 4) { w.sit = 0; bug('the potato lies still for 4 s', q.x | 0); } w.none = !q && !st.booms.length ? (w.none || 0) + dt : 0; if (w.none > 5) { w.none = 0; bug('no potato for 5 s'); } },
+    paintfloor(st) { if (st.own && st.own.some(v => v !== -1 && v !== 0 && v !== 1)) bug('a cell of the floor belongs to nobody known'); },
+  };
+  const watch = dt => {
+    const m = G.match, p = cpu(), st = G.mst; if (!m || G.mode !== 'play') return; if (W0.phase !== m.phase + m.round) { W0.phase = m.phase + m.round; W0.pt = 0; W0.flips = []; W0.push = W0.still = 0; W0.from = null; } W0.pt += dt;
+    if (W0.pt > (m.phase === 'live' ? (m.roundTime || 90) + 60 : 8)) { bug(`phase ${m.phase} never ends`); return 'stuck'; }
+    for (const q of G.players) { const k = q.id, L = G.level; if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('a player is nowhere (NaN)'); return 'stuck'; }
+      W0.out[k] = q.alive && (q.x < -40 || q.x > L.w * T + 20 || q.y > L.h * T + 60 || q.y < -500) ? W0.out[k] + dt : 0; if (W0.out[k] > 0.6) { W0.out[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is outside the map`, `${q.x | 0},${q.y | 0}`); }
+      W0.wall[k] = q.alive && solidAt(q.x + q.w / 2, q.y + q.h / 2) ? W0.wall[k] + dt : 0; if (W0.wall[k] > 0.4) { W0.wall[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is inside a wall`, `${q.x | 0},${q.y | 0}`); }
+      W0.dead[k] = m.phase === 'live' && !q.alive ? W0.dead[k] + dt : 0; if (W0.dead[k] > 5) { W0.dead[k] = -99; bug(`${k === who ? 'the person' : 'the computer'} is gone for 5 s of play`); } }
+    if (m.phase !== 'live') return; const I = p.input, d = I.left ? -1 : I.right ? 1 : 0, busy = p.stun > 0 || !p.alive || st.pl && st.pl[p.id] && st.pl[p.id].frozen, gone = M.gone > 0; count.live += dt; count.moved += Math.abs(p.vx) * dt; if (I.act && !count.was) count.acts++; count.was = I.act;
+    if (d && d === W0.pushD && !busy && Math.abs(p.x - W0.px) < 3) { W0.push += dt; if (W0.push > 1.6) { W0.push = -20; const o = me(); bug('the computer pushes against something for 1.6 s', `at ${p.x | 0},${p.y | 0} ${d > 0 ? 'right' : 'left'}, the person at ${o.x | 0},${o.y | 0}`); } } else { W0.push = Math.min(0, W0.push); if (!d || d !== W0.pushD || Math.abs(p.x - W0.px) >= 3) { W0.px = p.x; W0.pushD = d; } }
+    // (what one sees of trembling: its face turns left and right)
+    W0.film = (W0.film || []).slice(-60); W0.film.push(`${G.time.toFixed(2)}:${(p.x).toFixed(0)}/${Math.round(p.vx)}${I.left ? 'L' : ''}${I.right ? 'R' : ''}${I.act ? 'a' : ''}${I.jump ? 'j' : ''}${I.down ? 'd' : ''}${p.grounded ? '' : '^'}${p.face < 0 ? '<' : '>'}`);
+    if (p.face !== W0.dir) { W0.flips.push(G.time); W0.dir = p.face; } while (W0.flips.length && W0.flips[0] < G.time - 1.5) W0.flips.shift(); if (W0.flips.length > 6) { W0.flips = []; const o = me(); bug('the computer trembles: turns 7 times in 1.5 s', `at ${p.x | 0},${p.y | 0}, the person at ${o.x | 0},${o.y | 0}` + (window.__film ? ' ' + W0.film.join(' ') : '')); }
+    if (!W0.from || Math.hypot(p.x - W0.from[0], p.y - W0.from[1]) > 8 || I.act || I.down || busy || gone) { W0.from = [p.x, p.y]; W0.still = 0; } else W0.still += dt; if (W0.still > 7) { W0.still = -60; const o = me(); bug('the computer stands about for 7 s', `at ${p.x | 0},${p.y | 0}, the person at ${o.x | 0},${o.y | 0}`); }
+    if (RULES[def.mode]) RULES[def.mode](st, m, dt); for (const e of CPU.errs) bug('the computer brain threw: ' + e); if (hookErrs.size) bug('a level hook threw: ' + [...hookErrs].join(' '));
+  };
+  const rounds = [];
+  Object.assign(window, { __people: {
+    open() { r0 = real(); Loading.open(i); }, loading() { tick(); return Loading.on; }, painting() { tick(); return Painters.on && [...Painters.tasks.values()].some(t => t.state === 'new' || t.state === 'sent'); }, mode: () => G.mode,
+    ready() { for (let k = 0; k < 40; k++) tick(); tap(CODE.jump); for (let k = 0; k < 90 && G.mode !== 'play'; k++) tick(); return G.mode; },
+    // play until this many seconds of the match have gone by (or it is over)
+    go(until) {
+      for (let k = 0, still = 0; G.mode === 'play' && G.time < until && k < 60000; k++) { const t = G.time, v = person(1 / fps); for (const q in CODE) key(CODE[q], !!v[q] && !(q === 'left' && v.right)); M.last = v; tick(); if (watch(G.time - t) === 'stuck') return { mode: 'stuck' }; const m = G.match; if (m && m.history.length > rounds.length) rounds.push(m.history[m.history.length - 1]); still = G.time === t ? still + 1 : 0; if (still > 240) { bug('the clock stands still'); return { mode: 'stuck' }; } }
+      return { mode: G.mode, t: G.time, bugs, rounds, count, wins: G.match && G.match.wins };
+    },
+    result() { letGo(); for (let k = 0; k < 90; k++) tick(); const o = document.getElementById('overlay'), txt = o.innerText.replace(/\s+/g, ' ').trim(), res = G.results[i]; if (G.mode !== 'result') bug('no result card', G.mode); if (!/Pip|Bo|draw/i.test(txt) || /undefined|NaN|null/.test(txt)) bug('the result card is wrong', txt.slice(0, 200)); return { txt, res: res && { winner: res.winner, rounds: res.rounds } }; },
+    // R: the same level again, everything afresh
+    again() { tap('KeyR'); for (let k = 0; k < 30; k++) tick(); const m = G.match; if (G.mode !== 'play' && G.mode !== 'ready') bug('R did not start again', G.mode); if (G.mode === 'ready') this.ready(); if (!m || m.wins[0] || m.wins[1] || m.round !== 1 || m.history.length) bug('the rematch did not start afresh', m && JSON.stringify([m.wins, m.round])); rounds.length = 0; return { mode: G.mode }; },
+    draw() { n = 0; paint(1 / 60); }, bugs,
+  } });
+  return def.name;
+}
+
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }); await new Promise(f => srv.listen(0, f)); const base = 'http://127.0.0.1:' + srv.address().port + '/index.html?lumen=' + (flag('light') ? 1 : 0);
+  const browser = await chromium.launch(flag('light') ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {}), all = []; if (shots) fs.mkdirSync(shots, { recursive: true });
+  const run = async (code, kind, seed) => {
+    const t0 = Date.now(), ctx = await browser.newContext({ viewport: { width: shots ? 960 : 640, height: shots ? 540 : 360 } }), page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push('page error: ' + String(e.stack || e).slice(0, 300))); page.on('console', m => { if (/error|warning/.test(m.type()) && !/favicon|AudioContext|GPU stall|WebGL/.test(m.text())) errs.push(m.type() + ': ' + m.text().slice(0, 300)); });
+    const sk = skill === 'mix' ? ['normal', 'hard', 'easy'][(seed + KINDS.indexOf(kind)) % 3] : skill, w = who === 'mix' ? (seed + KINDS.indexOf(kind)) % 2 : +who, snap = async n => shots && fs.writeFileSync(path.join(shots, `${code}-${kind}-s${seed}-${n}.jpg`), await page.screenshot({ type: 'jpeg', quality: 80 }));
+    let r = { mode: 'never opened' }, end = {}, load = 0;
+    try {
+      await page.goto(base); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); if (flag('film')) await page.evaluate(() => { window.__film = true; }); await page.evaluate(inPage, { code, kind, seed, skill: sk, who: w, draw, every });
+      await page.evaluate(() => __people.open()); while (await page.evaluate(() => __people.loading())) { await new Promise(f => setTimeout(f, 12)); if (Date.now() - t0 > 90000) throw Error('the loading screen never ends'); } load = Date.now() - t0; while (Date.now() - t0 < 60000 && await page.evaluate(() => __people.painting())) await new Promise(f => setTimeout(f, 25));
+      const m = await page.evaluate(() => __people.ready()); if (m !== 'play') throw Error('the ready card did not start the level: ' + m); await snap('00');
+      const play = async (from, to) => { for (let t = from; t <= to; t += every) { r = await page.evaluate(t => __people.go(t), t); if (r.mode !== 'play') break; if (shots) { await page.evaluate(() => __people.draw()); await snap(String(Math.round(t)).padStart(3, '0')); } } };
+      await play(every, 900); if (r.mode === 'play') throw Error('the match is not over after 900 s'); if (r.mode !== 'stuck') { end = await page.evaluate(() => __people.result()); await snap('end'); const a = (seed * 7 + KINDS.indexOf(kind) * 3) % 10 / 10 < again; if (a) { const keep = r; await page.evaluate(() => __people.again()); await page.evaluate(() => __people.go(9)); r = keep; } }
+    } catch (e) { errs.push('run: ' + String(e.message || e).slice(0, 300)); }
+    const bugs = await page.evaluate(() => window.__people ? __people.bugs : []).catch(() => []); await ctx.close();
+    const ok = !errs.length && !bugs.length, c = r.count || {}; all.push({ code, kind, seed, ok }); const reasons = (r.rounds || []).map(h => `${h.winner < 0 ? '=' : 'PB'[h.winner]}${h.secs | 0}`).join(' ');
+    console.log(`${ok ? 'ok ' : 'BUG'} ${code} ${kind.padEnd(6)} s${seed} ${w ? 'Bo ' : 'Pip'} against ${sk.padEnd(6)} | ${r.mode === 'result' ? (r.wins || []).join('-') : r.mode} in ${Math.round(r.t || 0)} s | rounds ${reasons} | computer ${Math.round((c.moved || 0) / (c.live || 1))} px/s, ${((c.acts || 0) / (c.live || 1) * 60).toFixed(0)} presses/min | load ${(load / 1000).toFixed(1)} s, all ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    if (!flag('quiet')) { for (const b of bugs) console.log(`      ${b.t} s, round ${b.round}: ${b.what}${b.more ? ' (' + b.more + ')' : ''}`); } for (const e of [...new Set(errs)].slice(0, 6)) console.log('      ' + e.replace(/\n/g, ' '));
+  };
+  const jobs = codes.flatMap(c => kinds.flatMap(k => seeds.map(s => [c, k, s]))), work = async () => { while (jobs.length) await run(...jobs.shift()); }; await Promise.all(Array.from({ length: +opt('jobs', 3) }, work)); await browser.close(); srv.close();
+  for (const c of codes) { const q = all.filter(a => a.code === c); console.log(`--- ${c}: ${q.filter(a => a.ok).length} of ${q.length} runs without a bug`); }
+})();

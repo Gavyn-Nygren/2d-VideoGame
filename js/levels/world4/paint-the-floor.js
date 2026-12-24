@@ -140,7 +140,7 @@ MODES.paint = {
     for (const q of st.tubes) { q.cool = 0; q.sq = 0; }
     if (st.bell) Object.assign(st.bell, { cool: 0, swing: 0, v: 0, k: -1 });
     st.fx = []; st.tinkT = [0, 0]; st.sparkT = [0, 0]; st.trailT = [0, 0]; st.blk = false; st.lastDigit = 0;
-    st.again = null; st.log = []; if (!G.manual) ptfOpen(st); st.openAt = n > 1 ? G.clock : null;
+    st.again = null; st.log = []; st.S = null; /* (the first look at the place opens its pictures, js/levels/world4/paint-the-floor-shows.js) */ st.openAt = n > 1 ? G.clock : null;
     Cam.show(0, 0, st.cols * T, st.rows * T, 2.4); // the whole place first, then it leans in on the two of them
   },
   // ----- painting -----
