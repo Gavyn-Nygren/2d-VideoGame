@@ -621,7 +621,8 @@
     }
     f.t += dt;
     const near = Math.min(...st.ag.map(a => fireDist(st, a.x, a.y))) - f.d; f.near = near;
-    if (f.t > S.fire.wait) f.d += dt * S.fire.v * Math.pow(S.fire.ease, Math.min(4, st.cpTries || 0)) * (near > 7 ? 1.6 : near > 5 ? 1.2 : near < 2.6 ? 0.76 : 1);
+    // (slower with every try, so that even the clumsiest pair gets out; from the fourth on it no longer catches up either)
+    const n = st.cpTries || 0; if (f.t > S.fire.wait) f.d += dt * S.fire.v * Math.pow(S.fire.ease, Math.min(10, n)) * (near > 7 ? (n > 3 ? 1 : 1.6) : near > 5 ? (n > 3 ? 1 : 1.2) : near < 2.6 ? 0.76 : 1);
     if (Math.floor(f.t * 3) !== Math.floor((f.t - dt) * 3)) { Sfx.play('spyventsFireRoar'); Lens.kick(Math.sin(f.t * 40) * 5, Math.cos(f.t * 31) * 4); }
     for (const q of st.snif) if (q.on && !q.gone && fireDist(st, q.x, q.y) < f.d + 0.5) { q.gone = true; q.on = false; q.armT = 1e9; A().fx(st, q.x, q.y, (X, Y) => FX.boom(X, Y, 0.9)); Sfx.play('spyventsSnifferBeep'); }
     for (const a of st.ag) if (fireDist(st, a.x, a.y) - f.d < 0.3) {
