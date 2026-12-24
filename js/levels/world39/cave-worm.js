@@ -426,6 +426,7 @@
     setup(st, L) { st.stats = { gulps: 0, slips: 0, fed: 0, crushed: 0, strikes: 0, broke: 0, thrown: 0, close: 0, rings: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); start(st, 0); },
     opening(st) { cam(st, 9, true); }, pictures() { K.wormArt.pictures(G.mst); },
     step(dt) { const st = G.mst; tick(st, dt); if (!st.fin && st.phase === 'run' && st.dark < 0.5 && back(st) > st.c.marks.arena + 330) { st.fin = { ph: 'in', t: 0, n: 0, hum: 0, lure: 0, next: 3, wx: st.w.x, lx: 0, ly: 0 }; st.w.st = 'fin'; st.ammo = S.gemMax; Sfx.play('caveWormRoarNear'); HUD.chapter('Dead End', 'Ring the echo crystal!'); } if (st.w.st === 'burst2') { const w = st.w; w.y = way(w.x) - 106; w.open = 1; w.mood = 'roar'; if (w.t > 0.7) { w.st = 'chase'; w.t = 0; w.v = 260; } } },
+    backdrop() { return true; },   // (the caves are painted in draw(): without this the shared hills are painted and drawn under them, unseen)
     draw() { const st = G.mst; if (st.h) K.wormArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.h) K.wormArt.hud(st); },

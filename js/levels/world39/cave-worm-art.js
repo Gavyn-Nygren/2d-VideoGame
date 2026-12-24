@@ -265,12 +265,14 @@
   }
   // what the painters should have ready before it is wanted: whatever stands further along the way, the worm, the golem
   function pictures(st) {
+    // the worm and the wall it breaks through come first, then the way in the order in which it is run, so that every cave is there in time
+    A.wormBody([[0, 0, 0], [60, 0, 0], [120, 0, 0]], 118, 0); A.wormHead(0, 0, 118, 0, { open: 0.6 }); plug(); rim(); chunk(); for (let i = 0; i < 4; i++) shard(i);
+    if (Quill.scouting) { Backdrop.get(SCN[1]); const cam = [Lens.zz, Lens.x, Lens.y], k = st.areaK; try { for (let x = 300; x < st.c.marks.end + 400; x += 700) { st.areaK = M().areaAt(x); Lens.cut(0.8, x, M().way(x) - 150); draw(st); } } finally { st.areaK = k; Lens.cut(...cam); } } // (the whole way at a walk: rails, trestles and what stands on them)
     A.smalls({ glows: ['#ffb060', '#ffd76a', '#f0d0a0', '#e6f0b0', '#ffe2a0'], stars: ['#fff2c4', '#f4f4e0'] }); moundPic(); for (const q of st.it) if (q.kind === 'prop') holePic(q);
-    if (Quill.scouting) { const cam = [Lens.zz, Lens.x, Lens.y], k = st.areaK; try { for (let x = 300; x < st.c.marks.end + 400; x += 700) { st.areaK = M().areaAt(x); Lens.cut(0.8, x, M().way(x) - 150); draw(st); } } finally { st.areaK = k; Lens.cut(...cam); } } // (the whole way at a walk: rails, trestles and what stands on them)
     for (let i = 1; i < 5; i++) curtain(i); for (let i = 0; i < 3; i++) giant(i); buffer(); crane(); drum(); links(); span(); sling(); heap(); burrow(1); for (const k in ROCKPIC) ROCKPIC[k](); pod(); portal(); hopsign(); tub(); cartWheel(); lampHook(); gate(); bell(); endwall(); sill(); upper(); plug(); rim(); chunk(); for (let i = 0; i < 4; i++) shard(i);
     const c = st.c; for (const q of st.it) { const area = Math.min(4, M().areaAt(q.x)); if (q.kind === 'beam' || q.kind === 'low2') low(q, area); else if (q.kind === 'wall') { const keep = q.hp; wall(st, q, area); q.hp = keep; } else if (q.kind === 'prop') prop(st, q); }
     for (const p of c.pits) p.caps.forEach(q => A.springShroom('wp' + q.seed + '|' + q.h + '|' + q.pal.cap, q.h, q.pal, q.seed, 0, 1.2)); c.beds.forEach((q, i) => A.springShroom('wb' + i, q.h, q.pal, q.seed, 0, 1.2)); c.shrooms.forEach((q, i) => A.springShroom('wg' + i, q.h, q.pal, q.seed, 0, 1.15));
-    A.wormBody([[0, 0, 0], [60, 0, 0], [120, 0, 0]], 118, 0); A.wormHead(0, 0, 118, 0, { open: 0.6 }); A.golemHead(0, 0, 2.05, 0, { calm: 1, open: 0.5 }); for (const mood of ['kind', 'cross']) A.golemHead(0, 0, 2.05, 0, { calm: 1, mood, open: 0.2, blink: 1, sleep: 1 }); A.golemHand(0, 0, 1.35, 0, { ang: 0, calm: 1 });
+    A.golemHead(0, 0, 2.05, 0, { calm: 1, open: 0.5 }); for (const mood of ['kind', 'cross']) A.golemHead(0, 0, 2.05, 0, { calm: 1, mood, open: 0.2, blink: 1, sleep: 1 }); A.golemHand(0, 0, 1.35, 0, { ang: 0, calm: 1 });
   }
 
   /* ---------- words and buttons ---------- */

@@ -338,6 +338,7 @@
     setup(st, L) { st.stats = { tumbles: 0, knocks: 0, stomps: 0, thorns: 0, crabs: 0, beats: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); start(st); },
     opening(st) { cam(st, 9, true); }, pictures() { K.golemArt.pictures(); },
     step(dt) { tick(G.mst, dt); },
+    backdrop() { return true; },   // (the caves are painted in draw(): without this the shared hills are painted and drawn under them, unseen)
     draw() { const st = G.mst; if (st.h) K.golemArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.h) K.golemArt.hud(st); },

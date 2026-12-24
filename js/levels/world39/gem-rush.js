@@ -790,6 +790,7 @@
       if (s.gems[0] !== s.gems[1]) return { winner: s.gems[0] > s.gems[1] ? 0 : 1, reason: 'More gems this match wins the tiebreak!' };
       return -1;
     },
+    backdrop() { return true; },   // (the caves are painted in draw(): without this the shared hills are painted and drawn under them, unseen)
     draw() { const st = G.mst; if (!st.pl) return; K.rushArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.pl && G.match) K.rushArt.hud(st); },

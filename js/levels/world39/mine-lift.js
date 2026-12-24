@@ -262,6 +262,7 @@
     setup(st, L) { st.stats = { bumps: 0, bonks: 0, bats: 0, rocks: 0, spikes: 0, smash: 0, swings: 0, close: 0, chains: 0, bounced: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); land(); start(st, 0); },
     opening(st) { cam(st, 9, true); }, pictures() { K.liftArt.pictures(G.mst); },
     step(dt) { tick(G.mst, dt); },
+    backdrop() { return true; },   // (the caves are painted in draw(): without this the shared hills are painted and drawn under them, unseen)
     draw() { const st = G.mst; if (st.h) K.liftArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },
     hud() { const st = G.mst; if (st.h) K.liftArt.hud(st); },
