@@ -9,6 +9,17 @@ Object.assign(SeaPen, {
   near(name, floorY) { if (!Cam.on || artPlain()) return; const was = Cam.mapH; Cam.mapH = () => Math.max(floorY + 120, Cam.y + H / Cam.z); ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); try { for (const q of Backdrop.get(name).front) Backdrop.strip(q); } finally { ctx.restore(); Cam.mapH = was; } },
   // glide from one light to the next (call every frame with the light of the place the camera is in)
   light(st, to) { const a = st._lk || (st._lk = Object.assign({}, LUMEN_BASE, to)), k = st._lk0 === G.level ? 0.05 : 1; st._lk0 = G.level; for (const q in LUMEN_BASE) { const b = to[q] === undefined ? LUMEN_BASE[q] : to[q]; if (typeof b === 'number') a[q] += (b - a[q]) * k; else if (Array.isArray(b)) a[q] = a[q].map((v, i) => v + (b[i] - v) * k); else if (b && a[q]) a[q] = Brush.mix(a[q], b, k); else a[q] = b; } Lumen.look(a); },
+  mist(c, w, y0, y1, col, a) { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, rgbaOf(col, 0)); g.addColorStop(1, rgbaOf(col, a)); c.fillStyle = g; c.fillRect(0, y0, w, H); },
+  // a waterfall that stands still, for the back of a scene: from (x, y) down h, w wide at the lip
+  falls(c, x, y, w, h, K, seed = 1) {
+    const R = Brush.rng(seed + 31), wd = u => w * 0.5 * (0.86 + 0.5 * u), P = Quill.path(g => { g.moveTo(x - wd(0), y); for (let i = 1; i <= 8; i++) g.lineTo(x - wd(i / 8) + R(-0.06, 0.06) * w, y + h * i / 8); for (let i = 8; i >= 0; i--) g.lineTo(x + wd(i / 8) + R(-0.06, 0.06) * w, y + h * i / 8); g.closePath(); }), g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, K.lite); g.addColorStop(0.5, hexOf(qMix(K.lite, K.foam, 0.5))); g.addColorStop(1, K.foam); c.save(); P.on(c); c.fillStyle = g; c.fill(); c.clip();
+    const L = [[], [], []]; for (let i = 0; i < w * 1.5 + h / 12; i++) { const u = R(-0.96, 0.96), v = Math.pow(R(), 0.8) * 0.9, l = R(0.08, 0.3), q = []; for (let j = 0; j < 4; j++) { const V = Math.min(1, v + l * j / 3); q.push(x + u * wd(V), y + h * V); } L[i % 3].push(q); } const lw = clamp(w * 0.05, 0.6, 2); Quill.lines(c, L[0], lw, rgbaOf(K.mid, 0.75), { seed, smooth: true }); Quill.lines(c, L[1], lw * 1.2, K.foam, { seed: seed + 1, smooth: true }); Quill.lines(c, L[2], lw * 0.7, rgbaOf(K.line, 0.4), { seed: seed + 2, smooth: true }); c.restore();
+    Quill.lines(c, [-1, 1].map(d => { const q = []; for (let i = 0; i <= 8; i++) q.push(x + d * wd(i / 8), y + h * i / 8); return q; }), clamp(w * 0.03, 0.6, 1.2), rgbaOf(K.line, 0.6), { smooth: true, seed }); for (let i = 0; i < 7; i++) { const q = i / 3 - 1, r = w * (0.34 - Math.abs(q) * 0.1) * R(0.8, 1.2), E = this.ell(x + q * w * 0.8, y + h - r * 0.4, r, r * 0.72); Quill.fill(c, E, K.foam); Quill.ink(c, E, clamp(w * 0.02, 0.5, 1), rgbaOf(K.line, 0.45), { seed: i, wob: 0.6 }); }
+  },
+  // a bridge of rope and planks a long way off, from post to post; s = how high its hand ropes are
+  span(c, x0, y0, x1, y1, sag, s, seed = 1) {
+    const f = (u, d = 0) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + sag * 4 * u * (1 - u) - d], ink = hexOf(Quill.inkOf('#6b5040', Quill.air)), n = Math.max(6, Math.round(Math.abs(x1 - x0) / clamp(s * 0.36, 2.4, 7))), L = [], B = [], q = d => { const o = []; for (let i = 0; i <= 12; i++) o.push(...f(i / 12, d)); return o; }; for (let i = 0; i <= n; i++) { const [x, y] = f(i / n); B.push([x - s * 0.13, y, x + s * 0.13, y]); if (i % 3 === 0) L.push([x, y, ...f(i / n, s * 0.62)]); } Quill.lines(c, [q(s * 0.62), q(0)], clamp(s * 0.05, 0.6, 1.4), ink, { smooth: true, a: 0, b: 0 }); Quill.lines(c, L, clamp(s * 0.035, 0.5, 1), ink, { a: 0, b: 0 }); Quill.lines(c, B, clamp(s * 0.11, 1, 3), '#94694a', { a: 0, b: 0, seed }); for (const [x, y] of [f(0), f(1)]) QB.beam(c, x, y + s * 0.2, x, y - s * 0.9, clamp(s * 0.14, 1.4, 4), '#6d5140', seed);
+  },
   // paint with this much air in front of it, colours as they are
   at(air, fn) { return (c, w, h, R, p) => { const a = Quill.air, u = Quill.pure; Quill.air = air; Quill.pure = true; try { fn(c, w, h, R, p); } finally { Quill.air = a; Quill.pure = u; } }; },
   sky(stops, o) { return this.at(0, (c, w, h) => QB.sky(c, w, h, stops, o)); },
@@ -47,7 +58,7 @@ Backdrop.scene('rshipHarbor', {
       for (let i = 0; i < 30; i++) { const x = R(0, w); p(x, 40, X => QB.tree(c, X, f(x) + R(2, 14), R(36, 66), { leaf: ['#7a8a4c', '#697f4a', '#8a9455'][i % 3], trunk: '#6b523e' }, i, i % 3 ? 'oak' : 'poplar')); }
       for (let j = 0; j < 5; j++) for (let i = 0; i < 24; i++) { const x = (i + 0.5 * (j & 1) + R(-0.2, 0.2)) / 24 * w, y = f(x) + 26 + j * 21 + R(-3, 3); if (y > 356) continue; const s = R(34, 48) + j * 5; p(x, 46, X => { if ((i + j) % 4 === 3) QB.tree(c, X + s * 0.6, y + 2, s * 1.1, { leaf: '#6f8046', trunk: '#5d4636' }, i * 3 + j, 'poplar'); QB.house(c, X, y, s, { wall: R.pick(walls), roof: R.pick(roofs) }, i * 5 + j); }); }
       p(w * 0.32, 70, X => { const y = f(w * 0.32) + 30, s = 74, wl = '#dccfb2', P = Quill.path(g => g.rect(X - 15, y - s * 1.24, 30, s * 1.24)); QB.house(c, X + 34, y + 4, 62, { wall: wl, roof: '#7c5a4c', chimney: 0 }, 4); QB.stones(c, X - 15, y - s * 1.24, 30, s * 1.24, wl, 5, { row: 7, round: 1 }); Quill.ink(c, P, 1.3, '#4b4038', { seed: 2 }); QB.pane(c, X, y - s * 1.02, 11, 16, '#4b4a4c', '#6b5a48', 3, 1); const K = SeaPen.poly([X - 20, y - s * 1.23, X, y - s * 1.94, X + 20, y - s * 1.23]); QB.tiles(c, K, y - s * 1.94, y - s * 1.23, X - 20, X + 20, 6, '#8a4c3c', 3); Quill.ink(c, K, 1.3, '#3f2c26', { seed: 4 }); Quill.lines(c, [[X, y - s * 1.92, X, y - s * 2.14], [X - 5, y - s * 2.06, X + 5, y - s * 2.06]], 1.6, '#3f2c26', { a: 0, b: 0 }); });
-      p(w * 0.74, 80, X => QB.windmill(c, X, f(w * 0.74) + 8, 108, {}, 0.5)); p(w * 0.03, 60, X => SeaPen.lighthouse(c, X, f(w * 0.03) + 6, 118)); DrawnKit.mist(c, w, 296, 372, '#ecd3a4', 0.5);
+      p(w * 0.74, 80, X => QB.windmill(c, X, f(w * 0.74) + 8, 108, {}, 0.5)); p(w * 0.03, 60, X => SeaPen.lighthouse(c, X, f(w * 0.03) + 6, 118)); SeaPen.mist(c, w, 296, 372, '#ecd3a4', 0.5);
     }) },
     { par: 0.32, w: 2.1, paint: SeaPen.at(0.04, (c, w, h, R, p) => {
       const y0 = 352, S = SeaPen.P.day; // ships lie behind the quay wall; on it cranes, stalls, warehouses, posts with a line of flags
@@ -86,7 +97,7 @@ Backdrop.scene('rshipStacks', {
     { par: 0.16, w: 1.9, paint: SeaPen.at(0.2, (c, w, h, R, p) => {
       for (const [u, s, hh, g] of [[0.1, 230, 230, 1], [0.32, 96, 176, 0], [0.4, 60, 96, 0], [0.56, 170, 276, 0], [0.665, 64, 130, 0], [0.8, 250, 210, 1], [0.95, 84, 150, 0]]) p(u * w, s * 0.8, X => { const o = { col: '#ab8263', leaf: '#83904f', seed: u * 50 | 0, haze: '#e0b183', sea: SeaPen.P.gold }; if (g) SeaPen.gate(c, X, 366, s, hh, o); else SeaPen.stack(c, X, 366, s, hh, o); });
       p(w * 0.56, 90, X => { const y = 366 - 276 * 1.03; QB.stones(c, X - 30, y - 34, 62, 38, '#b39a80', 4, { row: 9 }); for (let i = 0; i < 5; i++) QB.stones(c, X - 32 + i * 14, y - 43, 9, 10, '#bda488', i, { row: 9, moss: 0 }); Quill.ink(c, Quill.path(g => g.rect(X - 30, y - 34, 62, 38)), 1.2, '#4b382c', { seed: 3 }); Quill.lines(c, [[X, y - 40, X, y - 84]], 2, '#4b382c', { a: 0, b: 0 }); SeaPen.flag(c, X, y - 84, 26, 12, '#33302f', 2); });
-      p(w * 0.32, 60, X => { for (let i = 0; i < 3; i++) QB.tree(c, X - 26 + i * 24, 366 - 180 + Math.abs(i - 1) * 6, 34 + (i % 2) * 14, { leaf: '#76844a', trunk: '#6d5140' }, i + 3, 'palm'); }); DrawnKit.mist(c, w, 318, 400, '#efc995', 0.55);
+      p(w * 0.32, 60, X => { for (let i = 0; i < 3; i++) QB.tree(c, X - 26 + i * 24, 366 - 180 + Math.abs(i - 1) * 6, 34 + (i % 2) * 14, { leaf: '#76844a', trunk: '#6d5140' }, i + 3, 'palm'); }); SeaPen.mist(c, w, 318, 400, '#efc995', 0.55);
     }) },
   ],
   live(t, k) { if (k === 0) SeaPen.flock(t, 6, 90, 22); },
@@ -113,4 +124,93 @@ Backdrop.scene('rshipDawn', {
     }) },
   ],
   live(t, k) { if (k === 0) SeaPen.flock(t, 7, 100, 24); },
+});
+
+/* ---------- 18-2 Grapple & Zip ---------- */
+// Lookout Cliffs in the morning: tall stacks of sandstone in the sea, waterfalls, huts on their tops with bridges in between
+Backdrop.scene('gzCliffs', {
+  sky: SeaPen.sky([[0, '#4f8dab'], [0.32, '#8dbcc2'], [0.54, '#dbe3cb'], [1, '#efe3c0']], { sun: [742, 104, 32, '#fbe8b4'], seed: 16 }),
+  clouds: { n: 8, y: [50, 230], w: [140, 360], speed: 8, par: 0.05, pal: { lite: '#fffbec', mid: '#e6e6d8', dark: '#9db0b6' } },
+  layers: [
+    { par: 0.05, w: 1.7, paint: SeaPen.at(0.46, (c, w, h, R, p) => { SeaPen.far(c, w, h, 338, SeaPen.P.day, 13, [w * 0.45, '#fff6d6', 54]); SeaPen.coast(c, w, 339, [[0.3, 300, 58, '#a9b5a6'], [0.84, 340, 70, '#a4b1a4']], p, 8); for (let i = 0; i < 9; i++) { const x = (i + R(0.15, 0.85)) / 9 * w, s = R(44, 96), hh = R(70, 180); p(x, s, X => SeaPen.stack(c, X, 344, s, hh, { col: '#c4ab8c', leaf: '#94a475', seed: i + 40, haze: '#d6ddcb', sea: SeaPen.P.day })); } }) },
+    { par: 0.15, w: 2, paint: SeaPen.at(0.2, (c, w, h, R, p) => {
+      const A = [[0.06, 150, 236], [0.22, 96, 170], [0.37, 190, 284], [0.56, 120, 210], [0.7, 210, 262], [0.89, 130, 226]], Y = 378, K = SeaPen.P.day; p(w * 0.5, 0, X => SeaPen.gate(c, X - w * 0.04, Y - 8, 130, 116, { col: '#b8997a', leaf: '#8a9a58', seed: 9, haze: '#d6ddcb', sea: K }));
+      for (const [i, [u, s, hh]] of A.entries()) p(u * w, s * 0.8, X => { for (let j = 0; j < 3; j++) if ((i + j) % 2) QB.tree(c, X + (j - 1) * s * 0.3, Y - hh + 4, R(34, 58), { leaf: '#7d9150', trunk: '#75593f' }, i * 3 + j, 'palm'); SeaPen.stack(c, X, Y, s, hh, { col: '#b5906c', leaf: '#83964f', seed: i + 21, haze: '#d9d8bc', flat: 1, sea: K }); if (i % 2 === 0) SeaPen.falls(c, X + s * 0.2, Y - hh + 2, s * 0.13, hh - 2, K, i); const m = s > 140 ? 2 : 1; for (let j = 0; j < m; j++) SeaPen.shack(c, X + (m > 1 ? (j - 0.5) * s * 0.5 : -s * 0.12), Y - hh + 3, clamp(s * 0.26, 30, 46), (i + j) % 4, i * 2 + j, { leg: 8 }); });
+      for (const [a, b] of [[0, 1], [2, 3], [4, 5]]) { const [u0, s0, h0] = A[a], [u1, s1, h1] = A[b]; p((u0 + u1) / 2 * w, (u1 - u0) * w / 2, X => { const d = (u1 - u0) * w / 2; SeaPen.span(c, X - d + s0 * 0.44, Y - h0 + 2, X + d - s1 * 0.44, Y - h1 + 2, 26, 17, a); }); } SeaPen.mist(c, w, 330, 430, '#dfe6d6', 0.5);
+    }) },
+  ],
+  live(t, k) { if (k === 0) SeaPen.flock(t, 7, 100, 24); },
+});
+// the fleet lies at anchor in the bay, late in the day: a fort on its rock, sails, boats that go from ship to ship
+Backdrop.scene('gzFleet', {
+  sky: SeaPen.sky([[0, '#4f7f98'], [0.3, '#93b3b0'], [0.52, '#eadcae'], [0.66, '#efc58c'], [1, '#e6bd8c']], { sun: [736, 178, 40, '#fbdf9c'], seed: 18 }),
+  clouds: { n: 8, y: [40, 220], w: [160, 400], speed: 9, par: 0.05, pal: { lite: '#fff4d8', mid: '#eed7b2', dark: '#a9998f' } },
+  layers: [
+    { par: 0.05, w: 1.7, paint: SeaPen.at(0.42, (c, w, h, R, p) => {
+      SeaPen.far(c, w, h, 336, SeaPen.P.gold, 15, [w * 0.45, '#fff2c8', 60]); SeaPen.coast(c, w, 337, [[0.16, 300, 86, '#b2ab92'], [0.42, 220, 54, '#bcb296'], [0.86, 320, 94, '#aea98f']], p, 11);
+      p(w * 0.66, 110, X => { const o = { col: '#b39a80', leaf: '#93965c', seed: 8, haze: '#ebcf9c', flat: 1, sea: SeaPen.P.gold }; SeaPen.stack(c, X, 344, 170, 66, o); const S = (a, b, d, e, n) => { QB.stones(c, X + a, 280 - b, d, e, '#b6a084', n, { row: 7, round: 1 }); Quill.ink(c, Quill.path(g => g.rect(X + a, 280 - b, d, e)), 0.9, '#6b5444', { seed: n }); }; S(-62, 34, 124, 36, 3); S(-74, 60, 30, 62, 4); S(46, 52, 28, 54, 5); S(-14, 78, 32, 80, 6); for (const [a, b] of [[-59, 60], [60, 52], [2, 78]]) { Quill.line(c, [X + a, 280 - b, X + a, 280 - b - 24], 1.3, '#5b463a', { a: 0, b: 0 }); SeaPen.flag(c, X + a, 280 - b - 24, 15, 7, '#8f3a30', a); } });
+      for (let i = 0; i < 9; i++) { const u = (i + 0.4) / 9; if (Math.abs(u - 0.66) < 0.07) continue; p(u * w, 60, X => SeaPen.ship(c, X, 345, 44 + (i * 17) % 34, { kind: ['galleon', 'brig', 'sloop'][i % 3], seed: i + 3, wood: '#806a58', sail: '#ead9b6', furl: i % 3 === 1 ? 1 : 0, sea: SeaPen.P.gold })); } }) },
+    { par: 0.13, w: 2, paint: SeaPen.at(0.24, (c, w, h, R, p) => { const K = SeaPen.P.gold; for (const [i, [u, s, k, o]] of [[0.09, 170, 'galleon', { wood: '#7a5a44', stripe: '#a4584a' }], [0.27, 120, 'brig', { wood: '#66564c', furl: 1 }], [0.44, 190, 'galleon', { wood: '#7d6046', band: '#6f8078' }], [0.62, 96, 'sloop', { wood: '#7a5a44' }], [0.76, 176, 'galleon', { wood: '#6d5444', sail: '#d8c39a', flip: 1 }], [0.92, 130, 'brig', { wood: '#74604e' }]].entries()) p(u * w, s * 0.7, X => SeaPen.ship(c, X, 358, s, Object.assign({ kind: k, seed: i + 12, sea: K }, o))); for (const u of [0.18, 0.35, 0.53, 0.69, 0.985]) p(u * w, 30, X => SeaPen.dinghy(c, X, 366, 34, '#7d5a42', K)); SeaPen.mist(c, w, 320, 420, '#efd09a', 0.3); }) },
+  ],
+  live(t, k) { if (k === 0) SeaPen.flock(t, 8, 100, 22); },
+});
+// Rattlebone Canyon: red walls, arches the wind has cut, old bridges high up between them, the river a silver thread below
+Backdrop.scene('gzCanyon', {
+  sky: SeaPen.sky([[0, '#6b8f9c'], [0.28, '#b4bca4'], [0.5, '#eed6a2'], [0.68, '#e8b27c'], [1, '#dba176']], { sun: [322, 226, 40, '#fbdf9e'], seed: 21 }),
+  clouds: { n: 6, y: [50, 190], w: [160, 380], speed: 6, par: 0.04, pal: { lite: '#fff0d0', mid: '#ebcda6', dark: '#ab8c84' } },
+  layers: [
+    { par: 0.05, w: 1.7, paint: SeaPen.at(0.5, (c, w, h, R, p) => { for (let i = 0; i < 8; i++) { const x = (i + R(0.2, 0.8)) / 8 * w, s = R(120, 260), hh = R(210, 330); p(x, s * 0.7, X => SeaPen.stack(c, X, 556, s, hh, { col: '#c08e70', leaf: '#a8a06c', seed: i + 60, haze: '#eabc8c', flat: 1, wet: 0 })); } SeaPen.mist(c, w, 300, 500, '#ecc08e', 0.8); }) },
+    { par: 0.13, w: 2, paint: SeaPen.at(0.24, (c, w, h, R, p) => {
+      const A = [[0.07, 230, 380], [0.25, 110, 290], [0.42, 260, 400], [0.62, 130, 330], [0.79, 240, 372], [0.95, 96, 300]], Y = 566; p(w * 0.525, 130, X => SeaPen.gate(c, X, Y, 190, 300, { col: '#ad7456', leaf: '#8f8f50', seed: 5, haze: '#e2ac7c', wet: 0 }));
+      for (const [i, [u, s, hh]] of A.entries()) p(u * w, s * 0.7, X => { for (let j = 0; j < 4; j++) QB.tree(c, X + (j - 1.5) * s * 0.22, Y - hh + 5, R(34, 62), { leaf: ['#7f8646', '#6f7c46'][j & 1], trunk: '#6b4a3a' }, i * 4 + j, j % 3 ? 'pine' : 'cypress'); SeaPen.stack(c, X, Y, s, hh, { col: '#a86e52', leaf: '#8c8c4a', seed: i + 71, haze: '#e2ac7c', flat: 1, wet: 0 }); if (i % 2 === 0) SeaPen.shack(c, X + s * 0.1, Y - hh + 3, 40, i ? 1 : 0, i + 4, { leg: 6 }); });
+      for (const [a, b] of [[0, 1], [3, 4]]) { const [u0, s0, h0] = A[a], [u1, s1, h1] = A[b]; p((u0 + u1) / 2 * w, (u1 - u0) * w / 2, X => { const d = (u1 - u0) * w / 2; SeaPen.span(c, X - d + s0 * 0.42, Y - h0 + 2, X + d - s1 * 0.42, Y - h1 + 2, 30, 18, a); }); } SeaPen.mist(c, w, 380, 540, '#e6b382', 0.75);
+    }) },
+  ],
+  live(t, k) { if (k === 0) SeaPen.flock(t, 5, 110, 24); },
+});
+// inside the hill: a cavern as big as a church, light through the cracks in its roof, an old ship on the lake at its bottom
+Backdrop.scene('gzCave', {
+  sky: SeaPen.at(0, (c, w, h, R) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#131a22'); g.addColorStop(0.45, '#26343a'); g.addColorStop(0.75, '#33443f'); g.addColorStop(1, '#1b2629'); c.fillStyle = g; c.fillRect(0, 0, w, h); Quill.dabs(c, [0, 0, w, h], ['#2f4044', '#1a242c', '#3d4c46', '#223036'], 240, { size: [60, 190], ang: 1.2, turn: 0.6, a: 0.3, seed: 4 });
+    const L = [], M = []; for (let i = 0; i < 120; i++) { let x = R(0, w), y = R(0, 420); const q = [x, y]; for (let j = 0; j < 4; j++) { x += R(-9, 9); y += R(12, 36); q.push(x, y); } (i % 4 ? L : M).push(q); } Quill.lines(c, L, 1, 'rgba(10,14,20,0.6)', { seed: 3 }); Quill.lines(c, M, 2.2, 'rgba(8,12,18,0.7)', { seed: 5 });
+    for (const [x, d] of [[210, 60], [560, 34], [812, 76]]) { const q = c.createLinearGradient(x, 0, x - 60, 440); q.addColorStop(0, 'rgba(236,226,178,0.44)'); q.addColorStop(1, 'rgba(220,214,170,0)'); c.fillStyle = q; for (let i = 0; i < 5; i++) { const a = x + R(-0.5, 0.5) * d, b = R(6, 22); c.beginPath(); c.moveTo(a, -4); c.lineTo(a + b, -4); c.lineTo(a + b * 2.4 - 80, 450); c.lineTo(a - b - 110, 450); c.fill(); } Quill.fill(c, SeaPen.blob([x - d * 0.5, -4, x - d * 0.2, 10, x + d * 0.1, 5, x + d * 0.6, -4]), '#f0e6bc'); }
+  }),
+  layers: [
+    { par: 0.07, w: 1.7, paint: SeaPen.at(0.34, (c, w, h, R, p) => {
+      const K = SeaPen.P.kraken; SeaPen.far(c, w, h, 408, K, 21, [w * 0.24, '#e8e2ba', 60]); const pl = (X, s, sd) => { const P = Quill.path(g => { g.moveTo(X - s * 0.8, -10); g.quadraticCurveTo(X - s * 0.3, 120, X - s * 0.26, 220); g.quadraticCurveTo(X - s * 0.3, 330, X - s * 0.66, 416); g.lineTo(X + s * 0.66, 416); g.quadraticCurveTo(X + s * 0.3, 320, X + s * 0.24, 210); g.quadraticCurveTo(X + s * 0.32, 110, X + s * 0.86, -10); g.closePath(); }); SeaPen.rock(c, P, { col: '#4a5a58', seed: sd, haze: '#33443f', wet: 0.1, bed: 34 }); SeaPen.wash(c, X, 416, s * 1.4, K, sd, 0, 1); }; for (const [u, s] of [[0.06, 90], [0.4, 120], [0.72, 84], [0.93, 110]]) p(u * w, s, X => pl(X, s, u * 50 | 0));
+      p(w * 0.57, 120, X => { SeaPen.ship(c, X, 424, 200, { kind: 'galleon', seed: 5, broken: 1, torn: 0.8, sail: '#8d8a72', wood: '#4d4238', band: '#6a6248', trim: '#8a7448', lit: false, flag: false, sea: K, tilt: -0.06 }); });
+      for (let i = 0; i < 26; i++) { const x = R(0, w), l = R(24, 120), b = R(7, 18); p(x, 20, X => { const P = SeaPen.poly([X - b, -6, X - b * 0.3, l * 0.6, X, l, X + b * 0.4, l * 0.5, X + b, -6]); Quill.form(c, P, '#3f4e4e', { w: 1, seed: i, ang: 1.5 }); }); }
+    }) },
+    { par: 0.18, w: 1.9, paint: SeaPen.at(0.12, (c, w, h, R, p) => { // ledges with the powder on them, under lamps
+      for (const [i, [u, s, y]] of [[0.12, 220, 418], [0.38, 150, 452], [0.6, 240, 432], [0.86, 180, 446]].entries()) p(u * w, s * 0.6, X => {
+        SeaPen.stack(c, X, 566, s, 566 - y, { col: '#51605a', leaf: null, seed: i + 80, wet: 0, flat: 1, over: 0.3 }); const n = Math.floor(s / 34); for (let j = 0; j < n; j++) QB.barrel(c, X - s * 0.36 + j * 32, y + 1, 30, { wood: '#7a4436' }); for (let j = 0; j < n - 2; j++) QB.barrel(c, X - s * 0.36 + 16 + j * 32, y - 28, 30, { wood: '#84503a' }); QB.beam(c, X + s * 0.42, y + 3, X + s * 0.42, y - 92, 6, '#5a463a', i); QB.beam(c, X + s * 0.42, y - 90, X + s * 0.24, y - 90, 5, '#5a463a', i + 1); SeaPen.hung(c, X + s * 0.26, y - 88, 17); for (let j = 0; j < 3; j++) SeaPen.crystal(c, X + s * (0.2 + j * 0.13), y + 3, 22 + j * 7 % 13, ['#6fb0a4', '#8fbfa0'][j & 1], j + i); });
+      for (let i = 0; i < 12; i++) { const x = R(0, w), l = R(50, 170), b = R(16, 38); p(x, 40, X => { const P = SeaPen.poly([X - b, -6, X - b * 0.5, l * 0.36, X - b * 0.2, l * 0.7, X, l, X + b * 0.3, l * 0.56, X + b * 0.6, l * 0.3, X + b, -6]); Quill.form(c, P, '#3a4746', { w: 1.4, seed: i + 5, ang: 1.5, shade: 0.7 }); }); }
+    }) },
+  ],
+  live(t, k, at) { if (k === 1) for (const [u, s, y] of [[0.12, 220, 418], [0.38, 150, 452], [0.6, 240, 432], [0.86, 180, 446]]) { const q = at(W * 1.9 * u + s * 0.26, y - 68); if (!q.on) continue; const g = ctx.globalAlpha; ctx.globalAlpha = g * (0.34 + 0.05 * Math.sin(t * 7 + u * 30)); ctx.drawImage(softPuff('#f2bd6a'), q.x - 80, q.y - 80, 160, 160); ctx.globalAlpha = g; } },
+});
+// evening over the sea, seen from high up: cloud banks lit from below, needles of rock far down
+Backdrop.scene('gzDusk', {
+  sky: SeaPen.sky([[0, '#4a5f7d'], [0.26, '#8a8390'], [0.46, '#d9a08a'], [0.6, '#eeb27c'], [1, '#e2a274']], { sun: [604, 306, 46, '#fbd48c'], seed: 24 }),
+  clouds: { n: 10, y: [50, 270], w: [180, 460], speed: 16, par: 0.06, pal: { lite: '#ffe9c6', mid: '#e2aa90', dark: '#8a6a7c' } },
+  layers: [
+    { par: 0.04, w: 1.7, paint: SeaPen.at(0.44, (c, w, h, R, p) => { SeaPen.far(c, w, h, 372, SeaPen.P.dawn, 25, [w * 0.37, '#ffe8b4', 70]); SeaPen.coast(c, w, 373, [[0.14, 260, 46, '#a08684'], [0.7, 300, 62, '#997f80']], p, 14); for (let i = 0; i < 7; i++) { const x = (i + R(0.2, 0.8)) / 7 * w, s = R(20, 44), hh = R(40, 120); p(x, s, X => SeaPen.stack(c, X, 380, s, hh, { col: '#9a7a74', leaf: null, seed: i + 90, haze: '#dca484', sea: SeaPen.P.dawn })); } }) },
+    { par: 0.12, w: 1.9, paint: SeaPen.at(0.2, (c, w, h, R, p) => { for (const [i, [u, s, hh]] of [[0.1, 60, 190], [0.3, 90, 140], [0.52, 54, 230], [0.7, 120, 160], [0.9, 66, 200]].entries()) p(u * w, s, X => { if (i % 2) for (let j = 0; j < 3; j++) QB.tree(c, X + (j - 1) * 20, 446 - hh + 4, 34 + j * 8, { leaf: '#5f6a4c', trunk: '#4f3f38' }, i + j, 'pine'); SeaPen.stack(c, X, 446, s, hh, { col: '#86625e', leaf: i % 2 ? '#6a7050' : null, seed: i + 100, haze: '#d9a080', sea: SeaPen.P.dawn }); }); for (const [u, s] of [[0.2, 70], [0.61, 58]]) p(u * w, s, X => SeaPen.ship(c, X, 452, s, { kind: u < 0.5 ? 'brig' : 'sloop', seed: 4, wood: '#6a4f48', sail: '#ecc9a4', sea: SeaPen.P.dawn })); }) },
+  ],
+  live(t, k) { if (k === 0) SeaPen.flock(t, 6, 130, 22, 40); },
+});
+// the graveyard of ships under the moon: broken hulls on their reefs, a lamp here and there
+Backdrop.scene('gzWreck', {
+  sky: SeaPen.sky([[0, '#18243a'], [0.3, '#30455a'], [0.5, '#64727a'], [0.62, '#a98a80'], [1, '#8c7a78']], { moon: [236, 112, 32, '#eee6d0'], seed: 27 }),
+  clouds: { n: 9, y: [50, 260], w: [180, 440], speed: 10, par: 0.05, pal: { lite: '#a9b0b0', mid: '#626f7c', dark: '#2c394c' } },
+  layers: [
+    { par: 0.05, w: 1.7, paint: SeaPen.at(0.4, (c, w, h, R, p) => {
+      const K = SeaPen.P.gale; SeaPen.far(c, w, h, 338, K, 28, [w * 0.145, '#e9e6d2', 54]); SeaPen.coast(c, w, 339, [[0.4, 260, 60, '#566068'], [0.86, 320, 84, '#4f5a64']], p, 17); for (let i = 0; i < 8; i++) { const x = (i + R(0.2, 0.8)) / 8 * w, s = R(30, 80), hh = R(30, 130); p(x, s, X => SeaPen.stack(c, X, 344, s, hh, { col: '#5d6264', leaf: null, seed: i + 110, haze: '#7e8080', sea: K })); }
+      for (const [u, s, a] of [[0.12, 90, 0.14], [0.33, 76, -0.2], [0.56, 100, 0.1], [0.77, 84, -0.12], [0.95, 70, 0.2]]) p(u * w, s, X => SeaPen.ship(c, X, 347, s, { kind: s > 80 ? 'galleon' : 'brig', seed: u * 40 | 0, broken: 1, bare: 1, wood: '#4d4a4a', lit: false, flag: false, tilt: a, sea: K })); }) },
+    { par: 0.14, w: 2, paint: SeaPen.at(0.18, (c, w, h, R, p) => {
+      const K = SeaPen.P.gale; for (const [i, [u, s, a, k]] of [[0.1, 210, 0.13, 'galleon'], [0.34, 150, -0.17, 'brig'], [0.6, 240, -0.09, 'galleon'], [0.85, 170, 0.16, 'brig']].entries()) p(u * w, s * 0.7, X => { SeaPen.ship(c, X, 372, s, { kind: k, seed: i + 30, broken: i % 2, torn: 0.7, sail: '#a9a08c', wood: '#574a42', band: '#7a6a4e', trim: '#8f7a50', lit: i === 2, flag: false, tilt: a, foam: false }); SeaPen.stack(c, X - s * 0.26, 380, s * 0.4, s * 0.16, { col: '#565a5a', leaf: null, seed: i + 5, sea: K }); SeaPen.stack(c, X + s * 0.3, 380, s * 0.34, s * 0.12, { col: '#565a5a', leaf: null, seed: i + 8, sea: K }); });
+      p(w * 0.475, 60, X => { SeaPen.stack(c, X, 380, 76, 60, { col: '#5d6264', leaf: '#53604c', seed: 5, flat: 1, sea: K }); SeaPen.lighthouse(c, X, 322, 108, { wall: '#9a968a' }); }); SeaPen.mist(c, w, 320, 430, '#6f7a80', 0.4);
+    }) },
+  ],
+  live(t, k, at) { if (k === 0) SeaPen.flock(t, 4, 130, 20); if (k === 1) { const q = at(W * 2 * 0.475, 322 - 108 * 0.86); if (q.on) { const g = ctx.globalAlpha; ctx.globalAlpha = g * (0.55 + 0.35 * Math.sin(t * 1.4)); ctx.drawImage(softPuff('#f6dc9c'), q.x - 62, q.y - 62, 124, 124); ctx.globalAlpha = g; } } },
 });
