@@ -141,6 +141,8 @@ const GALE = {
     const sp = this.sp('soft' + i % 4 + K.mid, [22, 20, 22, 20], c => { const R = Brush.rng(i % 4 + 3), n = 5 + (i & 1), q = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + R(-0.25, 0.25), b = a + 3.1416 / n; q.push([Math.cos(a) * 9.5, Math.sin(a) * 8, Math.cos(b) * R(14.5, 17.5), Math.sin(b) * R(12, 15)]); } const S = Quill.path(g => { g.moveTo(q[0][0], q[0][1]); q.forEach((p, k) => { const e = q[(k + 1) % n]; g.quadraticCurveTo(p[2], p[3], e[0], e[1]); }); g.closePath(); }); Quill.fill(c, S, K.lite); const H = Quill.cut(c, S); H.fillStyle = rgbaOf(K.deep, 0.34); H.beginPath(); H.ellipse(-4, 7, 17, 10, 0.3, 0, 6.3); H.fill(); Quill.glue(H); Quill.ink(c, S, 1.1, rgbaOf(K.line, 0.7), { seed: i % 4 + 1 }); Quill.lines(c, [[-5, 2, 0, -3, 5, 1], [3, 6, 8, 5, 9, 1]], 1, rgbaOf(K.line, 0.5), { smooth: true }); }, 1);
     const g = ctx.globalAlpha; ctx.globalAlpha = g * 0.85; this.put(sp, q.x, q.y, s, i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); ctx.globalAlpha = g;
   },
+  // (a level's pictures() names the colours of its smoke)
+  softs(cols) { for (const col of cols) for (let i = 1; i < 5; i++) this.soft({ col, size: 20, grow: 1, nth: i, x: -1e4, y: 0 }, 1); },
   // small stuff on the wind, about 30 px long: 0 straw, 1 leaf, 2 shingle, 3 board, 4 twig, 5 newspaper, 6 green leaf, 7 tin
   scrap(k) {
     return this.sp('scrap' + k, [22, 14, 22, 14], c => {
