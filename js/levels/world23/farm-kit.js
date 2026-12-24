@@ -23,6 +23,8 @@ Object.assign(FARM, {
   hero(id, x, y, o = {}) { const p = G.players[id], q = Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: true, stun: 0, face: 1 }, o); ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.scale) ctx.scale(o.scale, o.scale); drawPlayer(q); ctx.restore(); },
   // ---------- hay, fruit, plants
   STRAW: ['#7a5424', '#a87a36', '#cda052', '#e3c078', '#f3dca0'],
+  // a clump of grass at the foot of something. Its blades begin at different heights, so that it never ends below in a straight line
+  turf(c, x0, x1, f, len, cols, seed = 1) { QB.grass(c, x0, x1, x => f(x) - 2 + ((x * 37.7) % 1 + 1) % 1 * 7, len, cols, seed); },
   bale(c, s, seed = 1) {
     const R = Brush.rng(seed + 3), w = s * 1.5, k = s / 40, S = this.STRAW, P = this.soft(-w / 2, -s * 0.96, -w * 0.2, -s * 1.01, w * 0.2, -s, w / 2, -s * 0.95, w * 0.505, -s * 0.5, w / 2, -s * 0.03, w * 0.2, 0, -w * 0.2, 0, -w / 2, -s * 0.03, -w * 0.505, -s * 0.5); QB.shadow(c, 0, 0, w * 0.52, 0.3); Quill.fill(c, P, S[2]); const d = Quill.cut(c, P), L = [[], [], [], [], []];
     for (let i = 0; i < w * s / (13 * k * k); i++) { const x = R(-w / 2, w / 2), y = -s * R(), u = y / -s, v = clamp(0.3 + u * 0.5 + x / w * 0.35 + R(-0.32, 0.32), 0, 0.99), a = R(-0.42, 0.42) + (R() < 0.12 ? 1.2 : 0), l = R(5, 15) * k; L[Math.floor(v * 5)].push([x - Math.cos(a) * l / 2, y - Math.sin(a) * l / 2, x, y + R(-1, 1) * k, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2]); } L.forEach((q, i) => Quill.lines(d, q, 1.5 * k, S[i], { smooth: true, wob: 0 }));

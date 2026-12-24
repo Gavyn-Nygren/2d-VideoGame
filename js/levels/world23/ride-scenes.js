@@ -30,7 +30,7 @@
 
   /* ---------- pumpkin hills: October ---------- */
   Backdrop.scene('ride-pump', {
-    sky: sky([[0, '#5f8ea6'], [0.34, '#9cbcbc'], [0.6, '#e4dab4'], [0.8, '#edbf86'], [1, '#db996a']], w => ({ sun: [w * 0.26, 210, 32, '#f4c67a'], streaks: 6, seed: 51 })),
+    sky: sky([[0, '#5f8ea6'], [0.34, '#9cbcbc'], [0.6, '#e4dab4'], [0.8, '#edbf86'], [1, '#db996a']], w => ({ sun: [w * 0.7, 176, 34, '#f4c67a'], streaks: 6, seed: 51 })),
     clouds: { n: 6, y: [50, 200], w: [150, 340], speed: 6, par: 0.03, seed: 52, pal: { lite: '#fbf0dc', mid: '#e6cdb0', dark: '#b39a90' } },
     layers: [
       { par: 0.045, w: 1.8, tall: 80, paint: D.at(0.48, (c, w, h, R, p) => { QB.range(c, w, h, { base: 350, amp: 178, n: 6, col: '#a39ca6', lite: '#d8c7b8', dark: '#857f92', haze: '#e6cba6', snow: '#fbf3e4', seed: 53 }); const f = Brush.ridge(56, w, 366, 24, 3); QB.hill(c, w, h, f, { top: '#b79a78', bot: '#cda981', rim: '#e6cba0', seed: 3 }); X.wood(c, w, f, p, 70, [18, 34], ['#b98a5c', '#a8785a', '#c19c62', '#93855f'], ['oak', 'pine', 'oak', 'oak'], 5, { clump: 14, trunk: '#8a776c' }); D.mist(c, w, 340, 450, '#ecc89a', 0.5); }) },
