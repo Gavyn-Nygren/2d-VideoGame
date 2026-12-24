@@ -1,16 +1,19 @@
 /* Pip & Bo - Computer brain: 18-4 Plank Duel (js/levels/world18/plank-duel.js). It presses the same keys a person does and
    sees the other as they were a reaction time ago (cpuLag): their guard, a sword going up or back, a charge. It guards
    the height it saw, answers a block with a quick swing, swings where the other is open, taps in a sword lock, climbs
-   back up, and gets out of the way of sharks, cannonballs, kegs and lightning. Easy is slow, guesses and dawdles. */
+   back up, and gets out of the way of sharks, cannonballs, kegs and lightning. Easy is slow, guesses and dawdles, and holds its
+   sword when the other has let go of the keys for a moment (`kind`; not for ever, or a round would never end). */
 'use strict';
 
 (() => {
   const SK = {
-    easy: { react: 0.42, read: 0.35, aim: 0.4, rate: 1.9, tap: 3.4, care: 0.45, lunge: 0.05, hop: 0.12, bat: 0.08, feint: 0, punish: 0.1 },
-    normal: { react: 0.25, read: 0.7, aim: 0.7, rate: 0.95, tap: 5.2, care: 0.85, lunge: 0.12, hop: 0.3, bat: 0.35, feint: 0.1, punish: 0.4 },
+    easy: { react: 0.5, read: 0.25, aim: 0.3, rate: 3.2, tap: 2.2, care: 0.3, lunge: 0.03, hop: 0.08, bat: 0.05, feint: 0, punish: 0.02, kind: true },
+    normal: { react: 0.34, read: 0.55, aim: 0.5, rate: 1.55, tap: 3.9, care: 0.7, lunge: 0.08, hop: 0.2, bat: 0.2, feint: 0.05, punish: 0.16 },
+    // how somebody plays who has the hang of it: tools/w18/people.js measures the three against this one, late hands and all
+    person: { react: 0.25, read: 0.7, aim: 0.7, rate: 0.95, tap: 5.2, care: 0.85, lunge: 0.12, hop: 0.3, bat: 0.35, feint: 0.1, punish: 0.4 },
     hard: { react: 0.12, read: 0.97, aim: 0.95, rate: 0.7, tap: 7.4, care: 0.99, lunge: 0.12, hop: 0.45, bat: 0.7, feint: 0.6, punish: 1 },
   };
-  const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), R = Math.random;
+  const skOf = s => (s <= 0.4 ? SK.easy : s === 0.6 ? SK.person : s < 0.9 ? SK.normal : SK.hard), R = Math.random;
   cpuBrain('plankduel', {
     noIdleStop: true,
     bubblePos(p) { const q = G.mst && G.mst.q && G.mst.q[p.id]; return q && q.s !== 'fall' ? { x: q.x, y: q.y - 120 } : null; },
@@ -35,6 +38,7 @@
       if (q.h > 0) { go(S.vault ? S.vault : d); if (dist < 100 && !S.vault && q.vh < 60 && R() < 0.2) tap('act'); return out; } S.vault = 0;
       if (edge && dist < 120 && dist > 50 && R() < sk.hop * dt * 5) { S.vault = d; tap('jump'); go(d); return out; }
       // --- my own swing
+      const io = o.input; S.lazy = io.left || io.right || io.up || io.jump || io.act || io.down || e.sw ? 0 : (S.lazy || 0) + dt; if (sk.kind && S.lazy > 0.5 && S.lazy < 7 && see.s !== 'hang') { if (dist < 120 && !edge && back > 60) go(-d); return out; }
       const near = dist < 104, chance = (see.open || q.rip > 0) && R() < sk.punish * dt * 40; if (see.s === 'hang') { if (dist > 92) go(d); else { out.down = true; if (S.cool < 0.25) { S.plan = { h: 'lo' }; tap('act'); S.cool = 0.3 + sk.rate * 0.5; } } return out; }
       if (near && (S.cool <= 0 || chance && S.cool < sk.rate)) { const open = see.low ? 'hi' : 'lo', h = R() < sk.aim ? open : R() < 0.5 ? 'hi' : 'lo'; S.plan = { h, feint: !chance && R() < sk.feint }; out.down = (S.plan.feint ? h === 'hi' : h === 'lo'); if (S.plan.feint) S.plan.h = h === 'hi' ? 'lo' : 'hi'; tap('act'); S.cool = sk.rate * (0.5 + R()); return out; }
       if (!near && dist < 260 && dist > 130 && S.cool <= 0 && R() < sk.lunge * dt * 14) { S.plan = { h: see.low ? 'hi' : 'lo', lunge: true }; out.down = S.plan.h === 'lo'; tap('act'); S.cool = sk.rate; return out; }
