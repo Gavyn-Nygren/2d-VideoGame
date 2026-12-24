@@ -1084,6 +1084,7 @@ MODES.wizschool = {
   backdrop() { const st = G.mst; if (!st.hm) return false; if (st.cut && st.cut.kind === 'end') return true; return wizCall(wizPh(st), 'backdrop', st) === true; },
   draw() { const st = G.mst; if (st.hm) wizDraw(st); },
   drawTop() { const st = G.mst; if (st.hm) wizDrawTop(st); },
+  softOf(q, u) { WZA.softOf(q, u); },   // smoke and dust of js/fx.js, drawn with the pen
   hud() { const st = G.mst; if (st.hm) wizHud(st); },
   stats() { return wizStatsOut(G.mst); },
   // the pause card (js/ui.js): "Restart this class" and "Start over from Class 1" while a later class is being played.

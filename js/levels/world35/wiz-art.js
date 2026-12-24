@@ -174,5 +174,13 @@ const WZA = (() => {
     for (const d of [-1, 1]) { ctx.save(); ctx.beginPath(); const x = d < 0 ? half : W - half; ctx.rect(d < 0 ? 0 : x, 0, d < 0 ? x : W, H); ctx.clip(); blitSprite(WZK.sealArt(), x, H / 2); ctx.restore(); }
     ctx.fillStyle = 'rgba(6,4,12,0.9)'; if (e > 0.98) ctx.fillRect(W / 2 - 1.5, 0, 3, H / 2 - 98); if (e > 0.98) ctx.fillRect(W / 2 - 1.5, H / 2 + 98, 3, H / 2 - 98); ctx.restore();
   }
-  return { TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, candleArt, torch, torchArt, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch: WZK.patch };
+  /* ---------- smoke, steam and dust: lumps shaded with the pen ---------- */
+  // puff(x, y, r, i, a, col): i picks one of three lumps, col is a colour (the nearest of eight kinds of smoke is taken)
+  const PUFF = [['#d8d2c2', 1], ['#a99b88', 1], ['#c9b089', 1], ['#a9c0cc', 1], ['#8db592', 1], ['#c98fa0', 1], ['#d9a05a', 1], ['#5d565c', 1]].map(([m]) => ({ m: qRgba(m), K: { deep: hexOf(qMix(m, '#2a2024', 0.42)), mid: hexOf(qMix(m, '#4a3e3c', 0.16)), lite: hexOf(qMix(m, '#fff4dc', 0.4)), foam: hexOf(qMix(m, '#fff8e8', 0.72)), line: hexOf(qMix(m, '#1c1416', 0.74)), dry: true } })), PUFFS = new Map();
+  const puffKind = col => { let k = PUFFS.get(col); if (!k) { const v = qRgba(Quill.tone(hexOf(col))) || [216, 210, 194]; k = PUFF.reduce((a, b) => (d3(a.m, v) <= d3(b.m, v) ? a : b)).K; if (PUFFS.size > 300) PUFFS.clear(); PUFFS.set(col, k); } return k; }, d3 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const puff = (x, y, r, i, a = 1, col = '#d8d2c2') => Quill.bare(() => QWater.foam(x, y, r, i % 3, puffKind(col), a, i * 0.7 % 1.2 - 0.6));
+  // how the soft particles of js/fx.js look in this school. q: the particle, u: 1 to 0
+  function softOf(q, u) { if (q.pk === undefined) q.pk = Math.floor(Math.abs(q.x * 7 + q.y * 3)) % 3; const v = qRgba(q.col), g = ctx.globalAlpha; ctx.globalAlpha = 1; puff(q.x, q.y, q.size * 0.95, q.pk, Math.min(1, u * 1.8) * (v && v[3] < 1 ? 0.35 + 0.65 * v[3] : 1), q.col); ctx.globalAlpha = g; }
+
+  return { puff, softOf, PUFF, TAU, INK, B, SP, rng, A, lite, dark, mix, spr, lin, rad, ink, poly, disc, star, put, glow, back, wall, stones, window: windowArt, roof: roofArt, tower, castle, islet, topiary, flame, candle, candleArt, torch, torchArt, cast, motes, beam, sigil, hatIn, hat, hm, shade, pill, pips, pillar, door, flag, doors, patch: WZK.patch };
 })();

@@ -220,7 +220,7 @@ const WZK = (() => {
 
   /* ---------- fire and light ---------- */
   // tongues of fire laid on with a brush: a dark one, warm ones over it, a pale heart, and loose licks. Its foot at 0, 0, 116 high. v: 0..3 shape + 4 * colour
-  const FIRE = K.FIRE = [['#6f2715', '#b84f22', '#dd8a34', '#f1c565', '#fdf0c4'], ['#173c2c', '#2f7248', '#62a85e', '#a9d487', '#f0f8d4'], ['#1f3a58', '#38689a', '#6a9fc4', '#abd0de', '#f2f8f0']];
+  const FIRE = K.FIRE = [['#9c3f1e', '#cf6a28', '#e79a3c', '#f4cd72', '#fff2cc'], ['#2e6e48', '#5aa262', '#93cc80', '#c9e6a2', '#f6fae0'], ['#33608e', '#5b92bf', '#93c0d8', '#c6e0e6', '#f6faf4']];
   K.flameArt = v => K.sp('flame' + v, 74, 132, 37, 124, c => {
     const P5 = FIRE[v >> 2], q = v & 3, tip = [-8, 6, 9, -4][q], R = rng(q * 7 + 3), tongue = (w, h, dx, tp) => path([[-w * 0.5 + dx, 0], [-w * 1.3 + dx, -h * 0.3, -w * 0.5 + dx, -h * 0.56, tp * 0.5 - w * 0.12 + dx, -h * 0.7], [tp * 0.7 + dx, -h * 0.8, tp + dx, -h], [tp * 0.9 + w * 0.3 + dx, -h * 0.76, w * 0.6 + dx, -h * 0.62], [w * 0.74 + dx, -h * 0.5, w * 0.66 + dx, -h * 0.42], [w * 1.16 + dx, -h * 0.24, w * 0.5 + dx, 0], [dx, h * 0.04, -w * 0.5 + dx, 0]]);
     [[27, 116, 0, tip], [22, 97, 1, tip * 0.8], [16, 74, 1.6, tip * 0.7], [10.4, 50, 2, tip * 0.4], [5.4, 27, 2, 0]].forEach(([w, h, dx, tp], i) => { const P = tongue(w, h, dx, tp); Quill.fill(c, P, P5[i]); if (i < 3) inside(c, P, () => Quill.dabs(c, [-w, -h, w * 2, h], [P5[i + 1], P5[Math.max(0, i - 1)]], 9, { size: [h * 0.12, h * 0.3], ang: 1.5, turn: 0.35, a: 0.4, seed: q + i * 5 })); if (i === 0) inkOn(c, P, 1.7, P5[0], q + 2); });
