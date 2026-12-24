@@ -59,7 +59,8 @@ TTH_BRAINS.dino = {
     const walkable = x => {
       if (x < ph.fire.x + 70) return false;
       const d = Math.sign(x - cx);
-      for (let q = cx; d > 0 ? q <= x + hw : q >= x - hw; q += d * 8) if (Math.abs(tthDinoG(ph, q) - feet) > 30) return false;
+      // (looked at from the far end, which stays where it is: from its own feet the answer changed with every step)
+      for (let q = x + d * hw; d > 0 ? q >= cx : q <= cx; q -= d * 8) if (Math.abs(tthDinoG(ph, q) - feet) > 30) return false;
       return true;
     };
 

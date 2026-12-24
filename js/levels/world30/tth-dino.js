@@ -476,7 +476,13 @@ function tthDinoActs(st, dt) {
 function tthDinoGates(st) {
   const ph = st.ph, ps = G.players, held = ph.egg.state === 'held';
   ph.gate = null;
+  // (whoever walked back over the edge with the egg can't get up or across with it again: that edge counts once more, the
+  // fire keeps its distance from it, and the friend comes back for the toss)
+  const H = held && !ph.end ? ps[tthDinoHolder(ph)] : null, hx = H && H.grounded ? tthDinoCx(H) : null;
   for (const o of ph.c.obs) {
+    if (o.cleared && hx !== null && !o.stone && (o.kind === 'ledge' || o.kind === 'gap') && hx < o.x0 && !tthDinoPast(o, hx, tthDinoFeet(H))) {
+      o.cleared = false; ph.fire.x = Math.min(ph.fire.x, o.x0 - TTHDINO.fire.cap);
+    }
     if (o.cleared) continue;
     if (o.gone) { o.cleared = true; continue; }
     if (held && ps.every(p => p.grounded && tthDinoPast(o, tthDinoCx(p), tthDinoFeet(p)))) {
