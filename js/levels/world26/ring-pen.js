@@ -15,7 +15,7 @@
    All painters take a plain 2D context and colours as they are. Light from the upper right. */
 'use strict';
 
-WORLDS[25].kits = ['backdrops/world1-drawn.js', 'world8/lucky-drawn.js', 'world8/lucky-guests.js'];   // (for the painters in the background: js/painters.js)
+WORLDS[25].kits = ['backdrops/world1-drawn.js', 'world8/lucky-kit.js', 'world8/lucky-drawn.js', 'world8/lucky-guests.js'];   // (for the painters in the background: js/painters.js)
 
 const RING = {
   INK: '#2a1c1a', RED: '#a23a31', DRED: '#64242a', ROSE: '#c9705a', CREAM: '#ead9b4', CANVAS: '#d6c096', GOLD: '#c8963a', BRASS: '#ecca7c', TEAL: '#3f6f6a', DTEAL: '#234743', NAVY: '#2c3a58', NIGHT: '#171b2e', SAW: '#cba468', WOOD: '#8d6243', IRON: '#4d4a52',
