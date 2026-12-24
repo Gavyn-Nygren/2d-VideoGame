@@ -79,8 +79,9 @@ function mbugCourse() {
   const LV = LEVELS.find(l => l.name === 'Moon Buggy Crew'); for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map', 'jobs', 'jobOf', 'jobSwap']) delete LV[k];
   Object.assign(LV, Land.make(1310, 110, m => { m.put(6, 48, '1'); m.put(8, 48, '2'); }), {
     big: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Moon Buggy Crew 2', act: { label: 'boost', labels: ['boost', 'grab'] }, scenes: ['mooncamp', 'mooncave', 'moondune', 'moonport', 'moonhome'],
+    drawn: true,
     cam: { zoom: 1.15, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
-    theme: { scene: 'mooncamp', terrain: 'metal', skyTop: '#081420', skyBot: '#274a5c', sun: 'rgba(0,0,0,0)', look: { day: 0.94, dayCol: '#f2f7ff', sun: [250, 40], sunCol: '#fff2d8', sunOff: false, rays: 0, haze: 0, shadow: 0.34, soft: 0.2, rim: 0.62, bloom: 0.24, vignette: 0.34, shadowTint: '#0c1c34', lightTint: '#fff6e6', sat: 1.12, contrast: 1.1 } },
+    theme: { scene: 'mooncamp', terrain: 'metal', skyTop: '#081420', skyBot: '#274a5c', sun: 'rgba(0,0,0,0)', look: { day: 0.94, dayCol: '#f2f7ff', sun: [250, 40], sunCol: '#fff2d8', sunOff: true, rays: 0, haze: 0, shadow: 0.34, soft: 0.2, rim: 0.45, bloom: 0.2, vignette: 0.34, shadowTint: '#0c1c34', lightTint: '#fff6e6', sat: 1.02, contrast: 1.04 } },
     tip: 'Crystals fill the rockets, and only the claw can reach most of them. Low gravity: tip the buggy level before it lands.',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> drive, tip in the air <kbd>W</kbd> hop <kbd>F</kbd> rocket boost', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move the claw <kbd>/</kbd> grab, let go to throw' },
     signs: [], switches: {},
@@ -267,13 +268,13 @@ MODES.buggy = {
       else if (e[0] === 'burn') { Sfx.play('mbBurn'); Cam.kick(-6, 0); rumble && rumble(0, 0.5, 220); }
       else if (e[0] === 'empty') { Sfx.play('mbEmpty'); }
       else if (e[0] === 'land') { const p = this.pt(b, 0, 32); if (!(st.landT > 0)) { Sfx.play('mbLand'); st.landT = 0.2; st.squash = Math.min(1, e[1] / 480); if (e[1] > 330) { fxShake(0.12); rumble && rumble(0, 0.4, 90); } FX.dust(p.x, p.y, 0, 7 + e[1] / 50, MBUGart.dust(st)); } }
-      else if (e[0] === 'flip') { st.flips += e[1]; b.tank = Math.min(MBUG.TANK, b.tank + e[1]); st.full = 1; FX.word(e[1] > 1 ? 'DOUBLE FLIP!' : 'FLIP!', b.x, b.y - 90, '#8ff7e6', 30); Sfx.play('mbFlip'); }
+      else if (e[0] === 'flip') { st.flips += e[1]; b.tank = Math.min(MBUG.TANK, b.tank + e[1]); st.full = 1; FX.word(e[1] > 1 ? 'DOUBLE FLIP!' : 'FLIP!', b.x - 40, b.y - 176, '#8ff7e6', 30); Sfx.play('mbFlip'); }
       else if (e[0] === 'bonk') { if (!(st.bonkT > 0)) { Sfx.play('mbThud'); st.bonkT = 0.25; FX.sparks(e[2], e[3], 8, '#ffd08a', null, 0, 220); } }
       else if (e[0] === 'right') { Sfx.play('mbHop'); FX.smoke(b.x, b.y, 6, 'rgba(230,240,255,0.7)', 9); }
       else if (e[0] === 'boing') { e[1].hitT = 0; Sfx.play('mbBoing'); FX.ring(e[1].x, e[1].y, 90, '#ffd0f0', 5, 0.4); FX.sparks(e[1].x, e[1].y - 6, 12, '#ffc2ec', -1.57, 1.8, 260); }
     }
     for (const q of ['landT', 'bonkT', 'full', 'squash']) if (st[q] > 0) st[q] = Math.max(0, st[q] - dt * (q === 'squash' ? 4 : 1)); b.ev = null; const v = Math.abs(b.vx); this._rev = clamp(v / 420 + (b.dir && b.on ? 0.15 : 0), 0, 1); st.putt = (st.putt || 0) - dt; if (st.putt <= 0) { st.putt = b.dir ? 0.13 : 0.24; Sfx.play('mbPutt', 0); }
-    if (b.burn > 0) { const p = this.pt(b, -62, -10); fxAdd({ kind: 'soft', x: p.x, y: p.y, vx: b.vx * 0.3 - Math.cos(b.a) * 200, vy: b.vy * 0.3 - Math.sin(b.a) * 200 + (Math.random() - 0.5) * 60, life: 0.4, col: Math.random() < 0.5 ? 'rgba(255,190,110,0.8)' : 'rgba(150,240,255,0.7)', size: 8, grow: 14, grav: 0, drag: 2 }); }
+    if (b.burn > 0) { const p = this.pt(b, -62, -10); fxAdd({ kind: 'soft', x: p.x, y: p.y, vx: b.vx * 0.3 - Math.cos(b.a) * 200, vy: b.vy * 0.3 - Math.sin(b.a) * 200 + (Math.random() - 0.5) * 60, life: 0.4, col: Math.random() < 0.5 ? 'rgba(244,176,100,0.7)' : 'rgba(208,194,174,0.5)', size: 8, grow: 14, grav: 0, drag: 2 }); }
     else if (b.on && v > 120 && Math.random() < v / 5200) { const p = this.pt(b, -44, 32); FX.dust(p.x, p.y, -Math.sign(b.vx), 2, MBUGart.dust(st)); }
   },
   shatter(st, w) { w.on = false; st.near.t = 0; Sfx.play('mbSmash'); fxShake(0.4); hitStop(0.06); rumble && rumble(0, 0.8, 200); for (let i = 0; i < 7; i++) FX.shards(w.x, w.y - 30 - i * 42, 7, ['#ffd0f0', '#ff8ad0', '#ffffff', '#c86ae0'], 420); FX.ring(w.x, st.b.y, 150, '#ffd6f4', 6, 0.45); Lumen.flash('#ff9ae0', 0.4); },
@@ -295,7 +296,7 @@ MODES.buggy = {
     if (b.pinT > 2.4 && b.x > C.lake.x0 + 90 && b.x < C.lake.x1 - 90) { HUD.say('Back to the cable!', 1.8); this.oops(st); return; }
     for (const m of st.mush) m.hitT += dt; for (const f of C.flags) if (f.on) f.t = (f.t || 0) + dt;
     for (const q of [...st.rocks, ...st.barrels, ...st.cheese, ...st.stock]) this.lump(st, q, dt);
-    for (let i = st.flying.length - 1; i >= 0; i--) { const f = st.flying[i]; f.t += dt / 0.55; if (f.t >= 1) { st.flying.splice(i, 1); st.aboard.push(f.q.n); Sfx.play('mbAboard'); FX.word(st.aboard.length + ' aboard!', b.x, b.y - 84, '#c8ffd8', 22); } }
+    for (let i = st.flying.length - 1; i >= 0; i--) { const f = st.flying[i]; f.t += dt / 0.55; if (f.t >= 1) { st.flying.splice(i, 1); st.aboard.push(f.q.n); Sfx.play('mbAboard'); FX.word(st.aboard.length + ' aboard!', b.x - 60, b.y - 136, '#c8ffd8', 22); } }
     // falling stars
     const M0 = C.at.met0.x, M1 = C.at.met1.x; if (b.x > M0 - 100 && b.x < M1 + 160 && st.phase === 'run') { st.starT -= dt; if (st.starT <= 0) { st.starT = 0.95; const x = clamp(b.x + b.vx * 1.15 + (((st.stars.n = (st.stars.n || 0) + 1) * 137) % 330) - 170, M0, M1 + 60); st.stars.push({ x, y: C.wy(x), t: 0 }); } }
     for (let i = st.stars.length - 1; i >= 0; i--) { const s = st.stars[i], was = s.t; s.t += dt; if (was < 1.25 && s.t >= 1.25) { Sfx.play('mbThud'); fxShake(0.22); FX.boom(s.x, s.y - 14, 0.75); const d = b.x - s.x; if (Math.abs(d) < 78 && b.y > s.y - 120 && !st.wipe) { st.hits++; b.vy = -270; b.vx = b.vx * 0.35 + Math.sign(d || -1) * 90; b.w += Math.sign(d) * 1.6; Sfx.play('mbBoing'); hitStop(0.05); } } if (was < 0.55 && s.t >= 0.55) Sfx.play('mbStar'); if (s.t > 2) st.stars.splice(i, 1); }
@@ -364,8 +365,9 @@ MODES.buggy = {
     const b = st.b, C = st.C, W1 = st.worm; let x = b.x, y = b.y, z, S = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; if (st.eaten) { x = W1.x + 60; y = W1.y - 40; } const gy = C.wy(x), v = Math.abs(b.vx), high = Math.max(0, gy - y - 60), inCave = x > C.at.mouth.x && x < C.gey.x + 60 && y > C.at.vent.y - 900 && !(x > C.gey.x - 130 && y < C.gey.y - 420);
     z = 1.16 - 0.2 * S((v - 200) / 340) - 0.26 * S(high / 380); let lx = clamp(b.vx * 0.42, -110, 210), ly = -34 + clamp(b.vy * 0.12, -50, 60); if (inCave) z = clamp(z, 0.98, 1.1); const chase = W1.m === 'rise' || W1.m === 'chase' || W1.m === 'chew'; if (b.tied) { z = Math.min(z, st.zip.on ? 0.94 : 0.98); lx = st.zip.on ? 150 : 90; }
     if (chase) { z = 0.84; lx = -110; ly = -60; } else if (W1.m === 'play') { z = Math.min(z, 0.8); ly = -100; } else if (W1.m === 'pier' && b.x > C.sea.x0 - 700) { z = 0.84; lx = clamp(C.sea.x0 + 60 - b.x, 0, 260); ly = -50; } if (st.ride && b.x > C.sea.x0 - 120 && b.x < C.sea.x1) { z = 0.8; lx = 170; ly = -60; }
+    const Lk = C.lake, wet = inCave ? S((b.x - Lk.x0 + 200) / 320) * S((Lk.x1 + 120 - b.x) / 320) : 0; z += (0.85 - z) * wet; // (over the lake one sees the cable and the water)
     if (st.vent > 0.2 && Math.abs(b.x - C.gey.x) < 200) { z = 0.92; lx = 40; ly = -120; } if (b.x > C.at.ramp.x - 200) { const u = S((b.x - C.at.ramp.x + 200) / 500); z += (0.68 - z) * u; lx += (290 - lx) * u; ly -= 60 * u; } if (b.boot > 0) { z = 1.3; lx = 30; } if (!st.look || cut) st.look = { x: lx, y: ly, z, gy }; const k = Math.min(1, dt * 1.9), L = st.look; L.x += (lx - L.x) * k; L.y += (ly - L.y) * k; L.z += (z - L.z) * Math.min(1, dt * 1.6); z = L.z;
-    if (st.phase !== 'run') { const u = S(st.upT / 1.4); z = L.z = 0.68 + 0.14 * u; L.x += (110 - L.x) * k; L.y += (60 - L.y) * k; } const vh = 540 / z; let cx = x + L.x + b.vx * 0.15, cy = y + L.y + b.vy * 0.14; if (st.phase === 'run' && !st.vent && !inCave && !b.tied) { L.gy += (gy - L.gy) * Math.min(1, dt * 3); cy = Math.min(cy, L.gy + 96 - vh * 0.22); cy = Math.max(cy, Math.min(L.gy - vh * 0.24, y + vh * 0.24)); }
+    if (st.phase !== 'run') { const u = S(st.upT / 1.4); z = L.z = 0.68 + 0.14 * u; L.x += (110 - L.x) * k; L.y += (60 - L.y) * k; } const vh = 540 / z; let cx = x + L.x + b.vx * 0.15, cy = y + L.y + b.vy * 0.14; if (st.phase === 'run' && !st.vent && !inCave && !b.tied) { L.gy += (gy - L.gy) * Math.min(1, dt * 3); cy = Math.min(cy, L.gy + 96 - vh * 0.22); cy = Math.max(cy, Math.min(L.gy - vh * 0.24, y + vh * 0.24)); } if (wet) cy += (Math.max(cy, Lk.y + 60 - vh / 2) - cy) * wet;
     Cam.shot = { x: cx - W / z / 2, y: cy - vh / 2, w: W / z, h: vh, t: 9 }; if (st.shk > 0) { st.shk = Math.max(0, st.shk - dt * 3); if (!reduceMotion && G.shake < 0.12) G.shake = 0.12; } if (cut) { Cam.cx = cx; Cam.cy = cy; Cam._z = z; Cam.place(); }
   },
   // Pip sits in front, Bo behind, under the arm

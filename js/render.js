@@ -1997,7 +1997,7 @@ function render(dt) {
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
-  if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  if (G.shake > 0) { const m = G.shake * 14, k = 1 + m / H; ctx.translate(W / 2 + (Math.random() - 0.5) * m, H / 2 + (Math.random() - 0.5) * m); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); } // (a touch closer, so that no dark strip shows at the edge)
   Lumen.begin();   // the light pass (js/lumen.js): what is drawn up to finish() below gets lit; the HUD stays crisp
   // the level's own coordinates start at Cam.apply() (js/camera.js): the moving camera, or just G.camX in a wide level, or
   // nothing in a one-screen level. The HUD and cards below stay on the screen.
