@@ -39,7 +39,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at }) {
     if (name === 'mix' && (H.change -= dt) <= 0) { style = STY[Math.floor(R() * STY.length)]; H.change = 8 + R() * 12; H.wild = null; H.next = 1; }
     if (style === 'good' || style === 'lag') {   // (the start of every action comes late; a short tap is not lost, only late)
       const keys = o.left || o.right || o.jump || o.up || o.down || o.act, tap = o.act === 'tap' || o.jump === 'tap'; if (keys && H.idle > 0.3 && !(H.pause > 0) && !H.keep) H.pause = style === 'good' ? 0.15 + R() * 0.15 : lag * (0.7 + R() * 0.8); H.idle = keys ? 0 : (H.idle || 0) + dt;
-      if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
+      if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : o.jump ? 0.28 : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
     }
     if (style === 'far') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 8 + R() * 14 : 4 + R() * 10; } return H.free ? o : { left: true, jump: (Math.abs(p.vx) < 20 || R() < 0.02) && Math.floor(H.t * 4) % 2 === 0, act: R() < 0.01 }; }
     if (style === 'away') return H.off.some(([a, b]) => H.t > a && H.t < b) ? {} : o;

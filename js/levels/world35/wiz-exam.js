@@ -942,7 +942,7 @@ function wizExCam(st, dt) {
     const g = ph.gates[ph.gate], b = g && g.kind === WIZEX_BROOM && g.sub.mode !== 'mount' ? g.sub : null, dash = g && g.kind === WIZEX_DASH;
     const mid = b ? b.x + 150 : (ps[0].x + ps[1].x) / 2 + 11, want = Math.max(mid - 420, ph.blot - 120);
     st.cam.x += (want - st.cam.x) * (dash ? Math.min(1, k * 1.7) : k);
-    const near = clamp(1 - (Math.min(ps[0].x, ps[1].x) - ph.blot - 260) / 200, 0, 1), w = b ? 950 : dash ? 890 : g && g.kind === WIZEX_LIFT ? 900 : 840;
+    const near = clamp(1 - (Math.min(ps[0].x, ps[1].x) - ph.blot - 260) / 200, 0, 1), w = Math.max(b ? 950 : dash ? 890 : g && g.kind === WIZEX_LIFT ? 900 : 840, Math.min(956, Math.abs(ps[0].x - ps[1].x) + 190));   // (wide enough for both when one stays behind)
     wizExShot(st, clamp((mid - st.cam.x) + w * 0.09 - near * 50, w / 2, W - w / 2), b ? 250 : dash ? 300 : 268, w);
   }
   st.cam.y = 0;

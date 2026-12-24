@@ -8,7 +8,7 @@
 
 (() => {
   let st, ph, M, late = 0;
-  const tryIt = f => { try { f(); } catch (e) { if (self.__stk) self.__stk(e); if (late++ < 12) console.warn('painter: 35-1 ' + (st && st.phase) + ': ' + e.message); } };
+  const tryIt = f => { try { f(); } catch (e) { if (late++ < 12) console.warn('painter: 35-1 ' + (st && st.phase) + ': ' + e.message); } };
   const look = () => { ctx.save(); try { M.backdrop(); } finally { ctx.restore(); } ctx.save(); try { M.draw(); } finally { ctx.restore(); } ctx.save(); try { M.drawTop(); } finally { ctx.restore(); } };
   // one look with these fields of the class (and of its things: 'snap.mode') set
   const put = o => { for (const k in o) { const q = k.split('.'), n = q.pop(); let t = ph; for (const s of q) t = t[s]; t[n] = o[k]; } };
@@ -78,5 +78,19 @@
     st = G.mst; M = this; late = 0; if (!Painters.on || !st || !st.hm) return;   // (no painters: a game opened from a file paints what it needs when it needs it)
     const go = () => { common(); st = G.mst; ph = st.ph; st.say = st.news = null; st.pops = []; st.arriveT = 0; tryIt(SHOW[st.phase]); zap(TOP[st.phase]()); if (GUEST[st.phase]) tryIt(GUEST[st.phase]); };
     go(); for (let k = (st.phaseNo || 0) + 1; k < WIZ_ORDER.length; k++) { nextRoom(); go(); }
+  };
+
+  // Land (js/slope.js) is painted piece by piece near the picture, so the first yards of a new stretch of it (the slopes of the
+  // cauldron's run, the pantry at its end, the meadow of the beast) would come seconds late. Three times a second the painters
+  // are asked for what lies a little way ahead, and for the opening of the next class. The pieces wait in Painters.ready.
+  let turn = 0, ahead = [];
+  MODES.wizschool.warmLand = x => {
+    if (!Painters.on || !Painters.listed) return;
+    if (turn++ % 20) { for (const t of ahead) if (t.state === 'new') Painters.soon.push(t); return; }   // (that wish list is made anew in every frame)
+    const room = Painters.room(); ahead = [];
+    for (const [k, t] of Painters.tasks) {
+      if (t.state !== 'new' || !k.startsWith('L|')) continue;
+      const q = k.split('|'), X = +q[q.length - 2] * Slope.CW; if (t.part <= room && t.last >= room ? X > x - Slope.CW && X < x + 2300 : t.part === room + 1 && X > -800 && X < 1500) { ahead.push(t); Painters.soon.push(t); }
+    }
   };
 })();

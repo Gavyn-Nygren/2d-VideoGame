@@ -1088,7 +1088,7 @@ MODES.wizschool = {
   onRespawn(p) { const st = G.mst; if (st.hm && !(st.cut && st.cut.kind === 'end')) wizCall(wizPh(st), 'onRespawn', st, p); },
   // a class that paints its scenery in layers has a backdrop(st) hook: screen coords, behind everything (WZA.back)
   backdrop() { const st = G.mst; if (!st.hm) return false; if (st.cut && st.cut.kind === 'end') return true; return wizCall(wizPh(st), 'backdrop', st) === true; },
-  draw() { const st = G.mst; if (st.hm) wizDraw(st); },
+  draw() { const st = G.mst; if (st.hm) { wizDraw(st); this.warmLand(st.cam.x); } },
   drawTop() { const st = G.mst; if (st.hm) wizDrawTop(st); },
   softOf(q, u) { WZA.softOf(q, u); },   // smoke and dust of js/fx.js, drawn with the pen
   hud() { const st = G.mst; if (st.hm) wizHud(st); },

@@ -377,7 +377,7 @@ const WZMORPH = (() => {
     for (const o of ph.obs) {
       if (o.x1 < X0 - 60 || o.sx > X1 + 60) continue; for (const h of o.holes) holedWall(o, h, t, X0, X1); const live = ph.ob === o.k && !o.done;
       if (o.pike) pike(o.pike, t, now); if (o.kind === 'leap') draught(o, t); if (o.pad) { blitSprite(discArt(), (o.pad.x0 + o.pad.x1) / 2, o.pad.y + 1); if (live) glow((o.pad.x0 + o.pad.x1) / 2, o.pad.y - 6, 40, '#dff4ff', 0.24 + 0.1 * Math.sin(t * 3)); }
-      if (o.rope) bell(o, t, now); if (o.gate) { const k = o.done ? clamp((now - o.openT) / 0.5, 0, 1) : 0; gate(o.gate.x0 + 8, K.walk - 84, K.walk, k); gate(o.fence.x0 + 4, K.under + 40, F, k); }
+      if (o.rope) bell(o, t, now); if (o.gate) { const k = o.done ? clamp((now - o.openT) / 0.5, 0, 1) : 0; gate(o.gate.x0 + 8, K.walk - 84, K.walk, k); gate(o.fence.x0 + 4, K.under + 40, F, o.shutT == null ? k : 1 - clamp((now - o.shutT) / 0.4, 0, 1)); }
       if (live && o.ring) { const s = ph.shape; if (s !== 'bat' && s !== 'fish') ring(o.ring.x, o.ring.y, 'bat', t, s === 'frog'); if (o.ring2 && s === 'bat') ring(o.ring2.x, o.ring2.y, 'fish', t, true); }
       if (o.wall) { put(thornArt(110, 2), o.wall.x0 + 45, -110); if (ph.thorn && !ph.fl) glow(o.wall.x0 + 40, F - 150, 80, '#ff6a4a', 0.12); }
     }
@@ -408,7 +408,7 @@ const WZMORPH = (() => {
     WIZMORPH.shapes.forEach((s, i) => { const X = (i - 1) * 41, sel = i === ph.dial; if (need === s && Math.sin(t * 8) > 0) glow(X, -1, 24, '#ffd23f', 0.7); if (sel) bare(() => { ctx.fillStyle = 'rgba(240,206,130,0.2)'; disc(ctx, X, -1, 18); ctx.fill(); ctx.strokeStyle = '#d9a94c'; ctx.lineWidth = 2.2; ctx.stroke(); }); ctx.globalAlpha = sel ? 1 : 0.62; animal(s, X - (s === 'frog' ? 1 : 0), 9 + (s === 'bat' ? 3 : 0) + (sel ? 1 : -1), 1, '#ff8fd0', t, { k: (sel ? 0.66 : 0.5) * (s === 'fish' ? 0.86 : s === 'bat' ? 0.8 : 1), wet: true }); ctx.globalAlpha = 1; }); ctx.restore();
   }
   // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
-  function all() { for (const v of [0, 1, 2]) { for (const p of ['sit', 'leap']) frogArt(p, v); fishBody(v); fishTail(v); finArt(v); batBody(v); batWing(v); } for (const k of [0, 1]) { hangLamp(k); pikeArt(k); bearHead(k); emberEye(k); leafBit(k); snapHead(k); greatArt(k); for (let v = 0; v < 4; v++) lampOn(v, k); } snapLeaf(); burntArt(); thornArt(70, 1); thornArt(110, 2); knotArt(); chainArt(); gateTower();
+  function all() { for (const k of [0, 1]) for (const v of [0, 1]) owlArt(k, v); for (const v of [0, 1, 2]) { for (const p of ['sit', 'leap']) frogArt(p, v); fishBody(v); fishTail(v); finArt(v); batBody(v); batWing(v); } for (const k of [0, 1]) { hangLamp(k); pikeArt(k); bearHead(k); emberEye(k); leafBit(k); snapHead(k); greatArt(k); for (let v = 0; v < 4; v++) lampOn(v, k); } snapLeaf(); burntArt(); thornArt(70, 1); thornArt(110, 2); knotArt(); chainArt(); gateTower();
     for (const id of [0, 1]) for (const f of [0, 1]) dragon(0, 0, id, { fire: f }); }
   function crooks(H) { for (const h of H) crookArt(h); }
   return { all, crooks, frogArt, backdrop, back, things, top, hud, animal, dragon, moon, nightSky, veil, lilyArt: padArt, koiArt, discArt, tassel };
