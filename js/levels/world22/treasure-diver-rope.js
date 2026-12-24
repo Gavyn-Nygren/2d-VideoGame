@@ -59,7 +59,7 @@ ROPD.makeLand = () => {
   const LV = LEVELS.find(l => l.name === 'Treasure Diver Rope');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(ROPD.W / T, Math.ceil(ROPD.H / T), m => { m.put(20, 7, '1'); m.put(26, 7, '2'); }), {
-    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Treasure Diver Rope 2', scenes: ['sea-hole', 'sea-ruin', 'sea-hoard', 'sea-chimney'],
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Treasure Diver Rope 2', loadScene: 'sea-hole', scenes: ['sea-hole', 'sea-ruin', 'sea-hoard', 'sea-chimney'],
     cam: { zoom: 1.12, min: 0.6, look: 40, pad: [130, 130], y: 0.5, leash: false },
     jobs: {
       diver: { title: 'Diver', act: 'grab', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim', howTo: ['Hold on to rings and treasure. Nothing to grab? It is a headbutt.'] },

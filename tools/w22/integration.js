@@ -21,6 +21,15 @@ async function open(browser, file, vp) {
   return { page, errors };
 }
 
+// the world map has ten worlds a page: turn to the one world w is on
+async function turnTo(page, w) {
+  for (let i = 0; i < 9 && !(await page.$(`.wtile[data-w="${w}"]`)); i++) {
+    const first = await page.evaluate(() => { const t = document.querySelector('.wtile'); return t ? +t.dataset.w : 0; });
+    if (!await page.evaluate(d => { const b = document.querySelector('.pagearrow.' + d); if (b) b.click(); return !!b; }, first > w ? 'prev' : 'next')) break;
+    await page.waitForTimeout(500);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   let bad = 0;
@@ -30,12 +39,14 @@ async function open(browser, file, vp) {
   {
     const { page, errors } = await open(browser, 'index.html');
     await page.click('[data-act="worlds"]');
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(600); await turnTo(page, 21);
     const tiles = await page.evaluate(() => [...document.querySelectorAll('.wtile')].map(b => ({ w: +b.dataset.w, name: b.querySelector('.wname').textContent, meta: b.querySelector('.wmeta').textContent })));
     const w22 = tiles.find(t => t.w === 21);
-    check(!!w22, 'world map has World 22: ' + JSON.stringify(w22));
+    check(!!w22 && /Coral Deep/.test(w22.name), 'world map has World 22 Coral Deep: ' + JSON.stringify(w22));
     check(w22 && /4 levels/.test(w22.meta) && /Team \+ versus/.test(w22.meta), 'World 22 tile says 4 levels, Team + versus');
-    check(tiles.some(t => t.w === 20), 'World 21 Sky Kingdom is on the map');
+    check(tiles.some(t => t.w === 20) && tiles.some(t => t.w === 24), 'World 21 Sky Kingdom and World 25 Zombie Acres are on the map');
+    const order = tiles.map(t => t.w);
+    check(order.indexOf(21) > order.indexOf(20) && order.indexOf(21) < order.indexOf(22), 'World 22 sits between World 21 and World 23: ' + order.join(','));
     await page.evaluate(() => { const b = document.querySelector('.wtile[data-w="21"]'); b && b.scrollIntoView({ block: 'center' }); });
     await page.waitForTimeout(400);
     await shot(page, 'worlds');
@@ -47,6 +58,7 @@ async function open(browser, file, vp) {
     check(info.eyebrow === 'World 22 · Team + versus' && info.cards.length === 4, 'World 22 page: eyebrow and 4 cards');
     check(info.cards.join('|') === '22-1 Submarine Duo|22-2 Treasure Diver Rope|22-3 Shipwreck Lights|22-4 Dolphin Race', 'card codes and names in order');
     check(info.flips.some(f => /World 21/.test(f)), 'World 22 flips back to World 21');
+    check(info.flips.some(f => /World 23/.test(f)), 'World 22 flips on to World 23');
     // previews animate: canvases change between two moments
     const grab = () => page.evaluate(() => [...document.querySelectorAll('.lvl canvas')].map(c => { try { return c.toDataURL().length + ':' + c.toDataURL().slice(-80); } catch (e) { return 'x'; } }));
     const a = await grab(); await page.waitForTimeout(900); const b = await grab();
@@ -54,6 +66,15 @@ async function open(browser, file, vp) {
     await shot(page, 'world22');
     await page.setViewportSize({ width: 640, height: 360 }); await page.waitForTimeout(400);
     await shot(page, 'world22-phone');
+    // the neighbours flip back to World 22: World 21's next button and World 23's back button
+    const flipTo = re => page.evaluate(src => { const r = new RegExp(src); const b = [...document.querySelectorAll('.flips button')].find(x => r.test(x.textContent)); b && b.click(); return !!b; }, re.source);
+    const flipsNow = () => page.evaluate(() => [...document.querySelectorAll('.flips button')].map(b => b.textContent.trim()));
+    for (const [away, back, msg] of [[/World 21/, /World 22 ▶/, 'World 21 page flips on to World 22'], [/World 23/, /◀ World 22/, 'World 23 page flips back to World 22']]) {
+      await flipTo(away); await page.waitForTimeout(700);
+      const fl = await flipsNow();
+      check(fl.some(f => back.test(f)), msg + ': ' + fl.join(' / '));
+      await flipTo(back); await page.waitForTimeout(700);
+    }
     check(errors.length === 0, 'no page errors on home screens ' + errors.slice(0, 3).join(' | '));
     await page.close();
   }
@@ -67,6 +88,7 @@ async function open(browser, file, vp) {
     for (let k = 0; k < 4; k++) {
       const r = await page.evaluate(async () => {
         const P = window.__pipbo, G = P.G;
+        if (G.mode === 'ready') P.readyGo();
         G.manual = true; G.introT = 0; G.cpuOn = [true, true];
         const i = G.levelIndex;
         let n = 0;
@@ -81,6 +103,7 @@ async function open(browser, file, vp) {
       if (k === 3) await shot(page, 'results-22-4');
       await page.click('[data-act="next"]');
       await page.waitForTimeout(900);
+      await page.waitForFunction(() => window.__pipbo.G.mode !== 'loading', null, { timeout: 60000 }); // (a drawn level waits for its first pictures)
       if (k < 3) {
         const now = await page.evaluate(() => window.__pipbo.levelCode(window.__pipbo.G.levelIndex));
         check(now === '22-' + (k + 2), 'next went to ' + now);
@@ -99,12 +122,12 @@ async function open(browser, file, vp) {
   {
     const { page, errors } = await open(browser, 'index.html');
     const ws = await page.evaluate(() => window.__pipbo.liveWorlds());
-    check(ws.length === 22, 'liveWorlds has 22 worlds: ' + ws.length);
+    check(ws.length >= 24 && ws.includes(21), 'liveWorlds has World 22 among ' + ws.length + ' worlds: ' + ws.join(','));
     for (const w of ws) {
       await page.evaluate(w => { const P = window.__pipbo; P.showTitle(); }, w);
       await page.waitForTimeout(150);
       await page.click('[data-act="worlds"]').catch(() => {});
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(150); await turnTo(page, w);
       await page.evaluate(w => { const b = document.querySelector('.wtile[data-w="' + w + '"]'); b && b.click(); }, w);
       await page.waitForTimeout(350);
     }

@@ -59,7 +59,7 @@ SUBD.foot = x => { let y = SUBD.land.y(x); if (x > 4984 && x < 5172) for (const 
   const LV = LEVELS.find(l => l.name === 'Submarine Duo');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(Math.ceil(SUBD.W / T), Math.ceil(SUBD.H / T), m => { m.put(19, 5, '1'); m.put(18, 5, '2'); }), {
-    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', loadScene: 'sea-reef', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
     cam: { zoom: 1.24, min: 0.6, look: 110, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
       pilot: { title: 'Pilot', act: 'turbo', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer the sub', howTo: ['A turbo burst smashes through cracked walls.'] },
