@@ -13,14 +13,14 @@
   S.Image = function () { return any; }; S.Element = S.HTMLElement = function () {}; S.HTMLCanvasElement = OffscreenCanvas; S.CanvasRenderingContext2D = OffscreenCanvasRenderingContext2D; S.getComputedStyle = () => any;
   S.innerWidth = 960; S.innerHeight = 540; S.devicePixelRatio = 1; S.K3D = S.MOVER3 = S.cpuNav3 = any; S.PV = any; S.mountPreviews = S.pvFrame = nothing;
 
-  const jobs = new Map(); let names = [], gen = 0, level = 0;
+  const jobs = new Map(); let names = [], gen = 0, level = 0, part = {};
   const load = m => { Object.assign(kept, m.kept); for (const f of m.load) try { importScripts(f); } catch (e) { console.warn('painter: ' + f + ': ' + e.message); } S.fit = nothing; };   // (the page says how big the picture is)
   // look through the whole level, nearest to the start first, with every picture put off: Painters.ask() writes down what is wanted
   const list = go => {
-    jobs.clear(); names = []; screen.width = go.w; screen.height = go.h; forgetPictures(-2);
+    jobs.clear(); names = []; part = {}; screen.width = go.w; screen.height = go.h; forgetPictures(-2);
     loadLevel(LEVELS.findIndex(d => d.world === go.world && d.name === go.name), 'ready'); G.mode = 'ready';
     Painters.on = true;
-    Painters.ask = (key, make, args) => { if (args) return true; if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(key); } return true; };
+    Painters.ask = (key, make, args) => { if (args) return true; const n = Painters.room(); if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(Painters.aside ? '~' + key : key); part[key] = [n, n]; } else part[key][1] = n; return true; };   // (part: the first and the last room that shows it)
     Quill._for = G.level; Quill.opens = false; Quill.scouting = true;
     const L = G.level, own = G.lmode && G.lmode.backdrop, all = { sky: () => own && hook('backdrop'), back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
     const look = () => { for (const k in all) try { ctx.save(); all[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } };
@@ -47,7 +47,7 @@
   let lettered, ready = new Promise(r => { lettered = r; });
   const letters = list => Promise.all(list.map(f => { const face = new FontFace(f.family, `url(${f.url})`, { weight: f.weight, style: f.style, unicodeRange: f.range || 'U+0-10FFFF' }); S.fonts.add(face); return face.load().catch(() => 0); }));
   const work = m => {
-    if (m.load) load(m); else if (m.go) { gen = m.go.gen; postMessage({ gen, list: list(m.go) }); }
+    if (m.load) load(m); else if (m.go) { gen = m.go.gen; postMessage({ gen, list: list(m.go), part: Painters.room() ? part : null }); }
     else if (m.paint && m.paint.gen === gen) try { paint(m.paint); } catch (x) { postMessage({ gen, key: m.paint.key, why: x.message }); }
   };
   S.onmessage = e => {
