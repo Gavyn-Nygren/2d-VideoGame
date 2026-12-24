@@ -8,6 +8,7 @@
                plane0..1, tramp, copter
      things    hoopB / hoopF (the far and the near half of a ring, 100 wide), balloon0..4 (4 = the gold star), cone, crate, bag,
                front0..5 (house fronts of plywood, 0, 0 = the foot of the middle), palm
+     FILM.splash(x, y, k, col, air)   something big falls into water      FILM.puffOf(q, u)   how puffs of js/fx.js look here
      FILM.fire(x, y, s, t)       a fire                 FILM.ring(x, y, s, t, half, o)   half a hoop with flames on it
      FILM.halo(x, y, s, t, half, { lit })   the same lying flat
      FILM.ramp(x0, y0, x1, y1, base, o)   a ramp of planks on a scaffold
@@ -236,6 +237,30 @@ const FILM = (() => {
   }, 1.1));
 
   /* ---------- things that move ---------- */
+  // Smoke, dust, spray and fire that fly about: the soft puffs of js/fx.js as lumps of ink and gouache (softOf of every mode of World 36),
+  // in the colours nearest to what the puff was to be. A trail in a hero's own colour stays soft. FILM.puffs() names them for the painters
+  const PUFF = {
+    spray: { deep: '#2f6f80', mid: '#6fb0b4', lite: '#c4e0d8', foam: '#f6f4e6', line: '#2a4c56' }, steam: { deep: '#9a938c', mid: '#c8c0b4', lite: '#e8e0d0', foam: '#fbf5e6', line: '#5c5450', dry: true }, dust: { deep: '#8f6a58', mid: '#bd9678', lite: '#dfc09c', foam: '#efdcba', line: '#6b4a3e', dry: true },
+    soot: { deep: '#2f282c', mid: '#574c4c', lite: '#7d6f69', foam: '#a2948a', line: '#1c1518', dry: true }, fire: { deep: '#8f2c16', mid: '#d2581e', lite: '#f0993a', foam: '#ffe08c', line: '#5a170c', dry: true },
+  }, kinds = new Map();
+  const puffKind = col => {
+    let k = kinds.get(col); if (k !== undefined) return k; const m = /rgba?\(([^)]+)\)/.exec(col), [r, g, b, a = 1] = m ? m[1].split(',').map(Number) : hexRgb(col) || [255, 255, 255], hi = Math.max(r, g, b), lo = Math.min(r, g, b), L = (r * 3 + g * 5 + b) / 2295, S = hi ? (hi - lo) / hi : 0;
+    const n = b > r + 60 || g > r + 40 ? '' : hi > 215 && S > 0.55 ? 'fire' : b > r + 12 && L > 0.8 ? 'spray' : L < 0.5 ? 'soot' : S < 0.13 ? 'steam' : 'dust'; k = n ? [PUFF[n], Math.min(1, a + 0.12)] : null; if (kinds.size > 200) kinds.clear(); kinds.set(col, k); return k;
+  };
+  let nth = 0;
+  A.puffOf = (q, u) => {
+    const r = q.size, k = q.foam ? [PUFF.spray, 1] : puffKind(q.col); if (!k || q.grow < 0) { ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); return; } const i = q.nth || (q.nth = nth = nth % 997 + 1), z = q.foam ? r : Math.min(r * 0.72, 30 + r * 0.24);
+    const w = ctx; ctx = Quill.raw(ctx); try { QWater.foam(q.x, q.y, z * (0.72 + 0.28 * Math.min(1, u * 3)), i, k[0], k[1], i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)); } finally { ctx = w; }
+  };
+  A.puffs = () => { for (const k in PUFF) for (let i = 0; i < 6; i++) QWater.foam(0, 0, 20, i, PUFF[k], 0); };
+  // Somebody or something big falls into water (k: 1 a small hop, 6 flat on the belly): a crown of foam that shoots up at its rim, falls
+  // back and leaves rings. air = a tank that bursts: the water flies every way, and there are no rings
+  A.splash = (x, y, k = 2, col = '#f6f4e6', air = false) => {
+    const q = Math.sqrt(k), w = 17 * q, lump = (X, vx, vy, size, life) => fxAdd({ kind: 'soft', foam: 1, x: X, y, vx, vy, life, col, size, grow: size * 0.35, grav: 900 }), R = (a, b) => a + Math.random() * (b - a);
+    for (let i = 0; i < 15 * k; i++) { const a = R(-0.8, 0.8), v = R(130, 330) * q; fxAdd({ kind: 'drop', x: x + R(-0.8, 0.8) * w, y, vx: Math.sin(a) * v, vy: -Math.cos(a) * v, life: R(0.4, 0.8), col, size: R(1.6, 3.8), grav: 1100 }); }
+    for (let i = 0, n = Math.round(3 + 3.4 * q); i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, up = R(0.75, 1.1) * (140 + 96 * q); lump(x + u * w, u * 46 * q + (air ? R(-120, 160) : 0), -up * (0.72 + 0.28 * Math.abs(u)), R(5, 9) + 3 * q, R(0.46, 0.62) + 0.05 * q); if (i % 2) lump(x + u * w * 0.7, u * 30 * q, -up * 0.5, R(7, 10) + 4 * q, R(0.4, 0.56) + 0.05 * q); }
+    if (!air) for (const [r, l] of [[34, 0.55], [52, 0.85]]) fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: l, col: '#e8f4ec', size: r * q * 1.3, width: 3, grav: 0, flat: 0.22 });
+  };
   // flames, as a pen draws them: ten pictures of tongues that lick up, one after the other. 0, 0 = the middle of their foot,
   // about 40 wide and 64 high
   const tongue = (g, x, w, h, bend, k) => { g.moveTo(x, w * 0.22); g.quadraticCurveTo(x - w * 0.8, w * 0.2, x - w, 0); g.quadraticCurveTo(x - w * 1.24, -h * 0.34, x - w * 0.4 + bend * 0.3, -h * 0.62); g.quadraticCurveTo(x - w * 0.05 + bend * 0.7, -h * 0.8, x + bend, -h); g.quadraticCurveTo(x + w * 0.6 + bend * 0.5, -h * 0.62, x + w * 0.86 + bend * 0.12, -h * 0.4); g.quadraticCurveTo(x + w * 1.24, -h * 0.2, x + w * k, 0); g.quadraticCurveTo(x + w * 0.8, w * 0.2, x, w * 0.22); g.closePath(); };

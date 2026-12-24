@@ -194,7 +194,7 @@ MODES.stuntfall = {
     const w = this.water(st, L.y), dn = (a.in.down ? 1 : 0) + (b.in.down ? 1 : 0), up = a.in.up || b.in.up, vt = w >= 0 ? 235 + dn * 40 : up ? 280 : SF.fall * 0.96 + dn * 110; L.vx += (s * SF.side * (w >= 0 ? 0.7 : 1) - L.vx) * Math.min(1, dt * 6.5); if (L.vy < -20) L.vy += 1500 * dt; else L.vy += (vt - L.vy) * Math.min(1, dt * (w >= 0 ? 5 : 3.4));
     const y0 = L.y; L.x = clamp(L.x + L.vx * dt, SF.x0(L.y) + 70, SF.x1(L.y) - 70); L.y += L.vy * dt; this.wetness(st, L, y0, w); if (L.vy > 0) this.cross(st, L, y0, true); if (st.link) this.spots(st, L);
   },
-  wetness(st, u, y0, w) { for (const [i, a] of SF.WATER) if (y0 < a + 26 && u.y >= a + 26 && !st.pour[i]) { FX.splash(u.x, a + 8, 2.4, '#dff8ff'); Sfx.play('sfSplash'); u.vy *= 0.6; } if (w >= 0) for (const h of st.P) h.wet = 1; if (w >= 0 && Math.random() < 0.12) FX.bubbles(u.x, u.y - 40, 1); },
+  wetness(st, u, y0, w) { for (const [i, a] of SF.WATER) if (y0 < a + 26 && u.y >= a + 26 && !st.pour[i]) { FILM.splash(u.x, a + 8, 2.4); Sfx.play('sfSplash'); u.vy *= 0.6; } if (w >= 0) for (const h of st.P) h.wet = 1; if (w >= 0 && Math.random() < 0.12) FX.bubbles(u.x, u.y - 40, 1); },
   one(st, h, dt) {
     if (h.pole) return this.swing(st, h, dt);
     const d = h.stun > 0 ? 0 : h.tow || clamp(h.in.x * (h.mag ? 0.35 : 1) + h.mag, -1, 1); if (d) h.face = d > 0 ? 1 : -1;
@@ -405,7 +405,9 @@ MODES.stuntfall = {
 /* ---------- the drawing ---------- */
 Object.assign(MODES.stuntfall, {
   // everything that shows up later, for the painters in the background
+  softOf(q, u) { FILM.puffOf(q, u); },
   pictures() {
+    FILM.puffs();
     const S = k => FILM.sprite(k), n = (k, m) => { for (let i = 0; i < m; i++) S(k + i); }; for (const k of G.level.def.scenes) Backdrop.get(k);
     for (const r of G.mst.rows) { if (r.name === 'banner' || r.name === 'wash' || r.name === 'cradle') continue; let a = r.x0; for (const [g, h] of r.gaps || []) { FILM.slab(a, g - h, r.y, r.k); a = g + h; } FILM.slab(a, r.x1, r.y, r.k); }
     n('puff', 4); n('faller', 2); n('goose', 2); n('room', 11); n('shaft', 2); n('face', 3); n('tall', 2); n('awn', 2); n('fish', 3); n('wash', 12); n('fhole', FILM.HOLES.length); n('fstreet', 2); n('front', 6); n('b-bball', 5); n('b-cream', 2); for (const k of 'gwts') n('fjag' + k, 2); for (const ch of 'HOTELGIANCRD') { S('nl-' + ch); S('nl-' + ch + 'x'); } for (let i = 0; i < 8; i++) for (const m of 'ab') S('peep' + i + m);

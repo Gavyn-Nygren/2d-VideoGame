@@ -174,7 +174,7 @@ MODES.takeone = {
     if (t === 'glass') { o.hit = 0.01; Sfx.play('sfSmash'); FX.shards(X, Y - 60, 24, ['#e8fbff', '#bfeaf6', '#ffffff'], 500); S([['glass', 12]], X, Y - 40, vx); this.cry('Sorry!', X, Y - 150, '#ffffff', 28); this.slow(st, 0.34, 0.36); return; }
     o.hit = 0.01; FX.smoke(X, Y - 20, 5, 'rgba(206,190,166,0.45)', 11);
     const D = { cow: ['chMoo', [['card', 7]], 'Moo?'], cop: ['chCard', [['card', 7]], 'Stop! In the name of...'], boxes: ['chCard', [['box', 6], ['card', 4]], ''], stall: ['chFruit', [['orange', 14], ['plank', 5], ['cloth', 2]], 'My melons!'], coop: ['chCluck', [['chick', 4], ['quill', 12], ['plank', 3]], 'Bawk!'], pumpkins: ['chFruit', [['pump', 4], ['orange', 5]], ''], china0: ['chChina', [['plate', 14]], ''], china1: ['chChina', [['plate', 16]], 'Oops.'], hats: ['chCard', [['hat', 7]], ''], teddy: ['chSqueak', [['bear', 4]], 'Squeak!'], gnomes: ['chChina', [['gnome', 3], ['brick', 4]], ''], scent: ['chChina', [['bottle', 9]], 'Lovely smell!'], dummy: ['chCard', [['hat', 1], ['card', 3], ['arm', 3]], 'Pardon me!'], wash: ['sfCloth', [['cloth', 7]], ''], pigeons: ['chCoo', [['quill', 8]], ''], wtank: ['sfSplash', [['plank', 9]], 'SPLASH!'] }[t];
-    if (D) { Sfx.play(D[0]); if (t !== 'cow') Sfx.play('chCard'); S(D[1], X, Y - 40, vx); if (D[2] && this.say(st, 'w' + t, 9)) this.cry(D[2], X + 40, Y - 150, '#ffffff', 26); } if (t === 'wtank') for (const q of [-30, 30]) FX.splash(X + q, Y - 60, 0.9, '#cfe4e8'); if (t === 'scent') for (const q of ['rgba(214,150,150,0.34)', 'rgba(150,186,190,0.34)', 'rgba(226,196,140,0.34)']) FX.smoke(X, Y - 50, 5, q, 17); if (t === 'pigeons') for (let i = 0; i < 7; i++) st.bits.push({ k: 'pigeon', x: X + (i - 3) * 30, y: Y - 10, vx: vx * 0.8 + (i - 3) * 70, vy: -330 - (i * 53) % 160, r: 0, vr: 0, s: 1, t: 0, i, end: 1.7, fl: 1e6, g: 0 });
+    if (D) { Sfx.play(D[0]); if (t !== 'cow') Sfx.play('chCard'); S(D[1], X, Y - 40, vx); if (D[2] && this.say(st, 'w' + t, 9)) this.cry(D[2], X + 40, Y - 150, '#ffffff', 26); } if (t === 'wtank') for (const q of [-30, 30]) FILM.splash(X + q, Y - 60, 1.6, '#e4f2ea', true); if (t === 'scent') for (const q of ['rgba(214,150,150,0.34)', 'rgba(150,186,190,0.34)', 'rgba(226,196,140,0.34)']) FX.smoke(X, Y - 50, 5, q, 17); if (t === 'pigeons') for (let i = 0; i < 7; i++) st.bits.push({ k: 'pigeon', x: X + (i - 3) * 30, y: Y - 10, vx: vx * 0.8 + (i - 3) * 70, vy: -330 - (i * 53) % 160, r: 0, vr: 0, s: 1, t: 0, i, end: 1.7, fl: 1e6, g: 0 });
     const pal = { teddy: 'bear', gnomes: 'gnome', coop: 'chick', hats: 'hat' }[t]; if (pal && h.pals.length < 3 && !h.pals.includes(pal)) h.pals.push(pal);
   },
   hits(st, h, dt) {
@@ -294,7 +294,9 @@ Object.assign(MODES.takeone, {
   STAIRS: [[46200, 47100], [50600, 51500]],
 
   // every picture of the chase, so that the painters in the background have them ready before they are needed
+  softOf(q, u) { FILM.puffOf(q, u); },
   pictures() {
+    FILM.puffs();
     const st = G.mst, S = k => FILM.sprite(k), n = (k, m) => { for (let i = 0; i < m; i++) S(k + i); }; for (const k of G.level.def.scenes) Backdrop.get(k); for (let i = 19; i < 27; i++) this.hillPiece(i);
     for (const k of ['swall', 'sfloor', 'chcloth', 'belt0', 'belt1', 'bframe', 'broller', 'drum', 'gridlamps', 'wall0', 'op', 'boss', 'slate', 'sparky', 'lamp', 'boom', 'carB0', 'carF0', 'carB1', 'carF1', 'cwheel', 'belly', 'vanS', 'vanB', 'vanF0', 'idol', 'mag0', 'mag1a', 'mag1b', 'star', 'wall9', 'plinth']) S(k); for (const k of ['op', 'strut', 'carF0', 'carF1']) S(FILM.face(k, true));
     n('lady', 6); for (const k of ['strut', 'tree0', 'tree1', 'hedge', 'lampp', 'wirep', 'tub', 'postbox', 'chrope']) S(k); for (let i = 0; i < 8; i++) for (const m of 'ab') { S('peep' + i + m); S('fan' + i + m); }

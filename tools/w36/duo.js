@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // World 36's team levels played by two people, both of them late and forgetful, without the computer; and by anybody whose
 // take is wound back in the middle of play, again and again (heroes put down on earlier spots find traps that whole runs hide).
-//   node tools/w36/duo.js <36-1|36-2|36-3> [--runs=10] [--first=1] [--late=0.18] seconds everybody is late, more or less  [--toss=0] every so many seconds back to an earlier place
+//   node tools/w36/duo.js <36-1|36-2|36-3> [--runs=10] [--first=1] [--late=0.18] seconds everybody is late, more or less (0: two computers)  [--toss=0] every so many seconds back to an earlier place
 // Prints for each run the time, the retakes and the longest stop. It does not draw. A stop of more than 70 s is a fault.
 'use strict';
 const path = require('path'), { chromium } = require('playwright');
@@ -13,7 +13,7 @@ const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x
     errs.length = 0; const q = await p.evaluate(({ code, r, late, toss }) => {
       let a = (r * 7919 + 17) >>> 0; Math.random = () => { a ^= a << 13; a >>>= 0; a ^= a >> 17; a ^= a << 5; a >>>= 0; return a / 4294967296; }; for (let i = 0; i < 9; i++) Math.random();
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random, me = [0, 1].map(() => ({ lag: late, lagT: 0, q: [], stop: 0, next: 2 + R() * 3, seen: {}, t: 0 })); window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; CPU.errs.clear(); CPU.skillOf = [null, null]; G.manual = true; G.cpuOn = [true, true];
-      CPU.filter = (h, out, dt) => {
+      if (late > 0) CPU.filter = (h, out, dt) => {
         const m = me[h.id], o = {}; m.t += dt; for (const k in out) o[k] = out[k]; for (const k of ['left', 'right', 'up', 'down', 'jump', 'act']) if (o[k]) { const id = k + Math.floor(m.t / 2.5); if (m.seen[id] === undefined) m.seen[id] = R() < Math.min(0.94, 0.6 + m.t * 0.004); if (!m.seen[id]) o[k] = false; }
         if ((m.lagT -= dt) <= 0) { m.lagT = 1 + R() * 2; m.lag = late * (0.3 + R() * 1.4); } m.q.push(o); const z = m.q.length > m.lag * 120 ? m.q.shift() : {}; if (m.q.length > m.lag * 120 + 1) m.q.shift(); if ((m.next -= dt) <= 0 && m.stop <= 0) { m.next = 1.5 + R() * 4; m.stop = 0.3 + R() * 0.8; } if (m.stop > 0) { m.stop -= dt; return {}; } return z;
       };

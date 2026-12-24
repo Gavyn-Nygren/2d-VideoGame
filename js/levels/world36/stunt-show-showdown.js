@@ -138,8 +138,8 @@
       P.vy += SS.G * dt; const ix = (i.right ? 1 : 0) - (i.left ? 1 : 0); P.vx += (ix * 150 - (ix ? P.vx * 0.6 : 0)) * dt * 2; P.x = clamp(P.x + P.vx * dt, SS.CX - 300, SS.CX + 300); P.y += P.vy * dt; P.tuck = i.act; P.av += ((i.act ? 640 : 74) - P.av) * Math.min(1, dt * (i.act ? 7 : 9)); P.rot += P.av * d * dt; P.spin += P.av * dt; const n = Math.floor((P.spin + 30) / 360); if (n > P.said) { P.said = n; Sfx.play('shFlip', n); }
       for (const s of A.stars) if (!s.got && s.id === P.id && Math.hypot(s.x - P.x, s.y - P.y + 26) < 48) { s.got = 1; gain(st, P, 1, '', s.x, s.y - 20); FX.glint(s.x, s.y, '#fff2b0', 18); }
       if (P.y < SS.WY + 6) return; const a = ((P.rot % 180) + 180) % 180, err = Math.min(a, 180 - a), g = P.gold ? 1.35 : 1, turns = Math.floor((P.spin + 40) / 360), X = P.x; P.s = 'wet'; P.wet = 0; P.vy *= 0.4; A.waves.push({ x: X, t: 0, k: err > 30 * g ? 1.8 : err > 12 * g ? 1 : 0.5 });
-      if (err > 30 * g) { st.stat.falls[P.id]++; Sfx.play('shFlop'); FX.splash(X, SS.WY, 6, '#ffffff'); FX.splash(X, SS.WY, 4, '#a8f0f4'); word('SPLAT!', X, SS.WY - 90, '#ffd0c0', 40); fxShake(0.25); Cam.kick(0, 9); return; }
-      Sfx.play('shPlunge'); FX.splash(X, SS.WY, err < 12 * g ? 1.6 : 3, '#ffffff'); st.stat.flips[P.id] += turns; if (turns) gain(st, P, turns, turns + (turns > 1 ? ' turns' : ' turn'), X, SS.WY - 130, turns > 2); gain(st, P, err < 12 * g ? 3 : 2, err < 12 * g ? 'Like a needle!' : 'Clean!', X, SS.WY - 90, err < 12 * g); if (Math.abs(X - tx(P.id)) < 30) gain(st, P, 1, 'Bullseye!', X, SS.WY - 50); return;
+      if (err > 30 * g) { st.stat.falls[P.id]++; Sfx.play('shFlop'); FILM.splash(X, SS.WY, 6); word('SPLAT!', X, SS.WY - 90, '#ffd0c0', 40); fxShake(0.25); Cam.kick(0, 9); return; }
+      Sfx.play('shPlunge'); FILM.splash(X, SS.WY, err < 12 * g ? 1.6 : 3); st.stat.flips[P.id] += turns; if (turns) gain(st, P, turns, turns + (turns > 1 ? ' turns' : ' turn'), X, SS.WY - 130, turns > 2); gain(st, P, err < 12 * g ? 3 : 2, err < 12 * g ? 'Like a needle!' : 'Clean!', X, SS.WY - 90, err < 12 * g); if (Math.abs(X - tx(P.id)) < 30) gain(st, P, 1, 'Bullseye!', X, SS.WY - 50); return;
     }
     P.wet += dt; P.vy *= Math.exp(-dt * 4); P.y = SS.WY + 40 * Math.exp(-P.wet * 3) + (P.wet > 0.5 ? 12 : 26); P.rot = 0;
   }
@@ -313,7 +313,8 @@
   }
 
   Object.assign(MODES.stuntshow, {
-    pictures() { F.scenes(); const hs = []; for (const k in COURSE) for (const [, h] of COURSE[k]) hs.push([h, true], [h * 0.82, false]); T0.pictures(hs, COURSE.city.filter(q => q[3] === 'gap').map(q => q[2] - 8)); for (const k of G.level.def.scenes) Backdrop.get(k); },
+    softOf(q, u) { F.puffOf(q, u); },
+    pictures() { F.scenes(); F.puffs(); const hs = []; for (const k in COURSE) for (const [, h] of COURSE[k]) hs.push([h, true], [h * 0.82, false]); T0.pictures(hs, COURSE.city.filter(q => q[3] === 'gap').map(q => q[2] - 8)); for (const k of G.level.def.scenes) Backdrop.get(k); },
     opening(st) { if (st.act) camera(st, 0, true); },
     backdrop() { const st = G.mst; if (st.act) Backdrop.draw('w36' + st.act.look); return true; },
     draw() { const st = G.mst; if (!st.P) return; ({ bike: drawBikes, dive: drawDive, plane: drawPlanes, bounce: drawBounce })[st.act.key](st); },
