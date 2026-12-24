@@ -119,5 +119,5 @@ const AV = (() => {
   }
   // the whole view once, for the painters: what only shows later in a night or a storm is asked for as well
   function all() { air(); stars(); CLOUDS.forEach(cloud); for (const n in ORBS) orb(n, ...ORBS[n]); wheel(); cock(); bank(); }
-  return { pic, lit, put, sky, land, yard, all, glow, FALL, YARD, LAND, low, PUMP };
+  return { pic, lit, put, sky, land, yard, all, glow, FALL, YARD, LAND, low, PUMP, RIDGE };
 })();
