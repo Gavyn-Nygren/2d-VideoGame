@@ -219,7 +219,9 @@ MODES.cannon = {
     } else if (h.carry === 'iron' && st.stop > 0 && st.racks > 0 && Math.abs(x - CANNON.rack) < 20 && up > 250 && up < 268) { h.carry = 'chain'; st.racks--; st.rackT = 3; cannonFx('take', { x: cannonCx(p), y: p.y, kind: 'chain' }); }
     if (h.carry && main && Math.abs(x - CANNON.funnel) < 21 && st.gun.load.length < CANNON.cap && !(st.fire)) { st.gun.load.push(h.carry); st.gun.eat = 1; cannonFx('load', { x: tr.x + CANNON.funnel, y: tr.y - 230, kind: h.carry, n: st.gun.load.length }); h.carry = null; p.sy = 0.85; p.sx = 1.12; }
     const F = st.fire; if (F && F.s === 'wait' && main && Math.abs(x - CANNON.funnel) < 24 && st.seat >= 0) { Object.assign(F, { s: 'in', t: 0, id: k }); h.carry = null; cannonFx('climbin', { x: tr.x + CANNON.funnel, y: tr.y - 230 }); return; }
-    if (fresh && !h.lock) { if (st.seat < 0 && main && Math.abs(x - CANNON.seat) < 34 && !h.carry) { st.seat = k; h.lock = true; Sfx.play('cannonHop'); return; } if (h.cd <= 0) { h.swing = CANNON.swat; h.cd = 0.34; cannonFx('swing', { x: cannonCx(p), y: p.y + 8, id: k }); } }
+    if (fresh && !h.lock) { if (st.seat < 0 && main && Math.abs(x - CANNON.seat) < 34) { // (what they carry goes into the funnel, or down on the deck if it is full; a ball or a chain rolls back to its place)
+      if (h.carry) { if (st.gun.load.length < CANNON.cap && !F) { st.gun.load.push(h.carry); st.gun.eat = 1; cannonFx('load', { x: tr.x + CANNON.funnel, y: tr.y - 230, kind: h.carry, n: st.gun.load.length }); } else if (h.carry !== 'iron' && h.carry !== 'chain') st.items.push({ kind: h.carry, x: 200, up: 176, fuse: h.carry === 'bomb' ? h.fuse : 9999, t: 0 }); h.carry = null; }
+      st.seat = k; h.lock = true; Sfx.play('cannonHop'); return; } if (h.cd <= 0) { h.swing = CANNON.swat; h.cd = 0.34; cannonFx('swing', { x: cannonCx(p), y: p.y + 8, id: k }); } }
     if (h.swing > 0) this.swat(st, p, h);
     for (const f of st.floats) if (!f.by && Math.abs(f.x - cannonCx(p)) < 26 && Math.abs(f.y - p.y - 13) < 30) this.gotEgg(st, f, f.x, f.y);
   },

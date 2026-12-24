@@ -230,7 +230,8 @@ MODES.seesaw = {
       if (p.alive && p.onMover === st.hay && !st['hay' + k]) { st['hay' + k] = true; FX.leaves(p.x, SEESAW.hay.top, 34, ['#f7dc82', '#eac25c', '#cf9d3e', '#fbe9a8']); FX.dust(p.x, SEESAW.hay.top, 0, 12, 'rgba(240,210,130,0.8)'); FX.word('FLOMP!', p.x, p.y - 26, '#ffd447', 26); fxShake(0.24); Sfx.play('seesawThud'); Sfx.play('boing'); }
       else if (p.alive && st.leap[k] && p.grounded && p.onMover !== st.hay && !st['oof' + k]) { st['oof' + k] = true; p.stun = 0.5; FX.word('Oof!', p.x, p.y - 26, '#fff', 20); fxShake(0.2); Sfx.play('stomp'); }
     });
-    if (ps.every(p => p.alive && p.onMover === st.hay)) st.hayT += dt; if (st.hayT > 0.35 && !st.done) { st.done = 0.01; Sfx.play('win'); for (let i = 0; i < 60; i++) confetti(SEESAW.hay.x + Math.random() * 200, SEESAW.hay.top - 20); Cam.punch(0.08); }
+    const inHay = p => p.alive && p.grounded && p.x + p.w > SEESAW.hay.x && p.x < SEESAW.hay.x + SEESAW.hay.w && seesawFeet(p) > SEESAW.hay.top - 90; if (ps.some(p => p.onMover === st.hay) && ps.every(inHay)) st.hayT += dt; // (one on the other's head is in the hay too)
+    if (st.hayT > 0.35 && !st.done) { st.done = 0.01; Sfx.play('win'); for (let i = 0; i < 60; i++) confetti(SEESAW.hay.x + Math.random() * 200, SEESAW.hay.top - 20); Cam.punch(0.08); }
     if (st.done) { st.done += dt; ps.forEach(p => { p.mood = 'happy'; p.pose = 'cheer'; }); if (st.done > 1.5) levelClear(); }
   },
 

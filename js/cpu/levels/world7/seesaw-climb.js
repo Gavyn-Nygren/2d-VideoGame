@@ -8,6 +8,21 @@
   const onB = (b, q, s) => q.alive && b.on[q.id] && (seesawCx(q) - b.x) * s > b.half * 0.25;
   const air = (p, x, tol = 5) => { const o = {}; cpuSteer(o, p, x, tol); return o; };
   const over = (b, q) => !q.grounded && Math.abs(cpuCx(q) - b.x) < b.half + 8 && feet(q) < b.fl + 4 && feet(q) > b.fl - 460;
+  // what the person does has to last a moment before the computer changes its own mind: nobody leaves their spot because
+  // somebody walks past it
+  // (v null: they show nothing either way. The doubt goes slowly again, so somebody hopping about on the spot counts too)
+  const settle = (st, key, v, dt, secs, first) => {
+    const k = '_set_' + key, t = '_doubt_' + key; if (st[k] === undefined) { if (v === null) return first; st[k] = v; } if (v === null) return st[k];
+    st[t] = Math.max(0, (st[t] || 0) + (st[k] !== v ? dt : -dt * 0.4)); if (st[t] > secs) { st[k] = v; st[t] = 0; } return st[k];
+  };
+  // the partner stands in the way, on the floor or on the same plank: over them in one jump
+  function past(st, p, o, out, dt) {
+    const d = out.right ? 1 : out.left ? -1 : 0, q = st.hopover;
+    if (q) { q.t += dt; if (p.grounded && q.t > 0.12 || q.t > 1) st.hopover = null; else return { left: q.d < 0 && (cpuCx(p) - cpuCx(o)) * q.d < 44, right: q.d > 0 && (cpuCx(p) - cpuCx(o)) * q.d < 44, jump: p.grounded ? tap(p) : p.vy < 0 }; }
+    if (G.mst.gb.state === 'sway' && G.mst.b4.on[p.id]) return out; // (both belong on this end)
+    const by = (cpuCx(o) - cpuCx(p)) * d, went = Math.abs(p.x - st.was); st.was = p.x; const block = d && p.grounded && !out.jump && o.alive && by > 0 && by < 30 && Math.abs(feet(o) - feet(p)) < 30 && went < 0.3;
+    if (cpuFor(st, 'block', block, dt) > 0.25) { st._for_block = 0; st.hopover = { d, t: 0 }; out.jump = tap(p); } return out;
+  }
   // stand on this end of a seesaw; jump along with the launch for a SUPER
   function sit(st, p, b, s, row, dt, line) {
     const x = b.x + s * (b.half - 22), out = {};
@@ -28,7 +43,7 @@
     const M = G.mst, b = M.b1, f = M.fly[p.id];
     if (f && !p.grounded) return air(p, 23.4 * T, 8);
     if (lo > 0) return sit(st, p, b, 1, 89, dt, 'Pull the lever up there!');
-    const oHigh = N(o) < 12 && feet(o) < 89 * T - 4, low = onB(b, o, 1) || (N(o) > 16.5 && !oHigh);
+    const oHigh = N(o) < 12 && feet(o) < 89 * T - 4, low = settle(st, 'low', onB(b, o, 1) || (N(o) > 16.5 && !oHigh), dt, onB(b, o, 1) ? 0.4 : 1);
     if (info.partnerCpu ? p.id === 0 : !low) return sit(st, p, b, 1, 89, dt, 'Climb up and jump on the high end!');
     if (!p.grounded && st.go && feet(p) < b.fl - 6) return drop(st, p, b, -1, 11 * T);
     st.go = false;
@@ -58,26 +73,29 @@
     if (f && !p.grounded) return air(p, 38.6 * T, 8);
     if (them > 3) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Pull the lever!'); }
     const oSit = onB(b, o, -1), oUp = ledge(o) || (o.onMover && o.onMover.kind === 'pan') || (N(o) > 52.6 && feet(o) < 59.9 * T);
-    const jumper = info.partnerCpu ? p.id === 1 : st.jmp ? !oUp || ledge(p) : oSit; st.jmp = jumper;
+    // (they stay down here near the seesaw: it's for the computer to ride up)
+    const stays = cpuFor(st, 'stays', them === 3 && !oUp && N(o) < 52 && Math.abs(cpuCx(o) - b.x) < b.half + 130, dt), jumper = info.partnerCpu ? p.id === 1 : settle(st, 'jmp', st.jmp ? !oUp || ledge(p) : oSit || stays > 4, dt, 0.5); st.jmp = jumper;
     if (!jumper) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Ride up and jump on the high end!'); }
     if (ledge(p) && (st.jmp || p.x > 0)) { if (oSit && b.t < -0.9) { st.go = true; return drop(st, p, b, 1, 53 * T); } cpuSteer(out, p, 53.9 * T, 5); return out; }
     if (!p.grounded && st.go && x > 1430) return drop(st, p, b, 1, 53 * T);
     st.go = false;
-    if (x > 57 * T - 20 || p.onMover && p.onMover.kind === 'pan' || !p.grounded) return pans(st, p, true);
+    if (x > 57 * T - 20 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, true); if (!p.grounded) { out.right = true; out.jump = p.vy < 0; return out; }
     return go(st, p, 56.7, 59, 5);
   }
   function hall(st, p, o, dt, info, them) {
     const M = G.mst, b = M.b4, x = cpuCx(p), out = {}, col = s => b.x + s * (b.half - 22), all = M.bells.every(q => q.rung);
     if (M.gb.state === 'fall' || M.gb.state === 'done') return M.glass || p.y < 14 * T ? air(p, (45.4 + p.id * 1.2) * T, 8) : {};
-    if (all) { const s = info.partnerCpu ? -1 : b.on[o.id] ? Math.sign(seesawCx(o) - b.x) || -1 : -1; if (M.gb.state === 'sway') cpuSay(p, 'Both on this end, quick!', 2.5); if (M.fly[p.id]) { cpuSteer(out, p, col(s), 6); return out; } if (b.on[p.id] || over(b, p)) { cpuSteer(out, p, col(s) + (p.id ? 14 : -14), 5); return out; } return go(st, p, col(s) / T, 39, 6); }
+    if (all) { const s = info.partnerCpu ? -1 : b.on[o.id] ? Math.sign(seesawCx(o) - b.x) || -1 : -1; if (M.gb.state === 'sway') cpuSay(p, 'Both on this end, quick!', 2.5); if (M.fly[p.id]) { cpuSteer(out, p, col(s), 6); return out; } if (b.on[p.id] || over(b, p)) { if (!st.ord || Math.abs(cpuCx(o) - x) > 12 && Math.abs(feet(o) - feet(p)) < 20) st.ord = b.on[o.id] ? (cpuCx(o) < x ? 14 : -14) : p.id ? 14 : -14; cpuSteer(out, p, col(s) + st.ord, 5); return out; } return go(st, p, col(s) / T, 39, 6); }
     // in the air, or standing where the partner will come down on the other end: keep to your own end
     if (M.fly[p.id] && !p.grounded) { const s = st.side || Math.sign(x - b.x); return air(p, col(s), 5); }
     if (b.on[p.id]) st.side = Math.sign(x - b.x) || 1;
     const flying = !!M.fly[o.id] || (o.alive && !o.grounded && Math.abs(seesawCx(o) - b.x) < b.half + 60 && feet(o) < b.fl - 40);
     if (b.slam && b.on[p.id]) { out.jump = tap(p); return out; }
-    const right = info.partnerCpu ? p.id === 0 : cpuFor(st, 'rt', onB(b, o, 1) || (N(o) > 49 && !M.fly[o.id]), dt) > 0.15 ? false : N(o) < 40.2 || st.right !== false; st.right = right;
+    // (whichever end the person has chosen, the other one is the computer's; as long as they are up in the air nothing changes)
+    const theirs = !o.alive || M.fly[o.id] ? null : onB(b, o, 1) || N(o) > 49 ? false : N(o) < 47 ? true : null;
+    const right = info.partnerCpu ? p.id === 0 : settle(st, 'rt', theirs, dt, 0.6, true); st.right = right;
     // the partner's weight has swung this end up: hop onto it from below, then hop on it to throw them
-    if (right && b.t < -0.5 && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
+    if (right && (b.t < -0.5 || cpuFor(st, 'even', b.on[p.id] && onB(b, o, -1) && Math.abs(b.t) < 0.3, dt) > 2.5) && !flying && Math.abs(x - col(1)) < 26 && feet(p) > b.fl - 130) {
       cpuSteer(out, p, col(1), 5); const hop = b.on[p.id] ? cpuFor(st, 'hop', onB(b, o, -1), dt) > 0.3 : p.grounded; out.jump = p.grounded ? hop && tap(p) : p.vy < 0; return out;
     }
     if (right) { if (flying && b.on[p.id]) { cpuSteer(out, p, col(st.side), 5); return out; } if (b.on[p.id] || over(b, p)) {
@@ -87,7 +105,8 @@
     if (b.on[p.id] && flying) { cpuSteer(out, p, col(st.side), 5); return out; }
     // fell off the ledge onto the hall floor: no way back up on this side, so hop on the high end instead
     if (x > 40 * T + 8 && feet(p) > 37 * T) {
-      const c = col(-1), ready = onB(b, o, 1) && b.t > 0.6 && Math.abs(x - c) < 12; cpuSteer(out, p, c, 5);
+      const c = col(-1), ready = onB(b, o, 1) && b.t > -0.3 && Math.abs(x - c) < 12; // (both on it and level: a hop is enough to throw them)
+      cpuSteer(out, p, c, 5);
       if (!p.grounded) out.jump = p.vy < 0; else if (b.on[p.id] ? cpuFor(st, 'hop', ready, dt) > 0.3 : Math.abs(x - c) < 30) out.jump = tap(p); return out;
     }
     if (!p.grounded && x > 39.6 * T) return drop(st, p, b, -1, 40 * T, true);
@@ -128,15 +147,19 @@
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, me = level(p), them = o.alive ? level(o) : st.them === undefined ? me : st.them; st.them = them;
-      if (me >= 6 || M.gb.state === 'done' && p.y < 14 * T) return roofs(st, p, o, dt);
-      if (me === 0) return court(st, p, o, dt, info, them);
-      if (them === 0) { if (!M.wts[0].lever.on) return go(st, p, 23.2, 79, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 24.2, 79, 6); }
-      if (me < 3) return clock(st, p, o, dt, info, me, them);
-      if (me === 3) return face(st, p, o, dt, info, them);
-      if (me === 4 && them < 4) { if (!p.grounded) return air(p, 38.6 * T, 8); if (!M.wts[1].lever.on) return go(st, p, 37, 46, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 35.6, 46, 6); }
-      if (me === 5 && them < 5) return go(st, p, 33.8, 39, 6);
-      if (me === 4) return go(st, p, feet(p) > 46 * T ? 32.6 : feet(p) > 43 * T ? 29.6 : 34, feet(p) > 46 * T ? 43 : feet(p) > 43 * T ? 41 : 39, 6);
-      return hall(st, p, o, dt, info, them);
+      if (me < 6 && M.gb.state !== 'fall') { const out = way(st, p, o, dt, info, M, me, them); return M.fly[p.id] && !p.grounded ? out : past(st, p, o, out, dt); }
+      return way(st, p, o, dt, info, M, me, them);
     },
   });
+  function way(st, p, o, dt, info, M, me, them) {
+    if (me >= 6 || M.gb.state === 'done' && p.y < 14 * T) return roofs(st, p, o, dt);
+    if (me === 0) return court(st, p, o, dt, info, them);
+    if (them === 0) { if (!M.wts[0].lever.on) return go(st, p, 23.2, 79, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 24.2, 79, 6); }
+    if (me < 3) return clock(st, p, o, dt, info, me, them);
+    if (me === 3) return face(st, p, o, dt, info, them);
+    if (me === 4 && them < 4) { if (!p.grounded) return air(p, 38.6 * T, 8); if (!M.wts[1].lever.on) return go(st, p, 37, 46, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 35.6, 46, 6); }
+    if (me === 5 && them < 5) return go(st, p, 33.8, 39, 6);
+    if (me === 4) return go(st, p, feet(p) > 46 * T ? 32.6 : feet(p) > 43 * T ? 29.6 : 34, feet(p) > 46 * T ? 43 : feet(p) > 43 * T ? 41 : 39, 6);
+    return hall(st, p, o, dt, info, them);
+  }
 })();
