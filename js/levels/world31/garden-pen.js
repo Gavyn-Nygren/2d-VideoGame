@@ -257,8 +257,10 @@ const GQ = {
 /* Lumps of steam, smoke, dust and fire, and how the soft puffs of js/fx.js look in this world (softOf of every level). */
 Object.assign(GQ, {
   TONES: { steam: { lite: '#fdf9ec', mid: '#e6e7df', dark: '#b8c1c2', ink: '#5c686c' }, smoke: { lite: '#b9aea4', mid: '#8b807b', dark: '#5d5457', ink: '#2e272b' }, dust: { lite: '#ecdcb8', mid: '#ccb28a', dark: '#97805f', ink: '#4e3c2b' }, fire: { lite: '#ffeab0', mid: '#f0a048', dark: '#b8482c', ink: '#5a1e16' }, leaf: { lite: '#dfe8b0', mid: '#a8c070', dark: '#6b8c40', ink: '#33442a' }, water: { lite: '#fbf8ec', mid: '#d2e2de', dark: '#8fb4b8', ink: '#3f6068' } },
+  lumpPic(tone, n) { return artSprite('gqpuff' + tone + n, 84, 76, 42, 40, c => { const R = Brush.rng(n * 19 + 3), L = [[0, 0, 15]], m = 4 + n % 2; for (let k = 0; k < m; k++) { const b = k / m * 6.283 + R(-0.4, 0.4); L.push([Math.cos(b) * R(11, 17), Math.sin(b) * R(8, 13), R(8, 12.5)]); } QB.billow(Quill.raw(c), L, GQ.TONES[tone], n + 2); }, 1.6); },
+  puffs(...tones) { for (const t of tones) for (let n = 0; n < 5; n++) this.lumpPic(t, n); }, // (for the pictures() of a level)
   lump(x, y, r, i, tone = 'steam', a = 1, turn = 0) {
-    if (a <= 0.01 || r < 0.6) return; i = Math.floor(i); const n = ((i % 5) + 5) % 5, sp = artSprite('gqpuff' + tone + n, 84, 76, 42, 40, c => { const R = Brush.rng(n * 19 + 3), L = [[0, 0, 15]], m = 4 + n % 2; for (let k = 0; k < m; k++) { const b = k / m * 6.283 + R(-0.4, 0.4); L.push([Math.cos(b) * R(11, 17), Math.sin(b) * R(8, 13), R(8, 12.5)]); } QB.billow(Quill.raw(c), L, GQ.TONES[tone], n + 2); }, 1.6), s = r / 27, c = Quill.raw(ctx), g = c.globalAlpha;
+    if (a <= 0.01 || r < 0.6) return; i = Math.floor(i); const n = ((i % 5) + 5) % 5, sp = this.lumpPic(tone, n), s = r / 27, c = Quill.raw(ctx), g = c.globalAlpha;
     ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); ctx.scale(n & 1 ? -s : s, s); c.globalAlpha = g * Math.min(1, a); blitSprite(sp, 0, 0); ctx.restore(); c.globalAlpha = g;
   },
   toneOf: Object.create(null),

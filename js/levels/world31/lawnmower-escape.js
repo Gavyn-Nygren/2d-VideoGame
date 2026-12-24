@@ -29,7 +29,7 @@
   const K = SHRUNK, TAU = Math.PI * 2, COLS = 1050, ROWS = 52;
   const S = {
     run: 236, jump: 520, g: 1500, leash: 430, gap: 300, floor: 50, floorGold: 26, chop: 0.17, reach: 78, climb: 280, inv: 1.3, idleWait: 12, spat: 1.45, choke: 1.7, trip: 0.6,
-    lift: 700, sink: 430, flyV: 268, jetT: 2.7, jetOn: 1.5, steamT: 2.4, steamOn: 1.45, ride: 372, kick: 128, drag: 0.62, hop: 480, sg: 1450, under: 262, suck: 0.6, goldT: 185, silverT: 280,
+    lift: 700, sink: 430, flyV: 268, jetT: 2.7, jetOn: 1.5, steamT: 2.5, steamOn: 1.25, ride: 372, kick: 128, drag: 0.62, hop: 480, sg: 1450, under: 262, suck: 0.6, goldT: 185, silverT: 280,
   };
   const FENCE = 330, WALL1 = 1980, WALL2 = 3060, ROCK = 3980, RW = 165, RH = 222, HILL = 4640, DAND = 5600, P0 = 5790, P1 = 7980, WL = 930, LAND = 8060, SPRAY = 8230, HOSE = 9900, JET = 9966, W0 = 10040, W1 = 12600, WT = 750, SKATE = 12960, CRASH = 24600, DITCH = 25070, STOP = 26800, LID = STOP - 262, DASH = STOP + 70, WALL3 = 27360, CATA = 27990, POOL = 28250, DUCK = 29310, PW2 = 1112, G0 = 21500, G1 = 22060, GW = 1156; // (G0..G1: the brook where the bridge is out, GW: its water)
   const PARTS = [{ x: 0, title: 'The Front Lawn', sub: 'A quiet morning', scene: 'gdnMorning' }, { x: HILL, title: 'Dandelion Hill', sub: 'Up and over', scene: 'mowHill' }, { x: SPRAY, title: 'Water Works', sub: 'Mind the sprinkler', scene: 'mowTerrace' }, { x: 12780, title: 'The Roller Skate', sub: 'Get in!', scene: 'gdnRock' }, { x: CRASH + 100, title: 'Under and Over', sub: 'Lie flat!', scene: 'gdnHedge' }, { x: DASH, title: 'The Last Dash', sub: 'It has no brakes', scene: 'mowPool' }];
@@ -477,6 +477,10 @@
       st.stats = { caught: 0, vines: 0, bumps: 0, bees: 0, dips: 0, wet: 0, hot: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of lv.grid) row.fill('.'); start(st); const X = this.testX;
       if (X) { st.fence = 0.01; for (const q of st.c.gates) if (q.x < X - 40) q.done = 0.01; if (X > ROCK) st.kite = 0.01; if (X > ROCK + 500) st.rockOff = 0.01; const m = st.m; m.mode = 'hunt'; m.x = X - 460; m.y = L(m.x - 300); for (const q of st.c.bricks) if (m.x > q.x + 40) q.off = 0.01; st.h.forEach(h => { h.x = X + (h.id ? -30 : 30); h.y = F(h.x); });
         if (X > SKATE + 100 && X < CRASH) { st.part = 2; st.h.forEach(h => { h.in = true; }); ride0(st); Object.assign(st.sk, { x: X, y: L(X), vx: 420 }); } if (X === DITCH) { st.sk = { x: STOP - 90, y: L(STOP), rot: 0, turn: 0 }; st.part = 4; to(st, 'under'); m.x = DITCH - 330; } if (X > DITCH + 200) { st.sk = { x: 0, y: 0, eaten: true }; st.part = 4; if (X < STOP) { m.x = STOP; mto(st, 'stall'); m.y = L(STOP); } else m.mad = 1; } mirror(st); }
+    },
+    pictures() {
+      const Q = MOWQ, p = Q.pic; Q.bars(); Q.bag(); Q.cutter(); Q.body(); Q.fan(); Q.cage(); for (const r of [94, 68]) { Q.wheel(r, r > 80 ? 1 : 0); Q.sheen(r); } for (const [, , r] of MOWA.EYES) { for (const s of [0, 1, 2]) Q.eye(r, s); Q.brow(r); }
+      for (const i of [0, 1, 2, 3, 4, 5]) { Q.clip(i); p.mown(i); } p.thorn(1); GQ.puffs('steam', 'smoke', 'leaf', 'fire', 'dust');
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
