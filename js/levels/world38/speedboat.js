@@ -17,7 +17,7 @@
 
 (() => {
   const K = SPY, A = () => K.art, Q = () => K.sea, TAU = Math.PI * 2, L01 = v => clamp(v, 0, 1), rnd = (a, b) => a + Math.random() * (b - a), ease = v => v * v * (3 - 2 * v), lerp = K.lerp, sm = (d, a, b) => ease(L01((d - a) / (b - a)));
-  const R = { v: 1010, jet: 1640, jetT: 1.4, side: 2750, drag: 4.6, grav: 1500, hull: 5, safe: 1.2, hw: 84, aim: 700, fire: 0.3, cans: 3, idleWait: 12, goldT: 210, silverT: 300, back: 1.35, sea: 820 }, play = (n, ...a) => Sfx.play('spyboat' + n, ...a);
+  const R = { v: 1010, jet: 1640, jetT: 1.4, side: 2750, drag: 4.6, grav: 1500, hull: 5, safe: 1.2, hw: 84, aim: 700, fire: 0.3, cans: 3, idleWait: 20, goldT: 210, silverT: 300, back: 1.35, sea: 820 }, play = (n, ...a) => Sfx.play('spyboat' + n, ...a);
   const PART = [{ d: 0, n: 'The Old Town', s: 'Pip drives, Bo has the fireworks' }, { d: 31000, n: 'The Docks', s: 'Something big is in the way' }, { d: 66800, n: 'The Grand Bridge', s: 'It is closing' }, { d: 99000, n: 'The Open Sea', s: 'Something big is under you' }];
   const CP = [{ d: 0 }, { d: 15600 }, { d: 31300 }, { d: 46000 }, { d: 67400 }, { d: 82000 }, { d: 100400 }, { d: 109400 }], GATE = 30600, SHIP = 62000, OUT = 66400, BRIDGE = 96000, LAST = 110000;
 

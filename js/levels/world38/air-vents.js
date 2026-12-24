@@ -38,7 +38,7 @@
     cone: 200, coneA: 0.5, strobeEvery: 4, strobeT: 0.3, arrows: [3, 4, 4, 4], closeArrows: 2,
     noiseGrate: 55, noiseBoom: 25, noiseYow: 15, noiseWrong: 12, noiseRat: 10, drain: 9, goldGuard: 0.5, goldRead: 3,
     fanStop: 5, failStop: 2.2, steamPer: 3.2, steamOn: 0.8, hiss: 0.6, snifV: 78, snifFast: 32, goldSnif: 0.8, cutT: 6,
-    catchR: 22, heardT: 1.5, idleWait: 12, goldT: 285, silverT: 460, reels: 30, goldReels: 25,
+    catchR: 22, heardT: 1.5, idleWait: 20, goldT: 285, silverT: 460, reels: 30, goldReels: 25,
     fire: { run: 184, wait: 1.1, v: 3.9, ease: 0.9 },
     pl: { len: 5400, half: 215, v: 390, ax: 1900, vx: 330, r: 14, lift: 78, back: 26, pull: 90, top: -178, eye: 205, warn: 1 },
   };

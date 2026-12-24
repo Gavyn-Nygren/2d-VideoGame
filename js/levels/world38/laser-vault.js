@@ -40,7 +40,7 @@
     run: 175, walk: 150, slow: 75, crawl: 80, slideV: 280, slideT: 0.5, slideCD: 1.0, grav: 1500, jumpV: 500, leash: 520,
     hStand: 46, hDuck: 24, hSlide: 16, hw: 9, mirH: 70, mirW: 12, goldMirW: 18, hop: 40, zapInv: 1.0, frizz: 2,
     alarmZap: 34, drain: 2.2, shutT: 6, shutV: 80, goldShut: 0.7, blinkOn: 1.5, blinkOff: 1.0, hum: 0.4, goldHum: 0.8,
-    tileT: 0.4, trapT: 1.0, swapT: 1.2, lockT: 1.0, idleWait: 12, goldT: 215, silverT: 345, loot: 20,
+    tileT: 0.4, trapT: 1.0, swapT: 1.2, lockT: 1.0, idleWait: 20, goldT: 215, silverT: 345, loot: 20,
     coinV: 128, coinR: 118, eyeWind: 1.25, eyeLock: 0.4, eyeFire: 1.05, eyeRest: 0.55, lensT: 0.5, eyeY: 206, runV: 222, waveV: 188, tripT: 0.55,
   };
   const CH = 280, FY = 440;

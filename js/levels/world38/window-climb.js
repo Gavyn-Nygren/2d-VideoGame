@@ -24,22 +24,22 @@
 
 (() => {
   const K = SPY, A = () => K.art, TAU = Math.PI * 2, L01 = v => clamp(v, 0, 1), rnd = (a, b) => a + Math.random() * (b - a), ease = v => v * v * (3 - 2 * v);
-  const S = { climb: 196, rope: 262, grav: 1500, pump: 1500, damp: 0.12, reel: 120, slip: 170, stickT: 0.22, spotLight: 60, spotGuard: 80, drain: 9, goldSlow: 0.6, tell: 0.95, look: 1.5, sharkT: 1.35, sharkR: 74, burstTell: 1.6, burstT: 2.4, bongT: 1.75, signT: 7.6, cutT: 2.6, idleWait: 12, goldT: 180, silverT: 290, back: 1.35, slow: 0.45, intel: 26, hp: 5 };
+  const S = { climb: 196, rope: 262, grav: 1500, pump: 1500, damp: 0.12, reel: 120, slip: 170, stickT: 0.22, spotLight: 60, spotGuard: 80, drain: 9, goldSlow: 0.6, tell: 0.95, look: 1.5, sharkT: 1.35, sharkR: 74, burstTell: 1.6, burstT: 2.4, bongT: 1.75, signT: 7.6, cutT: 2.6, idleWait: 20, goldT: 180, silverT: 290, back: 1.35, slow: 0.45, intel: 26, hp: 5 };
   const PART = [{ h: 0, hw: 352, n: 'The Lower Floors', s: 'Clamp when a light comes' }, { h: 1296, hw: 320, n: 'The Aquarium', s: 'Something is hungry in there' }, { h: 2448, hw: 320, n: 'The Neon Sign', s: 'One clamps, one swings' }, { h: 3888, hw: 256, n: 'Midnight', s: 'Clamp on every stroke of the clock' }, { h: 5040, hw: 256, n: 'The Express', s: 'Lean together to steer' }];
   const RB = 5092, RL = 9900, ROOF = RB + RL + 108, DOME = ROOF + 214, DR = 176, play = (n, ...a) => Sfx.play('spyclimb' + n, ...a);
   // what no cup holds on: [x0, x1, h0, h1, kind]. 'band's block the way up, the strips between them are the swings
   const SOL = [[-352, 108, 560, 632, 'stone'], [-20, 108, 632, 992, 'louvre'], [108, 352, 920, 992, 'stone'],
     [-108, 320, 1650, 1710, 'steel'], [-108, 20, 1710, 2070, 'wet'], [-320, -108, 2010, 2070, 'steel'],
-    [-320, -75, 2470, 2530, 'stone'], [-75, 75, 2448, 3040, 'sign'], [75, 320, 2850, 2910, 'stone'], [-320, -75, 3096, 3156, 'stone'], [-75, 75, 3272, 3640, 'sign'], [75, 320, 3330, 3390, 'stone'], [-320, -75, 3330, 3390, 'stone']].map(([x0, x1, a, b, k]) => ({ x0, x1, h0: a, h1: b, k, band: k === 'stone' || k === 'steel' }));
+    [-320, -75, 2470, 2530, 'stone'], [-75, 75, 2448, 3040, 'sign'], [75, 320, 2850, 2910, 'stone'], [-320, -75, 3126, 3186, 'stone'], [-75, 75, 3272, 3640, 'sign'], [75, 320, 3330, 3390, 'stone'], [-320, -75, 3330, 3390, 'stone']].map(([x0, x1, a, b, k]) => ({ x0, x1, h0: a, h1: b, k, band: k === 'stone' || k === 'steel' }));
   // the swings: [near edge, far edge, height of the anchor, both sides are apart from h0 on, until h1]
-  const SW = [[108, -20, 880, 640, 992], [-108, 20, 1965, 1716, 2070], [75, -75, 2800, 2560, 2910], [-75, 75, 3048, 2900, 3156]].map(([near, far, h, h0, h1], n) => { const dir = Math.sign(far - near); return { n, near, far, h, h0, h1, dir, s1: near - dir * 34, s2: far + dir * 34, drop: Math.min(222, Math.abs(far - near) + 72) }; });
+  const SW = [[108, -20, 880, 630, 992], [-108, 20, 1965, 1706, 2070], [75, -75, 2800, 2526, 2910]].map(([near, far, h, h0, h1], n) => { const dir = Math.sign(far - near); return { n, near, far, h, h0, h1, dir, s1: near - dir * 34, s2: far + dir * 34, drop: Math.min(222, Math.abs(far - near) + 72) }; });
   const LIGHTS = [{ p: 0, x: 0, ax: 300, h: 420, ah: 120, w: 0.5, ph: 2.2, from: 640 }, { p: 0, x: 20, ax: 290, h: 1100, ah: 90, w: 0.46, ph: 0, from: -640 }, { p: 2, x: 60, ax: 230, h: 2700, ah: 160, w: 0.42, ph: 1, from: 700 }, { p: 2, x: -60, ax: 220, h: 3230, ah: 90, w: 0.45, ph: 3, from: -700 }];
   const GUARDS = [{ f: 2, x0: 40, x1: 250, per: 6.4, off: 3 }, { f: 4, x0: 200, x1: 300, per: 5.6, off: 1 }, { f: 7, x0: -270, x1: -90, per: 6, off: 2.4 }, { f: 28, x0: -190, x1: -40, per: 6, off: 2 }, { f: 33, x0: 20, x1: 200, per: 5.6, off: 0.5 }, { f: 34, x0: -200, x1: -20, per: 6.4, off: 4 }];
   const CLOCK = { h: 4400, r: 214, h0: 4150, h1: 4650 }, PIV = 3880, SIGN = { h: 3156, w: 150, H: 232 };
   // on the express: d = px above the start; pole = a flag from one side to past the middle, win = a window that opens (x), net = the gunner aims
   const RIDE = []; { let d = 900, q = 1; const R = [['pole', 1], ['pole', -1], ['win', -120], ['pole', 1], ['net'], ['win', 120], ['pole', -1], ['net'], ['net'], ['pole', 1], ['win', 0], ['pole', -1], ['net'], ['pole', 1], ['win', 120], ['net'], ['pole', -1]]; for (const [k, v] of R) { RIDE.push({ k, d, side: k === 'pole' ? v : 0, x: k === 'win' ? v : 0, n: q++ }); d += k === 'net' ? 430 : 540; } }
   const REST = [0, 3300, 6500]; // where the express starts again
-  const INTEL = [[-240, 420], [180, 620], [40, 770], [-200, 1130], [250, 1500], [-220, 1690], [-44, 1850], [180, 2230], [200, 2620], [0, 2680], [-200, 2960], [0, 2950], [230, 3240], [-150, 4020], [0, 4330], [150, 4560], [-120, 4800]].map(([x, h]) => ({ x, h })); for (const [x, d] of [[0, 640], [-140, 960], [140, 1500], [140, 2060], [-140, 2580], [130, 4100], [-140, 5000], [140, 6500], [0, 9500]]) INTEL.push({ x, h: RB + d + 46 });
+  const INTEL = [[-240, 420], [180, 620], [40, 770], [-200, 1130], [250, 1500], [-220, 1690], [-44, 1850], [180, 2230], [200, 2620], [0, 2680], [-200, 2960], [-250, 3056], [0, 3205], [-150, 4020], [0, 4330], [150, 4560], [-120, 4800]].map(([x, h]) => ({ x, h })); for (const [x, d] of [[0, 640], [-140, 960], [140, 1500], [140, 2060], [-140, 2580], [130, 4100], [-140, 5000], [140, 6500], [0, 9500]]) INTEL.push({ x, h: RB + d + 46 });
 
   /* ---------- the wall ---------- */
   const partOf = h => (h < 1296 ? 0 : h < 2448 ? 1 : h < 3888 ? 2 : h < 5040 ? 3 : h < ROOF ? 4 : 5), hwAt = h => (h > ROOF ? Math.sqrt(Math.max(0, DR * DR - (h - DOME) * (h - DOME))) : PART[Math.min(4, partOf(h))].hw);
@@ -58,8 +58,8 @@
     place(st); Lens.free = true; st.cx = 0; st.cy = -640; Lens.cut(0.5, 480, 270); cam(st, 0); K.fx(st);
   }
   function place(st) { // both at the last terrace
-    const c = st.cp, h = c ? PART[c].h + 52 : 252; st.ag = [0, 1].map(id => ({ id, x: (c === 1 ? -120 : c === 2 ? 200 : 0) + (id ? 42 : -42), h, st: 'climb', clamp: false, moved: false, th: 0, om: 0, Lr: 0, hangT: 0, face: id ? -1 : 1, crooked: 0, squeak: 0, stepT: 0, ph: 0, vx: 0, vh: 0 }));
-    st.spot = 0; st.lead = {}; st.prevAct = [false, false]; st.shk = { x: 0, h: 1900, f: 1, st: 'swim', t: rnd(2, 3), a: 0 }; st.lit = [false, false]; if (!st.leak) st.bu = null; if (!st.sg || !st.sg.gone) st.sg = null; if (!(st.bg && st.bg.n >= 12)) st.bg = null; st.cr = null; st.heli = null; if (c === 4) { st.ag.forEach((a, i) => { a.x = i ? 40 : -40; }); }
+    const c = st.cp, off = c === 2 && st.sg && st.sg.gone, h = off ? 3760 : c ? PART[c].h + 52 : 252; st.ag = [0, 1].map(id => ({ id, x: (c === 1 ? -120 : c === 2 && !off ? 200 : 0) + (id ? 42 : -42), h, st: 'climb', clamp: false, moved: false, th: 0, om: 0, Lr: 0, hangT: 0, face: id ? -1 : 1, crooked: 0, squeak: 0, stepT: 0, ph: 0, vx: 0, vh: 0 }));
+    st.spot = 0; st.lead = {}; st.prevAct = [false, false]; st.env = st.memo = null; st.shk = { x: 0, h: 1900, f: 1, st: 'swim', t: rnd(2, 3), a: 0 }; st.lit = [false, false]; if (!st.leak) st.bu = null; if (!st.sg || !st.sg.gone) st.sg = null; if (!(st.bg && st.bg.n >= 12)) st.bg = null; st.cr = null; st.heli = null; if (c === 4) { st.ag.forEach((a, i) => { a.x = i ? 40 : -40; }); }
   }
   function bad(st, x, h, s) { st.bad++; word(st, x, h + 60, s, '#ffd0c8', 24); if (st.bad >= 4 && !st.goldUsed && K.both(st)) { st.goldUsed = st.gold = true; K.goldHelp(st, 'Gold suction cups! Lights and guards take longer to spot you'); } }
 
@@ -97,7 +97,7 @@
       if (a.hangT > S.stickT && good(st, a.x, a.h) && Math.abs(a.x) < hwAt(a.h) - 24 && (!a.entry || a.hangT > 3.2 || Math.sign(a.x - a.edge) === a.entry && Math.abs(a.x - a.edge) > 40)) stick(st, a);
       return;
     }
-    if (a.st === 'slide') { a.moved = true; a.slT += dt; a.h -= dt * 330; a.x = clamp(a.x, -hwAt(a.h) + 26, hwAt(a.h) - 26); if (Math.random() < dt * 30) fx(st, a.x, a.h + 20, (X, Y) => FX.sparks(X, Y, 2, '#dff4ff')); const lo = Math.max(204, PART[st.cp].h + 52); if (dist(a, o) > S.rope && o.st === 'climb') { if (o.clamp) { hang(st, a, 0); return; } o.h = Math.max(a.h, o.h - dt * 330); } if (a.h <= lo || a.from - a.h > S.slip && good(st, a.x, a.h)) { a.h = Math.max(a.h, lo); a.st = 'climb'; play('Clamp'); a.vx = a.vh = 0; } }
+    if (a.st === 'slide') { a.moved = true; a.slT += dt; a.h -= dt * 330; a.x = clamp(a.x, -hwAt(a.h) + 26, hwAt(a.h) - 26); if (Math.random() < dt * 30) fx(st, a.x, a.h + 20, (X, Y) => FX.sparks(X, Y, 2, '#dff4ff')); const lo = Math.max(204, PART[st.cp].h + 52); if (dist(a, o) > S.rope && o.st === 'climb') { if (o.clamp) { hang(st, a, 0); return; } o.h = Math.max(a.h, o.h - dt * 330); } if (a.h <= lo && !room4(st, a.x, lo)) { a.h = lo; let x = null; for (let k = 10; k < 340 && x === null; k += 10) for (const d of [1, -1]) if (x === null && room4(st, a.x + k * d, lo)) x = a.x + k * d; if (x !== null) { a.x += clamp(x - a.x, -420 * dt, 420 * dt); return; } } if (a.h <= lo || a.from - a.h > S.slip && good(st, a.x, a.h)) { a.h = Math.max(a.h, lo); a.st = 'climb'; play('Clamp'); a.vx = a.vh = 0; } }
   }
   function hang(st, a, dir) { const o = partner(st, a); a.st = 'hang'; a.hangT = 0; a.entry = dir; a.edge = a.x; const s = SW.find(k => o.h > k.h0 - 40 && o.h < k.h1 + 80 && dir === k.dir); a.need = s && (o.x - (s.near + s.far) / 2) * s.dir < 0 ? s.drop : 0; a.Lr = clamp(dist(a, o), 60, S.rope); a.th = Math.atan2(a.x - o.x, o.h - a.h); a.om = 0; a.clamp = false; play('Pop'); }
   function stick(st, a) { a.st = 'climb'; a.vx = a.vh = 0; play('Clamp'); fx(st, a.x, a.h, (X, Y) => { FX.ring(X, Y, 34, '#eaf8ff', 4, 0.25); FX.dust(X, Y, 0, 5, 'rgba(230,246,255,0.7)'); }); if (a.entry && Math.abs(a.x - a.edge) > 90) { st.stats.swings++; word(st, a.x, a.h + 54, ['Swoosh!', 'Smooth!', 'Like a cat!'][st.stats.swings % 3], '#c8f4ff', 21); } }
@@ -173,7 +173,7 @@
       if (g < 96 && g > -10) { const hit = o.k === 'pole' ? (o.side > 0 ? c.x + 112 > 26 : c.x - 112 < -26) : Math.abs(c.x - o.x) < 112 + 44; if (hit) { c.hits[o.n] = true; st.stats.why.push(o.k + o.n + '@' + Math.round(c.x)); bump(st, o.k === 'pole' ? o.side * 120 : o.x, h + 96, o.k === 'pole' ? 'CLANG!' : 'BONK!'); } } else if (g < -10) { c.hits[o.n] = true; if (o.k === 'pole') play('Whoosh'); st.stats.dodged++; }
     }
     const H = st.heli; H.t += dt; H.gun = 0; for (const n of st.nets) { n.t += dt; if (n.t < 1.05) H.gun = 1; if (n.t >= 1.05 && !n.shot) { n.shot = true; play('Shot'); } if (n.t >= 1.3 && !n.done) { n.done = true; if (Math.abs(c.x - n.x) < 92) { st.stats.why.push('net' + n.n + '@' + Math.round(c.x - n.x)); bump(st, n.x, h + 40, 'Net!'); } else { st.stats.dodged++; fx(st, n.x, h + 20, (X, Y) => FX.dust(X, Y, 0, 6, 'rgba(255,255,255,0.6)')); } } } st.nets = st.nets.filter(n => n.t < 2.4);
-    const side = Math.floor(c.d / 1900) % 2 ? -1 : 1; H.side += (side - H.side) * Math.min(1, dt * 1.1); const tx = H.side * 408 + Math.sin(st.clock * 1.3) * 22, th = h + 66 - 330 * (1 - Math.abs(H.side)) + Math.sin(st.clock * 1.9) * 40; H.x += (tx - H.x) * Math.min(1, dt * 1.7); H.h += (th - H.h) * Math.min(1, dt * 1.9) + c.v * dt; if (c.t < 1.1) H.h = Math.min(H.h, h - 150); // (it changes sides below them) if (st.clock - (H.th || -9) > 0.13) { H.th = st.clock; play('Thud'); }
+    const side = Math.floor(c.d / 1900) % 2 ? -1 : 1; H.side += (side - H.side) * Math.min(1, dt * 1.1); const tx = H.side * 408 + Math.sin(st.clock * 1.3) * 22, th = h + 66 - 330 * (1 - Math.abs(H.side)) + Math.sin(st.clock * 1.9) * 40; H.x += (tx - H.x) * Math.min(1, dt * 1.7); H.h += (th - H.h) * Math.min(1, dt * 1.9) + c.v * dt; if (c.t < 1.1) H.h = Math.min(H.h, h - 150); if (st.clock - (H.th || -9) > 0.13) { H.th = st.clock; play('Thud'); } // (it changes sides below them)
     if (c.d >= RL) { c.d = RL; st.state = 'fly'; st.ft = 0; st.slow = 1.5; play('Launch'); Sfx.play('spyThud'); Lens.kick(0, 34); Lens.punch(0.1); hitStop(0.1); fx(st, c.x, h + 20, (X, Y) => { FX.boom(X, Y, 0.8); FX.sparks(X, Y, 50, '#ffd27a'); }); for (const a of st.ag) { a.fx = a.x; a.fh = a.h; a.st = 'fly'; } word(st, 0, ROOF - 10, 'Whoa!', '#ffe9a0', 34); }
   }
   function bump(st, x, h, s) {
@@ -204,40 +204,77 @@
     st.cx += (x - st.cx) * Math.min(1, dt * r); st.cy += (-h - st.cy) * Math.min(1, dt * (st.state === 'ride' ? 8 : r)); if (st.state === 'ride' && st.cr.t > 1.1) st.cy -= st.cr.v * dt * 0.86; Lens.to(dt, z, 480, 270, st.state === 'in' ? 1.6 : 2); st.camX = st.cx - 480; st.camY = st.cy - 270;
   }
 
+  /* ---------- the way: a grid over the whole wall, and for every place somebody wants to go the distance to it from everywhere ---------- */
+  const GZ = 20, GC = 35, GR = 262, ways = new Map(), cellX = c => (c - 17) * GZ, cellAt = (x, h) => [clamp(Math.round(x / GZ) + 17, 0, GC - 1), clamp(Math.round(h / GZ), 0, GR - 1)];
+  const room4 = (st, x, h) => Math.abs(x) < hwAt(h) - 25 && h > 198 && good(st, x - 15, h - 21) && good(st, x + 15, h - 21) && good(st, x - 15, h + 21) && good(st, x + 15, h + 21) && good(st, x, h);
+  const clear = (st, x0, h0, x1, h1) => { const n = Math.ceil(Math.hypot(x1 - x0, h1 - h0) / 16); for (let i = 1; i <= n; i++) if (!room4(st, K.lerp(x0, x1, i / n), K.lerp(h0, h1, i / n))) return false; return true; };
+  // the distances to (x, h), as far as `reach` rows up and down; kept, because the same places are asked for again and again
+  function field(st, x, h, reach = GR) {
+    const [c1, r1] = cellAt(x, h), key = (st.sg && st.sg.gone ? 'g' : '') + c1 + ',' + r1 + ',' + reach; let D = ways.get(key); if (D) return D;
+    D = new Float32Array(GC * GR).fill(1e9); let now = [c1 + r1 * GC]; D[now[0]] = 0;
+    for (let guard = 0; now.length && guard < 4000; guard++) { // (rings: straight steps cost 1, slanting ones 1.4)
+      const next = []; for (const i of now) { const c = i % GC, r = (i - c) / GC; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const c2 = c + dc, r2 = r + dr, j = c2 + r2 * GC; if (!dc && !dr || c2 < 0 || r2 < 0 || c2 >= GC || r2 >= GR || Math.abs(r2 - r1) > reach) continue; const v = D[i] + (dc && dr ? 1.4 : 1); if (v >= D[j] - 0.01) continue; if (!room4(st, cellX(c2), r2 * GZ) || dc && dr && (!room4(st, cellX(c2), r * GZ) || !room4(st, cellX(c), r2 * GZ))) continue; D[j] = v; next.push(j); } } now = next;
+    }
+    if (ways.size > 160) ways.delete(ways.keys().next().value); ways.set(key, D); return D;
+  }
+  const far = (D, x, h) => { const [c, r] = cellAt(x, h); let v = D[c + r * GC]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (v > 1e8 && c + a >= 0 && c + a < GC && r + b >= 0 && r + b < GR) v = Math.min(v, D[c + a + (r + b) * GC] + 1); return v; };
+  // where to head for now to get to (x, h): straight there, or to the furthest spot of the way that is in sight
+  function head(st, g, x, h) {
+    if (clear(st, g.x, g.h, x, h)) return [x, h]; const D = field(st, x, h, Math.abs(h - g.h) > 700 ? GR : 48); let [c, r] = cellAt(g.x, g.h), seen = null, near = null;
+    for (let k = 0; k < 22; k++) { let b = D[c + r * GC], n = null; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || c2 >= GC || r2 >= GR) continue; const v = D[c2 + r2 * GC]; if (v < b - 0.01) { b = v; n = [c2, r2]; } } if (!n) break; [c, r] = n; const p = [cellX(c), r * GZ]; if (!seen || clear(st, g.x, g.h, p[0], p[1])) seen = p; else if (k > 2) break; if (!near || Math.hypot(near[0] - g.x, near[1] - g.h) < 38) near = p; }
+    return seen && Math.hypot(seen[0] - g.x, seen[1] - g.h) > 34 ? seen : near || [x, h]; // (never a spot right under the hands: they would not set off for it)
+  }
+
   /* ---------- what to do now ---------- */
-  const clear = (st, x0, h0, x1, h1) => { const n = Math.ceil(Math.hypot(x1 - x0, h1 - h0) / 22); for (let i = 0; i <= n; i++) { const x = K.lerp(x0, x1, i / n), h = K.lerp(h0, h1, i / n); if (!good(st, x, h) || !good(st, x + 14, h) || !good(st, x - 14, h)) return false; } return true; };
-  function plan(st) {
+  function plan(st) { const m = st.memo; if (m && m.n === G.tickN && m.s === st.state && m.g === st.ag) return m.p; const p = planNow(st); st.memo = { n: G.tickN, s: st.state, g: st.ag, p }; return p; }
+  const side = (g, s) => (g.h > s.h1 ? true : g.h > s.h0 && (g.x - (s.near + s.far) / 2) * s.dir > 0), need = g => SW.find(s => g.h < s.h1 + 10 && !side(g, s));
+  // the next place both have to get to, and how far each has come: the swing's edge, the letter E, the cradle
+  const goalOf = (st, g) => { const s = need(g); if (s) return { n: s.n, x: s.s1, h: Math.max(s.h0 + 26, s.h - s.drop) }; return g.h < 3400 && !(st.sg && st.sg.gone) ? { n: 4, x: g.id ? 30 : -30, h: 3180 } : { n: 5, x: g.id ? 46 : -46, h: 5086 }; };
+  const left = (st, g) => { const q = goalOf(st, g); return (5 - q.n) * 1e4 + Math.min(9e3, far(field(st, q.x, q.h), g.x, g.h) * GZ); };
+  // on the far side already, the partner still has to come: this spot will do to hold them from
+  const lands = (g, o, s) => g.h - dist(g, o) > s.h0 - 6, holds = (st, g, o, s) => g.st === 'climb' && Math.abs(g.x - s.s2) < 86 && g.h > o.h + 44 && dist(g, o) < S.rope - 8 && lands(g, o, s), holdsNear = (st, g, o, s) => g.st === 'climb' && Math.abs(g.x - s.s1) < 60 && g.h - o.h > 84 && dist(g, o) < S.rope - 4;
+  function planNow(st) {
     const out = [0, 1].map(id => ({ id, x: st.ag[id].x, h: st.ag[id].h, act: false, why: '', dir: 0 })); if (st.state === 'ride') return planRide(st, out); if (st.state === 'cut') { for (const q of out) { q.x = q.id ? 62 : -62; q.h = DOME; q.act = Math.hypot(st.ag[q.id].x - q.x, st.ag[q.id].h - q.h) < 26; q.why = q.act ? 'cut' : 'spot'; } return out; } if (st.state !== 'go') return out;
     if (st.sg && st.sg.on) { for (const q of out) { q.act = true; q.why = 'sign'; } return out; }
-    const [a, b] = st.ag, side = (g, s) => (g.h > s.h1 ? true : g.h > s.h0 && (g.x - (s.near + s.far) / 2) * s.dir > 0), need = g => SW.find(s => g.h < s.h1 + 10 && !side(g, s));
-    // each on its own way: round the end of the next band, up the open side
-    const way = (g, q, top) => { let t = null; for (const s of SOL) if (s.band && g.h < s.h0 + 6 && s.h0 < g.h + 420 && g.x > s.x0 - 20 && g.x < s.x1 + 20 && (!t || s.h0 < t.h0)) t = s; const hw = hwAt(g.h); q.x = g.x; q.h = g.h + 150; if (t) { const l = t.x0 - 34, r = t.x1 + 34, lo = l > -hw + 26, ro = r < hw - 26, mid = (x0, x1) => clamp(g.x, x0, x1); q.x = lo && (!ro || Math.abs(g.x - l) < Math.abs(g.x - r)) ? mid(-hw + 40, l - 6) : mid(r + 6, hw - 40); q.h = Math.min(t.h0 - 44, g.h + 150); if (Math.abs(q.x - g.x) < 14) q.h = g.h + 150; } if (top) q.h = Math.min(q.h, top); };
+    const [a, b] = st.ag, solo = cpuOn(0) !== cpuOn(1), jaws = st.shk.st === 'aim';
     // one is already over the stone, the other right under it: the upper one holds, the lower one climbs the rope
     const over = (g, o) => SOL.find(t => t.band && g.h < t.h0 + 4 && g.h > t.h0 - 190 && o.h > t.h1 - 4 && o.h < t.h1 + 190 && [g, o].every(k => k.x > t.x0 - 12 && k.x < t.x1 + 12)), [lw, up] = a.h < b.h ? [a, b] : [b, a], ov = lw.st === 'climb' && up.st === 'climb' ? over(lw, up) : null;
+    const free = []; // who is simply on the way up
     for (const g of st.ag) {
       const q = out[g.id], o = partner(st, g), s = need(g), so = need(o);
-      if (ov) { const x = clamp((a.x + b.x) / 2, ov.x0 + 24, ov.x1 - 24); q.x = clamp(x, -hwAt(ov.h1) + 40, hwAt(ov.h1) - 40); if (g === up) { q.h = ov.h1 + 64; if (Math.hypot(g.x - q.x, g.h - q.h) < 18 || g.clamp && Math.abs(g.x - o.x) < 60 && g.h > ov.h1 + 42 && g.h < ov.h1 + 96) { q.act = true; q.why = 'anchor'; } else q.why = 'spot'; } else { q.h = ov.h0 - 32; q.why = 'ready'; if (o.clamp && Math.abs(o.x - g.x) < 60 && st.shk.st !== 'aim') { q.x = o.x; q.h = g.h + 99; q.why = 'rope'; } } continue; }
-      if (g.st === 'hang') { const stuck = !g.entry || g.hangT > 3.4; q.dir = stuck ? Math.sign(g.om) || 1 : g.entry; q.x = g.x + q.dir * 99; if (!g.entry || g.hangT > 5) q.h = g.h + 99; q.why = g.entry ? 'swing' : 'rope'; if (!g.entry && g.hangT < 5) q.x = g.x; continue; } if (g.st === 'slide') continue;
+      if (ov) { const x = clamp((a.x + b.x) / 2, ov.x0 + 24, ov.x1 - 24); q.x = clamp(x, -hwAt(ov.h1) + 40, hwAt(ov.h1) - 40); if (g === up) { q.h = ov.h1 + 64; if (Math.hypot(g.x - q.x, g.h - q.h) < 18 || g.clamp && Math.abs(g.x - o.x) < 60 && g.h > ov.h1 + 42 && g.h < ov.h1 + 96) { q.act = true; q.why = 'anchor'; } else q.why = 'spot'; } else { q.h = ov.h0 - 32; q.why = 'ready'; if (o.clamp && Math.abs(o.x - g.x) < 60 && !jaws) { q.x = o.x; q.h = g.h + 99; q.why = 'rope'; } } continue; }
+      if (g.st === 'hang') { // swing over, or, where nothing has to be crossed any more, up the rope to the partner
+        const cross = s && !side(g, s) && g.h > s.h0 - 40 && side(o, s) && ((o.x - (s.near + s.far) / 2) * s.dir > 0 || Math.abs(o.x - s.s1) < 70 && o.h < s.h1) || g.entry && g.hangT < 3.4, late = g.hangT > 3.4; q.why = cross ? 'swing' : 'rope'; q.dir = !cross ? 0 : late || !g.entry ? Math.sign(g.om) || 1 : g.entry; q.x = g.x + q.dir * 99; if (!cross || g.hangT > 6) { q.h = g.h + 99; if (!cross) q.x = g.x; } continue;
+      } if (g.st === 'slide') continue;
       if (o.st === 'hang') { q.act = true; q.why = 'anchor'; continue; }
-      const c = SW.find(k => (k === so) && side(g, k)); // the partner still has to come over to me
-      if (c && o.h > c.h0 - 60) { if (g.h > c.h1 + 30 && Math.abs(g.x) < 400 && dist(g, o) > S.rope - 20) { q.x = c.s2; q.h = c.h; } else { q.x = c.s2; q.h = c.h; } if (Math.hypot(g.x - q.x, g.h - q.h) < 20) { q.act = true; q.why = 'anchor'; } else q.why = 'spot'; continue; }
+      // the partner still has to come over to me: hold them, from here if this will do
+      const c = so && side(g, so) && o.h > so.h0 - 60 ? so : null; if (c) { if (holds(st, g, o, c) || g.clamp && dist(g, o) < S.rope && g.h > o.h + 20 && lands(g, o, c)) { q.act = true; q.why = 'anchor'; } else { q.x = c.s2; q.h = c.h; q.why = 'spot'; } continue; }
       if (s && g.h > s.h0 - 40 && Math.abs(g.x - s.s1) < 330) {
-        const oc = side(o, s); if (oc) { // I am the second one: up beside the edge, and off when the other holds
-          q.x = s.s1; q.h = clamp(o.h - 60, s.h0 + 26, s.h); if (o.clamp && st.shk.st !== 'aim' && Math.abs(g.x - s.s1) < 24 && dist(g, o) < S.rope && o.h > g.h + 10) { q.x = g.x + s.dir * 99; q.h = g.h; q.dir = s.dir; q.why = 'swing'; } else q.why = 'ready'; continue; }
-        if (st.lead[s.n] === undefined && Math.min(Math.abs(a.x - s.s1) + Math.abs(a.h - s.h), Math.abs(b.x - s.s1) + Math.abs(b.h - s.h)) < 330) st.lead[s.n] = Math.abs(a.x - s.s1) + Math.abs(a.h - s.h) < Math.abs(b.x - s.s1) + Math.abs(b.h - s.h) ? 0 : 1; let ld = st.lead[s.n]; if (o.clamp && Math.abs(o.x - s.s1) < 40 && o.h > s.h - 60 && !g.clamp) ld = st.lead[s.n] = o.id; else if (g.clamp && Math.abs(g.x - s.s1) < 40 && g.h > s.h - 60 && !o.clamp) ld = st.lead[s.n] = g.id;
-        if (ld === g.id) { q.x = s.s1; q.h = s.h; if (Math.hypot(g.x - q.x, g.h - q.h) < 20) { q.act = true; q.why = 'anchor'; } else q.why = 'spot'; continue; } if (ld === o.id) { q.x = s.s1; q.h = Math.max(s.h0 + 26, s.h - s.drop); if (o.clamp && st.shk.st !== 'aim' && Math.hypot(o.x - s.s1, o.h - s.h) < 90 && Math.hypot(g.x - q.x, g.h - q.h) < 40 && dist(g, o) <= S.rope - 6) { q.x = g.x + s.dir * 99; q.h = g.h; q.dir = s.dir; q.why = 'swing'; } else q.why = 'ready'; continue; }
+        if (side(o, s)) { // I am the second one: up beside the edge, and off when the other holds
+          q.x = s.s1; q.h = clamp(o.h - 60, s.h0 + 26, s.h); if (o.clamp && !jaws && (g.x - s.s1) * s.dir > -26 && (g.x - s.s1) * s.dir < 60 && dist(g, o) < S.rope && o.h > g.h + 10 && lands(o, g, s)) { q.x = g.x + s.dir * 99; q.h = g.h; q.dir = s.dir; q.why = 'swing'; } else q.why = 'ready'; continue; }
+        const near = k => Math.abs(k.x - s.s1) + Math.abs(k.h - s.h); if (st.lead[s.n] === undefined && Math.min(near(a), near(b)) < 330) st.lead[s.n] = solo ? (cpuOn(0) ? 0 : 1) : near(a) < near(b) ? 0 : 1; // (beside a person the computer holds: the swing is theirs)
+        let ld = st.lead[s.n]; if (holdsNear(st, o, g, s) && o.clamp && !g.clamp) ld = st.lead[s.n] = o.id; else if (holdsNear(st, g, o, s) && g.clamp && !o.clamp) ld = st.lead[s.n] = g.id;
+        if (ld === g.id) { q.x = s.s1; q.h = s.h; if (Math.hypot(g.x - q.x, g.h - q.h) < 20 || holdsNear(st, g, o, s) && g.clamp) { q.act = true; q.why = 'anchor'; } else q.why = 'spot'; continue; }
+        if (ld === o.id) { q.x = s.s1; q.h = Math.max(s.h0 + 26, s.h - s.drop); if (o.clamp && !jaws && holdsNear(st, o, g, s) && Math.abs(g.x - s.s1) < 40 && g.h > s.h0 + 14) { q.x = g.x + s.dir * 99; q.h = g.h; q.dir = s.dir; q.why = 'swing'; } else q.why = 'ready'; continue; }
       }
-      if (g.h > 3040 && g.h < 3400 && !(st.sg && st.sg.gone)) { q.x = g.id ? 30 : -30; q.h = 3180; if (Math.abs(g.x) > 62 && Math.abs(g.h - 3200) > 40) { q.x = g.x; q.h = 3200; } q.why = 'board'; if (Math.abs(g.x) < 60 && Math.abs(g.h - 3180) < 46) { q.x = g.x; q.h = g.h; } continue; }
+      if (g.h > 3040 && g.h < 3400 && !(st.sg && st.sg.gone)) { q.x = g.id ? 30 : -30; q.h = 3180; q.why = 'board'; if (Math.abs(g.x) < 60 && Math.abs(g.h - 3180) < 46) { q.x = g.x; q.h = g.h; } continue; }
       if (st.cp >= 3 && g.h > 5000) { q.x = g.id ? 46 : -46; q.h = 5086; q.why = 'cradle'; continue; }
-      way(g, q); if (g.h > 4700) q.x = g.id ? 46 : -46; else if (Math.abs(q.x - o.x) < 46 && Math.abs(q.h - o.h) < 60) { const x = q.x + (g.id ? 26 : -26); if (clear(st, x, g.h, x, g.h + 90)) q.x = x; }
-      if (g.h - o.h > 170 && q.h > g.h) { q.x = g.x; q.h = g.h; q.why = 'wait'; }
+      free.push(g);
     }
-    // the next envelope: the one who is nearer gets it, the other one stays in reach
-    const lo = Math.min(a.h, b.h), hi = Math.max(a.h, b.h); let E = null; INTEL.forEach((n, i) => { if (!E && !st.got[i] && n.h < RB && n.h > hi - 70 && n.h < lo + 210 && good(st, n.x, n.h)) for (const g of dist(a, n) < dist(b, n) ? [a, b] : [b, a]) if (!E && !out[g.id].act && !['swing', 'rope', 'ready', 'anchor', 'spot', 'board', 'cradle'].includes(out[g.id].why) && clear(st, g.x, g.h, n.x, n.h)) E = { n, g }; });
-    if (E && a.st === 'climb' && b.st === 'climb') { const q = out[E.g.id], o = partner(st, E.g), p = out[o.id]; q.x = E.n.x; q.h = E.n.h; q.why = 'intel'; if (!p.act && !['swing', 'rope', 'ready', 'spot'].includes(p.why)) { p.x = clamp(o.x, E.n.x - 170, E.n.x + 170); p.h = clamp(o.h, E.n.h - 130, E.n.h + 60); if (!clear(st, o.x, o.h, p.x, p.h)) { p.x = o.x; p.h = o.h; } p.why = 'wait'; } }
+    // on the way up, in a loose pair: who is well ahead waits, and comes back a little when the other one doesn't follow
+    for (const g of free) {
+      const q = out[g.id], o = partner(st, g), T = goalOf(st, g), ahead = left(st, o) - left(st, g), wait = ahead > (g.wt ? 100 : 160) && !(o.st === 'slide'); if (wait !== !!g.wt) { g.wt = wait; g.wtAt = st.T; }
+      if (wait) { q.x = g.x; q.h = g.h; q.why = 'wait'; if (dist(g, o) > 206 && st.T - g.wtAt > 1.6 || g.bk) { g.bk = dist(g, o) > 150; if (g.bk && far(field(st, o.x, o.h, 48), g.x, g.h) > 40) g.bk = false; if (g.bk) [q.x, q.h] = head(st, g, o.x, o.h); } continue; } g.bk = false;
+      q.x = T.x; q.h = T.h; if (T.n > 4 && g.h < 4860) { q.x = g.id ? 64 : -64; }
+    }
+    // the next envelope: one goes for it, the other one stays in reach. Who was meant to and doesn't leaves it to the other
+    { let E = st.env; const lo = Math.min(a.h, b.h), hi = Math.max(a.h, b.h), ok = g => free.includes(g) && g.st === 'climb', near = n => n.h < RB && n.h > hi - 90 && n.h < lo + 230; if (E && (st.got[E.i] || !near(INTEL[E.i]) || !ok(st.ag[E.id]) || !ok(st.ag[1 - E.id]) || st.T - E.t > 9)) { if (!st.got[E.i] && st.T - E.t > 9) st.skip = Object.assign({}, st.skip, { [E.i]: st.T + 20 }); E = st.env = null; }
+      if (!E && ok(a) && ok(b)) INTEL.forEach((n, i) => { if (E || st.got[i] || !near(n) || (st.skip && st.skip[i] > st.T)) return; for (const g of dist(a, n) < dist(b, n) ? [a, b] : [b, a]) if (!E && clear(st, g.x, g.h, n.x, n.h)) E = st.env = { i, id: g.id, t: st.T, d: dist(g, n), dt: st.T }; });
+      if (E) { const n = INTEL[E.i]; let g = st.ag[E.id], o = partner(st, g); if (dist(g, n) < E.d - 12) { E.d = dist(g, n); E.dt = st.T; } else if (st.T - E.dt > 2.4 && clear(st, o.x, o.h, n.x, n.h)) { E.id = o.id; [g, o] = [o, g]; E.d = dist(g, n); E.dt = st.T; } const q = out[g.id], p = out[o.id]; q.x = n.x; q.h = n.h; q.why = 'intel'; p.x = clamp(o.x, n.x - 170, n.x + 170); p.h = clamp(o.h, n.h - 130, n.h + 60); if (!clear(st, o.x, o.h, p.x, p.h)) { p.x = o.x; p.h = o.h; } p.why = 'wait'; } }
+    for (const g of st.ag) { const q = out[g.id]; if (g.st === 'climb' && !q.act && !q.dir && !g.bk && q.why !== 'rope') [q.x, q.h] = head(st, g, q.x, q.h); }
     // danger first
     for (const g of st.ag) {
-      const q = out[g.id]; if (g.st !== 'climb') continue; const w = danger(st, g); if (w === 'shark') { const e = dodge(st, g); q.x = e.x; q.h = e.h; q.act = false; q.why = 'shark'; } else if (w) { q.act = true; q.why = w; }
+      const q = out[g.id]; if (g.st !== 'climb') continue; const w = danger(st, g); if (w === 'shark') { const e = dodge(st, g); q.x = e.x; q.h = e.h; q.act = false; q.dir = 0; q.why = 'shark'; } else if (w) { q.act = true; q.why = w; }
     }
     return out;
   }
@@ -267,7 +304,7 @@
     if (st.state === 'ride') { const c = st.cr; for (let i = 0; i < S.hp; i++) { ctx.fillStyle = 'rgba(16,18,24,0.72)'; rr(424 + i * 23, 50, 20, 11, 4); ctx.fill(); ctx.fillStyle = i < c.hp ? '#ffd34a' : 'rgba(255,255,255,0.14)'; rr(426 + i * 23, 52, 16, 7, 3); ctx.fill(); } HUD.meter(480, 40, 116, c.d / RL, '#9fe0ea'); }
     if (G.introT > 0 || st.waiting || !st.pl) return; for (const q of st.pl) {
       const a = st.ag[q.id], say = (w, s) => A().prompt(st, a.id, a.x, -a.h - 52, w, s); if (st.state === 'ride') { if (q.why && q.dir && st.cr.d < 3600 && Math.sign(a.o) !== q.dir) say(q.dir > 0 ? 'right' : 'left', q.why === 'net' ? 'Dodge!' : 'Lean'); continue; } if (st.state === 'cut') { if (q.act && !a.clamp) say('act', 'Hold'); continue; } if (st.state !== 'go') continue;
-      if (q.why === 'swing' && q.dir) { say(q.dir > 0 ? 'right' : 'left', 'Swing!'); continue; } if (q.act && !a.clamp && a.st === 'climb') { if (['anchor', 'sign', 'burst'].includes(q.why)) say('act', q.why === 'anchor' ? 'Clamp' : 'Hold on!'); else if (st.stats.clampT < 12 || q.why === 'bong') { say('act', 'Clamp'); } } else if (q.why === 'shark') { const dx = q.x - a.x, dh = q.h - a.h; say(Math.abs(dx) >= Math.abs(dh) - 4 ? (dx > 0 ? 'right' : 'left') : dh > 0 ? 'jump' : 'down', 'Move!'); } else if (q.why === 'rope') say('jump', 'Up the rope!'); else if (q.why === 'board' && st.pl[1 - q.id].why === 'board' && Math.abs(a.x) > 66) say(a.x > 0 ? 'left' : 'right', 'Onto the sign!'); else if (q.why === 'cradle' && a.h < 5050) say('jump', 'Get on!');
+      if (q.why === 'spot' && st.pl[1 - q.id].why === 'ready') { const dx = q.x - a.x, dh = q.h - a.h; if (Math.hypot(dx, dh) > 40) { if (Math.abs(dx) > Math.abs(dh)) say(dx > 0 ? 'right' : 'left', 'Closer'); else say(dh > 0 ? 'jump' : 'down', dh > 0 ? 'Higher' : 'Lower'); continue; } } if (q.why === 'swing' && q.dir) { say(q.dir > 0 ? 'right' : 'left', 'Swing!'); continue; } if (q.act && !a.clamp && a.st === 'climb') { if (['anchor', 'sign', 'burst'].includes(q.why)) say('act', q.why === 'anchor' ? 'Clamp' : 'Hold on!'); else if (st.stats.clampT < 12 || q.why === 'bong') { say('act', 'Clamp'); } } else if (q.why === 'shark') { const dx = q.x - a.x, dh = q.h - a.h; say(Math.abs(dx) >= Math.abs(dh) - 4 ? (dx > 0 ? 'right' : 'left') : dh > 0 ? 'jump' : 'down', 'Move!'); } else if (q.why === 'rope') say('jump', 'Up the rope!'); else if (q.why === 'board' && st.pl[1 - q.id].why === 'board' && Math.abs(a.x) > 66) say(a.x > 0 ? 'left' : 'right', 'Onto the sign!'); else if (q.why === 'cradle' && a.h < 5050) say('jump', 'Get on!');
     }
   }
 
