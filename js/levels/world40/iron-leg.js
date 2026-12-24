@@ -163,6 +163,10 @@ function ironLegStep(st, dt) {
       ph.ledgeOf[p.id] = l1;
     }
     if (p.grounded && p.ground && p.ground.kind === 'block') ph.ledgeOf[p.id] = p.ground.block.from;   // (dropped onto it from above)
+    if (p.grounded && p.ground && (p.ground.kind === 'plate' || p.ground.kind === 'piston')) {   // (the same for a ramp or a piston of another ledge)
+      const q = p.ground.piston, from = q ? q.from : K.plates[p.ground.plate][1], at = ph.ledgeOf[p.id];
+      if (at !== from && at !== from + 1) ph.ledgeOf[p.id] = from + (q && q.locked ? 1 : 0);
+    }
     // fell out under the ankle (should not happen): back onto the cuff
     if (p.y > 300) { p.x = -200; p.y = -p.h - 2; p.vy = 0; }
   }

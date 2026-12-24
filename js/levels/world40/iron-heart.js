@@ -320,7 +320,8 @@ function ironHeartPlan(st) {
     const C = K.core, ped = c.rider != null ? c.rider : ph.first, nut = 1 - ped;
     for (const id of [ped, nut]) {
       const p = G.players[id];
-      if (ironHeartLevelOf(st, p) < 4) { const b = ironHeartBooth(3); out[id] = { why: 'lift', x: b.lift, k: 3, say: 'Take the lift up to the heart.' }; continue; }
+      const lv = ironHeartLevelOf(st, p);
+      if (lv < 4) { out[id] = { why: 'lift', x: ironHeartBooth(lv).lift, k: lv, say: 'Take the lift up to the heart.' }; continue; }
       if (ph.core.st === 'carry') { out[id] = { why: 'carry', x: C.heart + (id === ped ? -40 : 40), hold: 'act', say: 'Grab the heart: hold ' + ironKey(id, 'act') + '!' }; continue; }
       out[id] = id === ped ? { why: 'pedal', x: C.pedal, say: 'Stand on the pedal. Jump when it glows!' } : { why: 'nut', x: C.nut, hold: 'act', say: 'Unscrew the nut: hold ' + ironKey(id, 'act') + '.' };
     }
