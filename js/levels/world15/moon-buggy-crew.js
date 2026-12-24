@@ -41,9 +41,9 @@ function mbugCourse() {
   start(-700, 1500); go(900); flag(20); mark('pod'); go(330, -14); arc(5, 60, -118, 330, -118, 30); bump(420, -58); arc(4, 40, -96, 260, -96, 26); bump(400, 58); moon(-170, -60); go(170, 10);
   arc(6, 180, -130, 560, -120, 90); lip(330, 84); gap(250, 26); go(420, 20); flag(0);
   // ---------- 2. the Crater Sea: jumps, stones, the first hook, falling stars
-  part('The Crater Sea', 'Low gravity. Big jumps.', -120); go(160); arc(6, 60, -90, 470, 130, 0); go(500, 230); go(170); arc(7, 420, -210, 1130, -300, 130); lip(620, 250); gap(410, 40); go(420, 30); moon(140, 0); go(260); rock(80); rock(230, 31); arc(4, 60, -150, 330, -150, 20); go(560, -20); bump(420, 52);
+  part('The Crater Sea', 'Low gravity. Big jumps.', -120); go(160); arc(6, 60, -90, 470, 130, 0); go(500, 230); go(170); arc(7, 420, -210, 1130, -300, 130); lip(620, 250); gap(350, 40); go(420, 30); moon(140, 0); go(260); rock(80); rock(230, 31); arc(4, 60, -150, 330, -150, 20); go(560, -20); bump(420, 52);
   arc(4, -260, -110, -20, -150); flag(-60); go(140); mark('canA'); hook(415, -200); arc(6, 170, -60, 700, -80, -50); gap(880, 0); go(330, 20); moon(60, -150, 'post'); go(120); mark('met0'); go(420); arc(3, 0, -140, 190, -140, 20); bump(380, 60); go(300); arc(3, -60, -140, 160, -140, 20); bump(420, -60); mark('met1'); go(240);
-  flag(-250); hook(400, -200); hook(930, -226); arc(5, 190, -50, 590, -60, -50); arc(5, 740, -80, 1130, -70, -40); mark('canB'); gap(1310, 20); go(430); rock(-60, 30);
+  flag(-250); hook(400, -200); hook(930, -226); arc(5, 190, -50, 590, -60, -50); arc(5, 740, -80, 1130, -70, -40); mark('canB'); gap(1310, 20); go(430);
   // ---------- 3. the caves
   go(300); mark('mouth'); part('The Crystal Caves', 'Pull the plug!', -420); flag(-330); go(260); const cave0 = x; arc(8, 160, 40, 900, 590, 0); go(1280, 770); arc(4, -120, -110, 150, -110, 20); go(330); flag(-250);
   // glowing caps over a pit of crystals
@@ -222,10 +222,11 @@ MODES.buggy = {
         k.L = clamp(k.L + dy * M.REEL * dt, 58, M.LMAX + 4); k.ox = H.x - P.x; k.oy = H.y - P.y; k.vx = k.vy = 0;
       }
     } else {
-      const l = Math.hypot(dx, dy) || 1, sp = M.CLAW * (H ? 0.8 : 1), e = Math.min(1, dt * (dx || dy ? 13 : 10)); k.vx += (dx / l * sp - k.vx) * e; k.vy += (dy / l * sp - k.vy) * e; k.ox += k.vx * dt; k.oy += k.vy * dt; let d = Math.hypot(k.ox, k.oy) || 1; if (d > M.LMAX) { k.ox *= M.LMAX / d; k.oy *= M.LMAX / d; } else if (d < M.LMIN) { k.ox *= M.LMIN / d; k.oy *= M.LMIN / d; }
+      // (it slows down by what it could grab: easier to stop there)
+      const l = Math.hypot(dx, dy) || 1, by = !H && this.things(st).some(q => q.k !== 'rock' && Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) < 74), sp = M.CLAW * (H ? 0.8 : by ? 0.55 : 1), e = Math.min(1, dt * (dx || dy ? 13 : 10)); k.vx += (dx / l * sp - k.vx) * e; k.vy += (dy / l * sp - k.vy) * e; k.ox += k.vx * dt; k.oy += k.vy * dt; let d = Math.hypot(k.ox, k.oy) || 1; if (d > M.LMAX) { k.ox *= M.LMAX / d; k.oy *= M.LMAX / d; } else if (d < M.LMIN) { k.ox *= M.LMIN / d; k.oy *= M.LMIN / d; }
       const h = st.land.hit(P.x + k.ox, P.y + k.oy, 10); if (h) { k.ox += h.nx * h.d; k.oy += h.ny * h.d; }
       // a claw wide open finds what is near it
-      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'ring' ? 84 * this.kind(st) : q.k === 'hook' || q.k === 'zip' ? 62 * this.kind(st) : q.k === 'plug' ? 48 : q.k === 'moon' || q.k === 'cheese' ? 46 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (dd < bd && dd < (k.hungry > 0 ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
+      if (!H && (k.hungry > 0 || act)) { let best = null, bd = 1e9; for (const q of this.things(st)) { const w = q.k === 'ring' ? 84 * this.kind(st) : q.k === 'hook' || q.k === 'zip' ? 62 * this.kind(st) : q.k === 'plug' ? 54 : q.k === 'moon' || q.k === 'cheese' ? 52 : q.r + 16, dd = Math.hypot(q.x - P.x - k.ox, q.y - P.y - k.oy) / w; if (dd < bd && dd < (k.hungry > 0 || q.k === 'ring' ? 1 : 0.7) && (k.hungry > 0 || this.fixed(q) || q.k === 'cheese' || q.k === 'moon')) { bd = dd; best = q; } } if (best) this.grab(st, best); }
       else if (H && !act) this.letGo(st);
     }
     k.x = P.x + k.ox; k.y = P.y + k.oy; if (k.hold && !this.fixed(k.hold)) { const q = k.hold; q.x = k.x; q.y = k.y + q.r * 0.7; q.vx = b.vx + k.vx; q.vy = b.vy + k.vy; q.a += b.w * dt; }
@@ -254,7 +255,8 @@ MODES.buggy = {
     this.lists(st); this.world(st, dt); if (st.phase !== 'run') { this.flyAway(st, dt); this.sync(st); this.camera(st, dt); return; }
     if (b.boot > 0) { b.boot -= dt; if (b.boot <= 0) { b.vx = 250; b.vy = -270; b.y -= 26; b.w = 0.6; st.open = true; b.spun = -20; Sfx.play('mbPop'); fxShake(0.4); FX.hit(b.x + 60, b.y, { k: 1.1, col: '#ffb04a' }); FX.smoke(b.x + 30, b.y, 12, 'rgba(200,210,225,0.7)', 16); } this.claw(st, dt, { act: false }); this.sync(st); this.camera(st, dt); return; }
     if (st.eaten) { this.gulp(st, dt); this.sync(st); this.camera(st, dt); return; }
-    const k = st.k, H = k.hold && this.fixed(k.hold) ? k.hold : null, tie = H ? { x: H.x, y: H.y, vx: H.vx, vy: H.vy, L: k.L } : null; b.ev = []; const c = { dir: (IA.right ? 1 : 0) - (IA.left ? 1 : 0), hop, burn, held: !!IA.jump || !!IA.up }; if (st.tossT > 0) { st.tossT -= dt; c.dir = 0; c.hop = c.burn = false; }
+    const k = st.k, H = k.hold && this.fixed(k.hold) ? k.hold : null, tie = H ? { x: H.x, y: H.k === 'plug' ? mbugMix(this.pivot(b).y, H.y, 0.15) : H.y, vx: H.vx, vy: H.vy, L: k.L } : null; // (the plug is pulled from the ground: level, or the wheels would come off it)
+    b.ev = []; const c = { dir: (IA.right ? 1 : 0) - (IA.left ? 1 : 0), hop, burn, held: !!IA.jump || !!IA.up }; if (st.tossT > 0) { st.tossT -= dt; c.dir = 0; c.hop = c.burn = false; }
     const was = b.x; b.tied = !!tie; for (const w of st.near.solid) if (w.k === 'wall' && Math.abs(b.x + Math.sign(b.vx) * 40 - w.x) < 40 && (b.burn > 0 || Math.abs(b.vx) > 455)) this.shatter(st, w);
     this.body(st, b, c, dt, st.T, tie); if (H && H.k === 'plug') this.tugStep(st, dt, c, tie); this.claw(st, dt, IB); this.events(st, dt);
     if (b.inv > 0) b.inv = Math.max(0, b.inv - dt); st.far = Math.max(st.far, b.x); for (const f of C.flags) if (b.x > f.x && !(f.on)) { f.on = true; f.t = 0; if (f !== C.flags[0]) { Sfx.play('mbFlag'); } if (f.x >= st.ck.x) st.ck = f; }
@@ -319,7 +321,7 @@ MODES.buggy = {
     q.live = true; q.vy += MBUG.G * dt; q.x += q.vx * dt; q.y += q.vy * dt; const h = st.land.hit(q.x, q.y, q.r); if (h) { q.x += h.nx * h.d; q.y += h.ny * h.d; const vn = q.vx * h.nx + q.vy * h.ny; if (vn < 0) { q.vx -= h.nx * vn * 1.35; q.vy -= h.ny * vn * 1.35; if (vn < -160) Sfx.play('mbThud'); } q.vx *= Math.exp(-dt * (q.barrel ? 0.05 : 0.7)); q.w = q.vx / q.r; if (!q.barrel && Math.abs(q.vx) < 8 && Math.abs(q.vy) < 12 && h.ny < -0.97) { q.live = false; q.vx = q.vy = 0; } } q.a += q.w * dt; if (q.y > st.C.wy(q.x) + 500) { q.on = false; q.back = 0; }
   },
   tugStep(st, dt, c, tie) {
-    const p = st.plug, b = st.b, P = this.pivot(b), d = Math.hypot(P.x - p.x, P.y - p.y), taut = d > tie.L - 5; const pull = taut && c.dir < 0; if (pull) { const was = Math.floor(p.u * 3); p.u += dt / (b.burn > 0 ? 0.6 : 1.7); b.vx *= Math.exp(-dt * 5); st.shk = 0.4; if (Math.random() < 0.3) FX.dust(p.cx - 90, p.cy + 40 - Math.random() * 180, -1, 2, 'rgba(214,226,240,0.7)'); if (Math.floor(p.u * 3) > was) { Sfx.play('mbCreak'); fxShake(0.2); rumble && rumble(1, 0.5, 120); FX.shards(p.cx - 90, p.cy - 30, 8, ['#9fe8e0', '#dffaf6', '#5fb8b8'], 220); } }
+    const p = st.plug, b = st.b, P = this.pivot(b), d = Math.hypot(P.x - p.x, P.y - p.y), taut = d > tie.L - 16; const pull = taut && c.dir < 0; if (taut) b.w *= Math.exp(-dt * 9); if (pull) { const was = Math.floor(p.u * 3); p.u += dt / (b.burn > 0 ? 0.6 : 1.7); b.vx *= Math.exp(-dt * 5); st.shk = 0.4; if (Math.random() < 0.3) FX.dust(p.cx - 90, p.cy + 40 - Math.random() * 180, -1, 2, 'rgba(214,226,240,0.7)'); if (Math.floor(p.u * 3) > was) { Sfx.play('mbCreak'); fxShake(0.2); rumble && rumble(1, 0.5, 120); FX.shards(p.cx - 90, p.cy - 30, 8, ['#9fe8e0', '#dffaf6', '#5fb8b8'], 220); } }
     if (p.u >= 1) { p.done = true; st.k.hold = null; st.near.t = 0; st.popT = 0; Sfx.play('mbPop'); fxShake(0.6); hitStop(0.07); b.vx = -250; b.vy = -120; FX.smoke(p.cx - 60, p.cy, 14, 'rgba(190,240,236,0.7)', 18); FX.ring(p.cx, p.cy, 180, '#c8fff4', 7, 0.5); HUD.say('It is open!', 1.6); }
   },
 

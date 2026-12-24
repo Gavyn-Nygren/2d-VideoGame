@@ -67,10 +67,26 @@
     let g = null, gv = 1e9; for (const q of st.near.gem) if (!q.by && q.x > P.x - 90 && q.x < P.x + 380) { const v = Math.abs(q.x - P.x - 90) + Math.abs(q.y - k.y) * 0.4; if (v < gv) { gv = v; g = q; } } if (g) go(clamp(g.x, P.x - 80, P.x + 165), g.y, 7); else go(P.x + 100, P.y - 84, 16); return out;
   }
 
+  // what the person at the other job should do next, said when it is time to do it
+  function tell(S, st, p, dt) {
+    const M = MODES.buggy, C = st.C, b = st.b, k = st.k, W = st.worm, H = k.hold && M.fixed(k.hold) ? k.hold : null, near = (x, d0, d1) => b.x > x - d0 && b.x < x + d1; S.slow = Math.abs(b.vx) < 30 && !H ? (S.slow || 0) + dt : 0; S.hang = H && H.k === 'hook' ? (S.hang || 0) + dt : 0;
+    if (p.id === 0) { // they have the claw
+      if (H) {
+        if (H.k === 'hook' && b.vx > 70 && (S.look = (S.look || 0) - dt) <= 0) { S.look = 0.1; const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.6, { fling: H.x }); if (b.x > H.x - 30 && (!r.dead || r.hook)) cpuSay(p, 'Let go!', 0.7); }
+        else if (H.k === 'zip' && st.zip.x > C.zip.x1 - 20 && b.x > C.zip.x1 - 80) cpuSay(p, 'Let go!', 1); return;
+      }
+      if (!st.plug.done && near(st.plug.x, 260, 60)) cpuSay(p, 'Grab the chain!', 1.6); else if (near(C.zip.x0, 260, 40)) cpuSay(p, 'Grab the trolley!', 1.6); else if (st.near.hook.some(h => h.x > b.x + 60 && h.x - b.x < 620)) cpuSay(p, 'Grab the hook!', 1.2);
+      else if (st.rocket && st.rocket.ring && b.x > C.at.ramp.x + 200) cpuSay(p, 'Grab the ring!', 1.4); else if (W.fed < MBUG.FULL && (W.m === 'chase' || W.m === 'pier')) { if (k.hold && k.hold.k === 'cheese') cpuSay(p, W.m === 'pier' ? 'Throw it right!' : 'Throw it back!', 1); else if (st.cheese.concat(W.m === 'pier' ? st.stock : []).some(q => q.on && !q.fly && Math.abs(q.x - b.x) < 260)) cpuSay(p, 'Grab the cheese!', 1.2); } return;
+    }
+    if (H && H.k === 'plug') { if (!(b.vx < -40)) cpuSay(p, 'Got it! Back up!', 1.4); return; } if (H && H.k === 'hook') { if (S.hang > 3) cpuSay(p, 'Swing us!', 1.2); return; } if (H) return;
+    const wall = st.near.solid.find(w => w.k === 'wall' && w.on && w.x > b.x && w.x - b.x < 330); if (wall && S.slow > 0.4) cpuSay(p, 'Boost through it!', 1.4); else if (b.x > C.at.lip.x - 640 && b.x < C.at.lip.x - 60 && b.tank >= 1 && b.burn <= 0) cpuSay(p, 'Boost!', 1); else if (!st.plug.done && near(st.plug.x, 900, -130) && S.slow > 1.5 || near(C.zip.x0, 500, -110) && S.slow > 1.5) cpuSay(p, 'A bit closer!', 1.4);
+    else if (b.on && S.slow > 5 && !near(st.plug.x, 160, 60) && !near(C.zip.x0, 130, 40) && !near(C.gey.x, 200, 200) && !(st.ride && b.x > C.sea.x0 - 600 && b.x < C.sea.x1) && W.m !== 'pier') cpuSay(p, 'Drive on, I’m ready!', 1.6);
+  }
+
   cpuBrain('buggy', {
     noIdleStop: true,
     bubblePos(p) { const st = G.mst; if (!st || !st.b) return null; const q = MODES.buggy.pt(st.b, p.id ? -17 : 17, -64); return { x: q.x, y: q.y }; },
     reset(S) { S.t = 0; S.plan = null; S.hold = 0; S.rel = 0; },
-    think(S, p, o, dt, info) { const st = info.mst; if (!st || !st.b || info.frozen || st.phase !== 'run' || st.wipe || st.eaten || st.b.boot > 0) return {}; return p.id ? claw(S, st, dt) : driver(S, st, dt, info); },
+    think(S, p, o, dt, info) { const st = info.mst; if (!st || !st.b || info.frozen || st.phase !== 'run' || st.wipe || st.eaten || st.b.boot > 0) return {}; if (!cpuOn(o.id)) tell(S, st, p, dt); return p.id ? claw(S, st, dt) : driver(S, st, dt, info); },
   });
 })();

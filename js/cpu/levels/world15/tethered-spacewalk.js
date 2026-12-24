@@ -29,7 +29,8 @@
         cpuFor(st, 'sk', false, dt); out.act = !h.auto; const stay = () => out;
         if (!q.g) { // swing the friend on
           const t = goal(M, h.g) || back(M, h.g, q), op = o.input, moved = human && (op.left || op.right || op.jump || op.down); if (human && cpuFor(st, 'hint', true, dt) > 9) { cpuFor(st, 'hint', false, dt); if (t) cpuSay(p, t.sock ? 'Plug in over there!' : 'Hold on over there!', 2); }
-          if (moved) { if (op.right) out.right = true; if (op.left) out.left = true; if (op.jump) out.jump = true; if (op.down) out.down = true; } else if (t) { const w = round(q, t), sp = M.sats.some(s => at(s, q) < 90) ? 200 : 290; steer(out, q, w.x, w === t ? t.y + 10 : w.y, sp); }
+          const kx = (op.right ? 1 : 0) - (op.left ? 1 : 0), ky = (op.down ? 1 : 0) - (op.jump ? 1 : 0); // (a person who means to go somewhere else is let go there; else the swing carries and steadies them)
+          if (t && !(moved && at(q, t) > 90 && kx * (t.x - q.x) + ky * (t.y - q.y) < 0)) { const w = round(q, t), sp = M.sats.some(s => at(s, q) < 90) ? 200 : 290; steer(out, q, w.x, w === t ? t.y + 10 : w.y, sp); }
           return out;
         }
         // both hold on: the one further back goes
@@ -38,7 +39,7 @@
         if (M.wing.on && M.wing.u < 1 && h.g.host === 'wing') return stay();
         if (M.tug && M.tug.t < 1 && h.g.s === M.sats[2] && q.g.s === M.sats[2]) return stay();
         if (MODES.spacewalk.turn(M) !== p.id) { if (human && !(M.hail > SPWALK.hail.warn - 1.4) && cpuFor(st, 'go', true, dt) > 4) { cpuFor(st, 'go', false, dt); const t = goal(M, h.g); if (t) cpuSay(p, 'Let go, I’ll swing you on!', 2); } return stay(); }
-        const t = goal(M, q.g); if (!t || t === h.g) return stay(); if (M.hail && h.x > 4880 && h.g.shade && M.hail > (t.shade ? SPWALK.hail.warn - 0.3 : 1.2)) return stay();
+        const t = goal(M, q.g); if (!t || t === h.g) return stay(); if (M.hail && h.x > 4880 && h.g.shade && M.hail > (SPWALK.hail.warn - (t.shade ? 0.3 : 2.2))) return stay();
         out.act = h.auto ? !act : false; const dx = t.x - h.x; if (Math.abs(dx) > 20) out[dx > 0 ? 'right' : 'left'] = true; return out;
       }
       if (h.stun > 0) return out;

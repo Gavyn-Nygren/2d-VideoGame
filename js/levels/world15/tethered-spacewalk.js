@@ -133,7 +133,7 @@ MODES.spacewalk = {
   rank(st, g) { const c = st.circ.find(q => !q.done); return this.past(c, g) ? -1 : (c && this.same(g, c.b) ? 1e6 : c && c.a.live && this.same(g, c.a) ? 1e5 : 0) + g.n; },
   // the best handle for somebody whose friend holds `g`: the furthest one along the way that the tether reaches
   next(st, g) {
-    const c = st.circ.find(q => !q.done), L = SPWALK.TL - 7, d = SPWALKu.d, top = c ? c.b.n + (c.b.s ? 1 : 0) : 1e9, wait = st.hail > 1.5; let b = null;
+    const c = st.circ.find(q => !q.done), L = SPWALK.TL - 7, d = SPWALKu.d, top = c ? c.b.n + (c.b.s ? 1 : 0) : 1e9, wait = st.hail > SPWALK.hail.warn - 1.2; let b = null;
     for (const q of st.grips) { const mate = q.host && q.host === g.host && (g.host === 'crane' || (g.s && g.s === q.s)); if (q.off || q === g || (q.n <= g.n && !mate) || q.n > top || this.past(c, q) || d(q, g) > L) continue; if (q.x > 4900 && q.x < 6400 && !q.shade && wait && st.circ[2].done && !st.circ[4].done) continue; if (!b || q.n > b.n) b = q; }
     if (c && this.same(g, c.b)) { b = null; for (const w of st.grips) if (this.same(w, c.a) && d(w, g) < L + 6 && (!b || d(w, g) < d(b, g))) b = w; }
     return b;
@@ -141,7 +141,7 @@ MODES.spacewalk = {
   // both hold on: whose turn is it to let go? The one further back; if there is nothing for them, the one in front
   turn(st) {
     const [a, b] = st.H.map(h => h.g), c = st.circ.find(q => !q.done); if (!a || !b || c && this.closed(c, a, b)) return -1; const lo = this.rank(st, a) < this.rank(st, b) ? 0 : 1;
-    for (const i of [lo, 1 - lo]) { const own = st.H[i].g, t = this.next(st, st.H[1 - i].g); if (t && t !== own && this.rank(st, t) > this.rank(st, own)) return i; } return lo;
+    for (const i of [lo, 1 - lo]) { const own = st.H[i].g, t = this.next(st, st.H[1 - i].g); if (t && t !== own && (i === lo || t.n > own.n)) return i; } return lo;
   },
   // a ring on the handle that somebody could go to now
   guide(st, dt) {
@@ -169,7 +169,8 @@ MODES.spacewalk = {
     const w = st.wing; w.t += dt; if (w.on && w.u < 1) { w.wait = (w.wait || 0) + dt; if (w.wait > 1.3) { const was = Math.floor(w.u * 14); w.u = Math.min(1, w.u + dt / SPWALK.wing.secs); if (Math.floor(w.u * 14) !== was) { Sfx.play('swMotor'); FX.glint(SPWALK.wing.x + w.u * 900, SPWALK.wing.y, '#fff2c0', 12); } if (w.u >= 1) { fxShake(0.15); Sfx.play('stomp'); FX.ring(SPWALK.wing.x + 900, SPWALK.wing.y, 90, '#bfe6ff', 6, 0.5); st.lit.wing = 0.01; } } }
     // satellites turn; hold one by an arm and it points that arm at its sleeping friend. A tight tether holds them still
     for (const s of st.sats) {
-      const held = taut && H.some(h => h.g.s === s), n = st.sats[s.i + 1], arm = H.find(h => h.g && h.g.s === s && h.g.sock); if (s.on && n && !n.on && arm) { const d = Math.atan2(n.y - s.y, n.x - s.x) - s.a - arm.g.at, e = Math.atan2(Math.sin(d), Math.cos(d)); s.spin = approach(s.spin, held && Math.abs(e) > 1.2 ? 0 : clamp(e * 3, -1.15, 1.15), dt * 4); if (Math.random() < dt * 3 && Math.abs(e) > 0.1) Sfx.play('swMotor'); }
+      const held = taut && H.some(h => h.g.s === s), n = st.sats[s.i + 1], arm = H.find(h => h.g && h.g.s === s && h.g.sock); if (s.on && n && arm && !(n.on && H.some(h => h.g && h.g.s === n || h.x > n.x))) { // (it holds the arm out until one of them is over there)
+        const d = Math.atan2(n.y - s.y, n.x - s.x) - s.a - arm.g.at, e = Math.atan2(Math.sin(d), Math.cos(d)); s.spin = approach(s.spin, held && Math.abs(e) > 1.2 ? 0 : clamp(e * 3, -1.15, 1.15), dt * 4); if (Math.random() < dt * 3 && Math.abs(e) > 0.1) Sfx.play('swMotor'); }
       else s.spin = approach(s.spin, s.on && !held ? s.w : 0, dt * (held ? 9 : 0.7)); s.a += s.spin * dt;
     }
     if (st.tug && st.tug.t < 1) { const q = st.tug, s = st.sats[2]; const ok = H.every(h => h.g && h.g.s === s); if (!q.go) { q.t0 = (q.t0 || 0) + dt; if (ok && q.t0 > 0.8) { q.go = true; Sfx.play('swWhoosh'); fxShake(0.2); HUD.chapter('Hop a tug', 'Hold on tight, swing for the sparks'); } } else { q.t = Math.min(1, q.t + dt / SPWALK.tug.secs); const e = q.t < 0.5 ? 2 * q.t * q.t : 1 - 2 * (1 - q.t) * (1 - q.t); s.x = q.x + (SPWALK.tug.x1 - q.x) * e; s.y = q.y + (SPWALK.tug.y1 - q.y) * e + Math.sin(e * 9) * 26; if (Math.random() < dt * 40) FX.smoke(s.x - 104, s.y + (Math.random() < 0.5 ? -43 : 43), 1, 'rgba(214,226,224,0.5)', 7); if (q.t >= 1) { Sfx.play('close'); st.ck = st.grips.filter(g => g.s === s && g.sock); } } }
@@ -187,8 +188,9 @@ MODES.spacewalk = {
   // ---------- the meteors
   shaded(st, h) { if (h.x < 4900 || h.x > 6420) return true; for (const [x, y] of SPWALK.plates) { const dx = h.x - x, dy = h.y - y, al = dx * SPWALK.dir[0] + dy * SPWALK.dir[1], ac = dx * 0.6 + dy * 0.8; if (al > -14 && al < 330 && Math.abs(ac) < 94) return true; } return h.x > 6215; },
   hailStep(st, dt) {
-    const H = st.H, in4 = H.some(h => h.x > 4880) && H.every(h => h.x < 6420) && st.phase === 'walk' && !st.circ[4].done; if (!in4) { st.hail = 0; st.met.length = 0; return; } const S = SPWALK.hail, was = st.hail; st.hail += dt; if (was < S.warn && st.hail >= S.warn) { Sfx.play('swSiren'); if (!st.told.hail) { st.told.hail = true; HUD.say('Meteors! Get behind a shield and hold on.', 4); } }
-    if (st.hail >= S.per) st.hail = 0; const on = st.hail > S.on && st.hail < S.per - 0.3;
+    const H = st.H, in4 = H.some(h => h.x > 4880) && H.every(h => h.x < 6420) && st.phase === 'walk' && !st.circ[4].done; if (!in4) { st.hail = 0; st.met.length = 0; return; } const S = SPWALK.hail, was = st.hail; st.hail += dt / (st.hail < S.warn ? 1 + 0.2 * Math.min(5, st.showers || 0) : 1); // (a crew that has been here for a while gets longer breaks)
+    if (was < S.warn && st.hail >= S.warn) { Sfx.play('swSiren'); if (!st.told.hail) { st.told.hail = true; HUD.say('Meteors! Get behind a shield and hold on.', 4); } }
+    if (st.hail >= S.per) { st.hail = 0; st.showers = (st.showers || 0) + 1; } const on = st.hail > S.on && st.hail < S.per - 0.3;
     if (on && Math.random() < dt * 34) { const V = Cam.view(), u = Math.random(); let x = V.x + V.w * (0.15 + u * 1.3), y = V.y - 60; st.met.push({ x, y, v: 900 + Math.random() * 260, r: 5 + Math.random() * 9, t: 0 }); }
     if (on) { fxShake(0.05); if (Math.random() < dt * 9) Sfx.play('swHail'); for (const h of H) { if (this.shaded(st, h) || h.stun > 0) { h.open = 0; continue; } h.open = (h.open || 0) + dt; if (h.open > 0.3) { h.open = -1.2; st.met.push({ x: h.x + 0.8 * 420, y: h.y - 0.6 * 420, v: 1100, r: 12, t: 0, at: h }); } } }
     for (const m of st.met) { m.t += dt; if (m.at) { m.x += (m.at.x + 0.8 * Math.max(0, 420 - m.t * 1100) - m.x) * Math.min(1, dt * 30); m.y += (m.at.y - 0.6 * Math.max(0, 420 - m.t * 1100) - m.y) * Math.min(1, dt * 30); if (m.t > 0.38) { m.dead = true; this.knock(st, m.at, -260, 190, 'Bonk!'); FX.shards(m.x, m.y, 10, ['#8a7f7a', '#ffb060', '#c9b8ae'], 320); } continue; } m.x += SPWALK.dir[0] * m.v * dt; m.y += SPWALK.dir[1] * m.v * dt;
