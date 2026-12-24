@@ -502,7 +502,7 @@ const ZFG = (() => {
     }
     return best;
   }
-  function callPlane(st) { const n = st.dropN++, dir = n % 2 ? -1 : 1; st.plane = { x: dir > 0 ? -160 : ZF.W + 160, dir, at: dropCol(n) * T + 15, loot: ZF.loot[n % ZF.loot.length], t: 0 }; Sfx.play('zombiefortPlane'); news(st, 'A supply plane!'); }
+  function callPlane(st) { const n = st.dropN++, dir = n % 2 ? -1 : 1; let loot = ZF.loot[n % ZF.loot.length]; if (loot === 'coins' && st.coins > 150) loot = 'stone'; /* (a team with plenty of coins is short of stone) */ st.plane = { x: dir > 0 ? -160 : ZF.W + 160, dir, at: dropCol(n) * T + 15, loot, t: 0 }; Sfx.play('zombiefortPlane'); news(st, 'A supply plane!'); }
   function skyTick(st, dt) {
     const a = st.plane;
     if (a) { a.t += dt; a.x += a.dir * 250 * dt; if (!a.done && (a.x - a.at) * a.dir > 0) { a.done = true; st.crates.push({ x: a.at, y: 84, loot: a.loot, air: true, t: 0 }); } if (a.x < -260 || a.x > ZF.W + 260) st.plane = null; }

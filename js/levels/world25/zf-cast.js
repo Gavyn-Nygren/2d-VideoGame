@@ -82,7 +82,7 @@ const ZFC = (() => {
   /* ---------- Old Tusk ---------- */
   function tusk(z, t) {
     const w = z.flash > 0 ? 'w' : '', S = (n, v) => show(AP.dead.big('boar', n), v), run = z.st === 'charge', going = run || z.st === 'in' || z.st === 'back', daz = z.st === 'dazed', aim = z.st === 'aim', ph = z.px * 0.045 * z.face, bob = going ? Math.abs(Math.sin(ph * (run ? 1 : 1.6))) * (run ? 5 : 2) : 0;
-    ctx.save(); ctx.translate(z.px, z.py); ctx.scale(z.face * 0.94, 0.94); const pitch = run ? Math.sin(ph * 2) * 0.07 : z.st === 'leap' ? -0.35 + z.s : daz ? 0.05 : aim ? 0.08 : 0; ctx.translate(0, -26 - bob); ctx.rotate(pitch); if (aim) ctx.translate(-4 - Math.sin(z.s * 20) * 0.8, 0);
+    ctx.save(); ctx.translate(z.px, z.py); ctx.scale(z.face * 0.94, 0.94); const pitch = run ? Math.sin(ph * 2) * 0.07 : z.st === 'leap' ? -0.35 + z.s / (z.l && z.l[4] || 0.75) * 0.75 : daz ? 0.05 : aim ? 0.08 : 0; ctx.translate(0, -26 - bob); ctx.rotate(pitch); if (aim) ctx.translate(-4 - Math.sin(z.s * 20) * 0.8, 0);
     const lg = (x, k, v) => { const q = going ? Math.sin(ph * (run ? 2 : 3) + k * 1.7) * (run ? 0.85 : 0.45) : daz ? (k % 2 ? 0.3 : -0.3) : aim && k === 1 ? Math.sin(z.s * 14) * 0.6 - 0.2 : z.st === 'leap' ? (x > 0 ? -0.7 : 0.8) : 0; ctx.save(); ctx.translate(x, 3); ctx.rotate(q); S('leg', v); ctx.restore(); };
     lg(22, 0, w || 'd'); lg(-28, 2, w || 'd'); ctx.save(); ctx.scale(1, 1 + Math.sin(z.t * 3) * 0.012); S('body', w); ctx.restore(); lg(30, 1, w); lg(-36, 3, w);
     ctx.save(); ctx.translate(34, -14); ctx.rotate(run ? 0.34 : aim ? 0.42 : daz ? 0.5 + Math.sin(z.t * 4) * 0.12 : Math.sin(z.t * 2) * 0.05); S('head', w); if (aim && Math.random() < 0.2) ZFE.puff(z.px + z.face * 76, z.py - 24, 1, 'white', 6, { dir: z.face }); ctx.restore();
@@ -92,13 +92,15 @@ const ZFC = (() => {
 
   /* ---------- the Grave Worm ---------- */
   function worm(z, t) {
-    const gy = ZFZ.groundY(z.px), x = z.px, w = z.flash > 0 ? 'w' : '';
-    if (z.hid) { const s = z.st === 'warn' ? 1 + z.s * 0.5 : 0.9 + Math.sin(t * 9) * 0.05; ctx.save(); ctx.translate(x + (z.st === 'warn' ? Math.sin(t * 60) * 2 : 0), gy); ctx.scale(s, s); show(AP.dead.big('worm', 'mound')); ctx.restore(); return; }
+    const gy = z.gy === undefined ? ZFZ.groundY(z.px) : z.gy, x = z.px, w = z.flash > 0 ? 'w' : '', [lo, hi] = ZFZ.level(x);
+    // the earth he throws up stays on the ground: beside a pit the mound is narrower
+    const mound = (k, ky, dx) => { const a = Math.max(x - 56 * k, lo - 3), b = Math.min(x + 56 * k, hi + 3); ctx.save(); ctx.translate((a + b) / 2 + dx, gy + 1); ctx.scale((b - a) / 112, ky); show(AP.dead.big('worm', 'mound')); ctx.restore(); };
+    if (z.hid) { const s = z.st === 'warn' ? 1 + z.s * 0.5 : 0.9 + Math.sin(t * 9) * 0.05, up = z.up === undefined ? 1 : z.up; if (up > 0.02) mound(s * (0.5 + up * 0.5), s * up, z.st === 'warn' ? Math.sin(t * 60) * 2 : 0); return; }
     const u = z.st === 'out' ? easeOut(clamp(z.s / 0.34, 0, 1)) : z.st === 'sink' ? 1 - clamp(z.s / 0.55, 0, 1) : 1, H = 146 * u, bite = z.st === 'out' ? Math.max(0, 1 - Math.abs(z.s - 0.42) / 0.16) : 0; ctx.save(); ctx.beginPath(); ctx.rect(x - 130, gy - 300, 260, 302); ctx.clip();
     const at = q => { const k = q * q; return [x + Math.sin(t * 2.1 + q * 2.4) * 20 * k + bite * k * z.face * 34, gy + 18 - H * q * (1 - bite * 0.18 * q) - 0]; };
     for (let i = 0; i < 9; i++) { const q = i / 9.4, [a, b] = at(q), [a2, b2] = at(q + 0.05), k = 1.04 - q * 0.16 + Math.sin(t * 5 - i) * 0.03; ctx.save(); ctx.translate(a, b); ctx.rotate(Math.atan2(a2 - a, b - b2)); ctx.scale(k, k); show(AP.dead.big('worm', 'seg', i % 3), w); ctx.restore(); }
     const [a, b] = at(1); ctx.save(); ctx.translate(a, b); ctx.rotate(Math.sin(t * 2.1) * 0.16 + bite * z.face * 0.5); const m = 1 + bite * 0.2 + Math.sin(t * 6) * 0.03; ctx.scale(m, m); show(AP.dead.big('worm', 'maw'), w); ctx.restore(); ctx.restore();
-    ctx.save(); ctx.translate(x, gy + 1); ctx.scale(1.05, 0.62); show(AP.dead.big('worm', 'mound')); ctx.restore();   // (the earth it has thrown up)
+    mound(1.05, 0.62, 0);   // (the earth it has thrown up)
     Lumen.lamp(a, b - 6, 90, '#ff9a7a', 0.4);
   }
 

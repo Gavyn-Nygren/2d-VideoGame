@@ -56,7 +56,7 @@ const ZFS = (() => {
   // what burns in the yard after dark: [x, y, reach of its light, colour, strength, size of its glow]
   const LAMPS = [[720, 350, 230, '#ffb866', 0.75, 78], [720, 236, 130, '#ffc478', 0.5, 40], [46, 338, 120, '#9affc0', 0.35, 34], [345, 408, 110, '#ffb45a', 0.4, 26], [1326, 338, 190, '#ffe2a8', 0.55, 24]];
   function backdrop(st) {
-    const K = look(st), D = dark(st), t = reduceMotion ? 0 : G.clock; AV.sky(st, K); if (K.gy > -20) AV.land(st, K);
+    const K = look(st), D = dark(st), t = reduceMotion ? 0 : G.clock; AV.sky(st, K); if (st.phase === 'wave') Quill.bare(() => ZFD.bolt(st)); if (K.gy > -20) AV.land(st, K);
     if (st.phase === 'wave' && G.clock - (st.boltAt || -9) < 0.12) { ctx.fillStyle = 'rgba(210,230,255,0.35)'; ctx.fillRect(-20, -20, W + 40, H + 40); }
     if (K.gy < -20) return true; AV.yard(st, K, stormy(st) ? 2.6 : 0.5);
     if (D > 0.12) { ctx.save(); Cam.apply(); ctx.globalCompositeOperation = 'lighter'; const f = 0.9 + 0.1 * Math.sin(t * 7) * Math.sin(t * 2.3); for (const [x, y, , col, k, r] of LAMPS) { ctx.globalAlpha = k * D * f; ctx.drawImage(AV.glow(col), x - r, y - r, r * 2, r * 2); }

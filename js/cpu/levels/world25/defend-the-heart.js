@@ -453,6 +453,8 @@
     }
     // all turret spots are full: the turret pad makes them better
     if (turretCount(st) + carried >= ZF.turretMax && st.cell.some(c => c && c.k === 'turret' && (c.lv || 0) < 2) && st.coins >= 50 && fair(S, st, 25) && !blocked(S, 'buyturret')) { const j = padJob(S, list, ZF.pads.turret, 'buyturret'); if (j) return j; }
+    // coins that lie about unused late in a game: the rest of the wall gets harder, block by block, as long as the evening lasts
+    if (!first && st.coins > 150) { const j = upgradeJob(S, st, list, PLAN.inner.concat(PLAN.outer, PLAN.top), 110, 3); if (j) return j; }
     // 10. the inner tower one higher, once there is plenty; then more wood and stone, as long as there is time to get home
     if (!first && st.res.wood + st.res.stone > 14 && st.buildT > 8) { const j = any(PLAN.grow.filter(c => !isPl(cellAt(...RC(S, c)))), (pr, x, y) => pr.op === 'place' && !isPl(cellAt(x, y)), true, 'build'); if (j) return j; }
     const away = first ? 60 : 13;
@@ -750,7 +752,10 @@
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
     if (st.phase === 'wave') return waveJob(S, st, p, o, info, g, from);
     // a person stands by the heart holding ▼: join them
-    if (S.human && o.alive && o.input.down && Math.abs(cpuCx(o) - M().HX) < 2.2 * TT && feetRow(o) === ZF.pads.row) return readyJob(S, stands(S, p, g, from));
+    if (S.human && o.alive && o.input.down && Math.abs(cpuCx(o) - M().HX) < 2.2 * TT && feetRow(o) === ZF.pads.row) {
+      // (the heart gets well first, while there are coins for it: both work at the same spot)
+      const list = stands(S, p, g, from), k = st.heart <= ZF.heartMax - ZF.repairHp && st.coins >= ZF.repairCost && st.buildT > 3 && !blocked(S, 'heal') ? padJob(S, list, RX(S, PLAN.heal), 'heal') : null; return k || readyJob(S, list);
+    }
     const lend = () => {
       mapInfo(S.help, p);
       const k = buildJob(S.help, st, p, o, info, g, from);
@@ -941,7 +946,7 @@
       if (!p.input.down) return out;
       const h = st.hold[k];
       if (j.c0 == null) j.c0 = st.coins;
-      if (h && h.done) { S.paid += Math.max(0, j.c0 - st.coins); S.rel = 1; S.job = null; S.planT = 0; S.block[j.key] = G.time + (j.what === 'heal' ? 0.05 : 1.5); return out; }
+      if (h && h.done) { S.paid += Math.max(0, j.c0 - st.coins); S.rel = 1; S.job = null; S.planT = 0; S.block[j.key] = G.time + (j.what === 'blast' || st.carry[k] ? 1.5 : 0.05); return out; } // (one thing after the other is bought without a walk in between)
       out.act = true; j.holding = true;
       if (h && h.t > 1.2) { S.block[j.key] = G.time + 6; S.job = null; S.rel = 2; }
       return out;

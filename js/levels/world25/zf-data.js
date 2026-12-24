@@ -94,7 +94,7 @@ function zfWaveSpec(n) {
   mix.walker = Math.max(1, left);
   let bosses = [];
   if (boss) { const b = n / ZF.bossEvery - 1; bosses = b < 4 ? [ZF.bosses[b]] : [ZF.bosses[b % 4], ZF.bosses[(b + 2) % 4]]; }
-  const up = Math.pow(1.06, Math.max(0, n - 9)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
+  const up = Math.pow(1.12, Math.max(0, n - 9)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
   return {
     mix, bosses, fresh, count: Object.values(mix).reduce((a, b) => a + b, 0) + bosses.length,
     hpK: (1 + 0.16 * (n - 1)) * up, bossK: (1 + 0.09 * Math.max(0, n - 4)) * up, digK: (1 + 0.14 * (n - 1)) * up, spdK: Math.min(1.6, 1 + 0.03 * (n - 1)), dpsK: 1 + 0.05 * (n - 1),

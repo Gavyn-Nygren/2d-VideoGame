@@ -68,11 +68,17 @@ const ZFD = (() => {
   const closest = x => { const [a, b] = G.players; return !b || !b.alive || (a && a.alive && Math.abs(a.x - x) <= Math.abs(b.x - x)) ? a : b; };
   // a price on a paper tag that hangs from a string
   const tagPic = ok => AV.pic('price' + ok, -19, -13, 19, 11, 1.4, c => { const P = AP.poly(-16, -5, -12, -8, 14, -8.4, 16, 7, -14, 7.4, -17, 4); Quill.line(c, [-13, -4, -9, -12.6], 1, '#3a2c22', { a: 0, b: 0 }); Quill.form(c, P, ok ? '#a9b27c' : '#b9ab8a', { w: 1.5, ink: INK, shade: 0.25 }); Quill.fill(c, AP.disc(-13, -4, 1.2), INK); });
+  // what a stall asks this hero for its next piece: { cost (0: it has nothing better), n turrets of the team, full, low (level of the weakest) }
+  function offer(st, what, p) {
+    if (what === 'gun') { const nx = st.gun[p.id] + 1; return { cost: nx < ZF.guns.length ? ZF.gunCost[nx] : 0 }; }
+    const n = st.cell.reduce((q, c) => q + (c && c.k === 'turret' ? 1 : 0), 0) + (st.carry[0] ? 1 : 0) + (st.carry[1] ? 1 : 0), full = n >= ZF.turretMax, low = full ? st.cell.reduce((q, c) => (c && c.k === 'turret' ? Math.min(q, c.lv || 0) : q), 9) : 0;
+    return { n, full, low, cost: full ? (low < ZF.turrets.length - 1 ? ZF.turrets[low + 1].cost : 0) : ZF.turretCost };
+  }
   function pads(st) {
     for (const [col, what] of [[ZF.pads.guns, 'gun'], [ZF.pads.turret, 'turret']]) {
-      const x = col * T + 15, y = (ZF.pads.row + 1) * T; ZFT.put(what === 'gun' ? 'gunStall' : 'workBench', x, y); let price = '', ok = false;
-      if (what === 'gun') { const p = closest(x), lv = st.gun[p.id], nx = lv + 1; ctx.save(); ctx.translate(x - (nx > 0 ? 5 : 3), y - 39); ctx.scale(0.98, 0.98); art('gun', Math.min(nx, 6)); ctx.restore(); price = nx < ZF.guns.length ? String(ZF.gunCost[nx]) : 'best'; ok = nx < ZF.guns.length && st.coins >= ZF.gunCost[nx]; ctx.fillStyle = INK; circle(x + 13, y - 49, 3.8); ctx.fill(); ctx.fillStyle = PCOL[p.id]; circle(x + 13, y - 49, 2.7); ctx.fill(); }
-      else { const n = st.cell.reduce((q, c) => q + (c && c.k === 'turret' ? 1 : 0), 0) + (st.carry[0] ? 1 : 0) + (st.carry[1] ? 1 : 0), full = n >= ZF.turretMax, low = full ? st.cell.reduce((q, c) => (c && c.k === 'turret' ? Math.min(q, c.lv || 0) : q), 9) : 0; ctx.save(); ctx.translate(x - 14, y - 51); ctx.scale(0.8, 0.8); blitSprite(ZFT.icon('turret', full ? Math.min(2, low + 1) : 0), 0, 0); ctx.restore(); const c = full ? (low < 2 ? ZF.turrets[low + 1].cost : 0) : ZF.turretCost; price = c ? String(c) : 'best'; ok = c > 0 && st.coins >= c; text(full && low < 2 ? 'up' : n + '/' + ZF.turretMax, x + 11, y - 46, 8.5, '#f3e3c0', 'center'); }
+      const x = col * T + 15, y = (ZF.pads.row + 1) * T; ZFT.put(what === 'gun' ? 'gunStall' : 'workBench', x, y); const p = closest(x), o = offer(st, what, p), price = o.cost ? String(o.cost) : 'best', ok = o.cost > 0 && st.coins >= o.cost;
+      if (what === 'gun') { const nx = st.gun[p.id] + 1; ctx.save(); ctx.translate(x - (nx > 0 ? 5 : 3), y - 39); ctx.scale(0.98, 0.98); art('gun', Math.min(nx, 6)); ctx.restore(); ctx.fillStyle = INK; circle(x + 13, y - 49, 3.8); ctx.fill(); ctx.fillStyle = PCOL[p.id]; circle(x + 13, y - 49, 2.7); ctx.fill(); }
+      else { const { n, full, low } = o; ctx.save(); ctx.translate(x - 14, y - 51); ctx.scale(0.8, 0.8); blitSprite(ZFT.icon('turret', full ? Math.min(2, low + 1) : 0), 0, 0); ctx.restore(); text(full && low < 2 ? 'up' : n + '/' + ZF.turretMax, x + 11, y - 46, 8.5, '#f3e3c0', 'center'); }
       put(tagPic(ok ? 1 : 0), x, y - 21); if (price !== 'best') coin(ctx, x - 6, y - 21, 4.2); text(price, x + (price === 'best' ? 1 : 6), y - 20.4, 10, '#2f2118', 'center');
     }
   }
@@ -98,9 +104,9 @@ const ZFD = (() => {
     ctx.save(); ctx.strokeStyle = 'rgba(190,214,240,0.5)'; ctx.lineCap = 'round'; for (let k = 0; k < 2; k++) { ctx.lineWidth = k ? 1.6 : 0.9; ctx.beginPath(); v.drops.forEach((d, i) => { if (i / 150 > v.wet || (d[2] > 0.95) !== !!k) return; d[1] += 1150 * d[2] * dt; d[0] -= 190 * d[2] * dt; if (d[1] > H) { d[1] = -20; d[0] = Math.random() * (W + 120); } ctx.moveTo(d[0], d[1]); ctx.lineTo(d[0] + 3.6 * d[2], d[1] - 22 * d[2]); }); ctx.stroke(); } ctx.restore();
     const V = Cam.view(); for (let i = 0; i < 3 * v.wet; i++) { const x = V.x + Math.random() * V.w, c = clamp(Math.floor(x / T), 0, CO - 1), y = ZFK.topRow(c) * T; if (Math.random() < 0.3) ZFE.drops(x, y, 1, '#b9cbd6', 70); }
   }
-  function bolt() { // lightning far behind the farm
-    const st = G.mst, k = G.clock - (st.boltAt || -9); if (k > 0.34 || !st.boltX) return; ctx.save(); ctx.globalAlpha = k < 0.08 ? 1 : k < 0.14 ? 0.3 : (0.34 - k) * 4; let x = st.boltX * W, y = -10; const P = [x, y], B = [], D = Brush.rng(Math.floor(st.boltX * 900)); for (let i = 1; i < 12; i++) { x += D(-30, 30); y += D(17, 30); P.push(x, y); if (i % 4 === 2) { const q = [x, y]; let a = x, b = y; const s = D() < 0.5 ? -1 : 1; for (let j = 0; j < 4; j++) { a += s * D(8, 22); b += D(10, 24); q.push(a, b); } B.push(q); } }
-    for (const [w, c] of [[8, 'rgba(36,46,74,0.6)'], [4.6, '#b9cbe6'], [2.2, '#ffffff']]) { Quill.lines(ctx, [P], w, c, { a: 0, b: 0.6, wob: 0, seed: 2 }); Quill.lines(ctx, B, w * 0.6, c, { a: 0, b: 0.9, wob: 0, seed: 3 }); } ctx.restore();
+  function bolt(st) { // lightning far behind the farm (drawn by ZFS between the sky and the hills, with the plain ctx: ink along it would make it black)
+    const k = G.clock - (st.boltAt || -9); if (k > 0.34 || !st.boltX) return; ctx.save(); ctx.globalAlpha = k < 0.08 ? 1 : k < 0.14 ? 0.3 : (0.34 - k) * 4; let x = st.boltX * W, y = -10; const P = [x, y], B = [], D = Brush.rng(Math.floor(st.boltX * 900)); for (let i = 1; i < 12; i++) { x += D(-30, 30); y += D(17, 30); P.push(x, y); if (i % 4 === 2) { const q = [x, y]; let a = x, b = y; const s = D() < 0.5 ? -1 : 1; for (let j = 0; j < 4; j++) { a += s * D(8, 22); b += D(10, 24); q.push(a, b); } B.push(q); } }
+    for (const [w, c] of [[10, 'rgba(120,150,210,0.4)'], [5.6, '#c4d5ee'], [2.8, '#ffffff']]) { Quill.lines(ctx, [P], w, c, { a: 0, b: 0.6, wob: 0, seed: 2 }); Quill.lines(ctx, B, w * 0.6, c, { a: 0, b: 0.9, wob: 0, seed: 3 }); } ctx.restore();
   }
 
   /* ---------- HUD ---------- */
@@ -161,7 +167,7 @@ const ZFD = (() => {
   function prompts(st) {
     if (st.phase === 'over' || st.idle) return; const card = st.phase === 'wave' && st.card && st.card.t < 3.9;
     for (const p of G.players) {
-      if (!p.alive || cpuOn(p.id)) continue; if (card && Cam.sy(p.y) > 120 && Cam.sy(p.y) < 320) continue;   // (the wave's card is up there: hints wait)
+      if (!p.alive || cpuOn(p.id) || st.say[p.id]) continue; if (card && Cam.sy(p.y) > 120 && Cam.sy(p.y) < 320) continue;   // (the wave's card is up there: hints wait)
       const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34], flip: T + 34 },
         // (a tag never lies on the bars at the top: up on a tower it goes under the hero)
         top = Math.abs(Cam.sx(cx) - W / 2) > 300 ? 44 : st.bonus ? 190 : st.phase === 'build' ? 126 : 86, tip = (what, s, o) => HUD.prompt(k, what, s, Object.assign({ flip: p.h, top }, o));
@@ -169,9 +175,10 @@ const ZFD = (() => {
       // a while under the earth, with nothing but ground overhead: there is a way up
       { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { tip(['jump', 'act'], 'hold to dig up'); continue; } }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { tip('act', 'tap to shoot'); continue; }
-      if (st.carry[k]) { if (!d.setT) tip('act', 'hold to set it up'); continue; }
-      if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { tip(['down', 'act'], 'buy', over); continue; } }
-      if (pad && col === ZF.pads.turret && !(h && h.done)) { tip(['down', 'act'], 'buy', over); continue; }
+      if (st.carry[k]) { const tg = !d.setT && ZFG.target(p, h && h.op); if (tg && tg.op === 'place' && !ZFG.canPlace(tg.x, tg.y, 'turret')) tip('act', 'hold to set it up'); continue; } // (only where it can stand)
+      if (pad && (col === ZF.pads.guns || col === ZF.pads.turret)) { // (only when there are coins for it. What it costs hangs on the stall)
+        const { cost } = offer(st, col === ZF.pads.guns ? 'gun' : 'turret', p); if (cost && st.coins >= cost && !(h && h.done)) tip(['down', 'act'], 'buy', over); if (cost || !(h && h.op)) continue;
+      }
       if (pad && Math.abs(cx - HX) < 44) { if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st)) { tip(['down', 'act'], 'heart blast!'); continue; } if (st.heart < ZF.heartMax - 15 && st.coins >= ZF.repairCost) { tip(['down', 'act'], 'heal ' + ZF.repairCost); continue; } }
       const tg = ZFG.target(p, h && h.op); if (!tg) continue;
       if (tg.op === 'chop' && (d.n_chop || 0) < 1 && st.phase === 'build') tip('act', 'hold to chop');
@@ -199,21 +206,26 @@ const ZFD = (() => {
     const k = clamp(1 - b.r / (b.last ? ZF.W : ZF.blast.r), 0, 1), cx = HX, cy = HY - ZFT.HR; for (const [q, w, col] of [[0.985, 15, 'rgba(70,24,44,0.4)'], [1, 9, '#c2577a'], [1.005, 4, '#f3c6d2'], [0.9, 5, 'rgba(226,140,160,0.65)'], [0.8, 3, 'rgba(226,140,160,0.4)']]) { const L = [], r = Math.max(4, b.r * q), n = 14; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283 + q * 9, S = []; for (let j = 0; j <= 5; j++) { const a = a0 + j / 5 * 0.4; S.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } L.push(S); } Quill.lines(ctx, L, w * (0.35 + k * 0.9), col, { a: 0.35, b: 0.35, wob: 0.4, seed: 5 }); }
     Lumen.lamp(cx, cy, 200 + b.r * 0.6, '#ff9ab0', 1.1 * k + 0.2);
   }
-  function drawTop(st, t) {
-    const v = st.v; if (!v) return; for (const p of G.players) ZFW.held(st, p, t);
+  // all that flashes, flies and glows
+  function bright(st, t) {
+    const v = st.v;
     for (const f of v.flash || []) { if (f.turret) ZFW.flare(f.x, f.y, f.a, 'turret', 1 - f.t / 0.07); if (f.t <= v.dt * 1.5) Lumen.lamp(f.x, f.y, f.turret ? 110 : 190, f.kind === 'laser' ? '#7ef0ff' : f.kind === 'storm' ? '#a8c8ff' : '#ffd08a', f.turret ? 0.7 : 1.15); }
     ZFW.shots(st, t);
     ZFE.draw(st);
     // what kept the fallen on their feet goes home to the heart
     for (const s of st.sparks) { s.t += v.dt; if (s.t < 0) continue; const u = Math.min(1, s.t / 0.95), e = u * u, x = (s.x + s.vx * s.t) * (1 - e) + HX * e, y = (s.y + s.vy * s.t * (1 - u)) * (1 - e) + (HY - ZFT.HR) * e; if (s.X !== undefined) ZFE.streak(x, y, x - s.X, y - s.Y, 16, 3, 'rgba(226,140,160,0.6)'); s.X = x; s.Y = y; ctx.save(); ctx.translate(x, y); ctx.rotate(s.t * 5 + s.vx); ctx.scale(0.62, 0.62); art('shard'); ctx.restore(); if (u >= 1) { s.done = true; ZFE.ring(HX, HY - ZFT.HR, 30, '#eba9b8', 0.22, 2.4); } } st.sparks = st.sparks.filter(s => !s.done);
     if (st.blast) blastRing(st.blast);
+  }
+  function drawTop(st, t) {
+    const v = st.v; if (!v) return; for (const p of G.players) ZFW.held(st, p, t);
+    Quill.bare(() => bright(st, t)); // (with the plain ctx: shots, sparks, rings and lightning bring what ink they need. The pen's lines round such thin things would turn them black)
     for (const q of st.pops) { const u = q.t; if (!Cam.see(q.x, q.y, 40)) continue; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - u) * 3); const y = q.y - 26 * (1 - Math.pow(1 - u, 2)); if (q.what && q.what !== 'coins') { ctx.save(); ctx.translate(q.x - 20, y - 8); ctx.scale(0.5, 0.5); blitSprite(ZFT.icon(q.what === 'iron' ? 'metal' : q.what), 0, 0); ctx.restore(); } else coin(ctx, q.x - 12, y, 6); ctx.lineJoin = 'round'; ctx.font = '15px "Lilita One", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(28,20,18,0.88)'; ctx.strokeText(q.s, q.x - 2, y); text(q.s, q.x - 2, y, 15, '#f3e0b0'); ctx.restore(); }
     for (const [s, x, y] of v.tags) { ctx.save(); ctx.font = '11px "Lilita One", sans-serif'; pill(x, y, ctx.measureText(s).width + 16, 17, 'center'); text(s, x, y + 9, 11, '#fff6e0', 'center'); ctx.restore(); }
     for (const p of G.players) { const b = st.say[p.id]; if (!b || !p.alive) continue; ctx.save(); ctx.font = '12.5px "Lilita One", sans-serif'; const w = ctx.measureText(b.s).width + 18, y = p.y - 40 - (st.carry[p.id] ? 22 : 0); ctx.globalAlpha = Math.min(1, (1.6 - b.t) * 4, b.t * 12); pill(p.x + 11, y, w, 21, 'center'); text(b.s, p.x + 11, y + 11, 12.5, '#ffe2cc', 'center'); ctx.restore(); }
   }
-  function hud(st) { const v = st.v; if (!v) return; bolt(); rain(st, v.dt); edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
+  function hud(st) { const v = st.v; if (!v) return; rain(st, v.dt); edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
   const later = () => { lampPic(0); lampPic(1); arm(); tagPic(0); tagPic(1); orb(0); orb(1); heartPic(); };
-  return { draw, drawTop, hud, coin, seen, later };
+  return { draw, drawTop, hud, coin, seen, later, prompts, bolt };
 })();
 
 Object.assign(MODES.zombiefort, {
