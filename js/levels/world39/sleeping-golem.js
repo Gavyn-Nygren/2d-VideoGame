@@ -277,8 +277,8 @@
   /* ---------- what to press now ----------
      plan(st, id): { left, right, jump, hold, act, why }: why names the prompt: hold, dodge, pull, up (jump), snore (stand under its nose) */
   function plan(st, id) {
-    const o = want(st, id), h = st.h[id], d = o.right ? 1 : o.left ? -1 : 0; // (nobody walks in under a stone that is about to land)
-    if (h.s && d && o.why !== 'dodge' && st.rocks.some(z => z.on === h.s && z.t > -0.1 && Math.abs(z.lx - h.lx - d * 26) < 78)) { o.left = o.right = o.jump = false; o.why = 'dodge'; }
+    const o = want(st, id), h = st.h[id], d = o.right ? 1 : o.left ? -1 : 0; // (nobody walks in under a stone that is about to land, nor round the corner under one on the next edge)
+    if (h.s && d && o.why !== 'dodge' && st.rocks.some(z => { if (z.t <= -0.1) return false; if (z.on === h.s) return Math.abs(z.lx - h.lx - d * 26) < 78; const [x, y] = spot(st, z.on, z.lx); return (x - h.x) * d > 0 && Math.hypot(x - h.x - d * 26, y - h.y) < 82; })) { o.left = o.right = o.jump = false; o.why = 'dodge'; }
     return o;
   }
   function want(st, id) {
