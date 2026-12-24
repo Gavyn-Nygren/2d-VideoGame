@@ -160,7 +160,7 @@ WORLDS[38].kits = ['backdrops/world1-drawn.js', 'world14/dino-pen.js', 'world14/
   /* ---------- the mushroom wood ---------- */
   A.shroom = (c, x, y, s, pal = {}, seed = 1) => {
     const R = B.rng(seed + 51), cap = hexOf(pal.cap || A.CAPS[0]), gill = pal.gill || mix(cap, '#f6ead0', 0.74), stem = pal.stem || mix(cap, '#d9cbaa', 0.78), kind = pal.kind === undefined ? seed % 3 : pal.kind; // (0 a dome, 1 a wide parasol, 2 a tall bell)
-    const w = s * [R(0.62, 0.78), R(0.85, 1.1), R(0.42, 0.54)][kind], ch = w * [R(0.42, 0.52), R(0.24, 0.32), R(0.85, 1.05)][kind], lean = R(-0.14, 0.14) * s, tx = x + lean, ty = y - s + (kind === 2 ? ch * 0.5 : 0), sw = s * R(0.052, 0.074), gy = ch * (kind === 2 ? 0.08 : 0.14), top = ty - ch, fine = s < 60, ink = ink_(cap), lw = clamp(0.5 + Math.sqrt(s) * 0.1, 0.7, 2.6);
+    const wide = pal.wide || 1, w = s * [R(0.62, 0.78), R(0.85, 1.1), R(0.42, 0.54)][kind] * wide, ch = w * [R(0.42, 0.52), R(0.24, 0.32), R(0.85, 1.05)][kind] / Math.sqrt(wide), lean = R(-0.14, 0.14) * s, tx = x + lean, ty = y - s + (kind === 2 ? ch * 0.5 : 0), sw = s * R(0.052, 0.074) * wide, gy = ch * (kind === 2 ? 0.08 : 0.14), top = ty - ch, fine = s < 60, ink = ink_(cap), lw = clamp(0.5 + Math.sqrt(s) * 0.1, 0.7, 2.6);
     if (s > 30) QB.shadow(c, x, y + 2, sw * 4, 0.3);
     // the stem: fibres from its foot up to the cap
     const half = v => sw * (0.86 + 1.15 * Math.pow(1 - v, 3) + 0.16 * Math.pow(v, 5)), mx = v => x + lean * v * v * (1.6 - 0.6 * v), SL = [], SR = []; for (let i = 0; i <= 8; i++) { const v = i / 8, Y = y + 5 - (y + 5 - ty) * v; SL.push([mx(v) - half(v), Y]); SR.push([mx(v) + half(v), Y]); }

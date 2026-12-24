@@ -235,7 +235,7 @@
     const L = st.L, T = st.clock; if (st.phase !== 'lift' && st.phase !== 'start' && st.phase !== 'hang') return;
     for (const s of [0, 1]) { const u = (s ? 1 : -1) * 156, c = Math.cos(L.a), n = Math.sin(L.a), x = L.x + c * u + n * 128, y = L.y + n * u - c * 128; if (st.ropes[s]) rope(x, y, L.x * 0.55 + (s ? 1 : -1) * 150, L.y - 1000, L.y * 0.6); else { const w = Math.sin(T * 14) * 26, Y = L.y - 330 - st.t * 160; slack([x, y, x + 20 + w, y + 40, x - 10 - w, y + 80, x + 14, y + 120]); slack([150, Y - 800, 140 + w * 2, Y - 100, 150 + w * 3, Y]); } }
     at(L.x, L.y, () => { liftBody(); for (const h of st.h) winch(st, h.id ? 1 : -1, L.turn[h.id], h.in < 0 && L.v > 80); // the lamp swings the other way
-      at(0, -82, () => pic('lamp', [-20, -6, 20, 40], c => A.lantern(c, 0, 0, 29), 1.5), -L.a * 1.5 + Math.sin(T * 3) * 0.05); }, L.a); Lumen.lamp(L.x, L.y - 60, st.dark > 0.3 ? 440 : 340, '#ffdca0', 0.9);
+      at(0, -82, () => pic('lamp', [-70, -40, 70, 100], c => A.lantern(c, 0, 0, 29), 1.5), -L.a * 1.5 + Math.sin(T * 3) * 0.05); }, L.a); Lumen.lamp(L.x, L.y - 60, st.dark > 0.3 ? 440 : 340, '#ffdca0', 0.9);
     for (const s of [0, 1]) st.jam[s].forEach((b, i) => { const [ex, ey] = M().endOf(st, s), x = ex - (s ? 1 : -1) * 34 + Math.sin(b.o) * 20 - i * (s ? 14 : -14), y = ey - 66 - i * 19 + Math.sin(T * 9 + b.o) * 4; bat(x, y, 34 * b.s, T + b.o, { v: 24 }); });
   }
   function hero(st, h) {

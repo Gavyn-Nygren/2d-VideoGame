@@ -92,19 +92,19 @@
   };
 
   /* ---------- the golem ---------- */
-  A.STONE = { lit: '#b3b8a2', mid: '#7d877c', dark: '#26302f', rim: '#eef0d6' };
+  A.STONE = { lit: '#c4bda0', mid: '#8f8b76', dark: '#2b2c28', rim: '#f4efd4' };
   // moss lying on everything that looks up between x0 and x1; top(x) = where the stone begins there
-  const mossOn = (c, top, x0, x1, much, seed) => {
-    const R = rng(seed + 17), col = ['#7f9a4e', '#6f8f56', '#8a9c4c'][seed % 3], ink = ink_('#4d6238'), n = Math.max(6, Math.round((x1 - x0) / 7)), up = [], low = []; let run = R(0, 1) < 0.8;
+  const mossOn = (c, top, x0, x1, much, seed, all) => { // (all: without a gap)
+    const R = rng(seed + 17), col = ['#7f9a4e', '#6f8f56', '#8a9c4c'][seed % 3], ink = ink_('#4d6238'), n = Math.max(6, Math.round((x1 - x0) / 7)), up = [], low = []; let run = all || R(0, 1) < 0.8;
     const lay = () => { if (up.length < 4) { up.length = low.length = 0; return; } const P = Quill.path(g => { up.forEach(p => g.lineTo(p[0], p[1])); low.slice().reverse().forEach(p => g.lineTo(p[0], p[1])); g.closePath(); }), b = P.box(); Quill.fill(c, P, col); const g = Quill.cut(c, P); Quill.dabs(g, b, ['#a9bd68', '#4f6d3c', '#8fa657'], Math.round(up.length * 2.4), { size: [5, 14], ang: 1.4, turn: 0.6, a: 0.7, seed }); const L = []; for (const [x, y] of low) for (let k = 0; k < 3; k++) { const X = x + R(-4, 4), Y = y - R(0, 9); L.push([X, Y - 4, X + R(-1, 1), Y + 2]); } Quill.lines(g, L, 1, a_(ink, 0.6), { wob: 0.2, seed }); Quill.glue(g); Quill.ink(c, P, 1.2, ink, { seed, wob: 0.5 }); const T = []; for (const [x, y] of up) if (R() < 0.6) T.push([x, y + 1, x + R(-3, 3), y - R(3, 8)]); Quill.lines(c, T, 1.1, mix(col, '#d8dc96', 0.3), { a: 0, b: 0.8, wob: 0.1 }); up.length = low.length = 0; };
-    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = top(x); if (R() < 0.12) run = !run; if (!run || y === null) { lay(); continue; } up.push([x, y - 1.5]); low.push([x, y + (5 + Math.pow(R(), 1.6) * 24) * (0.5 + much)]); } lay();
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = top(x); if (!all && R() < 0.12) run = !run; if (!run || y === null) { lay(); continue; } up.push([x, y - 1.5]); low.push([x, y + (5 + Math.pow(R(), 1.6) * 24) * (0.5 + much)]); } lay();
   };
   A.mossOn = mossOn;
   // a block from its corners: hewn, chipped and cracked, mossy on top. It is a rounded thing with weight, light from the upper right
   A.stone = (c, pts, seed = 1, o = {}) => {
     const u = Quill.pure; Quill.pure = true; c = Quill.raw(c); try {
       const R = rng(seed + 91), pal = Object.assign({}, A.STONE, o.pal), n = pts.length; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const w = x1 - x0, h = y1 - y0, s = Math.min(w, h), big = Math.max(w, h), tint = mix(pal.mid, ['#8f8a74', '#6f827f', '#86907c'][Math.abs(seed) % 3], o.pal ? 0.14 : 0.4), ro = o.round === undefined ? 0.16 : o.round * 0.8, V = [];
+      const w = x1 - x0, h = y1 - y0, s = Math.min(w, h), big = Math.max(w, h), tint = mix(pal.mid, ['#9a8c6e', '#7f8578', '#939070'][Math.abs(seed) % 3], o.pal ? 0.14 : 0.4), ro = o.round === undefined ? 0.16 : o.round * 0.8, V = [];
       // every corner is cut off a little, now and then with a bite out of it
       for (let i = 0; i < n; i++) { const a = pts[i], z = pts[(i + n - 1) % n], b = pts[(i + 1) % n], k = clamp(ro * R(0.6, 1.2), 0.04, 0.34); V.push([a[0] + (z[0] - a[0]) * k, a[1] + (z[1] - a[1]) * k, 1], [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 1]); const l = Math.hypot(b[0] - a[0], b[1] - a[1]); const M = Math.round(l * (1 - 2 * ro) / 60); for (let m = 1; m < M; m++) { const t = m / M * (1 - ro * 2) + ro, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l, d = -R(0, 0.035) * s; V.push([a[0] + (b[0] - a[0]) * t + nx * d, a[1] + (b[1] - a[1]) * t + ny * d, 1]); } }
       const P = DPEN.shape(V), lw = clamp(s * 0.02, 1.1, 3.2);
@@ -155,7 +155,7 @@
       A.stone(c, [[-15, -34], [15, -34], [24, 26], [0, 38], [-24, 26]], 155, { round: 0.3 });
     });
     // the eyes: lamps in the sockets with a lid of stone
-    if (mood === 'happy') { const c = raw(); c.save(); for (const q of [-1, 1]) arc(c, q * 46, -2, 18, Math.PI + 0.3, TAU - 0.3, 7); c.lineCap = 'round'; for (const [w, col] of [[7, '#26302f'], [2.6, eyeC]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(0, 52, 42, 0.5, Math.PI - 0.5); c.stroke(); } c.restore(); }
+    if (mood === 'happy') { const c = raw(); c.save(); for (const q of [-1, 1]) arc(c, q * 46, -2, 18, Math.PI + 0.3, TAU - 0.3, 7); c.lineCap = 'round'; for (const [w, col] of [[7, '#26302f'], [2.6, eyeC]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(0, 22, 35, 0.6, Math.PI - 0.6); c.stroke(); } c.restore(); }
     for (const q of [-1, 1]) { const ex = q * 46 + look[0] * 6, ey = -13 + look[1] * 5; if (blink < 0.95 && mood !== 'happy') { A.glow(ex, ey, 40, eyeC, 0.35 * (1 - blink)); ctx.save(); ctx.beginPath(); ctx.rect(ex - 40, ey - 22 + blink * 38, 80, 60); ctx.clip(); at(ex, ey, 0, 1, () => golemEye(n)); const c = raw(); c.fillStyle = '#1c2a2a'; c.beginPath(); c.ellipse(ex + look[0] * 5, ey + look[1] * 4, 6.5, 9, 0, 0, TAU); c.fill(); c.fillStyle = '#fffef4'; c.beginPath(); c.arc(ex + look[0] * 5 + 2.6, ey + look[1] * 4 - 4, 2.4, 0, TAU); c.fill(); ctx.restore(); }
       if (sl > 0.3) { const c = raw(); c.save(); c.globalAlpha *= clamp((sl - 0.3) * 2, 0, 1); arc(c, q * 46, -20, 18, 0.35, Math.PI - 0.35, 3); c.restore(); } }
     const br = mood === 'happy' ? -0.16 : mood === 'cross' ? 0.3 : mood === 'sad' ? -0.24 : mood === 'wow' ? 0 : -0.06, up = mood === 'wow' ? -14 : mood === 'happy' ? -10 : mood === 'cross' ? 5 : 0;

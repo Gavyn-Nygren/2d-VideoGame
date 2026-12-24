@@ -38,6 +38,7 @@
   };
   const NAMES = ['The Sleeping Mountain', 'It Is Awake', 'The Long Arm', 'Its Heart', 'The Crown'];
   const RX = 9000; // the heart room stands this far to the right of everything
+  const RIBS = [0, 1, 2, 3, 4, 5].map(i => [[300, -222], [402, -452], [322, -684]][i >> 1]), ROOM = 552; // its ribs: how far from the middle, how high; how far off its walls are
 
   /* ---------- the body ---------- */
   const flat = (x, y) => { let a = Math.atan2(y, x); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; return a; };
@@ -47,7 +48,7 @@
     const r = st.rise, w = st.walk, u = st.stepU, n = st.stepN & 1 ? 1 : -1, bk = lerp(1, 0.4, st.awake), b = st.br * bk, H = lerp(S.sit, S.stand, K.smooth(r)) - w * 34 * Math.sin(Math.PI * u) + st.dip, roll = st.tilt + w * n * 0.018 * Math.sin(Math.PI * u), co = Math.cos(roll), si = Math.sin(roll);
     const T = st.T || (st.T = {}), tor = (x, y, a = 0) => ({ x: x * co - y * si, y: H + x * si + y * co, a: roll + a });
     T.ground = { x: 0, y: 0, a: 0 }; T.pel = tor(0, 0); T.belly = tor(0, -355 - 36 * b); T.chest = tor(0, -500 - 13 * b); T.collar = tor(0, -745 - 8 * b);
-    T.head = tor(st.hx, -960 - 9 * b + (1 - st.awake) * 46, st.ha); T.lap = tor(0, -170 - 6 * b); { const q = st.pound || 0; T.room = { x: RX, y: 0, a: 0 }; T.hrt = { x: RX, y: -560 - q * 9, a: 0 }; for (let i = 0; i < 6; i++) T['rb' + i] = { x: RX + (i & 1 ? 1 : -1) * [300, 402, 322][i >> 1], y: [-222, -452, -684][i >> 1] - q * 12, a: (i & 1 ? 1 : -1) * 0.05 }; }
+    T.head = tor(st.hx, -960 - 9 * b + (1 - st.awake) * 46, st.ha); T.lap = tor(0, -170 - 6 * b); { const q = st.pound || 0; T.room = { x: RX, y: 0, a: 0 }; T.hrt = { x: RX, y: -560 - q * 9, a: 0 }; for (let i = 0; i < 6; i++) T['rb' + i] = { x: RX + (i & 1 ? 1 : -1) * RIBS[i][0], y: RIBS[i][1] - q * 12, a: (i & 1 ? 1 : -1) * 0.05 }; }
     for (const i of [0, 1]) {
       const s = i ? 1 : -1, sh = tor(s * 350, -760 - 8 * b); T['sh' + i] = sh;
       let wx = st.wr[i].x, wy = st.wr[i].y; const a0 = tor(s * 338, -712), d = Math.hypot(wx - a0.x, wy - a0.y), m = S.L * 1.97; if (d > m) { wx = a0.x + (wx - a0.x) * m / d; wy = a0.y + (wy - a0.y) * m / d; }
@@ -76,8 +77,8 @@
     ha0: { p: 'ha0', pts: [[-236, -92], [-150, -120], [60, -124], [112, -98]], on: st => st.phase === 'ride' },
     head: { p: 'head', pts: [[-212, -134], [-152, -206], [-54, -242], [54, -242], [152, -206], [212, -134]], on: st => st.phase === 'crown' || st.phase === 'calm' },
   };
-  const inside = st => st.phase === 'heart' || st.phase === 'blast'; SURF.room = { p: 'room', pts: [[-470, 0], [470, 0]], on: inside }; SURF.htop = { p: 'hrt', pts: [[-128, -168], [-70, -196], [70, -196], [128, -168]], on: inside };
-  for (let i = 0; i < 6; i++) SURF['rb' + i] = { p: 'rb' + i, pts: [[-122, 0], [122, 0]], on: inside };
+  const inside = st => st.phase === 'heart' || st.phase === 'blast'; SURF.room = { p: 'room', pts: [[-ROOM + 10, 0], [ROOM - 10, 0]], on: inside }; SURF.htop = { p: 'hrt', pts: [[-128, -168], [-70, -196], [70, -196], [128, -168]], on: inside };
+  for (let i = 0; i < 6; i++) { const out = ROOM - 12 - RIBS[i][0]; SURF['rb' + i] = { p: 'rb' + i, pts: i & 1 ? [[-122, 0], [out, 0]] : [[-out, 0], [122, 0]], on: inside }; } // (from its tip to the wall)
   for (const n in SURF) SURF[n].n = n;
   // where a run goes on past an end of an edge: [edge, end] (0 = its left end)
   function link(st, n, end) {
@@ -134,7 +135,7 @@
       const q = trouble(st, dt), c = ph === 'crown', far = st.h.filter(h => h.x < -520).length, mx = (st.h[0].x + st.h[1].x) / 2; wk = q.kind === 'stomp' ? 1 : 0; const Sy = st.T.sh0.y;
       want[0] = c ? { x: -600, y: Sy + 380 + Math.sin(T * 2) * 60 } : { x: -1120, y: Sy + 40 + Math.sin(T * 0.8) * 60 }; want[1] = { x: 640, y: Sy + 480 + Math.sin(T * 1.7) * 60 }; look = [clamp(mx / 500, -1, 1), c ? -0.8 : 0.5]; ha = c ? 0 : clamp(mx / 6000, -0.08, 0.08); if (c) tilt = Math.sin(T * 1.15) * 0.05;
       if (q.kind === 'swat') { const a = q.tell, y = c ? st.T.head.y - 392 : st.T.sh1.y - 236, k = clamp((q.t - a) / 0.62, 0, 1); rate = q.t < a ? 6 : 16; want[1] = q.t < a ? { x: 560, y: y - 150 } : q.t < a + 0.9 ? { x: lerp(560, -470, k), y: y + Math.sin(k * Math.PI) * (c ? -14 : 80) } : want[1]; look = [0.6, 0.2]; }
-      if (q.kind === 'blow') { const a = q.tell; hx = -46; ha = -0.1; look = [-1, 0.5]; open = q.t < a ? 0.7 * q.t / a : q.t < a + 1.15 ? 0.34 : 0.1; if (q.t > a && q.t < a + 1.15 && Math.random() < dt * 50) fx(st.T.head.x - 120, st.T.head.y + 110 + Math.random() * 60, (X, Y) => FX.smoke(X, Y, 1, 'rgba(235,250,255,0.6)', 9)); }
+      if (q.kind === 'blow') { const a = q.tell; hx = -46; ha = -0.1; look = [-1, 0.5]; open = q.t < a ? 0.7 * q.t / a : q.t < a + 1.15 ? 0.34 : 0.1; if (q.t > a && q.t < a + 1.15 && Math.random() < dt * 30) K.art.fx.dust(st, st.T.head.x - 120, st.T.head.y + 130, { n: 1, r: 26, col: '#e6e8d8', v: 260, w: 40 }); }
       if (q.kind === 'rocks' && q.t < 0.5) open = 0.8;
     }
     else if (inside(st)) heartRoom(st, dt);
@@ -142,7 +143,7 @@
     else { // calm
       const t = st.t; calm = clamp(t / 1.6, 0, 1); look = [0, t < 3 ? -0.9 : -0.6]; open = t < 1.4 ? 0.5 * (1 - t / 1.4) : t > 4.4 ? 0.22 : 0.05; ha = Math.sin(T * 0.9) * 0.02; const y = st.T.head.y; want[0] = { x: -560, y: y + 620 }; want[1] = t > 1.7 && t < 3.9 ? { x: 350, y: y - 420 } : { x: 600, y: y + 640 }; rate = 7; st.shield = approach(st.shield, t > 1.7 && t < 3.8 ? 1 : 0, dt * 3);
       if (t > 1.5 && !st.c1) { st.c1 = true; st.slab = { x: 40, y: y - 1000, vy: 60, a: 0.3, done: false }; Sfx.play('cavegolemRoofTinkle'); HUD.say('Look out!', 1.2); }
-      if (st.slab && !st.slab.done) { st.slab.vy += 900 * dt; st.slab.y += st.slab.vy * dt; if (st.slab.y > y - 520) { st.slab.done = true; Sfx.play('cavegolemStomp'); Lens.kick(0, 14); Lens.punch(0.06); st.dip = 20; for (let i = 0; i < 16; i++) lump(st, 40 + (i - 8) * 26, y - 530, 1); fx(40, y - 520, (X, Y) => { FX.hit(X, Y, { k: 1.5 }); FX.smoke(X, Y, 14, 'rgba(200,220,215,0.8)', 22); }); } }
+      if (st.slab && !st.slab.done) { st.slab.vy += 900 * dt; st.slab.y += st.slab.vy * dt; if (st.slab.y > y - 520) { st.slab.done = true; Sfx.play('cavegolemStomp'); Lens.kick(0, 14); Lens.punch(0.06); st.dip = 20; for (let i = 0; i < 16; i++) lump(st, 40 + (i - 8) * 26, y - 530, 1); K.art.fx.boom(st, 40, y - 520, 1.7, ['#9aa08c', '#7d8574', '#5e6a62'], '#cfd0bc'); } }
       if (t > 3.2 && !st.c2) { st.c2 = true; Sfx.play('caveGolemSigh'); HUD.chapter('A Giant Friend', ''); } if (t > 4.6 && !st.c3) { st.c3 = true; Sfx.play('caveCheer'); for (const h of st.h) mood(h, 'happy', 9); } if (t > 7 && !st.cleared) { st.cleared = true; G.level.goal = { x: W / 2, y: 300 }; levelClear(); }
       st.light = clamp((t - 0.2) / 1.8, 0, 1);
     }
@@ -166,13 +167,13 @@
   function heartRoom(st, dt) {
     const per = S.beat * (st.gold ? 1.15 : 1), q = st.th[2]; st.pound = Math.max(0, st.pound - dt * 3.4); st.beatT += dt;
     if (st.beatT >= per) { st.beatT -= per; st.beatN++; st.pound = 1; Sfx.play('cavegolemBeat'); Lens.kick(0, -4); for (const h of st.h) if (h.st === 'run' && st.phase === 'heart') { if (h.s && h.s !== 'htop' && !h.hold) { h.hop = true; } else if (!h.s && h.jt !== undefined && st.clock - h.jt < S.beatWin && h.vy < 0) beatJump(st, h); } }
-    if (st.phase === 'heart') { if (q.hot > 0) { const e = st.ev || (st.ev = { kind: 'beat', t: 0, tell: 0.75 + (st.gold ? S.goldTell : 0), hit: false }); e.t += dt; if (e.t >= e.tell && !e.hit) { e.hit = true; q.hot = 0; st.pound = 1; st.stats.stomps++; Sfx.play('cavegolemPound'); Lens.kick(0, -14); Lens.punch(0.05); const [x, y] = spot(st, 'htop', 0); fx(x, y + 130, (X, Y) => { FX.ring(X, Y, 330, '#ff8a7a', 12); }); for (const h of st.h) if (h.st === 'run' && (h.s === 'htop' || (h.s && /^rb[45]$/.test(h.s)))) { if (h.hold) mood(h, 'focus', 0.5); else knock(st, h, (h.x < x ? -1 : 1) * 330, -430, 'Ba-dum!'); } } if (e.t > e.tell + 0.4) st.ev = null; } else if (st.ev && (st.ev.t += dt) > st.ev.tell + 0.4) st.ev = null; }
+    if (st.phase === 'heart') { if (q.hot > 0) { const e = st.ev || (st.ev = { kind: 'beat', t: 0, tell: 0.75 + (st.gold ? S.goldTell : 0), hit: false }); e.t += dt; if (e.t >= e.tell && !e.hit) { e.hit = true; q.hot = 0; st.pound = 1; st.stats.stomps++; Sfx.play('cavegolemPound'); Lens.kick(0, -14); Lens.punch(0.05); const [x, y] = spot(st, 'htop', 0); K.art.fx.ring(st, x, y + 130, { r: 330, col: '#f0a080' }); for (const h of st.h) if (h.st === 'run' && (h.s === 'htop' || (h.s && /^rb[45]$/.test(h.s)))) { if (h.hold) mood(h, 'focus', 0.5); else knock(st, h, (h.x < x ? -1 : 1) * 330, -430, 'Ba-dum!'); } } if (e.t > e.tell + 0.4) st.ev = null; } else if (st.ev && (st.ev.t += dt) > st.ev.tell + 0.4) st.ev = null; }
     else { // the light takes them up and out
       const t = st.t; for (const h of st.h) { h.s = null; h.st = 'blast'; const k = clamp((t - 0.7) / 0.9, 0, 1); h.x = lerp(h.x, RX + (h.id ? 40 : -40), Math.min(1, dt * 4)); h.y = (h.by === undefined ? (h.by = h.y) : h.by) - 40 * Math.min(1, t) - k * k * 1500; h.mood = 'wow'; } if (t > 0.7 && !st.b1) { st.b1 = true; Sfx.play('cavegolemWhoosh'); Lens.punch(0.08); } if (t > 1.25) st.flash = Math.min(1, st.flash + dt * 6);
-      if (t > 1.75) { go(st, 'crown'); st.k = 3; st.cut = true; for (const h of st.h) Object.assign(h, { st: 'run', s: null, x: st.T.head.x + (h.id ? 70 : -70), y: st.T.head.y - 250, vx: h.id ? 60 : -60, vy: -760, boing: true, last: 'head', lastX: h.id ? 70 : -70, inv: 1.4, mood: 'happy', moodT: 1.2 }); roar(st, 0.9); fx(st.T.head.x, st.T.head.y - 250, (X, Y) => { FX.boom(X, Y, 1); FX.sparks(X, Y, 40, '#8ff5e8', null, 0.7, 560); }); HUD.chapter(NAMES[4], 'One more thorn!'); for (let i = 0; i < 12; i++) lump(st, (i - 6) * 90, st.T.head.y - 700); }
+      if (t > 1.75) { go(st, 'crown'); st.k = 3; st.cut = true; for (const h of st.h) Object.assign(h, { st: 'run', s: null, x: st.T.head.x + (h.id ? 70 : -70), y: st.T.head.y - 250, vx: h.id ? 60 : -60, vy: -760, boing: true, last: 'head', lastX: h.id ? 70 : -70, inv: 1.4, mood: 'happy', moodT: 1.2 }); roar(st, 0.9); K.art.fx.boom(st, st.T.head.x, st.T.head.y - 250, 1.2, [K.art.GEM.teal, K.art.GEM.ice, '#9aa08c'], '#dfe3cc'); HUD.chapter(NAMES[4], 'One more thorn!'); for (let i = 0; i < 12; i++) lump(st, (i - 6) * 90, st.T.head.y - 700); }
     }
   }
-  function beatJump(st, h) { h.s = null; h.vy = -S.beatV; h.boing = true; h.jt = undefined; h.big = st.clock; st.stats.beats++; Sfx.play('caveBoing'); mood(h, 'happy', 0.6); fx(h.x, h.y, (X, Y) => { FX.ring(X, Y, 80, '#ffb0a0', 7); FX.sparks(X, Y, 10, '#ffd0c0'); }); }
+  function beatJump(st, h) { h.s = null; h.vy = -S.beatV; h.boing = true; h.jt = undefined; h.big = st.clock; st.stats.beats++; Sfx.play('caveBoing'); mood(h, 'happy', 0.6); K.art.fx.ring(st, h.x, h.y, { r: 84, col: '#f6d9a8' }); K.art.fx.dust(st, h.x, h.y, { n: 3, r: 18, col: '#e6dcc0' }); }
   // loose stone, only to look at
   const lump = (st, x, y, up = 0) => st.fly.push({ x, y, vx: (Math.random() - 0.5) * (up ? 900 : 160), vy: up ? -Math.random() * 420 : Math.random() * 60, a: Math.random() * 6, w: (Math.random() - 0.5) * 8, t: 0, s: 14 + Math.random() * 30, k: Math.floor(Math.random() * 4) });
 
@@ -185,7 +186,7 @@
     const q = st.ev, D = S[q.kind] + (st.gold ? S.goldTell : 0), a = q.tell; q.t += dt;
     if (q.kind === 'stomp') {
       st.stepU = q.t < a ? q.t / a * 0.999 : 1; if (q.t >= a && !q.hit) { q.hit = true; st.stepU = 1; st.dip = 46; st.stats.stomps++; Sfx.play('cavegolemStomp'); Lens.kick(0, 18); G.shake = Math.max(G.shake || 0, 0.35); for (let i = 0; i < 5; i++) lump(st, (Math.random() - 0.5) * 1500, st.T.head.y - 420);
-        for (const h of st.h) if (h.st === 'run' && h.s && !h.hold) { knock(st, h, (Math.random() - 0.5) * 260, -430, 'Whoa!'); } else if (h.hold) { mood(h, 'focus', 0.5); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 4, 'rgba(210,225,220,0.8)')); } }
+        for (const h of st.h) if (h.st === 'run' && h.s && !h.hold) { knock(st, h, (Math.random() - 0.5) * 260, -430, 'Whoa!'); } else if (h.hold) { mood(h, 'focus', 0.5); K.art.fx.dust(st, h.x, h.y, { n: 3, r: 20, col: '#cfd0bc', w: 40 }); } }
     } else if (q.kind === 'swat') {
       if (q.t >= a && !q.hit) { q.hit = true; Sfx.play('cavegolemScratch'); } if (q.t > a && q.t < a + 0.75) { const w = st.T.ha1; for (const h of st.h) if (h.st === 'run' && !h.hold && h.inv <= 0 && Math.abs(h.x - w.x) < 120 && h.y - w.y < 235 && h.y - w.y > -90) knock(st, h, -430, -360, 'Swat!'); }
     } else if (q.kind === 'blow') {
@@ -199,7 +200,7 @@
   function drop(st, on, lx, wait) { if (!SURF[on].on(st)) return; const p = SURF[on].pts; st.rocks.push({ on, lx: clamp(lx, p[0][0] + 10, p[p.length - 1][0] - 10), t: -wait, v: Math.floor(Math.random() * 4) }); }
   function rocks(st, dt) {
     const D = S.rockT + (st.gold ? S.goldTell : 0); for (const q of st.rocks) {
-      q.t += dt; if (q.t < D || q.done) continue; q.done = true; const [x, y] = spot(st, q.on, q.lx); Sfx.play('cavegolemRoofHit'); Lens.kick(0, 5); fx(x, y - 10, (X, Y) => { FX.hit(X, Y, { k: 0.8, col: '#cfeee6' }); FX.shards(X, Y, 14, ['#8fa0a0', '#c9d6d0', '#5b6d74'], 320); });
+      q.t += dt; if (q.t < D || q.done) continue; q.done = true; const [x, y] = spot(st, q.on, q.lx); Sfx.play('cavegolemRoofHit'); Lens.kick(0, 5); K.art.fx.boom(st, x, y - 10, 0.8, ['#9aa08c', '#7d8574', '#c2c4ae'], '#cfd0bc');
       for (const h of st.h) if (h.st === 'run' && h.inv <= 0 && Math.abs(h.x - x) < 54 && h.y - y < 24 && h.y - y > -90) { h.stun = 0.75; knock(st, h, (h.x < x ? -1 : 1) * 190, -260, 'Bonk!'); mood(h, 'dizzy', 0.9); Sfx.play('cavegolemBonk'); }
     } st.rocks = st.rocks.filter(q => !q.done);
   }
@@ -232,13 +233,13 @@
       const ox = h.x, oy = h.y, inW = h.wind && ph === 'climb' && Math.abs(h.x) < 150 && h.y > st.T.collar.y - 74; if (inW && (st.inhale || h.vy < -60)) h.vy = lerp(h.vy, S.wind, Math.min(1, dt * 6)); else { if (h.wind && !inW) h.wind = false; h.vy = Math.min(S.maxFall, h.vy + S.grav * dt * (h.vy < 0 && !i.jump && !h.boing && h.stun <= 0 ? 1.55 : 1)); }
       if (h.stun <= 0) h.vx = approach(h.vx, lr * S.run, (lr ? 1500 : 700) * dt); h.x += h.vx * dt; h.y += h.vy * dt; if (seated(st)) h.x = clamp(h.x, -1740, 1740); if (ph === 'heart') { h.x = clamp(h.x, RX - 540, RX + 540); if (h.hopT && st.clock - h.hopT < 0.24 && p.pendingJump && i !== NO_INPUT) { h.hopT = 0; beatJump(st, h); } }
       if (h.vy > 0) {
-        if (seated(st)) for (const s of [-1, 1]) if (Math.abs(h.x - s * S.shroom) < 104 && h.y > -98 && oy <= -80) { h.y = -98; h.vy = -S.boing; h.boing = true; st['sm' + (s > 0 ? 1 : 0)] = st.clock; h.vx = lr * S.run * 0.7; Sfx.play('caveBoing'); fx(h.x, -90, (X, Y) => { FX.ring(X, Y, 90, '#c9fff0', 7); FX.sparks(X, Y, 10, '#c9fff0'); }); return; }
-        for (const n in SURF) { const s = SURF[n]; if (!s.on(st)) continue; const T = st.T[s.p], [x1, y1] = L2(T, h.x, h.y), [, y0] = L2(T, ox, oy), a = s.pts[0][0], b = s.pts[s.pts.length - 1][0]; if (x1 < a - 8 || x1 > b + 8) continue; const y = yAt(s.pts, clamp(x1, a, b)); if (y1 >= y && y0 <= y + 14 + Math.abs(h.vx) * dt) { h.s = n; h.lx = clamp(x1, a, b); h.sq = clamp(h.vy / 900, 0, 1); h.wind = false; if (h.vy > 260) { Sfx.play('cavegolemLand'); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 4, 'rgba(200,220,210,0.7)')); } h.vy = 0; const [X, Y] = spot(st, n, h.lx); h.x = X; h.y = Y; break; } }
+        if (seated(st)) for (const s of [-1, 1]) if (Math.abs(h.x - s * S.shroom) < 104 && h.y > -98 && oy <= -80) { h.y = -98; h.vy = -S.boing; h.boing = true; st['sm' + (s > 0 ? 1 : 0)] = st.clock; h.vx = lr * S.run * 0.7; Sfx.play('caveBoing'); K.art.fx.ring(st, h.x, -90, { r: 90 }); K.art.fx.dust(st, h.x, -92, { n: 4, r: 20, col: '#e6dcc0' }); return; }
+        for (const n in SURF) { const s = SURF[n]; if (!s.on(st)) continue; const T = st.T[s.p], [x1, y1] = L2(T, h.x, h.y), [, y0] = L2(T, ox, oy), a = s.pts[0][0], b = s.pts[s.pts.length - 1][0]; if (x1 < a - 8 || x1 > b + 8) continue; const y = yAt(s.pts, clamp(x1, a, b)); if (y1 >= y && y0 <= y + 14 + Math.abs(h.vx) * dt) { h.s = n; h.lx = clamp(x1, a, b); h.sq = clamp(h.vy / 900, 0, 1); h.wind = false; if (h.vy > 260) { Sfx.play('cavegolemLand'); K.art.fx.dust(st, h.x, h.y, { n: 3, r: 16, col: '#cfd0bc', w: 26 }); } h.vy = 0; const [X, Y] = spot(st, n, h.lx); h.x = X; h.y = Y; break; } }
       }
       const low = ph === 'heart' ? 500 : ph === 'crown' || ph === 'calm' ? st.T.head.y + 170 : st.rise > 0.5 ? st.T.collar.y + 460 : 400; if (h.y > low) tumble(st, h);
     }
   }
-  function jump(st, h) { h.s = null; h.vy = -S.jumpV; h.boing = false; h.cy = 0; h.jt = st.clock; Sfx.play('cavegolemJump'); fx(h.x, h.y, (X, Y) => FX.dust(X, Y, 0, 3, 'rgba(200,220,210,0.7)')); }
+  function jump(st, h) { h.s = null; h.vy = -S.jumpV; h.boing = false; h.cy = 0; h.jt = st.clock; Sfx.play('cavegolemJump'); K.art.fx.dust(st, h.x, h.y, { n: 2, r: 14, col: '#cfd0bc', w: 18 }); }
   // where a spore takes a hero: to the friend, or to the last good spot
   function home(st, h) { const o = st.h[1 - h.id], n = o.st === 'run' && o.s && o.s !== 'ground' && SURF[o.s].on(st) ? o.s : SURF[h.last] && SURF[h.last].on(st) ? h.last : st.phase === 'crown' ? 'head' : st.phase === 'heart' ? 'room' : 'collar', p = SURF[n].pts; return spot(st, n, clamp(n === o.s ? o.lx + (o.lx > 0 ? -60 : 60) : h.lastX, p[0][0] + 40, p[p.length - 1][0] - 40)); }
   function tumble(st, h) { h.st = 'spore'; h.t = 0; const v = Lens.view(); h.fx = clamp(h.x, v.x + 80, v.x + v.w - 80); h.fy = Math.min(h.y, v.y + v.h + 60); h.s = null; h.stun = 0; h.hold = 0; st.stats.tumbles++; Sfx.play('cavegolemTumble'); mood(h, 'scared', 1.4); help(st); }
@@ -248,22 +249,22 @@
     const q = thorn(st); if (!q || q.out) return; q.cd = Math.max(0, q.cd - dt); q.sh = Math.max(0, q.sh - dt * 3); const near = st.h.map(h => atThorn(h, q)); q.near = near; q.beat = near[0] && near[1] && q.cd <= 0 && !q.hot ? q.beat + dt : 0;
     for (const h of st.h) { const p = G.players[h.id]; if (!p.pendingAct || !near[h.id] || h.stun > 0 || q.cd > 0 || q.hot > 0 || h.pull > 0 || G.introT > 0) continue; h.pull = S.heaveWin; h.hold = 0; h.vx = 0; h.face = h.lx < q.lx ? 1 : -1; q.sh = Math.max(q.sh, 0.4); Sfx.play('cavegolemHeaveGrunt', h.id); K.ofx(st, h.id).dust = 1; if (!near[1 - h.id]) say(st, h.x, h.y - 84, 'Together!', '#c9fff4', 24); }
     if (st.h[0].pull > 0 && st.h[1].pull > 0 && !q.hot && q.cd <= 0) {
-      q.got++; q.cd = 0.62; q.sh = 1; for (const h of st.h) { h.pull = 0.34; h.sq = 0.5; } const [x, y] = spot(st, q.on, q.lx, 60); Sfx.play('cavegolemHeave'); Lens.punch(0.05); Lens.kick(0, -8); fx(x, y, (X, Y) => { FX.ring(X, Y, 100, '#ff9a8a', 7); FX.sparks(X, Y, 18, '#ffb0a0'); });
+      q.got++; q.cd = 0.62; q.sh = 1; for (const h of st.h) { h.pull = 0.34; h.sq = 0.5; } const [x, y] = spot(st, q.on, q.lx, 60); Sfx.play('cavegolemHeave'); Lens.punch(0.05); Lens.kick(0, -8); K.art.fx.ring(st, x, y, { r: 100, col: '#f3c08a' }); K.art.fx.bits(st, x, y, { n: 9, cols: ['#5b2a30', '#8f9080', '#c98a5c'], v: 300, s: 8 });
       if (st.phase !== 'climb' && q.got < q.n) { q.hot = 1; q.near2 = 0; if (st.phase !== 'heart') { st.ev = null; q.wait = true; } }
-      if (q.got < q.n) { say(st, x, y - 140, q.got === q.n - 1 ? 'Nearly!' : ['Heave!', 'Ho!', 'And heave!'][(q.got - 1) % 3], '#ffe08a', 34); if (st.awake > 0.5) { Sfx.play('cavegolemFlinch'); st.dip = -16; } } else out(st, q, x, y);
+      if (q.got < q.n) { say(st, x, y - 190, q.got === q.n - 1 ? 'Nearly!' : ['Heave!', 'Ho!', 'And heave!'][(q.got - 1) % 3], '#ffe08a', 28); if (st.awake > 0.5) { Sfx.play('cavegolemFlinch'); st.dip = -16; } } else out(st, q, x, y);
     }
   }
   function out(st, q, x, y) {
-    q.out = true; q.outT = st.clock; st.stats.thorns++; Sfx.play('cavegolemShardOut'); Lens.punch(0.1); Lumen.flash('#c9fff4', 0.4); say(st, x, y - 110, st.phase === 'crown' ? 'It is out!' : 'Got it!', '#fff2b0', 44); fx(x, y, (X, Y) => { FX.boom(X, Y, 1); FX.sparks(X, Y, 40, '#8ff5e8', null, 0.7, 520); });
+    q.out = true; q.outT = st.clock; st.stats.thorns++; Sfx.play('cavegolemShardOut'); Lens.punch(0.1);  say(st, x, y - 110, st.phase === 'crown' ? 'It is out!' : 'Got it!', '#fff2b0', 44); K.art.fx.boom(st, x, y, 1.3, ['#5b2a30', '#8a3530', '#e8b257'], '#d9d3bc');
     for (const h of st.h) { mood(h, 'happy', 1.2); h.pull = 0; if (h.s === q.on) { h.s = null; h.vy = -380; h.vx = (h.lx < q.lx ? -1 : 1) * 60; h.stun = 0.25; } }
     if (st.phase === 'climb') go(st, 'wake'); else if (st.phase === 'ride') { go(st, 'carry'); for (const h of st.h) { h.st = 'held'; h.t = 0; h.s = null; h.vx = h.vy = 0; h.hold = 0; } } else if (st.phase === 'heart') { go(st, 'blast'); st.flash = 0.2; for (const h of st.h) h.by = undefined; Sfx.play('caveSting'); } else { go(st, 'calm'); st.rocks = []; Sfx.play('caveSting'); }
   }
   const partOf = st => (st.phase === 'climb' ? 0 : st.phase === 'ride' ? 1 : st.phase === 'heart' ? 2 : st.phase === 'crown' || st.phase === 'calm' ? 3 : -1);
-  function gems(st) { const k = partOf(st); for (const g of st.gems) { if (g.got || g.part !== k) continue; const [x, y] = spot(st, g.on, g.lx, g.up); g.x = x; g.y = y; for (const h of st.h) if (h.st === 'run' && Math.abs(h.x - x) < 40 && Math.abs(h.y - 24 - y) < 46) { g.got = true; st.nGem++; Sfx.play('caveGem', 1 + (st.nGem % 8) * 0.06); fx(x, y, (X, Y) => { FX.glint(X, Y, '#ffffff', 11); FX.sparks(X, Y, 5, K.art.GEMS[g.col]); }); break; } } }
+  function gems(st) { const k = partOf(st); for (const g of st.gems) { if (g.got || g.part !== k) continue; const [x, y] = spot(st, g.on, g.lx, g.up); g.x = x; g.y = y; for (const h of st.h) if (h.st === 'run' && Math.abs(h.x - x) < 40 && Math.abs(h.y - 24 - y) < 46) { g.got = true; st.nGem++; Sfx.play('caveGem', 1 + (st.nGem % 8) * 0.06); K.art.fx.bits(st, x, y, { n: 4, cols: [K.art.GEMS[g.col], '#fbf4dc'], v: 190, s: 6, g: 500 }); break; } } }
   function crabs(st, dt) {
     const k = partOf(st); for (const c of st.crabs) {
       if (c.dead || c.part !== k || !SURF[c.on].on(st)) continue; c.t += dt; c.lx += c.d * 46 * dt; if (Math.abs(c.lx - c.x0) > 62) { c.d = c.lx > c.x0 ? -1 : 1; } const [x, y] = spot(st, c.on, c.lx); c.x = x; c.y = y;
-      for (const h of st.h) { if (h.st !== 'run' || Math.abs(h.x - x) > 42 || h.y - y > 20 || h.y - y < -64) continue; if (!h.s && h.vy > 40 && h.y < y - 8) { c.dead = true; h.vy = -470; st.stats.crabs++; st.nGem += 3; Sfx.play('cavegolemMitePop'); say(st, x, y - 60, '+3', '#ffe08a', 26); fx(x, y - 16, (X, Y) => { FX.sparks(X, Y, 18, '#ffb0c8'); FX.shards(X, Y, 10, ['#ff7fa8', '#ffc9d8'], 260); }); break; } else if (h.inv <= 0 && h.stun <= 0) { Sfx.play('cavegolemMitePinch'); knock(st, h, Math.sign(h.x - x || 1) * 210, -240, 'Ouch!'); } }
+      for (const h of st.h) { if (h.st !== 'run' || Math.abs(h.x - x) > 42 || h.y - y > 20 || h.y - y < -64) continue; if (!h.s && h.vy > 40 && h.y < y - 8) { c.dead = true; h.vy = -470; st.stats.crabs++; st.nGem += 3; Sfx.play('cavegolemMitePop'); say(st, x, y - 60, '+3', '#ffe08a', 26); K.art.fx.hit(st, x, y - 16, { r: 46 }); K.art.fx.bits(st, x, y - 16, { n: 9, cols: ['#c0664c', K.art.GEM.amber, '#e8c9a4'], v: 280, s: 8 }); break; } else if (h.inv <= 0 && h.stun <= 0) { Sfx.play('cavegolemMitePinch'); knock(st, h, Math.sign(h.x - x || 1) * 210, -240, 'Ouch!'); } }
     }
   }
 
@@ -301,7 +302,7 @@
     if (st.cut) { st.cut = false; now = true; }
     const [a, b] = st.h, T = st.T, t = st.t, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ph = st.phase; let z = 0.9, x = mx, y = my - 60, r = 3;
     const fit = (z0, z1, pad, more = []) => { const f = Lens.fit([[a.x, a.y - 30], [b.x, b.y - 30], ...more], z0, z1, pad, pad * 0.62); z = f.z; x = f.x; y = f.y; };
-    if (ph === 'climb') { if (t < 2.4 || G.introT > 0) { z = 0.335; x = -150; y = -690; r = 1.6; if (t > 1.5) { z = 0.85; x = mx + 160; y = my - 150; r = 2.4; } } else { const q = st.h.some(h => h.s === 'ground') ? 0.82 : 1; fit(0.5, q, 250); y -= 70; x += (0 - x) * 0.12 + (a.s === 'ground' ? 90 : 0); if (st.h.every(h => atThorn(h, st.th[0]))) { z = 1.08; x = 190; y = T.sh1.y - 130; } } }
+    if (ph === 'climb') { if (t < 2.4 || G.introT > 0) { z = 0.335; x = -150; y = -690; r = 1.6; if (t > 1.5) { z = 0.85; x = mx + 160; y = my - 190; r = 2.4; } } else { const q = st.h.some(h => h.s === 'ground') ? 0.82 : 1; fit(0.5, q, 250); y -= 70; x += (0 - x) * 0.12 + (a.s === 'ground' ? 90 : 0); if (st.h.every(h => atThorn(h, st.th[0]))) { z = 1.08; x = 190; y = T.sh1.y - 130; } } }
     else if (ph === 'wake') { z = t < 1.2 ? 1.05 : t < 2.7 ? 0.86 : t < 4 ? 0.42 : 0.26; x = t < 2.7 ? 150 : 0; y = t < 1.2 ? T.head.y - 10 : t < 2.7 ? T.head.y + 40 : t < 4 ? T.head.y + 420 : -1130; r = t < 2.5 ? 3 : 2.2; if (t > 6) { z = 0.7; y = T.sh1.y - 80; } }
     else if (ph === 'ride') { fit(0.5, 0.86, 260, [[T.head.x * 0.5 + mx * 0.5 + 90, T.head.y + 90]]); y -= 10; }
     else if (ph === 'carry') { z = t < 1 ? 0.8 : t < 4 ? 0.88 : t < 6 ? 0.86 : 1.6; x = t < 1 ? T.ha0.x : t < 4 ? -270 : t < 6 ? -190 : T.chest.x; y = t < 1 ? T.ha0.y - 60 : t < 4 ? T.head.y + 40 : T.chest.y - (t < 6 ? 60 : 120); r = 2.6; }
@@ -313,7 +314,7 @@
   const mirror = st => { for (const h of st.h) K.place(h.id, Lens.sx(h.x), Lens.sy(h.y - 26)); };
 
   MODES.cavegolem = {
-    S, plan, pose, SURF, spot, P2, L2, thorn, atThorn, partOf, NAMES,
+    S, plan, pose, SURF, RIBS, spot, P2, L2, thorn, atThorn, partOf, NAMES,
     medals: { bronze: 'Pull out all four thorns', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'falls', gold: 1, silver: 5, word: 'Tumble' },
@@ -321,6 +322,7 @@
     ] },
     medalValues() { const st = G.mst; return { falls: st.stats ? st.stats.tumbles : 0, gems: Math.min(1, st.nGem / GEMS.length) }; },
     setup(st, L) { st.stats = { tumbles: 0, knocks: 0, stomps: 0, thorns: 0, crabs: 0, beats: 0, helps: 0 }; st.inT = [G.time, G.time]; st.personT = G.time; for (const row of L.grid) row.fill('.'); start(st); },
+    opening(st) { cam(st, 9, true); }, pictures() { K.golemArt.pictures(); },
     step(dt) { tick(G.mst, dt); },
     draw() { const st = G.mst; if (st.h) K.golemArt.draw(st); K.hide(st); },
     drawTop() { K.unhide(G.mst); },
@@ -337,7 +339,7 @@
   K.defs.cavegolem = {
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> hold on', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> hold on' },
     howTo: ['Climb the sleeping giant. Ride its belly up as it breathes in, then let its snore lift you.', 'At a thorn, both press heave at the same moment.', 'When it stamps, swats or blows, hold on flat and it passes over you.', 'Inside, jump as the heart beats and it throws you up.'],
-    name: 'Sleeping Golem', recordName: 'Sleeping Golem 2', world: 38, kind: 'team', mode: 'cavegolem', outfit: 'cavegolem', music: 'cavegolem0', amb: 'caveCavern',
+    drawn: true, loadScene: 'c39hall', name: 'Sleeping Golem', recordName: 'Sleeping Golem 2', world: 38, kind: 'team', mode: 'cavegolem', outfit: 'cavegolem', music: 'cavegolem0', amb: 'caveCavern',
     ownStep: true, ownHUD: true, noFalls: true, tip: 'Climb the giant and pull the thorns out together. Hold on when it stamps!',
     act: { label: 'heave', labels: ['heave', 'heave'] }, map: K.stubMap(), theme: { look: { sunOff: true } },
   };
