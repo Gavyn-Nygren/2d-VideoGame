@@ -134,6 +134,10 @@ const YP = {
   // paint into any picture with the bare pen, colours as given
   on(c, fn) { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } },
   live(fn) { const u = Quill.pure; Quill.pure = true; try { return Quill.bare(fn); } finally { Quill.pure = u; } },
+  // The painters in the background (js/painters.js) see a level once, as it stands when it opens. What comes later (another
+  // place, a prize, a face) they know nothing of, and the page would stop to paint it. fn shows them all of that: it runs
+  // once, only in a painter, from the start of draw()
+  show(st, fn) { if (st._shown || !Quill.scouting || typeof importScripts !== 'function') return; st._shown = true; try { fn(); } catch (e) { console.warn('painter: show: ' + e.message); } },
   bend(x0, y0, x1, y1, a, b, side) { const dx = x1 - x0, dy = y1 - y0, d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 1, a + b - 0.5), u = Math.atan2(dy, dx), h = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)) * side, x = x0 + Math.cos(u + h) * a, y = y0 + Math.sin(u + h) * a, ex = x0 + Math.cos(u) * d, ey = y0 + Math.sin(u) * d; return { x, y, a: u + h - Math.PI / 2, b: Math.atan2(ey - y, ex - x) - Math.PI / 2, ex, ey }; },
   crag(c, P, box, t, o = {}) {
     const [x, y, w, h] = box, ink = o.ink || QLand.ink(t); c = Quill.cut(c, P); for (const _ of QRock.cliff(c, t, x, y, x + w, y + h, Object.assign({ B: 60, W: 40 }, o))); // eslint-disable-line no-unused-vars
