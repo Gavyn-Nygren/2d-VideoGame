@@ -45,8 +45,10 @@
       Object.assign(r, { x: r.id ? S.lanes : 0, v: first ? 0 : 300, aim: Z.mid, av: 0, wobT: rnd(0, 6), sh: 0, shK: 0, cd: 0, val: 0, ph: rnd(0, 6), broke: 0, amp: S.wob[1], hit: null, off: null, hurtT: 0, helmOff: false, prev: {}, caught: 0, hop: 0 });
     }
     const hs = [0, 1, 2].map(() => rnd(98, 192)); st.rings = []; for (const r of st.r) hs.forEach((h, i) => st.rings.push({ id: r.id, x: r.x + r.dir * (640 + i * 390), h, done: 0 }));
-    if (st.rule.wind) st.gust = { at: rnd(1150, 1750), dir: Math.random() < 0.5 ? 1 : -1, t: 0, on: false, done: false };
+    if (st.rule.wind && st.pass + 1 < S.dbl) st.gust = { at: rnd(1150, 1750), dir: Math.random() < 0.5 ? 1 : -1, t: 0, on: false, done: false };
   }
+  // once everything counts double the wind drops and no lance goes over or under the other rider any more: every round comes to an end
+  const aimed = (st, h) => (st.pass >= S.dbl ? clamp(h, Z.low + 6, Z.top - 6) : clamp(h, 74, 214));
   const slowAt = g => (g < 800 ? K.lerp(S.slow, 1, L01((g - 640) / 160)) : 1);
   const gap = st => st.r[1].x - st.r[0].x, foe = (st, r) => st.r[1 - r.id], word = (st, r, x, y, s, col = '#ffe9a0', size = 22) => fx(st, r, x, y, (X, Y) => FX.word(s, X, Math.max(Y, 128), col, size));
   const fx = (st, r, x, y, fn) => { st.camX = r && st.cams ? st.cams[r.id] : st.camX; if (!G.manual || G.mode === 'play') fn(Lens.sx(x - st.camX), Lens.sy(y - st.camY)); };
@@ -67,14 +69,14 @@
   function steer(st, r, dt) {
     const i = G.players[r.id].input, up = i.up || i.jump, on = !!i.act, hit = on && !r.prev.act; r.prev.act = on; const fwd = r.id ? i.left : i.right, back = r.id ? i.right : i.left;
     r.gal = fwd && !back; r.rein = back && !fwd; const plus = st.rule.ice ? 40 + Math.min(4, st.pass) * 62 : 0, to = (r.gal ? S.gallop : r.rein && !st.rule.ice ? S.rein : S.canter) + plus; r.v += clamp(to - r.v, -700 * dt, 520 * dt); r.x += r.dir * r.v * dt;
-    const want = ((up ? 1 : 0) - (i.down ? 1 : 0)) * S.aimV; r.av += (want - r.av) * Math.min(1, dt * 14); r.aim = clamp(r.aim + r.av * dt, 74, 214); r.wobT += dt * 9.5; r.amp += ((r.gal ? S.wob[2] : r.rein && !st.rule.ice ? S.wob[0] : S.wob[1]) - r.amp) * Math.min(1, dt * 7);
+    const want = ((up ? 1 : 0) - (i.down ? 1 : 0)) * S.aimV; r.av += (want - r.av) * Math.min(1, dt * 14); r.aim = aimed(st, r.aim + r.av * dt); r.wobT += dt * 9.5; r.amp += ((r.gal ? S.wob[2] : r.rein && !st.rule.ice ? S.wob[0] : S.wob[1]) - r.amp) * Math.min(1, dt * 7);
     r.cd -= dt; if (hit && r.cd <= 0 && !r.noSh) { r.sh = 1 - r.sh; r.cd = S.swapCd; play('Swap'); r.moved = st.clock; } r.shK += clamp(r.sh - r.shK, -dt / S.swap, dt / S.swap); r.hoof = (r.hoof || 0) + dt * r.v / 118; if (r.hoof > 1) { r.hoof -= 1; Sfx.play('tandemjoustHoof', r.id ? 1.12 : 0.92); } if (Math.random() < dt * r.v / 24) dust(st, r);
   }
   function dust(st, r) { const x = r.x - r.dir * rnd(10, 70); fx(st, r, x, r.gy + 4, (X, Y) => (st.rule.ice ? FX.dust(X, Y, -r.dir, 2, 'rgba(255,255,255,0.8)') : st.rule.storm ? FX.dust(X, Y - 3, -r.dir, 2, 'rgba(190,214,250,0.55)') : FX.dust(X, Y, -r.dir, 2, st.k === 3 ? 'rgba(120,150,110,0.5)' : 'rgba(226,200,156,0.62)'))); }
   function charge(st, dt) {
     for (const r of st.r) steer(st, r, dt); const g = gap(st); if (!G.manual) G.slow = slowAt(g); if (g < 800 && !st.hush) { st.hush = true; play('Hush'); }
-    for (const q of st.rings) { if (q.done) { q.done += dt; continue; } const r = st.r[q.id], [tx] = tipOf(r); if ((tx - q.x) * r.dir >= 0) { const ok = Math.abs(point(r) - q.h) < 24; q.done = ok ? 0.001 : -1; if (q.done < 0) { q.missed = true; q.done = 1e-9; } else { r.val++; st.stat.rings[r.id]++; const y = ringY(q); Sfx.play('tandemjoustRing', 1 + r.val * 0.12); fx(st, r, q.x, y, (X, Y) => { FX.glint(X, Y, PCOL[r.id], 22); FX.ring(X, Y, 34, '#ffd76a', 5, 0.3); }); if (r.val === 2) word(st, r, r.x, r.gy - 250, 'Burning!', '#ffd76a', 22); } } }
-    const w = st.gust; if (w && !w.done) { if (!w.t && g < w.at + 700) { w.t = 0.001; play('Gust'); } if (w.t) { w.t += dt; w.on = w.t > 0.55 && w.t < 1.05; if (w.on) for (const r of st.r) r.aim = clamp(r.aim + w.dir * 150 * dt, 74, 214); if (w.t > 1.05) w.done = true; } }
+    for (const q of st.rings) { if (q.done) { q.done += dt; continue; } const r = st.r[q.id], [tx] = tipOf(r); if ((tx - q.x) * r.dir >= 0) { const ok = Math.abs(point(r) - q.h) < 24; q.done = ok ? 0.001 : -1; if (q.done < 0) { q.missed = true; q.done = 1e-9; } else { r.val++; st.stat.rings[r.id]++; const y = ringY(q); Sfx.play('tandemjoustRing', 1 + r.val * 0.12); fx(st, r, q.x, y, (X, Y) => { FX.glint(X, Y, PCOL[r.id], 22); FX.ring(X, Y, 34, '#ffd76a', 5, 0.3); }); if (r.val === 2) word(st, r, r.x, r.gy - 292, 'Burning!', '#ffd76a', 22); } } }
+    const w = st.gust; if (w && !w.done) { if (!w.t && g < w.at + 700) { w.t = 0.001; play('Gust'); } if (w.t) { w.t += dt; w.on = w.t > 0.55 && w.t < 1.05; if (w.on) for (const r of st.r) r.aim = aimed(st, r.aim + w.dir * 150 * dt); if (w.t > 1.05) w.done = true; } }
     if (g <= S.meet) meet(st);
   }
 
@@ -88,14 +90,19 @@
       const gal = r.gal ? 1 : 0, fire = r.val >= 2 ? 1 : 0; let dmg = (q.z === 'helm' ? 3 : 2) + gal + fire; if (st.rule.storm || st.pass >= S.dbl) dmg = Math.ceil(dmg * 1.8); if (st.sd) dmg = 99; any = Math.max(any, dmg); o.hp -= dmg; o.hit = { z: q.z, dmg }; o.hurtT = 0.9; o.lean = -0.62 - dmg * 0.03; st.stat.hits[r.id]++; if (q.z === 'helm') { st.stat.helms[r.id]++; o.helmOff = true; bit(st, 'helm' + o.id, X0, y - 10, r.dir * rnd(120, 260), rnd(-620, -480), 1); }
       splinters(st, X0, y, r.id, 9 + dmg * 2); rumble(o.id, 0.8, 260); fx(st, null, X0, y, (X, Y) => { FX.hit(X, Y, { k: 0.9 + dmg * 0.14, dir: r.dir > 0 ? 0 : 3.14 }); FX.sparks(X, Y, 18 + dmg * 4, fire ? '#ffb03a' : '#fff0c0'); if (st.rule.storm) FX.flash && FX.flash('#cfe4ff', 0.3); }); word(st, null, X0 + r.dir * 30, y - 74, q.z === 'helm' ? ['Bonk!', 'On the helm!', 'CLONK!'][st.pass % 3] : ['Oof!', 'Right in the middle!', 'CRACK!'][st.pass % 3], PCOL[r.id], 24 + dmg * 2);
     }
-    st.phase = 'over'; st.t = 0; const lost = st.r.filter(r => r.hp <= 0); if (any) { play('Crack'); Sfx.play('tourneyRoar'); hitStop(0.07 + any * 0.012); Lens.kick(any * 3, -any * 2); Lens.punch(0.05 + any * 0.01); if (st.rule.storm) { st.flash = 0.4; st.boltX = 480; play('Thunder'); } }
-    if (lost.length) { const [a, b] = st.r, w = a.hp <= 0 && b.hp <= 0 ? (a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1) : a.hp <= 0 ? 1 : 0; st.win = w; st.phase = 'ko'; st.ko = { t: 0, said: false }; for (const r of lost) if (w < 0 || r.id !== w) thrown(st, r); if (w >= 0) { st.r[w].hp = Math.max(1, st.r[w].hp); st.stat.falls[w]++; } play('Fall'); Sfx.play('tourneyWhinny'); hitStop(0.16); }
+    st.phase = 'over'; st.t = 0; if (any) { play('Crack'); Sfx.play('tourneyRoar'); hitStop(0.07 + any * 0.012); Lens.kick(any * 3, -any * 2); Lens.punch(0.05 + any * 0.01); if (st.rule.storm) { st.flash = 0.4; st.boltX = 480; play('Thunder'); } }
+    fallen(st);
+  }
+  function fallen(st) { // who has nothing left goes off the horse
+    const lost = st.r.filter(r => r.hp <= 0); if (lost.length) { const [a, b] = st.r, w = a.hp <= 0 && b.hp <= 0 ? (a.hp === b.hp ? -1 : a.hp > b.hp ? 0 : 1) : a.hp <= 0 ? 1 : 0; st.win = w; st.phase = 'ko'; st.ko = { t: 0, said: false }; for (const r of lost) if (w < 0 || r.id !== w) thrown(st, r); if (w >= 0) { st.r[w].hp = Math.max(1, st.r[w].hp); st.stat.falls[w]++; } play('Fall'); Sfx.play('tourneyWhinny'); hitStop(0.16); }
   }
   function splinters(st, x, y, id, n) { for (let i = 0; i < n; i++) bit(st, 'splint' + id + (i % 2), x, y, rnd(-300, 300), rnd(-560, -60), rnd(9, 17)); fx(st, null, x, y, (X, Y) => FX.shards(X, Y, 14 + n, ['#fff2d8', K.lists.COL[id].a, K.lists.COL[id].b], 480)); }
   function lock(st, dt) {
     for (const r of st.r) { const on = !!G.players[r.id].input.act; if (on && !r.prev.act) { st.m += r.dir * S.push; r.hop = 1; play('Shove'); if (Math.random() < 0.5) fx(st, null, (st.r[0].x + st.r[1].x) / 2, 300, (X, Y) => FX.sparks(X, Y, 5, '#fff0b0')); } r.prev.act = on; }
     if (Math.abs(st.m) < 1 && st.t < S.lockT) return; const w = Math.abs(st.m) < 0.04 ? null : st.r[st.m > 0 ? 0 : 1], mx = (st.r[0].x + st.r[1].x) / 2; for (const r of st.r) { r.broke = 1; r.v = 420; } splinters(st, mx, 300, 0, 8); splinters(st, mx, 300, 1, 8); play('Crack'); hitStop(0.08); Lens.kick(st.m * 16, 0);
-    if (w) { const o = foe(st, w), dmg = st.sd ? 99 : 2; o.hp -= dmg; o.hurtT = 0.9; o.lean = -0.6; o.v = 260; st.stat.shoves[w.id]++; word(st, null, mx, 214, NAMES[w.id] + ' pushes through!', PCOL[w.id], 28); Sfx.play('tourneyRoar'); if (o.hp <= 0) { st.win = w.id; st.phase = 'ko'; st.t = 0; st.ko = { t: 0 }; st.stat.falls[w.id]++; thrown(st, o); play('Fall'); return; } } else word(st, null, mx, 190, 'Even!', '#ffffff', 28); st.phase = 'over'; st.t = 0;
+    if (w) { const o = foe(st, w); o.hp -= st.sd ? 99 : 2; o.hurtT = 0.9; o.lean = -0.6; o.v = 260; st.stat.shoves[w.id]++; word(st, null, mx, 214, NAMES[w.id] + ' pushes through!', PCOL[w.id], 28); Sfx.play('tourneyRoar'); }
+    else { word(st, null, mx, 190, 'Even!', '#ffffff', 28); if (st.pass >= S.dbl) for (const r of st.r) { r.hp--; r.hurtT = 0.9; r.lean = -0.4; } } // (late in a round nobody holds out for nothing)
+    st.phase = 'over'; st.t = 0; fallen(st);
   }
   // they ride on past each other; a swing of banners, and the next pass
   function over(st, dt) {
@@ -108,6 +115,7 @@
   function thrown(st, r) {
     const back = -r.dir, vy = 570, g = 900, y0 = r.gy - 104, [bx, by] = K.lists.boughs, floor = st.k === 3 ? by + 104 : (st.k === 1 ? 436 : r.gy) - LAND[st.k], T1 = (vy + Math.sqrt(vy * vy + 2 * g * (floor - y0))) / g; let vx = back * (st.k === 1 ? 170 : 235);
     if (st.k === 3) { const n = back > 0 ? Math.ceil((r.x + 70 - bx) / 480) : Math.floor((r.x - 70 - bx) / 480); vx = (n * 480 + bx - r.x) / T1; }   // (the next bough behind them)
+    if (st.k === 1) { const x = r.x + vx * T1, arch = 320 + 640 * Math.round((x - 320) / 640); vx = (clamp(x, arch - 110, arch + 110) - r.x) / T1; }   // (into the river, so under an arch and not before a pier)
     r.off = { x: r.x, y: y0, vx, vy: -vy, a: 0, t: 0, T: T1, floor, lx: r.x + vx * T1, down: 0 }; r.empty = true; r.v = 520;
   }
   function ko(st, dt, live) {
@@ -127,7 +135,7 @@
   /* ---------- the camera: two pictures that become one ---------- */
   function frame(st, dt) {
     const [a, b] = st.r, g = b.x - a.x; let z = 1, y = 292, rate = 1.6, fx0 = 0; st.camY = 0; const sep = 560;
-    if (st.phase === 'ready') { z = 1.2; y = 300; rate = 0.8; } else if (st.phase === 'charge') { const u = L01((g - S.meet) / 480); z = g > 1500 ? 1 : g > 780 ? K.lerp(0.73, 1, (g - 780) / 720) : K.lerp(1.28, 0.73, ease(u)); y = g > 1500 ? 284 : K.lerp(306, 252, u); rate = g < 780 ? 7 : 3.4; } else if (st.phase === 'lock') { z = 1.42; y = 306; rate = 4; } else if (st.phase === 'over') { z = 0.92; y = 286; rate = 2.6; } else if (st.phase === 'ko') { const r = st.r.find(q => q.off), o = r && r.off, t = st.ko.t; z = o && !o.down ? 0.98 : 1; rate = 3; if (o) { y = o.down ? 226 : clamp(o.y + 60, 206, 290); if (st.k === 1) { z = o.y > 480 ? 0.62 : 0.95; y = o.y > 480 ? 604 : 270; } } void t; }
+    if (st.phase === 'ready') { z = 1.2; y = 300; rate = 0.8; } else if (st.phase === 'charge') { const u = L01((g - S.meet) / 480); z = g > 1500 ? 1 : g > 780 ? K.lerp(0.73, 1, (g - 780) / 720) : K.lerp(1.28, 0.73, ease(u)); y = g > 1500 ? 284 : K.lerp(306, 252, u); rate = g < 780 ? 7 : 3.4; } else if (st.phase === 'lock') { z = 1.42; y = 306; rate = 4; } else if (st.phase === 'over') { z = 0.92; y = 286; rate = 2.6; } else if (st.phase === 'ko') { const r = st.r.find(q => q.off), o = r && r.off, t = st.ko.t; z = o && !o.down ? 0.98 : 1; rate = 3; if (o) { y = o.down ? 226 : clamp(o.y + 60, 206, 290); if (st.k === 1) { z = o.y > 480 ? 0.62 : 0.95; y = o.y > 480 ? 604 : 270; } if (st.k === 3 && o.down) { z = 0.82; y = 174; } } void t; }
     Lens.to(dt, z, 480, y, rate); const mid = (a.x + b.x) / 2 - 480; let L = a.x - 480 + (sep / 2) / Lens.zz, R = b.x - 480 - (sep / 2) / Lens.zz;
     if (st.phase === 'over' || st.phase === 'lock' || L >= R) L = R = mid; if (st.phase === 'ko') { const r = st.r.filter(q => q.off), o = r.length > 1 ? (r[0].off.x + r[1].off.x) / 2 : r[0].off.x, w = st.r.find(q => !q.off); const to = (w && w.home ? (o * 0.62 + w.x * 0.38) : o) - 480; st.cam = st.cam === undefined ? mid : st.cam + (to - st.cam) * Math.min(1, dt * 4); L = R = st.cam; } else st.cam = undefined; void fx0;
     st.split = L < R ? 1 : 0; st.near = L01(1 - (R - L) / 420); st.cams = [L, R]; st.camX = (L + R) / 2;
@@ -210,7 +218,7 @@
       }
       if (k === 1 && d) { const Y = 948 + Math.sin(t * 3) * 4 - Math.min(1, d * 2) * 10; hero(x, Y + 26, { pose: 'none', rot: Math.sin(t * 2) * 0.1 }); ctx.save(); ctx.beginPath(); ctx.ellipse(x, Y + 28, 66, 18, 0, 0, TAU); ctx.clip(); prop('water', x - 320, Y + 8, [0, -6, 640.8, 260], 1, 0); ctx.restore(); ctx.lineCap = 'round'; for (let i = 0; i < 2; i++) { const q = (t * 0.7 + i * 0.5) % 1; ctx.strokeStyle = 'rgba(244,244,226,' + (0.85 * (1 - q)).toFixed(2) + ')'; ctx.lineWidth = 2.4; for (const [a, b] of [[0.2, 2.5], [2.9, 4.4], [4.8, 6]]) { ctx.beginPath(); ctx.ellipse(x, Y + 14, 40 + q * 54, 7 + q * 9, 0, a, b); ctx.stroke(); } } at(x + 4, Y - 48, () => put('dk', 0, 0, [-24, -36, 30, 6], c => J().props.duck(c, true), 2), Math.sin(t * 2) * 0.1, 1.2); }
       if (k === 2 && d) { prop('hole', x, r.gy + 4, [-102, -34, 102, 26], 1.4); const u = L01((d - 0.35) / 0.3), Y = r.gy + 4 - ease(u) * 6; if (u > 0) { ctx.save(); ctx.beginPath(); ctx.rect(x - 160, Y - 260, 320, 262); ctx.clip(); const block = n => at(x, Y + (1 - u) * 60, () => prop('ice', 0, 0, [-52, -104, 52, 10], 1.6, n), Math.sin(t * 24) * 0.012 * u, 1.24); block(0); hero(x + Math.sin(t * 24) * 0.8, Y - 16 + (1 - u) * 60, { pose: 'none', mood: 'wow', s: 1.75 }); block(1); ctx.restore(); } }
-      if (k === 3 && d) { const sw = Math.sin(d * 4.4) * 0.34 * Math.exp(-d * 0.7), [, by] = T().boughs, dip = Math.exp(-d * 5) * Math.sin(d * 22) * 9; at(x, by + dip, () => { ctx.rotate(sw); hero(0, 104, { pose: 'none', air: true, hands: [[14, -26], [-14, -26]] }); }); put('leafy', x, by + dip, [-60, -110, 130, 50], c => T().leafy(c), 1.5); }
+      if (k === 3 && d) { const sw = Math.sin(d * 4.4) * 0.34 * Math.exp(-d * 0.7), [, by] = T().boughs, dip = Math.exp(-d * 5) * Math.sin(d * 22) * 9; at(x, by + dip, () => { ctx.rotate(sw); p.noShade = true; hero(0, 94, { pose: 'hang', air: true, hands: [[-13, -52], [15, -52]], gaze: [face, 0.8] }); p.noShade = false; }); put('leafy', x, by + dip, [-60, -110, 130, 50], c => T().leafy(c), 1.5); }
       if (k === 4) { // two of the guard with the castle's best tablecloth
         const X = x - face * far, sag = d ? Math.exp(-d * 5) * Math.sin(d * 18) * 16 : 0; squire(X - 124, 1, run ? face : 1, 0); squire(X + 124, 2, run ? face : -1, 1); if (d) hero(x, gy - 30 + sag, { pose: 'sit' }); at(X, gy, () => prop('sheet', 0, 0, [-116, -92, 116, 26], 1.5, d ? 1 : 0), 0, 1, 1 + sag * 0.012);
       }
@@ -290,7 +298,7 @@
   /* ---------- the level ---------- */
   TOURNEY.defs.grandjoust = {
     drawn: true, loadScene: 'w37lists', name: 'Grand Joust', world: 36, kind: 'versus', mode: 'grandjoust', outfit: 'champions', ownStep: true, noTiles: true, noFalls: true,
-    match: { bestOf: 5 }, act: { label: 'shield' }, tagLift: 40,
+    match: { bestOf: 5 }, act: { label: 'shield' }, tagLift: 88,
     theme: { look: { day: 1, dayCol: '#fffaf2', rays: 0, haze: 0, soft: 0.1, shadow: 0.34, rim: 0.32, bevel: 0.2, deep: 0.06, bloom: 0.26, vignette: 0.16, shadowTint: '#241a3a', lightTint: '#fff0d8', sat: 1.1, contrast: 1.05 } },
     legend: {
       pip: '<kbd>W</kbd><kbd>S</kbd> aim the lance <kbd>D</kbd> gallop, hits harder <kbd>A</kbd> slow, aims steadier',
