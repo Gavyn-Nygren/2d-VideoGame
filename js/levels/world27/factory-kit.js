@@ -291,7 +291,7 @@ function rf27BackdropNear(camX, camY, look, L, t) {
 // still art painted once into a picture at the screen's scale (keyed) and copied onto whole device pixels
 // (Nov 2026 "richer props" pass: floors, crates, walls and machine parts got real detail; caching keeps it cheap)
 const rf27Pics = wipeable({});
-function rf27Scale() { return Math.max(1, Math.min(3, canvas.width / W)); }
+function rf27Scale() { return Pictures.scale(); }
 function rf27Pic(key, w, h, paint) {
   const sc = rf27Scale(), k = key + '|' + sc;
   let p = rf27Pics[k];
