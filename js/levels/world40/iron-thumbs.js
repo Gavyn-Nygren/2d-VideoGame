@@ -111,7 +111,7 @@ function ironThumbControl(st, p, dt) {
   const go = (s) => { h.s = s; h.t = 0; };
   switch (h.s) {
     case 'up':
-      if (act) { go('rear'); Sfx.play('ironthumbRear'); ironThumbSay(st, 'HUP!', ironThumbPivot(ph, p.id), K.pivY - 175, 14); }
+      if (act) { go('rear'); Sfx.play('ironthumbRear'); }
       else if (juke && h.jukeCd <= 0) { go('juke'); Sfx.play('ironthumbJuke'); }
       else if (i.down) { go('tuck'); Sfx.play('ironthumbTuck'); }
       break;
@@ -137,7 +137,7 @@ function ironThumbHit(st, a) {
   const go = (h, s, flatT) => { h.s = s; h.t = 0; h.flatT = flatT; };
   if (B.s === 'strike') { go(A, 'back'); go(B, 'back'); ironThumbSay(st, 'CLONK!', 480, K.pivY - 150, 26); Sfx.play('ironthumbClonk'); return; }
   if (B.s === 'juke' || B.s === 'tuck' || ironThumbGap(ph) > K.reach) {
-    go(A, 'flat', K.whiff); ironThumbSay(st, 'WHIFF!', bx, K.pivY - 40, 20); Sfx.play('ironthumbWhiff');
+    go(A, 'flat', K.whiff); ironThumbSay(st, 'WHIFF!', bx, K.pivY - 182, 26); Sfx.play('ironthumbWhiff');
     if (B.s === 'juke') ironStats(st).jukes = (ironStats(st).jukes || 0) + 1;
     return;
   }
@@ -156,7 +156,7 @@ function ironThumbPinStart(st, a) {
   ph.pin = { a, b, t: 0, T, n: 0, good: 0, hit: [false, false, false], beats: [0.5, 1.5, 2.5].map(k => k * T / 3) };
   ph.th[a].s = 'pinning'; ph.th[b].s = 'pinned'; ph.th[a].t = ph.th[b].t = 0;
   Sfx.play('ironthumbSlam'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
-  ironThumbSay(st, 'PIN!', ironThumbPivot(ph, b), K.pivY - 120, 30, 'red');
+  ironThumbSay(st, 'PIN!', 480, 128, 44, 'red');
 }
 // the count: ONE! TWO! THREE!, the flag bouncing between; three taps on the bounces escape
 function ironThumbPin(st, dt) {
@@ -182,7 +182,7 @@ function ironThumbPin(st, dt) {
   }
   const words = ['ONE!', 'TWO!', 'THREE!'];
   while (P.n < 3 && P.t >= (P.n + 1) * P.T / 3) {
-    ironThumbSay(st, words[P.n], K.tick[0], K.tick[1] - 70 - P.n * 6, 30 + P.n * 6, P.n === 2 ? 'red' : null);
+    ironThumbSay(st, words[P.n], K.tick[0], 128, 44 + P.n * 8, P.n === 2 ? 'red' : null);
     Sfx.play('ironthumbCount', P.n);
     P.n++;
   }

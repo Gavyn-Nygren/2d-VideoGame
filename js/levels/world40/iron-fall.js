@@ -115,7 +115,7 @@ function ironFallEraser(st, dt) {
   for (const l of ph.launch) if (l.st !== 'done') { cap = l.ex; break; }
   if (cap === Infinity && ph.jump.st === 'off') cap = 4150;
   if (cap === Infinity) cap = 4250;
-  const v = minX - ph.ex > 640 ? K.ex.catchUp : ironFallGold(st) ? K.ex.goldV : K.ex.v;
+  const v = minX - ph.ex > 430 ? K.ex.catchUp : ironFallGold(st) ? K.ex.goldV : K.ex.v;
   if (ph.ex < cap) ph.ex = Math.min(cap, ph.ex + v * dt);
   // the page under the edge is rubbed out: trim what it reached
   for (const r of ph.solids) {
@@ -221,7 +221,7 @@ function ironFallLaunch(st, dt) {
         l.bridge = { x0: a.x1 - 4, x1: b.ox0 + 4, y0: a.y0, y1: a.y0 + 8, one: true, kind: 'bridge' };
         ph.solids.push(l.bridge);
         Sfx.play('ironfallChain'); ironWord(st, 'CLANK!', (a.x1 + b.ox0) / 2, a.y0 - 30, 20, { life: 0.9, rise: 10 });
-        ironNews(st, 'The chain is across! ' + NAMES[1 - l.who] + ': run over it.');
+        ironNews(st, 'The chain is across! ' + NAMES[1 - l.who] + ': run over it.', false, 1.8);
       }
     } else if (l.st === 'bridge') {
       const b = ph.plats[l.to];
@@ -381,7 +381,7 @@ function ironFallAsks(st) {
     if (w === 'pump') return pt(q.x, P.launch.y - 40, 'Jump on the pump');
     if (w === 'throw') return Math.abs(cx - q.x) > 38 ? pt(q.x, P.launch.toY - 96, 'Chain') : ['act', 'Throw the chain'];
     if (w === 'valve' || w === 'ride' || w === 'off') return IS.liftAsk(st, id, q);
-    if (w === 'knee') { const J = ph.jump; return J.st === 'go' ? ['jump', 'Together!'] : J.st === 'off' && Math.abs(cx - q.x) > 60 ? pt(q.x, ph.plats.knee.y0 - 40, 'To the edge') : null; }
+    if (w === 'knee') { const J = ph.jump; return J.st === 'go' ? ['jump', 'Together!'] : J.st === 'off' && Math.abs(cx - q.x) > 60 ? pt(q.x, ph.plats.knee.y0 - 40 - id * 52, 'To the edge') : null; }
     return null;
   });
 }
@@ -411,7 +411,7 @@ IRON_PHASES.fall = {
   hero(st, p) { return ironFallHero(st, p); },
   // both heroes and where they go next; at the end the meadow from the giant's key to the front door
   eye(st) {
-    const ph = st.ph; if (ph.end) return { x: 4930, y: 1126, z: 0.9, rate: 1.7 };
+    const ph = st.ph; if (ph.end) { const y = Math.max(...G.players.map(p => p.y)); return { x: clamp(4620 + ph.end.t * 190, 4620, 4930), y: Math.min(1126, y + 130), z: 0.9, rate: ph.end.t < 1.8 ? 9 : 3.6 }; }
     const l = ph.launch.find(q => q.st !== 'done'), near = l && G.players.every(p => p.alive && p.x > ph.plats[l.from].ox0 - 60);
     return { z: 1.18, min: 0.84, pad: [190, 104], dx: 50, keep: near ? [[l.pump[0] - 50, l.y - 150, l.land + 60, l.y + 60]] : [], box: [-240, -420, 5460, 1430], rate: 3.4 };
   },
