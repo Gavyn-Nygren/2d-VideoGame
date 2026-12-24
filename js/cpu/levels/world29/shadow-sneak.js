@@ -12,7 +12,7 @@
      all take two. Team brains always play at full skill. */
   const M = () => MODES.shadowsneak;
   cpuBrain('shadowsneak', {
-    reset(S) { S.dist = 0; S.wait = 0; S.hopT = 0; S.tapT = 0; S.liftT = 0; S.lost = 0; S.was = false; },
+    reset(S) { S.dist = 0; S.wait = 0; S.hopT = 0; S.tapT = 0; S.liftT = 0; S.lost = 0; S.was = false; S.back = 0; S.come = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; S.hopT -= dt; S.tapT -= dt;
       if (!st || !st.h || info.intro || st.waiting) return out;
@@ -34,8 +34,14 @@
         const q = S.lost && mate.bask <= 0 && st.party.find(q => q.sus > 0.12 && Math.abs(q.x - mate.x) < 252), d = q ? q.x - h.x : 0;
         if (q && id && Math.abs(d) < 380 && st.meow <= 0) { tap(0.2); cpuSay(p, 'Meeeow!', 1); return out; }
         if (q && !id && st.pouch > 0 && !st.peb.length && Math.abs(d) > 40 && Math.abs(d) < 760) { if (d * h.face < 0) { to(q.x, 0); return out; } S.dist = Math.max(130, Math.min(470, Math.abs(d) - 200)); out.act = true; return out; }
-        const stop = [6100, 6700].find(X => Math.abs(h.x - X) < 16 && mate.x < X - 330); if (stop) { to(stop, 12); if (Math.abs(mate.vx) < 20 || mate.bask > 0) cpuSay(p, 'I wait here. Stand still in the light!', 2.4); return out; }
+        // the end of the room they are in: it waits there. Is it far ahead of somebody who keeps getting caught, it comes back
+        const end = [6100, 6700].find(X => X > mate.x + 40); if (S.come && (S.come !== end || Math.abs(h.x - S.come) < 14)) S.come = 0; if (S.lost && end && h.x > end + 24 && mate.x < end - 200) S.come = end;
+        if (S.come) { if (!st.party.some(q => [0, 0.12, 0.24, 0.36].some(t => Math.abs(h.x - 168 * t - q.x) < 262 && M().lookOf(st, q, t) === 2))) to(S.come, 8); cpuSay(p, 'Wait, I\'m coming back to help!', 1.8); return out; }
+        if (end && Math.abs(h.x - end) < 16 && (S.lost || mate.x < end - 330)) { to(end, 12); if (Math.abs(mate.vx) < 20 || mate.bask > 0) cpuSay(p, 'I wait here. Stand still in the light!', 2.4); return out; }
       }
+      // once it has turned back to a hiding place it goes all the way in (or it would dither at the edge of the light)
+      if (pl.act === 'hide' && !M().chasedBy(st, id)) S.back = pl.x; else if (pl.act === 'hide' || pl.act === 'save' || pl.act === 'bop' || st.state !== 'go') S.back = 0;
+      if (S.back) { if (Math.abs(h.x - S.back) < 24 || Math.abs(h.x - S.back) > 300) S.back = 0; else { to(S.back + side, 10); return out; } }
       switch (pl.act) {
         case 'throw': S.dist = pl.dist; if (h.face < 0) { out.right = true; return out; } if (Math.abs(h.vx) < 40) { out.act = true; if (human) cpuSay(p, 'Watch this... now, sneak up!', 1.6); } return out;
         case 'bop': tap(0.2); return out;

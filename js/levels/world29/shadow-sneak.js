@@ -265,10 +265,10 @@
     const rear = Math.min(h.x, o.x) - 50, left = st.guards.filter(g => !g.basket && g.state !== 'chase' && Math.max(g.x, g.home) > rear)   /* (one they slipped past is left alone) */.sort((a, b) => a.home - b.home), g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
     if (id && basketTarget(st, h)) return { act: 'bop', x: h.x, bop: true, g };
     if (id) { if (ahead(st, h.x, 0, g)) return { act: 'sneak', x: g.x, g }; }
-    const inSpot = spotAt(h.x, 8), reach = g.home + 110 - (inSpot || h.x) <= S.pMax - 10;   // (from the middle of a hiding place: a step to the side changes nothing)
+    const inSpot = spotAt(h.x, 8), reach = inSpot && g.home + 110 - inSpot <= S.pMax - 10;   // (from the middle of a hiding place: a step to the side changes nothing)
     if (!id && st.aim < 0 && !st.peb.some(q => q.lure) && reach && Math.abs(o.x - g.x) < 390 && o.x < g.x && 'stand patrol turn'.includes(g.state) && st.pouch > 0) { for (const d of [90, 130, 170, 210]) { const X = g.x + d, D = X - h.x; if (D < S.pMin || D > S.pMax) continue; const tA = (D - S.pMin) / (S.pMax - S.pMin) * S.aimT; const L = { x: X, t: tA + S.flyT + 0.05 }; if (ahead(st, o.x, 0, g, L, tA + S.flyT + 0.25) && ahead(st, o.x, 0, g, L, tA + S.flyT + 0.8)) return { act: 'throw', x: h.x, dist: D, g }; } }
-    // on to the next hiding place this side of him, when nobody would see it
-    const next = SPOTS.filter(q => q[1] !== 'pad' && q[0] > (inSpot || h.x - 60) + 30 && q[0] < g.x - 40 && (id || !reach || q[0] <= o.x + 10))[0]; if (next && ahead(st, h.x, next[0])) return { act: 'go', x: next[0], g };
+    // on to the next hiding place this side of him, when nobody would see it (and not farther ahead of the other one than they can get)
+    const next = SPOTS.filter(q => q[1] !== 'pad' && q[0] > (inSpot || h.x - 60) + 30 && q[0] < g.x - 40 && (q[0] < o.x + S.leash - 12 || o.bask > 0) && (id || !reach || q[0] <= o.x + 10))[0]; if (next && ahead(st, h.x, next[0])) return { act: 'go', x: next[0], g };
     if (!inSpot) { const near = SPOTS.filter(q => q[1] !== 'pad' && Math.abs(q[0] - h.x) < 260).sort((a, b) => Math.abs(a[0] - h.x) - Math.abs(b[0] - h.x))[0], R = reachOf(st); if (near && st.guards.some(q => awake(q) && Math.abs(q.x - h.x) < R + 150)) return { act: 'hide', x: near[0], g }; }
     return Object.assign(out, { g, x: inSpot || h.x, needPebble: id === 1 && inSpot && g.kind === 'sentry' });
   }
