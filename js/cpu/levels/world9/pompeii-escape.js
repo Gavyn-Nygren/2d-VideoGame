@@ -50,7 +50,7 @@
       if (x < 143 && x > 131 && M.drums[0].ph === 'up') { if (x < 141.5) return run(p, out); out.right = true; if (ox < 141 && cpuFor(st, 'col', true, dt) > 1.5) cpuSay(p, 'Help me push!', 2); return out; }
       if (x < 143.6 && x > 131 && M.drums.some(d => d.ph === 'fall')) return p.x + p.w > 142 * T ? { left: true } : {};
       if (x > 412.5) { // aboard: the rope nobody has
-        const mine = info.partnerCpu ? p.id : Math.abs(ox - (M.ship.x + 3 * T) / T) < 4 ? 1 : 0, j = M.cut[mine] < 1 ? mine : 1 - mine, rx = MODES.pompeii.rope(M, j) / T;
+        const mine = info.partnerCpu ? p.id : Math.abs(ox - (M.ship.x + 3 * T) / T) < 4 ? 1 : 0, j = M.cut[mine] < 1 ? mine : 1 - mine, rx = MODES.pompeii.ropeX(M, j) / T;
         if (M.away || M.cut[j] >= 1) return out; stand(p, rx, out, 9); if (Math.abs(x - rx) < 1) out.act = true; return out;
       }
       const R = M.raft; if (x > 268.6 && x < 401 && (R.on[p.id] || R.ride[p.id])) { // on the raft: near the front, hop the beams; at a dam to the back

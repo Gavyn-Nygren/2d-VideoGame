@@ -40,13 +40,12 @@ const PMP_LAND = Land.make(PMP.cols, PMP.rows, m => {
   Object.assign(LV, PMP_LAND, {
     big: true, passPartners: true, respawn: 'safe', recordName: 'Pompeii Escape 2', ownArt: '=', act: { label: 'wind' }, switches: {}, signs: [],
     cam: { zoom: 1.24, min: 0.74, look: 120, pad: [190, 100], y: 0.66 },
-    theme: { terrain: { base: 'castle', col: '#b39a86', col2: '#94796a', deep: '#3a2630', stone: '#d0b8a0', top: 'slab', grass: '#d8c6ae', grass2: '#a58b78', under: '' }, look: { rays: 0.2, haze: 0.02, mist: 0, soft: 0.2, vignette: 0.28 } },
+    theme: { water: { top: '#eab39a', mid: '#8a5474', deep: '#2f1f46', foam: '#fbe6d0', line: '#2c1c36', a: 0.94 }, terrain: { base: 'castle', col: '#b39a86', col2: '#94796a', deep: '#3a2630', stone: '#d0b8a0', top: 'slab', grass: '#d8c6ae', grass2: '#a58b78', under: '' }, look: { rays: 0.2, haze: 0.02, mist: 0, soft: 0.2, vignette: 0.28 } },
     tip: 'Vesuvius is awake! Get each other over the walls and down to the ship.',
     howTo: ['At a crane, one holds the winch and the other rides.', 'Heavy things need two to push.'],
     legend: { jump: 'jump', pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', act: 'wind or cut' },
   }); delete LV.legend; LV.act = { label: 'wind or cut' };
 })();
-POOL_KINDS.pmpSea = { top: '#ffcfae', mid: '#b56f86', deep: '#3b2656', foam: '#fff1e0', drop: '#ffd8c0', a: 0.86 };
 Object.assign(Sfx.extra, {
   pmpBoom() { this.noise(1.8, { f: 260, to: 50, vol: 0.32 }); this.tone(62, 1.4, 'sawtooth', 0.12, 28); this.noise(0.5, { f: 1600, to: 200, vol: 0.18 }); }, pmpRumble() { this.noise(0.7, { f: 150, to: 70, vol: 0.09 }); }, pmpWind() { this.noise(0.05, { f: 900, to: 500, vol: 0.05 }); this.tone(260, 0.05, 'square', 0.025, 200); }, pmpBounce() { this.tone(210, 0.24, 'triangle', 0.11, 620); this.noise(0.1, { f: 700, to: 1500, vol: 0.05 }); },
   pmpFall() { this.noise(0.7, { f: 700, to: 90, vol: 0.2 }); this.tone(95, 0.4, 'square', 0.06, 40); }, pmpCrack() { this.noise(0.16, { f: 2200, to: 500, vol: 0.1 }); }, pmpHeave() { this.noise(0.24, { f: 320, to: 180, vol: 0.09 }); }, pmpCut() { this.noise(0.08, { f: 3000, to: 900, vol: 0.12 }); this.tone(500, 0.12, 'square', 0.05, 180); }, pmpAchoo() { this.noise(0.22, { f: 2500, to: 700, vol: 0.13 }); this.tone(520, 0.2, 'triangle', 0.08, 180); }, pmpHorn() { this.tone(196, 0.9, 'sawtooth', 0.05, 200); this.tone(294, 0.9, 'triangle', 0.07, 296); },
@@ -61,7 +60,7 @@ MODES.pompeii = {
     st.awn = PMP.awn.map(q => ({ q, m: Movers.add({ kind: 'awn', x: q.x, y: q.y, w: q.w, h: 10, thin: true }), dip: 0, dv: 0, was: [false, false] }));
     for (const d of st.drums) d.m = Movers.add({ kind: 'drum', x: d.x + 0.5 * T, y: PMP.forum, w: 6 * T + 4, h: 24, off: true }); st.drums[3].m.w = 4 * T + 6; st.ship = Movers.add({ kind: 'ship', x: PMP.ship.x, y: PMP.ship.y, w: PMP.ship.w, h: 14 });
     st.raft = Movers.add({ kind: 'raft', x: 269 * T + 2, y: 19 * T, w: PMP.flood.w, h: 14 }); Object.assign(st.raft, { v: 0, tilt: 0, go: 0, dam: 0, hop: 0, back: 0, ride: [false, false] });
-    Pools.add({ kind: 'lava', x: 61 * T - 4, y: PMP.lava, w: 52 * T + 8, h: 330 }); Pools.add({ kind: 'lava', x: 144 * T - 2, y: 27.3 * T, w: 28 * T + 4, h: 250 }); Pools.add({ kind: 'lava', x: 189 * T - 4, y: 29 * T, w: 67 * T + 8, h: 260 }); Pools.add({ kind: 'pmpSea', x: 400 * T - 4, y: 27.6 * T, w: 76 * T + 8, h: 330 });
+    Pools.add({ kind: 'lava', x: 61 * T - 4, y: PMP.lava, w: 52 * T + 8, h: 330 }); Pools.add({ kind: 'lava', x: 144 * T - 2, y: 27.3 * T, w: 28 * T + 4, h: 250 }); Pools.add({ kind: 'lava', x: 189 * T - 4, y: 29 * T, w: 67 * T + 8, h: 260 }); Pools.add({ kind: 'water', x: 400 * T - 4, y: 27.6 * T, w: 76 * T + 8, h: 330 });
     st.pits = [[23, 25], [34, 37]];
     const A = (n, x0, y0, x1, y1, up, o) => { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0.5; Pickups.add('coin', (x0 + (x1 - x0) * u) * T, (y0 + (y1 - y0) * u) * T - Math.sin(u * Math.PI) * (up || 0), o); } };
     A(4, 9, 21.4, 11, 21.4, 34); A(3, 22.6, 26, 26.4, 26, 46); A(4, 28.8, 21.2, 31.4, 21.2, 40); A(3, 33.8, 26, 38.4, 26, 50); A(3, 56, 17.6, 59, 17.6); A(3, 61, 18, 64, 18, 34); A(3, 72.6, 16.4, 75, 13.8); A(3, 77, 14.6, 79, 14.6); A(3, 85, 14.6, 88.4, 17, 26); A(2, 90.6, 17.6, 92.4, 17.6); A(3, 100, 17.4, 103, 18.4, 30); A(5, 105, 18.6, 111, 18.6); A(2, 118, 19.6, 120, 19.6);
@@ -131,12 +130,12 @@ MODES.pompeii = {
     if (st.soot) st.soot = st.soot.map(v => Math.max(0, v - dt));
     this.rockStep(st, dt, far); this.plankStep(st, dt); this.spanStep(st, dt, live);
     // both ropes, and away
-    if (!st.away) { ps.forEach(p => { if (p.alive && p.onMover === st.ship) for (const j of [0, 1]) if (st.cut[j] < 1 && p.input.act && Math.abs(p.x + 11 - this.rope(st, j)) < 34) { st.cut[j] = Math.min(1, st.cut[j] + dt / 0.9); if (st.T % 0.18 < dt) { Sfx.play('pmpCut'); FX.shards(this.rope(st, j), st.ship.y - 26, 3, ['#e8d0a0', '#b08a54'], 160); } if (st.cut[j] >= 1) { FX.word('Snip!', this.rope(st, j), st.ship.y - 70, '#ffe08a', 28); Sfx.play('pmpBounce'); } } });
+    if (!st.away) { ps.forEach(p => { if (p.alive && p.onMover === st.ship) for (const j of [0, 1]) if (st.cut[j] < 1 && p.input.act && Math.abs(p.x + 11 - this.ropeX(st, j)) < 34) { st.cut[j] = Math.min(1, st.cut[j] + dt / 0.9); if (st.T % 0.18 < dt) { Sfx.play('pmpCut'); FX.shards(this.ropeX(st, j), st.ship.y - 26, 3, ['#e8d0a0', '#b08a54'], 160); } if (st.cut[j] >= 1) { FX.word('Snip!', this.ropeX(st, j), st.ship.y - 70, '#ffe08a', 28); Sfx.play('pmpBounce'); } } });
       if (st.cut[0] >= 1 && st.cut[1] >= 1 && ps.every(p => p.onMover === st.ship || !p.grounded && p.x > st.ship.x)) { st.away = 0.001; Sfx.play('pmpHorn'); this.blastNow(st, 1.4); HUD.chapter('Away!', 'All aboard'); for (let i = 0; i < 3; i++) confetti(st.ship.x + 120 + i * 140, st.ship.y - 160); } }
     else { for (const p of ps) p.mood = 'happy'; if (st.away > 1 && st.away % 0.9 < dt) confetti(st.ship.x + 80 + Math.random() * 360, st.ship.y - 200); if (st.away > 4.6 && G.mode === 'play') levelClear(); }
     if (!st.away) ps.forEach((p, i) => { p.mood = !p.alive ? null : st.fly[i] > 0 ? 'wow' : st.boom && st.boom < 2.4 ? 'wow' : st.boom && p.x - st.cloud < 300 || st.run && p.x < 240 * T && p.x > 188 * T ? 'scared' : null; });
   },
-  rope: (st, j) => st.ship.x + (j ? 13.6 : 3) * T,
+  ropeX: (st, j) => st.ship.x + (j ? 13.6 : 3) * T,
   erupt(st) { st.boom = 0.001; this.blastNow(st, 1); st.cloud = -700; HUD.chapter('Vesuvius!', 'Run for the harbour'); const L = G.level; for (const [a, b] of st.pits) { for (let c = a; c <= b; c++) for (let r = 28; r < PMP.rows; r++) L.grid[r][c] = r > 33 ? '#' : '.'; Pools.add({ kind: 'lava', x: a * T - 3, y: 29 * T, w: (b - a + 1) * T + 6, h: 160 }); FX.shards((a + b + 1) / 2 * T, 28 * T, 20, ['#d8c6ae', '#94796a', '#ffb347'], 420); } for (const p of G.players) { if (p.grounded) p.vy = -200; const c = Math.floor((p.x + 11) / T); for (const [a, b] of st.pits) if (c >= a - 1 && c <= b + 1) p.x = (a - 2) * T; } },
   blastNow(st, k) { st.blast = k; Sfx.play('pmpBoom'); fxShake(0.7 * k); Lumen.flash('#ffb070', 0.42 * k); for (const i of [0, 1]) rumble(i, 0.8, 1, 500); },
 
@@ -169,6 +168,6 @@ Object.assign(MODES.pompeii, {
     const st = G.mst, ps = G.players; if (!st.cranes) return; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.coin(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
     for (const k of st.cranes) { const q = k.q, up = p => p.alive && p.y + PH < q.y1 + 6 && p.x > q.x + 70; ps.forEach((p, i) => { const o = ps[1 - i]; if (!p.alive || p.x < q.lo - 260 || p.x > q.hi + 160 || p.y + PH > q.y0 + 20 || p.y + PH < q.y1 - 120) return; const at = up(p) ? q.hi : q.lo, y = up(p) ? q.y1 : q.y0; if (up(p) && up(o) || k.m.on[i]) return; if (Math.abs(p.x + 11 - at) < 38) { if (!p.input.act) HUD.prompt(i, 'act', 'Hold: wind'); } else if (k.m.on[1 - i] || up(p)) HUD.point(at, y - 62, { id: i }); }); if (ps.every(p => !up(p) && Math.abs(p.x - q.x) < 280 && p.alive && p.y + PH > q.y1 + 40) && !k.m.on[0] && !k.m.on[1]) HUD.point(q.x + PMP.deck / 2, k.m.y - 8, { text: 'Hop on' }); }
     if (st.drums[0].ph === 'up' && ps.some(p => Math.abs(p.x - 142 * T) < 200)) HUD.point(142.4 * T, PMP.forum - 70, { text: st.push ? 'Both push!' : 'Push' }); const m = st.raft; if (!m.go && ps.some(p => p.x > 262 * T && p.x < 280 * T)) HUD.point(m.x + m.w / 2, m.y - 30, { text: 'Both aboard' }); if (m.wait) HUD.point(m.x + m.w * 0.2, m.y - 46, { text: 'Both to the back' });
-    if (!st.away) for (const j of [0, 1]) if (st.cut[j] < 1 && ps.some(p => p.onMover === st.ship)) { const X = this.rope(st, j); let near = false; ps.forEach((p, i) => { if (p.alive && Math.abs(p.x + 11 - X) < 34) { near = true; if (!p.input.act) HUD.prompt(i, 'act', 'Hold: cut'); } }); if (!near) HUD.point(X, st.ship.y - 62, {}); }
+    if (!st.away) for (const j of [0, 1]) if (st.cut[j] < 1 && ps.some(p => p.onMover === st.ship)) { const X = this.ropeX(st, j); let near = false; ps.forEach((p, i) => { if (p.alive && Math.abs(p.x + 11 - X) < 34) { near = true; if (!p.input.act) HUD.prompt(i, 'act', 'Hold: cut'); } }); if (!near) HUD.point(X, st.ship.y - 62, {}); }
   },
 });
