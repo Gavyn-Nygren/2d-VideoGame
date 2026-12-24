@@ -6,6 +6,7 @@
      A.noise(k, icon, flash, o)                              the slim alert meter under the clock
      A.pic(key, x, y, box, paint, k)                         Lens.pic for a painter that uses the kit: bare pen, own colours
      A.bare(paint)                                           the same painter, bare and in its own colours (for Lens._get)
+     A.strips(key, h, len, w, paint, o)                      asks for all pieces of a strip ahead (for pictures() hooks)
      A.pics(list)                                            asks for pictures ahead: [[key, box, paint, k], ...] */
 'use strict';
 
@@ -16,6 +17,8 @@ SPY.art = (() => {
   A.bare = pure;
   A.pic = (key, x, y, box, paint, k = 1.6) => Lens.pic(key, x, y, box, pure(paint), k);
   A.strip = (key, x0, y0, h, len, w, paint, o) => Lens.strip(key, x0, y0, h, len, w, (c, a, b) => pure(g => paint(g, a, b))(c), o);
+  // (every piece of a strip at once, as Lens.strip would ask for them)
+  A.strips = (key, h, len, w, paint, o = {}) => { for (let i = 0; i * w < len; i++) Lens._get(key + '|' + i, [i * w, o.top || 0, i * w + w + 0.7, h], pure(c => paint(c, i * w, i * w + w)), o.k || 1.6); };
   A.pics = L => { for (const [key, box, paint, k] of L) A.pic(key, 0, 0, box, paint, k); };
   A.fx = (st, x, y, fn) => Lens.fx(x - (st.camX || 0), y - (st.camY || 0), fn);
   A.word = (st, x, y, txt, col = '#ffffff', size = 18) => A.fx(st, x, y, (X, Y) => FX.word(txt, X, Y, col, size));
