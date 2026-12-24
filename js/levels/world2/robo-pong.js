@@ -313,7 +313,7 @@ MODES.robopong = {
     }
   },
   // a ball out of his mouth
-  spit(st, n) { const M = st.mega; M.mouth = 1; const to = (st.serveTo++ % 2 ? 210 : 420), s = RP.v0 * 0.86, a = Math.atan2(to - 180, 690); st.balls.push({ x: 780, y: 182, vx: -Math.cos(a) * s, vy: Math.sin(a) * s, sp: s, cv: 0, hot: 0, gold: 0, red: 0, first: true, last: -1, still: 0, port: 0, trail: [], id: Math.random() }); st.rally = 0; Sfx.play('serve'); FX.smoke(this.wx(st, 790), 184, 5, 'rgba(255,240,220,0.7)', 9); },
+  spit(st, n) { const M = st.mega; M.mouth = 1; const to = (st.serveTo++ % 2 ? 210 : 420), s = RP.v0 * 0.86, a = Math.atan2(to - 204, 690); st.balls.push({ x: 780, y: 204, vx: -Math.cos(a) * s, vy: Math.sin(a) * s, sp: s, cv: 0, hot: 0, gold: 0, red: 0, first: true, last: -1, still: 0, port: 0, trail: [], id: Math.random() }); st.rally = 0; Sfx.play('serve'); FX.smoke(this.wx(st, 790), 206, 5, 'rgba(255,240,220,0.7)', 9); },
   rockets(st, dt) {
     const M = st.mega; for (const r of M.rock) {
       r.t += dt; if (r.back) { const h = r.back, a = Math.atan2(h.y - r.y, h.x + 20 - r.x), v = 640; r.vx = Math.cos(a) * v; r.vy = Math.sin(a) * v; if (r.x > h.x - 26) { r.gone = true; FX.boom(this.wx(st, r.x), r.y, 1.1); fxShake(0.3); this.crack(st, h, 3); } if (h.hp <= 0) r.gone = true; }

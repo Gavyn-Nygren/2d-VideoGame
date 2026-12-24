@@ -60,6 +60,32 @@ const LEVELS_OF = {
       at: () => 'storey ' + G.mst.n, end: () => ({}),
     };
   },
+  '2-3': ({ P, G, R, r, K, M, S, bad, seat }) => {
+    const m = () => MODES.robopong, bell = () => (R() + R() + R() - 1.5) / 1.5; let since = 0, was = '', left = 0, idle = 0, lostP = 0, lostC = 0, ours = 5, last = null, gave = 0, st0 = null; S.note.lost = [0, 0];
+    return {
+      see: p => { const st = G.mst, q = st.pads[seat], fx = RP.face + RP.r, M3 = st.mega, run = st.runs[st.c], X = st.hx + RP.face - RP.cart; return { ph: st.ph, mega: M3 && M3.ph, by: M3 && M3.by, balls: st.balls.filter(b => b.vx < 0).map(b => ({ id: b.id, a: m().crosses(b, fx), at: G.time, sp: Math.hypot(b.vx, b.vy) })), rock: M3 ? M3.rock.filter(k => !k.back).map(k => ({ y: k.y, t: (k.x - fx) / Math.max(60, -k.vx), k: k.k })) : [], wall: st.ph === 'chase' && run && run.walls.filter(w => w.hp > 0 && w.k === seat && w.d > 0.15 && w.x + w.w + 30 > X).map(w => ({ w, solid: w.solid, x: w.x, y: w.y, h: w.h }))[0], bolt: st.ph === 'chase' && run && run.bolts.filter(b => !b.got && b.k === seat && b.x > X).map(b => ({ x: b.x, y: b.y }))[0] }; },
+      act(p, s, dt) {
+        const st = G.mst, o = {}, q = st.pads[seat], lane = seat ? RP.mid : RP.top; if (!s) return o; let to = null, swing = false;
+        if (s.ph === 'chase' && st.ph === 'chase') { const X = st.hx + RP.face - RP.cart; if (s.bolt) to = s.bolt.y; if (s.wall) { const d = s.wall.x - X; if (s.wall.solid) { if (d < 40 + st.v * (0.1 + K.lag * 0.25)) swing = R() < 0.35; } else if (d < 360) to = s.wall.y === lane ? lane + 180 : lane + 52; } }
+        else if (s.mega === 'push' || s.mega === 'open') { to = s.by + (seat ? 30 : -30); swing = R() < dt * (K.lag < 0.3 ? 9 : 6); }
+        else {
+          const B = s.balls.filter(b => seat ? b.a.y > RP.mid - 34 : b.a.y < RP.mid + 34).map(b => ({ id: b.id, y: b.a.y, t: b.a.t - (G.time - b.at), n: b.a.n, sp: b.sp })).concat(s.rock.filter(k => k.k === seat).map(k => ({ id: 'r', y: k.y, t: k.t, n: 0, sp: 300 }))).sort((a, b) => a.t - b.t)[0];
+          if (B && B.t > -0.3) { if (M.id !== B.id) { M.id = B.id; M.off = bell() * (K.err * 2.6 + K.lag * 60 * (1 + B.n) * Math.max(0.7, B.sp / 600)); M.sw = R() < (K.silly ? 0.35 : 0.6); M.late = bell() * K.lag * 0.35; } to = B.y + M.off * clamp(B.t * 1.4 + 0.35, 0.35, 1); if (M.sw && B.t + M.late < 0.1 && Math.abs(B.y - q.y) < 70) swing = true; }
+          else if (K.wander) { M.wt = (M.wt || 0) - dt; if (M.wt <= 0) { M.wt = r(0.5, 2); M.wy = lane + r(40, 190); } to = M.wy; } else if (K.rush && R() < dt * 2) swing = true;
+        }
+        if (to !== null) { const d = to - q.y, stop = q.vy * q.vy / (2 * RP.padA); if (d > 7 + K.err * 0.6 && !(q.vy > 0 && stop > d)) o.down = true; else if (d < -7 - K.err * 0.6 && !(q.vy < 0 && stop > -d)) o.up = true; } if (swing && !M.sp) o.right = true; M.sp = !!o.right; return o;
+      },
+      watch(dt) {
+        const st = G.mst, key = [st.c, st.his, st.ph === 'mega' ? st.mega.ph + st.mega.hands.map(h => h.hp).join() : '', st.ph === 'chase' || st.ph === 'end'].join(); if (key !== was) { was = key; since = 0; } since += dt; S.note.slowest = Math.round(Math.max(S.note.slowest || 0, since)); if (since > 150) bad('nothing changed for 150 s at court ' + (st.c + 1) + ', lamps ' + st.his + ' ' + st.ph);
+        if ((st.ph === 'play' || (st.ph === 'mega' && st.mega.ph === 'fight')) && !st.balls.length && !(st.mega && st.mega.rock.length)) idle += dt; else idle = 0; if (idle > 4) bad('no ball for 4 s at court ' + (st.c + 1));
+        for (const b of st.balls) { if (![b.x, b.y, b.vx, b.vy].every(Number.isFinite)) bad('a ball position went wrong'); if (b.y < RP.top - 4 || b.y > RP.bot + 4) bad('a ball left the court at court ' + (st.c + 1)); if (b.vx < 0) last = { y: b.y, x: b.x, v: b.vx }; } if (st.ours < ours && last) { const k = last.y > RP.mid ? 1 : 0; S.note.lost[k === seat ? 0 : 1]++; } ours = st.ours;
+        // the partner is asleep: a plain ball comes down in the middle of its half and its bat is nowhere near, three times running
+        const c = 1 - seat, q = st.pads[c]; for (const b of st.balls) if (b.vx < 0 && b.x < RP.face + 14 && b.x > RP.face - 2 && !b._seen) { b._seen = 1; const mine = c ? b.y > RP.mid + 40 : b.y < RP.mid - 40; if (mine) { gave = Math.abs(b.y - q.y) > 110 ? gave + 1 : 0; if (gave > 2) bad('the partner let three balls go by at court ' + (st.c + 1)); } }
+        if (q.y !== undefined && !Number.isFinite(q.y)) bad('a bat position went wrong');
+      },
+      at: () => 'court ' + (G.mst.c + 1) + ', his lamps ' + G.mst.his + ', ' + G.mst.ph, end: () => ({}),
+    };
+  },
 };
 
 (async () => {
