@@ -51,7 +51,7 @@ const MINIS = {
     P(4800, 118, 'portal', [-98, -124, 98, 14], c => TINY.portal(c)); P(6230, 196, 'snowst', [-98, -112, 98, 16], c => TINY.snowst(c), (t, x, y) => Lumen.lamp(x, y - 30, 120, '#ffce82', 0.5));
     homes('chalet', [[6070, 580, { w: 56, seed: 42, wall: '#a87a50', roof: '#7a4640' }], [5610, 640, { w: 46, seed: 43, wall: '#b98f64', roof: '#4f6076' }], [5420, 170, { w: 44, seed: 44, wall: '#a87a50', roof: '#5f5470', gab: 1, rh: 30 }], [6180, 640, { w: 44, seed: 45, wall: '#c2a07a', roof: '#567468' }], [5130, 158, { w: 40, seed: 46, wall: '#b0845a', roof: '#7a4640' }]].map(q => (Object.assign(q[2], { lit: 0.5 }), q)), (c, o) => TINY.chalet(c, o), (t, X, Y) => Lumen.lamp(X, Y - 14, 66, '#ffce82', 0.4));
     P(4884, 640, 'igloo', [-38, -34, 40, 8], c => TINY.igloo(c)); for (const [x, y, k] of [[4960, 630, 0], [5480, 560, 1], [6000, 340, 2]]) P(x, y, 'snowman' + k, [-20, -52, 20, 6], c => TINY.snowman(c, k));
-    this.lift = [[5100, 640], [5230, 556], [5360, 380], [5390, 128]]; for (const [x, y] of this.lift) P(x, y, 'pylon', [-15, -62, 15, 5], c => TINY.pylon(c));
+    this.lift = [[5330, 646], [5318, 536], [5350, 356], [5392, 128]]; for (const [x, y] of this.lift) P(x, y, 'pylon', [-15, -62, 15, 5], c => TINY.pylon(c));
 
     /* the workbench */
     const tin = (x, y, key, col, o = {}) => P(x, y, key, [-54, -112, 54, 22], c => TINY.tin(c, col, o));

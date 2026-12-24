@@ -53,13 +53,13 @@ const RAILCAT = {
   },
   // asleep on the planks, rolled up
   nap(t) {
-    YP.live(() => { const b = 1 + Math.sin(t * 1.6) * 0.016; YP.shadow(7868, 552, 132, 0.4); ctx.save(); ctx.translate(7892, 552); ctx.scale(1, b); YP.pic('catnap', [-164, -132, 118, 22], c => {
+    YP.live(() => { const b = 1 + Math.sin(t * 1.6) * 0.016; YP.shadow(7794, 610, 132, 0.4); ctx.save(); ctx.translate(7818, 610); ctx.scale(1, b); YP.pic('catnap', [-164, -132, 118, 22], c => {
       const M = (x, y) => (x > -70 && Math.abs(((x + (y + 60) * 0.35 + 400) % 34) - 17) < 6.5 && y < -16 ? 0.92 : 0.03);
       YP.pelt(c, [[30, -52, 52, 0], [-16, -58, 54, 1], [66, -34, 34, 2], [-60, -46, 42, 2]], [-112, -122, 222, 126], this.COAT, { l: 13, seed: 6, w: 2.2, ramp2: this.DARK, where: M, dir: (x, y) => 0.4 + Math.atan2(y + 20, x) * 0.2 });
       for (const s of [-1, 1]) YP.pelt(c, [[-104 + s * 26, -52, 13, 0], [-104 + s * 30, -66, 8, 1], [-104 + s * 32, -76, 4, 2]], [-104 + s * 28 - 20, -86, 40, 50], this.COAT, { l: 8, seed: 4, w: 1.6, dir: () => -1.57 });
       YP.pelt(c, [[-104, -30, 34, 0], [-122, -22, 24, 1], [-86, -22, 24, 1]], [-152, -72, 98, 76], this.COAT, { l: 9, seed: 9, w: 1.9, ramp2: this.DARK, where: (x, y) => (y < -40 && Math.abs(Math.abs(x + 104) - 8) < 3.4 ? 0.95 : 0.03), dir: (x, y) => Math.atan2(y + 32, x + 104) }); YP.pelt(c, [[-112, -14, 11, 0], [-96, -14, 11, 0]], [-128, -30, 48, 32], this.PALE, { l: 6, seed: 2, w: 1.3 });
       YP.form(c, [[-109, -25], [-99, -25], [-104, -18]], '#a5625c', { w: 1.3, size: [1, 4] }); Quill.lines(c, [[-104, -18, -104, -14, -112, -10], [-104, -14, -96, -10], [-129, -31, -122, -27, -114, -30], [-94, -30, -86, -27, -79, -31]], 1.9, YP.ink, { smooth: true, a: 0.1, b: 0.15 }); for (const s of [-1, 1]) Quill.lines(c, [[-104 + s * 12, -15, -104 + s * 34, -18, -104 + s * 54, -14], [-104 + s * 12, -12, -104 + s * 34, -9, -104 + s * 50, -2]], 1, '#f2ecdf', { smooth: true, a: 0.02, b: 0.8 });
       const T = []; for (let i = 0; i <= 26; i++) { const u = i / 26, v = 1 - u; T.push([v * v * 92 + 2 * v * u * 60 - u * u * 74, v * v * -14 + 2 * v * u * 26 + u * u * -2, 12.5 - u * 2.4, 4 + u]); } YP.pelt(c, T, [-94, -30, 206, 50], this.COAT, { l: 9, seed: 3, w: 1.8, ramp2: this.DARK, where: (x, y) => ((x + 200) % 30 < 11 ? 0.92 : 0.03), dir: () => 2.9 });
-    }); ctx.restore(); }); for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * 3.14); bigText('z', 7806 - u * 24, 470 - u * 60, 14 + u * 14, '#efe6d2'); ctx.globalAlpha = 1; }
+    }); ctx.restore(); }); for (let i = 0; i < 3; i++) { const u = (t * 0.4 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * 3.14); bigText('z', 7732 - u * 24, 528 - u * 60, 14 + u * 14, '#efe6d2'); ctx.globalAlpha = 1; }
   },
 };
