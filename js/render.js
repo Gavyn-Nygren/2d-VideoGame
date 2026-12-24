@@ -2029,10 +2029,10 @@ function render(dt) {
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const ch = L.grid[ty][tx], x = tx * T, y = ty * T;
     if (ch === '#') { if (!chunked) drawStone(tx, ty); }
-    else if (ch === '^') drawSpikes(x, y);
+    else if (ch === '^') { if (!L.def.ownArt || !L.def.ownArt.includes('^')) drawSpikes(x, y); }
     else if (ch === '=') { if (!L.def.ownArt || !L.def.ownArt.includes('=')) drawPlank(x, y, tx, ty); }
     else if (ch === 'o' || ch === 'u') { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawColorBlock(x, y, ch === 'u' ? 1 : 0, tx, ty); }
-    else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself)
+    else if (L.sw[ch]) { if (!L.def.ownArt || !L.def.ownArt.includes(ch)) drawSwitchTile(ch, x, y); }   // (ownArt: 'AX' = letters the level paints itself; 'F' its checkpoints)
     else if (ch === 'P') { drawBrick(x, y, L.blockCol[ty][tx]); if (L.crack && L.crack[ty * COLS + tx]) drawCrack(x, y); }
     else if (ch === 'w') drawWater(x, y, tx, ty);
     else if (ch === 's') drawSand(x, y, tx, ty);
@@ -2041,7 +2041,7 @@ function render(dt) {
   if (G.golf) drawGolf();
   if (G.build) drawBuild();
   for (const pl of L.plates) drawPlate(pl);
-  for (const f of L.flags) drawFlag(f);
+  if (!L.def.ownArt || !L.def.ownArt.includes('F')) for (const f of L.flags) drawFlag(f);
   if (L.door) drawDoor(L.door);
   if (L.key) drawKey(L.key);
   if (L.def.tether) { const c = cordType(); if (G.lmode && G.lmode.cord) drawHook('cord'); else if (c === 'chain') drawChain(); else if (c === 'bungee') drawBungee(); else drawRope(); }

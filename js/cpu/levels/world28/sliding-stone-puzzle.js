@@ -91,8 +91,10 @@
         cpuSteer(out, p, c, 4); if (Math.abs(cpuCx(p) - (h.x + h.w / 2)) < 104) out.jump = !CPU.last[p.id].jump; return out;
       }
       const h = M.hand; if (p.onMover === h && M.up < 1) { cpuSteer(out, p, h.x + h.w / 2 + (p.id ? 26 : -26), 6); return out; }
-      if (r > 13.4 || (x < 158 && r <= 13.4)) { out.right = true; if (p.x + p.w > h.x + h.w - 6 && p.grounded && x < 157) out.jump = !CPU.last[p.id].jump; else if (!p.grounded) out.jump = p.vy < 0; return out; }
-      return cpuGo(st, p, 167 + (p.id ? 0.3 : -0.3), 11, { tol: 4 });
+      if (x < 158 && (r > 13.4 || x < 157.6) && x > 146 && (r > 12.2 || p.onMover === h)) { out.right = true; if (p.x + p.w > h.x + h.w - 6 && p.grounded && x < 157) out.jump = !CPU.last[p.id].jump; else if (!p.grounded) out.jump = p.vy < 0; return out; }
+      // onto the boat: along the roof, and over the edge onto its deck
+      if (p.onMover === M.deck || (x > 172 && r <= 12.2)) { const c = M.boat.x + (p.id ? 30 : -30); if (M.boat.in || x < 174) cpuSteer(out, p, M.boat.in ? c : 174 * T, 6); return out; }
+      return cpuGo(st, p, 173.4 + (p.id ? 0.4 : -0.4), 11, { tol: 6 });
     },
   });
 })();

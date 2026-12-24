@@ -1,12 +1,11 @@
 /* Pip & Bo - 28-3 Sliding Stone Puzzle, drawn by hand (Dec 2026): the rock of the pyramid, its halls and the land outside.
    Loads after the tomb files (it borrows TOMB's blocks and marsh) and before sliding-stone-puzzle.js, whose map it paints. The stones and
-   things are in stone-things.js, the living parts in stone-scenes.js.
+   things are in stone-things.js, how a moment is put together in stone-scenes.js.
 
    SSPA. Painters take the plain context and world px; they are painted once into pictures (SSPA.put, kept by Lens).
      SSPA.view(fn)        fn draws with the moving camera's window as Lens' own (Lens.strip asks for it)
      SSPA.rock()          the solid parts of the map, in squares of 480 px; SSPA.plug(name) = a part that breaks out later
      SSPA.walls()         the painted walls behind the rooms (ROOMS)
-     SSPA.planks()        the wooden walks, with what holds them up
    Outside: the scenes 'ssdig' (the evening) and 'ssdawn' (from the top of the pyramid). */
 'use strict';
 
@@ -24,11 +23,11 @@ const SSPA = (() => {
     shaft: { stone: '#a86f4e', cap: '#d8a47a', deep: '#2a1a17' }, king: { stone: '#b68a5c', cap: '#e3bf8a', deep: '#2a1a17' },
   };
   // which part a tile belongs to: [x0, y0, x1, y1, stone], the first that fits
-  const PARTS = [[122, 15, 178, 36, 'king'], [126, 36, 161, 80, 'shaft'], [85, 43, 126, 80, 'beam'], [18, 43, 85, 80, 'hall'], [0, 0, 192, 80, 'out']];
+  const PARTS = [[122, 15, 178, 36, 'king'], [126, 36, 161, 80, 'shaft'], [85, 43, 126, 80, 'beam'], [17, 43, 85, 80, 'hall'], [0, 0, 192, 80, 'out']];
   // tiles that break out during play: they are painted as pictures of their own, over a hole
   const HOLES = W3.HOLES = { spout: [140, 34, 146, 37], roof: [148, 12, 157, 17] };
   // the slit the sunbeam comes in by: only painted, nobody can get there
-  const SLIT = [93, 25, 95, 45];
+  const SLIT = [93, 25, 95, 46];
   const inBox = (b, x, y) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
 
   let grid = null;
@@ -51,10 +50,13 @@ const SSPA = (() => {
   const mass = (c, x0, y0, x1, y1, is, air) => {
     const X0 = x0 * TL, Y0 = y0 * TL, X1 = x1 * TL, Y1 = y1 * TL; let any = false; for (let y = y0; y < y1 && !any; y++) for (let x = x0; x < x1 && !any; x++) any = is(x, y); if (!any) return;
     for (let i = PARTS.length - 1; i >= 0; i--) { const [a, b, a1, b1, k] = PARTS[i], xa = Math.max(X0, a * TL), xb = Math.min(X1, a1 * TL), ya = Math.max(Y0, b * TL), yb = Math.min(Y1, b1 * TL); if (xa >= xb || ya >= yb) continue; if (k === 'out' && PARTS.slice(0, 4).some(p => x0 >= p[0] && x1 <= p[2] && y0 >= p[1] && y1 <= p[3])) continue; c.save(); c.beginPath(); c.rect(xa, ya, xb - xa, yb - ya); c.clip(); bond(c, xa, xb, ya, yb, MAT[k].stone, { oy: k === 'out' ? 30 : 0 }); c.restore(); }
+    // where the stone of one part meets that of the next, a joint
+    { const J = []; for (const [a, b, a1, b1] of PARTS.slice(0, 4)) { for (const q of [a, a1]) if (q > x0 && q < x1) J.push([q * TL, Math.max(Y0, b * TL), q * TL, Math.min(Y1, b1 * TL)]); for (const q of [b, b1]) if (q > y0 && q < y1) J.push([Math.max(X0, a * TL), q * TL, Math.min(X1, a1 * TL), q * TL]); } Quill.lines(c, J.filter(q => q[2] >= q[0] && q[3] >= q[1]), 2, N.ink('#8a6240', 0.85), { a: 0, b: 0, wob: 0.6 }); }
     // darker the farther it is from the open
-    const w = x1 - x0 + 2, h = y1 - y0 + 2, dk = document.createElement('canvas'); dk.width = w; dk.height = h; const g = dk.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x0 + x - 1, Y = y0 + y - 1, d = deepAt(X, Y), p = PARTS.find(q => inBox(q, clamp(X, 0, 191), clamp(Y, 0, 79))) || PARTS[4], q = hexRgb(MAT[p[4]].deep), k = (y * w + x) * 4; im.data[k] = q[0]; im.data[k + 1] = q[1]; im.data[k + 2] = q[2]; im.data[k + 3] = [0, 40, 150, 222, 246, 252][d]; } g.putImageData(im, 0, 0);
+    const w = x1 - x0 + 2, h = y1 - y0 + 2, dk = document.createElement('canvas'); dk.width = w; dk.height = h; const g = dk.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x0 + x - 1, Y = y0 + y - 1, d = deepAt(X, Y), p = PARTS.find(q => inBox(q, clamp(X, 0, 191), clamp(Y, 0, 79))) || PARTS[4], q = hexRgb(MAT[p[4]].deep), k = (y * w + x) * 4; im.data[k] = q[0]; im.data[k + 1] = q[1]; im.data[k + 2] = q[2]; im.data[k + 3] = [0, 22, 100, 180, 218, 230][d]; } g.putImageData(im, 0, 0);
     c.save(); c.beginPath(); c.rect(X0, Y0, X1 - X0, Y1 - Y0); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(dk, X0 - TL, Y0 - TL, w * TL, h * TL); c.restore();
-    for (let y = y0; y < y1; y++) { let a = -1; for (let x = x0; x <= x1; x++) { const e = x < x1 && !is(x, y); if (e && a < 0) a = x; if (!e && a >= 0) { c.clearRect(a * TL, y * TL, (x - a) * TL, TL); a = -1; } } }
+    // what isn't rock is taken away again (a px over each joint, or a hair of it stays there)
+    const out = (x, y) => x < x0 || x >= x1 || y < y0 || y >= y1 || !is(x, y); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { if (is(x, y)) continue; const l = out(x - 1, y) ? 2 : 0, r = out(x + 1, y) ? 2 : 0, u = out(x, y - 1) ? 2 : 0, d = out(x, y + 1) ? 2 : 0; c.clearRect(x * TL - l, y * TL, TL + l + r, TL); c.clearRect(x * TL, y * TL - u, TL, TL + u + d); }
     edges(c, x0, y0, x1, y1, is, air);
   };
   const hexRgb = q => [1, 3, 5].map(i => parseInt(q.slice(i, i + 2), 16)), partOf = (x, y) => MAT[(PARTS.find(q => inBox(q, clamp(x, 0, 191), clamp(y, 0, 79))) || PARTS[4])[4]];
@@ -81,14 +83,14 @@ const SSPA = (() => {
   W3.rock = v => {
     for (let j = Math.max(0, Math.floor(v.y / TL / SQ)); j * SQ * TL < v.y + v.h && j * SQ < 74; j++) for (let i = Math.max(0, Math.floor(v.x / TL / SQ)); i * SQ * TL < v.x + v.w && i * SQ < 192; i++) {
       const x = i * SQ, y = j * SQ; let some = false, full = true; for (let Y = y; Y < y + SQ; Y++) for (let X = x; X < x + SQ; X++) { if (isRock(X, Y)) some = true; else full = false; if (full && Y < 74 && deepAt(X, Y) < 4) full = false; } if (!some) continue;
-      if (full) { ctx.fillStyle = partOf(x + 8, y + 8).deep; ctx.fillRect(x * TL - 0.5, y * TL - 0.5, SQ * TL + 1, SQ * TL + 1); continue; }
-      put('rk' + i + '_' + j, x * TL, y * TL, [-3, -3, SQ * TL + 1, SQ * TL + 1], c => { c.translate(-x * TL, -y * TL); mass(c, x, y, x + SQ + 1, y + SQ + 1, isRock, isAir); slit(c, x, y); });
+      if (full) { put('rkdeep', x * TL, y * TL, [-1, -1, SQ * TL + 1, SQ * TL + 1], c => { bond(c, -1, SQ * TL + 1, -1, SQ * TL + 1, MAT.out.stone); c.fillStyle = rgbaOf(MAT.out.deep, 230 / 255); c.fillRect(-2, -2, SQ * TL + 4, SQ * TL + 4); }); continue; }
+      put('rk' + i + '_' + j, x * TL, y * TL, [-1, -1, SQ * TL + 1, SQ * TL + 1], c => { c.translate(-x * TL, -y * TL); mass(c, x - 1, y - 1, x + SQ + 1, y + SQ + 1, isRock, isAir); slit(c, x, y); });
     }
   };
   // the light that comes a long way down through the stones
   const slit = (c, x, y) => { const [a, b, a1, b1] = SLIT; if (x + SQ <= a || x >= a1 || y + SQ <= b || y >= b1) return; const xa = a * TL + 4, xb = a1 * TL - 4, ya = Math.max(b, y) * TL, yb = Math.min(b1, y + SQ) * TL; c.fillStyle = '#f7e3b0'; c.fillRect(xa, ya, xb - xa, yb - ya); N.tone(c, xa, xb - xa, b * TL, b1 * TL, [[0, '#fff3cc'], [0.5, '#f0cf8e'], [1, '#d6a566']]); const L = []; for (let Y = b * TL; Y < b1 * TL; Y += 60) L.push([xa, Y, xa + 9, Y + 6], [xb, Y + 20, xb - 9, Y + 26]); Quill.lines(c, L, 1.2, 'rgba(110,74,48,0.6)', {}); Quill.lines(c, [[xa, ya, xa, yb], [xb, ya, xb, yb]], 2.2, N.ink('#8a6240'), { a: 0, b: 0, wob: 0.6 }); };
   // a part that breaks out later, as it looks while it is whole
-  W3.plug = (k, dx = 0, dy = 0) => { const b = HOLES[k], is = (x, y) => inBox(b, x, y), air = (x, y) => !solid(x, y, 1); put('plug' + k, b[0] * TL + dx, b[1] * TL + dy, [-3, -6, (b[2] - b[0]) * TL + 3, (b[3] - b[1]) * TL + 3], c => { c.translate(-b[0] * TL, -b[1] * TL); mass(c, b[0], b[1], b[2], b[3], is, (x, y) => !is(x, y) && air(x, y)); }); };
+  W3.plug = (k, dx = 0, dy = 0) => { const b = HOLES[k], is = (x, y) => inBox(b, x, y), air = (x, y) => !solid(x, y, 1); put('plug' + k, b[0] * TL + dx, b[1] * TL + dy, [-3, -6, (b[2] - b[0]) * TL + 3, (b[3] - b[1]) * TL + 3], c => { c.translate(-b[0] * TL, -b[1] * TL); mass(c, b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1, is, (x, y) => !is(x, y) && air(x, y)); }); };
 
   /* ---------- the walls behind the rooms ---------- */
   const run = (xa, xb, l, fn) => { for (let X = Math.floor(xa / l) * l; X < xb; X += l) fn(X, l); };
@@ -127,6 +129,8 @@ const SSPA = (() => {
         if (xa < 1390) { const by = f - 96, X = 1130; for (let i = 0; i < 4; i++) N.figure(c, X + 122 + i * 34, by, 120, { who: 'man', arm: 'hang', d: 1, seed: i }); Quill.line(c, [X + 60, by - 40, X + 130, by - 62, X + 240, by - 62], 3, N.m('#8a5a34'), { smooth: true }); N.slab(c, rect(X - 48, by - 96, 92, 84), N.m('#d9b06c'), { seed: 3, w: 1.6 }); N.glyph(c, 'sun', X - 2, by - 54, 26, { a: 0.95 }); N.slab(c, N.poly([X - 66, by, X - 66, by - 9, X + 60, by - 12, X + 74, by - 22, X + 78, by - 16, X + 62, by]), C.wood, { seed: 2, w: 1.4 }); N.figure(c, X - 84, by, 116, { who: 'man', arm: 'offer', d: 1 }); N.figure(c, X - 122, by, 120, { who: 'man', arm: 'adore', d: 1 }); N.script(c, X - 130, y0 + 130, 360, 56, { cell: 28, seed: 6, paint: 0.8 }); }
         if (xb > 2170) { const s = 2174; c.save(); c.beginPath(); c.rect(s, y0 + 82, 240, 260); c.clip(); sketch(c, s, y0 + 82, 240, 260); for (const [X, who, k, d, arm] of [[2226, 'king', 0.4, 1, 'offer'], [2302, 'falcon', 0.28, -1, 'staff'], [2368, 'woman', 0.2, -1, 'adore']]) { c.save(); c.globalAlpha = k; N.figure(c, X, f - 100, 218, { who, d, arm, crown: true, w: 2.4 }); c.restore(); } c.restore(); }
         run(a, xb, 320, X => N.wear(c, X, y0 + 90, 320, 320, M.stone, Math.abs(Math.round(X / 320)) % 5 + 2, 0.5)); }
+      // where the way they fell in by meets the hall: a door post
+      if (xa < 1020) { N.slab(c, rect(944, 1500, 40, f - 1500), N.lit(M.stone, 0.12), { seed: 4, w: 2, size: [12, 50], ang: 1.57 }); N.script(c, 952, 1650, 24, 190, { cell: 24, seed: 2, paint: 0.7 }); N.frieze(c, 944, 1628, 40, 13, 'block'); N.slab(c, rect(938, f - 30, 52, 31), M.cap, { seed: 2, w: 1.8 }); }
       corners(c, 570, 2580, y0, f, M.deep, 0.62, 150); if (xa < 990) N.tone(c, 600, 300, 1230, 1560, [[0, rgbaOf(M.deep, 0.9)], [1, rgbaOf(M.deep, 0)]]);
     },
     // Room 3: the house of the sun, in dark granite. Its rays end in hands
@@ -157,11 +161,11 @@ const SSPA = (() => {
   const shaft2 = (c, xa, xb) => { const M = MAT.hall; if (xa >= xb) return; c.save(); c.beginPath(); c.rect(xa, 1200, xb - xa, 730); c.clip(); c.fillStyle = rgbaOf(M.deep, 0.34); c.fillRect(600, 1200, 360, 730); const L = [], R = Brush.rng(7); for (let i = 0; i < 9; i++) { let X = 640 + R(0, 290), Y = 1260 + i * 66; const q = [X, Y]; for (let j = 0; j < 7; j++) q.push(X += R(-16, 16), Y += R(8, 26)); L.push(q); } Quill.lines(c, L, 1.7, N.ink(M.stone, 0.8), { wob: 0.6 }); for (const [x, y, s] of [[650, 1300, 2], [900, 1330, 5], [760, 1282, 8]]) N.roots(c, x, y, 70, 130, s); const g = c.createLinearGradient(900, 0, 990, 0); g.addColorStop(0, rgbaOf(M.deep, 0.5)); g.addColorStop(1, rgbaOf(M.deep, 0)); c.fillStyle = g; c.fillRect(900, 1500, 90, 430); c.restore(); };
   // [painter, x0, y0, x1, y1]
   const ROOMS = W3.ROOMS = [['hall', 600, 1260, 960, 1930], ['hall', 960, 1494, 2580, 1930], ['beam', 2520, 1374, 3840, 2076], ['shaft', 3810, 1104, 4746, 1930], ['king', 3714, 504, 5256, 1030]];
-  W3.walls = v => { ROOMS.forEach(([k, x0, y0, x1, y1], n) => { if (!near(v, x0, y0, x1, y1)) return; for (let x = x0; x < x1; x += 480) { const b = Math.min(480, x1 - x); if (x + b > v.x && x < v.x + v.w) put('wl' + n + '_' + (x - x0) / 480, x, 0, [0, y0, b + 0.7, y1], c => { c.save(); c.beginPath(); c.rect(0, y0, b + 1, y1 - y0); c.clip(); c.translate(-x, 0); DEF[k](c, x, x + b + 1); c.restore(); }, 1.2); } }); };
+  W3.walls = v => { ROOMS.forEach(([k, x0, y0, x1, y1], n) => { if (!near(v, x0, y0, x1, y1)) return; for (let x = x0; x < x1; x += 480) { const b = Math.min(480, x1 - x); if (x + b > v.x && x < v.x + v.w) put('wl' + n + '_' + (x - x0) / 480, x, 0, [-1, y0, b + 1, y1], c => { c.save(); c.beginPath(); c.rect(-1, y0, b + 2, y1 - y0); c.clip(); c.translate(-x, 0); DEF[k](c, x - 1, x + b + 1); c.restore(); }, 1.2); } }); };
 
   /* ---------- the ground of the dig ---------- */
   const sandTop = W3.sandTop = x => 1380 - 1 + Math.sin(x * 0.024) * 1.8 + Math.sin(x * 0.06 + 1) * 1.1;
-  W3.sand = v => { if (near(v, -300, 1340, 540, 2230)) put('sand', 0, 0, [-240, 1340, 520, 2232], c => { c.save(); c.beginPath(); c.rect(-240, 1330, 756, 910); c.clip(); c.save(); c.translate(-240, 0); N.dune(c, 780, 2240, X => sandTop(X - 240), { col: '#d8ab6e', seed: 4, ripple: 0.9, faces: false, shade: '#7a5564' }); c.restore(); const L = []; for (let i = 0; i < 7; i++) { const q = []; for (let X = -240; X < 526; X += 20) q.push(X, 1424 + i * 40 + Math.sin(X * 0.017 + i * 2) * 7); L.push(q); } Quill.lines(c, L, 1.4, 'rgba(110,70,50,0.4)', { wob: 0.8, a: 0, b: 0 }); for (const [x, y, s] of [[70, 1470, 3], [300, 1520, 5], [420, 1450, 8], [190, 1440, 2]]) { N.slab(c, N.poly([x, y, x + 26 + s, y - 12, x + 50, y - 2, x + 44, y + 16, x + 10, y + 18]), '#b08a5a', { seed: s, w: 1.4 }); } N.jar(c, 246, 1478, 34, 6); N.bones(c, 120, 1520, 60, 4); N.tone(c, -240, 760, 1420, 1720, [[0, 'rgba(42,26,23,0)'], [1, 'rgba(42,26,23,0.98)']]); c.fillStyle = '#2a1a17'; c.fillRect(-240, 1719, 760, 520); c.restore(); }, 1.2); };
+  W3.sand = v => { if (near(v, -300, 1340, 540, 2230)) put('sand', 0, 0, [-240, 1340, 520, 2232], c => { c.save(); c.beginPath(); c.rect(-240, 1330, 756, 910); c.clip(); c.save(); c.translate(-240, 0); N.dune(c, 780, 2240, X => sandTop(X - 240), { col: '#d8ab6e', seed: 4, ripple: 0.9, faces: false, shade: '#7a5564' }); c.restore(); const L = []; for (let i = 0; i < 7; i++) { const q = []; for (let X = -240; X < 526; X += 20) q.push(X, 1424 + i * 40 + Math.sin(X * 0.017 + i * 2) * 7); L.push(q); } Quill.lines(c, L, 1.4, 'rgba(110,70,50,0.4)', { wob: 0.8, a: 0, b: 0 }); for (const [x, y, s] of [[70, 1470, 3], [300, 1520, 5], [420, 1450, 8], [190, 1440, 2]]) { N.slab(c, N.poly([x, y, x + 26 + s, y - 12, x + 50, y - 2, x + 44, y + 16, x + 10, y + 18]), '#b08a5a', { seed: s, w: 1.4 }); } N.jar(c, 246, 1478, 34, 6); N.bones(c, 120, 1520, 60, 4); N.tone(c, -240, 760, 1420, 1720, [[0, 'rgba(42,26,23,0)'], [1, 'rgba(42,26,23,0.98)']]); c.fillStyle = '#2a1a17'; c.fillRect(-240, 1719, 760, 520); N.drift(c, 486, 1384, 70, 9, 4, { col: '#dcb980' }); Quill.line(c, [509.4, 1378, 509.4, 1720], 2.2, N.ink('#8a6240'), { a: 0, b: 0, wob: 0.8 }); c.restore(); }, 1.2); };
 
   /* ---------- outside ---------- */
   const K = (col, k, fn) => clean((c, w, h) => { const R = Brush.rng(Math.round(w + k * 100)); N.at(col, k, () => fn(c, w, h, R)); }), wrap = (w, x, r, fn) => { for (const d of [-w, 0, w]) if (x + d + r > -4 && x + d - r < w + 4) fn(x + d); };
