@@ -78,6 +78,15 @@ const ZFG = (() => {
   }
 
   /* ---------- players: work ---------- */
+  // walled in: no way out of the few cells round a hero without taking a block away (cheap: at most 14 cells are looked at)
+  function shutIn(p) {
+    const c0 = Math.floor((p.x + p.w / 2) / T), r0 = Math.floor((p.y + p.h - 1) / T), seen = [r0 * CO + c0];
+    for (let i = 0; i < seen.length; i++) {
+      const x = seen[i] % CO, y = (seen[i] / CO) | 0; if (y < ZF.ceilRow + 1 || x < 1 || x >= CO - 1) return false;
+      for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.includes(n) && !cellAt(n % CO, (n / CO) | 0)) { if (seen.length >= 14) return false; seen.push(n); }
+    }
+    return true;
+  }
   // what a hold of the action would do right now: { op: 'place'|'dig'|'take'|'fix'|'buy'|'chop'|null, x, y, ... }
   // (op null may carry `why`, said when the hold comes due; lock: the kind of job a running hold started with)
   const cracked = c => playerBlock(c) && c.hp < c.max - 0.01;
@@ -103,6 +112,8 @@ const ZFG = (() => {
     if (!p.grounded) { for (const y of [feet + 1, feet + 2]) if (y < RO && !cellAt(col, y) && held(col, y)) return { op: 'place', x: col, y, under: true }; return { op: null }; }
     if (fx < 0 || fx >= CO || isLane(fx)) return { op: null, why: 'The zombies’ side!' };
     if (p.input.down) {
+      // walled in: out through the block in front, or the one overhead
+      if (shutIn(p)) for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y }; if (natural(c)) return { op: 'dig', x, y }; }
       // the column below-front, 3 deep: dig natural ground out (a dig hold goes on down), take back one of your
       // blocks, or fill a hole from the bottom up
       if (lock === 'dig') for (let y = feet + 1; y <= feet + 3 && y < RO; y++) { const c = cellAt(fx, y); if (!c) continue; if (natural(c)) return { op: 'dig', x: fx, y }; break; }
@@ -653,10 +664,10 @@ const ZFG = (() => {
     quietClear() { return true; },
     resultTitle() { const n = G.mst.stats ? G.mst.stats.waves : 0; return 'You held ' + n + ' wave' + (n === 1 ? '' : 's') + '!'; },
     // for the computer brain and tests
-    target, cellAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
+    target, shutIn, cellAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
-  return { news, heartHit, hurtPlayer, blastNeed, target, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
+  return { news, heartHit, hurtPlayer, blastNeed, target, shutIn, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
 })();
 
 /* ---------- World 25 and its level ----------

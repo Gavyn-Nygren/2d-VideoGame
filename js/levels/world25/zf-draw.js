@@ -160,6 +160,7 @@ const ZFD = (() => {
     if (st.phase === 'over' || st.idle) return;
     for (const p of G.players) {
       if (!p.alive || cpuOn(p.id)) continue; const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
+      if (p.grounded && !(h && h.op) && ZFG.shutIn(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { HUD.prompt(k, 'act', 'tap to shoot'); continue; }
       if (st.carry[k]) { if (!d.setT) HUD.prompt(k, 'act', 'hold to set it up'); continue; }
       if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; } }

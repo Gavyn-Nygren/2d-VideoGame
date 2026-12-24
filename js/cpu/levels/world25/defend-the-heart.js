@@ -222,6 +222,7 @@
     for (const c of g.cells) {
       const d = dist[c.i];
       if (d === Infinity || (!S.back[c.i] && !opts.anywhere)) continue;
+      if (S.bad && G.time < S.bad.until && c.tx === S.bad.tx && c.ty === S.bad.ty) continue;
       out.push({ c, d });
     }
     return out;
@@ -453,7 +454,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = -99; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -467,11 +468,15 @@
       if (!S.hello) { S.hello = true; say(S, p, "I'll build the wall on this side!", 2.4); }
       const g = mapInfo(S, p);
       const from = p.grounded ? navFrom(g, p) : null;
+      watch(S, p, dt);
       // a jump that puts a block under us, or a climb, is under way: finish it
       if (S.air) return airStep(S, st, p, out);
       if (S.climb) { climbStep(S, p, out); return out; }
       S.planT -= dt; S.jobT += dt;
       if (S.rel > 0) { S.rel--; return out; } // let go of everything for a step (so the next hold starts fresh)
+      // walled in on every side: out it goes
+      if (p.grounded && M().shutIn(p)) { S.job = null; say(S, p, "I'm walled in!", 1.8, 30); out.down = true; const tg = M().target(p); out.act = p.input.down && (tg.op === 'take' || tg.op === 'dig') && !(st.hold[p.id] && st.hold[p.id].done); return out; }
+      if (S.rest > 0) { S.rest -= dt; return idle(S, st, p, out); }
       const hold = st.hold[p.id];
       const busy = S.job && S.job.holding && hold;
       if ((S.planT <= 0 && !busy) || !S.job) {
@@ -499,11 +504,23 @@
         return out;
       }
       if (!j) return idle(S, st, p, out);
+      // it gets no further (somebody stands in the way), or turns to and fro on one spot: something else, somewhere else
+      if ((S.stT > 1.4 && S.jobT > 1.4 && !j.holding && j.kind !== 'ready' && j.kind !== 'guard') || S.turns.length > 5) { giveUp(S, j); return out; }
       if (S.jobT > 9 && !j.holding) { S.block[j.key] = G.time + 12; S.job = null; return out; }
       return doJob(S, st, p, o, info, g, j, out);
     },
   });
 
+  // how long it has been on one spot, and how often it has turned round there in the last two seconds
+  function watch(S, p, dt) {
+    if (Math.abs(p.x - S.stX) > 3 || Math.abs(p.y - S.stY) > 3) { S.stX = p.x; S.stY = p.y; S.stT = 0; } else S.stT += dt;
+    const d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0); if (d && d !== S.dir) { if (S.dir) S.turns.push([G.time, p.x]); S.dir = d; }
+    S.turns = S.turns.filter(q => G.time - q[0] < 2 && Math.abs(q[1] - p.x) < 30);
+  }
+  function giveUp(S, j) {
+    S.block[j.key] = G.time + 8; S.bad = { tx: j.tx, ty: j.ty, until: G.time + 5 }; S.job = null; S.planT = 0; S.nav = null; S.turns = []; S.stT = 0;
+    S.rests = G.time - (S.restAt || -99) < 12 ? Math.min(4, S.rests * 1.6) : 0.4; S.restAt = G.time; S.rest = S.rests;
+  }
   // shut out (or fallen into a hole) with no way back: build a pillar where it stands until there is one
   function homeJob(S, st, p, g, from) {
     const list = stands(S, p, g, from, { anywhere: true }); let best = null;
@@ -579,9 +596,9 @@
     return { kind: 'guard', tx: RX(S, PLAN.guard[0]), ty: PLAN.guard[1], f: -S.m, key: 'guard' };
   }
 
-  // the first move of the shortest way from cell i to the one at `key`
-  function firstStep(g, i, key) {
-    const goal = g.at.get(key); if (!goal || goal.i === i) return null;
+  // the first move of the shortest way from cell i to `goal`
+  function firstStep(g, i, goal) {
+    if (!goal || goal.i === i) return null;
     if (g.firstK !== i + ':' + goal.i) { const w = navPath(g, i, goal.i); g.firstK = i + ':' + goal.i; g.firstE = w && w.path[0] ? g.cells[i].edges.find(e => e.to === w.path[0].to && e.kind === w.path[0].kind) || null : null; }
     return g.firstE;
   }
@@ -604,16 +621,16 @@
     const x = j.x || j.tx * TT + TT / 2, feet = (j.ty + 1) * TT;
     const here = p.grounded && Math.floor(cpuCx(p) / TT) === j.tx && feetRow(p) === j.ty;
     const off = (cpuCx(p) - x) * (j.f || 1);
-    if (here && (j.kind === 'work' ? off <= 4 && off > -12 : Math.abs(off) <= tol)) { // (at work: anywhere in the cell from which the hold reaches the one in front)
+    if (here && (j.kind === 'work' ? off <= 4 && off > -12 || (S.stT > 0.4 && Math.abs(off) < 13) : Math.abs(off) <= tol)) { // (at work: anywhere in the cell from which the hold reaches the one in front)
       if (Math.abs(p.vx) > 30) { if (Math.abs(p.vx) > 120) { out.left = p.vx > 0; out.right = p.vx < 0; } return false; } // (slowly: just let go, a press the other way would turn it round)
       if (j.f && p.face !== j.f) { out.left = j.f < 0; out.right = j.f > 0; return false; }
       return true;
     }
-    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, j.ty * ZF.cols + j.tx); if (e && e.kind === 'climb') { const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, fx: a.tx, fy: a.ty, t: 0, t1: 0 }; } }
+    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, navGoal(g, x, feet)); if (e && e.kind === 'climb') { const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, fx: a.tx, fy: a.ty, t: 0, t1: 0 }; } }
     if (S.climb) { climbStep(S, p, out); return false; }
     const nv = cpuNav(S, p, x, feet, Object.assign({ tol }, navArea(p)));
     Object.assign(out, nv);
-    out.down = false;
+    out.down = false; if (!p.grounded && G.mst.climb[p.id] > 0.3) out.jump = false; // (not up a wall it only brushed against)
     // two computers walking into each other: Bo waits while Pip hops over (else both hop at once, for ever)
     const o = other(p), dir = out.right ? 1 : out.left ? -1 : 0;
     if (p.id === 1 && cpuOn(o.id) && o.alive && dir && p.grounded && Math.abs(cpuFeet(o) - cpuFeet(p)) < 40) {
