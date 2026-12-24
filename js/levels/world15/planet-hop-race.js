@@ -155,14 +155,17 @@ function phopProg(c, x, y) { let best = 1e18, out = 0; for (let k = 0; k < c.n; 
 /* ---------- the race ---------- */
 MODES.planethop = {
   rand: () => Math.random(),
+  // The loading screen opens the level twice: once to have its pictures painted, and once to play it. Both times it has to be the same
+  // course (first), or the worlds painted for the first one are thrown away and the match begins on bare ones
+  first: null,
   setup(st) {
-    const mix = [2, 3, 4, 5]; for (let i = 3; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
+    const F = st.first = Loading.on && this.first && this.first.at === Loading.t0 ? this.first : null, mix = F ? F.mix : [2, 3, 4, 5]; if (!F) for (let i = 3; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
     Object.assign(st, { order: [1, ...mix], stat: { hops: [0, 0], jets: [0, 0], stars: [0, 0], taxi: [0, 0], rides: [0, 0], slings: [0, 0], perfect: [0, 0], bonks: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, told: [{}, {}] }); G.level.def.scenes = [...st.order, 6].map(k => PHOPart.SYS[k].scene); // (the systems of this match in turn: the next one's sky is fetched while this one is raced)
   },
   runner(c, i, n) { const q = c.byCi[0], r = { id: i, mode: 'ground', pi: q.i, a: -Math.PI / 2 + (i === n % 2 ? -0.17 : 0.17), s: 0, x: 0, y: 0, vx: 0, vy: 0, from: q.i, well: -1, face: 1, jets: 1, jetMax: 1, jetT: 0, jetA: 0, air: 0, drift: 0, buf: 0, dizzy: 0, bumpT: 0, hot: 0, last: q.i, reach: 0, prog: 0, farT: 0, tow: null, hole: null, sling: null, fin: null, up: -Math.PI / 2, sq: 0, gold: 0, riding: 0, critT: 0, roll: 0 }; this.stand(c, r); return r; },
   stand(c, r) { const q = c.pl[r.pi], d = q.r + PHOP.R; r.x = q.cx + Math.cos(r.a) * d; r.y = q.cy + Math.sin(r.a) * d; },
   resetRound(n, info) {
-    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const c = st.c = st.next && st.next.k === k ? st.next.c || phopAll(st.next.by) : phopBuild(k, () => this.rand()); st.next = null;
+    const st = G.mst, m = G.match, k = info.suddenDeath ? 6 : (this.testCourse || st.order[Math.min(5, n) - 1]); st.k = k; st.sd = info.suddenDeath; const F = st.first, c = st.c = F && F.k === k ? F.c : st.next && st.next.k === k ? st.next.c || phopAll(st.next.by) : phopBuild(k, () => this.rand()); st.next = st.first = null; this.first = Loading.on ? { at: Loading.t0, mix: st.order.slice(1), k, c } : null;
     st.R = [0, 1].map(i => this.runner(c, i, n)); for (const r of st.R) { r.gold = Math.max(0, m.wins[1 - r.id] - m.wins[r.id]); if (r.gold) r.jets = r.jetMax = 2; }
     Object.assign(st, { t: 0, t0: 0, pre: 0, over: false, cele: 0, wait: null, mets: [], metT: 1.6, look: null, lead: 0, art: null }); G.slow = 1; PHOPart.enter(st); this.camera(st, 0, true); this.put(st); Cam.reset();
   },

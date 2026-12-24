@@ -36,11 +36,17 @@ const MOONland = {
   layer(st, k) {
     const V = Cam.view(), S = this.S, a = Math.floor(V.x / S), b = Math.floor((V.x + V.w) / S), c = Math.floor(V.y / S), d = Math.floor((V.y + V.h) / S), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = true;
     for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const q = this.cell(st, k, i, j); if (q) ctx.drawImage(q.cv, q.x - 1, q.y - 1, q.cv.width / q.res, q.cv.height / q.res); else if (k === 'rock' && !Quill.scouting && !this.cells.has(k + i + '|' + j)) this.plain(st, i * S, j * S, S); } ctx.imageSmoothingEnabled = sm;
-    SPACE.tidy('L|mbl|', (a + b) >> 1); const v = st.b.vy > 60 ? d + 1 : c - 1; for (let i = b + 1; i < b + 4; i++) for (let j = c; j <= d; j++) this.cell(st, k, i, j, true); for (let i = a; i < b + 2; i++) this.cell(st, k, i, v, true);
-    if (st.b.vx > -200) for (let i = b + 1, n = b + SPACE.reach(S, Pictures.scale(1.2), k === 'rock' ? 3 : 6); i <= n; i++) { const r = Math.floor(st.C.wy(i * S + S / 2) / S); for (const j of [r, r + 1, r - 1]) this.cell(st, k, i, j, true); }   // (along the road)
+    SPACE.tidy('L|mbl|', (a + b) >> 1); const v = st.b.vy > 60 ? d + 1 : c - 1; for (let i = b + 1; i < b + 4; i++) for (let j = c; j <= d; j++) this.cell(st, k, i, j, true); for (const j of Loading.on ? [c - 1, d + 1] : [v]) for (let i = a; i < b + 2; i++) this.cell(st, k, i, j, true);
+    if (st.b.vx > -200) for (let i = b + 1, n = b + SPACE.reach(S, Pictures.scale(1.2), k === 'rock' ? 3 : 6); i <= n; i++) for (const j of this.rows(st.C, i)) this.cell(st, k, i, j, true);   // (along the road)
   },
-  // the painters are behind: the bare rock until they have caught up
-  plain(st, x, y, S) { const Z = this.pal(x + S / 2, y + S / 2, st.C), L = st.land.path(); ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); ctx.fillStyle = Z.col; ctx.fill(L); ctx.strokeStyle = this.ink; ctx.lineWidth = 5; ctx.stroke(L); ctx.restore(); },
+  // the pieces of a column that come into the picture while the buggy goes by: the road first, and at the foot of a slope or a cliff the
+  // rock far below its top as well
+  rows(C, i) {
+    const M = C._rows || (C._rows = new Map()); let q = M.get(i); if (q) return q; const S = this.S, wy = C.wy, X = i * S, r = Math.floor(wy(X + S / 2) / S); let y0 = 1e9, y1 = -1e9;
+    for (let x = X; x <= X + S; x += S / 4) y0 = Math.min(y0, wy(x) - 110); for (let x = X - 330; x <= X + S + 480; x += 90) y1 = Math.max(y1, wy(x) + 250); q = [r]; for (let j = r + 1; j <= Math.floor(y1 / S); j++) q.push(j); for (let j = r - 1; j >= Math.min(r - 1, Math.floor(y0 / S)); j--) q.push(j); M.set(i, q); return q;
+  },
+  // the painters are behind: the bare rock, dark further in, until they have caught up
+  plain(st, x, y, S) { const Z = this.pal(x + S / 2, y + S / 2, st.C), L = st.land.path(); ctx.save(); ctx.beginPath(); ctx.rect(x, y, S, S); ctx.clip(); const top = st.C.wy(x + S / 2), dk = hexOf(qMix(Z.col, Z.deep, 0.74)), g = ctx.createLinearGradient(0, top, 0, top + 190); g.addColorStop(0, hexOf(qMix(Z.col, Z.deep, 0.2))); g.addColorStop(1, dk); ctx.fillStyle = y + S < top - 40 ? dk : g; ctx.fill(L); ctx.strokeStyle = this.ink; ctx.lineWidth = 3.4; ctx.stroke(L); ctx.restore(); },
   // is there anything to paint? Its edge within reach (things grow on it), or solid rock
   has(st, x, y, S) { const L = st.land, m = 110; for (let X = Math.floor((x - m) / 180); X <= Math.floor((x + S + m) / 180); X++) for (let Y = Math.floor((y - m) / 180); Y <= Math.floor((y + S + m) / 180); Y++) if (L.bins.has(X + ',' + Y)) return true; const c = this._pt || (this._pt = document.createElement('canvas').getContext('2d')); return c.isPointInPath(L.path(), x + S / 2, y + S / 2); },
   // the edge near a cell, in chunks that are the same for every cell: [points, segments]
