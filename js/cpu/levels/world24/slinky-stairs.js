@@ -16,6 +16,8 @@
       if (st.phase !== 'go') return out;
       if (st.goal === 'charge') { out.act = true; if (human && e.ch > 0.8 && n.ch < 0.3) cpuSay(p, 'Hold on too!', 2); return out; }
       if (e.st === 'air') {
+        // over to the first hook: be there when it is at hand height
+        const hk = st.goal === 'hooks' && !e.fell && st.hooks.find(h => h !== n.hk && h.x > n.x && h.x < n.x + 170 && h.x > e.x - 30); if (hk) { go(hk.x - e.x - e.vx * F.level(e, hk.y + 38), 10); return out; }
         const c = F.fly(st, e, 0), R = F.fly(st, e, 1), L = F.fly(st, e, -1); let tx = null; if (R && L) { const lit = st.plats.find(q => q.lit === 1 && q.x0 + 27 > L.x - 6 && q.x0 + 27 < R.x + 6 && q.x0 > n.x - 10); if (lit) tx = lit.x0 + 27; }
         if (e.up && tx === null) { const s = st.stars.find(q => !q.got && q.x > e.x + 10 && q.x - e.x < 260 && Math.abs(q.y - e.y) < 260); if (s) tx = c ? c.x + clamp(s.x - e.x - e.vx * 0.25, -80, 80) : null; }
         if (tx === null) { if (!c) { out[R ? 'right' : L ? 'left' : 'right'] = true; return out; } const q = c.p, m = Math.min(24, (q.x1 - q.x0) / 3); if (q.kind === 'pot' || q.kind === 'drawer' || q.kind === 'toaster' || q.kind === 'tramp') tx = (q.x0 + q.x1) / 2; else if (c.x > q.x1 - 8 && !F.step(st, q.x1 + 20, q.y - 60, q.y + 160)) tx = q.x1 - 18; else if (c.x < q.x0 + 2) tx = q.x0 + m; }
