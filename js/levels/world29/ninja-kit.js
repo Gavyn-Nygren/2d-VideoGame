@@ -476,7 +476,7 @@ const NINJA = (() => {
   };
   // (Nov 2026 "richer props" pass) a repeating picture painted once at the screen's pixel scale and laid as a pattern;
   // key names the look, tw x th its size in game px. Laid on the world grid (inside the camera transform it scrolls).
-  const pats = {};
+  const pats = wipeable({});
   K.pat = (key, tw, th, rep, paint) => {
     const sc = Math.max(1, Math.min(3, canvas.width / W)), k = key + '|' + sc;
     if (pats[k] !== undefined) return pats[k];
@@ -761,7 +761,7 @@ const NINJA = (() => {
   };
   // inside the dojo: full screen, call with no transform
   // the hall never changes, so it is drawn once and copied each frame; only the hanging scrolls sway live
-  let _dojo = { key: '' };
+  let _dojo = { key: '' }; LOST.push(() => { _dojo = { key: '' }; });
   K.dojo = (t, o = {}) => {
     const fy = o.floor === undefined ? 440 : o.floor;
     const key = [fy, !!o.noMoon, canvas.width, canvas.height, typeof artPlain === 'function' && artPlain()].join('|');

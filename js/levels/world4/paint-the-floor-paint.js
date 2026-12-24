@@ -16,6 +16,7 @@ const ptfTmp = document.createElement('canvas'); ptfTmp.width = ptfTmp.height = 
 
 /* ---------- the shapes ---------- */
 const PTF_SHAPES = new Map();
+LOST.push(() => PTF_SHAPES.clear());
 // one splat shape: flat (the colour) and wet (rim, light edge, highlights), PTF_R px in radius
 function ptfShape(kind, v, k) {
   const key = kind + v + k; let s = PTF_SHAPES.get(key); if (s) return s;
@@ -50,12 +51,13 @@ function ptfPicture(w, h, paint, ox = 0, oy = 0) {
 // the round's place, all white again
 function ptfOpen(st) {
   const fi = st.floorI, w = st.cols * T, h = st.rows * T, P = st.floor.paint;
+  if (st.inkN !== lostN) { st.arts = {}; st.nightOf = -1; }
   const A = st.arts[fi] || (st.arts[fi] = { wall: ptfPicture(w, h, c => P.wall(c, w, h, st)), solid: ptfPicture(w, h, c => P.solid(c, w, h, st)) });
   for (const S of [A.wall, A.solid]) {
     S.c.setTransform(1, 0, 0, 1, 0, 0); S.c.clearRect(0, 0, S.pic.width, S.pic.height); S.c.drawImage(S.art, 0, 0);
     if (st.floor.dark) { if (!S.glow) { S.glow = document.createElement('canvas'); S.glow.width = S.pic.width; S.glow.height = S.pic.height; S.g = S.glow.getContext('2d'); } S.g.clearRect(0, 0, S.glow.width, S.glow.height); }
   }
-  st.S = [A.wall, A.solid]; st.drips = []; st.marks = [];
+  st.S = [A.wall, A.solid]; st.drips = []; st.marks = []; st.log = []; st.inkN = lostN;
 }
 const ptfAt = (S, x, y) => { const X = Math.floor(x / 4), Y = Math.floor(y / 4); if (X < 0 || Y < 0 || X >= S.mw || Y >= S.mh) return 0; const i = (Y * S.mw + X) * 4; return S.mask[i + 3] < 128 ? 0 : (S.mask[i] + S.mask[i + 1] + S.mask[i + 2]) / 765; };
 function ptfMark(st, s, x, y, r, k, kind = 'splat', a) { if (G.manual || !st.S) return; if (st.marks.length < 260) st.marks.push({ s, x, y, r, k, kind, a: a == null ? (kind === 'smear' ? (Math.random() - 0.5) * 0.3 : Math.random() * 6.28) : a, v: Math.floor(Math.random() * 9) }); }
@@ -70,7 +72,8 @@ function ptfStamp(st, S, m) {
   S.c.drawImage(ptfTmp, 0, 0, d, d, X, Y, d, d);
 }
 function ptfWork(st, dt) { // once a drawn frame: new marks, running drips
-  for (let n = 0; st.marks.length && n < 26; n++) { const m = st.marks.shift(), S = st.S[m.s]; if (m.kind === 'wash') { ptfWipe(S, m); continue; } ptfStamp(st, S, m); if (m.kind !== 'smear' && m.r > 12) for (let i = 0, q = m.r > 40 ? 4 : m.r > 20 ? 2 : 1; i < q; i++) if (Math.random() < 0.8) { const x = m.x + (Math.random() - 0.5) * m.r * 1.3; ptfDrip(st, m.s, x, m.y + m.r * (0.2 + Math.random() * 0.3), m.r * (0.7 + Math.random() * 1.6), 2.4 + Math.random() * Math.min(4.5, m.r * 0.09), m.k); } }
+  if (st.log && st.inkN !== lostN) { const all = st.log.concat(st.marks); ptfOpen(st); st.marks = all; } // (js/core.js: the pictures were wiped, so the round's paint goes on again)
+  for (let n = st.marks.length > 300 ? -100 : 0; st.marks.length && n < 26; n++) { const m = st.marks.shift(), S = st.S[m.s]; if (st.log) st.log.push(m); if (m.kind === 'wash') { ptfWipe(S, m); continue; } ptfStamp(st, S, m); if (m.kind !== 'smear' && m.r > 12) for (let i = 0, q = m.r > 40 ? 4 : m.r > 20 ? 2 : 1; i < q; i++) if (Math.random() < 0.8) { const x = m.x + (Math.random() - 0.5) * m.r * 1.3; ptfDrip(st, m.s, x, m.y + m.r * (0.2 + Math.random() * 0.3), m.r * (0.7 + Math.random() * 1.6), 2.4 + Math.random() * Math.min(4.5, m.r * 0.09), m.k); } }
   for (let i = st.drips.length - 1; i >= 0; i--) {
     const q = st.drips[i], S = st.S[q.s], left = q.y1 - q.y, ny = q.y + Math.min(left, q.v * dt * clamp(left / 26, 0.16, 1)), lum = ptfAt(S, q.x, ny + q.w * 0.5);
     if (!lum || left < 0.4) { st.drips.splice(i, 1); continue; }

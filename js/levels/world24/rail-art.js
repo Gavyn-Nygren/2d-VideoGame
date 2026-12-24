@@ -142,3 +142,4 @@ const RAILart = {
   },
 };
 KEPT.push(RAILart.cache);
+LOST.push(() => { RAILart._map = null; });

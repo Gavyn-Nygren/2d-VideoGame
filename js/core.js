@@ -42,5 +42,16 @@ const fmtTime = s => { const t = Math.round(s * 10) / 10, m = Math.floor(t / 60)
 // every one of them and the browser would run out of memory. A new kit with a store of its own adds it: KEPT.push(map).
 const KEPT = [];
 let _keptFor = -1;
-function forgetPictures(level) { if (level === _keptFor) return; _keptFor = level; for (const k of KEPT) if (typeof k === 'function') k(); else k.clear(); }
+const emptyPictures = () => { for (const k of KEPT) if (typeof k === 'function') k(); else k.clear(); };
+function forgetPictures(level) { if (level === _keptFor) return; _keptFor = level; emptyPictures(); }
+// When the graphics chip restarts (the PC wakes up, a new driver, a crash in another program), the browser hands every
+// canvas back empty, also the ones kits painted once and keep. Then all of KEPT is emptied in the middle of whatever is
+// on, and everything paints itself again. So a store that is not in KEPT stays blank until the page is reloaded:
+// `node tools/lumen/lost.js` finds those. LOST holds what else has to start over (js/lumen.js, the menus).
+// (A 3D level builds its whole scene again: js/3d/kit.js.)
+const LOST = [];
+// a store ({}, [] or a Map) of pictures that stays across levels, emptied only after a restart: const pics = wipeable({});
+const wipeable = store => { LOST.push(() => { if (store.clear) store.clear(); else for (const k in store) delete store[k]; if (Array.isArray(store)) store.length = 0; }); return store; };
+let lostN = 0; // how many restarts so far: part of the key of a picture kept in a level's own state
+function repaintPictures() { lostN++; emptyPictures(); for (const f of LOST) f(); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

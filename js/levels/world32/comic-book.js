@@ -28,6 +28,8 @@
     const c = B.shots[k] || (B.shots[k] = document.createElement('canvas')); c.width = 800; c.height = 450;
     c.getContext('2d').drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, 800, 450);
   }
+  // (the photos of the panels are gone too: the one we are in is taken again, the others stay unprinted)
+  LOST.push(() => { if (B) { B.shots = []; if (B.want < 0) B.want = B.k; } });
   K.book = {
     open() {
       B = { lv: G.levelIndex, n: rooms().length, shots: [], k: 0, from: -1, t: 0, dur: OPEN, want: 0, hold: 0, end: 0 };

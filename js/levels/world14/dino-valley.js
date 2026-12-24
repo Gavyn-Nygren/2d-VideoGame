@@ -221,3 +221,5 @@ Backdrop.scene('dinonight', {
   live(t, k, at) { if (k === 3 || k === 2) { ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const q = at(i * 127 + k * 40, 380 + (i * 53) % 110 + Math.sin(t * 0.8 + i) * 16), a = Math.max(0, Math.sin(t * 1.5 + i * 2.4)); if (!q.on || !a) continue; ctx.fillStyle = `rgba(200,255,140,${0.22 * a})`; circle(q.x, q.y, 6); ctx.fill(); ctx.fillStyle = `rgba(244,255,190,${0.9 * a})`; circle(q.x, q.y, 1.6); ctx.fill(); } } },
   front: [{ par: 1.5, w: 2.9, blur: 2.4, paint(c, w, h, R, p) { for (let i = 0; i < 5; i++) { const x = (i + R(0.2, 0.8)) / 5 * w; p(x, 130, X => { for (let k = 0; k < 7; k++) Brush.frond(c, X + (k - 3) * 6, h + 16, R(70, 110), -1.57 + (k - 3) * 0.3, '#16363a', i * 7 + k); }); } } }],
 });
+// (a fade that is on its way has lost the picture it fades from: the new scene just stands there)
+LOST.push(() => { if (DINO._fade && DINO._fade.cv) DINO._fade = null; });

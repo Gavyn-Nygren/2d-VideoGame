@@ -6,7 +6,7 @@
 
 if (typeof definePreview === 'function') {
   // a painting from the levels' own art files, kept as a picture
-  const pw24pics = new Map();
+  const pw24pics = wipeable(new Map());
   const pw24pic = (c, key, w, h, ox, oy, x, y, s, paint, rot) => { let cv = pw24pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw24pics.set(key, cv); } if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(cv, -ox * s, -oy * s, w * s, h * s); c.restore(); } else c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
   // ----- BEGIN 24-1 Wind-Up Train Ride preview -----
   // Bo's track layer runs ahead over the rug hills, planks fly out and the rails grow behind it, Pip rides on the roof of

@@ -18,7 +18,7 @@ CK.ink = a => 'rgba(20,20,40,' + a + ')';
 // picture's own space with its origin (ox, oy) from the top-left; the copy puts that origin at (x, y). The key must
 // change whenever what paint() draws would change.
 (function () {
-  const SKIP = new Set(['constructor', 'canvas']), pics = new Map();
+  const SKIP = new Set(['constructor', 'canvas']), pics = wipeable(new Map());
   let scale = 0, painting = false, onDepth = 0;
   // CK.on(c, paint): while paint() runs, every call and setting on the screen's ctx goes to the context c instead (so
   // the CK helpers can paint into a level's own cached picture)

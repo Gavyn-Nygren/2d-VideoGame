@@ -385,6 +385,7 @@
   const zone = x => { const q = [[2000, 2800], [4560, 5250], [9300, 9950]]; for (let i = 2; i >= 0; i--) if (x > q[i][0]) return [i, i + 1, L01((x - q[i][0]) / (q[i][1] - q[i][0]))]; return [0, 1, 0]; };
   const NP = 0.68, nearY = X => V().nearLine(X) - h((X - 430) / NP + 430);
   let glowPic = null; // one soft light, stretched where it is wanted
+  LOST.push(() => { glowPic = null; });
   function shine(x, y, r, k = 0.5) { if (!glowPic) { glowPic = document.createElement('canvas'); glowPic.width = glowPic.height = 96; A().glow(glowPic.getContext('2d'), 48, 48, 48, '#ff9a3c', 1); } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= k; ctx.drawImage(glowPic, x - r, y - r, r * 2, r * 2); ctx.restore(); }
   const put = (key, x, y, box, paint, k) => Lens.pic('sg' + key, x, y, box, paint, k || 1.3);
   function backdrop(st) {
