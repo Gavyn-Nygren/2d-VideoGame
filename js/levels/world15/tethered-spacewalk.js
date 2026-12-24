@@ -188,6 +188,8 @@ MODES.spacewalk = {
   // ---------- the meteors
   shaded(st, h) { if (h.x < 4900 || h.x > 6420) return true; for (const [x, y] of SPWALK.plates) { const dx = h.x - x, dy = h.y - y, al = dx * SPWALK.dir[0] + dy * SPWALK.dir[1], ac = dx * 0.6 + dy * 0.8; if (al > -14 && al < 330 && Math.abs(ac) < 94) return true; } return h.x > 6215; },
   hailStep(st, dt) {
+    // (both behind shields: the tow robot brings them back to here from now on)
+    { const [p, q] = st.H, n = p.g && q.g && Math.min(p.g.shade || 0, q.g.shade || 0); if (n && n < 5 && !st.circ[4].done && !(st.ck[0].shade >= n)) { st.ck = st.grips.filter(g => g.shade === n); for (const g of st.ck) FX.glint(g.x, g.y, '#bfe9d6'); Sfx.play('swHold'); } }
     const H = st.H, in4 = H.some(h => h.x > 4880) && H.every(h => h.x < 6420) && st.phase === 'walk' && !st.circ[4].done; if (!in4) { st.hail = 0; st.met.length = 0; return; } const S = SPWALK.hail, was = st.hail; st.hail += dt / (st.hail < S.warn ? 1 + 0.2 * Math.min(5, st.showers || 0) : 1); // (a crew that has been here for a while gets longer breaks)
     if (was < S.warn && st.hail >= S.warn) { Sfx.play('swSiren'); if (!st.told.hail) { st.told.hail = true; HUD.say('Meteors! Get behind a shield and hold on.', 4); } }
     if (st.hail >= S.per) { st.hail = 0; st.showers = (st.showers || 0) + 1; } const on = st.hail > S.on && st.hail < S.per - 0.3;

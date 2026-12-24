@@ -34,6 +34,13 @@
       if (G2) { const g = G2[1 - p.id]; if (there && Math.abs(g.x - fr.x) > 50) cpuSay(p, 'Onto the other plate!', 2.2); return; }
       const best = d => Math.max(...FL.map(f => { const o = M.sim(st, fr, d, 1.5, f); return o.dead ? -1 : o.gain; })), r = best(1), l = best(-1); if (Math.max(r, l) > 40 && Math.abs(r - l) > 30) cpuSay(p, r > l ? 'Go right, I’ll flip you!' : 'Go left, I’ll flip you!', 2.2);
     },
+    // the core: over to the plate behind the beam, not in front of it, and out of its reach until then. Where to run now (null: no way
+    // that ends well, look a moment ahead as everywhere else)
+    round(st, M, me, goal) {
+      const c = st.C.core; if (st.melt || !(st.core.u > 0.5) || me.x < c.x - 420 || me.x > c.x1 || !me.gr) return null;
+      const ok = (x, secs) => { const d = x - me.x, o = M.sim(st, me, Math.abs(d) < 9 ? 0 : Math.sign(d), Math.abs(d) / GRAV.run + secs, [], -1, { x, v: 0 }); return !o.dead; };
+      if (ok(goal.x, 0.8)) return goal.x; const L = c.x - 332, Q = c.x + 316; if (me.x < L + 6 || me.x > Q - 6) return me.x; const near = me.x - L < Q - me.x ? [L, Q] : [Q, L]; for (const x of near) if (ok(x, 0.3)) return x; return null;
+    },
     noIdleStop: true,
     bubblePos(p) { const st = G.mst, h = st && st.H && st.H[p.id]; return h ? { x: h.x, y: h.y - 24 } : null; },
     reset(S) { S.mine = [0, 0]; S.his = [0, 0]; S.t = 0; S.dir = 0; S.jump = -1; S.wait = 0; S.lag = 0; },
@@ -47,7 +54,7 @@
         const to = (goal, tx) => (goal ? { x: goal.x, v: 0 } : tx !== null ? { x: tx, v: T.v } : null); const tramX = h => (!onTram(h) ? null : T.go ? T.x + (h.id ? 60 : -40) : T.x + (h.id ? 60 : -40));
         // ---- my friend
         S.flip = false; if (me.cool <= 0.02 && !fr.out && !fr.seat) {
-          const goal = G2 ? G2[o.id] : climb(st, fr), fd = solo ? (fr.vx - fr.fx < -70 ? -1 : 1) : st.want[o.id], tx = tramX(fr); let dir = goal ? (Math.abs(goal.x - fr.x) < 14 ? 0 : Math.sign(goal.x - fr.x)) : tx !== null ? (Math.abs(tx - fr.x) < 20 ? 0 : Math.sign(tx - fr.x) * 0.6) : fd; if (solo && goal && Math.abs(fr.vx) < 30) dir = 0;
+          const goal = G2 ? G2[o.id] : climb(st, fr), fd = solo ? (fr.vx - fr.fx < -70 ? -1 : 1) : st.want[o.id], tx = tramX(fr); let dir = goal ? (Math.abs(goal.x - fr.x) < 14 ? 0 : Math.sign(goal.x - fr.x)) : tx !== null ? (Math.abs(tx - fr.x) < 20 ? 0 : Math.sign(tx - fr.x) * 0.6) : fd; if (solo && goal && Math.abs(fr.vx) < 30 && !(S.his[1] > 1.4 && Math.abs(goal.x - fr.x) > 60)) dir = 0;   // (standing: on purpose, or in front of something)
           const L = FL.map(f => [value(M.sim(st, fr, dir, H1(fr), f, -1, dir && to(goal, tx)), goal, tx !== null && (t => tx + T.v * t), f.length, bad) - (goal && f.length ? f[0] * 130 : 0), f]); let now = -1e9, later = -1e9; for (const [v, f] of L) if (f[0] === 0) now = Math.max(now, v); else later = Math.max(later, v);
           // (a door: they go to their side as soon as it is safe)
           if (fr.call > 0 && !S.told) { S.told = true; } if (!(fr.call > 0)) S.told = false; const bias = fr.call > 0 ? 160 : 0; if (now + bias > later + 16 && now > -500) S.flip = true; else if (now > later + 60) S.flip = true;
@@ -58,6 +65,7 @@
           const base = M.sim(st, me, d, H1(me), [], j, d === dirs[0] && to(goal, tx)); let v = value(base, goal, tq, 0, bad); if (!(base.dead && base.dead < trust)) for (const f of MY.slice(1)) { const q = M.sim(st, me, d, H1(me), f, j, d === dirs[0] && to(goal, tx)); v = Math.max(v, value(q, goal, tq, f.length, bad) - (solo ? 40 : 10)); } else v = -900 + base.dead * 300;
           if (j >= 0) v -= 9 + j * 10; if (d === 0 && !goal && tx === null) v -= far ? 0 : 20; if (d < 0 && !goal && tx === null) v -= 40; if (v > bv) { bv = v; best = [d, j, base]; }
         }
+        const way = goal && this.round(st, M, me, goal); if (way !== null && way !== undefined && way !== false) best = [Math.abs(way - me.x) < 12 ? 0 : Math.sign(way - me.x), -1, M.sim(st, me, 0, 0.1)];
         S.dir = best[0]; S.jump = best[1]; S.jt = best[1]; const b0 = best[2]; const there = goal && goal.s === me.g && Math.abs(goal.x - me.x) < 60; S.need = !!(b0.dead || b0.stuck > 0.4 || goal && !there && Math.abs(goal.x - me.x) < 60 || S.mine[1] > 1.6 && !there && !far && tx === null);
         if (solo) this.tell(S, st, p, me, fr, G2, there);
       }
