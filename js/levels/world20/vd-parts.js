@@ -63,7 +63,7 @@ Object.assign(MODES.dragon, {
     if (B.on) {
       B.t += dt; for (const h of st.h) h.safe = [4500, VDW().f(4500)];
       if (B.t > 0.45 && !B.lit) { B.lit = true; Sfx.play('vdFire', 0.9); fxShake(0.2); this.bang(X.bridge[0] + 10, 3880, 0.8); } c.jaw = B.t > 0.4 && B.t < 1.3 ? 1 : B.cut ? c.jaw : 0; if (!st.br) c.glow = B.t < 1.3 ? 1 : 0;
-      if (B.lit && B.front < X.bridge[1]) { const wait = st.br ? 0.3 : 1; B.front += (150 + clamp((a - B.front - 230) * 0.7, 0, 200)) * wait * dt; if (Math.random() < dt * 40) FX.sparks(B.front, 3900, 2, '#ffb04a', -1.57, 1, 220); if (Math.random() < dt * 9) this.bit(st, 'plank', B.front - 8, 3910, { vx: _fxR(-30, 30), vy: -40 }); }
+      if (B.lit && B.front < X.bridge[1]) { const wait = st.br ? 0.3 * clamp((a - B.front - 130) / 60, 0, 1) : 1; /* (it never gets to whoever stands behind the shield) */ B.front += (150 + clamp((a - B.front - 230) * 0.7, 0, 200)) * wait * dt; if (Math.random() < dt * 40) FX.sparks(B.front, 3900, 2, '#ffb04a', -1.57, 1, 220); if (Math.random() < dt * 9) this.bit(st, 'plank', B.front - 8, 3910, { vx: _fxR(-30, 30), vy: -40 }); }
       if (!B.cut && b > 3930 && a > 3760) { B.cut = 1; Object.assign(c, { x: 5250, y: 3560, face: -1 }); this.fly(st, 4640, 3790, false, 7); B.bt = 0; } if (B.cut === 1) { B.bt += dt; if (B.bt > 0.5) { B.cut = 2; this.breathe(st, { aim: 1.1, blow: 0.8 }); } } if (B.cut === 2 && !st.br) { B.cut = 3; c.face = -1; this.fly(st, X.lift - 760, 3100, false, 2.4); }
       for (const h of st.h) if (h.mode === 'walk' && h.plat && h.plat.k === 'bridge' && h.x < B.front + 12 && B.lit) { if (this.bonk(st, h, 'HOT FOOT!', { vx: 420, vy: -400, stun: 0.3, soot: 1, snd: 'vdHot', safe: 1 })) h.x = B.front + 26; }
     }
