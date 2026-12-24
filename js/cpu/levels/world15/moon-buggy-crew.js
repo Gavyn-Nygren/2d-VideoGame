@@ -79,7 +79,7 @@
       else if (st.rocket && st.rocket.ring && b.x > C.at.ramp.x + 200) cpuSay(p, 'Grab the ring!', 1.4); else if (W.fed < MBUG.FULL && (W.m === 'chase' || W.m === 'pier')) { if (k.hold && k.hold.k === 'cheese') cpuSay(p, W.m === 'pier' ? 'Throw it right!' : 'Throw it back!', 1); else if (st.cheese.concat(W.m === 'pier' ? st.stock : []).some(q => q.on && !q.fly && Math.abs(q.x - b.x) < 260)) cpuSay(p, 'Grab the cheese!', 1.2); } return;
     }
     if (H && H.k === 'plug') { if (!(b.vx < -40)) cpuSay(p, 'Got it! Back up!', 1.4); return; } if (H && H.k === 'hook') { if (S.hang > 3) cpuSay(p, 'Swing us!', 1.2); return; } if (H) return;
-    const wall = st.near.solid.find(w => w.k === 'wall' && w.on && w.x > b.x && w.x - b.x < 330); if (wall && S.slow > 0.4) cpuSay(p, 'Boost through it!', 1.4); else if (b.x > C.at.lip.x - 640 && b.x < C.at.lip.x - 60 && b.tank >= 1 && b.burn <= 0) cpuSay(p, 'Boost!', 1); else if (!st.plug.done && near(st.plug.x, 900, -130) && S.slow > 1.5 || near(C.zip.x0, 500, -110) && S.slow > 1.5) cpuSay(p, 'A bit closer!', 1.4);
+    const wall = st.near.solid.find(w => w.k === 'wall' && w.on && w.x > b.x && w.x - b.x < 330); if (wall && S.slow > 0.4) cpuSay(p, 'Boost through it!', 1.4); else if (b.x > C.at.lip.x - 640 && b.x < C.at.lip.x - 60 && b.tank >= 1 && b.burn <= 0 || M.short(st)) cpuSay(p, 'Boost!', 1); else if (!st.plug.done && near(st.plug.x, 900, -130) && S.slow > 1.5 || near(C.zip.x0, 500, -110) && S.slow > 1.5) cpuSay(p, 'A bit closer!', 1.4);
     else if (b.on && S.slow > 5 && !near(st.plug.x, 160, 60) && !near(C.zip.x0, 130, 40) && !near(C.gey.x, 200, 200) && !(st.ride && b.x > C.sea.x0 - 600 && b.x < C.sea.x1) && W.m !== 'pier') cpuSay(p, 'Drive on, I’m ready!', 1.6);
   }
 

@@ -8,6 +8,8 @@
 //   good     quick and sensible                    slow      sees everything late, often looks away
 //   waits    does nothing until it is asked to     wanders   goes the wrong way now and then
 //   rush     never waits for its friend            mash      presses things for no reason
+//   naps     plays well, but puts the keys down for half a minute now and then (after 30 s the computer stops as well)
+//   chaos    three wrong presses a second, and a wrong key held for some secs (these two only when they are asked for)
 //   --trace   a line every so many secs, --show="st.b.a" adds the value of any expression to it (G, P, st)
 //   --stuck   secs without getting on after which a run is given up and its last moments are printed (100)
 //   --who     which hero the person is (0 Pip, 1 Bo)      --from    a line of code run first (G, P, st), to start further on
@@ -35,11 +37,15 @@ function people() {
     wanders: { lag: 0.28, away: [16, 1.5], lost: [6, 1.6], mash: 0.05, patience: [0.5, 2.5], help: 0.5, miss: 0.2 },
     rush: { lag: 0.2, away: [99, 0], lost: [99, 0], mash: 0, patience: [0, 0.2], help: 0.15, miss: 0.15, rush: true },
     mash: { lag: 0.25, away: [25, 1], lost: [15, 0.8], mash: 0.9, patience: [0.2, 1.5], help: 0.4, miss: 0.25 },
+    naps: { lag: 0.2, away: [18, 34], lost: [99, 0], mash: 0, patience: [0.3, 1], help: 0.8, miss: 0.08 },
+    chaos: { lag: 0.2, away: [40, 3], lost: [13, 4], mash: 3, patience: [0.1, 1], help: 0.4, miss: 0.3 },
   };
   class Person {
     constructor(id, style, code) { this.id = id; this.s = KIND[style]; this.code = code; this.q = []; this.t = 0; this.away = 0; this.nextAway = rnd(2, this.s.away[0] * 1.6); this.lost = 0; this.nextLost = rnd(2, this.s.lost[0] * 1.6); this.m = {}; this.last = {}; this.think = 0; this.out = {}; this.mash = 0; }
     pat() { return rnd(...this.s.patience); }
     keys(st, said, dt) {
+      // (nobody has the same hands: a run with another seed starts at another moment and reacts a little faster or slower)
+      if (!this.own) { this.own = true; this.s = { ...this.s, lag: this.s.lag * rnd(0.7, 1.4) }; this.wait = rnd(0, 1.6); } if ((this.wait -= dt) > 0) return {};
       this.t += dt; const s = this.s; if ((this.nextAway -= dt) <= 0) { this.away = rnd(0.5, 1.4) * s.away[1]; this.nextAway = rnd(0.5, 1.5) * s.away[0]; } if ((this.nextLost -= dt) <= 0) { this.lost = rnd(0.5, 1.4) * s.lost[1]; this.lostK = ['left', 'left', 'right', 'up', 'down'][Math.floor(R() * 5)]; this.nextLost = rnd(0.5, 1.5) * s.lost[0]; }
       // eyes and head: thinks 12 times a second, the hands follow `lag` later
       if ((this.think -= dt) <= 0) { this.think = 0.08; this.out = this[this.code](st, said) || {}; } let o = { ...this.out };
@@ -101,7 +107,7 @@ function people() {
       if (Math.abs(b.x - C.gey.x) < 240 && b.y > C.gey.top + 60) { const d = C.gey.x - b.x; if (Math.abs(d) > 24) o[d - b.vx * 0.4 > 0 ? 'right' : 'left'] = true; return o; }
       // over the caps: steers for the next one
       const caps = st.mush.concat([{ x: C.at.mush.x + 1760, y: C.at.mush.y }]); if (!b.on && b.x > C.at.mush.x - 20 && b.x < C.at.mush.x + 1640 && !s.rush) { const t = caps.find(q => q.x > b.x - 70), dy = t.y - 30 - b.y, T = (-b.vy + Math.sqrt(Math.max(0, b.vy * b.vy + 1120 * dy))) / 560, d = t.x - (b.x + b.vx * T); if (Math.abs(d) > 45) o[d > 0 ? 'right' : 'left'] = true; return o; }
-      if (m.oops !== st.oops) { m.oops = st.oops; m.hop = rnd(50, 150); }
+      if (m.oops !== st.oops) { m.oops = st.oops; m.hop = rnd(50, 150); } if (said === 'Boost!' && b.tank >= 1 && b.burn <= 0 && R() > s.miss) o.act = !this.last.act;
       o.right = true; const on = b.x + b.vx * s.lag, y0 = C.wy(on + 30), y1 = C.wy(on + m.hop), edge = y1 - y0 > 90, stone = st.near.rock.find(q => q.x > b.x + 30 && q.x - b.x < 150), wall = st.near.solid.find(w => w.k === 'wall' && w.on && w.x > b.x && w.x - b.x < 240); if ((edge || stone) && b.on && R() > s.miss) o.up = !this.last.up; if (b.vy < 0) o.up = true; if (wall && R() > s.miss) o.act = !this.last.act; if (b.x > C.at.ramp.x + 400 && b.x < C.at.lip.x && R() > s.miss) { o.act = !this.last.act; if (C.at.lip.x - b.x < 90) o.up = !this.last.up; }
       if (Math.abs(b.vx) < 20 && b.on && (m.st = (m.st || 0) + 0.08) > 1.2) { o.up = !this.last.up; if (m.st > 1.8) { o.act = !this.last.act; m.st = m.st > 4 ? -2 : m.st; } if (m.st < 0) { o.right = false; o.left = true; } } else if (Math.abs(b.vx) > 60) m.st = 0; if (Math.cos(b.a) < 0.3 && !b.on) { o.right = false; o.left = true; } return o;
     }
