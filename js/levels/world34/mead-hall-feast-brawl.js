@@ -412,7 +412,7 @@ Object.assign(MODES.meadhall, {
 });
 
 VIKING.defs.meadhall = {
-  name: 'Mead Hall Feast Brawl', recordName: 'Mead Hall Feast Brawl 2', world: 33, drawn: true, kind: 'team', mode: 'meadhall', big: true, ownStep: true, noFalls: true, outfit: 'w34feast',
+  name: 'Mead Hall Feast Brawl', recordName: 'Mead Hall Feast Brawl 2', world: 33, drawn: true, noTiles: true, kind: 'team', mode: 'meadhall', big: true, ownStep: true, noFalls: true, outfit: 'w34feast',
   scenes: ['w34hall', 'w34cold'],
   cam: { zoom: MH.Z, min: 0.7, look: 0, pad: [60, 60], y: 0.5, leash: false },
   act: { label: 'throw', labels: ['throw', 'throw'] },

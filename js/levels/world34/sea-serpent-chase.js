@@ -331,7 +331,7 @@ Object.assign(MODES.serpentchase, {
 });
 
 VIKING.defs.serpentchase = Object.assign({
-  name: 'Sea Serpent Chase', world: 33, drawn: true, kind: 'team', mode: 'serpentchase', recordName: 'Sea Serpent Chase 2', big: true, ownStep: true, noFalls: true, outfit: 'w34sea',
+  name: 'Sea Serpent Chase', world: 33, drawn: true, noTiles: true, kind: 'team', mode: 'serpentchase', recordName: 'Sea Serpent Chase 2', big: true, ownStep: true, noFalls: true, outfit: 'w34sea',
   scenes: ['w34gold', 'w34open', 'w34fog', 'w34storm', 'w34moon'],
   cam: { zoom: 0.84, min: 0.84, look: 170, pad: [60, 60], y: 0.62, leash: false },
   theme: { look: Object.assign({ lightTint: '#fff0d4', vignette: 0.28, shadow: 0.34 }, { day: 1, dayCol: '#fff0d4', sun: [700, 262], sunCol: '#ffd27a' }) },

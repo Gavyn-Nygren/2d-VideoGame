@@ -337,7 +337,7 @@
   });
 
   VIKING.defs.longshiprace = {
-    name: 'Longship Race', recordName: 'Longship Race 2', world: 33, drawn: true, kind: 'versus', mode: 'longshiprace', ownStep: true, noFalls: true, outfit: 'w34race', big: true,
+    name: 'Longship Race', recordName: 'Longship Race 2', world: 33, drawn: true, noTiles: true, kind: 'versus', mode: 'longshiprace', ownStep: true, noFalls: true, outfit: 'w34race', big: true,
     scenes: ['w34gold', 'w34ice', 'w34open', 'w34storm', 'w34moon'],
     cam: { zoom: 1, min: 0.6, look: 0, pad: [60, 60], leash: false, y: 0.5 },
     match: { bestOf: 5, roundTime: LR.cap },
