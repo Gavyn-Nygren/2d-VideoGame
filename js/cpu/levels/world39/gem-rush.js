@@ -23,6 +23,7 @@
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen || st.res) return out;
       const id = p.id, P = st.pl[id], sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, GR = M().GR, C_ = GR.cell;
+      if (S.round !== st.round) { this.reset(S); S.round = st.round; } // (each round has its own clock and its own ground)
       if (P.buried > 0 || P.lift > 0) { S.plan = null; return out; }
       S.seenO = cpuLag(st, 'gemrushO' + id, { x: st.pl[1 - id].x, y: st.pl[1 - id].y }, 0.2);
       const here = M().cellOf(P), key = here.r + ':' + here.c, dugN = st.stat.dug[id];
@@ -42,7 +43,7 @@
       // no way on for a while? Any earth beside it will do: out of the spot first, then think again
       if (S.free > 0) { S.free -= dt; S.plan = null; const k = d => M().cellAt(st, here.r, here.c + d), ok = d => !M().solid(k(d)) || M().diggable(k(d)) && k(d) !== M().kinds.TNT; if (!S.freeK) { const w = [S.freeD, -S.freeD].filter(ok); if (M().diggable(M().cellAt(st, here.r + 1, here.c))) w.push(9); S.tries = (S.tries || 0) + 1; S.freeK = w.length ? w[S.tries % w.length] : 5; } if (S.freeK === 5) return out; // (each time another way)
         if (S.freeK === 9) { out.act = out.down = true; return out; } out[S.freeK > 0 ? 'right' : 'left'] = true; if (M().solid(k(S.freeK))) out.act = true; return out; }
-      if (S.stuck > 2.2) { S.stuck = 0; if (S.plan) S.bad.set(S.plan.goal, st.clock); S.plan = null; S.free = 0.7; S.freeK = 0; S.freeD = here.c > GR.cols / 2 ? -1 : 1; return out; }
+      if (S.stuck > (S.plan ? 2.2 : 1.4)) { S.stuck = 0; if (S.plan) S.bad.set(S.plan.goal, st.clock); S.plan = null; S.free = 0.7; S.freeK = 0; S.freeD = here.c > GR.cols / 2 ? -1 : 1; return out; }
       if (!S.plan || S.planT <= 0 || !S.plan.path.length || S.plan.goal.got) {
         const ex = extras(st, id, easy, hard, S);
         S.plan = M().plan(st, id, {
@@ -72,7 +73,7 @@
         // at the goal: a sabotage dig, or wait on a plate
         const g = pl.goal;
         if (g && g.sab) { if (M().solid(M().cellAt(st, here.r, here.c + g.sab))) { out.act = true; if (g.sab > 0) out.right = true; else out.left = true; } else S.plan = null; }
-        else if (g && g.plate) { center(); S.stuck = 0; S.wait += dt; if (S.wait > 4.5 || (st.vault && st.vault.open)) { S.plan = null; S.wait = 0; S.noPlate = st.clock + 7; } }
+        else if (g && g.plate) { center(); S.stuck = 0; S.wait += dt; if (S.wait > 3.5 || (st.vault && (st.vault.open || inside(st, S)))) { S.plan = null; S.wait = 0; S.noPlate = st.clock + 7; } }
         else if (g && g.look) S.plan = null;
         else { center(); S.at += dt; if (S.at > 0.6) { S.at = 0; S.bad.set(g, st.clock); S.plan = null; } } // (there, but it isn't to be had from here)
         return out;
@@ -112,6 +113,8 @@
       return out;
     },
   });
+  // the other digger is going in by a seam at the side (or has been): no use waiting on a plate for it
+  const inside = (st, S) => st.gems.some(q => q.star && q.got) || !!S.seenO && S.seenO.y > st.vault.r * M().GR.cell + 20;
   // a few spots its lamp hasn't shown it yet, not far off and not above it
   function unseen(st, id, here) {
     const L = [], GR = M().GR; for (let r = here.r; r < Math.min(GR.rows - 1, here.r + 5); r++) for (let c = Math.max(1, here.c - 9); c < Math.min(GR.cols - 1, here.c + 10); c++) if (!st.known[id][r][c]) L.push({ r, c, v: 1, look: true, got: false, x: 0, y: 0 });
@@ -120,7 +123,7 @@
   // targets other than gems: a cheap cave-in on the other digger (Normal half the time, Hard always), the vault plate
   function extras(st, id, easy, hard, S) {
     const ex = [], M_ = M(), k = M_.kinds, O = st.pl[1 - id];
-    if (st.vault && !st.vault.open && !easy && !(S.noPlate > st.clock)) { // (nobody on the other plate for 4.5 s? It goes for gems a while)
+    if (st.vault && !st.vault.open && !easy && !(S.noPlate > st.clock) && !inside(st, S)) { // (nobody on the other plate for 3.5 s? It goes for gems a while)
       const [r, c] = st.vault.plates[id === 0 ? 0 : 1];
       ex.push({ r: r - 1, c, v: hard ? 7 : 5, plate: true, got: false, x: 0, y: 0 });
     }

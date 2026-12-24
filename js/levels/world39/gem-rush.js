@@ -209,7 +209,7 @@
     if (P.lift > 0) { // in the bucket: up, over and down
       P.lift -= dt; P.dig = null; const u = clamp(1 - P.lift / GR.liftT, 0, 1), k = u * u * (3 - 2 * u);
       P.x = P.liftFrom.x + (P.liftTo.x - P.liftFrom.x) * k; P.y = P.liftFrom.y + (P.liftTo.y - P.liftFrom.y) * k;
-      if (P.lift <= 0) { P.x = P.liftTo.x; P.y = P.liftTo.y; P.vx = P.vy = 0; crumbs(st, P.x, P.y, 5); } return;
+      if (P.lift <= 0) { P.x = P.liftTo.x; P.y = P.liftTo.y; P.vx = P.vy = 0; crumbs(st, P.x, P.y, 5); const q = cellOf(P); if (cellAt(st, q.r, q.c) !== E) { st.g[q.r][q.c] = E; crumbs(st, cx_(q.c), cy_(q.r), 8); Sfx.play('gemrushBoulderThud'); } } return; // (something fell into its landing place on the way: the bucket knocks it to bits)
     }
     const lr = (i.right ? 1 : 0) - (i.left ? 1 : 0);
     if (lr) P.face = lr;
@@ -512,7 +512,7 @@
   // Shut in a corner without even room for a nook: over to where there is earth to dig, and the gems with it
   function over(st, P) {
     const can = (r, c) => { const k = cellAt(st, r, c); return c > 0 && c < NC - 1 && (k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS); }, h = cellOf(P); let best = null;
-    for (let r = Math.max(rowOf(st.cam) + 3, h.r - 8); r <= h.r; r++) for (let c = 2; c < NC - 2; c++) { if (!can(r, c) || !solid(cellAt(st, r + 1, c)) || cellAt(st, r - 1, c) === BOUL) continue; let n = 0; for (const d of [-1, 1]) for (let i = 1; i < 7 && can(r, c + d * i); i++) n++; const v = n - Math.abs(c - h.c) * 0.2; if (n > 5 && (!best || v > best.v)) best = { v, r, c }; }
+    for (let r = Math.max(rowOf(st.cam) + 3, h.r - 8); r <= h.r; r++) for (let c = 2; c < NC - 2; c++) { if (r === h.r && Math.abs(c - h.c) < 3 || !can(r, c) || !solid(cellAt(st, r + 1, c)) || cellAt(st, r - 1, c) === BOUL) continue; let n = 0; for (const d of [-1, 1]) for (let i = 1; i < 7 && can(r, c + d * i); i++) n++; const v = n - Math.abs(c - h.c) * 0.2; if (n > 5 && (!best || v > best.v)) best = { v, r, c }; }
     if (!best) return; if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Over you go!', '#bff8ef'); st.more = st.clock - 3;
   }
   function vault(st) {
