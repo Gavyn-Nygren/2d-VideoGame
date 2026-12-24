@@ -159,7 +159,7 @@ const LUCKD = {
   },
   wain(c, x, y, w, h, col0 = '#6e3a2a', pw = 74) {   // panelling: a frame of oak, sunk fields with their own grain, a moulded rail on top
     const col = this.T(col0), ink = Quill.inkOf(col), sd = this.sd(x, y, w), { dk, lt } = this, n = Math.max(1, Math.round(w / pw)), p = w / n; QB.boards(c, x, y, w, 15, col, sd & 63, { row: 15, nails: 0 }); QB.boards(c, x, y + h - 12, w, 12, col, sd & 31, { row: 12, nails: 0 });
-    for (let i = 0; i <= n; i++) QB.boards(c, x + i * p - 8, y + 14, 16, h - 25, this.lt(col, (hash(i, sd) % 10) / 100), sd + i, { up: true, row: 16, nails: 0 });
+    for (let i = 0; i <= n; i++) QB.boards(c, x + i * p - (i ? 8 : 0), y + 14, i && i < n ? 16 : 8, h - 25, this.lt(col, (hash(i, sd) % 10) / 100), sd + i, { up: true, row: 16, nails: 0 });
     for (let i = 0; i < n; i++) {
       const X = x + i * p + 8, W2 = p - 16, Y = y + 15, H2 = h - 25; if (H2 < 6 || W2 < 6) continue; const e = Math.min(5, H2 * 0.14, W2 * 0.14), q = dk(col, 0.12); c.fillStyle = dk(col, 0.66); c.fillRect(X - 1, Y - 1, W2 + 2, H2 + 2);
       const T1 = (k, ...z) => { c.fillStyle = k; c.beginPath(); z.forEach((v, j) => (j ? c.lineTo(...v) : c.moveTo(...v))); c.fill(); }, a = [X, Y], b = [X + W2, Y], d = [X + W2, Y + H2], f = [X, Y + H2], a1 = [X + e, Y + e], b1 = [X + W2 - e, Y + e], d1 = [X + W2 - e, Y + H2 - e], f1 = [X + e, Y + H2 - e]; T1(dk(col, 0.45), a, b, b1, a1); T1(dk(col, 0.34), b, d, d1, b1); T1(lt(col, 0.2), f, d, d1, f1); T1(lt(col, 0.08), a, f, f1, a1);
