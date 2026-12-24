@@ -115,9 +115,10 @@ MODES.mechduo = {
   puffs(st, M, n) { for (let i = 0; i < n; i++) FX.smoke(M.x - 74 + Math.random() * 14, M.y - this.legH(M) - 150, 1, M === st.B ? 'rgba(60,50,60,0.6)' : 'rgba(236,236,240,0.6)', 16); },
   hurt(st, how, dir = -1) { const M = st.M; if (M.inv > 0 || M.m === 'lift' || st.fin) return false; st.n.dent++; M.stun = 0.5; M.inv = 1.4; M.sv += 200; M.mood = 'ow'; M.moodT = 0.9; if (M.m === 'go') M.vx = dir * 230; Sfx.play('mkClonk'); FX.hit(M.x + 40, M.y - 200, { col: '#f3cf8e' }); FX.word(how || 'Clonk!', M.x, M.y - MECH.H - 40, '#e8a85c', 44); Cam.kick(dir * 8, 5); hitStop(0.05); this.burst(st, M.x + 30, M.y - 200, 7, 'metal'); rumble(0, 0.6, 0.6, 200); rumble(1, 0.6, 0.6, 200); return true; },
   fall(st) { const M = st.M; if (M.m === 'lift') return; st.n.fall++; st.n.dent++; G.falls++; Sfx.play('mkWhoops'); M.m = 'lift'; M.lt = 0; M.lx = M.x; M.ly = M.y; M.vx = M.vy = 0; M.on = null; M.leap = false; this.carryOver(st, M); },
-  // the fourth fall at the same hole: the drones set the suit down on its far side
+  // the fourth fall at the same hole: the drones set the suit down on its far side. In the shaft: after three missed leaps from
+  // one hold the hand catches the next by itself
   carryOver(st, M) {
-    if (!st.sun && M.hold0) return; const a = M.safe; M.fn = M.fx !== undefined && Math.abs(M.fx - a.x) < 260 ? M.fn + 1 : 1; M.fx = a.x; if (M.fn < 4) return;
+    if (!st.sun && M.hold0) { M.miss = (M.miss || 0) + 1; return; } const a = M.safe; M.fn = M.fx !== undefined && Math.abs(M.fx - a.x) < 260 ? M.fn + 1 : 1; M.fx = a.x; if (M.fn < 4) return;
     const far = st.c.S.filter(s => s.x0 > a.x + 60 && s.x0 < a.x + 1900 && !['crack', 'bridge', 'ledge'].includes(s.kind) && Math.abs(s.y - a.y) < 200).sort((p, q) => p.x0 - q.x0)[0];
     if (!far || st.c.S.some(s => s.kind === 'bridge' && s.off && s.x0 > a.x && s.x0 < far.x0)) return; M.safe = { x: far.x0 + 100, y: far.y }; M.fn = 0; M.fx = undefined; FX.word('Over you go!', M.x, a.y - 330, '#f3cf86', 44);
   },
@@ -135,7 +136,7 @@ MODES.mechduo = {
   fists(st, i, hit, dt) {
     const M = st.M, [sx, sy] = this.shoulder(M); if (M.m === 'wake' || M.m === 'lift' || M.m === 'show') { for (const a of M.arms) this.rest(M, a, dt); return; }
     const up = i.up || i.jump, aim = up ? (i.left ? [-0.6, -0.8] : [0.72, -0.7]) : i.down ? [0.78, 0.63] : i.left ? [-1, -0.1] : [1, 0.08]; M.aim = aim;
-    if (M.m === 'go' && !M.on && hit && this.reachable(st, M)) { M.grab = 0.42; hit = false; } M.grab = Math.max(0, (M.grab || 0) - dt); if (M.grab > 0 && M.m === 'go') this.catchHold(st, M);
+    if (M.m === 'go' && !M.on && hit && this.reachable(st, M)) { M.grab = 0.72; hit = false; } M.grab = Math.max(0, (M.grab || 0) - dt); if ((M.grab > 0 || i.act && !M.on || M.leap && M.vy > 0 && M.miss >= 3) && M.m === 'go') this.catchHold(st, M); // (an early press lasts until the hold is near, a button kept down as well)
     const free = M.arms.filter(a => a.m === 'idle' && a !== M.held), a = free.sort((p, q) => q.t - p.t)[0]; if (M.stun > 0.3) hit = false;
     // hold it: the fist glows and shakes; let go and it flies
     if (hit && a) this.punch(st, M, a, M.m === 'hang' ? [0.25, -0.97] : aim); M.hold = i.act ? (M.hold || 0) + dt : 0; if (i.act && M.hold > 0.32 && a && M.m === 'go') { if (!a.ch) Sfx.play('mkCharge'); a.ch = Math.min(1, a.ch + dt * 2.4); M.chA = a; } else if (!i.act && M.chA) { const q = M.chA; M.chA = null; if (q.ch > 0.55) this.rocket(st, M, q, aim); q.ch = 0; }
@@ -223,9 +224,10 @@ MODES.mechduo = {
 
   /* ---------- climbing: Pip leaps, Bo grabs ---------- */
   reachable(st, M) { return st.c.H.some(h => !(st.sun && h.k !== 'zip') && Math.abs(h.x - M.x) < 420 && h.y < M.y + 40 && h.y > M.y - 700); },
+  // (the hold just left can't be caught again while the suit still rises: whoever pressed early hung there for ever)
   catchHold(st, M) {
-    const [sx, sy] = this.shoulder(M); let best = null, bd = 128; for (const h of st.c.H) { if (h === M.last && M.y > h.y + 330 || h.used && h.k === 'zip' || st.sun && h.k !== 'zip') continue; const d = Math.hypot(h.x - sx - 20, h.y - (sy - 130)); if (d < bd) { bd = d; best = h; } } if (!best) return;
-    M.held = M.arms[1]; M.held.m = 'idle'; M.hold0 = best; M.hx = best.x; M.hy = best.y; M.grab = 0; M.leap = false; M.on = null; best.used = true; best.t = st.t; M.swing = clamp((M.x - best.x) / 200, -0.6, 0.6); M.sw = clamp(M.vx / 260, -1.6, 1.6); M.vx = M.vy = 0; M.ht = 0; Sfx.play('mkGrab'); FX.hit(best.x, best.y, { col: '#b4cce0' }); Cam.kick(0, 5); rumble(1, 0.5, 0.3, 120); FX.word(best.k === 'zip' ? 'Hold tight!' : ['Got it!', 'Up!', 'Nice!'][best.id % 3], best.x, best.y - 60, '#b4cce0', 42); M.sv += 160;
+    const [sx, sy] = this.shoulder(M); let best = null, bd = 128; for (const h of st.c.H) { if (h === M.last && (M.y > h.y + 330 || M.vy < 0) || h.used && h.k === 'zip' || st.sun && h.k !== 'zip') continue; const d = Math.hypot(h.x - sx - 20, h.y - (sy - 130)); if (d < bd) { bd = d; best = h; } } if (!best) return;
+    if (best !== M.hold0) M.miss = 0; M.held = M.arms[1]; M.held.m = 'idle'; M.hold0 = best; M.hx = best.x; M.hy = best.y; M.grab = 0; M.leap = false; M.on = null; best.used = true; best.t = st.t; M.swing = clamp((M.x - best.x) / 200, -0.6, 0.6); M.sw = clamp(M.vx / 260, -1.6, 1.6); M.vx = M.vy = 0; M.ht = 0; Sfx.play('mkGrab'); FX.hit(best.x, best.y, { col: '#b4cce0' }); Cam.kick(0, 5); rumble(1, 0.5, 0.3, 120); FX.word(best.k === 'zip' ? 'Hold tight!' : ['Got it!', 'Up!', 'Nice!'][best.id % 3], best.x, best.y - 60, '#b4cce0', 42); M.sv += 160;
     if (best.k === 'zip') { M.m = 'zip'; M.zu = 0; M.zv = 200; } else { M.m = 'hang'; st.hung = st.t; }
   },
   hanging(st, i, jump, dt) {
