@@ -456,7 +456,7 @@ Object.assign(MODES.icefort, {
 });
 
 VIKING.defs.icefort = Object.assign({
-  name: 'Ice Fortress Raid', world: 33, kind: 'team', mode: 'icefort', recordName: 'Ice Fortress Raid 2', big: true, outfit: 'w34raid', scenes: ['w34shore', 'w34keep'],
+  name: 'Ice Fortress Raid', world: 33, drawn: true, kind: 'team', mode: 'icefort', recordName: 'Ice Fortress Raid 2', big: true, outfit: 'w34raid', scenes: ['w34shore', 'w34keep'],
   cam: { zoom: 1.22, min: 0.7, look: 80, pad: [170, 110], y: 0.62 },
   theme: { terrain: 'fortice', look: { dayCol: '#b9d2ee', sun: [724, 120], sunCol: '#d9f2ff', rays: 0.05, haze: 0.05, mist: 0.1, mistCol: '#5f8fb8', bloom: 0.34, shadowTint: '#0e1440', lightTint: '#dff4ff', sat: 1.16, vignette: 0.34, shadow: 0.36 } },
   act: { label: 'axe', labels: ['axe', 'shield'] },

@@ -530,7 +530,7 @@ Object.assign(MODES.meadhall, {
 function mhStar(c, x, y, r) { c.fillStyle = '#ffe27a'; c.strokeStyle = '#7a4410'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - 1.57, q = i & 1 ? r * 0.46 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.stroke(); c.fill(); }
 
 VIKING.defs.meadhall = {
-  name: 'Mead Hall Feast Brawl', recordName: 'Mead Hall Feast Brawl 2', world: 33, kind: 'team', mode: 'meadhall', big: true, ownStep: true, noFalls: true, outfit: 'w34feast',
+  name: 'Mead Hall Feast Brawl', recordName: 'Mead Hall Feast Brawl 2', world: 33, drawn: true, kind: 'team', mode: 'meadhall', big: true, ownStep: true, noFalls: true, outfit: 'w34feast',
   scenes: ['w34hall', 'w34cold'],
   cam: { zoom: MH.Z, min: 0.7, look: 0, pad: [60, 60], y: 0.5, leash: false },
   act: { label: 'throw', labels: ['throw', 'throw'] },
