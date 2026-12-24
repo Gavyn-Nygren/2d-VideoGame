@@ -7,7 +7,7 @@
    their own way. Action on the ground = charge (a snow plough, and it knocks the other one over), in the air = stomp (coins fly
    up all round, most of them the way you hold). First to fill the tank wins the round, or the fuller tank at the bell.
    Every round is another machine: the Lucky Shelf, the Rocking Ship (ring the bell and the whole machine tips your way), Coin City
-   (towers of coins to knock down), the Prize Grotto (big golden balls) and Jackpot Mountain (it erupts).
+   (towers of coins to knock down), the Prize Shop (big golden balls) and Jackpot Mountain (it erupts).
    Coins are real bodies: circles that push each other by their positions (coinWorld). Heroes are circles in the same world.
    Everything is prefixed coin / COIN. Rule randomness only from MODES.coin.rand. */
 const COIN = {
@@ -22,7 +22,7 @@ const COIN_ROUNDS = {
   palace: { name: 'The Lucky Shelf', hint: 'Shove coins over your own edge!', P: {} },
   ship: { name: 'The Rocking Ship', hint: 'Ring the bell: the ship tips your way!', P: { bell: true, target: 120, sway: 0.035 } },
   city: { name: 'Coin City', hint: 'Knock the towers down towards your edge!', P: { towers: true, target: 110, start: 120, rate: 2.6 } },
-  toys: { name: 'The Prize Grotto', hint: 'A golden ball is worth eight coins!', P: { prizeAt: 0.6, prizeEvery: 2.8, prizeMax: 4, target: 110, start: 120, rate: 3 } },
+  toys: { name: 'The Prize Shop', hint: 'A golden ball is worth eight coins!', P: { prizeAt: 0.6, prizeEvery: 2.8, prizeMax: 4, target: 110, start: 120, rate: 3 } },
   mountain: { name: 'Jackpot Mountain', hint: 'It erupts! Get everything you can!', P: { rate: 9, erupt: 7, target: 170, start: 170, max: 340, period: 3.7, prizeEvery: 11 } },
   sudden: { place: 'mountain', name: 'The Giant Coin', hint: 'Roll it over your own edge!', P: { giant: true, prizeAt: 0.1, prizeEvery: 999, prizeR: 33, target: 999, start: 50, rate: 1, max: 120 } },
 };
@@ -66,7 +66,11 @@ function coinTopple(st, B, d, q) { B.st = 'fall'; B.t = 0; B.d = d; B.off = true
 function coinBurst(st, B) { // the stack comes apart along the way it fell
   const R = MODES.coin.rand; for (let i = 0; i < B.n; i++) { const u = (i + 0.5) / B.n * B.h; if (st.w.b.length < st.P.max + 30) st.w.add(B.x + B.d * (12 + u * 0.95), B.base - 12 - R() * 14, COIN.r, { vx: B.d * (110 + u * 2.2 + R() * 60), vy: -60 - R() * 130 }); } st.w.boxes.splice(st.w.boxes.indexOf(B), 1); st.towers.splice(st.towers.indexOf(B), 1); coinFx('burst', B);
 }
-function coinBall(st, x, giant) { const R = MODES.coin.rand, K = ['star', 'crown', 'bear', 'duck'], q = st.w.add(x, 40, st.P.prizeR, { kind: 'ball', m: giant ? 24 : 4.5, face: giant ? 'coin' : K[(st.nBall = (st.nBall === undefined ? Math.floor(R() * 4) : st.nBall + 1)) % 4], val: giant ? 1 : st.P.prizeVal, giant }); coinFx('ball', q); return q; }
+const coinFace = st => ['star', 'crown', 'bear', 'duck'][(st.nBall = (st.nBall === undefined ? Math.floor(MODES.coin.rand() * 4) : st.nBall + 1)) % 4];
+// the claw of the toy shop comes down with a ball, lets go and goes up behind the crest for the next one
+const coinClawY = st => { const C = st.claw, e = u => u * u * (3 - 2 * u); return C.has ? 14 + 178 * e(clamp((1.5 - st.prizeT) / 0.9, 0, 1)) : 192 - 178 * e(clamp((C.t - 0.3) / 0.6, 0, 1)); };
+// a golden ball: out of the claw, out of the mountain, or out of the trap in the middle of the roof
+function coinBall(st, x, giant, face) { const q = st.w.add(x, st.claw ? coinClawY(st) + 34 : st.P.erupt ? 140 : 40, st.P.prizeR, { kind: 'ball', m: giant ? 24 : 4.5, face: giant ? 'coin' : face || coinFace(st), val: giant ? 1 : st.P.prizeVal, giant }); coinFx('ball', q); return q; }
 function coinStomp(st, s) {
   const P = st.P, d0 = s.want || 0; s.st = 'land'; s.t = 0; s.sq = 1; s.vy = -120; s.vx *= 0.3; let n = 0;
   for (const q of st.w.b) { if (q === s) continue; const dx = q.x - s.x, dy = q.y - (s.y + 6), d = Math.hypot(dx, dy); const R = P.stompR + (q.r - COIN.r); if (d > R) continue; const f = 1 - d / R;
@@ -100,13 +104,14 @@ function coinTick(dt, live) {
   const want = B && B.on > 0 ? COIN_DIR[B.by] * 0.2 : (P.sway || 0) * Math.sin(st.t * 1.3); st.tilt += (want - st.tilt) * Math.min(1, dt * 3.4); W.gx = Math.sin(st.tilt) * P.g; W.gy = Math.cos(st.tilt) * P.g; W.bedMu = B && B.on > 0 ? 0.1 : P.bedMu; W.mu = B && B.on > 0 ? 0.14 : 0.32;
   // more coins
   if (live) {
-    st.dropT -= dt * P.rate; if (st.dropT <= 0 && W.b.length < P.max) { st.dropT += 1; st.side = 1 - (st.side || 0); const hx = coinHopX(st); W.add(hx + (R() - 0.5) * 14, 78, COIN.r, { vx: (R() - 0.5) * 60 + (P.erupt ? (st.side ? 1 : -1) * R() * 190 : 0), vy: 120 }); coinFx('drop', { x: hx }); }
-    if (P.erupt) { st.eruptT -= dt; if (st.eruptT < 1.2 && !st.rumble) { st.rumble = 1; coinFx('rumble'); } if (st.eruptT <= 0) { st.eruptT = P.erupt; st.rumble = 0; st.spray = 26; coinFx('erupt'); } if (st.spray > 0 && (st.sprayT = (st.sprayT || 0) - dt) <= 0) { st.sprayT = 0.025; st.spray--; const d = st.spray & 1 ? 1 : -1; if (W.b.length < P.max + 30) W.add(COIN.mid + d * R() * 20, 70, COIN.r, { vx: d * (60 + R() * 330), vy: -140 - R() * 200 }); } }
-    st.prizeT -= dt; if (st.prizeT <= 0 && W.big.filter(q => q.kind === 'ball').length < P.prizeMax) { st.prizeT = P.prizeEvery; coinBall(st, COIN.mid + (P.prizeMax > 1 ? (R() - 0.5) * 130 : 0), P.giant); }
+    st.dropT -= dt * P.rate; if (st.dropT <= 0 && W.b.length < P.max) { st.dropT += 1; st.side = 1 - (st.side || 0); const hx = coinHopX(st); P.erupt ? W.add(hx + (R() - 0.5) * 30, 150, COIN.r, { vx: (st.side ? 1 : -1) * R() * 210, vy: -150 - R() * 150 }) : W.add(hx + (R() - 0.5) * 8, 92, COIN.r, { vx: (R() - 0.5) * 60, vy: 120 }); coinFx('drop', { x: hx }); }
+    if (P.erupt) { st.eruptT -= dt; if (st.eruptT < 1.2 && !st.rumble) { st.rumble = 1; coinFx('rumble'); } if (st.eruptT <= 0) { st.eruptT = P.erupt; st.rumble = 0; st.spray = 26; coinFx('erupt'); } if (st.spray > 0 && (st.sprayT = (st.sprayT || 0) - dt) <= 0) { st.sprayT = 0.025; st.spray--; const d = st.spray & 1 ? 1 : -1; if (W.b.length < P.max + 30) W.add(COIN.mid + d * R() * 22, 150, COIN.r, { vx: d * (60 + R() * 330), vy: -260 - R() * 260 }); } }
+    st.prizeT -= dt; if (st.prizeT <= 0 && W.big.filter(q => q.kind === 'ball').length < P.prizeMax) { st.prizeT = P.prizeEvery; const C = st.claw; if (C) { coinBall(st, C.x, false, C.face); C.has = 0; C.t = 0; } else coinBall(st, COIN.mid, P.giant); }
+    if (st.claw) { const C = st.claw; C.t += dt; if (!C.has && C.t > 1) { C.has = 1; C.face = coinFace(st); C.to = COIN.mid + (R() - 0.5) * 130; } if (C.has) C.x += clamp(C.to - C.x, -110 * dt, 110 * dt); }
     if (P.towers) { st.towerT -= dt; if (st.towerT <= 0 && st.towers.length < 3) { st.towerT = 3.4; const L = [-95, 0, 95, -48, 48].map(o => COIN.mid + o).filter(x => st.towers.every(q => Math.abs(q.x - x) > 60)); if (L.length) coinTower(st, L[Math.floor(R() * L.length)], 16 + Math.floor(R() * 5)); } }
   }
   for (const q of st.towers.slice()) {
-    q.t += dt; if (q.st === 'come') { const u = Math.min(1, q.t / 0.55); q.off = u < 1; q.drop = 340 * (1 - u * u); if (u >= 1) { q.st = 'stand'; q.t = 0; q.base = coinTop(st, q.x); for (const o of W.b) if (Math.abs(o.x - q.x) < 17 + o.r && o.y > q.base - q.h - o.r) { if (o.kind === 'hero') { coinKnock(st, { k: 1 - o.k }, o, Math.sign(o.x - q.x) || 1, 260, 200); st.stat.bumps[1 - o.k]--; } else { o.vx += Math.sign(o.x - q.x) * 260; o.vy -= 160; } } coinFx('thud', q); } }
+    q.t += dt; if (q.st === 'come') { const u = Math.min(1, q.t / 0.55); q.off = u < 1; q.drop = 340 * (1 - u * u); if (u >= 1) { q.st = 'stand'; q.t = 0; q.let = 1; q.base = coinTop(st, q.x); for (const o of W.b) if (Math.abs(o.x - q.x) < 17 + o.r && o.y > q.base - q.h - o.r) { if (o.kind === 'hero') { coinKnock(st, { k: 1 - o.k }, o, Math.sign(o.x - q.x) || 1, 260, 200); st.stat.bumps[1 - o.k]--; } else { o.vx += Math.sign(o.x - q.x) * 260; o.vy -= 160; } } coinFx('thud', q); } }
     if (q.st === 'stand') { const ride = Math.abs(q.x - T.x) < P.hw + 6 && q.base < COIN.bed; if (ride) q.x += T.vx * dt; else if (q.base >= COIN.bed && Math.abs(q.x - T.x) < P.hw + 17) coinTopple(st, q, Math.sign(q.x - T.x) || 1); q.vx = ride ? T.vx : 0; }
     q.x0 = q.x - 17; q.x1 = q.x + 17; q.y1 = q.base - q.drop * (q.st === 'come' ? 1 : 0); q.y0 = q.y1 - q.h; if (q.st === 'fall' && q.t > 0.42) coinBurst(st, q);
   }
@@ -137,7 +142,7 @@ MODES.coin = {
   roundLines() { const st = G.mst, w = COIN_ROUNDS[st.twist], k = st.pts ? st.pts.indexOf(6) : -1; return w ? [w.name, w.hint, k < 0 ? '' : NAMES[k] + ' starts with six coins', k] : null; },
   resetRound(n, info) {
     const st = G.mst, m = G.match, R = this.rand; G.slow = 1; st.twist = info.suddenDeath ? 'sudden' : (this.testTwist || st.order[Math.min(4, n - 1)]); const tw = COIN_ROUNDS[st.twist]; st.place = tw.place || st.twist; st.next = st.order[Math.min(4, n)]; const P = st.P = Object.assign({}, COIN, tw.P, this.testOver || {});
-    st.t = 0; st.over = 0; st.tilt = 0; st.pts = [0, 0]; st.gain = [{ n: 0, t: 9 }, { n: 0, t: 9 }]; st.towers = []; st.tank = [[], []]; st.dropT = 1; st.prizeT = P.prizeAt; st.eruptT = 4.5; st.rumble = 0; st.spray = 0; st.towerT = 5; st.nBall = undefined; st.bell = P.bell ? { x: COIN.mid, y: 268, cd: 1.5, on: 0, by: 0, t: 9, swing: 0 } : null;
+    st.t = 0; st.over = 0; st.tilt = 0; st.pts = [0, 0]; st.gain = [{ n: 0, t: 9 }, { n: 0, t: 9 }]; st.towers = []; st.dropT = 1; st.prizeT = P.prizeAt; st.eruptT = 4.5; st.rumble = 0; st.spray = 0; st.towerT = 5; st.nBall = undefined; st.claw = P.prizeMax > 1 ? { x: COIN.mid + (R() - 0.5) * 130, to: COIN.mid, t: 0, has: 1, face: 'star' } : null; if (st.claw) { st.claw.to = st.claw.x; st.claw.face = coinFace(st); } st.bell = P.bell ? { x: COIN.mid, y: 268, cd: 1.5, on: 0, by: 0, t: 9, swing: 0 } : null;
     const W = st.w = coinWorld(P); st.push = { x: COIN.mid, t: 0, vx: 0, dir: 0, first: n & 1 ? 1 : -1, box: { kind: 'push', x0: COIN.mid - P.hw, x1: COIN.mid + P.hw, y0: COIN.bed - P.ph, y1: COIN.bed + 1, vx: 0 } };
     W.boxes.push({ kind: 'bed', x0: COIN.L, x1: COIN.R, y0: COIN.bed, y1: COIN.bed + 400 }, { kind: 'lip', x0: COIN.L, x1: COIN.L + 7, y0: COIN.bed - P.lip, y1: COIN.bed + 1 }, { kind: 'lip', x0: COIN.R - 7, x1: COIN.R, y0: COIN.bed - P.lip, y1: COIN.bed + 1 }, st.push.box);
     // the first heap, the same for both: a bank by each edge, a few on the pusher
@@ -151,8 +156,10 @@ MODES.coin = {
   idle(dt) { const st = G.mst; if (!st.pl) return; if (G.match.phase === 'end') coinTick(dt, false); else coinSync(st); this.cam(false); },
   timeUp() { const [a, b] = G.mst.pts; if (G.mst.over) return; G.mst.over = 1; return a === b ? { winner: -1, reason: 'As full as each other!' } : { winner: a > b ? 0 : 1, reason: 'The fuller tank!' }; },
   cam(wide) {
-    const st = G.mst, m = G.match, L = st.pl.filter(s => s.st !== 'out'), xs = L.length ? L.map(s => s.x) : [COIN.mid], x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(COIN.bed, ...L.map(s => s.y)); let w = clamp(x1 - x0 + 470, 700, 850), cx = COIN.mid + ((x0 + x1) / 2 - COIN.mid) * 0.42, cy = 356 - Math.max(0, 320 - y0) * 0.35;
-    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1150; cx = COIN.mid; cy = 352; } else if ((m && m.phase === 'live' && m.timeLeft < 6) || st.tilt * st.tilt > 0.01) w = Math.max(w, 830); if (st.P.giant) w = Math.max(w, 800); const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
+    // the whole shelf with both tanks and their counters, always: wider upwards when somebody is up there, and wider when it rocks
+    // (the counters under the tanks never leave the picture)
+    const st = G.mst, m = G.match, L = st.pl.filter(s => s.st !== 'out'), y0 = Math.min(COIN.bed, ...L.map(s => s.y)), x = L.length ? L.reduce((a, s) => a + s.x, 0) / L.length : COIN.mid; const up = Math.max(0, 226 - y0) * 0.9; let w = 856 + up * 1.78, cx = COIN.mid + (x - COIN.mid) * 0.06, cy = 384 - up / 2;
+    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1150; cx = COIN.mid; cy = 334; } else if (st.tilt * st.tilt > 0.01) { w = 1080; cy = 411; } else if (st.place === 'ship') { w += 34; cy += 3; } const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
   },
   backdrop() { const st = G.mst; if (!st || !st.pl) return true; if (!Cam.shot) { this.cam(true); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); } ctx.save(); Cam.apply(); COINA.scene(st); ctx.restore(); return true; },
   draw() { COINA.world(G.mst); for (const p of G.players) p.hide = true; },
@@ -166,7 +173,7 @@ MODES.coin = {
 {
   const rows = Array.from({ length: 23 }, () => '.'.repeat(40)); rows[12] = '.'.repeat(15) + '1' + '.'.repeat(8) + '2' + '.'.repeat(15);
   Object.assign(LEVELS.find(l => l.name === 'Coin Pusher'), {
-    map: rows, big: true, ownStep: true, noFalls: true, noTiles: true, signs: [], switches: {}, recordName: 'Coin Pusher 2', outfit: 'moneybags', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.2, min: 0.8, look: 0, leash: false }, act: { label: 'charge' },
+    map: rows, drawn: true, big: true, ownStep: true, noFalls: true, noTiles: true, signs: [], switches: {}, recordName: 'Coin Pusher 2', outfit: 'moneybags', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.2, min: 0.8, look: 0, leash: false }, act: { label: 'charge' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump', pad: 'stick: run, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span>' },
     tip: 'Shove the coins over your own edge! Pip\'s tank is on the left, Bo\'s on the right.',
     howTo: ['On the ground the button charges: a snow plough for coins, and it knocks the other one over.', 'In the air it stomps: coins fly up, most of them the way you hold.', 'First to fill the tank wins the round. Every round is another machine!'],

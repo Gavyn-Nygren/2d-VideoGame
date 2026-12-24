@@ -12,11 +12,11 @@
        when that throws you off the lit plates.
      - The plates are down: it stays off the edges and tries to push you over yours; it also meets your leap with its own.
      It sees only what a person sees, a little late. The level never pauses itself, so it keeps playing when you walk away. */
-  const SK = s => ({
-    react: 0.16 + 0.62 * (1 - s) * (1.3 - 0.3 * s),   // seconds until it notices a call
-    lag: 0.12 + 0.2 * (1 - s), ball: s >= 0.9 ? 0.97 : 0.4 + 0.5 * s,   // how surely it leaps over the ball
-    rate: 0.7 + 5 * s * s, range: 88 + 24 * s, aim: 46 * (1 - s), nap: 0.5 * (1 - s), wild: 0.35 * (1 - s), brave: s,
-  });
+  const SK = (s, easy = 0) => { const e = clamp((0.6 - s) / 0.25, 0, 1) + easy * 0.8; return { // (e: on Easy it notices a call later still, forgets more leaps and seldom comes for you; easy: and it takes it easier while it is ahead or one round from winning)
+    react: 0.16 + 0.62 * (1 - s) * (1.3 - 0.3 * s) + 0.3 * e,   // seconds until it notices a call
+    lag: 0.12 + 0.2 * (1 - s), ball: s >= 0.9 ? 0.97 : Math.max(0.1, 0.4 + 0.5 * s - 0.2 * e),   // how surely it leaps over the ball
+    rate: (0.7 + 5 * s * s) * Math.max(0.1, 1 - 0.6 * e), range: 88 + 24 * s, aim: 46 * (1 - s), nap: 0.5 * (1 - s) + 0.35 * e, wild: 0.35 * (1 - s), brave: s,
+  }; };
   const T0 = () => MODES.roulette.test, W8 = Array.from({ length: 8 }, (_, i) => [Math.round(Math.cos(i * Math.PI / 4)), Math.round(Math.sin(i * Math.PI / 4))]).map(([x, y]) => { const l = Math.hypot(x, y); return [x / l, y / l]; });
   const keys = (out, d) => { out.right = d[0] > 0.3; out.left = d[0] < -0.3; out.down = d[1] > 0.3; out.up = d[1] < -0.3; };
   // is there floor at (x, y) in t seconds, and nothing in the way?
@@ -34,7 +34,7 @@
     bubblePos(p) { const s = G.mst && G.mst.pl && G.mst.pl[p.id]; if (!s) return { x: cpuCx(p), y: p.y }; const c = MODES.roulette.test.ROUL; return { x: c.X + s.X, y: c.Y + s.Y * c.k - s.Z - 44 }; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.pl || !st.P) return out; if (info.frozen) { S.nap = 0.1 + (1 - info.skill) * 0.3; return out; } if (S.nap > 0) { S.nap -= dt; return out; }
-      const sk = SK(info.skill), P = st.P, me = st.pl[p.id], ov = st.pl[o.id], R = T0().ROUL; const ox = cpuLag(S, 'ox', ov.X, sk.lag), oy = cpuLag(S, 'oy', ov.Y, sk.lag), ost = cpuLag(S, 'ost', ov.st, sk.lag), phase = cpuLag(S, 'ph', st.phase + st.spin, sk.react).replace(/\d+/, '') || st.phase;
+      const won = G.match.wins, sk = SK(info.skill, info.skill < 0.5 ? Math.max(0, won[p.id] - won[o.id], won[p.id] - 1) : 0), P = st.P, me = st.pl[p.id], ov = st.pl[o.id], R = T0().ROUL; const ox = cpuLag(S, 'ox', ov.X, sk.lag), oy = cpuLag(S, 'oy', ov.Y, sk.lag), ost = cpuLag(S, 'ost', ov.st, sk.lag), phase = cpuLag(S, 'ph', st.phase + st.spin, sk.react).replace(/\d+/, '') || st.phase;
       if (me.st === 'hang') { out[p.id ? 'left' : 'right'] = true; return out; } if (me.st !== 'run') { S.ball = null; return out; }
       if (cpuChance(sk.nap, dt)) { S.nap = 0.15 + Math.random() * 0.35; return out; } if ((S.nT = (S.nT || 0) - dt) <= 0) { S.nT = 0.7 + Math.random(); S.nx = (Math.random() * 2 - 1) * sk.aim; S.ny = (Math.random() * 2 - 1) * sk.aim; }
       const dox = ox - me.X, doy = oy - me.Y, od = Math.hypot(dox, doy) || 1, there = !T0().out(ov) && ov.st !== 'float' && ov.ghost <= 0, balls = st.balls.filter(b => b.st === 'floor');

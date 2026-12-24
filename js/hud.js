@@ -3,6 +3,9 @@
 
      HUD.prompt(id, what, text)          a button over that hero's head, in the player's own keys or pad: 'act', 'jump',
                                          'down', 'left', 'right' (or a list, ['left', 'right']), and one or two words
+                                         a 4th argument { at: [x, y], flip: px }: another place than the hero's head; how far
+                                         below it the feet are, and the button goes under them where there is no room above
+                                         (under: true = under them now, as when the other hero stands right behind)
      HUD.point(x, y, { col, id, text })  a bouncing arrow over a spot in the level; an arrow at the screen's edge while the
                                          spot is out of the picture. Use it for "go here", one at a time
      HUD.chapter(title, sub)             a title that sweeps across the top as a new part begins (once per call); called as
@@ -62,12 +65,12 @@ const HUD = {
       const p = G.players[q.id]; if (!p.alive && !q.o.at && p.respawnT !== Infinity) continue; // (levels that draw the heroes themselves keep the real ones hidden for good, and move them along)
       const S = 21 * big, at = q.o.at || [p.x + p.w / 2, p.y]; ctx.font = `${15 * big}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
       const tw = q.str ? ctx.measureText(q.str).width + 8 : 0, bw = q.what.reduce((a, wt) => a + this.btnW(q.id, wt, S) + 3, 0), w = bw + tw + 18, h = 30 * big;
-      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t, over = b => b && X + w / 2 > b.x0 - 4 && X - w / 2 < b.x1 + 4, box = G.match && G.matchHudBox, top = over(box) ? box.y1 + 36 * big : this.title && over(this.title.box) ? this.title.box.y1 - 4 : 0; let Y = clamp(Cam.sy(at[1]) - 30 - stack[q.id], top + h + 8, H - 12);
+      const X = clamp(Cam.sx(at[0]), w / 2 + 6, W - w / 2 - 6), e = q.t, over = b => b && X + w / 2 > b.x0 - 4 && X - w / 2 < b.x1 + 4, box = G.match && G.matchHudBox, top = over(box) ? box.y1 + 36 * big : this.title && over(this.title.box) ? this.title.box.y1 - 4 : 0; const lim = top + h + 8, up = Cam.sy(at[1]) - 30 - stack[q.id]; q.low = !!q.o.flip && (!!q.o.under || up < lim + (q.low ? 14 : -12)); let Y = clamp(q.low ? Cam.sy(at[1] + q.o.flip) + h + 14 : up, lim, H - 12); // (o.flip, game px from there to the feet: where there is no room above, the tag goes under the hero and not over the face)
       for (const b of placed) if (b.id === q.id && Math.abs(b.y - Y) < h + 3) Y = b.y + h + 5; else if (b.id !== q.id && Math.abs(b.x - X) < (b.w + w) / 2 + 3 && Math.abs(b.y - Y) < h + 3) Y = b.y - h - 5 < top + h + 8 ? b.y + h + 5 : b.y - h - 5; // (two heroes close together: one tag above the other)
       placed.push({ id: q.id, x: X, y: Y, w, x0: X - w / 2, x1: X + w / 2, y0: Y - h, y1: Y }); const z = e < 1 && on ? 0.6 + 0.52 * Math.sin(e * 2.2) : e;
       stack[q.id] += h + 5;
       ctx.save(); ctx.globalAlpha = e; ctx.translate(X, Y); ctx.scale(z, z);
-      ctx.fillStyle = 'rgba(24,26,32,0.9)'; ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(24,26,32,0.9)'; ctx.beginPath(); if (q.low) { ctx.moveTo(-6, 1 - h); ctx.lineTo(6, 1 - h); ctx.lineTo(0, -8 - h); } else { ctx.moveTo(-6, -1); ctx.lineTo(6, -1); ctx.lineTo(0, 8); } ctx.closePath(); ctx.fill();
       pill(0, -h, w, h, 'center'); ctx.strokeStyle = PCOL[q.id]; ctx.lineWidth = 2; rr(-w / 2, -h, w, h, h / 2); ctx.stroke();
       const press = reduceMotion ? 0 : Math.max(0, Math.sin(G.clock * 5)) * 1.8; let x = -w / 2 + 9;
       for (const wt of q.what) x += drawBtn(q.id, wt, x, -h / 2 + press - 0.6, { size: S, align: 'left' }) + 3;
