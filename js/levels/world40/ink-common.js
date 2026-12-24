@@ -36,6 +36,15 @@ const IC = {
   puff(kind, x, y, size, a = 1, k = 0, rot = 0) { if (a <= 0.01) return; IW.put(this.puffSp(kind, ((k % 3) + 3) % 3), x, y, rot, size / 78, size / 78, a); },
   // the shared effects' soft balls, in this world's own way: which paint, by their colour
   soft(q, u) { const m = /(\d+)[, ]+(\d+)[, ]+(\d+)/.exec(q.col) || [0, 200, 200, 200], c = q.col[0] === '#' ? hexRgb(q.col.slice(0, 7)) : [+m[1], +m[2], +m[3]], l = (c[0] + c[1] + c[2]) / 3, warm = c[0] - c[2]; this.puff(q.ink || (l < 130 ? 'soot' : warm > 26 ? 'sand' : 'steam'), q.x, q.y, q.size * 2.5, Math.min(0.92, u * 1.5), q.k === undefined ? (q.k = (Math.random() * 3) | 0) : q.k, q.rot); },
+  // ----- the three power cores: 0 the ember, 1 the gear heart, 2 the lantern bulb. (x, y) the middle, about 40 px across
+  coreSp(k) {
+    return IW.sp('core' + k, 90, 90, 45, 45, c => {
+      if (k === 0) { const P = IW.blob([-19, 4, -17, -10, -6, -19, 8, -18, 19, -8, 18, 8, 8, 19, -8, 18]); IW.body(c, P); IW.wash(c, P, '#ffcf4a', { to: '#ee6a22', dir: [8, -20, -8, 20], bloom: 0, lo: '#b8321a' }); const L = [[-17, -6, -8, -3, -4, 6, -9, 16], [-4, 6, 6, 4, 10, -6, 6, -17], [6, 4, 13, 10, 11, 16], [10, -6, 18, -4]]; IW.lines(c, L, 4, '#a8341a', { a: 0.1, b: 0.4 }); IW.lines(c, L, 1.7, '#fff3b8', { a: 0.1, b: 0.5 }); IW.white(c, [[-2, -14, 6, -13, 12, -8]], 2.6, 0.95, { smooth: true }); IW.pen(c, P, 2.2, { seed: 4 }); }
+      else if (k === 1) { IR.gear(c, 0, 0, 22, 10, '#f2b632', { seed: 4, spokes: 0, th: 2.4, hub: 0.3, rust: 0 }); const H1 = IW.path(g => { g.moveTo(0, 11); g.bezierCurveTo(-15, 1, -11, -11, -4.6, -10); g.bezierCurveTo(-1.4, -9.6, 0, -7, 0, -5); g.bezierCurveTo(0, -7, 1.4, -9.6, 4.6, -10); g.bezierCurveTo(11, -11, 15, 1, 0, 11); g.closePath(); }); IW.thing(c, H1, '#d8432e', { w: 1.9, d: 5 }); IW.white(c, [[3, -7, 7, -5, 7, -1]], 1.8, 0.95, { smooth: true }); }
+      else { const B = IW.path(g => { g.moveTo(-8, 13); g.bezierCurveTo(-9, 5, -18, 1, -18, -8); g.bezierCurveTo(-18, -30, 18, -30, 18, -8); g.bezierCurveTo(18, 1, 9, 5, 8, 13); g.closePath(); }); IW.body(c, B); IW.wash(c, B, '#ffe58a', { to: '#f7b832', dir: [6, -24, -4, 14], bloom: 0, lo: '#b8661c' }); IW.lines(c, [[-5, 12, -6, -2, -2, -8, 0, -2, 2, -8, 6, -2, 5, 12]], 1.8, '#c8561e', { smooth: true }); IW.pen(c, B, 2.1, { seed: 4 }); IR.plate(c, IW.box(-9, 12, 18, 13, 2.5), IR.col.brass, { riv: 0, d: 4, w: 1.8 }); IW.lines(c, [[-8, 16.5, 8, 15.5], [-8, 21, 8, 20]], 1.3); IW.white(c, [[4, -21, 11, -17, 13, -9]], 2.6, 0.95, { smooth: true }); }
+    }, 1.8);
+  },
+  core(k, x, y, s = 1, rot = 0) { IW.put(this.coreSp(k), x, y, rot, s); },
   streak() { return IW.sp('streak', 130, 12, 65, 6, c => { Quill.line(Quill.raw(c), [-60, 0.5, -10, -0.6, 60, 0.4], 3, 'rgba(255,250,236,0.95)', { a: 0.6, b: 0.25 }); Quill.line(Quill.raw(c), [-52, 2.2, 0, 1.4, 50, 2], 1.1, IW.a(IW.INK, 0.65), { a: 0.6, b: 0.2 }); }, 1); },
 
   // ----- the gold rivet

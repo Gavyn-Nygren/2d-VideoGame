@@ -2,14 +2,14 @@
 'use strict';
 
 /* ===== 40-1 Part 4: The Boiler (IRON_PHASES.boiler) =================================================================
-   Inside. Dark charcoal paper, chalk line, the furnace glow the only warm colour apart from the heroes. One holds
+   Inside, at night: blue iron lit from below by the fire (the pictures: IBO, ink-boiler.js). One holds
    something open while the other dashes through, then they leapfrog. Its twist: PRESSURE.
    A long boiler corridor scrolling right: six VALVES (V0..V5), and between them five steam STRETCHES (S0..S4), a
    curtain of jets from the ceiling pipe to the grating. Valve k shuts the stretch on each side of it (k-1 and k)
    while a hero holds the action at its wheel. The jets come back `warm` s after letting go (a hiss first).
    PRESSURE: a held valve fills its dial in `red` s (gold `goldRed`). In the red it KICKS: the jets on its stretches
    blast for `kickT` s (a Clang for anyone in them) and the holder is knocked off. Letting go BLEEDS it (`bleed`/s):
-   the jets come back for that moment, so the dasher waits in an ALCOVE (the chalk arches marked SAFE: no jet there).
+   the jets come back for that moment, so the dasher waits in an ALCOVE (a little tin shelter with a striped roof: the steam breaks on it).
    THE LEAPFROG (ironBoilerStep): at step n the holder holds Vn; the dasher runs from V(n-1) through S(n-1) and S(n)
    to V(n+1), and holds it for the other. Step 0 starts with both at V0. After V5 the core room.
    THE CORE: a glowing ember in a cage with two locking wheels on opposite sides. Both turn (hold the action) for
@@ -46,15 +46,11 @@ function ironBoilerSetup(st, L) {
   ph.core = { st: 'shut', prog: 0, t: 0, breath: { st: 'wait', t: 0, x: 0, dir: 1 }, lift: 0 };
   ph.safeX = [K.valves[0], K.valves[0]];
   st.cam = { x: 0, y: K.camY };
-  G.players.forEach((p, k) => Object.assign(p, { x: K.valves[0] - 70 + k * 44 - p.w / 2 - st.cam.x, y: -p.h - st.cam.y, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
+  G.players.forEach((p, k) => Object.assign(p, { x: K.valves[0] - 70 + k * 44 - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   ironRivetsSetup(st, K.rivets);
   const s = ironStats(st); Object.assign(s, { kicks: s.kicks || 0, bleeds: s.bleeds || 0 });
   Object.assign(st.tick, { hidden: true });
   ph.solids = [{ x0: -60, y0: 0, x1: K.end + 60, y1: 90, kind: 'floor' }, { x0: -60, y0: -700, x1: 0, y1: 90, kind: 'wall' }, { x0: K.end, y0: -700, x1: K.end + 60, y1: 90, kind: 'wall' }];
-  ph.prep = [];
-  for (let k = 0; k < 5; k++) ph.prep.push(() => IRON_ART.boilerWall(k));
-  ph.prep.push(() => IRON_ART.boilerFloor(), () => IRON_ART.furnace(), () => IRON_ART.valve(), () => IRON_ART.valveStand(), () => IRON_ART.nozzle(),
-    () => IRON_ART.porthole('hollow'), () => IRON_ART.porthole('candy'), () => IRON_ART.emberCage());
 }
 
 function ironBoilerStep(st, dt) {
@@ -70,7 +66,6 @@ function ironBoilerStep(st, dt) {
   ironBoilerCore(st, dt);
   ironBoilerCamera(st, dt);
   ironRivetsStep(st, dt);
-  ironBoilerHints(st);
 }
 function ironBoilerGold(st) { ironGoldOnce(st, 'boiler', 'Gold help! The valves never kick now, and the steam waits longer.'); }
 /* --- valves: hold to shut; pressure; the kick; the bleed --- */
@@ -202,120 +197,54 @@ function ironBoilerPlan(st) {
   out[d] = { why: 'dash', x: goal, say: shut ? (ph.n < 5 ? 'Steam off! Run to valve ' + (ph.n + 2) + '.' : 'Steam off! Run to the core.') : 'Wait for the steam to stop.' };
   return out;
 }
-function ironBoilerHints(st) {
-  const ph = st.ph, P = ironBoilerPlan(st);
-  for (const id of [0, 1]) {
-    const s = P[id] && P[id].say;
-    if (s && ph['said' + id] !== s) { ph['said' + id] = s; ironHint(st, id, s, { life: 3.2, cpu: '' }); }
-    if (!s) ph['said' + id] = null;
-  }
-}
-
-/* --- drawing (dark paper: chalk on charcoal) --- */
-function ironBoilerDrawBack(st) {
-  const ph = st.ph, K = IRONBOILER, d = SKETCH.live(ctx, 6140, SKETCH.boil()), cx = st.cam.x;
-  d.dark = true;
-  ironScreen(st, () => SKETCH.paper(ctx, 'dark'));
-  for (let k = 0; k < 5; k++) { const x = k * 960; if (x > cx + W || x + 960 < cx) continue; SKETCH.blit(ctx, IRON_ART.boilerWall(k), x, K.camY); }
-  // the firelight: a warm wash up the walls from the fire bed, fire doors between the valves, daylight in at the portholes
-  const t = G.clock, breath = 0.85 + 0.08 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9);
-  IRON_LIGHT.pools('boiler:floor', cx, K.camY, W, H, [[80, 470, 330, '255,120,46', 0.34, 0.8], [480, 480, 420, '255,132,50', 0.36, 0.7], [880, 470, 330, '255,120,46', 0.34, 0.8]], breath);
-  for (const x of [1220, 1900, 3260]) if (Math.abs(x - cx - 480) < 700) IRON_LIGHT.port(x, -214, t + x);
-  for (const x of [540, 2700]) if (Math.abs(x + 20 - cx - 480) < 800) IRON_LIGHT.shaft(ctx, [[x - 32, -280], [x + 70, -240], [x + 210, 0], [x + 10, 0]], x < 1000 ? '150,196,226' : '244,170,196', 0.34);
-  // portholes onto the old worlds, the furnace at the core
-  for (const [x, w] of [[560, 'hollow'], [2700, 'candy']]) if (Math.abs(x - cx - 480) < 700) SKETCH.blit(ctx, IRON_ART.porthole(w), x, -264);
-  const fx = K.core.fx;
-  if (Math.abs(fx - cx - 480) < 900) {
-    SKETCH.blit(ctx, IRON_ART.furnace(), fx, -182);
-    if (!ph.core.cold) IRON_ART.flames(ctx, fx, -182, 70, G.clock);
-  }
-  for (let k = 0; k < 5; k++) { const x = k * 960; if (x > cx + W || x + 960 < cx) continue; SKETCH.blit(ctx, IRON_ART.boilerFloor(), x, K.camY); }
-  // the fire bed glowing up through the girders
-  IRON_LIGHT.coals(cx - 10, cx + W + 10, 22, 72, t);
-  IRON_LIGHT.sparks(cx, cx + W, 80, -170, t, 26);
-  // the stretches: nozzles along the ceiling pipe, the jets, the floor vents, the SAFE arches
-  for (const J of ph.jets) {
-    const s = ironBoilerStretch(J.j);
-    if (s.b < cx - 60 || s.a > cx + W + 60) continue;
-    for (let x = s.a + 30; x < s.b; x += 80) {
-      if (s.alc.some(c => Math.abs(x - c) < K.alcoveW / 2)) continue;
-      SKETCH.blit(ctx, IRON_ART.nozzle(), x, K.ceil);
-      if (J.on) IRON_ART.steam(d, x, K.ceil + 2, 0, 1, G.clock + x * 0.01);
-      else if (J.offT < K.warm * 0.6) { d.stroke([[x, K.ceil + 6], [x + 0.5, K.ceil + 18]], { w: 1.4, col: '#cfe0e8', sh: 0 }); d.word('hss', x + 10, K.ceil + 30, 9, { col: '#efe8d8' }); }
-      else d.stroke([[x, K.ceil + 8], [x + 0.5, K.ceil + 14]], { w: 1.2, col: '#cfe0e8', sh: 0, alpha: 0.6 });
-      d.shape([[x - 22, -1], [x + 22, -1], [x + 22, 4], [x - 22, 4]], { w: 1, corner: 30, ink: true });
-      for (let k = -2; k <= 2; k++) d.line(x + k * 8 - 2, 4, x + k * 8 + 3, -1, { w: 1.4, col: IRON_P.core, ov: 0 });
+/* --- drawing (the pictures: IBO, ink-boiler.js) --- */
+function ironBoilerAsks(st) {
+  const ph = st.ph, K = IRONBOILER, P = ironBoilerPlan(st), c = ph.core; if (c.st === 'lift') return null;
+  return G.players.map((p, id) => {
+    const q = P[id], cx = p.x + p.w / 2, pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
+    if (!p.alive || !q.why) return null;
+    if (q.why === 'wheel') {
+      const b = c.breath, d = cx - b.x; if (b.st === 'go' && d < 0 && d > -170) return ['jump', 'Jump the flame!'];
+      return Math.abs(cx - q.x) > K.grab ? pt(q.x, -92, 'This wheel') : ['act', c.turning && c.turning[id === ph.first ? 1 : 0] ? 'Hold: turn it' : 'Hold together!'];
     }
-    for (const ax of s.alc) {
-      d.stroke([[ax - 30, 0], [ax - 30, -60], [ax, -84], [ax + 30, -60], [ax + 30, 0]], { w: 2.4, curve: true, col: '#efe8d8' });
-      d.hatch([[ax - 26, 0], [ax - 26, -58], [ax, -80], [ax + 26, -58], [ax + 26, 0]], { a: 60, gap: 3, w: 0.6, force: true, alpha: 0.35, col: '#efe8d8' });
-      d.word('SAFE', ax, -98, 13, { align: 'center', col: IRON_P.core, w: 2 });
+    if (q.why === 'hold') {
+      const v = ph.valves[ph.n]; if (Math.abs(cx - v.x) > K.grab) return pt(v.x, -206, 'This valve');
+      return v.kick > 0 ? null : v.p > 0.75 && v.held === id && !ironHasGold(st, 'boiler') ? ['act', 'Let go!'] : v.held === id && v.p > 0.2 ? null : v.held < 0 && v.p > 0.35 ? null : ['act', 'Hold: stop the steam'];
     }
-  }
-  // valves, dials
-  for (const v of ph.valves) {
-    if (Math.abs(v.x - cx - 480) > 620) continue;
-    SKETCH.blit(ctx, IRON_ART.valveStand(), v.x, 0);
-    SKETCH.blit(ctx, IRON_ART.valve(), v.x, -98, { rot: v.spin });
-    IRON_ART.dial(ctx, v.x + 54, -82, 19, v.p);
-    if (v.kick > 0) for (let i = 0; i < 4; i++) d.cloud(v.x + 30 + i * 22, -120 - i * 12, 14 + i * 4, { fill: '#9a948a', fillAlpha: 0.4, puffs: 6, w: 1.1, curls: 1, col: '#efe8d8' });
-    else if (v.p > 0 && v.held < 0) d.word('TSSS', v.x + 70, -120, 11, { col: '#efe8d8', rot: -0.15, w: 1.4 });
-    d.word(String(v.i + 1), v.x - 40, -150, 16, { align: 'center', col: '#efe8d8', w: 2 });
-  }
+    // the runner: the next shelter while it blows, the valve once it is quiet
+    const next = ironBoilerNextSpot(cx, q.x), j = ironBoilerStretchAt((cx + next) / 2), on = j >= 0 && ph.jets[j].on, v = ph.valves[Math.min(5, ph.n)];
+    if (on) return ph.n > 1 || ironBoilerStretchAt(cx) >= 0 ? null : pt(cx, p.y - 26, 'Wait...');
+    return j < 0 || v.p > 0.62 && v.held >= 0 ? pt(next, ironBoilerInAlcove(next) ? -136 : -206, 'Next stop') : pt(q.x, -206, ph.n < 5 ? 'Run! Valve ' + (ph.n + 2) : 'Run!');
+  });
 }
-function ironBoilerDraw(st) {
-  const ph = st.ph, K = IRONBOILER, C = K.core, c = ph.core, d = SKETCH.live(ctx, 6150, SKETCH.boil());
-  d.dark = true;
-  // the ember cage and its wheels
-  const cy = -70, lift = c.lift;
-  SKETCH.blit(ctx, IRON_ART.emberCage(), C.x, 0, { alpha: 1 - lift * 0.8 });
-  const ex = C.x, ey = cy - 30 - lift * 120;
-  const glow = c.cold ? 0.15 : 0.5 + Math.sin(G.clock * 6) * 0.08;
-  SKETCH.glow(ctx, ex, ey, 120, '255,150,60', glow);
-  d.ellipse(ex, ey, 22, 20, { fill: c.cold ? '#7a6a60' : IRON_P.ember, w: 2, col: '#efe8d8' });
-  d.ellipse(ex - 6, ey - 6, 8, 7, { fill: IRON_P.coreHot, w: 0.8, ink: false });
-  for (const s of [-1, 1]) {
-    const wx = C.x + s * C.wheel;
-    SKETCH.blit(ctx, IRON_ART.valve(), wx, -70, { rot: (c.turning && c.turning[(s + 1) / 2] ? G.clock * 3 : 0) + s });
-    d.stroke([[wx, -70], [C.x + s * 40, -50]], { w: 3, col: '#efe8d8', sh: 0 });
-  }
-  if (ph.n >= 6 && c.st === 'shut') {
-    // the progress: a chalk ring filling
-    const k = c.prog / C.need;
-    if (k > 0) d.stroke(SKETCH.ell(C.x, -150, 18, 18, 24, 0, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2), { w: 4, col: IRON_P.core, curve: true, sh: 0 });
-    const b = c.breath;
-    if (b.st === 'tell') d.word('HUFF...', C.fx - 60, -40, 16, { align: 'center', col: IRON_P.ember, w: 2 });
-    if (b.st === 'go') { IRON_ART.flames(ctx, b.x, -14, 26, G.clock * 2); d.speed(b.x - b.dir * 30, -14, -b.dir * 90, 0, 4, { w: 1.2, col: '#f2b25a' }); }
-  }
-  // the furnace light pooled near the core
-  const fl = 1 + Math.sin(G.clock * 9) * 0.05;
-  if (!c.cold) SKETCH.glow(ctx, C.fx, -182, 420 * fl, '255,140,60', 0.22);
+// the next place out of the steam on the way from x to the goal
+function ironBoilerNextSpot(x, goal) {
+  const K = IRONBOILER, d = Math.sign(goal - x) || 1; let best = goal; for (let j = 0; j < 5; j++) for (const a of ironBoilerStretch(j).alc) if ((a - x) * d > 20 && (best - a) * d > 0) best = a; for (const v of K.valves) if ((v - x) * d > 20 && (best - v) * d > 0) best = v; return best;
 }
-function ironBoilerDrawTop(st) {
-  // the dark: everything far from a light sinks into the charcoal (the furnace, the heroes' own glow)
-  const ph = st.ph;
-  if (!ph.core.cold) ironScreen(st, () => SKETCH.gloom(ctx, IRONBOILER.core.fx - 120 - st.cam.x, -182 - st.cam.y, 400, 2600, '18,14,30', 0.28));
+function ironBoilerHero(st, p) {
+  const ph = st.ph, K = IRONBOILER, cx = p.x + p.w / 2, grip = (x, y, r, t) => ({ hands: [0, 1].map(k => { const a = 2.2 - k * 1.26 + Math.sin(t) * 0.3; return [x - cx + Math.cos(a) * r, y + 4 + Math.sin(a) * r]; }), gaze: [0, -0.8], mood: 'fierce', tilt: Math.sin(t) * 0.05 });
+  if (ph.core.st === 'lift') return { pose: ph.core.t > 0.4 ? 'cheer' : null, mood: 'wow', gaze: [cx < K.core.x ? 0.8 : -0.8, -0.8], face: cx < K.core.x ? 1 : -1 };
+  if (!p.input.act || !p.grounded) return null;
+  for (const v of ph.valves) if (v.held === p.id) return Object.assign(grip(v.x, -52, 25, v.spin * 2), v.p > 0.75 ? { mood: 'scared' } : null);
+  if (ph.n >= 6 && ph.core.turning) for (const s of [-1, 1]) if (ph.core.turning[(s + 1) / 2] && Math.abs(cx - K.core.x - s * K.core.wheel) < K.grab) return grip(K.core.x + s * K.core.wheel, -50, 25, G.clock * 5);
+  return null;
 }
 
 IRON_PHASES.boiler = {
   setup(st, L) { ironBoilerSetup(st, L); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironCoast(st, dt, ph.solids); },
-  step(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironBoilerStep(st, dt); },
+  step(st, dt) { ironBoilerStep(st, dt); },
   plan(st) { return ironBoilerPlan(st); },
   busy(st) { return st.ph.core.st === 'lift'; },
   labels() { return ['valve', 'valve']; },
-  hudText(st) {
-    const ph = st.ph;
-    if (ph.n >= 6) return 'The core: turn both wheels';
-    const v = ph.valves[ph.n];
-    return 'Valve ' + (ph.n + 1) + ' of 6  ·  Pressure ' + Math.round(v.p * 100) + '%';
-  },
-  drawBack(st) { ironBoilerDrawBack(st); },
-  draw(st) { ironBoilerDraw(st); },
-  drawTop(st) { ironBoilerDrawTop(st); },
+  asks(st) { return ironBoilerAsks(st); },
+  hero(st, p) { return ironBoilerHero(st, p); },
+  // both heroes, the valve and the next shelters; at the end the cage with the furnace beside it
+  eye(st) { const ph = st.ph; return { z: 1.24, min: 1, foot: 86, pad: [170, 60], keep: ph.n >= 6 ? [[3700, -300, 4250, 40]] : [], box: [-60, -420, IRONBOILER.end + 60, 86] }; },
+  sky(st) { IBO.skyAll(st); },
+  back(st) { IBO.back(st); },
+  draw(st) { IBO.draw(st); },
   music() { return { song: 'ironworks', amb: 'ironBelly' }; },
   stat(st) { const s = st.stats.boiler; return s ? { label: 'Valve kicks', value: s.kicks || 0 } : null; },
-  leave() { for (const k of ['iron:boiler', 'iron:furnace', 'iron:porthole', 'iron:valve', 'iron:nozzle', 'iron:embercage']) SKETCH.forget(k); IRON_LIGHT.forget(); },
 };
 
 /* --- sounds --- */
