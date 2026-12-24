@@ -314,7 +314,7 @@ function tthHengeGrab(st, p) {
 }
 function tthHengeDrop(st, p) {
   const ph = st.ph, P = ph.P[p.id], S = ph.stone, L = TTHHENGE.log, B = ph.brook, cx = tthHengeCx(p), l = P.log, front = S.x + S.hw;
-  const land = x => { l.s = 'fall'; l.x = x; l.y = p.y - 12; l.vy = -80; l.lock = L.lock; l.by = -1; P.log = null; tthStats(st).carried[p.id]++; Sfx.play('tthHengeDrop', p.id); tthHengeDone(st, p.id, ['carry', 'front', 'bridge', 'gold']); };
+  const land = x => { l.s = 'fall'; l.x = x; l.y = p.y - 12; l.vy = -80; l.lock = L.lock; l.by = -1; P.log = null; tthStats(st).carried[p.id]++; Sfx.play('tthHengeDrop', p.id); tthHengeDone(st, p.id, ['carry', 'front', 'bridge', 'need', 'gold']); };
   // into the stream: the next free place of the log road
   const onFront = P.on && cx > front - L.topDrop, inFront = !P.on && cx > front - 8 && cx < front + L.far;
   if (!B.done && ((cx > B.x0 - 44 && cx < B.x1 + 44) || ((onFront || inFront) && tthHengeSpot(ph) > B.x0 - 14))) {

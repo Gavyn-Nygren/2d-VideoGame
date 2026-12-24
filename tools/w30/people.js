@@ -66,7 +66,7 @@ function people({ era, kind, seat, seed, skill }) {
   };
 
   // how far the era has come: anything that only moves when the pair gets something done
-  const far = S => { const ph = S.ph, D = T.TTH_PHASES[S.phase], g = D.progress ? D.progress(S) : null, h = D.hudText ? String(D.hudText(S)).replace(/\d+:\d\d(\.\d)?|\d+(\.\d+)? ?s\b/g, '') : ''; return [S.phase, g ? g.n : '', h, Math.round(S.cam.x / 40), Math.round(S.cam.y / 40), ph.stage || '', ph.mode || '', S.stats.help.length].join('|'); };
+  const far = S => { const ph = S.ph, D = T.TTH_PHASES[S.phase], g = D.progress ? D.progress(S) : null, h = D.hudText ? String(D.hudText(S)).replace(/\d+:\d\d(\.\d)?|\d+(\.\d+)? ?s\b/g, '') : ''; return [S.phase, g ? g.n : '', h, Math.round(S.cam.x / 40), Math.round(S.cam.y / 40), ph.stage || '', ph.mode || '', ph.brook ? ph.brook.n : '', S.stats.help.length].join('|'); };   // (brook: logs in the stream at Stonehenge)
   const watch = () => {
     const S = G.mst; if (!S || !S.thief) return; const p = G.players[me], o = G.players[1 - me], at = q => Math.round(q.x + q.w / 2 + S.cam.x) + ',' + Math.round(q.y + q.h + S.cam.y);
     for (const q of G.players) if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('nan', q.id ? 'Bo' : 'Pip'); G.mode = 'broken'; return; }

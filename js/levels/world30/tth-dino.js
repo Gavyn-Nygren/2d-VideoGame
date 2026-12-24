@@ -275,6 +275,8 @@ function tthDinoTip(st, id, key, text, again = 6, o = {}) {
 }
 // that player did it: take down a hint about it that is still showing
 function tthDinoDone(st, id, keys) { if (st.hints[id] && keys.includes(st.ph.hintKey[id])) st.hints[id] = null; }
+// both are past something, or it is gone: nothing said about it holds any more
+const tthDinoBehind = st => { for (const k of [0, 1]) tthDinoDone(st, k, ['smash', 'back', 'hands', 'near', 'toss', 'high', 'jump', 'pit', 'vine', 'cross', 'far', 'face', 'gold']); };
 // the action button's name in a hint (on touch: "the toss button", the word that is on the round button right now)
 function tthDinoAct(id, word) {
   if (tthDev(id) !== 'touch') return tthKey(id, 'act');
@@ -391,7 +393,7 @@ function tthDinoHit(st, p) {
   rumble(p.id, 0.4, 0.2, 80);
   tthDinoDone(st, p.id, ['smash', 'gold', 'clear']);
   if (o.kind === 'nap') {   // the baby dino wakes up and trots off after the herd
-    o.gone = true; o.cleared = true; o.runT = 0; tthDinoCells(ph.c, o.x0, o.x1, null);
+    o.gone = true; o.cleared = true; o.runT = 0; tthDinoBehind(st); tthDinoCells(ph.c, o.x0, o.x1, null);
     tthPop(st, mid, o.top - 26, 'Shoo!', C.gold, 22); Sfx.play('tthDinoSqueak');
     S.shoos = (S.shoos || 0) + 1;
   } else if (o.hits >= o.need) {
@@ -484,9 +486,9 @@ function tthDinoGates(st) {
       o.cleared = false; ph.fire.x = Math.min(ph.fire.x, o.x0 - TTHDINO.fire.cap);
     }
     if (o.cleared) continue;
-    if (o.gone) { o.cleared = true; continue; }
+    if (o.gone) { o.cleared = true; tthDinoBehind(st); continue; }
     if (held && ps.every(p => p.grounded && tthDinoPast(o, tthDinoCx(p), tthDinoFeet(p)))) {
-      o.cleared = true; o.gold = false; ph.progT = 0;
+      o.cleared = true; o.gold = false; ph.progT = 0; tthDinoBehind(st);
       if (!tthDinoBlocker(o)) { tthPop(st, o.x1 + 30, o.top - 70, o.kind === 'ledge' ? 'Up!' : 'Across!', '#9fe07f', 20); Sfx.play('tthDing'); }
       continue;
     }
@@ -776,6 +778,7 @@ function tthDinoHints(st) {
   if (hid < 0 || !o) return;
   const H = ps[hid], F = ps[1 - hid], hx = tthDinoCx(H), fx = tthDinoCx(F), fid = F.id;
   const hPast = tthDinoPast(o, hx, tthDinoFeet(H)), fPast = tthDinoPast(o, fx, tthDinoFeet(F));
+  if (fPast) tthDinoDone(st, fid, ['jump', 'pit', 'smash', Math.abs(fx - hx) < TTHDINO.toss.range ? 'near' : '']);
   if (tthDinoBlocker(o)) {
     const nap = o.kind === 'nap';
     if (!fPast && fx > o.x0 - 80) tthDinoTip(st, fid, 'smash', nap ? 'Shoo it away! Tap ' + tthDinoAct(fid, 'shoo') : 'Smash it! Tap ' + tthDinoAct(fid, 'smash'), 8);
