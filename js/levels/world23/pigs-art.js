@@ -58,7 +58,7 @@ const PIGDraw = {
   LIGHT: [[1, '#fff6e2', 0.34, '#ffe6b0', 0.24], [1.02, '#fff8e4', 0.32, '#ffe9a8', 0.24], [0.94, '#eef4f0', 0.16, '#fff6d8', 0.22], [1.02, '#fffaee', 0.26, '#fff0c8', 0.22], [0.9, '#ffe6d0', 0.3, '#ffb070', 0.28]],
   back(st) {
     if (!st || !st.e) return false; const V = Cam.view(), K = st.K, m = V.x + V.w / 2, S = [-1e9, K.gA.x, K.s0 - 160, K.town - 200, K.fair - 260]; let p = 0, k = 1; for (let i = 1; i < 5; i++) if (m > S[i] - 300) { p = i; k = clamp((m - S[i] + 300) / 800, 0, 1); } const a = this.LIGHT[Math.max(0, p - 1)], b = this.LIGHT[p], mix = i => a[i] + (b[i] - a[i]) * k; Lumen.look({ day: mix(0), dayCol: tMix(a[1], b[1], k), rays: mix(2), sunCol: b[3], bloom: mix(4), mist: 0, shadow: 0.34, deep: 0.1, soft: 0.28 });
-    let y = 0; for (let i = -4; i < 5; i++) y += st.f(m + i * 160) / 9; SEA.horizon(y + 120, () => { if (k < 1) Backdrop.draw(this.SKY[p - 1]); if (k > 0) { ctx.save(); ctx.globalAlpha = k; Backdrop.draw(this.SKY[p]); ctx.restore(); } }); return true;
+    let y = 0; for (let i = -4; i < 5; i++) y += st.f(m + i * 160) / 9; FARM.horizon(y + 120, () => { if (k < 1) Backdrop.draw(this.SKY[p - 1]); if (k > 0) { ctx.save(); ctx.globalAlpha = k; Backdrop.draw(this.SKY[p]); ctx.restore(); } }); return true;
   },
 
   // ---------- pigs and heroes
@@ -92,8 +92,8 @@ const PIGDraw = {
   },
   hero(st, e, t) {
     const o = { face: e.face, vx: e.on && !st.sl ? e.vx * 0.7 : 0, vy: e.on ? 0 : e.vy, grounded: !!e.on, tileGround: !!e.on, noShade: !e.on, mood: e.stun > 0 ? 'scared' : e.hug > 0 || st.phase === 'win' ? 'happy' : st.tank && st.tank.on ? 'scared' : e.flop > 0 ? 'fierce' : '' };
-    if (st.sl || e.flop > 0) { const a = st.sl ? (e.rot || 0) : e.on ? 0 : clamp(e.vy / 900, -0.5, 0.5) * e.face, f = st.sl ? 1 : e.face; ctx.save(); ctx.translate(e.x, e.y - 10); ctx.rotate(a + f * 1.38); SEA.hero(e.id, 0, 14, Object.assign(o, { vx: 0, grounded: false, noShade: true, face: f, hands: [[-9, -36], [9, -38]], mood: e.stun > 0 ? 'scared' : st.sl ? 'happy' : 'fierce' })); ctx.restore(); }
-    else { if (e.hug > 0 || st.phase === 'win') o.pose = 'cheer'; if (e.stun > 0) o.rot = Math.sin(e.stun * 14) * 0.5; SEA.hero(e.id, e.x, e.y, o); }
+    if (st.sl || e.flop > 0) { const a = st.sl ? (e.rot || 0) : e.on ? 0 : clamp(e.vy / 900, -0.5, 0.5) * e.face, f = st.sl ? 1 : e.face; ctx.save(); ctx.translate(e.x, e.y - 10); ctx.rotate(a + f * 1.38); FARM.hero(e.id, 0, 14, Object.assign(o, { vx: 0, grounded: false, noShade: true, face: f, hands: [[-9, -36], [9, -38]], mood: e.stun > 0 ? 'scared' : st.sl ? 'happy' : 'fierce' })); ctx.restore(); }
+    else { if (e.hug > 0 || st.phase === 'win') o.pose = 'cheer'; if (e.stun > 0) o.rot = Math.sin(e.stun * 14) * 0.5; FARM.hero(e.id, e.x, e.y, o); }
     if (e.mudT > 0 && !st.sl) this.pic('spl' + e.id, 40, 40, 20, 34, e.x, e.y, c => { for (const [a, b, r] of [[-7, -5, 3.8], [5, -8, 3.2], [-2, -15, 2.4], [8, -18, 2]]) { const P = FARM.soft(a - r, b, a - r * 0.3, b - r, a + r, b - r * 0.4, a + r * 0.7, b + r * 0.8, a - r * 0.1, b + r * 1.5, a - r * 0.6, b + r * 0.7); Quill.fill(c, P, '#5d4230'); Quill.ink(c, P, 0.7, 'rgba(32,20,18,0.8)', { seed: a + 20 }); } }, { al: Math.min(1, e.mudT / 2) });
   },
 
@@ -240,7 +240,7 @@ const PIGDraw = {
 
   draw(st) { if (st && st.e) Quill.bare(() => this.scene(st)); },
   scene(st) {
-    Lumen.mark(); const K = st.K, C = st.C, V = Cam.view(), t = this.t = reduceMotion ? 0 : G.clock, X0 = V.x - 40, X1 = V.x + V.w + 40; SEA.veil(true);
+    Lumen.mark(); const K = st.K, C = st.C, V = Cam.view(), t = this.t = reduceMotion ? 0 : G.clock, X0 = V.x - 40, X1 = V.x + V.w + 40; FARM.veil(true);
     PIGLand.land(st, V, 'l'); this.street(st, V); if (X1 > K.fair - 400) this.fair(st, V, t); this.side(st, V, t); this.corn(st, V, t); for (const q of C.trees) this.tree(st, q); for (const q of C.lines) this.line(st, q); this.deco(st, V, t); this.crowd(st, V, t); if (X1 > K.stage - 200) this.stage(st, t); if (X1 > K.wheel.x - 260 && X0 < K.wheel.x + 260) this.bigwheel(st);
     for (const m of C.muds) if (Cam.see(m.x + m.w / 2, st.f(m.x), m.w)) this.mud(st, m, t); for (const p of st.plats) if (p.kind !== 'gondola') this.plat(st, p, t); PIGLand.land(st, V, 'b'); for (const g of C.gates) this.gate(st, g, t); for (const b of st.boxes) this.box(b);
     for (const k of C.rocks) if (Cam.see(k.x, k.y, 60)) this.pic('rk' + k.k, 110, 80, 55, 62, k.x, k.y + 7, c => { if (k.k) { YP.form(c, FARM.soft(-32, 2, -34, -18, -26, -30, 24, -30, 34, -16, 26, 2), '#6f5440', { w: 1.8, ang: 0, size: [8, 26] }); YP.form(c, YP.oval(27, -14, 10, 15), '#c9a578', { w: 1.7 }); for (const q of [0.66, 0.34]) Quill.ink(c, YP.oval(27, -14, 10 * q, 15 * q), 0.9, 'rgba(94,56,30,0.85)', { seed: 4 }); Quill.lines(c, [[-26, -22, -4, -24, 14, -22], [-28, -12, -10, -14, 12, -12], [-24, -4, -4, -6, 14, -4]], 1.2, 'rgba(36,24,20,0.7)', { smooth: true }); QB.mushroom(c, -20, -28, 13, { cap: '#b5703c' }, 3); } else { QB.rock(c, 0, 0, 44, { mid: '#8b8a84' }, 3); QB.grass(c, -26, -12, () => 3, 11, ['#3f6238', '#6f9650'], 3); } }, { rot: Slope.slope(st.f, k.x) + (k.hit ? Math.sin(k.hit * 20) * 0.2 * Math.max(0, 1 - k.hit * 2) : 0) });
@@ -254,11 +254,11 @@ const PIGDraw = {
     const n = PIG.now(st); if (n && n.pin) for (const e of st.e) { ctx.strokeStyle = rgbaOf(PCOL[e.id], 0.5 + 0.3 * Math.sin(t * 20)); ctx.lineWidth = 3; ctx.setLineDash([6, 7]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.moveTo(e.x, e.y - 30); ctx.quadraticCurveTo((e.x + n.x) / 2, Math.min(e.y, n.y) - 78, n.x, n.y - n.s * 0.8); ctx.stroke(); ctx.setLineDash([]); }
   },
   top(st) {
-    if (!st || !st.e) return; SEA.veil(false); const V = Cam.view(), t = reduceMotion ? 0 : G.clock, r = Math.max(0, st.room); if (r > 1) return; // a few butterflies over the farm and the corn
+    if (!st || !st.e) return; FARM.veil(false); const V = Cam.view(), t = reduceMotion ? 0 : G.clock, r = Math.max(0, st.room); if (r > 1) return; // a few butterflies over the farm and the corn
     Quill.bare(() => { for (let i = 0; i < 4; i++) { const h = hash(i, 5), x = V.x + (((h % 997) / 997 * V.w * 1.4 + t * (16 + h % 14) - V.x * 0.2) % (V.w + 80) + V.w + 80) % (V.w + 80) - 40, y = V.y + V.h * (0.34 + (h >>> 10) % 40 / 100) + Math.sin(t * 1.7 + i * 2) * 22, w = Math.abs(Math.sin(t * 9 + i)); this.pic('fly' + i % 3, 30, 24, 15, 12, x, y, c => { const m = ['#d8a63c', '#e8dfc9', '#c9707c'][i % 3]; for (const d of [-1, 1]) { YP.form(c, FARM.soft(0, -1, d * 6, -9, d * 12, -7, d * 10, 0, d * 2, 2), m, { w: 1, size: [2, 6] }); YP.form(c, FARM.soft(0, 1, d * 7, 1, d * 8, 7, d * 3, 7), hexOf(qMix(m, '#4a3030', 0.2)), { w: 0.9, size: [1, 4] }); } Quill.line(c, [0, -5, 0, 6], 2, YP.ink, {}); }, { sx: 0.3 + w * 0.7, rot: Math.sin(t * 2 + i) * 0.3 }); } });
   },
   hud(st) {
-    if (!st || !st.e) return; SEA.chip('Pigs', `${st.caught}/8   Apples ${st.got}`); if (G.mode !== 'play') return; const g = PIG.now(st), V = Cam.view(), at = (e, d = 0) => ({ at: [clamp(e.x, V.x + 110, V.x + V.w - 110), Math.max(V.y + 80, e.y - 66 + d)] });
+    if (!st || !st.e) return; FARM.chip('Pigs', `${st.caught}/8   Apples ${st.got}`); if (G.mode !== 'play') return; const g = PIG.now(st), V = Cam.view(), at = (e, d = 0) => ({ at: [clamp(e.x, V.x + 110, V.x + V.w - 110), Math.max(V.y + 80, e.y - 66 + d)] });
     if (st.goal === 'hide' && g && g.st === 'hidden') { for (const e of st.e) if (st.C.folk.some(q => !q.seen && Math.abs(q.x - e.x) < 74)) HUD.prompt(e.id, 'act', 'flop!', at(e)); } else if (g && g.st === 'run' && st.caught === 0 && st.t > 8) for (const e of st.e) if (Math.abs(e.x - g.x) < 110 && !g.pin) HUD.prompt(e.id, 'act', 'flop!', at(e)); if (st.sl && st.sl.t < 4) for (const e of st.e) HUD.prompt(e.id, playerDevice(e.id).kind === 'kb' ? 'jump' : 'up', 'hop!', at(e)); if (g && g.mind === 'dig' && g.st === 'under') for (const e of st.e) if (Math.abs(e.x - g.x) < 150 && e.on) HUD.prompt(e.id, playerDevice(e.id).kind === 'kb' ? 'jump' : 'up', 'stomp!', at(e)); if (g && g.st === 'dizzy' && g.mind === 'tank') HUD.point(g.x, g.y - g.s - 30, {}); if (g && !['hidden', 'under'].includes(g.st) && (g.x < V.x + 10 || g.x > V.x + V.w - 10)) HUD.point(g.x, g.y - 60, {});
   },
 };

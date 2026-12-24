@@ -11,6 +11,16 @@
 'use strict';
 
 Object.assign(FARM, {
+  // ---------- small helpers for levels that own their tick and paint their heroes themselves
+  // time and a number, top right
+  chip(label, v) { const big = hudBig() ? 1.25 : 1, s = `${fmtTime(G.time)}   ${label} ${v}`; ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(s).width + 28 * big; pill(W - HUD.right, 12, w, 28 * big, 'right'); ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; text(s, W - HUD.right - 14 * big, 12 + 14.5 * big, 14 * big, C.paper, 'right', 'body'); },
+  // was the action pressed? (it only counts once)
+  pressed(p) { if (!p.pendingAct) return false; p.pendingAct = false; return true; },
+  // draws a backdrop as if the level ended at height `y`, so that its hills stay on the horizon
+  horizon(y, fn) { const m = Cam.mapH; Cam.mapH = () => y; try { fn(); } finally { Cam.mapH = m; } },
+  // hides the two real players while a level paints them itself (true at the start of draw, false in drawTop)
+  veil(on) { const st = G.mst; if (on) { st._al = G.players.map(p => p.alive); for (const p of G.players) p.alive = false; } else if (st._al) { G.players.forEach((p, k) => { p.alive = st._al[k]; }); st._al = null; } },
+  hero(id, x, y, o = {}) { const p = G.players[id], q = Object.assign({}, p, { alive: true, x: -PW / 2, y: -PH, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, tileGround: true, stun: 0, face: 1 }, o); ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.scale) ctx.scale(o.scale, o.scale); drawPlayer(q); ctx.restore(); },
   // ---------- hay, fruit, plants
   STRAW: ['#7a5424', '#a87a36', '#cda052', '#e3c078', '#f3dca0'],
   bale(c, s, seed = 1) {

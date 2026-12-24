@@ -97,7 +97,7 @@ const HDS = {
     if (e.jb > 0 && e.co > 0 && e.stun <= 0) { e.vy = -S.JUMP; e.on = 0; e.p = null; e.jb = 0; e.co = 0; e.cut = 1; Sfx.play('hdHop', e.id ? 0.9 : 1.05); }
     if (!e.on) { if (e.cut && !(i.jump || i.up) && e.vy < -260) { e.vy = -260; e.cut = 0; } const y0 = e.y; e.vy = Math.min(900, e.vy + S.G * dt); e.y += e.vy * dt; if (e.vy > 0) for (const q of st.plats) if (e.thru <= 0 && y0 <= q.y + 1 && e.y >= q.y && e.x > q.x0 - 8 && e.x < q.x1 + 8) { e.y = q.y; const v = e.vy; e.vy = 0; e.on = 1; e.p = q; Sfx.play('hdLand', clamp(v / 700, 0.7, 1.3)); if (v > 420) this.stomp(st, e, q); break; } if (e.y > 0) { e.y = 0; e.vy = 0; e.on = 1; e.p = st.plats[0]; } }
     else if (e.p && (e.x < e.p.x0 - 8 || e.x > e.p.x1 + 8)) { e.on = 0; e.p = null; }
-    if (!SEA.pressed(p) || e.stun > 0) return; e.idle = 0;
+    if (!FARM.pressed(p) || e.stun > 0) return; e.idle = 0;
     if (e.dog) { const k = this.plan(st, e); if (k) this.throwDog(st, e, k); else { e.no = 0.4; Sfx.play('hdNo'); } return; }
     const s = this.spot(st, e); if (s) { s.c = 0; e.dog = { r: e.id === 0 ? 1 : 0, y: e.id ? 1 : 0, t: 0 }; e.got = 0.3; e.last = st.t; Sfx.play('hdGrab', e.id ? 0.94 : 1.06); const q = this.at(st, s.x, -52); burst(q.x, q.y, e.id ? '#ffd23f' : '#ff5a3a', 7); }
   },

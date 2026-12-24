@@ -97,7 +97,7 @@ const RIDE = {
     // the engine
     st.putt -= dt * (0.5 + Math.abs(st.v) / 300 + (gas ? 0.5 : 0)); if (st.putt < 0 && !st.fail) { st.putt = 0.16; Sfx.play('rdPutt', 0.8 + Math.abs(st.v) / 900 + (gas ? 0.12 : 0)); st.puff = (st.puff || 0) + 1; if (st.puff % 2) FX.smoke(T.x + 34, T.y - 158, 1, gas ? 'rgba(90,80,96,0.7)' : 'rgba(230,226,230,0.6)', 8); if (gr && gas) FX.dust(T.x - 70, T.y, -1, 1); }
     // the horn
-    st.horn = Math.max(0, st.horn - dt); if (ok && SEA.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); }
+    st.horn = Math.max(0, st.horn - dt); if (ok && FARM.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); }
   },
   honk(st) {
     const x = st.T.x; Sfx.play('rdHorn'); FX.ring(x + 60, st.T.y - 110, 90, '#fff2b0', 6, 0.35); this.say('TOOOT!', x + 90, st.T.y - 190, '#ffe27a', 32); st.honks = (st.honks || 0) + 1; for (const c of st.crow) if (c.st !== 'off') this.shoo(st, c); for (const k of st.C.things) if (k.k === 'sheep' && !k.hit && k.x - x > -40 && k.x - x < 640) { k.hit = 1; k.t = 0; Sfx.play('rdBaa'); this.say(k.x % 2 ? 'BAAA!' : 'SORRY!', k.x, st.f(k.x) - 110, '#ffffff', 28); }
@@ -129,7 +129,7 @@ const RIDE = {
   boStep(st, dt) {
     const B = st.bo, p = G.players[1], I = p.input, ok = !st.fail && st.ph !== 'win', d = ok ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, up = ok && (I.up || I.jump); B.sw = Math.max(0, B.sw - dt); B.cd = Math.max(0, B.cd - dt); B.wob = Math.max(0, B.wob - dt); B.hold = ok && I.down && B.on ? B.hold + dt : 0; B.vx += clamp((B.hold ? 0 : d * 290) - B.vx, -2400 * dt, 2400 * dt); if (d && !B.hold) B.face = d; B.x = clamp(B.x + B.vx * dt, -164, 160); const y = this.pileY(st, B.x);
     if (up && !B.upW && B.on && !B.hold) { B.vy = -640; B.on = 0; Sfx.play('rdJump'); } B.upW = up; if (B.on) { if (y > B.y + 40) B.on = 0, B.vy = 0; else B.y += (y - B.y) * Math.min(1, dt * 18); } else { B.vy += (st.ph === 'top' ? 700 : 1500) * dt; B.y += B.vy * dt; if (B.y >= y && B.vy > 0) { B.y = y; B.vy = 0; B.on = 1; } } B.y = Math.max(B.y, -330);
-    if (ok && SEA.pressed(p) && B.cd <= 0) { p.pendingAct = false; B.sw = 0.26; B.cd = 0.3; Sfx.play('rdFork'); st.forks = (st.forks || 0) + 1; B.done = 0; } if (B.sw > 0.06) this.fork(st);
+    if (ok && FARM.pressed(p) && B.cd <= 0) { p.pendingAct = false; B.sw = 0.26; B.cd = 0.3; Sfx.play('rdFork'); st.forks = (st.forks || 0) + 1; B.done = 0; } if (B.sw > 0.06) this.fork(st);
   },
   // the fork: what flies past is pulled in, what is about to fall is pushed back, birds are batted off
   fork(st) {
@@ -182,7 +182,7 @@ const RIDE = {
   airStep(st, dt) {
     const A = st.air, C = st.C, p = G.players[0], I = p.input, x0 = A.x, y0 = A.y; A.t += dt; A.h = Math.min(1, A.h + dt / 17); if (st.fail) return; const dx = (I.right ? 1 : 0) - (I.left ? 1 : 0), dy = (I.down ? 1 : 0) - (I.up || I.jump ? 1 : 0), ax = dx * 1000 + Math.cos(A.t * 1.3) * 130 + (Math.abs(A.x - C.eye) > 360 ? (C.eye - A.x) * 3 : 0), ay = dy * 900 + Math.sin(A.t * 1.9) * 120 + (A.t < 1.4 ? (720 - A.y) * 6 : 0); st.gas = dx > 0 ? 1 : 0; A.vx += (ax - A.vx * 2.6) * dt; A.vy += (ay - A.vy * 2.6) * dt; A.x += A.vx * dt; A.y = clamp(A.y + A.vy * dt, 620, 900 + Math.max(0, 1.2 - A.t) * 3000); A.tilt += (clamp(A.vx / 1500 + Math.sin(A.t * 1.7) * 0.13, -0.32, 0.32) - A.tilt) * Math.min(1, dt * 4);
     this.hang(st, A.x, A.y, A.tilt, (A.vx + 0) , dt); st.fr = [clamp(A.vx - (A.pvx || 0), -14, 14), clamp(A.vy - (A.pvy || 0), -14, 14), 0]; A.pvx = A.vx; A.pvy = A.vy; st.v = A.vx; void x0; void y0;
-    if (SEA.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); } st.horn = Math.max(0, st.horn - dt); const K = A.o.find(o => o.kind === 'king'); if (K) K.y0 += (clamp(330 + (A.t - 6) * 90, 330, 700) - K.y0) * dt * 3;
+    if (FARM.pressed(p) && st.horn <= 0.5) { p.pendingAct = false; st.horn = 0.9; this.honk(st); } st.horn = Math.max(0, st.horn - dt); const K = A.o.find(o => o.kind === 'king'); if (K) K.y0 += (clamp(330 + (A.t - 6) * 90, 330, 700) - K.y0) * dt * 3;
     // what they lost on the road is in here too
     A.nx = (A.nx || 2.5) - dt; if (A.nx < 0 && A.n1 !== 14) { A.n1 = (A.n1 || 0) + 1; A.nx = 1.05; const i = A.n1; A.o.push({ kind: ['bale', 'pump', 'sack', 'bale', 'crate', 'corn', 'coop'][i % 7], c: i, load: 1, r: 400 + (i * 83) % 230, ph: Math.PI, v: 0.75 + (i % 3) * 0.14, y0: 480 + (i * 211) % 440, a: i, w: 1 + i % 2, x: C.eye - 500, y: 900, z: 0 }); }
     for (const o of A.o) { o.ph += o.v * dt; o.z = Math.sin(o.ph); o.a += o.w * dt; o.moo = Math.max(0, (o.moo || 0) - dt); let tx = C.eye + Math.cos(o.ph) * o.r, ty = o.y0 + Math.sin(o.ph * 0.7 + o.r) * 60; if (o.kind === 'king' && A.t > 19) ty = A.y - 40; if (o.bat) { o.r += 500 * dt; if (o.r > 1300) o.out = 1; } o.x = tx; o.y = ty; if (o.moo > 0) o.y -= 60 * o.moo;

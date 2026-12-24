@@ -10,7 +10,7 @@ const PIEDraw = {
   },
   W(c, P, m, o) { YP.form(c, P, m, Object.assign({ w: 1.8, size: [5, 18] }, o)); },
   HORIZON: { dunk: 126, storm: 150, giant: 190, ride: 118, tower: 122, last: 110 },
-  back(st) { if (!st || !st.R) return false; SEA.horizon(PIE.TY + this.HORIZON[st.R.k], () => Backdrop.draw(st.R.scene)); return true; },
+  back(st) { if (!st || !st.R) return false; FARM.horizon(PIE.TY + this.HORIZON[st.R.k], () => Backdrop.draw(st.R.scene)); return true; },
 
   // ---------- pies
   whole(kind, w, H, x, y, o) { const t = kind === 'giant' ? 30 : 36; this.pic(`p${kind}${w}x${H}`, w + 8, H + t + 8, w / 2 + 4, H + t + 4, x, y, c => PIEKit.pie(c, kind, w, H, t), o); },
@@ -205,7 +205,7 @@ const PIEDraw = {
   look(st) { const k = st.R.k, B = { rays: 0, shadow: 0.24, deep: 0.1, bloom: 0.2, soft: 0.28 }; Lumen.look(Object.assign(B, k === 'dunk' ? { day: 1.02, dayCol: '#fff6e4' } : k === 'storm' ? { day: 1, dayCol: '#ffefcc' } : k === 'giant' ? { day: 0.86, dayCol: '#ffe0b8', shadow: 0.32, deep: 0.16 } : k === 'ride' ? { day: 0.92, dayCol: '#ffeedd' } : k === 'last' ? { day: 0.9, dayCol: '#ffe6d4', shadow: 0.3 } : { day: 0.88, dayCol: '#ffe0cc', shadow: 0.3, deep: 0.16 })); },
   draw(st) { if (st && st.R) Quill.bare(() => this.all(st)); },
   all(st) {
-    SEA.veil(true); Lumen.mark(); this.look(st); const P = PIE, k = st.R.k, t = reduceMotion ? 0 : G.clock, CX = P.CX, TY = P.TY, V = Cam.view(), lamp = (x, y, r, c, a) => Lumen.lamp(x, y, r, c, a);
+    FARM.veil(true); Lumen.mark(); this.look(st); const P = PIE, k = st.R.k, t = reduceMotion ? 0 : G.clock, CX = P.CX, TY = P.TY, V = Cam.view(), lamp = (x, y, r, c, a) => Lumen.lamp(x, y, r, c, a);
     if (k === 'dunk' || k === 'last') { this.floor('#a87850', 118); this.bandstand(); for (const d of [-1, 1]) this.pic('bl' + d, 160, 140, 80, 118, CX + d * 396, TY + 126, c => { FARM.bale(c, 62, d + 3); c.save(); c.translate(-8, -60); FARM.pumpkin(c, 44); c.restore(); c.translate(32, -60); FARM.pumpkin(c, 26, '#c86a26'); }); this.judge(st, CX, TY + 26, 1, t); }
     else if (k === 'storm') { this.meadow(); this.goats(st, t); }
     else if (k === 'giant') { this.floor('#7f5a40', 168); this.ladders(); this.judge(st, CX, TY - 84, 0.86, t); this.pan(0); lamp(CX - 420, TY - 60, 330, '#ffb070', 0.6); lamp(CX + 420, TY - 60, 330, '#ffb070', 0.6); lamp(CX, TY - 330, 420, '#ffdcae', 0.7); }
@@ -241,7 +241,7 @@ const PIEDraw = {
   // how much breath is left. The gold end is where coming up counts as a PHEW!
   air(st, t) { if (G.mode !== 'play' || (G.match && G.match.phase !== 'live')) return; for (const E of st.e) { if (E.air > 0.985 || E.stun > 0) continue; const x = E.x + (E.k ? 1 : -1) * (st.R.sc * 17 + 24), y = PIE.mouthY(st, E) - st.R.sc * 9, r = 19, low = E.air < 0.24, z = low ? 1 + Math.sin(t * 24) * 0.09 : 1, a0 = -1.5708, A = 6.2832; ctx.save(); ctx.translate(x, y); ctx.scale(z, z); ctx.lineCap = 'butt'; YP.e(ctx, 0, 0, r + 6, r + 6, 'rgba(30,26,30,0.84)'); const arc = (w, m, k) => { ctx.lineWidth = w; ctx.strokeStyle = m; ctx.beginPath(); ctx.arc(0, 0, r - 1, a0, a0 + A * k); ctx.stroke(); }; arc(7, 'rgba(246,236,212,0.16)', 1); arc(7, 'rgba(214,164,64,0.55)', 0.24); arc(7, low ? '#eebc4c' : E.air < 0.5 ? '#e0a27a' : '#b4d6da', Math.max(0.01, E.air)); this.pic('lung' + (low ? 1 : 0), 30, 30, 15, 15, 0, 0, c => { for (const [bx, by, br] of [[-3.5, 2, 5], [4.5, -2.5, 3.6], [4, 5.5, 2.4]]) { YP.e(c, bx, by, br, br, low ? 'rgba(238,188,76,0.5)' : 'rgba(214,232,232,0.5)'); Quill.ink(c, YP.oval(bx, by, br, br), 1, low ? '#f4d48a' : '#eef4f0', { wob: 0 }); YP.e(c, bx + br * 0.35, by - br * 0.4, br * 0.24, br * 0.16, '#ffffff'); } }); ctx.restore(); } },
 
-  top(st) { if (!st || !st.R) return; SEA.veil(false); Quill.bare(() => this.crowd(st, reduceMotion ? 0 : G.clock)); },
+  top(st) { if (!st || !st.R) return; FARM.veil(false); Quill.bare(() => this.crowd(st, reduceMotion ? 0 : G.clock)); },
   // the curtain between two rounds: two halves of red velvet that run in from the sides
   curtain(st) {
     const m = G.match; let k = 1 - (st.cur === undefined ? 1 : st.cur); if (m && m.phase === 'end' && !m.end.final && m.t > MATCH.end - 0.42) k = Math.max(k, (m.t - MATCH.end + 0.42) / 0.38); k = clamp(k, 0, 1); k = k * k * (3 - 2 * k); if (k <= 0.01) return; const w = W * 0.53; for (const d of [-1, 1]) { const sp = artSprite('pie-cur', w + 4, H + 20, 0, 10, c0 => { const c = Quill.raw(c0), n = 10, f = w / n; for (let i = 0; i < n; i++) this.W(c, Quill.path(g => { const x = i * f; g.moveTo(x, -8); g.lineTo(x + f + 1, -8); g.bezierCurveTo(x + f + 3, H * 0.3, x + f - 4, H * 0.7, x + f + 1, H + 8); g.lineTo(x, H + 8); g.bezierCurveTo(x - 5, H * 0.7, x + 3, H * 0.3, x, -8); g.closePath(); }), i & 1 ? '#8f2c34' : '#a2363c', { w: 1.8, size: [30, 110], ang: 1.54, seed: i + 2, shade: 0.5 }); for (let i = 0; i < n; i++) { const x = i * f, g = c.createLinearGradient(x, 0, x + f, 0); g.addColorStop(0, 'rgba(30,6,16,0.6)'); g.addColorStop(0.5, 'rgba(255,190,170,0.16)'); g.addColorStop(1, 'rgba(30,6,16,0.42)'); c.fillStyle = g; c.fillRect(x, -8, f, H + 16); } QB.beam(c, w - 6, -8, w - 6, H + 8, 9, '#d0a04a', 5); }, 1); ctx.save(); if (d > 0) { ctx.translate(W, 0); ctx.scale(-1, 1); } ctx.translate(-w * (1 - k), 0); blitSprite(sp, 0, 0); ctx.restore(); }
