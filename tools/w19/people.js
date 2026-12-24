@@ -14,13 +14,13 @@
 // stood still for `--stuck` seconds. The picture is drawn as well (every `--draw` s), so faults of the painting count too.
 //
 //   node tools/w19/people.js <19-1|19-2|19-3|19-4> [--runs=12] [--first=1] [--styles=slow,rush] [--person=0|1] [--draw=1]
-//                            [--stuck=45] [--skill=easy|normal|hard] [--film=folder] [--trace=1] [--from=chase] [--watch=58,64]
+//                            [--stuck=45 (90 in 19-4, where duellists stand still by rule)] [--skill=easy|normal|hard] [--film=folder] [--trace=1] [--from=chase] [--watch=58,64]
 // --watch prints every sixth step of the computer while it is between those two columns (19-1).
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const code = process.argv[2], opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.split('=')[1] : d; };
-const runs = +opt('runs', 12), first = +opt('first', 1), draw = +opt('draw', 1), trace = +opt('trace', 0), film = opt('film', ''), stuckT = +opt('stuck', 45), from = opt('from', ''), watch = opt('watch', '');
+const runs = +opt('runs', 12), first = +opt('first', 1), draw = +opt('draw', 1), trace = +opt('trace', 0), film = opt('film', ''), stuckT = +opt('stuck', 0), from = opt('from', ''), watch = opt('watch', '');
 const all = { '19-1': 'good,slow,rush,wander,wait,keep,mash,new,chaos,lead,toss', '19-2': 'good,slow,mash,wait,new,rush,wander,chaos', '19-3': 'good,new,slow,wait,mash,rush,wander,chaos', '19-4': 'good,slow,mash,new,rush,wait,wander,chaos' };
 const styles = opt('styles', all[code] || '').split(','), only = opt('person', ''), skill = opt('skill', '');
 
@@ -103,7 +103,7 @@ const styles = opt('styles', all[code] || '').split(','), only = opt('person', '
     }, { code, style, human, seed: r, sk, from });
     let done = false, t = 0; const lines = [];
     while (!done && t < 700) {
-      done = await p.evaluate(({ s, stuck, draw, watch }) => { const P = window.__pipbo, d = window.__go(Math.round(s / P.DT), stuck, watch); if (draw) { if (P.updateParticles) P.updateParticles(1 / 60); P.render(1 / 60); } return d; }, { s: draw || 5, stuck: stuckT, draw, watch: watch && watch.split(',').map(Number) }); t += draw || 5;
+      done = await p.evaluate(({ s, stuck, draw, watch }) => { const P = window.__pipbo, d = window.__go(Math.round(s / P.DT), stuck, watch); if (draw) { if (P.updateParticles) P.updateParticles(1 / 60); P.render(1 / 60); } return d; }, { s: draw || 5, stuck: stuckT || (code === '19-4' ? 90 : 45), draw, watch: watch && watch.split(',').map(Number) }); t += draw || 5;
       if (trace && Math.round(t / (draw || 5)) % trace === 0) lines.push(await p.evaluate(({ t }) => { const st = G.mst, H = G.players; return t + 's ' + H.map(q => `${(q.x / T).toFixed(1)},${((q.y + q.h) / T).toFixed(1)}${q.grounded ? 'g' : 'a'}${q.alive ? '' : 'X'}`).join('  ') + ' ' + (st.part ?? st.phase ?? st.ph) + (st.sack ? ' sack ' + st.sack.s + st.sack.who + ' ' + (st.sack.x / T).toFixed(1) : '') + (st.rex ? ' rex ' + st.rex.st + st.rex.n : '') + ' ' + CPU.bubbles.map(b => (b && b.t > 0 ? '"' + b.text + '"' : '')).join(''); }, { t }));
       if (film && Math.round(t) % 6 === 0) fs.writeFileSync(path.join(film, `${code}-${String(r).padStart(2, '0')}-${style}-${String(Math.round(t)).padStart(3, '0')}.jpg`), Buffer.from((await p.evaluate(() => document.querySelector('canvas').toDataURL('image/jpeg', 0.8))).split(',')[1], 'base64'));
     }

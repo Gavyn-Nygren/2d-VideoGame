@@ -197,6 +197,7 @@ async function run({ code, human, style, seed, skill, max, trace, every, course,
       const q = where(p);
       if (!q) continue;
       if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) bug(`${p.name || p.id} is nowhere (not a number) at ${t.toFixed(1)} s`);
+      if (code === '14-4' && q.x < best[p.id] - 1500) best[p.id] = q.x; // (the next race starts at the beginning again: a long match is no trap)
       if (q.x > best[p.id] + 12) {
         best[p.id] = q.x;
         on = true;
