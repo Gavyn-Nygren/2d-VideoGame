@@ -22,18 +22,24 @@
 'use strict';
 
 const Painters = {
-  on: false, broken: false, hands: [], tasks: new Map(), list: [], ready: new Map(), box: [], now: [], soon: [], first: [], next: [], gen: 0, listed: false, _sig: '', _world: -1, _at: 0, _from: 0, _idle: 0, _next: 0, _turn: 0,
+  SMALL: 6e4, SPARE: 10, spare: 0,
+  on: false, broken: false, hands: [], tasks: new Map(), list: [], ready: new Map(), box: [], now: [], soon: [], first: [], next: [], gen: 0, listed: false, wait: 0, nearby: 0, fails: 0, _sig: '', _world: -1, _at: 0, _from: 0, _idle: 0, _next: 0, _turn: 0,
   can: typeof Worker === 'function' && typeof OffscreenCanvas === 'function' && typeof document !== 'undefined' && location.protocol !== 'file:',
 
-  // later: true for what is not in the picture yet
-  ask(key, make, args, later) {
+  // Is something of what is on the screen still being painted? busy(true): or of what is just outside it. For a loading screen
+  // between levels: it only knows while the level is drawn behind that screen.
+  busy(wide) { return this.on && (!this.listed || this.wait > 0 || !!wide && this.nearby > 0); },
+  // later: true for what is not in the picture yet. size: in pixels of the canvas. What is small (a hero's cap, a goat's leg) is
+  // painted here at once, up to SPARE ms a frame, so nobody walks about half painted; for the rest the smaller comes first.
+  ask(key, make, args, later, size = 1e9) {
     if (!this.on) return false;
     const cv = this.ready.get(key); if (cv) { this.ready.delete(key); return cv; }
     let t = this.tasks.get(key);
     if (!t) { if (!args && this.listed) return false; this.tasks.set(key, t = { key, args, state: args ? 'new' : 'unknown', near: 0 }); }
     if (t.state === 'no') return false;
     if (t.state === 'done') t.state = 'new';   // (the store has let go of it)
-    if (t.state === 'new') (later ? this.soon : this.now).push(t);
+    if (size < this.SMALL && !later && this.spare > 0 && (t.state === 'new' || t.state === 'unknown')) { t.state = 'done'; return false; }
+    t.size = size; if (t.state === 'new') (later ? this.soon : this.now).push(t);
     return true;
   },
 
@@ -41,15 +47,17 @@ const Painters = {
   tick() {
     const now = performance.now(), want = this.can && !this.broken && !G.manual && Quill.on();
     if (!want) { this.on = false; if (this.hands.length && now - this._idle > 20000) this.stop(); return; }
+    // (the laptop slept, or the page was away: that is not the painters' fault)
+    const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
     this._idle = now; const d = G.level.def, sig = [d.world, d.name, d.roomIndex || 0, canvas.width, canvas.height].join('|');
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
     if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 15000)) { this.fail('no answer'); return; }
-    this.take(); this.give();
+    this.spare = this.SPARE; this.take(); this.give();
   },
   begin(d, sig) {
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
     if (this._world !== d.world) { this.stop(); this._world = d.world; }
-    this._sig = sig; this.gen++; this.tasks.clear(); this.ready.clear(); this.list = []; this._next = 0; this.box = []; this.now = []; this.soon = []; this.first = []; this.next = []; this.listed = false; this._from = performance.now(); this.on = true;
+    this._sig = sig; this.gen++; this.tasks.clear(); this.ready.clear(); this.list = []; this._next = 0; this.box = []; this.now = []; this.soon = []; this.first = []; this.next = []; this.listed = false; this.wait = this.nearby = 1; this._from = performance.now(); this.on = true;
     if (!this.hands.length) {
       const kept = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('pipbo:')) kept[k] = localStorage.getItem(k); } } catch (e) { /* storage unavailable */ }
       const load = this.scripts(d.world); try { for (let i = 0; i < n; i++) { const h = { w: new Worker('js/painter-worker.js'), jobs: [], at: 0 }; h.w.onmessage = e => this.hear(h, e.data); h.w.onerror = e => this.fail(e.message); h.w.postMessage({ load, kept, world: d.world }); this.hands.push(h); } } catch (e) { this.fail(e.message); return; }
@@ -64,7 +72,7 @@ const Painters = {
     return all.filter(f => !other(f) && !/js\/(cpu\/levels|previews|3d)\//.test(f)).map(f => new URL(f, document.baseURI).href);
   },
   stop() { for (const h of this.hands) h.w.terminate(); this.hands = []; this._sig = ''; this.tasks.clear(); this.ready.clear(); this.box = []; this.list = []; },
-  fail(why) { console.warn('Painters: ' + why + '. The page paints this level itself.'); this.stop(); this.on = false; this.broken = true; },
+  fail(why) { console.warn('Painters: ' + why + '. The page paints this level itself.'); this.stop(); this.on = false; this.broken = ++this.fails > 1; },   // (one more try)
 
   hear(h, m) {
     if (m.gen !== this.gen) { if (m.cv) m.cv.close(); return; }
@@ -97,7 +105,7 @@ const Painters = {
     };
     for (let k = 0; k < 2; k++) for (const h of this.hands) if (h.jobs.length <= k) { const t = pick(); if (!t) return; if (!h.jobs.length) h.at = performance.now(); t.state = 'sent'; h.jobs.push(t); h.w.postMessage({ paint: { gen: this.gen, key: t.key, args: t.args } }); }
   },
-  // once a frame, after everything has asked: that is what is wanted from now on, the ground first
-  end() { const land = t => (t.args ? 0 : 1); this.first = this.now.sort((a, b) => land(a) - land(b)); this.next = this.soon; this.now = []; this.soon = []; this.give(); },
+  // once a frame, after everything has asked: that is what is wanted from now on, the ground first, then small before big
+  end() { const n = t => (t.args ? 0 : t.size); this.first = this.now.sort((a, b) => n(a) - n(b)); this.next = this.soon; this.wait = this.first.length; this.nearby = this.next.length; this.now = []; this.soon = []; this.give(); },
 };
 KEPT.push(Painters.ready);

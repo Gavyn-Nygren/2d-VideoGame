@@ -11,7 +11,7 @@
   S.localStorage = { getItem: k => (k in kept ? kept[k] : null), setItem: nothing, removeItem: nothing, key: () => null, length: 0 };
   S.matchMedia = () => ({ matches: false, addEventListener: nothing, addListener: nothing }); S.requestAnimationFrame = () => 0; S.ResizeObserver = class { observe() {} };
   S.Image = function () { return any; }; S.Element = S.HTMLElement = function () {}; S.HTMLCanvasElement = OffscreenCanvas; S.CanvasRenderingContext2D = OffscreenCanvasRenderingContext2D; S.getComputedStyle = () => any;
-  S.innerWidth = 960; S.innerHeight = 540; S.devicePixelRatio = 1; S.K3D = S.MOVER3 = S.cpuNav3 = any;
+  S.innerWidth = 960; S.innerHeight = 540; S.devicePixelRatio = 1; S.K3D = S.MOVER3 = S.cpuNav3 = any; S.mountPreviews = nothing;
 
   const jobs = new Map(); let names = [], gen = 0, level = 0;
   const load = m => { Object.assign(kept, m.kept); for (const f of m.load) try { importScripts(f); } catch (e) { console.warn('painter: ' + f + ': ' + e.message); } S.fit = nothing; };   // (the page says how big the picture is)

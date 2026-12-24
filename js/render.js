@@ -242,8 +242,8 @@ function artSprite(key, w, h, ox, oy, paint, k) {
     };
     // (a hand-drawn level: the painters in the background have it or are at it, js/painters.js. Without them, while the level is
     // just opening or if this is not in the picture yet, it is painted a frame or two later)
-    if (drawn && !Quill._whole) { sp = Painters.ask(key, make); if (sp === true) return Quill.none; }
-    if (!sp) { if (drawn && Quill.later()) return Quill.none; sp = make(); }
+    if (drawn && !Quill._whole) { sp = Painters.ask(key, make, null, false, w * h * s2 * s2); if (sp === true) return Quill.none; }
+    if (!sp) { if (drawn && Quill.later()) return Quill.none; const t = drawn ? performance.now() : 0; sp = make(); if (drawn) Painters.spare -= performance.now() - t; }
     if (_sprites.size > 3000) _sprites.clear();
     _sprites.set(key, sp);
   }
