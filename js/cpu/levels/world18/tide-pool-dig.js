@@ -4,11 +4,11 @@
 
 (() => {
   const N = q => cpuCx(q) / T, feet = q => cpuFeet(q), was = p => CPU.last[p.id], S = c => '#%WG'.includes(c);
-  // go to x (in tiles): jump at walls, and hop when it gets nowhere
+  // go to x (in tiles): jump at walls (one step up: always), and hop when it gets nowhere
   function mv(st, p, x, tol = 5) {
     const out = {}, cx = cpuCx(p), near = Math.abs(x * T - cx) < 70; if (near) cpuSeek(out, p, x * T, tol); else cpuSteer(out, p, x * T, tol); const d = out.right ? 1 : out.left ? -1 : 0; if (!d) return out;
     if (!p.grounded && !(p.coyote > 0)) { out.jump = p.vy < 0 && was(p).jump; return out; }
-    const a = Math.floor((d > 0 ? p.x + p.w + 14 : p.x - 14) / T), r = Math.floor((feet(p) - 3) / T); if (S(tile(a, r)) && Math.abs(x * T - cx) > 16 || cpuFor(st, 'stk', Math.abs(p.vx) < 12, DT) > 0.35) { out.jump = !was(p).jump; if (out.jump) st._for_stk = 0; } return out;
+    const a = Math.floor((d > 0 ? p.x + p.w + 14 : p.x - 14) / T), r = Math.floor((feet(p) - 3) / T); if (S(tile(a, r)) && (Math.abs(x * T - cx) > 16 || !S(tile(a, r - 1))) || cpuFor(st, 'stk', Math.abs(p.vx) < 12, DT) > 0.35) { out.jump = !was(p).jump; if (out.jump) st._for_stk = 0; } return out;
   }
   const tap = (p, out) => { out.act = !was(p).act; return out; };
   // a crab in the way: knock it over

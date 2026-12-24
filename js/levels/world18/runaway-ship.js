@@ -111,15 +111,18 @@ function rshipTick(st, dt) {
   let vt = st.loose ? zn.v * (1 - Math.min(4, holes) * 0.05) * (st.gw && st.gw.on ? 1 + 0.16 * front : 1) : 0; if (st.kr && st.kr.s !== 'gone') vt = clamp((22900 - s.x) * 1.2, 0, 160);
   if (st.sky) rshipSky(st, dt); else if (st.beach) rshipBeach(st, dt);
   else {
-    s.vx += (vt - s.vx) * Math.min(1, dt * (st.t < 4 ? 0.8 : 1.3)); const ds = s.vx * dt * (s.air ? 1.24 : 1); s.x += ds;
+    s.vx += (vt - s.vx) * Math.min(1, dt * (st.t < 4 ? 0.8 : 1.3)); if (!s.air) s.fly = 1.24; const ds = s.vx * dt * (s.air ? s.fly : 1); s.x += ds;
     let ya = (rshipSea(st, s.x - 190) + rshipSea(st, s.x - 60) + rshipSea(st, s.x + 60) + rshipSea(st, s.x + 190)) / 4 + holes * 3 + 6, aa = Math.atan2(rshipSea(st, s.x + 170) - rshipSea(st, s.x - 170), 340) * 0.92 + st.leanV * 0.075;
     if (st.lift > 0) ya -= st.lift;
     const w = C0.W[st.wi]; if (w) { // the next wave to leap from: how much weight is at the back in the last moment?
       const T = (w.x - s.x) / Math.max(60, s.vx); st.call = w.leap && T < 3.4 && T > -0.1 && !s.air ? { k: 'back', T } : null; if (w.leap && T < 0.7 && T > 0) st.kW = Math.max(back, (st.kW || 0) - dt * 0.8);
-      if (s.x > w.x - 8) { st.wi++; if (w.leap) { const k = Math.max(back, st.kW || 0) * (1 - holes * 0.05); st.kW = 0; st.call = null; s.air = 1; s.k = k; s.vy = -(330 + 330 * k); s.t = 0; Sfx.play(k > 0.7 ? 'rshipWhee' : 'rshipCreak'); if (k > 0.7) { st.leaps++; Cam.punch(0.05); for (const q of st.q) q.joy = 1.6; rshipFx(st, -40, 90, (x, y) => FX.word('Whee!', x, y, '#fff2c8', 34)); } rshipFx(st, -300, -90, (x, y) => FX.splash(x, y, 3, '#e8fbff')); Sfx.play('rshipSplash', 1.2); } }
+      if (s.x > w.x - 8) { st.wi++; if (w.leap) { const k = Math.max(back, st.kW || 0) * (1 - holes * 0.05); st.kW = 0; st.call = null; s.air = 1; s.k = k; s.vy = -(330 + 330 * k); s.t = 0; s.fly = 1.24;
+        // a good leap always carries her over what lies behind the wave, also where she sails slowly, and along the arc of coins (laid out for 268 px a second)
+        if (k > 0.7) { const r = C0.R.find(o => !o.done && o.x > s.x && o.x < s.x + 420), T = -2 * s.vy / RSHIP.G; s.fly = Math.max(1.24, 268 / s.vx, r ? (r.x + 296 - s.x) / T / s.vx : 0); }
+        Sfx.play(k > 0.7 ? 'rshipWhee' : 'rshipCreak'); if (k > 0.7) { st.leaps++; Cam.punch(0.05); for (const q of st.q) q.joy = 1.6; rshipFx(st, -40, 90, (x, y) => FX.word('Whee!', x, y, '#fff2c8', 34)); } rshipFx(st, -300, -90, (x, y) => FX.splash(x, y, 3, '#e8fbff')); Sfx.play('rshipSplash', 1.2); } }
     } else st.call = null;
     if (s.air) {
-      s.t += dt; s.vy += RSHIP.G * dt; s.y += s.vy * dt; const want = clamp(Math.atan2(s.vy, s.vx * 1.24) * 0.55, -0.42, 0.34); s.a += (want - s.a) * Math.min(1, dt * 3.2);
+      s.t += dt; s.vy += RSHIP.G * dt; s.y += s.vy * dt; const want = clamp(Math.atan2(s.vy, s.vx * s.fly) * 0.55, -0.42, 0.34); s.a += (want - s.a) * Math.min(1, dt * 3.2);
       if (s.vy > 0 && s.y > ya) { const v = s.vy; s.air = 0; s.y = ya + Math.min(18, v * 0.03); s.vy = v * 0.18; Sfx.play('rshipSplash', 0.7); Sfx.play('rshipCreak', 0.8); fxShake(0.22); Cam.kick(0, 9); for (const u of [-270, -90, 110, 290]) rshipFx(st, u, -rshipDeck(u) - 4, (x, y) => FX.splash(x, y, 2.4, '#e8fbff')); for (const b of st.barrels) if (b.h <= 0) b.vh = 240; st.wet = 1; for (const q of st.q) q.sq = 1; }
     } else { s.vy += ((ya - s.y) * 46 - s.vy * 9) * dt; s.y += s.vy * dt; s.va += ((aa - s.a) * 34 - s.va * 8) * dt; s.a += s.va * dt; }
     for (const r of C0.R) if (!r.done) { const d = r.x - s.x; if (d < -300) { r.done = 1; if (!r.hit && r.k !== 'chain') st.clean++; } else if (!r.hit && !s.air && Math.abs(d) < 262) { r.hit = 1; const bad = Math.abs(d) < 170 ? 2 : 1; rshipJolt(st, bad, bad > 1 ? -330 : -200); rshipFx(st, clamp(d, -260, 260), -90, (x, y) => { FX.shards(x, y, 18, ['#8a7a7c', '#5a4a58', '#c98a55'], 380); FX.splash(x, y, 2, '#e8fbff'); }); } }
@@ -268,16 +271,16 @@ function rshipBeach(st, dt) {
 }
 function rshipEnd(st, dt) { // over the bow and into the gold
   st.done += dt; for (const q of st.q) { q.t += dt; const u = Math.min(1, q.t / 1.1), x1 = RSHIP.end + 452 + q.k * 88, y1 = rshipSand(RSHIP.end + 480) - 62 - (q.k ? 6 : 0); q.x = q.x0 + (x1 - q.x0) * u; q.y = q.y0 + (y1 - q.y0) * u - Math.sin(u * 3.1416) * 170; q.rot = u < 1 ? u * 6.2832 * 2 : 0; if (u >= 1 && !q.landed) { q.landed = 1; q.joy = 9; FX.sparks(x1, y1, 26, '#ffd447'); Sfx.play('rshipFlag'); rshipFx(st, 0, 0, () => FX.dust(x1, y1 + 20, 0, 10, '#ffe08a')); } }
-  if (Math.floor(st.done * 4) !== Math.floor((st.done - dt) * 4) && st.done > 1.2) { const x = Cam.cx + _fxR(-340, 340), y = Cam.cy - _fxR(60, 210), c = ['#ff6b5a', '#ffd23f', '#5fcf8a', '#5b9fff', '#ff9fd0'][Math.floor(st.done * 4) % 5]; FX.ring(x, y, 70, c, 5, 0.5); FX.sparks(x, y, 24, c); FX.flash(x, y, 40, '#fff6d8'); Sfx.play('rshipFlag'); }
-  if (st.done > 3.6 && !st.over) { st.over = true; levelClear(); }
+  if (Math.floor(st.done * 3.4) !== Math.floor((st.done - dt) * 3.4) && st.done > 1.1) { const n = Math.floor(st.done * 3.4); st.fw.push({ x: Cam.cx + _fxR(-360, 360), y: Cam.cy - _fxR(60, 210), t: st.t, n }); Sfx.play('gzipFirework'); }
+  if (st.done > 4 && !st.over) { st.over = true; levelClear(); }
 }
 function rshipCam(st, dt, snap) {
   const s = st.s, high = Math.max(0, RSHIP.SEA - 40 - s.y), w0 = st.done ? 900 : st.beach ? 1000 : st.kr && st.kr.s !== 'gone' ? 930 : st.gw && st.gw.on ? 1120 : 900, w = Math.min(st.sky ? 1160 : 1330, w0 + high * 0.62), h = w * 0.5625, cx = s.x + (st.done ? 330 : st.beach ? 90 : st.kr && st.kr.s !== 'gone' ? 0 : st.gw && st.gw.on ? -112 : 66), low = RSHIP.SEA + 118 - h / 2, cy = Math.min(low, s.y - 150 + h * 0.06) + (st.beach ? -20 : 0);
-  const m = st.cam || (st.cam = { cx, cy, w }); if (snap) Object.assign(m, { cx, cy, w }); const f = r => 1 - Math.exp(-dt * r); if (st.sky) { m.cx += s.vx * dt; } else m.cx += s.vx * dt * (s.air && !st.beach ? 1.24 : 1); m.cx += (cx - m.cx) * f(2.6); m.cy += (cy - m.cy) * f(st.sky ? 6 : 3.6); m.w += (w - m.w) * f(2.4);
+  const m = st.cam || (st.cam = { cx, cy, w }); if (snap) Object.assign(m, { cx, cy, w }); const f = r => 1 - Math.exp(-dt * r); if (st.sky) { m.cx += s.vx * dt; } else m.cx += s.vx * dt * (s.air && !st.beach ? s.fly : 1); m.cx += (cx - m.cx) * f(2.6); m.cy += (cy - m.cy) * f(st.sky ? 6 : 3.6); m.w += (w - m.w) * f(2.4);
   Cam.show(m.cx - m.w / 2, m.cy - m.w * 0.28125, m.w, m.w * 0.5625, 0.4); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; if (snap) Cam.place();
 }
 function rshipFresh(at) { // everything the voyage keeps track of, for a ship at x = at (the preview sails one of its own)
-  const C0 = Object.assign({}, rshipCourse()); C0.C = C0.C.slice(); C0.R = C0.R.map(r => Object.assign({}, r)); const st = { C: C0, t: at > 520 ? 9 : 0, loose: at > 520 ? 1 : 0, s: { x: at, y: RSHIP.SEA, a: 0, vx: at > 520 ? 180 : 0, vy: 0, va: 0, air: 0, t: 0 }, q: [0, 1].map(k => ({ k, s: 'deck', u: k ? 70 : -60, h: 0, vu: 0, vh: 0, face: 1, t: 0, stun: 0, safe: 0, joy: 0, sq: 0, cd: 0, sw: 0, flat: 0, ham: 0, swn: 0 })), leanV: 0, wi: 0, ei: 0, ci: 0, got: {}, coins: 0, pop: 0, holes: [], patch: [], barrels: [], loot: [], balls: [], shots: [], crash: [], bits: [], arms: [], cn: RSHIP.can.map(u => ({ u, hot: 0, fuse: 0 })), tg: C0.T.map(() => ({ hit: 0, t: 0, shots: 0 })), edge: -300, hits: 0, ouch: 0, fixed: 0, whacks: 0, dips: 0, leaps: 0, clean: 0, fired: 0, towers: 0, gwHit: 0, bops: [0, 0], wet: 0, polly: { say: '', t: 0 }, zn: rshipZone(at), mast: at > 20500 ? { s: 'broken', t: 9 } : null };
+  const C0 = Object.assign({}, rshipCourse()); C0.C = C0.C.slice(); C0.R = C0.R.map(r => Object.assign({}, r)); const st = { C: C0, t: at > 520 ? 9 : 0, loose: at > 520 ? 1 : 0, s: { x: at, y: RSHIP.SEA, a: 0, vx: at > 520 ? 180 : 0, vy: 0, va: 0, air: 0, t: 0, fly: 1.24 }, q: [0, 1].map(k => ({ k, s: 'deck', u: k ? 70 : -60, h: 0, vu: 0, vh: 0, face: 1, t: 0, stun: 0, safe: 0, joy: 0, sq: 0, cd: 0, sw: 0, flat: 0, ham: 0, swn: 0 })), leanV: 0, wi: 0, ei: 0, ci: 0, got: {}, coins: 0, pop: 0, holes: [], patch: [], barrels: [], loot: [], balls: [], shots: [], crash: [], bits: [], arms: [], cn: RSHIP.can.map(u => ({ u, hot: 0, fuse: 0 })), tg: C0.T.map(() => ({ hit: 0, t: 0, shots: 0 })), edge: -300, hits: 0, ouch: 0, fixed: 0, whacks: 0, dips: 0, leaps: 0, clean: 0, fired: 0, towers: 0, gwHit: 0, bops: [0, 0], fw: [], wet: 0, polly: { say: '', t: 0 }, zn: rshipZone(at), mast: at > 20500 ? { s: 'broken', t: 9 } : null };
   if (at > 520) { while (st.wi < C0.W.length && C0.W[st.wi].x < at) st.wi++; while (st.ei < C0.E.length && C0.E[st.ei].x < at) st.ei++; st.rain = at > 16700 && at < 22900; }
   return st;
 }
@@ -310,4 +313,4 @@ function rshipShow(st, cam, t, scene) {
   const was = { on: Cam.on, x: Cam.x, y: Cam.y, z: Cam.z }, clock = G.clock; Object.assign(Cam, { on: true, x: cam.x - 480 / cam.z, y: cam.y - 270 / cam.z, z: cam.z }); G.clock = t; st.t = t; st.demo = scene;
   try { rshipBackdrop(st); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); rshipDraw(st); rshipTop(st); ctx.restore(); } finally { Object.assign(Cam, was); G.clock = clock; }
 }
-Object.assign(MODES.runship, { backdrop() { if (artPlain()) return false; return rshipBackdrop(G.mst); }, draw() { rshipDraw(G.mst); }, drawTop() { rshipTop(G.mst); SeaPen.fx(); rshipLater(); }, hud() { rshipHud(G.mst); } });
+Object.assign(MODES.runship, { backdrop() { if (artPlain()) return false; return rshipBackdrop(G.mst); }, draw() { rshipDraw(G.mst); }, drawTop() { rshipTop(G.mst); SeaPen.fx(rshipHere(G.mst)); for (const q of G.mst.fw) SeaPen.firework(q.x, q.y, 104, (G.mst.t - q.t) / 1.25, q.n); rshipLater(); }, hud() { rshipHud(G.mst); } });
