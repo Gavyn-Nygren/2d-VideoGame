@@ -201,7 +201,7 @@ function tthOlyDrive(st, dt) {
     ph.dustT = ph.boostT > 0 ? 0.03 : 0.06;
     const y = tthOlyLaneY(ph.ly);
     G.particles.push({ x: ph.x - 10 + Math.random() * 90, y: y - 2 - Math.random() * 6, vx: -v * (0.5 + Math.random() * 0.4), vy: -20 - Math.random() * 50, life: 0.45, max: 0.45,
-      col: ph.inMud ? 'rgba(110,74,40,0.9)' : ph.boostT > 0 ? 'rgba(190,230,150,0.9)' : 'rgba(240,222,180,0.85)', size: 4 + Math.random() * 5, grav: 60, kind: 'dot' });
+      col: ph.inMud ? '#5b3a2a' : '#b98f5e', size: 1.2 + Math.random() * (ph.inMud ? 2.6 : 1.4), grav: 60, kind: 'dot' });
   }
 }
 
@@ -265,8 +265,8 @@ function tthOlySnatch(st, auto) {
       return true;
     }
     ph.got++; s.branches++; ph.boostT = K.boostT; ph.cheerT = 1.2; ph.leafT = 0.5;
-    tthPop(st, tip.x, tip.y - 26, ph.got >= ph.need ? 'Caught up!' : s.branches === 1 ? 'Olive boost!' : 'Boost!', '#bff29a', 22);
-    FX.leaves(tip.x, tip.y, 14); FX.ring(tip.x, tip.y, 60, '#d8ffb0', 5, 0.35); FX.hit(tip.x, tip.y, { k: 0.9, col: '#d8ffb0' });
+    tthPop(st, tip.x + 120, tip.y - 20, ph.got >= ph.need ? 'Caught up!' : s.branches === 1 ? 'Olive boost!' : 'Boost!', '#bff29a', 22);
+    FX.leaves(tip.x, tip.y, 14); FX.ring(tip.x, tip.y, 52, '#e8dca4', 3, 0.3); FX.hit(tip.x, tip.y, { k: 0.7, col: '#e8dca4' });
     Sfx.play('tthOlyGrab', g.id); rumble(g.id, 0.3, 0.5, 120);
     return true;
   }
