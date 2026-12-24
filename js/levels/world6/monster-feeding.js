@@ -29,10 +29,11 @@ const FEED_BUMPS = [[1240, 34, 190], [1640, 40, 210], [2060, 40, 210], [2900, 46
 const feedMix = (a, b, u) => a + (b - a) * u, feedSS = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, feedCx = p => p.x + p.w / 2, feedFt = p => p.y + p.h;
 // the road's height, from the garden to the mountain
 function feedRoad(x) {
-  const part = (a, b, y0, y1, amp, n) => { const u = (x - a) / (b - a), s = Math.sin(Math.PI * clamp(u, 0, 1)); return y0 + (y1 - y0) * feedSS(u) + amp * Math.sin(u * n * Math.PI * 2) * s * s; };
-  if (x < 1140) return 720; if (x < 2400) return part(1140, 2400, 720, 750, 46, 2); if (x < 2730) return 750;
+  // (gentle: the wagon's deck stays level, and its wheels have only so much spring)
+  const part = (a, b, y0, y1, amp, n) => { const u = (x - a) / (b - a), s = Math.sin(Math.PI * clamp(u, 0, 1)); return y0 + (y1 - y0) * (feedSS(u) * 0.4 + u * 0.6) + amp * Math.sin(u * n * Math.PI * 2) * s * s; };
+  if (x < 1140) return 720; if (x < 2400) return part(1140, 2400, 720, 750, 21, 2); if (x < 2730) return 750;
   if (x < 3720) return 742 - 26 * Math.abs(Math.sin((x - 2730) / 990 * Math.PI * 4));                         // along a monster's back
-  if (x < 5100) return part(3720, 5100, 750, 510, 26, 2); if (x < 6270) return 510; if (x < 7380) return part(6270, 7380, 510, 660, 24, 2); return 660;
+  if (x < 5100) return part(3720, 5100, 750, 510, 5, 2); if (x < 6270) return 510; if (x < 7380) return part(6270, 7380, 510, 660, 8, 2); return 660;
 }
 const feedLift = x => { for (const [b, h, l] of FEED_BUMPS) { const u = (x - b) / l + 0.5; if (u > 0 && u < 1) return h * 4 * u * (1 - u); } return 0; };
 const FEED_LAND = Land.make(306, 36, m => {
