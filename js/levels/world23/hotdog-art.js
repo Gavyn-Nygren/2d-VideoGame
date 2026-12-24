@@ -216,7 +216,7 @@ const HDSDraw = {
     if (D) { ctx.lineCap = 'round'; for (let i = 0; i < 16; i++) { const u = (t * 3.1 + i / 16) % 1, q = HDS.at(st, i & 1 ? 172 : -172, 62), x = q.x - 8 - u * (60 + i * 5), y = q.y - 4 - Math.sin(u * 3) * (16 + i * 2); ctx.strokeStyle = ['#ffe6a4', '#f0a04c', '#fff6dc'][i % 3]; ctx.globalAlpha = 1 - u; ctx.lineWidth = 2.4 - u; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 9, y + 3 - u * 7); ctx.stroke(); } ctx.globalAlpha = 1; }
     const L = HDS.at(st, 0, -40); Lumen.lamp(L.x, L.y, 170, '#ff9a4a', lit ? 0.5 : 1.0); if (lit) { const a = HDS.at(st, -120, -148), b = HDS.at(st, 120, -148), s = HDS.at(st, 0, -250); Lumen.lamp(a.x, a.y, 190, '#ffe0a0', 0.75); Lumen.lamp(b.x, b.y, 190, '#ffe0a0', 0.75); Lumen.lamp(s.x, s.y, 200, '#ffd890', 0.5); }
   },
-  coon(r, x, y, t) { const run = r.st === 'come' || r.st === 'sneak' || r.st === 'flee', fr = run ? Math.floor(t * 12) % 6 : 0; this.pic('cn' + r.st[0] + fr + (r.has ? 'h' : ''), 130, 130, 74, 112, x, y, c => HDKit.coon(c, 82, { run, ph: fr / 6, mood: r.st === 'fly' ? 'ouch' : r.has ? 'yum' : '', arms: r.st === 'fly' ? 'up' : 'hold' }), { sx: r.st === 'fly' ? 1 : r.face, rot: r.a || 0 }); if (r.has) this.pic('sg90', 56, 30, 28, 15, x + r.face * 8, y - 28, c => HDKit.sausage(c, 38, 1), {}); },
+  coon(r, x, y, t) { const run = r.st === 'come' || r.st === 'sneak' || r.st === 'flee', fr = run ? Math.floor(t * 12) % 6 : 0; this.pic('cn' + (r.st === 'fly' ? 'y' : r.st[0]) + fr + (r.has ? 'h' : ''), 130, 130, 74, 112, x, y, c => HDKit.coon(c, 82, { run, ph: fr / 6, mood: r.st === 'fly' ? 'ouch' : r.has ? 'yum' : '', arms: r.st === 'fly' ? 'up' : 'hold' }), { sx: r.st === 'fly' ? 1 : r.face, rot: r.a || 0 }); if (r.has) this.pic('sg90', 56, 30, 28, 15, x + r.face * 8, y - 28, c => HDKit.sausage(c, 38, 1), {}); },
   hero(st, e, t) {
     const o = { scale: 1.5, face: e.face, vx: e.on ? e.vx * 0.7 : 0, vy: e.on ? 0 : e.vy, grounded: !!e.on, tileGround: !!e.on, noShade: !e.on, mood: e.stun > 0 ? 'scared' : e.got > 0 ? 'happy' : st.phase === 'run' ? 'fierce' : '' }; if (e.dog || e.toss > 0) o.hands = [[-9, -33], [9, -33]]; if (e.stun > 0) o.rot = Math.sin(e.stun * 14) * 0.4; FARM.hero(e.id, e.x, e.y, o);
     if (e.dog) { const k = HDS.kind(e.dog), p = clamp(e.dog.t * 7, 0, 1); this.pic('dog' + k, 62, 42, 31, 26, e.x, e.y - 64 - (1 - p) * 12, c => HDKit.dog(c, 46, e.dog), { sx: 0.7 + p * 0.3 + Math.sin(p * 3.14) * 0.3, sy: 0.7 + p * 0.3, rot: (e.no > 0 ? Math.sin(t * 40) * 0.2 : 0) + e.vx * 0.0003 }); }
@@ -298,6 +298,26 @@ const HDSDraw = {
   // sauce in the air: drops of the same bottle hang together as one jet
   jets(st) {
     ctx.lineCap = ctx.lineJoin = 'round'; for (const k of [0, 1]) { const L = st.blobs.filter(b => b.id === k), m = FARM.T(k ? HDKit.YEL : HDKit.RED); if (!L.length) continue; for (const [w, col, d] of [[12.5, '#2a1512', 0], [8.6, m, 0], [2, 'rgba(255,240,214,0.7)', -1.8]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); let p = null; for (const b of L) { const tail = [b.x - b.vx * 0.03 + d, b.y - b.vy * 0.036]; if (p && Math.hypot(p.x - b.x, p.y - b.y) < 74) ctx.lineTo(b.x + d, b.y); else { ctx.moveTo(b.x + d, b.y); if (!p || w > 5) ctx.lineTo(tail[0], tail[1]); ctx.moveTo(b.x + d, b.y); } p = b; } const B = st.e[k].bot; if (B && p && B.sq > 0.9 && Math.hypot(B.x - p.x, B.y + 44 - p.y) < 90) { ctx.moveTo(p.x + d, p.y); ctx.lineTo(B.x - Math.sin(B.rot * 0.7) * 44 + d, B.y + Math.cos(B.rot * 0.7) * 44); } ctx.stroke(); } }
+  },
+
+  // ---------- every picture that only comes later: the guests in all their moods, the raccoons, the dark, the ride down the hill, the giant
+  // hot dog and the king. The background painters look at the level as it is at the start, so they are shown the rest here, in the
+  // order in which it comes (the mode's pictures() hook). It draws copies of the state
+  guest(st, q, end) {
+    q = Object.assign({ t: 1, st: 'wait', st0: 0, face: 1, tx: q.x }, q); Cam.x = q.x - W / 2; Cam.y = q.y - 300; Cam.z = 1; for (let i = 0; i < 4; i++) this.person(st, q, i / 1.3 + 0.01); const as = (s, t, o) => this.person(Object.assign({}, st, o), Object.assign({}, q, { st: s, t }), 0);
+    as('eat', 0.4); if (end) { as('go', 0.4); q.st0 = 1; as('wait', 1, { t: 99 }); }
+  },
+  scout(st) {
+    if (!Quill.scouting || !Painters.on || this._seen === G.level) return; this._seen = G.level; const S = HDS, was = [Cam.x, Cam.y, Cam.z], hz = 560;
+    const see = (x, w, o) => { Cam.x = x - w / 2; Cam.y = S.f(x) - w * hz / 1280; Cam.z = W / w; const q = Object.assign({}, st, { sc: undefined, W: Object.assign({}, st.W, { x, y: S.f(x) + st.W.y - S.f(st.W.x) }) }, o); this.back(q); this.all(q); }, stop = leg => S.ORDERS[leg].forEach(([dx, want, type = 'folk', i = 0], n) => { if (type !== 'ride') this.guest(st, { type, i, want, w: S.WHO(leg, n), x: S.STOPS[leg] + dx, y: S.Y0 }, 1); }), pass = f => { for (const o of st.pass) if (f(o)) this.guest(st, { type: 'pass', want: o.want, w: o.w, up: o.up, x: o.x, y: S.f(o.x) }, 0); };
+    Quill.bare(() => {
+      stop(0); for (const has of [0, 1]) for (const s of has ? ['flee', 'fly', 'hop'] : ['come', 'hop', 'sneak', 'fly', 'flee']) for (let k = 0; k < (s === 'hop' || s === 'fly' ? 1 : 6); k++) this.coon({ st: s, has, face: 1 }, 0, 0, (k + 0.5) / 12); pass(o => o.x < S.STOPS[1]);
+      for (const m of ['come', 'wait', 'eat']) see(S.STOPS[1], 1240, { leg: 1, q: S.ORDERS[1].map(([, want, type, i], n) => ({ type, i, want, w: S.WHO(1, n), st: m, t: 0.4, st0: st.t })).filter(q => q.type === 'ride') }); stop(1); pass(o => o.x > S.STOPS[1] && o.x < S.STOPS[2]);
+      for (const side of [0, 1]) see(S.STOPS[2], 1240, { leg: 2, phase: 'pump', dark: 1, lit: 0, pump: { k: 0.5, side, hit: 0 } }); see(S.GATE, 1240, { leg: 2, dark: 1, lit: 0 }); stop(2); see(S.HILL + 2400, 1240, { leg: 2, phase: 'run' }); pass(o => o.x > S.HILL);
+      const x = S.DOG0 + 500, T = S.top(), e = st.e.map((q, i) => Object.assign({}, q, { dog: null, bot: { x: x - 150 + i * 300, y: T - 100, vx: 0, vy: 0, rot: 0, sq: 0 } })); see(S.DOG0 - 330, 1240, { phase: 'crash', bang: 1 }); for (let i = 0; i < 4; i++) see(x + i * 600, 1240, { phase: 'big', bang: 3, e, nib: st.nib || [] });
+      for (const col of ['', 'r', 'y']) for (let k = 0; k < 4; k++) this.nib(st, { i: 0, x: 0, y: 0, col, gone: 0, t: 0.1, hp: 5 }, (k + 0.5) / 9); for (const col of ['', 'r', 'y']) this.nib(st, { i: 0, x: 0, y: 0, col, gone: 0.1, a: 0, t: 1 }, 0); for (const k of [0, 1]) this.sauce(Object.assign({}, st, { nib: [] }), { x: S.DOG0, w: 600 }, k);
+      for (const q of [{ on: 0.5 }, { swat: 0.1 }, { hurt: 1 }, { hurt: 1, swat: 0.1 }, { done: 0.1 }]) this.king(Object.assign({}, st, { king: Object.assign({ x, y: T, on: 0.5, f: { r: 1, y: 1 }, hurt: 0, swat: 0 }, q) }), { x: x - 600, y: T - 400, w: 1200, h: 700 }, 0);
+    }); [Cam.x, Cam.y, Cam.z] = was;
   },
 
   draw(st) { if (st && st.e) Quill.bare(() => this.all(st)); },

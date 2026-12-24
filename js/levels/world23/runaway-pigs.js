@@ -144,7 +144,7 @@ const PIG = {
 
 MODES.pigherd = {
   setup(st) { const s = PIG.fresh(); Object.assign(st, s); PIG.pose(st); },
-  frame(st) { const g = PIG.goal(st), P = PIG.now(st); const c = g === 'slide' ? [1.0, 0.62, 220] : g === 'tank' ? [1.0, 0.74, 130] : g === 'balloon' ? [0.92, 0.7, 40] : g === 'win' ? [0.92, 0.6, 0] : g === 'walk' ? [1.32, 0.72, 110] : [1.2, 0.74, 60]; Cam.cfg.zoom += (c[0] - Cam.cfg.zoom) * 0.016; Cam.cfg.y += (c[1] - Cam.cfg.y) * 0.014; Cam.cfg.look = c[2]; Cam.lead = g === 'tank' ? { x: st.tank.g.x + 60, y: st.tank.g.y + 24 } : g === 'win' ? { x: st.K.stage + 300, y: st.f(st.K.stage) - 206 } : P && P.st !== 'hidden' && Math.abs(P.x - (st.e[0].x + st.e[1].x) / 2) < 560 ? { x: P.x, y: P.mind === 'balloon' ? st.f(P.x) + 44 : P.y - 30 } : null; },
+  frame(st) { const g = PIG.goal(st), P = PIG.now(st); const c = g === 'slide' ? [1.0, 0.62, 220] : g === 'tank' ? [1.0, 0.74, 130] : g === 'balloon' ? [0.92, 0.7, 40] : g === 'win' ? [0.92, 0.6, 0] : g === 'walk' ? [1.3, 0.72, 110] : [1.2, 0.74, 60]; Cam.cfg.zoom += (c[0] - Cam.cfg.zoom) * 0.016; Cam.cfg.y += (c[1] - Cam.cfg.y) * 0.014; Cam.cfg.look = c[2]; Cam.lead = g === 'tank' ? { x: st.tank.g.x + 60, y: st.tank.g.y + 24 } : g === 'win' ? { x: st.K.stage + 300, y: st.f(st.K.stage) - 206 } : P && P.st !== 'hidden' && Math.abs(P.x - (st.e[0].x + st.e[1].x) / 2) < 560 ? { x: P.x, y: P.mind === 'balloon' ? st.f(P.x) + 44 : P.y - 30 } : null; },
   step(dt) {
     const st = G.mst, S = PIG, K = st.K, E = st.e, f = st.f; st.t += dt; const b = Math.max(E[0].x, E[1].x), a = Math.min(E[0].x, E[1].x);
     // the barn doors: out they come
@@ -175,6 +175,7 @@ MODES.pigherd = {
   draw() { PIGDraw.draw(G.mst); },
   drawTop() { PIGDraw.top(G.mst); },
   hud() { PIGDraw.hud(G.mst); },
+  pictures() { PIGDraw.scout(G.mst); },
 };
 
 Object.assign(Sfx.extra, {

@@ -234,6 +234,7 @@ MODES.haytractor = {
   draw() { RIDEDraw.draw(G.mst); },
   drawTop() { RIDEDraw.top(G.mst); },
   hud() { RIDEDraw.hud(G.mst); },
+  pictures() { RIDEDraw.scout(G.mst); },
 };
 
 Object.assign(Sfx.extra, {

@@ -47,7 +47,9 @@ const HDS = {
   say(st, x, y, s, col = '#ffffff', size = 24) { FX.word(s, x, y, col, size); },
 
   // ---------- customers
-  come(st, o, leg) { const [dx, want, type = 'folk', i = 0] = o, W = st.W, s = Math.sign(dx) || 1; return { type, i, want, w: st.who++, tx: W.x + dx, x: W.x + dx + (type === 'folk' ? s * 260 : s * 40), y: this.f(W.x + dx), st: 'come', t: 0, face: -s, leg }; },
+  // (the same guest every time: their pictures are painted ahead)
+  WHO: (leg, n) => 3 + leg * 11 + n,
+  come(st, o, leg) { const [dx, want, type = 'folk', i = 0] = o, W = st.W, s = Math.sign(dx) || 1; const n = this.ORDERS[leg].indexOf(o); return { type, i, want, w: n < 0 ? st.who++ : this.WHO(leg, n), tx: W.x + dx, x: W.x + dx + (type === 'folk' ? s * 260 : s * 40), y: this.f(W.x + dx), st: 'come', t: 0, face: -s, leg }; },
   queue(st) {
     const L = st.orders[st.leg], live = st.q.filter(q => q.leg === st.leg && (q.st === 'come' || q.st === 'wait')).length, max = st.next < 2 ? 2 : 3;
     if (st.next < L.length && live < max && st.pt > (st.leg === 2 ? 2.2 : 0.5)) { const q = this.come(st, L[st.next], st.leg); if (!st.q.some(o => ['come', 'wait', 'eat'].includes(o.st) && o.type !== 'ride' && Math.abs(o.tx - q.tx) < 44 && q.type !== 'ride')) { st.q.push(q); st.next++; if (q.type !== 'folk' && q.type !== 'ride') Sfx.play('hdGhost', q.type === 'skel' ? 0.7 : 1); } else L.push(L.splice(st.next, 1)[0]); }
@@ -190,6 +192,7 @@ MODES.hotdog = {
   draw() { HDSDraw.draw(G.mst); },
   drawTop() { HDSDraw.top(G.mst); },
   hud() { HDSDraw.hud(G.mst); },
+  pictures() { HDSDraw.scout(G.mst); },
 };
 
 Object.assign(Sfx.extra, {
