@@ -11,15 +11,26 @@ const SIEGE_PAL = [   // limestone, granite, pink sandstone, golden sandstone, t
 const SIEGEA = {
   // cloth in the wind, drawn live: its upper and lower edge (four numbers after the first two are a curve), the notch in its end
   cloth(a, b, col, hem, notch) { const c = ctx, p = () => { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(a[2], a[3], a[4], a[5]); if (notch) c.lineTo(notch[0], notch[1]); c.lineTo(b[4], b[5]); c.quadraticCurveTo(b[2], b[3], b[0], b[1]); c.closePath(); }, ink = CPEN.INK; p(); c.fillStyle = col; c.fill(); c.save(); c.clip(); const l = a[4] - a[0]; for (let i = 0; i < 3; i++) { c.fillStyle = 'rgba(24,14,22,0.3)'; c.beginPath(); const x = a[0] + l * (0.22 + i * 0.3), h = b[1] - a[1]; c.moveTo(x, a[1] - 9); c.quadraticCurveTo(x + l * 0.1, a[1] + h * 0.5, x - l * 0.03, b[1] + 9); c.lineTo(x + l * 0.1, b[1] + 9); c.quadraticCurveTo(x + l * 0.17, a[1] + h * 0.5, x + l * 0.06, a[1] - 9); c.fill(); } c.lineWidth = 4.4; c.strokeStyle = hem; p(); c.stroke(); c.restore(); p(); c.lineJoin = 'round'; c.lineWidth = 1.5; c.strokeStyle = ink; c.stroke(); },
-  K: 2, spr: {}, tiles: new Map(), pal: b => SIEGE_PAL[b.kind === 'keep' ? 4 : b.stop || 0],
+  K: 2, spr: {}, tiles: new Map(), fulls: new Map(), pal: b => SIEGE_PAL[b.kind === 'keep' ? 4 : b.stop || 0],
 
   /* ---------- a building's picture ---------- */
   box(b) { const S = b.stones; let y1 = 0; for (const s of S) y1 = Math.max(y1, s.y + s.h); return { x: b.x0 - 22, y: -b.h - 34, w: b.w - b.x0 + 44, h: b.h + y1 + 38 }; },
-  build(b) {
-    const B = b.box = this.box(b), k = this.K, mk = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil(B.w * k); cv.height = Math.ceil(B.h * k); const c = cv.getContext('2d'); c.scale(k, k); c.translate(-B.x, -B.y); return cv; };
-    b.full = mk(); b.cur = mk(); b.dk = mk(); const c = b.full.getContext('2d'), P = this.pal(b), R = Brush.rng(b.seed + 5), pure = Quill.pure; c.lineCap = c.lineJoin = 'round'; Quill.pure = true; this.stones(c, b, P, R); this.dress(c, b, P, R); Quill.pure = pure; const d = b.cur.getContext('2d'); d.save(); d.setTransform(1, 0, 0, 1, 0, 0); d.drawImage(b.full, 0, 0); d.restore(); b.dark = true; b.done = 0;
-    if (b.redo) { b.redo = false; const late = new Set(b.ops.flatMap(o => (o.c ? o.c.stones : [o.s]))); for (const s of b.stones) { s.ck = false; if (!s.on && !late.has(s)) this.cut(d, b, s); } }
+  mk(b, w = b.box) { const k = this.K, cv = document.createElement('canvas'); cv.width = Math.ceil(w.w * k); cv.height = Math.ceil(w.h * k); const c = cv.getContext('2d'); c.scale(k, k); c.translate(-w.x, -w.y); return cv; },
+  // how sharp everything here is painted; when the window has changed its size, it is all painted again
+  sharp() { const k = Math.ceil(Pictures.scale(1) - 0.01); if (k === this.K) return; this.K = k; this.fulls.clear(); this.tiles.clear(); this.again(); },
+  // the pictures are gone: the buildings are painted again, what was knocked out by now is cut out of the new picture, and its rubble laid again
+  again() { for (const b of RUIN.list) if (b.full) { b.full = b.cur = b.dk = null; b.redo = true; } for (const c of RUIN.chunks) c.pic = null; RUIN.rests.unshift(...(this.laid || [])); this.laid = []; },
+  // a building with every stone in its place. A background painter has it ready before the tortoise comes by; null: not yet
+  // how: 'soon' only asks for it, 'now' does not wait
+  full(b, how) {
+    const id = RUIN.list.indexOf(b) + '|' + this.K; let cv = this.fulls.get(id); if (cv) return cv;
+    const make = () => { b.box = this.box(b); const v = this.mk(b), c = v.getContext('2d'), P = this.pal(b), R = Brush.rng(b.seed + 5), pure = Quill.pure; c.lineCap = c.lineJoin = 'round'; Quill.pure = true; this.stones(c, b, P, R); this.dress(c, b, P, R); Quill.pure = pure; return v; };
+    const far = Painters.ask('L|siege' + id, make, null, how === 'soon'); if (far === true ? how !== 'now' : !far && how === 'soon') return null;
+    cv = Pictures.still(far && far !== true ? far : make()); this.fulls.set(id, cv); return cv;
   },
+  build(b, how) { if (!b.full && (b.full = this.full(b, how))) { b.box = this.box(b); if (b.redo) { b.redo = false; const late = new Set(b.ops.flatMap(o => (o.c ? o.c.stones : [o.s]))), d = this.own(b); for (const s of b.stones) { s.ck = false; if (!s.on && !late.has(s)) this.cut(d, b, s); } } } return b.full; },
+  // the picture of its own that a building gets with the first stone it loses
+  own(b) { if (!b.cur) { b.cur = this.mk(b); const c = b.cur.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b.full, 0, 0); c.restore(); } b.dark = true; return b.cur.getContext('2d'); },
   // each stone lies in its own rectangle (js/levels/world7/siege-stone.js), so that it can be knocked out by itself
   stones(c, b, P, R) {
     const L = CPEN.pile(), W1 = CPEN.pile(), B = b.stones.filter(s => s.m !== 'roof'), x0 = Math.min(...B.map(s => s.x)), x1 = Math.max(...B.map(s => s.x + s.w)); let wood = '';
@@ -86,14 +97,14 @@ const SIEGEA = {
 
   // brings a building's picture up to date with what was knocked out
   sync(b) {
-    if (!b.full) this.build(b); if (b.ops.length) {
-      const c = b.cur.getContext('2d'), k = this.K, B = b.box; b.dark = true; for (const o of b.ops) {
+    if (!this.build(b, b.ops.length ? 'now' : '')) return; if (b.ops.length) {
+      const c = this.own(b), k = this.K, B = b.box; for (const o of b.ops) {
         if (o.c) { const C = o.c, x0 = C.x0 + C.ox - b.x - 14, y0 = C.y0 + C.oy - b.y - 26, w = C.x1 - C.x0 + 28, h = C.y1 - C.y0 + 26; const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * k)); cv.height = Math.max(1, Math.ceil(h * k)); cv.getContext('2d').drawImage(b.cur, -(x0 - B.x) * k, -(y0 - B.y) * k); C.pic = cv; C.px = x0 + b.x - C.ox; C.py = y0 + b.y - C.oy; for (const s of C.stones) this.cut(c, b, s, true); }
         else this.cut(c, b, o.s);
       } b.ops.length = 0;
     }
-    if (b.left > 0 && (G.frameN = (G.frameN || 0) + 1) % 5 === 0) for (const s of b.stones) if (s.on && !s.ck && s.hp < RUIN_HP[s.m] * 0.72) { s.ck = true; b.dark = true; const c = b.cur.getContext('2d'); c.save(); c.globalCompositeOperation = 'source-atop'; c.strokeStyle = 'rgba(39,29,27,0.9)'; c.lineWidth = 1.1; const x = s.x + s.w * 0.5, y = s.y + s.h * 0.5; for (let i = 0; i < 4; i++) { const a = i * 1.6 + s.i; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * s.w * 0.24, y + Math.sin(a) * s.h * 0.3); c.lineTo(x + Math.cos(a + 0.4) * s.w * 0.5, y + Math.sin(a + 0.4) * s.h * 0.55); c.stroke(); } c.restore(); }
-    if (b.dark) { b.dark = false; const c = b.dk.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.drawImage(b.cur, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = qMix(this.pal(b).wall, '#2a1f24', 0.72); c.fillRect(0, 0, b.dk.width, b.dk.height); c.restore(); }
+    if (b.left > 0 && (G.frameN = (G.frameN || 0) + 1) % 5 === 0) for (const s of b.stones) if (s.on && !s.ck && s.hp < RUIN_HP[s.m] * 0.72) { s.ck = true; const c = this.own(b); c.save(); c.globalCompositeOperation = 'source-atop'; c.strokeStyle = 'rgba(39,29,27,0.9)'; c.lineWidth = 1.1; const x = s.x + s.w * 0.5, y = s.y + s.h * 0.5; for (let i = 0; i < 4; i++) { const a = i * 1.6 + s.i; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * s.w * 0.24, y + Math.sin(a) * s.h * 0.3); c.lineTo(x + Math.cos(a + 0.4) * s.w * 0.5, y + Math.sin(a + 0.4) * s.h * 0.55); c.stroke(); } c.restore(); }
+    if (b.dark) { b.dark = false; if (!b.dk) b.dk = this.mk(b); const c = b.dk.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.drawImage(b.cur, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = qMix(this.pal(b).wall, '#2a1f24', 0.72); c.fillRect(0, 0, b.dk.width, b.dk.height); c.restore(); }
   },
   cut(c, b, s, big) {
     const roof = s.m === 'roof', e = roof ? 11 : 0.8; c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(s.x - e, s.y - (roof ? 13 : 0.6), s.w + e * 2, s.h + (roof ? 18 : 1.2)); c.restore(); if (big) return;
@@ -106,11 +117,12 @@ const SIEGEA = {
     if (w > 16) { QB.beam(c, -2, h * 0.2, w + 2, h * 0.2, Math.min(5, h * 0.12), '#5d3a26', 3); } Quill.hatch(c, [0, 0, w, h * 0.4], { ang: 0.9, gap: 2.8, len: 8, w: 0.7, col: ink, a: 0.5, dens: (X, Y) => 1 - Y / (h * 0.4), seed: 4 }); Quill.hatch(c, [0, 0, w * 0.4, h], { ang: -0.9, gap: 2.8, len: 8, w: 0.7, col: ink, a: 0.5, dens: X => 1 - X / (w * 0.4), seed: 5 }); c.fillStyle = 'rgba(30,18,22,0.5)'; c.fillRect(0, 0, w, 3); c.fillRect(0, 0, 2.4, h);
   },
   drawBuilding(b, st) {
-    if (b.left <= 0 && !b.ops.length || !Cam.see(b.x + b.w / 2, b.y - b.h / 2, 420)) return; this.sync(b); const B = b.box, X = b.x + B.x, Y = b.y + B.y; ctx.save(); if (b.fly && st.keep.rot) { ctx.translate(b.x + 138, b.y - 110); ctx.rotate(st.keep.rot); ctx.translate(-b.x - 138, -b.y + 110); }
+    if (b.left <= 0 && !b.ops.length) { if (b.cur) { Pictures.free(b.cur); Pictures.free(b.dk); b.cur = b.dk = null; } return; }
+    if (!Cam.see(b.x + b.w / 2, b.y - b.h / 2, 420)) { if (!b.full && Cam.see(b.x + b.w / 2, b.y - b.h / 2, 1600)) this.build(b, 'soon'); return; } this.sync(b); if (!b.full) return; const B = b.box, X = b.x + B.x, Y = b.y + B.y; ctx.save(); if (b.fly && st.keep.rot) { ctx.translate(b.x + 138, b.y - 110); ctx.rotate(st.keep.rot); ctx.translate(-b.x - 138, -b.y + 110); }
     // what shows through the windows: a warm room
     for (const q of this.holes(b)) { const [x0, x1, u0, u1] = q; if (q.n === undefined) q.n = b.stones.filter(s => s.x < x1 + 8 && s.x + s.w > x0 - 8 && -s.y > u0 - 8 && -(s.y + s.h) < u1 + 8); let n = 0; for (const s of q.n) if (s.on) n++; if (n < q.n.length * 0.6) continue; if (b.kind === 'belfry' && u0 > 150 || b.kind === 'gate' || b.kind === 'stout') { ctx.fillStyle = '#3a2c44'; ctx.globalAlpha = 0.9; ctx.fillRect(b.x + x0 - 1, b.y - u1 - 1, x1 - x0 + 2, u1 - u0 + 2); ctx.globalAlpha = 1; continue; }
       blitSprite(CPEN.sp('room' + Math.round(x1 - x0) + '_' + Math.round(u1 - u0), x1 - x0 + 4, u1 - u0 + 4, 2, 2, c => this.room(c, x1 - x0, u1 - u0)), b.x + x0, b.y - u1); if (Lumen.on()) Lumen.lamp(b.x + (x0 + x1) / 2, b.y - (u0 + u1) / 2, 46, '#ffb85a', 0.3); }
-    if (b.kind === 'belfry') this.bell(st); if (b.left < b.stones.length) ctx.drawImage(b.dk, X + 3.4, Y - 2.6, B.w, B.h); ctx.drawImage(b.cur, X, Y, B.w, B.h); ctx.restore();
+    if (b.kind === 'belfry') this.bell(st); if (b.dk) ctx.drawImage(b.dk, X + 3.4, Y - 2.6, B.w, B.h); ctx.drawImage(b.cur || b.full, X, Y, B.w, B.h); ctx.restore();
   },
 };
 Object.assign(SIEGEA, {
@@ -132,14 +144,14 @@ Object.assign(SIEGEA, {
     st._roads = [R({ x1: CANNON_MOAT[0] + 4 }, 'meadow', 'a', ['#d9ab48', '#f3ead2', '#b85a4a']), R({ x0: CANNON_MOAT[1] - 4, to: 3320 }, court, 'b', ['#f3ead2', '#d9ab48', '#8d7fa6']), R({ from: 3320, to: 5010 }, gold, up ? 'c2' : 'c1', ['#f4e4ba', '#d99b3b', '#b9563a']), R({ from: 5010, x1: CANNON_CLIFF }, { base: 'meadow', grass: '#a08a4e', grass2: '#6d633c' }, 'd', ['#f4e4ba', '#c9885a', '#9a86a6'])]; return st._roads;
   },
   /* ---------- rubble ---------- */
-  tile(i) { let q = this.tiles.get(i); if (!q) { const cv = document.createElement('canvas'); cv.width = 512 * 1.5; cv.height = 220 * 1.5; const c = cv.getContext('2d'); c.scale(1.5, 1.5); q = { cv, c, x: i * 512, y: Math.min(...[0, 128, 256, 384, 511].map(d => Math.min(780, cannonGround(i * 512 + d, G.mst)))) - 130 }; this.tiles.set(i, q); if (this.tiles.size > 16) this.tiles.delete(this.tiles.keys().next().value); } return q; },
+  tile(i) { let q = this.tiles.get(i); if (!q) { const cv = document.createElement('canvas'); cv.width = 512 * this.K; cv.height = 220 * this.K; const c = cv.getContext('2d'); c.scale(this.K, this.K); q = { cv, c, x: i * 512, y: Math.min(...[0, 128, 256, 384, 511].map(d => Math.min(780, cannonGround(i * 512 + d, G.mst)))) - 130 }; this.tiles.set(i, q); if (this.tiles.size > 16) this.tiles.delete(this.tiles.keys().next().value); } return q; },
   rubble(st) {
-    if (this.st !== st) { this.st = st; this.tiles.clear(); this.flat = 0; this.laid = []; } for (const r of RUIN.rests) { if (!r.b.full) this.build(r.b); const s = r.s, B = r.b.box, k = this.K; for (const i of new Set([Math.floor((r.x - 20) / 512), Math.floor((r.x + 20) / 512)])) { if (i < 0) continue; const q = this.tile(i), c = q.c; c.save(); c.translate(r.x - q.x, r.y - q.y); c.rotate(r.a); c.fillStyle = 'rgba(30,20,22,0.55)'; c.fillRect(-s.w / 2 - 0.6, -s.h / 2 + 1, s.w + 1.4, s.h); c.drawImage(r.b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); c.restore(); } } this.laid.push(...RUIN.rests); RUIN.rests.length = 0;
-    if (st.tor.v > 0) { const x1 = st.tor.x + 330; if (!this.flat || this.flat < x1 - 700) this.flat = x1 - 60; while (this.flat < x1) { const X = Math.floor(this.flat / 8) * 8; this.flat += 8; const q = this.tiles.get(Math.floor(X / 512)); if (!q) continue; const t = this.tmp || (this.tmp = document.createElement('canvas')), sx = Math.round((X - q.x) * 1.5), y = (cannonGround(X + 4, st) - q.y) * 1.5; t.width = 12; t.height = 330; const g = t.getContext('2d'); g.drawImage(q.cv, sx, 0, 12, 330, 0, 0, 12, 330); q.c.save(); q.c.setTransform(1, 0, 0, 1, 0, 0); q.c.clearRect(sx, 0, 12, 330); q.c.drawImage(t, 0, Math.max(0, y - 120), 12, 124, sx, y - 13, 12, 19); q.c.restore(); } }
+    if (this.st !== st) { this.st = st; this.tiles.clear(); this.flat = 0; this.laid = []; } for (const r of RUIN.rests) { this.build(r.b, 'now'); const s = r.s, B = r.b.box, k = this.K; for (const i of new Set([Math.floor((r.x - 20) / 512), Math.floor((r.x + 20) / 512)])) { if (i < 0) continue; const q = this.tile(i), c = q.c; c.save(); c.translate(r.x - q.x, r.y - q.y); c.rotate(r.a); c.fillStyle = 'rgba(30,20,22,0.55)'; c.fillRect(-s.w / 2 - 0.6, -s.h / 2 + 1, s.w + 1.4, s.h); c.drawImage(r.b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); c.restore(); } } this.laid.push(...RUIN.rests); RUIN.rests.length = 0;
+    if (st.tor.v > 0) { const x1 = st.tor.x + 330; if (!this.flat || this.flat < x1 - 700) this.flat = x1 - 60; while (this.flat < x1) { const X = Math.floor(this.flat / 8) * 8; this.flat += 8; const q = this.tiles.get(Math.floor(X / 512)); if (!q) continue; const t = this.tmp || (this.tmp = document.createElement('canvas')), k = this.K, w = 8 * k, sx = Math.round(X - q.x) * k, y = (cannonGround(X + 4, st) - q.y) * k; t.width = w; t.height = 220 * k; const g = t.getContext('2d'); g.drawImage(q.cv, sx, 0, w, 220 * k, 0, 0, w, 220 * k); q.c.save(); q.c.setTransform(1, 0, 0, 1, 0, 0); q.c.clearRect(sx, 0, w, 220 * k); q.c.drawImage(t, 0, Math.max(0, y - 80 * k), w, 83 * k, sx, y - 8.7 * k, w, 12.7 * k); q.c.restore(); } }
     const V = Cam.view(); for (let i = Math.max(0, Math.floor(V.x / 512)); i <= Math.floor((V.x + V.w) / 512); i++) { const q = this.tiles.get(i); if (q) ctx.drawImage(q.cv, q.x, q.y, 512, 220); }
   },
   bits(st) {
-    const k = this.K; ctx.save(); for (const q of RUIN.bits) { if (!Cam.see(q.x, q.y, 40)) continue; const b = q.b; if (!b.full) this.build(b); const s = q.s, B = b.box; ctx.save(); ctx.translate(q.x + (q.wait > 0 ? Math.sin(st.clock * 70 + s.i) * 0.8 : 0), q.y); ctx.rotate(q.a); ctx.fillStyle = 'rgba(30,20,22,0.7)'; ctx.fillRect(-s.w / 2 - 0.8, -s.h / 2 - 0.4, s.w + 1.6, s.h + 1.6); ctx.drawImage(b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); ctx.restore(); } ctx.restore();
+    const k = this.K; ctx.save(); for (const q of RUIN.bits) { if (!Cam.see(q.x, q.y, 40)) continue; const b = q.b; this.build(b, 'now'); const s = q.s, B = b.box; ctx.save(); ctx.translate(q.x + (q.wait > 0 ? Math.sin(st.clock * 70 + s.i) * 0.8 : 0), q.y); ctx.rotate(q.a); ctx.fillStyle = 'rgba(30,20,22,0.7)'; ctx.fillRect(-s.w / 2 - 0.8, -s.h / 2 - 0.4, s.w + 1.6, s.h + 1.6); ctx.drawImage(b.full, (s.x - B.x) * k, (s.y - B.y) * k, s.w * k, s.h * k, -s.w / 2, -s.h / 2, s.w, s.h); ctx.restore(); } ctx.restore();
     for (const c of RUIN.chunks) { this.sync(c.b); if (!c.pic) continue; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); ctx.drawImage(c.pic, c.px, c.py, c.pic.width / k, c.pic.height / k); ctx.restore(); }
   },
   /* ---------- flags, eggs, powder ---------- */
@@ -197,7 +209,7 @@ Object.assign(SIEGEA, {
   },
   /* ---------- the castle in the sky ---------- */
   keep(st, t) {
-    const K = st.keep, b = K.b; if (K.gone || !K.up && !Cam.see(b.x + 138, b.y - 120, 330) || K.up && !Cam.see(b.x + 138, b.y - 120, 460)) { return; }
+    const K = st.keep, b = K.b; if (!b.full && !K.gone && Cam.see(b.x + 138, b.y - 120, 1600)) this.build(b, 'soon'); if (K.gone || !K.up && !Cam.see(b.x + 138, b.y - 120, 330) || K.up && !Cam.see(b.x + 138, b.y - 120, 460)) { return; }
     if (K.up) { // its lump of earth, with roots
       for (const r of st.ropes) this.team(st, r, t); ctx.save(); ctx.translate(b.x + 138, b.y - 110); ctx.rotate(K.rot); blitSprite(CPEN.sp('earth', 340, 160, 170, -92, c => this.earth(c), 1.2), 0, 0); ctx.restore(); }
     this.drawBuilding(b, st);
@@ -232,7 +244,7 @@ Object.assign(SIEGEA, {
       if (h.carry) { p.pose = 'carry'; p.mood = h.carry === 'bomb' ? h.fuse < 1.8 ? 'scared' : 'wow' : null; } else if (h.swing > 0) { p.hands = [[(p.face || 1) * 12, -16], [(p.face || 1) * 9, -10]]; p.mood = 'fierce'; } if (st.phase === 'won' && !h.carry) { p.pose = 'cheer'; p.mood = 'happy'; } });
   },
   draw(st) {
-    if (!Cam.on || !st.tor) return; const t = st.clock, V = Cam.view(); this.poses(st); Lumen.mark(); const K = st.keep; if (K.up) this.keep(st, t); this.moat(st, t); for (const b of RUIN.list) if (b.kind !== 'keep') { if (b.ops.length || b.left > 0) { const f = st.flags.filter(f => f.b === b && !f.down); for (const q of f) if (Cam.see(b.x + q.x, b.y + q.y, 80)) this.flag(b.x + q.x, b.y + q.y + 6, q.h, 0, t + q.sway, 0, -q.y - q.foot); this.drawBuilding(b, st); } } if (!K.up) this.keep(st, t); this.roads(st).forEach(r => r.draw()); if (Cam.see(CANNON_CLIFF, 760, 200)) blitSprite(CPEN.sp('cliff', 90, 350, 46, 14, c => this.cliff(c), 1), CANNON_CLIFF, 660); this.bridge(st, t); this.rubble(st);
+    if (!Cam.on || !st.tor) return; this.sharp(); const t = st.clock, V = Cam.view(); this.poses(st); Lumen.mark(); const K = st.keep; if (K.up) this.keep(st, t); this.moat(st, t); for (const b of RUIN.list) if (b.kind !== 'keep') { if (b.ops.length || b.left > 0) { const f = st.flags.filter(f => f.b === b && !f.down); for (const q of f) if (Cam.see(b.x + q.x, b.y + q.y, 80)) this.flag(b.x + q.x, b.y + q.y + 6, q.h, 0, t + q.sway, 0, -q.y - q.foot); this.drawBuilding(b, st); } } if (!K.up) this.keep(st, t); this.roads(st).forEach(r => r.draw()); if (Cam.see(CANNON_CLIFF, 760, 200)) blitSprite(CPEN.sp('cliff', 90, 350, 46, 14, c => this.cliff(c), 1), CANNON_CLIFF, 660); this.bridge(st, t); this.rubble(st);
     for (const g of st.geese) { const x = g.fx === undefined ? g.b.x + g.x : g.fx, y = g.fy === undefined ? g.b.y + g.y : g.fy; if (!Cam.see(x, y, 60)) continue; if (g.b.kind === 'keep' && !g.off) { const p = MODES.cannon.kAt(st, g.x, g.y); GEESE.draw(p[0], p[1], { seed: g.seed, up: g.wind > 0 ? 1 - g.wind / 0.75 : 0, hold: g.wind > 0 ? g.kind : null }); continue; } GEESE.draw(x, y, { seed: g.seed, fly: g.off > 0, shock: g.off > 0 && g.off < 1 ? 1 : 0, face: g.off ? (g.vx > 0 ? 1 : -1) : -1, up: g.wind > 0 ? 1 - g.wind / 0.75 : 0, hold: g.wind > 0 ? g.kind : null, call: g.wind > 0 }); }
     this.front(st, t); this.door(st, t); if (st.bell.off === 2 && Cam.see(st.bell.x, st.bell.y, 80)) { ctx.save(); ctx.translate(st.bell.x, st.bell.y - 2); ctx.rotate(0.35); this.bellAt(0, 0); ctx.restore(); } else if (st.bell.off === 1) { ctx.save(); ctx.translate(st.bell.x, st.bell.y); ctx.rotate(t * 3); this.bellAt(0, -20); ctx.restore(); }
     this.bits(st); const H = st.honk; if (H) { const q = MODES.cannon.honkAt(st); if (Cam.see(q.x, q.y, 90)) this.honkHere(st, H, q, t); }
@@ -293,6 +305,4 @@ function siegeFx(k, o) {
     lift() { Sfx.play('cannonQuake'); Sfx.play('cannonHonkBig'); HUD.say('The castle is flying away!', 3.2); G.shake = Math.max(G.shake, 0.4); for (let i = 0; i < 26; i++) dust(o.x + _fxR(-170, 170), o.y, 2, 24); }, rope() { Sfx.play('cannonSnip'); Sfx.play('cannonGeese'); FX.word(o.left ? o.left + ' to go' : 'Snip!', o.x, o.y - 10, '#fff0a8', 24); FX.sparks(o.x, o.y, 14, '#ffe9a8'); siegeFeathers(o.gx, o.gy, 14); hitStop(0.05); }, keepfall() { Sfx.play('cannonQuake'); FX.word('Timber!', o.x, o.y - 120, '#ffd34a', 38); G.slow = 1; }, keepcrash() { Sfx.play('cannonBlast'); Sfx.play('cannonCrumble', 1); fxShake(0.5); Cam.kick(0, 18); for (let i = 0; i < 40; i++) dust(o.x + _fxR(-220, 220), o.y + _fxR(-30, 60), 2, 34); }, climbin() { Sfx.play('cannonLoad', 3); FX.word('Uh oh', o.x, o.y - 26, '#ffffff', 18); }, grab() { Sfx.play('cannonHonkBig'); Sfx.play('cannonWon'); FX.hit(o.x, o.y, { k: 1.6, col: '#ffe06a' }); FX.word('Got the crown!', o.x, o.y - 70, '#ffd34a', 34); siegeFeathers(o.x, o.y, 40); for (let i = 0; i < 60; i++) confetti(o.x, o.y); hitStop(0.16); }, miss() { Sfx.play('cannonHonkBig'); FX.word('Missed!', o.x - 60, Math.min(o.y, 600) - 30, '#ffffff', 22); }, end() { for (let i = 0; i < 70; i++) confetti(o.x + _fxR(-200, 260), o.y - _fxR(40, 160)); Sfx.play('cannonWon'); },
   }; if (F[k]) F[k]();
 }
-KEPT.push(SIEGEA.tiles);
-// (the buildings are painted again, what was knocked out by now is cut out of the new picture, and its rubble laid again)
-LOST.push(() => { for (const b of RUIN.list) if (b.full) { b.full = null; b.redo = true; } for (const c of RUIN.chunks) c.pic = null; RUIN.rests.unshift(...(SIEGEA.laid || [])); SIEGEA.laid = []; });
+KEPT.push(SIEGEA.tiles, SIEGEA.fulls); LOST.push(() => SIEGEA.again());

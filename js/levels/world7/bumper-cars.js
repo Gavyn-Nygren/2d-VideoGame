@@ -598,7 +598,7 @@ function bumperPlace(st, place) {
 
 MODES.bumper = {
   rand: Math.random, testOver: null, testTwist: null,   // test hooks: an object merged over st.P every round / a place forced every round
-  setup(st) {
+  setup(st) { bumperVS = 20240607;
     st.stat = { dunks: [0, 0], big: [0, 0], boosts: [0, 0], saves: [0, 0], splashes: [0, 0], supers: [0, 0], jumps: [0, 0], prizes: [0, 0], bumps: 0 };
     const mix = ['ice', 'fair', 'garden']; for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(this.rand() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
     st.order = ['yard', ...mix, 'dragon']; st.falling = []; st.vis = bumperVisNew(); st.floorVer = 0; st.falling = [];
@@ -629,13 +629,15 @@ MODES.bumper = {
   },
   // the picture keeps both cars (and a prize) and comes close when they fight; the whole place while a round is being set up
   cam(wide) {
-    const st = G.mst, m = G.match, pts = st.cars.filter(c => c.state !== 'sink' || c.t < 0.35).map(c => [c.x, c.y]); for (const c of st.cars) if (c.state === 'sink' && c.t >= 0.35 && !c.out) pts.push([st.home[c.id].x, st.home[c.id].y]);
+    const st = G.mst, m = G.match, first = !Cam.shot, pts = st.cars.filter(c => c.state !== 'sink' || c.t < 0.35).map(c => [c.x, c.y]); for (const c of st.cars) if (c.state === 'sink' && c.t >= 0.35 && !c.out) pts.push([st.home[c.id].x, st.home[c.id].y]);
     if (st.prize) pts.push([st.prize.x, st.prize.y]); if (!pts.length) pts.push([st.cx, st.cy]);
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     let w = clamp(Math.max(x1 - x0 + 330, (y1 - y0 + 290) * 1.78), 760, 1180), cx = (x0 + x1) / 2 * 0.86 + st.cx * 0.14, cy = (y0 + y1) / 2 * 0.8 + st.cy * 0.2 - 12;
     if (st.place === 'dragon') { w = Math.max(w, 1060); cy = Math.min(cy, 380) * 0.3 + 358 * 0.7; } // (it looks over the wall: keep it in the picture)
     if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1380; cx = st.cx; cy = st.cy - 10; }
     const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
+    // (the level opens with the whole place in the picture: the camera itself would start wherever the last level left it)
+    if (first) { const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
   },
   step(dt) { bumperTick(dt, true); this.cam(false); },
   idle(dt) {
@@ -660,7 +662,7 @@ MODES.bumper = {
   },
   backdrop() {
     const st = G.mst; if (!st || !st.cars) return true;
-    if (!Cam.shot) { this.cam(true); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
+    if (!Cam.shot) this.cam(true);
     return true;   // (the whole picture is drawn in back(), where the painters look for it)
   },
   back() { bumperScene(); },
