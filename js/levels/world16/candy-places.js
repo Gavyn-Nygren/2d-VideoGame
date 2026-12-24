@@ -315,6 +315,12 @@ Object.assign(CQ, {
   },
   // rods, pipes and girders of any length, live
   rod(x, y0, y1, w = 5, col = '#4a4448') { this.bar('rod' + w + col, w, x, y0, y1, (c, T) => this._pure(() => { const P = this.box(-w / 2, -4, w, T + 8), ink = this.ink(this.T(col)); Quill.fill(c, P, col); c.fillStyle = 'rgba(24,16,28,0.34)'; c.fillRect(-w / 2, -4, w * 0.34, T + 8); c.fillStyle = 'rgba(255,240,208,0.5)'; c.fillRect(w * 0.12, -4, w * 0.2, T + 8); Quill.lines(c, [[-w / 2, -4, -w / 2, T + 4], [w / 2, -4, w / 2, T + 4]], 1.2, ink, { a: 0, b: 0, wob: 0.15 }); })); },
+  // a firework drawn with the brush, t s after it went off: strokes that open like a flower, sink and go out
+  firework(t, x, y, r, col, seed = 1) {
+    const u = t / 1.7; if (u < 0 || u >= 1) return; const R = Brush.rng(seed * 13 + 5), o = 1 - Math.pow(1 - Math.min(1, u * 1.7), 3), a = u < 0.55 ? 1 : (1 - u) / 0.45, lite = hexOf(qMix(col, '#fff6dc', 0.6)); ctx.save(); ctx.lineCap = 'round';
+    for (const [n, k, c, w] of [[17, 1, col, 3], [12, 0.62, lite, 2.2]]) for (let i = 0; i < n; i++) { const q = i / n * 6.2832 + R(-0.12, 0.12), d = r * k * o * R(0.82, 1.12), d0 = d * clamp(u * 2.2 - 0.25, 0, 0.92), g = u * u * r * 0.7, C = Math.cos(q), S = Math.sin(q); ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w * (1 - u * 0.5); ctx.beginPath(); ctx.moveTo(x + C * d0, y + S * d0 + g * 0.5); ctx.quadraticCurveTo(x + C * (d0 + d) / 2, y + S * (d0 + d) / 2 + g * 0.55, x + C * d, y + S * d + g); ctx.stroke(); if (i & 1) { ctx.fillStyle = lite; ctx.beginPath(); ctx.arc(x + C * d * 1.07, y + S * d * 1.07 + g * 1.1, w * 0.8, 0, 6.3); ctx.fill(); } }
+    ctx.restore(); Lumen.lamp(x, y, r * 1.3, col, 0.22 * a * (1 - u));
+  },
   _pure(fn) { const u = Quill.pure; Quill.pure = true; try { return fn(); } finally { Quill.pure = u; } },
   // a pipe along points that go straight up, down or across, with ball joints where it turns; ends: how far the first and last run on
   tubing(pts, w = 12, col = '#b5683f') {
