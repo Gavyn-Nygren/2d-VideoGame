@@ -182,7 +182,7 @@ Object.assign(MODES.zombiefort, {
   backdrop() { const st = G.mst; if (!st.cell) return false; const c = G.clock; ZFS.hour(st, clamp(c - (st.hourAt === undefined ? c : st.hourAt), 0, 0.1)); st.hourAt = c; return ZFS.backdrop(st); },
   draw() { if (G.mst.cell) ZFD.draw(G.mst, G.clock); },
   // what is only wanted later in the game, named for the painters while the level opens
-  pictures() { AV.all(); ZFT.later(); },
+  pictures() { AV.all(); ZFT.later(); ZFC.later(); },
   // a porch tune by day, dread at night, and a gallop when a boss is about
   music() {
     const st = G.mst; if (!st || !st.zs) return {};
