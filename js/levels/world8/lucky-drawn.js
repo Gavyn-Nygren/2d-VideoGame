@@ -236,6 +236,27 @@ const LUCKD = {
   },
 
   // ---------- a town at night, its street on y = h. o as in lucky-kit.js
+  // ---------- big pictures: a wall, a floor, a pit. Painted in the background (js/painters.js), one by one, and kept.
+  //   S = LUCKD.rooms('roul'); S.add(id, [x0, y0, x1, y1], z, paint)   z: how near the camera comes
+  //   S.draw(id, x, y)   at its own place (moved by x, y); false while it is still being painted
+  //   S.want(id)         have it ready, it comes soon          S.only(id => is it still needed?)   let go of the others
+  // (keys with L| in front: painted when they are asked for, not all at the start)
+  rooms(name) {
+    const S = {
+      kept: new Map(), list: new Map(), at: 0,
+      add(id, box, z, paint) { this.list.set(id, { id, box, z, paint }); },
+      get(id, here = true) {
+        const p = this.list.get(id), [x0, y0, x1, y1] = p.box, k = Pictures.scale(p.z), key = 'L|' + name + '|' + id + '|' + k.toFixed(4), had = this.kept.get(id); if (had && had.key === key) return had;
+        const make = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * k); cv.height = Math.ceil((y1 - y0) * k); const c = cv.getContext('2d'), u = Quill.pure; c.scale(k, k); c.translate(-x0, -y0); c.lineJoin = 'round'; Quill.pure = true; try { Quill.whole(() => LUCKD.inside(() => p.paint(c))); } finally { Quill.pure = u; } return cv; };
+        let cv = Painters.ask(key, make, null, !here, (x1 - x0) * (y1 - y0) * k * k); if (cv === true) return had || null; if (!cv) { if (!here && ++this.at % 12 || Quill.later()) return had || null; cv = make(); }
+        const q = { key, cv: Pictures.still(cv), k, x: x0, y: y0 }; this.kept.set(id, q); return q;
+      },
+      draw(id, x = 0, y = 0) { const q = this.get(id); if (q) ctx.drawImage(q.cv, q.x + x, q.y + y, q.cv.width / q.k, q.cv.height / q.k); return !!q; },
+      want(id) { return !!this.get(id, false); },
+      only(fn) { for (const id of [...this.kept.keys()]) if (!fn(id)) this.kept.delete(id); },
+    };
+    KEPT.push(S.kept); Pictures.stores.push(() => { let n = 0; for (const q of S.kept.values()) n += q.cv.width * q.cv.height; return n; }); return S;
+  },
   city(c, w, h, o = {}) {
     const R = Brush.rng(o.seed || 3), far = o.far || 0, haze = this.T(o.haze || '#5a6a92'), top = o.top || 0.7, cols = (o.cols || ['#4a4560', '#5a4a58', '#3f5266', '#6a4e4c', '#46506e', '#54606a', '#6b5a50']).map(k => this.T(k)), V = Quill.sight(c); let x = -20;
     const F = (P, k, sd, a = 0.3) => { Quill.fill(c, P, k); const b = P.box(); c.save(); P.on(c); c.clip(); Quill.dabs(c, b, [this.lt(k, 0.14), this.dk(k, 0.3)], Math.min(26, 3 + Math.round(b[2] * b[3] / 700)), { size: [16, 60], ang: 1.57, turn: 0.1, a: 0.3, seed: sd }); c.restore(); Quill.shade(c, P, '#171420', { a: a * (1 - far), k: 0.5, seed: sd }); Quill.ink(c, P, 1.5 - far * 0.6, hexOf(Quill.inkOf(k, far * 0.4)), { seed: sd }); }, pol = (...q) => this.poly(...q);

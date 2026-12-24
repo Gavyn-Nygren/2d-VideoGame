@@ -22,14 +22,14 @@ const ROUL = {
   chips: 3, w: 0.36, flip: false,
   trackT: [1.5, 1, 0.8], floorT: [2.5, 2, 1.7, 1.5], ballV: 420, ballUp: 28, ballR: 36, balls: 1, hopT: 0.7, flatT: 0.75, flatV: 330,
   lock: [2.7, 2.3, 2, 1.8, 1.6, 1.4], safe: [4, 2, 2, 1, 1, 1], warn: 0.85, holeT: 1.6, riseT: 0.45, lose: 0,
-  grab: 34, climb: 0.5, g: 1500, popT: 0.85, ghost: 1.1,
+  grab: 34, climb: 0.5, g: 1500, popT: 0.85, ghost: 1.1, deep: 350,   // (how far down the cushions lie)
   prizeAt: 2, shoesT: 8, shoesK: 1.32,
   animals: false, bumpers: false, rings: false,
 };
 const ROUL_WEDGES = [
-  { name: 'Stars', col: '#e8ac2c', dk: '#a8701a', ink: '#fff2c0', sym: 'star' }, { name: 'Hearts', col: '#d8506e', dk: '#8e2844', ink: '#ffd6dc', sym: 'heart' },
-  { name: 'Clovers', col: '#3f9a55', dk: '#1f6238', ink: '#d2f2c8', sym: 'club' }, { name: 'Moons', col: '#3a5594', dk: '#20325f', ink: '#ffe9a8', sym: 'moon' },
-  { name: 'Diamonds', col: '#2f9c98', dk: '#176060', ink: '#d0fbf2', sym: 'diamond' }, { name: 'Crowns', col: '#a8552a', dk: '#6a3016', ink: '#ffe2b0', sym: 'crown' },
+  { name: 'Stars', col: '#c8902e', dk: '#74441a', ink: '#f6e2ac', sym: 'star' }, { name: 'Hearts', col: '#a83a48', dk: '#5c1c2a', ink: '#f2cfc0', sym: 'heart' },
+  { name: 'Clovers', col: '#4e7e46', dk: '#264a2c', ink: '#e2eac2', sym: 'club' }, { name: 'Moons', col: '#3c568c', dk: '#1e2f54', ink: '#f2e0ae', sym: 'moon' },
+  { name: 'Diamonds', col: '#2f8c88', dk: '#154c4c', ink: '#dcf0e2', sym: 'diamond' }, { name: 'Crowns', col: '#9c5630', dk: '#542a16', ink: '#f4d8ac', sym: 'crown' },
 ];
 const ROUL_WHEELS = {
   grand: { name: 'The Grand Wheel', hint: 'Run to the colour the ball picks. The rest falls away!', P: {} },
@@ -89,8 +89,8 @@ function roulMove(s, dt, live) {
   const st = G.mst, P = st.P, p = G.players[s.id]; s.t += dt; s.cd -= dt; s.byT += dt; s.lost += dt; s.sq = Math.max(0, s.sq - dt * 4); s.ghost = Math.max(0, s.ghost - dt); s.shoes = Math.max(0, s.shoes - dt); if (s.spin) s.spin *= Math.exp(-3 * dt);
   const press = live && (p.pendingAct || (p.pendingJump && roulPadJump(s.id))); p.pendingAct = false; p.pendingJump = false; const inp = live ? roulInput(p) : null;
   if (s.st === 'out') { if (s.t > 0.5 && st.phase === 'track' && st.pt > 0.1 && s.chips > 0) { const spot = st.plates.filter(roulSolid).map(q => ({ q, c: roulCentre(q) })).sort((a, b) => Math.abs(Math.hypot(...a.c) - 200) + (a.c[0] * (s.id ? -1 : 1)) * 0.4 - Math.abs(Math.hypot(...b.c) - 200) - (b.c[0] * (s.id ? -1 : 1)) * 0.4)[0]; s.st = 'pop'; s.t = 0; s.to = spot ? spot.c : [s.id ? 170 : -170, 0]; roulFx('pop', s); } return; }
-  if (s.st === 'fall') { s.vz -= P.g * dt; s.Z += s.vz * dt; s.X += s.vx * dt; s.Y += s.vy * dt; if (s.Z < -430) { s.st = 'out'; s.t = 0; s.X = s.Y = 0; s.vx = s.vy = 0; } return; }
-  if (s.st === 'pop') { const k = Math.min(1, s.t / P.popT); s.X = s.to[0] * k; s.Y = s.to[1] * k; s.Z = Math.sin(k * Math.PI) * 150 + (1 - k) * 60; if (k >= 1) { s.st = 'run'; s.Z = 0; s.vx = s.vy = 0; s.ghost = P.ghost; s.sq = 1; roulFx('land', s); } return; }
+  if (s.st === 'fall') { s.vz -= P.g * dt; s.Z += s.vz * dt; s.X += s.vx * dt; s.Y += s.vy * dt; if (s.Z < -P.deep) { roulFx('pomf', s); s.st = 'out'; s.t = 0; s.X = s.Y = 0; s.vx = s.vy = 0; } return; }
+  if (s.st === 'pop') { const k = Math.min(1, s.t / P.popT); s.X = s.to[0] * k; s.Y = s.to[1] * k; s.Z = Math.sin(k * Math.PI) * 150 + (1 - k) * 92; if (k >= 1) { s.st = 'run'; s.Z = 0; s.vx = s.vy = 0; s.ghost = P.ghost; s.sq = 1; roulFx('land', s); } return; }
   if (s.st === 'float') { // the balloon lifts you back
     const n = roulNear(s.X, s.Y, 26); if (n) { const d = Math.max(1, n.d); s.X += (n.X - s.X) / d * Math.min(d, 190 * dt); s.Y += (n.Y - s.Y) / d * Math.min(d, 190 * dt); } s.Z += ((n && n.d < 8 ? 0 : 44) - s.Z) * Math.min(1, dt * 5); if (n && n.d < 8 && s.Z < 5) { s.st = 'run'; s.Z = 0; s.ghost = 0.6; roulFx('land', s); } return;
   }
@@ -138,7 +138,7 @@ function roulMeet(st) { // the two of them
 /* ---------- the ball ---------- */
 function roulSpin(st) {
   const P = st.P, R = MODES.roulette.rand; st.spin++; st.stat.spins++; st.phase = 'track'; st.pt = 0; st.lit = []; st.trackT = roulAt(P.trackT, st.spin - 1); st.floorT = roulAt(P.floorT, st.spin - 1);
-  st.balls = []; for (let i = 0; i < P.balls; i++) st.balls.push({ i, r: P.ballR * (i ? 0.72 : 1), st: 'track', t: 0, phi: -Math.PI / 2 + i * Math.PI, w: (st.spin & 1 ? -1 : 1) * (4.6 + R() * 0.8), X: 0, Y: -ROUL.trackR, Z: 0, vx: 0, vy: 0, at: st.mark = 1 - (st.mark || 0), m: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
+  st.balls = []; for (let i = 0; i < P.balls; i++) st.balls.push({ i, r: P.ballR * (i ? 0.72 : 1), st: 'track', t: 0, phi: -Math.PI / 2 + i * (st.spin & 1 ? 0.5 : -0.5), w: (st.spin & 1 ? -1 : 1) * (4.6 + R() * 0.8), X: 0, Y: -ROUL.trackR, Z: 0, vx: 0, vy: 0, at: st.mark = 1 - (st.mark || 0), m: [1, 0, 0, 0, 1, 0, 0, 0, 1] });
   if (st.spin >= P.prizeAt && !st.prize) st.prizeT = 0.5; roulFx('launch', st);
 }
 // roll the ball's picture along with its way (a turn of a 3 x 3 matrix)
@@ -155,7 +155,7 @@ function roulBall(st, b, dt, live) {
       if (d < b.r + P.r - 6 && live) { const v = Math.hypot(b.vx, b.vy) || 1; s.st = 'flat'; s.stun = P.flatT; s.Z = 0; s.vx = b.vx / v * P.flatV + dx / d * 90; s.vy = b.vy / v * P.flatV + dy / d * 90; st.stat.flats[s.id]++; roulFx('flat', { s, b }); }
     }
   } else if (b.st === 'hop') { const k = Math.min(1, b.t / P.hopT), h = k * 3, f = h - Math.floor(h), c = roulCentre(b.to); b.X = b.x0 + (c[0] - b.x0) * k; b.Y = b.y0 + (c[1] - b.y0) * k; b.Z = Math.abs(Math.sin(f * Math.PI)) * 60 * (1 - k * 0.6); if (Math.floor(h) !== b.n) { b.n = Math.floor(h); if (b.n < 3) roulFx('clack', b); } }
-  else if (b.st === 'set') { const c = roulCentre(b.to); b.X = c[0]; b.Y = c[1]; b.Z = -b.r * 0.9 * Math.min(1, b.t * 5); return; }
+  else if (b.st === 'set') { const c = roulCentre(b.to); b.X = c[0]; b.Y = c[1]; b.Z = -b.r * 1.15 * Math.min(1, b.t * 5); return; }
   else if (b.st === 'off') { b.Z -= 700 * dt * b.t; return; }
   roulRoll(b, b.X - x0, b.Y - y0);
 }
@@ -231,12 +231,12 @@ MODES.roulette = {
   idle(dt) { const st = G.mst; if (!st.pl) return; if (G.match.phase === 'end') roulTick(dt, false); else roulSync(); this.cam(false); },
   cam(wide) {
     const st = G.mst, m = G.match, pts = st.pl.filter(s => !roulOut(s)).map(s => roulPt(s.X, s.Y)), E = [ROUL.X, ROUL.Y - 6]; for (const q of st.lit) pts.push(roulPt(...roulCentre(q))); for (const b of st.balls) if (b.st === 'floor' || b.st === 'hop') pts.push(roulPt(b.X, b.Y)); if (!pts.length) pts.push(E);
-    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let w = clamp(Math.max(x1 - x0 + 320, (y1 - y0 + 240) * 1.78), 880, 1090), cx = (x0 + x1) / 2 * 0.72 + E[0] * 0.28, cy = (y0 + y1) / 2 * 0.66 + E[1] * 0.34 - 14;
-    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1340; cx = E[0]; cy = E[1] - 44; } else if (st.phase === 'track') { w = Math.max(w, 1060); cy = E[1] - 10; } const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys); let w = clamp(Math.max(x1 - x0 + 320, (y1 - y0 + 240) * 1.78), 930, 1100), cx = (x0 + x1) / 2 * 0.72 + E[0] * 0.28, cy = (y0 + y1) / 2 * 0.66 + E[1] * 0.34 - 24;
+    if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1430; cx = E[0]; cy = E[1] - 44; } else if (st.phase === 'track') { w = Math.max(w, 1060); cy = E[1] - 10; } const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
   },
   tiebreak() { const s = G.mst.stat; return s.knocks[0] !== s.knocks[1] ? { winner: s.knocks[0] > s.knocks[1] ? 0 : 1, reason: 'Most knock-downs this match!' } : s.bumps[0] !== s.bumps[1] ? { winner: s.bumps[0] > s.bumps[1] ? 0 : 1, reason: 'Most bumps this match!' } : -1; },
   backdrop() { const st = G.mst; if (!st || !st.pl) return true; if (!Cam.shot) { this.cam(true); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); } ctx.save(); Cam.apply(); ROULA.scene(st); ctx.restore(); return true; },
-  draw() { ROULA.world(G.mst); for (const p of G.players) p.hide = true; },
+  draw() { if (!G.mst.pl) return; ROULA.world(G.mst); for (const p of G.players) p.hide = true; },
   drawTop() { for (const p of G.players) p.hide = false; ROULA.top(G.mst); },
   hud() { ROULA.hud(G.mst); },
   stats() {
