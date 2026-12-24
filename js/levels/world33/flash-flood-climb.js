@@ -79,7 +79,7 @@ MODES.floodclimb = {
   setup(st) {
     FF.rock(); FLOOD.scenes();
     Object.assign(st, {
-      part: 0, cp: 0, stood: [null, null], hookT: 0, kickT: 0, swing: 0, throwT: 0, shot: null, on: { rope: false, sw: [false, false], heli: false }, up: [null, null], sw: [null, null], offT: [0, 0], ropeA: [0, 0],
+      part: 0, cp: 0, stood: [null, null], aboard: [false, false], hookT: 0, kickT: 0, swing: 0, throwT: 0, shot: null, on: { rope: false, sw: [false, false], heli: false }, up: [null, null], sw: [null, null], offT: [0, 0], ropeA: [0, 0],
       W: { mode: 'wait', front: -900, y: FF.y(2.2), v: 0, t: 0, roar: 0, waves: [] }, blocks: [], rolls: [], rocks: [], chunks: [], rockT: 1.2, crank: 0, beams: FF.beams.map((h, i) => ({ i, h, hp: 1, fall: 0 })), jetOn: [],
       gey: { on: false, t: 0, v: 0, tilt: 0, bump: 0, done: false }, tr: { on: false, x: 0 }, dam: { on: false, x: 0, t: 0, down: {} }, heli: { x: FF.heli.x * T, y: FF.y(FF.heli.h), t: 0, a: 0 }, win: 0, told: {}, lightning: { t: 9, next: 4, x: 0.6, seed: 3 },
     });
@@ -122,7 +122,7 @@ MODES.floodclimb = {
   },
   kick(st, p) {
     st.kickT = 0.3; st.swing = 0.24; Sfx.play('whoosh'); const x = p.x + p.w / 2 + p.face * 24, y = p.y + p.h / 2;
-    for (const b of st.blocks) if (b.hp > 0 && x > b.x * T - 10 && x < (b.x + b.w) * T + 10 && y > FF.y(b.h + b.hh) - 6 && y < FF.y(b.h) + 4) {
+    for (const b of st.blocks) if (b.hp > 0 && x > b.x * T - 10 && x < (b.x + b.w) * T + 10 && y > FF.y(b.h + b.hh) - 44 && y < FF.y(b.h) + 4) {   // (from on top of it too)
       b.hp--; b.hit = 0.16; hitStop(b.hp ? 0.04 : 0.08); fxShake(b.hp ? 0.14 : 0.32); Sfx.play('ffKick'); const col = b.kind === 'boulder' ? ['#dd8f5e', '#b8603f', '#8d4230'] : b.kind === 'truck' ? ['#ffd447', '#d8dce0', '#59616c'] : ['#a8703f', '#6b4630', '#d9a46a']; FX.hit(x, y, { k: 0.7, col: col[0] }); FX.shards(x, y, 9, col, 260);
       if (b.hp <= 0) this.smash(st, b, col); return true;
     }
@@ -181,7 +181,8 @@ MODES.floodclimb = {
     if (st.roofGo) { const y = Math.min(r.y, W.y - 24); if (y !== r.y) Movers.to(r, 59.6 * T + (FF.y(23) - y) * 0.095 + Math.sin((FF.y(23) - y) / 100.27) * 22, Math.max(y, FF.y(44) - 2)); } else if (both(r)) { st.roofGo = true; Sfx.play('ffWave'); fxShake(0.3); HUD.chapter('Hold On!', 'The flood is your lift'); st.part = Math.max(st.part, 3); }
     // the lift: Bo at the crank, both aboard; a beam in the way stops it. If one of them has gone on ahead (a jump off it near the
     // top will do), it takes the other one up by itself
-    const l = st.lift, bo = ps[1], near = l.on[1] && Math.abs(bo.x + bo.w / 2 - (l.x + 46)) < 44, top = FF.y(FF.lift.h1); st.canCrank = near && l.y > top + 0.5; const beam = st.beams.find(b => b.hp > 0 && l.y - FF.y(b.h) < 66 && l.y > FF.y(b.h)), on = both(l), alone = !on && ps.some((p, k) => p.alive && l.on[k]) && ps.some((p, k) => p.alive && !l.on[k] && (p.y + p.h < top + 8 || p.x > 106.5 * T)), // (caught by the water three times in here: from now on the flood itself turns the wheel, at half the pace)
+    const l = st.lift, bo = ps[1], over = p => p.alive && p.x + p.w > l.x && p.x < l.x + l.w && p.y + p.h > l.y - 125 && p.y + p.h < l.y + 4, near = over(bo) && Math.abs(bo.x + bo.w / 2 - (l.x + 46)) < 44, top = FF.y(FF.lift.h1);   // (a little hop on it changes nothing)
+     st.canCrank = near && l.y > top + 0.5; const beam = st.beams.find(b => b.hp > 0 && l.y - FF.y(b.h) < 66 && l.y > FF.y(b.h)), on = (l.on[0] || l.on[1]) && ps.every(p => !p.alive || over(p)), alone = !on && ps.some((p, k) => p.alive && l.on[k]) && ps.some((p, k) => p.alive && !l.on[k] && (p.y + p.h < top + 8 || p.x > 106.5 * T)), // (caught by the water three times in here: from now on the flood itself turns the wheel, at half the pace)
       drift = on && st.cp === 5 && st.again > 2 && l.y > top + 0.5, hand = st.canCrank && bo.input.act && on, turning = (hand || drift || (alone && l.y > top + 0.5)) && !beam; if (drift && !st.told.drift) { st.told.drift = 1; HUD.say('The flood turns the wheel now!', 3); }
     l.stop = Math.max(0, l.stop - dt); if (turning) { const v = hand || alone ? 1 : 0.55, y = Math.max(top, l.y - 78 * v * dt); Movers.to(l, l.x, y); st.crank += dt * 7 * v; if ((st.crank % 1.6) < dt * 7) Sfx.play('ffCrank'); if (y <= top) { Sfx.play('room'); fxShake(0.1); } } else { Movers.to(l, l.x, l.y); if (st.canCrank && bo.input.act && beam && l.stop <= 0) { l.stop = 0.5; Sfx.play('ffKick'); fxShake(0.12); FX.dust(l.x + l.w / 2, l.y - 60, 0, 6); } }
     st.cranking = turning; st.manned = on;
@@ -210,12 +211,15 @@ MODES.floodclimb = {
     const W = st.W, ps = G.players, live = ps.filter(p => p.alive), low = live.length ? Math.max(...live.map(p => p.y + p.h)) : FF.y(FF.cps[st.cp][1]), tail = live.length ? Math.min(...live.map(p => p.x)) : FF.cps[st.cp][0] * T; W.t += dt; W.roar -= dt;
     if (W.mode === 'wait') { if (W.t > 2.6 || ps.some(p => p.x > 15 * T)) { W.mode = 'front'; W.front = Math.min(-60, tail - 640); W.t = 0; Sfx.play('ffWave'); fxShake(0.35); HUD.chapter('Flash Flood!', 'Run!'); st.part = 1; } return; }
     if (W.roar <= 0) { W.roar = 1; const d = W.mode === 'front' ? tail - W.front : W.y - low; Sfx.play('ffRoar', clamp(1.3 - d / 520, 0.35, 1.3)); }
-    if (W.mode === 'front') { const d = tail - W.front; W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * this.mercy(st) * dt; if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
+    if (W.mode === 'front') { const d = tail - W.front; const was = W.front, f = st.blocks.find(b => b.kind === 'fence' && b.hp > 0); W.front += clamp(150 + (d - 190) * 0.6, 120, 330) * this.mercy(st) * dt; if (f && f.x * T > tail) W.front = Math.max(was, Math.min(W.front, f.x * T - 330 + Math.max(0, W.t - 9) * 40));   // (whoever is still at the fence gets time for it)
+      if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
     if (W.mode === 'valley') return;
     // rising: quick while it is far below the lower one of them, slow when it is close
     let cap = -1e9; if (!st.roofGo && st.cp >= 3) cap = FF.y(23) + 8; if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1 || st.cp >= 6) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
     let v = clamp((W.y - low - 165) * 0.6, 17, 300) * this.mercy(st); if (st.roofGo && W.y > FF.y(44) + 26) v = W.y > st.roof.y + 36 ? 340 : 112; if (st.gey.on) v = 900; W.v += (v - W.v) * Math.min(1, dt * 3); W.y = Math.max(W.y - W.v * dt, cap); if (W.y <= cap) W.v = 0;
   },
+  // a tub has a rim: on the geyser nobody walks or hops out of it (in the shaft there is nowhere else to be)
+  rim(st) { const t = st.tub; for (const p of G.players) { const on = p.alive && p.onMover === t; if (!st.gey.on || !p.alive || (!on && p.y + p.h > t.y + 24)) st.aboard[p.id] = false; else if (on) st.aboard[p.id] = true; if (!st.aboard[p.id]) continue; const x = clamp(p.x, t.x + 3, t.x + t.w - p.w - 3); if (x !== p.x) { p.x = x; p.vx = 0; } } },
   cpNow(st) {
     const ps = G.players, c = i => { if (st.cp < i) st.cp = i; }; for (const p of ps) if (p.alive && !st.cp) st.far = Math.max(st.far || 0, p.x / T); const any = f => ps.some(p => p.alive && (p.grounded || p.onMover) && f(p.x / T, this.hOf(p)));
     if (any((x, h) => x > 82 && x < 100 && h > 7.9 && h < 9)) { c(1); st.part = Math.max(st.part, 2); } if (any((x, h) => x > 83 && x < 98 && h > 22.9 && h < 24)) c(2); if (any((x, h) => x > 57 && x < 72 && h > 22.9 && h < 25)) c(3); if (any((x, h) => x > 68 && x < 97 && h > 43.9 && h < 46)) c(4); if (st.lift.on[0] && st.lift.on[1]) { c(5); st.part = Math.max(st.part, 4); }
@@ -253,7 +257,7 @@ MODES.floodclimb = {
     const st = G.mst, ps = G.players, L = G.level, W = st.W; st.hookT -= dt; st.kickT -= dt; st.swing = Math.max(0, st.swing - dt); st.throwT = Math.max(0, st.throwT - dt); for (const b of st.blocks) b.hit = Math.max(0, b.hit - dt); for (const b of st.beams) if (b.fall) b.fall += dt;
     if (st.fly) { st.fly += dt; if (isLive() && !G.manual) G.slow = st.fly < 1 ? 0.42 : 1; if (st.fly > 1.6) { st.fly = 0; if (!G.manual) G.slow = 1; } }
     if (st.shot) { const s = st.shot; s.t += dt; if (s.t >= s.d && !s.done) { s.done = true; if (s.q) { if (s.q.k !== 'beam' || s.q.b.hp > 0) this.hooked(st, s.q); } else Sfx.play('stomp'); } if (s.t > s.d + (s.q ? 0.05 : 0.22)) st.shot = null; }
-    this.flood(st, dt); this.cpNow(st); Pickups.step();
+    this.flood(st, dt); this.rim(st); this.cpNow(st); Pickups.step();
     // swept away
     for (const p of ps) { if (!p.alive || (st.sw[p.id] && st.sw[p.id].i === 9)) continue; const y = st.part >= 7 && !st.fly && p.x < 171 * T ? FF.y(123) : this.surf(st, p.x + p.w / 2); if (p.y + p.h > y + 15) { GALE.splash(p.x + p.w / 2, Math.min(y, p.y + p.h) + 6, 1.8); Sfx.play('splash'); kill(p); } }
     for (const p of ps) if (p.alive && p.grounded && !p.onMover && !p.onPartner) st.stood[p.id] = { x: p.x, y: p.y };
