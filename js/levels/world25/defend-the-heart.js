@@ -282,6 +282,12 @@ const ZFG = (() => {
   const turretCount = st => st.cell.reduce((n, c) => n + (c && c.k === 'turret' ? 1 : 0), 0);
   function say(st, p, s) { const b = st.say[p.id]; if (b && b.s === s && b.t < 1) return; st.say[p.id] = { s, t: 0 }; Sfx.play('zombiefortNo', p.id); }
   function news(st, s) { st.news = { s, t: 0 }; }
+  // the little "+3" where something was earned. Several of a kind on one spot become one number that grows; another kind goes above
+  function pop(st, x, y, n, what = 'coins') {
+    const at = q => q.y - 26 * (1 - Math.pow(1 - q.t, 2)), near = st.pops.filter(q => q.t < 0.8 && Math.abs(q.x - x) < 44), same = near.find(q => q.what === what && Math.abs(at(q) - y) < 40);
+    if (same) { same.n += n; same.s = '+' + same.n; same.y = at(same); same.t = 0; return; }
+    for (let k = 0; k < 5; k++) { const q = near.find(o => Math.abs(at(o) - y) < 16); if (!q) break; y = at(q) - 17; } st.pops.push({ x, y, t: 0, n, s: '+' + n, what });
+  }
 
   // heroes climb what the team has built: in the air, against one of its blocks, for as long as the jump is held
   function climb(st, p) {
@@ -493,7 +499,7 @@ const ZFG = (() => {
     planWave(st);
     const c = ZF.card[st.spec.bosses[0] || st.spec.fresh];
     st.card = { title: 'Wave ' + st.wave, sub: c ? c[0] : '', tip: c ? c[1] : '', boss: !!st.spec.bosses.length, t: 0 };
-    Sfx.play(st.spec.bosses.length ? 'zombiefortBossIn' : 'zombiefortWave'); st.news = null;
+    Sfx.play(st.spec.bosses.length ? 'zombiefortBossIn' : 'zombiefortWave'); st.news = st.bonus = null;   // (one card at a time)
   }
   function fortSize(st) {
     let minX = Infinity, maxX = -Infinity, tall = 0;
@@ -569,7 +575,7 @@ const ZFG = (() => {
       st.best = null; st.newBest = false;
       st.stats = { downed: [0, 0], built: [0, 0], dug: [0, 0], wood: [0, 0], fixed: [0, 0], upgraded: [0, 0], bought: [0, 0], shots: [0, 0],
         hits: [0, 0], downs: [0, 0], turret: 0, coins: 0, waves: 0, bosses: 0, chests: 0, lost: 0, bestFort: { wide: 0, tall: 0 }, playT: 0 };
-      st.got = (k, what, n, x, y) => st.pops.push({ x, y, t: 0, s: '+' + n, what });
+      st.got = (k, what, n, x, y) => pop(st, x, y, n, what);
       G.spawnPts = [0, 1].map(k => ({ x: (k ? ZF.pads.turret : ZF.pads.guns) * T + (T - PW) / 2, y: (ZF.pads.row + 1) * T - PH }));
       st.show = { x: 160, y: 40, w: 1120, h: 630, t: 0.4 };
     },
@@ -678,7 +684,7 @@ const ZFG = (() => {
     target, shutIn, wayOut, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
-  return { news, heartHit, hurtPlayer, blastNeed, target, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
+  return { news, pop, heartHit, hurtPlayer, blastNeed, target, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
 })();
 
 /* ---------- World 25 and its level ----------

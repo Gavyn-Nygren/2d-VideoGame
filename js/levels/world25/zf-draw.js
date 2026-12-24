@@ -123,8 +123,8 @@ const ZFD = (() => {
     bar(cx - hw / 2 + 12 + sh, hy, hw - 12, 11, k, low ? '#d98a5a' : '#c2577a', null, v.heart / ZF.heartMax); bar(cx - hw / 2 + 20 + sh, hy + 14, hw - 36, 4, Math.min(1, v.charge), full ? '#f0cf86' : '#d18a4e'); heartIcon(cx - hw / 2 + 6 + sh, hy + 7, 30 + (full ? Math.sin(G.clock * 8) * 2 : 0)); { const n = String(Math.ceil(st.heart)), at = Math.max(cx - hw / 2 + 48, cx - hw / 2 + 12 + (hw - 12) * k - 5); text(n, at + sh, hy + 6, 11, '#fff6ee', 'right'); }
   }
   function stock(st, v) { // coins and materials, top right, clear of the menu button
-    const L = [['coins', st.coins], ['dirt', st.res.dirt], ['wood', st.res.wood], ['stone', st.res.stone], ['metal', st.res.iron]], g = 46, w = L.length * g + 10, x0 = W - HUD.right - w - 4, y = 8; if (st.coins !== v.coins) { if (st.coins > v.coins) v.coinPop = 1; v.coins = st.coins; } v.coinPop = Math.max(0, v.coinPop - v.dt * 4);
-    pill(x0, y, w, 26, 'left'); L.forEach(([k, n], i) => { const x = x0 + 17 + i * g; if (k === 'coins') coin(ctx, x, y + 13, 7 + v.coinPop * 2.4); else if (k === 'metal') { ctx.save(); ctx.translate(x, y + 13); ctx.scale(0.86, 0.86); art('ingot'); ctx.restore(); } else { ctx.save(); ctx.translate(x - 7, y + 6); ctx.scale(0.47, 0.47); blitSprite(ZFT.icon(k), 0, 0); ctx.restore(); } text(String(n), x + 11, y + 13.6, 14, n ? C.paper : 'rgba(255,246,228,0.45)'); });
+    const L = [['coins', st.coins], ['dirt', st.res.dirt], ['wood', st.res.wood], ['stone', st.res.stone], ['metal', st.res.iron]], g = 46, big = st.coins > 999 ? 9 : 0, w = L.length * g + 10 + big, x0 = W - HUD.right - w - 4, y = 8; if (st.coins !== v.coins) { if (st.coins > v.coins) v.coinPop = 1; v.coins = st.coins; } v.coinPop = Math.max(0, v.coinPop - v.dt * 4);
+    pill(x0, y, w, 26, 'left'); L.forEach(([k, n], i) => { const x = x0 + 17 + i * g + (i ? big : 0); if (k === 'coins') coin(ctx, x, y + 13, 7 + v.coinPop * 2.4); else if (k === 'metal') { ctx.save(); ctx.translate(x, y + 13); ctx.scale(0.86, 0.86); art('ingot'); ctx.restore(); } else { ctx.save(); ctx.translate(x - 7, y + 6); ctx.scale(0.47, 0.47); blitSprite(ZFT.icon(k), 0, 0); ctx.restore(); } text(String(n), x + 11, y + 13.6, 14, n ? C.paper : 'rgba(255,246,228,0.45)'); });
   }
   function cards(st, v) { // each hero: gun, health; a brush stroke of their colour under the name
     for (const p of G.players) {
@@ -176,7 +176,7 @@ const ZFD = (() => {
       if (d.chop) d.n_chop = 1;
     }
     if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st) && !(st.card && st.card.t < 4) && !G.players.some(p => p.alive && Math.abs(p.x + 11 - HX) < 60)) HUD.point(HX, HY - 84, { col: '#ffe08a', text: 'blast ready' });
-    for (const c of st.crates) if (!c.air) { HUD.point(c.x, c.y - 40, { col: '#ffd36b' }); break; }
+    for (const c of st.crates) if (!c.air) { HUD.point(c.x, c.y - 40, { col: '#ffd36b', foot: 66 }); break; }
   }
 
   /* ---------- the picture ---------- */

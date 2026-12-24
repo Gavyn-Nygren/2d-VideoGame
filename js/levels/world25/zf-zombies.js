@@ -322,7 +322,7 @@ const ZFZ = (() => {
     const zt = ZF.zombies[z.kind];
     st.coins += zt.coins; st.stats.coins += zt.coins;
     if (by >= 0) st.stats.downed[by]++; else st.stats.turret++;
-    st.pops.push({ x: z.px, y: mid(z) - 16, t: 0, s: '+' + zt.coins });
+    ZFG.pop(st, z.px, mid(z) - 16, zt.coins);
     if (st.phase === 'wave') { st.charge = Math.min(ZFG.blastNeed(st), st.charge + (z.boss ? 10 : 1)); for (let i = 0; i < (z.boss ? 8 : 1); i++) st.sparks.push({ x: z.px + R(-10, 10), y: mid(z), t: -i * 0.06, vx: R(-60, 60), vy: R(-160, -60) }); }
     if (z.kind === 'bomber' && !z.gone) blow(st, z, false);
     st.ghosts.push(ragdoll(z, ang, push)); if (st.ghosts.length > 40) st.ghosts.shift();

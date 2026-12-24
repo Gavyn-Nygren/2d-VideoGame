@@ -7,7 +7,8 @@
                                          below it the feet are, and the button goes under them where there is no room above
                                          (under: true = under them now, as when the other hero stands right behind)
      HUD.point(x, y, { col, id, text })  a bouncing arrow over a spot in the level; an arrow at the screen's edge while the
-                                         spot is out of the picture. Use it for "go here", one at a time
+                                         spot is out of the picture. Use it for "go here", one at a time. foot: how far from the
+                                         bottom edge that arrow keeps, where a level has cards in its lower corners
      HUD.chapter(title, sub)             a title that sweeps across the top as a new part begins (once per call); called as
                                          a versus round starts, it is the name and rule on the round card (js/versus.js)
      HUD.say(text, secs)                 one line at the bottom, for a rule that changed. Rare
@@ -49,10 +50,10 @@ const HUD = {
     this.low = low;
     // arrows over places
     for (const [x, y, o] of this.pts) {
-      const X = Cam.sx(x), Y = Cam.sy(y), col = o.col || (o.id !== undefined ? PCOL[o.id] : C.gold), inn = X > 24 && X < W - 24 && Y > 60 && Y < H - 10;
+      const X = Cam.sx(x), Y = Cam.sy(y), col = o.col || (o.id !== undefined ? PCOL[o.id] : C.gold), inn = X > 24 && X < W - 24 && Y > 60 && Y < H - (o.foot ? o.foot - 30 : 10);
       ctx.save();
       if (inn) { ctx.translate(X, Y - 12 + bounce); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-11, -14); ctx.lineTo(-4.5, -14); ctx.lineTo(-4.5, -25); ctx.lineTo(4.5, -25); ctx.lineTo(4.5, -14); ctx.lineTo(11, -14); ctx.closePath(); }
-      else { const mx = clamp(X, 34, W - 34), my = clamp(Y, mx > W - 190 ? Math.max(80, low + 26) : 80, H - 40); ctx.translate(mx, my); ctx.rotate(Math.atan2(Y - my, X - mx)); ctx.beginPath(); ctx.moveTo(17 + bounce, 0); ctx.lineTo(bounce, -12); ctx.lineTo(bounce, -5); ctx.lineTo(-13 + bounce, -5); ctx.lineTo(-13 + bounce, 5); ctx.lineTo(bounce, 5); ctx.lineTo(bounce, 12); ctx.closePath(); }
+      else { const mx = clamp(X, 34, W - 34), my = clamp(Y, mx > W - 190 ? Math.max(80, low + 26) : 80, H - (o.foot || 40)); ctx.translate(mx, my); ctx.rotate(Math.atan2(Y - my, X - mx)); ctx.beginPath(); ctx.moveTo(17 + bounce, 0); ctx.lineTo(bounce, -12); ctx.lineTo(bounce, -5); ctx.lineTo(-13 + bounce, -5); ctx.lineTo(-13 + bounce, 5); ctx.lineTo(bounce, 5); ctx.lineTo(bounce, 12); ctx.closePath(); }
       ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,22,28,0.85)'; ctx.stroke(); ctx.fillStyle = col; ctx.fill(); ctx.restore();
       if (o.text && inn) { ctx.save(); ctx.font = '13px "Lilita One", "Arial Rounded MT Bold", sans-serif'; const w = ctx.measureText(o.text).width + 20; pill(X, Y - 62 + bounce, w, 22, 'center'); text(o.text, X, Y - 50.5 + bounce, 13, C.paper, 'center'); ctx.restore(); }
     }
