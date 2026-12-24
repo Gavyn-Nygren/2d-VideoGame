@@ -11,8 +11,9 @@
      surf    home on the lava, three legs, a race between the two    party   one cake, one wish
    Nobody can lose: fire, rocks and lava cost a bonk and about a second.
 
-   js/levels/world20/: vd-course.js the land, cinder.js the dragon, vd-parts.js what happens where, vd-kit.js painters,
-   vd-draw.js the pictures. `plan(st)` is what a good crew does now (prompts and the computer). testPart = 'tub' (or any
+   js/levels/world20/: vd-course.js the way, vd-parts.js what happens where, vd-draw.js the picture; the painters, all with
+   the pen (js/quill.js): cinder-art.js and cinder.js the dragon, vd-land.js and vd-kit.js rock and ground, vd-lava.js the
+   lava, vd-views.js the backdrops, vd-village.js the village and its people, vd-props.js everything else. `plan(st)` is what a good crew does now (prompts and the computer). testPart = 'tub' (or any
    part above) starts there: tests and pictures only. */
 'use strict';
 

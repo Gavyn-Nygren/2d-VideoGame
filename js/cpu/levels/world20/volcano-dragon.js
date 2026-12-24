@@ -11,7 +11,7 @@
     bubblePos(p) { const st = G.mst; if (!st || !st.h) return null; const h = st.h[p.id]; return { x: Cam.sx(h.x), y: Math.max(110, Cam.sy(h.y - 74)) }; },
     reset(S) { S.on = {}; S.tap = 0; S.jump = 0; S.t = 0; S.see = {}; },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst, M = MODES.dragon; if (!st || !st.h) return out; const X = VDX, Q = VDW(), me = st.h[p.id], ot = st.h[1 - p.id], c = st.c, part = st.part; S.t += dt; S.tap -= dt; S.jump = Math.max(0, S.jump - dt);
+      const out = {}, st = info.mst, M = MODES.dragon; if (!st || !st.h) return out; if (!S.on) this.reset(S); /* it can take over in the middle of a game */ const X = VDX, Q = VDW(), me = st.h[p.id], ot = st.h[1 - p.id], c = st.c, part = st.part; S.t += dt; S.tap -= dt; S.jump = Math.max(0, S.jump - dt);
       const held = (name, want, late) => { const h = S.on[name] || (S.on[name] = { v: false, t: 0 }); if (want !== h.v) { h.t += dt; if (h.t > late) { h.v = want; h.t = 0; } } else h.t = 0; return h.v; };
       const go = (x, d = 8) => { const D = S.at !== undefined && Math.abs(S.at - x) < 12 ? d + 16 : d; if (Math.abs(me.x - x) <= D) { S.at = x; return true; } S.at = undefined; out[me.x < x ? 'right' : 'left'] = true; return false; }, hop = () => { if (S.jump <= 0 && me.on) { S.jump = 0.4; out.jump = 'tap'; } }, tap = (every = 0.44) => { if (S.tap <= 0) { S.tap = every + Math.random() * 0.06; out.act = 'tap'; } };
       if (S.jump > 0 && out.jump !== 'tap') out.jump = true; if (st.hush || me.mode === 'hot' || me.mode === 'ball' || me.mode === 'auto' || me.mode === 'ride') return out;
