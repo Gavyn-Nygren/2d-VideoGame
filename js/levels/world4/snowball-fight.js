@@ -415,6 +415,7 @@ MODES.snow = {
     }
   },
   step(dt) {
+    W4.look(dt, true);
     const st = G.mst;
     for (const p of G.players) {
       const s = st.pl[p.id];

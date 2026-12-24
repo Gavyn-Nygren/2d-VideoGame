@@ -155,7 +155,7 @@
       if (!M || !mst || !mst.pl) return out;
       const sk = SK(info.skill), s = mst.pl[p.id], K = SN();
       if (M.round !== st.round || M.phase !== 'live') {
-        st.hold = null; st.spot = null; st.spotT = 0; st.dodge = null; st.seen = new WeakMap(); st.waitT = 0; st.megaFor = null;
+        st.hold = null; st.spot = st.there = null; st.spotT = 0; st.dodge = null; st.seen = new WeakMap(); st.waitT = 0; st.megaFor = null;
         st.dawT = 0; st.aimOff = 0; st.plan = null; st.lostT = 0;
         st._lag_o = null; // (what it saw of you last round)
         if (M.phase === 'live') st.round = M.round; else return out;
@@ -302,9 +302,13 @@
         if (!hasBall && st.packFor !== s.hand + ':' + mst.throws[p.id]) { st.packFor = s.hand + ':' + mst.throws[p.id]; st.packGo = Math.random() < sk.pack; }
         if (!hasBall && st.packGo && solidFloor && !(goal && goal.pile)) out.down = true;
         else if (goal) {
-          const mv = cpuNav(st, p, goal.cx, goal.feet, { tol: goal.pile ? 4 : 8, brake: 1 }) || {};
-          if (st.nav && st.nav.status === 'arrived' && p.grounded && Math.abs(goal.cx - pcx) <= 10) {
-            // standing where it wanted: just face you, ready to throw (its small position fixes turned it back and forth)
+          // standing where it wanted: just face you, ready to throw. Once there it counts as there until it is a good step
+          // off (turning to you moves it a hair: right at the limit it stepped back and turned again, over and over)
+          const key = goal.cx + ',' + goal.feet, off = p.grounded ? Math.abs(goal.cx - pcx) : 99;
+          if (st.there !== key || off > (goal.pile || goal.mega ? 10 : 14) || Math.abs(cpuFeet(p) - goal.feet) > 2) st.there = null;
+          const mv = st.there ? {} : cpuNav(st, p, goal.cx, goal.feet, { tol: goal.pile ? 4 : 8, brake: 1 }) || {};
+          if (!st.there && st.nav && st.nav.status === 'arrived' && off <= 10) st.there = key;
+          if (st.there) {
             if (p.face !== dir && Math.abs(p.vx) < 40) { out.left = dir < 0; out.right = dir > 0; }
           } else { out.left = mv.left; out.right = mv.right; out.jump = mv.jump; out.down = mv.down; }
           // under a MEGA with no way up any more (the bricks of its step are smashed): jump at it from below, or let it be

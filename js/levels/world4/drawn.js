@@ -49,10 +49,12 @@ const W4 = {
     const Q = Painters.first.filter(t => t.state === 'new').slice(0, 8); if (!Q.length) for (const h of Painters.hands) Q.push(...h.jobs);
     for (const t of Q) t.state = 'no';
   },
-  // which way the players look, where it is only for the eye (4-3, 4-4; call it in step). In the air you look where you fly:
+  // which way the players look, where it is only for the eye (4-3, 4-4, 4-2 in part; call it in step). In the air you look where you fly:
   // pressing the other way to land short is no turn. The computer also takes a short step back (to stand right for a jump
   // or a hit) without turning round for it
-  look(dt) {
+  // (air: in 4-2 the way one looks decides about throws and catches, so there it is only the computer, and only while it flies)
+  look(dt, air) {
+    if (air) { for (const p of G.players) if (cpuOn(p.id) && !p.grounded && Math.abs(p.vx) > 40) p.face = Math.sign(p.vx); return; }
     const L = G.mst.eyes || (G.mst.eyes = { dir: [0, 0], t: [0, 0], n: [0, 0] });
     for (const p of G.players) {
       const k = p.id, fly = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : p.face;

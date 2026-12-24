@@ -125,9 +125,11 @@
     const stealS = ready ? 1 : sk.steal;
     // the other player's feet block a run along their row (walking into them just bumps)
     const og = o.alive ? groundBelow(o, cpuFeet(o)) : -9, oty = og >= 0 && og * T - cpuFeet(o) < 40 ? og - 1 : -9, otx0 = Math.floor((o.x - 4) / T), otx1 = Math.floor((o.x + o.w + 4) / T);
+    const no = st.shun && G.time < st.shun.until ? st.shun : null;
     for (const c of g.cells) {
       if (d[c.i] === Infinity || busy(c.tx, c.ty)) continue; // (nobody stays on a pad or in a portal)
       const row = c.ty + 1, x0 = navCellX(c.tx), feet = navFeet(c.ty);
+      if (no && Math.abs(x0 - no.x) < 50 && Math.abs(feet - no.feet) < 4) continue; // (it could not get there just now)
       for (const dir of [-1, 1]) {
         let gain = 0, best = null;
         for (let n = 0, tx = c.tx; n < 14; n++, tx += dir) {
@@ -196,6 +198,15 @@
     st.jumpHold = 0.35; // a full jump (held in the air)
     return true;
   }
+  // is it on the spot where a plan begins? (Measured, not asked of cpuNav: on your head its answer is an old one.) A run of
+  // one tile begins right in the middle: a few px beside it a bit of that tile stays bare, and the same run is chosen for ever
+  const short = F => F.kind === 'run' && Math.abs(F.x1 - F.x0) < 12;
+  const onSpot = (p, F) => Math.abs(cpuFeet(p) - F.feet) < 2 && Math.abs(cpuCx(p) - F.x0) < (short(F) ? 4 : 10);
+  // the last few px to a spot, standing: next to you is near enough (it would only lean on you)
+  function settle(out, p, x) {
+    cpuSeek(out, p, x, 4);
+    if ((out.left || out.right) && navPartnerAhead(p, out.right ? 1 : -1)) out.left = out.right = false;
+  }
   // in the middle of a jump up to a higher spot (a dive now would spoil it)?
   function goingUp(st, p) {
     const e = st.nav && st.nav.cur;
@@ -213,7 +224,7 @@
       const sk = SK(info.skill), K = PK(), k = p.id;
       if (st.round !== M.round || st.own !== mst.own || M.phase !== 'live') {
         st.run = null; st.thinkT = 0; st.dawT = 0; st.jumpHold = 0; st.bucketFor = null; st.bucketGo = false;
-        st.fin = null; st.finRoll = undefined; st.forceDive = false;
+        st.fin = null; st.finRoll = undefined; st.forceDive = false; st.shun = st.spot0 = null;
         st.round = M.round; st.own = mst.own;
         if (M.phase !== 'live') { navGraph(p, NO()); return out; } // (the new place's map is made before GO)
       }
@@ -256,6 +267,16 @@
       if (st.fin) st.dawT = 0;
       if (st.dawT > 0) { st.dawT -= dt; return out; }
       if (cpuChance(sk.dawdle, dt)) { st.dawT = 0.2 + Math.random() * 0.4; return out; }
+
+      /* ---- no way on: a second and a half on one spot though it wants to be somewhere else (you stand in the only way up,
+         say). It gives that up and does something else for a while ---- */
+      const F0 = st.fin || st.run, waits = F0 && F0.phase === 'do' && onSpot(p, F0) && (st.fin || !canSplat);
+      if (!st.spot0 || waits || Math.hypot(cx - st.spot0.x, feet - st.spot0.y) > 10) st.spot0 = { x: cx, y: feet, t: 0 };
+      else if ((st.spot0.t += dt) > 1.5) {
+        const F = F0 || { x0: cx, feet };
+        st.shun = { x: F.x0, feet: F.feet, until: G.time + 4 }; st.spot0 = st.run = st.toy = st.nav = null; st.bucketGo = st.rollGo = false; st.toyT = 4;
+        if (st.fin) { st.fin = null; st.finRoll = false; }
+      }
 
       /* ---- the golden bucket ---- */
       const b = mst.bucket;
@@ -332,10 +353,10 @@
         if (st.run !== F) { st.fin = null; return out; }      // done (or knocked off it)
         if (F.phase === 'go') {
           const mv = go(st, p, F.x0, F.feet, 5, info);
-          if ((Math.abs(feet - F.feet) < 2 && Math.abs(cx - F.x0) < 10) || (st.nav && st.nav.status === 'arrived')) F.phase = 'do';
+          if (onSpot(p, F)) F.phase = 'do';
           else return { left: mv.left, right: mv.right, jump: mv.jump, down: mv.down };
         }
-        if (M.timeLeft > F.exec + 0.3) { cpuSeek(out, p, F.x0, 4); return out; } // wait for the moment
+        if (M.timeLeft > F.exec + 0.3) { settle(out, p, F.x0); return out; } // wait for the moment
       }
 
       /* ---- where to paint ---- */
@@ -361,20 +382,15 @@
         if (r0 && r0.kind === 'run' && r0.phase === 'run' && !stuck && !done) {
           left = gainSpan(mst, k, r0.ty + 1, Math.min(cx, r0.x1), Math.max(cx, r0.x1), false, sk.steal) / (Math.abs(r0.x1 - cx) / PHYS.maxRun + 0.35);
         }
-        // on the way to a plan it sticks to it for a while unless the new one is clearly better: a new mind every half
-        // second turned it round and round between two ledges
-        const taken = r0 && o.alive && Math.abs(cpuCx(o) - r0.x0) < 26 && Math.abs(cpuFeet(o) - r0.feet) < 40; // (you stand there)
-        if (nr) nr.at = G.time;
         if (nr && (!left || nr.rate > left * 1.3)) st.run = nr;
         else if (!nr) st.run = null;
       }
       const run = st.run;
       if (!run) return out;
       if (run.phase === 'go') {
-        const mv = go(st, p, run.x0, run.feet, run.kind === 'run' ? 8 : 5, info);
+        const mv = go(st, p, run.x0, run.feet, short(run) ? 3 : run.kind === 'run' ? 8 : 5, info);
         out.left = mv.left; out.right = mv.right; out.jump = mv.jump; out.down = mv.down;
-        const there = Math.abs(feet - run.feet) < 2 && Math.abs(cx - run.x0) < 10;
-        if (there || (st.nav && st.nav.status === 'arrived')) {
+        if (onSpot(p, run)) {
           if (run.kind === 'wander') { st.run = null; return out; }
           run.phase = run.kind === 'run' ? 'run' : 'do';
         }
@@ -382,7 +398,7 @@
       if (run.phase === 'do') {
         // a splat plan: wait for the splat to recharge, then jump (or drop through the plank) and dive
         if (Math.abs(feet - run.feet) > 2) { st.run = null; return out; }
-        const mv = {}; cpuSeek(mv, p, run.x0, 4); out.left = mv.left; out.right = mv.right;
+        settle(out, p, run.x0);
         if (canSplat && Math.abs(p.vx) < 60 && !CPU.last[k].jump && !CPU.last[k].down) {
           if (run.kind === 'jump') { out.jump = true; st.jumpHold = 0.4; } else out.down = true;
           out.left = out.right = false; st.forceDive = true; st.run = null;
