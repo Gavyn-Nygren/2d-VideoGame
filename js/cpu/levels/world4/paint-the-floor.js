@@ -129,7 +129,7 @@
     for (const c of g.cells) {
       if (d[c.i] === Infinity || busy(c.tx, c.ty)) continue; // (nobody stays on a pad or in a portal)
       const row = c.ty + 1, x0 = navCellX(c.tx), feet = navFeet(c.ty);
-      if (no && Math.abs(x0 - no.x) < 50 && Math.abs(feet - no.feet) < 4) continue; // (it could not get there just now)
+      if (no && Math.abs(feet - no.feet) < 4 && (Math.abs(x0 - no.x) < 50 || (x0 - no.at) * no.dir > 0)) continue; // (it could not get there just now)
       for (const dir of [-1, 1]) {
         let gain = 0, best = null;
         for (let n = 0, tx = c.tx; n < 14; n++, tx += dir) {
@@ -265,16 +265,17 @@
 
       // easy and normal stop for a moment now and then
       if (st.fin) st.dawT = 0;
-      if (st.dawT > 0) { st.dawT -= dt; return out; }
+      if (st.dawT > 0) { st.dawT -= dt; st.spot0 = null; return out; }
       if (cpuChance(sk.dawdle, dt)) { st.dawT = 0.2 + Math.random() * 0.4; return out; }
 
       /* ---- no way on: a second and a half on one spot though it wants to be somewhere else (you stand in the only way up,
-         say). It gives that up and does something else for a while ---- */
-      const F0 = st.fin || st.run, waits = F0 && F0.phase === 'do' && onSpot(p, F0) && (st.fin || !canSplat);
-      if (!st.spot0 || waits || Math.hypot(cx - st.spot0.x, feet - st.spot0.y) > 10) st.spot0 = { x: cx, y: feet, t: 0 };
-      else if ((st.spot0.t += dt) > 1.5) {
+         say), or a second of the two of you hopping against each other. It gives that up and does something else for a
+         while, on the near side of you ---- */
+      const F0 = st.fin || st.run, waits = F0 && F0.phase === 'do' && onSpot(p, F0) && (st.fin || !canSplat), into = navPartnerAhead(p, 1) ? 1 : navPartnerAhead(p, -1) ? -1 : 0;
+      if (!st.spot0 || waits || Math.hypot(cx - st.spot0.x, feet - st.spot0.y) > 10) st.spot0 = { x: cx, y: feet, t: G.time };
+      else if (G.time - st.spot0.t > (into ? 1 : 1.5)) {
         const F = F0 || { x0: cx, feet };
-        st.shun = { x: F.x0, feet: F.feet, until: G.time + 4 }; st.spot0 = st.run = st.toy = st.nav = null; st.bucketGo = st.rollGo = false; st.toyT = 4;
+        st.shun = { x: F.x0, feet: F.feet, at: cx, dir: into, until: G.time + (into ? 1.5 : 4) }; st.spot0 = st.run = st.toy = st.nav = null; st.bucketGo = st.rollGo = false; st.toyT = 4;
         if (st.fin) { st.fin = null; st.finRoll = false; }
       }
 
