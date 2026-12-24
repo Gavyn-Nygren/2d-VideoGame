@@ -242,7 +242,7 @@ MODES.balloon = {
   pictures() {
     if (!SkyLand.listing()) return; SkyLand.soon(BL_SKY.map(q => q.q)); SkyLand.banks([[0, 'day'], [0, 'storm'], [0, 'night']].map(([y, n], i) => [y, n, SkyLand.LOOK[BL_BANK[i][2]].cloud]), { x: 0, y: 1e5, w: W, h: H }, 0, () => 1);
     const at = (a, set, c) => [600, BL.gy - a - 200, 1.05, st => { st.alt = a; st.x = 600; st.phase = 'fly'; st.deck.y = BL.gy - a; st.burnK = 1; if (set) set(st); }, c];
-    SkyLand.later(this, [at(600, st => { st.kite = { X: 500, Y: st.deck.y - 200, t: 0.5 }; st.tears = [{ side: -1, k: 0.5, y: 0 }, { side: 1, k: 0, y: 0 }]; st.patches = [0, 1, 2, 3, 4].map(c => ({ x: c * 20 - 40, y: 0, r: 0, c })); }), at(3000, st => { st.geese = [{ s: 1, r: 1, X: 700, Y: st.deck.y - 28, t: 1, peck: 0, st: 'sit' }, { s: -1, r: 1, X: 400, Y: st.deck.y - 200, t: 1, st: 'in' }]; }), at(6200, st => { st.bolt = { x: 600, t: 1 }; }, [0.3, 1.1]), at(8600, st => { st.comet = { x: 500, y: st.deck.y - 300, vx: 300, vy: 300, t: 0.5 }; }), at(11300), at(BL.dock, st => { st.phase = 'moored'; })]);
+    SkyLand.later(this, [at(600, st => { st.kite = { X: 500, Y: st.deck.y - 200, t: 0.5 }; st.tears = [{ side: -1, k: 0.5, y: 0 }, { side: 1, k: 0, y: 0 }]; st.patches = [0, 1, 2, 3, 4].map(c => ({ x: c * 20 - 40, y: 0, r: 0, c })); }), at(3000, st => { st.geese = [{ s: 1, r: 1, X: 700, Y: st.deck.y - 28, t: 1, peck: 0, st: 'sit' }, { s: -1, r: 1, X: 400, Y: st.deck.y - 200, t: 1, st: 'in' }]; }), at(6200, st => { st.bolt = { x: 600, t: 1 }; }, [0.3, 1.1]), at(8600, st => { st.comet = { x: 500, y: st.deck.y - 300, vx: 300, vy: 300, t: 0.5 }; }), at(11300), at(BL.dock, st => { st.phase = 'moored'; })]); this.gauge(G.mst);
   },
   back() {
     const t = G.clock; Props.draw('back'); this.banks(Cam.view(), t, () => 1); const y = BL.gy - BL.dock; if (!Cam.see(176, y - 200, 700)) return;
@@ -306,10 +306,13 @@ MODES.balloon = {
       if (Math.abs(st.vy) > 300) for (let i = 0; i < 26; i++) { const h = hash(i, 31), x = V.x + (h % 1000) / 1000 * V.w, y = V.y - 80 + ((((h >>> 9) % 1000) / 1000 * (V.h + 80) + t * st.vy * 3.2) % (V.h + 80) + V.h + 80) % (V.h + 80); streak(x, y, x, y + 60 + h % 50, 2, 0, 'rgba(244,240,224,0.5)'); }
     });
   },
+  // how high: a carved gauge at the left edge, a small balloon climbs along it
+  gauge(st) {
+    const u = clamp(st.alt / BL.dock, 0, 1), y = 266; blitSprite(artSprite('blGauge', 36, 312, 18, 156, c => BLart.gauge(c, [[BL.part.village / BL.dock, 'cloud'], [BL.part.storm / BL.dock, 'bolt'], [BL.part.night / BL.dock, 'moon'], [0.985, 'sun']]), 2), 26, y); blitSprite(artSprite('blMini', 40, 56, 20, 52, c => { c.scale(0.55, 0.55); BLart.tiny(c, 0); }, 2.4), 26, y + 135 - 270 * u + 14);
+  },
   hud() {
     const st = G.mst; HUD.count(0, c => PICKUP_ART.star(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play') return; const d = st.deck, P = G.players, cx = p => p.x + p.w / 2, ph = st.phase;
-    // how high: a carved gauge at the left edge, a small balloon climbs along it
-    if (ph !== 'ground') { const u = clamp(st.alt / BL.dock, 0, 1), y = 266; blitSprite(artSprite('blGauge', 36, 312, 18, 156, c => BLart.gauge(c, [[BL.part.village / BL.dock, 'cloud'], [BL.part.storm / BL.dock, 'bolt'], [BL.part.night / BL.dock, 'moon'], [0.985, 'sun']]), 2), 26, y); blitSprite(artSprite('blMini', 40, 56, 20, 52, c => { c.scale(0.55, 0.55); BLart.tiny(c, 0); }, 2.4), 26, y + 135 - 270 * u + 14); }
+    if (ph !== 'ground') this.gauge(st);
     if (ph === 'ground') { if (!P.every(p => p.onMover === d)) { for (const p of P) if (p.onMover !== d) HUD.point(d.x + 125, d.y - 8, { id: p.id, text: 'All aboard!' }); } else for (const p of P) if (Math.abs(cx(p) - st.x) < 46) HUD.prompt(p.id, 'act', 'Hold: burn!'); else if (!P.some(q => Math.abs(cx(q) - st.x) < 46)) HUD.point(st.x, d.y - 78, {}); return; }
     if (ph === 'dock') { for (const s of [-1, 1]) if (!st.pull[s < 0 ? 0 : 1]) HUD.point(st.x + s * 100, d.y - 34, {}); for (const p of P) if (Math.abs(Math.abs(cx(p) - st.x) - 100) < 40) HUD.prompt(p.id, 'act', 'Hold: winch!'); return; }
     if (ph === 'moored') return;

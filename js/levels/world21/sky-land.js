@@ -258,6 +258,7 @@ Object.assign(SkyLand, {
   // water that falls off an isle into the open sky: it thins out on the way and is gone (QWater.fall ends in a splash). x, y: the
   // edge, w wide, h: how far down one still sees it. Drawn on a loose sheet, so that its end can be brushed away
   fall(x, y, w, h, t) {
+    if (Quill.scouting) { QWater.fall(x, y, y + h + 60, w, t, QWater.FALL, { splash: false }); return; }   // (only its pictures are wanted)
     const V = Cam.view(), m = ctx.getTransform(); if (x + w * 2 < V.x || x - w * 2 > V.x + V.w || y > V.y + V.h || y + h < V.y) return; const L = Math.floor(m.a * (x - w * 1.7) + m.e), T0 = Math.max(0, Math.floor(m.d * (y - 4) + m.f)), LW = Math.ceil(m.a * w * 3.4) + 1, LH = Math.min(canvas.height, Math.ceil(m.d * (y + h) + m.f)) - T0; if (LH < 2) return;
     const cv = this._loose || (this._loose = document.createElement('canvas')); if (cv.width < LW || cv.height < LH) { cv.width = Math.max(cv.width, Math.ceil(LW / 64) * 64); cv.height = Math.max(cv.height, Math.ceil(LH / 128) * 128); } const g = this._pen || (this._pen = Pictures.tend(cv.getContext('2d'))), k = ctx;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingQuality = k.imageSmoothingQuality; g.setTransform(m.a, 0, 0, m.d, m.e - L, m.f - T0); ctx = g; try { QWater.fall(x, y, y + h + 60, w, t, QWater.FALL, { splash: false }); } finally { ctx = k; }

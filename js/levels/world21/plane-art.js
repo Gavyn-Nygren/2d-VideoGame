@@ -267,6 +267,14 @@ Object.assign(PPart, {
     blades(dk, 4.7, 43, 2, 4, 11, 1); blades(md, 4.1, 47, 2, 4, 12, 1); blades(lt, 7.3, 53, 2, 3, 13, 1);
     if (P.flowers) each(29, 59, (x, y, a, b, e) => { if (a > 0.42) return; const h = 5 + 9 * b, X = x + (e - 0.5) * 5; Quill.line(c, [x, y + 1, X, y - h], 0.9, dk, { a: 0, b: 0 }); c.fillStyle = P.flowers[Math.floor(e * 2.99)]; for (let i = 0; i < 5; i++) { c.beginPath(); QB.leafTo(c, X, y - h, 3.4, i * 1.257, 0.6); c.fill(); } c.fillStyle = '#6b4a24'; circleOn(c, X, y - h, 1); c.fill(); });
   },
+  // a boulder that breaks off the roof of a cave, broken on every side, for it turns over as it falls. Origin: its middle
+  boulder(c, r, sd) {
+    const R = Brush.rng(sd * 17 + 5), n = 10, col = '#a8573a', ink = QB.ink(col), out = [], mid = []; for (let i = 0; i < n; i++) { const a = (i + R(-0.24, 0.24)) / n * 6.283, k = r * R(0.86, 1.08); out.push([Math.cos(a) * k, Math.sin(a) * k * 0.92]); const b = a + 0.3, m = r * R(0.42, 0.62); mid.push([Math.cos(b) * m, Math.sin(b) * m * 0.92]); }
+    const S = Quill.path(g => { out.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); }); Quill.fill(c, S, col); const d = Quill.cut(c, S);
+    const face = (...q) => { const x = q.reduce((v, k) => v + k[0], 0) / q.length / r, y = q.reduce((v, k) => v + k[1], 0) / q.length / r, l = clamp(0.5 + (x * 0.5 - y * 0.75) * 0.62 + R(-0.14, 0.14), 0, 1); d.fillStyle = hexOf(l > 0.5 ? qMix(col, '#dfa476', (l - 0.5) * 1.5) : qMix(col, '#4a2420', (0.5 - l) * 1.5)); d.beginPath(); q.forEach(k => d.lineTo(k[0], k[1])); d.closePath(); d.fill(); d.strokeStyle = d.fillStyle; d.lineWidth = 0.6; d.stroke(); };
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; face(out[i], out[j], mid[i]); face(out[j], mid[j], mid[i]); } const e = mid.filter((q, i) => i % 2 === 0); face(...mid); face(e[0], e[1], e[2]); face(e[2], e[3], e[4]); Quill.shade(d, S, '#3a1a1c', { a: 0.34 }); Quill.glue(d);
+    Quill.lines(c, mid.map((q, i) => [q[0], q[1], out[i][0], out[i][1]]).filter((q, i) => i % 3), 0.9, rgbaOf(ink, 0.6), { seed: sd, b: 0.5 }); Quill.lines(c, mid.map((q, i) => [...q, ...mid[(i + 1) % n]]).filter((q, i) => i % 2), 0.8, rgbaOf(ink, 0.45), { seed: sd + 1 }); Quill.ink(c, S, clamp(r * 0.045, 1.3, 2.2), ink, { seed: sd });
+  },
   // how sharp Crag paints its pieces (js/crag.js): needed to ask for them before they come into the picture
   sharp(L) { return Math.ceil(Math.min(Pictures.room > 1 ? 4 : 2.6, Math.max(1, canvas.width / W * (L.o.zoom || 1))) * 4) / 4; },
   // the painters in the background get the next pieces to do, cols of them from x on. True: all of them are there

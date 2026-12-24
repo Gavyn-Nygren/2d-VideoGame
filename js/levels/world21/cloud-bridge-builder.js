@@ -174,6 +174,8 @@ MODES.cloudbridge = {
     if (g.k) for (const p of ps) if (p.alive && p.x > 108 * T && p.x < 160 * T && !(p.onMover && p.onMover.kind === 'ice')) moveX(p, g.k * (p.grounded ? 22 : 64) * dt, true);
     this.whaleStep(st, dt);
   },
+  // drops off the top of her fountain, h over her back. She carries them along, and they end in the grass there
+  spray(q, x, h, n) { for (let i = 0; i < n; i++) { const g = 760, vy = _fxR(-150, -20), y = h * _fxR(0.75, 1), d = y - 4; fxAdd({ kind: 'drop', x: x + _fxR(-14, 14), y: q.y - y, vx: (q.v || 0) + _fxR(-95, 95), vy, life: Math.min(1.2, (-vy + Math.sqrt(vy * vy + 2 * g * Math.max(4, d))) / g), col: i % 3 ? '#e4f2f2' : '#a9ccd6', size: _fxR(1.2, 2.6), grav: g }); } },
   whaleStep(st, dt) {
     const q = st.whale, c = CB.whale, ps = G.players, sea = CB.seaY(c.x0); q.t += dt; q.blink -= dt; if (q.blink < -0.12) q.blink = 2 + (q.t * 7 % 3);
     if (q.st === 'away') { if (ps.some(p => p.alive && p.x > 154 * T)) { q.st = 'rise'; q.t = 0; Sfx.play('cbWhale'); Cam.show(158 * T, 12 * T, 33 * T, 18.5 * T, 2.4); HUD.chapter('The Sky Whale', 'Hop on!'); } return; }
@@ -185,7 +187,7 @@ MODES.cloudbridge = {
       if (q.dive) { q.dt += dt; if (q.dive === 'warn' && q.dt > 1.9) { q.dive = 'sink'; q.dt = 0; } if (q.dive === 'sink') { q.dip = Math.min(330, q.dip + (60 + q.dt * 520) * dt); if (q.dip >= 330) { q.dive = 'under'; q.dt = 0; } } if (q.dive === 'under' && q.dt > 1.7) { q.dive = 'up'; q.dt = 0; Sfx.play('cbWhale'); } if (q.dive === 'up') { q.dip = approach(q.dip, 0, 260 * dt); if (q.dip === 0) { q.dive = ''; } } }
       const was = q.off; q.off = q.y + 8 > sea; if (q.off !== was) { for (let i = 0; i < 16; i++) FX.smoke(q.x - 80 + (i + Math.random()) * (q.w + 200) / 16, sea + 26 + Math.random() * 30, 2, 'rgba(255,250,235,0.85)', 14 + Math.random() * 12); fxShake(0.2); Sfx.play('splash'); }
       // the blowhole
-      const hx = q.x + q.w / 2 + 150; q.spout = q.dive || u > 0.95 ? 0 : (q.spout + dt) % 3.6; const sp = q.spout > 2.7; if (sp) { if (Math.random() < dt * 60) FX.splash(hx, q.y - 6, 0.35, '#dff6ff'); for (const p of ps) if (p.alive && p.onMover === q && Math.abs(p.x + p.w / 2 - hx) < 22) { p.vy = -880; p.jumping = false; p.onMover = null; p.offT = 0.05; Sfx.play('cbBoing'); FX.splash(hx, q.y, 1, '#dff6ff'); p.sx = 0.7; p.sy = 1.35; } }
+      const hx = q.x + q.w / 2 + 150; q.spout = q.dive || u > 0.95 ? 0 : (q.spout + dt) % 3.6; const sp = q.spout > 2.7; if (sp) { if (Math.random() < dt * 60) this.spray(q, hx, Math.sin((q.spout - 2.7) / 0.9 * 3.14) * 150, 5); for (const p of ps) if (p.alive && p.onMover === q && Math.abs(p.x + p.w / 2 - hx) < 22) { p.vy = -880; p.jumping = false; p.onMover = null; p.offT = 0.05; Sfx.play('cbBoing'); this.spray(q, hx, 40, 14); p.sx = 0.7; p.sy = 1.35; } }
       for (const g of st.geese) { if (!g.on && !g.gone && u > g.u) { g.on = true; g.x = Cam.view().x + Cam.view().w + 40; g.y = q.y - 16; Sfx.play('cbHonk'); } if (g.on) { g.x -= 210 * dt; if (g.x < Cam.view().x - 60) { g.on = false; g.gone = true; } if (!(g.hit > 0)) for (const p of ps) if (p.alive && Math.abs(p.x + p.w / 2 - g.x) < 24 && Math.abs(p.y + p.h / 2 - g.y) < 21) { g.hit = 1; p.vx = -230; p.vy = -190; p.stun = 0.3; FX.hit(g.x, g.y, { k: 0.5, col: '#ffffff' }); FX.leaves(g.x, g.y, 6, ['#ffffff', '#cfd8ee']); Sfx.play('bonk'); Sfx.play('cbHonk'); } if (g.hit) g.hit -= dt; } }
       if ((u >= 0.999 || c.x1 - q.x < 1.5) && ps.every(p => p.alive && (p.onMover === q || p.x > q.x + q.w - 40))) { q.st = 'there'; Sfx.play('cbWhale'); }
     }
