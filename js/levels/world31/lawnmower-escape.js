@@ -484,7 +484,7 @@
     },
     pictures() {
       const Q = MOWQ, p = Q.pic; Q.bars(); Q.bag(); Q.cutter(); Q.body(); Q.fan(); Q.cage(); for (const r of [94, 68]) { Q.wheel(r, r > 80 ? 1 : 0); Q.sheen(r); } for (const [, , r] of MOWA.EYES) { for (const s of [0, 1, 2]) Q.eye(r, s); Q.brow(r); }
-      for (const i of [0, 1, 2, 3, 4, 5]) { Q.clip(i); p.mown(i); } for (const i of [0, 1, 2, 3]) p.stub(i); for (const i of [0, 1]) { p.frog(i); p.bee(i); p.slot(i); } p.thorn(0); p.thorn(1); for (const w of NOTCH) p.notch(w[1] - w[0]); p.knot(); p.nozzle(); p.box(); p.lid(); p.seed(); p.heap(); GQ.puffs('steam', 'smoke', 'leaf', 'fire', 'dust', 'water'); GARD.wings(); QWater.sheet(96, Q.K); QWater.veil(96, Q.K);
+      for (const i of [0, 1, 2, 3, 4, 5]) { Q.clip(i); p.mown(i); } for (const i of [0, 1, 2, 3]) p.stub(i); for (const i of [0, 1]) { p.frog(i); p.bee(i); p.slot(i); } p.thorn(0); p.thorn(1); for (const w of NOTCH) p.notch(w[1] - w[0]); p.knot(); p.nozzle(); p.box(); p.lid(); p.seed(); p.heap(); p.teeth(); GQ.puffs('steam', 'smoke', 'leaf', 'fire', 'dust', 'water'); GARD.wings(); QWater.sheet(96, Q.K); QWater.veil(96, Q.K);
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
