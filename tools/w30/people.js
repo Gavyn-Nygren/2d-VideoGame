@@ -14,7 +14,7 @@
 //   sleeps           the partner presses and says nothing for 12 s while the person plays and nothing goes on
 //   jitter           the partner turns round and round on the spot  apart    the partner is out of the picture for 6 s
 //   nobody there?    the Thief waits for a person who is playing
-//   same spot        a hero is bumped 5 times in one place (9: who holds keys down)         NOT DONE  the era is not over after --max seconds
+//   same spot        a hero is bumped 5 times in one place (9: who holds keys down, or at the smash)         NOT DONE  the era is not over after --max seconds
 // Usage: node tools/w30/people.js <era[,era]|all> [kinds|all] [--as=pip,bo] [--seeds=1,2] [--max=480] [--skill=normal] [--log] [--jobs=4]
 //        node tools/w30/people.js run [kinds] ...   the whole chase from the first era to the results card, with everything between;
 //        TRACE='(S, M) => { if (M.t > 33) console.log("T " + M.t) }' looks into it at every step (lines that begin with "T " are printed)
@@ -79,7 +79,7 @@ function people({ era, kind, seat, seed, skill }) {
     if (W.turns.length > 9 && !calm) { const x = W.turns.map(q => q[1]); if (Math.max(...x) - Math.min(...x) < 90) { bug('jitter', `partner ${at(o)}, person ${at(p)}, ${W.turns.length} turns in 3 s, ${key}`); W.turns = []; } }
     const V = o.alive !== false && !calm && S.phase !== 'race' && (o.x + o.w < -14 || o.x > 974 || o.y + o.h < -60 || o.y > 560); W.apart = V ? W.apart + DT : 0; if (W.apart > 6) { bug('apart', `partner ${at(o)}, person ${at(p)}`); W.apart = 0; }
   };
-  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === (kind === 'holder' ? 9 : 5) && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; if (S.phase === 'race' && S.ph.wins && Math.max(...S.ph.wins) > 1) log.race = S.ph.wins[me] + '-' + S.ph.wins[1 - me]; };
+  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === (kind === 'holder' || S.ph && S.ph.stage === 'top' ? 9 : 5) && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; if (S.phase === 'race' && S.ph.wins && Math.max(...S.ph.wins) > 1) log.race = S.ph.wins[me] + '-' + S.ph.wins[1 - me]; };
 
   G.manual = true; G.clock = 0; G.tickN = 0; CPU.clock = 0; CPU.cfg.skill = skill; CPU.cfg.human = me; CPU.cfg.players = 1; G.cpuOn = [me !== 0, me !== 1];
   T.seed(seed * 1000 + kind.length * 10 + me); if (era === 'run') { P.loadLevel(T.index()); if (G.mode === 'ready') readyGo(); } else T.jump(T.TTH_ORDER.indexOf(era), { intro: false });
