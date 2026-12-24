@@ -33,8 +33,7 @@
       s.tapT -= dt; s.chk -= dt;
       // the mirror
       if (isMir && P.mirror) {
-        if (!a.mirror && a.face < 0) { out.right = true; return out; }
-        out.act = true;
+        out.act = true; // (the level turns it to face the vault. Turning by hand here took it out of reach of its spot again, for ever)
         if (a.mirror && P.tilt != null && a.tilt !== P.tilt && s.tapT <= 0) { s.tapT = 0.45; if (P.tilt > a.tilt) out.jump = true; else out.down = true; }
       }
       // partner talk (a person partner only)

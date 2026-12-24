@@ -301,14 +301,19 @@
     return out;
   }
   const liveBoxes = st => st.ag.map(a => a.inv > 0 && !a.mirror ? null : Object.assign(boxOf(st, a), { id: a.id }));
+  // from the third lockdown in a hall on, what the mirror has opened stays open for a moment after Pip lets go (up to 4 s)
+  function lingers(st, q, on) {
+    if (on) q.litT = st.T;
+    return on || q.litT <= st.T && st.T - q.litT < Math.min(4, 0.8 * ((st.rc.locks || 0) - 2));
+  }
   function trace(st) {
     st.tr = traceAt(st, st.T, liveBoxes(st));
     const L = st.L;
-    for (const d of L.doors) d.open = d.latched || d.rcv.every(r => st.tr.lit.has(r));
+    for (const d of L.doors) d.open = d.latched || lingers(st, d, d.rcv.every(r => st.tr.lit.has(r)));
     // a door that opened changes the rays: trace once more so beams pass the open door this step
     st.tr = traceAt(st, st.T, liveBoxes(st));
-    for (const c of L.curt) c.on = !c.off && st.tr.fed.has(c.id);
-    for (const g of L.grids) g.off = g.latched || st.tr.lit.has(g.rcv);
+    for (const c of L.curt) c.on = !c.off && !lingers(st, c, !st.tr.fed.has(c.id));
+    for (const g of L.grids) g.off = g.latched || lingers(st, g, st.tr.lit.has(g.rcv));
   }
   // the moving grids' x now
   const gridX = (g, T) => g.xa + (g.xb - g.xa) * (0.5 - 0.5 * Math.cos(TAU * T / g.per));
@@ -502,6 +507,8 @@
     sh.t += dt;
     if (sh.t < S.shutT) {
       sh.x += S.shutV * (st.gold ? S.goldShut : 1) * eased(st) * dt;
+      // (after two lockdowns it stops short of the spot where somebody still has something to do, so that whoever ran past it can go back)
+      if (st.rc.locks > 1) for (const q of plan(st).ag) { const x = q && (q.spot != null ? q.spot : q.to); if (x != null) sh.x = Math.min(sh.x, x - 90); }
       if (st.ag.some(a => a.x - S.hw <= sh.x)) lockdown(st);
     } else { sh.x -= 260 * dt; if (sh.x < st.camX - 80) st.shut = null; }
   }
