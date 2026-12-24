@@ -321,7 +321,8 @@ Object.assign(MODES.tornadorun, {
   /* the land: the road is a band along the top of it, seen a little from above */
   lands(st) {
     if (st.slopes) return st.slopes; const out = [], cuts = [...AL.gaps, AL.deck].sort((a, b) => a[0] - b[0]), segs = []; let x = -Infinity; for (const [a, b] of cuts) { if (a > x) segs.push([x, a]); x = Math.max(x, b); } segs.push([x, Infinity]);
-    AL.PARTS.forEach(([a, name], i) => { const b = i < AL.PARTS.length - 1 ? AL.PARTS[i + 1][0] : Infinity, L = ALLEY.LOOK[name];
+    // (the sky changes in the middle of a tunnel, where nobody sees it; the ground at the way in, where a floor may change)
+    const from = AL.PARTS.map(([a]) => (AL.IN.find(q => q[0] < a && q[1] > a) || [a])[0]); AL.PARTS.forEach(([, name], i) => { const a = from[i], b = i < from.length - 1 ? from[i + 1] : Infinity, L = ALLEY.LOOK[name];
       for (const [p, q] of segs) if (q > a && p < b) out.push(Slope.make({ f: X => AL.land(X), x0: p, x1: q, from: a - (i ? 0 : 9e5), to: b, look: L.land, depth: 330, deco: ALLEY.road(p, q, name), id: 'al' + out.length })); });
     return (st.slopes = out);
   },
@@ -350,6 +351,8 @@ Object.assign(MODES.tornadorun, {
     ctx.save(); if (lift) { ctx.beginPath(); ctx.rect(V.x - 60, V.y - 60, V.w + 120, y - lift - V.y + 60); ctx.clip(); } ctx.globalAlpha = k; FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 1.7 })); FUNNEL.draw(x, y, this.H, t, F); FUNNEL.bits(x, y, this.H, t, Object.assign({}, F, { n: 26, s: 2, front: true })); ctx.restore();
     if (grow > 0.7 && k > 0.2) { ctx.globalAlpha = k; FUNNEL.skirt(x, y + 14, foot * 1.5, t, { col: o.dust, n: 15, k: 1.5 }); }
     ctx.restore();
+    // (a tunnel's mouth stands in front of it until it has come out: otherwise it ends in a straight line in the middle of the rock)
+    for (const [a, b, kind] of AL.IN) if (kind !== 'barn' && x > a - 700 && x < b + 100) for (const X of [a, b]) if (X > V.x - 100 && X < V.x + V.w + 100) ALLEY.put('mouth-' + kind, X, AL.land(X) + 8);
   },
   thing(q, p) { if (q.k === 'corn') { if (Math.floor(q.x / 64) % 3 === 0) ALLEY.put('corn', p.x, p.y, { s: q.s * p.s * 0.62, rot: p.rot, a: p.a }); } else TAG.draw(q.k, p.x, p.y, { s: q.s * p.s, rot: p.rot, v: q.v % (TAG.K[q.k].v || 1), a: p.a }); },
 
@@ -357,7 +360,7 @@ Object.assign(MODES.tornadorun, {
     const st = G.mst, t = G.clock, V = Cam.view(), b = st.b, see = (x, m = 260) => x > V.x - m && x < V.x + V.w + m;
     if (st.flow === 'eye') return this.drawEye(st, t); if (st.flow === 'sky') return this.drawSky(st, t);
     this.water(st); for (const s of this.lands(st)) if (s.x1 > V.x - 60 && s.x0 < V.x + V.w + 60 && s.to > V.x - 20 && s.from < V.x + V.w + 20) s.draw(); this.banks(st, V); this.deckDraw(st);
-    for (const [a, c] of AL.IN) if (V.x < c && V.x + V.w > a) { ctx.save(); ctx.beginPath(); ctx.rect(a, V.y - 9, c - a, V.h + 40); ctx.clip(); const y = AL.land((a + c) / 2) + 54; for (let x = a + Math.max(0, Math.floor((V.x - a) / 419)) * 419; x < Math.min(c, V.x + V.w); x += 419) ALLEY.put('under', x, y); ctx.restore(); for (const [x, s] of [[a, -1], [c, 1]]) if (see(x)) ALLEY.quoin(x, y, s); }
+    for (const [a, c] of AL.IN) if (V.x < c && V.x + V.w > a) { ctx.save(); ctx.beginPath(); ctx.rect(a, V.y - 9, c - a, V.h + 40); ctx.clip(); const y = AL.land((a + c) / 2) + 54; ALLEY.row(ALLEY.sprite('under'), a, V.x, Math.min(c, V.x + V.w), y, true); ctx.restore(); for (const [x, s] of [[a, -1], [c, 1]]) if (see(x)) ALLEY.quoin(x, y, s); }
     for (const [a, c, kind] of AL.IN) for (const x of [a, c]) if (see(x, 100) && !(kind === 'barn' && x < st.tx + 70)) ALLEY.put('mouth-' + kind, x, AL.land(x) + 8);
     for (const q of st.land) if (!q.rip && see(q.x)) { const near = q.x - st.tx < 420 ? clamp(1 - (q.x - st.tx - 175) / 245, 0, 1) : 0, y = AL.land(q.x) + q.dy, sh = near ? Math.sin(t * 34 + q.x) * 0.06 * near - near * 0.08 : q.k === 'corn' || q.k === 'tree' || q.k === 'bush' ? Math.sin(t * 5 + q.x * 0.01) * 0.035 - 0.03 : 0; ctx.save(); ctx.translate(q.x, y); if (sh) ctx.rotate(sh); if (q.k === 'corn') ALLEY.put('corn', 0, 0, { s: q.s }); else TAG.draw(q.k, 0, 0, { s: q.s, v: q.v % (TAG.K[q.k].v || 1) }); ctx.restore(); const Q = TAG.K[q.k]; if (Q && Q.lamp && st.part === 3) Lumen.lamp(q.x, y + (Q.lampY || -50) * q.s, 110, Q.lamp, 0.55); }
     this.tornado(st, t);
