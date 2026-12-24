@@ -22,7 +22,7 @@ const RAILA = {
 
   back(st) {
     if (!Cam.on || !st.trains) return true; if (!Cam.shot) MODES.train.cam(st, true); const V = Cam.view(), x = V.x + V.w / 2, S = [[0, 0], [1900, 1], [3000, 1], [3400, 2], [4400, 2], [4900, 3], [6100, 3], [6600, 4], [7800, 4], [8160, 5], [9000, 5]]; let i = 0; while (i < S.length - 2 && x > S[i + 1][0]) i++; const u = Math.round(clamp((x - S[i][0]) / (S[i + 1][0] - S[i][0]), 0, 1) * 16) / 16, key = S[i][1] * 100 + S[i + 1][1] * 10 + u; if (key !== this.lookK) { this.lookK = key; const a = this.look[S[i][1]], b = this.look[S[i + 1][1]], q = {}; for (const k in a) q[k] = typeof a[k] === 'number' ? rlyMix(a[k], b[k], u) : a[k][0] === '#' ? tMix(a[k], b[k], u) : a[k].map((n, j) => rlyMix(n, b[k][j], u)); Lumen.look(q); }
-    ctx.save(); Cam.apply(); GROUNDA.draw(V); GROUNDA.sky(V); ctx.restore(); Lumen.mark(); return true;
+    ctx.save(); Cam.apply(); GROUNDA.draw(V); ctx.restore(); Lumen.mark(); return true;
   },
 
   /* ---------- rails ---------- */
