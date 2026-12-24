@@ -391,7 +391,7 @@
     const w = wants(a.id), isLight = a.id === st.lightId;
     // the wrist screen takes the arrows while it's open
     if (st.hack && st.hack.who === a.id) {
-      for (const d of 'lrud') { if (w.k[d] && !a.prevK[d]) hackPress(st, d); }
+      for (const d of 'lrud') if (st.hack && w.k[d] && !a.prevK[d]) hackPress(st, d); // (two arrows at once: the first may finish it)
       a.prevK = Object.assign({}, w.k);
       if (w.act && !a.prevA) { st.hack = null; Sfx.play('spyventsScreenOff'); }
       a.prevA = w.act; a.holdT = 0; return;
@@ -478,11 +478,13 @@
     makeNoise(st, S.noiseYow, a.x, a.y, 'Yow!'); Sfx.play('spyventsSteamYow'); st.stats.yows++; bad(st);
   }
   function bump(st, a, c, r) { if (G.time - (a.bumpT || 0) > 0.8) { a.bumpT = G.time; if (chAt(st, c, r) === 'f') Sfx.play('spyventsFanThwack'); } }
+  // who catches the briefcase has to be all the way through: caught in the tight spot, it could be carried back, and nobody would get it out again
+  const catches = (q, lt) => cellOf(lt.x, lt.y).c >= q.ac && Math.hypot(lt.x - cx(q.ac), lt.y - cy(q.r)) < 30;
   function hackerAct(st, a) {
     // push the briefcase through a squeeze
     for (const q of st.L.squeezes) if (st.caseOn === a.id && cellOf(a.x, a.y).c === q.bc && cellOf(a.x, a.y).r === q.r && Math.abs(a.x - cx(q.bc)) < 10) {
       const lt = st.ag[st.lightId];
-      if (Math.hypot(lt.x - cx(q.ac), lt.y - cy(q.r)) < 30) { st.caseOn = lt.id; Sfx.play('spyventsCaseCatch'); word(st, lt.x, lt.y - 26, 'Got it!', '#8fe3b0', 20); }
+      if (catches(q, lt)) { st.caseOn = lt.id; Sfx.play('spyventsCaseCatch'); word(st, lt.x, lt.y - 26, 'Got it!', '#8fe3b0', 20); }
       else { st.caseOn = null; st.caseAt = { x: cx(q.chute[0]), y: cy(q.chute[1]) }; Sfx.play('spyventsCaseSlide'); word(st, a.x, a.y - 26, 'Oops!', '#ffd0c8', 22); st.stats.chutes++; }
       return;
     }
@@ -513,6 +515,9 @@
       if (split) f.stopT = 1;
       if (f.stopT > 0) { f.stopT -= dt; if (f.stopT <= 0) { // spinning again: push anyone in it out to the nearer side
         for (const a of st.ag) { const c = cellOf(a.x, a.y); if (c.c === f.c && c.r === f.r) { const side = a.x < cx(f.c) ? -1 : 1; a.x = cx(f.c + side); } }
+        // whoever crawled back before it has the way through it to do again
+        const n = st.L.steps.findIndex(q => q.t === 'hack' && st.L.panels[q.p].kind === 'fan' && st.L.panels[q.p].target === f.id);
+        if (n >= 0) { const p = st.L.panels[st.L.steps[n].p], D = bfs(st, p.hc, p.hr); for (const a of st.ag) { const c = cellOf(a.x, a.y); if (a.step > n && D[c.c + c.r * st.L.cols] >= 0) a.step = n; } }
         Sfx.play('spyventsFanSpinUp'); } }
       f.ang += (f.stopT > 0 ? 0.6 : 14) * dt;
     }
@@ -818,9 +823,10 @@
           if (st.caseOn === a.id) {
             P.to = [q.bc, q.r]; P.why = 'push';
             const lt = st.ag[st.lightId];
-            if (atCell(a, q.bc, q.r, 8) && Math.hypot(lt.x - cx(q.ac), lt.y - cy(q.r)) < 28) P.act = 'tap'; else if (atCell(a, q.bc, q.r, 8)) P.wait = true;
+            if (atCell(a, q.bc, q.r, 8) && catches(q, lt)) P.act = 'tap'; else if (atCell(a, q.bc, q.r, 8)) P.wait = true;
           } else if (st.caseOn == null && st.caseAt) { P.to = [Math.floor(st.caseAt.x / Z), Math.floor(st.caseAt.y / Z)]; P.why = 'fetch'; }
-          else { P.to = [q.ac, q.r]; P.why = 'go'; }
+          // (through, and over to whoever caught the case, however far they crawled on with it)
+          else { const lt = st.ag[st.lightId], c = cellOf(lt.x, lt.y); P.to = st.caseOn === lt.id && cellOf(a.x, a.y).c >= q.ac ? [c.c, c.r] : [q.ac, q.r]; P.why = 'go'; }
         }
       }
       out.ag[a.id] = P;

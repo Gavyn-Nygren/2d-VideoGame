@@ -70,9 +70,9 @@
       // pacing: the one ahead waits (the light stays within about 150 px of the hacker, and the hacker never crawls
       // off into the dark ahead of the light)
       const far = ahead(st, m, a, b, pl);
-      // (a reel is a short side trip: it goes and comes back, rather than wait at the side duct for a person who
-      // has crawled on along the main duct)
-      if (!inSteam && !hot && P.why !== 'rush' && P.why !== 'reel' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
+      // (a reel, or the briefcase that slid down a side duct, is a short side trip: it goes and comes back, rather than wait
+      // at the side duct for a person who has crawled on along the main duct, or who waits there for the case)
+      if (!inSteam && !hot && P.why !== 'rush' && P.why !== 'reel' && P.why !== 'fetch' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
       // the next cell along the shortest way
       const D = m.bfs(st, tc, tr, a);
       const id = here.c + here.r * st.L.cols;
@@ -100,6 +100,8 @@
     const D = m.bfs(st, cb.c, cb.r, null, { thru: () => false });
     const d = D[ca.c + ca.r * st.L.cols];
     if (d < 0) return 0;
+    // (on the way back to b, it is no use waiting for it: both would)
+    const T0 = pl.ag[a.id].to; if (T0) { const q = D[T0[0] + T0[1] * st.L.cols]; if (q >= 0 && q < d) return 0; }
     if (a.step === b.step) {
       const P = pl.ag[a.id];
       if (!P.to) return 0;

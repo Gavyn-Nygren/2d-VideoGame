@@ -429,7 +429,8 @@
     // a button
     for (const b of L.btns) if (Math.abs(a.x - b.x) < 22) {
       const d = b.does;
-      if (d.turn != null) { const wm = L.wm[d.turn]; wm.n = (wm.n + 1) % wm.notch.length; Sfx.play('spyvaultMirrorTurn'); A().fx(st, wm.x, FY - wm.y, (X, Y) => FX.ring(X, Y, 26, '#fff1c0', 3)); }
+      // (a wall mirror clicks home once it is turned: a second press would send the beam away again, for good)
+      if (d.turn != null) { if (b.done) return; const wm = L.wm[d.turn]; wm.n++; b.done = wm.n === wm.notch.length - 1; Sfx.play('spyvaultMirrorTurn'); A().fx(st, wm.x, FY - wm.y, (X, Y) => FX.ring(X, Y, 26, '#fff1c0', 3)); }
       else if (!b.done) {
         b.done = true; st.doneT = G.time; Sfx.play('spyvaultButtonClunk');
         if (d.latch === 'curt') { L.curt[d.id].off = true; L.em[L.curt[d.id].src].dead = true; }
