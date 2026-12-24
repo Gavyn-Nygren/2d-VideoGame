@@ -72,6 +72,9 @@ const Painters = {
     }).filter(f => f && (!f.range || /U\+0000/i.test(f.range)))).catch(() => []))).then(a => a.flat()));
   },
   // joined into few files names the single ones in data-files.)
+  // the game's own scripts, without what only other worlds or the menus need. A world that paints with files of another world
+  // names them: WORLDS[6].kits = ['world6/backyard-kit.js'] (in a file of its own; the console says what a painter is missing). (A page whose scripts are
+  // joined into few files names the single ones in data-files.)
   scripts(world) {
     const all = []; for (const s of document.scripts) { const src = s.getAttribute('src'); if (s.dataset.files) all.push(...s.dataset.files.split(' ')); else if (src) all.push(src); }
     const mine = world + 1, kits = (WORLDS[world] && WORLDS[world].kits) || [], other = f => { const m = /\/world(\d+)(?:[/.-])/.exec(f); return m && +m[1] !== mine && !kits.some(k => f.endsWith(k)); };
