@@ -35,6 +35,9 @@
     cpuSeek(out, p, tx, dead); return false;
   }
 
+  // to a spot that moves: off only when it is well away, or the feet would never stand still
+  function settle(S, out, p, t) { const d = Math.abs(t - cpuCx(p)); S.off = d > (S.off ? 14 : 52); if (S.off) cpuSeek(out, p, t, 14); }
+
   // never walk off the end of a car by mistake (after a sack in the air, away from a raccoon): stop at the edge
   function careful(S, p, out) {
     if (!p.grounded || out.jump || S.ride || p.onMover && p.onMover.kind !== 'flat' || out.down) return out; const v = Math.abs(p.vx), d = v > 30 ? Math.sign(p.vx) : out.right ? 1 : out.left ? -1 : 0; if (!d) return out;
@@ -44,13 +47,15 @@
   const weedAt = (x, land) => G.mst.weeds.some(w => w.x > x - 10 && w.x < land + 190);
 
   cpuBrain('heist', {
-    reset(S) { S.hold = 0; S.back = 0; S.aim = null; },
+    reset(S) { S.hold = 0; S.back = 0; S.aim = null; S.brave = 0; S.off = false; },
     think(S, p, o, dt, info) { S.ride = false; return careful(S, p, this.plan(S, p, o, dt, info)); },
     plan(S, p, o, dt, info) {
       const st = info.mst, out = {}; if (!st || !p.alive || info.intro) return out; const m = M(), x = cpuCx(p), ox = cpuCx(o), carry = m.held() === p.id, theirs = m.held() === o.id, s = st.sack, solo = cpuSolo(), up = o.alive && !st.down[o.id];
       if (p.grounded && CPU.last[p.id].left !== CPU.last[p.id].right) S.dir = CPU.last[p.id].left ? -1 : 1;
       S.back = Math.max(0, (S.back || 0) - dt); if (S.hold > 0) { S.hold -= dt; if (p.vy < 0) out.jump = true; }
-      if (!p.grounded) { if (p.vy < -470 && !(S.hold > 0)) { const c = m.car(x), d = S.dir || 1; S.aim = c ? clamp(x + 70 * d, c.x0 + 40, c.x1 - 40) : null; } /* (thrown up by hay or a cow: on the way it was going) */ const a = S.aim; if (a !== null && a !== undefined) { const d = a - x - p.vx * 0.1; out.left = d < -5; out.right = d > 5; } else out.right = true; return out; }
+      // off Rex's head: away from the end of the car
+      if (!p.grounded && st.rex && ['walk', 'dash', 'wind'].includes(st.rex.st) && Math.abs(st.rex.x + st.rex.w / 2 - x) < 60 && p.y + p.h < st.rex.y + 12 && !(S.hold > 0)) { const r = st.rex, rx = r.x + r.w / 2; S.aim = rx < r.x0 + 120 ? rx + 130 : rx > r.x1 - 120 ? rx - 130 : rx + (Math.sign(x - rx) || 1) * 110; }
+      if (!p.grounded) { if (p.vy < -470 && !(st.rex && st.rex.st !== 'gone') && !(S.hold > 0)) { const c = m.car(x), d = S.dir || 1; S.aim = c ? clamp(x + 70 * d, c.x0 + 40, c.x1 - 40) : null; } /* (thrown up by hay or a cow: on the way it was going) */ const a = S.aim; if (a !== null && a !== undefined) { const d = a - x - p.vx * 0.1; out.left = d < -5; out.right = d > 5; } else out.right = true; return out; }
       if (!(S.hold > 0.26)) S.aim = null;
       if (st.brake) return out;
       // the horses
@@ -66,7 +71,7 @@
         if (carry) {
           const a = m.aim(p), danger = R.st === 'wind' || R.st === 'dash' || d < 150; if (a && up && od > 78 && d + od > 210 && d / (d + od) > (danger ? 0.24 : 0.33) && d / (d + od) < 0.68 && (danger || d < 215) && (rx - x) * (rx - ox) < 0 && ['walk', 'wind', 'dash'].includes(R.st) && o.stun <= 0) { if (cpuFor(S, 'thr', true, dt) > 0.1) out.act = 'tap'; return out; } cpuFor(S, 'thr', false, dt);
           if (mean && a && od > 100 && Math.abs(mean.x - x) < 60) { out.act = 'tap'; return out; }
-          if (['roar', 'drop', 'hurt', 'dizzy'].includes(R.st)) { cpuSeek(out, p, clamp((x < rx ? rx > lo + 150 : rx > hi - 150) ? rx - 230 : rx + 230, lo, hi), 12); return out; }
+          if (['roar', 'drop', 'hurt', 'dizzy'].includes(R.st)) { cpuSeek(out, p, clamp((x < rx ? rx > lo + 150 : rx > hi - 150) ? rx - 230 : rx + 230, lo, hi), 26); return out; }
           const away = Math.sign(x - rx) || -1; cpuSeek(out, p, clamp(x + away * 80, lo, hi), 10); if (x < lo + 20 && d < 60 || x > hi - 20 && d < 60) out.jump = 'tap'; return out;
         }
         if (s.s === 'lie' || s.s === 'fly') { if (s.s === 'lie' ? (Math.abs(s.x - x) < Math.abs(s.x - ox) || !up) : s.from !== p.id) { cpuSeek(out, p, s.s === 'lie' ? s.x : x, 4); return out; } }
@@ -74,18 +79,20 @@
         // one of the gang has it: after them, whoever is nearer
         const thief = st.gang.find(e => e.sack && e.st === 'run'); if (thief && (Math.abs(thief.x + 10 - x) < Math.abs(thief.x + 10 - ox) + 40 || !up || cpuFor(S, 'thief', true, dt) > 2)) { const fx = thief.x + 10 + thief.vx * 0.2; if (Math.abs(fx - x) < 62) leap(S, out, fx); else cpuSeek(out, p, clamp(fx, lo, hi), 6); return out; } if (!thief) cpuFor(S, 'thief', false, dt);
         // on his far side, a throw away from the friend
-        const side = ox < rx ? 1 : -1; let t = clamp(rx + side * 165, lo, hi); if (Math.abs(t - ox) > 410) t = ox + side * 400; if ((x - rx) * side < 0 && d < 90) { leap(S, out, rx + side * 70); return out; } cpuSeek(out, p, clamp(t, lo, hi), 14); return out;
+        const side = ox < rx ? 1 : -1; let t = clamp(rx + side * 165, lo, hi); if (Math.abs(t - ox) > 410) t = ox + side * 400; if ((x - rx) * side < 0 && d < 90) { leap(S, out, rx + side * 70); return out; } settle(S, out, p, clamp(t, lo, hi)); return out;
       }
       if (st.part >= 6) { // on to the brake
-        if (!st.rex && x > 334 * T) { cpuSeek(out, p, 333 * T, 14); return out; }
+        // (he comes once both are here: wait for the friend, standing still)
+        if (!st.rex && (x > 334.8 * T || (x > 331.6 * T && !st.gang.some(e => ['run', 'climb'].includes(e.st) && Math.abs(e.x + 10 - x) < 240)))) { settle(S, out, p, 333 * T); return out; }
         if (st.rex && st.rex.st === 'gone') { const lane = 360 * T + (p.id ? 20 : -20); if (m.inCab(p)) { cpuSeek(out, p, lane, 8); if (Math.abs(x - lane) < 26) out.act = true; if (solo && cpuFor(S, 'wait', !up || !m.inCab(o), dt) > 3) cpuSay(p, 'Help me pull!'); return out; } if (s.s === 'lie' && !carry && !theirs && Math.abs(s.x - x) < Math.abs(s.x - ox)) { go(S, p, s.x, out, false); return out; } go(S, p, lane, out, carry); return out; }
       }
 
       // ---------- raccoons
       const foes = st.gang.filter(e => ['run', 'climb'].includes(e.st) && Math.abs(e.x + 10 - x) < (e.sack ? 700 : e.x > x ? 240 : 90) && Math.abs(e.y - p.y) < 90 && !(e.sack === false && e.x > x + 200)), thief = foes.find(e => e.sack), foe = thief || foes.sort((a, c) => Math.abs(a.x - x) - Math.abs(c.x - x))[0];
+      S.brave = foe && carry && Math.abs(foe.x + 10 - x) < 150 ? (S.brave || 0) + dt : Math.max(0, (S.brave || 0) - dt * 0.5);
       if (foe && !(b !== null && b < 0.8)) {
         const fx = foe.x + 10 + foe.vx * 0.22, d = fx - x;
-        if (carry && Math.abs(d) < 92) { const a = m.aim(p); if (a && up && Math.abs(ox - fx) > 40 && Math.abs(ox - x) > 60) { out.act = 'tap'; return out; } if (Math.abs(d) < 52) { leap(S, out, fx); return out; } cpuSeek(out, p, x - Math.sign(d) * 40, 6); return out; }
+        if (carry && Math.abs(d) < 92) { const a = m.aim(p); if (a && up && Math.abs(ox - fx) > 40 && Math.abs(ox - x) > 60) { out.act = 'tap'; return out; } if (Math.abs(d) < 52) { leap(S, out, fx); return out; } cpuSeek(out, p, S.brave > 0.9 || edge(x, feet(p), -Math.sign(d), 60) !== null ? fx : x - Math.sign(d) * 40, 6); return out; } // (one step back, but not for ever, nor off the car: then at them)
         const same = m.car(x) && m.car(foe.x + 10) === m.car(x); if (!carry && (same || foe.sack)) { if (Math.abs(d) < 66) { leap(S, out, fx); return out; } go(S, p, fx, out, false); return out; }
       }
       // ---------- a sack that nobody has
@@ -109,10 +116,11 @@
           const yours = cpuFor(S, 'yours', !over && x > g.x0 - 60, dt); if (solo && yours > 8 && up && o.grounded && o.stun <= 0 && m.car(ox) === m.car(x) && Math.abs(ox - x) > 46 && !foe && m.aim(p)) { cpuSay(p, 'Hold it, I go first!'); cpuFor(S, 'yours', false, dt); out.act = 'tap'; return out; } if (solo && yours > 2.4) cpuSay(p, 'You jump first!'); return out; } }
         else if (s.s !== 'ret' && !theirs && g.x0 - x < 200 && s.s === 'fly' && s.from === p.id) { cpuSeek(out, p, x, 5); return out; }
       }
+      // (far enough ahead: let go of the keys. Braking by hand would turn the hero round at every step)
       if (!carry && theirs) { // free: ahead of the friend, but in reach. Past a wide gap: wait for the sack there
         const h = m.wide(ox); if (h && x > h.x1 - 4 && ox < h.x1) { go(S, p, h.x1 + 50, out, false, 8); if (solo && cpuFor(S, 'toss', ox > h.x0 - 130, dt) > 2.6) cpuSay(p, 'Toss it here!'); return out; }
-        const ahead = x - ox, lim = h && h.x0 - ox < 260 ? 900 : 190; if (ahead > lim && !chase) { cpuSeek(out, p, x, 6); return out; }
-      } else if (carry && x - ox > 210 && !chase && up) { cpuSeek(out, p, x, 6); return out; } else if (carry && !up && !chase) { cpuSeek(out, p, x, 6); return out; }
+        const ahead = x - ox, lim = h && h.x0 - ox < 260 ? 900 : 190; if (ahead > lim && !chase) { out.left = out.right = false; return out; }
+      } else if (carry && x - ox > 210 && !chase && up) { out.left = out.right = false; return out; } else if (carry && !up && !chase) { out.left = out.right = false; return out; }
       go(S, p, x + 160, out, carry); return out;
     },
   });

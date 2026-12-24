@@ -359,7 +359,7 @@ MODES.heist = {
       if (on && (b.st === 'dizzy' || b.sack)) {
         p.vy = -560; p.jumping = false; p.y = b.y - p.h - 2; p.sx = 0.75; p.sy = 1.3; st.safe[p.id] = 0.7; FX.hit(cx, b.y, { k: 1.5, col: '#ffd98a' }); Sfx.play('thBonk'); Sfx.play('thRex'); hitStop(0.1);
         if (b.sack) { b.sack = false; this.grab(st, p, 'Got it back!'); go('hurt'); b.long = 1.9; b.jx = -d * 170; } else { b.n++; st.bonks++; FX.word(['', 'One!', 'Two!', 'Three!'][b.n], cx, b.y - 46, '#ffd447', 36); if (b.n >= 3) { go('fly'); b.vy = -640; b.vx = 330; b.rot = 0; if (!G.manual) G.slow = 0.35; st.slow = 0.7; Lumen.flash('#fff2c8', 0.6); Sfx.play('thCrash'); for (const e of st.gang) if (e.st === 'run') this.out(st, e, 1); } else go('hurt'); }
-      } else if (on) { p.vy = -430; p.jumping = false; p.vx = d * 190; }
+      } else if (on) { p.vy = -430; p.jumping = false; p.vx = (cx < b.x0 + 70 ? 1 : cx > b.x1 - 70 ? -1 : d) * 210; } // (off his head, and never into the corner)
       else if (st.safe[p.id] <= 0 && ['walk', 'dash', 'wind'].includes(b.st)) { if (this.held() === p.id) { b.sack = true; Object.assign(s, { s: 'coon', by: b, who: -1 }); FX.word('Mine!', cx, b.y - 20, '#ff9a70', 24); go('gloat'); Sfx.play('thRex'); } this.shove(st, p, d, 0.4, 300); Sfx.play('thBonk', p.id); }
     }
   },
