@@ -49,7 +49,8 @@ const dpBins = [];
 {
   const put = (a, z, f) => { for (let i = Math.floor(a / 120); i <= z / 120; i++) (dpBins[i] = dpBins[i] || []).push(f); };
   for (const d of DP_DOORS) { const r = Math.abs(d.ny) * d.h + 30; put(d.x - r, d.x + r, (w, b, ev) => { // through a door
-    if (b.pc > 0) return; const dx = b.x - d.x, dy = b.y - d.y, n = dx * d.nx + dy * d.ny, s = -dx * d.ny + dy * d.nx; if (n > 9 || n < -15 || Math.abs(s) > d.h) return;
+    if (b.pc > 0 || d.leg && b.leg !== d.leg || d.kind === 'star' && w.hole < 5) return; // (the doors of the last shot are only there for the last shot)
+    const dx = b.x - d.x, dy = b.y - d.y, n = dx * d.nx + dy * d.ny, s = -dx * d.ny + dy * d.nx; if (n > 9 || n < -15 || Math.abs(s) > d.h) return;
     const vn = b.vx * d.nx + b.vy * d.ny; if (vn < -4 || d.both && vn > 4) dpPass(w, b, d, ev, s, vn, -b.vx * d.ny + b.vy * d.nx);
   }); }
   for (const q of DP_PANES) put(q.x0, q.x1, (w, b, ev) => { if (w.v[0] === q.c && b.y > DP_UP.roof - 6) lkCap(b, q.x0, DP_UP.roof, q.x1, DP_UP.roof, 0, LK_SURF.pane, 'pane', ev); });
@@ -117,7 +118,7 @@ linksCourse('Portal Park', {
     C.stars(760, 1090, 1010, 1020, 3, 30); C.stars(2350, 520, 2350, 1060, 6);
     for (const L of DP_LEGS) { C.dx = 0; for (let i = 0; i < 6; i++) C.star(L.x0 + 90 + i * 84, L.y + (L.i & 1 ? -1 : 1) * 44 * Math.sin(i * 1.05)); } C.dx = 0;
     // the way from flag to flag: along the ground to the arch, and out of the next one
-    DP_GATES.forEach(([x0, x1], i) => { const H = C.holes[i], N = C.holes[i + 1], R = H.ride = [], go = (a, b, y, cut) => { for (let x = a; x <= b; x += 24) { const q = C.topAt(x, y - 90); y = isFinite(q) ? q : y; R.push(cut && x === a ? [x, y, 1] : [x, y]); } return y; }; H.end = x0 + 60; go(lkParked(H), x0, H.cy); go(x1, N.tee - 40, C.topAt(x1), true); });
+    DP_GATES.forEach(([x0, x1], i) => { const H = C.holes[i], N = C.holes[i + 1], R = H.ride = [], go = (a, b, y, cut) => { for (let x = a; x <= b; x += 24) { const q = C.topAt(x, y - 90); y = isFinite(q) ? q : y; R.push(cut && x === a ? [x, y, 1] : [x, y]); } return y; }; H.end = x0 + 60; N.start = DP_O[i + 1]; go(lkParked(H), x0, H.cy); go(x1, N.tee - 40, C.topAt(x1), true); });
     C.bodies.push({ near: (w, b) => !!dpBins[Math.floor(b.x / 120)], touch(C, w, b, dt, ev) { const x = b.x; for (const f of dpBins[Math.floor(x / 120)]) { f(w, b, ev); if (Math.abs(b.x - x) > 90 || b.pc > 0.15) return; } } });
   },
   // v: the colour of the doors (0 mint, 1 rose), presses counted so far
