@@ -7,14 +7,14 @@
 
 const SPA_INK = '#2b1a18', SPA_GOB = [['#b5434f', '#d7a83c', '#4f8a8c'], ['#7c5a86', '#8fa05a', '#cf8440'], ['#4f7f9c', '#cf8a94', '#d7a83c']];
 // what each round looks like: its scene, floor, tables, ironwork and light
-const SPRINKLE_LOOKS = {
+const SPRINKLE_LOOKS = { // (shift: how far along its scene the place lies, so that nothing in the distance ends just at the height of the swing)
   plain: { scene: 'w16shop', floor: 'tiles', tile: ['#a8525a', '#e6d6b8'], table: 'shop', wood: '#7a4a30', ice: '#cf8a94', iron: '#4b6b6a', veil: 'rgba(40,26,34,0.12)', lamps: [[136, 100, '#ffc98a'], [578, 96, '#ffd79a']], light: { day: 1.02, dayCol: '#ffeeda', deep: 0.24, soft: 0.1, haze: 0.04, shadow: 0.32, mist: 0.02, shadowTint: '#241a34', vignette: 0.3 } },
   cake: { scene: 'w16shop', floor: 'tiles', tile: ['#4f7f80', '#e6dcc4'], table: 'shop', wood: '#5f3c34', ice: '#f0e2c6', iron: '#6a4a50', veil: 'rgba(24,22,56,0.24)', lamps: [[136, 100, '#ffc98a'], [578, 96, '#ffd79a']], light: { day: 0.94, dayCol: '#e8e6f6', deep: 0.26, soft: 0.1, haze: 0.04, shadow: 0.34, mist: 0.03, shadowTint: '#1a1834', vignette: 0.34 } },
   storm: { scene: 'w16town', floor: 'cobble', table: 'stall', wood: '#6e4634', ice: '#f3ead6', iron: '#3f4a5c', snow: 1, lamps: [], light: { day: 0.96, dayCol: '#e2e2f4', deep: 0.24, soft: 0.1, haze: 0.03, shadow: 0.28, sun: [760, 96], sunCol: '#fff0d0', rays: 0.16, mist: 0.03, mistCol: '#b4a4cc', shadowTint: '#14162c', vignette: 0.3 } },
-  jelly: { scene: 'w16canyon', floor: 'jelly', table: 'log', wood: '#8a5c3c', ice: '#f0e2c6', iron: '#6a5648', lamps: [], light: { deep: 0.22, soft: 0.12, haze: 0.06, hazeCol: '#f0d8b8', shadow: 0.28, dayCol: '#fff3e2', sun: [720, 90], sunCol: '#ffe9b8', rays: 0.22, mist: 0.02, shadowTint: '#3c2434', vignette: 0.24 } },
+  jelly: { scene: 'w16canyon', shift: 2176, floor: 'jelly', table: 'log', wood: '#8a5c3c', ice: '#f0e2c6', iron: '#6a5648', lamps: [], light: { deep: 0.22, soft: 0.12, haze: 0.06, hazeCol: '#f0d8b8', shadow: 0.28, dayCol: '#fff3e2', sun: [720, 90], sunCol: '#ffe9b8', rays: 0.22, mist: 0.02, shadowTint: '#3c2434', vignette: 0.24 } },
   belt: { scene: 'w16works', floor: 'belt', table: 'bench', wood: '#8a5a3a', ice: '#d7a83c', iron: '#4a5f6a', veil: 'rgba(40,26,34,0.1)', lamps: [], light: { day: 1.03, dayCol: '#ffeada', deep: 0.24, soft: 0.12, haze: 0.06, hazeCol: '#f0c8a8', shadow: 0.3, mist: 0.04, mistCol: '#e0b8a0', shadowTint: '#241a34', vignette: 0.3 } },
   mega: { scene: 'w16kitchen', floor: 'tiles', tile: ['#a0604a', '#b8785a'], flour: 1, table: 'baker', wood: '#a87a50', ice: '#6b4230', iron: '#54484c', veil: 'rgba(40,22,30,0.14)', lamps: [[110, 420, '#ff9a4a'], [660, 420, '#ff9a4a']], light: { day: 1, dayCol: '#ffecd6', deep: 0.24, soft: 0.12, haze: 0.05, hazeCol: '#f0c0a0', shadow: 0.32, mist: 0.03, shadowTint: '#2a1626', vignette: 0.32 } },
-  gumdrop: { scene: 'w16canyon', floor: 'cake', table: 'log', wood: '#70483a', ice: '#cf8a94', iron: '#5a4650', veil: 'rgba(214,120,96,0.16)', lamps: [], light: { day: 0.95, deep: 0.24, soft: 0.12, haze: 0.08, hazeCol: '#eebaa0', shadow: 0.3, dayCol: '#ffe2cc', sun: [720, 90], sunCol: '#ffd29a', rays: 0.3, mist: 0.03, shadowTint: '#3a2038', vignette: 0.28 } },
+  gumdrop: { scene: 'w16canyon', shift: 2176, floor: 'cake', table: 'log', wood: '#70483a', ice: '#cf8a94', iron: '#5a4650', veil: 'rgba(214,120,96,0.16)', lamps: [], light: { day: 0.95, deep: 0.24, soft: 0.12, haze: 0.08, hazeCol: '#eebaa0', shadow: 0.3, dayCol: '#ffe2cc', sun: [720, 90], sunCol: '#ffd29a', rays: 0.3, mist: 0.03, shadowTint: '#3a2038', vignette: 0.28 } },
   golden: { scene: 'w16town', floor: 'cobble', table: 'stall', wood: '#6e4634', ice: '#e2b955', iron: '#8a6a34', snow: 1, lamps: [[480, 84, '#ffd873']], light: { day: 0.96, dayCol: '#f4e6d6', deep: 0.24, soft: 0.12, haze: 0.04, shadow: 0.28, sun: [760, 96], sunCol: '#fff0d0', rays: 0.2, mist: 0.03, mistCol: '#c8a48c', shadowTint: '#1c162c', vignette: 0.32 } },
 };
 const sprinkleLook = st => SPRINKLE_LOOKS[st.twist] || SPRINKLE_LOOKS.plain;
@@ -138,7 +138,7 @@ function spaSweet(kind, col, ball) { const v = col % 7; if (ball) return spaSp('
 function sprinkleBackdrop() {
   const st = G.mst; if (!st.pl) return false;
   const K = sprinkleLook(st), mid = (G.players[0].x + G.players[1].x) / 2 - 470, v = st.vis; v.lean = (v.lean || 0) + (mid - (v.lean || 0)) * 0.03; CQ.light(st, K.light);
-  const was = G.camX; G.camX = v.lean * 0.5; Backdrop.draw(K.scene); G.camX = was; if (K.veil) { ctx.fillStyle = K.veil; ctx.fillRect(0, 0, W, H); } return true;
+  const was = G.camX; G.camX = (K.shift || 0) + v.lean * 0.5; Backdrop.draw(K.scene); G.camX = was; if (K.veil) { ctx.fillStyle = K.veil; ctx.fillRect(0, 0, W, H); } return true;
 }
 function sprinkleDrawFloor(st) {
   const y = SPRINKLE.floorY, K = sprinkleLook(st), t = G.clock, f = K.floor, flat = (n, fn) => blitSprite(spaSp(n, W, 80, 0, 14, fn), 0, y);

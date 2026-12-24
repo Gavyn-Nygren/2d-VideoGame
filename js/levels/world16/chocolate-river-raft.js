@@ -57,7 +57,7 @@ function raftSurf(st, x, t, body) {
     cam: { zoom: 1.2, min: 0.6, look: 0, pad: [100, 100] }, theme: { scene: 'w16grove', stoneLook: 'none', life: '', motes: '' }, act: { label: 'paddle', labels: ['paddle', 'candy cane'] },
     jobs: {
       a: { title: 'Paddler', act: 'paddle', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', howTo: ['Every stroke pushes the raft on.'] },
-      b: { title: 'Hooker', act: 'throw the candy cane', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', howTo: ['It catches treat bags and rings. Hold on to pull.'] },
+      b: { title: 'Cane thrower', act: 'throw the candy cane', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump', howTo: ['It catches treat bags and rings. Hold on to pull.'] },
     }, jobOf: ['a', 'b'],
     tip: 'One raft, one wild river! Pip paddles, Bo throws the candy cane. Stand at the back together to lift the nose.',
     switches: {}, signs: [], map: Array.from({ length: RAFT.rows }, (_, y) => (y === 16 ? '..1.2'.padEnd(RAFT.cols, '.') : '.'.repeat(RAFT.cols))),
@@ -219,7 +219,6 @@ function raftFresh() {
 }
 
 MODES.raft = {
-  legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> paddle', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> candy cane' },
   scenes: ['w16grove', 'w16canyon', 'w16cave', 'w16storm', 'w16town'],
   medals: { bronze: 'Ride the river all the way to Candy Town', goals: [{ key: 'sweets', gold: 95, silver: 60, more: true, word: 'sweet' }, { key: 'time', gold: 190, silver: 310 }, { key: 'ouch', gold: 5, silver: 14, word: 'tumble' }] },
   medalValues() { const s = G.mst; return { sweets: s.sweets, ouch: s.dunks + s.bonks }; },

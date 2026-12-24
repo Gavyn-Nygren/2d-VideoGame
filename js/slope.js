@@ -6,7 +6,8 @@
          f       the height of the ground at x, in the level's own coordinates (the level's rules read it too)
          x0, x1  where this piece of land begins and ends (its sides are rounded off); leave one out for "goes on for ever"
          look    a TERRAINS name or { base: 'forest', ...changes }; top 'mud' is a wet, shining cover, 'dust' a bare one
-         depth   how far down to paint (default: 420 px under the lowest spot of the piece)
+         depth   how far down to paint (default: 420 px under the lowest spot of the piece); a function x => px where it is not
+                 the same everywhere (at the edge of a high cliff, say): it is asked once for each 360 px
          id      a name for the kept pictures (default: a number)
          from, to   paint it only between these (its sides stay straight there: it goes on as tile ground, say)
          deco(c, x, y, h)   paint something on the ground every 30 px or so (h is a number to pick with), kept with the land
@@ -34,7 +35,7 @@ const Slope = {
     const full = !p && !Pictures.more(this.map.size, this.max); if (full && Loading.unseen) return this.none; // (the first ones stay: they are needed first)
     const P = this.PAD, X0 = i * this.CW, X1 = X0 + this.CW, f = q.f; let lo = Infinity, hi = -Infinity;
     for (let x = X0 - P; x <= X1 + P; x += 8) { const y = f(clamp(x, q.x0, q.x1)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    lo = Math.floor(lo - 46); hi = Math.ceil(hi + q.depth);
+    lo = Math.floor(lo - 46); hi = Math.ceil(hi + (typeof q.depth === 'function' ? q.depth(X0) : q.depth));
     const make = cv => { cv.width = Math.ceil((this.CW + 2) * sharp); cv.height = Math.ceil((hi - lo) * sharp); const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -X0 * sharp, -lo * sharp); this.paint(c, q, X0 - P, X1 + P, lo, hi); return cv; };
     const far = Quill.on() && !Quill._whole && Painters.ask('L|' + id + '|' + sharp, () => make(document.createElement('canvas')), null, later); if (far === true) return null;   // (a painter in the background has it: js/painters.js)
     if (full) this.map.delete(this.map.keys().next().value);
