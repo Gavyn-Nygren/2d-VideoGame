@@ -178,7 +178,7 @@ const wizGlowReach = (p, l) => { const dy = p.y + p.h - l.y; return Math.abs(p.x
 function wizGlowPull(st, lv) {
   const ph = st.ph;
   lv.pulled = true; lv.at = ph.t; wizStats(st).levers++; Sfx.play('wizGlowLever');
-  wizPop(st, lv.x, lv.y - 40, 'Clunk!', '#ffd23f', 18);
+  st.hints = st.hints.map(h => (h && /lever/i.test(h.text) ? null : h)); wizPop(st, lv.x, lv.y - 40, 'Clunk!', '#ffd23f', 18);
   if (lv.gate) { lv.gate.rising = WIZGLOW.gateRise; Sfx.play('wizGlowGate'); }
   for (const q of ph.torches) if (q.lv === lv) { q.lit = true; q.at = ph.t; }
   if (lv.pit) { lv.pit.down = true; lv.pit.at = ph.t; lv.pit.bridge.off = false; Sfx.play('wizGlowGate'); }

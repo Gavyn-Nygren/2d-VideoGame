@@ -184,15 +184,15 @@ function wizBeastTumble(st, word) {
 function wizBeastJump(st, wild) {
   const ph = st.ph, K = WIZBEAST;
   ph.air = true; ph.vy = -(wild ? K.jump.wild : K.jump.v); ph.wild = wild; wizStats(st).jumps++;
-  if (wild) { ph.static = 10; wizPop(st, ph.x, ph.y - 120, 'Wild bound!', '#ffe14a', 20); Sfx.play('wizBeastWild'); }
+  if (wild) { ph.static = 10; wizPop(st, ph.x, ph.y - 120, 'Wild bound!', '#ffe14a', 20).vx = ph.v * 0.85; Sfx.play('wizBeastWild'); }
   else { if (ph.gold <= 0) ph.static = Math.min(K.stat.full, ph.static + K.stat.jump); Sfx.play('wizBeastJump'); }
 }
 function wizBeastSneeze(st, asked) {
   const ph = st.ph, K = WIZBEAST;
   wizStats(st).sneezes++; ph.bolt = 0.35; Sfx.play('wizBeastSneeze');
-  wizPop(st, ph.x + 60, ph.y - 100, 'A-CHOO!', '#ffe14a', 22);
+  wizPop(st, ph.x + 60, ph.y - 100, 'A-CHOO!', '#ffe14a', 22).vx = ph.v * 0.85;
   for (const o of ph.items) if ((o.kind === 'gate' || o.kind === 'flock') && !o.gone && o.x - ph.x > 0 && o.x - ph.x < K.sneeze.range) { o.gone = true; o.goneT = 0; wizSparks(o.x, K.g - 80, 'tame', 14); wizPop(st, o.x, K.g - 160, o.kind === 'gate' ? 'Gate down!' : 'Good morning!', '#ffffff', 18); if (o.kind === 'gate') FX.hit(o.x, K.g - 90, { k: 0.8, col: '#ffe14a', dir: 0 }); else for (let n = 0; n < K.pup.flock; n++) wizBeastJoin(st, o.x - 40 + n * 34, K.g, n); break; }
-  if (!asked) { ph.stumble = K.sneeze.stumble; wizPop(st, ph.x, ph.y - 130, 'It didn\'t want pepper!', '#ff9a8a', 15); }
+  if (!asked) { ph.stumble = K.sneeze.stumble; wizPop(st, ph.x, ph.y - 130, 'It didn\'t want pepper!', '#ff9a8a', 15).vx = ph.v * 0.85; }
 }
 function wizBeastFeed(st, p) {
   const ph = st.ph, K = WIZBEAST, s = WIZBEAST_SNACKS[ph.sel], want = wizBeastWantNow(ph);

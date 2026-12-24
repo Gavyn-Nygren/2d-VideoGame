@@ -605,7 +605,7 @@ function wizHint(st, id, text, o = {}) {
   if (typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id)) text = o.cpu || null;
   if (text) st.hints[id] = { text, t: 0, life: o.life || WIZ.hintLife, gold: !!o.gold };
 }
-function wizPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
+function wizPop(st, x, y, text, col = C.paper, size = 22) { const q = { x, y, text, col, size, vx: 0, t: 0 }; st.pops.push(q); return q; }   // (vx: it travels along with somebody fast)
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function wizShowBadges(st, t = WIZ.badgeT) { st.badgeT = t; }
 function wizCelebrate(st, s = WIZ.celebT) { st.celebT = Math.max(st.celebT, s); }
@@ -942,7 +942,7 @@ function wizTick(st, dt) {
     st.safe[k] = Math.max(0, st.safe[k] - dt); st.warn[k] = Math.max(0, st.warn[k] - dt);
   }
   st.teamSafe = Math.max(0, st.teamSafe - dt);
-  for (const q of st.pops) q.t += dt;
+  for (const q of st.pops) { q.t += dt; q.x += q.vx * dt; }
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
@@ -1012,7 +1012,7 @@ function wizEndStep(st, dt) {
   wizHmTick(st, dt);
   if (st.say && (st.say.t += dt) >= st.say.life) st.say = null;
   for (let k = 0; k < 2; k++) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  for (const q of st.pops) q.t += dt;
+  for (const q of st.pops) { q.t += dt; q.x += q.vx * dt; }
   for (const p of G.players) {
     p.pendingJump = false; p.pendingAct = false; p.sx += (1 - p.sx) * Math.min(1, dt * 9); p.sy += (1 - p.sy) * Math.min(1, dt * 9);
     p.vy += PHYS.g * dt; p.y += p.vy * dt;

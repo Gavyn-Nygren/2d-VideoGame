@@ -477,7 +477,7 @@ function wizCaulRunner(st, dt, rn) {
   const hiK = ph.fork && ph.fork.rail === 'hi' ? wizCaulHiK(ph.fork, ph.cx) : 0;
   if (ph.mode === 'roll' && ph.scoopCool <= 0 && hiK < 0.5 && rn.x + rn.w > ph.cx - 44 && rn.x < ph.cx + 52 && rn.y + rn.h > wizCaulRim(ph) + 30 && rn.y + rn.h < wizCaulY(ph) + 40) {
     ph.scoop = K.scoop.t; wizStats(st).scoops++; wizCaulDropCarry(st); ph.bump = 1;
-    wizPop(st, ph.cx, wizCaulRim(ph) - 46, 'Scooped!', '#ffffff', 18); Sfx.play('wizCaulScoop');
+    wizPop(st, ph.cx, wizCaulRim(ph) - 92, 'Scooped!', '#ffffff', 18); Sfx.play('wizCaulScoop');
     wizHint(st, ph.run, 'Stay ahead of the cauldron!', { cpu: 'Whoa! Running ahead!' });
   }
   // the wanted ingredient never gets left behind
