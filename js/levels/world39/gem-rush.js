@@ -7,7 +7,7 @@
    ONE CHAMBER, a side cut-away of the earth (GR.cols x GR.rows cells of GR.cell px, world coordinates with 0, 0 at its top
    left). The view starts on the golem and glides down with the diggers (Lens as the camera, closer when they are close). st.cam
    is the line that follows them down: the lower of a slow creep (GR.creep px/s) and the midpoint of the two. A digger left
-   above it is carried down in the golem's fingers (GR.liftT).
+   above it is let down in a miner's bucket (GR.liftT).
    THE EARTH: soft dirt, packed dirt, rock (no digging), crumble dirt (light, cracked: a row of it falls into the
    tunnels below when any cell under it is dug), gas pockets (green: digging one puffs a cloud that drifts up through
    the tunnels; anyone in it coughs and digs at half speed), water pockets (blue: a flood down the open tunnel
@@ -172,9 +172,10 @@
   /* ---------- effects, all at a spot of the chamber ---------- */
   const fx = (x, y, fn) => Lens.fx(x, y, fn), cx_ = c => (c + 0.5) * C_, cy_ = r => (r + 0.5) * C_;
   const say = (st, x, y, s, col = '#ffffff', size = 20) => fx(x, y, (X, Y) => FX.word(s, X, Y, col, size));
-  const COL = [['#c98a4a', '#8a5528', '#e8b878'], ['#d8c090', '#9a7f58', '#f2e2bc'], ['#7a9ab0', '#3f6078', '#b4d0dc'], ['#4a5a70', '#2c3848', '#7f93ac'], ['#8a4a38', '#4a2824', '#d87a48']];
-  const crumbs = (st, x, y, n = 3) => fx(x, y, (X, Y) => { FX.shards(X, Y, n, COL[st.k], 170); FX.smoke(X, Y, Math.ceil(n / 2), COL[st.k][0] + '99', 6); });
-  const glints = (st, x, y, n, col) => fx(x, y, (X, Y) => { FX.glint(X, Y, '#ffffff', 11); FX.sparks(X, Y, n, col, null, 0.7, 240); });
+  // (what flies about is drawn by CAVE.art.fx, at spots of the chamber; COL: the earth of each place, the last one is its dust)
+  const COL = [['#a8763e', '#6f4a2a', '#c99a58', '#c4a27a'], ['#b39a72', '#7d6648', '#cdb68c', '#cbb793'], ['#6d8795', '#40596a', '#93a9ae', '#9fb0b0'], ['#5d6b72', '#39464f', '#7c8a8c', '#84908e'], ['#7a4a3e', '#472a28', '#a5644a', '#a08070']], AF = () => K.art.fx;
+  const crumbs = (st, x, y, n = 3) => { AF().bits(st, x, y, { n, cols: COL[st.k].slice(0, 3), v: 190, s: 7, w: 10 }); if (n > 2) AF().dust(st, x, y, { n: Math.ceil(n / 3), r: 11, v: 30, w: 14, col: COL[st.k][3], T: 0.5 }); };
+  const glints = (st, x, y, n, col) => AF().bits(st, x, y, { n: Math.ceil(n * 0.7), cols: [col, '#fff6dc'], v: 230, s: 5, w: 8 });
 
   /* ---------- the tick ---------- */
   function tick(st, dt, live) {
@@ -204,7 +205,7 @@
     if (P.cough > 0) P.cough -= dt;
     if (P.knock > 0) P.knock -= dt;
     if (P.buried > 0) { P.buried -= dt; P.dig = null; return; }
-    if (P.lift > 0) { // in the golem's fingers: up, over and down
+    if (P.lift > 0) { // in the bucket: up, over and down
       P.lift -= dt; P.dig = null; const u = clamp(1 - P.lift / GR.liftT, 0, 1), k = u * u * (3 - 2 * u);
       P.x = P.liftFrom.x + (P.liftTo.x - P.liftFrom.x) * k; P.y = P.liftFrom.y + (P.liftTo.y - P.liftFrom.y) * k;
       if (P.lift <= 0) { P.x = P.liftTo.x; P.y = P.liftTo.y; P.vx = P.vy = 0; crumbs(st, P.x, P.y, 5); } return;
@@ -226,7 +227,7 @@
       if (tgt) {
         const k = cellAt(st, tgt.r, tgt.c);
         if (k === E) { P.dig = null; if (!dr && lr) walk(st, P, lr, dt); }
-        else if (!diggable(k)) { if (!P.dig || P.dig.r !== tgt.r || P.dig.c !== tgt.c) { Sfx.play('gemrushDigBlocked'); fx((P.x + cx_(tgt.c)) / 2, dr ? P.y : P.y - 14, (X, Y) => FX.sparks(X, Y, 7, '#fff2c0', dr ? -1.57 : dc > 0 ? 3.6 : -0.5, 0.8, 260)); if (k === PIL) ring(st, tgt.r, tgt.c); } P.dig = { r: tgt.r, c: tgt.c, t: 0, need: 99, blocked: true }; }
+        else if (!diggable(k)) { if (!P.dig || P.dig.r !== tgt.r || P.dig.c !== tgt.c) { Sfx.play('gemrushDigBlocked'); AF().hit(st, (P.x + cx_(tgt.c)) / 2, dr ? P.y : P.y - 14, { r: 17 }); if (k === PIL) ring(st, tgt.r, tgt.c); } P.dig = { r: tgt.r, c: tgt.c, t: 0, need: 99, blocked: true }; }
         else {
           if (!P.dig || P.dig.r !== tgt.r || P.dig.c !== tgt.c) P.dig = { r: tgt.r, c: tgt.c, t: 0, need: DIGT[k], start: st.t };
           // (sp is the time factor: the gold shovel takes 0.8 of the time, a cough twice the time. It used to be 1 / 0.8, which
@@ -257,7 +258,7 @@
     if (P.ground) P.vy = 0;
     // pillars ring when touched
     for (const dc of [-1, 1]) if (cellAt(st, cc.r, cc.c + dc) === PIL && Math.abs(P.x - (cc.c + dc + 0.5) * C_) < C_ * 0.5 + GR.w / 2 + 2) ring(st, cc.r, cc.c + dc);
-    // the golem's fingers: a digger left above the top of the screen
+    // the bucket: a digger left above the top of the screen
     if ((P.y - GR.h < st.cam - 6 || (st.lava > 0 && P.y - GR.h * 0.6 < st.lava)) && st.res === null) lift(st, P);
     // plates (Motherlode)
     P.plate = !!(st.vault && !st.vault.open && st.vault.plates.some(([r, c]) => cc.r + 1 === r && cc.c === c && P.ground));
@@ -350,7 +351,7 @@
         if (Math.abs(P.x - (f.c + 0.5) * C_) < C_ * 0.5 + GR.w / 2 - 4 && ny + C_ > P.y - GR.h && ny < P.y) {
           if (P.buried <= 0) bury(st, P, f.by);
           f.done = true; Sfx.play('gemrushBoulderThud'); G.shake = Math.max(G.shake || 0, 0.15);
-          fx(cx_(f.c), P.y - GR.h, (X, Y) => { FX.shards(X, Y, 16, ['#8a8480', '#6a645f', '#b8b0a4'], 300); FX.smoke(X, Y, 8, 'rgba(180,165,145,0.8)', 14); FX.ring(X, Y, 60, '#fff2d8', 5); });
+          AF().hit(st, cx_(f.c), P.y - GR.h, { r: 40 }); AF().bits(st, cx_(f.c), P.y - GR.h, { n: 13, cols: ['#8a8480', '#6a645f', '#b0a694'], v: 330, s: 11 }); AF().dust(st, cx_(f.c), P.y - 10, { n: 6, r: 20, v: 90, w: 24, col: COL[st.k][3] });
           break;
         }
       }
@@ -406,7 +407,7 @@
   function fuses(st, dt) {
     for (const q of st.tnt) {
       q.t += dt; if (st.g[q.r][q.c] !== TNT) { q.done = true; continue; } // (it fell to another blast)
-      if (Math.random() < dt * 40) fx(cx_(q.c) + 6, q.r * C_ + 2, (X, Y) => FX.sparks(X, Y, 1, '#ffe08a', -1.57, 0.9, 170));
+      if (Math.random() < dt * 40) AF().bits(st, cx_(q.c) + 6, q.r * C_ - 8, { n: 1, cols: ['#ffe08a', '#f6a144'], v: 170, s: 4, w: 3, sp: 2 });
       if (q.t >= GR.fuse) { q.done = true; blast(st, q); }
     }
     st.tnt = st.tnt.filter(q => !q.done);
@@ -414,7 +415,7 @@
   function blast(st, q) {
     const x = cx_(q.c), y = cy_(q.r), R = GR.blastR; st.stat.blasts[q.by]++;
     Sfx.play('gemrushBoom'); G.shake = Math.max(G.shake || 0, 0.4); Lens.kick(0, 9); Lens.punch(0.05); Lumen.flash('#ffd89a', 0.3); st.blasts.push({ x, y, t: 0 });
-    fx(x, y, (X, Y) => { FX.boom(X, Y, 1.15); FX.shards(X, Y, 26, COL[st.k], 460); });
+    AF().boom(st, x, y, 1.5, COL[st.k].slice(0, 3), COL[st.k][3]); AF().ring(st, x, y, { r: 150, T: 0.4 });
     for (let r = Math.floor(q.r - R); r <= q.r + R; r++) for (let c = Math.floor(q.c - R); c <= q.c + R; c++) {
       if (r < 3 || r > NR - 2 || c < 1 || c > NC - 2 || Math.hypot(r - q.r, c - q.c) > R) continue;
       const k = st.g[r][c]; if (k === E || k === PLATE || k === DOOR || k === VENT) continue;
@@ -449,7 +450,7 @@
     let y = r; while (y < NR - 1 && cellAt(st, y + 1, c) === E) y++;
     st.floods.push({ c, r0: r, r1: y, t: 0 });
     Sfx.play('gemrushWaterGush');
-    for (const P of st.pl) { const q = cellOf(P); if (q.c === c && q.r >= r && q.r <= y && y > q.r) { P.x = (c + 0.5) * C_; P.y = (y + 1) * C_ - 0.01; P.vy = 0; Sfx.play('gemrushWashAway'); say(st, P.x, P.y - 40, 'Whoosh!', '#bfe6ff', 20); fx(P.x, P.y - 6, (X, Y) => FX.splash(X, Y, 1)); } }
+    for (const P of st.pl) { const q = cellOf(P); if (q.c === c && q.r >= r && q.r <= y && y > q.r) { P.x = (c + 0.5) * C_; P.y = (y + 1) * C_ - 0.01; P.vy = 0; Sfx.play('gemrushWashAway'); say(st, P.x, P.y - 40, 'Whoosh!', '#bfe6ff', 20); AF().drops(st, P.x, P.y - 6, { n: 12, v: 300 }); } }
   }
   function floodStep(st, dt) { for (const f of st.floods) f.t += dt; st.floods = st.floods.filter(f => f.t < GR.floodT); }
   function geysers(st, dt) {
@@ -467,7 +468,7 @@
       let top = q.r;
       for (let r = q.r - 1; r >= Math.max(3, q.r - 6); r--) { const k = cellAt(st, r, q.c); if (k !== E && !diggable(k)) break; st.g[r][q.c] = E; top = r; }
       if (top < q.r - 1) for (const dc of [-1, 1]) { const k = cellAt(st, top, q.c + dc); if (diggable(k)) st.g[top][q.c + dc] = E; }
-      crumbs(st, P.x, top * C_, 10); fx(P.x, P.y, (X, Y) => FX.splash(X, Y, 1.4));
+      crumbs(st, P.x, top * C_, 10); AF().drops(st, P.x, P.y, { n: 16, v: 380 });
       P.vy = -Math.max(GR.geyserV, Math.sqrt(2 * GR.grav * ((q.r - top) * C_ + 10))); P.ground = false; P.dig = null; any = true; st.stat.geysers[P.id]++;
       if (!K.quiet(P.id)) say(st, P.x, P.y - 44, 'Whoosh!', '#bfe6ff', 22);
     }
@@ -509,7 +510,7 @@
     }
   }
   function lift(st, P) {
-    // carried down in the golem's fingers to an open spot on the screen
+    // let down in a miner's bucket to an open spot on the screen
     P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; const hot = st.lava > 0 && P.y - GR.h * 0.6 < st.lava + 4;
     let best = null; const floor = Math.max(st.cam + 60, st.lava > 0 ? st.lava + 130 : 0), want = Math.max(st.cam + 200, floor + 60);
     for (let r = rowOf(floor) + 1; r < NR - 1; r++) for (let c = 1; c < NC - 1; c++) {
@@ -520,7 +521,7 @@
     if (!best) { const r = Math.min(NR - 3, rowOf(want)), c = clamp(colOf(P.x), 1, NC - 2); st.g[r][c] = E; best = { r, c }; }
     P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 };
     Sfx.play('gemrushGolemLift');
-    say(st, P.x, P.y - 40, hot ? 'Hot! Hot!' : 'Up you come!', hot ? '#ffb070' : '#bff8ef', 22);
+    say(st, P.x, P.y - 40, hot ? 'Hot! Hot!' : 'Down you go!', hot ? '#ffb070' : '#bff8ef', 22);
   }
   function shoves(st) {
     for (const P of st.pl) {
@@ -531,7 +532,7 @@
         P.shoveCD = GR.shoveCD; O.knock = 0.3; O.vx = dir * 340; O.dig = null;
         st.stat.shoves[P.id]++;
         Sfx.play('gemrushShove');
-        say(st, O.x, O.y - 40, 'Shove!', '#ffffff', 22); fx((O.x + P.x) / 2, P.y - 14, (X, Y) => FX.hit(X, Y, { k: 0.4 }));
+        say(st, O.x, O.y - 40, 'Shove!', '#ffffff', 22); AF().hit(st, (O.x + P.x) / 2, P.y - 14, { r: 30 });
       }
     }
   }
@@ -553,7 +554,7 @@
         if (P.buried > 0 || P.lift > 0) continue;
         if (Math.abs(P.x - q.x) < 23 && Math.abs((P.y - GR.h / 2) - q.y) < 24) {
           q.got = true; q.gotT = st.clock; q.by = P.id; P.pts += q.v; P.pop = 1; st.stat.gems[P.id] += q.v; st.lastPick = st.t;
-          if (q.star) { st.stat.stars[P.id]++; Sfx.play('gemrushStarGem'); say(st, q.x, q.y - 34, 'STAR GEM! +8', C.gold, 32); glints(st, q.x, q.y, 30, '#ffd76a'); fx(q.x, q.y, (X, Y) => { FX.ring(X, Y, 120, '#ffe9a0', 9); FX.flash(X, Y, 80); }); Lens.punch(0.05); }
+          if (q.star) { st.stat.stars[P.id]++; Sfx.play('gemrushStarGem'); say(st, q.x, q.y - 34, 'STAR GEM! +8', C.gold, 32); glints(st, q.x, q.y, 30, '#ffd76a'); AF().ring(st, q.x, q.y, { r: 110, col: '#ffe9a0', T: 0.6 }); Lens.punch(0.05); }
           else {
             P.streak = st.t - P.streakT < 1.5 ? P.streak + 1 : 0; P.streakT = st.t;
             Sfx.play(q.v >= 3 ? 'gemrushBigGem' : 'gemrushGemTing', 1 + Math.min(P.streak, 8) * 0.06);
@@ -731,9 +732,8 @@
       st.stats = { helps: 0 };
       st.forceRound = this.testRound != null ? this.testRound : null;
       st.noHelp = !!this.testNoHelp;
-      st.t = 0; st.clock = 0;
+      st.t = 0; st.clock = 0; st.held = 0;
       K.fx(st);
-      
     },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); G.particles.length = 0; },
     roundLines() { const w = G.mst.tw; return w ? [w.title, w.sub] : null; },
@@ -745,7 +745,12 @@
       if (g.length) K.goldHelp(st, 'Gold pickaxe for ' + NAMES[g[0].id] + ': faster digging, and buried for less time!');
     },
     step(dt) { tick(G.mst, dt, true); },
-    idle(dt) { const st = G.mst; if (st.pl) tick(st, dt, false); },
+    // Every round has a place of its own: the round card stays up until its ground is painted (at most 14 s), and the picture is
+    // turned to it before the card shows. pictureRoom and pictures: the painters start on the next place while this one is played.
+    hold(st, dt) { const m = G.match; if (!m || m.phase !== 'ready' || K.gemEarth.painted(st)) { st.held = 0; return; } const at = MATCH.place - 0.3; if (m.t > at && st.held < 14) { m.t = at; st.held += dt; } },
+    opening(st) { st.camCut = true; camera(st, 0, false); mirror(st); },
+    pictures() { K.rushArt.pictures(G.mst); }, pictureRoom() { return G.mst && G.mst.k || 0; },
+    idle(dt) { const st = G.mst; if (!st.pl) return; this.hold(st, dt); tick(st, dt, false); },
     timeUp() { return -1; },
     tiebreak() {
       const s = G.mst.stat;
@@ -777,7 +782,7 @@
 
   /* ---------- the level ---------- */
   CAVE.defs.gemrush = {
-    name: 'Gem Rush', world: 38, kind: 'versus', mode: 'gemrush', outfit: 'gemrush', music: 'cavedig', amb: 'caveChamber', ownStep: true,
+    name: 'Gem Rush', world: 38, kind: 'versus', mode: 'gemrush', drawn: true, loadScene: 'c39hall', outfit: 'gemrush', music: 'cavedig', amb: 'caveChamber', ownStep: true,
     match: { bestOf: 5, roundTime: 0 },
     act: { label: 'dig' },
     legend: {
