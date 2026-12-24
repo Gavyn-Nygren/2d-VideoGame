@@ -4,8 +4,8 @@
 /* The era gives each player a job (S.ph.rower rows, the other is the lookout), so
    the computer plays whichever job its player has right now, at full skill but like a person:
      ROWER    one press per drum beat, aimed at the beat with a small human error (most strokes "Perfect!", some
-              "Good!"); never a second press on the same beat. It does not row a swamped ship (it waits for the
-              bailing) and not during its hop to the bench. STEERING: it reads only what the fog has given up
+              "Good!"); never a second press on the same beat. On a swamped ship it only leans on the oars now and
+              then until the water is out and not during its hop to the bench. STEERING: it reads only what the fog has given up
               (h.seen: close to the bow, or spotted from the mast) and the Thief's jet-wave "!" lane, 0.16 s late
               (TTHVIKB.react), then taps up / down one lane at a time (about 4 taps a second at most) to the open
               lane of the next row of icebergs / the serpent's hoop, and out of a jet wave's lane.
@@ -57,7 +57,7 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
     const m = Math.max(ph.claim + 1, Math.ceil((ph.beatT - 0.14) / ph.P));
     if (bst.m !== m) { bst.m = m; bst.err = (Math.random() + Math.random() - 1) * B.err; }
     if (ph.beatT >= m * ph.P + bst.err && bst.gap <= 0) { out.act = 'tap'; bst.gap = 0.3; }
-  }
+  } else if ((bst.tryT = (bst.tryT || 1.5) - dt) <= 0) { out.act = 'tap'; bst.tryT = 2.6 + Math.random(); }   // (it leans on the oars now and then: no use yet)
   // steering: what it saw 0.16 s ago; one lane per tap
   const want = tthBrainLate(bst, 'lane', ph.state === 'finale' ? ph.lane : tthVikBrainLane(ph), B.react);
   bst.tapT = (bst.tapT || 0) - dt;

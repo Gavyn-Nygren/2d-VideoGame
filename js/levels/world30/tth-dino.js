@@ -161,7 +161,7 @@ function tthDinoSup(ph, x, w) {
 // the pit (gap or vine) whose hole is under x, or null
 function tthDinoPitAt(ph, x, pad = 0) { for (const g of ph.pits) if (x > g.x0 - pad && x < g.x1 + pad) return g; return null; }
 // a body (centre x, feet y) is past obstacle o
-const tthDinoPast = (o, x, feet) => (o.kind === 'ledge' ? x > o.x0 + 4 && feet <= o.top + 6 : x > o.x1 + 8);
+const tthDinoPast = (o, x, feet) => (o.kind === 'ledge' ? x > o.x0 + 4 && (feet <= o.top + 6 || x > o.x0 + 60) : x > o.x1 + 8);   // (the land up there goes down again further on)
 // the first thing in p's way (not smashed, not passed by p), or null
 function tthDinoNextFor(ph, p) {
   const x = tthDinoCx(p), f = tthDinoFeet(p);
@@ -449,7 +449,8 @@ function tthDinoActs(st, dt) {
     for (const v of ph.pits) if (v.kind === 'vine' && !v.tied && Math.abs(cx - (v.x0 - K.postX)) <= K.postR && Math.abs(feet - v.base) < 14) vine = v;
     const diving = (th.mode === 'aim' || th.mode === 'dive') && Math.abs(cx - st.thief.x) < 330;
     P.word = diving ? 'whack' : vine ? 'pull' : tg && tg.kind === 'nap' ? 'shoo' : 'smash';
-    if (vine && p.input.act && p.grounded) { P.post = vine; p.face = 1; tthDinoDone(st, p.id, ['vine', 'gold']); }
+    P.gripT = p.input.act ? 0.4 : Math.max(0, (P.gripT || 0) - dt);   // (a hand that taps instead of holding doesn't lose the vine at once)
+    if (vine && P.gripT > 0) { P.post = vine; p.face = 1; tthDinoDone(st, p.id, ['vine', 'gold']); }
     if (press) {
       P.swing = 0.24;
       if (!tthDinoWhack(st, p) && !tthDinoHit(st, p) && !vine) Sfx.play('whoosh', p.id);

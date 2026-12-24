@@ -235,7 +235,8 @@ function tthHengeHolds(st) {
     const P = ph.P[p.id], cx = tthHengeCx(p), ok = p.grounded && p.stun <= 0 && !P.on;
     P.haul = tow && ok && p.input.right && Math.abs(cx - S.x) < TTHHENGE.lasso.reach;
     P.rope = -1;
-    if (fin && ok && p.input.act) for (let i = 0; i < 2; i++) if (Math.abs(cx - ph.rings[i].x) < TTHHENGE.fin.ringR) P.rope = i;
+    P.gripT = p.input.act ? 0.4 : Math.max(0, (P.gripT || 0) - DT);   // (a hand that taps instead of holding doesn't lose the rope at once)
+    if (fin && ok && P.gripT > 0) for (let i = 0; i < 2; i++) if (Math.abs(cx - ph.rings[i].x) < TTHHENGE.fin.ringR) P.rope = i;
     P.hold = (P.haul && cx > S.x + S.hw) || P.rope >= 0;
   }
   if (fin && ph.P[0].rope >= 0 && ph.P[0].rope === ph.P[1].rope) {   // one rope each: the later one lets go
@@ -759,7 +760,7 @@ function tthHengeHints(st, dt) {
   } else {
     if (ph.popN < 3 && ph.logs.some(l => tthHengeFree(ph, l) && l.x < S.x && l.age > 0.25 && l.lock <= 0) && tthHengeTip(st, ro, 'popped', 'A log rolled out the back! Grab it: ' + act(ro), 5, { cpu: null })) ph.popN++;
     ph.needT = S.block === 'log' && S.pushT < 1 ? ph.needT + dt : 0;
-    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
+    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', tthHengeCx(Ro) > front && !PR.on ? 'Thud! It needs a log in FRONT. Hop back over the stone (' + tthHengeK(ro, 'jump') + ') and fetch one!' : 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
   }
   PR.pushT = (tthHengeAtRear(ph, Ro) && Ro.input.right && !S.push) ? PR.pushT + dt : 0;
   if (PR.pushT > 1.2) tthHengeTip(st, ro, 'noPush', 'Only ' + NAMES[pu] + ' can push this time. You bring the logs!', 7, { cpu: null });

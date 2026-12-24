@@ -688,7 +688,13 @@ function tthTroyHints(st, dt, calm) {
       ph.hintT = 3.4; return;
     }
   }
+  // nobody looks out, or the way is clear and nobody rolls: whose turn it is, with the key
+  const lamp = ph.lit && ph.lit1 > K.head[0] - 46 && ph.lit0 < K.head[1] + 46;
+  ph.darkT = ph.light < K.rollLight && !lamp ? (ph.darkT || 0) + dt : 0;
+  ph.stillT = ph.light > 0.6 && !ph.lit && Math.abs(h.v) < 4 && !c.guards.some(q => q.state === 'look') ? (ph.stillT || 0) + dt : 0;
   if (ph.hintT > 0) return;
+  if (ph.t > 6 && ph.darkT > 3) { ph.darkT = -3; ph.hintT = 2.6; tthHint(st, lk, 'Dark! Hold ' + tthKey(lk, 'act') + ' to peek!', { cpu: 'I\'ll peek out!' }); return; }
+  if (ph.t > 6 && ph.stillT > 5) { ph.stillT = -3; ph.hintT = 2.6; tthHint(st, rl, 'Hold ' + tthKey(rl, 'right') + ' to roll in the gaps', { cpu: 'I roll when it\'s clear!' }); return; }
   // the start: what each job does
   if (ph.t < 12 && (!ph.peeked || !ph.rolled)) {
     if (!ph.peeked) tthHint(st, lk, 'Hold ' + tthKey(lk, 'act') + ' to peek!', { life: 2.6, cpu: 'I\'ll peek out!' });

@@ -596,6 +596,11 @@ function tthOlyHints(st, dt) {
     if (ph.modeT > 1.2) tthOlyTipOnce(st, g, 'how', 'Hold ' + tthOlyAct(st, g) + ', let go at a branch!', 999, { cpu: 'I\'ll grab!', life: 4 });
     // the turning post is coming and the chariot is too fast
     if (ph.postD < 760 && ph.postD > 60 && ph.v > K.skidV && !ph.gold.turn[d]) tthOlyTipOnce(st, d, 'turn', 'Turn! Hold ' + tthKey(d, 'left') + ' to rein in!', 4, { cpu: 'Whoa! Slow for the turn!', life: 2.2 });
+    // a branch comes to the hook and the grabber has not caught on yet: the key, just in time
+    if (!ph.gold.hook && (!ph.got || ph.miss.hook > 0) && !G.players[g].input.act && ph.modeT > 5) {
+      const d1 = ph.obs.reduce((m, o) => (o.kind === 'branch' && !o.sock && !o.got && !o.passed && o.lane === ph.lane && o.x > ph.x + K.hookDx ? Math.min(m, o.x - ph.x - K.hookDx) : m), 9999), v = Math.max(ph.v, 100);
+      if (d1 < v * 1.5 && d1 > v * 0.5) tthOlyTipOnce(st, g, 'soon', 'A branch! Hold ' + tthOlyAct(st, g) + ', let go as it passes', 5, { life: 1.8, cpu: null });
+    }
     // the first socks
     const sock = ph.obs.find(o => o.kind === 'branch' && o.sock && !o.passed && !o.got && o.x - ph.x < 620 && o.x > ph.x);
     if (sock) tthOlyTipOnce(st, g, 'sock', 'A smelly sock! Don\'t grab it!', 30, { life: 2.2 });
@@ -629,7 +634,7 @@ TTH_PHASES.olympics = {
       miss: { hook: 0, lane: 0, crash: 0, whiff: 0, tap: 0 }, skids: [0, 0],
       gold: { hook: false, long: false, clear: false, turn: [false, false], swing: 0, crowd: false },
       chaseT: 0, freeT: 0, tease: null, flee: null, tauntT: 7, tauntN: 0, poseT: 0, cheerT: 0, leafT: 0,
-      stallT: 0, tipT: {}, said: false, newsQ: null,
+      stallT: 0, quietT: 0, tipT: {}, said: false, newsQ: null,
     });
     ph.gen.on = false;
     st.cam = { x: 0, y: 0 };
@@ -647,6 +652,7 @@ TTH_PHASES.olympics = {
       tthSay(st, 'Ha! I brought the chariots EARLY!', 3);
       tthNews(st, TTHOLY.laps[0].fact, false, 6);
     }
+    ph.quietT = G.players[1 - ph.driver].input.act ? 0 : ph.quietT + dt;
     tthOlyDrive(st, dt);
     tthOlyGrab(st, dt);
     tthOlyWorld(st, dt);
@@ -677,6 +683,8 @@ TTH_PHASES.olympics = {
   hud(st) { tthOlyHud(st); },
   hudText: st => (st.ph.mode === 'won' || st.ph.mode === 'done' ? 'Lap 3/3' : 'Lap ' + Math.min(3, st.ph.lap + 1) + '/3'),
   progress: st => ({ n: st.ph.mode === 'won' || st.ph.mode === 'done' ? 3 : st.ph.lap, of: 3 }),
+  // a grabber who watches the track roll by and waits for the next branch is not away (half a minute at most)
+  present(st, p) { const ph = st.ph; return p.id !== ph.driver && ph.v > 100 && ph.quietT < 30; },
   labels: st => (st.ph.driver === 0 ? ['gallop', 'grab'] : ['grab', 'gallop']),
   jobKeys: st => (st.ph.driver === 1 ? ['grabber', 'driver'] : ['driver', 'grabber']),
   legend(st) {

@@ -7,6 +7,8 @@
        reset(bst, p, info)                       optional: the room (or a restart) began
        think(bst, p, o, dt, info, S) -> out      every step while the era plays (not during cards or cutscenes)
        back(bst, p, info, S)                     optional: the person came back after being away (plan afresh)
+       calm: true                                an era on foot: beside a person it doesn't turn round and round on the
+                                                 spot (cpuCalm in cpu-core); out.hurry: true for a step that can't wait
      }
    p is the computer's player, o the partner (or the opponent in the race), S = G.mst (S.ph is the era's own state).
    out = { left, right, jump, down, up, act } as in cpu-core (jump / act: true held, 'tap' a fresh press: asking for
@@ -93,6 +95,8 @@ TTH_STUB_BRAINS.follow = {
 };
 
 cpuBrain('timethief', {
+  noIdleStop: true,   // (S.idle below is this level's own: a person up on the mast or at a full gauge plays without a key)
+  calm: false,        // on foot beside a person: no trembling on the spot (cpuCalm in cpu-core). Set below: B.calm, but not with out.hurry
   // an era that draws the players itself (a vehicle, a split screen) can still show the computer's bubbles
   get bubbleHidden() { const S = G.mst, ph = S && TTH_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
   bubblePos(p) {
@@ -112,7 +116,7 @@ cpuBrain('timethief', {
     info.away = !info.partnerCpu && !!S.idle;
     if (bst.key !== key) { bst.key = key; bst.sub = {}; if (typeof B.reset === 'function') B.reset(bst.sub, p, info); }
     if (bst.away && !info.away) { bst.away = false; if (typeof B.back === 'function') B.back(bst.sub, p, info, S); }
-    const out = B.think(bst.sub, p, o, dt, info, S) || {};
+    const out = B.think(bst.sub, p, o, dt, info, S) || {}; this.calm = !!B.calm && !out.hurry;
     if (info.away && !out.keep) {
       // standing still while the person is away: no map plan may run on unplayed
       bst.away = true;

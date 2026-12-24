@@ -54,6 +54,9 @@
                     counts (still one per beat). Per player.
      Gold lantern   3 crashes (icebergs or coils) in one stretch: the deck sees 380 px into the fog.
      Gold bucket    swamped twice: every scoop bails double.
+     Golden tar     swamped four times: rain and waves fill the hull half as fast.
+     Golden wind    a stretch has lasted 85 s: the ship keeps its speed longer between strokes (an idle rower still
+                    stops it).
      Golden wave    2 big waves missed: the waves roll slower, lift a slow ship too, the Thief stops pulling away
                     and the hull stops filling (no more bailing: the lookout can stay up the mast).
    FAIRNESS: every hazard is telegraphed 0.7 s or more (the fog reveal at the speed cap; about 1 s at rowing speed
@@ -101,7 +104,7 @@ const TTHVIK = {
   // the grab
   fin: { intro: 2.6, thiefY: 222, s: 0.62, waveH: 80, ramp: 190, plat: 130, v: 250, goldV: 175, from: W + 330, gap: 0.7, need: 0.45, breakH: 26,
     reach: 30, tease: 1.4, grabs: 3, water: 0.04, breakWater: 0.16, wonT: 2.8 },
-  goldCrash: 3, goldSwamp: 2, goldWave: 2,
+  goldCrash: 3, goldSwamp: 2, goldTar: 4, goldWave: 2, goldSailT: 85, goldGlide: 0.5,
 };
 const TTHVIK_TAUNTS = ['Lost in the fog? Hee hee!', 'Leif who? Finders keepers!', 'Row, row, row! You\'ll never catch me!', 'Splish, splash! Ha!'];
 // the rower's two steering keys as one readable bit of a sentence: 'W / S', '▲ / ▼', 'stick up / down'
@@ -370,6 +373,9 @@ function tthVikSwamp(st) {
   if (ph.swampN >= K.goldSwamp && !ph.gold.bucket) {
     ph.gold.bucket = true; S.gold.push('bucket');
     tthHelp(st, 'Gold bucket: every scoop bails double!', { id: look, hint: 'Gold bucket! Bail: ' + tthKey(look, 'act') });
+  } else if (ph.swampN >= K.goldTar && !ph.gold.hull) {
+    ph.gold.hull = true; S.gold.push('hull');
+    tthHelp(st, 'Golden tar: only half as much water gets in now!', { id: look, hint: 'Bail at the bucket: ' + tthKey(look, 'act') });
   }
 }
 function tthVikSail(st, dt) {
@@ -377,12 +383,12 @@ function tthVikSail(st, dt) {
   if (ph.laneK < 1) { ph.laneK = Math.min(1, ph.laneK + dt / K.laneT); ph.lanePos = ph.laneFrom + (ph.lane - ph.laneFrom) * tthVikEase(ph.laneK); }
   if (ph.strokeA > 0 && (ph.strokeA += dt / K.strokeT) >= 1) ph.strokeA = 0;
   if (ph.state === 'gust' || ph.state === 'won') ph.v = approach(ph.v, Math.max(ph.v, K.gustV), 260 * dt);
-  ph.v -= ph.v * (ph.v < 0 ? 3 : K.drag) * dt;
+  ph.v -= ph.v * (ph.v < 0 ? 3 : K.drag * (ph.gold.sail ? K.goldGlide : 1)) * dt;
   if (ph.swamped) ph.v = approach(ph.v, 0, 500 * dt);
   ph.dist = Math.max(ph.floor, ph.dist + ph.v * dt);
   // the hull fills (never in a calm moment), is swamped at 100%, and floats again once bailed down
   if (ph.state !== 'gust' && ph.state !== 'won' && !ph.swamped && !tthCalm(st)) {
-    ph.water += ((ph.fin && ph.fin.gold ? 0 : K.seep[ph.k]) + (ph.rain && ph.rain.state === 'on' ? K.rainFill : 0)) * dt;   // (golden waves: the hull stays dry)
+    ph.water += ((ph.fin && ph.fin.gold ? 0 : K.seep[ph.k]) + (ph.rain && ph.rain.state === 'on' ? K.rainFill : 0)) * (ph.gold.hull ? 0.5 : 1) * dt;   // (golden waves: the hull stays dry)
     if (ph.water >= 1) tthVikSwamp(st);
   }
   if (ph.swamped && ph.water <= K.afloat) {
@@ -684,6 +690,10 @@ function tthVikCoach(st, dt) {
   const ph = st.ph, K = TTHVIK, row = ph.rower, look = 1 - row, L = ph.L;
   if ((ph.coachT -= dt) > 0 || tthCalm(st) || (ph.state !== 'sail' && ph.state !== 'finale')) return;
   ph.coachT = 0.4;
+  if (ph.state === 'sail' && ph.stT > K.goldSailT && !ph.swamped && !ph.gold.sail) {   // (a stretch usually takes 30 to 45 s)
+    ph.gold.sail = true; tthStats(st).gold.push('sail');
+    tthHelp(st, 'Golden wind: the ship glides on longer after every stroke!', { id: row, hint: 'Row on the beat: ' + tthKey(row, 'act') });
+  }
   if (ph.water > 0.6) {
     if (L.onMast && !(ph.fin && ph.fin.wave && !ph.swamped)) tthVikTip(st, look, 'down', 'Lots of water! Slide down: ' + tthKey(look, 'down') + ', then bail', 'I slide down to bail!', 7);
     else if (!L.onMast && Math.abs(L.x - K.bucketX) > K.bucketR) tthVikTip(st, look, 'tobucket', 'Lots of water! Bail at the bucket, near the bow', 'To the bucket!', 7);
@@ -776,7 +786,7 @@ TTH_PHASES.vikings = {
       dist: 0, floor: 0, v: 0, lane: 1, laneFrom: 1, lanePos: 1, laneK: 1, steerDir: 0, steerT: 0, steerLock: true,
       P: K.beat[0], beatT: 0, claim: 0, combo: 0, drumT: 0, strokeA: 0, strokeQ: '', strokeN: 0, lastOff: 0, lastQ: '', lastStrokeT: 0, fb: null, rowLog: [[], []],
       water: 0.12, swamped: false, swampN: 0, slosh: 0, crashN: 0,
-      gold: { drum: [0, 0], lantern: false, bucket: false },
+      gold: { drum: [0, 0], lantern: false, bucket: false, hull: false, sail: false },
       haz: course.haz, marks: course.marks, heads: course.heads, hi: 0, humps: [], vis: tthVikBow() + K.near, caw: false, cawT: 0, cawSfx: 0, cawNews: false, spotT: 0,
       evT: K.ev[0].first, evI: 0, rain: null, rainN: 0, jet: null, jetN: 0, jetDue: false, fin: null, winner: -1, shore: null,
       sy: K.laneY[1], rot: 0, kick: 0, fog: 1, fogTo: 1, clear: 0, clearTo: 0, sail: 0, sailTo: 0, swell: 1, swellTo: 1, flash: 0, boltT: 3.5, boltN: 0, boltX: 300,
