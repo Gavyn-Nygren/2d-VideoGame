@@ -2,7 +2,7 @@
    the fjord.
    One long voyage over real waves, fixed jobs: Pip has the sail (hold the action or down: the sail drops and the ship races
    down the back of a wave; let go and it flies off the top; jump = the whole crew hops), Bo has the bow (runs about on deck,
-   jumps, holds the action to draw and lets go to shoot: the arrow finds what matters most; next to a crab it is a kick).
+   jumps, holds the action to draw and lets go to shoot, a tap will do: the arrow finds what matters most; next to a crab it is a kick).
 
    The sea is a height line, SS.h(x), and everything stands in SS.EV by its x. Places: the Fjord, the Open Sea, the Fog, the
    Storm, (swallowed) the Belly, and by the light of the moon the way Home on the serpent's back: it had an old anchor
@@ -19,7 +19,7 @@ const SS = {
   // how high the waves go, eased from one spot to the next; the giants on top of that: middle, half width, height
   AMP: [[0, 6], [900, 12], [2400, 46], [6200, 64], [8600, 98], [18800, 100], [20600, 62], [31800, 66], [33200, 118], [41200, 120], [43600, 60], [44300, 22], [46500, 40], [52600, 38], [53500, 8], [54600, 8], [55400, 60], [58000, 128], [66600, 128], [68200, 24], [69000, 9], [72000, 9]],
   GIANT: [[34250, 760, 170], [36650, 860, 230], [39450, 950, 300], [42700, 1350, 560]],
-  DRAW: 0.28, // how long Bo holds the button until the bow is drawn
+  DRAW: 0.28, // how long it takes until Bo's bow is drawn
   // x, what: r rock, w wreck, a arch, l low loop of the serpent, h high loop, B bite (how many hits), T tail, S spit (how many),
   // c crabs, W a wave over the deck, L a beacon to light (1: the lighthouse), G a gland, u bubbles, f a raft of fireworks,
   // o a shield in the water, y flying fish
@@ -140,7 +140,7 @@ MODES.serpentchase = {
     if (!o.on) { o.vy += 1750 * dt; o.y += o.vy * dt; if (o.y >= dy && o.vy > dv - 40) { o.on = true; o.y = dy; for (const c of st.crabs) if (c.on && Math.abs(c.rx - o.rx) < 34) this.kick(st, c); } } else o.y = dy;
     // the bow: hold to draw, let go to shoot. With a crab at his feet the same button is a kick
     if (p.pendingAct) { p.pendingAct = false; const c = st.crabs.find(q => q.on && Math.abs(q.rx - o.rx) < 56); if (off) o.draw = -1; else if (c) { this.kick(st, c); o.draw = -1; } else if (o.cool <= 0) { o.draw = 0; Sfx.play('ssDraw'); } }
-    if (o.draw >= 0) { if (off) o.draw = -1; else if (inp.act) o.draw += dt; else { if (o.draw > 0.14) this.shoot(st, o.draw); else { o.cool = 0.12; } o.draw = -1; } }
+    if (o.draw >= 0) { if (off) o.draw = -1; else if (inp.act || o.draw < SS.DRAW) o.draw += dt; else { this.shoot(st); o.draw = -1; } } // (a short tap draws the bow all the way too: whoever sees "Shoot!" for the first time taps)
     o.aim = off ? null : this.aim(st);
   },
   kick(st, c) { c.on = false; c.gone = 0.01; c.vx = 260 + st.b.vx * 0.3; c.vy = -520; [c.x, c.y] = this.at(st, c.rx, NORSE.deck(c.rx) - 8); st.o.kickT = 0.24; Sfx.play('ssKick'); FX.hit(c.x, c.y, { k: 0.5, col: '#ffd0a0' }); if (st.jamBy === c) st.jamBy = null; if (this.say(st, 'crab', 6)) FX.word('Off my ship!', c.x, c.y - 60, '#ffe08a', 22); },
@@ -158,8 +158,8 @@ MODES.serpentchase = {
   glowAt(e, q) { const L = this.loopOf(e), a = Math.PI * q.u, R = L.r + 2; return [e.x - Math.cos(a) * (L.w / 2 + R * 0.4), L.y - Math.sin(a) * (L.H + R * 0.5)]; },
   loopOf(e) { const hi = e.t === 'h', H0 = hi ? 430 : 92, y = this.h(e.x) + 34 + (1 - e.up) * (H0 + 90) + (e.sink || 0) * 420; return { w: hi ? 640 : 300, H: H0, r: hi ? 54 : 40, y }; },
   fireY(e) { return (e.n ? SS.SL - 640 : this.h(e.x) - 226) + 6; },
-  shoot(st, d) {
-    const o = st.o, [x, y] = this.boAt(st), q = d >= SS.DRAW ? o.aim : null, f = G.players[1].face || 1; o.cool = 0.16; Sfx.play('ssShot'); const X = q ? q.x : x + f * 520, Y = q ? q.y : y + (d < SS.DRAW ? 260 : -40);
+  shoot(st) {
+    const o = st.o, [x, y] = this.boAt(st), q = o.aim, f = G.players[1].face || 1; o.cool = 0.16; Sfx.play('ssShot'); const X = q ? q.x : x + f * 520, Y = q ? q.y : y - 40;
     st.arrows.push({ x0: x, y0: y, x, y, t: 0, T: clamp(Math.hypot(X - x, Y - y) / 1900, 0.12, 0.5), tx: X, ty: Y, ref: q && q.ref, fire: st.part === 2 || st.part === 5, flip: Math.sign(X - x) || 1 });
   },
   where(st, r) { const s = st.s; if (r.k === 'mouth' || r.k === 'spitter') return [s.mx, s.my]; if (r.k === 'tail') return [s.gx, s.gy]; if (r.k === 'glob') return [r.g.x, r.g.y]; if (r.k === 'beacon') return [r.e.x, this.fireY(r.e)]; if (r.k === 'gland') return [r.e.x, SS.SL - 212]; if (r.k === 'raft') return [r.e.x, this.h(r.e.x) - 30]; return this.glowAt(r.e, r.q); },
@@ -317,7 +317,7 @@ Object.assign(MODES.serpentchase, {
     st.zoom += (z - st.zoom) * Math.min(1, dt * 1.8); f.zoom = f.min = st.zoom; f.leash = false; f.y = 0.62; f.look = st.win || x > 68200 ? 90 : bite ? 4 : st.flow === 'gulp' ? 100 : st.flow === 'haul' ? 0 : s.mode === 'spit' ? 200 : 170; const cy = st.flow === 'gulp' ? b.y + 40 : b.y - st.lift + (b.on ? 0 : clamp(b.vy, -800, 500) * 0.15); st.camy += (cy - st.camy) * Math.min(1, dt * (2.6 + Math.min(6, Math.abs(cy - st.camy) / 45))); if (st.flow === 'haul') Cam.lead = { x: 54080, y: st.camy - 232 }; else Cam.lead = null;
   },
   // the name tags: over the two of them on the ship
-  tagSpot(p) { const st = G.mst; if (!st.b) return null; const [x, y] = p.id ? [this.boAt(st)[0], st.o.y] : this.at(st, -134, NORSE.deck(-134)); return [x, y - 1.62 * PH - 24, y]; },
+  tagSpot(id) { const st = G.mst, p = G.players[id]; if (!st.b) return { x: p.x, y: p.y }; const [x, y] = id ? [this.boAt(st)[0], st.o.y] : this.at(st, -134, NORSE.deck(-134)), h = 1.62 * PH + 24; return { x: x - p.w / 2, y: y - h, h }; },
   // the engine's two heroes ride where the camera should look (they are drawn by hand)
   seat(st) { const b = st.b; for (const p of G.players) Object.assign(p, { x: b.x - 11 + (p.id ? 20 : -20), y: st.camy - 26, vx: st.flow === 'haul' ? 0 : Math.max(b.vx, 330), vy: 0, grounded: true, alive: true, hide: true, jumping: false, stun: 0 }); G.players[0].face = 1; st.hideMarks = true; },
 });

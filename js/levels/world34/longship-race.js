@@ -187,7 +187,7 @@
     plan, LR,
     setup(st, L) { for (const r of L.grid) r.fill('.'); Object.assign(st, { t: 0, clock: 0, noHelp: !!this.testNoHelp, stats: { helps: 0 }, stat: { wins: [0, 0], beats: [0, 0], perfect: [0, 0], shoves: [0, 0], hits: [0, 0], crashes: [0, 0], chests: [0, 0], thrown: [0, 0] }, hideMarks: true }); },
     resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
-    tagSpot(p) { const st = G.mst, P = st.P && st.P[p.id]; if (!P) return null; const y = N.deck(-140) - 9; return [P.x - 140 * P.s * P.fx, P.y + (y - 2.3 * PH - 26) * P.s, P.y + y * P.s]; }, // (the name tags: over the drummers)
+    tagSpot(id) { const st = G.mst, p = G.players[id], P = st.P && st.P[id]; if (!P) return { x: p.x, y: p.y }; const y = N.deck(-140) - 9; return { x: P.x - 140 * P.s * P.fx - p.w / 2, y: P.y + (y - 2.3 * PH - 26) * P.s, h: (2.3 * PH + 26) * P.s }; }, // (the name tags: over the drummers)
     roundLines() { const s = G.mst.sea; return s ? [s.name, s.sub] : null; },
     go() { const st = G.mst, g = st.P.find(P => P.gold); for (const P of st.P) { P.u = 0; P.T = 0.62; P.v = 60; } Sfx.play('lrStart'); if (g) { st.stats.helps++; HUD.say(NAMES[g.id] + ' is a round behind: a wider ring', 3); } },
     step(dt) { tick(G.mst, dt, true); },
